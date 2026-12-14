@@ -235,6 +235,38 @@ int main(int argc, char **argv)
     command_data(LIVE_TRI, (const uint8_t *)"not a track", 11);
     CHECK(reply(line, sizeof line));
     CHECK(strncmp(line, "live:error tri", 14) == 0);
+    /* a free camera: 2 m over node NODE, looking down the road, then back up it */
+    Tri tri;
+    TriNode at;
+    if (tri_bytes != NULL && tri_open(&tri, tri_bytes, tri_size) == TRI_OK && tri_node(&tri, NODE, &at) == TRI_OK) {
+        const int32_t ahead = (int32_t)at.orientation * 0x400, back = (ahead + 0x800000) & 0xffffff;
+        const int32_t cam[6] = { at.position.x, at.position.y + (2 << 16), at.position.z, ahead, 0, 0 };
+        uint8_t *const free_view = malloc(cap);
+        frame_of(LIVE_CAM, cam, 6, NULL, 0, &shm, &seen, free_view, cap, &w, &h);
+        CHECK(memcmp(free_view, rgb, bytes) != 0);
+        frame_of(LIVE_CAM, cam, 6, NULL, 0, &shm, &seen, other, cap, &w, &h);
+        CHECK_MEM(other, free_view, bytes);
+        command(LIVE_PICK, (const int32_t[2]){ w / 2, h * 6 / 10 }, 2);
+        CHECK(reply(line, sizeof line));
+        CHECK(strncmp(line, "live:frame ", 11) == 0);
+        CHECK(reply(line, sizeof line));
+        CHECK_EQ_INT(sscanf(line, "live:pick %d %d %d %d", &kind, &node, &column, &object), 4);
+        CHECK_EQ_INT(kind, 1);
+        CHECK(node >= NODE && node <= NODE + 40);
+        CHECK_EQ_INT(live_frame_read(shm.data, &seen, other, cap, &w, &h), 1);
+        const int32_t turned[6] = { cam[0], cam[1], cam[2], back, 0, 0 };
+        frame_of(LIVE_CAM, turned, 6, NULL, 0, &shm, &seen, other, cap, &w, &h);
+        CHECK(memcmp(other, free_view, bytes) != 0);
+        command(LIVE_PICK, (const int32_t[2]){ w / 2, h * 6 / 10 }, 2);
+        while (reply(line, sizeof line) && sscanf(line, "live:pick %d %d %d %d", &kind, &node, &column, &object) != 4) {}
+        CHECK_EQ_INT(kind, 1);   /* the road behind is drawn too */
+        CHECK(node < NODE && node >= NODE - 40);
+        CHECK_EQ_INT(live_frame_read(shm.data, &seen, other, cap, &w, &h), 1);
+        /* following a node again is the picture it was */
+        frame_of(LIVE_CHASE, (const int32_t[2]){ NODE, 0 }, 2, NULL, 0, &shm, &seen, other, cap, &w, &h);
+        CHECK_MEM(other, rgb, bytes);
+        free(free_view);
+    }
     free(tri_bytes), free(edited), free(other), free(start_view);
 
     command(LIVE_QUIT, NULL, 0);

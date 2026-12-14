@@ -33,6 +33,9 @@ typedef struct {
     uint8_t *pixels;
     uint8_t *tri_bytes;   /* the last LIVE_TRI's, which t->tri reads */
     int32_t node, lane;   /* the node followed (LIVE_CHASE), < 0 none yet */
+    int free_camera;      /* LIVE_CAM's `cam` shows, not the followed node */
+    int32_t cam[5];       /* x, y, z, yaw, pitch */
+    int follow_camera, follow_ring;   /* the race's own, which a free camera sets */
     RaceChase start;                  /* the camera as the race set it up, and its views' rows: each placing starts from them, */
     ChaseKind rows[CHASE_KINDS];      /* the views move their own rows as they glide */
     void *frame;
@@ -58,12 +61,52 @@ static int draw(Live *live)
     return 1;
 }
 
+/* the renderer's way for a camera that may look anywhere (the 360 camera's: the road behind the node is drawn too), or the race's own. The segments kept are
+ * another number of them: the track is bound again */
+static void look_anywhere(Live *live, int on)
+{
+    RaceState *const race = &drive_sim.race;
+    if (live->free_camera == on) return;
+    live->free_camera = on;
+    race->port_follow_camera = on || live->follow_camera;
+    race->port_follow_ring = on || live->follow_ring;
+    ported_view_forget_track();
+}
+
+/* the node of the road nearest to a point on the ground */
+static int32_t nearest_node(const Tri *tri, int32_t x, int32_t z)
+{
+    int32_t best = 0;
+    double least = -1;
+    for (uint32_t n = 0; n < tri->node_count; n++) {
+        TriNode at;
+        if (tri_node(tri, n, &at) != TRI_OK) continue;
+        const double dx = (double)at.position.x - x, dz = (double)at.position.z - z, far = dx * dx + dz * dz;
+        if (least < 0 || far < least) best = (int32_t)n, least = far;
+    }
+    return best;
+}
+
+/* LIVE_CAM's camera, where Studio put it */
+static void place_camera(Live *live)
+{
+    RaceState *const race = &drive_sim.race;
+    look_anywhere(live, 1);
+    for (int i = 0; i < 3; i++) race->chase.position[i] = live->cam[i];
+    race->chase.angles[1] = (int32_t)((uint32_t)live->cam[3] & 0xffffff);
+    race->chase.angles[0] = (int32_t)((uint32_t)live->cam[4] & 0xffffff);
+    race->chase.angles[2] = 0;
+    race->chase.node = nearest_node(&live->t->tri, live->cam[0], live->cam[2]);
+    ported_view_stream(&live->t->tri, &live->t->art, race->chase.node);
+}
+
 /* the car and its camera at the followed node of the road, `lane` (16.16 metres, right positive) off its middle */
-static void chase(const Live *live)
+static void chase(Live *live)
 {
     RaceState *const race = &drive_sim.race;
     if (live->node < 0 || race->cars[0] == NULL || race->tri == NULL || race->tri->node_count == 0) return;
     Car *const car = race->cars[0];
+    look_anywhere(live, 0);
     const uint32_t seed = race->random_seed, last = race->random_last, mul = race->random_mul;
     race_random_seed(race, 1);   /* the placing jitters the car by the race's random: the same draw every time, so a node is always the same picture */
     place_car(car, race, (double)(live->node < (int32_t)race->tri->node_count ? live->node : (int32_t)race->tri->node_count - 1));
@@ -78,19 +121,19 @@ static void chase(const Live *live)
     ported_view_stream(&live->t->tri, &live->t->art, chase_camera(&race->chase, live->t->tri.ring_nodes).node);
 }
 
-/* the track Studio is editing, over the one loaded; the light keeps its rows until LIVE_SETTLE, and is off when the nodes are not those it was made for. 0 without
- * memory; a file that is no track is answered and ignored */
+/* the track Studio is editing, over the one loaded; the light keeps its rows until LIVE_SETTLE, and is off when the nodes are not those it was made for. 1 taken; 0 a file
+ * that is no track (answered, the view stays); -1 without memory */
 static int take_tri(Live *live, const uint8_t *data, size_t size)
 {
     uint8_t *const bytes = malloc(size > 0 ? size : 1);
-    if (bytes == NULL) return 0;
+    if (bytes == NULL) return -1;
     memcpy(bytes, data, size);
     Tri tri;
     if (tri_open(&tri, bytes, size) != TRI_OK) {
         free(bytes);
         printf("live:error tri\n");
         fflush(stdout);
-        return 1;
+        return 0;
     }
     Track *const t = live->t;
     if (tri.node_count != t->tri.node_count) ported_view_set_light(NULL, NULL);
@@ -100,7 +143,8 @@ static int take_tri(Live *live, const uint8_t *data, size_t size)
     live->tri_bytes = bytes;
     ported_view_forget_track();    /* the segments cached hold the old track (their address is the same) */
     ported_view_light_changed();
-    chase(live);
+    if (live->free_camera) place_camera(live);
+    else chase(live);
     return 1;
 }
 
@@ -130,9 +174,16 @@ static int commands(Live *live, LiveStream *stream)
             live->node = c.v[0] > 0 ? c.v[0] : 0, live->lane = c.v[1];
             chase(live), moved = 1;
             break;
+        case LIVE_CAM:
+            memcpy(live->cam, c.v, sizeof live->cam);
+            place_camera(live), moved = 1;
+            break;
         case LIVE_TRI:
-            if (!take_tri(live, c.data, c.size)) return -1;
-            moved = 1;
+            {
+                const int took = take_tri(live, c.data, c.size);
+                if (took < 0) return -1;
+                moved |= took;
+            }
             break;
         case LIVE_SETTLE:
             drive_light_reload(), moved = 1;
@@ -174,6 +225,7 @@ int live_run(Track *t, uint8_t *pixels)
     Live live = { .t = t, .pixels = pixels, .frame = shm.data, .node = -1 };
     drive_wide_size(drive_headless_width());
     start_at_node(&drive_sim.race);
+    live.follow_camera = drive_sim.race.port_follow_camera, live.follow_ring = drive_sim.race.port_follow_ring;
     live.start = drive_sim.race.chase;
     memcpy(live.rows, drive_sim.race.chase_kinds, sizeof live.rows);
     LiveStream stream = { 0 };
