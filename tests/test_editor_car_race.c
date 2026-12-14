@@ -96,6 +96,14 @@ static void test_command(void)
     char *base_env[] = { "HOME=/h", "TNFS_CAR_MASKS=/elsewhere", "TNFS_VIEW=1", "SDL_VIDEO_DRIVER=cocoa", "PATH=/bin", NULL };
     RaceCommand c;
     char why[300];
+    /* Drive from here: a piece's drive that starts on a stage, at a node of its road; without it neither is said */
+    RaceSetup h = { 0 };
+    h.game = "/g/tnfs", h.cd = "/cd", h.user = "/tmp/u", h.car = car_race_menu_car(3), h.piece = "loop", h.from_stage = 2, h.from_node = 300;
+    CHECK(car_race_command(&h, base_env, &c, why, sizeof why) && has_env(&c, "TNFS_DRIVE_STAGE=2") && has_env(&c, "TNFS_START_NODE=300"));
+    car_race_command_free(&c);
+    h.from_stage = 0;
+    CHECK(car_race_command(&h, base_env, &c, why, sizeof why) && !has_env_key(&c, "TNFS_DRIVE_STAGE") && !has_env_key(&c, "TNFS_START_NODE"));
+    car_race_command_free(&c);
     /* a car you drive, a photo: the car's number, alone, the project's masks and dash masks, the headless drivers, the follow view */
     RaceSetup s = setup_of("P911", "TR5", 1, RACE_TICKS_DRIVEN);
     CHECK(car_race_command(&s, base_env, &c, why, sizeof why));

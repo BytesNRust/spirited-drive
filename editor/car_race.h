@@ -92,6 +92,8 @@ typedef struct {
     const char *piece;       /* a track piece's id: Test drive of the track editor, a time trial on it (`project` unused; `track` unused too); NULL for a car's race */
     const char *car_piece;   /* a car piece's id: Test drive with the workspace's own car (--car <id>; `car` unused). With no `piece` the track is `track`, a stem of the game's list */
     int laps;                /* a drive's TNFS_LAPS; 0 for the game's own choice (a stage, a track of the list) */
+    int from_stage;          /* a piece's drive: > 0 starts it on that stage (TNFS_DRIVE_STAGE, 1 is the first) at node from_node of its built road (TNFS_START_NODE) */
+    unsigned from_node;
 } RaceSetup;
 
 typedef struct {
@@ -255,6 +257,8 @@ typedef struct {
     const char *car_zip, *car_id;
     const ExportCar *car;
     int night;                  /* 1: at night (light_time=night, the lights on); 0: by day */
+    int from_stage;             /* > 0: Drive from here, the track piece's stage (1 is the first) and the node of its built road the car starts at */
+    unsigned from_node;
 } DrivePieces;
 /* Starts Test drive of those pieces: a scratch player folder with the Restomod look, the own pieces installed by the game's installer (the track's first), the edition Studio test
  * naming them, then the game on them as a time trial (--drive, --car). While it runs the job reads the game's log for the pieces' lines (piece_track, car_piece_n). 1 when it started,
