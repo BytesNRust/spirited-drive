@@ -248,6 +248,52 @@ static void test_laps_in_the_fingerprint(void)
     fileset_free(&set);
 }
 
+/* port (studio P7): a circuit may carry a second road, the one its rally races (Rusty Springs' TR5), as the files of stage 2 */
+static void test_a_circuits_rally_road(void)
+{
+    ModInfo m = card_of("id=a\nname=A\nversion=1\ntype=track\nstem=TURINI\nkind=circuit\n");
+    TrackPieceSpec s;
+    Report r;
+    FileSet set;
+    fileset_init(&set);
+    report_init(&r);
+    add_stages(&set, "TURINI", 1, -1);
+    track_piece_check(&m, &set, &s, &r);
+    CHECK_EQ_INT(s.rally_road, 0);
+    report_free(&r);
+    const uint32_t alone = track_piece_fingerprint(&s, "TURINI", &set);
+    size_t fed = 0;
+
+    char p[TRACK_PIECE_FILES][TRACK_PIECE_PATH];
+    track_piece_paths("TURINI", TRACK_PIECE_RALLY_STAGE, p);
+    size_t size = 0;
+    uint8_t *tri = make_tri(0, 16, &size);   /* not a ring: refused */
+    CHECK_EQ_INT(fileset_add(&set, p[0], tri, size), 1);
+    free(tri);
+    report_init(&r);
+    CHECK_EQ_INT(track_piece_check(&m, &set, &s, &r), 0);
+    CHECK_EQ_INT(s.rally_road, 1);
+    CHECK(has(&r, "PIECE.RING", p[0]));
+    for (int i = 1; i < TRACK_PIECE_FILES; i++) CHECK(has(&r, "PIECE.FILE_MISSING", p[i]));   /* a rally road is a whole one */
+    report_free(&r);
+
+    CHECK(track_piece_fingerprint(&s, "TURINI", &set) != alone);   /* it races differently, */
+    CHECK_EQ_INT(track_piece_stream(&s, "TURINI", &set, count_feed, &fed), 1);
+    CHECK_EQ_INT((int)fed, (int)(8 + size + 4));
+    char light[TRACK_PIECE_PATH];
+    track_piece_light_path("TURINI", TRACK_PIECE_RALLY_STAGE, light);
+    CHECK_EQ_INT(fileset_add(&set, light, (const uint8_t *)"tunnel 1 2\n", 11), 1);
+    fed = 0;
+    CHECK_EQ_INT(track_piece_stream(&s, "TURINI", &set, count_feed, &fed), 1);
+    CHECK_EQ_INT((int)fed, (int)(8 + size + 4 + 6));   /* its grip lines too */
+
+    s.kind = TRACK_KIND_STAGE;   /* a stage's piece of one segment keeps the print it had, whatever else lies in it */
+    fed = 0;
+    CHECK_EQ_INT(track_piece_stream(&s, "TURINI", &set, count_feed, &fed), 1);
+    CHECK_EQ_INT((int)fed, 8 + 4);
+    fileset_free(&set);
+}
+
 static void test_check_looks_for_every_file(void)
 {
     ModInfo m = card_of("id=a\nname=A\nversion=1\ntype=track\nstem=TURINI\nsegments=2\n");
@@ -588,5 +634,6 @@ int main(void)
     test_spec_of_a_circuit();
     test_a_circuit_is_a_ring();
     test_laps_in_the_fingerprint();
+    test_a_circuits_rally_road();
     return TEST_REPORT();
 }

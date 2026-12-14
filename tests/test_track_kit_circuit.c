@@ -31,8 +31,23 @@ static void test_a_circuits_bases(void)
     CHECK(strcmp(base[0].cd_path, "SIMDATA/MISC/TR3.TRI") == 0);
 }
 
+/* TR1's rally road is TR5: a clone's stage 2 is patched over TR5's files */
+static void test_the_rally_roads_bases(void)
+{
+    ProvenanceBase base[PROVENANCE_TRACK_BASES_MAX];
+    const int n = provenance_track_bases("MYROAD", "TR1", 1, base);
+    int rally = 0;
+    for (int i = 0; i < n; i++) {
+        if (strstr(base[i].path, "MYROAD2") == NULL) continue;
+        rally++;
+        CHECK(strstr(base[i].cd_path, "TR5") != NULL);
+    }
+    CHECK(rally > 0 && rally == n - rally);
+}
+
 int main(void)
 {
+    test_the_rally_roads_bases();
     test_the_lap_sets_are_the_games();
     test_a_circuits_bases();
     return TEST_REPORT();

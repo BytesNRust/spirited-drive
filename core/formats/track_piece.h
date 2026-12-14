@@ -16,6 +16,7 @@ enum {
     TRACK_PIECE_STEM_MAX = 7,       /* a root is the stem and a digit, 8 at most: DOS names, as the CD's */
     TRACK_PIECE_SEGMENTS_MAX = 3,   /* the CD's tracks have 3 stages */
     TRACK_PIECE_FILES = 4,          /* the TRI, its INFO and its two day FAMs, for each stage */
+    TRACK_PIECE_RALLY_STAGE = 2,    /* a circuit's rally road (studio P7: Rusty Springs' TR5) goes as the files of this stage */
     TRACK_PIECE_PATH = 64
 };
 
@@ -56,6 +57,7 @@ typedef struct {
     TrackLaps laps;   /* a circuit's; long for a stage */
     char looks_like[4];   /* looks_like=, upper case: "AL", "CL" or "CY" (a stage), "TR1".."TR7" (a circuit), "" when not given. Looks only: not in the print */
     TrackPieceKeys keys;
+    uint8_t rally_road;   /* set by track_piece_check, not by the card: 1 when a circuit carries a rally road, stage 2's files */
 } TrackPieceSpec;
 
 /* 1 when `stem` may name a piece's files: 1..TRACK_PIECE_STEM_MAX of A-Z 0-9, and not beginning with AL, CL, CY or TR (the CD's roots:

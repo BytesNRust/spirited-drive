@@ -26,4 +26,8 @@ int central_track_art_base(int variant_m, int variant_r, int combine);
  * `in` when there is no remap. */
 const char *rally_track_stem(const char *in, int variant_m, int variant_r, int combine);
 
+/* port (studio P7): the root an added track's race loads, `root` ("TURINI1"): when the rally is on and the piece has a rally road,
+ * its last digit becomes that road's stage (2) */
+void rally_piece_root(char *root, int has_rally_road, int variant_m, int variant_r, int combine);
+
 #endif

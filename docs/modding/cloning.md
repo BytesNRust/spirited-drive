@@ -17,7 +17,7 @@ A clone of a game car needs your copy of the CD. So does a clone of a game track
 
 ## Racing a track clone
 
-A whole clone of a point-to-point track says `traits_from=alpine`, `city` or `coastal` in its `mod.ini`, so it races as the track it came from: that track's traffic and police, its verges stage by stage and City's third stage's half-side models. You can write the same line in the card of any added stage track ([modding.md](../modding.md)); without it the track has no traffic. A clone's card also says `looks_like=` (the track it was made from), so its light, lamps and sky are that track's. A circuit clone takes no `traits_from`: its card says `kind=circuit` and the laps (`laps=`) the CD races it with.
+A whole clone of a point-to-point track says `traits_from=alpine`, `city` or `coastal` in its `mod.ini`, so it races as the track it came from: that track's traffic and police, its verges stage by stage and City's third stage's half-side models. You can write the same line in the card of any added stage track ([modding.md](../modding.md)); without it the track has no traffic. A clone's card also says `looks_like=` (the track it was made from), so its light, lamps and sky are that track's. A circuit clone takes no `traits_from`: its card says `kind=circuit` and the laps (`laps=`) the CD races it with. A clone of TR1 (Rusty Springs) races its rally on the same road the original does, TR5's, which its kit carries as `stage2/`.
 
 ## What goes in the zip
 

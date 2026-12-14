@@ -42,6 +42,7 @@ A kit is the flat sources of a track piece made from one of the CD's tracks: a p
 - `stage<n>/road/`: the stage's `.TRI` as tables (road nodes, scenery placements, terrain).
 - `stage<n>/art/day-english/`, `day-german/`, `dusk/` (dawn and dusk), `mirror/`, `rally/`: the art banks, their pictures as PNG.
 - `stage<n>/info.txt`: the INFO file. `stage<n>/light.txt` and `masks/`: the port's light and light masks.
+- A kit of `TR1` also has `stage2/` (and `base/2/`): TR5's road and art, the road Rusty Springs' rally runs on. The piece carries it as its files of stage 2 (`<STEM>2.TRI` and the rest), and a race with Rally on runs there. Studio does not show it yet: edit its tables and pictures as files. Any circuit piece with a whole second road is read the same way.
 - `base/<n>/`: the files the tables and pictures are laid over. Do not edit them.
 - `mod.ini`: the card of the piece; `studio/origin.ini`: the track the kit was made from.
 

@@ -246,8 +246,32 @@ static void looks(void)
     CHECK(track_look_of(NULL) == NULL);
 }
 
+/* port (studio P7): the root of a circuit's rally road (stage 2) races as Rusty Springs' rally does: its own road, so no rally art is read
+ * over it, and the dust of the CD's */
+static void rally_road(void)
+{
+    const TrackPieceFields ring = { .kind = TRACK_KIND_CIRCUIT, .looks_like = "TR1" };
+    track_traits_race_set("turini1", TRACK_PICK_ADDED_FIRST, &ring);
+    CHECK_EQ_INT(track_traits_of_stem("turini1").own_rally_tri, 0);
+    CHECK_EQ_INT(track_traits_of_stem("turini1").rally_dust, 0);
+    track_traits_race_set("turini2", TRACK_PICK_ADDED_FIRST, &ring);
+    CHECK_EQ_INT(track_traits_of_stem("turini2").own_rally_tri, 1);
+    CHECK_EQ_INT(track_traits_of(TRACK_PICK_ADDED_FIRST, 0).rally_dust, 1);
+    CHECK_EQ_INT(track_traits_of_stem("turini2").drag_strip, 0);
+    CHECK(strcmp(track_look_of("turini2"), "TR5") == 0);   /* the look of the CD's rally road */
+    TrackPieceFields clean = ring;
+    clean.keys.rally_dust = TRACK_KEY_NO;   /* the card's own key still rules */
+    track_traits_race_set("turini2", TRACK_PICK_ADDED_FIRST, &clean);
+    CHECK_EQ_INT(track_traits_of_stem("turini2").rally_dust, 0);
+    const TrackPieceFields stage = { .kind = TRACK_KIND_STAGE };
+    track_traits_race_set("turini2", TRACK_PICK_ADDED_FIRST, &stage);   /* a stage's second stage is no rally */
+    CHECK_EQ_INT(track_traits_of_stem("turini2").own_rally_tri, 0);
+    track_traits_race_set(NULL, 0, NULL);
+}
+
 int main(void)
 {
+    rally_road();
     looks();
     race_reads();
     stock_matches_today();

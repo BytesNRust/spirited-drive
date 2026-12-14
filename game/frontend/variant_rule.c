@@ -1,8 +1,11 @@
 /* port: see variant_rule.h. */
 #include "game/frontend/variant_rule.h"
 
+#include "formats/track_piece.h"
 #include "game/sys/port_profile.h"
 #include "game/sys/port_settings.h"
+
+#include <string.h>
 
 /* Rusty Springs, the setup's track 3 (00524e85 / +6), whose rally variant is a track of its own */
 enum { TRACK_TR1 = 3 };
@@ -33,4 +36,10 @@ const char *rally_track_stem(const char *in, int variant_m, int variant_r, int c
     if (variant_rule_rally(variant_m, variant_r, combine) && in[0] == 'T' && in[1] == 'R' && in[2] == '1')
         return TR5;
     return in;
+}
+
+void rally_piece_root(char *root, int has_rally_road, int variant_m, int variant_r, int combine)
+{
+    const size_t n = strlen(root);
+    if (n > 0 && has_rally_road && variant_rule_rally(variant_m, variant_r, combine)) root[n - 1] = (char)('0' + TRACK_PIECE_RALLY_STAGE);
 }

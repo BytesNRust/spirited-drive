@@ -28,6 +28,12 @@ static inline int track_kit_circuit_short(const char *from)
     return track_kit_is_circuit(from) && strchr("2367", from[2]) != NULL;
 }
 
+/* the CD's circuit a kit of `from` takes its rally road from, NULL for none: Rusty Springs' rally races TR5, not TR1's road */
+static inline const char *track_kit_rally_road(const char *from)
+{
+    return strcmp(from, "TR1") == 0 ? "TR5" : NULL;
+}
+
 /* the root of the CD's files of stage `stage` of the track `from` */
 static inline void track_kit_cd_root(const char *from, int stage, char *out, size_t cap)
 {

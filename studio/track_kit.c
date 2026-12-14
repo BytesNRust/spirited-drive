@@ -173,6 +173,9 @@ static int make_kit(const Args *a, ExchangeError *err)
         snprintf(base, sizeof base, "base/%d/%s", n, TRACK_KIT_PARTS[TRACK_KIT_DUSK].base);
         dusk = dusk && fileset_find(&out, base) != NULL;
     }
+    const char *const rally = track_kit_rally_road(from);   /* the CD's folder given may not have it */
+    if (ok && rally != NULL && stages_of(a->data, rally) > 0)
+        for (int p = 0; ok && p < TRACK_KIT_PART_COUNT; ++p) ok = kit_part(a, &TRACK_KIT_PARTS[p], rally, TRACK_PIECE_RALLY_STAGE, &out, err);
     ok = ok && add_card(a, stem, from, traits, stages, dusk, &out, err) && fsio_write_tree(a->out, &out, 0, err) && car_kit_save_base(a->out, from, err);
     if (ok) printf("track kit %s: %d stages of %s, %zu files; build it with tnfs-studio track build %s\n", a->out, stages, from, out.count, a->out);
     fileset_free(&out);
@@ -368,7 +371,10 @@ int track_kit_build_dir(const char *kit, ExchangeError *err)
     FileSet out;
     fileset_init(&out);
     int ok = kit_card(kit, &info, &spec, &out, err);
-    for (int n = 1; ok && n <= spec.segments; ++n) {
+    char rally[PATH_MAX], road[64];   /* a circuit's kit may have a rally road as stage 2 */
+    snprintf(road, sizeof road, "stage%d/%s", TRACK_PIECE_RALLY_STAGE, TRACK_KIT_PARTS[0].kit);
+    const int stages = ok && spec.kind == TRACK_KIND_CIRCUIT && fsio_find_ci(kit, road, rally, sizeof rally) ? TRACK_PIECE_RALLY_STAGE : ok ? spec.segments : 0;
+    for (int n = 1; ok && n <= stages; ++n) {
         for (int p = 0; ok && p < TRACK_KIT_PART_COUNT; ++p) ok = build_part(kit, &TRACK_KIT_PARTS[p], info.stem, n, &out, err);
         ok = ok && reshape_road(kit, info.stem, n, &out, err);
     }

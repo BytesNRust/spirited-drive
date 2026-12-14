@@ -202,6 +202,35 @@ static void test_the_fingerprint(void)
     CHECK(memcmp(track_registry_piece(16)->print, first_print, sizeof first_print) != 0);
 }
 
+/* port (studio P7): a circuit's rally road, the files of its stage 2, is read with the piece and is in its print */
+static void test_a_circuits_rally_road(void)
+{
+    static const char *const FROM[4] = { "MISC/TR%c.TRI", "MISC/TR%cINFO", "ETRACKFM/TR%c_001.FAM", "GTRACKFM/TR%c_001.FAM" };
+    static const char *const TO[4] = { "MISC/RING%d.TRI", "MISC/RING%dINFO", "ETRACKFM/RING%d_001.FAM", "GTRACKFM/RING%d_001.FAM" };
+    char a[400];
+    snprintf(a, sizeof a, "%s/ring", base);
+    write_text(a, "mod.ini", "id=ring\nname=Ring\nversion=1\ntype=track\nstem=RING\nkind=circuit\n");
+    uint32_t alone = 0;
+    for (int stage = 1; stage <= 2; stage++) {
+        for (int i = 0; i < 4; i++) {
+            char src[600], dir[500], part[64], name[64];
+            snprintf(part, sizeof part, FROM[i], stage == 1 ? '1' : '5');
+            snprintf(src, sizeof src, "%s/original/SIMDATA/%s", TNFS_SOURCE_DIR, part);
+            snprintf(part, sizeof part, TO[i], stage);
+            snprintf(name, sizeof name, "%s", strchr(part, '/') + 1);
+            snprintf(dir, sizeof dir, "%s/SIMDATA/%.*s", a, (int)(strchr(part, '/') - part), part);
+            CHECK(copy(src, dir, name));
+        }
+        track_registry_clear();
+        CHECK_EQ_INT(load1(a, 1), 1);
+        const TrackPiece *const t = track_registry_piece(16);
+        CHECK(t != NULL && t->spec.rally_road == (stage == 2));
+        if (stage == 1) alone = t != NULL ? t->fingerprint : 0;
+        else CHECK(t != NULL && t->fingerprint != alone);
+    }
+    track_registry_clear();
+}
+
 static void test_it_follows_the_mods(void)
 {
     char a[400];
@@ -250,6 +279,7 @@ int main(void)
     test_refused_and_passed_over();
     test_numbers_stay_across_reloads();
     test_the_fingerprint();
+    test_a_circuits_rally_road();
     test_it_follows_the_mods();
     char cmd[400];
     snprintf(cmd, sizeof cmd, "rm -rf \"%s\"", base);   /* double quotes: cmd.exe, which runs system() on Windows, does not know single ones */
