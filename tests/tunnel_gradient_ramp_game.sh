@@ -3,6 +3,7 @@
 # view with no car (a time trial), the road's centre in the picture's lower band, from the open road toward the tunnel at both ends (the cameras run the other way along the road, so each end is seen as a
 # camera node by node toward it). The brightness falls with no step over 50 % of the whole fall (from the open road to the tunnel's floor, the mean of three nodes inside), at both ends, and never rises by more than 4 of 255 toward the
 # tunnel (the car's lamps are on in this view, and their light on the dark floor is uneven node to node); with `gradient 0` (the straight cut) the step at the mouth is far over 50 %.
+# The light is tests/fixtures/track_light/AL1.txt, not data/: the owner tunes that file, and this measures the game.
 # usage: tests/tunnel_gradient_ramp_game.sh <tnfs binary> <original/ dir>      (run from the repo's root)  Exit 77 (skipped) without the CD's data.
 set -u
 bin=$1
@@ -10,10 +11,11 @@ original=$2
 [ -d "$original" ] || { echo "skipped: no $original"; exit 77; }
 work=$(mktemp -d "${TMPDIR:-/tmp}/tnfs_ramp.XXXXXX")
 mkdir -p "$work/cut/track_light"
-grep -q '^tunnel 1596 1607$' data/track_light/AL1.txt || { echo "FAIL: AL1's first tunnel is not 1596 1607 in data/track_light"; exit 1; }
-sed 's/^tunnel 1596 1607$/tunnel 1596 1607 gradient 0/' data/track_light/AL1.txt > "$work/cut/track_light/AL1.txt"
+fixture=tests/fixtures
+grep -q '^tunnel 1596 1607$' "$fixture/track_light/AL1.txt" || { echo "FAIL: AL1's first tunnel is not 1596 1607 in $fixture"; exit 1; }
+sed 's/^tunnel 1596 1607$/tunnel 1596 1607 gradient 0/' "$fixture/track_light/AL1.txt" > "$work/cut/track_light/AL1.txt"
 shot() {   # node, name (the picture $work/NAME.ppm), [mods dir]; each shot its own user and pref folders, so four run side by side
-  if [ -n "${3:-}" ]; then m="--mods $3"; else m=""; fi
+  m="--mods ${3:-$fixture}"
   mkdir -p "$work/u_$2"
   printf 'profile=restomod\npsx_dir=\n' > "$work/u_$2/port.cfg"
   TNFS_LIGHT_TIME=1 TNFS_WEATHER=clear TNFS_AUTOPILOT=1 TNFS_VIEW=1 TNFS_NO_HUD=1 TNFS_START_NODE=$1 SDL_VIDEO_DRIVER=dummy SDL_AUDIO_DRIVER=dummy TNFS_PREF_DIR="$work/p_$2" \

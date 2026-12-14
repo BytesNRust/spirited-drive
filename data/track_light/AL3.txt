@@ -6,20 +6,31 @@ tunnel 1080 1119
 snow 1
 snow_map 3 36
 snow_map 4 37
-tunnel 1240 1303
-tunnel 1488 1560
-tunnel 1680 1692 gradient 0
-tunnel 1812 1851
+tunnel 1240 1303 gradient 3
+tunnel 1488 1560 gradient 1
+tunnel 1680 1692 gradient 1
+tunnel 1811 1852 gradient 3
 
 time A
-  tunnel_look 26.4052 ffffff lamps 90 reach 1
+  tunnel_look 67.333335 ffffff lamps 90 reach 1
 
 time B
-  tunnel_look 39.2157 ffffff lamps 90 reach 1
-  tunnel_look 616 639 7.84314 lamps 10
+  tunnel_look 10 ffffff lamps 50 reach 1
+  tunnel_look 1488 1560 80
+  tunnel_look 1680 1692 110
+  rows 1077 1077 200 255 162 50 50 0 255 152 50 50 50
+  rows 1078 1078 150 140 146 40 40 40 140 128 40 40 40
+  rows 1076 1076 255 255 182 11 99 99 193 182 25 99 99
+  rows 1079 1079 255 140 70 30 30 30 140 110 30 30 30
+  rows 1080 1080 255 255 130 20 20 20 255 130 20 20 20
+  rows 1237 1237 255 255 162 30 50 50 140 159 50 50 50
+  rows 1238 1238 255 140 83 20 30 30 140 129 40 40 40
+  rows 1239 1239 255 140 60 20 20 20 140 114 0 0 0
+  rows 1240 1240 255 255 50 0 0 0 255 130 0 0 0
+  rows 1241 1241 255 255 100 0 0 0 255 130 0 0 0
 
 time C
-  tunnel_look 24.7059 ffffff lamps 90 reach 1
+  tunnel_look 63.000005 ffffff lamps 90 reach 1
 
 time N
-  tunnel_look 23.5294 ffffff lamps 90 reach 1
+  tunnel_look 60 ffffff lamps 90 reach 1
