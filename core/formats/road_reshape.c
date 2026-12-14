@@ -395,14 +395,19 @@ static void turned_about(int turn, double *x, double *z)
     *z = vz * c - vx * s;
 }
 
-/* the move that takes node `from` onto node `to`'s place and heading */
-static Move onto(const uint8_t *tri, int from, int to)
+/* the move that takes node `from` onto node `to`'s place and heading; `to` == `count`, the road's end, is one more step on from the last node: the closing
+ * node is not read, the CD's stages leave it all zeros */
+static Move onto(const uint8_t *tri, int from, int to, int count)
 {
-    const uint8_t *a = tri + TRI_NODES_OFFSET + (size_t)from * TRI_NODE_SIZE, *b = tri + TRI_NODES_OFFSET + (size_t)to * TRI_NODE_SIZE;
+    const int real = to < count ? to : count - 1;
+    const uint8_t *a = tri + TRI_NODES_OFFSET + (size_t)from * TRI_NODE_SIZE, *b = tri + TRI_NODES_OFFSET + (size_t)real * TRI_NODE_SIZE;
+    const uint8_t *before = real < to ? b - TRI_NODE_SIZE : b;
+    double target[3];
+    for (int k = 0; k < 3; ++k) target[k] = get_i32(b + 8 + 4 * k) + ((double)get_i32(b + 8 + 4 * k) - get_i32(before + 8 + 4 * k));
     const int turn = wrapped(get_i16(b + 0x18) - get_i16(a + 0x18));
     double x = get_i32(a + 8), z = get_i32(a + 16);
     turned_about(turn, &x, &z);
-    return (Move){ turn, get_i32(b + 8) - x, (double)get_i32(b + 12) - get_i32(a + 12), get_i32(b + 16) - z };
+    return (Move){ turn, target[0] - x, target[1] - get_i32(a + 12), target[2] - z };
 }
 
 /* `outer` after `inner` */
@@ -425,6 +430,8 @@ static void put_node(const Splicing *s, int i, int j, Move move)
 {
     uint8_t *node = s->header + TRI_NODES_OFFSET + (size_t)j * TRI_NODE_SIZE;
     memcpy(node, s->tri + TRI_NODES_OFFSET + (size_t)i * TRI_NODE_SIZE, TRI_NODE_SIZE);
+    static const uint8_t zeros[TRI_NODE_SIZE];
+    if (i == s->count && memcmp(node, zeros, sizeof zeros) == 0) return;   /* an empty closing node stays empty */
     double x = get_i32(node + 8), z = get_i32(node + 16);
     turned_about(move.turn, &x, &z);
     put_i32(node + 8, (int32_t)llround(x + move.x));
@@ -478,14 +485,14 @@ static int walk(const Splicing *s, const RoadReshapeList *list, int *moved_to, i
         for (int e = 0; e < list->splice_count; ++e) {   /* a copy goes in before a cut at the same node */
             const RoadSplice *c = &list->splice[e];
             if (c->at != i || c->nodes < 0) continue;
-            move = composed(move, onto(s->tri, i - c->nodes, i));
+            move = composed(move, onto(s->tri, i - c->nodes, i, s->count));
             for (int from = i - c->nodes; from < i; ++from) put_node(s, from, j++, move);
         }
         int cut = 0;
         for (int e = 0; e < list->splice_count; ++e)
             if (list->splice[e].at == i && list->splice[e].nodes < 0) cut = -list->splice[e].nodes;
         if (cut > 0) {
-            move = composed(move, onto(s->tri, i + cut, i));
+            move = composed(move, onto(s->tri, i + cut, i, s->count));
             for (int gone = i; gone < i + cut; ++gone) moved_to[gone] = -1;
             i += cut - 1;
             continue;
