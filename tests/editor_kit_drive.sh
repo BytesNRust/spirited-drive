@@ -37,5 +37,13 @@ drive "ui-click:kit_light_stage_2,patience:10,sun:90,45,60," || fail "Drive on s
 grep -q '^drive: running MYROAD2 ' "$work/log" || fail "the drive is not stage 2's: $(grep '^drive' "$work/log")"
 grep -qi 'track light: .*/mods/track_light/myroad2\.txt' "$work/game.log" || fail "the game did not race stage 2 with the panel's light: $(grep -i 'track light\|fatal\|no track' "$work/game.log" "$work/game.out")"
 
+# a cut before the node shown: the car is put at the same place of the road, which the build numbers anew
+node_of() { sed -n 's/^drive: running MYROAD2 . node \([0-9]*\) .*/\1/p' "$work/log"; }
+drive "ui-click:kit_light_stage_2,patience:10,ui-at:node_slider,0.5,sun:90,45,60," || fail "Drive at the middle: $(tail -15 "$work/log")"
+whole=$(node_of)
+printf 'first\tat\tlast\tdx\tdz\ncut\t100\t200\n' > "$kit/stage2/reshape.tsv"
+drive "ui-click:kit_light_stage_2,patience:10,ui-at:node_slider,0.5,sun:90,45,60," || fail "Drive with a cut: $(tail -15 "$work/log")"
+[ "$(node_of)" = "$((whole - 200))" ] || fail "node $whole behind a cut of 200 nodes is $((whole - 200)), the car was put at $(node_of)"
+
 [ "$failures" -eq 0 ] && echo "editor_kit_drive: ok"
 exit "$failures"

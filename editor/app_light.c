@@ -2,6 +2,7 @@
 #include "app.h"
 #include "formats/tri.h"
 #include "kit_art.h"
+#include "kit_reshape.h"
 #include "original_track_trace.h"
 #include "studio/fsio.h"
 
@@ -282,11 +283,29 @@ int app_light_drive_running(const App *a)
     return a->light.drive.state == LIGHT_DRIVE_RUNNING;
 }
 
+/* the photo's node on the road the game runs, `*built` nodes long: a whole track's stage may be cut or lengthened (kit_reshape.h) */
+static unsigned game_node(const LightUi *ui, unsigned *built)
+{
+    const unsigned node = (unsigned)(ui->node < 0 ? 0 : ui->node);
+    *built = ui->session.file.nodes;
+    return ui->stages > 1 ? kit_reshape_built_node(&ui->road, node, ui->session.file.nodes, built) : node;
+}
+
+/* read when a drive or a photo starts, so that a cut made since the stage was opened counts */
+static void road_reread(App *a)
+{
+    if (a->kind == APP_KIND_KIT && a->light.stages > 1) kit_reshape_list(a->dir, a->light.stage + 1, &a->light.road);
+}
+
 /* the node the test drive starts at: the photo's node, brought to where the game runs a car (light_drive_node) */
 static unsigned drive_node(const App *a)
 {
     const LightUi *const ui = &a->light;
-    if (ui->stages > 1) return light_drive_kit_node(app_kit_circuit(a), ui->session.file.nodes, (unsigned)(ui->node < 0 ? 0 : ui->node));   /* a whole track's stage */
+    if (ui->stages > 1) {   /* a whole track's stage */
+        unsigned built = 0;
+        const unsigned node = game_node(ui, &built);
+        return light_drive_kit_node(app_kit_circuit(a), built, node);
+    }
     return light_drive_node(ui->session.track, ui->session.file.nodes, (unsigned)(ui->node < 0 ? 0 : ui->node));
 }
 
@@ -314,12 +333,14 @@ int app_light_drive(App *a)
     size_t size = 0;
     char *text = light_track_session_drive_text(&ui->session, &size);
     if (text == NULL) return set_error(a, "out of memory"), 0;
+    road_reread(a);
     const int ok = light_drive_start(&ui->drive, a->game, a->export_src.cd, ui->session.track, light_ui_time_letter(ui->time), drive_node(a), ui->weather, text, size, why, sizeof why);
     free(text);
     if (!ok) return set_error(a, why), 0;
     ui->drive_serial = ui->edit_serial;
     ui->error[0] = '\0';
-    if (drive_node(a) != (unsigned)ui->node)
+    unsigned built = 0;
+    if (drive_node(a) != game_node(ui, &built))
         snprintf(a->status, sizeof a->status, "drive: %s, %s, node %u (the car runs only there: the photo's node %d is outside the race): the game's window follows every edit (F10 holds the car, F11 copies a brightness line)", ui->session.track,
                  light_ui_time_name(ui->time), drive_node(a), ui->node);
     else
@@ -389,7 +410,9 @@ int app_light_photo(App *a)
     char why[LIGHT_PHOTO_WHY];
     set_masks(a);   /* an original track: the masks of its folder go in front of the game's */
     ui->photo.nodes = ui->session.nodes;   /* the made rows of the Rows grid come back with the photo */
-    const int ok = light_photo_start(&ui->photo, a->game, a->export_src.cd, ui->session.track, light_ui_time_letter(ui->time), (unsigned)ui->node, ui->view, ui->hud, light_photo_view_ticks(ui->view), text, size,
+    road_reread(a);
+    unsigned built = 0;
+    const int ok = light_photo_start(&ui->photo, a->game, a->export_src.cd, ui->session.track, light_ui_time_letter(ui->time), game_node(ui, &built), ui->view, ui->hud, light_photo_view_ticks(ui->view), text, size,
                                      why, sizeof why);
     free(text);
     if (!ok) {
@@ -428,7 +451,8 @@ int app_light_poll(App *a, double now)
     /* the comparison pictures wait for the window's own photo (one game at a time) and for a change to settle */
     const int waiting = ui->photo.state == LIGHT_PHOTO_RUNNING || ui->edit_serial != ui->photo_serial || now - ui->edit_at < LIGHT_UI_SETTLE;
     set_masks(a);
-    return light_compare_poll(&ui->compare, &ui->session, ui->edit_serial, light_ui_time_letter(ui->time), ui->node, ui->view, ui->hud, a->game, a->export_src.cd, waiting);
+    unsigned built = 0;
+    return light_compare_poll(&ui->compare, &ui->session, ui->edit_serial, light_ui_time_letter(ui->time), (int)game_node(ui, &built), ui->view, ui->hud, a->game, a->export_src.cd, waiting);
 }
 
 int app_light_photo_due(const App *a)

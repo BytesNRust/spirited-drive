@@ -143,3 +143,24 @@ int kit_reshape_drag(const char *kit, int stage, int first, int at, int last, do
     list.edit[e].dx += dx, list.edit[e].dz += dz;
     return keep(kit, stage, path, &list, before, len, history, why, cap);
 }
+
+void kit_reshape_list(const char *kit, int stage, RoadReshapeList *list)
+{
+    char path[PATH_MAX], why[256];
+    size_t len = 0;
+    char *text = read_list(kit, stage, path, sizeof path, list, &len, why, sizeof why);
+    if (text == NULL) memset(list, 0, sizeof *list);
+    free(text);
+}
+
+unsigned kit_reshape_built_node(const RoadReshapeList *list, unsigned node, unsigned nodes, unsigned *built)
+{
+    int count = (int)nodes;
+    for (int i = 0; i < list->splice_count; ++i) count += list->splice[i].nodes;
+    *built = count > 0 ? (unsigned)count : 0;
+    for (unsigned n = node; n < nodes; ++n) {
+        const int at = road_reshape_built_index(list, (int)n);
+        if (at >= 0) return (unsigned)at;
+    }
+    return *built > 0 ? *built - 1 : 0;   /* everything from it on is cut */
+}

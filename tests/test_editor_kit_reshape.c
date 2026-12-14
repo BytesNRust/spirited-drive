@@ -85,5 +85,16 @@ int main(int argc, char **argv)
     CHECK(kit_road_step(&history, 0, why, sizeof why));
     CHECK(strstr(list_text(kit), "cut\t") == NULL);
     kit_road_history_free(&history);
+
+    /* where a node of the tables is on the road the game builds: nodes 100..199 are cut and the 20 before node 60 repeated */
+    RoadReshapeList list = { 0 };
+    list.splice_count = 2;
+    list.splice[0] = (RoadSplice){ 60, 20 };
+    list.splice[1] = (RoadSplice){ 100, -100 };
+    unsigned built = 0;
+    CHECK(kit_reshape_built_node(&list, 10, 400, &built) == 10 && built == 320);
+    CHECK(kit_reshape_built_node(&list, 75, 400, &built) == 95);
+    CHECK(kit_reshape_built_node(&list, 150, 400, &built) == 120);   /* cut: the road goes on at the join */
+    CHECK(kit_reshape_built_node(&list, 399, 400, &built) == 319);
     return TEST_REPORT();
 }
