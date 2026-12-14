@@ -57,6 +57,7 @@ enum {
     TRI_DESCRIPTOR_SIZE = 16,
     TRI_SCENERY_SIZE = 16,
     TRI_NODES_OFFSET = 0x98C,    /* the node records in the file, TRI_NODE_SIZE bytes each */
+    TRI_SPEEDS_OFFSET = 0x15B0C, /* 3 bytes a segment: the computer drivers' speeds, the first their pace in m/s */
     TRI_NODE_SIZE = 36
 };
 

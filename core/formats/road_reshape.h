@@ -31,7 +31,9 @@ typedef struct {
 
 typedef struct {
     int moved;            /* nodes whose place changed */
-    int tighter_node;     /* the first node on a curve now tighter than the input's (its computer drivers' speed is the input's), -1 none */
+    int tighter_node;     /* the first node on a curve now tighter than the input's, -1 none */
+    int slowed;           /* segments whose computer drivers' speed was lowered for such a curve */
+    int kept_node;        /* the first node of such a segment whose speed was set by hand and so stays, -1 none */
 } RoadReshapeReport;
 
 /* The text of reshape.tsv: a "first at last dx dz" header line and a line of five numbers an edit, tab separated; empty lines and lines that start
@@ -43,8 +45,10 @@ size_t road_reshape_format(const RoadReshapeList *list, char *out, size_t cap);
 /* How far node `node` follows the edit's move: 1 at `at`, 0 from the stretch's ends outward, flat at all three. */
 double road_reshape_weight(const RoadReshape *edit, int node);
 
-/* The list applied to the TRI in place. 1; 0 with err naming the edit or the node, tri untouched. */
-int road_reshape_apply(uint8_t *tri, size_t size, const RoadReshapeList *list, RoadReshapeReport *report, ExchangeError *err);
+/* The list applied to the TRI in place. A segment on a curve the list closed gets its computer drivers' speed (the first byte of its three at
+ * 0x15b0c) lowered to the pace the CD's tracks give a curve of that radius, unless it differs from base_speeds, the base road's table at TRI_SPEEDS_OFFSET (3 bytes a
+ * segment): a speed set by hand stays. NULL: none is. 1; 0 with err naming the edit or the node, tri untouched. */
+int road_reshape_apply(uint8_t *tri, size_t size, const RoadReshapeList *list, const uint8_t *base_speeds, RoadReshapeReport *report, ExchangeError *err);
 
 /* The index in the built road of the base node `node`: itself, while every edit keeps the node count. */
 int road_reshape_built_index(const RoadReshapeList *list, int node);

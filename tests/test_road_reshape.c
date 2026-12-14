@@ -67,7 +67,7 @@ static double radians(int angle14) { return angle14 / 16384.0 * 2 * 3.1415926535
 static int apply(uint8_t *tri, size_t size, const RoadReshapeList *list, RoadReshapeReport *report, ExchangeError *err)
 {
     memset(err, 0, sizeof *err);
-    return road_reshape_apply(tri, size, list, report, err);
+    return road_reshape_apply(tri, size, list, NULL, report, err);
 }
 
 static void test_stays_and_follows(void)
@@ -226,6 +226,96 @@ static void test_terrain_inside(void)
     free(base);
 }
 
+enum { SPEEDS = 0x15B0C };
+
+/* the CD's pace for a curve of `radius` metres, m/s */
+static double pace_for(double radius)
+{
+    static const double at[][2] = { { 20.9, 30 }, { 50, 36 }, { 100, 42 }, { 150, 45 }, { 250, 48 }, { 500, 57 } };
+    if (radius <= at[0][0]) return at[0][1];
+    for (int i = 1; i < 6; ++i)
+        if (radius < at[i][0]) return at[i - 1][1] + (at[i][1] - at[i - 1][1]) * (radius - at[i - 1][0]) / (at[i][0] - at[i - 1][0]);
+    return 57;
+}
+
+/* the sharpest radius of a segment's nodes on the built road */
+static double segment_radius(const uint8_t *tri, size_t size, int segment)
+{
+    double radius = 1e9;
+    for (int i = 4 * segment; i < 4 * segment + 4; ++i)
+        for (int at = i - 1; at <= i; ++at) {
+            const TriNode a = node_of(tri, size, at), b = node_of(tri, size, at + 1);
+            const double turn = fabs(remainder(radians(b.orientation - a.orientation), radians(16384)));
+            if (turn == 0) continue;
+            const double apart = hypot(metres(b.position.x - a.position.x), metres(b.position.z - a.position.z));
+            if (apart / turn < radius) radius = apart / turn;
+        }
+    return radius;
+}
+
+/* The computer drivers slow only for the segments on a curve the edit closed; a speed set by hand and the other two bytes stay. */
+static void test_speeds_on_closed_curves(void)
+{
+    size_t size = 0;
+    uint8_t *base = road(SPACING, &size), *tri = base != NULL ? malloc(size) : NULL;
+    CHECK(tri != NULL);
+    if (tri == NULL) { free(base); return; }
+    for (int s = 0; s < SEGMENTS; ++s) base[SPEEDS + 3 * s] = 66, base[SPEEDS + 3 * s + 1] = 27, base[SPEEDS + 3 * s + 2] = 44;
+    uint8_t made[3 * SEGMENTS];
+    RoadReshapeReport report;
+    ExchangeError err;
+    const RoadReshapeList list = { 1, { { 30, 50, 70, 30.0, 0.0 } } };
+    memcpy(tri, base, size);
+    memset(&err, 0, sizeof err);
+    CHECK_EQ_INT(road_reshape_apply(tri, size, &list, base + SPEEDS, &report, &err), 1);
+    memcpy(made, tri + SPEEDS, sizeof made);
+    int lowered = 0;
+    for (int s = 0; s < SEGMENTS; ++s) {
+        CHECK_EQ_INT(made[3 * s + 1], 27);
+        CHECK_EQ_INT(made[3 * s + 2], 44);
+        const double radius = segment_radius(tri, size, s);
+        if (radius < 450) {   /* clearly closed */
+            CHECK(abs(made[3 * s] - (int)lround(pace_for(radius))) <= 1);
+            ++lowered;
+        } else if (radius > 550) {
+            CHECK_EQ_INT(made[3 * s], 66);
+        }
+    }
+    CHECK(lowered >= 3);
+    CHECK(report.slowed >= lowered);
+    CHECK_EQ_INT(report.kept_node, -1);
+
+    /* a speed set by hand (not the base's) stays, and is named; one already under the curve's pace stays */
+    int first = -1, second = -1;
+    for (int s = 0; s < SEGMENTS; ++s)
+        if (made[3 * s] < 66) {
+            if (first < 0) first = s;
+            else if (second < 0) second = s;
+        }
+    CHECK(second >= 0);
+    if (second >= 0) {
+        memcpy(tri, base, size);
+        tri[SPEEDS + 3 * first] = 80;
+        tri[SPEEDS + 3 * second] = 20;
+        uint8_t speeds[3 * SEGMENTS];
+        memcpy(speeds, base + SPEEDS, sizeof speeds);
+        speeds[3 * second] = 20;
+        CHECK_EQ_INT(road_reshape_apply(tri, size, &list, speeds, &report, &err), 1);
+        CHECK_EQ_INT(tri[SPEEDS + 3 * first], 80);
+        CHECK_EQ_INT(tri[SPEEDS + 3 * second], 20);
+        CHECK_EQ_INT(report.kept_node / 4, first);
+    }
+
+    /* a gentle bend changes no speed; a refused list none either */
+    memcpy(tri, base, size);
+    const RoadReshapeList gentle = { 1, { { 30, 60, 90, 8.0, 0.0 } } };
+    CHECK_EQ_INT(road_reshape_apply(tri, size, &gentle, base + SPEEDS, &report, &err), 1);
+    CHECK_MEM(tri + SPEEDS, base + SPEEDS, 3 * SEGMENTS);
+    CHECK_EQ_INT(report.slowed, 0);
+    free(tri);
+    free(base);
+}
+
 static void test_text(void)
 {
     RoadReshapeList list = { 2, { { 30, 60, 90, 8.5, -2.25 }, { 100, 104, 110, 0.0, 3.0 } } }, got;
@@ -252,6 +342,7 @@ int main(void)
     test_stays_and_follows();
     test_limits();
     test_terrain_inside();
+    test_speeds_on_closed_curves();
     test_text();
     return TEST_REPORT();
 }

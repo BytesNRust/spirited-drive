@@ -5,6 +5,7 @@
 #include "formats/mod_ini.h"
 #include "formats/resource_exchange.h"
 #include "formats/road_reshape.h"
+#include "formats/tri.h"
 #include "formats/track_kit_paths.h"
 #include "formats/track_piece.h"
 #include "formats/validate.h"
@@ -276,12 +277,26 @@ static int reshape_road(const char *kit, const char *stem, int n, FileSet *out, 
     SetFile *road = NULL;
     for (size_t i = 0; i < out->count; ++i)
         if (strcmp(out->file[i].name, rel) == 0) road = &out->file[i];
+    /* the base's speeds: a segment whose table row differs was set by hand */
+    char base_rel[PATH_MAX], base_path[PATH_MAX];
+    snprintf(base_rel, sizeof base_rel, "base/%d/%s", n, TRACK_KIT_PARTS[0].base);
+    size_t base_size = 0;
+    uint8_t *base = fsio_find_ci(kit, base_rel, base_path, sizeof base_path) ? fsio_read_file(base_path, &base_size, err) : NULL;
+    if (base == NULL || base_size < TRI_SPEEDS_OFFSET + 3 * TRI_SEGMENT_CAPACITY) {
+        exchange_fail(err, "the kit has no %s", base_rel);
+        free(text);
+        free(base);
+        return 0;
+    }
     const int ok = road != NULL && road_reshape_parse((const char *)text, len, &list, &why) &&
-                   road_reshape_apply(road->data, road->size, &list, &report, &why);
+                   road_reshape_apply(road->data, road->size, &list, base + TRI_SPEEDS_OFFSET, &report, &why);
     free(text);
+    free(base);
     if (!ok) { exchange_fail(err, "stage%d/%s", n, why.message); return 0; }
-    if (report.tighter_node >= 0)
-        printf("%s: the curve at node %d is tighter than the track's: the computer drivers keep the track's speed there\n", source, report.tighter_node);
+    if (report.slowed > 0)
+        printf("%s: the curve at node %d is tighter than the track's: the computer drivers' speed is lowered on %d segments\n", source, report.tighter_node, report.slowed);
+    if (report.kept_node >= 0)
+        printf("%s: the curve at node %d is tighter than the track's: the computer drivers keep the speed set by hand there\n", source, report.kept_node);
     return 1;
 }
 
