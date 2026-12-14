@@ -4,6 +4,7 @@
 
 #include "formats/mod_ini.h"
 #include "formats/resource_exchange.h"
+#include "formats/road_reshape.h"
 #include "formats/track_kit_paths.h"
 #include "formats/track_piece.h"
 #include "formats/validate.h"
@@ -256,6 +257,33 @@ static int build_part(const char *kit, const TrackKitPart *part, const char *ste
     return ok;
 }
 
+/* stage n's reshaped stretches (formats/road_reshape.h), laid over the road just built. The kit's tables, and so track_kit_road, keep the base's
+ * nodes: the list is the edit. A kit with no list is left as it is. */
+static int reshape_road(const char *kit, const char *stem, int n, FileSet *out, ExchangeError *err)
+{
+    char source[PATH_MAX], path[PATH_MAX], rel[PATH_MAX], root[16];
+    snprintf(source, sizeof source, "stage%d/%s", n, KIT_RESHAPE_FILE);
+    if (!fsio_find_ci(kit, source, path, sizeof path)) return 1;
+    size_t len = 0;
+    uint8_t *text = fsio_read_file(path, &len, err);
+    if (text == NULL) return 0;
+    RoadReshapeList list;
+    RoadReshapeReport report;
+    ExchangeError why = { { 0 } };
+    snprintf(root, sizeof root, "%s%d", stem, n);
+    snprintf(rel, sizeof rel, TRACK_KIT_PARTS[0].piece, root);
+    SetFile *road = NULL;
+    for (size_t i = 0; i < out->count; ++i)
+        if (strcmp(out->file[i].name, rel) == 0) road = &out->file[i];
+    const int ok = road != NULL && road_reshape_parse((const char *)text, len, &list, &why) &&
+                   road_reshape_apply(road->data, road->size, &list, &report, &why);
+    free(text);
+    if (!ok) { exchange_fail(err, "stage%d/%s", n, why.message); return 0; }
+    if (report.tighter_node >= 0)
+        printf("%s: the curve at node %d is tighter than the track's: the computer drivers keep the track's speed there\n", source, report.tighter_node);
+    return 1;
+}
+
 /* the kit's card: a track's, with a stem of its own */
 static int kit_card(const char *kit, ModInfo *info, TrackPieceSpec *spec, FileSet *out, ExchangeError *err)
 {
@@ -296,8 +324,10 @@ int track_kit_build_dir(const char *kit, ExchangeError *err)
     FileSet out;
     fileset_init(&out);
     int ok = kit_card(kit, &info, &spec, &out, err);
-    for (int n = 1; ok && n <= spec.segments; ++n)
+    for (int n = 1; ok && n <= spec.segments; ++n) {
         for (int p = 0; ok && p < TRACK_KIT_PART_COUNT; ++p) ok = build_part(kit, &TRACK_KIT_PARTS[p], info.stem, n, &out, err);
+        ok = ok && reshape_road(kit, info.stem, n, &out, err);
+    }
     char dir[PATH_MAX], zip[PATH_MAX];
     snprintf(dir, sizeof dir, "%s/%s", kit, TRACK_KIT_BUILD_PIECE);
     snprintf(zip, sizeof zip, "%s/%s/%s.zip", kit, TRACK_KIT_BUILD, ok ? info.id : "");
