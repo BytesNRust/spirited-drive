@@ -695,6 +695,23 @@ int kit_art_add(const char *kit, int stage, const char *png, int w, int h, int *
 }
 
 /* The added picture `name` out of every bank, and the descriptors that showed it as the road had them */
+/* 1 when `name`'s row is the last of its bank's table (or cannot be read: the removal says why) */
+static int last_row(const char *kit, int stage, int part, const char *name)
+{
+    char tsv[1024], dir[KIT_ART_NAME];
+    const char *slash = strrchr(name, '/');
+    ExchangeError err = { { 0 } };
+    size_t size = 0, at = 0, n = 0;
+    char *table = slash != NULL && table_path(kit, stage, part, name, tsv, sizeof tsv, dir, sizeof dir) ? (char *)fsio_read_file(tsv, &size, &err) : NULL;
+    int last = 1;
+    if (table != NULL && find_row(table, size, slash + 1, &at, &n)) {
+        size_t next = at + n, next_n = 0;
+        last = next_row(table, size, &next, &next_n) == NULL;
+    }
+    free(table);
+    return last;
+}
+
 static int remove_added(const char *kit, int stage, const FileSet *made, const char *name, ExchangeError *err)
 {
     int parts[KIT_ART_BANKS];
@@ -703,10 +720,13 @@ static int remove_added(const char *kit, int stage, const FileSet *made, const c
     const char *slash = strrchr(name, '/'), *label = strrchr(name, '_');
     if (count == 0 || slash == NULL || label == NULL) { exchange_fail(err, "%s is not an added picture", name); return 0; }
     const int bank = atoi(name + 4), id = single ? atoi(label + 1) / 100 : bank;
+    /* only the last added goes: a single bank's rows stay numbered (its ids do not always rise), else the banks do */
     uint8_t mine[KIT_ART_TEXTURES] = { 0 };
     added_ids(kit, stage, parts[0], made, single, mine);
-    for (int later = id + 1; later < KIT_ART_TEXTURES; ++later)
-        if (mine[later]) { exchange_fail(err, "take the pictures added later out first"); return 0; }
+    int later = 0;
+    for (int other = id + 1; !single && other < KIT_ART_TEXTURES; ++other) later |= mine[other];
+    for (int b = 0; single && !later && b < banks; ++b) later = !last_row(kit, stage, parts[b], name);
+    if (later) { exchange_fail(err, "take the pictures added later out first"); return 0; }
 
     Road road;
     if (!road_read(kit, stage, &road, err)) { road_free(&road); return 0; }
