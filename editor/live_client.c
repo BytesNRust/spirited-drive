@@ -1,0 +1,163 @@
+#include "live_client.h"
+
+#include "live/live_frame.h"
+#include "live/live_wire.h"
+
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#ifdef _WIN32
+#include <windows.h>
+static unsigned long process_id(void) { return (unsigned long)GetCurrentProcessId(); }
+static void nap(int ms) { Sleep((DWORD)ms); }
+#else
+#include <unistd.h>
+static unsigned long process_id(void) { return (unsigned long)getpid(); }
+static void nap(int ms) { usleep((useconds_t)ms * 1000); }
+#endif
+
+enum { STOP_WAIT_MS = 2000 };
+
+/* the game's environment: the caller's without TNFS_* and SDL_* (a variable of the person's cannot change the view), with no window and no sound */
+static char **environment(char *const *base)
+{
+    static char *const own[] = { "SDL_VIDEO_DRIVER=dummy", "SDL_AUDIO_DRIVER=dummy", "SDL_AUDIODRIVER=dummy" };
+    const size_t owned = sizeof own / sizeof *own;
+    size_t n = 0;
+    while (base != NULL && base[n] != NULL) ++n;
+    char **const envp = malloc((n + owned + 1) * sizeof *envp);
+    if (envp == NULL) return NULL;
+    size_t kept = 0;
+    for (size_t i = 0; i < n; ++i)
+        if (strncmp(base[i], "TNFS_", 5) != 0 && strncmp(base[i], "SDL_", 4) != 0) envp[kept++] = base[i];
+    for (size_t i = 0; i < owned; ++i) envp[kept++] = own[i];
+    envp[kept] = NULL;
+    return envp;
+}
+
+int live_client_start(LiveClient *c, const LiveClientSetup *s, char *const *base, char *why, size_t why_cap)
+{
+    static unsigned starts;
+    char name[32];
+    snprintf(name, sizeof name, "tnfs-live-%lu-%u", process_id(), ++starts);
+    if (!live_shm_create(&c->shm, name, live_frame_bytes())) {
+        snprintf(why, why_cap, "could not make the shared picture");
+        return 0;
+    }
+    live_frame_init(c->shm.data);
+    c->seen = 0;
+    c->line_len = 0;
+    c->frame_seen = 0;
+    c->frames = c->picks = c->refused = 0;
+    char *argv[12];
+    int n = 0;
+    argv[n++] = (char *)s->game;
+    argv[n++] = "--data";
+    argv[n++] = (char *)s->data;
+    argv[n++] = "--user";
+    argv[n++] = (char *)s->user;
+    if (s->mods != NULL) argv[n++] = "--mods", argv[n++] = (char *)s->mods;
+    argv[n++] = "--live";
+    argv[n++] = (char *)s->stem;
+    argv[n++] = name;
+    argv[n] = NULL;
+    char **const envp = environment(base);
+    int started = 0;
+    if (envp == NULL) snprintf(why, why_cap, "out of memory");
+    else started = proc_start_input(&c->run, argv, envp, NULL, why, why_cap);
+    free(envp);
+    if (!started) live_shm_close(&c->shm);
+    return started;
+}
+
+static void reply(LiveClient *c, const char *line)
+{
+    unsigned frame;
+    int k, node, column, object;
+    if (sscanf(line, "live:frame %u", &frame) == 1) {
+        c->frames = frame;
+    } else if (sscanf(line, "live:pick %d %d %d %d", &k, &node, &column, &object) == 4) {
+        c->pick_kind = k, c->pick_node = node, c->pick_column = column, c->pick_object = object;
+        ++c->picks;
+    } else if (strcmp(line, "live:error tri") == 0) {
+        ++c->refused;
+    }
+}
+
+int live_client_poll(LiveClient *c)
+{
+    const int running = proc_poll(&c->run);
+    size_t fresh = c->run.log_total - c->seen;
+    c->seen = c->run.log_total;
+    if (fresh > c->run.log_len) {   /* more came than the log keeps: what is left starts anywhere */
+        fresh = c->run.log_len;
+        c->line_len = 0;
+    }
+    for (size_t i = c->run.log_len - fresh; i < c->run.log_len; ++i) {
+        const char ch = c->run.log[i];
+        if (ch == '\n') {
+            while (c->line_len > 0 && c->line[c->line_len - 1] == '\r') --c->line_len;
+            c->line[c->line_len] = '\0';
+            reply(c, c->line);
+            c->line_len = 0;
+        } else if (c->line_len + 1 < sizeof c->line) {
+            c->line[c->line_len++] = ch;
+        }
+    }
+    return running;
+}
+
+int live_client_frame(LiveClient *c, uint8_t *rgb, size_t cap, int *w, int *h)
+{
+    return c->shm.data != NULL && live_frame_read(c->shm.data, &c->frame_seen, rgb, cap, w, h);
+}
+
+static void put32(uint8_t *p, uint32_t v)
+{
+    for (int i = 0; i < 4; ++i) p[i] = (uint8_t)(v >> (8 * i));
+}
+
+static int send_data(LiveClient *c, LiveType type, const void *data, size_t size)
+{
+    if (size >= LIVE_WIRE_MAX) return 0;
+    uint8_t head[5];
+    put32(head, (uint32_t)size + 1);
+    head[4] = (uint8_t)type;
+    return proc_write(&c->run, head, sizeof head) && (size == 0 || proc_write(&c->run, data, size));
+}
+
+static int send_numbers(LiveClient *c, LiveType type, const int32_t *v, int n)
+{
+    uint8_t payload[24];
+    for (int i = 0; i < n; ++i) put32(payload + 4 * i, (uint32_t)v[i]);
+    return send_data(c, type, payload, (size_t)n * 4);
+}
+
+int live_client_chase(LiveClient *c, int32_t node, int32_t lane)
+{
+    return send_numbers(c, LIVE_CHASE, (const int32_t[2]){ node, lane }, 2);
+}
+
+int live_client_cam(LiveClient *c, int32_t x, int32_t y, int32_t z, int32_t yaw, int32_t pitch)
+{
+    return send_numbers(c, LIVE_CAM, (const int32_t[6]){ x, y, z, yaw, pitch, 0 }, 6);
+}
+
+int live_client_tri(LiveClient *c, const void *tri, size_t size) { return send_data(c, LIVE_TRI, tri, size); }
+
+int live_client_settle(LiveClient *c) { return send_data(c, LIVE_SETTLE, NULL, 0); }
+
+int live_client_pick(LiveClient *c, int x, int y)
+{
+    return send_numbers(c, LIVE_PICK, (const int32_t[2]){ x, y }, 2);
+}
+
+int live_client_busy(const LiveClient *c) { return proc_pending(&c->run) > 0; }
+
+void live_client_stop(LiveClient *c)
+{
+    if (c->run.running && send_data(c, LIVE_QUIT, NULL, 0))
+        for (int t = 0; t < STOP_WAIT_MS && live_client_poll(c); t += 10) nap(10);
+    proc_free(&c->run);
+    live_shm_close(&c->shm);
+}
