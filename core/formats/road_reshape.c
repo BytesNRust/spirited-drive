@@ -646,7 +646,52 @@ static int is_word(const char *word, const char *stop, const char *name)
 }
 
 /* One line [line, end) of a light or places file into `out` (`cap` bytes), its nodes moved; the bytes written, 0 for a line that goes */
-static size_t remap_line(const RoadReshapeList *list, const char *line, const char *end, char *out, size_t cap)
+typedef struct { int from, to; } Span;
+
+/* the built nodes of [a, b], `shift` nodes on (a copy's); the cut ends go, and nothing is added where all is cut */
+static void add_span(const RoadReshapeList *list, int a, int b, int shift, Span *span, int *count)
+{
+    while (a <= b && road_reshape_built_index(list, a) < 0) ++a;
+    while (b >= a && road_reshape_built_index(list, b) < 0) --b;
+    if (a <= b) span[(*count)++] = (Span){ road_reshape_built_index(list, a) + shift, road_reshape_built_index(list, b) + shift };
+}
+
+static int by_from(const void *x, const void *y) { return ((const Span *)x)->from - ((const Span *)y)->from; }
+
+/* the built spans lit as [a, b]: its own nodes (apart where a copy went inside) and the copies of those a repeat takes, joined where they touch */
+static int range_spans(const RoadReshapeList *list, int a, int b, int copies, Span *span)
+{
+    int count = 0;
+    if (!copies) {
+        add_span(list, a, b, 0, span, &count);
+        return count;
+    }
+    for (int from = a, to; from <= b; from = to + 1) {
+        to = b;
+        for (int i = 0; i < list->splice_count; ++i)
+            if (list->splice[i].nodes > 0 && list->splice[i].at > from && list->splice[i].at - 1 < to) to = list->splice[i].at - 1;
+        add_span(list, from, to, 0, span, &count);
+    }
+    for (int i = 0; i < list->splice_count; ++i) {
+        const RoadSplice *c = &list->splice[i];
+        const int first = c->at - c->nodes;
+        if (c->nodes <= 0 || a >= c->at || b < first) continue;
+        /* the copy starts after the stretch's last node, so its nodes are a stretch's length after their own */
+        add_span(list, a > first ? a : first, b < c->at - 1 ? b : c->at - 1, c->nodes, span, &count);
+    }
+    qsort(span, (size_t)count, sizeof *span, by_from);
+    int joined = 0;
+    for (int i = 0; i < count; ++i) {
+        if (joined > 0 && span[i].from <= span[joined - 1].to + 1) {
+            if (span[i].to > span[joined - 1].to) span[joined - 1].to = span[i].to;
+        } else {
+            span[joined++] = span[i];
+        }
+    }
+    return joined;
+}
+
+static size_t remap_line(const RoadReshapeList *list, const char *line, const char *end, int copies, char *out, size_t cap)
 {
     static const char *const ranged[] = { "tunnel", "canyon", "car_dim", "brightness", "tone", "rows", "tunnel_look" };
     const char *at = line, *stop, *key = word_at(&at, end, &stop), *key_end = stop;
@@ -671,28 +716,55 @@ static size_t remap_line(const RoadReshapeList *list, const char *line, const ch
         memcpy(out, line, (size_t)(end - line));
         return (size_t)(end - line);
     }
-    while (a <= b && road_reshape_built_index(list, a) < 0) ++a;
-    while (b >= a && road_reshape_built_index(list, b) < 0) --b;
-    if (a > b) return 0;
-    return (size_t)snprintf(out, cap, "%.*s%d%.*s%d%.*s", (int)(first - line), line, road_reshape_built_index(list, a), (int)(second - first_end), first_end,
-                           road_reshape_built_index(list, b), (int)(end - second_end), second_end);
+    Span span[2 * ROAD_SPLICE_MAX + 1];
+    const int spans = range_spans(list, a, b, copies, span);
+    size_t wrote = 0;
+    for (int i = 0; i < spans; ++i)
+        wrote += (size_t)snprintf(out + wrote, cap - wrote, "%s%.*s%d%.*s%d%.*s", i > 0 ? "\n" : "", (int)(first - line), line, span[i].from, (int)(second - first_end), first_end,
+                                  span[i].to, (int)(end - second_end), second_end);
+    return wrote;
+}
+
+/* whether the game still takes the range lines (track_light_track.c): 64 of a kind in a time, the track's tunnels counted with each time's looks */
+static int ranges_fit(const char *text, size_t len)
+{
+    static const char *const key[] = { "tunnel", "tunnel_look", "brightness", "tone" };
+    int count[4] = { 0 };
+    for (size_t at = 0; at < len;) {
+        size_t end = at;
+        while (end < len && text[end] != '\n') ++end;
+        const char *p = text + at, *stop, *word = word_at(&p, text + end, &stop);
+        if (is_word(word, stop, "time")) count[1] = count[2] = count[3] = 0;
+        for (int i = 0; i < 4; ++i)
+            if (is_word(word, stop, key[i])) ++count[i];
+        if (count[0] + count[1] > 64 || count[2] > 64 || count[3] > 64) return 0;
+        at = end + 1;
+    }
+    return 1;
+}
+
+static size_t remap_text(const RoadReshapeList *list, const char *text, size_t len, int copies, char *out, size_t cap)
+{
+    size_t used = 0;
+    for (size_t at = 0; at < len;) {
+        size_t end = at;
+        while (end < len && text[end] != '\n') ++end;
+        const size_t wrote = remap_line(list, text + at, text + end, copies, out + used, cap - used);
+        used += wrote;
+        if (end < len && (wrote > 0 || end == at)) out[used++] = '\n';
+        at = end + 1;
+    }
+    return used;
 }
 
 char *road_reshape_remap(const RoadReshapeList *list, const char *text, size_t len, size_t *out_len)
 {
     *out_len = 0;
-    const size_t cap = 4 * len + 64;
-    char *out = malloc(cap);   /* a node number grows by a few digits at most, a line with one is longer than them, and a lamp's or a paint line's is written twice at most */
+    const size_t cap = (2 * ROAD_SPLICE_MAX + 2) * (len + 64);   /* a line is written once a span at most */
+    char *out = malloc(cap);
     if (out == NULL) return NULL;
-    size_t used = 0;
-    for (size_t at = 0; at < len;) {
-        size_t end = at;
-        while (end < len && text[end] != '\n') ++end;
-        const size_t wrote = remap_line(list, text + at, text + end, out + used, cap - used);
-        used += wrote;
-        if (end < len && (wrote > 0 || end == at)) out[used++] = '\n';
-        at = end + 1;
-    }
+    size_t used = remap_text(list, text, len, 1, out, cap);
+    if (!ranges_fit(out, used)) used = remap_text(list, text, len, 0, out, cap);   /* better a copy unlit than a file the game refuses */
     *out_len = used;
     return out;
 }
