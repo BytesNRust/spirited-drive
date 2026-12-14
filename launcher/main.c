@@ -308,13 +308,13 @@ static void folder_step(Manager *m, int scripted)
     else if (!platform_open_user_dir()) snprintf(m->message, sizeof m->message, "The folder could not be opened: %s", SDL_GetError());
 }
 
-/* Add to edition: the mod just installed is switched on there, and that edition is shown */
+/* Add to edition: the chosen mod is switched on there, and that edition is shown */
 static void add_step(Manager *m)
 {
     if (!m->add_asked) return;
     m->add_asked = 0;
-    if (editions_model_add(m->model, m->add_to, m->fresh_id)) {
-        printf("added: %s|%s\n", m->fresh_id, m->model->list[m->model->selected].id);
+    if (editions_model_add(m->model, m->add_to, m->add_id)) {
+        printf("added: %s|%s\n", m->add_id, m->model->list[m->model->selected].id);
         m->page = PAGE_EDITIONS;
         m->fresh_id[0] = m->installed_message[0] = '\0';
         m->rows_stale = 1;

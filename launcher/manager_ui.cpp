@@ -102,6 +102,31 @@ void sidebar(Manager *m)
 const float CARD_WIDTH_CHARS = 12.0f;   // a car's card is 309 x 166
 const float CARD_ASPECT = 166.0f / 309.0f;
 
+// the list "Add to edition..." opens: the editions and a new one; the choice asks main to switch `id` on there
+void add_popup(Manager *m, const char *id)
+{
+    if (!ImGui::BeginPopup("add_to")) return;
+    char probe[sizeof("add_in_") + EDITION_ID_MAX];
+    for (int i = 0; i < m->edition_count; ++i) {
+        SDL_snprintf(probe, sizeof probe, "add_in_%s", m->editions[i].id);
+        ImGui::PushID(probe);
+        if (ImGui::Selectable(m->editions[i].name)) {
+            SDL_strlcpy(m->add_to, m->editions[i].id, sizeof m->add_to);
+            SDL_strlcpy(m->add_id, id, sizeof m->add_id);
+            m->add_asked = 1;
+        }
+        ui_probe(probe);
+        ImGui::PopID();
+    }
+    if (ImGui::Selectable("New edition")) {
+        m->add_to[0] = '\0';
+        SDL_strlcpy(m->add_id, id, sizeof m->add_id);
+        m->add_asked = 1;
+    }
+    ui_probe("add_new");
+    ImGui::EndPopup();
+}
+
 // asks before a mod is removed; opened by its row's button
 void remove_dialog(Manager *m, const InstalledRow *row)
 {
@@ -126,6 +151,14 @@ void row_actions(Manager *m, int at)
     const InstalledRow *row = &m->rows[at];
     char probe[sizeof("previous_") + MOD_INI_ID_MAX];
     ImGui::BeginDisabled(m->installing != 0);
+    // a mod no edition uses does nothing yet, however long ago it came
+    if (row->state == INSTALLED_OK && row->used == 0) {
+        if (ImGui::Button("Add to edition...")) ImGui::OpenPopup("add_to");
+        SDL_snprintf(probe, sizeof probe, "use_%s", row->id);
+        ui_probe(probe);
+        add_popup(m, row->id);
+        ImGui::SameLine();
+    }
     if (row->state != INSTALLED_REMOVED) {
         if (m->row_update[at] >= 0) {
             if (ImGui::Button("Update")) m->catalogue->install_asked = m->row_update[at];
@@ -190,24 +223,7 @@ void add_offer(Manager *m)
     ImGui::SameLine();
     if (ImGui::Button("Add to edition...")) ImGui::OpenPopup("add_to");
     ui_probe("add_to_edition");
-    if (!ImGui::BeginPopup("add_to")) return;
-    char probe[sizeof("add_in_") + EDITION_ID_MAX];
-    for (int i = 0; i < m->edition_count; ++i) {
-        SDL_snprintf(probe, sizeof probe, "add_in_%s", m->editions[i].id);
-        ImGui::PushID(probe);
-        if (ImGui::Selectable(m->editions[i].name)) {
-            SDL_strlcpy(m->add_to, m->editions[i].id, sizeof m->add_to);
-            m->add_asked = 1;
-        }
-        ui_probe(probe);
-        ImGui::PopID();
-    }
-    if (ImGui::Selectable("New edition")) {
-        m->add_to[0] = '\0';
-        m->add_asked = 1;
-    }
-    ui_probe("add_new");
-    ImGui::EndPopup();
+    add_popup(m, row->id);
 }
 
 void installed_page(Manager *m)
