@@ -94,6 +94,16 @@ static void test_build(const char *generic)
             CHECK(tri_scenery(&view, 1, &s) == TRI_OK && s.node == 30 && s.descriptor == 5 && s.x == -7 * 256);
             CHECK(tri_descriptor(&view, 0, &d) == TRI_OK && d.width == 4 && d.height == 8);
             CHECK(tri_descriptor(&view, 5, &d) == TRI_OK && d.width == 2 && d.height == 2);
+            /* the road file made in memory, as the live view makes it at each edit, is Build's */
+            TrackSceneryPicture pictures[TRACK_SCENERY_PICTURES_MAX];
+            const int count = build_scenery_pictures(&p, "scenery_build", pictures, TRACK_SCENERY_PICTURES_MAX, why, sizeof why);
+            CHECK(count > 5);
+            uint8_t *live = NULL;
+            size_t live_len = 0;
+            CHECK(build_road_tri(&t, pictures, count, &live, &live_len, why, sizeof why));
+            CHECK_EQ_INT((int)live_len, (int)len);
+            if (live != NULL && live_len == len) CHECK_MEM(live, tri, len);
+            free(live);
             free(tri);
         }
         CHECK_EQ_INT(roads, 1);
