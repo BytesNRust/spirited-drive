@@ -155,7 +155,7 @@ int main(int argc, char **argv)
     char user[1024], shot[1024], run[4096], name[32], line[512];
     snprintf(user, sizeof user, "%s/user", work);
     snprintf(shot, sizeof shot, "%s/shot.ppm", work);
-    snprintf(run, sizeof run, "mkdir -p '%s' && TNFS_NO_HUD=1 TNFS_WIDE_WIDTH=854 '%s' --data '%s' --user '%s' --drive AL1 --screenshot '%s' > /dev/null", user, game, data, user, shot);
+    snprintf(run, sizeof run, "mkdir -p '%s' && TNFS_NO_HUD=1 TNFS_WIDE_WIDTH=854 TNFS_VIEW=2 '%s' --data '%s' --user '%s' --drive AL1 --screenshot '%s' > /dev/null", user, game, data, user, shot);
     CHECK_EQ_INT(system(run), 0);
     snprintf(name, sizeof name, "tnfs-live-t%d", (int)getpid());
     LiveShm shm;
