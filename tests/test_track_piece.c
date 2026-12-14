@@ -400,6 +400,112 @@ static void test_the_keys_in_the_print(void)
     fileset_free(&set);
 }
 
+/* P12: where an added stage starts and finishes and where either kind takes its split times: numbers, none given, none set */
+static void test_the_line_keys(void)
+{
+    static const char HEAD[] = "id=a\nname=A\nversion=1\ntype=track\nstem=TURINI\n";
+    TrackPieceSpec s;
+    Report r;
+    char text[320];
+    snprintf(text, sizeof text, "%sstart=500\nrun_off=90\nsplits=10,25,60,99\n", HEAD);
+    ModInfo m = card_of(text);
+    report_init(&r);
+    CHECK_EQ_INT(track_piece_spec(&m, &s, &r), 1);
+    CHECK_EQ_INT(s.keys.start, 500);
+    CHECK_EQ_INT(s.keys.run_off, 90);
+    CHECK_EQ_INT(s.keys.splits[0] * 1000000 + s.keys.splits[1] * 10000 + s.keys.splits[2] * 100 + s.keys.splits[3], 10256099);
+    report_free(&r);
+    m = card_of(HEAD);
+    report_init(&r);
+    CHECK_EQ_INT(track_piece_spec(&m, &s, &r), 1);
+    CHECK_EQ_INT(s.keys.start + s.keys.run_off + s.keys.splits[0] + s.keys.splits[3], 0);
+    report_free(&r);
+    static const struct { const char *lines, *says; } BAD[] = {
+        { "start=31\n", "start=31 is not a point from 32 to 2000" },
+        { "start=2001\n", "start=2001" },
+        { "start=40x\n", "start=40x" },
+        { "run_off=59\n", "run_off=59 is not a number of points from 60 to 2000" },
+        { "run_off=-90\n", "run_off=-90" },
+        { "splits=20,40,60\n", "is not four percentages" },
+        { "splits=20,40,60,80,90\n", "is not four percentages" },
+        { "splits=20,20,60,80\n", "is not four percentages" },
+        { "splits=0,40,60,80\n", "is not four percentages" },
+        { "splits=20,40,60,100\n", "is not four percentages" },
+        { "kind=circuit\nstart=40\n", "a circuit takes no start" },
+        { "kind=circuit\nrun_off=90\n", "a circuit takes no run_off" },
+    };
+    for (size_t i = 0; i < sizeof BAD / sizeof BAD[0]; i++) {
+        snprintf(text, sizeof text, "%s%s", HEAD, BAD[i].lines);
+        m = card_of(text);
+        report_init(&r);
+        CHECK_EQ_INT(track_piece_spec(&m, &s, &r), 0);
+        CHECK(has(&r, "PIECE.KEYS", BAD[i].says));
+        report_free(&r);
+    }
+    snprintf(text, sizeof text, "%skind=circuit\nsplits=20,40,60,80\n", HEAD);
+    m = card_of(text);
+    report_init(&r);
+    CHECK_EQ_INT(track_piece_spec(&m, &s, &r), 1);   /* a circuit's lap takes them too */
+    report_free(&r);
+}
+
+/* whether the check says the road of one 512-segment stage (2048 points) has no room for these lines */
+static int road_refused(const char *lines)
+{
+    char text[200];
+    snprintf(text, sizeof text, "id=a\nname=A\nversion=1\ntype=track\nstem=TURINI\n%s", lines);
+    ModInfo m = card_of(text);
+    FileSet set;
+    Report r;
+    fileset_init(&set);
+    report_init(&r);
+    size_t size = 0;
+    uint8_t *tri = make_tri(0, 512, &size);
+    CHECK_EQ_INT(fileset_add(&set, "SIMDATA/MISC/TURINI1.TRI", tri, size), 1);
+    add_stages(&set, "TURINI", 1, 0);
+    track_piece_check(&m, &set, NULL, &r);
+    const int refused = has(&r, "PIECE.KEYS", "TURINI1");
+    free(tri);
+    report_free(&r);
+    fileset_free(&set);
+    return refused;
+}
+
+/* P12: the race must have road between its start and its finish */
+static void test_the_lines_fit_the_road(void)
+{
+    CHECK_EQ_INT(road_refused(""), 0);
+    CHECK_EQ_INT(road_refused("start=1000\n"), 0);
+    CHECK_EQ_INT(road_refused("start=1864\n"), 0);   /* 2048 - 181 - 3 */
+    CHECK_EQ_INT(road_refused("start=1865\n"), 1);
+    CHECK_EQ_INT(road_refused("run_off=2000\n"), 0);   /* 48 points are left, past the CD's front row */
+    CHECK_EQ_INT(road_refused("run_off=2000\nstart=46\n"), 1);
+    CHECK_EQ_INT(road_refused("start=1900\nrun_off=60\n"), 0);
+}
+
+/* P12: each line key changes the print; none set, it is the one it was */
+static void test_the_line_keys_in_the_print(void)
+{
+    TrackPieceSpec s = { .segments = 1 };
+    FileSet set;
+    fileset_init(&set);
+    add_stages(&set, "TURINI", 1, -1);
+    TrackPieceSpec k[3] = { s, s, s };
+    k[0].keys.start = 90, k[1].keys.run_off = 90;
+    memcpy(k[2].keys.splits, (const uint8_t[4]){ 10, 30, 50, 90 }, 4);
+    static const size_t BYTES[3] = { 3, 3, 5 };   /* a tag and the value */
+    uint32_t prints[3];
+    for (int i = 0; i < 3; i++) {
+        size_t fed = 0;
+        CHECK_EQ_INT(track_piece_stream(&k[i], "TURINI", &set, count_feed, &fed), 1);
+        CHECK_EQ_INT((int)fed, (int)(8 + 4 + BYTES[i]));
+        prints[i] = track_piece_fingerprint(&k[i], "TURINI", &set);
+        CHECK(prints[i] != track_piece_fingerprint(&s, "TURINI", &set));
+        for (int j = 0; j < i; j++) CHECK(prints[i] != prints[j]);
+    }
+    fileset_free(&set);
+}
+
 /* port (newcomer pains): a showcase_tint that is not #RRGGBB is a fatal PIECE.TINT, so the piece is refused before any file is looked at */
 static void test_a_bad_tint_is_refused(void)
 {
@@ -426,6 +532,9 @@ int main(void)
     test_a_bad_tint_is_refused();
     test_the_traits_keys();
     test_the_keys_in_the_print();
+    test_the_line_keys();
+    test_the_lines_fit_the_road();
+    test_the_line_keys_in_the_print();
     test_stems();
     test_spec_defaults_and_values();
     test_spec_looks_like();

@@ -37,6 +37,11 @@ grep -q "race field: 2 racers, police 1, traffic 0" "$work/user_restomod/logs/sp
 echo "traffic=yes" >> "$work/keys/mod.ini"
 run restomod --mods "$work/keys" --drive demo-stage --car 5 --type 1 --node 200 --screenshot "$work/f.ppm" || fail "the piece with traffic=yes did not race: $(tail -3 "$work/err")"
 grep -q "race field: 2 racers, police 1, traffic 6" "$work/user_restomod/logs/spirited-drive.log" || fail "traffic=yes: $(grep 'race field' "$work/user_restomod/logs/spirited-drive.log" | tail -1)"
+# P12: the card's start, run_off and splits reach the race: the same ticks from a moved grid draw another stretch of road
+cp -R "$work/piece" "$work/lines"
+printf 'start=300\nrun_off=90\nsplits=10,30,50,90\n' >> "$work/lines/mod.ini"
+run restomod --mods "$work/lines" --drive demo-stage --car 5 --racers 1 --node 200 --screenshot "$work/g.ppm" || fail "the piece with start=300 did not race: $(tail -3 "$work/err")"
+[ -s "$work/g.ppm" ] && [ "$(cksum < "$work/a.ppm")" != "$(cksum < "$work/g.ppm")" ] || fail "start=300 did not move the race"
 for profile in stock restored; do
     run "$profile" --mods "$work/piece" --drive demo-stage --car 5 --racers 1 --node 200 --screenshot "$work/d.ppm" && fail "$profile raced an added track"
 done

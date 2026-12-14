@@ -338,7 +338,10 @@ void race_sim_start_field(RaceSim *sim, const Tri *tri, const char *stem, const 
     /* 00455a5c -> 0043fbac: a circuit's lap is its ring of nodes, run the
      * laps chosen; a stage is run once, to 0xb5 nodes before its end. */
     if (race->circuit) race_laps_start(race, race->segments * 4, laps);
-    else race_laps_start(race, (int32_t)tri->segment_count * 4 - STAGE_END, 1);
+    else {
+        const int run_off = track_traits_of(race->track, race->track_variant).run_off;   /* port (P12): an added stage's run_off= */
+        race_laps_start(race, (int32_t)tri->segment_count * 4 - (run_off != 0 ? run_off : STAGE_END), 1);
+    }
 }
 
 /* The progress the split times measure the player against (00440ef0):

@@ -127,6 +127,22 @@ static void keys(void)
     for (int track = -1; track <= 10; track++) CHECK_EQ_INT(track_traits_stock(track, 0).police, traffic_today(track));
 }
 
+/* P12: the card's start, run_off and splits reach the race as they are; a factory track has none */
+static void line_keys(void)
+{
+    TrackPieceFields f = { TRACK_KIND_STAGE, TRACK_ROAD_ASPHALT, TRACK_EDGE_GRASS, TRACK_BASE_NONE, { 0 }, { 0 } };
+    f.keys.start = 500, f.keys.run_off = 90;
+    memcpy(f.keys.splits, (const uint8_t[4]){ 10, 30, 50, 90 }, 4);
+    const TrackTraits t = track_traits_piece(&f, 0);
+    CHECK_EQ_INT(t.start, 500);
+    CHECK_EQ_INT(t.run_off, 90);
+    CHECK_EQ_INT(t.splits[0] + t.splits[1] + t.splits[2] + t.splits[3], 180);
+    for (int track = -1; track <= 10; track++) {
+        const TrackTraits stock = track_traits_stock(track, 0);
+        CHECK_EQ_INT(stock.start + stock.run_off + stock.splits[0], 0);
+    }
+}
+
 /* the menu's pick to the race: factory 0..9 as they are, Lunar (10) as Rusty Springs in rally on the moon, added ones (16 on) as their own
  * number with their piece's traits; anything else none */
 static void picks(void)
@@ -238,6 +254,7 @@ int main(void)
     piece();
     bases();
     keys();
+    line_keys();
     picks();
     return TEST_REPORT();
 }
