@@ -103,7 +103,7 @@ int kit_reshape_splice(const char *kit, int stage, int first, int last, int repe
     }
     const int from = first / TRI_NODES_PER_SEGMENT * TRI_NODES_PER_SEGMENT, count = last / TRI_NODES_PER_SEGMENT * TRI_NODES_PER_SEGMENT + TRI_NODES_PER_SEGMENT - from;
     for (int i = 0; i < list.splice_count; ++i)
-        if (kit_reshape_touches(&list.splice[i], from, from + count - 1)) {
+        if (kit_reshape_touches(&list.splice[i], from, from + count - 1) && !(repeat > 0 && list.splice[i].at == from + count && list.splice[i].nodes == count)) {   /* the same stretch again is one more copy */
             snprintf(why, cap, "these nodes are already cut or repeated: press Take cut or repeat away first");
             free(before);
             return 0;

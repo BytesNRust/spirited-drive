@@ -466,6 +466,7 @@ static int splices_ok(const RoadReshapeList *list, int count, ExchangeError *err
         for (int e = 0; e < i; ++e) {
             const RoadSplice *o = &list->splice[e];
             const int other = o->nodes < 0 ? o->at : o->at - o->nodes;
+            if (c->nodes > 0 && o->at == c->at && o->nodes == c->nodes) continue;   /* the same stretch repeated again: one more copy */
             if (low < other + abs(o->nodes) && other < low + n) return exchange_fail(err, "reshape.tsv: the stretches at nodes %d and %d overlap", o->at, c->at), 0;
         }
         nodes += c->nodes;
@@ -511,10 +512,10 @@ static int walk(const Splicing *s, const RoadReshapeList *list, int *moved_to, i
     return j - 1;
 }
 
-/* the splice that repeats node `node`, -1 none */
-static int repeating(const RoadReshapeList *list, int32_t node)
+/* the first splice from `from` on that repeats node `node`, -1 none (a stretch repeated twice has two) */
+static int repeating(const RoadReshapeList *list, int32_t node, int from)
 {
-    for (int e = 0; e < list->splice_count; ++e) {
+    for (int e = from; e < list->splice_count; ++e) {
         const RoadSplice *c = &list->splice[e];
         if (c->nodes > 0 && node >= c->at - c->nodes && node < c->at) return e;
     }
@@ -549,8 +550,8 @@ static void splice_scenery(uint8_t *out, const uint8_t *in, uint32_t records, in
     for (uint32_t i = 0; i < records && kept < TRI_SCENERY_MAX; ++i) {
         const uint8_t *r = in + (size_t)i * TRI_SCENERY_SIZE;
         const int32_t node = get_i32(r);
-        const int e = node >= 0 ? repeating(list, node) : -1;
-        if (e >= 0) put_record(out, kept++, r, copy[e].first + node - (list->splice[e].at - list->splice[e].nodes), copy[e].turn);
+        for (int e = node >= 0 ? repeating(list, node, 0) : -1; e >= 0 && kept < TRI_SCENERY_MAX; e = repeating(list, node, e + 1))
+            put_record(out, kept++, r, copy[e].first + node - (list->splice[e].at - list->splice[e].nodes), copy[e].turn);
     }
     if (kept < TRI_SCENERY_MAX) memset(out + kept * TRI_SCENERY_SIZE, 0xff, 4);
 }
@@ -563,7 +564,7 @@ int road_reshape_scenery_left(const uint8_t *tri, size_t size, const RoadReshape
     for (uint32_t i = 0; i < t.scenery_count; ++i) {
         const int32_t node = get_i32(tri + t.scenery_offset + (size_t)i * TRI_SCENERY_SIZE);
         if (node < 0 || road_reshape_built_index(list, node) >= 0) ++wanted;
-        if (node >= 0 && repeating(list, node) >= 0) ++wanted;
+        for (int e = node >= 0 ? repeating(list, node, 0) : -1; e >= 0; e = repeating(list, node, e + 1)) ++wanted;
     }
     return wanted > TRI_SCENERY_MAX ? (int)(wanted - TRI_SCENERY_MAX) : 0;
 }
@@ -677,7 +678,9 @@ static int range_spans(const RoadReshapeList *list, int a, int b, int copies, Sp
         const int first = c->at - c->nodes;
         if (c->nodes <= 0 || a >= c->at || b < first) continue;
         /* the copy starts after the stretch's last node, so its nodes are a stretch's length after their own */
-        add_span(list, a > first ? a : first, b < c->at - 1 ? b : c->at - 1, c->nodes, span, &count);
+        int copy = 1;
+        for (int k = 0; k < i; ++k) copy += list->splice[k].at == c->at && list->splice[k].nodes == c->nodes;
+        add_span(list, a > first ? a : first, b < c->at - 1 ? b : c->at - 1, c->nodes * copy, span, &count);
     }
     qsort(span, (size_t)count, sizeof *span, by_from);
     int joined = 0;
@@ -701,16 +704,16 @@ static size_t remap_line(const RoadReshapeList *list, const char *line, const ch
     for (size_t i = 0; i < sizeof ranged / sizeof ranged[0]; ++i)
         if (is_word(key, key_end, ranged[i])) range = node_word(first, first_end, &a) && node_word(second, second_end, &b) && a <= b;
     if ((is_word(key, key_end, "lamp") || is_word(key, key_end, "paint")) && node_word(first, first_end, &a)) {   /* a line of one node: it goes with it */
-        const int node = road_reshape_built_index(list, a), e = repeating(list, a);
+        const int node = road_reshape_built_index(list, a);
         if (node < 0) return 0;
-        size_t wrote = 0;
-        if (e >= 0) {   /* the copy starts after the repeated stretch's last node */
+        size_t wrote = (size_t)snprintf(out, cap, "%.*s%d%.*s", (int)(first - line), line, node, (int)(end - first_end), first_end);
+        int copy = 0;
+        for (int e = repeating(list, a, 0); e >= 0; e = repeating(list, a, e + 1)) {   /* the copies start after the repeated stretch's last node */
             const RoadSplice *c = &list->splice[e];
-            const int copied = road_reshape_built_index(list, c->at - 1) + 1 + a - (c->at - c->nodes);
-            wrote = (size_t)snprintf(out, cap, "%.*s%d%.*s\n", (int)(first - line), line, node, (int)(end - first_end), first_end);
-            return wrote + (size_t)snprintf(out + wrote, cap - wrote, "%.*s%d%.*s", (int)(first - line), line, copied, (int)(end - first_end), first_end);
+            const int copied = road_reshape_built_index(list, c->at - 1) + 1 + c->nodes * copy++ + a - (c->at - c->nodes);
+            wrote += (size_t)snprintf(out + wrote, cap - wrote, "\n%.*s%d%.*s", (int)(first - line), line, copied, (int)(end - first_end), first_end);
         }
-        return (size_t)snprintf(out, cap, "%.*s%d%.*s", (int)(first - line), line, node, (int)(end - first_end), first_end);
+        return wrote;
     }
     if (!range) {
         memcpy(out, line, (size_t)(end - line));

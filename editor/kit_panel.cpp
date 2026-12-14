@@ -263,7 +263,7 @@ void stretch_rows(App *a, const KitPlan &p)
     ui_probe("kit_road_to");
     ImGui::SameLine();
     help_marker("Click the road in the plan to pick a node, Shift+click to stretch the pick to another. A stretch of 5 nodes or more has a round handle in its middle: "
-                "drag it to reshape the road; the stretch's ends stay where they are and no node is added. Repeat puts a second copy of the picked segments after them and Cut takes "
+                "drag it to reshape the road; the stretch's ends stay where they are and no node is added. Repeat puts a second copy of the picked segments after them (press it again for one more) and Cut takes "
                 "them out: the road after them moves to the join. Drive from here runs a time trial from the stretch's first node, with the car of the Drive dialog. The plan keeps the road's own nodes: red is cut, violet repeated, the thin line the road that will be built. What is typed below goes to every node of the stretch. A changed road "
                 "starts the track's records anew.\nWall kind 0 is an open wall in a crash. Ground is what is past the shoulder. Road property: 4 a roof (tunnel), "
                 "5 an open wall, 7, 9, 12 and 13 closed in. The plan marks a road's own roof in brown, a tunnel of the light file in blue.\n"
