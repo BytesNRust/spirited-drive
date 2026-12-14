@@ -1,0 +1,42 @@
+/* port (live view): the commands Studio writes to `tnfs --live`'s stdin. A frame is a 32-bit length (of the type and the payload), one type byte and
+ * the payload, numbers little-endian. */
+#ifndef TNFS_LIVE_WIRE_H
+#define TNFS_LIVE_WIRE_H
+
+#include <stddef.h>
+#include <stdint.h>
+
+#define LIVE_WIRE_MAX (16u << 20)   /* a frame's length at most: well over a whole TRI */
+
+typedef enum {
+    LIVE_CAM = 1,   /* v: x, y, z (16.16 world), yaw, pitch, fov */
+    LIVE_CHASE,     /* v: node, lane offset */
+    LIVE_TRI,       /* data: the whole TRI */
+    LIVE_SETTLE,
+    LIVE_LIGHT,     /* data: the track_light text */
+    LIVE_TOD,       /* v: the time of day */
+    LIVE_PICK,      /* v: x, y in the frame's pixels */
+    LIVE_QUIT
+} LiveType;
+
+typedef struct {
+    LiveType type;
+    const uint8_t *data;   /* LIVE_TRI, LIVE_LIGHT: the payload, good until the next feed or next */
+    size_t size;
+    int32_t v[6];
+} LiveCommand;
+
+typedef struct {
+    uint8_t *buf;
+    size_t len, cap, at;
+    int broken;
+} LiveStream;
+
+/* appends the bytes read; 0 without memory or once the stream is broken */
+int live_stream_feed(LiveStream *s, const void *bytes, size_t n);
+/* the next whole command: 1; 0 when more bytes are wanted; -1 when the stream is broken (a length, type or payload size that cannot be). A TRI with
+ * a later whole TRI already in the buffer is passed over: only the newest track is worth building. */
+int live_stream_next(LiveStream *s, LiveCommand *out);
+void live_stream_free(LiveStream *s);
+
+#endif
