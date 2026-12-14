@@ -140,6 +140,7 @@ static int save(EditionsModel *m, const Edition *e)
     if (lacks & CONTENT_RULES_NO_CAR) return refuse(m, "An edition needs at least one car");
     if (lacks & CONTENT_RULES_NO_TRACK) return refuse(m, "An edition needs at least one track");
     if (!edition_store_save(m->list[m->selected].id, e, m->why, sizeof m->why)) return 0;
+    m->revision++;
     show(m);
     return 1;
 }

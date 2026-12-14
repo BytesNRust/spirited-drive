@@ -23,7 +23,7 @@ typedef struct {
 typedef struct {
     EditionEntry list[EDITIONS_MAX];
     int count, selected, tab;
-    int revision;               /* grows each time the list is read, so whoever lists the editions elsewhere reads them again */
+    int revision;               /* grows each time the list is read or an edition saved, so whoever lists the editions elsewhere reads them again */
     Edition edition;            /* the one shown, unless it is the standard one */
     ContentRows rows;
     char why[EDITIONS_WHY_MAX]; /* why the last action was refused; "" when it was not */
