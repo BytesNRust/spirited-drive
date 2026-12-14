@@ -943,7 +943,7 @@ void race_panel(App *a, ImTextureID photo, ImTextureID sheet)
                 ImGui::EndCombo();
             }
             if (ImGui::IsItemHovered()) ImGui::SetTooltip("The night is each track's own; Rusty Springs is the reference");
-            if (a->race_night && a->race_mod[0] == '\0' && now != nullptr && strcmp(now->stem, "TR7") == 0) ImGui::TextDisabled("Lost Vegas has no time of day: it stays as it is");
+            if (a->race_night && a->race_mod[0] == '\0' && now != nullptr && strcmp(now->stem, "TR4") == 0) ImGui::TextDisabled("Lost Vegas has no time of day: it stays as it is");
             ImGui::EndDisabled();
             char note[500];   // Test in race: who drives what, and where a traffic car is
             car_race_note(car, now != nullptr && a->race_mod[0] == '\0' ? now->stem : "", note, sizeof note);
