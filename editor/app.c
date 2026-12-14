@@ -369,7 +369,7 @@ void app_recompute(App *a)
     }
     a->road_made = 1;
     if (build_road_check(a->nodes, a->node_count, a->trace.closed, a->build_text, sizeof a->build_text)) a->build_text[0] = '\0';
-    if (!a->trace.closed) a->stage_short = track_trace_stage_short(a->node_count, a->stage_text, sizeof a->stage_text);
+    if (!a->trace.closed) a->stage_short = track_trace_stage_short_at(a->node_count, atoi(a->project.start), atoi(a->project.run_off), a->stage_text, sizeof a->stage_text);
     track_trace_flags(a->nodes, a->node_count, a->flags);
     a->node_dist = calloc((size_t)a->node_count, sizeof *a->node_dist);
     a->point_dist = calloc((size_t)a->trace.count, sizeof *a->point_dist);
@@ -762,7 +762,8 @@ int app_records_change(const App *a)
     return a->kind == APP_KIND_TRACK && (strcmp(now->road, was->road) != 0 || strcmp(now->edge, was->edge) != 0 || strcmp(now->traits_from, was->traits_from) != 0 ||
                                         strcmp(now->traffic, was->traffic) != 0 || strcmp(now->police, was->police) != 0 || strcmp(now->ground, was->ground) != 0 ||
                                         strcmp(now->sound_gravel, was->sound_gravel) != 0 || strcmp(now->sound_water, was->sound_water) != 0 ||
-                                        strcmp(now->rally_dust, was->rally_dust) != 0);
+                                        strcmp(now->rally_dust, was->rally_dust) != 0 ||
+                                        strcmp(now->start, was->start) != 0 || strcmp(now->run_off, was->run_off) != 0 || strcmp(now->splits, was->splits) != 0);
 }
 
 static int app_save_inner(App *a);
@@ -816,7 +817,8 @@ static int app_save_inner(App *a)
                  { "laps", a->project.laps, a->saved_project.laps }, { "traffic", a->project.traffic, a->saved_project.traffic },
                  { "police", a->project.police, a->saved_project.police }, { "ground", a->project.ground, a->saved_project.ground },
                  { "sound_gravel", a->project.sound_gravel, a->saved_project.sound_gravel }, { "sound_water", a->project.sound_water, a->saved_project.sound_water },
-                 { "rally_dust", a->project.rally_dust, a->saved_project.rally_dust } };
+                 { "rally_dust", a->project.rally_dust, a->saved_project.rally_dust }, { "start", a->project.start, a->saved_project.start },
+                 { "run_off", a->project.run_off, a->saved_project.run_off }, { "splits", a->project.splits, a->saved_project.splits } };
     for (size_t i = 0; i < sizeof keys / sizeof keys[0]; ++i)
         if (strcmp(keys[i].now, keys[i].was) != 0 && !project_set_key(a->dir, keys[i].key, keys[i].now, why, sizeof why)) {
             set_status(a, why);

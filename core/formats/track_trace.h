@@ -251,6 +251,8 @@ double track_trace_stage_min_length(void);
  * a stage: "too short for a stage: 1.13 km of road (188 nodes); a stage needs 1.29 km (214 nodes): the race ends 181 nodes (1.09 km) before the
  * road's last node, and the front row starts at node 32"; 0 and "" otherwise. A text longer than `cap` is cut. */
 int track_trace_stage_short(int node_count, char *out, size_t cap);
+/* The same with a card's own start= and run_off= (track_piece.h), 0 for one not given. */
+int track_trace_stage_short_at(int node_count, int start, int run_off, char *out, size_t cap);
 
 /* A node that breaks a limit, as the Problems panel lists it. `flags` are its TRACE_FLAG_* bits, `red` is set when any of them is red,
  * `turn` is its turn from the node before in degrees (unsigned) and `radius` the curve's radius there in units (0 on a straight). */

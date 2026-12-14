@@ -724,16 +724,20 @@ double track_trace_stage_min_length(void)
     return ceil(TRACE_METRES((segments + 0.25) * NODES_PER_SEGMENT * NODE_SPACING));
 }
 
-int track_trace_stage_short(int node_count, char *out, size_t cap)
+int track_trace_stage_short(int node_count, char *out, size_t cap) { return track_trace_stage_short_at(node_count, 0, 0, out, cap); }
+
+int track_trace_stage_short_at(int node_count, int start, int run_off, char *out, size_t cap)
 {
+    const int front = start > 0 ? start : RACE_GRID_FRONT, tail = run_off > 0 ? run_off : RACE_STAGE_END;
+    const int least = front + tail + (start > 0 || run_off > 0 ? 4 : 2);   /* a card's own lines: track_piece.c's rule, a point of road between them */
     if (cap > 0) out[0] = '\0';
-    if (node_count >= track_trace_stage_min_nodes()) return 0;
+    if (node_count >= least) return 0;
     const double node_km = TRACE_METRES(TRACK_GEN_NODE_LENGTH / 65536.0) / 1000.0;   /* the spacing, 16.16 */
-    const int road = node_count > 0 ? node_count - 1 : 0, needs = track_trace_stage_min_nodes() - 1;
+    const int road = node_count > 0 ? node_count - 1 : 0, needs = least - 1;
     if (cap > 0)   /* a cut text is still the reason: snprintf ends it within cap */
         (void)snprintf(out, cap, "too short for a stage: %.2f km of road (%d points); a stage needs %.2f km (%d points): the race ends %d points (%.2f km) before the "
-                                 "road's last point, and the front row starts at point %d", road * node_km, road, needs * node_km, needs, RACE_STAGE_END,
-                       RACE_STAGE_END * node_km, RACE_GRID_FRONT);
+                                 "road's last point, and the front row starts at point %d", road * node_km, road, needs * node_km, needs, tail,
+                       tail * node_km, front);
     return 1;
 }
 

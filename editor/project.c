@@ -1,6 +1,7 @@
 #define _POSIX_C_SOURCE 200809L   /* mkdir, rename */
 #include "project.h"
 
+#include "formats/race_stage.h"
 #include "formats/track_piece.h"
 #include "formats/track_trace_bank.h"
 #include "formats/track_trace_sides.h"
@@ -140,6 +141,27 @@ static int times_ok(const char *text)
     return 1;
 }
 
+/* `value` is digits alone, from `min` to `max` */
+static int number_in(const char *value, long min, long max)
+{
+    char *end;
+    const long n = strtol(value, &end, 10);
+    return value[0] >= '0' && value[0] <= '9' && *end == '\0' && n >= min && n <= max;
+}
+
+/* four percentages from 1 to 99, each above the one before: track_piece.c's splits= */
+static int splits_ok(const char *value)
+{
+    long above = 0;
+    for (int k = 0; k < 4; ++k) {
+        char *end;
+        const long n = strtol(value, &end, 10);
+        if (value[0] < '0' || value[0] > '9' || n <= above || n > 99 || *end != (k < 3 ? ',' : '\0')) return 0;
+        above = n, value = end + 1;
+    }
+    return 1;
+}
+
 /* a Gameplay key's value is one the piece takes; `why` says which are */
 static int gameplay_ok(const char *key, const char *value, char *why, size_t why_cap)
 {
@@ -152,6 +174,9 @@ static int gameplay_ok(const char *key, const char *value, char *why, size_t why
         takes = value[0] == '\0' || strcmp(value, "yes") == 0 || strcmp(value, "no") == 0 ? NULL : "yes or no";
     else if (strcmp(key, "ground") == 0)
         takes = value[0] == '\0' || strcmp(value, "verge") == 0 || strcmp(value, "dirt") == 0 || strcmp(value, "sand") == 0 || strcmp(value, "grass") == 0 ? NULL : "verge, dirt, sand or grass";
+    else if (strcmp(key, "start") == 0) takes = value[0] == '\0' || number_in(value, RACE_GRID_FRONT, TRACK_PIECE_POINT_MAX) ? NULL : "a point from 32 to 2000";
+    else if (strcmp(key, "run_off") == 0) takes = value[0] == '\0' || number_in(value, TRACK_PIECE_RUN_OFF_MIN, TRACK_PIECE_POINT_MAX) ? NULL : "a number of points from 60 to 2000";
+    else if (strcmp(key, "splits") == 0) takes = value[0] == '\0' || splits_ok(value) ? NULL : "four rising percentages from 1 to 99 (20,40,60,80)";
     else if (strcmp(key, "times") == 0) takes = times_ok(value) ? NULL : "some of dawn, day, dusk and night, each once";
     else if (strcmp(key, "length") == 0) takes = strlen(value) <= MOD_INI_FIGURE_MAX && strpbrk(value, "\r\n") == NULL ? NULL : "one line of up to 16 bytes";
     else takes = "a key of the Gameplay step";
@@ -205,7 +230,10 @@ static int parse_project(const char *text, Project *p, char *why, size_t why_cap
            parse_gameplay(text, "ground", "", p->ground, sizeof p->ground, why, why_cap) &&
            parse_gameplay(text, "sound_gravel", "", p->sound_gravel, sizeof p->sound_gravel, why, why_cap) &&
            parse_gameplay(text, "sound_water", "", p->sound_water, sizeof p->sound_water, why, why_cap) &&
-           parse_gameplay(text, "rally_dust", "", p->rally_dust, sizeof p->rally_dust, why, why_cap);
+           parse_gameplay(text, "rally_dust", "", p->rally_dust, sizeof p->rally_dust, why, why_cap) &&
+           parse_gameplay(text, "start", "", p->start, sizeof p->start, why, why_cap) &&
+           parse_gameplay(text, "run_off", "", p->run_off, sizeof p->run_off, why, why_cap) &&
+           parse_gameplay(text, "splits", "", p->splits, sizeof p->splits, why, why_cap);
 }
 
 /* the numbers of the JSON array `[[x, z], ...]` after "points" (version 5: `[[x, z, h], ...]`, a pair there is height 0), into trace; 1 when well formed. A height is finite and
@@ -951,6 +979,8 @@ int project_set_edge(const char *dir, const char *edge, char *why, size_t why_ca
     }
     return set_line(dir, "edge", edge, why, why_cap);
 }
+
+int project_key_ok(const char *key, const char *value, char *why, size_t why_cap) { return gameplay_ok(key, value, why, why_cap); }
 
 int project_set_key(const char *dir, const char *key, const char *value, char *why, size_t why_cap)
 {

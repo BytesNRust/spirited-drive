@@ -35,6 +35,20 @@ for l in traffic=no police=yes ground=sand sound_gravel=yes sound_water=no rally
 done
 out=$(run ui-click:step_Gameplay,ui-rect:gp_police) || fail "the section of a track with a key set is not open: $out"
 
+# where the stage starts and finishes and its split points (P12), in their section: a taller window, the boxes are under the fold
+tall() { "$editor" "$work/loop" --user "$work/u" --game no-game --window 1440x1300 --frames 4 --steps "$1" 2>&1; }
+out=$(tall ui-click:step_Gameplay,ui-click:gp_lines,ui-click:gp_start,ui-text:40,key:Return,ui-click:gp_run_off,ui-text:90,key:Return,ui-click:gp_split_1,ui-text:10,ui-click:gp_split_2,ui-text:30,ui-click:gp_split_3,ui-text:50,ui-click:gp_split_4,ui-text:90,key:Return,ui-rect:gp_records_note,save,build)
+echo "$out" | grep -q '^build: built ' || fail "the start, finish and splits do not build: $out"
+card=$(unzip -p "$work"/loop/build/loop.zip mod.ini)
+for l in start=40 run_off=90 splits=10,30,50,90; do
+    grep -q "^$l\$" "$work/loop/project.ini" || fail "project.ini lacks $l: $(cat "$work/loop/project.ini")"
+    echo "$card" | grep -q "^$l\$" || fail "the piece's mod.ini lacks $l: $card"
+done
+# a start past what the road holds is refused by Build (the editor's own short-road line: test_editor_session)
+out=$(run ui-click:step_Gameplay,ui-click:gp_start,key:Backspace,key:Backspace,ui-text:1900,key:Return,build)
+echo "$out" | grep -q '^build: built ' && fail "a road with no race between start and finish builds: $out"
+echo "$out" | grep -q 'no road to race' || fail "why it does not build is not said: $out"
+
 out=$(run ui-click:step_Gameplay,ui-tip:gp_base_help)
 echo "$out" | grep -q '^ui tip: gp_base_help: .*traffic' || fail "the races-as key has no help: $out"
 
