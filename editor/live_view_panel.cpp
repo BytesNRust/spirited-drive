@@ -18,7 +18,7 @@ namespace {
 
 const ImVec4 BAD_TEXT(1.0f, 0.35f, 0.35f, 1.0f);
 const int LOG_TAIL = 8;   // lines of the game's output shown when it failed
-const float CLICK_SQR = 16.0f;   // a press that moved less than 4 pixels is a click
+const float CLICK_PIXELS = 4.0f;   // a press that moved less than this is a click
 
 SDL_Texture *texture;
 int texture_w, texture_h;
@@ -61,9 +61,14 @@ void live_view_panel(App *a, SDL_Renderer *ren)
         } else {
             if (ImGui::Button("Stop")) app_live_stop(a);
             ui_probe("live_stop");
+            ImGui::SameLine();
+            ImGui::BeginDisabled(!a->live_free);
+            if (ImGui::Button("Follow the point")) app_live_follow(a);
+            ui_probe("live_follow");
+            ImGui::EndDisabled();
         }
         ImGui::SameLine();
-        help_marker("The game draws the open track here, from behind the selected point. A click on the picture selects that part of the road. Changes show as you make them; the light is made again when you let go.");
+        help_marker("The game draws the open track here, from behind the selected point. A click on the picture selects that part of the road. Drag it to look around the selected point, right drag to move, the wheel to come closer; Follow the point goes back behind it. Changes show as you make them; the light is made again when you let go.");
         if (a->live.state == LIVE_VIEW_INSTALLING) ImGui::TextUnformatted("Installing the track...");
         if (a->live.state == LIVE_VIEW_FAILED) {
             ImGui::PushStyleColor(ImGuiCol_Text, BAD_TEXT);
@@ -82,8 +87,20 @@ void live_view_panel(App *a, SDL_Renderer *ren)
                 const float fit_w = room.x / (float)texture_w, fit_h = room.y / (float)texture_h, scale = fit_w < fit_h ? fit_w : fit_h;
                 ImGui::Image((ImTextureID)(intptr_t)texture, ImVec2((float)texture_w * scale, (float)texture_h * scale));
                 ui_probe("live_picture");
+                // the camera: a drag turns it around the selected point, a right or middle drag moves it, the wheel brings it closer
+                ImGui::SetCursorScreenPos(ImGui::GetItemRectMin());
+                ImGui::InvisibleButton("##live_camera", ImVec2((float)texture_w * scale, (float)texture_h * scale), ImGuiButtonFlags_MouseButtonLeft | ImGuiButtonFlags_MouseButtonRight | ImGuiButtonFlags_MouseButtonMiddle);
+                const ImGuiIO &io = ImGui::GetIO();
+                if (ImGui::IsItemActive() && (io.MouseDelta.x != 0 || io.MouseDelta.y != 0)) {
+                    if (ImGui::IsMouseDragging(ImGuiMouseButton_Left, CLICK_PIXELS)) app_live_turn(a, io.MouseDelta.x, io.MouseDelta.y);
+                    else if (ImGui::IsMouseDragging(ImGuiMouseButton_Right, CLICK_PIXELS) || ImGui::IsMouseDragging(ImGuiMouseButton_Middle, CLICK_PIXELS)) app_live_pan(a, io.MouseDelta.x, io.MouseDelta.y);
+                }
+                if (ImGui::IsItemHovered()) {
+                    ImGui::SetItemKeyOwner(ImGuiKey_MouseWheelY);   // the wheel zooms, it does not scroll the window
+                    if (io.MouseWheel != 0) app_live_zoom(a, io.MouseWheel);
+                }
                 // a click, not a drag: what is drawn there is selected
-                if (ImGui::IsItemHovered() && ImGui::IsMouseReleased(ImGuiMouseButton_Left) && ImGui::GetIO().MouseDragMaxDistanceSqr[ImGuiMouseButton_Left] < CLICK_SQR) {
+                if (ImGui::IsItemHovered() && ImGui::IsMouseReleased(ImGuiMouseButton_Left) && io.MouseDragMaxDistanceSqr[ImGuiMouseButton_Left] < CLICK_PIXELS * CLICK_PIXELS) {
                     const ImVec2 at = ImGui::GetMousePos(), from = ImGui::GetItemRectMin();
                     app_live_pick(a, (int)((at.x - from.x) / scale), (int)((at.y - from.y) / scale));
                 }
