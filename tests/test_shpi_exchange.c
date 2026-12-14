@@ -132,6 +132,41 @@ static void test_edits(void)
     fileset_free(&files);
 }
 
+/* Some of the CD's banks keep a size word one byte short of their length: a picture resized must not leave the old number, past which a smaller bank ends */
+static void test_resize_short_word(void)
+{
+    uint8_t shpi[TOTAL], *back = NULL;
+    size_t back_len = 0;
+    build(shpi);
+    put_u32(shpi + 4, TOTAL - 1);
+    FileSet files;
+    fileset_init(&files);
+    ExchangeError err = {{0}};
+    ImportStats stats;
+    CHECK(shpi_export(shpi, sizeof shpi, NULL, &files, &err));
+    CHECK(shpi_import(shpi, sizeof shpi, NULL, &files, &back, &back_len, &stats, &err));
+    CHECK(back != NULL && back_len == TOTAL && memcmp(back, shpi, TOTAL) == 0);
+    free(back), back = NULL;
+
+    uint8_t px[4] = { 0, 1, 2, 3 }, pal[768] = { 0 }, *png = NULL;
+    size_t png_len = 0;
+    CHECK_EQ_INT(png_write_indexed(px, 2, 2, pal, &png, &png_len), PNG_OK);
+    replace(&files, "0001_img0.png", png, png_len);
+    const SetFile *table = fileset_find(&files, "entries.tsv");
+    char *text = malloc(table->size + 1);
+    memcpy(text, table->data, table->size);
+    text[table->size] = '\0';
+    char *width = strstr(text, "\t4\t2\t");
+    CHECK(width != NULL);
+    if (width != NULL) width[1] = '2';
+    replace(&files, "entries.tsv", (uint8_t *)text, table->size);
+    CHECK(shpi_import(shpi, sizeof shpi, NULL, &files, &back, &back_len, &stats, &err));
+    CHECK_EQ_INT(back_len, TOTAL - 4);
+    CHECK_EQ_INT(back == NULL ? 0 : (int)(back[4] | back[5] << 8), TOTAL - 4 - 1);
+    free(back);
+    fileset_free(&files);
+}
+
 static void test_refusals(void)
 {
     uint8_t shpi[TOTAL], *back = NULL;
@@ -237,6 +272,7 @@ int main(int argc, char **argv)
     if (test_args_expand(&argc, &argv) < 0) return 1;   /* "@list": the CD's file list in a file */
     test_identity();
     test_edits();
+    test_resize_short_word();
     test_refusals();
     for (int a = 1; a < argc; ++a) check_file(argv[a]);
     if (argc > 1) fprintf(stderr, "%d SHPI files round-tripped\n", cd_files);
