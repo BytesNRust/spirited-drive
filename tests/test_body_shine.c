@@ -3,6 +3,7 @@
 #include "viewer/body_shine.h"
 #include "game/sys/palette.h"
 #include "raster/shine_pass.h"
+#include "game/sys/port_extras.h"
 #include "test.h"
 
 #include <math.h>
@@ -108,8 +109,24 @@ static void test_a_flip_of_unusable_entries_makes_the_same_tables(void)
     palette_usable_set(usable);   /* (back to every entry) */
 }
 
+/* the paint's position (Customize's Body shine) reaches the pass with the tables, a palette met again included */
+static void test_the_paints_position_reaches_the_envmap(void)
+{
+    uint8_t c[768] = { 0 };
+    c[3 * 11] = 200, c[3 * 11 + 1] = 60, c[3 * 11 + 2] = 60;
+    body_shine_enable(4);
+    static const struct { int pos; float cut; } CASES[] = { { PAINT_SHINE_FULL, 0.0f }, { PAINT_SHINE_OFF, 1.0f }, { PAINT_SHINE_SOFT, 0.5f }, { PAINT_SHINE_FULL, 0.0f } };
+    for (int i = 0; i < 4; i++) {
+        body_shine_paint(CASES[i].pos);
+        body_shine_begin(c, IDENTITY);
+        CHECK(body_shine_env() != NULL && body_shine_env()->paint_cut == CASES[i].cut);
+        body_shine_end();
+    }
+}
+
 int main(void)
 {
+    test_the_paints_position_reaches_the_envmap();
     test_a_flip_of_unusable_entries_makes_the_same_tables();
     test_off_sets_nothing();
     test_on_makes_the_envmap_for_the_palette_and_keeps_it();

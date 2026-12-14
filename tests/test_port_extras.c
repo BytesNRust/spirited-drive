@@ -276,6 +276,21 @@ static void test_fullest_file_saves(void)
 /* The CD's files are not read by this test (the tables start as the built-in defaults). */
 uint8_t *platform_read_file(const char *path, size_t *size) { (void)path; (void)size; return NULL; }
 
+/* Body shine (paint_shine): Full by default, the three positions read and written, any other word ignored */
+static void test_paint_shine(void)
+{
+    CHECK_EQ_INT(port_extras_defaults().paint_shine, PAINT_SHINE_FULL);
+    for (int v = 0; v <= 2; v++) {
+        char text[32], out[1024];
+        const int len = snprintf(text, sizeof text, "paint_shine=%d\n", v);
+        PortExtras e = port_extras_parse(text, (size_t)len);
+        CHECK_EQ_INT(e.paint_shine, v);
+        const size_t n = port_extras_format(&e, out, sizeof out);
+        CHECK(n > 0 && strstr(out, text) != NULL);
+    }
+    CHECK_EQ_INT(port_extras_parse("paint_shine=3\n", 14).paint_shine, PAINT_SHINE_FULL);
+}
+
 /* "Check for updates" (update_check): On by default, an Off sticks and is written */
 static void test_update_check(void)
 {
@@ -294,6 +309,7 @@ static void test_update_check(void)
 
 int main(void)
 {
+    test_paint_shine();
     test_update_check();
     test_defaults();
     test_movies_wide();

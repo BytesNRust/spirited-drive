@@ -45,7 +45,7 @@ static void switch_write(PortExtras *e, const int rows[SWITCH_COUNT])
 
 PortExtras port_extras_defaults(void)
 {
-    const PortExtras d = { .car_markers = 1, .start = START_GAME_MODE, .units = UNITS_MPH, .dash_box = DASH_BOX_MAP, .movies_wide = 1, .difficulty = 1, .update_check = 1, .card_badges = 1, .pad_keyboard = 1 };
+    const PortExtras d = { .car_markers = 1, .start = START_GAME_MODE, .units = UNITS_MPH, .dash_box = DASH_BOX_MAP, .movies_wide = 1, .difficulty = 1, .update_check = 1, .card_badges = 1, .pad_keyboard = 1, .paint_shine = PAINT_SHINE_FULL };
     return d;
 }
 
@@ -91,6 +91,11 @@ static void apply(PortExtras *e, const char *key, const char *value)
     if (strcmp(key, "difficulty") == 0) {
         if (parse_int(value, &n) && n >= 0 && n <= 2)
             e->difficulty = (int)n;
+        return;
+    }
+    if (strcmp(key, "paint_shine") == 0) {
+        if (parse_int(value, &n) && n >= PAINT_SHINE_OFF && n <= PAINT_SHINE_FULL)
+            e->paint_shine = (int)n;
         return;
     }
     if (strcmp(key, "lunar_gravity") == 0) {   /* three values: an older file's 0/1 keep their meaning */
@@ -157,8 +162,8 @@ size_t port_extras_format(const PortExtras *e, char *out, size_t size)
     char paint[CAR_PAINT_SLOTS + 1];
     for (int c = 0; c < CAR_PAINT_SLOTS; c++) paint[c] = "0123456789abcdef"[e->car_paint[c] & 15];
     paint[CAR_PAINT_SLOTS] = '\0';
-    const int w = snprintf(out + n, size - (size_t)n, "car_paint=%s\ndifficulty=%d\nunlock_level=%d\nlunar_gravity=%d\n", paint,
-                           e->difficulty, e->unlock_level, e->lunar_gravity);
+    const int w = snprintf(out + n, size - (size_t)n, "car_paint=%s\ndifficulty=%d\nunlock_level=%d\nlunar_gravity=%d\npaint_shine=%d\n", paint,
+                           e->difficulty, e->unlock_level, e->lunar_gravity, e->paint_shine);
     if (w < 0 || (size_t)w >= size - (size_t)n)
         return 0;
     return (size_t)(n + w);

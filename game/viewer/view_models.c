@@ -6,6 +6,7 @@
 #include "game/viewer/screen_layout.h"
 #include "game/viewer/weather_hooks.h"
 #include "viewer/body_shine.h"
+#include "game/sys/port_extras.h"
 #include "viewer/sky_art_draw.h"
 #include "viewer/view_spray.h"
 #include "viewer/view_tables.h"
@@ -92,6 +93,7 @@ void ported_view_set_car_objects(int slot, Object3D *high, Object3D *low)
     c->ok = car_model_init(&c->model, high, low);
     shine_draw_set_soft(port_shine_soft());   /* port (soft edges) */
     shine_draw_set_render_scale(port_render_scale());   /* soft edges only from render scale 2 */
+    body_shine_paint(port_extras_load().paint_shine);
     body_shine_enable(port_body_shine());   /* port (body shine): the bodies keep vertex normals for the shine's reflections */
     if (c->ok && body_shine_enabled()) object3d_enable_normals(high), object3d_enable_normals(low);
 }

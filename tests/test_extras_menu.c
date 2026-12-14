@@ -156,7 +156,7 @@ static void test_every_screen_shows_its_rows(void)
 {
     const char *const LABELS[EXTRAS_ROWS] = {
         "Explode mode", "Nitro mode", "Turbo mode", "Warrior Player Car", "Lunar Gravity", "Warrior Rival Car", "Lunar Springs Track",
-        "Unlock Level", "Car Colours", "Speed units", "No driving assists", "Bumper view mirror", "Exterior views police radar",
+        "Unlock Level", "Car Colours", "Body shine", "Speed units", "No driving assists", "Bumper view mirror", "Exterior views police radar",
         "Replay cameras in race mode", "Rival car markers", "3D render stats", "Dash box", "360 Camera", "Difficulty",
         "Start Screen", "Intro video", "Card badges (track, car)", "On-screen keyboard", "Open the log folder", "Star us on GitHub",
         "Restore profile defaults", "Statistics", "New usage ID" };
@@ -215,6 +215,26 @@ static void test_second_livery_row_is_saved_on_done(void)
     CHECK_EQ_INT(r.fake.saves, 2);   /* each Done saves */
     CHECK_EQ_INT(r.fake.saved.extra_liveries, 1);
     CHECK_EQ_INT(r.fake.saved.no_movies, 0);
+}
+
+/* port: Body shine, the row after Car colours: Full by default, Right steps Full -> Off -> Soft, Done saves it */
+static void test_body_shine_row_cycles_and_saves(void)
+{
+    static const struct { int rights, saved; const char *word; } CASES[] = { { 1, PAINT_SHINE_OFF, "Off" }, { 2, PAINT_SHINE_SOFT, "Soft" }, { 3, PAINT_SHINE_FULL, "Full" } };
+    for (int c = 0; c < 3; c++) {
+        Rig r;
+        int keys[48] = {0};
+        int n = keys_to_row(keys, ROW_BODY_SHINE);
+        for (int i = 0; i < CASES[c].rights; i++) keys[n++] = RIGHT;
+        n = finish_downs(keys, n, ROW_BODY_SHINE);
+        keys[n++] = ENTER;
+        setup(&r);
+        r.e.paint_shine = PAINT_SHINE_FULL;
+        run(&r, keys, n);
+        CHECK_EQ_INT(r.fake.saved.paint_shine, CASES[c].saved);
+        CHECK(shown(&r.fake, "Body shine"));
+        CHECK(shown(&r.fake, CASES[c].word));
+    }
 }
 
 /* page 3 is the whole Miscellaneous section: Start Screen, Intro video, Open the log folder; then the statistics block */
@@ -1110,6 +1130,7 @@ int main(void)
     test_card_badges_row_toggles_saves_and_escapes();
     test_on_screen_keyboard_row_toggles_saves_and_escapes();
     test_difficulty_row_cycles_saves_and_escapes();
+    test_body_shine_row_cycles_and_saves();
     test_speed_units_row_reads_mph_in_english();
     test_speed_units_toggle_saves_kmh();
     test_intro_video_reads_the_other_way();

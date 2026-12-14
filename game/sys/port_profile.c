@@ -221,6 +221,7 @@ PortExtras port_profile_extras(Profile p, PortExtras e)
     const Table *t = &TABLES[p >= 0 && p < PROFILE_COUNT ? p : PROFILE_STOCK];
     e.variant_time = p == PROFILE_RESTOMOD;   /* the time of day also with Mirror and Rally */
     e.reverse = p == PROFILE_RESTOMOD;   /* the track screen offers the way round */
+    e.paint_shine = p == PROFILE_RESTOMOD ? PAINT_SHINE_FULL : PAINT_SHINE_OFF;   /* no body shine to set in Stock and Restored */
     e.unlock_level = p == PROFILE_RESTOMOD ? 2 : 0;   /* Restomod's own level (unlock_level.h); the others read config.dat's */
     e.movies_wide = t->movies_wide, e.extra_liveries = t->extra_liveries, e.rally_gravel = t->rally_gravel;
     e.bumper_mirror = t->bumper_mirror, e.bumper_radar = t->bumper_radar, e.follow_camera = t->follow_camera;
