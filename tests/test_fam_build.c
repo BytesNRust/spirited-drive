@@ -153,7 +153,7 @@ static void test_refusals(const Stage *s)
         { TEXTURES, 0, 0, "a stage needs a horizon" },
     };
     for (size_t i = 0; i < sizeof cases / sizeof cases[0]; i++) {
-        const FamSource src = { many, cases[i].terrain, s->scenery_pic, cases[i].scenery, cases[i].horizon ? &s->horizon_pic : NULL, NULL, NULL };
+        const FamSource src = { many, cases[i].terrain, s->scenery_pic, cases[i].scenery, cases[i].horizon ? &s->horizon_pic : NULL, NULL, NULL, NULL, 0 };
         uint8_t *out = NULL;
         size_t len = 0;
         char msg[256];
@@ -169,13 +169,76 @@ static void test_file_limit(const Stage *s)
 {
     static FamPicture many[LIMIT_TERRAIN];
     for (int i = 0; i < LIMIT_TERRAIN; i++) many[i] = s->terrain_pic[i % TEXTURES];
-    const FamSource src = { many, LIMIT_TERRAIN, NULL, 0, &s->horizon_pic, NULL, NULL };
+    const FamSource src = { many, LIMIT_TERRAIN, NULL, 0, &s->horizon_pic, NULL, NULL, NULL, 0 };
     uint8_t *out = NULL;
     size_t len = 0;
     char msg[256];
     CHECK(!build(&src, &out, &len, msg, sizeof msg));
     CHECK(strstr(msg, "the FAM would be") != NULL);
     free(out);
+}
+
+/* a scenery object as child 3 holds it: a "wwww" pair of a mesh and its bitmaps, told apart here by `mark` */
+enum { PAIR = 40 };
+static void pair_make(uint8_t out[PAIR], uint8_t mark)
+{
+    static const uint8_t head[16] = { 'w', 'w', 'w', 'w', 2, 0, 0, 0, 16, 0, 0, 0, 28, 0, 0, 0 };
+    static const uint8_t mesh[12] = { 'O', 'R', 'I', 'P', 12, 0, 0, 0 }, bank[12] = { 'S', 'H', 'P', 'I', 12, 0, 0, 0 };
+    memcpy(out, head, sizeof head), memcpy(out + 16, mesh, sizeof mesh), memcpy(out + 28, bank, sizeof bank);
+    out[24] = out[36] = mark;
+}
+
+/* object n of the FAM's child 3 is `pair` */
+static int holds_object(const uint8_t *file, size_t len, uint32_t count, uint32_t n, const uint8_t *pair)
+{
+    Chunk root, objects, one;
+    return chunk_open(&root, file, len) == CHUNK_OK && chunk_child(&root, FAM_CHILD_OBJECTS, &objects) == CHUNK_OK && objects.count == count &&
+           chunk_child(&objects, n, &one) == CHUNK_OK && one.size == PAIR && memcmp(one.data, pair, PAIR) == 0;
+}
+
+/* children 0 to 2 of both files are the same bytes */
+static int same_art(const uint8_t *a, size_t an, const uint8_t *b, size_t bn)
+{
+    Chunk ra, rb, ca, cb;
+    if (chunk_open(&ra, a, an) != CHUNK_OK || chunk_open(&rb, b, bn) != CHUNK_OK) return 0;
+    for (uint32_t i = 0; i < FAM_CHILD_OBJECTS; i++)
+        if (chunk_child(&ra, i, &ca) != CHUNK_OK || chunk_child(&rb, i, &cb) != CHUNK_OK || ca.size != cb.size || memcmp(ca.data, cb.data, ca.size) != 0) return 0;
+    return 1;
+}
+
+static void test_objects(const Stage *s, const uint8_t *plain, size_t plain_len)
+{
+    uint8_t first[PAIR], second[PAIR], table[12 + PAIR] = { 'w', 'w', 'w', 'w', 1, 0, 0, 0, 12, 0, 0, 0 };
+    pair_make(first, 1), pair_make(second, 2), memcpy(table + 12, first, PAIR);
+    /* a stage built with objects carries their table as it is */
+    const FamSource src = { .terrain = s->terrain_pic, .terrain_count = TEXTURES, .scenery = s->scenery_pic, .scenery_count = 1, .horizon = &s->horizon_pic,
+                            .objects = table, .objects_size = sizeof table };
+    uint8_t *with = NULL, *more = NULL;
+    size_t with_len = 0, more_len = 0;
+    char msg[256];
+    CHECK(build(&src, &with, &with_len, msg, sizeof msg));
+    CHECK(holds_object(with, with_len, 1, 0, first) && same_art(with, with_len, plain, plain_len));
+    /* one more, after those it has; and the first one of a file with none */
+    ExchangeError err = { { 0 } };
+    CHECK_EQ_INT(fam_object_add(with, with_len, second, PAIR, &more, &more_len, &err), 1);
+    CHECK(holds_object(more, more_len, 2, 0, first) && holds_object(more, more_len, 2, 1, second) && same_art(more, more_len, with, with_len));
+    free(more), more = NULL;
+    CHECK_EQ_INT(fam_object_add(plain, plain_len, second, PAIR, &more, &more_len, &err), 1);
+    CHECK(holds_object(more, more_len, 1, 0, second));
+    free(more), more = NULL;
+    /* what is no FAM, no object, or one more than the game's table holds is refused */
+    CHECK_EQ_INT(fam_object_add(first + 16, 12, second, PAIR, &more, &more_len, &err), 0);
+    CHECK_EQ_INT(fam_object_add(plain, plain_len, first + 16, 12, &more, &more_len, &err), 0);
+    const uint8_t *now = plain;
+    size_t now_len = plain_len;
+    uint8_t *full = NULL;
+    for (int i = 0; i < 30; i++) {
+        CHECK_EQ_INT(fam_object_add(now, now_len, second, PAIR, &more, &more_len, &err), 1);
+        free(full), full = more, now = full, now_len = more_len, more = NULL;
+    }
+    CHECK_EQ_INT(fam_object_add(now, now_len, second, PAIR, &more, &more_len, &err), 0);
+    CHECK(strstr(err.message, "30") != NULL && more == NULL);
+    free(full), free(with);
 }
 
 static uint8_t *read_file(const char *path, size_t *len)
@@ -236,7 +299,7 @@ static void test_letters(const Stage *stage, size_t all_len)
     for (int i = 0; i < TEXTURES; i++) letters[i] = FAM_LETTERS_ALL;
     letters[0] = FAM_LETTER_A;
     letters[1] = FAM_LETTER_B | FAM_LETTER_C;
-    const FamSource src = { stage->terrain_pic, TEXTURES, stage->scenery_pic, 1, &stage->horizon_pic, letters, NULL };
+    const FamSource src = { stage->terrain_pic, TEXTURES, stage->scenery_pic, 1, &stage->horizon_pic, letters, NULL, NULL, 0 };
     uint8_t *file = NULL;
     size_t len = 0;
     char msg[256];
@@ -270,8 +333,8 @@ static void test_generic_check(const Stage *s)
     static unsigned letters[TRACK_GENERIC_BANKS];
     for (int i = 0; i < TRACK_GENERIC_BANKS; i++) many[i] = s->terrain_pic[i % TEXTURES], letters[i] = FAM_LETTER_A;
     letters[TRACK_GENERIC_BANKS - 1] = FAM_LETTER_C;
-    const FamSource good = { many, TRACK_GENERIC_BANKS, NULL, 0, &s->horizon_pic, letters, NULL };
-    const FamSource few = { many, TRACK_GENERIC_BANKS - 1, NULL, 0, &s->horizon_pic, letters, NULL };
+    const FamSource good = { many, TRACK_GENERIC_BANKS, NULL, 0, &s->horizon_pic, letters, NULL, NULL, 0 };
+    const FamSource few = { many, TRACK_GENERIC_BANKS - 1, NULL, 0, &s->horizon_pic, letters, NULL, NULL, 0 };
     uint8_t *file = NULL;
     size_t len = 0;
     char msg[256];
@@ -315,7 +378,7 @@ static void test_see_through_bank(const Stage *stage)
     for (int y = 0; y < SIDE; y++)
         for (int x = 0; x < SIDE / 2; x++) gaps[4 * (y * SIDE + x) + 3] = 0;
     const FamPicture terrain[TEXTURES] = { stage->terrain_pic[0], { SIDE, SIDE, gaps } };
-    const FamSource src = { terrain, TEXTURES, NULL, 0, &stage->horizon_pic, NULL, NULL };
+    const FamSource src = { terrain, TEXTURES, NULL, 0, &stage->horizon_pic, NULL, NULL, NULL, 0 };
     uint8_t *file = NULL;
     size_t len = 0;
     char msg[256];
@@ -352,7 +415,7 @@ static void test_fence_bank(const Stage *stage)
 {
     const unsigned letters[TEXTURES] = { FAM_LETTERS_ALL, FAM_LETTER_A | FAM_LETTER_C };
     const unsigned char fence[TEXTURES] = { 0, 1 };
-    const FamSource src = { stage->terrain_pic, TEXTURES, NULL, 0, &stage->horizon_pic, letters, fence };
+    const FamSource src = { stage->terrain_pic, TEXTURES, NULL, 0, &stage->horizon_pic, letters, fence, NULL, 0 };
     uint8_t *file = NULL;
     size_t len = 0;
     char msg[256];
@@ -400,7 +463,7 @@ static void test_fence_slots(const Stage *s)
     uint8_t *seg2 = tri + (parts.terrain - tri) + 2 * TRI_SEGMENT_SIZE + 0xd;   /* the template's own bytes, changed here */
     char msg[256];
     for (int n = TRACK_GENERIC_BANKS; n <= BANKS; n += 2) {   /* the 11-bank art, then the 13-bank one */
-        const FamSource src = { many, (size_t)n, NULL, 0, &s->horizon_pic, letters, fence };
+        const FamSource src = { many, (size_t)n, NULL, 0, &s->horizon_pic, letters, fence, NULL, 0 };
         uint8_t *file = NULL;
         size_t len = 0;
         CHECK(build(&src, &file, &len, msg, sizeof msg));
@@ -422,7 +485,7 @@ int main(int argc, char **argv)
 {
     static Stage stage;
     stage_init(&stage);
-    const FamSource src = { stage.terrain_pic, TEXTURES, stage.scenery_pic, 1, &stage.horizon_pic, NULL, NULL };
+    const FamSource src = { stage.terrain_pic, TEXTURES, stage.scenery_pic, 1, &stage.horizon_pic, NULL, NULL, NULL, 0 };
     uint8_t *file = NULL;
     size_t len = 0;
     char msg[256];
@@ -441,6 +504,7 @@ int main(int argc, char **argv)
     test_see_through_bank(&stage);
     test_fence_bank(&stage);
     test_fence_slots(&stage);
+    test_objects(&stage, file, len);
     if (argc > 1) test_ladder_matches_cd(file, len, argv[1]);
     free(file);
     return TEST_REPORT();
