@@ -155,7 +155,8 @@ steps=psd-wait:6,camera:4; for n in 1 2 3 4 5 6; do steps="$steps,paint-rgb:0,$(
 out=$(run u12 --render-scale 2 --paint 1 --frames 4 "$kit" --steps "$steps,psd-wait:6,camera:4,paint-print" 2>&1) || fail "colour changes: $out"
 first=$(echo "$out" | grep '^model rebuilds: ' | sed -n 1p | cut -d' ' -f3); last=$(echo "$out" | grep '^model rebuilds: ' | sed -n 2p | cut -d' ' -f3)
 [ -n "$last" ] && [ $((last - first)) -ge 1 ] && [ $((last - first)) -le 6 ] || fail "the Model did not make the scene again for 6 colours in 1..6 times: $first -> $last"
-echo "$out" | grep -q '^paints: .*#b4325a$' || fail "the last colour was not the card's: $(echo "$out" | grep '^paints:')"
+# colour 0 is the donor's first (the new car brings its colours; the added one is at the end of the list)
+echo "$out" | grep -q '^paints: [^#]*#b4325a ' || fail "the last colour was not the card's: $(echo "$out" | grep '^paints:')"
 fi
 
 [ "$failures" = 0 ] || exit 1
