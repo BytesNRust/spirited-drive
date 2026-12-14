@@ -608,7 +608,7 @@ static size_t remap_line(const RoadReshapeList *list, const char *line, const ch
     int a = 0, b = 0, range = 0;
     for (size_t i = 0; i < sizeof ranged / sizeof ranged[0]; ++i)
         if (is_word(key, key_end, ranged[i])) range = node_word(first, first_end, &a) && node_word(second, second_end, &b) && a <= b;
-    if (is_word(key, key_end, "lamp") && node_word(first, first_end, &a)) {
+    if ((is_word(key, key_end, "lamp") || is_word(key, key_end, "paint")) && node_word(first, first_end, &a)) {   /* a line of one node: it goes with it */
         const int node = road_reshape_built_index(list, a);
         if (node < 0) return 0;
         return (size_t)snprintf(out, cap, "%.*s%d%.*s", (int)(first - line), line, node, (int)(end - first_end), first_end);

@@ -575,10 +575,10 @@ static void test_splice_lines(void)
     list.splice[0] = (RoadSplice){ 80, -12 };
     list.splice[1] = (RoadSplice){ 40, 8 };
     static const char text[] = "# tunnel 40 96\ntrack MYROAD1\ntunnel 32 96 lit\r\nsnow 1\nsnow_map 40 80\ntime A\n  sun 150 20 55\n  tunnel_look 90 ff0000\n"
-                               "  tunnel_look 40 96 120\n  lamp 40 150\n  lamp 84 150 ff2000 8\n  brightness 80 90 50\n  tone 0 8 1\n  rows 88 100 1 2 3\n"
+                               "  tunnel_look 40 96 120\n  paint 40 0 0 0 0 0 0 0 0 0 0 9\n  paint 84 5 0 0 0 0 0 0 0 0 0 0\n  lamp 40 150\n  lamp 84 150 ff2000 8\n  brightness 80 90 50\n  tone 0 8 1\n  rows 88 100 1 2 3\n"
                                "canyon 84 120\npresent 40 80\ncar_dim 92 116";
     static const char want[] = "# tunnel 40 96\ntrack MYROAD1\ntunnel 32 92 lit\r\nsnow 1\nsnow_map 40 80\ntime A\n  sun 150 20 55\n  tunnel_look 90 ff0000\n"
-                               "  tunnel_look 48 92 120\n  lamp 48 150\n  tone 0 8 1\n  rows 88 96 1 2 3\n"
+                               "  tunnel_look 48 92 120\n  paint 48 0 0 0 0 0 0 0 0 0 0 9\n  lamp 48 150\n  tone 0 8 1\n  rows 88 96 1 2 3\n"
                                "canyon 88 116\npresent 40 80\ncar_dim 88 112";
     size_t len = 0;
     char *got = road_reshape_remap(&list, text, sizeof text - 1, &len);
