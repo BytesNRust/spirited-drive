@@ -51,6 +51,8 @@ void platform_frame_begin(void);
 /* port (TNFS_FRAME_STATS=1): where the race frame is (the player's track node, lap and view kind, the tick), for the log line of a frame whose work took over 50 ms (SLOW_FRAME_MS). Nothing without the stats. */
 void platform_frame_place(int32_t node, int32_t lap, int32_t view, int32_t tick);
 void platform_frame_pose(int32_t pose_milli, int32_t even_milli);
+/* a line about the race's frames, written with TNFS_FRAME_STATS only, at most FRAME_UNEVEN_MAX of them in a stats window */
+void platform_frame_note(const char *line);
 void platform_shutdown(void);
 /* The window's icon (and the Dock's on macOS): `count` pictures of w x h RGBA pixels, top row first. The first is the icon at 100% scale and the others
  * its versions for higher scales (the platform picks the closest); nothing without a window. */
