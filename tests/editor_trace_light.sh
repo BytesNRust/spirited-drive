@@ -33,7 +33,7 @@ grep -q "^light: OWN1 nodes [0-9]* time B" "$work/log" || fail "the panel is not
 grep -Eq '^(tunnel|snow|  )' "$file" && fail "the default file is not neutral: $(cat "$file")"
 
 # a tunnel added, its lamps set, saved: the project's file has them, and Build puts the same bytes in the piece
-"$editor" "$work/own" --window 1280x800 --frames 8 --steps ui-click:step_Light,ui-click:add_tunnel,tunnel-lamps:0,200,title,save,title >"$work/log" 2>&1 || fail "set a tunnel lamp: $(cat "$work/log")"
+"$editor" "$work/own" --window 1280x800 --frames 8 --steps ui-click:step_Light,ui-click:tab_tunnels,ui-click:add_tunnel,tunnel-lamps:0,200,title,save,title >"$work/log" 2>&1 || fail "set a tunnel lamp: $(cat "$work/log")"
 grep -q '^tunnel [0-9]' "$file" || fail "no tunnel in the saved file: $(cat "$file")"
 grep -q 'lamps 200' "$file" || fail "no lamp strength in the saved file: $(cat "$file")"
 "$editor" "$work/own" --frames 4 --build >"$work/log" 2>&1 || fail "build with a light file: $(cat "$work/log")"

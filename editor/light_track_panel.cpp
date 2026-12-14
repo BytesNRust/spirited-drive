@@ -171,13 +171,9 @@ void sun_rows(App *a)
     LightTrackSun s;
     memset(&s, 0, sizeof s);
     const int existing = light_track_get_sun(&f, time_of(a), &s);
-    const bool open = ImGui::CollapsingHeader(time_of(a) == LT_TIME_N ? "Moon###lightsun" : "Sun###lightsun", ImGuiTreeNodeFlags_DefaultOpen);   // folded or not is kept by the window while Studio runs
-    ui_probe("sun_header");
-    ImGui::SameLine();
     help_marker("The light's direction (compass: north up, the arrow points to where the light comes from), its height above the horizon, and the shadow strength: the light left in "
                 "full shadow, in percent (100 is no shadow). A part that is not ticked is the generator's own (the direction from the sky's glow). At night this is the moon, with no shadow "
                 "by default. Shadows fall only in a clear race, never in fog, rain, storm or snow. The photo follows every change.");
-    if (!open) return;
     bool changed = false;
     sun_dial(s);
     ImGui::SameLine();
@@ -330,14 +326,10 @@ void tunnel_rows(App *a)
 {
     LightTrack &f = file_of(a);
     char why[LT_WHY];
-    const bool open = ImGui::CollapsingHeader("Tunnels###lighttunnels", ImGuiTreeNodeFlags_DefaultOpen);
-    ui_probe("tunnels_header");
-    ImGui::SameLine();
     help_marker("The track's tunnels: where each is (nodes) and what it is (a tunnel, or a hall: a roofed straight lit by its own lamps) are the same at every time. The four columns are Dawn, Day, Dusk and Night: "
                 "the value chosen above (Light %: percent of full light inside; Lamps %: the lamps' strength, 100 as the game has them, 0 a tunnel with no lighting, the car does not blink going through it; "
                 "Reach: the lamp pools' reach, in nodes; Colour; Walls %: the walls' light as a percent of the road's, 50 to 400, 128 as the game has it: a tunnel's own row has none, the default row's is the time's for all its tunnels) of that tunnel at that time. An empty cell takes the default row's. A hall takes only Lamps and Reach. Gradient (nodes, 0 to 8) is where the light falls inside each mouth: it is the tunnel's own, one for all four times. To copy a value to another time, "
                 "type it there. The time that is open is tinted. A tunnel moved or removed takes its looks of all four times with it.");
-    if (!open) return;
     LightTrackLookRow rows[2 * LT_MAX_PER_TIME];
     const int count = light_track_look_rows(&f, rows, 2 * LT_MAX_PER_TIME);
     int default_look[LT_TIMES];
@@ -601,14 +593,8 @@ void lamp_rows(App *a)
     LightTrack &f = file_of(a);
     char why[LT_WHY];
     const int count = light_track_count(&f, time_of(a), LT_LAMP);
-    char label[48];
-    snprintf(label, sizeof label, "Lamps (%d)###lamps", count);
-    const bool open = ImGui::CollapsingHeader(label, count > 0 && count <= 24 ? ImGuiTreeNodeFlags_DefaultOpen : 0);
-    ui_probe("lamps_header");
-    ImGui::SameLine();
     help_marker("A lamp lights the road around its node: its light in percent, its colour (empty: the game's), its radius in nodes (empty: the game's). A lamp is allowed at every time, not "
                 "only at night (a neon, a shop window). The game takes 2048 at most. Its strip is the part of the road it stands over: all, left, right or road (none: where it stood before strips). A run of points typed in the file is kept as it is.");
-    if (!open) return;
     int remove = -1;
     if (count > 0 && ImGui::BeginChild("##lamplist", ImVec2(0, 220), ImGuiChildFlags_Borders)) {
         static const FitColumn lamp_cols[7] = { { "", 48.0f }, { "Node", 40.0f }, { "Light %", 0.0f }, { "Colour", 0.0f }, { "Radius", 0.0f }, { "Strip", 70.0f }, { "", 64.0f } };   // Remove first, then what each cell needs; the last is Copy to...
@@ -681,24 +667,14 @@ void lamp_rows(App *a)
 
 // ---- Retouches ---------------------------------------------------------------------------------------------------------------------------------------------------------------
 
-bool section(const char *title, int count, const char *id)
-{
-    char label[64];
-    snprintf(label, sizeof label, "%s (%d)###%s", title, count, id);
-    return ImGui::CollapsingHeader(label, ImGuiTreeNodeFlags_DefaultOpen);
-}
-
 void brightness_rows(App *a)
 {
     LightTrack &f = file_of(a);
     char why[LT_WHY];
     const int count = light_track_count(&f, time_of(a), LT_BRIGHTNESS);
-    const bool open = section("Brightness", count, "lightbrightness");
-    ImGui::SameLine();
     help_marker("Brightness: from node, to node, percent. The light of those nodes is multiplied by the percent (100 is as it is), over the strip of the row you pick: All, Left, Right, "
                 "Road, or points dragged on the bar (C is the centre point, then the ten points out to each side). Light is kept per point and blended, so the edges of one strip "
                 "are soft. A later line over the same nodes is applied after an earlier one.");
-    if (!open) return;
     int remove = -1;
     for (int i = 0; i < count; ++i) {
         LightTrackBrightness b;
@@ -752,11 +728,8 @@ void tone_rows(App *a)
     LightTrack &f = file_of(a);
     char why[LT_WHY];
     const int count = light_track_count(&f, time_of(a), LT_TONE);
-    const bool open = section("Tone", count, "lighttone");
-    ImGui::SameLine();
     help_marker("Tone: nodes from..to are seen through a colour at a strength 0 to 100, over the strip of the row you pick (as Brightness). A track has 16 different colour and strength "
                 "pairs per time at most, and each is exact: a polygon takes it when all four of its corners have it.");
-    if (!open) return;
     int remove = -1;
     for (int i = 0; i < count; ++i) {
         LightTrackTone t;
@@ -918,7 +891,7 @@ void rows_copy(App *a, unsigned node, const unsigned char *made)
     else refused(a, why);
 }
 
-// every node of the road in a list as tall as the panel has room for; only the rows in view are drawn
+// every node of the road in a list as tall as the tab has room for; only the rows in view are drawn
 void rows_list(App *a, const char *made_track, char letter)
 {
     static FitColumn cols[LT_POINTS + 2];
@@ -933,8 +906,8 @@ void rows_list(App *a, const char *made_track, char letter)
     const float around = head_h + style.ScrollbarSize + 2.0f;
     const float under = ImGui::GetFrameHeightWithSpacing() + style.WindowPadding.y;   // Copy to the next
     const float least = row_h * ROWS_LEAST + around;
-    // a panelful: scrolled to, the panel shows the whole list's frame, and a taller window shows more rows
-    float height = ImGui::GetWindowHeight() - ImGui::GetFrameHeightWithSpacing() - under;
+    // what is left of the tab: the list scrolls by itself and a taller window shows more rows
+    float height = ImGui::GetContentRegionAvail().y - under;
     if (height < least) height = least;
     const unsigned last = last_node(a);
     const float all = row_h * static_cast<float>(last + 1) + around;
@@ -961,15 +934,9 @@ void rows_list(App *a, const char *made_track, char letter)
 
 void rows_rows(App *a)
 {
-    const bool open = section("Rows", light_track_count(&file_of(a), time_of(a), LT_ROWS), "lightrows");
-    ImGui::SameLine();
     help_marker("Rows: the light of each point of the road, node by node, 0 to 255, as the game makes it (C is the centre point, then the points out to each side). Drag a value, or "
                 "double click to type it: the node then has a line of its own that replaces the made row. A value not as made is coloured; x takes the line off. The list has every node "
                 "of the road and opens at the photo's one, which is marked; any node is edited where it is. Click a node's number to move the photo there.");
-    if (!open) {
-        a->light.rows_at = 0;
-        return;
-    }
     const char letter = light_ui_time_letter(a->light.time);
     const char *track = a->light.session.track;
     const unsigned node = static_cast<unsigned>(a->light.node);
@@ -1007,26 +974,58 @@ void put_in_order(App *a)
     if (moved > 0) app_light_touch(a);
 }
 
+// the sub-tabs are tight, so that the six with their counts fit the panel's width; the bar keeps the padding it began with
+static void push_tab_style(void)
+{
+    const ImGuiStyle &style = ImGui::GetStyle();
+    ImGui::PushStyleVar(ImGuiStyleVar_FramePadding, ImVec2(3.0f, style.FramePadding.y));
+    ImGui::PushStyleVar(ImGuiStyleVar_ItemInnerSpacing, ImVec2(2.0f, style.ItemInnerSpacing.y));
+}
+
+// one section under its sub-tab, scrolling below the tabs; 0 when another tab is chosen
+static bool section_tab(App *a, const char *label, const char *probe, void (*rows)(App *))
+{
+    push_tab_style();
+    const bool open = ImGui::BeginTabItem(label);
+    ui_probe(probe);
+    ImGui::PopStyleVar(2);
+    if (!open) return false;
+    if (ImGui::BeginChild("##section")) rows(a);
+    ImGui::EndChild();
+    ImGui::EndTabItem();
+    return true;
+}
+
 void light_track_rows(App *a)
 {
     bad_lines(a);
-    sun_rows(a);
-    ImGui::PushID("tunnels");
-    tunnel_rows(a);
-    ImGui::PopID();
-    ImGui::PushID("lamps");
-    lamp_rows(a);
-    ImGui::PopID();
-    ImGui::SeparatorText("Retouches");
-    ImGui::PushID("brightness");
-    brightness_rows(a);
-    ImGui::PopID();
-    ImGui::PushID("tone");
-    tone_rows(a);
-    ImGui::PopID();
-    ImGui::PushID("rows");
-    rows_rows(a);
-    ImGui::PopID();
+    const LightTrack &f = file_of(a);
+    const struct { const char *name, *id; int count; void (*rows)(App *); } sections[] = {
+        { time_of(a) == LT_TIME_N ? "Moon" : "Sun", "sun", 0, sun_rows },
+        { "Tunnels", "tunnels", light_track_count(&f, LT_TIME_FACTS, LT_TUNNEL), tunnel_rows },
+        { "Lamps", "lamps", light_track_count(&f, time_of(a), LT_LAMP), lamp_rows },
+        { "Brightness", "brightness", light_track_count(&f, time_of(a), LT_BRIGHTNESS), brightness_rows },
+        { "Tone", "tone", light_track_count(&f, time_of(a), LT_TONE), tone_rows },
+        { "Rows", "rows", light_track_count(&f, time_of(a), LT_ROWS), rows_rows },
+    };
+    bool rows_open = false;
+    push_tab_style();
+    const bool bar = ImGui::BeginTabBar("##lightsections", ImGuiTabBarFlags_FittingPolicyScroll);
+    ImGui::PopStyleVar(2);
+    if (bar) {
+        for (const auto &s : sections) {
+            char label[64], probe[32];
+            if (s.count <= 0) snprintf(label, sizeof label, "%s###%s", s.name, s.id);
+            else snprintf(label, sizeof label, "%s (%d)###%s", s.name, s.count, s.id);
+            snprintf(probe, sizeof probe, "tab_%s", s.id);
+            ImGui::PushID(s.id);
+            const bool open = section_tab(a, label, probe, s.rows);
+            ImGui::PopID();
+            if (s.rows == rows_rows) rows_open = open;
+        }
+        ImGui::EndTabBar();
+    }
+    if (!rows_open) a->light.rows_at = 0;
     put_in_order(a);
     copy_modal(a);
 }

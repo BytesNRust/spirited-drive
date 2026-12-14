@@ -172,10 +172,10 @@ chmod +x "$work/slow_game"
 "$editor" --game "$work/slow_game" --cd "$work/cd" --light-dir "$work/light" --ask light --window 1280x800 --frames 4 --steps ui-click:node_p1,ui-click:drive,print-drive,light-state,ui-click:drive,light-state > "$work/lout2" 2>&1 || fail "the Test drive / Stop flow: $(tail -3 "$work/lout2")"
 grep -q '^drive: running AL1 B node ' "$work/lout2" || fail "the Test drive button did not start a drive on AL1's Day: $(grep '^drive' "$work/lout2")"
 [ "$(grep '^light state' "$work/lout2" | sed 's/.* drive \([a-z]*\) .*/\1/' | tr '\n' ' ')" = "running stopped " ] || fail "Test drive then Stop test drive did not start and stop the drive: $(grep '^light state' "$work/lout2")"
-light_flow ui-click:add_brightness,light-print,ui-click:brightness0_remove,light-print
+light_flow ui-click:tab_brightness,ui-click:add_brightness,light-print,ui-click:brightness0_remove,light-print
 counts=$(grep '^light:' "$work/lout" | sed 's/.* brightness \([0-9]*\) .*/\1/' | tr '\n' ' ')
 [ "$(echo "$counts" | awk '{ print ($2 + 1 == $1) ? "yes" : "no" }')" = yes ] || fail "a brightness line's Remove did not take the line away (counts after Add, after Remove: $counts): $(grep '^light:' "$work/lout")"
-light_flow light-idle:600,ui-click:add_brightness,light-print,light-idle:600,ui-click:track_combo,ui-click:track_CY1,light-state,ui-click:revert,ui-click:track_combo,ui-click:track_CY1,light-state
+light_flow light-idle:600,ui-click:tab_brightness,ui-click:add_brightness,light-print,light-idle:600,ui-click:track_combo,ui-click:track_CY1,light-state,ui-click:revert,ui-click:track_combo,ui-click:track_CY1,light-state
 [ "$(grep -c '^light-idle: idle' "$work/lout")" = 2 ] || fail "the window's photo was still running or due before a click (the click would land on a moved panel): $(grep '^light-idle' "$work/lout")"
 grep '^light:' "$work/lout" | sed -n 1p | grep -q '(unsave' || fail "the Add brightness click left the file unchanged, so the track change had nothing unsaved to refuse: $(grep '^light:' "$work/lout")"
 grep '^light state' "$work/lout" | sed -n 1p | grep -q 'track AL1 .* error: the file has unsaved changes: Save or Revert before another track$' || fail "a track chosen with unsaved changes was not refused with Save or Revert: $(grep '^light state' "$work/lout")"
@@ -210,7 +210,7 @@ for answer in replace skip cancel; do
     rm -rf "$work/copyl"; mkdir -p "$work/copyl/track_light"
     printf '# tnfs track light 2\ntrack AL1\n\ntime A\n  brightness 5 9 40\ntime B\n  brightness 5 9 60\n' > "$work/copyl/track_light/AL1.txt"
     "$editor" --game "$work/fake_game" --cd "$work/cd" --light-dir "$work/copyl" --ask light --window 1280x800 --frames 4 \
-        --steps ui-click:brightness0_copy,ui-click:brightness0_copy_Dawn,light-note,ui-click:copy_$answer,light-note,light-print,ui-click:save > "$work/copy_$answer" 2>&1 || fail "the Copy to flow ($answer): $(tail -3 "$work/copy_$answer")"
+        --steps ui-click:tab_brightness,ui-click:brightness0_copy,ui-click:brightness0_copy_Dawn,light-note,ui-click:copy_$answer,light-note,light-print,ui-click:save > "$work/copy_$answer" 2>&1 || fail "the Copy to flow ($answer): $(tail -3 "$work/copy_$answer")"
     grep -q "^light note:  | pending 1 " "$work/copy_$answer" || fail "a clashing copy did not wait for the window ($answer): $(grep '^light note' "$work/copy_$answer")"
     grep '^light note' "$work/copy_$answer" | tail -1 | grep -q "pending 0 " || fail "the window's $answer left the copy waiting: $(grep '^light note' "$work/copy_$answer")"
     case $answer in
@@ -225,7 +225,7 @@ done
 rm -rf "$work/copyl"; mkdir -p "$work/copyl/track_light"
 printf '# tnfs track light 2\ntrack AL1\n\ntime B\n  brightness 5 9 60\n' > "$work/copyl/track_light/AL1.txt"
 "$editor" --game "$work/fake_game" --cd "$work/cd" --light-dir "$work/copyl" --ask light --window 1280x800 --frames 4 \
-    --steps ui-click:brightness0_copy,ui-click:brightness0_copy_all,light-note,ui-click:save > "$work/copy_all" 2>&1 || fail "the Copy to All others flow: $(tail -3 "$work/copy_all")"
+    --steps ui-click:tab_brightness,ui-click:brightness0_copy,ui-click:brightness0_copy_all,light-note,ui-click:save > "$work/copy_all" 2>&1 || fail "the Copy to All others flow: $(tail -3 "$work/copy_all")"
 grep '^light note' "$work/copy_all" | tail -1 | grep -q "Copied to Dawn, Dusk, Night" || fail "All others did not copy to the three: $(grep '^light note' "$work/copy_all")"
 [ "$(grep -c '^  brightness 5 9 60$' "$work/copyl/track_light/AL1.txt")" = 4 ] || fail "the file does not have the line at the four times: $(cat "$work/copyl/track_light/AL1.txt")"
 fi
@@ -260,7 +260,7 @@ grep -q "^  sun 120 30 70$" "$work/light/track_light/AL1.txt" || fail "Save did 
 # the Save button; the file has the lines, a new window reads them again, the Remove button takes a line away and Save writes that too
 cp "$work/light/track_light/AL1.txt" "$work/ui_before.txt"
 "$editor" --game "$work/fake_game" --cd "$work/cd" --light-dir "$work/light" --ask light --window 1280x800 --frames 4 \
-    --steps ui-click:tunnels_header,ui-at:azimuth_slider,0.25,ui-click:add_brightness,ui-click:brightness0_Right,ui-at:brightness0_bar,0.682,ui-at:brightness0_bar,0.864,ui-click:add_tone,ui-click:tone0_Left,light-print,ui-click:save,light-print > "$work/ui" 2>&1 ||
+    --steps ui-at:azimuth_slider,0.25,ui-click:tab_brightness,ui-click:add_brightness,ui-click:brightness0_Right,ui-at:brightness0_bar,0.682,ui-at:brightness0_bar,0.864,ui-click:tab_tone,ui-click:add_tone,ui-click:tone0_Left,light-print,ui-click:save,light-print > "$work/ui" 2>&1 ||
     fail "the clicked flow: $(tail -3 "$work/ui")"
 grep -q "^light: AL1 nodes 120 time B (unsaved) .*brightness 1 tones 1 " "$work/ui" || fail "the clicks did not make the lines: $(grep '^light:' "$work/ui")"
 [ "$(grep '^light:' "$work/ui" | tail -1 | grep -c unsaved)" = 0 ] || fail "the Save button left the unsaved mark: $(grep '^light:' "$work/ui")"
@@ -268,21 +268,21 @@ az=$(sed -n 's/^  sun \([0-9]*\) 30 70$/\1/p' "$work/light/track_light/AL1.txt")
 [ -n "$az" ] && [ "$az" -ge 70 ] && [ "$az" -le 110 ] || fail "the slider's click did not set the direction near 90: $(cat "$work/light/track_light/AL1.txt")"
 grep -q "^  brightness [0-9]* [0-9]* 100 p1,p3,p5$" "$work/light/track_light/AL1.txt" || fail "Right then a click on points 2 and 4 is not the list p1,p3,p5: $(cat "$work/light/track_light/AL1.txt")"
 grep -q "^  tone [0-9]* [0-9]* left ffe080:50$" "$work/light/track_light/AL1.txt" || fail "the Left shortcut did not make a left tone: $(cat "$work/light/track_light/AL1.txt")"
-"$editor" --game "$work/fake_game" --cd "$work/cd" --light-dir "$work/light" --ask light --window 1280x850 --frames 4 --steps light-print,ui-click:tone0_remove,light-print,ui-click:save,light-print > "$work/ui2" 2>&1 ||
+"$editor" --game "$work/fake_game" --cd "$work/cd" --light-dir "$work/light" --ask light --window 1280x850 --frames 4 --steps light-print,ui-click:tab_tone,ui-click:tone0_remove,light-print,ui-click:save,light-print > "$work/ui2" 2>&1 ||
     fail "the clicked flow, reopened: $(tail -3 "$work/ui2")"
 [ "$(grep '^light:' "$work/ui2" | head -1 | grep -c 'brightness 1 tones 1 ')" = 1 ] || fail "the saved lines were not read again: $(grep '^light:' "$work/ui2")"
 grep '^light:' "$work/ui2" | tail -1 | grep -q 'brightness 1 tones 0 ' || fail "the Remove button did not take the tone away: $(grep '^light:' "$work/ui2")"
 grep -q "^  tone " "$work/light/track_light/AL1.txt" && fail "the removed tone is still in the file"
 cksum < "$work/light/track_light/AL1.txt" > "$work/ui_cksum"
-# Sun and Tunnels fold like Lamps, Brightness and Tone: folded they give their height back (what is below moves up), unfolded they are as they were, and the values are not lost
+# the sections are sub-tabs: one is drawn at a time, and what is above them (Save here) stays where it is
 "$editor" --game "$work/fake_game" --cd "$work/cd" --light-dir "$work/light" --ask light --window 1280x800 --frames 4 \
-    --steps sun:120,30,70,ui-rect:tunnels_header,ui-click:sun_header,ui-rect:tunnels_header,ui-click:sun_header,ui-rect:tunnels_header,ui-rect:add_brightness,ui-click:tunnels_header,ui-rect:add_brightness,ui-click:tunnels_header,ui-rect:add_brightness,light-print > "$work/fold" 2>&1 ||
-    fail "the folding flow: $(tail -3 "$work/fold")"
-ys=$(sed -n 's/^ui rect: tunnels_header [0-9]* \([0-9]*\) .*/\1/p' "$work/fold" | tr '\n' ' '); set -- $ys
-[ $# = 3 ] && [ "$2" -lt "$1" ] && [ "$3" = "$1" ] || fail "folding Sun did not move the Tunnels header up and back (y: $ys)"
-ys=$(sed -n 's/^ui rect: add_brightness [0-9]* \([0-9]*\) .*/\1/p' "$work/fold" | tr '\n' ' '); set -- $ys
-[ $# = 3 ] && [ "$2" -lt "$1" ] && [ "$3" = "$1" ] || fail "folding Tunnels did not move Add brightness up and back (y: $ys)"
-grep '^light:' "$work/fold" | tail -1 | grep -q "sun 120 30 70$" || fail "the folded sections lost the sun: $(grep '^light:' "$work/fold")"
+    --steps sun:120,30,70,ui-rect:save,ui-rect:azimuth_slider,ui-click:tab_brightness,ui-rect:save,ui-rect:add_brightness,ui-click:tab_sun,ui-rect:azimuth_slider,light-print > "$work/tabs" 2>&1 ||
+    fail "the sub-tabs flow: $(tail -3 "$work/tabs")"
+[ "$(grep -c '^ui rect: azimuth_slider' "$work/tabs")" = 2 ] || fail "the Sun tab is not the first, or does not come back"
+[ "$(sed -n 's/^ui rect: save //p' "$work/tabs" | sort -u | wc -l | tr -d ' ')" = 1 ] || fail "Save moved with the tab: $(grep '^ui rect: save' "$work/tabs")"
+grep '^light:' "$work/tabs" | tail -1 | grep -q "sun 120 30 70$" || fail "the hidden tab lost the sun: $(grep '^light:' "$work/tabs")"
+"$editor" --game "$work/fake_game" --cd "$work/cd" --light-dir "$work/light" --ask light --window 1280x800 --frames 4 --steps ui-rect:add_brightness > "$work/tabs2" 2>&1 &&
+    fail "Brightness is drawn under the Sun tab"
 left fx_d
 # the Colour column: a tunnel with no colour of its own shows the default row's (here written r/g/b, which a six-digit reading would turn white) and says so; a colour of its own has an x that gives it back
 mkdir -p "$work/light2/track_light"
@@ -298,7 +298,7 @@ time B
   tunnel_look 60 71 90 336699
 TXT
 "$editor" --game "$work/fake_game" --cd "$work/cd" --light-dir "$work/light2" --ask light --window 1280x800 --frames 4 \
-    --steps print-tunnels,ui-click:time_B,ui-click:show_colour,ui-click:tunnel1_day_x,print-tunnels,ui-click:save,light-print > "$work/tcol" 2>&1 || fail "the Colour column flow: $(tail -3 "$work/tcol")"
+    --steps print-tunnels,ui-click:time_B,ui-click:tab_tunnels,ui-click:show_colour,ui-click:tunnel1_day_x,print-tunnels,ui-click:save,light-print > "$work/tcol" 2>&1 || fail "the Colour column flow: $(tail -3 "$work/tcol")"
 grep -q '^tunnel 1: 60-71 own: light 90 lamps - 0 reach - 0 colour 336699' "$work/tcol" || fail "the tunnel's own colour is not listed before the x: $(grep '^tunnel ' "$work/tcol")"
 grep -q '^tunnel 1: 60-71 own: light 90 lamps - 0 reach - 0 colour -$' "$work/tcol" || fail "the x did not give the tunnel back the default colour: $(grep '^tunnel ' "$work/tcol")"
 grep -q '^default: light 100 lamps - 0 reach - 0 colour 1/0.8/0.15' "$work/tcol" || fail "the default row's r/g/b colour is not kept: $(grep '^default' "$work/tcol")"
@@ -306,7 +306,7 @@ grep -q '^  tunnel_look 60 71 90$' "$work/light2/track_light/AL1.txt" || fail "S
 grep -q '^  tunnel_look 100 1/0.8/0.15$' "$work/light2/track_light/AL1.txt" || fail "the default row's colour changed: $(cat "$work/light2/track_light/AL1.txt")"
 sed 's|^  tunnel_look 100 1/0.8/0.15$|  tunnel_look 100 1/0.8/0.15 walls 150|' "$work/light2/track_light/AL1.txt" > "$work/walls_AL1.txt" && cp "$work/walls_AL1.txt" "$work/light2/track_light/AL1.txt"
 "$editor" --game "$work/fake_game" --cd "$work/cd" --light-dir "$work/light2" --ask light --window 1280x800 --frames 4 \
-    --steps ui-click:time_B,ui-click:show_walls,ui-click:save > "$work/twalls" 2>&1 || fail "the Walls column flow: $(tail -3 "$work/twalls")"
+    --steps ui-click:time_B,ui-click:tab_tunnels,ui-click:show_walls,ui-click:save > "$work/twalls" 2>&1 || fail "the Walls column flow: $(tail -3 "$work/twalls")"
 grep -q '^  tunnel_look 100 1/0.8/0.15 walls 150$' "$work/light2/track_light/AL1.txt" || fail "the default row's walls word did not survive a save: $(cat "$work/light2/track_light/AL1.txt")"
 "$editor" --game "$work/fake_game" --cd "$work/cd" --light-dir "$work/light" --ask light --window 1280x800 --frames 4 --steps patience:30,ui-click:no_such_widget > "$work/ui3" 2>&1 && fail "a click on a widget that is not there went"
 grep -q "no such widget drawn" "$work/ui3" || fail "the click on a widget that is not there failed for another reason: $(tail -3 "$work/ui3")"
@@ -318,7 +318,7 @@ fixture fx_d
 cksum < "$f" > "$work/ui_cksum"
 # the window's other widgets, clicked: the node buttons move the photo's node, Add tunnel adds a tunnel, a moment's button keeps the one file's edits, Revert puts the file back as it was opened.
 "$editor" --game "$work/fake_game" --cd "$work/cd" --light-dir "$work/light" --ask light --window 1280x800 --frames 4 \
-    --steps light-node,ui-click:node_p10,ui-click:node_p10,ui-click:node_p1,light-node,ui-click:node_m10,ui-click:node_m1,light-node,ui-at:node_slider,0.9,light-node,ui-click:add_tunnel,light-print,ui-click:time_C,light-print,ui-click:revert,light-print,ui-click:tunnel0_remove,light-print,ui-click:time_B,light-print > "$work/ui4" 2>&1 ||
+    --steps light-node,ui-click:node_p10,ui-click:node_p10,ui-click:node_p1,light-node,ui-click:node_m10,ui-click:node_m1,light-node,ui-at:node_slider,0.9,light-node,ui-click:tab_tunnels,ui-click:add_tunnel,light-print,ui-click:time_C,light-print,ui-click:revert,light-print,ui-click:tunnel0_remove,light-print,ui-click:time_B,light-print > "$work/ui4" 2>&1 ||
     fail "the clicked node, tunnel, moment and Revert flow: $(tail -3 "$work/ui4")"
 nodes=$(grep '^light node:' "$work/ui4" | awk '{print $3}' | tr '\n' ' ')
 set -- $nodes
@@ -332,13 +332,13 @@ echo "$lines" | sed -n 5p | grep -q 'time B (unsaved) tunnels 1 looks 2 ' || fai
 [ "$(cksum < "$work/light/track_light/AL1.txt")" = "$(cat "$work/ui_cksum")" ] || fail "an unsaved click flow changed the file"
 # the Lamps section, clicked (it starts closed with no lamp): opened, Add lamp, the node and light boxes typed into, a Strip choice from the combo, Save writes the line, Remove takes it away and Save writes the file without it
 "$editor" --game "$work/fake_game" --cd "$work/cd" --light-dir "$work/light" --ask light --window 1280x800 --frames 4 \
-    --steps light-print,ui-click:lamps_header,ui-click:add_lamp,light-print,ui-click:lamp0_node,ui-text:80,ui-click:lamp0_pct,ui-text:60,ui-click:lamp0_strip,ui-click:lamp0_strip_left,ui-click:save,light-print > "$work/lamps1" 2>&1 ||
+    --steps light-print,ui-click:tab_lamps,ui-click:add_lamp,light-print,ui-click:lamp0_node,ui-text:80,ui-click:lamp0_pct,ui-text:60,ui-click:lamp0_strip,ui-click:lamp0_strip_left,ui-click:save,light-print > "$work/lamps1" 2>&1 ||
     fail "the clicked Lamps flow: $(tail -3 "$work/lamps1")"
 l1=$(grep '^light: ' "$work/lamps1" | sed -n 1p | sed 's/.* lamps \([0-9]*\) .*/\1/'); l2=$(grep '^light: ' "$work/lamps1" | sed -n 2p | sed 's/.* lamps \([0-9]*\) .*/\1/')
 [ "$((l2 - l1))" = 1 ] || fail "Add lamp did not add a lamp: $l1 -> $l2"
 grep -q '^  lamp 80 60 left$' "$work/light/track_light/AL1.txt" || fail "the typed node and light and the Strip choice are not in the saved file: $(grep '^  lamp' "$work/light/track_light/AL1.txt")"
 "$editor" --game "$work/fake_game" --cd "$work/cd" --light-dir "$work/light" --ask light --window 1280x800 --frames 4 \
-    --steps light-print,ui-click:lamp0_remove,light-print,ui-click:save,light-print > "$work/lamps2" 2>&1 || fail "the clicked Lamps Remove: $(tail -3 "$work/lamps2")"
+    --steps light-print,ui-click:tab_lamps,ui-click:lamp0_remove,light-print,ui-click:save,light-print > "$work/lamps2" 2>&1 || fail "the clicked Lamps Remove: $(tail -3 "$work/lamps2")"
 m1=$(grep '^light: ' "$work/lamps2" | sed -n 1p | sed 's/.* lamps \([0-9]*\) .*/\1/'); m2=$(grep '^light: ' "$work/lamps2" | sed -n 2p | sed 's/.* lamps \([0-9]*\) .*/\1/')
 [ "$((m1 - m2))" = 1 ] || fail "a lamp row's Remove did not take the lamp away: $m1 -> $m2"
 grep -q '^  lamp 80 60' "$work/light/track_light/AL1.txt" && fail "the removed lamp is still in the saved file"
@@ -346,7 +346,7 @@ grep -q '^  lamp 80 60' "$work/light/track_light/AL1.txt" && fail "the removed l
 mkdir -p "$work/light_snow/track_light" && cp "$work/light/track_light/AL1.txt" "$work/light_snow/track_light/"
 for on in 1 0; do
     "$editor" --game "$work/fake_game" --cd "$work/cd" --light-dir "$work/light_snow" --ask light --window 1280x800 --frames 4 \
-        --steps ui-click:snow_track,ui-click:save > "$work/snow$on" 2>&1 || fail "the clicked Snow box: $(tail -3 "$work/snow$on")"
+        --steps ui-click:tab_tunnels,ui-click:snow_track,ui-click:save > "$work/snow$on" 2>&1 || fail "the clicked Snow box: $(tail -3 "$work/snow$on")"
     [ "$(sed -n '/^time /q;/^snow /p' "$work/light_snow/track_light/AL1.txt")" = "snow $on" ] || fail "Save did not write snow $on: $(head -8 "$work/light_snow/track_light/AL1.txt")"
 done
 # Snow road textures (`snow_map`), under the Snow box: a row added, FROM and TO typed (a slot past 143 is kept at 143), Save writes the line before the first time; Remove and Save take it back
@@ -355,20 +355,20 @@ snow_flow() {
     "$editor" --game "$work/fake_game" --cd "$work/cd" --light-dir "$work/light_snow" --ask light --window 1280x800 --frames 4 \
         --steps "$1" > "$work/snowmap" 2>&1 || fail "the clicked snow textures flow $1: $(tail -3 "$work/snowmap")"
 }
-snow_flow ui-click:add_snow_map,ui-click:snowmap0_from,ui-text:3,key:Return,ui-click:snowmap0_to,ui-text:36,key:Return,ui-click:save
+snow_flow ui-click:tab_tunnels,ui-click:add_snow_map,ui-click:snowmap0_from,ui-text:3,key:Return,ui-click:snowmap0_to,ui-text:36,key:Return,ui-click:save
 [ "$(snow_maps)" = "snow_map 3 36" ] || fail "Save did not write the added snow_map line: $(head -8 "$work/light_snow/track_light/AL1.txt")"
-snow_flow ui-click:snowmap0_to,ui-text:900,key:Return,ui-click:save
+snow_flow ui-click:tab_tunnels,ui-click:snowmap0_to,ui-text:900,key:Return,ui-click:save
 [ "$(snow_maps)" = "snow_map 3 143" ] || fail "a slot past 143 was not kept at 143: $(snow_maps)"
-snow_flow ui-click:snowmap0_remove,ui-click:save
+snow_flow ui-click:tab_tunnels,ui-click:snowmap0_remove,ui-click:save
 [ -z "$(snow_maps)" ] || fail "Remove left the snow_map line: $(snow_maps)"
 left fx_e
 fixture fx_kind
 "$editor" --game "$work/fake_game" --cd "$work/cd" --light-dir "$work/light" --ask light --window 1280x800 --frames 4 \
-    --steps ui-click:tunnel0_from,ui-click:tunnel0_kind,ui-click:tunnel0_kind_hall,ui-click:save,light-print > "$work/tkind" 2>&1 || fail "the clicked Kind combo: $(tail -3 "$work/tkind")"
+    --steps ui-click:tab_tunnels,ui-click:tunnel0_from,ui-click:tunnel0_kind,ui-click:tunnel0_kind_hall,ui-click:save,light-print > "$work/tkind" 2>&1 || fail "the clicked Kind combo: $(tail -3 "$work/tkind")"
 grep -q '^tunnel 12 20 lit' "$f" || fail "the Kind combo's hall is not in the saved file: $(grep '^tunnel' "$f")"
 # a tunnel moved takes its looks of the four moments with it, and Remove takes the tunnel and its four looks: From 12 typed as 14 (the hall's looks at Dawn..Night follow), then the second tunnel removed
 "$editor" --game "$work/fake_game" --cd "$work/cd" --light-dir "$work/light" --ask light --window 1280x800 --frames 4 \
-    --steps ui-click:tunnel0_from,ui-text:14,key:Return,ui-click:tunnel1_remove,ui-click:save,light-print > "$work/tmove" 2>&1 || fail "the tunnel move and Remove flow: $(tail -3 "$work/tmove")"
+    --steps ui-click:tab_tunnels,ui-click:tunnel0_from,ui-text:14,key:Return,ui-click:tunnel1_remove,ui-click:save,light-print > "$work/tmove" 2>&1 || fail "the tunnel move and Remove flow: $(tail -3 "$work/tmove")"
 grep -q '^tunnel 14 20 lit' "$f" || fail "the moved tunnel is not at 14: $(grep '^tunnel' "$f")"
 [ "$(grep -Ec '^  tunnel_look 14 20 ' "$f")" = 4 ] && ! grep -q '^  tunnel_look 12 20 ' "$f" || fail "the looks did not move with the tunnel in the four moments: $(grep -n 'tunnel_look' "$f")"
 grep -q '60 71' "$f" && fail "Remove left the second tunnel or one of its looks: $(grep -n '60 71' "$f")"
@@ -379,7 +379,7 @@ fixture fx_e
 # the Tunnels table, clicked (its Show choice picks the value the four moment columns hold): the nodes typed into From, the default row's and a tunnel's Light %, Lamps % and Reach (a reach out of 0.5..4 is refused with its reason), the Kind combo; Save writes them
 sed -i.bak '/^  lamp /d' "$work/light/track_light/AL1.txt" && rm -f "$work/light/track_light/AL1.txt.bak"
 "$editor" --game "$work/fake_game" --cd "$work/cd" --light-dir "$work/light" --ask light --window 1280x800 --frames 4 \
-    --steps ui-click:time_B,ui-click:tunnel0_from,ui-text:12,key:Return,ui-click:show_reach,ui-click:tunnel1_day,ui-text:20,key:Return,ui-click:tunnel1_day,ui-text:3,key:Return,ui-click:show_lamps,ui-click:tunnel0_day,ui-text:120,key:Return,ui-click:show_light,ui-click:tunnel1_day,ui-text:65,key:Return,ui-click:tunneldefault_day,ui-text:85,key:Return,ui-click:save,light-print > "$work/tcells" 2>&1 ||
+    --steps ui-click:time_B,ui-click:tab_tunnels,ui-click:tunnel0_from,ui-text:12,key:Return,ui-click:show_reach,ui-click:tunnel1_day,ui-text:20,key:Return,ui-click:tunnel1_day,ui-text:3,key:Return,ui-click:show_lamps,ui-click:tunnel0_day,ui-text:120,key:Return,ui-click:show_light,ui-click:tunnel1_day,ui-text:65,key:Return,ui-click:tunneldefault_day,ui-text:85,key:Return,ui-click:save,light-print > "$work/tcells" 2>&1 ||
     fail "the clicked tunnel cells flow: $(tail -3 "$work/tcells")"
 f="$work/light/track_light/AL1.txt"
 grep -q '^tunnel 12 20' "$f" || fail "the typed From node is not in the saved file: $(grep '^tunnel' "$f")"
@@ -390,11 +390,11 @@ grep -Eq '^  tunnel_look 60 71 .*reach 3' "$f" || fail "the typed Reach is not i
 # the Gradient column: the nodes inside each mouth the light falls over, a tunnel's own (not a moment's): typed 5 in the second tunnel's cell it is `tunnel 60 71 gradient 5` in the saved file, the first
 # tunnel has none (the game's default 3); 0 (a straight cut) is written as such, and a value past 8 is held at 8
 "$editor" --game "$work/fake_game" --cd "$work/cd" --light-dir "$work/light" --ask light --window 1280x800 --frames 4 \
-    --steps ui-click:time_B,ui-click:tunnel1_gradient,ui-text:5,key:Return,ui-click:save,light-print > "$work/tgrad" 2>&1 || fail "the clicked Gradient cell flow: $(tail -3 "$work/tgrad")"
+    --steps ui-click:time_B,ui-click:tab_tunnels,ui-click:tunnel1_gradient,ui-text:5,key:Return,ui-click:save,light-print > "$work/tgrad" 2>&1 || fail "the clicked Gradient cell flow: $(tail -3 "$work/tgrad")"
 grep -q '^tunnel 60 71 gradient 5$' "$f" || fail "the typed Gradient is not in the saved file: $(grep '^tunnel' "$f")"
 grep -q '^tunnel 12 20$' "$f" || fail "the first tunnel gained a gradient it was not given: $(grep '^tunnel' "$f")"
 "$editor" --game "$work/fake_game" --cd "$work/cd" --light-dir "$work/light" --ask light --window 1280x800 --frames 4 \
-    --steps ui-click:time_C,ui-click:tunnel1_gradient,ui-text:0,key:Return,ui-click:tunnel0_gradient,ui-text:99,key:Return,ui-click:save,light-print > "$work/tgrad0" 2>&1 || fail "the clicked Gradient cell flow, 0 and 99: $(tail -3 "$work/tgrad0")"
+    --steps ui-click:time_C,ui-click:tab_tunnels,ui-click:tunnel1_gradient,ui-text:0,key:Return,ui-click:tunnel0_gradient,ui-text:99,key:Return,ui-click:save,light-print > "$work/tgrad0" 2>&1 || fail "the clicked Gradient cell flow, 0 and 99: $(tail -3 "$work/tgrad0")"
 grep -q '^tunnel 60 71 gradient 0$' "$f" || fail "a Gradient of 0 (a straight cut) is not in the saved file: $(grep '^tunnel' "$f")"
 grep -q '^tunnel 12 20 gradient 8$' "$f" || fail "a Gradient past 8 was not held at 8: $(grep '^tunnel' "$f")"
 left fx_lall
@@ -403,7 +403,7 @@ if runs f; then
 fixture fx_lall
 # the other moments' columns: the Lamps % typed in Dawn, Dusk and Night of both tunnels (copying a value is typing it there) gives the four lines of each in the saved file, and no other value goes with them
 "$editor" --game "$work/fake_game" --cd "$work/cd" --light-dir "$work/light" --ask light --window 1280x800 --frames 4 \
-    --steps ui-click:show_lamps,ui-click:tunnel0_dawn,ui-text:120,key:Return,ui-click:tunnel0_dusk,ui-text:120,key:Return,ui-click:tunnel0_night,ui-text:120,key:Return,ui-click:tunnel1_dawn,ui-text:220,key:Return,ui-click:tunnel1_dusk,ui-text:220,key:Return,ui-click:tunnel1_night,ui-text:220,key:Return,ui-click:save,light-print > "$work/lall" 2>&1 || fail "the moments' columns flow: $(tail -3 "$work/lall")"
+    --steps ui-click:tab_tunnels,ui-click:show_lamps,ui-click:tunnel0_dawn,ui-text:120,key:Return,ui-click:tunnel0_dusk,ui-text:120,key:Return,ui-click:tunnel0_night,ui-text:120,key:Return,ui-click:tunnel1_dawn,ui-text:220,key:Return,ui-click:tunnel1_dusk,ui-text:220,key:Return,ui-click:tunnel1_night,ui-text:220,key:Return,ui-click:save,light-print > "$work/lall" 2>&1 || fail "the moments' columns flow: $(tail -3 "$work/lall")"
 [ "$(grep -Ec '^  tunnel_look 12 20 .*lamps 120' "$f")" = 4 ] || fail "typing the Lamps % in the other columns did not write the tunnel's lamps 120 in the four moments: $(grep -n 'time\|tunnel_look' "$f")"
 [ "$(grep -Ec '^  tunnel_look 60 71 .*lamps 220' "$f")" = 4 ] || fail "the second tunnel's lamps 220 is not in the four moments: $(grep -n 'time\|tunnel_look' "$f")"
 [ "$(grep -Ec '^  tunnel_look [0-9]+ [0-9]+ .*reach 3' "$f")" = 1 ] || fail "a value other than the lamps was written with them (the Reach 3 of the Day row): $(grep -n 'tunnel_look' "$f")"
