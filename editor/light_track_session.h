@@ -5,6 +5,7 @@
 #ifndef TNFS_EDITOR_LIGHT_TRACK_SESSION_H
 #define TNFS_EDITOR_LIGHT_TRACK_SESSION_H
 
+#include "light_brush.h"
 #include "light_track.h"
 
 #include <stddef.h>
@@ -20,6 +21,7 @@ typedef struct {
     LightTrack file;                      /* the working copy; edit it with light_track_set_*; valid only with has_file */
     char *loaded;                         /* the file's bytes as read or last saved */
     size_t loaded_size;
+    LightUndo undo;                       /* the brush strokes that can be undone (light_brush.h); Revert and close drop them */
     unsigned saves;                       /* counts Saves: the saved file is what Before shows */
     int dirty_known, dirty_value;         /* light_track_session_dirty's answer, kept until the next change (it formats the whole file): light_track_session_changed drops it */
 } LightTrackSession;

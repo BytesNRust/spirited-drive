@@ -143,6 +143,7 @@ int light_track_session_open_file(LightTrackSession *s, const char *path, const 
 void light_track_session_close(LightTrackSession *s)
 {
     if (s->has_file) light_track_free(&s->file);
+    light_undo_clear(&s->undo);
     free(s->loaded);
     memset(s, 0, sizeof *s);
 }
@@ -200,6 +201,7 @@ void light_track_session_revert(LightTrackSession *s)
     if (!light_track_parse(s->loaded, s->loaded_size, s->nodes, &fresh, why, sizeof why)) return;   /* it parsed when it was loaded: keep the copy if it somehow does not */
     light_track_free(&s->file);
     s->file = fresh;
+    light_undo_clear(&s->undo);
     s->dirty_known = 0;
 }
 

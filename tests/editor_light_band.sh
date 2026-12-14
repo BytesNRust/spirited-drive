@@ -61,6 +61,40 @@ grep -q '^  paint 60 195 0 0 0 0 0 0 0 0 0 0$' "$file" || fail "node 60 was not 
 grep -q '^  paint 45 210 0 0 0 0 0 0 0 0 0 0$' "$file" || fail "node 45 was skipped by the drag"
 grep -q '^  paint 100 ' "$file" && fail "a node past the drag was painted"
 grep -q '^  paint 10 ' "$file" && fail "a node before the drag was painted"
+cp "$file" "$work/AL1.painted"
+# undo: a second stroke and Undo (the button, then Cmd+Z) leave the first one alone; Undo of the only stroke leaves the file as it was
+second="ui-span:light_band,0.8,0.9,light-idle:600"
+for undo in ui-click:undo key:cmd-z; do
+    cp "$work/AL1.before" "$file"
+    studio "$brush,$second,$undo,light-idle:600,ui-click:save,light-idle:600" || fail "$undo: $(tail -3 "$work/log")"
+    cmp -s "$file" "$work/AL1.painted" || fail "$undo after two strokes did not leave the first: $(diff "$work/AL1.painted" "$file" | head -3)"
+done
+cp "$work/AL1.before" "$file"
+studio "$brush,ui-click:undo,light-idle:600,ui-click:save,light-idle:600" || fail "undo of the only stroke: $(tail -3 "$work/log")"
+cmp -s "$file" "$work/AL1.before" || fail "undo of the only stroke left: $(diff "$work/AL1.before" "$file" | head -3)"
+
+# Copy paint to...: Day's lines at Night; a node painted otherwise there asks first
+cp "$work/AL1.painted" "$file"
+copy="$start,ui-click:light_paint_copy,ui-click:paint_copy_Night,light-idle:600"
+studio "$copy,ui-click:save,light-idle:600" || fail "copy paint: $(tail -3 "$work/log")"
+night() { sed -n '/^time N/,$p' "$file"; }
+night | grep -q '^  paint 60 195 0 0 0 0 0 0 0 0 0 0$' || fail "the paint did not reach Night: $(night | head -5)"
+grep -c '^  paint 60 ' "$file" | grep -qx 2 || fail "Day lost its paint"
+for answer in replace skip; do
+    sed -i.bak '/^time N/,$s/^  paint 60 195 /  paint 60 100 /' "$file"
+    studio "$copy,ui-click:copy_$answer,light-idle:600,ui-click:save,light-idle:600" || fail "copy paint, $answer: $(tail -3 "$work/log")"
+    want=195
+    [ "$answer" = skip ] && want=100
+    night | grep -q "^  paint 60 $want " || fail "copy paint, $answer: $(night | grep -m1 '^  paint 60 ')"
+done
+
+# the brush's footprint under the pointer: over node 30, ±2 nodes of the 120 on the band, one row of the eleven
+studio "$start,ui-click:light_brush_lighten,ui-hover:light_band,0.2542,patience:5,ui-rect:light_band,ui-rect:light_brush_footprint" || fail "the footprint: $(tail -3 "$work/log")"
+awk '$1 == "ui" && $3 == "light_band" { x = $4; y = $5; w = $6 } $1 == "ui" && $3 == "light_brush_footprint" { fx = $4; fy = $5; fw = $6; fh = $7; seen = 1 }
+     function near(a, b) { return a - b <= 2 && b - a <= 2 }
+     END { exit !(seen && near(fx, x + 28 * w / 120) && near(fw, 5 * w / 120) && near(fy, y + 5 * 13) && near(fh, 13)) }' "$work/log" || fail "the footprint is not where the brush reaches: $(grep '^ui rect' "$work/log")"
+cp "$work/AL1.painted" "$file"
+
 # Erase over the same cells takes every line out again
 studio "$start,ui-click:light_brush_erase,ui-span:light_band,0.2,0.8,light-idle:600,ui-click:save,light-idle:600" || fail "the erase stroke: $(tail -3 "$work/log")"
 grep -q '^  paint ' "$file" && fail "Erase left paint: $(grep -m3 '^  paint' "$file")"

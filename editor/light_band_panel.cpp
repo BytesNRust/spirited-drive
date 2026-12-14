@@ -1,6 +1,6 @@
 // The light band under the Track light window's photo (light_band.h): the whole road, or a stretch of it, a cell per node and point. Over it a ruler with the node numbers, the tunnels (bars)
 // and the lamps (dots); the photo's node is a line, and with no tool picked a click on a cell takes the photo there. With one, a drag paints the cells (light_brush.h) into the file's `paint`
-// lines, and the right button drags the band along. Cells a `rows`, `brightness` or `paint` line wrote are outlined.
+// lines (Undo takes a stroke back), and the right button drags the band along. Cells a `rows`, `brightness` or `paint` line wrote are outlined.
 #include "panels.h"
 #include "help_marker.h"
 #include "ui_probe.h"
@@ -14,6 +14,7 @@ extern "C" {
 
 #include <math.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 #include <vector>
 
@@ -39,6 +40,9 @@ LightBrush g_brush = { LIGHT_BRUSH_LIGHTEN, 32, 255, 2, 0, 1 };
 bool g_painting_on;        // a tool is picked: the left button paints
 LightStroke g_stroke;      // of the press that is going on; s.weight is null between presses
 int g_stroke_time;
+char g_stroke_track[16];   // the track the stroke is on
+char *g_before;            // the file's text when it began, for Undo
+size_t g_before_size;
 
 const unsigned char *made_of(const App *a, unsigned *nodes)
 {
@@ -149,6 +153,62 @@ void paint_to(App *a, unsigned node, int row)
     else snprintf(a->light.error, sizeof a->light.error, "%s", why);
 }
 
+int row_at(float y, float top)
+{
+    const int row = static_cast<int>((y - top) / ROW_H);
+    return row < 0 ? 0 : row >= LT_POINTS ? LT_POINTS - 1 : row;
+}
+
+// the press is over: what the stroke changed is kept for Undo
+void finish_stroke(App *a)
+{
+    if (g_stroke.weight != nullptr && g_before != nullptr && strcmp(g_stroke_track, a->light.session.track) == 0 && g_stroke.nodes == a->light.session.file.nodes)
+        light_undo_push(&a->light.session.undo, &g_stroke, g_stroke_time, g_before, g_before_size, &a->light.session.file);
+    else
+        free(g_before);
+    g_before = nullptr;
+    light_stroke_end(&g_stroke);
+}
+
+// "Copy paint to...": the paint of the time on screen to the others, asking first when one is painted otherwise (the Track light panel's window)
+void copy_paint_menu(App *a)
+{
+    const bool none = light_track_count(&a->light.session.file, a->light.time, LT_PAINT) == 0;
+    ImGui::BeginDisabled(none);
+    if (ImGui::SmallButton("Copy paint to...")) ImGui::OpenPopup("##copypaint");
+    ui_probe("light_paint_copy");
+    ImGui::EndDisabled();
+    why_disabled(none ? "Nothing painted at this moment" : nullptr);
+    if (!ImGui::BeginPopup("##copypaint")) return;
+    for (int t = 0; t < LT_TIMES; ++t) {
+        if (t == a->light.time) continue;
+        const char *name = light_ui_time_name(t);
+        if (ImGui::Selectable(name)) app_light_copy(a, LT_PAINT, 0, 1u << t, 0);
+        char probe[32];
+        snprintf(probe, sizeof probe, "paint_copy_%s", name);
+        ui_probe(probe);
+    }
+    ImGui::Separator();
+    if (ImGui::Selectable("All others")) app_light_copy(a, LT_PAINT, 0, 0xfu & ~(1u << a->light.time), 0);
+    ui_probe("paint_copy_all");
+    ImGui::EndPopup();
+}
+
+// the cells a dab under the pointer would reach
+void footprint(const Cells &c, ImDrawList *dl, ImVec2 at, float width)
+{
+    const ImGuiIO &io = ImGui::GetIO();
+    unsigned n0, n1;
+    int r0, r1;
+    light_brush_footprint(&g_brush, light_band_node_at(&g_view, io.MousePos.x - at.x, c.nodes), row_at(io.MousePos.y, at.y), c.nodes, &n0, &n1, &r0, &r1);
+    double left, right;
+    light_band_frame(node_x(at.x, n0), node_x(at.x, n1 + 1.0), 5.0, at.x, at.x + width, &left, &right);
+    const ImVec2 a((float)left, at.y + r0 * ROW_H), b((float)right, at.y + (r1 + 1) * ROW_H);
+    dl->AddRect(ImVec2(a.x - 1, a.y - 1), ImVec2(b.x + 1, b.y + 1), IM_COL32(0, 0, 0, 255));   // black round white: seen on a white cell as on a dark one
+    dl->AddRect(a, b, IM_COL32(255, 255, 255, 255));
+    ui_probe_rect("light_brush_footprint", a.x, a.y, b.x - a.x, b.y - a.y);
+}
+
 // the tools, and the settings of the one picked
 void toolbar()
 {
@@ -190,12 +250,6 @@ void toolbar()
     ui_probe("light_brush_soft");
 }
 
-int row_at(float y, float top)
-{
-    const int row = static_cast<int>((y - top) / ROW_H);
-    return row < 0 ? 0 : row >= LT_POINTS ? LT_POINTS - 1 : row;
-}
-
 // the mouse over the cells: the wheel zooms about it, a drag moves along, a click takes the photo there, a tooltip says the cell; with a tool picked the left button paints and the
 // other two move along
 void mouse(App *a, const Cells &c, ImVec2 at, float width)
@@ -214,17 +268,20 @@ void mouse(App *a, const Cells &c, ImVec2 at, float width)
     }
     if (ImGui::IsItemActivated()) {
         g_dragged = false;
-        light_stroke_end(&g_stroke);
+        finish_stroke(a);
         unsigned nodes = 0;
         const unsigned char *made = made_of(a, &nodes);
         g_stroke_time = a->light.time;
-        if (g_painting_on && ImGui::IsMouseDown(ImGuiMouseButton_Left) && made != nullptr) light_stroke_begin(&g_stroke, &g_brush, &a->light.session.file, g_stroke_time, made, nodes);
+        if (g_painting_on && ImGui::IsMouseDown(ImGuiMouseButton_Left) && made != nullptr && light_stroke_begin(&g_stroke, &g_brush, &a->light.session.file, g_stroke_time, made, nodes)) {
+            snprintf(g_stroke_track, sizeof g_stroke_track, "%s", a->light.session.track);
+            g_before = light_track_format(&a->light.session.file, &g_before_size);
+        }
     }
     if (g_painting_on) {
         if (ImGui::IsItemActive() && g_stroke.weight != nullptr && g_stroke.nodes == c.nodes && g_stroke_time == a->light.time)
             paint_to(a, light_band_node_at(&g_view, x, c.nodes), row_at(io.MousePos.y, at.y));
         if (ImGui::IsItemActive() && (ImGui::IsMouseDragging(ImGuiMouseButton_Right) || ImGui::IsMouseDragging(ImGuiMouseButton_Middle))) light_band_pan(&g_view, io.MouseDelta.x, c.nodes, width);
-        if (ImGui::IsItemDeactivated()) light_stroke_end(&g_stroke);
+        if (ImGui::IsItemDeactivated()) finish_stroke(a);
         return;
     }
     if (ImGui::IsItemActive() && ImGui::IsMouseDragging(ImGuiMouseButton_Left)) {
@@ -264,7 +321,10 @@ void light_band_draw(App *a)
                 "blue one a Brightness line, a green one a paint line. Tunnel looks, tones and lamps are not in the cells: the ruler shows the tunnels as bars and the lamps as dots. The wheel zooms, a drag moves along, "
                 "with no tool picked a click puts the photo there. With one, a drag paints: Lighten and Darken give a stroke "
                 "its strength at the centre, Flatten takes the cells to a value, Erase takes the paint out; nodes and points are the brush's reach each way, Soft fades it to the edge. The right button moves "
-                "along while a tool is picked. Save keeps the paint, Revert drops it.");
+                "along while a tool is picked. The white frame is what a dab there would reach. Undo (Cmd+Z) takes the last stroke back, up to 32; Copy paint to... puts this moment's paint at the others. "
+                "Save keeps the paint, Revert drops it.");
+    ImGui::SameLine();
+    copy_paint_menu(a);
 
     toolbar();
 
@@ -280,5 +340,7 @@ void light_band_draw(App *a)
     ImGui::SetCursorScreenPos(at);
     ImGui::InvisibleButton("##band", ImVec2(width, LT_POINTS * ROW_H), ImGuiButtonFlags_MouseButtonLeft | ImGuiButtonFlags_MouseButtonRight | ImGuiButtonFlags_MouseButtonMiddle);
     ui_probe("light_band");
+    const bool over = ImGui::IsItemHovered() || ImGui::IsItemActive();
     mouse(a, c, at, width);
+    if (g_painting_on && over) footprint(c, dl, at, width);
 }

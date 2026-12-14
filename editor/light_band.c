@@ -98,3 +98,17 @@ unsigned light_band_step(double px, double room)
     while (i < 6 && STEPS[i] * px < room - 1e-9) i++;
     return STEPS[i];
 }
+
+void light_band_frame(double left, double right, double min, double lo, double hi, double *a, double *b)
+{
+    if (left < lo) left = lo;   // cut to the band first: what is left of it is what has to be seen
+    if (right > hi) right = hi;
+    if (right - left < min) {
+        left = (left + right - min) * 0.5;
+        right = left + min;
+        if (left < lo) left = lo, right = lo + min;
+        if (right > hi) right = hi, left = hi - min;
+    }
+    *a = left;
+    *b = right;
+}

@@ -79,10 +79,56 @@ static int overlaps(int kind, const Any *a, const Any *b)
     return 0;
 }
 
+/* ---- the paint of a whole time: one line a node ------------------------------------------------------------------------------------------------------------------------------------------ */
+
+static int find_paint(const LightTrack *f, int time, unsigned node, LightTrackPaint *out)
+{
+    for (int i = 0; light_track_get_paint(f, time, i, out); i++)
+        if (out->node == node) return 1;
+    return 0;
+}
+
+static int paint_plan(const LightTrack *f, int from_time, unsigned times, LightTrackCopyPlan *plan, char *why, size_t cap)
+{
+    if (light_track_count(f, from_time, LT_PAINT) == 0) {
+        if (why != NULL && cap > 0) snprintf(why, cap, "there is no paint at %s", TIME_NAME[from_time]);
+        return 0;
+    }
+    memset(plan, 0, sizeof *plan);
+    plan->kind = LT_PAINT, plan->from_time = from_time;
+    for (int t = 0; t < LT_TIMES; t++) {
+        if (t == from_time || !((times >> t) & 1u)) continue;
+        LightTrackCopyTime *to = &plan->to[t];
+        int missing = 0;
+        LightTrackPaint mine, theirs;
+        for (int i = 0; light_track_get_paint(f, from_time, i, &mine); i++) {
+            if (!find_paint(f, t, mine.node, &theirs)) missing++;
+            else if (memcmp(mine.value, theirs.value, sizeof mine.value) != 0) to->clash++;
+        }
+        to->action = to->clash > 0 ? LT_COPY_CLASH : missing > 0 ? LT_COPY_ADD : LT_COPY_SAME;
+    }
+    return 1;
+}
+
+// the source's lines written at `t`: all of them when replacing, else those of the nodes `t` has no line for
+static int paint_to_time(LightTrack *work, int from_time, int t, int replace, char *why, size_t cap)
+{
+    const int n = light_track_count(work, from_time, LT_PAINT);
+    LightTrackPaint *v = malloc((size_t)n * sizeof *v), theirs;
+    if (v == NULL) return fail(why, cap, "out of memory");
+    int count = 0;
+    for (int i = 0; i < n; i++)
+        if (light_track_get_paint(work, from_time, i, &v[count]) && (replace || !find_paint(work, t, v[count].node, &theirs))) count++;
+    const int ok = count == 0 || light_track_set_paint(work, t, v, count, why, cap);
+    free(v);
+    return ok;
+}
+
 int light_track_copy_plan(const LightTrack *f, int kind, int from_time, int index, unsigned times, LightTrackCopyPlan *plan, char *why, size_t cap)
 {
-    if (!kind_ok(kind)) return fail(why, cap, "only Brightness, Tone, Lamps and rows lines are copied");
     if (from_time < 0 || from_time >= LT_TIMES) return fail(why, cap, "no such time");
+    if (kind == LT_PAINT) return paint_plan(f, from_time, times, plan, why, cap);
+    if (!kind_ok(kind)) return fail(why, cap, "only Brightness, Tone, Lamps, rows and paint lines are copied");
     Any src;
     if (!get_any(f, kind, from_time, index, &src)) return fail(why, cap, "there is no such line");
     memset(plan, 0, sizeof *plan);
@@ -111,14 +157,21 @@ int light_track_copy_apply(LightTrack *f, const LightTrackCopyPlan *plan, int re
 {
     LightTrackCopyResult done = { 0, 0, 0, 0 };
     Any src;
-    if (!kind_ok(plan->kind) || !get_any(f, plan->kind, plan->from_time, plan->index, &src)) return fail(why, cap, "there is no such line");
+    memset(&src, 0, sizeof src);
+    const int paint = plan->kind == LT_PAINT;
+    if (!paint && (!kind_ok(plan->kind) || !get_any(f, plan->kind, plan->from_time, plan->index, &src))) return fail(why, cap, "there is no such line");
     LightTrack work;
     char reason[LT_WHY];
     if (!clone(f, &work)) return fail(why, cap, "out of memory");
     for (int t = 0; t < LT_TIMES; t++) {
         const LightTrackCopyTime *to = &plan->to[t];
         int ok = 1;
-        if (to->action == LT_COPY_ADD) ok = set_any(&work, plan->kind, t, -1, &src, reason, sizeof reason), done.added += ok;
+        if (paint && (to->action == LT_COPY_ADD || to->action == LT_COPY_CLASH)) {
+            ok = paint_to_time(&work, plan->from_time, t, replace && to->action == LT_COPY_CLASH, reason, sizeof reason);
+            if (to->action == LT_COPY_ADD) done.added += ok;
+            else if (replace) done.replaced += ok;
+            else done.skipped++;
+        } else if (to->action == LT_COPY_ADD) ok = set_any(&work, plan->kind, t, -1, &src, reason, sizeof reason), done.added += ok;
         else if (to->action == LT_COPY_SAME) done.same++;
         else if (to->action == LT_COPY_CLASH && replace) ok = set_any(&work, plan->kind, t, to->clash, &src, reason, sizeof reason), done.replaced += ok;
         else if (to->action == LT_COPY_CLASH) done.skipped++;
@@ -146,6 +199,12 @@ int light_track_copy_key_text(const LightTrack *f, int kind, int time, int index
     Any a;
     char strip[56];
     if (cap > 0) out[0] = '\0';
+    if (kind == LT_PAINT) {
+        const int n = light_track_count(f, time, LT_PAINT);
+        if (n == 0) return 0;
+        snprintf(out, cap, "of %d node%s", n, n == 1 ? "" : "s");
+        return 1;
+    }
     if (!kind_ok(kind) || !get_any(f, kind, time, index, &a)) return 0;
     if (kind == LT_LAMP) {
         strip_words(a.l.mask, a.l.has_strip, strip, sizeof strip);

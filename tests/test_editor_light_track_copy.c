@@ -304,8 +304,61 @@ static void a_tunnels_gradient_follows_it(void)
     light_track_free(&f);
 }
 
+static const char PAINT_TEXT[] =
+    "track CY1\n"
+    "time A\n"
+    "  paint 5 10 0 0 0 0 0 0 0 0 0 0\n"
+    "  paint 6 20 0 0 0 0 0 0 0 0 0 0\n"
+    "time B\n"
+    "  paint 5 10 0 0 0 0 0 0 0 0 0 0\n"
+    "  paint 6 20 0 0 0 0 0 0 0 0 0 0\n"
+    "time C\n"
+    "  paint 5 99 0 0 0 0 0 0 0 0 0 0\n"
+    "  paint 40 7 0 0 0 0 0 0 0 0 0 0\n"
+    "time N\n";
+
+static int offset_at(const LightTrack *f, int time, unsigned node)
+{
+    LightTrackPaint p;
+    for (int i = 0; light_track_get_paint(f, time, i, &p); i++)
+        if (p.node == node) return p.value[0];
+    return 0;
+}
+
+static void the_paint_of_a_time(void)
+{
+    LightTrack f;
+    open_file(PAINT_TEXT, &f);
+    LightTrackCopyPlan plan;
+    char why[LT_WHY];
+    CHECK(light_track_copy_plan(&f, LT_PAINT, LT_TIME_A, 0, 0xf, &plan, why, sizeof why));
+    CHECK_EQ_INT(plan.to[LT_TIME_A].action, LT_COPY_NONE);
+    CHECK_EQ_INT(plan.to[LT_TIME_B].action, LT_COPY_SAME);
+    CHECK_EQ_INT(plan.to[LT_TIME_C].action, LT_COPY_CLASH);
+    CHECK_EQ_INT(plan.to[LT_TIME_C].clash, 1);   /* the nodes that differ: 5 */
+    CHECK_EQ_INT(plan.to[LT_TIME_N].action, LT_COPY_ADD);
+    char text[64];
+    CHECK(light_track_copy_key_text(&f, LT_PAINT, LT_TIME_A, 0, text, sizeof text));
+    CHECK(strcmp(text, "of 2 nodes") == 0);
+    LightTrackCopyResult r;
+    CHECK(light_track_copy_apply(&f, &plan, 0, &r, why, sizeof why));   /* Skip: the clash's node stays, its other nodes are added */
+    CHECK(offset_at(&f, LT_TIME_C, 5) == 99 && offset_at(&f, LT_TIME_C, 6) == 20 && offset_at(&f, LT_TIME_C, 40) == 7);
+    CHECK(offset_at(&f, LT_TIME_N, 5) == 10 && offset_at(&f, LT_TIME_N, 6) == 20);
+    CHECK(r.added == 1 && r.replaced == 0 && r.same == 1 && r.skipped == 1);
+    CHECK(light_track_copy_plan(&f, LT_PAINT, LT_TIME_A, 0, 1u << LT_TIME_C, &plan, why, sizeof why));
+    CHECK(light_track_copy_apply(&f, &plan, 1, &r, why, sizeof why));   /* Replace: the node that differed; the destination's own node is left */
+    CHECK(offset_at(&f, LT_TIME_C, 5) == 10 && offset_at(&f, LT_TIME_C, 40) == 7 && r.replaced == 1);
+    light_track_free(&f);
+
+    open_file("track CY1\ntime A\ntime B\n", &f);
+    CHECK(!light_track_copy_plan(&f, LT_PAINT, LT_TIME_A, 0, 0xf, &plan, why, sizeof why));
+    CHECK(why[0] != '\0');
+    light_track_free(&f);
+}
+
 int main(void)
 {
+    the_paint_of_a_time();
     brightness_plan_and_apply();
     a_time_without_a_block_and_overlaps();
     tones_and_lamps();

@@ -148,6 +148,7 @@ void main_menu(App *a)
             track_undo_label(&a->track_undo, &a->project, &a->trace, 1, what, sizeof what);
             if (what[0] != '\0') snprintf(redo_text, sizeof redo_text, "Redo: %s", what);
         }
+        if (a->kind == APP_KIND_LIGHT && app_can_undo(a)) snprintf(undo_text, sizeof undo_text, "Undo: brush stroke");
         snprintf(g_edit_menu, sizeof g_edit_menu, "%s | %s", undo_text, redo_text);
         if (ImGui::MenuItem(undo_text, undo_keys, false, app_can_undo(a))) app_undo(a);
         if (ImGui::MenuItem(redo_text, redo_keys, false, app_can_redo(a))) app_redo(a);

@@ -554,7 +554,7 @@ void copy_menu(App *a, int kind, int index)
     ImGui::EndPopup();
 }
 
-const char *kind_word(int kind) { return kind == LT_BRIGHTNESS ? "brightness" : kind == LT_TONE ? "tone" : kind == LT_ROWS ? "rows" : "lamp"; }
+const char *kind_word(int kind) { return kind == LT_BRIGHTNESS ? "brightness" : kind == LT_TONE ? "tone" : kind == LT_ROWS ? "rows" : kind == LT_PAINT ? "paint" : "lamp"; }
 
 // the window that asks only when a copy would change a line that is there: Replace changes those and adds the rest, Skip only adds, Cancel touches nothing
 void copy_modal(App *a)
@@ -572,7 +572,8 @@ void copy_modal(App *a)
     for (int t = 0; t < LT_TIMES; ++t) {
         const LightTrackCopyTime &to = ui.copy_plan.to[t];
         char theirs[64];
-        if (to.action == LT_COPY_CLASH && light_track_copy_value_text(&file_of(a), ui.copy_plan.kind, t, to.clash, theirs, sizeof theirs))
+        if (to.action == LT_COPY_CLASH && ui.copy_plan.kind == LT_PAINT) ImGui::Text("  %s: %d node%s painted differently", light_ui_time_name(t), to.clash, to.clash == 1 ? "" : "s");
+        else if (to.action == LT_COPY_CLASH && light_track_copy_value_text(&file_of(a), ui.copy_plan.kind, t, to.clash, theirs, sizeof theirs))
             ImGui::Text("  %s: %s  ->  %s", light_ui_time_name(t), theirs, mine);
         else if (to.action == LT_COPY_ADD) ImGui::Text("  %s: will be added", light_ui_time_name(t));
         else if (to.action == LT_COPY_SAME) ImGui::TextDisabled("  %s: has it", light_ui_time_name(t));
