@@ -59,7 +59,7 @@ int main(int argc, char **argv)
     mkdir(work, 0777);
     CHECK(chdir(work) == 0);
     char why[512] = "", zip[1024] = "";
-    system("rm -rf live-view-proj");
+    CHECK(system("rm -rf live-view-proj") == 0);
     CHECK(project_create("live-view-proj", "live-view-test", art, why, sizeof why));
     Project p;
     Trace t;
@@ -139,9 +139,18 @@ int main(int argc, char **argv)
 
     /* a zip that is not there: it says so */
     CHECK(live_view_start(&v, game, data, "no-such.zip", p.id, environ, why, sizeof why));
+    CHECK(build_road_tri(&t, NULL, 0, &road, &len, why, sizeof why));
+    live_view_road(&v, road, len, now);   /* told while installing: pending */
     for (int i = 0; i < 12000 && v.state == LIVE_VIEW_INSTALLING; ++i) step(&v);
     CHECK_EQ_INT(v.state, LIVE_VIEW_FAILED);
     CHECK(v.why[0] != '\0');
+    CHECK_EQ_INT(v.waiting, 0);   /* nothing is on its way to a view that failed: the editor rests */
+    CHECK_EQ_INT(v.stale, 0);
+    t.points[1].x += 1;
+    CHECK(build_road_tri(&t, NULL, 0, &road, &len, why, sizeof why));
+    live_view_road(&v, road, len, now);   /* an edit after the failure */
+    CHECK_EQ_INT(v.waiting, 0);
+    CHECK_EQ_INT(v.stale, 0);
     live_view_stop(&v);
 
     free(first), free(moved), free(other), free(t.points), free(t.keys), free(t.scenery);

@@ -33,6 +33,7 @@ int live_view_start(LiveView *v, const char *game, const char *data, const char 
 static void failed(LiveView *v, const char *why)
 {
     v->state = LIVE_VIEW_FAILED;
+    v->waiting = v->stale = v->released = 0;   /* nothing is on its way: the editor rests */
     snprintf(v->why, sizeof v->why, "%s", why);
 }
 
@@ -76,7 +77,7 @@ void live_view_poll(LiveView *v, double now)
 
 void live_view_road(LiveView *v, uint8_t *road, size_t len, double now)
 {
-    if (v->state == LIVE_VIEW_OFF || (v->road != NULL && len == v->road_len && memcmp(road, v->road, len) == 0)) {
+    if (v->state == LIVE_VIEW_OFF || v->state == LIVE_VIEW_FAILED || (v->road != NULL && len == v->road_len && memcmp(road, v->road, len) == 0)) {
         free(road);
         return;
     }
