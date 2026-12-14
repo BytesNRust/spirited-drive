@@ -29,6 +29,12 @@ void edited(App *a)
     a->light.gesture = 0;
 }
 
+// a line's node number clicked: the photo goes there (the Rows list does the same with its node)
+void go_there(App *a, unsigned node)
+{
+    if (ImGui::IsItemActivated()) app_light_set_node(a, static_cast<long>(node));
+}
+
 void refused(App *a, const char *why)
 {
     snprintf(a->light.error, sizeof a->light.error, "%s", why);
@@ -388,10 +394,10 @@ void tunnel_rows(App *a)
             if (ImGui::Button("Remove")) remove_row = r;
             ui_probe("remove");
             ImGui::TableSetColumnIndex(1);
-            if (fact) tunnel_changed = node_box("##from", &t.from, table_fit_cell()) || tunnel_changed, ui_probe("from");
+            if (fact) tunnel_changed = node_box("##from", &t.from, table_fit_cell()) || tunnel_changed, ui_probe("from"), go_there(a, t.from);
             else ImGui::Text("%u", t.from);
             ImGui::TableSetColumnIndex(2);
-            if (fact) tunnel_changed = node_box("##to", &t.to, table_fit_cell()) || tunnel_changed, ui_probe("to");
+            if (fact) tunnel_changed = node_box("##to", &t.to, table_fit_cell()) || tunnel_changed, ui_probe("to"), go_there(a, t.to);
             else ImGui::Text("%u", t.to);
             ImGui::TableSetColumnIndex(3);
             if (fact) {
@@ -627,6 +633,7 @@ void lamp_rows(App *a)
                 ImGui::TableSetColumnIndex(1);
                 changed = node_box("##node", &l.node, table_fit_cell()) || changed;
                 ui_probe("node");
+                go_there(a, l.node);
                 ImGui::TableSetColumnIndex(2);
                 {
                     int v = static_cast<int>(l.percent);
@@ -723,9 +730,11 @@ void brightness_rows(App *a)
         ImGui::SetNextItemWidth(38.0f);
         changed = ImGui::InputInt("##from", &v[0], 0, 0) || changed;
         ui_probe("from");
+        go_there(a, b.from);
         ImGui::SameLine();
         ImGui::SetNextItemWidth(38.0f);
         changed = ImGui::InputInt("##to", &v[1], 0, 0) || changed;
+        go_there(a, b.to);
         ImGui::SameLine();
         ImGui::SetNextItemWidth(32.0f);
         changed = ImGui::InputInt("##pct", &v[2], 0, 0) || changed;
@@ -770,9 +779,12 @@ void tone_rows(App *a)
         { char scope[24]; snprintf(scope, sizeof scope, "%s%d", "tone", i); ui_probe_scope(scope); }
         ImGui::SetNextItemWidth(70.0f);
         changed = ImGui::InputInt("##from", &v[0], 0, 0) || changed;
+        ui_probe("from");
+        go_there(a, t.from);
         ImGui::SameLine();
         ImGui::SetNextItemWidth(70.0f);
         changed = ImGui::InputInt("##to", &v[1], 0, 0) || changed;
+        go_there(a, t.to);
         ImGui::SameLine();
         changed = swatch("##colour", t.colour, sizeof t.colour) || changed;
         ImGui::SameLine();
