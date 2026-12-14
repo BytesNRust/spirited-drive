@@ -101,8 +101,7 @@ static void mtllib_of(const uint8_t *obj, size_t len, char *out, size_t cap)
     }
 }
 
-/* the OBJ and its MTL into `model`; `mtl_dir` gets the MTL's directory (the OBJ's when it has none) */
-static int read_obj(const char *path, ObjModel *model, char *mtl_dir, size_t cap, ExchangeError *err)
+int obj_file_read(const char *path, ObjModel *model, char *mtl_dir, size_t cap, ExchangeError *err)
 {
     size_t len = 0, mtl_len = 0;
     uint8_t *obj = fsio_read_file(path, &len, err), *mtl = NULL;
@@ -169,7 +168,7 @@ static int load(const char *obj, const char *textures, const char *tables, int r
 {
     char mtl_dir[PATH_MAX], obj_dir[PATH_MAX];
     fileset_init(&s->tables), fileset_init(&s->pngs);
-    if (!read_obj(obj, &s->model, mtl_dir, sizeof mtl_dir, err)) return 0;
+    if (!obj_file_read(obj, &s->model, mtl_dir, sizeof mtl_dir, err)) return 0;
     s->loaded = 1;
     dir_of(obj, obj_dir, sizeof obj_dir);
     return raw ? read_tables(tables != NULL ? tables : obj_dir, &s->tables, err) : read_pngs(&s->model, textures != NULL ? textures : mtl_dir, &s->pngs, err);

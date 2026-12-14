@@ -17,7 +17,10 @@
 
 #include "formats/exchange.h"
 #include "formats/mod_ini.h"
+#include "formats/obj_read.h"
 
+/* the OBJ and its MTL (its mtllib, beside it) into `model`; `mtl_dir` gets the MTL's directory (the OBJ's when it has none). 0 with `err`. */
+int obj_file_read(const char *path, ObjModel *model, char *mtl_dir, size_t cap, ExchangeError *err);
 /* argv[0] is "car", argv[1] "import". 0 with `err` filled on failure. */
 int car_import_command(int argc, char **argv, ExchangeError *err);
 /* the car piece's mod.ini in `info` (type=car with a stem); 0 with `err` filled otherwise */
