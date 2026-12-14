@@ -223,6 +223,7 @@ int live_run(Track *t, uint8_t *pixels)
     _setmode(0, _O_BINARY);
 #endif
     Live live = { .t = t, .pixels = pixels, .frame = shm.data, .node = -1 };
+    drive_wide_hide_hud();   /* the picture is of the track: no rev counter, map or start lights over it */
     drive_wide_size(drive_headless_width());
     start_at_node(&drive_sim.race);
     live.follow_camera = drive_sim.race.port_follow_camera, live.follow_ring = drive_sim.race.port_follow_ring;
