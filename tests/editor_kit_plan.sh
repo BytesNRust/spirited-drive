@@ -43,5 +43,10 @@ run "patience:5,ui-at:kit_road_from,0.2,ui-text:10,key:Return,ui-click:kit_road_
     fail "editing the lanes: $(tail -5 "$work/log")"
 grep -q '^kit road: from 10 to 20 .* lanes 3 ' "$work/log" || fail "the typed lanes did not reach the stretch: $(grep 'kit road' "$work/log")"
 
+# a segment's field typed the same way: the speed limit of the two segments under the stretch (8 nodes, over the 11 whose lanes were typed before)
+run "patience:5,ui-at:kit_road_from,0.2,ui-text:42,key:Return,ui-click:kit_road_to,ui-text:45,key:Return,ui-click:kit_road_speed_limit,ui-text:99,key:Return,patience:5,kit-road" ||
+    fail "editing a segment: $(tail -5 "$work/log")"
+grep -q '^kit road: from 42 to 45 .*speed 99 .*changed 19$' "$work/log" || fail "the typed speed did not reach the segments: $(grep -i 'kit road' "$work/log")"
+
 [ "$failures" -eq 0 ] || exit 1
 echo "ok"

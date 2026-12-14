@@ -384,11 +384,13 @@ static int at_once(App *a, const char *name, const double *arg)
         if (p == NULL || p->nodes == 0) return fprintf(stdout, "kit road: none\n"), 1;
         int changed = 0;
         for (int i = 0; i < p->nodes; ++i) changed += p->changed[i];
-        return fprintf(stdout, "kit road: from %d to %d left-wall %.3f right-wall %.3f left-shoulder %.3f right-shoulder %.3f lanes %d %d kind %d %d ground %d %d property %d changed %d\n", a->kit_from, a->kit_to,
+        return fprintf(stdout, "kit road: from %d to %d left-wall %.3f right-wall %.3f left-shoulder %.3f right-shoulder %.3f lanes %d %d kind %d %d ground %d %d property %d fence %d %d %d %d speed %d %d %d changed %d\n", a->kit_from, a->kit_to,
                        p->field[KIT_ROAD_LEFT_WALL][a->kit_from] * KIT_ROAD_UNIT, p->field[KIT_ROAD_RIGHT_WALL][a->kit_from] * KIT_ROAD_UNIT,
                        p->field[KIT_ROAD_LEFT_SHOULDER][a->kit_from] * KIT_ROAD_UNIT, p->field[KIT_ROAD_RIGHT_SHOULDER][a->kit_from] * KIT_ROAD_UNIT, p->field[KIT_ROAD_LEFT_LANES][a->kit_from],
                        p->field[KIT_ROAD_RIGHT_LANES][a->kit_from], p->field[KIT_ROAD_LEFT_WALL_KIND][a->kit_from], p->field[KIT_ROAD_RIGHT_WALL_KIND][a->kit_from],
-                       p->field[KIT_ROAD_LEFT_GROUND][a->kit_from], p->field[KIT_ROAD_RIGHT_GROUND][a->kit_from], p->field[KIT_ROAD_PROPERTY][a->kit_from], changed), 1;
+                       p->field[KIT_ROAD_LEFT_GROUND][a->kit_from], p->field[KIT_ROAD_RIGHT_GROUND][a->kit_from], p->field[KIT_ROAD_PROPERTY][a->kit_from], p->field[KIT_ROAD_LEFT_FENCE][a->kit_from],
+                       p->field[KIT_ROAD_RIGHT_FENCE][a->kit_from], p->field[KIT_ROAD_LOW_FENCE][a->kit_from], p->field[KIT_ROAD_FENCE_PICTURE][a->kit_from],
+                       p->field[KIT_ROAD_SPEED_LIMIT][a->kit_from], p->field[KIT_ROAD_CHASE_SPEED][a->kit_from], p->field[KIT_ROAD_SPEED_CAP][a->kit_from], changed), 1;
     }
     if (strcmp(name, "kit-scenery") == 0) {   /* the objects of the plan's stage and the picked one, for a test */
         const KitScenery *s = app_kit_scenery(a);

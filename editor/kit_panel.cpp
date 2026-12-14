@@ -111,7 +111,9 @@ void stretch_value(App *a, const KitPlan &p, KitRoadField f, float width)
     ImGui::InputFloat("##v", &now, 0, 0, distance ? "%.3f" : "%.0f");
     static const char *const PROBE[KIT_ROAD_FIELDS] = { "kit_road_left_wall", "kit_road_right_wall", "kit_road_left_shoulder", "kit_road_right_shoulder",
                                                         "kit_road_left_lanes", "kit_road_right_lanes", "kit_road_left_kind", "kit_road_right_kind",
-                                                        "kit_road_left_ground", "kit_road_right_ground", "kit_road_property" };
+                                                        "kit_road_left_ground", "kit_road_right_ground", "kit_road_property",
+                                                        "kit_road_left_fence", "kit_road_right_fence", "kit_road_low_fence", "kit_road_fence_picture",
+                                                        "kit_road_speed_limit", "kit_road_chase_speed", "kit_road_speed_cap" };
     ui_probe(PROBE[f]);
     if (ImGui::IsItemActive()) editing = ImGui::GetID("##v"), typed = now;
     if (ImGui::IsItemDeactivatedAfterEdit())
@@ -124,7 +126,8 @@ void stretch_value(App *a, const KitPlan &p, KitRoadField f, float width)
 void stretch_rows(App *a, const KitPlan &p)
 {
     static const char *const LABEL[KIT_ROAD_FIELDS] = { "Left wall (m)", "Right wall (m)", "Left shoulder (m)", "Right shoulder (m)", "Left lanes", "Right lanes",
-                                                        "Left wall kind", "Right wall kind", "Left ground", "Right ground", "Road property" };
+                                                        "Left wall kind", "Right wall kind", "Left ground", "Right ground", "Road property",
+                                                        "Left fence", "Right fence", "Low fence", "Fence picture", "Speed limit (m/s)", "Chase speed (m/s)", "Speed cap (m/s)" };
     const float width = ImGui::GetFontSize() * 5;
     ImGui::SetNextItemWidth(width);
     ImGui::InputInt("From node", &a->kit_from, 0, 0);
@@ -137,7 +140,9 @@ void stretch_rows(App *a, const KitPlan &p)
     ImGui::SameLine();
     help_marker("Click the road in the plan to pick a node, Shift+click to stretch the pick to another. What is typed below goes to every node of the stretch. A changed road "
                 "starts the track's records anew.\nWall kind 0 is an open wall in a crash. Ground is what is past the shoulder. Road property: 4 a roof (tunnel), "
-                "5 an open wall, 7, 9, 12 and 13 closed in.");
+                "5 an open wall, 7, 9, 12 and 13 closed in.\n"
+                "Fence and speeds are of segments of 4 nodes: a pick changes every segment it touches. A fence is 0 none or 1 there, low or tall for both sides, with one of "
+                "32 pictures. Speeds are the computer drivers'.");
     a->kit_from = std::min(std::max(a->kit_from, 0), p.nodes - 1);
     a->kit_to = std::min(std::max(a->kit_to, a->kit_from), p.nodes - 1);
     for (int f = 0; f < KIT_ROAD_FIELDS; ++f) {

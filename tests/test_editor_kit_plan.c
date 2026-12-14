@@ -167,6 +167,48 @@ static void a_packed_field_changes_its_half_alone(const char *kit)
     kit_plan_free(&plan);
 }
 
+/* the fence and the computer drivers' speeds belong to a segment of 4 nodes: a stretch changes every segment it reaches, and only their bytes */
+static void a_segment_field_changes_its_segments_alone(const char *kit)
+{
+    static const struct { KitRoadField field; int brightness, at, shift, bits; } SEGMENT[] = {
+        { KIT_ROAD_LEFT_FENCE, 0, 0x0d, 7, 1 }, { KIT_ROAD_RIGHT_FENCE, 0, 0x0d, 6, 1 }, { KIT_ROAD_LOW_FENCE, 0, 0x0d, 5, 1 },
+        { KIT_ROAD_FENCE_PICTURE, 0, 0x0d, 0, 5 }, { KIT_ROAD_SPEED_LIMIT, 1, 0, 0, 8 }, { KIT_ROAD_CHASE_SPEED, 1, 1, 0, 8 },
+        { KIT_ROAD_SPEED_CAP, 1, 2, 0, 8 },
+    };
+    static KitPlan plan;
+    static KitRoadHistory history;
+    char why[200] = "";
+    for (size_t f = 0; f < sizeof SEGMENT / sizeof SEGMENT[0]; ++f) {
+        const int top = (1 << SEGMENT[f].bits) - 1, shift = SEGMENT[f].shift;
+        size_t size = 0, n = 0;
+        uint8_t *before = road(kit, &size);
+        Tri tri;
+        CHECK_EQ_INT(tri_open(&tri, before, size), TRI_OK);
+        const size_t base = SEGMENT[f].brightness ? 0x15B0C : tri.terrain_offset, width = SEGMENT[f].brightness ? 3 : TRI_SEGMENT_SIZE;
+        const int first = before[base + 10 * width + SEGMENT[f].at] >> shift & top, value = first ^ 1;
+        CHECK_EQ_INT(kit_plan_load(kit, 1, &plan, why, sizeof why), 1);
+        CHECK_EQ_INT(plan.field[SEGMENT[f].field][41], first);
+        CHECK_EQ_INT(kit_road_set(kit, 1, SEGMENT[f].field, 42, 45, value, &history, why, sizeof why), 1);   /* segments 10 and 11: nodes 40 to 47 */
+        uint8_t *now = road(kit, &n);
+        int bad = 0;
+        for (size_t i = 0; i < size && i < n; ++i) {
+            const int inside = i == base + 10 * width + SEGMENT[f].at || i == base + 11 * width + SEGMENT[f].at;
+            const int old = before[i] >> shift & top;
+            const uint8_t want = inside ? (uint8_t)((before[i] & ~(top << shift)) | value << shift) : before[i];
+            bad += (!inside || old != value) ? now[i] != want : now[i] != before[i];
+        }
+        CHECK_EQ_INT(bad, 0);
+        CHECK_EQ_INT(kit_plan_load(kit, 1, &plan, why, sizeof why), 1);
+        CHECK_EQ_INT(plan.field[SEGMENT[f].field][40], value);
+        CHECK(plan.changed[40] && !plan.changed[39] && !plan.changed[48]);
+        CHECK_EQ_INT(kit_road_step(&history, 0, why, sizeof why), 1);
+        CHECK_EQ_INT(kit_road_set(kit, 1, SEGMENT[f].field, 42, 45, top + 1, &history, why, sizeof why), 0);
+        free(before), free(now);
+    }
+    kit_road_history_free(&history);
+    kit_plan_free(&plan);
+}
+
 /* the plan, the picked stretch and the steps to take back belong to the project that is open: opening one again starts with none */
 static void opening_a_project_starts_over(const char *kit)
 {
@@ -215,5 +257,6 @@ int main(int argc, char **argv)
     opening_a_project_starts_over(argv[1]);
     a_long_stage_fits_the_window();
     a_packed_field_changes_its_half_alone(argv[1]);
+    a_segment_field_changes_its_segments_alone(argv[1]);
     return TEST_REPORT();
 }
