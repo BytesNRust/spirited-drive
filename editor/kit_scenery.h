@@ -30,6 +30,8 @@ typedef struct {
 
 typedef struct {
     char path[4096];   /* the stage's scenery.tsv */
+    uint8_t *file;     /* its bytes as read or last saved: another program's change is not written over */
+    size_t file_size;
     uint8_t *tri;      /* the stage's road as built */
     size_t size;
     Tri view;          /* into `tri` */
@@ -50,7 +52,7 @@ int kit_scenery_copy(KitScenery *s, int i, char *why, size_t cap);   /* as add: 
 int kit_scenery_remove(KitScenery *s, int i);
 /* Object `i`'s kind, turn (256 to the circle) and height over its node. 0 with `why`. */
 int kit_scenery_set(KitScenery *s, int i, int descriptor, int orientation, double height_m, char *why, size_t cap);
-/* Writes the stage's scenery.tsv. 0 with `why`. */
+/* Writes the stage's scenery.tsv. 0 with `why`, nothing written when the file changed since it was read. */
 int kit_scenery_save(KitScenery *s, char *why, size_t cap);
 /* Saves, and keeps the table as it was and as it became as a step of `history` (kit_road_step takes it back); none when nothing changed. */
 int kit_scenery_commit(KitScenery *s, KitRoadHistory *history, char *why, size_t cap);

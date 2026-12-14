@@ -164,6 +164,7 @@ int app_kit_road_step(App *a, int redo)
         return 0;
     }
     snprintf(a->status, sizeof a->status, redo ? "redone" : "undone");
+    a->kit_sel = -1;   /* the list changes under it: the same place can be another object */
     plan_reread(a);
     return 1;
 }
@@ -198,7 +199,8 @@ static int scenery_done(App *a, int ok, int sel, char *why)
     if (ok && a->kit_road == NULL && (a->kit_road = calloc(1, sizeof *a->kit_road)) == NULL) ok = 0;
     if (ok) ok = kit_scenery_commit(a->kit_scenery, a->kit_road, why, APP_MSG);
     if (!ok) {
-        a->kit_scenery_stage = 0;   /* what is in memory is read again from the table */
+        a->kit_sel = -1;
+        plan_reread(a);   /* what is in memory is read again from the table */
         snprintf(a->status, sizeof a->status, "objects: %s", why);
         return 0;
     }

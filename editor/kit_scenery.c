@@ -146,8 +146,8 @@ int kit_scenery_copy(KitScenery *s, int i, char *why, size_t cap)
 
 void kit_scenery_close(KitScenery *s)
 {
-    free(s->tri);
-    s->tri = NULL, s->count = 0;
+    free(s->tri), free(s->file);
+    s->tri = NULL, s->file = NULL, s->count = 0;
 }
 
 int kit_scenery_open(const char *kit, int stage, KitScenery *s, char *why, size_t cap)
@@ -157,7 +157,12 @@ int kit_scenery_open(const char *kit, int stage, KitScenery *s, char *why, size_
     kit_scenery_close(s);
     snprintf(rel, sizeof rel, "stage%d/road/scenery.tsv", stage);
     if (!fsio_find_ci(kit, rel, s->path, sizeof s->path)) { snprintf(why, cap, "the project has no %s", rel); return 0; }
-    if (!track_kit_road(kit, stage, &s->tri, &s->size, &err)) { snprintf(why, cap, "%s", err.message); return 0; }
+    s->file = fsio_read_file(s->path, &s->file_size, &err);
+    if (s->file == NULL || !track_kit_road(kit, stage, &s->tri, &s->size, &err)) {
+        snprintf(why, cap, "%s", err.message);
+        kit_scenery_close(s);
+        return 0;
+    }
     if (tri_open(&s->view, s->tri, s->size) != TRI_OK || s->view.scenery_count > KIT_SCENERY_MAX) {
         snprintf(why, cap, "the road of stage %d cannot be read", stage);
         kit_scenery_close(s);
@@ -172,6 +177,11 @@ int kit_scenery_open(const char *kit, int stage, KitScenery *s, char *why, size_
 int kit_scenery_save(KitScenery *s, char *why, size_t cap)
 {
     ExchangeError err = { { 0 } };
+    size_t now_size = 0;
+    uint8_t *now = fsio_read_file(s->path, &now_size, &err);
+    const int same = now != NULL && now_size == s->file_size && memcmp(now, s->file, now_size) == 0;
+    free(now);
+    if (!same) { snprintf(why, cap, "the table was changed outside Studio: not overwritten"); return 0; }
     uint8_t *tri = malloc(s->size);
     if (tri == NULL) { snprintf(why, cap, "out of memory"); return 0; }
     memcpy(tri, s->tri, s->size);
@@ -183,7 +193,12 @@ int kit_scenery_save(KitScenery *s, char *why, size_t cap)
     int ok = tri_export(tri, s->size, &tables, &err);
     const SetFile *made = ok ? fileset_find(&tables, "scenery.tsv") : NULL;
     ok = made != NULL && fsio_write_file(s->path, made->data, made->size, 1, &err);
-    if (!ok) snprintf(why, cap, "%s", err.message[0] != '\0' ? err.message : "cannot write the objects' table");
+    if (ok) {
+        free(s->file);
+        s->file = fsio_read_file(s->path, &s->file_size, &err);
+    } else {
+        snprintf(why, cap, "%s", err.message[0] != '\0' ? err.message : "cannot write the objects' table");
+    }
     fileset_free(&tables);
     free(tri);
     return ok;
