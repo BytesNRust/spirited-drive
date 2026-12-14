@@ -270,21 +270,30 @@ static void span_flat_v(const HorizonSmooth *s, const FshEntry *bitmap, uint8_t 
     int32_t dither[4];   /* the Bayer row of y, as pair_blend's d */
     for (int i = 0; i < 4; i++) dither[i] = (BAYER[y & 3][i] * 2 - 15) * DITHER * ONE * ONE / 32 + ONE * ONE / 2;
     SpanColumn a = { -1, { 0 }, 0, 0 }, b = a;
+    int32_t from[3] = { 0 }, delta[3] = { 0 };   /* the two columns blended across as from + wu * delta, made when a column changes */
+    int uniform = -1;   /* the one texel all four are, -1 none */
+    const double u0 = u[0], u1 = u[1], uy = u[2] * y;   /* locals: a byte written to the row may alias u, which was read again for each pixel */
+    int32_t last = INT32_MIN;
     for (int32_t x = x0; x <= x1; x++) {
-        const int32_t pu = (int32_t)floor(u[0] + u[1] * x + u[2] * y), c = pu >> 16, wu = (int32_t)((uint32_t)pu & 0xffff) >> 8;
-        const int32_t c0 = clamp_texel(c, w), c1 = clamp_texel(c + 1, w);
-        if (a.at != c0) {
-            if (b.at == c0) a = b;
-            else span_column(s, row0, row1, wv, c0, &a);
+        const int32_t pu = (int32_t)floor(u0 + u1 * x + uy), c = pu >> 16, wu = (int32_t)((uint32_t)pu & 0xffff) >> 8;
+        if (c != last) {
+            const int32_t c0 = clamp_texel(c, w), c1 = clamp_texel(c + 1, w);
+            last = c;
+            if (a.at != c0) {
+                if (b.at == c0) a = b;
+                else span_column(s, row0, row1, wv, c0, &a);
+            }
+            if (b.at != c1) span_column(s, row0, row1, wv, c1, &b);
+            uniform = a.top == a.bottom && b.top == b.bottom && a.top == b.top ? s->map[a.top] : -1;
+            for (int k = 0; k < 3; k++) from[k] = ONE * a.blend[k], delta[k] = b.blend[k] - a.blend[k];
         }
-        if (b.at != c1) span_column(s, row0, row1, wv, c1, &b);
-        if (a.top == a.bottom && b.top == b.bottom && a.top == b.top) {   /* the one texel all four are */
-            row[x] = s->map[a.top];
+        if (uniform >= 0) {
+            row[x] = (uint8_t)uniform;
             continue;
         }
         int rgb[3];
         for (int k = 0; k < 3; k++) {
-            const int32_t m = ((ONE - wu) * a.blend[k] + wu * b.blend[k] + dither[x & 3]) >> 16;   /* / (ONE * ONE) */
+            const int32_t m = (from[k] + wu * delta[k] + dither[x & 3]) >> 16;   /* / (ONE * ONE) */
             rgb[k] = m < 0 ? 0 : m > 255 ? 255 : m;
         }
         row[x] = horizon_smooth_nearest(s, rgb[0], rgb[1], rgb[2]);
