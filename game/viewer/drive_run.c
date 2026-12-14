@@ -351,7 +351,7 @@ static void run_forces_off(void *ctx) { (void)ctx, race_forces_disable(&drive_si
 /* port (dev, env only): TNFS_START_NODE=N starts the player car on the road at node N (the road's centre, heading along it, standing), to
  * capture a place the grid is far from: a tunnel, a bridge. Unset, the race starts as it always does. */
 /* a car at a (fractional) node of the road, its heading the road's */
-static void place_car(Car *car, RaceState *race, double where)
+void place_car(Car *car, RaceState *race, double where)
 {
     const int32_t node = (int32_t)((uint32_t)where % race->tri->ring_nodes);
     car->node = node;
@@ -569,7 +569,7 @@ static int lit_colour_palettes(const uint8_t *palette, uint8_t out[PLATFORM_LIT_
 }
 
 /* port: the baked light's time of day tints the 3D's pixels only (drive_light.h), the picture as the window shows it */
-int write_drive_ppm(const char *path, const uint8_t *shown, int width, const uint8_t *palette)
+void drive_compose_image(const uint8_t *shown, int width, const uint8_t *palette, ViewerImage *out)
 {
     const int height = drive_output_height();
     {   /* port (light_edit): a screenshot of a race with the editor on shows its lines, which checks them headless */
@@ -579,15 +579,24 @@ int write_drive_ppm(const char *path, const uint8_t *shown, int width, const uin
     }
     shown = wrong_way_compose(&wrong_way, shown, width, height, palette, resource_german());   /* port (wrong_way) */
     light_dash_node();   /* the dash's ratio before the mask is asked for (drive_light_needs_split) */
-    const uint8_t *mask = drive_light_world_mask(shown, (size_t)width * (size_t)height);
-    if (mask == NULL) return track_viewer_write_ppm(path, shown, width, height, palette);
-    uint8_t world[768], half[768], lit[768], colours[PLATFORM_LIT_SLOTS][768];
+    *out = (ViewerImage){ .pixels = shown, .rgb = palette, .width = width, .height = height };
+    out->mask = drive_light_world_mask(shown, (size_t)width * (size_t)height);
+    if (out->mask == NULL) return;
+    static uint8_t world[768], half[768], lit[768], colours[PLATFORM_LIT_SLOTS][768];
     light_dash_node();
     drive_light_palette(palette, world);
     drive_light_palette_half(palette, half);
-    const int n = lit_colour_palettes(palette, colours);
-    return track_viewer_write_ppm_split(path, shown, width, height, palette, world, half, drive_light_palette_lit(palette, lit) ? lit : NULL, mask,
-                                        n > 0 ? colours[0] : NULL, n);
+    out->colour_count = lit_colour_palettes(palette, colours);
+    out->world = world, out->half = half, out->lit = drive_light_palette_lit(palette, lit) ? lit : NULL;
+    out->colours = out->colour_count > 0 ? colours[0] : NULL;
+}
+
+int write_drive_ppm(const char *path, const uint8_t *shown, int width, const uint8_t *palette)
+{
+    ViewerImage im;
+    drive_compose_image(shown, width, palette, &im);
+    if (im.mask == NULL) return track_viewer_write_ppm(path, im.pixels, im.width, im.height, im.rgb);
+    return track_viewer_write_ppm_split(path, im.pixels, im.width, im.height, im.rgb, im.world, im.half, im.lit, im.mask, im.colours, im.colour_count);
 }
 
 /* port (dev, TNFS_FRAME_TIMES): present_drive without the platform (the headless run has none): the palettes, the output, the overlays and the light's mask,

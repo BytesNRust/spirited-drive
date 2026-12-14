@@ -3,6 +3,7 @@
  * drive_draw.c, the wide screen drive_wide.c, the bumper view drive_bumper_draw.c, its loop, window and screenshots
  * drive_run.c (drive_session.h holds what they share); `--track`'s fly-through is track_fly.c and a track's loading
  * track_load.c. */
+#include "viewer/live_run.h"
 #include "viewer/track_viewer.h"
 #include "game/race/track_traits.h"
 #include "viewer/drive_session.h"
@@ -787,7 +788,9 @@ int track_viewer_drive(const char *data_root, const char *name, int model, int r
     drive_setup_phase("cars and sim start");
     uint8_t *pixels = ok ? malloc(SCREEN_W * SCREEN_H) : NULL;
     ok = ok && pixels != NULL;
-    if (ok && screenshot != NULL && getenv("TNFS_RUN") != NULL)
+    if (ok && live_run_name() != NULL)   /* port (live view) */
+        ok = (race_sim_begin(&drive_sim), live_run(&t, pixels));
+    else if (ok && screenshot != NULL && getenv("TNFS_RUN") != NULL)
         ok = drive_run_screenshot(&t, pixels, ticks, screenshot);
     else if (ok && screenshot != NULL)
         ok = (race_sim_begin(&drive_sim), drive_screenshot(&t, pixels, ticks, screenshot));

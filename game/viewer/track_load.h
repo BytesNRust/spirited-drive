@@ -69,6 +69,13 @@ uint8_t *track_viewer_read_any(const char *data_root, const char *dir, const cha
                                size_t *size);
 
 /* A PPM of `pixels` (w x h) through the palette `rgb`. */
+/* a composed frame: each pixel through the palette its mask picks (mask NULL: rgb alone) */
+typedef struct {
+    const uint8_t *pixels, *mask, *rgb, *world, *half, *lit, *colours;
+    int width, height, colour_count;
+} ViewerImage;
+/* `run` pixels from `at` as RGB24 */
+void track_viewer_image_rgb(const ViewerImage *im, int at, int run, uint8_t *out);
 int track_viewer_write_ppm(const char *path, const uint8_t *pixels, int w, int h, const uint8_t *rgb);
 /* The same where the pixels `world` marks go through `world_rgb` (768 bytes) and the others through `rgb`. */
 int track_viewer_write_ppm_split(const char *path, const uint8_t *pixels, int w, int h, const uint8_t *rgb, const uint8_t *world_rgb,
