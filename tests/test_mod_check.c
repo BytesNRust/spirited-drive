@@ -127,6 +127,20 @@ static void test_refusals(void)
 
 /* a newer format is what is said, whatever files come with it; and the files of format 2 (files.ini, patches/) are made whole before the check
  * (mod_expand.h), so the check itself does not read them */
+/* a refused game file says what is wrong with it, not only that it is wrong: the reason is what was found, whole */
+static void test_a_bad_game_file_says_what_is_wrong(void)
+{
+    static const char *const NAMES[] = { "SIMDATA/ETRACKFM/TR1_001.FAM", "SIMDATA/GTRACKFM/TR1_001.FAM" };
+    for (int i = 0; i < 2; i++) {
+        ZbEntry game[] = { zb_text("mod.ini", CARD), zb_text(NAMES[i], "too short") };
+        ModCheck c;
+        CHECK_EQ_INT(check(game, 2, &c), 0);
+        char start[96];
+        snprintf(start, sizeof start, "%s is not valid for the game: ", NAMES[i]);
+        CHECK(strncmp(why, start, strlen(start)) == 0 && strstr(why + strlen(start), " (FILE.READABLE)") > why + strlen(start));
+    }
+}
+
 static void test_a_newer_format_is_refused(void)
 {
     ModCheck c;
@@ -462,6 +476,7 @@ int main(void)
     test_a_good_mod();
     test_the_zip_of_a_folder();
     test_refusals();
+    test_a_bad_game_file_says_what_is_wrong();
     test_a_newer_format_is_refused();
     test_pictures_are_measured_before_they_are_read();
     test_picture_data_past_the_rows();

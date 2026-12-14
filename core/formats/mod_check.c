@@ -250,11 +250,16 @@ static int content_ok(ModFileKind kind, const char *rel, const uint8_t *data, si
         Report report;
         report_init(&report);
         validate_file(data, size, rel, &report);
-        const int bad = report_fatal_count(&report) > 0;
-        char text[200] = "";
-        if (bad) report_text(&report, VALIDATE_COMPATIBLE, text, sizeof text);
+        int ok = 1;
+        for (size_t i = 0; ok && i < report.count; i++) {
+            const Finding *f = &report.item[i];
+            if (!f->limit->fatal) continue;
+            const size_t n = strlen(rel);   /* the finding starts with the file's name, already said */
+            const char *found = strncmp(f->item, rel, n) == 0 && strncmp(f->item + n, ": ", 2) == 0 ? f->item + n + 2 : f->item;
+            ok = refuse(why, cap, "%s is not valid for the game: %s (%s)", rel, found, f->limit->id);
+        }
         report_free(&report);
-        return bad ? refuse(why, cap, "%s is not valid for the game: %s", rel, text) : 1;
+        return ok;
     }
     case MOD_KIND_TEXT: return text_ok(data, size, MOD_TEXT_MAX) ? 1 : refuse(why, cap, "%s is not a text file of up to 1 MB", rel);
     case MOD_KIND_DOC: return text_ok(data, size, MOD_DOC_MAX) ? 1 : refuse(why, cap, "%s is not a text file of up to 64 KB", rel);
