@@ -382,6 +382,12 @@ mkdir -p "$work/light_rows1/track_light"
     --steps ui-click:tab_brightness,ui-rect:add_brightness,ui-rect:brightness0_remove,ui-rect:brightness1_remove > "$work/brows" 2>&1 || fail "the Brightness rows: $(tail -3 "$work/brows")"
 awk '$1 == "ui" && $3 == "add_brightness" { add = $5 } $1 == "ui" && $3 == "brightness0_remove" { r0 = $5 } $1 == "ui" && $3 == "brightness1_remove" { r1 = $5 }
      END { exit !(add && r0 && r1 && add < r0 && r1 - r0 > 0 && r1 - r0 <= 32) }' "$work/brows" || fail "Add is not above the lines, or a line takes more than a row: $(grep '^ui rect' "$work/brows")"
+# a click on a line's node number takes the photo there: a tunnel's From and To, a lamp's Node, a Brightness line's and a Tone line's From
+mkdir -p "$work/light_goto/track_light"
+printf '# tnfs track light 2\ntrack AL1\ntunnel 10 20\ntunnel 60 71\n\ntime B\n  lamp 80 60\n  brightness 5 9 40\n  brightness 33 39 40\n  tone 45 50 ff8000:50\n' > "$work/light_goto/track_light/AL1.txt"
+"$editor" --game "$work/fake_game" --cd "$work/cd" --light-dir "$work/light_goto" --ask light --window 1280x800 --frames 4 \
+    --steps ui-click:tab_tunnels,ui-click:tunnel1_from,light-node,ui-click:tunnel0_to,light-node,ui-click:tab_lamps,ui-click:lamp0_node,light-node,ui-click:tab_brightness,ui-click:brightness1_from,light-node,ui-click:tab_tone,ui-click:tone0_from,light-node > "$work/goto" 2>&1 || fail "the line clicks: $(tail -3 "$work/goto")"
+[ "$(sed -n 's/^light node: //p' "$work/goto" | tr '\n' ' ')" = "60 20 80 33 45 " ] || fail "the photo did not follow the lines clicked: $(grep '^light node' "$work/goto" | tr '\n' ' ')"
 left fx_e
 fixture fx_kind
 "$editor" --game "$work/fake_game" --cd "$work/cd" --light-dir "$work/light" --ask light --window 1280x800 --frames 4 \
