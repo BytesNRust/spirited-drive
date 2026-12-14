@@ -117,7 +117,7 @@ static int add_converted(const Aw6From *from, const Aw6Entry *entry, const Aw6Tr
 /* the port's light of a CD track for a stage whose road is the disc's: the lines that go by the CD road's nodes are left out, the sun and the snow stay */
 static int add_light_without_places(const char *path, FileSet *set, const char *name, const char *stem, ExchangeError *err)
 {
-    static const char *const BY_NODE[] = { "tunnel", "tunnel_gradient", "tunnel_look", "tunnel_lamp", "brightness", "tone", "lamp", "rows" };
+    static const char *const BY_NODE[] = { "tunnel", "tunnel_gradient", "tunnel_look", "tunnel_lamp", "brightness", "tone", "lamp", "rows", "paint" };
     FileSet one;
     fileset_init(&one);
     int ok = track_kit_add_named_text(path, &one, name, stem, err);

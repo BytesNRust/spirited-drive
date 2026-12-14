@@ -68,7 +68,7 @@ int road_reshape_splice(const uint8_t *tri, size_t size, const RoadReshapeList *
 int road_reshape_apply(uint8_t *tri, size_t size, const RoadReshapeList *list, const uint8_t *base_speeds, RoadReshapeReport *report, ExchangeError *err);
 
 /* A built light or places file's node numbers moved to the spliced road's: a range (tunnel, canyon, car_dim, brightness, tone, rows, a ranged
- * tunnel_look) keeps the nodes left of it, a range or a lamp all cut goes; every other byte stays. The text is malloc'd, *out_len bytes; NULL out of memory. */
+ * tunnel_look) keeps the nodes left of it, a range, a lamp or a paint line all cut goes; every other byte stays. The text is malloc'd, *out_len bytes; NULL out of memory. */
 char *road_reshape_remap(const RoadReshapeList *list, const char *text, size_t len, size_t *out_len);
 
 /* The index in the built road of the base node `node`: moved by the splices before it, -1 when it is cut (the pinned edits keep it). */
