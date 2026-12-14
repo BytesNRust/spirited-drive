@@ -19,6 +19,10 @@ void police_keep(RaceState *race);
 void start_at_node(RaceState *race);
 int f3_env_press(int32_t frame);
 int env_press(int32_t frame);
+/* the frame as it is shown, overlays and light's mask with it (ViewerImage, track_load.h): good until the next call */
+void drive_compose_image(const uint8_t *shown, int width, const uint8_t *palette, ViewerImage *out);
+/* port (dev, env only): TNFS_START_NODE's placing of a car at a node of the road */
+void place_car(Car *car, RaceState *race, double where);
 int write_drive_ppm(const char *path, const uint8_t *shown, int width, const uint8_t *palette);
 void present_drive(const Track *t, uint8_t *pixels);
 uint32_t screenshot_input(uint32_t i, uint32_t ticks);

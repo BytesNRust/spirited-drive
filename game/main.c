@@ -9,6 +9,7 @@
  *                                          browse an FSH / QFS (development)
  *   tnfs --track NAME [--node N] [--screenshot OUT.ppm]
  *                                          fly along a track (development)
+ *   tnfs --live NAME SHM                   Studio's live view of a track: no race, its commands on stdin, its frames in the shared memory SHM (viewer/live_run.h)
  *   tnfs --drive NAME [--car N] [--type 0..3]   a race as the menus run it, ending on the results screens; NAME
  *                                          ending in m or r (TR1m, CY2r) takes the track's "m" or "r" art and layout
  *   tnfs --drive NAME [--car N] [--racers N] --node TICKS --screenshot OUT.ppm   a headless frame
@@ -18,6 +19,7 @@
  *   tnfs [--user DIR] --install FILE.zip | --check-mod [--no-cd] FILE.zip | --uninstall ID | --mods-list
  *                                          install, check, update or uninstall a mod, or list them (game/sys/mod_commands.h)
  *   tnfs --mods-format                     the mod formats this game reads, "MIN MAX" (formats/mod_ini.h) */
+#include "viewer/live_run.h"
 #include "game/platform/sdl3/win_console.h"
 #include "game/frontend/fullscreen_toggle.h"
 #include "game/frontend/config.h"
@@ -114,18 +116,20 @@ typedef struct {
     const char *edition;   /* --edition ID: Restomod with this edition, this run alone */
     int check_no_cd;         /* --check-mod --no-cd: against the table of the CD's files, for the catalogue's intake */
     const char *engine_sound, *engine_own, *wav;   /* --engine-sound WORD [--engine-own DIR] --wav OUT.wav (engine_audition.h) */
+    const char *live;   /* --live NAME SHM: the live view of a track */
 } Options;
 
 /* the usage message: a fatal for arguments that are wrong, standard output for --help; each %s is the program's name */
 #define USAGE "usage: %s [--data DIR] [--mods DIR] [--user DIR] [--mode stock|restored|restomod] [--edition ID] [--german] [--verbose] [--net-port N] [--net-host IP:PORT[#KEY]]... [--net-key KEY|new] | --view FILE [--entry N] [--screenshot OUT.ppm]\n" \
               "       %s [--data DIR] --track NAME [--node N] [--screenshot OUT.ppm]\n" \
               "       %s [--data DIR] --drive NAME[m|r|mr] [--car N] [--racers 1..8 | --type 0..3] [--node TICKS --screenshot OUT.ppm]\n" \
+              "       %s [--data DIR] --live NAME SHM\n" \
               "       %s [--data DIR] [--mods DIR] --replay FILE.RPL|FILE.RPX\n" \
               "       %s [--data DIR] --movie FILE.TGV\n" \
               "       %s [--user DIR] --install FILE.zip | --check-mod [--no-cd] FILE.zip | --uninstall ID | --mods-list | --mods-format\n" \
               "       %s [--data DIR] --engine-sound WORD [--engine-own DIR] --wav OUT.wav\n" \
               "       %s --update-check | --help\n"
-#define USAGE_NAMES(program) program, program, program, program, program, program, program, program
+#define USAGE_NAMES(program) program, program, program, program, program, program, program, program, program
 
 /* returns 0 for a caller that goes on */
 static int bad_usage(const char *program)
@@ -137,7 +141,7 @@ static int bad_usage(const char *program)
 static int parse_args(int argc, char **argv, Options *opt)
 {
     *opt = (Options){ "original", 0, NULL, NULL, 0, NULL, NULL, NULL, NULL, NULL, 0, TRACK_VIEWER_RACERS, -1, NULL, 0, 0, { NULL },
-                      0, NULL, NULL, NULL, NULL, 0, 0, 0, 0, { 0 }, 0, 0, 0, NULL, 0, NULL, NULL, NULL };
+                      0, NULL, NULL, NULL, NULL, 0, 0, 0, 0, { 0 }, 0, 0, 0, NULL, 0, NULL, NULL, NULL, NULL };
     for (int i = 1; i < argc; i++) {
         const int has_value = i + 1 < argc;
         if (strcmp(argv[i], "--data") == 0 && has_value) {
@@ -163,6 +167,9 @@ static int parse_args(int argc, char **argv, Options *opt)
             opt->track = argv[++i];
         } else if (strcmp(argv[i], "--drive") == 0 && has_value) {
             opt->drive = argv[++i];
+        } else if (strcmp(argv[i], "--live") == 0 && i + 2 < argc) {   /* port (live view): Studio's view of a track */
+            opt->drive = argv[++i];
+            opt->live = argv[++i];
         } else if (strcmp(argv[i], "--replay") == 0 && has_value) {
             opt->replay = argv[++i];
         } else if (strcmp(argv[i], "--install") == 0 && has_value) {
@@ -657,7 +664,7 @@ int main(int argc, char **argv)
     if (opt.view != NULL) ok = asset_viewer_main(opt.view, opt.entry, opt.screenshot);
     else if (opt.replay != NULL) ok = track_viewer_drive_replay(opt.data_root, opt.replay);
     else if (opt.movie != NULL) ok = run_movie(&opt);
-    else if (opt.drive != NULL && opt.screenshot == NULL && opt.entry == 0) ok = run_drive(&opt);
+    else if (opt.drive != NULL && opt.live == NULL && opt.screenshot == NULL && opt.entry == 0) ok = run_drive(&opt);
     else if (opt.drive != NULL) {
         /* port: the headless frame takes the language and the speed's units as the race does (run_drive's setup) */
         resource_init(opt.data_root, opt.german);
@@ -671,6 +678,7 @@ int main(int argc, char **argv)
             const TrackPieceFields fields = track_piece_fields(&piece->spec);
             track_traits_race_set(root, pick, &fields);
         }
+        live_run_wanted(opt.live);
         ok = track_viewer_drive(opt.data_root, piece != NULL ? root : opt.drive, opt.car, opt.racers, opt.race_type, opt.entry, opt.screenshot);
         if (piece != NULL) track_traits_race_set(NULL, 0, NULL);
         /* port (dev, env only): TNFS_DRIVE_THEN=NAME races a second track in the same process, as the menus do after a race (the tests for what a track leaves behind) */

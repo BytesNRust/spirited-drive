@@ -958,7 +958,7 @@ add_executable(tnfs
     game/viewer/drive_draw.c
     game/viewer/drive_bumper_draw.c
     game/viewer/drive_run.c
-    game/viewer/drive_run_shot.c
+    game/viewer/drive_run_shot.c game/viewer/live_run.c
     game/viewer/track_viewer.c
     game/viewer/replay_mode.c
     game/viewer/track_viewer_cars.c
@@ -2780,6 +2780,13 @@ if(NOT EMSCRIPTEN)
                      ${CMAKE_SOURCE_DIR}/tests/track_light_fingerprint.txt WORKING_DIRECTORY ${CMAKE_SOURCE_DIR})
             set_tests_properties(track_light_fingerprint_${group} PROPERTIES TIMEOUT 600 SKIP_RETURN_CODE 77 PROCESSORS 4 ENVIRONMENT "TRACKS=${TNFS_TRACKS_${group}}")   # its four tracks run side by side
         endforeach()
+        if(NOT WIN32)   # fork and pipes
+            add_executable(test_live_mode tests/test_live_mode.c)
+            target_link_libraries(test_live_mode PRIVATE tnfs_core)
+            target_compile_options(test_live_mode PRIVATE ${TNFS_WARNINGS})
+            add_test(NAME live_mode_game COMMAND test_live_mode $<TARGET_FILE:tnfs> ${CMAKE_SOURCE_DIR}/original ${CMAKE_BINARY_DIR}/tests/live_mode)
+            set_tests_properties(live_mode_game PROPERTIES TIMEOUT 300 SKIP_RETURN_CODE 77)
+        endif()
         add_test(NAME sun_shadow_game COMMAND sh ${CMAKE_SOURCE_DIR}/tests/sun_shadow_game.sh $<TARGET_FILE:tnfs> ${CMAKE_SOURCE_DIR}/original WORKING_DIRECTORY ${CMAKE_SOURCE_DIR})
         set_tests_properties(sun_shadow_game PROPERTIES TIMEOUT 300 SKIP_RETURN_CODE 77)
         add_test(NAME light_rows_game COMMAND sh ${CMAKE_SOURCE_DIR}/tests/light_rows_game.sh $<TARGET_FILE:tnfs> ${CMAKE_SOURCE_DIR}/original WORKING_DIRECTORY ${CMAKE_SOURCE_DIR})
