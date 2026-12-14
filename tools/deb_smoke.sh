@@ -16,7 +16,7 @@ unchecked=
 for image in "$@"; do
     echo "== $image"
     rc=0
-    docker run --rm -v "$DEB:/new.deb:ro" "$image" sh -euc '
+    docker run --rm -e WITH_MANAGER -v "$DEB:/new.deb:ro" "$image" sh -euc '
         export DEBIAN_FRONTEND=noninteractive HOME=/root SDL_VIDEO_DRIVER=dummy SDL_AUDIO_DRIVER=dummy
         # as a user session has it (a container root has no /usr/games)
         export PATH="$PATH:/usr/games"
@@ -49,6 +49,16 @@ for image in "$@"; do
         test -s /usr/share/applications/spirited-drive.desktop
         test -s /usr/share/icons/hicolor/256x256/apps/spirited-drive.png
         test -s /usr/share/doc/spirited-drive/copyright
+        if [ "${WITH_MANAGER:-0}" = 1 ]; then
+            # in the package, not on the system: clean images (Ubuntu) install nothing under /usr/share/doc but copyright files
+            dpkg-deb -c /tmp/new.deb | grep -q "usr/share/doc/spirited-drive/LICENSES/MIT-imgui.txt\$"
+            test -s /usr/share/applications/spirited-drive-manager.desktop
+            test -s /usr/share/icons/hicolor/256x256/apps/spirited-drive-manager.png
+            ldd /opt/spirited-drive/tnfs-launcher > /tmp/libs.txt
+            if grep -q "not found" /tmp/libs.txt; then echo "the Manager wants a library the package does not depend on" >&2; exit 1; fi
+            spirited-drive-manager --user /tmp/u0 --frames 3 > /tmp/manager.txt
+            grep -qx "game: /opt/spirited-drive/tnfs" /tmp/manager.txt
+        fi
         # the player folder as a first start makes it (no --user), then the package removed
         spirited-drive --mods-list
         mkdir -p "$HOME/.local/share/Spirited Drive"

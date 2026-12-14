@@ -19,21 +19,32 @@ mkdir -p "$2"
 OUT_DIR=$(cd "$2" && pwd)
 SRC_DIR=$(cd "$(dirname "$0")/.." && pwd)
 EXE="$BUILD_DIR/tnfs"
+MANAGER="$BUILD_DIR/tnfs-launcher"
 VERSION_C="$BUILD_DIR/generated/tnfs_version.c"
 : "${APPIMAGETOOL:?set APPIMAGETOOL to the appimagetool AppImage}"
 : "${APPIMAGE_RUNTIME:?set APPIMAGE_RUNTIME to the type2 runtime file}"
 : "${SDL_LICENSE:?set SDL_LICENSE to the LICENSE.txt of the SDL sources the program was built with}"
 [ -f "$EXE" ] || { echo "no tnfs in $BUILD_DIR" >&2; exit 1; }
+# Spirited Drive Manager goes in only when asked for (Build Test); the release does not ask
+PROGRAMS=tnfs
+if [ "${WITH_MANAGER:-0}" = 1 ]; then
+    [ -f "$MANAGER" ] || { echo "no tnfs-launcher in $BUILD_DIR: build it (cmake --build ... --target tnfs-launcher)" >&2; exit 1; }
+    PROGRAMS="tnfs tnfs-launcher"
+fi
+MANAGER_NOTE=""   # its paragraph of the README (made below, once the AppImage has its name)
 [ -f "$VERSION_C" ] || { echo "no generated/tnfs_version.c in $BUILD_DIR" >&2; exit 1; }
 [ -f "$SDL_LICENSE" ] || { echo "no SDL licence at $SDL_LICENSE" >&2; exit 1; }
 VERSION=$(sed -n 's/^const char tnfs_version\[\] = "\(.*\)";.*/\1/p' "$VERSION_C")
 [ -n "$VERSION" ] || { echo "cannot read the version from $VERSION_C" >&2; exit 1; }
 
 # SDL must be inside the program: a libSDL3.so it wants from the system is missing on most of the distributions it is for
-if readelf -d "$EXE" | grep -q 'NEEDED.*libSDL3'; then
-    echo "$EXE wants a libSDL3.so from the system: build SDL3 with SDL_STATIC=ON SDL_SHARED=OFF" >&2
-    exit 1
-fi
+for name in $PROGRAMS; do
+    exe="$BUILD_DIR/$name"
+    if readelf -d "$exe" | grep -q 'NEEDED.*libSDL3'; then
+        echo "$exe wants a libSDL3.so from the system: build SDL3 with SDL_STATIC=ON SDL_SHARED=OFF" >&2
+        exit 1
+    fi
+done
 
 STAGE=$(mktemp -d "$OUT_DIR/stage.XXXXXX")
 APP="$STAGE/SpiritedDrive.AppDir"
@@ -42,6 +53,10 @@ mkdir -p "$APP/usr/bin" "$APP/usr/share/applications" "$DOC/LICENSES/third-party
 chmod 755 "$APP"
 cp "$EXE" "$APP/usr/bin/tnfs"
 strip "$APP/usr/bin/tnfs"
+if [ "${WITH_MANAGER:-0}" = 1 ]; then
+    cp "$MANAGER" "$APP/usr/bin/tnfs-launcher"
+    strip "$APP/usr/bin/tnfs-launcher"
+fi
 
 # our own data: only the files git tracks under data/ (a dev machine's untracked files never ship)
 git -C "$SRC_DIR" rev-parse --is-inside-work-tree >/dev/null 2>&1 || { echo "$SRC_DIR is not a git checkout: no data/ in the package" >&2; exit 1; }
@@ -73,6 +88,15 @@ Terminal=false
 StartupWMClass=tnfs
 X-AppImage-Version=$VERSION
 EOF
+if [ "${WITH_MANAGER:-0}" = 1 ]; then
+    cat >> "$APP/spirited-drive.desktop" <<'EOF'
+Actions=Manager;
+
+[Desktop Action Manager]
+Name=Spirited Drive Manager
+Exec=tnfs --manager
+EOF
+fi
 cp "$APP/spirited-drive.desktop" "$APP/usr/share/applications/"
 
 # the program runs from the folder it is called from, so a relative path on the command line (--user, --install) means what the player typed
@@ -81,12 +105,24 @@ cat > "$APP/AppRun" <<'EOF'
 here=$(dirname "$(readlink -f "$0")")
 exec "$here/usr/bin/tnfs" "$@"
 EOF
+if [ "${WITH_MANAGER:-0}" = 1 ]; then
+    cat > "$APP/AppRun" <<'EOF'
+#!/bin/sh
+here=$(dirname "$(readlink -f "$0")")
+if [ "${1:-}" = --manager ]; then
+    shift
+    exec "$here/usr/bin/tnfs-launcher" "$@"
+fi
+exec "$here/usr/bin/tnfs" "$@"
+EOF
+fi
 chmod +x "$APP/AppRun"
 
 APPIMAGE_NAME="Spirited-Drive-$VERSION-linux-x86_64.AppImage"
 DEB_NAME="Spirited-Drive-$VERSION-linux-amd64.deb"   # tools/package_deb.sh's, told first in the README beside the downloads
 README="$OUT_DIR/README-linux.txt"
 # the text follows the approved wording of the README and the release notes (tests/readme_wording.py checks this file too)
+[ "${WITH_MANAGER:-0}" != 1 ] || MANAGER_NOTE=$(printf '\n\n%s' "Spirited Drive Manager is an optional second program, in its first version: it starts the game in the mode you pick. The game does not need it. With the .deb it is in the applications menu; with the AppImage, ./$APPIMAGE_NAME --manager.")
 cat > "$README" <<EOF
 Spirited Drive $VERSION (Linux, x86_64)
 
@@ -109,7 +145,7 @@ The first start's windows are your system's: the file chooser needs your desktop
 Pads and wheels. Xbox, PlayStation and Switch pads normally work with nothing to install, plugged in before or while the game runs. Set the buttons in Options, Controls setup. If Steam is running, it may also turn the pad into keys or mouse moves: close Steam, or add the AppImage to Steam as a non-Steam game and start it from there. Rumble and force feedback need write access to the device; the log says "no write access" when it is missing.
 Logitech G25, G27, G29 and Driving Force wheels: without access to the wheel's raw device, the system's own driver gives the knocks and the steady push but no vibrations. To give access, make the file /etc/udev/rules.d/70-spirited-drive-wheel.rules (as root) with this one line, then unplug the wheel and plug it again. The line is for a G29 (c24f); for another wheel put its own number, which lsusb shows (G27 c29b, G25 c299, Driving Force GT c29a):
 KERNEL=="hidraw*", ATTRS{idVendor}=="046d", ATTRS{idProduct}=="c24f", TAG+="uaccess"
-Thrustmaster and Fanatec wheels may need a driver your distribution does not include before they give force feedback.
+Thrustmaster and Fanatec wheels may need a driver your distribution does not include before they give force feedback.$MANAGER_NOTE
 
 Sound goes through your system's PipeWire or PulseAudio, or ALSA when neither answers. The log's "audio driver" line says which one. To choose another: SDL_AUDIO_DRIVER=pulseaudio ./$APPIMAGE_NAME (or pipewire, or alsa).
 

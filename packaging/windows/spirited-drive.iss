@@ -68,12 +68,16 @@ Type: files; Name: "{app}\LICENSE"
 ; the program was called tnfs.exe before: a folder where an older zip was unpacked by hand keeps it beside the new Spirited Drive.exe, and it would start the old version
 Type: files; Name: "{app}\tnfs.exe"
 Type: files; Name: "{app}\Spirited Drive.exe"
+Type: files; Name: "{app}\Spirited Drive Manager.exe"
 
 [Files]
 Source: "{#SourceDir}\*"; DestDir: "{app}"; Flags: recursesubdirs createallsubdirs ignoreversion
 
 [Icons]
 Name: "{autoprograms}\Spirited Drive"; Filename: "{app}\Spirited Drive.exe"
+#ifexist AddBackslash(SourceDir) + "Spirited Drive Manager.exe"
+Name: "{autoprograms}\Spirited Drive Manager"; Filename: "{app}\Spirited Drive Manager.exe"
+#endif
 Name: "{autodesktop}\Spirited Drive"; Filename: "{app}\Spirited Drive.exe"; Tasks: desktopicon
 
 [Run]

@@ -13,7 +13,7 @@ shift
 
 for image in "$@"; do
     echo "== $image"
-    docker run --rm -v "$APPIMAGE:/sd.AppImage:ro" "$image" sh -euc '
+    docker run --rm -e WITH_MANAGER -v "$APPIMAGE:/sd.AppImage:ro" "$image" sh -euc '
         cp /sd.AppImage /tmp/sd.AppImage
         chmod +x /tmp/sd.AppImage
         cd /tmp
@@ -32,6 +32,15 @@ for image in "$@"; do
         cat libs.txt
         if grep -q "not found" libs.txt; then echo "the program wants a library a clean system lacks" >&2; exit 1; fi
         squashfs-root/AppRun --user user --mods-list
+        # the Manager (Build Test): the second entry point, it finds the game beside it
+        if [ "${WITH_MANAGER:-0}" = 1 ]; then
+            grep -qx "Exec=tnfs --manager" squashfs-root/spirited-drive.desktop
+            ldd squashfs-root/usr/bin/tnfs-launcher > libs.txt
+            if grep -q "not found" libs.txt; then echo "the Manager wants a library a clean system lacks" >&2; exit 1; fi
+            SDL_VIDEO_DRIVER=dummy ./sd.AppImage --appimage-extract-and-run --manager --user user --frames 3 > manager.txt
+            cat manager.txt
+            grep -q "^game: .*/tnfs$" manager.txt
+        fi
     '
 done
 echo "appimage_smoke: ok"

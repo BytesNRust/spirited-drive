@@ -138,11 +138,48 @@ grep -q 'Windows GUI' "$pack" || bad "the packer does not check the exe is a GUI
 grep -q 'WIN32_EXECUTABLE' CMakeLists.txt || bad "CMake does not make the release a GUI program: Explorer would open a console window beside the game"
 grep -q 'enable_language(RC)' CMakeLists.txt || bad "CMake does not enable RC: the .rc (icon, name) is not compiled and the exe keeps the default icon"
 grep -q '^1 ICON' "$rc" && grep -q 'VALUE "FileDescription", "Spirited Drive"' "$rc" || bad "$rc has no icon or no Spirited Drive name"
+# Spirited Drive Manager (the optional second program) is in the Build Test packages only, for now: the packers ship it with WITH_MANAGER=1, the release never asks
+grep -v '^ *#' "$rel" | grep -q 'tnfs-launcher\|WITH_MANAGER\|TNFS_LAUNCHER\|Spirited Drive Manager' && bad "the release builds or ships Spirited Drive Manager"
+grep -q '^option(TNFS_LAUNCHER .* ${TNFS_EDITOR})' CMakeLists.txt || bad "a release configuration (editor off) builds the Manager"
+bt=.github/workflows/build-test.yml
+grep -q '^  WITH_MANAGER: "1"' "$bt" || bad "Build Test does not package the Manager"
+[ "$(grep -c -- '-DTNFS_LAUNCHER=ON' "$bt")" = 3 ] || fail_bt=1
+[ -z "${fail_bt:-}" ] || bad "Build Test does not configure the Manager on the three systems"
+for s in tools/package_macos.sh tools/package_windows.sh tools/package_appimage.sh tools/package_deb.sh tools/installer_smoke.sh tools/appimage_smoke.sh tools/deb_smoke.sh; do
+    grep -q '"${WITH_MANAGER:-0}" = 1' "$s" || bad "$s does not leave the Manager out unless WITH_MANAGER=1"
+done
+grep -q 'cp "\$MANAGER" "\$DIR/Spirited Drive Manager.exe"' "$pack" || bad "the Windows packer does not ship Spirited Drive Manager.exe"
+mrc=launcher/manager.rc.in
+grep -q '^1 ICON' "$mrc" 2>/dev/null && grep -q 'VALUE "FileDescription", "Spirited Drive Manager"' "$mrc" && grep -q '^1 24 ' "$mrc" || bad "$mrc has no icon, name or UTF-8 manifest"
+grep -q 'manager\.rc' CMakeLists.txt || bad "CMake does not give the Manager its icon and name on Windows"
+grep -q 'Spirited Drive Manager\.exe' tools/installer_smoke.sh || bad "the installer test does not look for the Manager"
+grep -q 'spirited-drive-manager\.desktop' tools/package_deb.sh tools/deb_smoke.sh || bad "the .deb has no menu entry for the Manager"
+# clean images (Ubuntu's) install nothing under /usr/share/doc but copyright files: what the package ships there is looked for in the .deb, not on the system
+grep -q 'dpkg-deb -c /tmp/new\.deb | grep -q .*LICENSES/MIT-imgui\.txt' tools/deb_smoke.sh && ! grep -q 'test -s /usr/share/doc/spirited-drive/LICENSES' tools/deb_smoke.sh || bad "the .deb smoke test looks for the ImGui licence where a clean Ubuntu installs no doc files"
+grep -q 'tnfs-launcher' tools/appimage_smoke.sh || bad "the AppImage test does not run the Manager"
+# the AppImage has one entry point: its AppRun starts the game; the one written with the Manager also starts it when the first argument asks for it (the desktop file's action)
+run=$(mktemp -d)
+mkdir -p "$run/usr/bin"
+for p in tnfs tnfs-launcher; do printf '#!/bin/sh\necho "%s:$*"\n' "$p" > "$run/usr/bin/$p"; chmod +x "$run/usr/bin/$p"; done
+apprun() {   # N: the N-th AppRun the packer writes, run with the rest of the arguments
+    n=$1
+    shift
+    { echo '#!/bin/sh'; awk -v n="$n" '/AppRun" <<.EOF.$/ { k++; on = 1; next } on && /^EOF$/ { on = 0 } on && k == n' tools/package_appimage.sh; } > "$run/AppRun"
+    chmod +x "$run/AppRun"
+    "$run/AppRun" "$@" 2>&1
+}
+[ "$(apprun 1 --data d)" = "tnfs:--data d" ] || bad "the AppImage does not start the game"
+[ "$(apprun 1 --manager)" = "tnfs:--manager" ] || bad "the release's AppImage knows of the Manager"
+[ "$(apprun 2 --data d)" = "tnfs:--data d" ] || bad "the Build Test AppImage does not start the game"
+[ "$(apprun 2 --manager --user u)" = "tnfs-launcher:--user u" ] || bad "the Build Test AppImage's --manager does not start the Manager"
+grep -q '^Actions=Manager;' tools/package_appimage.sh && grep -q '^Exec=tnfs --manager' tools/package_appimage.sh || bad "the AppImage's desktop file has no Manager action"
 iss=packaging/windows/spirited-drive.iss
 if [ -f "$iss" ]; then   # the installer commit's files (pure text): the folder is always asked, the old exe name goes, a doubled Spirited Drive folder is collapsed
     grep -q '^AppPublisher=Bytes & Rust.\{0,1\}$' "$iss" || bad "the installer does not name the publisher Bytes & Rust"
     grep -q '^DisableDirPage=no' "$iss" || bad "the installer does not always ask for the folder (DisableDirPage=no)"
     grep -q 'Name: "{app}\\tnfs.exe"' "$iss" || bad "the installer does not remove the old tnfs.exe"
+    grep -B1 '^Name: "{autoprograms}\\Spirited Drive Manager"' "$iss" | grep -q '^#ifexist' || bad "the installer makes a Manager entry without looking for the program"
+    grep -q '^Name: "{autoprograms}\\Spirited Drive Manager"; Filename: "{app}\\Spirited Drive Manager.exe"' "$iss" || bad "the installer makes no Start menu entry for the Manager"
     grep -q 'function IsUpdate' "$iss" && grep -q 'PrevAppDir' "$iss" || bad "the installer does not tell an update (an earlier install with its program) from a fresh install"
     grep -q 'DirBrowseButton.Visible := False' "$iss" || bad "the update page still lets the player browse for another folder"
     grep -q 'function CollapsedDir' "$iss" || bad "the installer does not collapse a doubled Spirited Drive folder (Browse appends the name)"
