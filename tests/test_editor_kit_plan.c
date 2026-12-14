@@ -352,10 +352,18 @@ static void a_long_stage_fits_the_window(void)
     plan.left[1].z = plan.right[1].z = plan.centre[1].z = 12000;
     View v = { 0 };
     kit_plan_fit(&plan, &v, 1200, 280);
-    double x, top, bottom;
-    view_to_screen(&v, 0, 12000, &x, &top);
-    view_to_screen(&v, 0, 0, &x, &bottom);
-    CHECK(top >= 0 && bottom <= 280 && bottom - top > 100);
+    /* a long north-south road in a wide panel lies on its side (north to the right): many times the scale of standing up, and both ends on screen */
+    double nx, ny, sx, sy;
+    view_to_screen(&v, 0, 12000, &nx, &ny);
+    view_to_screen(&v, 0, 0, &sx, &sy);
+    CHECK(v.turned && nx > sx && nx - sx > 700 && sx >= 0 && nx <= 1200 && fabs(ny - sy) < 1);
+    double x, z;
+    view_to_world(&v, nx, ny, &x, &z);
+    CHECK(fabs(x) < 0.01 && fabs(z - 12000) < 0.01);
+    view_to_screen(&v, 100, 0, &x, &z);
+    CHECK(x == sx && z > sy);   /* east is down: turned, not mirrored */
+    kit_plan_fit(&plan, &v, 280, 1200);
+    CHECK(!v.turned);   /* a tall panel keeps north up */
 }
 
 static void put(const char *kit, int stage, const char *name, const char *text)

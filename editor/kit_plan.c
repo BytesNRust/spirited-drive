@@ -193,6 +193,8 @@ int kit_plan_load(const char *kit, int stage, KitPlan *out, char *why, size_t ca
     return ok;
 }
 
+#define TURN_GAIN 1.3   /* the road lies on its side only when that draws it this much larger */
+
 void kit_plan_fit(const KitPlan *plan, View *v, int width, int height)
 {
     double x0 = plan->centre[0].x, x1 = x0, z0 = plan->centre[0].z, z1 = z0;
@@ -202,7 +204,10 @@ void kit_plan_fit(const KitPlan *plan, View *v, int width, int height)
     }
     v->width = width, v->height = height;
     v->cx = (x0 + x1) / 2, v->cz = (z0 + z1) / 2;
-    v->scale = fmin((width - 2 * VIEW_MARGIN) / fmax(x1 - x0, VIEW_MIN_SPAN), (height - 2 * VIEW_MARGIN) / fmax(z1 - z0, VIEW_MIN_SPAN));
+    const double wide = width - 2 * VIEW_MARGIN, high = height - 2 * VIEW_MARGIN, dx = fmax(x1 - x0, VIEW_MIN_SPAN), dz = fmax(z1 - z0, VIEW_MIN_SPAN);
+    const double up = fmin(wide / dx, high / dz), aside = fmin(wide / dz, high / dx);
+    v->turned = aside > up * TURN_GAIN;
+    v->scale = v->turned ? aside : up;
     v->scale = fmin(fmax(v->scale, KIT_PLAN_SCALE_MIN), VIEW_SCALE_MAX);
 }
 

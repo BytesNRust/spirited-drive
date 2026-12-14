@@ -434,7 +434,12 @@ void plan_view(App *a)
     static bool reshaping = false;
     if (ImGui::IsItemActivated()) reshaping = false;
     if (ImGui::IsItemActive() && !holding && !reshaping && (io.MouseDelta.x != 0 || io.MouseDelta.y != 0))
-        v.cx -= io.MouseDelta.x / v.scale, v.cz += io.MouseDelta.y / v.scale, a->kit_view_moved = 1;
+        {
+        double x0, z0, x1, z1;   // the world under the mouse stays under it
+        view_to_world(&v, 0, 0, &x0, &z0);
+        view_to_world(&v, io.MouseDelta.x, io.MouseDelta.y, &x1, &z1);
+        v.cx -= x1 - x0, v.cz -= z1 - z0, a->kit_view_moved = 1;
+    }
     ImGui::SetItemKeyOwner(ImGuiKey_MouseWheelY);   // over the plan the wheel zooms; the window under it does not scroll
     if (ImGui::IsItemHovered() && io.MouseWheel != 0)   // about the middle of the view
         a->kit_view_moved = 1, v.scale = std::min(std::max(v.scale * std::pow(VIEW_ZOOM_STEP, (double)io.MouseWheel), (double)KIT_PLAN_SCALE_MIN), (double)VIEW_SCALE_MAX);
@@ -483,8 +488,8 @@ void plan_view(App *a)
         if (holding && ImGui::IsMouseDragging(ImGuiMouseButton_Left)) list->AddCircleFilled(io.MousePos, 4, PLAN_PICKED);
     }
     if (!objects) reshaping = reshape_handle(a, *p, v, origin, list) || (reshaping && ImGui::IsItemDeactivated());
-    char text[96];
-    std::snprintf(text, sizeof text, "%d nodes, %d scenery objects. Drag to move, wheel to zoom.", p->nodes, p->marks);
+    char text[128];
+    std::snprintf(text, sizeof text, "%d nodes, %d scenery objects. Drag to move, wheel to zoom.%s", p->nodes, p->marks, v.turned ? " North is to the right." : "");
     list->AddText(ImVec2(origin.x + 8, origin.y + 8), PLAN_EDGE, text);
     list->PopClipRect();
 }

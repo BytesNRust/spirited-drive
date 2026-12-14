@@ -23,14 +23,15 @@ void view_fit(View *v, const TracePoint *points, int count, int width, int heigh
 
 void view_to_screen(const View *v, double x, double z, double *sx, double *sy)
 {
-    *sx = v->width / 2.0 + (x - v->cx) * v->scale;
-    *sy = v->height / 2.0 - (z - v->cz) * v->scale;
+    *sx = v->width / 2.0 + (v->turned ? z - v->cz : x - v->cx) * v->scale;
+    *sy = v->height / 2.0 + (v->turned ? x - v->cx : v->cz - z) * v->scale;
 }
 
 void view_to_world(const View *v, double sx, double sy, double *x, double *z)
 {
-    *x = v->cx + (sx - v->width / 2.0) / v->scale;
-    *z = v->cz - (sy - v->height / 2.0) / v->scale;
+    const double right = (sx - v->width / 2.0) / v->scale, down = (sy - v->height / 2.0) / v->scale;
+    *x = v->cx + (v->turned ? down : right);
+    *z = v->cz + (v->turned ? right : -down);
 }
 
 void view_centre_on(View *v, double x, double z, double min_scale)

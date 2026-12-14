@@ -8,6 +8,7 @@ typedef struct {
     double cx, cz;        /* the world point at the centre of the window */
     double scale;         /* pixels per unit */
     int width, height;    /* the window, in pixels */
+    int turned;           /* 1: a quarter turn, north to the right and east down (a long road in a wide panel); 0: north up */
 } View;
 
 enum { VIEW_MARGIN = 60, VIEW_MIN_SPAN = 100 };
