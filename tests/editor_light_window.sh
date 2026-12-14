@@ -361,6 +361,20 @@ snow_flow ui-click:tab_tunnels,ui-click:snowmap0_to,ui-text:900,key:Return,ui-cl
 [ "$(snow_maps)" = "snow_map 3 143" ] || fail "a slot past 143 was not kept at 143: $(snow_maps)"
 snow_flow ui-click:tab_tunnels,ui-click:snowmap0_remove,ui-click:save
 [ -z "$(snow_maps)" ] || fail "Remove left the snow_map line: $(snow_maps)"
+# Undo takes back the lists' edits too, one press a change: an added tunnel, a removed lamp and a number typed key by key (one change, not one a key); the file is as it was after three presses, byte for byte
+mkdir -p "$work/light_undo/track_light"
+printf '# tnfs track light 2\ntrack AL1\ntunnel 10 20\n\ntime B\n  lamp 80 60\n  brightness 5 9 40\n  tone 10 20 ff8000:50\n' > "$work/light_undo/track_light/AL1.txt"
+cp "$work/light_undo/track_light/AL1.txt" "$work/undo_before.txt"
+undo_flow() {
+    "$editor" --game "$work/fake_game" --cd "$work/cd" --light-dir "$work/light_undo" --ask light --window 1280x800 --frames 4 \
+        --steps "$1" > "$work/undo" 2>&1 || fail "the Undo flow $1: $(tail -3 "$work/undo")"
+}
+edits=ui-click:tab_tunnels,ui-click:add_tunnel,ui-click:tab_lamps,ui-click:lamp0_remove,ui-click:tab_brightness,ui-click:brightness0_remove,ui-click:tab_tone,ui-click:tone0_remove
+undo_flow "$edits,ui-click:tab_tunnels,ui-click:tunnel0_from,ui-text:14,key:Return,ui-click:save"
+cmp -s "$work/light_undo/track_light/AL1.txt" "$work/undo_before.txt" && fail "the edits before Undo did not reach the file"
+cp "$work/undo_before.txt" "$work/light_undo/track_light/AL1.txt"
+undo_flow "$edits,ui-click:tab_tunnels,ui-click:tunnel0_from,ui-text:14,key:Return,key:cmd-z,key:cmd-z,key:cmd-z,key:cmd-z,key:cmd-z,ui-click:save"
+cmp -s "$work/light_undo/track_light/AL1.txt" "$work/undo_before.txt" || fail "five Undos did not take back five changes: $(cat "$work/light_undo/track_light/AL1.txt")"
 left fx_e
 fixture fx_kind
 "$editor" --game "$work/fake_game" --cd "$work/cd" --light-dir "$work/light" --ask light --window 1280x800 --frames 4 \

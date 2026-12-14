@@ -118,6 +118,7 @@ int light_track_session_open(LightTrackSession *s, const char *dir, const char *
         return 0;
     }
     s->has_file = 1;
+    light_track_session_seen(s);
     return 1;
 }
 
@@ -137,6 +138,7 @@ int light_track_session_open_file(LightTrackSession *s, const char *path, const 
         return 0;
     }
     s->has_file = 1;
+    light_track_session_seen(s);
     return 1;
 }
 
@@ -145,6 +147,7 @@ void light_track_session_close(LightTrackSession *s)
     if (s->has_file) light_track_free(&s->file);
     light_undo_clear(&s->undo);
     free(s->loaded);
+    free(s->last);
     memset(s, 0, sizeof *s);
 }
 
@@ -202,7 +205,27 @@ void light_track_session_revert(LightTrackSession *s)
     light_track_free(&s->file);
     s->file = fresh;
     light_undo_clear(&s->undo);
+    light_track_session_seen(s);
     s->dirty_known = 0;
+}
+
+void light_track_session_seen(LightTrackSession *s)
+{
+    if (!s->has_file) return;
+    free(s->last);
+    s->last = light_track_format(&s->file, &s->last_size);
+}
+
+void light_track_session_record(LightTrackSession *s, unsigned gesture)
+{
+    if (!s->has_file) return;
+    size_t size = 0;
+    char *const now = light_track_format(&s->file, &size);
+    if (now != NULL && s->last != NULL && strcmp(now, s->last) != 0)
+        light_undo_keep(&s->undo, s->last, s->last_size, &s->file, gesture);
+    else
+        free(s->last);
+    s->last = now, s->last_size = size;
 }
 
 unsigned light_track_session_clamp_node(const LightTrackSession *s, long node)

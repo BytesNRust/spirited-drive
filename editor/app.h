@@ -631,6 +631,8 @@ void app_light_set_view(App *a, int view);
 void app_light_set_hud(App *a, int hud);
 /* The window edited a->light.session.file (light_file_set_*): the photo is due. */
 void app_light_touch(App *a);
+/* the same for a change that keeps its own history (a stroke of the brush, an Undo) */
+void app_light_touch_kept(App *a);
 /* Copy to... (light_track_copy.h): the `index`-th line of `kind` (LT_BRIGHTNESS, LT_TONE, LT_LAMP) at the open time, to the times in `times` (bit t). `mode` 0: a clash waits for the window's Replace /
  * Skip / Cancel (light.copy_pending); 1 replaces the lines that clash, 2 leaves them. The result is in light.copy_note (and copy_detail); the game's limits refuse the whole copy with light.error. 1 when
  * it did what was asked or is waiting, 0 when refused. */

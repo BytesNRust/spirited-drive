@@ -21,7 +21,9 @@ typedef struct {
     LightTrack file;                      /* the working copy; edit it with light_track_set_*; valid only with has_file */
     char *loaded;                         /* the file's bytes as read or last saved */
     size_t loaded_size;
-    LightUndo undo;                       /* the brush strokes that can be undone (light_brush.h); Revert and close drop them */
+    LightUndo undo;                       /* the changes that can be undone (light_brush.h); Revert and close drop them */
+    char *last;                           /* the working copy's text after the last change seen: what the next one's Undo goes back to */
+    size_t last_size;
     unsigned saves;                       /* counts Saves: the saved file is what Before shows */
     int dirty_known, dirty_value;         /* light_track_session_dirty's answer, kept until the next change (it formats the whole file): light_track_session_changed drops it */
 } LightTrackSession;
@@ -49,6 +51,10 @@ char *light_track_session_drive_text(const LightTrackSession *s, size_t *size);
 int light_track_session_dirty(const LightTrackSession *s);
 /* The working copy changed (an edit through light_track.h, a Revert): the kept answer of Dirty is dropped. */
 void light_track_session_changed(LightTrackSession *s);
+/* A list's change is in the working copy: it can be undone (light_undo_keep's gesture). */
+void light_track_session_record(LightTrackSession *s, unsigned gesture);
+/* The working copy changed in a way that keeps its own history (a stroke, an Undo). */
+void light_track_session_seen(LightTrackSession *s);
 /* The working copy goes back to what was read or last saved. */
 void light_track_session_revert(LightTrackSession *s);
 /* A node of the photo kept inside the road: 0 .. nodes-1 (0 without a file). */

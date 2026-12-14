@@ -120,9 +120,19 @@ void light_undo_clear(LightUndo *u)
     u->count = 0;
 }
 
+static void keep_entry(LightUndo *u, LightUndoStroke k)
+{
+    if (u->count == LIGHT_UNDO_MAX) {
+        undo_free(&u->stroke[0]);
+        memmove(u->stroke, u->stroke + 1, (LIGHT_UNDO_MAX - 1) * sizeof u->stroke[0]);
+        u->count--;
+    }
+    u->stroke[u->count++] = k;
+}
+
 void light_undo_push(LightUndo *u, const LightStroke *s, int time, char *before, size_t before_size, const LightTrack *file)
 {
-    LightUndoStroke k = { time, 0, NULL, before, NULL, before_size };
+    LightUndoStroke k = { time, 0, NULL, before, NULL, before_size, 0 };
     k.was = malloc((size_t)s->nodes * sizeof *k.was);
     for (unsigned n = 0; k.was != NULL && n < s->nodes; n++) {
         int now[LT_POINTS];
@@ -139,12 +149,26 @@ void light_undo_push(LightUndo *u, const LightStroke *s, int time, char *before,
         undo_free(&k);
         return;
     }
-    if (u->count == LIGHT_UNDO_MAX) {
-        undo_free(&u->stroke[0]);
-        memmove(u->stroke, u->stroke + 1, (LIGHT_UNDO_MAX - 1) * sizeof u->stroke[0]);
-        u->count--;
+    keep_entry(u, k);
+}
+
+void light_undo_keep(LightUndo *u, char *before, size_t before_size, const LightTrack *file, unsigned gesture)
+{
+    LightUndoStroke *const top = u->count > 0 ? &u->stroke[u->count - 1] : NULL;
+    size_t size = 0;
+    if (top != NULL && (gesture == LIGHT_UNDO_JOIN || (gesture != 0 && top->was == NULL && top->gesture == gesture))) {
+        free(before);
+        free(top->after);
+        top->after = light_track_format(file, &size);
+        return;
     }
-    u->stroke[u->count++] = k;
+    LightUndoStroke k = { 0, 0, NULL, before, light_track_format(file, &size), before_size, gesture == LIGHT_UNDO_JOIN ? 0 : gesture };
+    keep_entry(u, k);
+}
+
+void light_undo_seal(LightUndo *u)
+{
+    if (u->count > 0) u->stroke[u->count - 1].gesture = 0;
 }
 
 int light_undo_pop(LightUndo *u, LightTrack *file, char *why, size_t cap)
@@ -157,7 +181,7 @@ int light_undo_pop(LightUndo *u, LightTrack *file, char *why, size_t cap)
     size_t size = 0;
     char *now = light_track_format(file, &size);
     int done = 0;
-    if (now != NULL && k->after != NULL && strcmp(now, k->after) == 0) {   /* nothing changed since: the text as it was, its comments and the order of its lines too */
+    if (k->was == NULL || (now != NULL && k->after != NULL && strcmp(now, k->after) == 0)) {   /* nothing changed since: the text as it was, its comments and the order of its lines too */
         LightTrack old;
         char reason[LT_WHY];
         if (light_track_parse(k->before, k->before_size, file->nodes, &old, reason, sizeof reason)) {
@@ -167,6 +191,7 @@ int light_undo_pop(LightUndo *u, LightTrack *file, char *why, size_t cap)
         }
     }
     free(now);
+    if (!done && k->was == NULL) return 0;
     if (!done && !light_track_set_paint(file, k->time, k->was, k->n, why, cap)) return 0;
     undo_free(k);
     u->count--;

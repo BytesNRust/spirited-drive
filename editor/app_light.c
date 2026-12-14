@@ -230,12 +230,24 @@ void app_light_set_hud(App *a, int hud)
     }
 }
 
-void app_light_touch(App *a)
+static void touched(App *a)
 {
     a->light.file_edits++;
     light_track_session_changed(&a->light.session);
     a->light.error[0] = '\0';
     changed(a);
+}
+
+void app_light_touch(App *a)
+{
+    light_track_session_record(&a->light.session, a->light.gesture);
+    touched(a);
+}
+
+void app_light_touch_kept(App *a)
+{
+    light_track_session_seen(&a->light.session);
+    touched(a);
 }
 
 void app_light_revert(App *a)
@@ -648,7 +660,7 @@ int app_light_undo(App *a)
     LightUi *ui = &a->light;
     char why[LT_WHY];
     if (!ui->open || !ui->session.has_file || !light_undo_pop(&ui->session.undo, &ui->session.file, why, sizeof why)) return 0;
-    app_light_touch(a);
+    app_light_touch_kept(a);
     return 1;
 }
 

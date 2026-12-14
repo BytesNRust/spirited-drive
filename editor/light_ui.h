@@ -54,6 +54,7 @@ typedef struct {
     int tunnel_show;             /* the Tunnels table's value: 0 Light %, 1 Lamps %, 2 Reach, 3 Colour, 4 Walls % (kept while Studio runs) */
     int rows_next;               /* the Rows grid: how many nodes "Copy to the next" writes (0 = the default, until it is shown) */
     int rows_at;                 /* the Rows list: the photo's node + 1 it has put in view (0 = not shown yet: it is brought to the middle) */
+    unsigned gesture;            /* the widget making the change at hand (ImGui's active one), 0 for a one-off: app_light_touch keeps its changes as one Undo */
     int resort;                  /* a line of the lists was edited: they are put in order when no field is being edited (light_track_sort), not while it is typed in */
     LightCompare compare;        /* part D: the Before picture or the four times of day beside the photo (light_compare.h) */
     unsigned own_tried;          /* an own track's light that did not open: the road's node count + 1 then (1 for a whole track's), so it is not read again every frame */
