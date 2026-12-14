@@ -37,7 +37,10 @@ typedef struct {
     int built_nodes;                                                 /* the node count they make */
     int scenery_left;                                                /* objects of the repeated stretches that did not fit the road's table */
     KitPlanPoint built[TRI_NODE_CAPACITY];                           /* splices: the road they make */
+    uint8_t light[TRI_NODE_CAPACITY];                                /* KIT_PLAN_TUNNEL, KIT_PLAN_LAMP: what light.txt and places.txt put on the node */
 } KitPlan;
+
+enum { KIT_PLAN_TUNNEL = 1, KIT_PLAN_LAMP = 2 };
 
 /* Stage `stage` of the kit at `kit` into `out`. 0 with `why`, and `out` empty, when it does not build. */
 int kit_plan_load(const char *kit, int stage, KitPlan *out, char *why, size_t cap);

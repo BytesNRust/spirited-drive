@@ -139,6 +139,24 @@ void kit_plan_to_base(const KitPlan *plan, double *x, double *z)
     *z = plan->base[best].z + vx * s + vz * c;
 }
 
+/* the `tunnel FROM TO` lines of a light or places file (the track's, or a time's zone) and the light file's `lamp NODE`, on the plan's nodes; a file that
+ * is not there marks none */
+static void mark_lights(const char *kit, int stage, const char *name, KitPlan *out)
+{
+    char path[PATH_MAX], line[256];
+    snprintf(path, sizeof path, "%s/stage%d/%s", kit, stage, name);
+    FILE *f = fopen(path, "r");
+    if (f == NULL) return;
+    while (fgets(line, sizeof line, f) != NULL) {
+        unsigned from = 0, to = 0;
+        if (sscanf(line, " tunnel %u %u", &from, &to) == 2)
+            for (unsigned i = from; i <= to && i < (unsigned)out->nodes; ++i) out->light[i] |= KIT_PLAN_TUNNEL;
+        else if (sscanf(line, " lamp %u", &from) == 1 && from < (unsigned)out->nodes)
+            out->light[from] |= KIT_PLAN_LAMP;
+    }
+    fclose(f);
+}
+
 int kit_plan_load(const char *kit, int stage, KitPlan *out, char *why, size_t cap)
 {
     ExchangeError err = { { 0 } };
@@ -158,6 +176,9 @@ int kit_plan_load(const char *kit, int stage, KitPlan *out, char *why, size_t ca
     }
     const int ok = tri_open(&tri, data, size) == TRI_OK && read_tri(&tri, out);
     if (!ok) snprintf(why, cap, "stage %d: the road does not read", stage), out->nodes = out->marks = 0;
+    memset(out->light, 0, sizeof out->light);
+    mark_lights(kit, stage, "light.txt", out);
+    mark_lights(kit, stage, "places.txt", out);
     free(data);
     if (ok) mark_changed(kit, out);
     return ok;

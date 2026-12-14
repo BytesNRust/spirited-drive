@@ -358,6 +358,32 @@ static void a_long_stage_fits_the_window(void)
     CHECK(top >= 0 && bottom <= 280 && bottom - top > 100);
 }
 
+static void put(const char *kit, int stage, const char *name, const char *text)
+{
+    char path[1100];
+    snprintf(path, sizeof path, "%s/stage%d/%s", kit, stage, name);
+    FILE *f = fopen(path, "wb");
+    CHECK(f != NULL);
+    if (f == NULL) return;
+    CHECK(fputs(text, f) >= 0);
+    fclose(f);
+}
+
+/* the tunnels of the light file (the track's, and a time's zones) and of the places file, and the lamps of the light file, node by node */
+static void the_plan_marks_tunnels_and_lamps(const char *kit)
+{
+    char why[200] = "";
+    static KitPlan plan;
+    put(kit, 1, "light.txt", "# tnfs track light 2\ntrack CL1\ntunnel 2 3\ntime N\n  lamp 40 150 ff2000 8\n  tunnel 60 61 50\n  tunnel_lamp 1 2 100\n# tunnel 100 101\n");
+    put(kit, 1, "places.txt", "# places\ntrack CL1\ntunnel 80 81\ncanyon 90 91\n");
+    CHECK_EQ_INT(kit_plan_load(kit, 1, &plan, why, sizeof why), 1);
+    int tunnels = 0, lamps = 0;
+    for (int i = 0; i < plan.nodes; ++i) tunnels += (plan.light[i] & KIT_PLAN_TUNNEL) != 0, lamps += (plan.light[i] & KIT_PLAN_LAMP) != 0;
+    CHECK_EQ_INT(tunnels, 6);
+    CHECK_EQ_INT(lamps, 1);
+    CHECK((plan.light[2] & KIT_PLAN_TUNNEL) && (plan.light[61] & KIT_PLAN_TUNNEL) && (plan.light[81] & KIT_PLAN_TUNNEL) && (plan.light[40] & KIT_PLAN_LAMP));
+}
+
 int main(int argc, char **argv)
 {
     if (argc != 3) return 2;
@@ -376,5 +402,6 @@ int main(int argc, char **argv)
     a_strips_picture_is_set_by_name(argv[1]);
     a_terrain_point_is_raised_alone(argv[1]);
     a_terrain_point_is_smoothed_along(argv[1]);
+    the_plan_marks_tunnels_and_lamps(argc > 1 ? argv[1] : "");
     return TEST_REPORT();
 }

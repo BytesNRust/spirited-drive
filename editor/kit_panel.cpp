@@ -89,7 +89,8 @@ void import_card(App *a)
 
 const ImU32 PLAN_BACKGROUND = IM_COL32(18, 20, 24, 255), PLAN_ROAD = IM_COL32(200, 204, 212, 255), PLAN_EDGE = IM_COL32(110, 116, 128, 255), PLAN_SCENERY = IM_COL32(90, 200, 90, 255), PLAN_EDITED = IM_COL32(230, 150, 50, 255),
             PLAN_PICKED = IM_COL32(80, 170, 255, 255), PLAN_CUT = IM_COL32(235, 80, 70, 255),
-            PLAN_REPEATED = IM_COL32(190, 110, 255, 255), PLAN_BUILT = IM_COL32(120, 220, 120, 160);
+            PLAN_REPEATED = IM_COL32(190, 110, 255, 255), PLAN_BUILT = IM_COL32(120, 220, 120, 160), PLAN_TUNNEL = IM_COL32(60, 110, 170, 255),
+            PLAN_LAMP = IM_COL32(255, 220, 90, 255);
 
 // the view that shows the whole stage, with a margin
 void plan_line(ImDrawList *list, const View &v, const ImVec2 &origin, const KitPlanPoint *points, int count, bool closed, ImU32 colour, float width)
@@ -423,7 +424,18 @@ void plan_view(App *a)
     }
     plan_line(list, v, origin, p->left, p->nodes, p->circuit != 0, PLAN_EDGE, 1);
     plan_line(list, v, origin, p->right, p->nodes, p->circuit != 0, PLAN_EDGE, 1);
+    for (int i = 0, from = -1; i <= p->nodes; ++i) {   // each tunnel as a wide band under the road's line
+        const bool in = i < p->nodes && (p->light[i] & KIT_PLAN_TUNNEL) != 0;
+        if (in && from < 0) from = i;
+        if (!in && from >= 0) plan_line(list, v, origin, p->centre + from, std::min(i - from + 1, p->nodes - from), false, PLAN_TUNNEL, 9), from = -1;
+    }
     plan_line(list, v, origin, p->centre, p->nodes, p->circuit != 0, PLAN_ROAD, 2);
+    for (int i = 0; i < p->nodes; ++i) {
+        if ((p->light[i] & KIT_PLAN_LAMP) == 0) continue;
+        double x, y;
+        view_to_screen(&v, p->centre[i].x, p->centre[i].z, &x, &y);
+        list->AddCircleFilled(ImVec2(origin.x + (float)x, origin.y + (float)y), half + 1, PLAN_LAMP);
+    }
     if (p->splices > 0) plan_line(list, v, origin, p->built, p->built_nodes, false, PLAN_BUILT, 1);
     for (int s = 0; s < p->splices; ++s) {   // a cut's nodes, or those a repeat copies
         const RoadSplice &c = p->splice[s];

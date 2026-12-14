@@ -24,6 +24,7 @@ cp -R "$kit" "$work/unit-kit"
 run() { "$editor" "$kit" --workspace "$work/ws" --user "$work/u" --cd "$data" --port-data "$port" --frames 6 ${2:-} --steps "$1" >"$work/log" 2>&1; }
 run "patience:5,ui-rect:kit_plan,kit-plan,ui-click:kit_plan_stage2,patience:5,kit-plan" || fail "the plan view: $(tail -5 "$work/log")"
 grep -q "^kit plan: stage 1 nodes [1-9][0-9]* " "$work/log" || fail "no plan of stage 1: $(grep -i plan "$work/log")"
+grep -q "^kit plan: stage 1 .* tunnel 2 lamps 0$" "$work/log" || fail "the plan does not show the kit's tunnel: $(grep -i plan "$work/log")"
 grep -q "^kit plan: stage 2 nodes [1-9][0-9]* " "$work/log" || fail "the radio did not show stage 2: $(grep -i plan "$work/log")"
 
 # opened again, the saved window layout settles after the first frame: the plan still fits
