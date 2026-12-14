@@ -61,6 +61,7 @@ int app_kit_into(App *a, const char *dir)
     a->kit_plan = NULL;
     if (a->kit_road != NULL) kit_road_history_free(a->kit_road);
     a->kit_from = a->kit_to = 0;
+    a->kit_scenery_stage = 0, a->kit_sel = -1, a->kit_place = 0, a->kit_kind = 0;
     app_keep_built_zip(a, a->kit_info.id);
     snprintf(a->status, sizeof a->status, "opened: a whole track; Drive builds it first");
     return 1;
@@ -132,6 +133,7 @@ static int stage_masks(App *a)
 static void plan_reread(App *a)
 {
     char why[APP_MSG] = "";
+    a->kit_scenery_stage = 0;
     if (a->kit_plan != NULL && a->kit_plan->nodes > 0) kit_plan_load(a->dir, a->kit_plan->stage, a->kit_plan, why, sizeof why);
 }
 
@@ -158,12 +160,96 @@ int app_kit_road_step(App *a, int redo)
 {
     char why[APP_MSG] = "";
     if (a->kit_road == NULL || !kit_road_step(a->kit_road, redo, why, sizeof why)) {
-        snprintf(a->status, sizeof a->status, "road: %s", why[0] != '\0' ? why : "nothing to take back");
+        snprintf(a->status, sizeof a->status, "%s", why[0] != '\0' ? why : "nothing to take back");
         return 0;
     }
     snprintf(a->status, sizeof a->status, redo ? "redone" : "undone");
     plan_reread(a);
     return 1;
+}
+
+static KitScenery *scenery(App *a)
+{
+    char why[APP_MSG] = "";
+    if (a->kit_plan == NULL || a->kit_plan->nodes == 0) return NULL;
+    if (a->kit_scenery == NULL && (a->kit_scenery = calloc(1, sizeof *a->kit_scenery)) == NULL) return NULL;
+    if (a->kit_scenery_stage != a->kit_plan->stage) {
+        a->kit_scenery_stage = a->kit_plan->stage;   /* also when it fails: not again at each frame */
+        if (!kit_scenery_open(a->dir, a->kit_plan->stage, a->kit_scenery, why, sizeof why)) snprintf(a->status, sizeof a->status, "objects: %s", why);
+    }
+    return a->kit_scenery->tri != NULL ? a->kit_scenery : NULL;
+}
+
+const KitScenery *app_kit_scenery(App *a) { return scenery(a); }
+
+void app_kit_scenery_select(App *a, int i, int centre)
+{
+    const KitScenery *s = scenery(a);
+    KitSceneryItem it;
+    a->kit_sel = -1;
+    if (s == NULL || !kit_scenery_item(s, i, &it)) return;
+    a->kit_sel = i;
+    if (centre) view_centre_on(&a->kit_view, it.x, it.z, 4.0), a->kit_view_moved = 1;
+}
+
+/* after an edit of the list in memory (ok, or `why` says what was refused): into the table, the plan read again, object `sel` picked */
+static int scenery_done(App *a, int ok, int sel, char *why)
+{
+    if (ok && a->kit_road == NULL && (a->kit_road = calloc(1, sizeof *a->kit_road)) == NULL) ok = 0;
+    if (ok) ok = kit_scenery_commit(a->kit_scenery, a->kit_road, why, APP_MSG);
+    if (!ok) {
+        a->kit_scenery_stage = 0;   /* what is in memory is read again from the table */
+        snprintf(a->status, sizeof a->status, "objects: %s", why);
+        return 0;
+    }
+    const int room = a->kit_scenery->room, count = a->kit_scenery->count;
+    plan_reread(a);
+    a->kit_sel = sel;
+    snprintf(a->status, sizeof a->status, "%d of %d objects; a changed road starts its records anew", count, room);
+    return 1;
+}
+
+int app_kit_scenery_add(App *a, double x, double z)
+{
+    KitScenery *s = scenery(a);
+    char why[APP_MSG] = "";
+    if (s == NULL) return 0;
+    const int at = kit_scenery_add(s, a->kit_kind, x, z, why, sizeof why);
+    return scenery_done(a, at >= 0, at, why);
+}
+
+int app_kit_scenery_move(App *a, int i, double x, double z)
+{
+    KitScenery *s = scenery(a);
+    char why[APP_MSG] = "";
+    if (s == NULL) return 0;
+    const int at = kit_scenery_move(s, i, x, z, why, sizeof why);
+    return scenery_done(a, at >= 0, at, why);
+}
+
+int app_kit_scenery_copy(App *a, int i)
+{
+    KitScenery *s = scenery(a);
+    char why[APP_MSG] = "";
+    if (s == NULL) return 0;
+    const int at = kit_scenery_copy(s, i, why, sizeof why);
+    return scenery_done(a, at >= 0, at, why);
+}
+
+int app_kit_scenery_remove(App *a, int i)
+{
+    KitScenery *s = scenery(a);
+    char why[APP_MSG] = "";
+    if (s == NULL) return 0;
+    return scenery_done(a, kit_scenery_remove(s, i), -1, why);
+}
+
+int app_kit_scenery_set(App *a, int i, int descriptor, int orientation, double height_m)
+{
+    KitScenery *s = scenery(a);
+    char why[APP_MSG] = "";
+    if (s == NULL) return 0;
+    return scenery_done(a, kit_scenery_set(s, i, descriptor, orientation, height_m, why, sizeof why), i, why);
 }
 
 int app_kit_build(App *a)
@@ -187,6 +273,7 @@ int app_kit_plan_show(App *a, int stage)
     char why[APP_MSG] = "";
     if (a->kit_plan == NULL && (a->kit_plan = calloc(1, sizeof *a->kit_plan)) == NULL) return 0;
     const int ok = kit_plan_load(a->dir, stage, a->kit_plan, why, sizeof why);
+    a->kit_scenery_stage = 0, a->kit_sel = -1;
     a->kit_view.scale = 0;   /* the window fits it when it draws */
     a->kit_view_moved = 0;
     if (!ok) snprintf(a->status, sizeof a->status, "plan: %s", why);

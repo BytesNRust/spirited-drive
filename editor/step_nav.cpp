@@ -83,7 +83,8 @@ void steps_of(const App *a, Steps *out)
     } else if (a->kind == APP_KIND_KIT) {
         out->kind = "kit";
         out->add("Card", 1, 0, { PANEL_KIT });
-        out->add_off("Layout", "A whole copy keeps the original's road and scenery: edit its tables in the stage folders.");
+        out->add_off("Layout", "A whole copy keeps the original's road line: its walls and shoulders are edited on the Card step, its objects on the Scenery step.");
+        out->add("Scenery", 1, 1, { PANEL_KIT, PANEL_SCENERY });
         out->add("Look", 2, 0, { PANEL_KIT_ART, PANEL_TRACK_MASKS });
         out->add("Light", 1, 0, { PANEL_LIGHT });
     } else if (a->kind == APP_KIND_LIGHT && a->original_dir[0] != '\0') {

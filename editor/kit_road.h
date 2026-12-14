@@ -42,6 +42,8 @@ int kit_road_set(const char *kit, int stage, KitRoadField field, int first, int 
 int kit_road_can(const KitRoadHistory *history, int redo);
 /* Takes the last edit back (redo: makes it again). 0 with `why` when there is none, or the table was changed outside since. */
 int kit_road_step(KitRoadHistory *history, int redo, char *why, size_t cap);
+/* A step made by another editor of the kit's tables (kit_scenery.h): the history takes its path and texts. */
+void kit_road_remember(KitRoadHistory *history, KitRoadStep step);
 void kit_road_history_free(KitRoadHistory *history);
 
 #ifdef __cplusplus

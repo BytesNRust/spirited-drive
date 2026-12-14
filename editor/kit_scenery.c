@@ -117,6 +117,23 @@ int kit_scenery_move(KitScenery *s, int i, double x, double z, char *why, size_t
     return insert(s, r);
 }
 
+int kit_scenery_set(KitScenery *s, int i, int descriptor, int orientation, double height_m, char *why, size_t cap)
+{
+    if (i < 0 || i >= s->count) return 0;
+    if (descriptor < 0 || (uint32_t)descriptor >= s->view.descriptor_count) {
+        snprintf(why, cap, "the road has no descriptor %d (it has %u)", descriptor, (unsigned)s->view.descriptor_count);
+        return 0;
+    }
+    if (!(height_m >= -TRACK_SCENERY_HEIGHT_MAX_M && height_m <= TRACK_SCENERY_HEIGHT_MAX_M)) {
+        snprintf(why, cap, "the height goes to %d m above or below the road", TRACK_SCENERY_HEIGHT_MAX_M);
+        return 0;
+    }
+    uint8_t *r = s->record[i];
+    r[AT_DESCRIPTOR] = (uint8_t)descriptor, r[AT_ORIENTATION] = (uint8_t)orientation;
+    put16(r + AT_Y, (int)lround(height_m * OFFSET_PER_M));
+    return 1;
+}
+
 int kit_scenery_copy(KitScenery *s, int i, char *why, size_t cap)
 {
     if (i < 0 || i >= s->count || !has_room(s, why, cap)) return -1;
@@ -169,5 +186,25 @@ int kit_scenery_save(KitScenery *s, char *why, size_t cap)
     if (!ok) snprintf(why, cap, "%s", err.message[0] != '\0' ? err.message : "cannot write the objects' table");
     fileset_free(&tables);
     free(tri);
+    return ok;
+}
+
+int kit_scenery_commit(KitScenery *s, KitRoadHistory *history, char *why, size_t cap)
+{
+    ExchangeError err = { { 0 } };
+    KitRoadStep step = { 0 };
+    step.before = fsio_read_file(s->path, &step.before_size, &err);
+    int ok = step.before != NULL && kit_scenery_save(s, why, cap);
+    if (step.before == NULL) snprintf(why, cap, "%s", err.message);
+    if (ok) {
+        step.after = fsio_read_file(s->path, &step.after_size, &err);
+        step.path = strdup(s->path);
+        if (step.after == NULL || step.path == NULL) snprintf(why, cap, "saved, with no undo: %s", err.message), ok = 0;
+    }
+    if (ok && (step.after_size != step.before_size || memcmp(step.after, step.before, step.after_size) != 0)) {
+        kit_road_remember(history, step);
+        return 1;
+    }
+    free(step.path), free(step.before), free(step.after);
     return ok;
 }

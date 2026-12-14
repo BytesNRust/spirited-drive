@@ -354,9 +354,9 @@ int mode_panels(const App *a, const char *out[], int cap)
         return cap < 3 ? cap : 3;
     }
     if (a->kind == APP_KIND_KIT) {
-        const char *const kit[] = { PANEL_KIT, PANEL_KIT_ART, PANEL_TRACK_MASKS, PANEL_LIGHT, PANEL_PROBLEMS, PANEL_LOG };
-        for (int i = 0; i < 6 && i < cap; ++i) out[i] = kit[i];
-        return cap < 6 ? cap : 6;
+        const char *const kit[] = { PANEL_KIT, PANEL_SCENERY, PANEL_KIT_ART, PANEL_TRACK_MASKS, PANEL_LIGHT, PANEL_PROBLEMS, PANEL_LOG };
+        for (int i = 0; i < 7 && i < cap; ++i) out[i] = kit[i];
+        return cap < 7 ? cap : 7;
     }
     if (a->kind != APP_KIND_CAR) return 0;
     const char *const all[] = { PANEL_CAR, PANEL_MODEL, PANEL_RACE, PANEL_PREVIEW, PANEL_MASKS, PANEL_CHANGES, PANEL_PROBLEMS, PANEL_LOG };
@@ -752,6 +752,7 @@ void ui_frame(SDL_Renderer *ren, App *a)
             if (reset || dock_is_empty(dock)) kit_layout(dock);
         }
         if (panel_open(PANEL_KIT)) kit_panel(a);
+        if (a->kind == APP_KIND_KIT && panel_open(PANEL_SCENERY)) kit_scenery_panel(a);
         if (a->kind == APP_KIND_KIT) {   // an import's files are sealed: no pictures, masks or light to show
             if (panel_open(PANEL_KIT_ART)) kit_art_panel(a, kit_art_texture(ren, a));
             app_track_masks_load(a);   // the masks of the stage on show: scanned and made from the PSDs once, and again when a PSD is saved
