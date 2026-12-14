@@ -266,8 +266,7 @@ static int wheel_now(const ControlsMenuOps *o)
 static void toggle_invert(Run *r, const ControlsMenuState *st, const ControlsMenuOps *o)
 {
     PortControls *const c = st->plus->port;
-    c->ffb_invert = !control_map_ffb_inverted(c, wheel_now(o));
-    c->custom = 1;
+    c->ffb_invert = !control_map_ffb_inverted(c, wheel_now(o));   /* not `custom`: a wheel with no bindings keeps its pedals */
     r->redraw = 1;
 }
 /* the pages with bars have them as a row after Defaults, the test area */
