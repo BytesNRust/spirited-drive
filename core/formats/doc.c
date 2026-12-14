@@ -225,6 +225,32 @@ DocResult doc_set_bytes(DocNode *leaf, const uint8_t *bytes, size_t size)
     return DOC_OK;
 }
 
+DocResult doc_append(DocNode *node, const uint8_t *bytes, size_t size)
+{
+    if (!node->container || node->layout.has_size_word) return DOC_ERR_INDEX;
+    const size_t end = node->layout.table_at + (size_t)node->count * node->layout.stride, grow = node->layout.stride;
+    uint8_t *head = malloc(node->head_size + grow);
+    int32_t *entry = malloc(((size_t)node->count + 1) * sizeof *entry);
+    DocNode **blocks = malloc(((size_t)node->block_count + 1) * sizeof *blocks);
+    DocNode *leaf = calloc(1, sizeof *leaf);
+    if (head == NULL || entry == NULL || blocks == NULL || leaf == NULL || doc_set_bytes(leaf, bytes, size) != DOC_OK) {
+        free(head), free(entry), free(blocks), doc_free(leaf);
+        return DOC_ERR_MEMORY;
+    }
+    memcpy(head, node->head, end);
+    memset(head + end, 0, grow);
+    memcpy(head + end + grow, node->head + end, node->head_size - end);
+    memcpy(entry, node->entry_block, node->count * sizeof *entry);
+    memcpy(blocks, node->blocks, node->block_count * sizeof *blocks);
+    entry[node->count] = (int32_t)node->block_count;
+    blocks[node->block_count] = leaf;
+    free(node->head), free(node->entry_block), free(node->blocks);
+    node->head = head, node->head_size += grow, node->entry_block = entry, node->blocks = blocks;
+    ++node->count, ++node->block_count;
+    put_u32(node->head + node->layout.count_at, node->count);
+    return DOC_OK;
+}
+
 size_t doc_size(const DocNode *node)
 {
     if (!node->container) return node->bytes_size;

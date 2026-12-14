@@ -61,6 +61,9 @@ DocResult doc_entry(const DocNode *node, uint32_t index, DocNode **child);
 /* A leaf's bytes (extent included). */
 const uint8_t *doc_bytes(const DocNode *leaf, size_t *size);
 
+/* A new entry holding `bytes`, after the last one of a "wwww" container. DOC_ERR_INDEX for anything else. */
+DocResult doc_append(DocNode *node, const uint8_t *bytes, size_t size);
+
 /* A container's head, mutable in place for fields outside the table (a "wwww" count
  * is not one of them). */
 uint8_t *doc_head(DocNode *node, size_t *size);
