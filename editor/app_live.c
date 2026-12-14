@@ -55,12 +55,47 @@ void app_live_stop(App *a)
     live_view_stop(&a->live);
     a->live_frames = a->live_asked = a->live_picked = 0;
     a->live_picture = 0;
+    a->live_free = 0;
 }
+
+#define HEADING_RADIANS (6.28318530717958647692 / 16384.0)   /* the generator's headings are 0x4000 a turn */
 
 void app_live_pick(App *a, int x, int y)
 {
     if (a->live.state == LIVE_VIEW_RUNNING && live_client_pick(&a->live.client, x, y)) ++a->live_asked;
 }
+
+static int live_node_of(const App *a) { return a->road_made && a->node >= 0 ? a->node : 0; }
+
+/* the orbit starts behind the selected node, looking down the road */
+static int free_camera(App *a)
+{
+    if (a->live.state != LIVE_VIEW_RUNNING || !a->road_made || a->node_count == 0) return 0;
+    if (!a->live_free) {
+        live_orbit_start(&a->live_orbit, a->nodes[live_node_of(a)].heading * HEADING_RADIANS);
+        a->live_free = 1;
+        a->live_node = -1;   /* the next follow sends the chase again */
+        memset(a->live_cam, 0, sizeof a->live_cam);
+    }
+    return 1;
+}
+
+void app_live_turn(App *a, double dx, double dy)
+{
+    if (free_camera(a)) live_orbit_turn(&a->live_orbit, dx, dy);
+}
+
+void app_live_pan(App *a, double dx, double dy)
+{
+    if (free_camera(a)) live_orbit_pan(&a->live_orbit, dx, dy);
+}
+
+void app_live_zoom(App *a, double notches)
+{
+    if (free_camera(a)) live_orbit_zoom(&a->live_orbit, notches);
+}
+
+void app_live_follow(App *a) { a->live_free = 0; }
 
 int app_live_poll(App *a, double now)
 {
@@ -84,8 +119,18 @@ int app_live_poll(App *a, double now)
             a->live_picked = a->live.client.picks;
             if (a->live.client.pick_kind != VIEW_PICK_ID_NONE) app_select_node(a, a->live.client.pick_node);
         }
-        const int node = a->road_made && a->node >= 0 ? a->node : 0;
-        if (node != a->live_node && live_client_chase(&a->live.client, node, 0)) a->live_node = node;
+        const int node = live_node_of(a);
+        if (!a->live_free) {
+            if (node != a->live_node && live_client_chase(&a->live.client, node, 0)) a->live_node = node;
+        } else if (a->road_made && node < a->node_count) {
+            if (node != a->live_node) a->live_orbit.shift_x = a->live_orbit.shift_z = 0;   /* another point selected: it is what the camera looks at */
+            int32_t cam[5];
+            live_orbit_camera(&a->live_orbit, a->nodes[node].position, cam);
+            if ((node != a->live_node || memcmp(cam, a->live_cam, sizeof cam) != 0) && live_client_cam(&a->live.client, cam[0], cam[1], cam[2], cam[3], cam[4])) {
+                a->live_node = node;
+                memcpy(a->live_cam, cam, sizeof cam);
+            }
+        }
     }
     const int fresh = a->live.client.frames != frames || a->live.client.frames != a->live_frames;
     a->live_frames = a->live.client.frames;

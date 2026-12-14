@@ -718,7 +718,7 @@ static int at_once(App *a, const char *name, const double *arg)
     if (strcmp(name, "live-wait") == 0) return 2;   /* by_frames: until the Live view shows the track as it is */
     if (strcmp(name, "live-print") == 0) {   /* "live: <off|installing|running|failed> picture= sent= settled= node= time= [why]" */
         static const char *const STATES[] = { "off", "installing", "running", "failed" };
-        return fprintf(stdout, "live: %s picture=%d sent=%u settled=%u picks=%u node=%d time=%d %s\n", STATES[a->live.state], a->live_picture, a->live.sent, a->live.settled, a->live.client.picks, a->live_node, a->live.sent_time, a->live.why), 1;
+        return fprintf(stdout, "live: %s picture=%d sent=%u settled=%u cam=%s picks=%u kind=%d node=%d time=%d %s frames=%u\n", STATES[a->live.state], a->live_picture, a->live.sent, a->live.settled, a->live_free ? "free" : "follow", a->live.client.picks, a->live.client.pick_kind, a->live_node, a->live.sent_time, a->live.why, a->live.client.frames), 1;
     }
     if (strncmp(name, "drive-wait:", 10) == 0) return 2;   /* by_frames: N frames at most for the Test drive's run to end */
     if (strncmp(name, "drive-ready:", 12) == 0) return 2;   /* by_frames: N frames at most for the test drive's game to be up with the last edit */
