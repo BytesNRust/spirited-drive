@@ -49,7 +49,7 @@ int manager_window_open(const char *title, char *why, size_t why_cap)
     ImGui::CreateContext();
     ImGui::GetIO().IniFilename = nullptr;
     ImGui::GetIO().ConfigFlags |= ImGuiConfigFlags_NavEnableKeyboard;
-    ui_theme_apply();
+    ui_theme_apply_brand();
     if (!ImGui_ImplSDL3_InitForSDLRenderer(g_win, g_ren) || !ImGui_ImplSDLRenderer3_Init(g_ren)) {
         snprintf(why, why_cap, "ImGui: a backend did not start");
         return 0;
