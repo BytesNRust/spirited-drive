@@ -48,5 +48,10 @@ run "patience:5,ui-at:kit_road_from,0.2,ui-text:42,key:Return,ui-click:kit_road_
     fail "editing a segment: $(tail -5 "$work/log")"
 grep -q '^kit road: from 42 to 45 .*speed 99 .*changed 19$' "$work/log" || fail "the typed speed did not reach the segments: $(grep -i 'kit road' "$work/log")"
 
+# a strip's picture, typed by the name its folder has
+run "patience:5,ui-at:kit_road_from,0.2,ui-text:60,key:Return,ui-click:kit_road_to,ui-text:63,key:Return,ui-click:kit_road_textures,patience:5,ui-click:kit_road_texture_right2,ui-text:2b,key:Return,patience:5,kit-road" ||
+    fail "setting a strip's picture: $(tail -5 "$work/log")"
+grep -q '^kit road: from 60 to 63 .*textures [0-9]*[ABC] 2B ' "$work/log" || fail "the typed picture did not reach the strip: $(grep -i 'kit road' "$work/log")"
+
 [ "$failures" -eq 0 ] || exit 1
 echo "ok"

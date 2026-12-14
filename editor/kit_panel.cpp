@@ -109,7 +109,7 @@ void stretch_value(App *a, const KitPlan &p, KitRoadField f, float width)
     if (editing == ImGui::GetID("##v")) now = typed;
     ImGui::SetNextItemWidth(width);
     ImGui::InputFloat("##v", &now, 0, 0, distance ? "%.3f" : "%.0f");
-    static const char *const PROBE[KIT_ROAD_FIELDS] = { "kit_road_left_wall", "kit_road_right_wall", "kit_road_left_shoulder", "kit_road_right_shoulder",
+    static const char *const PROBE[KIT_ROAD_TEXTURE] = { "kit_road_left_wall", "kit_road_right_wall", "kit_road_left_shoulder", "kit_road_right_shoulder",
                                                         "kit_road_left_lanes", "kit_road_right_lanes", "kit_road_left_kind", "kit_road_right_kind",
                                                         "kit_road_left_ground", "kit_road_right_ground", "kit_road_property",
                                                         "kit_road_left_fence", "kit_road_right_fence", "kit_road_low_fence", "kit_road_fence_picture",
@@ -122,10 +122,53 @@ void stretch_value(App *a, const KitPlan &p, KitRoadField f, float width)
     ImGui::PopID();
 }
 
+// the picture of one strip of the picked stretch, by its name ("37B"), the first segment's shown until one is typed
+void texture_value(App *a, const KitPlan &p, int strip, float width)
+{
+    static char typed[8];
+    static ImGuiID editing;
+    const KitRoadField f = (KitRoadField)(KIT_ROAD_TEXTURE + strip);
+    ImGui::PushID(f);
+    char now[8], label[16], probe[32];
+    kit_road_texture_name(p.field[f][a->kit_from], now, sizeof now);
+    if (editing == ImGui::GetID("##v")) std::memcpy(now, typed, sizeof now);
+    std::snprintf(label, sizeof label, "%s %d", strip < 5 ? "Right" : "Left", strip % 5 + 1);
+    std::snprintf(probe, sizeof probe, "kit_road_texture_%s%d", strip < 5 ? "right" : "left", strip % 5 + 1);
+    ImGui::SetNextItemWidth(width);
+    ImGui::InputText("##v", now, sizeof now, ImGuiInputTextFlags_AutoSelectAll);
+    ui_probe(probe);
+    if (ImGui::IsItemActive()) editing = ImGui::GetID("##v"), std::memcpy(typed, now, sizeof typed);
+    if (ImGui::IsItemDeactivatedAfterEdit()) {
+        const int value = kit_road_texture_value(now);
+        if (value >= 0) app_kit_road_set(a, f, value);
+        else std::snprintf(a->status, sizeof a->status, "road: \"%s\" names no picture: a group 0 to 47 and a letter A, B or C", now);
+    }
+    if (ImGui::IsItemDeactivated()) editing = 0;
+    ImGui::SameLine();
+    ImGui::TextUnformatted(label);
+    ImGui::PopID();
+}
+
+// the pictures of the terrain strips: shut at first, the plan keeps the room
+void texture_rows(App *a, const KitPlan &p, float width)
+{
+    const bool open = ImGui::CollapsingHeader("Textures of the picked stretch");
+    ui_probe("kit_road_textures");
+    if (!open) return;
+    ImGui::TextUnformatted("Strips from the road's centre outward.");
+    ImGui::SameLine();
+    help_marker("A picture's name is its group and letter: 37B is picture B of group c37 in the Pictures window. Pictures belong to segments of 4 nodes: a pick changes "
+                "every segment it touches.");
+    for (int s = 0; s < KIT_ROAD_STRIPS; ++s) {
+        if (s % 5 != 0) ImGui::SameLine();
+        texture_value(a, p, s, width);
+    }
+}
+
 // the picked stretch of the road: its node numbers, and what is typed for all of it
 void stretch_rows(App *a, const KitPlan &p)
 {
-    static const char *const LABEL[KIT_ROAD_FIELDS] = { "Left wall (m)", "Right wall (m)", "Left shoulder (m)", "Right shoulder (m)", "Left lanes", "Right lanes",
+    static const char *const LABEL[KIT_ROAD_TEXTURE] = { "Left wall (m)", "Right wall (m)", "Left shoulder (m)", "Right shoulder (m)", "Left lanes", "Right lanes",
                                                         "Left wall kind", "Right wall kind", "Left ground", "Right ground", "Road property",
                                                         "Left fence", "Right fence", "Low fence", "Fence picture", "Speed limit (m/s)", "Chase speed (m/s)", "Speed cap (m/s)" };
     const float width = ImGui::GetFontSize() * 5;
@@ -145,12 +188,13 @@ void stretch_rows(App *a, const KitPlan &p)
                 "32 pictures. Speeds are the computer drivers'.");
     a->kit_from = std::min(std::max(a->kit_from, 0), p.nodes - 1);
     a->kit_to = std::min(std::max(a->kit_to, a->kit_from), p.nodes - 1);
-    for (int f = 0; f < KIT_ROAD_FIELDS; ++f) {
+    for (int f = 0; f < KIT_ROAD_TEXTURE; ++f) {
         if (f % 4 != 0) ImGui::SameLine();
         stretch_value(a, p, (KitRoadField)f, width);
         ImGui::SameLine();
         ImGui::TextUnformatted(LABEL[f]);
     }
+    texture_rows(a, p, width);
 }
 
 // a click in the plan picks the nearest node within reach; with Shift the pick grows to it

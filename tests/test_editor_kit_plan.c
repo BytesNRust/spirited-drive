@@ -209,6 +209,48 @@ static void a_segment_field_changes_its_segments_alone(const char *kit)
     kit_plan_free(&plan);
 }
 
+/* a segment's 10 strips have a picture each, named as the kit's picture folders do: its group and its letter */
+static void a_strips_picture_is_set_by_name(const char *kit)
+{
+    static KitPlan plan;
+    static KitRoadHistory history;
+    char why[200] = "", name[8];
+    kit_road_texture_name(0, name, sizeof name);
+    CHECK(strcmp(name, "0A") == 0);
+    kit_road_texture_name(112, name, sizeof name);
+    CHECK(strcmp(name, "37B") == 0);
+    CHECK_EQ_INT(kit_road_texture_value("37B"), 112);
+    CHECK_EQ_INT(kit_road_texture_value("47c"), 143);
+    CHECK_EQ_INT(kit_road_texture_value("48A"), -1);
+    CHECK_EQ_INT(kit_road_texture_value("3D"), -1);
+    CHECK_EQ_INT(kit_road_texture_value("12"), -1);
+    CHECK_EQ_INT(kit_road_texture_value("B"), -1);
+    CHECK_EQ_INT(kit_road_texture_value("1Ax"), -1);
+    CHECK_EQ_INT(kit_road_texture_value(""), -1);
+    for (int strip = 0; strip < KIT_ROAD_STRIPS; ++strip) {
+        const KitRoadField field = (KitRoadField)(KIT_ROAD_TEXTURE + strip);
+        size_t size = 0, n = 0;
+        uint8_t *before = road(kit, &size);
+        Tri tri;
+        CHECK_EQ_INT(tri_open(&tri, before, size), TRI_OK);
+        const size_t at = tri.terrain_offset + 10 * TRI_SEGMENT_SIZE + 0x0e + (size_t)strip;
+        const int value = before[at] == 4 ? 5 : 4;
+        CHECK_EQ_INT(kit_road_set(kit, 1, field, 40, 43, value, &history, why, sizeof why), 1);
+        uint8_t *now = road(kit, &n);
+        int bad = 0;
+        for (size_t i = 0; i < size && i < n; ++i) bad += now[i] != (i == at ? (uint8_t)value : before[i]);
+        CHECK_EQ_INT(bad, 0);
+        CHECK_EQ_INT(kit_plan_load(kit, 1, &plan, why, sizeof why), 1);
+        CHECK_EQ_INT(plan.field[field][40], value);
+        CHECK(plan.changed[40] && !plan.changed[44]);
+        CHECK_EQ_INT(kit_road_step(&history, 0, why, sizeof why), 1);
+        CHECK_EQ_INT(kit_road_set(kit, 1, field, 40, 43, 144, &history, why, sizeof why), 0);
+        free(before), free(now);
+    }
+    kit_road_history_free(&history);
+    kit_plan_free(&plan);
+}
+
 /* the plan, the picked stretch and the steps to take back belong to the project that is open: opening one again starts with none */
 static void opening_a_project_starts_over(const char *kit)
 {
@@ -258,5 +300,6 @@ int main(int argc, char **argv)
     a_long_stage_fits_the_window();
     a_packed_field_changes_its_half_alone(argv[1]);
     a_segment_field_changes_its_segments_alone(argv[1]);
+    a_strips_picture_is_set_by_name(argv[1]);
     return TEST_REPORT();
 }
