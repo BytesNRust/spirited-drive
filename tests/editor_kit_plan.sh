@@ -38,5 +38,10 @@ grep '^kit road:' "$work/log" | sed -n 1p | grep -q 'changed 0$' || fail "an unt
 grep '^kit road:' "$work/log" | sed -n 2p | grep -q 'left-wall 9.500 .*changed 11$' || fail "the typed wall did not reach the stretch: $(grep 'kit road' "$work/log")"
 grep '^kit road:' "$work/log" | sed -n 3p | grep -q 'changed 0$' || fail "Undo did not take it back: $(grep 'kit road' "$work/log")"
 
+# the lanes of the stretch typed
+run "patience:5,ui-at:kit_road_from,0.2,ui-text:10,key:Return,ui-click:kit_road_to,ui-text:20,key:Return,ui-click:kit_road_left_lanes,ui-text:3,key:Return,patience:5,kit-road" ||
+    fail "editing the lanes: $(tail -5 "$work/log")"
+grep -q '^kit road: from 10 to 20 .* lanes 3 ' "$work/log" || fail "the typed lanes did not reach the stretch: $(grep 'kit road' "$work/log")"
+
 [ "$failures" -eq 0 ] || exit 1
 echo "ok"

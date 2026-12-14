@@ -33,10 +33,7 @@ static int read_tri(const Tri *tri, KitPlan *out)
         if (i % TRI_NODES_PER_SEGMENT == 0 && tri_segment(tri, i / TRI_NODES_PER_SEGMENT, &segment) != TRI_OK) return 0;
         const TriRow *row = &segment.rows[i % TRI_NODES_PER_SEGMENT];
         out->centre[i] = point(node.position.x, node.position.z);
-        out->field[KIT_ROAD_LEFT_WALL][i] = node.left_barrier;
-        out->field[KIT_ROAD_RIGHT_WALL][i] = node.right_barrier;
-        out->field[KIT_ROAD_LEFT_SHOULDER][i] = node.left_verge;
-        out->field[KIT_ROAD_RIGHT_SHOULDER][i] = node.right_verge;
+        for (int f = 0; f < KIT_ROAD_FIELDS; ++f) out->field[f][i] = (uint8_t)kit_road_value(tri->data + TRI_NODES_OFFSET + i * TRI_NODE_SIZE, (KitRoadField)f);
         out->right[i] = outer(&node, &row->middle, row->right);
         out->left[i] = outer(&node, &row->middle, row->left);
     }
@@ -52,7 +49,7 @@ static int read_tri(const Tri *tri, KitPlan *out)
     return 1;
 }
 
-/* marks the nodes whose walls or shoulders are not the base's: none when the kit has no base to read */
+/* marks the nodes where a field is not the base's: none when the kit has no base to read */
 static void mark_changed(const char *kit, KitPlan *out)
 {
     char rel[64], path[PATH_MAX];
@@ -63,12 +60,9 @@ static void mark_changed(const char *kit, KitPlan *out)
     snprintf(rel, sizeof rel, "base/%d/road.tri", out->stage);
     uint8_t *data = fsio_find_ci(kit, rel, path, sizeof path) ? fsio_read_file(path, &size, &err) : NULL;
     if (data != NULL && tri_open(&base, data, size) == TRI_OK)
-        for (int i = 0; i < out->nodes && (uint32_t)i < base.node_count; ++i) {
-            TriNode n;
-            if (tri_node(&base, (uint32_t)i, &n) != TRI_OK) break;
-            out->changed[i] = out->field[KIT_ROAD_LEFT_WALL][i] != n.left_barrier || out->field[KIT_ROAD_RIGHT_WALL][i] != n.right_barrier ||
-                              out->field[KIT_ROAD_LEFT_SHOULDER][i] != n.left_verge || out->field[KIT_ROAD_RIGHT_SHOULDER][i] != n.right_verge;
-        }
+        for (int i = 0; i < out->nodes && (uint32_t)i < base.node_count; ++i)
+            for (int f = 0; f < KIT_ROAD_FIELDS; ++f)
+                out->changed[i] |= out->field[f][i] != kit_road_value(data + TRI_NODES_OFFSET + i * TRI_NODE_SIZE, (KitRoadField)f);
     free(data);
 }
 

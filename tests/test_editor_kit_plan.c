@@ -131,6 +131,42 @@ static void a_stretch_of_the_road_is_edited(const char *kit)
     free(before), free(edited), free(undone), free(redone);
 }
 
+/* lanes, kind of wall and ground beside the road share their bytes, a half for each side: the other half stays */
+static void a_packed_field_changes_its_half_alone(const char *kit)
+{
+    static const struct { KitRoadField field; int at, shift, bits; } PACKED[] = {
+        { KIT_ROAD_LEFT_LANES, 4, 4, 4 }, { KIT_ROAD_RIGHT_LANES, 4, 0, 4 }, { KIT_ROAD_LEFT_WALL_KIND, 5, 4, 4 }, { KIT_ROAD_RIGHT_WALL_KIND, 5, 0, 4 },
+        { KIT_ROAD_LEFT_GROUND, 6, 4, 4 }, { KIT_ROAD_RIGHT_GROUND, 6, 0, 4 }, { KIT_ROAD_PROPERTY, 7, 0, 8 },
+    };
+    static KitPlan plan;
+    static KitRoadHistory history;
+    char why[200] = "";
+    for (size_t f = 0; f < sizeof PACKED / sizeof PACKED[0]; ++f) {
+        const int at = PACKED[f].at, shift = PACKED[f].shift, top = (1 << PACKED[f].bits) - 1;
+        size_t size = 0, n = 0;
+        uint8_t *before = road(kit, &size);
+        CHECK_EQ_INT(kit_plan_load(kit, 1, &plan, why, sizeof why), 1);
+        const int first = before[TRI_NODES_OFFSET + 30 * TRI_NODE_SIZE + at] >> shift & top, value = first ^ 1;
+        CHECK_EQ_INT(plan.field[PACKED[f].field][30], first);
+        CHECK_EQ_INT(kit_road_set(kit, 1, PACKED[f].field, 30, 32, value, &history, why, sizeof why), 1);
+        uint8_t *now = road(kit, &n);
+        int bad = 0;
+        for (size_t i = 0; i < size && i < n; ++i) {
+            const long rel = (long)i - TRI_NODES_OFFSET;
+            const int inside = rel >= 0 && rel % TRI_NODE_SIZE == at && rel / TRI_NODE_SIZE >= 30 && rel / TRI_NODE_SIZE <= 32;
+            bad += now[i] != (inside ? (uint8_t)((before[i] & ~(top << shift)) | value << shift) : before[i]);
+        }
+        CHECK_EQ_INT(bad, 0);
+        CHECK_EQ_INT(kit_plan_load(kit, 1, &plan, why, sizeof why), 1);
+        CHECK(plan.changed[30] && !plan.changed[33]);
+        CHECK_EQ_INT(kit_road_step(&history, 0, why, sizeof why), 1);
+        CHECK_EQ_INT(kit_road_set(kit, 1, PACKED[f].field, 30, 32, top + 1, &history, why, sizeof why), 0);
+        free(before), free(now);
+    }
+    kit_road_history_free(&history);
+    kit_plan_free(&plan);
+}
+
 /* the plan, the picked stretch and the steps to take back belong to the project that is open: opening one again starts with none */
 static void opening_a_project_starts_over(const char *kit)
 {
@@ -178,5 +214,6 @@ int main(int argc, char **argv)
     a_stretch_of_the_road_is_edited(argv[1]);
     opening_a_project_starts_over(argv[1]);
     a_long_stage_fits_the_window();
+    a_packed_field_changes_its_half_alone(argv[1]);
     return TEST_REPORT();
 }
