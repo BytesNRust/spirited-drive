@@ -62,10 +62,12 @@ void bands_apply(int configured)
     bands_set_threads(bands_resolve(configured));
 }
 
-int bands_setup_text(char *out, size_t cap, int scale, int threads, int cpus)
+int bands_setup_text(char *out, size_t cap, int scale, int setting, int threads, int cpus)
 {
-    if (threads > 0) return snprintf(out, cap, "render: scale %dx, threads %d (%d logical cpus)", scale, threads, cpus);
-    return snprintf(out, cap, "render: scale %dx, threads off (%d logical cpus)", scale, cpus);
+    char wanted[12] = "auto", running[12] = "off";
+    if (setting >= 0) snprintf(wanted, sizeof wanted, "%d", setting);
+    if (threads > 0) snprintf(running, sizeof running, "%d", threads);
+    return snprintf(out, cap, "render: scale %dx, threads %s (setting %s, %d logical cpus)", scale, running, wanted, cpus);
 }
 
 typedef struct {
