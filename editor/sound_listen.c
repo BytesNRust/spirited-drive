@@ -48,7 +48,8 @@ void sound_listen_start(App *a, const char *word)
         return;
     }
     snprintf(wav, sizeof wav, "%s/%s.wav", folder, name);
-    char *argv[] = { a->game, "--data", a->export_src.cd, "--user", folder, "--engine-sound", name, "--wav", wav, NULL };
+    char *argv[] = { a->game, "--data", a->export_src.cd, "--user", folder, "--engine-sound", name, "--wav", wav, NULL, NULL, NULL };
+    if (app_engine_has(a, 0)) argv[9] = "--engine-own", argv[10] = a->car.root;
     proc_free(&run);
     if (!proc_start(&run, argv, environ, NULL, why, sizeof why)) snprintf(a->status, sizeof a->status, "listen: %s", why);
     else snprintf(a->status, sizeof a->status, "making the %s engine's sound...", name);
