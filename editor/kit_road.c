@@ -19,9 +19,25 @@ static const struct { int table, at, shift, bits; } FIELD[KIT_ROAD_FIELDS] = {
     { NODES, 2, 0, 8 }, { NODES, 3, 0, 8 }, { NODES, 0, 0, 8 }, { NODES, 1, 0, 8 }, { NODES, 4, 4, 4 }, { NODES, 4, 0, 4 }, { NODES, 5, 4, 4 }, { NODES, 5, 0, 4 },
     { NODES, 6, 4, 4 }, { NODES, 6, 0, 4 }, { NODES, 7, 0, 8 }, { SEGMENTS, 0x0d, 7, 1 }, { SEGMENTS, 0x0d, 6, 1 }, { SEGMENTS, 0x0d, 5, 1 }, { SEGMENTS, 0x0d, 0, 5 },
     { SPEEDS, 0, 0, 8 }, { SPEEDS, 1, 0, 8 }, { SPEEDS, 2, 0, 8 },
+    { SEGMENTS, 0x0e, 0, 8 }, { SEGMENTS, 0x0f, 0, 8 }, { SEGMENTS, 0x10, 0, 8 }, { SEGMENTS, 0x11, 0, 8 }, { SEGMENTS, 0x12, 0, 8 },
+    { SEGMENTS, 0x13, 0, 8 }, { SEGMENTS, 0x14, 0, 8 }, { SEGMENTS, 0x15, 0, 8 }, { SEGMENTS, 0x16, 0, 8 }, { SEGMENTS, 0x17, 0, 8 },
 };
 
-int kit_road_max(KitRoadField field) { return (1 << FIELD[field].bits) - 1; }
+enum { LETTERS = 3, GROUPS = 48 };                                  /* game/race/track_art.h: a slot is 3 x group + letter */
+
+static int mask(KitRoadField field) { return (1 << FIELD[field].bits) - 1; }
+
+int kit_road_max(KitRoadField field) { return field >= KIT_ROAD_TEXTURE ? GROUPS * LETTERS - 1 : mask(field); }
+
+void kit_road_texture_name(int value, char *out, size_t cap) { snprintf(out, cap, "%d%c", value / LETTERS, 'A' + value % LETTERS); }
+
+int kit_road_texture_value(const char *name)
+{
+    int group = 0, digits = 0;
+    for (; name[digits] >= '0' && name[digits] <= '9' && digits < 3; ++digits) group = group * 10 + name[digits] - '0';
+    const int letter = digits > 0 && name[digits] != '\0' && name[digits + 1] == '\0' ? (name[digits] | 32) - 'a' : -1;
+    return group < GROUPS && letter >= 0 && letter < LETTERS ? group * LETTERS + letter : -1;
+}
 
 int kit_road_span(KitRoadField field) { return FIELD[field].table == NODES ? 1 : TRI_NODES_PER_SEGMENT; }
 
@@ -35,7 +51,7 @@ static size_t field_at(const Tri *tri, int node, KitRoadField field)
     return record + (size_t)FIELD[field].at;
 }
 
-int kit_road_value(const Tri *tri, int node, KitRoadField field) { return tri->data[field_at(tri, node, field)] >> FIELD[field].shift & kit_road_max(field); }
+int kit_road_value(const Tri *tri, int node, KitRoadField field) { return tri->data[field_at(tri, node, field)] >> FIELD[field].shift & mask(field); }
 
 static void step_free(KitRoadStep *s)
 {
@@ -63,7 +79,7 @@ static uint8_t *edited_table(uint8_t *tri, size_t size, KitRoadField field, int 
     if (tri_open(&t, tri, size) != TRI_OK || (uint32_t)last >= t.node_count) { exchange_fail(err, "the road has no nodes %d to %d", first, last); return NULL; }
     for (int i = first; i <= last; ++i) {
         uint8_t *byte = &tri[field_at(&t, i, field)];
-        *byte = (uint8_t)((*byte & ~(kit_road_max(field) << FIELD[field].shift)) | value << FIELD[field].shift);
+        *byte = (uint8_t)((*byte & ~(mask(field) << FIELD[field].shift)) | value << FIELD[field].shift);
     }
     FileSet tables;
     fileset_init(&tables);

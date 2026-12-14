@@ -15,14 +15,18 @@ extern "C" {
 
 /* the walls and shoulders are distances (KIT_ROAD_UNIT); lanes, the wall's kind and the ground past the shoulder are 0..15, a half of a byte for each side;
  * the road property is a byte. The fence (1 bits, its picture 0..31) and the computer drivers' speeds (bytes, m/s) are of a segment: TRI_NODES_PER_SEGMENT
- * nodes have one value */
+ * nodes have one value. So do the pictures of its terrain strips (0..4 right of the centre outward, 5..9 left): a picture's group (0..47, the kit's c<n>
+ * folders) and letter (A..C), as 3 x group + letter */
 typedef enum {
     KIT_ROAD_LEFT_WALL, KIT_ROAD_RIGHT_WALL, KIT_ROAD_LEFT_SHOULDER, KIT_ROAD_RIGHT_SHOULDER,
     KIT_ROAD_LEFT_LANES, KIT_ROAD_RIGHT_LANES, KIT_ROAD_LEFT_WALL_KIND, KIT_ROAD_RIGHT_WALL_KIND,
     KIT_ROAD_LEFT_GROUND, KIT_ROAD_RIGHT_GROUND, KIT_ROAD_PROPERTY,
     KIT_ROAD_LEFT_FENCE, KIT_ROAD_RIGHT_FENCE, KIT_ROAD_LOW_FENCE, KIT_ROAD_FENCE_PICTURE, KIT_ROAD_SPEED_LIMIT, KIT_ROAD_CHASE_SPEED, KIT_ROAD_SPEED_CAP,
-    KIT_ROAD_FIELDS
+    KIT_ROAD_TEXTURE,                      /* strip 0's; KIT_ROAD_STRIPS of them */
+    KIT_ROAD_FIELDS = KIT_ROAD_TEXTURE + 10
 } KitRoadField;
+
+enum { KIT_ROAD_STRIPS = KIT_ROAD_FIELDS - KIT_ROAD_TEXTURE };
 
 #define KIT_ROAD_UNIT 0.125   /* metres in one step of a wall's or a shoulder's distance from the centre */
 
@@ -42,6 +46,8 @@ typedef struct {
 int kit_road_max(KitRoadField field);                               /* the highest value the field holds */
 int kit_road_span(KitRoadField field);                              /* the nodes that share one value: 1, or TRI_NODES_PER_SEGMENT */
 int kit_road_value(const Tri *tri, int node, KitRoadField field);
+void kit_road_texture_name(int value, char *out, size_t cap);        /* "37B" */
+int kit_road_texture_value(const char *name);                        /* -1 when it names no picture */
 
 /* Sets `field` of nodes first..last of stage `stage` to `value` (0..kit_road_max). 1 done (a value they all have already makes no step), 0 with `why`. */
 int kit_road_set(const char *kit, int stage, KitRoadField field, int first, int last, int value, KitRoadHistory *history, char *why, size_t cap);
