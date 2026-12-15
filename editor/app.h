@@ -189,6 +189,7 @@ typedef struct {
         int new_w, new_h;        /* the size typed for Resize; the picked picture's on a pick */
         KitSizeNote *sizes;      /* the pictures sized differently in different banks (kit_art_size_notes), read when Problems asks and again after a change */
         int size_count, sizes_read;
+        int all_banks;           /* Replace and Resize take the picture of every bank of the stage (kit_art_set_all), not only the one on show */
     } kart;
     struct {                     /* a whole track's sky (kit_sky.h): the stage on show, read when it is picked; first[] each stage's text as first read, for Put it back */
         int scanned, stage, ok;

@@ -49,6 +49,11 @@ int kit_art_revert(const char *kit, int stage, int part, const char *name, char 
  * and kit_art_revert puts both back. The horizon keeps its size (the race wraps it around the view once). 0 with `why` filled, and nothing written, on a refusal. */
 int kit_art_set(const char *kit, int stage, int part, const char *name, const char *png, int w, int h, char *why, size_t why_cap);
 
+/* kit_art_set on the picture `name` of every bank of the stage that has it (the day, dusk, mirror and rally banks hold the same road, so a picture
+ * is usually wanted in all of them), each in its own colours; `banks` is how many took it. All or none: a bank that refuses puts every bank back as
+ * it was, with `why` naming it. */
+int kit_art_set_all(const char *kit, int stage, const char *name, const char *png, int w, int h, int *banks, char *why, size_t why_cap);
+
 /* A new scenery texture of the stage, in every one of its banks (the PNG `png` at `w` x `h`, or its own size when both are 0, in each
  * bank's colours), and a descriptor no object uses made a flat board of it: `id` is the texture's, `kind` the descriptor's. Where the
  * stage has one scenery bank (a circuit) it takes one more entry; otherwise each texture is a bank of its own. kit_art_revert takes an

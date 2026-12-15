@@ -103,8 +103,13 @@ void change(App *a)
     ui_probe("kit_art_resize");
     ImGui::EndDisabled();
     ImGui::SameLine();
+    bool all = a->kart.all_banks != 0;
+    if (ImGui::Checkbox("In every bank", &all)) a->kart.all_banks = all ? 1 : 0;
+    ui_probe("kit_art_all_banks");
+    ImGui::SameLine();
     help_marker("Replace puts your PNG in at the picture's size; Resize changes the size, with your PNG when the box has one. The colours are the nearest of the picture's "
-                "palette, and Revert puts the original back. A PNG with no transparency loses the picture's see-through parts. "
+                "palette, and Revert puts the original back. In every bank makes Replace and Resize take the same picture of every bank of the stage (day, dusk, mirror, rally), "
+                "each in its own colours; a bank that refuses leaves all as they were. A dusk picture replaced with a day picture's PNG is a day picture at dusk: keep it off to paint each bank.  A PNG with no transparency loses the picture's see-through parts. "
                 "Add puts your PNG in as a new roadside picture in every bank of the stage, at its own size, with a new object kind that shows it; Revert takes it out. "
                 "Add road texture makes a new one in every bank like the road picture picked, at its sizes, for the road's texture fields to name; Revert takes out the last one added. A bank takes one only while the game's file stays under 1.4 MB: when it does not, the window says what it needs and what is left (about a third of the CD's roads, the Alpine, City and Coastal stages, have the room); a circuit keeps the CD's one road bank and takes none. "
                 "The game reads about 1.4 MB of a bank: the build refuses a larger one.");
