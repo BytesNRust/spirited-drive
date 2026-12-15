@@ -72,9 +72,20 @@ static float edge(const Screen *a, const Screen *b, float x, float y)
 
 static ModernStyle style;   /* none: filter 0, fog NULL */
 
+/* port (perf): the exponential fog's curve 1 - e^-u of u = (z - start) / exp, read from a table with a straight line between its entries (one expf a pixel was a
+ * third of a fog frame's extra cost). 1024 steps up to u = 12 (past it the curve is at 1 to 6 millionths): the error is under 2e-5, a hundredth of a fog level at most. */
+enum { FOG_TABLE = 1024 };
+#define FOG_TABLE_U 12.0f
+static float fog_table[FOG_TABLE + 1];
+static int fog_table_made;
+
 void modern_road_set_style(const ModernStyle *s)
 {
     style = s != NULL ? *s : (ModernStyle){ 0, NULL, 0, 0, 0, 0 };
+    if (style.fog_exp > 0 && !fog_table_made) {   /* the render threads only read it: made here, before they run */
+        for (int i = 0; i <= FOG_TABLE; i++) fog_table[i] = 1.0f - expf(-FOG_TABLE_U * (float)i / FOG_TABLE);
+        fog_table_made = 1;
+    }
 }
 
 static const uint8_t *rows_only;   /* modern_tables_rows_only */
@@ -253,9 +264,17 @@ static const float BAYER[4][4] = {
 static inline float fog_depth(float z)
 {
     if (style.fog_exp <= 0 || z <= style.fog_start) return z;
-    const float t = style.fog_cap * (1.0f - expf(-(z - style.fog_start) / style.fog_exp));
+    const float u = (z - style.fog_start) / style.fog_exp * (FOG_TABLE / FOG_TABLE_U);   /* in table steps */
+    float t;
+    if (u >= (float)FOG_TABLE) t = style.fog_cap * fog_table[FOG_TABLE];
+    else if (u >= 0.0f) {
+        const int i = (int)u;
+        t = style.fog_cap * (fog_table[i] + (fog_table[i + 1] - fog_table[i]) * (u - (float)i));
+    } else return z;   /* NaN stays NaN */
     return style.fog_start + t * (style.fog_end - style.fog_start);
 }
+
+float modern_road_fog_depth(float z) { return fog_depth(z); }
 
 /* the fog's level at camera depth z for pixel x, y: between two levels a dither of both, so no bands */
 static int fog_level(float z, int x, int y)
@@ -330,14 +349,36 @@ static inline __m128i fog_levels(__m128 z, int x, int y, const float fog_start, 
      * t * (levels - 1) + bayer is below 1 (bayer < 1): the floor is 0 or less, and a level below 0 is 0. A NaN depth is not "at or before": it takes the path below. */
     if (fog_span > 0.0f && _mm_movemask_ps(_mm_cmple_ps(z, _mm_set1_ps(fog_start))) == 0xF) return _mm_setzero_si128();
     if (style.fog_exp > 0) {   /* the curve a lane at a time, then the line's levels */
-        float d[4];
-        _mm_storeu_ps(d, z);
-        for (int j = 0; j < 4; j++) d[j] = fog_depth(d[j]);
-        z = _mm_loadu_ps(d);
+        /* the curve's four depths together: a lane that is not in the table's range (before the fog, past it, NaN) takes the scalar path */
+        const __m128 u = _mm_mul_ps(_mm_sub_ps(z, _mm_set1_ps(style.fog_start)), _mm_set1_ps((FOG_TABLE / FOG_TABLE_U) / style.fog_exp));
+        if (_mm_movemask_ps(_mm_and_ps(_mm_cmpgt_ps(u, _mm_setzero_ps()), _mm_cmplt_ps(u, _mm_set1_ps((float)FOG_TABLE)))) == 0xF) {
+            const __m128i ix = _mm_cvttps_epi32(u);
+            const __m128 fr = _mm_sub_ps(u, _mm_cvtepi32_ps(ix));
+            int i[4];
+            _mm_storeu_si128((__m128i *)i, ix);
+            const __m128 lo = _mm_setr_ps(fog_table[i[0]], fog_table[i[1]], fog_table[i[2]], fog_table[i[3]]);
+            const __m128 hi = _mm_setr_ps(fog_table[i[0] + 1], fog_table[i[1] + 1], fog_table[i[2] + 1], fog_table[i[3] + 1]);
+            const __m128 t = _mm_mul_ps(_mm_set1_ps(style.fog_cap), _mm_add_ps(lo, _mm_mul_ps(_mm_sub_ps(hi, lo), fr)));
+            z = _mm_add_ps(_mm_set1_ps(style.fog_start), _mm_mul_ps(t, _mm_set1_ps(style.fog_end - style.fog_start)));
+        } else {
+            float d[4];
+            _mm_storeu_ps(d, z);
+            for (int j = 0; j < 4; j++) d[j] = fog_depth(d[j]);
+            z = _mm_loadu_ps(d);
+        }
     }
     return fog_levels_line(z, x, y, fog_start, fog_span);
 }
 #endif
+
+void modern_road_fog_levels(const float z[4], int x, int y, int out[4])
+{
+#if defined(__SSE2__) && !defined(__FMA__)
+    _mm_storeu_si128((__m128i *)out, fog_levels(_mm_loadu_ps(z), x, y, style.fog_start, style.fog_end - style.fog_start));
+#else
+    for (int j = 0; j < 4; j++) out[j] = fog_level(z[j], x + j, y);
+#endif
+}
 
 /* the filter's offsets in texels, by (x & 1) | (y & 1) << 1: the 2x2 ordered pattern, centred on 0 */
 static const float FILTER[4][2] = { { -0.125f, -0.375f }, { 0.125f, 0.375f }, { 0.375f, 0.125f }, { -0.375f, -0.125f } };

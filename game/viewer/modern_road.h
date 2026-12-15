@@ -48,6 +48,10 @@ typedef struct {
 } ModernStyle;
 /* The style for the draws that follow (copied; the fog tables are kept by pointer); NULL none, as Modern 3D was. */
 void modern_road_set_style(const ModernStyle *style);
+/* port (perf): the depth the fog is drawn at for camera depth z in the style set: the exponential curve from a table where the style has one (within a hundredth of a fog level), else z itself */
+float modern_road_fog_depth(float z);
+/* the fog levels of the four pixels x .. x + 3 of row y at the depths z, as the drawing takes them (the four together where the build has SIMD) */
+void modern_road_fog_levels(const float z[4], int x, int y, int out[4]);
 /* port: the fog, light and tunnel tables made again for only the colours with rows[c] set (the other rows of `out` are left as they were); NULL, all of them.
  * An entry the searches cannot pick (the exe's brake lamp) that moved is only its own row: the search it is matched in is the same. Not for a thread. */
 void modern_tables_rows_only(const uint8_t rows[256]);
