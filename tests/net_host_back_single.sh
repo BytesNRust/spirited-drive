@@ -31,7 +31,8 @@ fail() { echo "FAIL: $*"; echo "GATE-LOG: net_host_back_single: ran ${secs:-?} s
 grep -aq "input script: done" "$work/log" || fail "the script did not run to its end: $(grep -a 'input script' "$work/log" | tail -2 | tr '\n' ' ')"
 n=$(grep -ac '^mark:net_back=exit' "$work/log")
 [ "$n" -eq 1 ] || fail "Multiplayer was reached $n times by leaving, expected once (the single player's Control Central left to Multiplayer again)"
-asked=$(grep -ac '^mark:yes_no' "$work/log")
+# only up to the script's end: the stop below is a SIGTERM, which SDL turns into a window close, and a close asks the Exit question on any screen (6749ec948)
+asked=$(sed '/input script: done/q' "$work/log" | grep -ac '^mark:yes_no')
 [ "$asked" -eq 1 ] || fail "$asked questions asked, expected one (the host's Exit game ?; a single player race's Control Central asks none)"
 [ "$(grep -ac '^mark:screen=game_mode' "$work/log")" -ge 3 ] || fail "Game Mode did not come back after the single player's Control Central"
 [ "$failures" -eq 0 ] && echo "net_host_back_single: ok"
