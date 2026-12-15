@@ -41,6 +41,7 @@ int live_client_chase(LiveClient *c, int32_t node, int32_t lane);
 int live_client_cam(LiveClient *c, int32_t x, int32_t y, int32_t z, int32_t yaw, int32_t pitch);
 int live_client_tri(LiveClient *c, const void *tri, size_t size);   /* the whole TRI */
 int live_client_settle(LiveClient *c);                              /* make the light again */
+int live_client_tod(LiveClient *c, int time);                       /* the light's time of day (the game's LIGHT_TIME_*) */
 int live_client_pick(LiveClient *c, int x, int y);                  /* what is under the frame's pixel */
 /* 1 while the game has not taken all that was written: hold the next TRI back */
 int live_client_busy(const LiveClient *c);

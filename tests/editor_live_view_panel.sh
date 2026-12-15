@@ -20,4 +20,10 @@ case $moved in "running picture=1 sent=1 settled=1 "*) ;; *) fail "a raised poin
 case $stopped in "off "*) ;; *) fail "stopped: $stopped" ;; esac
 [ -z "$(find "$work/tmp" -maxdepth 1 -name 'studio-race-*')" ] || fail "the scratch folder is left behind"
 
+# the time of day chosen in the Track light window (the Light step) is the live view's
+run "$ws/tracks/loop" --steps 'ui-click:step_Light,patience:5,ui-click:time_C,patience:5,ui-click:step_Layout,patience:5,ui-focus:Live view,patience:5,ui-click:live_start,live-wait,patience:5,live-wait,live-print' \
+    || fail "Live view at dusk: $(tail -5 "$work/log")"
+dusk=$(sed -n 's/^live: //p' "$work/log")
+case $dusk in "running picture=1 "*" time=2 "*) ;; *) fail "dusk chosen in Track light: $dusk" ;; esac
+
 exit $failures

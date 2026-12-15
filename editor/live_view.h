@@ -26,6 +26,7 @@ typedef struct {
     int waiting;            /* it has not been sent */
     int held, released;
     double sent_at, edited_at;
+    int time, sent_time;    /* live_view_time's; the one the game has (it starts at day, 0) */
 } LiveView;
 
 /* Installs `zip` (the piece `id`'s build) into a scratch player folder, then runs the game on it. `v` all zero or stopped; `base` is the environment
@@ -35,6 +36,8 @@ int live_view_start(LiveView *v, const char *game, const char *data, const char 
 void live_view_poll(LiveView *v, double now);
 /* the road as it is now (build_road_tri's): kept and sent when it differs from the last told. `road` is taken (freed here). */
 void live_view_road(LiveView *v, uint8_t *road, size_t len, double now);
+/* the time of day to show (the game's LIGHT_TIME_*, 0 day): told when the game runs, and when it changes */
+void live_view_time(LiveView *v, int time);
 /* 1 while the person drags: the light waits for the release, or for the road to be still */
 void live_view_hold(LiveView *v, int held);
 /* ends the game, removes the scratch folder, frees all; `v` is ready for a start */
