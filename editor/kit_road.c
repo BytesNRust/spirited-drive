@@ -96,6 +96,65 @@ void kit_road_profile(const Tri *tri, int node, KitRoadPoint out[KIT_ROAD_POINTS
     }
 }
 
+/* the row's points in the TRI's own axes, metres */
+static void row_points(const Tri *tri, int node, double out[KIT_ROAD_POINTS][3])
+{
+    const uint8_t *row = tri->data + row_at(tri, node);
+    TriNode n = { 0 };
+    tri_node(tri, (uint32_t)node, &n);
+    const double at[3] = { n.position.x / 65536.0, n.position.y / 65536.0 + get16(row + POINT_HEIGHT) * KIT_ROAD_HEIGHT_UNIT, n.position.z / 65536.0 };
+    memcpy(out[0], at, sizeof at);
+    for (int point = 1; point < KIT_ROAD_POINTS; ++point) {
+        const uint8_t *p = row + point * POINT_SIZE;
+        const double *from = out[point == 6 ? 0 : point - 1];
+        for (int k = 0; k < 3; ++k) out[point][k] = from[k] + get16(p + 2 * k) * KIT_ROAD_HEIGHT_UNIT;
+    }
+}
+
+/* the height at (x, z) of the plane through a, b, c, when the point is inside that triangle on the plan */
+static int in_triangle(const double *a, const double *b, const double *c, double x, double z, double *y)
+{
+    const double area = (b[0] - a[0]) * (c[2] - a[2]) - (c[0] - a[0]) * (b[2] - a[2]);
+    if (fabs(area) < 1e-6) return 0;
+    const double u = ((x - a[0]) * (c[2] - a[2]) - (c[0] - a[0]) * (z - a[2])) / area;
+    const double v = ((b[0] - a[0]) * (z - a[2]) - (x - a[0]) * (b[2] - a[2])) / area;
+    if (u < -1e-9 || v < -1e-9 || u + v > 1 + 1e-9) return 0;
+    *y = a[1] + u * (b[1] - a[1]) + v * (c[1] - a[1]);
+    return 1;
+}
+
+/* the outward segments of a row: the middle to the right and on, then to the left */
+static const int ACROSS[KIT_ROAD_POINTS - 1][2] = { { 0, 1 }, { 1, 2 }, { 2, 3 }, { 3, 4 }, { 4, 5 }, { 0, 6 }, { 6, 7 }, { 7, 8 }, { 8, 9 }, { 9, 10 } };
+
+double kit_road_ground(const Tri *tri, int node, double x, double z)
+{
+    enum { NEAR = 8 };   /* strips looked at to each side: rows fan out on a bend */
+    const int last = (int)tri->node_count - 1;
+    node = node < 0 ? 0 : node > last ? last : node;
+    double from[KIT_ROAD_POINTS][3], to[KIT_ROAD_POINTS][3], y;
+    for (int k = 0; k <= 2 * NEAR; ++k) {   /* 0, -1, 1, -2, 2 ... : the node's own first */
+        const int i = node + (k % 2 != 0 ? -(k + 1) / 2 : k / 2);
+        if (i < 0 || i >= last) continue;
+        row_points(tri, i, from), row_points(tri, i + 1, to);
+        for (int s = 0; s < KIT_ROAD_POINTS - 1; ++s) {
+            const int a = ACROSS[s][0], b = ACROSS[s][1];
+            if (in_triangle(from[a], from[b], to[b], x, z, &y) || in_triangle(from[a], to[b], to[a], x, z, &y)) return y;
+        }
+    }
+    row_points(tri, node, from);
+    double best = -1;
+    y = from[0][1];
+    for (int s = 0; s < KIT_ROAD_POINTS - 1; ++s) {
+        const double *a = from[ACROSS[s][0]], *b = from[ACROSS[s][1]];
+        const double dx = b[0] - a[0], dz = b[2] - a[2], length = dx * dx + dz * dz;
+        double t = length > 0 ? ((x - a[0]) * dx + (z - a[2]) * dz) / length : 0;
+        t = t < 0 ? 0 : t > 1 ? 1 : t;
+        const double d = hypot(x - (a[0] + t * dx), z - (a[2] + t * dz));
+        if (best < 0 || d < best) best = d, y = a[1] + t * (b[1] - a[1]);
+    }
+    return y;
+}
+
 /* one edit of the road: a field set, a terrain point raised, or one smoothed along */
 enum { RAISE = -1, SMOOTH = -2 };
 typedef struct {
