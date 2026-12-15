@@ -52,7 +52,7 @@ static void apply_display_scale(bool first)
 
 int manager_window_open(const char *title, char *why, size_t why_cap)
 {
-    g_win = SDL_CreateWindow(title, 960, 640, SDL_WINDOW_RESIZABLE | SDL_WINDOW_HIGH_PIXEL_DENSITY);
+    g_win = SDL_CreateWindow(title, 960, 720, SDL_WINDOW_RESIZABLE | SDL_WINDOW_HIGH_PIXEL_DENSITY);
     g_ren = g_win != nullptr ? SDL_CreateRenderer(g_win, nullptr) : nullptr;
     if (g_ren == nullptr) {
         snprintf(why, why_cap, "%s", SDL_GetError());
@@ -63,8 +63,8 @@ int manager_window_open(const char *title, char *why, size_t why_cap)
     IMGUI_CHECKVERSION();
     ImGui::CreateContext();
     ImGui::GetIO().IniFilename = nullptr;
-    ImGui::GetIO().ConfigFlags |= ImGuiConfigFlags_NavEnableKeyboard;
-    ui_theme_apply_brand();
+    ImGui::GetIO().ConfigFlags |= ImGuiConfigFlags_NavEnableKeyboard | ImGuiConfigFlags_NavEnableGamepad;   // a pad hot-plugged after the start is read too (SDL_INIT_GAMEPAD in main)
+    ui_theme_apply_manager();
     if (!manager_fonts_load()) {
         snprintf(why, why_cap, "a font did not load");
         return 0;
@@ -177,7 +177,13 @@ void manager_window_frame(Manager *m)
 
 void manager_window_present(void) { SDL_RenderPresent(g_ren); }
 
-void manager_window_font_line(char *out, size_t cap) { manager_fonts_report(out, (int)cap); }
+void manager_window_font_line(char *out, size_t cap)
+{
+    manager_fonts_report(out, (int)cap);
+    const ImGuiConfigFlags nav = ImGui::GetIO().ConfigFlags;
+    const size_t used = SDL_strlen(out);
+    if (used < cap) SDL_snprintf(out + used, cap - used, " nav %s%s", (nav & ImGuiConfigFlags_NavEnableKeyboard) != 0 ? "keyboard" : "", (nav & ImGuiConfigFlags_NavEnableGamepad) != 0 ? "+gamepad" : "");
+}
 
 SDL_Renderer *manager_window_renderer(void) { return g_ren; }
 
