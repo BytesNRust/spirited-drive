@@ -2,6 +2,7 @@
 #include "app.h"
 #include "build.h"
 #include "car_race.h"
+#include "game/sys/port_settings.h"
 
 #include <stdio.h>
 #include <string.h>
@@ -67,6 +68,9 @@ int app_live_poll(App *a, double now)
         a->live_road = road;
         if (build_road_tri(&a->trace, a->live_art, a->live_art_count, &tri, &len, why, sizeof why)) live_view_road(&a->live, tri, len, now);
     }
+    /* the time of day the Track light window has (the Light step of this track); day before it was opened */
+    static const int GAME_TIME[LIGHT_UI_TIMES] = { LIGHT_TIME_DAWN, LIGHT_TIME_DAY, LIGHT_TIME_DUSK, LIGHT_TIME_NIGHT };
+    live_view_time(&a->live, a->light.open && a->light.time >= 0 && a->light.time < LIGHT_UI_TIMES ? GAME_TIME[a->light.time] : LIGHT_TIME_DAY);
     const unsigned frames = a->live.client.frames;
     live_view_poll(&a->live, now);
     if (a->live.state == LIVE_VIEW_RUNNING) {

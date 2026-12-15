@@ -87,6 +87,14 @@ int main(int argc, char **argv)
     quiet(&v, other, cap);
     const size_t bytes = (size_t)w * (size_t)h * 3;
 
+    /* the time of day: shown at once, and back to day is the picture as it was */
+    live_view_time(&v, 2);
+    CHECK(next_frame(&v, other, cap, &w, &h));
+    CHECK(memcmp(other, first, bytes) != 0);
+    live_view_time(&v, 0);
+    CHECK(next_frame(&v, other, cap, &w, &h));
+    CHECK_MEM(other, first, bytes);
+
     uint8_t *road = NULL;
     size_t len = 0;
     /* dragged: the road is shown at once, the light waits */

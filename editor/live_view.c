@@ -62,6 +62,7 @@ static void running(LiveView *v, double now)
         return;
     }
     if (live_client_busy(&v->client)) return;
+    if (v->time != v->sent_time && live_client_tod(&v->client, v->time)) v->sent_time = v->time;
     if (v->waiting) {
         if (now - v->sent_at >= SEND_EVERY && live_client_tri(&v->client, v->road, v->road_len)) v->waiting = 0, v->sent_at = now, ++v->sent;
     } else if (v->stale && (v->released || now - v->edited_at >= STILL)) {
@@ -88,6 +89,8 @@ void live_view_road(LiveView *v, uint8_t *road, size_t len, double now)
     v->released = 0;
     v->waiting = v->stale = 1;
 }
+
+void live_view_time(LiveView *v, int time) { v->time = time; }
 
 void live_view_hold(LiveView *v, int held)
 {

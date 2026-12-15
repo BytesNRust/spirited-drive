@@ -147,6 +147,8 @@ int live_client_tri(LiveClient *c, const void *tri, size_t size) { return send_d
 
 int live_client_settle(LiveClient *c) { return send_data(c, LIVE_SETTLE, NULL, 0); }
 
+int live_client_tod(LiveClient *c, int time) { return send_numbers(c, LIVE_TOD, (const int32_t[1]){ time }, 1); }
+
 int live_client_pick(LiveClient *c, int x, int y)
 {
     return send_numbers(c, LIVE_PICK, (const int32_t[2]){ x, y }, 2);
