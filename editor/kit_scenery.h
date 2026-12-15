@@ -44,9 +44,10 @@ typedef struct {
 int kit_scenery_open(const char *kit, int stage, KitScenery *s, char *why, size_t cap);
 void kit_scenery_close(KitScenery *s);
 int kit_scenery_item(const KitScenery *s, int i, KitSceneryItem *out);
+/* Adding, moving and copying put an object on the terrain under it. One whose height was not the terrain's (typed, or as the CD has it) keeps it. */
 /* A new object of kind `descriptor` on the road at (x, z): its place in the list, or -1 with `why`. */
 int kit_scenery_add(KitScenery *s, int descriptor, double x, double z, char *why, size_t cap);
-/* Object `i` to (x, z), its height over the road kept: its new place in the list, or -1 with `why`. */
+/* Object `i` to (x, z): its new place in the list, or -1 with `why`. */
 int kit_scenery_move(KitScenery *s, int i, double x, double z, char *why, size_t cap);
 int kit_scenery_copy(KitScenery *s, int i, char *why, size_t cap);   /* as add: the copy's place, or -1 */
 int kit_scenery_remove(KitScenery *s, int i);

@@ -49,6 +49,7 @@ run "ui-click:kit_object,ui-text:1,key:Return,patience:5,kit-scenery,ui-click:ki
 
 run "ui-click:kit_object,ui-text:1,key:Return,patience:5,ui-click:kit_place,ui-at:kit_plan,0.53,patience:5,kit-scenery" || fail "placing: $(tail -5 "$work/log")"
 [ "$(field 1 count)" = $((count + 1)) ] || fail "the click placed nothing: $(line 1) / $(grep -i status "$work/log")"
+[ "$(field 1 height)" != 0.00 ] || fail "the placed object stands at the road's height, not on the ground beside it: $(line 1)"
 run "ui-click:kit_object,ui-text:1,key:Return,patience:5,ui-click:kit_remove,patience:5,kit-scenery" || fail "removing: $(tail -5 "$work/log")"
 [ "$(field 1 count)" = "$count" ] || fail "Remove: $(line 1)"
 run "kit-scenery" || fail "opening again: $(tail -5 "$work/log")"

@@ -61,6 +61,9 @@ typedef struct {
 } KitRoadPoint;
 
 void kit_road_profile(const Tri *tri, int node, KitRoadPoint out[KIT_ROAD_POINTS]);
+/* The height (the TRI's y, metres) of the terrain at (x, z) on the plan, near node `node`: of the strip that covers the point, else of the nearest
+ * row's edge. */
+double kit_road_ground(const Tri *tri, int node, double x, double z);
 /* Raises (negative: lowers) point 1..10 of the rows of nodes first..last by `steps` of KIT_ROAD_HEIGHT_UNIT; the other points stay. 1 done, 0 with `why`. */
 int kit_road_raise(const char *kit, int stage, int point, int first, int last, int steps, KitRoadHistory *history, char *why, size_t cap);
 

@@ -17,7 +17,9 @@
 enum { SEGMENTS = 8, NODES = SEGMENTS * 4 };
 
 /* a kit of one stage: base/1/road.tri, a straight road north with a node every 6 m, and its tables; `slots` the table's room */
-static void make_kit(const char *kit, unsigned slots)
+static void shape_ground(uint8_t *tri, size_t size);
+
+static void make_kit_on(const char *kit, unsigned slots, int ground)
 {
     char path[512];
     mkdir(kit, 0700);
@@ -36,6 +38,7 @@ static void make_kit(const char *kit, unsigned slots)
         fake_tri_u32(n + 16, (uint32_t)(i * 6 * 65536));
     }
     fake_tri_u32(tri + 0x16218, slots);
+    if (ground) shape_ground(tri, size);
     CHECK(fsio_write_file(path, tri, size, 1, &err));
     FileSet tables;
     fileset_init(&tables);
@@ -45,6 +48,24 @@ static void make_kit(const char *kit, unsigned slots)
     CHECK(fsio_write_tree(path, &tables, 1, &err));
     fileset_free(&tables);
     free(tri);
+}
+
+static void make_kit(const char *kit, unsigned slots) { make_kit_on(kit, slots, 0); }
+
+/* the same road with ground beside it: 5 points a side, 5 m apart, falling half a metre at each on the right and rising as much on the left */
+static void shape_ground(uint8_t *tri, size_t size)
+{
+    Tri view;
+    CHECK(tri_open(&view, tri, size) == TRI_OK);
+    for (int i = 0; i < NODES; ++i) {
+        uint8_t *row = tri + view.terrain_offset + (size_t)(i / 4) * TRI_SEGMENT_SIZE + 0x18 + (size_t)(i % 4) * 66;
+        memset(row, 0, 66);
+        for (int point = 1; point <= 10; ++point) {
+            const int x = point <= 5 ? 640 : -640, y = point <= 5 ? -64 : 64;   /* 1/128 m, from the point before */
+            row[point * 6] = (uint8_t)x, row[point * 6 + 1] = (uint8_t)(x >> 8);
+            row[point * 6 + 2] = (uint8_t)y, row[point * 6 + 3] = (uint8_t)(y >> 8);
+        }
+    }
 }
 
 static uint8_t *table(const char *kit, size_t *size)
@@ -114,6 +135,43 @@ static void edits_round_trip(void)
     kit_scenery_close(&read);
     kit_scenery_close(&s);
     free(before), free(after);
+}
+
+static double height_of(const KitScenery *s, int i)
+{
+    KitSceneryItem it = { 0 };
+    CHECK(kit_scenery_item(s, i, &it));
+    return it.height_m;
+}
+
+/* placed, dragged or copied, an object stands on the ground under it; a height that is not the ground's (typed, or the CD's own) stays */
+static void stands_on_the_ground(void)
+{
+    static KitScenery s;
+    char why[200] = "";
+    make_kit_on("kit_scenery_g", 1000, 1);
+    CHECK_EQ_INT(kit_scenery_open("kit_scenery_g", 1, &s, why, sizeof why), 1);
+    CHECK_EQ_INT(kit_scenery_add(&s, 0, 8.0, 120.0, why, sizeof why), 0);   /* node 20, right: between the points at -0.5 and -1 m */
+    CHECK(fabs(height_of(&s, 0) + 0.8) < 0.02);
+    CHECK_EQ_INT(kit_scenery_add(&s, 0, -9.0, 32.0, why, sizeof why), 0);   /* node 5 and a third on, where the road is 0.33 m higher; left */
+    CHECK(fabs(height_of(&s, 0) - (0.9 + 1.0 / 3)) < 0.02);
+
+    CHECK_EQ_INT(kit_scenery_move(&s, 0, 18.0, 30.0, why, sizeof why), 0);   /* dragged to the other side */
+    CHECK(fabs(height_of(&s, 0) + 1.8) < 0.02);
+    CHECK_EQ_INT(kit_scenery_move(&s, 0, 60.0, 30.0, why, sizeof why), 0);   /* past the ground's edge: the edge's height */
+    CHECK(fabs(height_of(&s, 0) + 2.5) < 0.02);
+
+    CHECK_EQ_INT(kit_scenery_move(&s, 0, 8.0, 30.0, why, sizeof why), 0);
+    const int copy = kit_scenery_copy(&s, 0, why, sizeof why);
+    CHECK_EQ_INT(copy, 1);
+    CHECK(fabs(height_of(&s, copy) + 0.8) < 0.02);
+
+    CHECK_EQ_INT(kit_scenery_set(&s, 0, 0, 0, 3.0, why, sizeof why), 1);   /* the author's own height */
+    CHECK_EQ_INT(kit_scenery_move(&s, 0, -9.0, 30.0, why, sizeof why), 0);
+    CHECK(fabs(height_of(&s, 0) - 3.0) < 0.01);
+    CHECK_EQ_INT(kit_scenery_copy(&s, 0, why, sizeof why), 2);   /* after the copy that stands at that node already */
+    CHECK(fabs(height_of(&s, 2) - 3.0) < 0.01);
+    kit_scenery_close(&s);
 }
 
 static void refusals(void)
@@ -223,6 +281,7 @@ int main(void)
     outside_change();
     set_and_undo();
     edits_round_trip();
+    stands_on_the_ground();
     refusals();
     return TEST_REPORT();
 }

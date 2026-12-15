@@ -61,6 +61,19 @@ static int place(const KitScenery *s, uint8_t *r, double x, double z, char *why,
     return 1;
 }
 
+/* the terrain under the record, metres over its node */
+static double ground_of(const KitScenery *s, const uint8_t *r)
+{
+    double x, y, z;
+    node_at(s, get_node(r), &x, &y, &z);
+    const double over = kit_road_ground(&s->view, get_node(r), x + get16(r + AT_X) / (double)OFFSET_PER_M, z + get16(r + AT_Z) / (double)OFFSET_PER_M) - y;
+    return fmax(-TRACK_SCENERY_HEIGHT_MAX_M, fmin(TRACK_SCENERY_HEIGHT_MAX_M, over));
+}
+
+/* an object whose height is the ground's stays on the ground when it moves; any other height (typed, or the CD's) is kept */
+static int stands(const KitScenery *s, const uint8_t *r) { return fabs(get16(r + AT_Y) / (double)OFFSET_PER_M - ground_of(s, r)) <= 0.25; }
+static void stand(const KitScenery *s, uint8_t *r) { put16(r + AT_Y, (int)lround(ground_of(s, r) * OFFSET_PER_M)); }
+
 /* `r` into the list after the last record of its node or before it: its index */
 static int insert(KitScenery *s, const uint8_t *r)
 {
@@ -93,7 +106,9 @@ int kit_scenery_add(KitScenery *s, int descriptor, double x, double z, char *why
             break;
         }
     r[AT_DESCRIPTOR] = (uint8_t)descriptor;
-    return place(s, r, x, z, why, cap) ? insert(s, r) : -1;
+    if (!place(s, r, x, z, why, cap)) return -1;
+    stand(s, r);
+    return insert(s, r);
 }
 
 int kit_scenery_remove(KitScenery *s, int i)
@@ -109,7 +124,9 @@ int kit_scenery_move(KitScenery *s, int i, double x, double z, char *why, size_t
     if (i < 0 || i >= s->count) return -1;
     uint8_t r[TRI_SCENERY_SIZE];
     memcpy(r, s->record[i], sizeof r);
+    const int grounded = stands(s, r);
     if (!place(s, r, x, z, why, cap)) return -1;
+    if (grounded) stand(s, r);
     if (get_node(r) == get_node(s->record[i])) {
         memcpy(s->record[i], r, sizeof r);
         return i;
@@ -141,7 +158,9 @@ int kit_scenery_copy(KitScenery *s, int i, char *why, size_t cap)
     uint8_t r[TRI_SCENERY_SIZE];
     memcpy(r, s->record[i], sizeof r);
     const int last = (int)s->view.node_count - 1, node = get_node(r) + KIT_SCENERY_COPY_NODES;
+    const int grounded = stands(s, r);
     put_node(r, node > last ? last : node);
+    if (grounded) stand(s, r);
     return insert(s, r);
 }
 
