@@ -20,6 +20,8 @@ mkdir "$work/player" "$work/beside"
 pages=$(sed -n 's/^page: //p' "$work/out" | tr '\n' ' ')
 [ "$pages" = "Play Editions Installed Settings Play " ] || fail "the pages were: $pages"
 has "player folder: $work/player"
+# the brand's two fonts are in: a font that did not load would say MISSING (and the Manager would not open)
+has "font: body 15 title 24 scale 1.00"
 has "game: $work/a game"
 
 # the window the player sees: the game's red on it, no blue

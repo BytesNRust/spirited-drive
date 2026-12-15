@@ -26,6 +26,7 @@ int main(void)
         if (!(c.x > 0.4f && c.x > 2.0f * c.y && c.x > 2.0f * c.z)) printf("FAIL: %s is not red (%.2f %.2f %.2f)\n", ImGui::GetStyleColorName(i), c.x, c.y, c.z), fails++;
     }
     ui_theme_apply();
+    if (ImGui::GetIO().Fonts->Fonts.Size != 0 || style.FontScaleDpi != 1.0f) printf("FAIL: Studio's theme carries the Manager's fonts or scale\n"), fails++;
     if (memcmp(studio, style.Colors, sizeof studio) != 0) printf("FAIL: the brand colours stay in Studio's theme\n"), fails++;
     ImGui::DestroyContext();
     printf("%s\n", fails ? "FAILED" : "ok");
