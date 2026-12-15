@@ -59,9 +59,17 @@ void input_on_close_ask(int (*ask)(void))
 
 static int asking;    /* port: the question's own waits pump too: one question at a time */
 
+static int silent;
+void input_close_silent(int on) { silent = on != 0; }
+
 int input_close_ask_now(void)
 {
     if (close_ask == NULL || asking) return 0;
+    if (silent) {
+        platform_close_drop();
+        platform_close_confirmed();
+        return 1;
+    }
     asking = 1;
     const int yes = close_ask();
     asking = 0;

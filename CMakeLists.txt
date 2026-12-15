@@ -3028,10 +3028,14 @@ if(NOT EMSCRIPTEN)
         add_test(NAME net_quit_host_close COMMAND env BASE_PORT=15220 STEP_TIMEOUT=300 RACE_TIMEOUT=900
             bash ${CMAKE_SOURCE_DIR}/tools/link_loopback.sh $<TARGET_FILE_DIR:tnfs> hostclose ${CMAKE_BINARY_DIR}/net_quit_host_close)
         set_tests_properties(net_quit_host_close PROPERTIES TIMEOUT 1200 RESOURCE_LOCK link_loopback)
-        # a guest's window closed in the race: the Exit question over the running race, Yes: the guest leaves by the normal exit, the others are told it left
+        # a guest's window closed in the race: no question, the guest leaves by the normal exit as the race's own leave does, the others are told it left
         add_test(NAME net_guest_close COMMAND env CLIENTS=2 BASE_PORT=15260 STEP_TIMEOUT=300 RACE_TIMEOUT=900
             bash ${CMAKE_SOURCE_DIR}/tools/link_loopback.sh $<TARGET_FILE_DIR:tnfs> guestclose ${CMAKE_BINARY_DIR}/net_guest_close)
         set_tests_properties(net_guest_close PROPERTIES TIMEOUT 1200 RESOURCE_LOCK link_loopback)
+        # the host's window closed in the race: the host exits by itself, every guest is told the host closed the game
+        add_test(NAME net_host_window COMMAND env BASE_PORT=15300 STEP_TIMEOUT=300 RACE_TIMEOUT=900
+            bash ${CMAKE_SOURCE_DIR}/tools/link_loopback.sh $<TARGET_FILE_DIR:tnfs> hostwindow ${CMAKE_BINARY_DIR}/net_host_window)
+        set_tests_properties(net_host_window PROPERTIES TIMEOUT 1200 RESOURCE_LOCK link_loopback)
         # leaving a game's Control Central on purpose (Esc and Yes) goes one level up, to Multiplayer, for the host and for a guest (whose host is then gone: told, and there too)
         add_test(NAME net_kick_lobby COMMAND env BASE_PORT=15380 STEP_TIMEOUT=300 RACE_TIMEOUT=300
             bash ${CMAKE_SOURCE_DIR}/tools/link_loopback.sh $<TARGET_FILE_DIR:tnfs> kick ${CMAKE_BINARY_DIR}/net_kick_lobby)
