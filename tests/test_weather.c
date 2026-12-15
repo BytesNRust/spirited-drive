@@ -44,6 +44,23 @@ static void test_rain_slope_follows_the_climb(void)
     CHECK(weather_rain_slope(0, 10 * m, -40 * m, 0, m) < -0.24f);   /* reversing up a hill: the car's front looks down it */
 }
 
+/* a car sliding sideways on a climb (its velocity across its heading) has no forward or backward: the slope must not flip sign as the sliding direction crosses the side, or the centre jumps from the
+ * sky to under the car in a few frames; it goes through nothing at the side and takes the heading's side on each end */
+static void test_rain_slope_does_not_flip_when_sliding(void)
+{
+    const int32_t m = 1 << 16;
+    float before = weather_rain_slope(40 * m, 10 * m, -40 * m, 0, m), worst = 0.0f;
+    for (int along = -40; along <= 40; along++) {   /* velocity turns from backwards to forwards through the side: x 40 m/s, z from -40 to 40 */
+        const float now = weather_rain_slope(40 * m, 10 * m, along * m, 0, m);
+        const float step = now > before ? now - before : before - now;
+        worst = step > worst ? step : worst;
+        before = now;
+    }
+    CHECK(worst < 0.04f);   /* a smooth change over the 80 steps, no jump from +0.18 to -0.18 */
+    CHECK(weather_rain_slope(40 * m, 10 * m, 0, 0, m) > -0.01f && weather_rain_slope(40 * m, 10 * m, 0, 0, m) < 0.01f);   /* across: no side to look to */
+    CHECK(weather_rain_slope(0, 10 * m, 40 * m, 0, m) > 0.24f && weather_rain_slope(0, 10 * m, -40 * m, 0, m) < -0.24f);   /* straight on, or backwards: as before */
+}
+
 static void test_rain_slope_eases(void)
 {
     CHECK(weather_rain_slope_eased(0, 0.0f, 0.3f) == 0.3f);   /* the first frame takes the slope as it is */
@@ -462,6 +479,7 @@ int main(void)
     test_rain_spray_plume();
     test_rain_spokes_follow_the_speed();
     test_rain_slope_follows_the_climb();
+    test_rain_slope_does_not_flip_when_sliding();
     test_rain_slope_eases();
     test_rain_keeps_its_side_and_fills_a_wide_view();
     test_lens_drops();
