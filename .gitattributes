@@ -1,1 +1,2 @@
 tests/catalogue/* -text
+packaging/recomplauncher/recomplauncher.schema.json -text
