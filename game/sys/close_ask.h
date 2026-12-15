@@ -15,4 +15,8 @@ int input_close_backdrop_now(void);
 void input_close_unsaved(int (*fn)(const void *ctx), const void *ctx);
 int input_close_unsaved_now(void);
 
+/* port: a net race asks nothing (silent on): the close leaves at once as the race's own leave does (the game ends by its normal exit, the others are told
+ * the player left or the host closed). 0 asks again. */
+void input_close_silent(int on);
+
 #endif

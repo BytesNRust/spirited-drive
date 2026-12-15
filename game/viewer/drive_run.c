@@ -176,7 +176,7 @@ static void close_asked(DriveRun *r)
 {
     const uint32_t start = platform_ticks_ms();
     int width;
-    drive_menu_show_race(&drive_menu, drive_output(r->pixels, &width), width, drive_output_height(), r->t->art.palette);
+    if (!drive_link_on) drive_menu_show_race(&drive_menu, drive_output(r->pixels, &width), width, drive_output_height(), r->t->art.palette);   /* a net race asks nothing */
     const int yes = input_close_ask_now();
     drive_pause.paused_ms += platform_ticks_ms() - start;
     if (yes) r->quit = 1;
@@ -815,6 +815,7 @@ int drive_window(const Track *t, uint8_t *pixels)
     platform_text_input(false);   /* port: no accent chooser over the held horn key (platform.h) */
     ops.phase = run_phase;
     drive_setup_phase("race words and lights");
+    input_close_silent(drive_link_on);   /* port: a net race asks nothing at a window close: it leaves as the race's own leave does */
     race_run(&ops, &drive_sim.race, &w);
     platform_text_input(true);
     drive_sim.service = NULL, drive_sim.service_user = NULL, drive_sim.timer = NULL;
@@ -836,6 +837,7 @@ int drive_window(const Track *t, uint8_t *pixels)
         drive_audio_pump();
         platform_wait_vblank();
     }
+    input_close_silent(0);
     drive_pause.menu = NULL;
     if (drive_menu.ready) drive_menu_close(&drive_menu);
     drive_audio_close();
