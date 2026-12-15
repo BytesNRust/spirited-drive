@@ -35,13 +35,14 @@ void edition_row(Manager *m, const char *id, const char *name)
 }
 
 // the edition is Restomod's: greyed with the other modes
-void edition_combo(Manager *m)
+void edition_combo(Manager *m, float right)   // `right`: where the combo and its name must end
 {
     const char *shown = STANDARD;
     for (int i = 0; i < m->edition_count; ++i)
         if (SDL_strcmp(m->choice.edition, m->editions[i].id) == 0) shown = m->editions[i].name;
     ImGui::BeginDisabled(m->choice.mode != PLAY_RESTOMOD);
-    ImGui::SetNextItemWidth(ImGui::CalcTextSize("0").x * EDITION_CHARS);
+    const float name_w = ImGui::CalcTextSize("Edition").x + ImGui::GetStyle().ItemInnerSpacing.x;
+    ImGui::SetNextItemWidth(SDL_min(ImGui::CalcTextSize("0").x * EDITION_CHARS, right - ImGui::GetCursorPosX() - name_w));
     const bool open = ImGui::BeginCombo("Edition", shown);
     ui_probe("edition");
     if (open) {
@@ -71,19 +72,26 @@ void play_bar(Manager *m)
     const float top = ImGui::GetCursorPosY(), left = ImGui::GetCursorPosX();
     const float play_x = ImGui::GetWindowContentRegionMax().x - play_w - margin;
     ImGui::SetCursorPos(ImVec2(play_x, top));
-    ImGui::BeginDisabled(no_game || m->running || m->installing);
+    const bool can_play = !(no_game || m->running || m->installing);
+    ImGui::BeginDisabled(!can_play);
     ImGui::PushFont(manager_font_display(), UI_FONT_PLAY);
     if (ImGui::Button(m->running ? "RUNNING" : "PLAY", ImVec2(play_w, play_h))) m->play_asked = 1;
     ui_probe("play");
     ImGui::PopFont();
     ImGui::EndDisabled();
-    ImGui::SetCursorPos(ImVec2(left, top));
+    // a pad needs no first move to reach Play: it has the focus when the Manager starts and whenever the Play page is opened; Start plays from anywhere
+    static int settled = 0;
+    if (m->page != PAGE_PLAY) settled = 0;
+    else if (++settled == 1 && can_play) ImGui::SetKeyboardFocusHere(-1);
+    if (can_play && ImGui::IsKeyPressed(ImGuiKey_GamepadStart, false)) m->play_asked = 1;
+    // the row is level with the button's middle: a D-pad left from Play goes to what is beside its centre, not above it
+    ImGui::SetCursorPos(ImVec2(left, top + (play_h - ImGui::GetFrameHeight()) * 0.5f));
     for (int i = 0; i < PLAY_MODES; ++i) {
         if (ImGui::RadioButton(MODE_NAMES[i], m->choice.mode == i)) m->choice.mode = i;
         ui_probe(MODE_PROBES[i]);
         ImGui::SameLine();
     }
-    edition_combo(m);
+    edition_combo(m, play_x - ImGui::GetStyle().ItemSpacing.x);
     if (no_game) {
         ImGui::SameLine();
         why_disabled("The game was not found.");
@@ -413,6 +421,22 @@ int catalogue_entry_state(const Manager *m, const CatalogueEntry *e)
     }
 }
 
+// L1 and R1 go to the page before and after in the sidebar's order, round
+static void pages_by_pad(Manager *m)
+{
+    const int step = (ImGui::IsKeyPressed(ImGuiKey_GamepadL1, false) ? -1 : 0) + (ImGui::IsKeyPressed(ImGuiKey_GamepadR1, false) ? 1 : 0);
+    if (step == 0) return;
+    int page = m->page;
+    do {
+        page = (page + step + PAGE_COUNT) % PAGE_COUNT;
+#ifndef TNFS_CATALOGUE_PAGE
+    } while (page == PAGE_CATALOGUE);   // off until the catalogue is published
+#else
+    } while (0);
+#endif
+    m->page = static_cast<ManagerPage>(page);
+}
+
 void manager_ui_frame(Manager *m)
 {
     const ImGuiViewport *view = ImGui::GetMainViewport();
@@ -420,6 +444,7 @@ void manager_ui_frame(Manager *m)
     ImGui::SetNextWindowSize(view->WorkSize);
     ImGui::Begin("Manager", nullptr, ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoSavedSettings);
     play_bar(m);
+    pages_by_pad(m);
     sidebar(m);
     ImGui::SameLine();
     page(m);

@@ -384,6 +384,7 @@ int main(int argc, char **argv)
         fprintf(stderr, "Spirited Drive Manager: %s\n", SDL_GetError());
         return 1;
     }
+    if (!SDL_InitSubSystem(SDL_INIT_GAMEPAD)) fprintf(stderr, "Spirited Drive Manager: no gamepad support: %s\n", SDL_GetError());   /* the mouse and keyboard are enough */
     char player[PATH_CAP], game[PATH_CAP];
     player_folder(&o, player, sizeof player);
 
@@ -422,6 +423,8 @@ int main(int argc, char **argv)
         manager_window_font_line(font_line, sizeof font_line);
         printf("display scale: %.2f\n%s\n", manager_window_scale(), font_line);
     }
+    for (int i = 0; i < o.click_count; i++)
+        if (strncmp(o.clicks[i], "pad:", 4) == 0 && !manager_window_pad_plug()) fprintf(stderr, "Spirited Drive Manager: no virtual pad: %s\n", SDL_GetError());
     int status = 0, click = 0, phase = 0, quiet = 0, listed = 0;   /* the Editions page's list the Play bar has */
     float x = 0, y = 0;
     for (int frame = 0; manager_window_events(&m); frame++) {
@@ -454,6 +457,9 @@ int main(int argc, char **argv)
             if (m.page == PAGE_SETTINGS) printf("settings: %s\n", manager_game_state(&m));
             if (m.page == PAGE_PLAY) printf("play header: Spirited Drive %s|icon=%s\n", TNFS_VERSION, m.icon != NULL ? "yes" : "no");
             if (m.choice.mode == PLAY_RESTOMOD && m.notice[0] != '\0') printf("notice: %s\n", m.notice);
+            printf("focus: %s\n", ui_probe_focused());
+            printf("pad mode: %d\n", manager_window_pad_mode());
+            printf("scale: %.2f\n", manager_window_scale());
             if (m.page == PAGE_EDITIONS && model.why[0] != '\0') printf("why: %s\n", model.why);
             phase = 0;
         }
@@ -470,6 +476,16 @@ int main(int argc, char **argv)
             phase = 3;
         } else if (frame >= 2 && click < o.click_count && phase == 0 && strncmp(o.clicks[click], "pick:", 5) == 0) {
             SDL_strlcpy(m.picked_game, o.clicks[click] + 5, sizeof m.picked_game);
+            phase = 3;
+        } else if (frame >= 2 && click < o.click_count && phase == 0 && strncmp(widget, "pad:", 4) == 0) {
+            if (!manager_window_pad_button(widget + 4, 1)) {
+                fprintf(stderr, "Spirited Drive Manager: no pad button '%s'\n", widget + 4);
+                status = 1;
+                break;
+            }
+            phase = 1;
+        } else if (phase == 1 && click < o.click_count && strncmp(o.clicks[click] + (now ? 4 : 0), "pad:", 4) == 0) {
+            manager_window_pad_button(o.clicks[click] + (now ? 8 : 4), 0);
             phase = 3;
         } else if (frame >= 2 && click < o.click_count && phase == 0 && !m.installing && strncmp(o.clicks[click], "drop:", 5) == 0) {
             manager_window_drop(o.clicks[click] + 5);
