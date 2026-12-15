@@ -68,6 +68,54 @@ static void flatten_counts_what_is_under(void)
     light_track_free(&f);
 }
 
+/* Smooth: a step in the light (a tunnel's mouth) is blurred along the road: each cell goes towards the mean of its stretch of nodes, as it was when the stroke began */
+static void smooth_blurs_a_step(void)
+{
+    LightTrack f;
+    parse(&f, "track CY1\ntime B\n");
+    for (unsigned n = 0; n < NODES; n++) memset(made + n * LT_POINTS, n < 20 ? 0 : 200, LT_POINTS);   /* dark to node 19, light from 20 */
+    const LightBrush b = { LIGHT_BRUSH_SMOOTH, 0, 0, 3, 5, 0 };   /* three nodes each way, every row, hard */
+    LightStroke s;
+    unsigned lo = 99, hi = 0;
+    CHECK(light_stroke_begin(&s, &b, &f, LT_TIME_B, made, NODES));
+    CHECK(light_stroke_to(&s, 20, ROW_C, &lo, &hi));
+    CHECK_EQ_INT(lo, 17);
+    CHECK_EQ_INT(hi, 23);
+    CHECK_EQ_INT(off(&s, 19, 8), 86);   /* nodes 16..22: four dark, three light: the mean 85.7 over 0 */
+    CHECK_EQ_INT(off(&s, 20, 8), -86);   /* nodes 17..23: three dark, four light: 114.3 under 200 */
+    CHECK_EQ_INT(off(&s, 17, 0), 29);   /* nodes 14..20: one light of seven: 28.6 over 0 */
+    CHECK_EQ_INT(off(&s, 22, 0), -29);
+    CHECK_EQ_INT(off(&s, 23, 0), 0);   /* its stretch 20..26 is all light */
+    CHECK_EQ_INT(off(&s, 16, 0), 0);   /* outside the brush: untouched */
+    CHECK_EQ_INT(off(&s, 24, 5), 0);
+    CHECK(!light_stroke_to(&s, 20, ROW_C, &lo, &hi));   /* held still: nothing more */
+    CHECK(light_stroke_to(&s, 21, ROW_C, &lo, &hi));   /* dragging on does not blur what it has blurred again */
+    CHECK_EQ_INT(off(&s, 19, 8), 86);
+    CHECK_EQ_INT(off(&s, 20, 8), -86);
+    light_stroke_end(&s);
+    light_track_free(&f);
+}
+
+/* a level stretch is left as it is, the track's ends are not blurred with what is not there, and Smooth over paint starts from the light shown (made + paint) */
+static void smooth_keeps_level_and_ends(void)
+{
+    LightTrack f;
+    parse(&f, "track CY1\ntime B\n  paint 1 0 0 0 0 0 0 0 0 100 0 0\n");
+    memset(made, 50, sizeof made);
+    const LightBrush b = { LIGHT_BRUSH_SMOOTH, 0, 0, 1, 5, 0 };
+    LightStroke s;
+    unsigned lo, hi;
+    CHECK(light_stroke_begin(&s, &b, &f, LT_TIME_B, made, NODES));
+    CHECK(light_stroke_to(&s, 10, ROW_C, &lo, &hi));
+    CHECK_EQ_INT(off(&s, 10, 8), 0);   /* level: nothing to blur */
+    CHECK(light_stroke_to(&s, 0, ROW_C, &lo, &hi));   /* the drag runs over nodes 9..0 */
+    CHECK_EQ_INT(off(&s, 0, 8), 50);   /* the end: its stretch is nodes 0..1 only, 50 and 150: the mean 100 over the 50 it shows */
+    CHECK_EQ_INT(off(&s, 1, 8), 33);   /* 150 shown, the mean of 50 150 50 is 83: 100 less 67 */
+    CHECK_EQ_INT(off(&s, 2, 8), 33);   /* 50 shown, the mean of 150 50 50 is 83 */
+    light_stroke_end(&s);
+    light_track_free(&f);
+}
+
 static void lighten_and_darken(void)
 {
     LightTrack f;
@@ -252,6 +300,8 @@ int main(void)
     undo_gives_the_file_back();
     flatten_one_column();
     flatten_counts_what_is_under();
+    smooth_blurs_a_step();
+    smooth_keeps_level_and_ends();
     lighten_and_darken();
     soft_edge_and_points();
     erase();

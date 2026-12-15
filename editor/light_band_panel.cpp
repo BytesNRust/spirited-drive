@@ -212,11 +212,13 @@ void footprint(const Cells &c, ImDrawList *dl, ImVec2 at, float width)
 // the tools, and the settings of the one picked
 void toolbar()
 {
-    static const struct { const char *label, *probe; } TOOLS[] = { { "Lighten", "light_brush_lighten" }, { "Darken", "light_brush_darken" }, { "Flatten", "light_brush_flatten" }, { "Erase", "light_brush_erase" } };
+    static const struct { const char *label, *probe; } TOOLS[] = { { "Lighten", "light_brush_lighten" }, { "Darken", "light_brush_darken" }, { "Flatten", "light_brush_flatten" }, { "Erase", "light_brush_erase" }, { "Smooth", "light_brush_smooth" } };
     if (ImGui::RadioButton("Look", !g_painting_on)) g_painting_on = false;
     ui_probe("light_brush_look");
-    for (int t = 0; t < 4; t++) {
-        ImGui::SameLine();
+    for (int t = 0; t < 5; t++) {
+        const ImGuiStyle &gap = ImGui::GetStyle();
+        const float next = ImGui::GetItemRectMax().x + gap.ItemSpacing.x + ImGui::GetFrameHeight() + gap.ItemInnerSpacing.x + ImGui::CalcTextSize(TOOLS[t].label).x;
+        if (next < ImGui::GetWindowPos().x + ImGui::GetWindowContentRegionMax().x) ImGui::SameLine();   // the next one on the next line when the window is too narrow for it
         if (ImGui::RadioButton(TOOLS[t].label, g_painting_on && g_brush.tool == t)) g_painting_on = true, g_brush.tool = t;
         ui_probe(TOOLS[t].probe);
     }
@@ -226,7 +228,7 @@ void toolbar()
         return;
     }
     // each slider says what it is inside itself, and they share the row: the photo's window is narrow
-    const bool value = g_brush.tool != LIGHT_BRUSH_ERASE, flat = g_brush.tool == LIGHT_BRUSH_FLATTEN;
+    const bool value = g_brush.tool != LIGHT_BRUSH_ERASE && g_brush.tool != LIGHT_BRUSH_SMOOTH, flat = g_brush.tool == LIGHT_BRUSH_FLATTEN;
     const ImGuiStyle &st = ImGui::GetStyle();
     const float soft_w = ImGui::GetFrameHeight() + st.ItemInnerSpacing.x + ImGui::CalcTextSize("Soft").x;
     const float each = (ImGui::GetContentRegionAvail().x - soft_w - (value ? 3.0f : 2.0f) * st.ItemSpacing.x) / (value ? 3.0f : 2.0f);
@@ -320,7 +322,7 @@ void light_band_draw(App *a)
     help_marker("The light of every point of the road along the track, as the track's file leaves it: the game's made rows, then the Rows, Brightness and paint lines. An orange outline is a Rows line, a "
                 "blue one a Brightness line, a green one a paint line. Tunnel looks, tones and lamps are not in the cells: the ruler shows the tunnels as bars and the lamps as dots. The wheel zooms, a drag moves along, "
                 "with no tool picked a click puts the photo there. With one, a drag paints: Lighten and Darken give a stroke "
-                "its strength at the centre, Flatten takes the cells to a value, Erase takes the paint out; nodes and points are the brush's reach each way, Soft fades it to the edge. The right button moves "
+                "its strength at the centre, Flatten takes the cells to a value, Erase takes the paint out, Smooth blurs the light along the road (a step, a tunnel's mouth) over the nodes the brush reaches; nodes and points are the brush's reach each way, Soft fades it to the edge. The right button moves "
                 "along while a tool is picked. The white frame is what a dab there would reach. Undo (Cmd+Z) takes the last stroke back, up to 32; Copy paint to... puts this moment's paint at the others. "
                 "Save keeps the paint, Revert drops it.");
     ImGui::SameLine();

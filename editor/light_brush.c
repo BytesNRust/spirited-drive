@@ -66,6 +66,25 @@ int light_stroke_to(LightStroke *s, unsigned node, int row, unsigned *lo, unsign
 
 static int clamped(long v, long lo, long hi) { return (int)(v < lo ? lo : v > hi ? hi : v); }
 
+/* the light shown at a cell as the stroke began: made and paint, 0..255 */
+static int shown_at(const LightStroke *s, long node, int point)
+{
+    const size_t at = (size_t)node * LT_POINTS + (size_t)point;
+    return clamped((long)s->base[at] + s->before[at], 0, 255);
+}
+
+/* the mean light along the road about a node, over the brush's reach (at least one node each way), as the stroke began; the ends of the track take what is there */
+static double stretch_mean(const LightStroke *s, unsigned node, int point)
+{
+    const long reach = s->brush.nodes < 1 ? 1 : s->brush.nodes;
+    long sum = 0, count = 0;
+    for (long n = (long)node - reach; n <= (long)node + reach; n++) {
+        if (n < 0 || n >= (long)s->nodes) continue;
+        sum += shown_at(s, n, point), count++;
+    }
+    return count > 0 ? (double)sum / (double)count : 0.0;
+}
+
 void light_stroke_offsets(const LightStroke *s, unsigned node, int out[LT_POINTS])
 {
     for (int p = 0; p < LT_POINTS; p++) {
@@ -76,6 +95,9 @@ void light_stroke_offsets(const LightStroke *s, unsigned node, int out[LT_POINTS
         if (w > 0.0) {
             if (s->brush.tool == LIGHT_BRUSH_ERASE) {
                 v = old - (int)lround(old * w);
+            } else if (s->brush.tool == LIGHT_BRUSH_SMOOTH) {
+                const int shown = shown_at(s, (long)node, p);
+                v = shown + (int)lround((stretch_mean(s, node, p) - shown) * w) - base;
             } else if (s->brush.tool == LIGHT_BRUSH_FLATTEN) {
                 const int shown = clamped((long)base + old, 0, 255);
                 const int want = shown + (int)lround((s->brush.value - shown) * w);
