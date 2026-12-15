@@ -189,6 +189,8 @@ def main(manager, sign):
         out = run()
         check(lines(out, "catalogue: ") == ["|none"] and lines(out, "entry: ") == [], "a bad signature shows nothing", out)
         server.shutdown()
+    if failures:   # the first line a log shows: which checks failed, and the requests the server saw (the retry's log keeps only the test's name)
+        print("manager_catalogue FAILED: " + "; ".join(failures) + " | server saw: %s" % Server.seen, file=sys.stderr)
     return 1 if failures else 0
 
 
