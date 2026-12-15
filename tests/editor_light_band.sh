@@ -73,6 +73,14 @@ cp "$work/AL1.before" "$file"
 studio "$brush,ui-click:undo,light-idle:600,ui-click:save,light-idle:600" || fail "undo of the only stroke: $(tail -3 "$work/log")"
 cmp -s "$file" "$work/AL1.before" || fail "undo of the only stroke left: $(diff "$work/AL1.before" "$file" | head -3)"
 
+# Smooth: a stroke across the edge of the Rows line (node 90, 89 beside 250) blurs it along the road: the two nodes at the edge meet, the ones further on are level and stay unpainted
+cp "$work/AL1.before" "$file"
+studio "$start,ui-click:light_brush_smooth,ui-span:light_band,0.72,0.78,light-idle:600,ui-click:save,light-idle:600" || fail "the smooth stroke: $(tail -3 "$work/log")"
+grep -q '^  paint 89 6[0-9] ' "$file" || fail "node 89 was not lifted towards the 250 beside it: $(grep '^  paint 8[89]' "$file" | head -2)"
+grep -q '^  paint 90 -6[0-9] ' "$file" || fail "node 90 was not brought down towards the 89 beside it: $(grep '^  paint 9[01]' "$file" | head -2)"
+grep -q '^  paint 80 ' "$file" && fail "a level stretch was painted by Smooth"
+grep -q '^  paint 100 ' "$file" && fail "a node past the drag was painted by Smooth"
+
 # Copy paint to...: Day's lines at Night; a node painted otherwise there asks first
 cp "$work/AL1.painted" "$file"
 copy="$start,ui-click:light_paint_copy,ui-click:paint_copy_Night,light-idle:600"
