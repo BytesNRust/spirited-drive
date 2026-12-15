@@ -14,8 +14,8 @@ import shutil
 import subprocess
 import sys
 
-# says it left a part out and exits 0 with what it did check: package_game_only without hdiutil ran the workflow checks
-PARTIAL = {"package_game_only.sh"}
+# says it left a part out and exits 0 with what it did check: package_game_only without hdiutil, package_macos_zip without ditto: the workflow checks ran
+PARTIAL = {"package_game_only.sh", "package_macos_zip.sh"}
 
 SH_SKIP_PASS = re.compile(r"""\b(echo|printf)\b[^#|;]*\bskip.*\bexit 0\b""", re.I)
 PY_SKIP_PASS = re.compile(r"""print\([^\n]*skipped[^\n]*\n\s*sys\.exit\(0\)""", re.I)
