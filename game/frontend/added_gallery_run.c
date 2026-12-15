@@ -89,6 +89,7 @@ int added_gallery_run(const CarPieceCard *c, GalleryState *s, const GalleryRunOp
             result = added_gallery_input(c, s, press);
             changed |= memcmp(&was, s, sizeof was) != 0;
             if (was.scroll != s->scroll) added_gallery_scroll_touch(&scroll, o->now(o->ctx));   /* by hand: the clock starts over */
+            if (was.setup && s->setup && was.row != s->row) o->moved(o->ctx);   /* a row of the open panel lit by a key or the pad: as a tile lit */
             if (was.setup != s->setup) o->shutter(o->ctx, s, s->setup);
             if (was.transmission != s->transmission || was.abs != s->abs || was.traction != s->traction) o->apply(o->ctx, s);
             if (was.setup && s->setup && (was.paint != s->paint || was.skin != s->skin || was.transmission != s->transmission || was.abs != s->abs ||
