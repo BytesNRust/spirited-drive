@@ -41,6 +41,8 @@ static void drop_road(App *a)
 {
     free(a->tmask_rgba);
     kit_art_free(&a->kart.art);
+    free(a->kart.sizes);
+    a->kart.sizes = NULL, a->kart.size_count = a->kart.sizes_read = 0;
     free(a->kart.rgba);
     a->kart.rgba = NULL;
     free(a->kit_plan);

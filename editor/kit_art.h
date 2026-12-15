@@ -61,6 +61,23 @@ int kit_art_add(const char *kit, int stage, const char *png, int w, int h, int *
  * nothing written, on a refusal. */
 int kit_art_add_road(const char *kit, int stage, const char *like, const char *png, int *id, char *why, size_t why_cap);
 
+/* A picture the author gave different sizes in different banks of a stage (day, dusk, mirror, rally show the same picture: the race wants one size).
+ * Only pictures whose sizes are not as the kit was made are listed: a difference the track came with is not the author's. */
+enum { KIT_ART_SIZE_NOTES = 64 };   /* the most listed: Problems says how many more */
+
+typedef struct {
+    int stage;                  /* from 1 */
+    char name[KIT_ART_NAME];
+    int count;                  /* the banks it is in */
+    int part[KIT_ART_BANKS];    /* each as an index of TRACK_KIT_PARTS */
+    int w[KIT_ART_BANKS], h[KIT_ART_BANKS];
+} KitSizeNote;
+
+/* The pictures of the kit whose sizes differ between banks, up to `cap`; returns how many (0 for a kit that cannot be read). */
+int kit_art_size_notes(const char *kit, KitSizeNote *out, int cap);
+/* The Problems line for a note: "Stage 1: c0/c1/x.png is 64 x 48 in Day (English), 32 x 32 in Dawn and dusk". */
+void kit_art_size_text(const KitSizeNote *note, char *out, size_t cap);
+
 void kit_art_free(KitArt *art);
 
 #ifdef __cplusplus

@@ -187,6 +187,8 @@ typedef struct {
         int w, h;
         unsigned serial;         /* one more for each new picture, so that the window makes its texture again */
         int new_w, new_h;        /* the size typed for Resize; the picked picture's on a pick */
+        KitSizeNote *sizes;      /* the pictures sized differently in different banks (kit_art_size_notes), read when Problems asks and again after a change */
+        int size_count, sizes_read;
     } kart;
     struct {                     /* a whole track's sky (kit_sky.h): the stage on show, read when it is picked; first[] each stage's text as first read, for Put it back */
         int scanned, stage, ok;
@@ -801,6 +803,8 @@ int app_kit_sky_set(App *a, KitSkyField field, int value);   /* written at once;
 int app_kit_sky_back(App *a);              /* the stage's file as it was first read */
 void app_kit_sky_reread(App *a);
 int app_kit_art_pick(App *a, int i);
+/* The pictures whose sizes differ between a stage's banks, in `*count`, read from the files once and again after a picture changed (Problems asks every frame). */
+const KitSizeNote *app_kit_size_notes(App *a, int *count);
 void app_kit_art_reread(App *a);   /* reads the bank on show again and picks the same picture */
 int app_kit_art_revert(App *a);
 /* Puts a->tex_png into the picked picture (NULL scales the one there: png 0) at w x h, 0 0 for its own size; kit_art_set. */
