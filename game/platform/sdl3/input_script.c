@@ -303,6 +303,14 @@ static void pad_apply(uint32_t now)
 /* the full screen chord's press, as the system sends it: the event loop takes it as a player's */
 static void fullscreen_push(ScriptEvent *e)
 {
+    if (SDL_strcmp(e->text, "CLOSE") == 0) {   /* ms:CLOSE: the window's close button (or Cmd-Q), as the system sends it */
+        SDL_Event quit;
+        SDL_zero(quit);
+        quit.type = SDL_EVENT_QUIT;
+        if (!SDL_PushEvent(&quit)) port_log("platform: the script's window close could not be sent: %s\n", SDL_GetError());
+        e->seen = true;
+        return;
+    }
     SDL_Event key;
     SDL_zero(key);   /* the whole union: { 0 } leaves the other members' bytes as they were (GCC) */
     key.type = SDL_EVENT_KEY_DOWN, key.key.down = true;
@@ -347,8 +355,9 @@ void input_script_load(void)
         } else if (shot_item(item, &e)) {
             script_shots = true;
             script[script_count++] = e;
-        } else if (SDL_sscanf(item, "%u:%15s", &e.at_ms, name) == 2 && SDL_strcmp(name, "FULLSCREEN") == 0) {
+        } else if (SDL_sscanf(item, "%u:%15s", &e.at_ms, name) == 2 && (SDL_strcmp(name, "FULLSCREEN") == 0 || SDL_strcmp(name, "CLOSE") == 0)) {
             e.scancode = -9;
+            if (name[0] == 'C') SDL_strlcpy(e.text, "CLOSE", sizeof e.text);
             script[script_count++] = e;
         } else if (SDL_sscanf(item, "%u:MOUSE:%d:%d", &e.at_ms, &e.x, &e.y) == 3) {
             script[script_count++] = e;

@@ -178,12 +178,30 @@ static unsigned chord_mods(SDL_Keymod mod)
            ((mod & SDL_KMOD_GUI) != 0 ? FULLSCREEN_MOD_GUI : 0u) | ((mod & SDL_KMOD_SHIFT) != 0 ? FULLSCREEN_MOD_SHIFT : 0u);
 }
 
+static bool close_asks, close_pending;   /* port: see platform_close_asks */
+
+void platform_close_asks(bool asks) { close_asks = asks, close_pending = false; }
+bool platform_close_asked(void)
+{
+    const bool was = close_pending;
+    close_pending = false;
+    return was;
+}
+void platform_close_drop(void)
+{
+    SDL_PumpEvents();
+    SDL_FlushEvent(SDL_EVENT_QUIT);   /* a close that came while the question was open */
+    close_pending = false;
+}
+static bool close_confirmed;
+void platform_close_confirmed(void) { close_confirmed = true; }
+
 bool platform_poll_events(void)
 {
     static bool quit;  /* the window closed: every caller after the first sees it too (a race's loop, then a screen's) */
     SDL_Event event;
     bool toggle_pending = false;
-    if (quit) return false;
+    if (quit || close_confirmed) return quit = true, false;
     /* port: a binding's key held or let go while nothing reads the pad (the pause's wait, a race on the keyboard) */
     pad_keys_refresh();
     key_latch_pump((uint32_t)SDL_GetTicks());
@@ -191,6 +209,10 @@ bool platform_poll_events(void)
     if (input_script_active()) input_script_latch_presses();
     while (SDL_PollEvent(&event)) {
         if (event.type == SDL_EVENT_QUIT) {
+            if (close_asks) {
+                close_pending = true;   /* the screen asks; its answer ends this loop (platform_close_confirmed) or not */
+                continue;
+            }
             quit = true;
             return false;
         }

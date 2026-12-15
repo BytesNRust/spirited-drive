@@ -18,6 +18,7 @@
 #include "game/frontend/edition_rules.h"
 #include "game/frontend/unlock_level.h"
 #include "game/sys/port_log.h"
+#include "game/sys/close_ask.h"
 #include "game/sys/port_profile.h"
 
 #include <stdio.h>
@@ -659,6 +660,13 @@ static void draw_page(Page *p, PortExtras *e, int16_t unlock, int32_t bank, cons
     p->redraw = 0;
 }
 
+/* the screen's edits against what Cancel would put back: a window close would lose the difference (only config.dat is saved on a close) */
+static int extras_unsaved(const void *ctx)
+{
+    const Page *p = ctx;
+    return memcmp(p->e, p->kept, sizeof *p->e) != 0 || *p->unlock != *p->kept_unlock;
+}
+
 int extras_menu_run(PortExtras *e, int16_t *unlock, int32_t bank, const ExtrasMenuOps *o)
 {
     PortExtras input = *e;
@@ -668,6 +676,7 @@ int extras_menu_run(PortExtras *e, int16_t *unlock, int32_t bank, const ExtrasMe
     static Page p;   /* the snapshot of a sub-screen's rows is a PortExtras: not on the stack, the web build's is 64 KB */
     memset(&p, 0, sizeof p);
     p.selected = NONE, p.redraw = 1, p.result = -1, p.e = e, p.unlock = unlock, p.kept = &input, p.kept_unlock = &input_unlock;
+    input_close_unsaved(extras_unsaved, &p), input_close_backdrop(1);
     arrive(&p);
     static Bgnd bgnd;   /* 300 KB: not on the stack, the web build's is 64 KB */
     bgnd.ready = 0;
@@ -706,6 +715,7 @@ int extras_menu_run(PortExtras *e, int16_t *unlock, int32_t bank, const ExtrasMe
         if (k != 0 || clicked) o->ticks(o->ctx), p.armed = 0, p.rest = 0;
         o->music(o->ctx);
     }
+    input_close_unsaved(NULL, NULL), input_close_backdrop(0);
     if (p.result != 1) *e = input, *unlock = input_unlock;
     /* port: the display faded out as this leaves, the way 00423d28's close_screen does, after the last thing drawn --
      * a fade_out earlier would black the screen out while it was still up. Only with a clean background: without one

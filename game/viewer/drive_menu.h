@@ -39,4 +39,8 @@ void drive_menu_run(void *menu);
 
 void drive_menu_close(DriveMenu *m);
 
+/* port: the window closed in a race: the race's picture (w x h, with its 256-colour palette) is put on the menus' screen, so the game's Exit question
+ * (input_close_ask_now) is drawn over it. A picture of another size than the menus' screen is not shown (the question is over black). */
+void drive_menu_show_race(const DriveMenu *m, const uint8_t *picture, int w, int h, const uint8_t *palette);
+
 #endif

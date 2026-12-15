@@ -9,6 +9,7 @@
 #include "game/race/race_chase.h"
 #include "game/race/race_detail.h"
 #include "game/race/race_sound.h"
+#include "game/sys/close_ask.h"
 #include "game/sys/port_log.h"
 
 #include <string.h>
@@ -36,6 +37,7 @@ static void serve(void *ctx)
 {
     PauseCtx *c = ctx;
     if (!platform_poll_events()) c->p->quit = 1;
+    else if (platform_close_asked() && input_close_ask_now()) c->p->quit = 1;   /* port: the window closed while paused: the Exit question over the pause */
     if (c->p->quit) {
         c->pause.pause = c->pause.pause == 0;
         return;

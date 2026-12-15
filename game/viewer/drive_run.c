@@ -20,6 +20,7 @@
 #include "viewer/drive_audio.h"
 #include "game/race/drive_clock.h"
 #include "race/input_queue.h"
+#include "game/sys/close_ask.h"
 #include "viewer/drive_interp.h"
 #include "viewer/race_stats.h"
 #include "viewer/light_edit.h"
@@ -169,6 +170,18 @@ static int net_loopback(void)
 
 static uint32_t clock_rate(void) { return drive_clock_rate_of(getenv("TNFS_CLOCK_RATE"), drive_link_on, net_loopback()); }
 
+/* port: the window closed in the race: the game's Exit question over the race, the time it takes not the race's (the timer stands still as in the menu).
+ * Yes leaves the game by its normal exit; No goes on with the race as it was. */
+static void close_asked(DriveRun *r)
+{
+    const uint32_t start = platform_ticks_ms();
+    int width;
+    drive_menu_show_race(&drive_menu, drive_output(r->pixels, &width), width, drive_output_height(), r->t->art.palette);
+    const int yes = input_close_ask_now();
+    drive_pause.paused_ms += platform_ticks_ms() - start;
+    if (yes) r->quit = 1;
+}
+
 static void run_service(void *ctx)
 {
     DriveRun *r = ctx;
@@ -180,6 +193,7 @@ static void run_service(void *ctx)
     }
     drive_audio_pump();
     if (!platform_poll_events()) r->quit = 1;
+    else if (platform_close_asked()) close_asked(r);
     for (PlatformKey key; (key = platform_next_key()) != PLATFORM_KEY_NONE;)  /* Esc is the menu's (004557f4) */
         if (key == PLATFORM_KEY_ESCAPE && drive_pause.menu == NULL) r->quit = 1;
     if (replay_exit_wanted() && drive_replay.dir.end_clock > 0 && drive_sim.race.tick >= drive_replay.dir.end_clock && !r->quit) {
@@ -816,6 +830,7 @@ int drive_window(const Track *t, uint8_t *pixels)
     while (!drive_menus_on && !r.quit && platform_poll_events()) {  /* the race over: its last picture until Escape */
         for (PlatformKey key; (key = platform_next_key()) != PLATFORM_KEY_NONE;)
             if (key == PLATFORM_KEY_ESCAPE) r.quit = 1;
+        if (platform_close_asked() && input_close_ask_now()) r.quit = 1;   /* port: the window closed on the last picture */
         render_drive(t, pixels);
         present_drive(t, pixels);
         drive_audio_pump();

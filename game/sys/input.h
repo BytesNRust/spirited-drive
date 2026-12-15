@@ -5,6 +5,7 @@
 #ifndef TNFS_INPUT_H
 #define TNFS_INPUT_H
 
+#include "game/sys/close_ask.h"
 #include "game/sys/joystick.h"
 
 #include <stdint.h>
@@ -58,6 +59,10 @@ void input_pump(void);
 
 /* A window closed: `hook` runs before the process ends (the front end's config.dat save); NULL none. */
 void input_on_close(void (*hook)(void));
+/* port: the window's close asks first: `ask` (the screen's own question, 1 for yes) is called from input_pump when the window was closed, and
+ * only a yes ends the process; a no goes on where the player was. One question at a time: closes while it is open are dropped. NULL: a close ends
+ * the process at once. */
+void input_on_close_ask(int (*ask)(void));
 
 /* 0049b6fc: next typed character in the game's encoding (CP437, as its
  * fonts), 0x08 backspace, 0x0d Enter, 0x1b Escape, KEY_DELETE, or 0. */

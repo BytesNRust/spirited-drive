@@ -432,6 +432,18 @@ int drive_menu_open(DriveMenu *m, const char *data_root)
     return 1;
 }
 
+void drive_menu_show_race(const DriveMenu *m, const uint8_t *picture, int w, int h, const uint8_t *palette)
+{
+    int32_t sw = 0, sh = 0;
+    uint8_t *const screen = m->ready ? ea_picture_pixels(ea_screen(), &sw, &sh) : NULL;
+    if (screen == NULL || sw != VIDEO_WIDTH || sh != VIDEO_HEIGHT || w < VIDEO_WIDTH || w % VIDEO_WIDTH != 0 || h * VIDEO_WIDTH != w * VIDEO_HEIGHT) return;
+    const int step = w / VIDEO_WIDTH;   /* the race's render scale: one pixel of each step x step */
+    for (int y = 0; y < VIDEO_HEIGHT; y++)
+        for (int x = 0; x < VIDEO_WIDTH; x++) screen[y * VIDEO_WIDTH + x] = picture[(size_t)y * (size_t)step * (size_t)w + (size_t)x * (size_t)step];
+    video_set_palette(0, 256, palette);
+    pointer_range(0, 0, VIDEO_WIDTH, VIDEO_HEIGHT);
+}
+
 void drive_menu_close(DriveMenu *m)
 {
     if (m->shared) {

@@ -5,6 +5,7 @@
 #include <stdio.h>
 #include <string.h>
 #include "game/sys/port_log.h"
+#include "game/sys/close_ask.h"
 
 enum { ENTER = 0xd, ESCAPE = 0x1b, SPACE = 0x20, UP = 0x4800, LEFT = 0x4b00, RIGHT = 0x4d00, DOWN = 0x5000,
        LEFT_BUTTON = 1, RIGHT_BUTTON = 2 };
@@ -63,6 +64,7 @@ typedef struct Menu {
     int released;            /* esp + 0xa2c: the buttons seen up */
     int16_t leave;           /* esp + 0xa20 */
     PortControls kept_port;  /* port: controls.cfg's bindings on entry */
+    const PortControls *now; /* port: the bindings as the pages have them (st->plus->port) */
     int cancelled;           /* port: Cancel or Escape: nothing is saved */
     int nav_lit;             /* port: the page indicator's triangle the pointer is on (controls_plus.h), 0 none */
     int16_t kept[CONTROLS_SHORTS];  /* esp + 0x920: the controls on entry */
@@ -532,10 +534,17 @@ static int three_pages(const ControlsMenuState *st)
     return st->plus != NULL && st->plus->port_three_pages != 0;
 }
 
+/* port: a window close keeps config.dat's side only: the added pages' changes (saved at Done) would be lost */
+static int controls_unsaved(const void *ctx)
+{
+    const Menu *m = ctx;
+    return m->now != NULL && memcmp(m->now, &m->kept_port, sizeof m->kept_port) != 0;
+}
+
 static void open_screen(Menu *m, int32_t mode, const ControlsMenuState *st, const ControlsMenuOps *o)
 {
     memcpy(m->kept, st->controls, sizeof m->kept);
-    if (st->plus) m->kept_port = *st->plus->port;
+    if (st->plus) m->kept_port = *st->plus->port, m->now = st->plus->port, input_close_unsaved(controls_unsaved, m);
     m->names = DEVICE_NAME[*st->german != 0];
     for (int i = 0; i < FIELDS; i++) m->pictures[i] = o->picture_new(o->ctx, PICTURE_W, PICTURE_H, 0);
     m->scratch = o->picture_new(o->ctx, PICTURE_W, PICTURE_H, 0);
@@ -626,6 +635,7 @@ int32_t controls_menu(const ControlsMenuState *st, int32_t mode, const ControlsM
         }
     }
     close_screen(&m, ops);
+    input_close_unsaved(NULL, NULL);
     if (st->plus && !m.cancelled && memcmp(st->plus->port, &m.kept_port, sizeof m.kept_port) != 0)
         ops->plus_save(ops->ctx, st->plus->port);   /* port */
     return m.leave;

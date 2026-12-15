@@ -38,6 +38,7 @@ static int32_t glue_config_load(void *ctx)
     (void)ctx;
     const int32_t defaults = config_load();
     input_on_close(save_on_close);
+    input_on_close_ask(menu_glue_ask_exit);   /* port: a window closed asks the game's Exit question first */
     input_link_words(&menu_words.link_game, &menu_words.link_lost);
     return defaults;
 }

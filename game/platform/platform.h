@@ -76,6 +76,15 @@ typedef enum {
 /* Pumps OS events. Returns false once the user asked to quit. */
 bool platform_poll_events(void);
 
+/* port: the window's close button (or Cmd-Q). With `asks` on, a close does not end platform_poll_events: it is kept as a request the
+ * screen in use answers (the game asks "Exit to system ?"); `platform_close_asked` says there is one (and takes it: repeated closes
+ * while one is open are one, and closes that came while the question was open are dropped by `platform_close_drop`), and
+ * `platform_close_confirmed` makes platform_poll_events end as a close did before. With `asks` off (the default) a close ends it at once. */
+void platform_close_asks(bool asks);
+bool platform_close_asked(void);
+void platform_close_drop(void);
+void platform_close_confirmed(void);
+
 /* port: the window is on screen (not hidden, minimised or covered): a window that is not shown draws nothing the player sees. True with no window and on a headless driver. */
 bool platform_window_shown(void);
 

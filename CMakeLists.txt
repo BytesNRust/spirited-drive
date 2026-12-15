@@ -279,6 +279,7 @@ add_library(tnfs_game_logic STATIC
     game/frontend/config_dat.c
     game/frontend/extras_apply.c
     game/frontend/extras_menu.c
+    game/sys/close_ask.c
     game/frontend/control_central_art.c
     game/frontend/disk_room.c
     game/frontend/file_list.c
@@ -3027,6 +3028,10 @@ if(NOT EMSCRIPTEN)
         add_test(NAME net_quit_host_close COMMAND env BASE_PORT=15220 STEP_TIMEOUT=300 RACE_TIMEOUT=900
             bash ${CMAKE_SOURCE_DIR}/tools/link_loopback.sh $<TARGET_FILE_DIR:tnfs> hostclose ${CMAKE_BINARY_DIR}/net_quit_host_close)
         set_tests_properties(net_quit_host_close PROPERTIES TIMEOUT 1200 RESOURCE_LOCK link_loopback)
+        # a guest's window closed in the race: the Exit question over the running race, Yes: the guest leaves by the normal exit, the others are told it left
+        add_test(NAME net_guest_close COMMAND env CLIENTS=2 BASE_PORT=15260 STEP_TIMEOUT=300 RACE_TIMEOUT=900
+            bash ${CMAKE_SOURCE_DIR}/tools/link_loopback.sh $<TARGET_FILE_DIR:tnfs> guestclose ${CMAKE_BINARY_DIR}/net_guest_close)
+        set_tests_properties(net_guest_close PROPERTIES TIMEOUT 1200 RESOURCE_LOCK link_loopback)
         # leaving a game's Control Central on purpose (Esc and Yes) goes one level up, to Multiplayer, for the host and for a guest (whose host is then gone: told, and there too)
         add_test(NAME net_kick_lobby COMMAND env BASE_PORT=15380 STEP_TIMEOUT=300 RACE_TIMEOUT=300
             bash ${CMAKE_SOURCE_DIR}/tools/link_loopback.sh $<TARGET_FILE_DIR:tnfs> kick ${CMAKE_BINARY_DIR}/net_kick_lobby)
@@ -3807,6 +3812,9 @@ if(NOT EMSCRIPTEN)
         set_tests_properties(hud_lights_strip PROPERTIES TIMEOUT 400)
         # the menus' music still playing in Control Central: the front end's bank freed on the way stops its own voices, not the music's stream
         add_test(NAME menu_music_kept COMMAND ${CMAKE_COMMAND} -DTNFS=$<TARGET_FILE:tnfs> -DREPO=${CMAKE_SOURCE_DIR} -DWORK=${CMAKE_BINARY_DIR}/menu_music_kept -P ${CMAKE_SOURCE_DIR}/tests/menu_music_kept.cmake)
+        # the window's close asks the game's Exit question; No keeps the game, Yes leaves by the normal exit
+        add_test(NAME window_close_asks COMMAND ${CMAKE_COMMAND} -DTNFS=$<TARGET_FILE:tnfs> -DREPO=${CMAKE_SOURCE_DIR} -DWORK=${CMAKE_BINARY_DIR}/window_close_asks -P ${CMAKE_SOURCE_DIR}/tests/window_close_asks.cmake)
+        set_tests_properties(window_close_asks PROPERTIES TIMEOUT 400)
         # dep65: Restomod's switches kept as the player's choice through Options and Lost Vegas, and the card saying what each track runs
         add_test(NAME variant_choice_kept COMMAND ${CMAKE_COMMAND} -DTNFS=$<TARGET_FILE:tnfs> -DREPO=${CMAKE_SOURCE_DIR} -DWORK=${CMAKE_BINARY_DIR}/variant_choice_kept -P ${CMAKE_SOURCE_DIR}/tests/variant_choice_kept.cmake)
         # the soft shadow with the light off: a car row drawn with no light loaded (car_soft_shadow is its own switch)
@@ -4144,6 +4152,7 @@ set(TNFS_E2E_TESTS
     stats_mods_isolation
     stats_funnel_data
     menu_music_kept
+    window_close_asks
     variant_choice_kept
     live_mode_switch_race fullscreen_race
     mods_live_switch_race
