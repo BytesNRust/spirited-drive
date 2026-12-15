@@ -74,7 +74,8 @@ run "build" || fail "the build with a PSD of stage 2: $(tail -5 "$work/log")"
 # a resized picture reaches the built track, and a bank too big for the game's buffer is refused at the build
 "$unit" "$kit" "$work/red.png" >/dev/null || fail "the kit after the runs"
 first=$(cd "$kit/stage1/art/day-english" && find . -name '*.png' | sed 's|^\./||' | LC_ALL=C sort | head -1)
-run "ui-click:step_Look,patience:10,ui-click:kit_art_picture_0,patience:5,ui-click:kit_art_size_w,key:Cmd+A,ui-text:64,key:Tab,ui-click:kit_art_size_h,key:Cmd+A,ui-text:48,key:Tab,ui-click:kit_art_resize,patience:10" || fail "Resize in the window: $(tail -5 "$work/log")"
+run "ui-click:step_Look,patience:10,ui-click:kit_art_picture_0,patience:5,ui-click:kit_art_size_w,key:Cmd+A,ui-text:64,key:Tab,ui-click:kit_art_size_h,key:Cmd+A,ui-text:48,key:Tab,ui-click:kit_art_resize,patience:10,ui-rect:kit_art_size_note" || fail "Resize in the window, then Problems names the picture: $(tail -5 "$work/log")"
+grep -q "^ui rect: kit_art_size_note " "$work/log" || fail "no size warning in Problems: $(grep -i 'ui rect' "$work/log" | tail -2)"
 rm -rf "$kit/build"
 "$studio" track build "$kit" >"$work/log" 2>&1 || fail "build with a resized picture: $(cat "$work/log")"
 built=$("$unit" --size "$kit/build/piece/SIMDATA/ETRACKFM/MYROAD1_001.FAM" "$first")

@@ -513,8 +513,21 @@ int app_kit_art_pick(App *a, int i)
     return a->kart.rgba != NULL;
 }
 
+const KitSizeNote *app_kit_size_notes(App *a, int *count)
+{
+    if (!a->kart.sizes_read) {
+        free(a->kart.sizes);
+        a->kart.sizes = malloc(KIT_ART_SIZE_NOTES * sizeof *a->kart.sizes);
+        a->kart.size_count = a->kart.sizes != NULL ? kit_art_size_notes(a->dir, a->kart.sizes, KIT_ART_SIZE_NOTES) : 0;
+        a->kart.sizes_read = 1;
+    }
+    *count = a->kart.size_count;
+    return a->kart.sizes;
+}
+
 void app_kit_art_reread(App *a)
 {
+    a->kart.sizes_read = 0;
     char name[KIT_ART_NAME] = "";
     if (!a->kart.scanned) return;
     if (a->kart.sel >= 0 && a->kart.sel < a->kart.art.count) snprintf(name, sizeof name, "%s", a->kart.art.item[a->kart.sel].name);
@@ -526,6 +539,7 @@ void app_kit_art_reread(App *a)
 
 int app_kit_art_revert(App *a)
 {
+    a->kart.sizes_read = 0;
     char why[200] = "";
     const int i = a->kart.sel;
     if (i < 0 || i >= a->kart.art.count) return 0;
@@ -552,6 +566,7 @@ int app_kit_art_revert(App *a)
 
 int app_kit_art_set(App *a, int png, int w, int h)
 {
+    a->kart.sizes_read = 0;
     char why[200] = "";
     const int i = a->kart.sel;
     if (i < 0 || i >= a->kart.art.count) return 0;
@@ -568,6 +583,7 @@ int app_kit_art_set(App *a, int png, int w, int h)
 
 int app_kit_art_add(App *a)
 {
+    a->kart.sizes_read = 0;
     char why[200] = "";
     int id = 0, kind = 0;
     if (!kit_art_add(a->dir, a->kart.stage, a->tex_png, 0, 0, &id, &kind, why, sizeof why)) {
@@ -591,6 +607,7 @@ int app_kit_art_add(App *a)
 
 int app_kit_art_add_road(App *a)
 {
+    a->kart.sizes_read = 0;
     char why[200] = "", like[KIT_ART_NAME];
     int id = 0;
     if (a->kart.sel < 0 || a->kart.sel >= a->kart.art.count) return 0;

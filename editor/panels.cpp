@@ -351,6 +351,19 @@ static void project_problems(App *a)
             any = true;
         }
     }
+    if (a->kind == APP_KIND_KIT) {   // a picture sized differently in two banks of a stage: the race wants one size for all its looks
+        int count = 0;
+        const KitSizeNote *notes = app_kit_size_notes(a, &count);
+        for (int i = 0; i < count; i++) {
+            char text[APP_MSG];
+            kit_art_size_text(&notes[i], text, sizeof text);
+            ImGui::PushStyleColor(ImGuiCol_Text, WARN_TEXT);
+            ImGui::TextWrapped("warning: %s", text);
+            if (i == 0) ui_probe("kit_art_size_note");
+            ImGui::PopStyleColor();
+            any = true;
+        }
+    }
     if (app_tweak_active(a) && a->tweak_report[0] != '\0') {
         ImGui::TextColored(strcmp(a->tweak_report, "ok") == 0 ? OK_TEXT : BAD_TEXT, "Check: %s", a->tweak_report);
         any = true;

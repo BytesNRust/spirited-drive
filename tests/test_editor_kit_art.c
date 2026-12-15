@@ -149,6 +149,28 @@ static void sizes(const char *kit, int part, const char *name, const char *red)
     free(table);
 }
 
+/* a picture sized in one bank only is listed, with the sizes; the same size in every bank, or put back, is not */
+static void size_notes(const char *kit, int part, const char *name)
+{
+    char why[200] = "", text[400];
+    KitSizeNote notes[8];
+    CHECK(kit_art_size_notes(kit, notes, 8) == 0, "a new kit has no size to warn of");
+    CHECK(kit_art_set(kit, 1, part, name, NULL, 64, 48, why, sizeof why), "resize: %s", why);
+    const int n = kit_art_size_notes(kit, notes, 8);
+    CHECK(n == 1, "one picture sized in one bank: %d notes", n);
+    if (n == 1) {
+        CHECK(notes[0].stage == 1 && strcmp(notes[0].name, name) == 0 && notes[0].count >= 2, "the picture: stage %d %s, %d banks", notes[0].stage, notes[0].name, notes[0].count);
+        kit_art_size_text(&notes[0], text, sizeof text);
+        CHECK(strstr(text, name) != NULL && strstr(text, "64 x 48") != NULL && strstr(text, "Day (English)") != NULL && strstr(text, "Stage 1") != NULL, "the line: %s", text);
+    }
+    int banks[KIT_ART_BANKS];
+    const int count = kit_art_banks(kit, 1, banks, KIT_ART_BANKS);
+    for (int i = 0; i < count; ++i) CHECK(banks[i] == part || kit_art_set(kit, 1, banks[i], name, NULL, 64, 48, why, sizeof why), "resize the others: %s", why);
+    CHECK(kit_art_size_notes(kit, notes, 8) == 0, "the same size in every bank: nothing to warn of");
+    for (int i = 0; i < count; ++i) CHECK(kit_art_revert(kit, 1, banks[i], name, why, sizeof why), "revert: %s", why);
+    CHECK(kit_art_size_notes(kit, notes, 8) == 0, "put back: nothing");
+}
+
 /* the horizon: replaced at its own size, never resized */
 static void horizon(const char *kit, int part, const char *red)
 {
@@ -583,6 +605,7 @@ int main(int argc, char **argv)
     kit_art_free(&art);
 
     sizes(kit, parts[0], name, argv[2]);
+    size_notes(kit, parts[0], name);
     horizon(kit, parts[0], argv[2]);
 
     why[0] = '\0';

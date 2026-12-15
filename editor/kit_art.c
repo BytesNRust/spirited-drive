@@ -964,3 +964,103 @@ void kit_art_free(KitArt *art)
     free(art->item);
     memset(art, 0, sizeof *art);
 }
+
+typedef struct {
+    char name[KIT_ART_NAME];
+    int part, w, h, changed;   /* changed: its size is not the one the kit was made with */
+} SizeRow;
+
+/* the width and height of `file` in the entries.tsv `text` (a picture's row); 0 when there is none */
+static int row_size(const uint8_t *text, size_t size, const char *file, int *w, int *h)
+{
+    size_t at = 0, n = 0;
+    if (text == NULL || !find_row((const char *)text, size, file, &at, &n)) return 0;
+    *w = number((const char *)text + at, n, TSV_WIDTH), *h = number((const char *)text + at, n, TSV_HEIGHT);
+    return *w > 0 && *h > 0;
+}
+
+/* appends the pictures of bank `part` with their sizes now and as the kit was made */
+static int size_rows(const char *kit, int stage, int part, SizeRow **rows, int *count, int *room)
+{
+    char why[200], path[1024], dir[KIT_ART_NAME], last[KIT_ART_NAME] = "?";
+    KitArt art;
+    FileSet made;
+    ExchangeError err = { { 0 } };
+    fileset_init(&made);
+    uint8_t *now = NULL;
+    size_t now_n = 0;
+    const int scanned = kit_art_scan(kit, stage, part, &art, why, sizeof why);
+    int ok = scanned && made_with(kit, stage, part, &made, &err);
+    for (int i = 0; ok && i < art.count; ++i) {
+        const char *name = art.item[i].name;
+        if (!table_path(kit, stage, part, name, path, sizeof path, dir, sizeof dir)) continue;
+        char rel[KIT_ART_NAME + 16];
+        snprintf(rel, sizeof rel, "%s" SHPI_ENTRIES_FILE, dir);
+        if (strcmp(dir, last) != 0) {   /* the pictures are by name: one table at a time */
+            free(now);
+            now = fsio_read_file(path, &now_n, &err);
+            snprintf(last, sizeof last, "%s", dir);
+        }
+        const SetFile *table = fileset_find(&made, rel);
+        SizeRow r = { "", part, 0, 0, 0 };
+        int mw = 0, mh = 0;
+        if (!row_size(now, now_n, name + strlen(dir), &r.w, &r.h)) continue;
+        snprintf(r.name, sizeof r.name, "%s", name);
+        r.changed = table != NULL && row_size(table->data, table->size, name + strlen(dir), &mw, &mh) && (mw != r.w || mh != r.h);
+        if (*count == *room) {
+            SizeRow *bigger = realloc(*rows, (size_t)(*room = *room * 2 + 64) * sizeof **rows);
+            if (bigger == NULL) { ok = 0; break; }
+            *rows = bigger;
+        }
+        (*rows)[(*count)++] = r;
+    }
+    free(now);
+    if (scanned) kit_art_free(&art);
+    fileset_free(&made);
+    return ok;
+}
+
+static int by_picture(const void *a, const void *b)
+{
+    const SizeRow *x = a, *y = b;
+    const int c = strcmp(x->name, y->name);
+    return c != 0 ? c : x->part - y->part;
+}
+
+int kit_art_size_notes(const char *kit, KitSizeNote *out, int cap)
+{
+    int found = 0;
+    for (int stage = 1; stage <= kit_art_stages(kit); ++stage) {
+        int parts[KIT_ART_BANKS];
+        const int banks = kit_art_banks(kit, stage, parts, KIT_ART_BANKS);
+        SizeRow *rows = NULL;
+        int count = 0, room = 0;
+        for (int b = 0; b < banks; ++b) size_rows(kit, stage, parts[b], &rows, &count, &room);
+        qsort(rows, (size_t)count, sizeof *rows, by_picture);
+        for (int i = 0; i < count;) {
+            int j = i, differ = 0, changed = 0;
+            while (j < count && strcmp(rows[j].name, rows[i].name) == 0) {
+                differ |= rows[j].w != rows[i].w || rows[j].h != rows[i].h;
+                changed |= rows[j].changed;
+                ++j;
+            }
+            if (differ && changed && found < cap) {
+                KitSizeNote *n = &out[found++];
+                memset(n, 0, sizeof *n);
+                n->stage = stage;
+                snprintf(n->name, sizeof n->name, "%s", rows[i].name);
+                for (int k = i; k < j && n->count < KIT_ART_BANKS; ++k) n->part[n->count] = rows[k].part, n->w[n->count] = rows[k].w, n->h[n->count++] = rows[k].h;
+            }
+            i = j;
+        }
+        free(rows);
+    }
+    return found;
+}
+
+void kit_art_size_text(const KitSizeNote *note, char *out, size_t cap)
+{
+    int n = snprintf(out, cap, "Stage %d: %s is", note->stage, note->name);
+    for (int i = 0; i < note->count && n > 0 && (size_t)n < cap; ++i)
+        n += snprintf(out + n, cap - (size_t)n, "%s %d x %d in %s", i > 0 ? "," : "", note->w[i], note->h[i], kit_art_bank_name(note->part[i]));
+}
