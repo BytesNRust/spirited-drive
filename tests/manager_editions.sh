@@ -22,7 +22,7 @@ ids() { sed -n "s/^$2 *= *//p" "$editions/$1.ini" | tr ',' '\n' | grep -c .; }
 open --click row0 --click rows_all
 [ ! -d "$editions" ] || [ -z "$(ls "$editions")" ] || fail "the standard edition wrote a file"
 
-open --click ed_new --click edition --click edition_edition   # it is in the Play bar's list at once
+open --click ed_new --click mode_restomod --click edition --click edition_edition   # it is in the Play bar's list at once
 [ -f "$editions/edition.ini" ] || fail "New made no edition"
 [ "$(ids edition cars)" = 8 ] && [ "$(ids edition tracks)" = 8 ] || fail "a new edition is not the standard eight and eight"
 

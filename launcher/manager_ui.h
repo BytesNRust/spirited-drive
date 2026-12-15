@@ -35,6 +35,7 @@ typedef struct {
     char noticed[EDITION_ID_MAX + 1]; /* the edition `notice` was made for */
     int notice_stale;              /* set when mods or editions changed, to have the notice made again */
     SDL_Texture *icon;           /* the Manager's icon, the Play page's header; NULL when it did not load */
+    SDL_Texture *logo;           /* the game's logo, the picture frame's placeholder; NULL when it did not load */
     EditionsModel *model;        /* the Editions page's, read each time the page is opened */
     ManagerPage shown;           /* the page of the last frame */
 

@@ -414,6 +414,7 @@ int main(int argc, char **argv)
         return 1;
     }
     m.icon = manager_window_icon();
+    m.logo = manager_window_logo();
     rows_read(&m);
     const int scripted = o.frames > 0 || o.click_count > 0;
     int status = 0, click = 0, phase = 0, quiet = 0, listed = 0;   /* the Editions page's list the Play bar has */
@@ -439,10 +440,18 @@ int main(int argc, char **argv)
         /* a click is three frames: the mouse there, the button down, the button up; then two frames for the page it opens */
         if (frame == 2 || (click > 0 && frame > 2 && phase == 5)) {
             printf("page: %s\n", manager_page_name(m.page));
-            printf("mode note: %s\n", play_mode_note(m.choice.mode));
             {
                 float x, y, w, h;
                 if (ui_probe_find("play", &x, &y, &w, &h)) printf("play button: %.0f|%.0f|%.0f|%.0f\n", x, y, w, h);
+            }
+            if (m.page == PAGE_PLAY) {
+                char line[EDITION_NAME_MAX + 64], name[EDITION_NAME_MAX + 1] = "";
+                for (int i = 0; i < m.edition_count; i++)
+                    if (strcmp(m.choice.edition, m.editions[i].id) == 0) snprintf(name, sizeof name, "%s", m.editions[i].name);
+                play_edition_line(m.choice.mode, name, line, sizeof line);
+                printf("showcase: %s|%s|%s\n", play_mode_tag(m.choice.mode), play_mode_body(m.choice.mode), play_mode_fine(m.choice.mode));
+                printf("placeholder: %s|logo=%s\n", play_picture_reason(), m.logo != NULL ? "yes" : "no");
+                printf("edition line: %s\n", line);
             }
             if (m.page == PAGE_PLAY) printf("play header: Spirited Drive %s|icon=%s\n", TNFS_VERSION, m.icon != NULL ? "yes" : "no");
             if (m.choice.mode == PLAY_RESTOMOD && m.notice[0] != '\0') printf("notice: %s\n", m.notice);
@@ -495,6 +504,7 @@ int main(int argc, char **argv)
     play_free(&run);
     install_wait(&job);
     SDL_DestroyTexture(m.icon);
+    SDL_DestroyTexture(m.logo);
     manager_window_close();
     SDL_Quit();
     return status;

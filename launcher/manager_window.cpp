@@ -99,16 +99,29 @@ SDL_Texture *manager_window_picture(const char *path)
     return t;
 }
 
+static SDL_Texture *texture_from_png(const unsigned char *png, size_t size)
+{
+    SDL_IOStream *const io = SDL_IOFromConstMem(png, size);
+    SDL_Surface *const s = io != nullptr ? SDL_LoadPNG_IO(io, true) : nullptr;
+    SDL_Texture *const t = s != nullptr ? SDL_CreateTextureFromSurface(g_ren, s) : nullptr;
+    SDL_DestroySurface(s);
+    return t;
+}
+
 SDL_Texture *manager_window_icon(void)
 {
     static const unsigned char PNG[] = {
 #include "manager_icon.inc"
     };
-    SDL_IOStream *const io = SDL_IOFromConstMem(PNG, sizeof PNG);
-    SDL_Surface *const s = io != nullptr ? SDL_LoadPNG_IO(io, true) : nullptr;
-    SDL_Texture *const t = s != nullptr ? SDL_CreateTextureFromSurface(g_ren, s) : nullptr;
-    SDL_DestroySurface(s);
-    return t;
+    return texture_from_png(PNG, sizeof PNG);
+}
+
+SDL_Texture *manager_window_logo(void)
+{
+    static const unsigned char PNG[] = {
+#include "manager_logo.inc"
+    };
+    return texture_from_png(PNG, sizeof PNG);
 }
 
 SDL_Texture *manager_window_rgb(const uint8_t *rgb, int w, int h)

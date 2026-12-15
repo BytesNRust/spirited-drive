@@ -31,10 +31,10 @@ printf 'name=Alpha\ncars=viper\ntracks=alpine\n' > "$work/player/editions/alpha.
 stub 0
 
 run play
-started "--mode restomod --edition original"
+started "--mode restored"
 has "game ended: 0"
 
-run edition edition_alpha play
+run mode_restomod edition edition_alpha play
 started "--mode restomod --edition alpha"
 run play
 started "--mode restomod --edition alpha"

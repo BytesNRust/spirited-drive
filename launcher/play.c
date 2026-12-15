@@ -5,11 +5,36 @@ static const char *const MODE_KEY[PLAY_MODES] = { "stock", "restored", "restomod
 
 const char *play_mode_key(int mode) { return MODE_KEY[mode >= 0 && mode < PLAY_MODES ? mode : PLAY_RESTOMOD]; }
 
-const char *play_mode_note(int mode)
+const char *play_mode_tag(int mode)
 {
-    static const char *const NOTE[PLAY_MODES] = { "The 1996 game as it shipped.", "The same game on a modern screen.",
-                                                  "Weather, four times of day, night lighting and more, still 8-bit. It takes editions." };
-    return NOTE[mode >= 0 && mode < PLAY_MODES ? mode : PLAY_RESTOMOD];
+    static const char *const T[PLAY_MODES] = { "Factory spec, recalls done.", "Original paint, new bearings.", "Original block, modern running gear." };
+    return T[mode >= 0 && mode < PLAY_MODES ? mode : PLAY_RESTORED];
+}
+
+const char *play_mode_body(int mode)
+{
+    static const char *const T[PLAY_MODES] = {
+        "The 1996 game as it shipped: 4:3, original menus, only its bugs fixed.",
+        "The same game on a modern screen: widescreen and smooth motion up to 144 fps.",
+        "Everything in Restored, plus weather, four times of day, night lighting, shining cars, a 360 degree camera and the lost moon track." };
+    return T[mode >= 0 && mode < PLAY_MODES ? mode : PLAY_RESTORED];
+}
+
+const char *play_mode_fine(int mode)
+{
+    static const char *const T[PLAY_MODES] = {
+        "Nothing else is changed. Loads no mods.",
+        "Nothing else is changed. Loads no mods. Start here if unsure.",
+        "Takes editions. Still being tuned: expect odd reflections and tunnels (always in the workshop). 8-bit colour." };
+    return T[mode >= 0 && mode < PLAY_MODES ? mode : PLAY_RESTORED];
+}
+
+const char *play_picture_reason(void) { return "No picture yet"; }
+
+void play_edition_line(int mode, const char *name, char *out, size_t cap)
+{
+    if (mode != PLAY_RESTOMOD || name == NULL || name[0] == '\0') SDL_snprintf(out, cap, "The game's own cars and tracks.");
+    else SDL_snprintf(out, cap, "%s: your own cars and tracks.", name);
 }
 
 /* ---- the last choice ---- */
@@ -18,7 +43,7 @@ enum { PATH_MAX_LEN = 1024 };
 
 void play_choice_load(const char *player, PlayChoice *c)
 {
-    c->mode = PLAY_RESTOMOD;
+    c->mode = PLAY_RESTORED;
     c->edition[0] = '\0';
     c->game[0] = '\0';
     char path[PATH_MAX_LEN];

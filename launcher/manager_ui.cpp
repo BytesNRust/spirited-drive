@@ -87,7 +87,6 @@ void play_bar(Manager *m)
         ImGui::SameLine();
         choose_game_button(m, "choose_game");
     }
-    ImGui::TextDisabled("%s", play_mode_note(m->choice.mode));
     ImGui::PushTextWrapPos(play_x - ImGui::GetStyle().ItemSpacing.x);   // the notes stay left of the button
     if (m->choice.mode == PLAY_RESTOMOD && m->notice[0] != '\0') ImGui::TextWrapped("%s", m->notice);
     if (m->message[0] != '\0') ImGui::TextWrapped("%s", m->message);
@@ -110,6 +109,57 @@ void play_header(const Manager *m)
     ImGui::SetWindowFontScale(1.0f);
     ImGui::TextDisabled("Version %s", TNFS_VERSION);
     ImGui::EndGroup();
+}
+
+// the edition the Play bar has chosen, by name ("" the standard one)
+const char *chosen_edition_name(const Manager *m)
+{
+    for (int i = 0; i < m->edition_count; ++i)
+        if (SDL_strcmp(m->choice.edition, m->editions[i].id) == 0) return m->editions[i].name;
+    return "";
+}
+
+// the picture frame: no picture yet, so a dark 16:9 frame with the game's logo, a thin line in the mode's colour on top and one grey line saying why.
+// No title and no tag line inside: they are printed beside it.
+void picture_frame(const Manager *m, float w)
+{
+    static const ImU32 ACCENT[PLAY_MODES] = { IM_COL32(150, 150, 150, 255), IM_COL32(190, 50, 50, 255), IM_COL32(215, 150, 40, 255) };
+    const float h = w * 9.0f / 16.0f;
+    const ImVec2 at = ImGui::GetCursorScreenPos();
+    ImDrawList *const draw = ImGui::GetWindowDrawList();
+    draw->AddRectFilled(at, ImVec2(at.x + w, at.y + h), IM_COL32(24, 24, 28, 255));
+    draw->AddRectFilled(at, ImVec2(at.x + w, at.y + 3.0f), ACCENT[m->choice.mode]);
+    if (m->logo != nullptr) {
+        float lw = 0.0f, lh = 0.0f;
+        SDL_GetTextureSize(m->logo, &lw, &lh);
+        const float draw_w = w * 0.6f, draw_h = lw > 0.0f ? draw_w * lh / lw : 0.0f;
+        const float x = at.x + (w - draw_w) * 0.5f, y = at.y + h * 0.5f - draw_h;
+        draw->AddImage(reinterpret_cast<ImTextureID>(m->logo), ImVec2(x, y), ImVec2(x + draw_w, y + draw_h));
+    }
+    const char *const why = play_picture_reason();
+    const ImVec2 size = ImGui::CalcTextSize(why);
+    draw->AddText(ImVec2(at.x + (w - size.x) * 0.5f, at.y + h * 0.5f + ImGui::GetTextLineHeight()), ImGui::GetColorU32(ImGuiCol_TextDisabled), why);
+    ImGui::Dummy(ImVec2(w, h));
+}
+
+// the selected mode: the picture frame, and beside it the tag line (A), the sentence (B) and the fine print (C); then the edition's line
+void showcase(const Manager *m)
+{
+    const int mode = m->choice.mode;
+    picture_frame(m, ImGui::GetContentRegionAvail().x * 0.55f);
+    ImGui::SameLine();
+    ImGui::BeginGroup();
+    ImGui::TextUnformatted(MODE_NAMES[mode]);
+    ImGui::TextUnformatted(play_mode_tag(mode));
+    ImGui::PushTextWrapPos(0.0f);
+    ImGui::TextWrapped("%s", play_mode_body(mode));
+    ImGui::TextDisabled("%s", play_mode_fine(mode));
+    ImGui::PopTextWrapPos();
+    ImGui::EndGroup();
+    char edition[EDITION_NAME_MAX + 64];
+    play_edition_line(mode, chosen_edition_name(m), edition, sizeof edition);
+    ImGui::TextUnformatted(edition);
+    ImGui::Spacing();
 }
 
 // the bottom of the Play page, set apart by a rule: where to say a bug, an idea or hello (no icon: it is plain text and a button)
@@ -365,6 +415,7 @@ void page(Manager *m)
     } else if (m->page == PAGE_CATALOGUE) {
         catalogue_page(m);
     } else {
+        showcase(m);
         ImGui::TextWrapped("Choose a mode above (and, for Restomod, an edition), then press Play.");
         ui_probe("play_hint");
         ImGui::TextWrapped("To add cars or tracks, install them on Installed, then switch them on in an edition on Editions.");
