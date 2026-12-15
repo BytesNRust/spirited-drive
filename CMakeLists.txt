@@ -1675,6 +1675,7 @@ if(NOT EMSCRIPTEN)
     if(TARGET tnfs-launcher AND NOT WIN32)   # the tests are sh scripts
         add_test(NAME manager_pages COMMAND sh ${CMAKE_SOURCE_DIR}/tests/manager_pages.sh $<TARGET_FILE:tnfs-launcher> ${CMAKE_SOURCE_DIR})
         add_test(NAME manager_play COMMAND sh ${CMAKE_SOURCE_DIR}/tests/manager_play.sh $<TARGET_FILE:tnfs-launcher>)
+        add_test(NAME manager_pad COMMAND sh ${CMAKE_SOURCE_DIR}/tests/manager_pad.sh $<TARGET_FILE:tnfs-launcher>)
         add_test(NAME manager_editions COMMAND sh ${CMAKE_SOURCE_DIR}/tests/manager_editions.sh $<TARGET_FILE:tnfs-launcher> $<TARGET_FILE:tnfs> ${CMAKE_SOURCE_DIR})
         add_test(NAME manager_installed COMMAND sh ${CMAKE_SOURCE_DIR}/tests/manager_installed.sh $<TARGET_FILE:tnfs-launcher> ${CMAKE_SOURCE_DIR})
         add_test(NAME manager_details COMMAND sh ${CMAKE_SOURCE_DIR}/tests/manager_details.sh $<TARGET_FILE:tnfs-launcher> ${CMAKE_SOURCE_DIR})

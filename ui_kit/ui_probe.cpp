@@ -16,6 +16,8 @@ char g_why[200] = "";
 char g_project[160] = "";
 char g_check[64] = "";
 static char g_label[256];
+char g_focus[48] = "";   // the last item drawn with the keyboard or pad focus, and the frame
+int g_focus_frame = -1;
 
 }   // namespace
 
@@ -38,6 +40,15 @@ void ui_probe(const char *name)
     else snprintf(full, sizeof full, "%s", name);
     const ImVec2 lo = ImGui::GetItemRectMin(), hi = ImGui::GetItemRectMax();
     probe_set(full, lo.x, lo.y, hi.x - lo.x, hi.y - lo.y);
+    if (ImGui::IsItemFocused()) {
+        snprintf(g_focus, sizeof g_focus, "%s", full);
+        g_focus_frame = ImGui::GetFrameCount();
+    }
+}
+
+const char *ui_probe_focused(void)
+{
+    return g_focus_frame == ImGui::GetFrameCount() ? g_focus : "none";
 }
 
 static void probe_set(const char *full, float x, float y, float w, float h)

@@ -2,6 +2,7 @@
 #include "manager_window.h"
 
 #include "imgui.h"
+#include "imgui_internal.h"
 #include "imgui_impl_sdl3.h"
 #include "imgui_impl_sdlrenderer3.h"
 #include "ui_probe.h"
@@ -49,18 +50,49 @@ static void set_scale(float scale)
     style.FontScaleDpi = g_scale;
 }
 
+// the new scale, and the spot each window's focus moves from (Left, Right...) in step with the layout: else the first move after the change starts from where the item was
+static void rescale(float scale)
+{
+    const float was = g_scale;
+    set_scale(scale);
+    const float ratio = g_scale / was;
+    if (ratio == 1.0f) return;
+    for (ImGuiWindow *w : ImGui::GetCurrentContext()->Windows)
+        for (ImRect &r : w->NavRectRel) {
+            r.Min.x *= ratio, r.Min.y *= ratio, r.Max.x *= ratio, r.Max.y *= ratio;
+            // what is placed from the right edge (Play) does not move out with the scale: a rectangle left outside the window makes ImGui drop the focus
+            const float out = r.Max.x - (w->Size.x - ImGui::GetStyle().WindowPadding.x);
+            if (out > 0.0f) r.Min.x -= out, r.Max.x -= out;
+        }
+}
+
+static float g_display_scale = 1.0f;
+static int g_pad_mode = 0;   // a pad button was the last input: the targets are 1.5 times larger (a Deck's screen, read from the sofa) until the mouse moves
+static const float PAD_SCALE = 1.5f;
+
 // The window's content scale: what the display asks (150 %) over what SDL already gives the window as pixel density (a Retina Mac's points are scaled by the OS, so 1).
 static void apply_display_scale(bool first)
 {
     const float density = SDL_GetWindowPixelDensity(g_win);
     const float display = SDL_GetWindowDisplayScale(g_win);
-    set_scale(density > 0.0f && display > 0.0f ? display / density : 1.0f);
-    if (first && g_scale > 1.0f) {
+    g_display_scale = density > 0.0f && display > 0.0f ? display / density : 1.0f;
+    rescale(g_display_scale * (g_pad_mode ? PAD_SCALE : 1.0f));
+    if (first && g_display_scale > 1.0f) {
         int w = 0, h = 0;
         SDL_GetWindowSize(g_win, &w, &h);
-        SDL_SetWindowSize(g_win, (int)(w * g_scale), (int)(h * g_scale));
+        SDL_SetWindowSize(g_win, (int)(w * g_display_scale), (int)(h * g_display_scale));
     }
 }
+
+static void set_pad_mode(int on)
+{
+    if (on == g_pad_mode) return;
+    g_pad_mode = on;
+    rescale(g_display_scale * (on ? PAD_SCALE : 1.0f));
+}
+
+int manager_window_pad_mode(void) { return g_pad_mode; }
+float manager_window_scale(void) { return g_scale; }
 
 int manager_window_open(const char *title, char *why, size_t why_cap)
 {
@@ -75,7 +107,7 @@ int manager_window_open(const char *title, char *why, size_t why_cap)
     IMGUI_CHECKVERSION();
     ImGui::CreateContext();
     ImGui::GetIO().IniFilename = nullptr;
-    ImGui::GetIO().ConfigFlags |= ImGuiConfigFlags_NavEnableKeyboard;
+    ImGui::GetIO().ConfigFlags |= ImGuiConfigFlags_NavEnableKeyboard | ImGuiConfigFlags_NavEnableGamepad;   // a pad hot-plugged after the start is read too (SDL_INIT_GAMEPAD in main)
     ui_theme_apply_brand();
     if (!manager_fonts_load()) {
         snprintf(why, why_cap, "a font did not load");
@@ -159,6 +191,8 @@ int manager_window_events(Manager *m)
     while (SDL_PollEvent(&ev)) {
         ImGui_ImplSDL3_ProcessEvent(&ev);
         if (ev.type == SDL_EVENT_DROP_FILE && ev.drop.data != nullptr && !m->installing) SDL_strlcpy(m->zip, ev.drop.data, sizeof m->zip);
+        if (ev.type == SDL_EVENT_GAMEPAD_BUTTON_DOWN) set_pad_mode(1);
+        if (ev.type == SDL_EVENT_MOUSE_MOTION || ev.type == SDL_EVENT_MOUSE_BUTTON_DOWN) set_pad_mode(0);
         if (ev.type == SDL_EVENT_WINDOW_DISPLAY_SCALE_CHANGED) apply_display_scale(false);
         if (ev.type == SDL_EVENT_QUIT || ev.type == SDL_EVENT_WINDOW_CLOSE_REQUESTED) open = 0;
     }
@@ -230,4 +264,36 @@ void manager_window_mouse(float x, float y, int button)
         ev.button.x = x, ev.button.y = y;
     }
     SDL_PushEvent(&ev);
+}
+
+// the tests' virtual pad: what a real one sends through SDL, so the Manager reads it as it reads a person's
+static SDL_Joystick *g_pad = nullptr;
+
+int manager_window_pad_plug(void)
+{
+    if (g_pad != nullptr) return 1;
+    SDL_SetHint(SDL_HINT_JOYSTICK_ALLOW_BACKGROUND_EVENTS, "1");   // the test window is never the one in front
+    SDL_VirtualJoystickDesc desc;
+    SDL_INIT_INTERFACE(&desc);
+    desc.type = SDL_JOYSTICK_TYPE_GAMEPAD;
+    desc.naxes = SDL_GAMEPAD_AXIS_COUNT;
+    desc.nbuttons = SDL_GAMEPAD_BUTTON_COUNT;
+    desc.name = "Test pad";
+    const SDL_JoystickID id = SDL_AttachVirtualJoystick(&desc);
+    g_pad = id != 0 ? SDL_OpenJoystick(id) : nullptr;
+    return g_pad != nullptr;
+}
+
+int manager_window_pad_button(const char *name, int down)
+{
+    static const struct { const char *name; int button; } BUTTONS[] = {
+        { "a", SDL_GAMEPAD_BUTTON_SOUTH }, { "b", SDL_GAMEPAD_BUTTON_EAST }, { "start", SDL_GAMEPAD_BUTTON_START },
+        { "l1", SDL_GAMEPAD_BUTTON_LEFT_SHOULDER }, { "r1", SDL_GAMEPAD_BUTTON_RIGHT_SHOULDER },
+        { "up", SDL_GAMEPAD_BUTTON_DPAD_UP }, { "down", SDL_GAMEPAD_BUTTON_DPAD_DOWN },
+        { "left", SDL_GAMEPAD_BUTTON_DPAD_LEFT }, { "right", SDL_GAMEPAD_BUTTON_DPAD_RIGHT },
+    };
+    if (g_pad == nullptr) return 0;
+    for (const auto &b : BUTTONS)
+        if (SDL_strcmp(b.name, name) == 0) return SDL_SetJoystickVirtualButton(g_pad, b.button, down != 0);
+    return 0;
 }
