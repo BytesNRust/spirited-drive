@@ -66,6 +66,7 @@ typedef struct {
 } Manager;
 
 const char *manager_page_name(ManagerPage page);
+const char *manager_game_state(const Manager *m);   /* Settings' line under the game's path: found and the version, or what to do */
 
 /* what the Catalogue page says of an entry */
 enum { CATALOGUE_ENTRY_INSTALL, CATALOGUE_ENTRY_INSTALLED, CATALOGUE_ENTRY_NEWER_GAME, CATALOGUE_ENTRY_CD, CATALOGUE_ENTRY_UPDATE };

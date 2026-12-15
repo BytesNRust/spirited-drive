@@ -359,6 +359,7 @@ void page(Manager *m)
         ui_probe("open_folder");
         ImGui::EndDisabled();
         path_line("Game: ", m->game);
+        ImGui::TextUnformatted(manager_game_state(m));
         choose_game_button(m, "settings_choose_game");
     } else if (m->page == PAGE_INSTALLED) {
         installed_page(m);
@@ -376,6 +377,17 @@ void page(Manager *m)
 }   // namespace
 
 const char *manager_page_name(ManagerPage p) { return NAMES[p]; }
+
+// Settings' line under the game's path: whether the Manager can start it, and which version this is
+const char *manager_game_state(const Manager *m)
+{
+    static char text[96];
+    SDL_PathInfo info;
+    if (m->game[0] == '\0') return "The game was not found: choose its program below.";
+    if (!SDL_GetPathInfo(m->game, &info) || info.type != SDL_PATHTYPE_FILE) return "That file is missing: choose the game again.";
+    SDL_snprintf(text, sizeof text, "Game found. Version %s.", TNFS_VERSION);
+    return text;
+}
 
 int catalogue_entry_state(const Manager *m, const CatalogueEntry *e)
 {
