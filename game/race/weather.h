@@ -82,7 +82,7 @@ float weather_rain_blend(int32_t speed);   /* 0 a standing car's falling streak 
 
 /* port (rain_fx): the slope the car is heading along, rise over run of its velocity (16.16 m/s in the world's x, y up, z), for the rain's vanishing point: the streaks come from where
  * the car is going, which on a climb or a descent is not the horizon. The sign is of the car's FORWARD (fx, fz: a direction in any scale), so reversing up a hill reads as the descent
- * its front looks down. 0 under a metre a second along the ground (the heading is not known), capped at WEATHER_RAIN_SLOPE_MAX either way (a wall or a jump). */
+ * its front looks down; sliding across the heading it goes through 0 smoothly (half the speed along the heading either way is the full sign), never a flip. 0 under a metre a second along the ground (the heading is not known), capped at WEATHER_RAIN_SLOPE_MAX either way (a wall or a jump). */
 enum { WEATHER_RAIN_SLOPE_EASE_PERCENT = 15 };
 #define WEATHER_RAIN_SLOPE_MAX 1.0f
 float weather_rain_slope(int32_t vx, int32_t vy, int32_t vz, int32_t fx, int32_t fz);

@@ -163,7 +163,9 @@ float weather_rain_slope(int32_t vx, int32_t vy, int32_t vz, int32_t fx, int32_t
     const float hx = (float)vx, hz = (float)vz, run = sqrtf(hx * hx + hz * hz);
     if (run < 65536.0f) return 0.0f;
     float slope = (float)vy / run;
-    if ((int64_t)vx * fx + (int64_t)vz * fz < 0) slope = -slope;   /* reversing: the front looks the other way */
+    const float heading = sqrtf((float)fx * (float)fx + (float)fz * (float)fz);   /* any scale */
+    const float along = heading > 0.0f ? ((float)vx * (float)fx + (float)vz * (float)fz) / heading : run;   /* the velocity's part along the heading: negative when reversing */
+    slope *= clampf(along / (0.5f * run), -1.0f, 1.0f);   /* reversing: the front looks the other way; sliding across the heading, no side (a hard sign flipped the slope as the slide crossed the side) */
     return clampf(slope, -WEATHER_RAIN_SLOPE_MAX, WEATHER_RAIN_SLOPE_MAX);
 }
 
