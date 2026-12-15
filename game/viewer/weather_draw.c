@@ -40,6 +40,18 @@ void weather_sky_fade(uint8_t *pixels, int32_t pitch, int32_t left, int32_t righ
 {
     for (int32_t y = top; y < bottom; y++) {
         uint8_t *row = pixels + (size_t)y * (size_t)pitch;
+        if (right > left && high > low) {   /* the ray's rise is linear in x: a row whose two ends are both whole fog or both whole sky has one level (the dither never lifts it) */
+            const int a = weather_sky_level(left, y, cx, cy, focal, up, low, high), b = weather_sky_level(right - 1, y, cx, cy, focal, up, low, high);
+            const float ra = ((float)(left - cx) * up[0] + (float)(cy - y) * up[1] + focal * up[2]) / focal;
+            const float rb = ((float)(right - 1 - cx) * up[0] + (float)(cy - y) * up[1] + focal * up[2]) / focal;
+            const float top = WEATHER_SKY_FADE_TAN / 100.0f;
+            const int flat = (ra <= 0 && rb <= 0) || (ra >= top && rb >= top);
+            if (flat && a == b) {
+                const uint8_t *t = tables[a];
+                for (int32_t x = left; x < right; x++) row[x] = t[row[x]];
+                continue;
+            }
+        }
         for (int32_t x = left; x < right; x++) row[x] = tables[weather_sky_level(x, y, cx, cy, focal, up, low, high)][row[x]];
     }
 }

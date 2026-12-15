@@ -1,8 +1,10 @@
 /* The weather's picture passes (weather_draw.h): the rain's grey mood, a share of each 4x4 tile moved through a table. */
+#include "game/race/weather.h"
 #include "game/race/weather_snow.h"
 #include "game/viewer/weather_draw.h"
 #include "tests/test.h"
 
+#include <math.h>
 #include <string.h>
 
 static void test_mood_share_of_the_picture(void)
@@ -73,10 +75,45 @@ static void test_snow_flakes(void)
     CHECK(snow_pixels(SNOW_LIGHT, 16, 2, 40, a, W, H, box) > light);   /* at a render scale each flake is `scale` pixels across */
 }
 
+/* the sky's fog fade through its tables equals the level of each pixel (weather_sky_level) in every row, for the camera looking up, down and level, rolled either way,
+ * in the whole picture and in a box inside it: rows that are one level all across are drawn with one table, and must give the same picture */
+static void test_sky_fade_equals_the_level_of_each_pixel(void)
+{
+    enum { W = 96, H = 64, LEVELS = 16 };
+    static uint8_t tables[LEVELS][256];
+    for (int l = 0; l < LEVELS; l++)
+        for (int v = 0; v < 256; v++) tables[l][v] = (uint8_t)(v + l * 7 + 3);   /* every level moves a value to its own place */
+    static uint8_t got[W * H], want[W * H];
+    int rows_flat = 0, rows_mixed = 0;
+    for (int pitch = -80; pitch <= 80; pitch += 10)
+        for (int roll = -40; roll <= 40; roll += 20) {
+            const float p = (float)pitch * 3.14159265f / 180.0f, r = (float)roll * 3.14159265f / 180.0f;
+            const float up[3] = { sinf(r) * cosf(p), cosf(r) * cosf(p), sinf(p) };   /* the world's up in the camera's space, unit */
+            for (int box = 0; box < 2; box++) {
+                const int32_t left = box ? 11 : 0, right = box ? 83 : W, top = box ? 7 : 0, bottom = box ? 55 : H;
+                for (int i = 0; i < W * H; i++) got[i] = want[i] = (uint8_t)(i * 31 + 5);
+                weather_sky_fade(got, W, left, right, top, bottom, tables, 2, 9, W / 2, H / 2, 100.0f, up);
+                for (int y = top; y < bottom; y++) {
+                    const int first = weather_sky_level(left, y, W / 2, H / 2, 100.0f, up, 2, 9);
+                    int flat = 1;
+                    for (int x = left; x < right; x++) {
+                        const int l = weather_sky_level(x, y, W / 2, H / 2, 100.0f, up, 2, 9);
+                        flat &= l == first;
+                        want[y * W + x] = tables[l][want[y * W + x]];
+                    }
+                    flat ? rows_flat++ : rows_mixed++;
+                }
+                CHECK(memcmp(got, want, sizeof got) == 0);
+            }
+        }
+    CHECK(rows_flat > 1000 && rows_mixed > 200);   /* the cases cover both kinds of row */
+}
+
 int main(void)
 {
     test_mood_share_of_the_picture();
     test_mood_stays_in_its_box();
     test_snow_flakes();
+    test_sky_fade_equals_the_level_of_each_pixel();
     return TEST_REPORT();
 }
