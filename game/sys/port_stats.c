@@ -57,14 +57,25 @@ static int take_flag(const char *name)
 
 int port_stats_first_race_end(void) { return take_flag("race_end"); }
 
+/* the version to send, when anything may be sent at all: the switch On, a build that players have */
+static int sendable(char *version, size_t cap)
+{
+    if (sender == NULL || !port_extras_load().update_check) return 0;
+    const char *const raw = current_version();
+    /* "-updatetest": the update test builds (CMakeLists.txt's TNFS_UPDATE_TEST_VERSION), a release configuration that no player has */
+    return !(update_is_dev_build(raw) || strstr(raw, "-updatetest") != NULL || !update_api_version(raw, version, cap));
+}
+
+void port_stats_start_counted(void)
+{
+    char version[40];
+    if (sendable(version, sizeof version)) sender("start", version);
+}
+
 void port_stats_event(StatsEvent e)
 {
     char version[40];
-    if ((unsigned)e >= STATS_EVENT_COUNT || sender == NULL) return;
-    if (!port_extras_load().update_check) return;
-    const char *const raw = current_version();
-    /* "-updatetest": the update test builds (CMakeLists.txt's TNFS_UPDATE_TEST_VERSION), a release configuration that no player has */
-    if (update_is_dev_build(raw) || strstr(raw, "-updatetest") != NULL || !update_api_version(raw, version, sizeof version)) return;
+    if ((unsigned)e >= STATS_EVENT_COUNT || !sendable(version, sizeof version)) return;
 
     const char *const name = stats_event_name(e);
     /* the flag first: a crash after it loses the event, it never sends it twice */

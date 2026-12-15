@@ -117,6 +117,7 @@ typedef struct {
     int check_no_cd;         /* --check-mod --no-cd: against the table of the CD's files, for the catalogue's intake */
     const char *engine_sound, *engine_own, *wav;   /* --engine-sound WORD [--engine-own DIR] --wav OUT.wav (engine_audition.h) */
     const char *live;   /* --live NAME SHM: the live view of a track */
+    int managed_updates;   /* --managed-updates: a launcher or a package keeps this copy up to date: no update notice, the start counted with no question */
 } Options;
 
 /* the usage message: a fatal for arguments that are wrong, standard output for --help; each %s is the program's name */
@@ -141,7 +142,7 @@ static int bad_usage(const char *program)
 static int parse_args(int argc, char **argv, Options *opt)
 {
     *opt = (Options){ "original", 0, NULL, NULL, 0, NULL, NULL, NULL, NULL, NULL, 0, TRACK_VIEWER_RACERS, -1, NULL, 0, 0, { NULL },
-                      0, NULL, NULL, NULL, NULL, 0, 0, 0, 0, { 0 }, 0, 0, 0, NULL, 0, NULL, NULL, NULL, NULL };
+                      0, NULL, NULL, NULL, NULL, 0, 0, 0, 0, { 0 }, 0, 0, 0, NULL, 0, NULL, NULL, NULL, NULL, 0 };
     for (int i = 1; i < argc; i++) {
         const int has_value = i + 1 < argc;
         if (strcmp(argv[i], "--data") == 0 && has_value) {
@@ -155,6 +156,8 @@ static int parse_args(int argc, char **argv, Options *opt)
             opt->mode = 1 + port_profile_named(argv[++i]);
         } else if (strcmp(argv[i], "--edition") == 0 && has_value) {
             opt->edition = argv[++i];
+        } else if (strcmp(argv[i], "--managed-updates") == 0) {
+            opt->managed_updates = 1;
         } else if (strcmp(argv[i], "--german") == 0) {
             opt->german = 1;
         } else if (strcmp(argv[i], "--console") == 0) {
@@ -471,7 +474,8 @@ static int run_game(Options *opt)
     pointer_on_wait(menu_audio_music_service);
     joy_start_up(opt->german);
     startup_note("pads");
-    if (port_extras_load().update_check) platform_update_check_start(TNFS_VERSION);   /* port: one background question to our API (it counts the start), never blocking */
+    if (opt->managed_updates) port_stats_start_counted();   /* port: kept up to date from outside: the start is counted, nothing is asked and no notice shows */
+    else if (port_extras_load().update_check) platform_update_check_start(TNFS_VERSION);   /* port: one background question to our API (it counts the start), never blocking */
     startup_note("menus");
     usage_run_menus(data_word, opt->german);   /* port: usage statistics v2 (nothing without consent) */
     frontend_run();

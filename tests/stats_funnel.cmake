@@ -127,6 +127,15 @@ elseif(PART STREQUAL "data")
     if(second LESS first)
         message(FATAL_ERROR "copy: data_ready was sent before first_start:\n${log}")
     endif()
+    expect_not_sent(copy start)   # a plain start asks the update question instead
+    # --managed-updates: the start is counted with no question, behind the same switch
+    run(managed "${REPO}" "${quit}" "--managed-updates")
+    expect_sent(managed start)
+    file(MAKE_DIRECTORY "${WORK}/managed_off/user")
+    file(WRITE "${WORK}/managed_off/user/port.cfg" "format=16:9\n")
+    file(WRITE "${WORK}/managed_off/user/extras.cfg" "update_check=0\n")
+    run(managed_off "${REPO}" "${quit}" "--managed-updates")
+    expect_not_sent(managed_off start)
     # with consent: the session's start goes at the menus, its end (and no crash) at the quit
     file(MAKE_DIRECTORY "${WORK}/shares/user")
     file(WRITE "${WORK}/shares/user/usage.cfg" "share=1\n")
