@@ -81,6 +81,7 @@ you pick another in the game.
 
 `--user DIR` on the command line puts the game's user folder at `DIR` instead (a portable install). `--mods DIR`
 only says where the mods are (by default the `mods/` folder in the game's user folder, when it exists) and holds none of the player's files.
+`--managed-updates` is for a copy that a launcher or a package keeps up to date: the game neither asks for the newest version nor shows the update notice; with the Updates and statistics switch on, it only counts the start.
 Anything the earlier folders held (`TNFS Restomod/`, then `tnfs/tnfs/`, in the same place, or a mods directory's `user/`) moves to the game's user folder once, said in
 `spirited-drive.log`; a file that is already there stays and the old copy is left alone.
 

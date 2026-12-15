@@ -29,6 +29,10 @@ void port_stats_set_version(const char *version);
  * written, or it cannot be written. */
 void port_stats_event(StatsEvent e);
 
+/* port (--managed-updates): a start counted with no question about the newest version (POST /v1/start), for a copy that a launcher or a package keeps
+ * up to date. Behind the same switch and the same dev-build rule as the events; every start counts, so no flag file. */
+void port_stats_start_counted(void);
+
 /* 1 the first time it is asked on an install, then 0: race_end's "first" (the install's first race). Its flag lives in stats.cfg beside the events'; nothing is sent here.
  * 0 when the flag cannot be written (a race is never marked first twice). */
 int port_stats_first_race_end(void);

@@ -190,7 +190,10 @@ int update_api_command_at(char *out, size_t cap, const char *base, int allow_htt
     if (!base_is_plain(base) || !update_api_version(version, v, sizeof v)) return 0;
     const char *proto = allow_http ? "--proto =http,https --proto-redir =http,https" : "--proto =https --proto-redir =https";
     int n;
-    if (event == NULL) {
+    if (event != NULL && strcmp(event, "start") == 0) {   /* the count-only start: nothing is asked and no answer is read */
+        n = snprintf(out, cap, UPDATE_CURL " -fsS -X POST %s --max-time 5 -A " UPDATE_API_NAME " "
+                               "-o " UPDATE_NULL_DEV " \"%s/start?v=%s&p=" UPDATE_API_PLATFORM "\"" UPDATE_STDERR_TO_NULL, proto, base, v);
+    } else if (event == NULL) {
         n = snprintf(out, cap, UPDATE_CURL " -fsSL %s --max-time 5 -A " UPDATE_API_NAME " "
                                "\"%s/latest?v=%s&p=" UPDATE_API_PLATFORM "\"" UPDATE_STDERR_TO_NULL, proto, base, v);
     } else {

@@ -127,6 +127,10 @@ static void api_commands_are_bounded(void)
     CHECK_EQ_INT(update_api_command_at(cmd, sizeof cmd, NULL, 1, NULL, "0.0.1"), 0);
     CHECK_EQ_INT(update_api_command_at(cmd, sizeof cmd, "http://h/a", 1, "first_race", "0.0.1"), 1);
     CHECK(strstr(cmd, "-X POST") != NULL && strstr(cmd, "http://h/a/event?e=first_race&v=0.0.1") != NULL);
+    /* the count-only start (a game kept up to date by a launcher or a package): its own path, a POST, no answer read */
+    CHECK_EQ_INT(update_api_command_at(cmd, sizeof cmd, "http://h/a", 1, "start", "0.0.1"), 1);
+    CHECK(strstr(cmd, "-X POST") != NULL && strstr(cmd, "\"http://h/a/start?v=0.0.1&p=" UPDATE_API_PLATFORM "\"") != NULL);
+    CHECK(strstr(cmd, "/event?") == NULL && strstr(cmd, "/latest") == NULL);
 }
 
 /* the system the API is told: the one this build is for, one of the three the Worker keeps */

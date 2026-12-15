@@ -188,6 +188,25 @@ static void stats_first_race_end_once(void)
     CHECK_EQ_INT(port_stats_first_race_end(), 0);
 }
 
+/* --managed-updates: the start is counted with no update question, once per call, behind the same switch and the same dev-build rule, no flag file */
+static void stats_start_counted(void)
+{
+    fresh("0.9.0", 1);
+    port_stats_start_counted();
+    CHECK_EQ_INT(sent, 1);
+    CHECK(strcmp(last_event, "start") == 0 && strcmp(last_version, "0.9.0") == 0);
+    CHECK_EQ_INT(slot_of("stats.cfg", 0), -1);   /* every start counts: nothing marks it as done */
+    fresh("0.9.0", 0);
+    port_stats_start_counted();
+    CHECK_EQ_INT(sent, 0);   /* the switch Off */
+    fresh("0.9.0-dev", 1);
+    port_stats_start_counted();
+    CHECK_EQ_INT(sent, 0);   /* a development build */
+    fresh("0.9.0-updatetest", 1);
+    port_stats_start_counted();
+    CHECK_EQ_INT(sent, 0);
+}
+
 static void event_names(void)
 {
     CHECK(strcmp(stats_event_name(STATS_FIRST_START), "first_start") == 0);
@@ -206,6 +225,7 @@ int main(void)
     stats_command_is_bounded();
     stats_wizard_dropouts();
     stats_first_race_end_once();
+    stats_start_counted();
     event_names();
     return TEST_REPORT();
 }
