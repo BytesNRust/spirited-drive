@@ -90,6 +90,34 @@ static void test_items_reach_the_tri_at_their_nodes(void)
     free(tri);
 }
 
+static void test_records_go_in_node_order(void)
+{
+    /* the race finds the objects near the car by a search over the records, which must rise by node: placed out of order, they are still written so */
+    size_t len = 0;
+    int count = 0;
+    uint8_t *tri = straight_tri(&len, &count);
+    const TrackSceneryItem items[] = {
+        { .node = 10, .side_m = 8, .picture = 0 },
+        { .node = 3, .side_m = -8, .picture = 1 },
+        { .node = 10, .side_m = 12, .picture = 1 },
+        { .node = 5, .side_m = 9, .picture = 0 },
+    };
+    ExchangeError err;
+    memset(&err, 0, sizeof err);
+    CHECK(track_scenery_place(tri, len, items, 4, PICTURES, 2, &err));
+    Tri t;
+    CHECK_EQ_INT(tri_open(&t, tri, len), TRI_OK);
+    CHECK_EQ_INT(t.scenery_count, 4);
+    const int nodes[] = { 3, 5, 10, 10 }, sides[] = { -8, 9, 8, 12 };   /* the two on node 10 keep the order they were placed in */
+    for (int i = 0; i < 4; ++i) {
+        TriScenery s;
+        CHECK_EQ_INT(tri_scenery(&t, (uint32_t)i, &s), TRI_OK);
+        CHECK_EQ_INT(s.node, nodes[i]);
+        CHECK_EQ_INT(s.x, sides[i] * 256);
+    }
+    free(tri);
+}
+
 static void refused(const TrackSceneryItem *items, int count, const char *word)
 {
     size_t len = 0;
@@ -132,6 +160,7 @@ int main(void)
 {
     test_no_item_leaves_the_tri_as_it_was();
     test_items_reach_the_tri_at_their_nodes();
+    test_records_go_in_node_order();
     test_refusals();
     return TEST_REPORT();
 }
