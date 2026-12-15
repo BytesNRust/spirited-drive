@@ -10,6 +10,7 @@
 #include "game/sys/port_log.h"
 #include "game/sys/port_profile.h"
 #include "game/sys/port_settings.h"
+#include "game/sys/port_stats.h"
 #include "game/sys/port_usage.h"
 
 #include <SDL3/SDL.h>
@@ -297,6 +298,21 @@ static void wizard_tell(const char *result, int seconds)
     if (strcmp(result, "done") != 0) port_usage_session_end();
 }
 
+/* port (anonymous counters): a drop-out of the wizard, counted once per install and only by a start that counts (`seen` given: the game, not a tool) */
+static void dropped_out(void (*seen)(void), StatsEvent e)
+{
+    if (seen != NULL) port_stats_event(e);
+}
+
+static StatsEvent rejected_event(const DataCheck *c)
+{
+    switch (data_reject_kind(c)) {
+    case DATA_REJECT_EXE: return STATS_WIZARD_REJECTED_EXE;
+    case DATA_REJECT_DIFFERENT: return STATS_WIZARD_REJECTED_DIFFERENT;
+    default: return STATS_WIZARD_REJECTED_MISSING;
+    }
+}
+
 bool first_run_setup(const char *dest, void (*seen)(void), bool ask_usage, void (*answered)(int yes))
 {
     const char *const display = SDL_getenv("SDL_VIDEO_DRIVER");
@@ -313,6 +329,7 @@ bool first_run_setup(const char *dest, void (*seen)(void), bool ask_usage, void 
     const int start = ask_seen(GAME_NAME, FIRST_RUN_START_TEXT, START, 3, &shown);
     if (shown && seen != NULL) seen();
     if (start != 0 && start != 1) {
+        if (shown) dropped_out(seen, STATS_WIZARD_LEFT);   /* closed with no copy chosen */
         wizard_tell("quit", (int)((SDL_GetTicks() - began) / 1000));
         SDL_Quit();
         return false;
@@ -326,10 +343,14 @@ bool first_run_setup(const char *dest, void (*seen)(void), bool ask_usage, void 
     const bool skipped = stand_in != NULL && strncmp(stand_in, "done-", 5) == 0;   /* a development build's: nothing chosen nor copied */
     bool done = skipped;
     while (!done) {
-        if (!(kind == WIZARD_ISO ? pick_iso(chosen, sizeof chosen) : pick_folder(chosen, sizeof chosen))) break;
+        if (!(kind == WIZARD_ISO ? pick_iso(chosen, sizeof chosen) : pick_folder(chosen, sizeof chosen))) {
+            if (picks == 0) dropped_out(seen, STATS_WIZARD_LEFT);   /* the chooser closed before any copy was offered */
+            break;
+        }
         told.retries = picks++;
         if (kind == WIZARD_ISO) {   /* a file that is not an ISO image: renamed, cut short, empty */
             const int readable = iso_readable_or_ask(chosen);
+            if (readable != 1) dropped_out(seen, STATS_WIZARD_REJECTED_IMAGE);   /* an image that cannot be read */
             if (readable == 0) continue;
             if (readable < 0) break;
         }
@@ -339,6 +360,7 @@ bool first_run_setup(const char *dest, void (*seen)(void), bool ask_usage, void 
             break;
         }
         const int found = data_can_use_anyway(&c);   /* no "Use anyway" for a different NFS_WIN.EXE: the game would stop at every start */
+        dropped_out(seen, rejected_event(&c));   /* a copy offered and not accepted as it is, by the reason the box gives */
         const int answer = ask_unexpected(chosen, &c, kind, what);
         if (answer == 1 && found) {
             told.use_anyway = 1;

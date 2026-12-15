@@ -186,6 +186,8 @@ int usage_line_race_end(char *out, size_t cap, int64_t ts, const UsageRaceEnd *e
     maybe(&l, "gearbox", e->gearbox, GEARBOXES, NULL);
     if (e->has_camera && e->camera >= 0 && e->camera <= 5) number(&l, "camera", e->camera, 0, 5);
     some(&l, "racers", e->racers, 8);
+    if (e->has_progress) number(&l, "progress", e->progress, 0, 100);
+    some(&l, "first", e->first != 0, 1);
     some(&l, "fps", e->fps, 1000);
     some(&l, "hz", e->hz, 1000);
     return end(&l);

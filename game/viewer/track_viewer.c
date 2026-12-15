@@ -15,6 +15,7 @@
 #include "game/race/single_rival.h"
 #include "game/race/race_chase.h"
 #include "game/race/race_detail.h"
+#include "game/race/ai_setup.h"
 #include "game/race/race_draw_setup.h"
 #include "game/sys/port_extras.h"
 #include "game/sys/free_laps.h"
@@ -695,6 +696,13 @@ void drive_end(void)
     drive_told.weather = port_weather(), drive_told.snow = drive_snow && drive_told.weather >= WEATHER_RAIN;
     drive_told.light = port_light_effects() ? port_light_time() : LIGHT_TIME_DAY;
     drive_told.reverse = reverse_track_running(), drive_told.hz = platform_refresh_hz();
+    {   /* how far the player's car got: what a race that was left early had reached (race_end's "progress") */
+        const Car *const car = race->cars[race->player & (RACE_PLAYERS - 1)];
+        if (car != NULL) {
+            drive_told.has_progress = 1;
+            drive_told.progress = drive_told_progress(car->lap, car->node, race->loop_nodes, ai_grid_moved(race), race->laps, race->end_request == 1);
+        }
+    }
     drive_count_end(&drive_count, &drive_told);
     if (drive_menus_on && drive_menus.game_state != NULL)
         memcpy(drive_menus.game_state, race->game_state, sizeof race->game_state);

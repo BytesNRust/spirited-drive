@@ -696,6 +696,12 @@ static void present_blended(DriveRun *r)
 {
     render_blended(r->t, r->pixels);
     present_drive(r->t, r->pixels);
+    /* port (usage statistics v2): every frame shown counts for race_end's fps, the ones between steps too (the steps alone
+     * are 30 a second whatever the display) */
+    const RaceState *race = &drive_sim.race;
+    const int mine = race->player >= 0 && race->player < RACE_CARS && race->chase.car == race->cars[race->player];
+    drive_count_frame(&drive_count, platform_ticks_ms(), race->phase == 1 && race->replay == 0 && race->players[race->player & (RACE_PLAYERS - 1)].finish == 0,
+                      mine ? race->chase.kind : -1);
     /* the work and the present are inside the period: the next slot is one period after this one (resynced when more than a period behind) */
     drive_interp.next_frame_ns = vsync_frame_clock(drive_interp.next_frame_ns, (uint64_t)platform_ticks_ms() * 1000000u, platform_refresh_period_ns());
 }
@@ -708,10 +714,6 @@ static void run_draw(void *ctx)
         return;
     }
     present_blended(r);
-    const RaceState *race = &drive_sim.race;
-    const int mine = race->player >= 0 && race->player < RACE_CARS && race->chase.car == race->cars[race->player];
-    drive_count_frame(&drive_count, platform_ticks_ms(), race->phase == 1 && race->replay == 0 && race->players[race->player & (RACE_PLAYERS - 1)].finish == 0,
-                      mine ? race->chase.kind : -1);
 }
 
 /* 0041ec0c (004b95b4 0, a link race's start): the screen filled with 00473140(0xff000000) on the race's palette,

@@ -29,6 +29,10 @@ int data_check_against(const char *dir, const DataFile *files, int count, DataCh
 /* 1 when a folder or image that fell short may still be used (the player's "Use anyway"): the game's own files are there and the exe is not one that differs (the game
  * checks its digest at every start and stops: it would never run). */
 int data_can_use_anyway(const DataCheck *c);
+/* Why a copy that fell short was not accepted, for the wizard's anonymous counters: the exe (NFS_WIN.EXE) is not the PC Special Edition's, else other files differ,
+ * else files are missing (a folder with nothing of the game too). DATA_REJECT_NONE for a copy that is whole, or NULL. */
+enum { DATA_REJECT_NONE = 0, DATA_REJECT_EXE, DATA_REJECT_DIFFERENT, DATA_REJECT_MISSING };
+int data_reject_kind(const DataCheck *c);
 /* 1 when a file of `size` bytes and digest `sha256_hex` is the manifest's file `f`; NFS_WIN.EXE is also the other builds of the exe the port reads (exe_builds.h). */
 int data_file_matches(const DataFile *f, int64_t size, const char *sha256_hex);
 /* The same against the manifest of the PC SE. */

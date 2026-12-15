@@ -152,6 +152,42 @@ static void stats_command_is_bounded(void)
     CHECK(stats_command_for_tests(STATS_FIRST_START, "0.9.0;ls") == NULL);
 }
 
+/* the wizard's drop-outs: each its own name, sent once, and ten flags (all of them) still fit the file */
+static void stats_wizard_dropouts(void)
+{
+    static const char *const NAMES[] = { "wizard_left", "wizard_rejected_exe", "wizard_rejected_missing", "wizard_rejected_different", "wizard_rejected_image" };
+    static const StatsEvent EVENTS[] = { STATS_WIZARD_LEFT, STATS_WIZARD_REJECTED_EXE, STATS_WIZARD_REJECTED_MISSING, STATS_WIZARD_REJECTED_DIFFERENT, STATS_WIZARD_REJECTED_IMAGE };
+    fresh("0.16.5", 1);
+    port_stats_event(STATS_FIRST_START), port_stats_event(STATS_DATA_READY), port_stats_event(STATS_FIRST_RACE);
+    port_stats_event(STATS_USAGE_YES), port_stats_event(STATS_USAGE_NO);
+    for (int i = 0; i < 5; i++) {
+        CHECK(strcmp(stats_event_name(EVENTS[i]), NAMES[i]) == 0);
+        const char *cmd = stats_command_for_tests(EVENTS[i], "0.16.5");
+        CHECK(cmd != NULL && strstr(cmd, NAMES[i]) != NULL && strstr(cmd, "-X POST") != NULL);
+        const int before = sent;
+        port_stats_event(EVENTS[i]);
+        CHECK_EQ_INT(sent, before + 1);
+        CHECK(strcmp(last_event, NAMES[i]) == 0);
+        port_stats_event(EVENTS[i]);   /* once per install, with all ten flags in the file */
+        CHECK_EQ_INT(sent, before + 1);
+    }
+    port_stats_event(STATS_FIRST_START);
+    CHECK_EQ_INT(sent, 10);   /* the first five were not repeated either */
+}
+
+/* the install's first race (race_end's "first"): 1 once, then 0, across restarts, beside the events' flags; it sends nothing itself */
+static void stats_first_race_end_once(void)
+{
+    fresh("0.16.5", 1);
+    port_stats_event(STATS_FIRST_START);
+    CHECK_EQ_INT(port_stats_first_race_end(), 1);
+    CHECK_EQ_INT(port_stats_first_race_end(), 0);
+    CHECK_EQ_INT(sent, 1);   /* only first_start went out */
+    port_stats_event(STATS_FIRST_START);
+    CHECK_EQ_INT(sent, 1);   /* its flag is still there */
+    CHECK_EQ_INT(port_stats_first_race_end(), 0);
+}
+
 static void event_names(void)
 {
     CHECK(strcmp(stats_event_name(STATS_FIRST_START), "first_start") == 0);
@@ -168,6 +204,8 @@ int main(void)
     stats_sends_the_version_without_its_build();
     stats_flag_is_written_before_sending();
     stats_command_is_bounded();
+    stats_wizard_dropouts();
+    stats_first_race_end_once();
     event_names();
     return TEST_REPORT();
 }

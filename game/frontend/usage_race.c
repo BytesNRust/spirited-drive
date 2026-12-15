@@ -34,7 +34,8 @@ UsageRaceEnd usage_race_of(const UsageRaceRaw *r)
                        .mirror = r->mirror != 0, .rally = r->rally != 0, .reverse = r->told.reverse != 0, .cheats = r->cheats != 0,
                        .difficulty = r->told.difficulty == DIFFICULTY_EASY ? "easy" : r->told.difficulty == DIFFICULTY_HARD ? "hard" : NULL,
                        .gearbox = r->automatic ? "auto" : "manual", .has_camera = r->told.camera >= 0 && r->told.camera < CAMERAS_TOLD,
-                       .racers = r->racers, .fps = r->told.fps, .hz = r->told.hz };
+                       .racers = r->racers, .has_progress = r->has_progress, .progress = r->progress, .first = r->first != 0,
+                       .fps = r->told.fps, .hz = r->told.hz };
     if (e.has_camera) e.camera = r->told.camera;
     if (r->linked) {
         e.net = r->watching ? "watch" : r->host ? "host" : "guest";

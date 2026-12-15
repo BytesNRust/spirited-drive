@@ -359,9 +359,26 @@ static void test_the_real_iso(void)
     CHECK_EQ_INT(test_rmtree(base), 0);
 }
 
+/* why a copy was not accepted, for the wizard's anonymous counters: the exe first, then other differing files, then missing ones */
+static void test_reject_kind(void)
+{
+    DataCheck c = { .total = 20, .matched = 20 };
+    CHECK_EQ_INT(data_reject_kind(&c), DATA_REJECT_NONE);
+    c = (DataCheck){ .total = 20, .matched = 0, .missing = 20 };
+    CHECK_EQ_INT(data_reject_kind(&c), DATA_REJECT_MISSING);   /* the wrong folder: nothing of the game */
+    c = (DataCheck){ .total = 20, .matched = 18, .missing = 2, .found = 1 };
+    CHECK_EQ_INT(data_reject_kind(&c), DATA_REJECT_MISSING);
+    c = (DataCheck){ .total = 20, .matched = 18, .different = 1, .missing = 1, .found = 1 };
+    CHECK_EQ_INT(data_reject_kind(&c), DATA_REJECT_DIFFERENT);
+    c = (DataCheck){ .total = 20, .matched = 19, .different = 1, .found = 1, .first_different = 1 };
+    CHECK_EQ_INT(data_reject_kind(&c), DATA_REJECT_EXE);
+    CHECK_EQ_INT(data_reject_kind(NULL), DATA_REJECT_NONE);
+}
+
 int main(void)
 {
     test_digests();
+    test_reject_kind();
     test_check_and_copy();
 #ifndef _WIN32
     test_copy_links_and_read_only();

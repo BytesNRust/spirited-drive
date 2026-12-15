@@ -18,7 +18,8 @@ static const char *version_override;
 
 const char *stats_event_name(StatsEvent e)
 {
-    static const char *const NAMES[STATS_EVENT_COUNT] = { "first_start", "data_ready", "first_race", "usage_yes", "usage_no" };
+    static const char *const NAMES[STATS_EVENT_COUNT] = { "first_start", "data_ready", "first_race", "usage_yes", "usage_no", "wizard_left",
+                                                         "wizard_rejected_exe", "wizard_rejected_missing", "wizard_rejected_different", "wizard_rejected_image" };
     return (unsigned)e < STATS_EVENT_COUNT ? NAMES[e] : "";
 }
 
@@ -37,6 +38,25 @@ static int flag_set(const char *text, const char *name)
     return 0;
 }
 
+/* text of stats.cfg with "<name>=1" added; 1 when the name was not there and the file is written */
+static int take_flag(const char *name)
+{
+    size_t size = 0;
+    uint8_t *old = platform_read_user_file(STATS_FILE, &size);
+    char text[512];
+    size_t have = old != NULL && size < sizeof text - 32 ? size : 0;
+    if (have > 0) memcpy(text, old, have);
+    text[have] = '\0';
+    if (old != NULL) platform_free_file(old);
+    if (flag_set(text, name)) return 0;
+    if (have > 0 && text[have - 1] != '\n') text[have++] = '\n';
+    const int added = snprintf(text + have, sizeof text - have, "%s=1\n", name);
+    if (added <= 0 || (size_t)added >= sizeof text - have) return 0;
+    return platform_write_user_file(STATS_FILE, (const uint8_t *)text, have + (size_t)added) ? 1 : 0;
+}
+
+int port_stats_first_race_end(void) { return take_flag("race_end"); }
+
 void port_stats_event(StatsEvent e)
 {
     char version[40];
@@ -47,19 +67,8 @@ void port_stats_event(StatsEvent e)
     if (update_is_dev_build(raw) || strstr(raw, "-updatetest") != NULL || !update_api_version(raw, version, sizeof version)) return;
 
     const char *const name = stats_event_name(e);
-    size_t size = 0;
-    uint8_t *old = platform_read_user_file(STATS_FILE, &size);
-    char text[256];
-    size_t have = old != NULL && size < sizeof text - 32 ? size : 0;
-    if (have > 0) memcpy(text, old, have);
-    text[have] = '\0';
-    if (old != NULL) platform_free_file(old);
-    if (flag_set(text, name)) return;
-    if (have > 0 && text[have - 1] != '\n') text[have++] = '\n';
-    const int added = snprintf(text + have, sizeof text - have, "%s=1\n", name);
-    if (added <= 0 || (size_t)added >= sizeof text - have) return;
     /* the flag first: a crash after it loses the event, it never sends it twice */
-    if (!platform_write_user_file(STATS_FILE, (const uint8_t *)text, have + (size_t)added)) return;
+    if (!take_flag(name)) return;
     sender(name, version);
 }
 
