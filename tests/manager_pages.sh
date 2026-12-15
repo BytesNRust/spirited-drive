@@ -53,6 +53,16 @@ grep -q '^mode note: Weather, four times of day' "$work/out" || fail "Restomod h
 "$manager" --user "$work/player" --frames 3 --click page_settings > "$work/out" 2>&1 || fail "the Manager did not run"
 grep -q '^play header:' "$work/out" && [ "$(grep -c '^play header:' "$work/out")" = 1 ] || fail "the header belongs to the Play page"
 
+# Play is the big button at the right of the top bar, with a margin to the window's edge (the window is 960 wide)
+"$manager" --user "$work/player" --game "$work/a game" --frames 3 > "$work/out" 2>&1 || fail "the Manager did not run"
+line=$(sed -n 's/^play button: //p' "$work/out" | head -1)
+[ -n "$line" ] || fail "the Play button was not drawn"
+python3 -I - "$line" <<'EOF2' || fail "the Play button is not big and at the right with a margin: $line"
+import sys
+x, y, w, h = (float(v) for v in sys.argv[1].split("|"))
+sys.exit(0 if x + w <= 960 - 12 and x + w >= 960 - 60 and w >= 100 and h >= 36 and y < 40 else 1)
+EOF2
+
 # Settings opens the player folder; a scripted run says which instead of opening the system's file manager
 "$manager" --user "$work/player" --game "$work/a game" --frames 3 --click page_settings --click open_folder > "$work/out" 2>&1 || fail "the Manager did not run"
 has "open folder: $work/player"
