@@ -212,6 +212,20 @@ static void test_the_settings_are_kept(void)
     CHECK_EQ_INT(chosens, 2);   /* each change of a value of the open panel gave Options' click (2026-11-19); opening, moving and closing gave none */
 }
 
+/* the panel's rows moved with the keys (or the pad) sound as a tile lit does, as the pointer's do; opening and closing sound none */
+static void test_the_panel_rows_click(void)
+{
+    static const int KEYS[] = { 0, GALLERY_KEY_ENTER, 0, GALLERY_KEY_DOWN, 0, GALLERY_KEY_UP, 0, GALLERY_KEY_ESCAPE, 0, GALLERY_KEY_ESCAPE, 0, -1 };
+    GalleryState s = { GALLERY_SETUP, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, { 0 } };
+    CarPieceCard c;
+    memset(&c, 0, sizeof c);
+    c.skins = 1;
+    applied = shutters = moves = chosens = 0, places = NULL;
+    keys_in = KEYS, key_reads = frames = services = shows = ops_count = 0;
+    CHECK_EQ_INT(added_gallery_run(&c, &s, &OPS), GALLERY_LEAVE);
+    CHECK_EQ_INT(moves, 2);   /* Down then Up: one click each */
+}
+
 /* dep83 F4: with the SETUP panel open the pointer over a row that takes a key lights it (the yellow row) and sounds as a tile lit does; over
  * a row that takes none (Color and Skin on a piece with neither) or outside the panel it lights nothing */
 static void test_the_pointer_lights_a_row(void)
@@ -239,6 +253,7 @@ int main(void)
 {
     test_the_pointer_lights_a_row();
     test_the_settings_are_kept();
+    test_the_panel_rows_click();
     test_a_lit_tile_sounds();    test_the_description_scrolls();
     test_the_pointer_lights();
     test_the_music_plays_on();
