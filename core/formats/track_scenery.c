@@ -88,8 +88,17 @@ int track_scenery_place(uint8_t *tri, size_t size, const TrackSceneryItem *items
         put_u16(d + 4, width & 0xffff), put_u16(d + 6, width >> 16);
         put_u16(d + 0xc, height & 0xffff), put_u16(d + 0xe, height >> 16);
     }
+    /* the race looks the objects near the car up by a search over the records, which must rise by node: written by node, the ones on one node
+     * in the order they were placed (an insertion sort, which is stable and near free on a list that is already in order) */
+    int order[TRI_SCENERY_MAX];
+    for (int i = 0; i < count; ++i) {
+        int k = i;
+        for (; k > 0 && items[order[k - 1]].node > items[i].node; --k) order[k] = order[k - 1];
+        order[k] = i;
+    }
     uint8_t *slot = tri + t.scenery_offset;
-    for (int i = 0; i < count; ++i, slot += TRI_SCENERY_SIZE) {
+    for (int n = 0; n < count; ++n, slot += TRI_SCENERY_SIZE) {
+        const int i = order[n];
         TriNode node;
         if (tri_node(&t, (uint32_t)items[i].node, &node) != TRI_OK) return exchange_fail(err, "object %d: node %d does not read", i, items[i].node), 0;
         TrackFrame frame;
