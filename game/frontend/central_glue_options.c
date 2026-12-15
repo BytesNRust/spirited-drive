@@ -194,6 +194,7 @@ static int32_t audio_effects(void *ctx) { (void)ctx; return cg_image_short(0x79)
 void cg_audio(void *ctx, int32_t mode)
 {
     port_usage_screen(USAGE_SCREEN_AUDIO);
+    port_log("mark:screen=audio\n");   /* port: the headless walk waits for it */
     enum { AUDIO_MODE_AT = 0x71 };  /* 00524e61 */
     static int16_t small_stream;
     static const int16_t no_modes = 1, bit0 = 1, sound_alt = 0, sound_on = 1;
