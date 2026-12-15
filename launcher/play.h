@@ -21,6 +21,8 @@ enum { PLAY_GAME_MAX = 1024 };
 
 /* what --mode takes: "stock", "restored", "restomod" */
 const char *play_mode_key(int mode);
+/* one line saying what the mode is, in the words of the README */
+const char *play_mode_note(int mode);
 
 typedef struct {
     int mode;

@@ -44,6 +44,15 @@ EOF
 "$manager" --user "$work/player" --frames 3 --click feedback_link > "$work/out" 2>&1 || fail "the Play page has no feedback link"
 has "open page: https://github.com/BytesNRust/spirited-drive/discussions"
 
+# the Play page opens with the game's icon, its name and version; each mode has one line saying what it is
+"$manager" --user "$work/player" --frames 3 --click mode_stock --click mode_restored --click mode_restomod > "$work/out" 2>&1 || fail "the Manager did not run"
+grep -q '^play header: Spirited Drive .*|icon=yes$' "$work/out" || fail "the Play page has no header with the icon"
+has "mode note: The 1996 game as it shipped."
+has "mode note: The same game on a modern screen."
+grep -q '^mode note: Weather, four times of day' "$work/out" || fail "Restomod has no line saying what it is"
+"$manager" --user "$work/player" --frames 3 --click page_settings > "$work/out" 2>&1 || fail "the Manager did not run"
+grep -q '^play header:' "$work/out" && [ "$(grep -c '^play header:' "$work/out")" = 1 ] || fail "the header belongs to the Play page"
+
 # Settings opens the player folder; a scripted run says which instead of opening the system's file manager
 "$manager" --user "$work/player" --game "$work/a game" --frames 3 --click page_settings --click open_folder > "$work/out" 2>&1 || fail "the Manager did not run"
 has "open folder: $work/player"
