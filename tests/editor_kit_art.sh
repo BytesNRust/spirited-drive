@@ -85,6 +85,13 @@ run "ui-click:step_Look,patience:10,ui-click:kit_art_picture_0,patience:5,ui-cli
 (cd "$work" && run "ui-click:step_Look,patience:10,ui-click:kit_art_picture_0,patience:5,ui-click:kit_art_replace_png,ui-text:red.png,ui-click:kit_art_replace,patience:10") || fail "Replace in the window: $(tail -5 "$work/log")"
 cmp -s "$kit/stage1/art/day-english/$first" "$work/made1.png" && fail "Replace changed nothing"
 
+# Replace with "In every bank" ticked reaches the same picture of the other banks of the stage; Revert is still one bank at a time
+for bank in day-german dusk; do cp "$kit/stage1/art/$bank/$first" "$work/before-$bank.png"; done
+(cd "$work" && run "ui-click:step_Look,patience:10,ui-click:kit_art_picture_0,patience:5,ui-click:kit_art_all_banks,ui-click:kit_art_replace_png,ui-text:red.png,ui-click:kit_art_replace,patience:10") || fail "Replace in every bank: $(tail -5 "$work/log")"
+for bank in day-german dusk; do
+    [ -f "$kit/stage1/art/$bank/$first" ] || fail "the other bank $bank has no $first"
+    cmp -s "$kit/stage1/art/$bank/$first" "$work/before-$bank.png" && fail "In every bank left $bank's $first as it was"
+done
 # Add picks the new picture, so Revert takes it out at once
 (cd "$work" && run "ui-click:step_Look,patience:10,ui-click:kit_art_replace_png,ui-text:red.png,ui-click:kit_art_add,patience:10,ui-click:kit_art_revert,patience:10") || fail "Add then Revert: $(tail -5 "$work/log")"
 [ ! -f "$kit/stage1/art/day-english/c1/c2/entries.tsv" ] || fail "the added picture was not the picked one: $(grep -i 'picture\|texture\|revert' "$work/log" | tail -3)"

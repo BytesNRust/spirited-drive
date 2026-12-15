@@ -572,12 +572,16 @@ int app_kit_art_set(App *a, int png, int w, int h)
     if (i < 0 || i >= a->kart.art.count) return 0;
     char name[KIT_ART_NAME];
     snprintf(name, sizeof name, "%s", a->kart.art.item[i].name);
-    if (!kit_art_set(a->dir, a->kart.stage, a->kart.part, name, png ? a->tex_png : NULL, w, h, why, sizeof why)) {
+    int banks = 1;
+    const int ok = a->kart.all_banks ? kit_art_set_all(a->dir, a->kart.stage, name, png ? a->tex_png : NULL, w, h, &banks, why, sizeof why)
+                                     : kit_art_set(a->dir, a->kart.stage, a->kart.part, name, png ? a->tex_png : NULL, w, h, why, sizeof why);
+    if (!ok) {
         snprintf(a->status, sizeof a->status, "picture: %s", why);
         return 0;
     }
     app_kit_art_reread(a);
-    snprintf(a->status, sizeof a->status, "%s is %d x %d", name, a->kart.w, a->kart.h);
+    if (banks > 1) snprintf(a->status, sizeof a->status, "%s is %d x %d in %d banks", name, a->kart.w, a->kart.h, banks);
+    else snprintf(a->status, sizeof a->status, "%s is %d x %d", name, a->kart.w, a->kart.h);
     return 1;
 }
 

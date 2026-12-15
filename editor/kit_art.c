@@ -382,6 +382,48 @@ int kit_art_set(const char *kit, int stage, int part, const char *name, const ch
     return ok;
 }
 
+typedef struct {
+    int part;
+    char path[1024], tsv[1024];
+    uint8_t *picture, *table;
+    size_t picture_n, table_n;
+} Kept;
+
+int kit_art_set_all(const char *kit, int stage, const char *name, const char *png, int w, int h, int *banks, char *why, size_t why_cap)
+{
+    ExchangeError err = { { 0 } };
+    int parts[KIT_ART_BANKS], done = 0, ok = 1;
+    const int count = kit_art_banks(kit, stage, parts, KIT_ART_BANKS);
+    Kept kept[KIT_ART_BANKS];
+    int n = 0;
+    memset(kept, 0, sizeof kept);
+    for (int b = 0; ok && b < count; ++b) {   /* what the banks that have the picture are now */
+        Kept *k = &kept[n];
+        char dir[KIT_ART_NAME];
+        k->part = parts[b];
+        if (!kit_art_path(kit, stage, parts[b], name, k->path, sizeof k->path)) continue;
+        if ((k->picture = fsio_read_file(k->path, &k->picture_n, &err)) == NULL) continue;
+        ok = table_path(kit, stage, parts[b], name, k->tsv, sizeof k->tsv, dir, sizeof dir) && (k->table = fsio_read_file(k->tsv, &k->table_n, &err)) != NULL;
+        ++n;
+    }
+    if (!ok) snprintf(why, why_cap, "%s", err.message);
+    else if (n == 0) snprintf(why, why_cap, "no bank of the stage has %s", name), ok = 0;
+    for (int i = 0; ok && i < n; ++i) {
+        ok = kit_art_set(kit, stage, kept[i].part, name, png, w, h, why, why_cap);
+        if (ok) { ++done; continue; }
+        char reason[256];
+        snprintf(reason, sizeof reason, "%s", why);
+        snprintf(why, why_cap, "%s: %s", kit_art_bank_name(kept[i].part), reason);
+        for (int j = 0; j < i; ++j)   /* the banks done before it go back as they were */
+            if (!fsio_write_atomic(kept[j].path, kept[j].picture, kept[j].picture_n, &err) || !fsio_write_atomic(kept[j].tsv, kept[j].table, kept[j].table_n, &err))
+                snprintf(why, why_cap, "%s: %s; and %s could not be put back: %s", kit_art_bank_name(kept[i].part), reason, kit_art_bank_name(kept[j].part), err.message);
+        done = 0;
+    }
+    for (int i = 0; i < n; ++i) free(kept[i].picture), free(kept[i].table);
+    if (banks != NULL) *banks = done;
+    return ok;
+}
+
 /* The road tables' descriptors.tsv and scenery.tsv of the stage */
 typedef struct {
     char path[1024];

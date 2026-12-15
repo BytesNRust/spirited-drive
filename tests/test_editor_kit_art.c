@@ -199,6 +199,57 @@ static void horizon(const char *kit, int part, const char *red)
     kit_art_free(&art);
 }
 
+/* "In every bank" (kit_art_set_all): the same picture of each bank of the stage replaced or resized, and all or none */
+static void in_every_bank(const char *kit, const char *red)
+{
+    char why[200] = "", path[1024], horz[KIT_ART_NAME] = "";
+    int parts[KIT_ART_BANKS], took = 0;
+    const int banks = kit_art_banks(kit, 1, parts, KIT_ART_BANKS);
+    KitArt art;
+    CHECK(banks >= 2 && kit_art_scan(kit, 1, parts[0], &art, why, sizeof why), "banks %d %s", banks, why);
+    char name[KIT_ART_NAME];
+    snprintf(name, sizeof name, "%s", art.item[1].name);
+    for (int i = 0; i < art.count; ++i)
+        if (strstr(art.item[i].name, "horz") != NULL) snprintf(horz, sizeof horz, "%s", art.item[i].name);
+    kit_art_free(&art);
+
+    CHECK(kit_art_set_all(kit, 1, name, NULL, 64, 48, &took, why, sizeof why) && took == banks, "resize in every bank: %d of %d %s", took, banks, why);
+    for (int b = 0; b < banks; ++b) {
+        CHECK(kit_art_path(kit, 1, parts[b], name, path, sizeof path) && picture_is(path, 64, 48) && row_is(path, 64, 48), "bank %d: 64 x 48, picture and table", b);
+        CHECK(kit_art_scan(kit, 1, parts[b], &art, why, sizeof why) && art.changed == 1, "bank %d has it changed: %d", b, art.changed);
+        kit_art_free(&art);
+    }
+    CHECK(kit_art_set_all(kit, 1, name, red, 0, 0, &took, why, sizeof why) && took == banks, "replace in every bank: %s", why);
+    for (int b = 0; b < banks; ++b) CHECK(kit_art_path(kit, 1, parts[b], name, path, sizeof path) && picture_is(path, 64, 48), "bank %d keeps its size", b);
+    for (int b = 0; b < banks; ++b) CHECK(kit_art_revert(kit, 1, parts[b], name, why, sizeof why), "revert bank %d: %s", b, why);
+
+    /* the horizon refuses a size in the first bank that is asked: no bank changes */
+    CHECK(horz[0] != '\0', "a horizon");
+    size_t was_n = 0;
+    uint8_t *was = NULL;
+    CHECK(kit_art_path(kit, 1, parts[banks - 1], horz, path, sizeof path), "path");
+    was = read_all(path, &was_n);
+    CHECK(!kit_art_set_all(kit, 1, horz, NULL, 64, 64, &took, why, sizeof why) && took == 0 && strstr(why, "horizon") != NULL, "a resized horizon is refused: %s", why);
+    CHECK(was != NULL && same_file(path, was, was_n), "and no bank is written");
+    free(was);
+
+    /* the last bank refuses (its table has lost the picture's row): the banks before it go back as they were */
+    char first[1024], tsv[1024];
+    CHECK(kit_art_path(kit, 1, parts[0], name, first, sizeof first) && kit_art_path(kit, 1, parts[banks - 1], name, path, sizeof path), "paths");
+    snprintf(tsv, sizeof tsv, "%.*s/entries.tsv", (int)(strrchr(path, '/') - path), path);
+    size_t table_n = 0, first_n = 0;
+    uint8_t *table = read_all(tsv, &table_n), *first_was = read_all(first, &first_n);
+    FILE *f = fopen(tsv, "wb");
+    CHECK(table != NULL && first_was != NULL && f != NULL, "the tables");
+    if (f != NULL) fputs("", f), fclose(f);
+    CHECK(!kit_art_set_all(kit, 1, name, red, 0, 0, &took, why, sizeof why) && took == 0 && strstr(why, kit_art_bank_name(parts[banks - 1])) != NULL, "the last bank refuses: %s", why);
+    CHECK(first_was != NULL && same_file(first, first_was, first_n), "and the first bank is as it was");
+    f = fopen(tsv, "wb");
+    if (f != NULL && table != NULL) fwrite(table, 1, table_n, f), fclose(f);
+    free(table), free(first_was);
+    CHECK(!kit_art_set_all(kit, 1, "no/such.png", NULL, 0, 0, &took, why, sizeof why) && took == 0, "a picture no bank has: %s", why);
+}
+
 static int exists(const char *kit, const char *rel)
 {
     char path[1024];
@@ -625,6 +676,7 @@ int main(int argc, char **argv)
     sizes(kit, parts[0], name, argv[2]);
     size_notes(kit, parts[0], name);
     horizon(kit, parts[0], argv[2]);
+    in_every_bank(kit, argv[2]);
 
     why[0] = '\0';
     CHECK(!kit_art_revert(kit, 1, parts[0], "no/such.png", why, sizeof why) && why[0] != '\0', "a picture the base has not is refused");
