@@ -4,6 +4,7 @@
 #include "game/race/mirror_scene.h"
 #include "game/race/track_draw.h"
 #include "viewer/modern_road.h"
+#include "race/weather.h"
 #include "test.h"
 
 #include <stdlib.h>
@@ -467,9 +468,56 @@ static void test_lamp_tables_keep_the_hue(void)
     CHECK(hue[0][0xfe] == 0xfe && hue[0][0xff] == 0xff);
 }
 
+/* port (perf): the exponential fog's curve is read from a table; the depth it gives is the curve's to a hundredth of a fog level, so the level of any pixel is at most one off */
+static void test_fog_curve_table_is_within_a_level(void)
+{
+    WeatherFogShape shapes[3];
+    weather_fog_shape(WEATHER_FOG, 0, 1, &shapes[0]);
+    shapes[1] = (WeatherFogShape){ 250, 6000, 2600, 0.90f };
+    shapes[2] = (WeatherFogShape){ 150, 3000, 1500, 0.95f };
+    for (int k = 0; k < 3; k++) {
+        const WeatherFogShape sh = shapes[k];
+        CHECK(sh.exp > 0);
+        ModernStyle st = { 0, NULL, (float)sh.start, (float)sh.end, sh.exp, sh.cap };
+        modern_road_set_style(&st);
+        double worst = 0;
+        for (float z = (float)sh.start - 200.0f; z < (float)sh.end * 3.0f; z += 0.37f) {
+            const float want = z <= st.fog_start ? z : st.fog_start + st.fog_cap * (1.0f - expf(-(z - st.fog_start) / st.fog_exp)) * (st.fog_end - st.fog_start);
+            const double err = fabs((double)modern_road_fog_depth(z) - (double)want) / (st.fog_end - st.fog_start) * (MODERN_FOG_LEVELS - 1);   /* in fog levels */
+            if (err > worst) worst = err;
+        }
+        CHECK(worst < 0.01);
+        /* and the levels the drawing takes, four at a time, are the exact curve's within one, differing on a few in a thousand at most */
+        int far = 0, off = 0, all = 0;
+        for (int y = 0; y < 4; y++)
+            for (float z = (float)sh.start - 300.0f; z < (float)sh.end * 2.0f; z += 1.13f) {
+                const float zz[4] = { z, z + 0.3f, z + 0.6f, z + 0.9f };
+                int l[4];
+                modern_road_fog_levels(zz, 8 + y, y, l);
+                for (int j = 0; j < 4; j++, all++) {
+                    const float d = zz[j] <= st.fog_start ? zz[j] : st.fog_start + st.fog_cap * (1.0f - expf(-(zz[j] - st.fog_start) / st.fog_exp)) * (st.fog_end - st.fog_start);
+                    static const float B[4][4] = { { 0.5f / 16, 8.5f / 16, 2.5f / 16, 10.5f / 16 }, { 12.5f / 16, 4.5f / 16, 14.5f / 16, 6.5f / 16 },
+                                                   { 3.5f / 16, 11.5f / 16, 1.5f / 16, 9.5f / 16 }, { 15.5f / 16, 7.5f / 16, 13.5f / 16, 5.5f / 16 } };
+                    const float t = fminf(fmaxf((d - st.fog_start) / (st.fog_end - st.fog_start), -1), 2);
+                    int want = (int)floorf(t * (MODERN_FOG_LEVELS - 1) + B[y & 3][(8 + y + j) & 3]);
+                    want = want < 0 ? 0 : want >= MODERN_FOG_LEVELS ? MODERN_FOG_LEVELS - 1 : want;
+                    if (l[j] != want) off++;
+                    if (abs(l[j] - want) > 1) far++;
+                }
+            }
+        CHECK_EQ_INT(far, 0);
+        CHECK(off * 1000 < all);
+        CHECK(modern_road_fog_depth(st.fog_start - 5.0f) == st.fog_start - 5.0f);   /* before the fog: the depth itself */
+        CHECK(isnan(modern_road_fog_depth(NAN)));
+        CHECK(modern_road_fog_depth(1e30f) <= st.fog_start + st.fog_cap * (st.fog_end - st.fog_start) + 0.001f);
+    }
+    modern_road_set_style(NULL);
+}
+
 int main(void)
 {
     exe_tables_for_test();
+    test_fog_curve_table_is_within_a_level();
     test_light_tables_add();
     test_lamp_tables_keep_the_hue();
     test_lit_warm();
