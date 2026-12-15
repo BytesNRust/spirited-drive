@@ -106,7 +106,7 @@ void change(App *a)
     help_marker("Replace puts your PNG in at the picture's size; Resize changes the size, with your PNG when the box has one. The colours are the nearest of the picture's "
                 "palette, and Revert puts the original back. A PNG with no transparency loses the picture's see-through parts. "
                 "Add puts your PNG in as a new roadside picture in every bank of the stage, at its own size, with a new object kind that shows it; Revert takes it out. "
-                "Add road texture makes a new one in every bank like the road picture picked, at its sizes, for the road's texture fields to name; Revert takes out the last one added. "
+                "Add road texture makes a new one in every bank like the road picture picked, at its sizes, for the road's texture fields to name; Revert takes out the last one added. A bank takes one only while the game's file stays under 1.4 MB: when it does not, the window says what it needs and what is left (about a third of the CD's roads, the Alpine, City and Coastal stages, have the room); a circuit keeps the CD's one road bank and takes none. "
                 "The game reads about 1.4 MB of a bank: the build refuses a larger one.");
 }
 

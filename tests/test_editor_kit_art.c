@@ -507,8 +507,26 @@ static void add_road(const char *kit, const char *red)
     }
 }
 
+/* a road texture that would take a bank past the game's 1.4 MB file (after --oversize) is refused with the sizes, and writes nothing */
+static void add_road_full(const char *kit, const char *red)
+{
+    char why[200] = "", like[KIT_ART_NAME] = "";
+    int parts[KIT_ART_BANKS], added = 0, id = -1;
+    kit_art_banks(kit, 1, parts, KIT_ART_BANKS);
+    CHECK(pictures_in(kit, parts[0], "c0/c1/", like, &added) > 0, "a road picture");
+    const int road_pictures = pictures_in(kit, parts[0], "c0/", NULL, &added);
+    CHECK(!kit_art_add_road(kit, 1, like, red, &id, why, sizeof why), "a full bank takes no texture");
+    CHECK(strstr(why, "needs") != NULL && strstr(why, "KB left") != NULL, "the refusal says the sizes: %s", why);
+    CHECK(pictures_in(kit, parts[0], "c0/", NULL, &added) == road_pictures, "a refusal writes nothing: %d road pictures, were %d", pictures_in(kit, parts[0], "c0/", NULL, &added), road_pictures);
+}
+
 int main(int argc, char **argv)
 {
+    if (argc == 4 && strcmp(argv[1], "--add-road-full") == 0) {
+        add_road_full(argv[2], argv[3]);
+        if (g_fail != 0) return fprintf(stderr, "%d failure(s)\n", g_fail), 1;
+        return 0;
+    }
     if (argc == 4 && strcmp(argv[1], "--add-road") == 0) {
         add_road(argv[2], argv[3]);
         if (g_fail != 0) return fprintf(stderr, "%d failure(s)\n", g_fail), 1;
