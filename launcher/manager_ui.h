@@ -28,6 +28,7 @@ typedef struct {
     int game_asked;              /* set by a Choose the game button; the program opens the system's file dialog */
     char picked_game[PLAY_GAME_MAX]; /* what was picked there; "" when nothing new was */
     int play_asked;              /* set by Play's button; the program starts the game */
+    int feedback_asked;          /* the Play page's Discussions link; the program opens it in the browser */
     int folder_asked;            /* Settings' button; the program opens the player folder */
     char message[MANAGER_MESSAGE]; /* what went wrong with the last run, "" when nothing did */
     char notice[MANAGER_MESSAGE];  /* why the chosen edition cannot be played, "" when it can */

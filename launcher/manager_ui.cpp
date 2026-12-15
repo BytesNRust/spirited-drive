@@ -326,6 +326,10 @@ void page(Manager *m)
         ImGui::TextWrapped("Choose a mode above (and, for Restomod, an edition), then press Play.");
         ui_probe("play_hint");
         ImGui::TextWrapped("To add cars or tracks, install them on Installed, then switch them on in an edition on Editions.");
+        ImGui::TextUnformatted("Tell us what you think:");
+        ImGui::SameLine();
+        if (ImGui::SmallButton("Open Discussions")) m->feedback_asked = 1;
+        ui_probe("feedback_link");
     }
     ImGui::EndChild();
 }
