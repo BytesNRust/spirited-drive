@@ -18,6 +18,8 @@ typedef struct {
     int automatic;
     int linked, host, watching;      /* a link game's race */
     int humans, lost, others_dropped;
+    int has_progress, progress;      /* DriveTold's */
+    int first;                       /* the install's first race */
     DriveTold told;
 } UsageRaceRaw;
 

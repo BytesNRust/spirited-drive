@@ -112,6 +112,34 @@ static void test_drive_counts(void)
     CHECK_EQ_INT(t.camera, 4);
 }
 
+/* how far the player's car got, per cent of the race distance ((lap - 1) * nodes + node + 1 - moved over (nodes - moved) * laps, as the finish estimate) */
+static void test_progress(void)
+{
+    CHECK_EQ_INT(drive_told_progress(1, 0, 1000, 0, 2, 0), 0);              /* just off the line */
+    CHECK_EQ_INT(drive_told_progress(1, 499, 1000, 0, 2, 0), 25);           /* half of the first of two laps */
+    CHECK_EQ_INT(drive_told_progress(2, 499, 1000, 0, 2, 0), 75);
+    CHECK_EQ_INT(drive_told_progress(3, 0, 1000, 0, 2, 0), 100);            /* past the last lap: finished */
+    CHECK_EQ_INT(drive_told_progress(1, 1500, 1000, 0, 1, 0), 100);         /* never more than 100 */
+    CHECK_EQ_INT(drive_told_progress(1, 300, 1000, 200, 1, 0), 12);         /* the moved grid's road behind is not raced: 101 of 800 */
+    CHECK_EQ_INT(drive_told_progress(1, 10, 1000, 200, 1, 0), 0);           /* behind the grid: not negative */
+    CHECK_EQ_INT(drive_told_progress(1, 5, 0, 0, 1, 0), 0);                 /* a track with no nodes: nothing to divide by */
+    CHECK_EQ_INT(drive_told_progress(1, 5, 1000, 0, 0, 0), 0);
+    CHECK_EQ_INT(drive_told_progress(1, 10, 1000, 0, 1, 1), 100);           /* finished is 100 whatever the node says */
+}
+
+/* the race's words carry the progress and whether it is the install's first race */
+static void test_progress_and_first(void)
+{
+    UsageRaceRaw r = plain();
+    r.end_request = 0, r.over = 0, r.progress = 37, r.has_progress = 1, r.first = 1;
+    UsageRaceEnd e = usage_race_of(&r);
+    CHECK(strcmp(e.result, "quit") == 0);
+    CHECK(e.has_progress && e.progress == 37 && e.first == 1);
+    r.has_progress = 0, r.first = 0;
+    e = usage_race_of(&r);
+    CHECK(!e.has_progress && e.first == 0);
+}
+
 /* a game found at one of --net-host's addresses is "direct", any other "lan"; the address is the driver's (IP, then port) */
 static void test_found(void)
 {
@@ -125,6 +153,8 @@ static void test_found(void)
 int main(void)
 {
     test_result_and_position();
+    test_progress();
+    test_progress_and_first();
     test_kind_track_car();
     test_conditions();
     test_network();

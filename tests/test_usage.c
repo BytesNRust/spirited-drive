@@ -105,6 +105,18 @@ static void test_the_optional_fields(void)
     CHECK(strstr(line, "\"seconds\":0,\"net\":\"host\",\"humans\":3,\"drop\":\"others\",\"net_seq\":20,\"weather\":\"snow\",\"light\":\"night\","
                        "\"mirror\":1,\"rally\":1,\"reverse\":1,\"cheats\":1,\"difficulty\":\"hard\",\"gearbox\":\"manual\",\"camera\":0,"
                        "\"racers\":8,\"fps\":144,\"hz\":1000}") != NULL);
+    /* progress (0 is a value: sent when there is one, clamped to 100) and first (only 1) go before fps */
+    UsageRaceEnd g = r;
+    g.has_progress = 1, g.progress = 0, g.first = 1;
+    CHECK(usage_line_race_end(line, sizeof line, 1, &g) > 0);
+    CHECK(strstr(line, "\"racers\":8,\"progress\":0,\"first\":1,\"fps\":144") != NULL);
+    g.progress = 250, g.first = 5;
+    CHECK(usage_line_race_end(line, sizeof line, 1, &g) > 0);
+    CHECK(strstr(line, "\"progress\":100,\"first\":1,") != NULL);
+    CHECK(strstr(line, "\"progress\"") != NULL && strstr(line, "\"progress\"") == strstr(line, "\"progress\":100"));
+    g.has_progress = 0, g.first = 0;
+    CHECK(usage_line_race_end(line, sizeof line, 1, &g) > 0);
+    CHECK(strstr(line, "\"progress\"") == NULL && strstr(line, "\"first\"") == NULL);
     /* the defaults named are left out too */
     const UsageRaceEnd d = { .track = "city", .car = "rx7", .mode = "stock", .kind = "single", .laps = 1, .result = "finished",
                              .drop = "none", .weather = "clear", .light = "day", .difficulty = "original" };

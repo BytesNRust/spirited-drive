@@ -61,6 +61,8 @@ typedef struct {
     const char *gearbox;        /* "auto" "manual" */
     int has_camera, camera;     /* camera 0..5, sent when has_camera */
     int racers;                 /* 1..8 */
+    int has_progress, progress; /* per cent of the race distance the car reached, 0..100, sent when has_progress */
+    int first;                  /* 1: the install's first race */
     int fps, hz;                /* 1..1000 */
 } UsageRaceEnd;
 

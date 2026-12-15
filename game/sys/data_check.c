@@ -83,6 +83,14 @@ int data_file_matches(const DataFile *f, int64_t size, const char *sha256_hex)
 
 int data_can_use_anyway(const DataCheck *c) { return c != NULL && c->found && !c->first_different; }
 
+int data_reject_kind(const DataCheck *c)
+{
+    if (c == NULL) return DATA_REJECT_NONE;
+    if (c->first_different) return DATA_REJECT_EXE;
+    if (c->different > 0) return DATA_REJECT_DIFFERENT;
+    return c->missing > 0 ? DATA_REJECT_MISSING : DATA_REJECT_NONE;
+}
+
 int data_check(const char *dir, DataCheck *out) { return data_check_against(dir, DATA_MANIFEST, DATA_MANIFEST_COUNT, out); }
 
 /* port (ISO): the same check inside an image. The folder that holds the files is the image's root or one folder under it. */

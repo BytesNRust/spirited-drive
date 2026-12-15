@@ -2,6 +2,15 @@
 /* port: see drive_told.h. */
 #include "game/viewer/drive_told.h"
 
+int drive_told_progress(int lap, int node, int loop_nodes, int moved, int laps, int finished)
+{
+    if (finished) return 100;
+    const int64_t total = (int64_t)(loop_nodes - moved) * laps;
+    if (total <= 0) return 0;
+    const int64_t got = (int64_t)(lap - 1) * loop_nodes + node + 1 - moved;
+    return got <= 0 ? 0 : got >= total ? 100 : (int)(got * 100 / total);
+}
+
 void drive_count_start(DriveCount *c) { *c = (DriveCount){ .camera = -1 }; }
 
 void drive_count_frame(DriveCount *c, uint32_t now_ms, int racing, int camera)

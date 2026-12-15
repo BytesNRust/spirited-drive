@@ -194,8 +194,11 @@ int update_api_command_at(char *out, size_t cap, const char *base, int allow_htt
         n = snprintf(out, cap, UPDATE_CURL " -fsSL %s --max-time 5 -A " UPDATE_API_NAME " "
                                "\"%s/latest?v=%s&p=" UPDATE_API_PLATFORM "\"" UPDATE_STDERR_TO_NULL, proto, base, v);
     } else {
-        if (strcmp(event, "first_start") != 0 && strcmp(event, "data_ready") != 0 && strcmp(event, "first_race") != 0 &&
-            strcmp(event, "usage_yes") != 0 && strcmp(event, "usage_no") != 0) return 0;
+        static const char *const EVENTS[] = { "first_start", "data_ready", "first_race", "usage_yes", "usage_no", "wizard_left", "wizard_rejected_exe",
+                                              "wizard_rejected_missing", "wizard_rejected_different", "wizard_rejected_image" };
+        int known = 0;
+        for (size_t i = 0; i < sizeof EVENTS / sizeof EVENTS[0]; i++) known |= strcmp(event, EVENTS[i]) == 0;
+        if (!known) return 0;
         n = snprintf(out, cap, UPDATE_CURL " -fsS -X POST %s --max-time 5 -A " UPDATE_API_NAME " "
                                "-o " UPDATE_NULL_DEV " \"%s/event?e=%s&v=%s&p=" UPDATE_API_PLATFORM "\"" UPDATE_STDERR_TO_NULL, proto, base, event, v);
     }
