@@ -342,6 +342,7 @@ bool first_run_setup(const char *dest, void (*seen)(void), bool ask_usage, void 
     const char *const stand_in = box_stand_in();
     const bool skipped = stand_in != NULL && strncmp(stand_in, "done-", 5) == 0;   /* a development build's: nothing chosen nor copied */
     bool done = skipped;
+    StatsEvent refused = STATS_EVENT_COUNT;   /* why the last copy offered was not taken: counted only if the wizard ends with no copy */
     while (!done) {
         if (!(kind == WIZARD_ISO ? pick_iso(chosen, sizeof chosen) : pick_folder(chosen, sizeof chosen))) {
             if (picks == 0) dropped_out(seen, STATS_WIZARD_LEFT);   /* the chooser closed before any copy was offered */
@@ -350,7 +351,7 @@ bool first_run_setup(const char *dest, void (*seen)(void), bool ask_usage, void 
         told.retries = picks++;
         if (kind == WIZARD_ISO) {   /* a file that is not an ISO image: renamed, cut short, empty */
             const int readable = iso_readable_or_ask(chosen);
-            if (readable != 1) dropped_out(seen, STATS_WIZARD_REJECTED_IMAGE);   /* an image that cannot be read */
+            if (readable != 1) refused = STATS_WIZARD_REJECTED_IMAGE;   /* an image that cannot be read */
             if (readable == 0) continue;
             if (readable < 0) break;
         }
@@ -360,7 +361,7 @@ bool first_run_setup(const char *dest, void (*seen)(void), bool ask_usage, void 
             break;
         }
         const int found = data_can_use_anyway(&c);   /* no "Use anyway" for a different NFS_WIN.EXE: the game would stop at every start */
-        dropped_out(seen, rejected_event(&c));   /* a copy offered and not accepted as it is, by the reason the box gives */
+        refused = rejected_event(&c);   /* a copy offered and not accepted as it is, by the reason the box gives */
         const int answer = ask_unexpected(chosen, &c, kind, what);
         if (answer == 1 && found) {
             told.use_anyway = 1;
@@ -369,6 +370,7 @@ bool first_run_setup(const char *dest, void (*seen)(void), bool ask_usage, void 
         }
         if (answer != 0) break;
     }
+    if (!done && refused != STATS_EVENT_COUNT) dropped_out(seen, refused);   /* a later pick or "Use anyway" that worked counts nothing */
     bool ok = skipped;
     if (done && !skipped) ok = install_chosen(kind, chosen, dest);
     const int seconds = (int)((SDL_GetTicks() - began) / 1000);   /* the question's own time is not the installing's */
