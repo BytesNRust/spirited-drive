@@ -1,6 +1,6 @@
 #!/bin/sh
 # SPDX-License-Identifier: GPL-3.0-or-later
-# Spirited Drive Manager's detail sheet, headless: beside the Installed page's mods and the Editions page's rows, the selected car, track or tweak with its
+# Spirited Drive Manager's detail sheet, headless: beside the Mods page's mods and the Editions page's rows, the selected car, track or tweak with its
 # picture, name, origin or author, description and the editions that use it; the game's own cars and tracks too, with the card of the player's CD.
 # usage: manager_details.sh <tnfs-launcher> <repository>
 set -eu

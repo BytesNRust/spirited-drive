@@ -163,10 +163,10 @@ def main(manager, sign):
         check(lines(out, "update: ") == ["my-tweak"] and lines(out, "updates: ") == ["1"], "the update is counted", out)
         del Server.seen[:]
         out = run(page="page_installed")
-        check(lines(out, "update: ") == ["my-tweak"], "the Installed page says it from the cached catalogue", out)
-        check(Server.seen == [], "the Installed page asked %s" % Server.seen, out)
+        check(lines(out, "update: ") == ["my-tweak"], "the Mods page says it from the cached catalogue", out)
+        check(Server.seen == [], "the Mods page asked %s" % Server.seen, out)
         out = run("update_my-tweak", page="page_installed")
-        check(lines(out, "update: ") == [] and lines(out, "updates: ") == ["0"], "updated from the Installed page", out)
+        check(lines(out, "update: ") == [] and lines(out, "updates: ") == ["0"], "updated from the Mods page", out)
         check(any(l.endswith("|2.1") or "|2.1|" in l for l in out.splitlines()), "2.1 is not listed", out)
 
         # the installed zip is withdrawn: said with its reason, removed only when asked
@@ -175,12 +175,12 @@ def main(manager, sign):
         out = run()
         check(lines(out, "withdrawn: ") == ["my-tweak|breaks saves"], "the withdrawal is said", out)
         out = run(page="page_installed")
-        check(lines(out, "withdrawn: ") == ["my-tweak|breaks saves"], "the Installed page says the withdrawal", out)
-        # the fetched index takes the cached one's place while the Installed page is up: its rows' reasons are the new one's
+        check(lines(out, "withdrawn: ") == ["my-tweak|breaks saves"], "the Mods page says the withdrawal", out)
+        # the fetched index takes the cached one's place while the Mods page is up: its rows' reasons are the new one's
         Server.late = 1.0
         out = run("now:page_installed")
         Server.late = 0.0
-        check(lines(out, "withdrawn: ") == ["my-tweak|breaks saves"], "the swap under the Installed page", out)
+        check(lines(out, "withdrawn: ") == ["my-tweak|breaks saves"], "the swap under the Mods page", out)
         check(os.path.isfile(os.path.join(player, "mods", "my-tweak", "mod.ini")), "removed without being asked", out)
         out = run("remove_my-tweak", "remove_yes", page="page_installed")
         check(lines(out, "withdrawn: ") == [] and not os.path.exists(os.path.join(player, "mods", "my-tweak")), "uninstall", out)
