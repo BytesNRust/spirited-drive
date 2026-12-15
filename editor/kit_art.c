@@ -895,6 +895,25 @@ static int plan_road(const char *kit, int stage, int part, int from, const uint8
     return ok;
 }
 
+/* The size of the game's file of bank `part` as the kit's folders make it now (the game holds a FAM of FAM_BYTES at most, the rest is cut) */
+enum { FAM_BYTES = 0x162400 };
+static int bank_bytes(const char *kit, int stage, int part, size_t *len, ExchangeError *err)
+{
+    char path[1024], dir[1024];
+    snprintf(path, sizeof path, "%s/base/%d/%s", kit, stage, is_bank(part) ? TRACK_KIT_PARTS[part].base : "");
+    if (!is_bank(part) || !bank_dir(kit, stage, part, dir, sizeof dir)) return 0;
+    size_t size = 0;
+    uint8_t *base = fsio_read_file(path, &size, err), *made = NULL;
+    FileSet tables;
+    fileset_init(&tables);
+    ImportStats stats;
+    const int ok = base != NULL && fsio_read_tree(dir, &tables, err) && resource_import(base, size, TRACK_KIT_PARTS[part].base, NULL, &tables, &made, len, &stats, err);
+    free(made);
+    free(base);
+    fileset_free(&tables);
+    return ok;
+}
+
 int kit_art_add_road(const char *kit, int stage, const char *like, const char *png, int *id, char *why, size_t why_cap)
 {
     ExchangeError err = { { 0 } };
@@ -914,6 +933,8 @@ int kit_art_add_road(const char *kit, int stage, const char *like, const char *p
     if (ok && count >= ROAD_GROUPS) exchange_fail(&err, "the stage has the %d road textures the game holds", ROAD_GROUPS), ok = 0;
     ok = ok && (source = fsio_read_file(png, &source_n, &err)) != NULL;
     for (int b = 0; ok && b < banks; ++b) ok = plan_road(kit, stage, parts[b], from, source, source_n, &made[b], &err);
+    size_t before[KIT_ART_BANKS] = { 0 };
+    for (int b = 0; ok && b < banks; ++b) ok = bank_bytes(kit, stage, parts[b], &before[b], &err);
     for (int b = 0; ok && b < banks; ++b) {
         char dir[32];
         snprintf(dir, sizeof dir, "c0/c%d", count);
@@ -921,6 +942,21 @@ int kit_art_add_road(const char *kit, int stage, const char *like, const char *p
             ok = write_under(kit, stage, parts[b], dir, made[b].file[i].name, made[b].file[i].data, made[b].file[i].size, &err);
         ok = ok && write_bank_auto(kit, stage, parts[b], TERRAIN, from, dir, &err);
     }
+    for (int b = 0; ok && b < banks; ++b) {   /* the game cuts a file past its buffer silently: refuse here, with the room, and put the bank back */
+        size_t now = 0;
+        ok = bank_bytes(kit, stage, parts[b], &now, &err);
+        if (ok && now > FAM_BYTES) {
+            const size_t left = before[b] < FAM_BYTES ? FAM_BYTES - before[b] : 0;
+            exchange_fail(&err, "a new road texture needs %zu KB and the %s bank has %zu KB left", (now - before[b] + 1023) / 1024, kit_art_bank_name(parts[b]), left / 1024);
+            ok = 0;
+        }
+    }
+    if (!ok)
+        for (int b = 0; b < banks; ++b) {
+            char rel[32], path[1024];
+            snprintf(rel, sizeof rel, "c0/c%d", count);
+            if (kit_art_path(kit, stage, parts[b], rel, path, sizeof path) && fsio_exists(path)) fsio_remove_tree(path);
+        }
     if (ok) *id = count;
     else snprintf(why, why_cap, "%s", err.message[0] != '\0' ? err.message : "cannot add the texture");
     for (int b = 0; b < KIT_ART_BANKS; ++b) fileset_free(&made[b]);

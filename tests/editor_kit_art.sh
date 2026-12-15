@@ -116,6 +116,7 @@ mkdir -p "$single/ws/tracks"
 ) || fail "the single bank"
 
 "$unit" --oversize "$kit" || fail "no oversize bank"
+"$unit" --add-road-full "$kit" "$work/red.png" || fail "a road texture past the game's file size"
 rm -rf "$kit/build"
 "$studio" track build "$kit" >"$work/log" 2>&1 && fail "a bank past the game's buffer was built"
 grep -q "FAM" "$work/log" || fail "the refusal names no file: $(tail -3 "$work/log")"

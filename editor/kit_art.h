@@ -57,7 +57,7 @@ int kit_art_add(const char *kit, int stage, const char *png, int w, int h, int *
 
 /* A new road texture of the stage, in every one of its banks: the pictures of the group `like` is one of (a terrain picture, "c0/c<id>/..."), at
  * their sizes, from the PNG `png` in each bank's colours. `id` is the new group's: the road's texture fields name it. kit_art_revert takes it
- * out again, the last one first, when no segment of the road shows it. A circuit of one terrain bank takes none. 0 with `why` filled, and
+ * out again, the last one first, when no segment of the road shows it. A circuit of one terrain bank takes none, and a bank takes one only while the game's file stays under its 1.4 MB (the refusal says what it needs and what is left). 0 with `why` filled, and
  * nothing written, on a refusal. */
 int kit_art_add_road(const char *kit, int stage, const char *like, const char *png, int *id, char *why, size_t why_cap);
 
