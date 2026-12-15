@@ -40,6 +40,10 @@ EOF
 # the first page tells a new player what to do
 "$manager" --user "$work/player" --frames 3 --click play_hint > "$work/out" 2>&1 || fail "the Play page does not say what to do"
 
+# the first page has a plain line to the project's Discussions; a scripted run says the address instead of opening the browser, and sends nothing
+"$manager" --user "$work/player" --frames 3 --click feedback_link > "$work/out" 2>&1 || fail "the Play page has no feedback link"
+has "open page: https://github.com/BytesNRust/spirited-drive/discussions"
+
 # Settings opens the player folder; a scripted run says which instead of opening the system's file manager
 "$manager" --user "$work/player" --game "$work/a game" --frames 3 --click page_settings --click open_folder > "$work/out" 2>&1 || fail "the Manager did not run"
 has "open folder: $work/player"

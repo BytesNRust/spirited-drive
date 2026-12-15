@@ -309,6 +309,16 @@ static void folder_step(Manager *m, int scripted)
     else if (!platform_open_user_dir()) snprintf(m->message, sizeof m->message, "The folder could not be opened: %s", SDL_GetError());
 }
 
+/* opens the project's Discussions for the player; a scripted run only says the address. Nothing is sent: it is a page the browser shows */
+static void feedback_step(Manager *m, int scripted)
+{
+    static const char URL[] = "https://github.com/BytesNRust/spirited-drive/discussions";
+    if (!m->feedback_asked) return;
+    m->feedback_asked = 0;
+    if (scripted) printf("open page: %s\n", URL);
+    else if (!SDL_OpenURL(URL)) snprintf(m->message, sizeof m->message, "The page could not be opened: %s", SDL_GetError());
+}
+
 /* the piece the sheet says: the one clicked while the page has it, else the page's first; "" on the other pages */
 static const char *detail_wanted(const Manager *m)
 {
@@ -411,6 +421,7 @@ int main(int argc, char **argv)
         game_step(&m, game, sizeof game, scripted);
         play_step(&m, &run, o.user);
         folder_step(&m, scripted);
+        feedback_step(&m, scripted);
         add_step(&m);
         if (model.revision != listed) listed = model.revision, m.detail_stale = 1, editions_read(&m);
         if (m.page != before && m.page == PAGE_INSTALLED) m.rows_stale = 1; /* files may have changed since */
