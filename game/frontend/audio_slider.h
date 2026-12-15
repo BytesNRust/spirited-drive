@@ -16,10 +16,11 @@ typedef struct {
     int dir;        /* -1 or 1 */
     int run;        /* presses so far in the same direction, each within the repeat time of the one before */
     int32_t at;     /* the clock (100 Hz) of the last one */
+    int32_t since;  /* the clock of the first one of the run */
 } AudioSliderRun;
 
 /* The pixels the knob moves for a press of `dir` (-1 or 1) at clock `now`: a tap moves it a little, and a key held (the system's repeat comes as
- * presses in quick succession) moves it more at every press, so that the whole travel takes about a second. */
+ * presses in quick succession) moves it at a speed that rises with the time held, whatever the repeat's rate: the whole travel takes about a second. */
 int audio_slider_key_step(AudioSliderRun *r, int dir, int32_t now);
 
 /* the volume a knob at `pos` gives; a knob at 1 gives 1, not 0 (the volume 0 is for the knob at 0 alone) */

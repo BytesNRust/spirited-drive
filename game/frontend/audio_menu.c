@@ -56,6 +56,7 @@ typedef struct Menu {
     int armed;                 /* esp + 0x49c: the keys taken */
     int32_t rest;              /* esp + 0x4a0: the ticks summed while a key is held */
     AudioSliderRun run;        /* port: Left / Right held on a slider move the knob further at every press (audio_slider.h) */
+    int dragging;              /* port: the left button is held on a slider after its first press: no click wait, no tick sound per step */
     int32_t heard;             /* port: the volume the music was last told here: it follows the item the screen is on (focus_volume) */
     int released;              /* esp + 0x4d4: the buttons seen up */
     int race;                  /* esp + 0x4c4: on the race music's items, 00464240 and 00464ef4 */
@@ -214,7 +215,7 @@ static void redraw_items(Menu *m, const AudioMenuState *st, const AudioMenuOps *
 {
     m->redraw = 1;
     o->select(o->ctx, *st->screen);
-    o->sound(o->ctx, MOVED);
+    if (!m->dragging) o->sound(o->ctx, MOVED);
     if (m->selected >= RACE && m->selected <= EFFECTS) {
         o->deadline_set(o->ctx, 1);
         while (!o->deadline_passed(o->ctx)) {
@@ -328,7 +329,8 @@ static void toggle(Menu *m, int at, const char *const *lit, const AudioMenuState
 /* Space, Enter or the left button: the item chosen when the keys are taken */
 static void chosen(Menu *m, const AudioMenuState *st, const AudioMenuOps *o)
 {
-    o->pointer_click(o->ctx);
+    /* port: the click wait (a drag drew the pointer and slept on it every step: 5 steps a second) is for the first press only */
+    if (!m->dragging) o->pointer_click(o->ctx);
     if (m->armed) {
         o->select(o->ctx, *st->screen);
         switch ((uint16_t)m->selected) {
@@ -343,6 +345,7 @@ static void chosen(Menu *m, const AudioMenuState *st, const AudioMenuOps *o)
         case MENU:
         case EFFECTS:
             click_slider(m, m->selected - RACE, st, o);
+            m->dragging = *st->buttons == LEFT_BUTTON;
             break;
         case SPEECH:
             toggle(m, AUDIO_SPEECH, SPEECH_LIT, st, o);
@@ -520,7 +523,7 @@ int32_t audio_menu(const AudioMenuState *st, int32_t mode, const AudioMenuOps *o
             if ((int16_t)m.rest > REST) m.armed = 1;
         }
         if (*st->pointer_active) *st->buttons = (int16_t)ops->pointer_buttons(ops->ctx);
-        if (*st->buttons == 0) m.released = 1;
+        if (*st->buttons == 0) m.released = 1, m.dragging = 0;
         ops->pointer_activate_if_moved(ops->ctx);
         const uint16_t k = (uint16_t)(m.race ? ops->race_key(ops->ctx) : ops->key(ops->ctx));
         if (k == SPACE || k == ENTER || (*st->buttons == LEFT_BUTTON && m.released)) {
