@@ -63,26 +63,36 @@ void choose_game_button(Manager *m, const char *probe)
 void play_bar(Manager *m)
 {
     static const char *const MODE_PROBES[PLAY_MODES] = { "mode_stock", "mode_restored", "mode_restomod" };
+    const bool no_game = m->game[0] == '\0';
+    // Play: the big button at the right of the bar, a margin from the window's edge; the rest of the bar is to its left
+    const float margin = ImGui::GetTextLineHeight() * 1.5f;
+    const float play_w = ImGui::CalcTextSize("0").x * 16.0f, play_h = ImGui::GetFrameHeight() * 2.0f;
+    const float top = ImGui::GetCursorPosY(), left = ImGui::GetCursorPosX();
+    const float play_x = ImGui::GetWindowContentRegionMax().x - play_w - margin;
+    ImGui::SetCursorPos(ImVec2(play_x, top));
+    ImGui::BeginDisabled(no_game || m->running || m->installing);
+    if (ImGui::Button(m->running ? "Running" : "Play", ImVec2(play_w, play_h))) m->play_asked = 1;
+    ui_probe("play");
+    ImGui::EndDisabled();
+    ImGui::SetCursorPos(ImVec2(left, top));
     for (int i = 0; i < PLAY_MODES; ++i) {
         if (ImGui::RadioButton(MODE_NAMES[i], m->choice.mode == i)) m->choice.mode = i;
         ui_probe(MODE_PROBES[i]);
         ImGui::SameLine();
     }
     edition_combo(m);
-    ImGui::SameLine();
-    const bool no_game = m->game[0] == '\0';
-    ImGui::BeginDisabled(no_game || m->running || m->installing);
-    if (ImGui::Button(m->running ? "Running" : "Play")) m->play_asked = 1;
-    ui_probe("play");
-    ImGui::EndDisabled();
     if (no_game) {
+        ImGui::SameLine();
         why_disabled("The game was not found.");
         ImGui::SameLine();
         choose_game_button(m, "choose_game");
     }
     ImGui::TextDisabled("%s", play_mode_note(m->choice.mode));
+    ImGui::PushTextWrapPos(play_x - ImGui::GetStyle().ItemSpacing.x);   // the notes stay left of the button
     if (m->choice.mode == PLAY_RESTOMOD && m->notice[0] != '\0') ImGui::TextWrapped("%s", m->notice);
     if (m->message[0] != '\0') ImGui::TextWrapped("%s", m->message);
+    ImGui::PopTextWrapPos();
+    if (ImGui::GetCursorPosY() < top + play_h) ImGui::SetCursorPosY(top + play_h);
     ImGui::Separator();
 }
 

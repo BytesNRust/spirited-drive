@@ -25,6 +25,7 @@
 #include "game_name.h"
 #include "platform/platform.h"
 #include "tnfs_version.h"
+#include "ui_probe.h"
 #include "manager_window.h"
 
 enum { PATH_CAP = 1024, MOST_CLICKS = 32 };
@@ -439,6 +440,10 @@ int main(int argc, char **argv)
         if (frame == 2 || (click > 0 && frame > 2 && phase == 5)) {
             printf("page: %s\n", manager_page_name(m.page));
             printf("mode note: %s\n", play_mode_note(m.choice.mode));
+            {
+                float x, y, w, h;
+                if (ui_probe_find("play", &x, &y, &w, &h)) printf("play button: %.0f|%.0f|%.0f|%.0f\n", x, y, w, h);
+            }
             if (m.page == PAGE_PLAY) printf("play header: Spirited Drive %s|icon=%s\n", TNFS_VERSION, m.icon != NULL ? "yes" : "no");
             if (m.choice.mode == PLAY_RESTOMOD && m.notice[0] != '\0') printf("notice: %s\n", m.notice);
             if (m.page == PAGE_EDITIONS && model.why[0] != '\0') printf("why: %s\n", model.why);
