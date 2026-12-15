@@ -99,6 +99,8 @@ int drive_wide_no_hud(void);
 /* port (live view): the same without the variable, for the rest of the run: `--live` shows the track, not a race's instruments. The whole frame is drawn, and the render
  * scale comes down until the frame fits most_w x most_h. Before drive_wide_size */
 void drive_wide_picture_only(int most_w, int most_h);
+/* port (live view): the race's light loaded again at `time` (LIGHT_TIME_*), for the next frame (track_viewer.c) */
+void drive_relight(int time);
 /* where the 2D layer is composed: `pixels` at scale 1, else `layer` (width x 480) */
 uint8_t *drive_wide_canvas(void);
 /* with scale > 1, the layer's pixels put over the 3D as scale x scale blocks (nearest); the end of a frame */

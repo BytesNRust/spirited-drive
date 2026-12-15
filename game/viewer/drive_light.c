@@ -643,6 +643,9 @@ static int made_from_track_file(const Tri *tri, const char *track, TrackLightFil
     return 1;
 }
 
+static uint8_t *held_text;   /* port (live view): drive_light_set_text's, in place of the track's file */
+static size_t held_size;
+
 static int make_light(const Tri *tri, const char *track, TrackNodeLight *out)
 {
     const char *off = getenv("TNFS_TRACK_LIGHT_FILE");
@@ -651,7 +654,9 @@ static int make_light(const Tri *tri, const char *track, TrackNodeLight *out)
     char path[1024] = "";
     const uint32_t nodes = tri != NULL ? tri->node_count : 0;
     const int files_on = port_settings_profile() == PROFILE_RESTOMOD && (off == NULL || off[0] != '0');
-    const int from_track = files_on && track_light_track_load(track, light_letter, nodes, &file, path, sizeof path);   /* data/track_light/<TRACK>.txt: the one file of the track */
+    int bad_line = 0;
+    const int from_track = held_text != NULL ? track_light_track_parse((const char *)held_text, held_size, track, light_letter, nodes, &file, &bad_line)
+                                             : files_on && track_light_track_load(track, light_letter, nodes, &file, path, sizeof path);   /* data/track_light/<TRACK>.txt: the one file of the track */
     if (from_track && run_reversed && !track_light_file_mirror(&file, nodes)) {   /* the file is in the track's own direction, the track runs the other way round */
         track_light_file_free(&file);
         return 0;
@@ -768,6 +773,24 @@ void drive_light_load_synth(const Tri *tri, const char *track)
     snprintf(made_track, sizeof made_track, "%s", track);
     install_made(&made, track, tunnel_track);
     port_log("light_effects: %s has no light on the CD, made from its terrain%s (%u nodes)\n", track, tunnel_track ? " and the road's tunnels" : "", light.nodes);
+}
+
+int drive_light_set_text(const uint8_t *text, size_t size)
+{
+    uint8_t *copy = NULL;
+    if (size > 0) {
+        TrackLightFile file = { 0 };
+        int bad_line = 0;
+        if (made_tri == NULL || !synth_on || !track_light_track_parse((const char *)text, size, made_track, light_letter, made_tri->node_count, &file, &bad_line)) return 0;
+        track_light_file_free(&file);
+        copy = malloc(size);
+        if (copy == NULL) return 0;
+        memcpy(copy, text, size);
+    }
+    free(held_text);
+    held_text = copy, held_size = size;
+    drive_light_reload();
+    return 1;
 }
 
 int drive_light_reload(void)

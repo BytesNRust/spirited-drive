@@ -146,6 +146,95 @@ static uint8_t *screenshot(const char *path, int w, int h)
     return data;
 }
 
+/* a player folder work/tag holding `cfg` as its port.cfg and, with `light`, mods/track_light/AL1.txt */
+static void player(char *user, size_t cap, const char *work, const char *tag, const char *cfg, const char *light)
+{
+    char path[1400], run[1200];
+    snprintf(user, cap, "%s/user-%s", work, tag);
+    snprintf(run, sizeof run, "rm -rf '%s' && mkdir -p '%s/mods/track_light'", user, user);
+    CHECK_EQ_INT(system(run), 0);
+    const char *const files[2] = { "port.cfg", "mods/track_light/AL1.txt" }, *const texts[2] = { cfg, light };
+    for (int i = 0; i < 2; i++) {
+        if (texts[i] == NULL) continue;
+        snprintf(path, sizeof path, "%s/%s", user, files[i]);
+        FILE *const f = fopen(path, "wb");
+        CHECK(f != NULL);
+        if (f == NULL) continue;
+        fputs(texts[i], f);
+        fclose(f);
+    }
+}
+
+/* the headless screenshot of such a folder, as the live view frames it */
+static uint8_t *screenshot_with(const char *game, const char *data, const char *work, const char *tag, const char *cfg, const char *light, int w, int h)
+{
+    char user[1100], shot[1100], run[4096];
+    player(user, sizeof user, work, tag, cfg, light);
+    snprintf(shot, sizeof shot, "%s/shot-%s.ppm", work, tag);
+    snprintf(run, sizeof run, "TNFS_NO_HUD=1 TNFS_WIDE_WIDTH=854 TNFS_VIEW=2 '%s' --data '%s' --user '%s' --mods '%s/mods' --drive AL1 --screenshot '%s' > /dev/null", game, data, user, user, shot);
+    CHECK_EQ_INT(system(run), 0);
+    return screenshot(shot, w, h);
+}
+
+/* the rows of a frame the race's window draws too (32..416 of 480): a screenshot and a live frame are compared there */
+static int same_window(const uint8_t *a, const uint8_t *b, int w, int h)
+{
+    const size_t row = (size_t)w * 3, scale = (size_t)h / 480;
+    return memcmp(a + 32 * scale * row, b + 32 * scale * row, (416 - 32) * scale * row) == 0;
+}
+
+/* the time of day and the track's light file, told to a running view: each picture is the one a race started so draws. The light effects are on for both */
+static void light_commands(const char *game, const char *data, const char *work, const char *name, const LiveShm *shm)
+{
+    static const char CFG[] = "render_scale=1\n", DUSK[] = "render_scale=1\nlight_time=dusk\n";
+    char user[1100];
+    player(user, sizeof user, work, "live", CFG, NULL);
+    static const char LIGHT[] = "track AL1\ntime B\n  brightness 0 1000 40 all\n";
+    const size_t cap = (size_t)LIVE_FRAME_W * LIVE_FRAME_H * 3;
+    uint8_t *const rgb = malloc(cap), *const day = malloc(cap);
+    char line[512];
+    uint32_t seen = 0;
+    int w = 0, h = 0;
+    live_frame_init(shm->data);
+    CHECK_EQ_INT(setenv("TNFS_LIGHT_EFFECTS", "1", 1), 0);
+    const pid_t child = start(game, data, user, name);
+    CHECK(child > 0);
+    CHECK(reply(line, sizeof line));
+    CHECK(strncmp(line, "live:frame ", 11) == 0);
+    CHECK_EQ_INT(live_frame_read(shm->data, &seen, day, cap, &w, &h), 1);
+    const size_t bytes = (size_t)w * h * 3;
+    uint8_t *const dusk = screenshot_with(game, data, work, "dusk", DUSK, NULL, w, h);
+    uint8_t *const ruled = screenshot_with(game, data, work, "ruled", CFG, LIGHT, w, h);
+    CHECK(dusk != NULL && !same_window(dusk, day, w, h));
+    CHECK(ruled != NULL && !same_window(ruled, day, w, h));
+    if (dusk != NULL && ruled != NULL) {
+        frame_of(LIVE_TOD, (const int32_t[1]){ 2 }, 1, NULL, 0, shm, &seen, rgb, cap, &w, &h);
+        CHECK(same_window(rgb, dusk, w, h));
+        frame_of(LIVE_TOD, (const int32_t[1]){ 0 }, 1, NULL, 0, shm, &seen, rgb, cap, &w, &h);
+        CHECK_MEM(rgb, day, bytes);
+        frame_of(LIVE_LIGHT, NULL, 0, (const uint8_t *)LIGHT, strlen(LIGHT), shm, &seen, rgb, cap, &w, &h);
+        CHECK(same_window(rgb, ruled, w, h));
+        /* the text given stays over a change of time */
+        frame_of(LIVE_TOD, (const int32_t[1]){ 2 }, 1, NULL, 0, shm, &seen, rgb, cap, &w, &h);
+        frame_of(LIVE_TOD, (const int32_t[1]){ 0 }, 1, NULL, 0, shm, &seen, rgb, cap, &w, &h);
+        CHECK(same_window(rgb, ruled, w, h));
+        frame_of(LIVE_LIGHT, NULL, 0, (const uint8_t *)"", 0, shm, &seen, rgb, cap, &w, &h);
+        CHECK_MEM(rgb, day, bytes);
+        command_data(LIVE_LIGHT, (const uint8_t *)"not a light", 11);
+        CHECK(reply(line, sizeof line));
+        CHECK(strncmp(line, "live:error light", 16) == 0);
+    }
+    command(LIVE_QUIT, NULL, 0);
+    close(to_game);
+    while (reply(line, sizeof line)) {}
+    fclose(from_game);
+    int status = -1;
+    CHECK(waitpid(child, &status, 0) == child);
+    CHECK(WIFEXITED(status) && WEXITSTATUS(status) == 0);
+    CHECK_EQ_INT(unsetenv("TNFS_LIGHT_EFFECTS"), 0);
+    free(dusk), free(ruled), free(rgb), free(day);
+}
+
 /* the player's render scale 3 would be 2562 x 1440, over the shared frame's size: the view is drawn at 2 */
 static void big_scale(const char *game, const char *data, const char *user, const char *name, const LiveShm *shm)
 {
@@ -313,6 +402,7 @@ int main(int argc, char **argv)
     CHECK(waitpid(child, &status, 0) == child);
     CHECK(WIFEXITED(status) && WEXITSTATUS(status) == 0);
     fclose(from_game);
+    light_commands(game, data, work, name, &shm);
     big_scale(game, data, user, name, &shm);
     live_shm_close(&shm);
     free(rgb), free(first);

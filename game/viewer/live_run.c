@@ -191,6 +191,16 @@ static int commands(Live *live, LiveStream *stream)
         case LIVE_SETTLE:
             drive_light_reload(), moved = 1;
             break;
+        case LIVE_LIGHT:
+            if (drive_light_set_text(c.data, c.size)) moved = 1;
+            else {
+                printf("live:error light\n");
+                fflush(stdout);
+            }
+            break;
+        case LIVE_TOD:
+            drive_relight(c.v[0] >= LIGHT_TIME_DAY && c.v[0] <= LIGHT_TIME_NIGHT ? c.v[0] : LIGHT_TIME_DAY), moved = 1;
+            break;
         case LIVE_PICK:   /* of the view as the commands before it left it */
             if (!pick(live, c.v[0], c.v[1])) return -1;
             moved = 0;
