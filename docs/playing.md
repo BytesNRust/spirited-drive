@@ -3,9 +3,9 @@
 Spirited Drive plays *The Need for Speed SE* (PC, 1996) from your own copy of the game, in one of three modes. You pick one at the
 first start, and you can change it any time on the top row of the Game Mode screen (`‹ Restomod '26 ›`, Left / Right or a click):
 
-- **Stock '96**: the original as it shipped, 4:3, with only its bugs fixed;
-- **Restored '96**: the same look, widescreen and up to 144 Hz;
-- **Restomod '26**: the original game with modern running gear: the additions below, on by default, and everything yours to tune.
+- **Stock '96**: the 1996 game as it shipped, 4:3, original menus, only its bugs fixed;
+- **Restored '96**: the same game on a modern screen, widescreen and smooth motion up to 144 fps (start here if unsure);
+- **Restomod '26**: everything in Restored, plus the additions below (weather, four times of day, night lighting, shining cars, a 360 degree camera, the lost moon track), on by default, and everything yours to tune; it takes editions.
 
 What you change is kept for that mode alone. All three play with keyboard, gamepad or wheel. Stock and Restored show the original's screens; Customize Spirited Drive
 opens in every mode, but there only the cheats, the speed units, the mirror, rally and Lost Vegas switches, the update check and a few more rows are live,

@@ -33,9 +33,9 @@ Spirited Drive is a new, open-source engine for the 1996 PC classic. Nothing of 
 
 ## Three ways to play
 
-- **Stock '96** — *Factory spec, recalls done.* The 1996 game as it shipped: 4:3 picture, original menus. Nothing is changed but its bugs, and what it takes to run on a computer from today.
-- **Restored '96** — *Original paint, new bearings.* The same game on a modern screen: widescreen and smooth motion up to 144 fps. Nothing else is changed.
-- **Restomod '26** — *Original block, modern running gear.* Everything in Restored, plus weather, four times of day, night lighting, cars that shine and change colour, a dashboard that lights up, mirror, reverse and rally versions of the tracks, and the lost moon track.
+- **Stock '96** — *Factory spec, recalls done.* The 1996 game as it shipped: 4:3, original menus, only its bugs fixed. Nothing else is changed. Loads no mods.
+- **Restored '96** — *Original paint, new bearings.* The same game on a modern screen: widescreen and smooth motion up to 144 fps. Nothing else is changed. Loads no mods. Start here if unsure.
+- **Restomod '26** — *Original block, modern running gear.* Everything in Restored, plus weather, four times of day, night lighting, shining cars, a 360 degree camera and the lost moon track. Takes editions. Still being tuned: expect odd reflections and tunnels (always in the workshop). 8-bit colour.
 
 <p align="center">
   <img src="https://bytesnrust.com/assets/screens/readme/stock-4x3-vertigo-ridge-tunnel.png" width="32%" alt="Stock '96 in 4:3: Vertigo Ridge by day, the same tunnel as the picture at the top." />
