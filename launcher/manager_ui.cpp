@@ -5,7 +5,9 @@
 #include "editions_page.h"
 #include "help_marker.h"
 #include "imgui.h"
+#include "play.h"
 #include "text_elided.h"
+#include "tnfs_version.h"
 #include "ui_probe.h"
 
 #include <SDL3/SDL.h>
@@ -78,9 +80,38 @@ void play_bar(Manager *m)
         ImGui::SameLine();
         choose_game_button(m, "choose_game");
     }
+    ImGui::TextDisabled("%s", play_mode_note(m->choice.mode));
     if (m->choice.mode == PLAY_RESTOMOD && m->notice[0] != '\0') ImGui::TextWrapped("%s", m->notice);
     if (m->message[0] != '\0') ImGui::TextWrapped("%s", m->message);
     ImGui::Separator();
+}
+
+// the Play page's top: the Manager's icon, the game's name and its version
+void play_header(const Manager *m)
+{
+    const float side = ImGui::GetTextLineHeight() * 3.0f;
+    if (m->icon != nullptr) {
+        ImGui::Image(reinterpret_cast<ImTextureID>(m->icon), ImVec2(side, side));
+        ImGui::SameLine();
+    }
+    ImGui::BeginGroup();
+    ImGui::SetWindowFontScale(1.5f);
+    ImGui::TextUnformatted("Spirited Drive");
+    ImGui::SetWindowFontScale(1.0f);
+    ImGui::TextDisabled("Version %s", TNFS_VERSION);
+    ImGui::EndGroup();
+}
+
+// the bottom of the Play page, set apart by a rule: where to say a bug, an idea or hello (no icon: it is plain text and a button)
+void feedback_block(Manager *m)
+{
+    const float room = ImGui::GetContentRegionAvail().y - ImGui::GetFrameHeightWithSpacing() - 3.0f * ImGui::GetTextLineHeightWithSpacing();
+    if (room > 0.0f) ImGui::Dummy(ImVec2(0.0f, room));
+    ImGui::Separator();
+    ImGui::TextUnformatted("Found a bug? Got an idea? Or just want to say hi?");
+    ImGui::TextUnformatted("We read everything, in the open, on GitHub Discussions.");
+    if (ImGui::Button("Open Discussions in your browser")) m->feedback_asked = 1;
+    ui_probe("feedback_link");
 }
 
 void sidebar(Manager *m)
@@ -304,7 +335,8 @@ void page(Manager *m)
     if (m->page == PAGE_EDITIONS && m->shown != PAGE_EDITIONS) editions_model_load(m->model);
     m->shown = m->page;
     ImGui::BeginChild("page", ImVec2(0, 0));
-    ImGui::TextUnformatted(manager_page_name(m->page));
+    if (m->page == PAGE_PLAY) play_header(m);
+    else ImGui::TextUnformatted(manager_page_name(m->page));
     ImGui::Separator();
     if (m->page == PAGE_EDITIONS) {
         editions_page(m->model, m->picked, m->detail.id, detail_width());
@@ -326,10 +358,7 @@ void page(Manager *m)
         ImGui::TextWrapped("Choose a mode above (and, for Restomod, an edition), then press Play.");
         ui_probe("play_hint");
         ImGui::TextWrapped("To add cars or tracks, install them on Installed, then switch them on in an edition on Editions.");
-        ImGui::TextUnformatted("Tell us what you think:");
-        ImGui::SameLine();
-        if (ImGui::SmallButton("Open Discussions")) m->feedback_asked = 1;
-        ui_probe("feedback_link");
+        feedback_block(m);
     }
     ImGui::EndChild();
 }

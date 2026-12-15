@@ -24,6 +24,7 @@
 #include "game_find.h"
 #include "game_name.h"
 #include "platform/platform.h"
+#include "tnfs_version.h"
 #include "manager_window.h"
 
 enum { PATH_CAP = 1024, MOST_CLICKS = 32 };
@@ -411,6 +412,7 @@ int main(int argc, char **argv)
         SDL_Quit();
         return 1;
     }
+    m.icon = manager_window_icon();
     rows_read(&m);
     const int scripted = o.frames > 0 || o.click_count > 0;
     int status = 0, click = 0, phase = 0, quiet = 0, listed = 0;   /* the Editions page's list the Play bar has */
@@ -436,6 +438,8 @@ int main(int argc, char **argv)
         /* a click is three frames: the mouse there, the button down, the button up; then two frames for the page it opens */
         if (frame == 2 || (click > 0 && frame > 2 && phase == 5)) {
             printf("page: %s\n", manager_page_name(m.page));
+            printf("mode note: %s\n", play_mode_note(m.choice.mode));
+            if (m.page == PAGE_PLAY) printf("play header: Spirited Drive %s|icon=%s\n", TNFS_VERSION, m.icon != NULL ? "yes" : "no");
             if (m.choice.mode == PLAY_RESTOMOD && m.notice[0] != '\0') printf("notice: %s\n", m.notice);
             if (m.page == PAGE_EDITIONS && model.why[0] != '\0') printf("why: %s\n", model.why);
             phase = 0;
@@ -485,6 +489,7 @@ int main(int argc, char **argv)
     detail_clear(&m.detail);
     play_free(&run);
     install_wait(&job);
+    SDL_DestroyTexture(m.icon);
     manager_window_close();
     SDL_Quit();
     return status;
