@@ -63,6 +63,12 @@ x, y, w, h = (float(v) for v in sys.argv[1].split("|"))
 sys.exit(0 if x + w <= 960 - 12 and x + w >= 960 - 60 and w >= 100 and h >= 36 and y < 40 else 1)
 EOF2
 
+# Settings says the state of the game: found with the version, missing, or not found
+"$manager" --user "$work/player" --game "$work/a game" --frames 3 --click page_settings > "$work/out" 2>&1 || fail "the Manager did not run"
+grep -q '^settings: Game found\. Version [0-9]' "$work/out" || fail "Settings does not say the game was found: $(grep '^settings' "$work/out")"
+"$manager" --user "$work/player" --game "$work/no such game" --frames 3 --click page_settings > "$work/out" 2>&1 || fail "the Manager did not run"
+grep -q '^settings: That file is missing' "$work/out" || fail "Settings does not say the file is missing: $(grep '^settings' "$work/out")"
+
 # Settings opens the player folder; a scripted run says which instead of opening the system's file manager
 "$manager" --user "$work/player" --game "$work/a game" --frames 3 --click page_settings --click open_folder > "$work/out" 2>&1 || fail "the Manager did not run"
 has "open folder: $work/player"
