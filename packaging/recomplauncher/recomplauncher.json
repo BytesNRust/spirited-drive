@@ -1,0 +1,35 @@
+{
+  "$schema": "https://recomplauncher.com/schema/recomplauncher.json",
+  "format": 1,
+  "repo": "BytesNRust/spirited-drive",
+  "name": "Spirited Drive",
+  "start": {
+    "program": ["Spirited Drive.exe", "Spirited-Drive-linux-x86_64.AppImage", "Spirited Drive.app"],
+    "args": ["--user", "{data}", "--managed-updates"]
+  },
+  "saves": [
+    "{data}/config.dat",
+    "{data}/race_records*.dat",
+    "{data}/free_records.dat",
+    "{data}/port.cfg",
+    "{data}/stock.cfg",
+    "{data}/restored.cfg",
+    "{data}/restomod.cfg",
+    "{data}/extras.cfg",
+    "{data}/controls.cfg",
+    "{data}/editions",
+    "{data}/net_address.txt",
+    "{data}/net_host_port.txt",
+    "{data}/*.RPL",
+    "{data}/*.RPX",
+    "{data}/*.SAV",
+    "{data}/*.VAR"
+  ],
+  "folders": {
+    "logs": [{ "path": "{data}/logs" }]
+  },
+  "system": {
+    "windows": { "version": "10" },
+    "linux": { "glibc": "2.35" }
+  }
+}
