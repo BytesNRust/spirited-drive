@@ -10,6 +10,8 @@
 
 #include "game/frontend/pad_keyboard_glue.h"
 #include <string.h>
+#include <stdio.h>
+#include "game/sys/close_ask.h"
 #include <strings.h>
 
 static const MessageBannerOps BANNER = { width, picture_new, picture_shape, shade_table, select_picture,
@@ -109,6 +111,30 @@ int32_t menu_glue_yes_no(void *ctx, const char *text)
                            dialog_mark, key, asking_service, sound, drain, &p };
     const int32_t yes = yes_no_box(text, resource_german(), &p, &in, &ops);
     *pointer_active_word() = (int16_t)p.active;  /* 00465f4c sets and clears the one word itself */
+    return yes;
+}
+
+/* port: the window closed: the game's own "Exit to system ?" (game_mode.c's ask_exit), on the screen the player is on */
+int menu_glue_ask_exit(void)
+{
+    char text[0x50];
+    const char *ask = "Exit to system ?";
+    if (resource_german()) snprintf(text, sizeof text, "Zur%cck zum system ?", 0x81), ask = text;
+    /* a screen holding edits the close would lose: a second line says so (the box's title takes two lines at a newline) */
+    char two[0x80];
+    if (input_close_unsaved_now()) {
+        snprintf(two, sizeof two, "%s\nUnsaved changes are lost", ask);
+        ask = two;
+        port_log("mark:close_unsaved\n");
+    }
+    /* a screen composed on the back buffer: the question goes over what shows, the screen picture held aside for after */
+    static uint8_t held[640 * 480];
+    int32_t sw, sh;
+    uint8_t *const pixels = input_close_backdrop_now() ? ea_picture_pixels(ea_screen(), &sw, &sh) : NULL;
+    const int lifted = pixels != NULL && sw == 640 && sh == 480;
+    if (lifted) memcpy(held, pixels, sizeof held), video_read_rect(0, 0, 640, 480, pixels);
+    const int yes = (int16_t)menu_glue_yes_no(NULL, ask) != 0;
+    if (lifted) memcpy(pixels, held, sizeof held);
     return yes;
 }
 

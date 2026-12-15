@@ -22,6 +22,8 @@
 #             (mark:joined=3) and the host holds no more than two seats (mark:seats), not three
 #   guestkill with CLIENTS=2: once the race runs the first client is killed (SIGKILL); the host and the other client, still racing, are told once after
 #             the race which player was lost (the host: "... connection lost.", the guest, who cannot tell: "... left the race."; mark:net_others=)
+#   guestclose guestkill, but the first client's window is closed in the race (the game asks "Exit to system ?" over the running race) and answered Yes: that
+#             client exits by itself (status 0, "exit: clean") and the others are told as for a lost guest
 #   leavecentral nobody races: the client (ASKER=host: the host) leaves Control Central with Esc and Yes and comes to the Multiplayer screen, saying nothing, and a
 #             guest joins the host's game again from there
 #             (mark:net_back=exit; Game Mode is not shown); with the host gone its guest is told so and comes there too (closed), a host whose guest left stays
@@ -52,7 +54,7 @@
 # come after mark:race_over. A step that does not come in time stops the run with the step named: "input script: step N: WAIT text
 # timed out after S s" (the instance exits with status 3) and this script says so and which machine. Any other machine that exits
 # with a non-zero status before the run's end stops the rest the same way, and the script names it with its status and last log lines.
-# usage: tools/link_loopback.sh BUILD_DIR [finish|continue|quit|quitclick|refused|stay|pausequit|lastguest|joinafter|lostjoin|guestkill|leavecentral|kick|hostclose|hostkill|setup|warrior] [OUT_DIR]
+# usage: tools/link_loopback.sh BUILD_DIR [finish|continue|quit|quitclick|refused|stay|pausequit|lastguest|joinafter|lostjoin|guestkill|guestclose|leavecentral|kick|hostclose|hostkill|setup|warrior] [OUT_DIR]
 # Environment:
 #   NET_KEY                an encrypted game: the host runs with --net-key NET_KEY (K7QM-2FXD-9RTA-HC4P) and every guest joins at 127.0.0.1:PORT#NET_KEY; the key must
 #                          appear in no log
@@ -83,6 +85,8 @@ set -euo pipefail
 
 build=${1:?usage: tools/link_loopback.sh BUILD_DIR [finish|continue|quit|quitclick|refused] [OUT_DIR]}
 mode=${2:-finish}
+closing=0
+[ "$mode" = guestclose ] && closing=1 && mode=guestkill   # guestkill with the first client's window closed and its Exit question answered Yes, not killed
 exe=$(cd "$build" && pwd)/tnfs
 out=${3:-$(mktemp -d -t tnfs_link)}
 clients=${CLIENTS:-1}
@@ -414,6 +418,7 @@ for i in $(seq 1 $((clients + viewers))); do
         [ "$quit" = 1 ] && after_steps=""
         [ "$quit" = 1 ] && [ "$name" = client ] && after_steps="$quitting,$back"
     fi
+    [ "$closing" = 1 ] && [ "$name" = client ] && after_steps="$(wait_for mark:race_keys "$step_timeout"),5000:CLOSE,$(wait_for mark:yes_no "$step_timeout"),500:Y"
     if [ -n "${TYPED:-}" ]; then
         run "$name" "${script//@PORT@/$port}${after_steps:+,$after_steps}" $((port + i)) &
     else
@@ -422,7 +427,7 @@ for i in $(seq 1 $((clients + viewers))); do
 done
 [ "$ok" = 1 ] && { await "the host hosting a game (mark:game_hosted)" "$step_timeout" host_hosted || ok=0; }
 if [ "$mode" = lostjoin ] && [ "$ok" = 1 ]; then   # the first client is killed once the race runs: the host and the other guest race on and are told after it
-    await "every machine racing (mark:race_keys)" "$race_timeout" racing_everywhere && { sleep 10; signal_children KILL "$(cat "$out/client/pid")"; } || ok=0
+    await "every machine racing (mark:race_keys)" "$race_timeout" racing_everywhere && { sleep 10; [ "$closing" = 1 ] || signal_children KILL "$(cat "$out/client/pid")"; } || ok=0
 fi
 if { [ "$mode" = lastguest ] || [ "$mode" = joinafter ] || [ "$mode" = lostjoin ]; } && [ "$ok" = 1 ]; then
     # joinafter: the whole run (three segments) comes first, each race_over wait having its own bound; a sanitizer build on a slow runner took over 900 s for them all
@@ -549,9 +554,10 @@ for name in $machines; do
               esac
               ! grep -qa "bad TNFS_INPUT_SCRIPT" "$out/$name/log" || verdict=FAIL ;;
     guestkill)
-              # the killed client says nothing; the others are told once who was lost
+              # the killed client says nothing (one that closed its window left by the normal exit); the others are told once who was lost
+              if [ "$closing" = 1 ] && [ "$name" = client ]; then [ "$rc" = 0 ] && grep -aq '^exit: clean' "$out/$name/mods/user/logs/spirited-drive.log" || verdict=FAIL; fi
               if [ "$name" != client ]; then
-                  [ "$(logged mark:net_others= "$name")" = 1 ] && grep -aq "^mark:net_others=.*$([ "$name" = host ] && echo "connection lost." || echo "left the race.")" "$out/$name/log.done" || verdict=FAIL
+                  [ "$(logged mark:net_others= "$name")" = 1 ] && grep -aq "^mark:net_others=.*$([ "$name" = host ] && [ "$closing" != 1 ] && echo "connection lost." || echo "left the race.")" "$out/$name/log.done" || verdict=FAIL
                   [ "$ends" -ge 1 ] || verdict=FAIL
                   # a machine that stayed never gives a peer up (mark:net_lost): the lost guest is stood in for, and the race runs on for the others to its end
                   [ "$(logged mark:net_lost "$name")" = 0 ] || verdict=FAIL

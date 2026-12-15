@@ -50,10 +50,32 @@ static void (*on_close)(void);
 
 void input_on_close(void (*hook)(void)) { on_close = hook; }
 
+static int (*close_ask)(void);
+void input_on_close_ask(int (*ask)(void))
+{
+    close_ask = ask;
+    platform_close_asks(ask != NULL);
+}
+
+static int asking;    /* port: the question's own waits pump too: one question at a time */
+
+int input_close_ask_now(void)
+{
+    if (close_ask == NULL || asking) return 0;
+    asking = 1;
+    const int yes = close_ask();
+    asking = 0;
+    platform_close_drop();
+    if (yes) platform_close_confirmed();
+    return yes;
+}
+
 void input_pump(void)
 {
     static int closing;   /* port: the hook's own waits (a link game left) pump again: it runs once */
-    if (!platform_poll_events() && !closing) {
+    int alive = platform_poll_events();
+    if (alive && close_ask != NULL && !asking && platform_close_asked() && input_close_ask_now()) alive = 0;
+    if (!alive && !closing) {
         /* The original only quits through its menus; closing the window here
          * ends the process the way a fatal error (00477a40) would, after
          * input_on_close's hook. */

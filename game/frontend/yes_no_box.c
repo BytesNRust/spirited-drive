@@ -1,5 +1,7 @@
 #include "game/frontend/yes_no_box.h"
 #include "game/sys/port_log.h"
+#include <stdio.h>
+#include <string.h>
 
 enum {
     BOX_X = 0x96, BOX_Y = 0xbe, BOX_W = 0x154, BOX_H = 0x64, SHADE = 0x9000, RED = 0xff0000,
@@ -58,7 +60,15 @@ static void draw_box(const char *title, int german, const MessageBannerInputs *i
     d->frame(d->ctx, 3, 3, BOX_W - 4, BOX_H - 4, d->colour(d->ctx, RED));
     d->text_styles(d->ctx);
     d->text_select(d->ctx, TITLE_STYLE);
-    d->text_centred(d->ctx, title, BOX_W / 2, TITLE_Y);
+    const char *line_end = strchr(title, '\n');   /* port: a second line after a newline (the close's note on lost changes) */
+    if (line_end == NULL) {
+        d->text_centred(d->ctx, title, BOX_W / 2, TITLE_Y);
+    } else {
+        char first[0x80];
+        snprintf(first, sizeof first, "%.*s", (int)(line_end - title), title);
+        d->text_centred(d->ctx, first, BOX_W / 2, TITLE_Y - 8);
+        d->text_centred(d->ctx, line_end + 1, BOX_W / 2, TITLE_Y + 14);
+    }
     for (int option = YES; option <= NO; option++) {
         d->text_select(d->ctx, option == NO);
         ops->text_shadowed(ops->ctx, label(german, option), LABEL_X[option], LABEL_Y);
