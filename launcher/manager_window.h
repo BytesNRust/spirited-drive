@@ -36,10 +36,17 @@ SDL_Renderer *manager_window_renderer(void);
 /* "font: body 15 title 24 scale 1.00 nav keyboard+gamepad" (MISSING at the end when a font did not load), the line the tests read */
 void manager_window_font_line(char *out, size_t cap);
 
+/* 1 while a pad button was the last input (the targets are larger), 0 once the mouse moved */
+int manager_window_pad_mode(void);
+/* the scale of the drawing now: the display's, times 1.5 in pad mode */
+float manager_window_scale(void);
 /* the middle of the widget drawn under `name` in the last frame (ui_probe.h): 1, or 0 when there is none */
 int manager_window_find(const char *name, float *x, float *y);
 /* `text` as typed on the keyboard; it must stay until the events are read */
 void manager_window_type(const char *text);
+/* the tests' pad: a virtual gamepad plugged in (1, or 0), and one of its buttons ("start", "left", "r1"...) pressed (down 1) or let go (0); 0 for a name it does not know */
+int manager_window_pad_plug(void);
+int manager_window_pad_button(const char *name, int down);
 /* a mouse's event at x, y: the button pressed (1), let go (-1), or only moved there (0) */
 void manager_window_mouse(float x, float y, int button);
 

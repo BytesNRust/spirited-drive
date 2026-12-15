@@ -11,6 +11,8 @@ extern "C" {
 int ui_probe_find(const char *name, float *x, float *y, float *w, float *h);
 /* brings the window of that name to the front (a docked tab shows nothing of its panel until it is), for ui-focus */
 void ui_probe_focus(const char *window);
+/* the name of the widget that had the keyboard or pad focus in the last frame ("none" when none that was named did), for the Manager's tests */
+const char *ui_probe_focused(void);
 
 /* The reason a greyed button, or the text a "(?)", last showed while the pointer was on it (help_marker.h), for steps.c ui-tip: the tooltip waits for the pointer to rest, a test does not */
 void why_disabled_keep(const char *text);
