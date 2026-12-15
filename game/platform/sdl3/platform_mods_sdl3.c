@@ -187,6 +187,7 @@ void platform_open_log(const char *mods_dir)
     data_path_set_base(SDL_GetBasePath());
     sdl3_open_log();
     migrate_user_files(mods_dir);
+    platform_migrate_user_subfolders();   /* the saved games and replays at the root go to saves/ and replays/ */
 }
 
 const char *platform_mods_error(void)

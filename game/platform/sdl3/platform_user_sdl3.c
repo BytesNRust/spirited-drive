@@ -102,6 +102,48 @@ const char *sdl3_user_path(const char *name, char *out, size_t out_size)
     return out;
 }
 
+/* Saved games and replays have their own folders in the player's folder, by the name's extension (platform.h, platform_migrate_user_subfolders). */
+static const char *user_subfolder(const char *name)
+{
+    const char *dot = strrchr(name, '.');
+    if (dot == NULL) return NULL;
+    if (SDL_strcasecmp(dot, ".SAV") == 0 || SDL_strcasecmp(dot, ".VAR") == 0) return "saves";
+    if (SDL_strcasecmp(dot, ".RPL") == 0 || SDL_strcasecmp(dot, ".RPX") == 0) return "replays";
+    return NULL;
+}
+
+/* the path `name` is kept at: in its folder when it has one (made when `make`), else at the root */
+static const char *user_kept_path(const char *name, char *out, size_t out_size, bool make)
+{
+    char dir[1200];
+    const char *sub = user_subfolder(name);
+    if (sub == NULL || strpbrk(name, "/\\") != NULL || strcmp(name, "..") == 0 || sdl3_user_dir(dir, sizeof dir) == NULL) return sdl3_user_path(name, out, out_size);
+    char folder[1300];
+    SDL_snprintf(folder, sizeof folder, "%s%s", dir, sub);
+    if (make) SDL_CreateDirectory(folder);
+    SDL_PathInfo info;
+    if (!SDL_GetPathInfo(folder, &info) || info.type != SDL_PATHTYPE_DIRECTORY) return NULL;   /* in the way, or not made: the root's */
+    SDL_snprintf(out, out_size, "%s/%s", folder, name);
+    return out;
+}
+
+static bool is_regular(const char *path)
+{
+    SDL_PathInfo info;
+    return SDL_GetPathInfo(path, &info) && info.type == SDL_PATHTYPE_FILE;
+}
+
+/* where `name` is now: in its folder, else (an older version's, or a move that failed) at the root; NULL when it has no valid path */
+static const char *user_found_path(const char *name, char *out, size_t out_size)
+{
+    char kept[1024];
+    if (user_kept_path(name, kept, sizeof kept, false) != NULL && user_subfolder(name) != NULL && is_regular(kept)) {
+        SDL_snprintf(out, out_size, "%s", kept);
+        return out;
+    }
+    return sdl3_user_path(name, out, out_size);
+}
+
 /* port (perf): the settings' .cfg files are read by every port_*() accessor, many times a frame (from the band threads
  * too), each an open, read and mkdir. A copy of the bytes is kept for CFG_CACHE_MS: a write or remove through this layer
  * drops it at once, so a menu's change applies immediately, and a file edited from outside is seen within the interval. */
@@ -155,7 +197,7 @@ static uint8_t *without_bom(const char *name, uint8_t *data, size_t *size)
 uint8_t *platform_read_user_file(const char *name, size_t *size)
 {
     char path[1024];
-    if (sdl3_user_path(name, path, sizeof path) == NULL) return NULL;
+    if (user_found_path(name, path, sizeof path) == NULL) return NULL;
     if (!cfg_cacheable(name)) return without_bom(name, SDL_LoadFile(path, size), size);
     const Uint64 now = SDL_GetTicks();
     cfg_lock_take();
@@ -223,7 +265,8 @@ static void log_slow_user_write(const char *name, size_t size, uint64_t began_ns
 bool platform_write_user_file(const char *name, const uint8_t *data, size_t size)
 {
     char path[1024], temp[1100];
-    if (sdl3_user_path(name, path, sizeof path) == NULL) return false;
+    if (sdl3_user_path(name, path, sizeof path) == NULL) return false;   /* a name that is not a plain one */
+    if (user_subfolder(name) != NULL && user_kept_path(name, path, sizeof path, true) == NULL) sdl3_user_path(name, path, sizeof path);   /* its folder cannot be made: at the root */
     const uint64_t began_ns = SDL_GetTicksNS();
     cfg_cache_forget(path);
     /* Write beside the target and rename, so a crash cannot truncate a good file. The name is this write's own: two running games do not mix their bytes. */
@@ -248,24 +291,27 @@ bool platform_write_user_file(const char *name, const uint8_t *data, size_t size
         return false;
     }
     cfg_cache_forget(path);   /* a read that began before the rename may have kept the old bytes */
+    char root[1024];
+    if (user_subfolder(name) != NULL && sdl3_user_path(name, root, sizeof root) != NULL && strcmp(root, path) != 0) SDL_RemovePath(root);   /* the older copy at the root */
     log_slow_user_write(name, size, began_ns, synced_ns);
     return true;
 }
 
 bool platform_remove_user_file(const char *name)
 {
-    char path[1024];
-    if (sdl3_user_path(name, path, sizeof path) == NULL) return false;
-    cfg_cache_forget(path);
-    return SDL_RemovePath(path);
+    char path[1024], root[1024];
+    if (sdl3_user_path(name, root, sizeof root) == NULL) return false;
+    cfg_cache_forget(root);
+    bool ok = false;
+    if (user_subfolder(name) != NULL && user_kept_path(name, path, sizeof path, false) != NULL && is_regular(path)) ok = SDL_RemovePath(path);
+    if (ok && !is_regular(root)) return true;
+    return SDL_RemovePath(root) || ok;   /* both places: it does not come back from the root */
 }
 
 bool platform_user_file_exists(const char *name)
 {
     char path[1024];
-    SDL_PathInfo info;
-    return sdl3_user_path(name, path, sizeof path) != NULL && SDL_GetPathInfo(path, &info)
-           && info.type == SDL_PATHTYPE_FILE;
+    return user_found_path(name, path, sizeof path) != NULL && is_regular(path);
 }
 
 static int compare_names(const void *a, const void *b)
@@ -273,12 +319,84 @@ static int compare_names(const void *a, const void *b)
     return SDL_strcasecmp(*(char *const *)a, *(char *const *)b);
 }
 
+/* the names of `a` (the first `na` of it) and `b`, case-insensitively sorted, the same name once (a's); one block like SDL_GlobDirectory's, frees both lists */
+static char **merge_names(char **a, int na, char **b, int nb, int *count)
+{
+    size_t bytes = sizeof(char *) * (size_t)(na + nb + 1);
+    for (int i = 0; i < na; i++) bytes += strlen(a[i]) + 1;
+    for (int i = 0; i < nb; i++) bytes += strlen(b[i]) + 1;
+    char **all = SDL_malloc(bytes);
+    if (all == NULL) {   /* out of memory: what the root had */
+        SDL_free(a);
+        *count = nb;
+        return b;
+    }
+    char *text = (char *)(all + na + nb + 1);
+    int n = 0;
+    for (int i = 0; i < na; i++) {
+        all[n++] = text;
+        text += SDL_snprintf(text, strlen(a[i]) + 1, "%s", a[i]) + 1;
+    }
+    for (int i = 0; i < nb; i++) {
+        bool dup = false;
+        for (int j = 0; j < na && !dup; j++) dup = SDL_strcasecmp(a[j], b[i]) == 0;
+        if (dup) continue;
+        all[n++] = text;
+        text += SDL_snprintf(text, strlen(b[i]) + 1, "%s", b[i]) + 1;
+    }
+    SDL_free(a), SDL_free(b);
+    SDL_qsort(all, (size_t)n, sizeof *all, compare_names);
+    all[n] = NULL;
+    *count = n;
+    return all;
+}
+
 char **platform_list_user_files(const char *pattern, int *count)
 {
     char dir[1200];
     *count = 0;
     if (sdl3_user_dir(dir, sizeof dir) == NULL) return NULL;
-    return platform_list_files(dir, pattern, count);
+    int n = 0;
+    char **names = platform_list_files(dir, pattern, &n);
+    static const char *const folders[] = { "saves", "replays" };
+    for (size_t i = 0; i < SDL_arraysize(folders); i++) {   /* a name in its folder wins over the same name at the root */
+        char sub[1300];
+        int m = 0;
+        SDL_snprintf(sub, sizeof sub, "%s%s", dir, folders[i]);
+        char **more = platform_list_files(sub, pattern, &m);
+        if (more == NULL) continue;
+        int kept = 0;
+        for (int j = 0; j < m; j++)   /* only what that folder keeps (a stray file there is not a save) */
+            if (user_subfolder(more[j]) != NULL && strcmp(user_subfolder(more[j]), folders[i]) == 0) more[kept++] = more[j];
+        names = merge_names(more, kept, names, n, &n);
+    }
+    *count = n;
+    return n > 0 ? names : (platform_free_names(names), NULL);
+}
+
+int platform_migrate_user_subfolders(void)
+{
+    char dir[1200];
+    int count = 0, moved = 0;
+    if (sdl3_user_dir(dir, sizeof dir) == NULL) return 0;
+    char **names = platform_list_files(dir, "*", &count);
+    for (int i = 0; i < count; i++) {
+        char from[1400], to[1024];
+        if (user_subfolder(names[i]) == NULL || strchr(names[i], '/') != NULL) continue;
+        SDL_snprintf(from, sizeof from, "%s%s", dir, names[i]);
+        if (!is_regular(from)) continue;
+        if (user_kept_path(names[i], to, sizeof to, true) == NULL) {
+            port_log("user: %s stays where it is, its folder cannot be made\n", names[i]);
+            continue;
+        }
+        if (SDL_GetPathInfo(to, NULL)) continue;   /* one by that name is there already: neither is overwritten */
+        cfg_cache_forget(from);
+        if (SDL_RenamePath(from, to)) moved++;
+        else port_log("user: %s stays where it is, cannot be moved: %s\n", names[i], SDL_GetError());
+    }
+    platform_free_names(names);
+    if (moved > 0) port_log("user: %d saved game(s) and replay(s) moved to saves/ and replays/\n", moved);
+    return moved;
 }
 
 char **platform_list_files(const char *dir, const char *pattern, int *count)

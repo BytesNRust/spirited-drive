@@ -202,6 +202,11 @@ int platform_move_user_files(const char *from, const char *to);
  * platform_move_user_files: what `pref` has stays, and what came from a newer name wins over an older one. One log line for each that gave something.
  * Returns the items moved. The program calls it only for the OS's own folder (not with --user or $TNFS_PREF_DIR). */
 int platform_migrate_user_folders(const char *pref);
+/* Saved games (*.SAV, *.VAR) are in the player folder's saves/ and replays (*.RPL, *.RPX) in its replays/: the user file calls above route them by
+ * the name's extension (a write goes there, a read, exists, remove and list also see the same name at the root, where older versions kept them). This
+ * moves the ones at the root, once at start: a file the folder already has stays at the root (nothing is overwritten), and one that cannot be moved
+ * stays too, still read from there. Returns how many were moved. */
+int platform_migrate_user_subfolders(void);
 /* Opens the log (spirited-drive.log) in the logs folder of the player's folder at once (the program calls it first, with its --mods directory or NULL), so a run that stops before platform_init (no game data) still
  * leaves its report, and moves the files of the older folders there (said in the log). platform_init opens the log too when this was not called. */
 void platform_open_log(const char *mods_dir);

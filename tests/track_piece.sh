@@ -60,13 +60,13 @@ part_finish() {
     log | grep -q "^finish: 0=" || fail "finish: the race did not finish"
     # its record by id, in the file of added tracks; the original's file has none of it
     [ -s "$work/user/race_records_tracks2.dat" ] || fail "finish: race_records_tracks2.dat was not made"
-    [ -s "$work/user/Replay.rpx" ] || fail "finish: no Replay.rpx"
+    [ -s "$work/user/replays/Replay.rpx" ] || fail "finish: no Replay.rpx"
     find "$work/user" -iname 'replay.rpl' | grep -q . && fail "finish: Replay.rpl was written"
     # the track's block (45 bytes), then the pieces' prints (8 + 9 * 32 = 296 bytes, step 4 of the records by print)
-    [ "$(tail -c 296 "$work/user/Replay.rpx" | head -c 8)" = "TNFSPRN1" ] || fail "finish: Replay.rpx does not end with the prints' block"
-    [ "$(tail -c 341 "$work/user/Replay.rpx" | head -c 8)" = "TNFSTRK1" ] || fail "finish: Replay.rpx has no track's block before the prints'"
-    tail -c 341 "$work/user/Replay.rpx" | head -c 45 | grep -q "dune-run" || fail "finish: the track's block does not name dune-run"
-    cp "$work/user/Replay.rpx" "$work/kept.rpx"
+    [ "$(tail -c 296 "$work/user/replays/Replay.rpx" | head -c 8)" = "TNFSPRN1" ] || fail "finish: Replay.rpx does not end with the prints' block"
+    [ "$(tail -c 341 "$work/user/replays/Replay.rpx" | head -c 8)" = "TNFSTRK1" ] || fail "finish: Replay.rpx has no track's block before the prints'"
+    tail -c 341 "$work/user/replays/Replay.rpx" | head -c 45 | grep -q "dune-run" || fail "finish: the track's block does not name dune-run"
+    cp "$work/user/replays/Replay.rpx" "$work/kept.rpx"
     cp "$work/race.out" "$work/race.kept"
 }
 
@@ -110,7 +110,7 @@ part_stock() {
         touch -t 200001020000 "$work/stock.marker"
         timeout -k 5 120 "$tnfs" --data "$orig" --mods "$piece" --user "$work/user" --drive dune-run --car 5 --node 200 --screenshot "$work/s.ppm" >/dev/null 2>"$work/err" &&
             fail "stock: $profile raced an added track"
-        cmp -s "$work/kept.rpx" "$work/user/Replay.rpx" || fail "stock: $profile changed Replay.rpx"
+        cmp -s "$work/kept.rpx" "$work/user/replays/Replay.rpx" || fail "stock: $profile changed Replay.rpx"
         [ -n "$(find "$work/user" -name 'race_records_tracks2.dat' -newer "$work/stock.marker")" ] && fail "stock: $profile wrote race_records_tracks2.dat"
     done
     echo "profile=restomod" > "$work/user/port.cfg"
