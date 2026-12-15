@@ -14,7 +14,7 @@
 
 namespace {
 
-const char *const NAMES[PAGE_COUNT] = { "Play", "Editions", "Installed", "Catalogue", "Settings" };
+const char *const NAMES[PAGE_COUNT] = { "Play", "Editions", "Mods", "Catalogue", "Settings" };
 const char *const PROBES[PAGE_COUNT] = { "page_play", "page_editions", "page_installed", "page_catalogue", "page_settings" };
 
 const float SIDEBAR_CHARS = 16.0f;
@@ -304,6 +304,7 @@ void add_offer(Manager *m)
 
 void installed_page(Manager *m)
 {
+    ImGui::TextDisabled("%s", MANAGER_MODS_NOTE);
     ImGui::BeginDisabled(m->installing != 0);
     if (ImGui::Button("Install a mod...")) m->pick_asked = 1;
     ui_probe("install");
@@ -368,7 +369,7 @@ void page(Manager *m)
     } else {
         ImGui::TextWrapped("Choose a mode above (and, for Restomod, an edition), then press Play.");
         ui_probe("play_hint");
-        ImGui::TextWrapped("To add cars or tracks, install them on Installed, then switch them on in an edition on Editions.");
+        ImGui::TextWrapped("%s", MANAGER_PLAY_HELP);
         feedback_block(m);
     }
     ImGui::EndChild();
