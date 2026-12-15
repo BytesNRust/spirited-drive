@@ -20,6 +20,8 @@
     "{data}/editions",
     "{data}/net_address.txt",
     "{data}/net_host_port.txt",
+    "{data}/net_host_port_lan.txt",
+    "{data}/net_join_internet.txt",
     "{data}/*.RPL",
     "{data}/*.RPX",
     "{data}/*.SAV",

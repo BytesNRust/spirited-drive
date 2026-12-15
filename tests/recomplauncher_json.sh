@@ -24,6 +24,10 @@ for bad in extra noformat empty saves; do
 done
 # the schema's prose rule the schema cannot check: a * only in the last part of a saves path
 grep -E '"[^"]*\*[^"]*/' "$d/recomplauncher.json" && fail "a saves entry has a * before its last part"
+# every network setting file the game writes in the player folder is kept (the port of a LAN race, the last internet address)
+for f in net_address.txt net_host_port.txt net_host_port_lan.txt net_join_internet.txt; do
+    grep -q "{data}/$f" "$d/recomplauncher.json" || fail "saves lacks {data}/$f"
+done
 # carried by the packages, and told in their READMEs (one line each)
 grep -q 'cp "\$SRC_DIR/packaging/recomplauncher/recomplauncher.json" "\$DIR/"' "$repo/tools/package_windows.sh" || fail "package_windows.sh does not put recomplauncher.json beside Spirited Drive.exe"
 grep -q 'cp "\$SRC_DIR/packaging/recomplauncher/recomplauncher.json" "\$APP/"' "$repo/tools/package_appimage.sh" || fail "package_appimage.sh does not put recomplauncher.json at the AppDir root"
