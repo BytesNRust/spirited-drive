@@ -92,6 +92,9 @@ const uint8_t *drive_light_world_mask(const uint8_t *shown, size_t count);
 /* the light editor (light_edit.h): the made light made again from the track light file as it is now (1 when it was), the file's path and a checksum of its text (0 when there is none; 1 when the
  * race's light is a made one), and the lines it shows for a node (their count) */
 int drive_light_reload(void);
+/* the live view (live_run.c): the light made from this track light file text in place of the track's file, and made again; `size` 0 goes back to the file. 0 when the text is
+ * no light file of the race's track, or the race's light is not a made one: the light is as it was */
+int drive_light_set_text(const uint8_t *text, size_t size);
 int drive_light_file_state(char *path, size_t path_size, uint32_t *hash);
 int drive_light_edit_lines(uint32_t node, char lines[][96], int max);
 

@@ -374,15 +374,34 @@ static void drive_field_port(RaceField *field, const char *name, int arcade)
     }
 }
 
+static const Track *lit_track;   /* the race's, for drive_relight */
+static const char *lit_data_root;
+static char lit_name[16];
+
+/* the light of the race's track at `time`, loaded over the one there */
+static void drive_light_world(int time)
+{
+    drive_light_load(port_light_effects(), time, port_settings_load().psx_dir, lit_name, lit_track->tri.node_count);
+    drive_light_set_direction(lit_track->reversed);   /* port: a track light file is mirrored to the way the track runs */
+    drive_light_set_art(&lit_track->art);
+    drive_light_load_synth(&lit_track->tri, lit_name);   /* port: Burnt Sienna and Transtropolis, which the CD has no light for */
+    drive_light_load_alt_sky(lit_data_root, lit_name);
+    drive_light_set_reversed(lit_track->reversed);   /* port: the light's nodes and sides of the file's own direction */
+}
+
+void drive_relight(int time)
+{
+    if (lit_track == NULL) return;
+    drive_light_world(time);
+    ported_view_forget_track();
+}
+
 /* After the field starts: the light, the track's direction and walls, and the free laps. */
 static void drive_start_world(const Track *t, const char *data_root, const char *name, RaceField *field, int laps, int exe_laps, int free_race)
 {
-    drive_light_load(port_light_effects(), port_light_time(), port_settings_load().psx_dir, name, t->tri.node_count);
-    drive_light_set_direction(t->reversed);   /* port: a track light file is mirrored to the way the track runs */
-    drive_light_set_art(&t->art);
-    drive_light_load_synth(&t->tri, name);   /* port: Burnt Sienna and Transtropolis, which the CD has no light for */
-    drive_light_load_alt_sky(data_root, name);
-    drive_light_set_reversed(t->reversed);   /* port: the light's nodes and sides of the file's own direction */
+    lit_track = t, lit_data_root = data_root;
+    snprintf(lit_name, sizeof lit_name, "%s", name);
+    drive_light_world(port_light_time());
     drive_sim.race.port_free_laps = free_race;
     drive_sim.race.port_reverse = t->reversed;
     reverse_track_set(t->reversed);
