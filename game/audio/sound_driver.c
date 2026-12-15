@@ -78,6 +78,18 @@ enum {
     FLAG_HEADER = 0x10
 };
 
+/* port: the music's files are mastered 15 to 20 dB under the effects (menu music at the top: peaks near -13 dBFS, RMS -28; the
+ * effects reach full scale), so the music voice is mixed twice as loud (+6 dB, its peaks at the top near -5 dBFS). A voice that is
+ * not the stream keeps the original's gains */
+enum { MUSIC_GAIN = 2 };
+
+static void music_boost(SoundDriver *d, int32_t slot)
+{
+    if (d->channels.channel[slot].kind != SOUND_KIND_STREAM) return;
+    d->voice[slot].gains.left *= MUSIC_GAIN;
+    d->voice[slot].gains.right *= MUSIC_GAIN;
+}
+
 /* 00497784 */
 void sound_sample_start(SoundDriver *d, SoundSample *s)
 {
@@ -95,6 +107,7 @@ void sound_sample_start(SoundDriver *d, SoundSample *s)
                                named->mixed_volume, flags,
                                sound_pitch_cents(named->pitch, named->range, named->pitch_base) };
     sound_voice_start(&d->voice[s->channel], &start, d->mix_rate);
+    music_boost(d, s->channel);
 }
 
 enum { CENTRE_PAN = 0x40, TOP_LEVEL = 0x7f };
@@ -188,6 +201,7 @@ static void channel_gains(SoundDriver *d, int32_t slot)
     SoundChannel *c = &d->channels.channel[slot];
     sound_channel_mix_volume(c);                                      /* 00497750 */
     d->voice[slot].gains = sound_pan_gains(c->pan, c->mixed_volume);  /* 00497e8a */
+    music_boost(d, slot);
 }
 
 /* 00473b4c */
