@@ -17,7 +17,8 @@ On the first start, point the game at your CD, a folder with its files, or an IS
 
 ## New in 0.16.5
 
-- No changes in the game yet.
+- **No more jumps when traffic is moved.** Above 30 fps, the whole picture could jump ahead and stand still for a frame when the road moved a traffic car. Now only that car is affected.
+- **The smooth sky** is a little cheaper to draw, with the same picture.
 
 ## Always in the workshop
 
