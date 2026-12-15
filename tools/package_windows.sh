@@ -36,6 +36,7 @@ rm -rf "$STAGE"
 mkdir -p "$DIR"
 cp "$EXE" "$DIR/Spirited Drive.exe"
 [ -z "$MANAGER" ] || cp "$MANAGER" "$DIR/Spirited Drive Manager.exe"
+cp "$SRC_DIR/packaging/recomplauncher/recomplauncher.json" "$DIR/"
 
 # the icon and the name are a resource (game/sys/spirited.rc.in, launcher/manager.rc.in): an exe built without it has the system's default icon, and a package of
 # it is not shipped. Each also carries the manifest that makes its C library calls take UTF-8 paths (game/sys/utf8.manifest: the XML is stored as text in the
@@ -98,6 +99,7 @@ Your player folder is %APPDATA%\\Spirited Drive\\ (type it in the Explorer addre
 The update notice needs Windows 10 version 1803 or newer (it uses the curl.exe that comes with Windows); without it, or without internet, the game starts as usual and shows no notice.
 Updating: delete the old Spirited Drive folder and unzip the new one in its place. Do not unzip over the old one: files a version removed would stay. Your profile, settings, records and mods are in %APPDATA%\\Spirited Drive\\ and are not touched.
 The log, spirited-drive.log, is in the logs folder inside it. In the game: Customize Spirited Drive, Open the log folder. Attach it when you report a bug: https://github.com/BytesNRust/spirited-drive/issues (please do not attach files from the original game).
+recomplauncher.json is only for RecompLauncher; the game does not read it.
 
 This game is not finished and is not meant to be: what you find shapes what comes next.
 EOF
