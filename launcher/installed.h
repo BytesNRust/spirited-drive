@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
-/* The Manager's Installed page with no window: its rows, from the game's mod store (game/sys/mod_store.h) in the player's folder
+/* The Manager's Mods page with no window: its rows, from the game's mod store (game/sys/mod_store.h) in the player's folder
  * (platform_set_user_dir), and an install that runs beside the window. */
 #ifndef TNFS_MANAGER_INSTALLED_H
 #define TNFS_MANAGER_INSTALLED_H

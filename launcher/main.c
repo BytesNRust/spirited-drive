@@ -8,7 +8,7 @@
  * For the tests, with no display: [--frames N] [--click WIDGET]... [--type TEXT]... [--shot FILE.png]. The clicks and the texts typed are sent as a mouse's and a
  * keyboard's, in the order given; "page: NAME" is printed at the start and after each, "why: TEXT" after one that was refused, "game ended: N" or "game not
  * started: why" for what Play did, "install: ..." for an install, and the run ends after N frames, the last of them and what was started, with a
- * "row: id|version|state|used=N|backups=N" line per mod of the Installed page (and "why: id: ..." for one that cannot be read, "licence: id: ..." for one whose card names it).
+ * "row: id|version|state|used=N|backups=N" line per mod of the Mods page (and "why: id: ..." for one that cannot be read, "licence: id: ..." for one whose card names it).
  * A --click of "drop:FILE" drops FILE on the window, one of "pick:PATH" answers the file dialog of Choose the game, one of
  * "now:WIDGET" does not wait for what the catalogue still runs. */
 #include <SDL3/SDL.h>
@@ -125,7 +125,7 @@ static void editions_read(Manager *m)
     m->choice.edition[0] = '\0';
 }
 
-/* the Installed page's rows and their pictures, read again */
+/* the Mods page's rows and their pictures, read again */
 /* what the catalogue says of each installed mod it installed */
 static void rows_status(Manager *m)
 {
@@ -160,7 +160,7 @@ static void rows_read(Manager *m)
     rows_status(m);
 }
 
-/* does what the Installed page asked for */
+/* does what the Mods page asked for */
 static void installed_step(Manager *m, InstallJob *job)
 {
     char why[300];
@@ -220,7 +220,7 @@ static void rows_print(const Manager *m)
     if (m->catalogue->catalogue.serial != 0) printf("updates: %d\n", m->updates);
 }
 
-/* the Catalogue page's work; an install there holds the mods as the Installed page's does */
+/* the Catalogue page's work; an install there holds the mods as the Mods page's does */
 static void catalogue_step(Manager *m, InstallJob *job)
 {
     CatalogueRun *const r = m->catalogue;
@@ -444,6 +444,8 @@ int main(int argc, char **argv)
                 float x, y, w, h;
                 if (ui_probe_find("play", &x, &y, &w, &h)) printf("play button: %.0f|%.0f|%.0f|%.0f\n", x, y, w, h);
             }
+            if (m.page == PAGE_PLAY) printf("play hint: %s\n", MANAGER_PLAY_HELP);
+            if (m.page == PAGE_INSTALLED) printf("mods note: %s\n", MANAGER_MODS_NOTE);
             if (m.page == PAGE_PLAY) printf("play header: Spirited Drive %s|icon=%s\n", TNFS_VERSION, m.icon != NULL ? "yes" : "no");
             if (m.choice.mode == PLAY_RESTOMOD && m.notice[0] != '\0') printf("notice: %s\n", m.notice);
             if (m.page == PAGE_EDITIONS && model.why[0] != '\0') printf("why: %s\n", model.why);

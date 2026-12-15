@@ -18,7 +18,7 @@ mkdir "$work/player" "$work/beside"
 "$manager" --user "$work/player" --game "$work/a game" --frames 3 \
     --click page_editions --click page_installed --click page_settings --click page_play > "$work/out" 2>&1 || fail "the Manager did not run"
 pages=$(sed -n 's/^page: //p' "$work/out" | tr '\n' ' ')
-[ "$pages" = "Play Editions Installed Settings Play " ] || fail "the pages were: $pages"
+[ "$pages" = "Play Editions Mods Settings Play " ] || fail "the pages were: $pages"
 has "player folder: $work/player"
 has "game: $work/a game"
 
@@ -39,6 +39,13 @@ EOF
 
 # the first page tells a new player what to do
 "$manager" --user "$work/player" --frames 3 --click play_hint > "$work/out" 2>&1 || fail "the Play page does not say what to do"
+grep -q '^play hint: To add cars or tracks, install them on Mods, then' "$work/out" || fail "the Play page names the Installed tab, not Mods: $(grep '^play hint' "$work/out")"
+
+# the Mods page says where mods are used
+"$manager" --user "$work/player" --frames 3 --click page_installed > "$work/out" 2>&1 || fail "the Manager did not run"
+has "mods note: Mods are used in Restomod's editions; Stock and Restored load none."
+"$manager" --user "$work/player" --frames 3 --click page_settings > "$work/out" 2>&1 || fail "the Manager did not run"
+! grep -q '^mods note:' "$work/out" || fail "the Mods note is on another page"
 
 # the first page has a plain line to the project's Discussions; a scripted run says the address instead of opening the browser, and sends nothing
 "$manager" --user "$work/player" --frames 3 --click feedback_link > "$work/out" 2>&1 || fail "the Play page has no feedback link"
