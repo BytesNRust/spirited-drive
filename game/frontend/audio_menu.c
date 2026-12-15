@@ -1,4 +1,5 @@
 #include "game/frontend/audio_menu.h"
+#include "game/frontend/audio_slider.h"
 
 #include <stdio.h>
 #include <string.h>
@@ -54,6 +55,7 @@ typedef struct Menu {
     int fade;                  /* esp + 0x4bc: the palette faded in on the next draw */
     int armed;                 /* esp + 0x49c: the keys taken */
     int32_t rest;              /* esp + 0x4a0: the ticks summed while a key is held */
+    AudioSliderRun run;        /* port: Left / Right held on a slider move the knob further at every press (audio_slider.h) */
     int released;              /* esp + 0x4d4: the buttons seen up */
     int race;                  /* esp + 0x4c4: on the race music's items, 00464240 and 00464ef4 */
     int restart;               /* esp + 0x4c0: the song started again 100 clock ticks after it was chosen */
@@ -224,8 +226,7 @@ static void redraw_items(Menu *m, const AudioMenuState *st, const AudioMenuOps *
 /* a slider's volume from its knob (1 for the knob at 1), given to the sound */
 static void set_volume(Menu *m, int k, const AudioMenuState *st, const AudioMenuOps *o)
 {
-    put(st, VOLUME[k], (int16_t)(m->pos[k] * TOP_VOLUME / TRACK));
-    if (m->pos[k] == 1) put(st, VOLUME[k], 1);
+    put(st, VOLUME[k], audio_slider_volume(m->pos[k]));
     if (k == 2) o->effects_volume(o->ctx, get(st, AUDIO_EFFECTS));
     else o->music_fade_to(o->ctx, get(st, VOLUME[k]));
 }
@@ -247,14 +248,13 @@ static void unsilence(int k, const AudioMenuState *st, const AudioMenuOps *o)
 static void click_slider(Menu *m, int k, const AudioMenuState *st, const AudioMenuOps *o)
 {
     if (!o->pointer_in_rect(o->ctx, CLICK_LEFT, CLICK_RIGHT, CLICK_TOP[k], CLICK_BOTTOM[k])) return;
-    int16_t p = (int16_t)(*st->pointer_x - CLICK_X);
-    if (p < 0) p = 0;
-    if (p > TRACK) p = TRACK;
-    m->pos[k] = p;
-    if (get(st, VOLUME[k]) == p * TOP_VOLUME / TRACK) return;
-    if (*st->track_silent) unsilence(k, st, o);
-    set_volume(m, k, st, o);
-    m->changed = 1;
+    /* port: the knob is drawn again at every pixel it moves, not only where the volume (127 of them over 184 pixels) changes: a drag no longer stalls and jumps */
+    const int flags = audio_slider_drag(&m->pos[k], *st->pointer_x - CLICK_X, get(st, VOLUME[k]));
+    if (flags & AUDIO_SLIDER_LOUDER) {
+        if (*st->track_silent) unsilence(k, st, o);
+        set_volume(m, k, st, o);
+    }
+    if (flags) m->changed = 1;
 }
 
 static void put_back(Menu *m, const AudioMenuState *st, const AudioMenuOps *o)
@@ -389,7 +389,8 @@ static void slide(Menu *m, int by, const AudioMenuState *st, const AudioMenuOps 
     if (i >= RACE && i <= EFFECTS) {
         const int k = i - RACE;
         o->pointer_off(o->ctx);
-        if (by > 0 ? m->pos[k] < TRACK : m->pos[k] > 0) m->pos[k] = (int16_t)(m->pos[k] + by);
+        const int to = m->pos[k] + by * audio_slider_key_step(&m->run, by, o->clock(o->ctx));
+        m->pos[k] = (int16_t)(to < 0 ? 0 : to > TRACK ? TRACK : to);
         set_volume(m, k, st, o);
         move_to(i, o);
         m->changed = 1;
