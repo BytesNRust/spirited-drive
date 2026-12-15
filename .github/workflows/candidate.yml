@@ -11,7 +11,7 @@ name: Candidate
 
 on:
   schedule:
-    - cron: '17 */4 * * *'   # every 4 hours on main's head (xx:17 UTC; the Nightly is at 00:47)
+    - cron: '17 */4 * * *'   # every 4 hours on main's head (xx:17 UTC; the Nightly is at 06:23)
   workflow_dispatch:   # by hand on main: the same run for main's head (it runs even when the head has a green Candidate)
 
 permissions:
