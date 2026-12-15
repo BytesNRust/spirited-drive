@@ -9,7 +9,7 @@ name: Nightly
 
 on:
   schedule:
-    - cron: '47 0 * * *'   # 00:47 UTC (01:47 CET, 02:47 CEST), on main
+    - cron: '23 6 * * *'   # 06:23 UTC (07:23 CET, 08:23 CEST), on main; GitHub delays the scheduled event by hours, 00:47 came 8-15 h late
   workflow_dispatch:
     inputs:
       intel:
