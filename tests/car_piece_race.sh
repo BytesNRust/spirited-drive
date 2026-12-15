@@ -175,9 +175,9 @@ part_giveup() {
     [ "$rc" -eq 0 ] || fail "a whole race with the piece ended with status $rc: $(tail -3 "$work/err")"
     grep -q "finish: 0=TESTCAR" "$work/user/logs/spirited-drive.log" || fail "the whole race with the piece did not finish"
     find "$work/user" -iname 'replay.rpl' | grep -q . && fail "the whole race with the piece wrote Replay.rpl"
-    [ -s "$work/user/Replay.rpx" ] || fail "the whole race with the piece kept no Replay.rpx"
+    [ -s "$work/user/replays/Replay.rpx" ] || fail "the whole race with the piece kept no Replay.rpx"
     # its conditions record keeps the mode it ran in (byte 15, bits 0-1: Restomod's 2, plus 1)
-    python3 -c 'import sys; d = open(sys.argv[1], "rb").read(); sys.exit(0 if d[d.rindex(b"TNFSCND1") + 15] & 3 == 3 else 1)' "$work/user/Replay.rpx" ||
+    python3 -c 'import sys; d = open(sys.argv[1], "rb").read(); sys.exit(0 if d[d.rindex(b"TNFSCND1") + 15] & 3 == 3 else 1)' "$work/user/replays/Replay.rpx" ||
         fail "Replay.rpx does not say it was recorded in Restomod"
 
     keep giveup
@@ -201,9 +201,9 @@ part_finish() {
     [ -e "$work/user/config.dat" ] && fail "the finished race with the piece wrote config.dat"
     find "$work/user" -iname 'replay.rpl' | grep -q . && fail "the finished race with the piece wrote Replay.rpl"
     grep -q "car_paint: slot 0 TESTCAR painted 16,64,192" "$work/user/logs/spirited-drive.log" || fail "the race did not paint the piece the Blue picked"
-    [ "$(tail -c 296 "$work/user/Replay.rpx" | head -c 8)" = "TNFSPRN1" ] || fail "Replay.rpx does not end with the prints' block"
-    [ "$(tail -c 640 "$work/user/Replay.rpx" | head -c 8)" = "TNFSLOK1" ] || fail "Replay.rpx has no looks' block before the prints'"
-    cp "$work/user/Replay.rpx" "$work/kept.rpx"
+    [ "$(tail -c 296 "$work/user/replays/Replay.rpx" | head -c 8)" = "TNFSPRN1" ] || fail "Replay.rpx does not end with the prints' block"
+    [ "$(tail -c 640 "$work/user/replays/Replay.rpx" | head -c 8)" = "TNFSLOK1" ] || fail "Replay.rpx has no looks' block before the prints'"
+    cp "$work/user/replays/Replay.rpx" "$work/kept.rpx"
 
     keep finish
 }
@@ -213,7 +213,7 @@ part_replay() {
     # 9. its replay with the piece: it plays the race it recorded (the trace of every tick both logged is the same), then Esc ends it
     sed 's/^look\.test-car=.*/look.test-car=-,-/' "$work/user/restomod.cfg" > "$work/cfg" && cp "$work/cfg" "$work/user/restomod.cfg"   # its own colour picked now
     rm -f "$work/user/logs/spirited-drive.log"
-    replay "$work/user/Replay.rpx" "$piece"
+    replay "$work/user/replays/Replay.rpx" "$piece"
     rc=$?
     [ "$rc" -eq 0 ] || fail "Replay.rpx with the piece ended with status $rc: $(tail -3 "$work/err")"
     grep -q "car_paint: slot 0 TESTCAR painted 16,64,192" "$work/user/logs/spirited-drive.log" || fail "the replay did not paint the piece the Blue it raced in"
@@ -224,7 +224,7 @@ part_replay() {
 part_refusals() {
     take finish || return
     # 10. without the piece it does not play, and says which mod it needs
-    replay "$work/user/Replay.rpx" ""
+    replay "$work/user/replays/Replay.rpx" ""
     rc=$?
     { [ "$rc" -ne 0 ] && [ "$rc" -lt 128 ]; } || fail "Replay.rpx without the piece: status $rc, not a clean failure"
     grep -q "replay: needs the mod test-car" "$work/err" || fail "Replay.rpx without the piece did not name it: $(tail -3 "$work/err")"
@@ -234,13 +234,13 @@ part_refusals() {
     cp -R "$piece" "$changed"
     chmod u+w "$changed/SIMDATA/CARSPECS/TESTCAR.PBS"
     cp "$orig/SIMDATA/CARSPECS/CZR1.PBS" "$changed/SIMDATA/CARSPECS/TESTCAR.PBS"
-    replay "$work/user/Replay.rpx" "$changed"
+    replay "$work/user/replays/Replay.rpx" "$changed"
     rc=$?
     { [ "$rc" -ne 0 ] && [ "$rc" -lt 128 ]; } || fail "Replay.rpx with the piece changed: status $rc, not a clean failure"
     grep -q "replay: the mod test-car has changed since this replay was made, or the game's rules for added cars have" "$work/err" || fail "Replay.rpx with the piece changed did not say so"
 
     # 12. the same file named as the original's: the setup's car number is no car of the twelve, so not a replay
-    cp "$work/user/Replay.rpx" "$work/X.RPL"
+    cp "$work/user/replays/Replay.rpx" "$work/X.RPL"
     replay "$work/X.RPL" "$piece"
     rc=$?
     { [ "$rc" -ne 0 ] && [ "$rc" -lt 128 ]; } || fail "Replay.rpx named X.RPL: status $rc, not a clean failure"
@@ -258,7 +258,7 @@ part_stock() {
         timeout -k 5 300 "$tnfs" --data "$orig" --mods "$piece" --user "$work/user" --drive TR1 --car 5 --type 0 >/dev/null 2>"$work/err"
     rc=$?
     [ "$rc" -eq 0 ] || fail "a Stock race ended with status $rc: $(tail -3 "$work/err")"
-    cmp -s "$work/kept.rpx" "$work/user/Replay.rpx" || fail "a Stock race changed Replay.rpx"
+    cmp -s "$work/kept.rpx" "$work/user/replays/Replay.rpx" || fail "a Stock race changed Replay.rpx"
     [ -n "$(find "$work/user" -name 'Replay.rpx' -newer "$work/stock.marker")" ] && fail "a Stock race wrote Replay.rpx"
     [ -n "$(find "$work/user" -name 'race_records_cars2.dat' -newer "$work/stock.marker")" ] && fail "a Stock race wrote race_records_cars2.dat"
 }

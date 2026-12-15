@@ -134,7 +134,7 @@ for phase in $phases; do
   movie)
     for f in $data/FRONTEND/MOVIE/*.TGV(N); do run movie_${f:t:r} 200 "" --movie $f; done ;;
   replay)
-    for f in $data/GAMEDATA/REPLAY/*.RPL(N) ${MODS:+$MODS/user/Replay.rpl}; do
+    for f in $data/GAMEDATA/REPLAY/*.RPL(N) ${MODS:+$MODS/user/replays/Replay.rpl}; do
       [[ -f $f ]] && run replay_${f:t:r} 300 "$(escapes 60000 280000)" --replay $f
     done ;;
   esac

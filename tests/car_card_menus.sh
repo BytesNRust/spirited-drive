@@ -238,7 +238,7 @@ part_replays() {
         fail "a race of car 16 against car 16 from the menus did not come back to the replay list"
     log | grep -q "^finish: 0=TESTCAR" || fail "the race of car 16 against car 16 did not finish"
     grep -q "^opponent=test-car$" "$work/user/restomod.cfg" 2>/dev/null || fail "the race did not keep opponent=test-car"
-    [ -s "$work/user/Replay.rpx" ] || fail "the race with car 16 from the menus kept no Replay.rpx"
+    [ -s "$work/user/replays/Replay.rpx" ] || fail "the race with car 16 from the menus kept no Replay.rpx"
     log | grep -q "^mark:list_row=Replay$" || fail "the replay list does not show Replay.rpx: $(log | grep "^mark:list_row=" | tr '\n' ' ')"
     rm -f "$work/user/logs/spirited-drive.log"
     walk "$nomods" "$to_central,$replays" || fail "the replay list did not open without the piece"

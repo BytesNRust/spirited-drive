@@ -142,7 +142,7 @@ part_before() {
         timeout -k 5 300 "$tnfs" --data "$orig" --user "$U" --drive TR1 --car 5 --type 0 >/dev/null 2>"$work/err" ||
         fail "the race without --mods ended badly: $(tail -3 "$work/err")"
     [ -e "$U/race_records.dat" ] || fail "no race_records.dat to compare"
-    [ -e "$U/Replay.rpl" ] || fail "no Replay.rpl to compare"
+    [ -e "$U/replays/Replay.rpl" ] || fail "no Replay.rpl to compare"
     [ -d "$fixture/before" ] && find "$fixture/before" -delete
     mkdir -p "$fixture/before" && cp -R "$U" "$fixture/before/" || fail "the fixture before was not kept"
 }
