@@ -276,10 +276,10 @@ static void test_fullest_file_saves(void)
 /* The CD's files are not read by this test (the tables start as the built-in defaults). */
 uint8_t *platform_read_file(const char *path, size_t *size) { (void)path; (void)size; return NULL; }
 
-/* Body shine (paint_shine): Full by default, the three positions read and written, any other word ignored */
+/* Body shine (paint_shine): Soft by default, the three positions read and written, any other word ignored */
 static void test_paint_shine(void)
 {
-    CHECK_EQ_INT(port_extras_defaults().paint_shine, PAINT_SHINE_FULL);
+    CHECK_EQ_INT(port_extras_defaults().paint_shine, PAINT_SHINE_SOFT);
     for (int v = 0; v <= 2; v++) {
         char text[32], out[1024];
         const int len = snprintf(text, sizeof text, "paint_shine=%d\n", v);
@@ -288,7 +288,7 @@ static void test_paint_shine(void)
         const size_t n = port_extras_format(&e, out, sizeof out);
         CHECK(n > 0 && strstr(out, text) != NULL);
     }
-    CHECK_EQ_INT(port_extras_parse("paint_shine=3\n", 14).paint_shine, PAINT_SHINE_FULL);
+    CHECK_EQ_INT(port_extras_parse("paint_shine=3\n", 14).paint_shine, PAINT_SHINE_SOFT);
 }
 
 /* "Check for updates" (update_check): On by default, an Off sticks and is written */

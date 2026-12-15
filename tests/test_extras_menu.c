@@ -217,7 +217,7 @@ static void test_second_livery_row_is_saved_on_done(void)
     CHECK_EQ_INT(r.fake.saved.no_movies, 0);
 }
 
-/* port: Body shine, the row after Car colours: Full by default, Right steps Full -> Off -> Soft, Done saves it */
+/* port: Body shine, the row after Car colours: from Full here, Right steps Full -> Off -> Soft, Done saves it */
 static void test_body_shine_row_cycles_and_saves(void)
 {
     static const struct { int rights, saved; const char *word; } CASES[] = { { 1, PAINT_SHINE_OFF, "Off" }, { 2, PAINT_SHINE_SOFT, "Soft" }, { 3, PAINT_SHINE_FULL, "Full" } };

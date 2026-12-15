@@ -205,7 +205,7 @@ static void test_tables(void)
     CHECK_EQ_INT(e.paint_shine, PAINT_SHINE_OFF);   /* no body shine to set in Stock and Restored */
     CHECK_EQ_INT(port_profile_extras(PROFILE_RESTORED, port_extras_defaults()).paint_shine, PAINT_SHINE_OFF);
     e = port_profile_extras(PROFILE_RESTOMOD, e);
-    CHECK_EQ_INT(e.paint_shine, PAINT_SHINE_FULL);
+    CHECK_EQ_INT(e.paint_shine, PAINT_SHINE_SOFT);   /* a new Restomod profile starts on Soft (owner, 0.16.5 feedback) */
     CHECK_EQ_INT(e.extra_liveries, 1);
     CHECK_EQ_INT(e.rally_gravel, 1);
     CHECK_EQ_INT(e.bumper_mirror + e.bumper_radar + e.follow_camera, 3);
@@ -309,6 +309,14 @@ static void test_reading(void)
     put_file("restomod.cfg", "render_scale=2\n");
     CHECK_EQ_INT(port_settings_load().render_scale, 2);
     port_profile_set_cpus(0);
+    /* Body shine: a profile with no choice saved is on Soft; what a player saved (Off, Full) stays */
+    put_file("port.cfg", "profile=restomod\n");
+    put_file("restomod.cfg", "fog=1\n");
+    CHECK_EQ_INT(port_extras_of_profile(PROFILE_RESTOMOD).paint_shine, PAINT_SHINE_SOFT);
+    put_file("restomod.cfg", "paint_shine=0\n");
+    CHECK_EQ_INT(port_extras_of_profile(PROFILE_RESTOMOD).paint_shine, PAINT_SHINE_OFF);
+    put_file("restomod.cfg", "paint_shine=2\n");
+    CHECK_EQ_INT(port_extras_of_profile(PROFILE_RESTOMOD).paint_shine, PAINT_SHINE_FULL);
     put_file("port.cfg", "profile=restored\n");
     CHECK_EQ_INT(port_settings_load().fog, 0);
     CHECK_EQ_INT(port_extras_load().stats_overlay, 0);   /* the F12 stats overlay is Restomod's: a Restored file is not believed (2026-11-24) */

@@ -45,7 +45,7 @@ static void switch_write(PortExtras *e, const int rows[SWITCH_COUNT])
 
 PortExtras port_extras_defaults(void)
 {
-    const PortExtras d = { .car_markers = 1, .start = START_GAME_MODE, .units = UNITS_MPH, .dash_box = DASH_BOX_MAP, .movies_wide = 1, .difficulty = 1, .update_check = 1, .card_badges = 1, .pad_keyboard = 1, .paint_shine = PAINT_SHINE_FULL };
+    const PortExtras d = { .car_markers = 1, .start = START_GAME_MODE, .units = UNITS_MPH, .dash_box = DASH_BOX_MAP, .movies_wide = 1, .difficulty = 1, .update_check = 1, .card_badges = 1, .pad_keyboard = 1, .paint_shine = PAINT_SHINE_SOFT };
     return d;
 }
 
