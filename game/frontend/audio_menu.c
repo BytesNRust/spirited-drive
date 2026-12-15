@@ -56,6 +56,7 @@ typedef struct Menu {
     int armed;                 /* esp + 0x49c: the keys taken */
     int32_t rest;              /* esp + 0x4a0: the ticks summed while a key is held */
     AudioSliderRun run;        /* port: Left / Right held on a slider move the knob further at every press (audio_slider.h) */
+    int32_t heard;             /* port: the volume the music was last told here: it follows the item the screen is on (focus_volume) */
     int released;              /* esp + 0x4d4: the buttons seen up */
     int race;                  /* esp + 0x4c4: on the race music's items, 00464240 and 00464ef4 */
     int restart;               /* esp + 0x4c0: the song started again 100 clock ticks after it was chosen */
@@ -107,10 +108,7 @@ static void follow(Menu *m, int32_t mode, const AudioMenuState *st, const AudioM
         if (!o->pointer_in_rect(o->ctx, BAND_LEFT[i], BAND_RIGHT[i], BAND_TOP[i], BAND_BOTTOM[i])) continue;
         if (i == MODE && (!mode_offered || *st->sound_alt == ALT_SOUND)) continue;
         if (i == THREE_D && !mode_offered) continue;
-        if (i >= RACE && i <= EFFECTS) {
-            m->race = i != MENU;
-            o->music_volume(o->ctx, get(st, i == MENU ? AUDIO_MENU : AUDIO_RACE));
-        }
+        if (i >= RACE && i <= EFFECTS) m->race = i != MENU;
         if (m->selected != i) {
             m->previous = m->selected;
             m->selected = i;
@@ -118,6 +116,17 @@ static void follow(Menu *m, int32_t mode, const AudioMenuState *st, const AudioM
         }
         return;
     }
+}
+
+/* port: the music plays at the race music's volume while the Race music slider is the item the screen is on (hovered, or reached with the keys or the pad, or
+ * dragged), so that its setting is heard; on any other item it is at the menu music's volume. The original set the race music's on the pointer's
+ * moving over the sliders only, and left it there on the items after (and gave the effects' slider the race music's). */
+static void focus_volume(Menu *m, const AudioMenuState *st, const AudioMenuOps *o)
+{
+    const int16_t volume = get(st, m->selected == RACE ? AUDIO_RACE : AUDIO_MENU);
+    if (volume == m->heard) return;
+    m->heard = volume;
+    o->music_fade_to(o->ctx, volume);
 }
 
 static void draw_sliders(const Menu *m, const AudioMenuState *st, const AudioMenuOps *o)
@@ -228,7 +237,7 @@ static void set_volume(Menu *m, int k, const AudioMenuState *st, const AudioMenu
 {
     put(st, VOLUME[k], audio_slider_volume(m->pos[k]));
     if (k == 2) o->effects_volume(o->ctx, get(st, AUDIO_EFFECTS));
-    else o->music_fade_to(o->ctx, get(st, VOLUME[k]));
+    else if (k == m->selected - RACE) m->heard = get(st, VOLUME[k]), o->music_fade_to(o->ctx, m->heard);
 }
 
 /* the volumes kept while the track music was silent put back */
@@ -498,10 +507,12 @@ int32_t audio_menu(const AudioMenuState *st, int32_t mode, const AudioMenuOps *o
     static Menu zero;
     Menu m = zero;
     m.fade = m.redraw = m.armed = m.released = m.race = 1;
+    m.heard = get(st, AUDIO_MENU);   /* the menu music plays at it as the screen opens */
     open_screen(&m, mode, st, ops);
     do {
         serve(&m, st, ops);
         follow(&m, mode, st, ops);
+        focus_volume(&m, st, ops);
         if (m.redraw) draw(&m, mode, st, ops);
         if (m.changed) redraw_items(&m, st, ops);
         if (!m.armed) {
