@@ -195,8 +195,16 @@ jobs:
           printf '%s' "$APPLE_API_KEY_P8_BASE64" | base64 --decode > "$APPLE_API_KEY_PATH"
           tools/notarize_macos.sh dist/*.dmg
 
-      - name: The macOS checksum (after stapling, which changes the DMG)
-        run: cd dist && shasum -a 256 *.dmg > SHA256SUMS-macos.txt && cat SHA256SUMS-macos.txt
+      # the zip RecompLauncher installs: the app (the same one the DMG holds, which Apple's ticket covers) stapled, with recomplauncher.json beside it
+      - name: The macOS zip for RecompLauncher (the app stapled, with recomplauncher.json beside it)
+        run: |
+          xcrun stapler staple "dist/Spirited Drive.app"
+          xcrun stapler validate "dist/Spirited Drive.app"
+          spctl --assess --type execute -vv "dist/Spirited Drive.app"
+          tools/package_macos_zip.sh "dist/Spirited Drive.app" packaging/recomplauncher/recomplauncher.json "dist/Spirited-Drive-${GITHUB_REF_NAME#v}-macos-universal.zip"
+
+      - name: The macOS checksums (after stapling, which changes the DMG and the app)
+        run: cd dist && shasum -a 256 *.dmg *.zip > SHA256SUMS-macos.txt && cat SHA256SUMS-macos.txt
 
       - name: Remove the signing keychain and the API key
         if: always()
@@ -209,6 +217,7 @@ jobs:
           name: macos-dmg
           path: |
             dist/*.dmg
+            dist/*.zip
             dist/SHA256SUMS-macos.txt
           if-no-files-found: error
 
