@@ -6,7 +6,7 @@ Download the file for your system below:
 
 | System | File |
 |---|---|
-| macOS 11 or later, Apple Silicon and Intel | `Spirited-Drive-0.16.5-macos.dmg` |
+| macOS 11 or later, Apple Silicon and Intel | `Spirited-Drive-0.16.5-macos.dmg`, or the `.zip` (the app and the file RecompLauncher reads) |
 | Windows 10 or 11, 64-bit | `Spirited-Drive-0.16.5-windows-x64-setup.exe` (no administrator needed), or the `.zip` |
 | Debian 12, Ubuntu 22.04 or newer, Linux Mint | `Spirited-Drive-0.16.5-linux-amd64.deb` |
 | Other Linux distributions, 64-bit | `Spirited-Drive-0.16.5-linux-x86_64.AppImage` |
