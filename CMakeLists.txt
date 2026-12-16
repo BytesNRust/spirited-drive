@@ -1113,7 +1113,7 @@ if(NOT EMSCRIPTEN AND TNFS_LAUNCHER)
     # Spirited Drive Manager (notes/studio-m5-plan): the optional program that manages editions and mods; the game opens as ever
     # the editions are the game's own files: its code reads and writes them (game/sys), with its user folder (the platform sources)
     set(TNFS_LAUNCHER_SOURCES launcher/main.c launcher/play.c launcher/installed.c launcher/detail.c launcher/manager_window.cpp launcher/manager_fonts.cpp launcher/manager_ui.cpp launcher/editions_model.c
-        launcher/editions_page.cpp launcher/catalogue_get.c launcher/catalogue_model.c launcher/catalogue_run.c launcher/catalogue_page.cpp launcher/cd_install.c
+        launcher/editions_page.cpp launcher/catalogue_get.c launcher/catalogue_model.c launcher/catalogue_run.c launcher/catalogue_page.cpp launcher/cd_install.c launcher/setup_copy.c
         editor/game_find.c editor/capture.c ${TNFS_SDL3_PLATFORM} game/platform/sdl3/pad_keys.c game/platform/sdl3/input_script.c)
     # the Manager, and the same with the Catalogue page against the test's own server (tests/manager_catalogue.py; never packaged)
     set(TNFS_LAUNCHERS tnfs-launcher)
@@ -2562,6 +2562,10 @@ foreach(name added_gallery_tints input_stand_in_start cd_args net_udp_log log_pa
     add_test(NAME manager_start COMMAND test_manager_start)
     add_test(NAME manager_start_game COMMAND sh ${CMAKE_SOURCE_DIR}/tests/manager_start.sh $<TARGET_FILE:tnfs>)
     set_tests_properties(manager_start_game PROPERTIES TIMEOUT 60 SKIP_RETURN_CODE 77)
+    add_executable(test_setup_copy tests/test_setup_copy.c launcher/setup_copy.c game/sys/first_run_flow.c)   # a first start through the Manager, the same way
+    target_include_directories(test_setup_copy PRIVATE game . core)
+    target_compile_options(test_setup_copy PRIVATE ${TNFS_WARNINGS})
+    add_test(NAME setup_copy COMMAND test_setup_copy)
     add_executable(test_cheat_switches tests/test_cheat_switches.c)
     target_include_directories(test_cheat_switches PRIVATE game .)
     target_link_libraries(test_cheat_switches PRIVATE tnfs_game)
