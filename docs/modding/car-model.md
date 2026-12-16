@@ -203,7 +203,8 @@ What an importer has to turn a model into, measured by `tests/test_car_import_la
 
 - its mesh at the right scale (from the wheelbase of its `carp.txt`), its four wheels, its picture and its paint's shades, in the first colour the disc gives it;
 - double-sided surfaces such as rear wings are drawn after the body;
-- its handling, gearbox, sound and dashboard are the donor's (`--donor`, default the Viper).
+- its physics from `carp.txt`: mass, torque curve, redline, gear ratios and shift points, drive and brake shares, ABS, wheelbase and top speed;
+- its grip, steering, brakes' strength, sound and dashboard are the donor's (`--donor`, default the Viper), and so is the way a computer driver takes it.
 
 `--id`, `--name`, `--data`, `--port-data` and `--force` are as in `car new`. Lights keep the places `car import` gives them, and the far model is the disc's medium one. The piece is a car mod like any other: tweak it as you would a cloned car and share it as a zip (`tnfs-studio mod pack`).
 

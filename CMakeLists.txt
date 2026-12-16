@@ -175,6 +175,7 @@ add_library(tnfs_core STATIC
     core/formats/psx_bigf.c
     core/formats/nfs3.c
     core/formats/nfs3_model.c
+    core/formats/nfs3_physics.c
     core/formats/pbs_fields.c
     core/formats/limits.c
     core/formats/pdn.c
@@ -2055,6 +2056,10 @@ foreach(name added_gallery_tints input_stand_in_start cd_args net_udp_log log_pa
     target_link_libraries(test_nfs3_model PRIVATE tnfs_core)
     target_compile_options(test_nfs3_model PRIVATE ${TNFS_WARNINGS})
     add_test(NAME nfs3_model COMMAND test_nfs3_model)
+    add_executable(test_nfs3_physics tests/test_nfs3_physics.c)
+    target_link_libraries(test_nfs3_physics PRIVATE tnfs_core)
+    target_compile_options(test_nfs3_physics PRIVATE ${TNFS_WARNINGS})
+    add_test(NAME nfs3_physics COMMAND test_nfs3_physics)
     if(NOT WIN32)   # a sh script
         add_test(NAME studio_nfs3 COMMAND sh ${CMAKE_SOURCE_DIR}/tests/studio_nfs3.sh $<TARGET_FILE:tnfs-studio> $<TARGET_FILE:test_nfs3> ${CMAKE_SOURCE_DIR}/original ${CMAKE_SOURCE_DIR}/data)
     endif()
