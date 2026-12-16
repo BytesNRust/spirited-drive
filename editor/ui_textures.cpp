@@ -22,6 +22,27 @@ ImTextureID photo_texture(SDL_Renderer *ren, const App *a)
     return reinterpret_cast<ImTextureID>(tex);
 }
 
+// the picture of the A/B pair that is shown, as a texture: made again when the pair or the side changes
+ImTextureID ab_texture(SDL_Renderer *ren, const App *a)
+{
+    static SDL_Texture *tex = nullptr;
+    static int shown = -1;
+    const AbPhoto &p = a->ab.photo[a->ab.project];
+    if (!a->ab.open || p.rgba == nullptr) {
+        if (tex != nullptr) SDL_DestroyTexture(tex), tex = nullptr;
+        shown = -1;
+        return 0;
+    }
+    const int want = a->ab.serial * 2 + a->ab.project;
+    if (tex == nullptr || shown != want) {
+        if (tex != nullptr) SDL_DestroyTexture(tex);
+        tex = SDL_CreateTexture(ren, SDL_PIXELFORMAT_RGBA32, SDL_TEXTUREACCESS_STATIC, p.w, p.h);
+        if (tex != nullptr) SDL_UpdateTexture(tex, nullptr, p.rgba, p.w * 4);
+        shown = want;
+    }
+    return reinterpret_cast<ImTextureID>(tex);
+}
+
 // a Track light job's picture as a texture, in `tex`: made again when the job took another picture (its serial); none when the window is not on or the job has no picture
 static ImTextureID job_texture(SDL_Renderer *ren, bool on, const LightPhotoJob &j, SDL_Texture *&tex, int &serial)
 {

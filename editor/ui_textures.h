@@ -9,6 +9,8 @@ extern "C" {
 
 // the race photo as a texture: made again when the job took another picture (a->race.photo_serial)
 ImTextureID photo_texture(SDL_Renderer *ren, const App *a);
+// the picture of the A/B pair that is shown: made again when the pair or the side changes
+ImTextureID ab_texture(SDL_Renderer *ren, const App *a);
 // the picked track mask over its texture as a texture: made again when a new picture was made (a->tmask_serial)
 ImTextureID track_mask_texture(SDL_Renderer *ren, const App *a);
 // a whole track's picked picture as a texture: made again when another is picked (a->kart.serial)
