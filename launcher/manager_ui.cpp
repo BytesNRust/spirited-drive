@@ -351,6 +351,27 @@ void path_line(const char *label, const char *path)
     else ImGui::Text("%snot found", label);
 }
 
+// once installed: where the program, the copy of the CD and the player's files are, each with its size and a button that opens it
+void setup_folders(Manager *m)
+{
+    static const char *const LABEL[SETUP_FOLDERS] = { "Game installed in: ", "CD copy (game data): ", "Your data: " };
+    static const char *const PROBE[SETUP_FOLDERS] = { "setup_open_game", "setup_open_data", "setup_open_user" };
+    ImGui::Spacing();
+    ImGui::Separator();
+    for (int i = 0; i < SETUP_FOLDERS; ++i) {
+        if (m->data.folder[i][0] == '\0') continue;
+        const bool given = i == SETUP_FOLDER_DATA && m->data_given;
+        ImGui::PushID(i);
+        text_elided_after(given ? "Your game data: " : LABEL[i], m->data.folder[i]);
+        if (given) ImGui::TextDisabled("(not copied by us)");
+        else if (m->data.size[i][0] != '\0') ImGui::TextDisabled("%s", m->data.size[i]);
+        if (given || m->data.size[i][0] != '\0') ImGui::SameLine();
+        if (ImGui::Button("Open folder")) m->folder_wanted = i + 1;
+        ui_probe(PROBE[i]);
+        ImGui::PopID();
+    }
+}
+
 // the four steps of a first install, ticked from the files
 void setup_page(Manager *m)
 {
@@ -374,15 +395,7 @@ void setup_page(Manager *m)
         ImGui::Unindent();
         ImGui::EndDisabled();
     }
-    if (m->setup.installed && m->data.folder[0] != '\0') {
-        ImGui::Spacing();
-        ImGui::Separator();
-        text_elided_after("Game data: ", m->data.folder);
-        ImGui::TextDisabled("%s", m->data_given ? "(not copied by us)" : m->data.size);
-        ImGui::SameLine();
-        if (ImGui::Button("Open folder")) m->data_folder_asked = 1;
-        ui_probe("setup_open_data");
-    }
+    if (m->setup.installed) setup_folders(m);
     ImGui::TextDisabled("Versions: Manager %s", TNFS_VERSION);
     ImGui::Spacing();
     ImGui::TextWrapped("Later: add cars and tracks on Mods, switch them on in an edition on Editions.");
