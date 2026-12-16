@@ -2,6 +2,7 @@
 #include "studio/nfs3.h"
 
 #include "formats/car_piece.h"
+#include "formats/car_texture.h"
 #include "formats/mod_ini.h"
 #include "formats/nfs3.h"
 #include "formats/nfs3_model.h"
@@ -160,15 +161,15 @@ static int read_model(const char *path, const char *code, Nfs3Model *model, uint
     return ok;
 }
 
-/* mod.ini's abs= as the disc's car has it */
-static int card_abs(const char *piece, int abs, ExchangeError *err)
+/* one key of the piece's mod.ini set */
+static int card_set(const char *piece, const char *key, const char *value, ExchangeError *err)
 {
     char path[PATH_MAX], out[MOD_INI_MAX_SIZE + 1], why[160];
     snprintf(path, sizeof path, "%s/mod.ini", piece);
     size_t size = 0, len = 0;
     uint8_t *text = fsio_read_file(path, &size, err);
     if (text == NULL) return 0;
-    const int ok = mod_ini_set((const char *)text, size, "abs", abs ? "yes" : "no", out, sizeof out, &len, NULL, why, sizeof why);
+    const int ok = mod_ini_set((const char *)text, size, key, value, out, sizeof out, &len, NULL, why, sizeof why);
     free(text);
     if (!ok) { exchange_fail(err, "%s: %s", path, why); return 0; }
     return fsio_write_atomic(path, (const uint8_t *)out, len, err);
@@ -197,7 +198,25 @@ static int apply_physics(const char *piece, const char *stem, const uint8_t *car
     ok = ok && fsio_write_atomic(pbs_path, packed, len, err);
     if (ok && pdn_pack(pdn, packed, sizeof packed, &len) != QFS_OK) ok = 0, exchange_fail(err, "%s: cannot pack the PDN", piece);
     ok = ok && fsio_write_atomic(pdn_path, packed, len, err);
-    return ok && card_abs(piece, abs, err);
+    return ok && card_set(piece, "abs", abs ? "yes" : "no", err);
+}
+
+/* the disc's colours as the card's Color choices: the masks say which texels of the body's one texture they paint, near and far */
+static int apply_paints(const char *piece, const char *stem, const Nfs3Model *m, ExchangeError *err)
+{
+    if (m->paints[0] == '\0') return 1;
+    char texture[4], dir[PATH_MAX], near[32], far[32];
+    car_texture_entry_name(NFS3_MODEL_MATERIAL, NULL, 0, texture);
+    snprintf(dir, sizeof dir, "%s/car_masks/%s", piece, stem);
+    snprintf(near, sizeof near, "%.4s_mask.png", texture);
+    snprintf(far, sizeof far, "%.4s_lo_mask.png", texture);
+    FileSet set;
+    fileset_init(&set);
+    int ok = fileset_add(&set, near, m->mask, m->mask_len) && fileset_add(&set, far, m->mask, m->mask_len);
+    if (!ok) exchange_fail(err, "out of memory");
+    ok = ok && fsio_write_tree(dir, &set, 1, err);
+    fileset_free(&set);
+    return ok && card_set(piece, "paints", m->paints, err);
 }
 
 static const char *const SOURCE_FILES[] = { "high.obj", "low.obj", "body.mtl", NFS3_MODEL_PICTURE };
@@ -274,7 +293,7 @@ static int import(int argc, char **argv, ExchangeError *err)
                          "--port-data", (char *)port, "--force" };
     const int new_argc = (int)(sizeof new_argv / sizeof new_argv[0]) - (force ? 0 : 1);
     const int ok = car_command(new_argc, new_argv, err) && import_model(piece, donor, data, &model, err) &&
-                   apply_physics(piece, stem, carp, carp_len, err);
+                   apply_paints(piece, stem, &model, err) && apply_physics(piece, stem, carp, carp_len, err);
     free(carp);
     nfs3_model_free(&model);
     return ok;

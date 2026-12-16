@@ -1,6 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /* See nfs3_model.h. */
 #include "formats/nfs3_model.h"
+#include "formats/car_paint.h"
 
 #include "formats/png.h"
 
@@ -97,7 +98,7 @@ static void wheel(Text *t, const Nfs3Car *car, const Nfs3Part *p, int w, double 
     const int left = w % 2 == 0;
     const float x = left ? lo[0] : hi[0];
     const float quad[4][3] = { { x, lo[1], lo[2] }, { x, hi[1], lo[2] }, { x, hi[1], hi[2] }, { x, lo[1], hi[2] } };
-    put(t, "o %s\nusemtl car\n", WHEEL_NAMES[w]);
+    put(t, "o %s\nusemtl " NFS3_MODEL_MATERIAL "\n", WHEEL_NAMES[w]);
     const int first = t->v;
     for (int i = 0; i < 4; i++) vertex(t, p, quad[i], ground);
     /* as listed it faces -x once z is negated: turned round for the right side */
@@ -109,7 +110,7 @@ static char *obj_of(const Nfs3Car *car, const Level *l, double ground)
 {
     Text t = { 0 };
     const Nfs3Part *b = l->body;
-    put(&t, "mtllib body.mtl\no body\nusemtl car\n");
+    put(&t, "mtllib body.mtl\no body\nusemtl " NFS3_MODEL_MATERIAL "\n");
     for (int i = 0; i < b->vertices; i++) vertex(&t, b, car->vertices[b->first_vertex + i], ground);
     int two_sided = 0;
     for (int i = 0; i < b->triangles; i++) {
@@ -117,7 +118,7 @@ static char *obj_of(const Nfs3Car *car, const Level *l, double ground)
         if (tri->flags & TWO_SIDED) two_sided = 1;
         else triangle(&t, tri, 0, 0);
     }
-    if (two_sided) put(&t, "o outside_two\nusemtl car\n");
+    if (two_sided) put(&t, "o outside_two\nusemtl " NFS3_MODEL_MATERIAL "\n");
     for (int i = 0; two_sided && i < b->triangles; i++) {
         const Nfs3Triangle *tri = &car->triangles[b->first_triangle + i];
         if (!(tri->flags & TWO_SIDED)) continue;
@@ -199,6 +200,46 @@ static void paint(uint8_t *rgba, size_t n, const double colour[3], uint8_t ramp[
     }
 }
 
+/* the car's primary colours as mod.ini's paints=, in the file's order, each colour once, named by its hue; "" for one */
+static void paints_of(const Nfs3Car *car, char *out, size_t cap)
+{
+    ModPaint paints[MOD_INI_PAINTS_MAX];
+    const char *words[MOD_INI_PAINTS_MAX];
+    int count = 0;
+    for (int i = 0; i < car->n_colours && i < NFS3_COLOURS && count < MOD_INI_PAINTS_MAX; i++) {
+        double rgb[3];
+        rgb_of(&car->primary[i], rgb);
+        ModPaint *p = &paints[count];
+        for (int k = 0; k < 3; k++) p->rgb[k] = (uint8_t)(rgb[k] + 0.5);
+        int k = 0;
+        while (k < count && memcmp(paints[k].rgb, p->rgb, 3) != 0) k++;
+        if (k < count) continue;
+        words[count] = car_paint_rgb_word(p->rgb);
+        int same = 1;
+        for (k = 0; k < count; k++) same += words[k] == words[count] || strcmp(words[k], words[count]) == 0;
+        if (same > 1) snprintf(p->name, sizeof p->name, "%s %d", words[count], same);
+        else snprintf(p->name, sizeof p->name, "%s", words[count]);
+        count++;
+    }
+    char why[160];
+    out[0] = '\0';
+    if (count > 1 && !mod_ini_paints_format(paints, count, out, cap, why, sizeof why)) out[0] = '\0';
+}
+
+/* the car mask of the picture: transparent where it is paint, white (left as it is) elsewhere; a PNG (png_free), NULL without memory */
+static uint8_t *mask_of(const uint8_t *rgba, int width, int height, size_t *len)
+{
+    const size_t n = (size_t)width * height;
+    uint8_t *mask = malloc(n * 4), *png = NULL;
+    if (mask == NULL) return NULL;
+    memset(mask, 255, n * 4);
+    for (size_t i = 0; i < n; i++)
+        if (rgba[4 * i + 3] >= CLEAR_UNDER && rgba[4 * i + 3] < PAINT_UNDER) memset(mask + 4 * i, 0, 4);
+    if (png_write_rgba(mask, (uint32_t)width, (uint32_t)height, &png, len) != PNG_OK) png = NULL;
+    free(mask);
+    return png;
+}
+
 int nfs3_model_make(const Nfs3Car *car, const uint8_t *tga, size_t tga_len, double wheelbase, Nfs3Model *out, ExchangeError *err)
 {
     memset(out, 0, sizeof *out);
@@ -217,12 +258,15 @@ int nfs3_model_make(const Nfs3Car *car, const uint8_t *tga, size_t tga_len, doub
     if (rgba == NULL) { nfs3_model_free(out); return 0; }
     double colour[3] = { 128, 128, 128 };
     if (car->n_colours > 0) rgb_of(&car->primary[0], colour);
+    paints_of(car, out->paints, sizeof out->paints);
+    const int masked = out->paints[0] != '\0';
+    if (masked) out->mask = mask_of(rgba, width, height, &out->mask_len);
     paint(rgba, (size_t)width * height, colour, out->ramp);
     const PngResult r = png_write_rgba(rgba, (uint32_t)width, (uint32_t)height, &out->png, &out->png_len);
     free(rgba);
     out->high = obj_of(car, &near, ground);
     out->low = obj_of(car, &far, ground);
-    if (r != PNG_OK || out->high == NULL || out->low == NULL) {
+    if (r != PNG_OK || out->high == NULL || out->low == NULL || (masked && out->mask == NULL)) {
         exchange_fail(err, "out of memory");
         nfs3_model_free(out);
         return 0;
@@ -234,5 +278,6 @@ void nfs3_model_free(Nfs3Model *model)
 {
     free(model->high), free(model->low);
     png_free(model->png);
+    png_free(model->mask);
     memset(model, 0, sizeof *model);
 }

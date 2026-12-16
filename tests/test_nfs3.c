@@ -107,7 +107,8 @@ static void make_full_fce(uint8_t *f)
     le32(f + 0x10, 0), le32(f + 0x14, FULL_NORMAL_AT - HEAD), le32(f + 0x18, FULL_TRIANGLE_AT - HEAD);
     lef(f + 0x28, 0.9f), lef(f + 0x2C, 0.6f), lef(f + 0x30, 2.0f);
     le32(f + 0xF8, FULL_PARTS);
-    le32(f + 0x7FC, 1), le32(f + 0x800, 0), le32(f + 0x804, 255), le32(f + 0x808, 255);
+    le32(f + 0x7FC, 2), le32(f + 0x800, 0), le32(f + 0x804, 255), le32(f + 0x808, 255);
+    le32(f + 0x810, 170), le32(f + 0x814, 255), le32(f + 0x818, 255);   /* red and blue */
     const float middle[3] = { 0, 0.7f, 0 };
     full_part(f, 0, "high body", middle, 0, box, 8, 0, sides, 12);
     for (int w = 0; w < 4; w++) {
