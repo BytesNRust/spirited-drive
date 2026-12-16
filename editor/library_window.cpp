@@ -241,6 +241,7 @@ static void library_view(App *a, SDL_Renderer *ren, float total)
         }
         ImGui::EndTable();
     }
+    if (g_library_pick >= 0 && g_library_pick < g_library_n && !library_shown(g_library[g_library_pick])) g_library_pick = -1;   // the filters hide the chosen row: its buttons go with it
     if (g_library_pick >= 0 && g_library_pick < g_library_n) {
         const LibraryRow &r = g_library[g_library_pick];
         if (ImGui::Button("Open")) library_open(a, r);
