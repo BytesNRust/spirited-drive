@@ -48,7 +48,7 @@ static void workspace_row(App *a)
 // The Library: the projects of the workspace as one table (library.h), scanned when the start screen comes up and when the workspace changes. A tweak row's Open goes to the same
 // Edit tweak opening as the list's (app_tweak_open_row on the original it is a tweak of).
 static LibraryRow g_library[LIBRARY_MAX];
-static int g_library_n = 0, g_library_pick = -1, g_library_filter = 0, g_library_seen = -1000;
+static int g_library_n = 0, g_library_pick = -1, g_library_filter = 0, g_library_origin = 0, g_library_seen = -1000;
 static char g_library_search[64], g_library_for[APP_PATH];
 static char g_library_why[200], g_library_copy[APP_PATH];   // why the chosen row was not duplicated; the copy to choose after the next scan
 
@@ -70,6 +70,7 @@ static bool library_shown(const LibraryRow &r)
 {
     if (g_library_filter == 1 && r.kind != LIBRARY_KIND_CAR) return false;
     if (g_library_filter == 2 && r.kind != LIBRARY_KIND_TRACK) return false;
+    if (g_library_origin != 0 && r.origin != g_library_origin - 1) return false;   // 0 is All origins, then LIBRARY_ORIGIN_* in order
     if (g_library_search[0] == '\0') return true;
     char hay[2 * LIBRARY_NAME], needle[sizeof g_library_search];
     snprintf(hay, sizeof hay, "%s %s", r.name, r.id);
@@ -155,6 +156,23 @@ static void origin_buttons(App *a)
     ui_probe("library_settings");
 }
 
+// the Origin filter's list: All origins, then the Library's own names of them
+static void origin_filter()
+{
+    ImGui::SetNextItemWidth(140.0f);
+    const bool open = ImGui::BeginCombo("##origin", g_library_origin == 0 ? "All origins" : library_origin_name(g_library_origin - 1));
+    ui_probe("library_origin");
+    if (!open) return;
+    static const char *const probe[] = { "all", "new", "retouch", "clone", "imported" };
+    for (int i = 0; i <= LIBRARY_ORIGIN_IMPORTED + 1; ++i) {
+        char id[40];
+        if (ImGui::Selectable(i == 0 ? "All origins" : library_origin_name(i - 1), g_library_origin == i)) g_library_origin = i;
+        snprintf(id, sizeof id, "library_origin_%s", probe[i]);
+        ui_probe(id);
+    }
+    ImGui::EndCombo();
+}
+
 static void library_view(App *a, SDL_Renderer *ren, float total)
 {
     if (ImGui::GetFrameCount() - g_library_seen > 1 || strcmp(g_library_for, a->workspace) != 0 || a->library_stale) library_refresh(a), a->library_stale = 0;   // the screen was away (a project was open) or the workspace changed
@@ -167,6 +185,8 @@ static void library_view(App *a, SDL_Renderer *ren, float total)
     ImGui::SetNextItemWidth(120.0f);
     ImGui::Combo("##filter", &g_library_filter, "All\0Cars\0Tracks\0");
     ui_probe("library_filter");
+    ImGui::SameLine();
+    origin_filter();
     ImGui::SameLine();
     ImGui::SetNextItemWidth(200.0f);
     ImGui::InputTextWithHint("##search", "search", g_library_search, sizeof g_library_search);
