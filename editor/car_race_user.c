@@ -1,0 +1,404 @@
+/* The scratch player folder of a run (car_race.h): the look's settings files, what is taken from the player's own folder, and the folder itself. */
+#include "car_race.h"
+#include "car_race_internal.h"
+#include "formats/car_paint.h"
+#include "studio/fsio.h"
+
+#include <errno.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <sys/stat.h>
+#include <unistd.h>
+
+#define CAR_PAINT_DIGITS 12   /* the game's CAR_PAINT_SLOTS (game/sys/port_extras.h): Studio links no game header */
+
+static const char *const WEATHER_NAMES[RACE_WEATHERS] = { "Clear", "Fog", "Rain", "Storm" };   /* as the Look shows them */
+
+const char RACE_LOOK_ON[] = "body_shine=4\ncar_colours=1\ncar_soft_shadow=1\ntexture_filter=1\nlight_effects=1\nlamp_flares=1\nperspective=1\nfog=1\nfog_sample=1\n"
+                           "sky_fill=1\nsky_fill_below=1\npolice_glow=1\ntraffic_halo=1\n";
+
+RaceLook car_race_look_default(void)
+{
+    const RaceLook look = { 1, 1, 1, 1, 2, 0, 0, 0, 0, 0, 0, 0 };
+    return look;
+}
+
+const char *car_race_weather_name(int weather)
+{
+    return weather >= 0 && weather < RACE_WEATHERS ? WEATHER_NAMES[weather] : NULL;
+}
+
+void car_race_look_off(const RaceLook *look, char *out, size_t cap)
+{
+    if (cap == 0) return;
+    out[0] = '\0';
+    const char *const names[4] = { "Reflections", "Car colours", "Soft shadow", "Texture filter" };
+    const int on[4] = { look->reflections, look->car_colours, look->soft_shadow, look->texture_filter };
+    size_t at = 0;
+    for (int i = 0; i < 4; ++i) {
+        if (on[i]) continue;
+        const int n = snprintf(out + at, cap - at, "%s%s", at > 0 ? ", " : "", names[i]);
+        if (n < 0 || (size_t)n >= cap - at) return;   /* cut: what fits is said */
+        at += (size_t)n;
+    }
+    int n = snprintf(out + at, cap - at, "%s%s", at > 0 ? " off" : "", look->scale == 1 ? (at > 0 ? ", 640x480" : "640x480") : "");
+    if (n < 0 || (size_t)n >= cap - at) return;   /* a cut text still ends within cap */
+    at += (size_t)n;
+    if (look->weather > 0 && car_race_weather_name(look->weather) != NULL) n = snprintf(out + at, cap - at, "%s%s", at > 0 ? ", " : "", car_race_weather_name(look->weather));
+    (void)n;
+}
+
+/* the look's lines of restomod.cfg: RACE_LOOK_ON with the four switches as `look` has them, then the render scale */
+static int look_lines(const RaceLook *look, char *out, size_t cap)
+{
+    const int n = snprintf(out, cap, "%s", RACE_LOOK_ON);
+    if (n < 0 || (size_t)n >= cap) return 0;
+    struct { const char *key; int on, value; } sw[4] = { { "body_shine=", look->reflections, 4 }, { "car_colours=", look->car_colours, 1 },
+                                                        { "car_soft_shadow=", look->soft_shadow, 1 }, { "texture_filter=", look->texture_filter, 1 } };
+    for (int i = 0; i < 4; ++i) {   /* the key's line is in RACE_LOOK_ON at its on value: written over with 0 when the switch is off (same length: one digit) */
+        char *line = strstr(out, sw[i].key);
+        if (line != NULL && !sw[i].on) line[strlen(sw[i].key)] = '0';
+    }
+    const size_t used = strlen(out);
+    const int m = snprintf(out + used, cap - used, "render_scale=%d\nfullscreen=0\n", look->scale == 1 ? 1 : 2);   /* every run the Studio starts is in a window, never full screen over the Studio (the profile's default is full screen) */
+    return m > 0 && (size_t)m < cap - used;
+}
+
+int car_race_paint_digit(const ExportCar *car, const uint8_t *rgb)
+{
+    if (car == NULL || rgb == NULL || car->model < 0 || car->model >= CAR_PAINT_DIGITS) return 0;
+    for (int k = 0; k < car_paint_count(car->model) && 2 + k <= 15; ++k) {
+        const CarPaint *p = car_paint(car->model, k);
+        if (p != NULL && memcmp(p->rgb, rgb, 3) == 0) return 2 + k;
+    }
+    return 0;
+}
+
+int car_race_user_files(const char *user, int night, const RaceLook *look, char *why, size_t why_cap)
+{
+    char path[EXPORT_PATH + 32], mode[1024], lines[640];
+    static const char PORT[] = "profile=restomod\nfullscreen=0\n";   /* a window, never full screen over the Studio: the key is free in every mode, so the game reads it from either file; both say it */
+    const RaceLook fallback = car_race_look_default();
+    if (!look_lines(look != NULL ? look : &fallback, lines, sizeof lines)) return refuse(why, why_cap, "the look's settings are too long");
+    const RaceLook *l = look != NULL ? look : &fallback;
+    if (l->format == 1 || l->format == 2) {
+        const size_t used = strlen(lines);
+        snprintf(lines + used, sizeof lines - used, "format=%s\n", l->format == 1 ? "16:9" : "21:9");
+    }
+    char paint[CAR_PAINT_DIGITS + 16] = "";   /* Preview's colour: the game honours car_paint only with extra_liveries on */
+    if (l->paint > 0) {
+        if (l->paint_model < 0 || l->paint_model >= CAR_PAINT_DIGITS || l->paint > 15) return refuse(why, why_cap, "the paint %d of car %d is not one the game has", l->paint, l->paint_model);
+        memset(paint, '0', (size_t)l->paint_model + 1);
+        paint[l->paint_model] = "0123456789abcdef"[l->paint];
+        snprintf(paint + l->paint_model + 1, sizeof paint - (size_t)l->paint_model - 1, "\n");
+    }
+    const int n = l->paint > 0 ? snprintf(mode, sizeof mode, "%sextra_liveries=1\ncar_paint=%slight_time=%s\n", lines, paint, night ? "night" : "day")
+                               : snprintf(mode, sizeof mode, "%sextra_liveries=0\nlight_time=%s\n", lines, night ? "night" : "day");
+    if (n < 0 || (size_t)n >= sizeof mode) return refuse(why, why_cap, "the look's settings are too long");
+    const char *const parts[2] = { PORT, mode };
+    const char *const names[2] = { "port.cfg", "restomod.cfg" };
+    for (int i = 0; i < 2; ++i) {
+        if (snprintf(path, sizeof path, "%s/%s", user, names[i]) >= (int)sizeof path) return refuse(why, why_cap, "the path is too long: %s", user);
+        FILE *f = fopen(path, "wb");
+        const size_t n = strlen(parts[i]);
+        const int ok = f != NULL && fwrite(parts[i], 1, n, f) == n;
+        if (f != NULL && fclose(f) != 0) return refuse(why, why_cap, "cannot write %s: %s", path, strerror(errno));
+        if (!ok) return refuse(why, why_cap, "cannot write %s: %s", path, strerror(errno));
+    }
+    return 1;
+}
+
+static char player_dir[EXPORT_PATH];
+static char *slurp(const char *path, size_t *size);
+
+void car_race_set_player(const char *dir)
+{
+    snprintf(player_dir, sizeof player_dir, "%s", dir != NULL ? dir : "");
+}
+
+int car_race_player_dir(const char *user, const char *pref, char *out, size_t cap)
+{
+    const char *pick = user != NULL && user[0] != '\0' ? user : pref != NULL ? pref : "";
+    size_t n = strlen(pick);
+    while (n > 1 && pick[n - 1] == '/') --n;
+    if (cap == 0) return 0;
+    if (n == 0 || n >= cap) return out[0] = '\0', 0;
+    memcpy(out, pick, n);
+    out[n] = '\0';
+    return 1;
+}
+
+static const char *const PLAYER_KEYS[] = { "format", "refresh_hz", "scale", "fov_adjust", "view_ultra", "perspective", "texture_filter", "fog", "f3_ultra", "render_scale", "render_bands",
+                                           "light_effects", "car_soft_shadow", "fog_sample", "sky_fill", "sky_fill_below", "body_shine", "shine_soft", "lamp_flares", "lamp_halos", NULL };
+
+/* the last line of `key=N` (a digit) in the player's port.cfg and restomod.cfg, `def` when there is none or no player folder */
+static int player_digit(const char *key, int def)
+{
+    static const char *const NAMES[] = { "port.cfg", "restomod.cfg" };
+    const size_t klen = strlen(key);
+    int value = def;
+    if (player_dir[0] == '\0') return def;
+    for (int i = 0; i < 2; ++i) {
+        char path[EXPORT_PATH + 32];
+        size_t size = 0;
+        if (snprintf(path, sizeof path, "%s/%s", player_dir, NAMES[i]) >= (int)sizeof path) continue;
+        char *text = slurp(path, &size);
+        if (text == NULL) continue;
+        for (const char *at = text; (at = strstr(at, key)) != NULL; at += klen)
+            if ((at == text || at[-1] == '\n') && at[klen] == '=' && at[klen + 1] >= '0' && at[klen + 1] <= '9') value = at[klen + 1] - '0';   /* the last line wins */
+        free(text);
+    }
+    return value;
+}
+
+int car_race_player_shine_soft(void)
+{
+    return player_digit("shine_soft", 1) == 1;   /* Restomod's default is on; a line in the player's files says otherwise */
+}
+
+int car_race_player_render_scale(void)
+{
+    const int scale = player_digit("render_scale", 2);   /* Restomod's default; the setting is 1..3 */
+    return scale < 1 ? 1 : scale > 3 ? 3 : scale;
+}
+
+static int player_key(const char *line, size_t len)
+{
+    const char *eq = memchr(line, '=', len);
+    if (eq == NULL) return 0;
+    for (const char *const *k = PLAYER_KEYS; *k != NULL; ++k)
+        if (strlen(*k) == (size_t)(eq - line) && memcmp(*k, line, (size_t)(eq - line)) == 0) return 1;
+    return 0;
+}
+
+static char *slurp(const char *path, size_t *size)
+{
+    FILE *f = fopen(path, "rb");
+    if (f == NULL) return NULL;
+    fseek(f, 0, SEEK_END);
+    const long n = ftell(f);
+    rewind(f);
+    char *text = n >= 0 && n < (1 << 20) ? malloc((size_t)n + 1) : NULL;
+    if (text != NULL && fread(text, 1, (size_t)n, f) != (size_t)n) free(text), text = NULL;
+    fclose(f);
+    if (text != NULL) text[n] = '\0', *size = (size_t)n;
+    return text;
+}
+
+/* `from`'s lines whose key is a player option (keep = 1) or all the others (keep = 0), appended to `out` */
+static size_t pick_lines(const char *from, size_t size, int keep, char *out, size_t at)
+{
+    for (size_t pos = 0; pos < size;) {
+        const char *line = from + pos;
+        const char *end = memchr(line, '\n', size - pos);
+        size_t len = end != NULL ? (size_t)(end - line) : size - pos;
+        pos += len + 1;
+        if (len > 0 && line[len - 1] == '\r') len--;
+        if (len == 0 || player_key(line, len) != keep) continue;
+        memcpy(out + at, line, len), at += len;
+        out[at++] = '\n';
+    }
+    return at;
+}
+
+int car_race_player_options(const char *user, char *why, size_t why_cap)
+{
+    static const char *const NAMES[] = { "port.cfg", "restomod.cfg" };
+    if (player_dir[0] == '\0') return 1;
+    for (int i = 0; i < 2; ++i) {
+        char path[EXPORT_PATH + 32];
+        size_t psize = 0, ssize = 0;
+        if (snprintf(path, sizeof path, "%s/%s", player_dir, NAMES[i]) >= (int)sizeof path) continue;
+        char *mine = slurp(path, &psize);
+        if (mine == NULL) continue;
+        if (snprintf(path, sizeof path, "%s/%s", user, NAMES[i]) >= (int)sizeof path) {
+            free(mine);
+            return refuse(why, why_cap, "the path is too long: %s", user);
+        }
+        char *scratch = slurp(path, &ssize);
+        char *out = malloc(psize + ssize + 2);
+        int ok = out != NULL;
+        if (ok) {
+            size_t at = scratch != NULL ? pick_lines(scratch, ssize, 0, out, 0) : 0;
+            at = pick_lines(mine, psize, 1, out, at);
+            FILE *f = fopen(path, "wb");
+            ok = f != NULL && fwrite(out, 1, at, f) == at;
+            if (f != NULL && fclose(f) != 0) ok = 0;
+        }
+        free(out), free(scratch), free(mine);
+        if (!ok) return refuse(why, why_cap, "cannot write %s: %s", path, strerror(errno));
+    }
+    return 1;
+}
+
+/* 1 when `text` (size bytes) has a line `key=...` for the key of `line` (len bytes, no newline) */
+static int text_has_key(const char *text, size_t size, const char *line, size_t len)
+{
+    const char *eq = memchr(line, '=', len);
+    if (eq == NULL) return 0;
+    const size_t key = (size_t)(eq - line);
+    for (size_t pos = 0; pos < size;) {
+        const char *at = text + pos, *end = memchr(at, '\n', size - pos);
+        const size_t n = end != NULL ? (size_t)(end - at) : size - pos;
+        pos += n + 1;
+        if (n > key && memcmp(at, line, key) == 0 && at[key] == '=') return 1;
+    }
+    return 0;
+}
+
+/* a copy of the player's `name` file into `user`, as it is (not there: nothing) */
+static int copy_player_file(const char *user, const char *name, char *why, size_t why_cap)
+{
+    char path[EXPORT_PATH + 32];
+    size_t size = 0;
+    if (player_dir[0] == '\0' || snprintf(path, sizeof path, "%s/%s", player_dir, name) >= (int)sizeof path) return 1;
+    char *text = slurp(path, &size);
+    if (text == NULL) return 1;
+    int ok = snprintf(path, sizeof path, "%s/%s", user, name) < (int)sizeof path;
+    FILE *f = ok ? fopen(path, "wb") : NULL;
+    ok = f != NULL && fwrite(text, 1, size, f) == size;
+    if (f != NULL && fclose(f) != 0) ok = 0;
+    free(text);
+    return ok ? 1 : refuse(why, why_cap, "cannot write %s/%s: %s", user, name, strerror(errno));
+}
+
+/* the player's `name` text merged into the scratch's file of the same name: the scratch's own lines first, then every key=value line of the player's whose key they do not set (not there: nothing) */
+static int merge_player_file(const char *user, const char *name, char *why, size_t why_cap)
+{
+    char path[EXPORT_PATH + 32];
+    size_t psize = 0, ssize = 0;
+    if (snprintf(path, sizeof path, "%s/%s", player_dir, name) >= (int)sizeof path) return 1;
+    char *mine = slurp(path, &psize);
+    if (mine == NULL) return 1;
+    if (snprintf(path, sizeof path, "%s/%s", user, name) >= (int)sizeof path) {
+        free(mine);
+        return refuse(why, why_cap, "the path is too long: %s", user);
+    }
+    char *scratch = slurp(path, &ssize);
+    char *out = malloc(psize + ssize + 2);
+    int ok = out != NULL;
+    if (ok) {
+        size_t at = 0;
+        if (scratch != NULL) memcpy(out, scratch, ssize), at = ssize;
+        if (at > 0 && out[at - 1] != '\n') out[at++] = '\n';
+        for (size_t pos = 0; pos < psize;) {
+            const char *line = mine + pos, *end = memchr(line, '\n', psize - pos);
+            size_t len = end != NULL ? (size_t)(end - line) : psize - pos;
+            pos += len + 1;
+            if (len > 0 && line[len - 1] == '\r') len--;
+            if (len == 0 || text_has_key(out, at, line, len) || memchr(line, '=', len) == NULL) continue;
+            memcpy(out + at, line, len), at += len;
+            out[at++] = '\n';
+        }
+        FILE *f = fopen(path, "wb");
+        ok = f != NULL && fwrite(out, 1, at, f) == at;
+        if (f != NULL && fclose(f) != 0) ok = 0;
+    }
+    free(out), free(scratch), free(mine);
+    return ok ? 1 : refuse(why, why_cap, "cannot write %s: %s", path, strerror(errno));
+}
+
+int car_race_player_whole(const char *user, char *why, size_t why_cap)
+{
+    static const char *const COPIED[] = { "config.dat", "controls.cfg" };   /* as they are: the exe's transmission and units, the pad's and keyboard's map */
+    static const char *const MERGED[] = { "port.cfg", "restomod.cfg" };      /* the scratch's keys win (profile, window, the look); the player's other keys come along */
+    if (player_dir[0] == '\0') {
+        fprintf(stderr, "drive: no player folder known, the drive runs with the game's defaults\n");
+        return 1;
+    }
+    for (size_t i = 0; i < sizeof COPIED / sizeof COPIED[0]; i++) {
+        char path[EXPORT_PATH + 32];
+        const int there = snprintf(path, sizeof path, "%s/%s", player_dir, COPIED[i]) < (int)sizeof path && access(path, R_OK) == 0;
+        if (!copy_player_file(user, COPIED[i], why, why_cap)) return 0;
+        fprintf(stderr, "drive: player folder %s: %s %s\n", player_dir, COPIED[i], there ? "copied" : "not there");
+    }
+    for (size_t i = 0; i < sizeof MERGED / sizeof MERGED[0]; i++) {
+        if (!merge_player_file(user, MERGED[i], why, why_cap)) return 0;
+        fprintf(stderr, "drive: player folder %s: %s merged\n", player_dir, MERGED[i]);
+    }
+    return 1;
+}
+
+/* the keys the Track light drive fixes, each at the value it is shown at; its render scale is the player's (car_race_player_render_scale), written in front of these */
+static const char MAX_LOOK[] = "format=16:9\nfullscreen=0\nlamp_halos=1\nshine_soft=1\nreflectors=1\nheadlight_beams=1\nsun_shadow=1\n"
+                               "body_shine=4\ncar_colours=1\ncar_soft_shadow=1\ntexture_filter=1\nlight_effects=1\nlamp_flares=1\nperspective=1\nfog=1\nfog_sample=1\n"
+                               "sky_fill=1\nsky_fill_below=1\npolice_glow=1\ntraffic_halo=1\n";
+
+/* 1 when the line `line` (len bytes, no newline) sets a key of `forced` (lines of key=value, each ending in a newline) */
+static int forced_key(const char *forced, const char *line, size_t len)
+{
+    const char *eq = memchr(line, '=', len);
+    if (eq == NULL) return 0;
+    const size_t key = (size_t)(eq - line);
+    for (const char *at = forced; *at != '\0'; at = strchr(at, '\n') + 1)
+        if (strncmp(at, line, key) == 0 && at[key] == '=') return 1;
+    return 0;
+}
+
+int car_race_force_max_look(const char *user, char *why, size_t why_cap)
+{
+    char lines[sizeof MAX_LOOK + 32];
+    snprintf(lines, sizeof lines, "render_scale=%d\n%s", car_race_player_render_scale(), MAX_LOOK);
+    return car_race_force_lines(user, lines, why, why_cap);
+}
+
+int car_race_force_light(const char *user, char *why, size_t why_cap)
+{
+    return car_race_force_lines(user, "lamp_halos=1\nshine_soft=1\nreflectors=1\nheadlight_beams=1\nsun_shadow=1\n", why, why_cap);
+}
+
+int car_race_force_lines(const char *user, const char *forced, char *why, size_t why_cap)
+{
+    static const char *const NAMES[] = { "port.cfg", "restomod.cfg" };
+    for (int i = 0; i < 2; ++i) {
+        char path[EXPORT_PATH + 32];
+        size_t size = 0;
+        if (snprintf(path, sizeof path, "%s/%s", user, NAMES[i]) >= (int)sizeof path) return refuse(why, why_cap, "the path is too long: %s", user);
+        char *text = slurp(path, &size);
+        char *out = malloc(size + strlen(forced) + 2);
+        if (out == NULL) {
+            free(text);
+            return refuse(why, why_cap, "cannot write %s: out of memory", path);
+        }
+        size_t at = 0;
+        for (size_t pos = 0; text != NULL && pos < size;) {
+            const char *line = text + pos;
+            const char *end = memchr(line, '\n', size - pos);
+            const size_t len = end != NULL ? (size_t)(end - line) : size - pos;
+            pos += len + 1;
+            if (len == 0 || forced_key(forced, line, len)) continue;
+            memcpy(out + at, line, len), at += len;
+            out[at++] = '\n';
+        }
+        if (i == 1) memcpy(out + at, forced, strlen(forced)), at += strlen(forced);
+        FILE *f = fopen(path, "wb");
+        const int ok = f != NULL && fwrite(out, 1, at, f) == at;
+        const int closed = f == NULL || fclose(f) == 0;
+        free(out), free(text);
+        if (!ok || !closed) return refuse(why, why_cap, "cannot write %s: %s", path, strerror(errno));
+    }
+    return 1;
+}
+
+int car_race_temp(char *temp, size_t temp_cap, char *user, size_t user_cap, char *why, size_t why_cap)
+{
+    char path[EXPORT_PATH];
+    const int n = snprintf(path, sizeof path, "%s/studio-race-XXXXXX", fsio_temp_dir());
+    if (n < 0 || (size_t)n >= sizeof path || mkdtemp(path) == NULL) return refuse(why, why_cap, "cannot make a scratch folder: %s", strerror(errno));
+    if (snprintf(temp, temp_cap, "%s", path) >= (int)temp_cap || snprintf(user, user_cap, "%s/user", path) >= (int)user_cap || mkdir(user, 0777) != 0) {
+        const int err = errno;
+        rmdir(path);
+        return refuse(why, why_cap, "cannot make a scratch folder: %s", strerror(err != 0 ? err : ENAMETOOLONG));
+    }
+    return 1;
+}
+
+int car_race_temp_remove(const char *temp)
+{
+    const char *slash = temp != NULL ? strrchr(temp, '/') : NULL;
+    if (slash == NULL || strncmp(slash + 1, "studio-race-", 12) != 0) return 0;   /* only what car_race_temp made */
+    struct stat st;
+    if (lstat(temp, &st) != 0 || !S_ISDIR(st.st_mode)) return lstat(temp, &st) != 0;
+    return fsio_remove_tree(temp);
+}
