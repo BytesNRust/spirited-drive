@@ -46,6 +46,8 @@ for disc in "$work/disc" "$work/disc.iso"; do
     ! cmp -s "$cfm" "$donor" || fail "the CFM is still the donor's"
     [ ! -e "$piece/nfs3_source" ] || fail "the converted model was left in the piece"
     grep -qx "abs=yes" "$piece/mod.ini" || fail "the card does not say the car has ABS"
+    grep -qx "paints=Red:ff0000,Blue:0000ff" "$piece/mod.ini" || fail "the card does not offer the disc's colours"
+    for mask in body_mask.png body_lo_mask.png; do [ -s "$piece/car_masks/NFULL/$mask" ] || fail "no $mask: the colours would paint nothing"; done
     "$studio" validate "$piece" > "$work/out" 2>&1 || fail "the piece does not validate"
     "$studio" unpack "$(find "$piece" -name NFULL.PBS | head -n 1)" "$piece.specs" > "$work/out" 2>&1 || fail "the piece's PBS does not unpack"
     # 1500 kg, the top gear of six + 3, 7000 rpm: the disc's physics over the donor's

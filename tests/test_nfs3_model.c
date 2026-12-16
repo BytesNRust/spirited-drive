@@ -2,8 +2,10 @@
 /* A made-up Need for Speed III car turned into what car import takes (formats/nfs3_model.h). */
 #include "formats/nfs3_model.h"
 #include "formats/obj_read.h"
+#include "formats/car_texture.h"
 #include "formats/png.h"
 
+#include <ctype.h>
 #include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -135,7 +137,30 @@ int main(void)
     }
     CHECK(m.ramp[0] >= 50 && m.ramp[1] == 0 && m.ramp[2] == 0);
     for (int i = 1; i < NFS3_RAMP; i++) CHECK(m.ramp[3 * i] <= m.ramp[3 * (i - 1)]);
+    CHECK(m.paints[0] == '\0' && m.mask == NULL);   /* one colour: nothing to choose */
     nfs3_model_free(&m);
+
+    /* more colours: the Color choices, each once, and the mask that says which texels they paint */
+    car.n_colours = 4;
+    car.primary[1] = (Nfs3Colour){ 170, 255, 255, 0 };   /* blue */
+    car.primary[2] = car.primary[0];                     /* red again */
+    car.primary[3] = (Nfs3Colour){ 170, 255, 200, 0 };   /* another blue */
+    CHECK(nfs3_model_make(&car, tga, len, 1.9, &m, &err));
+    CHECK(strcmp(m.paints, "Red:ff0000,Blue:0000ff,Blue 2:0000c8") == 0);
+    PngImage mask;
+    CHECK(m.mask != NULL && png_read(m.mask, m.mask_len, &mask) == PNG_OK && mask.width == 4 && mask.height == 4);
+    if (m.mask != NULL) {
+        const uint8_t *top = mask.pixels, *bottom = mask.pixels + 3 * 16;
+        CHECK(top[3] == 255 && top[0] == 255 && top[1] == 255 && top[2] == 255);   /* white: left as it is */
+        CHECK(bottom[3] == 0 && bottom[15] == 0);                                  /* transparent: paint */
+        png_free(mask.pixels);
+    }
+    nfs3_model_free(&m);
+    car.n_colours = 1;
+    /* the game reads a texture's mask only when the texture's name is letters and digits (car_mask.h) */
+    char texture[4];
+    car_texture_entry_name(NFS3_MODEL_MATERIAL, NULL, 0, texture);
+    for (int i = 0; i < 4; i++) CHECK(isalnum((unsigned char)texture[i]));
 
     /* some of the disc's cars name their parts otherwise: the near body is then the first part, the far one a "Med ..." */
     static const char *const ODD[PARTS] = { "hi body", "Med Falcon", "medium l front wheel", "medium r front wheel", "medium l rear wheel",
