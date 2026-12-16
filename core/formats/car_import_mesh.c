@@ -445,6 +445,7 @@ static int build(Build *b, const ShpiDescEntry *donor_bank, size_t donor_count)
     m->unknown_08 = b->donor->unknown_08, m->unknown_64 = b->donor->unknown_64;
     if (!classify(b) || !vertices(b) || !ci_bank_start(b->bank, b->level, donor_bank, donor_count, b->err)) return 0;
     if (b->level == 0 && !tyre_refs(b, donor_bank, donor_count)) return 0;
+    if (b->in->own_ramp != NULL && !ci_bank_own_palette(b->bank, b->in, b->obj, b->level == 0 ? b->in->high_pngs : b->in->low_pngs, b->err)) return 0;
     if (!material_refs(b) || !ci_grow((void **)&m->uvs, 4, sizeof *m->uvs, b->err) || !polygons(b) || !groups(b)) return 0;
     if (b->level != 0) { m->real_vertices = m->vertex_count; return 1; }
     return points(b) && lights(b) && parts(b);

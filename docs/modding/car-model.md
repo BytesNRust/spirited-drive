@@ -197,7 +197,15 @@ What an importer has to turn a model into, measured by `tests/test_car_import_la
 
 ## Cars of a Need for Speed III disc
 
-`tnfs-studio nfs3 list DISC` reads the cars of your own Need for Speed III disc (the folder that holds `GAMEDATA`, or its `.iso`) and says, one line a car, its mesh's size, its mass and its gears. It reads only: importing one is not there yet. Nothing of that disc belongs in a mod you share.
+`tnfs-studio nfs3 list DISC` reads the cars of your own Need for Speed III disc (the folder that holds `GAMEDATA`, or its `.iso`) and says, one line a car, its mesh's size, its mass and its gears. The disc is only read.
+
+`tnfs-studio nfs3 import DISC COD PIECE` makes a car mod of one of them (`COD` as `list` names it):
+
+- its mesh at the right scale (from the wheelbase of its `carp.txt`), its four wheels, its picture and its paint's shades, in the first colour the disc gives it;
+- double-sided surfaces such as rear wings are drawn after the body;
+- its handling, gearbox, sound and dashboard are the donor's (`--donor`, default the Viper).
+
+`--id`, `--name`, `--data`, `--port-data` and `--force` are as in `car new`. Lights keep the places `car import` gives them, and the far model is the disc's medium one. The piece is a car mod like any other: tweak it as you would a cloned car and share it as a zip (`tnfs-studio mod pack`).
 
 ## A car kit
 

@@ -1,0 +1,161 @@
+/* SPDX-License-Identifier: GPL-3.0-or-later */
+/* A made-up Need for Speed III car turned into what car import takes (formats/nfs3_model.h). */
+#include "formats/nfs3_model.h"
+#include "formats/obj_read.h"
+#include "formats/png.h"
+
+#include <math.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+static int checks, failures;
+#define CHECK(c) do { checks++; if (!(c)) { failures++; printf("FAIL %s:%d: %s\n", __FILE__, __LINE__, #c); } } while (0)
+
+/* a body of two triangles (one of them double-sided), a medium body of one, four wheels of a square each; wheelbase 2 m in the mesh */
+enum { PARTS = 6, VERTS = 3 + 3 + 4 * 4, TRIS = 2 + 1 + 4 * 2 };
+static float vertices[VERTS][3];
+static Nfs3Triangle triangles[TRIS];
+static Nfs3Car car;
+static int nv, nt;
+
+static void part(const char *name, float x, float y, float z, const float (*v)[3], int n_v, int n_t, uint32_t second_flags)
+{
+    Nfs3Part *p = &car.parts[car.n_parts++];
+    snprintf(p->name, sizeof p->name, "%s", name);
+    p->centre[0] = x, p->centre[1] = y, p->centre[2] = z;
+    p->first_vertex = nv, p->vertices = n_v, p->first_triangle = nt, p->triangles = n_t;
+    memcpy(vertices[nv], v, (size_t)n_v * sizeof *v);
+    for (int k = 0; k < n_t; k++) {
+        Nfs3Triangle *t = &triangles[nt + k];
+        t->v[0] = 0, t->v[1] = k + 1, t->v[2] = k + 2 < n_v ? k + 2 : 0;
+        t->u[0] = 0.25f, t->u[1] = 0.5f, t->u[2] = 0.75f;
+        t->t[0] = 0.1f, t->t[1] = 0.2f, t->t[2] = 0.3f;
+        t->flags = k == 1 ? second_flags : 0;
+    }
+    nv += n_v, nt += n_t;
+}
+
+static void make_car(void)
+{
+    static const float body[3][3] = { { -1, 0, 0 }, { 1, 0, 0 }, { 0, 0.5f, 1 } };
+    static const float square[4][3] = { { 0, -0.3f, -0.3f }, { 0, 0.3f, -0.3f }, { 0, 0.3f, 0.3f }, { 0, -0.3f, 0.3f } };
+    memset(&car, 0, sizeof car);
+    nv = nt = 0;
+    car.vertices = vertices, car.triangles = triangles;
+    part("high body", 0, 0.5f, 0, body, 3, 2, 5);
+    part("medium body", 0, 0.5f, 0, body, 3, 1, 0);
+    part("left front wheel", -0.9f, 0.3f, 1, square, 4, 2, 0);
+    part("right front wheel", 0.9f, 0.3f, 1, square, 4, 2, 0);
+    part("left rear wheel", -0.9f, 0.3f, -1, square, 4, 2, 0);
+    part("right rear wheel", 0.9f, 0.3f, -1, square, 4, 2, 0);
+    car.n_vertices = nv, car.n_triangles = nt;
+    car.n_colours = 1;
+    car.primary[0] = (Nfs3Colour){ 0, 255, 255, 0 };   /* pure red */
+}
+
+/* 4 x 4, 32 bits, bottom-up: the bottom row is paint (alpha 117), the next clear, the rest a fixed blue */
+static size_t make_tga(uint8_t *tga)
+{
+    memset(tga, 0, 18 + 64);
+    tga[2] = 2, tga[12] = 4, tga[14] = 4, tga[16] = 32, tga[17] = 8;
+    for (int y = 0; y < 4; y++)
+        for (int x = 0; x < 4; x++) {
+            uint8_t *p = tga + 18 + (y * 4 + x) * 4;
+            if (y == 0) p[0] = p[1] = p[2] = (uint8_t)(100 + 40 * x), p[3] = 117;
+            else if (y == 1) p[3] = 0;
+            else p[0] = 200, p[3] = 255;
+        }
+    return 18 + 64;
+}
+
+static int object_named(const ObjModel *m, const char *name)
+{
+    for (uint32_t i = 0; i < m->object_count; i++)
+        if (strcmp(m->objects[i].name, name) == 0) return (int)i;
+    return -1;
+}
+
+static int faces_of(const ObjModel *m, int object)
+{
+    int n = 0;
+    for (uint32_t i = 0; i < m->face_count; i++) n += (int)m->faces[i].object == object;
+    return n;
+}
+
+int main(void)
+{
+    make_car();
+    uint8_t tga[18 + 64];
+    const size_t len = make_tga(tga);
+    Nfs3Model m;
+    ExchangeError err = { { 0 } };
+    CHECK(nfs3_model_make(&car, tga, len, 1.9, &m, &err));
+    if (!m.high) { printf("%s\n%d checks, %d failures\n", err.message, checks, failures); return 1; }
+    CHECK(fabs(m.scale - 130.0 * 1.9 / 2.0) < 0.01);
+
+    ObjModel high, low;
+    CHECK(obj_read((const uint8_t *)m.high, strlen(m.high), (const uint8_t *)NFS3_MODEL_MTL, strlen(NFS3_MODEL_MTL), &high, &err));
+    CHECK(obj_read((const uint8_t *)m.low, strlen(m.low), (const uint8_t *)NFS3_MODEL_MTL, strlen(NFS3_MODEL_MTL), &low, &err));
+    static const char *const WHEELS[4] = { "wheel_fl", "wheel_fr", "wheel_rl", "wheel_rr" };
+    for (int w = 0; w < 4; w++) {
+        const int o = object_named(&high, WHEELS[w]);
+        CHECK(o >= 0 && faces_of(&high, o) == 1 && object_named(&low, WHEELS[w]) >= 0);
+        if (o < 0) continue;
+        const ObjObject *ob = &high.objects[o];
+        const ObjVec3 *a = &high.vertices[ob->first_vertex];
+        const double x = w % 2 == 0 ? -0.9 : 0.9, z = w < 2 ? -1 : 1;   /* l is -x; the front is -z */
+        double lowest = 1e9;
+        for (uint32_t i = 0; i < ob->vertex_count; i++) {
+            CHECK(fabs(a[i].x - x) < 1e-5 && fabs(a[i].z - z) < 0.31);
+            lowest = a[i].y < lowest ? a[i].y : lowest;
+        }
+        CHECK(fabs(lowest) < 1e-5);   /* the wheels stand on y 0 */
+        const ObjFace *f = &high.faces[0];
+        for (uint32_t i = 0; i < high.face_count; i++) if ((int)high.faces[i].object == o) f = &high.faces[i];
+        ObjVec3 p[3];
+        for (int k = 0; k < 3; k++) p[k] = high.vertices[high.corner_vertex[f->first + (uint32_t)k]];
+        const double nx = (p[1].y - p[0].y) * (p[2].z - p[0].z) - (p[1].z - p[0].z) * (p[2].y - p[0].y);
+        CHECK(nx * x > 0);   /* counter-clockwise seen from outside */
+    }
+    const int body = object_named(&high, "body"), two = object_named(&high, "outside_two");
+    CHECK(body >= 0 && faces_of(&high, body) == 1);
+    CHECK(two >= 0 && faces_of(&high, two) == 2);   /* the double-sided one, both ways */
+    CHECK(object_named(&low, "outside_two") < 0);
+    obj_free(&high), obj_free(&low);
+
+    PngImage image;
+    CHECK(png_read(m.png, m.png_len, &image) == PNG_OK && image.width == 4 && image.height == 4 && !image.indexed);
+    if (image.pixels) {
+        const uint8_t *top = image.pixels, *third = image.pixels + 2 * 16, *bottom = image.pixels + 3 * 16;
+        CHECK(top[0] == 0 && top[2] == 200 && top[3] == 255);                    /* the fixed blue, the TGA's top */
+        CHECK(third[3] == 0);                                                     /* clear stays clear */
+        CHECK(bottom[12] > bottom[0] && bottom[12] > 200 && bottom[13] == 0 && bottom[14] == 0 && bottom[15] == 255);   /* paint tinted red, its shading kept */
+        png_free(image.pixels);
+    }
+    CHECK(m.ramp[0] >= 50 && m.ramp[1] == 0 && m.ramp[2] == 0);
+    for (int i = 1; i < NFS3_RAMP; i++) CHECK(m.ramp[3 * i] <= m.ramp[3 * (i - 1)]);
+    nfs3_model_free(&m);
+
+    /* some of the disc's cars name their parts otherwise: the near body is then the first part, the far one a "Med ..." */
+    static const char *const ODD[PARTS] = { "hi body", "Med Falcon", "medium l front wheel", "medium r front wheel", "medium l rear wheel",
+                                            "medium r rear wheel" };
+    for (int i = 0; i < PARTS; i++) snprintf(car.parts[i].name, sizeof car.parts[i].name, "%s", ODD[i]);
+    CHECK(nfs3_model_make(&car, tga, len, 1.9, &m, &err));
+    if (m.high != NULL) {
+        CHECK(obj_read((const uint8_t *)m.high, strlen(m.high), (const uint8_t *)NFS3_MODEL_MTL, strlen(NFS3_MODEL_MTL), &high, &err));
+        CHECK(obj_read((const uint8_t *)m.low, strlen(m.low), (const uint8_t *)NFS3_MODEL_MTL, strlen(NFS3_MODEL_MTL), &low, &err));
+        CHECK(object_named(&high, "outside_two") >= 0 && object_named(&low, "outside_two") < 0);   /* near from part 0, far from "Med" */
+        CHECK(object_named(&high, "wheel_fl") >= 0);
+        obj_free(&high), obj_free(&low);
+    }
+    nfs3_model_free(&m);
+    make_car();
+
+    car.n_parts = PARTS - 1;   /* a wheel missing */
+    CHECK(!nfs3_model_make(&car, tga, len, 0, &m, &err) && m.high == NULL && strstr(err.message, "wheel"));
+    car.n_parts = PARTS;
+    CHECK(!nfs3_model_make(&car, tga, 40, 0, &m, &err) && m.png == NULL);
+    printf("%d checks, %d failures\n", checks, failures);
+    return failures != 0;
+}

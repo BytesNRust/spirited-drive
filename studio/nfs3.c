@@ -2,18 +2,28 @@
 #include "studio/nfs3.h"
 
 #include "formats/nfs3.h"
+#include "formats/nfs3_model.h"
 #include "formats/psx_bigf.h"
 #include "iso/iso9660.h"
+#include "studio/car_import.h"
+#include "studio/car_new.h"
 #include "studio/fsio.h"
 
+#include <ctype.h>
 #include <dirent.h>
+#include <limits.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <strings.h>
 
 #define CARS_DIR "GAMEDATA/CARMODEL"
 
-enum { CARS = 128, CODE = 64, VIV_MOST = 16 << 20 /* the disc's largest is under 1 MB */, TAG_MASS = 2, TAG_GEARS = 3 };
+enum { CARS = 128, CODE = 64, VIV_MOST = 16 << 20 /* the disc's largest is under 1 MB */, TAG_MASS = 2, TAG_GEARS = 3, TAG_WHEELBASE = 24 };
+
+#define USAGE                                                                                                  \
+    "usage: tnfs-studio nfs3 list DISC | tnfs-studio nfs3 import DISC COD PIECE [--donor CAR] [--id ID] [--name NAME] " \
+    "[--data DIR] [--port-data DIR] [--force]"
 
 typedef struct {
     IsoImage *iso;      /* NULL: a folder */
@@ -103,16 +113,127 @@ static void list_car(const Disc *disc, const char *code, int *read)
     free(viv);
 }
 
-int nfs3_command(int argc, char **argv, ExchangeError *err)
+static int list(const char *path, ExchangeError *err)
 {
-    if (argc != 3 || strcmp(argv[1], "list") != 0) { exchange_fail(err, "usage: tnfs-studio nfs3 list DISC"); return 0; }
     static char codes[CARS][CODE];
     Disc disc = { 0 };
-    const int n = car_codes(&disc, argv[2], codes, err);
+    const int n = car_codes(&disc, path, codes, err);
     int read = 0;
     for (int i = 0; i < n; i++)
         if (has_viv(&disc, codes[i])) list_car(&disc, codes[i], &read);
-    if (read == 0 && n != -2) exchange_fail(err, "%s: no car under " CARS_DIR " (give the disc's folder or its .iso)", argv[2]);
+    if (read == 0 && n != -2) exchange_fail(err, "%s: no car under " CARS_DIR " (give the disc's folder or its .iso)", path);
     if (disc.iso != NULL) iso_close(disc.iso);
     return read > 0;
+}
+
+/* the disc's car `code` as what car import takes */
+static int read_model(const char *path, const char *code, Nfs3Model *model, ExchangeError *err)
+{
+    static char codes[CARS][CODE];
+    Disc disc = { 0 };
+    const int n = car_codes(&disc, path, codes, err);
+    int found = -1;
+    for (int i = 0; i < n && found < 0; i++)
+        if (strcasecmp(codes[i], code) == 0 && has_viv(&disc, codes[i])) found = i;
+    size_t size = 0, fce_size = 0, tga_size = 0, carp_size = 0;
+    uint8_t *viv = found >= 0 ? read_viv(&disc, codes[found], &size, err) : NULL;
+    if (found < 0 && n != -2) exchange_fail(err, "%s has no car '%s' (tnfs-studio nfs3 list DISC names them)", path, code);
+    if (disc.iso != NULL) iso_close(disc.iso);
+    if (viv == NULL) return 0;
+
+    const uint8_t *fce = NULL, *tga = NULL, *carp = NULL;
+    Nfs3Car car;
+    memset(&car, 0, sizeof car);
+    int ok = psx_bigf_member(viv, size, "car.fce", &fce, &fce_size) && psx_bigf_member(viv, size, "car00.tga", &tga, &tga_size);
+    if (!ok) exchange_fail(err, "%s: CAR.VIV has no car.fce or no car00.tga", code);
+    double wheelbase = 0;
+    if (ok && psx_bigf_member(viv, size, "carp.txt", &carp, &carp_size)) nfs3_carp_values(carp, carp_size, TAG_WHEELBASE, &wheelbase, 1);
+    ok = ok && nfs3_fce_read(fce, fce_size, &car, err) && nfs3_model_make(&car, tga, tga_size, wheelbase, model, err);
+    nfs3_car_free(&car);
+    free(viv);
+    return ok;
+}
+
+static const char *const SOURCE_FILES[] = { "high.obj", "low.obj", "body.mtl", NFS3_MODEL_PICTURE };
+enum { SOURCE_COUNT = 4 };
+
+/* the converted model in PIECE/nfs3_source, put into the piece by car import and removed */
+static int import_model(const char *piece, const char *donor, const char *data, const Nfs3Model *m, ExchangeError *err)
+{
+    char dir[PATH_MAX], high[PATH_MAX], low[PATH_MAX], scale[32];
+    snprintf(dir, sizeof dir, "%s/nfs3_source", piece);
+    snprintf(high, sizeof high, "%s/%s", dir, SOURCE_FILES[0]);
+    snprintf(low, sizeof low, "%s/%s", dir, SOURCE_FILES[1]);
+    snprintf(scale, sizeof scale, "%.4f", m->scale);
+
+    const void *const bytes[SOURCE_COUNT] = { m->high, m->low, NFS3_MODEL_MTL, m->png };
+    const size_t sizes[SOURCE_COUNT] = { strlen(m->high), strlen(m->low), strlen(NFS3_MODEL_MTL), m->png_len };
+    FileSet set;
+    fileset_init(&set);
+    int ok = 1;
+    for (int i = 0; ok && i < SOURCE_COUNT; i++) ok = fileset_add(&set, SOURCE_FILES[i], bytes[i], sizes[i]);
+    if (!ok) exchange_fail(err, "out of memory");
+    ok = ok && fsio_write_tree(dir, &set, 1, err);
+    fileset_free(&set);
+
+    char *argv[] = { "car", "import", (char *)piece, "--obj", high, "--low", low, "--scale", scale, "--donor", (char *)donor,
+                     "--data", (char *)data, "--force" };
+    ok = ok && car_import_run((int)(sizeof argv / sizeof argv[0]), argv, m->ramp, err);
+
+    for (int i = 0; i < SOURCE_COUNT; i++) {
+        char path[PATH_MAX];
+        snprintf(path, sizeof path, "%s/%s", dir, SOURCE_FILES[i]);
+        if (fsio_exists(path)) fsio_remove(path);
+    }
+    fsio_prune_empty(dir, piece);
+    return ok;
+}
+
+static int import(int argc, char **argv, ExchangeError *err)
+{
+    const char *disc = NULL, *code = NULL, *piece = NULL, *donor = "viper", *id = NULL, *name = NULL, *data = "original", *port = "data";
+    int force = 0;
+    for (int i = 2; i < argc; ++i) {
+        const int has_value = i + 1 < argc;
+        if (strcmp(argv[i], "--donor") == 0 && has_value) donor = argv[++i];
+        else if (strcmp(argv[i], "--id") == 0 && has_value) id = argv[++i];
+        else if (strcmp(argv[i], "--name") == 0 && has_value) name = argv[++i];
+        else if (strcmp(argv[i], "--data") == 0 && has_value) data = argv[++i];
+        else if (strcmp(argv[i], "--port-data") == 0 && has_value) port = argv[++i];
+        else if (strcmp(argv[i], "--force") == 0) force = 1;
+        else if (argv[i][0] != '-' && disc == NULL) disc = argv[i];
+        else if (argv[i][0] != '-' && code == NULL) code = argv[i];
+        else if (argv[i][0] != '-' && piece == NULL) piece = argv[i];
+        else { exchange_fail(err, "unexpected argument '%s'; %s", argv[i], USAGE); return 0; }
+    }
+    if (piece == NULL) { exchange_fail(err, USAGE); return 0; }
+
+    char stem[CODE + 1] = "N", own_id[CODE + 8] = "nfs3-", own_name[CODE];
+    size_t n = strlen(code);
+    if (n == 0 || n >= CODE) { exchange_fail(err, "'%s' is not a car's code", code); return 0; }
+    for (size_t i = 0; i < n; i++) {
+        stem[i + 1] = (char)toupper((unsigned char)code[i]);
+        own_id[5 + i] = (char)tolower((unsigned char)code[i]);
+        own_name[i] = (char)toupper((unsigned char)code[i]);
+    }
+    stem[n + 1] = own_id[n + 5] = own_name[n] = '\0';
+
+    Nfs3Model model;
+    memset(&model, 0, sizeof model);
+    if (!read_model(disc, code, &model, err)) return 0;
+    char *new_argv[] = { "car", "new", "--template", (char *)donor, "--id", id != NULL ? (char *)id : own_id, "--stem", stem,
+                         "--name", name != NULL ? (char *)name : own_name, "--out", (char *)piece, "--data", (char *)data,
+                         "--port-data", (char *)port, "--force" };
+    const int new_argc = (int)(sizeof new_argv / sizeof new_argv[0]) - (force ? 0 : 1);
+    const int ok = car_command(new_argc, new_argv, err) && import_model(piece, donor, data, &model, err);
+    nfs3_model_free(&model);
+    return ok;
+}
+
+int nfs3_command(int argc, char **argv, ExchangeError *err)
+{
+    if (argc == 3 && strcmp(argv[1], "list") == 0) return list(argv[2], err);
+    if (argc >= 2 && strcmp(argv[1], "import") == 0) return import(argc, argv, err);
+    exchange_fail(err, USAGE);
+    return 0;
 }

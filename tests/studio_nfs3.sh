@@ -1,9 +1,12 @@
 #!/bin/sh
 # SPDX-License-Identifier: GPL-3.0-or-later
-# tnfs-studio nfs3 list on a made-up disc (test_nfs3 writes it; nothing comes from a real one): as a folder and as an .iso.
-# usage: studio_nfs3.sh <tnfs-studio> <test_nfs3>
+# tnfs-studio nfs3 list and import on a made-up disc (test_nfs3 writes it; nothing comes from a real one): as a folder and as an .iso.
+# The import takes its donor from the game's CD: without one it is left out.
+# usage: studio_nfs3.sh <tnfs-studio> <test_nfs3> <original> <data>
 set -eu
 studio=$1
+original=$3
+port=$4
 work=$(mktemp -d "${TMPDIR:-/tmp}/tnfs_nfs3.XXXXXX")
 trap 'rm -rf "${work:?}"' EXIT
 
@@ -25,4 +28,27 @@ grep -q 'GAMEDATA/CARMODEL' "$work/out" || fail "it does not say what is missing
 if "$studio" nfs3 list "$work/nowhere" > "$work/out" 2>&1; then fail "a path that is not there passed"; fi
 "$studio" nfs3 --help > "$work/out" 2>&1 || fail "no help"
 grep -q '^usage: tnfs-studio nfs3 list DISC' "$work/out" || fail "the help does not show the form"
+grep -q 'tnfs-studio nfs3 import DISC COD PIECE' "$work/out" || fail "the help does not show import"
+
+if "$studio" nfs3 import "$work/disc" NONE "$work/p-none" > "$work/out" 2>&1; then fail "a car that is not there was imported"; fi
+if "$studio" nfs3 import "$work/disc" BAD "$work/p-bad" > "$work/out" 2>&1; then fail "a broken car was imported"; fi
+if "$studio" nfs3 import "$work/disc" TEST "$work/p-test" > "$work/out" 2>&1; then fail "a car with no wheels was imported"; fi
+[ ! -e "$work/p-none" ] && [ ! -e "$work/p-bad" ] && [ ! -e "$work/p-test" ] || fail "a refused import left a piece"
+
+donor=$(find "$original/" -iname DVIPER.CFM 2>/dev/null | head -n 1)
+if [ -z "$donor" ]; then echo "ok (no CD: import left out)"; exit 0; fi
+for disc in "$work/disc" "$work/disc.iso"; do
+    piece="$work/piece-$(basename "$disc")"
+    "$studio" nfs3 import "$disc" FULL "$piece" --data "$original" --port-data "$port" > "$work/out" 2>&1 || fail "import of $disc failed"
+    for line in id=nfs3-full name=FULL stem=NFULL sound_from=viper; do grep -qx "$line" "$piece/mod.ini" || fail "mod.ini has no $line"; done
+    cfm=$(find "$piece" -name NFULL.CFM | head -n 1)
+    [ -n "$cfm" ] || fail "no CFM"
+    ! cmp -s "$cfm" "$donor" || fail "the CFM is still the donor's"
+    [ ! -e "$piece/nfs3_source" ] || fail "the converted model was left in the piece"
+    "$studio" validate "$piece" > "$work/out" 2>&1 || fail "the piece does not validate"
+done
+cmp -s "$(find "$work/piece-disc" -name NFULL.CFM)" "$(find "$work/piece-disc.iso" -name NFULL.CFM)" || fail "folder and .iso differ"
+if "$studio" nfs3 import "$work/disc" FULL "$work/piece-disc" --data "$original" --port-data "$port" > "$work/out" 2>&1; then fail "a piece was overwritten without --force"; fi
+"$studio" nfs3 import "$work/disc" FULL "$work/piece-disc" --data "$original" --port-data "$port" --force --name "Full car" > "$work/out" 2>&1 || fail "--force failed"
+grep -qx "name=Full car" "$work/piece-disc/mod.ini" || fail "--name is not the card's"
 echo "ok"

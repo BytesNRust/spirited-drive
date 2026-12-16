@@ -160,7 +160,16 @@ static const char *const HELP_MOD =
 
 static const char *const HELP_NFS3 =
     "usage: tnfs-studio nfs3 list DISC\n"
-    "DISC             your own Need for Speed III disc: the folder that holds GAMEDATA, or its .iso. Read only; one line a car\n";
+    "       tnfs-studio nfs3 import DISC COD PIECE [--donor CAR] [--id ID] [--name NAME] [--data DIR] [--port-data DIR] [--force]\n"
+    "DISC             your own Need for Speed III disc: the folder that holds GAMEDATA, or its .iso. Read only; list prints one line a car\n"
+    "COD              the car's folder under GAMEDATA/CARMODEL, as list names it\n"
+    "PIECE            the car piece to make: that car's shape and paint, with everything else the donor's\n"
+    "--donor CAR      the car of your CD it drives and sounds like (default viper)\n"
+    "--id ID          the mod's id (default nfs3-COD)\n"
+    "--name NAME      the car's name (default COD)\n"
+    "--data DIR       the game's data (default original)\n"
+    "--port-data DIR  the port's data, for the masks (default data)\n"
+    "--force          overwrite an existing piece\n";
 
 static const struct {
     const char *key, *text;
@@ -174,7 +183,7 @@ static const struct {
     { "car resize", HELP_CAR_RESIZE }, { "car texture", HELP_CAR_TEXTURE }, { "mod", HELP_MOD },
     { "mod pack", HELP_MOD },
     { "fam", HELP_FAM },            { "fam build", HELP_FAM },
-    { "nfs3", HELP_NFS3 },          { "nfs3 list", HELP_NFS3 },
+    { "nfs3", HELP_NFS3 },          { "nfs3 list", HELP_NFS3 },   { "nfs3 import", HELP_NFS3 },
 };
 
 static int asks_for_help(int argc, char **argv)
