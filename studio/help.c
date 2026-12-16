@@ -138,12 +138,18 @@ static const char *const HELP_CAR_TEXTURE =
     "--low             add to the low detail bank\n"
     "--label LABEL     the text the name is shown as (the name when not given)\n";
 
+static const char *const HELP_CAR_WHEEL =
+    "usage: tnfs-studio car wheel PIECE_DIR [FILE.png] [--size PERCENT]\n"
+    "FILE.png          a wheel filling the picture: the four tyre frames are made from it\n"
+    "--size PERCENT    the wheels 50 to 150 % of their present size, still on the ground\n";
+
 static const char *const HELP_CAR =
     "usage: tnfs-studio car new --template CAR --id ID --stem STEM --out DIR [--name NAME] [--author TEXT] [--description TEXT] [--data DIR] [--port-data DIR] [--force]\n"
     "       tnfs-studio car card PIECE_DIR --generic | --tnfs BIN ... (car card --help)\n"
     "       tnfs-studio car import PIECE_DIR --obj FILE.obj ... (car import --help)\n"
     "       tnfs-studio car resize PIECE_DIR NAME WxH ... (car resize --help)\n"
     "       tnfs-studio car texture add PIECE_DIR NAME FILE.png ... (car texture --help)\n"
+    "       tnfs-studio car wheel PIECE_DIR [FILE.png] [--size PERCENT] (car wheel --help)\n"
     "       tnfs-studio car kit PIECE_DIR KIT_DIR     a car piece laid out as a kit: flat sources (README.txt inside says which)\n"
     "       tnfs-studio car build KIT_DIR             the kit's build/piece/ and build/<id>.zip from its sources alone\n"
     "       tnfs-studio car check KIT_DIR             what is wrong with the kit before a build: the model, its wheels, its masks\n"
@@ -185,7 +191,7 @@ static const struct {
     { "track", HELP_TRACK_NEW },    { "track new", HELP_TRACK_NEW },  { "track kit", HELP_TRACK_KIT },  { "track build", HELP_TRACK_KIT },
      { "car", HELP_CAR },
     { "car new", HELP_CAR_NEW },    { "car card", HELP_CAR_CARD },    { "car import", HELP_CAR_IMPORT },
-    { "car resize", HELP_CAR_RESIZE }, { "car texture", HELP_CAR_TEXTURE }, { "mod", HELP_MOD },
+    { "car resize", HELP_CAR_RESIZE }, { "car texture", HELP_CAR_TEXTURE }, { "car wheel", HELP_CAR_WHEEL }, { "mod", HELP_MOD },
     { "mod pack", HELP_MOD },
     { "fam", HELP_FAM },            { "fam build", HELP_FAM },
     { "nfs3", HELP_NFS3 },          { "nfs3 list", HELP_NFS3 },   { "nfs3 import", HELP_NFS3 },

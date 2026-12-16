@@ -31,4 +31,8 @@ typedef struct {
 } CarTextureChange;
 int car_model_texture(const char *kit, const CarTextureChange *c, char *why, size_t why_cap);
 
+/* The four tyre frames made from one picture of a wheel (NULL or "": the pictures stay) and the wheels `percent` of their present size
+ * (0 or 100: as they are; car wheel). Undo is car_model_import_undo. */
+int car_model_wheels(const char *kit, const char *picture, int percent, char *why, size_t why_cap);
+
 #endif

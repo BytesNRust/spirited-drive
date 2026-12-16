@@ -5,6 +5,7 @@
 #include "studio/car_masks.h"
 #include "studio/car_resize.h"
 #include "studio/car_texture.h"
+#include "studio/car_wheel.h"
 #include "studio/car_view.h"
 
 #include "formats/car_piece.h"
@@ -187,6 +188,7 @@ int car_command(int argc, char **argv, ExchangeError *err)
     if (argc >= 2 && strcmp(argv[1], "import") == 0) return car_import_command(argc, argv, err);
     if (argc >= 2 && strcmp(argv[1], "resize") == 0) return car_resize_command(argc, argv, err);
     if (argc >= 2 && strcmp(argv[1], "texture") == 0) return car_texture_command(argc, argv, err);
+    if (argc >= 2 && strcmp(argv[1], "wheel") == 0) return car_wheel_command(argc, argv, err);
     if (argc >= 2 && strcmp(argv[1], "view") == 0) return car_view_command(argc, argv, err);
     if (argc >= 2 && strcmp(argv[1], "kit") == 0) return car_kit_command(argc, argv, err);
     if (argc >= 2 && strcmp(argv[1], "build") == 0) return car_build_command(argc, argv, err);

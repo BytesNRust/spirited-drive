@@ -18,7 +18,7 @@ static void *build_thread(void *arg)
     ExchangeError err;
     memset(&err, 0, sizeof err);
     char why[sizeof job->why] = "";
-    if (job->import) job->imported = job->texture ? car_model_texture(job->kit, &job->change, why, sizeof why) : car_model_import(job->kit, job->cd, &job->in, why, sizeof why);
+    if (job->import) job->imported = job->wheels ? car_model_wheels(job->kit, job->png, job->wheel_percent, why, sizeof why) : job->texture ? car_model_texture(job->kit, &job->change, why, sizeof why) : car_model_import(job->kit, job->cd, &job->in, why, sizeof why);
     const int checked = car_kit_check(job->kit, &job->list);   /* a build checks first: its findings do not stop it (a model that does not build says so, and the build then says why) */
     const int ok = job->import && !job->imported ? (exchange_fail(&err, "%s", why), 0) : job->check ? checked || (exchange_fail(&err, "out of memory"), 0) :
         job->files_only ? car_kit_build_files(job->kit, &err) : car_kit_build_dir(job->kit, 0, &job->moved, &err);
@@ -31,7 +31,7 @@ static void *build_thread(void *arg)
 }
 
 static int start(CarBuildJob *job, const char *kit, int check, int files_only, const CarModelImport *in, const char *cd, const CarTextureChange *change,
-                 char *why, size_t why_cap)
+                 const char *picture, int percent, char *why, size_t why_cap)
 {
     if (job->started) {
         snprintf(why, why_cap, "a build runs already");
@@ -48,7 +48,9 @@ static int start(CarBuildJob *job, const char *kit, int check, int files_only, c
     job->done = job->ok = 0;
     job->check = check;
     job->files_only = files_only;
-    job->import = in != NULL || change != NULL;
+    job->wheels = picture != NULL;
+    if (picture != NULL) snprintf(job->png, sizeof job->png, "%s", picture), job->wheel_percent = percent;
+    job->import = in != NULL || change != NULL || picture != NULL;
     job->texture = change != NULL;
     job->imported = 0;
     if (in != NULL) {
@@ -77,17 +79,17 @@ static int start(CarBuildJob *job, const char *kit, int check, int files_only, c
 
 int car_build_job_start(CarBuildJob *job, const char *kit, char *why, size_t why_cap)
 {
-    return start(job, kit, 0, 0, NULL, NULL, NULL, why, why_cap);
+    return start(job, kit, 0, 0, NULL, NULL, NULL, NULL, 0, why, why_cap);
 }
 
 int car_build_job_start_files(CarBuildJob *job, const char *kit, char *why, size_t why_cap)
 {
-    return start(job, kit, 0, 1, NULL, NULL, NULL, why, why_cap);
+    return start(job, kit, 0, 1, NULL, NULL, NULL, NULL, 0, why, why_cap);
 }
 
 int car_build_job_start_check(CarBuildJob *job, const char *kit, char *why, size_t why_cap)
 {
-    return start(job, kit, 1, 0, NULL, NULL, NULL, why, why_cap);
+    return start(job, kit, 1, 0, NULL, NULL, NULL, NULL, 0, why, why_cap);
 }
 
 int car_build_job_busy(const CarBuildJob *job)
@@ -97,12 +99,17 @@ int car_build_job_busy(const CarBuildJob *job)
 
 int car_build_job_start_import(CarBuildJob *job, const char *kit, const char *cd, const CarModelImport *in, char *why, size_t why_cap)
 {
-    return start(job, kit, 0, 0, in, cd, NULL, why, why_cap);
+    return start(job, kit, 0, 0, in, cd, NULL, NULL, 0, why, why_cap);
 }
 
 int car_build_job_start_texture(CarBuildJob *job, const char *kit, const CarTextureChange *in, char *why, size_t why_cap)
 {
-    return start(job, kit, 0, 0, NULL, NULL, in, why, why_cap);
+    return start(job, kit, 0, 0, NULL, NULL, in, NULL, 0, why, why_cap);
+}
+
+int car_build_job_start_wheels(CarBuildJob *job, const char *kit, const char *picture, int percent, char *why, size_t why_cap)
+{
+    return start(job, kit, 0, 0, NULL, NULL, NULL, picture, percent, why, why_cap);
 }
 
 int car_build_job_poll(CarBuildJob *job)

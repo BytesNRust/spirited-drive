@@ -26,6 +26,8 @@ typedef struct {
     CarModelImport in;         /* what it imports: the strings are the ones below */
     int texture;               /* that job is a texture added or resized (car_model_texture) and not another model */
     CarTextureChange change;   /* what it changes: the strings are the ones below */
+    int wheels;                /* that job is the wheels changed (car_model_wheels): the picture is `png` */
+    int wheel_percent;
     char name[16], png[4096], size[16];
     char obj[4096], low[4096], textures[4096], cd[4096];
     CarCheckList list;         /* the findings of the last check or build; checked says there are some to show, even none */
@@ -48,6 +50,8 @@ int car_build_job_start_check(CarBuildJob *job, const char *kit, char *why, size
 int car_build_job_start_import(CarBuildJob *job, const char *kit, const char *cd, const CarModelImport *in, char *why, size_t why_cap);
 /* «Add texture…» or «Resize…» (car_model_import.h car_model_texture), then the check and the build; `in` is copied. `import` and `imported` count for it too */
 int car_build_job_start_texture(CarBuildJob *job, const char *kit, const CarTextureChange *in, char *why, size_t why_cap);
+/* «Wheels...» (car_model_import.h car_model_wheels), then the check and the build */
+int car_build_job_start_wheels(CarBuildJob *job, const char *kit, const char *picture, int percent, char *why, size_t why_cap);
 /* every frame: 1 while it runs; when it ends it is joined and `done`, `ok` and `why` are told once (the next call returns 0 and changes nothing) */
 int car_build_job_poll(CarBuildJob *job);
 int car_build_job_busy(const CarBuildJob *job);
