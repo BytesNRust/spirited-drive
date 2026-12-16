@@ -23,6 +23,9 @@ typedef struct {
  * presses in quick succession) moves it at a speed that rises with the time held, whatever the repeat's rate: the whole travel takes about a second. */
 int audio_slider_key_step(AudioSliderRun *r, int dir, int32_t now);
 
+/* The key let go: the next press is a tap again, however soon it comes. */
+void audio_slider_release(AudioSliderRun *r);
+
 /* the volume a knob at `pos` gives; a knob at 1 gives 1, not 0 (the volume 0 is for the knob at 0 alone) */
 int16_t audio_slider_volume(int pos);
 
