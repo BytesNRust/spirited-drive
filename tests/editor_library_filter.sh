@@ -43,4 +43,10 @@ pick="ui-click:library_origin,patience:10,ui-click:library_origin_clone,patience
 if lib "$pick,ui-rect:library_row_fresh"; then fail "the search brings back a row the origin filter hides"; fi
 grep -q "no such widget drawn" "$work/log" || fail "search with a filter: $(tail -3 "$work/log")"
 
+# a chosen row that a filter hides takes its Open / Duplicate / Delete buttons with it
+choose="ui-click:library_row_fresh,patience:10"
+lib "$choose,ui-rect:library_delete" || fail "a chosen row has no buttons: $(tail -3 "$work/log")"
+if lib "$choose,ui-click:library_origin,patience:10,ui-click:library_origin_clone,patience:10,ui-rect:library_delete"; then fail "a hidden row keeps its buttons"; fi
+grep -q "no such widget drawn" "$work/log" || fail "hidden row: $(tail -3 "$work/log")"
+
 [ "$failures" = 0 ] && echo "editor_library_filter: ok"
