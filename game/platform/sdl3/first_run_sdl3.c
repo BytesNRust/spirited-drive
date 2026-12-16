@@ -6,6 +6,7 @@
 #include "game/sys/data_copy.h"
 #include "game/sys/dialog_text.h"
 #include "game/sys/first_profile.h"
+#include "game/sys/first_run_flow.h"
 #include "game/sys/game_name.h"
 #include "game/sys/port_log.h"
 #include "game/sys/port_profile.h"
@@ -97,8 +98,8 @@ static int ask(const char *title, const char *text, const char *const labels[], 
     return ask_seen(title, text, labels, count, &shown);
 }
 
-/* what the wizard's "wizard" event tells */
-static UsageWizard told;
+/* the run's counting (game/sys/first_run_flow.h) */
+static FirstRunFlow flow;
 
 /* the usage data question: Yes and No of the same weight, no button for Return; closed: No. 1 or 0 the answer, -1 when it could not be shown */
 static int ask_for_usage(void)
@@ -111,10 +112,7 @@ static int ask_for_usage(void)
     if (!show_box(&box, &pressed)) return -1;
     const char *const stand_in = box_stand_in();
     if (stand_in != NULL) pressed = strcmp(stand_in, "done-yes") == 0 ? 0 : 1;
-    const int yes = pressed == 0;
-    port_usage_set_enabled(yes);
-    if (yes) port_usage_start();   /* the session's mark, from here on */
-    return yes;
+    return pressed == 0;
 }
 
 /* port (profiles): the three profiles as buttons, Stock, Restored, Restomod (the Game Mode selector's order), Restored '96 the one Return and Escape take, with what each
@@ -131,8 +129,7 @@ static void choose_profile(void)
     const SDL_MessageBoxData box = { box_flags(), NULL, "Pick your profile", text, FIRST_PROFILE_COUNT, buttons, NULL };
     int pressed = FIRST_PROFILE_DEFAULT;
     if (!show_box(&box, &pressed) || pressed < 0 || pressed >= FIRST_PROFILE_COUNT) pressed = FIRST_PROFILE_DEFAULT;
-    if (!port_profile_select(order[pressed])) port_log("first_run: could not keep the profile %s\n", port_profile_key(order[pressed]));
-    told.mode = port_profile_key(order[pressed]);
+    first_run_flow_profile(&flow, order[pressed]);
 }
 
 typedef struct {
@@ -299,31 +296,6 @@ void first_run_tell(const char *title, const char *text)
     if (started) SDL_Quit();
 }
 
-/* the "wizard" event (kept only with consent: until the question is answered what it tells is in memory alone), and a wizard given up is a good end
- * of its session */
-static void wizard_tell(const char *result, int seconds)
-{
-    told.result = result;
-    told.seconds = seconds;
-    port_usage_wizard(&told);
-    if (strcmp(result, "done") != 0) port_usage_session_end();
-}
-
-/* port (anonymous counters): a drop-out of the wizard, counted once per install and only by a start that counts (`seen` given: the game, not a tool) */
-static void dropped_out(void (*seen)(void), StatsEvent e)
-{
-    if (seen != NULL) port_stats_event(e);
-}
-
-static StatsEvent rejected_event(const DataCheck *c)
-{
-    switch (data_reject_kind(c)) {
-    case DATA_REJECT_EXE: return STATS_WIZARD_REJECTED_EXE;
-    case DATA_REJECT_DIFFERENT: return STATS_WIZARD_REJECTED_DIFFERENT;
-    default: return STATS_WIZARD_REJECTED_MISSING;
-    }
-}
-
 FirstRunResult first_run_setup(const char *dest, void (*seen)(void), bool ask_usage, void (*answered)(int yes))
 {
     const char *const display = SDL_getenv("SDL_VIDEO_DRIVER");
@@ -333,38 +305,35 @@ FirstRunResult first_run_setup(const char *dest, void (*seen)(void), bool ask_us
         return FIRST_RUN_FAILED;
     }
     const Uint64 began = SDL_GetTicks();
-    told = (UsageWizard){ 0 };
-    port_usage_where("wizard", NULL, NULL);   /* an install that shares already and runs the wizard again */
+    first_run_flow_begin(&flow, seen);
     static const char *const START[] = { FIRST_RUN_BUTTON_CD, FIRST_RUN_BUTTON_ISO, FIRST_RUN_BUTTON_QUIT };
     bool shown = false;
     const int start = ask_seen(GAME_NAME, FIRST_RUN_START_TEXT, START, 3, &shown);
-    if (shown && seen != NULL) seen();
+    if (shown) first_run_flow_shown(&flow);
     if (start != 0 && start != 1) {
-        if (shown) dropped_out(seen, STATS_WIZARD_LEFT);   /* closed with no copy chosen */
-        wizard_tell("quit", (int)((SDL_GetTicks() - began) / 1000));
+        if (shown) first_run_flow_left(&flow);   /* closed with no copy chosen */
+        first_run_flow_end(&flow, FIRST_RUN_OUTCOME_QUIT, (int)((SDL_GetTicks() - began) / 1000));
         SDL_Quit();
         return shown ? FIRST_RUN_CANCELLED : FIRST_RUN_FAILED;
     }
     no_chooser = false;
     const WizardSource kind = start == 1 ? WIZARD_ISO : WIZARD_FOLDER;
     const char *const what = kind == WIZARD_ISO ? "image" : "folder";
-    told.source = kind == WIZARD_ISO ? "iso" : "folder";
-    int picks = 0;
+    first_run_flow_source(&flow, kind == WIZARD_ISO);
     char chosen[1024] = { 0 };
     const char *const stand_in = box_stand_in();
     const bool skipped = stand_in != NULL && strncmp(stand_in, "done-", 5) == 0;   /* a development build's: nothing chosen nor copied */
     bool done = skipped;
     bool closed = false;
-    StatsEvent refused = STATS_EVENT_COUNT;   /* why the last copy offered was not taken: counted only if the wizard ends with no copy */
     while (!done) {
         if (!(kind == WIZARD_ISO ? pick_iso(chosen, sizeof chosen) : pick_folder(chosen, sizeof chosen))) {
-            if (picks == 0) dropped_out(seen, STATS_WIZARD_LEFT);   /* the chooser closed before any copy was offered */
+            first_run_flow_left(&flow);   /* the chooser closed: counted before any copy was offered */
             break;
         }
-        told.retries = picks++;
+        first_run_flow_pick(&flow);
         if (kind == WIZARD_ISO) {   /* a file that is not an ISO image: renamed, cut short, empty */
             const int readable = iso_readable_or_ask(chosen);
-            if (readable != 1) refused = STATS_WIZARD_REJECTED_IMAGE;   /* an image that cannot be read */
+            if (readable != 1) first_run_flow_unreadable_image(&flow);   /* an image that cannot be read */
             if (readable == 0) continue;
             if (readable < 0) break;
         }
@@ -374,23 +343,22 @@ FirstRunResult first_run_setup(const char *dest, void (*seen)(void), bool ask_us
             break;
         }
         const int found = data_can_use_anyway(&c);   /* no "Use anyway" for a different NFS_WIN.EXE: the game would stop at every start */
-        refused = rejected_event(&c);   /* a copy offered and not accepted as it is, by the reason the box gives */
+        first_run_flow_rejected(&flow, &c);   /* a copy offered and not accepted as it is, by the reason the box gives */
         const int answer = ask_unexpected(chosen, &c, kind, what);
         if (answer == 1 && found) {
-            told.use_anyway = 1;
+            first_run_flow_used_anyway(&flow);
             done = true;
             break;
         }
         if (answer != 0) break;
     }
-    if (!done && refused != STATS_EVENT_COUNT) dropped_out(seen, refused);   /* a later pick or "Use anyway" that worked counts nothing */
     bool ok = skipped;
     if (done && !skipped) ok = install_chosen(kind, chosen, dest, &closed);
     const int seconds = (int)((SDL_GetTicks() - began) / 1000);   /* the question's own time is not the installing's */
     /* the usage data question comes last, to a player who has the game; the start box has said what the counters send */
     const int usage = ok && ask_usage ? ask_for_usage() : -1;
-    if (usage >= 0 && answered != NULL) answered(usage);
-    wizard_tell(ok ? "done" : done ? "copy_failed" : "quit", seconds);
+    if (usage >= 0) first_run_flow_usage(&flow, usage, answered);
+    first_run_flow_end(&flow, ok ? FIRST_RUN_OUTCOME_DONE : done ? FIRST_RUN_OUTCOME_COPY_FAILED : FIRST_RUN_OUTCOME_QUIT, seconds);
     SDL_Quit();
     if (ok) return FIRST_RUN_DONE;
     return (done ? closed : !no_chooser) ? FIRST_RUN_CANCELLED : FIRST_RUN_FAILED;
