@@ -1,7 +1,7 @@
 #!/bin/sh
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Spirited Drive Manager with a gamepad, headless: a virtual pad is plugged in after the start (--click pad:BUTTON presses and releases one, through SDL's own gamepad path), Play has the focus
-# at the start, Start plays from anywhere, the D-pad moves the focus along the Play bar, L1 and R1 change the page, and a pad button makes the targets larger until the mouse moves.
+# at the start, Start plays from anywhere, the D-pad moves the focus along the Play bar, L1 and R1 change the page, and a pad button sets pad mode (same size: the design has no larger one) until the mouse moves.
 # usage: manager_pad.sh <tnfs-launcher>
 set -eu
 manager=$1
@@ -50,10 +50,10 @@ run pad:r1 pad:r1 pad:r1 pad:r1
 run pad:l1
 [ "$(last 'page: ')" = "page: Settings" ] || fail "L1 from Play: $(last 'page: ')"
 
-# a pad button makes the targets larger, the mouse makes them normal again
+# a pad button sets pad mode and keeps the size, the mouse ends it
 run pad:r1
 has "pad mode: 1"
-has "scale: 1.50"
+has "scale: 1.00"
 run pad:r1 page_play
 [ "$(last 'pad mode: ')" = "pad mode: 0" ] || fail "the mouse did not end pad mode"
 echo ok
