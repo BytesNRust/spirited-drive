@@ -588,6 +588,8 @@ void ui_frame(SDL_Renderer *ren, App *a)
         } else if (!kit_laid_out || reset) {
             kit_laid_out = true;
             if (reset || dock_is_empty(dock)) kit_layout(dock);
+            static const char *const NEAR_CHANGES[] = { PANEL_PROBLEMS, PANEL_LOG, PANEL_KIT };
+            dock_beside(dock, PANEL_CHANGES, NEAR_CHANGES, 3);   // a layout saved before this dock had the panel
         }
         if (panel_open(PANEL_KIT)) kit_panel(a);
         if (a->kind == APP_KIND_KIT && panel_open(PANEL_SCENERY)) kit_scenery_panel(a);

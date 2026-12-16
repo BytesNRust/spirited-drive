@@ -131,5 +131,11 @@ echo "$out" | grep -qx 'compare: SIMDATA/MISC/WHOLECO1.TRI patched' || fail "the
 echo "$out" | grep -q '^compare: SIMDATA/MISC/WHOLECO2.TRI' && fail "a stage that was not edited is listed: $(echo "$out" | grep '^compare')"
 ls "$whole/build/"whole-coast-*.zip >/dev/null 2>&1 && fail "Compare wrote the zip to share of a track"
 
+# a layout saved before the track had a Changes panel names no place for it: it opens docked with the others, never loose over them
+"$editor" --workspace "$ws" --user "$work/old" --cd "$repo/original" --port-data "$repo/data" --window 1280x800 --frames 10 "$whole" >/dev/null 2>&1 || fail "a first run of the track"
+awk '/^\[/{skip=($0=="[Window][Changes]")} !skip' "$work/old/track-editor.ini" >"$work/old.ini" && cp "$work/old.ini" "$work/old/track-editor.ini"
+out=$("$editor" --workspace "$ws" --user "$work/old" --cd "$repo/original" --port-data "$repo/data" --window 1280x800 --frames 10 "$whole" --steps print-panels,ui-absent:changes_compare 2>&1) || fail "a saved layout without Changes, or Changes came up over Problems: $out"
+echo "$out" | grep -qE '^panel [0-9]+: Changes: open, .*, docked$' || fail "Changes is loose over a saved layout: $(echo "$out" | grep '^panel')"
+
 [ "$failures" = 0 ] || exit 1
 echo "ok: the zip's table, Write zip and a CD that lacks a file"
