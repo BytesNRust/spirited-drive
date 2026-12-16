@@ -43,6 +43,8 @@ Each source file carries an `SPDX-License-Identifier` line.
 | [stb_image](https://github.com/nothings/stb) v2.30 by Sean Barrett | Public domain / MIT | `third_party/stb_image.h` |
 | Generic road, gravel, rock, grass and plank textures by [ambientCG](https://ambientcg.com) | CC0 1.0 (no attribution needed) | `editor/art/GENERIC.FAM`, see `editor/art/README.md`; shipped in Studio's `Contents/Resources` |
 | [Dear ImGui](https://github.com/ocornut/imgui) v1.92.9b (docking branch) by Omar Cornut | MIT — [`LICENSES/MIT-imgui.txt`](LICENSES/MIT-imgui.txt) | `third_party/imgui/`; linked into the track editor and Spirited Drive Manager, neither of them in the downloads |
+| [Copperplate CC](https://github.com/CowboyCollective/CopperplateCC) Bold, Copyright 2020 The Cowboy Collective | SIL Open Font License 1.1 — [`LICENSES/OFL-CopperplateCC.txt`](LICENSES/OFL-CopperplateCC.txt) | `launcher/fonts/`; compiled into Spirited Drive Manager (not in the downloads) |
+| [Atkinson Hyperlegible](https://github.com/googlefonts/atkinson-hyperlegible) Regular, Copyright 2020 Braille Institute of America, Inc. | SIL Open Font License 1.1 — [`LICENSES/OFL-AtkinsonHyperlegible.txt`](LICENSES/OFL-AtkinsonHyperlegible.txt) | `launcher/fonts/`; compiled into Spirited Drive Manager (not in the downloads) |
 
 ## Names
 

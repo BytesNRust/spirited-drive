@@ -5,6 +5,7 @@
 #include "editions_page.h"
 #include "help_marker.h"
 #include "imgui.h"
+#include "manager_fonts.h"
 #include "play.h"
 #include "text_elided.h"
 #include "tnfs_version.h"
@@ -71,8 +72,10 @@ void play_bar(Manager *m)
     const float play_x = ImGui::GetWindowContentRegionMax().x - play_w - margin;
     ImGui::SetCursorPos(ImVec2(play_x, top));
     ImGui::BeginDisabled(no_game || m->running || m->installing);
-    if (ImGui::Button(m->running ? "Running" : "Play", ImVec2(play_w, play_h))) m->play_asked = 1;
+    ImGui::PushFont(manager_font_display(), UI_FONT_PLAY);
+    if (ImGui::Button(m->running ? "RUNNING" : "PLAY", ImVec2(play_w, play_h))) m->play_asked = 1;
     ui_probe("play");
+    ImGui::PopFont();
     ImGui::EndDisabled();
     ImGui::SetCursorPos(ImVec2(left, top));
     for (int i = 0; i < PLAY_MODES; ++i) {
@@ -105,9 +108,9 @@ void play_header(const Manager *m)
         ImGui::SameLine();
     }
     ImGui::BeginGroup();
-    ImGui::SetWindowFontScale(1.5f);
+    ImGui::PushFont(manager_font_display(), UI_FONT_TITLE);
     ImGui::TextUnformatted("Spirited Drive");
-    ImGui::SetWindowFontScale(1.0f);
+    ImGui::PopFont();
     ImGui::TextDisabled("Version %s", TNFS_VERSION);
     ImGui::EndGroup();
 }
@@ -134,8 +137,10 @@ void sidebar(Manager *m)
         char label[48];
         if (i == PAGE_INSTALLED && m->updates > 0) SDL_snprintf(label, sizeof label, "%s (%d)###%s", NAMES[i], m->updates, NAMES[i]);
         else SDL_snprintf(label, sizeof label, "%s###%s", NAMES[i], NAMES[i]);
+        ImGui::PushFont(manager_font_display(), UI_FONT_MENU);
         if (ImGui::Selectable(label, m->page == i)) m->page = static_cast<ManagerPage>(i);
         ui_probe(PROBES[i]);
+        ImGui::PopFont();
     }
     ImGui::EndChild();
 }
@@ -346,7 +351,11 @@ void page(Manager *m)
     m->shown = m->page;
     ImGui::BeginChild("page", ImVec2(0, 0));
     if (m->page == PAGE_PLAY) play_header(m);
-    else ImGui::TextUnformatted(manager_page_name(m->page));
+    else {
+        ImGui::PushFont(manager_font_display(), UI_FONT_TITLE);
+        ImGui::TextUnformatted(manager_page_name(m->page));
+        ImGui::PopFont();
+    }
     ImGui::Separator();
     if (m->page == PAGE_EDITIONS) {
         editions_page(m->model, m->picked, m->detail.id, detail_width());

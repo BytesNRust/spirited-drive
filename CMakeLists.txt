@@ -1108,7 +1108,7 @@ endif()
 if(NOT EMSCRIPTEN AND TNFS_LAUNCHER)
     # Spirited Drive Manager (notes/studio-m5-plan): the optional program that manages editions and mods; the game opens as ever
     # the editions are the game's own files: its code reads and writes them (game/sys), with its user folder (the platform sources)
-    set(TNFS_LAUNCHER_SOURCES launcher/main.c launcher/play.c launcher/installed.c launcher/detail.c launcher/manager_window.cpp launcher/manager_ui.cpp launcher/editions_model.c
+    set(TNFS_LAUNCHER_SOURCES launcher/main.c launcher/play.c launcher/installed.c launcher/detail.c launcher/manager_window.cpp launcher/manager_fonts.cpp launcher/manager_ui.cpp launcher/editions_model.c
         launcher/editions_page.cpp launcher/catalogue_get.c launcher/catalogue_model.c launcher/catalogue_run.c launcher/catalogue_page.cpp
         editor/game_find.c editor/capture.c ${TNFS_SDL3_PLATFORM} game/platform/sdl3/pad_keys.c game/platform/sdl3/input_script.c)
     # the Manager, and the same with the Catalogue page against the test's own server (tests/manager_catalogue.py; never packaged)
@@ -1123,6 +1123,13 @@ if(NOT EMSCRIPTEN AND TNFS_LAUNCHER)
     string(REGEX REPLACE "([0-9a-f][0-9a-f])" "0x\\1," TNFS_MANAGER_ICON_BYTES "${TNFS_MANAGER_ICON_HEX}")
     file(WRITE "${CMAKE_BINARY_DIR}/generated/manager_icon.inc" "${TNFS_MANAGER_ICON_BYTES}\n")
     set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${CMAKE_SOURCE_DIR}/launcher/icon/manager_64.png")
+    # the Manager's two faces (SIL OFL, launcher/fonts/) as bytes in the program, like the icon: nothing to find at run time
+    foreach(font CopperplateCC-Bold AtkinsonHyperlegible-Regular)
+        file(READ "${CMAKE_SOURCE_DIR}/launcher/fonts/${font}.ttf" TNFS_FONT_HEX HEX)
+        string(REGEX REPLACE "([0-9a-f][0-9a-f])" "0x\\1," TNFS_FONT_BYTES "${TNFS_FONT_HEX}")
+        file(WRITE "${CMAKE_BINARY_DIR}/generated/font_${font}.inc" "${TNFS_FONT_BYTES}\n")
+        set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${CMAKE_SOURCE_DIR}/launcher/fonts/${font}.ttf")
+    endforeach()
     foreach(launcher ${TNFS_LAUNCHERS})
         add_executable(${launcher} ${TNFS_LAUNCHER_SOURCES})
         target_include_directories(${launcher} PRIVATE "${CMAKE_BINARY_DIR}/generated")
