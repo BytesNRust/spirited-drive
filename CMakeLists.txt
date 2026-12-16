@@ -1112,7 +1112,7 @@ endif()
 if(NOT EMSCRIPTEN AND TNFS_LAUNCHER)
     # Spirited Drive Manager (notes/studio-m5-plan): the optional program that manages editions and mods; the game opens as ever
     # the editions are the game's own files: its code reads and writes them (game/sys), with its user folder (the platform sources)
-    set(TNFS_LAUNCHER_SOURCES launcher/main.c launcher/play.c launcher/installed.c launcher/detail.c launcher/manager_window.cpp launcher/manager_fonts.cpp launcher/manager_ui.cpp launcher/editions_model.c
+    set(TNFS_LAUNCHER_SOURCES launcher/main.c launcher/play.c launcher/installed.c launcher/detail.c launcher/manager_window.cpp launcher/manager_fonts.cpp launcher/manager_gauge.cpp launcher/manager_ui.cpp launcher/editions_model.c
         launcher/editions_page.cpp launcher/catalogue_get.c launcher/catalogue_model.c launcher/catalogue_run.c launcher/catalogue_page.cpp launcher/cd_install.c launcher/setup_copy.c
         editor/game_find.c editor/capture.c ${TNFS_SDL3_PLATFORM} game/platform/sdl3/pad_keys.c game/platform/sdl3/input_script.c)
     # the Manager, and the same with the Catalogue page against the test's own server (tests/manager_catalogue.py; never packaged)
@@ -1135,6 +1135,11 @@ if(NOT EMSCRIPTEN AND TNFS_LAUNCHER)
     string(REGEX REPLACE "([0-9a-f][0-9a-f])" "0x\\1," TNFS_BACKGROUND_BYTES "${TNFS_BACKGROUND_HEX}")
     file(WRITE "${CMAKE_BINARY_DIR}/generated/manager_background.inc" "${TNFS_BACKGROUND_BYTES}\n")
     set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${CMAKE_SOURCE_DIR}/launcher/art/background.png")
+    # behind Setup's progress (the same tool): the rev counter between two dials
+    file(READ "${CMAKE_SOURCE_DIR}/launcher/art/dashboard.png" TNFS_DASHBOARD_HEX HEX)
+    string(REGEX REPLACE "([0-9a-f][0-9a-f])" "0x\\1," TNFS_DASHBOARD_BYTES "${TNFS_DASHBOARD_HEX}")
+    file(WRITE "${CMAKE_BINARY_DIR}/generated/manager_dashboard.inc" "${TNFS_DASHBOARD_BYTES}\n")
+    set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${CMAKE_SOURCE_DIR}/launcher/art/dashboard.png")
     # the Manager's two faces (SIL OFL, launcher/fonts/) as bytes in the program, like the icon: nothing to find at run time
     foreach(font CopperplateCC-Bold AtkinsonHyperlegible-Regular)
         file(READ "${CMAKE_SOURCE_DIR}/launcher/fonts/${font}.ttf" TNFS_FONT_HEX HEX)
@@ -1688,6 +1693,15 @@ if(NOT EMSCRIPTEN)
         target_link_libraries(test_manager_play PRIVATE tnfs_core SDL3::SDL3)
         target_compile_options(test_manager_play PRIVATE ${TNFS_WARNINGS})
         add_test(NAME manager_play_flow COMMAND test_manager_play)
+        # the progress screen drawn by the software renderer, no window
+        add_executable(test_manager_gauge tests/test_manager_gauge.cpp launcher/manager_gauge.cpp launcher/manager_fonts.cpp)
+        target_include_directories(test_manager_gauge PRIVATE launcher "${CMAKE_BINARY_DIR}/generated")
+        target_link_libraries(test_manager_gauge PRIVATE SDL3::SDL3 tnfs_ui_kit imgui)
+        target_compile_options(test_manager_gauge PRIVATE ${TNFS_WARNINGS})
+        if(NOT MSVC)
+            target_compile_options(test_manager_gauge PRIVATE -fno-exceptions -fno-rtti)
+        endif()
+        add_test(NAME manager_gauge COMMAND test_manager_gauge)
     endif()
     if(TARGET tnfs-launcher AND NOT WIN32)   # the Setup page's copy of the CD's files without its window, on made-up files
         add_executable(test_cd_install tests/test_cd_install.c launcher/cd_install.c tests/iso_build.c)

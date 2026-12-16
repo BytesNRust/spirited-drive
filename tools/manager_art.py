@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
-"""The Manager's fixed art, launcher/art/background.png: the dashboard relief in red with the header band
-(BYTES&RUST and the Spirited Drive logo). All of it is drawn here, no CD art. The PNG is committed; run this to
-change it, in the nix dev shell (rsvg-convert draws the gloves and the keys):
+"""The Manager's fixed art, launcher/art/background.png (the dashboard relief in red with the header band:
+BYTES&RUST and the Spirited Drive logo) and dashboard.png (behind Setup's progress: the rev counter between two
+dials and the turn arrows). All of it is drawn here, no CD art. The PNGs are committed; run this to
+change them, in the nix dev shell (rsvg-convert draws the gloves and the keys):
 
     python3 tools/manager_art.py --slab Arvo-Bold.ttf
 
@@ -232,6 +233,41 @@ def turned_wheel(img, cx, cy, r, angle):
     img.paste(layer, ((cx - side // 2) * K, (cy - side // 2) * K), layer.point(lambda v: 255 if v > 8 else 0))
 
 
+TURN = 5            # the dials of the progress screen, turned to the left (degrees)
+GROW = 1.07
+MIDDLE = 465        # the rev counter's centre line, between the two side dials; manager_gauge.cpp draws its filling there
+
+
+def arrow(cx, cy, way):
+    """A turn signal, the same shape both ways, turned with the dials."""
+    shape = ((36, 0), (2, -33), (2, -16), (-34, -16), (-34, 16), (2, 16), (2, 33))
+    c, n = math.cos(math.radians(TURN)), math.sin(math.radians(TURN))
+    return [(cx + way * x * c + y * n, cy - way * x * n + y * c) for x, y in shape]
+
+
+def turned_gauge(img, cx, cy, r, top=8):
+    side = 2 * (r + 4)
+    layer = Image.new("L", (side * K, side * K), 40)
+    gauge(ImageDraw.Draw(layer), side // 2, side // 2, r, top=top)
+    layer = layer.rotate(TURN, Image.BICUBIC, fillcolor=40)
+    mask = Image.new("L", layer.size, 0)
+    ImageDraw.Draw(mask).ellipse(box(side // 2, side // 2, r), fill=255)
+    img.paste(layer, ((cx - side // 2) * K, (cy - side // 2) * K), mask)
+
+
+def dashboard():
+    """The progress screen's height map: the rev counter with no needle, the two side dials, and the turn signals
+    as engraved outlines between them."""
+    img = blank()
+    turned_gauge(img, MIDDLE, 345, round(215 * GROW))
+    turned_gauge(img, 55, 500, round(145 * GROW), top=4)
+    turned_gauge(img, 915, 470, round(185 * GROW), top=6)
+    d = ImageDraw.Draw(img)
+    for pts in (arrow(162, 311, -1), arrow(756, 255, 1)):
+        d.line(scale(pts + pts[:2]), fill=170, width=4 * K, joint="curve")
+    return img
+
+
 def red_relief(height, seed):
     random.seed(seed)
     noise = Image.frombytes("L", (W, H), bytes(random.getrandbits(8) for _ in range(W * H))).resize((W * K, H * K))
@@ -261,20 +297,27 @@ def red_relief(height, seed):
     return out.crop((m, m, out.width - m, out.height - m)).resize(out.size, Image.LANCZOS)
 
 
+def save(img, out):
+    header(img)
+    out.parent.mkdir(parents=True, exist_ok=True)
+    # 256 colours with dither: the picture is one red and its lights, and the PNG goes into the program (1.5 MB, not 3.4)
+    img.convert("RGB").quantize(256, dither=Image.FLOYDSTEINBERG).save(out, optimize=True)
+    print(f"{out}: {img.width}x{img.height}, {out.stat().st_size} bytes")
+
+
 def main():
     global SLAB
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--slab", required=True, help="Arvo-Bold.ttf")
-    ap.add_argument("--out", type=Path, default=ROOT / "launcher/art/background.png")
+    ap.add_argument("--out", type=Path, default=ROOT / "launcher/art", help="the folder the PNGs go to")
     a = ap.parse_args()
     SLAB = a.slab
     img = red_relief(collage(), 7)
     pale_amp(img)
-    header(img)
-    a.out.parent.mkdir(parents=True, exist_ok=True)
-    # 256 colours with dither: the picture is one red and its lights, and the PNG goes into the program (1.5 MB, not 3.4)
-    img.convert("RGB").quantize(256, dither=Image.FLOYDSTEINBERG).save(a.out, optimize=True)
-    print(f"{a.out}: {img.width}x{img.height}, {a.out.stat().st_size} bytes")
+    save(img, a.out / "background.png")
+    img = red_relief(dashboard(), 11)
+    pale_amp(img, 772, 300)  # clear of the right arrow
+    save(img, a.out / "dashboard.png")
 
 
 if __name__ == "__main__":
