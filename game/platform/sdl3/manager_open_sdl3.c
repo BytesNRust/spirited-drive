@@ -1,0 +1,40 @@
+/* SPDX-License-Identifier: GPL-3.0-or-later */
+/* port: starts Spirited Drive Manager for the game (game/sys/manager_start.h says when). */
+#include "manager_open.h"
+
+#include "game/sys/manager_start.h"
+
+#include <SDL3/SDL.h>
+
+#include <string.h>
+
+/* how long a Manager that cannot open its window has to say so by ending with an error */
+enum { MANAGER_FAILS_WITHIN_MS = 2000 };
+
+static int is_file(const char *path, void *ctx)
+{
+    (void)ctx;
+    SDL_PathInfo info;
+    return SDL_GetPathInfo(path, &info) && info.type == SDL_PATHTYPE_FILE;
+}
+
+int manager_open(const char *user, int managed_updates)
+{
+    const char *const display = SDL_getenv("SDL_VIDEO_DRIVER");
+    if (display != NULL && strcmp(display, "dummy") == 0) return 0;   /* a headless run has nobody to show it to */
+    char program[1200];
+    if (!manager_start_find(SDL_GetBasePath(), is_file, NULL, program, sizeof program)) return 0;
+    const char *args[5];
+    int n = 0;
+    args[n++] = program;
+    if (user != NULL) args[n++] = "--user", args[n++] = user;
+    if (managed_updates) args[n++] = "--managed-updates";
+    args[n] = NULL;
+    SDL_Process *const process = SDL_CreateProcess(args, false);
+    if (process == NULL) return 0;
+    int code = 0, ended = 0;
+    for (const Uint64 until = SDL_GetTicks() + MANAGER_FAILS_WITHIN_MS; !ended && SDL_GetTicks() < until; SDL_Delay(20))
+        ended = SDL_WaitProcess(process, false, &code);
+    SDL_DestroyProcess(process);   /* lets go of the handle only: the Manager goes on */
+    return !ended || code == 0;
+}

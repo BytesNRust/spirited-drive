@@ -753,6 +753,7 @@ add_library(tnfs_game_logic STATIC
     game/sys/port_profile.c
     game/sys/first_profile.c
     game/sys/first_run_flow.c
+    game/sys/manager_start.c
     game/sys/dialog_text.c
     game/sys/free_laps.c
     game/sys/reverse_track.c
@@ -977,6 +978,7 @@ add_executable(tnfs
     game/viewer/viewer_main.c
     ${TNFS_SDL3_PLATFORM} game/platform/sdl3/pad_keys.c game/platform/sdl3/input_script.c
     game/platform/sdl3/first_run_sdl3.c
+    game/platform/sdl3/manager_open_sdl3.c
     game/platform/sdl3/platform_joy_sdl3.c
     game/platform/sdl3/update_sdl3.c
     game/platform/sdl3/process_pipe.c
@@ -2554,6 +2556,12 @@ foreach(name added_gallery_tints input_stand_in_start cd_args net_udp_log log_pa
     target_include_directories(test_first_run_flow PRIVATE game . core)
     target_compile_options(test_first_run_flow PRIVATE ${TNFS_WARNINGS})
     add_test(NAME first_run_flow COMMAND test_first_run_flow)
+    add_executable(test_manager_start tests/test_manager_start.c game/sys/manager_start.c)   # when the game opens the Manager, and which program
+    target_include_directories(test_manager_start PRIVATE . tests)
+    target_compile_options(test_manager_start PRIVATE ${TNFS_WARNINGS})
+    add_test(NAME manager_start COMMAND test_manager_start)
+    add_test(NAME manager_start_game COMMAND sh ${CMAKE_SOURCE_DIR}/tests/manager_start.sh $<TARGET_FILE:tnfs>)
+    set_tests_properties(manager_start_game PROPERTIES TIMEOUT 60 SKIP_RETURN_CODE 77)
     add_executable(test_cheat_switches tests/test_cheat_switches.c)
     target_include_directories(test_cheat_switches PRIVATE game .)
     target_link_libraries(test_cheat_switches PRIVATE tnfs_game)

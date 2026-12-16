@@ -60,10 +60,10 @@ static void test_editions(void)
     CHECK_EQ_INT(play_editions(base, list, 1), 1);
 }
 
-static void check_args(const PlayChoice *c, const char *user, const char *expected)
+static void check_args(const PlayChoice *c, const char *user, int managed, const char *expected)
 {
     const char *args[PLAY_ARGS_MAX];
-    play_args("game", user, c, args);
+    play_args("game", user, managed, c, args);
     char line[300] = "";
     for (int i = 0; i < PLAY_ARGS_MAX && args[i] != NULL; i++) {
         const size_t at = strlen(line);
@@ -79,13 +79,14 @@ static void check_args(const PlayChoice *c, const char *user, const char *expect
 static void test_args(void)
 {
     PlayChoice c = { PLAY_STOCK, "alpha", "" };
-    check_args(&c, NULL, "game|--mode|stock");
+    check_args(&c, NULL, 0, "game|--mode|stock");
     c.mode = PLAY_RESTORED;
-    check_args(&c, "p q", "game|--user|p q|--mode|restored");
+    check_args(&c, "p q", 0, "game|--user|p q|--mode|restored");
     c.mode = PLAY_RESTOMOD;
-    check_args(&c, NULL, "game|--mode|restomod|--edition|alpha");
+    check_args(&c, NULL, 0, "game|--mode|restomod|--edition|alpha");
     c.edition[0] = '\0';   /* the standard edition is asked for by name: the game would else use the last one picked in it */
-    check_args(&c, NULL, "game|--mode|restomod|--edition|original");
+    check_args(&c, NULL, 0, "game|--mode|restomod|--edition|original");
+    check_args(&c, "u", 1, "game|--user|u|--managed-updates|--mode|restomod|--edition|original");   /* what the game was started with goes back to it */
 }
 
 static void test_run(const char *self)
@@ -95,7 +96,7 @@ static void test_run(const char *self)
     CHECK(SDL_SetEnvironmentVariable(SDL_GetEnvironment(), "TNFS_STUB_OUT", out, true));
     const PlayChoice c = { PLAY_RESTOMOD, "alpha", "" };
     const char *args[PLAY_ARGS_MAX];
-    play_args(self, "a folder", &c, args);
+    play_args(self, "a folder", 0, &c, args);
     PlayRun run = { 0 };
     char why[200] = "";
     CHECK(play_start(&run, args, why, sizeof why));

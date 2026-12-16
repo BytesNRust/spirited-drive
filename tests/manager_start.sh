@@ -1,0 +1,49 @@
+#!/bin/sh
+# The game opens Spirited Drive Manager when a player's start cannot run (no CD data, an NFS_WIN.EXE it cannot use) or with --manager, and only then. A copy of
+# the game beside a stand-in Manager, run from a folder with no original/.
+# usage: tests/manager_start.sh <tnfs>
+set -u
+tnfs=$1
+case "$tnfs" in *.exe) echo "manager_start: skipped, the stand-in is a shell script"; exit 77 ;; esac
+work=$(mktemp -d)
+trap 'rm -rf "${work:?}"' EXIT
+fails=0
+fail() { echo "FAIL: $*" >&2; fails=$((fails + 1)); }
+cp "$tnfs" "$work/tnfs"
+printf '#!/bin/sh\necho "$@" >> "%s/opened"\n[ ! -f "%s/broken" ]\n' "$work" "$work" > "$work/tnfs-launcher"
+chmod +x "$work/tnfs-launcher"
+# a video driver that does not exist: nothing can show here, and a start that goes on past the Manager ends by itself instead of waiting for someone
+export SDL_VIDEO_DRIVER=none SDL_VIDEODRIVER=none ASAN_OPTIONS=detect_leaks=0
+run() { rm -f "$work/opened"; (cd "$work" && ./tnfs "$@" > "$work/log" 2>&1); rc=$?; }
+opened() { cat "$work/opened" 2>/dev/null; }
+
+run --user "$work/u" --managed-updates
+[ "$rc" = 0 ] || fail "no CD data: exit $rc: $(tail -3 "$work/log")"
+[ "$(opened)" = "--user $work/u --managed-updates" ] || fail "no CD data: the Manager got '$(opened)'"
+
+: > "$work/broken"
+run --user "$work/u"
+[ -n "$(opened)" ] || fail "the failing Manager was not started"
+[ "$rc" != 0 ] || fail "a Manager that fails ended the start well"
+grep -q 'CD' "$work/log" || fail "with a Manager that fails the game's own setup did not run: $(tail -3 "$work/log")"
+rm -f "$work/broken"
+
+mkdir -p "$work/copy/gamedata"
+dd if=/dev/zero of="$work/copy/gamedata/NFS_WIN.EXE" bs=1 count=0 seek=1069056 2>/dev/null   # the right size, so it counts as installed; not the program
+run --user "$work/copy"
+[ "$rc" = 0 ] || fail "an unusable NFS_WIN.EXE: exit $rc: $(tail -3 "$work/log")"
+[ "$(opened)" = "--user $work/copy" ] || fail "an unusable NFS_WIN.EXE: the Manager got '$(opened)'"
+
+run --user "$work/u" --data "$work/nothing"
+[ -z "$(opened)" ] || fail "--data opened the Manager"
+
+export SDL_VIDEO_DRIVER=dummy SDL_VIDEODRIVER=dummy
+run --user "$work/u"
+[ -z "$(opened)" ] || fail "a headless run opened the Manager"
+export SDL_VIDEO_DRIVER=none SDL_VIDEODRIVER=none
+
+run --user "$work/u" --data "$work/nothing" --manager
+[ "$rc" = 0 ] && [ "$(opened)" = "--user $work/u" ] || fail "--manager: exit $rc, the Manager got '$(opened)'"
+
+[ "$fails" = 0 ] || exit 1
+echo ok

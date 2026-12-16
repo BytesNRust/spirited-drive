@@ -35,6 +35,7 @@ typedef struct {
     const char *clicks[MOST_CLICKS];
     int typed[MOST_CLICKS];   /* 1: clicks[i] is text typed, not a widget's name */
     int click_count, frames;
+    int managed_updates;   /* --managed-updates: the game was started with it and opened us; Play gives it back to the game */
 } Options;
 
 static int options_read(int argc, char **argv, Options *o)
@@ -42,6 +43,7 @@ static int options_read(int argc, char **argv, Options *o)
     for (int i = 1; i < argc; i++) {
         const int has_value = i + 1 < argc;
         if (strcmp(argv[i], "--user") == 0 && has_value) o->user = argv[++i];
+        else if (strcmp(argv[i], "--managed-updates") == 0) o->managed_updates = 1;
         else if (strcmp(argv[i], "--game") == 0 && has_value) o->game = argv[++i];
         else if (strcmp(argv[i], "--shot") == 0 && has_value) o->shot = argv[++i];
         else if (strcmp(argv[i], "--frames") == 0 && has_value) o->frames = atoi(argv[++i]);
@@ -255,14 +257,14 @@ static void catalogue_print(const Manager *m)
 }
 
 /* starts the game Play asked for, and says how it ended */
-static void play_step(Manager *m, PlayRun *run, const char *user)
+static void play_step(Manager *m, PlayRun *run, const char *user, int managed_updates)
 {
     if (m->play_asked) {
         m->play_asked = 0;
         m->message[0] = '\0';
         const char *args[PLAY_ARGS_MAX];
         char why[200];
-        play_args(m->game, user, &m->choice, args);
+        play_args(m->game, user, managed_updates, &m->choice, args);
         play_choice_save(m->player_folder, &m->choice);
         m->running = play_start(run, args, why, sizeof why);
         if (!m->running) {
@@ -435,7 +437,7 @@ int main(int argc, char **argv)
         const ManagerPage before = m.page;
         manager_window_frame(&m);
         game_step(&m, game, sizeof game, scripted);
-        play_step(&m, &run, o.user);
+        play_step(&m, &run, o.user, o.managed_updates);
         folder_step(&m, scripted);
         feedback_step(&m, scripted);
         add_step(&m);
