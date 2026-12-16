@@ -416,12 +416,16 @@ int main(int argc, char **argv)
         return 1;
     }
     m.icon = manager_window_icon();
+    m.background = manager_window_background();
     rows_read(&m);
     const int scripted = o.frames > 0 || o.click_count > 0;
     if (scripted) {
         char font_line[96];
         manager_window_font_line(font_line, sizeof font_line);
         printf("display scale: %.2f\n%s\n", manager_window_scale(), font_line);
+        float art_w = 0, art_h = 0;
+        if (m.background != NULL) SDL_GetTextureSize(m.background, &art_w, &art_h);
+        printf("art: background %.0fx%.0f\n", art_w, art_h);
     }
     for (int i = 0; i < o.click_count; i++)
         if (strncmp(o.clicks[i], "pad:", 4) == 0 && !manager_window_pad_plug()) fprintf(stderr, "Spirited Drive Manager: no virtual pad: %s\n", SDL_GetError());
@@ -521,6 +525,7 @@ int main(int argc, char **argv)
     play_free(&run);
     install_wait(&job);
     SDL_DestroyTexture(m.icon);
+    SDL_DestroyTexture(m.background);
     manager_window_close();
     SDL_Quit();
     return status;

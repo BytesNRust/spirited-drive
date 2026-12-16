@@ -29,6 +29,8 @@ SDL_Texture *manager_window_picture(const char *path);
 SDL_Texture *manager_window_icon(void);
 /* `rgb` (w x h, three bytes a pixel) as a picture to draw, or NULL */
 SDL_Texture *manager_window_rgb(const uint8_t *rgb, int w, int h);
+/* the art behind every page, header band included (launcher/art/background.png), or NULL */
+SDL_Texture *manager_window_background(void);
 /* lays out and draws one frame (not shown yet: a picture is read between this and present) */
 void manager_window_frame(Manager *m);
 void manager_window_present(void);

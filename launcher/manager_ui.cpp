@@ -438,16 +438,49 @@ static void pages_by_pad(Manager *m)
     m->page = static_cast<ManagerPage>(page);
 }
 
+// the art is 960 x 640 points: the window the program opens
+const float ART_W = 960.0f, ART_H = 640.0f;
+const float HEADER_H = 90.0f;   // the header band at its top
+const float PANEL_GAP = 16.0f, PANEL_SHADE = 0.72f;
+
+// The header band keeps its size: the words at the left, the logo at the right, one column of the art stretched between them.
+// The rest of the art covers the window below, cut at the right or the bottom when the shape differs.
+void draw_art(SDL_Texture *art, const ImVec2 &at, const ImVec2 &size, float scale)
+{
+    ImDrawList *const d = ImGui::GetBackgroundDrawList();
+    const ImTextureID id = reinterpret_cast<ImTextureID>(art);
+    const float top = HEADER_H * scale, v = HEADER_H / ART_H;
+    const float half = SDL_min(ART_W * scale, size.x) * 0.5f, u = half / (ART_W * scale), one = 1.0f / ART_W;
+    d->AddImage(id, at, ImVec2(at.x + half, at.y + top), ImVec2(0, 0), ImVec2(u, v));
+    d->AddImage(id, ImVec2(at.x + half, at.y), ImVec2(at.x + size.x - half, at.y + top), ImVec2(u, 0), ImVec2(u + one, v));
+    d->AddImage(id, ImVec2(at.x + size.x - half, at.y), ImVec2(at.x + size.x, at.y + top), ImVec2(1.0f - u, 0), ImVec2(1, v));
+    const float body_h = size.y - top, cover = SDL_max(size.x / ART_W, body_h / (ART_H - HEADER_H));
+    d->AddImage(id, ImVec2(at.x, at.y + top), ImVec2(at.x + size.x, at.y + size.y), ImVec2(0, v),
+                ImVec2(size.x / (ART_W * cover), v + body_h / (ART_H * cover)));
+}
+
 void manager_ui_frame(Manager *m)
 {
     const ImGuiViewport *view = ImGui::GetMainViewport();
     ImGui::SetNextWindowPos(view->WorkPos);
     ImGui::SetNextWindowSize(view->WorkSize);
-    ImGui::Begin("Manager", nullptr, ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoSavedSettings);
+    ImGui::Begin("Manager", nullptr, ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoSavedSettings
+                                     | ImGuiWindowFlags_NoBackground);
+    // the pages sit on a shaded panel under the header, so their text reads on the art
+    const float scale = ImGui::GetStyle().FontScaleDpi, gap = PANEL_GAP * scale;
+    if (m->background != nullptr) draw_art(m->background, view->WorkPos, view->WorkSize, scale);
+    ImGui::SetCursorPos(ImVec2(gap, HEADER_H * scale + gap));
+    ImVec4 shade = ImGui::GetStyleColorVec4(ImGuiCol_WindowBg);
+    shade.w = PANEL_SHADE;
+    ImGui::PushStyleColor(ImGuiCol_ChildBg, shade);
+    ImGui::BeginChild("body", ImVec2(view->WorkSize.x - gap * 2, view->WorkSize.y - HEADER_H * scale - gap * 2),
+                      ImGuiChildFlags_AlwaysUseWindowPadding);
+    ImGui::PopStyleColor();
     play_bar(m);
     pages_by_pad(m);
     sidebar(m);
     ImGui::SameLine();
     page(m);
+    ImGui::EndChild();
     ImGui::End();
 }
