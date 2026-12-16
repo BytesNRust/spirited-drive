@@ -3843,9 +3843,11 @@ if(NOT EMSCRIPTEN)
         # the window's close asks the game's Exit question; No keeps the game, Yes leaves by the normal exit
         add_test(NAME window_close_asks COMMAND ${CMAKE_COMMAND} -DTNFS=$<TARGET_FILE:tnfs> -DREPO=${CMAKE_SOURCE_DIR} -DWORK=${CMAKE_BINARY_DIR}/window_close_asks -P ${CMAKE_SOURCE_DIR}/tests/window_close_asks.cmake)
         set_tests_properties(window_close_asks PROPERTIES TIMEOUT 400)
-        # SIGTERM (kill, logout, shutdown) leaves cleanly with no Exit question
-        add_test(NAME sigterm_closes_clean COMMAND sh ${CMAKE_SOURCE_DIR}/tests/sigterm_closes_clean.sh $<TARGET_FILE:tnfs> ${CMAKE_SOURCE_DIR}/original)
-        set_tests_properties(sigterm_closes_clean PROPERTIES TIMEOUT 400 SKIP_RETURN_CODE 77)
+        # SIGTERM (kill, logout, shutdown) leaves cleanly with no Exit question; Windows has no such signal (the handler is POSIX only, platform_input_sdl3.c)
+        if(NOT WIN32)
+            add_test(NAME sigterm_closes_clean COMMAND sh ${CMAKE_SOURCE_DIR}/tests/sigterm_closes_clean.sh $<TARGET_FILE:tnfs> ${CMAKE_SOURCE_DIR}/original)
+            set_tests_properties(sigterm_closes_clean PROPERTIES TIMEOUT 400 SKIP_RETURN_CODE 77)
+        endif()
         add_test(NAME audio_slider_focus COMMAND ${CMAKE_COMMAND} -DTNFS=$<TARGET_FILE:tnfs> -DREPO=${CMAKE_SOURCE_DIR} -DWORK=${CMAKE_BINARY_DIR}/audio_slider_focus -P ${CMAKE_SOURCE_DIR}/tests/audio_slider_focus.cmake)
         # dep65: Restomod's switches kept as the player's choice through Options and Lost Vegas, and the card saying what each track runs
         add_test(NAME variant_choice_kept COMMAND ${CMAKE_COMMAND} -DTNFS=$<TARGET_FILE:tnfs> -DREPO=${CMAKE_SOURCE_DIR} -DWORK=${CMAKE_BINARY_DIR}/variant_choice_kept -P ${CMAKE_SOURCE_DIR}/tests/variant_choice_kept.cmake)
