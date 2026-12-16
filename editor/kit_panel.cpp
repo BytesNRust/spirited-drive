@@ -73,7 +73,12 @@ void import_card(App *a)
     if (ImGui::InputText("##import_description", m->description, sizeof m->description)) a->aw6_edited = 1;
     ui_probe("import_description");
     import_times(a);
-    if (m->author[0] != '\0') ImGui::Text("By %s", m->author);
+    if (m->author[0] != '\0') {   // the credits of the imported track: shown, never typed
+        ImGui::Text("By %s", m->author);
+        ImGui::SameLine();
+        help_marker("Comes from the imported track and stays with it, also in the zip you share.");
+        ui_probe("import_author_help");
+    }
     ImGui::Text("Id  %s", m->id);
     ImGui::Text("Stem  %s", m->stem);
     ImGui::Text("%s  %s", strcmp(m->kind, "circuit") == 0 ? "Circuit, laps" : "Stages", strcmp(m->kind, "circuit") == 0 ? m->laps : m->segments);
