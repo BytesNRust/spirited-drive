@@ -170,6 +170,9 @@ static void installed_step(Manager *m, InstallJob *job)
         m->pick_asked = 0;
         manager_window_pick_zip();
     }
+#ifndef TNFS_CONTENT_PAGES
+    m->zip[0] = '\0';   /* no Mods page: a dropped zip is left alone */
+#endif
     if (m->zip[0] != '\0' && !m->installing) {
         m->installed_message[0] = '\0';
         m->page = PAGE_INSTALLED;   /* a zip dropped on another page: its answer is here */
@@ -461,7 +464,9 @@ int main(int argc, char **argv)
             }
             if (m.message[0] != '\0') printf("message: %s\n", m.message);
             if (m.page == PAGE_SETTINGS) printf("settings: %s\n", manager_game_state(&m));
+            #ifdef TNFS_CONTENT_PAGES
             if (m.page == PAGE_PLAY) printf("play hint: %s\n", MANAGER_PLAY_HELP);
+#endif
             if (m.page == PAGE_INSTALLED) printf("mods note: %s\n", MANAGER_MODS_NOTE);
             if (m.page == PAGE_PLAY) printf("play header: Spirited Drive %s|icon=%s\n", TNFS_VERSION, m.icon != NULL ? "yes" : "no");
             if (m.choice.mode == PLAY_RESTOMOD && m.notice[0] != '\0') printf("notice: %s\n", m.notice);
