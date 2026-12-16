@@ -3885,6 +3885,7 @@ if(NOT EMSCRIPTEN)
             add_test(NAME sigterm_closes_clean COMMAND sh ${CMAKE_SOURCE_DIR}/tests/sigterm_closes_clean.sh $<TARGET_FILE:tnfs> ${CMAKE_SOURCE_DIR}/original)
             set_tests_properties(sigterm_closes_clean PROPERTIES TIMEOUT 400 SKIP_RETURN_CODE 77)
         endif()
+        add_test(NAME audio_slider_pointer COMMAND ${CMAKE_COMMAND} -DTNFS=$<TARGET_FILE:tnfs> -DREPO=${CMAKE_SOURCE_DIR} -DWORK=${CMAKE_BINARY_DIR}/audio_slider_pointer -P ${CMAKE_SOURCE_DIR}/tests/audio_slider_pointer.cmake)
         add_test(NAME audio_slider_focus COMMAND ${CMAKE_COMMAND} -DTNFS=$<TARGET_FILE:tnfs> -DREPO=${CMAKE_SOURCE_DIR} -DWORK=${CMAKE_BINARY_DIR}/audio_slider_focus -P ${CMAKE_SOURCE_DIR}/tests/audio_slider_focus.cmake)
         add_test(NAME audio_slider_stall COMMAND ${CMAKE_COMMAND} -DTNFS=$<TARGET_FILE:tnfs> -DREPO=${CMAKE_SOURCE_DIR} -DWORK=${CMAKE_BINARY_DIR}/audio_slider_stall -P ${CMAKE_SOURCE_DIR}/tests/audio_slider_stall.cmake)
         add_test(NAME audio_slider_taps COMMAND ${CMAKE_COMMAND} -DTNFS=$<TARGET_FILE:tnfs> -DREPO=${CMAKE_SOURCE_DIR} -DWORK=${CMAKE_BINARY_DIR}/audio_slider_taps -P ${CMAKE_SOURCE_DIR}/tests/audio_slider_taps.cmake)
@@ -4154,7 +4155,7 @@ if(CMAKE_C_FLAGS MATCHES "-fsanitize")
     set(TNFS_GAME_TEST_TIMEOUT 300)
 endif()
 foreach(name mods_overlay track_new track_piece_drive track_piece_drive_names pause_map_added car_new model_build reference_mod two_tracks_reflectors trail_frame_skip rain_lamps_masked old_files_startup dev_data_default
-             rain_night_headlights hud_lights_view_change hud_lights_strip menu_music_kept audio_slider_focus audio_slider_stall audio_slider_taps variant_choice_kept shadow_without_light day_plain_present_a day_plain_present_b day_plain_present_c light_edit_reload light_edit_places light_no_tunnel_lines wipers)
+             rain_night_headlights hud_lights_view_change hud_lights_strip menu_music_kept audio_slider_pointer audio_slider_focus audio_slider_stall audio_slider_taps variant_choice_kept shadow_without_light day_plain_present_a day_plain_present_b day_plain_present_c light_edit_reload light_edit_places light_no_tunnel_lines wipers)
     if(TEST ${name})
         set_tests_properties(${name} PROPERTIES TIMEOUT ${TNFS_GAME_TEST_TIMEOUT})
     endif()
@@ -4236,6 +4237,7 @@ set(TNFS_E2E_TESTS
     menu_music_kept
     window_close_asks
     sigterm_closes_clean
+    audio_slider_pointer
     audio_slider_focus
     audio_slider_stall
     audio_slider_taps

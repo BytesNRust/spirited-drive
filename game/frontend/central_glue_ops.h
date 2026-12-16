@@ -148,7 +148,12 @@ static inline void style(void *ctx, int32_t s) { (void)ctx; text_select((TextSty
 static inline void shadowed(void *ctx, const char *text, int32_t x, int32_t y) { (void)ctx; text_draw_shadowed(text, x, y); }
 static inline void text_at(void *ctx, const char *text, int32_t x, int32_t y) { (void)ctx; text_draw(text, x, y); }
 static inline void styles(void *ctx) { (void)ctx; text_build_styles(); }
-static inline void hide(void *ctx) { (void)ctx; video_set_overlay(NULL, 0, 0); }
+static inline void hide(void *ctx)
+{
+    (void)ctx;
+    if (video_overlay_shown()) port_log("mark:pointer off screen\n");   /* port (diagnostic): a present without the pointer */
+    video_set_overlay(NULL, 0, 0);
+}
 /* the screens with a DialogPointer as ctx: its short 00524790 set as 00441798, 00464088 and 00464060 set the one word */
 static inline void show_dialog(void *ctx) { pointer_show(), ((DialogPointer *)ctx)->active = pointer_active(); }
 static inline void activate_dialog(void *ctx) { pointer_activate_if_moved(), ((DialogPointer *)ctx)->active = pointer_active(); }

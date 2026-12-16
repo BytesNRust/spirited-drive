@@ -179,7 +179,9 @@ static void draw(Menu *m, int32_t mode, const AudioMenuState *st, const AudioMen
         blit(m, MODE_DARK[audio_mode], o);
     }
     o->select_default(o->ctx);
-    o->pointer_hide(o->ctx);
+    /* port: not over a slider, whose screen is drawn again as its knob moves: the pointer is composed over the frame at each present, so taking it off would only
+     * present a frame without it (a flicker) */
+    if (m->fade || m->selected < RACE || m->selected > EFFECTS) o->pointer_hide(o->ctx);
     o->blit_own(o->ctx, (const uint8_t *)(intptr_t)o->picture_shape(o->ctx, *st->screen));
     o->unlock(o->ctx);
     o->flip(o->ctx);
