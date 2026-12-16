@@ -510,7 +510,8 @@ static DataRootSource find_data_root(const Options *opt, char *copy, size_t copy
 }
 
 /* port (the first-run wizard): --data as given, else the player's own copy of the CD (<user dir>/gamedata), else a development build's original/, else the wizard asks for the
- * CD's folder and makes the copy. `players_copy`: the data is the player's own copy, made now or before. */
+ * CD's folder and makes the copy. `players_copy`: the data is the player's own copy, made now or before.
+ * 1 found or made, 0 failed, -1 the player cancelled the wizard. */
 static int resolve_data_root(const Options *opt, char *out, size_t out_size, int *players_copy, const char **kind, int new_install)
 {
     char copy[1024];
@@ -523,9 +524,13 @@ static int resolve_data_root(const Options *opt, char *out, size_t out_size, int
     }
     startup_note("setup begins");
     /* port: a new player's first start is counted at the wizard, so one who gives up there is counted too; after its start box, which says so, never before */
-    const int set_up = has_copy && first_run_setup(copy, plays_the_game(opt) ? count_first_start : NULL, new_install && plays_the_game(opt), usage_answered);
+    const FirstRunResult set_up = !has_copy ? FIRST_RUN_FAILED : first_run_setup(copy, plays_the_game(opt) ? count_first_start : NULL, new_install && plays_the_game(opt), usage_answered);
     startup_note("setup ends");
-    if (!set_up) {
+    if (set_up == FIRST_RUN_CANCELLED) {   /* port: the player's own choice: the run ends well (a launcher reads any other code as a crash) */
+        port_log("first run: setup cancelled\n");
+        return -1;
+    }
+    if (set_up != FIRST_RUN_DONE) {
         port_fatal("no game data: run it once without --data on a machine with a display and choose the CD's folder, or give --data DIR\n");
         return 0;
     }
@@ -641,7 +646,8 @@ int main(int argc, char **argv)
         usage_run_setup();
         port_usage_start();                              /* port: a session that ended badly is told; this one is marked (only with consent) */
     }
-    if (!resolve_data_root(&opt, data_root, sizeof data_root, &players_copy, &data_kind, new_install)) return EXIT_FAILURE;
+    const int rooted = resolve_data_root(&opt, data_root, sizeof data_root, &players_copy, &data_kind, new_install);
+    if (rooted <= 0) return rooted < 0 ? EXIT_SUCCESS : EXIT_FAILURE;
     mod_store_set_cd(data_root);   /* port: an install from the game's menus takes a format 2 mod's CD files from here */
     if (plays_the_game(&opt)) count_first_start();   /* a start with no wizard; with one it is already counted */
     if (opt.mode != 0 || opt.edition != NULL)   /* after the wizard, whose choice of mode is the player's own and stays saved */
