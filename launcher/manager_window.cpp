@@ -67,8 +67,7 @@ static void rescale(float scale)
 }
 
 static float g_display_scale = 1.0f;
-static int g_pad_mode = 0;   // a pad button was the last input: the targets are 1.5 times larger (a Deck's screen, read from the sofa) until the mouse moves
-static const float PAD_SCALE = 1.5f;
+static int g_pad_mode = 0;   // a pad button was the last input, until the mouse moves; the size does not change (the design fills the window)
 
 // The window's content scale: what the display asks (150 %) over what SDL already gives the window as pixel density (a Retina Mac's points are scaled by the OS, so 1).
 static void apply_display_scale(bool first)
@@ -76,7 +75,7 @@ static void apply_display_scale(bool first)
     const float density = SDL_GetWindowPixelDensity(g_win);
     const float display = SDL_GetWindowDisplayScale(g_win);
     g_display_scale = density > 0.0f && display > 0.0f ? display / density : 1.0f;
-    rescale(g_display_scale * (g_pad_mode ? PAD_SCALE : 1.0f));
+    rescale(g_display_scale);
     if (first && g_display_scale > 1.0f) {
         int w = 0, h = 0;
         SDL_GetWindowSize(g_win, &w, &h);
@@ -88,7 +87,6 @@ static void set_pad_mode(int on)
 {
     if (on == g_pad_mode) return;
     g_pad_mode = on;
-    rescale(g_display_scale * (on ? PAD_SCALE : 1.0f));
 }
 
 int manager_window_pad_mode(void) { return g_pad_mode; }

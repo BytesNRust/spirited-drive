@@ -38,9 +38,9 @@ SDL_Renderer *manager_window_renderer(void);
 /* which faces are in use, for the tests */
 void manager_window_font_line(char *out, size_t cap);
 
-/* 1 while a pad button was the last input (the targets are larger), 0 once the mouse moved */
+/* 1 while a pad button was the last input, 0 once the mouse moved */
 int manager_window_pad_mode(void);
-/* the scale the style and the text are drawn at now: what the display asks beyond its pixel density (1 on a Mac), times 1.5 in pad mode */
+/* the scale the style and the text are drawn at now: what the display asks beyond its pixel density (1 on a Mac) */
 float manager_window_scale(void);
 /* the middle of the widget drawn under `name` in the last frame (ui_probe.h): 1, or 0 when there is none */
 int manager_window_find(const char *name, float *x, float *y);
