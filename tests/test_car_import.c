@@ -788,6 +788,92 @@ static void test_raw_takes_an_added_bitmap(const uint8_t *viper, size_t viper_le
     free(far_ok), free(both), free(back), free(own);
 }
 
+/* a level's bank of a CFM (0 high, 1 low) */
+static size_t bank_of(const uint8_t *cfm, size_t len, int level, ShpiDescEntry *bank)
+{
+    const uint8_t *child[CFM_CHILDREN];
+    size_t clen[CFM_CHILDREN], n = 0;
+    ExchangeError err = { { 0 } };
+    CHECK(cfm_describe(cfm, len, child, clen, &err) && shpi_describe(child[2 * level + 1], clen[2 * level + 1], bank, 64, &n, &err));
+    return n;
+}
+
+static const ShpiDescEntry *entry_named(const ShpiDescEntry *bank, size_t n, const char *name)
+{
+    for (size_t i = 0; i < n; i++)
+        if (memcmp(bank[i].name, name, 4) == 0) return &bank[i];
+    return NULL;
+}
+
+/* how far (6 bits a channel) the colour of texel `k` of `bitmap` through `pal` (6-bit 0x22 or 8-bit 0x24) is from r g b */
+static int off(const ShpiDescEntry *pal, const ShpiDescEntry *bitmap, size_t k, int r, int g, int b)
+{
+    const uint8_t *c = pal->data + 3 * bitmap->data[k];
+    const int s = pal->type == 0x24 ? 2 : 0;
+    const int d[3] = { abs((c[0] >> s) - r), abs((c[1] >> s) - g), abs((c[2] >> s) - b) };
+    return d[0] > d[1] ? (d[0] > d[2] ? d[0] : d[2]) : (d[1] > d[2] ? d[1] : d[2]);
+}
+
+/* own_ramp: the car's palette from its own pictures, the ramp as the paint's shades in !xxx; the tyres keep their colours */
+static void test_own_palette(const uint8_t *donor, size_t donor_len, const FileSet *pngs)
+{
+    char *text = car_obj(0, 0, 0);
+    ObjModel obj;
+    ExchangeError err = { { 0 } };
+    CHECK(obj_read((const uint8_t *)text, strlen(text), (const uint8_t *)CAR_MTL, strlen(CAR_MTL), &obj, &err));
+    CarImportIn in = input(donor, donor_len, &obj, pngs);
+    uint8_t ramp[CAR_IMPORT_RAMP * 3];
+    for (int i = 0; i < CAR_IMPORT_RAMP; i++) ramp[3 * i] = 0, ramp[3 * i + 1] = (uint8_t)(63 - i), ramp[3 * i + 2] = 0;
+    in.own_ramp = ramp;
+    in.low = &obj, in.low_pngs = pngs;   /* the donor's far palette is 8-bit */
+    uint8_t *cfm = NULL;
+    size_t len = 0;
+    int32_t half[3];
+    CHECK(car_import(&in, &cfm, &len, half, &err));
+    if (cfm == NULL) fprintf(stderr, "car_import: %s\n", err.message);
+    Donor d;
+    CHECK(donor_of(donor, donor_len, &d));
+    for (int level = 0; cfm != NULL && level < 2; level++) {
+        ShpiDescEntry bank[64];
+        const size_t n = bank_of(cfm, len, level, bank);
+        const ShpiDescEntry *pal = entry_named(bank, n, "!PAL"), *paint = NULL;
+        CHECK(pal != NULL);
+        if (pal == NULL) break;
+        for (size_t i = 0; i < n; i++)
+            if (bank[i].type == 0x7b && bank[i].width == 16 && bank[i].height == 8) paint = &bank[i];
+        CHECK(paint != NULL && off(pal, paint, 5, 50, 7, 7) <= 1);   /* 200 30 30 kept, not the donor's nearest */
+        ShpiDescEntry theirs[64];
+        const size_t theirs_n = bank_of(donor, donor_len, level, theirs);
+        const ShpiDescEntry *their_pal = entry_named(theirs, theirs_n, "!PAL");
+        CHECK(their_pal != NULL && pal->type == their_pal->type && memcmp(pal->data + 750, their_pal->data + 750, 18) == 0);   /* the special entries */
+        if (level == 1) continue;
+        const ShpiDescEntry *xxx = entry_named(bank, n, "!xxx");
+        CHECK(xxx != NULL && memcmp(xxx->data, ramp, sizeof ramp) == 0);
+        int tyres = 0;
+        for (size_t i = 0; i < n; i++) {
+            if (bank[i].type != 0x7b || memcmp(bank[i].name, "tyr", 3) != 0) continue;
+            const char name[5] = { bank[i].name[0], bank[i].name[1], bank[i].name[2], bank[i].name[3], 0 };
+            const ShpiDescEntry *was = entry_named(d.bank, d.bank_n, name), *old = entry_named(d.bank, d.bank_n, "!PAL");
+            if (was == NULL) continue;
+            tyres++;
+            int worst = 0;
+            for (size_t k = 0; k < (size_t)bank[i].width * bank[i].height; k++) {
+                if (was->data[k] >= 250) { CHECK(bank[i].data[k] == was->data[k]); continue; }
+                const uint8_t *c = old->data + 3 * was->data[k];
+                const int sh = old->type == 0x24 ? 2 : 0;
+                const int e = off(pal, &bank[i], k, c[0] >> sh, c[1] >> sh, c[2] >> sh);
+                worst = e > worst ? e : worst;
+            }
+            CHECK(worst <= 8);
+        }
+        CHECK(tyres > 0);
+    }
+    free(cfm);
+    mesh_desc_free(&d.mesh);
+    obj_free(&obj);
+    free(text);
+}
+
 int main(void)
 {
     size_t n = 0;
@@ -801,6 +887,7 @@ int main(void)
     add_png(&pngs, "paint.png", 16, 8, 200, 30, 30, 255);
     add_png(&pngs, "seat.png", 8, 8, 60, 60, 60, 0);   /* one clear texel */
     test_obj(donor, n, &pngs);
+    test_own_palette(donor, n, &pngs);
     refused_obj(donor, n, &pngs, 1, 0, "wheel_fl");
     refused_obj(donor, n, &pngs, 0, 1, "wheel_fr");
     test_twins(donor, n, &pngs);
