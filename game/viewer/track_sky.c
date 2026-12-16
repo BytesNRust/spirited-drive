@@ -89,7 +89,7 @@ void track_sky_load(TrackInfo *info, RacePaletteTint *tint, const char *data_roo
     name = track_look_of(name);   /* port (studio clones): the exe's built-in sky rows are keyed by the CD's stems */
     char stem[16] = { 0 };
     for (size_t i = 0; name[i] != '\0' && i + 1 < sizeof stem; i++) stem[i] = (char)tolower((unsigned char)name[i]);
-    InfoFile f = { (const char *)text, (const char *)text + (text != NULL ? size : 0), tint };
+    InfoFile f = { (const char *)text, text != NULL ? (const char *)text + size : NULL, tint };   /* no file: no NULL + 0, which clang's UBSan stops on */
     *tint = (RacePaletteTint){ 0x10000, 0x100, 0, 0x100, 0x100 };
     const TrackInfoOps ops = { &f, info_open, info_gets, info_close, info_tint };
     const TrackInfoInputs in = { stem, "", 1, time_of_day, 1, edit == SKY_OWN_FILE };
