@@ -51,37 +51,41 @@ print("red pixels %d, blue pixels %d" % (red, blue))
 sys.exit(0 if red > 500 and blue == 0 else 1)
 EOF
 
-# the first page tells a new player what to do
-"$content" --user "$work/player" --frames 3 --click play_hint > "$work/out" 2>&1 || fail "the Play page does not say what to do"
-grep -q '^play hint: To add cars or tracks, install them on Mods, then' "$work/out" || fail "the Play page names the Installed tab, not Mods: $(grep '^play hint' "$work/out")"
-
 # the Mods page says where mods are used
 "$content" --user "$work/player" --frames 3 --click page_installed > "$work/out" 2>&1 || fail "the Manager did not run"
 has "mods note: Mods are used in Restomod's editions; Stock and Restored load none."
 "$content" --user "$work/player" --frames 3 --click page_settings > "$work/out" 2>&1 || fail "the Manager did not run"
 ! grep -q '^mods note:' "$work/out" || fail "the Mods note is on another page"
 
-# the first page has a plain line to the project's Discussions; a scripted run says the address instead of opening the browser, and sends nothing
-"$manager" --user "$work/player" --frames 3 --click feedback_link > "$work/out" 2>&1 || fail "the Play page has no feedback link"
-has "open page: https://github.com/BytesNRust/spirited-drive/discussions"
+# under the Play page, three links to the project; a scripted run says the address instead of opening the browser, and sends nothing
+for link in "report_link https://github.com/BytesNRust/spirited-drive/issues/new/choose" \
+            "feedback_link https://github.com/BytesNRust/spirited-drive/discussions" \
+            "star_link https://github.com/BytesNRust/spirited-drive"; do
+    "$manager" --user "$work/player" --frames 3 --click "${link%% *}" > "$work/out" 2>&1 || fail "the Play page has no ${link%% *}"
+    has "open page: ${link#* }"
+done
 
-# the Play page opens with the game's icon, its name and version; each mode has one line saying what it is
-"$manager" --user "$work/player" --frames 3 --click mode_stock --click mode_restored --click mode_restomod > "$work/out" 2>&1 || fail "the Manager did not run"
-grep -q '^play header: Spirited Drive .*|icon=yes$' "$work/out" || fail "the Play page has no header with the icon"
-has "mode note: The 1996 game as it shipped."
-has "mode note: The same game on a modern screen."
-grep -q '^mode note: Weather, four times of day' "$work/out" || fail "Restomod has no line saying what it is"
-"$manager" --user "$work/player" --frames 3 --click page_settings > "$work/out" 2>&1 || fail "the Manager did not run"
-grep -q '^play header:' "$work/out" && [ "$(grep -c '^play header:' "$work/out")" = 1 ] || fail "the header belongs to the Play page"
+# the status block says what is there and what Play would start; a missing value is a dash, and the edition is Restomod's only
+"$manager" --user "$work/player" --game "$work/a game" --frames 3 > "$work/out" 2>&1 || fail "the Manager did not run"
+grep -qE '^status: (Installed|Not installed)\|[0-9][^|]*\|Restomod\|Standard$' "$work/out" || fail "the status block: $(grep '^status' "$work/out")"
+"$manager" --user "$work/player" --game "$work/a game" --frames 3 --click mode_stock > "$work/out" 2>&1 || fail "the Manager did not run"
+last=$(grep '^status: ' "$work/out" | tail -1)
+case "$last" in *"|Stock|—") ;; *) fail "Stock in the status block: $last" ;; esac
+"$manager" --user "$work/player" --game "" --frames 3 > "$work/out" 2>&1 || fail "the Manager did not run"
+grep -qE '^status: [^|]*\|—\|' "$work/out" || fail "with no game the version is not a dash: $(grep '^status' "$work/out")"
 
-# Play is the big button at the right of the top bar, under the header, with a margin to the window's edge (960 wide)
+# PLAY is the largest word, at the bottom right of the page, above the status block; the links are below it
 "$manager" --user "$work/player" --game "$work/a game" --frames 3 > "$work/out" 2>&1 || fail "the Manager did not run"
 line=$(sed -n 's/^play button: //p' "$work/out" | head -1)
 [ -n "$line" ] || fail "the Play button was not drawn"
-python3 -I - "$line" <<'EOF2' || fail "the Play button is not big and at the right with a margin: $line"
+link=$(sed -n 's/^report link: //p' "$work/out" | head -1)
+[ -n "$link" ] || fail "no report link"
+python3 -I - "$line" "$link" <<'EOF2' || fail "PLAY is not big at the bottom right above the links: $line / $link"
 import sys
 x, y, w, h = (float(v) for v in sys.argv[1].split("|"))
-sys.exit(0 if x + w <= 960 - 12 and x + w >= 960 - 60 and w >= 100 and h >= 36 and 90 < y < 150 else 1)
+lx, ly, lw, lh = (float(v) for v in sys.argv[2].split("|"))
+ok = 900 <= x + w <= 960 - 12 and w >= 180 and h >= 70 and y > 340 and y + h <= 470 and ly >= 472 and ly + lh <= 640 and 900 <= lx + lw <= 948
+sys.exit(0 if ok else 1)
 EOF2
 
 # Settings says the state of the game: found with the version, missing, or not found

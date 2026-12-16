@@ -3,10 +3,9 @@
 
 #include "catalogue_page.h"
 #include "editions_page.h"
-#include "help_marker.h"
 #include "imgui.h"
 #include "manager_fonts.h"
-#include "play.h"
+#include "manager_play_page.h"
 #include "text_elided.h"
 #include "tnfs_version.h"
 #include "ui_probe.h"
@@ -29,119 +28,12 @@ const ImU32 CREAM = IM_COL32(0xE8, 0xD0, 0xB0, 255), BAR = IM_COL32(0xF8, 0xC8, 
 const ImU32 LINE = IM_COL32(0x70, 0x30, 0x28, 255), SHADOW = IM_COL32(0, 0, 0, 255), TITLE_RED = IM_COL32(0xEE, 0, 0, 255);
 const float UI_FONT_HEADING = 36.0f;
 
-const char *const MODE_NAMES[PLAY_MODES] = { "Stock", "Restored", "Restomod" };
-const char *const STANDARD = "Standard";
-const float EDITION_CHARS = 20.0f;
-
-void edition_row(Manager *m, const char *id, const char *name)
-{
-    char probe[sizeof("edition_original") + EDITION_ID_MAX];
-    SDL_snprintf(probe, sizeof probe, "edition_%s", id[0] != '\0' ? id : "original");
-    ImGui::PushID(probe);   // two editions may share a name
-    if (ImGui::Selectable(name, SDL_strcmp(m->choice.edition, id) == 0)) SDL_strlcpy(m->choice.edition, id, sizeof m->choice.edition);
-    ui_probe(probe);
-    ImGui::PopID();
-}
-
-// the edition is Restomod's: greyed with the other modes
-void edition_combo(Manager *m, float right)   // `right`: where the combo and its name must end
-{
-    const char *shown = STANDARD;
-    for (int i = 0; i < m->edition_count; ++i)
-        if (SDL_strcmp(m->choice.edition, m->editions[i].id) == 0) shown = m->editions[i].name;
-    ImGui::BeginDisabled(m->choice.mode != PLAY_RESTOMOD);
-    const float name_w = ImGui::CalcTextSize("Edition").x + ImGui::GetStyle().ItemInnerSpacing.x;
-    ImGui::SetNextItemWidth(SDL_min(ImGui::CalcTextSize("0").x * EDITION_CHARS, right - ImGui::GetCursorPosX() - name_w));
-    const bool open = ImGui::BeginCombo("Edition", shown);
-    ui_probe("edition");
-    if (open) {
-        edition_row(m, "", STANDARD);
-        for (int i = 0; i < m->edition_count; ++i) edition_row(m, m->editions[i].id, m->editions[i].name);
-        ImGui::EndCombo();
-    }
-    ImGui::EndDisabled();
-    if (m->choice.mode != PLAY_RESTOMOD) why_disabled("Editions are Restomod's.");
-}
-
 void choose_game_button(Manager *m, const char *probe)
 {
     ImGui::BeginDisabled(m->running != 0);
     if (ImGui::Button("Choose the game...")) m->game_asked = 1;
     ui_probe(probe);
     ImGui::EndDisabled();
-}
-
-void play_bar(Manager *m)
-{
-    static const char *const MODE_PROBES[PLAY_MODES] = { "mode_stock", "mode_restored", "mode_restomod" };
-    const bool no_game = m->game[0] == '\0';
-    // Play: the big button at the right of the bar, a margin from the window's edge; the rest of the bar is to its left
-    const float margin = ImGui::GetTextLineHeight() * 1.5f;
-    const float play_w = ImGui::CalcTextSize("0").x * 16.0f, play_h = ImGui::GetFrameHeight() * 2.0f;
-    const float top = ImGui::GetCursorPosY(), left = ImGui::GetCursorPosX();
-    const float play_x = ImGui::GetWindowContentRegionMax().x - play_w - margin;
-    ImGui::SetCursorPos(ImVec2(play_x, top));
-    const bool can_play = !(no_game || m->running || m->installing);
-    ImGui::BeginDisabled(!can_play);
-    ImGui::PushFont(manager_font_display(), UI_FONT_PLAY);
-    if (ImGui::Button(m->running ? "RUNNING" : "PLAY", ImVec2(play_w, play_h))) m->play_asked = 1;
-    ui_probe("play");
-    ImGui::PopFont();
-    ImGui::EndDisabled();
-    // a pad needs no first move to reach Play: it has the focus when the Manager starts and whenever the Play page is opened; Start plays from anywhere
-    static int settled = 0;
-    if (m->page != PAGE_PLAY) settled = 0;
-    else if (++settled == 1 && can_play) ImGui::SetKeyboardFocusHere(-1);
-    if (can_play && ImGui::IsKeyPressed(ImGuiKey_GamepadStart, false)) m->play_asked = 1;
-    // the row is level with the button's middle: a D-pad left from Play goes to what is beside its centre, not above it
-    ImGui::SetCursorPos(ImVec2(left, top + (play_h - ImGui::GetFrameHeight()) * 0.5f));
-    for (int i = 0; i < PLAY_MODES; ++i) {
-        if (ImGui::RadioButton(MODE_NAMES[i], m->choice.mode == i)) m->choice.mode = i;
-        ui_probe(MODE_PROBES[i]);
-        ImGui::SameLine();
-    }
-    edition_combo(m, play_x - ImGui::GetStyle().ItemSpacing.x);
-    if (no_game) {
-        ImGui::SameLine();
-        why_disabled("The game was not found.");
-        ImGui::SameLine();
-        choose_game_button(m, "choose_game");
-    }
-    ImGui::TextDisabled("%s", play_mode_note(m->choice.mode));
-    ImGui::PushTextWrapPos(play_x - ImGui::GetStyle().ItemSpacing.x);   // the notes stay left of the button
-    if (m->choice.mode == PLAY_RESTOMOD && m->notice[0] != '\0') ImGui::TextWrapped("%s", m->notice);
-    if (m->message[0] != '\0') ImGui::TextWrapped("%s", m->message);
-    ImGui::PopTextWrapPos();
-    if (ImGui::GetCursorPosY() < top + play_h) ImGui::SetCursorPosY(top + play_h);
-    ImGui::Separator();
-}
-
-// the Play page's top: the Manager's icon, the game's name and its version
-void play_header(const Manager *m)
-{
-    const float side = ImGui::GetTextLineHeight() * 3.0f;
-    if (m->icon != nullptr) {
-        ImGui::Image(reinterpret_cast<ImTextureID>(m->icon), ImVec2(side, side));
-        ImGui::SameLine();
-    }
-    ImGui::BeginGroup();
-    ImGui::PushFont(manager_font_display(), UI_FONT_TITLE);
-    ImGui::TextUnformatted("Spirited Drive");
-    ImGui::PopFont();
-    ImGui::TextDisabled("Version %s", TNFS_VERSION);
-    ImGui::EndGroup();
-}
-
-// the bottom of the Play page, set apart by a rule: where to say a bug, an idea or hello (no icon: it is plain text and a button)
-void feedback_block(Manager *m)
-{
-    const float room = ImGui::GetContentRegionAvail().y - ImGui::GetFrameHeightWithSpacing() - 3.0f * ImGui::GetTextLineHeightWithSpacing();
-    if (room > 0.0f) ImGui::Dummy(ImVec2(0.0f, room));
-    ImGui::Separator();
-    ImGui::TextUnformatted("Found a bug? Got an idea? Or just want to say hi?");
-    ImGui::TextUnformatted("We read everything, in the open, on GitHub Discussions.");
-    if (ImGui::Button("Open Discussions in your browser")) m->feedback_asked = 1;
-    ui_probe("feedback_link");
 }
 
 // the pages the menu has: Editions and Mods stay hidden until they ship, the Catalogue until it is published
@@ -411,12 +303,9 @@ void page(Manager *m)
     if (m->page == PAGE_EDITIONS && m->shown != PAGE_EDITIONS) editions_model_load(m->model);
     m->shown = m->page;
     ImGui::BeginChild("page", ImVec2(0, 0));
-    if (m->page == PAGE_PLAY) play_header(m);
-    else {
-        ImGui::PushFont(manager_font_display(), UI_FONT_TITLE);
-        ImGui::TextUnformatted(manager_page_name(m->page));
-        ImGui::PopFont();
-    }
+    ImGui::PushFont(manager_font_display(), UI_FONT_TITLE);
+    ImGui::TextUnformatted(manager_page_name(m->page));
+    ImGui::PopFont();
     ImGui::Separator();
     if (m->page == PAGE_EDITIONS) {
         editions_page(m->model, m->picked, m->detail.id, detail_width());
@@ -435,13 +324,6 @@ void page(Manager *m)
         installed_page(m);
     } else if (m->page == PAGE_CATALOGUE) {
         catalogue_page(m);
-    } else {
-        ImGui::TextWrapped("Choose a mode above (and, for Restomod, an edition), then press Play.");
-        ui_probe("play_hint");
-#ifdef TNFS_CONTENT_PAGES
-        ImGui::TextWrapped("%s", MANAGER_PLAY_HELP);   // it names the Mods and Editions pages
-#endif
-        feedback_block(m);
     }
     ImGui::EndChild();
 }
@@ -529,15 +411,20 @@ void manager_ui_frame(Manager *m)
     pages_by_pad(m);
     page_title(m, scale);
     text_menu(m, scale);
-    const float x = MENU_W * scale + gap, y = HEADER_H * scale + gap;
-    ImGui::SetCursorPos(ImVec2(x, y));
-    ImVec4 shade = ImGui::GetStyleColorVec4(ImGuiCol_WindowBg);
-    shade.w = PANEL_SHADE;
-    ImGui::PushStyleColor(ImGuiCol_ChildBg, shade);
-    ImGui::BeginChild("body", ImVec2(view->WorkSize.x - x - gap, view->WorkSize.y - y - gap), ImGuiChildFlags_AlwaysUseWindowPadding | ImGuiChildFlags_NavFlattened);   // one window to a pad, the menu included
-    ImGui::PopStyleColor();
-    play_bar(m);
-    page(m);
-    ImGui::EndChild();
+    if (m->page == PAGE_PLAY) {
+        m->shown = PAGE_PLAY;
+        manager_play_page(m);
+        manager_status_block(m);
+    } else {
+        const float x = MENU_W * scale + gap, y = HEADER_H * scale + gap;
+        ImGui::SetCursorPos(ImVec2(x, y));
+        ImVec4 shade = ImGui::GetStyleColorVec4(ImGuiCol_WindowBg);
+        shade.w = PANEL_SHADE;
+        ImGui::PushStyleColor(ImGuiCol_ChildBg, shade);
+        ImGui::BeginChild("body", ImVec2(view->WorkSize.x - x - gap, view->WorkSize.y - y - gap), ImGuiChildFlags_AlwaysUseWindowPadding | ImGuiChildFlags_NavFlattened);   // one window to a pad, the menu included
+        ImGui::PopStyleColor();
+        page(m);
+        ImGui::EndChild();
+    }
     ImGui::End();
 }

@@ -28,13 +28,14 @@ typedef struct {
     int game_asked;              /* set by a Choose the game button; the program opens the system's file dialog */
     char picked_game[PLAY_GAME_MAX]; /* what was picked there; "" when nothing new was */
     int play_asked;              /* set by Play's button; the program starts the game */
-    int feedback_asked;          /* the Play page's Discussions link; the program opens it in the browser */
+    int report_asked;            /* the status block's links: a new Issue, the Discussions and the project's page, each opened in the browser */
+    int feedback_asked;
+    int star_asked;
     int folder_asked;            /* Settings' button; the program opens the player folder */
     char message[MANAGER_MESSAGE]; /* what went wrong with the last run, "" when nothing did */
     char notice[MANAGER_MESSAGE];  /* why the chosen edition cannot be played, "" when it can */
     char noticed[EDITION_ID_MAX + 1]; /* the edition `notice` was made for */
     int notice_stale;              /* set when mods or editions changed, to have the notice made again */
-    SDL_Texture *icon;           /* the Manager's icon, the Play page's header; NULL when it did not load */
     SDL_Texture *background;     /* the art behind every page, header band included; NULL when it did not load */
     EditionsModel *model;        /* the Editions page's, read each time the page is opened */
     ManagerPage shown;           /* the page of the last frame */
@@ -68,16 +69,19 @@ typedef struct {
 
 const char *manager_page_name(ManagerPage page);
 const char *manager_game_state(const Manager *m);   /* Settings' line under the game's path: found and the version, or what to do */
-#define MANAGER_PLAY_HELP "To add cars or tracks, install them on Mods, then switch them on in an edition on Editions."
 #define MANAGER_MODS_NOTE "Mods are used in Restomod's editions; Stock and Restored load none."
+
+/* the status block's values: CD data, game version, profile and edition; a missing one is a dash */
+enum { MANAGER_STATUS_VALUES = 4 };
+void manager_status_values(const Manager *m, const char *value[MANAGER_STATUS_VALUES]);
 
 /* what the Catalogue page says of an entry */
 enum { CATALOGUE_ENTRY_INSTALL, CATALOGUE_ENTRY_INSTALLED, CATALOGUE_ENTRY_NEWER_GAME, CATALOGUE_ENTRY_CD, CATALOGUE_ENTRY_UPDATE };
 int catalogue_entry_state(const Manager *m, const CatalogueEntry *e);
 
 /* one frame's widgets, between NewFrame and Render, over the whole window. Their names (ui_probe.h): the menu's rows page_play, page_editions,
- * page_installed, page_catalogue (TNFS_CATALOGUE_PAGE builds) and page_settings; the Play bar's mode_stock, mode_restored, mode_restomod, edition (its list: edition_original and edition_<id>)
- * play and, with no game, choose_game; Settings' settings_choose_game; the Mods page's install and, per mod, remove_<id> (then remove_yes or remove_no), previous_<id> and update_<id> (the Catalogue page's too), use_<id> (Add to edition on the row of a mod no edition uses, then add_new or add_in_<edition>), and after an install add_to_edition (then add_new or add_in_<edition>), show_<id> (its name: the panel says it) and the Editions page's pick<row> (its row's name) */
+ * page_installed, page_catalogue (TNFS_CATALOGUE_PAGE builds) and page_settings; the Play page's and the status block's (manager_play_page.h);
+ * Settings' settings_choose_game; the Mods page's install and, per mod, remove_<id> (then remove_yes or remove_no), previous_<id> and update_<id> (the Catalogue page's too), use_<id> (Add to edition on the row of a mod no edition uses, then add_new or add_in_<edition>), and after an install add_to_edition (then add_new or add_in_<edition>), show_<id> (its name: the panel says it) and the Editions page's pick<row> (its row's name) */
 void manager_ui_frame(Manager *m);
 
 #ifdef __cplusplus

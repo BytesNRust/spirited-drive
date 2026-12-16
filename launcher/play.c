@@ -5,13 +5,6 @@ static const char *const MODE_KEY[PLAY_MODES] = { "stock", "restored", "restomod
 
 const char *play_mode_key(int mode) { return MODE_KEY[mode >= 0 && mode < PLAY_MODES ? mode : PLAY_RESTOMOD]; }
 
-const char *play_mode_note(int mode)
-{
-    static const char *const NOTE[PLAY_MODES] = { "The 1996 game as it shipped.", "The same game on a modern screen.",
-                                                  "Weather, four times of day, night lighting and more, still 8-bit. It takes editions." };
-    return NOTE[mode >= 0 && mode < PLAY_MODES ? mode : PLAY_RESTOMOD];
-}
-
 /* ---- the last choice ---- */
 
 enum { PATH_MAX_LEN = 1024 };
