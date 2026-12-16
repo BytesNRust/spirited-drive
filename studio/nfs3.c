@@ -1,8 +1,11 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 #include "studio/nfs3.h"
 
+#include "formats/car_piece.h"
+#include "formats/mod_ini.h"
 #include "formats/nfs3.h"
 #include "formats/nfs3_model.h"
+#include "formats/nfs3_physics.h"
 #include "formats/psx_bigf.h"
 #include "iso/iso9660.h"
 #include "studio/car_import.h"
@@ -126,8 +129,8 @@ static int list(const char *path, ExchangeError *err)
     return read > 0;
 }
 
-/* the disc's car `code` as what car import takes */
-static int read_model(const char *path, const char *code, Nfs3Model *model, ExchangeError *err)
+/* the disc's car `code` as what car import takes, and its carp.txt (malloc'd) for the physics */
+static int read_model(const char *path, const char *code, Nfs3Model *model, uint8_t **carp_text, size_t *carp_len, ExchangeError *err)
 {
     static char codes[CARS][CODE];
     Disc disc = { 0 };
@@ -147,11 +150,54 @@ static int read_model(const char *path, const char *code, Nfs3Model *model, Exch
     int ok = psx_bigf_member(viv, size, "car.fce", &fce, &fce_size) && psx_bigf_member(viv, size, "car00.tga", &tga, &tga_size);
     if (!ok) exchange_fail(err, "%s: CAR.VIV has no car.fce or no car00.tga", code);
     double wheelbase = 0;
-    if (ok && psx_bigf_member(viv, size, "carp.txt", &carp, &carp_size)) nfs3_carp_values(carp, carp_size, TAG_WHEELBASE, &wheelbase, 1);
+    if (ok && !psx_bigf_member(viv, size, "carp.txt", &carp, &carp_size)) ok = 0, exchange_fail(err, "%s: CAR.VIV has no carp.txt", code);
+    if (ok) nfs3_carp_values(carp, carp_size, TAG_WHEELBASE, &wheelbase, 1);
+    if (ok && (*carp_text = malloc(carp_size + 1)) == NULL) ok = 0, exchange_fail(err, "out of memory");
+    if (ok) memcpy(*carp_text, carp, carp_size), *carp_len = carp_size;
     ok = ok && nfs3_fce_read(fce, fce_size, &car, err) && nfs3_model_make(&car, tga, tga_size, wheelbase, model, err);
     nfs3_car_free(&car);
     free(viv);
     return ok;
+}
+
+/* mod.ini's abs= as the disc's car has it */
+static int card_abs(const char *piece, int abs, ExchangeError *err)
+{
+    char path[PATH_MAX], out[MOD_INI_MAX_SIZE + 1], why[160];
+    snprintf(path, sizeof path, "%s/mod.ini", piece);
+    size_t size = 0, len = 0;
+    uint8_t *text = fsio_read_file(path, &size, err);
+    if (text == NULL) return 0;
+    const int ok = mod_ini_set((const char *)text, size, "abs", abs ? "yes" : "no", out, sizeof out, &len, NULL, why, sizeof why);
+    free(text);
+    if (!ok) { exchange_fail(err, "%s: %s", path, why); return 0; }
+    return fsio_write_atomic(path, (const uint8_t *)out, len, err);
+}
+
+/* carp.txt over the donor's PBS and PDN, the piece's own copies */
+static int apply_physics(const char *piece, const char *stem, const uint8_t *carp, size_t carp_len, ExchangeError *err)
+{
+    char rel[CAR_PIECE_FILES][CAR_PIECE_PATH], pdn_path[PATH_MAX], pbs_path[PATH_MAX];
+    car_piece_paths(stem, rel);
+    snprintf(pdn_path, sizeof pdn_path, "%s/%s", piece, rel[1]);
+    snprintf(pbs_path, sizeof pbs_path, "%s/%s", piece, rel[2]);
+
+    uint8_t pbs[PBS_SIZE], pdn[PDN_SIZE], packed[2 * PBS_SIZE];
+    size_t pbs_size = 0, pdn_size = 0, len = 0;
+    uint8_t *pbs_file = fsio_read_file(pbs_path, &pbs_size, err);
+    uint8_t *pdn_file = pbs_file != NULL ? fsio_read_file(pdn_path, &pdn_size, err) : NULL;
+    int ok = pdn_file != NULL;
+    if (ok && !(pbs_read(pbs, pbs_file, pbs_size) && pdn_read(pdn, pdn_file, pdn_size))) ok = 0, exchange_fail(err, "%s: the donor's PBS or PDN cannot be read", piece);
+    free(pbs_file);
+    free(pdn_file);
+
+    int abs = 0;
+    ok = ok && nfs3_physics_apply(carp, carp_len, pbs, pdn, &abs, err);
+    if (ok && pbs_pack(pbs, packed, sizeof packed, &len) != QFS_OK) ok = 0, exchange_fail(err, "%s: cannot pack the PBS", piece);
+    ok = ok && fsio_write_atomic(pbs_path, packed, len, err);
+    if (ok && pdn_pack(pdn, packed, sizeof packed, &len) != QFS_OK) ok = 0, exchange_fail(err, "%s: cannot pack the PDN", piece);
+    ok = ok && fsio_write_atomic(pdn_path, packed, len, err);
+    return ok && card_abs(piece, abs, err);
 }
 
 static const char *const SOURCE_FILES[] = { "high.obj", "low.obj", "body.mtl", NFS3_MODEL_PICTURE };
@@ -220,12 +266,16 @@ static int import(int argc, char **argv, ExchangeError *err)
 
     Nfs3Model model;
     memset(&model, 0, sizeof model);
-    if (!read_model(disc, code, &model, err)) return 0;
+    uint8_t *carp = NULL;
+    size_t carp_len = 0;
+    if (!read_model(disc, code, &model, &carp, &carp_len, err)) return free(carp), 0;
     char *new_argv[] = { "car", "new", "--template", (char *)donor, "--id", id != NULL ? (char *)id : own_id, "--stem", stem,
                          "--name", name != NULL ? (char *)name : own_name, "--out", (char *)piece, "--data", (char *)data,
                          "--port-data", (char *)port, "--force" };
     const int new_argc = (int)(sizeof new_argv / sizeof new_argv[0]) - (force ? 0 : 1);
-    const int ok = car_command(new_argc, new_argv, err) && import_model(piece, donor, data, &model, err);
+    const int ok = car_command(new_argc, new_argv, err) && import_model(piece, donor, data, &model, err) &&
+                   apply_physics(piece, stem, carp, carp_len, err);
+    free(carp);
     nfs3_model_free(&model);
     return ok;
 }
