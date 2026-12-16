@@ -23,6 +23,7 @@ pk=$repo/tools/package_macos.sh
 job=$(awk '/^  build-macos:/ {f=1; print; next} f && /^  [a-z]/ {exit} f' "$rel")
 printf '%s\n' "$job" | grep -q '^    environment: release$' || fail "build-macos does not use the environment release"
 line() { printf '%s\n' "$job" | grep -n -- "$1" | head -1 | cut -d: -f1; }
+printf '%s\n' "$job" | grep -q 'for app in "dist/Spirited Drive.app" "dist/Spirited Drive Manager.app"' || fail "the Manager's signature is not checked like the game's"
 kc=$(line 'macos_signing_keychain.sh create')
 pkg=$(line 'tools/package_macos.sh build/rel dist')
 nt=$(line 'tools/notarize_macos.sh')
