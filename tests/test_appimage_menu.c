@@ -91,9 +91,14 @@ static void test_made(void)
 static void test_odd_path(void)   /* the desktop entry's quoting: a space, a dollar, a percent sign */
 {
     fresh(1);
-    const AppImageMenu menu = { "/home/p/My $ 100%/SD.AppImage", appdir, data_home };
+    AppImageMenu menu = { "/home/p/My $ 100%/SD.AppImage", appdir, data_home };
     CHECK_EQ_INT(appimage_menu_sync(&menu), APPIMAGE_MENU_PRESENT);
     CHECK(strstr(get(path(GAME)), "\nExec=\"/home/p/My \\\\$ 100%%/SD.AppImage\"\n") != NULL);
+    /* a backslash of the path: four in Exec (the quoting's two, each doubled as in any value), two in a plain value */
+    menu.appimage = "/home/p/a\\b/SD.AppImage";
+    CHECK_EQ_INT(appimage_menu_sync(&menu), APPIMAGE_MENU_PRESENT);
+    CHECK(strstr(get(path(GAME)), "\nExec=\"/home/p/a\\\\\\\\b/SD.AppImage\"\n") != NULL);
+    CHECK(strstr(get(path(GAME)), "\nTryExec=/home/p/a\\\\b/SD.AppImage\n") != NULL);
 }
 
 static void test_moved(void)
