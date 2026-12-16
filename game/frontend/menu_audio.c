@@ -87,6 +87,7 @@ void menu_audio_sound(int32_t s)
 {
     const MenuSoundOps ops = { .voice_start = voice_start };
     menu_sound_play(&sound, config_current(), s, &ops);
+    port_log("mark:menu_sound=%x\n", (unsigned)s);   /* for the walks: which menu sound was asked for */
     drive_audio_pump();
 }
 

@@ -104,5 +104,13 @@ for profile in ${PROFILES:-restomod stock restored}; do
     peek rival 2
 done
 
+# the open panel's rows moved by the keys (the pad's arrows are the same keys) sound as a row under the pointer does (0x47): opened by the mouse on the tile, as a player does
+case ${PROFILES:-restomod} in *restomod*)
+    if walk restomod "$player_page,$(tile),0:WAIT:mark:setup_panel=open:$step,500:DOWN,500:UP,$(back restomod)"; then
+        n=$(awk '/^mark:setup_panel=open/ { open = 1 } /^mark:setup_panel=closed/ { open = 0 } open && /^mark:menu_sound=47$/ { n++ } END { print n + 0 }' "$work/user/logs/spirited-drive.log")
+        [ "$n" = 2 ] || fail "Down and Up in the Car Setup panel sounded $n times, not 2"
+    else fail "the walk through the Car Setup panel's rows"; fi ;;
+esac
+
 [ "$failures" = 0 ] || exit 1
 echo "ok"
