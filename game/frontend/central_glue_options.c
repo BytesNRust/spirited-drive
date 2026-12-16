@@ -211,7 +211,7 @@ void cg_audio(void *ctx, int32_t mode)
         music_fade_out, music_end, audio_track_music, picture_new, move_to, load_art, no_inverse, music_feed, shape,
         cg_palette_set, poll, mark, audio_clock, audio_stop_4a, audio_4a_done, sound, in_rect, audio_volume,
         select_picture, blit, blit_at, audio_blit_at, audio_clip, picture_shape, select_default, hide, nothing, flip,
-        show, audio_buttons, styles, fade_in, deadline_set, cg_deadline_passed, nothing, music, nothing, blit_masked,
+        show, audio_buttons, styles, fade_in, deadline_set, cg_deadline_passed, music, music, nothing, blit_masked,
         ticks, audio_activate, cg_key, cg_key, click, music_cut, audio_voice, audio_effects, music_fade_to,
         audio_effects_volume,
         glue_banner, sound_free, nothing, sound_load, off, net_sync, fade_out, free_handle_inverse, picture_free,

@@ -62,6 +62,7 @@ void sound_stream_next(SoundStream *s, const uint8_t **block, int32_t *frames)
         s->state = 1;
         return;
     }
+    s->starved++;
     *block = sound_ring_at(&s->ring, head + BLOCK_DATA);
     *frames = block_frames(s, head);
 }
