@@ -2,6 +2,7 @@
 #include "app.h"
 
 #include "formats/car_kit_paths.h"
+#include "library.h"
 
 #include <dirent.h>
 #include <stdio.h>
@@ -182,6 +183,7 @@ int app_psd_poll(App *a)
     snprintf(a->status, sizeof a->status, "%s", a->psd.text);
     a->psd_auto_fail = !a->psd.ok;
     app_psd_forget_dir();   /* the conversion may have made the folder's files */
+    library_changed();
     if (!a->psd.ok) a->dash_stale_ticks = 0;   /* the state it failed on is looked at at the next frame, and blocked (app_psd_auto): the regular look is some seconds away, and a PSD saved before it would be taken for it */
     if (a->psd.ok) {
         app_car_reread(a);   /* the lists, and the masks read again (a mask that was open is closed: it was just remade) */
