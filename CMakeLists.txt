@@ -748,6 +748,7 @@ add_library(tnfs_game_logic STATIC
     game/sys/port_old_files.c
     game/sys/port_profile.c
     game/sys/first_profile.c
+    game/sys/first_run_flow.c
     game/sys/dialog_text.c
     game/sys/free_laps.c
     game/sys/reverse_track.c
@@ -2512,6 +2513,10 @@ foreach(name added_gallery_tints input_stand_in_start cd_args net_udp_log log_pa
     target_link_libraries(test_port_usage PRIVATE tnfs_game)
     target_compile_options(test_port_usage PRIVATE ${TNFS_WARNINGS})
     add_test(NAME port_usage COMMAND test_port_usage)
+    add_executable(test_first_run_flow tests/test_first_run_flow.c game/sys/first_run_flow.c)   # the first start's counting, with stand-ins for the counters
+    target_include_directories(test_first_run_flow PRIVATE game . core)
+    target_compile_options(test_first_run_flow PRIVATE ${TNFS_WARNINGS})
+    add_test(NAME first_run_flow COMMAND test_first_run_flow)
     add_executable(test_cheat_switches tests/test_cheat_switches.c)
     target_include_directories(test_cheat_switches PRIVATE game .)
     target_link_libraries(test_cheat_switches PRIVATE tnfs_game)
