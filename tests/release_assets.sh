@@ -138,9 +138,13 @@ grep -q 'Windows GUI' "$pack" || bad "the packer does not check the exe is a GUI
 grep -q 'WIN32_EXECUTABLE' CMakeLists.txt || bad "CMake does not make the release a GUI program: Explorer would open a console window beside the game"
 grep -q 'enable_language(RC)' CMakeLists.txt || bad "CMake does not enable RC: the .rc (icon, name) is not compiled and the exe keeps the default icon"
 grep -q '^1 ICON' "$rc" && grep -q 'VALUE "FileDescription", "Spirited Drive"' "$rc" || bad "$rc has no icon or no Spirited Drive name"
-# Spirited Drive Manager (the optional second program) is in the Build Test packages only, for now: the packers ship it with WITH_MANAGER=1, the release never asks
-grep -v '^ *#' "$rel" | grep -q 'tnfs-launcher\|WITH_MANAGER\|TNFS_LAUNCHER\|Spirited Drive Manager' && bad "the release builds or ships Spirited Drive Manager"
-grep -q '^option(TNFS_LAUNCHER .* ${TNFS_EDITOR})' CMakeLists.txt || bad "a release configuration (editor off) builds the Manager"
+# Spirited Drive Manager (the second program) is in the downloads: the release builds it on the three systems and sets WITH_MANAGER, so the packers and smoke tests take it
+grep -q '^  WITH_MANAGER: "1"' "$rel" || bad "the release does not package the Manager"
+[ "$(grep -c -- '-DTNFS_LAUNCHER=ON' "$rel")" = 3 ] || bad "the release does not configure the Manager on the three systems"
+[ "$(grep -c -- '--target tnfs-launcher' "$rel")" = 3 ] || bad "the release does not build the Manager on the three systems"
+grep -q 'check_dmg_contents.sh dist/\*.dmg 0 1$' "$rel" || bad "the release does not require the Manager in the DMG"
+grep -q 'Spirited Drive Manager.*in the downloads\|in the downloads.*Spirited Drive Manager' NOTICE.md && ! grep -q 'neither of them in the downloads' NOTICE.md || bad "NOTICE.md does not say the downloads hold the Manager (and so Dear ImGui)"
+grep -q '^option(TNFS_LAUNCHER .* ${TNFS_EDITOR})' CMakeLists.txt || bad "a build without the editor builds the Manager unasked"
 bt=.github/workflows/build-test.yml
 grep -q '^  WITH_MANAGER: "1"' "$bt" || bad "Build Test does not package the Manager"
 [ "$(grep -c -- '-DTNFS_LAUNCHER=ON' "$bt")" = 3 ] || fail_bt=1
