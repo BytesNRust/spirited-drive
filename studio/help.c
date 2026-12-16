@@ -163,12 +163,14 @@ static const char *const HELP_MOD =
 
 static const char *const HELP_NFS3 =
     "usage: tnfs-studio nfs3 list DISC\n"
-    "       tnfs-studio nfs3 import DISC COD PIECE [--donor CAR] [--id ID] [--name NAME] [--data DIR] [--port-data DIR] [--force]\n"
+    "       tnfs-studio nfs3 import DISC COD PIECE [--donor CAR] [--id ID] [--name NAME]\n"
+    "                                  [--wheel-size PERCENT] [--data DIR] [--port-data DIR] [--force]\n"
     "DISC             your own Need for Speed III disc: the folder that holds GAMEDATA, or its .iso. Read only; list prints one line a car\n"
     "COD              the car's folder under GAMEDATA/CARMODEL, as list names it\n"
     "PIECE            the car piece to make: that car's shape, colours, engine, names and photos, with everything else the donor's\n"
     "--donor CAR      the car of your CD it grips, steers and sounds like (default viper)\n"
     "--id ID          the mod's id (default nfs3-COD)\n"
+    "--wheel-size PERCENT  how big the wheels are drawn, 50 to 150 (default 100)\n"
     "--name NAME      the car's name (default the disc's, else COD)\n"
     "--data DIR       the game's data (default original)\n"
     "--port-data DIR  the port's data, for the masks (default data)\n"

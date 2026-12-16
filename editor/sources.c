@@ -92,5 +92,5 @@ void source_check(int which, const char *dir, SourceCheck *out)
     }
     out->state = SOURCE_UNCHECKED;
     snprintf(out->root, sizeof out->root, "%s", dir);
-    snprintf(out->text, sizeof out->text, "The folder is there. Studio cannot check it yet (Import comes later).");
+    snprintf(out->text, sizeof out->text, "The folder is there. Import reads it: it says there what it finds.");
 }

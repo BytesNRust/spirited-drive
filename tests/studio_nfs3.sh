@@ -66,4 +66,10 @@ cmp -s "$(find "$work/piece-disc" -name NFULL.CFM)" "$(find "$work/piece-disc.is
 if "$studio" nfs3 import "$work/disc" FULL "$work/piece-disc" --data "$original" --port-data "$port" > "$work/out" 2>&1; then fail "a piece was overwritten without --force"; fi
 "$studio" nfs3 import "$work/disc" FULL "$work/piece-disc" --data "$original" --port-data "$port" --force --name "Full car" > "$work/out" 2>&1 || fail "--force failed"
 grep -qx "name=Full car" "$work/piece-disc/mod.ini" || fail "--name is not the card's"
+# the wheels' size is the player's: another size, another picture
+"$studio" nfs3 import "$work/disc" FULL "$work/piece-small" --data "$original" --port-data "$port" --wheel-size 60 > "$work/out" 2>&1 || fail "--wheel-size failed"
+! cmp -s "$(find "$work/piece-disc.iso" -name NFULL.CFM)" "$(find "$work/piece-small" -name NFULL.CFM)" || fail "--wheel-size changed nothing"
+if "$studio" nfs3 import "$work/disc" FULL "$work/piece-huge" --data "$original" --port-data "$port" --wheel-size 400 > "$work/out" 2>&1; then fail "a wheel size of 400 passed"; fi
+grep -q -- '--wheel-size' "$work/out" || fail "the refusal does not name --wheel-size"
+[ ! -e "$work/piece-huge" ] || fail "a refused size left a piece"
 echo "ok"

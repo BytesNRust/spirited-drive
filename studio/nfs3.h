@@ -5,6 +5,20 @@
 
 #include "formats/exchange.h"
 
+#include <stdint.h>
+
+/* a car of the disc, as Studio's Import lists it */
+typedef struct {
+    char code[16];
+    char name[64];    /* the disc's (fedata.eng), else the code */
+    char why[160];    /* why it cannot be read, "" when it can */
+} Nfs3Entry;
+
+/* Up to `cap` cars of the disc, in the order of their folders. Reads every CAR.VIV: not for every frame. How many; 0 with `err` when there is none. */
+int nfs3_disc_cars(const char *disc, Nfs3Entry *out, int cap, ExchangeError *err);
+/* The first showroom picture of the car, `*w` x `*h` x 3 bytes, malloc'd; NULL when the disc has none. */
+uint8_t *nfs3_disc_photo(const char *disc, const char *code, int *w, int *h);
+
 /* `nfs3 import DISC COD PIECE`: car new (from --donor, default the Viper) with that car of the disc put into it by car import: mesh, wheels,
  * scale, picture and paint shades. PIECE is left alone when the car cannot be read.
  * `nfs3 list DISC`: argv[0] is "nfs3". DISC is the disc's folder (or an installed copy that keeps GAMEDATA) or its .iso. Prints a line a car,

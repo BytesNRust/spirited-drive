@@ -8,10 +8,12 @@ extern "C" {
 
 #include "app.h"
 
+#include <SDL3/SDL.h>
+
 #ifdef __cplusplus
 }
 #endif
 
-void import_popup(App *a);
+void import_popup(App *a, SDL_Renderer *ren);
 
 #endif
