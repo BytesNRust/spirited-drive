@@ -14,6 +14,10 @@ author=$(grep '^author=' "$dir/project.ini")
 run() { "$editor" "$dir" --user "$work/u" --game no-game --window 1440x900 --frames 4 --steps "$1" 2>&1; }
 line() { grep -qx "$1" "$dir/project.ini" || fail "project.ini lacks '$1': $(cat "$dir/project.ini") -- $out"; }
 
+# the author is the imported track's: no box to type in, and a (?) that says where it comes from
+out=$(run "ui-click:step_Card,ui-rect:import_author_help") || fail "no help beside the author: $out"
+if out=$(run "ui-click:step_Card,ui-rect:card_author"); then fail "an imported track has an Author box: $out"; fi
+
 # the synthetic stage has dusk art, so it starts with all three: dawn and day are taken off
 out=$(run "ui-click:step_Card,ui-click:import_name,ui-text:My import,key:Return,ui-click:import_description,ui-text:Seen from the sea,key:Return,ui-click:import_dawn,ui-click:import_day,save,build")
 line "name=My import"
@@ -35,5 +39,9 @@ echo "$out" | grep -q 'not saved' || fail "a save with no time of day does not s
 out=$("$editor" "$dir" --user "$work/u" --game no-game --cd "$work/disc/cd" --window 1440x900 --frames 4 --steps "ui-click:deliver,patience:5,ui-click:track_build,patience:60,ui-click:zip_write,patience:60,status" 2>&1)
 [ -f "$dir/build/$id-0.1.zip" ] || fail "no zip to share: $out"
 unzip -p "$dir/build/$id-0.1.zip" files.ini | grep -q '= patch ' || fail "the converted road is not a patch over the CD's: $out"
+
+# the zip to share keeps the credits: the author on the card, and the README with the contact
+unzip -p "$dir/build/$id-0.1.zip" mod.ini | grep -qx "$author" || fail "the zip's card lacks '$author'"
+unzip -p "$dir/build/$id-0.1.zip" README.txt | grep -q . || fail "the zip has no README.txt"
 
 exit $failures
