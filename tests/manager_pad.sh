@@ -58,4 +58,17 @@ has "pad mode: 1"
 has "scale: 1.00"
 run pad:r1 page_play
 [ "$(last 'pad mode: ')" = "pad mode: 0" ] || fail "the mouse did not end pad mode"
+# with a popup open, Start does not play and L1 and R1 do not change the page (which would drop the popup)
+run edition pad:start
+[ ! -f "$work/args" ] || fail "Start played with the editions popup open"
+run edition pad:r1
+[ "$(last 'page: ')" = "page: Play" ] || fail "R1 with a popup open: $(last 'page: ')"
+run edition pad:l1
+[ "$(last 'page: ')" = "page: Play" ] || fail "L1 with a popup open: $(last 'page: ')"
+
+# the left stick past its dead zone sets pad mode as a button does, a drifting one does not
+run pad:stick_down
+has "pad mode: 1"
+run pad:stick_drift
+has "pad mode: 0"
 echo ok

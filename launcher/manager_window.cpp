@@ -89,6 +89,11 @@ static void set_pad_mode(int on)
     g_pad_mode = on;
 }
 
+// the left stick past the dead zone ImGui's navigation uses, so a worn stick's drift does not take the mouse's mode away
+static bool left_stick_pushed(const SDL_GamepadAxisEvent &e)
+{
+    return (e.axis == SDL_GAMEPAD_AXIS_LEFTX || e.axis == SDL_GAMEPAD_AXIS_LEFTY) && SDL_abs(e.value) > 8000;
+}
 int manager_window_pad_mode(void) { return g_pad_mode; }
 float manager_window_scale(void) { return g_scale; }
 
@@ -202,6 +207,7 @@ int manager_window_events(Manager *m)
         ImGui_ImplSDL3_ProcessEvent(&ev);
         if (ev.type == SDL_EVENT_DROP_FILE && ev.drop.data != nullptr && !m->installing) SDL_strlcpy(m->zip, ev.drop.data, sizeof m->zip);
         if (ev.type == SDL_EVENT_GAMEPAD_BUTTON_DOWN) set_pad_mode(1);
+        if (ev.type == SDL_EVENT_GAMEPAD_AXIS_MOTION && left_stick_pushed(ev.gaxis)) set_pad_mode(1);
         if (ev.type == SDL_EVENT_MOUSE_MOTION || ev.type == SDL_EVENT_MOUSE_BUTTON_DOWN) set_pad_mode(0);
         if (ev.type == SDL_EVENT_WINDOW_DISPLAY_SCALE_CHANGED) apply_display_scale(false);
         if (ev.type == SDL_EVENT_QUIT || ev.type == SDL_EVENT_WINDOW_CLOSE_REQUESTED) open = 0;
@@ -301,6 +307,9 @@ int manager_window_pad_button(const char *name, int down)
         { "left", SDL_GAMEPAD_BUTTON_DPAD_LEFT }, { "right", SDL_GAMEPAD_BUTTON_DPAD_RIGHT },
     };
     if (g_pad == nullptr) return 0;
+    // the left stick held down: a full push, or the drift of a worn one
+    const int push = SDL_strcmp(name, "stick_down") == 0 ? 32767 : SDL_strcmp(name, "stick_drift") == 0 ? 3000 : 0;
+    if (push != 0) return SDL_SetJoystickVirtualAxis(g_pad, SDL_GAMEPAD_AXIS_LEFTY, down ? (Sint16)push : 0);
     for (const auto &b : BUTTONS)
         if (SDL_strcmp(b.name, name) == 0) return SDL_SetJoystickVirtualButton(g_pad, b.button, down != 0);
     return 0;

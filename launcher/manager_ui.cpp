@@ -358,11 +358,11 @@ int catalogue_entry_state(const Manager *m, const CatalogueEntry *e)
     }
 }
 
-// L1 and R1 go to the page before and after in the menu's order, round
+// L1 and R1 go to the page before and after in the menu's order, round; not with a popup open, which the change would drop
 static void pages_by_pad(Manager *m)
 {
     const int step = (ImGui::IsKeyPressed(ImGuiKey_GamepadL1, false) ? -1 : 0) + (ImGui::IsKeyPressed(ImGuiKey_GamepadR1, false) ? 1 : 0);
-    if (step == 0) return;
+    if (step == 0 || ImGui::IsPopupOpen(nullptr, ImGuiPopupFlags_AnyPopup)) return;
     int page = m->page;
     do {
         page = (page + step + PAGE_COUNT) % PAGE_COUNT;
