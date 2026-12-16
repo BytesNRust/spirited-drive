@@ -97,6 +97,13 @@ int main(void)
     ObjModel high, low;
     CHECK(obj_read((const uint8_t *)m.high, strlen(m.high), (const uint8_t *)NFS3_MODEL_MTL, strlen(NFS3_MODEL_MTL), &high, &err));
     CHECK(obj_read((const uint8_t *)m.low, strlen(m.low), (const uint8_t *)NFS3_MODEL_MTL, strlen(NFS3_MODEL_MTL), &low, &err));
+    /* a colour out of range in the file (a damaged or edited disc) is clamped, not read outside the hue table */
+    car.primary[0] = (Nfs3Colour){ -100, -5, 900, 0 };
+    Nfs3Model wild;
+    CHECK(nfs3_model_make(&car, tga, len, 1.9, &wild, &err));
+    CHECK(wild.ramp[0] <= 63 && wild.ramp[0] == wild.ramp[1] && wild.ramp[1] == wild.ramp[2]);   /* no saturation: grey */
+    nfs3_model_free(&wild);
+    car.primary[0] = (Nfs3Colour){ 0, 255, 255, 0 };
     static const char *const WHEELS[4] = { "wheel_fl", "wheel_fr", "wheel_rl", "wheel_rr" };
     for (int w = 0; w < 4; w++) {
         const int o = object_named(&high, WHEELS[w]);

@@ -151,7 +151,10 @@ static uint8_t *tga_rgba(const uint8_t *d, size_t len, int *width, int *height, 
 /* a colour of the file (hue, saturation, brightness 0..255) as RGB 0..255 */
 static void rgb_of(const Nfs3Colour *c, double rgb[3])
 {
-    const double h = (c->hue % 256) * 6.0 / 255, s = c->saturation / 255.0, v = c->brightness;
+    const int in[3] = { c->hue, c->saturation, c->brightness };
+    int of[3];
+    for (int i = 0; i < 3; i++) of[i] = in[i] < 0 ? 0 : in[i] > 255 ? 255 : in[i];
+    const double h = of[0] * 6.0 / 255, s = of[1] / 255.0, v = of[2];
     const int sector = (int)h % 6;
     const double f = h - (int)h, p = v * (1 - s), q = v * (1 - s * f), r = v * (1 - s * (1 - f));
     const double table[6][3] = { { v, r, p }, { q, v, p }, { p, v, r }, { p, q, v }, { r, p, v }, { v, p, q } };
