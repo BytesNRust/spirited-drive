@@ -74,6 +74,8 @@ for size in 16 32 48 64 128 256 512; do
     cp "$SRC_DIR/data/icon/spirited_$size.png" "$dir/spirited-drive.png"
 done
 cp "$SRC_DIR/data/icon/spirited_256.png" "$APP/spirited-drive.png"
+# the Manager's icon, for the menu entry the program makes itself (game/sys/appimage_menu.c)
+[ "${WITH_MANAGER:-0}" != 1 ] || cp "$SRC_DIR/launcher/icon/manager_256.png" "$APP/usr/share/icons/hicolor/256x256/apps/spirited-drive-manager.png"
 ln -s spirited-drive.png "$APP/.DirIcon"
 
 cat > "$APP/spirited-drive.desktop" <<EOF
@@ -123,7 +125,9 @@ APPIMAGE_NAME="Spirited-Drive-$VERSION-linux-x86_64.AppImage"
 DEB_NAME="Spirited-Drive-$VERSION-linux-amd64.deb"   # tools/package_deb.sh's, told first in the README beside the downloads
 README="$OUT_DIR/README-linux.txt"
 # the text follows the approved wording of the README and the release notes (tests/readme_wording.py checks this file too)
-[ "${WITH_MANAGER:-0}" != 1 ] || MANAGER_NOTE=$(printf '\n\n%s' "Spirited Drive Manager is an optional second program, in its first version: it starts the game in the mode you pick. The game does not need it. With the .deb it is in the applications menu; with the AppImage, ./$APPIMAGE_NAME --manager.")
+[ "${WITH_MANAGER:-0}" != 1 ] || MANAGER_NOTE=$(printf '\n\n%s' "Spirited Drive Manager is an optional second program, in its first version: it starts the game in the mode you pick. The game does not need it. It is in the applications menu; from a terminal, with the AppImage, ./$APPIMAGE_NAME --manager.")
+MENU_NOTE="To have the AppImage in your applications menu with its icon, add it with an AppImage manager (Gear Lever or AppImageLauncher, for example); on its own an AppImage does not add itself there."
+[ "${WITH_MANAGER:-0}" != 1 ] || MENU_NOTE="The first time you run it, the AppImage adds Spirited Drive and Spirited Drive Manager to your applications menu, and follows the file if you move it. It does not when Gear Lever or AppImageLauncher already added it."
 cat > "$README" <<EOF
 Spirited Drive $VERSION (Linux, x86_64)
 
@@ -150,7 +154,7 @@ Thrustmaster and Fanatec wheels may need a driver your distribution does not inc
 
 Sound goes through your system's PipeWire or PulseAudio, or ALSA when neither answers. The log's "audio driver" line says which one. To choose another: SDL_AUDIO_DRIVER=pulseaudio ./$APPIMAGE_NAME (or pipewire, or alsa).
 
-To have the AppImage in your applications menu with its icon, add it with an AppImage manager (Gear Lever or AppImageLauncher, for example); on its own an AppImage does not add itself there.
+$MENU_NOTE
 
 Bring your own CD. Spirited Drive contains no game data: you need your own copy of The Need for Speed Special Edition for PC (1996).
 
