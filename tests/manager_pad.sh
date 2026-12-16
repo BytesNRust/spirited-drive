@@ -44,8 +44,8 @@ run pad:left pad:right
 
 # L1 and R1 go through the sidebar's pages, round
 run pad:r1
-[ "$(last 'page: ')" = "page: Editions" ] || fail "R1 from Play: $(last 'page: ')"
-run pad:r1 pad:r1 pad:r1 pad:r1
+[ "$(last 'page: ')" = "page: Setup" ] || fail "R1 from Play: $(last 'page: ')"
+run pad:r1 pad:r1 pad:r1 pad:r1 pad:r1
 [ "$(last 'page: ')" = "page: Play" ] || fail "R1 round the pages: $(last 'page: ')"
 run pad:l1
 [ "$(last 'page: ')" = "page: Settings" ] || fail "L1 from Play: $(last 'page: ')"
