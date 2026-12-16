@@ -30,6 +30,7 @@ void gameplay_panel(App *a);   // the Gameplay step of a track: the card's keys
 void zip_dialog(App *a);     // Deliver > Zip of a kit car: the table of what the zip holds, Write zip and Cancel
 void catalogue_panel(App *a); // Deliver > Catalogue: the licence, description and pictures (catalogue_panel.cpp)
 void drive_dialog(App *a);   // the Drive dialog (app_drive_open): track and car, each the game's or the workspace's, the look, Test drive
+void ab_window(App *a, ImTextureID photo);   // "A/B with the original" (app_ab.h): the pair of photos, flipped with Space (photo_view.cpp)
 void drive_panel(App *a);   // Test drive of the open track: the car, the buttons, a state line, the look
 void live_view_panel(App *a, SDL_Renderer *ren);   // the game's picture of the open track as it is edited
 ImGuiID panels_limits_dock(void);   // the dock node Limits is in (0 before it is drawn): the windows added since dock there as tabs
