@@ -1,7 +1,8 @@
 # usage: cmake -DTNFS=<exe> -DREPO=<repository> -DWORK=<scratch dir> -DPART=wizard|data -P stats_funnel.cmake
 # The funnel of the anonymous counters (game/sys/port_stats.h), on a development build counting as 0.9.0 that only logs what it would send (TNFS_STATS_DRYRUN).
 # wizard (no game data): first_start goes once the wizard's start box has been seen, whatever is answered, and never before it or with the switch Off.
-#   TNFS_FIRST_RUN_BOX (development builds) stands in for the message box alone: quit = shown and Quit pressed, none = it could not be shown.
+#   TNFS_FIRST_RUN_BOX (development builds) stands in for the message box alone: quit = shown and Quit pressed, none = it could not be shown,
+#   pick-none = "choose the CD" pressed and the chooser then cancelled. A wizard the player gives up ends with 0; one that could not run does not.
 # The usage statistics' question (game/sys/port_usage.h) comes once the game is installed, on a new install alone; only a Yes keeps anything.
 # data (the repository's original/): data_ready each time the data is the player's own copy (<user>/gamedata), not with --data nor with original/.
 include("${CMAKE_CURRENT_LIST_DIR}/unique_work.cmake")
@@ -20,6 +21,20 @@ function(run name cwd env args)
     endif()
     set(log "${text}" PARENT_SCOPE)
     set(rc "${result}" PARENT_SCOPE)
+endfunction()
+
+# the player's own choice to leave: exit 0 (a launcher takes anything else for a crash) and the log says so, with no FATAL line
+function(expect_cancelled name)
+    if(NOT rc EQUAL 0 OR NOT log MATCHES "first run: setup cancelled" OR log MATCHES "no game data: run it once")
+        message(FATAL_ERROR "${name}: a cancelled setup ended with ${rc}:\n${log}")
+    endif()
+endfunction()
+
+# a wizard that could not run is a failure
+function(expect_failed name)
+    if(rc EQUAL 0 OR log MATCHES "setup cancelled")
+        message(FATAL_ERROR "${name}: a setup that could not run ended with ${rc}:\n${log}")
+    endif()
 endfunction()
 
 function(expect_sent name event)
@@ -46,9 +61,7 @@ if(PART STREQUAL "wizard")
     if(box EQUAL -1 OR sent LESS box)
         message(FATAL_ERROR "seen: first_start was sent before the start box was seen:\n${log}")
     endif()
-    if(rc EQUAL 0)
-        message(FATAL_ERROR "seen: a run with no game data ended well")
-    endif()
+    expect_cancelled(seen)
     # a wizard given up is never asked about usage data, and keeps nothing
     expect_not_sent(seen usage_no)
     expect_not_sent(seen usage_yes)
@@ -95,9 +108,15 @@ if(PART STREQUAL "wizard")
     expect_not_sent(nobox first_start)
     expect_not_sent(nobox usage_no)
     expect_not_sent(nobox wizard_left)
+    expect_failed(nobox)
+    # the chooser cancelled: the same choice as Quit
+    run(pick "${WORK}/empty" "TNFS_FIRST_RUN_BOX=pick-none" "")
+    expect_cancelled(pick)
+    expect_sent(pick wizard_left)
     # no display, so no box either
     run(unseen "${WORK}/empty" "" "")
     expect_not_sent(unseen first_start)
+    expect_failed(unseen)
     if(EXISTS "${WORK}/unseen/user/stats.cfg")
         message(FATAL_ERROR "unseen: stats.cfg was written though nothing was shown")
     endif()

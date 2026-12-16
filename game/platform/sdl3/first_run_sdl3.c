@@ -39,7 +39,8 @@ static SDL_MessageBoxFlags box_flags(void)
 
 /* development builds only: TNFS_FIRST_RUN_BOX stands in for the message box itself, so a headless test walks the wizard's own code: "quit" a box shown and closed
  * (the last button, Quit), "done-yes" / "done-no" a game installed without choosing or copying anything, then Yes / No to the usage data question,
- * "none" a box that cannot be shown; NULL: the real box */
+ * "none" a box that cannot be shown,
+ * "pick-none" the first button pressed and the chooser after it cancelled; NULL: the real box */
 static const char *box_stand_in(void)
 {
 #ifdef TNFS_SOURCE_DIR
@@ -58,7 +59,7 @@ static bool show_box(const SDL_MessageBoxData *box, int *pressed)
         const bool shown = strcmp(stand_in, "none") != 0;
         const char *const seen = strcmp(box->title, FIRST_RUN_USAGE_TITLE) == 0 ? "usage box seen" : "start box seen";
         port_log("first run: %s (%s)\n", shown ? seen : "no message box", box->title);
-        if (strncmp(stand_in, "done-", 5) == 0) *pressed = 0;   /* a finished install goes past the start box */
+        if (strncmp(stand_in, "done-", 5) == 0 || strcmp(stand_in, "pick-none") == 0) *pressed = 0;   /* a finished install goes past the start box */
         return shown;
     }
     if (SDL_ShowMessageBox(box, pressed)) return true;
@@ -151,6 +152,8 @@ static void picked_path(void *user, const char *const *list, int filter)
     SDL_SetAtomicInt(&p->done, 1);
 }
 
+static bool no_chooser;   /* a chooser could not be shown: the wizard failed, the player gave nothing up */
+
 /* the dialog's answer waited for: the path chosen into `out`; false for none, and a chooser that could not be shown is said (on a Linux with neither a desktop portal nor
  * zenity the wizard would just close) */
 static bool wait_picked(Picked *p, char *out, size_t out_size)
@@ -161,6 +164,7 @@ static bool wait_picked(Picked *p, char *out, size_t out_size)
         SDL_Delay(30);
     }
     if (p->failed) {
+        no_chooser = true;
         static const char *const QUIT[] = { FIRST_RUN_BUTTON_QUIT };
         port_log("first run: no file chooser: %s\n", p->why);
         ask("No window to choose the files", FIRST_RUN_NO_CHOOSER_TEXT, QUIT, 1);
@@ -173,6 +177,7 @@ static bool wait_picked(Picked *p, char *out, size_t out_size)
 static bool pick_folder(char *out, size_t out_size)
 {
     Picked p = { 0 };
+    if (box_stand_in() != NULL) return false;   /* "pick-none": cancelled */
     SDL_ShowOpenFolderDialog(picked_path, &p, NULL, NULL, false);
     return wait_picked(&p, out, out_size);
 }
@@ -182,6 +187,7 @@ static bool pick_iso(char *out, size_t out_size)
 {
     static const SDL_DialogFileFilter FILTERS[] = { { "CD image", "iso" } };
     Picked p = { 0 };
+    if (box_stand_in() != NULL) return false;   /* "pick-none": cancelled */
     SDL_ShowOpenFileDialog(picked_path, &p, NULL, FILTERS, 1, NULL, false);
     return wait_picked(&p, out, out_size);
 }
@@ -190,6 +196,7 @@ typedef struct {
     SDL_Window *window;
     SDL_Renderer *renderer;
     int64_t total;
+    bool closed;   /* by the player: the copy stops, and that is no failure */
 } Bar;
 
 static int draw_bar(void *user, int64_t bytes)
@@ -197,7 +204,10 @@ static int draw_bar(void *user, int64_t bytes)
     Bar *b = user;
     SDL_Event e;
     while (SDL_PollEvent(&e)) {
-        if (e.type == SDL_EVENT_QUIT || e.type == SDL_EVENT_WINDOW_CLOSE_REQUESTED) return 0;
+        if (e.type == SDL_EVENT_QUIT || e.type == SDL_EVENT_WINDOW_CLOSE_REQUESTED) {
+            b->closed = true;
+            return 0;
+        }
     }
     const float done = b->total > 0 ? (float)bytes / (float)b->total : 0.0f;
     SDL_SetRenderDrawColor(b->renderer, 24, 24, 24, 255);
@@ -214,14 +224,15 @@ static int draw_bar(void *user, int64_t bytes)
 typedef enum { WIZARD_FOLDER, WIZARD_ISO } WizardSource;
 
 /* the copy of a folder, or of the folder `root` inside an image, with the bar */
-static bool copy_with_bar(WizardSource kind, const char *src, const char *root, const char *dest)
+static bool copy_with_bar(WizardSource kind, const char *src, const char *root, const char *dest, bool *closed)
 {
-    Bar bar = { NULL, NULL, kind == WIZARD_ISO ? data_copy_iso_size(src, root) : data_copy_size(src) };
+    Bar bar = { .total = kind == WIZARD_ISO ? data_copy_iso_size(src, root) : data_copy_size(src) };
     const bool window = SDL_CreateWindowAndRenderer(GAME_NAME ": copying the game's files", 480, 104, 0, &bar.window, &bar.renderer);
     if (!window) port_log("first run: no window for the progress bar (%s): copying without\n", SDL_GetError());
     DataCopyProgress progress = window ? draw_bar : NULL;
     const bool ok = (kind == WIZARD_ISO ? data_copy_iso(src, root, dest, progress, &bar) : data_copy_tree(src, dest, progress, &bar)) != 0;
     if (window) SDL_DestroyRenderer(bar.renderer), SDL_DestroyWindow(bar.window);
+    *closed = bar.closed;
     return ok;
 }
 
@@ -257,12 +268,12 @@ static int ask_unexpected(const char *chosen, const DataCheck *c, WizardSource k
 }
 
 /* The chosen files copied into the game's folder, with the profile asked once; false (and told) when the copy fails. */
-static bool install_chosen(WizardSource kind, const char *chosen, const char *dest)
+static bool install_chosen(WizardSource kind, const char *chosen, const char *dest, bool *closed)
 {
     DataCheck c;
     (void)(kind == WIZARD_ISO ? data_check_iso(chosen, &c) : data_check(chosen, &c));   /* the folder that holds the files (one level down, perhaps) */
     const char *const root = kind == WIZARD_ISO ? c.root : (c.root[0] != '\0' ? c.root : chosen);
-    const bool ok = copy_with_bar(kind, kind == WIZARD_ISO ? chosen : root, kind == WIZARD_ISO ? c.root : "", dest);
+    const bool ok = copy_with_bar(kind, kind == WIZARD_ISO ? chosen : root, kind == WIZARD_ISO ? c.root : "", dest, closed);
     if (ok && c.matched != c.total) (void)data_mark_accepted(dest, &c);   /* Use it anyway: the next start must not ask again */
     if (ok && !port_settings_profile_chosen()) choose_profile();   /* a file that already names a profile (a reinstall) keeps it */
     if (!ok) {
@@ -313,13 +324,13 @@ static StatsEvent rejected_event(const DataCheck *c)
     }
 }
 
-bool first_run_setup(const char *dest, void (*seen)(void), bool ask_usage, void (*answered)(int yes))
+FirstRunResult first_run_setup(const char *dest, void (*seen)(void), bool ask_usage, void (*answered)(int yes))
 {
     const char *const display = SDL_getenv("SDL_VIDEO_DRIVER");
-    if (display != NULL && strcmp(display, "dummy") == 0 && box_stand_in() == NULL) return false;   /* a headless run has nobody to ask */
+    if (display != NULL && strcmp(display, "dummy") == 0 && box_stand_in() == NULL) return FIRST_RUN_FAILED;   /* a headless run has nobody to ask */
     if (!SDL_Init(SDL_INIT_VIDEO)) {
         port_fatal("first run: no display: %s\n", SDL_GetError());
-        return false;
+        return FIRST_RUN_FAILED;
     }
     const Uint64 began = SDL_GetTicks();
     told = (UsageWizard){ 0 };
@@ -332,8 +343,9 @@ bool first_run_setup(const char *dest, void (*seen)(void), bool ask_usage, void 
         if (shown) dropped_out(seen, STATS_WIZARD_LEFT);   /* closed with no copy chosen */
         wizard_tell("quit", (int)((SDL_GetTicks() - began) / 1000));
         SDL_Quit();
-        return false;
+        return shown ? FIRST_RUN_CANCELLED : FIRST_RUN_FAILED;
     }
+    no_chooser = false;
     const WizardSource kind = start == 1 ? WIZARD_ISO : WIZARD_FOLDER;
     const char *const what = kind == WIZARD_ISO ? "image" : "folder";
     told.source = kind == WIZARD_ISO ? "iso" : "folder";
@@ -342,6 +354,7 @@ bool first_run_setup(const char *dest, void (*seen)(void), bool ask_usage, void 
     const char *const stand_in = box_stand_in();
     const bool skipped = stand_in != NULL && strncmp(stand_in, "done-", 5) == 0;   /* a development build's: nothing chosen nor copied */
     bool done = skipped;
+    bool closed = false;
     StatsEvent refused = STATS_EVENT_COUNT;   /* why the last copy offered was not taken: counted only if the wizard ends with no copy */
     while (!done) {
         if (!(kind == WIZARD_ISO ? pick_iso(chosen, sizeof chosen) : pick_folder(chosen, sizeof chosen))) {
@@ -372,12 +385,13 @@ bool first_run_setup(const char *dest, void (*seen)(void), bool ask_usage, void 
     }
     if (!done && refused != STATS_EVENT_COUNT) dropped_out(seen, refused);   /* a later pick or "Use anyway" that worked counts nothing */
     bool ok = skipped;
-    if (done && !skipped) ok = install_chosen(kind, chosen, dest);
+    if (done && !skipped) ok = install_chosen(kind, chosen, dest, &closed);
     const int seconds = (int)((SDL_GetTicks() - began) / 1000);   /* the question's own time is not the installing's */
     /* the usage data question comes last, to a player who has the game; the start box has said what the counters send */
     const int usage = ok && ask_usage ? ask_for_usage() : -1;
     if (usage >= 0 && answered != NULL) answered(usage);
     wizard_tell(ok ? "done" : done ? "copy_failed" : "quit", seconds);
     SDL_Quit();
-    return ok;
+    if (ok) return FIRST_RUN_DONE;
+    return (done ? closed : !no_chooser) ? FIRST_RUN_CANCELLED : FIRST_RUN_FAILED;
 }
