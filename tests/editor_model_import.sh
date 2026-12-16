@@ -44,4 +44,17 @@ out=$(run --frames 120 "$kit" --steps "$open,ui-click:import_obj,ui-text:m/box.o
 echo "$out" | grep -q 'built the car' || fail "the car was not built again after Undo: $out"
 cmp -s "$kit/art-source/mesh/near.obj" "$work/first.obj" || fail "Undo did not bring back the model before the import"
 [ ! -e "$kit/build/import-undo" ] || fail "the copy stayed after Undo"
+
+# Wheels: the four tyre frames from one picture, on the car that is in the projects already; then the size alone
+tyre() { cksum < "$(ls "$kit"/model/near/bank/*_tyr1.png)"; }
+cp "$repo/tests/car_import/box_paint.png" "$work/m/w.png"
+wheels="ui-click:step_Model,ui-click:model_wheelset"
+was=$(tyre)
+out=$(run --frames 80 "$kit" --steps "$wheels,ui-click:wheel_png,ui-text:m/w.png,ui-click:wheel_ok,build-wait" 2>&1) || fail "Wheels: $out"
+echo "$out" | grep -q 'build-wait: changed the wheels: 0 errors' || fail "the status of the wheels: $out"
+[ "$(tyre)" != "$was" ] || fail "the tyre frames are the old ones"
+[ -d "$kit/build/import-undo" ] || fail "no copy to take the wheels back"
+obj=$(cksum < "$kit/art-source/mesh/near.obj")
+out=$(run --frames 80 "$kit" --steps "$wheels,ui-at:wheel_size,0.8,ui-click:wheel_ok,build-wait" 2>&1) || fail "Wheel size: $out"
+[ "$(cksum < "$kit/art-source/mesh/near.obj")" != "$obj" ] || fail "the wheels kept their size: $out"
 [ "$failures" = 0 ] || exit 1

@@ -94,6 +94,7 @@ typedef enum {
     APP_ACT_IMPORT_LOW_PICK,
     APP_ACT_IMPORT_TEXTURES_PICK,
     APP_ACT_KIT_OBJ_PICK,    /* and the OBJ of the Scenery step's «Add the model» */
+    APP_ACT_IMPORT_WHEEL_PICK, /* and the picture of «Wheels...» */
     APP_ACT_IMPORT_PNG_PICK, /* and the PNG of «Add texture…» and «Resize…» */
     APP_ACT_SHOT_PICK /* main.c's file dialog is on screen for a catalogue picture (a->catalogue.pick asks for it) */
 } AppAction;
@@ -249,10 +250,12 @@ typedef struct {
     int import_keep_size;        /* ...and Keep size: the PDN keeps the body's size */
     CatalogueUi catalogue;       /* Deliver > Catalogue (app_catalogue.c) */
     char open_url[4096];         /* an address main.c opens in the browser and clears */
-    int import_dialog;           /* its Choose... buttons ask main.c for a picker: 1 the OBJ, 2 the far OBJ, 3 the textures folder, 4 a texture's PNG, 5 the Scenery step's OBJ; main.c takes it back to 0 */
+    int import_dialog;           /* its Choose... buttons ask main.c for a picker: 1 the OBJ, 2 the far OBJ, 3 the textures folder, 4 a texture's PNG, 5 the Scenery step's OBJ, 6 a wheel's picture; main.c takes it back to 0 */
+    char wheel_png[APP_PATH];     /* the Model window's Wheels...: the picture of a wheel ("": the pictures stay) */
+    int wheel_percent;           /* ...and the size, percent of the present one (0: 100) */
     char tex_name[8], tex_png[APP_PATH], tex_size[16];   /* the fields of «Add texture…» and «Resize…» (mask_panel.cpp) */
     int tex_far, tex_pick;       /* the far model's bank; the texture Resize changes (index into mask.tex) */
-    int model_import_texture;    /* the change Undo would take back is a texture, not a model */
+    int model_import_kind;       /* the change Undo would take back: 0 a model, 1 a texture, 2 the wheels */
     unsigned long model_import_seq;   /* the step number (edit_seq.h) of the import Undo would take back, 0 for none */
     char source[3][APP_PATH];    /* Settings > Sources: the kept folders, indexed as editor/sources.h (TNFS CD, AW6, NFS3); "" none */
     char cd_auto[APP_PATH];      /* the CD folder found without the kept one: what Clear goes back to */
@@ -930,6 +933,8 @@ int app_model_import(App *a);
 int app_model_import_undo(App *a);
 /* «Add texture…» (resize 0) or «Resize…» (1) from a->tex_*, in the build's thread like Import a model, and taken back the same way. 1 when it started */
 int app_model_texture(App *a, int resize);
+/* Wheels... on the open kit (car_model_import.h car_model_wheels), with a->wheel_png and a->wheel_percent */
+int app_model_wheels(App *a);
 /* 1 when the open car is a kit in the current layout: the shape Build and Install are for (build_car: the build in a thread, then Install takes build/<id>.zip) */
 int app_car_is_kit(const App *a);
 /* the open car is one of the game's own (a kit of an original): Build and Install are off for it (the game has its package; look at it, retouch its masks, take a photo) */

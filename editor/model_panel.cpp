@@ -2,6 +2,7 @@
 // model into an 8-bit surface, turned and placed by an orbit camera (raster/orbit.h), and the surface goes to the window as a texture. Drag with the left button
 // to turn the car all the way round, on every axis, the wheel zooms, F / S / R / T are the front, side, rear and top, Home the first view; Auto-rotate
 // turns it by itself. Painted as the Preview window paints it (car_preview), in its Day / Night and lamps.
+#include "studio/car_import.h"
 #include "status_bar.h"
 #include "panels.h"
 #include "path_expand.h"
@@ -461,6 +462,32 @@ void import_row(App *a)
     ImGui::EndPopup();
 }
 
+// Wheels... (car_model_import.h car_model_wheels): the tyre frames from one picture and the wheels' size, on the car as it is now
+void wheels_row(App *a)
+{
+    ImGui::BeginDisabled(app_car_building(a) != 0);
+    if (ImGui::Button("Wheels...")) a->wheel_percent = 100, ImGui::OpenPopup("Wheels");
+    ui_probe("model_wheelset");
+    ImGui::EndDisabled();
+    if (ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled)) ImGui::SetTooltip("This car's wheels from one picture of a wheel, and their size.");
+    if (!ImGui::BeginPopupModal("Wheels", nullptr, ImGuiWindowFlags_AlwaysAutoResize | ImGuiWindowFlags_NoSavedSettings)) return;
+    path_field(a, "Picture", "a wheel filling the picture; empty: keep it", a->wheel_png, sizeof a->wheel_png, 6, "wheel_png");
+    ImGui::SetNextItemWidth(360);
+    ImGui::SliderInt("Size", &a->wheel_percent, CAR_IMPORT_WHEEL_SIZE_MIN, CAR_IMPORT_WHEEL_SIZE_MAX, "%d %%");
+    ui_probe("wheel_size");
+    ImGui::Separator();
+    ImGui::TextUnformatted("The four tyre pictures (still, turning, fast) are made from yours. The size is of the wheels as they are now,\n"
+                           "which stay on the ground. Undo brings the old wheels back.");
+    ImGui::BeginDisabled(a->wheel_png[0] == '\0' && a->wheel_percent == 100);
+    if (ImGui::Button("Apply") && app_model_wheels(a)) ImGui::CloseCurrentPopup();
+    ui_probe("wheel_ok");
+    ImGui::EndDisabled();
+    ImGui::SameLine();
+    if (ImGui::Button("Cancel")) ImGui::CloseCurrentPopup();
+    ui_probe("wheel_cancel");
+    ImGui::EndPopup();
+}
+
 void toolbar(App *a)
 {
     row_label("Camera");
@@ -553,6 +580,8 @@ void toolbar(App *a)
     if (app_car_is_kit(a) && !app_car_is_original(a)) {   // on this row: a row of its own would shrink the picture
         ImGui::SameLine();
         import_row(a);
+        ImGui::SameLine();
+        wheels_row(a);
     }
 
     row_label("Card");   // the backdrop and the card photo are the card's: with the View on the Model they are there, greyed, and say why

@@ -3,6 +3,11 @@
  * the Viper the block that needs it is skipped. */
 #include "car_model_import.h"
 #include "car_new_kit.h"
+#include "formats/cfm_build.h"
+#include "formats/chunk.h"
+#include "formats/mesh.h"
+#include "formats/mesh_build.h"
+#include "formats/png.h"
 #include "formats/exchange.h"
 #include "studio/car_kit.h"
 #include "studio/car_kit_check.h"
@@ -163,6 +168,98 @@ static void textures(void)
     free(masks.data), free(cfm.data);
 }
 
+/* the lowest and highest y of the tyre quads in the built piece's near mesh; 0 without them */
+static int tyre_height(int32_t *low, int32_t *high)
+{
+    size_t len = 0, clen[CFM_CHILDREN];
+    unsigned char *cfm = kit_file("build/piece/SIMDATA/CARFAMS/BOXCAR.CFM", &len);
+    const uint8_t *child[CFM_CHILDREN];
+    ExchangeError err = { { 0 } };
+    Chunk c;
+    Mesh m;
+    MeshDesc d;
+    const int ok = cfm != NULL && cfm_describe(cfm, len, child, clen, &err) && chunk_open(&c, child[0], clen[0]) == CHUNK_OK &&
+                   mesh_open(&m, &c) == MESH_OK && mesh_describe(&m, &d, &err);
+    *low = INT32_MAX, *high = INT32_MIN;
+    for (uint32_t i = 0; ok && i < d.polygon_count; i++) {
+        const MeshDescPolygon *q = &d.polygons[i];
+        if (strncmp(d.textures[q->texture].label, "frntires", 8) != 0 && strncmp(d.textures[q->texture].label, "rertires", 8) != 0) continue;
+        for (int k = 0; k < (q->flags & 7); k++) {
+            const int32_t y = d.vertices[q->vertex[k]].y;
+            *low = y < *low ? y : *low, *high = y > *high ? y : *high;
+        }
+    }
+    if (ok) mesh_desc_free(&d);
+    free(cfm);
+    return ok && *high > *low;
+}
+
+/* the bytes of the near bank's PNG of `name` */
+static Saved bank_saved(const char *name)
+{
+    char path[1500];
+    Saved s = { NULL, 0 };
+    if (bank_png(name, path, sizeof path)) s = saved(path + strlen(kit) + 1);
+    return s;
+}
+
+static int bank_same(Saved was, const char *name)
+{
+    Saved now = bank_saved(name);
+    const int eq = was.data != NULL && now.data != NULL && was.len == now.len && memcmp(was.data, now.data, now.len) == 0;
+    free(now.data);
+    return eq;
+}
+
+/* Wheels: the four tyre frames from one picture, and the wheels' size, on a car that is in the projects already */
+static void wheels(void)
+{
+    char why[300] = "", png[900];
+    static uint8_t rgba[64 * 64 * 4];
+    for (int y = 0; y < 64; y++)
+        for (int x = 0; x < 64; x++) {
+            uint8_t *t = rgba + 4 * (y * 64 + x);
+            const int r2 = (x - 32) * (x - 32) + (y - 32) * (y - 32);
+            t[0] = (uint8_t)(r2 < 400 && x > 30 && x < 35 ? 250 : 30), t[1] = t[2] = t[0], t[3] = (uint8_t)(r2 < 1024 ? 255 : 0);
+        }
+    uint8_t *bytes = NULL;
+    size_t bytes_len = 0;
+    snprintf(png, sizeof png, "%s/wheel.png", root);
+    CHECK(png_write_rgba(rgba, 64, 64, &bytes, &bytes_len) == PNG_OK);
+    FILE *f = fopen(png, "wb");
+    CHECK(f != NULL && fwrite(bytes, 1, bytes_len, f) == bytes_len);
+    if (f != NULL) fclose(f);
+    png_free(bytes);
+
+    CHECK(builds());
+    Saved one = bank_saved("tyr1"), two = bank_saved("tyr2"), four = bank_saved("tyr4");
+    Saved obj = saved("art-source/mesh/near.obj"), cfm = saved("build/piece/SIMDATA/CARFAMS/BOXCAR.CFM");
+    int32_t low = 0, high = 0, now_low = 0, now_high = 0;
+    CHECK(one.data != NULL && two.data != NULL && four.data != NULL && obj.data != NULL && tyre_height(&low, &high));
+
+    CHECK(car_model_wheels(kit, png, 0, why, sizeof why));
+    if (why[0] != '\0') fprintf(stderr, "why: %s\n", why);
+    CHECK(!bank_same(one, "tyr1") && !bank_same(two, "tyr2") && !bank_same(four, "tyr4"));
+    CHECK(builds() && !same(cfm, "build/piece/SIMDATA/CARFAMS/BOXCAR.CFM"));
+    CHECK(tyre_height(&now_low, &now_high) && now_low == low && now_high == high);   // the size was not asked
+    CHECK(car_model_import_undo(kit, why, sizeof why));
+    CHECK(bank_same(one, "tyr1") && builds() && same(cfm, "build/piece/SIMDATA/CARFAMS/BOXCAR.CFM"));
+
+    CHECK(car_model_wheels(kit, "", 130, why, sizeof why));   // the size alone
+    if (why[0] != '\0') fprintf(stderr, "why: %s\n", why);
+    CHECK(bank_same(one, "tyr1") && !same(obj, "art-source/mesh/near.obj"));
+    CHECK(builds() && tyre_height(&now_low, &now_high) && now_low == low);   // still on the ground
+    CHECK(abs((now_high - now_low) - (high - low) * 13 / 10) <= 2);
+    CHECK(car_model_import_undo(kit, why, sizeof why));
+    CHECK(same(obj, "art-source/mesh/near.obj"));
+
+    CHECK(!car_model_wheels(kit, png, 400, why, sizeof why) && strstr(why, "size") != NULL);
+    CHECK(!car_model_wheels(kit, "/no/such/wheel.png", 0, why, sizeof why) && strstr(why, "wheel.png") != NULL);
+    CHECK(!car_model_wheels(kit, NULL, 100, why, sizeof why) && why[0] != '\0');   // nothing asked
+    CHECK(bank_same(one, "tyr1") && same(obj, "art-source/mesh/near.obj"));
+    free(one.data), free(two.data), free(four.data), free(obj.data), free(cfm.data);
+}
+
 static void imports(const char *cd, const char *port, const char *fixture)
 {
     char cars[800], why[300] = "", obj[900], probe[900];
@@ -223,6 +320,7 @@ static void imports(const char *cd, const char *port, const char *fixture)
     }
     CHECK(chmod(kit, 0755) == 0);
     textures();
+    wheels();
     free(near_obj.data), free(pdn.data), free(cfm.data);
 }
 

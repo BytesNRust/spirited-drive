@@ -602,8 +602,10 @@ int app_car_build_poll(App *a)
         return 0;
     }
     const int texture = a->car_build.import && a->car_build.texture, resized = texture && a->car_build.change.resize;
-    if (a->car_build.imported) a->model_import_seq = edit_seq_next(), a->model_import_texture = texture;
-    if (texture && !a->car_build.imported) snprintf(a->status, sizeof a->status, "the texture was not %s: %s", resized ? "resized" : "added", a->car_build.why);
+    const int wheels = a->car_build.import && a->car_build.wheels;
+    if (a->car_build.imported) a->model_import_seq = edit_seq_next(), a->model_import_kind = wheels ? 2 : texture;
+    if (wheels && !a->car_build.imported) snprintf(a->status, sizeof a->status, "the wheels were not changed: %s", a->car_build.why);
+    else if (texture && !a->car_build.imported) snprintf(a->status, sizeof a->status, "the texture was not %s: %s", resized ? "resized" : "added", a->car_build.why);
     else if (a->car_build.import && !a->car_build.imported) snprintf(a->status, sizeof a->status, "the model was not imported: %s", a->car_build.why);
     else if (a->car_build.files_only) app_zip_files_built(a);
     else if (a->car_build.ok) {
@@ -621,6 +623,7 @@ int app_car_build_poll(App *a)
         if (texture)
             snprintf(a->status, sizeof a->status, "%s the texture %s: %zu error%s, %zu warning%s in Problems; export the OBJ from Blender again; Undo takes it back", resized ? "resized" : "added",
                      a->car_build.name, errors, errors == 1 ? "" : "s", warnings, warnings == 1 ? "" : "s");
+        else if (wheels) snprintf(a->status, sizeof a->status, "changed the wheels: %zu error%s, %zu warning%s in Problems; Undo takes it back", errors, errors == 1 ? "" : "s", warnings, warnings == 1 ? "" : "s");
         else if (a->car_build.imported) snprintf(a->status, sizeof a->status, "imported the model: %zu error%s, %zu warning%s in Problems; Undo takes it back", errors, errors == 1 ? "" : "s", warnings, warnings == 1 ? "" : "s");
     }
     else snprintf(a->status, sizeof a->status, "the car could not be built: %s", a->car_build.why);
@@ -946,6 +949,18 @@ int app_model_texture(App *a, int resize)
     return 1;
 }
 
+int app_model_wheels(App *a)
+{
+    char why[APP_MSG];
+    if (!model_change_ready(a, "wheels")) return 0;
+    if (!car_build_job_start_wheels(&a->car_build, a->car.root, a->wheel_png, a->wheel_percent, why, sizeof why)) {
+        snprintf(a->status, sizeof a->status, "wheels: %s", why);
+        return 0;
+    }
+    set_status(a, "changing the wheels...");
+    return 1;
+}
+
 int app_model_import_undo(App *a)
 {
     char why[APP_MSG];
@@ -957,7 +972,12 @@ int app_model_import_undo(App *a)
     a->model_import_seq = 0;
     const int built = build_car(a, 0);
     app_car_reread(a);
-    if (built) set_status(a, a->model_import_texture ? "the texture change is taken back; building the car from the kit..." : "the imported model is taken back; building the car from the kit...");
+    static const char *const TAKEN[3] = { "the imported model", "the texture change", "the wheels change" };
+    if (built) {
+        char status[96];
+        snprintf(status, sizeof status, "%s is taken back; building the car from the kit...", TAKEN[a->model_import_kind]);
+        set_status(a, status);
+    }
     library_changed();
     return 1;
 }

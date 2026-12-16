@@ -7,6 +7,7 @@
 #include "studio/car_kit.h"
 #include "studio/car_resize.h"
 #include "studio/car_texture.h"
+#include "studio/car_wheel.h"
 #include "studio/fsio.h"
 
 #include <limits.h>
@@ -190,15 +191,52 @@ int car_model_import_undo(const char *kit, char *why, size_t why_cap)
     return ok;
 }
 
-int car_model_texture(const char *kit, const CarTextureChange *c, char *why, size_t why_cap)
+/* car wheel on the built piece */
+static int wheel_piece(const char *piece, const char *picture, int percent, ExchangeError *err)
+{
+    char p[PATH_MAX], png[PATH_MAX], size[16];
+    snprintf(p, sizeof p, "%s", piece), snprintf(png, sizeof png, "%s", picture), snprintf(size, sizeof size, "%d", percent);
+    char *argv[8] = { "car", "wheel", p };
+    int argc = 3;
+    if (png[0] != '\0') argv[argc++] = png;
+    argv[argc++] = "--size", argv[argc++] = size;
+    return car_wheel_command(argc, argv, err);
+}
+
+/* a change to the built piece, `change`, made the kit's: the banks, tables and Blender files from it replace the kit's. The car masks
+ * stay; masks not painted again since an import stay said */
+typedef int (*PieceChange)(const char *piece, const void *arg, ExchangeError *err);
+
+static int change_kit(const char *kit, PieceChange change, const void *arg, char *why, size_t why_cap)
 {
     char piece[PATH_MAX], made[PATH_MAX], marker[PATH_MAX];
     joined(piece, sizeof piece, kit, car_kit_path(CAR_KIT_BUILD_PIECE)), joined(made, sizeof made, kit, NEW_DIR), joined(marker, sizeof marker, kit, car_kit_path(CAR_KIT_GEN_IMPORTED));
     ExchangeError err = { { 0 } };
-    const int ok = car_kit_build_files(kit, &err) && texture_piece(piece, c, &err) && remove_at(made, &err) && car_kit_from_piece(piece, made, &err) &&
-                   (!fsio_exists(marker) || mark_imported(made, &err)) && swap_in(kit, made, 0, &err);   /* masks not painted again since an import stay said */
+    const int ok = car_kit_build_files(kit, &err) && change(piece, arg, &err) && remove_at(made, &err) && car_kit_from_piece(piece, made, &err) &&
+                   (!fsio_exists(marker) || mark_imported(made, &err)) && swap_in(kit, made, 0, &err);
     ExchangeError left = { { 0 } };
     remove_at(made, &left);
     snprintf(why, why_cap, "%s", ok ? "" : err.message);
     return ok;
+}
+
+static int texture_change(const char *piece, const void *arg, ExchangeError *err) { return texture_piece(piece, arg, err); }
+
+int car_model_texture(const char *kit, const CarTextureChange *c, char *why, size_t why_cap) { return change_kit(kit, texture_change, c, why, why_cap); }
+
+typedef struct {
+    const char *picture;
+    int percent;
+} WheelChange;
+
+static int wheel_change(const char *piece, const void *arg, ExchangeError *err)
+{
+    const WheelChange *w = arg;
+    return wheel_piece(piece, w->picture, w->percent, err);
+}
+
+int car_model_wheels(const char *kit, const char *picture, int percent, char *why, size_t why_cap)
+{
+    const WheelChange w = { picture != NULL ? picture : "", percent != 0 ? percent : 100 };
+    return change_kit(kit, wheel_change, &w, why, why_cap);
 }
