@@ -107,6 +107,14 @@ run page_setup setup_open_data
 has "game data: $work/player/gamedata (2.0 MB)"
 has "open folder: $work/player/gamedata"
 grep -q '^versions: Manager [0-9]' "$work/out" || fail "no version line"
+# the program's folder and the player's own folder, which is measured without the CD copy
+printf '%01024d' 0 > "$work/player/notes.txt"
+run page_setup setup_open_game
+has "game installed in: $work"
+has "open folder: $work"
+run page_setup setup_open_user
+grep -q "^your data: $work/player ([0-9]* KB)$" "$work/out" || fail "your data: $(grep '^your data' "$work/out")"
+has "open folder: $work/player"
 # not on a first install
 grep -q '^setup: 1=done' "$work/out" || fail "no steps"
 rm -r "${work:?}/player/gamedata"

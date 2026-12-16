@@ -14,14 +14,17 @@ typedef struct {
     int done[SETUP_STEPS];   /* the CD given, its copy whole, a mode chosen, the game started; a step waits while the one before is not done */
 } SetupState;
 
-/* once installed: where the game's data is and, for our copy of the CD, how much room it takes */
+/* once installed: the folders the game lives in, and how much room the two that are the player's to remove take */
+enum { SETUP_FOLDER_GAME, SETUP_FOLDER_DATA, SETUP_FOLDER_USER, SETUP_FOLDERS };
+
 typedef struct {
-    char folder[1200];   /* "" when there is none */
-    char size[24];       /* "1.2 GB"; "" for data given with --data, which we did not copy */
+    char folder[SETUP_FOLDERS][1200];   /* "" when there is none */
+    char size[SETUP_FOLDERS][24];       /* "1.2 GB"; "" for the game's and for data given with --data, which we did not copy */
 } SetupData;
 
-/* `given`: the --data folder, NULL when the game's data is the one it finds. Reads the whole folder: not for each frame */
-void setup_data(const char *given, SetupData *d);
+/* `game` is the game's program ("" when none), `player` its player folder, `given` the --data folder (NULL when the game's data is the one it
+ * finds). Reads the whole folders: not for each frame */
+void setup_data(const char *game, const char *player, const char *given, SetupData *d);
 
 /* `player` is the game's player folder (platform_set_user_dir has it); `data_given`: the data came with --data, so there is nothing to set up;
  * `mode_chosen`: a mode was picked in this window */
