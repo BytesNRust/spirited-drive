@@ -213,11 +213,12 @@ What an importer has to turn a model into, measured by `tests/test_car_import_la
 - its pictures: up to eight of the disc's showroom photos (`FEDATA/ART/SHOWCASE`) as `photos=`, the first also as `card.png`; a car the disc has none of keeps a plain card;
 - double-sided surfaces such as rear wings are drawn after the body;
 - its physics from `carp.txt`: mass, torque curve, redline, gear ratios and shift points, drive and brake shares, ABS, wheelbase and top speed;
-- its grip, steering, brakes' strength, sound and dashboard are the donor's (`--donor`, default the Viper), and so is the way a computer driver takes it.
+- its engine (under load and off the throttle) and its gear change, from its `car.bnk`, as `engine.wav`, `engine_off.wav` and `shift.wav`; a car with no bank, or one that cannot be read, sounds like the donor;
+- its grip, steering, brakes' strength, horn and dashboard are the donor's (`--donor`, default the Viper), and so is the way a computer driver takes it.
 
 `--wheel-size` is as for `car import`. `--id`, `--name`, `--data`, `--port-data` and `--force` are as in `car new`. Lights keep the places `car import` gives them, and the far model is the disc's medium one. The piece is a car mod like any other: tweak it as you would a cloned car and share it as a zip (`tnfs-studio mod pack`).
 
-In the Studio: give the disc's folder in **Settings > Sources**, then **Import...** and the **Need for Speed III cars** tab. Tick the cars, pick the car whose grips and sounds they take and the wheels' size, and press **Import**: each becomes a car project under **My projects**.
+In the Studio: give the disc's folder in **Settings > Sources**, then **Import...** and the **Need for Speed III cars** tab. Tick the cars, pick the car whose grips and horn they take and the wheels' size, and press **Import**: each becomes a car project under **My projects**.
 
 ## A car kit
 
