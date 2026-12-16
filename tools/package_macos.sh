@@ -75,14 +75,9 @@ sign() {
     fi
 }
 
-# pack_app NAME BUNDLE_ID EXECUTABLE BINARY CATEGORY WITH_DATA
-# One bundle in OUT_DIR: the binary as Contents/MacOS/EXECUTABLE, SDL3 beside it, the licences, the icon, an Info.plist; WITH_DATA=1 puts
-# our own data/ in it (the game's). Nothing may point outside the bundle or the system; the bundle is signed (sign()).
-pack_app() {
-    name=$1 id=$2 exe=$3 src=$4 category=$5 with_data=$6 icns=${7:-}
-    app="$OUT_DIR/$name.app"
-    rm -rf "$app"
-    mkdir -p "$app/Contents/MacOS" "$app/Contents/Frameworks" "$app/Contents/Resources"
+# into_bundle APP EXECUTABLE BINARY: the binary as APP's Contents/MacOS/EXECUTABLE, SDL3 in its Contents/Frameworks, the binary pointed at that copy
+into_bundle() {
+    app=$1 exe=$2 src=$3
     cp "$src" "$app/Contents/MacOS/$exe"
     chmod u+w "$app/Contents/MacOS/$exe"
 
@@ -107,6 +102,30 @@ pack_app() {
     for rp in $(otool -l "$app/Contents/MacOS/$exe" | awk '/cmd LC_RPATH/ {getline; getline; print $2}' | sort -u); do   # a universal binary lists each rpath once per architecture
         install_name_tool -delete_rpath "$rp" "$app/Contents/MacOS/$exe"
     done
+}
+
+# check_self_contained FILE: nothing outside the bundle or the system is linked; a program holds no path of the source tree
+check_self_contained() {
+    if otool -L "$1" | awk '/^\t/ {print $1}' | grep -v -E '^(/usr/lib/|/System/|@rpath/libSDL3|@executable_path/)'; then
+        echo "$1 links a library outside the bundle (above)" >&2
+        exit 1
+    fi
+    case "$1" in *.dylib) return 0 ;; esac
+    if strings "$1" | grep -qF "$SRC_DIR"; then
+        echo "$(basename "$1") holds the source tree's path: configure with -DTNFS_RELEASE=ON" >&2
+        exit 1
+    fi
+}
+
+# pack_app NAME BUNDLE_ID EXECUTABLE BINARY CATEGORY WITH_DATA [ICNS [SECOND_BINARY]]
+# One bundle in OUT_DIR: the binary as Contents/MacOS/EXECUTABLE, SDL3 beside it, the licences, the icon, an Info.plist; WITH_DATA=1 puts
+# our own data/ in it (the game's). Nothing may point outside the bundle or the system; the bundle is signed (sign()).
+pack_app() {
+    name=$1 id=$2 exe=$3 src=$4 category=$5 with_data=$6 icns=${7:-}
+    app="$OUT_DIR/$name.app"
+    rm -rf "$app"
+    mkdir -p "$app/Contents/MacOS" "$app/Contents/Frameworks" "$app/Contents/Resources"
+    into_bundle "$app" "$exe" "$src"
 
     # Our own data: only the files git tracks under data/ (a dev machine's untracked files never ship).
     if [ "$with_data" = 1 ]; then
@@ -169,31 +188,36 @@ pack_app() {
 EOF
     plutil -lint "$app/Contents/Info.plist" >/dev/null
 
-    for f in "$app/Contents/MacOS/$exe" "$app/Contents/Frameworks/libSDL3.0.dylib"; do
-        if otool -L "$f" | awk '/^\t/ {print $1}' | grep -v -E '^(/usr/lib/|/System/|@rpath/libSDL3|@executable_path/)'; then
-            echo "$f links a library outside the bundle (above)" >&2
-            exit 1
-        fi
-    done
-    if strings "$app/Contents/MacOS/$exe" | grep -qF "$SRC_DIR"; then
-        echo "$exe holds the source tree's path: configure with -DTNFS_RELEASE=ON" >&2
-        exit 1
+    check_self_contained "$app/Contents/MacOS/$exe"
+    check_self_contained "$app/Contents/Frameworks/libSDL3.0.dylib"
+    # a second program in the game's app: the Manager's, so it is there when only the game was dragged over
+    inner=""
+    if [ -n "${8:-}" ]; then
+        inner="$app/Contents/MacOS/$(basename "$8")"
+        into_bundle "$app" "$(basename "$8")" "$8"
+        check_self_contained "$inner"
     fi
 
     sign "$app/Contents/Frameworks/libSDL3.0.dylib"
+    [ -z "$inner" ] || sign "$inner"
     sign "$app"
     codesign --verify --strict --deep "$app"
 }
 
-pack_app "$APP_NAME" "$BUNDLE_ID" tnfs "$BIN" public.app-category.racing-games 1 "$ICNS"
+INNER_MANAGER=""
+if [ "${WITH_MANAGER:-0}" = 1 ]; then
+    [ -x "$MANAGER_BIN" ] || { echo "no tnfs-launcher in $BUILD_DIR: build it (cmake --build ... --target tnfs-launcher)" >&2; exit 1; }
+    INNER_MANAGER=$MANAGER_BIN
+fi
+pack_app "$APP_NAME" "$BUNDLE_ID" tnfs "$BIN" public.app-category.racing-games 1 "$ICNS" "$INNER_MANAGER"
 APP="$OUT_DIR/$APP_NAME.app"
 ARCHS=$(lipo -archs "$APP/Contents/MacOS/tnfs")
 sorted_archs() { lipo -archs "$1" | tr ' ' '\n' | sort | tr '\n' ' '; }
 
-# the Manager, a second app beside the game, only when asked for (Build Test; the release does not ask): optional, it starts the game found next to it (editor/game_find.c)
+# the Manager, only when asked for (Build Test; the release does not ask): a second app beside the game, and its program inside the game's app; optional,
+# it starts the game found next to it (editor/game_find.c)
 MANAGER=""
 if [ "${WITH_MANAGER:-0}" = 1 ]; then
-    [ -x "$MANAGER_BIN" ] || { echo "no tnfs-launcher in $BUILD_DIR: build it (cmake --build ... --target tnfs-launcher)" >&2; exit 1; }
     pack_app "$MANAGER_NAME" "$MANAGER_ID" tnfs-launcher "$MANAGER_BIN" public.app-category.utilities 0 "$MANAGER_ICNS"
     MANAGER="$OUT_DIR/$MANAGER_NAME.app"
     [ "$(sorted_archs "$MANAGER/Contents/MacOS/tnfs-launcher")" = "$(sorted_archs "$APP/Contents/MacOS/tnfs")" ] \

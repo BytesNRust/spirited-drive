@@ -45,6 +45,10 @@ mk() {   # NAME [extra entry]...: a DMG with the game, the Applications link and
         : > "$work/$name/Spirited Drive Manager.app/Contents/MacOS/tnfs-launcher"
         chmod +x "$work/$name/Spirited Drive Manager.app/Contents/MacOS/tnfs-launcher"
     fi
+    case $name in manager | inside)   # the Manager's program inside the game's app
+        : > "$work/$name/Spirited Drive.app/Contents/MacOS/tnfs-launcher"
+        chmod +x "$work/$name/Spirited Drive.app/Contents/MacOS/tnfs-launcher" ;;
+    esac
     ln -s /Applications "$work/$name/Applications"
     for extra in "$@"; do mkdir -p "$work/$name/$extra"; done
     # makehybrid, not create: the checker only mounts and lists it, and create mounts a scratch volume and compresses (8-12 s each, and its attach
@@ -55,9 +59,11 @@ mk game
 mk both "Spirited Drive Studio.app"
 mk stray "Notes"
 mk manager
+mk inside
 "$chk" "$work/manager.dmg" 0 1 > /dev/null 2>&1 || fail "a DMG with the Manager did not pass when it is asked for"
 "$chk" "$work/manager.dmg" 0 > /dev/null 2>&1 && fail "a DMG with the Manager passed as a download"
 "$chk" "$work/game.dmg" 0 1 > /dev/null 2>&1 && fail "a DMG without the Manager passed when it is asked for"
+"$chk" "$work/inside.dmg" 0 > /dev/null 2>&1 && fail "a download with the Manager's program inside the game's app passed"
 "$chk" "$work/game.dmg" 0 > /dev/null 2>&1 || fail "a game-only DMG did not pass with STUDIO 0"
 "$chk" "$work/game.dmg" 1 > /dev/null 2>&1 && fail "a game-only DMG passed with STUDIO 1 (Studio is missing)"
 "$chk" "$work/both.dmg" 1 > /dev/null 2>&1 || fail "a DMG with Studio did not pass with STUDIO 1"

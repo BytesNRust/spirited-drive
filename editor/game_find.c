@@ -20,6 +20,10 @@ int game_find(const GameFinder *f, char *out, size_t cap, char *tried, size_t tr
     char path[GAME_FIND_PATH];
     if (tried != NULL && tried_cap > 0) tried[0] = '\0';
     if (f->remembered != NULL && f->remembered[0] != '\0' && look(f, f->remembered, out, cap, tried, tried_cap)) return 1;
+    /* the Manager's program inside the game's own app (tools/package_macos.sh): that app's game, translocated or not */
+    if (f->base != NULL && strstr(f->base, ".app/Contents/Resources/") != NULL &&
+        snprintf(path, sizeof path, "%s../MacOS/tnfs", f->base) < (int)sizeof path && f->is_file(path, f->ctx))   /* (not listed as tried: Studio has none there) */
+        return look(f, path, out, cap, tried, tried_cap);
     if (f->base != NULL && strstr(f->base, "/AppTranslocation/") == NULL) {
         if (snprintf(path, sizeof path, "%s../../../%s", f->base, GAME_FIND_APP_EXE) < (int)sizeof path && look(f, path, out, cap, tried, tried_cap)) return 1;
         /* beside this program: the Linux and Windows folders that hold both */

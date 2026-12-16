@@ -3968,6 +3968,8 @@ add_test(NAME recomplauncher_json COMMAND sh ${CMAKE_SOURCE_DIR}/tests/recomplau
 set_tests_properties(recomplauncher_json PROPERTIES TIMEOUT 60)
 add_test(NAME package_macos_zip COMMAND sh ${CMAKE_SOURCE_DIR}/tests/package_macos_zip.sh ${CMAKE_SOURCE_DIR})
 set_tests_properties(package_macos_zip PROPERTIES TIMEOUT 60)
+add_test(NAME package_macos_manager COMMAND sh ${CMAKE_SOURCE_DIR}/tests/package_macos_manager.sh ${CMAKE_SOURCE_DIR})
+set_tests_properties(package_macos_manager PROPERTIES TIMEOUT 60 SKIP_RETURN_CODE 77)
 add_test(NAME package_studio COMMAND sh ${CMAKE_SOURCE_DIR}/tests/package_studio.sh ${CMAKE_SOURCE_DIR})
 set_tests_properties(package_studio PROPERTIES TIMEOUT 120 SKIP_RETURN_CODE 77)
 add_test(NAME package_studio_windows COMMAND sh ${CMAKE_SOURCE_DIR}/tests/package_studio_windows.sh ${CMAKE_SOURCE_DIR})

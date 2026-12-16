@@ -57,6 +57,13 @@ int main(void)
     CHECK(strstr(out, "Games/Apps/Spirited Drive Studio.app/Contents/Resources/../../../Spirited Drive.app/Contents/MacOS/tnfs") != NULL);
     CHECK_EQ_INT(bundle_calls, 0);   /* nothing else was asked once it was found */
 
+    /* the Manager's program inside the game's own app (only the game was dragged over, under any name, translocated too): that app's game first */
+#define INSIDE "/private/var/AppTranslocation/1/d/SD.app/Contents/Resources/"
+    lay(INSIDE "../MacOS/tnfs", "/Applications/Spirited Drive.app/Contents/MacOS/tnfs");
+    f = finder(INSIDE, "/home/p/", NULL);
+    CHECK_EQ_INT(game_find(&f, out, sizeof out, tried, sizeof tried), 1);
+    CHECK(strcmp(out, INSIDE "../MacOS/tnfs") == 0);
+
     /* Applications, with Studio elsewhere (a copy run from the Downloads folder, a build tree) */
     lay("/Applications/Spirited Drive.app/Contents/MacOS/tnfs", NULL);
     f = finder("/home/p/Downloads/Spirited Drive Studio.app/Contents/Resources/", "/home/p/", NULL);
