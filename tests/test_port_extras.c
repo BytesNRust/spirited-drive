@@ -307,8 +307,28 @@ static void test_update_check(void)
     CHECK_EQ_INT(port_extras_parse(out, n).update_check, 0);
 }
 
+/* #417: "Right panel" takes a clear map (dash_box=clear), "Rev counter" is tach=dial|hidden: the original's look by default, read and written, any other word ignored */
+static void test_clear_map_and_tach(void)
+{
+    CHECK_EQ_INT(port_extras_defaults().tach, TACH_DIAL);
+    static const char TEXT[] = "dash_box=clear\ntach=hidden\n";
+    PortExtras e = port_extras_parse(TEXT, sizeof TEXT - 1);
+    CHECK_EQ_INT(e.dash_box, DASH_BOX_CLEAR);
+    CHECK_EQ_INT(e.tach, TACH_HIDDEN);
+    char out[1024];
+    size_t n = port_extras_format(&e, out, sizeof out);
+    CHECK(n > 0 && strstr(out, "dash_box=clear\n") != NULL && strstr(out, "tach=hidden\n") != NULL);
+    CHECK_EQ_INT(port_extras_parse(out, n).dash_box, DASH_BOX_CLEAR);
+    static const char OLD[] = "dash_box=lever\n";   /* an older file's word keeps its meaning */
+    CHECK_EQ_INT(port_extras_parse(OLD, sizeof OLD - 1).dash_box, DASH_BOX_LEVER);
+    static const char OTHER[] = "dash_box=glass\ntach=digital\n";
+    CHECK_EQ_INT(port_extras_parse(OTHER, sizeof OTHER - 1).dash_box, DASH_BOX_MAP);
+    CHECK_EQ_INT(port_extras_parse(OTHER, sizeof OTHER - 1).tach, TACH_DIAL);
+}
+
 int main(void)
 {
+    test_clear_map_and_tach();
     test_paint_shine();
     test_update_check();
     test_defaults();

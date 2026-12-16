@@ -14,10 +14,12 @@ typedef enum { START_GAME_MODE = 0, START_NETWORK = 1, START_CENTRAL = 2 } Start
 typedef enum { UNITS_MPH = 0, UNITS_KMH = 1 } SpeedUnits;
 
 /* The dash's box under the right vent, where the exe puts the map (M hides it) and, with the map hidden, the gear
- * lever for a gear change. DASH_BOX_MAP is the exe's; DASH_BOX_LEVER keeps the lever in the box all the time and shows
+ * lever for a gear change. DASH_BOX_MAP is the exe's; DASH_BOX_CLEAR (#417) is its map with no box in the outside views; DASH_BOX_LEVER keeps the lever in the box all the time and shows
  * the gear (no map); DASH_BOX_HIDDEN is the dash unbroken, the box only while changing gear. M shows the map from
  * either and goes back to the chosen mode. */
-typedef enum { DASH_BOX_MAP = 0, DASH_BOX_LEVER = 1, DASH_BOX_HIDDEN = 2 } DashBox;
+typedef enum { DASH_BOX_MAP = 0, DASH_BOX_CLEAR = 1, DASH_BOX_LEVER = 2, DASH_BOX_HIDDEN = 3 } DashBox;
+/* #417, Restomod's Race screen: the outside views' rev counter shown or left out */
+typedef enum { TACH_DIAL = 0, TACH_HIDDEN = 1 } TachStyle;
 
 /* port: Customize Spirited Drive's Lunar Gravity: where the moon's pull applies (lunar_springs.h's lunar_gravity_active) */
 typedef enum { LUNAR_GRAVITY_OFF = 0, LUNAR_GRAVITY_SPRINGS = 1, LUNAR_GRAVITY_ALL = 2 } LunarGravity;
@@ -40,6 +42,7 @@ typedef struct {
     int lunar_springs;  /* 0/1: the rally on Rusty Springs runs the cut moon track's textures and picture (lunar_springs.h).
                          * Last, so the positional initialisers above keep their meaning. */
     DashBox dash_box;   /* DASH_BOX_MAP */
+    TachStyle tach;     /* TACH_DIAL */
     int movies_wide;    /* 0/1: on a wide screen a movie fills its width (the picture scaled up, its top and bottom cropped, tgv_wide.h);
                          * 0 the exe's look, the 4:3 frame in the middle. On. Last, as above. */
     int follow_camera;  /* 0/1: every camera follows the car's heading, the road behind drawn (race_follow.h); 0 the exe's.
@@ -101,6 +104,7 @@ uint32_t port_extras_cheat_marks(const PortExtras *e);
 typedef enum { RACE_SWITCH_STATS = 0, RACE_SWITCH_MARKERS = 1 } RaceSwitch;
 /* port: the dash box's mode a race starts with, as the mode's file has it */
 DashBox port_extras_dash_box(void);
+TachStyle port_extras_tach(void);
 int port_extras_race_on(RaceSwitch which);                      /* 0/1 as the mode's file has it */
 bool port_extras_set_race_switch(RaceSwitch which, int on);     /* the file as it is, that switch set */
 /* 1 when the speeds, distances and the cockpit's dial are in km/h: the player's choice. */

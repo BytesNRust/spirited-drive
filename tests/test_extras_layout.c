@@ -62,7 +62,7 @@ static void test_the_rows_sit_one_pitch_apart(void)
 static void test_a_screen_fits_between_the_title_and_the_buttons(void)
 {
     enum { TITLE_BOTTOM = 96, BUTTONS_TOP = 430 };
-    const char *const LAST[EXTRAS_SCREENS] = { "Lunar Gravity", "Body shine", "360 Camera", "Dash box", "Statistics" };
+    const char *const LAST[EXTRAS_SCREENS] = { "Lunar Gravity", "Body shine", "360 Camera", "Rev counter", "Statistics" };
     for (int screen = 0; screen < EXTRAS_SCREENS; screen++) {
         Rig r;
         int keys[48];

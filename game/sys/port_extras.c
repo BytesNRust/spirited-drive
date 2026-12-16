@@ -12,7 +12,8 @@
 
 static const char *const START_NAMES[] = { "game_mode", "network", "central" };
 static const char *const UNIT_NAMES[] = { "mph", "kmh" };
-static const char *const DASH_BOX_NAMES[] = { "map", "lever", "hidden" };
+static const char *const DASH_BOX_NAMES[] = { "map", "clear", "lever", "hidden" };
+static const char *const TACH_NAMES[] = { "dial", "hidden" };
 
 /* The switches, in the order they are written. */
 static const char *const SWITCH_KEYS[] = { "warrior", "explode", "nitro",
@@ -67,9 +68,15 @@ static void apply(PortExtras *e, const char *key, const char *value)
         return;
     }
     if (strcmp(key, "dash_box") == 0) {
-        for (int i = 0; i < 3; i++)
+        for (int i = 0; i < 4; i++)
             if (strcmp(value, DASH_BOX_NAMES[i]) == 0)
                 e->dash_box = (DashBox)i;
+        return;
+    }
+    if (strcmp(key, "tach") == 0) {
+        for (int i = 0; i < 2; i++)
+            if (strcmp(value, TACH_NAMES[i]) == 0)
+                e->tach = (TachStyle)i;
         return;
     }
     if (strcmp(key, "car_paint") == 0) {
@@ -149,8 +156,8 @@ size_t port_extras_format(const PortExtras *e, char *out, size_t size)
 {
     int rows[SWITCH_COUNT];
     switch_read(e, rows);
-    int n = snprintf(out, size, "start=%s\nunits=%s\ndash_box=%s\n", START_NAMES[e->start],
-                       UNIT_NAMES[e->units], DASH_BOX_NAMES[e->dash_box]);
+    int n = snprintf(out, size, "start=%s\nunits=%s\ndash_box=%s\ntach=%s\n", START_NAMES[e->start],
+                       UNIT_NAMES[e->units], DASH_BOX_NAMES[e->dash_box], TACH_NAMES[e->tach]);
     if (n < 0 || (size_t)n >= size)
         return 0;
     for (int i = 0; i < SWITCH_COUNT; i++) {
@@ -206,6 +213,11 @@ bool port_extras_save(const PortExtras *e)
     if (port_mode_save(&s, &out)) return true;
     port_log("extras: %s was not saved\n", port_profile_file((Profile)s.profile));
     return false;
+}
+
+TachStyle port_extras_tach(void)
+{
+    return port_extras_load().tach;
 }
 
 DashBox port_extras_dash_box(void)

@@ -40,6 +40,7 @@ void platform_free_file(uint8_t *data) { free(data); }
 static void test_start_shows_the_map_only_in_the_exes_mode(void)
 {
     CHECK_EQ_INT(dash_box_start_parts(DASH_BOX_MAP), 1);
+    CHECK_EQ_INT(dash_box_start_parts(DASH_BOX_CLEAR), 1);   /* #417: the clear map is a map */
     CHECK_EQ_INT(dash_box_start_parts(DASH_BOX_LEVER), 0);
     CHECK_EQ_INT(dash_box_start_parts(DASH_BOX_HIDDEN), 0);
 }

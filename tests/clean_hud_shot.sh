@@ -1,0 +1,48 @@
+#!/bin/sh
+# #417: Restomod '26's "Right panel" Clear map and "Rev counter" Hidden, in the chase view of a CD track (TR5, day), against the same shot with nothing set and against the
+# 3D alone (TNFS_NO_HUD): the rev counter's square is the 3D's very pixels, the map's is the 3D's but for the road line, the car dots and their shadow, the top bar as before;
+# Box and Dial written out give the default picture, pixel for pixel. usage: clean_hud_shot.sh TNFS REPO WORK [DATA]   (needs the CD's data)
+set -u
+TNFS=$1 REPO=$2 WORK=$3 DATA=${4:-$2/original}
+mkdir -p "$WORK"
+WORK=$(mktemp -d "$WORK/run.XXXXXX")
+trap 'rc=$?; if [ "$rc" -ne 0 ] && [ "${TNFS_KEEP_RUN:-0}" = 1 ]; then echo "kept: $WORK" >&2; else find "$WORK" -delete; fi' EXIT
+shot() {   # NAME NO_HUD SETTINGS-LINES...
+    name=$1 nohud=$2
+    shift 2
+    mkdir -p "$WORK/$name/user" "$WORK/$name/mods"
+    printf 'profile=restomod\nlight_effects=1\n' > "$WORK/$name/user/port.cfg"
+    for line in "$@"; do printf '%s\n' "$line"; done > "$WORK/$name/user/restomod.cfg"
+    env TNFS_AUTOPILOT=1 TNFS_FRAMES=1 TNFS_WEATHER=clear TNFS_VIEW=3 TNFS_LIGHT_TIME=day TNFS_START_NODE=5 TNFS_NO_HUD="$nohud" TNFS_NO_SEND=1 \
+        SDL_VIDEO_DRIVER=dummy SDL_AUDIO_DRIVER=dummy SDL_AUDIODRIVER=dummy \
+        "$TNFS" --data "$DATA" --user "$WORK/$name/user" --mods "$WORK/$name/mods" --drive TR5 --node 200 --screenshot "$WORK/$name.ppm" > "$WORK/$name.out" 2>&1 || { cat "$WORK/$name.out" >&2; echo "FAIL: the game failed" >&2; exit 1; }
+}
+shot default 0
+shot written 0 dash_box=map tach=dial
+shot clean 0 dash_box=clear tach=hidden
+shot nohud 1
+python3 -I - "$WORK" <<'PY' || exit 1
+import sys
+def rd(name):
+    d = open(sys.argv[1] + "/" + name + ".ppm", "rb").read()
+    head = d.split(b"\n", 3)
+    w, h = map(int, head[1].split())
+    return w, h, head[3]
+def box(px, w, h, fx0, fy0, fx1, fy1):   # a box as fractions of the picture
+    x0, y0, x1, y1 = int(fx0 * w), int(fy0 * h), int(fx1 * w), int(fy1 * h)
+    return [px[(y * w + x) * 3:(y * w + x) * 3 + 3] for y in range(y0, y1) for x in range(x0, x1)]
+def equal(a, b): return sum(1 for x, y in zip(a, b) if x == y) / len(a)
+w, h, default = rd("default")
+_, _, written = rd("written")
+_, _, clean = rd("clean")
+_, _, nohud = rd("nohud")
+assert default == written, "Map and Dial written out are not the default picture"
+TOP, TACH, MAP = (0, 0, 1, 0.06), (0.015, 0.6, 0.27, 0.92), (0.81, 0.64, 0.99, 0.93)
+assert equal(box(clean, w, h, *TOP), box(default, w, h, *TOP)) > 0.99, "the top bar changed"
+assert equal(box(default, w, h, *TACH), box(nohud, w, h, *TACH)) < 0.6, "no rev counter in the default shot"
+assert equal(box(clean, w, h, *TACH), box(nohud, w, h, *TACH)) > 0.99, "the rev counter is still there"
+assert equal(box(default, w, h, *MAP), box(nohud, w, h, *MAP)) < 0.5, "no map in the default shot"
+m = equal(box(clean, w, h, *MAP), box(nohud, w, h, *MAP))
+assert 0.7 < m < 0.999, "the clear map: %.3f of its square is the 3D" % m
+print("clean_hud_shot: ok, the clear map leaves %.1f%% of its square to the 3D" % (100 * m))
+PY
