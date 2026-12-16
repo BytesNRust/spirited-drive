@@ -23,6 +23,8 @@ has "player folder: $work/player"
 has "game: $work/a game"
 # the style follows the display's scale: 1 here (no display asks for more)
 has "display scale: 1.00"
+# the brand's two faces are in: a font that did not load would say MISSING (and the Manager would not open)
+has "font: body Atkinson Hyperlegible 15, titles Copperplate CC 24"
 
 # the window the player sees: the game's red on it, no blue
 "$manager" --user "$work/player" --frames 3 --shot "$work/play.png" > "$work/out" 2>&1 || fail "the Manager did not take a picture"

@@ -5,6 +5,7 @@
 #include "imgui_impl_sdl3.h"
 #include "imgui_impl_sdlrenderer3.h"
 #include "ui_probe.h"
+#include "manager_fonts.h"
 #include "ui_theme.h"
 
 #include <stdio.h>
@@ -76,6 +77,10 @@ int manager_window_open(const char *title, char *why, size_t why_cap)
     ImGui::GetIO().IniFilename = nullptr;
     ImGui::GetIO().ConfigFlags |= ImGuiConfigFlags_NavEnableKeyboard;
     ui_theme_apply_brand();
+    if (!manager_fonts_load()) {
+        snprintf(why, why_cap, "a font did not load");
+        return 0;
+    }
     g_base_style = ImGui::GetStyle();
     apply_display_scale(true);
     if (!ImGui_ImplSDL3_InitForSDLRenderer(g_win, g_ren) || !ImGui_ImplSDLRenderer3_Init(g_ren)) {
@@ -186,6 +191,8 @@ void manager_window_frame(Manager *m)
 void manager_window_present(void) { SDL_RenderPresent(g_ren); }
 
 float manager_window_scale(void) { return g_scale; }
+
+void manager_window_font_line(char *out, size_t cap) { manager_fonts_report(out, cap); }
 
 SDL_Renderer *manager_window_renderer(void) { return g_ren; }
 

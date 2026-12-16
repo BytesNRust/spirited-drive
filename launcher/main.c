@@ -417,7 +417,11 @@ int main(int argc, char **argv)
     m.icon = manager_window_icon();
     rows_read(&m);
     const int scripted = o.frames > 0 || o.click_count > 0;
-    if (scripted) printf("display scale: %.2f\n", manager_window_scale());
+    if (scripted) {
+        char font_line[96];
+        manager_window_font_line(font_line, sizeof font_line);
+        printf("display scale: %.2f\n%s\n", manager_window_scale(), font_line);
+    }
     int status = 0, click = 0, phase = 0, quiet = 0, listed = 0;   /* the Editions page's list the Play bar has */
     float x = 0, y = 0;
     for (int frame = 0; manager_window_events(&m); frame++) {

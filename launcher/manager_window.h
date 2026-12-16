@@ -35,6 +35,8 @@ void manager_window_present(void);
 SDL_Renderer *manager_window_renderer(void);
 /* the scale the style and the text are drawn at: what the display asks beyond its pixel density (1 on a Mac) */
 float manager_window_scale(void);
+/* which faces are in use, for the tests */
+void manager_window_font_line(char *out, size_t cap);
 
 /* the middle of the widget drawn under `name` in the last frame (ui_probe.h): 1, or 0 when there is none */
 int manager_window_find(const char *name, float *x, float *y);
