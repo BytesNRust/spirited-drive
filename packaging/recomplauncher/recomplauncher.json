@@ -10,7 +10,6 @@
   "saves": [
     "{data}/config.dat",
     "{data}/race_records*.dat",
-    "{data}/free_records.dat",
     "{data}/port.cfg",
     "{data}/stock.cfg",
     "{data}/restored.cfg",
@@ -22,10 +21,10 @@
     "{data}/net_host_port.txt",
     "{data}/net_host_port_lan.txt",
     "{data}/net_join_internet.txt",
-    "{data}/*.RPL",
-    "{data}/*.RPX",
-    "{data}/*.SAV",
-    "{data}/*.VAR"
+    "{data}/replays/*.RPL",
+    "{data}/replays/*.RPX",
+    "{data}/saves/*.SAV",
+    "{data}/saves/*.VAR"
   ],
   "folders": {
     "logs": [{ "path": "{data}/logs" }]

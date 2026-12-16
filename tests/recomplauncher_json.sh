@@ -28,6 +28,12 @@ grep -E '"[^"]*\*[^"]*/' "$d/recomplauncher.json" && fail "a saves entry has a *
 for f in net_address.txt net_host_port.txt net_host_port_lan.txt net_join_internet.txt; do
     grep -q "{data}/$f" "$d/recomplauncher.json" || fail "saves lacks {data}/$f"
 done
+# saved games and replays where the game writes them (saves/ and replays/ of the player folder), not at its root
+for f in 'saves/*.SAV' 'saves/*.VAR' 'replays/*.RPL' 'replays/*.RPX'; do
+    grep -qF "\"{data}/$f\"" "$d/recomplauncher.json" || fail "saves lacks {data}/$f"
+done
+grep -q '{data}/\*\.\(SAV\|VAR\|RPL\|RPX\)' "$d/recomplauncher.json" && fail "saves lists saved games or replays at the root of the player folder"
+grep -q 'free_records\.dat' "$d/recomplauncher.json" && fail "saves lists free_records.dat, which the game no longer writes"
 # carried by the packages, and told in their READMEs (one line each)
 grep -q 'cp "\$SRC_DIR/packaging/recomplauncher/recomplauncher.json" "\$DIR/"' "$repo/tools/package_windows.sh" || fail "package_windows.sh does not put recomplauncher.json beside Spirited Drive.exe"
 grep -q 'cp "\$SRC_DIR/packaging/recomplauncher/recomplauncher.json" "\$APP/"' "$repo/tools/package_appimage.sh" || fail "package_appimage.sh does not put recomplauncher.json at the AppDir root"
