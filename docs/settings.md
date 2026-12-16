@@ -160,7 +160,8 @@ Mirror, Rally and Lost Vegas have no switch: they come from the Unlock Level, as
 | `replay_cameras` | 0 | 0 | page 2: Replay cameras in race mode | | not set |
 | `car_markers` | 1 | 1 | page 2: Rival car markers | F6 in a race writes it back | not set |
 | `stats_overlay` | 0 | 0 | page 2: 3D render stats | F12 in a race writes it back; only Restomod keeps it (not free in Stock and Restored) | not set |
-| `dash_box` | `map` | `map` | page 2: Dash box | `map`, `lever`, `hidden` | not set |
+| `dash_box` | `map` | `map` | page 2: Right panel | `map`, `clear`, `lever`, `hidden`; `clear` is the map with no box over the road in the outside views | not set |
+| `tach` | `dial` | `dial` | page 2: Rev counter | `dial`, `hidden` (the outside views' rev counter; the police radar stays) | not set |
 | `follow_camera` | 0 | 0 | page 2: 360 Camera | every camera follows the car's heading, the road behind drawn | 0 / 0 / 1 |
 | `difficulty` | 1 | 1 | page 2: Difficulty | 0 Easy, 1 Original, 2 Hard (rivals, police and traffic together) | not set |
 | `card_badges` | 1 | 1 | page 3: Card badges (track, car) | Restomod only: On (the default) puts the track card's words (laps, weather, time of day, way round) and the car card's ABS OFF / TC ON / colour badges on Control Central's cards; Off hides all of them. Stock and Restored never draw them | 1 |
@@ -265,7 +266,7 @@ All 62 columns of the table. A column that is not here is not touched by any pro
 | `sun_shadow` | settings | 0 | 0 | 1 |
 | `records_unified` | settings | 0 | 0 | 1 |
 
-The profile does not set: `fullscreen`, `fov_adjust`, `laps`, `psx_dir`, `light_time`, `weather`, `render_bands`, `camera_kind`, and extras' `mirror`, `rally`, `warrior`, `vegas`, the cheats, `lunar_*`, `reverse`, `units`, `difficulty`, `start`, `no_movies`, `no_assists`, `replay_cameras`, `car_markers`, `stats_overlay`, `dash_box`, `variant_time`, `car_paint`, `update_check`.
+The profile does not set: `fullscreen`, `fov_adjust`, `laps`, `psx_dir`, `light_time`, `weather`, `render_bands`, `camera_kind`, and extras' `mirror`, `rally`, `warrior`, `vegas`, the cheats, `lunar_*`, `reverse`, `units`, `difficulty`, `start`, `no_movies`, `no_assists`, `replay_cameras`, `car_markers`, `stats_overlay`, `dash_box`, `tach`, `variant_time`, `car_paint`, `update_check`.
 
 ## Development-only variables
 

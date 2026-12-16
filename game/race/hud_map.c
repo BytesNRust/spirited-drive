@@ -1,6 +1,8 @@
 /* The dash's track map (00422ce0) and its pieces. */
 #include "game/race/hud_map.h"
 
+#include "game/viewer/layer_compose.h"
+
 #include "game/gfx/blit.h"
 #include "game/gfx/clip.h"
 #include "game/gfx/flat.h"
@@ -91,15 +93,21 @@ static int16_t stage_end(const HudMapInputs *in)
     return (int16_t)(last > 0 ? last : 0);
 }
 
+/* a high-resolution car dot: the 7x5 block and the line above and below it */
+static void marker_dot(QuadTarget *t, int32_t x, int32_t y, uint32_t colour)
+{
+    flat_fill_rect(t, x - 3, y - 3, 7, 5, colour);
+    flat_line(t, x - 1, y - 4, x + 1, y - 4, colour);
+    flat_line(t, x - 1, y + 2, x + 1, y + 2, colour);
+}
+
 /* 00423aec */
 void hud_map_marker(QuadTarget *t, uint8_t *bank, int32_t high, int32_t x, int32_t y, uint32_t colour,
                     int32_t surface_w, int32_t surface_h)
 {
     if (high != 0) {
         clip_set(t, 2, 0x72, 9, 0x85, surface_w, surface_h);
-        flat_fill_rect(t, x - 3, y - 3, 7, 5, colour);
-        flat_line(t, x - 1, y - 4, x + 1, y - 4, colour);
-        flat_line(t, x - 1, y + 2, x + 1, y + 2, colour);
+        marker_dot(t, x, y, colour);
         const uint8_t *pos = shape_bank_find(bank, (const uint8_t *)"pos1");
         if (pos == NULL) return;
         blit_shape_at_transparent(t, pos, x - 4, y - 5);
@@ -156,7 +164,7 @@ static int16_t road_node(const HudMapInputs *in, int16_t at, int32_t step)
     return s;
 }
 
-static void map_road(QuadTarget *t, const HudMapInputs *in, const MapTurn *m, int16_t at, int32_t bx, int32_t by)
+static void map_road(QuadTarget *t, const HudMapInputs *in, const MapTurn *m, int16_t at, int32_t bx, int32_t by, uint32_t colour)
 {
     int16_t first = (int16_t)(at - (int16_t)span_nodes(in));
     if (stage_track(in)) {
@@ -171,13 +179,13 @@ static void map_road(QuadTarget *t, const HudMapInputs *in, const MapTurn *m, in
     for (int16_t step = from; step <= to; step++) {
         int32_t x, y;
         map_turn(m, road_node(in, at, step), &x, &y);
-        flat_line(t, bx + px, by - py, bx + x, by - y, in->road_colour);
+        flat_line(t, bx + px, by - py, bx + x, by - y, colour);
         px = x, py = y;
     }
 }
 
 /* The direction at the start node: a short line along the road there. */
-static void map_direction(QuadTarget *t, const HudMapInputs *in, const MapTurn *m, int32_t bx, int32_t by)
+static void map_direction(QuadTarget *t, const HudMapInputs *in, const MapTurn *m, int32_t bx, int32_t by, uint32_t colour)
 {
     const int32_t start = stage_track(in) ? stage_end(in) : 0;
     int32_t ax, ay, cx, cy;
@@ -189,7 +197,7 @@ static void map_direction(QuadTarget *t, const HudMapInputs *in, const MapTurn *
     const int32_t q = fx_mul_round(4, fx_sin((uint32_t)angle));
     const int32_t r = q - (q >> 2) + (q >> 4);
     flat_line(t, ax + bx + (p >> 1), by - (ay + (r >> 1)), ax + bx - (p - (p >> 1)), by - (ay - (r - (r >> 1))),
-              in->arrow_colour);
+              colour);
 }
 
 /* The nodes between the car and the viewed one, the shorter way round. */
@@ -199,6 +207,18 @@ static int32_t node_distance(int16_t d, int32_t ring)
     const int32_t b = abs32((int32_t)((uint32_t)ring - (uint32_t)d));
     const int32_t round = b <= a ? b : a;
     return abs32(d) < round ? abs32(d) : round;
+}
+
+/* port (#417): the clear map's shadow under a car's dot, one pixel right and down, in the marker's clip */
+static void marker_shadow(QuadTarget *t, const HudMapInputs *in, int32_t x, int32_t y)
+{
+    if (in->high != 0) {
+        clip_set(t, 2, 0x72, 9, 0x85, in->surface_w, in->surface_h);
+        marker_dot(t, x + 1, y + 1, in->shadow_colour);
+    } else {
+        clip_set(t, 1, 0x39, 6, 0x30, in->surface_w, in->surface_h);
+        flat_fill_rect(t, x - 1, y + 2, 4, 4, in->shadow_colour);
+    }
 }
 
 /* A car off the map: a triangle and 'aro1' (ahead of the viewed car's
@@ -241,17 +261,21 @@ int hud_map_draw(const HudMapOps *ops, const HudMapInputs *in, int32_t *blink)
     const int32_t mark_x = (int16_t)(high ? l + 0x38 : l + 0x1c), mark_y = (int16_t)(high ? l + 0x46 : l + 0x19);
     const int cars = in->race_type > 1 ? 8 : in->race_type == 0 ? 1 : 2;
     QuadTarget *t = ops->select(ops->ctx, HUD_SURFACE_MAP);
-    if (in->chase_kind == 0 && in->dash_camera == 0) {
+    const int outside = in->chase_kind != 0 || in->dash_camera != 0;
+    const int clear = outside && in->clear != 0;
+    if (clear) {
+        for (int32_t row = 0; row < in->surface_h; row++) flat_fill_rect(t, 0, row, in->surface_w, 1, LAYER_KEY);
+    } else if (!outside) {
         if (in->back_saved != 0) blit_shape_at(t, in->back_shape, l, l);
     } else {
         const uint8_t *bg = shape_bank_find(in->bank, (const uint8_t *)"mpbd");
         if (bg == NULL) return -1;
         blit_shape_at_transparent(t, bg, l, l);
     }
-    if (high) {
+    if (!clear && high) {
         flat_frame_rect(t, l - 1, l - 1, l + 0x70, l + 0x8a, in->frame_colour);
         flat_frame_rect(t, l - 2, l - 2, l + 0x71, l + 0x8b, in->frame_colour);
-    } else {
+    } else if (!clear) {
         flat_frame_rect(t, l - 1, l - 1, l + 0x38, l + 0x34, in->frame_colour);
     }
     const int16_t at = in->car_node[in->viewed];
@@ -264,8 +288,12 @@ int hud_map_draw(const HudMapOps *ops, const HudMapInputs *in, int32_t *blink)
     m.sine = fx_sin((uint32_t)angle);
     clip_set(t, l, high ? l + 0x70 : l + 0x38, l, high ? l + 0x8a : l + 0x34, in->surface_w, in->surface_h);
     const int32_t bx = high ? l + 0x38 : l + 0x1c, by = high ? l + 0x45 : l + 0x1c;
-    map_road(t, in, &m, at, bx, by);
-    map_direction(t, in, &m, bx, by);
+    if (clear) {
+        map_road(t, in, &m, at, bx + 1, by + 1, in->shadow_colour);
+        map_direction(t, in, &m, bx + 1, by + 1, in->shadow_colour);
+    }
+    map_road(t, in, &m, at, bx, by, in->road_colour);
+    map_direction(t, in, &m, bx, by, in->arrow_colour);
     for (int i = cars - 1; i >= 0; i--) {
         const int16_t d = (int16_t)(at - in->car_node[i]);
         const int near = (int16_t)node_distance(d, in->ring_nodes) <= span_nodes(in);
@@ -273,6 +301,7 @@ int hud_map_draw(const HudMapOps *ops, const HudMapInputs *in, int32_t *blink)
         if (near) map_turn(&m, in->car_node[i], &x, &y);
         const int inside = high ? abs32(x) < 0x38 && abs32(y) < 0x3d : abs32(x) < 0x1c && abs32(y) < 0x17;
         if (near && inside) {
+            if (clear) marker_shadow(t, in, mark_x + x, mark_y - y);
             hud_map_marker(t, in->bank, in->high, mark_x + x, mark_y - y, in->car_colours[i], in->surface_w,
                            in->surface_h);
         } else if (map_arrow(t, in, i, l) != 0) {
@@ -288,6 +317,7 @@ int hud_map_draw(const HudMapOps *ops, const HudMapInputs *in, int32_t *blink)
     const int inside = high ? abs32(x) < 0x38 && abs32(y) < 0x44 : abs32(x) < 0x1c && abs32(y) < 0x1d;
     if (!inside) return 0;
     if (++*blink > 10) *blink = 0;
+    if (clear) marker_shadow(t, in, mark_x + x, mark_y - y);
     hud_map_marker(t, in->bank, in->high, mark_x + x, mark_y - y, in->car_colours[*blink > 5 ? 0 : 6], in->surface_w,
                    in->surface_h);
     return 0;

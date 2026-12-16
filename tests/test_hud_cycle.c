@@ -40,8 +40,18 @@ static void press(World *w, int code, int restomod, int map_start)
     hud_keys(&ops, &w->hud, &w->st, &w->race, &in);   /* let go: armed again */
 }
 
+/* #417: the "Rev counter" row hides the rev counter alone; the police radar goes only with F7's steps */
+static void test_tach_setting_keeps_the_radar(void)
+{
+    CHECK(hud_tach_hidden(1, 0));
+    CHECK(hud_tach_hidden(0, 2));
+    CHECK(!hud_tach_hidden(0, 1));
+    CHECK(!hud_cycle_tach_off(0));   /* what the radar follows: the setting is no part of it */
+}
+
 int main(void)
 {
+    test_tach_setting_keeps_the_radar();
     /* the steps */
     CHECK_EQ_INT(hud_cycle_next(0), 1);
     CHECK_EQ_INT(hud_cycle_next(1), 2);
