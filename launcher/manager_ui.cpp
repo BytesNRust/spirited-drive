@@ -440,6 +440,7 @@ static void pages_by_pad(Manager *m)
 
 // the art is 960 x 640 points: the window the program opens
 const float ART_W = 960.0f, ART_H = 640.0f;
+const int ART_TILES = 4;
 const float HEADER_H = 90.0f;   // the header band at its top
 const float PANEL_GAP = 16.0f, PANEL_SHADE = 0.72f;
 
@@ -455,8 +456,14 @@ void draw_art(SDL_Texture *art, const ImVec2 &at, const ImVec2 &size, float scal
     d->AddImage(id, ImVec2(at.x + half, at.y), ImVec2(at.x + size.x - half, at.y + top), ImVec2(u, 0), ImVec2(u + one, v));
     d->AddImage(id, ImVec2(at.x + size.x - half, at.y), ImVec2(at.x + size.x, at.y + top), ImVec2(1.0f - u, 0), ImVec2(1, v));
     const float body_h = size.y - top, cover = SDL_max(size.x / ART_W, body_h / (ART_H - HEADER_H));
-    d->AddImage(id, ImVec2(at.x, at.y + top), ImVec2(at.x + size.x, at.y + size.y), ImVec2(0, v),
-                ImVec2(size.x / (ART_W * cover), v + body_h / (ART_H * cover)));
+    // in tiles: SDL's software renderer draws nothing of a triangle as large as the whole body ("triangle area overflow")
+    const float u1 = size.x / (ART_W * cover), v1 = body_h / (ART_H * cover);
+    for (int i = 0; i < ART_TILES * ART_TILES; ++i) {
+        const float x0 = (float)(i % ART_TILES) / ART_TILES, y0 = (float)(i / ART_TILES) / ART_TILES;
+        const float x1 = x0 + 1.0f / ART_TILES, y1 = y0 + 1.0f / ART_TILES;
+        d->AddImage(id, ImVec2(at.x + size.x * x0, at.y + top + body_h * y0), ImVec2(at.x + size.x * x1, at.y + top + body_h * y1),
+                    ImVec2(u1 * x0, v + v1 * y0), ImVec2(u1 * x1, v + v1 * y1));
+    }
 }
 
 void manager_ui_frame(Manager *m)

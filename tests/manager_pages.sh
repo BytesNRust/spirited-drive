@@ -36,6 +36,13 @@ from rgb_image import Image
 pic = Image.open(sys.argv[2])
 w, h = pic.size
 pixels = [pic.getpixel((x, y)) for y in range(h) for x in range(w)]
+# the art is really drawn (a software renderer draws nothing of a triangle too large): the cream rule under the header
+rule = pic.getpixel((w // 2, 85))
+if not (rule[0] > 200 and rule[1] > 180 and rule[2] > 140):
+    sys.exit(f"the header's cream rule is not there: {rule}")
+side = pic.getpixel((8, h // 2))   # the margin beside the panel: the art, not black
+if not (side[0] > 40 and side[0] > 2 * side[1]):
+    sys.exit(f"the art is not beside the panel: {side}")
 red = sum(1 for r, g, b in pixels if r > 80 and r > 2 * g and r > 2 * b)
 blue = sum(1 for r, g, b in pixels if b > 80 and b > r + 40)
 print("red pixels %d, blue pixels %d" % (red, blue))
@@ -65,14 +72,14 @@ grep -q '^mode note: Weather, four times of day' "$work/out" || fail "Restomod h
 "$manager" --user "$work/player" --frames 3 --click page_settings > "$work/out" 2>&1 || fail "the Manager did not run"
 grep -q '^play header:' "$work/out" && [ "$(grep -c '^play header:' "$work/out")" = 1 ] || fail "the header belongs to the Play page"
 
-# Play is the big button at the right of the top bar, with a margin to the window's edge (the window is 960 wide)
+# Play is the big button at the right of the top bar, under the header, with a margin to the window's edge (960 wide)
 "$manager" --user "$work/player" --game "$work/a game" --frames 3 > "$work/out" 2>&1 || fail "the Manager did not run"
 line=$(sed -n 's/^play button: //p' "$work/out" | head -1)
 [ -n "$line" ] || fail "the Play button was not drawn"
 python3 -I - "$line" <<'EOF2' || fail "the Play button is not big and at the right with a margin: $line"
 import sys
 x, y, w, h = (float(v) for v in sys.argv[1].split("|"))
-sys.exit(0 if x + w <= 960 - 12 and x + w >= 960 - 60 and w >= 100 and h >= 36 and y < 40 else 1)
+sys.exit(0 if x + w <= 960 - 12 and x + w >= 960 - 60 and w >= 100 and h >= 36 and 90 < y < 150 else 1)
 EOF2
 
 # Settings says the state of the game: found with the version, missing, or not found
