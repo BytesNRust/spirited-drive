@@ -5,6 +5,7 @@
 #include "editions_page.h"
 #include "help_marker.h"
 #include "imgui.h"
+#include "manager_fonts.h"
 #include "play.h"
 #include "text_elided.h"
 #include "tnfs_version.h"
@@ -105,9 +106,9 @@ void play_header(const Manager *m)
         ImGui::SameLine();
     }
     ImGui::BeginGroup();
-    ImGui::SetWindowFontScale(1.5f);
-    ImGui::TextUnformatted("Spirited Drive");
-    ImGui::SetWindowFontScale(1.0f);
+    ImGui::PushFont(manager_font_display(), UI_FONT_TITLE);
+    ImGui::TextUnformatted("SPIRITED DRIVE");
+    ImGui::PopFont();
     ImGui::TextDisabled("Version %s", TNFS_VERSION);
     ImGui::EndGroup();
 }
@@ -361,6 +362,8 @@ void page(Manager *m)
         path_line("Game: ", m->game);
         ImGui::TextUnformatted(manager_game_state(m));
         choose_game_button(m, "settings_choose_game");
+        ImGui::Separator();
+        ImGui::TextDisabled("Type: Michroma and Atkinson Hyperlegible, SIL Open Font License 1.1 (LICENSES/ in the source).");
     } else if (m->page == PAGE_INSTALLED) {
         installed_page(m);
     } else if (m->page == PAGE_CATALOGUE) {

@@ -33,6 +33,8 @@ SDL_Texture *manager_window_rgb(const uint8_t *rgb, int w, int h);
 void manager_window_frame(Manager *m);
 void manager_window_present(void);
 SDL_Renderer *manager_window_renderer(void);
+/* "font: body 15 title 24 scale 1.00" (MISSING at the end when a font did not load), the line the tests read */
+void manager_window_font_line(char *out, size_t cap);
 
 /* the middle of the widget drawn under `name` in the last frame (ui_probe.h): 1, or 0 when there is none */
 int manager_window_find(const char *name, float *x, float *y);

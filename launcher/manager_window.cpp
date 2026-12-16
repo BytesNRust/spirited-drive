@@ -5,6 +5,7 @@
 #include "imgui_impl_sdl3.h"
 #include "imgui_impl_sdlrenderer3.h"
 #include "ui_probe.h"
+#include "manager_fonts.h"
 #include "ui_theme.h"
 
 #include <stdio.h>
@@ -35,9 +36,23 @@ void SDLCALL game_picked(void *, const char *const *files, int)
 }
 }
 
+// The window's content scale: what the display asks (150 %) over what SDL already gives the window as pixel density (a Retina Mac's points are scaled by the OS, so 1).
+static void apply_display_scale(bool first)
+{
+    const float density = SDL_GetWindowPixelDensity(g_win);
+    const float display = SDL_GetWindowDisplayScale(g_win);
+    const float scale = density > 0.0f && display > 0.0f ? display / density : 1.0f;
+    manager_fonts_scale(scale);
+    if (first && manager_fonts_scale_now() > 1.0f) {
+        int w = 0, h = 0;
+        SDL_GetWindowSize(g_win, &w, &h);
+        SDL_SetWindowSize(g_win, (int)(w * manager_fonts_scale_now()), (int)(h * manager_fonts_scale_now()));
+    }
+}
+
 int manager_window_open(const char *title, char *why, size_t why_cap)
 {
-    g_win = SDL_CreateWindow(title, 960, 640, SDL_WINDOW_RESIZABLE);
+    g_win = SDL_CreateWindow(title, 960, 640, SDL_WINDOW_RESIZABLE | SDL_WINDOW_HIGH_PIXEL_DENSITY);
     g_ren = g_win != nullptr ? SDL_CreateRenderer(g_win, nullptr) : nullptr;
     if (g_ren == nullptr) {
         snprintf(why, why_cap, "%s", SDL_GetError());
@@ -50,6 +65,11 @@ int manager_window_open(const char *title, char *why, size_t why_cap)
     ImGui::GetIO().IniFilename = nullptr;
     ImGui::GetIO().ConfigFlags |= ImGuiConfigFlags_NavEnableKeyboard;
     ui_theme_apply_brand();
+    if (!manager_fonts_load()) {
+        snprintf(why, why_cap, "a font did not load");
+        return 0;
+    }
+    apply_display_scale(true);
     if (!ImGui_ImplSDL3_InitForSDLRenderer(g_win, g_ren) || !ImGui_ImplSDLRenderer3_Init(g_ren)) {
         snprintf(why, why_cap, "ImGui: a backend did not start");
         return 0;
@@ -126,6 +146,7 @@ int manager_window_events(Manager *m)
     while (SDL_PollEvent(&ev)) {
         ImGui_ImplSDL3_ProcessEvent(&ev);
         if (ev.type == SDL_EVENT_DROP_FILE && ev.drop.data != nullptr && !m->installing) SDL_strlcpy(m->zip, ev.drop.data, sizeof m->zip);
+        if (ev.type == SDL_EVENT_WINDOW_DISPLAY_SCALE_CHANGED) apply_display_scale(false);
         if (ev.type == SDL_EVENT_QUIT || ev.type == SDL_EVENT_WINDOW_CLOSE_REQUESTED) open = 0;
     }
     if (SDL_GetAtomicInt(&g_picked_ready)) {
@@ -146,12 +167,17 @@ void manager_window_frame(Manager *m)
     ImGui::NewFrame();
     manager_ui_frame(m);
     ImGui::Render();
+    SDL_SetRenderScale(g_ren, 1.0f, 1.0f);
     SDL_SetRenderDrawColor(g_ren, 0, 0, 0, 255);
     SDL_RenderClear(g_ren);
+    // the window is in points and the picture in pixels (a Retina Mac): the backend does not scale the vertices, SDL does
+    SDL_SetRenderScale(g_ren, ImGui::GetIO().DisplayFramebufferScale.x, ImGui::GetIO().DisplayFramebufferScale.y);
     ImGui_ImplSDLRenderer3_RenderDrawData(ImGui::GetDrawData(), g_ren);
 }
 
 void manager_window_present(void) { SDL_RenderPresent(g_ren); }
+
+void manager_window_font_line(char *out, size_t cap) { manager_fonts_report(out, (int)cap); }
 
 SDL_Renderer *manager_window_renderer(void) { return g_ren; }
 
