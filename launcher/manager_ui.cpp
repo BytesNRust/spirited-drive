@@ -35,13 +35,14 @@ void edition_row(Manager *m, const char *id, const char *name)
 }
 
 // the edition is Restomod's: greyed with the other modes
-void edition_combo(Manager *m)
+void edition_combo(Manager *m, float right)   // `right`: where the combo and its name must end
 {
     const char *shown = STANDARD;
     for (int i = 0; i < m->edition_count; ++i)
         if (SDL_strcmp(m->choice.edition, m->editions[i].id) == 0) shown = m->editions[i].name;
     ImGui::BeginDisabled(m->choice.mode != PLAY_RESTOMOD);
-    ImGui::SetNextItemWidth(ImGui::CalcTextSize("0").x * EDITION_CHARS);
+    const float name_w = ImGui::CalcTextSize("Edition").x + ImGui::GetStyle().ItemInnerSpacing.x;
+    ImGui::SetNextItemWidth(SDL_min(ImGui::CalcTextSize("0").x * EDITION_CHARS, right - ImGui::GetCursorPosX() - name_w));
     const bool open = ImGui::BeginCombo("Edition", shown);
     ui_probe("edition");
     if (open) {
@@ -85,14 +86,15 @@ void play_bar(Manager *m)
     if (m->page != PAGE_PLAY) settled = 0;
     else if (++settled == 1 && can_play) ImGui::SetKeyboardFocusHere(-1);
     if (can_play && installed && ImGui::IsKeyPressed(ImGuiKey_GamepadStart, false)) m->play_asked = 1;
-    ImGui::SetCursorPos(ImVec2(left, top));
+    // the row is level with the button's middle: a D-pad left from Play goes to what is beside its centre, not above it
+    ImGui::SetCursorPos(ImVec2(left, top + (play_h - ImGui::GetFrameHeight()) * 0.5f));
     ImGui::BeginDisabled(!installed);
     for (int i = 0; i < PLAY_MODES; ++i) {
         if (ImGui::RadioButton(MODE_NAMES[i], m->choice.mode == i)) m->choice.mode = i, m->mode_chosen = 1;
         ui_probe(MODE_PROBES[i]);
         ImGui::SameLine();
     }
-    edition_combo(m);
+    edition_combo(m, play_x - ImGui::GetStyle().ItemSpacing.x);
     ImGui::EndDisabled();
     if (no_game) {
         ImGui::SameLine();

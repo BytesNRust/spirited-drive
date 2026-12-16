@@ -46,7 +46,12 @@ static void rescale(float scale)
     const float ratio = manager_fonts_scale_now() / was;
     if (ratio == 1.0f) return;
     for (ImGuiWindow *w : ImGui::GetCurrentContext()->Windows)
-        for (ImRect &r : w->NavRectRel) r.Min.x *= ratio, r.Min.y *= ratio, r.Max.x *= ratio, r.Max.y *= ratio;
+        for (ImRect &r : w->NavRectRel) {
+            r.Min.x *= ratio, r.Min.y *= ratio, r.Max.x *= ratio, r.Max.y *= ratio;
+            // what is placed from the right edge (Play) does not move out with the scale: a rectangle left outside the window makes ImGui drop the focus
+            const float out = r.Max.x - (w->Size.x - ImGui::GetStyle().WindowPadding.x);
+            if (out > 0.0f) r.Min.x -= out, r.Max.x -= out;
+        }
 }
 
 static float g_display_scale = 1.0f;
