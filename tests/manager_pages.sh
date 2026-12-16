@@ -1,6 +1,6 @@
 #!/bin/sh
 # SPDX-License-Identifier: GPL-3.0-or-later
-# Spirited Drive Manager, headless: it opens on Play, which says what to do, each row of the sidebar opens its page, and Settings shows the player folder (--user, as in the game;
+# Spirited Drive Manager, headless: it opens on Play, which says what to do, each row of the menu opens its page, and Settings shows the player folder (--user, as in the game;
 # its button opens it) and the game's program: --game, else the tnfs beside the Manager.
 # It is drawn in the game's reds, not Dear ImGui's blue.
 # usage: manager_pages.sh <tnfs-launcher> <repo>

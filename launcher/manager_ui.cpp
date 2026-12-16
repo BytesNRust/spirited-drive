@@ -18,7 +18,16 @@ namespace {
 const char *const NAMES[PAGE_COUNT] = { "Play", "Editions", "Mods", "Catalogue", "Settings" };
 const char *const PROBES[PAGE_COUNT] = { "page_play", "page_editions", "page_installed", "page_catalogue", "page_settings" };
 
-const float SIDEBAR_CHARS = 16.0f;
+// the art is 960 x 640 points: the window the program opens
+const float ART_W = 960.0f, ART_H = 640.0f;
+const int ART_TILES = 4;
+const float HEADER_H = 90.0f;   // the header band at its top
+const float PANEL_GAP = 16.0f, PANEL_SHADE = 0.72f;
+// the text menu at the left, as in the 1996 installer: its width, its first row, the rows' height and step, the left margin
+const float MENU_W = 216.0f, MENU_Y = 168.0f, MENU_ROW = 40.0f, MENU_STEP = 50.0f, LEFT = 16.0f;
+const ImU32 CREAM = IM_COL32(0xE8, 0xD0, 0xB0, 255), BAR = IM_COL32(0xF8, 0xC8, 0x00, 255), ON_BAR = IM_COL32(0x50, 0, 0, 255);
+const ImU32 LINE = IM_COL32(0x70, 0x30, 0x28, 255), SHADOW = IM_COL32(0, 0, 0, 255), TITLE_RED = IM_COL32(0xEE, 0, 0, 255);
+const float UI_FONT_HEADING = 36.0f;
 
 const char *const MODE_NAMES[PLAY_MODES] = { "Stock", "Restored", "Restomod" };
 const char *const STANDARD = "Standard";
@@ -135,22 +144,54 @@ void feedback_block(Manager *m)
     ui_probe("feedback_link");
 }
 
-void sidebar(Manager *m)
+// the pages' names down the left, the one shown on a yellow bar; `top` is the window's row the first one is on
+void text_menu(Manager *m, float scale)
 {
-    ImGui::BeginChild("sidebar", ImVec2(ImGui::CalcTextSize("0").x * SIDEBAR_CHARS, 0), ImGuiChildFlags_Borders);
+    ImDrawList *const d = ImGui::GetWindowDrawList();
+    ImFont *const font = manager_font_display();
+    const float size = UI_FONT_TITLE * scale;
+    int row = 0;
     for (int i = 0; i < PAGE_COUNT; ++i) {
 #ifndef TNFS_CATALOGUE_PAGE
         if (i == PAGE_CATALOGUE) continue;   // off until the catalogue is published
 #endif
-        char label[48];
-        if (i == PAGE_INSTALLED && m->updates > 0) SDL_snprintf(label, sizeof label, "%s (%d)###%s", NAMES[i], m->updates, NAMES[i]);
-        else SDL_snprintf(label, sizeof label, "%s###%s", NAMES[i], NAMES[i]);
-        ImGui::PushFont(manager_font_display(), UI_FONT_MENU);
-        if (ImGui::Selectable(label, m->page == i)) m->page = static_cast<ManagerPage>(i);
+        char label[48], name[48];
+        if (i == PAGE_INSTALLED && m->updates > 0) SDL_snprintf(label, sizeof label, "%s (%d)", NAMES[i], m->updates);
+        else SDL_snprintf(label, sizeof label, "%s", NAMES[i]);
+        for (char *c = label; *c != '\0'; ++c) *c = static_cast<char>(SDL_toupper(*c));
+        SDL_snprintf(name, sizeof name, "###%s", NAMES[i]);
+        const ImVec2 at(ImGui::GetMainViewport()->WorkPos.x, ImGui::GetMainViewport()->WorkPos.y + (MENU_Y + MENU_STEP * row++) * scale);
+        const bool on = m->page == i;
+        ImGui::SetCursorScreenPos(at);
+        ImGui::PushStyleColor(ImGuiCol_Header, BAR);
+        ImGui::PushStyleColor(ImGuiCol_HeaderActive, BAR);
+        ImGui::PushStyleColor(ImGuiCol_HeaderHovered, on ? BAR : IM_COL32(0xF8, 0xC8, 0x00, 60));
+        if (ImGui::Selectable(name, on, 0, ImVec2(MENU_W * scale, MENU_ROW * scale))) m->page = static_cast<ManagerPage>(i);
         ui_probe(PROBES[i]);
-        ImGui::PopFont();
+        ImGui::PopStyleColor(3);
+        const ImVec2 text(at.x + LEFT * scale, at.y + (MENU_ROW * scale - size) * 0.5f);
+        if (!on) d->AddText(font, size, ImVec2(text.x + 2 * scale, text.y + 2 * scale), SHADOW, label);
+        d->AddText(font, size, text, on ? ON_BAR : CREAM, label);
+        const float y = at.y + (MENU_ROW + 5) * scale;
+        d->AddRectFilled(ImVec2(at.x + LEFT * scale, y), ImVec2(at.x + (MENU_W - LEFT) * scale, y + scale), LINE);
     }
-    ImGui::EndChild();
+}
+
+// the page's name, big, under the header: red with a cream edge and a black shadow
+void page_title(Manager *m, float scale)
+{
+    char title[32];
+    SDL_strlcpy(title, NAMES[m->page], sizeof title);
+    for (char *c = title; *c != '\0'; ++c) *c = static_cast<char>(SDL_toupper(*c));
+    ImDrawList *const d = ImGui::GetWindowDrawList();
+    ImFont *const font = manager_font_display();
+    const float size = UI_FONT_HEADING * scale, edge = 2 * scale;
+    const ImVec2 view = ImGui::GetMainViewport()->WorkPos, at(view.x + LEFT * scale, view.y + (HEADER_H + 24) * scale);
+    d->AddText(font, size, ImVec2(at.x + edge + 2 * scale, at.y + edge + 2 * scale), SHADOW, title);
+    for (int i = 0; i < 9; ++i) {
+        if (i != 4) d->AddText(font, size, ImVec2(at.x + edge * (i % 3 - 1), at.y + edge * (i / 3 - 1)), CREAM, title);
+    }
+    d->AddText(font, size, at, TITLE_RED, title);
 }
 
 const float DETAIL_CHARS = 32.0f;
@@ -422,7 +463,7 @@ int catalogue_entry_state(const Manager *m, const CatalogueEntry *e)
     }
 }
 
-// L1 and R1 go to the page before and after in the sidebar's order, round
+// L1 and R1 go to the page before and after in the menu's order, round
 static void pages_by_pad(Manager *m)
 {
     const int step = (ImGui::IsKeyPressed(ImGuiKey_GamepadL1, false) ? -1 : 0) + (ImGui::IsKeyPressed(ImGuiKey_GamepadR1, false) ? 1 : 0);
@@ -437,12 +478,6 @@ static void pages_by_pad(Manager *m)
 #endif
     m->page = static_cast<ManagerPage>(page);
 }
-
-// the art is 960 x 640 points: the window the program opens
-const float ART_W = 960.0f, ART_H = 640.0f;
-const int ART_TILES = 4;
-const float HEADER_H = 90.0f;   // the header band at its top
-const float PANEL_GAP = 16.0f, PANEL_SHADE = 0.72f;
 
 // The header band keeps its size: the words at the left, the logo at the right, one column of the art stretched between them.
 // The rest of the art covers the window below, cut at the right or the bottom when the shape differs.
@@ -471,22 +506,28 @@ void manager_ui_frame(Manager *m)
     const ImGuiViewport *view = ImGui::GetMainViewport();
     ImGui::SetNextWindowPos(view->WorkPos);
     ImGui::SetNextWindowSize(view->WorkSize);
+    ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(0, 0));
     ImGui::Begin("Manager", nullptr, ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoSavedSettings
                                      | ImGuiWindowFlags_NoBackground);
+    ImGui::PopStyleVar();
     // the pages sit on a shaded panel under the header, so their text reads on the art
     const float scale = ImGui::GetStyle().FontScaleDpi, gap = PANEL_GAP * scale;
     if (m->background != nullptr) draw_art(m->background, view->WorkPos, view->WorkSize, scale);
-    ImGui::SetCursorPos(ImVec2(gap, HEADER_H * scale + gap));
+    // the menu sits on a shade of its own, the page on a shaded panel at its right
+    const ImVec2 at = view->WorkPos;
+    ImGui::GetWindowDrawList()->AddRectFilled(ImVec2(at.x, at.y + MENU_Y * scale - gap * 0.5f),
+                                              ImVec2(at.x + MENU_W * scale, at.y + view->WorkSize.y - gap), IM_COL32(0x18, 0, 0, 165));
+    pages_by_pad(m);
+    page_title(m, scale);
+    text_menu(m, scale);
+    const float x = MENU_W * scale + gap, y = HEADER_H * scale + gap;
+    ImGui::SetCursorPos(ImVec2(x, y));
     ImVec4 shade = ImGui::GetStyleColorVec4(ImGuiCol_WindowBg);
     shade.w = PANEL_SHADE;
     ImGui::PushStyleColor(ImGuiCol_ChildBg, shade);
-    ImGui::BeginChild("body", ImVec2(view->WorkSize.x - gap * 2, view->WorkSize.y - HEADER_H * scale - gap * 2),
-                      ImGuiChildFlags_AlwaysUseWindowPadding);
+    ImGui::BeginChild("body", ImVec2(view->WorkSize.x - x - gap, view->WorkSize.y - y - gap), ImGuiChildFlags_AlwaysUseWindowPadding);
     ImGui::PopStyleColor();
     play_bar(m);
-    pages_by_pad(m);
-    sidebar(m);
-    ImGui::SameLine();
     page(m);
     ImGui::EndChild();
     ImGui::End();
