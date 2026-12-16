@@ -530,6 +530,7 @@ int32_t audio_menu(const AudioMenuState *st, int32_t mode, const AudioMenuOps *o
             chosen(&m, st, ops);
         } else if (k == 0) {
             m.armed = 1;
+            audio_slider_release(&m.run);   /* taps stay taps: only a key held speeds the knob up */
         } else if (m.armed) {
             step(&m, mode, k, st, ops);
         }

@@ -22,6 +22,8 @@ int audio_slider_key_step(AudioSliderRun *r, int dir, int32_t now)
     return step < TOP_STEP ? step : TOP_STEP;
 }
 
+void audio_slider_release(AudioSliderRun *r) { r->dir = 0; }
+
 int16_t audio_slider_volume(int pos)
 {
     return pos == 1 ? 1 : (int16_t)(pos * AUDIO_SLIDER_TOP / AUDIO_SLIDER_TRACK);
