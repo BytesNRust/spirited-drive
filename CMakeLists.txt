@@ -1846,7 +1846,7 @@ if(NOT EMSCRIPTEN)
         add_test(NAME editor_empty_car_shipped COMMAND sh ${CMAKE_SOURCE_DIR}/tests/editor_empty_car_shipped.sh $<TARGET_FILE:tnfs-track-editor>)
         set_tests_properties(editor_empty_car_shipped PROPERTIES TIMEOUT 600)
         add_test(NAME editor_clone COMMAND sh ${CMAKE_SOURCE_DIR}/tests/editor_clone.sh $<TARGET_FILE:tnfs-track-editor> ${CMAKE_SOURCE_DIR})
-        set_tests_properties(editor_clone PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 600)
+        set_tests_properties(editor_clone PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 1200)   # 16 editor runs: 563 s with the sanitizers on the Intel Mac runner, more on a slow one
         add_test(NAME editor_library_open_retouch COMMAND sh ${CMAKE_SOURCE_DIR}/tests/editor_library_open_retouch.sh $<TARGET_FILE:tnfs-track-editor> ${CMAKE_SOURCE_DIR})
         set_tests_properties(editor_library_open_retouch PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 600)
         add_test(NAME editor_kit_folders COMMAND sh ${CMAKE_SOURCE_DIR}/tests/editor_kit_folders.sh $<TARGET_FILE:tnfs-track-editor> ${CMAKE_SOURCE_DIR})
