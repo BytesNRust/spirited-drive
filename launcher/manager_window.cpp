@@ -224,8 +224,6 @@ void manager_window_frame(Manager *m)
 
 void manager_window_present(void) { SDL_RenderPresent(g_ren); }
 
-float manager_window_scale(void) { return g_scale; }
-
 void manager_window_font_line(char *out, size_t cap) { manager_fonts_report(out, cap); }
 
 SDL_Renderer *manager_window_renderer(void) { return g_ren; }
