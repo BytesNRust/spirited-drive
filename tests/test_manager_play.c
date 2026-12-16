@@ -63,7 +63,7 @@ static void test_editions(void)
 static void check_args(const PlayChoice *c, const char *user, int managed, const char *expected)
 {
     const char *args[PLAY_ARGS_MAX];
-    play_args("game", user, managed, c, args);
+    play_args("game", user, managed, NULL, c, args);
     char line[300] = "";
     for (int i = 0; i < PLAY_ARGS_MAX && args[i] != NULL; i++) {
         const size_t at = strlen(line);
@@ -96,7 +96,7 @@ static void test_run(const char *self)
     CHECK(SDL_SetEnvironmentVariable(SDL_GetEnvironment(), "TNFS_STUB_OUT", out, true));
     const PlayChoice c = { PLAY_RESTOMOD, "alpha", "" };
     const char *args[PLAY_ARGS_MAX];
-    play_args(self, "a folder", 0, &c, args);
+    play_args(self, "a folder", 0, NULL, &c, args);
     PlayRun run = { 0 };
     char why[200] = "";
     CHECK(play_start(&run, args, why, sizeof why));
@@ -122,7 +122,7 @@ static void test_leave(const char *self)
     CHECK(SDL_SetEnvironmentVariable(SDL_GetEnvironment(), "TNFS_STUB_MS", "1000", true));
     const PlayChoice c = { PLAY_STOCK, "", "" };
     const char *args[PLAY_ARGS_MAX];
-    play_args(self, NULL, 0, &c, args);
+    play_args(self, NULL, 0, NULL, &c, args);
     char why[200] = "";
     CHECK(SDL_UnsetEnvironmentVariable(SDL_GetEnvironment(), "APPIMAGE"));
     for (int managed = 1; managed >= 0; managed--) {

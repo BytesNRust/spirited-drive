@@ -27,7 +27,9 @@ run() {
 started() { [ "$got" = "--user $work/player $1 " ] || fail "the game got '$got', expected '$1'"; }
 stub() { printf '#!/bin/sh\nprintf "%%s\\n" "$@" > "%s"\nexit %s\n' "$work/args" "$1" > "$game"; chmod +x "$game"; }
 
-mkdir -p "$work/player/editions"
+mkdir -p "$work/player/editions" "$work/player/gamedata"
+: > "$work/player/gamedata/NFS_WIN.EXE"   # a copy of the CD: the Setup tab is not in the way
+: > "$work/player/gamedata/.accepted"
 printf 'name=Alpha\ncars=viper\ntracks=alpine\n' > "$work/player/editions/alpha.ini"
 stub 0
 

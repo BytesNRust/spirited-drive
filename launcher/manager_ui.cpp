@@ -3,6 +3,7 @@
 
 #include "catalogue_page.h"
 #include "editions_page.h"
+#include "help_marker.h"
 #include "imgui.h"
 #include "manager_fonts.h"
 #include "manager_play_page.h"
@@ -14,8 +15,8 @@
 
 namespace {
 
-const char *const NAMES[PAGE_COUNT] = { "Play", "Editions", "Mods", "Catalogue", "Settings" };
-const char *const PROBES[PAGE_COUNT] = { "page_play", "page_editions", "page_installed", "page_catalogue", "page_settings" };
+const char *const NAMES[PAGE_COUNT] = { "Play", "Setup", "Editions", "Mods", "Catalogue", "Settings" };
+const char *const PROBES[PAGE_COUNT] = { "page_play", "page_setup", "page_editions", "page_installed", "page_catalogue", "page_settings" };
 
 // the art is 960 x 640 points: the window the program opens
 const float ART_W = 960.0f, ART_H = 640.0f;
@@ -65,16 +66,20 @@ void text_menu(Manager *m, float scale)
         SDL_snprintf(name, sizeof name, "###%s", NAMES[i]);
         const ImVec2 at(ImGui::GetMainViewport()->WorkPos.x, ImGui::GetMainViewport()->WorkPos.y + (MENU_Y + MENU_STEP * row++) * scale);
         const bool on = m->page == i;
+        const bool locked = !m->setup.installed && i != PAGE_SETUP;   // Setup first: nothing else opens with no copy of the CD
         ImGui::SetCursorScreenPos(at);
         ImGui::PushStyleColor(ImGuiCol_Header, BAR);
         ImGui::PushStyleColor(ImGuiCol_HeaderActive, BAR);
         ImGui::PushStyleColor(ImGuiCol_HeaderHovered, on ? BAR : IM_COL32(0xF8, 0xC8, 0x00, 60));
+        ImGui::BeginDisabled(locked);
         if (ImGui::Selectable(name, on, 0, ImVec2(MENU_W * scale, MENU_ROW * scale))) m->page = static_cast<ManagerPage>(i);
         ui_probe(PROBES[i]);
+        ImGui::EndDisabled();
+        if (locked) why_disabled("Set up first.");
         ImGui::PopStyleColor(3);
         const ImVec2 text(at.x + LEFT * scale, at.y + (MENU_ROW * scale - size) * 0.5f);
         if (!on) d->AddText(font, size, ImVec2(text.x + 2 * scale, text.y + 2 * scale), SHADOW, label);
-        d->AddText(font, size, text, on ? ON_BAR : CREAM, label);
+        d->AddText(font, size, text, on ? ON_BAR : locked ? LINE : CREAM, label);
         const float y = at.y + (MENU_ROW + 5) * scale;
         d->AddRectFilled(ImVec2(at.x + LEFT * scale, y), ImVec2(at.x + (MENU_W - LEFT) * scale, y + scale), LINE);
     }
@@ -298,6 +303,35 @@ void path_line(const char *label, const char *path)
     else ImGui::Text("%snot found", label);
 }
 
+// the four steps of a first install, ticked from the files
+void setup_page(Manager *m)
+{
+    static const char *const NAME[SETUP_STEPS] = { "Give it your game", "Check it", "Pick a mode", "Press Play" };
+    static const char *const SAYS[SETUP_STEPS] = { "Your original CD (a folder or an .iso). We copy it; your disc is untouched.",
+                                                   "We make sure the copy is whole.", "Stock, Restored or Restomod. Change it any time.",
+                                                   "The big button." };
+    ImGui::TextDisabled("No boot disk needed.");
+    for (int i = 0; i < SETUP_STEPS; ++i) {
+        const bool done = m->setup.done[i] != 0, waits = i > 0 && !m->setup.done[i - 1];
+        ImGui::BeginDisabled(waits);
+        ImGui::Text("%s  %d  %s", done ? "[x]" : "[ ]", i + 1, NAME[i]);
+        ImGui::Indent();
+        ImGui::TextWrapped("%s", SAYS[i]);
+        if (i == 0 && !m->setup.installed) {
+            ImGui::BeginDisabled(m->game[0] == '\0' || m->running != 0 || m->installing != 0);
+            if (ImGui::Button("Choose...")) m->setup_asked = 1;
+            ui_probe("setup_choose");
+            ImGui::EndDisabled();
+        }
+        ImGui::Unindent();
+        ImGui::EndDisabled();
+    }
+    ImGui::Spacing();
+#ifdef TNFS_CONTENT_PAGES
+    ImGui::TextWrapped("Later: add cars and tracks on Mods, switch them on in an edition on Editions.");
+#endif
+}
+
 void page(Manager *m)
 {
     if (m->page == PAGE_EDITIONS && m->shown != PAGE_EDITIONS) editions_model_load(m->model);
@@ -320,6 +354,8 @@ void page(Manager *m)
         path_line("Game: ", m->game);
         ImGui::TextUnformatted(manager_game_state(m));
         choose_game_button(m, "settings_choose_game");
+    } else if (m->page == PAGE_SETUP) {
+        setup_page(m);
     } else if (m->page == PAGE_INSTALLED) {
         installed_page(m);
     } else if (m->page == PAGE_CATALOGUE) {
@@ -411,6 +447,7 @@ void manager_ui_frame(Manager *m)
     pages_by_pad(m);
     page_title(m, scale);
     text_menu(m, scale);
+    if (!m->setup.installed) m->page = PAGE_SETUP;   // whatever asked for another page (a click, L1 or R1, a game that left no copy)
     if (m->page == PAGE_PLAY) {
         m->shown = PAGE_PLAY;
         manager_play_page(m);

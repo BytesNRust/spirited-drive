@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /* Spirited Drive Manager (tnfs-launcher): the optional program that manages the game's editions and mods.
  *
- *   tnfs-launcher [--user DIR] [--game PROGRAM]
+ *   tnfs-launcher [--user DIR] [--data DIR] [--game PROGRAM]
  *
  * --user is the player folder, as in the game; --game the game's program (by default the one chosen with Choose the game, else the game beside the
  * Manager, else where an installed game is).
@@ -33,6 +33,7 @@ enum { PATH_CAP = 1024, MOST_CLICKS = 32 };
 
 typedef struct {
     const char *user, *game, *shot;
+    const char *data;   /* --data: the game's data is here, not a copy of ours; given to the game */
     const char *clicks[MOST_CLICKS];
     int typed[MOST_CLICKS];   /* 1: clicks[i] is text typed, not a widget's name */
     int click_count, frames;
@@ -46,6 +47,7 @@ static int options_read(int argc, char **argv, Options *o)
         if (strcmp(argv[i], "--user") == 0 && has_value) o->user = argv[++i];
         else if (strcmp(argv[i], "--managed-updates") == 0) o->managed_updates = 1;
         else if (strcmp(argv[i], "--game") == 0 && has_value) o->game = argv[++i];
+        else if (strcmp(argv[i], "--data") == 0 && has_value) o->data = argv[++i];
         else if (strcmp(argv[i], "--shot") == 0 && has_value) o->shot = argv[++i];
         else if (strcmp(argv[i], "--frames") == 0 && has_value) o->frames = atoi(argv[++i]);
         else if (strcmp(argv[i], "--click") == 0 && has_value && o->click_count < MOST_CLICKS) o->clicks[o->click_count++] = argv[++i];
@@ -174,6 +176,11 @@ static void installed_step(Manager *m, InstallJob *job)
 #ifndef TNFS_CONTENT_PAGES
     m->zip[0] = '\0';   /* no Mods page: a dropped zip is left alone */
 #endif
+    if (m->zip[0] != '\0' && !m->setup.installed) {   /* nothing is installed before the game is */
+        m->zip[0] = '\0';
+        printf("zip refused: set up first\n");
+        snprintf(m->message, sizeof m->message, "Set up first, then install mods.");
+    }
     if (m->zip[0] != '\0' && !m->installing) {
         m->installed_message[0] = '\0';
         m->page = PAGE_INSTALLED;   /* a zip dropped on another page: its answer is here */
@@ -260,16 +267,37 @@ static void catalogue_print(const Manager *m)
     }
 }
 
-/* starts the game Play asked for, and says how it ended */
-static void play_step(Manager *m, PlayRun *run, const char *user, int managed_updates)
+/* the state Setup shows; a mode picked in this window counts */
+static void setup_read(Manager *m) { setup_state(m->player_folder, m->data_given, m->mode_chosen, &m->setup); }
+
+static void setup_print(const Manager *m)
 {
-    if (m->play_asked) {
-        m->play_asked = 0;
+    printf("setup:");
+    for (int i = 0; i < SETUP_STEPS; i++) printf(" %d=%s", i + 1, m->setup.done[i] ? "done" : i > 0 && !m->setup.done[i - 1] ? "waits" : "todo");
+    printf("\n");
+}
+
+/* starts the game Play or Setup asked for, and says how it ended */
+static void play_step(Manager *m, PlayRun *run, const char *user, int managed_updates, const char *data)
+{
+    static int setting_up;   /* the run is Setup's: the game's wizard */
+    if (m->play_asked || m->setup_asked) {
+        setting_up = m->setup_asked;
+        m->play_asked = m->setup_asked = 0;
         m->message[0] = '\0';
         const char *args[PLAY_ARGS_MAX];
         char why[200];
-        play_args(m->game, user, managed_updates, &m->choice, args);
-        play_choice_save(m->player_folder, &m->choice);
+        if (setting_up) {
+            /* no mode: the player's own choice at the wizard stays */
+            int n = 0;
+            args[n++] = m->game;
+            if (user != NULL) args[n++] = "--user", args[n++] = user;
+            if (managed_updates) args[n++] = "--managed-updates";
+            args[n] = NULL;
+        } else {
+            play_args(m->game, user, managed_updates, data, &m->choice, args);
+            play_choice_save(m->player_folder, &m->choice);
+        }
         m->running = play_start(run, args, why, sizeof why);
         if (!m->running) {
             snprintf(m->message, sizeof m->message, "The game could not be started. Check Settings > Game, or choose the game again.");
@@ -279,7 +307,14 @@ static void play_step(Manager *m, PlayRun *run, const char *user, int managed_up
     } else if (m->running && !play_poll(run)) {
         m->running = 0;
         printf("game ended: %d\n", run->exit_code);
-        if (run->exit_code != 0)
+        setup_read(m);
+        if (setting_up) {   /* a scripted run says what the wizard left */
+            setup_print(m);
+        }
+        if (setting_up && !m->setup.installed) {
+            printf("setup not finished\n");
+            snprintf(m->message, sizeof m->message, "Setup was not finished. Press Choose to try again.");
+        } else if (run->exit_code != 0)
             snprintf(m->message, sizeof m->message, "The game ended with an error (code %d). See spirited-drive.log in the player folder.", run->exit_code);
         editions_read(m);
         m->rows_stale = 1;
@@ -413,6 +448,9 @@ int main(int argc, char **argv)
     printf("player folder: %s\n", player);
     printf("game: %s\n", game[0] != '\0' ? game : "not found");
     editions_read(&m);
+    m.data_given = o.data != NULL;
+    setup_read(&m);
+    if (!m.setup.installed) m.page = m.shown = PAGE_SETUP;
     PlayRun run = { 0 };
     static InstallJob job;
     char why[256] = "";
@@ -440,7 +478,7 @@ int main(int argc, char **argv)
         const ManagerPage before = m.page;
         manager_window_frame(&m);
         game_step(&m, game, sizeof game, scripted);
-        play_step(&m, &run, o.user, o.managed_updates);
+        play_step(&m, &run, o.user, o.managed_updates, o.data);
         folder_step(&m, scripted);
         link_step(&m, &m.report_asked, "https://github.com/BytesNRust/spirited-drive/issues/new/choose", scripted);
         link_step(&m, &m.feedback_asked, "https://github.com/BytesNRust/spirited-drive/discussions", scripted);
@@ -448,6 +486,7 @@ int main(int argc, char **argv)
         add_step(&m);
         if (model.revision != listed) listed = model.revision, m.detail_stale = 1, editions_read(&m);
         if (m.page != before && m.page == PAGE_INSTALLED) m.rows_stale = 1; /* files may have changed since */
+        if ((m.page != before && m.page == PAGE_SETUP) || (m.mode_chosen && !m.setup.done[2] && m.setup.done[1])) setup_read(&m);
         installed_step(&m, &job);
         catalogue_step(&m, &job);
         notice_read(&m);
@@ -466,6 +505,7 @@ int main(int argc, char **argv)
             }
             if (m.message[0] != '\0') printf("message: %s\n", m.message);
             if (m.page == PAGE_SETTINGS) printf("settings: %s\n", manager_game_state(&m));
+            if (m.page == PAGE_SETUP) setup_print(&m);
             if (m.page == PAGE_INSTALLED) printf("mods note: %s\n", MANAGER_MODS_NOTE);
             if (m.page == PAGE_PLAY) {
                 const char *v[MANAGER_STATUS_VALUES];

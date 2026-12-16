@@ -3,7 +3,7 @@
 # Spirited Drive Manager, headless: it opens on Play, which says what to do, each row of the menu opens its page, and Settings shows the player folder (--user, as in the game;
 # its button opens it) and the game's program: --game, else the tnfs beside the Manager.
 # It is drawn in the game's reds, not Dear ImGui's blue.
-# The shipped Manager has Play and Settings; Editions, Mods and Catalogue are hidden (their code is tested in the build that keeps them).
+# The shipped Manager has Play, Setup and Settings; Editions, Mods and Catalogue are hidden (their code is tested in the build that keeps them).
 # usage: manager_pages.sh <tnfs-launcher> <repo> <tnfs-launcher-content>
 set -eu
 manager=$1
@@ -17,7 +17,7 @@ has() { grep -qxF "$1" "$work/out" || fail "no line '$1'"; }
 
 mkdir "$work/player" "$work/beside"
 : > "$work/a game"
-"$content" --user "$work/player" --game "$work/a game" --frames 3 \
+"$content" --data "$work" --user "$work/player" --game "$work/a game" --frames 3 \
     --click page_editions --click page_installed --click page_settings --click page_play > "$work/out" 2>&1 || fail "the Manager did not run"
 pages=$(sed -n 's/^page: //p' "$work/out" | tr '\n' ' ')
 [ "$pages" = "Play Editions Mods Settings Play " ] || fail "the pages were: $pages"
@@ -30,7 +30,7 @@ has "font: body Atkinson Hyperlegible 15, titles Copperplate CC 24"
 has "art: background 1920x1280"
 
 # the window the player sees: the game's red on it, no blue
-"$manager" --user "$work/player" --frames 3 --shot "$work/play.png" > "$work/out" 2>&1 || fail "the Manager did not take a picture"
+"$manager" --data "$work" --user "$work/player" --frames 3 --shot "$work/play.png" > "$work/out" 2>&1 || fail "the Manager did not take a picture"
 python3 -I - "$2/tools" "$work/play.png" >> "$work/out" 2>&1 <<'EOF' || fail "the window is not drawn in the game's reds"
 import sys
 sys.path.insert(0, sys.argv[1])
@@ -52,30 +52,30 @@ sys.exit(0 if red > 500 and blue == 0 else 1)
 EOF
 
 # the Mods page says where mods are used
-"$content" --user "$work/player" --frames 3 --click page_installed > "$work/out" 2>&1 || fail "the Manager did not run"
+"$content" --data "$work" --user "$work/player" --frames 3 --click page_installed > "$work/out" 2>&1 || fail "the Manager did not run"
 has "mods note: Mods are used in Restomod's editions; Stock and Restored load none."
-"$content" --user "$work/player" --frames 3 --click page_settings > "$work/out" 2>&1 || fail "the Manager did not run"
+"$content" --data "$work" --user "$work/player" --frames 3 --click page_settings > "$work/out" 2>&1 || fail "the Manager did not run"
 ! grep -q '^mods note:' "$work/out" || fail "the Mods note is on another page"
 
 # under the Play page, three links to the project; a scripted run says the address instead of opening the browser, and sends nothing
 for link in "report_link https://github.com/BytesNRust/spirited-drive/issues/new/choose" \
             "feedback_link https://github.com/BytesNRust/spirited-drive/discussions" \
             "star_link https://github.com/BytesNRust/spirited-drive"; do
-    "$manager" --user "$work/player" --frames 3 --click "${link%% *}" > "$work/out" 2>&1 || fail "the Play page has no ${link%% *}"
+    "$manager" --data "$work" --user "$work/player" --frames 3 --click "${link%% *}" > "$work/out" 2>&1 || fail "the Play page has no ${link%% *}"
     has "open page: ${link#* }"
 done
 
 # the status block says what is there and what Play would start; a missing value is a dash, and the edition is Restomod's only
-"$manager" --user "$work/player" --game "$work/a game" --frames 3 > "$work/out" 2>&1 || fail "the Manager did not run"
+"$manager" --data "$work" --user "$work/player" --game "$work/a game" --frames 3 > "$work/out" 2>&1 || fail "the Manager did not run"
 grep -qE '^status: (Installed|Not installed)\|[0-9][^|]*\|Restomod\|Standard$' "$work/out" || fail "the status block: $(grep '^status' "$work/out")"
-"$manager" --user "$work/player" --game "$work/a game" --frames 3 --click mode_stock > "$work/out" 2>&1 || fail "the Manager did not run"
+"$manager" --data "$work" --user "$work/player" --game "$work/a game" --frames 3 --click mode_stock > "$work/out" 2>&1 || fail "the Manager did not run"
 last=$(grep '^status: ' "$work/out" | tail -1)
 case "$last" in *"|Stock|—") ;; *) fail "Stock in the status block: $last" ;; esac
-"$manager" --user "$work/player" --game "" --frames 3 > "$work/out" 2>&1 || fail "the Manager did not run"
+"$manager" --data "$work" --user "$work/player" --game "" --frames 3 > "$work/out" 2>&1 || fail "the Manager did not run"
 grep -qE '^status: [^|]*\|—\|' "$work/out" || fail "with no game the version is not a dash: $(grep '^status' "$work/out")"
 
 # PLAY is the largest word, at the bottom right of the page, above the status block; the links are below it
-"$manager" --user "$work/player" --game "$work/a game" --frames 3 > "$work/out" 2>&1 || fail "the Manager did not run"
+"$manager" --data "$work" --user "$work/player" --game "$work/a game" --frames 3 > "$work/out" 2>&1 || fail "the Manager did not run"
 line=$(sed -n 's/^play button: //p' "$work/out" | head -1)
 [ -n "$line" ] || fail "the Play button was not drawn"
 link=$(sed -n 's/^report link: //p' "$work/out" | head -1)
@@ -89,43 +89,44 @@ sys.exit(0 if ok else 1)
 EOF2
 
 # Settings says the state of the game: found with the version, missing, or not found
-"$manager" --user "$work/player" --game "$work/a game" --frames 3 --click page_settings > "$work/out" 2>&1 || fail "the Manager did not run"
+"$manager" --data "$work" --user "$work/player" --game "$work/a game" --frames 3 --click page_settings > "$work/out" 2>&1 || fail "the Manager did not run"
 grep -q '^settings: Game found\. Version [0-9]' "$work/out" || fail "Settings does not say the game was found: $(grep '^settings' "$work/out")"
-"$manager" --user "$work/player" --game "$work/no such game" --frames 3 --click page_settings > "$work/out" 2>&1 || fail "the Manager did not run"
+"$manager" --data "$work" --user "$work/player" --game "$work/no such game" --frames 3 --click page_settings > "$work/out" 2>&1 || fail "the Manager did not run"
 grep -q '^settings: That file is missing' "$work/out" || fail "Settings does not say the file is missing: $(grep '^settings' "$work/out")"
 
 # Settings opens the player folder; a scripted run says which instead of opening the system's file manager
-"$manager" --user "$work/player" --game "$work/a game" --frames 3 --click page_settings --click open_folder > "$work/out" 2>&1 || fail "the Manager did not run"
+"$manager" --data "$work" --user "$work/player" --game "$work/a game" --frames 3 --click page_settings --click open_folder > "$work/out" 2>&1 || fail "the Manager did not run"
 has "open folder: $work/player"
 
 # no --game: the program beside the Manager
 cp "$manager" "$work/beside/tnfs-launcher"
 : > "$work/beside/tnfs"
-"$work/beside/tnfs-launcher" --user "$work/player" --frames 3 --click page_settings > "$work/out" 2>&1 || fail "the Manager did not run"
+"$work/beside/tnfs-launcher" --data "$work" --user "$work/player" --frames 3 --click page_settings > "$work/out" 2>&1 || fail "the Manager did not run"
 grep -q '^game: .*/beside/tnfs$' "$work/out" || fail "the game beside the Manager was not found"
 
 # as the Windows package names them: the game beside the Manager is "Spirited Drive.exe"
 : > "$work/beside/Spirited Drive.exe"
-"$work/beside/tnfs-launcher" --user "$work/player" --frames 3 > "$work/out" 2>&1 || fail "the Manager did not run"
+"$work/beside/tnfs-launcher" --data "$work" --user "$work/player" --frames 3 > "$work/out" 2>&1 || fail "the Manager did not run"
 grep -q '^game: .*/beside/Spirited Drive\.exe$' "$work/out" || fail "the packaged game beside the Manager was not found"
 
-# the shipped Manager: no row for the hidden pages, L1 and R1 go round the two there are, Play names no tab that is not there, and a dropped zip installs nothing
+# the shipped Manager: no row for the hidden pages, L1 and R1 go round the three there are, Play names no tab that is not there, and a dropped zip installs nothing
 for page in page_editions page_installed page_catalogue; do
-    if "$manager" --user "$work/player" --frames 3 --click "$page" > "$work/out" 2>&1; then fail "the shipped Manager has $page"; fi
+    if "$manager" --data "$work" --user "$work/player" --frames 3 --click "$page" > "$work/out" 2>&1; then fail "the shipped Manager has $page"; fi
     grep -q "no widget '$page'" "$work/out" || fail "the Manager failed for another reason ($page)"
 done
-for button in r1 l1; do
-    "$manager" --user "$work/player" --frames 3 --click "pad:$button" --click "pad:$button" > "$work/out" 2>&1 || fail "the Manager did not run"
+for round in "r1 Play Setup Settings Play " "l1 Play Settings Setup Play "; do
+    button=${round%% *}
+    "$manager" --data "$work" --user "$work/player" --frames 3 --click "pad:$button" --click "pad:$button" --click "pad:$button" > "$work/out" 2>&1 || fail "the Manager did not run"
     pages=$(sed -n 's/^page: //p' "$work/out" | tr '\n' ' ')
-    case "$pages" in *"Settings Play ") ;; *) fail "$button from Play went: $pages" ;; esac
+    [ "$pages" = "${round#* }" ] || fail "$button from Play went: $pages"
 done
-"$manager" --user "$work/player" --frames 3 > "$work/out" 2>&1 || fail "the Manager did not run"
+"$manager" --data "$work" --user "$work/player" --frames 3 > "$work/out" 2>&1 || fail "the Manager did not run"
 ! grep -q '^play hint:' "$work/out" || fail "the Play page names a hidden tab: $(grep '^play hint' "$work/out")"
 printf 'PK' > "$work/a mod.zip"
-"$manager" --user "$work/player" --frames 3 --click "drop:$work/a mod.zip" > "$work/out" 2>&1 || fail "the Manager did not run"
+"$manager" --data "$work" --user "$work/player" --frames 3 --click "drop:$work/a mod.zip" > "$work/out" 2>&1 || fail "the Manager did not run"
 ! grep -q '^page: Mods' "$work/out" || fail "a dropped zip opened the hidden Mods page"
 [ ! -e "$work/player/mods" ] || fail "a dropped zip was installed with no Mods page"
 
 # a click on a widget that is not there fails the run
-if "$manager" --user "$work/player" --frames 3 --click page_nowhere > "$work/out" 2>&1; then fail "a click on nothing passed"; fi
+if "$manager" --data "$work" --user "$work/player" --frames 3 --click page_nowhere > "$work/out" 2>&1; then fail "a click on nothing passed"; fi
 echo "ok"

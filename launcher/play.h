@@ -41,10 +41,10 @@ typedef struct {
 /* the editions of editions/ whose file reads, by id, at most `cap`; how many */
 int play_editions(const char *player, PlayEdition *out, int cap);
 
-enum { PLAY_ARGS_MAX = 9 };
+enum { PLAY_ARGS_MAX = 12 };
 
-/* the game's arguments (NULL at the end) for `c`; `user` is given to the game as --user when not NULL. The strings are the caller's. */
-void play_args(const char *game, const char *user, int managed_updates, const PlayChoice *c, const char *args[PLAY_ARGS_MAX]);
+/* the game's arguments (NULL at the end) for `c`; `user` is given to the game as --user and `data` as --data when not NULL. The strings are the caller's. */
+void play_args(const char *game, const char *user, int managed_updates, const char *data, const PlayChoice *c, const char *args[PLAY_ARGS_MAX]);
 
 typedef struct {
     SDL_Process *process; /* NULL when none runs */
