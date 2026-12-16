@@ -4,6 +4,7 @@
 #include "formats/car_piece.h"
 #include "formats/engine_wav.h"
 #include "studio/fsio.h"
+#include "library.h"
 
 #include <SDL3/SDL.h>
 #include <stdio.h>
@@ -64,6 +65,7 @@ int app_engine_add(App *a, const char *source, int which)
     if (why != NULL) return snprintf(a->status, sizeof a->status, "%s: %s", name, why), 0;
     if (!ok) return snprintf(a->status, sizeof a->status, "%s: %s", name, err.message), 0;
     snprintf(a->status, sizeof a->status, "added %s to the car's folder", name);
+    library_changed();
     return 1;
 }
 
@@ -78,5 +80,6 @@ void app_engine_remove(App *a, int which)
         (void)remove(path);
     }
     seen_at = 0;
+    library_changed();
     snprintf(a->status, sizeof a->status, "removed the car's own %s", WHAT[which]);
 }
