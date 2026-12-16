@@ -116,7 +116,21 @@ static void make_full_fce(uint8_t *f)
     }
 }
 
-static const char FULL_CARP[] = "car mass [kg](2)\r\n1500\r\nwheelbase [m](24)\r\n2.5\r\nnumber of gears (reverse + neutral + forward)(3)\r\n8\r\n";
+static const char FULL_CARP[] =
+    "car entry(2)\r\n" "1500\r\n"
+    "car entry(3)\r\n" "8\r\n"
+    "car entry(7)\r\n" "-200,0,240,160,120,90,70,60\r\n"
+    "car entry(8)\r\n" "2,0,3,2,1.5,1.125,0.875,0.75\r\n"
+    "car entry(9)\r\n" "0.8,0,1,1,0.9,0.9,0.8,0.8\r\n"
+    "car entry(10)\r\n" "200,205,210,215,220,225,230,235,240,245,250,255,260,265,270,275,280,285,290,295,300,305,310,315,320,325,330,335,340,345,350,355,360,365,370,375,380,385,390,395,400\r\n"
+    "car entry(11)\r\n" "4\r\n"
+    "car entry(12)\r\n" "900\r\n"
+    "car entry(13)\r\n" "7000\r\n"
+    "car entry(14)\r\n" "80\r\n"
+    "car entry(16)\r\n" "0.5\r\n"
+    "car entry(17)\r\n" "1\r\n"
+    "car entry(19)\r\n" "0.5\r\n"
+    "car entry(24)\r\n" "2.5\r\n";
 
 /* 16 x 16, 32 bits: the lower half paint (alpha 117), the upper a fixed blue */
 static void make_tga(uint8_t *tga)
