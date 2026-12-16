@@ -20,6 +20,7 @@
  *                                          install, check, update or uninstall a mod, or list them (game/sys/mod_commands.h)
  *   tnfs --mods-format                     the mod formats this game reads, "MIN MAX" (formats/mod_ini.h) */
 #include "viewer/live_run.h"
+#include "game/platform/sdl3/manager_open.h"
 #include "game/platform/sdl3/win_console.h"
 #include "game/frontend/fullscreen_toggle.h"
 #include "game/frontend/config.h"
@@ -72,6 +73,7 @@
 #include "game/race/race_sim.h"
 #include "game/race/track_traits.h"
 #include "platform/platform.h"
+#include "sys/manager_start.h"
 #include "tnfs_version.h"
 #include "viewer/asset_viewer.h"
 #include "viewer/drive_joy.h"
@@ -118,10 +120,11 @@ typedef struct {
     const char *engine_sound, *engine_own, *wav;   /* --engine-sound WORD [--engine-own DIR] --wav OUT.wav (engine_audition.h) */
     const char *live;   /* --live NAME SHM: the live view of a track */
     int managed_updates;   /* --managed-updates: a launcher or a package keeps this copy up to date: no update notice, the start counted with no question */
+    int manager;   /* --manager: open Spirited Drive Manager instead, where the package has one (the second icon of those that can pass an option only) */
 } Options;
 
 /* the usage message: a fatal for arguments that are wrong, standard output for --help; each %s is the program's name */
-#define USAGE "usage: %s [--data DIR] [--mods DIR] [--user DIR] [--mode stock|restored|restomod] [--edition ID] [--german] [--verbose] [--net-port N] [--net-host IP:PORT[#KEY]]... [--net-key KEY|new] | --view FILE [--entry N] [--screenshot OUT.ppm]\n" \
+#define USAGE "usage: %s [--data DIR] [--mods DIR] [--user DIR] [--mode stock|restored|restomod] [--edition ID] [--german] [--verbose] [--net-port N] [--net-host IP:PORT[#KEY]]... [--net-key KEY|new] [--manager] | --view FILE [--entry N] [--screenshot OUT.ppm]\n" \
               "       %s [--data DIR] --track NAME [--node N] [--screenshot OUT.ppm]\n" \
               "       %s [--data DIR] --drive NAME[m|r|mr] [--car N] [--racers 1..8 | --type 0..3] [--node TICKS --screenshot OUT.ppm]\n" \
               "       %s [--data DIR] --live NAME SHM\n" \
@@ -142,7 +145,7 @@ static int bad_usage(const char *program)
 static int parse_args(int argc, char **argv, Options *opt)
 {
     *opt = (Options){ "original", 0, NULL, NULL, 0, NULL, NULL, NULL, NULL, NULL, 0, TRACK_VIEWER_RACERS, -1, NULL, 0, 0, { NULL },
-                      0, NULL, NULL, NULL, NULL, 0, 0, 0, 0, { 0 }, 0, 0, 0, NULL, 0, NULL, NULL, NULL, NULL, 0 };
+                      0, NULL, NULL, NULL, NULL, 0, 0, 0, 0, { 0 }, 0, 0, 0, NULL, 0, NULL, NULL, NULL, NULL, 0, 0 };
     for (int i = 1; i < argc; i++) {
         const int has_value = i + 1 < argc;
         if (strcmp(argv[i], "--data") == 0 && has_value) {
@@ -156,6 +159,8 @@ static int parse_args(int argc, char **argv, Options *opt)
             opt->mode = 1 + port_profile_named(argv[++i]);
         } else if (strcmp(argv[i], "--edition") == 0 && has_value) {
             opt->edition = argv[++i];
+        } else if (strcmp(argv[i], "--manager") == 0) {
+            opt->manager = 1;
         } else if (strcmp(argv[i], "--managed-updates") == 0) {
             opt->managed_updates = 1;
         } else if (strcmp(argv[i], "--german") == 0) {
@@ -631,6 +636,7 @@ int main(int argc, char **argv)
         }
         return engine_audition_run(cd, opt.engine_sound, opt.engine_own, opt.wav);
     }
+    if (opt.manager && manager_open(opt.user, opt.managed_updates)) return EXIT_SUCCESS;
     if (opt.edition != NULL && !edition_is_there(opt.edition)) return EXIT_FAILURE;   /* before any data is read or asked for */
     {   /* port: the pictures made from the CD's art are kept in <user folder>/cache/ (art_cache.h) */
         char cache[1100];
@@ -641,6 +647,16 @@ int main(int argc, char **argv)
     int players_copy = 0;
     const char *data_kind = "unknown";
     port_old_files_migrate();   /* before any setting is read (the switch of the counters, at the wizard or just below), and before there are threads */
+    /* port: a player's start with nothing to play goes to the package's Manager, which copies the CD; without one, or if it cannot show, the game's own setup */
+    const int may_open_manager = plays_the_game(&opt) && manager_start_normal(argc, argv);
+    if (may_open_manager) {
+        char copy[1024], found[1200];
+        int has_copy = 0;
+        if (find_data_root(&opt, copy, sizeof copy, &has_copy, found, sizeof found) == DATA_ROOT_NEEDS_SETUP && manager_open(opt.user, opt.managed_updates)) {
+            port_log("no game data: opened the Manager\n");
+            return EXIT_SUCCESS;
+        }
+    }
     const int new_install = port_usage_new_install();   /* port: before anything writes a settings file */
     if (plays_the_game(&opt)) {
         usage_run_setup();
@@ -658,6 +674,10 @@ int main(int argc, char **argv)
     {   /* port: the tables of the original's exe, from the player's own copy */
         char tables_error[1200];
         if (exe_tables_install(opt.data_root, tables_error, sizeof tables_error) != 0) {
+            if (may_open_manager && manager_open(opt.user, opt.managed_updates)) {
+                port_log("%s\nopened the Manager\n", tables_error);
+                return EXIT_SUCCESS;
+            }
             port_fatal("%s\n", tables_error);
             char shown[600];
             dialog_exe_problem(tables_error, shown, sizeof shown);
