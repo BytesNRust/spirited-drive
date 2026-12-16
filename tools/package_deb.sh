@@ -30,7 +30,7 @@ if [ "${WITH_MANAGER:-0}" = 1 ]; then
     PROGRAMS="tnfs tnfs-launcher"
     DEPENDS="libc6 (>= 2.35), libgcc-s1, libstdc++6"
     COPYRIGHT_FILES="opt/spirited-drive/tnfs opt/spirited-drive/tnfs-launcher"
-    COPYRIGHT_COMMENT="SDL 3 is linked into the programs, and Dear ImGui (MIT, /usr/share/doc/spirited-drive/LICENSES/MIT-imgui.txt) into tnfs-launcher"
+    COPYRIGHT_COMMENT="SDL 3 is linked into the programs, and into tnfs-launcher Dear ImGui and the fonts Atkinson Hyperlegible and Copperplate CC (SIL OFL); their texts are in /usr/share/doc/spirited-drive/LICENSES"
 fi
 [ -f "$VERSION_C" ] || { echo "no generated/tnfs_version.c in $BUILD_DIR" >&2; exit 1; }
 [ -f "$SDL_LICENSE" ] || { echo "no SDL licence at $SDL_LICENSE" >&2; exit 1; }
@@ -184,7 +184,9 @@ COPYRIGHT
 install -m 644 "$SRC_DIR/NOTICE.md" "$DOC/NOTICE.md"
 if [ "${WITH_MANAGER:-0}" = 1 ]; then
 mkdir -p "$DOC/LICENSES"
-install -m 644 "$SRC_DIR/LICENSES/MIT-imgui.txt" "$DOC/LICENSES/MIT-imgui.txt"
+for lic in MIT-imgui OFL-AtkinsonHyperlegible OFL-CopperplateCC; do
+    install -m 644 "$SRC_DIR/LICENSES/$lic.txt" "$DOC/LICENSES/$lic.txt"
+done
 fi
 
 DATE=$(git -C "$SRC_DIR" log -1 --format=%cD)

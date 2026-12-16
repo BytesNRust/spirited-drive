@@ -155,7 +155,11 @@ grep -q 'manager\.rc' CMakeLists.txt || bad "CMake does not give the Manager its
 grep -q 'Spirited Drive Manager\.exe' tools/installer_smoke.sh || bad "the installer test does not look for the Manager"
 grep -q 'spirited-drive-manager\.desktop' tools/package_deb.sh tools/deb_smoke.sh || bad "the .deb has no menu entry for the Manager"
 # clean images (Ubuntu's) install nothing under /usr/share/doc but copyright files: what the package ships there is looked for in the .deb, not on the system
-grep -q 'dpkg-deb -c /tmp/new\.deb | grep -q .*LICENSES/MIT-imgui\.txt' tools/deb_smoke.sh && ! grep -q 'test -s /usr/share/doc/spirited-drive/LICENSES' tools/deb_smoke.sh || bad "the .deb smoke test looks for the ImGui licence where a clean Ubuntu installs no doc files"
+grep -q 'for lic in MIT-imgui ' tools/deb_smoke.sh && grep -q 'dpkg-deb -c /tmp/new\.deb | grep -q .*LICENSES/\$lic\.txt' tools/deb_smoke.sh && ! grep -q 'test -s /usr/share/doc/spirited-drive/LICENSES' tools/deb_smoke.sh || bad "the .deb smoke test looks for the ImGui licence where a clean Ubuntu installs no doc files"
+# the Manager's fonts are built into it, and the OFL asks that its text travel with them: the .deb, which copies licences one by one, names each
+for lic in LICENSES/OFL-*.txt; do
+    grep -q "${lic##*/}\|\b$(basename "$lic" .txt)\b" tools/package_deb.sh && grep -q "$(basename "$lic" .txt)" tools/deb_smoke.sh || bad "the .deb does not ship or check ${lic##*/}"
+done
 grep -q 'tnfs-launcher' tools/appimage_smoke.sh || bad "the AppImage test does not run the Manager"
 # the AppImage has one entry point: its AppRun starts the game; the one written with the Manager also starts it when the first argument asks for it (the desktop file's action)
 run=$(mktemp -d)
