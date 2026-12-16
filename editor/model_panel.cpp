@@ -475,9 +475,10 @@ void wheels_row(App *a)
     ImGui::SetNextItemWidth(360);
     ImGui::SliderInt("Size", &a->wheel_percent, CAR_IMPORT_WHEEL_SIZE_MIN, CAR_IMPORT_WHEEL_SIZE_MAX, "%d %%");
     ui_probe("wheel_size");
+    ImGui::SameLine();
+    help_marker("The four tyre pictures (still, turning, fast) are made from yours. The size is of the wheels as they are now,\n"
+                "which stay on the ground. Undo brings the old wheels back.");
     ImGui::Separator();
-    ImGui::TextUnformatted("The four tyre pictures (still, turning, fast) are made from yours. The size is of the wheels as they are now,\n"
-                           "which stay on the ground. Undo brings the old wheels back.");
     ImGui::BeginDisabled(a->wheel_png[0] == '\0' && a->wheel_percent == 100);
     if (ImGui::Button("Apply") && app_model_wheels(a)) ImGui::CloseCurrentPopup();
     ui_probe("wheel_ok");
