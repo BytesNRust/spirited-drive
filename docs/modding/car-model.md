@@ -195,6 +195,10 @@ What an importer has to turn a model into, measured by `tests/test_car_import_la
 
   `car import --raw` keeps a bank that is the donor's entries with bitmaps of its own after them.
 
+## Cars of a Need for Speed III disc
+
+`tnfs-studio nfs3 list DISC` reads the cars of your own Need for Speed III disc (the folder that holds `GAMEDATA`, or its `.iso`) and says, one line a car, its mesh's size, its mass and its gears. It reads only: importing one is not there yet. Nothing of that disc belongs in a mod you share.
+
 ## A car kit
 
 A kit is a car's sources as flat files, the folders of `core/formats/car_kit_paths.h` (the one place that spells them): `mod.ini` and `card.png`; `art-source/mesh/near.obj` and `far.obj` (the Blender OBJs, each with its `.mtl` and the `.<label>.png` copies Blender previews; the MTL's textures are `../../model/near/bank/`, which is not tested in Blender 3.6) and `art-source/masks/` (the PSDs); `model/near/bank/` (the bank's flat files, "A texture bank" above; the textures stay at the kit's top), the same under `model/far/`; `art-generated/model/near/mesh/` (mesh_export's tables, the same for `far`); `specs/specs.tsv` and `specs/pdn.tsv` (optional); `art-generated/car_masks/<tex>_mask.png` (`_lo` for the far bank) and `art-generated/dash_masks/`, grey, with no stem level; `photos/`; and `build/`, which a build writes and anything may delete. `tnfs-studio car kit PIECE KIT` lays a car piece out as one; `tnfs-studio car build KIT` makes `build/piece/` (the piece as the game installs it: the stem level of the masks added back) and `build/<id>.zip` from the sources alone, with no donor and no binary to start from, and writes nothing else.

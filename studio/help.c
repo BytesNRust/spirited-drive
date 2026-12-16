@@ -158,6 +158,10 @@ static const char *const HELP_MOD =
     "usage: tnfs-studio mod pack DIR OUT.zip [--force]\n"
     "--force           overwrite an existing OUT.zip\n";
 
+static const char *const HELP_NFS3 =
+    "usage: tnfs-studio nfs3 list DISC\n"
+    "DISC             your own Need for Speed III disc: the folder that holds GAMEDATA, or its .iso. Read only; one line a car\n";
+
 static const struct {
     const char *key, *text;
 } HELP[] = {
@@ -170,6 +174,7 @@ static const struct {
     { "car resize", HELP_CAR_RESIZE }, { "car texture", HELP_CAR_TEXTURE }, { "mod", HELP_MOD },
     { "mod pack", HELP_MOD },
     { "fam", HELP_FAM },            { "fam build", HELP_FAM },
+    { "nfs3", HELP_NFS3 },          { "nfs3 list", HELP_NFS3 },
 };
 
 static int asks_for_help(int argc, char **argv)

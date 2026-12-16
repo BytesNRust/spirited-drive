@@ -24,6 +24,7 @@
 #include "formats/validate.h"
 #include "studio/fam_command.h"
 #include "studio/fsio.h"
+#include "studio/nfs3.h"
 #include "studio/help.h"
 #include "studio/mod_pack.h"
 #include "studio/mod_validate.h"
@@ -69,6 +70,7 @@ static void usage(FILE *to)
           "  tnfs-studio car masks KIT_DIR [--stem STEM] [--force]\n"
           "  tnfs-studio fam build SPEC --out FILE.FAM [--force]   (studio/fam_command.h)\n"
           "  tnfs-studio mod pack DIR OUT.zip [--force]\n"
+          "  tnfs-studio nfs3 list DISC   (the cars of a Need for Speed III disc: its folder or .iso)\n"
           "  (export = unpack, import = pack)\n"
           "Level 1 limit: a replaced car's short name on the results and records screens stays the original model's\n"
           "  (EXE text); its full name on the selection screens is a bitmap and can be replaced (docs/modding/limitations.md)\n"
@@ -238,6 +240,12 @@ int main(int argc, char **argv)
         ExchangeError mod_err = {{0}};
         if (mod_command(argc - 1, argv + 1, &mod_err)) return 0;
         fprintf(stderr, "tnfs-studio: %s\n", mod_err.message);
+        return 1;
+    }
+    if (strcmp(command, "nfs3") == 0) {
+        ExchangeError nfs3_err = {{0}};
+        if (nfs3_command(argc - 1, argv + 1, &nfs3_err)) return 0;
+        fprintf(stderr, "tnfs-studio: %s\n", nfs3_err.message);
         return 1;
     }
     if (strcmp(command, "car") == 0) {

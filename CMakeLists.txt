@@ -172,6 +172,7 @@ add_library(tnfs_core STATIC
     core/formats/patch.c
     core/formats/sha256.c
     core/formats/psx_bigf.c
+    core/formats/nfs3.c
     core/formats/pbs_fields.c
     core/formats/limits.c
     core/formats/pdn.c
@@ -1033,7 +1034,7 @@ if(NOT EMSCRIPTEN)
     else()
         set(TNFS_CARD_SHOT studio/car_card_shot.c)
     endif()
-    add_library(tnfs_tools STATIC studio/fsio.c studio/slot.c studio/track_new.c studio/help.c studio/car_new.c studio/car_import.c studio/car_resize.c studio/car_texture.c studio/car_kit.c studio/track_kit.c studio/track_kit_object.c studio/car_kit_check.c studio/car_view.c studio/car_card.c ${TNFS_CARD_SHOT} studio/car_masks.c studio/mod_validate.c studio/mod_pack.c studio/fam_command.c studio/pack_tree.c)
+    add_library(tnfs_tools STATIC studio/fsio.c studio/slot.c studio/track_new.c studio/help.c studio/car_new.c studio/car_import.c studio/car_resize.c studio/car_texture.c studio/car_kit.c studio/track_kit.c studio/track_kit_object.c studio/car_kit_check.c studio/car_view.c studio/car_card.c ${TNFS_CARD_SHOT} studio/car_masks.c studio/mod_validate.c studio/mod_pack.c studio/fam_command.c studio/pack_tree.c studio/nfs3.c)
     target_include_directories(tnfs_tools PUBLIC .)
     target_link_libraries(tnfs_tools PUBLIC tnfs_core)
     target_compile_options(tnfs_tools PRIVATE ${TNFS_WARNINGS})
@@ -2024,6 +2025,13 @@ foreach(name added_gallery_tints input_stand_in_start cd_args net_udp_log log_pa
         set_tests_properties(link_node_parts PROPERTIES TIMEOUT 60)
     endif()
     # the ISO reader on synthetic images (tests/iso_build.c writes them)
+    add_executable(test_nfs3 tests/test_nfs3.c tests/iso_build.c)   # NFS III cars, on synthetic bytes
+    target_link_libraries(test_nfs3 PRIVATE tnfs_core)
+    target_compile_options(test_nfs3 PRIVATE ${TNFS_WARNINGS})
+    add_test(NAME nfs3 COMMAND test_nfs3)
+    if(NOT WIN32)   # a sh script
+        add_test(NAME studio_nfs3 COMMAND sh ${CMAKE_SOURCE_DIR}/tests/studio_nfs3.sh $<TARGET_FILE:tnfs-studio> $<TARGET_FILE:test_nfs3>)
+    endif()
     add_executable(test_iso9660 tests/test_iso9660.c tests/iso_build.c)
     target_link_libraries(test_iso9660 PRIVATE tnfs_core)
     target_compile_options(test_iso9660 PRIVATE ${TNFS_WARNINGS})
