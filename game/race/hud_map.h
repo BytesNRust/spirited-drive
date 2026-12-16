@@ -46,7 +46,7 @@ typedef struct {
     uint32_t arrow_colour;          /* 0050b790 */
     int32_t surface_w, surface_h;   /* 004c78b4 / 004c78b8 after the select */
     int32_t clear;                  /* port (#417): the outside views' map with no box and no frame, the surface LAYER_KEY where nothing is drawn */
-    uint32_t shadow_colour;         /* port: the clear map's 1-pixel shadow under the road */
+    uint32_t shadow_colour;         /* port: the clear map's 1-pixel shadow under the road and the car dots */
 } HudMapInputs;
 
 /* 00423aec (watcall x, y, colour): a car's marker on the map, the clip set

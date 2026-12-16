@@ -1,7 +1,7 @@
 #!/bin/sh
 # #417: Restomod '26's "Right panel" Clear map and "Rev counter" Hidden, in the chase view of a CD track (TR5, day), against the same shot with nothing set and against the
-# 3D alone (TNFS_NO_HUD): the rev counter's square is the 3D's very pixels, the map's is the 3D's darkened by the circle (map_disc.h) with the road line, its
-# shadow and the car dots on it, its corners the 3D's very pixels; the top bar as before;
+# 3D alone (TNFS_NO_HUD): the rev counter's square is the 3D's very pixels, the map's is the 3D's darkened by the circle (map_disc.h) with the road line, the car dots and their
+# shadow on it, its corners the 3D's very pixels; the top bar as before;
 # Box and Dial written out give the default picture, pixel for pixel. usage: clean_hud_shot.sh TNFS REPO WORK [DATA]   (needs the CD's data)
 set -u
 TNFS=$1 REPO=$2 WORK=$3 DATA=${4:-$2/original}

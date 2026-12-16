@@ -209,16 +209,16 @@ static int32_t node_distance(int16_t d, int32_t ring)
     return abs32(d) < round ? abs32(d) : round;
 }
 
-/* port (#417): a car's dot on the map; the clear map's is its colour alone, without the outline ('pos1') */
-static void car_dot(QuadTarget *t, const HudMapInputs *in, int clear, int32_t x, int32_t y, uint32_t colour)
+/* port (#417): the clear map's shadow under a car's dot, one pixel right and down, in the marker's clip */
+static void marker_shadow(QuadTarget *t, const HudMapInputs *in, int32_t x, int32_t y)
 {
-    if (!clear || in->high == 0) {
-        hud_map_marker(t, in->bank, in->high, x, y, colour, in->surface_w, in->surface_h);
-        return;
+    if (in->high != 0) {
+        clip_set(t, 2, 0x72, 9, 0x85, in->surface_w, in->surface_h);
+        marker_dot(t, x + 1, y + 1, in->shadow_colour);
+    } else {
+        clip_set(t, 1, 0x39, 6, 0x30, in->surface_w, in->surface_h);
+        flat_fill_rect(t, x - 1, y + 2, 4, 4, in->shadow_colour);
     }
-    clip_set(t, 2, 0x72, 9, 0x85, in->surface_w, in->surface_h);
-    marker_dot(t, x, y, colour);
-    clip_set(t, 2, 0x72, 2, 0x8c, in->surface_w, in->surface_h);
 }
 
 /* port (#417): 1 when (dx, dy) from the circle's centre is at most `r` away */
@@ -232,52 +232,17 @@ static void clip_to_circle(QuadTarget *t, const HudMapInputs *in)
             if (!in_circle(x - HUD_MAP_DISC_X, y - HUD_MAP_DISC_Y, HUD_MAP_DISC_R)) flat_fill_rect(t, x, y, 1, 1, LAYER_KEY);
 }
 
-/* port (#417): the clear map's rim arrow for column x: a triangle on the circle's top or bottom, its tip out along the radius */
-static void rim_arrow(QuadTarget *t, int32_t x, int top, uint32_t colour)
+/* The original's arrow at column x: a triangle and 'aro1' (pointing down, its
+ * rows from y) or 'aru1' (up, from the map's top l). */
+static int arrow_art(QuadTarget *t, const HudMapInputs *in, uint32_t colour, int up, int32_t x, int32_t y, int32_t l)
 {
-    enum { R = HUD_MAP_DISC_R, TIP = R - 1, IN = R - 4, BARB = R - 7, END = R - 10 };
-    const int32_t dx = x + 5 - HUD_MAP_DISC_X;
-    int32_t dy = 0;
-    while (in_circle(dx, dy + 1, R)) dy++;
-    const int32_t ux = dx, uy = top ? -dy : dy;
-    /* A chevron, one arm at a time: a filled triangle this small reads sideways. */
-    const int32_t at[2][4][2] = { { { TIP, 0 }, { BARB, -6 }, { END, -5 }, { IN, 0 } },
-                                  { { TIP, 0 }, { IN, 0 }, { END, 5 }, { BARB, 6 } } };
-    for (int arm = 0; arm < 2; arm++) {
-        int32_t pts[8];
-        for (int i = 0; i < 4; i++) {
-            const int32_t px = ux * at[arm][i][0] - uy * at[arm][i][1];
-            const int32_t py = uy * at[arm][i][0] + ux * at[arm][i][1];
-            pts[2 * i] = HUD_MAP_DISC_X + (px + (px < 0 ? -R / 2 : R / 2)) / R;
-            pts[2 * i + 1] = HUD_MAP_DISC_Y + (py + (py < 0 ? -R / 2 : R / 2)) / R;
-        }
-        flat_polygon(t, colour, 4, pts);
-    }
-}
-
-/* A car off the map: a triangle and 'aro1' (ahead of the viewed car's
- * place) or 'aru1' at its column. */
-static int map_arrow(QuadTarget *t, const HudMapInputs *in, int i, int32_t l, int rim)
-{
-    const int32_t column = in->high != 0 ? (in->race_type == 1 ? l + 0x5b : l + 0x60 - 0xd * i)
-                                         : (in->race_type == 1 ? l + 0x2e : l + 0x31 - 7 * i);
-    const int32_t x = (int16_t)column;
-    const uint32_t colour = in->car_colours[i];
-    const int up = in->race_type == 1 ? in->place == 1 : (int32_t)in->car_places[i] > in->place;
+    const int32_t far = in->high != 0 ? 9 : 5, tip = in->high != 0 ? 5 : 3;
     const char *name;
-    int32_t y;
-    if (rim) {
-        rim_arrow(t, x, !up, colour);
-        return 0;
-    }
     if (up) {
-        y = (int16_t)(in->high != 0 ? l + 0x83 : l + 0x2f);
-        const int32_t far = in->high != 0 ? 9 : 5, tip = in->high != 0 ? 5 : 3;
         const int32_t pts[6] = { x + 1, y + 1, x + far, y + 1, x + tip, y + tip };
         flat_polygon(t, colour, 3, pts);
         name = "aro1";
     } else {
-        const int32_t far = in->high != 0 ? 9 : 5, tip = in->high != 0 ? 5 : 3;
         const int32_t pts[6] = { x + 1, l + tip, x + far, l + tip, x + tip, l + 1 };
         flat_polygon(t, colour, 3, pts);
         y = in->high != 0 ? l : l - 1;
@@ -287,6 +252,63 @@ static int map_arrow(QuadTarget *t, const HudMapInputs *in, int i, int32_t l, in
     if (shape == NULL) return -1;
     blit_shape_at_transparent(t, shape, x, y);
     return 0;
+}
+
+/* port (#417): the clear map's rim arrow for column x: the original's art, turned about its tip to point out along
+ * the circle's radius. Each pixel takes 4x4 samples of the art, so its thin edge holds together. */
+static int rim_arrow(QuadTarget *t, const HudMapInputs *in, uint32_t colour, int up, int32_t x)
+{
+    enum { R = HUD_MAP_DISC_R, SIDE = 16, AT = 2, REACH = 11, SAMPLES = 4, ONE = 256, UNIT = 8 * ONE };
+    uint8_t art[SIDE * SIDE];
+    memset(art, LAYER_KEY, sizeof art);
+    QuadTarget off = { art, SIDE, 0, 0, SIDE, SIDE };
+    if (arrow_art(&off, in, colour, up, AT, AT, AT) != 0) return -1;
+    const int32_t tip_x = AT + 5, tip_y = up ? AT + 5 : AT + 1;   /* the tip's pixel in the art */
+
+    const int32_t dx = x + 5 - HUD_MAP_DISC_X;
+    int32_t dy = 0;
+    while (in_circle(dx, dy + 1, R)) dy++;
+    if (!up) dy = -dy;   /* a car ahead: on the top; behind: on the bottom */
+    const int32_t len = (int32_t)isqrt64((uint64_t)(dx * dx + dy * dy));
+    const int32_t nx = dx * ONE / len, ny = dy * ONE / len;   /* out along the radius */
+    const int32_t cx = HUD_MAP_DISC_X + nx * (R - 2) / ONE, cy = HUD_MAP_DISC_Y + ny * (R - 2) / ONE;   /* the tip */
+    const int32_t back = up ? -1 : 1;   /* the art's rows going inward from its tip */
+
+    for (int32_t py = cy - REACH; py <= cy + REACH; py++)
+        for (int32_t px = cx - REACH; px <= cx + REACH; px++) {
+            uint8_t seen[SAMPLES * SAMPLES];
+            int n = 0;
+            for (int s = 0; s < SAMPLES * SAMPLES; s++) {
+                const int32_t ox = 8 * (px - cx) + 2 * (s % SAMPLES) - 3, oy = 8 * (py - cy) + 2 * (s / SAMPLES) - 3;
+                const int32_t in_by = -(ox * nx + oy * ny), across = oy * nx - ox * ny;
+                const int32_t sx = (tip_x * UNIT + back * -across + UNIT / 2) / UNIT;
+                const int32_t sy = (tip_y * UNIT + back * in_by + UNIT / 2) / UNIT;
+                if (sx < 0 || sx >= SIDE || sy < 0 || sy >= SIDE || art[sy * SIDE + sx] == LAYER_KEY) continue;
+                seen[n++] = art[sy * SIDE + sx];
+            }
+            if (n < SAMPLES * SAMPLES / 2) continue;
+            int best = 0, most = 0;
+            for (int i = 0; i < n; i++) {
+                int same = 0;
+                for (int j = 0; j < n; j++) same += seen[j] == seen[i];
+                if (same > most) most = same, best = i;
+            }
+            flat_fill_rect(t, px, py, 1, 1, seen[best]);
+        }
+    return 0;
+}
+
+/* A car off the map: the original's arrow at its column, ahead of the viewed
+ * car's place or behind. */
+static int map_arrow(QuadTarget *t, const HudMapInputs *in, int i, int32_t l, int rim)
+{
+    const int32_t column = in->high != 0 ? (in->race_type == 1 ? l + 0x5b : l + 0x60 - 0xd * i)
+                                         : (in->race_type == 1 ? l + 0x2e : l + 0x31 - 7 * i);
+    const int32_t x = (int16_t)column;
+    const uint32_t colour = in->car_colours[i];
+    const int up = in->race_type == 1 ? in->place == 1 : (int32_t)in->car_places[i] > in->place;
+    if (rim) return rim_arrow(t, in, colour, up, x);
+    return arrow_art(t, in, colour, up, x, (int16_t)(in->high != 0 ? l + 0x83 : l + 0x2f), l);
 }
 
 /* 00422ce0 */
@@ -343,7 +365,9 @@ int hud_map_draw(const HudMapOps *ops, const HudMapInputs *in, int32_t *blink)
         /* port (#417): in the circle the dot (7 x 8 about its mark) must fit inside it */
         const int fits = !round || in_circle(mark_x + x - HUD_MAP_DISC_X, mark_y - y - HUD_MAP_DISC_Y, HUD_MAP_DISC_R - 5);
         if (near && inside && fits) {
-            car_dot(t, in, clear, mark_x + x, mark_y - y, in->car_colours[i]);
+            if (clear) marker_shadow(t, in, mark_x + x, mark_y - y);
+            hud_map_marker(t, in->bank, in->high, mark_x + x, mark_y - y, in->car_colours[i], in->surface_w,
+                           in->surface_h);
         } else if (map_arrow(t, in, i, l, round) != 0) {
             return -1;
         }
@@ -357,6 +381,8 @@ int hud_map_draw(const HudMapOps *ops, const HudMapInputs *in, int32_t *blink)
     const int inside = high ? abs32(x) < 0x38 && abs32(y) < 0x44 : abs32(x) < 0x1c && abs32(y) < 0x1d;
     if (!inside || (round && !in_circle(mark_x + x - HUD_MAP_DISC_X, mark_y - y - HUD_MAP_DISC_Y, HUD_MAP_DISC_R - 5))) return 0;
     if (++*blink > 10) *blink = 0;
-    car_dot(t, in, clear, mark_x + x, mark_y - y, in->car_colours[*blink > 5 ? 0 : 6]);
+    if (clear) marker_shadow(t, in, mark_x + x, mark_y - y);
+    hud_map_marker(t, in->bank, in->high, mark_x + x, mark_y - y, in->car_colours[*blink > 5 ? 0 : 6], in->surface_w,
+                   in->surface_h);
     return 0;
 }
