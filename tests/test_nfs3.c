@@ -2,6 +2,8 @@
 /* The Need for Speed III reader on a synthetic car: an FCE3 mesh of two parts, its carp.txt and the BIGF archive around them. No byte here
  * comes from a disc. `test_nfs3 write DIR` leaves a made-up disc (a folder and an .iso of it) for tests/studio_nfs3.sh. */
 #include "formats/nfs3.h"
+#include "formats/nfs3_sound.h"
+#include "formats/wav.h"
 #include "formats/psx_bigf.h"
 #include "formats/qfs.h"
 #include "iso_build.h"
@@ -164,16 +166,99 @@ static size_t make_archive(uint8_t *v, size_t cap, int n, const char *const name
     return total;
 }
 
+/* A tag of a sound's header: its number, the length of the value, the value big-endian */
+static uint8_t *tag(uint8_t *p, int t, uint32_t v)
+{
+    *p++ = (uint8_t)t, *p++ = 4, be32(p, v);
+    return p + 4;
+}
+
+/* a sound's header at `p`: `channels` (1 when not said), `frames` of which [from, to] loops (to 0: no loop), its samples at `data` */
+static uint8_t *sound_header(uint8_t *p, int channels, uint32_t frames, uint32_t from, uint32_t to, uint32_t data, uint32_t codec)
+{
+    *p++ = 0xfd;
+    p = tag(p, 0x85, frames);
+    if (channels > 1) p = tag(p, 0x82, (uint32_t)channels);
+    if (to != 0) p = tag(tag(p, 0x86, from), 0x87, to);
+    if (codec != 0) p = tag(p, 0x83, codec);
+    return tag(tag(p, 0x88, data), 0x8a, 0);
+}
+
+enum { BANK_HEAD = 512, FRAMES = 1200, FROM = 50, TO = 1199, ONCE = 1150, BANK = BANK_HEAD + FRAMES * 4 * 2 + ONCE * 4 };
+
+/* a car.bnk of four patches: the engine (a second layer after it), the engine off the throttle, the gear change, and none. Each sample
+ * of the first three is its patch * 4096 + its place in the sound. */
+static void make_bank(uint8_t *b, uint32_t codec)
+{
+    memset(b, 0, BANK);
+    memcpy(b, "BNKl", 4), b[4] = 4, b[6] = 4, le32(b + 8, BANK_HEAD), le32(b + 12, BANK - BANK_HEAD);
+    uint8_t *p = b + 64;
+    uint32_t data = BANK_HEAD;
+    for (int i = 0; i < 3; i++) {
+        const uint32_t frames = i == 2 ? ONCE : FRAMES;
+        le32(b + 20 + 4 * i, (uint32_t)(p - (b + 20 + 4 * i)));
+        memcpy(p, "PT\0\0", 4), p += 4;
+        *p++ = 6, *p++ = 1, *p++ = 100;
+        p = sound_header(p, 2, frames, FROM, i == 2 ? 0 : TO, data, codec);
+        if (i == 0) *p++ = 0xfe, p = sound_header(p, 1, 9, 1, 8, data, 0);
+        *p++ = 0xff;
+        for (uint32_t s = 0; s < frames * 2; s++) b[data + s * 2] = (uint8_t)(i * 4096 + s / 2), b[data + s * 2 + 1] = (uint8_t)((i * 4096 + s / 2) >> 8);
+        data += frames * 4;
+    }
+}
+
+/* the patch as a WAV: its frames, and the first of them */
+static void sound_is(const uint8_t *bank, int patch, int frames, int first)
+{
+    uint8_t *wav = NULL, *pcm = NULL;
+    size_t wav_len = 0;
+    WavInfo info = { 0 };
+    CHECK(nfs3_sound_wav(bank, BANK, patch, &wav, &wav_len) == NULL);
+    CHECK(wav != NULL);
+    if (wav == NULL) return;
+    CHECK_EQ_INT(wav_read(wav, wav_len, &info, &pcm), WAV_OK);
+    CHECK_EQ_INT((int)info.rate, 22050);
+    CHECK_EQ_INT(info.channels, 2);
+    CHECK_EQ_INT(info.bits, 16);
+    CHECK_EQ_INT((int)info.frames, frames);
+    if (pcm != NULL) CHECK_EQ_INT(pcm[0] | pcm[1] << 8, first);
+    free(pcm), free(wav);
+}
+
+static void test_sound(void)
+{
+    static uint8_t bank[BANK];
+    make_bank(bank, 0);
+    sound_is(bank, NFS3_SOUND_ENGINE, TO - FROM + 1, FROM);
+    sound_is(bank, NFS3_SOUND_ENGINE_OFF, TO - FROM + 1, 4096 + FROM);
+    sound_is(bank, NFS3_SOUND_SHIFT, ONCE, 8192);
+
+    uint8_t *wav = bank;
+    size_t wav_len = 1;
+    CHECK(nfs3_sound_wav(bank, BANK, 3, &wav, &wav_len) == NULL);
+    CHECK(wav == NULL);
+    CHECK(nfs3_sound_wav(bank, BANK, 9, &wav, &wav_len) == NULL);
+    CHECK(wav == NULL);
+    CHECK(nfs3_sound_wav(bank, 10, 0, &wav, &wav_len) != NULL);           /* a header cut short */
+    CHECK(nfs3_sound_wav(bank, BANK_HEAD + 8, 0, &wav, &wav_len) != NULL);   /* the samples cut short */
+    CHECK(nfs3_sound_wav(bank, 70, 0, &wav, &wav_len) != NULL);           /* a sound's header cut short */
+    bank[0] = 'X';
+    CHECK(nfs3_sound_wav(bank, BANK, 0, &wav, &wav_len) != NULL);
+    make_bank(bank, 7);
+    CHECK(nfs3_sound_wav(bank, BANK, 0, &wav, &wav_len) != NULL);         /* a compressed sound */
+    CHECK(wav == NULL);
+}
+
 static size_t make_full_viv(uint8_t *v, size_t cap)
 {
-    static uint8_t fce[FULL_FCE], tga[TGA], eng[1024];
-    make_full_fce(fce), make_tga(tga);
+    static uint8_t fce[FULL_FCE], tga[TGA], eng[1024], bank[BANK];
+    make_full_fce(fce), make_tga(tga), make_bank(bank, 0);
     static const char *const COLOURS[] = { "Scarlet", "Sea Blue" };
     const size_t eng_size = build_fedata(eng, "Made Up Car", COLOURS, 2);
-    const char *const names[] = { "car.fce", "carp.txt", "car00.tga", "fedata.eng" };
-    const void *const data[] = { fce, FULL_CARP, tga, eng };
-    const size_t sizes[] = { sizeof fce, sizeof FULL_CARP - 1, sizeof tga, eng_size };
-    return make_archive(v, cap, 4, names, data, sizes);
+    const char *const names[] = { "car.fce", "carp.txt", "car00.tga", "fedata.eng", "car.bnk" };
+    const void *const data[] = { fce, FULL_CARP, tga, eng, bank };
+    const size_t sizes[] = { sizeof fce, sizeof FULL_CARP - 1, sizeof tga, eng_size, sizeof bank };
+    return make_archive(v, cap, 5, names, data, sizes);
 }
 
 static void test_mesh(void)
@@ -273,7 +358,7 @@ static int write_disc(const char *dir)
         snprintf(path, sizeof path, "%s/%s", dir, FOLDERS[i]);
         if (make_dir(path) != 0) return 0;
     }
-    static uint8_t full[FULL_FCE + TGA + 2048];
+    static uint8_t full[FULL_FCE + TGA + BANK + 2048];
     const size_t full_n = make_full_viv(full, sizeof full);
     if (full_n == 0) return 0;
     const struct { const char *name; const void *data; size_t size; } out[] = { { "TEST", viv, n }, { "BAD", "junk", 4 }, { "FULL", full, full_n } };
@@ -312,5 +397,6 @@ int main(int argc, char **argv)
     test_broken();
     test_carp();
     test_archive();
+    test_sound();
     return TEST_REPORT();
 }

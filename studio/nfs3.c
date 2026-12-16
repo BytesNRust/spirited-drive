@@ -8,6 +8,7 @@
 #include "formats/nfs3_fedata.h"
 #include "formats/nfs3_model.h"
 #include "formats/nfs3_physics.h"
+#include "formats/nfs3_sound.h"
 #include "formats/png.h"
 #include "formats/psx_bigf.h"
 #include "iso/iso9660.h"
@@ -170,8 +171,8 @@ int nfs3_disc_cars(const char *path, Nfs3Entry *out, int cap, ExchangeError *err
 }
 
 /* the disc's car `code` as what car import takes, and its carp.txt (malloc'd) for the physics */
-static int read_model(const char *path, const char *code, Nfs3Model *model, char *name, size_t name_cap, uint8_t **carp_text, size_t *carp_len,
-                      ExchangeError *err)
+/* the CAR.VIV of the disc's car `code` (whatever its case), malloc'd */
+static uint8_t *viv_of(const char *path, const char *code, size_t *size, ExchangeError *err)
 {
     static char codes[CARS][CODE];
     Disc disc = { 0 };
@@ -179,10 +180,18 @@ static int read_model(const char *path, const char *code, Nfs3Model *model, char
     int found = -1;
     for (int i = 0; i < n && found < 0; i++)
         if (strcasecmp(codes[i], code) == 0 && has_viv(&disc, codes[i])) found = i;
-    size_t size = 0, fce_size = 0, tga_size = 0, carp_size = 0;
-    uint8_t *viv = found >= 0 ? read_viv(&disc, codes[found], &size, err) : NULL;
+    uint8_t *viv = found >= 0 ? read_viv(&disc, codes[found], size, err) : NULL;
     if (found < 0 && n != -2) exchange_fail(err, "%s has no car '%s' (tnfs-studio nfs3 list DISC names them)", path, code);
     if (disc.iso != NULL) iso_close(disc.iso);
+    return viv;
+}
+
+
+static int read_model(const char *path, const char *code, Nfs3Model *model, char *name, size_t name_cap, uint8_t **carp_text, size_t *carp_len,
+                      ExchangeError *err)
+{
+    size_t size = 0, fce_size = 0, tga_size = 0, carp_size = 0;
+    uint8_t *viv = viv_of(path, code, &size, err);
     if (viv == NULL) return 0;
 
     const uint8_t *fce = NULL, *tga = NULL, *carp = NULL;
@@ -394,6 +403,36 @@ static int import_model(const char *piece, const char *donor, const char *data, 
     return ok;
 }
 
+/* the car's own engine and gear change from car.bnk, over the donor's; a car with no bank, or one that cannot be read, keeps the donor's */
+static int apply_sounds(const char *path, const char *piece, const char *code, ExchangeError *err)
+{
+    static const struct { int patch; const char *file; } SOUNDS[] = { { NFS3_SOUND_ENGINE, CAR_PIECE_ENGINE_WAV },
+        { NFS3_SOUND_ENGINE_OFF, CAR_PIECE_ENGINE_OFF_WAV }, { NFS3_SOUND_SHIFT, CAR_PIECE_SHIFT_WAV } };
+    size_t size = 0;
+    uint8_t *viv = viv_of(path, code, &size, err);
+    if (viv == NULL) return 0;
+    const uint8_t *bnk = NULL;
+    size_t bnk_size = 0;
+    FileSet set;
+    fileset_init(&set);
+    int ok = 1;
+    if (psx_bigf_member(viv, size, "car.bnk", &bnk, &bnk_size))
+        for (size_t i = 0; ok && i < sizeof SOUNDS / sizeof SOUNDS[0]; i++) {
+            uint8_t *wav = NULL;
+            size_t wav_len = 0;
+            const char *why = nfs3_sound_wav(bnk, bnk_size, SOUNDS[i].patch, &wav, &wav_len);
+            if (why != NULL) fprintf(stderr, "car.bnk: %s; the car sounds like its donor\n", why);
+            if (wav != NULL) ok = fileset_add(&set, SOUNDS[i].file, wav, wav_len);
+            free(wav);
+            if (why != NULL || (i == 0 && wav == NULL)) break;   /* the other two go with an engine */
+        }
+    if (!ok) exchange_fail(err, "out of memory");
+    ok = ok && (set.count == 0 || fsio_write_tree(piece, &set, 1, err));
+    fileset_free(&set);
+    free(viv);
+    return ok;
+}
+
 static int import(int argc, char **argv, ExchangeError *err)
 {
     const char *disc = NULL, *code = NULL, *piece = NULL, *donor = "viper", *id = NULL, *name = NULL, *data = "original", *port = "data", *wheel_size = "100";
@@ -442,6 +481,7 @@ static int import(int argc, char **argv, ExchangeError *err)
     const int new_argc = (int)(sizeof new_argv / sizeof new_argv[0]) - (force ? 0 : 1);
     const int ok = car_command(new_argc, new_argv, err) && import_model(piece, donor, data, wheel_size, &model, err) &&
                    apply_paints(piece, stem, &model, err) && apply_photos(disc, code, piece, err) &&
+                   apply_sounds(disc, piece, code, err) &&
                    apply_physics(piece, stem, carp, carp_len, err);
     free(carp);
     nfs3_model_free(&model);

@@ -180,6 +180,7 @@ add_library(tnfs_core STATIC
     core/formats/nfs3_model.c
     core/formats/nfs3_fedata.c
     core/formats/nfs3_physics.c
+    core/formats/nfs3_sound.c
     core/formats/pbs_fields.c
     core/formats/limits.c
     core/formats/pdn.c

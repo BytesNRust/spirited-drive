@@ -44,6 +44,7 @@ for disc in "$work/disc" "$work/disc.iso"; do
     piece="$work/piece-$(basename "$disc")"
     "$studio" nfs3 import "$disc" FULL "$piece" --data "$original" --port-data "$port" > "$work/out" 2>&1 || fail "import of $disc failed"
     for line in id=nfs3-full "name=Made Up Car" stem=NFULL sound_from=viper photos=photo1.png,photo2.png; do grep -qx "$line" "$piece/mod.ini" || fail "mod.ini has no $line"; done
+    for wav in engine.wav engine_off.wav shift.wav; do [ -s "$piece/$wav" ] || fail "no $wav: the car would sound like its donor"; done
     cfm=$(find "$piece" -name NFULL.CFM | head -n 1)
     [ -n "$cfm" ] || fail "no CFM"
     ! cmp -s "$cfm" "$donor" || fail "the CFM is still the donor's"
