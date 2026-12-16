@@ -28,6 +28,7 @@
 #include "tnfs_version.h"
 #include "ui_probe.h"
 #include "manager_window.h"
+#include "game/sys/file_url.h"
 
 enum { PATH_CAP = 1024, MOST_CLICKS = 32 };
 
@@ -268,13 +269,33 @@ static void catalogue_print(const Manager *m)
 }
 
 /* the state Setup shows; a mode picked in this window counts */
-static void setup_read(Manager *m) { setup_state(m->player_folder, m->data_given, m->mode_chosen, &m->setup); }
+static void setup_read(Manager *m, const char *given)
+{
+    setup_state(m->player_folder, m->data_given, m->mode_chosen, &m->setup);
+    if (m->page == PAGE_SETUP && m->setup.installed) setup_data(given, &m->data);
+}
 
 static void setup_print(const Manager *m)
 {
     printf("setup:");
     for (int i = 0; i < SETUP_STEPS; i++) printf(" %d=%s", i + 1, m->setup.done[i] ? "done" : i > 0 && !m->setup.done[i - 1] ? "waits" : "todo");
     printf("\n");
+    if (m->setup.installed) {
+        if (m->data_given) printf("game data: %s (not copied by us)\n", m->data.folder);
+        else printf("game data: %s (%s)\n", m->data.folder, m->data.size);
+    }
+    printf("versions: Manager %s\n", TNFS_VERSION);
+}
+
+/* opens the game's data folder for the player; a scripted run only says which */
+static void data_folder_step(Manager *m, int scripted)
+{
+    if (!m->data_folder_asked) return;
+    m->data_folder_asked = 0;
+    char url[3700];
+    if (scripted) printf("open folder: %s\n", m->data.folder);
+    else if (file_url_from_path(m->data.folder, url, sizeof url) == 0 || !SDL_OpenURL(url))
+        snprintf(m->message, sizeof m->message, "The folder could not be opened: %s", SDL_GetError());
 }
 
 /* starts the game Play or Setup asked for, and says how it ended */
@@ -307,7 +328,7 @@ static void play_step(Manager *m, PlayRun *run, const char *user, int managed_up
     } else if (m->running && !play_poll(run)) {
         m->running = 0;
         printf("game ended: %d\n", run->exit_code);
-        setup_read(m);
+        setup_read(m, data);
         if (setting_up) {   /* a scripted run says what the wizard left */
             setup_print(m);
         }
@@ -449,7 +470,7 @@ int main(int argc, char **argv)
     printf("game: %s\n", game[0] != '\0' ? game : "not found");
     editions_read(&m);
     m.data_given = o.data != NULL;
-    setup_read(&m);
+    setup_read(&m, o.data);
     if (!m.setup.installed) m.page = m.shown = PAGE_SETUP;
     PlayRun run = { 0 };
     static InstallJob job;
@@ -480,13 +501,14 @@ int main(int argc, char **argv)
         game_step(&m, game, sizeof game, scripted);
         play_step(&m, &run, o.user, o.managed_updates, o.data);
         folder_step(&m, scripted);
+        data_folder_step(&m, scripted);
         link_step(&m, &m.report_asked, "https://github.com/BytesNRust/spirited-drive/issues/new/choose", scripted);
         link_step(&m, &m.feedback_asked, "https://github.com/BytesNRust/spirited-drive/discussions", scripted);
         link_step(&m, &m.star_asked, "https://github.com/BytesNRust/spirited-drive", scripted);
         add_step(&m);
         if (model.revision != listed) listed = model.revision, m.detail_stale = 1, editions_read(&m);
         if (m.page != before && m.page == PAGE_INSTALLED) m.rows_stale = 1; /* files may have changed since */
-        if ((m.page != before && m.page == PAGE_SETUP) || (m.mode_chosen && !m.setup.done[2] && m.setup.done[1])) setup_read(&m);
+        if ((m.page != before && m.page == PAGE_SETUP) || (m.mode_chosen && !m.setup.done[2] && m.setup.done[1])) setup_read(&m, o.data);
         installed_step(&m, &job);
         catalogue_step(&m, &job);
         notice_read(&m);

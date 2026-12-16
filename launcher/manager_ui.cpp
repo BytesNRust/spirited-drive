@@ -326,6 +326,16 @@ void setup_page(Manager *m)
         ImGui::Unindent();
         ImGui::EndDisabled();
     }
+    if (m->setup.installed && m->data.folder[0] != '\0') {
+        ImGui::Spacing();
+        ImGui::Separator();
+        text_elided_after("Game data: ", m->data.folder);
+        ImGui::TextDisabled("%s", m->data_given ? "(not copied by us)" : m->data.size);
+        ImGui::SameLine();
+        if (ImGui::Button("Open folder")) m->data_folder_asked = 1;
+        ui_probe("setup_open_data");
+    }
+    ImGui::TextDisabled("Versions: Manager %s", TNFS_VERSION);
     ImGui::Spacing();
 #ifdef TNFS_CONTENT_PAGES
     ImGui::TextWrapped("Later: add cars and tracks on Mods, switch them on in an edition on Editions.");
