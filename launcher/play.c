@@ -83,13 +83,17 @@ int play_editions(const char *player, PlayEdition *out, int cap)
 
 /* ---- the game ---- */
 
-void play_args(const char *game, const char *user, const PlayChoice *c, const char *args[PLAY_ARGS_MAX])
+void play_args(const char *game, const char *user, const char *data, const PlayChoice *c, const char *args[PLAY_ARGS_MAX])
 {
     int n = 0;
     args[n++] = game;
     if (user != NULL) {
         args[n++] = "--user";
         args[n++] = user;
+    }
+    if (data != NULL) {
+        args[n++] = "--data";
+        args[n++] = data;
     }
     args[n++] = "--mode";
     args[n++] = play_mode_key(c->mode);

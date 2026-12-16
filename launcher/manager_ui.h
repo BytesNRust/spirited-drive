@@ -8,12 +8,13 @@
 #include "editions_model.h"
 #include "installed.h"
 #include "play.h"
+#include "setup.h"
 
 #ifdef __cplusplus
 extern "C" {
 #endif
 
-typedef enum { PAGE_PLAY, PAGE_EDITIONS, PAGE_INSTALLED, PAGE_CATALOGUE, PAGE_SETTINGS, PAGE_COUNT } ManagerPage;
+typedef enum { PAGE_PLAY, PAGE_SETUP, PAGE_EDITIONS, PAGE_INSTALLED, PAGE_CATALOGUE, PAGE_SETTINGS, PAGE_COUNT } ManagerPage;
 
 enum { MANAGER_EDITIONS = 64, MANAGER_MESSAGE = 160 };
 
@@ -37,6 +38,10 @@ typedef struct {
     SDL_Texture *icon;           /* the Manager's icon, the Play page's header; NULL when it did not load */
     EditionsModel *model;        /* the Editions page's, read each time the page is opened */
     ManagerPage shown;           /* the page of the last frame */
+    int data_given;              /* started with --data */
+    SetupState setup;            /* read at the start, after the game ends and when Setup is opened */
+    int setup_asked;             /* Setup's Choose; the program starts the game, whose first-run wizard runs */
+    int mode_chosen;             /* a mode radio was clicked: Setup's third step */
 
     InstalledRow rows[INSTALLED_MAX];
     SDL_Texture *cards[INSTALLED_MAX];  /* each row's card.png, NULL when it has none */
@@ -67,15 +72,17 @@ typedef struct {
 
 const char *manager_page_name(ManagerPage page);
 #define MANAGER_PLAY_HELP "To add cars or tracks, install them on Mods, then switch them on in an edition on Editions."
+/* what the Play button says */
+#define MANAGER_PLAY_LABEL(m) ((m)->running ? "Running" : (m)->setup.installed ? "Play" : "Set up first")
 #define MANAGER_MODS_NOTE "Mods are used in Restomod's editions; Stock and Restored load none."
 
 /* what the Catalogue page says of an entry */
 enum { CATALOGUE_ENTRY_INSTALL, CATALOGUE_ENTRY_INSTALLED, CATALOGUE_ENTRY_NEWER_GAME, CATALOGUE_ENTRY_CD, CATALOGUE_ENTRY_UPDATE };
 int catalogue_entry_state(const Manager *m, const CatalogueEntry *e);
 
-/* one frame's widgets, between NewFrame and Render, over the whole window. Their names (ui_probe.h): the sidebar's rows page_play, page_editions,
+/* one frame's widgets, between NewFrame and Render, over the whole window. Their names (ui_probe.h): the sidebar's rows page_play, page_setup, page_editions,
  * page_installed, page_catalogue (TNFS_CATALOGUE_PAGE builds) and page_settings; the Play bar's mode_stock, mode_restored, mode_restomod, edition (its list: edition_original and edition_<id>)
- * play and, with no game, choose_game; Settings' settings_choose_game; the Mods page's install and, per mod, remove_<id> (then remove_yes or remove_no), previous_<id> and update_<id> (the Catalogue page's too), use_<id> (Add to edition on the row of a mod no edition uses, then add_new or add_in_<edition>), and after an install add_to_edition (then add_new or add_in_<edition>), show_<id> (its name: the panel says it) and the Editions page's pick<row> (its row's name) */
+ * play and, with no game, choose_game; Setup's setup_choose; Settings' settings_choose_game; the Mods page's install and, per mod, remove_<id> (then remove_yes or remove_no), previous_<id> and update_<id> (the Catalogue page's too), use_<id> (Add to edition on the row of a mod no edition uses, then add_new or add_in_<edition>), and after an install add_to_edition (then add_new or add_in_<edition>), show_<id> (its name: the panel says it) and the Editions page's pick<row> (its row's name) */
 void manager_ui_frame(Manager *m);
 
 #ifdef __cplusplus

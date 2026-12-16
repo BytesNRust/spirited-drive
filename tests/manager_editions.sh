@@ -15,7 +15,7 @@ mkdir "$work/player"
 editions="$work/player/editions"
 
 fail() { echo "FAIL: $1" >&2; cat "$work/out" >&2; [ -d "$editions" ] && head -50 "$editions"/*.ini >&2; exit 1; }
-open() { "$manager" --user "$work/player" --game "$tnfs" --frames 3 --click page_editions "$@" > "$work/out" 2>&1 || fail "the Manager did not run ($*)"; }
+open() { "$manager" --data "$work" --user "$work/player" --game "$tnfs" --frames 3 --click page_editions "$@" > "$work/out" 2>&1 || fail "the Manager did not run ($*)"; }
 ids() { sed -n "s/^$2 *= *//p" "$editions/$1.ini" | tr ',' '\n' | grep -c .; }
 
 # the standard edition is shown first and nothing in it changes
