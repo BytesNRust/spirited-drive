@@ -771,10 +771,15 @@ static void wide_mirror_and_strips(const WideFrame *w, const uint8_t *frame)
     }
 }
 
+static ScreenPoint placed_map;   /* port (#417): drive_wide_map_at's */
+
+ScreenPoint drive_wide_map_at(void) { return drive_wide_active() ? placed_map : (ScreenPoint){ DRIVE_MAP_X, DRIVE_MAP_Y }; }
+
 void drive_wide_compose(const RaceState *race, const uint8_t *frame)
 {
     place_count = 0;
     WideFrame w = wide_frame_start(race, frame);
+    placed_map = w.a.map;
     if (drive_wide_no_hud() && !w.in_car && !w.police) {   /* the 2D layer empty: the 3D shows through everywhere */
         memset(empty, LAYER_KEY, sizeof empty);
         frame = empty;

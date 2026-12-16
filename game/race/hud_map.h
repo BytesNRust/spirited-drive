@@ -10,6 +10,8 @@
 #include <stdint.h>
 
 enum { HUD_MAP_CARS = 9, HUD_MAP_COLOURS = 8, HUD_MAP_TRACKS = 9 };
+/* port (#417): the clear map's circle, in the surface's high resolution pixels: the road and the car dots stay inside it, the arrows sit on its rim */
+enum { HUD_MAP_DISC_X = 58, HUD_MAP_DISC_Y = 71, HUD_MAP_DISC_R = 57 };
 
 typedef struct {
     void *ctx;

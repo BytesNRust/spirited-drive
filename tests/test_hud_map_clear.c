@@ -6,27 +6,33 @@
 
 #include <string.h>
 
-enum { W = 0x74, H = 0x8e, ROAD = 3, SHADOW = 1, FRAME = 7, CAR = 5, BOX = 9 };
+enum { W = 0x74, H = 0x8e, ROAD = 3, SHADOW = 1, FRAME = 7, CAR = 5, BOX = 9, AHEAD = 11, BEHIND = 12 };
 
 static uint8_t pixels[W * H];
 static QuadTarget target = { pixels, W, 0, 0, W, H };
 static QuadTarget *select_map(void *ctx, HudSurface s) { (void)s; return ctx; }
 
-/* a bank of the 'mpbd' backdrop alone (4x4 of BOX): the box map needs it, the clear one reads none */
-static uint8_t bank[0x20 + 0x10 + 16];
+/* a bank of the 'mpbd' backdrop (4x4 of BOX), and the arrows' 'aro1' and 'aru1' (1x1, nothing drawn): the box map needs the first, a car off the map the others */
+static uint8_t bank[0x80];
+static void make_shape(int entry, const char *name, int offset, int side, int colour)
+{
+    memcpy(bank + 0x10 + 8 * entry, name, 4);
+    bank[0x14 + 8 * entry] = (uint8_t)offset;
+    bank[offset] = 0x7b;   /* an 8-bit shape */
+    bank[offset + 4] = (uint8_t)side, bank[offset + 6] = (uint8_t)side;
+    memset(bank + offset + 0x10, colour, (size_t)(side * side));
+}
 static void make_bank(void)
 {
     memset(bank, 0, sizeof bank);
-    bank[8] = 1;
-    memcpy(bank + 0x10, "mpbd", 4);
-    bank[0x14] = 0x20;
-    bank[0x20] = 0x7b;   /* an 8-bit shape */
-    bank[0x20 + 4] = 4, bank[0x20 + 6] = 4;
-    memset(bank + 0x30, BOX, 16);
+    bank[8] = 3;
+    make_shape(0, "mpbd", 0x30, 4, BOX);
+    make_shape(1, "aro1", 0x50, 1, LAYER_KEY);
+    make_shape(2, "aru1", 0x68, 1, LAYER_KEY);
 }
 
 static const uint8_t places[HUD_MAP_CARS];
-static const uint8_t colours[HUD_MAP_COLOURS] = { CAR };
+static const uint8_t colours[HUD_MAP_COLOURS] = { CAR, AHEAD, BEHIND };
 
 static void draw(int clear)
 {
@@ -65,6 +71,44 @@ static void test_clear(void)
     CHECK_EQ_INT(pixels[71 * W + 58 + 4], SHADOW);
 }
 
+/* a straight road up the map, 4 nodes a map pixel: the car at node 1000, a car 57 pixels ahead of it (inside the box, outside the circle) and one 200 behind (off the map) */
+static uint8_t straight[TRI_NODES_OFFSET + 2400 * TRI_NODE_SIZE];
+
+static int in_box(int colour, int top, int bottom)
+{
+    int n = 0;
+    for (int y = top; y < bottom; y++)
+        for (int x = 0; x < W; x++) n += pixels[y * W + x] == colour;
+    return n;
+}
+
+static void test_circle(void)
+{
+    for (int i = 0; i < 2400; i++) {
+        const int32_t z = i * 0x20000;   /* z >> 0x13: a map pixel every 4 nodes */
+        memcpy(straight + TRI_NODES_OFFSET + i * TRI_NODE_SIZE + 16, &z, sizeof z);
+    }
+    const Tri road = { .data = straight, .size = sizeof straight, .node_count = 2390 };
+    const HudMapOps ops = { &target, select_map };
+    HudMapInputs in = { .tri = &road, .node_mask = -1, .ring_nodes = 0x20000, .span = 480, .high = 1, .use_parts = 1, .chase_kind = 1, .race_type = 3,
+                        .bank = bank, .car_places = places, .car_colours = colours, .road_colour = ROAD, .arrow_colour = ROAD,
+                        .surface_w = W, .surface_h = H, .clear = 1, .shadow_colour = SHADOW };
+    for (int i = 0; i < HUD_MAP_CARS; i++) in.car_node[i] = 1000;
+    in.car_node[1] = 1000 + 4 * 57, in.car_node[2] = 1000 - 4 * 200;
+    static const uint8_t behind[HUD_MAP_CARS] = { 0, 0, 1 };
+    in.car_places = behind;
+    target = (QuadTarget){ pixels, W, 0, 0, W, H };
+    int32_t blink = 0;
+    CHECK_EQ_INT(hud_map_draw(&ops, &in, &blink), 0);
+    CHECK_EQ_INT(pixels[30 * W + 58], ROAD);      /* inside the circle (centre 58, 71; radius 57) */
+    CHECK_EQ_INT(pixels[8 * W + 58], LAYER_KEY);  /* above it */
+    CHECK_EQ_INT(pixels[136 * W + 58], LAYER_KEY);   /* below it */
+    CHECK_EQ_INT(in_box(AHEAD, 0, 14), 0);        /* the car ahead: not at the box's top, on the circle's rim in its column */
+    CHECK(in_box(AHEAD, 17, 32) > 0);
+    CHECK_EQ_INT(in_box(BEHIND, 132, H), 0);      /* the car behind: not at the box's bottom, on the rim */
+    CHECK(in_box(BEHIND, 117, 131) > 0);
+}
+
 static void test_box_as_before(void)
 {
     draw(0);
@@ -78,6 +122,7 @@ int main(void)
 {
     make_bank();
     test_clear();
+    test_circle();
     test_box_as_before();
     return TEST_REPORT();
 }

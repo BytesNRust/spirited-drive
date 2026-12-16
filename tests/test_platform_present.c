@@ -96,6 +96,46 @@ static void split_case(int width, int height, int threads, unsigned seed)
     platform_shutdown();
 }
 
+static void invert(const void *ctx, uint32_t *px, int x, int y, int n)
+{
+    (void)ctx, (void)x, (void)y;
+    for (int i = 0; i < n; i++) px[i] ^= 0x00ffffffu;
+}
+
+/* the overlay (platform.h): its rectangle's pixels blended after the palette, the others as they were, on the locked texture, the buffer and the split */
+static void overlay_case(int width, int height, int threads)
+{
+    PlatformConfig config = { width, height, "test", 0, 0, 0 };
+    CHECK(platform_init(&config));
+    const size_t count = (size_t)width * (size_t)height;
+    uint8_t *px = malloc(count), *mask = calloc(count, 1);
+    uint32_t *want = malloc(count * 4);
+    PlatformColor palette[256];
+    for (int i = 0; i < 256; i++) palette[i] = (PlatformColor){ (uint8_t)i, (uint8_t)(i * 3), (uint8_t)(255 - i) };
+    const PlatformOverlay o = { 7, 40, width, 100, invert, NULL };   /* past the right edge: clipped */
+    for (size_t i = 0; i < count; i++) {
+        px[i] = (uint8_t)(i * 31);
+        const int x = (int)(i % (size_t)width), y = (int)(i / (size_t)width);
+        want[i] = (uint32_t)palette[px[i]].r << 16 | (uint32_t)palette[px[i]].g << 8 | palette[px[i]].b;
+        if (x >= o.x && y >= o.y && y < o.y + o.h) want[i] ^= 0x00ffffffu;
+    }
+    platform_set_present_threads(threads);
+    platform_set_present_overlay(&o);
+    for (int lock = 1; lock >= 0; lock--)
+        for (int split = 0; split < 2; split++) {
+            platform_set_present_lock(lock);
+            if (split) platform_present_split(px, palette, palette, palette, mask);
+            else platform_present(px, palette);
+            uint32_t *got = readback();
+            CHECK(got != NULL && memcmp(got, want, count * 4) == 0);
+            free(got);
+        }
+    platform_set_present_overlay(NULL);
+    platform_set_present_lock(1);
+    free(px), free(mask), free(want);
+    platform_shutdown();
+}
+
 /* the front end's fades are paced at 60 a second whatever the refresh rate: 17 steps (PALETTE_FADE_STEPS) last about 283 ms at 30, 60 and 144 Hz alike */
 static void test_frontend_pace(void)
 {
@@ -283,6 +323,8 @@ int main(void)
         for (int threads = 0; threads <= 4; threads += 4) present_case(sizes[k][0], sizes[k][1], threads, (unsigned)k);
     for (int k = 0; k < 4; k++)
         for (int threads = 0; threads <= 4; threads += 4) split_case(sizes[k][0], sizes[k][1], threads, (unsigned)k);
+    overlay_case(640, 480, 0);
+    overlay_case(1280, 960, 4);
     test_frontend_pace();
     test_vsync_that_does_not_wait();
     test_auto_rate();

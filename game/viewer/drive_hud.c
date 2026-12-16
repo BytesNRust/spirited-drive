@@ -660,6 +660,7 @@ static QuadTarget *map_select(void *ctx, HudSurface s)
 /* 00422ce0 into the map's surface, from the race's and the cockpit's words. */
 void drive_hud_map(DriveHud *h, const RaceState *race)
 {
+    h->map_clear = 0;
     if (!h->ready || !h->cockpit_ready) return;
     if (race->track < 0) return;
     QuadTarget t = { h->map + DRIVE_VIEW_HEADER, DRIVE_MAP_W, 0, 0, DRIVE_MAP_W, DRIVE_MAP_H };
@@ -677,6 +678,7 @@ void drive_hud_map(DriveHud *h, const RaceState *race)
     for (int i = 0; i < HUD_MAP_CARS; i++)
         in.car_node[i] = race->cars[i] != NULL ? (int16_t)race->cars[i]->node : 0;  /* port guard: no car, node 0 */
     hud_map_draw(&ops, &in, &h->map_blink);
+    h->map_clear = in.clear != 0 && in.use_parts != 0 && (in.chase_kind != 0 || in.dash_camera != 0);
 }
 
 /* The strip's part of 00420710 and 00421e40: the keys and the top row into the strip, which then covers the frame's

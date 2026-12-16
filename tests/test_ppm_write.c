@@ -71,6 +71,31 @@ static void split(const char *path, const uint8_t *px, const uint8_t *mask, cons
     free(b);
 }
 
+static void invert(const void *ctx, uint32_t *px, int x, int y, int n)
+{
+    (void)ctx, (void)x, (void)y;
+    for (int i = 0; i < n; i++) px[i] ^= 0x00ffffffu;
+}
+
+/* port (#417): the image's overlay blends its rectangle after the palette, past the right edge clipped, across the writer's chunks */
+static void overlaid(const char *path, const uint8_t *px)
+{
+    const PlatformOverlay o = { 900, 1, W, 1, invert, NULL };
+    const ViewerImage im = { .pixels = px, .rgb = pal[0], .width = W, .height = H, .overlay = &o };
+    CHECK(track_viewer_write_ppm_image(path, &im));
+    long size = 0;
+    uint8_t *b = body(path, W, H, &size);
+    CHECK(b != NULL);
+    CHECK_EQ_INT(size, N * 3);
+    int same = 1;
+    for (int i = 0; b != NULL && i < N; i++) {
+        const int under = i % W >= o.x && i / W == o.y;
+        for (int c = 0; c < 3; c++) same &= b[3 * i + c] == (uint8_t)(pal[0][3 * px[i] + c] ^ (under ? 255 : 0));
+    }
+    CHECK(same);
+    free(b);
+}
+
 int main(void)
 {
     palettes_fill();
@@ -78,6 +103,7 @@ int main(void)
     for (int i = 0; i < N; i++) px[i] = (uint8_t)(i * 13 + i / 7), mask[i] = (uint8_t)(i % 9);   /* masks 0..8: past the two colours, 6..8 take mask 3's */
     const char *path = "test_ppm_write.ppm";   /* in ctest's working directory, the build's */
     plain(path, px);
+    overlaid(path, px);
     split(path, px, mask, pal[3]);
     split(path, px, mask, NULL);   /* no lit palette: mask 3 goes through rgb */
     CHECK(!track_viewer_write_ppm("no_such_dir/x.ppm", px, W, H, pal[0]));

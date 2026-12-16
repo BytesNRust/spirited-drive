@@ -25,6 +25,7 @@
 #include "viewer/race_stats.h"
 #include "viewer/light_edit.h"
 #include "game/viewer/wrong_way_draw.h"
+#include "game/viewer/map_disc.h"
 #include "game/sys/port_settings.h"
 #include "game/sys/resource.h"
 #include "viewer/spray_v4_draw.h"
@@ -583,6 +584,14 @@ static int lit_colour_palettes(const uint8_t *palette, uint8_t out[PLATFORM_LIT_
 }
 
 /* port: the baked light's time of day tints the 3D's pixels only (drive_light.h), the picture as the window shows it */
+/* port (#417): the circle behind the clear map where this frame's map is (map_disc.h); NULL when the frame shows none */
+static const PlatformOverlay *map_backdrop(void)
+{
+    if (!drive_hud.map_clear || drive_hud.police.screen != NULL || drive_wide_no_hud()) return NULL;
+    const ScreenPoint at = drive_wide_map_at();
+    return map_disc_overlay(drive_hud.map + DRIVE_VIEW_HEADER, DRIVE_MAP_W, DRIVE_MAP_H, at.x, at.y, drive_wide_active() ? drive_wide.scale : 1);
+}
+
 void drive_compose_image(const uint8_t *shown, int width, const uint8_t *palette, ViewerImage *out)
 {
     const int height = drive_output_height();
@@ -593,7 +602,7 @@ void drive_compose_image(const uint8_t *shown, int width, const uint8_t *palette
     }
     shown = wrong_way_compose(&wrong_way, shown, width, height, palette, resource_german());   /* port (wrong_way) */
     light_dash_node();   /* the dash's ratio before the mask is asked for (drive_light_needs_split) */
-    *out = (ViewerImage){ .pixels = shown, .rgb = palette, .width = width, .height = height };
+    *out = (ViewerImage){ .pixels = shown, .rgb = palette, .width = width, .height = height, .overlay = map_backdrop() };
     out->mask = drive_light_world_mask(shown, (size_t)width * (size_t)height);
     if (out->mask == NULL) return;
     static uint8_t world[768], half[768], lit[768], colours[PLATFORM_LIT_SLOTS][768];
@@ -609,8 +618,7 @@ int write_drive_ppm(const char *path, const uint8_t *shown, int width, const uin
 {
     ViewerImage im;
     drive_compose_image(shown, width, palette, &im);
-    if (im.mask == NULL) return track_viewer_write_ppm(path, im.pixels, im.width, im.height, im.rgb);
-    return track_viewer_write_ppm_split(path, im.pixels, im.width, im.height, im.rgb, im.world, im.half, im.lit, im.mask, im.colours, im.colour_count);
+    return track_viewer_write_ppm_image(path, &im);
 }
 
 /* port (dev, TNFS_FRAME_TIMES): present_drive without the platform (the headless run has none): the palettes, the output, the overlays and the light's mask,
@@ -656,9 +664,12 @@ void present_drive(const Track *t, uint8_t *pixels)
         shown = light_edit_compose(&light_edit, shown, width, drive_output_height(), t->art.palette, followed != NULL ? (uint32_t)followed->node : 0);
     }
     const uint8_t *mask = drive_light_world_mask(shown, (size_t)width * (size_t)drive_output_height());   /* the overlay is 2D */
+    const PlatformOverlay *const backdrop = map_backdrop();
     if (present_dry) return;
+    platform_set_present_overlay(backdrop);
     if (mask != NULL) platform_present_split(shown, palette, world, half, mask);
     else platform_present(shown, palette);
+    platform_set_present_overlay(NULL);   /* the menus' presents are not the race's */
 }
 
 /* the share of a step one frame should move the pose (TNFS_FRAME_STATS): 500 at 60 frames on 30 steps */

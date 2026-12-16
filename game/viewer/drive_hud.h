@@ -71,6 +71,7 @@ typedef struct {
     uint8_t shade[256];         /* 004c6604, as 00446bac fills it */
     uint8_t back[DRIVE_VIEW_HEADER + DRIVE_BACK_W * DRIVE_BACK_H];  /* 004c2d98's shape */
     uint8_t map[DRIVE_VIEW_HEADER + DRIVE_MAP_W * DRIVE_MAP_H];     /* 004c2d9c's shape: the track map */
+    int map_clear;              /* port (#417): this frame's map is drawn clear (outside views): the circle goes behind it */
     int32_t map_blink;          /* 004f9b5c */
     uint32_t road_colour, frame_colour;  /* 0050b7b0, 004f9b60 (00446bac) */
     uint8_t car_colours[HUD_MAP_COLOURS]; /* 0050b7d4.. (00446bac) */

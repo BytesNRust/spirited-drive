@@ -8,6 +8,7 @@
 #include <stddef.h>
 #include <stdint.h>
 
+#include "game/platform/overlay.h"
 #include "game/sys/control_map.h"
 
 typedef struct {
@@ -263,6 +264,9 @@ enum { PLATFORM_LIT_SLOTS = 12, PLATFORM_MASK_LIT_FIRST = 4 };
 void platform_set_lit_colours(const PlatformColor (*lit)[256], int count);
 void platform_present_split(const uint8_t *pixels, const PlatformColor palette[256], const PlatformColor world_palette[256],
                             const PlatformColor half_palette[256], const uint8_t *mask);
+
+/* The blend the presents apply after the palette (overlay.h), until it is set again; NULL: none. The overlay is read at each present. */
+void platform_set_present_overlay(const PlatformOverlay *overlay);
 
 /* Blocks until the next display refresh (paced at config->refresh_hz, 60 by default, on every target).
  * The original waited on DirectDraw's WaitForVerticalBlank. */
