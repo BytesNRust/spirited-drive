@@ -153,6 +153,7 @@ add_library(tnfs_core STATIC
     core/formats/car_kit.c
     core/formats/car_import_bank.c
     core/formats/car_import_mesh.c
+    core/formats/car_import_palette.c
     core/formats/car_import_tables.c
     core/formats/car_resize.c
     core/formats/car_texture_add.c
@@ -173,6 +174,7 @@ add_library(tnfs_core STATIC
     core/formats/sha256.c
     core/formats/psx_bigf.c
     core/formats/nfs3.c
+    core/formats/nfs3_model.c
     core/formats/pbs_fields.c
     core/formats/limits.c
     core/formats/pdn.c
@@ -2029,8 +2031,12 @@ foreach(name added_gallery_tints input_stand_in_start cd_args net_udp_log log_pa
     target_link_libraries(test_nfs3 PRIVATE tnfs_core)
     target_compile_options(test_nfs3 PRIVATE ${TNFS_WARNINGS})
     add_test(NAME nfs3 COMMAND test_nfs3)
+    add_executable(test_nfs3_model tests/test_nfs3_model.c)
+    target_link_libraries(test_nfs3_model PRIVATE tnfs_core)
+    target_compile_options(test_nfs3_model PRIVATE ${TNFS_WARNINGS})
+    add_test(NAME nfs3_model COMMAND test_nfs3_model)
     if(NOT WIN32)   # a sh script
-        add_test(NAME studio_nfs3 COMMAND sh ${CMAKE_SOURCE_DIR}/tests/studio_nfs3.sh $<TARGET_FILE:tnfs-studio> $<TARGET_FILE:test_nfs3>)
+        add_test(NAME studio_nfs3 COMMAND sh ${CMAKE_SOURCE_DIR}/tests/studio_nfs3.sh $<TARGET_FILE:tnfs-studio> $<TARGET_FILE:test_nfs3> ${CMAKE_SOURCE_DIR}/original ${CMAKE_SOURCE_DIR}/data)
     endif()
     add_executable(test_iso9660 tests/test_iso9660.c tests/iso_build.c)
     target_link_libraries(test_iso9660 PRIVATE tnfs_core)

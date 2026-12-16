@@ -23,6 +23,7 @@ typedef struct {
     const char *piece, *obj, *low, *textures, *low_textures, *donor, *data, *tables, *low_tables;
     double scale, steer;
     int raw, keep_pdn, force;
+    const uint8_t *own_ramp;
 } Args;
 
 /* an OBJ with what goes with it: its model, its tables (raw) and its textures */
@@ -306,6 +307,7 @@ static int make(const Args *a, const ModInfo *info, const Source *high, const So
     CarImportIn in;
     memset(&in, 0, sizeof in);
     in.donor_cfm = donor, in.donor_cfm_len = donor_len, in.raw = a->raw, in.scale = a->scale, in.steer_degrees = a->steer;
+    in.own_ramp = a->own_ramp;
     in.high = &high->model, in.high_tables = &high->tables, in.high_pngs = &high->pngs, in.note = print_note;
     if (low != NULL) in.low = &low->model, in.low_tables = &low->tables, in.low_pngs = &low->pngs;
     size_t own_len = 0;
@@ -341,9 +343,15 @@ static int write_out(const Args *a, const ModInfo *info, const Made *m, Exchange
 
 int car_import_command(int argc, char **argv, ExchangeError *err)
 {
+    return car_import_run(argc, argv, NULL, err);
+}
+
+int car_import_run(int argc, char **argv, const uint8_t *own_ramp, ExchangeError *err)
+{
     Args a;
     ModInfo info;
     if (!parse(argc, argv, &a, err) || !car_piece_card(a.piece, &info, err)) return 0;
+    a.own_ramp = own_ramp;
     Source high, low;
     memset(&high, 0, sizeof high), memset(&low, 0, sizeof low);
     Made m;

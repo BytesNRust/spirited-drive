@@ -68,6 +68,95 @@ static size_t make_viv(uint8_t *v, size_t cap, const uint8_t *fce, size_t fce_si
     return total;
 }
 
+/* FULL: a car `nfs3 import` takes: a box of a body, four wheels, a 16 x 16 picture and its wheelbase */
+enum {
+    FULL_PARTS = 5, FULL_VERTICES = 8 + 4 * 4, FULL_TRIANGLES = 12 + 4 * 2,
+    FULL_NORMAL_AT = HEAD + FULL_VERTICES * 12, FULL_TRIANGLE_AT = FULL_NORMAL_AT + FULL_VERTICES * 12,
+    FULL_FCE = FULL_TRIANGLE_AT + FULL_TRIANGLES * TRIANGLE, TGA = 18 + 16 * 16 * 4
+};
+
+static void full_part(uint8_t *f, int part, const char *name, const float centre[3], int first_vertex, const float (*v)[3], int n_v,
+                      int first_triangle, const int (*tri)[3], int n_t)
+{
+    memcpy(f + 0xE04 + 64 * part, name, strlen(name));
+    for (int k = 0; k < 3; k++) lef(f + 0xFC + 12 * part + 4 * k, centre[k]);
+    le32(f + 0x3FC + 4 * part, (uint32_t)first_vertex), le32(f + 0x4FC + 4 * part, (uint32_t)n_v);
+    le32(f + 0x5FC + 4 * part, (uint32_t)first_triangle), le32(f + 0x6FC + 4 * part, (uint32_t)n_t);
+    for (int i = 0; i < n_v; i++)
+        for (int k = 0; k < 3; k++) lef(f + HEAD + 12 * (first_vertex + i) + 4 * k, v[i][k]);
+    for (int i = 0; i < n_t; i++) {
+        uint8_t *t = f + FULL_TRIANGLE_AT + TRIANGLE * (first_triangle + i);
+        for (int k = 0; k < 3; k++) {
+            le32(t + 4 + 4 * k, (uint32_t)tri[i][k]);
+            lef(t + 32 + 4 * k, k == 1 ? 0.9f : 0.1f), lef(t + 44 + 4 * k, k == 2 ? 0.9f : 0.1f);
+        }
+    }
+}
+
+static void make_full_fce(uint8_t *f)
+{
+    static const float box[8][3] = { { -0.9f, -0.4f, -2 }, { 0.9f, -0.4f, -2 }, { 0.9f, 0.4f, -2 }, { -0.9f, 0.4f, -2 },
+                                     { -0.9f, -0.4f, 2 },  { 0.9f, -0.4f, 2 },  { 0.9f, 0.4f, 2 },  { -0.9f, 0.4f, 2 } };
+    static const int sides[12][3] = { { 0, 2, 1 }, { 0, 3, 2 }, { 4, 5, 6 }, { 4, 6, 7 }, { 0, 1, 5 }, { 0, 5, 4 },
+                                      { 3, 7, 6 }, { 3, 6, 2 }, { 1, 2, 6 }, { 1, 6, 5 }, { 0, 4, 7 }, { 0, 7, 3 } };
+    static const float square[4][3] = { { 0, -0.3f, -0.3f }, { 0, 0.3f, -0.3f }, { 0, 0.3f, 0.3f }, { 0, -0.3f, 0.3f } };
+    static const int quad[2][3] = { { 0, 1, 2 }, { 0, 2, 3 } };
+    static const char *const names[4] = { "left front wheel", "right front wheel", "left rear wheel", "right rear wheel" };
+    memset(f, 0, FULL_FCE);
+    le32(f + 4, FULL_TRIANGLES), le32(f + 8, FULL_VERTICES);
+    le32(f + 0x10, 0), le32(f + 0x14, FULL_NORMAL_AT - HEAD), le32(f + 0x18, FULL_TRIANGLE_AT - HEAD);
+    lef(f + 0x28, 0.9f), lef(f + 0x2C, 0.6f), lef(f + 0x30, 2.0f);
+    le32(f + 0xF8, FULL_PARTS);
+    le32(f + 0x7FC, 1), le32(f + 0x800, 0), le32(f + 0x804, 255), le32(f + 0x808, 255);
+    const float middle[3] = { 0, 0.7f, 0 };
+    full_part(f, 0, "high body", middle, 0, box, 8, 0, sides, 12);
+    for (int w = 0; w < 4; w++) {
+        const float at[3] = { w % 2 == 0 ? -0.9f : 0.9f, 0.3f, w < 2 ? 1.3f : -1.3f };
+        full_part(f, 1 + w, names[w], at, 8 + 4 * w, square, 4, 12 + 2 * w, quad, 2);
+    }
+}
+
+static const char FULL_CARP[] = "car mass [kg](2)\r\n1500\r\nwheelbase [m](24)\r\n2.5\r\nnumber of gears (reverse + neutral + forward)(3)\r\n8\r\n";
+
+/* 16 x 16, 32 bits: the lower half paint (alpha 117), the upper a fixed blue */
+static void make_tga(uint8_t *tga)
+{
+    memset(tga, 0, TGA);
+    tga[2] = 2, tga[12] = 16, tga[14] = 16, tga[16] = 32, tga[17] = 8;
+    for (int i = 0; i < 16 * 16; i++) {
+        uint8_t *p = tga + 18 + 4 * i;
+        if (i < 16 * 8) p[0] = p[1] = p[2] = (uint8_t)(60 + i), p[3] = 117;
+        else p[0] = 200, p[3] = 255;
+    }
+}
+
+/* BIGF of the members; returns its size */
+static size_t make_archive(uint8_t *v, size_t cap, int n, const char *const names[], const void *const data[], const size_t sizes[])
+{
+    size_t head = 16, total;
+    for (int i = 0; i < n; i++) head += 8 + strlen(names[i]) + 1;
+    total = head;
+    for (int i = 0; i < n; i++) total += sizes[i];
+    if (total > cap) return 0;
+    memcpy(v, "BIGF", 4), le32(v + 4, (uint32_t)total), be32(v + 8, (uint32_t)n), be32(v + 12, (uint32_t)head);
+    uint8_t *e = v + 16;
+    for (size_t i = 0, at = head; i < (size_t)n; at += sizes[i], i++) {
+        be32(e, (uint32_t)at), be32(e + 4, (uint32_t)sizes[i]), memcpy(e + 8, names[i], strlen(names[i]) + 1), e += 8 + strlen(names[i]) + 1;
+        memcpy(v + at, data[i], sizes[i]);
+    }
+    return total;
+}
+
+static size_t make_full_viv(uint8_t *v, size_t cap)
+{
+    static uint8_t fce[FULL_FCE], tga[TGA];
+    make_full_fce(fce), make_tga(tga);
+    const char *const names[] = { "car.fce", "carp.txt", "car00.tga" };
+    const void *const data[] = { fce, FULL_CARP, tga };
+    const size_t sizes[] = { sizeof fce, sizeof FULL_CARP - 1, sizeof tga };
+    return make_archive(v, cap, 3, names, data, sizes);
+}
+
 static void test_mesh(void)
 {
     uint8_t f[FCE];
@@ -158,14 +247,18 @@ static int write_disc(const char *dir)
     uint8_t f[FCE], viv[FCE + 512];
     make_fce(f);
     const size_t n = make_viv(viv, sizeof viv, f, sizeof f);
-    static const char *const FOLDERS[] = { "disc", "disc/GameData", "disc/GameData/CarModel", "disc/GameData/CarModel/TEST", "disc/GameData/CarModel/BAD", "disc/GameData/CarModel/TRAFFIC" };
+    static const char *const FOLDERS[] = { "disc", "disc/GameData", "disc/GameData/CarModel", "disc/GameData/CarModel/TEST", "disc/GameData/CarModel/BAD", "disc/GameData/CarModel/TRAFFIC",
+                                          "disc/GameData/CarModel/FULL" };
     char path[1024];
     for (size_t i = 0; i < sizeof FOLDERS / sizeof FOLDERS[0]; i++) {
         snprintf(path, sizeof path, "%s/%s", dir, FOLDERS[i]);
         if (make_dir(path) != 0) return 0;
     }
-    const struct { const char *name; const void *data; size_t size; } out[] = { { "TEST", viv, n }, { "BAD", "junk", 4 } };
-    for (int i = 0; i < 2; i++) {
+    static uint8_t full[FULL_FCE + TGA + 1024];
+    const size_t full_n = make_full_viv(full, sizeof full);
+    if (full_n == 0) return 0;
+    const struct { const char *name; const void *data; size_t size; } out[] = { { "TEST", viv, n }, { "BAD", "junk", 4 }, { "FULL", full, full_n } };
+    for (int i = 0; i < 3; i++) {
         snprintf(path, sizeof path, "%s/disc/GameData/CarModel/%s/Car.viv", dir, out[i].name);
         FILE *to = fopen(path, "wb");
         if (to == NULL) return 0;
@@ -173,9 +266,10 @@ static int write_disc(const char *dir)
         if (fclose(to) != 0 || !ok) return 0;
     }
     const IsoBuildFile files[] = { { "GAMEDATA/CARMODEL/TEST/CAR.VIV", viv, n }, { "GAMEDATA/CARMODEL/BAD/CAR.VIV", "junk", 4 },
-                                  { "GAMEDATA/CARMODEL/TRAFFIC/README", "a folder with no car of its own", 31 } };
+                                  { "GAMEDATA/CARMODEL/TRAFFIC/README", "a folder with no car of its own", 31 },
+                                  { "GAMEDATA/CARMODEL/FULL/CAR.VIV", full, full_n } };
     snprintf(path, sizeof path, "%s/disc.iso", dir);
-    return iso_build(path, files, 3);
+    return iso_build(path, files, 4);
 }
 
 int main(int argc, char **argv)

@@ -24,6 +24,8 @@
 #include <stddef.h>
 #include <stdint.h>
 
+enum { CAR_IMPORT_RAMP = 23 };
+
 typedef void (*CarImportNote)(void *ctx, const char *text);   /* what was generated, guessed or clamped */
 
 typedef struct {
@@ -46,6 +48,9 @@ typedef struct {
     int raw;                               /* the OBJ is mesh_export's: the mesh's frame, units and texel uvs */
     double scale;                          /* mesh units per OBJ unit when not raw */
     double steer_degrees;                  /* 0: each front wheel turns as the donor's (car_steer_fit) */
+    const uint8_t *own_ramp;               /* NULL: the donor's palettes, the pictures fitted to them. Else CAR_IMPORT_RAMP colours, 6 bits a channel,
+                                            * the brightest first: the car gets its own !PAL, made from its pictures and the tyres', and these as the
+                                            * paint's shades in !xxx (the ones the race takes for the player's car); not raw */
     CarImportNote note;
     void *note_ctx;
 } CarImportIn;

@@ -20,6 +20,9 @@ int ci_bank_keep(CarImportBank *bank, const ShpiDescEntry *entry, ExchangeError 
 /* a PNG fitted to the bank's !PAL (it must already be in the bank) as a bitmap named `name` */
 int ci_bank_png(CarImportBank *bank, const char name[4], const uint8_t *png, size_t len, const CarImportIn *in, ExchangeError *err);
 const ShpiDescEntry *ci_bank_find(const ShpiDescEntry *entries, size_t n, const char name[4]);
+/* in->own_ramp (car_import_palette.c): !PAL and !xxx made from the pictures `obj`'s materials name in `pngs` and the bank's bitmaps (the tyres,
+ * refitted); called before the pictures are added, so that they are fitted to it */
+int ci_bank_own_palette(CarImportBank *bank, const CarImportIn *in, const ObjModel *obj, const FileSet *pngs, ExchangeError *err);
 /* the bank's palette entries first (!PAL, then !xxx on the high bank), as the race needs them */
 int ci_bank_start(CarImportBank *bank, int level, const ShpiDescEntry *donor_bank, size_t donor_count, ExchangeError *err);
 
