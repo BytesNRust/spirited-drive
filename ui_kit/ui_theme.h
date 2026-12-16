@@ -6,7 +6,7 @@
 // sets them in the current ImGui context: after CreateContext, before the first frame
 void ui_theme_apply(void);
 
-// the Manager's: the same, with the game's reds where ImGui has its blues
-void ui_theme_apply_brand(void);
+// the Manager's: the brand's own table (ink and panel darks, the game's reds, cream text, a gold focus ring, square 1 px chrome), not ImGui's with the blues turned; Studio never calls it
+void ui_theme_apply_manager(void);
 
 #endif

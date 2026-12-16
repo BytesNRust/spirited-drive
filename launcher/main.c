@@ -384,6 +384,7 @@ int main(int argc, char **argv)
         fprintf(stderr, "Spirited Drive Manager: %s\n", SDL_GetError());
         return 1;
     }
+    if (!SDL_InitSubSystem(SDL_INIT_GAMEPAD)) fprintf(stderr, "Spirited Drive Manager: no gamepad support: %s\n", SDL_GetError());   /* the mouse and keyboard are enough */
     char player[PATH_CAP], game[PATH_CAP];
     player_folder(&o, player, sizeof player);
 
