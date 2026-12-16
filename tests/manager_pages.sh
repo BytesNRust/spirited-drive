@@ -54,22 +54,22 @@ has "mods note: Mods are used in Restomod's editions; Stock and Restored load no
 has "open page: https://github.com/BytesNRust/spirited-drive/discussions"
 
 # beside the game's name, the Play page asks for a star: the button shows the project's page in the browser; a scripted run says the address
-"$manager" --user "$work/player" --frames 3 --click star_link > "$work/out" 2>&1 || fail "the Play page has no star button"
+"$manager" --data "$work" --user "$work/player" --frames 3 --click star_link > "$work/out" 2>&1 || fail "the Play page has no star button"
 has "open page: https://github.com/BytesNRust/spirited-drive"
-if "$manager" --user "$work/player" --frames 3 --click page_settings --click star_link > "$work/out" 2>&1; then fail "the star button belongs to the Play page"; fi
+if "$manager" --data "$work" --user "$work/player" --frames 3 --click page_settings --click star_link > "$work/out" 2>&1; then fail "the star button belongs to the Play page"; fi
 
 # the Play page opens with the game's icon, its name and version; the radio opens on Restored when no mode was used yet (the advice of the website)
-"$manager" --user "$work/player" --frames 3 > "$work/out" 2>&1 || fail "the Manager did not run"
+"$manager" --data "$work" --user "$work/player" --frames 3 > "$work/out" 2>&1 || fail "the Manager did not run"
 grep -q '^play header: Spirited Drive .*|icon=yes$' "$work/out" || fail "the Play page has no header with the icon"
 has "showcase: Original paint, new bearings.|The same game on a modern screen: widescreen and smooth motion up to 144 fps.|Nothing else is changed. Loads no mods. Start here if unsure."
 # each mode says its tag line (A), one sentence (B) and the fine print (C): one wording
-"$manager" --user "$work/player" --frames 3 --click mode_stock > "$work/out" 2>&1 || fail "the Manager did not run"
+"$manager" --data "$work" --user "$work/player" --frames 3 --click mode_stock > "$work/out" 2>&1 || fail "the Manager did not run"
 has "showcase: Factory spec, recalls done.|The 1996 game as it shipped: 4:3, original menus, only its bugs fixed.|Nothing else is changed. Loads no mods."
-"$manager" --user "$work/player" --frames 3 --click mode_restomod > "$work/out" 2>&1 || fail "the Manager did not run"
+"$manager" --data "$work" --user "$work/player" --frames 3 --click mode_restomod > "$work/out" 2>&1 || fail "the Manager did not run"
 has "showcase: Original block, modern running gear.|Everything in Restored, plus weather, four times of day, night lighting, shining cars, a 360 degree camera and the lost moon track.|Takes editions. Still being tuned: expect odd reflections and tunnels (always in the workshop). 8-bit colour."
 # no picture yet: the game's logo in a frame with one grey line saying why; no title and no tag line inside the frame
 has "placeholder: No picture yet|logo=yes"
-"$manager" --user "$work/player" --frames 3 --click page_settings > "$work/out" 2>&1 || fail "the Manager did not run"
+"$manager" --data "$work" --user "$work/player" --frames 3 --click page_settings > "$work/out" 2>&1 || fail "the Manager did not run"
 grep -q '^play header:' "$work/out" && [ "$(grep -c '^play header:' "$work/out")" = 1 ] || fail "the header belongs to the Play page"
 
 # Play is the big button at the right of the top bar, with a margin to the window's edge (the window is 960 wide)
@@ -83,21 +83,21 @@ sys.exit(0 if x + w <= 960 - 12 and x + w >= 960 - 60 and w >= 100 and h >= 36 a
 EOF2
 
 # Settings says the state of the game: found with the version, missing, or not found
-"$manager" --user "$work/player" --game "$work/a game" --frames 3 --click page_settings > "$work/out" 2>&1 || fail "the Manager did not run"
+"$manager" --data "$work" --user "$work/player" --game "$work/a game" --frames 3 --click page_settings > "$work/out" 2>&1 || fail "the Manager did not run"
 grep -q '^settings: Game found\. Version [0-9]' "$work/out" || fail "Settings does not say the game was found: $(grep '^settings' "$work/out")"
-"$manager" --user "$work/player" --game "$work/no such game" --frames 3 --click page_settings > "$work/out" 2>&1 || fail "the Manager did not run"
+"$manager" --data "$work" --user "$work/player" --game "$work/no such game" --frames 3 --click page_settings > "$work/out" 2>&1 || fail "the Manager did not run"
 grep -q '^settings: That file is missing' "$work/out" || fail "Settings does not say the file is missing: $(grep '^settings' "$work/out")"
 # the line about the edition played is a fact
 mkdir -p "$work/player/editions"
 printf 'name=Alpha\ncars=viper\ntracks=alpine\n' > "$work/player/editions/alpha.ini"
-"$manager" --user "$work/player" --game "$work/a game" --frames 3 --click mode_restomod > "$work/out" 2>&1 || fail "the Manager did not run"
+"$manager" --data "$work" --user "$work/player" --game "$work/a game" --frames 3 --click mode_restomod > "$work/out" 2>&1 || fail "the Manager did not run"
 has "edition line: The game's own cars and tracks."
-"$manager" --user "$work/player" --game "$work/a game" --frames 3 --click mode_restomod --click edition --click edition_alpha > "$work/out" 2>&1 || fail "the Manager did not run"
+"$manager" --data "$work" --user "$work/player" --game "$work/a game" --frames 3 --click mode_restomod --click edition --click edition_alpha > "$work/out" 2>&1 || fail "the Manager did not run"
 has "edition line: Alpha: your own cars and tracks."
 
 # the mode used last opens the next time
-"$manager" --user "$work/player" --game "$work/a game" --frames 3 --click mode_stock --click play > "$work/out" 2>&1 || true
-"$manager" --user "$work/player" --game "$work/a game" --frames 3 > "$work/out" 2>&1 || fail "the Manager did not run"
+"$manager" --data "$work" --user "$work/player" --game "$work/a game" --frames 3 --click mode_stock --click play > "$work/out" 2>&1 || true
+"$manager" --data "$work" --user "$work/player" --game "$work/a game" --frames 3 > "$work/out" 2>&1 || fail "the Manager did not run"
 grep -q "^showcase: Factory spec, recalls done\." "$work/out" || fail "the mode used last did not open"
 
 # Settings opens the player folder; a scripted run says which instead of opening the system's file manager

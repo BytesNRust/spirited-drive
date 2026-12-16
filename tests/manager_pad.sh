@@ -18,7 +18,7 @@ run() {
     clicks=
     for w in "$@"; do clicks="$clicks --click $w"; done
     # shellcheck disable=SC2086
-    "$manager" --user "$work/player" --game "$game" --frames 3 $clicks > "$work/out" 2>&1 || fail "the Manager did not run ($*)"
+    "$manager" --data "$work" --user "$work/player" --game "$game" --frames 3 $clicks > "$work/out" 2>&1 || fail "the Manager did not run ($*)"
 }
 mkdir -p "$work/player"
 printf '#!/bin/sh\nprintf "%%s\\n" "$@" > "%s"\nexit 0\n' "$work/args" > "$game"
@@ -32,7 +32,7 @@ has "focus: play"
 # Start plays from anywhere
 run pad:start
 [ -f "$work/args" ] || fail "Start did not play"
-[ "$(tr '\n' ' ' < "$work/args")" = "--user $work/player --mode restomod --edition original " ] || fail "Start played with: $(tr '\n' ' ' < "$work/args")"
+[ "$(tr '\n' ' ' < "$work/args")" = "--user $work/player --data $work --mode restored " ] || fail "Start played with: $(tr '\n' ' ' < "$work/args")"
 
 # the D-pad: left from Play to the edition, left again to the mode radios
 run pad:left
