@@ -9,6 +9,7 @@ void car_layout(ImGuiID dock, bool tweak);      // a car's
 void light_layout(ImGuiID dock, bool tweak);    // a track's light window
 void masks_layout(ImGuiID dock, bool tweak);    // a car's masks-only window
 void kit_layout(ImGuiID dock);                  // a whole track's window
+void dock_beside(ImGuiID dock, const char *name, const char *const *neighbours, int n);   // only when `name` has no place in `dock`
 bool dock_is_empty(ImGuiID dock);               // no layout yet: a lone leaf with nothing docked in it
 
 #endif

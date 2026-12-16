@@ -170,6 +170,22 @@ void kit_layout(ImGuiID dock)
     ImGui::DockBuilderFinish(dock);
 }
 
+// a panel a saved layout has no place for (it was made before the panel was in this dock): docked in the node of the first neighbour that sits in this dock
+void dock_beside(ImGuiID dock, const char *name, const char *const *neighbours, int n)
+{
+    const auto node_of = [dock](const char *window) -> ImGuiID {
+        const ImGuiWindowSettings *s = ImGui::FindWindowSettingsByID(ImHashStr(window));
+        ImGuiDockNode *node = s != nullptr && s->DockId != 0 ? ImGui::DockBuilderGetNode(s->DockId) : nullptr;
+        return node != nullptr && ImGui::DockNodeGetRootNode(node)->ID == dock ? node->ID : 0;
+    };
+    if (node_of(name) != 0) return;
+    for (int i = 0; i < n; ++i)
+        if (const ImGuiID node = node_of(neighbours[i])) {
+            ImGui::DockBuilderDockWindow(name, node);
+            return;
+        }
+}
+
 // 1 when a dock space has no layout yet: a lone leaf with nothing docked in it (a layout kept in the ini file is built before the first frame)
 bool dock_is_empty(ImGuiID dock)
 {

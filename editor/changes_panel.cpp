@@ -109,7 +109,7 @@ static void cd_compare_section(App *a)
 // the Changes panel, along the bottom: what the open project has changed against its base (the game's own masks, a car's or a track's), one panel for the cars and the tracks
 void changes_panel(App *a)
 {
-    if (ImGui::Begin(PANEL_CHANGES)) {
+    if (ImGui::Begin(PANEL_CHANGES, nullptr, ImGuiWindowFlags_NoFocusOnAppearing)) {   // docked into a saved layout, it does not take the front from Problems
         const bool car = a->kind == APP_KIND_CAR && car_race_original_of(&a->car) != nullptr && a->car.has_masks_dir;
         const bool track = a->kind != APP_KIND_CAR && a->tmask_changes_have;
         const bool kit = a->kind == APP_KIND_KIT || a->kind == APP_KIND_IMPORT || (a->kind == APP_KIND_CAR && app_car_is_kit(a) && !app_car_is_original(a));
