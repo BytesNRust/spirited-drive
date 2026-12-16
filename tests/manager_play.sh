@@ -9,6 +9,7 @@ manager=$1
 work=$(mktemp -d "${TMPDIR:-/tmp}/tnfs_manager.XXXXXX")
 trap 'rm -rf "${work:?}"' EXIT
 export SDL_VIDEO_DRIVER=dummy SDL_AUDIO_DRIVER=dummy
+unset APPIMAGE
 game="$work/a game"
 
 fail() { echo "FAIL: $1" >&2; cat "$work/out" >&2; [ ! -f "$work/args" ] || cat "$work/args" >&2; exit 1; }
@@ -105,6 +106,10 @@ if ! uname -s | grep -qi 'mingw\|msys'; then
     close_in_game
     [ ! -f "$work/ended" ] || fail "without --managed-updates the Manager waited for the game"
     sleep 3   # the game left running ends before its folder goes
+    export APPIMAGE="$work/x.AppImage"   # its mount goes with the program it started
+    close_in_game
+    [ -f "$work/ended" ] || fail "in an AppImage the Manager ended with the game still running"
+    unset APPIMAGE
 fi
 
 # with no game found, Choose the game asks for its program ("pick:PATH" answers the dialog); it is kept for the next start

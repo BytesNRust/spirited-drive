@@ -124,6 +124,7 @@ static void test_leave(const char *self)
     const char *args[PLAY_ARGS_MAX];
     play_args(self, NULL, 0, &c, args);
     char why[200] = "";
+    CHECK(SDL_UnsetEnvironmentVariable(SDL_GetEnvironment(), "APPIMAGE"));
     for (int managed = 1; managed >= 0; managed--) {
         SDL_RemovePath(out);
         PlayRun run = { 0 };

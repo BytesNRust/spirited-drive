@@ -128,7 +128,7 @@ int play_poll(PlayRun *run)
 void play_leave(PlayRun *run, int managed_updates)
 {
     int code = 0;
-    if (run->process != NULL && managed_updates) SDL_WaitProcess(run->process, true, &code);
+    if (run->process != NULL && (managed_updates || SDL_getenv("APPIMAGE") != NULL)) SDL_WaitProcess(run->process, true, &code);
     play_free(run);
 }
 

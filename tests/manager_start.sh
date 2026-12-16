@@ -14,6 +14,7 @@ cp "$tnfs" "$work/tnfs"
 printf '#!/bin/sh\nw="%s"\necho "$@" >> "$w/opened"\n[ ! -f "$w/slow" ] || { sleep 4; : > "$w/closed"; }\n[ ! -f "$w/broken" ]\n' "$work" > "$work/tnfs-launcher"
 chmod +x "$work/tnfs-launcher"
 # a video driver that does not exist: nothing can show here, and a start that goes on past the Manager ends by itself instead of waiting for someone
+unset APPIMAGE
 export SDL_VIDEO_DRIVER=none SDL_VIDEODRIVER=none ASAN_OPTIONS=detect_leaks=0
 run() { rm -f "$work/opened"; (cd "$work" && ./tnfs "$@" > "$work/log" 2>&1); rc=$?; }
 opened() { cat "$work/opened" 2>/dev/null; }
@@ -55,6 +56,12 @@ rm -f "$work/closed"
 run --user "$work/u" --data "$work/nothing" --manager
 [ "$rc" = 0 ] && [ ! -f "$work/closed" ] || fail "without --managed-updates the game waited for the Manager (exit $rc)"
 sleep 4   # the Manager left open ends before its folder goes
+# an AppImage is unmounted when the program it started ends (the Manager does not keep it mounted): there the game stays too
+rm -f "$work/closed"
+export APPIMAGE="$work/x.AppImage"
+run --user "$work/u" --data "$work/nothing" --manager
+[ "$rc" = 0 ] && [ -f "$work/closed" ] || fail "in an AppImage the game ended (exit $rc) with the Manager still open"
+unset APPIMAGE
 rm -f "$work/slow"
 
 [ "$fails" = 0 ] || exit 1
