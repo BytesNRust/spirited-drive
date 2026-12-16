@@ -144,6 +144,19 @@ void feedback_block(Manager *m)
     ui_probe("feedback_link");
 }
 
+// the pages the menu has: Editions and Mods stay hidden until they ship, the Catalogue until it is published
+bool page_shown(int page)
+{
+#ifndef TNFS_CONTENT_PAGES
+    if (page == PAGE_EDITIONS || page == PAGE_INSTALLED) return false;
+#endif
+#ifndef TNFS_CATALOGUE_PAGE
+    if (page == PAGE_CATALOGUE) return false;
+#endif
+    (void)page;
+    return true;
+}
+
 // the pages' names down the left, the one shown on a yellow bar; `top` is the window's row the first one is on
 void text_menu(Manager *m, float scale)
 {
@@ -152,9 +165,7 @@ void text_menu(Manager *m, float scale)
     const float size = UI_FONT_TITLE * scale;
     int row = 0;
     for (int i = 0; i < PAGE_COUNT; ++i) {
-#ifndef TNFS_CATALOGUE_PAGE
-        if (i == PAGE_CATALOGUE) continue;   // off until the catalogue is published
-#endif
+        if (!page_shown(i)) continue;
         char label[48], name[48];
         if (i == PAGE_INSTALLED && m->updates > 0) SDL_snprintf(label, sizeof label, "%s (%d)", NAMES[i], m->updates);
         else SDL_snprintf(label, sizeof label, "%s", NAMES[i]);
@@ -427,7 +438,9 @@ void page(Manager *m)
     } else {
         ImGui::TextWrapped("Choose a mode above (and, for Restomod, an edition), then press Play.");
         ui_probe("play_hint");
-        ImGui::TextWrapped("%s", MANAGER_PLAY_HELP);
+#ifdef TNFS_CONTENT_PAGES
+        ImGui::TextWrapped("%s", MANAGER_PLAY_HELP);   // it names the Mods and Editions pages
+#endif
         feedback_block(m);
     }
     ImGui::EndChild();
@@ -471,11 +484,7 @@ static void pages_by_pad(Manager *m)
     int page = m->page;
     do {
         page = (page + step + PAGE_COUNT) % PAGE_COUNT;
-#ifndef TNFS_CATALOGUE_PAGE
-    } while (page == PAGE_CATALOGUE);   // off until the catalogue is published
-#else
-    } while (0);
-#endif
+    } while (!page_shown(page));
     m->page = static_cast<ManagerPage>(page);
 }
 

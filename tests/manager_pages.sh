@@ -3,9 +3,11 @@
 # Spirited Drive Manager, headless: it opens on Play, which says what to do, each row of the menu opens its page, and Settings shows the player folder (--user, as in the game;
 # its button opens it) and the game's program: --game, else the tnfs beside the Manager.
 # It is drawn in the game's reds, not Dear ImGui's blue.
-# usage: manager_pages.sh <tnfs-launcher> <repo>
+# The shipped Manager has Play and Settings; Editions, Mods and Catalogue are hidden (their code is tested in the build that keeps them).
+# usage: manager_pages.sh <tnfs-launcher> <repo> <tnfs-launcher-content>
 set -eu
 manager=$1
+content=$3
 work=$(mktemp -d "${TMPDIR:-/tmp}/tnfs_manager.XXXXXX")
 trap 'rm -rf "${work:?}"' EXIT
 export SDL_VIDEO_DRIVER=dummy SDL_AUDIO_DRIVER=dummy
@@ -15,7 +17,7 @@ has() { grep -qxF "$1" "$work/out" || fail "no line '$1'"; }
 
 mkdir "$work/player" "$work/beside"
 : > "$work/a game"
-"$manager" --user "$work/player" --game "$work/a game" --frames 3 \
+"$content" --user "$work/player" --game "$work/a game" --frames 3 \
     --click page_editions --click page_installed --click page_settings --click page_play > "$work/out" 2>&1 || fail "the Manager did not run"
 pages=$(sed -n 's/^page: //p' "$work/out" | tr '\n' ' ')
 [ "$pages" = "Play Editions Mods Settings Play " ] || fail "the pages were: $pages"
@@ -50,13 +52,13 @@ sys.exit(0 if red > 500 and blue == 0 else 1)
 EOF
 
 # the first page tells a new player what to do
-"$manager" --user "$work/player" --frames 3 --click play_hint > "$work/out" 2>&1 || fail "the Play page does not say what to do"
+"$content" --user "$work/player" --frames 3 --click play_hint > "$work/out" 2>&1 || fail "the Play page does not say what to do"
 grep -q '^play hint: To add cars or tracks, install them on Mods, then' "$work/out" || fail "the Play page names the Installed tab, not Mods: $(grep '^play hint' "$work/out")"
 
 # the Mods page says where mods are used
-"$manager" --user "$work/player" --frames 3 --click page_installed > "$work/out" 2>&1 || fail "the Manager did not run"
+"$content" --user "$work/player" --frames 3 --click page_installed > "$work/out" 2>&1 || fail "the Manager did not run"
 has "mods note: Mods are used in Restomod's editions; Stock and Restored load none."
-"$manager" --user "$work/player" --frames 3 --click page_settings > "$work/out" 2>&1 || fail "the Manager did not run"
+"$content" --user "$work/player" --frames 3 --click page_settings > "$work/out" 2>&1 || fail "the Manager did not run"
 ! grep -q '^mods note:' "$work/out" || fail "the Mods note is on another page"
 
 # the first page has a plain line to the project's Discussions; a scripted run says the address instead of opening the browser, and sends nothing
@@ -102,6 +104,23 @@ grep -q '^game: .*/beside/tnfs$' "$work/out" || fail "the game beside the Manage
 : > "$work/beside/Spirited Drive.exe"
 "$work/beside/tnfs-launcher" --user "$work/player" --frames 3 > "$work/out" 2>&1 || fail "the Manager did not run"
 grep -q '^game: .*/beside/Spirited Drive\.exe$' "$work/out" || fail "the packaged game beside the Manager was not found"
+
+# the shipped Manager: no row for the hidden pages, L1 and R1 go round the two there are, Play names no tab that is not there, and a dropped zip installs nothing
+for page in page_editions page_installed page_catalogue; do
+    if "$manager" --user "$work/player" --frames 3 --click "$page" > "$work/out" 2>&1; then fail "the shipped Manager has $page"; fi
+    grep -q "no widget '$page'" "$work/out" || fail "the Manager failed for another reason ($page)"
+done
+for button in r1 l1; do
+    "$manager" --user "$work/player" --frames 3 --click "pad:$button" --click "pad:$button" > "$work/out" 2>&1 || fail "the Manager did not run"
+    pages=$(sed -n 's/^page: //p' "$work/out" | tr '\n' ' ')
+    case "$pages" in *"Settings Play ") ;; *) fail "$button from Play went: $pages" ;; esac
+done
+"$manager" --user "$work/player" --frames 3 > "$work/out" 2>&1 || fail "the Manager did not run"
+! grep -q '^play hint:' "$work/out" || fail "the Play page names a hidden tab: $(grep '^play hint' "$work/out")"
+printf 'PK' > "$work/a mod.zip"
+"$manager" --user "$work/player" --frames 3 --click "drop:$work/a mod.zip" > "$work/out" 2>&1 || fail "the Manager did not run"
+! grep -q '^page: Mods' "$work/out" || fail "a dropped zip opened the hidden Mods page"
+[ ! -e "$work/player/mods" ] || fail "a dropped zip was installed with no Mods page"
 
 # a click on a widget that is not there fails the run
 if "$manager" --user "$work/player" --frames 3 --click page_nowhere > "$work/out" 2>&1; then fail "a click on nothing passed"; fi
