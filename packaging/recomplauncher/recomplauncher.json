@@ -7,6 +7,15 @@
     "program": ["Spirited Drive.exe", "Spirited-Drive-linux-x86_64.AppImage", "Spirited Drive.app"],
     "args": ["--user", "{data}", "--managed-updates"]
   },
+  "settings": [
+    {
+      "id": "open_at_start",
+      "label": "Open at start",
+      "help": "What Play opens: the game, or Spirited Drive Manager.",
+      "in": "args",
+      "choices": [{ "label": "Game", "args": [] }, { "label": "Manager", "args": ["--manager"] }]
+    }
+  ],
   "saves": [
     "{data}/config.dat",
     "{data}/race_records*.dat",

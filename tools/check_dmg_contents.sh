@@ -1,6 +1,6 @@
 #!/bin/sh
 # check_dmg_contents.sh DMG STUDIO [MANAGER]: mounts the DMG read only and checks what is in it: "Spirited Drive.app" and the Applications
-# link, "Spirited Drive Manager.app" (and its program inside the game's app) only when MANAGER is 1 (Build Test; the downloads do not have it), and "Spirited Drive Studio.app" only when STUDIO is 1 (Build Test's `studio` input). The downloads never have Studio. Exit 1 on any
+# link, "Spirited Drive Manager.app" (and its program inside the game's app) only when MANAGER is 1 (Release and Build Test), and "Spirited Drive Studio.app" only when STUDIO is 1 (Build Test's `studio` input). The downloads never have Studio. Exit 1 on any
 # other content.
 set -eu
 [ $# -eq 2 ] || [ $# -eq 3 ] || { echo "usage: $0 DMG STUDIO(0|1) [MANAGER(0|1)]" >&2; exit 2; }
