@@ -85,6 +85,28 @@ grep -q '^game not started: .' "$work/out" || fail "a game that cannot start wen
 grep -q '^message: The game could not be started\. Check Settings > Game' "$work/out" || fail "no plain message: $(grep '^message' "$work/out")"
 ! grep '^message:' "$work/out" | grep -qi 'posix\|spawn\|descriptor\|No such file' || fail "the message shows the system's text"
 
+# closing the window (SIGTERM is SDL's quit) while the game runs: under --managed-updates the Manager stays until the game ends, else it goes at once
+if ! uname -s | grep -qi 'mingw\|msys'; then
+    game="$work/slow game"
+    printf '#!/bin/sh\n: > "%s"\nsleep 3\n: > "%s"\n' "$work/began" "$work/ended" > "$game"
+    chmod +x "$game"
+    # close_in_game <args...>: Play, then the window is closed with the game running
+    close_in_game() {
+        rm -f "$work/began" "$work/ended"
+        "$manager" --user "$work/player" --game "$game" --frames 3 --click play "$@" > "$work/out" 2>&1 &
+        pid=$!
+        n=0
+        while [ ! -f "$work/began" ]; do n=$((n + 1)); [ "$n" -lt 300 ] || fail "the game did not start"; sleep 0.1; done
+        kill -TERM "$pid"
+        wait "$pid" || fail "the closed Manager ended with an error ($*)"
+    }
+    close_in_game --managed-updates
+    [ -f "$work/ended" ] || fail "--managed-updates: the Manager ended with the game still running"
+    close_in_game
+    [ ! -f "$work/ended" ] || fail "without --managed-updates the Manager waited for the game"
+    sleep 3   # the game left running ends before its folder goes
+fi
+
 # with no game found, Choose the game asks for its program ("pick:PATH" answers the dialog); it is kept for the next start
 game="$work/chosen game"
 stub 0

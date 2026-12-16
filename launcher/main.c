@@ -520,10 +520,10 @@ int main(int argc, char **argv)
     }
     catalogue_run_quit(&catalogue);
     detail_clear(&m.detail);
-    play_free(&run);
     install_wait(&job);
     SDL_DestroyTexture(m.icon);
     manager_window_close();
+    play_leave(&run, o.managed_updates);   /* after the window: nothing of it stays on screen while the game is waited for */
     SDL_Quit();
     return status;
 }

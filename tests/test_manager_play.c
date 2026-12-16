@@ -113,9 +113,35 @@ static void test_run(const char *self)
     play_free(&run);
 }
 
+/* leaving the Manager while the game runs: under --managed-updates it waits for the game, else it lets the game go on */
+static void test_leave(const char *self)
+{
+    char out[600];
+    snprintf(out, sizeof out, "%s", in_base("late stub out"));
+    CHECK(SDL_SetEnvironmentVariable(SDL_GetEnvironment(), "TNFS_STUB_OUT", out, true));
+    CHECK(SDL_SetEnvironmentVariable(SDL_GetEnvironment(), "TNFS_STUB_MS", "1000", true));
+    const PlayChoice c = { PLAY_STOCK, "", "" };
+    const char *args[PLAY_ARGS_MAX];
+    play_args(self, NULL, 0, &c, args);
+    char why[200] = "";
+    for (int managed = 1; managed >= 0; managed--) {
+        SDL_RemovePath(out);
+        PlayRun run = { 0 };
+        CHECK(play_start(&run, args, why, sizeof why));
+        play_leave(&run, managed);
+        CHECK(run.process == NULL);
+        CHECK_EQ_INT(SDL_GetPathInfo(out, NULL), managed);
+    }
+    for (int i = 0; i < 500 && !SDL_GetPathInfo(out, NULL); i++) SDL_Delay(10);   /* the game let go ends before the folder goes */
+    SDL_Delay(100);
+    SDL_RemovePath(out);
+}
+
 int main(int argc, char **argv)
 {
     if (argc > 1 && (strcmp(argv[1], "--mode") == 0 || strcmp(argv[1], "--user") == 0)) {   /* the stand-in game */
+        const char *const late = SDL_getenv("TNFS_STUB_MS");
+        if (late != NULL) SDL_Delay((Uint32)atoi(late));
         const char *const out = SDL_getenv("TNFS_STUB_OUT");
         FILE *f = out != NULL ? fopen(out, "wb") : NULL;
         if (f == NULL) return 1;
@@ -130,6 +156,7 @@ int main(int argc, char **argv)
     test_editions();
     test_args();
     test_run(argv[0]);
+    test_leave(argv[0]);
     static const char *const MADE[] = { "not there yet/manager.ini", "not there yet", "editions/zeta.ini", "editions/alpha.ini", "editions/broken.ini",
                                         "editions/original.ini", "editions/notes.txt", "editions", "stub out" };
     for (size_t i = 0; i < sizeof MADE / sizeof MADE[0]; i++) SDL_RemovePath(in_base(MADE[i]));
