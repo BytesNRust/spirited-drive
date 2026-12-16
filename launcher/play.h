@@ -59,7 +59,8 @@ int play_start(PlayRun *run, const char *const *args, char *why, size_t why_cap)
 int play_poll(PlayRun *run);
 /* lets go of the process: a game that runs goes on */
 void play_free(PlayRun *run);
-/* the Manager is closing: under --managed-updates waits for a game that still runs (whatever started the Manager watches it), then as play_free */
+/* the Manager is closing: under --managed-updates or in an AppImage waits for a game that still runs (whatever started the Manager
+ * watches it, or its mount goes), then as play_free */
 void play_leave(PlayRun *run, int managed_updates);
 
 #ifdef __cplusplus

@@ -35,8 +35,9 @@ int manager_open(const char *user, int managed_updates)
     int code = 0, ended = 0;
     for (const Uint64 until = SDL_GetTicks() + MANAGER_FAILS_WITHIN_MS; !ended && SDL_GetTicks() < until; SDL_Delay(20))
         ended = SDL_WaitProcess(process, false, &code);
-    /* port: RecompLauncher (--managed-updates) takes the run for over when the program it started ends: that one stays as long as the Manager does */
-    if (!ended && managed_updates) SDL_WaitProcess(process, true, &code), code = 0;
+    /* port: RecompLauncher (--managed-updates) takes the run for over when the program it started ends, and an AppImage (APPIMAGE) is unmounted then,
+     * from under the Manager: in both the game stays as long as the Manager does */
+    if (!ended && (managed_updates || SDL_getenv("APPIMAGE") != NULL)) SDL_WaitProcess(process, true, &code), code = 0;
     SDL_DestroyProcess(process);   /* lets go of the handle only: a Manager not waited for goes on */
     return !ended || code == 0;
 }

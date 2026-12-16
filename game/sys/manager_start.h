@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /* port: when the game opens Spirited Drive Manager instead of starting: the start as a player's icon gives it, with no CD data or an NFS_WIN.EXE it cannot use
- * (or with --manager). No SDL here: game/platform/sdl3/manager_start_sdl3.c starts it. */
+ * (or with --manager). No SDL here: game/platform/sdl3/manager_open_sdl3.c starts it. */
 #ifndef TNFS_MANAGER_START_H
 #define TNFS_MANAGER_START_H
 
