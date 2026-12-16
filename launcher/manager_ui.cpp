@@ -525,7 +525,7 @@ void manager_ui_frame(Manager *m)
     ImVec4 shade = ImGui::GetStyleColorVec4(ImGuiCol_WindowBg);
     shade.w = PANEL_SHADE;
     ImGui::PushStyleColor(ImGuiCol_ChildBg, shade);
-    ImGui::BeginChild("body", ImVec2(view->WorkSize.x - x - gap, view->WorkSize.y - y - gap), ImGuiChildFlags_AlwaysUseWindowPadding);
+    ImGui::BeginChild("body", ImVec2(view->WorkSize.x - x - gap, view->WorkSize.y - y - gap), ImGuiChildFlags_AlwaysUseWindowPadding | ImGuiChildFlags_NavFlattened);   // one window to a pad, the menu included
     ImGui::PopStyleColor();
     play_bar(m);
     page(m);

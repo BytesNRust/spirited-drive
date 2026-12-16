@@ -40,7 +40,7 @@ pixels = [pic.getpixel((x, y)) for y in range(h) for x in range(w)]
 rule = pic.getpixel((w // 2, 85))
 if not (rule[0] > 200 and rule[1] > 180 and rule[2] > 140):
     sys.exit(f"the header's cream rule is not there: {rule}")
-side = pic.getpixel((8, h // 2))   # the margin beside the panel: the art, not black
+side = pic.getpixel((w - 8, h // 2))   # the margin at the panel's right, under no shade: the art, not black
 if not (side[0] > 40 and side[0] > 2 * side[1]):
     sys.exit(f"the art is not beside the panel: {side}")
 red = sum(1 for r, g, b in pixels if r > 80 and r > 2 * g and r > 2 * b)
