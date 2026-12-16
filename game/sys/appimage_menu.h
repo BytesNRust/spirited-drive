@@ -22,7 +22,8 @@ typedef enum {
 AppImageMenuResult appimage_menu_sync(const AppImageMenu *menu);
 /* The Setup switch: off removes the entries and keeps them removed; on makes them again. */
 AppImageMenuResult appimage_menu_set(const AppImageMenu *menu, int on);
-/* The program's own start: appimage_menu_sync with what the environment says. */
-AppImageMenuResult appimage_menu_start(void);
+/* The program's own start: appimage_menu_sync with what the environment says. Nothing is made when a launcher runs the program (`managed`: --managed-updates,
+ * or RECOMPLAUNCHER=1 in the environment): the launcher has its own entries. */
+AppImageMenuResult appimage_menu_start(int managed);
 
 #endif

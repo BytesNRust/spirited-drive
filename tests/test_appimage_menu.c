@@ -143,6 +143,24 @@ static void test_nothing_to_do(void)
     CHECK_EQ_INT(appimage_menu_sync(&plain), APPIMAGE_MENU_NONE);
 }
 
+/* RecompLauncher runs the AppImage: the start makes nothing, told by the flag or by the environment */
+static void test_launcher_runs_it(void)
+{
+    fresh(1);
+    setenv("APPIMAGE", "/opt/SD.AppImage", 1);
+    setenv("APPDIR", appdir, 1);
+    setenv("XDG_DATA_HOME", data_home, 1);
+    unsetenv("RECOMPLAUNCHER");
+    CHECK_EQ_INT(appimage_menu_start(1), APPIMAGE_MENU_NONE);
+    CHECK(!exists(path(GAME)));
+    setenv("RECOMPLAUNCHER", "1", 1);
+    CHECK_EQ_INT(appimage_menu_start(0), APPIMAGE_MENU_NONE);
+    CHECK(!exists(path(GAME)));
+    unsetenv("RECOMPLAUNCHER");
+    CHECK_EQ_INT(appimage_menu_start(0), APPIMAGE_MENU_PRESENT);
+    CHECK(exists(path(GAME)));
+}
+
 int main(void)
 {
     const char *tmp = getenv("TMPDIR");
@@ -154,6 +172,7 @@ int main(void)
     test_integrated();
     test_switch();
     test_nothing_to_do();
+    test_launcher_runs_it();
     char cmd[300];
     snprintf(cmd, sizeof cmd, "rm -rf '%s'", root);
     CHECK_EQ_INT(system(cmd), 0);
