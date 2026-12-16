@@ -3,6 +3,7 @@
 #ifndef TNFS_TRACK_LOAD_H
 #define TNFS_TRACK_LOAD_H
 
+#include "game/platform/overlay.h"
 #include "game/race/race_palette.h"
 #include "game/race/track_art.h"
 #include "game/race/track_fam.h"
@@ -73,9 +74,12 @@ uint8_t *track_viewer_read_any(const char *data_root, const char *dir, const cha
 typedef struct {
     const uint8_t *pixels, *mask, *rgb, *world, *half, *lit, *colours;
     int width, height, colour_count;
+    const PlatformOverlay *overlay;   /* port (#417): blended over the palette's pixels; NULL: none */
 } ViewerImage;
 /* `run` pixels from `at` as RGB24 */
 void track_viewer_image_rgb(const ViewerImage *im, int at, int run, uint8_t *out);
+/* `im` as a PPM file */
+int track_viewer_write_ppm_image(const char *path, const ViewerImage *im);
 int track_viewer_write_ppm(const char *path, const uint8_t *pixels, int w, int h, const uint8_t *rgb);
 /* The same where the pixels `world` marks go through `world_rgb` (768 bytes) and the others through `rgb`. */
 int track_viewer_write_ppm_split(const char *path, const uint8_t *pixels, int w, int h, const uint8_t *rgb, const uint8_t *world_rgb,

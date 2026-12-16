@@ -1,6 +1,7 @@
 #!/bin/sh
 # #417: Restomod '26's "Right panel" Clear map and "Rev counter" Hidden, in the chase view of a CD track (TR5, day), against the same shot with nothing set and against the
-# 3D alone (TNFS_NO_HUD): the rev counter's square is the 3D's very pixels, the map's is the 3D's but for the road line, the car dots and their shadow, the top bar as before;
+# 3D alone (TNFS_NO_HUD): the rev counter's square is the 3D's very pixels, the map's is the 3D's darkened by the circle (map_disc.h) with the road line, the car dots and their
+# shadow on it, its corners the 3D's very pixels; the top bar as before;
 # Box and Dial written out give the default picture, pixel for pixel. usage: clean_hud_shot.sh TNFS REPO WORK [DATA]   (needs the CD's data)
 set -u
 TNFS=$1 REPO=$2 WORK=$3 DATA=${4:-$2/original}
@@ -43,6 +44,11 @@ assert equal(box(default, w, h, *TACH), box(nohud, w, h, *TACH)) < 0.6, "no rev 
 assert equal(box(clean, w, h, *TACH), box(nohud, w, h, *TACH)) > 0.99, "the rev counter is still there"
 assert equal(box(default, w, h, *MAP), box(nohud, w, h, *MAP)) < 0.5, "no map in the default shot"
 m = equal(box(clean, w, h, *MAP), box(nohud, w, h, *MAP))
-assert 0.7 < m < 0.999, "the clear map: %.3f of its square is the 3D" % m
-print("clean_hud_shot: ok, the clear map leaves %.1f%% of its square to the 3D" % (100 * m))
+assert 0.15 < m < 0.55, "the clear map: %.3f of its square is the 3D" % m
+CORNER = (0.81, 0.64, 0.825, 0.66)   # outside the circle
+assert equal(box(clean, w, h, *CORNER), box(nohud, w, h, *CORNER)) > 0.99, "the clear map's corner is not the 3D's"
+both = [(sum(a), sum(b)) for a, b in zip(box(clean, w, h, *MAP), box(nohud, w, h, *MAP)) if a != b]
+dark = sum(1 for a, b in both if a < b) / len(both)
+assert dark > 0.8, "the circle does not darken the 3D: %.3f of the changed pixels" % dark
+print("clean_hud_shot: ok, the clear map's square is %.1f%% the 3D's own, %.0f%% of the rest darker" % (100 * m, 100 * dark))
 PY

@@ -94,6 +94,8 @@ void drive_wide_pointer_draw(void);
 ScreenFormat drive_screen_format(void);
 /* port (render scale): the wide path runs when the screen is wider than 640 or the 3D is drawn at more than 1x */
 int drive_wide_active(void);
+/* port (#417): where the last frame's map box is, in the layer's 640x480 coordinates (the screen's width) */
+ScreenPoint drive_wide_map_at(void);
 /* port (dev, env only): TNFS_NO_HUD=1 (drive_wide.c): outside the car the picture has no HUD, mirror or radar */
 int drive_wide_no_hud(void);
 /* port (live view): the same without the variable, for the rest of the run: `--live` shows the track, not a race's instruments. The whole frame is drawn, and the render
