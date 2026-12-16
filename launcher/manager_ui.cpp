@@ -108,8 +108,49 @@ void play_bar(Manager *m)
     ImGui::Separator();
 }
 
-// the Play page's top: the Manager's icon, the game's name and its version
-void play_header(const Manager *m)
+// a five-pointed star inside a square of `side`: drawn, as the font has no such letter
+void draw_star(ImVec2 at, float side, ImU32 colour)
+{
+    const float r = side * 0.5f;
+    const ImVec2 mid(at.x + r, at.y + r);
+    ImVec2 p[10];
+    for (int i = 0; i < 10; ++i) {
+        const float a = -SDL_PI_F * 0.5f + static_cast<float>(i) * SDL_PI_F / 5.0f, d = i % 2 == 0 ? r : r * 0.42f;
+        p[i] = ImVec2(mid.x + SDL_cosf(a) * d, mid.y + SDL_sinf(a) * d);
+    }
+    ImDrawList *const draw = ImGui::GetWindowDrawList();
+    for (int i = 0; i < 10; i += 2) draw->AddTriangleFilled(p[(i + 9) % 10], p[i], p[i + 1], colour);   // a point each
+    ImVec2 inner[5];
+    for (int i = 0; i < 5; ++i) inner[i] = p[2 * i + 1];
+    draw->AddConvexPolyFilled(inner, 5, colour);
+}
+
+// at the right of the Play page's top, seen before playing: the project is on GitHub and asks for a star. A button only: nothing is fetched
+void star_block(Manager *m)
+{
+    static const char LINE[] = "Free and open source. Like it?", LABEL[] = "Star us on GitHub";
+    const float star = ImGui::GetTextLineHeight(), pad = ImGui::GetStyle().FramePadding.x * 3.0f;
+    const float button_w = ImGui::CalcTextSize(LABEL).x + star + pad * 2.0f;
+    const float w = SDL_max(button_w, ImGui::CalcTextSize(LINE).x);
+    ImGui::SameLine(SDL_max(ImGui::GetWindowContentRegionMax().x - w, ImGui::GetCursorPosX()));
+    ImGui::BeginGroup();
+    ImGui::TextUnformatted(LINE);
+    const ImVec2 at = ImGui::GetCursorScreenPos();
+    ImGui::PushStyleColor(ImGuiCol_Button, IM_COL32(240, 185, 50, 255));
+    ImGui::PushStyleColor(ImGuiCol_ButtonHovered, IM_COL32(255, 205, 80, 255));
+    ImGui::PushStyleColor(ImGuiCol_ButtonActive, IM_COL32(215, 160, 40, 255));
+    if (ImGui::Button("##star", ImVec2(button_w, ImGui::GetFrameHeight() * 1.4f))) m->star_asked = 1;
+    ui_probe("star_link");
+    ImGui::PopStyleColor(3);
+    const ImU32 ink = IM_COL32(25, 20, 10, 255);
+    const float y = at.y + (ImGui::GetFrameHeight() * 1.4f - star) * 0.5f;
+    draw_star(ImVec2(at.x + pad, y), star, ink);
+    ImGui::GetWindowDrawList()->AddText(ImVec2(at.x + pad + star + pad * 0.5f, y), ink, LABEL);
+    ImGui::EndGroup();
+}
+
+// the Play page's top: the Manager's icon, the game's name and its version, and the star asked for
+void play_header(Manager *m)
 {
     const float side = ImGui::GetTextLineHeight() * 3.0f;
     if (m->icon != nullptr) {
@@ -122,6 +163,7 @@ void play_header(const Manager *m)
     ImGui::PopFont();
     ImGui::TextDisabled("Version %s", TNFS_VERSION);
     ImGui::EndGroup();
+    star_block(m);
 }
 
 // the edition the Play bar has chosen, by name ("" the standard one)

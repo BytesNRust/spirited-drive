@@ -371,14 +371,13 @@ static void folder_step(Manager *m, int scripted)
     else if (!platform_open_user_dir()) snprintf(m->message, sizeof m->message, "The folder could not be opened: %s", SDL_GetError());
 }
 
-/* opens the project's Discussions for the player; a scripted run only says the address. Nothing is sent: it is a page the browser shows */
-static void feedback_step(Manager *m, int scripted)
+/* a page of the project's, shown by the player's browser; a scripted run only says the address. Nothing is sent */
+static void show_page(Manager *m, int scripted, int *asked, const char *url)
 {
-    static const char URL[] = "https://github.com/BytesNRust/spirited-drive/discussions";
-    if (!m->feedback_asked) return;
-    m->feedback_asked = 0;
-    if (scripted) printf("open page: %s\n", URL);
-    else if (!SDL_OpenURL(URL)) snprintf(m->message, sizeof m->message, "The page could not be opened: %s", SDL_GetError());
+    if (!*asked) return;
+    *asked = 0;
+    if (scripted) printf("open page: %s\n", url);
+    else if (!SDL_OpenURL(url)) snprintf(m->message, sizeof m->message, "The page could not be opened: %s", SDL_GetError());
 }
 
 /* the piece the sheet says: the one clicked while the page has it, else the page's first; "" on the other pages */
@@ -497,7 +496,8 @@ int main(int argc, char **argv)
         play_step(&m, &run, o.user, o.data);
         folder_step(&m, scripted);
         data_folder_step(&m, scripted);
-        feedback_step(&m, scripted);
+        show_page(&m, scripted, &m.feedback_asked, "https://github.com/BytesNRust/spirited-drive/discussions");
+        show_page(&m, scripted, &m.star_asked, "https://github.com/BytesNRust/spirited-drive");
         add_step(&m);
         if (model.revision != listed) listed = model.revision, m.detail_stale = 1, editions_read(&m);
         if (m.page != before && m.page == PAGE_INSTALLED) m.rows_stale = 1; /* files may have changed since */

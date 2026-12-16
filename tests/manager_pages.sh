@@ -53,6 +53,11 @@ has "mods note: Mods are used in Restomod's editions; Stock and Restored load no
 "$manager" --data "$work" --user "$work/player" --frames 3 --click feedback_link > "$work/out" 2>&1 || fail "the Play page has no feedback link"
 has "open page: https://github.com/BytesNRust/spirited-drive/discussions"
 
+# beside the game's name, the Play page asks for a star: the button shows the project's page in the browser; a scripted run says the address
+"$manager" --user "$work/player" --frames 3 --click star_link > "$work/out" 2>&1 || fail "the Play page has no star button"
+has "open page: https://github.com/BytesNRust/spirited-drive"
+if "$manager" --user "$work/player" --frames 3 --click page_settings --click star_link > "$work/out" 2>&1; then fail "the star button belongs to the Play page"; fi
+
 # the Play page opens with the game's icon, its name and version; the radio opens on Restored when no mode was used yet (the advice of the website)
 "$manager" --user "$work/player" --frames 3 > "$work/out" 2>&1 || fail "the Manager did not run"
 grep -q '^play header: Spirited Drive .*|icon=yes$' "$work/out" || fail "the Play page has no header with the icon"
