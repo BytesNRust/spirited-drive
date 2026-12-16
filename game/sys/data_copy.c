@@ -23,6 +23,10 @@ static char error_text[1300];
 
 const char *data_copy_error(void) { return error_text; }
 
+static char last_file[256];
+
+const char *data_copy_last_file(void) { return last_file; }
+
 /* what went wrong, with the path and the OS's reason: kept for the caller and in spirited-drive.log (the first failure only) */
 static void fail(const char *what, const char *path, int err)
 {
@@ -126,6 +130,7 @@ static void copy_dir(const char *src, const char *dest, Job *job, int depth)
         if (k == KIND_DIR) {
             copy_dir(from, to, job, depth + 1);
         } else if (k == KIND_FILE) {
+            snprintf(last_file, sizeof last_file, "%.255s", e->d_name);
             if (!copy_file(from, to, job)) job->failed = 1;
             else if (job->progress != NULL && !job->progress(job->user, job->bytes)) job->failed = 1, fail("finish", from, 0);   /* cancelled */
         }
@@ -307,7 +312,7 @@ static void copy_iso_dir(IsoJob *j, const char *dir, const char *dest, int depth
         }
         if (list[i].is_dir) {
             if (!iso_seen(j, list[i].lba)) copy_iso_dir(j, from, to, depth + 1);
-        } else if (!copy_iso_file(j->iso, &list[i], to, j)) {
+        } else if (snprintf(last_file, sizeof last_file, "%.255s", list[i].name), !copy_iso_file(j->iso, &list[i], to, j)) {
             job->failed = 1;
         } else if (job->progress != NULL && !job->progress(job->user, job->bytes)) {
             job->failed = 1;

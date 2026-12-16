@@ -1110,7 +1110,7 @@ if(NOT EMSCRIPTEN AND TNFS_LAUNCHER)
     # Spirited Drive Manager (notes/studio-m5-plan): the optional program that manages editions and mods; the game opens as ever
     # the editions are the game's own files: its code reads and writes them (game/sys), with its user folder (the platform sources)
     set(TNFS_LAUNCHER_SOURCES launcher/main.c launcher/play.c launcher/installed.c launcher/detail.c launcher/manager_window.cpp launcher/manager_fonts.cpp launcher/manager_ui.cpp launcher/editions_model.c
-        launcher/editions_page.cpp launcher/catalogue_get.c launcher/catalogue_model.c launcher/catalogue_run.c launcher/catalogue_page.cpp
+        launcher/editions_page.cpp launcher/catalogue_get.c launcher/catalogue_model.c launcher/catalogue_run.c launcher/catalogue_page.cpp launcher/cd_install.c
         editor/game_find.c editor/capture.c ${TNFS_SDL3_PLATFORM} game/platform/sdl3/pad_keys.c game/platform/sdl3/input_script.c)
     # the Manager, and the same with the Catalogue page against the test's own server (tests/manager_catalogue.py; never packaged)
     set(TNFS_LAUNCHERS tnfs-launcher)
@@ -1671,6 +1671,13 @@ if(NOT EMSCRIPTEN)
         target_link_libraries(test_manager_play PRIVATE tnfs_core SDL3::SDL3)
         target_compile_options(test_manager_play PRIVATE ${TNFS_WARNINGS})
         add_test(NAME manager_play_flow COMMAND test_manager_play)
+    endif()
+    if(TARGET tnfs-launcher AND NOT WIN32)   # the Setup page's copy of the CD's files without its window, on made-up files
+        add_executable(test_cd_install tests/test_cd_install.c launcher/cd_install.c tests/iso_build.c)
+        target_include_directories(test_cd_install PRIVATE launcher tests)
+        target_link_libraries(test_cd_install PRIVATE tnfs_core SDL3::SDL3)
+        target_compile_options(test_cd_install PRIVATE ${TNFS_WARNINGS})
+        add_test(NAME cd_install COMMAND test_cd_install)
     endif()
     if(TARGET tnfs-launcher AND NOT WIN32)   # the tests are sh scripts
         add_test(NAME manager_pages COMMAND sh ${CMAKE_SOURCE_DIR}/tests/manager_pages.sh $<TARGET_FILE:tnfs-launcher> ${CMAKE_SOURCE_DIR})
