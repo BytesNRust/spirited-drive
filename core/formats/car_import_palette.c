@@ -86,6 +86,12 @@ static int count_pictures(const ObjModel *obj, const FileSet *pngs, uint32_t *hi
     return 1;
 }
 
+/* !PAL and !xxx are palettes by name: 25 of the CD's high banks type their !xxx 0x7b, as a bitmap */
+static int is_bitmap(const ShpiDescEntry *e)
+{
+    return e->type == 0x7b && memcmp(e->name, "!PAL", 4) != 0 && memcmp(e->name, "!xxx", 4) != 0;
+}
+
 static uint8_t *owned_bytes(CarImportBank *bank, size_t n, ExchangeError *err)
 {
     if (!ci_grow((void **)&bank->owned, bank->owned_count + 1, sizeof *bank->owned, err)) return NULL;
@@ -115,14 +121,14 @@ int ci_bank_own_palette(CarImportBank *bank, const CarImportIn *in, const ObjMod
     if (pal == NULL || (pal->type != 0x22 && pal->type != 0x24)) { exchange_fail(err, "the donor's bank has no !PAL of type 0x22 or 0x24"); return 0; }
     const int shift = pal->type == 0x24 ? 2 : 0;
     uint8_t was[SHPI_PALETTE_BYTES];
-    for (int i = 0; i < SHPI_PALETTE_BYTES; i++) was[i] = (uint8_t)(pal->data[i] >> shift);
+    for (int i = 0; i < SHPI_PALETTE_BYTES; i++) was[i] = (uint8_t)(pal->data[i] >> shift & 63);
     uint32_t *histogram = calloc(CUBE, sizeof *histogram);
     Colour *colours = NULL;
     int ok = histogram != NULL && count_pictures(obj, pngs, histogram, err);
     if (histogram == NULL) exchange_fail(err, "out of memory");
     for (size_t i = 0; ok && i < bank->count; i++) {
         const ShpiDescEntry *e = &bank->entry[i];
-        for (size_t k = 0; e->type == 0x7b && k < (size_t)e->width * e->height; k++)
+        for (size_t k = 0; is_bitmap(e) && k < (size_t)e->width * e->height; k++)
             if (e->data[k] < OWN) histogram[key(was[3 * e->data[k]], was[3 * e->data[k] + 1], was[3 * e->data[k] + 2])]++;
     }
     size_t count = 0;
@@ -139,25 +145,28 @@ int ci_bank_own_palette(CarImportBank *bank, const CarImportIn *in, const ObjMod
     }
     for (size_t i = 0; ok && i < bank->count; i++) {   /* the tyres, refitted */
         ShpiDescEntry *e = &bank->entry[i];
-        if (e->type != 0x7b) continue;
+        if (!is_bitmap(e)) continue;
         const size_t size = (size_t)e->width * e->height;
         uint8_t *px = owned_bytes(bank, size, err);
         if (!(ok = px != NULL)) break;
         for (size_t k = 0; k < size; k++) px[k] = e->data[k] < OWN ? nearest(own, was + 3 * e->data[k]) : e->data[k];
         e->data = px;
     }
+    /* !xxx: the player's colours, 768 bytes in 6 bits whatever the donor typed it. A donor's of 256 bytes is no palette: the rest is ours */
+    if (ok && xxx != NULL) {
+        uint8_t *x = owned_bytes(bank, SHPI_PALETTE_BYTES, err);
+        if ((ok = x != NULL)) {
+            const int whole = (size_t)xxx->width * xxx->height == SHPI_PALETTE_BYTES;
+            memcpy(x, whole ? xxx->data : own, SHPI_PALETTE_BYTES);
+            memcpy(x, in->own_ramp, CAR_IMPORT_RAMP * 3);
+            xxx->type = 0x22, xxx->width = 256, xxx->height = 3, xxx->data = x;
+            xxx->block_size = SHPI_BLOCK_AUTO;
+        }
+    }
     if (ok) {   /* back to the donor's depth, its own last six entries as they were */
         for (int i = 0; i < OWN * 3; i++) own[i] = (uint8_t)(own[i] << shift);
         memcpy(own + OWN * 3, pal->data + OWN * 3, SHPI_PALETTE_BYTES - OWN * 3);
         pal->data = own;
-    }
-    if (ok && xxx != NULL) {
-        uint8_t *x = owned_bytes(bank, SHPI_PALETTE_BYTES, err);
-        if ((ok = x != NULL)) {
-            memcpy(x, xxx->data, SHPI_PALETTE_BYTES);
-            memcpy(x, in->own_ramp, CAR_IMPORT_RAMP * 3);
-            xxx->data = x;
-        }
     }
     free(histogram), free(colours);
     return ok;

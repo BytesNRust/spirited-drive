@@ -848,7 +848,15 @@ static void test_own_palette(const uint8_t *donor, size_t donor_len, const FileS
         CHECK(their_pal != NULL && pal->type == their_pal->type && memcmp(pal->data + 750, their_pal->data + 750, 18) == 0);   /* the special entries */
         if (level == 1) continue;
         const ShpiDescEntry *xxx = entry_named(bank, n, "!xxx");
-        CHECK(xxx != NULL && memcmp(xxx->data, ramp, sizeof ramp) == 0);
+        CHECK(xxx != NULL && xxx->type == 0x22 && xxx->width == 256 && xxx->height == 3);   /* the race reads 768 bytes of colours */
+        if (xxx == NULL || (size_t)xxx->width * xxx->height != SHPI_PALETTE_BYTES) continue;
+        CHECK(memcmp(xxx->data, ramp, sizeof ramp) == 0);
+        const ShpiDescEntry *their_xxx = entry_named(theirs, theirs_n, "!xxx");
+        CHECK(their_xxx != NULL);
+        if (their_xxx != NULL && (size_t)their_xxx->width * their_xxx->height == SHPI_PALETTE_BYTES)
+            CHECK(memcmp(xxx->data + sizeof ramp, their_xxx->data + sizeof ramp, SHPI_PALETTE_BYTES - sizeof ramp) == 0);
+        else
+            for (int i = 0; i < SHPI_PALETTE_BYTES; i++) CHECK(xxx->data[i] < 64);
         int tyres = 0;
         for (size_t i = 0; i < n; i++) {
             if (bank[i].type != 0x7b || memcmp(bank[i].name, "tyr", 3) != 0) continue;
@@ -874,6 +882,35 @@ static void test_own_palette(const uint8_t *donor, size_t donor_len, const FileS
     free(text);
 }
 
+/* a donor passed as data with a 6-bit palette that holds bytes above 63 is read, not indexed past the colour cube */
+static void test_own_palette_wild_donor(const uint8_t *donor, size_t donor_len, const FileSet *pngs)
+{
+    uint8_t *wild = malloc(donor_len);
+    ShpiDescEntry bank[64];
+    CHECK(wild != NULL);
+    if (wild == NULL) return;
+    memcpy(wild, donor, donor_len);
+    const size_t n = bank_of(wild, donor_len, 0, bank);
+    const ShpiDescEntry *pal = entry_named(bank, n, "!PAL");
+    CHECK(pal != NULL && pal->type == 0x22);
+    if (pal != NULL) memset(wild + (pal->data - wild), 0xff, 750);
+    char *text = car_obj(0, 0, 0);
+    ObjModel obj;
+    ExchangeError err = { { 0 } };
+    CHECK(obj_read((const uint8_t *)text, strlen(text), (const uint8_t *)CAR_MTL, strlen(CAR_MTL), &obj, &err));
+    CarImportIn in = input(wild, donor_len, &obj, pngs);
+    static const uint8_t ramp[CAR_IMPORT_RAMP * 3];
+    in.own_ramp = ramp;
+    uint8_t *cfm = NULL;
+    size_t len = 0;
+    int32_t half[3];
+    CHECK(car_import(&in, &cfm, &len, half, &err));
+    free(cfm);
+    obj_free(&obj);
+    free(text);
+    free(wild);
+}
+
 int main(void)
 {
     size_t n = 0;
@@ -888,6 +925,16 @@ int main(void)
     add_png(&pngs, "seat.png", 8, 8, 60, 60, 60, 0);   /* one clear texel */
     test_obj(donor, n, &pngs);
     test_own_palette(donor, n, &pngs);
+    test_own_palette_wild_donor(donor, n, &pngs);
+    /* donors whose !xxx is typed as a bitmap: 256x3 (P911) and 256x1 (WARRIOR) */
+    static const char *const BITMAP_XXX[] = { "SIMDATA/CARFAMS/P911.CFM", "SIMDATA/CARFAMS/WARRIOR.CFM" };
+    for (size_t i = 0; i < 2; i++) {
+        size_t other_len = 0;
+        uint8_t *other = read_cd(BITMAP_XXX[i], &other_len);
+        CHECK(other != NULL);
+        if (other != NULL) test_own_palette(other, other_len, &pngs);
+        free(other);
+    }
     refused_obj(donor, n, &pngs, 1, 0, "wheel_fl");
     refused_obj(donor, n, &pngs, 0, 1, "wheel_fr");
     test_twins(donor, n, &pngs);
