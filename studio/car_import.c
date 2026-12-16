@@ -17,11 +17,13 @@
 #define USAGE                                                                                                                       \
     "usage: tnfs-studio car import PIECE_DIR --obj FILE.obj [--low FILE.obj] [--textures DIR] [--low-textures DIR] [--raw] "        \
     "[--tables DIR] [--low-tables DIR] "                                                                                            \
-    "[--scale S] [--steer DEGREES] [--donor CAR] [--keep-pdn] [--data DIR] [--force]"
+    "[--scale S] [--steer DEGREES] [--donor CAR] [--wheel FILE.png] [--wheel-size PERCENT] [--keep-pdn] [--data DIR] [--force]"
+
+enum { WHEEL_SIZE_MIN = 50, WHEEL_SIZE_MAX = 150 };
 
 typedef struct {
-    const char *piece, *obj, *low, *textures, *low_textures, *donor, *data, *tables, *low_tables;
-    double scale, steer;
+    const char *piece, *obj, *low, *textures, *low_textures, *donor, *data, *tables, *low_tables, *wheel;
+    double scale, steer, wheel_size;
     int raw, keep_pdn, force;
     const uint8_t *own_ramp;
 } Args;
@@ -53,6 +55,13 @@ static int parse(int argc, char **argv, Args *a, ExchangeError *err)
         else if (strcmp(argv[i], "--tables") == 0 && has_value) a->tables = argv[++i];
         else if (strcmp(argv[i], "--low-tables") == 0 && has_value) a->low_tables = argv[++i];
         else if (strcmp(argv[i], "--donor") == 0 && has_value) a->donor = argv[++i];
+        else if (strcmp(argv[i], "--wheel") == 0 && has_value) a->wheel = argv[++i];
+        else if (strcmp(argv[i], "--wheel-size") == 0 && has_value) {
+            if (!number(argv[++i], &a->wheel_size) || !(a->wheel_size >= WHEEL_SIZE_MIN && a->wheel_size <= WHEEL_SIZE_MAX)) {
+                exchange_fail(err, "--wheel-size '%s' is not a percent between %d and %d", argv[i], WHEEL_SIZE_MIN, WHEEL_SIZE_MAX);
+                return 0;
+            }
+        }
         else if (strcmp(argv[i], "--data") == 0 && has_value) a->data = argv[++i];
         else if (strcmp(argv[i], "--scale") == 0 && has_value) {
             if (!number(argv[++i], &a->scale) || !(a->scale > 0)) { exchange_fail(err, "--scale '%s' is not a number above 0", argv[i]); return 0; }
@@ -69,6 +78,8 @@ static int parse(int argc, char **argv, Args *a, ExchangeError *err)
     }
     if (a->piece == NULL || a->obj == NULL) { exchange_fail(err, USAGE); return 0; }
     if (!a->raw && (a->tables != NULL || a->low_tables != NULL)) { exchange_fail(err, "--tables and --low-tables go with --raw"); return 0; }
+    if (a->wheel != NULL && a->raw) { exchange_fail(err, "--wheel does not go with --raw"); return 0; }
+    if (a->wheel_size != 0 && a->wheel == NULL) { exchange_fail(err, "--wheel-size goes with --wheel"); return 0; }
     if (a->low_tables != NULL && a->low == NULL) { exchange_fail(err, "--low-tables goes with --low"); return 0; }
     return 1;
 }
@@ -310,6 +321,11 @@ static int make(const Args *a, const ModInfo *info, const Source *high, const So
     in.own_ramp = a->own_ramp;
     in.high = &high->model, in.high_tables = &high->tables, in.high_pngs = &high->pngs, in.note = print_note;
     if (low != NULL) in.low = &low->model, in.low_tables = &low->tables, in.low_pngs = &low->pngs;
+    uint8_t *wheel = NULL;
+    if (a->wheel != NULL) {
+        if ((wheel = fsio_read_file(a->wheel, &in.wheel_png_len, err)) == NULL) { free(donor); return 0; }
+        in.wheel_png = wheel, in.wheel_percent = (int)a->wheel_size;
+    }
     size_t own_len = 0;
     uint8_t *own = NULL;
     int ok = may_replace(m->cfm_path, exists, donor, donor_len, a->force, err);
@@ -321,7 +337,7 @@ static int make(const Args *a, const ModInfo *info, const Source *high, const So
     free(own);
     if (ok && !a->keep_pdn && !has_pdn) ok = 0, exchange_fail(err, "the piece has no %s for the body's size (--keep-pdn to go without)", paths[1]);
     if (ok && !a->keep_pdn) ok = (m->pdn = pdn_with(m->pdn_path, m->half, m->was, &m->pdn_len, err)) != NULL;
-    free(donor);
+    free(donor), free(wheel);
     return ok;
 }
 

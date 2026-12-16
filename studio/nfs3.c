@@ -219,8 +219,8 @@ static int apply_paints(const char *piece, const char *stem, const Nfs3Model *m,
     return ok && card_set(piece, "paints", m->paints, err);
 }
 
-static const char *const SOURCE_FILES[] = { "high.obj", "low.obj", "body.mtl", NFS3_MODEL_PICTURE };
-enum { SOURCE_COUNT = 4 };
+static const char *const SOURCE_FILES[] = { "high.obj", "low.obj", "body.mtl", NFS3_MODEL_PICTURE, "wheel.png" };
+enum { SOURCE_COUNT = 5 };
 
 /* the converted model in PIECE/nfs3_source, put into the piece by car import and removed */
 static int import_model(const char *piece, const char *donor, const char *data, const Nfs3Model *m, ExchangeError *err)
@@ -231,8 +231,8 @@ static int import_model(const char *piece, const char *donor, const char *data, 
     snprintf(low, sizeof low, "%s/%s", dir, SOURCE_FILES[1]);
     snprintf(scale, sizeof scale, "%.4f", m->scale);
 
-    const void *const bytes[SOURCE_COUNT] = { m->high, m->low, NFS3_MODEL_MTL, m->png };
-    const size_t sizes[SOURCE_COUNT] = { strlen(m->high), strlen(m->low), strlen(NFS3_MODEL_MTL), m->png_len };
+    const void *const bytes[SOURCE_COUNT] = { m->high, m->low, NFS3_MODEL_MTL, m->png, m->wheel };
+    const size_t sizes[SOURCE_COUNT] = { strlen(m->high), strlen(m->low), strlen(NFS3_MODEL_MTL), m->png_len, m->wheel_len };
     FileSet set;
     fileset_init(&set);
     int ok = 1;
@@ -241,7 +241,9 @@ static int import_model(const char *piece, const char *donor, const char *data, 
     ok = ok && fsio_write_tree(dir, &set, 1, err);
     fileset_free(&set);
 
-    char *argv[] = { "car", "import", (char *)piece, "--obj", high, "--low", low, "--scale", scale, "--donor", (char *)donor,
+    char wheel[PATH_MAX];
+    snprintf(wheel, sizeof wheel, "%s/%s", dir, SOURCE_FILES[4]);
+    char *argv[] = { "car", "import", (char *)piece, "--obj", high, "--low", low, "--wheel", wheel, "--scale", scale, "--donor", (char *)donor,
                      "--data", (char *)data, "--force" };
     ok = ok && car_import_run((int)(sizeof argv / sizeof argv[0]), argv, m->ramp, err);
 

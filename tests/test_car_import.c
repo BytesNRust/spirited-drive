@@ -882,6 +882,123 @@ static void test_own_palette(const uint8_t *donor, size_t donor_len, const FileS
     free(text);
 }
 
+static int polygons_of(const MeshDesc *m, const char *name, const MeshDescPolygon **out, int cap)
+{
+    int n = 0;
+    for (uint32_t i = 0; i < m->polygon_count; i++)
+        if (strncmp(m->textures[m->polygons[i].texture].name, name, 4) == 0) {
+            if (n < cap) out[n] = &m->polygons[i];
+            n++;
+        }
+    return n;
+}
+
+/* the lowest and highest of a polygon's corners on axis `k` */
+static void extent(const MeshDesc *m, const MeshDescPolygon *p, int k, int32_t *lo, int32_t *hi)
+{
+    *lo = INT32_MAX, *hi = INT32_MIN;
+    for (int c = 0; c < (p->flags & 7); c++) {
+        const MeshVertex v = m->vertices[p->vertex[c]];
+        const int32_t x = k == 0 ? v.x : k == 1 ? v.y : v.z;
+        *lo = x < *lo ? x : *lo, *hi = x > *hi ? x : *hi;
+    }
+}
+
+/* the lowest and highest on axis `k` of the front wheels' polygons (they draw with the first reference, frntires) */
+static void front_wheels(const MeshDesc *m, int k, int32_t *lo, int32_t *hi)
+{
+    *lo = INT32_MAX, *hi = INT32_MIN;
+    for (uint32_t i = 0; i < m->polygon_count; i++) {
+        if (m->polygons[i].texture != 0) continue;
+        int32_t a, b;
+        extent(m, &m->polygons[i], k, &a, &b);
+        *lo = a < *lo ? a : *lo, *hi = b > *hi ? b : *hi;
+    }
+}
+
+/* one wheel picture (CarImportIn.wheel_png): the car's own four tyre frames, the dark inner disc by each wheel and the dark
+ * wall across each axle, as the CD's cars have them */
+static void test_wheel_picture(const uint8_t *donor, size_t donor_len, const FileSet *pngs)
+{
+    char *text = car_obj(0, 0, 0);
+    ObjModel obj;
+    ExchangeError err = { { 0 } };
+    CHECK(obj_read((const uint8_t *)text, strlen(text), (const uint8_t *)CAR_MTL, strlen(CAR_MTL), &obj, &err));
+    FileSet wheels;
+    fileset_init(&wheels);
+    add_png(&wheels, "wheel.png", 64, 64, 30, 200, 40, 255);
+    const SetFile *picture = fileset_find(&wheels, "wheel.png");
+    CarImportIn in = input(donor, donor_len, &obj, pngs);
+    uint8_t ramp[CAR_IMPORT_RAMP * 3];
+    memset(ramp, 40, sizeof ramp);
+    in.own_ramp = ramp;
+    in.wheel_png = picture->data, in.wheel_png_len = picture->size;
+    Donor d;
+    CHECK(donor_of(donor, donor_len, &d));
+    MeshDesc m;
+    CarImportBank bank;
+    CHECK(car_import_mesh(&in, 0, &d.mesh, d.bank, d.bank_n, &m, &bank, &err));
+    if (err.message[0] == '\0') {
+        static const char *const FRAMES[4] = { "tyr1", "tyr2", "tyr3", "tyr4" };
+        const ShpiDescEntry *pal = entry_named(bank.entry, bank.count, "!PAL");
+        for (int k = 0; k < 4; k++) {
+            const ShpiDescEntry *f = entry_named(bank.entry, bank.count, FRAMES[k]), *was = entry_named(d.bank, d.bank_n, FRAMES[0]);
+            CHECK(f != NULL && f->width == was->width && f->height == was->width);
+            if (f == NULL) continue;
+            CHECK(f->data[0] == 0xFF);                                    /* a clear corner */
+            CHECK(off(pal, f, (size_t)f->width * (f->height / 2) + f->width / 2, 30 / 4, 200 / 4, 40 / 4) < 6);   /* the picture's green */
+        }
+        const MeshDescPolygon *disc[4], *wall[2];
+        CHECK_EQ_INT(polygons_of(&m, "circ", disc, 4), 4);
+        CHECK_EQ_INT(polygons_of(&m, "shad", wall, 2), 2);
+        if (polygons_of(&m, "circ", disc, 4) == 4 && polygons_of(&m, "shad", wall, 2) == 2) {
+            int32_t lo, hi, x0, x1, y0, y1, z0, z1;
+            front_wheels(&m, 0, &x0, &x1);
+            front_wheels(&m, 1, &y0, &y1);
+            extent(&m, disc[0], 0, &lo, &hi);
+            CHECK(lo == hi && lo != 0);                                        /* flat, along the wheel */
+            CHECK(abs(lo) < x1);                                               /* ... and inboard of it */
+            extent(&m, wall[0], 2, &z0, &z1);
+            CHECK(z0 == z1);                                                   /* the wall faces back and front */
+            extent(&m, wall[0], 0, &lo, &hi);
+            CHECK(lo < 0 && hi > 0);                                           /* across the car */
+            extent(&m, wall[0], 1, &lo, &hi);
+            CHECK(abs(lo - y0) <= 1 && abs(hi - (y0 + y1) / 2) <= 2);          /* the wheel's lower half */
+        }
+        mesh_desc_free(&m);
+        car_import_bank_free(&bank);
+    }
+    in.wheel_percent = 120;
+    MeshDesc big;
+    CarImportIn plain = in;
+    plain.wheel_percent = 0;
+    int32_t was_lo = 0, was_hi = 0;
+    if (car_import_mesh(&plain, 0, &d.mesh, d.bank, d.bank_n, &big, &bank, &err)) {
+        front_wheels(&big, 1, &was_lo, &was_hi);
+        mesh_desc_free(&big);
+        car_import_bank_free(&bank);
+    }
+    CHECK(car_import_mesh(&in, 0, &d.mesh, d.bank, d.bank_n, &big, &bank, &err));
+    if (err.message[0] == '\0') {
+        int32_t lo = 0, hi = 0;
+        front_wheels(&big, 1, &lo, &hi);
+        CHECK(lo == was_lo && abs((hi - lo) * 5 - (was_hi - was_lo) * 6) <= 6);   /* a fifth bigger, still on the ground */
+        mesh_desc_free(&big);
+        car_import_bank_free(&bank);
+    }
+    if (err.message[0]) fprintf(stderr, "car_import: %s\n", err.message);
+    uint8_t *cfm = NULL;
+    size_t len = 0;
+    int32_t half[3];
+    in.wheel_percent = 0;
+    CHECK(car_import(&in, &cfm, &len, half, &err));
+    free(cfm);
+    mesh_desc_free(&d.mesh);
+    fileset_free(&wheels);
+    obj_free(&obj);
+    free(text);
+}
+
 /* a donor passed as data with a 6-bit palette that holds bytes above 63 is read, not indexed past the colour cube */
 static void test_own_palette_wild_donor(const uint8_t *donor, size_t donor_len, const FileSet *pngs)
 {
@@ -935,6 +1052,7 @@ int main(void)
         if (other != NULL) test_own_palette(other, other_len, &pngs);
         free(other);
     }
+    test_wheel_picture(donor, n, &pngs);
     refused_obj(donor, n, &pngs, 1, 0, "wheel_fl");
     refused_obj(donor, n, &pngs, 0, 1, "wheel_fr");
     test_twins(donor, n, &pngs);
