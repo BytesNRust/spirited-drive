@@ -1,19 +1,20 @@
-/* #417: Restomod '26's clear map (hud_map.h's `clear`): no box and no frame, the surface left to the 3D (LAYER_KEY), a 1-pixel dark shadow under the road line and the car dots;
+/* #417: Restomod '26's clear map (hud_map.h's `clear`): no box and no frame, the surface left to the 3D (LAYER_KEY), a 1-pixel dark shadow under the road line, the car dots with no outline, the rim arrows radial;
  * the box map as before. */
 #include "game/race/hud_map.h"
 #include "game/viewer/layer_compose.h"
 #include "test.h"
 
+#include <math.h>
 #include <string.h>
 
-enum { W = 0x74, H = 0x8e, ROAD = 3, SHADOW = 1, FRAME = 7, CAR = 5, BOX = 9, AHEAD = 11, BEHIND = 12 };
+enum { W = 0x74, H = 0x8e, ROAD = 3, SHADOW = 1, FRAME = 7, CAR = 5, BOX = 9, AHEAD = 11, BEHIND = 12, OUTLINE = 13 };
 
 static uint8_t pixels[W * H];
 static QuadTarget target = { pixels, W, 0, 0, W, H };
 static QuadTarget *select_map(void *ctx, HudSurface s) { (void)s; return ctx; }
 
-/* a bank of the 'mpbd' backdrop (4x4 of BOX), and the arrows' 'aro1' and 'aru1' (1x1, nothing drawn): the box map needs the first, a car off the map the others */
-static uint8_t bank[0x80];
+/* a bank of the 'mpbd' backdrop (4x4 of BOX), the arrows' 'aro1' and 'aru1' (1x1, nothing drawn) and the dot's outline 'pos1' (3x3 of OUTLINE) */
+static uint8_t bank[0x100];
 static void make_shape(int entry, const char *name, int offset, int side, int colour)
 {
     memcpy(bank + 0x10 + 8 * entry, name, 4);
@@ -25,10 +26,11 @@ static void make_shape(int entry, const char *name, int offset, int side, int co
 static void make_bank(void)
 {
     memset(bank, 0, sizeof bank);
-    bank[8] = 3;
+    bank[8] = 4;
     make_shape(0, "mpbd", 0x30, 4, BOX);
     make_shape(1, "aro1", 0x50, 1, LAYER_KEY);
     make_shape(2, "aru1", 0x68, 1, LAYER_KEY);
+    make_shape(3, "pos1", 0x80, 3, OUTLINE);
 }
 
 static const uint8_t places[HUD_MAP_CARS];
@@ -65,10 +67,10 @@ static void test_clear(void)
     CHECK_EQ_INT(count(BOX), 0);
     CHECK_EQ_INT(count(0x42), 0);                    /* nothing of the last frame */
     CHECK(count(CAR) > 0);
-    CHECK(count(SHADOW) > 0);
-    /* the car's block is 7x5 at (x - 3, y - 3) of the mark (2 + 0x38, 2 + 0x46): its shadow shows one pixel right of it */
+    CHECK_EQ_INT(count(OUTLINE), 0);                 /* the dot is its colour alone: no outline, no shadow */
+    /* the car's block is 7x5 at (x - 3, y - 3) of the mark (2 + 0x38, 2 + 0x46) */
     CHECK_EQ_INT(pixels[71 * W + 58 + 3], CAR);
-    CHECK_EQ_INT(pixels[71 * W + 58 + 4], SHADOW);
+    CHECK_EQ_INT(pixels[71 * W + 58 + 4], LAYER_KEY);
 }
 
 /* a straight road up the map, 4 nodes a map pixel: the car at node 1000, a car 57 pixels ahead of it (inside the box, outside the circle) and one 200 behind (off the map) */
@@ -80,6 +82,54 @@ static int in_box(int colour, int top, int bottom)
     for (int y = top; y < bottom; y++)
         for (int x = 0; x < W; x++) n += pixels[y * W + x] == colour;
     return n;
+}
+
+/* a rim arrow of `colour` points out along the circle's radius: its farthest pixel at the rim and in line with the middle of its pixels */
+static void check_radial(int colour)
+{
+    double sx = 0, sy = 0, far = 0, fx = 0, fy = 0;
+    int n = 0;
+    for (int y = 0; y < H; y++)
+        for (int x = 0; x < W; x++) {
+            if (pixels[y * W + x] != colour) continue;
+            const double dx = x - HUD_MAP_DISC_X, dy = y - HUD_MAP_DISC_Y, d = dx * dx + dy * dy;
+            sx += dx, sy += dy, n++;
+            if (d > far) far = d, fx = dx, fy = dy;
+        }
+    CHECK(n > 10);
+    CHECK(far >= (HUD_MAP_DISC_R - 3) * (HUD_MAP_DISC_R - 3) && far <= HUD_MAP_DISC_R * HUD_MAP_DISC_R);
+    const double cross = fx * sy - fy * sx, along2 = sx * sx + sy * sy;
+    CHECK(cross * cross <= 1.5 * 1.5 * along2);
+    /* the shape, along and across the radius through its middle: a narrow tip outermost, a wide base inward */
+    const double len = sqrt(along2), nx = sx / len, ny = sy / len;
+    double outer = 0, inner = 1e9;
+    for (int y = 0; y < H; y++)
+        for (int x = 0; x < W; x++) {
+            if (pixels[y * W + x] != colour) continue;
+            const double a = (x - HUD_MAP_DISC_X) * nx + (y - HUD_MAP_DISC_Y) * ny;
+            if (a > outer) outer = a;
+            if (a < inner) inner = a;
+        }
+    double tip_lo = 0, tip_hi = 0, base_lo = 0, base_hi = 0;
+    for (int y = 0; y < H; y++)
+        for (int x = 0; x < W; x++) {
+            if (pixels[y * W + x] != colour) continue;
+            const double a = (x - HUD_MAP_DISC_X) * nx + (y - HUD_MAP_DISC_Y) * ny, c = (y - HUD_MAP_DISC_Y) * nx - (x - HUD_MAP_DISC_X) * ny;
+            if (a > outer - 1.0 && c < tip_lo) tip_lo = c;
+            if (a > outer - 1.0 && c > tip_hi) tip_hi = c;
+            if (a < inner + 1.5 && c < base_lo) base_lo = c;
+            if (a < inner + 1.5 && c > base_hi) base_hi = c;
+        }
+    CHECK(tip_hi - tip_lo <= 3.0);
+    CHECK(base_hi - base_lo >= 4.0);
+    CHECK(outer - inner >= 6.5);   /* longer than wide: its direction reads at a glance */
+    int behind = 0;   /* a chevron: open behind its tip */
+    for (int y = 0; y < H; y++)
+        for (int x = 0; x < W; x++) {
+            const double a = (x - HUD_MAP_DISC_X) * nx + (y - HUD_MAP_DISC_Y) * ny, c = (y - HUD_MAP_DISC_Y) * nx - (x - HUD_MAP_DISC_X) * ny;
+            behind += pixels[y * W + x] == colour && a < outer - 6.0 && c > -1.0 && c < 1.0;
+        }
+    CHECK(behind == 0);
 }
 
 static void test_circle(void)
@@ -107,6 +157,9 @@ static void test_circle(void)
     CHECK(in_box(AHEAD, 17, 32) > 0);
     CHECK_EQ_INT(in_box(BEHIND, 132, H), 0);      /* the car behind: not at the box's bottom, on the rim */
     CHECK(in_box(BEHIND, 117, 131) > 0);
+    check_radial(AHEAD);
+    check_radial(BEHIND);
+    CHECK(count(SHADOW) > 0);                     /* the road keeps its dark line beside it */
 }
 
 static void test_box_as_before(void)
@@ -116,6 +169,7 @@ static void test_box_as_before(void)
     CHECK_EQ_INT(pixels[2 * W + 2], BOX);
     CHECK_EQ_INT(count(SHADOW), 0);
     CHECK_EQ_INT(count(LAYER_KEY), 0);
+    CHECK(count(OUTLINE) > 0);                       /* the box map's dots as before */
 }
 
 int main(void)
