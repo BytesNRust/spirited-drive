@@ -99,6 +99,20 @@ run page_setup
 [ "$(last page)" = "Setup" ] || fail "Setup is gone once installed: $(last page)"
 has "setup: 1=done 2=done 3=done 4=done"
 
+# once installed: where the copy of the CD is, how big, its button opens it (a scripted run says which), and the Manager's version
+printf '0123456789' > "$work/player/gamedata/SIMDATA"
+mkdir "$work/player/gamedata/FRONTEND"
+dd if=/dev/zero of="$work/player/gamedata/FRONTEND/ART" bs=1024 count=2048 2>/dev/null
+run page_setup setup_open_data
+has "game data: $work/player/gamedata (2.0 MB)"
+has "open folder: $work/player/gamedata"
+grep -q '^versions: Manager [0-9]' "$work/out" || fail "no version line"
+# not on a first install
+grep -q '^setup: 1=done' "$work/out" || fail "no steps"
+rm -r "${work:?}/player/gamedata"
+run
+! grep -q '^game data:' "$work/out" || fail "a data folder with no copy of the CD"
+
 # game data given with --data (not a copy of ours): no Setup first, and the game is given the same folder
 rm -rf "${work:?}/player"
 mkdir "$work/player" "$work/given"
@@ -106,6 +120,8 @@ stub nothing 0
 rm -f "$work/args"
 "$manager" --user "$work/player" --data "$work/given" --game "$game" --frames 3 --click play > "$work/out" 2>&1 || fail "the Manager did not run (--data)"
 [ "$(last page)" = "Play" ] || fail "--data opened on $(last page)"
+"$manager" --user "$work/player" --data "$work/given" --game "$game" --frames 3 --click page_setup > "$work/out.given" 2>&1 || fail "the Manager did not run (--data, Setup)"
+grep -qxF "game data: $work/given (not copied by us)" "$work/out.given" || { cp "$work/out.given" "$work/out"; fail "the folder given with --data is not said to be the player's"; }
 [ "$(tr '\n' ' ' < "$work/args")" = "--user $work/player --data $work/given --mode restomod --edition original " ] || fail "the game got: $(tr '\n' ' ' < "$work/args")"
 
 echo "ok"
