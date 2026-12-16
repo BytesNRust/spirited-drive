@@ -4,6 +4,7 @@
 #include "app.h"
 #include "car_photos.h"
 #include "formats/mod_ini.h"
+#include "library.h"
 
 #include <errno.h>
 #include <stdio.h>
@@ -66,6 +67,7 @@ int app_add_photo(App *a, const char *source)
     memcpy(names[n++], name, NAME);
     set_list(a, names, n);
     say(a, "added %s to the showcase photos: Save to keep it", name);
+    library_changed();
     return 1;
 }
 

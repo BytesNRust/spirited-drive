@@ -14,6 +14,7 @@
 #include "track_masks.h"
 #include "track_kit_project.h"
 #include "wizard.h"
+#include "library.h"
 
 #include <math.h>
 #include <stdio.h>
@@ -107,7 +108,7 @@ int app_kit_card_set(App *a, const char *key, const char *value, char *why, size
         report_free(&r);
     }
     if (ok && !fsio_write_atomic(path, (const uint8_t *)text, len, &err)) ok = 0, snprintf(why, why_cap, "mod.ini: %s", err.message);
-    if (ok) a->kit_info = info;
+    if (ok) a->kit_info = info, library_changed();
     return ok;
 }
 
@@ -178,6 +179,7 @@ static void plan_reread(App *a)
 {
     char why[APP_MSG] = "";
     a->kit_scenery_stage = 0;
+    library_changed();   // every road or object write ends here
     if (a->kit_plan != NULL && a->kit_plan->nodes > 0) kit_plan_load(a->dir, a->kit_plan->stage, a->kit_plan, why, sizeof why);
 }
 
@@ -447,6 +449,7 @@ int app_kit_sky_set(App *a, KitSkyField field, int value)
     }
     memcpy(a->ksky.edit, a->ksky.sky.value, sizeof a->ksky.edit);
     snprintf(a->status, sizeof a->status, "sky of stage %d saved", a->ksky.stage);
+    library_changed();
     return 1;
 }
 
@@ -461,6 +464,7 @@ int app_kit_sky_back(App *a)
     }
     app_kit_sky_reread(a);
     snprintf(a->status, sizeof a->status, "sky of stage %d put back", a->ksky.stage);
+    library_changed();
     return 1;
 }
 
@@ -550,6 +554,7 @@ int app_kit_art_revert(App *a)
         snprintf(a->status, sizeof a->status, "revert: %s", why);
         return 0;
     }
+    library_changed();
     if (added) {   /* it is gone from the list: read the bank again */
         a->kart.scanned = 0;
         app_kit_art_show(a, a->kart.stage, a->kart.part);
@@ -579,6 +584,7 @@ int app_kit_art_set(App *a, int png, int w, int h)
         snprintf(a->status, sizeof a->status, "picture: %s", why);
         return 0;
     }
+    library_changed();
     app_kit_art_reread(a);
     if (banks > 1) snprintf(a->status, sizeof a->status, "%s is %d x %d in %d banks", name, a->kart.w, a->kart.h, banks);
     else snprintf(a->status, sizeof a->status, "%s is %d x %d", name, a->kart.w, a->kart.h);

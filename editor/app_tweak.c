@@ -175,6 +175,7 @@ int app_tweak_refresh(App *a)
     if (!tweak_status(dir, base, &a->tweak_st, a->tweak_why, sizeof a->tweak_why)) return 0;
     a->tweak_st_ok = 1;
     a->tweak_seen = a->tmask_serial;
+    library_changed();   // the tweak was made again
     return 1;
 }
 

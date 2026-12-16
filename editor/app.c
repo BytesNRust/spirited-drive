@@ -592,6 +592,7 @@ int app_car_build_poll(App *a)
 {
     if (!car_build_job_busy(&a->car_build)) return 0;
     if (car_build_job_poll(&a->car_build)) return 1;
+    library_changed();   // the job wrote into the project (a build, an import, a texture)
     if (a->car_build.checked) library_check_save(a->car.root, (int)a->car_build.list.count, (long)time(NULL));   // a Build runs the check too
     if (a->car_build.check) {   // the kit's check ended: the findings are the panel's, the status is the totals
         const size_t errors = car_check_count(&a->car_build.list, CAR_CHECK_ERROR), warnings = car_check_count(&a->car_build.list, CAR_CHECK_WARNING);
@@ -782,6 +783,7 @@ int app_save(App *a)
 {
     const int ok = app_save_inner(a);
     if (ok) record_track_check(a);
+    if (ok) library_changed();
     if (ok) a->tweak_stale = 1;   /* the Tweak panel makes the tweak again from what was just saved, once (app.c is linked by unit tests that have no tweak code) */
     return ok;
 }
@@ -955,6 +957,7 @@ int app_model_import_undo(App *a)
     const int built = build_car(a, 0);
     app_car_reread(a);
     if (built) set_status(a, a->model_import_texture ? "the texture change is taken back; building the car from the kit..." : "the imported model is taken back; building the car from the kit...");
+    library_changed();
     return 1;
 }
 

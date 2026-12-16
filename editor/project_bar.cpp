@@ -5,11 +5,16 @@
 #include "step_nav.h"
 #include "ui_probe.h"
 
+extern "C" {
+#include "library.h"
+}
+
 #include "imgui.h"
 #include "imgui_internal.h"   // BeginViewportSideBar
 
 #include <stdio.h>
 #include <string.h>
+#include <string>
 
 namespace {
 
@@ -79,6 +84,44 @@ bool car_checkable(const App *a) { return app_tweak_active(a) || (a->kind == APP
 // Drive is for a track and a kit car of the workspace (the Drive dialog says the rest)
 bool can_drive(const App *a) { return a->kind == APP_KIND_TRACK || a->kind == APP_KIND_KIT || a->kind == APP_KIND_IMPORT || (a->kind == APP_KIND_CAR && app_car_is_kit(a)); }
 
+// the Library's row of the open project, read again only when the project or the count of changes moves (no disk read per frame)
+const LibraryRow *open_row(const App *a)
+{
+    static LibraryRow row;
+    static char of[APP_PATH];
+    static unsigned seen;
+    static bool found;
+    const char *dir = a->dir[0] != '\0' ? a->dir : a->original_dir;
+    if (strcmp(of, dir) != 0 || seen != library_changes()) {
+        snprintf(of, sizeof of, "%s", dir);
+        seen = library_changes();
+        found = library_row(dir, &row) != 0;
+    }
+    return found ? &row : nullptr;
+}
+
+// "name · origin · state", the name cut with "..." so that what follows the label (`rest` wide) stays in the window
+void project_label(const App *a, float rest)
+{
+    const LibraryRow *r = open_row(a);
+    if (r == nullptr) return;
+    char tail[64];
+    snprintf(tail, sizeof tail, " \xc2\xb7 %s \xc2\xb7 %s", library_origin_name(r->origin), library_state_name(r->state));
+    const float room = ImGui::GetWindowWidth() - ImGui::GetCursorPosX() - rest - ImGui::CalcTextSize(tail).x - 2.0f * ImGui::GetStyle().ItemSpacing.x;
+    std::string name = r->name;
+    if (ImGui::CalcTextSize(name.c_str()).x > room) {
+        while (name.size() > 3 && ImGui::CalcTextSize((name + "...").c_str()).x > room) {
+            do name.pop_back();
+            while (!name.empty() && (name.back() & 0xc0) == 0x80);   // never in the middle of a character
+        }
+        name += "...";
+    }
+    ImGui::Text("%s%s", name.c_str(), tail);
+    ui_probe("project_label");
+    project_bar_label_keep((name + tail).c_str());
+    if (ImGui::IsItemHovered()) ImGui::SetTooltip("%s%s", r->name, tail);
+}
+
 }   // namespace
 
 void project_bar_draw(App *a)
@@ -87,6 +130,18 @@ void project_bar_draw(App *a)
     const ImGuiWindowFlags flags = ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoSavedSettings | ImGuiWindowFlags_MenuBar | ImGuiWindowFlags_NoDocking;
     if (ImGui::BeginViewportSideBar("##project_bar", ImGui::GetMainViewport(), ImGuiDir_Up, ImGui::GetFrameHeight(), flags)) {
         if (ImGui::BeginMenuBar()) {
+            static float rest = 0.0f;   // how wide what follows the label was in the last frame
+            const bool narrow = ImGui::GetWindowWidth() < 1100.0f;   // near the least width the buttons close up, so that the label, Deliver and every step fit
+            if (narrow) {
+                const ImGuiStyle &style = ImGui::GetStyle();
+                ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing, ImVec2(style.ItemSpacing.x * 0.5f, style.ItemSpacing.y));
+                ImGui::PushStyleVar(ImGuiStyleVar_FramePadding, ImVec2(style.FramePadding.x * 0.5f, style.FramePadding.y));
+            }
+            if (ImGui::SmallButton("< Library")) app_ask(a, APP_ACT_MAIN, "");
+            ui_probe("to_library");
+            project_label(a, rest);
+            const float rest_from = ImGui::GetCursorPosX();
+            ImGui::TextDisabled("|");
             const bool light = a->kind == APP_KIND_LIGHT;   // the Track light window takes back brush strokes only, and has no redo
             const char *undo_why = light ? "Nothing to undo: only the strokes of the brush on the light band are undone" : "Nothing to undo";
             const char *redo_why = light ? "The brush has no redo" : "Nothing to redo";
@@ -164,6 +219,8 @@ void project_bar_draw(App *a)
                 }
             }
             step_nav_items(a);
+            rest = ImGui::GetCursorPosX() - rest_from;
+            if (narrow) ImGui::PopStyleVar(2);
             ImGui::EndMenuBar();
         }
     }

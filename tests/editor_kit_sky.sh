@@ -43,6 +43,10 @@ cp "$kit/stage1/info.txt" "$work/before.txt"
 run "$open,ui-click:kit_sky_horizon,key:Cmd+A,ui-text:7,key:Tab,patience:5,ui-click:kit_sky_back,patience:5" || fail "Put it back: $(tail -5 "$work/log")"
 cmp -s "$kit/stage1/info.txt" "$work/before.txt" || fail "Put it back did not restore the file"
 
+# the project bar's state follows what the panel writes, not only Save: a file newer than the last zip is a Draft again
+run "zip-ask,zip-wait,zip-write,patience:10,$open,print-label,stall:1100,ui-click:kit_sky_horizon,key:Cmd+A,ui-text:9,key:Tab,patience:5,print-label" || fail "the label over a sky change: $(tail -5 "$work/log")"
+[ "$(sed -n 's/^label: //p' "$work/log" | tr '\n' '/')" = "My Road · Clone · Packed/My Road · Clone · Draft/" ] || fail "the label over a sky change: $(grep '^label' "$work/log")"
+
 # every panel of a whole track is in the Window menu, the last one too
 run print-panels || fail "the panels: $(tail -5 "$work/log")"
 grep -q "^panel [0-9]*: Log:" "$work/log" || fail "the Log panel is not listed: $(grep '^panel\|^unlisted' "$work/log")"

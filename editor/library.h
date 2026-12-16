@@ -28,6 +28,13 @@ typedef struct {
  * out, and so are Studio's passing folders (*.piece, *.project, *.making, *.exporting). A Retouch's working copy is part of the tweak's row (`edits`) while that tweak is there. Returns how many. */
 int library_scan(const char *workspace, LibraryRow *rows, int cap);
 
+/* The row the Library shows for the project in `dir` (a working copy's is its tweak's row); 0 when `dir` is no project. Reads the project's files: not for every frame. */
+int library_row(const char *dir, LibraryRow *r);
+
+/* Counts what can change a row's state (a Check, a zip made to share, a Save, a drive): whoever keeps a row reads it again when the count moves. */
+unsigned library_changes(void);
+void library_changed(void);
+
 /* Puts the rows of the recently opened projects first, in the order of `recent` (their folders, the last opened first); the others keep theirs. */
 void library_sort_recent(LibraryRow *rows, int n, const char *const *recent, int count);
 

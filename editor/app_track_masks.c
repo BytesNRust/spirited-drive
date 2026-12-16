@@ -9,6 +9,7 @@
 #include "formats/psd_mask.h"
 #include "track_mask_make_psd.h"
 #include "track_tex.h"
+#include "library.h"
 
 /* The art source of what is open (dep103's TrackArtSource): the folder whose mask PSDs and PNGs the panel works on (track_masks_folders), the track's stem, and where its textures are read
  * from. An original track (the Track light window) reads the CD's; an own track (the track editor) reads the project's own art FAM, art= of its project.ini; a whole track (a kit) reads the
@@ -150,6 +151,7 @@ int app_track_masks_load(App *a)
         app_track_masks_refresh(a);
         if (!ok) snprintf(a->tmask_note, sizeof a->tmask_note, "%s", why);
         else snprintf(a->status, sizeof a->status, "masks: %d PNG%s made from the PSDs", written, written == 1 ? "" : "s");
+        library_changed();
     }
     if (a->tmasks.edited > 0) snprintf(a->status, sizeof a->status, "masks: %d PNG%s edited by hand, kept as they are (Update this mask from its PSD makes it again)", a->tmasks.edited, a->tmasks.edited == 1 ? "" : "s");
     return 1;
@@ -216,6 +218,7 @@ int app_track_mask_regenerate(App *a)
     for (int i = 0; i < a->tmasks.count; ++i)
         if (strcmp(a->tmasks.row[i].name, name) == 0) app_track_mask_select(a, i);
     snprintf(a->status, sizeof a->status, "masks: %s made again from its PSD", name);
+    library_changed();
     return 1;
 }
 
@@ -243,6 +246,7 @@ int app_track_mask_create_psd(App *a)
     const char *root = root_of(a);
     track_masks_folders(root, psd, png, sizeof psd);
     snprintf(a->status, sizeof a->status, "masks: %s.psd made in %s: paint its mask layer", name, psd + strlen(root) + 1);
+    library_changed();
     return 1;
 }
 
@@ -288,6 +292,7 @@ int app_track_masks_update(App *a, int replace_edited)
         replaced += ok ? 1 : 0;
     }
     app_track_masks_refresh(a);
+    library_changed();   // PNGs may be written, also when a later one failed
     if (!ok) return snprintf(a->tmask_note, sizeof a->tmask_note, "%s", why), 0;
     if (written + replaced > 0) photos_again(a);
     snprintf(a->status, sizeof a->status, "masks: %d PNG%s made from the PSDs%s", written + replaced, written + replaced == 1 ? "" : "s", a->tmasks.edited > 0 ? " (the ones edited by hand are kept)" : "");

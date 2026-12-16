@@ -1,4 +1,5 @@
 #include "app_sheet.h"
+#include "library.h"
 
 #include <errno.h>
 #include <stdio.h>
@@ -134,6 +135,7 @@ int app_sheet_save(App *a)
     snprintf(a->sheet_saved, sizeof a->sheet_saved, "%s", path);
     snprintf(a->reveal, sizeof a->reveal, "%s", path);   // the file, shown selected in its folder
     snprintf(a->status, sizeof a->status, "sheet saved: %s", path);
+    library_changed();
     return 1;
 }
 

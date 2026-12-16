@@ -7,6 +7,7 @@
 #include "build.h"
 #include "kit_plan.h"
 #include "kit_reshape.h"
+#include "library.h"
 #include "light_drive.h"
 
 #include <dirent.h>
@@ -215,6 +216,7 @@ void app_drive_finished(App *a)
     const int took = (!a->drive.track_own || j->piece_track > 0) && (!a->drive.car_own || j->car_piece_n > 0);
     if (j->ok && took) drive_tested_set(a->drive_state_dir, a->drive_hash);
     else drive_tested_clear(a->drive_state_dir);
+    library_changed();
     a->drive_state_dir[0] = '\0';
     app_drive_refresh(a);
 }

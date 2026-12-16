@@ -6,6 +6,7 @@
 #include "original_track.h"
 #include "original_track_trace.h"
 #include "studio/fsio.h"
+#include "library.h"
 
 #include <errno.h>
 #include <stdio.h>
@@ -275,6 +276,7 @@ int app_light_save(App *a)
     char path[LIGHT_TRACK_SESSION_PATH];
     light_track_session_path(&a->light.session, path, sizeof path);
     snprintf(a->status, sizeof a->status, "saved %s", path);
+    library_changed();
     return 1;
 }
 

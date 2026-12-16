@@ -135,6 +135,23 @@ int main(void)
     library_sort_recent(rows, n, recent, 3);
     CHECK(strcmp(rows[0].id, "ring") == 0 && strcmp(rows[1].id, "hills") == 0 && strcmp(rows[2].id, "coastal") == 0 && strcmp(rows[3].id, "dia-tweak") == 0 && strcmp(rows[4].id, "lap-tweak") == 0,
           "recent first: %s %s %s %s %s", rows[0].id, rows[1].id, rows[2].id, rows[3].id, rows[4].id);
+    /* one project's row, as the Library shows it: the project bar's label */
+    LibraryRow one;
+    char at[600];
+    snprintf(at, sizeof at, "%s/tracks/whole", g_root);
+    CHECK(library_row(at, &one) && one.origin == LIBRARY_ORIGIN_CLONE && strcmp(one.name, "Whole coast") == 0, "one row: a track kit");
+    make("cars/f512tr"), make("cars/f512tr/studio"), write_file("cars/f512tr/mod.ini", "name=Copy\n"), write_file("cars/f512tr/studio/origin.ini", "origin=retouch\nbase=F512TR\n");
+    make("tweaks/f512tr-tweak"), write_file("tweaks/f512tr-tweak/mod.ini", "name=Retouched\n");
+    snprintf(at, sizeof at, "%s/cars/f512tr", g_root);
+    CHECK(library_row(at, &one) && one.origin == LIBRARY_ORIGIN_RETOUCH && strcmp(one.name, "Retouched") == 0, "a working copy open: its tweak's row (%s)", one.name);
+    snprintf(at, sizeof at, "%s/cars/empty", g_root);
+    CHECK(!library_row(at, &one), "no project, no row");
+
+    /* what changes a row's state is counted, so the bar reads it again only then */
+    const unsigned before = library_changes();
+    snprintf(at, sizeof at, "%s/tracks/hills", g_root);
+    CHECK(library_check_save(at, 0, 5000) && library_changes() != before, "a Check is a change");
+
     char cmd[300];
     snprintf(cmd, sizeof cmd, "rm -rf %s", g_root);
     if (system(cmd) != 0) fprintf(stderr, "cleanup failed\n");
