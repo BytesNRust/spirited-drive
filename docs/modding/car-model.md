@@ -202,6 +202,7 @@ What an importer has to turn a model into, measured by `tests/test_car_import_la
 `tnfs-studio nfs3 import DISC COD PIECE` makes a car mod of one of them (`COD` as `list` names it):
 
 - its mesh at the right scale (from the wheelbase of its `carp.txt`), its four wheels, its picture and its paint's shades, in the first colour the disc gives it;
+- its colours: when the disc gives it more than one, they are the card's Color choices (`paints=`, named by hue: Red, Blue, Blue 2…), painted on the texels `car_masks/<STEM>/body_mask.png` and `body_lo_mask.png` mark (the ones the disc's picture calls paint);
 - double-sided surfaces such as rear wings are drawn after the body;
 - its physics from `carp.txt`: mass, torque curve, redline, gear ratios and shift points, drive and brake shares, ABS, wheelbase and top speed;
 - its grip, steering, brakes' strength, sound and dashboard are the donor's (`--donor`, default the Viper), and so is the way a computer driver takes it.
