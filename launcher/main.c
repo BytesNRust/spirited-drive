@@ -266,7 +266,7 @@ static void catalogue_print(const Manager *m)
 static void setup_read(Manager *m, const char *given)
 {
     setup_state(m->player_folder, m->data_given, m->mode_chosen, &m->setup);
-    if (m->page == PAGE_SETUP && m->setup.installed) setup_data(given, &m->data);
+    if (m->page == PAGE_SETUP && m->setup.installed) setup_data(m->game, m->player_folder, given, &m->data);
 }
 
 static void setup_print(const Manager *m)
@@ -275,20 +275,23 @@ static void setup_print(const Manager *m)
     for (int i = 0; i < SETUP_STEPS; i++) printf(" %d=%s", i + 1, m->setup.done[i] ? "done" : i > 0 && !m->setup.done[i - 1] ? "waits" : "todo");
     printf("\n");
     if (m->setup.installed) {
-        if (m->data_given) printf("game data: %s (not copied by us)\n", m->data.folder);
-        else printf("game data: %s (%s)\n", m->data.folder, m->data.size);
+        printf("game installed in: %s\n", m->data.folder[SETUP_FOLDER_GAME]);
+        if (m->data_given) printf("game data: %s (not copied by us)\n", m->data.folder[SETUP_FOLDER_DATA]);
+        else printf("game data: %s (%s)\n", m->data.folder[SETUP_FOLDER_DATA], m->data.size[SETUP_FOLDER_DATA]);
+        printf("your data: %s (%s)\n", m->data.folder[SETUP_FOLDER_USER], m->data.size[SETUP_FOLDER_USER]);
     }
     printf("versions: Manager %s\n", TNFS_VERSION);
 }
 
-/* opens the game's data folder for the player; a scripted run only says which */
+/* opens one of Setup's folders for the player; a scripted run only says which */
 static void data_folder_step(Manager *m, int scripted)
 {
-    if (!m->data_folder_asked) return;
-    m->data_folder_asked = 0;
+    if (m->folder_wanted == 0) return;
+    const char *const folder = m->data.folder[m->folder_wanted - 1];
+    m->folder_wanted = 0;
     char url[3700];
-    if (scripted) printf("open folder: %s\n", m->data.folder);
-    else if (file_url_from_path(m->data.folder, url, sizeof url) == 0 || !SDL_OpenURL(url))
+    if (scripted) printf("open folder: %s\n", folder);
+    else if (file_url_from_path(folder, url, sizeof url) == 0 || !SDL_OpenURL(url))
         snprintf(m->message, sizeof m->message, "The folder could not be opened: %s", SDL_GetError());
 }
 
