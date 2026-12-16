@@ -71,10 +71,16 @@ void play_bar(Manager *m)
     const float top = ImGui::GetCursorPosY(), left = ImGui::GetCursorPosX();
     const float play_x = ImGui::GetWindowContentRegionMax().x - play_w - margin;
     ImGui::SetCursorPos(ImVec2(play_x, top));
-    ImGui::BeginDisabled(no_game || m->running || m->installing);
+    const bool can_play = !(no_game || m->running || m->installing);
+    ImGui::BeginDisabled(!can_play);
     if (ImGui::Button(m->running ? "Running" : "Play", ImVec2(play_w, play_h))) m->play_asked = 1;
     ui_probe("play");
     ImGui::EndDisabled();
+    // a pad needs no first move to reach Play: it has the focus when the Manager starts and whenever the Play page is opened; Start plays from anywhere
+    static int settled = 0;
+    if (m->page != PAGE_PLAY) settled = 0;
+    else if (++settled == 1 && can_play) ImGui::SetKeyboardFocusHere(-1);
+    if (can_play && ImGui::IsKeyPressed(ImGuiKey_GamepadStart, false)) m->play_asked = 1;
     ImGui::SetCursorPos(ImVec2(left, top));
     for (int i = 0; i < PLAY_MODES; ++i) {
         if (ImGui::RadioButton(MODE_NAMES[i], m->choice.mode == i)) m->choice.mode = i;
@@ -458,6 +464,22 @@ int catalogue_entry_state(const Manager *m, const CatalogueEntry *e)
     }
 }
 
+// L1 and R1 go to the page before and after in the sidebar's order, round
+static void pages_by_pad(Manager *m)
+{
+    const int step = (ImGui::IsKeyPressed(ImGuiKey_GamepadL1, false) ? -1 : 0) + (ImGui::IsKeyPressed(ImGuiKey_GamepadR1, false) ? 1 : 0);
+    if (step == 0) return;
+    int page = m->page;
+    do {
+        page = (page + step + PAGE_COUNT) % PAGE_COUNT;
+#ifndef TNFS_CATALOGUE_PAGE
+    } while (page == PAGE_CATALOGUE);   // off until the catalogue is published
+#else
+    } while (0);
+#endif
+    m->page = static_cast<ManagerPage>(page);
+}
+
 void manager_ui_frame(Manager *m)
 {
     const ImGuiViewport *view = ImGui::GetMainViewport();
@@ -465,6 +487,7 @@ void manager_ui_frame(Manager *m)
     ImGui::SetNextWindowSize(view->WorkSize);
     ImGui::Begin("Manager", nullptr, ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoSavedSettings);
     play_bar(m);
+    pages_by_pad(m);
     sidebar(m);
     ImGui::SameLine();
     page(m);
