@@ -22,6 +22,7 @@
 #include "car_project.h"
 #include "car_race.h"
 #include "drive_state.h"
+#include "app_ab.h"
 #include "format2.h"
 #include "light_ui.h"
 #include "live_view.h"
@@ -296,6 +297,7 @@ typedef struct {
     int model_auto_rotate;       /* the Model window's Auto-rotate box (the window keeps drawing at the frame rate while it is on: app_animating) */
     int model_wheels_fixed;      /* a headless run: Slow shows its first frame, so a picture is the same every time */
     InstallJob install;          /* Install (U): the game's installer, run in the background (install_job.h) */
+    AppAb ab;                    /* "A/B with the original": the pair of photos */
     DriveChoice drive;           /* the Drive dialog's choice (track and car) for the open project: <project>/studio/drive.ini, read by app_drive_open, written by a Test drive */
     int drive_dialog;            /* the Drive dialog is up */
     int zip_ask;                 /* Deliver > Zip of a kit: APP_ZIP_NONE, APP_ZIP_BUILDING (build/piece is being made) or APP_ZIP_ASKING (the table is up) */
@@ -447,6 +449,17 @@ typedef struct {
     char drive_window[24];       /* "X,Y": where the Test drive's game window opens, beside this window (ui_frame sets it every frame); "": the game's own place */
     char open_error[APP_MSG];    /* why the last Open, New or recent could not open its folder, until it is acknowledged (the window says it in a message); "" for none */
 } App;
+
+/* app_ab.c: "A/B with the original" */
+/* starts the pair (Stop on the race ends it): 1, or 0 with the status saying why, as app_race(a, 1) */
+int app_ab_start(App *a);
+/* a photo of the pair is being taken or due */
+int app_ab_busy(const App *a);
+/* app_race_poll's: the race job ended */
+void app_ab_finished(App *a);
+void app_ab_flip(App *a);
+/* closes the window and drops the photos (app_free calls it too) */
+void app_ab_close(App *a);
 
 /* An app with nothing open: the start screen. `game`, `user` and `generic_art` as for app_open. */
 void app_begin(App *a, const char *game, const char *user, const char *generic_art);

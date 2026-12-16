@@ -243,6 +243,9 @@ int car_race_start_race_mod(RaceJob *job, const char *game, const char *cd, cons
                             const RaceLook *look, char *why, size_t why_cap);
 int car_race_start_photo(RaceJob *job, const char *game, const char *cd, const char *project, const ExportCar *car, const char *track, int night, const RaceLook *look,
                          char *why, size_t why_cap);
+/* The photo of the game's own car with nothing of a project on it (no masks, no tweak): the other side of the A/B pair. */
+int car_race_start_photo_original(RaceJob *job, const char *game, const char *cd, const ExportCar *car, const char *track, int night, const RaceLook *look,
+                                  char *why, size_t why_cap);
 /* Starts Test drive of a track piece (the track editor's Drive window): a scratch player folder with the Restomod look, `zip` installed into it by the game's installer
  * in the job (RACE_JOB_INSTALL: car_race_installing; the start does not wait for it), then the
  * game's window on the piece as a time trial with `car` (one the game's car menu has). While it runs the job reads the game's log for the piece's line

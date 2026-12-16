@@ -179,8 +179,9 @@ static int start_common(RaceJob *j, const char *game, const char *cd, const char
     if (car == NULL) return refuse(why, why_cap, "this car is not one of the game's: Drive is for the cars Edit tweak opens");
     if (mods == NULL && car_race_track_find(track) < 0) return refuse(why, why_cap, "no such track");
     if (mods != NULL && (!car_race_piece_id_ok(track) || strlen(mods) >= EXPORT_PATH)) return refuse(why, why_cap, "%s is not an installed track's id", track);
-    if (strlen(game) >= EXPORT_PATH || strlen(cd) >= EXPORT_PATH || strlen(project) >= EXPORT_PATH) return refuse(why, why_cap, "a path is too long");
-    if (!job_begin(j, game, cd, project, look, why, why_cap)) return 0;
+    if (strlen(game) >= EXPORT_PATH || strlen(cd) >= EXPORT_PATH || (project != NULL && strlen(project) >= EXPORT_PATH)) return refuse(why, why_cap, "a path is too long");
+    if (!job_begin(j, game, cd, project != NULL ? project : "", look, why, why_cap)) return 0;
+    j->setup.tweaked = project == NULL;   /* the game's own car: no masks of a project */
     const char *user = j->own[3];
     snprintf(j->track, sizeof j->track, "%s", track);
     snprintf(j->mods, sizeof j->mods, "%s", mods != NULL ? mods : "");
@@ -188,7 +189,7 @@ static int start_common(RaceJob *j, const char *game, const char *cd, const char
     j->setup.weather = look != NULL ? look->weather : 0;
     j->setup.car = car, j->setup.night = night, j->setup.photo_ticks = state == RACE_JOB_RACE ? 0 : state == RACE_JOB_PROBE ? 1 : car_race_photo_ticks(car);
     j->state = state;
-    if (!stage_kit_masks(j, car, project, why, why_cap) || !car_race_user_files(user, night, &j->look, why, why_cap) || (state == RACE_JOB_RACE && !car_race_player_options(user, why, why_cap)) || !launch(j, why, why_cap)) return job_abandon(j);
+    if ((project != NULL && !stage_kit_masks(j, car, project, why, why_cap)) || !car_race_user_files(user, night, &j->look, why, why_cap) || (state == RACE_JOB_RACE && !car_race_player_options(user, why, why_cap)) || !launch(j, why, why_cap)) return job_abandon(j);
     return 1;
 }
 
@@ -347,13 +348,25 @@ int car_race_start_race_mod(RaceJob *job, const char *game, const char *cd, cons
     return ok;
 }
 
-int car_race_start_photo(RaceJob *job, const char *game, const char *cd, const char *project, const ExportCar *car, const char *track, int night, const RaceLook *look,
-                         char *why, size_t why_cap)
+static int start_still(RaceJob *job, const char *game, const char *cd, const char *project, const ExportCar *car, const char *track, int night, const RaceLook *look,
+                       char *why, size_t why_cap)
 {
     const int traffic = car != NULL && car->kind != EXPORT_DRIVABLE;
     const int ok = start_common(job, game, cd, project, car, track, NULL, night, look, traffic ? RACE_JOB_PROBE : RACE_JOB_SHOOT, why, why_cap);
-    if (ok) job_say(job, "In-game photo: %s on %s, %s.\n", car->label, car_race_track_label(track), night ? "night" : "day");
+    if (ok) job_say(job, "In-game photo: %s%s on %s, %s.\n", car->label, project == NULL ? ", the original," : "", car_race_track_label(track), night ? "night" : "day");
     return ok;
+}
+
+int car_race_start_photo(RaceJob *job, const char *game, const char *cd, const char *project, const ExportCar *car, const char *track, int night, const RaceLook *look,
+                         char *why, size_t why_cap)
+{
+    return start_still(job, game, cd, project, car, track, night, look, why, why_cap);
+}
+
+int car_race_start_photo_original(RaceJob *job, const char *game, const char *cd, const ExportCar *car, const char *track, int night, const RaceLook *look,
+                                  char *why, size_t why_cap)
+{
+    return start_still(job, game, cd, NULL, car, track, night, look, why, why_cap);
 }
 
 static void finish(RaceJob *j, int ok, const char *format, ...) __attribute__((format(printf, 3, 4)));

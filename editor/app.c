@@ -276,12 +276,14 @@ int app_race_poll(App *a)
     const int running = car_race_poll(&a->race);
     if (was && !running && a->race.summary[0] != '\0') set_status(a, a->race.summary);
     if (was && !running) app_drive_finished(a);
+    if (was && !running) app_ab_finished(a);
     return running;
 }
 
 void app_race_stop(App *a)
 {
     if (a->dash.active) a->dash.stop = 1;   /* the window's Stop ends the dash photos too, not only the one in progress */
+    if (app_ab_busy(a)) app_ab_close(a);   /* no half pair */
     car_race_stop(&a->race);
 }
 
@@ -317,6 +319,7 @@ void app_free(App *a)
     app_zip_close(a);
     app_compare_clear(a);
     app_light_free(a);
+    app_ab_close(a);
     car_race_free(&a->race);
     sheet_free(&a->sheet);
     for (int i = 0; i < DASH_PHOTOS; i++) free(a->dash.photo[i].rgba);

@@ -611,6 +611,9 @@ static void test_kit_masks(void)
     CHECK(car_race_start_photo(&job, game, "/cd", kit, wagon, "CL1", 0, NULL, why, sizeof why));   /* a traffic car: no dash masks */
     run_job(&job);
     CHECK(job.ok && strstr(job.log, "saw=side_mask.png") != NULL && strstr(job.log, "dashsaw=\n") != NULL);   /* a traffic car has no dash masks: TNFS_DASH_MASKS is not set (an unset one in the fake's ls was the whole root, which filled the log) */
+    CHECK(car_race_start_photo_original(&job, game, "/cd", p911, "TR5", 0, NULL, why, sizeof why));   /* the A/B's other side: the game's own car, no project's masks */
+    run_job(&job);
+    CHECK(job.ok && job.photo != NULL && strstr(job.log, "masks= saw=") != NULL);
     CHECK(stat(path, &st) == 0 && !temps_left());
     /* Test drive (a race, not a photo) of the same kit: the game's own car with the same staged masks, the scratch folder gone at the end, the kit's files as they were */
     CHECK(car_race_start_race(&job, game, "/cd", kit, p911, "TR2", 0, NULL, why, sizeof why));

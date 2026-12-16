@@ -1371,7 +1371,7 @@ static void check_export(const char *real_cd, const char *real_data)
             path_in(fake, sizeof fake, "ex/fake-tnfs");
             put("ex/fake-tnfs", "#!/bin/sh\nuser=; shot=\nwhile [ $# -gt 0 ]; do case \"$1\" in --user) user=$2; shift;; --screenshot) shot=$2; shift;; esac; shift; done\nmkdir -p \"$user/logs\"\n"
                                 "printf 'race car: slot 0 is TSupra\\nrace car: slot 3 is Wagon\\n' > \"$user/logs/spirited-drive.log\"\n"
-                                "printf 'P6\\n640 480\\n255\\n' > \"$shot\"; head -c 921600 /dev/zero >> \"$shot\"\n");
+                                "printf 'P6\\n640 480\\n255\\n' > \"$shot\"; if [ -n \"$TNFS_CAR_MASKS\" ]; then head -c 921600 /dev/zero | tr '\\0' 'x' >> \"$shot\"; else head -c 921600 /dev/zero >> \"$shot\"; fi\n");
             chmod(fake, 0755);
             snprintf(a->game, sizeof a->game, "%s", fake);
             a->race_night = 1;
@@ -1383,6 +1383,21 @@ static void check_export(const char *real_cd, const char *real_data)
             CHECK(strstr(a->status, "race is running") != NULL || strstr(a->status, "photo") != NULL);
             for (int i = 0; i < 2000 && app_race_poll(a); ++i) usleep(5000);
             CHECK(!app_race_busy(a) && a->race.ok && a->race.photo != NULL && strstr(a->status, "slot 3") != NULL);
+            /* A/B against the base: the project's photo, then the original's at the same place and time, one window to flip between them */
+            CHECK(app_ab_start(a) && app_race_busy(a));
+            for (int i = 0; i < 4000 && (app_race_poll(a) || app_ab_busy(a)); ++i) usleep(5000);
+            CHECK(a->ab.open && a->ab.project == 1 && a->ab.photo[0].rgba != NULL && a->ab.photo[1].rgba != NULL);
+            CHECK(a->ab.photo[0].rgba[0] == 0 && a->ab.photo[1].rgba[0] == 'x');   /* [0] the original (no masks), [1] the project */
+            app_ab_flip(a);
+            CHECK(a->ab.project == 0);
+            app_ab_flip(a);
+            CHECK(a->ab.project == 1);
+            app_ab_close(a);
+            CHECK(!a->ab.open && a->ab.photo[0].rgba == NULL && a->ab.photo[1].rgba == NULL);
+            CHECK(app_ab_start(a));
+            app_race_stop(a);                                          /* Stop leaves no half pair */
+            for (int i = 0; i < 4000 && (app_race_poll(a) || app_ab_busy(a)); ++i) usleep(5000);
+            CHECK(!a->ab.open && !app_ab_busy(a) && a->ab.photo[1].rgba == NULL);
             a->race_track = car_race_track_find("TR5");
             CHECK(!app_race(a, 1) && strstr(a->status, "no traffic") != NULL);   /* a circuit has none */
             CHECK(!app_race_busy(a));
