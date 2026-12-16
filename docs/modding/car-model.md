@@ -205,7 +205,7 @@ What an importer has to turn a model into, measured by `tests/test_car_import_la
 - double-sided surfaces such as rear wings are drawn after the body;
 - its handling, gearbox, sound and dashboard are the donor's (`--donor`, default the Viper).
 
-`--id`, `--name`, `--data`, `--port-data` and `--force` are as in `car new`. Lights keep the places `car import` gives them, and the far model is the disc's medium one. The piece holds data of your own disc: it is for you, do not share it.
+`--id`, `--name`, `--data`, `--port-data` and `--force` are as in `car new`. Lights keep the places `car import` gives them, and the far model is the disc's medium one. The piece is a car mod like any other: tweak it as you would a cloned car and share it as a zip (`tnfs-studio mod pack`).
 
 ## A car kit
 
