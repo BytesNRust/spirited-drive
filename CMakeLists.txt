@@ -1125,6 +1125,11 @@ if(NOT EMSCRIPTEN AND TNFS_LAUNCHER)
     string(REGEX REPLACE "([0-9a-f][0-9a-f])" "0x\\1," TNFS_MANAGER_ICON_BYTES "${TNFS_MANAGER_ICON_HEX}")
     file(WRITE "${CMAKE_BINARY_DIR}/generated/manager_icon.inc" "${TNFS_MANAGER_ICON_BYTES}\n")
     set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${CMAKE_SOURCE_DIR}/launcher/icon/manager_64.png")
+    # the Manager's fixed art (tools/manager_art.py): the dashboard relief with the header band
+    file(READ "${CMAKE_SOURCE_DIR}/launcher/art/background.png" TNFS_BACKGROUND_HEX HEX)
+    string(REGEX REPLACE "([0-9a-f][0-9a-f])" "0x\\1," TNFS_BACKGROUND_BYTES "${TNFS_BACKGROUND_HEX}")
+    file(WRITE "${CMAKE_BINARY_DIR}/generated/manager_background.inc" "${TNFS_BACKGROUND_BYTES}\n")
+    set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${CMAKE_SOURCE_DIR}/launcher/art/background.png")
     # the Manager's two faces (SIL OFL, launcher/fonts/) as bytes in the program, like the icon: nothing to find at run time
     foreach(font CopperplateCC-Bold AtkinsonHyperlegible-Regular)
         file(READ "${CMAKE_SOURCE_DIR}/launcher/fonts/${font}.ttf" TNFS_FONT_HEX HEX)
