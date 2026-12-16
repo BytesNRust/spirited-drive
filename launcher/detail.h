@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
-/* The Manager's detail sheet, without its drawing: what the panel beside the Editions and Installed pages says of one car, track or tweak, and
+/* The Manager's detail sheet, without its drawing: what the panel beside the Editions and Mods pages says of one car, track or tweak, and
  * its picture. The game's own cars and tracks have the card of the player's CD (Control Central's art), a mod its card.png. Reading it reads files:
  * only when the piece picked, the mods or the editions change. */
 #ifndef TNFS_MANAGER_DETAIL_H
