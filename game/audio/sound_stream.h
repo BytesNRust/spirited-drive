@@ -38,6 +38,7 @@ typedef struct SoundStream {
     uint32_t file;         /* 004c797c: the reader's */
     uint32_t header;       /* 004c7980: the '1SNh' block's EACS header */
     int32_t played;        /* 004c7984: blocks handed to the mixer */
+    uint32_t starved;      /* port (diagnostic): the times the mixer found nothing after the playing block and repeated it */
     int32_t frame_scale;   /* 004c7988: 4 compressed, else 1 */
     uint32_t tail;         /* 0052eec8: the last block queued */
     int32_t handle;        /* 0052eecc: the stream's sound handle */

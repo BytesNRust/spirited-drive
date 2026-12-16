@@ -772,6 +772,7 @@ static uint8_t *music_file;
 static char music_path[512];
 static uint32_t music_ticks_ms;
 static int music_lost_told;  /* music_lost_check's: once a play */
+static uint32_t music_starved_told;  /* the stream's starved count already logged */
 
 /* 00475c14(0): the sound kept going - the lock let go meanwhile, so the device's thread mixes and ticks (00464568
  * waits here for a fade to stop the music's voice) */
@@ -898,6 +899,8 @@ void drive_audio_music_pump(void)
 {
     lock();
     const int was = music.started;
+    if (music.started && driver.stream.starved != music_starved_told) port_log("mark:music starved times=%u\n", (unsigned)(driver.stream.starved - music_starved_told));
+    music_starved_told = driver.stream.starved;
     race_music_pump(&music_ops, &music), music_lost_check();
     const int now = music.started, volume = music.volume;
     unlock();
