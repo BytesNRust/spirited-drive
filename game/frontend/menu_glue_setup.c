@@ -257,6 +257,7 @@ static void value_step(Panel *p, int step)
 {
     if (p->row >= GALLERY_SETUP_ROWS) {   /* the foot: from one button to the other */
         p->row = GALLERY_SETUP_DONE + GALLERY_SETUP_CANCEL - p->row;
+        menu_audio_sound(MOVED_SOUND);   /* as the pointer moving between them */
         return;
     }
     if (!row_on(p, p->row)) return;

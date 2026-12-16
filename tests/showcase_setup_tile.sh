@@ -109,7 +109,12 @@ case ${PROFILES:-restomod} in *restomod*)
     if walk restomod "$player_page,$(tile),0:WAIT:mark:setup_panel=open:$step,500:DOWN,500:UP,$(back restomod)"; then
         n=$(awk '/^mark:setup_panel=open/ { open = 1 } /^mark:setup_panel=closed/ { open = 0 } open && /^mark:menu_sound=47$/ { n++ } END { print n + 0 }' "$work/user/logs/spirited-drive.log")
         [ "$n" = 2 ] || fail "Down and Up in the Car Setup panel sounded $n times, not 2"
-    else fail "the walk through the Car Setup panel's rows"; fi ;;
+    else fail "the walk through the Car Setup panel's rows"; fi
+    # UP from the first row goes round to the foot; LEFT and RIGHT there change the button, with the sound the pointer makes moving between them
+    if walk restomod "$player_page,$(tile),0:WAIT:mark:setup_panel=open:$step,500:UP,500:LEFT,500:RIGHT,$(back restomod)"; then
+        n=$(awk '/^mark:setup_panel=open/ { open = 1 } /^mark:setup_panel=closed/ { open = 0 } open && /^mark:menu_sound=47$/ { n++ } END { print n + 0 }' "$work/user/logs/spirited-drive.log")
+        [ "$n" = 3 ] || fail "Up to the foot, Left and Right there sounded $n times, not 3"
+    else fail "the walk to the Car Setup panel's buttons"; fi ;;
 esac
 
 [ "$failures" = 0 ] || exit 1
