@@ -97,7 +97,6 @@ static void escape(char *out, size_t room, const char *in, int quoted)
         }
         if (quoted && *in == '%') put(out, room, &n, '%');
         if (*in == '\\') put(out, room, &n, '\\');
-        if (special && *in == '\\') put(out, room, &n, '\\');
         put(out, room, &n, *in);
     }
     if (quoted) put(out, room, &n, '"');
