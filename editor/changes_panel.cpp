@@ -84,18 +84,42 @@ void masks_changes_section(App *a)
     if (c.changed + c.added + c.missing == 0) ImGui::TextDisabled("Every mask is the game's own.");
 }
 
+// a clone's or an import's files against the CD, as the zip's table sees them (app_zip_compare): made on the button, shown until the project is closed
+static void cd_compare_section(App *a)
+{
+    ImGui::BeginDisabled(a->zip_ask != APP_ZIP_NONE);
+    if (ImGui::Button("Compare")) app_zip_compare(a);
+    ui_probe("changes_compare");
+    ImGui::EndDisabled();
+    ImGui::SameLine();
+    help_marker("Builds the project as Deliver > Zip does and lists the files that are yours or changed against the game's CD. The CD's files you have not changed are only counted. No zip is written.");
+    if (!a->compare_have) return;
+    ImGui::TextWrapped("%zu files yours or changed, %d of the CD's unchanged (as of the last Compare)", a->compare_count, a->compare_unchanged);
+    // the CD's files that changed (or are gone) first: they are what the author looks for, among many files of their own
+    for (int own = 0; own < 2; ++own)
+        for (size_t i = 0; i < a->compare_count; ++i) {
+            const ProvenanceRow &r = a->compare[i];
+            if ((r.kind == PROVENANCE_OWN) != (own == 1)) continue;
+            if (r.kind == PROVENANCE_PATCHED) ImGui::TextColored(ImVec4(0.95f, 0.78f, 0.35f, 1.0f), "changed  %s", r.path);
+            else if (r.kind == PROVENANCE_OWN) ImGui::TextColored(ImVec4(0.45f, 0.85f, 0.45f, 1.0f), "yours    %s", r.path);
+            else ImGui::TextColored(ImVec4(1.0f, 0.45f, 0.45f, 1.0f), "missing  %s", r.cd_path);
+        }
+}
+
 // the Changes panel, along the bottom: what the open project has changed against its base (the game's own masks, a car's or a track's), one panel for the cars and the tracks
 void changes_panel(App *a)
 {
     if (ImGui::Begin(PANEL_CHANGES)) {
         const bool car = a->kind == APP_KIND_CAR && car_race_original_of(&a->car) != nullptr && a->car.has_masks_dir;
         const bool track = a->kind != APP_KIND_CAR && a->tmask_changes_have;
+        const bool kit = a->kind == APP_KIND_KIT || a->kind == APP_KIND_IMPORT || (a->kind == APP_KIND_CAR && app_car_is_kit(a) && !app_car_is_original(a));
         if (car) masks_changes_section(a);
+        else if (kit) cd_compare_section(a);
         else if (track) track_masks_changes_section(a);
         else {
             ImGui::TextDisabled("Nothing to compare");
             ImGui::SameLine();
-            help_marker("Changes shows what a project of one of the game's own cars or tracks has changed against the game's masks. This project has no base to compare with.");
+            help_marker("Changes shows what a project of one of the game's own cars or tracks has changed against the game's masks, and what a clone or an import has against the game's CD. This project has no base to compare with.");
         }
     }
     ImGui::End();

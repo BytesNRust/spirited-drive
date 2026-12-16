@@ -315,6 +315,7 @@ void app_free(App *a)
 {
     app_live_stop(a);
     app_zip_close(a);
+    app_compare_clear(a);
     app_light_free(a);
     car_race_free(&a->race);
     sheet_free(&a->sheet);

@@ -107,5 +107,29 @@ out=$(CD="$work/part" run --window 1280x800 --frames 10 "$kit" --steps zip-ask,u
 echo "$out" | grep -q '^ui tip: zip_from_missing: It starts from this file' || fail "no help on a missing CD file: $(echo "$out" | grep '^ui tip')"
 ls "$kit/build/"*.zip >/dev/null 2>&1 && fail "a zip was written with a CD file missing"
 
+# the Changes panel's Compare on a clone: the files that are the author's or changed against the CD, from the zip's table; the unchanged ones only counted. No zip window, no zip
+compare="ui-focus:Changes,patience:5,ui-click:changes_compare,zip-wait,patience:5,print-compare"
+rm -f "$kit/build/"*.zip
+out=$(run --window 1280x800 --frames 10 "$kit" --steps "$compare" 2>&1) || fail "Compare of a cloned car: $out"
+echo "$out" | grep -qE '^compare: SIMDATA/CARSPECS/CARSUPRA.PBS patched$' || fail "Compare of a cloned car does not name its changed CD file: $(echo "$out" | grep '^compare')"
+echo "$out" | grep -q '^compare: SIMDATA/CARFAMS/CARSUPRA.CFM' && fail "Compare lists a CD file that is unchanged: $(echo "$out" | grep '^compare')"
+echo "$out" | grep -qE '^compare unchanged: [1-9]' || fail "Compare does not count the unchanged CD files: $(echo "$out" | grep '^compare')"
+echo "$out" | grep -q '^zip version:' && fail "Compare opened the zip window"
+ls "$kit/build/"car-supra-*.zip >/dev/null 2>&1 && fail "Compare wrote the zip to share"
+
+# a whole track cloned: every file of the CD unchanged, until a road node is edited
+clone="ui-click:origin_clone,patience:10,ui-click:wizard_track,patience:5,ui-click:wizard_whole_track,patience:5,ui-click:wizard_base,patience:5,ui-click:wizard_base_2,patience:5,ui-click:wizard_name,patience:5,ui-text:Whole coast,patience:5,ui-click:wizard_create,patience:30"
+out=$(run --window 1280x800 --frames 6 --steps "$clone" 2>&1) || fail "Clone of a whole track: $out"
+whole="$ws/tracks/whole-coast"
+[ -f "$whole/mod.ini" ] || fail "no whole track was cloned: $out"
+out=$(run --window 1280x800 --frames 10 "$whole" --steps "$compare" 2>&1) || fail "Compare of a cloned track: $out"
+echo "$out" | grep -q '^compare: mod.ini own$' || fail "Compare does not name the author's own card: $(echo "$out" | grep '^compare')"
+echo "$out" | grep -q '^compare: SIMDATA/' && fail "an untouched clone lists CD files: $(echo "$out" | grep '^compare: SIMDATA')"
+awk 'BEGIN{FS=OFS="\t"} $1=="1"{$2=$2+1} {print}' "$whole/stage1/road/nodes.tsv" >"$work/nodes.tsv" && cp "$work/nodes.tsv" "$whole/stage1/road/nodes.tsv"
+out=$(run --window 1280x800 --frames 10 "$whole" --steps "$compare" 2>&1) || fail "Compare of an edited clone: $out"
+echo "$out" | grep -qx 'compare: SIMDATA/MISC/WHOLECO1.TRI patched' || fail "the edited road file is not named: $(echo "$out" | grep '^compare')"
+echo "$out" | grep -q '^compare: SIMDATA/MISC/WHOLECO2.TRI' && fail "a stage that was not edited is listed: $(echo "$out" | grep '^compare')"
+ls "$whole/build/"whole-coast-*.zip >/dev/null 2>&1 && fail "Compare wrote the zip to share of a track"
+
 [ "$failures" = 0 ] || exit 1
 echo "ok: the zip's table, Write zip and a CD that lacks a file"

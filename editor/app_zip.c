@@ -169,6 +169,7 @@ int app_zip_to_show(const App *a, char *out, size_t cap)
 void app_zip_close(App *a)
 {
     a->zip_ask = APP_ZIP_NONE;
+    a->zip_compare = 0;
     provenance_free(&a->zip_table);
     fileset_free(&a->zip_files);
 }
@@ -191,6 +192,43 @@ static int share_no_cd_card(FileSet *files)
     return 0;
 }
 
+void app_compare_clear(App *a)
+{
+    free(a->compare);
+    free(a->compare_paths);
+    a->compare = NULL, a->compare_paths = NULL;
+    a->compare_count = 0, a->compare_unchanged = 0, a->compare_have = 0;
+}
+
+/* a->zip_table's rows that are not the CD's unchanged, kept; the table is then closed */
+static int keep_compare(App *a)
+{
+    const size_t n = a->zip_table.count;
+    app_compare_clear(a);
+    a->compare = (ProvenanceRow *)calloc(n > 0 ? n : 1, sizeof *a->compare);
+    a->compare_paths = (char (*)[PROVENANCE_PATH])calloc(n > 0 ? n : 1, sizeof *a->compare_paths);
+    if (a->compare == NULL || a->compare_paths == NULL) {
+        app_compare_clear(a);
+        app_zip_close(a);
+        return snprintf(a->status, sizeof a->status, "compare: out of memory"), 0;
+    }
+    for (size_t i = 0; i < n; ++i) {
+        const ProvenanceRow *r = &a->zip_table.row[i];
+        if (r->kind == PROVENANCE_CD) {
+            a->compare_unchanged++;
+            continue;
+        }
+        const size_t at = a->compare_count++;
+        a->compare[at] = *r;
+        snprintf(a->compare_paths[at], sizeof a->compare_paths[at], "%s", r->path);
+        a->compare[at].path = a->compare_paths[at];
+    }
+    a->compare_have = 1;
+    app_zip_close(a);
+    snprintf(a->status, sizeof a->status, "compared: %zu files yours or changed, %d of the CD's unchanged", a->compare_count, a->compare_unchanged);
+    return 1;
+}
+
 /* the table of a->zip_files (read from build/piece when it is empty) against the CD files `base` names, then the dialog's question */
 static int ask_table(App *a, const ProvenanceBase *base, int bases)
 {
@@ -209,6 +247,7 @@ static int ask_table(App *a, const ProvenanceBase *base, int bases)
         app_zip_close(a);
         return 0;
     }
+    if (a->zip_compare) return keep_compare(a);
     a->zip_ask = APP_ZIP_ASKING;
     a->zip_notes[0] = '\0';
     offered_version(a);
@@ -217,10 +256,12 @@ static int ask_table(App *a, const ProvenanceBase *base, int bases)
     return 1;
 }
 
-int app_zip_ask(App *a)
+static int zip_start(App *a, int compare)
 {
     app_zip_close(a);
-    a->zip_written[0] = '\0';
+    a->zip_compare = compare;
+    if (compare) app_compare_clear(a);
+    else a->zip_written[0] = '\0';
     if (a->kind == APP_KIND_IMPORT) {
         if (!app_build(a)) return 0;   /* saves the card too */
         char why[APP_MSG], track[8];
@@ -249,6 +290,10 @@ int app_zip_ask(App *a)
     ProvenanceBase base[PROVENANCE_TRACK_BASES_MAX];
     return ask_table(a, base, provenance_track_bases(a->kit_info.stem, from, TRACK_PIECE_SEGMENTS_MAX, base));
 }
+
+int app_zip_ask(App *a) { return zip_start(a, 0); }
+
+int app_zip_compare(App *a) { return zip_start(a, 1); }
 
 void app_zip_files_built(App *a)
 {
