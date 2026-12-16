@@ -200,8 +200,10 @@ AppImageMenuResult appimage_menu_set(const AppImageMenu *menu, int on)
     return APPIMAGE_MENU_OFF;
 }
 
-AppImageMenuResult appimage_menu_start(void)
+AppImageMenuResult appimage_menu_start(int managed)
 {
+    const char *const launched = getenv("RECOMPLAUNCHER");
+    if (managed || (launched != NULL && strcmp(launched, "1") == 0)) return APPIMAGE_MENU_NONE;
     const char *const home = getenv("HOME");
     const char *data_home = getenv("XDG_DATA_HOME");
     char fallback[PATH_ROOM];
@@ -217,6 +219,6 @@ AppImageMenuResult appimage_menu_start(void)
 
 AppImageMenuResult appimage_menu_sync(const AppImageMenu *menu) { (void)menu; return APPIMAGE_MENU_NONE; }
 AppImageMenuResult appimage_menu_set(const AppImageMenu *menu, int on) { (void)menu, (void)on; return APPIMAGE_MENU_NONE; }
-AppImageMenuResult appimage_menu_start(void) { return APPIMAGE_MENU_NONE; }
+AppImageMenuResult appimage_menu_start(int managed) { (void)managed; return APPIMAGE_MENU_NONE; }
 
 #endif

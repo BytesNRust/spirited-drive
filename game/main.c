@@ -662,7 +662,7 @@ int main(int argc, char **argv)
     if (plays_the_game(&opt)) {
         usage_run_setup();
         port_usage_start();                              /* port: a session that ended badly is told; this one is marked (only with consent) */
-        (void)appimage_menu_start();                     /* port: an AppImage with the Manager puts both in the applications menu */
+        (void)appimage_menu_start(opt.managed_updates);   /* port: an AppImage with the Manager puts both in the applications menu */
     }
     const int rooted = resolve_data_root(&opt, data_root, sizeof data_root, &players_copy, &data_kind, new_install);
     if (rooted <= 0) return rooted < 0 ? EXIT_SUCCESS : EXIT_FAILURE;
