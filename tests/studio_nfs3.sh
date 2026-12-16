@@ -19,6 +19,7 @@ for disc in "$work/disc" "$work/disc.iso"; do
     has "TEST  7 vertices, 3 triangles, 2 parts, 1500 kg, 6 gears"
     grep -q '^BAD   cannot be read: ' "$work/out" || fail "the broken car is not said"
     ! grep -q TRAFFIC "$work/out" || fail "a folder with no CAR.VIV was listed"
+    [ "$(sed -n 's/ .*//p' "$work/out" | tr '\n' ' ')" = "BAD FULL TEST T003 P001 " ] || fail "the traffic and police cars are not listed after the others"
     [ "$(sed -n '1s/ .*//p' "$work/out")" = BAD ] || fail "the cars are not in order"
 done
 
@@ -67,6 +68,15 @@ cmp -s "$(find "$work/piece-disc" -name NFULL.CFM)" "$(find "$work/piece-disc.is
 if "$studio" nfs3 import "$work/disc" FULL "$work/piece-disc" --data "$original" --port-data "$port" > "$work/out" 2>&1; then fail "a piece was overwritten without --force"; fi
 "$studio" nfs3 import "$work/disc" FULL "$work/piece-disc" --data "$original" --port-data "$port" --force --name "Full car" > "$work/out" 2>&1 || fail "--force failed"
 grep -qx "name=Full car" "$work/piece-disc/mod.ini" || fail "--name is not the card's"
+# a traffic car has no gearing and no sounds: it keeps the donor's; a police car brings its sounds
+"$studio" nfs3 import "$work/disc.iso" t003 "$work/traffic" --data "$original" --port-data "$port" > "$work/out" 2>&1 || fail "the traffic car was not imported"
+grep -q "no gearing" "$work/out" || fail "it does not say the donor's physics stay"
+for line in id=nfs3-t003 stem=NT003 "name=NFS III traffic 3"; do grep -qx "$line" "$work/traffic/mod.ini" || fail "the traffic car's mod.ini has no $line"; done
+[ ! -e "$work/traffic/engine.wav" ] || fail "a car with no sounds got an engine"
+"$studio" validate "$work/traffic" > "$work/out" 2>&1 || fail "the traffic car does not validate"
+"$studio" nfs3 import "$work/disc" P001 "$work/police" --data "$original" --port-data "$port" > "$work/out" 2>&1 || fail "the police car was not imported"
+grep -qx "name=NFS III police 1" "$work/police/mod.ini" || fail "the police car's name"
+[ -s "$work/police/engine.wav" ] || fail "the police car has no engine"
 # the wheels' size is the player's: another size, another picture
 "$studio" nfs3 import "$work/disc" FULL "$work/piece-small" --data "$original" --port-data "$port" --wheel-size 60 > "$work/out" 2>&1 || fail "--wheel-size failed"
 ! cmp -s "$(find "$work/piece-disc.iso" -name NFULL.CFM)" "$(find "$work/piece-small" -name NFULL.CFM)" || fail "--wheel-size changed nothing"
