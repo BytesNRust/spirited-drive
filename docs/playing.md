@@ -34,7 +34,7 @@ and the rest is greyed out. Each addition below says which modes have it:
   - **Cheats**: Explode, Nitro, Turbo, Warrior player car, Lunar Gravity (Restomod; Off, Lunar Springs only, or All Tracks);
   - **Unlocks and mods**: Warrior as a rival, Lunar Springs (Restomod only: the moon track of the PlayStation version, never released on PC and left hidden in the PC game's code and art; run as Rusty Springs' rally, from unlock level 2), unlock level, car colours (Restomod);
   - **Driving**: speed units, no driving assists, difficulty (Easy, Original, Hard), 360 camera;
-  - **Race screen**: bumper-view mirror, police radar in the exterior views, replay cameras in races, rival car markers, 3D render stats, dash box (the map, the gear lever or neither);
+  - **Race screen**: bumper-view mirror, police radar in the exterior views, replay cameras in races, rival car markers, 3D render stats, right panel (the map, a clear map with no box over the road, the gear lever or neither), rev counter (shown or hidden in the outside views);
   - **Miscellaneous**: start screen (Game Mode, Network or Control Central), intro videos, card badges, on-screen keyboard, **Updates and statistics** (Off, Only updates, Usage data; New usage ID).
   Three actions stay on the hub itself: **Open the log folder**, **Star us on GitHub** and **Restore profile defaults** (the mode's defaults; it asks for a second Return).
   The typed cheat codes still work. In Restomod, with a cheat on, Control Central shows CHEATS ENABLED.

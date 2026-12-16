@@ -190,6 +190,7 @@ void drive_hud_start(DriveHud *h, RacePalette *p)
     /* port: the dash box's mode. The exe's is the map from the start (M hides it); with Gear lever or Hidden the race
      * starts as M had hidden it, and M brings the map back. */
     h->dash_box = port_extras_dash_box();
+    h->tach_setting = port_extras_tach() == TACH_HIDDEN;
     h->keys.use_parts = dash_box_start_parts((DashBox)h->dash_box);
     h->parts_pending = h->keys.use_parts == 0;
     drive_hud_cycle_start(h);
@@ -270,7 +271,8 @@ static void keys_take(void *ctx, int32_t kind)
 static int cycle_kept;
 
 int drive_hud_cycle_possible(void) { return port_settings_profile() == PROFILE_RESTOMOD; }
-int drive_hud_tach_hidden(const DriveHud *h) { return h->restomod != 0 && hud_cycle_tach_off(h->keys.cycle); }
+int drive_hud_tach_hidden(const DriveHud *h) { return h->restomod != 0 && hud_tach_hidden(h->tach_setting, h->keys.cycle); }
+int drive_hud_radar_hidden(const DriveHud *h) { return h->restomod != 0 && hud_cycle_tach_off(h->keys.cycle); }
 int drive_hud_top_hidden(const DriveHud *h) { return h->restomod != 0 && hud_cycle_top_off(h->keys.cycle); }
 
 /* a race starts at the kept step in Restomod (the map off for the steps that hide it), at step 0 elsewhere */
@@ -670,7 +672,8 @@ void drive_hud_map(DriveHud *h, const RaceState *race)
         race->chase.kind, h->keys.dash_camera, h->cockpit_world.back_saved, h->back,
         h->bank, race->viewed, { 0 }, police != NULL, police != NULL ? police->flags_51a : 0,
         race->unknown_4fbab8, h->hud.place, race->car_places, h->car_colours, h->frame_colour,
-        h->road_colour, h->needle_colour, DRIVE_MAP_W, DRIVE_MAP_H };
+        h->road_colour, h->needle_colour, DRIVE_MAP_W, DRIVE_MAP_H,
+        h->dash_box == DASH_BOX_CLEAR, h->strip_colour };
     for (int i = 0; i < HUD_MAP_CARS; i++)
         in.car_node[i] = race->cars[i] != NULL ? (int16_t)race->cars[i]->node : 0;  /* port guard: no car, node 0 */
     hud_map_draw(&ops, &in, &h->map_blink);
@@ -806,7 +809,10 @@ void drive_hud_in_car(DriveHud *h, RaceState *race, const Car *car, int32_t redl
     CockpitSurfaces s = frame_surfaces(h, race, pixels);
     if (draw_cockpit(h, &s, car, redline)) return;
     strip_draw(h, race, car, pixels, DRIVE_VIEW_W, DRIVE_VIEW_H);
-    if (h->keys.use_parts != 0) blit_shape_at(&s.screen, h->map, DRIVE_MAP_X, DRIVE_MAP_Y);
+    if (h->keys.use_parts != 0) {
+        if (h->dash_box == DASH_BOX_CLEAR) blit_shape_at_transparent(&s.screen, h->map, DRIVE_MAP_X, DRIVE_MAP_Y);   /* port (#417): the 3D shows between the road's lines */
+        else blit_shape_at(&s.screen, h->map, DRIVE_MAP_X, DRIVE_MAP_Y);
+    }
 }
 
 void drive_hud_strip(DriveHud *h, RaceState *race)

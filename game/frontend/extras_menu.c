@@ -53,7 +53,7 @@ const ExtrasScreen EXTRAS_SCREEN[EXTRAS_SCREENS] = {
     { "Cheats", 5, { ROW_EXPLODE, ROW_NITRO, ROW_TURBO, ROW_WARRIOR, ROW_LUNAR_GRAVITY } },
     { "Unlocks and mods", 5, { ROW_RIVAL, ROW_LUNAR, ROW_UNLOCK, ROW_EXTRA_LIVERY, ROW_BODY_SHINE } },
     { "Driving", 4, { ROW_UNITS, ROW_ASSISTS, ROW_DIFFICULTY, ROW_FOLLOW_CAMERA } },
-    { "Race screen", 6, { ROW_BUMPER_MIRROR, ROW_BUMPER_RADAR, ROW_REPLAY, ROW_MARKERS, ROW_STATS, ROW_DASH_BOX } },
+    { "Race screen", 7, { ROW_BUMPER_MIRROR, ROW_BUMPER_RADAR, ROW_REPLAY, ROW_MARKERS, ROW_STATS, ROW_DASH_BOX, ROW_TACH } },
     { "Miscellaneous", 6, { ROW_START, ROW_MOVIES, ROW_CARD_BADGES, ROW_PAD_KEYBOARD, ROW_STATISTICS, ROW_USAGE_ID } },
 };
 /* the hub's rows past the sub-screens: the actions, by their rows */
@@ -75,7 +75,7 @@ static const char *const LABEL[EXTRAS_ROWS] = {
     "Warrior Rival Car", "Lunar Springs Track",
     "Unlock Level", "Car Colours", "Body shine",
     "Speed units", "No driving assists", "Bumper view mirror", "Exterior views police radar",
-    "Replay cameras in race mode", "Rival car markers", "3D render stats", "Dash box", "360 Camera", "Difficulty",
+    "Replay cameras in race mode", "Rival car markers", "3D render stats", "Right panel", "Rev counter", "360 Camera", "Difficulty",
     "Start Screen", "Intro video", "Card badges (track, car)", "On-screen keyboard", "Open the log folder", "Star us on GitHub", "Restore profile defaults", "Statistics", "New usage ID"
 };
 
@@ -85,7 +85,7 @@ static const char *const ROW_KEY[EXTRAS_ROWS] = {
     "warrior_rival", "lunar_springs",
     NULL, "extra_liveries", "paint_shine",
     "units", "no_assists", "bumper_mirror", "bumper_radar",
-    "replay_cameras", "car_markers", "stats_overlay", "dash_box", "follow_camera", "difficulty",
+    "replay_cameras", "car_markers", "stats_overlay", "dash_box", "tach", "follow_camera", "difficulty",
     "start", "no_movies", "card_badges", "pad_keyboard", NULL, NULL, NULL, "update_check", NULL
 };
 
@@ -184,7 +184,7 @@ static StartScreen start_stepped(StartScreen now, int step)
 static void value(PortExtras *e, int16_t unlock, int row, char out[16])
 {
     static const char *const START[3] = { "Game Mode", "Multiplayer", "Single player" };   /* by StartScreen; the row's order is START_ORDER */
-    static const char *const DASH_BOX[3] = { "Map", "Gear lever", "Hidden" };
+    static const char *const DASH_BOX[4] = { "Map", "Clear map", "Gear lever", "Hidden" };
     static const char *const PAINT_SHINE[3] = { "Off", "Soft", "Full" };   /* PAINT_SHINE_*'s order */
     static const char *const DIFFICULTY[3] = { "Easy", "Original", "Hard" };
     static const char *const GRAVITY[3] = { "Off", "Lunar Springs", "All Tracks" };   /* LunarGravity's order */
@@ -199,7 +199,8 @@ static void value(PortExtras *e, int16_t unlock, int row, char out[16])
     else if (row == ROW_UNITS) snprintf(out, 16, "%s", shows_kmh(e) ? "km/h" : "mph");
     else if (row == ROW_UNLOCK) snprintf(out, 16, "%d", unlock);
     else if (row == ROW_LUNAR_GRAVITY) snprintf(out, 16, "%s", GRAVITY[(unsigned)e->lunar_gravity % 3]);
-    else if (row == ROW_DASH_BOX) snprintf(out, 16, "%s", DASH_BOX[(unsigned)e->dash_box % 3]);
+    else if (row == ROW_TACH) snprintf(out, 16, "%s", e->tach == TACH_HIDDEN ? "Hidden" : "Dial");
+    else if (row == ROW_DASH_BOX) snprintf(out, 16, "%s", DASH_BOX[(unsigned)e->dash_box % 4]);
     else if (row == ROW_DIFFICULTY) snprintf(out, 16, "%s", DIFFICULTY[(unsigned)e->difficulty % 3]);
     else if (row == ROW_BODY_SHINE) snprintf(out, 16, "%s", PAINT_SHINE[(unsigned)e->paint_shine % 3]);
     else if (action_row(row)) out[0] = '\0';
@@ -395,7 +396,8 @@ static void change(Page *p, PortExtras *e, int16_t *unlock, int step, const Extr
     if (flag != NULL) *flag = !*flag;
     else if (row == ROW_UNLOCK) *unlock = (int16_t)((*unlock + step + 3) % 3);
     else if (row == ROW_LUNAR_GRAVITY) e->lunar_gravity = (e->lunar_gravity + step + 3) % 3;
-    else if (row == ROW_DASH_BOX) e->dash_box = (DashBox)((e->dash_box + step + 3) % 3);
+    else if (row == ROW_DASH_BOX) e->dash_box = (DashBox)((e->dash_box + step + 4) % 4);
+    else if (row == ROW_TACH) e->tach = e->tach == TACH_HIDDEN ? TACH_DIAL : TACH_HIDDEN;
     else if (row == ROW_DIFFICULTY) e->difficulty = (e->difficulty + step + 3) % 3;
     else if (row == ROW_BODY_SHINE) e->paint_shine = (e->paint_shine + step + 3) % 3;
     else if (row == ROW_UNITS) e->units = shows_kmh(e) ? UNITS_MPH : UNITS_KMH;

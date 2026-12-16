@@ -23,7 +23,7 @@ enum { EXTRAS_BGND_W = 640, EXTRAS_BGND_H = 480 };
  *            Unlocks & mods     Warrior Rival Car, Lunar Springs Track, Unlock Level, Car Colours, Body shine (Off / Soft / Full)
  *   page 2  In-race options    Speed units, No driving assists, Bumper view mirror, Exterior views police radar,
  *                               Replay cameras in race mode, Rival car markers (F6), 3D render stats (F12),
- *                               Dash box (Map / Gear lever / Hidden), 360 Camera,
+ *                               Right panel (Map / Clear map / Gear lever / Hidden), Rev counter, 360 Camera,
  *                               Difficulty (Easy / Original / Hard)
  *  page 3  Miscellaneous      Start Screen, Intro video, Card badges, Open the log folder and Star us on GitHub (actions, no value), Restore profile defaults (an
  *                              action too, since it forgets what was changed)
@@ -51,6 +51,7 @@ enum {
     ROW_UNITS, ROW_ASSISTS, ROW_BUMPER_MIRROR, ROW_BUMPER_RADAR, ROW_REPLAY, ROW_MARKERS,   /* In-race options */
     ROW_STATS,                                     /* port: In-race options' last, the race's F12 switch */
     ROW_DASH_BOX,                                  /* port: In-race options' the dash's map box (port_extras.h) */
+    ROW_TACH,                                      /* port (#417): the outside views' rev counter, Dial / Hidden */
     ROW_FOLLOW_CAMERA,                             /* port: In-race options' 360 camera (port_extras.h's follow_camera) */
     ROW_DIFFICULTY,                                /* port: In-race options' last, Easy / Original / Hard (port_extras.h's difficulty, difficulty.h) */
     ROW_START, ROW_MOVIES,                                                                   /* Miscellaneous */

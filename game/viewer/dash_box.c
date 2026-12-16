@@ -2,7 +2,7 @@
 
 int dash_box_start_parts(DashBox mode)
 {
-    return mode == DASH_BOX_MAP;
+    return mode == DASH_BOX_MAP || mode == DASH_BOX_CLEAR;
 }
 
 int dash_box_gate_always(DashBox mode)
