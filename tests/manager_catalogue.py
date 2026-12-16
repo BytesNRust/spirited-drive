@@ -29,6 +29,15 @@ def check(ok, what, out=""):
         print("FAIL: " + what + "\n" + out, file=sys.stderr)
 
 
+def report(failed, seen):
+    line = "manager_catalogue FAILED: " + "; ".join(failed) + " | server saw: %s" % seen
+    print(line, file=sys.stderr)
+    summary = os.environ.get("GITHUB_STEP_SUMMARY")   # a CI job that prints no test output shows it on the run page
+    if summary:
+        with open(summary, "a") as f:
+            f.write(line + "\n")
+
+
 class Server(http.server.SimpleHTTPRequestHandler):
     seen = []
     late = 0.0   # seconds the index is held back
@@ -190,7 +199,7 @@ def main(manager, sign):
         check(lines(out, "catalogue: ") == ["|none"] and lines(out, "entry: ") == [], "a bad signature shows nothing", out)
         server.shutdown()
     if failures:   # the first line a log shows: which checks failed, and the requests the server saw (the retry's log keeps only the test's name)
-        print("manager_catalogue FAILED: " + "; ".join(failures) + " | server saw: %s" % Server.seen, file=sys.stderr)
+        report(failures, Server.seen)
     return 1 if failures else 0
 
 

@@ -1668,6 +1668,7 @@ if(NOT EMSCRIPTEN)
         if(Python3_FOUND)
             add_test(NAME manager_catalogue COMMAND ${Python3_EXECUTABLE} ${CMAKE_SOURCE_DIR}/tests/manager_catalogue.py $<TARGET_FILE:tnfs-launcher-catalogue>
                 $<TARGET_FILE:catalogue_sign>)
+            add_test(NAME manager_catalogue_summary COMMAND ${Python3_EXECUTABLE} -B ${CMAKE_SOURCE_DIR}/tests/manager_catalogue_summary.py)
         endif()
     endif()
     if(TARGET test_editor_proc_run)   # C programs with no shell: every system
