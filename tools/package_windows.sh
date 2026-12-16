@@ -18,7 +18,7 @@ SRC_DIR=$(cd "$(dirname "$0")/.." && pwd)
 EXE="$BUILD_DIR/tnfs.exe"
 MANAGER="$BUILD_DIR/tnfs-launcher.exe"
 VERSION_C="$BUILD_DIR/generated/tnfs_version.c"
-if [ "${WITH_MANAGER:-0}" = 1 ]; then   # Spirited Drive Manager goes in only when asked for (Build Test); the release does not ask
+if [ "${WITH_MANAGER:-0}" = 1 ]; then   # Spirited Drive Manager goes in only when asked for (Release and Build Test ask)
     [ -f "$MANAGER" ] || { echo "no tnfs-launcher.exe in $BUILD_DIR: build it (cmake --build ... --target tnfs-launcher)" >&2; exit 1; }
 else
     MANAGER=""
