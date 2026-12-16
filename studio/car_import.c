@@ -19,8 +19,6 @@
     "[--tables DIR] [--low-tables DIR] "                                                                                            \
     "[--scale S] [--steer DEGREES] [--donor CAR] [--wheel FILE.png] [--wheel-size PERCENT] [--keep-pdn] [--data DIR] [--force]"
 
-enum { WHEEL_SIZE_MIN = 50, WHEEL_SIZE_MAX = 150 };
-
 typedef struct {
     const char *piece, *obj, *low, *textures, *low_textures, *donor, *data, *tables, *low_tables, *wheel;
     double scale, steer, wheel_size;
@@ -57,8 +55,8 @@ static int parse(int argc, char **argv, Args *a, ExchangeError *err)
         else if (strcmp(argv[i], "--donor") == 0 && has_value) a->donor = argv[++i];
         else if (strcmp(argv[i], "--wheel") == 0 && has_value) a->wheel = argv[++i];
         else if (strcmp(argv[i], "--wheel-size") == 0 && has_value) {
-            if (!number(argv[++i], &a->wheel_size) || !(a->wheel_size >= WHEEL_SIZE_MIN && a->wheel_size <= WHEEL_SIZE_MAX)) {
-                exchange_fail(err, "--wheel-size '%s' is not a percent between %d and %d", argv[i], WHEEL_SIZE_MIN, WHEEL_SIZE_MAX);
+            if (!number(argv[++i], &a->wheel_size) || !(a->wheel_size >= CAR_IMPORT_WHEEL_SIZE_MIN && a->wheel_size <= CAR_IMPORT_WHEEL_SIZE_MAX)) {
+                exchange_fail(err, "--wheel-size '%s' is not a percent between %d and %d", argv[i], CAR_IMPORT_WHEEL_SIZE_MIN, CAR_IMPORT_WHEEL_SIZE_MAX);
                 return 0;
             }
         }

@@ -18,4 +18,9 @@ int car_new_stem(const char *cars_dir, const char *id, char *stem, size_t cap);
  * 1 when made, `kit` the folder; 0 with `why` in words, nothing left behind. */
 int car_new_kit(const char *cd, const char *port, const char *cars_dir, const char *template_word, const char *name, const char *id, char *kit, size_t kit_cap, char *why, size_t why_cap);
 
+/* Makes <cars_dir>/<id> from the car `code` of a Need for Speed III disc (`tnfs-studio nfs3 import` into a piece, then `car kit`), over the
+ * car of `template_word`; the wheels at `wheel_size` percent. Otherwise as car_new_kit: the folder must not be there, nothing is left behind. */
+int car_nfs3_kit(const char *disc, const char *code, const char *cd, const char *port, const char *cars_dir, const char *template_word, const char *id,
+                 int wheel_size, char *why, size_t why_cap);
+
 #endif

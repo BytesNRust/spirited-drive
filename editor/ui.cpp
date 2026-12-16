@@ -654,7 +654,7 @@ void ui_frame(SDL_Renderer *ren, App *a)
     zip_dialog(a);
     catalogue_panel(a);
     wizard_popup(a);
-    import_popup(a);
+    import_popup(a, ren);
     physics_popup(a);
     settings_popup(a);
     open_error_popup(a);

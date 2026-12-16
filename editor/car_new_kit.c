@@ -1,5 +1,6 @@
 /* See car_new_kit.h. */
 #include "car_new_kit.h"
+#include "studio/nfs3.h"
 
 #include "car_export.h"
 #include "card_central.h"
@@ -188,6 +189,31 @@ static int donor_look(const char *kit, const char *cd, const char *cars_dir, int
         snprintf(to, sizeof to, "%s/%s", kit, car_kit_path(copy[k].to));
         ok = copy_over(from, to, why, cap);
     }
+    return ok;
+}
+
+int car_nfs3_kit(const char *disc, const char *code, const char *cd, const char *port, const char *cars_dir, const char *template_word, const char *id,
+                 int wheel_size, char *why, size_t why_cap)
+{
+    char kit[PATH], piece[PATH], tmp[PATH];
+    if (snprintf(kit, sizeof kit, "%s/%s", cars_dir, id) >= (int)sizeof kit || snprintf(piece, sizeof piece, "%s.piece", kit) >= (int)sizeof piece ||
+        snprintf(tmp, sizeof tmp, "%s.making", kit) >= (int)sizeof tmp)
+        return refuse(why, why_cap, "the path is too long", kit);
+    struct stat st;
+    if (lstat(kit, &st) == 0) return refuse(why, why_cap, id, "is already in your projects");
+    char p[PATH], c[64], d[PATH], port_dir[PATH], t[64], i[64], size[16], o[PATH];
+    snprintf(p, sizeof p, "%s", disc), snprintf(c, sizeof c, "%s", code), snprintf(d, sizeof d, "%s", cd), snprintf(port_dir, sizeof port_dir, "%s", port);
+    snprintf(t, sizeof t, "%s", template_word), snprintf(i, sizeof i, "%s", id), snprintf(o, sizeof o, "%s", piece);
+    snprintf(size, sizeof size, "%d", wheel_size);
+    char *argv[] = { "nfs3", "import", p, c, o, "--donor", t, "--id", i, "--data", d, "--port-data", port_dir, "--wheel-size", size, "--force" };
+    ExchangeError err = { { 0 } };
+    int ok = nfs3_command((int)(sizeof argv / sizeof argv[0]), argv, &err);
+    ok = ok && car_kit_from_piece(piece, tmp, &err);
+    ok = ok && car_kit_save_base(tmp, slot_stems(SLOT_CAR)[car_template_model(template_word)], &err);
+    if (!ok) refuse(why, why_cap, "not imported", err.message);
+    if (ok && rename(tmp, kit) != 0) ok = refuse(why, why_cap, "cannot make the project", strerror(errno));
+    fsio_remove_tree(piece);
+    if (!ok) fsio_remove_tree(tmp);
     return ok;
 }
 

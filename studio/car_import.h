@@ -26,6 +26,9 @@ int obj_file_read(const char *path, ObjModel *model, char *mtl_dir, size_t cap, 
 /* argv[0] is "car", argv[1] "import". 0 with `err` filled on failure. */
 int car_import_command(int argc, char **argv, ExchangeError *err);
 /* car_import_command with the model's own paint shades (formats/car_import.h own_ramp); NULL keeps the donor's palettes */
+/* --wheel-size's range, percent */
+enum { CAR_IMPORT_WHEEL_SIZE_MIN = 50, CAR_IMPORT_WHEEL_SIZE_MAX = 150 };
+
 int car_import_run(int argc, char **argv, const uint8_t *own_ramp, ExchangeError *err);
 /* the car piece's mod.ini in `info` (type=car with a stem); 0 with `err` filled otherwise */
 int car_piece_card(const char *piece, ModInfo *info, ExchangeError *err);
