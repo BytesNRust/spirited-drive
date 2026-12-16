@@ -51,7 +51,9 @@ for image in "$@"; do
         test -s /usr/share/doc/spirited-drive/copyright
         if [ "${WITH_MANAGER:-0}" = 1 ]; then
             # in the package, not on the system: clean images (Ubuntu) install nothing under /usr/share/doc but copyright files
-            dpkg-deb -c /tmp/new.deb | grep -q "usr/share/doc/spirited-drive/LICENSES/MIT-imgui.txt\$"
+            for lic in MIT-imgui OFL-AtkinsonHyperlegible OFL-CopperplateCC; do
+                dpkg-deb -c /tmp/new.deb | grep -q "usr/share/doc/spirited-drive/LICENSES/$lic.txt\$"
+            done
             test -s /usr/share/applications/spirited-drive-manager.desktop
             test -s /usr/share/icons/hicolor/256x256/apps/spirited-drive-manager.png
             ldd /opt/spirited-drive/tnfs-launcher > /tmp/libs.txt
