@@ -98,7 +98,7 @@ One screen for everything the original hid behind typed codes and for what we ad
 - **Difficulty** (Restomod): Easy, Original or Hard, for rivals, police and traffic together.
 - **Seeing behind** (Restomod): the full 360 camera with a Look back button, and a mirror in the bumper view as in the cockpit view.
 - **More cameras** (Restomod): the replay cameras while you race, and the police radar in the exterior views.
-- **Your dash**: speed in mph or km/h, and the map, the gear lever or nothing in the dash box.
+- **Your dash**: speed in mph or km/h, the map (boxed or clear over the road), the gear lever or nothing in the right panel, and a rev counter you can hide.
 
 ## Network races
 

@@ -157,7 +157,7 @@ static void test_every_screen_shows_its_rows(void)
     const char *const LABELS[EXTRAS_ROWS] = {
         "Explode mode", "Nitro mode", "Turbo mode", "Warrior Player Car", "Lunar Gravity", "Warrior Rival Car", "Lunar Springs Track",
         "Unlock Level", "Car Colours", "Body shine", "Speed units", "No driving assists", "Bumper view mirror", "Exterior views police radar",
-        "Replay cameras in race mode", "Rival car markers", "3D render stats", "Dash box", "360 Camera", "Difficulty",
+        "Replay cameras in race mode", "Rival car markers", "3D render stats", "Right panel", "Rev counter", "360 Camera", "Difficulty",
         "Start Screen", "Intro video", "Card badges (track, car)", "On-screen keyboard", "Open the log folder", "Star us on GitHub",
         "Restore profile defaults", "Statistics", "New usage ID" };
     int seen[EXTRAS_ROWS] = { 0 };
@@ -233,6 +233,26 @@ static void test_body_shine_row_cycles_and_saves(void)
         run(&r, keys, n);
         CHECK_EQ_INT(r.fake.saved.paint_shine, CASES[c].saved);
         CHECK(shown(&r.fake, "Body shine"));
+        CHECK(shown(&r.fake, CASES[c].word));
+    }
+}
+
+/* #417: "Right panel" goes Map / Clear map, "Rev counter" Dial / Hidden on the Race screen, and Done saves them */
+static void test_right_panel_and_rev_counter_rows(void)
+{
+    static const struct { int row; const char *label, *word; } CASES[] = { { ROW_DASH_BOX, "Right panel", "Clear map" }, { ROW_TACH, "Rev counter", "Hidden" } };
+    for (int c = 0; c < 2; c++) {
+        Rig r;
+        int keys[48] = {0};
+        int n = keys_to_row(keys, CASES[c].row);
+        keys[n++] = RIGHT;
+        n = finish_downs(keys, n, CASES[c].row);
+        keys[n++] = ENTER;
+        setup(&r);
+        run(&r, keys, n);
+        CHECK_EQ_INT(r.fake.saved.dash_box, c == 0 ? DASH_BOX_CLEAR : DASH_BOX_MAP);
+        CHECK_EQ_INT(r.fake.saved.tach, c == 1 ? TACH_HIDDEN : TACH_DIAL);
+        CHECK(shown(&r.fake, CASES[c].label));
         CHECK(shown(&r.fake, CASES[c].word));
     }
 }
@@ -1130,6 +1150,7 @@ int main(void)
     test_card_badges_row_toggles_saves_and_escapes();
     test_on_screen_keyboard_row_toggles_saves_and_escapes();
     test_difficulty_row_cycles_saves_and_escapes();
+    test_right_panel_and_rev_counter_rows();
     test_body_shine_row_cycles_and_saves();
     test_speed_units_row_reads_mph_in_english();
     test_speed_units_toggle_saves_kmh();
