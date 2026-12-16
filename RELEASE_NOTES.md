@@ -17,7 +17,7 @@ On the first start, point the game at your CD, a folder with its files, or an IS
 
 ## New in 0.16.6
 
-- **Body shine** now starts on Soft instead of Full; your own choice in Settings is kept.
+- **Body shine** (Restomod) now starts on Soft. If you played 0.16.5, yours may still be on Full: change it in Customize Spirited Drive, Unlocks & mods.
 - **Audio screen:** the volume sliders move faster while a key or gamepad button is held, and dragging one with the mouse follows the pointer smoothly.
 - **Car Setup:** moving between rows with the keys or the gamepad now clicks, like the other menus.
 - **Fog, rain and snow** draw a little faster, with practically the same picture.
