@@ -81,6 +81,9 @@ game="$work/no such game"
 run play
 grep -q '^game not started: .' "$work/out" || fail "a game that cannot start went unsaid"
 [ -z "$got" ] || fail "something was started"
+# the window says what the player can do, not the system's words (those go to the log)
+grep -q '^message: The game could not be started\. Check Settings > Game' "$work/out" || fail "no plain message: $(grep '^message' "$work/out")"
+! grep '^message:' "$work/out" | grep -qi 'posix\|spawn\|descriptor\|No such file' || fail "the message shows the system's text"
 
 # with no game found, Choose the game asks for its program ("pick:PATH" answers the dialog); it is kept for the next start
 game="$work/chosen game"

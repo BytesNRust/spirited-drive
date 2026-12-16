@@ -266,8 +266,9 @@ static void play_step(Manager *m, PlayRun *run, const char *user)
         play_choice_save(m->player_folder, &m->choice);
         m->running = play_start(run, args, why, sizeof why);
         if (!m->running) {
-            snprintf(m->message, sizeof m->message, "The game could not be started: %s", why);
-            printf("game not started: %s\n", why);
+            snprintf(m->message, sizeof m->message, "The game could not be started. Check Settings > Game, or choose the game again.");
+            printf("game not started: %s\n", why);   /* the technical text: the log, not the window */
+            SDL_Log("game not started: %s", why);
         }
     } else if (m->running && !play_poll(run)) {
         m->running = 0;
@@ -444,6 +445,8 @@ int main(int argc, char **argv)
                 float x, y, w, h;
                 if (ui_probe_find("play", &x, &y, &w, &h)) printf("play button: %.0f|%.0f|%.0f|%.0f\n", x, y, w, h);
             }
+            if (m.message[0] != '\0') printf("message: %s\n", m.message);
+            if (m.page == PAGE_SETTINGS) printf("settings: %s\n", manager_game_state(&m));
             if (m.page == PAGE_PLAY) printf("play header: Spirited Drive %s|icon=%s\n", TNFS_VERSION, m.icon != NULL ? "yes" : "no");
             if (m.choice.mode == PLAY_RESTOMOD && m.notice[0] != '\0') printf("notice: %s\n", m.notice);
             if (m.page == PAGE_EDITIONS && model.why[0] != '\0') printf("why: %s\n", model.why);
