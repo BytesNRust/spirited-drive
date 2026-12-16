@@ -19,6 +19,11 @@
 
 enum { DEPTH = 6 };
 
+static unsigned g_changes;
+
+unsigned library_changes(void) { return g_changes; }
+void library_changed(void) { ++g_changes; }
+
 static int exists(const char *dir, const char *rel)
 {
     char path[LIBRARY_PATH + 64];
@@ -77,6 +82,7 @@ int library_origin_save_clone(const char *dir, const char *base)
     FILE *f = fopen(path, "w");
     if (f == NULL) return 0;
     fprintf(f, "origin=clone\nbase=%s\n", base);
+    library_changed();
     return fclose(f) == 0;
 }
 
@@ -102,6 +108,7 @@ static int record_write(const char *dir, const CheckRecord *r)
     snprintf(path, sizeof path, "%s/studio/check.ini", dir);
     FILE *f = fopen(path, "w");
     if (f == NULL) return 0;
+    library_changed();
     if (r->problems[0] != '\0') fprintf(f, "problems=%s\ntime=%s\n", r->problems, r->time);
     if (r->packed[0] != '\0') fprintf(f, "packed=%s\npacked_hash=%s\npacked_time=%s\n", r->packed, r->packed_hash, r->packed_time);
     return fclose(f) == 0;
@@ -287,6 +294,27 @@ static int fold_copies(LibraryRow *rows, int n)
         rows[kept++] = *r;
     }
     return kept;
+}
+
+int library_row(const char *dir, LibraryRow *r)
+{
+    char parent[LIBRARY_PATH];
+    if (snprintf(parent, sizeof parent, "%s", dir) >= (int)sizeof parent) return 0;
+    char *slash = strrchr(parent, '/');
+    if (slash != NULL) *slash = '\0';
+    const char *id = slash != NULL ? slash + 1 : dir;
+    const char *up = slash != NULL ? strrchr(parent, '/') : NULL;
+    const char *group_name = slash == NULL ? "" : up != NULL ? up + 1 : parent;
+    const int group = strcmp(group_name, "tweaks") == 0 ? 2 : exists(dir, "project.ini") || exists(dir, "original.ini") || track_kit_present(dir) ? 1 : 0;
+    if (!make_row(dir, id, group, r)) return 0;
+    if (r->origin != LIBRARY_ORIGIN_RETOUCH && r->edits[0] != '\0') {   /* a working copy: fold_copies, for one */
+        char tweak[LIBRARY_PATH + LIBRARY_NAME + 16];
+        LibraryRow of;
+        snprintf(tweak, sizeof tweak, "%s/../../tweaks/%s", dir, r->edits);
+        if (make_row(tweak, r->edits, 2, &of)) *r = of;
+        else if (r->copy) r->origin = LIBRARY_ORIGIN_RETOUCH;
+    }
+    return 1;
 }
 
 int library_scan(const char *workspace, LibraryRow *rows, int cap)

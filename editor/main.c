@@ -905,7 +905,7 @@ static int run(App *a, const Options *o)
             a->reveal[0] = '\0';
         }
         if (a->go != APP_ACT_NONE) {
-            if (headless) a->go = APP_ACT_NONE;   /* a headless run ends by its frames: no dialog, no quit of its own */
+            if (headless && a->go != APP_ACT_MAIN) a->go = APP_ACT_NONE;   /* a headless run ends by its frames: no dialog, no quit of its own (back to the Library is neither) */
             else if (run_go(win, a)) quit = 1;
         }
         uint64_t t = perf_begin();
