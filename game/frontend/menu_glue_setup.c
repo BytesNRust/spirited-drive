@@ -469,8 +469,13 @@ static void panel_run(int car, const uint8_t *palette, const SetupPanelLink *lin
         last_x = hx, last_y = hy;
         switch (press) {
         case GALLERY_KEY_ESCAPE: close = 1; break;
-        case GALLERY_KEY_UP: p.row = row_step(&p, -1), changed = 1; break;
-        case GALLERY_KEY_DOWN: p.row = row_step(&p, 1), changed = 1; break;
+        case GALLERY_KEY_UP:
+        case GALLERY_KEY_DOWN: {   /* a row lit by a key or the pad sounds as one lit by the pointer */
+            const int was = p.row;
+            p.row = row_step(&p, press == GALLERY_KEY_UP ? -1 : 1), changed = 1;
+            if (p.row != was) menu_audio_sound(MOVED_SOUND);
+            break;
+        }
         case GALLERY_KEY_LEFT: value_step(&p, -1), changed = 1; break;
         case GALLERY_KEY_RIGHT: value_step(&p, 1), changed = 1; break;
         case KEY_SPACE:   /* the pad's accept button */
