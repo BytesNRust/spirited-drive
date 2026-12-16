@@ -26,6 +26,7 @@ grep -q 'check_dmg_contents.sh' "$bt" || fail "Build Test does not check the DMG
 grep -q 'GAME_ONLY' "$pk" || fail "package_macos.sh does not know GAME_ONLY"
 grep -q 'pack_app "$MANAGER_NAME"' "$pk" || fail "package_macos.sh does not pack Spirited Drive Manager"
 [ "$(grep -c -- '--target tnfs-launcher' "$bt")" = 3 ] || fail "Build Test does not build the Manager on the three systems"
+grep -q 'check_dmg_manager.sh dist' "$bt" || fail "Build Test does not start the Manager inside the game's app"
 grep -q 'NSLocalNetworkUsageDescription' "$pk" || fail "the app does not say why it reaches the local network"
 if ! command -v hdiutil > /dev/null 2>&1; then
     [ "$fails" = 0 ] && { echo "SKIPPED-PART: package_game_only: no hdiutil, the DMG part is skipped (the workflow checks are ok)"; exit 0; }
@@ -70,4 +71,22 @@ mk inside
 "$chk" "$work/both.dmg" 0 > /dev/null 2>&1 && fail "a DMG with Studio passed with STUDIO 0 (it must be the game only)"
 "$chk" "$work/stray.dmg" 0 > /dev/null 2>&1 && fail "a DMG with a stray folder passed"
 [ "$fails" = 0 ] || exit 1
+# check_dmg_manager.sh starts the Manager inside the game's app: it has to run and to name that app's own game
+run=$repo/tools/check_dmg_manager.sh
+stub() {   # NAME LINE: a DMG whose game app holds a Manager that runs LINE
+    mkdir -p "$work/$1/Spirited Drive.app/Contents/MacOS"
+    printf '#!/bin/sh\n%s\n' "$2" > "$work/$1/Spirited Drive.app/Contents/MacOS/tnfs-launcher"
+    chmod +x "$work/$1/Spirited Drive.app/Contents/MacOS/tnfs-launcher"
+    hdiutil makehybrid -quiet -hfs -default-volume-name T -o "$work/$1.dmg" "$work/$1"
+}
+stub own 'echo "game: $(cd "$(dirname "$0")" && pwd -P)/tnfs"'
+stub dotted 'c=$(cd "$(dirname "$0")/.." && pwd -P); echo "game: $c/Resources/../MacOS/tnfs"'
+mkdir -p "$work/dotted/Spirited Drive.app/Contents/Resources" && : > "$work/dotted/Spirited Drive.app/Contents/MacOS/tnfs" && hdiutil makehybrid -quiet -ov -hfs -default-volume-name T -o "$work/dotted.dmg" "$work/dotted"
+"$run" "$work/dotted.dmg" > /dev/null 2>&1 || fail "a game named through Resources/.. did not pass"
+stub other 'echo "game: /Applications/Spirited Drive.app/Contents/MacOS/tnfs"'
+stub dies 'echo "game: $(cd "$(dirname "$0")" && pwd -P)/tnfs"; exit 1'
+"$run" "$work/own.dmg" > /dev/null 2>&1 || fail "a Manager that names its own app's game did not pass"
+"$run" "$work/other.dmg" > /dev/null 2>&1 && fail "a Manager that names another game passed"
+"$run" "$work/dies.dmg" > /dev/null 2>&1 && fail "a Manager that dies passed"
+"$run" "$work/game.dmg" > /dev/null 2>&1 && fail "a DMG with no Manager inside passed"
 echo "ok"

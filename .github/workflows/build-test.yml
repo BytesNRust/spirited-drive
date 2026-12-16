@@ -167,6 +167,9 @@ jobs:
           STUDIO: ${{ inputs.studio && '1' || '0' }}
         run: tools/check_dmg_contents.sh dist/*.dmg "$STUDIO" "$WITH_MANAGER"
 
+      - name: The Manager inside the game's app starts and finds its game
+        run: tools/check_dmg_manager.sh dist/*.dmg
+
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02   # v4
         with:
           name: spirited-drive-macos-${{ inputs.update_test && 'UPDATE-TEST-' || '' }}${{ github.sha }}
