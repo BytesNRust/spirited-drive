@@ -35,18 +35,25 @@ if "$studio" nfs3 import "$work/disc" BAD "$work/p-bad" > "$work/out" 2>&1; then
 if "$studio" nfs3 import "$work/disc" TEST "$work/p-test" > "$work/out" 2>&1; then fail "a car with no wheels was imported"; fi
 [ ! -e "$work/p-none" ] && [ ! -e "$work/p-bad" ] && [ ! -e "$work/p-test" ] || fail "a refused import left a piece"
 
+# a PNG's width and height, from its header
+png_size() { od -An -tu1 -j16 -N8 "$1" | awk 'NR == 1 { print $1*16777216+$2*65536+$3*256+$4, $5*16777216+$6*65536+$7*256+$8 }'; }
+
 donor=$(find "$original/" -iname DVIPER.CFM 2>/dev/null | head -n 1)
 if [ -z "$donor" ]; then echo "ok (no CD: import left out)"; exit 0; fi
 for disc in "$work/disc" "$work/disc.iso"; do
     piece="$work/piece-$(basename "$disc")"
     "$studio" nfs3 import "$disc" FULL "$piece" --data "$original" --port-data "$port" > "$work/out" 2>&1 || fail "import of $disc failed"
-    for line in id=nfs3-full name=FULL stem=NFULL sound_from=viper; do grep -qx "$line" "$piece/mod.ini" || fail "mod.ini has no $line"; done
+    for line in id=nfs3-full "name=Made Up Car" stem=NFULL sound_from=viper photos=photo1.png,photo2.png; do grep -qx "$line" "$piece/mod.ini" || fail "mod.ini has no $line"; done
     cfm=$(find "$piece" -name NFULL.CFM | head -n 1)
     [ -n "$cfm" ] || fail "no CFM"
     ! cmp -s "$cfm" "$donor" || fail "the CFM is still the donor's"
     [ ! -e "$piece/nfs3_source" ] || fail "the converted model was left in the piece"
     grep -qx "abs=yes" "$piece/mod.ini" || fail "the card does not say the car has ABS"
-    grep -qx "paints=Red:ff0000,Blue:0000ff" "$piece/mod.ini" || fail "the card does not offer the disc's colours"
+    grep -qx "paints=Scarlet:ff0000,Sea Blue:0000ff" "$piece/mod.ini" || fail "the card does not offer the disc's colours"
+    # the showroom's slides, their black bars cut, and the first as Control Central's card
+    for photo in photo1.png photo2.png; do [ -s "$piece/$photo" ] || fail "no $photo"; done
+    [ "$(png_size "$piece/card.png")" = "309 166" ] || fail "the card is not the disc's picture at 309 x 166"
+    [ "$(png_size "$piece/photo1.png")" = "320 176" ] || fail "photo1 is not the slide without its bars, 320 wide"
     for mask in body_mask.png body_lo_mask.png; do [ -s "$piece/car_masks/NFULL/$mask" ] || fail "no $mask: the colours would paint nothing"; done
     "$studio" validate "$piece" > "$work/out" 2>&1 || fail "the piece does not validate"
     "$studio" unpack "$(find "$piece" -name NFULL.PBS | head -n 1)" "$piece.specs" > "$work/out" 2>&1 || fail "the piece's PBS does not unpack"

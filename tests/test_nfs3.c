@@ -3,7 +3,9 @@
  * comes from a disc. `test_nfs3 write DIR` leaves a made-up disc (a folder and an .iso of it) for tests/studio_nfs3.sh. */
 #include "formats/nfs3.h"
 #include "formats/psx_bigf.h"
+#include "formats/qfs.h"
 #include "iso_build.h"
+#include "nfs3_fedata_build.h"
 #include "test.h"
 
 #include <stdlib.h>
@@ -164,12 +166,14 @@ static size_t make_archive(uint8_t *v, size_t cap, int n, const char *const name
 
 static size_t make_full_viv(uint8_t *v, size_t cap)
 {
-    static uint8_t fce[FULL_FCE], tga[TGA];
+    static uint8_t fce[FULL_FCE], tga[TGA], eng[1024];
     make_full_fce(fce), make_tga(tga);
-    const char *const names[] = { "car.fce", "carp.txt", "car00.tga" };
-    const void *const data[] = { fce, FULL_CARP, tga };
-    const size_t sizes[] = { sizeof fce, sizeof FULL_CARP - 1, sizeof tga };
-    return make_archive(v, cap, 3, names, data, sizes);
+    static const char *const COLOURS[] = { "Scarlet", "Sea Blue" };
+    const size_t eng_size = build_fedata(eng, "Made Up Car", COLOURS, 2);
+    const char *const names[] = { "car.fce", "carp.txt", "car00.tga", "fedata.eng" };
+    const void *const data[] = { fce, FULL_CARP, tga, eng };
+    const size_t sizes[] = { sizeof fce, sizeof FULL_CARP - 1, sizeof tga, eng_size };
+    return make_archive(v, cap, 4, names, data, sizes);
 }
 
 static void test_mesh(void)
@@ -263,13 +267,13 @@ static int write_disc(const char *dir)
     make_fce(f);
     const size_t n = make_viv(viv, sizeof viv, f, sizeof f);
     static const char *const FOLDERS[] = { "disc", "disc/GameData", "disc/GameData/CarModel", "disc/GameData/CarModel/TEST", "disc/GameData/CarModel/BAD", "disc/GameData/CarModel/TRAFFIC",
-                                          "disc/GameData/CarModel/FULL" };
+                                          "disc/GameData/CarModel/FULL", "disc/FeData", "disc/FeData/Art", "disc/FeData/Art/Showcase" };
     char path[1024];
     for (size_t i = 0; i < sizeof FOLDERS / sizeof FOLDERS[0]; i++) {
         snprintf(path, sizeof path, "%s/%s", dir, FOLDERS[i]);
         if (make_dir(path) != 0) return 0;
     }
-    static uint8_t full[FULL_FCE + TGA + 1024];
+    static uint8_t full[FULL_FCE + TGA + 2048];
     const size_t full_n = make_full_viv(full, sizeof full);
     if (full_n == 0) return 0;
     const struct { const char *name; const void *data; size_t size; } out[] = { { "TEST", viv, n }, { "BAD", "junk", 4 }, { "FULL", full, full_n } };
@@ -280,11 +284,25 @@ static int write_disc(const char *dir)
         const int ok = fwrite(out[i].data, 1, out[i].size, to) == out[i].size;
         if (fclose(to) != 0 || !ok) return 0;
     }
+    /* the showroom's slides of FULL: the first packed as the disc's are, the second not */
+    static uint8_t slide[SLIDE_MAX], packed[SLIDE_MAX * 2];
+    build_slide(slide);
+    size_t packed_size = 0;
+    if (qfs_compress(slide, sizeof slide, packed, sizeof packed, &packed_size) != QFS_OK) return 0;
+    for (int i = 1; i <= 2; i++) {
+        snprintf(path, sizeof path, "%s/disc/FeData/Art/Showcase/SlFull0%d.qfs", dir, i);
+        FILE *to = fopen(path, "wb");
+        if (to == NULL) return 0;
+        const size_t n_slide = i == 1 ? packed_size : sizeof slide;
+        const int ok = fwrite(i == 1 ? packed : slide, 1, n_slide, to) == n_slide;
+        if (fclose(to) != 0 || !ok) return 0;
+    }
     const IsoBuildFile files[] = { { "GAMEDATA/CARMODEL/TEST/CAR.VIV", viv, n }, { "GAMEDATA/CARMODEL/BAD/CAR.VIV", "junk", 4 },
                                   { "GAMEDATA/CARMODEL/TRAFFIC/README", "a folder with no car of its own", 31 },
-                                  { "GAMEDATA/CARMODEL/FULL/CAR.VIV", full, full_n } };
+                                  { "GAMEDATA/CARMODEL/FULL/CAR.VIV", full, full_n },
+                                  { "FEDATA/ART/SHOWCASE/SLFULL01.QFS", packed, packed_size }, { "FEDATA/ART/SHOWCASE/SLFULL02.QFS", slide, sizeof slide } };
     snprintf(path, sizeof path, "%s/disc.iso", dir);
-    return iso_build(path, files, 4);
+    return iso_build(path, files, (int)(sizeof files / sizeof files[0]));
 }
 
 int main(int argc, char **argv)

@@ -177,6 +177,7 @@ add_library(tnfs_core STATIC
     core/formats/psx_bigf.c
     core/formats/nfs3.c
     core/formats/nfs3_model.c
+    core/formats/nfs3_fedata.c
     core/formats/nfs3_physics.c
     core/formats/pbs_fields.c
     core/formats/limits.c
@@ -2041,6 +2042,10 @@ foreach(name added_gallery_tints input_stand_in_start cd_args net_udp_log log_pa
     target_link_libraries(test_nfs3_model PRIVATE tnfs_core)
     target_compile_options(test_nfs3_model PRIVATE ${TNFS_WARNINGS})
     add_test(NAME nfs3_model COMMAND test_nfs3_model)
+    add_executable(test_nfs3_fedata tests/test_nfs3_fedata.c)
+    target_link_libraries(test_nfs3_fedata PRIVATE tnfs_core)
+    target_compile_options(test_nfs3_fedata PRIVATE ${TNFS_WARNINGS})
+    add_test(NAME nfs3_fedata COMMAND test_nfs3_fedata)
     add_executable(test_car_wheel_art tests/test_car_wheel_art.c)
     target_link_libraries(test_car_wheel_art PRIVATE tnfs_core)
     target_compile_options(test_car_wheel_art PRIVATE ${TNFS_WARNINGS})

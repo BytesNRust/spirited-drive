@@ -40,6 +40,7 @@ typedef struct {
     Nfs3Part parts[NFS3_PARTS];
     Nfs3Dummy dummies[NFS3_DUMMIES];
     Nfs3Colour primary[NFS3_COLOURS], secondary[NFS3_COLOURS];
+    char colour_name[NFS3_COLOURS][25];   /* the primaries' names (formats/nfs3_fedata.h); "" when the disc gives none */
 } Nfs3Car;
 
 /* Reads an FCE3 mesh. 0 with a reason in `err` when the bytes are not one or a part, a triangle or a table runs out of bounds; `out` is

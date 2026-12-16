@@ -176,6 +176,14 @@ int main(void)
         png_free(mask.pixels);
     }
     nfs3_model_free(&m);
+
+    /* the disc's own names; a colour with none is named by its hue, a name said twice gets a number */
+    snprintf(car.colour_name[0], sizeof car.colour_name[0], "Rosso Corsa");
+    snprintf(car.colour_name[3], sizeof car.colour_name[3], "rosso corsa");
+    CHECK(nfs3_model_make(&car, tga, len, 1.9, &m, &err));
+    CHECK(strcmp(m.paints, "Rosso Corsa:ff0000,Blue:0000ff,rosso corsa 2:0000c8") == 0);
+    nfs3_model_free(&m);
+    memset(car.colour_name, 0, sizeof car.colour_name);
     car.n_colours = 1;
     /* the game reads a texture's mask only when the texture's name is letters and digits (car_mask.h) */
     char texture[4];
