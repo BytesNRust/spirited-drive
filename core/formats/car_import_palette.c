@@ -68,20 +68,26 @@ static int median_cut(Colour *c, size_t count, int want, uint8_t *out)
     return boxes;
 }
 
+static int count_picture(const SetFile *f, const char *name, uint32_t *histogram, ExchangeError *err)
+{
+    PngImage img;
+    const PngResult r = png_read(f->data, f->size, &img);
+    if (r != PNG_OK) { exchange_fail(err, "%s: %s", name, png_result_str(r)); return 0; }
+    for (size_t i = 0; i < (size_t)img.width * img.height; i++) {
+        const uint8_t *c = img.indexed ? img.palette + 3 * img.pixels[i] : img.pixels + 4 * i;
+        if (img.indexed || c[3] >= CLEAR_UNDER) histogram[key(c[0] >> 2, c[1] >> 2, c[2] >> 2)]++;
+    }
+    png_free(img.pixels);
+    return 1;
+}
+
 /* the colours of the pictures the materials name */
 static int count_pictures(const ObjModel *obj, const FileSet *pngs, uint32_t *histogram, ExchangeError *err)
 {
     for (uint32_t m = 0; m < obj->material_count; m++) {
         const SetFile *f = obj->materials[m].texture[0] && pngs != NULL ? fileset_find(pngs, obj->materials[m].texture) : NULL;
         if (f == NULL) continue;   /* the bank's own step says what is missing */
-        PngImage img;
-        const PngResult r = png_read(f->data, f->size, &img);
-        if (r != PNG_OK) { exchange_fail(err, "%s: %s", obj->materials[m].texture, png_result_str(r)); return 0; }
-        for (size_t i = 0; i < (size_t)img.width * img.height; i++) {
-            const uint8_t *c = img.indexed ? img.palette + 3 * img.pixels[i] : img.pixels + 4 * i;
-            if (img.indexed || c[3] >= CLEAR_UNDER) histogram[key(c[0] >> 2, c[1] >> 2, c[2] >> 2)]++;
-        }
-        png_free(img.pixels);
+        if (!count_picture(f, obj->materials[m].texture, histogram, err)) return 0;
     }
     return 1;
 }
@@ -111,7 +117,8 @@ static uint8_t nearest(const uint8_t *pal, const uint8_t c[3])
     return (uint8_t)best;
 }
 
-int ci_bank_own_palette(CarImportBank *bank, const CarImportIn *in, const ObjModel *obj, const FileSet *pngs, ExchangeError *err)
+int ci_bank_own_palette(CarImportBank *bank, const CarImportIn *in, const ObjModel *obj, const FileSet *pngs, const FileSet *more,
+                        ExchangeError *err)
 {
     ShpiDescEntry *pal = NULL, *xxx = NULL;
     for (size_t i = 0; i < bank->count; i++) {
@@ -126,6 +133,7 @@ int ci_bank_own_palette(CarImportBank *bank, const CarImportIn *in, const ObjMod
     Colour *colours = NULL;
     int ok = histogram != NULL && count_pictures(obj, pngs, histogram, err);
     if (histogram == NULL) exchange_fail(err, "out of memory");
+    for (size_t i = 0; ok && more != NULL && i < more->count; i++) ok = count_picture(&more->file[i], more->file[i].name, histogram, err);
     for (size_t i = 0; ok && i < bank->count; i++) {
         const ShpiDescEntry *e = &bank->entry[i];
         for (size_t k = 0; is_bitmap(e) && k < (size_t)e->width * e->height; k++)

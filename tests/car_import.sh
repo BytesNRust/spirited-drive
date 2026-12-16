@@ -75,6 +75,21 @@ race "$work/box" box-car "$work/box.ppm"
 "$studio" mod pack "$work/box" "$work/box2.zip" >/dev/null 2>&1
 cmp -s "$work/box1.zip" "$work/box2.zip" || fail "mod pack of the box car gives two zips"
 
+# 1b. the box car with a wheel picture: its own tyre frames and dark wheel parts, at another size
+new box-car BOXCAR "$work/wheels"
+"$studio" car import "$work/wheels" --obj "$fixture/box.obj" --wheel "$fixture/box_paint.png" --wheel-size 120 --data "$orig" \
+    >"$work/log" 2>&1 || fail "car import with a wheel picture: $(cat "$work/log")"
+grep -q "made the four tyre frames from the wheel picture" "$work/log" || fail "no word of the wheels: $(cat "$work/log")"
+valid "$work/wheels"
+race "$work/wheels" box-car "$work/wheels.ppm"
+[ -s "$work/wheels.ppm" ] && cmp -s "$work/wheels.ppm" "$work/box.ppm" && fail "the wheel picture changes nothing in the race"
+"$studio" unpack "$work/wheels/SIMDATA/CARFAMS/BOXCAR.CFM" "$work/wh" >/dev/null 2>&1 || fail "unpack of the car with wheels"
+for t in tyr1 tyr4 circ shad; do [ -n "$(find "$work/wh/c1" -name "*_$t.png")" ] || fail "the car has no $t"; done
+for bad in "--wheel $fixture/box_paint.png --wheel-size 500" "--wheel-size 90" "--wheel $work/no-such.png"; do
+    # shellcheck disable=SC2086
+    "$studio" car import "$work/wheels" --obj "$fixture/box.obj" $bad --data "$orig" --force >"$work/log" 2>&1 && fail "car import took $bad"
+done
+
 # 2. the low-detail model from far
 echo "SKIPPED-PART: car_import: the low-detail model from far is skipped: no camera of the command line goes past car_draw_far_z"
 

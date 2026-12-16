@@ -15,6 +15,7 @@ typedef enum { KIND_SURFACE, KIND_INSIDE, KIND_OUTSIDE, KIND_WHEEL, KIND_POINT, 
 static const char *const WHEEL_NAMES[WHEELS] = { "wheel_fl", "wheel_fr", "wheel_rl", "wheel_rr" };
 static const char *const POINT_NAMES[POINTS] = { "smok", "fl0", "fl1", "fr0", "fr1", "rl0", "rl1", "rr0", "rr1" };
 static const char *const LIGHT_NAMES[LIGHTS] = { "lt_frnt", "rt_frnt", "lt_rear", "rt_rear" };
+static const char *const FRAME_NAMES[TYRE_REFS - 2] = { "tyr1", "tyr2", "tyr3", "tyr4" };
 static const char *const GROUP_NAMES[GROUPS] = { "inside", "surface", "outside" };
 static const char *const TYRE_LABELS[TYRE_REFS] = { "frntires", "rertires", "tire1", "tire2", "tire3", "tire4" };
 
@@ -29,6 +30,7 @@ typedef struct {
     uint32_t *face_polygon;           /* per face: its first polygon */
     uint8_t *polygon_group;           /* per polygon: GROUP_NAMES index */
     uint8_t *donor_group;             /* per donor polygon: GROUP_NAMES index, or GROUPS */
+    uint32_t body_polygons;            /* the model's own: the wheel backs come after them */
     MeshDesc *out;
     CarImportBank *bank;
     ExchangeError *err;
@@ -96,6 +98,24 @@ static int vertices(Build *b)
     return 1;
 }
 
+/* with a wheel picture, the wheels at wheel_percent of the author's size, about their middle and still on the ground */
+static void size_wheels(Build *b)
+{
+    if (b->in->wheel_png == NULL || b->in->wheel_percent == 0 || b->in->wheel_percent == 100) return;
+    const double s = b->in->wheel_percent / 100.0;
+    for (int w = 0; w < WHEELS; w++) {
+        if (b->wheel[w] < 0) continue;
+        const ObjObject *o = &b->obj->objects[b->wheel[w]];
+        MeshVertex *v = b->out->vertices + o->first_vertex;
+        int32_t low = INT32_MAX, back = INT32_MAX, front = INT32_MIN;
+        for (uint32_t i = 0; i < o->vertex_count; i++)
+            low = v[i].y < low ? v[i].y : low, back = v[i].z < back ? v[i].z : back, front = v[i].z > front ? v[i].z : front;
+        const double mid = (back + front) / 2.0;
+        for (uint32_t i = 0; i < o->vertex_count; i++)
+            v[i].y = low + (int32_t)lround((v[i].y - low) * s), v[i].z = (int32_t)lround(mid + (v[i].z - mid) * s);
+    }
+}
+
 static int add_ref(Build *b, MeshTexture t)
 {
     MeshDesc *m = b->out;
@@ -114,8 +134,10 @@ static int tyre_refs(Build *b, const ShpiDescEntry *donor_bank, size_t donor_cou
             const MeshTexture *t = &b->donor->textures[i];
             if (strncmp(t->label, TYRE_LABELS[k], sizeof t->label) != 0) continue;
             found = 1;
+            MeshTexture ref = *t;
             const ShpiDescEntry *e = t->name[0] != '\0' ? ci_bank_find(donor_bank, donor_count, t->name) : NULL;
-            if (add_ref(b, *t) < 0 || (e != NULL && !ci_bank_keep(b->bank, e, b->err))) return 0;
+            if (b->in->wheel_png != NULL && k >= 2) memcpy(ref.name, FRAME_NAMES[k - 2], 4), e = NULL;   /* the car's own frames */
+            if (add_ref(b, ref) < 0 || (e != NULL && !ci_bank_keep(b->bank, e, b->err))) return 0;
         }
         if (!found) { exchange_fail(b->err, "the donor has no texture reference '%s'", TYRE_LABELS[k]); return 0; }
     }
@@ -336,6 +358,7 @@ static int points(Build *b)
         if (k == 0) {
             int32_t lo[3], hi[3];
             box_of(m, m->vertex_count, lo, hi);
+            if (!ci_grow((void **)&m->vertices, m->vertex_count + 1, sizeof *m->vertices, b->err)) return 0;
             m->vertices[m->vertex_count] = (MeshVertex){ (lo[0] + hi[0]) / 2, lo[1] + (hi[1] - lo[1]) * 3 / 4, lo[2] + (hi[2] - lo[2]) * 18 / 100 };
             c->value = m->vertex_count++;
             ci_note(b->in, "made the point smok (the exhaust) at the back of the body");
@@ -356,7 +379,7 @@ static uint32_t nearest_polygon(const Build *b, double x, double y, double z)
     const MeshDesc *m = b->out;
     uint32_t best = 0;
     double best_d = 1e300;
-    for (uint32_t i = 0; i < m->polygon_count; i++) {
+    for (uint32_t i = 0; i < b->body_polygons; i++) {
         const MeshDescPolygon *p = &m->polygons[i];
         if (p->texture < TYRE_REFS) continue;
         const int n = p->flags & 7;
@@ -438,6 +461,43 @@ static int parts(Build *b)
     return 1;
 }
 
+/* the bank's palette and, with a wheel picture, the car's tyre frames and the donor's dark wheel parts */
+static int bank_pictures(Build *b, const ShpiDescEntry *donor_bank, size_t donor_count)
+{
+    const FileSet *pngs = b->level == 0 ? b->in->high_pngs : b->in->low_pngs;
+    const int wheels = b->level == 0 && b->in->wheel_png != NULL;
+    FileSet frames;
+    fileset_init(&frames);
+    int ok = 1;
+    if (wheels) {
+        static const char *const BACKS[2] = { "circ", "shad" };
+        for (int k = 0; ok && k < 2; k++) {
+            const ShpiDescEntry *e = ci_bank_find(donor_bank, donor_count, BACKS[k]);
+            ok = e == NULL || ci_bank_keep(b->bank, e, b->err);
+        }
+        const ShpiDescEntry *was = ci_bank_find(donor_bank, donor_count, FRAME_NAMES[0]);
+        ok = ok && ci_wheel_pictures(b->in, was != NULL ? was->width : 41, &frames, b->err);
+    }
+    if (ok && b->in->own_ramp != NULL) ok = ci_bank_own_palette(b->bank, b->in, b->obj, pngs, &frames, b->err);
+    for (size_t i = 0; ok && i < frames.count; i++)
+        ok = ci_bank_png(b->bank, frames.file[i].name, frames.file[i].data, frames.file[i].size, b->in, b->err);
+    if (ok && wheels) ci_note(b->in, "made the four tyre frames from the wheel picture");
+    fileset_free(&frames);
+    return ok;
+}
+
+/* with a wheel picture, the disc by each wheel and the wall across each axle (car_import_wheels.c) */
+static int wheel_backs(Build *b)
+{
+    if (b->level != 0 || b->in->wheel_png == NULL) return 1;
+    uint32_t first[WHEELS], count[WHEELS];
+    for (int w = 0; w < WHEELS; w++) {
+        if (b->wheel[w] < 0) return 1;
+        first[w] = b->obj->objects[b->wheel[w]].first_vertex, count[w] = b->obj->objects[b->wheel[w]].vertex_count;
+    }
+    return ci_wheel_backs(b->donor, b->donor_group, first, count, b->out, &b->polygon_group, b->err);
+}
+
 static int build(Build *b, const ShpiDescEntry *donor_bank, size_t donor_count)
 {
     MeshDesc *m = b->out;
@@ -445,8 +505,11 @@ static int build(Build *b, const ShpiDescEntry *donor_bank, size_t donor_count)
     m->unknown_08 = b->donor->unknown_08, m->unknown_64 = b->donor->unknown_64;
     if (!classify(b) || !vertices(b) || !ci_bank_start(b->bank, b->level, donor_bank, donor_count, b->err)) return 0;
     if (b->level == 0 && !tyre_refs(b, donor_bank, donor_count)) return 0;
-    if (b->in->own_ramp != NULL && !ci_bank_own_palette(b->bank, b->in, b->obj, b->level == 0 ? b->in->high_pngs : b->in->low_pngs, b->err)) return 0;
-    if (!material_refs(b) || !ci_grow((void **)&m->uvs, 4, sizeof *m->uvs, b->err) || !polygons(b) || !groups(b)) return 0;
+    size_wheels(b);
+    if (!bank_pictures(b, donor_bank, donor_count)) return 0;
+    if (!material_refs(b) || !ci_grow((void **)&m->uvs, 4, sizeof *m->uvs, b->err) || !polygons(b)) return 0;
+    b->body_polygons = m->polygon_count;
+    if (!wheel_backs(b) || !groups(b)) return 0;
     if (b->level != 0) { m->real_vertices = m->vertex_count; return 1; }
     return points(b) && lights(b) && parts(b);
 }
@@ -464,7 +527,7 @@ int ci_obj_mesh(const CarImportIn *in, int level, const MeshDesc *donor, const S
     if (obj->face_count == 0) { exchange_fail(err, "the OBJ has no face"); return 0; }
     Build b = { in, obj, donor, level, calloc(obj->object_count, sizeof(Kind)), { 0 }, { 0 }, { 0 },
                 malloc(obj->material_count * sizeof(int32_t) + 1), calloc(obj->face_count, sizeof(uint32_t)), NULL, donor_groups(donor),
-                out, bank, err };
+                0, out, bank, err };
     int ok = b.kind != NULL && b.material_ref != NULL && b.face_polygon != NULL && b.donor_group != NULL;
     if (!ok) exchange_fail(err, "out of memory");
     for (uint32_t i = 0; ok && i < obj->material_count; i++) b.material_ref[i] = -1;

@@ -28,6 +28,8 @@ typedef struct {
     char paints[MOD_INI_PAINTS_MAX * 40]; /* mod.ini's paints=: the car's primary colours, "" when it has only one */
     uint8_t *mask;                       /* with paints: the picture's car mask (transparent = paint, white = kept), a PNG; else NULL */
     size_t mask_len;
+    uint8_t *wheel;                      /* the left front wheel seen from outside, a square PNG: car import's --wheel */
+    size_t wheel_len;
 } Nfs3Model;
 
 /* `tga` is car00.tga (type 2, 24 or 32 bits); `wheelbase` carp.txt's entry 24 in metres, 0 when unknown (the meshes are about 5 % large).

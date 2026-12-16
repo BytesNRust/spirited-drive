@@ -51,6 +51,11 @@ typedef struct {
     const uint8_t *own_ramp;               /* NULL: the donor's palettes, the pictures fitted to them. Else CAR_IMPORT_RAMP colours, 6 bits a channel,
                                             * the brightest first: the car gets its own !PAL, made from its pictures and the tyres', and these as the
                                             * paint's shades in !xxx (the ones the race takes for the player's car); not raw */
+    const uint8_t *wheel_png;              /* NULL: the donor's wheels. Else one picture of a wheel, filling it (not raw): the car's own
+                                            * four tyre frames (formats/car_wheel_art.h), and the donor's dark disc by each wheel and wall
+                                            * across each axle (`circ`, `shad`) laid on the model's wheels */
+    size_t wheel_png_len;
+    int wheel_percent;                     /* with wheel_png: the wheels' size, percent of the OBJ's (0: 100) */
     CarImportNote note;
     void *note_ctx;
 } CarImportIn;

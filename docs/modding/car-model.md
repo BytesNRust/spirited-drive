@@ -195,12 +195,17 @@ What an importer has to turn a model into, measured by `tests/test_car_import_la
 
   `car import --raw` keeps a bank that is the donor's entries with bitmaps of its own after them.
 
+## Wheels from one picture
+
+`tnfs-studio car import ... --wheel FILE.png [--wheel-size PERCENT]` takes one picture of a wheel, filling it (the tyre's edge at the picture's edges), and makes the rest of the car's wheels from it, as the CD's cars have them: the four tyre frames `tyr1..tyr4` the race picks by speed (still; swirled; the swirl turned on a little; swirled into rings), the dark disc on the inner side of each wheel (`circ`) and the dark wall across each axle that is the tyre seen from behind (`shad`), both copied from the donor and laid on the model's wheels. `--wheel-size` (50 to 150) makes the wheels bigger or smaller, still on the ground. Without `--wheel` the donor's wheels' pictures stay.
+
 ## Cars of a Need for Speed III disc
 
 `tnfs-studio nfs3 list DISC` reads the cars of your own Need for Speed III disc (the folder that holds `GAMEDATA`, or its `.iso`) and says, one line a car, its mesh's size, its mass and its gears. The disc is only read.
 
 `tnfs-studio nfs3 import DISC COD PIECE` makes a car mod of one of them (`COD` as `list` names it):
 
+- its wheels, from the picture of its own wheel: as `car import --wheel` makes them (below);
 - its mesh at the right scale (from the wheelbase of its `carp.txt`), its four wheels, its picture and its paint's shades, in the first colour the disc gives it;
 - its colours: when the disc gives it more than one, they are the card's Color choices (`paints=`, named by hue: Red, Blue, Blue 2…), painted on the texels `car_masks/<STEM>/body_mask.png` and `body_lo_mask.png` mark (the ones the disc's picture calls paint);
 - double-sided surfaces such as rear wings are drawn after the body;

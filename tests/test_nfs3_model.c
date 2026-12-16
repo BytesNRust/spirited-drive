@@ -147,6 +147,19 @@ int main(void)
     CHECK(m.paints[0] == '\0' && m.mask == NULL);   /* one colour: nothing to choose */
     nfs3_model_free(&m);
 
+    /* the car's own wheel, pictured from outside: the left front wheel's texels, here the TGA's blue top */
+    for (int k = car.parts[2].first_triangle; k < car.parts[2].first_triangle + 2; k++)
+        for (int c = 0; c < 3; c++) triangles[k].t[c] = 0.8f + 0.05f * (float)c;
+    CHECK(nfs3_model_make(&car, tga, len, 1.9, &m, &err));
+    PngImage pic;
+    CHECK(m.wheel != NULL && png_read(m.wheel, m.wheel_len, &pic) == PNG_OK && pic.width == pic.height && pic.width >= 64);
+    if (m.wheel != NULL) {
+        const uint8_t *middle = pic.pixels + 4 * (pic.width * (pic.height / 2) + pic.width / 2);
+        CHECK(middle[0] == 0 && middle[1] == 0 && middle[2] == 200 && middle[3] == 255);
+        png_free(pic.pixels);
+    }
+    nfs3_model_free(&m);
+
     /* more colours: the Color choices, each once, and the mask that says which texels they paint */
     car.n_colours = 4;
     car.primary[1] = (Nfs3Colour){ 170, 255, 255, 0 };   /* blue */

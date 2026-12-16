@@ -108,7 +108,7 @@ static const char *const HELP_CAR_CARD =
 static const char *const HELP_CAR_IMPORT =
     "usage: tnfs-studio car import PIECE_DIR --obj FILE.obj [--low FILE.obj] [--textures DIR] [--low-textures DIR] [--raw]\n"
     "                              [--tables DIR] [--low-tables DIR] [--scale S] [--steer DEGREES] [--donor CAR] [--keep-pdn]\n"
-    "                              [--data DIR] [--force]\n"
+    "                              [--wheel FILE.png] [--wheel-size PERCENT] [--data DIR] [--force]\n"
     "--obj FILE.obj      the model (its high detail, when --low is given too)\n"
     "--low FILE.obj      the low detail model\n"
     "--textures DIR      the high detail model's textures\n"
@@ -120,6 +120,9 @@ static const char *const HELP_CAR_IMPORT =
     "--steer DEGREES     the wheels' full lock, between 0 and 90 (the CD's cars turn 22 to 37)\n"
     "--donor CAR         the original car whose files the import starts from\n"
     "--keep-pdn          keep the donor's PDN instead of writing one\n"
+    "--wheel FILE.png    one picture of a wheel, filling it: the car's own wheels are made from it, spinning, with the dark\n"
+    "                    inside of the tyre\n"
+    "--wheel-size PCT    with --wheel, the wheels' size, percent of the model's (50 to 150; 100 when not given)\n"
     "--data DIR          the CD's data root (default original)\n"
     "--force             overwrite existing files\n";
 

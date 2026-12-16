@@ -106,6 +106,52 @@ static void wheel(Text *t, const Nfs3Car *car, const Nfs3Part *p, int w, double 
     else put(t, "f %d %d %d %d\n", first + 4, first + 3, first + 2, first + 1);
 }
 
+/* the wheel part seen along its axis from outside, `size` square: its bounding box's y and z, each texel the outermost triangle's
+ * there; clear where there is none. A PNG (png_free), NULL without memory */
+static uint8_t *wheel_picture(const Nfs3Car *car, const Nfs3Part *p, int w, const uint8_t *tga, int width, int height, size_t *len)
+{
+    enum { SIZE = 96 };
+    float lo[3] = { 1e9f, 1e9f, 1e9f }, hi[3] = { -1e9f, -1e9f, -1e9f };
+    for (int i = 0; i < p->vertices; i++)
+        for (int k = 0; k < 3; k++) {
+            const float x = car->vertices[p->first_vertex + i][k];
+            lo[k] = x < lo[k] ? x : lo[k], hi[k] = x > hi[k] ? x : hi[k];
+        }
+    uint8_t *out = calloc(SIZE * SIZE, 4), *png = NULL;
+    float *depth = malloc(SIZE * SIZE * sizeof *depth);
+    if (out == NULL || depth == NULL || hi[1] <= lo[1] || hi[2] <= lo[2]) { free(out), free(depth); return NULL; }
+    for (int i = 0; i < SIZE * SIZE; i++) depth[i] = -1e9f;
+    const float outward = w % 2 == 0 ? -1.0f : 1.0f;
+    for (int i = 0; i < p->triangles; i++) {
+        const Nfs3Triangle *tri = &car->triangles[p->first_triangle + i];
+        float u[3], v[3], x[3];
+        for (int k = 0; k < 3; k++) {
+            const float *c = car->vertices[p->first_vertex + tri->v[k]];
+            u[k] = (c[2] - lo[2]) / (hi[2] - lo[2]) * SIZE, v[k] = (hi[1] - c[1]) / (hi[1] - lo[1]) * SIZE, x[k] = c[0] * outward;
+        }
+        const float area = (u[1] - u[0]) * (v[2] - v[0]) - (u[2] - u[0]) * (v[1] - v[0]);
+        if (area == 0) continue;
+        for (int y = 0; y < SIZE; y++)
+            for (int z = 0; z < SIZE; z++) {
+                const float px = (float)z + 0.5f, py = (float)y + 0.5f;
+                const float a = ((u[1] - px) * (v[2] - py) - (u[2] - px) * (v[1] - py)) / area;
+                const float b = ((u[2] - px) * (v[0] - py) - (u[0] - px) * (v[2] - py)) / area, c = 1 - a - b;
+                const float at = a * x[0] + b * x[1] + c * x[2];
+                if (a < -1e-4f || b < -1e-4f || c < -1e-4f || at <= depth[y * SIZE + z]) continue;
+                int tx = (int)((a * tri->u[0] + b * tri->u[1] + c * tri->u[2]) * (float)width);
+                int ty = (int)((1 - (a * tri->t[0] + b * tri->t[1] + c * tri->t[2])) * (float)height);
+                tx = tx < 0 ? 0 : tx >= width ? width - 1 : tx, ty = ty < 0 ? 0 : ty >= height ? height - 1 : ty;
+                const uint8_t *texel = tga + 4 * ((size_t)ty * (size_t)width + (size_t)tx);
+                if (texel[3] < CLEAR_UNDER) continue;
+                depth[y * SIZE + z] = at;
+                memcpy(out + 4 * (y * SIZE + z), texel, 3), out[4 * (y * SIZE + z) + 3] = 255;
+            }
+    }
+    if (png_write_rgba(out, SIZE, SIZE, &png, len) != PNG_OK) png = NULL;
+    free(out), free(depth);
+    return png;
+}
+
 static char *obj_of(const Nfs3Car *car, const Level *l, double ground)
 {
     Text t = { 0 };
@@ -262,11 +308,12 @@ int nfs3_model_make(const Nfs3Car *car, const uint8_t *tga, size_t tga_len, doub
     const int masked = out->paints[0] != '\0';
     if (masked) out->mask = mask_of(rgba, width, height, &out->mask_len);
     paint(rgba, (size_t)width * height, colour, out->ramp);
+    out->wheel = wheel_picture(car, near.wheel[0], 0, rgba, width, height, &out->wheel_len);
     const PngResult r = png_write_rgba(rgba, (uint32_t)width, (uint32_t)height, &out->png, &out->png_len);
     free(rgba);
     out->high = obj_of(car, &near, ground);
     out->low = obj_of(car, &far, ground);
-    if (r != PNG_OK || out->high == NULL || out->low == NULL || (masked && out->mask == NULL)) {
+    if (r != PNG_OK || out->high == NULL || out->low == NULL || (masked && out->mask == NULL) || out->wheel == NULL) {
         exchange_fail(err, "out of memory");
         nfs3_model_free(out);
         return 0;
@@ -279,5 +326,6 @@ void nfs3_model_free(Nfs3Model *model)
     free(model->high), free(model->low);
     png_free(model->png);
     png_free(model->mask);
+    png_free(model->wheel);
     memset(model, 0, sizeof *model);
 }
