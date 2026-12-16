@@ -648,6 +648,7 @@ void ui_frame(SDL_Renderer *ren, App *a)
         ImGui::SaveIniSettingsToDisk(g_ini);   // something in the layout changed (a drag of a panel, of a table's column border): written now that the mouse is let go, never every frame
     confirm_popup(a);
     drive_dialog(a);
+    ab_window(a, ab_texture(ren, a));
     zip_dialog(a);
     catalogue_panel(a);
     wizard_popup(a);

@@ -962,6 +962,11 @@ void race_panel(App *a, ImTextureID photo, ImTextureID sheet)
             const bool photo_now = ImGui::Button("In-game photo");
             ui_probe("in_game_photo");
             if (photo_now) app_race(a, 1);
+            ImGui::SameLine();
+            const bool ab_now = ImGui::Button("A/B with the original");
+            ui_probe("ab_original");
+            if (ab_now) app_ab_start(a);
+            if (ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled)) ImGui::SetTooltip("Your car's photo, then the same photo of the game's own car: flip between them with Space");
             ImGui::EndDisabled();
             if (a->race_mod[0] != '\0' && ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled)) ImGui::SetTooltip("The photo is of the game's own tracks");
             ImGui::EndDisabled();

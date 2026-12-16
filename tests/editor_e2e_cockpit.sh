@@ -31,6 +31,10 @@ cmp -s "$work/cockpit5.png" "$work/cockpit0.png" && fail "the gauge light did no
 studio "$car" --game "$tnfs" --cd "$orig" --frames 8 --steps ui-click:preview_dash,ui-click:dash_photos,dash-photos,print-dash,ui-click:dash_21x9,ui-click:preview_textures || fail "the Preview's dash photos: $(cat "$work/log")"
 grep -q "dash: day-16:9 1708x960 day-21:9 2240x960 night-16:9 1708x960 night-21:9 2240x960" "$work/log" || fail "the four dash photos are not there at their shapes: $(cat "$work/log")"
 
+# "A/B with the original" (Studio M3): its button, both photos waited for, Space flips between them, Escape closes the window
+studio "$car" --game "$tnfs" --cd "$orig" --frames 8 --steps ui-focus:Drive###Race,ui-click:ab_original,ab,print-ab,key:Space,print-ab,key:Space,print-ab,key:Escape,print-ab || fail "A/B with the original: $(cat "$work/log")"
+[ "$(grep '^ab: ' "$work/log" | tr '\n' ';')" = "ab: project;ab: original;ab: project;ab: closed;" ] || fail "the A/B window did not show, flip and close: $(cat "$work/log")"
+
 # a view that is not one, or the dash view without a Race photo: refused
 studio "$car" --race-photo --race-view sideways --frames 2 && fail "--race-view took a view that is not one"
 studio "$car" --gauge-light 6 --race-photo --frames 2 && fail "--gauge-light 6 was taken"
