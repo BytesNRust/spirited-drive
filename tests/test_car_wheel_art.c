@@ -53,9 +53,9 @@ int main(void)
     CHECK(at(f[0], PI / 2, 0.4) > 215);
     CHECK(at(f[1], 0, 0.3) > 120);       /* frame 2: the spoke swirled away from its place near the hub */
     CHECK(spread(f[1], 0.3) > 60);       /* ... and still to be seen */
-    int moved = 0;
-    for (int k = 0; k < 72; k++) moved += abs(at(f[1], k * PI / 36, 0.4) - at(f[2], k * PI / 36, 0.4)) > 30;
-    CHECK(moved > 4);                    /* frame 3: frame 2 turned on a little */
+    int off = 0;
+    for (int k = 0; k < 72; k++) off += abs(at(f[2], k * PI / 36, 0.4) - at(f[1], k * PI / 36 + PI / 4, 0.4));
+    CHECK(off / 72 < 25);                /* frame 3: frame 2 turned on 45 degrees, so the two alternating read as motion */
     CHECK(spread(f[3], 0.4) * 3 < spread(f[0], 0.4));   /* frame 4: blurred to near rings */
     printf("car_wheel_art: %d checks, %d failures\n", checks, failures);
     return failures != 0;

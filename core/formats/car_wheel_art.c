@@ -16,7 +16,7 @@ typedef struct { double swirl, from, turn, smear; int steps; } Frame;
 static const Frame FRAMES[CAR_WHEEL_FRAMES] = {
     { 0, 1, 0, 0, 1 },          /* still */
     { 120, 0.35, 0, 10, 32 },   /* turning, a little smeared */
-    { 120, 0.35, 16, 10, 32 },  /* turning, a little on */
+    { 120, 0.35, 45, 10, 32 },  /* turning, 45 degrees on */
     { 300, 0.3, 0, 70, 48 },    /* fast: rings */
 };
 
