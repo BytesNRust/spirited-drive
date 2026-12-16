@@ -15,8 +15,8 @@
 
 namespace {
 
-const char *const NAMES[PAGE_COUNT] = { "Play", "Editions", "Mods", "Catalogue", "Settings" };
-const char *const PROBES[PAGE_COUNT] = { "page_play", "page_editions", "page_installed", "page_catalogue", "page_settings" };
+const char *const NAMES[PAGE_COUNT] = { "Play", "Setup", "Editions", "Mods", "Catalogue", "Settings" };
+const char *const PROBES[PAGE_COUNT] = { "page_play", "page_setup", "page_editions", "page_installed", "page_catalogue", "page_settings" };
 
 const float SIDEBAR_CHARS = 16.0f;
 
@@ -71,23 +71,29 @@ void play_bar(Manager *m)
     const float top = ImGui::GetCursorPosY(), left = ImGui::GetCursorPosX();
     const float play_x = ImGui::GetWindowContentRegionMax().x - play_w - margin;
     ImGui::SetCursorPos(ImVec2(play_x, top));
-    const bool can_play = !(no_game || m->running || m->installing);
+    const bool installed = m->setup.installed != 0;
+    const bool can_play = !(m->running || (installed && (no_game || m->installing)));
     ImGui::BeginDisabled(!can_play);
-    if (ImGui::Button(m->running ? "Running" : "Play", ImVec2(play_w, play_h))) m->play_asked = 1;
+    if (ImGui::Button(MANAGER_PLAY_LABEL(m), ImVec2(play_w, play_h))) {
+        if (installed) m->play_asked = 1;
+        else m->page = PAGE_SETUP;
+    }
     ui_probe("play");
     ImGui::EndDisabled();
     // a pad needs no first move to reach Play: it has the focus when the Manager starts and whenever the Play page is opened; Start plays from anywhere
     static int settled = 0;
     if (m->page != PAGE_PLAY) settled = 0;
     else if (++settled == 1 && can_play) ImGui::SetKeyboardFocusHere(-1);
-    if (can_play && ImGui::IsKeyPressed(ImGuiKey_GamepadStart, false)) m->play_asked = 1;
+    if (can_play && installed && ImGui::IsKeyPressed(ImGuiKey_GamepadStart, false)) m->play_asked = 1;
     ImGui::SetCursorPos(ImVec2(left, top));
+    ImGui::BeginDisabled(!installed);
     for (int i = 0; i < PLAY_MODES; ++i) {
-        if (ImGui::RadioButton(MODE_NAMES[i], m->choice.mode == i)) m->choice.mode = i;
+        if (ImGui::RadioButton(MODE_NAMES[i], m->choice.mode == i)) m->choice.mode = i, m->mode_chosen = 1;
         ui_probe(MODE_PROBES[i]);
         ImGui::SameLine();
     }
     edition_combo(m);
+    ImGui::EndDisabled();
     if (no_game) {
         ImGui::SameLine();
         why_disabled("The game was not found.");
@@ -191,8 +197,12 @@ void sidebar(Manager *m)
         char label[48];
         if (i == PAGE_INSTALLED && m->updates > 0) SDL_snprintf(label, sizeof label, "%s (%d)###%s", NAMES[i], m->updates, NAMES[i]);
         else SDL_snprintf(label, sizeof label, "%s###%s", NAMES[i], NAMES[i]);
+        const bool locked = !m->setup.installed && i != PAGE_SETUP;
+        ImGui::BeginDisabled(locked);
         if (ImGui::Selectable(label, m->page == i)) m->page = static_cast<ManagerPage>(i);
         ui_probe(PROBES[i]);
+        ImGui::EndDisabled();
+        if (locked) why_disabled("Set up first.");
     }
     ImGui::EndChild();
 }
@@ -398,6 +408,33 @@ void path_line(const char *label, const char *path)
     else ImGui::Text("%snot found", label);
 }
 
+// the four steps of a first install, ticked from the files
+void setup_page(Manager *m)
+{
+    static const char *const NAME[SETUP_STEPS] = { "Give it your game", "Check it", "Pick a mode", "Press Play" };
+    static const char *const SAYS[SETUP_STEPS] = { "Your original CD (a folder or an .iso). We copy it; your disc is untouched.",
+                                                   "We make sure the copy is whole.", "Stock, Restored or Restomod. Change it any time.",
+                                                   "The big button." };
+    ImGui::TextDisabled("No boot disk needed.");
+    for (int i = 0; i < SETUP_STEPS; ++i) {
+        const bool done = m->setup.done[i] != 0, waits = i > 0 && !m->setup.done[i - 1];
+        ImGui::BeginDisabled(waits);
+        ImGui::Text("%s  %d  %s", done ? "[x]" : "[ ]", i + 1, NAME[i]);
+        ImGui::Indent();
+        ImGui::TextWrapped("%s", SAYS[i]);
+        if (i == 0 && !m->setup.installed) {
+            ImGui::BeginDisabled(m->game[0] == '\0' || m->running != 0 || m->installing != 0);
+            if (ImGui::Button("Choose...")) m->setup_asked = 1;
+            ui_probe("setup_choose");
+            ImGui::EndDisabled();
+        }
+        ImGui::Unindent();
+        ImGui::EndDisabled();
+    }
+    ImGui::Spacing();
+    ImGui::TextWrapped("Later: add cars and tracks on Mods, switch them on in an edition on Editions.");
+}
+
 void page(Manager *m)
 {
     if (m->page == PAGE_EDITIONS && m->shown != PAGE_EDITIONS) editions_model_load(m->model);
@@ -421,6 +458,8 @@ void page(Manager *m)
         choose_game_button(m, "settings_choose_game");
         ImGui::Separator();
         ImGui::TextDisabled("Type: Michroma and Atkinson Hyperlegible, SIL Open Font License 1.1 (LICENSES/ in the source).");
+    } else if (m->page == PAGE_SETUP) {
+        setup_page(m);
     } else if (m->page == PAGE_INSTALLED) {
         installed_page(m);
     } else if (m->page == PAGE_CATALOGUE) {

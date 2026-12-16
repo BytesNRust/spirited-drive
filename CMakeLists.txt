@@ -1101,7 +1101,7 @@ endif()
 if(NOT EMSCRIPTEN AND TNFS_LAUNCHER)
     # Spirited Drive Manager (notes/studio-m5-plan): the optional program that manages editions and mods; the game opens as ever
     # the editions are the game's own files: its code reads and writes them (game/sys), with its user folder (the platform sources)
-    set(TNFS_LAUNCHER_SOURCES launcher/main.c launcher/play.c launcher/installed.c launcher/detail.c launcher/manager_window.cpp launcher/manager_fonts.cpp launcher/manager_ui.cpp launcher/editions_model.c
+    set(TNFS_LAUNCHER_SOURCES launcher/main.c launcher/play.c launcher/installed.c launcher/setup.c launcher/detail.c launcher/manager_window.cpp launcher/manager_fonts.cpp launcher/manager_ui.cpp launcher/editions_model.c
         launcher/editions_page.cpp launcher/catalogue_get.c launcher/catalogue_model.c launcher/catalogue_run.c launcher/catalogue_page.cpp
         editor/game_find.c editor/capture.c ${TNFS_SDL3_PLATFORM} game/platform/sdl3/pad_keys.c game/platform/sdl3/input_script.c)
     # the Manager, and the same with the Catalogue page against the test's own server (tests/manager_catalogue.py; never packaged)
@@ -1676,6 +1676,7 @@ if(NOT EMSCRIPTEN)
         add_test(NAME manager_editions COMMAND sh ${CMAKE_SOURCE_DIR}/tests/manager_editions.sh $<TARGET_FILE:tnfs-launcher> $<TARGET_FILE:tnfs> ${CMAKE_SOURCE_DIR})
         add_test(NAME manager_installed COMMAND sh ${CMAKE_SOURCE_DIR}/tests/manager_installed.sh $<TARGET_FILE:tnfs-launcher> ${CMAKE_SOURCE_DIR})
         add_test(NAME manager_details COMMAND sh ${CMAKE_SOURCE_DIR}/tests/manager_details.sh $<TARGET_FILE:tnfs-launcher> ${CMAKE_SOURCE_DIR})
+        add_test(NAME manager_setup COMMAND sh ${CMAKE_SOURCE_DIR}/tests/manager_setup.sh $<TARGET_FILE:tnfs-launcher>)
         add_executable(catalogue_sign tests/catalogue_sign.c)
         target_link_libraries(catalogue_sign PRIVATE tnfs_core)
         target_compile_options(catalogue_sign PRIVATE ${TNFS_WARNINGS})

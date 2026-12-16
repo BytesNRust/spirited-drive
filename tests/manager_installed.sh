@@ -24,7 +24,7 @@ run() {
     clicks="--click page_installed"
     for w in "$@"; do clicks="$clicks --click $w"; done
     # shellcheck disable=SC2086
-    "$manager" --user "$player" --game "$work/no game" --frames 3 $clicks > "$work/out" 2>&1 || fail "the Manager did not run ($*)"
+    "$manager" --data "$work" --user "$player" --game "$work/no game" --frames 3 $clicks > "$work/out" 2>&1 || fail "the Manager did not run ($*)"
 }
 # zip_of <file> <version> [format]: a tweak "twk" at that version
 zip_of() {
@@ -46,7 +46,7 @@ run
 rows_are ""
 
 # a zip dropped on another page: the Mods page comes up, with what the install said
-"$manager" --user "$work/dropped" --game "$work/no game" --frames 3 --click "drop:$work/one.zip" > "$work/out" 2>&1 || fail "the Manager did not run (drop on Play)"
+"$manager" --data "$work" --user "$work/dropped" --game "$work/no game" --frames 3 --click "drop:$work/one.zip" > "$work/out" 2>&1 || fail "the Manager did not run (drop on Play)"
 [ "$(sed -n 's/^page: //p' "$work/out" | tail -n 1)" = Mods ] || fail "a zip dropped on Play did not show the Mods page"
 has "install: Installed Night Lights 0.1."
 
@@ -149,7 +149,7 @@ run "drop:$work/one.zip" add_to_edition add_in_alpha
 has "added: twk|alpha"
 grep -q '^tweaks *=.*twk' "$player/editions/alpha.ini" || fail "the edition chosen does not have the mod"
 # one an edition uses already is not offered
-if "$manager" --user "$player" --game "$work/no game" --frames 3 --click "drop:$work/one.zip" --click add_to_edition > "$work/out" 2>&1; then
+if "$manager" --data "$work" --user "$player" --game "$work/no game" --frames 3 --click "drop:$work/one.zip" --click add_to_edition > "$work/out" 2>&1; then
     fail "a mod an edition uses was offered to be added"
 fi
 grep -q "no widget 'add_to_edition'" "$work/out" || fail "the run failed for another reason"
@@ -168,13 +168,13 @@ run use_twk add_new
 has "added: twk|edition"
 has "page: Editions"
 # used by one now: the row does not offer it
-if "$manager" --user "$player" --game "$work/no game" --frames 3 --click page_installed --click use_twk > "$work/out" 2>&1; then
+if "$manager" --data "$work" --user "$player" --game "$work/no game" --frames 3 --click page_installed --click use_twk > "$work/out" 2>&1; then
     fail "the row of a mod an edition uses offered to add it"
 fi
 grep -q "no widget 'use_twk'" "$work/out" || fail "the run failed for another reason"
 # nor does a removed one, which only comes back by Previous version
 run remove_twk remove_yes
-if "$manager" --user "$player" --game "$work/no game" --frames 3 --click page_installed --click use_twk > "$work/out" 2>&1; then
+if "$manager" --data "$work" --user "$player" --game "$work/no game" --frames 3 --click page_installed --click use_twk > "$work/out" 2>&1; then
     fail "the row of a removed mod offered to add it"
 fi
 # removing the one car of the chosen edition says so at once; bringing it back takes the word away

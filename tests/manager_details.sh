@@ -21,7 +21,7 @@ run() {
     clicks=""
     for w in "$@"; do clicks="$clicks --click $w"; done
     # shellcheck disable=SC2086
-    "$manager" --user "$player" --game "$work/no game" --frames 3 $clicks > "$work/out" 2>&1 || fail "the Manager did not run ($*)"
+    "$manager" --data "$work" --user "$player" --game "$work/no game" --frames 3 $clicks > "$work/out" 2>&1 || fail "the Manager did not run ($*)"
 }
 # png <file> <width> <height>
 png() {

@@ -112,7 +112,7 @@ def main(manager, sign):
         def run(*clicks, url=base, page="page_catalogue"):
             env = {k: v for k, v in os.environ.items() if k.lower() not in ("http_proxy", "https_proxy", "all_proxy")}
             env.update(SDL_VIDEO_DRIVER="dummy", SDL_AUDIO_DRIVER="dummy", TNFS_CATALOGUE_BASE=url, TNFS_CATALOGUE_KEY=key)
-            args = [manager, "--user", player, "--game", os.path.join(root, "no game"), "--frames", "3"]
+            args = [manager, "--data", root, "--user", player, "--game", os.path.join(root, "no game"), "--frames", "3"]
             for c in ((page,) if page else ()) + clicks:
                 if c.startswith("type:"):
                     args += ["--type", c[5:]]
