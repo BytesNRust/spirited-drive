@@ -54,5 +54,31 @@ json.dump(p, open(os.path.join(sys.argv[2], "custom", "trace.json"), "w"))
 PY
 check_is custom "1 problem | amber"
 
+# the bar says what is open: name, origin and state, as the Library's row does; the state follows Zip and Save
+label_run() {   # label_run PROJECT STEPS
+    "$editor" "$work/$1" --user "$work/l-$1" --window 1280x800 --frames 4 --steps "$2" >"$work/log" 2>&1 || fail "$1 $2: $(cat "$work/log")"
+}
+labels() { sed -n 's/^label: //p' "$work/log" | tr '\n' '/'; }
+"$editor" "$work/q" --user "$work/q0" --frames 2 --save >"$work/log" 2>&1 || fail "New project q: $(cat "$work/log")"
+label_run q print-label,ui-click:deliver,ui-click:track_build,patience:10,print-label
+[ "$(labels)" = "q · New · Valid/q · New · Packed/" ] || fail "label over Zip: $(labels)"
+sleep 1   # file times are whole seconds: the Save must be later than the zip
+label_run q print-label,width:1,50,save,patience:10,print-label
+[ "$(labels)" = "q · New · Packed/q · New · Valid/" ] || fail "label over Save: $(labels)"
+mkdir -p "$work/q/studio" && printf 'origin=clone\nbase=CY1\n' >"$work/q/studio/origin.ini"
+label_run q print-label
+case $(labels) in "q · Clone · "*) ;; *) fail "a clone's label: $(labels)" ;; esac
+
+# "< Library" closes the project, as File > Main menu does; with unsaved changes it asks first
+label_run q ui-click:to_library,ui-click:library_settings
+label_run q width:1,20,ui-click:to_library,patience:10,print-confirm,ui-rect:undo
+grep -q "^confirm: other\$" "$work/log" || fail "unsaved changes: the button does not ask: $(grep '^confirm' "$work/log")"
+
+# the narrowest laid-out window: a long name is cut, Deliver stays in the window
+long=a-very-long-project-name-that-would-push-every-button-of-the-bar-off-a-narrow-window-if-it-were-not-cut
+"$editor" "$work/$long" --user "$work/n0" --frames 2 --save >"$work/log" 2>&1 || fail "New long project: $(cat "$work/log")"
+"$editor" "$work/$long" --user "$work/n1" --window 960x600 --frames 6 --steps ui-rect:deliver,ui-rect:project_label,ui-rect:step_Gameplay,ui-rect:to_library >"$work/log" 2>&1 || fail "narrow: $(cat "$work/log")"
+awk '($3 == "deliver" || $3 == "step_Gameplay") && $4 + $6 > 960 { bad = 1 } END { exit bad }' "$work/log" || fail "narrow: Deliver or a step is out of the window: $(grep '^ui rect' "$work/log")"
+
 "$editor" --user "$work/u3" --window 1280x800 --frames 3 --steps ui-rect:undo >"$work/log" 2>&1 && fail "the bar is drawn on the start screen"
 [ "$failures" -eq 0 ] && echo "editor_project_bar: ok"

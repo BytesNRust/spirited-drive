@@ -25,6 +25,10 @@ const char *project_line_seen(void);
 void check_line_keep(const char *line);
 const char *check_line_seen(void);
 
+/* The project bar's label as last drawn (the name as cut), for steps.c print-label ("not drawn" before it was) */
+void project_bar_label_keep(const char *line);
+const char *project_bar_label_seen(void);
+
 /* The tests' sabotage (--steps same-ids): every row of the card's photo list (0) or colour list (1) takes one ID, which the sweep (scan) must report; -1 none */
 void ui_probe_same_ids(int list);
 int ui_probe_row_id(int list, int row);   /* what a row pushes as its ID: `row`, or 0 for the list under sabotage */

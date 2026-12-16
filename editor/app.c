@@ -782,6 +782,7 @@ int app_save(App *a)
 {
     const int ok = app_save_inner(a);
     if (ok) record_track_check(a);
+    if (ok) library_changed();
     if (ok) a->tweak_stale = 1;   /* the Tweak panel makes the tweak again from what was just saved, once (app.c is linked by unit tests that have no tweak code) */
     return ok;
 }
