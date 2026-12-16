@@ -182,11 +182,11 @@ player="$work/player5"
 mkdir -p "$player/mods/kart" "$player/editions"
 printf 'id=kart\nname=Kart\nversion=1\ntype=car\nformat=1\n' > "$player/mods/kart/mod.ini"
 printf 'name=Karting\ncars=kart\ntracks=alpine\n' > "$player/editions/karting.ini"
-run edition edition_karting
+run mode_restomod edition edition_karting
 ! grep -q '^notice:' "$work/out" || fail "an edition with its car had a notice"
-run edition edition_karting remove_kart remove_yes
+run mode_restomod edition edition_karting remove_kart remove_yes
 [ "$(tail -n 20 "$work/out" | grep -c '^notice: Karting has no car left')" -ge 1 ] || fail "removing the edition's only car went unsaid"
-run edition edition_karting previous_kart
+run mode_restomod edition edition_karting previous_kart
 grep -q '^notice:' "$work/out" || fail "a removed car was not said on the next start"
 [ "$(sed -n '/^page: /h; /^notice: /H; ${x;p;}' "$work/out" | grep -c '^notice:')" = 0 ] || fail "the car came back and the notice stayed"
 echo "ok"

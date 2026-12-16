@@ -21,8 +21,14 @@ enum { PLAY_GAME_MAX = 1024 };
 
 /* what --mode takes: "stock", "restored", "restomod" */
 const char *play_mode_key(int mode);
-/* one line saying what the mode is, in the words of the README */
-const char *play_mode_note(int mode);
+/* what the Play page says of a mode, one wording everywhere: A the tag line, B one sentence, C the fine print */
+const char *play_mode_tag(int mode);
+const char *play_mode_body(int mode);
+const char *play_mode_fine(int mode);
+/* the grey line in the picture frame saying why there is no picture */
+const char *play_picture_reason(void);
+/* the line about the edition played: `name` is the edition's, "" for the standard one (a fact, nothing else) */
+void play_edition_line(int mode, const char *name, char *out, size_t cap);
 
 typedef struct {
     int mode;
@@ -30,7 +36,7 @@ typedef struct {
     char game[PLAY_GAME_MAX];         /* the game's program the player chose; "" when none was */
 } PlayChoice;
 
-/* the last choice kept; Restomod and the standard edition when none was (or what was kept cannot be read) */
+/* the last choice kept; Restored and the standard edition when none was (or what was kept cannot be read) */
 void play_choice_load(const char *player, PlayChoice *c);
 /* 1 when it was written (the player folder is made if it is not there) */
 int play_choice_save(const char *player, const PlayChoice *c);
