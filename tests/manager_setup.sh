@@ -1,0 +1,111 @@
+#!/bin/sh
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Spirited Drive Manager's Setup tab, headless: with no copy of the CD the Manager opens on Setup, and no other tab opens (the menu greys
+# them, L1 and R1 included); Choose starts the game (its first-run wizard, a script here), and once the copy is there the steps
+# are ticked and everything opens. A game that ends without a copy says so. The steps come from the files, so they are right on any start.
+# usage: manager_setup.sh <tnfs-launcher>
+set -eu
+manager=$1
+work=$(mktemp -d "${TMPDIR:-/tmp}/tnfs_manager.XXXXXX")
+trap 'rm -rf "${work:?}"' EXIT
+export SDL_VIDEO_DRIVER=dummy SDL_AUDIO_DRIVER=dummy
+cd "$work"   # a development build takes an original/ of the current folder for the CD
+game="$work/a game"
+
+fail() { echo "FAIL: $1" >&2; cat "$work/out" >&2; [ ! -f "$work/args" ] || cat "$work/args" >&2; exit 1; }
+has() { grep -qxF "$1" "$work/out" || fail "no line '$1'"; }
+last() { sed -n "s/^$1: //p" "$work/out" | tail -1; }
+# run <clicks...>
+run() {
+    rm -f "$work/args"
+    clicks=
+    for w in "$@"; do clicks="$clicks --click $w"; done
+    # shellcheck disable=SC2086
+    "$manager" --user "$work/player" --game "$game" --frames 3 $clicks > "$work/out" 2>&1 || fail "the Manager did not run ($*)"
+}
+# the game: its arguments kept, then what its wizard leaves ($1: copy | nothing), and exit $2
+stub() {
+    {
+        echo '#!/bin/sh'
+        echo "printf '%s\\n' \"\$@\" > \"$work/args\""
+        if [ "$1" = copy ]; then
+            echo "mkdir -p \"$work/player/gamedata\""
+            echo ": > \"$work/player/gamedata/NFS_WIN.EXE\""
+            echo ": > \"$work/player/gamedata/.accepted\""
+            echo ": > \"$work/player/port.cfg\""
+        fi
+        echo "exit $2"
+    } > "$game"
+    chmod +x "$game"
+}
+
+mkdir "$work/player"
+stub nothing 1
+
+# a player with no copy of the CD: Setup first, nothing else to go to
+run
+[ "$(last page)" = "Setup" ] || fail "it did not open on Setup: $(last page)"
+has "setup: 1=todo 2=waits 3=waits 4=waits"
+for tab in page_play page_editions page_installed page_settings; do
+    run "$tab"
+    [ "$(last page)" = "Setup" ] || fail "$tab opened with no copy of the CD: $(last page)"
+done
+run pad:r1
+[ "$(last page)" = "Setup" ] || fail "R1 left Setup with no copy of the CD: $(last page)"
+run pad:l1
+[ "$(last page)" = "Setup" ] || fail "L1 left Setup with no copy of the CD: $(last page)"
+[ ! -f "$work/args" ] || fail "the game was started with no copy of the CD"
+
+# a wizard left without finishing
+run setup_choose
+[ -f "$work/args" ] || fail "Choose did not start the game"
+[ "$(tr '\n' ' ' < "$work/args")" = "--user $work/player " ] || fail "the game got: $(tr '\n' ' ' < "$work/args")"
+has "setup not finished"
+has "setup: 1=todo 2=waits 3=waits 4=waits"
+
+# a copy half made: given, not whole
+mkdir "$work/player/gamedata"
+: > "$work/player/gamedata/SIMDATA"
+run
+has "setup: 1=done 2=todo 3=waits 4=waits"
+rm -r "${work:?}/player/gamedata"
+
+# a zip dropped before there is a copy: Setup stays
+: > "$work/car.zip"
+run "drop:$work/car.zip"
+[ "$(last page)" = "Setup" ] || fail "a dropped zip left Setup: $(last page)"
+has "zip refused: set up first"
+
+# a copy with no mode picked yet: a click on a mode ticks the third step at once
+mkdir "$work/player/gamedata"
+: > "$work/player/gamedata/NFS_WIN.EXE"
+: > "$work/player/gamedata/.accepted"
+run page_setup
+has "setup: 1=done 2=done 3=todo 4=waits"
+run mode_stock page_setup
+has "setup: 1=done 2=done 3=done 4=todo"
+rm -r "${work:?}/player/gamedata"
+rm -f "$work/player/manager.ini"
+
+# the wizard makes the copy: every step ticked, the tabs open, the next start is on Play
+stub copy 0
+run setup_choose
+has "setup: 1=done 2=done 3=done 4=done"
+run page_editions
+[ "$(last page)" = "Editions" ] || fail "Editions did not open: $(last page)"
+run
+[ "$(last page)" = "Play" ] || fail "an installed game did not open on Play: $(last page)"
+run page_setup
+[ "$(last page)" = "Setup" ] || fail "Setup is gone once installed: $(last page)"
+has "setup: 1=done 2=done 3=done 4=done"
+
+# game data given with --data (not a copy of ours): no Setup first, and the game is given the same folder
+rm -rf "${work:?}/player"
+mkdir "$work/player" "$work/given"
+stub nothing 0
+rm -f "$work/args"
+"$manager" --user "$work/player" --data "$work/given" --game "$game" --frames 3 --click play > "$work/out" 2>&1 || fail "the Manager did not run (--data)"
+[ "$(last page)" = "Play" ] || fail "--data opened on $(last page)"
+[ "$(tr '\n' ' ' < "$work/args")" = "--user $work/player --data $work/given --mode restomod --edition original " ] || fail "the game got: $(tr '\n' ' ' < "$work/args")"
+
+echo "ok"

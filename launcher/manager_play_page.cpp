@@ -116,7 +116,7 @@ void profile_radios(Manager *m, const Page &p)
         const float top = 212.0f + i * 38.0f;
         const bool on = m->choice.mode == i;
         bool lit = false;
-        if (spot(PROFILE_PROBES[i], ImVec2(p.x(254), p.y(top - 4)), ImVec2(p.x(286) + width_of(p, NAMES[i], 24) + 8 * p.s, p.y(top + 30)), &lit)) m->choice.mode = i;
+        if (spot(PROFILE_PROBES[i], ImVec2(p.x(254), p.y(top - 4)), ImVec2(p.x(286) + width_of(p, NAMES[i], 24) + 8 * p.s, p.y(top + 30)), &lit)) m->choice.mode = i, m->mode_chosen = 1;
         if (i == PLAY_RESTOMOD && moved_from_here(ImGuiDir_Down)) g_focus_next = "edition";
         if (lit) p.d->AddRectFilled(ImGui::GetItemRectMin(), ImGui::GetItemRectMax(), YELLOW);
         const ImU32 colour = lit ? ON_YELLOW : on ? YELLOW : CREAM;

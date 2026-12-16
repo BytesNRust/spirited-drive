@@ -76,7 +76,7 @@ int play_editions(const char *player, PlayEdition *out, int cap)
 
 /* ---- the game ---- */
 
-void play_args(const char *game, const char *user, int managed_updates, const PlayChoice *c, const char *args[PLAY_ARGS_MAX])
+void play_args(const char *game, const char *user, int managed_updates, const char *data, const PlayChoice *c, const char *args[PLAY_ARGS_MAX])
 {
     int n = 0;
     args[n++] = game;
@@ -85,6 +85,10 @@ void play_args(const char *game, const char *user, int managed_updates, const Pl
         args[n++] = user;
     }
     if (managed_updates) args[n++] = "--managed-updates";
+    if (data != NULL) {
+        args[n++] = "--data";
+        args[n++] = data;
+    }
     args[n++] = "--mode";
     args[n++] = play_mode_key(c->mode);
     if (c->mode == PLAY_RESTOMOD) {
