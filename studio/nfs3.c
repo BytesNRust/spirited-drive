@@ -27,7 +27,7 @@
 
 #define CARS_DIR "GAMEDATA/CARMODEL"
 
-enum { CARS = 128, CODE = 64, VIV_MOST = 16 << 20 /* the disc's largest is under 1 MB */, TAG_MASS = 2, TAG_GEARS = 3, TAG_WHEELBASE = 24 };
+enum { CARS = 128, CODE = 64, VIV_MOST = 16 << 20 /* the disc's largest is under 1 MB */, TAG_MASS = 2, TAG_GEARS = 3, TAG_RATIOS = 8, TAG_WHEELBASE = 24 };
 enum {
     SLIDES_MOST = 99, SLIDE_BYTES_MOST = 4 << 20 /* the disc's largest is under 1 MB */,
     PHOTO_W = 320 /* the showroom page draws the big one 221 wide */, PHOTO_MIN_H = CAR_PIECE_PHOTO_MIN_H
@@ -44,7 +44,61 @@ typedef struct {
 
 static int by_code(const void *a, const void *b) { return strcmp(a, b); }
 
-/* the car folders' names into `codes`, sorted; how many, or -1 when the disc has no CARMODEL */
+/* The traffic and police cars have numbered folders of their own, under CARMODEL/TRAFFIC: their codes are T000.. and P000.. */
+static const struct { char letter; const char *folder, *kind; } OTHERS[] = { { 'T', "TRAFFIC", "traffic" }, { 'P', "TRAFFIC/PURSUIT", "police" } };
+
+/* 1 and its kind of others when `code` is one of them */
+static int other_car(const char *code, int *kind)
+{
+    for (int k = 0; k < 2; k++)
+        if (toupper((unsigned char)code[0]) == OTHERS[k].letter && strlen(code) == 4 && strspn(code + 1, "0123456789") == 3) return *kind = k, 1;
+    return 0;
+}
+
+/* the car's folder under CARMODEL */
+static void folder_of(const char *code, char *out, size_t cap)
+{
+    int k;
+    if (other_car(code, &k)) snprintf(out, cap, "%s/0%s", OTHERS[k].folder, code + 1);
+    else snprintf(out, cap, "%s", code);
+}
+
+/* what a car the disc gives no name is called */
+static void unnamed(const char *code, char *out, size_t cap)
+{
+    int k;
+    const int number = strlen(code) == 4 ? atoi(code + 1) : 0;   /* read before `out`, which may be `code`, is written */
+    if (other_car(code, &k)) snprintf(out, cap, "NFS III %s %d", OTHERS[k].kind, number);
+    else if (out != code) snprintf(out, cap, "%.*s", (int)cap - 1, code);
+}
+
+/* the codes of the folder `name` of the others' kind `k`, when it is one of its numbered ones */
+static void other_code(int k, const char *name, char codes[CARS][CODE], int *n)
+{
+    if (*n < CARS && strlen(name) == 4 && name[0] == '0' && strspn(name, "0123456789") == 4)
+        snprintf(codes[(*n)++], CODE, "%c%.3s", OTHERS[k].letter, name + 1);
+}
+
+static void other_codes(const Disc *disc, int k, char codes[CARS][CODE], int *n)
+{
+    const int first = *n;
+    if (disc->iso == NULL) {
+        char found[1200];
+        DIR *d = fsio_find_ci(disc->dir, OTHERS[k].folder, found, sizeof found) ? opendir(found) : NULL;
+        for (const struct dirent *e = d != NULL ? readdir(d) : NULL; e != NULL; e = readdir(d)) other_code(k, e->d_name, codes, n);
+        if (d != NULL) closedir(d);
+    } else {
+        static IsoEntry entries[CARS];
+        char path[256];
+        snprintf(path, sizeof path, CARS_DIR "/%s", OTHERS[k].folder);
+        const int found = iso_list(disc->iso, path, entries, CARS);
+        for (int i = 0; i < found && i < CARS; i++)
+            if (entries[i].is_dir) other_code(k, entries[i].name, codes, n);
+    }
+    qsort(codes + first, (size_t)(*n - first), CODE, by_code);
+}
+
+/* the car folders' names into `codes`, sorted, then the traffic and police cars'; how many, or -1 when the disc has no CARMODEL */
 static int car_codes(Disc *disc, const char *path, char codes[CARS][CODE], ExchangeError *err)
 {
     int n = 0;
@@ -66,30 +120,34 @@ static int car_codes(Disc *disc, const char *path, char codes[CARS][CODE], Excha
             if (entries[i].is_dir) memcpy(codes[n++], entries[i].name, sizeof entries[i].name);
     }
     qsort(codes, (size_t)n, CODE, by_code);
+    for (int k = 0; k < 2; k++) other_codes(disc, k, codes, &n);
     return n;
 }
 
 /* 1 when the folder holds a car: the others (TRAFFIC, which holds folders of its own) are not listed */
 static int has_viv(const Disc *disc, const char *code)
 {
+    char folder[CODE + 32];
+    folder_of(code, folder, sizeof folder);
     char path[1200], found[1200];
     IsoEntry file;
-    snprintf(path, sizeof path, "%s%s%s/CAR.VIV", disc->iso != NULL ? CARS_DIR : "", disc->iso != NULL ? "/" : "", code);
+    snprintf(path, sizeof path, "%s%s%s/CAR.VIV", disc->iso != NULL ? CARS_DIR : "", disc->iso != NULL ? "/" : "", folder);
     return disc->iso != NULL ? iso_stat(disc->iso, path, &file) && !file.is_dir : fsio_find_ci(disc->dir, path, found, sizeof found);
 }
 
 /* the car's CAR.VIV, malloc'd */
 static uint8_t *read_viv(const Disc *disc, const char *code, size_t *size, ExchangeError *err)
 {
-    char path[1200];
+    char path[1200], folder[CODE + 32];
+    folder_of(code, folder, sizeof folder);
     if (disc->iso == NULL) {
         char found[1200];
-        snprintf(path, sizeof path, "%s/CAR.VIV", code);
+        snprintf(path, sizeof path, "%s/CAR.VIV", folder);
         if (!fsio_find_ci(disc->dir, path, found, sizeof found)) { exchange_fail(err, "no CAR.VIV"); return NULL; }
         return fsio_read_file(found, size, err);
     }
     IsoEntry file;
-    snprintf(path, sizeof path, CARS_DIR "/%s/CAR.VIV", code);
+    snprintf(path, sizeof path, CARS_DIR "/%s/CAR.VIV", folder);
     if (!iso_stat(disc->iso, path, &file) || file.is_dir) { exchange_fail(err, "no CAR.VIV"); return NULL; }
     uint8_t *data = file.size <= VIV_MOST ? malloc((size_t)file.size + 1) : NULL;
     if (data == NULL || iso_read(disc->iso, &file, 0, data, file.size) != (int64_t)file.size) {
@@ -143,7 +201,7 @@ static void entry_read(const Disc *disc, const char *code, Nfs3Entry *out)
     ExchangeError err = { { 0 } };
     memset(out, 0, sizeof *out);
     snprintf(out->code, sizeof out->code, "%.*s", (int)sizeof out->code - 1, code);
-    snprintf(out->name, sizeof out->name, "%s", out->code);
+    unnamed(out->code, out->name, sizeof out->name);
     size_t size = 0, fce_size = 0, eng_size = 0;
     uint8_t *viv = read_viv(disc, code, &size, &err);
     const uint8_t *fce = NULL, *eng = NULL;
@@ -245,6 +303,15 @@ static int apply_physics(const char *piece, const char *stem, const uint8_t *car
     if (ok && !(pbs_read(pbs, pbs_file, pbs_size) && pdn_read(pdn, pdn_file, pdn_size))) ok = 0, exchange_fail(err, "%s: the donor's PBS or PDN cannot be read", piece);
     free(pbs_file);
     free(pdn_file);
+
+    double gears[8] = { 0 }, any = 0;   /* a traffic car has none: it keeps the donor's physics */
+    if (ok && nfs3_carp_values(carp, carp_len, TAG_RATIOS, gears, 8) == 8) {
+        for (int i = 0; i < 8; i++) any += gears[i];
+        if (any == 0) {
+            fprintf(stderr, "carp.txt: no gearing; the car keeps the donor's physics\n");
+            return 1;
+        }
+    }
 
     int abs = 0;
     ok = ok && nfs3_physics_apply(carp, carp_len, pbs, pdn, &abs, err);
@@ -468,6 +535,7 @@ static int import(int argc, char **argv, ExchangeError *err)
         own_name[i] = (char)toupper((unsigned char)code[i]);
     }
     stem[n + 1] = own_id[n + 5] = own_name[n] = '\0';
+    unnamed(own_name, own_name, sizeof own_name);
 
     Nfs3Model model;
     memset(&model, 0, sizeof model);

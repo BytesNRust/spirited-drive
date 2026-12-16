@@ -202,7 +202,7 @@ What an importer has to turn a model into, measured by `tests/test_car_import_la
 
 ## Cars of a Need for Speed III disc
 
-`tnfs-studio nfs3 list DISC` reads the cars of your own Need for Speed III disc (the folder that holds `GAMEDATA`, or its `.iso`) and says, one line a car, its mesh's size, its mass and its gears. The disc is only read.
+`tnfs-studio nfs3 list DISC` reads the cars of your own Need for Speed III disc (the folder that holds `GAMEDATA`, or its `.iso`) and says, one line a car, its mesh's size, its mass and its gears. The disc is only read. After the cars come its traffic cars (`T000`..) and police cars (`P000`..), from `CARMODEL/TRAFFIC` and `TRAFFIC/PURSUIT`: the disc gives them no names, paints or photos, the traffic cars no sounds, and one with no gearing in its `carp.txt` keeps the donor's physics.
 
 `tnfs-studio nfs3 import DISC COD PIECE` makes a car mod of one of them (`COD` as `list` names it):
 

@@ -249,16 +249,20 @@ static void test_sound(void)
     CHECK(wav == NULL);
 }
 
-static size_t make_full_viv(uint8_t *v, size_t cap)
+/* the whole car; a traffic car (`traffic`) has no names, a traffic car no sounds and no gearing either, a police car (2) its sounds */
+static size_t make_full_viv(uint8_t *v, size_t cap, int traffic)
 {
     static uint8_t fce[FULL_FCE], tga[TGA], eng[1024], bank[BANK];
     make_full_fce(fce), make_tga(tga), make_bank(bank, 0);
     static const char *const COLOURS[] = { "Scarlet", "Sea Blue" };
     const size_t eng_size = build_fedata(eng, "Made Up Car", COLOURS, 2);
-    const char *const names[] = { "car.fce", "carp.txt", "car00.tga", "fedata.eng", "car.bnk" };
-    const void *const data[] = { fce, FULL_CARP, tga, eng, bank };
-    const size_t sizes[] = { sizeof fce, sizeof FULL_CARP - 1, sizeof tga, eng_size, sizeof bank };
-    return make_archive(v, cap, 5, names, data, sizes);
+    static char carp[sizeof FULL_CARP];
+    memcpy(carp, FULL_CARP, sizeof FULL_CARP);
+    if (traffic == 1) memcpy(strstr(carp, "2,0,3,2,1.5,1.125,0.875,0.75"), "0,0,0,0,0.0,0.000,0.000,0.00", 28);
+    const char *names[] = { "car.fce", "carp.txt", "car00.tga", "car.bnk", "fedata.eng" };
+    const void *data[] = { fce, carp, tga, bank, eng };
+    const size_t sizes[] = { sizeof fce, sizeof FULL_CARP - 1, sizeof tga, sizeof bank, eng_size };
+    return make_archive(v, cap, traffic == 0 ? 5 : traffic == 1 ? 3 : 4, names, data, sizes);
 }
 
 static void test_mesh(void)
@@ -352,6 +356,7 @@ static int write_disc(const char *dir)
     make_fce(f);
     const size_t n = make_viv(viv, sizeof viv, f, sizeof f);
     static const char *const FOLDERS[] = { "disc", "disc/GameData", "disc/GameData/CarModel", "disc/GameData/CarModel/TEST", "disc/GameData/CarModel/BAD", "disc/GameData/CarModel/TRAFFIC",
+                                          "disc/GameData/CarModel/TRAFFIC/0003", "disc/GameData/CarModel/TRAFFIC/Pursuit", "disc/GameData/CarModel/TRAFFIC/Pursuit/0001",
                                           "disc/GameData/CarModel/FULL", "disc/FeData", "disc/FeData/Art", "disc/FeData/Art/Showcase" };
     char path[1024];
     for (size_t i = 0; i < sizeof FOLDERS / sizeof FOLDERS[0]; i++) {
@@ -359,10 +364,13 @@ static int write_disc(const char *dir)
         if (make_dir(path) != 0) return 0;
     }
     static uint8_t full[FULL_FCE + TGA + BANK + 2048];
-    const size_t full_n = make_full_viv(full, sizeof full);
-    if (full_n == 0) return 0;
-    const struct { const char *name; const void *data; size_t size; } out[] = { { "TEST", viv, n }, { "BAD", "junk", 4 }, { "FULL", full, full_n } };
-    for (int i = 0; i < 3; i++) {
+    const size_t full_n = make_full_viv(full, sizeof full, 0);
+    static uint8_t traffic[sizeof full], police[sizeof full];
+    const size_t traffic_n = make_full_viv(traffic, sizeof traffic, 1), police_n = make_full_viv(police, sizeof police, 2);
+    if (full_n == 0 || traffic_n == 0 || police_n == 0) return 0;
+    const struct { const char *name; const void *data; size_t size; } out[] = { { "TEST", viv, n }, { "BAD", "junk", 4 }, { "FULL", full, full_n },
+                                                                        { "TRAFFIC/0003", traffic, traffic_n }, { "TRAFFIC/Pursuit/0001", police, police_n } };
+    for (int i = 0; i < 5; i++) {
         snprintf(path, sizeof path, "%s/disc/GameData/CarModel/%s/Car.viv", dir, out[i].name);
         FILE *to = fopen(path, "wb");
         if (to == NULL) return 0;
@@ -385,6 +393,8 @@ static int write_disc(const char *dir)
     const IsoBuildFile files[] = { { "GAMEDATA/CARMODEL/TEST/CAR.VIV", viv, n }, { "GAMEDATA/CARMODEL/BAD/CAR.VIV", "junk", 4 },
                                   { "GAMEDATA/CARMODEL/TRAFFIC/README", "a folder with no car of its own", 31 },
                                   { "GAMEDATA/CARMODEL/FULL/CAR.VIV", full, full_n },
+                                  { "GAMEDATA/CARMODEL/TRAFFIC/0003/CAR.VIV", traffic, traffic_n },
+                                  { "GAMEDATA/CARMODEL/TRAFFIC/PURSUIT/0001/CAR.VIV", police, police_n },
                                   { "FEDATA/ART/SHOWCASE/SLFULL01.QFS", packed, packed_size }, { "FEDATA/ART/SHOWCASE/SLFULL02.QFS", slide, sizeof slide } };
     snprintf(path, sizeof path, "%s/disc.iso", dir);
     return iso_build(path, files, (int)(sizeof files / sizeof files[0]));
