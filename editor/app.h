@@ -307,6 +307,12 @@ typedef struct {
     char zip_written[128];       /* the name of the zip Write zip made, "" until then; app_zip_ask clears it (the catalogue waits for it) */
     char zip_shared[128];        /* the name of the zip to share just written, said when the build that follows it ends; "" none */
     ProvenanceTable zip_table;
+    int zip_compare;             /* the table being made is for Changes' Compare: kept below, no window and no zip */
+    ProvenanceRow *compare;      /* the last Compare's files that are the author's or changed against the CD (their path points into compare_paths) */
+    char (*compare_paths)[PROVENANCE_PATH];
+    size_t compare_count;
+    int compare_unchanged;       /* the CD's files as they are: only counted */
+    int compare_have;            /* a Compare has run on the open project */
     char drive_state_dir[APP_PATH]; /* the project the running Drive was started from: its studio/state.ini gets Tested when the run ends well; "" for none */
     uint32_t drive_hash;         /* the hash of the own pieces' zips of that run (the track's and the car's), the builds that were driven */
     char drive_run_dir[APP_PATH]; /* the project the last Drive was started from, kept after it ends: the dialog shows that run's summary only under it */
@@ -916,6 +922,9 @@ void app_catalogue_poll(App *a);
 void app_zip_files_built(App *a);
 int app_zip_write(App *a);   /* refused while a file of the table is not on the CD */
 void app_zip_close(App *a);
+/* Changes > Compare of a kit car, a whole track or an import (app_zip.c): built as Deliver > Zip builds it, then the table's files that are not the CD's unchanged are kept in App::compare. No window, no zip. */
+int app_zip_compare(App *a);
+void app_compare_clear(App *a);
 /* Install starts the game's installer and returns (1 when it started): app_install_poll (every frame) says its end in the status, "installed into ..." or
  * "install failed: ..."; 1 while it runs. One at a time; no test drive and nothing opened while it runs. */
 int app_install(App *a);

@@ -350,12 +350,12 @@ int mode_panels(const App *a, const char *out[], int cap)
         return cap < n ? cap : n;
     }
     if (a->kind == APP_KIND_IMPORT) {
-        const char *const import[] = { PANEL_KIT, PANEL_PROBLEMS, PANEL_LOG };
-        for (int i = 0; i < 3 && i < cap; ++i) out[i] = import[i];
-        return cap < 3 ? cap : 3;
+        const char *const import[] = { PANEL_KIT, PANEL_CHANGES, PANEL_PROBLEMS, PANEL_LOG };
+        for (int i = 0; i < 4 && i < cap; ++i) out[i] = import[i];
+        return cap < 4 ? cap : 4;
     }
     if (a->kind == APP_KIND_KIT) {
-        const char *const kit[] = { PANEL_KIT, PANEL_SCENERY, PANEL_KIT_ART, PANEL_KIT_SKY, PANEL_TRACK_MASKS, PANEL_LIGHT, PANEL_GAMEPLAY, PANEL_PROBLEMS, PANEL_LOG };
+        const char *const kit[] = { PANEL_KIT, PANEL_SCENERY, PANEL_KIT_ART, PANEL_KIT_SKY, PANEL_TRACK_MASKS, PANEL_LIGHT, PANEL_GAMEPLAY, PANEL_CHANGES, PANEL_PROBLEMS, PANEL_LOG };
         const int n = (int)(sizeof kit / sizeof kit[0]);
         for (int i = 0; i < n && i < cap; ++i) out[i] = kit[i];
         return n < cap ? n : cap;
@@ -588,6 +588,8 @@ void ui_frame(SDL_Renderer *ren, App *a)
         } else if (!kit_laid_out || reset) {
             kit_laid_out = true;
             if (reset || dock_is_empty(dock)) kit_layout(dock);
+            static const char *const NEAR_CHANGES[] = { PANEL_PROBLEMS, PANEL_LOG, PANEL_KIT };
+            dock_beside(dock, PANEL_CHANGES, NEAR_CHANGES, 3);   // a layout saved before this dock had the panel
         }
         if (panel_open(PANEL_KIT)) kit_panel(a);
         if (a->kind == APP_KIND_KIT && panel_open(PANEL_SCENERY)) kit_scenery_panel(a);
@@ -605,6 +607,7 @@ void ui_frame(SDL_Renderer *ren, App *a)
         }
         if (panel_open(PANEL_PROBLEMS)) problems_panel(a);
         if (panel_open(PANEL_LOG)) log_panel(a);
+        if (panel_open(PANEL_CHANGES)) changes_panel(a);   // after them: the tabs are made in this order, and Problems stays the one in front
     } else if (a->kind == APP_KIND_LIGHT) {   // the Track light window has a dock space of its own
         const bool tweak = app_tweak_active(a);
         const ImGuiID dock = ImGui::DockSpaceOverViewport(ImHashStr(tweak ? "StudioTweakTrackDock" : "StudioLightDock"), ImGui::GetMainViewport());
