@@ -754,6 +754,7 @@ add_library(tnfs_game_logic STATIC
     game/sys/first_profile.c
     game/sys/first_run_flow.c
     game/sys/manager_start.c
+    game/sys/appimage_menu.c
     game/sys/dialog_text.c
     game/sys/free_laps.c
     game/sys/reverse_track.c
@@ -2589,6 +2590,13 @@ foreach(name added_gallery_tints input_stand_in_start cd_args net_udp_log log_pa
     target_include_directories(test_setup_copy PRIVATE game . core)
     target_compile_options(test_setup_copy PRIVATE ${TNFS_WARNINGS})
     add_test(NAME setup_copy COMMAND test_setup_copy)
+
+    if(NOT WIN32)   # the AppImage's menu entries: Linux files (the macOS run checks the same code)
+        add_executable(test_appimage_menu tests/test_appimage_menu.c game/sys/appimage_menu.c)
+        target_include_directories(test_appimage_menu PRIVATE game .)
+        target_compile_options(test_appimage_menu PRIVATE ${TNFS_WARNINGS})
+        add_test(NAME appimage_menu COMMAND test_appimage_menu)
+    endif()
     add_executable(test_cheat_switches tests/test_cheat_switches.c)
     target_include_directories(test_cheat_switches PRIVATE game .)
     target_link_libraries(test_cheat_switches PRIVATE tnfs_game)
