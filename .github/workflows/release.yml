@@ -23,6 +23,7 @@ env:
   SDL_TAG: release-3.4.10                                   # the SDL the game is developed against (macOS: built from this commit)
   SDL_COMMIT: 8e37db5e797b6167f3a00d697d816a684bd259c7      # that tag's commit: a moved tag cannot change the build
   MACOSX_DEPLOYMENT_TARGET: "11.0"
+  WITH_MANAGER: "1"                                        # the packers and smoke tests take Spirited Drive Manager
 
 jobs:
   on-main:
@@ -130,9 +131,10 @@ jobs:
 
       - name: Build the game (universal, release)
         run: |
-          cmake -S . -B build/rel -G Ninja -DCMAKE_BUILD_TYPE=Release -DTNFS_RELEASE=ON -DTNFS_EDITOR=OFF \
+          cmake -S . -B build/rel -G Ninja -DCMAKE_BUILD_TYPE=Release -DTNFS_RELEASE=ON -DTNFS_EDITOR=OFF -DTNFS_LAUNCHER=ON \
                 -DCMAKE_OSX_ARCHITECTURES="arm64;x86_64" -DCMAKE_PREFIX_PATH="$RUNNER_TEMP/sdl3"
           cmake --build build/rel --target tnfs
+          cmake --build build/rel --target tnfs-launcher
 
       - name: Check the version matches the tag
         run: |
@@ -154,23 +156,26 @@ jobs:
         env:
           SIGN_IDENTITY: ${{ secrets.MACOS_SIGN_IDENTITY }}
         run: |
-          export GAME_ONLY=1   # the download is the game only: Studio is in progress and stays in the source tree
+          export GAME_ONLY=1   # no Studio in the download (it is in progress and stays in the source tree): the game and the Manager
           icon=""
           [ -f data/icon/tnfs.icns ] && icon=data/icon/tnfs.icns
           tools/package_macos.sh build/rel dist $icon
           lipo -archs "dist/Spirited Drive.app/Contents/MacOS/tnfs" | grep -q arm64
           lipo -archs "dist/Spirited Drive.app/Contents/MacOS/tnfs" | grep -q x86_64
           # a release is never ad hoc: the app carries the Developer ID, the hardened runtime and a timestamp (notarization refuses it otherwise)
-          codesign -dvv "dist/Spirited Drive.app" > "$RUNNER_TEMP/sig.txt" 2>&1
-          grep -q '^Authority=Developer ID Application: ' "$RUNNER_TEMP/sig.txt"
-          grep -q '^CodeDirectory .*flags=.*runtime' "$RUNNER_TEMP/sig.txt"
-          grep -q '^Timestamp=' "$RUNNER_TEMP/sig.txt"
-          # and the team is the one the identity names ("… (TEAMID)")
           team=$(printf '%s' "$SIGN_IDENTITY" | sed -n 's/.*(\([A-Z0-9]\{10\}\))$/\1/p')
-          [ -n "$team" ] && grep -qx "TeamIdentifier=$team" "$RUNNER_TEMP/sig.txt"
+          [ -n "$team" ]
+          for app in "dist/Spirited Drive.app" "dist/Spirited Drive Manager.app"; do
+            codesign -dvv "$app" > "$RUNNER_TEMP/sig.txt" 2>&1
+            grep -q '^Authority=Developer ID Application: ' "$RUNNER_TEMP/sig.txt"
+            grep -q '^CodeDirectory .*flags=.*runtime' "$RUNNER_TEMP/sig.txt"
+            grep -q '^Timestamp=' "$RUNNER_TEMP/sig.txt"
+            # and the team is the one the identity names ("… (TEAMID)")
+            grep -qx "TeamIdentifier=$team" "$RUNNER_TEMP/sig.txt"
+          done
 
-      - name: The DMG holds the game only
-        run: tools/check_dmg_contents.sh dist/*.dmg 0
+      - name: The DMG holds the game and the Manager, no Studio
+        run: tools/check_dmg_contents.sh dist/*.dmg 0 1
 
       - name: The app from the DMG runs by itself
         # mount the DMG that will be released and start the app in it (--mods-list opens no window and exits): a DMG whose app does not start is not released
@@ -262,8 +267,9 @@ jobs:
 
       - name: Build the game (release)
         run: |
-          cmake -S . -B build/rel -G Ninja -DCMAKE_BUILD_TYPE=Release -DTNFS_RELEASE=ON -DTNFS_EDITOR=OFF
+          cmake -S . -B build/rel -G Ninja -DCMAKE_BUILD_TYPE=Release -DTNFS_RELEASE=ON -DTNFS_EDITOR=OFF -DTNFS_LAUNCHER=ON
           cmake --build build/rel --target tnfs
+          cmake --build build/rel --target tnfs-launcher
 
       - name: Check the version matches the tag
         run: |
@@ -373,8 +379,9 @@ jobs:
 
       - name: Build the game (release)
         run: |
-          cmake -S . -B build/rel -G Ninja -DCMAKE_BUILD_TYPE=Release -DTNFS_RELEASE=ON -DTNFS_EDITOR=OFF -DCMAKE_PREFIX_PATH="$RUNNER_TEMP/sdl3"
+          cmake -S . -B build/rel -G Ninja -DCMAKE_BUILD_TYPE=Release -DTNFS_RELEASE=ON -DTNFS_EDITOR=OFF -DTNFS_LAUNCHER=ON -DCMAKE_PREFIX_PATH="$RUNNER_TEMP/sdl3"
           cmake --build build/rel --target tnfs
+          cmake --build build/rel --target tnfs-launcher
 
       - name: Check the version matches the tag
         run: |
