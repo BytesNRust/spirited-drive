@@ -17,7 +17,11 @@ On the first start, point the game at your CD, a folder with its files, or an IS
 
 ## New in 0.16.6
 
-- Nothing yet: the changes that land after 0.16.6 are listed here as they come.
+- **Body shine** now starts on Soft instead of Full; your own choice in Settings is kept.
+- **Audio screen:** the volume sliders move faster while a key or gamepad button is held, and dragging one with the mouse follows the pointer smoothly.
+- **Car Setup:** moving between rows with the keys or the gamepad now clicks, like the other menus.
+- **Fog, rain and snow** draw a little faster, with practically the same picture.
+- Closing the game from outside (kill, logout, shutdown) on macOS and Linux now ends it cleanly, without the Exit question.
 
 ## Always in the workshop
 
