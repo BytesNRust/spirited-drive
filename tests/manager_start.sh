@@ -10,7 +10,8 @@ trap 'rm -rf "${work:?}"' EXIT
 fails=0
 fail() { echo "FAIL: $*" >&2; fails=$((fails + 1)); }
 cp "$tnfs" "$work/tnfs"
-printf '#!/bin/sh\necho "$@" >> "%s/opened"\n[ ! -f "%s/broken" ]\n' "$work" "$work" > "$work/tnfs-launcher"
+# `slow`: the Manager is open for longer than the game waits to see it fail, then writes `closed`
+printf '#!/bin/sh\nw="%s"\necho "$@" >> "$w/opened"\n[ ! -f "$w/slow" ] || { sleep 4; : > "$w/closed"; }\n[ ! -f "$w/broken" ]\n' "$work" > "$work/tnfs-launcher"
 chmod +x "$work/tnfs-launcher"
 # a video driver that does not exist: nothing can show here, and a start that goes on past the Manager ends by itself instead of waiting for someone
 export SDL_VIDEO_DRIVER=none SDL_VIDEODRIVER=none ASAN_OPTIONS=detect_leaks=0
@@ -44,6 +45,17 @@ export SDL_VIDEO_DRIVER=none SDL_VIDEODRIVER=none
 
 run --user "$work/u" --data "$work/nothing" --manager
 [ "$rc" = 0 ] && [ "$(opened)" = "--user $work/u" ] || fail "--manager: exit $rc, the Manager got '$(opened)'"
+
+# RecompLauncher counts play time, sends crash reports and syncs saves by the program it started: under --managed-updates that program stays while the Manager is open
+: > "$work/slow"
+rm -f "$work/closed"
+run --user "$work/u" --data "$work/nothing" --manager --managed-updates
+[ "$rc" = 0 ] && [ -f "$work/closed" ] || fail "--managed-updates: the game ended (exit $rc) with the Manager still open"
+rm -f "$work/closed"
+run --user "$work/u" --data "$work/nothing" --manager
+[ "$rc" = 0 ] && [ ! -f "$work/closed" ] || fail "without --managed-updates the game waited for the Manager (exit $rc)"
+sleep 4   # the Manager left open ends before its folder goes
+rm -f "$work/slow"
 
 [ "$fails" = 0 ] || exit 1
 echo ok
