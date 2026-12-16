@@ -1756,6 +1756,7 @@ if(NOT EMSCRIPTEN)
     add_test(NAME editor_scenery_window COMMAND sh ${CMAKE_SOURCE_DIR}/tests/editor_scenery_window.sh $<TARGET_FILE:tnfs-track-editor>)   # the window's path of the objects beside the road
         add_test(NAME editor_status_bar COMMAND sh ${CMAKE_SOURCE_DIR}/tests/editor_status_bar.sh $<TARGET_FILE:tnfs-track-editor>)   # the status bar in the user's flows: messages, a job running, a stall
         add_test(NAME editor_library_retouch_ui COMMAND sh ${CMAKE_SOURCE_DIR}/tests/editor_library_retouch.sh $<TARGET_FILE:tnfs-track-editor>)   # one row for a Retouch and its working copy
+        add_test(NAME editor_library_filter COMMAND sh ${CMAKE_SOURCE_DIR}/tests/editor_library_filter.sh $<TARGET_FILE:tnfs-track-editor>)   # the Library's Origin filter
         add_test(NAME editor_start_menu COMMAND sh ${CMAKE_SOURCE_DIR}/tests/editor_start_menu.sh $<TARGET_FILE:tnfs-track-editor>)   # a start with no project shows the main menu, never the last project
         add_test(NAME editor_animated_panels COMMAND sh ${CMAKE_SOURCE_DIR}/tests/editor_animated_panels.sh ${CMAKE_SOURCE_DIR})   # a panel drawn from the clock is named in app_animating
         add_test(NAME editor_selection COMMAND test_editor_selection)
