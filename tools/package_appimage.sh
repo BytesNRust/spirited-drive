@@ -25,7 +25,7 @@ VERSION_C="$BUILD_DIR/generated/tnfs_version.c"
 : "${APPIMAGE_RUNTIME:?set APPIMAGE_RUNTIME to the type2 runtime file}"
 : "${SDL_LICENSE:?set SDL_LICENSE to the LICENSE.txt of the SDL sources the program was built with}"
 [ -f "$EXE" ] || { echo "no tnfs in $BUILD_DIR" >&2; exit 1; }
-# Spirited Drive Manager goes in only when asked for (Build Test); the release does not ask
+# Spirited Drive Manager goes in only when asked for (Release and Build Test ask)
 PROGRAMS=tnfs
 if [ "${WITH_MANAGER:-0}" = 1 ]; then
     [ -f "$MANAGER" ] || { echo "no tnfs-launcher in $BUILD_DIR: build it (cmake --build ... --target tnfs-launcher)" >&2; exit 1; }

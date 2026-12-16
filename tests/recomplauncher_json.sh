@@ -34,6 +34,13 @@ for f in 'saves/*.SAV' 'saves/*.VAR' 'replays/*.RPL' 'replays/*.RPX'; do
 done
 grep -q '{data}/\*\.\(SAV\|VAR\|RPL\|RPX\)' "$d/recomplauncher.json" && fail "saves lists saved games or replays at the root of the player folder"
 grep -q 'free_records\.dat' "$d/recomplauncher.json" && fail "saves lists free_records.dat, which the game no longer writes"
+# the player picks what Play opens: the game (nothing added), or the Manager
+python3 -I - "$d/recomplauncher.json" <<'EOF' || fail "no «Open at start» setting with Game (no argument) and Manager (--manager)"
+import json, sys
+s = [s for s in json.load(open(sys.argv[1])).get("settings", []) if s.get("label") == "Open at start"]
+assert len(s) == 1 and s[0]["in"] == "args"
+assert [(c["label"], c.get("args", [])) for c in s[0]["choices"]] == [("Game", []), ("Manager", ["--manager"])]
+EOF
 # carried by the packages, and told in their READMEs (one line each)
 grep -q 'cp "\$SRC_DIR/packaging/recomplauncher/recomplauncher.json" "\$DIR/"' "$repo/tools/package_windows.sh" || fail "package_windows.sh does not put recomplauncher.json beside Spirited Drive.exe"
 grep -q 'cp "\$SRC_DIR/packaging/recomplauncher/recomplauncher.json" "\$APP/"' "$repo/tools/package_appimage.sh" || fail "package_appimage.sh does not put recomplauncher.json at the AppDir root"

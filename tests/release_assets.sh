@@ -144,6 +144,9 @@ grep -q '^  WITH_MANAGER: "1"' "$rel" || bad "the release does not package the M
 [ "$(grep -c -- '--target tnfs-launcher' "$rel")" = 3 ] || bad "the release does not build the Manager on the three systems"
 grep -q 'check_dmg_contents.sh dist/\*.dmg 0 1$' "$rel" || bad "the release does not require the Manager in the DMG"
 grep -q 'Spirited Drive Manager.*in the downloads\|in the downloads.*Spirited Drive Manager' NOTICE.md && ! grep -q 'neither of them in the downloads' NOTICE.md || bad "NOTICE.md does not say the downloads hold the Manager (and so Dear ImGui)"
+! grep -q 'Spirited Drive Manager (not in the downloads)' NOTICE.md || bad "NOTICE.md still says a part of the Manager is not in the downloads"
+grep -q 'codesign --verify --deep --strict "\$app"' "$rel" || bad "the release does not verify the apps' signatures to the last file"
+grep -q 'tools/check_dmg_manager.sh dist/\*.dmg$' "$rel" || bad "the release does not start the Manager inside the game's app from the DMG"
 grep -q '^option(TNFS_LAUNCHER .* ${TNFS_EDITOR})' CMakeLists.txt || bad "a build without the editor builds the Manager unasked"
 bt=.github/workflows/build-test.yml
 grep -q '^  WITH_MANAGER: "1"' "$bt" || bad "Build Test does not package the Manager"

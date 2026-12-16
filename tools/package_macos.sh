@@ -214,7 +214,7 @@ APP="$OUT_DIR/$APP_NAME.app"
 ARCHS=$(lipo -archs "$APP/Contents/MacOS/tnfs")
 sorted_archs() { lipo -archs "$1" | tr ' ' '\n' | sort | tr '\n' ' '; }
 
-# the Manager, only when asked for (Build Test; the release does not ask): a second app beside the game, and its program inside the game's app; optional,
+# the Manager, only when asked for (Release and Build Test ask): a second app beside the game, and its program inside the game's app; optional,
 # it starts the game found next to it (editor/game_find.c)
 MANAGER=""
 if [ "${WITH_MANAGER:-0}" = 1 ]; then

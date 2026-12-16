@@ -166,6 +166,7 @@ jobs:
           team=$(printf '%s' "$SIGN_IDENTITY" | sed -n 's/.*(\([A-Z0-9]\{10\}\))$/\1/p')
           [ -n "$team" ]
           for app in "dist/Spirited Drive.app" "dist/Spirited Drive Manager.app"; do
+            codesign --verify --deep --strict "$app"   # every file in it, the Manager's program inside the game's app too
             codesign -dvv "$app" > "$RUNNER_TEMP/sig.txt" 2>&1
             grep -q '^Authority=Developer ID Application: ' "$RUNNER_TEMP/sig.txt"
             grep -q '^CodeDirectory .*flags=.*runtime' "$RUNNER_TEMP/sig.txt"
@@ -176,6 +177,9 @@ jobs:
 
       - name: The DMG holds the game and the Manager, no Studio
         run: tools/check_dmg_contents.sh dist/*.dmg 0 1
+
+      - name: The Manager inside the game's app starts and finds its game
+        run: tools/check_dmg_manager.sh dist/*.dmg
 
       - name: The app from the DMG runs by itself
         # mount the DMG that will be released and start the app in it (--mods-list opens no window and exits): a DMG whose app does not start is not released
