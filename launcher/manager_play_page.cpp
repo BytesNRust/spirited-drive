@@ -190,13 +190,13 @@ void play_word(Manager *m, const Page &p)
     if (spot("play", ImVec2(x - 8 * p.s, base - 78 * p.s), ImVec2(right + 8 * p.s, base + 10 * p.s), &lit)) m->play_asked = 1;
     ImGui::EndDisabled();
     if (moved_from_here(ImGuiDir_Left)) g_focus_next = m->choice.mode == PLAY_RESTOMOD ? "edition" : PROFILE_PROBES[m->choice.mode];
-    // a pad needs no first move to reach PLAY: it has the focus when the Manager starts and whenever the page is opened; Start plays from anywhere
+    // a pad needs no first move to reach PLAY: it has the focus when the Manager starts and whenever the page is opened; Start plays from anywhere, but not over an open popup
     static int settled = 0;
     static int frame = 0;
     if (ImGui::GetFrameCount() != frame + 1) settled = 0;   // the page was not drawn in the last frame
     frame = ImGui::GetFrameCount();
     if (++settled == 1 && can_play) ImGui::SetKeyboardFocusHere(-1);
-    if (can_play && ImGui::IsKeyPressed(ImGuiKey_GamepadStart, false)) m->play_asked = 1;
+    if (can_play && ImGui::IsKeyPressed(ImGuiKey_GamepadStart, false) && !ImGui::IsPopupOpen(nullptr, ImGuiPopupFlags_AnyPopup)) m->play_asked = 1;
     lit = lit && can_play;
     halo(p, x, top, word, pt);
     if (lit) p.d->AddRectFilled(ImGui::GetItemRectMin(), ImGui::GetItemRectMax(), YELLOW);
