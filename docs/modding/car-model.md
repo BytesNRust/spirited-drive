@@ -207,7 +207,9 @@ What an importer has to turn a model into, measured by `tests/test_car_import_la
 
 - its wheels, from the picture of its own wheel: as `car import --wheel` makes them (below);
 - its mesh at the right scale (from the wheelbase of its `carp.txt`), its four wheels, its picture and its paint's shades, in the first colour the disc gives it;
-- its colours: when the disc gives it more than one, they are the card's Color choices (`paints=`, named by hue: Red, Blue, Blue 2…), painted on the texels `car_masks/<STEM>/body_mask.png` and `body_lo_mask.png` mark (the ones the disc's picture calls paint);
+- its colours: when the disc gives it more than one, they are the card's Color choices (`paints=`, under the disc's own names; one the disc does not name takes its hue: Red, Blue, Blue 2…), painted on the texels `car_masks/<STEM>/body_mask.png` and `body_lo_mask.png` mark (the ones the disc's picture calls paint);
+- its name, from the disc's `fedata.eng` (`--name` overrides it);
+- its pictures: up to eight of the disc's showroom photos (`FEDATA/ART/SHOWCASE`) as `photos=`, the first also as `card.png`; a car the disc has none of keeps a plain card;
 - double-sided surfaces such as rear wings are drawn after the body;
 - its physics from `carp.txt`: mass, torque curve, redline, gear ratios and shift points, drive and brake shares, ABS, wheelbase and top speed;
 - its grip, steering, brakes' strength, sound and dashboard are the donor's (`--donor`, default the Viper), and so is the way a computer driver takes it.

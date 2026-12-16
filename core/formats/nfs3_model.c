@@ -260,10 +260,10 @@ static void paints_of(const Nfs3Car *car, char *out, size_t cap)
         int k = 0;
         while (k < count && memcmp(paints[k].rgb, p->rgb, 3) != 0) k++;
         if (k < count) continue;
-        words[count] = car_paint_rgb_word(p->rgb);
+        words[count] = car->colour_name[i][0] != '\0' ? car->colour_name[i] : car_paint_rgb_word(p->rgb);   /* the disc's, or its hue */
         int same = 1;
-        for (k = 0; k < count; k++) same += words[k] == words[count] || strcmp(words[k], words[count]) == 0;
-        if (same > 1) snprintf(p->name, sizeof p->name, "%s %d", words[count], same);
+        for (k = 0; k < count; k++) same += strcasecmp(words[k], words[count]) == 0;
+        if (same > 1) snprintf(p->name, sizeof p->name, "%.*s %d", MOD_INI_PAINT_NAME_MAX - 3, words[count], same);
         else snprintf(p->name, sizeof p->name, "%s", words[count]);
         count++;
     }

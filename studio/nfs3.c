@@ -5,10 +5,13 @@
 #include "formats/car_texture.h"
 #include "formats/mod_ini.h"
 #include "formats/nfs3.h"
+#include "formats/nfs3_fedata.h"
 #include "formats/nfs3_model.h"
 #include "formats/nfs3_physics.h"
+#include "formats/png.h"
 #include "formats/psx_bigf.h"
 #include "iso/iso9660.h"
+#include "studio/car_card.h"
 #include "studio/car_import.h"
 #include "studio/car_new.h"
 #include "studio/fsio.h"
@@ -24,6 +27,10 @@
 #define CARS_DIR "GAMEDATA/CARMODEL"
 
 enum { CARS = 128, CODE = 64, VIV_MOST = 16 << 20 /* the disc's largest is under 1 MB */, TAG_MASS = 2, TAG_GEARS = 3, TAG_WHEELBASE = 24 };
+enum {
+    SLIDES_MOST = 99, SLIDE_BYTES_MOST = 4 << 20 /* the disc's largest is under 1 MB */,
+    PHOTO_W = 320 /* the showroom page draws the big one 221 wide */, PHOTO_MIN_H = CAR_PIECE_PHOTO_MIN_H
+};
 
 #define USAGE                                                                                                  \
     "usage: tnfs-studio nfs3 list DISC | tnfs-studio nfs3 import DISC COD PIECE [--donor CAR] [--id ID] [--name NAME] " \
@@ -131,7 +138,8 @@ static int list(const char *path, ExchangeError *err)
 }
 
 /* the disc's car `code` as what car import takes, and its carp.txt (malloc'd) for the physics */
-static int read_model(const char *path, const char *code, Nfs3Model *model, uint8_t **carp_text, size_t *carp_len, ExchangeError *err)
+static int read_model(const char *path, const char *code, Nfs3Model *model, char *name, size_t name_cap, uint8_t **carp_text, size_t *carp_len,
+                      ExchangeError *err)
 {
     static char codes[CARS][CODE];
     Disc disc = { 0 };
@@ -155,7 +163,12 @@ static int read_model(const char *path, const char *code, Nfs3Model *model, uint
     if (ok) nfs3_carp_values(carp, carp_size, TAG_WHEELBASE, &wheelbase, 1);
     if (ok && (*carp_text = malloc(carp_size + 1)) == NULL) ok = 0, exchange_fail(err, "out of memory");
     if (ok) memcpy(*carp_text, carp, carp_size), *carp_len = carp_size;
-    ok = ok && nfs3_fce_read(fce, fce_size, &car, err) && nfs3_model_make(&car, tga, tga_size, wheelbase, model, err);
+    ok = ok && nfs3_fce_read(fce, fce_size, &car, err);
+    /* the car's and its colours' names: a car without them keeps its code and the hues */
+    const uint8_t *eng = NULL;
+    size_t eng_size = 0;
+    if (ok && psx_bigf_member(viv, size, "fedata.eng", &eng, &eng_size)) nfs3_fedata_read(eng, eng_size, name, name_cap, &car);
+    ok = ok && nfs3_model_make(&car, tga, tga_size, wheelbase, model, err);
     nfs3_car_free(&car);
     free(viv);
     return ok;
@@ -217,6 +230,77 @@ static int apply_paints(const char *piece, const char *stem, const Nfs3Model *m,
     ok = ok && fsio_write_tree(dir, &set, 1, err);
     fileset_free(&set);
     return ok && card_set(piece, "paints", m->paints, err);
+}
+
+/* the disc's file `rel`, malloc'd; NULL when it has none */
+static uint8_t *read_disc_file(const char *root, IsoImage *iso, const char *rel, size_t *size)
+{
+    if (iso == NULL) {
+        char found[1200];
+        ExchangeError ignored = { { 0 } };
+        return fsio_find_ci(root, rel, found, sizeof found) ? fsio_read_file(found, size, &ignored) : NULL;
+    }
+    IsoEntry file;
+    if (!iso_stat(iso, rel, &file) || file.is_dir || file.size > SLIDE_BYTES_MOST) return NULL;
+    uint8_t *data = malloc((size_t)file.size + 1);
+    if (data != NULL && iso_read(iso, &file, 0, data, file.size) != (int64_t)file.size) free(data), data = NULL;
+    *size = file.size;
+    return data;
+}
+
+/* `rgb` filling w x h, as a PNG added to `set` under `name` */
+static int add_picture(FileSet *set, const char *name, const uint8_t *rgb, int rgb_w, int rgb_h, int w, int h)
+{
+    uint8_t *cover = malloc((size_t)w * h * 3), *rgba = malloc((size_t)w * h * 4), *png = NULL;
+    size_t len = 0;
+    int ok = cover != NULL && rgba != NULL;
+    if (ok) {
+        nfs3_picture_cover(rgb, rgb_w, rgb_h, cover, w, h);
+        for (size_t i = 0; i < (size_t)w * h; i++) memcpy(rgba + 4 * i, cover + 3 * i, 3), rgba[4 * i + 3] = 255;
+        ok = png_write_rgba(rgba, (uint32_t)w, (uint32_t)h, &png, &len) == PNG_OK && fileset_add(set, name, png, len);
+    }
+    free(cover), free(rgba), png_free(png);
+    return ok;
+}
+
+/* the showroom's slides of the car as the piece's photos, the first as its card too; a disc with none leaves the card `car new` made */
+static int apply_photos(const char *path, const char *code, const char *piece, ExchangeError *err)
+{
+    DIR *d = opendir(path);
+    IsoImage *iso = NULL;
+    char why[200] = "";
+    if (d != NULL) closedir(d);
+    else if ((iso = iso_open(path, why, sizeof why)) == NULL) return exchange_fail(err, "%s: %s", path, why), 0;
+
+    FileSet set;
+    fileset_init(&set);
+    char list[MOD_INI_PHOTOS_MAX * (MOD_INI_PHOTO_NAME_MAX + 1)] = "";
+    int count = 0, ok = 1;
+    size_t listed = 0;
+    for (int i = 1; ok && i <= SLIDES_MOST && count < MOD_INI_PHOTOS_MAX; i++) {
+        char rel[128];
+        snprintf(rel, sizeof rel, "FEDATA/ART/SHOWCASE/SL%.60s%02d.QFS", code, i);
+        for (char *c = rel; *c != '\0'; c++) *c = (char)toupper((unsigned char)*c);
+        size_t size = 0;
+        uint8_t *slide = read_disc_file(path, iso, rel, &size);
+        if (slide == NULL) break;
+        int w = 0, h = 0;
+        uint8_t *rgb = nfs3_slide_rgb(slide, size, &w, &h);
+        free(slide);
+        if (rgb == NULL) continue;
+        const int photo_h = (h * PHOTO_W + w / 2) / w;
+        char name[32];
+        snprintf(name, sizeof name, "photo%d.png", ++count);
+        listed += (size_t)snprintf(list + listed, sizeof list - listed, "%s%s", count > 1 ? "," : "", name);
+        ok = add_picture(&set, name, rgb, w, h, PHOTO_W, photo_h < PHOTO_MIN_H ? PHOTO_MIN_H : photo_h) &&
+             (count > 1 || add_picture(&set, "card.png", rgb, w, h, CAR_CARD_W, CAR_CARD_H));
+        free(rgb);
+    }
+    if (iso != NULL) iso_close(iso);
+    if (!ok) exchange_fail(err, "out of memory");
+    ok = ok && (count == 0 || (fsio_write_tree(piece, &set, 1, err) && card_set(piece, "photos", list, err)));
+    fileset_free(&set);
+    return ok;
 }
 
 static const char *const SOURCE_FILES[] = { "high.obj", "low.obj", "body.mtl", NFS3_MODEL_PICTURE, "wheel.png" };
@@ -289,13 +373,15 @@ static int import(int argc, char **argv, ExchangeError *err)
     memset(&model, 0, sizeof model);
     uint8_t *carp = NULL;
     size_t carp_len = 0;
-    if (!read_model(disc, code, &model, &carp, &carp_len, err)) return free(carp), 0;
+    char disc_name[MOD_INI_NAME_MAX + 1] = "";
+    if (!read_model(disc, code, &model, disc_name, sizeof disc_name, &carp, &carp_len, err)) return free(carp), 0;
     char *new_argv[] = { "car", "new", "--template", (char *)donor, "--id", id != NULL ? (char *)id : own_id, "--stem", stem,
-                         "--name", name != NULL ? (char *)name : own_name, "--out", (char *)piece, "--data", (char *)data,
+                         "--name", name != NULL ? (char *)name : disc_name[0] != '\0' ? disc_name : own_name, "--out", (char *)piece, "--data", (char *)data,
                          "--port-data", (char *)port, "--force" };
     const int new_argc = (int)(sizeof new_argv / sizeof new_argv[0]) - (force ? 0 : 1);
     const int ok = car_command(new_argc, new_argv, err) && import_model(piece, donor, data, &model, err) &&
-                   apply_paints(piece, stem, &model, err) && apply_physics(piece, stem, carp, carp_len, err);
+                   apply_paints(piece, stem, &model, err) && apply_photos(disc, code, piece, err) &&
+                   apply_physics(piece, stem, carp, carp_len, err);
     free(carp);
     nfs3_model_free(&model);
     return ok;
