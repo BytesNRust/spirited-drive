@@ -116,7 +116,7 @@ fi
 game="$work/chosen game"
 stub 0
 m() { rm -f "$work/args"; "$manager" --user "$work/player" --frames 3 "$@" > "$work/out" 2>&1 || fail "the Manager did not run ($*)"; }
-m --game "" --click choose_game --click "pick:$game" --click play
+m --game "" --click page_settings --click settings_choose_game --click "pick:$game" --click page_play --click play
 has "game: not found"
 has "game chosen: $game"
 [ -f "$work/args" ] || fail "Play did not start the chosen game"

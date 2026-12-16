@@ -34,11 +34,13 @@ run pad:start
 [ -f "$work/args" ] || fail "Start did not play"
 [ "$(tr '\n' ' ' < "$work/args")" = "--user $work/player --mode restomod --edition original " ] || fail "Start played with: $(tr '\n' ' ' < "$work/args")"
 
-# the D-pad: left from Play to the edition, left again to the mode radios
+# the D-pad: left from PLAY to the edition, up from it to the profile radios
 run pad:left
 [ "$(last 'focus: ')" = "focus: edition" ] || fail "left from Play: $(last 'focus: ')"
-run pad:left pad:left
-[ "$(last 'focus: ')" = "focus: mode_restomod" ] || fail "left twice from Play: $(last 'focus: ')"
+run pad:left pad:up
+[ "$(last 'focus: ')" = "focus: mode_restomod" ] || fail "left then up from Play: $(last 'focus: ')"
+run pad:left pad:up pad:down
+[ "$(last 'focus: ')" = "focus: edition" ] || fail "down from the Restomod radio: $(last 'focus: ')"
 run pad:left pad:right
 [ "$(last 'focus: ')" = "focus: play" ] || fail "left then right: $(last 'focus: ')"
 

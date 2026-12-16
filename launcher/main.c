@@ -318,14 +318,13 @@ static void folder_step(Manager *m, int scripted)
     else if (!platform_open_user_dir()) snprintf(m->message, sizeof m->message, "The folder could not be opened: %s", SDL_GetError());
 }
 
-/* opens the project's Discussions for the player; a scripted run only says the address. Nothing is sent: it is a page the browser shows */
-static void feedback_step(Manager *m, int scripted)
+/* opens one of the project's pages for the player; a scripted run only says the address. Nothing is sent: it is a page the browser shows */
+static void link_step(Manager *m, int *asked, const char *url, int scripted)
 {
-    static const char URL[] = "https://github.com/BytesNRust/spirited-drive/discussions";
-    if (!m->feedback_asked) return;
-    m->feedback_asked = 0;
-    if (scripted) printf("open page: %s\n", URL);
-    else if (!SDL_OpenURL(URL)) snprintf(m->message, sizeof m->message, "The page could not be opened: %s", SDL_GetError());
+    if (!*asked) return;
+    *asked = 0;
+    if (scripted) printf("open page: %s\n", url);
+    else if (!SDL_OpenURL(url)) snprintf(m->message, sizeof m->message, "The page could not be opened: %s", SDL_GetError());
 }
 
 /* the piece the sheet says: the one clicked while the page has it, else the page's first; "" on the other pages */
@@ -422,7 +421,6 @@ int main(int argc, char **argv)
         SDL_Quit();
         return 1;
     }
-    m.icon = manager_window_icon();
     m.background = manager_window_background();
     rows_read(&m);
     const int scripted = o.frames > 0 || o.click_count > 0;
@@ -444,7 +442,9 @@ int main(int argc, char **argv)
         game_step(&m, game, sizeof game, scripted);
         play_step(&m, &run, o.user, o.managed_updates);
         folder_step(&m, scripted);
-        feedback_step(&m, scripted);
+        link_step(&m, &m.report_asked, "https://github.com/BytesNRust/spirited-drive/issues/new/choose", scripted);
+        link_step(&m, &m.feedback_asked, "https://github.com/BytesNRust/spirited-drive/discussions", scripted);
+        link_step(&m, &m.star_asked, "https://github.com/BytesNRust/spirited-drive", scripted);
         add_step(&m);
         if (model.revision != listed) listed = model.revision, m.detail_stale = 1, editions_read(&m);
         if (m.page != before && m.page == PAGE_INSTALLED) m.rows_stale = 1; /* files may have changed since */
@@ -459,18 +459,19 @@ int main(int argc, char **argv)
         /* a click is three frames: the mouse there, the button down, the button up; then two frames for the page it opens */
         if (frame == 2 || (click > 0 && frame > 2 && phase == 5)) {
             printf("page: %s\n", manager_page_name(m.page));
-            printf("mode note: %s\n", play_mode_note(m.choice.mode));
             {
                 float x, y, w, h;
                 if (ui_probe_find("play", &x, &y, &w, &h)) printf("play button: %.0f|%.0f|%.0f|%.0f\n", x, y, w, h);
+                if (ui_probe_find("report_link", &x, &y, &w, &h)) printf("report link: %.0f|%.0f|%.0f|%.0f\n", x, y, w, h);
             }
             if (m.message[0] != '\0') printf("message: %s\n", m.message);
             if (m.page == PAGE_SETTINGS) printf("settings: %s\n", manager_game_state(&m));
-            #ifdef TNFS_CONTENT_PAGES
-            if (m.page == PAGE_PLAY) printf("play hint: %s\n", MANAGER_PLAY_HELP);
-#endif
             if (m.page == PAGE_INSTALLED) printf("mods note: %s\n", MANAGER_MODS_NOTE);
-            if (m.page == PAGE_PLAY) printf("play header: Spirited Drive %s|icon=%s\n", TNFS_VERSION, m.icon != NULL ? "yes" : "no");
+            if (m.page == PAGE_PLAY) {
+                const char *v[MANAGER_STATUS_VALUES];
+                manager_status_values(&m, v);
+                printf("status: %s|%s|%s|%s\n", v[0], v[1], v[2], v[3]);
+            }
             if (m.choice.mode == PLAY_RESTOMOD && m.notice[0] != '\0') printf("notice: %s\n", m.notice);
             printf("focus: %s\n", ui_probe_focused());
             printf("pad mode: %d\n", manager_window_pad_mode());
@@ -532,7 +533,6 @@ int main(int argc, char **argv)
     catalogue_run_quit(&catalogue);
     detail_clear(&m.detail);
     install_wait(&job);
-    SDL_DestroyTexture(m.icon);
     SDL_DestroyTexture(m.background);
     manager_window_close();
     play_leave(&run, o.managed_updates);   /* after the window: nothing of it stays on screen while the game is waited for */
