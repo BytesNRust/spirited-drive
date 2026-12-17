@@ -21,12 +21,12 @@ int manager_window_events(Manager *m);
 void manager_window_pick_zip(void);
 /* the system's file dialog for the game's program; the one picked goes to m->picked_game at a later manager_window_events */
 void manager_window_pick_game(void);
+/* the system's dialog for the CD: its folder, or with `image` an ISO image; the one picked goes to m->cd_source at a later manager_window_events */
+void manager_window_pick_cd(int image);
 /* a file's drop, as the system's; `path` must outlive the event */
 void manager_window_drop(const char *path);
 /* the PNG at `path` as a picture to draw, or NULL; SDL_DestroyTexture when done with it */
 SDL_Texture *manager_window_picture(const char *path);
-/* the Manager's own icon (built into the program) as a picture to draw, or NULL */
-SDL_Texture *manager_window_icon(void);
 /* `rgb` (w x h, three bytes a pixel) as a picture to draw, or NULL */
 SDL_Texture *manager_window_rgb(const uint8_t *rgb, int w, int h);
 /* the art behind every page, header band included (launcher/art/background.png), or NULL */

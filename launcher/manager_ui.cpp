@@ -6,7 +6,9 @@
 #include "help_marker.h"
 #include "imgui.h"
 #include "manager_fonts.h"
+#include "manager_gauge.h"
 #include "manager_play_page.h"
+#include "manager_setup_page.h"
 #include "text_elided.h"
 #include "tnfs_version.h"
 #include "ui_probe.h"
@@ -303,58 +305,6 @@ void path_line(const char *label, const char *path)
     else ImGui::Text("%snot found", label);
 }
 
-// once installed: where the program, the copy of the CD and the player's files are, each with its size and a button that opens it
-void setup_folders(Manager *m)
-{
-    static const char *const LABEL[SETUP_FOLDERS] = { "Game installed in: ", "CD copy (game data): ", "Your data: " };
-    static const char *const PROBE[SETUP_FOLDERS] = { "setup_open_game", "setup_open_data", "setup_open_user" };
-    ImGui::Spacing();
-    ImGui::Separator();
-    for (int i = 0; i < SETUP_FOLDERS; ++i) {
-        if (m->data.folder[i][0] == '\0') continue;
-        const bool given = i == SETUP_FOLDER_DATA && m->data_given;
-        ImGui::PushID(i);
-        text_elided_after(given ? "Your game data: " : LABEL[i], m->data.folder[i]);
-        if (given) ImGui::TextDisabled("(not copied by us)");
-        else if (m->data.size[i][0] != '\0') ImGui::TextDisabled("%s", m->data.size[i]);
-        if (given || m->data.size[i][0] != '\0') ImGui::SameLine();
-        if (ImGui::Button("Open folder")) m->folder_wanted = i + 1;
-        ui_probe(PROBE[i]);
-        ImGui::PopID();
-    }
-}
-
-// the four steps of a first install, ticked from the files
-void setup_page(Manager *m)
-{
-    static const char *const NAME[SETUP_STEPS] = { "Give it your game", "Check it", "Pick a mode", "Press Play" };
-    static const char *const SAYS[SETUP_STEPS] = { "Your original CD (a folder or an .iso). We copy it; your disc is untouched.",
-                                                   "We make sure the copy is whole.", "Stock, Restored or Restomod. Change it any time.",
-                                                   "The big button." };
-    ImGui::TextDisabled("No boot disk needed.");
-    for (int i = 0; i < SETUP_STEPS; ++i) {
-        const bool done = m->setup.done[i] != 0, waits = i > 0 && !m->setup.done[i - 1];
-        ImGui::BeginDisabled(waits);
-        ImGui::Text("%s  %d  %s", done ? "[x]" : "[ ]", i + 1, NAME[i]);
-        ImGui::Indent();
-        ImGui::TextWrapped("%s", SAYS[i]);
-        if (i == 0 && !m->setup.installed) {
-            ImGui::BeginDisabled(m->game[0] == '\0' || m->running != 0 || m->installing != 0);
-            if (ImGui::Button("Choose...")) m->setup_asked = 1;
-            ui_probe("setup_choose");
-            ImGui::EndDisabled();
-        }
-        ImGui::Unindent();
-        ImGui::EndDisabled();
-    }
-    if (m->setup.installed) setup_folders(m);
-    ImGui::TextDisabled("Versions: Manager %s", TNFS_VERSION);
-    ImGui::Spacing();
-#ifdef TNFS_CONTENT_PAGES
-    ImGui::TextWrapped("Later: add cars and tracks on Mods, switch them on in an edition on Editions.");
-#endif
-}
-
 void page(Manager *m)
 {
     if (m->page == PAGE_EDITIONS && m->shown != PAGE_EDITIONS) editions_model_load(m->model);
@@ -378,7 +328,7 @@ void page(Manager *m)
         ImGui::TextUnformatted(manager_game_state(m));
         choose_game_button(m, "settings_choose_game");
     } else if (m->page == PAGE_SETUP) {
-        setup_page(m);
+        manager_setup_page(m);
     } else if (m->page == PAGE_INSTALLED) {
         installed_page(m);
     } else if (m->page == PAGE_CATALOGUE) {
@@ -453,6 +403,13 @@ void draw_art(SDL_Texture *art, const ImVec2 &at, const ImVec2 &size, float scal
 
 void manager_ui_frame(Manager *m)
 {
+    if (m->copy.state == SETUP_COPY_RUNNING) {   // the CD being checked and copied: the whole window is the progress screen
+        const CdInstallSnapshot *const s = &m->copy.snap;
+        const float f = s->total > 0 ? (float)((double)s->done / (double)s->total) : 0.0f;
+        const char *const file = s->state == CD_INSTALL_COPYING ? s->file : "Checking your game...";
+        if (manager_gauge_draw(m->gauge, f, file, (long)(s->done >> 20), (long)(s->total >> 20))) m->cancel_asked = 1;
+        return;
+    }
     const ImGuiViewport *view = ImGui::GetMainViewport();
     ImGui::SetNextWindowPos(view->WorkPos);
     ImGui::SetNextWindowSize(view->WorkSize);

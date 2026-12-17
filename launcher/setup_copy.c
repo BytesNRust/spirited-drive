@@ -77,8 +77,9 @@ void setup_copy_usage(SetupCopy *c, int yes, void (*answered)(int yes), int seco
 
 void setup_copy_finish(SetupCopy *c, int seconds)
 {
-    (void)c;
-    (void)seconds;
+    if (c->state != SETUP_COPY_ASK_USAGE || !c->open) return;
+    end(c, FIRST_RUN_OUTCOME_DONE, seconds);
+    c->state = SETUP_COPY_DONE;
 }
 
 void setup_copy_close(SetupCopy *c, int seconds)

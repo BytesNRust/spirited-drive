@@ -3,6 +3,7 @@
 #ifndef TNFS_MANAGER_UI_H
 #define TNFS_MANAGER_UI_H
 
+#include "setup_copy.h"
 #include "catalogue_run.h"
 #include "detail.h"
 #include "editions_model.h"
@@ -44,7 +45,11 @@ typedef struct {
     SetupState setup;
     SetupData data;              /* read with `setup` while Setup is shown */
     int folder_wanted;           /* Setup's buttons: 1 + the folder of `data` the program opens, 0 none */            /* read at the start, after the game ends and when Setup is opened */
-    int setup_asked;             /* Setup's Choose; the program starts the game, whose first-run wizard runs */
+    SetupCopy copy;              /* Setup's copy of the CD, a first start */
+    int pick_cd_asked;           /* Setup's Choose: 1 the CD's folder, 2 an image; the program opens the system's dialog */
+    char cd_source[INSTALL_PATH_MAX];   /* the folder or image chosen (or dropped), "" when none */
+    int use_anyway_asked, cancel_asked, usage_answer;   /* Setup's and the progress screen's buttons; usage_answer 1 yes, 2 no */
+    SDL_Texture *gauge;          /* the progress screen's art */
     int mode_chosen;             /* a mode radio was clicked: Setup's third step */
 
     InstalledRow rows[INSTALLED_MAX];
@@ -74,6 +79,8 @@ typedef struct {
     int cd_set;   /* a CD was found: entries that require it can be installed */
 } Manager;
 
+/* why the last copy of the CD was not taken or failed, "" when neither */
+void manager_copy_why(const SetupCopy *c, char *out, size_t cap);
 const char *manager_page_name(ManagerPage page);
 const char *manager_game_state(const Manager *m);   /* Settings' line under the game's path: found and the version, or what to do */
 #define MANAGER_MODS_NOTE "Mods are used in Restomod's editions; Stock and Restored load none."
@@ -88,7 +95,7 @@ int catalogue_entry_state(const Manager *m, const CatalogueEntry *e);
 
 /* one frame's widgets, between NewFrame and Render, over the whole window. Their names (ui_probe.h): the menu's rows page_play, page_setup, page_editions,
  * page_installed, page_catalogue (TNFS_CATALOGUE_PAGE builds) and page_settings; the Play page's and the status block's (manager_play_page.h);
- * Setup's setup_choose, setup_open_game, setup_open_data and setup_open_user; Settings' settings_choose_game; the Mods page's install and, per mod, remove_<id> (then remove_yes or remove_no), previous_<id> and update_<id> (the Catalogue page's too), use_<id> (Add to edition on the row of a mod no edition uses, then add_new or add_in_<edition>), and after an install add_to_edition (then add_new or add_in_<edition>), show_<id> (its name: the panel says it) and the Editions page's pick<row> (its row's name) */
+ * Setup's setup_choose, setup_choose_iso, setup_use_anyway, setup_usage_yes, setup_usage_no, setup_open_game, setup_open_data and setup_open_user; the progress screen's gauge_cancel; Settings' settings_choose_game; the Mods page's install and, per mod, remove_<id> (then remove_yes or remove_no), previous_<id> and update_<id> (the Catalogue page's too), use_<id> (Add to edition on the row of a mod no edition uses, then add_new or add_in_<edition>), and after an install add_to_edition (then add_new or add_in_<edition>), show_<id> (its name: the panel says it) and the Editions page's pick<row> (its row's name) */
 void manager_ui_frame(Manager *m);
 
 #ifdef __cplusplus
