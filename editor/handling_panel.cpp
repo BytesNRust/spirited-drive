@@ -27,6 +27,7 @@ static void load(App *a)
     if (a->handling != nullptr || a->handling_tried) return;
     a->handling_tried = 1;
     a->handling = car_handling_open(a->car.root, a->handling_why, sizeof a->handling_why);
+    if (a->handling != nullptr) car_handling_load_base(a->handling, a->car.root, a->export_src.cd);
     for (int id = 0; id < CH_COUNT; ++id)
         a->handling_ranged[id] = a->handling != nullptr && a->export_src.cd[0] != '\0' && car_handling_range(a->export_src.cd, id, &a->handling_range[id][0], &a->handling_range[id][1]);
     a->handling_curve_n = a->handling != nullptr && a->export_src.cd[0] != '\0' ? car_handling_curve_range(a->export_src.cd, a->handling_curve_lo, a->handling_curve_hi, CAR_HANDLING_CURVE) : 0;
@@ -65,6 +66,8 @@ static void written(App *a, int changed, const char *why)
         snprintf(a->status, sizeof a->status, "Handling: %s", why);
 }
 
+static const ImU32 BASE_COLOUR = IM_COL32(110, 220, 120, 255);   // the car this one was cloned from
+
 // the torque curve: drawn over with the mouse, written when it is let go
 static void curve_plot(App *a)
 {
@@ -76,12 +79,29 @@ static void curve_plot(App *a)
     int most = 1;
     for (int i = 0; i < n; ++i) most = torque[i] > most ? torque[i] : most;
     for (int i = 0; i < a->handling_curve_n && i < n; ++i) most = a->handling_curve_hi[i] > most ? a->handling_curve_hi[i] : most;
+    int base[CAR_HANDLING_CURVE];
+    const int bn = car_handling_base_curve(a->handling, base, CAR_HANDLING_CURVE);
+    bool as_base = bn > 0;
+    for (int i = 0; i < bn; ++i) most = base[i] > most ? base[i] : most;
+    for (int i = 0; bn > 0 && i < n; ++i) as_base = as_base && torque[i] == base[i < bn ? i : bn - 1];
     const int top = drawing ? top_held : ((most * 6 / 5 + 49) / 50) * 50;   // it does not move while the mouse draws
 
     ImGui::AlignTextToFramePadding();
     ImGui::Text("Torque curve, %d to %d rpm, up to %d", start, start + (n - 1) * CAR_HANDLING_RPM_STEP, top);
     ImGui::SameLine();
-    help_marker("The torque at every 200 rpm. Drag over the plot to draw it; Power scales the whole curve. The faint band is the eight cars of the game, amber points are outside it.");
+    help_marker(bn > 0 ? "The torque at every 200 rpm. Drag over the plot to draw it; Power scales the whole curve. The green line is the base car's, the faint band is the eight cars of the game, amber points are outside it."
+                       : "The torque at every 200 rpm. Drag over the plot to draw it; Power scales the whole curve. The faint band is the eight cars of the game, amber points are outside it.");
+    if (bn > 0) {
+        ImGui::SameLine();
+        ImGui::BeginDisabled(as_base);
+        if (ImGui::SmallButton("Base curve")) {
+            char why[APP_MSG];
+            written(a, car_handling_curve_to_base(a->handling, why, sizeof why), why);
+        }
+        ui_probe("handling_base_curve");
+        ImGui::EndDisabled();
+        why_disabled(as_base ? "Already the base car's curve" : nullptr);
+    }
 
     const ImVec2 from = ImGui::GetCursorScreenPos(), size(ImGui::GetContentRegionAvail().x, 140.0f);
     ImGui::InvisibleButton("##curve", size);
@@ -112,6 +132,7 @@ static void curve_plot(App *a)
     const auto at = [&](int i, int v) { return ImVec2(from.x + size.x * (float)i / (float)(n - 1), to.y - size.y * clamp01((float)v / (float)top)); };
     for (int i = 0; i + 1 < a->handling_curve_n && i + 1 < n; ++i)
         draw->AddQuadFilled(at(i, a->handling_curve_hi[i]), at(i + 1, a->handling_curve_hi[i + 1]), at(i + 1, a->handling_curve_lo[i + 1]), at(i, a->handling_curve_lo[i]), IM_COL32(120, 200, 255, 40));
+    for (int i = 0; i + 1 < bn && i + 1 < n; ++i) draw->AddLine(at(i, base[i]), at(i + 1, base[i + 1]), BASE_COLOUR, 1.5f);
     for (int i = 0; i < n; ++i) {
         const bool outside = i < a->handling_curve_n && (shown[i] < a->handling_curve_lo[i] || shown[i] > a->handling_curve_hi[i]);
         if (i + 1 < n) draw->AddLine(at(i, shown[i]), at(i + 1, shown[i + 1]), IM_COL32(230, 230, 230, 255), 1.5f);
@@ -125,6 +146,10 @@ static void setting_row(App *a, int id)
     if (!car_handling_get(a->handling, id, &value)) return;
     static int held = -1;   // the slider under the mouse and what it shows before it is written
     static double held_value;
+    const double now = value;
+    double base = 0;
+    const bool has_base = car_handling_base(a->handling) != nullptr;
+    const bool based = has_base && car_handling_base_get(a->handling, id, &base);
     const CarHandlingInfo *info = car_handling_info(id);
     if (held == id) value = held_value;
     ImGui::PushID(id);
@@ -139,7 +164,9 @@ static void setting_row(App *a, int id)
     const bool percent = id == CH_POWER || id == CH_FINAL_DRIVE || id == CH_FRONT_DRIVE || id == CH_FRONT_BRAKE || id == CH_GRIP_FRONT || id == CH_GRIP_REAR;
     char format[12];
     snprintf(format, sizeof format, "%%.%df%s", info->decimals, percent ? " %%" : "");
-    ImGui::SetNextItemWidth(-(ImGui::CalcTextSize("(?)").x + ImGui::GetStyle().ItemSpacing.x));
+    const float after = ImGui::CalcTextSize("(?)").x + ImGui::GetStyle().ItemSpacing.x
+                        + (has_base ? ImGui::CalcTextSize("Base").x + 2 * ImGui::GetStyle().FramePadding.x + ImGui::GetStyle().ItemSpacing.x : 0.0f);
+    ImGui::SetNextItemWidth(-after);
     if (outside) ImGui::PushStyleColor(ImGuiCol_Text, ImVec4(1.0f, 0.72f, 0.2f, 1.0f));
     ImGui::SliderScalar("##value", ImGuiDataType_Double, &value, &info->min, &info->max, format, ImGuiSliderFlags_AlwaysClamp);
     if (outside) ImGui::PopStyleColor();
@@ -158,7 +185,12 @@ static void setting_row(App *a, int id)
         const float x0 = from.x + w * clamp01((float)(lo - info->min) / span), x1 = from.x + w * clamp01((float)(hi - info->min) / span);
         ImGui::GetWindowDrawList()->AddRectFilled(ImVec2(x0, to.y - 3.0f), ImVec2(x1 > x0 + 2.0f ? x1 : x0 + 2.0f, to.y), IM_COL32(120, 200, 255, 110));
     }
-    char help[512];
+    if (based && info->max > info->min) {   // where the base car is
+        const ImVec2 from = ImGui::GetItemRectMin(), to = ImGui::GetItemRectMax();
+        const float x = from.x + (to.x - from.x) * clamp01((float)((base - info->min) / (info->max - info->min)));
+        ImGui::GetWindowDrawList()->AddLine(ImVec2(x, from.y), ImVec2(x, to.y), BASE_COLOUR, 2.0f);
+    }
+    char help[640];
     if (ranged) {
         char range[96];
         snprintf(range, sizeof range, format, lo);
@@ -167,8 +199,26 @@ static void setting_row(App *a, int id)
         snprintf(help + strlen(help), sizeof help - strlen(help), "%s.", range);
     } else
         snprintf(help, sizeof help, "%s", info->help);
+    char text[64] = "";
+    if (based) {
+        snprintf(text, sizeof text, format, base);
+        snprintf(help + strlen(help), sizeof help - strlen(help), "\nThe base car (%s): %s.", car_handling_base(a->handling), text);
+    }
     ImGui::SameLine();
     help_marker(help);
+    if (based) {
+        const bool same = fabs(now - base) < 1e-6;
+        ImGui::SameLine();
+        ImGui::BeginDisabled(same);
+        if (ImGui::SmallButton("Base")) {
+            char why[APP_MSG];
+            written(a, car_handling_to_base(a->handling, id, why, sizeof why), why);
+        }
+        snprintf(probe, sizeof probe, "handling_base_%s", KEYS[id]);
+        ui_probe(probe);
+        ImGui::EndDisabled();
+        why_disabled(same ? "Already as the base car has it" : nullptr);
+    }
     ImGui::PopID();
 }
 

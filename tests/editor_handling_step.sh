@@ -78,6 +78,22 @@ if [ -d "$cd_dir" ]; then
     cp "$work/specs.orig" "$specs"
     studio_cd "ui-click:step_Handling,ui-click:physics_box,ui-click:physics_item2,ui-click:handling_reset0,undo" || fail "Undo of a Reset: $(tail -2 "$work/log")"
     cmp -s "$specs" "$work/specs.orig" || fail "Undo did not take the Reset back"
+
+    # a clone: the base car's values are marked, and one value or the curve goes back to the base's; one Undo returns it
+    studio_cd "ui-click:step_Handling,ui-click:handling_base_power" && fail "a car with no base has a Base button"
+    mkdir -p "$kit/studio"
+    printf 'origin=clone\nbase=CZR1\n' >"$kit/studio/origin.ini"
+    studio_cd "ui-click:step_Handling,ui-click:handling_base_idle_rpm" || fail "Base of one value: $(tail -2 "$work/log")"
+    [ "$(rows_changed)" = 1 ] || fail "Base of one value changed $(rows_changed) rows: $(diff "$work/specs.orig" "$specs")"
+    [ "$(awk -F '\t' '$2 == "idle_rpm" { print $4 }' "$specs")" != 800 ] || fail "Base did not write the base car's idle rpm"
+    cp "$work/specs.orig" "$specs"
+    studio_cd "ui-click:step_Handling,ui-click:handling_base_idle_rpm,undo" || fail "Undo of Base: $(tail -2 "$work/log")"
+    cmp -s "$specs" "$work/specs.orig" || fail "Undo did not take the base value back"
+    studio_cd "ui-click:step_Handling,ui-click:handling_base_curve" || fail "Base of the curve: $(tail -2 "$work/log")"
+    [ "$(rows_changed)" = 1 ] && grep -q '^0x0b8' "$specs" || fail "Base curve changed $(diff "$work/specs.orig" "$specs")"
+    cmp -s "$specs" "$work/specs.orig" && fail "Base curve changed nothing"
+    cp "$work/specs.orig" "$specs"
+    rm "$kit/studio/origin.ini"
 fi
 
 [ "$failures" = 0 ] || exit 1

@@ -3,6 +3,7 @@
 
 #include "car_physics_from.h"
 #include "edit_seq.h"
+#include "studio/car_kit.h"
 #include "studio/fsio.h"
 
 #include <math.h>
@@ -82,6 +83,9 @@ struct CarHandling {
     Snapshot now;
     Snapshot undo[STEPS], redo[STEPS];
     int undos, redos;
+    char *base;   /* the specs.tsv of the car this one was cloned from; NULL without one */
+    size_t base_size;
+    char base_name[16];
 };
 
 const CarHandlingInfo *car_handling_info(int id) { return id >= 0 && id < CH_COUNT ? &SETTINGS[id].info : NULL; }
@@ -444,6 +448,26 @@ static const struct { int group; const char *row; int from, to; } OWNED[] = {
     { CH_GROUP_BODY, "grip_front", 0, 0 },     { CH_GROUP_BODY, "grip_rear", 0, 0 },
 };
 
+/* `specs`' curve into `next`, whose points stay as many: a shorter curve goes on flat. 0 when out of memory */
+static int take_curve(Snapshot *next, const char *specs, size_t size)
+{
+    int from[CAR_HANDLING_CURVE], now[CAR_HANDLING_CURVE];
+    const int m = curve_of(specs, size, from, CAR_HANDLING_CURVE), n = curve_of(next->text, next->size, now, CAR_HANDLING_CURVE);
+    for (int i = 0; m > 0 && i < n; ++i) now[i] = from[i < m ? i : m - 1];
+    return m <= 0 || put_curve(&next->text, &next->size, now, n);
+}
+
+/* cell `k` of `row` as `specs` has it, byte for byte; a row either file has not got is left. 0 when out of memory */
+static int take_cell(Snapshot *next, const char *specs, size_t size, const char *row, int k, int from_k)
+{
+    size_t at, len, src, src_len;
+    if (!find_cell(specs, size, row, from_k, &src, &src_len) || !find_cell(next->text, next->size, row, k, &at, &len)) return 1;
+    char *word = copy(specs + src, src_len);
+    const int ok = word != NULL && splice(&next->text, &next->size, at, len, word);
+    free(word);
+    return ok;
+}
+
 int car_handling_reset_group(CarHandling *h, int group, const char *specs, size_t size, char *why, size_t why_cap)
 {
     why[0] = '\0';
@@ -453,25 +477,91 @@ int car_handling_reset_group(CarHandling *h, int group, const char *specs, size_
     if (next.text == NULL) return snprintf(why, why_cap, "out of memory"), 0;
     for (size_t i = 0; i < sizeof OWNED / sizeof *OWNED; ++i) {
         if (OWNED[i].group != group) continue;
-        for (int k = OWNED[i].from; k <= OWNED[i].to; ++k) {
-            size_t at, len, src, src_len;
-            if (!find_cell(specs, size, OWNED[i].row, k, &src, &src_len) || !find_cell(next.text, next.size, OWNED[i].row, k, &at, &len)) continue;
-            char *word = copy(specs + src, src_len);
-            const int ok = word != NULL && splice(&next.text, &next.size, at, len, word);
-            free(word);
-            if (!ok) return free(next.text), snprintf(why, why_cap, "out of memory"), 0;
-        }
+        for (int k = OWNED[i].from; k <= OWNED[i].to; ++k)
+            if (!take_cell(&next, specs, size, OWNED[i].row, k, k)) return free(next.text), snprintf(why, why_cap, "out of memory"), 0;
     }
-    if (group == CH_GROUP_ENGINE) {   /* the curve's points stay as many: a shorter curve goes on flat */
-        int from[CAR_HANDLING_CURVE], now[CAR_HANDLING_CURVE];
-        const int m = curve_of(specs, size, from, CAR_HANDLING_CURVE), n = curve_of(next.text, next.size, now, CAR_HANDLING_CURVE);
-        for (int i = 0; m > 0 && i < n; ++i) now[i] = from[i < m ? i : m - 1];
-        if (m > 0 && !put_curve(&next.text, &next.size, now, n)) return free(next.text), snprintf(why, why_cap, "out of memory"), 0;
-    }
+    if (group == CH_GROUP_ENGINE && !take_curve(&next, specs, size)) return free(next.text), snprintf(why, why_cap, "out of memory"), 0;
     if (group == CH_GROUP_BODY) {
         next.grip[0] = grip_percent(next.text, next.size, h->opened, h->opened_size, "grip_front");
         next.grip[1] = grip_percent(next.text, next.size, h->opened, h->opened_size, "grip_rear");
     }
+    return commit(h, next, why, why_cap);
+}
+
+int car_handling_set_base(CarHandling *h, const char *name, const char *specs, size_t size)
+{
+    char *text = copy(specs, size);
+    if (text == NULL) return 0;
+    free(h->base);
+    h->base = text, h->base_size = size;
+    snprintf(h->base_name, sizeof h->base_name, "%s", name);
+    return 1;
+}
+
+int car_handling_load_base(CarHandling *h, const char *kit, const char *cd)
+{
+    char stem[32];
+    if (cd[0] == '\0' || !car_kit_base(kit, stem, sizeof stem)) return 0;
+    const char *words[CAR_PHYSICS_WORDS];
+    const int n = car_physics_words(words, CAR_PHYSICS_WORDS);
+    for (int m = 0; m < n; ++m) {
+        if (strcmp(car_physics_stem(words[m]), stem) != 0) continue;
+        char why[300];
+        size_t size = 0;
+        char *text = car_physics_table(cd, stem, 0, &size, why, sizeof why);
+        const int ok = text != NULL && car_handling_set_base(h, words[m], text, size);
+        free(text);
+        return ok;
+    }
+    return 0;
+}
+
+const char *car_handling_base(const CarHandling *h) { return h->base != NULL ? h->base_name : NULL; }
+
+int car_handling_base_get(const CarHandling *h, int id, double *value)
+{
+    return h->base != NULL && read_setting(h->base, h->base_size, h->opened, h->opened_size, NULL, id, value);
+}
+
+int car_handling_base_curve(const CarHandling *h, int *torque, int max) { return h->base != NULL ? curve_of(h->base, h->base_size, torque, max) : 0; }
+
+/* a copy of what is on disk to take the base's cells into */
+static int from_base(CarHandling *h, Snapshot *next, char *why, size_t why_cap)
+{
+    why[0] = '\0';
+    follow_disk(h);
+    if (h->base == NULL) return snprintf(why, why_cap, "no base car to go back to"), 0;
+    *next = h->now;
+    next->text = copy(h->now.text, h->now.size);
+    return next->text != NULL ? 1 : (snprintf(why, why_cap, "out of memory"), 0);
+}
+
+int car_handling_to_base(CarHandling *h, int id, char *why, size_t why_cap)
+{
+    Snapshot next;
+    double value;
+    if (!from_base(h, &next, why, why_cap)) return 0;
+    if (!car_handling_base_get(h, id, &value)) return free(next.text), 0;
+    const Setting *s = &SETTINGS[id];
+    int ok = 1;
+    if (s->kind == K_SHIFT_ALL) {   /* every gear that changes up takes the base's, the last one it has when this box is longer */
+        const int top = gear_count(h->base, h->base_size) - 1;
+        for (int i = 0; ok && i < gear_count(next.text, next.size) - 1; ++i) ok = take_cell(&next, h->base, h->base_size, s->row, 3 + i, 3 + (i < top ? i : top - 1));
+    } else {
+        const int k = s->kind == K_SHIFT ? 3 + s->index : s->index;
+        ok = take_cell(&next, h->base, h->base_size, s->row, k, k);
+    }
+    if (ok && s->kind == K_GEARS && value >= 6) ok = seed_sixth(&next.text, &next.size);
+    if (!ok) return free(next.text), snprintf(why, why_cap, "out of memory"), 0;
+    if (s->kind == K_GRIP) next.grip[id == CH_GRIP_REAR] = value;
+    return commit(h, next, why, why_cap);
+}
+
+int car_handling_curve_to_base(CarHandling *h, char *why, size_t why_cap)
+{
+    Snapshot next;
+    if (!from_base(h, &next, why, why_cap)) return 0;
+    if (!take_curve(&next, h->base, h->base_size)) return free(next.text), snprintf(why, why_cap, "out of memory"), 0;
     return commit(h, next, why, why_cap);
 }
 
@@ -519,7 +609,7 @@ void car_handling_free(CarHandling *h)
 {
     if (h == NULL) return;
     clear(h->undo, &h->undos), clear(h->redo, &h->redos);
-    free(h->opened), free(h->now.text), free(h);
+    free(h->opened), free(h->now.text), free(h->base), free(h);
 }
 
 int car_handling_range(const char *cd, int id, double *lo, double *hi)

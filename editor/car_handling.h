@@ -48,6 +48,19 @@ int car_handling_set(CarHandling *h, int id, double value, char *why, size_t why
 /* Puts the rows of a group back as `specs` (another car's specs.tsv text) has them, one step. 1 when something changed. */
 int car_handling_reset_group(CarHandling *h, int group, const char *specs, size_t size, char *why, size_t why_cap);
 
+/* The car this one was cloned from, to compare with and go back to: `name` is what the panel calls it, `specs` its specs.tsv text (copied). 0 when out of memory. */
+int car_handling_set_base(CarHandling *h, const char *name, const char *specs, size_t size);
+/* The same, from the kit's studio/origin.ini and the game's files `cd`: 0 when the kit records no base, the base is not a car of the game's or the files are not there. */
+int car_handling_load_base(CarHandling *h, const char *kit, const char *cd);
+/* the base's name, NULL without one */
+const char *car_handling_base(const CarHandling *h);
+/* what car_handling_get and car_handling_curve would give for the base; percents count from this car's file as opened. 0 without a base or the setting. */
+int car_handling_base_get(const CarHandling *h, int id, double *value);
+int car_handling_base_curve(const CarHandling *h, int *torque, int max);
+/* one setting (the curve) as the base has it, one step. 1 when the file changed. */
+int car_handling_to_base(CarHandling *h, int id, char *why, size_t why_cap);
+int car_handling_curve_to_base(CarHandling *h, char *why, size_t why_cap);
+
 int car_handling_undo(CarHandling *h);
 int car_handling_redo(CarHandling *h);
 void car_handling_drop_redo(CarHandling *h);
