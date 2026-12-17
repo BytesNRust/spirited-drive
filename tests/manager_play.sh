@@ -118,18 +118,18 @@ fi
 game="$work/chosen game"
 stub 0
 m() { rm -f "$work/args"; "$manager" --user "$work/player" --frames 3 "$@" > "$work/out" 2>&1 || fail "the Manager did not run ($*)"; }
-m --game "" --click page_settings --click settings_choose_game --click "pick:$game" --click page_play --click play
+m --game "" --click page_setup --click setup_choose_game --click "pick:$game" --click page_play --click play
 has "game: not found"
 has "game chosen: $game"
 [ -f "$work/args" ] || fail "Play did not start the chosen game"
-m --click page_settings
+m --click page_setup
 has "game: $game"
-# Settings chooses another; an app folder gives the program inside it, and what is no file changes nothing
+# Setup chooses another; an app folder gives the program inside it, and what is no file changes nothing
 mkdir -p "$work/Spirited Drive.app/Contents/MacOS"
 : > "$work/Spirited Drive.app/Contents/MacOS/tnfs"
-m --click page_settings --click settings_choose_game --click "pick:$work/Spirited Drive.app"
+m --click page_setup --click setup_choose_game --click "pick:$work/Spirited Drive.app"
 has "game chosen: $work/Spirited Drive.app/Contents/MacOS/tnfs"
-m --click page_settings --click settings_choose_game --click "pick:$work/nothing here"
+m --click page_setup --click setup_choose_game --click "pick:$work/nothing here"
 has "game not chosen: $work/nothing here"
 m
 has "game: $work/Spirited Drive.app/Contents/MacOS/tnfs"

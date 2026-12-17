@@ -48,7 +48,7 @@ stub nothing 1
 run
 [ "$(last page)" = "Setup" ] || fail "it did not open on Setup: $(last page)"
 has "setup: 1=todo 2=waits 3=waits 4=waits"
-for tab in page_play page_editions page_installed page_settings; do
+for tab in page_play page_editions page_installed; do
     run "$tab"
     [ "$(last page)" = "Setup" ] || fail "$tab opened with no copy of the CD: $(last page)"
 done
@@ -59,11 +59,15 @@ run pad:l1
 [ ! -f "$work/args" ] || fail "the game was started with no copy of the CD"
 
 # Choose asks for the CD's folder or an image of it: the game is not started
-run setup_choose
+run setup_choose setup_choose_folder
 has "choose: folder"
-run setup_choose_iso
+run setup_choose setup_choose_iso
 has "choose: image"
 [ ! -f "$work/args" ] || fail "Choose started the game"
+
+# the status block and its links are under Setup too
+run report_link
+has "open page: https://github.com/BytesNRust/spirited-drive/issues/new/choose"
 
 # statistics turned off in the old settings layout are honoured: the old files move before anything is counted
 mkdir "$work/old"
@@ -136,9 +140,9 @@ has "open folder: $work/player/gamedata"
 grep -q '^versions: Manager [0-9]' "$work/out" || fail "no version line"
 # the program's folder and the player's own folder, which is measured without the CD copy
 printf '%01024d' 0 > "$work/player/notes.txt"
-run page_setup setup_open_game
+run page_setup setup_open_data
 has "game installed in: $work"
-has "open folder: $work"
+has "open folder: $work/player/gamedata"
 run page_setup setup_open_user
 grep -q "^your data: $work/player ([0-9]* KB)$" "$work/out" || fail "your data: $(grep '^your data' "$work/out")"
 has "open folder: $work/player"
