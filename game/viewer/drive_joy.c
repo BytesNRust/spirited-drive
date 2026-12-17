@@ -124,10 +124,18 @@ static void pick(int16_t *controls, int16_t german)
     log_picked();
 }
 
+/* port (#549): a menu input the device never lets go of, named in the log; capped, a long corner in a race menu's poll counts too */
+static void stuck_input(const char *input)
+{
+    static int told;
+    if (told < 8) told++, port_log("pad: %s held for 5 s, ignored in the menus until it is let go\n", input);
+}
+
 void drive_joy_start(int16_t *controls, int16_t german)
 {
     if (started) return;
     started = true;
+    joy_stuck_watch(platform_ticks_ms, stuck_input);
     drive_joy_choose(port_controls_load().pad_guid);   /* port: the device the Controls Setup Device row chose (controls.cfg), "" auto */
     pick(controls, german);
 }

@@ -71,6 +71,10 @@ int32_t joy_poll(JoyState *j, int32_t device, const JoyOps *ops);
  * 0x4d00 above 004fcea0, else 0; 1 when either is set. Else both 0, 0. */
 int32_t joy_keys(JoyState *j, int32_t present, int32_t device, const JoyOps *ops);
 
+/* port (#549): with a clock, an input joy_keys has seen held for 5 s gives no key until it is let go: it is a device's own (a wheel's switch or axis that
+ * rests off centre), and the menus wait for every key up before they take a click. `report` gets its name, once. A NULL clock (none set): as the exe. */
+void joy_stuck_watch(uint32_t (*ms)(void), void (*report)(const char *input));
+
 /* port (menu_pad_cancel): the menus' key for a joystick button key (0x20 / 0xd / 0, joy_keys' button_key): with `cancel` the
  * second button (a pad's B by default) is Escape (0x1b), what the keyboard's Escape gives in the same menus, instead of Enter;
  * the first button (A) keeps accepting; any other key as it is. */
