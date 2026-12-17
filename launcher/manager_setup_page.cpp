@@ -145,7 +145,7 @@ void assistant_buttons(Manager *m, const Page &p, bool back, bool next, const ch
         return;
     }
     m->assist_step = 1;
-    read_free_space(m);
+    m->free_stale = 1;
     focus_on("assist_next");
 }
 
@@ -183,11 +183,13 @@ void assistant(Manager *m, const Page &p)
                   "To turn this off: Customize Spirited Drive, Miscellaneous, Updates and statistics.", DIM, SMALL_PT, end_of(p) - TEXT_X);
         return;
     }
+    if (m->free_stale) read_free_space(m), m->free_stale = 0;
     put(p, p.x(TEXT_X), p.y(top), "2. YOUR DATA", LABEL_PT, CREAM);
     says(p, TEXT_X, top + 40, "The copy of your CD, your saves and your mods go here.", CREAM, TEXT_PT, says_width(p) + 100);
     says_path(p, top + 80, "", m->player_folder, "");
     says(p, TEXT_X, top + 104, m->free_space, DIM, TEXT_PT, says_width(p));
-    word(p, "assist_change", "CHANGE", end_of(p), top + 80, false);
+    if (word(p, "assist_change", "CHANGE", end_of(p), top + 80, m->data_base[0] != '\0' && m->installing == 0)) m->data_pick_asked = 1;
+    if (m->message[0] != '\0') says(p, TEXT_X, PANEL_BOTTOM + 4, m->message, YELLOW, SMALL_PT, end_of(p) - TEXT_X);
     assistant_why(m, p, top + 150);
     assistant_buttons(m, p, true, chosen && m->installing == 0, "INSTALL");
 }
