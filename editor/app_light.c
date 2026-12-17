@@ -445,6 +445,27 @@ int app_light_photo(App *a)
     return 1;
 }
 
+int app_light_ab_photo(App *a, int original, unsigned node, char *why, size_t cap)
+{
+    LightUi *ui = &a->light;
+    ui->ab.original = original;
+    if (original) {   /* the job's start clears nothing of these, but it copies the track over itself */
+        char track[sizeof ui->ab.track];
+        snprintf(track, sizeof track, "%s", ui->ab.track);
+        return light_photo_start(&ui->ab, a->game, a->export_src.cd, track, ui->ab.letter, node, ui->ab.view, ui->ab.hud, light_photo_view_ticks(ui->ab.view), NULL, 0, why, cap);
+    }
+    size_t size = 0;
+    road_reread(a);
+    char *text = kit_reshape_built_text(built_road(ui), light_track_session_text(&ui->session, &size), &size);
+    if (text == NULL) return snprintf(why, cap, "out of memory"), 0;
+    set_masks(a);
+    snprintf(ui->ab.masks, sizeof ui->ab.masks, "%s", ui->photo.masks);
+    unsigned built = 0;
+    const int ok = light_photo_start(&ui->ab, a->game, a->export_src.cd, ui->session.track, light_ui_time_letter(ui->time), game_node(ui, &built), ui->view, ui->hud, light_photo_view_ticks(ui->view), text, size, why, cap);
+    free(text);
+    return ok;
+}
+
 int app_light_poll(App *a, double now)
 {
     LightUi *ui = &a->light;
@@ -464,6 +485,10 @@ int app_light_poll(App *a, double now)
         ui->photo_serial = ui->edit_serial - 1;   /* the photo is made again now that the game is free */
     }
     if (a->kind == APP_KIND_KIT) return 0;   /* a whole track's Light step drives, it has no photo */
+    if (a->ab.light && app_ab_busy(a)) {   /* one game at a time: the window's photo and the comparison wait */
+        if (!light_photo_poll(&ui->ab)) app_ab_finished(a);
+        return 1;
+    }
     if (ui->photo.state == LIGHT_PHOTO_RUNNING && light_photo_poll(&ui->photo)) return 1;
     if (ui->photo.state == LIGHT_PHOTO_FAILED && ui->photo.why[0] != '\0' && strcmp(ui->photo.why, "stopped") != 0) {
         set_error(a, ui->photo.why);
@@ -598,7 +623,9 @@ void app_light_own_sync(App *a)
 void app_light_free(App *a)
 {
     light_drive_free(&a->light.drive);
+    if (a->ab.light) app_ab_close(a);
     light_photo_free(&a->light.photo);
+    light_photo_free(&a->light.ab);
     light_compare_free(&a->light.compare);
     if (a->light.open) light_track_session_close(&a->light.session);
     memset(&a->light, 0, sizeof a->light);

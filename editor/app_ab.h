@@ -14,6 +14,7 @@ typedef struct {
     const ExportCar *car;   /* the game's car of the pair */
     char stem[8];       /* a whole track's pair: the CD stage it was cloned from ("" for a car's pair) */
     unsigned node;      /* and that stage's node the original's photo is taken at */
+    int light;          /* a retouched light's pair: the photos are the Track light window's job (LightUi::ab) */
     AbPhoto photo[2];   /* [0] the original, [1] the project; rgba NULL for none */
     int open;           /* the window is up, both photos taken */
     int project;        /* the one shown: 1 the project's, 0 the original's */

@@ -200,7 +200,7 @@ int light_photo_start(LightPhotoJob *job, const char *game, const char *cd, cons
     if (why == NULL) why = local, why_cap = sizeof local;
     why[0] = '\0';
     int ok = 0;
-    if (file_text == NULL || file_size == 0) {
+    if (!job->original && (file_text == NULL || file_size == 0)) {
         refuse(why, why_cap, "there is no light file to photograph");
     } else if (game == NULL || access(game, X_OK) != 0) {
         refuse(why, why_cap, "the game's program is not there: %s", game != NULL ? game : "(none)");
@@ -220,11 +220,11 @@ int light_photo_start(LightPhotoJob *job, const char *game, const char *cd, cons
                 const LightPhotoSetup setup = { game, cd, user, mods, { 0 }, letter, node, view, hud, ticks, job->shot, NULL };
                 LightPhotoSetup s = setup;
                 snprintf(s.track, sizeof s.track, "%s", track);
-                ok = mkdir(path, 0777) == 0 && write_file(file, file_text, file_size, why, why_cap);
+                ok = mkdir(path, 0777) == 0 && (job->original || write_file(file, file_text, file_size, why, why_cap));
                 if (!ok && why[0] == '\0') refuse(why, why_cap, "cannot make the scratch folders: %s", strerror(errno));
                 char masks[EXPORT_PATH + 16];
                 masks[0] = '\0';
-                if (ok && job->masks[0] != '\0') {   // the track's masks of the workspace in front of the game's: <scratch>/masks/<TRACK>/<name>.png
+                if (ok && !job->original && job->masks[0] != '\0') {   // the track's masks of the workspace in front of the game's: <scratch>/masks/<TRACK>/<name>.png
                     snprintf(masks, sizeof masks, "%s/masks", job->temp);
                     ok = light_photo_copy_masks(job->masks, masks, track, why, why_cap);
                     s.masks = masks;

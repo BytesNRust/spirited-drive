@@ -74,6 +74,7 @@ typedef struct {
     unsigned made_nodes[4];
     char made_track[4][8];
     char masks[EXPORT_PATH];     /* set before light_photo_start: a folder of this track's mask PNGs (flat, <name>.png) the photo shows instead of the game's own; "" for none */
+    int original;                /* set before light_photo_start: the game's own light, no working copy and no masks (file_text is not read) */
     uint8_t *rgba;               /* DONE: the picture, w x h RGBA (malloc'd; the last good one stays through a later failure) */
     int w, h;
     int serial;                  /* changes when `rgba` does */
