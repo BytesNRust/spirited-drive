@@ -49,10 +49,9 @@ printf '#!/bin/sh\nexit 0\n' > "$game"
 chmod +x "$game"
 
 # the right column: PLAY and the links under it
-at play pad:up
+at star_link pad:up
 at report_link pad:down
 at play pad:down pad:down pad:down pad:down
-at star_link pad:up
 at play pad:down pad:up
 wraps star_link pad:up pad:right
 wraps play pad:down pad:up
@@ -62,29 +61,29 @@ wraps page_exit pad:up pad:left pad:left pad:left
 wraps page_play pad:down pad:left pad:left pad:left pad:up
 # the middle one: the profiles and, in Restomod, the edition
 at edition pad:left
-at edition pad:left pad:down
-at mode_stock pad:left pad:up pad:up pad:up pad:up
+at mode_stock pad:left pad:down
+at mode_stock pad:left pad:up pad:up pad:up
 at play pad:left pad:right
 at play pad:down pad:down pad:left pad:right
 # the menu: from the edition, Left is the profile beside it, then the menu
 at mode_restomod pad:left pad:left
 at page_play pad:left pad:left pad:left
 at page_setup pad:left pad:left pad:left pad:down
-at page_play pad:left pad:left pad:left pad:up
 at edition pad:left pad:left pad:right
 at edition pad:left pad:left pad:down
 at play pad:left pad:left pad:down pad:right
 # Stock has no edition to pick: the column ends at the profiles
-at mode_restomod mode_stock pad:down pad:down pad:down
+at mode_restomod mode_stock pad:down pad:down
+at mode_stock mode_stock pad:down pad:down pad:down
 at play mode_stock pad:right
 at mode_stock mode_stock pad:right pad:left
 # Setup: its buttons and the links are the right column
 at setup_open_data page_setup pad:right
 at setup_choose_game page_setup pad:right pad:down
-at star_link page_setup pad:right pad:down pad:down pad:down pad:down pad:down pad:down pad:down
+at star_link page_setup pad:right pad:up
 at page_setup page_setup pad:right pad:down pad:left
 # the menu ends in EXIT
-at page_exit page_setup pad:down pad:down pad:down pad:down
+at page_exit page_setup pad:down pad:down pad:down
 # the edition is offered only when there is one besides Standard: without it the middle column ends at the profiles
 rm -r "$work/player/editions"
 at mode_restomod pad:left pad:down pad:down
