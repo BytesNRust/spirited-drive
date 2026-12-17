@@ -195,6 +195,7 @@ bool platform_user_dir(char *out, size_t out_size);
 typedef enum { PLATFORM_DATA_HELD, PLATFORM_DATA_MISSING, PLATFORM_DATA_BUSY } PlatformDataFolder;
 PlatformDataFolder platform_data_folder_hold(char *where, size_t cap);
 /* The same said to the player (a system box and stderr), for the program that stops. */
+void platform_data_folder_release(void);   /* lets the hold go: before this program moves the folder (game/sys/data_folder.h) */
 void platform_data_folder_says(const char *title, PlatformDataFolder why, const char *where);
 /* Opens that folder in the OS file browser. 1 when the OS took the request, 0 when there is no folder or it could not. */
 int platform_open_user_dir(void);

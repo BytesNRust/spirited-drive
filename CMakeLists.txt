@@ -1115,7 +1115,7 @@ endif()
 if(NOT EMSCRIPTEN AND TNFS_LAUNCHER)
     # Spirited Drive Manager (notes/studio-m5-plan): the optional program that manages editions and mods; the game opens as ever
     # the editions are the game's own files: its code reads and writes them (game/sys), with its user folder (the platform sources)
-    set(TNFS_LAUNCHER_SOURCES launcher/main.c launcher/play.c launcher/installed.c launcher/setup.c launcher/handheld.c launcher/detail.c launcher/manager_window.cpp launcher/manager_fonts.cpp launcher/manager_gauge.cpp launcher/manager_setup_page.cpp launcher/manager_draw.cpp launcher/highlight_sound.c launcher/manager_ui.cpp launcher/manager_play_page.cpp launcher/editions_model.c
+    set(TNFS_LAUNCHER_SOURCES launcher/main.c game/platform/sdl3/data_move.c launcher/play.c launcher/installed.c launcher/setup.c launcher/handheld.c launcher/detail.c launcher/manager_window.cpp launcher/manager_fonts.cpp launcher/manager_gauge.cpp launcher/manager_setup_page.cpp launcher/manager_draw.cpp launcher/highlight_sound.c launcher/manager_ui.cpp launcher/manager_play_page.cpp launcher/editions_model.c
         launcher/editions_page.cpp launcher/catalogue_get.c launcher/catalogue_model.c launcher/catalogue_run.c launcher/catalogue_page.cpp launcher/cd_install.c launcher/setup_copy.c
         editor/game_find.c editor/capture.c ${TNFS_SDL3_PLATFORM} game/platform/sdl3/pad_keys.c game/platform/sdl3/input_script.c
         game/platform/sdl3/update_sdl3.c game/platform/sdl3/stats_sender.c game/platform/sdl3/process_pipe.c game/platform/sdl3/platform_joy_sdl3.c game/platform/joy_slots.c game/sys/port_old_files.c)
@@ -2154,6 +2154,11 @@ foreach(name added_gallery_tints input_stand_in_start cd_args net_udp_log log_pa
         target_include_directories(test_data_folder PRIVATE ${CMAKE_SOURCE_DIR} ${CMAKE_SOURCE_DIR}/tests ${CMAKE_SOURCE_DIR}/core)
         target_compile_options(test_data_folder PRIVATE ${TNFS_WARNINGS})
         add_test(NAME data_folder COMMAND test_data_folder)
+        add_executable(test_data_move tests/test_data_move.c game/platform/sdl3/data_move.c game/platform/sdl3/data_folder.c)
+        target_link_libraries(test_data_move PRIVATE SDL3::SDL3)
+        target_include_directories(test_data_move PRIVATE ${CMAKE_SOURCE_DIR} ${CMAKE_SOURCE_DIR}/tests ${CMAKE_SOURCE_DIR}/core)
+        target_compile_options(test_data_move PRIVATE ${TNFS_WARNINGS})
+        add_test(NAME data_move COMMAND test_data_move)
     endif()
     # only a release build reaches our API: the real sender over a fake program, as a development build and as a release one (tests/test_update_send.c)
     find_package(SDL3 CONFIG)
