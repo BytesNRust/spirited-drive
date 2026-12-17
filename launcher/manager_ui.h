@@ -15,7 +15,7 @@
 extern "C" {
 #endif
 
-typedef enum { PAGE_PLAY, PAGE_SETUP, PAGE_EDITIONS, PAGE_INSTALLED, PAGE_CATALOGUE, PAGE_SETTINGS, PAGE_COUNT } ManagerPage;
+typedef enum { PAGE_PLAY, PAGE_SETUP, PAGE_EDITIONS, PAGE_INSTALLED, PAGE_CATALOGUE, PAGE_COUNT } ManagerPage;
 
 enum { MANAGER_EDITIONS = 64, MANAGER_MESSAGE = 160 };
 
@@ -33,7 +33,7 @@ typedef struct {
     int report_asked;            /* the status block's links: a new Issue, the Discussions and the project's page, each opened in the browser */
     int feedback_asked;
     int star_asked;
-    int folder_asked;            /* Settings' button; the program opens the player folder */
+    int folder_asked;            /* Setup's PLAYER FOLDER, OPEN; the program opens the player folder */
     char message[MANAGER_MESSAGE]; /* what went wrong with the last run, "" when nothing did */
     char notice[MANAGER_MESSAGE];  /* why the chosen edition cannot be played, "" when it can */
     char noticed[EDITION_ID_MAX + 1]; /* the edition `notice` was made for */
@@ -82,7 +82,7 @@ typedef struct {
 /* why the last copy of the CD was not taken or failed, "" when neither */
 void manager_copy_why(const SetupCopy *c, char *out, size_t cap);
 const char *manager_page_name(ManagerPage page);
-const char *manager_game_state(const Manager *m);   /* Settings' line under the game's path: found and the version, or what to do */
+const char *manager_game_state(const Manager *m);   /* Setup's line for the game program: found and the version, or what to do */
 #define MANAGER_MODS_NOTE "Mods are used in Restomod's editions; Stock and Restored load none."
 
 /* the status block's values: CD data, game version, profile and edition; a missing one is a dash */
@@ -94,8 +94,8 @@ enum { CATALOGUE_ENTRY_INSTALL, CATALOGUE_ENTRY_INSTALLED, CATALOGUE_ENTRY_NEWER
 int catalogue_entry_state(const Manager *m, const CatalogueEntry *e);
 
 /* one frame's widgets, between NewFrame and Render, over the whole window. Their names (ui_probe.h): the menu's rows page_play, page_setup, page_editions,
- * page_installed, page_catalogue (TNFS_CATALOGUE_PAGE builds) and page_settings; the Play page's and the status block's (manager_play_page.h);
- * Setup's setup_choose, setup_choose_iso, setup_use_anyway, setup_usage_yes, setup_usage_no, setup_open_game, setup_open_data and setup_open_user; the progress screen's gauge_cancel; Settings' settings_choose_game; the Mods page's install and, per mod, remove_<id> (then remove_yes or remove_no), previous_<id> and update_<id> (the Catalogue page's too), use_<id> (Add to edition on the row of a mod no edition uses, then add_new or add_in_<edition>), and after an install add_to_edition (then add_new or add_in_<edition>), show_<id> (its name: the panel says it) and the Editions page's pick<row> (its row's name) */
+ * page_installed, page_catalogue (TNFS_CATALOGUE_PAGE builds); the Play page's and the status block's (manager_play_page.h);
+ * Setup's setup_choose (then setup_choose_folder or setup_choose_iso), setup_choose_game, setup_use_anyway, setup_usage_yes, setup_usage_no, setup_open_data and setup_open_user; the progress screen's gauge_cancel; the Mods page's install and, per mod, remove_<id> (then remove_yes or remove_no), previous_<id> and update_<id> (the Catalogue page's too), use_<id> (Add to edition on the row of a mod no edition uses, then add_new or add_in_<edition>), and after an install add_to_edition (then add_new or add_in_<edition>), show_<id> (its name: the panel says it) and the Editions page's pick<row> (its row's name) */
 void manager_ui_frame(Manager *m);
 
 #ifdef __cplusplus

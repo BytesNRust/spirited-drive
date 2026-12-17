@@ -377,7 +377,7 @@ static void play_step(Manager *m, PlayRun *run, const char *user, int managed_up
         play_choice_save(m->player_folder, &m->choice);
         m->running = play_start(run, args, why, sizeof why);
         if (!m->running) {
-            snprintf(m->message, sizeof m->message, "The game could not be started. Check Settings > Game, or choose the game again.");
+            snprintf(m->message, sizeof m->message, "The game could not be started. Check Setup, or choose the game again.");
             printf("game not started: %s\n", why);   /* the technical text: the log, not the window */
             SDL_Log("game not started: %s", why);
         }
@@ -580,7 +580,7 @@ int main(int argc, char **argv)
                 if (ui_probe_find("report_link", &x, &y, &w, &h)) printf("report link: %.0f|%.0f|%.0f|%.0f\n", x, y, w, h);
             }
             if (m.message[0] != '\0') printf("message: %s\n", m.message);
-            if (m.page == PAGE_SETTINGS) printf("settings: %s\n", manager_game_state(&m));
+            if (m.page == PAGE_SETUP) printf("game program: %s\n", manager_game_state(&m));
             if (m.page == PAGE_SETUP) setup_print(&m);
             if (m.page == PAGE_INSTALLED) printf("mods note: %s\n", MANAGER_MODS_NOTE);
             if (m.page == PAGE_PLAY) {

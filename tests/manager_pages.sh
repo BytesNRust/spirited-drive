@@ -1,9 +1,9 @@
 #!/bin/sh
 # SPDX-License-Identifier: GPL-3.0-or-later
-# Spirited Drive Manager, headless: it opens on Play, which says what to do, each row of the menu opens its page, and Settings shows the player folder (--user, as in the game;
+# Spirited Drive Manager, headless: it opens on Play, which says what to do, each row of the menu opens its page, and Setup shows the player folder (--user, as in the game;
 # its button opens it) and the game's program: --game, else the tnfs beside the Manager.
 # It is drawn in the game's reds, not Dear ImGui's blue.
-# The shipped Manager has Play, Setup and Settings; Editions, Mods and Catalogue are hidden (their code is tested in the build that keeps them).
+# The shipped Manager has Play and Setup; Editions, Mods and Catalogue are hidden (their code is tested in the build that keeps them).
 # usage: manager_pages.sh <tnfs-launcher> <repo> <tnfs-launcher-content>
 set -eu
 manager=$1
@@ -109,12 +109,12 @@ grep -q '^game: .*/beside/tnfs$' "$work/out" || fail "the game beside the Manage
 "$work/beside/tnfs-launcher" --data "$work" --user "$work/player" --frames 3 > "$work/out" 2>&1 || fail "the Manager did not run"
 grep -q '^game: .*/beside/Spirited Drive\.exe$' "$work/out" || fail "the packaged game beside the Manager was not found"
 
-# the shipped Manager: no row for the hidden pages, L1 and R1 go round the three there are, Play names no tab that is not there, and a dropped zip installs nothing
+# the shipped Manager: no row for the hidden pages, L1 and R1 go round the two there are, Play names no tab that is not there, and a dropped zip installs nothing
 for page in page_editions page_installed page_catalogue; do
     if "$manager" --data "$work" --user "$work/player" --frames 3 --click "$page" > "$work/out" 2>&1; then fail "the shipped Manager has $page"; fi
     grep -q "no widget '$page'" "$work/out" || fail "the Manager failed for another reason ($page)"
 done
-for round in "r1 Play Setup Settings Play " "l1 Play Settings Setup Play "; do
+for round in "r1 Play Setup Play Setup " "l1 Play Setup Play Setup "; do
     button=${round%% *}
     "$manager" --data "$work" --user "$work/player" --frames 3 --click "pad:$button" --click "pad:$button" --click "pad:$button" > "$work/out" 2>&1 || fail "the Manager did not run"
     pages=$(sed -n 's/^page: //p' "$work/out" | tr '\n' ' ')

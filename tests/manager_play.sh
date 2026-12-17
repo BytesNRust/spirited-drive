@@ -85,7 +85,7 @@ run play
 grep -q '^game not started: .' "$work/out" || fail "a game that cannot start went unsaid"
 [ -z "$got" ] || fail "something was started"
 # the window says what the player can do, not the system's words (those go to the log)
-grep -q '^message: The game could not be started\. Check Settings > Game' "$work/out" || fail "no plain message: $(grep '^message' "$work/out")"
+grep -q '^message: The game could not be started\. Check Setup' "$work/out" || fail "no plain message: $(grep '^message' "$work/out")"
 ! grep '^message:' "$work/out" | grep -qi 'posix\|spawn\|descriptor\|No such file' || fail "the message shows the system's text"
 
 # closing the window (SIGTERM is SDL's quit) while the game runs: under --managed-updates the Manager stays until the game ends, else it goes at once
