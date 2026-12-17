@@ -219,7 +219,22 @@ void player_row(Manager *m, const Page &p)
     const bool known = m->player_folder[0] != '\0';
     if (known) says_path(p, top + 32, "", m->player_folder, size);
     else says(p, TEXT_X, top + 32, "Not found.", YELLOW, TEXT_PT, says_width(p));
-    if (word(p, "setup_open_user", "OPEN", end_of(p), top + 16, known)) m->folder_asked = 1;
+    if (word(p, "setup_change_user", "CHANGE", end_of(p), top, known && m->data_base[0] != '\0' && m->installing == 0 && m->running == 0)) m->data_pick_asked = 1;
+    if (word(p, "setup_open_user", "OPEN", end_of(p) - 140, top, known)) m->folder_asked = 1;
+}
+
+// after a folder is picked there: what would be done, before it is
+void relocate_question(Manager *m, const Page &p)
+{
+    const bool use = m->relocate == RELOCATE_ASK_USE;
+    says(p, TEXT_X, ROW_TOP[0], use ? "That folder already holds game data:" : "Move your data to:", CREAM, TEXT_PT, end_of(p) - TEXT_X);
+    says_path(p, ROW_TOP[0] + 30, "", m->relocate_target, "");
+    says(p, TEXT_X, ROW_TOP[0] + 70,
+         use ? "Use it from now on? Nothing is copied or deleted." : "Your CD copy, saves and mods go there.\nThe old files are deleted once the copy is checked.",
+         CREAM, TEXT_PT, end_of(p) - TEXT_X);
+    if (m->relocate_fresh) focus_on("move_no"), m->relocate_fresh = 0;
+    if (word(p, "move_no", "CANCEL", end_of(p), PANEL_BOTTOM - 32)) m->relocate_answer = 2;
+    if (word(p, "move_yes", use ? "USE IT" : "MOVE", end_of(p) - 140, PANEL_BOTTOM - 32)) m->relocate_answer = 1;
 }
 
 // once the CD is copied: the one question of a first start, instead of the rows
@@ -244,6 +259,8 @@ void manager_setup_page(Manager *m)
         usage_question(m, p);
     } else if (!m->setup.installed) {
         assistant(m, p);
+    } else if (m->relocate == RELOCATE_ASK_MOVE || m->relocate == RELOCATE_ASK_USE) {
+        relocate_question(m, p);
     } else {
         for (int i = 1; i < 3; ++i)
             p.d->AddRectFilled(ImVec2(p.x(TEXT_X), p.y(ROW_TOP[i] - 18)), ImVec2(p.x(end_of(p)), p.y(ROW_TOP[i] - 17)), LINE);
