@@ -279,6 +279,8 @@ The same word means the same thing on every screen and in every doc.
 | Deliver | the top bar's menu: Zip, Install for testing and, when the game's data folder is known, Game repo... | Pack zip, Build + Install, Apply, Publish |
 | Drive | the top bar's way to try the project in the game | Test drive |
 
+The top bar's **Drive** asks for the track, the car, day or night and the race (**Time trial**, the default, **Head to head** or **Single race**); the choice is kept per project.
+
 ## Metres and the Point window
 
 One track unit is one metre (`TRACE_METRES_PER_UNIT` in `core/formats/track_trace.h` says where that comes from), and the editor writes every distance in metres.

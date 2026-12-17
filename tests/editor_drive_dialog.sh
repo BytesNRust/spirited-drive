@@ -19,6 +19,7 @@ studio "$track" --frames 2 --build || fail "Build: $(cat "$work/log")"
 
 studio "$track" --game "$tnfs" --cd "$orig" --port-data "$data" --frames 2 --steps drive-open,drive-pick:1,0,0,0,drive-night:1,drive-start,drive-print,race-log,race-stop || fail "Drive: $(cat "$work/log")"
 grep '^drive: ' "$work/log" | grep -q -- "--drive loop" || fail "the command line takes the own track: $(grep '^drive' "$work/log")"
+grep '^drive: ' "$work/log" | grep -q -- "--type 0" || fail "a drive with no race picked is not a time trial: $(grep '^drive' "$work/log")"
 grep '^drive: ' "$work/log" | grep -q -- "--mods" && fail "the piece is not given by --mods: $(grep '^drive' "$work/log")"
 grep -q '^drive choice: track=loop own=1 car=0 own=0 night=1 tested=0' "$work/log" || fail "the choice after the start (not Tested yet): $(grep '^drive choice' "$work/log")"
 grep -q "^drive note: Drive, night" "$work/log" || fail "the drive is not at night: $(grep '^drive' "$work/log")"
@@ -32,6 +33,13 @@ studio "$track" --frames 2 --steps drive-open,drive-pick:0,0,0,0,drive-print || 
 grep -q 'own=0 car=0 own=0 .*tested=0' "$work/log" || fail "another pick still says Tested: $(grep '^drive choice' "$work/log")"
 studio "$track" --frames 2 --steps drive-open,drive-pick:0,0,0,0,drive-pick:1,0,0,0,drive-print || fail "Drive, pick back: $(cat "$work/log")"
 grep -q '^drive choice: track=loop own=1 car=0 own=0 .*tested=1' "$work/log" || fail "picking the Tested build back lost the flag: $(grep '^drive choice' "$work/log")"
+
+# the kind of race: a time trial until another is clicked, then kept with the choice and given to the game
+studio "$track" --game "$tnfs" --cd "$orig" --port-data "$data" --frames 2 --steps drive-open,drive-pick:1,0,0,0,ui-click:drive_race_1,drive-start,drive-print,race-stop || fail "Drive, head to head: $(cat "$work/log")"
+grep '^drive: ' "$work/log" | grep -q -- "--type 1" || fail "the game is not given the race: $(grep '^drive' "$work/log")"
+grep -q '^drive choice: .*race=1' "$work/log" || fail "the race is not in the choice: $(grep '^drive choice' "$work/log")"
+studio "$track" --frames 2 --steps drive-open,drive-print || fail "Drive, the race again: $(cat "$work/log")"
+grep -q '^drive choice: .*race=1' "$work/log" || fail "the kept race did not come back: $(grep '^drive choice' "$work/log")"
 
 studio "$track" --game "$work/gone" --cd "$orig" --frames 2 --steps drive-open,drive-pick:1,0,0,0,drive-start || true
 grep -q '^drive: Settings opened' "$work/log" || fail "a Drive with no game did not ask where it is: $(grep '^drive' "$work/log")"

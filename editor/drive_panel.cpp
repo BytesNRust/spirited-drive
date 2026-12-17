@@ -167,6 +167,15 @@ void drive_dialog(App *a)
     if (ImGui::RadioButton("Day", a->drive.night == 0)) a->drive.night = 0;
     ImGui::SameLine();
     if (ImGui::RadioButton("Night", a->drive.night != 0)) a->drive.night = 1;
+    ImGui::TextUnformatted("Race");
+    static const char *const RACES[] = { "Time trial", "Head to head", "Single race" };
+    for (int i = 0; i < 3; ++i) {
+        ImGui::SameLine(i == 0 ? 80.0f : 0.0f);
+        if (ImGui::RadioButton(RACES[i], a->drive.race == i)) a->drive.race = i;
+        char probe[16];
+        snprintf(probe, sizeof probe, "drive_race_%d", i);
+        ui_probe(probe);
+    }
     race_look_controls(&a->race_look);
     ImGui::EndDisabled();
     if (app_drive_tested(a)) ImGui::TextColored(ImVec4(0.45f, 0.85f, 0.45f, 1.0f), "Tested: this build was driven to its end");

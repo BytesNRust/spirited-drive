@@ -92,6 +92,7 @@ typedef struct {
     const char *piece;       /* a track piece's id: Test drive of the track editor, a time trial on it (`project` unused; `track` unused too); NULL for a car's race */
     const char *car_piece;   /* a car piece's id: Test drive with the workspace's own car (--car <id>; `car` unused). With no `piece` the track is `track`, a stem of the game's list */
     int laps;                /* a drive's TNFS_LAPS; 0 for the game's own choice (a stage, a track of the list) */
+    int race;                /* a piece's drive: the game's race type, 0 a time trial (Drive from here is always one), 1 head to head, 2 a single race */
     int from_stage;          /* a piece's drive: > 0 starts it on that stage (TNFS_DRIVE_STAGE, 1 is the first) at node from_node of its built road (TNFS_START_NODE) */
     unsigned from_node;
 } RaceSetup;
@@ -260,11 +261,12 @@ typedef struct {
     const char *car_zip, *car_id;
     const ExportCar *car;
     int night;                  /* 1: at night (light_time=night, the lights on); 0: by day */
+    int race;                   /* the game's race type: 0 a time trial, 1 head to head, 2 a single race */
     int from_stage;             /* > 0: Drive from here, the track piece's stage (1 is the first) and the node of its built road the car starts at */
     unsigned from_node;
 } DrivePieces;
 /* Starts Test drive of those pieces: a scratch player folder with the Restomod look, the own pieces installed by the game's installer (the track's first), the edition Studio test
- * naming them, then the game on them as a time trial (--drive, --car). While it runs the job reads the game's log for the pieces' lines (piece_track, car_piece_n). 1 when it started,
+ * naming them, then the game on them in the chosen race (--drive, --car, --type). While it runs the job reads the game's log for the pieces' lines (piece_track, car_piece_n). 1 when it started,
  * 0 with `why`; an install that fails ends the job, its summary saying why. */
 int car_race_start_pieces(RaceJob *job, const char *game, const char *cd, const DrivePieces *pieces, const RaceLook *look, char *why, size_t why_cap);
 
