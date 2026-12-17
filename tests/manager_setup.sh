@@ -164,6 +164,6 @@ rm -f "$work/args"
 grep -q '^status: Installed|' "$work/out" || fail "the status block with --data: $(grep '^status' "$work/out" | tail -1)"
 "$manager" --user "$work/player" --data "$work/given" --game "$game" --frames 3 --click page_setup > "$work/out.given" 2>&1 || fail "the Manager did not run (--data, Setup)"
 grep -qxF "game data: $work/given (not copied by us)" "$work/out.given" || { cp "$work/out.given" "$work/out"; fail "the folder given with --data is not said to be the player's"; }
-[ "$(tr '\n' ' ' < "$work/args")" = "--user $work/player --data $work/given --mode restomod --edition original " ] || fail "the game got: $(tr '\n' ' ' < "$work/args")"
+[ "$(tr '\n' ' ' < "$work/args")" = "--user $work/player --data $work/given --mode restored " ] || fail "the game got: $(tr '\n' ' ' < "$work/args")"
 
 echo "ok"

@@ -28,7 +28,7 @@ typedef struct {
     char game[PLAY_GAME_MAX];         /* the game's program the player chose; "" when none was */
 } PlayChoice;
 
-/* the last choice kept; Restomod and the standard edition when none was (or what was kept cannot be read) */
+/* the last choice kept; when none was (or what was kept cannot be read), the mode port.cfg names, else Restored; and the standard edition */
 void play_choice_load(const char *player, PlayChoice *c);
 /* 1 when it was written (the player folder is made if it is not there) */
 int play_choice_save(const char *player, const PlayChoice *c);

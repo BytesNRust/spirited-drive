@@ -158,11 +158,12 @@ void link(const Page &p, const char *probe, const char *text, float base, int *a
 void manager_status_values(const Manager *m, const char *value[MANAGER_STATUS_VALUES])
 {
     static const char *const PROFILES[PLAY_MODES] = { "Stock", "Restored", "Restomod" };
-    value[0] = m->setup.installed ? "Installed" : "Not installed";   // what Setup says, --data included
+    const bool cd = m->setup.installed || m->copy.state == SETUP_COPY_ASK_USAGE;   // copied: said before the question is answered
+    value[0] = cd ? "Installed" : "Not installed";   // what Setup says, --data included
     value[1] = m->game[0] != '\0' ? TNFS_VERSION : MISSING;
-    value[2] = m->setup.installed ? PROFILES[m->choice.mode] : MISSING;   // with no copy there is nothing Play would start
+    value[2] = cd ? PROFILES[m->choice.mode] : MISSING;   // with no copy there is nothing Play would start
     value[3] = MISSING;
-    if (!m->setup.installed || m->choice.mode != PLAY_RESTOMOD) return;
+    if (!cd || m->choice.mode != PLAY_RESTOMOD) return;
     value[3] = STANDARD;
     for (int i = 0; i < m->edition_count; ++i)
         if (SDL_strcmp(m->choice.edition, m->editions[i].id) == 0) value[3] = m->editions[i].name;

@@ -23,6 +23,7 @@ at() {
     [ "$got" = "focus: $want" ] || fail "$*: wanted $want, got '$got'"
 }
 mkdir -p "$work/player/gamedata"
+printf 'mode=restomod\n' > "$work/player/manager.ini"   # these check Restomod's editions; a fresh install is Restored
 : > "$work/player/gamedata/NFS_WIN.EXE"
 : > "$work/player/gamedata/.accepted"
 printf '#!/bin/sh\nexit 0\n' > "$game"

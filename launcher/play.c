@@ -9,9 +9,25 @@ const char *play_mode_key(int mode) { return MODE_KEY[mode >= 0 && mode < PLAY_M
 
 enum { PATH_MAX_LEN = 1024 };
 
+/* the mode a player of the game was left in (port.cfg's profile=), Restored when there is none: a fresh install */
+static int game_mode(const char *player)
+{
+    char path[PATH_MAX_LEN];
+    SDL_snprintf(path, sizeof path, "%s/port.cfg", player);
+    char *const text = (char *)SDL_LoadFile(path, NULL);
+    int mode = PLAY_RESTORED;
+    if (text == NULL) return mode;
+    char *rest = NULL;
+    for (char *line = SDL_strtok_r(text, "\r\n", &rest); line != NULL; line = SDL_strtok_r(NULL, "\r\n", &rest))
+        for (int m = 0; m < PLAY_MODES; m++)
+            if (SDL_strncmp(line, "profile=", 8) == 0 && SDL_strcmp(line + 8, MODE_KEY[m]) == 0) mode = m;
+    SDL_free(text);
+    return mode;
+}
+
 void play_choice_load(const char *player, PlayChoice *c)
 {
-    c->mode = PLAY_RESTOMOD;
+    c->mode = game_mode(player);
     c->edition[0] = '\0';
     c->game[0] = '\0';
     char path[PATH_MAX_LEN];
