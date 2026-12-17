@@ -150,6 +150,27 @@ static const ExportCar *donor_of(int model)
 }
 
 /* A clone starts as the donor looks in this workspace: its Control Central card, the colours the game lists for it, then what Retouch changed (tweaks/<car>, beside cars/) over the kit's colours, masks and PSDs */
+int car_new_donor_paints(const char *cars_dir, int model, char *paints, size_t paints_cap, char *why, size_t cap)
+{
+    const ExportCar *car = donor_of(model);
+    if (car == NULL) return refuse(why, cap, "no such car of the game's", "");
+    char id[64], tweak[PATH], from[PATH];
+    tweak_id(car->folder, id, sizeof id);
+    if (snprintf(tweak, sizeof tweak, "%s/../tweaks/%s", cars_dir, id) >= (int)sizeof tweak) return refuse(why, cap, "the path is too long", cars_dir);
+    if (!car_export_paints(model, paints, paints_cap, why, cap)) return 0;
+    snprintf(from, sizeof from, "%s/studio/paints.txt", tweak);
+    if (fsio_exists(from)) {
+        size_t size = 0;
+        ExchangeError err = { { 0 } };
+        uint8_t *text = fsio_read_file(from, &size, &err);
+        if (text == NULL) return refuse(why, cap, "the retouched colours do not read", err.message);
+        snprintf(paints, paints_cap, "%.*s", (int)size, (const char *)text);
+        paints[strcspn(paints, "\r\n")] = '\0';
+        free(text);
+    }
+    return 1;
+}
+
 static int donor_look(const char *kit, const char *cd, const char *cars_dir, int model, char *why, size_t cap)
 {
     const ExportCar *car = donor_of(model);
@@ -158,17 +179,7 @@ static int donor_look(const char *kit, const char *cd, const char *cars_dir, int
     tweak_id(car->folder, id, sizeof id);
     if (snprintf(tweak, sizeof tweak, "%s/../tweaks/%s", cars_dir, id) >= (int)sizeof tweak || snprintf(card, sizeof card, "%s/%s", kit, car_kit_path(CAR_KIT_MOD_INI)) >= (int)sizeof card)
         return refuse(why, cap, "the path is too long", cars_dir);
-    if (!car_export_paints(model, paints, sizeof paints, why, cap)) return 0;
-    snprintf(from, sizeof from, "%s/studio/paints.txt", tweak);
-    if (fsio_exists(from)) {
-        size_t size = 0;
-        ExchangeError err = { { 0 } };
-        uint8_t *text = fsio_read_file(from, &size, &err);
-        if (text == NULL) return refuse(why, cap, "the retouched colours do not read", err.message);
-        snprintf(paints, sizeof paints, "%.*s", (int)size, (const char *)text);
-        paints[strcspn(paints, "\r\n")] = '\0';
-        free(text);
-    }
+    if (!car_new_donor_paints(cars_dir, model, paints, sizeof paints, why, cap)) return 0;
     uint8_t *png = NULL;
     size_t png_len = 0;
     ExchangeError png_err = { { 0 } };

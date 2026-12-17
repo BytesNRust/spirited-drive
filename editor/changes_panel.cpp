@@ -2,6 +2,9 @@
 // list on the clipboard for us to paste.
 #include "panels.h"
 
+#include "car_base_diff.h"
+#include "step_nav.h"
+
 extern "C" {
 #include "mask_changes.h"
 }
@@ -106,6 +109,43 @@ static void cd_compare_section(App *a)
         }
 }
 
+// a car clone against the car it was cloned from: the card and the handling that differ, a click to the step that edits one. Nothing for a project without a base
+static void base_section(App *a)
+{
+    handling_load(a);
+    if (a->handling == nullptr || car_handling_base(a->handling) == nullptr) return;
+    static CarBorn born;   // read from the game's files once a project
+    static char key[APP_PATH] = "", word[16] = "";
+    static bool have = false;
+    if (strcmp(key, a->dir) != 0 || strcmp(word, car_handling_base(a->handling)) != 0) {
+        snprintf(key, sizeof key, "%s", a->dir);
+        snprintf(word, sizeof word, "%s", car_handling_base(a->handling));
+        char cars[APP_PATH];
+        snprintf(cars, sizeof cars, "%s/cars", a->workspace);
+        have = car_base_born(a->export_src.cd, cars, word, &born) != 0;
+    }
+    if (!have) return;
+    static CarBaseRow rows[CAR_BASE_ROWS];
+    const int n = car_base_diff(&a->edit.now, &born, a->handling, rows, CAR_BASE_ROWS);
+    ImGui::Text("Against the base car (%s)", word);
+    if (n == 0) {
+        ImGui::TextDisabled("Same as the base");
+        ui_probe("base_same");
+    }
+    for (int i = 0; i < n; ++i) {
+        const CarBaseRow &r = rows[i];
+        ImGui::PushID(i);
+        const char *step = r.field == -1 || r.field == CE_ABS || r.field == CE_TRACTION ? "Handling" : r.field == CE_SOUND_FROM ? "Sound" : "Card";
+        if (ImGui::Selectable(r.text)) step_nav_select(a, step);
+        char probe[48];
+        if (r.field >= 0) snprintf(probe, sizeof probe, "base_row_card_%s", car_edit_key(r.field));
+        else snprintf(probe, sizeof probe, "base_row_handling_%s", handling_key(r.setting));
+        ui_probe(probe);
+        ImGui::PopID();
+    }
+    ImGui::Separator();
+}
+
 // the Changes panel, along the bottom: what the open project has changed against its base (the game's own masks, a car's or a track's), one panel for the cars and the tracks
 void changes_panel(App *a)
 {
@@ -114,7 +154,10 @@ void changes_panel(App *a)
         const bool track = a->kind != APP_KIND_CAR && a->tmask_changes_have;
         const bool kit = a->kind == APP_KIND_KIT || a->kind == APP_KIND_IMPORT || (a->kind == APP_KIND_CAR && app_car_is_kit(a) && !app_car_is_original(a));
         if (car) masks_changes_section(a);
-        else if (kit) cd_compare_section(a);
+        else if (kit) {
+            if (a->kind == APP_KIND_CAR && !app_car_is_original(a)) base_section(a);
+            cd_compare_section(a);
+        }
         else if (track) track_masks_changes_section(a);
         else {
             ImGui::TextDisabled("Nothing to compare");

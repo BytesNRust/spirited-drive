@@ -1191,7 +1191,7 @@ if(NOT EMSCRIPTEN AND TNFS_EDITOR)
         editor/app.c editor/app_ab.c editor/app_card_watch.c editor/app_dash.c editor/app_drive.c editor/app_live.c editor/app_light.c editor/app_mask.c editor/app_original.c
         editor/app_engine.c editor/app_photos.c editor/app_psd.c editor/app_select.c editor/app_sides.c editor/app_scenery.c editor/scenery_ops.c editor/app_slope.c editor/app_track_kit.c editor/app_workspace.c editor/app_zip.c editor/arc_block.c
         editor/build.c editor/car_build_job.c editor/car_edit.c editor/car_export.c editor/car_export_kit.c editor/car_model_import.c editor/car_new_kit.c editor/track_kit_project.c editor/car_photos.c
-        editor/car_handling.c editor/car_physics_from.c editor/car_preview.c editor/car_project.c editor/car_race.c editor/car_race_command.c editor/car_race_job.c editor/car_race_user.c editor/car_table_rewrite.c editor/card_backdrop.c
+        editor/car_handling.c editor/car_physics_from.c editor/car_base_diff.c editor/car_preview.c editor/car_project.c editor/car_race.c editor/car_race_command.c editor/car_race_job.c editor/car_race_user.c editor/car_table_rewrite.c editor/card_backdrop.c
         editor/card_central.c editor/card_photo.c editor/catalogue_submit.c editor/colour_row_diff.c editor/drive_session.c editor/drive_state.c editor/duplicate.c editor/app_clone.c editor/aw6_scan.c editor/aw6_manifest.c editor/aw6_import.c editor/aw6_list.c editor/nfs3_list.c
         editor/edit_seq.c editor/game_find.c editor/idle.c editor/install_job.c editor/key_ops.c editor/kit_art.c editor/kit_art_add.c editor/kit_plan.c editor/kit_reshape.c editor/kit_road.c editor/kit_scenery.c editor/kit_sky.c editor/library.c editor/light_compare.c editor/project_files.c
         editor/light_band.c editor/light_brush.c editor/light_drive.c editor/light_photo.c editor/live_client.c editor/live_view.c editor/light_rows.c editor/light_strip.c editor/light_track.c editor/light_track_write.c editor/light_track_copy.c editor/light_track_session.c
@@ -1444,6 +1444,10 @@ if(NOT EMSCRIPTEN AND TNFS_EDITOR)
     target_include_directories(test_editor_car_handling PRIVATE editor tests ${CMAKE_SOURCE_DIR})
     target_link_libraries(test_editor_car_handling PRIVATE tnfs_editor_core)
     target_compile_options(test_editor_car_handling PRIVATE ${TNFS_WARNINGS})
+    add_executable(test_editor_car_base_diff tests/test_editor_car_base_diff.c)   # Changes vs base: what a clone changed against the car it was cloned from
+    target_include_directories(test_editor_car_base_diff PRIVATE editor tests ${CMAKE_SOURCE_DIR})
+    target_link_libraries(test_editor_car_base_diff PRIVATE tnfs_editor_core)
+    target_compile_options(test_editor_car_base_diff PRIVATE ${TNFS_WARNINGS})
     add_executable(test_editor_car_physics_from tests/test_editor_car_physics_from.c)   # Physics from: the game car's performance rows copied into a kit, the kit's own rows kept
     target_include_directories(test_editor_car_physics_from PRIVATE editor tests ${CMAKE_SOURCE_DIR})
     target_link_libraries(test_editor_car_physics_from PRIVATE tnfs_editor_core)
@@ -1663,7 +1667,7 @@ if(NOT EMSCRIPTEN AND TNFS_EDITOR)
         add_test(NAME editor_light_track_session COMMAND test_editor_light_track_session ${CMAKE_SOURCE_DIR})
     endif()
     # the tools share ONLY the core with the game (our rule): the Studio and its tests never link the game's library or compile its files
-    foreach(studio_target tnfs-track-editor test_car_photos test_card_backdrop test_card_central test_editor_track_undo test_editor_shortcuts test_stretch_colours test_editor_edit_clipboard test_editor_car_preview test_editor_model_scene test_editor_car_export test_editor_car_new_kit test_editor_model_import test_editor_car_physics_from test_editor_car_handling test_editor_original_track_export test_editor_car_race test_editor_session test_editor_psd test_editor_dash_check test_editor_light_compare test_editor_mask_reload test_editor_heights test_editor_lanes test_editor_scenery test_editor_fence test_editor_mask_edit test_editor_light_photo test_editor_light_photo_day test_editor_live_client test_editor_light_track test_editor_light_band test_editor_light_brush test_editor_light_rows test_editor_light_flow test_editor_card_reload test_editor_mask_changes)
+    foreach(studio_target tnfs-track-editor test_car_photos test_card_backdrop test_card_central test_editor_track_undo test_editor_shortcuts test_stretch_colours test_editor_edit_clipboard test_editor_car_preview test_editor_model_scene test_editor_car_export test_editor_car_new_kit test_editor_model_import test_editor_car_physics_from test_editor_car_handling test_editor_car_base_diff test_editor_original_track_export test_editor_car_race test_editor_session test_editor_psd test_editor_dash_check test_editor_light_compare test_editor_mask_reload test_editor_heights test_editor_lanes test_editor_scenery test_editor_fence test_editor_mask_edit test_editor_light_photo test_editor_light_photo_day test_editor_live_client test_editor_light_track test_editor_light_band test_editor_light_brush test_editor_light_rows test_editor_light_flow test_editor_card_reload test_editor_mask_changes)
         get_target_property(studio_libs ${studio_target} LINK_LIBRARIES)
         get_target_property(studio_sources ${studio_target} SOURCES)
         if(studio_libs MATCHES "tnfs_game")
@@ -1804,6 +1808,7 @@ if(NOT EMSCRIPTEN)
         add_test(NAME editor_car_export COMMAND test_editor_car_export ${CMAKE_SOURCE_DIR}/data)
         add_test(NAME editor_duplicate COMMAND test_editor_duplicate)
         add_test(NAME editor_car_new_kit COMMAND test_editor_car_new_kit ${CMAKE_SOURCE_DIR}/original ${CMAKE_SOURCE_DIR}/data)
+        add_test(NAME editor_car_base_diff COMMAND test_editor_car_base_diff)
         add_test(NAME editor_car_handling COMMAND test_editor_car_handling)
         set_tests_properties(editor_car_handling PROPERTIES TIMEOUT 120)
         add_test(NAME editor_car_physics_from COMMAND test_editor_car_physics_from ${CMAKE_SOURCE_DIR}/original ${CMAKE_SOURCE_DIR}/data)
@@ -1915,6 +1920,8 @@ if(NOT EMSCRIPTEN)
         set_tests_properties(editor_car_step_views PROPERTIES TIMEOUT 600)
         add_test(NAME editor_problem_step COMMAND sh ${CMAKE_SOURCE_DIR}/tests/editor_problem_step.sh $<TARGET_FILE:tnfs-track-editor>)   # a car's finding in Problems goes to its step
         set_tests_properties(editor_problem_step PROPERTIES TIMEOUT 300)
+        add_test(NAME editor_changes_base COMMAND sh ${CMAKE_SOURCE_DIR}/tests/editor_changes_base.sh $<TARGET_FILE:tnfs-track-editor> ${CMAKE_SOURCE_DIR})   # Changes vs base: what a car clone changed, and a click to the step that edits it
+        set_tests_properties(editor_changes_base PROPERTIES TIMEOUT 600 SKIP_RETURN_CODE 77)
         add_test(NAME editor_handling_step COMMAND sh ${CMAKE_SOURCE_DIR}/tests/editor_handling_step.sh $<TARGET_FILE:tnfs-track-editor> ${CMAKE_SOURCE_DIR})   # the Handling step's editor: a slider writes its own row, Undo and Redo, the gears the car has
         set_tests_properties(editor_handling_step PROPERTIES TIMEOUT 600)
         add_test(NAME editor_trace_light COMMAND sh ${CMAKE_SOURCE_DIR}/tests/editor_trace_light.sh $<TARGET_FILE:tnfs-track-editor>)   # the Light step of an own track: the default file, a tunnel lamp saved, the built piece holds it

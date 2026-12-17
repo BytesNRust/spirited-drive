@@ -12,6 +12,9 @@
  * `cars_dir` (the workspace's cars/) already has it. 1, or 0 when no stem is free. */
 int car_new_stem(const char *cars_dir, const char *id, char *stem, size_t cap);
 
+/* the paints= line a clone of the game's car `model` is born with: that car's colors, as its tweak in the workspace of `cars_dir` retouched them when there is one */
+int car_new_donor_paints(const char *cars_dir, int model, char *paints, size_t paints_cap, char *why, size_t why_cap);
+
 /* Makes <cars_dir>/<id> from `template_word` (viper, 911 ... or a stem on the CD): `cd` is the game's files (SIMDATA/ under it), `port` the data folder with car_masks/
  * and dash_masks/. `name` is the card's name ("" for the id). The folder must not be there yet: the kit is made beside as "<id>.making" and renamed when whole.
  * CAR_NEW_EMPTY copies <port>/empty_car instead and takes no `cd`.
