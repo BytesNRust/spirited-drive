@@ -21,6 +21,7 @@
 #include "ui.h"
 #include "sound_listen.h"
 
+#include <limits.h>
 #include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -789,12 +790,14 @@ static int at_once(App *a, const char *name, const double *arg)
         return 1;
     }
     if (strcmp(name, "drive-open") == 0) return app_drive_open(a);   /* the Drive dialog, on the open project's last choice */
-    if (strncmp(name, "drive-pick:", 11) == 0) {   /* drive-pick:TRACK_OWN,TRACK,CAR_OWN,CAR: what the dialog's combos pick: an own one is the index in the workspace's list, else the game's table (the car's number) */
-        const int to = arg[0] != 0, ti = (int)arg[1], co = arg[2] != 0, ci = (int)arg[3];
-        if (to ? ti < 0 || ti >= a->workspace_list.tracks : car_race_track(ti) == NULL) return 0;
-        if (co ? ci < 0 || ci >= a->workspace_list.cars : ci < 0) return 0;
-        snprintf(a->drive.track, sizeof a->drive.track, "%s", to ? a->workspace_list.track[ti] : car_race_track(ti)->stem), a->drive.track_own = to;
-        if (co) snprintf(a->drive.car, sizeof a->drive.car, "%s", a->workspace_list.car[ci]);
+    if (strncmp(name, "drive-pick:", 11) == 0) {   /* drive-pick:TRACK_OWN,TRACK,CAR_OWN,CAR: what the dialog's combos pick: own 1 is the index in the workspace's list, 2 in the installed ones, else the game's table (the car's number) */
+        const int to = (int)arg[0], ti = (int)arg[1], co = (int)arg[2], ci = (int)arg[3];
+        const int tn = to == DRIVE_WORKSPACE ? a->workspace_list.tracks : to == DRIVE_INSTALLED ? a->drive_track_n : car_race_track_count();
+        const int cn = co == DRIVE_WORKSPACE ? a->workspace_list.cars : co == DRIVE_INSTALLED ? a->drive_car_n : INT_MAX;
+        if (ti < 0 || ti >= tn || ci < 0 || ci >= cn) return 0;
+        snprintf(a->drive.track, sizeof a->drive.track, "%s", to == DRIVE_WORKSPACE ? a->workspace_list.track[ti] : to == DRIVE_INSTALLED ? a->drive_tracks[ti].id : car_race_track(ti)->stem), a->drive.track_own = to;
+        if (co == DRIVE_WORKSPACE) snprintf(a->drive.car, sizeof a->drive.car, "%s", a->workspace_list.car[ci]);
+        else if (co == DRIVE_INSTALLED) snprintf(a->drive.car, sizeof a->drive.car, "%s", a->drive_cars[ci].id);
         else snprintf(a->drive.car, sizeof a->drive.car, "%d", ci);
         a->drive.car_own = co;
         app_drive_refresh(a);   /* the dialog does the same when a combo changes */

@@ -86,7 +86,7 @@ static int choice_hash(const App *a, uint32_t *hash)
     uint32_t h = 2166136261u, one;
     int own = 0;
     for (int kind = 0; kind < 2; ++kind) {
-        const int is_own = kind == WORKSPACE_KIND_TRACK ? a->drive.track_own : a->drive.car_own;
+        const int is_own = (kind == WORKSPACE_KIND_TRACK ? a->drive.track_own : a->drive.car_own) == DRIVE_WORKSPACE;
         const char *name = kind == WORKSPACE_KIND_TRACK ? a->drive.track : a->drive.car;
         if (!is_own) continue;
         if (a->workspace[0] == '\0' || !workspace_path(a->workspace, kind, name, dir, sizeof dir) || !last_zip(dir, zip, sizeof zip, id, sizeof id) || !drive_file_hash(zip, &one)) return 0;
@@ -94,6 +94,20 @@ static int choice_hash(const App *a, uint32_t *hash)
     }
     *hash = h;
     return own > 0;
+}
+
+/* the installed tracks and cars of the player's folder (only read) */
+static void scan_installed(App *a)
+{
+    a->drive_track_n = race_mods_scan_type(a->user, MOD_TYPE_TRACK, a->drive_tracks, RACE_MOD_TRACKS);
+    a->drive_car_n = race_mods_scan_type(a->user, MOD_TYPE_CAR, a->drive_cars, RACE_MOD_TRACKS);
+}
+
+static const RaceModTrack *installed(const RaceModTrack *list, int n, const char *id)
+{
+    for (int i = 0; i < n; ++i)
+        if (strcmp(list[i].id, id) == 0) return &list[i];
+    return NULL;
 }
 
 /* a project with no kept choice: the open one in its place (when the workspace holds it) and the game's first piece for the other */
@@ -123,6 +137,7 @@ int app_drive_open(App *a)
     drive_choice_default(&a->drive);
     if (!drive_choice_load(project_dir(a), &a->drive)) pick_open_project(a);
     a->drive_dialog = 1;
+    scan_installed(a);
     app_drive_refresh(a);
     return 1;
 }
@@ -161,19 +176,28 @@ static int pieces_start(App *a, int from_stage, unsigned from_node)
     if (a->drive.car[0] == '\0') return snprintf(a->status, sizeof a->status, "drive: pick a car"), 0;
     if (!app_check_game(a)) return a->settings_dialog = 1, 0;   /* the first Drive is when Studio asks where the game is: Settings, with why in the status */
     if (a->export_src.cd[0] == '\0') return snprintf(a->status, sizeof a->status, "drive: the game's files were not found (start the editor with --cd DIR)"), 0;
+    scan_installed(a);
     if (from_stage > 0) {
         if (!app_build(a)) return 0;
         snprintf(track_zip, sizeof track_zip, "%s", a->zip), snprintf(track_id, sizeof track_id, "%s", a->kit_info.id);
         p.track_zip = track_zip, p.track_id = track_id, p.from_stage = from_stage, p.from_node = from_node;
-    } else if (a->drive.track_own) {
+    } else if (a->drive.track_own == DRIVE_WORKSPACE) {
         if (!own_zip(a, WORKSPACE_KIND_TRACK, a->drive.track, track_zip, sizeof track_zip, track_id, sizeof track_id)) return 0;
         p.track_zip = track_zip, p.track_id = track_id;
+    } else if (a->drive.track_own == DRIVE_INSTALLED) {
+        const RaceModTrack *const m = installed(a->drive_tracks, a->drive_track_n, a->drive.track);
+        if (m == NULL) return snprintf(a->status, sizeof a->status, "drive: %s is not installed any more", a->drive.track), 0;
+        p.track_id = m->id, p.track_dir = m->dir;
     } else p.track_stem = a->drive.track;
-    if (a->drive.car_own) {
+    if (a->drive.car_own == DRIVE_WORKSPACE) {
         if (!own_zip(a, WORKSPACE_KIND_CAR, a->drive.car, car_zip, sizeof car_zip, car_id, sizeof car_id)) return 0;
         p.car_zip = car_zip, p.car_id = car_id;
+    } else if (a->drive.car_own == DRIVE_INSTALLED) {
+        const RaceModTrack *const m = installed(a->drive_cars, a->drive_car_n, a->drive.car);
+        if (m == NULL) return snprintf(a->status, sizeof a->status, "drive: %s is not installed any more", a->drive.car), 0;
+        p.car_id = m->id, p.car_dir = m->dir;
     } else if ((p.car = car_race_menu_car(atoi(a->drive.car))) == NULL) return snprintf(a->status, sizeof a->status, "drive: pick a car"), 0;
-    if (from_stage <= 0 && !a->drive.track_own && !a->drive.car_own) return snprintf(a->status, sizeof a->status, "drive: pick a track or a car of the workspace: the game's own are a Test race"), 0;
+    if (from_stage <= 0 && a->drive.track_own != DRIVE_WORKSPACE && a->drive.car_own != DRIVE_WORKSPACE) return snprintf(a->status, sizeof a->status, "drive: pick a track or a car of the workspace: the game's own and installed ones are a Test race"), 0;
     p.night = a->drive.night, p.race = from_stage > 0 ? 0 : a->drive.race;
     if (from_stage <= 0) drive_choice_save(dir, &a->drive);
     if (!car_race_start_pieces(&a->race, a->game, a->export_src.cd, &p, &a->race_look, why, sizeof why)) return snprintf(a->status, sizeof a->status, "drive: %s", why), 0;
@@ -213,7 +237,7 @@ void app_drive_finished(App *a)
 {
     if (a->drive_state_dir[0] == '\0') return;
     const RaceJob *j = &a->race;   /* it ended well, and the game took each own piece (its log says so): a run Stopped before that is no test of the build */
-    const int took = (!a->drive.track_own || j->piece_track > 0) && (!a->drive.car_own || j->car_piece_n > 0);
+    const int took = (a->drive.track_own != DRIVE_WORKSPACE || j->piece_track > 0) && (a->drive.car_own != DRIVE_WORKSPACE || j->car_piece_n > 0);
     if (j->ok && took) drive_tested_set(a->drive_state_dir, a->drive_hash);
     else drive_tested_clear(a->drive_state_dir);
     library_changed();

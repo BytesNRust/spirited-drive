@@ -32,6 +32,11 @@ static void put_id(char *dst, size_t cap, const char *v, int *own, int own_value
     if (own != NULL) *own = own_value;
 }
 
+static int own_value(const char *v)
+{
+    return strcmp(v, "1") == 0 ? DRIVE_WORKSPACE : strcmp(v, "2") == 0 ? DRIVE_INSTALLED : DRIVE_GAME;
+}
+
 int drive_choice_load(const char *dir, DriveChoice *c)
 {
     char path[1100], line[200];
@@ -47,14 +52,14 @@ int drive_choice_load(const char *dir, DriveChoice *c)
         const char *key = line, *v = eq + 1;
         if (strcmp(key, "track") == 0) put_id(c->track, sizeof c->track, v, NULL, 0);
         else if (strcmp(key, "car") == 0) put_id(c->car, sizeof c->car, v, NULL, 0);
-        else if (strcmp(key, "track_own") == 0) track_own = strcmp(v, "1") == 0;
-        else if (strcmp(key, "car_own") == 0) car_own = strcmp(v, "1") == 0;
+        else if (strcmp(key, "track_own") == 0) track_own = own_value(v);
+        else if (strcmp(key, "car_own") == 0) car_own = own_value(v);
         else if (strcmp(key, "night") == 0) c->night = strcmp(v, "1") == 0;
         else if (strcmp(key, "race") == 0) c->race = strcmp(v, "1") == 0 ? 1 : strcmp(v, "2") == 0 ? 2 : 0;
     }
     fclose(f);
-    c->track_own = c->track[0] != '\0' && track_own;
-    c->car_own = c->car[0] != '\0' && car_own;
+    c->track_own = c->track[0] != '\0' ? track_own : 0;
+    c->car_own = c->car[0] != '\0' ? car_own : 0;
     return 1;
 }
 

@@ -103,21 +103,35 @@ void drive_panel(App *a)
 // per project (<project>/studio/drive.ini); the open project says Tested when its last build is the one a drive ended well on.
 namespace {
 
+/* the "Installed" section of a combo: the player's installed pieces, each by its card's name (the id keeps two of one name apart) */
+void installed_items(const RaceModTrack *list, int n, char *id, size_t cap, int *own)
+{
+    if (n > 0) ImGui::SeparatorText("Installed");
+    for (int i = 0; i < n; ++i) {
+        ImGui::PushID(list[i].id);
+        if (ImGui::Selectable(list[i].label, *own == DRIVE_INSTALLED && strcmp(id, list[i].id) == 0)) snprintf(id, cap, "%s", list[i].id), *own = DRIVE_INSTALLED;
+        ImGui::PopID();
+    }
+}
+
 void dialog_track_combo(App *a)
 {
     DriveChoice &c = a->drive;
     const char *now = c.track[0] == '\0' ? "" : c.track_own ? c.track : car_race_track_label(c.track);
+    for (int i = 0; c.track_own == DRIVE_INSTALLED && i < a->drive_track_n; ++i)
+        if (strcmp(a->drive_tracks[i].id, c.track) == 0) now = a->drive_tracks[i].label;
     ImGui::TextUnformatted("Track");
     ImGui::SameLine(80.0f);
     ImGui::SetNextItemWidth(260.0f);
-    if (ImGui::BeginCombo("##dtrack", now)) {
+    if (ImGui::BeginCombo("##dtrack", now, ImGuiComboFlags_HeightLargest)) {
         for (int i = 0; i < car_race_track_count(); ++i) {
             const RaceTrack *t = car_race_track(i);
-            if (ImGui::Selectable(t->label, !c.track_own && strcmp(c.track, t->stem) == 0)) snprintf(c.track, sizeof c.track, "%s", t->stem), c.track_own = 0;
+            if (ImGui::Selectable(t->label, c.track_own == DRIVE_GAME && strcmp(c.track, t->stem) == 0)) snprintf(c.track, sizeof c.track, "%s", t->stem), c.track_own = DRIVE_GAME;
         }
         if (a->workspace_list.tracks > 0) ImGui::SeparatorText("Workspace");
         for (int i = 0; i < a->workspace_list.tracks; ++i)
-            if (ImGui::Selectable(a->workspace_list.track[i], c.track_own && strcmp(c.track, a->workspace_list.track[i]) == 0)) snprintf(c.track, sizeof c.track, "%s", a->workspace_list.track[i]), c.track_own = 1;
+            if (ImGui::Selectable(a->workspace_list.track[i], c.track_own == DRIVE_WORKSPACE && strcmp(c.track, a->workspace_list.track[i]) == 0)) snprintf(c.track, sizeof c.track, "%s", a->workspace_list.track[i]), c.track_own = DRIVE_WORKSPACE;
+        installed_items(a->drive_tracks, a->drive_track_n, c.track, sizeof c.track, &c.track_own);
         ImGui::EndCombo();
     }
 }
@@ -127,19 +141,24 @@ void dialog_car_combo(App *a)
     DriveChoice &c = a->drive;
     const ExportCar *game_car = c.car_own || c.car[0] == '\0' ? nullptr : car_race_menu_car(atoi(c.car));
     const char *now = c.car[0] == '\0' ? "" : c.car_own ? c.car : game_car != nullptr ? game_car->label : "";
+    for (int i = 0; c.car_own == DRIVE_INSTALLED && i < a->drive_car_n; ++i)
+        if (strcmp(a->drive_cars[i].id, c.car) == 0) now = a->drive_cars[i].label;
     ImGui::TextUnformatted("Car");
     ImGui::SameLine(80.0f);
     ImGui::SetNextItemWidth(260.0f);
-    if (ImGui::BeginCombo("##dcar", now)) {
+    const bool open = ImGui::BeginCombo("##dcar", now, ImGuiComboFlags_HeightLargest);
+    if (!open) ui_probe("drive_car");
+    if (open) {
         for (int pick = 0; pick <= EXPORT_WARRIOR_MODEL; ++pick) {
             const ExportCar *car = car_race_menu_car(pick);
             char number[8];
             snprintf(number, sizeof number, "%d", pick);
-            if (car != nullptr && ImGui::Selectable(car->label, !c.car_own && strcmp(c.car, number) == 0)) snprintf(c.car, sizeof c.car, "%s", number), c.car_own = 0;
+            if (car != nullptr && ImGui::Selectable(car->label, c.car_own == DRIVE_GAME && strcmp(c.car, number) == 0)) snprintf(c.car, sizeof c.car, "%s", number), c.car_own = DRIVE_GAME;
         }
         if (a->workspace_list.cars > 0) ImGui::SeparatorText("Workspace");
         for (int i = 0; i < a->workspace_list.cars; ++i)
-            if (ImGui::Selectable(a->workspace_list.car[i], c.car_own && strcmp(c.car, a->workspace_list.car[i]) == 0)) snprintf(c.car, sizeof c.car, "%s", a->workspace_list.car[i]), c.car_own = 1;
+            if (ImGui::Selectable(a->workspace_list.car[i], c.car_own == DRIVE_WORKSPACE && strcmp(c.car, a->workspace_list.car[i]) == 0)) snprintf(c.car, sizeof c.car, "%s", a->workspace_list.car[i]), c.car_own = DRIVE_WORKSPACE;
+        installed_items(a->drive_cars, a->drive_car_n, c.car, sizeof c.car, &c.car_own);
         ImGui::EndCombo();
     }
 }

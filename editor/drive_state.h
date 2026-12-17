@@ -5,11 +5,14 @@
 
 #include <stdint.h>
 
+/* whose a piece of the choice is: the game's, a project of the workspace, a mod installed in the player's folder */
+enum { DRIVE_GAME = 0, DRIVE_WORKSPACE = 1, DRIVE_INSTALLED = 2 };
+
 typedef struct {
     char track[64];   /* a track's id (an own project's, or an original's stem of the game's list); "" for none picked */
-    int track_own;    /* 1: `track` is a project of the workspace; 0: one of the game's */
+    int track_own;    /* DRIVE_*: whose piece `track` is */
     char car[64];     /* a car's id (an own project's) or the number of the game's menu as text ("0".."11") */
-    int car_own;
+    int car_own;      /* DRIVE_*, as track_own */
     int night;        /* 1: at night, 0: by day */
     int race;         /* the game's race type: 0 a time trial, 1 head to head, 2 a single race */
 } DriveChoice;

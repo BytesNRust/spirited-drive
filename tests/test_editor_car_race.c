@@ -977,6 +977,38 @@ static void test_drive_pieces_job(void)
     car_race_stop(&job);
     run_job(&job);
     CHECK(job.ok && !temps_left());
+
+    char inst_track[600], inst_car[600], ipath[800];   /* pieces installed in the player's folder: copied into the scratch folder, no installer run */
+    snprintf(inst_track, sizeof inst_track, "%s/inst_loop", base), snprintf(inst_car, sizeof inst_car, "%s/inst_mycar", base);
+    mkdir(inst_track, 0777), mkdir(inst_car, 0777);
+    snprintf(ipath, sizeof ipath, "%s/mod.ini", inst_track);
+    write_text_file(ipath, "id=loop\nname=Loop\nversion=1\ntype=track\nkind=circuit\n", 0644);
+    snprintf(ipath, sizeof ipath, "%s/mod.ini", inst_car);
+    write_text_file(ipath, "id=mycar\nname=My car\nversion=1\ntype=car\nstem=MYCAR\n", 0644);
+    DrivePieces m = { 0 };
+    m.track_id = "loop", m.track_dir = inst_track, m.car_id = "mycar", m.car_dir = inst_car;
+    setenv("FAKE_MODE", "pieces", 1);
+    CHECK(car_race_start_pieces(&job, game, "/cd", &m, NULL, why, sizeof why));
+    CHECK(!car_race_installing(&job));
+    CHECK_EQ_INT(job.setup.laps, RACE_CIRCUIT_LAPS);
+    struct stat ist;
+    snprintf(ipath, sizeof ipath, "%s/mods/loop/mod.ini", job.own[3]);
+    CHECK(stat(ipath, &ist) == 0);
+    snprintf(ipath, sizeof ipath, "%s/mods/mycar/mod.ini", job.own[3]);
+    CHECK(stat(ipath, &ist) == 0);
+    for (int i = 0; i < 4000 && job.car_piece_n == 0 && car_race_poll(&job); ++i) usleep(5000);
+    CHECK_EQ_INT(job.car_piece_n, 9);
+    car_race_stop(&job);
+    run_job(&job);
+    CHECK(job.ok && !temps_left());
+
+    m.track_dir = NULL, m.track_zip = "/p/loop.zip";   /* an installed car with a track of the workspace: the installer runs for the track alone */
+    setenv("FAKE_MODE", "pieces", 1);
+    CHECK(car_race_start_pieces(&job, game, "/cd", &m, NULL, why, sizeof why) && car_race_installing(&job));
+    run_job(&job);
+    CHECK(job.ok && !temps_left());
+    m.car_id = "loop";   /* one id cannot be two pieces of one player folder */
+    CHECK(!car_race_start_pieces(&job, game, "/cd", &m, NULL, why, sizeof why) && strstr(why, "id") != NULL);
     car_race_free(&job);
 }
 
