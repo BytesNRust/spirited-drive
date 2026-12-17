@@ -21,8 +21,14 @@ typedef struct {
     char name[LIBRARY_NAME];   /* the card's name= when it has one, else the id */
     char dir[LIBRARY_PATH];    /* the project's folder */
     char edits[LIBRARY_PATH];  /* a Retouch's working copy (cars/<kit>, tracks/<STEM>), "" when there is none */
+    char base[64];             /* the original or piece it was made from (studio/origin.ini's base=), "" when not recorded */
+    char zip[128];             /* the zip last made to share, "" when none was */
+    long zip_time;             /* when it was made */
     int copy;                  /* 1: this row is a working copy whose tweak is not there: a Retouch, opened by its folder */
 } LibraryRow;
+
+/* The chosen row's line: "from F512TR · Draft · no zip yet", or "... · last zip coastal-1.0.zip, 2026-12-17". Reads no file. */
+void library_detail(const LibraryRow *r, char *out, size_t cap);
 
 /* The projects of <workspace>/cars, /tracks and /tweaks, sorted by kind then name without regard to case; at most `cap`. A folder that is none (no mod.ini, project.ini nor original.ini) is left
  * out, and so are Studio's passing folders (*.piece, *.project, *.making, *.exporting). A Retouch's working copy is part of the tweak's row (`edits`) while that tweak is there. Returns how many. */

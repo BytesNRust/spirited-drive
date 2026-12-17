@@ -259,6 +259,10 @@ static void library_view(App *a, SDL_Renderer *ren, float total)
         ui_probe("library_delete");
         ImGui::SameLine();
         ImGui::TextDisabled("%s", r.dir);
+        char detail[320];
+        library_detail(&r, detail, sizeof detail);
+        ImGui::TextUnformatted(detail);
+        ui_probe("library_detail");
         if (g_library_why[0] != '\0') {
             ImGui::TextWrapped("Not duplicated: %s", g_library_why);
             ui_probe("library_duplicate_why");
