@@ -27,8 +27,11 @@ int highlight_sound_pcm(const uint8_t *bnk, size_t size, HighlightPcm *out);
 int highlight_sound_open(const char *cd);
 void highlight_sound_close(void);
 
-/* what is highlighted now, by name, NULL or "" when nothing is: 1 when the highlight moved to another item and the sound was played */
-int highlight_sound_at(const char *item);
+/* this item is highlighted in the frame being drawn (the pointer, the focus or a press is on it) */
+void highlight_sound_lit(const char *item);
+/* once per frame, after it is drawn: 1 when an item has been highlighted for two frames and was not before, and the sound was played. The first frames after
+ * highlight_sound_open are silent: what the window opens with has not moved there */
+int highlight_sound_frame(void);
 
 #ifdef __cplusplus
 }

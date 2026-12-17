@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
+#include "highlight_sound.h"
 #include "manager_ui.h"
 
 #include "catalogue_page.h"
@@ -72,6 +73,7 @@ void text_menu(Manager *m, float scale)
         ui_probe(PROBES[i]);
         const bool hovered = ImGui::IsItemHovered(), focused = ImGui::IsItemFocused() && ImGui::GetIO().NavVisible;
         const bool lit = !on && !locked && (hovered || focused);
+        if (lit) highlight_sound_lit(name);
         if (lit && !hovered) d->AddRectFilled(ImGui::GetItemRectMin(), ImGui::GetItemRectMax(), SHADE);   // a pad's or a key's focus, shaded as the pointer's
         ImGui::EndDisabled();
         if (locked) why_disabled("Set up first.");

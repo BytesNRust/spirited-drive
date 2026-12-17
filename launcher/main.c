@@ -29,6 +29,7 @@
 #include "game/sys/usage_run.h"
 #include "game_find.h"
 #include "game_name.h"
+#include "highlight_sound.h"
 #include "platform/platform.h"
 #include "tnfs_version.h"
 #include "ui_probe.h"
@@ -278,6 +279,10 @@ static void catalogue_print(const Manager *m)
 static void setup_read(Manager *m, const char *given)
 {
     setup_state(m->player_folder, m->data_given, m->mode_chosen, &m->setup);
+    char cd[1200] = "";
+    if (given != NULL) SDL_strlcpy(cd, given, sizeof cd);
+    else installed_cd_dir(cd, sizeof cd);
+    highlight_sound_open(cd);   /* silent without a copy of the CD */
     if (m->page == PAGE_SETUP && m->setup.installed) setup_data(m->game, m->player_folder, given, &m->data);
 }
 
@@ -551,6 +556,7 @@ int main(int argc, char **argv)
     for (int frame = 0; manager_window_events(&m); frame++) {
         const ManagerPage before = m.page;
         manager_window_frame(&m);
+        if (highlight_sound_frame() && scripted) puts("sound: highlight");
         game_step(&m, game, sizeof game, scripted);
         play_step(&m, &run, o.user, o.managed_updates, o.data);
         folder_step(&m, scripted);
@@ -656,6 +662,7 @@ int main(int argc, char **argv)
     install_wait(&job);
     SDL_DestroyTexture(m.background);
     SDL_DestroyTexture(m.gauge);
+    highlight_sound_close();
     manager_window_close();
     play_leave(&run, o.managed_updates);   /* after the window: nothing of it stays on screen while the game is waited for */
     SDL_Quit();

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
+#include "highlight_sound.h"
 #include "manager_setup_page.h"
 
 #include "game/sys/dialog_text.h"
@@ -59,6 +60,7 @@ bool word(const Page &p, const char *probe, const char *text, float right, float
     const bool pressed = spot(probe, ImVec2(x - 6 * p.s, p.y(top - 4)), ImVec2(p.x(right) + 6 * p.s, p.y(top + 22)), &lit);
     ImGui::EndDisabled();
     lit = lit && enabled;
+    if (lit) highlight_sound_lit(probe);
     if (lit) p.d->AddRectFilled(ImGui::GetItemRectMin(), ImGui::GetItemRectMax(), SHADE);
     put(p, x, p.y(top), text, BUTTON_PT, lit ? LIT : enabled ? YELLOW : SHADED);
     return pressed;
@@ -70,8 +72,10 @@ void cd_kinds(Manager *m, const Page &p)
     ImGui::SetNextWindowPos(ImVec2(p.x(END_X), p.y(ROW_TOP[0] + 40)), ImGuiCond_Always, ImVec2(1.0f, 0.0f));
     if (!ImGui::BeginPopup("cd_kind")) return;
     if (ImGui::Selectable("A folder...")) m->pick_cd_asked = 1;
+    if (ImGui::IsItemHovered() || (ImGui::IsItemFocused() && ImGui::GetIO().NavVisible)) highlight_sound_lit("A folder...");
     ui_probe("setup_choose_folder");
     if (ImGui::Selectable("An .iso image...")) m->pick_cd_asked = 2;
+    if (ImGui::IsItemHovered() || (ImGui::IsItemFocused() && ImGui::GetIO().NavVisible)) highlight_sound_lit("An .iso image...");
     ui_probe("setup_choose_iso");
     ImGui::EndPopup();
 }
