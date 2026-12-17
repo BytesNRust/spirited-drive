@@ -31,6 +31,7 @@ void play_choice_load(const char *player, PlayChoice *c)
     c->edition[0] = '\0';
     c->game[0] = '\0';
     char path[PATH_MAX_LEN];
+    if (player[0] == '\0') return;   /* no player folder: "/manager.ini" would be at the root */
     SDL_snprintf(path, sizeof path, "%s/manager.ini", player);
     char *const text = (char *)SDL_LoadFile(path, NULL);
     if (text == NULL) return;
@@ -51,6 +52,7 @@ void play_choice_load(const char *player, PlayChoice *c)
 int play_choice_save(const char *player, const PlayChoice *c)
 {
     char path[PATH_MAX_LEN], text[64 + EDITION_ID_MAX + PLAY_GAME_MAX];
+    if (player[0] == '\0') return 0;
     SDL_CreateDirectory(player);
     SDL_snprintf(path, sizeof path, "%s/manager.ini", player);
     const int n = SDL_snprintf(text, sizeof text, "mode=%s\nedition=%s\ngame=%s\n", play_mode_key(c->mode), c->edition, c->game);
@@ -64,6 +66,7 @@ static int by_id(const void *a, const void *b) { return SDL_strcmp(((const PlayE
 int play_editions(const char *player, PlayEdition *out, int cap)
 {
     char dir[PATH_MAX_LEN];
+    if (player[0] == '\0') return 0;
     SDL_snprintf(dir, sizeof dir, "%s/editions", player);
     int files = 0, count = 0;
     char **const names = SDL_GlobDirectory(dir, "*.ini", 0, &files);
