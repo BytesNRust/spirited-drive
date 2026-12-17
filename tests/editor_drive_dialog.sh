@@ -47,6 +47,20 @@ grep -q '^drive: Settings opened' "$work/log" || fail "a Drive with no game did 
 studio "$track" --game "$tnfs" --cd "$orig" --port-data "$data" --frames 2 --steps drive-open,drive-pick:0,0,0,0,drive-start || true
 grep -q '^drive: drive: pick a track or a car of the workspace' "$work/log" || fail "two of the game's pieces were not refused: $(grep '^drive' "$work/log")"
 
+# an installed car of the player's folder: listed, given to the game by its id, the player's folder left as it was
+inst="$work/installed"
+mkdir -p "$inst/mods/spare" || exit 1
+printf 'id=spare\nname=Spare car\nversion=1\ntype=car\nstem=SPARE\n' >"$inst/mods/spare/mod.ini"
+cp -R "$inst/mods" "$work/installed.before"
+"$editor" "$track" --workspace "$work/ws" --user "$inst" --game "$tnfs" --cd "$orig" --port-data "$data" --frames 2 --steps drive-open,drive-pick:1,0,2,0,drive-start,drive-print,race-stop >"$work/log" 2>&1 || fail "Drive with an installed car: $(cat "$work/log")"
+grep '^drive: ' "$work/log" | grep -q -- "--car spare" || fail "the game is not given the installed car: $(grep '^drive' "$work/log")"
+grep -q '^drive choice: track=loop own=1 car=spare own=2 ' "$work/log" || fail "the installed car is not the choice: $(grep '^drive choice' "$work/log")"
+diff -r "$work/installed.before" "$inst/mods" >/dev/null || fail "the player's mods folder was written"
+# the kept choice names it: once uninstalled, Drive says so instead of starting
+rm -rf "${inst:?}/mods/spare"
+"$editor" "$track" --workspace "$work/ws" --user "$inst" --game "$tnfs" --cd "$orig" --port-data "$data" --frames 2 --steps drive-open,drive-start >"$work/log" 2>&1
+grep -q '^drive: drive: spare is not installed any more' "$work/log" || fail "an uninstalled car is not said: $(grep '^drive' "$work/log")"
+
 # a whole track (a kit): the wizard makes it, and Test drive builds it and gives the game the piece
 runs=$((runs + 1))
 mkdir -p "$work/ws2" || exit 1

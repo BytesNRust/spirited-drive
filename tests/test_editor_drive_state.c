@@ -21,6 +21,10 @@ static void choice_roundtrip(const char *dir)
     drive_choice_default(&d);
     CHECK(drive_choice_load(dir, &d));
     CHECK(strcmp(d.track, "my-track") == 0 && d.track_own == 1 && strcmp(d.car, "3") == 0 && d.car_own == 0 && d.night == 1 && d.race == 2);
+    c.track_own = 2, c.car_own = 2;   /* 2: an installed piece of the player's folder */
+    CHECK(drive_choice_save(dir, &c));
+    drive_choice_default(&d);
+    CHECK(drive_choice_load(dir, &d) && d.track_own == 2 && d.car_own == 2);
     drive_choice_default(&d);
     CHECK(!drive_choice_load("/nonexistent/folder", &d) && d.track[0] == '\0');   /* no file: the default, and it says so */
 }

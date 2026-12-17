@@ -68,6 +68,11 @@ typedef struct {
 } RaceModTrack;
 /* the installed tracks of `user`'s mods folder by name, at most `cap`; their number (0 for none or no folder) */
 int race_mods_scan(const char *user, RaceModTrack *out, int cap);
+/* the same for the installed mods of `type` (MOD_TYPE_*) */
+int race_mods_scan_type(const char *user, int type, RaceModTrack *out, int cap);
+/* 1 when the installed mod's folder has a card of a circuit */
+int race_mod_is_circuit(const char *dir);
+enum { RACE_CIRCUIT_LAPS = 2 };   /* a Test drive of a circuit: the lap line is crossed once and the finish once */
 
 /* the track a car starts on: Rusty Springs for a drivable car (the night reference of the design), Coastal 1 for traffic (circuits have none) */
 int car_race_default_track(const ExportCar *car);
@@ -264,6 +269,7 @@ typedef struct {
     int race;                   /* the game's race type: 0 a time trial, 1 head to head, 2 a single race */
     int from_stage;             /* > 0: Drive from here, the track piece's stage (1 is the first) and the node of its built road the car starts at */
     unsigned from_node;
+    const char *track_dir, *car_dir;   /* in place of the zip: the folder of a mod installed in the player's folder; it is copied into the scratch folder, only read */
 } DrivePieces;
 /* Starts Test drive of those pieces: a scratch player folder with the Restomod look, the own pieces installed by the game's installer (the track's first), the edition Studio test
  * naming them, then the game on them in the chosen race (--drive, --car, --type). While it runs the job reads the game's log for the pieces' lines (piece_track, car_piece_n). 1 when it started,

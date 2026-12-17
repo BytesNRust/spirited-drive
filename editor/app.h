@@ -300,6 +300,8 @@ typedef struct {
     AppAb ab;                    /* "A/B with the original": the pair of photos */
     DriveChoice drive;           /* the Drive dialog's choice (track and car) for the open project: <project>/studio/drive.ini, read by app_drive_open, written by a Test drive */
     int drive_dialog;            /* the Drive dialog is up */
+    RaceModTrack drive_tracks[RACE_MOD_TRACKS], drive_cars[RACE_MOD_TRACKS];   /* the player's installed tracks and cars, read when the dialog opens or a drive starts */
+    int drive_track_n, drive_car_n;
     int zip_ask;                 /* Deliver > Zip of a kit: APP_ZIP_NONE, APP_ZIP_BUILDING (build/piece is being made) or APP_ZIP_ASKING (the table is up) */
     FileSet zip_files;           /* what build/piece holds: the table's rows point into it */
     char zip_version[MOD_INI_VERSION_MAX + 1];      /* asked in the dialog: the card's, or the next one once that version has a zip to share; Write zip saves it in the card */

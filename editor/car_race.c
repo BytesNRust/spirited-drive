@@ -192,6 +192,13 @@ static int read_card(const char *dir, ModInfo *info)
     return ok;
 }
 
+int race_mod_is_circuit(const char *dir)
+{
+    ModInfo info;
+    memset(&info, 0, sizeof info);
+    return read_card(dir, &info) && strcmp(info.kind, "circuit") == 0;
+}
+
 static int by_label(const void *a, const void *b)
 {
     const RaceModTrack *x = a, *y = b;
@@ -200,6 +207,11 @@ static int by_label(const void *a, const void *b)
 }
 
 int race_mods_scan(const char *user, RaceModTrack *out, int cap)
+{
+    return race_mods_scan_type(user, MOD_TYPE_TRACK, out, cap);
+}
+
+int race_mods_scan_type(const char *user, int type, RaceModTrack *out, int cap)
 {
     char mods[EXPORT_PATH];
     if (user == NULL || user[0] == '\0' || snprintf(mods, sizeof mods, "%s/mods", user) >= (int)sizeof mods) return 0;
@@ -211,7 +223,7 @@ int race_mods_scan(const char *user, RaceModTrack *out, int cap)
         RaceModTrack *t = &out[n];
         ModInfo info;
         memset(&info, 0, sizeof info);
-        if (snprintf(t->dir, sizeof t->dir, "%s/%s", mods, e->d_name) >= (int)sizeof t->dir || !read_card(t->dir, &info) || info.type != MOD_TYPE_TRACK) continue;
+        if (snprintf(t->dir, sizeof t->dir, "%s/%s", mods, e->d_name) >= (int)sizeof t->dir || !read_card(t->dir, &info) || info.type != type) continue;
         if (strcmp(info.id, e->d_name) != 0) continue;   /* the game finds an installed mod by its folder's name: a card that says another id is not that */
         snprintf(t->id, sizeof t->id, "%s", info.id);
         snprintf(t->label, sizeof t->label, "%s", info.name[0] != '\0' ? info.name : info.id);

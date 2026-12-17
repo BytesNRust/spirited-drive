@@ -193,7 +193,6 @@ static int start_common(RaceJob *j, const char *game, const char *cd, const char
     return 1;
 }
 
-enum { RACE_CIRCUIT_LAPS = 2 };   /* a Test drive of a circuit: the lap line is crossed once and the finish once */
 
 /* 1 when the track piece zipped in `path` is a circuit, by its card's kind= (the zip Studio built, so mod.ini is at its root) */
 static int zip_is_circuit(const char *path)
@@ -253,12 +252,25 @@ static int pieces_refuse(const DrivePieces *p, char *why, size_t why_cap)
     if (p->track_id == NULL && p->track_stem == NULL) return refuse(why, why_cap, "no track to drive on");
     if (p->car_id != NULL && p->car != NULL) return refuse(why, why_cap, "choose the workspace's car or one of the game's, not both");
     if (p->car_id == NULL && p->car == NULL) return refuse(why, why_cap, "no car to drive");
-    if (p->track_id != NULL && (!car_race_piece_id_ok(p->track_id) || p->track_zip == NULL)) return refuse(why, why_cap, "%s is not a piece's id with a zip to install", p->track_id);
-    if (p->car_id != NULL && (!car_race_piece_id_ok(p->car_id) || p->car_zip == NULL)) return refuse(why, why_cap, "%s is not a piece's id with a zip to install", p->car_id);
+    if (p->track_id != NULL && (!car_race_piece_id_ok(p->track_id) || (p->track_zip == NULL && p->track_dir == NULL))) return refuse(why, why_cap, "%s is not a piece's id with a zip to install", p->track_id);
+    if (p->car_id != NULL && (!car_race_piece_id_ok(p->car_id) || (p->car_zip == NULL && p->car_dir == NULL))) return refuse(why, why_cap, "%s is not a piece's id with a zip to install", p->car_id);
+    if (p->track_id != NULL && p->car_id != NULL && (p->track_dir != NULL || p->car_dir != NULL) && strcmp(p->track_id, p->car_id) == 0) return refuse(why, why_cap, "the track and the car have the same id, %s: one player folder cannot hold both", p->car_id);
     if (p->track_stem != NULL && car_race_track_find(p->track_stem) < 0) return refuse(why, why_cap, "%s is not a track of the list", p->track_stem);
     if (p->car != NULL && (p->car->kind != EXPORT_DRIVABLE || car_race_menu_pick(p->car->model) < 0)) return refuse(why, why_cap, "%s is not a car you drive", p->car->label);
     return 1;
 }
+
+/* an installed piece's folder into the scratch player folder, as the installer would leave it */
+static int copy_installed(RaceJob *j, const char *from, const char *id, char *why, size_t why_cap)
+{
+    char to[EXPORT_PATH + 80];
+    if (snprintf(to, sizeof to, "%s/mods", j->own[3]) >= (int)sizeof to) return refuse(why, why_cap, "a path is too long");
+    mkdir(to, 0777);
+    if (snprintf(to, sizeof to, "%s/mods/%s", j->own[3], id) >= (int)sizeof to || !car_race_copy_folder(from, to)) return refuse(why, why_cap, "cannot copy the installed %s", id);
+    return 1;
+}
+
+static int install_next(RaceJob *j, char *why, size_t why_cap);
 
 int car_race_start_pieces(RaceJob *job, const char *game, const char *cd, const DrivePieces *p, const RaceLook *look, char *why, size_t why_cap)
 {
@@ -268,22 +280,22 @@ int car_race_start_pieces(RaceJob *job, const char *game, const char *cd, const 
     job->drive = 1;
     if (p->track_id != NULL) {
         snprintf(job->piece, sizeof job->piece, "%s", p->track_id);
-        snprintf(job->queue[job->queue_n].zip, sizeof job->queue[0].zip, "%s", p->track_zip), snprintf(job->queue[job->queue_n].id, sizeof job->queue[0].id, "%s", p->track_id), job->queue_n++;
+        snprintf(job->queue[job->queue_n].zip, sizeof job->queue[0].zip, "%s", p->track_dir != NULL ? "" : p->track_zip), snprintf(job->queue[job->queue_n].id, sizeof job->queue[0].id, "%s", p->track_id), job->queue_n++;
     } else snprintf(job->track, sizeof job->track, "%s", p->track_stem);
     if (p->car_id != NULL) {
         snprintf(job->car_piece, sizeof job->car_piece, "%s", p->car_id);
         job->queue[job->queue_n].car = 1;
-        snprintf(job->queue[job->queue_n].zip, sizeof job->queue[0].zip, "%s", p->car_zip), snprintf(job->queue[job->queue_n].id, sizeof job->queue[0].id, "%s", p->car_id), job->queue_n++;
+        snprintf(job->queue[job->queue_n].zip, sizeof job->queue[0].zip, "%s", p->car_dir != NULL ? "" : p->car_zip), snprintf(job->queue[job->queue_n].id, sizeof job->queue[0].id, "%s", p->car_id), job->queue_n++;
     }
     job->setup.from_stage = p->from_stage, job->setup.from_node = p->from_node;
     job->setup.car = p->car, job->setup.night = p->night != 0, job->setup.race = p->race, job->setup.weather = look != NULL ? look->weather : 0;
-    job->setup.laps = p->track_id != NULL && zip_is_circuit(p->track_zip) ? RACE_CIRCUIT_LAPS : 0;
+    job->setup.laps = p->track_id != NULL && (p->track_dir != NULL ? race_mod_is_circuit(p->track_dir) : zip_is_circuit(p->track_zip)) ? RACE_CIRCUIT_LAPS : 0;
     job->state = RACE_JOB_INSTALL;
     if (!car_race_user_files(job->own[3], p->night != 0, &job->look, why, why_cap) || !car_race_player_options(job->own[3], why, why_cap) ||
-        !install_job_start(&job->install, game, job->queue[0].zip, job->own[3], why, why_cap))
+        (p->track_dir != NULL && !copy_installed(job, p->track_dir, p->track_id, why, why_cap)) || (p->car_dir != NULL && !copy_installed(job, p->car_dir, p->car_id, why, why_cap)))
         return job_abandon(job);
-    job_say(job, "Drive, %s: %s on %s, %s. A scratch player folder: installing %s.\n", p->night ? "night" : "day", p->car_id != NULL ? p->car_id : p->car->label, p->track_id != NULL ? p->track_id : p->track_stem, p->from_stage <= 0 && p->race == 1 ? "head to head" : p->from_stage <= 0 && p->race == 2 ? "a single race" : "a time trial", job->queue[0].id);
-    return 1;
+    job_say(job, "Drive, %s: %s on %s, %s. A scratch player folder: %s %s.\n", p->night ? "night" : "day", p->car_id != NULL ? p->car_id : p->car->label, p->track_id != NULL ? p->track_id : p->track_stem, p->from_stage <= 0 && p->race == 1 ? "head to head" : p->from_stage <= 0 && p->race == 2 ? "a single race" : "a time trial", job->queue[0].zip[0] != '\0' ? "installing" : "copying the installed", job->queue[0].id);
+    return install_next(job, why, why_cap) ? 1 : job_abandon(job);
 }
 
 /* the tweak's zip is installed into the scratch folder first; `state` is the race in the window or the photo of the game's own car */
@@ -554,6 +566,26 @@ static void drive_done(RaceJob *j, const char *game_log)
     else finish(j, 0, "%s before the game said whether it took %s (exit code %d). Its output is in the log.", ended, j->piece, j->run.exit_code);
 }
 
+/* every piece is in the scratch folder: the edition that names them, then the game */
+static int pieces_run(RaceJob *j, char *why, size_t why_cap)
+{
+    j->state = j->setup.photo_ticks > 0 ? RACE_JOB_SHOOT : RACE_JOB_RACE;   /* a tweak's In-game photo ends in its picture; the others are a race in a window */
+    DriveSession session;   /* the pieces in the scratch folder, named by the edition the game starts with */
+    memset(&session, 0, sizeof session);
+    int ok = 1;
+    for (int i = 0; ok && i < j->queue_n; ++i) ok = j->queue[i].car ? drive_session_add_car(&session, j->queue[i].id, why, why_cap) : j->queue[i].tweak ? drive_session_add_tweak(&session, j->queue[i].id, why, why_cap) : drive_session_add_track(&session, j->queue[i].id, why, why_cap);
+    return ok && drive_session_write(j->own[3], &session, why, why_cap) && launch(j, why, why_cap);
+}
+
+/* the installer on the next piece that comes as a zip (into the same scratch folder); none left: the game */
+static int install_next(RaceJob *j, char *why, size_t why_cap)
+{
+    while (j->queue_at < j->queue_n && j->queue[j->queue_at].zip[0] == '\0') ++j->queue_at;
+    if (j->queue_at >= j->queue_n) return pieces_run(j, why, why_cap);
+    install_job_free(&j->install);
+    return install_job_start(&j->install, j->own[0], j->queue[j->queue_at].zip, j->own[3], why, why_cap);
+}
+
 /* a test drive's install: while it runs nothing else; ended, its output into the log, then the game, or the end of the job saying why not */
 static void install_step(RaceJob *j)
 {
@@ -563,17 +595,8 @@ static void install_step(RaceJob *j)
     if (j->install.run.log != NULL && j->install.run.log_len > 0) job_log(j, j->install.run.log, j->install.run.log_len);
     if (j->install.run.stopped) { finish(j, 0, "Stopped while the game installed %s.", id); return; }
     if (!j->install.ok) { finish(j, 0, "The game did not install %s: %s. Its output is in the log.", id, j->install.why); return; }
-    if (++j->queue_at < j->queue_n) {   /* the next piece goes into the same scratch folder */
-        install_job_free(&j->install);
-        if (!install_job_start(&j->install, j->own[0], j->queue[j->queue_at].zip, j->own[3], why, sizeof why)) finish(j, 0, "%s", why);
-        return;
-    }
-    j->state = j->setup.photo_ticks > 0 ? RACE_JOB_SHOOT : RACE_JOB_RACE;   /* a tweak's In-game photo ends in its picture; the others are a race in a window */
-    DriveSession session;   /* the pieces the installer put in the scratch folder, named by the edition the game starts with */
-    memset(&session, 0, sizeof session);
-    int ok = 1;
-    for (int i = 0; ok && i < j->queue_n; ++i) ok = j->queue[i].car ? drive_session_add_car(&session, j->queue[i].id, why, sizeof why) : j->queue[i].tweak ? drive_session_add_tweak(&session, j->queue[i].id, why, sizeof why) : drive_session_add_track(&session, j->queue[i].id, why, sizeof why);
-    if (!ok || !drive_session_write(j->own[3], &session, why, sizeof why) || !launch(j, why, sizeof why)) finish(j, 0, "%s", why);
+    ++j->queue_at;
+    if (!install_next(j, why, sizeof why)) finish(j, 0, "%s", why);
 }
 
 int car_race_installing(const RaceJob *j)
