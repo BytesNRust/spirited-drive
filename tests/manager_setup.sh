@@ -44,9 +44,9 @@ stub() {
 mkdir "$work/player"
 stub nothing 1
 
-# a player with no copy of the CD: Setup first, on the assistant's first step, nothing else to go to
+# a player with no copy of the CD: Setup first, on the assistant's welcome, nothing else to go to
 run
-has "assistant: 1 cd=-"
+has "assistant: welcome"
 [ "$(last page)" = "Setup" ] || fail "it did not open on Setup: $(last page)"
 has "setup: 1=todo 2=waits 3=waits 4=waits"
 for tab in page_play page_editions page_installed; do
@@ -59,19 +59,25 @@ run pad:l1
 [ "$(last page)" = "Setup" ] || fail "L1 left Setup with no copy of the CD: $(last page)"
 [ ! -f "$work/args" ] || fail "the game was started with no copy of the CD"
 
+# NEXT goes to the CD; BACK there returns to the welcome
+run assist_next
+has "assistant: 1 cd=-"
+run assist_next assist_back
+[ "$(last assistant)" = "welcome" ] || fail "BACK on step 1: $(last assistant)"
+
 # Choose asks for the CD's folder or an image of it: the game is not started
-run setup_choose setup_choose_folder
+run assist_next setup_choose setup_choose_folder
 has "choose: folder"
-run setup_choose setup_choose_iso
+run assist_next setup_choose setup_choose_iso
 has "choose: image"
 [ ! -f "$work/args" ] || fail "Choose started the game"
 
 # CANCEL closes the question of which the CD is
-run setup_choose setup_choose_cancel
+run assist_next setup_choose setup_choose_cancel
 [ "$(last focus)" = "setup_choose" ] || fail "CANCEL did not close the CD question: $(last focus)"
 ! grep -q '^choose:' "$work/out" || fail "CANCEL chose a CD"
 
-# the assistant: the CD chosen copies nothing yet; NEXT shows where the data goes, with the free space; BACK goes back, then forgets the CD
+# the assistant: the CD chosen (dropped on the welcome too) copies nothing yet; NEXT shows where the data goes, with the free space; BACK goes back a step and keeps the CD
 mkdir "$work/chosen"
 run "drop:$work/chosen"
 has "assistant: 1 cd=$work/chosen"
@@ -82,8 +88,10 @@ grep -qE '^free space: [0-9]+(\.[0-9])? [GM]B free$' "$work/out" || fail "no fre
 ! grep -q '^copy: ' "$work/out" || fail "the CD was copied at step 2"
 run "drop:$work/chosen" assist_next assist_back
 [ "$(last assistant)" = "1 cd=$work/chosen" ] || fail "BACK from step 2: $(last assistant)"
-run "drop:$work/chosen" assist_next assist_back assist_back
-[ "$(last assistant)" = "1 cd=-" ] || fail "BACK on step 1: $(last assistant)"
+run "drop:$work/chosen" assist_back
+[ "$(last assistant)" = "welcome" ] || fail "BACK on step 1 with the CD chosen: $(last assistant)"
+run "drop:$work/chosen" assist_back assist_next
+[ "$(last assistant)" = "1 cd=$work/chosen" ] || fail "the CD chosen was forgotten on the way back: $(last assistant)"
 
 # EXIT, the menu's last row, closes the Manager, with no copy of the CD too: nothing after it is pressed
 run page_exit report_link

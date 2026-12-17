@@ -33,12 +33,13 @@ mkdir "$work/player"
 printf '#!/bin/sh\nprintf "%%s\\n" "$@" > "%s"\nexit 0\n' "$work/args" > "$game"
 chmod +x "$game"
 
-# a first start: the focus is on the menu's SETUP; Right reaches CHOOSE, Enter opens its list, and each of its rows asks for what it says
+# a first start: the focus is on the menu's SETUP; Right reaches the welcome's NEXT, then CHOOSE, Enter opens its list, and each of its rows asks for what it says
 at page_exit key:Down
-at setup_choose key:Right
-run key:Right key:Return key:Return
+at assist_next key:Right
+at setup_choose key:Right key:Return
+run key:Right key:Return key:Return key:Return
 has "choose: folder"
-run key:Right key:Return key:Down key:Return
+run key:Right key:Return key:Return key:Down key:Return
 has "choose: image"
 [ "$(last page)" = "Setup" ] || fail "the keyboard left Setup with no copy of the CD: $(last page)"
 [ ! -f "$work/args" ] || fail "the game was started with no copy of the CD"
@@ -47,7 +48,7 @@ at page_setup key:Down key:Up
 run key:Down key:Return
 has "exit asked"
 # Escape closes the list
-run key:Right key:Return key:Escape key:Return key:Return
+run key:Right key:Return key:Return key:Escape key:Return key:Return
 has "choose: folder"
 
 mkdir -p "$work/player/gamedata"

@@ -333,6 +333,7 @@ static void copy_step(Manager *m, int scripted, int new_install, const char *dat
         SDL_strlcpy(m->cd_source, m->zip, sizeof m->cd_source);
         m->zip[0] = '\0';
         m->message[0] = '\0';   /* a CD was taken: what was said about choosing one is over */
+        if (m->assist_step == 0) m->assist_step = 1;   /* dropped on the welcome: on to the CD */
     }
     if (m->pick_cd_asked) {
         if (scripted) printf("choose: %s\n", m->pick_cd_asked == 2 ? "image" : "folder");
@@ -367,7 +368,7 @@ static void copy_step(Manager *m, int scripted, int new_install, const char *dat
     if (said == c->state) return;
     static const char *const SAID[] = { "cancelled", "running", "refused", "failed", "ask-usage", "done" };
     said = c->state;
-    if (c->state == SETUP_COPY_REFUSED) m->assist_step = 0;   /* another CD */
+    if (c->state == SETUP_COPY_REFUSED) m->assist_step = 1;   /* another CD */
     printf("copy: %s\n", SAID[c->state]);
     char why[1500];
     manager_copy_why(c, why, sizeof why);
@@ -737,7 +738,8 @@ int main(int argc, char **argv)
             if (m.page == PAGE_SETUP) setup_print(&m);
             if (m.page == PAGE_SETUP && m.data_missing[0] != '\0') printf("data missing: %s\n", m.data_missing);
             if (m.page == PAGE_SETUP && !m.setup.installed && m.data_missing[0] == '\0' && m.copy.state != SETUP_COPY_ASK_USAGE) {
-                if (m.assist_step == 0) printf("assistant: 1 cd=%s\n", m.cd_source[0] != '\0' ? m.cd_source : "-");
+                if (m.assist_step == 0) puts("assistant: welcome");
+                else if (m.assist_step == 1) printf("assistant: 1 cd=%s\n", m.cd_source[0] != '\0' ? m.cd_source : "-");
                 else printf("assistant: 2 data=%s\nfree space: %s\n", m.player_folder, m.free_space);
             }
             if (m.page == PAGE_SETUP && manager_menu_state(&m) != NULL) printf("menu: %s\n", manager_menu_state(&m));
