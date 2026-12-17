@@ -22,6 +22,8 @@ run() {
 }
 mkdir -p "$work/player/gamedata"
 : > "$work/player/gamedata/NFS_WIN.EXE"   # a copy of the CD: Setup does not hold the Manager
+mkdir -p "$work/player/editions"   # an edition besides Standard: the edition is offered
+printf 'name=Alpha\ncars=viper\ntracks=alpine\n' > "$work/player/editions/alpha.ini"
 : > "$work/player/gamedata/.accepted"
 printf '#!/bin/sh\nprintf "%%s\\n" "$@" > "%s"\nexit 0\n' "$work/args" > "$game"
 chmod +x "$game"

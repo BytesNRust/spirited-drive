@@ -44,8 +44,10 @@ started "--mode restomod --edition alpha"
 
 run mode_stock play
 started "--mode stock"
+has "about: Factory spec, recalls done."
 run mode_restored play
 started "--mode restored"
+has "about: Original paint, new bearings."
 # the edition is Restomod's: it is still there when Restomod is chosen again
 run mode_restomod play
 started "--mode restomod --edition alpha"

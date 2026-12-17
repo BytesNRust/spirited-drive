@@ -65,6 +65,15 @@ run setup_choose setup_choose_iso
 has "choose: image"
 [ ! -f "$work/args" ] || fail "Choose started the game"
 
+# CANCEL closes the question of which the CD is
+run setup_choose setup_choose_cancel setup_choose_folder
+! grep -q '^choose:' "$work/out" || fail "CANCEL left the CD question open"
+
+# EXIT, the menu's last row, closes the Manager, with no copy of the CD too: nothing after it is pressed
+run page_exit report_link
+has "exit asked"
+! grep -q '^open page:' "$work/out" || fail "the Manager went on after EXIT"
+
 # the status block and its links are under Setup too
 run report_link
 # with no copy there is nothing Play would start: the profile and the edition are dashes

@@ -42,12 +42,18 @@ run key:Right key:Return key:Down key:Return
 has "choose: image"
 [ "$(last page)" = "Setup" ] || fail "the keyboard left Setup with no copy of the CD: $(last page)"
 [ ! -f "$work/args" ] || fail "the game was started with no copy of the CD"
+# down from SETUP is EXIT (the pages in between are locked), and Enter leaves
+at page_exit key:Down key:Down
+run key:Down key:Down key:Return
+has "exit asked"
 # Escape closes the list
 run key:Right key:Return key:Escape key:Return key:Return
 has "choose: folder"
 
 mkdir -p "$work/player/gamedata"
 : > "$work/player/gamedata/NFS_WIN.EXE"
+mkdir -p "$work/player/editions"   # an edition besides Standard: the edition is offered
+printf 'name=Alpha\ncars=viper\ntracks=alpine\n' > "$work/player/editions/alpha.ini"
 : > "$work/player/gamedata/.accepted"
 
 # an installed player: PLAY is focused at the start and Enter plays
