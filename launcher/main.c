@@ -9,7 +9,7 @@
  * keyboard's, in the order given; "page: NAME" is printed at the start and after each, "why: TEXT" after one that was refused, "game ended: N" or "game not
  * started: why" for what Play did, "install: ..." for an install, and the run ends after N frames, the last of them and what was started, with a
  * "row: id|version|state|used=N|backups=N" line per mod of the Mods page (and "why: id: ..." for one that cannot be read, "licence: id: ..." for one whose card names it).
- * A --click of "drop:FILE" drops FILE on the window, one of "pick:PATH" answers the file dialog of Choose the game, "pickdir:PATH" the folder dialog of the data folder, one of "key:NAME" presses and releases a key (an SDL key name), one of
+ * A --click of "drop:FILE" drops FILE on the window, one of "pick:PATH" answers the file dialog of Choose the game, "pickdir:PATH" the folder dialog of the data folder, "nochooser:cd" or "nochooser:data" answers that dialog as one that could not be shown, one of "key:NAME" presses and releases a key (an SDL key name), one of
  * "now:WIDGET" does not wait for what the catalogue still runs. */
 #include <SDL3/SDL.h>
 #include <SDL3/SDL_main.h>
@@ -503,7 +503,7 @@ static void play_step(Manager *m, PlayRun *run, const char *user, int managed_up
         printf("game ended: %d\n", run->exit_code);
         setup_read(m, data);
         if (run->exit_code != 0)
-            snprintf(m->message, sizeof m->message, "The game ended with an error (code %d). See spirited-drive.log in the player folder.", run->exit_code);
+            snprintf(m->message, sizeof m->message, "The game ended with an error (code %d). See logs/spirited-drive.log in the player folder.", run->exit_code);
         editions_read(m);
         m->rows_stale = 1;
     }
@@ -769,6 +769,9 @@ int main(int argc, char **argv)
             phase = 3;
         } else if (frame >= 2 && click < o.click_count && phase == 0 && strncmp(o.clicks[click], "pickdir:", 8) == 0) {
             SDL_strlcpy(m.data_picked, o.clicks[click] + 8, sizeof m.data_picked);
+            phase = 3;
+        } else if (frame >= 2 && click < o.click_count && phase == 0 && strncmp(o.clicks[click], "nochooser:", 10) == 0) {
+            manager_window_no_chooser(strcmp(o.clicks[click] + 10, "data") == 0);
             phase = 3;
         } else if (frame >= 2 && click < o.click_count && phase == 0 && strncmp(widget, "pad:", 4) == 0) {
             if (!manager_window_pad_button(widget + 4, 1)) {
