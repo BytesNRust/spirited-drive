@@ -11,6 +11,7 @@
 #include <errno.h>
 #include <fcntl.h>
 #include <sys/file.h>
+#include <sys/stat.h>
 #include <unistd.h>
 #endif
 
@@ -29,6 +30,19 @@ static int as_folder(const char *path, char *out, size_t cap)
     const size_t n = strlen(path);
     const int ends = n > 0 && is_separator(path[n - 1]);
     return (size_t)SDL_snprintf(out, cap, ends ? "%s" : "%s/", path) < cap;
+}
+
+/* two spellings of one folder (both end in a separator): a link on the way or the file system's case on Unix, the two separators and case on Windows */
+static int same_folder(const char *a, const char *b)
+{
+#ifdef _WIN32
+    for (; *a != '\0' && *b != '\0'; ++a, ++b)
+        if (!(is_separator(*a) && is_separator(*b)) && SDL_tolower((unsigned char)*a) != SDL_tolower((unsigned char)*b)) return 0;
+    return *a == *b;
+#else
+    struct stat x, y;
+    return strcmp(a, b) == 0 || (stat(a, &x) == 0 && stat(b, &y) == 0 && x.st_dev == y.st_dev && x.st_ino == y.st_ino);
+#endif
 }
 
 static int is_absolute(const char *path)
@@ -146,7 +160,7 @@ int data_folder_point(const char *base, const char *dir, char *why, size_t why_c
     if (base == NULL || dir == NULL || !as_folder(base, from, sizeof from) || !as_folder(dir, to, sizeof to))
         return SDL_snprintf(why, why_cap, "the folder's path is too long"), 0;
     SDL_snprintf(pointer, sizeof pointer, "%s%s", from, DATA_FOLDER_POINTER);
-    if (strcmp(from, to) == 0) return !is_file(pointer) || SDL_RemovePath(pointer) ? 1 : failed(why, why_cap, "cannot remove " DATA_FOLDER_POINTER);
+    if (same_folder(from, to)) return !is_file(pointer) || SDL_RemovePath(pointer) ? 1 : failed(why, why_cap, "cannot remove " DATA_FOLDER_POINTER);
     if (!is_absolute(to) || strpbrk(to, "\r\n") != NULL || !is_directory(to)) return SDL_snprintf(why, why_cap, "not a folder: %s", dir), 0;
     SDL_snprintf(mark, sizeof mark, "%s%s", to, DATA_FOLDER_MARK);
     if (!is_file(mark) && !SDL_SaveFile(mark, "", 0)) return failed(why, why_cap, "cannot write in the folder");

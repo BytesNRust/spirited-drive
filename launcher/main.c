@@ -376,7 +376,95 @@ static void copy_step(Manager *m, int scripted, int new_install, const char *dat
     }
 }
 
-/* step 2's CHANGE: the folder picked becomes the data folder, and what was read from the old one is read again */
+/* the Manager's hold on the data folder, moved to `dir`: 0 when somebody is moving that one */
+static int hold_data(const char *dir)
+{
+    char held[DATA_FOLDER_PATH];
+    platform_data_folder_release();
+    platform_set_user_dir(dir);
+    return platform_data_folder_hold(held, sizeof held) == PLATFORM_DATA_HELD;
+}
+
+/* the data folder is another one now, and already held: what was read from the old one is read again */
+static void data_folder_changed(Manager *m, char *player, size_t cap, const char *target, const char *given)
+{
+    SDL_strlcpy(player, target, cap);
+    SDL_strlcpy(m->catalogue->player, player, sizeof m->catalogue->player);
+    play_choice_load(player, &m->choice);
+    editions_read(m);
+    m->cd_set = installed_find_cd();
+    m->free_stale = m->rows_stale = m->detail_stale = 1;
+    setup_read(m, given);
+    setup_print(m);
+}
+
+/* Setup's CHANGE: what the folder picked would mean, asked before anything is done */
+static void relocate_ask(Manager *m, const char *player)
+{
+    char why[DATA_FOLDER_WHY];
+    const DataDest dest = data_folder_check(player, m->data_picked, SDL_GetBasePath(), m->relocate_target, sizeof m->relocate_target, why, sizeof why);
+    m->relocate = RELOCATE_NONE;
+    if (dest == DATA_DEST_REFUSED) {
+        SDL_strlcpy(m->message, why, sizeof m->message);
+        return;
+    }
+    m->relocate = dest == DATA_DEST_HAS_DATA ? RELOCATE_ASK_USE : RELOCATE_ASK_MOVE;
+    m->relocate_answer = 0;
+    m->relocate_fresh = 1;
+    printf("move: ask %s%s\n", dest == DATA_DEST_HAS_DATA ? "use " : "", m->relocate_target);
+}
+
+/* the question's answer, then a slice of the move each frame; `move` is the one running */
+static void relocate_step(Manager *m, DataMove **move, char *player, size_t cap, const char *given)
+{
+    const int answer = m->relocate_answer;
+    m->relocate_answer = 0;
+    if (m->relocate == RELOCATE_RUNNING) {
+        if (answer == 2) data_folder_move_cancel(*move);
+        const DataMoveState state = data_folder_move_step(*move, &m->relocate_progress);
+        if (state == DATA_MOVE_RUNNING) return;
+        data_folder_move_free(*move);
+        *move = NULL;
+        m->relocate = RELOCATE_NONE;
+        (void)hold_data(state == DATA_MOVE_DONE ? m->relocate_target : player);
+        if (state == DATA_MOVE_DONE) {
+            data_folder_changed(m, player, cap, m->relocate_target, given);
+            SDL_snprintf(m->message, sizeof m->message, "Your data is now in the new folder. %d MB freed from the old one.", (int)(m->relocate_progress.freed >> 20));
+            puts("move: done");
+        } else {
+            SDL_strlcpy(m->message, state == DATA_MOVE_FAILED ? m->relocate_progress.why : "Not moved.", sizeof m->message);
+        }
+        return;
+    }
+    if (m->relocate == RELOCATE_NONE || answer == 0) return;
+    const int use = m->relocate == RELOCATE_ASK_USE;
+    m->relocate = RELOCATE_NONE;
+    if (answer != 1) return;
+    char why[DATA_FOLDER_WHY];
+    if (use) {
+        const int held = hold_data(m->relocate_target);
+        if (!held) SDL_strlcpy(why, "That folder is in use: close the other program first.", sizeof why);
+        if (!held || !data_folder_point(m->data_base, m->relocate_target, why, sizeof why)) {
+            (void)hold_data(player);
+            SDL_strlcpy(m->message, why, sizeof m->message);
+            return;
+        }
+        data_folder_changed(m, player, cap, m->relocate_target, given);
+        SDL_strlcpy(m->message, "The data in that folder is used now. The old files stay where they were.", sizeof m->message);
+        return;
+    }
+    platform_data_folder_release();   /* the move takes the folder alone */
+    *move = data_folder_move_start(m->data_base, player, m->relocate_target, why, sizeof why);
+    if (*move == NULL) {
+        (void)hold_data(player);
+        SDL_strlcpy(m->message, why, sizeof m->message);
+        return;
+    }
+    memset(&m->relocate_progress, 0, sizeof m->relocate_progress);
+    m->relocate = RELOCATE_RUNNING;
+}
+
+/* step 2's CHANGE chooses the folder at once; Setup's asks first (relocate_ask) */
 static void data_choice_step(Manager *m, int scripted, char *player, size_t cap, const char *given)
 {
     if (m->data_pick_asked) {
@@ -387,17 +475,10 @@ static void data_choice_step(Manager *m, int scripted, char *player, size_t cap,
     if (m->data_picked[0] == '\0') return;
     char target[PATH_CAP], why[MANAGER_MESSAGE];
     m->message[0] = '\0';
-    if (!data_choice_apply(m->data_base, player, SDL_GetBasePath(), m->data_picked, target, sizeof target, why, sizeof why)) {
+    if (m->setup.installed) relocate_ask(m, player);
+    else if (!data_choice_apply(m->data_base, player, SDL_GetBasePath(), m->data_picked, target, sizeof target, why, sizeof why))
         SDL_strlcpy(m->message, why, sizeof m->message);
-    } else {
-        SDL_strlcpy(player, target, cap);
-        play_choice_load(player, &m->choice);
-        editions_read(m);
-        m->cd_set = installed_find_cd();
-        m->free_stale = 1;
-        setup_read(m, given);
-        setup_print(m);
-    }
+    else data_folder_changed(m, player, cap, target, given);
     m->data_picked[0] = '\0';
 }
 
@@ -576,6 +657,7 @@ int main(int argc, char **argv)
     setup_read(&m, o.data);
     if (!m.setup.installed) m.page = m.shown = PAGE_SETUP;
     PlayRun run = { 0 };
+    DataMove *move = NULL;
     static InstallJob job;
     char why[256] = "";
     if (!manager_window_open("Spirited Drive Manager", why, sizeof why)) {
@@ -608,24 +690,27 @@ int main(int argc, char **argv)
             if (scripted) puts("exit asked");
             break;
         }
-        game_step(&m, game, sizeof game, scripted);
-        play_step(&m, &run, o.user, o.managed_updates, o.data);
-        folder_step(&m, scripted);
-        data_folder_step(&m, scripted);
-        menu_step(&m);
-        link_step(&m, &m.report_asked, "https://github.com/BytesNRust/spirited-drive/issues/new/choose", scripted);
-        link_step(&m, &m.feedback_asked, "https://github.com/BytesNRust/spirited-drive/discussions", scripted);
-        link_step(&m, &m.star_asked, "https://github.com/BytesNRust/spirited-drive", scripted);
-        add_step(&m);
-        if (model.revision != listed) listed = model.revision, m.detail_stale = 1, editions_read(&m);
-        if (m.page != before && m.page == PAGE_INSTALLED) m.rows_stale = 1; /* files may have changed since */
-        if ((m.page != before && m.page == PAGE_SETUP) || (m.mode_chosen && !m.setup.done[2] && m.setup.done[1])) setup_read(&m, o.data);
-        data_choice_step(&m, scripted, player, sizeof player, o.data);
-        copy_step(&m, scripted, new_install, o.data);
-        installed_step(&m, &job);
-        catalogue_step(&m, &job);
-        notice_read(&m);
-        detail_step(&m, scripted);
+        relocate_step(&m, &move, player, sizeof player, o.data);
+        if (m.relocate != RELOCATE_RUNNING) {
+            game_step(&m, game, sizeof game, scripted);
+            play_step(&m, &run, o.user, o.managed_updates, o.data);
+            folder_step(&m, scripted);
+            data_folder_step(&m, scripted);
+            menu_step(&m);
+            link_step(&m, &m.report_asked, "https://github.com/BytesNRust/spirited-drive/issues/new/choose", scripted);
+            link_step(&m, &m.feedback_asked, "https://github.com/BytesNRust/spirited-drive/discussions", scripted);
+            link_step(&m, &m.star_asked, "https://github.com/BytesNRust/spirited-drive", scripted);
+            add_step(&m);
+            if (model.revision != listed) listed = model.revision, m.detail_stale = 1, editions_read(&m);
+            if (m.page != before && m.page == PAGE_INSTALLED) m.rows_stale = 1; /* files may have changed since */
+            if ((m.page != before && m.page == PAGE_SETUP) || (m.mode_chosen && !m.setup.done[2] && m.setup.done[1])) setup_read(&m, o.data);
+            data_choice_step(&m, scripted, player, sizeof player, o.data);
+            copy_step(&m, scripted, new_install, o.data);
+            installed_step(&m, &job);
+            catalogue_step(&m, &job);
+            notice_read(&m);
+            detail_step(&m, scripted);
+        }
         if (!scripted) {
             manager_window_present();
             continue;
@@ -722,8 +807,8 @@ int main(int argc, char **argv)
         } else if (phase >= 3) {
             if (++phase == 5) click++;
         }
-        const int done = click >= o.click_count && phase != 5 && frame >= 2 && frame >= o.frames && !m.play_asked && !m.running && !m.installing && m.copy.state != SETUP_COPY_RUNNING && m.zip[0] == '\0' && !m.rows_stale && ((!catalogue.opened && catalogue.catalogue.serial == 0) || quiet >= 4);
-        if (m.running || m.installing || m.copy.state == SETUP_COPY_RUNNING) SDL_Delay(1);
+        const int done = click >= o.click_count && phase != 5 && frame >= 2 && frame >= o.frames && !m.play_asked && !m.running && !m.installing && m.relocate != RELOCATE_RUNNING && m.copy.state != SETUP_COPY_RUNNING && m.zip[0] == '\0' && !m.rows_stale && ((!catalogue.opened && catalogue.catalogue.serial == 0) || quiet >= 4);
+        if (m.running || m.installing || m.relocate == RELOCATE_RUNNING || m.copy.state == SETUP_COPY_RUNNING) SDL_Delay(1);
         if (done) rows_print(&m), catalogue_print(&m);
         if (done && o.shot != NULL && !capture_save_png(manager_window_renderer(), o.shot, why, sizeof why)) {
             fprintf(stderr, "Spirited Drive Manager: %s\n", why);
@@ -732,6 +817,8 @@ int main(int argc, char **argv)
         manager_window_present();
         if (done) break;
     }
+    while (move != NULL && m.relocate_progress.removing && data_folder_move_step(move, &m.relocate_progress) == DATA_MOVE_RUNNING) {}
+    data_folder_move_free(move);   /* the window closed during the copy: cancelled, the old folder stays */
     setup_copy_close(&m.copy, (int)((SDL_GetTicks() - copy_began) / 1000));
     catalogue_run_quit(&catalogue);
     detail_clear(&m.detail);

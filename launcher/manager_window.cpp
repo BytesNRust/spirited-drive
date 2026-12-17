@@ -257,7 +257,7 @@ int manager_window_events(Manager *m)
     SDL_Event ev;
     while (SDL_PollEvent(&ev)) {
         ImGui_ImplSDL3_ProcessEvent(&ev);
-        if (ev.type == SDL_EVENT_DROP_FILE && ev.drop.data != nullptr && !m->installing) SDL_strlcpy(m->zip, ev.drop.data, sizeof m->zip);
+        if (ev.type == SDL_EVENT_DROP_FILE && ev.drop.data != nullptr && !m->installing && m->relocate != RELOCATE_RUNNING) SDL_strlcpy(m->zip, ev.drop.data, sizeof m->zip);
         if (ev.type == SDL_EVENT_GAMEPAD_BUTTON_DOWN) set_pad_mode(1);
         if (ev.type == SDL_EVENT_GAMEPAD_AXIS_MOTION && left_stick_pushed(ev.gaxis)) set_pad_mode(1);
         if (ev.type == SDL_EVENT_MOUSE_MOTION || ev.type == SDL_EVENT_MOUSE_BUTTON_DOWN) set_pad_mode(0);

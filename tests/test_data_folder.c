@@ -10,6 +10,9 @@
 
 #include <SDL3/SDL.h>
 #include <string.h>
+#ifndef _WIN32
+#include <unistd.h>
+#endif
 
 static char root[900];
 
@@ -73,6 +76,15 @@ static void order(void)
     CHECK(!is_there(pointer));
     data_folder_resolve(NULL, NULL, base, &f);
     CHECK(f.state == DATA_FOLDER_DEFAULT);
+#ifndef _WIN32
+    /* the default folder under another spelling (a link on the way, as macOS's /var) is still the default: no pointer to itself */
+    char other[1100];
+    SDL_snprintf(other, sizeof other, "%s-link", base);
+    CHECK(symlink(base, other) == 0);
+    CHECK(data_folder_point(base, moved, why, sizeof why));
+    CHECK(data_folder_point(base, other, why, sizeof why) && !is_there(pointer));
+    CHECK(unlink(other) == 0);
+#endif
 }
 
 static void missing(void)

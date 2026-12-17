@@ -411,6 +411,13 @@ void manager_ui_frame(Manager *m)
         if (manager_gauge_draw(m->gauge, f, file, (long)(s->done >> 20), (long)(s->total >> 20))) m->cancel_asked = 1;
         return;
     }
+    if (m->relocate == RELOCATE_RUNNING) {   // the data moving: the same screen
+        const DataMoveProgress *const d = &m->relocate_progress;
+        const float f = d->bytes_total > 0 ? (float)((double)d->bytes_done / (double)d->bytes_total) : 0.0f;
+        const char *const doing = d->removing ? "Removing the old files..." : "Moving your data...";
+        if (manager_gauge_draw(m->gauge, f, doing, (long)(d->bytes_done >> 20), (long)(d->bytes_total >> 20))) m->relocate_answer = 2;
+        return;
+    }
     const ImGuiViewport *view = ImGui::GetMainViewport();
     ImGui::SetNextWindowPos(view->WorkPos);
     ImGui::SetNextWindowSize(view->WorkSize);
