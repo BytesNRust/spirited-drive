@@ -18,6 +18,7 @@ On the first start, point the game at your CD, a folder with its files, or an IS
 ## New in 0.16.7
 
 - **Wheels and gamepads:** one with a switch or axis that stays pressed no longer locks the menus and the mouse.
+- **Clear map** (Restomod): the clear minimap now lines up with the rev counter on 16:9 and 21:9 screens, as it does on 4:3.
 
 ## Always in the workshop
 
