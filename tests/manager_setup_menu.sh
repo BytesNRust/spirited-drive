@@ -20,6 +20,10 @@ run() {
     "$manager" --user "$work/player" --game "$work/no-game" --frames 3 $clicks > "$work/out" 2>&1 || fail "the Manager did not run ($*)"
 }
 mkdir -p "$work/player" "$work/mount/usr/bin"
+# an installed game: the rows are not the first-start assistant's
+mkdir "$work/player/gamedata"
+: > "$work/player/gamedata/NFS_WIN.EXE"
+: > "$work/player/gamedata/.accepted"
 : > "$work/mount/usr/bin/tnfs-launcher"
 entries="$work/share/applications"
 
