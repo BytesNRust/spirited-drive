@@ -14,4 +14,7 @@ typedef struct {
  * `dir` cannot be read. */
 int project_files_list(const char *dir, ProjectFile *out, int cap);
 
+/* 1 when the file may be handed to the system's program for it: pictures, sounds, texts and data by their ending. A project can be someone else's, and opening a program or a script runs it. */
+int project_files_may_open(const char *path);
+
 #endif

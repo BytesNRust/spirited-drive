@@ -51,6 +51,11 @@ int main(void)
     CHECK(project_files_list(g_root, out, 2) == want_n, "a cut list still counts all of them");
     CHECK(project_files_list("/tmp/no-such-folder-here", out, 16) == -1, "a folder that cannot be read");
 
+    static const char *const yes[] = { "mod.ini", "art/a.PSD", "card.png", "x/y.Wav", "README.txt", "specs/pdn.tsv", "mesh/near.obj", "car.blend" };
+    static const char *const no[] = { "run.bat", "a/setup.EXE", "x.sh", "x.command", "x.ps1", "x.vbs", "x.js", "x.lnk", "x.scr", "x.py", "x.html", "x.svg", "Makefile", "png", "a.png/run", "x.txt.", "x.txt ", "x.png.exe" };
+    for (size_t i = 0; i < sizeof yes / sizeof yes[0]; ++i) CHECK(project_files_may_open(yes[i]), "%s is not opened", yes[i]);
+    for (size_t i = 0; i < sizeof no / sizeof no[0]; ++i) CHECK(!project_files_may_open(no[i]), "%s is opened", no[i]);
+
     char cmd[512];
     snprintf(cmd, sizeof cmd, "rm -r %s", g_root);
     if (system(cmd) != 0) fprintf(stderr, "could not remove %s\n", g_root);

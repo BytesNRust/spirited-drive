@@ -7,6 +7,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <strings.h>
 #include <sys/stat.h>
 
 typedef struct {
@@ -59,6 +60,17 @@ static int by_path(const void *a, const void *b)
     while (*x != '\0' && *x == *y) ++x, ++y;
     const int p = *x == '/' ? 1 : *x == '\0' ? 0 : *x + 1, q = *y == '/' ? 1 : *y == '\0' ? 0 : *y + 1;
     return p - q;
+}
+
+int project_files_may_open(const char *path)
+{
+    static const char *const DATA[] = { "png", "psd", "jpg", "jpeg", "bmp", "tga", "gif", "tif", "tiff", "webp", "wav", "ogg", "mp3", "flac",
+                                        "txt", "md", "ini", "cfg", "tsv", "csv", "json", "obj", "mtl", "blend" };
+    const char *slash = strrchr(path, '/'), *dot = strrchr(slash != NULL ? slash + 1 : path, '.');
+    if (dot == NULL) return 0;
+    for (size_t i = 0; i < sizeof DATA / sizeof DATA[0]; ++i)
+        if (strcasecmp(dot + 1, DATA[i]) == 0) return 1;
+    return 0;
 }
 
 int project_files_list(const char *dir, ProjectFile *out, int cap)
