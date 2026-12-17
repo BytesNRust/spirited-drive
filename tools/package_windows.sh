@@ -24,7 +24,9 @@ else
     MANAGER=""
 fi
 MANAGER_NOTE=""
-[ -z "$MANAGER" ] || MANAGER_NOTE=$(printf '\n\n%s' "Spirited Drive Manager.exe, in the same folder, is an optional second program, in its first version: it starts the game in the mode you pick. The game does not need it.")
+CD_STEP="On the first start, point the game at your own CD, a folder with its files, or an ISO image of your own disc. It copies what it needs, and you can put the CD away."
+[ -z "$MANAGER" ] || CD_STEP="On the first start Spirited Drive Manager opens, on its Setup page: press Choose and give it your own CD, a folder with its files, or an ISO image of your own disc. It copies what it needs, and you can put the CD away."
+[ -z "$MANAGER" ] || MANAGER_NOTE=$(printf '\n\n%s' "Spirited Drive Manager.exe, in the same folder, is a second program, in its first version. After the first start it starts the game in the mode you pick, on its Play page; its Setup page shows where the game, the copy of your CD and your player folder are. You can still start the game on its own.")
 [ -f "$EXE" ] || { echo "no tnfs.exe in $BUILD_DIR" >&2; exit 1; }
 [ -f "$VERSION_C" ] || { echo "no generated/tnfs_version.c in $BUILD_DIR" >&2; exit 1; }
 VERSION=$(sed -n 's/^const char tnfs_version\[\] = "\(.*\)";.*/\1/p' "$VERSION_C")
@@ -87,7 +89,7 @@ The Need for Speed SE (1996), rebuilt to run natively on today's computers. Free
 How to start
 1. Unpack this folder anywhere you can write to (not Program Files).
 2. Run Spirited Drive.exe. The first time, Windows will warn that the app is from an unknown publisher, because it is not signed yet: choose More info, then Run anyway.
-3. On the first start, point the game at your own CD, a folder with its files, or an ISO image of your own disc. It copies what it needs, and you can put the CD away.
+3. $CD_STEP
 
 Bring your own CD. Spirited Drive contains no game data: you need your own copy of The Need for Speed Special Edition for PC (1996).
 

@@ -125,7 +125,9 @@ APPIMAGE_NAME="Spirited-Drive-$VERSION-linux-x86_64.AppImage"
 DEB_NAME="Spirited-Drive-$VERSION-linux-amd64.deb"   # tools/package_deb.sh's, told first in the README beside the downloads
 README="$OUT_DIR/README-linux.txt"
 # the text follows the approved wording of the README and the release notes (tests/readme_wording.py checks this file too)
-[ "${WITH_MANAGER:-0}" != 1 ] || MANAGER_NOTE=$(printf '\n\n%s' "Spirited Drive Manager is an optional second program, in its first version: it starts the game in the mode you pick. The game does not need it. It is in the applications menu; from a terminal, with the AppImage, ./$APPIMAGE_NAME --manager.")
+CD_STEP="On the first start, point the game at your own CD, a folder with its files, or an ISO image of your own disc. It copies what it needs, and you can put the CD away."
+[ "${WITH_MANAGER:-0}" != 1 ] || CD_STEP="On the first start Spirited Drive Manager opens, on its Setup page: press Choose and give it your own CD, a folder with its files, or an ISO image of your own disc. It copies what it needs, and you can put the CD away."
+[ "${WITH_MANAGER:-0}" != 1 ] || MANAGER_NOTE=$(printf '\n\n%s' "Spirited Drive Manager is a second program, in its first version. After the first start it starts the game in the mode you pick, on its Play page; its Setup page shows where the game, the copy of your CD and your player folder are. You can still start the game on its own. It is in the applications menu; from a terminal, with the AppImage, ./$APPIMAGE_NAME --manager.")
 MENU_NOTE="To have the AppImage in your applications menu with its icon, add it with an AppImage manager (Gear Lever or AppImageLauncher, for example); on its own an AppImage does not add itself there."
 [ "${WITH_MANAGER:-0}" != 1 ] || MENU_NOTE="The first time you run it, the AppImage adds Spirited Drive and Spirited Drive Manager to your applications menu, and follows the file if you move it. It does not when Gear Lever or AppImageLauncher already added it."
 cat > "$README" <<EOF
@@ -143,7 +145,7 @@ How to start on other distributions: the AppImage
 1. Put $APPIMAGE_NAME in any folder.
 2. Make it executable: in the file manager, Properties, allow running it as a program; or in a terminal: chmod +x $APPIMAGE_NAME
 3. Run it: double click, or ./$APPIMAGE_NAME in a terminal. You do not need libfuse2 (libfuse2t64). If it stops with a FUSE message, install your system's fuse3 package (Ubuntu, Mint, Zorin or elementary: sudo apt install fuse3; Fedora: sudo dnf install fuse3; Arch: sudo pacman -S fuse3; openSUSE: sudo zypper install fuse3), or run it with nothing to install: ./$APPIMAGE_NAME --appimage-extract-and-run
-4. On the first start, point the game at your own CD, a folder with its files, or an ISO image of your own disc. It copies what it needs, and you can put the CD away.
+4. $CD_STEP
 
 The first start's windows are your system's: the file chooser needs your desktop's portal (xdg-desktop-portal) or zenity. Desktops normally have one of them. If no window appears or no file chooser opens, install zenity with your package manager (sudo apt install zenity on Ubuntu, Mint, Zorin or elementary; sudo dnf install zenity on Fedora) and start again, or give the folder yourself: ./$APPIMAGE_NAME --data /path/to/the/game/files (with the .deb: spirited-drive --data /path/to/the/game/files)
 
