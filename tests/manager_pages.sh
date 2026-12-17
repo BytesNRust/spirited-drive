@@ -25,6 +25,11 @@ has "player folder: $work/player"
 has "game: $work/a game"
 # the style follows the display's scale: 1 here (no display asks for more)
 has "display scale: 1.00"
+# a PC's window floats; a handheld's (here forced) covers the screen
+has "window: floating"
+TNFS_HANDHELD=1 "$manager" --data "$work" --user "$work/player" --frames 3 > "$work/out" 2>&1 || fail "the Manager did not run full screen"
+has "window: full screen"
+"$content" --data "$work" --user "$work/player" --game "$work/a game" --frames 3 > "$work/out" 2>&1 || fail "the Manager did not run"
 # the brand's two faces are in: a font that did not load would say MISSING (and the Manager would not open)
 has "font: body Atkinson Hyperlegible 15, titles Copperplate CC 24"
 has "art: background 1920x1280"
