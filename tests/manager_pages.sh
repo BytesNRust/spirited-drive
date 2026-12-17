@@ -18,9 +18,9 @@ has() { grep -qxF "$1" "$work/out" || fail "no line '$1'"; }
 mkdir "$work/player" "$work/beside"
 : > "$work/a game"
 "$content" --data "$work" --user "$work/player" --game "$work/a game" --frames 3 \
-    --click page_editions --click page_installed --click page_settings --click page_play > "$work/out" 2>&1 || fail "the Manager did not run"
+    --click page_editions --click page_installed --click page_setup --click page_play > "$work/out" 2>&1 || fail "the Manager did not run"
 pages=$(sed -n 's/^page: //p' "$work/out" | tr '\n' ' ')
-[ "$pages" = "Play Editions Mods Settings Play " ] || fail "the pages were: $pages"
+[ "$pages" = "Play Editions Mods Setup Play " ] || fail "the pages were: $pages"
 has "player folder: $work/player"
 has "game: $work/a game"
 # the style follows the display's scale: 1 here (no display asks for more)
@@ -54,7 +54,7 @@ EOF
 # the Mods page says where mods are used
 "$content" --data "$work" --user "$work/player" --frames 3 --click page_installed > "$work/out" 2>&1 || fail "the Manager did not run"
 has "mods note: Mods are used in Restomod's editions; Stock and Restored load none."
-"$content" --data "$work" --user "$work/player" --frames 3 --click page_settings > "$work/out" 2>&1 || fail "the Manager did not run"
+"$content" --data "$work" --user "$work/player" --frames 3 --click page_setup > "$work/out" 2>&1 || fail "the Manager did not run"
 ! grep -q '^mods note:' "$work/out" || fail "the Mods note is on another page"
 
 # under the Play page, three links to the project; a scripted run says the address instead of opening the browser, and sends nothing
@@ -88,20 +88,20 @@ ok = 900 <= x + w <= 960 - 12 and w >= 180 and h >= 70 and y > 340 and y + h <= 
 sys.exit(0 if ok else 1)
 EOF2
 
-# Settings says the state of the game: found with the version, missing, or not found
-"$manager" --data "$work" --user "$work/player" --game "$work/a game" --frames 3 --click page_settings > "$work/out" 2>&1 || fail "the Manager did not run"
-grep -q '^settings: Game found\. Version [0-9]' "$work/out" || fail "Settings does not say the game was found: $(grep '^settings' "$work/out")"
-"$manager" --data "$work" --user "$work/player" --game "$work/no such game" --frames 3 --click page_settings > "$work/out" 2>&1 || fail "the Manager did not run"
-grep -q '^settings: That file is missing' "$work/out" || fail "Settings does not say the file is missing: $(grep '^settings' "$work/out")"
+# Setup says the state of the game program: found with the version, missing, or not found
+"$manager" --data "$work" --user "$work/player" --game "$work/a game" --frames 3 --click page_setup > "$work/out" 2>&1 || fail "the Manager did not run"
+grep -q '^game program: Game found\. Version [0-9]' "$work/out" || fail "Setup does not say the game was found: $(grep '^game program' "$work/out")"
+"$manager" --data "$work" --user "$work/player" --game "$work/no such game" --frames 3 --click page_setup > "$work/out" 2>&1 || fail "the Manager did not run"
+grep -q '^game program: That file is missing' "$work/out" || fail "Setup does not say the file is missing: $(grep '^game program' "$work/out")"
 
-# Settings opens the player folder; a scripted run says which instead of opening the system's file manager
-"$manager" --data "$work" --user "$work/player" --game "$work/a game" --frames 3 --click page_settings --click open_folder > "$work/out" 2>&1 || fail "the Manager did not run"
+# Setup opens the player folder; a scripted run says which instead of opening the system's file manager
+"$manager" --data "$work" --user "$work/player" --game "$work/a game" --frames 3 --click page_setup --click setup_open_user > "$work/out" 2>&1 || fail "the Manager did not run"
 has "open folder: $work/player"
 
 # no --game: the program beside the Manager
 cp "$manager" "$work/beside/tnfs-launcher"
 : > "$work/beside/tnfs"
-"$work/beside/tnfs-launcher" --data "$work" --user "$work/player" --frames 3 --click page_settings > "$work/out" 2>&1 || fail "the Manager did not run"
+"$work/beside/tnfs-launcher" --data "$work" --user "$work/player" --frames 3 --click page_setup > "$work/out" 2>&1 || fail "the Manager did not run"
 grep -q '^game: .*/beside/tnfs$' "$work/out" || fail "the game beside the Manager was not found"
 
 # as the Windows package names them: the game beside the Manager is "Spirited Drive.exe"
