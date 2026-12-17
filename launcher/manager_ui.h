@@ -52,6 +52,7 @@ typedef struct {
     int pick_cd_asked;           /* Setup's Choose: 1 the CD's folder, 2 an image; the program opens the system's dialog */
     char cd_source[INSTALL_PATH_MAX];   /* the folder or image chosen (or dropped), "" when none */
     int use_anyway_asked, cancel_asked, usage_answer;   /* Setup's and the progress screen's buttons; usage_answer 1 yes, 2 no */
+    int focus_play;              /* the next frame focuses PLAY: a first start's question has just been answered */
     SDL_Texture *gauge;          /* the progress screen's art */
     int mode_chosen;             /* a mode radio was clicked: Setup's third step */
 

@@ -351,7 +351,11 @@ static void copy_step(Manager *m, int scripted, int new_install, const char *dat
     }
     if (m->use_anyway_asked) setup_copy_use_anyway(c);
     if (m->cancel_asked) setup_copy_cancel(c);
-    if (m->usage_answer != 0) setup_copy_usage(c, m->usage_answer == 1, usage_answered, seconds);
+    if (m->usage_answer != 0 && c->state == SETUP_COPY_ASK_USAGE) {   /* the first start is over: on to PLAY */
+        setup_copy_usage(c, m->usage_answer == 1, usage_answered, seconds);
+        m->page = PAGE_PLAY;
+        m->focus_play = 1;
+    }
     m->use_anyway_asked = m->cancel_asked = m->usage_answer = 0;
     if (said != c->state && c->state == SETUP_COPY_RUNNING) said = c->state, printf("copy: running\n");
     setup_copy_poll(c);
