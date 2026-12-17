@@ -2594,6 +2594,12 @@ foreach(name added_gallery_tints input_stand_in_start cd_args net_udp_log log_pa
     target_include_directories(test_setup_copy PRIVATE game . core)
     target_compile_options(test_setup_copy PRIVATE ${TNFS_WARNINGS})
     add_test(NAME setup_copy COMMAND test_setup_copy)
+    add_executable(test_highlight_sound tests/test_highlight_sound.c launcher/highlight_sound.c core/formats/bnk.c)   # the Manager's highlight sound, from a bank the test makes
+    target_include_directories(test_highlight_sound PRIVATE . core tests)
+    target_compile_options(test_highlight_sound PRIVATE ${TNFS_WARNINGS})
+    target_link_libraries(test_highlight_sound PRIVATE SDL3::SDL3)
+    file(MAKE_DIRECTORY ${CMAKE_BINARY_DIR}/highlight_sound_cd/SIMDATA)
+    add_test(NAME highlight_sound COMMAND test_highlight_sound ${CMAKE_BINARY_DIR}/highlight_sound_cd)
 
     if(NOT WIN32)   # the AppImage's menu entries: Linux files (the macOS run checks the same code)
         add_executable(test_appimage_menu tests/test_appimage_menu.c game/sys/appimage_menu.c)
