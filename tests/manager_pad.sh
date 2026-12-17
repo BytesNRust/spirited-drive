@@ -31,6 +31,10 @@ run
 has "pad mode: 0"
 has "focus: play"
 
+# A plays at once, no move first
+run pad:a
+[ -f "$work/args" ] || fail "A did not play at the start"
+
 # Start plays from anywhere
 run pad:start
 [ -f "$work/args" ] || fail "Start did not play"
