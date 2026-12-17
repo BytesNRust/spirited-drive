@@ -88,14 +88,22 @@ static int drive_command(const RaceSetup *s, char *const *base, RaceCommand *out
     if (s->car_piece != NULL && !car_race_piece_id_ok(s->car_piece)) return refuse(why, why_cap, "%s is not a piece's id", s->car_piece);
     if (s->piece == NULL && (s->track == NULL || car_race_track_find(s->track) < 0)) return refuse(why, why_cap, "%s is not a track of the list", s->track != NULL ? s->track : "no track");
     if (s->car_piece == NULL && (s->car->kind != EXPORT_DRIVABLE || car_race_menu_pick(s->car->model) < 0)) return refuse(why, why_cap, "%s is not a car you drive", s->car->label);
-    if (s->photo_ticks > 0) return refuse(why, why_cap, "a drive has no photo");
+    const int photo = s->photo_ticks > 0;
+    if (photo && (s->shot == NULL || s->car_piece != NULL)) return refuse(why, why_cap, "no file for the photo, or a car that is not one of the game's");
     int ok = add_arg(out, "%s", s->game) && add_arg(out, "--data") && add_arg(out, "%s", s->cd) && add_arg(out, "--user") && add_arg(out, "%s", s->user) &&
              add_arg(out, "--drive") && add_arg(out, "%s", s->piece != NULL ? s->piece : car_race_track(car_race_track_find(s->track))->stem) && add_arg(out, "--car");
-    ok = ok && (s->car_piece != NULL ? add_arg(out, "%s", s->car_piece) : add_arg(out, "%d", car_race_menu_pick(s->car->model))) && add_arg(out, "--type") && add_arg(out, "%d", s->from_stage > 0 || s->race < 0 || s->race > 2 ? 0 : s->race);
+    if (photo)   /* a photo takes the car's model, alone, and one frame after `photo_ticks` */
+        ok = ok && add_arg(out, "%d", s->car->model) && add_arg(out, "--racers") && add_arg(out, "1") && add_arg(out, "--node") && add_arg(out, "%d", s->photo_ticks) && add_arg(out, "--screenshot") && add_arg(out, "%s", s->shot);
+    else
+        ok = ok && (s->car_piece != NULL ? add_arg(out, "%s", s->car_piece) : add_arg(out, "%d", car_race_menu_pick(s->car->model))) && add_arg(out, "--type") && add_arg(out, "%d", s->from_stage > 0 || s->race < 0 || s->race > 2 ? 0 : s->race);
     for (char *const *e = base; ok && e != NULL && *e != NULL; ++e)
-        if (strncmp(*e, "TNFS_", 5) != 0) ok = car_race_add_inherited(out->envp, &out->envc, RACE_ENVS, *e);
+        if (strncmp(*e, "TNFS_", 5) != 0 && !(photo && strncmp(*e, "SDL_", 4) == 0)) ok = car_race_add_inherited(out->envp, &out->envc, RACE_ENVS, *e);
     ok = ok && add_env(out, MIDDAY) && add_weather(out, s->weather) && (s->laps <= 0 || add_env(out, "TNFS_LAPS=%d", s->laps));
-    ok = ok && (s->from_stage <= 0 || (add_env(out, "TNFS_DRIVE_STAGE=%d", s->from_stage) && add_env(out, "TNFS_START_NODE=%u", s->from_node)));
+    ok = ok && (s->from_stage <= 0 || add_env(out, "TNFS_DRIVE_STAGE=%d", s->from_stage));
+    ok = ok && ((s->from_stage <= 0 && !photo) || add_env(out, "TNFS_START_NODE=%u", s->from_node));
+    if (photo)   /* headless, from the bumper (TNFS_VIEW 1, light_photo.c's first view), the car standing */
+        ok = ok && add_env(out, "TNFS_AUTOPILOT=1") && add_env(out, "TNFS_FRAMES=1") && add_env(out, "TNFS_NO_HUD=1") && add_env(out, "TNFS_VIEW=1") && add_env(out, "SDL_VIDEO_DRIVER=dummy") &&
+             add_env(out, "SDL_AUDIO_DRIVER=dummy") && add_env(out, "SDL_AUDIODRIVER=dummy");
     if (ok) return 1;
     car_race_command_free(out);
     return refuse(why, why_cap, "the command is too long");
@@ -104,7 +112,7 @@ static int drive_command(const RaceSetup *s, char *const *base, RaceCommand *out
 int car_race_command(const RaceSetup *s, char *const *base, RaceCommand *out, char *why, size_t why_cap)
 {
     memset(out, 0, sizeof *out);
-    if (s->piece != NULL || s->car_piece != NULL) return drive_command(s, base, out, why, why_cap);
+    if (s->piece != NULL || s->car_piece != NULL || s->stage_photo) return drive_command(s, base, out, why, why_cap);
     const int traffic = s->car != NULL && s->car->kind != EXPORT_DRIVABLE;
     const int mod = s->track_mods != NULL && s->track_mods[0] != '\0';
     const int ti = mod ? -1 : car_race_track_find(s->track);

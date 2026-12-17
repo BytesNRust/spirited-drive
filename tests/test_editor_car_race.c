@@ -810,7 +810,12 @@ static void test_drive_command(void)
     s.car = car_export_car(index_of("Wagon"));
     CHECK(!car_race_command(&s, env, &c, why, sizeof why) && strstr(why, "drive") != NULL);   /* a traffic car is not driven */
     s.car = car_race_menu_car(0), s.photo_ticks = 200, s.shot = "/tmp/f.ppm";
-    CHECK(!car_race_command(&s, env, &c, why, sizeof why));   /* no photo of a piece */
+    CHECK(car_race_command(&s, env, &c, why, sizeof why));   /* the photo of a piece: a model number, one car, no HUD, headless */
+    CHECK(arg_pair(&c, "--node", "200") && arg_pair(&c, "--screenshot", "/tmp/f.ppm") && arg_pair(&c, "--racers", "1") && !has_arg(&c, "--type"));
+    CHECK(has_env(&c, "TNFS_NO_HUD=1") && has_env(&c, "SDL_VIDEO_DRIVER=dummy") && has_env(&c, "TNFS_AUTOPILOT=1") && has_env(&c, "TNFS_START_NODE=0"));
+    car_race_command_free(&c);
+    s.shot = NULL;
+    CHECK(!car_race_command(&s, env, &c, why, sizeof why));   /* no file for the photo */
     s.photo_ticks = 0, s.piece = "../x";
     CHECK(!car_race_command(&s, env, &c, why, sizeof why));   /* an id that is no folder name */
     car_race_command_free(&c);
@@ -888,8 +893,9 @@ static void test_drive_pieces_command(void)
     CHECK(!car_race_command(&s, env, &c, why, sizeof why) && strstr(why, "track") != NULL);   /* an own car needs a track of the game's list */
     s.track = "CY1", s.car_piece = "../x";
     CHECK(!car_race_command(&s, env, &c, why, sizeof why) && strstr(why, "piece") != NULL);
-    s.car_piece = "mycar", s.photo_ticks = 5;
-    CHECK(!car_race_command(&s, env, &c, why, sizeof why));   /* no photo of a piece */
+    s.car_piece = NULL, s.car = car_race_menu_car(0), s.photo_ticks = 4, s.shot = "/tmp/f.ppm", s.from_node = 200, s.stage_photo = 1;
+    CHECK(car_race_command(&s, env, &c, why, sizeof why));   /* the original's photo of the A/B: no piece, the node all the same */
+    CHECK(arg_pair(&c, "--drive", "CY1") && has_env(&c, "TNFS_START_NODE=200") && !has_env_key(&c, "TNFS_DRIVE_STAGE"));
     car_race_command_free(&c);
 }
 
@@ -1009,6 +1015,20 @@ static void test_drive_pieces_job(void)
     CHECK(job.ok && !temps_left());
     m.car_id = "loop";   /* one id cannot be two pieces of one player folder */
     CHECK(!car_race_start_pieces(&job, game, "/cd", &m, NULL, why, sizeof why) && strstr(why, "id") != NULL);
+
+    t.photo = 1, t.from_node = 300;   /* the A/B's photos of a whole track: the track's own installed first, one frame at the node, a picture in the job */
+    setenv("FAKE_MODE", "shot", 1);
+    int serial = job.photo_serial;
+    CHECK(car_race_start_pieces(&job, game, "/cd", &t, NULL, why, sizeof why));
+    run_job(&job);
+    CHECK(job.ok && job.photo != NULL && job.photo_serial == serial + 1 && !temps_left());
+
+    DrivePieces o = { 0 };   /* and the stage it was cloned from: no piece at all, which only a photo may have */
+    o.track_stem = "TR1", o.car = car, o.photo = 1, o.from_node = 300;
+    serial = job.photo_serial;
+    CHECK(car_race_start_pieces(&job, game, "/cd", &o, NULL, why, sizeof why));
+    run_job(&job);
+    CHECK(job.ok && job.photo != NULL && job.photo_serial == serial + 1 && !temps_left());
     car_race_free(&job);
 }
 

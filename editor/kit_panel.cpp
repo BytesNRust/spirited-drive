@@ -300,6 +300,13 @@ void stretch_rows(App *a, const KitPlan &p)
         if (ImGui::Button("Take cut or repeat away")) app_kit_reshape_splice(a, 0);
         ui_probe("kit_road_unsplice");
     }
+    if (a->kit_info.looks_like[0] != '\0') {   // on a line of its own: the row above is as wide as a narrow panel
+        ImGui::BeginDisabled(car_race_busy(&a->race) != 0 || app_install_busy(a) != 0 || app_ab_busy(a) != 0);
+        if (ImGui::Button("A/B with the original")) app_track_ab_start(a);
+        ui_probe("kit_road_ab");
+        if (ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled)) ImGui::SetTooltip("The game's photo of this track and of the CD's at this node: Space flips between them.");
+        ImGui::EndDisabled();
+    }
     if (p.circuit != 0) ImGui::TextDisabled("A circuit's road cannot be cut or lengthened.");
     if (p.splices > 0) ImGui::Text("Built road  %d nodes (%d before cuts and repeats)", p.built_nodes, p.nodes);
     for (int f = 0; f < KIT_ROAD_TEXTURE; ++f) {

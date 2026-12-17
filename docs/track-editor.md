@@ -417,6 +417,11 @@ trial. **Stop**, or closing the game's window, ends it; the scratch folder goes 
 Headless: `--test-drive` does the same and waits (60 s at most) for the game's line on the piece, prints it, then stops the game. `--race-off` and
 `--race-scale` set the look, as for `--race-photo`; `--cd DIR` names the game's files.
 
+**A/B with the original** (the **Card** step of a **Whole track** cloned from the CD): the game's photo of your track at the picked node, then of the
+CD stage or circuit it was cloned from at the same node, with the Drive window's time of day; one window flips between them (**Space**). Both are taken
+from the bumper with the same car and without the HUD, so an untouched clone gives two identical pictures. Headless: the steps `ui-click:kit_road_ab,ab`,
+then `print-ab` and `print-ab-diff` (how many pixels differ).
+
 ## Live view: the track in the game while you edit it
 
 The **Live view** tab beside the top view (a track project) shows the game's picture of the open track. **Start** builds the track, installs it in a scratch player folder and runs the game with no window of its own; the picture follows the selected point. The picture has the time of day chosen in the Track light window (day until that window has been opened). A change to the road shows as you make it (at most every 50 ms while you drag); the light is made again when you let go, or after 0.3 s without a change, and "light updating" says it is still the old one. **Stop**, closing the tab from the Window menu or opening another project ends the game and removes the scratch folder. If the game ends by itself the tab says why, with the last lines it wrote, and offers **Restart**. No file is written while it runs. It needs the game's files, as Test drive does.
