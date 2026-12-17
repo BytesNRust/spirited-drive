@@ -310,6 +310,7 @@ typedef struct {
     int zip_compare;             /* the table being made is for Changes' Compare: kept below, no window and no zip */
     ProvenanceRow *compare;      /* the last Compare's files that are the author's or changed against the CD (their path points into compare_paths) */
     char (*compare_paths)[PROVENANCE_PATH];
+    char (*compare_cd)[PROVENANCE_PATH];   /* the CD's files the last Compare found unchanged, compare_unchanged of them (the Files panel) */
     size_t compare_count;
     int compare_unchanged;       /* the CD's files as they are: only counted */
     int compare_have;            /* a Compare has run on the open project */

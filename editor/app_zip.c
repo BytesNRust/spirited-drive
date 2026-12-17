@@ -196,7 +196,8 @@ void app_compare_clear(App *a)
 {
     free(a->compare);
     free(a->compare_paths);
-    a->compare = NULL, a->compare_paths = NULL;
+    free(a->compare_cd);
+    a->compare = NULL, a->compare_paths = NULL, a->compare_cd = NULL;
     a->compare_count = 0, a->compare_unchanged = 0, a->compare_have = 0;
 }
 
@@ -207,7 +208,8 @@ static int keep_compare(App *a)
     app_compare_clear(a);
     a->compare = (ProvenanceRow *)calloc(n > 0 ? n : 1, sizeof *a->compare);
     a->compare_paths = (char (*)[PROVENANCE_PATH])calloc(n > 0 ? n : 1, sizeof *a->compare_paths);
-    if (a->compare == NULL || a->compare_paths == NULL) {
+    a->compare_cd = (char (*)[PROVENANCE_PATH])calloc(n > 0 ? n : 1, sizeof *a->compare_cd);
+    if (a->compare == NULL || a->compare_paths == NULL || a->compare_cd == NULL) {
         app_compare_clear(a);
         app_zip_close(a);
         return snprintf(a->status, sizeof a->status, "compare: out of memory"), 0;
@@ -215,7 +217,7 @@ static int keep_compare(App *a)
     for (size_t i = 0; i < n; ++i) {
         const ProvenanceRow *r = &a->zip_table.row[i];
         if (r->kind == PROVENANCE_CD) {
-            a->compare_unchanged++;
+            snprintf(a->compare_cd[a->compare_unchanged++], sizeof a->compare_cd[0], "%s", r->path);
             continue;
         }
         const size_t at = a->compare_count++;
