@@ -75,6 +75,12 @@ void setup_copy_usage(SetupCopy *c, int yes, void (*answered)(int yes), int seco
     c->state = SETUP_COPY_DONE;
 }
 
+void setup_copy_finish(SetupCopy *c, int seconds)
+{
+    (void)c;
+    (void)seconds;
+}
+
 void setup_copy_close(SetupCopy *c, int seconds)
 {
     drop_job(c);

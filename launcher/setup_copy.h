@@ -38,6 +38,8 @@ void setup_copy_use_anyway(SetupCopy *c);
 void setup_copy_cancel(SetupCopy *c);
 /* The usage data question's answer, from SETUP_COPY_ASK_USAGE. */
 void setup_copy_usage(SetupCopy *c, int yes, void (*answered)(int yes), int seconds);
+/* From SETUP_COPY_ASK_USAGE on an install that is not asked (it has settings already): done. */
+void setup_copy_finish(SetupCopy *c, int seconds);
 /* The Manager closes: the first start ends however far it got, and what runs is stopped. */
 void setup_copy_close(SetupCopy *c, int seconds);
 
