@@ -13,6 +13,7 @@ enum {
     WIDTH_21_9 = 1120,
     MIRROR_TOP = 38,            /* the mirror against the right edge, as the original's runs off it */
     MAP_MARGIN = 6,
+    CLEAR_MAP_Y = 0x130,   /* 004737d0's copy of the map, what 4:3 shows */
     /* 640 positions of the pieces that do not move with the car */
     MIDDLE_X_640 = 262,         /* the speed's first digit (hud.c TOP_ROW_HIGH), where the middle group begins */
     END_X_640 = 405,
@@ -173,6 +174,8 @@ HudAnchors screen_hud_anchors(int width, const ScreenPoint sizes[7], ScreenPoint
         { GAUGE_X, GAUGE_Y }
     };
 }
+
+ScreenPoint screen_clear_map_at(ScreenPoint anchor) { return (ScreenPoint){ anchor.x, CLEAR_MAP_Y }; }
 
 ScreenFormat screen_format_nearest(int desktop_w, int desktop_h)
 {

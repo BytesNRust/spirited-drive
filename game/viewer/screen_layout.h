@@ -79,6 +79,10 @@ typedef struct {
  * anchor is the piece's original position. */
 HudAnchors screen_hud_anchors(int width, const ScreenPoint sizes[7], ScreenPoint mirror_640);
 
+/* port (#417): where a wide screen draws the clear map, from the map's anchor: at the right as anchored, at the height 4:3 draws it (00422598's 304),
+ * beside the rev counter, which every format has at one height. The opaque map keeps its anchor. */
+ScreenPoint screen_clear_map_at(ScreenPoint anchor);
+
 /* The start lights (640: five 120 wide at a 130 step, the strip's whole width): each keeps its width and the five
  * spread over the whole of a wider screen, the first at its left edge and the last at its right. The column of
  * light `i` (0..LIGHT_COUNT - 1); 130 * i at 640. */
