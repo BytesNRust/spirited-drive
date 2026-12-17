@@ -186,6 +186,11 @@ if [ -f "$iss" ]; then   # the installer commit's files (pure text): the folder 
     grep -q '^Name: "{autoprograms}\\Spirited Drive Manager"; Filename: "{app}\\Spirited Drive Manager.exe"' "$iss" || bad "the installer makes no Start menu entry for the Manager"
     grep -q 'function IsUpdate' "$iss" && grep -q 'PrevAppDir' "$iss" || bad "the installer does not tell an update (an earlier install with its program) from a fresh install"
     grep -q 'DirBrowseButton.Visible := False' "$iss" || bad "the update page still lets the player browse for another folder"
+    # [Run], the Finish page's box: the Manager when the folder has it, the game when not; never in a silent install
+    run=$(sed -n '/^\[Run\]/,/^\[Code\]/p' "$iss" | tr -d '\r')
+    printf '%s\n' "$run" | grep -A1 '^#ifexist .*Spirited Drive Manager\.exe' | grep -q '^Filename: "{app}\\Spirited Drive Manager\.exe";.*postinstall skipifsilent' || bad "finishing the installer does not open the Manager"
+    printf '%s\n' "$run" | grep -A1 '^#else' | grep -q '^Filename: "{app}\\Spirited Drive\.exe";.*postinstall skipifsilent' || bad "without the Manager, finishing the installer does not start the game"
+    grep -q 'location\.cfg' "$iss" || bad "the uninstaller does not read where the player moved the data folder (location.cfg)"
     grep -q 'function CollapsedDir' "$iss" || bad "the installer does not collapse a doubled Spirited Drive folder (Browse appends the name)"
     grep -qi 'APPDATA\|userappdata' "$iss" && grep -v '^ *[;{]' "$iss" | grep -i 'Type: .*\(userappdata\|appdata\)' | grep -q . && bad "the installer deletes something in the player's folder"
 fi
