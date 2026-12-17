@@ -23,7 +23,7 @@ gone="$work/drive/Spirited Drive/"
 printf '%s\n' "$gone" > "$base/location.cfg"
 
 "$manager" --game "$work/no-game" --frames 3 --click "drop:$work/cd" > "$work/out" 2>&1 || fail "the Manager did not run"
-grep -qxF "page: setup" "$work/out" || fail "not on SETUP"
+grep -qxF "page: Setup" "$work/out" || fail "not on SETUP"
 grep -qxF "data missing: $gone" "$work/out" || fail "no word that the data folder is not found"
 ! grep -q '^assistant: ' "$work/out" || fail "the first start's steps are offered"
 [ ! -e "$work/drive" ] || fail "something was made where the data folder was"
