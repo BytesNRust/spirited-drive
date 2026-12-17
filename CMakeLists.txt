@@ -2633,7 +2633,7 @@ foreach(name added_gallery_tints input_stand_in_start cd_args net_udp_log log_pa
     target_include_directories(test_manager_start PRIVATE . tests)
     target_compile_options(test_manager_start PRIVATE ${TNFS_WARNINGS})
     add_test(NAME manager_start COMMAND test_manager_start)
-    add_test(NAME manager_start_game COMMAND sh ${CMAKE_SOURCE_DIR}/tests/manager_start.sh $<TARGET_FILE:tnfs>)
+    add_test(NAME manager_start_game COMMAND sh ${CMAKE_SOURCE_DIR}/tests/manager_start.sh $<TARGET_FILE:tnfs> $<TARGET_FILE:test_data_folder>)
     set_tests_properties(manager_start_game PROPERTIES TIMEOUT 60 SKIP_RETURN_CODE 77)
     add_executable(test_setup_copy tests/test_setup_copy.c launcher/setup_copy.c game/sys/first_run_flow.c)   # a first start through the Manager, the same way
     target_include_directories(test_setup_copy PRIVATE game . core)

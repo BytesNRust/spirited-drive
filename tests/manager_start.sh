@@ -1,9 +1,9 @@
 #!/bin/sh
 # The game opens Spirited Drive Manager when a player's start cannot run (no CD data, an NFS_WIN.EXE it cannot use) or with --manager, and only then. A copy of
 # the game beside a stand-in Manager, run from a folder with no original/.
-# usage: tests/manager_start.sh <tnfs>
+# usage: tests/manager_start.sh <tnfs> <test_data_folder, which tells whether the data folder can be taken alone>
 set -u
-tnfs=$1
+tnfs=$1 probe=$2
 case "$tnfs" in *.exe) echo "manager_start: skipped, the stand-in is a shell script"; exit 77 ;; esac
 work=$(mktemp -d)
 trap 'rm -rf "${work:?}"' EXIT
@@ -11,7 +11,7 @@ fails=0
 fail() { echo "FAIL: $*" >&2; fails=$((fails + 1)); }
 cp "$tnfs" "$work/tnfs"
 # `slow`: the Manager is open for longer than the game waits to see it fail, then writes `closed`
-printf '#!/bin/sh\nw="%s"\necho "$@" >> "$w/opened"\n[ ! -f "$w/slow" ] || { sleep 4; : > "$w/closed"; }\n[ ! -f "$w/broken" ]\n' "$work" > "$work/tnfs-launcher"
+printf '#!/bin/sh\nw="%s"\necho "$@" >> "$w/opened"\n[ ! -f "$w/slow" ] || { sleep 4; "%s" alone "$w/u" && : > "$w/free"; : > "$w/closed"; }\n[ ! -f "$w/broken" ]\n' "$work" "$probe" > "$work/tnfs-launcher"
 chmod +x "$work/tnfs-launcher"
 # a video driver that does not exist: nothing can show here, and a start that goes on past the Manager ends by itself instead of waiting for someone
 unset APPIMAGE
@@ -49,9 +49,10 @@ run --user "$work/u" --data "$work/nothing" --manager
 
 # RecompLauncher counts play time, sends crash reports and syncs saves by the program it started: under --managed-updates that program stays while the Manager is open
 : > "$work/slow"
-rm -f "$work/closed"
+rm -f "$work/closed" "$work/free"
 run --user "$work/u" --data "$work/nothing" --manager --managed-updates
 [ "$rc" = 0 ] && [ -f "$work/closed" ] || fail "--managed-updates: the game ended (exit $rc) with the Manager still open"
+[ -f "$work/free" ] || fail "--managed-updates: the waiting game still holds the data folder: a move from that Manager would be refused"
 rm -f "$work/closed"
 run --user "$work/u" --data "$work/nothing" --manager
 [ "$rc" = 0 ] && [ ! -f "$work/closed" ] || fail "without --managed-updates the game waited for the Manager (exit $rc)"

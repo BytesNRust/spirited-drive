@@ -3,6 +3,7 @@
 #include "manager_open.h"
 
 #include "game/sys/manager_start.h"
+#include "platform/platform.h"
 
 #include <SDL3/SDL.h>
 
@@ -37,7 +38,10 @@ int manager_open(const char *user, int managed_updates)
         ended = SDL_WaitProcess(process, false, &code);
     /* port: RecompLauncher (--managed-updates) takes the run for over when the program it started ends, and an AppImage (APPIMAGE) is unmounted then,
      * from under the Manager: in both the game stays as long as the Manager does */
-    if (!ended && (managed_updates || SDL_getenv("APPIMAGE") != NULL)) SDL_WaitProcess(process, true, &code), code = 0;
+    if (!ended && (managed_updates || SDL_getenv("APPIMAGE") != NULL)) {
+        platform_data_folder_release();   /* port: the game only waits from here, and the Manager's move takes the data folder alone */
+        SDL_WaitProcess(process, true, &code), code = 0;
+    }
     SDL_DestroyProcess(process);   /* lets go of the handle only: a Manager not waited for goes on */
     return !ended || code == 0;
 }

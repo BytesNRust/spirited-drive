@@ -175,6 +175,11 @@ static void locks(const char *self)
 
 int main(int argc, char **argv)
 {
+    if (argc == 3 && strcmp(argv[1], "alone") == 0) {   /* for tests/manager_start.sh: 0 when no program holds the folder */
+        DataFolderLock *const alone = data_folder_lock_alone(argv[2]);
+        data_folder_unlock(alone);
+        return alone == NULL;
+    }
     if (argc == 4 && strcmp(argv[1], "hold") == 0) {
         DataFolderLock *lock = data_folder_lock(argv[2]);
         if (lock == NULL || !SDL_SaveFile(argv[3], "held", 4)) return 1;

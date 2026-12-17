@@ -225,6 +225,41 @@ static void killed_and_full(const char *self)
     CHECK(all_there(target));
 }
 
+/* A move cut short, then made again over what it left (written here as a kill leaves it: the mark, what had been copied). Meanwhile the player deleted a
+ * replay and put a real folder, with its files, where a link to a work folder was */
+static void made_again(void)
+{
+    char base[1000], dest[1000], work[1000], path[1100], target[DATA_FOLDER_PATH], why[DATA_FOLDER_WHY];
+    make("r-base", base, sizeof base);
+    fill(base);
+    SDL_snprintf(path, sizeof path, "%s/mods/x", base);
+    CHECK(SDL_CreateDirectory(path));
+    put(path, "car.ini", 20, 5);
+    make("r-work", work, sizeof work);
+    put(work, "car.ini", 20, 5);
+    make("r-dest", dest, sizeof dest);
+    CHECK(data_folder_check(base, dest, NULL, target, sizeof target, why, sizeof why) == DATA_DEST_EMPTY);
+    put(dest, ".spirited-drive-moving", 0, 0);
+    SDL_snprintf(path, sizeof path, "%s/mods", dest);
+    CHECK(SDL_CreateDirectory(path));
+    SDL_snprintf(path, sizeof path, "%s/mods/x", dest);
+    CHECK(symlink(work, path) == 0);
+    SDL_snprintf(path, sizeof path, "%s/replays/gone", dest);
+    CHECK(SDL_CreateDirectory(path));
+    put(path, "old.rpl", 30, 9);
+    DataMove *const move = data_folder_move_start(base, base, target, why, sizeof why);
+    CHECK(move != NULL);
+    if (move == NULL) return;
+    CHECK(has(work, "car.ini", 20, 5));   /* the link in the half copy is removed, never followed */
+    DataMoveProgress p;
+    CHECK(run_move(move, &p, base, NULL) == DATA_MOVE_DONE);
+    data_folder_move_free(move);
+    CHECK(has(work, "car.ini", 20, 5));
+    CHECK(!there(target, "replays/gone"));   /* deleted since: it does not come back */
+    SDL_snprintf(path, sizeof path, "%smods/x", target);
+    CHECK(has(path, "car.ini", 20, 5));
+}
+
 static void links(void)
 {
     char base[1000], dest[1000], work[1000], link[1100], target[DATA_FOLDER_PATH], why[DATA_FOLDER_WHY];
@@ -289,6 +324,7 @@ int main(int argc, char **argv)
 #ifndef _WIN32
     killed_and_full(argv[0]);
     links();
+    made_again();
 #endif
     test_rmtree(root);
     return TEST_REPORT();

@@ -435,6 +435,23 @@ static void fail(DataMove *m, const char *what, const char *name)
     end(m, DATA_MOVE_FAILED);
 }
 
+/* What a move that was cut short left in `to` goes: listed from `to` itself (the source may have changed since), a link as a link and never entered, so
+ * nothing outside `to` is reached. 0 when something stays. */
+static int clear_half_copy(const char *to)
+{
+    List left;
+    memset(&left, 0, sizeof left);
+    list_folder(&left, to, "");
+    int gone = !left.failed;
+    char path[PATH_CAP];
+    for (int i = left.count - 1; gone && i >= 0; --i) {
+        under(path, to, left.entry[i].name);
+        gone = SDL_RemovePath(path);
+    }
+    list_free(&left);
+    return gone;
+}
+
 DataMove *data_folder_move_start(const char *base, const char *from, const char *target, char *why, size_t why_cap)
 {
     if (why_cap > 0) why[0] = '\0';
@@ -450,11 +467,13 @@ DataMove *data_folder_move_start(const char *base, const char *from, const char 
         const int exists = SDL_GetPathInfo(m->to, &info);
         if (inside(m->to, m->from)) wrong = "That is inside the data folder.";
         else if (exists && (info.type != SDL_PATHTYPE_DIRECTORY || holds(m->to) == HOLDS_DATA || holds(m->to) == HOLDS_OTHER)) wrong = "That folder holds other files.";
+        else if (inside(m->from, m->to) && holds(m->to) == HOLDS_HALF_COPY) wrong = "That folder holds the data folder.";
         else {
             list_folder(&m->list, m->from, "");
             char mark[PATH_CAP];
             under(mark, m->to, HALF_MARK);
             if (m->list.failed) wrong = "Cannot read the whole data folder.";
+            else if (exists && holds(m->to) == HOLDS_HALF_COPY && !clear_half_copy(m->to)) wrong = "Cannot clear what an earlier move left there.";
             else if (!exists && !SDL_CreateDirectory(m->to)) wrong = "Cannot make the folder.";
             else {
                 m->made_target = !exists;
@@ -466,12 +485,6 @@ DataMove *data_folder_move_start(const char *base, const char *from, const char 
         if (why_cap > 0) SDL_strlcpy(why, wrong, why_cap);
         data_folder_move_free(m != NULL ? (m->state = DATA_MOVE_FAILED, m) : NULL);
         return NULL;
-    }
-    /* what a move that was cut short left there is made again */
-    char path[PATH_CAP];
-    for (int i = m->list.count - 1; i >= 0; --i) {
-        under(path, m->to, m->list.entry[i].name);
-        if (kind_of(path) != KIND_NONE) (void)SDL_RemovePath(path);
     }
     m->progress.bytes_total = m->list.bytes;
     m->progress.files_total = m->list.files;
