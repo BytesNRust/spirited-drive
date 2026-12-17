@@ -687,6 +687,7 @@ int app_light_copy(App *a, int kind, int index, unsigned times, int mode);
 int app_light_copy_answer(App *a, int answer);
 /* takes back the last brush stroke on the light band; 1 when there was one */
 int app_light_undo(App *a);
+int app_light_redo(App *a);
 /* Revert and Save of the file (light_session.h); Save says why it refused in light.error and the status. */
 void app_light_revert(App *a);
 int app_light_save(App *a);

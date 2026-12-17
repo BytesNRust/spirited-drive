@@ -142,19 +142,16 @@ void project_bar_draw(App *a)
             project_label(a, rest);
             const float rest_from = ImGui::GetCursorPosX();
             ImGui::TextDisabled("|");
-            const bool light = a->kind == APP_KIND_LIGHT;   // the Track light window takes back brush strokes only, and has no redo
-            const char *undo_why = light ? "Nothing to undo: only the strokes of the brush on the light band are undone" : "Nothing to undo";
-            const char *redo_why = light ? "The brush has no redo" : "Nothing to redo";
             ImGui::BeginDisabled(!app_can_undo(a));
             if (ImGui::SmallButton("Undo")) app_undo(a);
             ui_probe("undo");
             ImGui::EndDisabled();
-            why_disabled(app_can_undo(a) ? nullptr : undo_why);
+            why_disabled(app_can_undo(a) ? nullptr : "Nothing to undo");
             ImGui::BeginDisabled(!app_can_redo(a));
             if (ImGui::SmallButton("Redo")) app_redo(a);
             ui_probe("redo");
             ImGui::EndDisabled();
-            why_disabled(app_can_redo(a) ? nullptr : redo_why);
+            why_disabled(app_can_redo(a) ? nullptr : "Nothing to redo");
             ImGui::TextDisabled("|");
 
             const bool modified = app_modified(a) != 0;

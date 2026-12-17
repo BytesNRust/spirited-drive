@@ -51,6 +51,7 @@ typedef struct {
 typedef struct {
     LightUndoStroke stroke[LIGHT_UNDO_MAX];
     int count;
+    int redo;                 /* the entries undone, kept after the `count` done ones until the next change */
 } LightUndo;
 
 /* Keeps the stroke `s` over `time`, whose lines are already in `file`; `before` is the file as light_track_format gave it when the stroke began, and is the history's from here (freed when the stroke
@@ -63,6 +64,8 @@ void light_undo_seal(LightUndo *u);
 /* Takes the newest entry out of `file`: the text it had before the stroke, byte for byte, when nothing else changed since, else the stroke's nodes back to their offsets. 1, or 0 with `why`
  * (nothing to undo). */
 int light_undo_pop(LightUndo *u, LightTrack *file, char *why, size_t cap);
+/* Makes the entry last taken out again: the text the file had with it, byte for byte. 1, or 0 with `why` (nothing to redo). A new change drops what was undone. */
+int light_undo_redo(LightUndo *u, LightTrack *file, char *why, size_t cap);
 void light_undo_clear(LightUndo *u);
 
 #endif

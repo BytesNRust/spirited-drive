@@ -136,14 +136,22 @@ static void undo_free(LightUndoStroke *k)
     memset(k, 0, sizeof *k);
 }
 
+static void drop_redo(LightUndo *u)
+{
+    for (int i = 0; i < u->redo; i++) undo_free(&u->stroke[u->count + i]);
+    u->redo = 0;
+}
+
 void light_undo_clear(LightUndo *u)
 {
+    drop_redo(u);
     for (int i = 0; i < u->count; i++) undo_free(&u->stroke[i]);
     u->count = 0;
 }
 
 static void keep_entry(LightUndo *u, LightUndoStroke k)
 {
+    drop_redo(u);
     if (u->count == LIGHT_UNDO_MAX) {
         undo_free(&u->stroke[0]);
         memmove(u->stroke, u->stroke + 1, (LIGHT_UNDO_MAX - 1) * sizeof u->stroke[0]);
@@ -179,6 +187,7 @@ void light_undo_keep(LightUndo *u, char *before, size_t before_size, const Light
     LightUndoStroke *const top = u->count > 0 ? &u->stroke[u->count - 1] : NULL;
     size_t size = 0;
     if (top != NULL && (gesture == LIGHT_UNDO_JOIN || (gesture != 0 && top->was == NULL && top->gesture == gesture))) {
+        drop_redo(u);
         free(before);
         free(top->after);
         top->after = light_track_format(file, &size);
@@ -193,6 +202,17 @@ void light_undo_seal(LightUndo *u)
     if (u->count > 0) u->stroke[u->count - 1].gesture = 0;
 }
 
+/* the file from a kept text, or 0 when it does not parse */
+static int file_from(LightTrack *file, const char *text, size_t size)
+{
+    LightTrack made;
+    char reason[LT_WHY];
+    if (text == NULL || !light_track_parse(text, size, file->nodes, &made, reason, sizeof reason)) return 0;
+    light_track_free(file);
+    *file = made;
+    return 1;
+}
+
 int light_undo_pop(LightUndo *u, LightTrack *file, char *why, size_t cap)
 {
     if (u->count == 0) {
@@ -203,19 +223,32 @@ int light_undo_pop(LightUndo *u, LightTrack *file, char *why, size_t cap)
     size_t size = 0;
     char *now = light_track_format(file, &size);
     int done = 0;
-    if (k->was == NULL || (now != NULL && k->after != NULL && strcmp(now, k->after) == 0)) {   /* nothing changed since: the text as it was, its comments and the order of its lines too */
-        LightTrack old;
-        char reason[LT_WHY];
-        if (light_track_parse(k->before, k->before_size, file->nodes, &old, reason, sizeof reason)) {
-            light_track_free(file);
-            *file = old;
-            done = 1;
-        }
-    }
+    if (k->was == NULL || (now != NULL && k->after != NULL && strcmp(now, k->after) == 0))   /* nothing changed since: the text as it was, its comments and the order of its lines too */
+        done = file_from(file, k->before, k->before_size);
     free(now);
     if (!done && k->was == NULL) return 0;
-    if (!done && !light_track_set_paint(file, k->time, k->was, k->n, why, cap)) return 0;
-    undo_free(k);
-    u->count--;
+    if (!done) {   /* only the stroke's nodes go back, so there is no text to make again */
+        if (!light_track_set_paint(file, k->time, k->was, k->n, why, cap)) return 0;
+        drop_redo(u);
+        undo_free(k);
+        u->count--;
+    } else {
+        u->count--;
+        u->redo++;
+    }
+    light_undo_seal(u);
+    return 1;
+}
+
+int light_undo_redo(LightUndo *u, LightTrack *file, char *why, size_t cap)
+{
+    const LightUndoStroke *const k = u->redo > 0 ? &u->stroke[u->count] : NULL;
+    if (k == NULL || k->after == NULL || !file_from(file, k->after, strlen(k->after))) {
+        if (why != NULL && cap > 0) snprintf(why, cap, "nothing to redo");
+        return 0;
+    }
+    u->count++;
+    u->redo--;
+    light_undo_seal(u);
     return 1;
 }

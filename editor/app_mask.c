@@ -216,7 +216,7 @@ int app_can_redo(const App *a)
 {
     if (a->kind == APP_KIND_KIT) return a->kit_road != NULL && kit_road_can(a->kit_road, 1);
     if (a->kind == APP_KIND_TRACK) return track_undo_can_redo(&a->track_undo);
-    if (a->kind == APP_KIND_LIGHT) return 0;   /* the brush has no redo */
+    if (a->kind == APP_KIND_LIGHT) return a->light.open && a->light.session.undo.redo > 0;
     return card_redo(a) != 0 || handling_redo(a) != 0;
 }
 
@@ -235,6 +235,7 @@ int app_redo(App *a)
 {
     if (a->kind == APP_KIND_KIT) return app_kit_road_step(a, 1);
     if (a->kind == APP_KIND_TRACK) return app_track_undo(a, 1);
+    if (a->kind == APP_KIND_LIGHT) return app_light_redo(a);
     const unsigned long card = card_redo(a), handling = handling_redo(a);
     if (handling != 0 && (card == 0 || handling < card)) return car_handling_redo(a->handling);
     return card != 0 && car_edit_redo(&a->edit);

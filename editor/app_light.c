@@ -693,6 +693,15 @@ int app_light_undo(App *a)
     return 1;
 }
 
+int app_light_redo(App *a)
+{
+    LightUi *ui = &a->light;
+    char why[LT_WHY];
+    if (!ui->open || !ui->session.has_file || !light_undo_redo(&ui->session.undo, &ui->session.file, why, sizeof why)) return 0;
+    app_light_touch_kept(a);
+    return 1;
+}
+
 int app_light_copy(App *a, int kind, int index, unsigned times, int mode)
 {
     LightUi *ui = &a->light;
