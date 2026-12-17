@@ -47,6 +47,22 @@ static void test_choice(void)
     CHECK(strcmp(read.edition, "") == 0);
 }
 
+/* no player folder (the data folder was not found): nothing is read or written, not even at the root, where "" + "/manager.ini" would be */
+static void test_no_player_folder(void)
+{
+    PlayChoice c = { 0 };
+    PlayEdition list[4];
+    SDL_ClearError();
+    play_choice_load("", &c);
+    CHECK_EQ_INT(c.mode, PLAY_RESTOMOD);
+    CHECK(c.game[0] == '\0' && c.edition[0] == '\0');
+    CHECK(SDL_GetError()[0] == '\0');   /* no file was tried */
+    CHECK(!play_choice_save("", &c));
+    CHECK(SDL_GetError()[0] == '\0');
+    CHECK_EQ_INT(play_editions("", list, 4), 0);
+    CHECK(SDL_GetError()[0] == '\0');
+}
+
 static void test_editions(void)
 {
     static PlayEdition list[4];
@@ -157,6 +173,7 @@ int main(int argc, char **argv)
     snprintf(base, sizeof base, "%s/tnfs_manager_play_%llu", tmp, (unsigned long long)SDL_GetTicksNS() ^ (unsigned long long)SDL_GetPerformanceCounter());
     CHECK(SDL_CreateDirectory(base));
     test_choice();
+    test_no_player_folder();
     test_editions();
     test_args();
     test_run(argv[0]);
