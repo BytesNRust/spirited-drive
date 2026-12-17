@@ -68,7 +68,7 @@ at report_link key:Down
 at play key:Down key:Up
 # the middle one: the profiles and, in Restomod, the edition; then back
 at edition key:Left
-at mode_stock key:Left key:Up key:Up key:Up key:Up
+at mode_stock key:Left key:Up key:Up key:Up
 at play key:Left key:Right
 # the menu, and Setup from it
 at page_play key:Left key:Left key:Left
