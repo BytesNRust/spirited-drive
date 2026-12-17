@@ -1,6 +1,7 @@
 /* The Handling editor's model (editor/car_handling.c): the settings read and written in their own units, with every other row and byte kept, the gear count, the slots that are
  * never written, the clamps, undo, the group reset and the CD cars' range over made-up PBS files (no game data). */
 #include "car_handling.h"
+#include "car_physics_from.h"
 
 #include "formats/car_piece.h"
 #include "formats/pbs.h"
@@ -237,6 +238,40 @@ static void changed_outside(void)
     car_handling_free(h);
 }
 
+/* The car the clone was made from: its values in this car's own units (percents against the file as opened), one value or the curve put back with its exact cells, one step each */
+static void base_car(void)
+{
+    static const char BASE[] = "0x03c\tpower\ti32\t50000\n0x0b0\tidle_rpm\ti32\t950\n0x058\tgear_limit\ti32\t6\n0x288\tshift_rpm\ti32\t0\t0\t0\t6100\t6200\t6300\t6400\t6500\n"
+                               "0x374\tgrip_front\tbytes\t32648000\n0x088\ttorque_points\ti32\t2\n0x0b8\ttorque_curve\ti32\t200\t1200\t220\t1400\n";
+    char why[300];
+    int t[CAR_HANDLING_CURVE];
+    double v = 0;
+    put(SPECS);
+    CarHandling *h = car_handling_open(kit, why, sizeof why);
+    CHECK(h != NULL);
+    if (h == NULL) return;
+    CHECK(car_handling_base(h) == NULL && !car_handling_base_get(h, CH_IDLE_RPM, &v) && car_handling_base_curve(h, t, CAR_HANDLING_CURVE) == 0);
+    CHECK(!car_handling_to_base(h, CH_IDLE_RPM, why, sizeof why) && !car_handling_curve_to_base(h, why, sizeof why) && file_is(SPECS));
+    CHECK(car_handling_set_base(h, "zr1", BASE, strlen(BASE)));
+    CHECK(car_handling_base(h) != NULL && strcmp(car_handling_base(h), "zr1") == 0);
+    CHECK(car_handling_base_get(h, CH_IDLE_RPM, &v) && near(v, 950));
+    CHECK(car_handling_base_get(h, CH_POWER, &v) && near(v, 125));      /* 50000 against the 40000 it was opened with */
+    CHECK(!car_handling_base_get(h, CH_MASS, &v));                      /* a row the base file has not got */
+    CHECK(car_handling_base_curve(h, t, CAR_HANDLING_CURVE) == 2 && t[0] == 200 && t[1] == 220);
+
+    CHECK(car_handling_to_base(h, CH_IDLE_RPM, why, sizeof why) && has("\tidle_rpm\ti32\t950\r\n") && near(val(h, CH_IDLE_RPM), 950));
+    CHECK(!car_handling_to_base(h, CH_IDLE_RPM, why, sizeof why) && why[0] == '\0');   /* already there: no step */
+    CHECK(car_handling_undo(h) && file_is(SPECS) && !car_handling_undo(h));
+    CHECK(car_handling_to_base(h, CH_POWER, why, sizeof why) && has("\tpower\ti32\t50000\r\n"));
+    CHECK(car_handling_to_base(h, CH_GRIP_FRONT, why, sizeof why) && has("\tgrip_front\tbytes\t32648000\r\n"));
+    CHECK(car_handling_to_base(h, CH_GEARS, why, sizeof why) && near(val(h, CH_GEARS), 4));
+    CHECK(car_handling_to_base(h, CH_SHIFT_RPM, why, sizeof why) && near(val(h, CH_SHIFT_1), 6100) && near(val(h, CH_SHIFT_3), 6300));
+    CHECK(car_handling_curve_to_base(h, why, sizeof why));
+    CHECK(has("0x0b8\ttorque_curve\ti32\t200\t1200\t220\t1400\t220\t1600\t220\t1800\t7\t9\r\n"));
+    CHECK(car_handling_undo(h) && has("\t100\t1200\t120\t1400\t"));
+    car_handling_free(h);
+}
+
 /* a CD of the eight cars whose idle_rpm is 100 x (1 + its place) */
 static void range(void)
 {
@@ -260,6 +295,34 @@ static void range(void)
     CHECK(!car_handling_range(cd, CH_POWER, &lo, &hi));
 }
 
+/* the base is read from the kit's studio/origin.ini and the CD's files: the CD here is range()'s, idle_rpm 100 x (1 + place). None without a record, or for a base that is not a car of the CD */
+static void base_from_disc(void)
+{
+    char why[300], cd[600], path[900], text[64];
+    double v = 0;
+    ExchangeError err = { { 0 } };
+    snprintf(cd, sizeof cd, "%s/cd", root);
+    snprintf(path, sizeof path, "%s/studio/origin.ini", kit);
+    put(SPECS);
+    CarHandling *h = car_handling_open(kit, why, sizeof why);
+    CHECK(h != NULL);
+    if (h == NULL) return;
+    CHECK(!car_handling_load_base(h, kit, cd) && car_handling_base(h) == NULL);
+    char studio[900];
+    snprintf(studio, sizeof studio, "%s/studio", kit);
+    CHECK(mkdir(studio, 0755) == 0);
+    CHECK(fsio_write_file(path, (const uint8_t *)"origin=clone\nbase=my-own-car\n", 28, 1, &err));
+    CHECK(!car_handling_load_base(h, kit, cd) && car_handling_base(h) == NULL);
+    const int n = snprintf(text, sizeof text, "origin=clone\nbase=%s\n", slot_stems(SLOT_CAR)[2]);
+    CHECK(fsio_write_file(path, (const uint8_t *)text, (size_t)n, 1, &err));
+    CHECK(!car_handling_load_base(h, kit, "") && car_handling_base(h) == NULL);
+    const char *words[CAR_PHYSICS_WORDS];
+    CHECK(car_physics_words(words, CAR_PHYSICS_WORDS) > 2);
+    CHECK(car_handling_load_base(h, kit, cd) && car_handling_base(h) != NULL && strcmp(car_handling_base(h), words[2]) == 0);
+    CHECK(car_handling_base_get(h, CH_IDLE_RPM, &v) && near(v, 300));
+    car_handling_free(h);
+}
+
 int main(void)
 {
     char made[256];
@@ -274,5 +337,7 @@ int main(void)
     curve();
     long_curve();
     range();
+    base_car();
+    base_from_disc();
     return TEST_REPORT();
 }
