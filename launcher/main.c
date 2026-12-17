@@ -628,7 +628,8 @@ int main(int argc, char **argv)
 
     if (player[0] != '\0') platform_set_user_dir(player);
     char data_dir[DATA_FOLDER_PATH];
-    if (platform_data_folder_hold(data_dir, sizeof data_dir) == PLATFORM_DATA_BUSY) return platform_data_folder_says("Spirited Drive Manager", PLATFORM_DATA_BUSY, data_dir), 1;
+    const PlatformDataFolder held = platform_data_folder_hold(data_dir, sizeof data_dir);
+    if (held == PLATFORM_DATA_BUSY) return platform_data_folder_says("Spirited Drive Manager", PLATFORM_DATA_BUSY, data_dir), 1;
     port_old_files_migrate();   /* before a setting is read or anything is counted, as in the game */
     const int new_install = player[0] != '\0' && port_usage_new_install();   /* before anything writes a settings file */
     static EditionsModel model;
@@ -646,6 +647,7 @@ int main(int argc, char **argv)
     static DataFolder found;
     data_folder_find(o.user, &found);
     m.data_base = found.state == DATA_FOLDER_DEFAULT || found.state == DATA_FOLDER_MOVED ? found.base : "";
+    m.data_missing = held == PLATFORM_DATA_MISSING ? data_dir : "";
     m.game = game;
     m.model = &model;
     play_choice_load(player, &m.choice);
@@ -730,7 +732,8 @@ int main(int argc, char **argv)
             if (m.message[0] != '\0') printf("message: %s\n", m.message);
             if (m.page == PAGE_SETUP) printf("game program: %s\n", manager_game_state(&m));
             if (m.page == PAGE_SETUP) setup_print(&m);
-            if (m.page == PAGE_SETUP && !m.setup.installed && m.copy.state != SETUP_COPY_ASK_USAGE) {
+            if (m.page == PAGE_SETUP && m.data_missing[0] != '\0') printf("data missing: %s\n", m.data_missing);
+            if (m.page == PAGE_SETUP && !m.setup.installed && m.data_missing[0] == '\0' && m.copy.state != SETUP_COPY_ASK_USAGE) {
                 if (m.assist_step == 0) printf("assistant: 1 cd=%s\n", m.cd_source[0] != '\0' ? m.cd_source : "-");
                 else printf("assistant: 2 data=%s\nfree space: %s\n", m.player_folder, m.free_space);
             }

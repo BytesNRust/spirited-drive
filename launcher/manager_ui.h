@@ -26,6 +26,7 @@ enum { RELOCATE_NONE, RELOCATE_ASK_MOVE, RELOCATE_ASK_USE, RELOCATE_RUNNING };
 typedef struct {
     ManagerPage page;
     const char *player_folder;   /* the game's player folder, "" when the system has none */
+    const char *data_missing;    /* the data folder that is not there (a drive unplugged), "" otherwise: SETUP says so */
     const char *game;            /* the game's program, "" when none was found */
     PlayChoice choice;           /* what Play starts; the edition is "" or one of `editions` */
     PlayEdition editions[MANAGER_EDITIONS];
