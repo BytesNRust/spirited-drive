@@ -45,6 +45,13 @@ static void test_the_sound_is_slot_47(void)
     CHECK(!highlight_sound_pcm(f, 100, &pcm));
 }
 
+static int frame(const char *one, const char *two)
+{
+    if (one != NULL) highlight_sound_lit(one);
+    if (two != NULL) highlight_sound_lit(two);
+    return highlight_sound_frame();
+}
+
 static void test_only_a_move_sounds(const char *dir)
 {
     char path[512];
@@ -55,21 +62,28 @@ static void test_only_a_move_sounds(const char *dir)
     snprintf(path, sizeof path, "%s/SIMDATA/SOUNDBNK/FRONT_MW.BNK", dir);
     CHECK(SDL_SaveFile(path, f, SIZE));
     CHECK(highlight_sound_open(dir));
-    CHECK(!highlight_sound_at("play"));   /* what has the highlight when the window opens */
-    CHECK(!highlight_sound_at("play"));
-    CHECK(highlight_sound_at("setup"));
-    CHECK(!highlight_sound_at(NULL));     /* the pointer left everything */
-    CHECK(highlight_sound_at("setup"));   /* and came back */
-    CHECK(!highlight_sound_at(""));
+    CHECK(!frame("play", NULL));          /* what has the highlight when the window opens */
+    for (int i = 0; i < 5; i++) CHECK(!frame("play", NULL));
+    CHECK(!frame("edition", NULL));       /* lit for one frame only, on the way elsewhere: no sound of its own */
+    CHECK(!frame("setup", NULL));
+    CHECK(frame("setup", NULL));          /* it stayed: the move sounds, once */
+    CHECK(!frame("setup", NULL));
+    CHECK(!frame("setup", "play"));
+    CHECK(frame("setup", "play"));        /* the pointer on one, the focus on another: the new one sounds */
+    CHECK(!frame("setup", NULL));
+    CHECK(!frame(NULL, NULL));            /* the pointer left everything */
+    CHECK(!frame(NULL, NULL));
+    CHECK(!frame("setup", NULL));
+    CHECK(frame("setup", NULL));          /* and came back */
     highlight_sound_close();
-    CHECK(!highlight_sound_at("play"));
+    CHECK(!frame("play", NULL));
 }
 
 static void test_no_cd_is_silent(void)
 {
     CHECK(!highlight_sound_open("no-such-folder"));
-    CHECK(!highlight_sound_at("play"));
-    CHECK(!highlight_sound_at("setup"));
+    for (int i = 0; i < 6; i++) CHECK(!frame("play", NULL));
+    CHECK(!frame("setup", NULL));
     CHECK(!highlight_sound_open(""));
 }
 

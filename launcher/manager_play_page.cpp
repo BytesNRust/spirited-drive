@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
+#include "highlight_sound.h"
 #include "manager_play_page.h"
 
 #include "imgui.h"
@@ -30,6 +31,7 @@ void profile_radios(Manager *m, const Page &p)
         const bool on = m->choice.mode == i;
         bool lit = false;
         if (spot(PROFILE_PROBES[i], ImVec2(p.x(254), p.y(top - 4)), ImVec2(p.x(286) + width_of(p, NAMES[i], 24) + 8 * p.s, p.y(top + 30)), &lit)) m->choice.mode = i, m->mode_chosen = 1;
+        if (lit) highlight_sound_lit(PROFILE_PROBES[i]);
         if (i == PLAY_RESTOMOD && moved_from_here(ImGuiDir_Down)) focus_next("edition");
         if (lit) p.d->AddRectFilled(ImGui::GetItemRectMin(), ImGui::GetItemRectMax(), SHADE);
         const ImU32 colour = lit ? LIT : CREAM, radio = on ? YELLOW : colour;   // only the radio's button says which one is on
@@ -56,6 +58,7 @@ void edition_row(Manager *m, const Page &p, const char *id, const char *name)
     if (ImGui::Selectable("##row", on, 0, row)) SDL_strlcpy(m->choice.edition, id, sizeof m->choice.edition);
     ui_probe(probe);
     const bool lit = ImGui::IsItemHovered() || (ImGui::IsItemFocused() && ImGui::GetIO().NavVisible);
+    if (lit) highlight_sound_lit(id);
     ImDrawList *const d = ImGui::GetWindowDrawList();
     if (on || lit) d->AddRectFilled(at, ImVec2(at.x + row.x, at.y + row.y), on ? YELLOW : SHADE);
     d->AddText(p.font, 24 * p.s, ImVec2(at.x + 8 * p.s, at.y + 4 * p.s), on ? ON_YELLOW : lit ? LIT : CREAM, shown);
@@ -81,6 +84,7 @@ void edition_selector(Manager *m, const Page &p)
     if (moved_from_here(ImGuiDir_Up)) focus_next("mode_restomod");
     if (moved_from_here(ImGuiDir_Right)) focus_next("play");
     lit = lit && mods;
+    if (lit) highlight_sound_lit("edition");
     if (lit) p.d->AddRectFilled(ImGui::GetItemRectMin(), ImGui::GetItemRectMax(), SHADE);
     const ImU32 colour = lit ? LIT : mods ? CREAM : SHADED;
     put(p, p.x(258), p.y(366), shown, 24, colour);
@@ -112,6 +116,7 @@ void play_word(Manager *m, const Page &p)
     if (++settled == 1 && can_play) ImGui::SetKeyboardFocusHere(-1);
     if (can_play && ImGui::IsKeyPressed(ImGuiKey_GamepadStart, false) && !ImGui::IsPopupOpen(nullptr, ImGuiPopupFlags_AnyPopup)) m->play_asked = 1;
     lit = lit && can_play;
+    if (lit) highlight_sound_lit("play");
     halo(p, x, top, word, pt);
     p.d->AddText(p.font, pt * p.s, ImVec2(x + 6 * p.s, top + 6 * p.s), SHADOW, word);
     put(p, x, top, word, pt, lit ? LIT : can_play ? CREAM : SHADED);   // only the letters light
@@ -141,6 +146,7 @@ void link(const Page &p, const char *probe, const char *text, float base, int *a
     const float right = p.from_right(936), x = right - width_of(p, text, 18), top = base - ascent_of(p, 18);
     bool lit = false;
     if (spot(probe, ImVec2(x - 6 * p.s, base - 20 * p.s), ImVec2(right + 6 * p.s, base + 8 * p.s), &lit)) *asked = 1;
+    if (lit) highlight_sound_lit(probe);
     halo(p, x, top, text, 18);
     put(p, x, top, text, 18, lit ? LIT : CREAM);
 }
