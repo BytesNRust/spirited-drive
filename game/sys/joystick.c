@@ -1,6 +1,9 @@
 /* The joystick's buttons, axes and menu keys (joystick.h). */
 #include "game/sys/joystick.h"
 
+#include <stddef.h>
+#include <string.h>
+
 enum {
     SHIFT_MASK = 31,
     SLOT_X = 1, SLOT_Y = 2, SLOT_Z = 4, SLOT_R = 8,
@@ -50,6 +53,43 @@ int32_t joy_menu_key(int32_t button_key, int cancel)
     return cancel && button_key == KEY_BUTTON1 ? KEY_ESCAPE : button_key;
 }
 
+/* port (#549): the menus' inputs, a bit each, the two first those of the pad's buttons */
+enum { IN_BUTTON0 = 1, IN_BUTTON1 = 2, IN_UP = 4, IN_DOWN = 8, IN_LEFT = 16, IN_RIGHT = 32, INPUTS = 6 };
+enum { STUCK_MS = 5000, POLL_GAP_MS = 1000 };
+static const char *const INPUT_NAME[INPUTS] = { "button 1", "button 2", "up", "down", "left", "right" };
+
+static struct {
+    uint32_t (*ms)(void);
+    void (*report)(const char *input);
+    uint32_t since[INPUTS], polled, down, stuck;
+} watch;
+
+void joy_stuck_watch(uint32_t (*ms)(void), void (*report)(const char *input))
+{
+    memset(&watch, 0, sizeof watch);
+    watch.ms = ms, watch.report = report;
+}
+
+/* `down` without what has been held for STUCK_MS; a time with no menu polled (a race, a load) is not time held */
+static uint32_t unstuck(uint32_t down)
+{
+    if (watch.ms == NULL) return down;
+    const uint32_t now = watch.ms();
+    const uint32_t fresh = now - watch.polled > POLL_GAP_MS ? down : down & ~watch.down;
+    for (int k = 0; k < INPUTS; k++) {
+        const uint32_t bit = 1u << k;
+        if (fresh & bit) watch.since[k] = now;
+        else if ((down & ~watch.stuck & bit) && now - watch.since[k] >= STUCK_MS) {
+            watch.stuck |= bit;
+            if (watch.report != NULL) watch.report(INPUT_NAME[k]);
+        }
+    }
+    watch.stuck &= down;
+    watch.down = down;
+    watch.polled = now;
+    return down & ~watch.stuck;
+}
+
 int32_t joy_keys(JoyState *j, int32_t present, int32_t device, const JoyOps *ops)
 {
     if (present == 0 || joy_poll(j, device, ops) == 0) {
@@ -57,8 +97,12 @@ int32_t joy_keys(JoyState *j, int32_t present, int32_t device, const JoyOps *ops
         j->button_key = 0;
         return 0;
     }
-    j->button_key = (j->buttons & 1) != 0 ? KEY_BUTTON0 : (j->buttons & 2) != 0 ? KEY_BUTTON1 : 0;
     const int32_t x = j->axis[0], y = j->axis[1];
-    j->dir_key = y < j->y_low ? KEY_UP : y > j->y_high ? KEY_DOWN : x < j->x_low ? KEY_LEFT : x > j->x_high ? KEY_RIGHT : 0;
+    uint32_t down = j->buttons & (IN_BUTTON0 | IN_BUTTON1);
+    down |= (y < j->y_low ? IN_UP : 0) | (y > j->y_high ? IN_DOWN : 0) | (x < j->x_low ? IN_LEFT : 0) | (x > j->x_high ? IN_RIGHT : 0);
+    down = unstuck(down);
+    j->button_key = (down & IN_BUTTON0) != 0 ? KEY_BUTTON0 : (down & IN_BUTTON1) != 0 ? KEY_BUTTON1 : 0;
+    j->dir_key = (down & IN_UP) != 0 ? KEY_UP : (down & IN_DOWN) != 0 ? KEY_DOWN : (down & IN_LEFT) != 0 ? KEY_LEFT
+                 : (down & IN_RIGHT) != 0 ? KEY_RIGHT : 0;
     return j->button_key != 0 || j->dir_key != 0;
 }
