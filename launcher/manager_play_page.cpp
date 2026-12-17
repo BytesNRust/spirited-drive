@@ -2,7 +2,9 @@
 #include "highlight_sound.h"
 #include "manager_play_page.h"
 
+extern "C" {   // game header: C
 #include "game/sys/first_profile.h"
+}
 #include "imgui.h"
 #include "manager_draw.h"
 #include "manager_fonts.h"
