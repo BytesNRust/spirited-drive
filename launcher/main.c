@@ -572,6 +572,10 @@ int main(int argc, char **argv)
         const ManagerPage before = m.page;
         manager_window_frame(&m);
         if (highlight_sound_frame() && scripted) puts("sound: highlight");
+        if (m.quit_asked) {   /* the menu's EXIT */
+            if (scripted) puts("exit asked");
+            break;
+        }
         game_step(&m, game, sizeof game, scripted);
         play_step(&m, &run, o.user, o.managed_updates, o.data);
         folder_step(&m, scripted);
@@ -610,6 +614,7 @@ int main(int argc, char **argv)
                 if (ui_probe_find("setup_why", &x, &y, &w, &h)) printf("error box: %.0f|%.0f|%.0f|%.0f\n", x, y, w, h);
             }
             if (m.page == PAGE_INSTALLED) printf("mods note: %s\n", MANAGER_MODS_NOTE);
+            if (m.page == PAGE_PLAY) printf("about: %s\n", manager_profile_about(&m));
             if (m.page == PAGE_PLAY || m.page == PAGE_SETUP) {   // the two pages with the status block
                 const char *v[MANAGER_STATUS_VALUES];
                 manager_status_values(&m, v);

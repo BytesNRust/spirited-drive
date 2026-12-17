@@ -55,6 +55,7 @@ typedef struct {
     int focus_play;              /* the next frame focuses PLAY: a first start's question has just been answered */
     SDL_Texture *gauge;          /* the progress screen's art */
     int mode_chosen;             /* a mode radio was clicked: Setup's third step */
+    int quit_asked;              /* the menu's EXIT */
 
     InstalledRow rows[INSTALLED_MAX];
     SDL_Texture *cards[INSTALLED_MAX];  /* each row's card.png, NULL when it has none */
@@ -100,7 +101,7 @@ int catalogue_entry_state(const Manager *m, const CatalogueEntry *e);
 
 /* one frame's widgets, between NewFrame and Render, over the whole window. Their names (ui_probe.h): the menu's rows page_play, page_setup, page_editions,
  * page_installed, page_catalogue (TNFS_CATALOGUE_PAGE builds); the Play page's and the status block's (manager_play_page.h);
- * Setup's setup_choose (then setup_choose_folder or setup_choose_iso), setup_choose_game, setup_use_anyway, setup_usage_yes, setup_usage_no, setup_open_data and setup_open_user; the progress screen's gauge_cancel; the Mods page's install and, per mod, remove_<id> (then remove_yes or remove_no), previous_<id> and update_<id> (the Catalogue page's too), use_<id> (Add to edition on the row of a mod no edition uses, then add_new or add_in_<edition>), and after an install add_to_edition (then add_new or add_in_<edition>), show_<id> (its name: the panel says it) and the Editions page's pick<row> (its row's name) */
+ * Setup's setup_choose (then setup_choose_folder, setup_choose_iso or setup_choose_cancel), setup_choose_game, setup_use_anyway, setup_usage_yes, setup_usage_no, setup_open_data and setup_open_user; the progress screen's gauge_cancel; the Mods page's install and, per mod, remove_<id> (then remove_yes or remove_no), previous_<id> and update_<id> (the Catalogue page's too), use_<id> (Add to edition on the row of a mod no edition uses, then add_new or add_in_<edition>), and after an install add_to_edition (then add_new or add_in_<edition>), show_<id> (its name: the panel says it) and the Editions page's pick<row> (its row's name) */
 void manager_ui_frame(Manager *m);
 
 #ifdef __cplusplus

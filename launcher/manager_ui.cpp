@@ -26,6 +26,7 @@ const char *const PROBES[PAGE_COUNT] = { "page_play", "page_setup", "page_editio
 const float ART_W = 960.0f, ART_H = 640.0f;
 const int ART_TILES = 4;
 const float HEADER_H = 90.0f;   // the header band at its top
+const float HEADER_SLICE = 0.08f;   // of the art's width: the plain part of the header left of its middle
 const float PANEL_GAP = 16.0f, PANEL_SHADE = 0.72f;
 // the text menu at the left, as in the 1996 installer: its width, its first row, the rows' height and step, the left margin
 const float MENU_W = 216.0f, MENU_Y = 168.0f, MENU_ROW = 40.0f, MENU_STEP = 50.0f, LEFT = 16.0f, MENU_IN = 8.0f;
@@ -46,48 +47,56 @@ bool page_shown(int page)
     return true;
 }
 
-// the pages' names down the left, the one shown on a yellow bar; `top` is the window's row the first one is on
-void text_menu(Manager *m, float scale)
+// one row of the text menu, `row` counted from its top: true when it was pressed
+bool menu_row(const char *label, const char *name, const char *probe, int row, bool on, bool locked, float scale)
 {
     ImDrawList *const d = ImGui::GetWindowDrawList();
     ImFont *const font = manager_font_display();
     const float size = MENU_PT * scale;
+    char shown[48];
+    upper(shown, sizeof shown, label);
+    const ImVec2 at(ImGui::GetMainViewport()->WorkPos.x, ImGui::GetMainViewport()->WorkPos.y + (MENU_Y + MENU_STEP * row) * scale);
+    // the row's shade stays MENU_IN inside the menu's box; ImGui draws it half the items' spacing wider on each side
+    const float reach = SDL_floorf(ImGui::GetStyle().ItemSpacing.x * 0.5f);
+    ImGui::SetCursorScreenPos(ImVec2(at.x + MENU_IN * scale + reach, at.y));
+    ImGui::PushStyleColor(ImGuiCol_Header, BAR);
+    ImGui::PushStyleColor(ImGuiCol_HeaderActive, on ? BAR : SHADE);
+    ImGui::PushStyleColor(ImGuiCol_HeaderHovered, on ? BAR : SHADE);
+    ImGui::PushStyleColor(ImGuiCol_NavCursor, 0);
+    ImGui::BeginDisabled(locked);
+    take_focus(probe);
+    const bool pressed = ImGui::Selectable(name, on, 0, ImVec2((MENU_W - 2.0f * MENU_IN) * scale - 2.0f * reach, MENU_ROW * scale));
+    ui_probe(probe);
+    nav_item(probe, NAV_MENU, on);
+    const bool hovered = ImGui::IsItemHovered(), focused = ImGui::IsItemFocused() && ImGui::GetIO().NavVisible;
+    const bool lit = !on && !locked && (hovered || focused);
+    if (lit) highlight_sound_lit(name);
+    if (lit && !hovered) d->AddRectFilled(ImGui::GetItemRectMin(), ImGui::GetItemRectMax(), SHADE);   // a pad's or a key's focus, shaded as the pointer's
+    ImGui::EndDisabled();
+    if (locked) why_disabled("Set up first.");
+    ImGui::PopStyleColor(4);
+    const ImVec2 text(at.x + LEFT * scale, at.y + (MENU_ROW * scale - size) * 0.5f);
+    if (!on) d->AddText(font, size, ImVec2(text.x + 2 * scale, text.y + 2 * scale), SHADOW, shown);
+    d->AddText(font, size, text, on ? ON_BAR : locked ? LINE : lit ? LIT : CREAM, shown);
+    const float y = at.y + (MENU_ROW + 5) * scale;
+    d->AddRectFilled(ImVec2(at.x + LEFT * scale, y), ImVec2(at.x + (MENU_W - LEFT) * scale, y + scale), LINE);
+    return pressed;
+}
+
+// the pages' names down the left, the one shown on a yellow bar, and EXIT after them
+void text_menu(Manager *m, float scale)
+{
     int row = 0;
     for (int i = 0; i < PAGE_COUNT; ++i) {
         if (!page_shown(i)) continue;
         char label[48], name[48];
         if (i == PAGE_INSTALLED && m->updates > 0) SDL_snprintf(label, sizeof label, "%s (%d)", NAMES[i], m->updates);
         else SDL_snprintf(label, sizeof label, "%s", NAMES[i]);
-        for (char *c = label; *c != '\0'; ++c) *c = static_cast<char>(SDL_toupper(*c));
         SDL_snprintf(name, sizeof name, "###%s", NAMES[i]);
-        const ImVec2 at(ImGui::GetMainViewport()->WorkPos.x, ImGui::GetMainViewport()->WorkPos.y + (MENU_Y + MENU_STEP * row++) * scale);
-        const bool on = m->page == i;
         const bool locked = !m->setup.installed && i != PAGE_SETUP;   // Setup first: nothing else opens with no copy of the CD
-        // the row's shade stays MENU_IN inside the menu's box; ImGui draws it half the items' spacing wider on each side
-        const float reach = SDL_floorf(ImGui::GetStyle().ItemSpacing.x * 0.5f);
-        ImGui::SetCursorScreenPos(ImVec2(at.x + MENU_IN * scale + reach, at.y));
-        ImGui::PushStyleColor(ImGuiCol_Header, BAR);
-        ImGui::PushStyleColor(ImGuiCol_HeaderActive, on ? BAR : SHADE);
-        ImGui::PushStyleColor(ImGuiCol_HeaderHovered, on ? BAR : SHADE);
-        ImGui::PushStyleColor(ImGuiCol_NavCursor, 0);
-        ImGui::BeginDisabled(locked);
-        take_focus(PROBES[i]);
-        if (ImGui::Selectable(name, on, 0, ImVec2((MENU_W - 2.0f * MENU_IN) * scale - 2.0f * reach, MENU_ROW * scale))) m->page = static_cast<ManagerPage>(i);
-        ui_probe(PROBES[i]);
-        nav_item(PROBES[i], NAV_MENU, on);
-        const bool hovered = ImGui::IsItemHovered(), focused = ImGui::IsItemFocused() && ImGui::GetIO().NavVisible;
-        const bool lit = !on && !locked && (hovered || focused);
-        if (lit) highlight_sound_lit(name);
-        if (lit && !hovered) d->AddRectFilled(ImGui::GetItemRectMin(), ImGui::GetItemRectMax(), SHADE);   // a pad's or a key's focus, shaded as the pointer's
-        ImGui::EndDisabled();
-        if (locked) why_disabled("Set up first.");
-        ImGui::PopStyleColor(4);
-        const ImVec2 text(at.x + LEFT * scale, at.y + (MENU_ROW * scale - size) * 0.5f);
-        if (!on) d->AddText(font, size, ImVec2(text.x + 2 * scale, text.y + 2 * scale), SHADOW, label);
-        d->AddText(font, size, text, on ? ON_BAR : locked ? LINE : lit ? LIT : CREAM, label);
-        const float y = at.y + (MENU_ROW + 5) * scale;
-        d->AddRectFilled(ImVec2(at.x + LEFT * scale, y), ImVec2(at.x + (MENU_W - LEFT) * scale, y + scale), LINE);
+        if (menu_row(label, name, PROBES[i], row++, m->page == i, locked, scale)) m->page = static_cast<ManagerPage>(i);
     }
+    if (menu_row("Exit", "###Exit", "page_exit", row, false, false, scale)) m->quit_asked = 1;
 }
 
 // the page's name, big, under the header: white with a black shadow, as the original installer's
@@ -362,16 +371,25 @@ static void pages_by_pad(Manager *m)
     m->page = static_cast<ManagerPage>(page);
 }
 
-// The header band keeps its size: the words at the left, the logo at the right, one column of the art stretched between them.
+// The header band keeps its size: the words at the left, the logo at the right, the art's plain middle repeated between them.
 // The rest of the art covers the window below, cut at the right or the bottom when the shape differs.
 void draw_art(SDL_Texture *art, const ImVec2 &at, const ImVec2 &size, float scale)
 {
     ImDrawList *const d = ImGui::GetBackgroundDrawList();
     const ImTextureID id = reinterpret_cast<ImTextureID>(art);
     const float top = HEADER_H * scale, v = HEADER_H / ART_H;
-    const float half = SDL_min(ART_W * scale, size.x) * 0.5f, u = half / (ART_W * scale), one = 1.0f / ART_W;
+    const float half = SDL_min(ART_W * scale, size.x) * 0.5f, u = half / (ART_W * scale);
     d->AddImage(id, at, ImVec2(at.x + half, at.y + top), ImVec2(0, 0), ImVec2(u, v));
-    d->AddImage(id, ImVec2(at.x + half, at.y), ImVec2(at.x + size.x - half, at.y + top), ImVec2(u, 0), ImVec2(u + one, v));
+    // a window wider than the art: the plain middle of the band repeated between the two halves, mirrored at every joint so none shows
+    const float gap = (size.x - 2.0f * half) * 0.5f, slice = HEADER_SLICE * ART_W * scale;
+    for (float done = 0.0f, i = 0.0f; done < gap; done += slice, i += 1.0f) {
+        const float w = SDL_min(slice, gap - done), from = 0.5f - HEADER_SLICE, part = w / (ART_W * scale);
+        const bool mirrored = SDL_fmodf(i, 2.0f) == 0.0f;   // the first one mirrors the half it continues
+        const float a = mirrored ? 0.5f : from, b = mirrored ? 0.5f - part : from + part;
+        const float left = at.x + half + done, right = at.x + size.x - half - done;
+        d->AddImage(id, ImVec2(left, at.y), ImVec2(left + w, at.y + top), ImVec2(a, 0), ImVec2(b, v));
+        d->AddImage(id, ImVec2(right - w, at.y), ImVec2(right, at.y + top), ImVec2(1.0f - b, 0), ImVec2(1.0f - a, v));
+    }
     d->AddImage(id, ImVec2(at.x + size.x - half, at.y), ImVec2(at.x + size.x, at.y + top), ImVec2(1.0f - u, 0), ImVec2(1, v));
     const float body_h = size.y - top, cover = SDL_max(size.x / ART_W, body_h / (ART_H - HEADER_H));
     // in tiles: SDL's software renderer draws nothing of a triangle as large as the whole body ("triangle area overflow")

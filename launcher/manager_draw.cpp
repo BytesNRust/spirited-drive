@@ -91,6 +91,7 @@ Page page_of()
     p.size = view->WorkSize;
     p.s = SDL_min(dpi, SDL_min(p.size.x / DESIGN_W, p.size.y / DESIGN_H));
     p.left = p.at.x + SDL_max(PANEL_X * p.s, MENU_END * dpi);
+    p.right = SDL_max(DESIGN_W - 24.0f, PANEL_X + (p.from_right(DESIGN_W - 24.0f) - p.left) / p.s);
     return p;
 }
 
