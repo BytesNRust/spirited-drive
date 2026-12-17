@@ -11,6 +11,7 @@ typedef struct {
     char car[64];     /* a car's id (an own project's) or the number of the game's menu as text ("0".."11") */
     int car_own;
     int night;        /* 1: at night, 0: by day */
+    int race;         /* the game's race type: 0 a time trial, 1 head to head, 2 a single race */
 } DriveChoice;
 
 void drive_choice_default(DriveChoice *c);

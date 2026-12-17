@@ -50,6 +50,7 @@ int drive_choice_load(const char *dir, DriveChoice *c)
         else if (strcmp(key, "track_own") == 0) track_own = strcmp(v, "1") == 0;
         else if (strcmp(key, "car_own") == 0) car_own = strcmp(v, "1") == 0;
         else if (strcmp(key, "night") == 0) c->night = strcmp(v, "1") == 0;
+        else if (strcmp(key, "race") == 0) c->race = strcmp(v, "1") == 0 ? 1 : strcmp(v, "2") == 0 ? 2 : 0;
     }
     fclose(f);
     c->track_own = c->track[0] != '\0' && track_own;
@@ -66,7 +67,7 @@ int drive_choice_save(const char *dir, const DriveChoice *c)
     if (!path_of(dir, "drive.ini", path, sizeof path)) return 0;
     FILE *f = fopen(path, "w");
     if (f == NULL) return 0;
-    fprintf(f, "track=%s\ntrack_own=%d\ncar=%s\ncar_own=%d\nnight=%d\n", c->track, c->track_own, c->car, c->car_own, c->night);
+    fprintf(f, "track=%s\ntrack_own=%d\ncar=%s\ncar_own=%d\nnight=%d\nrace=%d\n", c->track, c->track_own, c->car, c->car_own, c->night, c->race);
     return fclose(f) == 0;
 }
 

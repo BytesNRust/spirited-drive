@@ -91,7 +91,7 @@ static int drive_command(const RaceSetup *s, char *const *base, RaceCommand *out
     if (s->photo_ticks > 0) return refuse(why, why_cap, "a drive has no photo");
     int ok = add_arg(out, "%s", s->game) && add_arg(out, "--data") && add_arg(out, "%s", s->cd) && add_arg(out, "--user") && add_arg(out, "%s", s->user) &&
              add_arg(out, "--drive") && add_arg(out, "%s", s->piece != NULL ? s->piece : car_race_track(car_race_track_find(s->track))->stem) && add_arg(out, "--car");
-    ok = ok && (s->car_piece != NULL ? add_arg(out, "%s", s->car_piece) : add_arg(out, "%d", car_race_menu_pick(s->car->model))) && add_arg(out, "--type") && add_arg(out, "0");
+    ok = ok && (s->car_piece != NULL ? add_arg(out, "%s", s->car_piece) : add_arg(out, "%d", car_race_menu_pick(s->car->model))) && add_arg(out, "--type") && add_arg(out, "%d", s->from_stage > 0 || s->race < 0 || s->race > 2 ? 0 : s->race);
     for (char *const *e = base; ok && e != NULL && *e != NULL; ++e)
         if (strncmp(*e, "TNFS_", 5) != 0) ok = car_race_add_inherited(out->envp, &out->envc, RACE_ENVS, *e);
     ok = ok && add_env(out, MIDDAY) && add_weather(out, s->weather) && (s->laps <= 0 || add_env(out, "TNFS_LAPS=%d", s->laps));

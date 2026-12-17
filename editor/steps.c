@@ -810,7 +810,7 @@ static int at_once(App *a, const char *name, const double *arg)
         if (a->race.log != NULL) fprintf(stdout, "drive note: %.*s\n", (int)strcspn(a->race.log, "\n"), a->race.log);   /* the job's first line: day or night, the pieces */
         return 1;
     }
-    if (strcmp(name, "drive-print") == 0) return fprintf(stdout, "drive choice: track=%s own=%d car=%s own=%d night=%d tested=%d\n", a->drive.track, a->drive.track_own, a->drive.car, a->drive.car_own, a->drive.night, app_drive_tested(a)), 1;
+    if (strcmp(name, "drive-print") == 0) return fprintf(stdout, "drive choice: track=%s own=%d car=%s own=%d night=%d tested=%d race=%d\n", a->drive.track, a->drive.track_own, a->drive.car, a->drive.car_own, a->drive.night, app_drive_tested(a), a->drive.race), 1;
     if (strcmp(name, "race") == 0) {   /* Test in race, as its button: the game's command line and the TNFS_ part of its environment printed */
         if (!app_race_drive(a)) return 0;
         for (int i = 0; car_race_installing(&a->race) && i < 4000 && app_race_poll(a); ++i) usleep(5000);   /* a tweak goes in first: the command is the game's once the installer ended */
