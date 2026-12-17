@@ -66,8 +66,9 @@ has "choose: image"
 [ ! -f "$work/args" ] || fail "Choose started the game"
 
 # CANCEL closes the question of which the CD is
-run setup_choose setup_choose_cancel setup_choose_folder
-! grep -q '^choose:' "$work/out" || fail "CANCEL left the CD question open"
+run setup_choose setup_choose_cancel
+[ "$(last focus)" = "setup_choose" ] || fail "CANCEL did not close the CD question: $(last focus)"
+! grep -q '^choose:' "$work/out" || fail "CANCEL chose a CD"
 
 # EXIT, the menu's last row, closes the Manager, with no copy of the CD too: nothing after it is pressed
 run page_exit report_link

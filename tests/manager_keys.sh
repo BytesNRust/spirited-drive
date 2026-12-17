@@ -34,7 +34,7 @@ printf '#!/bin/sh\nprintf "%%s\\n" "$@" > "%s"\nexit 0\n' "$work/args" > "$game"
 chmod +x "$game"
 
 # a first start: the focus is on the menu's SETUP; Right reaches CHOOSE, Enter opens its list, and each of its rows asks for what it says
-at page_setup key:Down
+at page_exit key:Down
 at setup_choose key:Right
 run key:Right key:Return key:Return
 has "choose: folder"
@@ -43,8 +43,8 @@ has "choose: image"
 [ "$(last page)" = "Setup" ] || fail "the keyboard left Setup with no copy of the CD: $(last page)"
 [ ! -f "$work/args" ] || fail "the game was started with no copy of the CD"
 # down from SETUP is EXIT (the pages in between are locked), and Enter leaves
-at page_exit key:Down key:Down
-run key:Down key:Down key:Return
+at page_setup key:Down key:Up
+run key:Down key:Return
 has "exit asked"
 # Escape closes the list
 run key:Right key:Return key:Escape key:Return key:Return
@@ -70,13 +70,13 @@ at edition key:Left
 at mode_stock key:Left key:Up key:Up key:Up key:Up
 at play key:Left key:Right
 # the menu, and Setup from it
-at page_play key:Left key:Left
-at page_setup key:Left key:Left key:Down
-run key:Left key:Left key:Down key:Return
+at page_play key:Left key:Left key:Left
+at page_setup key:Left key:Left key:Left key:Down
+run key:Left key:Left key:Left key:Down key:Return
 [ "$(last page)" = "Setup" ] || fail "Enter on the menu did not open Setup: $(last page)"
-at setup_open_data key:Left key:Left key:Down key:Return key:Right
-at setup_choose_game key:Left key:Left key:Down key:Return key:Right key:Down
-at page_setup key:Left key:Left key:Down key:Return key:Right key:Down key:Left
-run key:Left key:Left key:Down key:Return key:Right key:Return
+at setup_open_data key:Left key:Left key:Left key:Down key:Return key:Right
+at setup_choose_game key:Left key:Left key:Left key:Down key:Return key:Right key:Down
+at page_setup key:Left key:Left key:Left key:Down key:Return key:Right key:Down key:Left
+run key:Left key:Left key:Left key:Down key:Return key:Right key:Return
 has "open folder: $work/player/gamedata"
 echo ok

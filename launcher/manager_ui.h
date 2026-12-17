@@ -91,6 +91,9 @@ const char *manager_game_state(const Manager *m);   /* Setup's line for the game
 const char *manager_menu_state(const Manager *m);     /* Setup's word for the applications-menu entries, NULL when it says nothing */
 #define MANAGER_MODS_NOTE "Mods are used in Restomod's editions; Stock and Restored load none."
 
+/* the line that heads what the chosen profile is (manager_play_page.cpp) */
+const char *manager_profile_about(const Manager *m);
+
 /* the status block's values: CD data, game version, profile and edition; a missing one is a dash */
 enum { MANAGER_STATUS_VALUES = 4 };
 void manager_status_values(const Manager *m, const char *value[MANAGER_STATUS_VALUES]);
