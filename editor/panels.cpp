@@ -1,5 +1,6 @@
 // The editor's side panels (panels.h).
 #include "panels.h"
+#include "step_nav.h"
 #include "curve_panel.h"
 #include "slope_panel.h"
 #include "help_marker.h"
@@ -338,6 +339,18 @@ void limits_panel(App *a)
     ImGui::End();
 }
 
+// the finding line just drawn, as a link to the step where it is fixed
+static void finding_step_link(App *a, CarCheckPlace place)
+{
+    const char *step = place == CAR_CHECK_MODEL ? "Model" : place == CAR_CHECK_LOOK ? "Look" : nullptr;
+    if (step == nullptr) return;
+    ui_probe(place == CAR_CHECK_MODEL ? "check_model" : "check_look");
+    if (!ImGui::IsItemHovered()) return;
+    ImGui::SetMouseCursor(ImGuiMouseCursor_Hand);
+    ImGui::SetTooltip("Click to open the %s step", step);
+    if (ImGui::IsMouseClicked(ImGuiMouseButton_Left)) step_nav_select(a, step);
+}
+
 // the Problems panel of a car or a Track light project: the kit's check findings (a line each, red for an error, amber for a warning) and a tweak's Check answer
 static void project_problems(App *a)
 {
@@ -348,6 +361,7 @@ static void project_problems(App *a)
             ImGui::PushStyleColor(ImGuiCol_Text, f.severity == CAR_CHECK_ERROR ? BAD_TEXT : WARN_TEXT);
             ImGui::TextWrapped("%s: %s", f.severity == CAR_CHECK_ERROR ? "error" : "warning", f.text);
             ImGui::PopStyleColor();
+            finding_step_link(a, f.place);
             any = true;
         }
     }

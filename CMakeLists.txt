@@ -1912,6 +1912,8 @@ if(NOT EMSCRIPTEN)
         set_tests_properties(editor_sound_step PROPERTIES TIMEOUT 300)
         add_test(NAME editor_car_step_views COMMAND sh ${CMAKE_SOURCE_DIR}/tests/editor_car_step_views.sh $<TARGET_FILE:tnfs-track-editor>)   # the car's Card, Handling and Sound steps each show their own rows
         set_tests_properties(editor_car_step_views PROPERTIES TIMEOUT 600)
+        add_test(NAME editor_problem_step COMMAND sh ${CMAKE_SOURCE_DIR}/tests/editor_problem_step.sh $<TARGET_FILE:tnfs-track-editor>)   # a car's finding in Problems goes to its step
+        set_tests_properties(editor_problem_step PROPERTIES TIMEOUT 300)
         add_test(NAME editor_handling_step COMMAND sh ${CMAKE_SOURCE_DIR}/tests/editor_handling_step.sh $<TARGET_FILE:tnfs-track-editor> ${CMAKE_SOURCE_DIR})   # the Handling step's editor: a slider writes its own row, Undo and Redo, the gears the car has
         set_tests_properties(editor_handling_step PROPERTIES TIMEOUT 600)
         add_test(NAME editor_trace_light COMMAND sh ${CMAKE_SOURCE_DIR}/tests/editor_trace_light.sh $<TARGET_FILE:tnfs-track-editor>)   # the Light step of an own track: the default file, a tunnel lamp saved, the built piece holds it

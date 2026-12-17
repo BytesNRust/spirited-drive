@@ -25,12 +25,18 @@ int car_check_add(CarCheckList *list, CarCheckSeverity severity, const char *for
     }
     CarCheckItem *it = &list->item[list->count];
     it->severity = severity;
+    it->place = CAR_CHECK_NOWHERE;
     va_list ap;
     va_start(ap, format);
     vsnprintf(it->text, sizeof it->text, format, ap);
     va_end(ap);
     list->count++;
     return 1;
+}
+
+void car_check_place(CarCheckList *list, size_t from, CarCheckPlace place)
+{
+    for (size_t i = from; i < list->count; i++) list->item[i].place = place;
 }
 
 size_t car_check_count(const CarCheckList *list, CarCheckSeverity severity)
@@ -144,5 +150,8 @@ static int tyre_label(const MeshDesc *m, const char *label, CarCheckList *out)
 
 int car_check_wheels(const MeshDesc *mesh, CarCheckList *list)
 {
-    return steered_wheels(mesh, list) && tyre_label(mesh, "frntires", list) && tyre_label(mesh, "rertires", list);
+    const size_t from = list->count;
+    const int ok = steered_wheels(mesh, list) && tyre_label(mesh, "frntires", list) && tyre_label(mesh, "rertires", list);
+    car_check_place(list, from, CAR_CHECK_MODEL);
+    return ok;
 }
