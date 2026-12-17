@@ -30,6 +30,17 @@ has "copy: cancelled"
 [ ! -e "$work/player/gamedata/NFS_WIN.EXE" ] || fail "a cancelled copy was installed"
 counted first_start || fail "the first start was not counted"
 
+# a copy that cannot be written, in a player folder with a long name: the reason stays inside the CD DATA row (above y 262)
+long="$work/a player folder with a very long name, one of those that go on and on/and another one inside it, just as long as that"
+mkdir -p "$long"
+chmod a-w "$long"
+"$manager" --user "$long" --game "$work/no-game" --frames 3 --click "drop:$cd_files" --click pad:up > "$work/out" 2>&1 || fail "the Manager did not run (failed copy)"
+chmod u+w "$long"
+has "copy: failed"
+box=$(sed -n 's/^error box: //p' "$work/out" | tail -1)
+[ -n "$box" ] || fail "the failed copy's reason is not shown"
+echo "$box" | awk -F'|' '{ exit !($2 >= 190 && $2 + $4 <= 262 && $1 + $3 <= 800) }' || fail "the reason runs out of its row: $box"
+
 run "drop:$cd_files" setup_usage_no page_play
 grep -q '^status: Installed|' "$work/out" || fail "the status block after the copy: $(grep '^status' "$work/out" | tail -1)"
 has "copy: ask-usage"
