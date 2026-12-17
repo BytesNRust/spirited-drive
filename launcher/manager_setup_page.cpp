@@ -248,6 +248,15 @@ void usage_question(Manager *m, const Page &p)
     if (word(p, "setup_usage_yes", yes, end_of(p) - 100, PANEL_BOTTOM - 32)) m->usage_answer = 1;
 }
 
+// the folder location.cfg names is not there: said with its path, in place of the first start's steps, which would look like nothing was ever installed
+void data_missing(Manager *m, const Page &p)
+{
+    const float top = ROW_TOP[0];
+    put(p, p.x(TEXT_X), p.y(top), "DATA FOLDER", LABEL_PT, CREAM);
+    says_path(p, top + 40, "Not found: ", m->data_missing, "", YELLOW);
+    says(p, TEXT_X, top + 80, "Is its drive connected? Nothing was changed. Connect it and start the Manager again.", CREAM, TEXT_PT, end_of(p) - TEXT_X);
+}
+
 }
 
 // where the CD's data, the game's program and the player's files are
@@ -257,6 +266,8 @@ void manager_setup_page(Manager *m)
     p.d->AddRectFilled(ImVec2(p.x(PANEL_X), p.y(PANEL_TOP)), ImVec2(p.x(p.right), p.y(PANEL_BOTTOM)), PANEL);
     if (m->copy.state == SETUP_COPY_ASK_USAGE) {
         usage_question(m, p);
+    } else if (m->data_missing[0] != '\0') {
+        data_missing(m, p);
     } else if (!m->setup.installed) {
         assistant(m, p);
     } else if (m->relocate == RELOCATE_ASK_MOVE || m->relocate == RELOCATE_ASK_USE) {
