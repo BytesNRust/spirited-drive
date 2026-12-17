@@ -1116,7 +1116,8 @@ if(NOT EMSCRIPTEN AND TNFS_LAUNCHER)
     # the editions are the game's own files: its code reads and writes them (game/sys), with its user folder (the platform sources)
     set(TNFS_LAUNCHER_SOURCES launcher/main.c launcher/play.c launcher/installed.c launcher/setup.c launcher/detail.c launcher/manager_window.cpp launcher/manager_fonts.cpp launcher/manager_gauge.cpp launcher/manager_setup_page.cpp launcher/manager_ui.cpp launcher/manager_play_page.cpp launcher/editions_model.c
         launcher/editions_page.cpp launcher/catalogue_get.c launcher/catalogue_model.c launcher/catalogue_run.c launcher/catalogue_page.cpp launcher/cd_install.c launcher/setup_copy.c
-        editor/game_find.c editor/capture.c ${TNFS_SDL3_PLATFORM} game/platform/sdl3/pad_keys.c game/platform/sdl3/input_script.c)
+        editor/game_find.c editor/capture.c ${TNFS_SDL3_PLATFORM} game/platform/sdl3/pad_keys.c game/platform/sdl3/input_script.c
+        game/platform/sdl3/update_sdl3.c game/platform/sdl3/stats_sender.c game/platform/sdl3/platform_joy_sdl3.c game/platform/joy_slots.c)
     # the Manager, and the same with the Catalogue page against the test's own server (tests/manager_catalogue.py; never packaged)
     set(TNFS_LAUNCHERS tnfs-launcher)
     # and the same with every page, for the tests of the pages the shipped one hides (never packaged)
@@ -1154,6 +1155,9 @@ if(NOT EMSCRIPTEN AND TNFS_LAUNCHER)
         endif()
         target_compile_options(${launcher} PRIVATE ${TNFS_WARNINGS})
         target_compile_definitions(${launcher} PRIVATE TNFS_SOURCE_DIR="${CMAKE_SOURCE_DIR}")   # installed.c: a development build takes ./original as the CD, as the game does
+        if(TNFS_RELEASE)
+            target_compile_definitions(${launcher} PRIVATE TNFS_RELEASE_BUILD=1)   # update_sdl3.c: Setup's first start is counted as the game's is
+        endif()
         if(NOT MSVC)
             target_compile_options(${launcher} PRIVATE $<$<COMPILE_LANGUAGE:CXX>:-fno-exceptions -fno-rtti>)
         endif()
