@@ -340,13 +340,16 @@ static void copy_step(Manager *m, int scripted, int new_install, const char *dat
         else manager_window_pick_cd(m->pick_cd_asked == 2);
         m->pick_cd_asked = 0;
     }
-    if (m->cd_source[0] != '\0') {
+    static char tried[INSTALL_PATH_MAX];
+    /* another CD chosen after one was not taken: its reason is not this one's */
+    if ((c->state == SETUP_COPY_REFUSED || c->state == SETUP_COPY_FAILED) && strcmp(tried, m->cd_source) != 0) c->state = said = SETUP_COPY_IDLE;
+    if (m->assist_install && m->cd_source[0] != '\0') {
+        SDL_strlcpy(tried, m->cd_source, sizeof tried);
         char dest[PATH_CAP + 16];
         snprintf(dest, sizeof dest, "%s/gamedata", m->player_folder);
         SDL_PathInfo info;
         const bool image = SDL_GetPathInfo(m->cd_source, &info) && info.type == SDL_PATHTYPE_FILE;
         setup_copy_start(c, m->cd_source, dest, image);
-        m->cd_source[0] = '\0';
         said = SETUP_COPY_IDLE;   /* the same answer again is told again */
     }
     if (m->use_anyway_asked) setup_copy_use_anyway(c);
@@ -356,13 +359,14 @@ static void copy_step(Manager *m, int scripted, int new_install, const char *dat
         m->page = PAGE_PLAY;
         m->focus_play = 1;
     }
-    m->use_anyway_asked = m->cancel_asked = m->usage_answer = 0;
+    m->use_anyway_asked = m->cancel_asked = m->usage_answer = m->assist_install = 0;
     if (said != c->state && c->state == SETUP_COPY_RUNNING) said = c->state, printf("copy: running\n");
     setup_copy_poll(c);
     if (c->state == SETUP_COPY_ASK_USAGE && !new_install) setup_copy_finish(c, seconds);
     if (said == c->state) return;
     static const char *const SAID[] = { "cancelled", "running", "refused", "failed", "ask-usage", "done" };
     said = c->state;
+    if (c->state == SETUP_COPY_REFUSED) m->assist_step = 0;   /* another CD */
     printf("copy: %s\n", SAID[c->state]);
     char why[1500];
     manager_copy_why(c, why, sizeof why);
@@ -608,6 +612,10 @@ int main(int argc, char **argv)
             if (m.message[0] != '\0') printf("message: %s\n", m.message);
             if (m.page == PAGE_SETUP) printf("game program: %s\n", manager_game_state(&m));
             if (m.page == PAGE_SETUP) setup_print(&m);
+            if (m.page == PAGE_SETUP && !m.setup.installed && m.copy.state != SETUP_COPY_ASK_USAGE) {
+                if (m.assist_step == 0) printf("assistant: 1 cd=%s\n", m.cd_source[0] != '\0' ? m.cd_source : "-");
+                else printf("assistant: 2 data=%s\nfree space: %s\n", m.player_folder, m.free_space);
+            }
             if (m.page == PAGE_SETUP && manager_menu_state(&m) != NULL) printf("menu: %s\n", manager_menu_state(&m));
             {
                 float x, y, w, h;
