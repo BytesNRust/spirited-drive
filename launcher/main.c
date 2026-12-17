@@ -582,6 +582,10 @@ int main(int argc, char **argv)
             if (m.message[0] != '\0') printf("message: %s\n", m.message);
             if (m.page == PAGE_SETUP) printf("game program: %s\n", manager_game_state(&m));
             if (m.page == PAGE_SETUP) setup_print(&m);
+            {
+                float x, y, w, h;
+                if (ui_probe_find("setup_why", &x, &y, &w, &h)) printf("error box: %.0f|%.0f|%.0f|%.0f\n", x, y, w, h);
+            }
             if (m.page == PAGE_INSTALLED) printf("mods note: %s\n", MANAGER_MODS_NOTE);
             if (m.page == PAGE_PLAY) {
                 const char *v[MANAGER_STATUS_VALUES];

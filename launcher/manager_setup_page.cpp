@@ -39,15 +39,15 @@ void says(const Page &p, float x, float y, const char *text, ImU32 colour, float
 }
 
 // a path on one line: what does not fit is cut at the start, so the folder's own name is read
-void says_path(const Page &p, float y, const char *before, const char *path, const char *after)
+void says_path(const Page &p, float y, const char *before, const char *path, const char *after, ImU32 colour = CREAM)
 {
-    char line[INSTALL_PATH_MAX + 128];
+    char line[1500];   // a path, or a failed copy's reason with a path in it
     for (const char *from = path;;) {
         SDL_snprintf(line, sizeof line, "%s%s%s%s", before, from == path ? "" : "...", from, after);
         if (ImGui::GetFont()->CalcTextSizeA(UI_FONT_BODY * p.s, FLT_MAX, 0.0f, line).x <= SAYS_W * p.s || *from == '\0') break;
         SDL_StepUTF8(&from, nullptr);
     }
-    says(p, TEXT_X, y, line, CREAM, UI_FONT_BODY, 0.0f);
+    says(p, TEXT_X, y, line, colour, UI_FONT_BODY, 0.0f);
 }
 
 // a yellow word ending at `right`; yellow box with dark red while it is picked
@@ -92,7 +92,12 @@ void cd_row(Manager *m, const Page &p)
     says(p, TEXT_X, top + 30, "Your original CD, as a folder or an .iso. We copy it; the disc is not changed.", CREAM, UI_FONT_BODY, SAYS_W + 60);
     char why[1500];
     manager_copy_why(&m->copy, why, sizeof why);
-    if (why[0] != '\0') says(p, TEXT_X, top + 50, why, YELLOW, UI_FONT_BODY, SAYS_W);
+    if (m->copy.state == SETUP_COPY_FAILED) {   // the reason carries a path: one line, cut at its start, so the cause at the end stays
+        says_path(p, top + 50, "Not copied: ", why, "", YELLOW);
+        ImGui::SetCursorScreenPos(ImVec2(p.x(TEXT_X), p.y(top + 50)));
+        ImGui::Dummy(ImVec2(SAYS_W * p.s, UI_FONT_BODY * p.s));
+        ui_probe("setup_why");
+    } else if (why[0] != '\0') says(p, TEXT_X, top + 50, why, YELLOW, UI_FONT_BODY, SAYS_W);
     if (word(p, "setup_choose", "CHOOSE...", END_X, top + 12, m->installing == 0)) ImGui::OpenPopup("cd_kind");
     cd_kinds(m, p);
     if (m->copy.state == SETUP_COPY_REFUSED && m->copy.snap.state == CD_INSTALL_UNEXPECTED && data_can_use_anyway(&m->copy.snap.check))
