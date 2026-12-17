@@ -35,6 +35,23 @@ void SDLCALL game_picked(void *, const char *const *files, int)
     SDL_strlcpy(g_game, files[0], sizeof g_game);
     SDL_SetAtomicInt(&g_game_ready, 1);
 }
+
+SDL_AtomicInt g_cd_ready;
+char g_cd[INSTALL_PATH_MAX];
+
+void SDLCALL cd_picked(void *, const char *const *files, int)
+{
+    if (files == nullptr || files[0] == nullptr || SDL_GetAtomicInt(&g_cd_ready)) return;
+    SDL_strlcpy(g_cd, files[0], sizeof g_cd);
+    SDL_SetAtomicInt(&g_cd_ready, 1);
+}
+}
+
+void manager_window_pick_cd(int image)
+{
+    static const SDL_DialogFileFilter FILTERS[] = { { "ISO image", "iso" } };
+    if (image) SDL_ShowOpenFileDialog(cd_picked, nullptr, g_win, FILTERS, 1, nullptr, false);
+    else SDL_ShowOpenFolderDialog(cd_picked, nullptr, g_win, nullptr, false);
 }
 
 // the style at scale 1, kept so a scale change starts from it and not from the last one
@@ -167,18 +184,6 @@ SDL_Texture *manager_window_picture(const char *path)
     return t;
 }
 
-SDL_Texture *manager_window_icon(void)
-{
-    static const unsigned char PNG[] = {
-#include "manager_icon.inc"
-    };
-    SDL_IOStream *const io = SDL_IOFromConstMem(PNG, sizeof PNG);
-    SDL_Surface *const s = io != nullptr ? SDL_LoadPNG_IO(io, true) : nullptr;
-    SDL_Texture *const t = s != nullptr ? SDL_CreateTextureFromSurface(g_ren, s) : nullptr;
-    SDL_DestroySurface(s);
-    return t;
-}
-
 SDL_Texture *manager_window_background(void)
 {
     static const unsigned char PNG[] = {
@@ -215,6 +220,10 @@ int manager_window_events(Manager *m)
     if (SDL_GetAtomicInt(&g_picked_ready)) {
         if (!m->installing) SDL_strlcpy(m->zip, g_picked, sizeof m->zip);
         SDL_SetAtomicInt(&g_picked_ready, 0);
+    }
+    if (SDL_GetAtomicInt(&g_cd_ready)) {
+        SDL_strlcpy(m->cd_source, g_cd, sizeof m->cd_source);
+        SDL_SetAtomicInt(&g_cd_ready, 0);
     }
     if (SDL_GetAtomicInt(&g_game_ready)) {
         SDL_strlcpy(m->picked_game, g_game, sizeof m->picked_game);

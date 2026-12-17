@@ -19,14 +19,19 @@
 #include <string.h>
 
 #include "capture.h"
+#include "game/platform/stats_sender.h"
 #include "game/sys/appimage_menu.h"
 #include "game/sys/edition_file.h"
 #include "game/sys/mod_store.h"
+#include "game/sys/port_stats.h"
+#include "game/sys/port_usage.h"
+#include "game/sys/usage_run.h"
 #include "game_find.h"
 #include "game_name.h"
 #include "platform/platform.h"
 #include "tnfs_version.h"
 #include "ui_probe.h"
+#include "manager_gauge.h"
 #include "manager_window.h"
 #include "game/sys/file_url.h"
 
@@ -301,27 +306,72 @@ static void data_folder_step(Manager *m, int scripted)
         snprintf(m->message, sizeof m->message, "The folder could not be opened: %s", SDL_GetError());
 }
 
-/* starts the game Play or Setup asked for, and says how it ended */
+static void count_first_start(void) { port_stats_event(STATS_FIRST_START); }
+static void usage_answered(int yes) { port_stats_event(yes ? STATS_USAGE_YES : STATS_USAGE_NO); }
+
+/* Setup's copy of the CD: a first start, counted like the game's own wizard. A folder or an image dropped on Setup is one chosen. */
+static void copy_step(Manager *m, int scripted, int new_install, const char *data)
+{
+    static Uint64 began;
+    static SetupCopyState said;
+    SetupCopy *const c = &m->copy;
+    if (m->page == PAGE_SETUP && !m->setup.installed && !c->open && c->state != SETUP_COPY_DONE && m->player_folder[0] != '\0') {
+        /* only here: an installed player's marks of the game's sessions are not the Manager's to touch */
+        stats_sender_set();
+        usage_run_setup();
+        setup_copy_open(c, count_first_start);
+        began = SDL_GetTicks();
+    }
+    const int seconds = (int)((SDL_GetTicks() - began) / 1000);
+    const size_t len = strlen(m->zip);
+    if (c->open && len > 0 && (len < 4 || SDL_strcasecmp(m->zip + len - 4, ".zip") != 0)) {
+        SDL_strlcpy(m->cd_source, m->zip, sizeof m->cd_source);
+        m->zip[0] = '\0';
+    }
+    if (m->pick_cd_asked) {
+        if (scripted) printf("choose: %s\n", m->pick_cd_asked == 2 ? "image" : "folder");
+        else manager_window_pick_cd(m->pick_cd_asked == 2);
+        m->pick_cd_asked = 0;
+    }
+    if (m->cd_source[0] != '\0') {
+        char dest[PATH_CAP + 16];
+        snprintf(dest, sizeof dest, "%s/gamedata", m->player_folder);
+        SDL_PathInfo info;
+        const bool image = SDL_GetPathInfo(m->cd_source, &info) && info.type == SDL_PATHTYPE_FILE;
+        setup_copy_start(c, m->cd_source, dest, image);
+        m->cd_source[0] = '\0';
+        said = SETUP_COPY_IDLE;   /* the same answer again is told again */
+    }
+    if (m->use_anyway_asked) setup_copy_use_anyway(c);
+    if (m->cancel_asked) setup_copy_cancel(c);
+    if (m->usage_answer != 0) setup_copy_usage(c, m->usage_answer == 1, usage_answered, seconds);
+    m->use_anyway_asked = m->cancel_asked = m->usage_answer = 0;
+    if (said != c->state && c->state == SETUP_COPY_RUNNING) said = c->state, printf("copy: running\n");
+    setup_copy_poll(c);
+    if (c->state == SETUP_COPY_ASK_USAGE && !new_install) setup_copy_finish(c, seconds);
+    if (said == c->state) return;
+    static const char *const SAID[] = { "cancelled", "running", "refused", "failed", "ask-usage", "done" };
+    said = c->state;
+    printf("copy: %s\n", SAID[c->state]);
+    char why[1500];
+    manager_copy_why(c, why, sizeof why);
+    if (why[0] != '\0') printf("why: %s\n", why);
+    if (c->state == SETUP_COPY_DONE) {
+        setup_read(m, data);
+        setup_print(m);
+    }
+}
+
+/* starts the game Play asked for, and says how it ended */
 static void play_step(Manager *m, PlayRun *run, const char *user, int managed_updates, const char *data)
 {
-    static int setting_up;   /* the run is Setup's: the game's wizard */
-    if (m->play_asked || m->setup_asked) {
-        setting_up = m->setup_asked;
-        m->play_asked = m->setup_asked = 0;
+    if (m->play_asked) {
+        m->play_asked = 0;
         m->message[0] = '\0';
         const char *args[PLAY_ARGS_MAX];
         char why[200];
-        if (setting_up) {
-            /* no mode: the player's own choice at the wizard stays */
-            int n = 0;
-            args[n++] = m->game;
-            if (user != NULL) args[n++] = "--user", args[n++] = user;
-            if (managed_updates) args[n++] = "--managed-updates";
-            args[n] = NULL;
-        } else {
-            play_args(m->game, user, managed_updates, data, &m->choice, args);
-            play_choice_save(m->player_folder, &m->choice);
-        }
+        play_args(m->game, user, managed_updates, data, &m->choice, args);
+        play_choice_save(m->player_folder, &m->choice);
         m->running = play_start(run, args, why, sizeof why);
         if (!m->running) {
             snprintf(m->message, sizeof m->message, "The game could not be started. Check Settings > Game, or choose the game again.");
@@ -332,13 +382,7 @@ static void play_step(Manager *m, PlayRun *run, const char *user, int managed_up
         m->running = 0;
         printf("game ended: %d\n", run->exit_code);
         setup_read(m, data);
-        if (setting_up) {   /* a scripted run says what the wizard left */
-            setup_print(m);
-        }
-        if (setting_up && !m->setup.installed) {
-            printf("setup not finished\n");
-            snprintf(m->message, sizeof m->message, "Setup was not finished. Press Choose to try again.");
-        } else if (run->exit_code != 0)
+        if (run->exit_code != 0)
             snprintf(m->message, sizeof m->message, "The game ended with an error (code %d). See spirited-drive.log in the player folder.", run->exit_code);
         editions_read(m);
         m->rows_stale = 1;
@@ -454,6 +498,7 @@ int main(int argc, char **argv)
     player_folder(&o, player, sizeof player);
 
     if (player[0] != '\0') platform_set_user_dir(player);
+    const int new_install = port_usage_new_install();   /* before anything writes a settings file */
     static EditionsModel model;
     static Manager m; /* the editions' list is large */
     static CatalogueRun catalogue;
@@ -484,6 +529,7 @@ int main(int argc, char **argv)
         return 1;
     }
     m.background = manager_window_background();
+    m.gauge = manager_gauge_art(manager_window_renderer());
     rows_read(&m);
     const int scripted = o.frames > 0 || o.click_count > 0;
     if (scripted) {
@@ -512,6 +558,7 @@ int main(int argc, char **argv)
         if (model.revision != listed) listed = model.revision, m.detail_stale = 1, editions_read(&m);
         if (m.page != before && m.page == PAGE_INSTALLED) m.rows_stale = 1; /* files may have changed since */
         if ((m.page != before && m.page == PAGE_SETUP) || (m.mode_chosen && !m.setup.done[2] && m.setup.done[1])) setup_read(&m, o.data);
+        copy_step(&m, scripted, new_install, o.data);
         installed_step(&m, &job);
         catalogue_step(&m, &job);
         notice_read(&m);
@@ -545,7 +592,7 @@ int main(int argc, char **argv)
             phase = 0;
         }
         /* a click waits for what the last one started, and for the frames a table takes to lay out what arrived */
-        quiet = catalogue_run_busy(&catalogue) || m.rows_stale || m.installing ? 0 : quiet + 1;
+        quiet = catalogue_run_busy(&catalogue) || m.rows_stale || m.installing || m.copy.state == SETUP_COPY_RUNNING ? 0 : quiet + 1;
         const int waiting = quiet < 2 || ((catalogue.opened || catalogue.catalogue.serial != 0) && quiet < 4);   /* 2: a frame drawn with what arrived */
         const char *widget = click < o.click_count ? o.clicks[click] : "";
         const int now = strncmp(widget, "now:", 4) == 0;   /* clicked without waiting, under what still runs */
@@ -585,8 +632,8 @@ int main(int argc, char **argv)
         } else if (phase >= 3) {
             if (++phase == 5) click++;
         }
-        const int done = click >= o.click_count && phase != 5 && frame >= 2 && frame >= o.frames && !m.play_asked && !m.running && !m.installing && m.zip[0] == '\0' && !m.rows_stale && ((!catalogue.opened && catalogue.catalogue.serial == 0) || quiet >= 4);
-        if (m.running || m.installing) SDL_Delay(1);
+        const int done = click >= o.click_count && phase != 5 && frame >= 2 && frame >= o.frames && !m.play_asked && !m.running && !m.installing && m.copy.state != SETUP_COPY_RUNNING && m.zip[0] == '\0' && !m.rows_stale && ((!catalogue.opened && catalogue.catalogue.serial == 0) || quiet >= 4);
+        if (m.running || m.installing || m.copy.state == SETUP_COPY_RUNNING) SDL_Delay(1);
         if (done) rows_print(&m), catalogue_print(&m);
         if (done && o.shot != NULL && !capture_save_png(manager_window_renderer(), o.shot, why, sizeof why)) {
             fprintf(stderr, "Spirited Drive Manager: %s\n", why);
@@ -595,10 +642,12 @@ int main(int argc, char **argv)
         manager_window_present();
         if (done) break;
     }
+    setup_copy_close(&m.copy, 0);
     catalogue_run_quit(&catalogue);
     detail_clear(&m.detail);
     install_wait(&job);
     SDL_DestroyTexture(m.background);
+    SDL_DestroyTexture(m.gauge);
     manager_window_close();
     play_leave(&run, o.managed_updates);   /* after the window: nothing of it stays on screen while the game is waited for */
     SDL_Quit();

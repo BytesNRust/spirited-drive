@@ -46,6 +46,7 @@
 #include "game/sys/dialog_text.h"
 #include "game/sys/edition_file.h"
 #include "core/update/update_check.h"
+#include "game/platform/stats_sender.h"
 #include "game/platform/update.h"
 #include "game/sys/art_cache.h"
 #include "game/sys/data_path.h"
@@ -546,29 +547,6 @@ static int resolve_data_root(const Options *opt, char *out, size_t out_size, int
     return 1;
 }
 
-/* port: the events go to our API; a development build (TNFS_SOURCE_DIR, never a release) with TNFS_STATS_DRYRUN=<version> counts them as that version and
- * only writes what it would send to the log, so the tests can run a "release" without a request */
-#ifdef TNFS_SOURCE_DIR
-static void stats_dry_sender(const char *event, const char *version) { port_log("stats: dry run, would send %s v=%s\n", event, version); }
-#endif
-
-/* port: a run that ends at once (Quit at the wizard, data that cannot be read) still starts the curl of what it posted */
-static void flush_stats_at_exit(void) { platform_stats_flush(1000); }
-
-static void set_stats_sender(void)
-{
-#ifdef TNFS_SOURCE_DIR
-    const char *const dry = getenv("TNFS_STATS_DRYRUN");
-    if (dry != NULL && dry[0] != '\0') {
-        port_stats_set_version(dry);
-        port_stats_set_sender(stats_dry_sender);
-        return;
-    }
-#endif
-    port_stats_set_sender(platform_stats_post);
-    (void)atexit(flush_stats_at_exit);
-}
-
 /* port: `--update-check` runs the update check once in the foreground, no window and no game data, and says what it found in one line:
  * the tests of the update notice (a release build stamped with an old version, TNFS_UPDATE_TEST_VERSION) and a player's bug report use it. Exit 0 when the
  * check ended (a notice or not), 3 when it gave no answer in time. */
@@ -609,7 +587,7 @@ int main(int argc, char **argv)
         return EXIT_SUCCESS;
     }
     port_settings_set_display_probe(platform_desktop_size);   /* the profiles' widescreen is the display's own shape */
-    set_stats_sender();
+    stats_sender_set();
     platform_set_user_dir(opt.user);   /* port: before the log opens in it */
     port_log_set_command_run(opt.update_check || opt.install != NULL || opt.check_mod != NULL || opt.uninstall != NULL || opt.mods_list || opt.engine_sound != NULL);   /* no window: the game's runs stay as they are */
     platform_open_log(opt.mods);   /* before anything can stop the run: the report of a run with no game data is in spirited-drive.log too */
