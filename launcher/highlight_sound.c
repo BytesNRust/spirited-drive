@@ -5,13 +5,29 @@
 
 #include "formats/bnk.h"
 
+enum { ITEMS = 4, QUIET_FRAMES = 4, NAME_CAP = 64 };
+
 static struct {
     void *bank;            /* the whole file: `pcm` points into it */
     HighlightPcm pcm;
     SDL_AudioStream *out;
-    char at[64];           /* the last item highlighted */
-    int seen;              /* one was: the first is where the window opens, not a move */
+    char folder[1200];     /* the CD's folder it was read from */
+    int frames;            /* since it was opened */
 } sound;
+
+/* the items lit in the frame being drawn and in the two before */
+typedef struct {
+    char item[ITEMS][NAME_CAP];
+    int count;
+} Lit;
+static Lit lit_now, lit_before, lit_earlier;
+
+static int in(const Lit *lit, const char *item)
+{
+    for (int i = 0; i < lit->count; i++)
+        if (SDL_strcmp(lit->item[i], item) == 0) return 1;
+    return 0;
+}
 
 int highlight_sound_pcm(const uint8_t *bnk, size_t size, HighlightPcm *out)
 {
@@ -33,6 +49,7 @@ void highlight_sound_close(void)
 
 int highlight_sound_open(const char *cd)
 {
+    if (sound.out != NULL && cd != NULL && SDL_strcmp(sound.folder, cd) == 0) return 1;   /* already */
     highlight_sound_close();
     if (cd == NULL || cd[0] == '\0') return 0;
     char path[1280];
@@ -49,19 +66,27 @@ int highlight_sound_open(const char *cd)
         highlight_sound_close();
         return 0;
     }
+    SDL_strlcpy(sound.folder, cd, sizeof sound.folder);
     return 1;
 }
 
-int highlight_sound_at(const char *item)
+void highlight_sound_lit(const char *item)
 {
+    if (item != NULL && lit_now.count < ITEMS) SDL_strlcpy(lit_now.item[lit_now.count++], item, NAME_CAP);
+}
+
+int highlight_sound_frame(void)
+{
+    int moved = 0;   /* to an item lit for two frames now: the focus lights the old one for a frame on its way */
+    for (int i = 0; i < lit_now.count; i++) moved |= in(&lit_before, lit_now.item[i]) && !in(&lit_earlier, lit_now.item[i]);
+    lit_earlier = lit_before;
+    lit_before = lit_now;
+    lit_now.count = 0;
     if (sound.out == NULL) return 0;
-    if (item == NULL || item[0] == '\0') {
-        sound.at[0] = '\0';
+    if (sound.frames < QUIET_FRAMES) {
+        sound.frames++;
         return 0;
     }
-    const int moved = sound.seen && SDL_strncmp(sound.at, item, sizeof sound.at - 1) != 0;
-    sound.seen = 1;
-    SDL_strlcpy(sound.at, item, sizeof sound.at);
     if (!moved) return 0;
     SDL_ClearAudioStream(sound.out);   /* one voice, as the game's: a new move starts the sound again */
     return SDL_PutAudioStreamData(sound.out, sound.pcm.data, (int)sound.pcm.bytes) && SDL_FlushAudioStream(sound.out);

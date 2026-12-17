@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // The layout is in the art's own points (960 x 640, tools/manager_art.py), scaled whole to the window and centred in it.
+#include "highlight_sound.h"
 #include "manager_gauge.h"
 
 #include "imgui.h"
@@ -90,7 +91,9 @@ bool cancel_button(const Screen &sc)
     ImGui::SetCursorScreenPos(sc.to(x - 8.0f, y - 6.0f));
     const bool pressed = ImGui::InvisibleButton("gauge_cancel", ImVec2((w + 16.0f) * sc.s, (size + 12.0f) * sc.s), ImGuiButtonFlags_EnableNav);
     ui_probe("gauge_cancel");
-    sc.write(display, size, x, y, "CANCEL", ImGui::IsItemHovered() || (ImGui::IsItemFocused() && ImGui::GetIO().NavVisible) ? YELLOW : CREAM);
+    const bool lit = ImGui::IsItemHovered() || (ImGui::IsItemFocused() && ImGui::GetIO().NavVisible);
+    if (lit) highlight_sound_lit("cancel");
+    sc.write(display, size, x, y, "CANCEL", lit ? YELLOW : CREAM);
     return pressed;
 }
 }
