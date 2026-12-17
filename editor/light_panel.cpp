@@ -242,6 +242,13 @@ void light_photo_panel(App *a, ImTextureID photo)
     const LightUi &ui = a->light;
     if (ImGui::Begin(PANEL_LIGHT_PHOTO)) {
         const bool running = app_light_busy(a);
+        if (a->kind == APP_KIND_LIGHT && ui.session.has_file) {
+            ImGui::BeginDisabled(app_ab_busy(a) != 0 || ui.drive.state == LIGHT_DRIVE_RUNNING);
+            if (ImGui::Button("A/B with the original")) app_retouch_ab_start(a);
+            ui_probe("light_ab");
+            ImGui::EndDisabled();
+            if (ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled)) ImGui::SetTooltip("Your light and the game's own, photographed at this node, time and camera. Space flips between them.");
+        }
         if (running) ImGui::TextDisabled("refreshing...");
         else if (ui.photo.rgba != nullptr) ImGui::TextDisabled("%s, node %d, %s", ui.session.track, ui.photo.node, light_ui_time_name(ui.time));
         if (ui.photo.rgba != nullptr && photo != 0) {   // the picture, as big as the window leaves room for; the last good one stays while the next is made

@@ -458,6 +458,8 @@ typedef struct {
 int app_ab_start(App *a);
 /* The same pair of a whole track: its photo at the Card step's picked node, then the CD stage's it looks like. 0 with why in the status. */
 int app_track_ab_start(App *a);
+/* a retouched light: the working light at the window's node, time and camera, then the game's own there (app_ab.c) */
+int app_retouch_ab_start(App *a);
 /* a photo of the pair is being taken or due */
 int app_ab_busy(const App *a);
 /* app_race_poll's: the race job ended */
@@ -690,6 +692,8 @@ void app_light_revert(App *a);
 int app_light_save(App *a);
 /* The photo: takes one now of the working copy at the track, time and node (the game headless, light_photo.h); refused, with light.error, with no game, no CD data or no file. */
 int app_light_photo(App *a);
+/* one photo of the A/B pair on LightUi::ab: the working light, or with `original` the game's own at `node` with the camera and time of the last one. 1, or 0 with `why` */
+int app_light_ab_photo(App *a, int original, unsigned node, char *why, size_t cap);
 /* Every frame, with the clock `now` in seconds: takes the photo job's output and picture, and starts the photo that is due once `now` is LIGHT_UI_SETTLE past the last
  * change. 1 while a job runs. */
 int app_light_poll(App *a, double now);

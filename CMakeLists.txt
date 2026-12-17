@@ -3147,6 +3147,8 @@ if(NOT EMSCRIPTEN)
             set_tests_properties(editor_kit_drive PROPERTIES TIMEOUT 600 SKIP_RETURN_CODE 77)
             add_test(NAME editor_track_ab COMMAND sh ${CMAKE_SOURCE_DIR}/tests/editor_track_ab.sh $<TARGET_FILE:tnfs-track-editor> $<TARGET_FILE:tnfs> ${CMAKE_SOURCE_DIR}/original ${CMAKE_SOURCE_DIR}/data $<TARGET_FILE:tnfs-studio>)   # a whole track's A/B with the original: both photos at the picked node, real game
             set_tests_properties(editor_track_ab PROPERTIES TIMEOUT 600 SKIP_RETURN_CODE 77)
+            add_test(NAME editor_retouch_ab COMMAND sh ${CMAKE_SOURCE_DIR}/tests/editor_retouch_ab.sh $<TARGET_FILE:tnfs-track-editor> $<TARGET_FILE:tnfs> ${CMAKE_SOURCE_DIR}/original ${CMAKE_SOURCE_DIR}/data)   # a retouched track's A/B with the original, real game
+            set_tests_properties(editor_retouch_ab PROPERTIES TIMEOUT 600 SKIP_RETURN_CODE 77)
         endif()
         add_test(NAME car_new COMMAND sh ${CMAKE_SOURCE_DIR}/tests/car_new.sh $<TARGET_FILE:tnfs-studio> ${CMAKE_SOURCE_DIR}/original ${CMAKE_SOURCE_DIR}/data $<TARGET_FILE:tnfs>)
         add_test(NAME car_card COMMAND sh ${CMAKE_SOURCE_DIR}/tests/car_card.sh $<TARGET_FILE:tnfs> $<TARGET_FILE:tnfs-studio> ${CMAKE_SOURCE_DIR}/original ${CMAKE_SOURCE_DIR}/data)

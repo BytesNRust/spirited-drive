@@ -9,15 +9,24 @@
 #include <string.h>
 
 /* the race job's photo, copied: it is freed by the job's next start */
-static int keep(AbPhoto *to, const RaceJob *job)
+static int keep(AbPhoto *to, const uint8_t *from, int w, int h)
 {
-    const size_t size = (size_t)job->photo_w * (size_t)job->photo_h * 4;
+    const size_t size = (size_t)w * (size_t)h * 4;
     uint8_t *rgba = malloc(size);
     if (rgba == NULL) return 0;
-    memcpy(rgba, job->photo, size);
+    memcpy(rgba, from, size);
     free(to->rgba);
-    to->rgba = rgba, to->w = job->photo_w, to->h = job->photo_h;
+    to->rgba = rgba, to->w = w, to->h = h;
     return 1;
+}
+
+/* the window opens on the project's photo */
+static void open_pair(App *a)
+{
+    a->ab.step = AB_IDLE;
+    a->ab.open = 1, a->ab.project = 1;
+    a->ab.serial++;
+    snprintf(a->status, sizeof a->status, "A/B: the project and the original, same track and moment");
 }
 
 int app_ab_start(App *a)
@@ -69,6 +78,48 @@ int app_track_ab_start(App *a)
     return 1;
 }
 
+/* a retouched light's pair: the window's node, time and camera, the working light first */
+int app_retouch_ab_start(App *a)
+{
+    LightUi *const ui = &a->light;
+    char why[APP_MSG];
+    if (app_race_busy(a) || car_race_busy(&a->race) || ui->drive.state == LIGHT_DRIVE_RUNNING) return snprintf(a->status, sizeof a->status, "the game is already running: wait for it, or stop it"), 0;
+    if (a->kind != APP_KIND_LIGHT || !ui->open || !ui->session.has_file) return snprintf(a->status, sizeof a->status, "A/B: this track has no light file to compare"), 0;
+    if (!app_check_game(a)) return a->settings_dialog = 1, 0;
+    if (a->export_src.cd[0] == '\0') return snprintf(a->status, sizeof a->status, "A/B: the game's files were not found (start the editor with --cd DIR)"), 0;
+    app_ab_close(a);
+    if (ui->photo.state == LIGHT_PHOTO_RUNNING) {   /* one game at a time: the window's own photo is made again after the pair */
+        light_photo_stop(&ui->photo);
+        ui->photo_serial = ui->edit_serial - 1;
+    }
+    if (!app_light_ab_photo(a, 0, 0, why, sizeof why)) return snprintf(a->status, sizeof a->status, "A/B: %s", why), 0;
+    a->ab.node = (unsigned)(ui->node < 0 ? 0 : ui->node);
+    a->ab.light = 1;
+    a->ab.step = AB_PROJECT;
+    snprintf(a->status, sizeof a->status, "A/B: taking the retouch's photo...");
+    return 1;
+}
+
+static void light_finished(App *a)
+{
+    const LightPhotoJob *const job = &a->light.ab;
+    const int project = a->ab.step == AB_PROJECT;
+    char why[APP_MSG];
+    why[0] = '\0';
+    if (job->state != LIGHT_PHOTO_DONE) snprintf(why, sizeof why, "%s", job->why);
+    else if (!keep(&a->ab.photo[project], job->rgba, job->w, job->h)) snprintf(why, sizeof why, "out of memory");
+    else if (!project) {
+        open_pair(a);
+        return;
+    } else if (app_light_ab_photo(a, 1, a->ab.node, why, sizeof why)) {
+        a->ab.step = AB_ORIGINAL;
+        snprintf(a->status, sizeof a->status, "A/B: taking the original's photo...");
+        return;
+    }
+    app_ab_close(a);
+    snprintf(a->status, sizeof a->status, "A/B: %s", why);
+}
+
 int app_ab_busy(const App *a)
 {
     return a->ab.step != AB_IDLE;
@@ -81,7 +132,7 @@ static void shoot_original(App *a)
     const RaceLook look = a->race.look;   /* the job's start clears the job */
     const int night = a->race.photo_night;
     snprintf(track, sizeof track, "%s", a->race.photo_track);
-    if (!keep(&a->ab.photo[1], &a->race)) {
+    if (!keep(&a->ab.photo[1], a->race.photo, a->race.photo_w, a->race.photo_h)) {
         app_ab_close(a);
         snprintf(a->status, sizeof a->status, "out of memory");
         return;
@@ -105,7 +156,7 @@ static void shoot_original(App *a)
 static void show(App *a)
 {
     uint8_t *mine = malloc((size_t)a->ab.photo[1].w * (size_t)a->ab.photo[1].h * 4);
-    if (!keep(&a->ab.photo[0], &a->race) || mine == NULL) {
+    if (!keep(&a->ab.photo[0], a->race.photo, a->race.photo_w, a->race.photo_h) || mine == NULL) {
         free(mine);
         app_ab_close(a);
         snprintf(a->status, sizeof a->status, "out of memory");
@@ -115,15 +166,16 @@ static void show(App *a)
     free(a->race.photo);
     a->race.photo = mine, a->race.photo_w = a->ab.photo[1].w, a->race.photo_h = a->ab.photo[1].h;
     a->race.photo_serial++;
-    a->ab.step = AB_IDLE;
-    a->ab.open = 1, a->ab.project = 1;
-    a->ab.serial++;
-    snprintf(a->status, sizeof a->status, "A/B: the project and the original, same track and moment");
+    open_pair(a);
 }
 
 void app_ab_finished(App *a)
 {
     if (a->ab.step == AB_IDLE) return;
+    if (a->ab.light) {   /* the Track light window's job, not the race's (app_light_poll) */
+        if (a->light.ab.state != LIGHT_PHOTO_RUNNING) light_finished(a);
+        return;
+    }
     if (!a->race.ok || a->race.photo == NULL) {   /* the status already says why */
         app_ab_close(a);
         return;
@@ -139,6 +191,7 @@ void app_ab_flip(App *a)
 
 void app_ab_close(App *a)
 {
+    if (a->ab.light) light_photo_stop(&a->light.ab);
     free(a->ab.photo[0].rgba), free(a->ab.photo[1].rgba);
     const int serial = a->ab.serial;
     memset(&a->ab, 0, sizeof a->ab);

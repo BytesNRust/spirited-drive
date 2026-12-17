@@ -297,6 +297,24 @@ static void test_masks(void)
     light_photo_free(&job);
 }
 
+/* the original's side of a retouch's A/B: the game's own light and masks, whatever the job holds */
+static void test_original_job(void)
+{
+    LightPhotoJob job;
+    memset(&job, 0, sizeof job);
+    char why[LIGHT_PHOTO_WHY];
+    setenv("FAKE_RECORD", record, 1);
+    setenv("FAKE_MODE", "", 1);
+    job.original = 1;
+    snprintf(job.masks, sizeof job.masks, "%s/maskssrc", dir);
+    CHECK(light_photo_start(&job, fake, dir, "CY1", 'N', 70, 0, 0, 4, NULL, 0, why, sizeof why));
+    run_to_end(&job);
+    CHECK(job.state == LIGHT_PHOTO_DONE && job.rgba != NULL);
+    const char *rec = read_all(record);
+    CHECK(strstr(rec, "CY1.txt") == NULL && strstr(rec, "masks=\n") != NULL && strstr(rec, "time=night start=70") != NULL);
+    light_photo_free(&job);
+}
+
 /* the rows the game made (TNFS_LIGHT_ROWS_BEFORE, in the scratch folder) are kept by time of day after the run, for the track they were taken of; none are asked for without the node count */
 static void test_made_rows(void)
 {
@@ -400,6 +418,7 @@ int main(void)
     test_command_refusals();
     test_job_done();
     test_masks();
+    test_original_job();
     test_made_rows();
     test_job_failures();
     test_job_stop();

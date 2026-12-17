@@ -15,6 +15,7 @@ linux-checks editor_clone
 linux-checks editor_clone_circuit
 linux-checks editor_library_open_retouch
 linux-checks editor_track_ab
+linux-checks editor_retouch_ab
 linux-checks editor_kit_folders
 linux-checks editor_live_client
 linux-checks editor_live_view
@@ -37,6 +38,7 @@ macos-checks editor_clone
 macos-checks editor_clone_circuit
 macos-checks editor_library_open_retouch
 macos-checks editor_track_ab
+macos-checks editor_retouch_ab
 macos-checks editor_kit_folders
 macos-checks editor_live_client
 macos-checks editor_live_view

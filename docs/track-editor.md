@@ -259,6 +259,8 @@ Textures whose PSD has no mask painted and no PNG (all of TR2, TR5 and TR7 at fi
 The **photo** of an original track shows its workspace's masks: the PNGs of `art-generated/track_masks` go in front of the game's own (`TNFS_TRACK_MASKS`, a copy in the photo's scratch folder), so a retouched PSD shows in the
 next photo (and in the comparison pictures).
 
+**A/B with the original** (the button above the photo, on a retouched track's light): the photo of your light, then one of the game's own at the same node, time of day, camera and HUD choice; one window flips between them (**Space**). The second is taken with no working copy and no workspace masks, so what differs is what you changed; an untouched retouch gives two identical pictures. Headless: the steps `ui-click:light_ab,ab`, then `print-ab` and `print-ab-diff`.
+
 **Deliver > Game repo...** (the **Tweak** panel of an original track or car) needs the game repo's `data/`: File > Settings... (**Game repo** > Choose...; kept as `repo data<TAB><path to the repo>/data` in `workspace.txt`, beside the recent
 list), or `--port-data DIR` for one run; the first Apply asks for it. It lists what would change in that `data/` (each light file by lines, each mask PNG by texels gained and lost, compared as marks, each file marked same, changed or new) and, on **Apply**, writes the changed and new ones into
 `data/track_light` and `data/track_masks/<TRACK>/` (for a car, `car_masks`, `dash_masks` and the colors into `core/formats/car_paint.c`). A file the repo has changed by itself is listed apart: **Replace**, **Skip** or **Cancel**. It is all or nothing, and it never commits or pushes. `tools/track_mask_fill_psd.py <workspace>/tracks data/track_masks` is the one-time migration step for PSDs whose mask
