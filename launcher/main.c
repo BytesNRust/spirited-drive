@@ -9,7 +9,7 @@
  * keyboard's, in the order given; "page: NAME" is printed at the start and after each, "why: TEXT" after one that was refused, "game ended: N" or "game not
  * started: why" for what Play did, "install: ..." for an install, and the run ends after N frames, the last of them and what was started, with a
  * "row: id|version|state|used=N|backups=N" line per mod of the Mods page (and "why: id: ..." for one that cannot be read, "licence: id: ..." for one whose card names it).
- * A --click of "drop:FILE" drops FILE on the window, one of "pick:PATH" answers the file dialog of Choose the game, one of
+ * A --click of "drop:FILE" drops FILE on the window, one of "pick:PATH" answers the file dialog of Choose the game, one of "key:NAME" presses and releases a key (an SDL key name), one of
  * "now:WIDGET" does not wait for what the catalogue still runs. */
 #include <SDL3/SDL.h>
 #include <SDL3/SDL_main.h>
@@ -643,6 +643,16 @@ int main(int argc, char **argv)
                 break;
             }
             phase = 1;
+        } else if (frame >= 2 && click < o.click_count && phase == 0 && strncmp(widget, "key:", 4) == 0) {
+            if (!manager_window_key(widget + 4, 1)) {
+                fprintf(stderr, "Spirited Drive Manager: no key '%s'\n", widget + 4);
+                status = 1;
+                break;
+            }
+            phase = 1;
+        } else if (phase == 1 && click < o.click_count && strncmp(o.clicks[click] + (now ? 4 : 0), "key:", 4) == 0) {
+            manager_window_key(o.clicks[click] + (now ? 8 : 4), 0);
+            phase = 3;
         } else if (phase == 1 && click < o.click_count && strncmp(o.clicks[click] + (now ? 4 : 0), "pad:", 4) == 0) {
             manager_window_pad_button(o.clicks[click] + (now ? 8 : 4), 0);
             phase = 3;

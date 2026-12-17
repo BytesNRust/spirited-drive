@@ -48,6 +48,8 @@ float manager_window_scale(void);
 int manager_window_find(const char *name, float *x, float *y);
 /* `text` as typed on the keyboard; it must stay until the events are read */
 void manager_window_type(const char *text);
+/* a key pressed (down 1) or released, by its SDL name (Down, Return, Escape...); 0: no such key */
+int manager_window_key(const char *name, int down);
 /* the tests' pad: a virtual gamepad plugged in (1, or 0), and one of its buttons ("start", "left", "r1"...) pressed (down 1) or let go (0); 0 for a name it does not know */
 int manager_window_pad_plug(void);
 int manager_window_pad_button(const char *name, int down);

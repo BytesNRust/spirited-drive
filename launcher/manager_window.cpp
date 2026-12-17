@@ -325,6 +325,20 @@ void manager_window_mouse(float x, float y, int button)
     SDL_PushEvent(&ev);
 }
 
+int manager_window_key(const char *name, int down)
+{
+    const SDL_Scancode code = SDL_GetScancodeFromName(name);
+    if (code == SDL_SCANCODE_UNKNOWN) return 0;
+    SDL_Event ev = {};
+    ev.type = down ? SDL_EVENT_KEY_DOWN : SDL_EVENT_KEY_UP;
+    ev.key.windowID = SDL_GetWindowID(g_win);
+    ev.key.scancode = code;
+    ev.key.key = SDL_GetKeyFromScancode(code, SDL_KMOD_NONE, false);
+    ev.key.down = down != 0;
+    SDL_PushEvent(&ev);
+    return 1;
+}
+
 // the tests' virtual pad: what a real one sends through SDL, so the Manager reads it as it reads a person's
 static SDL_Joystick *g_pad = nullptr;
 

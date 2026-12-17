@@ -103,6 +103,11 @@ void play_word(Manager *m, const Page &p)
     bool lit = false;
     ImGui::BeginDisabled(!can_play);
     if (spot("play", ImVec2(x - 8 * p.s, base - 78 * p.s), ImVec2(right + 8 * p.s, base + 10 * p.s), &lit, NAV_RIGHT, true)) m->play_asked = 1;
+    // PLAY has the focus before any move, with no cursor shown yet, and ImGui presses nothing then: A, Enter and Space play all the same
+    if (can_play && ImGui::IsItemFocused() && !ImGui::GetIO().NavVisible && !ImGui::IsPopupOpen(nullptr, ImGuiPopupFlags_AnyPopup)
+        && (ImGui::IsKeyPressed(ImGuiKey_GamepadFaceDown, false) || ImGui::IsKeyPressed(ImGuiKey_Enter, false) || ImGui::IsKeyPressed(ImGuiKey_KeypadEnter, false)
+            || ImGui::IsKeyPressed(ImGuiKey_Space, false)))
+        m->play_asked = 1;
     ImGui::EndDisabled();
     // a pad needs no first move to reach PLAY: it has the focus when the Manager starts and whenever the page is opened; Start plays from anywhere, but not over an open popup
     static int settled = 0;
