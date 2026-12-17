@@ -26,7 +26,7 @@ const char *const PROBES[PAGE_COUNT] = { "page_play", "page_setup", "page_editio
 const float ART_W = 960.0f, ART_H = 640.0f;
 const int ART_TILES = 4;
 const float HEADER_H = 90.0f;   // the header band at its top
-const float HEADER_SLICE = 0.08f;   // of the art's width: the plain part of the header left of its middle
+const float HEADER_SLICE = 0.0625f;   // of the art's width (60 px: whole, so no seam at the joints): the plain band between RUST and the middle
 const float PANEL_GAP = 16.0f, PANEL_SHADE = 0.72f;
 // the text menu at the left, as in the 1996 installer: its width, its first row, the rows' height and step, the left margin
 const float MENU_W = 216.0f, MENU_Y = 168.0f, MENU_ROW = 40.0f, MENU_STEP = 50.0f, LEFT = 16.0f, MENU_IN = 8.0f;

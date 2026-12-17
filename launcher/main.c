@@ -9,7 +9,7 @@
  * keyboard's, in the order given; "page: NAME" is printed at the start and after each, "why: TEXT" after one that was refused, "game ended: N" or "game not
  * started: why" for what Play did, "install: ..." for an install, and the run ends after N frames, the last of them and what was started, with a
  * "row: id|version|state|used=N|backups=N" line per mod of the Mods page (and "why: id: ..." for one that cannot be read, "licence: id: ..." for one whose card names it).
- * A --click of "drop:FILE" drops FILE on the window, one of "pick:PATH" answers the file dialog of Choose the game, "pickdir:PATH" the folder dialog of the data folder, "nochooser:cd" or "nochooser:data" answers that dialog as one that could not be shown, one of "key:NAME" presses and releases a key (an SDL key name), one of
+ * A --click of "drop:FILE" drops FILE on the window, one of "pick:PATH" answers the file dialog of Choose the game, "pickdir:PATH" the folder dialog of the data folder, "nochooser:cd" or "nochooser:data" answers that dialog as one that could not be shown, one "size:WxH" resizes the window (no smaller than its minimum), one of "key:NAME" presses and releases a key (an SDL key name), one of
  * "now:WIDGET" does not wait for what the catalogue still runs. */
 #include <SDL3/SDL.h>
 #include <SDL3/SDL_main.h>
@@ -756,6 +756,9 @@ int main(int argc, char **argv)
             printf("focus: %s\n", ui_probe_focused());
             printf("pad mode: %d\n", manager_window_pad_mode());
             printf("scale: %.2f\n", manager_window_scale());
+            int ww = 0, wh = 0;
+            manager_window_size(&ww, &wh);
+            printf("window size: %dx%d\n", ww, wh);
             if (m.page == PAGE_EDITIONS && model.why[0] != '\0') printf("why: %s\n", model.why);
             phase = 0;
         }
@@ -798,6 +801,15 @@ int main(int argc, char **argv)
             phase = 3;
         } else if (phase == 1 && click < o.click_count && strncmp(o.clicks[click] + (now ? 4 : 0), "pad:", 4) == 0) {
             manager_window_pad_button(o.clicks[click] + (now ? 8 : 4), 0);
+            phase = 3;
+        } else if (frame >= 2 && click < o.click_count && phase == 0 && strncmp(widget, "size:", 5) == 0) {
+            int w = 0, h = 0;
+            if (sscanf(widget + 5, "%dx%d", &w, &h) != 2) {
+                fprintf(stderr, "Spirited Drive Manager: no size '%s'\n", widget + 5);
+                status = 1;
+                break;
+            }
+            manager_window_resize(w, h);
             phase = 3;
         } else if (frame >= 2 && click < o.click_count && phase == 0 && !m.installing && strncmp(o.clicks[click], "drop:", 5) == 0) {
             manager_window_drop(o.clicks[click] + 5);

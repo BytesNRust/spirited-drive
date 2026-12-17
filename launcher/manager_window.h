@@ -31,6 +31,8 @@ void manager_window_pick_cd(int image);
 void manager_window_no_chooser(int data);
 /* a file's drop, as the system's; `path` must outlive the event */
 void manager_window_drop(const char *path);
+void manager_window_resize(int w, int h);
+void manager_window_size(int *w, int *h);   /* as the player dragging it to that size; SDL keeps the minimum */
 /* the PNG at `path` as a picture to draw, or NULL; SDL_DestroyTexture when done with it */
 SDL_Texture *manager_window_picture(const char *path);
 /* `rgb` (w x h, three bytes a pixel) as a picture to draw, or NULL */

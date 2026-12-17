@@ -83,7 +83,7 @@ void art_shown()
     SDL_Surface *const s = shot(0.0f, "", 0, 371);
     Uint8 r = 0, g = 0, b = 0;
     colour_at(s, 300, 85, &r, &g, &b);
-    check(r > 200 && g > 180 && b > 150, "the art's header rule (cream) is on the screen");
+    check(r > 160 && g < 60 && b < 50, "the art's header rule (red) is on the screen");
     SDL_DestroySurface(s);
 }
 
