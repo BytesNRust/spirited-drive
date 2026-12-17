@@ -18,6 +18,10 @@
 
 #include <stdio.h>
 #include <string.h>
+#if !defined(_WIN32) && !defined(__EMSCRIPTEN__)
+#include <signal.h>
+#include <unistd.h>
+#endif
 
 bool first_run_user_copy(char *out, size_t out_size)
 {
@@ -38,10 +42,41 @@ static SDL_MessageBoxFlags box_flags(void)
 #endif
 }
 
+/* port: SIGTERM and SIGHUP (kill, logout, a system shutdown) while a box or a file chooser is open end the game at once: SDL's handler turns them into a quit event
+ * that nobody reads there, and nothing is being written. Between the two calls only; SDL's handlers come back after. */
+#if !defined(_WIN32) && !defined(__EMSCRIPTEN__)
+typedef struct {
+    struct sigaction term, hup;
+} Signals;
+
+static void leave_now(int sig) { (void)sig, _exit(0); }
+
+static void leave_on_signal(Signals *old)
+{
+    struct sigaction sa;
+    memset(&sa, 0, sizeof sa);
+    sa.sa_handler = leave_now;
+    sigemptyset(&sa.sa_mask);
+    sigaction(SIGTERM, &sa, &old->term);
+    sigaction(SIGHUP, &sa, &old->hup);
+}
+
+static void signals_back(const Signals *old)
+{
+    sigaction(SIGTERM, &old->term, NULL);
+    sigaction(SIGHUP, &old->hup, NULL);
+}
+#else
+typedef int Signals;
+static void leave_on_signal(Signals *old) { (void)old; }
+static void signals_back(const Signals *old) { (void)old; }
+#endif
+
 /* development builds only: TNFS_FIRST_RUN_BOX stands in for the message box itself, so a headless test walks the wizard's own code: "quit" a box shown and closed
  * (the last button, Quit), "done-yes" / "done-no" a game installed without choosing or copying anything, then Yes / No to the usage data question,
  * "none" a box that cannot be shown,
- * "pick-none" the first button pressed and the chooser after it cancelled; NULL: the real box */
+ * "pick-none" the first button pressed and the chooser after it cancelled, "wait" a box that stays open, "pick-wait" the first button pressed and a chooser that never
+ * answers; NULL: the real box */
 static const char *box_stand_in(void)
 {
 #ifdef TNFS_SOURCE_DIR
@@ -53,14 +88,15 @@ static const char *box_stand_in(void)
 
 /* SDL's message box on Wayland is zenity's alone (KDE and others come without it): with the video driver down SDL can be asked for the X11 one, which draws its own box
  * (XWayland) with nothing installed. 1 shown and answered; 0 and the log says why. */
-static bool show_box(const SDL_MessageBoxData *box, int *pressed)
+static bool show_box_read(const SDL_MessageBoxData *box, int *pressed)
 {
     const char *const stand_in = box_stand_in();
     if (stand_in != NULL) {
         const bool shown = strcmp(stand_in, "none") != 0;
         const char *const seen = strcmp(box->title, FIRST_RUN_USAGE_TITLE) == 0 ? "usage box seen" : "start box seen";
         port_log("first run: %s (%s)\n", shown ? seen : "no message box", box->title);
-        if (strncmp(stand_in, "done-", 5) == 0 || strcmp(stand_in, "pick-none") == 0) *pressed = 0;   /* a finished install goes past the start box */
+        if (strncmp(stand_in, "done-", 5) == 0 || strncmp(stand_in, "pick-", 5) == 0) *pressed = 0;   /* a finished install goes past the start box */
+        while (strcmp(stand_in, "wait") == 0) SDL_Delay(30);
         return shown;
     }
     if (SDL_ShowMessageBox(box, pressed)) return true;
@@ -73,6 +109,15 @@ static bool show_box(const SDL_MessageBoxData *box, int *pressed)
     if (!shown) port_log("first run: no message box without the video driver either: %s\n", SDL_GetError());
     SDL_ResetHint(SDL_HINT_VIDEO_DRIVER);
     if (!SDL_InitSubSystem(SDL_INIT_VIDEO)) port_log("first run: the video driver did not come back: %s\n", SDL_GetError());
+    return shown;
+}
+
+static bool show_box(const SDL_MessageBoxData *box, int *pressed)
+{
+    Signals old;
+    leave_on_signal(&old);
+    const bool shown = show_box_read(box, pressed);
+    signals_back(&old);
     return shown;
 }
 
@@ -155,11 +200,14 @@ static bool no_chooser;   /* a chooser could not be shown: the wizard failed, th
  * zenity the wizard would just close) */
 static bool wait_picked(Picked *p, char *out, size_t out_size)
 {
+    Signals old;
+    leave_on_signal(&old);
     while (!SDL_GetAtomicInt(&p->done)) {
         SDL_Event e;
         while (SDL_PollEvent(&e)) {}
         SDL_Delay(30);
     }
+    signals_back(&old);
     if (p->failed) {
         no_chooser = true;
         static const char *const QUIT[] = { FIRST_RUN_BUTTON_QUIT };
@@ -174,7 +222,8 @@ static bool wait_picked(Picked *p, char *out, size_t out_size)
 static bool pick_folder(char *out, size_t out_size)
 {
     Picked p = { 0 };
-    if (box_stand_in() != NULL) return false;   /* "pick-none": cancelled */
+    const char *const stand_in = box_stand_in();
+    if (stand_in != NULL) return strcmp(stand_in, "pick-wait") == 0 && wait_picked(&p, out, out_size);   /* "pick-none": cancelled */
     SDL_ShowOpenFolderDialog(picked_path, &p, NULL, NULL, false);
     return wait_picked(&p, out, out_size);
 }
