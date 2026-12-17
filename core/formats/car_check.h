@@ -10,12 +10,16 @@
 #include <stddef.h>
 
 typedef enum { CAR_CHECK_ERROR, CAR_CHECK_WARNING } CarCheckSeverity;
-typedef struct { CarCheckSeverity severity; char text[200]; } CarCheckItem;
+/* the Studio step where a finding is fixed; NOWHERE: no step of its own */
+typedef enum { CAR_CHECK_NOWHERE, CAR_CHECK_MODEL, CAR_CHECK_LOOK } CarCheckPlace;
+typedef struct { CarCheckSeverity severity; CarCheckPlace place; char text[200]; } CarCheckItem;
 typedef struct { CarCheckItem *item; size_t count, cap; } CarCheckList;
 
 void car_check_free(CarCheckList *list);
 /* one finding appended; 0 when out of memory */
 int car_check_add(CarCheckList *list, CarCheckSeverity severity, const char *format, ...) __attribute__((format(printf, 3, 4)));
+/* the findings appended since the list had `from` of them are fixed at `place` */
+void car_check_place(CarCheckList *list, size_t from, CarCheckPlace place);
 size_t car_check_count(const CarCheckList *list, CarCheckSeverity severity);
 /* the wheel findings of `mesh` (the near mesh) appended to `list`; 0 only when out of memory */
 int car_check_wheels(const MeshDesc *mesh, CarCheckList *list);

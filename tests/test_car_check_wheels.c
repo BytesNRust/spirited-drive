@@ -56,6 +56,7 @@ static size_t findings(const Car *c, CarCheckList *l, const char *want)
 {
     car_check_free(l);
     CHECK(car_check_wheels(&c->d, l));
+    for (size_t i = 0; i < l->count; i++) CHECK(l->item[i].place == CAR_CHECK_MODEL);   /* a wheel is fixed on the Model step */
     if (want != NULL) {
         int found = 0;
         for (size_t i = 0; i < l->count; i++) found += strstr(l->item[i].text, want) != NULL;

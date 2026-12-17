@@ -120,7 +120,13 @@ static int masks(const char *kit, CarCheckList *list)
 
 int car_kit_check(const char *kit, CarCheckList *list)
 {
-    return model(kit, list) && masks(kit, list);
+    const size_t from = list->count;
+    if (!model(kit, list)) return 0;
+    car_check_place(list, from, CAR_CHECK_MODEL);
+    const size_t after = list->count;
+    if (!masks(kit, list)) return 0;
+    car_check_place(list, after, CAR_CHECK_LOOK);
+    return 1;
 }
 
 int car_check_command(int argc, char **argv, ExchangeError *err)
