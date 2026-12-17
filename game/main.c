@@ -590,6 +590,9 @@ int main(int argc, char **argv)
     stats_sender_set();
     platform_set_user_dir(opt.user);   /* port: before the log opens in it */
     port_log_set_command_run(opt.update_check || opt.install != NULL || opt.check_mod != NULL || opt.uninstall != NULL || opt.mods_list || opt.engine_sound != NULL);   /* no window: the game's runs stay as they are */
+    char data_dir[1200];   /* port: the player's data folder is held for the run: not while it is being moved, and never a new one in place of one that is not there */
+    const PlatformDataFolder data_folder = platform_data_folder_hold(data_dir, sizeof data_dir);
+    if (data_folder != PLATFORM_DATA_HELD) return platform_data_folder_says(GAME_NAME, data_folder, data_dir), EXIT_FAILURE;
     platform_open_log(opt.mods);   /* before anything can stop the run: the report of a run with no game data is in spirited-drive.log too */
     if (opt.mods != NULL && opt.user == NULL) {   /* port: a run with --mods but no --user writes to the player's own folder (settings, records, log): say which, so a test run does not surprise */
         char user[1200];

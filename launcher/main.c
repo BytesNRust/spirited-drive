@@ -31,6 +31,7 @@
 #include "game_name.h"
 #include "highlight_sound.h"
 #include "platform/platform.h"
+#include "game/sys/data_folder.h"
 #include "tnfs_version.h"
 #include "ui_probe.h"
 #include "manager_gauge.h"
@@ -69,19 +70,15 @@ static int options_read(int argc, char **argv, Options *o)
     return 1;
 }
 
-/* the game's player folder: --user, else $TNFS_PREF_DIR (tests, modders), else the one the game uses (platform_user_sdl3.c) */
+/* the game's player folder, as the game finds it (game/sys/data_folder.h) */
 static void player_folder(const Options *o, char *out, size_t cap)
 {
+    DataFolder found;
+    data_folder_find(o->user, &found);
+    out[0] = '\0';   /* a folder location.cfg names that is not there: none, nothing is made or written */
     const char *const env = SDL_getenv("TNFS_PREF_DIR");
-    const char *const own = o->user != NULL ? o->user : env != NULL && env[0] != '\0' ? env : NULL;
-    out[0] = '\0';
-    if (own != NULL) {
-        snprintf(out, cap, "%s", own);
-        return;
-    }
-    char *const pref = SDL_GetPrefPath(NULL, GAME_NAME);
-    if (pref != NULL) snprintf(out, cap, "%s", pref);
-    SDL_free(pref);
+    if (found.state == DATA_FOLDER_GIVEN) SDL_snprintf(out, cap, "%s", o->user != NULL ? o->user : env);   /* a named folder stays as it was typed */
+    else if (found.state == DATA_FOLDER_DEFAULT || found.state == DATA_FOLDER_MOVED) SDL_snprintf(out, cap, "%s", found.dir);
 }
 
 static int is_file(const char *path, void *ctx)
@@ -519,8 +516,10 @@ int main(int argc, char **argv)
     player_folder(&o, player, sizeof player);
 
     if (player[0] != '\0') platform_set_user_dir(player);
+    char data_dir[DATA_FOLDER_PATH];
+    if (platform_data_folder_hold(data_dir, sizeof data_dir) == PLATFORM_DATA_BUSY) return platform_data_folder_says("Spirited Drive Manager", PLATFORM_DATA_BUSY, data_dir), 1;
     port_old_files_migrate();   /* before a setting is read or anything is counted, as in the game */
-    const int new_install = port_usage_new_install();   /* before anything writes a settings file */
+    const int new_install = player[0] != '\0' && port_usage_new_install();   /* before anything writes a settings file */
     static EditionsModel model;
     static Manager m; /* the editions' list is large */
     static CatalogueRun catalogue;

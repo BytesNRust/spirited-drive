@@ -5,6 +5,7 @@
 #include "formats/path_case.h"
 #include "formats/validate.h"
 #include "game/sys/key_latch.h"
+#include "game/sys/data_folder.h"
 #include "game/sys/data_path.h"
 #include "game/sys/file_url.h"
 #include "game/sys/port_log.h"
@@ -174,7 +175,11 @@ static void migrate_user_files(const char *mods_dir)
 {
     char dir[1200], from[1300];
     if (sdl3_user_dir(dir, sizeof dir) == NULL) return;
-    if (sdl3_user_override[0] == '\0' && SDL_getenv("TNFS_PREF_DIR") == NULL) platform_migrate_user_folders(dir);   /* the OS's own folder: what the old names held comes along */
+    if (sdl3_user_override[0] == '\0' && SDL_getenv("TNFS_PREF_DIR") == NULL) {
+        DataFolder folder;
+        data_folder_find(NULL, &folder);
+        if (folder.state == DATA_FOLDER_DEFAULT) platform_migrate_user_folders(dir);   /* the old names are beside the default folder, not a moved one */
+    }
     if (mods_dir != NULL && mods_dir[0] != '\0') {   /* --mods no longer holds the player's files: those it did (<mods>/user/) move to the player's folder */
         SDL_snprintf(from, sizeof from, "%s/user/", mods_dir);
         const int moved = platform_move_user_files(from, dir);

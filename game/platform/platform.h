@@ -190,6 +190,12 @@ void platform_set_user_dir(const char *dir);
 /* The player's writable folder with its trailing '/': --user DIR, else $TNFS_PREF_DIR (tests, modders), else the OS's own, one folder named after the game
  * (SDL_GetPrefPath with no organisation: ~/Library/Application Support/Spirited Drive/ on macOS). False when there is none. */
 bool platform_user_dir(char *out, size_t out_size);
+/* Takes the data folder's shared lock for the run (game/sys/data_folder.h), before anything is written there. MISSING: location.cfg names a folder that is not there,
+ * BUSY: it is being moved; `where` gets the folder. */
+typedef enum { PLATFORM_DATA_HELD, PLATFORM_DATA_MISSING, PLATFORM_DATA_BUSY } PlatformDataFolder;
+PlatformDataFolder platform_data_folder_hold(char *where, size_t cap);
+/* The same said to the player (a system box and stderr), for the program that stops. */
+void platform_data_folder_says(const char *title, PlatformDataFolder why, const char *where);
 /* Opens that folder in the OS file browser. 1 when the OS took the request, 0 when there is no folder or it could not. */
 int platform_open_user_dir(void);
 /* the file browser on the folder the logs are in (the user folder's "logs"): Customize Spirited Drive's Open the log folder. 1 when it was asked to open */

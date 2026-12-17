@@ -4,6 +4,7 @@
 
 #include "formats/modpath.h"
 #include "formats/validate.h"
+#include "game/sys/data_folder.h"
 #include "game/sys/key_latch.h"
 #include "game/sys/data_path.h"
 #include "game/sys/file_url.h"
@@ -30,21 +31,13 @@
 #endif
 #include "platform/sdl3/platform_sdl3_private.h"
 
-/* The XDG spec has XDG_DATA_HOME used only when it is an absolute path; SDL takes an empty or a relative one as it is (no folder at all, or one under wherever the game was
- * started from), so such a value is dropped before SDL is asked. */
-static void ignore_bad_xdg_data_home(void)
-{
-#ifdef SDL_PLATFORM_LINUX
-    const char *const xdg = SDL_getenv("XDG_DATA_HOME");
-    if (xdg != NULL && xdg[0] != '/') SDL_UnsetEnvironmentVariable(SDL_GetEnvironment(), "XDG_DATA_HOME");
-#endif
-}
+/* The player's folder: --user DIR, else $TNFS_PREF_DIR (tests, modders), else the data folder (game/sys/data_folder.h: where location.cfg says, else one folder named
+ * USER_FOLDER_NAME in the OS's per-user data directory). NULL when the platform has none, or the one location.cfg names is not there. --mods has no say in it. */
+static DataFolder found;   /* without --user and the variable: looked for once, a run keeps its folder */
+static int looked;
 
-/* The player's folder: --user DIR, else $TNFS_PREF_DIR (tests, modders), else one folder named USER_FOLDER_NAME in the OS's per-user data directory
- * (SDL_GetPrefPath without an organisation, so no tnfs/tnfs). NULL when the platform has none. --mods has no say in it. */
 const char *sdl3_user_dir(char *out, size_t out_size)
 {
-    static char *pref;
     if (sdl3_user_override[0] != '\0') {
         SDL_snprintf(out, out_size, "%s", sdl3_user_override);
         SDL_CreateDirectory(out);
@@ -56,18 +49,44 @@ const char *sdl3_user_dir(char *out, size_t out_size)
         SDL_CreateDirectory(out);
         return out;
     }
-    if (pref == NULL) {
-        ignore_bad_xdg_data_home();
-        pref = SDL_GetPrefPath(NULL, USER_FOLDER_NAME);
+    if (!looked) {
+        data_folder_find(NULL, &found);
+        looked = found.state != DATA_FOLDER_NONE;
     }
-    if (pref == NULL) return NULL;
-    SDL_snprintf(out, out_size, "%s", pref);
+    if (found.state != DATA_FOLDER_DEFAULT && found.state != DATA_FOLDER_MOVED) return NULL;
+    SDL_snprintf(out, out_size, "%s", found.dir);
     return out;
+}
+
+PlatformDataFolder platform_data_folder_hold(char *where, size_t cap)
+{
+    static DataFolderLock *held;
+    char dir[DATA_FOLDER_PATH];
+    if (cap > 0) where[0] = '\0';
+    if (sdl3_user_dir(dir, sizeof dir) == NULL) {
+        if (found.state != DATA_FOLDER_MISSING) return PLATFORM_DATA_HELD;   /* no folder at all: the run goes on as it did */
+        SDL_snprintf(where, cap, "%s", found.dir[0] != '\0' ? found.dir : found.base);
+        return PLATFORM_DATA_MISSING;
+    }
+    SDL_snprintf(where, cap, "%s", dir);
+    if (held == NULL) held = data_folder_lock(dir);   /* kept until the program ends */
+    return held != NULL ? PLATFORM_DATA_HELD : PLATFORM_DATA_BUSY;
 }
 
 bool platform_user_dir(char *out, size_t out_size)
 {
     return sdl3_user_dir(out, out_size) != NULL;
+}
+
+void platform_data_folder_says(const char *title, PlatformDataFolder why, const char *where)
+{
+    char text[1500];
+    SDL_snprintf(text, sizeof text,
+                 why == PLATFORM_DATA_MISSING ? "The data folder was not found:\n%s\n\nIs its drive connected? Nothing was changed."
+                                              : "The data folder is being moved:\n%s\n\nStart again when that has finished.",
+                 where);
+    fprintf(stderr, "%s\n", text);
+    (void)SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR, title, text, NULL);
 }
 
 int platform_open_user_dir(void)

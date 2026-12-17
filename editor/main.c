@@ -23,6 +23,7 @@
 #include "capture.h"
 #include "car_race.h"
 #include "game_find.h"
+#include "game/sys/data_folder.h"
 #include "light_photo.h"
 #include "mask_changes.h"
 #include "formats/png.h"
@@ -1011,6 +1012,20 @@ int main(int argc, char **argv)
         default_game(game, sizeof game, tried, sizeof tried, memo, sizeof memo);
         o.game = game;
     }
+    DataFolder data;   /* the game's player folder, as the game finds it (a test run, with --frames, holds none, and reads one only when no --cd names the game's files) */
+    memset(&data, 0, sizeof data);
+    data.state = DATA_FOLDER_NONE;
+    if (o.frames == 0 || o.user != NULL || o.cd == NULL) data_folder_find(o.user, &data);
+    const char *const data_dir = data.state == DATA_FOLDER_DEFAULT || data.state == DATA_FOLDER_MOVED || data.state == DATA_FOLDER_GIVEN ? data.dir : "";
+    DataFolderLock *data_lock = NULL;   /* held while Studio runs: the data folder is not moved under it */
+    if (data_dir[0] != '\0' && (o.frames == 0 || o.user != NULL)) {
+        data_lock = data_folder_lock(data_dir);
+        if (data_lock == NULL) {
+            fprintf(stderr, "the data folder is being moved: %s\n", data_dir);
+            if (o.frames == 0) SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR, "Spirited Drive Studio", "The data folder is being moved.\n\nStart again when that has finished.", NULL);
+            return 0;
+        }
+    }
     App *app = calloc(1, sizeof *app);
     if (app == NULL) return 1;
     int status = 1;
@@ -1020,20 +1035,16 @@ int main(int argc, char **argv)
     if (o.dir != NULL) opened = app_open_any(app, o.dir, o.game, o.user != NULL ? o.user : "", generic_art);
     else app_begin(app, o.game, o.user != NULL ? o.user : "", generic_art);   /* nothing given: the start screen */
     {   // the interactive test drives show the game as the player set it up: the --user folder, or the game's own player folder on a normal start (read only; a test run, with --frames, keeps the fixed values)
-        char *own = o.user == NULL && o.frames == 0 ? SDL_GetPrefPath(NULL, "Spirited Drive") : NULL;
         char player[APP_PATH];
-        car_race_player_dir(o.user, own, player, sizeof player);
+        car_race_player_dir(o.user, o.frames == 0 ? data_dir : NULL, player, sizeof player);
         car_race_set_player(player);
         shine_draw_set_soft(car_race_player_shine_soft());   // the Preview's body shine has the soft edges the player chose
         shine_draw_set_render_scale(car_race_player_render_scale());   // from the player's render scale 2 up
-        SDL_free(own);
     }
     app_psd_setup(app, SDL_GetBasePath(), o.psd_root);
     if (opened) {
         ExportSource sources;
-        char *pref = o.cd == NULL && o.user == NULL ? SDL_GetPrefPath(NULL, "Spirited Drive") : NULL;   /* the game's player folder, where its own copy of the game's files is: not asked (it makes the folder) when something names it */
-        car_export_source(o.game, o.user != NULL ? o.user : "", pref, o.cd, o.port_data, &sources);
-        SDL_free(pref);
+        car_export_source(o.game, o.user != NULL ? o.user : "", o.cd == NULL && o.user == NULL && data_dir[0] != '\0' ? data_dir : NULL, o.cd, o.port_data, &sources);   /* pref: where the game's own copy of the game's files is */
         app->cd_given = o.cd != NULL;
         app_set_export_source(app, &sources);
         app_set_game_lookup(app, tried, memo);
@@ -1068,5 +1079,6 @@ int main(int argc, char **argv)
     }
     app_free(app);
     free(app);
+    data_folder_unlock(data_lock);
     return status;
 }
