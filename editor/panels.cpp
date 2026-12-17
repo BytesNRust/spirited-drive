@@ -24,7 +24,7 @@ extern "C" {
 #include "shortcut_keys.h"
 }
 
-const char *const PANEL_LOG = "Log", *const PANEL_CHANGES = "Changes", *const PANEL_POINTS = "Points", *const PANEL_LIMITS = "Limits", *const PANEL_PROBLEMS = "Problems", *const PANEL_NODE = "Point", *const PANEL_PROJECT = "Project", *const PANEL_TRACK = "Track", *const PANEL_GAMEPLAY = "Gameplay", *const PANEL_SCENERY = "Scenery",
+const char *const PANEL_LOG = "Log", *const PANEL_CHANGES = "Changes", *const PANEL_FILES = "Files", *const PANEL_POINTS = "Points", *const PANEL_LIMITS = "Limits", *const PANEL_PROBLEMS = "Problems", *const PANEL_NODE = "Point", *const PANEL_PROJECT = "Project", *const PANEL_TRACK = "Track", *const PANEL_GAMEPLAY = "Gameplay", *const PANEL_SCENERY = "Scenery",
                   *const PANEL_ROAD_KEY = "Road profile";   // the window's title, and the start of its header ("Road profile at point 3")
 
 namespace {

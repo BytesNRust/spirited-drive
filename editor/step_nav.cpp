@@ -101,7 +101,7 @@ void steps_of(const App *a, Steps *out)
 // the panels every step keeps: the bottom row
 bool always(const char *name)
 {
-    return strcmp(name, PANEL_PROBLEMS) == 0 || strcmp(name, PANEL_LOG) == 0 || strcmp(name, PANEL_CHANGES) == 0;
+    return strcmp(name, PANEL_PROBLEMS) == 0 || strcmp(name, PANEL_LOG) == 0 || strcmp(name, PANEL_CHANGES) == 0 || strcmp(name, PANEL_FILES) == 0;
 }
 
 struct Kept {
@@ -269,6 +269,7 @@ void step_nav_layout(const App *a, unsigned int dock)
     ImGui::DockBuilderDockWindow(PANEL_PROBLEMS, bottom);
     ImGui::DockBuilderDockWindow(PANEL_LOG, bottom);
     ImGui::DockBuilderDockWindow(PANEL_CHANGES, bottom);
+    ImGui::DockBuilderDockWindow(PANEL_FILES, bottom);
     ImGui::DockBuilderFinish(dock);
 }
 
