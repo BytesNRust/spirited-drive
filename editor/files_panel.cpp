@@ -51,7 +51,7 @@ void files_panel(App *a)
         if (listing.root != a->dir || ImGui::IsWindowAppearing()) read_listing(a->dir);
         if (ImGui::Button("Refresh")) read_listing(a->dir);
         ImGui::SameLine();
-        help_marker("The project's own files. What Studio makes from them (build/, studio/) is left out. Show opens the folder with the file selected; Open hands it to the program the system has for it.");
+        help_marker("The project's own files. What Studio makes from them (build/, studio/) is left out. Show opens the folder with the file selected; Open, on pictures, sounds, texts and data, hands it to the program the system has for it.");
         if (listing.all < 0) ImGui::TextDisabled("The project's folder cannot be read");
         else if (static_cast<size_t>(listing.all) > listing.file.size()) ImGui::TextDisabled("Only the first %zu of %d are listed", listing.file.size(), listing.all);
         for (const ProjectFile &f : listing.file) {
@@ -75,10 +75,12 @@ void files_panel(App *a)
                 if (ImGui::SmallButton("Show")) snprintf(a->reveal, sizeof a->reveal, "%s", full);
                 snprintf(probe, sizeof probe, "files_show_%s", f.path);
                 ui_probe(probe);
-                ImGui::SameLine();
-                if (ImGui::SmallButton("Open")) snprintf(a->open_file, sizeof a->open_file, "%s", full);
-                snprintf(probe, sizeof probe, "files_open_%s", f.path);
-                ui_probe(probe);
+                if (project_files_may_open(f.path)) {
+                    ImGui::SameLine();
+                    if (ImGui::SmallButton("Open")) snprintf(a->open_file, sizeof a->open_file, "%s", full);
+                    snprintf(probe, sizeof probe, "files_open_%s", f.path);
+                    ui_probe(probe);
+                }
                 ImGui::SameLine();
                 ImGui::TextUnformatted(name);
             }

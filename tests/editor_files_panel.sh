@@ -20,6 +20,11 @@ echo "$out" | grep -qx "reveal: $kit/mod.ini" || fail "Show does not point at mo
 out=$(run "$kit" --steps "$front,ui-click:files_open_mod.ini,patience:3" 2>&1) || fail "Open: $out"
 echo "$out" | grep -qx "open file: $kit/mod.ini" || fail "Open does not open mod.ini: $(echo "$out" | grep '^open file')"
 
+# a project can be someone else's: a script is shown in its folder, never opened
+printf 'echo x\n' >"$kit/run.bat"
+out=$(run "$kit" --steps "$front,ui-absent:files_open_run.bat,ui-click:files_show_run.bat,patience:3" 2>&1) || fail "A script in the project: $out"
+echo "$out" | grep -qx "reveal: $kit/run.bat" || fail "Show does not point at the script: $(echo "$out" | grep '^reveal')"
+
 # a folder is closed until it is clicked
 out=$(run "$kit" --steps "$front,ui-absent:files_open_specs/pdn.tsv,ui-click:files_row_specs,patience:3,ui-click:files_open_specs/pdn.tsv,patience:3" 2>&1) || fail "A folder opened: $out"
 echo "$out" | grep -qx "open file: $kit/specs/pdn.tsv" || fail "the file in the folder is not opened: $(echo "$out" | grep '^open file')"
