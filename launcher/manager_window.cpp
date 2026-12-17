@@ -37,11 +37,22 @@ void SDLCALL game_picked(void *, const char *const *files, int)
     SDL_SetAtomicInt(&g_game_ready, 1);
 }
 
+// a dialog that could not be shown answers with no list at all (a cancel is an empty one): 1 the CD's, 2 the data folder's
+SDL_AtomicInt g_no_chooser;
+#ifdef __linux__   // Linux with neither a desktop portal nor zenity
+const char *const NO_CD_CHOOSER = "No file chooser: sudo apt install zenity (Fedora: dnf), or drop the CD folder or .ISO on this window.";
+const char *const NO_DATA_CHOOSER = "No file chooser: sudo apt install zenity (Fedora: sudo dnf install zenity), then try again.";
+#else
+const char *const NO_CD_CHOOSER = "No file chooser could be opened: drop the CD folder or .ISO on this window.";
+const char *const NO_DATA_CHOOSER = "No file chooser could be opened: the data folder stays where it is.";
+#endif
+
 SDL_AtomicInt g_data_ready;
 char g_data[INSTALL_PATH_MAX];
 
 void SDLCALL data_picked(void *, const char *const *files, int)
 {
+    if (files == nullptr) SDL_SetAtomicInt(&g_no_chooser, 2);
     if (files == nullptr || files[0] == nullptr || SDL_GetAtomicInt(&g_data_ready)) return;
     SDL_strlcpy(g_data, files[0], sizeof g_data);
     SDL_SetAtomicInt(&g_data_ready, 1);
@@ -52,6 +63,7 @@ char g_cd[INSTALL_PATH_MAX];
 
 void SDLCALL cd_picked(void *, const char *const *files, int)
 {
+    if (files == nullptr) SDL_SetAtomicInt(&g_no_chooser, 1);
     if (files == nullptr || files[0] == nullptr || SDL_GetAtomicInt(&g_cd_ready)) return;
     SDL_strlcpy(g_cd, files[0], sizeof g_cd);
     SDL_SetAtomicInt(&g_cd_ready, 1);
@@ -214,6 +226,8 @@ void manager_window_pick_game(void)
 #endif
 }
 
+void manager_window_no_chooser(int data) { (data ? data_picked : cd_picked)(nullptr, nullptr, 0); }
+
 void manager_window_drop(const char *path)
 {
     SDL_Event ev = {};
@@ -268,6 +282,8 @@ int manager_window_events(Manager *m)
         if (!m->installing) SDL_strlcpy(m->zip, g_picked, sizeof m->zip);
         SDL_SetAtomicInt(&g_picked_ready, 0);
     }
+    const int none = SDL_SetAtomicInt(&g_no_chooser, 0);
+    if (none != 0) SDL_strlcpy(m->message, none == 2 ? NO_DATA_CHOOSER : NO_CD_CHOOSER, sizeof m->message);
     if (SDL_GetAtomicInt(&g_data_ready)) {
         SDL_strlcpy(m->data_picked, g_data, sizeof m->data_picked);
         SDL_SetAtomicInt(&g_data_ready, 0);

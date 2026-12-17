@@ -27,6 +27,8 @@ void manager_window_pick_game(void);
 void manager_window_pick_data(void);
 /* the system's dialog for the CD: its folder, or with `image` an ISO image; the one picked goes to m->cd_source at a later manager_window_events */
 void manager_window_pick_cd(int image);
+/* answers the CD's dialog (`data`: the data folder's) as SDL does when it cannot show one: a scripted run */
+void manager_window_no_chooser(int data);
 /* a file's drop, as the system's; `path` must outlive the event */
 void manager_window_drop(const char *path);
 /* the PNG at `path` as a picture to draw, or NULL; SDL_DestroyTexture when done with it */
