@@ -25,22 +25,22 @@ run() {
 }
 mkdir "$work/player"
 
-run "drop:$cd_files" now:gauge_cancel
+run "drop:$cd_files" assist_next assist_next now:gauge_cancel
 has "copy: running"
 has "copy: cancelled"
 [ ! -e "$work/player/gamedata/NFS_WIN.EXE" ] || fail "a cancelled copy was installed"
 counted first_start || fail "the first start was not counted"
 
-# a copy that cannot be written, in a player folder with a long name: the reason stays inside the CD DATA row (above y 262)
+# a copy that cannot be written, in a player folder with a long name: the reason stays inside the panel, above its buttons
 long="$work/a player folder with a very long name, one of those that go on and on/and another one inside it, just as long as that"
 mkdir -p "$long"
 chmod a-w "$long"
-"$manager" --user "$long" --game "$work/no-game" --frames 3 --click "drop:$cd_files" --click pad:up > "$work/out" 2>&1 || fail "the Manager did not run (failed copy)"
+"$manager" --user "$long" --game "$work/no-game" --frames 3 --click "drop:$cd_files" --click assist_next --click assist_next --click pad:up > "$work/out" 2>&1 || fail "the Manager did not run (failed copy)"
 chmod u+w "$long"
 has "copy: failed"
 box=$(sed -n 's/^error box: //p' "$work/out" | tail -1)
 [ -n "$box" ] || fail "the failed copy's reason is not shown"
-echo "$box" | awk -F'|' '{ exit !($2 >= 190 && $2 + $4 <= 262 && $1 + $3 <= 800) }' || fail "the reason runs out of its row: $box"
+echo "$box" | awk -F'|' '{ exit !($2 >= 190 && $2 + $4 <= 410 && $1 + $3 <= 936) }' || fail "the reason runs out of its panel: $box"
 
 # the status block says the CD is there as soon as it is copied, while the question is still open
 mkdir "$work/asking"
@@ -50,7 +50,7 @@ has "copy: ask-usage"
 grep -q '^status: Installed|' "$work/out" || fail "the status block while asking: $(grep '^status' "$work/out" | tail -1)"
 
 # the question's two buttons sit side by side: a pad's left and right move between them, No is answered with it, and the Manager goes to Play with PLAY focused
-run "drop:$cd_files" pad:right pad:left pad:right pad:a
+run "drop:$cd_files" assist_next assist_next pad:right pad:left pad:right pad:a
 walked=$(sed -n '/^copy: ask-usage$/,$s/^focus: //p' "$work/out" | head -3 | tr '\n' ' ')
 [ "$walked" = "setup_usage_no setup_usage_yes setup_usage_no " ] || fail "the pad on the usage question: $walked"
 [ "$(last page)|$(last focus)" = "Play|play" ] || fail "the answer did not lead to PLAY: page $(last page), focus $(last focus)"
