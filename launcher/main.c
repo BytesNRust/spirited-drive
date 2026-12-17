@@ -23,6 +23,7 @@
 #include "game/sys/appimage_menu.h"
 #include "game/sys/edition_file.h"
 #include "game/sys/mod_store.h"
+#include "game/sys/port_old_files.h"
 #include "game/sys/port_stats.h"
 #include "game/sys/port_usage.h"
 #include "game/sys/usage_run.h"
@@ -310,9 +311,10 @@ static void count_first_start(void) { port_stats_event(STATS_FIRST_START); }
 static void usage_answered(int yes) { port_stats_event(yes ? STATS_USAGE_YES : STATS_USAGE_NO); }
 
 /* Setup's copy of the CD: a first start, counted like the game's own wizard. A folder or an image dropped on Setup is one chosen. */
+static Uint64 copy_began;   /* when Setup opened, for the seconds it reports */
+
 static void copy_step(Manager *m, int scripted, int new_install, const char *data)
 {
-    static Uint64 began;
     static SetupCopyState said;
     SetupCopy *const c = &m->copy;
     if (m->page == PAGE_SETUP && !m->setup.installed && !c->open && c->state != SETUP_COPY_DONE && m->player_folder[0] != '\0') {
@@ -320,9 +322,9 @@ static void copy_step(Manager *m, int scripted, int new_install, const char *dat
         stats_sender_set();
         usage_run_setup();
         setup_copy_open(c, count_first_start);
-        began = SDL_GetTicks();
+        copy_began = SDL_GetTicks();
     }
-    const int seconds = (int)((SDL_GetTicks() - began) / 1000);
+    const int seconds = (int)((SDL_GetTicks() - copy_began) / 1000);
     const size_t len = strlen(m->zip);
     if (c->open && len > 0 && (len < 4 || SDL_strcasecmp(m->zip + len - 4, ".zip") != 0)) {
         SDL_strlcpy(m->cd_source, m->zip, sizeof m->cd_source);
@@ -357,6 +359,7 @@ static void copy_step(Manager *m, int scripted, int new_install, const char *dat
     manager_copy_why(c, why, sizeof why);
     if (why[0] != '\0') printf("why: %s\n", why);
     if (c->state == SETUP_COPY_DONE) {
+        m->cd_set = installed_find_cd();   /* the copy just made is the CD from now on */
         setup_read(m, data);
         setup_print(m);
     }
@@ -498,6 +501,7 @@ int main(int argc, char **argv)
     player_folder(&o, player, sizeof player);
 
     if (player[0] != '\0') platform_set_user_dir(player);
+    port_old_files_migrate();   /* before a setting is read or anything is counted, as in the game */
     const int new_install = port_usage_new_install();   /* before anything writes a settings file */
     static EditionsModel model;
     static Manager m; /* the editions' list is large */
@@ -642,7 +646,7 @@ int main(int argc, char **argv)
         manager_window_present();
         if (done) break;
     }
-    setup_copy_close(&m.copy, 0);
+    setup_copy_close(&m.copy, (int)((SDL_GetTicks() - copy_began) / 1000));
     catalogue_run_quit(&catalogue);
     detail_clear(&m.detail);
     install_wait(&job);

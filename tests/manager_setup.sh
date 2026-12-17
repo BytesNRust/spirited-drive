@@ -68,6 +68,7 @@ has "choose: image"
 # statistics turned off in the old settings layout are honoured: the old files move before anything is counted
 mkdir "$work/old"
 printf 'update_check=0\n' > "$work/old/extras.cfg"
+printf 'laps=5\n' > "$work/old/port.cfg"   # an old layout: port.cfg still holds settings
 TNFS_STATS_DRYRUN=9.9.9 TNFS_NO_SEND=1 "$manager" --user "$work/old" --game "$game" --frames 3 --click "pad:l1" > "$work/out" 2>&1 || fail "the Manager did not run (old settings)"
 [ -e "$work/old/extras.cfg.bak" ] || fail "the old settings were not moved"
 ! grep -qx "first_start=1" "$work/old/stats.cfg" 2>/dev/null || fail "counted with statistics off"
