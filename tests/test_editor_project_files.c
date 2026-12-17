@@ -91,6 +91,14 @@ int main(void)
     write_text("mine.png", "again");
     CHECK(!project_files_revert(mine, "/tmp/no-such-file-here", backup, why, sizeof why) && why[0] != '\0', "a game file that is not there");
     CHECK(holds(mine, "again") && holds(backup, "edited"), "a failed revert changed something");
+    char second[512], third[512];
+    snprintf(second, sizeof second, "%s/studio/reverted/art/mine.2.png", g_root), snprintf(third, sizeof third, "%s/studio/reverted/art/mine.3.png", g_root);
+    CHECK(project_files_revert(mine, game, backup, why, sizeof why), "second revert: %s", why);
+    CHECK(holds(mine, "original"), "the second revert did not write the game's file");
+    CHECK(holds(backup, "edited") && holds(second, "again"), "the second revert lost a kept copy");
+    write_text("mine.png", "once more");
+    CHECK(project_files_revert(mine, game, backup, why, sizeof why), "third revert: %s", why);
+    CHECK(holds(second, "again") && holds(third, "once more"), "the third revert lost a kept copy");
 
     char cmd[512];
     snprintf(cmd, sizeof cmd, "rm -r %s", g_root);

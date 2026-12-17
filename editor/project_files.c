@@ -109,6 +109,16 @@ static uint8_t *slurp(const char *path, size_t *len)
     return data;
 }
 
+/* `path`, or the first of name.2.ext, name.3.ext... that is free: a copy kept earlier stays */
+static void free_name(const char *path, char *out, size_t cap)
+{
+    const char *const slash = strrchr(path, '/'), *const dot = strrchr(path, '.');
+    const int stem = dot != NULL && (slash == NULL || dot > slash + 1) ? (int)(dot - path) : (int)strlen(path);
+    struct stat st;
+    snprintf(out, cap, "%s", path);
+    for (int n = 2; stat(out, &st) == 0; n++) snprintf(out, cap, "%.*s.%d%s", stem, path, n, path + stem);
+}
+
 int project_files_revert(const char *mine, const char *game, const char *backup, char *why, size_t why_cap)
 {
     size_t new_len = 0, old_len = 0;
@@ -120,13 +130,15 @@ int project_files_revert(const char *mine, const char *game, const char *backup,
     else if (old_data == NULL) snprintf(why, why_cap, "cannot read %s", mine);
     else {
         char dir[2048];
-        snprintf(dir, sizeof dir, "%s", backup);
+        free_name(backup, dir, sizeof dir);
+        char keep[2048];
+        memcpy(keep, dir, sizeof keep);
         for (char *s = strchr(dir + 1, '/'); s != NULL; s = strchr(s + 1, '/')) {
             *s = '\0';
             mkdir(dir, 0755);   /* there already for most */
             *s = '/';
         }
-        ok = fsio_write_atomic(backup, old_data, old_len, &err) && fsio_write_atomic(mine, new_data, new_len, &err);
+        ok = fsio_write_atomic(keep, old_data, old_len, &err) && fsio_write_atomic(mine, new_data, new_len, &err);
         if (!ok) snprintf(why, why_cap, "%s", err.message);
     }
     free(new_data), free(old_data);
