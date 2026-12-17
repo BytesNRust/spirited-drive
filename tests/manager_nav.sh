@@ -26,6 +26,8 @@ mkdir -p "$work/player/gamedata"
 printf 'mode=restomod\n' > "$work/player/manager.ini"   # these check Restomod's editions; a fresh install is Restored
 : > "$work/player/gamedata/NFS_WIN.EXE"
 : > "$work/player/gamedata/.accepted"
+mkdir -p "$work/player/editions"
+printf 'name=Alpha\ncars=viper\ntracks=alpine\n' > "$work/player/editions/alpha.ini"
 printf '#!/bin/sh\nexit 0\n' > "$game"
 chmod +x "$game"
 
@@ -55,4 +57,9 @@ at setup_open_data page_setup pad:right
 at setup_choose_game page_setup pad:right pad:down
 at star_link page_setup pad:right pad:down pad:down pad:down pad:down pad:down pad:down pad:down
 at page_setup page_setup pad:right pad:down pad:left
+# the menu ends in EXIT
+at page_exit page_setup pad:down pad:down pad:down pad:down
+# the edition is offered only when there is one besides Standard: without it the middle column ends at the profiles
+rm -r "$work/player/editions"
+at mode_restomod pad:left pad:down pad:down
 echo ok
