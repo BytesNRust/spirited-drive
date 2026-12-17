@@ -23,6 +23,8 @@ int manager_window_events(Manager *m);
 void manager_window_pick_zip(void);
 /* the system's file dialog for the game's program; the one picked goes to m->picked_game at a later manager_window_events */
 void manager_window_pick_game(void);
+/* the system's folder dialog for the data folder; the one picked goes to m->data_picked */
+void manager_window_pick_data(void);
 /* the system's dialog for the CD: its folder, or with `image` an ISO image; the one picked goes to m->cd_source at a later manager_window_events */
 void manager_window_pick_cd(int image);
 /* a file's drop, as the system's; `path` must outlive the event */

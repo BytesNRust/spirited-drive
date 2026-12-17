@@ -9,7 +9,7 @@
  * keyboard's, in the order given; "page: NAME" is printed at the start and after each, "why: TEXT" after one that was refused, "game ended: N" or "game not
  * started: why" for what Play did, "install: ..." for an install, and the run ends after N frames, the last of them and what was started, with a
  * "row: id|version|state|used=N|backups=N" line per mod of the Mods page (and "why: id: ..." for one that cannot be read, "licence: id: ..." for one whose card names it).
- * A --click of "drop:FILE" drops FILE on the window, one of "pick:PATH" answers the file dialog of Choose the game, one of "key:NAME" presses and releases a key (an SDL key name), one of
+ * A --click of "drop:FILE" drops FILE on the window, one of "pick:PATH" answers the file dialog of Choose the game, "pickdir:PATH" the folder dialog of the data folder, one of "key:NAME" presses and releases a key (an SDL key name), one of
  * "now:WIDGET" does not wait for what the catalogue still runs. */
 #include <SDL3/SDL.h>
 #include <SDL3/SDL_main.h>
@@ -28,6 +28,7 @@
 #include "game/sys/port_usage.h"
 #include "game/sys/usage_run.h"
 #include "game_find.h"
+#include "data_choice.h"
 #include "game_name.h"
 #include "highlight_sound.h"
 #include "platform/platform.h"
@@ -375,6 +376,32 @@ static void copy_step(Manager *m, int scripted, int new_install, const char *dat
     }
 }
 
+/* step 2's CHANGE: the folder picked becomes the data folder, and what was read from the old one is read again */
+static void data_choice_step(Manager *m, int scripted, char *player, size_t cap, const char *given)
+{
+    if (m->data_pick_asked) {
+        if (scripted) printf("choose: data folder\n");
+        else manager_window_pick_data();
+        m->data_pick_asked = 0;
+    }
+    if (m->data_picked[0] == '\0') return;
+    char target[PATH_CAP], why[MANAGER_MESSAGE];
+    m->message[0] = '\0';
+    if (!data_choice_apply(m->data_base, player, SDL_GetBasePath(), m->data_picked, target, sizeof target, why, sizeof why)) {
+        SDL_strlcpy(m->message, why, sizeof m->message);
+    } else {
+        SDL_strlcpy(player, target, cap);
+        platform_set_user_dir(player);
+        play_choice_load(player, &m->choice);
+        editions_read(m);
+        m->cd_set = installed_find_cd();
+        m->free_stale = 1;
+        setup_read(m, given);
+        setup_print(m);
+    }
+    m->data_picked[0] = '\0';
+}
+
 /* starts the game Play asked for, and says how it ended */
 static void play_step(Manager *m, PlayRun *run, const char *user, int managed_updates, const char *data)
 {
@@ -536,6 +563,9 @@ int main(int argc, char **argv)
     m.page = m.shown = PAGE_PLAY;
     m.menu = menu;
     m.player_folder = player;
+    static DataFolder found;
+    data_folder_find(o.user, &found);
+    m.data_base = found.state == DATA_FOLDER_DEFAULT || found.state == DATA_FOLDER_MOVED ? found.base : "";
     m.game = game;
     m.model = &model;
     play_choice_load(player, &m.choice);
@@ -591,6 +621,7 @@ int main(int argc, char **argv)
         if (model.revision != listed) listed = model.revision, m.detail_stale = 1, editions_read(&m);
         if (m.page != before && m.page == PAGE_INSTALLED) m.rows_stale = 1; /* files may have changed since */
         if ((m.page != before && m.page == PAGE_SETUP) || (m.mode_chosen && !m.setup.done[2] && m.setup.done[1])) setup_read(&m, o.data);
+        data_choice_step(&m, scripted, player, sizeof player, o.data);
         copy_step(&m, scripted, new_install, o.data);
         installed_step(&m, &job);
         catalogue_step(&m, &job);
@@ -647,6 +678,9 @@ int main(int argc, char **argv)
             phase = 3;
         } else if (frame >= 2 && click < o.click_count && phase == 0 && strncmp(o.clicks[click], "pick:", 5) == 0) {
             SDL_strlcpy(m.picked_game, o.clicks[click] + 5, sizeof m.picked_game);
+            phase = 3;
+        } else if (frame >= 2 && click < o.click_count && phase == 0 && strncmp(o.clicks[click], "pickdir:", 8) == 0) {
+            SDL_strlcpy(m.data_picked, o.clicks[click] + 8, sizeof m.data_picked);
             phase = 3;
         } else if (frame >= 2 && click < o.click_count && phase == 0 && strncmp(widget, "pad:", 4) == 0) {
             if (!manager_window_pad_button(widget + 4, 1)) {

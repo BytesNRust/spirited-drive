@@ -37,6 +37,16 @@ void SDLCALL game_picked(void *, const char *const *files, int)
     SDL_SetAtomicInt(&g_game_ready, 1);
 }
 
+SDL_AtomicInt g_data_ready;
+char g_data[INSTALL_PATH_MAX];
+
+void SDLCALL data_picked(void *, const char *const *files, int)
+{
+    if (files == nullptr || files[0] == nullptr || SDL_GetAtomicInt(&g_data_ready)) return;
+    SDL_strlcpy(g_data, files[0], sizeof g_data);
+    SDL_SetAtomicInt(&g_data_ready, 1);
+}
+
 SDL_AtomicInt g_cd_ready;
 char g_cd[INSTALL_PATH_MAX];
 
@@ -47,6 +57,8 @@ void SDLCALL cd_picked(void *, const char *const *files, int)
     SDL_SetAtomicInt(&g_cd_ready, 1);
 }
 }
+
+void manager_window_pick_data(void) { SDL_ShowOpenFolderDialog(data_picked, nullptr, g_win, nullptr, false); }
 
 void manager_window_pick_cd(int image)
 {
@@ -255,6 +267,10 @@ int manager_window_events(Manager *m)
     if (SDL_GetAtomicInt(&g_picked_ready)) {
         if (!m->installing) SDL_strlcpy(m->zip, g_picked, sizeof m->zip);
         SDL_SetAtomicInt(&g_picked_ready, 0);
+    }
+    if (SDL_GetAtomicInt(&g_data_ready)) {
+        SDL_strlcpy(m->data_picked, g_data, sizeof m->data_picked);
+        SDL_SetAtomicInt(&g_data_ready, 0);
     }
     if (SDL_GetAtomicInt(&g_cd_ready)) {
         SDL_strlcpy(m->cd_source, g_cd, sizeof m->cd_source);
