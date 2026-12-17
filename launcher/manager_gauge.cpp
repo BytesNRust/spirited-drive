@@ -17,7 +17,7 @@ const float LEFT = 16.0f, PANEL_TOP = 548.0f;
 const float HUB_X = 465.0f, HUB_Y = 345.0f, FILL_R = 204.7f, FIRST_DEG = 145.0f, SWEEP_DEG = 240.0f, TO_RAD = 3.14159265f / 180.0f;
 const int STEPS = 120;
 const ImU32 CREAM = IM_COL32(0xE8, 0xD0, 0xB0, 255), WHITE = IM_COL32(0xF6, 0xF2, 0xEA, 255), BLACK = IM_COL32(0, 0, 0, 255);
-const ImU32 YELLOW = IM_COL32(0xF8, 0xD8, 0x30, 255);
+const ImU32 YELLOW = IM_COL32(0xFF, 0xE2, 0x58, 255);
 
 // cream up to the middle of the counter, then orange to red, see-through: the numbers read under it
 ImU32 fill_colour(float t)

@@ -5,6 +5,7 @@
 #include "editions_page.h"
 #include "help_marker.h"
 #include "imgui.h"
+#include "manager_draw.h"
 #include "manager_fonts.h"
 #include "manager_gauge.h"
 #include "manager_play_page.h"
@@ -27,8 +28,8 @@ const float HEADER_H = 90.0f;   // the header band at its top
 const float PANEL_GAP = 16.0f, PANEL_SHADE = 0.72f;
 // the text menu at the left, as in the 1996 installer: its width, its first row, the rows' height and step, the left margin
 const float MENU_W = 216.0f, MENU_Y = 168.0f, MENU_ROW = 40.0f, MENU_STEP = 50.0f, LEFT = 16.0f;
-const ImU32 CREAM = IM_COL32(0xE8, 0xD0, 0xB0, 255), BAR = IM_COL32(0xF8, 0xC8, 0x00, 255), ON_BAR = IM_COL32(0x50, 0, 0, 255);
-const ImU32 LINE = IM_COL32(0x70, 0x30, 0x28, 255), SHADOW = IM_COL32(0, 0, 0, 255), TITLE_RED = IM_COL32(0xEE, 0, 0, 255);
+const ImU32 BAR = IM_COL32(0xF8, 0xC8, 0x00, 255), ON_BAR = IM_COL32(0x50, 0, 0, 255);
+const ImU32 LINE = IM_COL32(0x70, 0x30, 0x28, 255), TITLE_WHITE = IM_COL32(0xF6, 0xF2, 0xEA, 255);
 const float UI_FONT_HEADING = 36.0f;
 
 // the pages the menu has: Editions and Mods stay hidden until they ship, the Catalogue until it is published
@@ -63,23 +64,27 @@ void text_menu(Manager *m, float scale)
         const bool locked = !m->setup.installed && i != PAGE_SETUP;   // Setup first: nothing else opens with no copy of the CD
         ImGui::SetCursorScreenPos(at);
         ImGui::PushStyleColor(ImGuiCol_Header, BAR);
-        ImGui::PushStyleColor(ImGuiCol_HeaderActive, BAR);
-        ImGui::PushStyleColor(ImGuiCol_HeaderHovered, on ? BAR : IM_COL32(0xF8, 0xC8, 0x00, 60));
+        ImGui::PushStyleColor(ImGuiCol_HeaderActive, on ? BAR : SHADE);
+        ImGui::PushStyleColor(ImGuiCol_HeaderHovered, on ? BAR : SHADE);
+        ImGui::PushStyleColor(ImGuiCol_NavCursor, 0);
         ImGui::BeginDisabled(locked);
         if (ImGui::Selectable(name, on, 0, ImVec2(MENU_W * scale, MENU_ROW * scale))) m->page = static_cast<ManagerPage>(i);
         ui_probe(PROBES[i]);
+        const bool hovered = ImGui::IsItemHovered(), focused = ImGui::IsItemFocused() && ImGui::GetIO().NavVisible;
+        const bool lit = !on && !locked && (hovered || focused);
+        if (lit && !hovered) d->AddRectFilled(ImGui::GetItemRectMin(), ImGui::GetItemRectMax(), SHADE);   // a pad's or a key's focus, shaded as the pointer's
         ImGui::EndDisabled();
         if (locked) why_disabled("Set up first.");
-        ImGui::PopStyleColor(3);
+        ImGui::PopStyleColor(4);
         const ImVec2 text(at.x + LEFT * scale, at.y + (MENU_ROW * scale - size) * 0.5f);
         if (!on) d->AddText(font, size, ImVec2(text.x + 2 * scale, text.y + 2 * scale), SHADOW, label);
-        d->AddText(font, size, text, on ? ON_BAR : locked ? LINE : CREAM, label);
+        d->AddText(font, size, text, on ? ON_BAR : locked ? LINE : lit ? LIT : CREAM, label);
         const float y = at.y + (MENU_ROW + 5) * scale;
         d->AddRectFilled(ImVec2(at.x + LEFT * scale, y), ImVec2(at.x + (MENU_W - LEFT) * scale, y + scale), LINE);
     }
 }
 
-// the page's name, big, under the header: red with a cream edge and a black shadow
+// the page's name, big, under the header: white with a black shadow, as the original installer's
 void page_title(Manager *m, float scale)
 {
     char title[32];
@@ -87,13 +92,10 @@ void page_title(Manager *m, float scale)
     for (char *c = title; *c != '\0'; ++c) *c = static_cast<char>(SDL_toupper(*c));
     ImDrawList *const d = ImGui::GetWindowDrawList();
     ImFont *const font = manager_font_display();
-    const float size = UI_FONT_HEADING * scale, edge = 2 * scale;
-    const ImVec2 view = ImGui::GetMainViewport()->WorkPos, at(view.x + LEFT * scale, view.y + (HEADER_H + 24) * scale);
-    d->AddText(font, size, ImVec2(at.x + edge + 2 * scale, at.y + edge + 2 * scale), SHADOW, title);
-    for (int i = 0; i < 9; ++i) {
-        if (i != 4) d->AddText(font, size, ImVec2(at.x + edge * (i % 3 - 1), at.y + edge * (i / 3 - 1)), CREAM, title);
-    }
-    d->AddText(font, size, at, TITLE_RED, title);
+    const float size = UI_FONT_HEADING * scale;
+    const ImVec2 view = ImGui::GetMainViewport()->WorkPos, at(view.x + (LEFT - 3) * scale, view.y + (HEADER_H + 3) * scale);
+    d->AddText(font, size, ImVec2(at.x + 3 * scale, at.y + 3 * scale), SHADOW, title);
+    d->AddText(font, size, at, TITLE_WHITE, title);
 }
 
 const float DETAIL_CHARS = 32.0f;
