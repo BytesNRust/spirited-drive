@@ -35,7 +35,7 @@ run page_setup
 [ "$(last menu)" = "added" ] || fail "at start: menu '$(last menu)'"
 [ -e "$entries/spirited-drive-appimage.desktop" ] || fail "no game entry"
 
-run setup_menu
+run page_setup setup_menu
 [ "$(last menu)" = "removed" ] || fail "after REMOVE: menu '$(last menu)'"
 [ ! -e "$entries/spirited-drive-appimage.desktop" ] && [ ! -e "$entries/spirited-drive-manager-appimage.desktop" ] || fail "REMOVE left an entry"
 
@@ -43,7 +43,7 @@ run page_setup
 [ "$(last menu)" = "removed" ] || fail "the next start: menu '$(last menu)'"
 [ ! -e "$entries/spirited-drive-appimage.desktop" ] || fail "the next start made the entry again"
 
-run setup_menu
+run page_setup setup_menu
 [ "$(last menu)" = "added" ] || fail "after ADD: menu '$(last menu)'"
 [ -e "$entries/spirited-drive-manager-appimage.desktop" ] || fail "ADD made no entry"
 
