@@ -14,7 +14,8 @@
 
 namespace {
 
-const float PANEL_Y = 168.0f, PANEL_W = 276.0f, PANEL_Y1 = 450.0f;
+const float PANEL_Y = 168.0f, PANEL_W = 240.0f, PANEL_Y1 = 450.0f;
+const float ROW_X = 250.0f, ROW_END = PANEL_X + PANEL_W - 14.0f;   // the panel's rows, lit across its width
 const float EDGE = 26.0f, LEFT = 16.0f, RULE_Y = 472.0f;
 const float ROWS[4] = { 506.0f, 540.0f, 574.0f, 608.0f };   // the baselines the status rows and the links share
 const char *const MISSING = "\xE2\x80\x94";
@@ -30,7 +31,7 @@ void profile_radios(Manager *m, const Page &p)
         const float top = 212.0f + i * 38.0f;
         const bool on = m->choice.mode == i;
         bool lit = false;
-        if (spot(PROFILE_PROBES[i], ImVec2(p.x(254), p.y(top - 4)), ImVec2(p.x(286) + width_of(p, NAMES[i], 24) + 8 * p.s, p.y(top + 30)), &lit, NAV_MIDDLE, on && i != PLAY_RESTOMOD)) m->choice.mode = i, m->mode_chosen = 1;
+        if (spot(PROFILE_PROBES[i], ImVec2(p.x(ROW_X), p.y(top - 4)), ImVec2(p.x(ROW_END), p.y(top + 30)), &lit, NAV_MIDDLE, on && i != PLAY_RESTOMOD)) m->choice.mode = i, m->mode_chosen = 1;
         if (lit) highlight_sound_lit(PROFILE_PROBES[i]);
         if (lit) p.d->AddRectFilled(ImGui::GetItemRectMin(), ImGui::GetItemRectMax(), SHADE);
         const ImU32 colour = lit ? LIT : CREAM, radio = on ? YELLOW : colour;   // only the radio's button says which one is on
@@ -47,7 +48,7 @@ void edition_row(Manager *m, const Page &p, const char *id, const char *name)
     SDL_snprintf(probe, sizeof probe, "edition_%s", id[0] != '\0' ? id : "original");
     upper(shown, sizeof shown, name);
     const bool on = SDL_strcmp(m->choice.edition, id) == 0;
-    const ImVec2 row(SDL_max(220.0f * p.s, width_of(p, shown, 24) + 16 * p.s), 32 * p.s);
+    const ImVec2 row(SDL_max((ROW_END - ROW_X - 16.0f) * p.s, width_of(p, shown, 24) + 16 * p.s), 32 * p.s);
     ImGui::PushID(probe);   // two editions may share a name
     ImGui::PushStyleColor(ImGuiCol_Header, YELLOW);
     ImGui::PushStyleColor(ImGuiCol_HeaderHovered, on ? YELLOW : SHADE);
@@ -75,10 +76,10 @@ void edition_selector(Manager *m, const Page &p)
     char shown[sizeof m->editions[0].name];
     upper(shown, sizeof shown, name);
     put(p, p.x(258), p.y(334), "EDITION", 17, mods ? DIM : SHADED);
-    const float width = width_of(p, shown, 24), tri = p.x(258) + width + 14 * p.s;
+    const float tri = p.x(ROW_END - 24);   // the list's arrow at the row's end
     bool lit = false;
     ImGui::BeginDisabled(!mods);
-    if (spot("edition", ImVec2(p.x(254), p.y(362)), ImVec2(tri + 22 * p.s, p.y(396)), &lit, NAV_MIDDLE, true)) ImGui::OpenPopup("editions");
+    if (spot("edition", ImVec2(p.x(ROW_X), p.y(362)), ImVec2(p.x(ROW_END), p.y(396)), &lit, NAV_MIDDLE, true)) ImGui::OpenPopup("editions");
     ImGui::EndDisabled();
     lit = lit && mods;
     if (lit) highlight_sound_lit("edition");
@@ -86,7 +87,7 @@ void edition_selector(Manager *m, const Page &p)
     const ImU32 colour = lit ? LIT : mods ? CREAM : SHADED;
     put(p, p.x(258), p.y(366), shown, 24, colour);
     p.d->AddTriangleFilled(ImVec2(tri, p.y(375)), ImVec2(tri + 16 * p.s, p.y(375)), ImVec2(tri + 8 * p.s, p.y(385)), colour);
-    ImGui::SetNextWindowPos(ImVec2(p.x(254), p.y(398)));
+    ImGui::SetNextWindowPos(ImVec2(p.x(ROW_X), p.y(398)));
     if (ImGui::BeginPopup("editions")) {
         edition_row(m, p, "", STANDARD);
         for (int i = 0; i < m->edition_count; ++i) edition_row(m, p, m->editions[i].id, m->editions[i].name);
@@ -129,7 +130,7 @@ void page_note(const Manager *m, const Page &p)
     const char *note = m->message[0] != '\0' ? m->message : m->choice.mode == PLAY_RESTOMOD ? m->notice : "";
     if (note[0] == '\0') return;
     ImFont *const font = ImGui::GetFont();
-    p.d->AddText(font, UI_FONT_BODY * p.s, ImVec2(p.x(258), p.y(398)), CREAM, note, nullptr, 246 * p.s);
+    p.d->AddText(font, UI_FONT_BODY * p.s, ImVec2(p.x(258), p.y(398)), CREAM, note, nullptr, (ROW_END - 258.0f) * p.s);
 }
 
 void star(const Page &p, float cx, float cy)

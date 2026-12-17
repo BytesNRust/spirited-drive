@@ -28,10 +28,10 @@ const int ART_TILES = 4;
 const float HEADER_H = 90.0f;   // the header band at its top
 const float PANEL_GAP = 16.0f, PANEL_SHADE = 0.72f;
 // the text menu at the left, as in the 1996 installer: its width, its first row, the rows' height and step, the left margin
-const float MENU_W = 216.0f, MENU_Y = 168.0f, MENU_ROW = 40.0f, MENU_STEP = 50.0f, LEFT = 16.0f;
+const float MENU_W = 216.0f, MENU_Y = 168.0f, MENU_ROW = 40.0f, MENU_STEP = 50.0f, LEFT = 16.0f, MENU_IN = 8.0f;
 const ImU32 BAR = IM_COL32(0xF8, 0xC8, 0x00, 255), ON_BAR = IM_COL32(0x50, 0, 0, 255);
 const ImU32 LINE = IM_COL32(0x70, 0x30, 0x28, 255), TITLE_WHITE = IM_COL32(0xF6, 0xF2, 0xEA, 255);
-const float UI_FONT_HEADING = 36.0f;
+const float UI_FONT_HEADING = 48.0f;
 
 // the pages the menu has: Editions and Mods stay hidden until they ship, the Catalogue until it is published
 bool page_shown(int page)
@@ -63,16 +63,16 @@ void text_menu(Manager *m, float scale)
         const ImVec2 at(ImGui::GetMainViewport()->WorkPos.x, ImGui::GetMainViewport()->WorkPos.y + (MENU_Y + MENU_STEP * row++) * scale);
         const bool on = m->page == i;
         const bool locked = !m->setup.installed && i != PAGE_SETUP;   // Setup first: nothing else opens with no copy of the CD
-        // a row reaches half the items' spacing further on each side; past the window's left edge, ImGui would drop a pad's focus at its next press
+        // the row's shade stays MENU_IN inside the menu's box; ImGui draws it half the items' spacing wider on each side
         const float reach = SDL_floorf(ImGui::GetStyle().ItemSpacing.x * 0.5f);
-        ImGui::SetCursorScreenPos(ImVec2(at.x + reach, at.y));
+        ImGui::SetCursorScreenPos(ImVec2(at.x + MENU_IN * scale + reach, at.y));
         ImGui::PushStyleColor(ImGuiCol_Header, BAR);
         ImGui::PushStyleColor(ImGuiCol_HeaderActive, on ? BAR : SHADE);
         ImGui::PushStyleColor(ImGuiCol_HeaderHovered, on ? BAR : SHADE);
         ImGui::PushStyleColor(ImGuiCol_NavCursor, 0);
         ImGui::BeginDisabled(locked);
         take_focus(PROBES[i]);
-        if (ImGui::Selectable(name, on, 0, ImVec2(MENU_W * scale - reach, MENU_ROW * scale))) m->page = static_cast<ManagerPage>(i);
+        if (ImGui::Selectable(name, on, 0, ImVec2((MENU_W - 2.0f * MENU_IN) * scale - 2.0f * reach, MENU_ROW * scale))) m->page = static_cast<ManagerPage>(i);
         ui_probe(PROBES[i]);
         nav_item(PROBES[i], NAV_MENU, on);
         const bool hovered = ImGui::IsItemHovered(), focused = ImGui::IsItemFocused() && ImGui::GetIO().NavVisible;

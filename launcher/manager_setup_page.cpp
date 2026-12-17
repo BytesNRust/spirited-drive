@@ -68,8 +68,7 @@ bool word(const Page &p, const char *probe, const char *text, float right, float
     ImGui::EndDisabled();
     lit = lit && enabled;
     if (lit) highlight_sound_lit(probe);
-    if (lit) p.d->AddRectFilled(ImGui::GetItemRectMin(), ImGui::GetItemRectMax(), SHADE);
-    put(p, x, p.y(top), text, BUTTON_PT, lit ? LIT : enabled ? YELLOW : SHADED);
+    put(p, x, p.y(top), text, BUTTON_PT, lit ? LIT : enabled ? CREAM : SHADED);   // only the letters light
     return pressed;
 }
 
