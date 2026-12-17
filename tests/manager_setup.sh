@@ -1,8 +1,8 @@
 #!/bin/sh
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Spirited Drive Manager's Setup tab, headless: with no copy of the CD the Manager opens on Setup, and no other tab opens (the menu greys
-# them, L1 and R1 included); Choose starts the game (its first-run wizard, a script here), and once the copy is there the steps
-# are ticked and everything opens. A game that ends without a copy says so. The steps come from the files, so they are right on any start.
+# them, L1 and R1 included); Choose asks for the CD, a folder that is not the game is refused and counted, and once the copy is there
+# the steps are ticked and everything opens (a real copy made here: manager_setup_copy.sh). The steps come from the files, so they are right on any start.
 # usage: manager_setup.sh <tnfs-launcher>
 set -eu
 manager=$1
@@ -56,12 +56,30 @@ run pad:l1
 [ "$(last page)" = "Setup" ] || fail "L1 left Setup with no copy of the CD: $(last page)"
 [ ! -f "$work/args" ] || fail "the game was started with no copy of the CD"
 
-# a wizard left without finishing
+# Choose asks for the CD's folder or an image of it: the game is not started
 run setup_choose
-[ -f "$work/args" ] || fail "Choose did not start the game"
-[ "$(tr '\n' ' ' < "$work/args")" = "--user $work/player " ] || fail "the game got: $(tr '\n' ' ' < "$work/args")"
-has "setup not finished"
-has "setup: 1=todo 2=waits 3=waits 4=waits"
+has "choose: folder"
+run setup_choose_iso
+has "choose: image"
+[ ! -f "$work/args" ] || fail "Choose started the game"
+
+# a folder that is not the game: refused with why, nothing to use as it is, and the player's first start counted once
+mkdir "$work/junk"
+: > "$work/junk/readme.txt"
+export TNFS_STATS_DRYRUN=9.9.9 TNFS_NO_SEND=1
+run "drop:$work/junk"
+has "copy: refused"
+has "why: The game's files are not there."
+[ "$(grep -c 'would send first_start ' "$work/out")" = 1 ] || fail "first_start not counted once"
+grep -q 'would send wizard_rejected_missing ' "$work/out" || fail "the refusal was not counted on closing"
+run "drop:$work/junk"
+! grep -q 'would send first_start ' "$work/out" || fail "first_start counted again"
+
+# an image that cannot be read
+echo "not an image" > "$work/bad.iso"
+run "drop:$work/bad.iso"
+has "why: That image cannot be read."
+unset TNFS_STATS_DRYRUN
 
 # a copy half made: given, not whole
 mkdir "$work/player/gamedata"
@@ -87,10 +105,11 @@ has "setup: 1=done 2=done 3=done 4=todo"
 rm -r "${work:?}/player/gamedata"
 rm -f "$work/player/manager.ini"
 
-# the wizard makes the copy: every step ticked, the tabs open, the next start is on Play
-stub copy 0
-run setup_choose
-has "setup: 1=done 2=done 3=done 4=done"
+# a copy already made: every step ticked, the tabs open, the next start is on Play
+mkdir "$work/player/gamedata"
+: > "$work/player/gamedata/NFS_WIN.EXE"
+: > "$work/player/gamedata/.accepted"
+: > "$work/player/port.cfg"
 run page_editions
 [ "$(last page)" = "Editions" ] || fail "Editions did not open: $(last page)"
 run

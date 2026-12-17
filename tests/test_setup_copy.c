@@ -115,6 +115,17 @@ int main(void)
     setup_copy_close(&anyway, 5);   /* the question left unanswered: the install still counts as done */
     expect("used anyway", "first start;wizard folder done r0 a1 s5;");
 
+    /* an install that is not asked (not a new one): done, no answer counted */
+    SetupCopy again = { 0 };
+    answers = NULL;
+    setup_copy_open(&again, seen);
+    setup_copy_start(&again, "folder", "there", false);
+    setup_copy_poll(&again);
+    setup_copy_finish(&again, 6);
+    check("finished without the question", again.state == SETUP_COPY_DONE);
+    setup_copy_close(&again, 8);
+    expect("installed again", "first start;wizard folder done r0 a0 s6;");
+
     /* never opened (the game is installed): nothing */
     SetupCopy none = { 0 };
     setup_copy_close(&none, 1);

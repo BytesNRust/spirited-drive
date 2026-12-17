@@ -1,0 +1,42 @@
+#!/bin/sh
+# SPDX-License-Identifier: GPL-3.0-or-later
+# A first start through the Spirited Drive Manager, headless, on the real CD files: given the folder, it is checked and copied behind
+# the progress screen, the usage data question is asked once the copy is there, and the first start is counted once. CANCEL leaves nothing installed.
+# usage: manager_setup_copy.sh <tnfs-launcher> <the CD's folder>
+set -eu
+manager=$1
+cd_files=$2
+work=$(mktemp -d "${TMPDIR:-/tmp}/tnfs_manager.XXXXXX")
+trap 'rm -rf "${work:?}"' EXIT
+export SDL_VIDEO_DRIVER=dummy SDL_AUDIO_DRIVER=dummy TNFS_STATS_DRYRUN=9.9.9 TNFS_NO_SEND=1
+cd "$work"
+
+fail() { echo "FAIL: $1" >&2; cat "$work/out" >&2; exit 1; }
+has() { grep -qxF "$1" "$work/out" || fail "no line '$1'"; }
+last() { sed -n "s/^$1: //p" "$work/out" | tail -1; }
+sent() { grep -c "would send $1 " "$work/out" || true; }
+run() {
+    clicks=
+    for w in "$@"; do clicks="$clicks --click $w"; done
+    # shellcheck disable=SC2086
+    "$manager" --user "$work/player" --game "$work/no-game" --frames 3 $clicks > "$work/out" 2>&1 || fail "the Manager did not run ($*)"
+}
+mkdir "$work/player"
+
+run "drop:$cd_files" now:gauge_cancel
+has "copy: running"
+has "copy: cancelled"
+[ ! -f "$work/player/gamedata/.accepted" ] || fail "a cancelled copy was installed"
+[ "$(sent first_start)" = 1 ] || fail "first_start: $(sent first_start)"
+
+run "drop:$cd_files" setup_usage_no
+has "copy: ask-usage"
+has "copy: done"
+has "setup: 1=done 2=done 3=todo 4=waits"
+[ -f "$work/player/gamedata/.accepted" ] || fail "no copy made"
+[ "$(sent usage_no)" = 1 ] || fail "the answer was not counted"
+grep -q '^share=1' "$work/player/usage.cfg" 2>/dev/null && fail "No was kept as Yes"
+
+run
+[ "$(last page)" = "Play" ] || fail "an installed game did not open on Play: $(last page)"
+echo "ok"
