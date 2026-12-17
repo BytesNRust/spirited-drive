@@ -146,7 +146,6 @@ static void setting_row(App *a, int id)
     if (!car_handling_get(a->handling, id, &value)) return;
     static int held = -1;   // the slider under the mouse and what it shows before it is written
     static double held_value;
-    const double now = value;
     double base = 0;
     const bool has_base = car_handling_base(a->handling) != nullptr;
     const bool based = has_base && car_handling_base_get(a->handling, id, &base);
@@ -207,7 +206,7 @@ static void setting_row(App *a, int id)
     ImGui::SameLine();
     help_marker(help);
     if (based) {
-        const bool same = fabs(now - base) < 1e-6;
+        const bool same = car_handling_at_base(a->handling, id) != 0;
         ImGui::SameLine();
         ImGui::BeginDisabled(same);
         if (ImGui::SmallButton("Base")) {

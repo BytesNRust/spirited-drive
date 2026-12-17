@@ -266,6 +266,11 @@ static void base_car(void)
     CHECK(car_handling_to_base(h, CH_GRIP_FRONT, why, sizeof why) && has("\tgrip_front\tbytes\t32648000\r\n"));
     CHECK(car_handling_to_base(h, CH_GEARS, why, sizeof why) && near(val(h, CH_GEARS), 4));
     CHECK(car_handling_to_base(h, CH_SHIFT_RPM, why, sizeof why) && near(val(h, CH_SHIFT_1), 6100) && near(val(h, CH_SHIFT_3), 6300));
+    /* first gear as the base's, the others not: not "as the base" */
+    CHECK(car_handling_set(h, CH_SHIFT_RPM, 6100, why, sizeof why) && near(val(h, CH_SHIFT_RPM), 6100));
+    CHECK(!car_handling_at_base(h, CH_SHIFT_RPM));
+    CHECK(car_handling_to_base(h, CH_SHIFT_RPM, why, sizeof why) && near(val(h, CH_SHIFT_3), 6300));
+    CHECK(car_handling_at_base(h, CH_SHIFT_RPM) && car_handling_at_base(h, CH_IDLE_RPM) == 0);
     CHECK(car_handling_curve_to_base(h, why, sizeof why));
     CHECK(has("0x0b8\ttorque_curve\ti32\t200\t1200\t220\t1400\t220\t1600\t220\t1800\t7\t9\r\n"));
     CHECK(car_handling_undo(h) && has("\t100\t1200\t120\t1400\t"));

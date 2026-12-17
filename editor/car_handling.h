@@ -57,6 +57,8 @@ const char *car_handling_base(const CarHandling *h);
 /* what car_handling_get and car_handling_curve would give for the base; percents count from this car's file as opened. 0 without a base or the setting. */
 int car_handling_base_get(const CarHandling *h, int id, double *value);
 int car_handling_base_curve(const CarHandling *h, int *torque, int max);
+/* 1 when car_handling_to_base would change nothing: every cell it takes (all gears for CH_SHIFT_RPM) is the base's already */
+int car_handling_at_base(const CarHandling *h, int id);
 /* one setting (the curve) as the base has it, one step. 1 when the file changed. */
 int car_handling_to_base(CarHandling *h, int id, char *why, size_t why_cap);
 int car_handling_curve_to_base(CarHandling *h, char *why, size_t why_cap);
