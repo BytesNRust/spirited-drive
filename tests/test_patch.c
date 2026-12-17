@@ -108,6 +108,10 @@ static void test_refusals(void)
     free(bad), free(patch), free(base);
 }
 
+/* CPU seconds: it catches a search that is quadratic, not a slow machine. Release takes well under one; the Intel Mac runner with the sanitizers has taken
+ * over 5 */
+#define QUICK_S 30.0
+
 static void test_a_large_file_is_quick(void)
 {
     enum { N = 6 << 20 };
@@ -116,11 +120,11 @@ static void test_a_large_file_is_quick(void)
     for (size_t i = 0; i < N; i += 4096) t[i] ^= 1;   /* a change in every page */
     const clock_t start = clock();
     CHECK(round_trip(base, N, t, N) < N / 20);
-    CHECK((double)(clock() - start) / CLOCKS_PER_SEC < 5.0);   /* well under a second in release; room for a sanitizer build */
+    CHECK((double)(clock() - start) / CLOCKS_PER_SEC < QUICK_S);
     memset(base, 0, N), memset(t, 0, N);
     const clock_t flat = clock();
     CHECK(round_trip(base, N, t, N) < HEADER + 64);   /* a file of one repeated byte: every block alike, and still quick */
-    CHECK((double)(clock() - flat) / CLOCKS_PER_SEC < 5.0);
+    CHECK((double)(clock() - flat) / CLOCKS_PER_SEC < QUICK_S);
     free(base), free(t);
 }
 
