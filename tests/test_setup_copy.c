@@ -22,14 +22,16 @@ void port_stats_event(StatsEvent e)
 void port_usage_where(const char *where, const char *track, const char *mode) { (void)where, (void)track, (void)mode; }
 void port_usage_set_enabled(int on) { note(on ? "usage on;" : "usage off;"); }
 void port_usage_start(void) {}
-void port_usage_session_end(void) {}
+static int ends;
+void port_usage_session_end(void) { ends++; }
 void port_usage_wizard(const UsageWizard *w)
 {
     char t[200];
     snprintf(t, sizeof t, "wizard %s %s r%d a%d s%d;", w->source != NULL ? w->source : "-", w->result, w->retries, w->use_anyway, w->seconds);
     note(t);
 }
-bool port_profile_select(int p) { (void)p; return true; }
+static int selected = -1;
+bool port_profile_select(int p) { selected = p; return true; }
 const char *port_profile_key(Profile p) { (void)p; return "other"; }
 int data_reject_kind(const DataCheck *c) { (void)c; return DATA_REJECT_MISSING; }
 
@@ -67,7 +69,7 @@ int main(void)
     char want[256];
 
     /* the whole way: Setup shown (twice), a copy refused, a good one, the usage question */
-    SetupCopy c = { 0 };
+    SetupCopy c = { .keep_profile = true, .profile = PROFILE_RESTORED };   /* a new install: the Manager's mode is to be saved */
     static const CdInstallState WAY[] = { CD_INSTALL_UNREADABLE, CD_INSTALL_DONE };
     answers = WAY;
     setup_copy_open(&c, seen);
@@ -81,6 +83,8 @@ int main(void)
     check("a copy made asks about usage data", c.state == SETUP_COPY_ASK_USAGE);
     setup_copy_usage(&c, 1, answered, 7);
     check("answered: done", c.state == SETUP_COPY_DONE);
+    check("the mode is saved for the game's own icon", selected == PROFILE_RESTORED);
+    check("the Manager's session ends with the first start: the game started by Play finds no mark", ends == 1);
     setup_copy_close(&c, 9);
     expect("a first start through the Manager", "first start;usage on;answered yes;wizard folder done r1 a0 s7;");
     check("no engine job left", running == 0);
@@ -116,7 +120,8 @@ int main(void)
     expect("used anyway", "first start;wizard folder done r0 a1 s5;");
 
     /* an install that is not asked (not a new one): done, no answer counted */
-    SetupCopy again = { 0 };
+    selected = -1, ends = 0;
+    SetupCopy again = { .profile = PROFILE_RESTORED };
     static const CdInstallState ONCE[] = { CD_INSTALL_DONE };
     answers = ONCE;
     setup_copy_open(&again, seen);
@@ -124,6 +129,8 @@ int main(void)
     setup_copy_poll(&again);
     setup_copy_finish(&again, 6);
     check("finished without the question", again.state == SETUP_COPY_DONE);
+    check("settings that are there keep their mode", selected == -1);
+    check("and the session ends too", ends == 1);
     setup_copy_close(&again, 8);
     expect("installed again", "first start;wizard folder done r0 a0 s6;");
 

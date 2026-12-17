@@ -71,5 +71,5 @@ void setup_state(const char *player, int data_given, int mode_chosen, SetupState
     s->done[0] = s->installed || there(player, "gamedata");
     s->done[1] = s->installed;
     s->done[2] = s->done[1] && (mode_chosen || there(player, "manager.ini") || there(player, "port.cfg"));
-    s->done[3] = s->done[2] && there(player, "port.cfg");   /* the game writes it: it ran */
+    s->done[3] = s->done[2] && there(player, "port.cfg");   /* the game writes it when it runs; a new install through the Manager does too (setup_copy.h) */
 }
