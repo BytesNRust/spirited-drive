@@ -20,7 +20,7 @@ On the first start, point the game at your CD, a folder with its files, or an IS
 - **Body shine** (Restomod) now starts on Soft. If you played 0.16.5, yours may still be on Full: change it in Customize Spirited Drive, Unlocks & mods.
 - **Clear map and rev counter** (Restomod): in Customize Spirited Drive, Race screen, the Right panel can now be a Clear map, drawn over the road with no box, and the rev counter can be hidden in the outside views.
 - **Audio screen:** the volume sliders move faster while a key or gamepad button is held, dragging one with the mouse follows the pointer smoothly without flickering, and the music no longer stalls while a slider has the focus.
-- **Car Setup:** moving between rows with the keys or the gamepad now clicks, like the other menus.
+- **Car Setup:** moving between rows, or between Done and Cancel, with the keys or the gamepad now makes a sound, like the other menus.
 - **RecompLauncher:** its backups now include your saved games and replays again.
 - **Fog, rain and snow** draw a little faster, with practically the same picture.
 - Closing the game from outside (kill, logout, shutdown) on macOS and Linux now ends it cleanly, without the Exit question.
