@@ -779,6 +779,7 @@ void drive_wide_compose(const RaceState *race, const uint8_t *frame)
 {
     place_count = 0;
     WideFrame w = wide_frame_start(race, frame);
+    if (drive_hud.map_clear) w.a.map = screen_clear_map_at(w.a.map);   /* port (#417): no box to sit on the edge: the height of 4:3, as the rev counter's */
     placed_map = w.a.map;
     if (drive_wide_no_hud() && !w.in_car && !w.police) {   /* the 2D layer empty: the 3D shows through everywhere */
         memset(empty, LAYER_KEY, sizeof empty);

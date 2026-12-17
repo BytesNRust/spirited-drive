@@ -130,6 +130,15 @@ int main(void)
     CHECK_EQ_INT(a.bar_end.x, 1120 - 235);
     CHECK_EQ_INT(a.mirror.x, 1120 - 96);
 
+    /* port (#417): the clear map keeps 4:3's height beside the rev counter, which every format draws at one place; its right margin is 4:3's (518 + 116 + 6 = 640) */
+    const ScreenPoint map_sizes[7] = { { 256, 32 }, { 143, 32 }, { 235, 32 }, { 96, 42 }, { 116, 142 }, { 0, 0 }, { 156, 156 } };
+    static const int WIDE[] = { 768, 854, 1120, 1146 };
+    for (size_t k = 0; k < sizeof WIDE / sizeof WIDE[0]; k++) {
+        const ScreenPoint at = screen_clear_map_at(screen_hud_anchors(WIDE[k], map_sizes, mirror640).map);
+        CHECK_EQ_INT(at.x, WIDE[k] - 116 - 6);
+        CHECK_EQ_INT(at.y, 304);
+    }
+
     CHECK_EQ_INT(screen_format_nearest(1920, 1080), SCREEN_16_9);
     CHECK_EQ_INT(screen_format_nearest(3440, 1440), SCREEN_21_9);
     CHECK_EQ_INT(screen_format_nearest(1600, 1200), SCREEN_4_3);

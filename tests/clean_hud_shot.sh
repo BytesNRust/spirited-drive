@@ -2,7 +2,7 @@
 # #417: Restomod '26's "Right panel" Clear map and "Rev counter" Hidden, in the chase view of a CD track (TR5, day), against the same shot with nothing set and against the
 # 3D alone (TNFS_NO_HUD): the rev counter's square is the 3D's very pixels, the map's is the 3D's darkened by the circle (map_disc.h) with the road line, the car dots and their
 # shadow on it, its corners the 3D's very pixels; the top bar as before;
-# Box and Dial written out give the default picture, pixel for pixel. usage: clean_hud_shot.sh TNFS REPO WORK [DATA]   (needs the CD's data)
+# Box and Dial written out give the default picture, pixel for pixel. At 16:9 and 21:9 the clear map's circle is at 4:3's height (the rev counter's, the same in every format). usage: clean_hud_shot.sh TNFS REPO WORK [DATA]   (needs the CD's data)
 set -u
 TNFS=$1 REPO=$2 WORK=$3 DATA=${4:-$2/original}
 mkdir -p "$WORK"
@@ -22,6 +22,10 @@ shot default 0
 shot written 0 dash_box=map tach=dial
 shot clean 0 dash_box=clear tach=hidden
 shot nohud 1
+for f in 16:9 21:9; do
+    shot "clean_${f%:9}" 0 format=$f dash_box=clear tach=hidden
+    shot "nohud_${f%:9}" 1 format=$f
+done
 python3 -I - "$WORK" <<'PY' || exit 1
 import sys
 def rd(name):
@@ -50,5 +54,14 @@ assert equal(box(clean, w, h, *CORNER), box(nohud, w, h, *CORNER)) > 0.99, "the 
 both = [(sum(a), sum(b)) for a, b in zip(box(clean, w, h, *MAP), box(nohud, w, h, *MAP)) if a != b]
 dark = sum(1 for a, b in both if a < b) / len(both)
 assert dark > 0.8, "the circle does not darken the 3D: %.3f of the changed pixels" % dark
+def circle_middle(a, b):   # the height (a fraction) of the middle of what the clear map changes at the lower right, under the cars' road
+    w, h, one = rd(a)
+    _, _, two = rd(b)
+    rows = [y for y in range(h // 2, h) if one[(y * w + w * 3 // 4) * 3:(y + 1) * w * 3] != two[(y * w + w * 3 // 4) * 3:(y + 1) * w * 3]]
+    return (rows[0] + rows[-1]) / 2 / h
+at43 = circle_middle("clean", "nohud")
+for f in ("16", "21"):
+    at = circle_middle("clean_" + f, "nohud_" + f)
+    assert abs(at - at43) < 0.008, "%s:9: the clear map's middle is at %.3f of the height, at 4:3 %.3f" % (f, at, at43)
 print("clean_hud_shot: ok, the clear map's square is %.1f%% the 3D's own, %.0f%% of the rest darker" % (100 * m, 100 * dark))
 PY
