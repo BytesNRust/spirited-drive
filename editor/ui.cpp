@@ -350,18 +350,18 @@ int mode_panels(const App *a, const char *out[], int cap)
         return cap < n ? cap : n;
     }
     if (a->kind == APP_KIND_IMPORT) {
-        const char *const import[] = { PANEL_KIT, PANEL_CHANGES, PANEL_PROBLEMS, PANEL_LOG };
+        const char *const import[] = { PANEL_KIT, PANEL_CHANGES, PANEL_FILES, PANEL_PROBLEMS, PANEL_LOG };
         for (int i = 0; i < 4 && i < cap; ++i) out[i] = import[i];
         return cap < 4 ? cap : 4;
     }
     if (a->kind == APP_KIND_KIT) {
-        const char *const kit[] = { PANEL_KIT, PANEL_SCENERY, PANEL_KIT_ART, PANEL_KIT_SKY, PANEL_TRACK_MASKS, PANEL_LIGHT, PANEL_GAMEPLAY, PANEL_CHANGES, PANEL_PROBLEMS, PANEL_LOG };
+        const char *const kit[] = { PANEL_KIT, PANEL_SCENERY, PANEL_KIT_ART, PANEL_KIT_SKY, PANEL_TRACK_MASKS, PANEL_LIGHT, PANEL_GAMEPLAY, PANEL_CHANGES, PANEL_FILES, PANEL_PROBLEMS, PANEL_LOG };
         const int n = (int)(sizeof kit / sizeof kit[0]);
         for (int i = 0; i < n && i < cap; ++i) out[i] = kit[i];
         return n < cap ? n : cap;
     }
     if (a->kind != APP_KIND_CAR) return 0;
-    const char *const all[] = { PANEL_CAR, PANEL_MODEL, PANEL_RACE, PANEL_PREVIEW, PANEL_MASKS, PANEL_CHANGES, PANEL_PROBLEMS, PANEL_LOG };
+    const char *const all[] = { PANEL_CAR, PANEL_MODEL, PANEL_RACE, PANEL_PREVIEW, PANEL_MASKS, PANEL_CHANGES, PANEL_FILES, PANEL_PROBLEMS, PANEL_LOG };
     int n = 0;
     for (const char *name : all)
         if (n < cap) out[n++] = name;
@@ -561,6 +561,8 @@ void ui_frame(SDL_Renderer *ren, App *a)
             laid_out = true;
             if (reset || dock_is_empty(dock)) (masks ? masks_layout : car_layout)(dock, tweak);
         }
+        static const char *const NEAR_FILES[] = { PANEL_PROBLEMS, PANEL_LOG, PANEL_CHANGES };
+        dock_beside(dock, PANEL_FILES, NEAR_FILES, 3);   // a layout saved before the car docks had the panel
         if (a->confirm == APP_ACT_NONE) car_shortcuts(a);
         if (panel_open(PANEL_CAR)) car_panel(a);
         if (tweak && panel_open(PANEL_TWEAK)) tweak_panel(a);
@@ -576,6 +578,7 @@ void ui_frame(SDL_Renderer *ren, App *a)
         if (panel_open(PANEL_PREVIEW)) preview_panel(a, ren);
         perf_end(PERF_PREVIEW, perf);
         if (panel_open(PANEL_CHANGES)) changes_panel(a);
+        if (panel_open(PANEL_FILES)) files_panel(a);
         if (panel_open(PANEL_PROBLEMS)) problems_panel(a);
         if (panel_open(PANEL_LOG)) log_panel(a);
     } else if (a->kind == APP_KIND_KIT || a->kind == APP_KIND_IMPORT) {   // a whole track or an imported one: its card, under it the problems and the log
@@ -590,6 +593,7 @@ void ui_frame(SDL_Renderer *ren, App *a)
             if (reset || dock_is_empty(dock)) kit_layout(dock);
             static const char *const NEAR_CHANGES[] = { PANEL_PROBLEMS, PANEL_LOG, PANEL_KIT };
             dock_beside(dock, PANEL_CHANGES, NEAR_CHANGES, 3);   // a layout saved before this dock had the panel
+            dock_beside(dock, PANEL_FILES, NEAR_CHANGES, 3);
         }
         if (panel_open(PANEL_KIT)) kit_panel(a);
         if (a->kind == APP_KIND_KIT && panel_open(PANEL_SCENERY)) kit_scenery_panel(a);
@@ -608,6 +612,7 @@ void ui_frame(SDL_Renderer *ren, App *a)
         if (panel_open(PANEL_PROBLEMS)) problems_panel(a);
         if (panel_open(PANEL_LOG)) log_panel(a);
         if (panel_open(PANEL_CHANGES)) changes_panel(a);   // after them: the tabs are made in this order, and Problems stays the one in front
+        if (panel_open(PANEL_FILES)) files_panel(a);
     } else if (a->kind == APP_KIND_LIGHT) {   // the Track light window has a dock space of its own
         const bool tweak = app_tweak_active(a);
         const ImGuiID dock = ImGui::DockSpaceOverViewport(ImHashStr(tweak ? "StudioTweakTrackDock" : "StudioLightDock"), ImGui::GetMainViewport());

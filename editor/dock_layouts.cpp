@@ -96,6 +96,7 @@ void car_layout(ImGuiID dock, bool tweak)
     ImGui::DockBuilderDockWindow(PANEL_RACE, right);   // a tab beside Masks
     ImGui::DockBuilderDockWindow(PANEL_PREVIEW, right);
     ImGui::DockBuilderDockWindow(PANEL_CHANGES, right);   // a tab beside them
+    ImGui::DockBuilderDockWindow(PANEL_FILES, right);
     ImGui::DockBuilderDockWindow(PANEL_PROBLEMS, right);
     ImGui::DockBuilderDockWindow(PANEL_LOG, right);
     ImGui::DockBuilderFinish(dock);
@@ -144,6 +145,7 @@ void masks_layout(ImGuiID dock, bool tweak)
     ImGui::DockBuilderDockWindow(PANEL_RACE, race);
     ImGui::DockBuilderDockWindow(PANEL_PREVIEW, race);
     ImGui::DockBuilderDockWindow(PANEL_CHANGES, race);   // a tab beside them
+    ImGui::DockBuilderDockWindow(PANEL_FILES, race);
     ImGui::DockBuilderDockWindow(PANEL_PROBLEMS, race);
     ImGui::DockBuilderDockWindow(PANEL_LOG, race);
     ImGui::DockBuilderFinish(dock);
@@ -167,6 +169,7 @@ void kit_layout(ImGuiID dock)
     ImGui::DockBuilderDockWindow(PANEL_PROBLEMS, below);
     ImGui::DockBuilderDockWindow(PANEL_LOG, below);
     ImGui::DockBuilderDockWindow(PANEL_CHANGES, below);
+    ImGui::DockBuilderDockWindow(PANEL_FILES, below);
     ImGui::DockBuilderFinish(dock);
 }
 
