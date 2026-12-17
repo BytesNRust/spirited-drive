@@ -1127,11 +1127,6 @@ if(NOT EMSCRIPTEN AND TNFS_LAUNCHER)
     option(TNFS_CONTENT_PAGES "The Manager's Editions and Mods pages" OFF)
     # the Catalogue page stays off until the catalogue is published (its keys are not yet in the program)
     option(TNFS_CATALOGUE "The Manager's Catalogue page" OFF)
-    # the icon (launcher/icon/manager_64.png) as bytes in the program: the Play page's header
-    file(READ "${CMAKE_SOURCE_DIR}/launcher/icon/manager_64.png" TNFS_MANAGER_ICON_HEX HEX)
-    string(REGEX REPLACE "([0-9a-f][0-9a-f])" "0x\\1," TNFS_MANAGER_ICON_BYTES "${TNFS_MANAGER_ICON_HEX}")
-    file(WRITE "${CMAKE_BINARY_DIR}/generated/manager_icon.inc" "${TNFS_MANAGER_ICON_BYTES}\n")
-    set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${CMAKE_SOURCE_DIR}/launcher/icon/manager_64.png")
     # the Manager's fixed art (tools/manager_art.py): the dashboard relief with the header band
     file(READ "${CMAKE_SOURCE_DIR}/launcher/art/background.png" TNFS_BACKGROUND_HEX HEX)
     string(REGEX REPLACE "([0-9a-f][0-9a-f])" "0x\\1," TNFS_BACKGROUND_BYTES "${TNFS_BACKGROUND_HEX}")
