@@ -25,5 +25,7 @@ AppImageMenuResult appimage_menu_set(const AppImageMenu *menu, int on);
 /* The program's own start: appimage_menu_sync with what the environment says. Nothing is made when a launcher runs the program (`managed`: --managed-updates,
  * or RECOMPLAUNCHER=1 in the environment): the launcher has its own entries. */
 AppImageMenuResult appimage_menu_start(int managed);
+/* The Manager's switch: appimage_menu_set with what the environment says. */
+AppImageMenuResult appimage_menu_switch(int on);
 
 #endif

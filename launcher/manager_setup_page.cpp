@@ -24,6 +24,13 @@ void manager_copy_why(const SetupCopy *c, char *out, size_t cap)
     else snprintf(out, cap, "%d files are missing and %d are different.", s->check.missing, s->check.different);
 }
 
+const char *manager_menu_state(const Manager *m)
+{
+    if (m->menu == APPIMAGE_MENU_PRESENT) return "added";
+    if (m->menu == APPIMAGE_MENU_OFF) return "removed";
+    return m->menu == APPIMAGE_MENU_FAILED ? "not added" : nullptr;
+}
+
 namespace {
 
 // the panel (x from PANEL_X), its three rows and the right edge their words and buttons end at
@@ -112,6 +119,12 @@ void program_row(Manager *m, const Page &p)
     if (m->game[0] != '\0' && SDL_GetPathInfo(m->game, &info) && info.type == SDL_PATHTYPE_FILE) says_path(p, top + 32, "Found: ", m->game, "");
     else says(p, TEXT_X, top + 32, manager_game_state(m), YELLOW, UI_FONT_BODY, SAYS_W);
     if (word(p, "setup_choose_game", "CHOOSE...", END_X, top + 16, m->running == 0)) m->game_asked = 1;
+    const char *const entries = manager_menu_state(m);
+    if (entries == nullptr) return;
+    char line[64];
+    SDL_snprintf(line, sizeof line, "Menu entries: %s", entries);
+    says(p, TEXT_X, top + 52, line, CREAM, UI_FONT_BODY, SAYS_W);
+    if (word(p, "setup_menu", m->menu == APPIMAGE_MENU_PRESENT ? "REMOVE" : "ADD", END_X, top + 48)) m->menu_asked = 1;
 }
 
 void player_row(Manager *m, const Page &p)
