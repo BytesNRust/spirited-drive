@@ -39,7 +39,7 @@ const float PANEL_RIGHT = 936.0f, PANEL_TOP = 168.0f, PANEL_BOTTOM = 450.0f;
 const float TEXT_X = 260.0f, END_X = 912.0f, SAYS_W = 520.0f;
 const float ROW_TOP[3] = { 190.0f, 280.0f, 370.0f };
 const ImU32 LINE = IM_COL32(0x80, 0x30, 0x28, 255);
-const float LABEL_PT = 18.0f, BUTTON_PT = 18.0f, SMALL_PT = 13.0f;
+const float LABEL_PT = 26.0f, BUTTON_PT = 26.0f, SMALL_PT = 14.0f;
 
 void says(const Page &p, float x, float y, const char *text, ImU32 colour, float pt, float width)
 {
@@ -52,10 +52,10 @@ void says_path(const Page &p, float y, const char *before, const char *path, con
     char line[1500];   // a path, or a failed copy's reason with a path in it
     for (const char *from = path;;) {
         SDL_snprintf(line, sizeof line, "%s%s%s%s", before, from == path ? "" : "...", from, after);
-        if (ImGui::GetFont()->CalcTextSizeA(UI_FONT_BODY * p.s, FLT_MAX, 0.0f, line).x <= SAYS_W * p.s || *from == '\0') break;
+        if (ImGui::GetFont()->CalcTextSizeA(TEXT_PT * p.s, FLT_MAX, 0.0f, line).x <= SAYS_W * p.s || *from == '\0') break;
         SDL_StepUTF8(&from, nullptr);
     }
-    says(p, TEXT_X, y, line, colour, UI_FONT_BODY, 0.0f);
+    says(p, TEXT_X, y, line, colour, TEXT_PT, 0.0f);
 }
 
 // a yellow word ending at `right`; lit on the menu's shade while it is picked
@@ -64,7 +64,7 @@ bool word(const Page &p, const char *probe, const char *text, float right, float
     const float x = p.x(right) - width_of(p, text, BUTTON_PT);
     bool lit = false;
     ImGui::BeginDisabled(!enabled);
-    const bool pressed = spot(probe, ImVec2(x - 6 * p.s, p.y(top - 4)), ImVec2(p.x(right) + 6 * p.s, p.y(top + 22)), &lit, NAV_RIGHT);
+    const bool pressed = spot(probe, ImVec2(x - 6 * p.s, p.y(top - 4)), ImVec2(p.x(right) + 6 * p.s, p.y(top + 30)), &lit, NAV_RIGHT);
     ImGui::EndDisabled();
     lit = lit && enabled;
     if (lit) highlight_sound_lit(probe);
@@ -99,15 +99,15 @@ void cd_row(Manager *m, const Page &p)
         if (word(p, "setup_open_data", "OPEN", END_X, top + 16)) m->folder_wanted = SETUP_FOLDER_DATA + 1;
         return;
     }
-    says(p, TEXT_X, top + 30, "Your original CD, as a folder or an .iso. We copy it; the disc is not changed.", CREAM, UI_FONT_BODY, SAYS_W + 60);
+    says(p, TEXT_X, top + 30, "Your original CD, as a folder or an .iso. We copy it; the disc is not changed.", CREAM, TEXT_PT, SAYS_W + 60);
     char why[1500];
     manager_copy_why(&m->copy, why, sizeof why);
     if (m->copy.state == SETUP_COPY_FAILED) {   // the reason carries a path: one line, cut at its start, so the cause at the end stays
         says_path(p, top + 50, "Not copied: ", why, "", YELLOW);
         ImGui::SetCursorScreenPos(ImVec2(p.x(TEXT_X), p.y(top + 50)));
-        ImGui::Dummy(ImVec2(SAYS_W * p.s, UI_FONT_BODY * p.s));
+        ImGui::Dummy(ImVec2(SAYS_W * p.s, TEXT_PT * p.s));
         ui_probe("setup_why");
-    } else if (why[0] != '\0') says(p, TEXT_X, top + 50, why, YELLOW, UI_FONT_BODY, SAYS_W);
+    } else if (why[0] != '\0') says(p, TEXT_X, top + 50, why, YELLOW, TEXT_PT, SAYS_W);
     if (word(p, "setup_choose", "CHOOSE...", END_X, top + 12, m->installing == 0)) ImGui::OpenPopup("cd_kind");
     cd_kinds(m, p);
     if (m->copy.state == SETUP_COPY_REFUSED && m->copy.snap.state == CD_INSTALL_UNEXPECTED && data_can_use_anyway(&m->copy.snap.check))
@@ -120,13 +120,13 @@ void program_row(Manager *m, const Page &p)
     put(p, p.x(TEXT_X), p.y(top), "GAME PROGRAM", LABEL_PT, CREAM);
     SDL_PathInfo info;
     if (m->game[0] != '\0' && SDL_GetPathInfo(m->game, &info) && info.type == SDL_PATHTYPE_FILE) says_path(p, top + 32, "Found: ", m->game, "");
-    else says(p, TEXT_X, top + 32, manager_game_state(m), YELLOW, UI_FONT_BODY, SAYS_W);
+    else says(p, TEXT_X, top + 32, manager_game_state(m), YELLOW, TEXT_PT, SAYS_W);
     if (word(p, "setup_choose_game", "CHOOSE...", END_X, top + 16, m->running == 0)) m->game_asked = 1;
     const char *const entries = manager_menu_state(m);
     if (entries == nullptr) return;
     char line[64];
     SDL_snprintf(line, sizeof line, "Menu entries: %s", entries);
-    says(p, TEXT_X, top + 52, line, CREAM, UI_FONT_BODY, SAYS_W);
+    says(p, TEXT_X, top + 52, line, CREAM, TEXT_PT, SAYS_W);
     if (word(p, "setup_menu", m->menu == APPIMAGE_MENU_PRESENT ? "REMOVE" : "ADD", END_X, top + 48)) m->menu_asked = 1;
 }
 
@@ -138,14 +138,14 @@ void player_row(Manager *m, const Page &p)
     if (m->setup.installed && m->data.size[SETUP_FOLDER_USER][0] != '\0') SDL_snprintf(size, sizeof size, "  (%s)", m->data.size[SETUP_FOLDER_USER]);
     const bool known = m->player_folder[0] != '\0';
     if (known) says_path(p, top + 32, "", m->player_folder, size);
-    else says(p, TEXT_X, top + 32, "Not found.", YELLOW, UI_FONT_BODY, SAYS_W);
+    else says(p, TEXT_X, top + 32, "Not found.", YELLOW, TEXT_PT, SAYS_W);
     if (word(p, "setup_open_user", "OPEN", END_X, top + 16, known)) m->folder_asked = 1;
 }
 
 // once the CD is copied: the one question of a first start, instead of the rows
 void usage_question(Manager *m, const Page &p)
 {
-    says(p, TEXT_X, ROW_TOP[0], FIRST_RUN_USAGE_TEXT, CREAM, UI_FONT_BODY, END_X - TEXT_X);
+    says(p, TEXT_X, ROW_TOP[0], FIRST_RUN_USAGE_TEXT, CREAM, TEXT_PT, END_X - TEXT_X);
     char yes[16], no[16];   // Yes and No of the same weight
     upper(yes, sizeof yes, FIRST_RUN_BUTTON_YES);
     upper(no, sizeof no, FIRST_RUN_BUTTON_NO);
@@ -169,9 +169,9 @@ void manager_setup_page(Manager *m)
         program_row(m, p);
         player_row(m, p);
         // what went wrong, or before there is a copy what is counted and how to turn it off
-        if (m->message[0] != '\0') says(p, TEXT_X, 428, m->message, YELLOW, UI_FONT_BODY, END_X - TEXT_X);
+        if (m->message[0] != '\0') says(p, TEXT_X, 428, m->message, YELLOW, TEXT_PT, END_X - TEXT_X);
         else if (!m->setup.installed)
-            says(p, TEXT_X, 418,
+            says(p, TEXT_X, 422,
                  "The Manager sends anonymous counts (version and system only).\n"
                  "To turn this off: Customize Spirited Drive, Miscellaneous, Updates and statistics.", DIM, SMALL_PT, END_X - TEXT_X);
     }
