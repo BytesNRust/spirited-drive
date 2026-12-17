@@ -45,9 +45,10 @@ pic = Image.open(sys.argv[2])
 w, h = pic.size
 pixels = [pic.getpixel((x, y)) for y in range(h) for x in range(w)]
 # the art is really drawn (a software renderer draws nothing of a triangle too large): the cream rule under the header
+# the header's rule, in the red of the BYTES&RUST letters
 rule = pic.getpixel((w // 2, 85))
-if not (rule[0] > 200 and rule[1] > 180 and rule[2] > 140):
-    sys.exit(f"the header's cream rule is not there: {rule}")
+if not (rule[0] > 160 and rule[1] < 60 and rule[2] < 50):
+    sys.exit(f"the header's red rule is not there: {rule}")
 side = pic.getpixel((w - 8, h // 2))   # the margin at the panel's right, under no shade: the art, not black
 if not (side[0] > 40 and side[0] > 2 * side[1]):
     sys.exit(f"the art is not beside the panel: {side}")
@@ -55,6 +56,27 @@ red = sum(1 for r, g, b in pixels if r > 80 and r > 2 * g and r > 2 * b)
 blue = sum(1 for r, g, b in pixels if b > 80 and b > r + 40)
 print("red pixels %d, blue pixels %d" % (red, blue))
 sys.exit(0 if red > 500 and blue == 0 else 1)
+EOF
+
+# a window pulled narrow or low stops at the design's size, so the text does not shrink
+"$content" --data "$work" --user "$work/player" --frames 3 --click size:400x800 > "$work/out" 2>&1 || fail "the Manager did not resize"
+has "window size: 960x800"
+"$content" --data "$work" --user "$work/player" --frames 3 --click size:1400x300 > "$work/out" 2>&1 || fail "the Manager did not resize"
+has "window size: 1400x640"
+
+# a window pulled wide: the header between the words and the logo is plain, with no relief repeated in it
+"$manager" --data "$work" --user "$work/player" --frames 3 --click size:1800x700 --shot "$work/wide.png" > "$work/out" 2>&1 || fail "the Manager did not take a wide picture"
+python3 -I - "$2/tools" "$work/wide.png" >> "$work/out" 2>&1 <<'EOF' || fail "the stretched header is not plain"
+import sys
+sys.path.insert(0, sys.argv[1])
+from rgb_image import Image
+pic = Image.open(sys.argv[2])
+w, h = pic.size
+for y in (5, 20, 42, 60, 78):
+    row = [pic.getpixel((x, y)) for x in range(520, w - 500)]
+    spread = max(max(p[c] for p in row) - min(p[c] for p in row) for c in range(3))
+    if spread > 6:
+        sys.exit(f"row {y} of the stretched header varies by {spread}")
 EOF
 
 # the Mods page says where mods are used

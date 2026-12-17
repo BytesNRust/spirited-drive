@@ -20,8 +20,9 @@ import spirited_icon as si
 ROOT = Path(__file__).resolve().parent.parent
 W, H, K = 960, 640, 2  # the window; the picture is drawn at twice its size for HiDPI screens
 HEADER, MID = 90, 42  # the header band's height and its centre line
-CREAM, BLACK = (0xE8, 0xD0, 0xB0), (0, 0, 0)
+BLACK = (0, 0, 0)
 INK, LIT = (0xBC, 0x1E, 0x10), (0xE4, 0x68, 0x52)  # the background's red, a step darker, and its light edge
+BAND = (0x48, 0x00, 0x00)  # behind the header's words and logo
 SLAB = ""  # the slab serif's file, set by main()
 
 # the "&" of our tile, in its cells
@@ -86,9 +87,8 @@ def pale_amp(img, x=772, y=108):
 def header(img):
     """BYTES, the pixel & and RUST in red, raised (lit edge above, black shadow below), and the game's logo."""
     big = slab(52)
-    veil = Image.new("L", img.size, 0)
-    ImageDraw.Draw(veil).rectangle([0, 0, W * K, 83 * K], fill=70)
-    img.paste(Image.new("RGB", img.size, (0x18, 0, 0)), (0, 0), veil)
+    # one flat colour: a window wider than the art repeats a slice of the band, and any relief in it would show
+    ImageDraw.Draw(img).rectangle([0, 0, W * K, 84 * K], fill=BAND)
 
     def raised(art, x):
         y = MID * K - art.height // 2
@@ -112,7 +112,8 @@ def header(img):
     logo = logo.resize((244 * K, logo.height * 244 * K // logo.width), Image.LANCZOS)
     img.paste(logo, (696 * K, (MID - 29) * K), logo)
     d = ImageDraw.Draw(img)
-    d.rectangle([0, 84 * K, W * K, 87 * K], fill=CREAM)
+    d.rectangle([0, 84 * K, W * K, 85 * K - 1], fill=LIT)  # the rule in the letters' red, lit from above
+    d.rectangle([0, 85 * K, W * K, 87 * K], fill=INK)
     d.rectangle([0, 87 * K, W * K, HEADER * K], fill=BLACK)
 
 

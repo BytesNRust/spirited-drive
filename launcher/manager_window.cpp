@@ -7,6 +7,7 @@
 #include "imgui_impl_sdl3.h"
 #include "imgui_impl_sdlrenderer3.h"
 #include "ui_probe.h"
+#include "manager_draw.h"
 #include "manager_fonts.h"
 #include "ui_theme.h"
 
@@ -112,6 +113,15 @@ static void rescale(float scale)
 static float g_display_scale = 1.0f;
 static int g_pad_mode = 0;   // a pad button was the last input, until the mouse moves; the size does not change (the design fills the window)
 
+// The window goes no smaller than the design at its scale, so the text never shrinks; a screen that cannot hold that gets all of it.
+static void apply_minimum(void)
+{
+    SDL_Rect area = {};
+    int w = (int)(DESIGN_W * g_scale), h = (int)(DESIGN_H * g_scale);
+    if (SDL_GetDisplayUsableBounds(SDL_GetDisplayForWindow(g_win), &area) && area.w > 0 && area.h > 0) w = SDL_min(w, area.w), h = SDL_min(h, area.h);
+    SDL_SetWindowMinimumSize(g_win, w, h);
+}
+
 // The window's content scale: what the display asks (150 %) over what SDL already gives the window as pixel density (a Retina Mac's points are scaled by the OS, so 1).
 static void apply_display_scale(bool first)
 {
@@ -124,6 +134,7 @@ static void apply_display_scale(bool first)
         SDL_GetWindowSize(g_win, &w, &h);
         SDL_SetWindowSize(g_win, (int)(w * g_display_scale), (int)(h * g_display_scale));
     }
+    if (!g_full_screen) apply_minimum();
 }
 
 // full screen: the whole design grows or shrinks with the screen (the menu and the pages all follow the style's scale)
@@ -174,7 +185,7 @@ float manager_window_scale(void) { return g_scale; }
 int manager_window_open(const char *title, char *why, size_t why_cap)
 {
     g_full_screen = on_handheld();
-    g_win = SDL_CreateWindow(title, 960, 640, SDL_WINDOW_RESIZABLE | SDL_WINDOW_HIGH_PIXEL_DENSITY | (g_full_screen ? SDL_WINDOW_FULLSCREEN : 0));
+    g_win = SDL_CreateWindow(title, (int)DESIGN_W, (int)DESIGN_H, SDL_WINDOW_RESIZABLE | SDL_WINDOW_HIGH_PIXEL_DENSITY | (g_full_screen ? SDL_WINDOW_FULLSCREEN : 0));
     g_ren = g_win != nullptr ? SDL_CreateRenderer(g_win, nullptr) : nullptr;
     if (g_ren == nullptr) {
         snprintf(why, why_cap, "%s", SDL_GetError());
@@ -236,6 +247,10 @@ void manager_window_drop(const char *path)
     ev.drop.data = path;
     SDL_PushEvent(&ev);
 }
+
+void manager_window_resize(int w, int h) { SDL_SetWindowSize(g_win, w, h); }
+
+void manager_window_size(int *w, int *h) { SDL_GetWindowSize(g_win, w, h); }
 
 SDL_Texture *manager_window_picture(const char *path)
 {
