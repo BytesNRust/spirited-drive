@@ -601,6 +601,10 @@ int main(int argc, char **argv)
             manager_window_present();
             continue;
         }
+        {   /* every change of what is lit, frame by frame: a test sees an item that lights for one frame only */
+            static char lit[64];
+            if (strcmp(lit, ui_probe_focused()) != 0) printf("lit: %s\n", SDL_strlcpy(lit, ui_probe_focused(), sizeof lit) > 0 ? lit : "-");
+        }
         /* a click is three frames: the mouse there, the button down, the button up; then two frames for the page it opens */
         if (frame == 2 || (click > 0 && frame > 2 && phase == 5)) {
             printf("page: %s\n", manager_page_name(m.page));
