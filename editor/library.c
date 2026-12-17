@@ -14,6 +14,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <time.h>
 #include <strings.h>
 #include <sys/stat.h>
 
@@ -186,6 +187,18 @@ const char *library_state_name(int state)
     return state == LIBRARY_STATE_PACKED ? "Packed" : state == LIBRARY_STATE_TESTED ? "Tested" : state == LIBRARY_STATE_VALID ? "Valid" : "Draft";
 }
 
+void library_detail(const LibraryRow *r, char *out, size_t cap)
+{
+    char zip[200] = "no zip yet", day[16] = "";
+    if (r->zip[0] != '\0') {
+        const time_t made = (time_t)r->zip_time;
+        const struct tm *tm = localtime(&made);
+        if (tm != NULL) strftime(day, sizeof day, "%Y-%m-%d", tm);
+        snprintf(zip, sizeof zip, "last zip %s, %s", r->zip, day);
+    }
+    snprintf(out, cap, "%s%s%s%s \xc2\xb7 %s", r->base[0] != '\0' ? "from " : "", r->base, r->base[0] != '\0' ? " \xc2\xb7 " : "", library_state_name(r->state), zip);
+}
+
 static int by_order(const void *a, const void *b)
 {
     const LibraryRow *x = a, *y = b;
@@ -266,6 +279,11 @@ static int make_row(const char *dir, const char *id, int group, LibraryRow *r)
     card_value(dir, "mod.ini", "name", r->name, sizeof r->name);
     if (r->name[0] == '\0') snprintf(r->name, sizeof r->name, "%s", id);
     r->state = library_state(dir);
+    card_value(dir, "studio/origin.ini", "base", r->base, sizeof r->base);
+    CheckRecord record;
+    record_read(dir, &record);
+    snprintf(r->zip, sizeof r->zip, "%s", record.packed);
+    r->zip_time = atol(record.packed_time);
     return 1;
 }
 
@@ -281,6 +299,7 @@ static int fold_copies(LibraryRow *rows, int n)
                 if (rows[j].origin == LIBRARY_ORIGIN_RETOUCH && !rows[j].copy && strcmp(rows[j].id, r->edits) == 0) of = &rows[j];
         if (of != NULL) {
             snprintf(of->edits, sizeof of->edits, "%s", r->dir);
+            if (of->base[0] == '\0') snprintf(of->base, sizeof of->base, "%s", r->base);
             r->origin = -1;   /* goes, once no later copy needs the rows in place */
         }
     }
@@ -311,7 +330,10 @@ int library_row(const char *dir, LibraryRow *r)
         char tweak[LIBRARY_PATH + LIBRARY_NAME + 16];
         LibraryRow of;
         snprintf(tweak, sizeof tweak, "%s/../../tweaks/%s", dir, r->edits);
-        if (make_row(tweak, r->edits, 2, &of)) *r = of;
+        if (make_row(tweak, r->edits, 2, &of)) {
+            if (of.base[0] == '\0') snprintf(of.base, sizeof of.base, "%s", r->base);
+            *r = of;
+        }
         else if (r->copy) r->origin = LIBRARY_ORIGIN_RETOUCH;
     }
     return 1;

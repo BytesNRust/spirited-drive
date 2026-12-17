@@ -5,6 +5,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <time.h>
 #include <sys/stat.h>
 #include <unistd.h>
 #include <utime.h>
@@ -151,6 +152,30 @@ int main(void)
     const unsigned before = library_changes();
     snprintf(at, sizeof at, "%s/tracks/hills", g_root);
     CHECK(library_check_save(at, 0, 5000) && library_changes() != before, "a Check is a change");
+
+    /* the chosen row's line: what it starts from, its state and the last zip made to share */
+    char line[256], want[256], day[16];
+    const time_t made = 1800000000;
+    strftime(day, sizeof day, "%Y-%m-%d", localtime(&made));
+    char zipped[600];
+    snprintf(zipped, sizeof zipped, "%s/cars/coastal", g_root);
+    write_file("cars/coastal/build/coastal-1.0.zip", "shared bytes");
+    CHECK(library_packed_save(zipped, "coastal-1.0.zip", (long)made), "packed again");
+    LibraryRow shown;
+    CHECK(library_row(zipped, &shown), "the row");
+    library_detail(&shown, line, sizeof line);
+    snprintf(want, sizeof want, "%s \xc2\xb7 last zip coastal-1.0.zip, %s", library_state_name(shown.state), day);
+    CHECK(strcmp(line, want) == 0, "a project with a zip: %s", line);
+    make("cars/based"), make("cars/based/studio"), write_file("cars/based/mod.ini", "name=Based\n"), write_file("cars/based/studio/origin.ini", "origin=clone\nbase=F512TR\n");
+    snprintf(want, sizeof want, "%s/cars/based", g_root);
+    CHECK(library_row(want, &shown), "the new row");
+    library_detail(&shown, line, sizeof line);
+    CHECK(strcmp(line, "from F512TR \xc2\xb7 Draft \xc2\xb7 no zip yet") == 0, "a clone never zipped: %s", line);
+    make("cars/f430"), make("cars/f430/studio"), write_file("cars/f430/mod.ini", "name=Copy\n"), write_file("cars/f430/studio/origin.ini", "origin=retouch\nbase=F512TR\n");
+    snprintf(want, sizeof want, "%s/cars/f430", g_root);
+    CHECK(library_row(want, &shown), "a lone working copy");
+    library_detail(&shown, line, sizeof line);
+    CHECK(strncmp(line, "from F512TR ", 12) == 0, "a working copy names its original: %s", line);
 
     char cmd[300];
     snprintf(cmd, sizeof cmd, "rm -rf %s", g_root);
