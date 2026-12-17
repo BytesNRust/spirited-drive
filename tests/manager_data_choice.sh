@@ -1,7 +1,7 @@
 #!/bin/sh
 # SPDX-License-Identifier: GPL-3.0-or-later
-# The first-start assistant's CHANGE, headless: the data folder is chosen before anything is copied. location.cfg in the default folder names it, what the Manager had written
-# there goes with it, and the next start uses it. A folder with other files gets a "Spirited Drive" folder inside; one that already holds the game's data is used as it is;
+# The first-start assistant's CHANGE, headless: the data folder is chosen before anything is copied. location.cfg in the default folder names it, the whole data folder
+# (mods, editions, replays) moves there, and the next start uses it. A folder with other files gets a "Spirited Drive" folder inside; one that already holds the game's data is used as it is;
 # one inside the current folder is refused. The home folder is a temporary one (macOS and Linux find the default folder under it).
 # usage: manager_data_choice.sh <tnfs-launcher>
 set -eu
