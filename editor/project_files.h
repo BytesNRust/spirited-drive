@@ -26,7 +26,8 @@ int project_files_may_open(const char *path);
 enum { PROJECT_ORIGIN_NONE, PROJECT_ORIGIN_YOURS, PROJECT_ORIGIN_CHANGED, PROJECT_ORIGIN_CD };
 int project_files_origin(const ProvenanceRow *rows, size_t n, char (*const cd)[PROVENANCE_PATH], size_t cds, const char *path);
 
-/* Puts the game's file `game` in place of `mine`, keeping what was there in `backup` (its folders are made). 1, or 0 with `why` and `mine` as it was. */
+/* Puts the game's file `game` in place of `mine`, keeping what was there in `backup` (its folders are made; if a copy is
+ * there already, in name.2.ext, name.3.ext...). 1, or 0 with `why` and `mine` as it was. */
 int project_files_revert(const char *mine, const char *game, const char *backup, char *why, size_t why_cap);
 
 #endif
