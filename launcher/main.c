@@ -332,6 +332,7 @@ static void copy_step(Manager *m, int scripted, int new_install, const char *dat
     if (c->open && len > 0 && (len < 4 || SDL_strcasecmp(m->zip + len - 4, ".zip") != 0)) {
         SDL_strlcpy(m->cd_source, m->zip, sizeof m->cd_source);
         m->zip[0] = '\0';
+        m->message[0] = '\0';   /* a CD was taken: what was said about choosing one is over */
     }
     if (m->pick_cd_asked) {
         if (scripted) printf("choose: %s\n", m->pick_cd_asked == 2 ? "image" : "folder");
