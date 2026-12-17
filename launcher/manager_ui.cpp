@@ -31,7 +31,7 @@ const float PANEL_GAP = 16.0f, PANEL_SHADE = 0.72f;
 const float MENU_W = 216.0f, MENU_Y = 168.0f, MENU_ROW = 40.0f, MENU_STEP = 50.0f, LEFT = 16.0f, MENU_IN = 8.0f;
 const ImU32 BAR = IM_COL32(0xF8, 0xC8, 0x00, 255), ON_BAR = IM_COL32(0x50, 0, 0, 255);
 const ImU32 LINE = IM_COL32(0x70, 0x30, 0x28, 255), TITLE_WHITE = IM_COL32(0xF6, 0xF2, 0xEA, 255);
-const float UI_FONT_HEADING = 48.0f;
+const float UI_FONT_HEADING = 48.0f, MENU_PT = 27.0f;
 
 // the pages the menu has: Editions and Mods stay hidden until they ship, the Catalogue until it is published
 bool page_shown(int page)
@@ -51,7 +51,7 @@ void text_menu(Manager *m, float scale)
 {
     ImDrawList *const d = ImGui::GetWindowDrawList();
     ImFont *const font = manager_font_display();
-    const float size = UI_FONT_TITLE * scale;
+    const float size = MENU_PT * scale;
     int row = 0;
     for (int i = 0; i < PAGE_COUNT; ++i) {
         if (!page_shown(i)) continue;

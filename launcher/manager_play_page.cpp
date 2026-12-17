@@ -26,7 +26,7 @@ const char *const PROFILE_PROBES[PLAY_MODES] = { "mode_stock", "mode_restored", 
 void profile_radios(Manager *m, const Page &p)
 {
     static const char *const NAMES[PLAY_MODES] = { "STOCK", "RESTORED", "RESTOMOD" };
-    put(p, p.x(258), p.y(182), "PROFILE", 17, DIM);
+    put(p, p.x(258), p.y(182), "PROFILE", 20, DIM);
     for (int i = 0; i < PLAY_MODES; ++i) {
         const float top = 212.0f + i * 38.0f;
         const bool on = m->choice.mode == i;
@@ -38,7 +38,7 @@ void profile_radios(Manager *m, const Page &p)
         const ImVec2 centre(p.x(266), p.y(top + 13));
         p.d->AddCircle(centre, 8 * p.s, radio, 0, 2 * p.s);
         if (on) p.d->AddCircleFilled(centre, 4 * p.s, radio);
-        put(p, p.x(286), p.y(top), NAMES[i], 24, colour);
+        put(p, p.x(286), p.y(top), NAMES[i], 28, colour);
     }
 }
 
@@ -48,7 +48,7 @@ void edition_row(Manager *m, const Page &p, const char *id, const char *name)
     SDL_snprintf(probe, sizeof probe, "edition_%s", id[0] != '\0' ? id : "original");
     upper(shown, sizeof shown, name);
     const bool on = SDL_strcmp(m->choice.edition, id) == 0;
-    const ImVec2 row(SDL_max((ROW_END - ROW_X - 16.0f) * p.s, width_of(p, shown, 24) + 16 * p.s), 32 * p.s);
+    const ImVec2 row(SDL_max((ROW_END - ROW_X - 16.0f) * p.s, width_of(p, shown, 28) + 16 * p.s), 32 * p.s);
     ImGui::PushID(probe);   // two editions may share a name
     ImGui::PushStyleColor(ImGuiCol_Header, YELLOW);
     ImGui::PushStyleColor(ImGuiCol_HeaderHovered, on ? YELLOW : SHADE);
@@ -61,7 +61,7 @@ void edition_row(Manager *m, const Page &p, const char *id, const char *name)
     if (lit) highlight_sound_lit(id);
     ImDrawList *const d = ImGui::GetWindowDrawList();
     if (on || lit) d->AddRectFilled(at, ImVec2(at.x + row.x, at.y + row.y), on ? YELLOW : SHADE);
-    d->AddText(p.font, 24 * p.s, ImVec2(at.x + 8 * p.s, at.y + 4 * p.s), on ? ON_YELLOW : lit ? LIT : CREAM, shown);
+    d->AddText(p.font, 28 * p.s, ImVec2(at.x + 8 * p.s, at.y + 2 * p.s), on ? ON_YELLOW : lit ? LIT : CREAM, shown);
     ImGui::PopStyleColor(4);
     ImGui::PopID();
 }
@@ -75,7 +75,7 @@ void edition_selector(Manager *m, const Page &p)
         if (SDL_strcmp(m->choice.edition, m->editions[i].id) == 0) name = m->editions[i].name;
     char shown[sizeof m->editions[0].name];
     upper(shown, sizeof shown, name);
-    put(p, p.x(258), p.y(334), "EDITION", 17, mods ? DIM : SHADED);
+    put(p, p.x(258), p.y(334), "EDITION", 20, mods ? DIM : SHADED);
     const float tri = p.x(ROW_END - 24);   // the list's arrow at the row's end
     bool lit = false;
     ImGui::BeginDisabled(!mods);
@@ -85,7 +85,7 @@ void edition_selector(Manager *m, const Page &p)
     if (lit) highlight_sound_lit("edition");
     if (lit) p.d->AddRectFilled(ImGui::GetItemRectMin(), ImGui::GetItemRectMax(), SHADE);
     const ImU32 colour = lit ? LIT : mods ? CREAM : SHADED;
-    put(p, p.x(258), p.y(366), shown, 24, colour);
+    put(p, p.x(258), p.y(366), shown, 28, colour);
     p.d->AddTriangleFilled(ImVec2(tri, p.y(375)), ImVec2(tri + 16 * p.s, p.y(375)), ImVec2(tri + 8 * p.s, p.y(385)), colour);
     ImGui::SetNextWindowPos(ImVec2(p.x(ROW_X), p.y(398)));
     if (ImGui::BeginPopup("editions")) {
@@ -99,11 +99,11 @@ void play_word(Manager *m, const Page &p)
 {
     const bool can_play = !(m->game[0] == '\0' || m->running || m->installing);
     const char *word = m->running ? "RUNNING" : "PLAY";
-    const float pt = m->running ? 60.0f : 96.0f;
+    const float pt = m->running ? 70.0f : 112.0f;
     const float right = p.from_right(934), base = p.y(PANEL_Y1), x = right - width_of(p, word, pt), top = base - ascent_of(p, pt);
     bool lit = false;
     ImGui::BeginDisabled(!can_play);
-    if (spot("play", ImVec2(x - 8 * p.s, base - 78 * p.s), ImVec2(right + 8 * p.s, base + 10 * p.s), &lit, NAV_RIGHT, true)) m->play_asked = 1;
+    if (spot("play", ImVec2(x - 8 * p.s, base - 90 * p.s), ImVec2(right + 8 * p.s, base + 10 * p.s), &lit, NAV_RIGHT, true)) m->play_asked = 1;
     // PLAY has the focus before any move, with no cursor shown yet, and ImGui presses nothing then: A, Enter and Space play all the same
     if (can_play && ImGui::IsItemFocused() && !ImGui::GetIO().NavVisible && !ImGui::IsPopupOpen(nullptr, ImGuiPopupFlags_AnyPopup)
         && (ImGui::IsKeyPressed(ImGuiKey_GamepadFaceDown, false) || ImGui::IsKeyPressed(ImGuiKey_Enter, false) || ImGui::IsKeyPressed(ImGuiKey_KeypadEnter, false)
@@ -130,7 +130,7 @@ void page_note(const Manager *m, const Page &p)
     const char *note = m->message[0] != '\0' ? m->message : m->choice.mode == PLAY_RESTOMOD ? m->notice : "";
     if (note[0] == '\0') return;
     ImFont *const font = ImGui::GetFont();
-    p.d->AddText(font, UI_FONT_BODY * p.s, ImVec2(p.x(258), p.y(398)), CREAM, note, nullptr, (ROW_END - 258.0f) * p.s);
+    p.d->AddText(font, TEXT_PT * p.s, ImVec2(p.x(258), p.y(398)), CREAM, note, nullptr, (ROW_END - 258.0f) * p.s);
 }
 
 void star(const Page &p, float cx, float cy)
@@ -145,12 +145,12 @@ void star(const Page &p, float cx, float cy)
 
 void link(const Page &p, const char *probe, const char *text, float base, int *asked)
 {
-    const float right = p.from_right(936), x = right - width_of(p, text, 18), top = base - ascent_of(p, 18);
+    const float right = p.from_right(936), x = right - width_of(p, text, 22), top = base - ascent_of(p, 22);
     bool lit = false;
     if (spot(probe, ImVec2(x - 6 * p.s, base - 20 * p.s), ImVec2(right + 6 * p.s, base + 8 * p.s), &lit, NAV_RIGHT)) *asked = 1;
     if (lit) highlight_sound_lit(probe);
-    halo(p, x, top, text, 18);
-    put(p, x, top, text, 18, lit ? LIT : CREAM);
+    halo(p, x, top, text, 22);
+    put(p, x, top, text, 22, lit ? LIT : CREAM);
 }
 
 }   // namespace
@@ -160,9 +160,9 @@ void manager_status_values(const Manager *m, const char *value[MANAGER_STATUS_VA
     static const char *const PROFILES[PLAY_MODES] = { "Stock", "Restored", "Restomod" };
     value[0] = m->setup.installed ? "Installed" : "Not installed";   // what Setup says, --data included
     value[1] = m->game[0] != '\0' ? TNFS_VERSION : MISSING;
-    value[2] = PROFILES[m->choice.mode];
+    value[2] = m->setup.installed ? PROFILES[m->choice.mode] : MISSING;   // with no copy there is nothing Play would start
     value[3] = MISSING;
-    if (m->choice.mode != PLAY_RESTOMOD) return;
+    if (!m->setup.installed || m->choice.mode != PLAY_RESTOMOD) return;
     value[3] = STANDARD;
     for (int i = 0; i < m->edition_count; ++i)
         if (SDL_strcmp(m->choice.edition, m->editions[i].id) == 0) value[3] = m->editions[i].name;
@@ -184,7 +184,7 @@ void manager_status_block(Manager *m)
     const Page p = page_of();
     const float rule = p.from_bottom(RULE_Y);
     p.d->AddRectFilled(ImVec2(p.at.x, rule), ImVec2(p.at.x + p.size.x, rule + 2 * p.s), SHADOW);
-    put_on_baseline(p, p.at.x + LEFT * p.s, p.from_bottom(ROWS[0]), "STATUS", 20, CREAM);
+    put_on_baseline(p, p.at.x + LEFT * p.s, p.from_bottom(ROWS[0]), "STATUS", 24, CREAM);
     const char *value[MANAGER_STATUS_VALUES];
     manager_status_values(m, value);
     for (int i = 0; i < MANAGER_STATUS_VALUES; ++i) {
@@ -192,11 +192,11 @@ void manager_status_block(Manager *m)
         char shown[64];
         upper(shown, sizeof shown, value[i]);
         const float base = p.from_bottom(ROWS[i]);
-        put_on_baseline(p, p.at.x + 292 * p.s - width_of(p, LABELS[i], 18), base, LABELS[i], 18, off ? SHADED : CREAM);
-        put_on_baseline(p, p.at.x + 314 * p.s, base, shown, 18, off ? SHADED : YELLOW);
+        put_on_baseline(p, p.at.x + 292 * p.s - width_of(p, LABELS[i], 22), base, LABELS[i], 22, off ? SHADED : CREAM);
+        put_on_baseline(p, p.at.x + 314 * p.s, base, shown, 22, off ? SHADED : YELLOW);
     }
     link(p, "report_link", "REPORT AN ISSUE", p.from_bottom(ROWS[1]), &m->report_asked);
     link(p, "feedback_link", "JOIN THE DISCUSSION", p.from_bottom(ROWS[2]), &m->feedback_asked);
     link(p, "star_link", "STAR ON GITHUB", p.from_bottom(ROWS[3]), &m->star_asked);
-    star(p, p.from_right(936) - width_of(p, "STAR ON GITHUB", 18) - EDGE * p.s * 0.75f, p.from_bottom(ROWS[3]) - 6 * p.s);
+    star(p, p.from_right(936) - width_of(p, "STAR ON GITHUB", 22) - EDGE * p.s * 0.75f, p.from_bottom(ROWS[3]) - 6 * p.s);
 }

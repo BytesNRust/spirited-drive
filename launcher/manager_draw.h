@@ -14,6 +14,7 @@ const ImU32 LIT = IM_COL32(0xFF, 0xE2, 0x58, 255), SHADE = IM_COL32(0xF8, 0xC8, 
 const float DESIGN_W = 960.0f, DESIGN_H = 640.0f;
 const float PANEL_X = 236.0f;    // where the pages' panel starts
 const float MENU_END = 232.0f;   // where the text menu and its gap end (manager_ui.cpp)
+const float TEXT_PT = 18.0f;     // the body face's lines on Play and Setup, the size of the approved mock-up's
 
 // The design's points on the window: sizes and places shrink together when the pad's larger style would not fit them
 struct Page {

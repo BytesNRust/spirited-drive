@@ -610,7 +610,7 @@ int main(int argc, char **argv)
                 if (ui_probe_find("setup_why", &x, &y, &w, &h)) printf("error box: %.0f|%.0f|%.0f|%.0f\n", x, y, w, h);
             }
             if (m.page == PAGE_INSTALLED) printf("mods note: %s\n", MANAGER_MODS_NOTE);
-            if (m.page == PAGE_PLAY) {
+            if (m.page == PAGE_PLAY || m.page == PAGE_SETUP) {   // the two pages with the status block
                 const char *v[MANAGER_STATUS_VALUES];
                 manager_status_values(&m, v);
                 printf("status: %s|%s|%s|%s\n", v[0], v[1], v[2], v[3]);

@@ -67,6 +67,8 @@ has "choose: image"
 
 # the status block and its links are under Setup too
 run report_link
+# with no copy there is nothing Play would start: the profile and the edition are dashes
+grep -qE '^status: Not installed\|[^|]*\|—\|—$' "$work/out" || fail "the status block with no copy: $(grep '^status' "$work/out" | tail -1)"
 has "open page: https://github.com/BytesNRust/spirited-drive/issues/new/choose"
 
 # statistics turned off in the old settings layout are honoured: the old files move before anything is counted
