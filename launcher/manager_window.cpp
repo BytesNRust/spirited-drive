@@ -40,7 +40,7 @@ void SDLCALL game_picked(void *, const char *const *files, int)
 // a dialog that could not be shown answers with no list at all (a cancel is an empty one): 1 the CD's, 2 the data folder's
 SDL_AtomicInt g_no_chooser;
 #ifdef __linux__   // Linux with neither a desktop portal nor zenity
-const char *const NO_CD_CHOOSER = "No file chooser: sudo apt install zenity (Fedora: dnf), or drop the CD folder or .ISO on this window.";
+const char *const NO_CD_CHOOSER = "No file chooser: sudo apt install zenity (Fedora: sudo dnf install zenity), or drop the CD folder or .ISO on this window.";
 const char *const NO_DATA_CHOOSER = "No file chooser: sudo apt install zenity (Fedora: sudo dnf install zenity), then try again.";
 #else
 const char *const NO_CD_CHOOSER = "No file chooser could be opened: drop the CD folder or .ISO on this window.";
@@ -290,6 +290,7 @@ int manager_window_events(Manager *m)
     }
     if (SDL_GetAtomicInt(&g_cd_ready)) {
         SDL_strlcpy(m->cd_source, g_cd, sizeof m->cd_source);
+        m->message[0] = '\0';
         SDL_SetAtomicInt(&g_cd_ready, 0);
     }
     if (SDL_GetAtomicInt(&g_game_ready)) {
