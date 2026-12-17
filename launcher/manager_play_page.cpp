@@ -151,7 +151,7 @@ void link(const Page &p, const char *probe, const char *text, float base, int *a
 void manager_status_values(const Manager *m, const char *value[MANAGER_STATUS_VALUES])
 {
     static const char *const PROFILES[PLAY_MODES] = { "Stock", "Restored", "Restomod" };
-    value[0] = m->cd_set ? "Installed" : "Not installed";
+    value[0] = m->setup.installed ? "Installed" : "Not installed";   // what Setup says, --data included
     value[1] = m->game[0] != '\0' ? TNFS_VERSION : MISSING;
     value[2] = PROFILES[m->choice.mode];
     value[3] = MISSING;
