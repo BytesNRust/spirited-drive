@@ -30,9 +30,8 @@ void profile_radios(Manager *m, const Page &p)
         const float top = 212.0f + i * 38.0f;
         const bool on = m->choice.mode == i;
         bool lit = false;
-        if (spot(PROFILE_PROBES[i], ImVec2(p.x(254), p.y(top - 4)), ImVec2(p.x(286) + width_of(p, NAMES[i], 24) + 8 * p.s, p.y(top + 30)), &lit)) m->choice.mode = i, m->mode_chosen = 1;
+        if (spot(PROFILE_PROBES[i], ImVec2(p.x(254), p.y(top - 4)), ImVec2(p.x(286) + width_of(p, NAMES[i], 24) + 8 * p.s, p.y(top + 30)), &lit, NAV_MIDDLE, on && i != PLAY_RESTOMOD)) m->choice.mode = i, m->mode_chosen = 1;
         if (lit) highlight_sound_lit(PROFILE_PROBES[i]);
-        if (i == PLAY_RESTOMOD && moved_from_here(ImGuiDir_Down)) focus_next("edition");
         if (lit) p.d->AddRectFilled(ImGui::GetItemRectMin(), ImGui::GetItemRectMax(), SHADE);
         const ImU32 colour = lit ? LIT : CREAM, radio = on ? YELLOW : colour;   // only the radio's button says which one is on
         const ImVec2 centre(p.x(266), p.y(top + 13));
@@ -79,10 +78,8 @@ void edition_selector(Manager *m, const Page &p)
     const float width = width_of(p, shown, 24), tri = p.x(258) + width + 14 * p.s;
     bool lit = false;
     ImGui::BeginDisabled(!mods);
-    if (spot("edition", ImVec2(p.x(254), p.y(362)), ImVec2(tri + 22 * p.s, p.y(396)), &lit)) ImGui::OpenPopup("editions");
+    if (spot("edition", ImVec2(p.x(254), p.y(362)), ImVec2(tri + 22 * p.s, p.y(396)), &lit, NAV_MIDDLE, true)) ImGui::OpenPopup("editions");
     ImGui::EndDisabled();
-    if (moved_from_here(ImGuiDir_Up)) focus_next("mode_restomod");
-    if (moved_from_here(ImGuiDir_Right)) focus_next("play");
     lit = lit && mods;
     if (lit) highlight_sound_lit("edition");
     if (lit) p.d->AddRectFilled(ImGui::GetItemRectMin(), ImGui::GetItemRectMax(), SHADE);
@@ -105,9 +102,8 @@ void play_word(Manager *m, const Page &p)
     const float right = p.from_right(934), base = p.y(PANEL_Y1), x = right - width_of(p, word, pt), top = base - ascent_of(p, pt);
     bool lit = false;
     ImGui::BeginDisabled(!can_play);
-    if (spot("play", ImVec2(x - 8 * p.s, base - 78 * p.s), ImVec2(right + 8 * p.s, base + 10 * p.s), &lit)) m->play_asked = 1;
+    if (spot("play", ImVec2(x - 8 * p.s, base - 78 * p.s), ImVec2(right + 8 * p.s, base + 10 * p.s), &lit, NAV_RIGHT, true)) m->play_asked = 1;
     ImGui::EndDisabled();
-    if (moved_from_here(ImGuiDir_Left)) focus_next(m->choice.mode == PLAY_RESTOMOD ? "edition" : PROFILE_PROBES[m->choice.mode]);
     // a pad needs no first move to reach PLAY: it has the focus when the Manager starts and whenever the page is opened; Start plays from anywhere, but not over an open popup
     static int settled = 0;
     static int frame = 0;
@@ -145,7 +141,7 @@ void link(const Page &p, const char *probe, const char *text, float base, int *a
 {
     const float right = p.from_right(936), x = right - width_of(p, text, 18), top = base - ascent_of(p, 18);
     bool lit = false;
-    if (spot(probe, ImVec2(x - 6 * p.s, base - 20 * p.s), ImVec2(right + 6 * p.s, base + 8 * p.s), &lit)) *asked = 1;
+    if (spot(probe, ImVec2(x - 6 * p.s, base - 20 * p.s), ImVec2(right + 6 * p.s, base + 8 * p.s), &lit, NAV_RIGHT)) *asked = 1;
     if (lit) highlight_sound_lit(probe);
     halo(p, x, top, text, 18);
     put(p, x, top, text, 18, lit ? LIT : CREAM);

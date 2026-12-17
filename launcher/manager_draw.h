@@ -35,12 +35,16 @@ void put(const Page &p, float x, float y, const char *text, float pt, ImU32 colo
 void put_on_baseline(const Page &p, float x, float base, const char *text, float pt, ImU32 colour);
 // a soft dark ground under a word that sits straight on the art
 void halo(const Page &p, float x, float y, const char *text, float pt);
+// The Play and Setup pages to a pad or the arrow keys are three columns: the menu, the panel's choices, and PLAY or the panel's buttons with the links under them
+enum NavColumn { NAV_MENU, NAV_MIDDLE, NAV_RIGHT, NAV_COLUMNS };
 // a place the player can press; `lit` while the pointer, the pad's focus or a press is on it: then it is yellow with dark red on it
-bool spot(const char *probe, const ImVec2 &from, const ImVec2 &to, bool *lit);
-// ImGui looks for the next widget along a line from the one that has the focus, and the pages' places are not level (the menu beside
-// them would win). Where that goes wrong the focus is handed over by name: the widget with this name takes it when it is next drawn.
-void focus_next(const char *probe);
-// the focused last item was left that way, by the D-pad, the left stick or the arrow keys
-bool moved_from_here(ImGuiDir dir);
+bool spot(const char *probe, const ImVec2 &from, const ImVec2 &to, bool *lit, NavColumn column, bool preferred = false);
+// before an item is drawn: it takes the focus if it was handed to it
+void take_focus(const char *probe);
+// after an item is drawn: its place in the columns, top to bottom in drawing order; the preferred one is where its column is entered. A disabled item has none
+void nav_item(const char *probe, NavColumn column, bool preferred);
+// at the end of the frame: up and down stay in the column and stop at its ends, left and right go to the next one. ImGui's own search would look along
+// a line from the focused item, and the pages' places are not level. A page with nothing in the columns, or with a popup open, is left to ImGui.
+void nav_end();
 
 #endif

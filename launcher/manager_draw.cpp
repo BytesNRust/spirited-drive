@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "manager_draw.h"
 
+#include "imgui_internal.h"
 #include "manager_fonts.h"
 #include "ui_probe.h"
 
@@ -12,6 +13,54 @@ namespace {
 
 const ImU32 HALO = IM_COL32(0x10, 0, 0, 40);
 const char *g_focus_next = nullptr;
+
+struct NavItem {
+    const char *probe;
+    NavColumn column;
+    bool preferred, focused;
+};
+NavItem g_items[32];
+int g_item_count = 0;
+
+bool pressed(ImGuiDir dir)
+{
+    static const ImGuiKey KEYS[4][3] = { { ImGuiKey_GamepadDpadLeft, ImGuiKey_GamepadLStickLeft, ImGuiKey_LeftArrow },
+                                         { ImGuiKey_GamepadDpadRight, ImGuiKey_GamepadLStickRight, ImGuiKey_RightArrow },
+                                         { ImGuiKey_GamepadDpadUp, ImGuiKey_GamepadLStickUp, ImGuiKey_UpArrow },
+                                         { ImGuiKey_GamepadDpadDown, ImGuiKey_GamepadLStickDown, ImGuiKey_DownArrow } };
+    for (const ImGuiKey key : KEYS[dir])
+        if (ImGui::IsKeyPressed(key, ImGuiInputFlags_Repeat | ImGuiInputFlags_RepeatRateNavMove)) return true;   // as ImGui's own moves repeat
+    return false;
+}
+
+// the item of a column the focus enters on: its preferred one, or else its first
+int entry_of(int column)
+{
+    int first = -1;
+    for (int i = 0; i < g_item_count; ++i) {
+        if (g_items[i].column != column) continue;
+        if (g_items[i].preferred) return i;
+        if (first < 0) first = i;
+    }
+    return first;
+}
+
+// where a press leads from the focused item (-1: none has the focus)
+int nav_target(int from, ImGuiDir dir)
+{
+    if (from < 0) return entry_of(NAV_RIGHT);
+    const int column = g_items[from].column;
+    if (dir == ImGuiDir_Up || dir == ImGuiDir_Down) {
+        const int step = dir == ImGuiDir_Up ? -1 : 1;
+        for (int i = from + step; i >= 0 && i < g_item_count; i += step)
+            if (g_items[i].column == column) return i;
+        return from;
+    }
+    const int step = dir == ImGuiDir_Left ? -1 : 1;
+    for (int c = column + step; c >= 0 && c < NAV_COLUMNS; c += step)
+        if (const int i = entry_of(c); i >= 0) return i;
+    return from;
+}
 
 }
 
@@ -54,31 +103,48 @@ void halo(const Page &p, float x, float y, const char *text, float pt)
             p.d->AddText(p.font, pt * p.s, ImVec2(x + cosf(i * 0.785398f) * ring * 2.5f * p.s, y + sinf(i * 0.785398f) * ring * 2.5f * p.s), HALO, text);
 }
 
-void focus_next(const char *probe) { g_focus_next = probe; }
-
-bool moved_from_here(ImGuiDir dir)
+void take_focus(const char *probe)
 {
-    static const ImGuiKey KEYS[4][3] = { { ImGuiKey_GamepadDpadLeft, ImGuiKey_GamepadLStickLeft, ImGuiKey_LeftArrow },
-                                         { ImGuiKey_GamepadDpadRight, ImGuiKey_GamepadLStickRight, ImGuiKey_RightArrow },
-                                         { ImGuiKey_GamepadDpadUp, ImGuiKey_GamepadLStickUp, ImGuiKey_UpArrow },
-                                         { ImGuiKey_GamepadDpadDown, ImGuiKey_GamepadLStickDown, ImGuiKey_DownArrow } };
-    if (!ImGui::IsItemFocused()) return false;
-    for (const ImGuiKey key : KEYS[dir])
-        if (ImGui::IsKeyPressed(key, false)) return true;
-    return false;
+    if (g_focus_next == nullptr || SDL_strcmp(g_focus_next, probe) != 0) return;
+    ImGui::SetKeyboardFocusHere();
+    g_focus_next = nullptr;
 }
 
-bool spot(const char *probe, const ImVec2 &from, const ImVec2 &to, bool *lit)
+void nav_item(const char *probe, NavColumn column, bool preferred)
+{
+    if ((ImGui::GetItemFlags() & ImGuiItemFlags_Disabled) != 0 || g_item_count >= static_cast<int>(SDL_arraysize(g_items))) return;
+    g_items[g_item_count++] = { probe, column, preferred, ImGui::IsItemFocused() };
+}
+
+void nav_end()
+{
+    int from = -1;
+    bool page = false;
+    for (int i = 0; i < g_item_count; ++i) {
+        if (g_items[i].focused) from = i;
+        if (g_items[i].column != NAV_MENU) page = true;
+    }
+    if (page && !ImGui::IsPopupOpen(nullptr, ImGuiPopupFlags_AnyPopup)) {
+        for (int d = 0; d < 4; ++d) {
+            const ImGuiDir dir = static_cast<ImGuiDir>(d);
+            if (!pressed(dir)) continue;
+            const int to = nav_target(from, dir);
+            if (to >= 0) g_focus_next = g_items[to].probe;
+            break;
+        }
+    }
+    g_item_count = 0;
+}
+
+bool spot(const char *probe, const ImVec2 &from, const ImVec2 &to, bool *lit, NavColumn column, bool preferred)
 {
     ImGui::SetCursorScreenPos(from);
-    if (g_focus_next != nullptr && SDL_strcmp(g_focus_next, probe) == 0) {
-        ImGui::SetKeyboardFocusHere();
-        g_focus_next = nullptr;
-    }
+    take_focus(probe);
     ImGui::PushStyleColor(ImGuiCol_NavCursor, 0);   // no outline: what is picked lights up
-    const bool pressed = ImGui::InvisibleButton(probe, ImVec2(to.x - from.x, to.y - from.y), ImGuiButtonFlags_EnableNav);
+    const bool clicked = ImGui::InvisibleButton(probe, ImVec2(to.x - from.x, to.y - from.y), ImGuiButtonFlags_EnableNav);
     ImGui::PopStyleColor();
     *lit = ImGui::IsItemHovered() || ImGui::IsItemActive() || (ImGui::IsItemFocused() && ImGui::GetIO().NavVisible);
     ui_probe(probe);
-    return pressed;
+    nav_item(probe, column, preferred);
+    return clicked;
 }
