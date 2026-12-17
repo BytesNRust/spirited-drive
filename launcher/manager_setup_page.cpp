@@ -11,6 +11,7 @@
 
 #include <SDL3/SDL.h>
 
+#include <filesystem>
 #include <stdio.h>
 
 void manager_copy_why(const SetupCopy *c, char *out, size_t cap)
@@ -62,12 +63,12 @@ void says_path(const Page &p, float y, const char *before, const char *path, con
 }
 
 // a yellow word ending at `right`; lit on the menu's shade while it is picked
-bool word(const Page &p, const char *probe, const char *text, float right, float top, bool enabled = true)
+bool word(const Page &p, const char *probe, const char *text, float right, float top, bool enabled = true, bool preferred = false)
 {
     const float x = p.x(right) - width_of(p, text, BUTTON_PT);
     bool lit = false;
     ImGui::BeginDisabled(!enabled);
-    const bool pressed = spot(probe, ImVec2(x - 6 * p.s, p.y(top - 4)), ImVec2(p.x(right) + 6 * p.s, p.y(top + 30)), &lit, NAV_RIGHT);
+    const bool pressed = spot(probe, ImVec2(x - 6 * p.s, p.y(top - 4)), ImVec2(p.x(right) + 6 * p.s, p.y(top + 30)), &lit, NAV_RIGHT, preferred);
     ImGui::EndDisabled();
     lit = lit && enabled;
     if (lit) highlight_sound_lit(probe);
@@ -109,28 +110,86 @@ void cd_row(Manager *m, const Page &p)
 {
     const float top = ROW_TOP[0];
     put(p, p.x(TEXT_X), p.y(top), "CD DATA", LABEL_PT, CREAM);
-    if (m->setup.installed) {
-        const bool given = m->data_given;
-        char size[64] = "";
-        if (given) SDL_strlcpy(size, "  (not copied by us)", sizeof size);
-        else if (m->data.size[SETUP_FOLDER_DATA][0] != '\0') SDL_snprintf(size, sizeof size, "  (%s)", m->data.size[SETUP_FOLDER_DATA]);
-        says_path(p, top + 30, "Installed: ", m->data.folder[SETUP_FOLDER_DATA], size);
-        if (word(p, "setup_open_data", "OPEN", end_of(p), top + 16)) m->folder_wanted = SETUP_FOLDER_DATA + 1;
+    const bool given = m->data_given;
+    char size[64] = "";
+    if (given) SDL_strlcpy(size, "  (not copied by us)", sizeof size);
+    else if (m->data.size[SETUP_FOLDER_DATA][0] != '\0') SDL_snprintf(size, sizeof size, "  (%s)", m->data.size[SETUP_FOLDER_DATA]);
+    says_path(p, top + 30, "Installed: ", m->data.folder[SETUP_FOLDER_DATA], size);
+    if (word(p, "setup_open_data", "OPEN", end_of(p), top + 16)) m->folder_wanted = SETUP_FOLDER_DATA + 1;
+}
+
+// the data folder's drive, asked once: not for each frame
+void read_free_space(Manager *m)
+{
+    std::error_code error;
+    const std::filesystem::space_info info = std::filesystem::space(std::filesystem::u8path(m->player_folder), error);
+    m->free_space[0] = '\0';
+    if (error) return;
+    const double mb = static_cast<double>(info.available) / (1024.0 * 1024.0);
+    if (mb >= 1024.0) SDL_snprintf(m->free_space, sizeof m->free_space, "%.1f GB free", mb / 1024.0);
+    else SDL_snprintf(m->free_space, sizeof m->free_space, "%.0f MB free", mb);
+}
+
+// BACK at the panel's left, NEXT at its right; both shaded when they lead nowhere
+void assistant_buttons(Manager *m, const Page &p, bool back, bool next, const char *next_word)
+{
+    const float top = PANEL_BOTTOM - 40.0f;
+    if (word(p, "assist_back", "BACK", TEXT_X + width_of(p, "BACK", BUTTON_PT) / p.s, top, back)) {
+        if (m->assist_step == 1) m->assist_step = 0;
+        else m->cd_source[0] = '\0';
+        focus_on("setup_choose");
+    }
+    if (!word(p, "assist_next", next_word, end_of(p), top, next, true)) return;
+    if (m->assist_step == 1) {
+        m->assist_install = 1;
         return;
     }
-    says(p, TEXT_X, top + 30, "Your original CD, as a folder or an .iso. We copy it; the disc is not changed.", CREAM, TEXT_PT, says_width(p) + 60);
+    m->assist_step = 1;
+    read_free_space(m);
+    focus_on("assist_next");
+}
+
+// why the CD was not taken or copied, under the step it came back to
+void assistant_why(Manager *m, const Page &p, float y)
+{
     char why[1500];
     manager_copy_why(&m->copy, why, sizeof why);
     if (m->copy.state == SETUP_COPY_FAILED) {   // the reason carries a path: one line, cut at its start, so the cause at the end stays
-        says_path(p, top + 50, "Not copied: ", why, "", YELLOW);
-        ImGui::SetCursorScreenPos(ImVec2(p.x(TEXT_X), p.y(top + 50)));
+        says_path(p, y, "Not copied: ", why, "", YELLOW);
+        ImGui::SetCursorScreenPos(ImVec2(p.x(TEXT_X), p.y(y)));
         ImGui::Dummy(ImVec2(says_width(p) * p.s, TEXT_PT * p.s));
         ui_probe("setup_why");
-    } else if (why[0] != '\0') says(p, TEXT_X, top + 50, why, YELLOW, TEXT_PT, says_width(p));
-    if (word(p, "setup_choose", "CHOOSE...", end_of(p), top + 12, m->installing == 0)) ImGui::OpenPopup("cd_kind");
-    cd_kinds(m, p);
-    if (m->copy.state == SETUP_COPY_REFUSED && m->copy.snap.state == CD_INSTALL_UNEXPECTED && data_can_use_anyway(&m->copy.snap.check))
-        if (word(p, "setup_use_anyway", "USE ANYWAY", end_of(p), top + 46, m->installing == 0)) m->use_anyway_asked = 1;
+    } else if (why[0] != '\0') says(p, TEXT_X, y, why, YELLOW, TEXT_PT, says_width(p));
+}
+
+// a first start, or the copy gone: the CD, then where the data goes; nothing is copied before INSTALL
+void assistant(Manager *m, const Page &p)
+{
+    const float top = ROW_TOP[0];
+    const bool chosen = m->cd_source[0] != '\0';
+    if (m->assist_step == 0) {
+        put(p, p.x(TEXT_X), p.y(top), "1. YOUR CD", LABEL_PT, CREAM);
+        says(p, TEXT_X, top + 40, "Your original CD, as a folder or an .iso. We copy it; the disc is not changed.", CREAM, TEXT_PT, says_width(p) + 100);
+        if (chosen) says_path(p, top + 90, "Chosen: ", m->cd_source, "", YELLOW);
+        if (word(p, "setup_choose", "CHOOSE...", end_of(p), top + 90, m->installing == 0)) ImGui::OpenPopup("cd_kind");
+        cd_kinds(m, p);
+        assistant_why(m, p, top + 130);
+        if (m->copy.state == SETUP_COPY_REFUSED && m->copy.snap.state == CD_INSTALL_UNEXPECTED && data_can_use_anyway(&m->copy.snap.check))
+            if (word(p, "setup_use_anyway", "USE ANYWAY", end_of(p), top + 160, m->installing == 0)) m->use_anyway_asked = 1;
+        assistant_buttons(m, p, chosen, chosen, "NEXT");
+        if (m->message[0] != '\0') says(p, TEXT_X, PANEL_BOTTOM + 4, m->message, YELLOW, SMALL_PT, end_of(p) - TEXT_X);
+        else says(p, TEXT_X, top + 190,
+                  "The Manager sends anonymous counts (version and system only).\n"
+                  "To turn this off: Customize Spirited Drive, Miscellaneous, Updates and statistics.", DIM, SMALL_PT, end_of(p) - TEXT_X);
+        return;
+    }
+    put(p, p.x(TEXT_X), p.y(top), "2. YOUR DATA", LABEL_PT, CREAM);
+    says(p, TEXT_X, top + 40, "The copy of your CD, your saves and your mods go here.", CREAM, TEXT_PT, says_width(p) + 100);
+    says_path(p, top + 80, "", m->player_folder, "");
+    says(p, TEXT_X, top + 104, m->free_space, DIM, TEXT_PT, says_width(p));
+    word(p, "assist_change", "CHANGE", end_of(p), top + 80, false);
+    assistant_why(m, p, top + 150);
+    assistant_buttons(m, p, true, chosen && m->installing == 0, "INSTALL");
 }
 
 void program_row(Manager *m, const Page &p)
@@ -181,18 +240,15 @@ void manager_setup_page(Manager *m)
     p.d->AddRectFilled(ImVec2(p.x(PANEL_X), p.y(PANEL_TOP)), ImVec2(p.x(p.right), p.y(PANEL_BOTTOM)), PANEL);
     if (m->copy.state == SETUP_COPY_ASK_USAGE) {
         usage_question(m, p);
+    } else if (!m->setup.installed) {
+        assistant(m, p);
     } else {
         for (int i = 1; i < 3; ++i)
             p.d->AddRectFilled(ImVec2(p.x(TEXT_X), p.y(ROW_TOP[i] - 18)), ImVec2(p.x(end_of(p)), p.y(ROW_TOP[i] - 17)), LINE);
         cd_row(m, p);
         program_row(m, p);
         player_row(m, p);
-        // what went wrong, or before there is a copy what is counted and how to turn it off
-        if (m->message[0] != '\0') says(p, TEXT_X, 428, m->message, YELLOW, TEXT_PT, end_of(p) - TEXT_X);
-        else if (!m->setup.installed)
-            says(p, TEXT_X, 422,
-                 "The Manager sends anonymous counts (version and system only).\n"
-                 "To turn this off: Customize Spirited Drive, Miscellaneous, Updates and statistics.", DIM, SMALL_PT, end_of(p) - TEXT_X);
+        if (m->message[0] != '\0') says(p, TEXT_X, 428, m->message, YELLOW, TEXT_PT, end_of(p) - TEXT_X);   // what went wrong
     }
     manager_status_block(m);
 }
