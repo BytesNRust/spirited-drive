@@ -135,18 +135,17 @@ void assistant_buttons(Manager *m, const Page &p, bool back, bool next, const ch
 {
     const float top = PANEL_BOTTOM - 40.0f;
     if (word(p, "assist_back", "BACK", TEXT_X + width_of(p, "BACK", BUTTON_PT) / p.s, top, back)) {
-        if (m->assist_step == 1) m->assist_step = 0;
-        else m->cd_source[0] = '\0';
-        focus_on("setup_choose");
+        m->assist_step--;
+        focus_on(m->assist_step == 0 ? "assist_next" : "setup_choose");   // the CD chosen stays chosen
     }
     if (!word(p, "assist_next", next_word, end_of(p), top, next, true)) return;
-    if (m->assist_step == 1) {
+    if (m->assist_step == 2) {
         m->assist_install = 1;
         return;
     }
-    m->assist_step = 1;
+    m->assist_step++;
     m->free_stale = 1;
-    focus_on("assist_next");
+    focus_on(m->assist_step == 1 ? "setup_choose" : "assist_next");
 }
 
 // why the CD was not taken or copied, under the step it came back to
@@ -168,6 +167,21 @@ void assistant(Manager *m, const Page &p)
     const float top = ROW_TOP[0];
     const bool chosen = m->cd_source[0] != '\0';
     if (m->assist_step == 0) {
+        put(p, p.x(TEXT_X), p.y(top), "WELCOME", LABEL_PT, CREAM);
+        says(p, TEXT_X, top + 40,
+             "This sets up Spirited Drive in two steps:\n"
+             "1. Your CD: choose your original CD, as a folder or an .iso.\n"
+             "2. Your data: where the copy, your saves and your mods go.\n"
+             "Then it copies your CD and you can play.",
+             CREAM, TEXT_PT, says_width(p) + 100);
+        assistant_buttons(m, p, false, true, "NEXT");
+        if (m->message[0] != '\0') says(p, TEXT_X, PANEL_BOTTOM + 4, m->message, YELLOW, SMALL_PT, end_of(p) - TEXT_X);
+        says(p, TEXT_X, top + 190,   // always: the counts of this first start are sent from here on
+             "The Manager sends anonymous counts (version and system only).\n"
+             "To turn this off: Customize Spirited Drive, Miscellaneous, Updates and statistics.", DIM, SMALL_PT, end_of(p) - TEXT_X);
+        return;
+    }
+    if (m->assist_step == 1) {
         put(p, p.x(TEXT_X), p.y(top), "1. YOUR CD", LABEL_PT, CREAM);
         says(p, TEXT_X, top + 40, "Your original CD, as a folder or an .iso. We copy it; the disc is not changed.", CREAM, TEXT_PT, says_width(p) + 100);
         if (chosen) says_path(p, top + 90, "Chosen: ", m->cd_source, "", YELLOW);
@@ -176,11 +190,8 @@ void assistant(Manager *m, const Page &p)
         assistant_why(m, p, top + 130);
         if (m->copy.state == SETUP_COPY_REFUSED && m->copy.snap.state == CD_INSTALL_UNEXPECTED && data_can_use_anyway(&m->copy.snap.check))
             if (word(p, "setup_use_anyway", "USE ANYWAY", end_of(p), top + 160, m->installing == 0)) m->use_anyway_asked = 1;
-        assistant_buttons(m, p, chosen, chosen, "NEXT");
+        assistant_buttons(m, p, true, chosen, "NEXT");
         if (m->message[0] != '\0') says(p, TEXT_X, PANEL_BOTTOM + 4, m->message, YELLOW, SMALL_PT, end_of(p) - TEXT_X);
-        else says(p, TEXT_X, top + 190,
-                  "The Manager sends anonymous counts (version and system only).\n"
-                  "To turn this off: Customize Spirited Drive, Miscellaneous, Updates and statistics.", DIM, SMALL_PT, end_of(p) - TEXT_X);
         return;
     }
     if (m->free_stale) read_free_space(m), m->free_stale = 0;

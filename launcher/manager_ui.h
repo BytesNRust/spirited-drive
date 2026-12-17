@@ -55,7 +55,7 @@ typedef struct {
     int menu_asked;              /* Setup's ADD or REMOVE; the program switches them */
     int pick_cd_asked;           /* Setup's Choose: 1 the CD's folder, 2 an image; the program opens the system's dialog */
     char cd_source[INSTALL_PATH_MAX];   /* the folder or image chosen (or dropped), "" when none */
-    int assist_step;             /* the first-start assistant: 0 the CD, 1 where the data goes; then the copy */
+    int assist_step;             /* the first-start assistant: 0 the welcome, 1 the CD, 2 where the data goes; then the copy */
     int assist_install;          /* its INSTALL: the program starts the copy */
     char free_space[32];         /* "12.3 GB free" on the data folder's drive, read when step 2 opens; "" when unknown */
     int free_stale;              /* set to have it read again */
