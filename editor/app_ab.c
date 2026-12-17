@@ -1,5 +1,9 @@
 #include "app.h"
+#include "kit_plan.h"
+#include "kit_reshape.h"
+#include "light_drive.h"
 
+#include <ctype.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -26,6 +30,45 @@ int app_ab_start(App *a)
     return 1;
 }
 
+/* the track's clone or retouch at the Card step's picked node, then the CD's stage it came from at the same node (the two look the same until the road was changed) */
+int app_track_ab_start(App *a)
+{
+    const KitPlan *const plan = a->kit_plan;
+    if (app_race_busy(a) || car_race_busy(&a->race)) return snprintf(a->status, sizeof a->status, "the game is already running: wait for it, or stop it"), 0;
+    if (install_job_busy(&a->install) || app_install_busy(a)) return snprintf(a->status, sizeof a->status, "A/B: an install is running: wait for it to end"), 0;
+    if (a->kind != APP_KIND_KIT || plan == NULL || plan->nodes == 0 || a->kit_info.looks_like[0] == '\0') return snprintf(a->status, sizeof a->status, "A/B: this track has no original on the CD to compare with"), 0;
+    char stem[8], why[APP_MSG];
+    const int circuit = app_kit_circuit(a);
+    snprintf(stem, sizeof stem, "%s", a->kit_info.looks_like);
+    for (char *c = stem; *c != '\0'; ++c) *c = (char)toupper((unsigned char)*c);
+    if (!circuit) snprintf(stem + strlen(stem), sizeof stem - strlen(stem), "%d", plan->stage);
+    if (car_race_track_find(stem) < 0) return snprintf(a->status, sizeof a->status, "A/B: %s is not a track of the CD", stem), 0;
+    if (!app_check_game(a)) return a->settings_dialog = 1, 0;
+    if (a->export_src.cd[0] == '\0') return snprintf(a->status, sizeof a->status, "A/B: the game's files were not found (start the editor with --cd DIR)"), 0;
+    RoadReshapeList *const list = calloc(1, sizeof *list);
+    if (list == NULL) return snprintf(a->status, sizeof a->status, "A/B: out of memory"), 0;
+    kit_reshape_list(a->dir, plan->stage, list);   /* a cut or a repeat numbers the built road's nodes anew */
+    unsigned built = 0;
+    const unsigned from = (unsigned)(a->kit_from < 0 ? 0 : a->kit_from), run_off = (unsigned)atoi(a->kit_info.run_off);
+    const unsigned node = kit_reshape_built_node(list, from, (unsigned)plan->nodes, &built);
+    free(list);
+    if (!app_build(a)) return 0;
+    app_ab_close(a);
+    drive_choice_default(&a->drive);
+    drive_choice_load(a->dir, &a->drive);   /* the Drive dialog's time of day */
+    DrivePieces p = { 0 };
+    p.track_zip = a->zip, p.track_id = a->kit_info.id, p.car = car_race_menu_car(0), p.photo = 1, p.night = a->drive.night;
+    p.from_stage = plan->stage, p.from_node = light_drive_kit_node(circuit, built, node, run_off);
+    a->drive_state_dir[0] = '\0';   /* a photo is no test of the build */
+    if (!car_race_start_pieces(&a->race, a->game, a->export_src.cd, &p, &a->race_look, why, sizeof why)) return snprintf(a->status, sizeof a->status, "A/B: %s", why), 0;
+    a->ab.car = p.car;
+    snprintf(a->ab.stem, sizeof a->ab.stem, "%s", stem);
+    a->ab.node = light_drive_kit_node(circuit, (unsigned)plan->nodes, from, run_off);
+    a->ab.step = AB_PROJECT;
+    snprintf(a->status, sizeof a->status, "A/B: taking the track's photo...");
+    return 1;
+}
+
 int app_ab_busy(const App *a)
 {
     return a->ab.step != AB_IDLE;
@@ -43,7 +86,13 @@ static void shoot_original(App *a)
         snprintf(a->status, sizeof a->status, "out of memory");
         return;
     }
-    if (!car_race_start_photo_original(&a->race, a->game, a->export_src.cd, a->ab.car, track, night, &look, why, sizeof why)) {
+    int started;
+    if (a->ab.stem[0] != '\0') {
+        DrivePieces o = { 0 };
+        o.track_stem = a->ab.stem, o.car = a->ab.car, o.photo = 1, o.night = night, o.from_node = a->ab.node;
+        started = car_race_start_pieces(&a->race, a->game, a->export_src.cd, &o, &look, why, sizeof why);
+    } else started = car_race_start_photo_original(&a->race, a->game, a->export_src.cd, a->ab.car, track, night, &look, why, sizeof why);
+    if (!started) {
         app_ab_close(a);
         snprintf(a->status, sizeof a->status, "%s", why);
         return;

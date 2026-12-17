@@ -2,6 +2,7 @@
 #include "car_race.h"
 #include "car_race_internal.h"
 #include "drive_session.h"
+#include "light_photo.h"
 #include "formats/car_kit_paths.h"
 #include "formats/car_piece.h"
 #include "formats/mod_ini.h"
@@ -247,7 +248,7 @@ int car_race_start_drive(RaceJob *job, const char *game, const char *cd, const c
 
 static int pieces_refuse(const DrivePieces *p, char *why, size_t why_cap)
 {
-    if (p->track_id == NULL && p->car_id == NULL) return refuse(why, why_cap, "no piece to drive: the workspace's own track or car goes here");
+    if (p->track_id == NULL && p->car_id == NULL && !p->photo) return refuse(why, why_cap, "no piece to drive: the workspace's own track or car goes here");
     if (p->track_id != NULL && p->track_stem != NULL) return refuse(why, why_cap, "choose the workspace's track or one of the game's, not both");
     if (p->track_id == NULL && p->track_stem == NULL) return refuse(why, why_cap, "no track to drive on");
     if (p->car_id != NULL && p->car != NULL) return refuse(why, why_cap, "choose the workspace's car or one of the game's, not both");
@@ -277,7 +278,8 @@ int car_race_start_pieces(RaceJob *job, const char *game, const char *cd, const 
     if (!job_can_start(job, game, why, why_cap) || !pieces_refuse(p, why, why_cap)) return 0;
     if (strlen(game) >= EXPORT_PATH || strlen(cd) >= EXPORT_PATH) return refuse(why, why_cap, "a path is too long");
     if (!job_begin(job, game, cd, "", look, why, why_cap)) return 0;
-    job->drive = 1;
+    job->drive = !p->photo;
+    if (p->photo) job->setup.stage_photo = 1, job->setup.photo_ticks = LIGHT_PHOTO_TICKS_DEFAULT;
     if (p->track_id != NULL) {
         snprintf(job->piece, sizeof job->piece, "%s", p->track_id);
         snprintf(job->queue[job->queue_n].zip, sizeof job->queue[0].zip, "%s", p->track_dir != NULL ? "" : p->track_zip), snprintf(job->queue[job->queue_n].id, sizeof job->queue[0].id, "%s", p->track_id), job->queue_n++;
@@ -291,10 +293,11 @@ int car_race_start_pieces(RaceJob *job, const char *game, const char *cd, const 
     job->setup.car = p->car, job->setup.night = p->night != 0, job->setup.race = p->race, job->setup.weather = look != NULL ? look->weather : 0;
     job->setup.laps = p->track_id != NULL && (p->track_dir != NULL ? race_mod_is_circuit(p->track_dir) : zip_is_circuit(p->track_zip)) ? RACE_CIRCUIT_LAPS : 0;
     job->state = RACE_JOB_INSTALL;
-    if (!car_race_user_files(job->own[3], p->night != 0, &job->look, why, why_cap) || !car_race_player_options(job->own[3], why, why_cap) ||
+    if (!car_race_user_files(job->own[3], p->night != 0, &job->look, why, why_cap) || (!p->photo && !car_race_player_options(job->own[3], why, why_cap)) ||
         (p->track_dir != NULL && !copy_installed(job, p->track_dir, p->track_id, why, why_cap)) || (p->car_dir != NULL && !copy_installed(job, p->car_dir, p->car_id, why, why_cap)))
         return job_abandon(job);
-    job_say(job, "Drive, %s: %s on %s, %s. A scratch player folder: %s %s.\n", p->night ? "night" : "day", p->car_id != NULL ? p->car_id : p->car->label, p->track_id != NULL ? p->track_id : p->track_stem, p->from_stage <= 0 && p->race == 1 ? "head to head" : p->from_stage <= 0 && p->race == 2 ? "a single race" : "a time trial", job->queue[0].zip[0] != '\0' ? "installing" : "copying the installed", job->queue[0].id);
+    if (job->queue_n == 0) job_say(job, "Photo, %s: %s at node %u. A scratch player folder.\n", p->night ? "night" : "day", p->track_stem, p->from_node);   /* the original stage: nothing to install */
+    else job_say(job, "Drive, %s: %s on %s, %s. A scratch player folder: %s %s.\n", p->night ? "night" : "day", p->car_id != NULL ? p->car_id : p->car->label, p->track_id != NULL ? p->track_id : p->track_stem, p->from_stage <= 0 && p->race == 1 ? "head to head" : p->from_stage <= 0 && p->race == 2 ? "a single race" : "a time trial", job->queue[0].zip[0] != '\0' ? "installing" : "copying the installed", job->queue[0].id);
     return install_next(job, why, why_cap) ? 1 : job_abandon(job);
 }
 
@@ -443,7 +446,7 @@ static void photo_done(RaceJob *j)
         char view[80] = "";   /* from the dash, and the gauge light it was given */
         if (j->setup.cockpit && j->setup.gauge_set) snprintf(view, sizeof view, ", from the cockpit, gauge light %d", j->setup.gauge_light);
         else if (j->setup.cockpit) snprintf(view, sizeof view, ", from the cockpit");
-        finish(j, 1, "Photo: %s on %s, %s%s.", j->setup.car->label, car_race_track_label(j->track), j->setup.night ? "night" : "day", view);
+        finish(j, 1, "Photo: %s on %s, %s%s.", j->setup.car->label, j->piece[0] != '\0' ? j->piece : car_race_track_label(j->track), j->setup.night ? "night" : "day", view);
     }
     else if (follow == 1) finish(j, 1, "Photo: the %s on the road (slot %d of the traffic draw %u) on %s, %s, %u ticks in.", j->setup.car->label, j->setup.slot,
                                  (unsigned)j->setup.seed, car_race_track_label(j->track), j->setup.night ? "night" : "day", frame);

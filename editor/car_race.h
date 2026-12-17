@@ -100,6 +100,7 @@ typedef struct {
     int race;                /* a piece's drive: the game's race type, 0 a time trial (Drive from here is always one), 1 head to head, 2 a single race */
     int from_stage;          /* a piece's drive: > 0 starts it on that stage (TNFS_DRIVE_STAGE, 1 is the first) at node from_node of its built road (TNFS_START_NODE) */
     unsigned from_node;
+    int stage_photo;            /* the photo of a track at a chosen node, built like a drive (DrivePieces.photo): the game's car, no project and no masks */
 } RaceSetup;
 
 typedef struct {
@@ -270,6 +271,7 @@ typedef struct {
     int from_stage;             /* > 0: Drive from here, the track piece's stage (1 is the first) and the node of its built road the car starts at */
     unsigned from_node;
     const char *track_dir, *car_dir;   /* in place of the zip: the folder of a mod installed in the player's folder; it is copied into the scratch folder, only read */
+    int photo;                  /* one headless photo at from_node instead of a race in a window (a track's A/B with the original): the job ends with the picture; the car is one of the game's */
 } DrivePieces;
 /* Starts Test drive of those pieces: a scratch player folder with the Restomod look, the own pieces installed by the game's installer (the track's first), the edition Studio test
  * naming them, then the game on them in the chosen race (--drive, --car, --type). While it runs the job reads the game's log for the pieces' lines (piece_track, car_piece_n). 1 when it started,

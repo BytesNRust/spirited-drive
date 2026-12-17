@@ -456,6 +456,8 @@ typedef struct {
 /* app_ab.c: "A/B with the original" */
 /* starts the pair (Stop on the race ends it): 1, or 0 with the status saying why, as app_race(a, 1) */
 int app_ab_start(App *a);
+/* The same pair of a whole track: its photo at the Card step's picked node, then the CD stage's it looks like. 0 with why in the status. */
+int app_track_ab_start(App *a);
 /* a photo of the pair is being taken or due */
 int app_ab_busy(const App *a);
 /* app_race_poll's: the race job ended */
