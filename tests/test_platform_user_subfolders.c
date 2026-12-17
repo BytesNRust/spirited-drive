@@ -4,6 +4,7 @@
 #include "game/sys/port_log.h"
 #include "platform/platform.h"
 #include "test.h"
+#include "game/sys/data_folder.h"
 #include "test_tmp.h"
 
 #include <SDL3/SDL.h>
@@ -115,5 +116,12 @@ int main(void)
     CHECK(reads_as("Z.RPL", "z") && listed("*.RPL", "Z.RPL") == 1);
     put("Y.RPL", "y");
     CHECK(reads_as("Y.RPL", "y") && there("Y.RPL"));
+    /* the program's own hold on the data folder, let go before a move (the Manager's) */
+    char where[1400];
+    CHECK(platform_data_folder_hold(where, sizeof where) == PLATFORM_DATA_HELD && data_folder_lock_alone(where) == NULL);
+    platform_data_folder_release();
+    DataFolderLock *const alone = data_folder_lock_alone(where);
+    CHECK(alone != NULL);
+    data_folder_unlock(alone);
     return TEST_REPORT();
 }

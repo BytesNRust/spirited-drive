@@ -35,6 +35,7 @@
  * USER_FOLDER_NAME in the OS's per-user data directory). NULL when the platform has none, or the one location.cfg names is not there. --mods has no say in it. */
 static DataFolder found;   /* without --user and the variable: looked for once, a run keeps its folder */
 static int looked;
+static DataFolderLock *held;   /* this program's hold on its data folder */
 
 const char *sdl3_user_dir(char *out, size_t out_size)
 {
@@ -60,7 +61,6 @@ const char *sdl3_user_dir(char *out, size_t out_size)
 
 PlatformDataFolder platform_data_folder_hold(char *where, size_t cap)
 {
-    static DataFolderLock *held;
     char dir[DATA_FOLDER_PATH];
     if (cap > 0) where[0] = '\0';
     if (sdl3_user_dir(dir, sizeof dir) == NULL) {
@@ -71,6 +71,13 @@ PlatformDataFolder platform_data_folder_hold(char *where, size_t cap)
     SDL_snprintf(where, cap, "%s", dir);
     if (held == NULL) held = data_folder_lock(dir);   /* kept until the program ends */
     return held != NULL ? PLATFORM_DATA_HELD : PLATFORM_DATA_BUSY;
+}
+
+void platform_data_folder_release(void)
+{
+    data_folder_unlock(held);
+    held = NULL;
+    looked = 0;   /* after a move the folder is another one */
 }
 
 bool platform_user_dir(char *out, size_t out_size)
