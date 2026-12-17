@@ -391,7 +391,6 @@ static void data_choice_step(Manager *m, int scripted, char *player, size_t cap,
         SDL_strlcpy(m->message, why, sizeof m->message);
     } else {
         SDL_strlcpy(player, target, cap);
-        platform_set_user_dir(player);
         play_choice_load(player, &m->choice);
         editions_read(m);
         m->cd_set = installed_find_cd();

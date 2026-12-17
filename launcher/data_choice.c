@@ -2,7 +2,7 @@
 #include "data_choice.h"
 
 #include "game/sys/data_folder.h"
-#include "game_name.h"
+#include "platform/platform.h"
 
 #include <SDL3/SDL.h>
 
@@ -12,14 +12,7 @@
 #include <limits.h>
 #endif
 
-static int with_separator(const char *path, char *out, size_t cap)
-{
-    const size_t n = strlen(path);
-    const char *const sep = n > 0 && (path[n - 1] == '/' || path[n - 1] == '\\') ? "" : "/";
-    return n > 0 && (size_t)SDL_snprintf(out, cap, "%s%s", path, sep) < cap;
-}
-
-// a folder as one spelling, to compare: links followed where the system has them (macOS's /tmp is /private/tmp), Windows' two separators made one
+// a folder as one spelling, to compare: links followed where the system has them (macOS's /tmp is /private/tmp), Windows' two separators made one, one separator last
 static void one_spelling(const char *path, char *out, size_t cap)
 {
 #ifdef _WIN32
@@ -28,76 +21,58 @@ static void one_spelling(const char *path, char *out, size_t cap)
         if (*c == '\\') *c = '/';
 #else
     char real[PATH_MAX];
-    if (realpath(path, real) == NULL || !with_separator(real, out, cap)) SDL_strlcpy(out, path, cap);
+    SDL_strlcpy(out, realpath(path, real) != NULL ? real : path, cap);
 #endif
+    for (size_t n = strlen(out); n > 1 && out[n - 1] == '/'; --n) out[n - 1] = '\0';
 }
 
-// `path` is `folder` or somewhere under it; both end in a separator
-static int inside(const char *path, const char *folder)
+static int same(const char *a, const char *b)
 {
-    char a[DATA_FOLDER_PATH], b[DATA_FOLDER_PATH];
-    if (folder[0] == '\0') return 0;
-    one_spelling(path, a, sizeof a);
-    one_spelling(folder, b, sizeof b);
+    char x[DATA_FOLDER_PATH], y[DATA_FOLDER_PATH];
+    one_spelling(a, x, sizeof x);
+    one_spelling(b, y, sizeof y);
 #ifdef _WIN32
-    return SDL_strncasecmp(a, b, strlen(b)) == 0;
+    return SDL_strcasecmp(x, y) == 0;
 #else
-    return strncmp(a, b, strlen(b)) == 0;
+    return strcmp(x, y) == 0;
 #endif
 }
 
-static int same(const char *a, const char *b) { return inside(a, b) && inside(b, a); }
-
-static int exists(const char *folder, const char *name)
+// the mover takes `current` alone, so this program's own hold is let go first. Events are pumped so the window is not taken for hung.
+static int move_data(const char *base, const char *current, const char *target, char *why, size_t why_cap)
 {
-    char path[DATA_FOLDER_PATH + 64];
-    SDL_snprintf(path, sizeof path, "%s%s", folder, name);
-    return SDL_GetPathInfo(path, NULL);
-}
-
-static SDL_EnumerationResult SDLCALL any_entry(void *found, const char *folder, const char *name)
-{
-    (void)folder;
-    if (strcmp(name, ".DS_Store") == 0) return SDL_ENUM_CONTINUE;
-    *(int *)found = 1;
-    return SDL_ENUM_SUCCESS;
-}
-
-// the files at the top of the old folder (settings, counts, marks): copied, never over one that is there
-static SDL_EnumerationResult SDLCALL bring_file(void *to, const char *folder, const char *name)
-{
-    if (strcmp(name, DATA_FOLDER_POINTER) == 0 || strcmp(name, DATA_FOLDER_MARK) == 0) return SDL_ENUM_CONTINUE;
-    char from[DATA_FOLDER_PATH + 256], dest[DATA_FOLDER_PATH + 256];
-    SDL_snprintf(from, sizeof from, "%s%s", folder, name);
-    SDL_snprintf(dest, sizeof dest, "%s%s", (const char *)to, name);
-    SDL_PathInfo info;
-    if (SDL_GetPathInfo(from, &info) && info.type == SDL_PATHTYPE_FILE && !SDL_GetPathInfo(dest, NULL) && !SDL_CopyFile(from, dest))
-        return SDL_ENUM_FAILURE;
-    return SDL_ENUM_CONTINUE;
+    DataMove *const move = data_folder_move_start(base, current, target, why, why_cap);
+    if (move == NULL) return 0;
+    DataMoveProgress progress;
+    DataMoveState state;
+    while ((state = data_folder_move_step(move, &progress)) == DATA_MOVE_RUNNING) SDL_PumpEvents();
+    data_folder_move_free(move);
+    if (state != DATA_MOVE_DONE) SDL_strlcpy(why, progress.why, why_cap);
+    return state == DATA_MOVE_DONE;
 }
 
 int data_choice_apply(const char *base, const char *current, const char *program, const char *picked, char *target, size_t target_cap, char *why, size_t why_cap)
 {
-    char home[DATA_FOLDER_PATH], from[DATA_FOLDER_PATH], to[DATA_FOLDER_PATH], own[DATA_FOLDER_PATH] = "";
     why[0] = '\0';
-    if (!with_separator(base, home, sizeof home) || !with_separator(current, from, sizeof from) || !with_separator(picked, to, sizeof to))
-        return SDL_strlcpy(why, "That folder's path is too long.", why_cap), 0;
-    if (program != NULL) with_separator(program, own, sizeof own);
-    if (!same(to, from)) {
-        if (inside(to, from)) return SDL_strlcpy(why, "That folder is inside the one in use now.", why_cap), 0;
-        if (inside(to, own)) return SDL_strlcpy(why, "That folder is inside the program's: an update would remove it.", why_cap), 0;
+    if (same(picked, current)) return SDL_strlcpy(target, current, target_cap), 1;
+    char to[DATA_FOLDER_PATH];
+    const DataDest kind = data_folder_check(current, picked, program, to, sizeof to, why, why_cap);
+    if (kind == DATA_DEST_REFUSED) return 0;
+
+    char held[DATA_FOLDER_PATH];
+    platform_data_folder_release();
+    int done;
+    if (kind == DATA_DEST_HAS_DATA) {   // "use this folder": nothing is copied, and somebody moving it keeps us out
+        platform_set_user_dir(to);
+        done = platform_data_folder_hold(held, sizeof held) == PLATFORM_DATA_HELD;
+        if (!done) SDL_strlcpy(why, "That folder is in use: close the other program first.", why_cap);
+        else done = data_folder_point(base, to, why, why_cap);
+    } else {
+        done = move_data(base, current, to, why, why_cap);
     }
-    int files = 0;
-    if (!SDL_EnumerateDirectory(to, any_entry, &files)) return SDL_strlcpy(why, "That folder cannot be read.", why_cap), 0;
-    if (files && !same(to, home) && !exists(to, "gamedata") && !exists(to, DATA_FOLDER_MARK)) {
-        const size_t n = strlen(to);
-        if (n + sizeof GAME_NAME + 1 > sizeof to) return SDL_strlcpy(why, "That folder's path is too long.", why_cap), 0;
-        SDL_snprintf(to + n, sizeof to - n, "%s/", GAME_NAME);
-        if (!SDL_CreateDirectory(to)) return SDL_strlcpy(why, "A folder cannot be made there.", why_cap), 0;
-    }
-    if (!same(to, from) && !SDL_EnumerateDirectory(from, bring_file, to)) return SDL_strlcpy(why, "That folder cannot be written.", why_cap), 0;
-    char said[DATA_FOLDER_WHY];
-    if (!data_folder_point(home, to, said, sizeof said)) return SDL_strlcpy(why, said, why_cap), 0;
-    SDL_strlcpy(target, to, target_cap);
-    return 1;
+    platform_data_folder_release();
+    platform_set_user_dir(done ? to : current);
+    (void)platform_data_folder_hold(held, sizeof held);
+    if (done) SDL_strlcpy(target, to, target_cap);
+    return done;
 }
