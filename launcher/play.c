@@ -27,11 +27,12 @@ static int game_mode(const char *player)
 
 void play_choice_load(const char *player, PlayChoice *c)
 {
-    c->mode = game_mode(player);
+    c->mode = PLAY_RESTORED;   /* as a fresh install */
     c->edition[0] = '\0';
     c->game[0] = '\0';
     char path[PATH_MAX_LEN];
-    if (player[0] == '\0') return;   /* no player folder: "/manager.ini" would be at the root */
+    if (player[0] == '\0') return;   /* no player folder: "/port.cfg" and "/manager.ini" would be at the root */
+    c->mode = game_mode(player);
     SDL_snprintf(path, sizeof path, "%s/manager.ini", player);
     char *const text = (char *)SDL_LoadFile(path, NULL);
     if (text == NULL) return;
