@@ -252,6 +252,72 @@ static void stroke(LightTrack *f, LightUndo *u, const LightBrush *b, unsigned no
     light_stroke_end(&s);
 }
 
+/* a change of the lists, written to the file and kept for undo, as the session records it */
+static void list_edit(LightTrack *f, LightUndo *u, unsigned node, int percent)
+{
+    size_t size = 0;
+    char *before = light_track_format(f, &size);
+    const LightTrackBrightness line = { node, node, percent, LT_ALL_POINTS };
+    char why[LT_WHY];
+    CHECK(light_track_set_brightness(f, LT_TIME_B, -1, &line, why, sizeof why));
+    light_undo_keep(u, before, size, f, 0);
+}
+
+/* the file as it is now, byte for byte, is `text` */
+static int is(const LightTrack *f, const char *text)
+{
+    char *const now = bytes_of(f);
+    const int same = strcmp(now, text) == 0;
+    free(now);
+    return same;
+}
+
+static void redo_in_the_order_made(void)
+{
+    LightTrack f;
+    parse(&f, "track CY1\ntime B\n  paint 5 0 0 0 0 0 0 0 0 30 0 0   # by hand\n");
+    memset(made, 90, sizeof made);
+    LightUndo u;
+    memset(&u, 0, sizeof u);
+    const LightBrush up = { LIGHT_BRUSH_LIGHTEN, 40, 0, 0, 0, 0 };
+    char why[LT_WHY];
+    CHECK(!light_undo_redo(&u, &f, why, sizeof why));   /* nothing was undone */
+    char *made_at[4];
+    made_at[0] = bytes_of(&f);
+    list_edit(&f, &u, 3, 50);
+    made_at[1] = bytes_of(&f);
+    stroke(&f, &u, &up, 10, 12);
+    made_at[2] = bytes_of(&f);
+    list_edit(&f, &u, 7, 60);
+    made_at[3] = bytes_of(&f);
+    for (int i = 2; i >= 0; i--) {
+        CHECK(light_undo_pop(&u, &f, why, sizeof why));
+        CHECK(is(&f, made_at[i]));
+    }
+    CHECK_EQ_INT(u.redo, 3);
+    for (int i = 1; i <= 3; i++) {
+        CHECK(light_undo_redo(&u, &f, why, sizeof why));
+        CHECK(is(&f, made_at[i]));
+    }
+    CHECK_EQ_INT(u.count, 3);
+    CHECK_EQ_INT(u.redo, 0);
+    CHECK(!light_undo_redo(&u, &f, why, sizeof why));
+
+    CHECK(light_undo_pop(&u, &f, why, sizeof why));
+    CHECK(light_undo_pop(&u, &f, why, sizeof why));
+    stroke(&f, &u, &up, 20, 20);   /* a new change: what was undone is gone */
+    CHECK_EQ_INT(u.redo, 0);
+    CHECK_EQ_INT(u.count, 2);
+    CHECK(!light_undo_redo(&u, &f, why, sizeof why));
+
+    CHECK(light_undo_pop(&u, &f, why, sizeof why));
+    list_edit(&f, &u, 9, 70);
+    CHECK_EQ_INT(u.redo, 0);
+    light_undo_clear(&u);
+    for (int i = 0; i < 4; i++) free(made_at[i]);
+    light_track_free(&f);
+}
+
 static void undo_gives_the_file_back(void)
 {
     LightTrack f;
@@ -298,6 +364,7 @@ int main(void)
 {
     footprint_is_what_a_dab_reaches();
     undo_gives_the_file_back();
+    redo_in_the_order_made();
     flatten_one_column();
     flatten_counts_what_is_under();
     smooth_blurs_a_step();

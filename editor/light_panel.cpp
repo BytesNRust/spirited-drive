@@ -272,4 +272,5 @@ void light_shortcuts(App *a)
     const int command = command_key(ImGui::GetIO().WantTextInput);
     if (command == COMMAND_SAVE) app_save(a);
     else if (command == COMMAND_UNDO && app_can_undo(a)) app_undo(a);
+    else if (command == COMMAND_REDO && app_can_redo(a)) app_redo(a);
 }

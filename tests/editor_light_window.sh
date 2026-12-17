@@ -375,6 +375,15 @@ cmp -s "$work/light_undo/track_light/AL1.txt" "$work/undo_before.txt" && fail "t
 cp "$work/undo_before.txt" "$work/light_undo/track_light/AL1.txt"
 undo_flow "$edits,ui-click:tab_tunnels,ui-click:tunnel0_from,ui-text:14,key:Return,key:cmd-z,key:cmd-z,key:cmd-z,key:cmd-z,key:cmd-z,ui-click:save"
 cmp -s "$work/light_undo/track_light/AL1.txt" "$work/undo_before.txt" || fail "five Undos did not take back five changes: $(cat "$work/light_undo/track_light/AL1.txt")"
+# Redo makes them again, by key and by the bar's button, to the same bytes as the edits gave
+typed=ui-click:tab_tunnels,ui-click:tunnel0_from,ui-text:14,key:Return
+five_back=key:cmd-z,key:cmd-z,key:cmd-z,key:cmd-z,key:cmd-z
+cp "$work/undo_before.txt" "$work/light_undo/track_light/AL1.txt"
+undo_flow "$edits,$typed,ui-click:save"
+cp "$work/light_undo/track_light/AL1.txt" "$work/redo_want.txt"
+cp "$work/undo_before.txt" "$work/light_undo/track_light/AL1.txt"
+undo_flow "$edits,$typed,$five_back,key:cmd-y,key:cmd-y,key:cmd-y,ui-click:redo,ui-click:redo,ui-click:save"
+cmp -s "$work/light_undo/track_light/AL1.txt" "$work/redo_want.txt" || fail "five Redos did not make the five changes again: $(cat "$work/light_undo/track_light/AL1.txt")"
 # a Brightness line takes one row (the strip behind a button), and Add is above the lines, where a track with many of them does not push it out of the window
 mkdir -p "$work/light_rows1/track_light"
 { printf '# tnfs track light 2\ntrack AL1\n\ntime B\n'; for n in 1 2 3 4 5 6 7 8 9 10 11 12; do echo "  brightness $n $n 50"; done; } > "$work/light_rows1/track_light/AL1.txt"
