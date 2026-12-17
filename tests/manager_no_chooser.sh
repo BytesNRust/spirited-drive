@@ -23,6 +23,14 @@ case $(uname) in
     Linux) grep -q '^message: .*zenity' "$work/out" || fail "Linux is not told about zenity" ;;
 esac
 
+# the way out it names works, and the word goes with it, on this step and the next; `after` is what the Manager says last, a block per page it shows
+after() { awk '/^page: /{block=""} {block = block $0 "\n"} END {printf "%s", block}' "$work/out"; }
+run --click nochooser:cd --click "drop:$work/cd"
+after | grep -q '^assistant: 1 cd=/' || fail "the dropped CD was not taken"
+! after | grep -q '^message: ' || fail "the word stays after the CD was dropped"
+run --click nochooser:cd --click "drop:$work/cd" --click assist_next
+! after | grep -q '^message: ' || fail "the word is carried to step 2"
+
 run --click "drop:$work/cd" --click assist_next --click nochooser:data
 grep -q '^message: .*file chooser' "$work/out" || fail "step 2 says nothing about the missing chooser"
 echo ok
