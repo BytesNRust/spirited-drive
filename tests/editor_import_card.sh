@@ -18,6 +18,12 @@ line() { grep -qx "$1" "$dir/project.ini" || fail "project.ini lacks '$1': $(cat
 out=$(run "ui-click:step_Card,ui-rect:import_author_help") || fail "no help beside the author: $out"
 if out=$(run "ui-click:step_Card,ui-rect:card_author"); then fail "an imported track has an Author box: $out"; fi
 
+# its windows: the card, Changes, Files, Problems and Log, all in the Window menu's list
+out=$(run "print-panels") || fail "the panels: $out"
+for panel in "Whole track" Changes Files Problems Log; do
+    echo "$out" | grep -qE "^panel [0-9]+: $panel: open, " || fail "an imported track's windows lack $panel: $(echo "$out" | grep '^panel')"
+done
+
 # the synthetic stage has dusk art, so it starts with all three: dawn and day are taken off
 out=$(run "ui-click:step_Card,ui-click:import_name,ui-text:My import,key:Return,ui-click:import_description,ui-text:Seen from the sea,key:Return,ui-click:import_dawn,ui-click:import_day,save,build")
 line "name=My import"

@@ -351,8 +351,9 @@ int mode_panels(const App *a, const char *out[], int cap)
     }
     if (a->kind == APP_KIND_IMPORT) {
         const char *const import[] = { PANEL_KIT, PANEL_CHANGES, PANEL_FILES, PANEL_PROBLEMS, PANEL_LOG };
-        for (int i = 0; i < 4 && i < cap; ++i) out[i] = import[i];
-        return cap < 4 ? cap : 4;
+        const int n = (int)(sizeof import / sizeof import[0]);
+        for (int i = 0; i < n && i < cap; ++i) out[i] = import[i];
+        return n < cap ? n : cap;
     }
     if (a->kind == APP_KIND_KIT) {
         const char *const kit[] = { PANEL_KIT, PANEL_SCENERY, PANEL_KIT_ART, PANEL_KIT_SKY, PANEL_TRACK_MASKS, PANEL_LIGHT, PANEL_GAMEPLAY, PANEL_CHANGES, PANEL_FILES, PANEL_PROBLEMS, PANEL_LOG };
