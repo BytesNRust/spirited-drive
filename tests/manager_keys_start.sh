@@ -16,7 +16,8 @@ fail() { echo "FAIL: $1" >&2; cat "$work/out" >&2; [ ! -f "$work/args" ] || cat 
 has() { grep -qxF "$1" "$work/out" || fail "no line '$1'"; }
 last() { sed -n "s/^$1: //p" "$work/out" | tail -1; }
 mkdir "$work/player"
-printf '#!/bin/sh\nprintf "%%s\\n" "$@" > "%s"\nexit 0\n' "$work/args" > "$game"
+# the stand-in game writes its arguments, and whether it found a session's mark (it would count it as a crash)
+printf '#!/bin/sh\nprintf "%%s\\n" "$@" > "%s"\n[ ! -e "$2/running.cfg" ] || echo mark > "%s"\nexit 0\n' "$work/args" "$work/mark" > "$game"
 chmod +x "$game"
 
 # Right to NEXT, Enter, Enter on INSTALL; then Right to No, Left to Yes, Right to No again, Enter; then Enter on PLAY
@@ -29,4 +30,14 @@ walked=$(sed -n '/^copy: ask-usage$/,$s/^focus: //p' "$work/out" | head -3 | tr 
 grep -qx "usage_no=1" "$work/player/stats.cfg" 2>/dev/null || fail "the answer was not counted"
 [ -f "$work/args" ] || fail "Enter on PLAY did not play"
 [ "$(last page)" = "Play" ] || fail "the answer did not lead to Play: $(last page)"
+grep -qx "profile=restored" "$work/player/port.cfg" 2>/dev/null || fail "the game's own icon would not start in the Manager's mode"
+
+# Yes, then PLAY with the Manager open: the game finds no mark of a session that ended badly
+rm -f "$work/args"
+mkdir "$work/yes"
+"$manager" --user "$work/yes" --game "$game" --frames 3 --click "drop:$cd_files" --click key:Right --click key:Return --click key:Return --click key:Right --click key:Left --click key:Return --click key:Return > "$work/out" 2>&1 \
+    || fail "the Manager did not run (yes)"
+grep -q '^share=1' "$work/yes/usage.cfg" 2>/dev/null || fail "Yes was not kept"
+[ -f "$work/args" ] || fail "Enter on PLAY did not play (yes)"
+[ ! -e "$work/mark" ] || fail "the game found the Manager's session mark: a false crash"
 echo ok

@@ -32,6 +32,8 @@ typedef struct {
     CdInstallSnapshot snap;
     SetupCopyState state;
     bool open;   /* a first start is being counted */
+    bool keep_profile;   /* a new install: `profile` is saved in port.cfg once the copy is made, so the game's own icon starts in the Manager's mode */
+    int profile;         /* a Profile (game/sys/port_profile.h) */
 } SetupCopy;
 
 /* The player sees Setup with nothing installed. Repeated calls count once. `seen` as in first_run_flow_begin. `c` starts zeroed. */

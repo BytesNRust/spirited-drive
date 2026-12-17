@@ -359,6 +359,8 @@ static void copy_step(Manager *m, int scripted, int new_install, const char *dat
     }
     m->use_anyway_asked = m->cancel_asked = m->usage_answer = m->assist_install = 0;
     if (said != c->state && c->state == SETUP_COPY_RUNNING) said = c->state, printf("copy: running\n");
+    c->keep_profile = new_install;
+    c->profile = m->choice.mode;   /* the order of port_profile.h */
     setup_copy_poll(c);
     if (c->state == SETUP_COPY_ASK_USAGE && !new_install) setup_copy_finish(c, seconds);
     if (said == c->state) return;

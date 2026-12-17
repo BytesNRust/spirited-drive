@@ -57,7 +57,7 @@ walked=$(sed -n '/^copy: ask-usage$/,$s/^focus: //p' "$work/out" | head -3 | tr 
 grep -q '^status: Installed|' "$work/out" || fail "the status block after the copy: $(grep '^status' "$work/out" | tail -1)"
 has "copy: ask-usage"
 has "copy: done"
-has "setup: 1=done 2=done 3=todo 4=waits"
+has "setup: 1=done 2=done 3=done 4=done"   # port.cfg holds the mode, saved with the copy
 [ -e "$work/player/gamedata/NFS_WIN.EXE" ] || fail "no copy made"
 counted usage_no || fail "the answer was not counted"
 grep -q '^share=1' "$work/player/usage.cfg" 2>/dev/null && fail "No was kept as Yes"

@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "launcher/setup_copy.h"
 
+#include "game/sys/port_usage.h"
+
 #include <stddef.h>
 
 static void drop_job(SetupCopy *c)
@@ -12,6 +14,9 @@ static void drop_job(SetupCopy *c)
 static void end(SetupCopy *c, FirstRunOutcome outcome, int seconds)
 {
     first_run_flow_end(&c->flow, outcome, seconds);
+    /* the Manager stays open and may start the game: its own session ends here, or the game would find the mark and count a crash (an
+     * outcome other than done has ended it already) */
+    if (outcome == FIRST_RUN_OUTCOME_DONE) port_usage_session_end();
     c->open = false;
 }
 
@@ -48,7 +53,10 @@ void setup_copy_poll(SetupCopy *c)
         first_run_flow_rejected(&c->flow, &c->snap.check);
         c->state = SETUP_COPY_REFUSED;
         break;
-    case CD_INSTALL_DONE: c->state = SETUP_COPY_ASK_USAGE; break;
+    case CD_INSTALL_DONE:
+        if (c->keep_profile) first_run_flow_profile(&c->flow, (Profile)c->profile);
+        c->state = SETUP_COPY_ASK_USAGE;
+        break;
     case CD_INSTALL_CANCELLED: c->state = SETUP_COPY_IDLE; break;
     case CD_INSTALL_FAILED: c->state = SETUP_COPY_FAILED; break;
     }
