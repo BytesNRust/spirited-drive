@@ -16,11 +16,16 @@ cd "$work"
 
 fail() { echo "FAIL: $1" >&2; cat "$work/out" >&2; exit 1; }
 last() { sed -n "s/^$1: //p" "$work/out" | tail -1; }
+# run <clicks...>: the paths here have spaces, so each click stays one argument
 run() {
-    clicks=
-    for w in "$@"; do clicks="$clicks --click $w"; done
-    # shellcheck disable=SC2086
-    "$manager" --game "$work/no-game" --frames 3 $clicks > "$work/out" 2>&1 || fail "the Manager did not run ($*)"
+    n=$#
+    while [ "$n" -gt 0 ]; do
+        w=$1
+        shift
+        set -- "$@" --click "$w"
+        n=$((n - 1))
+    done
+    "$manager" --game "$work/no-game" --frames 3 "$@" > "$work/out" 2>&1 || fail "the Manager did not run ($*)"
 }
 case $(uname) in
     Darwin) base="$work/home/Library/Application Support/Spirited Drive" ;;
@@ -30,9 +35,7 @@ mkdir -p "$base" "$work/cd" "$work/drive" "$work/full"
 : > "$work/full/photo.jpg"
 printf 'laps=5\n' > "$base/marker.cfg"
 # step 2 with the CD chosen
-step2="drop:$work/cd assist_next"
-# shellcheck disable=SC2086
-step() { run $step2 "$@"; }
+step() { run "drop:$work/cd" assist_next "$@"; }
 
 step assist_change
 grep -qxF "choose: data folder" "$work/out" || fail "CHANGE asked for no folder"
