@@ -153,6 +153,8 @@ mrc=launcher/manager.rc.in
 grep -q '^1 ICON' "$mrc" 2>/dev/null && grep -q 'VALUE "FileDescription", "Spirited Drive Manager"' "$mrc" && grep -q '^1 24 ' "$mrc" || bad "$mrc has no icon, name or UTF-8 manifest"
 grep -q 'manager\.rc' CMakeLists.txt || bad "CMake does not give the Manager its icon and name on Windows"
 grep -q 'Spirited Drive Manager\.exe' tools/installer_smoke.sh || bad "the installer test does not look for the Manager"
+# the release runs the installer test and no other start of the Windows Manager
+grep -q '"$APP/Spirited Drive Manager\.exe" .*--frames' tools/installer_smoke.sh || bad "the installer test does not start the Manager it installed"
 grep -q 'spirited-drive-manager\.desktop' tools/package_deb.sh tools/deb_smoke.sh || bad "the .deb has no menu entry for the Manager"
 # clean images (Ubuntu's) install nothing under /usr/share/doc but copyright files: what the package ships there is looked for in the .deb, not on the system
 grep -q 'for lic in MIT-imgui ' tools/deb_smoke.sh && grep -q 'dpkg-deb -c /tmp/new\.deb | grep -q .*LICENSES/\$lic\.txt' tools/deb_smoke.sh && ! grep -q 'test -s /usr/share/doc/spirited-drive/LICENSES' tools/deb_smoke.sh || bad "the .deb smoke test looks for the ImGui licence where a clean Ubuntu installs no doc files"
