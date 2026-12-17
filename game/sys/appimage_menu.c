@@ -199,19 +199,33 @@ AppImageMenuResult appimage_menu_set(const AppImageMenu *menu, int on)
     return APPIMAGE_MENU_OFF;
 }
 
+/* what the environment says; 0 when there is no data folder to write in */
+static int from_environment(AppImageMenu *menu, char fallback[PATH_ROOM])
+{
+    const char *const home = getenv("HOME");
+    const char *data_home = getenv("XDG_DATA_HOME");
+    if (data_home == NULL || data_home[0] != '/') {
+        if (home == NULL || !join(fallback, home, ".local/share", NULL)) return 0;
+        data_home = fallback;
+    }
+    *menu = (AppImageMenu){ getenv("APPIMAGE"), getenv("APPDIR"), data_home };
+    return 1;
+}
+
 AppImageMenuResult appimage_menu_start(int managed)
 {
     const char *const launched = getenv("RECOMPLAUNCHER");
     if (managed || (launched != NULL && strcmp(launched, "1") == 0)) return APPIMAGE_MENU_NONE;
-    const char *const home = getenv("HOME");
-    const char *data_home = getenv("XDG_DATA_HOME");
+    AppImageMenu menu;
     char fallback[PATH_ROOM];
-    if (data_home == NULL || data_home[0] != '/') {
-        if (home == NULL || !join(fallback, home, ".local/share", NULL)) return APPIMAGE_MENU_NONE;
-        data_home = fallback;
-    }
-    const AppImageMenu menu = { getenv("APPIMAGE"), getenv("APPDIR"), data_home };
-    return appimage_menu_sync(&menu);
+    return from_environment(&menu, fallback) ? appimage_menu_sync(&menu) : APPIMAGE_MENU_NONE;
+}
+
+AppImageMenuResult appimage_menu_switch(int on)
+{
+    AppImageMenu menu;
+    char fallback[PATH_ROOM];
+    return from_environment(&menu, fallback) ? appimage_menu_set(&menu, on) : APPIMAGE_MENU_NONE;
 }
 
 #else
@@ -219,5 +233,6 @@ AppImageMenuResult appimage_menu_start(int managed)
 AppImageMenuResult appimage_menu_sync(const AppImageMenu *menu) { (void)menu; return APPIMAGE_MENU_NONE; }
 AppImageMenuResult appimage_menu_set(const AppImageMenu *menu, int on) { (void)menu, (void)on; return APPIMAGE_MENU_NONE; }
 AppImageMenuResult appimage_menu_start(int managed) { (void)managed; return APPIMAGE_MENU_NONE; }
+AppImageMenuResult appimage_menu_switch(int on) { (void)on; return APPIMAGE_MENU_NONE; }
 
 #endif

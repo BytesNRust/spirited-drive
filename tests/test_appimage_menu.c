@@ -166,6 +166,23 @@ static void test_launcher_runs_it(void)
     CHECK(exists(path(GAME)));
 }
 
+/* the Manager's switch, with what the environment says */
+static void test_switch_from_the_environment(void)
+{
+    fresh(1);
+    setenv("APPIMAGE", "/opt/SD.AppImage", 1);
+    setenv("APPDIR", appdir, 1);
+    setenv("XDG_DATA_HOME", data_home, 1);
+    CHECK_EQ_INT(appimage_menu_switch(1), APPIMAGE_MENU_PRESENT);
+    CHECK_EQ_INT(appimage_menu_switch(0), APPIMAGE_MENU_OFF);
+    CHECK(!exists(path(GAME)));
+    CHECK_EQ_INT(appimage_menu_start(0), APPIMAGE_MENU_OFF);
+    CHECK_EQ_INT(appimage_menu_switch(1), APPIMAGE_MENU_PRESENT);
+    CHECK(exists(path(MANAGER)));
+    unsetenv("APPIMAGE");
+    CHECK_EQ_INT(appimage_menu_switch(0), APPIMAGE_MENU_NONE);
+}
+
 int main(void)
 {
     const char *tmp = getenv("TMPDIR");
@@ -178,6 +195,7 @@ int main(void)
     test_switch();
     test_nothing_to_do();
     test_launcher_runs_it();
+    test_switch_from_the_environment();
     char cmd[300];
     snprintf(cmd, sizeof cmd, "rm -rf '%s'", root);
     CHECK_EQ_INT(system(cmd), 0);

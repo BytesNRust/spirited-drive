@@ -3,6 +3,7 @@
 #ifndef TNFS_MANAGER_UI_H
 #define TNFS_MANAGER_UI_H
 
+#include "game/sys/appimage_menu.h"
 #include "setup_copy.h"
 #include "catalogue_run.h"
 #include "detail.h"
@@ -46,6 +47,8 @@ typedef struct {
     SetupData data;              /* read with `setup` while Setup is shown */
     int folder_wanted;           /* Setup's buttons: 1 + the folder of `data` the program opens, 0 none */            /* read at the start, after the game ends and when Setup is opened */
     SetupCopy copy;              /* Setup's copy of the CD, a first start */
+    AppImageMenuResult menu;     /* an AppImage's applications-menu entries; NONE or INTEGRATED: Setup says nothing of them */
+    int menu_asked;              /* Setup's ADD or REMOVE; the program switches them */
     int pick_cd_asked;           /* Setup's Choose: 1 the CD's folder, 2 an image; the program opens the system's dialog */
     char cd_source[INSTALL_PATH_MAX];   /* the folder or image chosen (or dropped), "" when none */
     int use_anyway_asked, cancel_asked, usage_answer;   /* Setup's and the progress screen's buttons; usage_answer 1 yes, 2 no */
@@ -83,6 +86,7 @@ typedef struct {
 void manager_copy_why(const SetupCopy *c, char *out, size_t cap);
 const char *manager_page_name(ManagerPage page);
 const char *manager_game_state(const Manager *m);   /* Setup's line for the game program: found and the version, or what to do */
+const char *manager_menu_state(const Manager *m);     /* Setup's word for the applications-menu entries, NULL when it says nothing */
 #define MANAGER_MODS_NOTE "Mods are used in Restomod's editions; Stock and Restored load none."
 
 /* the status block's values: CD data, game version, profile and edition; a missing one is a dash */

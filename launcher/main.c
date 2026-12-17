@@ -424,6 +424,15 @@ static void folder_step(Manager *m, int scripted)
     else if (!platform_open_user_dir()) snprintf(m->message, sizeof m->message, "The folder could not be opened: %s", SDL_GetError());
 }
 
+/* Setup's ADD or REMOVE: the AppImage's entries in the applications menu */
+static void menu_step(Manager *m)
+{
+    if (!m->menu_asked) return;
+    m->menu_asked = 0;
+    m->menu = appimage_menu_switch(m->menu != APPIMAGE_MENU_PRESENT);
+    if (m->menu == APPIMAGE_MENU_FAILED) snprintf(m->message, sizeof m->message, "The menu entries could not be changed.");
+}
+
 /* opens one of the project's pages for the player; a scripted run only says the address. Nothing is sent: it is a page the browser shows */
 static void link_step(Manager *m, int *asked, const char *url, int scripted)
 {
@@ -496,7 +505,7 @@ int main(int argc, char **argv)
         return 1;
     }
     if (!SDL_InitSubSystem(SDL_INIT_GAMEPAD)) fprintf(stderr, "Spirited Drive Manager: no gamepad support: %s\n", SDL_GetError());   /* the mouse and keyboard are enough */
-    (void)appimage_menu_start(o.managed_updates);   /* an AppImage: the game and the Manager in the applications menu */
+    const AppImageMenuResult menu = appimage_menu_start(o.managed_updates);   /* an AppImage: the game and the Manager in the applications menu */
     char player[PATH_CAP], game[PATH_CAP];
     player_folder(&o, player, sizeof player);
 
@@ -513,6 +522,7 @@ int main(int argc, char **argv)
     m.cd_set = installed_find_cd();
 #endif
     m.page = m.shown = PAGE_PLAY;
+    m.menu = menu;
     m.player_folder = player;
     m.game = game;
     m.model = &model;
@@ -555,6 +565,7 @@ int main(int argc, char **argv)
         play_step(&m, &run, o.user, o.managed_updates, o.data);
         folder_step(&m, scripted);
         data_folder_step(&m, scripted);
+        menu_step(&m);
         link_step(&m, &m.report_asked, "https://github.com/BytesNRust/spirited-drive/issues/new/choose", scripted);
         link_step(&m, &m.feedback_asked, "https://github.com/BytesNRust/spirited-drive/discussions", scripted);
         link_step(&m, &m.star_asked, "https://github.com/BytesNRust/spirited-drive", scripted);
@@ -582,6 +593,7 @@ int main(int argc, char **argv)
             if (m.message[0] != '\0') printf("message: %s\n", m.message);
             if (m.page == PAGE_SETUP) printf("game program: %s\n", manager_game_state(&m));
             if (m.page == PAGE_SETUP) setup_print(&m);
+            if (m.page == PAGE_SETUP && manager_menu_state(&m) != NULL) printf("menu: %s\n", manager_menu_state(&m));
             {
                 float x, y, w, h;
                 if (ui_probe_find("setup_why", &x, &y, &w, &h)) printf("error box: %.0f|%.0f|%.0f|%.0f\n", x, y, w, h);
