@@ -841,6 +841,7 @@ set(TNFS_SDL3_PLATFORM
     game/platform/sdl3/platform_input_sdl3.c
     game/platform/sdl3/platform_mods_sdl3.c
     game/platform/sdl3/platform_user_sdl3.c
+    game/platform/sdl3/data_folder.c
     game/platform/sdl3/platform_user_tree_sdl3.c
     game/platform/sdl3/platform_drop_sdl3.c
     game/platform/sdl3/platform_dialog_sdl3.c
@@ -1206,7 +1207,7 @@ if(NOT EMSCRIPTEN AND TNFS_EDITOR)
     target_compile_definitions(tnfs_editor_core PUBLIC TNFS_RENAME_REPLACES)   # core/win_posix.h; its tests and Studio get it too
     target_link_libraries(tnfs_editor_core PUBLIC tnfs_tools tnfs_ui_kit Threads::Threads)   # tnfs_core comes with tnfs_tools
     target_compile_options(tnfs_editor_core PRIVATE ${TNFS_WARNINGS})
-    add_executable(tnfs-track-editor editor/app_new_car.c editor/wizard_popup.cpp editor/import_popup.cpp editor/app_physics.c editor/physics_popup.cpp editor/handling_panel.cpp editor/main.c editor/perf.c editor/status_bar.cpp editor/project_bar.cpp editor/step_nav.cpp editor/log_panel.cpp editor/steps.c editor/edit_clipboard.cpp editor/race_look_ui.cpp editor/drive_panel.cpp editor/live_view_panel.cpp editor/zip_dialog.cpp editor/strip_panel.cpp editor/light_panel.cpp editor/light_band_panel.cpp editor/light_compare_panel.cpp editor/light_track_panel.cpp editor/light_lines_panel.cpp editor/light_rows_panel.cpp editor/light_strip_bar.cpp editor/library_thumbs.cpp editor/library_window.cpp editor/command_keys.cpp editor/art.c editor/capture.c editor/interact.c editor/app_sheet.c editor/ui.cpp editor/dock_layouts.cpp editor/main_menu.cpp editor/track_shortcuts.cpp editor/viewport.cpp editor/panels.cpp editor/road_key_panel.cpp editor/car_panels.cpp editor/mask_panel.cpp editor/changes_panel.cpp editor/files_panel.cpp editor/preview_panel.cpp editor/photo_view.cpp editor/model_panel.cpp editor/app_colour.c editor/app_points.c editor/slope_panel.cpp editor/curve_panel.cpp editor/sheet_ui.cpp editor/app_export_track.c editor/kit_panel.cpp editor/kit_scenery_panel.cpp editor/kit_art_panel.cpp editor/kit_sky_panel.cpp editor/app_track_masks.c editor/app_car_copy.c editor/track_masks_panel.cpp editor/app_tweak.c editor/app_catalogue.c editor/catalogue_panel.cpp editor/sound_listen.c editor/scenery_panel.cpp editor/tweak_pack.c editor/tweak_panel.cpp editor/settings_popup.cpp)
+    add_executable(tnfs-track-editor editor/app_new_car.c editor/wizard_popup.cpp editor/import_popup.cpp editor/app_physics.c editor/physics_popup.cpp editor/handling_panel.cpp editor/main.c editor/perf.c editor/status_bar.cpp editor/project_bar.cpp editor/step_nav.cpp editor/log_panel.cpp editor/steps.c editor/edit_clipboard.cpp editor/race_look_ui.cpp editor/drive_panel.cpp editor/live_view_panel.cpp editor/zip_dialog.cpp editor/strip_panel.cpp editor/light_panel.cpp editor/light_band_panel.cpp editor/light_compare_panel.cpp editor/light_track_panel.cpp editor/light_lines_panel.cpp editor/light_rows_panel.cpp editor/light_strip_bar.cpp editor/library_thumbs.cpp editor/library_window.cpp editor/command_keys.cpp editor/art.c editor/capture.c editor/interact.c editor/app_sheet.c editor/ui.cpp editor/dock_layouts.cpp editor/main_menu.cpp editor/track_shortcuts.cpp editor/viewport.cpp editor/panels.cpp editor/road_key_panel.cpp editor/car_panels.cpp editor/mask_panel.cpp editor/changes_panel.cpp editor/files_panel.cpp editor/preview_panel.cpp editor/photo_view.cpp editor/model_panel.cpp editor/app_colour.c editor/app_points.c editor/slope_panel.cpp editor/curve_panel.cpp editor/sheet_ui.cpp editor/app_export_track.c editor/kit_panel.cpp editor/kit_scenery_panel.cpp editor/kit_art_panel.cpp editor/kit_sky_panel.cpp editor/app_track_masks.c editor/app_car_copy.c editor/track_masks_panel.cpp editor/app_tweak.c editor/app_catalogue.c editor/catalogue_panel.cpp editor/sound_listen.c editor/scenery_panel.cpp editor/tweak_pack.c editor/tweak_panel.cpp editor/settings_popup.cpp game/platform/sdl3/data_folder.c)
     target_sources(tnfs-track-editor PRIVATE editor/ui_textures.cpp)
     target_include_directories(tnfs-track-editor PRIVATE ${CMAKE_SOURCE_DIR})
     target_link_libraries(tnfs-track-editor PRIVATE tnfs_editor_core tnfs_ui_kit SDL3::SDL3 imgui Threads::Threads)
@@ -1670,7 +1671,7 @@ if(NOT EMSCRIPTEN AND TNFS_EDITOR)
             message(FATAL_ERROR "${studio_target} links tnfs_game: the Studio shares only the core with the game")
         endif()
         foreach(studio_source ${studio_sources})
-            if(studio_source MATCHES "^game/(viewer|race|sys|gfx|platform|frontend)/" AND NOT studio_source MATCHES "^game/sys/(data_check|data_manifest|exe_builds)[.]c$")   # (self-contained, core and libc only: the check of the CD's files so that Settings > Sources gives the game's own verdict)
+            if(studio_source MATCHES "^game/(viewer|race|sys|gfx|platform|frontend)/" AND NOT studio_source MATCHES "^game/sys/(data_check|data_manifest|exe_builds)[.]c$|^game/platform/sdl3/data_folder[.]c$")   # (self-contained: the check of the CD's files, core and libc only, so that Settings > Sources gives the game's own verdict; where the data folder is, SDL only, so that Studio finds the game's as the game does)
                 message(FATAL_ERROR "${studio_target} compiles ${studio_source}: the Studio shares only the core with the game")
             endif()
         endforeach()
@@ -1724,6 +1725,7 @@ if(NOT EMSCRIPTEN)
         add_test(NAME cd_install COMMAND test_cd_install)
     endif()
     if(TARGET tnfs-launcher AND NOT WIN32)   # the tests are sh scripts
+        add_test(NAME data_folder_flow COMMAND sh ${CMAKE_SOURCE_DIR}/tests/data_folder_flow.sh $<TARGET_FILE:tnfs> $<TARGET_FILE:tnfs-launcher>)
         add_test(NAME manager_pages COMMAND sh ${CMAKE_SOURCE_DIR}/tests/manager_pages.sh $<TARGET_FILE:tnfs-launcher> ${CMAKE_SOURCE_DIR} $<TARGET_FILE:tnfs-launcher-content>)
         add_test(NAME manager_play COMMAND sh ${CMAKE_SOURCE_DIR}/tests/manager_play.sh $<TARGET_FILE:tnfs-launcher>)
         add_test(NAME manager_pad COMMAND sh ${CMAKE_SOURCE_DIR}/tests/manager_pad.sh $<TARGET_FILE:tnfs-launcher-content>)
@@ -2144,6 +2146,15 @@ foreach(name added_gallery_tints input_stand_in_start cd_args net_udp_log log_pa
     target_include_directories(test_process_pipe PRIVATE ${CMAKE_SOURCE_DIR} ${CMAKE_SOURCE_DIR}/tests)
     target_compile_options(test_process_pipe PRIVATE ${TNFS_WARNINGS})
     add_test(NAME process_pipe COMMAND test_process_pipe)
+    # where the player's data is (game/sys/data_folder.h): the order, a folder that is not there, the lock, a second program
+    find_package(SDL3 CONFIG)
+    if(SDL3_FOUND)
+        add_executable(test_data_folder tests/test_data_folder.c game/platform/sdl3/data_folder.c)
+        target_link_libraries(test_data_folder PRIVATE SDL3::SDL3)
+        target_include_directories(test_data_folder PRIVATE ${CMAKE_SOURCE_DIR} ${CMAKE_SOURCE_DIR}/tests ${CMAKE_SOURCE_DIR}/core)
+        target_compile_options(test_data_folder PRIVATE ${TNFS_WARNINGS})
+        add_test(NAME data_folder COMMAND test_data_folder)
+    endif()
     # only a release build reaches our API: the real sender over a fake program, as a development build and as a release one (tests/test_update_send.c)
     find_package(SDL3 CONFIG)
     if(SDL3_FOUND)
@@ -3674,7 +3685,7 @@ if(NOT EMSCRIPTEN)
     add_test(NAME platform_display COMMAND test_platform_display)
     # the test includes platform_sdl3.c and platform_present_sdl3.c (to reach the renderer and the pacing); the rest of the platform is linked
     add_executable(test_platform_present tests/test_platform_present.c game/platform/sdl3/platform_audio_sdl3.c game/platform/sdl3/platform_input_sdl3.c
-                   game/platform/sdl3/platform_mods_sdl3.c game/platform/sdl3/platform_user_sdl3.c game/platform/sdl3/platform_pool_sdl3.c game/platform/sdl3/platform_priority_sdl3.c game/platform/priority_policy.c
+                   game/platform/sdl3/platform_mods_sdl3.c game/platform/sdl3/platform_user_sdl3.c game/platform/sdl3/data_folder.c game/platform/sdl3/platform_pool_sdl3.c game/platform/sdl3/platform_priority_sdl3.c game/platform/priority_policy.c
                    game/platform/sdl3/platform_drop_sdl3.c game/platform/sdl3/pad_keys.c game/platform/sdl3/input_script.c game/platform/window_fit.c game/platform/os_info.c game/platform/fullscreen_key.c game/platform/vsync_plan.c game/platform/frame_stats.c)
     target_link_libraries(test_platform_present PRIVATE tnfs_game SDL3::SDL3)
     if(UNIX AND NOT APPLE)

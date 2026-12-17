@@ -1,0 +1,37 @@
+#!/bin/sh
+# SPDX-License-Identifier: GPL-3.0-or-later
+# The data folder as a player meets it: location.cfg in the default per-user folder names another one. The Manager uses it; one that is not there stops the game with where it
+# looked, and nothing is made or written. The home folder is a temporary one (macOS and Linux find the default folder under it).
+# usage: data_folder_flow.sh <tnfs> <tnfs-launcher>
+set -eu
+game=$1
+manager=$2
+work=$(mktemp -d "${TMPDIR:-/tmp}/tnfs_data_folder.XXXXXX")
+trap 'rm -rf "${work:?}"' EXIT
+export SDL_VIDEO_DRIVER=dummy SDL_AUDIO_DRIVER=dummy TNFS_NO_SEND=1
+export HOME="$work/home" CFFIXED_USER_HOME="$work/home" XDG_DATA_HOME="$work/home/share"
+unset TNFS_PREF_DIR || true
+
+fail() { echo "FAIL: $1" >&2; cat "$work/out" >&2; exit 1; }
+
+case $(uname) in
+    Darwin) base="$work/home/Library/Application Support/Spirited Drive" ;;
+    *) base="$work/home/share/Spirited Drive" ;;
+esac
+mkdir -p "$base" "$work/drive/data"
+: > "$work/drive/data/.spirited-drive"
+printf '%s\n' "$work/drive/data/" > "$base/location.cfg"
+"$manager" --game "$work/no-game" --frames 3 > "$work/out" 2>&1 || fail "the Manager did not run"
+grep -qxF "player folder: $work/drive/data/" "$work/out" || fail "the Manager did not use the folder location.cfg names"
+
+printf '%s\n' "$work/unplugged/data/" > "$base/location.cfg"
+ls -a "$base" > "$work/before"
+if "$game" --data "$work/no-game" > "$work/out" 2>&1; then fail "the game ran without its data folder"; fi
+grep -qxF "The data folder was not found:" "$work/out" || fail "the game did not say that the folder is missing"
+grep -qxF "$work/unplugged/data/" "$work/out" || fail "the game did not say where it looked"
+[ ! -e "$work/unplugged" ] || fail "the game made the missing folder"
+ls -a "$base" | cmp -s - "$work/before" || fail "the game wrote in the default folder"
+"$manager" --game "$work/no-game" --frames 3 > "$work/out" 2>&1 || fail "the Manager did not run with the folder missing"
+grep -qx "player folder: " "$work/out" || fail "the Manager named a folder"
+[ ! -e "$work/unplugged" ] || fail "the Manager made the missing folder"
+ls -a "$base" | cmp -s - "$work/before" || fail "the Manager wrote in the default folder"
