@@ -34,6 +34,10 @@ esac
 mkdir -p "$base" "$work/cd" "$work/drive" "$work/full"
 : > "$work/full/photo.jpg"
 printf 'laps=5\n' > "$base/marker.cfg"
+mkdir -p "$base/mods/own" "$base/editions/mine" "$base/replays"
+: > "$base/mods/own/mod.txt"
+: > "$base/editions/mine/edition.cfg"
+: > "$base/replays/best.rpl"
 # step 2 with the CD chosen
 step() { run "drop:$work/cd" assist_next "$@"; }
 
@@ -51,12 +55,38 @@ step assist_change "pickdir:$work/drive"
 [ "$(last assistant)" = "2 data=$work/drive/" ] || fail "an empty folder: $(last assistant)"
 [ "$(cat "$base/location.cfg")" = "$work/drive/" ] || fail "location.cfg: $(cat "$base/location.cfg" 2>/dev/null)"
 [ -e "$work/drive/marker.cfg" ] || fail "what the Manager had written stayed behind"
+for f in mods/own/mod.txt editions/mine/edition.cfg replays/best.rpl; do
+    [ -e "$work/drive/$f" ] || fail "$f stayed behind"
+    [ ! -e "$base/$f" ] || fail "$f was left in the old folder too"
+done
 run
 grep -qxF "player folder: $work/drive/" "$work/out" || fail "the next start: $(grep '^player folder' "$work/out")"
 
 rm -f "$base/location.cfg"
 step assist_change "pickdir:$work/full"
 [ "$(last assistant)" = "2 data=$work/full/Spirited Drive/" ] || fail "a folder with other files: $(last assistant)"
+
+# the "Spirited Drive" folder already there with other files and no game data: refused, not written into
+rm -f "$base/location.cfg"
+mkdir -p "$work/parent/Spirited Drive"
+: > "$work/parent/notes.txt"
+: > "$work/parent/Spirited Drive/setup.exe"
+step assist_change "pickdir:$work/parent"
+[ ! -e "$base/location.cfg" ] || fail "a Spirited Drive folder with other files was taken: $(cat "$base/location.cfg")"
+grep -q '^message: ' "$work/out" || fail "no word on why it was refused"
+
+# a data folder another program holds alone (it is moving it) is not taken
+mkdir -p "$work/held/gamedata"
+: > "$work/held/gamedata/NFS_WIN.EXE"
+: > "$work/held/.spirited-drive"
+perl -e 'use Fcntl ":flock"; open my $f, "+<", $ARGV[0] or die; flock $f, LOCK_EX or die; $| = 1; print "held\n"; sleep 60' "$work/held/.spirited-drive" > "$work/holder" &
+holder=$!
+n=0
+until grep -q held "$work/holder"; do n=$((n + 1)); [ "$n" -lt 100 ] || fail "the lock holder did not start"; sleep 0.1; done
+step assist_change "pickdir:$work/held"
+kill "$holder" 2>/dev/null || true
+[ ! -e "$base/location.cfg" ] || fail "a data folder in use was taken"
+grep -q '^message: ' "$work/out" || fail "no word that it is in use"
 
 # a folder that already holds the game's data is used as it is: installed, on to Play's side
 rm -f "$base/location.cfg"
