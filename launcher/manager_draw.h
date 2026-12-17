@@ -47,7 +47,7 @@ void take_focus(const char *probe);
 void focus_on(const char *probe);
 // after an item is drawn: its place in the columns, top to bottom in drawing order; the preferred one is where its column is entered. A disabled item has none
 void nav_item(const char *probe, NavColumn column, bool preferred);
-// at the end of the frame: up and down stay in the column and stop at its ends, left and right go to the next one. ImGui's own search would look along
+// at the end of the frame: up and down stay in the column and go round at its ends, left and right go to the next one. ImGui's own search would look along
 // a line from the focused item, and the pages' places are not level. A page with nothing in the columns, or with a popup open, is left to ImGui.
 void nav_end();
 

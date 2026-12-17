@@ -66,8 +66,8 @@ int nav_target(int from, ImGuiDir dir)
     if (from < 0) return entry_of(NAV_RIGHT);
     const int column = g_items[from].column;
     if (dir == ImGuiDir_Up || dir == ImGuiDir_Down) {
-        const int step = dir == ImGuiDir_Up ? -1 : 1;
-        for (int i = from + step; i >= 0 && i < g_item_count; i += step)
+        const int step = dir == ImGuiDir_Up ? g_item_count - 1 : 1;   // round the column: past an end is its other end
+        for (int i = (from + step) % g_item_count; i != from; i = (i + step) % g_item_count)
             if (g_items[i].column == column) return i;
         return from;
     }
@@ -144,6 +144,12 @@ void nav_end()
         if (g_items[i].column != NAV_MENU) page = true;
     }
     if (page && !ImGui::IsPopupOpen(nullptr, ImGuiPopupFlags_AnyPopup)) {
+        // ImGui's own search of this press is dropped: it would light a neighbour for the frame before the column's choice takes over
+        const ImGuiContext &g = *ImGui::GetCurrentContext();
+        if (g.NavMoveScoringItems && (g.NavMoveFlags & (ImGuiNavMoveFlags_IsTabbing | ImGuiNavMoveFlags_FocusApi)) == 0) {
+            ImGui::NavMoveRequestCancel();
+            ImGui::SetNavCursorVisible(true);
+        }
         for (int d = 0; d < 4; ++d) {
             const ImGuiDir dir = static_cast<ImGuiDir>(d);
             if (!pressed(dir)) continue;
