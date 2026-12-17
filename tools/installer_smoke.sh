@@ -4,7 +4,7 @@
 # removes %LOCALAPPDATA%\Programs\Spirited Drive and Spirited Drive's Start menu entry):
 #   1. silent install into the default folder: the program, its data and the Start menu shortcut are there, and no administrator was needed; the publisher
 #      Windows shows (the Installed apps list's, the installer's CompanyName) is "Bytes & Rust", the & kept as written
-#   2. the installed program starts (--mods-list, no window, exit 0)
+#   2. the installed program starts (--mods-list, no window, exit 0), and with WITH_MANAGER=1 the installed Manager does (three frames)
 #   3. an update over it (the same installer run again) removes what the program carried before and the new one does not (a stale file in data\, a stale DLL, the old tnfs.exe),
 #      and leaves what is not the program's (a file of the player's beside the program)
 #   4. the uninstaller removes the program and the shortcut and keeps the player's folder (%APPDATA%\Spirited Drive, here a marker file); when
@@ -57,6 +57,11 @@ timeout -k 5 60 "$APP/Spirited Drive.exe" --user "$(cygpath -w "$WORK/user")" --
 rc=$?
 [ "$rc" -eq 0 ] || fail "the installed program ended with status $rc: $(tail -3 "$WORK/run.log")"
 [ -s "$WORK/user/logs/spirited-drive-command.log" ] || fail "the installed program left no log"
+if [ "${WITH_MANAGER:-0}" = 1 ]; then   # with only Windows' own folders on PATH: a DLL the install lacks fails the load here
+    timeout -k 5 60 env PATH=/c/Windows/System32:/c/Windows "$APP/Spirited Drive Manager.exe" --user "$(cygpath -w "$WORK/user")" --frames 3 > "$WORK/manager.log" 2>&1
+    rc=$?
+    [ "$rc" -eq 0 ] || fail "the installed Manager ended with status $rc: $(tail -3 "$WORK/manager.log")"
+fi
 done_or_stop
 
 # 3. an update over it (the same folder, no folder below it)
