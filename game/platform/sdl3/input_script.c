@@ -290,10 +290,12 @@ static void pad_apply(uint32_t now)
     for (int i = 0; i < script_count; i++) {
         ScriptEvent *e = &script[i];
         if (e->scancode != -8 || e->at_ms == UINT32_MAX || e->seen || script_pad == NULL) continue;
-        if (!e->queued && now >= e->at_ms) {
+        /* SDL_GetJoystickButton is the state as of the last event pump: a button is pressed again only once its release was pumped, and let go only once its press
+         * was; a slow frame asks the script several times with no pump between, and the two would cancel out */
+        if (!e->queued && now >= e->at_ms && !SDL_GetJoystickButton(script_pad, e->x)) {
             SDL_SetJoystickVirtualButton(script_pad, e->x, true);
             e->queued = true, e->at_ms = now;
-        } else if (e->queued && now >= e->at_ms + click_hold_ms) {
+        } else if (e->queued && now >= e->at_ms + click_hold_ms && SDL_GetJoystickButton(script_pad, e->x)) {
             SDL_SetJoystickVirtualButton(script_pad, e->x, false);
             e->seen = true;
         }

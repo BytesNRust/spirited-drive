@@ -2207,6 +2207,14 @@ foreach(name added_gallery_tints input_stand_in_start cd_args net_udp_log log_pa
     endif()
     target_compile_options(test_pad_race_menu_key PRIVATE ${TNFS_WARNINGS})
     add_test(NAME pad_race_menu_key COMMAND test_pad_race_menu_key)
+    # the input script's pad: no PAD press is lost when the game reads its events rarely
+    add_executable(test_input_script_pad tests/test_input_script_pad.c ${TNFS_SDL3_PLATFORM} game/platform/sdl3/pad_keys.c game/platform/sdl3/input_script.c)
+    target_link_libraries(test_input_script_pad PRIVATE tnfs_game SDL3::SDL3)
+    if(UNIX AND NOT APPLE)
+        target_link_libraries(test_input_script_pad PRIVATE m)
+    endif()
+    target_compile_options(test_input_script_pad PRIVATE ${TNFS_WARNINGS})
+    add_test(NAME input_script_pad COMMAND test_input_script_pad)
     # which pad the game plays with, over SDL's virtual joysticks: a gamepad ahead of a joystick listed first, chosen again when a device comes or goes
     add_executable(test_joy_pick tests/test_joy_pick.c game/viewer/drive_joy.c game/platform/sdl3/platform_joy_sdl3.c game/platform/joy_slots.c ${TNFS_SDL3_PLATFORM} game/platform/sdl3/pad_keys.c
                    game/platform/sdl3/input_script.c)
