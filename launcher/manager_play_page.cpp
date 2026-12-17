@@ -2,6 +2,7 @@
 #include "highlight_sound.h"
 #include "manager_play_page.h"
 
+#include "game/sys/first_profile.h"
 #include "imgui.h"
 #include "manager_draw.h"
 #include "manager_fonts.h"
@@ -14,7 +15,9 @@
 
 namespace {
 
-const float PANEL_Y = 168.0f, PANEL_W = 240.0f, PANEL_Y1 = 450.0f;
+// two columns, the profiles and what the one chosen is (with the editions under it): the panel ends above the big PLAY
+const float PANEL_Y = 168.0f, PANEL_W = 240.0f, PANEL_Y1 = 346.0f, ABOUT_X = 490.0f, EDITION_X = 600.0f, EDITION_Y = 302.0f;
+const float PLAY_MARGIN = 22.0f;   // from the status block's rule to PLAY's baseline
 const float ROW_X = 250.0f, ROW_END = PANEL_X + PANEL_W - 14.0f;   // the panel's rows, lit across its width
 const float EDGE = 26.0f, LEFT = 16.0f, RULE_Y = 472.0f;
 const float ROWS[4] = { 506.0f, 540.0f, 574.0f, 608.0f };   // the baselines the status rows and the links share
@@ -48,11 +51,11 @@ void edition_row(Manager *m, const Page &p, const char *id, const char *name)
     SDL_snprintf(probe, sizeof probe, "edition_%s", id[0] != '\0' ? id : "original");
     upper(shown, sizeof shown, name);
     const bool on = SDL_strcmp(m->choice.edition, id) == 0;
-    const ImVec2 row(SDL_max((ROW_END - ROW_X - 16.0f) * p.s, width_of(p, shown, 28) + 16 * p.s), 32 * p.s);
+    const ImVec2 row(SDL_max((ROW_END - ROW_X - 16.0f) * p.s, width_of(p, shown, 28) + 32 * p.s), 32 * p.s);
     ImGui::PushID(probe);   // two editions may share a name
-    ImGui::PushStyleColor(ImGuiCol_Header, YELLOW);
-    ImGui::PushStyleColor(ImGuiCol_HeaderHovered, on ? YELLOW : SHADE);
-    ImGui::PushStyleColor(ImGuiCol_HeaderActive, on ? YELLOW : SHADE);
+    ImGui::PushStyleColor(ImGuiCol_Header, 0);
+    ImGui::PushStyleColor(ImGuiCol_HeaderHovered, 0);
+    ImGui::PushStyleColor(ImGuiCol_HeaderActive, 0);
     ImGui::PushStyleColor(ImGuiCol_NavCursor, 0);
     const ImVec2 at = ImGui::GetCursorScreenPos();
     if (ImGui::Selectable("##row", on, 0, row)) SDL_strlcpy(m->choice.edition, id, sizeof m->choice.edition);
@@ -60,34 +63,34 @@ void edition_row(Manager *m, const Page &p, const char *id, const char *name)
     const bool lit = ImGui::IsItemHovered() || (ImGui::IsItemFocused() && ImGui::GetIO().NavVisible);
     if (lit) highlight_sound_lit(id);
     ImDrawList *const d = ImGui::GetWindowDrawList();
-    if (on || lit) d->AddRectFilled(at, ImVec2(at.x + row.x, at.y + row.y), on ? YELLOW : SHADE);
-    d->AddText(p.font, 28 * p.s, ImVec2(at.x + 8 * p.s, at.y + 2 * p.s), on ? ON_YELLOW : lit ? LIT : CREAM, shown);
+    if (on) d->AddCircleFilled(ImVec2(at.x + 10 * p.s, at.y + row.y * 0.5f), 5 * p.s, YELLOW);
+    d->AddText(p.font, 28 * p.s, ImVec2(at.x + 24 * p.s, at.y + 2 * p.s), lit ? LIT : CREAM, shown);
     ImGui::PopStyleColor(4);
     ImGui::PopID();
 }
 
-// the edition is Restomod's: shaded in the other profiles
+// the edition is Restomod's: shaded in the other profiles. Offered only when there is one besides Standard
 void edition_selector(Manager *m, const Page &p)
 {
+    if (m->edition_count == 0) return;
     const bool mods = m->choice.mode == PLAY_RESTOMOD;
     const char *name = STANDARD;
     for (int i = 0; i < m->edition_count; ++i)
         if (SDL_strcmp(m->choice.edition, m->editions[i].id) == 0) name = m->editions[i].name;
     char shown[sizeof m->editions[0].name];
     upper(shown, sizeof shown, name);
-    put(p, p.x(258), p.y(334), "EDITION", 20, mods ? DIM : SHADED);
-    const float tri = p.x(ROW_END - 24);   // the list's arrow at the row's end
+    put(p, p.x(ABOUT_X), p.y(EDITION_Y + 6), "EDITION", 20, mods ? DIM : SHADED);
+    const float end = p.right - 24.0f, tri = p.x(end - 16);   // the list's arrow at the row's end
     bool lit = false;
     ImGui::BeginDisabled(!mods);
-    if (spot("edition", ImVec2(p.x(ROW_X), p.y(362)), ImVec2(p.x(ROW_END), p.y(396)), &lit, NAV_MIDDLE, true)) ImGui::OpenPopup("editions");
+    if (spot("edition", ImVec2(p.x(EDITION_X - 8), p.y(EDITION_Y - 2)), ImVec2(p.x(end), p.y(EDITION_Y + 32)), &lit, NAV_MIDDLE, true)) ImGui::OpenPopup("editions");
     ImGui::EndDisabled();
     lit = lit && mods;
     if (lit) highlight_sound_lit("edition");
-    if (lit) p.d->AddRectFilled(ImGui::GetItemRectMin(), ImGui::GetItemRectMax(), SHADE);
     const ImU32 colour = lit ? LIT : mods ? CREAM : SHADED;
-    put(p, p.x(258), p.y(366), shown, 28, colour);
-    p.d->AddTriangleFilled(ImVec2(tri, p.y(375)), ImVec2(tri + 16 * p.s, p.y(375)), ImVec2(tri + 8 * p.s, p.y(385)), colour);
-    ImGui::SetNextWindowPos(ImVec2(p.x(ROW_X), p.y(398)));
+    put(p, p.x(EDITION_X), p.y(EDITION_Y), shown, 28, colour);
+    p.d->AddTriangleFilled(ImVec2(tri, p.y(EDITION_Y + 9)), ImVec2(tri + 16 * p.s, p.y(EDITION_Y + 9)), ImVec2(tri + 8 * p.s, p.y(EDITION_Y + 19)), colour);
+    ImGui::SetNextWindowPos(ImVec2(p.x(EDITION_X - 8), p.y(EDITION_Y + 34)));
     if (ImGui::BeginPopup("editions")) {
         edition_row(m, p, "", STANDARD);
         for (int i = 0; i < m->edition_count; ++i) edition_row(m, p, m->editions[i].id, m->editions[i].name);
@@ -95,12 +98,20 @@ void edition_selector(Manager *m, const Page &p)
     }
 }
 
+// what the chosen profile is, in the words of the game's first start
+void profile_about(const Manager *m, const Page &p)
+{
+    const Profile profile = static_cast<Profile>(m->choice.mode);
+    put(p, p.x(ABOUT_X), p.y(182), manager_profile_about(m), 20, CREAM);
+    p.d->AddText(ImGui::GetFont(), 16.0f * p.s, ImVec2(p.x(ABOUT_X), p.y(212)), CREAM, first_profile_changes(profile), nullptr, (p.right - 24.0f - ABOUT_X) * p.s);
+}
+
 void play_word(Manager *m, const Page &p)
 {
     const bool can_play = !(m->game[0] == '\0' || m->running || m->installing);
     const char *word = m->running ? "RUNNING" : "PLAY";
     const float pt = m->running ? 70.0f : 112.0f;
-    const float right = p.from_right(934), base = p.y(PANEL_Y1), x = right - width_of(p, word, pt), top = base - ascent_of(p, pt);
+    const float right = p.from_right(934), base = p.from_bottom(RULE_Y) - PLAY_MARGIN * p.s, x = right - width_of(p, word, pt), top = base - ascent_of(p, pt);
     bool lit = false;
     ImGui::BeginDisabled(!can_play);
     if (spot("play", ImVec2(x - 8 * p.s, base - 90 * p.s), ImVec2(right + 8 * p.s, base + 10 * p.s), &lit, NAV_RIGHT, true)) m->play_asked = 1;
@@ -124,13 +135,13 @@ void play_word(Manager *m, const Page &p)
     put(p, x, top, word, pt, lit ? LIT : can_play ? CREAM : SHADED);   // only the letters light
 }
 
-// what went wrong, under the edition
+// what went wrong, under the panel
 void page_note(const Manager *m, const Page &p)
 {
     const char *note = m->message[0] != '\0' ? m->message : m->choice.mode == PLAY_RESTOMOD ? m->notice : "";
     if (note[0] == '\0') return;
     ImFont *const font = ImGui::GetFont();
-    p.d->AddText(font, TEXT_PT * p.s, ImVec2(p.x(258), p.y(398)), CREAM, note, nullptr, (ROW_END - 258.0f) * p.s);
+    p.d->AddText(font, TEXT_PT * p.s, ImVec2(p.x(258), p.y(PANEL_Y1 + 10)), CREAM, note, nullptr, 420.0f * p.s);
 }
 
 void star(const Page &p, float cx, float cy)
@@ -155,6 +166,8 @@ void link(const Page &p, const char *probe, const char *text, float base, int *a
 
 }   // namespace
 
+const char *manager_profile_about(const Manager *m) { return port_profile_line1(static_cast<Profile>(m->choice.mode)); }
+
 void manager_status_values(const Manager *m, const char *value[MANAGER_STATUS_VALUES])
 {
     static const char *const PROFILES[PLAY_MODES] = { "Stock", "Restored", "Restomod" };
@@ -172,8 +185,9 @@ void manager_status_values(const Manager *m, const char *value[MANAGER_STATUS_VA
 void manager_play_page(Manager *m)
 {
     const Page p = page_of();
-    p.d->AddRectFilled(ImVec2(p.x(PANEL_X), p.y(PANEL_Y)), ImVec2(p.x(PANEL_X + PANEL_W), p.y(PANEL_Y1)), PANEL);
+    p.d->AddRectFilled(ImVec2(p.x(PANEL_X), p.y(PANEL_Y)), ImVec2(p.x(p.right), p.y(PANEL_Y1)), PANEL);
     profile_radios(m, p);
+    profile_about(m, p);
     edition_selector(m, p);
     page_note(m, p);
     play_word(m, p);
@@ -189,6 +203,7 @@ void manager_status_block(Manager *m)
     const char *value[MANAGER_STATUS_VALUES];
     manager_status_values(m, value);
     for (int i = 0; i < MANAGER_STATUS_VALUES; ++i) {
+        if (i == 3 && m->edition_count == 0) continue;   // no edition to speak of
         const bool off = i == 3 && m->choice.mode != PLAY_RESTOMOD;
         char shown[64];
         upper(shown, sizeof shown, value[i]);

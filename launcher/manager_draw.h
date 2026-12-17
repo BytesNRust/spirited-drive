@@ -9,8 +9,8 @@
 const ImU32 CREAM = IM_COL32(0xE8, 0xD0, 0xB0, 255), YELLOW = IM_COL32(0xF8, 0xC8, 0x00, 255), ON_YELLOW = IM_COL32(0x50, 0, 0, 255);
 const ImU32 DIM = IM_COL32(0xE0, 0xA8, 0x90, 255), SHADED = IM_COL32(0xAC, 0x74, 0x68, 255), SHADOW = IM_COL32(0, 0, 0, 255);
 const ImU32 PANEL = IM_COL32(0x18, 0, 0, 165);
-// what the pointer or the focus is on, everywhere alike: its words turn light yellow, a row of a panel or of the menu on a shade
-const ImU32 LIT = IM_COL32(0xFF, 0xE2, 0x58, 255), SHADE = IM_COL32(0xF8, 0xC8, 0x00, 60);
+// what the pointer or the focus is on, everywhere alike: its words turn the yellow of the menu's bar, a row of a panel or of the menu on a shade
+const ImU32 LIT = YELLOW, SHADE = IM_COL32(0xF8, 0xC8, 0x00, 60);
 const float DESIGN_W = 960.0f, DESIGN_H = 640.0f;
 const float PANEL_X = 236.0f;    // where the pages' panel starts
 const float MENU_END = 232.0f;   // where the text menu and its gap end (manager_ui.cpp)
@@ -22,6 +22,7 @@ struct Page {
     ImFont *font;
     ImVec2 at, size;
     float s, left;   // the scale, and where the panel starts
+    float right;     // where the pages' panel ends, in design points: it keeps its margin from the window's right edge
     float x(float design) const { return left + (design - PANEL_X) * s; }
     float y(float design) const { return at.y + design * s; }
     float from_right(float design) const { return at.x + size.x - (DESIGN_W - design) * s; }
