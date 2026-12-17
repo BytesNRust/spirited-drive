@@ -536,24 +536,40 @@ static int from_base(CarHandling *h, Snapshot *next, char *why, size_t why_cap)
     return next->text != NULL ? 1 : (snprintf(why, why_cap, "out of memory"), 0);
 }
 
+/* the base's cells of setting `id` into `next`: 0 when out of memory */
+static int take_setting(const CarHandling *h, Snapshot *next, int id, double value)
+{
+    const Setting *s = &SETTINGS[id];
+    int ok = 1;
+    if (s->kind == K_SHIFT_ALL) {   /* every gear that changes up takes the base's, the last one it has when this box is longer */
+        const int top = gear_count(h->base, h->base_size) - 1;
+        for (int i = 0; ok && i < gear_count(next->text, next->size) - 1; ++i) ok = take_cell(next, h->base, h->base_size, s->row, 3 + i, 3 + (i < top ? i : top - 1));
+    } else {
+        const int k = s->kind == K_SHIFT ? 3 + s->index : s->index;
+        ok = take_cell(next, h->base, h->base_size, s->row, k, k);
+    }
+    return ok && s->kind == K_GEARS && value >= 6 ? seed_sixth(&next->text, &next->size) : ok;
+}
+
+int car_handling_at_base(const CarHandling *h, int id)
+{
+    double value;
+    if (!car_handling_base_get(h, id, &value)) return 0;
+    Snapshot next = h->now;
+    next.text = copy(h->now.text, h->now.size);
+    const int same = next.text != NULL && take_setting(h, &next, id, value) && next.size == h->now.size && memcmp(next.text, h->now.text, next.size) == 0;
+    free(next.text);
+    return same;
+}
+
 int car_handling_to_base(CarHandling *h, int id, char *why, size_t why_cap)
 {
     Snapshot next;
     double value;
     if (!from_base(h, &next, why, why_cap)) return 0;
     if (!car_handling_base_get(h, id, &value)) return free(next.text), 0;
-    const Setting *s = &SETTINGS[id];
-    int ok = 1;
-    if (s->kind == K_SHIFT_ALL) {   /* every gear that changes up takes the base's, the last one it has when this box is longer */
-        const int top = gear_count(h->base, h->base_size) - 1;
-        for (int i = 0; ok && i < gear_count(next.text, next.size) - 1; ++i) ok = take_cell(&next, h->base, h->base_size, s->row, 3 + i, 3 + (i < top ? i : top - 1));
-    } else {
-        const int k = s->kind == K_SHIFT ? 3 + s->index : s->index;
-        ok = take_cell(&next, h->base, h->base_size, s->row, k, k);
-    }
-    if (ok && s->kind == K_GEARS && value >= 6) ok = seed_sixth(&next.text, &next.size);
-    if (!ok) return free(next.text), snprintf(why, why_cap, "out of memory"), 0;
-    if (s->kind == K_GRIP) next.grip[id == CH_GRIP_REAR] = value;
+    if (!take_setting(h, &next, id, value)) return free(next.text), snprintf(why, why_cap, "out of memory"), 0;
+    if (SETTINGS[id].kind == K_GRIP) next.grip[id == CH_GRIP_REAR] = value;
     return commit(h, next, why, why_cap);
 }
 
