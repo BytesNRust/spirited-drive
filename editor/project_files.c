@@ -3,6 +3,8 @@
 #define _DEFAULT_SOURCE
 #include "project_files.h"
 
+#include "studio/fsio.h"
+
 #include <dirent.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -71,6 +73,64 @@ int project_files_may_open(const char *path)
     for (size_t i = 0; i < sizeof DATA / sizeof DATA[0]; ++i)
         if (strcasecmp(dot + 1, DATA[i]) == 0) return 1;
     return 0;
+}
+
+int project_files_origin(const ProvenanceRow *rows, size_t n, char (*const cd)[PROVENANCE_PATH], size_t cds, const char *path)
+{
+    for (size_t i = 0; i < n; ++i)
+        if (strcmp(rows[i].path, path) == 0) return rows[i].kind == PROVENANCE_PATCHED ? PROJECT_ORIGIN_CHANGED : rows[i].kind == PROVENANCE_OWN ? PROJECT_ORIGIN_YOURS : PROJECT_ORIGIN_NONE;
+    for (size_t i = 0; i < cds; ++i)
+        if (strcmp(cd[i], path) == 0) return PROJECT_ORIGIN_CD;
+    return PROJECT_ORIGIN_NONE;
+}
+
+/* the whole of `path`, malloc'ed; NULL when it cannot be read */
+static uint8_t *slurp(const char *path, size_t *len)
+{
+    FILE *f = fopen(path, "rb");
+    if (f == NULL) return NULL;
+    uint8_t *data = NULL;
+    size_t n = 0, cap = 0;
+    int ok = 1;
+    for (;;) {
+        if (n == cap) {
+            uint8_t *bigger = (uint8_t *)realloc(data, cap = cap > 0 ? cap * 2 : 1 << 16);
+            if (bigger == NULL) { ok = 0; break; }
+            data = bigger;
+        }
+        const size_t got = fread(data + n, 1, cap - n, f);
+        n += got;
+        if (got == 0) break;
+    }
+    ok = ok && !ferror(f);
+    fclose(f);
+    if (!ok) { free(data); return NULL; }
+    *len = n;
+    return data;
+}
+
+int project_files_revert(const char *mine, const char *game, const char *backup, char *why, size_t why_cap)
+{
+    size_t new_len = 0, old_len = 0;
+    uint8_t *new_data = slurp(game, &new_len), *old_data = slurp(mine, &old_len);
+    ExchangeError err;
+    memset(&err, 0, sizeof err);
+    int ok = 0;
+    if (new_data == NULL) snprintf(why, why_cap, "cannot read the game's file %s", game);
+    else if (old_data == NULL) snprintf(why, why_cap, "cannot read %s", mine);
+    else {
+        char dir[2048];
+        snprintf(dir, sizeof dir, "%s", backup);
+        for (char *s = strchr(dir + 1, '/'); s != NULL; s = strchr(s + 1, '/')) {
+            *s = '\0';
+            mkdir(dir, 0755);   /* there already for most */
+            *s = '/';
+        }
+        ok = fsio_write_atomic(backup, old_data, old_len, &err) && fsio_write_atomic(mine, new_data, new_len, &err);
+        if (!ok) snprintf(why, why_cap, "%s", err.message);
+    }
+    free(new_data), free(old_data);
+    return ok;
 }
 
 int project_files_list(const char *dir, ProjectFile *out, int cap)
