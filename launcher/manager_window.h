@@ -14,6 +14,8 @@ extern "C" {
 /* after SDL_Init. 1, or 0 with `why` */
 int manager_window_open(const char *title, char *why, size_t why_cap);
 void manager_window_close(void);
+/* 1 on a handheld game device (launcher/handheld.h): the window covers the screen */
+int manager_window_full_screen(void);
 
 /* gives ImGui the events waiting, and a zip dropped on the window to m->zip; 0 once the window was asked to close */
 int manager_window_events(Manager *m);

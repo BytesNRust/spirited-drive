@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
+#include "handheld.h"
 #include "manager_window.h"
 
 #include "imgui.h"
@@ -57,10 +58,11 @@ void manager_window_pick_cd(int image)
 // the style at scale 1, kept so a scale change starts from it and not from the last one
 static ImGuiStyle g_base_style;
 static float g_scale = 1.0f;
+static int g_full_screen = 0;   // on a handheld the window covers the screen
 
 static void set_scale(float scale)
 {
-    g_scale = scale < 1.0f ? 1.0f : scale;
+    g_scale = scale < 1.0f && !g_full_screen ? 1.0f : scale;   // a handheld's screen may be smaller than the design
     ImGuiStyle &style = ImGui::GetStyle();
     style = g_base_style;
     style.ScaleAllSizes(g_scale);
@@ -93,11 +95,20 @@ static void apply_display_scale(bool first)
     const float display = SDL_GetWindowDisplayScale(g_win);
     g_display_scale = density > 0.0f && display > 0.0f ? display / density : 1.0f;
     rescale(g_display_scale);
-    if (first && g_display_scale > 1.0f) {
+    if (first && !g_full_screen && g_display_scale > 1.0f) {
         int w = 0, h = 0;
         SDL_GetWindowSize(g_win, &w, &h);
         SDL_SetWindowSize(g_win, (int)(w * g_display_scale), (int)(h * g_display_scale));
     }
+}
+
+// full screen: the whole design grows or shrinks with the screen (the menu and the pages all follow the style's scale)
+static void apply_fit(void)
+{
+    int w = 0, h = 0;
+    SDL_GetWindowSize(g_win, &w, &h);
+    const float fit = handheld_fit(w, h);
+    if (fit != g_scale) rescale(fit);
 }
 
 static void set_pad_mode(int on)
@@ -111,12 +122,35 @@ static bool left_stick_pushed(const SDL_GamepadAxisEvent &e)
 {
     return (e.axis == SDL_GAMEPAD_AXIS_LEFTX || e.axis == SDL_GAMEPAD_AXIS_LEFTY) && SDL_abs(e.value) > 8000;
 }
+// a whole file's first line, or empty: the firmware's board names (Linux; elsewhere there is no such file)
+static void first_line(const char *path, char *out, size_t cap)
+{
+    out[0] = '\0';
+    FILE *f = fopen(path, "r");
+    if (f == nullptr) return;
+    if (fgets(out, (int)cap, f) != nullptr) out[strcspn(out, "\r\n")] = '\0';
+    fclose(f);
+}
+
+static bool on_handheld(void)
+{
+    char vendor[64], product[64];
+    first_line("/sys/class/dmi/id/board_vendor", vendor, sizeof vendor);
+    first_line("/sys/class/dmi/id/product_name", product, sizeof product);
+    SDL_Rect area = {};
+    SDL_GetDisplayUsableBounds(SDL_GetPrimaryDisplay(), &area);
+    const HandheldFacts facts = { SDL_getenv("TNFS_HANDHELD"), SDL_getenv("SteamDeck"), vendor, product, SDL_GetCurrentVideoDriver(), area.w, area.h };
+    return handheld_screen(&facts) != 0;
+}
+
+int manager_window_full_screen(void) { return g_full_screen; }
 int manager_window_pad_mode(void) { return g_pad_mode; }
 float manager_window_scale(void) { return g_scale; }
 
 int manager_window_open(const char *title, char *why, size_t why_cap)
 {
-    g_win = SDL_CreateWindow(title, 960, 640, SDL_WINDOW_RESIZABLE | SDL_WINDOW_HIGH_PIXEL_DENSITY);
+    g_full_screen = on_handheld();
+    g_win = SDL_CreateWindow(title, 960, 640, SDL_WINDOW_RESIZABLE | SDL_WINDOW_HIGH_PIXEL_DENSITY | (g_full_screen ? SDL_WINDOW_FULLSCREEN : 0));
     g_ren = g_win != nullptr ? SDL_CreateRenderer(g_win, nullptr) : nullptr;
     if (g_ren == nullptr) {
         snprintf(why, why_cap, "%s", SDL_GetError());
@@ -134,7 +168,8 @@ int manager_window_open(const char *title, char *why, size_t why_cap)
         return 0;
     }
     g_base_style = ImGui::GetStyle();
-    apply_display_scale(true);
+    if (g_full_screen) apply_fit();
+    else apply_display_scale(true);
     if (!ImGui_ImplSDL3_InitForSDLRenderer(g_win, g_ren) || !ImGui_ImplSDLRenderer3_Init(g_ren)) {
         snprintf(why, why_cap, "ImGui: a backend did not start");
         return 0;
@@ -214,7 +249,7 @@ int manager_window_events(Manager *m)
         if (ev.type == SDL_EVENT_GAMEPAD_BUTTON_DOWN) set_pad_mode(1);
         if (ev.type == SDL_EVENT_GAMEPAD_AXIS_MOTION && left_stick_pushed(ev.gaxis)) set_pad_mode(1);
         if (ev.type == SDL_EVENT_MOUSE_MOTION || ev.type == SDL_EVENT_MOUSE_BUTTON_DOWN) set_pad_mode(0);
-        if (ev.type == SDL_EVENT_WINDOW_DISPLAY_SCALE_CHANGED) apply_display_scale(false);
+        if (ev.type == SDL_EVENT_WINDOW_DISPLAY_SCALE_CHANGED && !g_full_screen) apply_display_scale(false);
         if (ev.type == SDL_EVENT_QUIT || ev.type == SDL_EVENT_WINDOW_CLOSE_REQUESTED) open = 0;
     }
     if (SDL_GetAtomicInt(&g_picked_ready)) {
@@ -236,6 +271,7 @@ void manager_window_frame(Manager *m)
 {
     ImGui_ImplSDLRenderer3_NewFrame();
     ImGui_ImplSDL3_NewFrame();
+    if (g_full_screen) apply_fit();
     ImGui::NewFrame();
     manager_ui_frame(m);
     ImGui::Render();

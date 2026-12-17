@@ -1114,7 +1114,7 @@ endif()
 if(NOT EMSCRIPTEN AND TNFS_LAUNCHER)
     # Spirited Drive Manager (notes/studio-m5-plan): the optional program that manages editions and mods; the game opens as ever
     # the editions are the game's own files: its code reads and writes them (game/sys), with its user folder (the platform sources)
-    set(TNFS_LAUNCHER_SOURCES launcher/main.c launcher/play.c launcher/installed.c launcher/setup.c launcher/detail.c launcher/manager_window.cpp launcher/manager_fonts.cpp launcher/manager_gauge.cpp launcher/manager_setup_page.cpp launcher/manager_draw.cpp launcher/manager_ui.cpp launcher/manager_play_page.cpp launcher/editions_model.c
+    set(TNFS_LAUNCHER_SOURCES launcher/main.c launcher/play.c launcher/installed.c launcher/setup.c launcher/handheld.c launcher/detail.c launcher/manager_window.cpp launcher/manager_fonts.cpp launcher/manager_gauge.cpp launcher/manager_setup_page.cpp launcher/manager_draw.cpp launcher/manager_ui.cpp launcher/manager_play_page.cpp launcher/editions_model.c
         launcher/editions_page.cpp launcher/catalogue_get.c launcher/catalogue_model.c launcher/catalogue_run.c launcher/catalogue_page.cpp launcher/cd_install.c launcher/setup_copy.c
         editor/game_find.c editor/capture.c ${TNFS_SDL3_PLATFORM} game/platform/sdl3/pad_keys.c game/platform/sdl3/input_script.c
         game/platform/sdl3/update_sdl3.c game/platform/sdl3/stats_sender.c game/platform/sdl3/process_pipe.c game/platform/sdl3/platform_joy_sdl3.c game/platform/joy_slots.c game/sys/port_old_files.c)
@@ -1698,6 +1698,11 @@ if(NOT EMSCRIPTEN)
         target_link_libraries(test_manager_play PRIVATE tnfs_core SDL3::SDL3)
         target_compile_options(test_manager_play PRIVATE ${TNFS_WARNINGS})
         add_test(NAME manager_play_flow COMMAND test_manager_play)
+        # which machines get the Manager full screen
+        add_executable(test_manager_handheld tests/test_manager_handheld.c launcher/handheld.c)
+        target_include_directories(test_manager_handheld PRIVATE launcher)
+        target_compile_options(test_manager_handheld PRIVATE ${TNFS_WARNINGS})
+        add_test(NAME manager_handheld COMMAND test_manager_handheld)
         # the progress screen drawn by the software renderer, no window
         add_executable(test_manager_gauge tests/test_manager_gauge.cpp launcher/manager_gauge.cpp launcher/manager_fonts.cpp)
         target_include_directories(test_manager_gauge PRIVATE launcher "${CMAKE_BINARY_DIR}/generated")
