@@ -17,8 +17,8 @@
 
 namespace {
 
-const char *const NAMES[PAGE_COUNT] = { "Play", "Setup", "Editions", "Mods", "Catalogue", "Settings" };
-const char *const PROBES[PAGE_COUNT] = { "page_play", "page_setup", "page_editions", "page_installed", "page_catalogue", "page_settings" };
+const char *const NAMES[PAGE_COUNT] = { "Play", "Setup", "Editions", "Mods", "Catalogue" };
+const char *const PROBES[PAGE_COUNT] = { "page_play", "page_setup", "page_editions", "page_installed", "page_catalogue" };
 
 // the art is 960 x 640 points: the window the program opens
 const float ART_W = 960.0f, ART_H = 640.0f;
@@ -30,14 +30,6 @@ const float MENU_W = 216.0f, MENU_Y = 168.0f, MENU_ROW = 40.0f, MENU_STEP = 50.0
 const ImU32 CREAM = IM_COL32(0xE8, 0xD0, 0xB0, 255), BAR = IM_COL32(0xF8, 0xC8, 0x00, 255), ON_BAR = IM_COL32(0x50, 0, 0, 255);
 const ImU32 LINE = IM_COL32(0x70, 0x30, 0x28, 255), SHADOW = IM_COL32(0, 0, 0, 255), TITLE_RED = IM_COL32(0xEE, 0, 0, 255);
 const float UI_FONT_HEADING = 36.0f;
-
-void choose_game_button(Manager *m, const char *probe)
-{
-    ImGui::BeginDisabled(m->running != 0);
-    if (ImGui::Button("Choose the game...")) m->game_asked = 1;
-    ui_probe(probe);
-    ImGui::EndDisabled();
-}
 
 // the pages the menu has: Editions and Mods stay hidden until they ship, the Catalogue until it is published
 bool page_shown(int page)
@@ -299,12 +291,6 @@ void installed_page(Manager *m)
     detail_panel(&m->detail);
 }
 
-void path_line(const char *label, const char *path)
-{
-    if (path[0] != '\0') text_elided_after(label, path);
-    else ImGui::Text("%snot found", label);
-}
-
 void page(Manager *m)
 {
     if (m->page == PAGE_EDITIONS && m->shown != PAGE_EDITIONS) editions_model_load(m->model);
@@ -318,17 +304,6 @@ void page(Manager *m)
         editions_page(m->model, m->picked, m->detail.id, detail_width());
         ImGui::SameLine();
         detail_panel(&m->detail);
-    } else if (m->page == PAGE_SETTINGS) {
-        path_line("Player folder: ", m->player_folder);
-        ImGui::BeginDisabled(m->player_folder[0] == '\0');
-        if (ImGui::Button("Open player folder")) m->folder_asked = 1;
-        ui_probe("open_folder");
-        ImGui::EndDisabled();
-        path_line("Game: ", m->game);
-        ImGui::TextUnformatted(manager_game_state(m));
-        choose_game_button(m, "settings_choose_game");
-    } else if (m->page == PAGE_SETUP) {
-        manager_setup_page(m);
     } else if (m->page == PAGE_INSTALLED) {
         installed_page(m);
     } else if (m->page == PAGE_CATALOGUE) {
@@ -341,7 +316,7 @@ void page(Manager *m)
 
 const char *manager_page_name(ManagerPage p) { return NAMES[p]; }
 
-// Settings' line under the game's path: whether the Manager can start it, and which version this is
+// the game program's state: whether the Manager can start it, and which version this is
 const char *manager_game_state(const Manager *m)
 {
     static char text[96];
@@ -432,6 +407,9 @@ void manager_ui_frame(Manager *m)
         m->shown = PAGE_PLAY;
         manager_play_page(m);
         manager_status_block(m);
+    } else if (m->page == PAGE_SETUP) {
+        m->shown = PAGE_SETUP;
+        manager_setup_page(m);
     } else {
         const float x = MENU_W * scale + gap, y = HEADER_H * scale + gap;
         ImGui::SetCursorPos(ImVec2(x, y));
