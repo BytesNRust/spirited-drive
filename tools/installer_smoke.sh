@@ -7,7 +7,8 @@
 #   2. the installed program starts (--mods-list, no window, exit 0)
 #   3. an update over it (the same installer run again) removes what the program carried before and the new one does not (a stale file in data\, a stale DLL, the old tnfs.exe),
 #      and leaves what is not the program's (a file of the player's beside the program)
-#   4. the uninstaller removes the program and the shortcut and keeps the player's folder (%APPDATA%\Spirited Drive, here a marker file)
+#   4. the uninstaller removes the program and the shortcut and keeps the player's folder (%APPDATA%\Spirited Drive, here a marker file); when
+#      location.cfg there says the data folder was moved, what it says about the kept files (in its log: a silent run shows no box) names that folder
 #
 #   tools/installer_smoke.sh SETUP.EXE        (MSYS2's shell; leaves nothing installed when it passes)
 set -u
@@ -74,6 +75,8 @@ rm -f "$APP/player-file.bin"
 
 # 4. uninstall: the program goes, the player's folder stays
 mkdir -p "$USER_DIR" && echo kept > "$USER_DIR/marker.txt"
+moved="$WORK/Données"   # not ASCII: location.cfg is UTF-8
+mkdir -p "$moved" && cygpath -w "$moved" > "$USER_DIR/location.cfg"
 timeout -k 5 300 "$APP/unins000.exe" /VERYSILENT /SUPPRESSMSGBOXES /NORESTART "/LOG=$(cygpath -w "$WORK/uninstall.log")"
 for _ in $(seq 1 60); do [ -e "$APP/Spirited Drive.exe" ] || break; sleep 1; done   # the uninstaller's first process may return before its second one has finished
 [ ! -e "$APP/Spirited Drive.exe" ] || fail "the uninstaller left the program in $APP"
@@ -81,6 +84,9 @@ for _ in $(seq 1 60); do [ -e "$APP/Spirited Drive.exe" ] || break; sleep 1; don
 [ ! -e "$APP/data" ] || fail "the uninstaller left $APP/data"
 [ ! -e "$SHORTCUT" ] || fail "the uninstaller left the Start menu shortcut"
 [ -f "$USER_DIR/marker.txt" ] || fail "the uninstaller touched the player's folder: $USER_DIR/marker.txt is gone"
+named=$(cygpath -w "$moved")
+for _ in $(seq 1 30); do grep -qF "$named" "$WORK/uninstall.log" && break; sleep 1; done
+grep -qF "$named" "$WORK/uninstall.log" || fail "the uninstaller does not name the moved data folder $named"
 rm -rf "$USER_DIR"
 done_or_stop
 rm -rf "$WORK"

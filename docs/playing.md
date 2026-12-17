@@ -74,6 +74,8 @@ The game's own `config.dat` is kept as the original writes it. Spirited Drive ad
 <!-- the one place the folder's name and paths are written: a rename changes this line -->
 the game's user folder is `Spirited Drive` in the OS's per-user data directory: `~/Library/Application Support/Spirited Drive/` on macOS, `%APPDATA%\Spirited Drive\` on Windows, `~/.local/share/Spirited Drive/` on Linux (`$XDG_DATA_HOME/Spirited Drive/` when that variable holds an absolute path; settings, records and the log are all there, nothing under `~/.config`).
 
+When the data folder has been moved (Spirited Drive Manager), a small file, `location.cfg`, stays in the folder above and holds the path of the new one; the game, the Manager, Studio and the Windows uninstaller go by it. A version older than that does not read it: it starts with an empty folder, so keep to one version. `--user` takes no notice of the file.
+
 `--mode stock|restored|restomod` starts that run in the mode named, and `--edition ID` starts it in Restomod with the edition
 `editions/ID.ini` (`--edition original` is the standard edition; an ID that is not there is refused with
 the ones there are). Both are for that run alone: your own mode and edition stay saved as they were, until

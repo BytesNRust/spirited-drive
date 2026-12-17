@@ -1,8 +1,8 @@
 ; Spirited Drive's Windows installer (Inno Setup 6): the same folder as the zip, installed for the current user, no administrator.
 ; Built by tools/package_windows_installer.sh from the unpacked zip:
 ;   ISCC /DSourceDir=<folder holding "Spirited Drive.exe"> /DAppVersion=<version> /DVersionNumeric=<a.b.c.0> /DOutputDir=<dir> /DOutputName=<file name without .exe> spirited-drive.iss
-; The uninstaller removes what this installer put in {app} and nothing else. The player's own folder (%APPDATA%\Spirited Drive: settings, the copy of the CD,
-; mods, logs) is not in {app} and no line below deletes anything there: tools/installer_smoke.sh checks it with a marker file.
+; The uninstaller removes what this installer put in {app} and nothing else. The player's own folder (%APPDATA%\Spirited Drive, or where its location.cfg says: settings,
+; the copy of the CD, mods, logs) is not in {app} and no line below deletes anything there: tools/installer_smoke.sh checks it with a marker file.
 
 #ifndef SourceDir
   #error SourceDir is not defined: the folder that holds "Spirited Drive.exe" and the data folder
@@ -81,7 +81,12 @@ Name: "{autoprograms}\Spirited Drive Manager"; Filename: "{app}\Spirited Drive M
 Name: "{autodesktop}\Spirited Drive"; Filename: "{app}\Spirited Drive.exe"; Tasks: desktopicon
 
 [Run]
+; finishing opens the Manager when the folder has it: its first start is where the CD is given. Without it, the game
+#ifexist AddBackslash(SourceDir) + "Spirited Drive Manager.exe"
+Filename: "{app}\Spirited Drive Manager.exe"; Description: "Open Spirited Drive Manager"; Flags: nowait postinstall skipifsilent
+#else
 Filename: "{app}\Spirited Drive.exe"; Description: "Start Spirited Drive"; Flags: nowait postinstall skipifsilent
+#endif
 
 [Code]
 { Browse appends the default folder name to the folder picked (AppendDefaultDirName): picking an existing "Spirited Drive" folder gave ...\Spirited Drive\Spirited Drive, one level
@@ -126,15 +131,39 @@ begin
   Result := True;
 end;
 
-{ the player's folder is kept: say so, once, where it is (not in a silent uninstall) }
+function MultiByteToWideChar(CodePage: Cardinal; Flags: DWORD; const Source: AnsiString; SourceLen: Integer; Dest: String; DestLen: Integer): Integer;
+  external 'MultiByteToWideChar@kernel32.dll stdcall';
+
+{ where the player's files are: %APPDATA%\Spirited Drive, or, when the data folder was moved, the folder named by the first line of location.cfg there (UTF-8) }
+function DataFolder: String;
+var
+  Bytes: AnsiString;
+  Line: String;
+  Len, I: Integer;
+begin
+  Result := ExpandConstant('{userappdata}\Spirited Drive');
+  if not LoadStringFromFile(Result + '\location.cfg', Bytes) or (Length(Bytes) = 0) then exit;
+  SetLength(Line, Length(Bytes));
+  Len := MultiByteToWideChar(65001, 0, Bytes, Length(Bytes), Line, Length(Line));
+  SetLength(Line, Len);
+  if (Len > 0) and (Ord(Line[1]) = $FEFF) then Delete(Line, 1, 1);
+  I := Pos(#10, Line);
+  if I > 0 then SetLength(Line, I - 1);
+  Line := Trim(Line);
+  StringChangeEx(Line, '/', '\', True);
+  if Line <> '' then Result := RemoveBackslashUnlessRoot(Line);
+end;
+
+{ the player's folder is kept: say so, once, where it is (no box in a silent uninstall; its log has it) }
 procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);
 var
   Text: String;
 begin
-  if (CurUninstallStep = usDone) and not UninstallSilent then begin
+  if CurUninstallStep = usDone then begin
     { a line of the script may not begin with a hash sign: the preprocessor takes it for a directive }
-    Text := 'Your settings, the copy of the original game and your mods were kept in:' + #13#10 + ExpandConstant('{userappdata}\Spirited Drive');
+    Text := 'Your settings, the copy of the original game and your mods were kept in:' + #13#10 + DataFolder;
     Text := Text + #13#10 + #13#10 + 'Delete that folder yourself if you want them gone.';
-    MsgBox(Text, mbInformation, MB_OK);
+    Log(Text);
+    if not UninstallSilent then MsgBox(Text, mbInformation, MB_OK);
   end;
 end;
