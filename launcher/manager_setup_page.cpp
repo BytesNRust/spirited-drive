@@ -50,7 +50,7 @@ void says_path(const Page &p, float y, const char *before, const char *path, con
     says(p, TEXT_X, y, line, colour, UI_FONT_BODY, 0.0f);
 }
 
-// a yellow word ending at `right`; yellow box with dark red while it is picked
+// a yellow word ending at `right`; lit on the menu's shade while it is picked
 bool word(const Page &p, const char *probe, const char *text, float right, float top, bool enabled = true)
 {
     const float x = p.x(right) - width_of(p, text, BUTTON_PT);
@@ -59,8 +59,8 @@ bool word(const Page &p, const char *probe, const char *text, float right, float
     const bool pressed = spot(probe, ImVec2(x - 6 * p.s, p.y(top - 4)), ImVec2(p.x(right) + 6 * p.s, p.y(top + 22)), &lit);
     ImGui::EndDisabled();
     lit = lit && enabled;
-    if (lit) p.d->AddRectFilled(ImGui::GetItemRectMin(), ImGui::GetItemRectMax(), YELLOW);
-    put(p, x, p.y(top), text, BUTTON_PT, lit ? ON_YELLOW : enabled ? YELLOW : SHADED, !lit);
+    if (lit) p.d->AddRectFilled(ImGui::GetItemRectMin(), ImGui::GetItemRectMax(), SHADE);
+    put(p, x, p.y(top), text, BUTTON_PT, lit ? LIT : enabled ? YELLOW : SHADED);
     return pressed;
 }
 

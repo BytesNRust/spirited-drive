@@ -75,7 +75,9 @@ bool spot(const char *probe, const ImVec2 &from, const ImVec2 &to, bool *lit)
         ImGui::SetKeyboardFocusHere();
         g_focus_next = nullptr;
     }
+    ImGui::PushStyleColor(ImGuiCol_NavCursor, 0);   // no outline: what is picked lights up
     const bool pressed = ImGui::InvisibleButton(probe, ImVec2(to.x - from.x, to.y - from.y), ImGuiButtonFlags_EnableNav);
+    ImGui::PopStyleColor();
     *lit = ImGui::IsItemHovered() || ImGui::IsItemActive() || (ImGui::IsItemFocused() && ImGui::GetIO().NavVisible);
     ui_probe(probe);
     return pressed;

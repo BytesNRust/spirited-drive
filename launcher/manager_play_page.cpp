@@ -31,12 +31,12 @@ void profile_radios(Manager *m, const Page &p)
         bool lit = false;
         if (spot(PROFILE_PROBES[i], ImVec2(p.x(254), p.y(top - 4)), ImVec2(p.x(286) + width_of(p, NAMES[i], 24) + 8 * p.s, p.y(top + 30)), &lit)) m->choice.mode = i, m->mode_chosen = 1;
         if (i == PLAY_RESTOMOD && moved_from_here(ImGuiDir_Down)) focus_next("edition");
-        if (lit) p.d->AddRectFilled(ImGui::GetItemRectMin(), ImGui::GetItemRectMax(), YELLOW);
-        const ImU32 colour = lit ? ON_YELLOW : on ? YELLOW : CREAM;
+        if (lit) p.d->AddRectFilled(ImGui::GetItemRectMin(), ImGui::GetItemRectMax(), SHADE);
+        const ImU32 colour = lit ? LIT : CREAM, radio = on ? YELLOW : colour;   // only the radio's button says which one is on
         const ImVec2 centre(p.x(266), p.y(top + 13));
-        p.d->AddCircle(centre, 8 * p.s, colour, 0, 2 * p.s);
-        if (on) p.d->AddCircleFilled(centre, 4 * p.s, colour);
-        put(p, p.x(286), p.y(top), NAMES[i], 24, colour, !lit);
+        p.d->AddCircle(centre, 8 * p.s, radio, 0, 2 * p.s);
+        if (on) p.d->AddCircleFilled(centre, 4 * p.s, radio);
+        put(p, p.x(286), p.y(top), NAMES[i], 24, colour);
     }
 }
 
@@ -49,16 +49,17 @@ void edition_row(Manager *m, const Page &p, const char *id, const char *name)
     const ImVec2 row(SDL_max(220.0f * p.s, width_of(p, shown, 24) + 16 * p.s), 32 * p.s);
     ImGui::PushID(probe);   // two editions may share a name
     ImGui::PushStyleColor(ImGuiCol_Header, YELLOW);
-    ImGui::PushStyleColor(ImGuiCol_HeaderHovered, YELLOW);
-    ImGui::PushStyleColor(ImGuiCol_HeaderActive, YELLOW);
+    ImGui::PushStyleColor(ImGuiCol_HeaderHovered, on ? YELLOW : SHADE);
+    ImGui::PushStyleColor(ImGuiCol_HeaderActive, on ? YELLOW : SHADE);
+    ImGui::PushStyleColor(ImGuiCol_NavCursor, 0);
     const ImVec2 at = ImGui::GetCursorScreenPos();
     if (ImGui::Selectable("##row", on, 0, row)) SDL_strlcpy(m->choice.edition, id, sizeof m->choice.edition);
     ui_probe(probe);
-    const bool lit = on || ImGui::IsItemHovered() || (ImGui::IsItemFocused() && ImGui::GetIO().NavVisible);
+    const bool lit = ImGui::IsItemHovered() || (ImGui::IsItemFocused() && ImGui::GetIO().NavVisible);
     ImDrawList *const d = ImGui::GetWindowDrawList();
-    if (lit) d->AddRectFilled(at, ImVec2(at.x + row.x, at.y + row.y), YELLOW);
-    d->AddText(p.font, 24 * p.s, ImVec2(at.x + 8 * p.s, at.y + 4 * p.s), lit ? ON_YELLOW : CREAM, shown);
-    ImGui::PopStyleColor(3);
+    if (on || lit) d->AddRectFilled(at, ImVec2(at.x + row.x, at.y + row.y), on ? YELLOW : SHADE);
+    d->AddText(p.font, 24 * p.s, ImVec2(at.x + 8 * p.s, at.y + 4 * p.s), on ? ON_YELLOW : lit ? LIT : CREAM, shown);
+    ImGui::PopStyleColor(4);
     ImGui::PopID();
 }
 
@@ -80,9 +81,9 @@ void edition_selector(Manager *m, const Page &p)
     if (moved_from_here(ImGuiDir_Up)) focus_next("mode_restomod");
     if (moved_from_here(ImGuiDir_Right)) focus_next("play");
     lit = lit && mods;
-    if (lit) p.d->AddRectFilled(ImGui::GetItemRectMin(), ImGui::GetItemRectMax(), YELLOW);
-    const ImU32 colour = lit ? ON_YELLOW : mods ? CREAM : SHADED;
-    put(p, p.x(258), p.y(366), shown, 24, colour, !lit);
+    if (lit) p.d->AddRectFilled(ImGui::GetItemRectMin(), ImGui::GetItemRectMax(), SHADE);
+    const ImU32 colour = lit ? LIT : mods ? CREAM : SHADED;
+    put(p, p.x(258), p.y(366), shown, 24, colour);
     p.d->AddTriangleFilled(ImVec2(tri, p.y(375)), ImVec2(tri + 16 * p.s, p.y(375)), ImVec2(tri + 8 * p.s, p.y(385)), colour);
     ImGui::SetNextWindowPos(ImVec2(p.x(254), p.y(398)));
     if (ImGui::BeginPopup("editions")) {
@@ -112,9 +113,8 @@ void play_word(Manager *m, const Page &p)
     if (can_play && ImGui::IsKeyPressed(ImGuiKey_GamepadStart, false) && !ImGui::IsPopupOpen(nullptr, ImGuiPopupFlags_AnyPopup)) m->play_asked = 1;
     lit = lit && can_play;
     halo(p, x, top, word, pt);
-    if (lit) p.d->AddRectFilled(ImGui::GetItemRectMin(), ImGui::GetItemRectMax(), YELLOW);
-    else p.d->AddText(p.font, pt * p.s, ImVec2(x + 6 * p.s, top + 6 * p.s), SHADOW, word);
-    put(p, x, top, word, pt, lit ? ON_YELLOW : can_play ? CREAM : SHADED, !lit);
+    p.d->AddText(p.font, pt * p.s, ImVec2(x + 6 * p.s, top + 6 * p.s), SHADOW, word);
+    put(p, x, top, word, pt, lit ? LIT : can_play ? CREAM : SHADED);   // only the letters light
 }
 
 // what went wrong, under the edition
@@ -141,9 +141,8 @@ void link(const Page &p, const char *probe, const char *text, float base, int *a
     const float right = p.from_right(936), x = right - width_of(p, text, 18), top = base - ascent_of(p, 18);
     bool lit = false;
     if (spot(probe, ImVec2(x - 6 * p.s, base - 20 * p.s), ImVec2(right + 6 * p.s, base + 8 * p.s), &lit)) *asked = 1;
-    if (lit) p.d->AddRectFilled(ImGui::GetItemRectMin(), ImGui::GetItemRectMax(), YELLOW);
-    else halo(p, x, top, text, 18);
-    put(p, x, top, text, 18, lit ? ON_YELLOW : CREAM, !lit);
+    halo(p, x, top, text, 18);
+    put(p, x, top, text, 18, lit ? LIT : CREAM);
 }
 
 }   // namespace
