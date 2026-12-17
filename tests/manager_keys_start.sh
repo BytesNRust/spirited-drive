@@ -19,8 +19,8 @@ mkdir "$work/player"
 printf '#!/bin/sh\nprintf "%%s\\n" "$@" > "%s"\nexit 0\n' "$work/args" > "$game"
 chmod +x "$game"
 
-# Right to No, Left to Yes, Right to No again, Enter; then Enter on PLAY
-"$manager" --user "$work/player" --game "$game" --frames 3 --click "drop:$cd_files" --click key:Right --click key:Left --click key:Right --click key:Return --click key:Return > "$work/out" 2>&1 \
+# Right to NEXT, Enter, Enter on INSTALL; then Right to No, Left to Yes, Right to No again, Enter; then Enter on PLAY
+"$manager" --user "$work/player" --game "$game" --frames 3 --click "drop:$cd_files" --click key:Right --click key:Return --click key:Return --click key:Right --click key:Left --click key:Right --click key:Return --click key:Return > "$work/out" 2>&1 \
     || fail "the Manager did not run"
 has "copy: ask-usage"
 has "copy: done"

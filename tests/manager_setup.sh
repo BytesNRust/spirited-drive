@@ -44,8 +44,9 @@ stub() {
 mkdir "$work/player"
 stub nothing 1
 
-# a player with no copy of the CD: Setup first, nothing else to go to
+# a player with no copy of the CD: Setup first, on the assistant's first step, nothing else to go to
 run
+has "assistant: 1 cd=-"
 [ "$(last page)" = "Setup" ] || fail "it did not open on Setup: $(last page)"
 has "setup: 1=todo 2=waits 3=waits 4=waits"
 for tab in page_play page_editions page_installed; do
@@ -70,6 +71,20 @@ run setup_choose setup_choose_cancel
 [ "$(last focus)" = "setup_choose" ] || fail "CANCEL did not close the CD question: $(last focus)"
 ! grep -q '^choose:' "$work/out" || fail "CANCEL chose a CD"
 
+# the assistant: the CD chosen copies nothing yet; NEXT shows where the data goes, with the free space; BACK goes back, then forgets the CD
+mkdir "$work/chosen"
+run "drop:$work/chosen"
+has "assistant: 1 cd=$work/chosen"
+! grep -q '^copy: ' "$work/out" || fail "the CD was copied before INSTALL"
+run "drop:$work/chosen" assist_next
+has "assistant: 2 data=$work/player"
+grep -qE '^free space: [0-9]+(\.[0-9])? [GM]B free$' "$work/out" || fail "no free space: $(grep '^free' "$work/out")"
+! grep -q '^copy: ' "$work/out" || fail "the CD was copied at step 2"
+run "drop:$work/chosen" assist_next assist_back
+[ "$(last assistant)" = "1 cd=$work/chosen" ] || fail "BACK from step 2: $(last assistant)"
+run "drop:$work/chosen" assist_next assist_back assist_back
+[ "$(last assistant)" = "1 cd=-" ] || fail "BACK on step 1: $(last assistant)"
+
 # EXIT, the menu's last row, closes the Manager, with no copy of the CD too: nothing after it is pressed
 run page_exit report_link
 has "exit asked"
@@ -93,15 +108,16 @@ TNFS_STATS_DRYRUN=9.9.9 TNFS_NO_SEND=1 "$manager" --user "$work/old" --game "$ga
 mkdir "$work/junk"
 : > "$work/junk/readme.txt"
 export TNFS_STATS_DRYRUN=9.9.9 TNFS_NO_SEND=1
-run "drop:$work/junk"
+run "drop:$work/junk" assist_next assist_next
 has "copy: refused"
+[ "$(last assistant)" = "1 cd=$work/junk" ] || fail "a refused CD did not come back to step 1: $(last assistant)"
 has "why: The game's files are not there."
 counted first_start || fail "the first start was not counted"
 counted wizard_rejected_missing || fail "the refusal was not counted on closing"
 
 # an image that cannot be read
 echo "not an image" > "$work/bad.iso"
-run "drop:$work/bad.iso"
+run "drop:$work/bad.iso" assist_next assist_next
 has "why: That image cannot be read."
 unset TNFS_STATS_DRYRUN
 
