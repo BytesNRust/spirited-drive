@@ -12,6 +12,7 @@ work=$(mktemp -d "${TMPDIR:-/tmp}/tnfs_manager_editions.XXXXXX")
 trap 'rm -rf "${work:?}"' EXIT
 export SDL_VIDEO_DRIVER=dummy SDL_AUDIO_DRIVER=dummy TNFS_PREF_DIR="$work/player" TNFS_NO_SEND=1
 mkdir "$work/player"
+printf 'mode=restomod\n' > "$work/player/manager.ini"   # these check Restomod's editions; a fresh install is Restored
 editions="$work/player/editions"
 
 fail() { echo "FAIL: $1" >&2; cat "$work/out" >&2; [ -d "$editions" ] && head -50 "$editions"/*.ini >&2; exit 1; }

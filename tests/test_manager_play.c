@@ -27,7 +27,7 @@ static void test_choice(void)
     snprintf(player, sizeof player, "%s", in_base("not there yet"));
     PlayChoice c;
     play_choice_load(player, &c);
-    CHECK_EQ_INT(c.mode, PLAY_RESTOMOD);
+    CHECK_EQ_INT(c.mode, PLAY_RESTORED);   /* a fresh install */
     CHECK(strcmp(c.edition, "") == 0);
     c.mode = PLAY_STOCK;
     snprintf(c.edition, sizeof c.edition, "alpha");
@@ -39,6 +39,9 @@ static void test_choice(void)
     CHECK(strcmp(read.edition, "alpha") == 0);
     CHECK(strcmp(read.game, "/games/a b=c/tnfs") == 0);
     write_file("not there yet/manager.ini", "mode=sport\nedition=../x\n");
+    play_choice_load(player, &read);
+    CHECK_EQ_INT(read.mode, PLAY_RESTORED);
+    write_file("not there yet/port.cfg", "profile=restomod\npsx_dir=\n");   /* a player of the game: the mode it was left in */
     play_choice_load(player, &read);
     CHECK_EQ_INT(read.mode, PLAY_RESTOMOD);
     CHECK(strcmp(read.edition, "") == 0);

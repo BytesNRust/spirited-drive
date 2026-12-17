@@ -16,6 +16,7 @@ has() { grep -qxF "$1" "$work/out" || fail "no line '$1'"; }
 last() { sed -n "s/^$1: //p" "$work/out" | tail -1; }
 # an event's flag, written when it is sent (each once per install)
 counted() { grep -qx "$1=1" "$work/player/stats.cfg" 2>/dev/null; }
+has_line() { grep -qxF "$1" "$work/out"; }
 run() {
     clicks=
     for w in "$@"; do clicks="$clicks --click $w"; done
@@ -40,6 +41,13 @@ has "copy: failed"
 box=$(sed -n 's/^error box: //p' "$work/out" | tail -1)
 [ -n "$box" ] || fail "the failed copy's reason is not shown"
 echo "$box" | awk -F'|' '{ exit !($2 >= 190 && $2 + $4 <= 262 && $1 + $3 <= 800) }' || fail "the reason runs out of its row: $box"
+
+# the status block says the CD is there as soon as it is copied, while the question is still open
+mkdir "$work/asking"
+"$manager" --user "$work/asking" --game "$work/no-game" --frames 3 --click "drop:$cd_files" --click pad:up > "$work/out" 2>&1 || fail "the Manager did not run (asking)"
+has "copy: ask-usage"
+! has_line "copy: done" || fail "the question was answered by itself"
+grep -q '^status: Installed|' "$work/out" || fail "the status block while asking: $(grep '^status' "$work/out" | tail -1)"
 
 # the question's two buttons sit side by side: a pad's left and right move between them, No is answered with it, and the Manager goes to Play with PLAY focused
 run "drop:$cd_files" pad:right pad:left pad:right pad:a

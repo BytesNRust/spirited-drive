@@ -16,6 +16,7 @@ fail() { echo "FAIL: $1" >&2; cat "$work/out" >&2; exit 1; }
 has() { grep -qxF "$1" "$work/out" || fail "no line '$1'"; }
 
 mkdir "$work/player" "$work/beside"
+printf 'mode=restomod\n' > "$work/player/manager.ini"   # these check Restomod's editions; a fresh install is Restored
 : > "$work/a game"
 "$content" --data "$work" --user "$work/player" --game "$work/a game" --frames 3 \
     --click page_editions --click page_installed --click page_setup --click page_play > "$work/out" 2>&1 || fail "the Manager did not run"
