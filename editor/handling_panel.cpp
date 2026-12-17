@@ -3,6 +3,7 @@
 
 #include "car_physics_from.h"
 #include "help_marker.h"
+#include "panels.h"
 #include "imgui.h"
 #include "ui_probe.h"
 
@@ -22,7 +23,9 @@ static const char *const KEYS[CH_COUNT] = {
 
 static float clamp01(float v) { return v < 0 ? 0 : v > 1 ? 1 : v; }
 
-static void load(App *a)
+const char *handling_key(int setting) { return setting == CH_COUNT ? "curve" : KEYS[setting]; }
+
+void handling_load(App *a)
 {
     if (a->handling != nullptr || a->handling_tried) return;
     a->handling_tried = 1;
@@ -245,7 +248,7 @@ static void group_rows(App *a, int group)
 
 void handling_section(App *a)
 {
-    load(a);
+    handling_load(a);
     ImGui::Separator();
     ImGui::TextUnformatted("Handling");
     ImGui::SameLine();
