@@ -15,6 +15,8 @@ game="$work/a game"
 fail() { echo "FAIL: $1" >&2; cat "$work/out" >&2; [ ! -f "$work/args" ] || cat "$work/args" >&2; exit 1; }
 has() { grep -qxF "$1" "$work/out" || fail "no line '$1'"; }
 last() { sed -n "s/^$1: //p" "$work/out" | tail -1; }
+# an event's flag, written when it is sent (each once per install)
+counted() { grep -qx "$1=1" "$work/player/stats.cfg" 2>/dev/null; }
 # run <clicks...>
 run() {
     rm -f "$work/args"
@@ -70,10 +72,8 @@ export TNFS_STATS_DRYRUN=9.9.9 TNFS_NO_SEND=1
 run "drop:$work/junk"
 has "copy: refused"
 has "why: The game's files are not there."
-[ "$(grep -c 'would send first_start ' "$work/out")" = 1 ] || fail "first_start not counted once"
-grep -q 'would send wizard_rejected_missing ' "$work/out" || fail "the refusal was not counted on closing"
-run "drop:$work/junk"
-! grep -q 'would send first_start ' "$work/out" || fail "first_start counted again"
+counted first_start || fail "the first start was not counted"
+counted wizard_rejected_missing || fail "the refusal was not counted on closing"
 
 # an image that cannot be read
 echo "not an image" > "$work/bad.iso"

@@ -4,7 +4,13 @@
 #ifndef TNFS_MANAGER_SETUP_COPY_H
 #define TNFS_MANAGER_SETUP_COPY_H
 
+#ifdef __cplusplus
+extern "C" {   /* game headers: C */
+#endif
 #include "game/sys/first_run_flow.h"
+#ifdef __cplusplus
+}
+#endif
 #include "launcher/cd_install.h"
 
 #ifdef __cplusplus

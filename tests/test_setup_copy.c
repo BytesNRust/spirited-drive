@@ -117,7 +117,8 @@ int main(void)
 
     /* an install that is not asked (not a new one): done, no answer counted */
     SetupCopy again = { 0 };
-    answers = NULL;
+    static const CdInstallState ONCE[] = { CD_INSTALL_DONE };
+    answers = ONCE;
     setup_copy_open(&again, seen);
     setup_copy_start(&again, "folder", "there", false);
     setup_copy_poll(&again);

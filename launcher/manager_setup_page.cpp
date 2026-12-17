@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "manager_setup_page.h"
 
-#include "game/sys/data_check.h"
 #include "game/sys/dialog_text.h"
 #include "imgui.h"
 #include "text_elided.h"
