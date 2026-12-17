@@ -30,6 +30,25 @@ static void write_file(const char *rel)
     if (f != NULL) fputs("x", f), fclose(f);
 }
 
+static void write_text(const char *rel, const char *text)
+{
+    char path[512];
+    snprintf(path, sizeof path, "%s/%s", g_root, rel);
+    FILE *f = fopen(path, "w");
+    if (f != NULL) fputs(text, f), fclose(f);
+}
+
+static int holds(const char *path, const char *text)
+{
+    char got[64] = "";
+    FILE *f = fopen(path, "r");
+    if (f == NULL) return 0;
+    const size_t n = fread(got, 1, sizeof got - 1, f);
+    fclose(f);
+    got[n] = '\0';
+    return strcmp(got, text) == 0;
+}
+
 int main(void)
 {
     snprintf(g_root, sizeof g_root, "/tmp/test_editor_project_files_%d", (int)getpid());
@@ -55,6 +74,23 @@ int main(void)
     static const char *const no[] = { "run.bat", "a/setup.EXE", "x.sh", "x.command", "x.ps1", "x.vbs", "x.js", "x.lnk", "x.scr", "x.py", "x.html", "x.svg", "Makefile", "png", "a.png/run", "x.txt.", "x.txt ", "x.png.exe" };
     for (size_t i = 0; i < sizeof yes / sizeof yes[0]; ++i) CHECK(project_files_may_open(yes[i]), "%s is not opened", yes[i]);
     for (size_t i = 0; i < sizeof no / sizeof no[0]; ++i) CHECK(!project_files_may_open(no[i]), "%s is opened", no[i]);
+
+    ProvenanceRow rows[2] = { { "card.png", "", 1, PROVENANCE_OWN, "", "" }, { "SIMDATA/A.PBS", "SIMDATA/A.PBS", 1, PROVENANCE_PATCHED, "", "" } };
+    static char cd[1][PROVENANCE_PATH] = { "README.txt" };
+    CHECK(project_files_origin(rows, 2, cd, 1, "card.png") == PROJECT_ORIGIN_YOURS, "the author's file");
+    CHECK(project_files_origin(rows, 2, cd, 1, "SIMDATA/A.PBS") == PROJECT_ORIGIN_CHANGED, "a changed file");
+    CHECK(project_files_origin(rows, 2, cd, 1, "README.txt") == PROJECT_ORIGIN_CD, "the CD's file");
+    CHECK(project_files_origin(rows, 2, cd, 1, "mod.ini") == PROJECT_ORIGIN_NONE, "a file the Compare does not name");
+
+    write_text("mine.png", "edited"), write_text("game.png", "original");
+    char mine[512], game[512], backup[512], why[200];
+    snprintf(mine, sizeof mine, "%s/mine.png", g_root), snprintf(game, sizeof game, "%s/game.png", g_root), snprintf(backup, sizeof backup, "%s/studio/reverted/art/mine.png", g_root);
+    CHECK(project_files_revert(mine, game, backup, why, sizeof why), "revert: %s", why);
+    CHECK(holds(mine, "original"), "the project's file is not the game's");
+    CHECK(holds(backup, "edited"), "what was there is not kept");
+    write_text("mine.png", "again");
+    CHECK(!project_files_revert(mine, "/tmp/no-such-file-here", backup, why, sizeof why) && why[0] != '\0', "a game file that is not there");
+    CHECK(holds(mine, "again") && holds(backup, "edited"), "a failed revert changed something");
 
     char cmd[512];
     snprintf(cmd, sizeof cmd, "rm -r %s", g_root);
