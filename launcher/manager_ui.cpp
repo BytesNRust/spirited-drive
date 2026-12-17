@@ -63,14 +63,18 @@ void text_menu(Manager *m, float scale)
         const ImVec2 at(ImGui::GetMainViewport()->WorkPos.x, ImGui::GetMainViewport()->WorkPos.y + (MENU_Y + MENU_STEP * row++) * scale);
         const bool on = m->page == i;
         const bool locked = !m->setup.installed && i != PAGE_SETUP;   // Setup first: nothing else opens with no copy of the CD
-        ImGui::SetCursorScreenPos(at);
+        // a row reaches half the items' spacing further on each side; past the window's left edge, ImGui would drop a pad's focus at its next press
+        const float reach = SDL_floorf(ImGui::GetStyle().ItemSpacing.x * 0.5f);
+        ImGui::SetCursorScreenPos(ImVec2(at.x + reach, at.y));
         ImGui::PushStyleColor(ImGuiCol_Header, BAR);
         ImGui::PushStyleColor(ImGuiCol_HeaderActive, on ? BAR : SHADE);
         ImGui::PushStyleColor(ImGuiCol_HeaderHovered, on ? BAR : SHADE);
         ImGui::PushStyleColor(ImGuiCol_NavCursor, 0);
         ImGui::BeginDisabled(locked);
-        if (ImGui::Selectable(name, on, 0, ImVec2(MENU_W * scale, MENU_ROW * scale))) m->page = static_cast<ManagerPage>(i);
+        take_focus(PROBES[i]);
+        if (ImGui::Selectable(name, on, 0, ImVec2(MENU_W * scale - reach, MENU_ROW * scale))) m->page = static_cast<ManagerPage>(i);
         ui_probe(PROBES[i]);
+        nav_item(PROBES[i], NAV_MENU, on);
         const bool hovered = ImGui::IsItemHovered(), focused = ImGui::IsItemFocused() && ImGui::GetIO().NavVisible;
         const bool lit = !on && !locked && (hovered || focused);
         if (lit) highlight_sound_lit(name);
@@ -425,5 +429,6 @@ void manager_ui_frame(Manager *m)
         page(m);
         ImGui::EndChild();
     }
+    nav_end();
     ImGui::End();
 }

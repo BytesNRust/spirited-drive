@@ -64,7 +64,7 @@ bool word(const Page &p, const char *probe, const char *text, float right, float
     const float x = p.x(right) - width_of(p, text, BUTTON_PT);
     bool lit = false;
     ImGui::BeginDisabled(!enabled);
-    const bool pressed = spot(probe, ImVec2(x - 6 * p.s, p.y(top - 4)), ImVec2(p.x(right) + 6 * p.s, p.y(top + 22)), &lit);
+    const bool pressed = spot(probe, ImVec2(x - 6 * p.s, p.y(top - 4)), ImVec2(p.x(right) + 6 * p.s, p.y(top + 22)), &lit, NAV_RIGHT);
     ImGui::EndDisabled();
     lit = lit && enabled;
     if (lit) highlight_sound_lit(probe);

@@ -1,0 +1,57 @@
+#!/bin/sh
+# SPDX-License-Identifier: GPL-3.0-or-later
+# The Manager's Play and Setup pages to a gamepad, headless: three columns (the menu, the panel's choices, PLAY or the panel's buttons with the links under them); up and down stay in the
+# column and stop at its ends, left and right change it, to the column's own choice (the page shown, the profile or its edition, PLAY).
+# usage: manager_nav.sh <tnfs-launcher>
+set -eu
+manager=$1
+work=$(mktemp -d "${TMPDIR:-/tmp}/tnfs_manager.XXXXXX")
+trap 'rm -rf "${work:?}"' EXIT
+export SDL_VIDEO_DRIVER=dummy SDL_AUDIO_DRIVER=dummy
+game="$work/game"
+
+fail() { echo "FAIL: $1" >&2; cat "$work/out" >&2; exit 1; }
+# at <widget> <click...>: the focus ends on that widget
+at() {
+    want=$1
+    shift
+    clicks=
+    for w in "$@"; do clicks="$clicks --click $w"; done
+    # shellcheck disable=SC2086
+    "$manager" --user "$work/player" --game "$game" --frames 3 $clicks > "$work/out" 2>&1 || fail "the Manager did not run ($*)"
+    got=$(grep '^focus: ' "$work/out" | tail -1)
+    [ "$got" = "focus: $want" ] || fail "$*: wanted $want, got '$got'"
+}
+mkdir -p "$work/player/gamedata"
+: > "$work/player/gamedata/NFS_WIN.EXE"
+: > "$work/player/gamedata/.accepted"
+printf '#!/bin/sh\nexit 0\n' > "$game"
+chmod +x "$game"
+
+# the right column: PLAY and the links under it
+at play pad:up
+at report_link pad:down
+at star_link pad:down pad:down pad:down pad:down
+at play pad:down pad:up
+# the middle one: the profiles and, in Restomod, the edition
+at edition pad:left
+at edition pad:left pad:down
+at mode_stock pad:left pad:up pad:up pad:up pad:up
+at play pad:left pad:right
+at play pad:down pad:down pad:left pad:right
+# the menu
+at page_play pad:left pad:left
+at page_setup pad:left pad:left pad:down
+at page_play pad:left pad:left pad:up
+at edition pad:left pad:left pad:right
+at edition pad:left pad:left pad:down pad:right
+# Stock has no edition to pick: the column ends at the profiles
+at mode_restomod mode_stock pad:down pad:down pad:down
+at play mode_stock pad:right
+at mode_stock mode_stock pad:right pad:left
+# Setup: its buttons and the links are the right column
+at setup_open_data page_setup pad:right
+at setup_choose_game page_setup pad:right pad:down
+at star_link page_setup pad:right pad:down pad:down pad:down pad:down pad:down pad:down pad:down
+at page_setup page_setup pad:right pad:down pad:left
+echo ok
