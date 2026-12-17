@@ -119,6 +119,8 @@ void halo(const Page &p, float x, float y, const char *text, float pt)
             p.d->AddText(p.font, pt * p.s, ImVec2(x + cosf(i * 0.785398f) * ring * 2.5f * p.s, y + sinf(i * 0.785398f) * ring * 2.5f * p.s), HALO, text);
 }
 
+void focus_on(const char *probe) { g_focus_next = probe; }
+
 void take_focus(const char *probe)
 {
     if (g_focus_next == nullptr || SDL_strcmp(g_focus_next, probe) != 0) return;

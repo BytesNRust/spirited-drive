@@ -41,6 +41,8 @@ enum NavColumn { NAV_MENU, NAV_MIDDLE, NAV_RIGHT, NAV_COLUMNS };
 bool spot(const char *probe, const ImVec2 &from, const ImVec2 &to, bool *lit, NavColumn column, bool preferred = false);
 // before an item is drawn: it takes the focus if it was handed to it
 void take_focus(const char *probe);
+// the focus goes to that item as soon as it is drawn
+void focus_on(const char *probe);
 // after an item is drawn: its place in the columns, top to bottom in drawing order; the preferred one is where its column is entered. A disabled item has none
 void nav_item(const char *probe, NavColumn column, bool preferred);
 // at the end of the frame: up and down stay in the column and stop at its ends, left and right go to the next one. ImGui's own search would look along

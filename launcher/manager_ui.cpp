@@ -413,6 +413,10 @@ void manager_ui_frame(Manager *m)
     if (!m->setup.installed) m->page = PAGE_SETUP;   // whatever asked for another page (a click, L1 or R1, a game that left no copy)
     if (m->page == PAGE_PLAY) {
         m->shown = PAGE_PLAY;
+        if (m->focus_play) {
+            focus_on("play");
+            m->focus_play = 0;
+        }
         manager_play_page(m);
         manager_status_block(m);
     } else if (m->page == PAGE_SETUP) {
