@@ -54,7 +54,7 @@ static void test_no_player_folder(void)
     PlayEdition list[4];
     SDL_ClearError();
     play_choice_load("", &c);
-    CHECK_EQ_INT(c.mode, PLAY_RESTOMOD);
+    CHECK_EQ_INT(c.mode, PLAY_RESTORED);
     CHECK(c.game[0] == '\0' && c.edition[0] == '\0');
     CHECK(SDL_GetError()[0] == '\0');   /* no file was tried */
     CHECK(!play_choice_save("", &c));
