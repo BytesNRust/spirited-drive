@@ -30,7 +30,8 @@ has "copy: cancelled"
 [ ! -e "$work/player/gamedata/NFS_WIN.EXE" ] || fail "a cancelled copy was installed"
 counted first_start || fail "the first start was not counted"
 
-run "drop:$cd_files" setup_usage_no
+run "drop:$cd_files" setup_usage_no page_play
+grep -q '^status: Installed|' "$work/out" || fail "the status block after the copy: $(grep '^status' "$work/out" | tail -1)"
 has "copy: ask-usage"
 has "copy: done"
 has "setup: 1=done 2=done 3=todo 4=waits"
