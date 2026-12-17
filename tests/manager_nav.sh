@@ -1,7 +1,7 @@
 #!/bin/sh
 # SPDX-License-Identifier: GPL-3.0-or-later
 # The Manager's Play and Setup pages to a gamepad, headless: three columns (the menu, the panel's choices, PLAY or the panel's buttons with the links under them); up and down stay in the
-# column and stop at its ends, left and right change it, to the column's own choice (the page shown, the profile or its edition, PLAY).
+# column and stop at its ends, left and right change it (buttons side by side first: manager_setup_copy, the usage question), to the column's own choice (the page shown, the profile or its edition, PLAY).
 # usage: manager_nav.sh <tnfs-launcher>
 set -eu
 manager=$1

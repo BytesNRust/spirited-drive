@@ -18,6 +18,7 @@ struct NavItem {
     const char *probe;
     NavColumn column;
     bool preferred, focused;
+    ImVec2 from, to;
 };
 NavItem g_items[32];
 int g_item_count = 0;
@@ -45,6 +46,20 @@ int entry_of(int column)
     return first;
 }
 
+// the nearest item of the same column beside this one (two buttons in a row), or -1
+int beside(int from, int step)
+{
+    const NavItem &at = g_items[from];
+    int best = -1;
+    for (int i = 0; i < g_item_count; ++i) {
+        const NavItem &it = g_items[i];
+        if (i == from || it.column != at.column || it.from.y >= at.to.y || it.to.y <= at.from.y) continue;
+        if ((it.from.x - at.from.x) * step <= 0.0f) continue;
+        if (best < 0 || (it.from.x - g_items[best].from.x) * step < 0.0f) best = i;
+    }
+    return best;
+}
+
 // where a press leads from the focused item (-1: none has the focus)
 int nav_target(int from, ImGuiDir dir)
 {
@@ -57,6 +72,7 @@ int nav_target(int from, ImGuiDir dir)
         return from;
     }
     const int step = dir == ImGuiDir_Left ? -1 : 1;
+    if (const int i = beside(from, step); i >= 0) return i;
     for (int c = column + step; c >= 0 && c < NAV_COLUMNS; c += step)
         if (const int i = entry_of(c); i >= 0) return i;
     return from;
@@ -113,7 +129,7 @@ void take_focus(const char *probe)
 void nav_item(const char *probe, NavColumn column, bool preferred)
 {
     if ((ImGui::GetItemFlags() & ImGuiItemFlags_Disabled) != 0 || g_item_count >= static_cast<int>(SDL_arraysize(g_items))) return;
-    g_items[g_item_count++] = { probe, column, preferred, ImGui::IsItemFocused() };
+    g_items[g_item_count++] = { probe, column, preferred, ImGui::IsItemFocused(), ImGui::GetItemRectMin(), ImGui::GetItemRectMax() };
 }
 
 void nav_end()
