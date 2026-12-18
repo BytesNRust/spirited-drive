@@ -38,7 +38,7 @@ namespace {
 // the panel (x from PANEL_X to the page's right), its three rows, and what the words and buttons leave at its right
 const float PANEL_TOP = 168.0f, PANEL_BOTTOM = 450.0f;
 const float TEXT_X = 260.0f, END_GAP = 24.0f;
-const float ROW_TOP[3] = { 178.0f, 270.0f, 362.0f };   // CD, PLAYER DATA, GAME: one pitch
+const float ROW_TOP[3] = { 180.0f, 256.0f, 358.0f };   // CD, PLAYER DATA, GAME: each row as high as its lines (52, 78, 52) and 12 above and below the separator between them
 const ImU32 LINE = IM_COL32(0x80, 0x30, 0x28, 255);
 const float LABEL_PT = 26.0f, BUTTON_PT = 26.0f, SMALL_PT = 14.0f;
 
@@ -215,8 +215,8 @@ void assistant(Manager *m, const Page &p)
     says(p, TEXT_X, top + 40, "The copy of your CD, your saves and your mods go here.", CREAM, TEXT_PT, says_width(p) + 100);
     says_path(p, top + 80, "", m->player_folder, "");
     says(p, TEXT_X, top + 104, m->free_space, DIM, TEXT_PT, says_width(p));
-    if (word(p, "assist_change", "CHANGE", end_of(p), top + 80, m->data_base[0] != '\0' && m->installing == 0)) m->data_pick_asked = 1;
-    if (m->data_base[0] == '\0') portable_reason(p, top + 104);   // a portable folder is shown, CHANGE shaded, and why
+    if (word(p, "assist_change", "CHANGE", end_of(p), top + 74, m->data_base[0] != '\0' && m->installing == 0)) m->data_pick_asked = 1;
+    if (m->data_base[0] == '\0') portable_reason(p, top + 100);   // a portable folder is shown, CHANGE shaded, and why
     if (m->message[0] != '\0') says(p, TEXT_X, PANEL_BOTTOM + 4, m->message, YELLOW, SMALL_PT, end_of(p) - TEXT_X);
     assistant_why(m, p, top + 150);
     assistant_buttons(m, p, true, chosen && m->installing == 0, "INSTALL");
@@ -309,7 +309,7 @@ void manager_setup_page(Manager *m)
     } else {
         for (int i = 1; i < 3; ++i)
         {   // a whole pixel thick on a whole pixel row, whatever the window: it never rounds away
-            const float y = SDL_roundf(p.y(ROW_TOP[i] - 9));
+            const float y = SDL_roundf(p.y(ROW_TOP[i] - 12));
             p.d->AddRectFilled(ImVec2(p.x(TEXT_X), y), ImVec2(p.x(end_of(p)), y + SDL_max(1.0f, SDL_roundf(p.s))), LINE);
         }
         cd_row(m, p);
