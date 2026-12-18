@@ -761,6 +761,7 @@ int main(int argc, char **argv)
             int ww = 0, wh = 0;
             manager_window_size(&ww, &wh);
             printf("window size: %dx%d\n", ww, wh);
+            printf("play layout: %d column%s\n", manager_play_columns(), manager_play_columns() == 1 ? "" : "s");
             if (m.page == PAGE_EDITIONS && model.why[0] != '\0') printf("why: %s\n", model.why);
             phase = 0;
         }

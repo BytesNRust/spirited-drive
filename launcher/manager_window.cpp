@@ -113,11 +113,13 @@ static void rescale(float scale)
 static float g_display_scale = 1.0f;
 static int g_pad_mode = 0;   // a pad button was the last input, until the mouse moves; the size does not change (the design fills the window)
 
-// The window goes no smaller than the design at its scale, so the text never shrinks; a screen that cannot hold that gets all of it.
+// The window goes no smaller than 640 x 480 at its scale (the pages fit down to it); a screen that cannot hold that gets all of it.
+static const float MINIMUM_W = 640.0f, MINIMUM_H = 480.0f;
+
 static void apply_minimum(void)
 {
     SDL_Rect area = {};
-    int w = (int)(DESIGN_W * g_scale), h = (int)(DESIGN_H * g_scale);
+    int w = (int)(MINIMUM_W * g_scale), h = (int)(MINIMUM_H * g_scale);
     if (SDL_GetDisplayUsableBounds(SDL_GetDisplayForWindow(g_win), &area) && area.w > 0 && area.h > 0) w = SDL_min(w, area.w), h = SDL_min(h, area.h);
     SDL_SetWindowMinimumSize(g_win, w, h);
 }

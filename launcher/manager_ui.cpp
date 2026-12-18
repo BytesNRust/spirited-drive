@@ -26,13 +26,14 @@ const char *const PROBES[PAGE_COUNT] = { "page_play", "page_setup", "page_editio
 const float ART_W = 960.0f, ART_H = 640.0f;
 const int ART_TILES = 4;
 const float HEADER_H = 90.0f;   // the header band at its top
+const float HEADER_LOGO = 264.0f, HEADER_WORDS = 420.0f;   // the logo and its margin at the art's right; what BYTES&RUST needs at the left
 const float HEADER_SLICE = 0.0625f;   // of the art's width (60 px: whole, so no seam at the joints): the plain band between RUST and the middle
 const float PANEL_GAP = 16.0f, PANEL_SHADE = 0.72f;
 // the text menu at the left, as in the 1996 installer: its width, its first row, the rows' height and step, the left margin
 const float MENU_W = 216.0f, MENU_Y = 168.0f, MENU_ROW = 40.0f, MENU_STEP = 50.0f, LEFT = 16.0f, MENU_IN = 8.0f;
 const ImU32 BAR = IM_COL32(0xF8, 0xC8, 0x00, 255), ON_BAR = IM_COL32(0x50, 0, 0, 255);
 const ImU32 LINE = IM_COL32(0x70, 0x30, 0x28, 255), TITLE_WHITE = IM_COL32(0xF6, 0xF2, 0xEA, 255);
-const float UI_FONT_HEADING = 48.0f, MENU_PT = 27.0f;
+const float UI_FONT_HEADING = 48.0f, PLAY_HEADING = 64.0f, MENU_PT = 27.0f;   // Play's title is larger: its items are
 
 // the pages the menu has: Editions and Mods stay hidden until they ship, the Catalogue until it is published
 bool page_shown(int page)
@@ -76,7 +77,7 @@ bool menu_row(const char *label, const char *name, const char *probe, int row, b
     if (locked) why_disabled("Set up first.");
     ImGui::PopStyleColor(4);
     const ImVec2 text(at.x + LEFT * scale, at.y + (MENU_ROW * scale - size) * 0.5f);
-    if (!on) d->AddText(font, size, ImVec2(text.x + 2 * scale, text.y + 2 * scale), SHADOW, shown);
+    if (!on) d->AddText(font, size, ImVec2(text.x + shadow_of(MENU_PT) * scale, text.y + shadow_of(MENU_PT) * scale), SHADOW, shown);
     d->AddText(font, size, text, on ? ON_BAR : locked ? LINE : lit ? LIT : CREAM, shown);
     const float y = at.y + (MENU_ROW + 5) * scale;
     d->AddRectFilled(ImVec2(at.x + LEFT * scale, y), ImVec2(at.x + (MENU_W - LEFT) * scale, y + scale), LINE);
@@ -107,9 +108,9 @@ void page_title(Manager *m, float scale)
     for (char *c = title; *c != '\0'; ++c) *c = static_cast<char>(SDL_toupper(*c));
     ImDrawList *const d = ImGui::GetWindowDrawList();
     ImFont *const font = manager_font_display();
-    const float size = UI_FONT_HEADING * scale;
+    const float size = (m->page == PAGE_PLAY ? PLAY_HEADING : UI_FONT_HEADING) * scale, shadow = shadow_of(size / scale) * scale;
     const ImVec2 view = ImGui::GetMainViewport()->WorkPos, at(view.x + (LEFT - 3) * scale, view.y + (HEADER_H + 3) * scale);
-    d->AddText(font, size, ImVec2(at.x + 3 * scale, at.y + 3 * scale), SHADOW, title);
+    d->AddText(font, size, ImVec2(at.x + shadow, at.y + shadow), SHADOW, title);
     d->AddText(font, size, at, TITLE_WHITE, title);
 }
 
@@ -378,6 +379,15 @@ void draw_art(SDL_Texture *art, const ImVec2 &at, const ImVec2 &size, float scal
     ImDrawList *const d = ImGui::GetBackgroundDrawList();
     const ImTextureID id = reinterpret_cast<ImTextureID>(art);
     const float top = HEADER_H * scale, v = HEADER_H / ART_H;
+    if (size.x < ART_W * scale) {   // narrower than the art: BYTES&RUST at the left, the logo at the right if both fit, else the words alone (the band between is plain)
+        const float logo = HEADER_LOGO * scale, words = size.x - logo;
+        if (words >= HEADER_WORDS * scale) {
+            d->AddImage(id, at, ImVec2(at.x + words, at.y + top), ImVec2(0, 0), ImVec2(words / (ART_W * scale), v));
+            d->AddImage(id, ImVec2(at.x + words, at.y), ImVec2(at.x + size.x, at.y + top), ImVec2(1.0f - HEADER_LOGO / ART_W, 0), ImVec2(1, v));
+        } else {
+            d->AddImage(id, at, ImVec2(at.x + size.x, at.y + top), ImVec2(0, 0), ImVec2(size.x / (ART_W * scale), v));
+        }
+    } else {
     const float half = SDL_min(ART_W * scale, size.x) * 0.5f, u = half / (ART_W * scale);
     d->AddImage(id, at, ImVec2(at.x + half, at.y + top), ImVec2(0, 0), ImVec2(u, v));
     // a window wider than the art: the plain middle of the band repeated between the two halves, mirrored at every joint so none shows
@@ -391,6 +401,7 @@ void draw_art(SDL_Texture *art, const ImVec2 &at, const ImVec2 &size, float scal
         d->AddImage(id, ImVec2(right - w, at.y), ImVec2(right, at.y + top), ImVec2(1.0f - b, 0), ImVec2(1.0f - a, v));
     }
     d->AddImage(id, ImVec2(at.x + size.x - half, at.y), ImVec2(at.x + size.x, at.y + top), ImVec2(1.0f - u, 0), ImVec2(1, v));
+    }
     const float body_h = size.y - top, cover = SDL_max(size.x / ART_W, body_h / (ART_H - HEADER_H));
     // in tiles: SDL's software renderer draws nothing of a triangle as large as the whole body ("triangle area overflow")
     const float u1 = size.x / (ART_W * cover), v1 = body_h / (ART_H * cover);

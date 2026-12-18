@@ -59,19 +59,19 @@ wraps star_link key:Up pad:right
 # the other columns go round too
 wraps page_exit pad:up pad:left pad:left pad:left
 wraps page_play pad:down pad:left pad:left pad:left pad:up
-# the middle one: the profiles and, in Restomod, the edition
+# the middle one: the profiles and, in Restomod, the edition under them
 at edition pad:left
 at mode_stock pad:left pad:down
 at mode_stock pad:left pad:up pad:up pad:up
 at play pad:left pad:right
 at play pad:down pad:down pad:left pad:right
-# the menu: from the edition, Left is the profile beside it, then the menu
-at mode_restomod pad:left pad:left
+# the menu: the edition sits under the profiles in their column, so Left from it is the menu
+at page_play pad:left pad:left
 at page_play pad:left pad:left pad:left
 at page_setup pad:left pad:left pad:left pad:down
 at edition pad:left pad:left pad:right
-at edition pad:left pad:left pad:down
-at play pad:left pad:left pad:down pad:right
+at page_setup pad:left pad:left pad:down
+at play pad:left pad:down pad:right
 # Stock has no edition to pick: the column ends at the profiles
 at mode_restomod mode_stock pad:down pad:down
 at mode_stock mode_stock pad:down pad:down pad:down

@@ -60,9 +60,45 @@ EOF
 
 # a window pulled narrow or low stops at the design's size, so the text does not shrink
 "$content" --data "$work" --user "$work/player" --frames 3 --click size:400x800 > "$work/out" 2>&1 || fail "the Manager did not resize"
-has "window size: 960x800"
+has "window size: 640x800"
+"$content" --data "$work" --user "$work/player" --frames 3 --click size:400x300 > "$work/out" 2>&1 || fail "the Manager did not resize"
+has "window size: 640x480"
 "$content" --data "$work" --user "$work/player" --frames 3 --click size:1400x300 > "$work/out" 2>&1 || fail "the Manager did not resize"
-has "window size: 1400x640"
+has "window size: 1400x480"
+
+# Play: the profile and its explanation side by side, one above the other when the window is narrow; there the header drops the logo that would not fit beside BYTES&RUST
+"$content" --data "$work" --user "$work/player" --frames 3 > "$work/out" 2>&1 || fail "the Manager did not run"
+has "play layout: 2 columns"
+"$manager" --data "$work" --user "$work/player" --frames 3 --click size:640x480 --shot "$work/small.png" > "$work/out" 2>&1 || fail "the Manager did not take a picture at 640x480"
+has "play layout: 1 column"
+python3 -I - "$2/tools" "$work/small.png" >> "$work/out" 2>&1 <<'EOF' || fail "the narrow header is not as it should be"
+import sys
+sys.path.insert(0, sys.argv[1])
+from rgb_image import Image
+pic = Image.open(sys.argv[2])
+w, h = pic.size
+if (w, h) != (640, 480):
+    sys.exit(f"the picture is {w}x{h}")
+for y in (10, 30, 50, 70):
+    row = [pic.getpixel((x, y)) for x in range(430, 630)]
+    spread = max(max(p[c] for p in row) - min(p[c] for p in row) for c in range(3))
+    if spread > 6:
+        sys.exit(f"row {y} right of the words varies by {spread}: the logo is still there")
+# BYTES&RUST is: its red letters
+letters = sum(1 for x in range(20, 400) for y in range(15, 65) if pic.getpixel((x, y))[0] > 160 and pic.getpixel((x, y))[1] < 60)
+if letters < 2000:
+    sys.exit(f"BYTES&RUST is not in the header ({letters} red pixels)")
+EOF
+"$manager" --data "$work" --user "$work/player" --frames 3 --shot "$work/play.png" > "$work/out" 2>&1 || fail "the Manager did not take a picture"
+python3 -I - "$2/tools" "$work/play.png" >> "$work/out" 2>&1 <<'EOF' || fail "the header lost its logo at the design's size"
+import sys
+sys.path.insert(0, sys.argv[1])
+from rgb_image import Image
+pic = Image.open(sys.argv[2])
+row = [pic.getpixel((x, 42)) for x in range(700, 940)]
+if max(p[0] for p in row) - min(p[0] for p in row) < 60:
+    sys.exit("no logo at the right of the header")
+EOF
 
 # a window pulled wide: the header between the words and the logo is plain, with no relief repeated in it
 "$manager" --data "$work" --user "$work/player" --frames 3 --click size:1800x700 --shot "$work/wide.png" > "$work/out" 2>&1 || fail "the Manager did not take a wide picture"

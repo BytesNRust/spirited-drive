@@ -18,7 +18,43 @@ extern "C" {   // game header: C
 namespace {
 
 // two columns, the profiles and what the one chosen is (with the editions under it): the panel ends above the big PLAY
-const float PANEL_Y = 168.0f, PANEL_W = 240.0f, PANEL_Y1 = 346.0f, ABOUT_X = 490.0f, EDITION_X = 600.0f, EDITION_Y = 302.0f;
+const float PANEL_Y = 168.0f, PANEL_W = 240.0f, ABOUT_X = 490.0f, EDITION_Y = 338.0f, ABOUT_MIN = 330.0f;   // the explanation's column needs ABOUT_MIN: narrower, it goes under the profile
+const float ABOUT_PT = 20.0f, ABOUT_BODY_PT = 16.0f;
+int g_columns = 2;
+
+// where the explanation goes and where the panel ends (design points), for the window as it is now
+struct Layout {
+    int columns;
+    float about_x, about_y, about_width, bottom;
+};
+
+// the explanation's heading and the lines under it, in design points: the second starts below the first (10 points of air, 30 at least)
+float about_head(const Manager *m, const Page &p, float width)
+{
+    return p.font->CalcTextSizeA(ABOUT_PT * p.s, FLT_MAX, width * p.s, manager_profile_about(m)).y / p.s;
+}
+
+float about_height(const Manager *m, const Page &p, float width)
+{
+    const char *const body = first_profile_changes(static_cast<Profile>(m->choice.mode));
+    return SDL_max(30.0f, about_head(m, p, width) + 10.0f) + ImGui::GetFont()->CalcTextSizeA(ABOUT_BODY_PT * p.s, FLT_MAX, width * p.s, body).y / p.s;
+}
+
+Layout layout_of(const Manager *m, const Page &p)
+{
+    Layout l = {};
+    const float edition_bottom = m->edition_count > 0 ? EDITION_Y + 50.0f : 326.0f;   // the radios end at 326, the edition selector under them
+    const float wide = p.right - 24.0f - ABOUT_X;
+    l.columns = wide >= ABOUT_MIN ? 2 : 1;
+    if (l.columns == 2) {
+        l.about_x = ABOUT_X, l.about_y = 182.0f, l.about_width = wide;
+        l.bottom = SDL_max(346.0f, edition_bottom + 16.0f);
+    } else {
+        l.about_x = 258.0f, l.about_y = edition_bottom + 12.0f, l.about_width = p.right - 24.0f - 258.0f;
+        l.bottom = l.about_y + about_height(m, p, l.about_width) + 16.0f;
+    }
+    return l;
+}
 const float PLAY_MARGIN = 22.0f;   // from the status block's rule to PLAY's baseline
 const float ROW_X = 250.0f, ROW_END = PANEL_X + PANEL_W - 14.0f;   // the panel's rows, lit across its width
 const float EDGE = 26.0f, LEFT = 16.0f, RULE_Y = 472.0f;
@@ -81,18 +117,18 @@ void edition_selector(Manager *m, const Page &p)
         if (SDL_strcmp(m->choice.edition, m->editions[i].id) == 0) name = m->editions[i].name;
     char shown[sizeof m->editions[0].name];
     upper(shown, sizeof shown, name);
-    put(p, p.x(ABOUT_X), p.y(EDITION_Y + 6), "EDITION", 20, mods ? DIM : SHADED);
-    const float end = p.right - 24.0f, tri = p.x(end - 16);   // the list's arrow at the row's end
+    put(p, p.x(258), p.y(EDITION_Y), "EDITION", 20, mods ? DIM : SHADED);
+    const float y = EDITION_Y + 28.0f, tri = p.x(ROW_END - 22);   // the list's arrow at the row's end
     bool lit = false;
     ImGui::BeginDisabled(!mods);
-    if (spot("edition", ImVec2(p.x(EDITION_X - 8), p.y(EDITION_Y - 2)), ImVec2(p.x(end), p.y(EDITION_Y + 32)), &lit, NAV_MIDDLE, true)) ImGui::OpenPopup("editions");
+    if (spot("edition", ImVec2(p.x(ROW_X), p.y(y - 4)), ImVec2(p.x(ROW_END), p.y(y + 30)), &lit, NAV_MIDDLE, true)) ImGui::OpenPopup("editions");
     ImGui::EndDisabled();
     lit = lit && mods;
     if (lit) highlight_sound_lit("edition");
     const ImU32 colour = lit ? LIT : mods ? CREAM : SHADED;
-    put(p, p.x(EDITION_X), p.y(EDITION_Y), shown, 28, colour);
-    p.d->AddTriangleFilled(ImVec2(tri, p.y(EDITION_Y + 9)), ImVec2(tri + 16 * p.s, p.y(EDITION_Y + 9)), ImVec2(tri + 8 * p.s, p.y(EDITION_Y + 19)), colour);
-    ImGui::SetNextWindowPos(ImVec2(p.x(EDITION_X - 8), p.y(EDITION_Y + 34)));
+    put(p, p.x(286), p.y(y), shown, 28, colour);
+    p.d->AddTriangleFilled(ImVec2(tri, p.y(y + 9)), ImVec2(tri + 16 * p.s, p.y(y + 9)), ImVec2(tri + 8 * p.s, p.y(y + 19)), colour);
+    ImGui::SetNextWindowPos(ImVec2(p.x(ROW_X), p.y(y + 34)));
     if (ImGui::BeginPopup("editions")) {
         edition_row(m, p, "", STANDARD);
         for (int i = 0; i < m->edition_count; ++i) edition_row(m, p, m->editions[i].id, m->editions[i].name);
@@ -101,18 +137,23 @@ void edition_selector(Manager *m, const Page &p)
 }
 
 // what the chosen profile is, in the words of the game's first start
-void profile_about(const Manager *m, const Page &p)
+void profile_about(const Manager *m, const Page &p, const Layout &l)
 {
-    const Profile profile = static_cast<Profile>(m->choice.mode);
-    put(p, p.x(ABOUT_X), p.y(182), manager_profile_about(m), 20, CREAM);
-    p.d->AddText(ImGui::GetFont(), 16.0f * p.s, ImVec2(p.x(ABOUT_X), p.y(212)), CREAM, first_profile_changes(profile), nullptr, (p.right - 24.0f - ABOUT_X) * p.s);
+    const char *const body = first_profile_changes(static_cast<Profile>(m->choice.mode));
+    const float head = about_head(m, p, l.about_width);
+    const float shadow = shadow_of(ABOUT_PT) * p.s, x = p.x(l.about_x), y = p.y(l.about_y), wrap = l.about_width * p.s;
+    p.d->AddText(p.font, ABOUT_PT * p.s, ImVec2(x + shadow, y + shadow), SHADOW, manager_profile_about(m), nullptr, wrap);
+    p.d->AddText(p.font, ABOUT_PT * p.s, ImVec2(x, y), CREAM, manager_profile_about(m), nullptr, wrap);
+    const float by = p.y(l.about_y + SDL_max(30.0f, head + 10.0f)), bs = shadow_of(ABOUT_BODY_PT) * p.s;
+    p.d->AddText(ImGui::GetFont(), ABOUT_BODY_PT * p.s, ImVec2(x + bs, by + bs), SHADOW, body, nullptr, wrap);
+    p.d->AddText(ImGui::GetFont(), ABOUT_BODY_PT * p.s, ImVec2(x, by), CREAM, body, nullptr, wrap);
 }
 
 void play_word(Manager *m, const Page &p)
 {
     const bool can_play = !(m->game[0] == '\0' || m->running || m->installing);
     const char *word = m->running ? "RUNNING" : "PLAY";
-    const float pt = m->running ? 70.0f : 112.0f;
+    const float pt = g_columns == 1 ? (m->running ? 44.0f : 72.0f) : m->running ? 60.0f : 96.0f;   // 96 is the size before a mock-up round made it larger by mistake; smaller where the explanation goes under the profile
     const float right = p.from_right(934), base = p.from_bottom(RULE_Y) - PLAY_MARGIN * p.s, x = right - width_of(p, word, pt), top = base - ascent_of(p, pt);
     bool lit = false;
     ImGui::BeginDisabled(!can_play);
@@ -133,17 +174,17 @@ void play_word(Manager *m, const Page &p)
     lit = lit && can_play;
     if (lit) highlight_sound_lit("play");
     halo(p, x, top, word, pt);
-    p.d->AddText(p.font, pt * p.s, ImVec2(x + 6 * p.s, top + 6 * p.s), SHADOW, word);
+    p.d->AddText(p.font, pt * p.s, ImVec2(x + shadow_of(pt) * p.s, top + shadow_of(pt) * p.s), SHADOW, word);
     put(p, x, top, word, pt, lit ? LIT : can_play ? CREAM : SHADED);   // only the letters light
 }
 
 // what went wrong, under the panel
-void page_note(const Manager *m, const Page &p)
+void page_note(const Manager *m, const Page &p, float bottom)
 {
     const char *note = m->message[0] != '\0' ? m->message : m->choice.mode == PLAY_RESTOMOD ? m->notice : "";
     if (note[0] == '\0') return;
     ImFont *const font = ImGui::GetFont();
-    p.d->AddText(font, TEXT_PT * p.s, ImVec2(p.x(258), p.y(PANEL_Y1 + 10)), CREAM, note, nullptr, 420.0f * p.s);
+    p.d->AddText(font, TEXT_PT * p.s, ImVec2(p.x(258), p.y(bottom + 10)), CREAM, note, nullptr, 420.0f * p.s);
 }
 
 void star(const Page &p, float cx, float cy)
@@ -168,6 +209,8 @@ void link(const Page &p, const char *probe, const char *text, float base, int *a
 
 }   // namespace
 
+int manager_play_columns(void) { return g_columns; }
+
 const char *manager_profile_about(const Manager *m) { return port_profile_line1(static_cast<Profile>(m->choice.mode)); }
 
 void manager_status_values(const Manager *m, const char *value[MANAGER_STATUS_VALUES])
@@ -187,11 +230,13 @@ void manager_status_values(const Manager *m, const char *value[MANAGER_STATUS_VA
 void manager_play_page(Manager *m)
 {
     const Page p = page_of();
-    p.d->AddRectFilled(ImVec2(p.x(PANEL_X), p.y(PANEL_Y)), ImVec2(p.x(p.right), p.y(PANEL_Y1)), PANEL);
+    const Layout l = layout_of(m, p);
+    g_columns = l.columns;
+    p.d->AddRectFilled(ImVec2(p.x(PANEL_X), p.y(PANEL_Y)), ImVec2(p.x(p.right), p.y(l.bottom)), PANEL);
     profile_radios(m, p);
-    profile_about(m, p);
+    profile_about(m, p, l);
     edition_selector(m, p);
-    page_note(m, p);
+    page_note(m, p, l.bottom);
     play_word(m, p);
 }
 

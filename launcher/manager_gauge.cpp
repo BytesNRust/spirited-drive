@@ -4,6 +4,7 @@
 #include "manager_gauge.h"
 
 #include "imgui.h"
+#include "manager_draw.h"
 #include "manager_fonts.h"
 #include "path_elide.h"
 #include "ui_probe.h"
@@ -42,7 +43,7 @@ struct Screen {
     // `text` with its top left corner at x, y, over a black shadow
     void write(ImFont *font, float size, float x, float y, const char *text, ImU32 colour = CREAM) const
     {
-        d->AddText(font, size * s, to(x + 2.0f, y + 2.0f), BLACK, text);
+        d->AddText(font, size * s, to(x + shadow_of(size), y + shadow_of(size)), BLACK, text);
         d->AddText(font, size * s, to(x, y), colour, text);
     }
 };

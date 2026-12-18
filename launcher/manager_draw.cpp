@@ -89,9 +89,10 @@ Page page_of()
     p.font = manager_font_display();
     p.at = view->WorkPos;
     p.size = view->WorkSize;
+    p.dpi = dpi;
     p.s = SDL_min(dpi, SDL_min(p.size.x / DESIGN_W, p.size.y / DESIGN_H));
     p.left = p.at.x + SDL_max(PANEL_X * p.s, MENU_END * dpi);
-    p.right = SDL_max(DESIGN_W - 24.0f, PANEL_X + (p.from_right(DESIGN_W - 24.0f) - p.left) / p.s);
+    p.right = PANEL_X + (p.from_right(DESIGN_W - 24.0f) - p.left) / p.s;   // in a window narrower than the design the panel is narrower too: it keeps its margin
     return p;
 }
 
@@ -107,7 +108,7 @@ float ascent_of(const Page &p, float pt) { return p.font->GetFontBaked(pt * p.s)
 
 void put(const Page &p, float x, float y, const char *text, float pt, ImU32 colour, bool shadow)
 {
-    if (shadow) p.d->AddText(p.font, pt * p.s, ImVec2(x + 2 * p.s, y + 2 * p.s), SHADOW, text);
+    if (shadow) p.d->AddText(p.font, pt * p.s, ImVec2(x + shadow_of(pt) * p.s, y + shadow_of(pt) * p.s), SHADOW, text);
     p.d->AddText(p.font, pt * p.s, ImVec2(x, y), colour, text);
 }
 
