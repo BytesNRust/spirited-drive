@@ -215,7 +215,7 @@ void assistant(Manager *m, const Page &p)
     says(p, TEXT_X, top + 40, "The copy of your CD, your saves and your mods go here.", CREAM, TEXT_PT, says_width(p) + 100);
     says_path(p, top + 80, "", m->player_folder, "");
     says(p, TEXT_X, top + 104, m->free_space, DIM, TEXT_PT, says_width(p));
-    if (word(p, "assist_change", "CHANGE", end_of(p), top + 74, m->data_base[0] != '\0' && m->installing == 0)) m->data_pick_asked = 1;
+    if (word(p, "assist_change", "CHANGE", end_of(p), top + 77, m->data_base[0] != '\0' && m->installing == 0)) m->data_pick_asked = 1;
     if (m->data_base[0] == '\0') portable_reason(p, top + 104);   // a portable folder is shown, CHANGE shaded, and why
     if (m->message[0] != '\0') says(p, TEXT_X, PANEL_BOTTOM + 4, m->message, YELLOW, SMALL_PT, end_of(p) - TEXT_X);
     assistant_why(m, p, top + 150);
