@@ -59,6 +59,12 @@ void hud_keys(const HudKeysOps *ops, HudState *hud, HudKeysState *st, RaceState 
         st->armed = 0;
         return;
     }
+    if (in->restomod != 0 && in->keys[HUD_KEY_TACH] != 0) {   /* port: T, the rev counter of the outside views */
+        if (st->armed == 0) return;
+        st->tach_flip = !st->tach_flip;
+        st->armed = 0;
+        return;
+    }
     if (parts_held(in)) {
         if (st->armed == 0) return;
         if (in->restomod == 0 || hud_cycle_m_acts(st->cycle)) parts_key(ops, hud, st, race, in);   /* port: a clean screen stays clean */

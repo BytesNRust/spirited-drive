@@ -15,7 +15,8 @@ int hud_cycle_map_off(int step);
 int hud_cycle_tach_off(int step);
 int hud_cycle_top_off(int step);
 int hud_cycle_m_acts(int step);
-/* #417: the outside views' rev counter left out, by the "Rev counter" row (`setting`) or F7's step; the police radar follows the step alone (hud_cycle_tach_off) */
-int hud_tach_hidden(int setting, int step);
+/* #417: the outside views' rev counter left out, by the "Rev counter" row (`setting`) or F7's step; the police radar follows the step alone (hud_cycle_tach_off).
+ * T (`flip`) turns that round: a shown rev counter is hidden, a hidden one shown */
+int hud_tach_hidden(int setting, int step, int flip);
 
 #endif
