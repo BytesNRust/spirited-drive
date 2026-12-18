@@ -87,6 +87,38 @@ static void order(void)
 #endif
 }
 
+/* a recompdata folder beside the program (RecompLauncher's data, the Manager opened by hand from the install folder) is the player's folder, unless --user or
+ * $TNFS_PREF_DIR say another; without it the default stays */
+static void beside_the_install(void)
+{
+    char install[1000], none[1000], given[1000];
+    make("install", install, sizeof install);
+    make("noinstall", none, sizeof none);
+    make("given", given, sizeof given);
+    char data[1100];
+    SDL_snprintf(data, sizeof data, "%s/recompdata", install);
+    CHECK(SDL_CreateDirectory(data));
+    DataFolder f;
+    SDL_UnsetEnvironmentVariable(SDL_GetEnvironment(), "TNFS_PREF_DIR");
+    CHECK(!data_folder_use_beside(NULL, none));                 /* no recompdata there: nothing changes */
+    CHECK(SDL_getenv("TNFS_PREF_DIR") == NULL);
+    CHECK(!data_folder_use_beside(given, install));             /* --user wins */
+    CHECK(SDL_getenv("TNFS_PREF_DIR") == NULL);
+    CHECK(SDL_SetEnvironmentVariable(SDL_GetEnvironment(), "TNFS_PREF_DIR", given, true));
+    CHECK(!data_folder_use_beside(NULL, install));              /* $TNFS_PREF_DIR wins */
+    CHECK(strcmp(SDL_getenv("TNFS_PREF_DIR"), given) == 0);
+    SDL_UnsetEnvironmentVariable(SDL_GetEnvironment(), "TNFS_PREF_DIR");
+    CHECK(data_folder_use_beside("", install));                 /* an empty --user is none */
+    data_folder_find(NULL, &f);                                 /* the game and the Manager both look through this */
+    CHECK(f.state == DATA_FOLDER_GIVEN && names(f.dir, "install/recompdata"));
+    char file[1100];
+    SDL_snprintf(file, sizeof file, "%s/recompdata", none);     /* a file of that name is not a folder */
+    CHECK(SDL_SaveFile(file, "x", 1));
+    SDL_UnsetEnvironmentVariable(SDL_GetEnvironment(), "TNFS_PREF_DIR");
+    CHECK(!data_folder_use_beside(NULL, none));
+    CHECK(SDL_getenv("TNFS_PREF_DIR") == NULL);
+}
+
 static void missing(void)
 {
     char base[1000], gone[1000], why[DATA_FOLDER_WHY];
@@ -203,6 +235,7 @@ int main(int argc, char **argv)
     test_tmp_template(root, sizeof root, leaf);
     if (!SDL_CreateDirectory(root)) return 1;
     order();
+    beside_the_install();
     missing();
     non_ascii();
     unlockable();

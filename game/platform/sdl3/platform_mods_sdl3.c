@@ -134,6 +134,7 @@ int platform_move_user_files(const char *from, const char *to)
 
 void platform_set_user_dir(const char *dir)
 {
+    data_folder_use_beside(dir, SDL_GetBasePath());   /* a recompdata folder beside the program is the player's folder unless --user or $TNFS_PREF_DIR say another (the Manager does the same) */
     if (dir == NULL || dir[0] == '\0') { sdl3_user_override[0] = '\0'; return; }
     SDL_snprintf(sdl3_user_override, sizeof sdl3_user_override, "%s%s", dir, dir[strlen(dir) - 1] == '/' ? "" : "/");
 }
