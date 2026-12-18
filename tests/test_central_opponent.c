@@ -260,8 +260,17 @@ int main(void)
     CHECK_EQ_INT(up(3), 4);
     /* a single race (type 2) keeps its 0..8 */
     race_type = 2;
+    rival = 0;   /* the Warrior Rival Car switch Off: the field's 8 is the last */
     CHECK_EQ_INT(up(8), 0);
     CHECK_EQ_INT(down(0), 8);
+    rival = 1;   /* On: a single race offers the Warrior too, after the field (8) and before car 0 */
+    CHECK_EQ_INT(up(7), 8);
+    CHECK_EQ_INT(up(8), 11);
+    CHECK_EQ_INT(up(11), 0);
+    CHECK_EQ_INT(down(0), 11);
+    CHECK_EQ_INT(down(11), 8);
+    rival = 0;
+    CHECK_EQ_INT(up(11), 0);   /* a Warrior left over with the switch Off steps on to car 0 as before */
     test_edition_cars();
     test_edition_tracks_at_the_start();
     test_added_track_at_the_start();

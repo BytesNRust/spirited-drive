@@ -705,12 +705,12 @@ static void test_the_rival_stays_a_car_the_race_can_use(void)
     car_registry_clear();
     add("a", "A1");   /* 16 */
     restomod = 1, unlocked = 1, warrior_on = 1;
-    {   /* a single race (2), no edition: the single race has no Warrior, so the rival's round leaves it out: Next from the RX-7 (7) goes on to car 0 and Done there keeps it */
+    {   /* a single race (2), no edition, the Warrior Rival Car switch On: the rival's round has the Warrior: Next from the RX-7 (7) goes on to it and Done there keeps it */
         static const int s[] = { 1, 0 };
         static const int16_t h[] = { -1 };
         rival_card("", 2, 3, 7, s, h);
-        CHECK(seen_count == 2 && seen[0] == 7 && seen[1] == 0);
-        CHECK_EQ_INT(opponent_out, 0);
+        CHECK(seen_count == 2 && seen[0] == 7 && seen[1] == 111);
+        CHECK_EQ_INT(opponent_out, 11);
         CHECK_EQ_INT(player_car, 3);
     }
     {   /* a single race with an edition that lists an added car: Next from the Diablo (7) to it, Done there: the rival stays the Diablo (a single race's 0..8) */
@@ -784,11 +784,12 @@ static void test_the_rival_round_leaves_out_a_warrior_it_cannot_keep(void)
     rival_card("", 1, 3, 0, prev_done, done);   /* and Previous from car 0 is the RX-7, not the Warrior */
     CHECK(seen_count == 2 && seen[0] == 0 && seen[1] == 7);
     CHECK_EQ_INT(opponent_out, 7);
-    rival_card("", 2, 3, 7, next_done, done);   /* a single race never holds the Warrior: the switch On does not change it */
+    rival_card("", 2, 3, 7, next_done, done);   /* a single race, the switch Off: no Warrior either */
+    CHECK(seen_count == 2 && seen[1] == 0);
     warrior_on = 1;
-    CHECK(seen_count == 2 && seen[1] == 0);
-    rival_card("", 2, 3, 7, next_done, done);
-    CHECK(seen_count == 2 && seen[1] == 0);
+    rival_card("", 2, 3, 7, next_done, done);   /* the switch On: a single race holds the Warrior as a head to head does */
+    CHECK(seen_count == 2 && seen[1] == 111);
+    CHECK_EQ_INT(opponent_out, 11);
     rival_card("", 1, 3, 7, next_done, done);   /* the switch On, a head to head: the Warrior is in the round and is kept */
     CHECK(seen_count == 2 && seen[1] == 111);
     CHECK_EQ_INT(opponent_out, 11);

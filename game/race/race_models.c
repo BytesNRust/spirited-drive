@@ -8,6 +8,7 @@ enum {
     OTHER_SET = 100,            /* 004fb787 set: the other humans' and opponents' set */
     POLICE_MODEL = 400,
     POLICE_SLOT = 2,
+    WARRIOR = 11,               /* the port's Warrior-as-a-rival extra */
     CAR_8 = 8,                  /* the car whose opponents are 004c5628's */
     TRAFFIC_MODELS = 12,        /* race_random() * 12 >> 16 */
     TYPE_3_SLOTS = 8,
@@ -51,7 +52,7 @@ static void single_race(RaceState *race, int32_t set, int32_t other)
             set_model(race, i, CAR_8_OPPONENTS[i] + set);
         return;
     }
-    if (other_car > 7) return;
+    if (other_car > 7 && other_car != WARRIOR) return;   /* port: the Warrior the menus offer as a single race's rival */
     if (race->humans > 1) {
         if (pick < 0) return;  /* port guard */
         for (int32_t i = race->humans; i < race->racers; i++) set_model(race, i, pick + set);
