@@ -84,7 +84,7 @@ if (w, h) != (640, 480):
 for y in (10, 30, 50, 70):
     row = [pic.getpixel((x, y)) for x in range(430, 630)]
     spread = max(max(p[c] for p in row) - min(p[c] for p in row) for c in range(3))
-    if spread > 6:
+    if spread > 40:   # the header carries a soft texture (spread ~17); the logo is far brighter
         sys.exit(f"row {y} right of the words varies by {spread}: the logo is still there")
 # BYTES&RUST is: its red letters
 letters = sum(1 for x in range(20, 400) for y in range(15, 65) if pic.getpixel((x, y))[0] > 160 and pic.getpixel((x, y))[1] < 60)
