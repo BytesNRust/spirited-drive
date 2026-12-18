@@ -37,7 +37,7 @@ static int drawn_in_row(const QuadTarget *t, int y)
 
 /* A front tyre pair's two newest marks, running away from the camera at `depth`:
  * the pixels of both strokes across the row half way along them. */
-static int stroke_pixels(int scale, int32_t depth)
+static int stroke_pixels(int scale, int32_t depth, int runs[4])
 {
     static View view;
     static SkidMarks marks;
@@ -63,17 +63,32 @@ static int stroke_pixels(int scale, int32_t depth)
     skid_draw(&v, &ring, &marks, NEWEST, 0, 0, 0, NULL, NULL);
     const int32_t y = (marks.marks[NEWEST][SCREEN_WORDS + 1] + marks.marks[NEWEST - 1][SCREEN_WORDS + 1]) / 2;
     if (y < 0 || y >= BASE_H * scale) return -1;
+    int n = 0, x = 0;
+    memset(runs, 0, 4 * sizeof *runs);
+    while (x < BASE_W * scale && n < 2) {
+        if (target.pixels[y * target.pitch + x] == 0) { x++; continue; }
+        runs[2 * n] = x;
+        while (x < BASE_W * scale && target.pixels[y * target.pitch + x] != 0) x++;
+        runs[2 * n + 1] = x - 1;   /* the last pixel drawn */
+        n++;
+    }
     return drawn_in_row(&target, y);
 }
 
-static void check_strokes(const char *what, int32_t depth)
+/* a stroke's width, the owner's 10 % off: trimmed from the OUTER edge, so the inner edge (the one toward the car) stays where it was */
+static int trimmed(int w) { return w - (w + 5) / 10; }
+
+/* `w1`: the stroke's width at scale 1 before the trim (the exe's, capped and floored); `inner` the inner edges (the left stroke's last pixel, the right's first)
+ * the untrimmed strokes had at each scale, 1 to MOST_SCALE */
+static void check_strokes(const char *what, int32_t depth, int w1, const int inner[MOST_SCALE][2])
 {
-    const int one = stroke_pixels(1, depth);
-    check(one > 0, what, 1, one, 1);
-    for (int scale = 2; scale <= MOST_SCALE; scale++) {
-        /* each of the two strokes covers its width and one: the rasterizer takes both edges */
-        const int got = stroke_pixels(scale, depth), want = (one - 2) * scale + 2;
+    for (int scale = 1; scale <= MOST_SCALE; scale++) {
+        int r[4];
+        const int got = stroke_pixels(scale, depth, r), want = 2 * (trimmed(w1 * scale) + 1);   /* each stroke covers its width and one: the rasterizer takes both edges */
         check(got == want, what, scale, got, want);
+        /* the inner edges stay (half a pixel of the trim of an odd width is lost in the whole pixels) */
+        check(r[1] >= inner[scale - 1][0] - 1 && r[1] <= inner[scale - 1][0], "left stroke's inner edge", scale, r[1], inner[scale - 1][0]);
+        check(r[2] >= inner[scale - 1][1] && r[2] <= inner[scale - 1][1] + 1, "right stroke's inner edge", scale, r[2], inner[scale - 1][1]);
     }
 }
 
@@ -127,9 +142,12 @@ static void check_offsets(void)
 int main(void)
 {
     check_offsets();
-    check_strokes("skid stroke", 1000);
-    check_strokes("skid stroke at the widest", 400);
-    check_strokes("skid stroke at one pixel", 12000);
+    static const int normal[MOST_SCALE][2] = { { 146, 173 }, { 293, 347 }, { 439, 520 } };
+    static const int widest[MOST_SCALE][2] = { { 149, 170 }, { 299, 341 }, { 448, 511 } };
+    static const int thin[MOST_SCALE][2] = { { 142, 177 }, { 285, 355 }, { 427, 532 } };
+    check_strokes("skid stroke", 1000, 9, normal);
+    check_strokes("skid stroke at the widest", 400, 15, widest);
+    check_strokes("skid stroke at one pixel", 12000, 1, thin);
     check_puffs("smoke puff", puff_smoke, 0x20000, 2 * SHAPE_SIDE);
     check_puffs("dirt puff", puff_dirt, 0x8000, SHAPE_SIDE / 2);
     check_puffs("dirt puff at the most", puff_dirt, 0x40000, SHAPE_SIDE);
