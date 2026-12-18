@@ -15,6 +15,7 @@ const float DESIGN_W = 960.0f, DESIGN_H = 640.0f;
 const float PANEL_X = 236.0f;    // where the pages' panel starts
 float menu_factor(void);   /* the menu's width, as a share of its design: 1, down to 0.8 in a window narrower than the design (640x480) */
 const float MENU_END = 232.0f;   // where the text menu and its gap end (manager_ui.cpp)
+const float HEADER_Y = 90.0f;   // the header band's height (manager_ui.cpp's HEADER_H)
 const float PAGE_Y = 168.0f;     // where the pages start under the header: the menu's top, which does not shrink with the window
 const float TEXT_PT = 18.0f;     // the body face's lines on Play and Setup, the size of the approved mock-up's
 
@@ -27,7 +28,7 @@ struct Page {
     float dpi;       // the display's scale: the header and the menu keep it, the pages' places below them shrink with `s`
     float right;     // where the pages' panel ends, in design points: it keeps its margin from the window's right edge
     float x(float design) const { return left + (design - PANEL_X) * s; }
-    float y(float design) const { return at.y + PAGE_Y * dpi + (design - PAGE_Y) * s; }   // PAGE_Y stays where the menu starts
+    float y(float design) const { return at.y + HEADER_Y * (dpi - s) + design * s; }   // the content starts at the menu's top, PAGE_Y design points down: under the header, whose band keeps the display's scale
     float from_right(float design) const { return at.x + size.x - (DESIGN_W - design) * s; }
     float from_bottom(float design) const { return at.y + size.y - (DESIGN_H - design) * s; }
 };

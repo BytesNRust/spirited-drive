@@ -35,6 +35,16 @@ const ImU32 BAR = IM_COL32(0xF8, 0xC8, 0x00, 255), ON_BAR = IM_COL32(0x50, 0, 0,
 const ImU32 LINE = IM_COL32(0x70, 0x30, 0x28, 255);
 const float PLAY_HEADING = 64.0f, MENU_PT = 27.0f;   // every page's title is the same size
 
+// the title keeps its size relative to the page: it shrinks with the window as the pages' own text does
+static float title_scale(float scale)
+{
+    const ImVec2 size = ImGui::GetMainViewport()->WorkSize;
+    return SDL_min(scale, SDL_min(size.x / DESIGN_W, size.y / DESIGN_H));
+}
+
+// where the menu (and the pages' content) starts: under the header, the gap to it shrinks with the window as the title does
+static float content_top(float scale) { return HEADER_H * scale + (MENU_Y - HEADER_H) * title_scale(scale); }
+
 // the pages the menu has: Editions and Mods stay hidden until they ship, the Catalogue until it is published
 bool page_shown(int page)
 {
@@ -56,7 +66,7 @@ bool menu_row(const char *label, const char *name, const char *probe, int row, b
     const float size = MENU_PT * scale;
     char shown[48];
     upper(shown, sizeof shown, label);
-    const ImVec2 at(ImGui::GetMainViewport()->WorkPos.x, ImGui::GetMainViewport()->WorkPos.y + (MENU_Y + MENU_STEP * row) * scale);
+    const ImVec2 at(ImGui::GetMainViewport()->WorkPos.x, ImGui::GetMainViewport()->WorkPos.y + content_top(scale) + MENU_STEP * row * scale);
     // the row's shade stays MENU_IN inside the menu's box; ImGui draws it half the items' spacing wider on each side
     const float reach = SDL_floorf(ImGui::GetStyle().ItemSpacing.x * 0.5f);
     ImGui::SetCursorScreenPos(ImVec2(at.x + MENU_IN * scale + reach, at.y));
@@ -98,13 +108,6 @@ void text_menu(Manager *m, float scale)
         if (menu_row(label, name, PROBES[i], row++, m->page == i, locked, scale)) m->page = static_cast<ManagerPage>(i);
     }
     if (menu_row("Exit", "###Exit", "page_exit", row, false, false, scale)) m->quit_asked = 1;
-}
-
-// the title keeps its size relative to the page: it shrinks with the window as the pages' own text does
-static float title_scale(float scale)
-{
-    const ImVec2 size = ImGui::GetMainViewport()->WorkSize;
-    return SDL_min(scale, SDL_min(size.x / DESIGN_W, size.y / DESIGN_H));
 }
 
 // the page's name, big, under the header: cream with a black shadow, as the original installer's
@@ -448,7 +451,7 @@ void manager_ui_frame(Manager *m)
     if (m->background != nullptr) draw_art(m->background, view->WorkPos, view->WorkSize, scale);
     // the menu sits on a shade of its own, the page on a shaded panel at its right
     const ImVec2 at = view->WorkPos;
-    ImGui::GetWindowDrawList()->AddRectFilled(ImVec2(at.x, at.y + MENU_Y * scale - gap * 0.5f),
+    ImGui::GetWindowDrawList()->AddRectFilled(ImVec2(at.x, at.y + content_top(scale) - gap * 0.5f),
                                               ImVec2(at.x + MENU_W * menu_factor() * scale, m->page == PAGE_PLAY && m->setup.installed ? manager_footer_top() : at.y + view->WorkSize.y - gap), IM_COL32(0x18, 0, 0, 165));
     pages_by_pad(m);
     page_title(m, scale);
