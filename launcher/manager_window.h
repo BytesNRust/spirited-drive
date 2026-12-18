@@ -40,6 +40,8 @@ SDL_Texture *manager_window_rgb(const uint8_t *rgb, int w, int h);
 /* the art behind every page, header band included (launcher/art/background.png), or NULL */
 SDL_Texture *manager_window_background(void);
 /* lays out and draws one frame (not shown yet: a picture is read between this and present) */
+/* a page, assistant step or progress change cuts to black and fades back in (~220 ms); off in scripted runs, whose frames must not depend on time */
+void manager_window_fade(int on);
 void manager_window_frame(Manager *m);
 void manager_window_present(void);
 SDL_Renderer *manager_window_renderer(void);

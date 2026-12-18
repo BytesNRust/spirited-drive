@@ -688,6 +688,7 @@ int main(int argc, char **argv)
     }
     for (int i = 0; i < o.click_count; i++)
         if (strncmp(o.clicks[i], "pad:", 4) == 0 && !manager_window_pad_plug()) fprintf(stderr, "Spirited Drive Manager: no virtual pad: %s\n", SDL_GetError());
+    manager_window_fade(!scripted || getenv("TNFS_MANAGER_FADE") != NULL);   /* scripted runs do not fade, but for the test that asks */
     int status = 0, click = 0, phase = 0, quiet = 0, listed = 0;   /* the Editions page's list the Play bar has */
     float x = 0, y = 0;
     for (int frame = 0; manager_window_events(&m); frame++) {
