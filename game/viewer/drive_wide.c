@@ -792,8 +792,8 @@ void drive_wide_compose(const RaceState *race, const uint8_t *frame)
     w.lights = !w.police && hud_start_lights_drawn(&drive_hud.hud, race->tick);
     /* 004f9b3c: off, the 640's map box holds the dash, and for a moment the gear gate (0041f5bc's state not 0). The box
      * is a piece at its size and anchor with the map, or with the gate; with neither it is the continuous dash. */
-    w.map_on = drive_hud.keys.use_parts != 0;
-    w.box_on = dash_box_shown((DashBox)drive_hud.dash_box, drive_hud.keys.use_parts, drive_hud.gate_state, w.in_car);
+    w.map_on = drive_hud.map_shown != 0;
+    w.box_on = dash_box_shown((DashBox)drive_hud.dash_box, drive_hud.map_shown, drive_hud.gate_state, w.in_car);
     if (drive_wide_no_hud() && w.in_car) {   /* the dash stays (it is the car); its top band (the bar, the start lights) and its map go: the dash's own art where the map was */
         memcpy(empty, frame, sizeof empty);
         memset(empty, LAYER_KEY, (size_t)SCREEN_W * HUD_BAR_HEIGHT);
