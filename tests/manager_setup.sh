@@ -161,7 +161,7 @@ mkdir "$work/player/gamedata"
 run page_editions
 [ "$(last page)" = "Editions" ] || fail "Editions did not open: $(last page)"
 run
-[ "$(last page)" = "Play" ] || fail "an installed game did not open on Play: $(last page)"
+[ "$(last page)" = "Drive" ] || fail "an installed game did not open on Play: $(last page)"
 run page_setup
 [ "$(last page)" = "Setup" ] || fail "Setup is gone once installed: $(last page)"
 has "setup: 1=done 2=done 3=done 4=done"
@@ -194,7 +194,7 @@ mkdir "$work/player" "$work/given"
 stub nothing 0
 rm -f "$work/args"
 "$manager" --user "$work/player" --data "$work/given" --game "$game" --frames 3 --click play > "$work/out" 2>&1 || fail "the Manager did not run (--data)"
-[ "$(last page)" = "Play" ] || fail "--data opened on $(last page)"
+[ "$(last page)" = "Drive" ] || fail "--data opened on $(last page)"
 grep -q '^status: Installed|' "$work/out" || fail "the status block with --data: $(grep '^status' "$work/out" | tail -1)"
 "$manager" --user "$work/player" --data "$work/given" --game "$game" --frames 3 --click page_setup > "$work/out.given" 2>&1 || fail "the Manager did not run (--data, Setup)"
 grep -qxF "game data: $work/given (not copied by us)" "$work/out.given" || { cp "$work/out.given" "$work/out"; fail "the folder given with --data is not said to be the player's"; }

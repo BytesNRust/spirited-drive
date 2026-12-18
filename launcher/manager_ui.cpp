@@ -19,7 +19,7 @@
 
 namespace {
 
-const char *const NAMES[PAGE_COUNT] = { "Play", "Setup", "Editions", "Mods", "Catalogue" };
+const char *const NAMES[PAGE_COUNT] = { "Drive", "Setup", "Editions", "Mods", "Catalogue" };
 const char *const PROBES[PAGE_COUNT] = { "page_play", "page_setup", "page_editions", "page_installed", "page_catalogue" };
 
 // the art is 960 x 640 points: the window the program opens
@@ -442,7 +442,7 @@ void manager_ui_frame(Manager *m)
     // the menu sits on a shade of its own, the page on a shaded panel at its right
     const ImVec2 at = view->WorkPos;
     ImGui::GetWindowDrawList()->AddRectFilled(ImVec2(at.x, at.y + MENU_Y * scale - gap * 0.5f),
-                                              ImVec2(at.x + MENU_W * scale, at.y + view->WorkSize.y - gap), IM_COL32(0x18, 0, 0, 165));
+                                              ImVec2(at.x + MENU_W * scale, m->page == PAGE_PLAY && m->setup.installed ? manager_footer_top() : at.y + view->WorkSize.y - gap), IM_COL32(0x18, 0, 0, 165));
     pages_by_pad(m);
     page_title(m, scale);
     text_menu(m, scale);

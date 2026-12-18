@@ -21,7 +21,7 @@ printf 'mode=restomod\n' > "$work/player/manager.ini"   # these check Restomod's
 "$content" --data "$work" --user "$work/player" --game "$work/a game" --frames 3 \
     --click page_editions --click page_installed --click page_setup --click page_play > "$work/out" 2>&1 || fail "the Manager did not run"
 pages=$(sed -n 's/^page: //p' "$work/out" | tr '\n' ' ')
-[ "$pages" = "Play Editions Mods Setup Play " ] || fail "the pages were: $pages"
+[ "$pages" = "Drive Editions Mods Setup Drive " ] || fail "the pages were: $pages"
 has "player folder: $work/player"
 has "game: $work/a game"
 # the style follows the display's scale: 1 here (no display asks for more)
@@ -178,7 +178,7 @@ for page in page_editions page_installed page_catalogue; do
     if "$manager" --data "$work" --user "$work/player" --frames 3 --click "$page" > "$work/out" 2>&1; then fail "the shipped Manager has $page"; fi
     grep -q "no widget '$page'" "$work/out" || fail "the Manager failed for another reason ($page)"
 done
-for round in "r1 Play Setup Play Setup " "l1 Play Setup Play Setup "; do
+for round in "r1 Drive Setup Drive Setup " "l1 Drive Setup Drive Setup "; do
     button=${round%% *}
     "$manager" --data "$work" --user "$work/player" --frames 3 --click "pad:$button" --click "pad:$button" --click "pad:$button" > "$work/out" 2>&1 || fail "the Manager did not run"
     pages=$(sed -n 's/^page: //p' "$work/out" | tr '\n' ' ')
