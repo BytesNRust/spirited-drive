@@ -120,10 +120,9 @@ void cd_row(Manager *m, const Page &p)
     const float top = ROW_TOP[0];
     put(p, p.x(TEXT_X), p.y(top), "CD", LABEL_PT, CREAM);
     // the copy of the CD sits in the player data: its size is in that row's one total
-    says_path(p, top + 30, "Installed: ", m->data.folder[SETUP_FOLDER_DATA], m->data_given ? "  (not ours)" : "");
-    // every row has OPEN and CHANGE on its title line, the one that does not apply shaded: a new CD is a new first start
+    says_path(p, top + 30, "", m->data.folder[SETUP_FOLDER_DATA], "");
+    // OPEN on the title line; no CHANGE here: the CD copy never moves on its own (a new CD is a new first start)
     if (word(p, "setup_open_data", "OPEN", end_of(p) - BUTTON_GAP, top, m->data.folder[SETUP_FOLDER_DATA][0] != '\0')) m->folder_wanted = SETUP_FOLDER_DATA + 1;
-    word(p, "setup_change_data", "CHANGE", end_of(p), top, false);
 }
 
 // the data folder's drive, asked once: not for each frame

@@ -66,8 +66,8 @@ has "window size: 640x480"
 "$content" --data "$work" --user "$work/player" --frames 3 --click size:1400x300 > "$work/out" 2>&1 || fail "the Manager did not resize"
 has "window size: 1400x480"
 
-# Setup: every row has OPEN and CHANGE; the one that does not apply is there, shaded, and does nothing when clicked
-"$content" --data "$work" --user "$work/player" --game "$work/a game" --frames 3 --click page_setup --click setup_open_data --click setup_change_data --click setup_open_game --click setup_choose_game --click setup_open_user --click setup_change_user > "$work/out" 2>&1 || fail "a row of Setup lacks its OPEN or its CHANGE"
+# Setup: OPEN on every row, CHANGE on the player data and the game (a shaded one does nothing when clicked); the CD row has no CHANGE
+"$content" --data "$work" --user "$work/player" --game "$work/a game" --frames 3 --click page_setup --click setup_open_data --click setup_open_game --click setup_choose_game --click setup_open_user --click setup_change_user > "$work/out" 2>&1 || fail "a row of Setup lacks its OPEN or its CHANGE"
 ! grep -q '^choose:' "$work/out" || fail "a shaded button did something: $(grep '^choose:' "$work/out")"
 
 # Play: the profile and its explanation side by side, also at the smallest window (640x480); there the header drops the logo that would not fit beside BYTES&RUST
