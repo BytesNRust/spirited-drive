@@ -189,7 +189,7 @@ void assistant(Manager *m, const Page &p)
         put(p, p.x(TEXT_X), p.y(top), "1. YOUR CD", LABEL_PT, CREAM);
         says(p, TEXT_X, top + 40, "Your original CD, as a folder or an .iso. We copy it; the disc is not changed.", CREAM, TEXT_PT, says_width(p) + 100);
         if (chosen) says_path(p, top + 90, "Chosen: ", m->cd_source, "", YELLOW);
-        if (word(p, "setup_choose", "CHOOSE...", end_of(p), top + 90, m->installing == 0)) ImGui::OpenPopup("cd_kind");
+        if (word(p, "setup_choose", "CHANGE", end_of(p), top + 90, m->installing == 0)) ImGui::OpenPopup("cd_kind");
         cd_kinds(m, p);
         assistant_why(m, p, top + 130);
         if (m->copy.state == SETUP_COPY_REFUSED && m->copy.snap.state == CD_INSTALL_UNEXPECTED && data_can_use_anyway(&m->copy.snap.check))
@@ -216,7 +216,7 @@ void program_row(Manager *m, const Page &p)
     SDL_PathInfo info;
     if (m->game[0] != '\0' && SDL_GetPathInfo(m->game, &info) && info.type == SDL_PATHTYPE_FILE) says_path(p, top + 32, "Found: ", m->game, "");
     else says(p, TEXT_X, top + 32, manager_game_state(m), YELLOW, TEXT_PT, says_width(p));
-    if (word(p, "setup_choose_game", "CHOOSE...", end_of(p), top + 16, m->running == 0)) m->game_asked = 1;
+    if (word(p, "setup_choose_game", "CHANGE", end_of(p), top + 16, m->running == 0)) m->game_asked = 1;
     const char *const entries = manager_menu_state(m);
     if (entries == nullptr) return;
     char line[64];

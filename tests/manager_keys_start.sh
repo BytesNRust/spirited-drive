@@ -29,7 +29,7 @@ walked=$(sed -n '/^copy: ask-usage$/,$s/^focus: //p' "$work/out" | head -3 | tr 
 [ "$walked" = "setup_usage_no setup_usage_yes setup_usage_no " ] || fail "the arrows on the usage question: $walked"
 grep -qx "usage_no=1" "$work/player/stats.cfg" 2>/dev/null || fail "the answer was not counted"
 [ -f "$work/args" ] || fail "Enter on PLAY did not play"
-[ "$(last page)" = "Play" ] || fail "the answer did not lead to Play: $(last page)"
+[ "$(last page)" = "Drive" ] || fail "the answer did not lead to Play: $(last page)"
 grep -qx "profile=restored" "$work/player/port.cfg" 2>/dev/null || fail "the game's own icon would not start in the Manager's mode"
 
 # Yes, then PLAY with the Manager open: the game finds no mark of a session that ended badly

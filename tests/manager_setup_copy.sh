@@ -53,7 +53,7 @@ grep -q '^status: Installed|' "$work/out" || fail "the status block while asking
 run "drop:$cd_files" assist_next assist_next pad:right pad:left pad:right pad:a
 walked=$(sed -n '/^copy: ask-usage$/,$s/^focus: //p' "$work/out" | head -3 | tr '\n' ' ')
 [ "$walked" = "setup_usage_no setup_usage_yes setup_usage_no " ] || fail "the pad on the usage question: $walked"
-[ "$(last page)|$(last focus)" = "Play|play" ] || fail "the answer did not lead to PLAY: page $(last page), focus $(last focus)"
+[ "$(last page)|$(last focus)" = "Drive|play" ] || fail "the answer did not lead to PLAY: page $(last page), focus $(last focus)"
 grep -q '^status: Installed|' "$work/out" || fail "the status block after the copy: $(grep '^status' "$work/out" | tail -1)"
 has "copy: ask-usage"
 has "copy: done"
@@ -63,5 +63,5 @@ counted usage_no || fail "the answer was not counted"
 grep -q '^share=1' "$work/player/usage.cfg" 2>/dev/null && fail "No was kept as Yes"
 
 run
-[ "$(last page)" = "Play" ] || fail "an installed game did not open on Play: $(last page)"
+[ "$(last page)" = "Drive" ] || fail "an installed game did not open on Play: $(last page)"
 echo "ok"

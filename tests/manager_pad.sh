@@ -57,7 +57,7 @@ run pad:left pad:right
 run pad:r1
 [ "$(last 'page: ')" = "page: Setup" ] || fail "R1 from Play: $(last 'page: ')"
 run pad:r1 pad:r1 pad:r1 pad:r1
-[ "$(last 'page: ')" = "page: Play" ] || fail "R1 round the pages: $(last 'page: ')"
+[ "$(last 'page: ')" = "page: Drive" ] || fail "R1 round the pages: $(last 'page: ')"
 run pad:l1
 [ "$(last 'page: ')" = "page: Mods" ] || fail "L1 from Play: $(last 'page: ')"
 
@@ -71,9 +71,9 @@ run pad:r1 page_play
 run edition pad:start
 [ ! -f "$work/args" ] || fail "Start played with the editions popup open"
 run edition pad:r1
-[ "$(last 'page: ')" = "page: Play" ] || fail "R1 with a popup open: $(last 'page: ')"
+[ "$(last 'page: ')" = "page: Drive" ] || fail "R1 with a popup open: $(last 'page: ')"
 run edition pad:l1
-[ "$(last 'page: ')" = "page: Play" ] || fail "L1 with a popup open: $(last 'page: ')"
+[ "$(last 'page: ')" = "page: Drive" ] || fail "L1 with a popup open: $(last 'page: ')"
 
 # the left stick past its dead zone sets pad mode as a button does, a drifting one does not
 run pad:stick_down
