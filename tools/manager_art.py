@@ -307,6 +307,14 @@ def red_relief(height, seed):
     return out.crop((m, m, out.width - m, out.height - m)).resize(out.size, Image.LANCZOS)
 
 
+def photo_dashboard(path, style):
+    """The progress screen's art: the same picture, darker, with the rev counter's relief lit over it (the lighter of the two,
+    so the dials read and the picture stays behind them)."""
+    base = photo_relief(path, style).point(lambda v: int(v * 0.5))
+    dial = red_relief(dashboard(), 11)
+    return ImageChops.lighter(base, dial.point(lambda v: int(v * 0.85)))
+
+
 def photo_relief(path, style):
     """The owner's own red embossed picture, cover-scaled to the art (3:2, centred), softened (blur) or made coarse (pixel: low
     resolution scaled up), and veiled from the header down to the bottom so the lists and buttons on it keep their contrast."""
@@ -317,7 +325,7 @@ def photo_relief(path, style):
     left, top = (scaled.width - size[0]) // 2, (scaled.height - size[1]) // 2
     img = scaled.crop((left, top, left + size[0], top + size[1]))
     if style == "blur":
-        img = img.filter(ImageFilter.GaussianBlur(2.2 * K))
+        img = img.filter(ImageFilter.GaussianBlur(1.4 * K))
     else:  # blocks of 4 points
         img = img.resize((size[0] // (4 * K), size[1] // (4 * K)), Image.BOX).resize(size, Image.NEAREST)
     veil = Image.new("L", (1, size[1]))
@@ -341,7 +349,7 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--slab", required=True, help="Arvo-Bold.ttf")
     ap.add_argument("--out", type=Path, default=ROOT / "launcher/art", help="the folder the PNGs go to")
-    ap.add_argument("--photo", type=Path, help="the owner's picture: makes background.png from it (not the dashboard)")
+    ap.add_argument("--photo", type=Path, help="the owner's picture: makes background.png and dashboard.png from it")
     ap.add_argument("--style", choices=("blur", "pixel"), default="blur", help="with --photo: slightly blurred, or low resolution scaled up")
     a = ap.parse_args()
     SLAB = a.slab
@@ -349,6 +357,7 @@ def main():
         global BAND_ALPHA
         BAND_ALPHA = 215
         save(photo_relief(a.photo, a.style), a.out / "background.png")
+        save(photo_dashboard(a.photo, a.style), a.out / "dashboard.png")
         return
     img = red_relief(collage(), 7)
     pale_amp(img)
