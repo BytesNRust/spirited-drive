@@ -13,6 +13,8 @@ int manager_start_normal(int argc, char *const *argv)
     return 1;
 }
 
+int big_picture_requested(const char *mode) { return mode != NULL && strcmp(mode, "bigpicture") == 0; }
+
 int manager_start_find(const char *base, int (*is_file)(const char *path, void *ctx), void *ctx, char *out, size_t cap)
 {
     if (base == NULL) return 0;

@@ -14,4 +14,8 @@ int manager_start_normal(int argc, char *const *argv);
  * its end). 1 found, in `out`. */
 int manager_start_find(const char *base, int (*is_file)(const char *path, void *ctx), void *ctx, char *out, size_t cap);
 
+/* 1: `mode` (the environment's RECOMPLAUNCHER_MODE, a launcher's way to say how it runs the program) is "bigpicture": a TV or a Deck, so the game and the Manager
+ * start full screen. Any other text or none decides nothing. */
+int big_picture_requested(const char *mode);
+
 #endif

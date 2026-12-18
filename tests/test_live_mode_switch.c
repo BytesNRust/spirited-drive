@@ -155,6 +155,24 @@ static void test_spray_v4_follows_a_row(void)
     CHECK_EQ_INT(spray_v4_switch_on(), 1);
 }
 
+/* a launcher's big picture mode (RECOMPLAUNCHER_MODE=bigpicture, a Deck or a TV): the window starts full screen though the player's setting is windowed, and the setting stays */
+static void test_big_picture_starts_full_screen(void)
+{
+    port_profile_reset(PROFILE_RESTOMOD);
+    mode(PROFILE_RESTOMOD);
+    PortSettings s = port_settings_load();
+    s.fullscreen = 0;
+    CHECK(port_settings_save(&s));
+    unsetenv("RECOMPLAUNCHER_MODE");
+    CHECK_EQ_INT(port_platform_config("t").fullscreen, 0);
+    setenv("RECOMPLAUNCHER_MODE", "bigpicture", 1);
+    CHECK_EQ_INT(port_platform_config("t").fullscreen, 1);
+    CHECK_EQ_INT(port_settings_load().fullscreen, 0);   /* this run only */
+    setenv("RECOMPLAUNCHER_MODE", "windowed", 1);
+    CHECK_EQ_INT(port_platform_config("t").fullscreen, 0);
+    unsetenv("RECOMPLAUNCHER_MODE");
+}
+
 /* brake_over_gas (the pad's split pedals): kept by the pad's start, which runs once a game; followed, it is the mode's and the row's as they are now */
 static void test_brake_over_gas_follows(void)
 {
@@ -345,6 +363,7 @@ int main(void)
     test_follow_reads_after_a_change();
     test_spray_v4_follows_the_mode();
     test_spray_v4_follows_a_row();
+    test_big_picture_starts_full_screen();
     test_brake_over_gas_follows();
     test_switches_follow_the_mode();
     test_wiper_nose_follows_the_mode();

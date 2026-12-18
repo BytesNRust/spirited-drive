@@ -9,6 +9,7 @@ extern "C" {
 // What the program can read about the machine; a NULL text or a 0 size is "not known".
 typedef struct HandheldFacts {
     const char *forced;                 // TNFS_HANDHELD: "1" or "0" decides
+    const char *mode;                   // RECOMPLAUNCHER_MODE: "bigpicture" is a launcher on a TV or a Deck, which wants full screen
     const char *steam_deck;             // SteamDeck, set by Steam on a Deck
     const char *vendor, *product;       // the board, from the firmware (Linux DMI)
     const char *video_driver;           // SDL's

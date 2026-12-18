@@ -9,6 +9,7 @@ int handheld_screen(const HandheldFacts *f)
 {
     if (is(f->forced, "1")) return 1;
     if (is(f->forced, "0")) return 0;
+    if (is(f->mode, "bigpicture")) return 1;
     if (is(f->steam_deck, "1")) return 1;
     if (is(f->vendor, "Valve") && (is(f->product, "Jupiter") || is(f->product, "Galileo"))) return 1;   // the Deck's two boards
     if (is(f->video_driver, "kmsdrm")) return 1;   // no window system: the handheld firmwares

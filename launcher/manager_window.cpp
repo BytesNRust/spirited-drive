@@ -176,7 +176,7 @@ static bool on_handheld(void)
     first_line("/sys/class/dmi/id/product_name", product, sizeof product);
     SDL_Rect area = {};
     SDL_GetDisplayUsableBounds(SDL_GetPrimaryDisplay(), &area);
-    const HandheldFacts facts = { SDL_getenv("TNFS_HANDHELD"), SDL_getenv("SteamDeck"), vendor, product, SDL_GetCurrentVideoDriver(), area.w, area.h };
+    const HandheldFacts facts = { SDL_getenv("TNFS_HANDHELD"), SDL_getenv("RECOMPLAUNCHER_MODE"), SDL_getenv("SteamDeck"), vendor, product, SDL_GetCurrentVideoDriver(), area.w, area.h };
     return handheld_screen(&facts) != 0;
 }
 
