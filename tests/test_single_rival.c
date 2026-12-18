@@ -12,7 +12,8 @@ static void test_the_pick_is_kept_from_the_menus(void)
 {
     for (int pick = 0; pick <= 8; pick++) CHECK_EQ_INT(single_rival_car(1, pick), pick);
     CHECK_EQ_INT(single_rival_car(1, -1), SINGLE_RIVAL_FIELD);   /* nothing sensible: the field */
-    CHECK_EQ_INT(single_rival_car(1, 11), SINGLE_RIVAL_FIELD);
+    CHECK_EQ_INT(single_rival_car(1, 11), 11);   /* the Warrior: every computer car races it */
+    CHECK_EQ_INT(single_rival_car(1, 9), SINGLE_RIVAL_FIELD);
 }
 
 static void test_without_the_menus_it_is_the_whole_field(void)
@@ -43,6 +44,14 @@ static void test_a_picked_car_fills_the_grid(void)
     }
 }
 
+static void test_the_warrior_fills_the_grid(void)
+{
+    RaceState *race = grid(4, single_rival_car(1, 11));
+    CHECK_EQ_INT(race->models[0], 4 + HUMAN_SET);
+    for (int i = 1; i < RACERS; i++) CHECK_EQ_INT(race->models[i], 11 + HUMAN_SET);
+    free(race);
+}
+
 static void test_the_whole_field_is_the_mixed_pack(void)
 {
     RaceState *race = grid(4, single_rival_car(1, 8));
@@ -61,6 +70,7 @@ int main(void)
     test_the_pick_is_kept_from_the_menus();
     test_without_the_menus_it_is_the_whole_field();
     test_a_picked_car_fills_the_grid();
+    test_the_warrior_fills_the_grid();
     test_the_whole_field_is_the_mixed_pack();
     return TEST_REPORT();
 }

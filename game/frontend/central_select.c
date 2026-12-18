@@ -37,7 +37,7 @@ void central_opponent_up(CentralRun *r, int mouse)
         *st->net_player = *st->net_player + 1 < st->players ? (int16_t)(*st->net_player + 1) : 0;
     } else if (*st->race_type == 2 && st->lost == 0) {
         if (*st->opponent == 11) *st->opponent = 0;
-        else if (++*st->opponent > 8) *st->opponent = 0;
+        else if (++*st->opponent > 8) *st->opponent = warrior_rival(st) ? 11 : 0;   /* port: the extra, after the field */
     } else if (*st->race_type == 2) {
         if (*st->net_self == 0) return;
         st->was[WAS_OPPONENT] = CENTRAL_NO_ART;
@@ -61,7 +61,7 @@ void central_opponent_down(CentralRun *r, int mouse)
         *st->net_player = back ? (int16_t)(*st->net_player - 1) : (int16_t)(st->players - 1);
     } else if (*st->race_type == 2 && st->lost == 0) {
         *st->opponent = *st->opponent == 11 ? 8 : (int16_t)(*st->opponent - 1);
-        if (*st->opponent < 0) *st->opponent = 8;
+        if (*st->opponent < 0) *st->opponent = warrior_rival(st) ? 11 : 8;   /* port: the extra */
     } else if (*st->race_type == 2) {
         if (*st->net_self == 0) return;
         st->was[WAS_OPPONENT] = CENTRAL_NO_ART;
@@ -279,11 +279,11 @@ static int rival_shown(const ControlCentralState *st, const ControlCentralOps *o
     return (opponent >= 0 && opponent <= SHOWCASE_CARS) || (opponent == 11 && restomod(st) && o->added_gallery != NULL);
 }
 
-/* a car the opponent card may hold in this race type, as central_opponent_up steps it: a single race's 0..8, a head to head's edition list (or the
+/* a car the opponent card may hold in this race type, as central_opponent_up steps it: a single race's 0..8 (and the Warrior when it is on offer), a head to head's edition list (or the
  * eight, and the Warrior when it is on offer). The carousel can end on any car of the lineup: only one of these stays the rival */
 static int rival_allowed(const ControlCentralState *st, int16_t car)
 {
-    if (*st->race_type == 2) return car >= 0 && car <= 8;
+    if (*st->race_type == 2) return (car >= 0 && car <= 8) || (car == 11 && warrior_rival(st));
     if (*st->race_type == 1 && added_on(st)) {
         CarList l;
         car_list_build(&l, central_edition_of(st), 0);
