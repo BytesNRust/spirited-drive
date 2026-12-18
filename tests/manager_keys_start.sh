@@ -20,8 +20,8 @@ mkdir "$work/player"
 printf '#!/bin/sh\nprintf "%%s\\n" "$@" > "%s"\n[ ! -e "$2/running.cfg" ] || echo mark > "%s"\nexit 0\n' "$work/args" "$work/mark" > "$game"
 chmod +x "$game"
 
-# Right to NEXT, Enter, Enter on INSTALL; then Right to No, Left to Yes, Right to No again, Enter; then Enter on PLAY
-"$manager" --user "$work/player" --game "$game" --frames 3 --click "drop:$cd_files" --click key:Right --click key:Return --click key:Return --click key:Right --click key:Left --click key:Right --click key:Return --click key:Return > "$work/out" 2>&1 \
+# Right to INSTALL (--user named the folder: no data step), Enter; then Right to No, Left to Yes, Right to No again, Enter; then Enter on PLAY
+"$manager" --user "$work/player" --game "$game" --frames 3 --click "drop:$cd_files" --click key:Right --click key:Return --click key:Right --click key:Left --click key:Right --click key:Return --click key:Return > "$work/out" 2>&1 \
     || fail "the Manager did not run"
 has "copy: ask-usage"
 has "copy: done"
@@ -35,7 +35,7 @@ grep -qx "profile=restored" "$work/player/port.cfg" 2>/dev/null || fail "the gam
 # Yes, then PLAY with the Manager open: the game finds no mark of a session that ended badly
 rm -f "$work/args"
 mkdir "$work/yes"
-"$manager" --user "$work/yes" --game "$game" --frames 3 --click "drop:$cd_files" --click key:Right --click key:Return --click key:Return --click key:Right --click key:Left --click key:Return --click key:Return > "$work/out" 2>&1 \
+"$manager" --user "$work/yes" --game "$game" --frames 3 --click "drop:$cd_files" --click key:Right --click key:Return --click key:Right --click key:Left --click key:Return --click key:Return > "$work/out" 2>&1 \
     || fail "the Manager did not run (yes)"
 grep -q '^share=1' "$work/yes/usage.cfg" 2>/dev/null || fail "Yes was not kept"
 [ -f "$work/args" ] || fail "Enter on PLAY did not play (yes)"

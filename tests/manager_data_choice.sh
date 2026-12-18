@@ -41,6 +41,12 @@ mkdir -p "$base/mods/own" "$base/editions/mine" "$base/replays"
 # step 2 with the CD chosen
 step() { run "drop:$work/cd" assist_next "$@"; }
 
+# with no --user the data step is there: where the data goes, the free space, and BACK keeps the CD
+step
+grep -qE '^free space: [0-9]+(\.[0-9])? [GM]B free$' "$work/out" || fail "no free space: $(grep '^free' "$work/out")"
+step assist_back
+[ "$(last assistant)" = "1 cd=$work/cd button=CHANGE" ] || fail "BACK from step 2: $(last assistant)"
+
 step assist_change
 grep -qxF "choose: data folder" "$work/out" || fail "CHANGE asked for no folder"
 [ ! -e "$base/location.cfg" ] || fail "a pointer before a folder was chosen"
@@ -97,8 +103,8 @@ step assist_change "pickdir:$work/old"
 [ "$(cat "$base/location.cfg")" = "$work/old/" ] || fail "a folder with data: $(cat "$base/location.cfg" 2>/dev/null)"
 grep -q '^status: Installed|' "$work/out" || fail "the data found is not Installed: $(grep '^status' "$work/out" | tail -1)"
 
-# a folder named by --user is not the player's to move: step 2 shows it with the reason, CHANGE is there, shaded, and does nothing
-"$manager" --user "$work/given" --game "$work/no-game" --frames 3 --click "drop:$work/cd" --click assist_next --click assist_change > "$work/out" 2>&1 || fail "the Manager did not run (--user)"
-grep -qxF "assistant: 2 data=$work/given" "$work/out" || fail "step 2 with --user: $(grep '^assistant' "$work/out" | tail -1)"
-! grep -q '^choose: data' "$work/out" || fail "CHANGE with --user"
+# a folder named by --user is not the player's to move: the assistant has no data step, the CD's NEXT (INSTALL) goes to the copy
+"$manager" --user "$work/given" --game "$work/no-game" --frames 3 --click "drop:$work/cd" --click assist_next > "$work/out" 2>&1 || fail "the Manager did not run (--user)"
+! grep -q '^assistant: 2' "$work/out" || fail "a data step with --user: $(grep '^assistant' "$work/out" | tail -1)"
+grep -q '^copy: ' "$work/out" || fail "INSTALL with --user did not go to the copy: $(grep '^assistant' "$work/out" | tail -1)"
 echo ok
