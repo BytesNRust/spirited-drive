@@ -24,6 +24,7 @@ BLACK = (0, 0, 0)
 INK, LIT = (0xBC, 0x1E, 0x10), (0xE4, 0x68, 0x52)  # the background's red, a step darker, and its light edge
 BAND = (0x48, 0x00, 0x00)  # behind the header's words and logo
 SLAB = ""  # the slab serif's file, set by main()
+BAND_ALPHA = 255  # how much of BAND covers what is behind the header's words (255: flat; less when a picture shows through)
 
 # the "&" of our tile, in its cells
 AMP = (
@@ -88,7 +89,15 @@ def header(img):
     """BYTES, the pixel & and RUST in red, raised (lit edge above, black shadow below), and the game's logo."""
     big = slab(52)
     # one flat colour: a window wider than the art repeats a slice of the band, and any relief in it would show
-    ImageDraw.Draw(img).rectangle([0, 0, W * K, 84 * K], fill=BAND)
+    if BAND_ALPHA >= 255:
+        ImageDraw.Draw(img).rectangle([0, 0, W * K, 84 * K], fill=BAND)
+    else:  # a picture behind: veiled by the band's red, still seen
+        # the middle slice a wider window repeats stays flat (the Manager checks it is plain); the picture shows at the words and the logo
+        alpha = Image.new("L", (W * K, 1))
+        for x in range(W * K):
+            near = min(abs(x / (W * K) - 0.5), 0.5) - 0.0625  # < 0 inside the repeated slice
+            alpha.putpixel((x, 0), 255 if near <= 0 else int(255 - (255 - BAND_ALPHA) * min(1.0, near / 0.05)))
+        img.paste(Image.new("RGB", (W * K, 84 * K + 1), BAND), (0, 0), alpha.resize((W * K, 84 * K + 1)))
 
     def raised(art, x):
         y = MID * K - art.height // 2
@@ -298,6 +307,27 @@ def red_relief(height, seed):
     return out.crop((m, m, out.width - m, out.height - m)).resize(out.size, Image.LANCZOS)
 
 
+def photo_relief(path, style):
+    """The owner's own red embossed picture, cover-scaled to the art (3:2, centred), softened (blur) or made coarse (pixel: low
+    resolution scaled up), and veiled from the header down to the bottom so the lists and buttons on it keep their contrast."""
+    src = Image.open(path).convert("RGB")
+    size = (W * K, H * K)
+    cover = max(size[0] / src.width, size[1] / src.height)
+    scaled = src.resize((round(src.width * cover), round(src.height * cover)), Image.LANCZOS)
+    left, top = (scaled.width - size[0]) // 2, (scaled.height - size[1]) // 2
+    img = scaled.crop((left, top, left + size[0], top + size[1]))
+    if style == "blur":
+        img = img.filter(ImageFilter.GaussianBlur(2.2 * K))
+    else:  # blocks of 4 points
+        img = img.resize((size[0] // (4 * K), size[1] // (4 * K)), Image.BOX).resize(size, Image.NEAREST)
+    veil = Image.new("L", (1, size[1]))
+    for y in range(size[1]):
+        t = min(1.0, max(0.0, (y / K - HEADER) / (H - HEADER)))
+        veil.putpixel((0, y), int(255 * (0.15 + 0.35 * t)))  # 15 % under the header, 50 % at the bottom
+    img.paste(Image.new("RGB", size, (0x14, 0, 0)), (0, 0), veil.resize(size))
+    return img
+
+
 def save(img, out):
     header(img)
     out.parent.mkdir(parents=True, exist_ok=True)
@@ -311,8 +341,15 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--slab", required=True, help="Arvo-Bold.ttf")
     ap.add_argument("--out", type=Path, default=ROOT / "launcher/art", help="the folder the PNGs go to")
+    ap.add_argument("--photo", type=Path, help="the owner's picture: makes background.png from it (not the dashboard)")
+    ap.add_argument("--style", choices=("blur", "pixel"), default="blur", help="with --photo: slightly blurred, or low resolution scaled up")
     a = ap.parse_args()
     SLAB = a.slab
+    if a.photo is not None:
+        global BAND_ALPHA
+        BAND_ALPHA = 215
+        save(photo_relief(a.photo, a.style), a.out / "background.png")
+        return
     img = red_relief(collage(), 7)
     pale_amp(img)
     save(img, a.out / "background.png")
