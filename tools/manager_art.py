@@ -78,10 +78,10 @@ def collage():
     return img
 
 
-def pale_amp(img, x=772, y=108):
+def pale_amp(img, x=772, y=108, alpha=70):
     """The big pale & behind the pages."""
     mask = Image.new("L", img.size, 0)
-    mask.paste(amp_shape(11).point(lambda v: 70 if v else 0), (x * K, y * K))
+    mask.paste(amp_shape(11).point(lambda v: alpha if v else 0), (x * K, y * K))
     img.paste(Image.new("RGB", img.size, (0xFF, 0xF0, 0xE4)), (0, 0), mask)
 
 
@@ -333,6 +333,7 @@ def photo_relief(path, style):
         t = min(1.0, max(0.0, (y / K - HEADER) / (H - HEADER)))
         veil.putpixel((0, y), int(255 * (0.15 + 0.35 * t)))  # 15 % under the header, 50 % at the bottom
     img.paste(Image.new("RGB", size, (0x14, 0, 0)), (0, 0), veil.resize(size))
+    pale_amp(img, alpha=50)  # the logo's pale pixel &, where the pages' own art had it, fainter so it never fights a row or a button
     return img
 
 
