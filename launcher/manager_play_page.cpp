@@ -18,7 +18,7 @@ extern "C" {   // game header: C
 namespace {
 
 // two columns, the profiles and what the one chosen is (with the editions under it): the panel ends above the big PLAY
-const float PANEL_Y = 168.0f, PANEL_W = 240.0f, ABOUT_X = 498.0f, EDITION_Y = 338.0f, ABOUT_MIN = 330.0f;   // the explanation's column needs ABOUT_MIN: narrower, it goes under the profile
+const float PANEL_Y = 168.0f, PANEL_W = 240.0f, ABOUT_X = 498.0f, EDITION_Y = 338.0f, ABOUT_MIN = 200.0f;   // the explanation's column needs ABOUT_MIN: narrower, it goes under the profile
 const float PLAY_MARGIN = 22.0f;   // from the status block's rule to DRIVE's baseline
 const float RULE_Y = 472.0f;
 const float DRIVE_PT_NARROW = 56.0f;   // the big word's size when the window is narrow (running: 40)
@@ -53,7 +53,8 @@ Layout layout_of(const Manager *m, const Page &p)
     l.columns = wide >= ABOUT_MIN ? 2 : 1;
     if (l.columns == 2) {
         l.about_x = ABOUT_X, l.about_y = 182.0f, l.about_width = wide;
-        l.bottom = l.left_bottom = SDL_max(346.0f, edition_bottom + 16.0f);
+        l.left_bottom = SDL_max(346.0f, edition_bottom + 16.0f);
+        l.bottom = SDL_max(l.left_bottom, l.about_y + about_height(m, p, wide) + 16.0f);
         l.box_x = PANEL_X + PANEL_W + 8.0f, l.box_y = PANEL_Y, l.box_right = p.right;
     } else {
         l.left_bottom = SDL_max(346.0f, edition_bottom + 16.0f);
@@ -74,7 +75,7 @@ Layout layout_of(const Manager *m, const Page &p)
 }
 const float ROW_X = 250.0f, ROW_END = PANEL_X + PANEL_W - 14.0f;   // the panel's rows, lit across its width
 const ImU32 FOOTER = IM_COL32(0x18, 0, 0, 215);
-const float LABEL_X = 132.0f, VALUE_X = 336.0f;   // the status's columns: labels from the left, values in their own
+const float LABEL_X = 200.0f, VALUE_X = 396.0f;   // the status's columns: labels from the left, values in their own
 const float EDGE = 26.0f, LEFT = 16.0f;
 const float ROWS[4] = { 506.0f, 540.0f, 574.0f, 608.0f };   // the baselines the status rows and the links share
 const char *const MISSING = "\xE2\x80\x94";
@@ -229,6 +230,8 @@ void link(const Page &p, const char *probe, const char *text, float base, int *a
 
 int manager_play_columns(void) { return g_columns; }
 
+float manager_menu_factor(void) { return menu_factor(); }
+
 float manager_footer_top(void) { const Page p = page_of(); return p.from_bottom(RULE_Y); }
 
 const char *manager_profile_about(const Manager *m) { return port_profile_line1(static_cast<Profile>(m->choice.mode)); }
@@ -269,7 +272,7 @@ void manager_status_block(Manager *m)
     const float rule = p.from_bottom(RULE_Y);
     p.d->AddRectFilled(ImVec2(p.at.x, rule + 2 * p.s), ImVec2(p.at.x + p.size.x, p.at.y + p.size.y), FOOTER);   // the status has a box of its own: the menu's edge ends above it
     p.d->AddRectFilled(ImVec2(p.at.x, rule), ImVec2(p.at.x + p.size.x, rule + 2 * p.s), SHADOW);
-    put_on_baseline(p, p.at.x + LEFT * p.s, p.from_bottom(ROWS[0]), "INSTALL STATUS", 24, CREAM);
+    put_on_baseline(p, p.at.x + LEFT * p.s, p.from_bottom(ROWS[0]), "INSTALL STATUS", 20, CREAM);
     const char *value[MANAGER_STATUS_VALUES];
     manager_status_values(m, value);
     for (int i = 0; i < MANAGER_STATUS_VALUES; ++i) {

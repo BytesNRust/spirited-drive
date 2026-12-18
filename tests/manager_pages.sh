@@ -66,11 +66,13 @@ has "window size: 640x480"
 "$content" --data "$work" --user "$work/player" --frames 3 --click size:1400x300 > "$work/out" 2>&1 || fail "the Manager did not resize"
 has "window size: 1400x480"
 
-# Play: the profile and its explanation side by side, one above the other when the window is narrow; there the header drops the logo that would not fit beside BYTES&RUST
+# Play: the profile and its explanation side by side, also at the smallest window (640x480); there the header drops the logo that would not fit beside BYTES&RUST
 "$content" --data "$work" --user "$work/player" --frames 3 > "$work/out" 2>&1 || fail "the Manager did not run"
 has "play layout: 2 columns"
+has "menu factor: 1.00"
 "$manager" --data "$work" --user "$work/player" --frames 3 --click size:640x480 --shot "$work/small.png" > "$work/out" 2>&1 || fail "the Manager did not take a picture at 640x480"
-has "play layout: 1 column"
+has "play layout: 2 columns"
+has "menu factor: 0.80"
 python3 -I - "$2/tools" "$work/small.png" >> "$work/out" 2>&1 <<'EOF' || fail "the narrow header is not as it should be"
 import sys
 sys.path.insert(0, sys.argv[1])
