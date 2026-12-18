@@ -268,10 +268,10 @@ static void keys_take(void *ctx, int32_t kind)
 }
 
 /* port (Restomod's F7): the step the session keeps from one race to the next, not saved */
-static int cycle_kept;
+static int cycle_kept, tach_flip_kept;   /* and T's turn of the rev counter */
 
 int drive_hud_cycle_possible(void) { return port_settings_profile() == PROFILE_RESTOMOD; }
-int drive_hud_tach_hidden(const DriveHud *h) { return h->restomod != 0 && hud_tach_hidden(h->tach_setting, h->keys.cycle); }
+int drive_hud_tach_hidden(const DriveHud *h) { return h->restomod != 0 && hud_tach_hidden(h->tach_setting, h->keys.cycle, h->keys.tach_flip); }
 int drive_hud_radar_hidden(const DriveHud *h) { return h->restomod != 0 && hud_cycle_tach_off(h->keys.cycle); }
 int drive_hud_top_hidden(const DriveHud *h) { return h->restomod != 0 && hud_cycle_top_off(h->keys.cycle); }
 
@@ -280,6 +280,7 @@ void drive_hud_cycle_start(DriveHud *h)
 {
     h->restomod = drive_hud_cycle_possible();
     h->keys.cycle = h->restomod ? cycle_kept : 0;
+    h->keys.tach_flip = h->restomod ? tach_flip_kept : 0;
     if (h->restomod && hud_cycle_map_off(h->keys.cycle)) h->keys.use_parts = 0, h->parts_pending = 1;
 }
 
@@ -295,6 +296,7 @@ static void draw_keys(DriveHud *h, RaceState *race, const QuadTarget *strip)
 {
     uint8_t keys[0x100] = { 0 };
     for (int code = HUD_KEY_REDRAW; code <= HUD_KEY_CAMERA; code++) keys[code] = hud_key(code);
+    keys[HUD_KEY_TACH] = hud_key(HUD_KEY_TACH);
     if (h->parts_key > 0 && h->parts_key < (int32_t)sizeof keys) keys[h->parts_key] = hud_key(h->parts_key);
     KeysCalls calls = { h, race, strip };
     const HudKeysOps ops = { &calls, keys_labels, keys_parts_redraw, keys_take };
@@ -310,6 +312,7 @@ static void draw_keys(DriveHud *h, RaceState *race, const QuadTarget *strip)
     if (h->restomod != 0) {
         if (h->keys.cycle != cycle_kept) port_log("mark:hud_press=%d\n", ++presses);
         cycle_kept = h->keys.cycle;
+        tach_flip_kept = h->keys.tach_flip;
     } else if (keys[HUD_KEY_REDRAW] != 0 && h->hud.redraw != redraw_was) {
         port_log("mark:hud_press=%d\n", ++presses);
     }

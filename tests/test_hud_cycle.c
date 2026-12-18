@@ -43,15 +43,42 @@ static void press(World *w, int code, int restomod, int map_start)
 /* #417: the "Rev counter" row hides the rev counter alone; the police radar goes only with F7's steps */
 static void test_tach_setting_keeps_the_radar(void)
 {
-    CHECK(hud_tach_hidden(1, 0));
-    CHECK(hud_tach_hidden(0, 2));
-    CHECK(!hud_tach_hidden(0, 1));
+    CHECK(hud_tach_hidden(1, 0, 0));
+    CHECK(hud_tach_hidden(0, 2, 0));
+    CHECK(!hud_tach_hidden(0, 1, 0));
     CHECK(!hud_cycle_tach_off(0));   /* what the radar follows: the setting is no part of it */
+}
+
+/* T flips the rev counter: hidden when it was shown, shown when the setting or F7's step hid it; the radar stays with the step */
+static void test_tach_key(void)
+{
+    CHECK(hud_tach_hidden(0, 0, 1));    /* shown, flipped: hidden */
+    CHECK(!hud_tach_hidden(1, 0, 1));   /* hidden by the Rev counter row, flipped: shown */
+    CHECK(!hud_tach_hidden(0, 2, 1));   /* hidden by F7's step, flipped: shown */
+    CHECK(!hud_cycle_tach_off(0));      /* the radar is not the flip's */
+    World *w = world(1);
+    press(w, HUD_KEY_TACH, 1, 1);
+    CHECK_EQ_INT(w->st.tach_flip, 1);
+    CHECK_EQ_INT(w->st.use_parts, 1);   /* the map is not touched */
+    CHECK_EQ_INT(w->st.cycle, 0);
+    press(w, HUD_KEY_TACH, 1, 1);
+    CHECK_EQ_INT(w->st.tach_flip, 0);
+    w = world(1);
+    w->st.armed = 0;                    /* a key still held from before acts only once let go */
+    w->keys[HUD_KEY_TACH] = 1;
+    const HudKeysOps ops = { NULL, labels, parts_redraw, take };
+    const HudKeysInputs in = { w->keys, 0x32, 0, { 0, 0 }, 0, 0, 1, 1 };
+    hud_keys(&ops, &w->hud, &w->st, &w->race, &in);
+    CHECK_EQ_INT(w->st.tach_flip, 0);
+    w = world(1);                       /* Stock and Restored: T is no HUD key */
+    press(w, HUD_KEY_TACH, 0, 1);
+    CHECK_EQ_INT(w->st.tach_flip, 0);
 }
 
 int main(void)
 {
     test_tach_setting_keeps_the_radar();
+    test_tach_key();
     /* the steps */
     CHECK_EQ_INT(hud_cycle_next(0), 1);
     CHECK_EQ_INT(hud_cycle_next(1), 2);

@@ -13,7 +13,8 @@
 enum {
     HUD_KEY_REDRAW = 0x41,  /* 004c697d: F7 */
     HUD_KEY_LAYOUT = 0x42,  /* 004c697e: F8 */
-    HUD_KEY_CAMERA = 0x43   /* 004c697f: F9 */
+    HUD_KEY_CAMERA = 0x43,  /* 004c697f: F9 */
+    HUD_KEY_TACH = 0x14     /* port (Restomod): T, set-1 code */
 };
 
 typedef struct {
@@ -41,6 +42,7 @@ typedef struct {
     int32_t view_changed;   /* 00511fec: 999 after F9 */
     uint8_t clear_view;     /* 004fb78a */
     int32_t cycle;          /* port (Restomod): the step of F7's HUD cycle (hud_cycle.h) */
+    int32_t tach_flip;      /* port (Restomod): T's turn of the outside views' rev counter (hud_tach_hidden) */
 } HudKeysState;
 
 /* 00420710. Ten ticks after the start lights were last drawn (lights_until

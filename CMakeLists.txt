@@ -4044,6 +4044,8 @@ if(NOT EMSCRIPTEN)
         set_tests_properties(clean_hud_shot PROPERTIES TIMEOUT 300)
         add_test(NAME map_hide_frame COMMAND sh ${CMAKE_SOURCE_DIR}/tests/map_hide_frame.sh $<TARGET_FILE:tnfs> ${CMAKE_SOURCE_DIR} ${CMAKE_BINARY_DIR}/map_hide_frame)   # M hides the map: the frame of the key shows it where the layout puts it, at 21:9
         set_tests_properties(map_hide_frame PROPERTIES TIMEOUT 300)
+        add_test(NAME tach_key_shot COMMAND sh ${CMAKE_SOURCE_DIR}/tests/tach_key_shot.sh $<TARGET_FILE:tnfs> ${CMAKE_SOURCE_DIR} ${CMAKE_BINARY_DIR}/tach_key_shot)   # Restomod's T hides and shows the chase view's rev counter
+        set_tests_properties(tach_key_shot PROPERTIES TIMEOUT 300)
         add_test(NAME warrior_mirror_hires COMMAND sh ${CMAKE_SOURCE_DIR}/tests/warrior_mirror_hires.sh $<TARGET_FILE:tnfs> ${CMAKE_SOURCE_DIR} ${CMAKE_BINARY_DIR}/warrior_mirror_hires)   # the Warrior's dash mirror at the render scale, not the 640 picture doubled (issue 57)
         set_tests_properties(warrior_mirror_hires PROPERTIES TIMEOUT 300)
         if(TARGET test_editor_light_compare)
