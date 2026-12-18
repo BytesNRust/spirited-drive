@@ -19,8 +19,8 @@ On the first start, Spirited Drive Manager asks for your CD (a folder with its f
 
 ### Manager
 
-- **Spirited Drive Manager.** The downloads now include it beside the game: pick a profile and press Play, with mouse, keys or gamepad. Its Setup page shows where your CD data, the game and your player folder are. This is the foundation for what comes next: installing mods and making the game your own, all from one place.
-- **First-start assistant.** With no CD data yet, the Manager welcomes you, says what it is going to do and takes you through it step by step: your CD, where to keep your data, the copy, one question about usage data, then Play.
+- **Spirited Drive Manager.** The downloads now include it beside the game: pick a profile and press Drive, with mouse, keys or gamepad. Its Setup page shows where your CD data, the game and your player folder are. This is the foundation for what comes next: installing mods and making the game your own, all from one place.
+- **First-start assistant.** With no CD data yet, the Manager welcomes you, says what it is going to do and takes you through it step by step: your CD, where to keep your data, the copy, one question about usage data, then Drive.
 - **Choose your data folder.** On a first install you can put the CD copy, saves, replays, settings and mods in another folder, for example on a second drive.
 - **Move it later.** CHANGE on the Player folder row of Setup moves your data folder: it copies, checks the copy and only then deletes the old one. If the game is started with `--user` (a portable setup, or RecompLauncher), CHANGE is shaded.
 - **Where to find the Manager.** On Windows it is in the Start menu, and the installer offers to open it when it finishes. On macOS it is the second app in the DMG. With the .deb and the AppImage it has its own entry in the applications menu (the AppImage's entries can be removed in Setup).
