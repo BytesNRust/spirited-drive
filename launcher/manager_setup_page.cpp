@@ -189,10 +189,10 @@ void assistant(Manager *m, const Page &p)
              "1. Your CD: the folder or the .iso.\n"
              "2. Your data: where the copy, your saves and your mods go.\n"
              "Then it copies your CD and you can play.",
-             CREAM, TEXT_PT, says_width(p) + 100);
+             CREAM, TEXT_PT - 2.0f, says_width(p) + 100);
         assistant_buttons(m, p, false, true, "NEXT");
         if (m->message[0] != '\0') says(p, TEXT_X, PANEL_BOTTOM + 4, m->message, YELLOW, SMALL_PT, end_of(p) - TEXT_X);
-        says(p, TEXT_X, top + 190,   // always: the counts of this first start are sent from here on
+        says(p, TEXT_X, PANEL_BOTTOM - 76,   // always, under the text and over the buttons: the counts of this first start are sent from here on
              "The Manager sends anonymous counts (version and system only).\n"
              "To turn this off: Customize Spirited Drive, Miscellaneous, Updates and statistics.", DIM, SMALL_PT, end_of(p) - TEXT_X);
         return;
