@@ -97,7 +97,8 @@ step assist_change "pickdir:$work/old"
 [ "$(cat "$base/location.cfg")" = "$work/old/" ] || fail "a folder with data: $(cat "$base/location.cfg" 2>/dev/null)"
 grep -q '^status: Installed|' "$work/out" || fail "the data found is not Installed: $(grep '^status' "$work/out" | tail -1)"
 
-# a folder named by --user is not the player's to move: CHANGE is shaded
-"$manager" --user "$work/given" --game "$work/no-game" --frames 3 --click "drop:$work/cd" --click assist_next --click assist_change > "$work/out" 2>&1 || fail "the Manager did not run (--user)"
-! grep -q '^choose: data' "$work/out" || fail "CHANGE with --user"
+# a folder named by --user is not the player's to move: step 2 shows it with the reason and has no CHANGE to click
+"$manager" --user "$work/given" --game "$work/no-game" --frames 3 --click "drop:$work/cd" --click assist_next > "$work/out" 2>&1 || fail "the Manager did not run (--user)"
+grep -qxF "assistant: 2 data=$work/given" "$work/out" || fail "step 2 with --user: $(grep '^assistant' "$work/out" | tail -1)"
+if "$manager" --user "$work/given" --game "$work/no-game" --frames 3 --click "drop:$work/cd" --click assist_next --click assist_change > "$work/out" 2>&1; then fail "CHANGE is offered with --user"; fi
 echo ok
