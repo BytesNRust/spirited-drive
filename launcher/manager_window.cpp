@@ -317,6 +317,32 @@ int manager_window_events(Manager *m)
     return open;
 }
 
+static int g_fade_on = 0;
+static int g_scene = -1;           // the page, assistant step and installing of the last frame; -1 before the first
+static Uint64 g_fade_from = 0;     // SDL_GetTicks() when the cut to black happened; 0: no fade running
+const Uint64 FADE_MS = 220;
+
+void manager_window_fade(int on) { g_fade_on = on; }
+
+// the black over the picture: whole at the cut, gone when FADE_MS have passed
+static void fade_draw(Manager *m)
+{
+    if (!g_fade_on) return;
+    const int scene = (int)m->page * 64 + m->assist_step * 2 + (m->installing != 0);
+    if (g_scene >= 0 && scene != g_scene) g_fade_from = SDL_GetTicks();
+    g_scene = scene;
+    if (g_fade_from == 0) return;
+    const Uint64 passed = SDL_GetTicks() - g_fade_from;
+    if (passed >= FADE_MS) { g_fade_from = 0; return; }
+    int w = 0, h = 0;
+    SDL_GetCurrentRenderOutputSize(g_ren, &w, &h);
+    SDL_SetRenderScale(g_ren, 1.0f, 1.0f);
+    SDL_SetRenderDrawBlendMode(g_ren, SDL_BLENDMODE_BLEND);
+    SDL_SetRenderDrawColor(g_ren, 0, 0, 0, (Uint8)(255 - 255 * passed / FADE_MS));
+    const SDL_FRect all = { 0, 0, (float)w, (float)h };
+    SDL_RenderFillRect(g_ren, &all);
+}
+
 void manager_window_frame(Manager *m)
 {
     ImGui_ImplSDLRenderer3_NewFrame();
@@ -331,6 +357,7 @@ void manager_window_frame(Manager *m)
     // the window is in points and the picture in pixels (a Retina Mac): the backend does not scale the vertices, SDL does
     SDL_SetRenderScale(g_ren, ImGui::GetIO().DisplayFramebufferScale.x, ImGui::GetIO().DisplayFramebufferScale.y);
     ImGui_ImplSDLRenderer3_RenderDrawData(ImGui::GetDrawData(), g_ren);
+    fade_draw(m);
 }
 
 void manager_window_present(void) { SDL_RenderPresent(g_ren); }
