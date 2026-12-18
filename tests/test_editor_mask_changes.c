@@ -112,7 +112,8 @@ int main(void)
 
     char nowhere[700];
     snprintf(nowhere, sizeof nowhere, "%s/nowhere", base);
-    CHECK(!mask_changes_compare(proj, nowhere, &c, why, sizeof why) && strstr(why, "not there") != NULL);
+    CHECK(!mask_changes_compare(proj, nowhere, &c, why, sizeof why) && strstr(why, "No game masks to compare with") != NULL);
+    CHECK(strstr(why, base) == NULL && strlen(why) < 90 && strstr(why, "nowhere") != NULL);   /* a person's line: short, naming the folder by its last part, not the whole path (it was clipped on a 1280 window) */
     CHECK(!mask_changes_compare(nowhere, game, &c, why, sizeof why) && strstr(why, "Cannot read") != NULL);
 
     /* dep120: a car the game has no masks for yet (the Warrior): a game folder that is not there counts as empty, and the copy makes it */
