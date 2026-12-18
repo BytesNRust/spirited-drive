@@ -32,7 +32,7 @@ const float PANEL_GAP = 16.0f, PANEL_SHADE = 0.72f;
 // the text menu at the left, as in the 1996 installer: its width, its first row, the rows' height and step, the left margin
 const float MENU_W = 216.0f, MENU_Y = 168.0f, MENU_ROW = 40.0f, MENU_STEP = 50.0f, LEFT = 16.0f, MENU_IN = 8.0f;
 const ImU32 BAR = IM_COL32(0xF8, 0xC8, 0x00, 255), ON_BAR = IM_COL32(0x50, 0, 0, 255);
-const ImU32 LINE = IM_COL32(0x70, 0x30, 0x28, 255), TITLE_WHITE = IM_COL32(0xF6, 0xF2, 0xEA, 255);
+const ImU32 LINE = IM_COL32(0x70, 0x30, 0x28, 255);
 const float PLAY_HEADING = 64.0f, MENU_PT = 27.0f;   // every page's title is the same size
 
 // the pages the menu has: Editions and Mods stay hidden until they ship, the Catalogue until it is published
@@ -100,7 +100,14 @@ void text_menu(Manager *m, float scale)
     if (menu_row("Exit", "###Exit", "page_exit", row, false, false, scale)) m->quit_asked = 1;
 }
 
-// the page's name, big, under the header: white with a black shadow, as the original installer's
+// the title keeps its size relative to the page: it shrinks with the window as the pages' own text does
+static float title_scale(float scale)
+{
+    const ImVec2 size = ImGui::GetMainViewport()->WorkSize;
+    return SDL_min(scale, SDL_min(size.x / DESIGN_W, size.y / DESIGN_H));
+}
+
+// the page's name, big, under the header: cream with a black shadow, as the original installer's
 void page_title(Manager *m, float scale)
 {
     char title[32];
@@ -108,10 +115,10 @@ void page_title(Manager *m, float scale)
     for (char *c = title; *c != '\0'; ++c) *c = static_cast<char>(SDL_toupper(*c));
     ImDrawList *const d = ImGui::GetWindowDrawList();
     ImFont *const font = manager_font_display();
-    const float size = PLAY_HEADING * scale, shadow = shadow_of(size / scale) * scale;
+    const float size = PLAY_HEADING * title_scale(scale), shadow = shadow_of(size / scale) * scale;
     const ImVec2 view = ImGui::GetMainViewport()->WorkPos, at(view.x + (LEFT - 3) * scale, view.y + (HEADER_H + 3) * scale);
     d->AddText(font, size, ImVec2(at.x + shadow, at.y + shadow), SHADOW, title);
-    d->AddText(font, size, at, TITLE_WHITE, title);
+    d->AddText(font, size, at, CREAM, title);
 }
 
 const float DETAIL_CHARS = 32.0f;
