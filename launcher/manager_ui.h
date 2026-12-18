@@ -105,6 +105,7 @@ void manager_copy_why(const SetupCopy *c, char *out, size_t cap);
 const char *manager_page_name(ManagerPage page);
 /* the Play page as drawn last: 2 while the profile and what it is sit side by side, 1 when the window is too narrow and the explanation goes under the profile */
 int manager_play_columns(void);
+float manager_menu_factor(void);   /* the menu's width as a share of its design: 1, down to 0.8 in the smallest window */
 /* where the Play page's status box starts (pixels in the window): the menu's shade stops there */
 float manager_footer_top(void);
 const char *manager_game_state(const Manager *m);   /* Setup's line for the game program: found and the version, or what to do */

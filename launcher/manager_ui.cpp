@@ -33,7 +33,7 @@ const float PANEL_GAP = 16.0f, PANEL_SHADE = 0.72f;
 const float MENU_W = 216.0f, MENU_Y = 168.0f, MENU_ROW = 40.0f, MENU_STEP = 50.0f, LEFT = 16.0f, MENU_IN = 8.0f;
 const ImU32 BAR = IM_COL32(0xF8, 0xC8, 0x00, 255), ON_BAR = IM_COL32(0x50, 0, 0, 255);
 const ImU32 LINE = IM_COL32(0x70, 0x30, 0x28, 255), TITLE_WHITE = IM_COL32(0xF6, 0xF2, 0xEA, 255);
-const float UI_FONT_HEADING = 48.0f, PLAY_HEADING = 64.0f, MENU_PT = 27.0f;   // Play's title is larger: its items are
+const float PLAY_HEADING = 64.0f, MENU_PT = 27.0f;   // every page's title is the same size
 
 // the pages the menu has: Editions and Mods stay hidden until they ship, the Catalogue until it is published
 bool page_shown(int page)
@@ -66,7 +66,7 @@ bool menu_row(const char *label, const char *name, const char *probe, int row, b
     ImGui::PushStyleColor(ImGuiCol_NavCursor, 0);
     ImGui::BeginDisabled(locked);
     take_focus(probe);
-    const bool pressed = ImGui::Selectable(name, on, 0, ImVec2((MENU_W - 2.0f * MENU_IN) * scale - 2.0f * reach, MENU_ROW * scale));
+    const bool pressed = ImGui::Selectable(name, on, 0, ImVec2((MENU_W * menu_factor() - 2.0f * MENU_IN) * scale - 2.0f * reach, MENU_ROW * scale));
     ui_probe(probe);
     nav_item(probe, NAV_MENU, on);
     const bool hovered = ImGui::IsItemHovered(), focused = ImGui::IsItemFocused() && ImGui::GetIO().NavVisible;
@@ -80,7 +80,7 @@ bool menu_row(const char *label, const char *name, const char *probe, int row, b
     if (!on) d->AddText(font, size, ImVec2(text.x + shadow_of(MENU_PT) * scale, text.y + shadow_of(MENU_PT) * scale), SHADOW, shown);
     d->AddText(font, size, text, on ? ON_BAR : locked ? LINE : lit ? LIT : CREAM, shown);
     const float y = at.y + (MENU_ROW + 5) * scale;
-    d->AddRectFilled(ImVec2(at.x + LEFT * scale, y), ImVec2(at.x + (MENU_W - LEFT) * scale, y + scale), LINE);
+    d->AddRectFilled(ImVec2(at.x + LEFT * scale, y), ImVec2(at.x + (MENU_W * menu_factor() - LEFT) * scale, y + scale), LINE);
     return pressed;
 }
 
@@ -108,7 +108,7 @@ void page_title(Manager *m, float scale)
     for (char *c = title; *c != '\0'; ++c) *c = static_cast<char>(SDL_toupper(*c));
     ImDrawList *const d = ImGui::GetWindowDrawList();
     ImFont *const font = manager_font_display();
-    const float size = (m->page == PAGE_PLAY ? PLAY_HEADING : UI_FONT_HEADING) * scale, shadow = shadow_of(size / scale) * scale;
+    const float size = PLAY_HEADING * scale, shadow = shadow_of(size / scale) * scale;
     const ImVec2 view = ImGui::GetMainViewport()->WorkPos, at(view.x + (LEFT - 3) * scale, view.y + (HEADER_H + 3) * scale);
     d->AddText(font, size, ImVec2(at.x + shadow, at.y + shadow), SHADOW, title);
     d->AddText(font, size, at, TITLE_WHITE, title);
@@ -442,7 +442,7 @@ void manager_ui_frame(Manager *m)
     // the menu sits on a shade of its own, the page on a shaded panel at its right
     const ImVec2 at = view->WorkPos;
     ImGui::GetWindowDrawList()->AddRectFilled(ImVec2(at.x, at.y + MENU_Y * scale - gap * 0.5f),
-                                              ImVec2(at.x + MENU_W * scale, m->page == PAGE_PLAY && m->setup.installed ? manager_footer_top() : at.y + view->WorkSize.y - gap), IM_COL32(0x18, 0, 0, 165));
+                                              ImVec2(at.x + MENU_W * menu_factor() * scale, m->page == PAGE_PLAY && m->setup.installed ? manager_footer_top() : at.y + view->WorkSize.y - gap), IM_COL32(0x18, 0, 0, 165));
     pages_by_pad(m);
     page_title(m, scale);
     text_menu(m, scale);
@@ -459,7 +459,7 @@ void manager_ui_frame(Manager *m)
         m->shown = PAGE_SETUP;
         manager_setup_page(m);
     } else {
-        const float x = MENU_W * scale + gap, y = HEADER_H * scale + gap;
+        const float x = MENU_W * menu_factor() * scale + gap, y = HEADER_H * scale + gap;
         ImGui::SetCursorPos(ImVec2(x, y));
         ImVec4 shade = ImGui::GetStyleColorVec4(ImGuiCol_WindowBg);
         shade.w = PANEL_SHADE;

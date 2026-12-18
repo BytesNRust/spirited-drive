@@ -80,6 +80,12 @@ int nav_target(int from, ImGuiDir dir)
 
 }
 
+float menu_factor(void)
+{
+    const ImGuiViewport *const view = ImGui::GetMainViewport();
+    return SDL_clamp(view->WorkSize.x / (DESIGN_W * ImGui::GetStyle().FontScaleDpi), 0.8f, 1.0f);
+}
+
 Page page_of()
 {
     const ImGuiViewport *view = ImGui::GetMainViewport();
@@ -91,7 +97,7 @@ Page page_of()
     p.size = view->WorkSize;
     p.dpi = dpi;
     p.s = SDL_min(dpi, SDL_min(p.size.x / DESIGN_W, p.size.y / DESIGN_H));
-    p.left = p.at.x + SDL_max(PANEL_X * p.s, MENU_END * dpi);
+    p.left = p.at.x + SDL_max(PANEL_X * p.s, MENU_END * dpi * menu_factor());
     p.right = PANEL_X + (p.from_right(DESIGN_W - 24.0f) - p.left) / p.s;   // in a window narrower than the design the panel is narrower too: it keeps its margin
     return p;
 }
