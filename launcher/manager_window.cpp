@@ -322,11 +322,14 @@ static int g_scene = -1;           // the page, assistant step and installing of
 static Uint64 g_fade_from = 0;     // SDL_GetTicks() when the cut to black happened; 0: no fade running
 const Uint64 FADE_MS = 220;
 
+static int g_fade_alpha = 0;   // the black's last alpha, 0 when none
 void manager_window_fade(int on) { g_fade_on = on; }
+int manager_window_fade_alpha(void) { return g_fade_alpha; }
 
 // the black over the picture: whole at the cut, gone when FADE_MS have passed
 static void fade_draw(Manager *m)
 {
+    g_fade_alpha = 0;
     if (!g_fade_on) return;
     const int scene = (int)m->page * 64 + m->assist_step * 2 + (m->installing != 0);
     if (g_scene >= 0 && scene != g_scene) g_fade_from = SDL_GetTicks();
@@ -338,7 +341,8 @@ static void fade_draw(Manager *m)
     SDL_GetCurrentRenderOutputSize(g_ren, &w, &h);
     SDL_SetRenderScale(g_ren, 1.0f, 1.0f);
     SDL_SetRenderDrawBlendMode(g_ren, SDL_BLENDMODE_BLEND);
-    SDL_SetRenderDrawColor(g_ren, 0, 0, 0, (Uint8)(255 - 255 * passed / FADE_MS));
+    g_fade_alpha = (int)(255 - 255 * passed / FADE_MS);
+    SDL_SetRenderDrawColor(g_ren, 0, 0, 0, (Uint8)g_fade_alpha);
     const SDL_FRect all = { 0, 0, (float)w, (float)h };
     SDL_RenderFillRect(g_ren, &all);
 }

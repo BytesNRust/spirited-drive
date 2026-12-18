@@ -1,7 +1,7 @@
 #!/bin/sh
 # SPDX-License-Identifier: GPL-3.0-or-later
-# A page change cuts to black and fades back in: with TNFS_MANAGER_FADE the frame right after the click is dark, without it (every scripted run) the same frame is the page, and a frame
-# long after the fade is the page again.
+# A page change cuts to black and fades back in: with TNFS_MANAGER_FADE the frame after the click has the black over it ("fade: A", A > 0, printed per frame), none before the click, and without it
+# (every scripted run) no black at all. The alpha is read from the run's own lines, not the picture: a headless picture can be empty.
 # usage: manager_fade.sh <tnfs-launcher>
 set -eu
 manager=$1
@@ -12,14 +12,11 @@ mkdir -p "$work/player/gamedata"
 : > "$work/player/gamedata/NFS_WIN.EXE"   # a copy of the CD: the Manager opens on Drive, so the click changes the page
 : > "$work/player/gamedata/.accepted"
 fail() { echo "FAIL: $1" >&2; exit 1; }
-shot() { "$manager" --user "$work/player" --game "$work/game" --frames 3 --click page_setup --shot "$1" > /dev/null 2>&1 || fail "the Manager did not run"; }
-shot "$work/plain.png"
-TNFS_MANAGER_FADE=1 shot "$work/fading.png"
-[ -s "$work/plain.png" ] && [ -s "$work/fading.png" ] || fail "no picture"
-cmp -s "$work/plain.png" "$work/fading.png" && fail "no fade after the page change"
-# the fading picture is darker: the pictures are raw, a black frame is mostly zero bytes
-zeros() { tr -cd '\000' < "$1" | wc -c; }
-plain=$(zeros "$work/plain.png")
-fading=$(zeros "$work/fading.png")
-[ "$fading" -gt "$plain" ] || fail "the picture after the cut is not dark: $fading zero bytes against $plain"
+run() { "$manager" --user "$work/player" --game "$work/game" --frames 3 "$@" > "$work/out" 2>&1 || fail "the Manager did not run"; }
+run --click page_setup
+! grep -q '^fade: ' "$work/out" || fail "a scripted run fades"
+TNFS_MANAGER_FADE=1 run --click page_setup
+grep -q '^fade: [1-9]' "$work/out" || fail "no black after the page change: $(grep '^fade:' "$work/out" | tr '\n' ' ')"
+TNFS_MANAGER_FADE=1 run
+! grep -q '^fade: [1-9]' "$work/out" || fail "black with no page change: $(grep '^fade:' "$work/out" | tr '\n' ' ')"
 echo "ok"
