@@ -272,7 +272,7 @@ void manager_status_block(Manager *m)
     const float rule = p.from_bottom(RULE_Y);
     p.d->AddRectFilled(ImVec2(p.at.x, rule + 2 * p.s), ImVec2(p.at.x + p.size.x, p.at.y + p.size.y), FOOTER);   // the status has a box of its own: the menu's edge ends above it
     p.d->AddRectFilled(ImVec2(p.at.x, rule), ImVec2(p.at.x + p.size.x, rule + 2 * p.s), SHADOW);
-    put_on_baseline(p, p.at.x + LEFT * p.s, p.from_bottom(ROWS[0]), "INSTALL STATUS", 20, CREAM);
+    put_on_baseline(p, p.at.x + LEFT * p.s, p.from_bottom(ROWS[0]), "INSTALL STATUS", 22, CREAM);
     const char *value[MANAGER_STATUS_VALUES];
     manager_status_values(m, value);
     for (int i = 0; i < MANAGER_STATUS_VALUES; ++i) {
