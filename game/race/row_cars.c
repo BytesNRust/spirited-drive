@@ -78,3 +78,13 @@ void cars_on_row_behind(const RowCarsOps *ops, const RowCarsBehindInputs *in, in
         ops->draw(ops->ctx, car, 0);
     }
 }
+
+void cars_beside_eye(const RowCarsOps *ops, const RowCarsBehindInputs *in)
+{
+    const int32_t ring = x_shl(in->segments, 2);
+    for (int32_t d = ROW_CARS_BESIDE - 1; d >= 1; d--) {   /* the farther rows first */
+        int32_t row = x_sub(in->camera_node, d);
+        if (row < 0) row = x_add(row, ring);
+        cars_on_row_behind(ops, in, row);
+    }
+}

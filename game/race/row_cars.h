@@ -66,4 +66,11 @@ typedef struct {
  * and flagged: 0045a724 and 004591d4 as cars_on_row, pass 0. */
 void cars_on_row_behind(const RowCarsOps *ops, const RowCarsBehindInputs *in, int32_t row);
 
+/* port (wide field): how many rows behind the camera's node a wide view (21:9, a raised FOV) can still see a car on, beside the eye */
+enum { ROW_CARS_BESIDE = 8 };
+
+/* the cars on the rows 1..ROW_CARS_BESIDE - 1 behind the camera's node, in every mode (cars_on_row_behind per row; `in->behind` from car_rows_behind): the pass
+ * ahead reads a row behind as the end of the ring, so a car beside the eye in a wide view would vanish with half of it still in frame */
+void cars_beside_eye(const RowCarsOps *ops, const RowCarsBehindInputs *in);
+
 #endif
