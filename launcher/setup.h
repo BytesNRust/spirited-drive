@@ -19,6 +19,7 @@ enum { SETUP_FOLDER_GAME, SETUP_FOLDER_DATA, SETUP_FOLDER_USER, SETUP_FOLDERS };
 
 typedef struct {
     char folder[SETUP_FOLDERS][1200];   /* "" when there is none */
+    char total[24];                     /* "1.4 GB": everything in the player folder, the copy of the CD too; "" when there is no player folder */
     char size[SETUP_FOLDERS][24];       /* "1.2 GB"; "" for the game's and for data given with --data, which we did not copy */
 } SetupData;
 

@@ -294,6 +294,7 @@ static void setup_print(const Manager *m)
         if (m->data_given) printf("game data: %s (not copied by us)\n", m->data.folder[SETUP_FOLDER_DATA]);
         else printf("game data: %s (%s)\n", m->data.folder[SETUP_FOLDER_DATA], m->data.size[SETUP_FOLDER_DATA]);
         printf("your data: %s (%s)\n", m->data.folder[SETUP_FOLDER_USER], m->data.size[SETUP_FOLDER_USER]);
+        printf("player data: %s (%s in all)\nplayer data can be moved: %s\n", m->data.folder[SETUP_FOLDER_USER], m->data.total, m->data_base[0] != '\0' ? "yes" : "no");
     }
     printf("versions: Manager %s\n", TNFS_VERSION);
 }

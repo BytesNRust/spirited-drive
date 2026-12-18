@@ -77,8 +77,10 @@ at page_setup key:Left key:Left key:Left key:Down
 run key:Left key:Left key:Left key:Down key:Return
 [ "$(last page)" = "Setup" ] || fail "Enter on the menu did not open Setup: $(last page)"
 at setup_open_data key:Left key:Left key:Left key:Down key:Return key:Right
-at setup_choose_game key:Left key:Left key:Left key:Down key:Return key:Right key:Down
+at setup_open_user key:Left key:Left key:Left key:Down key:Return key:Right key:Down
+at setup_open_game key:Left key:Left key:Left key:Down key:Return key:Right key:Down key:Down
+at setup_choose_game key:Left key:Left key:Left key:Down key:Return key:Right key:Down key:Down key:Right
 at page_setup key:Left key:Left key:Left key:Down key:Return key:Right key:Down key:Left
-run key:Left key:Left key:Left key:Down key:Return key:Right key:Return
-has "open folder: $work/player/gamedata"
+run key:Left key:Left key:Left key:Down key:Return key:Right key:Down key:Return
+grep -qxF "open folder: $work/player" "$work/out" || fail "OPEN of the player data: $(grep '^open folder' "$work/out")"
 echo ok

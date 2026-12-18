@@ -56,6 +56,7 @@ void setup_data(const char *game, const char *player, const char *given, SetupDa
     SDL_strlcpy(d->folder[SETUP_FOLDER_USER], player, sizeof d->folder[0]);
     trim(d->folder[SETUP_FOLDER_USER]);
     if (player[0] != '\0') folder_size(d->folder[SETUP_FOLDER_USER], "gamedata", d->size[SETUP_FOLDER_USER], sizeof d->size[0]);
+    if (player[0] != '\0') folder_size(d->folder[SETUP_FOLDER_USER], NULL, d->total, sizeof d->total);
     if (given != NULL) {
         SDL_strlcpy(d->folder[SETUP_FOLDER_DATA], given, sizeof d->folder[0]);
         return;

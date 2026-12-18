@@ -38,7 +38,7 @@ namespace {
 // the panel (x from PANEL_X to the page's right), its three rows, and what the words and buttons leave at its right
 const float PANEL_TOP = 168.0f, PANEL_BOTTOM = 450.0f;
 const float TEXT_X = 260.0f, END_GAP = 24.0f;
-const float ROW_TOP[3] = { 190.0f, 280.0f, 370.0f };
+const float ROW_TOP[3] = { 182.0f, 254.0f, 372.0f };   // CD, PLAYER DATA, GAME
 const ImU32 LINE = IM_COL32(0x80, 0x30, 0x28, 255);
 const float LABEL_PT = 26.0f, BUTTON_PT = 26.0f, SMALL_PT = 14.0f;
 
@@ -112,14 +112,11 @@ void cd_kinds(Manager *m, const Page &p)
 void cd_row(Manager *m, const Page &p)
 {
     const float top = ROW_TOP[0];
-    put(p, p.x(TEXT_X), p.y(top), "CD DATA", LABEL_PT, CREAM);
-    const bool given = m->data_given;
-    char size[64] = "";
-    if (given) SDL_strlcpy(size, "  (not copied by us)", sizeof size);
-    else if (m->data.size[SETUP_FOLDER_DATA][0] != '\0') SDL_snprintf(size, sizeof size, "  (%s)", m->data.size[SETUP_FOLDER_DATA]);
-    says_path(p, top + 30, "Installed: ", m->data.folder[SETUP_FOLDER_DATA], size);
-    // every row has OPEN and CHANGE on its title line, the one that does not apply shaded: the CD's is changed by a new first start
-    if (word(p, "setup_open_data", "OPEN", end_of(p) - BUTTON_GAP, top)) m->folder_wanted = SETUP_FOLDER_DATA + 1;
+    put(p, p.x(TEXT_X), p.y(top), "CD", LABEL_PT, CREAM);
+    // the copy of the CD sits in the player data: its size is in that row's one total
+    says_path(p, top + 30, "Installed: ", m->data.folder[SETUP_FOLDER_DATA], m->data_given ? "  (not ours)" : "");
+    // every row has OPEN and CHANGE on its title line, the one that does not apply shaded: a new CD is a new first start
+    if (word(p, "setup_open_data", "OPEN", end_of(p) - BUTTON_GAP, top, m->data.folder[SETUP_FOLDER_DATA][0] != '\0')) m->folder_wanted = SETUP_FOLDER_DATA + 1;
     word(p, "setup_change_data", "CHANGE", end_of(p), top, false);
 }
 
@@ -202,7 +199,7 @@ void assistant(Manager *m, const Page &p)
         return;
     }
     if (m->free_stale) read_free_space(m), m->free_stale = 0;
-    put(p, p.x(TEXT_X), p.y(top), "2. YOUR DATA", LABEL_PT, CREAM);
+    put(p, p.x(TEXT_X), p.y(top), "2. PLAYER DATA", LABEL_PT, CREAM);
     says(p, TEXT_X, top + 40, "The copy of your CD, your saves and your mods go here.", CREAM, TEXT_PT, says_width(p) + 100);
     says_path(p, top + 80, "", m->player_folder, "");
     says(p, TEXT_X, top + 104, m->free_space, DIM, TEXT_PT, says_width(p));
@@ -214,12 +211,12 @@ void assistant(Manager *m, const Page &p)
 
 void program_row(Manager *m, const Page &p)
 {
-    const float top = ROW_TOP[1];
-    put(p, p.x(TEXT_X), p.y(top), "GAME PROGRAM", LABEL_PT, CREAM);
+    const float top = ROW_TOP[2];
+    put(p, p.x(TEXT_X), p.y(top), "GAME", LABEL_PT, CREAM);
     SDL_PathInfo info;
     if (m->game[0] != '\0' && SDL_GetPathInfo(m->game, &info) && info.type == SDL_PATHTYPE_FILE) says_path(p, top + 32, "Found: ", m->game, "");
     else says(p, TEXT_X, top + 32, manager_game_state(m), YELLOW, TEXT_PT, says_width(p));
-    word(p, "setup_open_game", "OPEN", end_of(p) - BUTTON_GAP, top, false);
+    if (word(p, "setup_open_game", "OPEN", end_of(p) - BUTTON_GAP, top, m->data.folder[SETUP_FOLDER_GAME][0] != '\0')) m->folder_wanted = SETUP_FOLDER_GAME + 1;
     if (word(p, "setup_choose_game", "CHANGE", end_of(p), top, m->running == 0)) m->game_asked = 1;
     const char *const entries = manager_menu_state(m);
     if (entries == nullptr) return;
@@ -231,13 +228,18 @@ void program_row(Manager *m, const Page &p)
 
 void player_row(Manager *m, const Page &p)
 {
-    const float top = ROW_TOP[2];
-    put(p, p.x(TEXT_X), p.y(top), "PLAYER FOLDER", LABEL_PT, CREAM);
-    char size[64] = "";
-    if (m->setup.installed && m->data.size[SETUP_FOLDER_USER][0] != '\0') SDL_snprintf(size, sizeof size, "  (%s)", m->data.size[SETUP_FOLDER_USER]);
+    const float top = ROW_TOP[1];
+    put(p, p.x(TEXT_X), p.y(top), "PLAYER DATA", LABEL_PT, CREAM);
     const bool known = m->player_folder[0] != '\0';
-    if (known) says_path(p, top + 32, "", m->player_folder, size);
+    if (known) says_path(p, top + 32, "", m->player_folder, "");
     else says(p, TEXT_X, top + 32, "Not found.", YELLOW, TEXT_PT, says_width(p));
+    // the CD copy is no row of its own: it sits in this folder, so one size says all of it
+    if (known && m->data.total[0] != '\0') {
+        char all[96];
+        SDL_snprintf(all, sizeof all, "%s in all: your CD copy, saves and mods.", m->data.total);
+        says(p, TEXT_X, top + 56, all, CREAM, TEXT_PT, says_width(p));
+    }
+    if (known && m->data_base[0] == '\0') says(p, TEXT_X, top + 76, "Set at start-up: it cannot be moved from here.", DIM, TEXT_PT, says_width(p));
     if (word(p, "setup_change_user", "CHANGE", end_of(p), top, known && m->data_base[0] != '\0' && m->installing == 0 && m->running == 0)) m->data_pick_asked = 1;
     if (word(p, "setup_open_user", "OPEN", end_of(p) - BUTTON_GAP, top, known)) m->folder_asked = 1;
 }
@@ -271,7 +273,7 @@ void usage_question(Manager *m, const Page &p)
 void data_missing(Manager *m, const Page &p)
 {
     const float top = ROW_TOP[0];
-    put(p, p.x(TEXT_X), p.y(top), "DATA FOLDER", LABEL_PT, CREAM);
+    put(p, p.x(TEXT_X), p.y(top), "PLAYER DATA", LABEL_PT, CREAM);
     says_path(p, top + 40, "Not found: ", m->data_missing, "", YELLOW);
     says(p, TEXT_X, top + 80, "Is its drive connected? Nothing was changed. Connect it and start the Manager again.", CREAM, TEXT_PT, end_of(p) - TEXT_X);
 }
@@ -295,8 +297,8 @@ void manager_setup_page(Manager *m)
         for (int i = 1; i < 3; ++i)
             p.d->AddRectFilled(ImVec2(p.x(TEXT_X), p.y(ROW_TOP[i] - 18)), ImVec2(p.x(end_of(p)), p.y(ROW_TOP[i] - 17)), LINE);
         cd_row(m, p);
-        program_row(m, p);
         player_row(m, p);
+        program_row(m, p);
         if (m->message[0] != '\0') says(p, TEXT_X, 428, m->message, YELLOW, TEXT_PT, end_of(p) - TEXT_X);   // what went wrong
     }
     manager_status_block(m);
