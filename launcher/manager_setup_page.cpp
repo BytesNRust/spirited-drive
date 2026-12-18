@@ -153,7 +153,7 @@ void assistant_buttons(Manager *m, const Page &p, bool back, bool next, const ch
         focus_on(m->assist_step == 0 ? "assist_next" : "setup_choose");   // the CD chosen stays chosen
     }
     if (!word(p, "assist_next", next_word, end_of(p), top, next, true)) return;
-    if (m->assist_step == 2) {
+    if (m->assist_step == 2 || (m->assist_step == 1 && m->data_base[0] == '\0')) {   // --user named the player folder: nothing to choose, the copy follows the CD
         m->assist_install = 1;
         return;
     }
@@ -182,14 +182,20 @@ void assistant(Manager *m, const Page &p)
     const bool chosen = m->cd_source[0] != '\0';
     if (m->assist_step == 0) {
         put(p, p.x(TEXT_X), p.y(top), "WELCOME", LABEL_PT, CREAM);
-        says(p, TEXT_X, top + 40,
-             "Spirited Drive is The Need for Speed (1996) on a new open-source engine.\n"
-             "It brings no game data, so you start with your own CD. This assistant takes you through the install and gets the game ready. When it is done, the disc can go back to its shelf for good.\n\n"
-             "It works in two steps:\n"
-             "1. Your CD: the folder or the .iso.\n"
-             "2. Your data: where the copy, your saves and your mods go.\n"
-             "Then it copies your CD and you can play.",
-             CREAM, TEXT_PT - 2.0f, says_width(p) + 100);
+        static const char *const INTRO =
+            "Spirited Drive is The Need for Speed (1996) on a new open-source engine.\n"
+            "It brings no game data, so you start with your own CD. This assistant takes you through the install and gets the game ready. When it is done, the disc can go back to its shelf for good.\n\n";
+        static const char *const TWO_STEPS =
+            "It works in two steps:\n"
+            "1. Your CD: the folder or the .iso.\n"
+            "2. Your data: where the copy, your saves and your mods go.\n"
+            "Then it copies your CD and you can play.";
+        static const char *const ONE_STEP =   // --user named the player folder: no step for it
+            "It has one step: your CD, the folder or the .iso.\n"
+            "Then it copies your CD into your player folder and you can play.";
+        char welcome[1200];
+        SDL_snprintf(welcome, sizeof welcome, "%s%s", INTRO, m->data_base[0] == '\0' ? ONE_STEP : TWO_STEPS);
+        says(p, TEXT_X, top + 40, welcome, CREAM, TEXT_PT - 2.0f, says_width(p) + 100);
         assistant_buttons(m, p, false, true, "NEXT");
         if (m->message[0] != '\0') says(p, TEXT_X, PANEL_BOTTOM + 4, m->message, YELLOW, SMALL_PT, end_of(p) - TEXT_X);
         says(p, TEXT_X, PANEL_BOTTOM - 76,   // always, under the text and over the buttons: the counts of this first start are sent from here on
@@ -207,7 +213,7 @@ void assistant(Manager *m, const Page &p)
         assistant_why(m, p, top + 130);
         if (m->copy.state == SETUP_COPY_REFUSED && m->copy.snap.state == CD_INSTALL_UNEXPECTED && data_can_use_anyway(&m->copy.snap.check))
             if (word(p, "setup_use_anyway", "USE ANYWAY", end_of(p), top + 160, m->installing == 0)) m->use_anyway_asked = 1;
-        assistant_buttons(m, p, true, chosen, "NEXT");
+        assistant_buttons(m, p, true, chosen && m->installing == 0, m->data_base[0] == '\0' ? "INSTALL" : "NEXT");
         if (m->message[0] != '\0') says(p, TEXT_X, PANEL_BOTTOM + 4, m->message, YELLOW, SMALL_PT, end_of(p) - TEXT_X);
         return;
     }

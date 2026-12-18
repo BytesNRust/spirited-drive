@@ -82,12 +82,11 @@ mkdir "$work/chosen"
 run "drop:$work/chosen"
 has "assistant: 1 cd=$work/chosen button=CHANGE"
 ! grep -q '^copy: ' "$work/out" || fail "the CD was copied before INSTALL"
+# --user named the player folder: there is no data step, so NEXT at the CD goes straight to the copy (an empty folder is not a CD: refused, back at the CD)
 run "drop:$work/chosen" assist_next
-has "assistant: 2 data=$work/player"
-grep -qE '^free space: [0-9]+(\.[0-9])? [GM]B free$' "$work/out" || fail "no free space: $(grep '^free' "$work/out")"
-! grep -q '^copy: ' "$work/out" || fail "the CD was copied at step 2"
-run "drop:$work/chosen" assist_next assist_back
-[ "$(last assistant)" = "1 cd=$work/chosen button=CHANGE" ] || fail "BACK from step 2: $(last assistant)"
+has "copy: refused"
+! grep -q '^assistant: 2' "$work/out" || fail "the data step came with --user: $(grep '^assistant' "$work/out")"
+[ "$(last assistant)" = "1 cd=$work/chosen button=CHANGE" ] || fail "--user: $(last assistant)"
 run "drop:$work/chosen" assist_back
 [ "$(last assistant)" = "welcome" ] || fail "BACK on step 1 with the CD chosen: $(last assistant)"
 run "drop:$work/chosen" assist_back assist_next
