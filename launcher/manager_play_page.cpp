@@ -85,7 +85,7 @@ const char *const PROFILE_PROBES[PLAY_MODES] = { "mode_stock", "mode_restored", 
 
 void profile_radios(Manager *m, const Page &p)
 {
-    static const char *const NAMES[PLAY_MODES] = { "STOCK", "RESTORED", "RESTOMOD" };
+    static const char *const NAMES[PLAY_MODES] = { "STOCK '96", "RESTORED '96", "RESTOMOD '26" };
     put(p, p.x(258), p.y(182), "PROFILE", 20, DIM);
     for (int i = 0; i < PLAY_MODES; ++i) {
         const float top = 212.0f + i * 38.0f;
@@ -238,7 +238,7 @@ const char *manager_profile_about(const Manager *m) { return port_profile_line1(
 
 void manager_status_values(const Manager *m, const char *value[MANAGER_STATUS_VALUES])
 {
-    static const char *const PROFILES[PLAY_MODES] = { "Stock", "Restored", "Restomod" };
+    static const char *const PROFILES[PLAY_MODES] = { "Stock '96", "Restored '96", "Restomod '26" };   // the names the game gives them
     const bool cd = m->setup.installed || m->copy.state == SETUP_COPY_ASK_USAGE;   // copied: said before the question is answered
     value[0] = cd ? "Installed" : "Not installed";   // what Setup says, --data included
     value[1] = m->game[0] != '\0' ? TNFS_VERSION : MISSING;

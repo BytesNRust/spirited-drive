@@ -137,10 +137,10 @@ done
 
 # the status block says what is there and what Play would start; a missing value is a dash, and the edition is Restomod's only
 "$manager" --data "$work" --user "$work/player" --game "$work/a game" --frames 3 > "$work/out" 2>&1 || fail "the Manager did not run"
-grep -qE '^status: (Installed|Not installed)\|[0-9][^|]*\|Restomod\|Standard$' "$work/out" || fail "the status block: $(grep '^status' "$work/out")"
+grep -qE '^status: (Installed|Not installed)\|[0-9][^|]*\|Restomod '\''26\|Standard$' "$work/out" || fail "the status block: $(grep '^status' "$work/out")"
 "$manager" --data "$work" --user "$work/player" --game "$work/a game" --frames 3 --click mode_stock > "$work/out" 2>&1 || fail "the Manager did not run"
 last=$(grep '^status: ' "$work/out" | tail -1)
-case "$last" in *"|Stock|—") ;; *) fail "Stock in the status block: $last" ;; esac
+case "$last" in *"|Stock '96|—") ;; *) fail "Stock in the status block: $last" ;; esac
 "$manager" --data "$work" --user "$work/player" --game "" --frames 3 > "$work/out" 2>&1 || fail "the Manager did not run"
 grep -qE '^status: [^|]*\|—\|' "$work/out" || fail "with no game the version is not a dash: $(grep '^status' "$work/out")"
 
