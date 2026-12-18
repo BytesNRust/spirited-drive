@@ -24,7 +24,9 @@ run() {
     got=
     [ ! -f "$work/args" ] || got=$(tr '\n' ' ' < "$work/args")
 }
-started() { [ "$got" = "--user $work/player $1 " ] || fail "the game got '$got', expected '$1'"; }
+# the edition Restomod was left on is the game's own: restomod.cfg's edition= (empty: the standard one)
+edition_is() { [ "$(sed -n 's/^edition=//p' "$work/player/restomod.cfg")" = "$1" ] || fail "restomod.cfg has edition='$(sed -n 's/^edition=//p' "$work/player/restomod.cfg")', expected '$1'"; }
+started() { [ "$got" = "--user $work/player ${1:+$1 }" ] || fail "the game got '$got', expected '$1'"; }
 stub() { printf '#!/bin/sh\nprintf "%%s\\n" "$@" > "%s"\nexit %s\n' "$work/args" "$1" > "$game"; chmod +x "$game"; }
 
 mkdir -p "$work/player/editions" "$work/player/gamedata"
@@ -34,27 +36,31 @@ printf 'name=Alpha\ncars=viper\ntracks=alpine\n' > "$work/player/editions/alpha.
 stub 0
 
 run play
-started "--mode restored"
+started ""
 has "game ended: 0"
 has "window closes: the game started"   # a real run ends the window here; a scripted one says so and stays
 
 run mode_restomod edition edition_alpha play
-started "--mode restomod --edition alpha"
+started ""
+edition_is alpha
 run play
-started "--mode restomod --edition alpha"
+started ""
+edition_is alpha
 
 run mode_stock play
-started "--mode stock"
+started ""
 has "about: Factory spec, recalls done."
 run mode_restored play
-started "--mode restored"
+started ""
 has "about: Original paint, new bearings."
 # the edition is Restomod's: it is still there when Restomod is chosen again
 run mode_restomod play
-started "--mode restomod --edition alpha"
+started ""
+edition_is alpha
 
 run edition edition_original play
-started "--mode restomod --edition original"
+started ""
+edition_is ""
 
 # an edition with no car (or no track) of it left: the game would play the standard one, and the Play bar says so before Play
 printf 'name=Ghost\ncars=gone-car\ntracks=alpine\n' > "$work/player/editions/ghost.ini"
@@ -77,7 +83,8 @@ run
 run edition edition_alpha play
 rm "$work/player/editions/alpha.ini"
 run play
-started "--mode restomod --edition original"
+started ""
+edition_is ""
 
 stub 3
 run play
@@ -137,3 +144,18 @@ has "game not chosen: $work/nothing here"
 m
 has "game: $work/Spirited Drive.app/Contents/MacOS/tnfs"
 echo "ok"
+
+# the mode is the game's own store: a pick in the Manager is port.cfg's profile= (other lines kept), the game is started without --mode, and a change made there (port.cfg) is what the Manager shows
+printf 'psx_dir=\nprofile=restored\nlight_edit=1\n' > "$work/player/port.cfg"
+rm -f "$work/player/manager.ini" "$work/player/restomod.cfg"
+run mode_stock
+[ "$(cat "$work/player/port.cfg")" = "$(printf 'psx_dir=\nprofile=stock\nlight_edit=1')" ] || fail "the pick is not in port.cfg: $(cat "$work/player/port.cfg")"
+[ ! -e "$work/player/port.cfg.tmp" ] || fail "a temporary file was left"
+! grep -q '^mode=' "$work/player/manager.ini" 2>/dev/null || fail "manager.ini keeps a mode"
+printf 'profile=restomod\n' > "$work/player/port.cfg"   # changed in the game
+printf 'mode=stock\nedition=nosuch\n' > "$work/player/manager.ini"   # an old Manager's mode and edition are not read
+printf 'edition=alpha\n' > "$work/player/restomod.cfg"
+printf 'name=Alpha\ncars=viper\ntracks=alpine\n' > "$work/player/editions/alpha.ini"   # (an earlier check took it away)
+run play
+started ""
+edition_is alpha

@@ -149,15 +149,29 @@ mkdir "$work/player/gamedata"
 run page_setup
 has "setup: 1=done 2=done 3=todo 4=waits"
 run mode_stock page_setup
+has "setup: 1=done 2=done 3=done 4=todo"   # port.cfg now holds the pick, but the game has not run: no log
+mkdir -p "$work/player/logs"
+: > "$work/player/logs/spirited-drive-command.log"   # a --help run is not a start of the game
+run mode_stock page_setup
 has "setup: 1=done 2=done 3=done 4=todo"
+: > "$work/player/logs/spirited-drive-20261218-101500.log"   # a run's log, rotated to its time-stamped name
+run mode_stock page_setup
+has "setup: 1=done 2=done 3=done 4=done"
+rm -r "${work:?}/player/logs"
+: > "$work/player/spirited-drive.log"   # an older version's, beside the player files
+run mode_stock page_setup
+has "setup: 1=done 2=done 3=done 4=done"
+rm "$work/player/spirited-drive.log"
 rm -r "${work:?}/player/gamedata"
-rm -f "$work/player/manager.ini"
+rm -f "$work/player/manager.ini" "$work/player/port.cfg"
 
 # a copy already made: every step ticked, the tabs open, the next start is on Play
 mkdir "$work/player/gamedata"
 : > "$work/player/gamedata/NFS_WIN.EXE"
 : > "$work/player/gamedata/.accepted"
 : > "$work/player/port.cfg"
+mkdir -p "$work/player/logs"
+: > "$work/player/logs/spirited-drive.log"   # the game has run
 run page_editions
 [ "$(last page)" = "Editions" ] || fail "Editions did not open: $(last page)"
 run
@@ -200,6 +214,6 @@ rm -f "$work/args"
 grep -q '^status: Installed|' "$work/out" || fail "the status block with --data: $(grep '^status' "$work/out" | tail -1)"
 "$manager" --user "$work/player" --data "$work/given" --game "$game" --frames 3 --click page_setup > "$work/out.given" 2>&1 || fail "the Manager did not run (--data, Setup)"
 grep -qxF "game data: $work/given (not copied by us)" "$work/out.given" || { cp "$work/out.given" "$work/out"; fail "the folder given with --data is not said to be the player's"; }
-[ "$(tr '\n' ' ' < "$work/args")" = "--user $work/player --data $work/given --mode restored " ] || fail "the game got: $(tr '\n' ' ' < "$work/args")"
+[ "$(tr '\n' ' ' < "$work/args")" = "--user $work/player --data $work/given " ] || fail "the game got: $(tr '\n' ' ' < "$work/args")"
 
 echo "ok"

@@ -37,7 +37,7 @@ with zipfile.ZipFile(sys.argv[1], "w") as z:
 }
 
 mkdir -p "$player"
-printf 'mode=restomod\n' > "$player/manager.ini"   # these check Restomod's editions; a fresh install is Restored
+printf 'profile=restomod\n' > "$player/port.cfg"   # these check Restomod's editions; a fresh install is Restored
 zip_of "$work/one.zip" 0.1
 zip_of "$work/two.zip" 0.2
 zip_of "$work/newer.zip" 0.3 9
@@ -57,7 +57,7 @@ rows_are "twk|0.1|ok|used=0|backups=0 "
 has "licence: twk: CC-BY-4.0"   # the card's licence, as the page shows it under the author
 
 mkdir -p "$player/editions"
-printf 'mode=restomod\n' > "$player/manager.ini"   # these check Restomod's editions; a fresh install is Restored
+printf 'profile=restomod\n' > "$player/port.cfg"   # these check Restomod's editions; a fresh install is Restored
 printf 'name=Alpha\ncars=viper\ntracks=alpine\ntweaks=twk\n' > "$player/editions/alpha.ini"
 run "drop:$work/two.zip"
 has "install: Updated Night Lights from 0.1 to 0.2."
@@ -97,7 +97,7 @@ has "install: Installed From CD 1."
 run remove_cdmod remove_yes
 
 mkdir -p "$player/mods/later"
-printf 'mode=restomod\n' > "$player/manager.ini"   # these check Restomod's editions; a fresh install is Restored
+printf 'profile=restomod\n' > "$player/port.cfg"   # these check Restomod's editions; a fresh install is Restored
 printf 'id=later\nname=Later\nversion=1\nformat=9\n' > "$player/mods/later/mod.ini"
 run
 rows_are "later||unreadable|used=0|backups=0 twk|0.1|ok|used=1|backups=1 cdmod|1|removed|used=0|backups=1 "
@@ -141,14 +141,14 @@ fi
 # a mod just installed that no edition uses is off: the page offers to add it to one
 player="$work/player3"
 mkdir -p "$player"
-printf 'mode=restomod\n' > "$player/manager.ini"   # these check Restomod's editions; a fresh install is Restored
+printf 'profile=restomod\n' > "$player/port.cfg"   # these check Restomod's editions; a fresh install is Restored
 run "drop:$work/one.zip" add_to_edition add_new
 has "added: twk|edition"
 has "page: Editions"
 grep -q '^tweaks *=.*twk' "$player/editions/edition.ini" || fail "the new edition does not have the mod"
 player="$work/player4"
 mkdir -p "$player/editions"
-printf 'mode=restomod\n' > "$player/manager.ini"   # these check Restomod's editions; a fresh install is Restored
+printf 'profile=restomod\n' > "$player/port.cfg"   # these check Restomod's editions; a fresh install is Restored
 printf 'name=Alpha\ncars=viper\ntracks=alpine\n' > "$player/editions/alpha.ini"
 run "drop:$work/one.zip" add_to_edition add_in_alpha
 has "added: twk|alpha"
@@ -161,7 +161,7 @@ grep -q "no widget 'add_to_edition'" "$work/out" || fail "the run failed for ano
 # and on any later run, a mod that no edition uses is offered on its row, whenever it was installed
 player="$work/player6"
 mkdir -p "$player/editions"
-printf 'mode=restomod\n' > "$player/manager.ini"   # these check Restomod's editions; a fresh install is Restored
+printf 'profile=restomod\n' > "$player/port.cfg"   # these check Restomod's editions; a fresh install is Restored
 printf 'name=Alpha\ncars=viper\ntracks=alpine\n' > "$player/editions/alpha.ini"
 run "drop:$work/one.zip"
 run use_twk add_in_alpha
@@ -169,7 +169,7 @@ has "added: twk|alpha"
 grep -q '^tweaks *=.*twk' "$player/editions/alpha.ini" || fail "the edition chosen on the row does not have the mod"
 player="$work/player7"
 mkdir -p "$player"
-printf 'mode=restomod\n' > "$player/manager.ini"   # these check Restomod's editions; a fresh install is Restored
+printf 'profile=restomod\n' > "$player/port.cfg"   # these check Restomod's editions; a fresh install is Restored
 run "drop:$work/one.zip"
 run use_twk add_new
 has "added: twk|edition"
@@ -187,7 +187,7 @@ fi
 # removing the one car of the chosen edition says so at once; bringing it back takes the word away
 player="$work/player5"
 mkdir -p "$player/mods/kart" "$player/editions"
-printf 'mode=restomod\n' > "$player/manager.ini"   # these check Restomod's editions; a fresh install is Restored
+printf 'profile=restomod\n' > "$player/port.cfg"   # these check Restomod's editions; a fresh install is Restored
 printf 'id=kart\nname=Kart\nversion=1\ntype=car\nformat=1\n' > "$player/mods/kart/mod.ini"
 printf 'name=Karting\ncars=kart\ntracks=alpine\n' > "$player/editions/karting.ini"
 run page_play edition edition_karting

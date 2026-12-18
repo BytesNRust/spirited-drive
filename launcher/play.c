@@ -25,6 +25,20 @@ static int game_mode(const char *player)
     return mode;
 }
 
+/* the edition Restomod was left on (restomod.cfg's edition=), "" the standard one */
+static void game_edition(const char *player, char *out, size_t cap)
+{
+    char path[PATH_MAX_LEN];
+    out[0] = '\0';
+    SDL_snprintf(path, sizeof path, "%s/restomod.cfg", player);
+    char *const text = (char *)SDL_LoadFile(path, NULL);
+    if (text == NULL) return;
+    char *rest = NULL;
+    for (char *line = SDL_strtok_r(text, "\r\n", &rest); line != NULL; line = SDL_strtok_r(NULL, "\r\n", &rest))
+        if (SDL_strncmp(line, "edition=", 8) == 0 && edition_id_ok(line + 8)) SDL_strlcpy(out, line + 8, cap);
+    SDL_free(text);
+}
+
 void play_choice_load(const char *player, PlayChoice *c)
 {
     c->mode = PLAY_RESTORED;   /* as a fresh install */
@@ -33,21 +47,51 @@ void play_choice_load(const char *player, PlayChoice *c)
     char path[PATH_MAX_LEN];
     if (player[0] == '\0') return;   /* no player folder: "/port.cfg" and "/manager.ini" would be at the root */
     c->mode = game_mode(player);
+    game_edition(player, c->edition, sizeof c->edition);
     SDL_snprintf(path, sizeof path, "%s/manager.ini", player);
     char *const text = (char *)SDL_LoadFile(path, NULL);
     if (text == NULL) return;
     char *rest = NULL;
     for (char *line = SDL_strtok_r(text, "\r\n", &rest); line != NULL; line = SDL_strtok_r(NULL, "\r\n", &rest)) {
-        if (SDL_strncmp(line, "mode=", 5) == 0) {
-            for (int m = 0; m < PLAY_MODES; m++)
-                if (SDL_strcmp(line + 5, MODE_KEY[m]) == 0) c->mode = m;
-        } else if (SDL_strncmp(line, "edition=", 8) == 0 && edition_id_ok(line + 8)) {
-            SDL_strlcpy(c->edition, line + 8, sizeof c->edition);
-        } else if (SDL_strncmp(line, "game=", 5) == 0) {
+        /* an old file's mode= and edition= are ignored: those are the game's own (port.cfg's profile=, restomod.cfg's edition=) */
+        if (SDL_strncmp(line, "game=", 5) == 0) {
             SDL_strlcpy(c->game, line + 5, sizeof c->game);
         }
     }
     SDL_free(text);
+}
+
+/* <file> with its `key`= line set to `value`, every other line as it was; written beside it and renamed over it, so the game never reads half a file */
+static int cfg_set(const char *player, const char *file, const char *key, const char *value)
+{
+    char path[PATH_MAX_LEN], temp[PATH_MAX_LEN + 8];
+    SDL_snprintf(path, sizeof path, "%s/%s", player, file);
+    SDL_snprintf(temp, sizeof temp, "%s.tmp", path);
+    size_t size = 0;
+    char *const old = (char *)SDL_LoadFile(path, &size);
+    char *text = (char *)SDL_malloc(size + 64 + SDL_strlen(value));
+    if (text == NULL) { SDL_free(old); return 0; }
+    size_t n = 0, klen = SDL_strlen(key);
+    int done = 0;
+    for (size_t at = 0; old != NULL && at < size;) {
+        size_t end = at;
+        while (end < size && old[end] != '\n') end++;
+        const size_t len = end - at;   /* the line without its \n */
+        if (len > klen && SDL_strncmp(old + at, key, klen) == 0 && old[at + klen] == '=') {
+            if (!done) n += (size_t)SDL_snprintf(text + n, 64 + SDL_strlen(value), "%s=%s\n", key, value);
+            done = 1;
+        } else {
+            SDL_memcpy(text + n, old + at, len);
+            n += len;
+            text[n++] = '\n';
+        }
+        at = end + 1;
+    }
+    if (!done) n += (size_t)SDL_snprintf(text + n, 64 + SDL_strlen(value), "%s=%s\n", key, value);
+    SDL_free(old);
+    const int ok = SDL_SaveFile(temp, text, n) && SDL_RenamePath(temp, path);
+    SDL_free(text);
+    return ok;
 }
 
 int play_choice_save(const char *player, const PlayChoice *c)
@@ -56,8 +100,9 @@ int play_choice_save(const char *player, const PlayChoice *c)
     if (player[0] == '\0') return 0;
     SDL_CreateDirectory(player);
     SDL_snprintf(path, sizeof path, "%s/manager.ini", player);
-    const int n = SDL_snprintf(text, sizeof text, "mode=%s\nedition=%s\ngame=%s\n", play_mode_key(c->mode), c->edition, c->game);
-    return SDL_SaveFile(path, text, (size_t)n);
+    const int n = SDL_snprintf(text, sizeof text, "game=%s\n", c->game);
+    if (!SDL_SaveFile(path, text, (size_t)n) || !cfg_set(player, "port.cfg", "profile", play_mode_key(c->mode))) return 0;
+    return c->mode != PLAY_RESTOMOD || cfg_set(player, "restomod.cfg", "edition", c->edition);   /* Restomod's own file: no edition of a mode that has none */
 }
 
 /* ---- the editions there are ---- */
@@ -98,6 +143,7 @@ int play_editions(const char *player, PlayEdition *out, int cap)
 
 void play_args(const char *game, const char *user, int managed_updates, const char *data, const PlayChoice *c, const char *args[PLAY_ARGS_MAX])
 {
+    (void)c;   /* kept for the callers: the mode and edition are the game's own now */
     int n = 0;
     args[n++] = game;
     if (user != NULL) {
@@ -109,12 +155,7 @@ void play_args(const char *game, const char *user, int managed_updates, const ch
         args[n++] = "--data";
         args[n++] = data;
     }
-    args[n++] = "--mode";
-    args[n++] = play_mode_key(c->mode);
-    if (c->mode == PLAY_RESTOMOD) {
-        args[n++] = "--edition";
-        args[n++] = c->edition[0] != '\0' ? c->edition : "original";
-    }
+    /* no --mode, no --edition: the mode and edition are the game's own (port.cfg, restomod.cfg), which play_choice_save wrote */
     args[n] = NULL;
 }
 

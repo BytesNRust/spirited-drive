@@ -52,7 +52,7 @@ run key:Right key:Return key:Return key:Escape key:Return key:Return
 has "choose: folder"
 
 mkdir -p "$work/player/gamedata"
-printf 'mode=restomod\n' > "$work/player/manager.ini"   # these check Restomod's editions; a fresh install is Restored
+printf 'profile=restomod\n' > "$work/player/port.cfg"   # these check Restomod's editions; a fresh install is Restored
 : > "$work/player/gamedata/NFS_WIN.EXE"
 mkdir -p "$work/player/editions"   # an edition besides Standard: the edition is offered
 printf 'name=Alpha\ncars=viper\ntracks=alpine\n' > "$work/player/editions/alpha.ini"

@@ -72,6 +72,8 @@ typedef struct {
     SDL_Texture *gauge;          /* the progress screen's art */
     int mode_chosen;             /* a mode radio was clicked: Setup's third step */
     int quit_asked;              /* the menu's EXIT */
+    int mode_kept;               /* the mode port.cfg holds (the game's own store): a pick that differs is written, while the game does not run */
+    char edition_kept[48];       /* the same for the edition (restomod.cfg's) */
     int launched;                /* the game has just started: the window closes (a scripted run says so and stays) */
 
     InstalledRow rows[INSTALLED_MAX];

@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /* M5 PR3 (launcher/play.h): the choice the Manager keeps, the editions it lists, the game's arguments and the game run as a process. The program
- * stands in for the game too: started with --mode, it writes its arguments to $TNFS_STUB_OUT and ends with status 7. No window, any system. */
+ * stands in for the game too: started with --user, it writes its arguments to $TNFS_STUB_OUT and ends with status 7. No window, any system. */
 #include "play.h"
 #include "test.h"
 
@@ -29,16 +29,21 @@ static void test_choice(void)
     play_choice_load(player, &c);
     CHECK_EQ_INT(c.mode, PLAY_RESTORED);   /* a fresh install */
     CHECK(strcmp(c.edition, "") == 0);
-    c.mode = PLAY_STOCK;
+    c.mode = PLAY_RESTOMOD;   /* the edition is Restomod's: restomod.cfg's edition= */
     snprintf(c.edition, sizeof c.edition, "alpha");
     snprintf(c.game, sizeof c.game, "/games/a b=c/tnfs");
     CHECK(play_choice_save(player, &c));
     PlayChoice read;
     play_choice_load(player, &read);
-    CHECK_EQ_INT(read.mode, PLAY_STOCK);
+    CHECK_EQ_INT(read.mode, PLAY_RESTOMOD);   /* through port.cfg's profile= */
+    char *cfg = SDL_LoadFile(in_base("not there yet/port.cfg"), NULL);
+    CHECK(cfg != NULL && strcmp(cfg, "profile=restomod\n") == 0);
+    SDL_free(cfg);
     CHECK(strcmp(read.edition, "alpha") == 0);
     CHECK(strcmp(read.game, "/games/a b=c/tnfs") == 0);
-    write_file("not there yet/manager.ini", "mode=sport\nedition=../x\n");
+    CHECK(SDL_RemovePath(in_base("not there yet/port.cfg")));   /* the game has no mode of its own yet */
+    CHECK(SDL_RemovePath(in_base("not there yet/restomod.cfg")));   /* nor an edition */
+    write_file("not there yet/manager.ini", "mode=stock\nedition=../x\n");   /* an old Manager's mode= is not read */
     play_choice_load(player, &read);
     CHECK_EQ_INT(read.mode, PLAY_RESTORED);
     write_file("not there yet/port.cfg", "profile=restomod\npsx_dir=\n");   /* a player of the game: the mode it was left in */
@@ -98,14 +103,14 @@ static void check_args(const PlayChoice *c, const char *user, int managed, const
 static void test_args(void)
 {
     PlayChoice c = { PLAY_STOCK, "alpha", "" };
-    check_args(&c, NULL, 0, "game|--mode|stock");
+    check_args(&c, NULL, 0, "game");
     c.mode = PLAY_RESTORED;
-    check_args(&c, "p q", 0, "game|--user|p q|--mode|restored");
+    check_args(&c, "p q", 0, "game|--user|p q");
     c.mode = PLAY_RESTOMOD;
-    check_args(&c, NULL, 0, "game|--mode|restomod|--edition|alpha");
+    check_args(&c, NULL, 0, "game");
     c.edition[0] = '\0';   /* the standard edition is asked for by name: the game would else use the last one picked in it */
-    check_args(&c, NULL, 0, "game|--mode|restomod|--edition|original");
-    check_args(&c, "u", 1, "game|--user|u|--managed-updates|--mode|restomod|--edition|original");   /* what the game was started with goes back to it */
+    check_args(&c, NULL, 0, "game");
+    check_args(&c, "u", 1, "game|--user|u|--managed-updates");   /* what the game was started with goes back to it */
 }
 
 static void test_run(const char *self)
@@ -123,7 +128,7 @@ static void test_run(const char *self)
     CHECK(!play_poll(&run));
     CHECK_EQ_INT(run.exit_code, 7);
     char *got = SDL_LoadFile(out, NULL);
-    CHECK(got != NULL && strcmp(got, "--user\na folder\n--mode\nrestomod\n--edition\nalpha\n") == 0);
+    CHECK(got != NULL && strcmp(got, "--user\na folder\n") == 0);
     SDL_free(got);
     const char *none[PLAY_ARGS_MAX] = { in_base("no such program"), NULL };
     CHECK(!play_start(&run, none, why, sizeof why));
@@ -141,7 +146,7 @@ static void test_leave(const char *self)
     CHECK(SDL_SetEnvironmentVariable(SDL_GetEnvironment(), "TNFS_STUB_MS", "1000", true));
     const PlayChoice c = { PLAY_STOCK, "", "" };
     const char *args[PLAY_ARGS_MAX];
-    play_args(self, NULL, 0, NULL, &c, args);
+    play_args(self, "a folder", 0, NULL, &c, args);   /* --user first: it is what the stand-in game is known by (no --mode any more: a start with none would run this test again) */
     char why[200] = "";
     CHECK(SDL_UnsetEnvironmentVariable(SDL_GetEnvironment(), "APPIMAGE"));
     for (int managed = 1; managed >= 0; managed--) {
@@ -159,7 +164,7 @@ static void test_leave(const char *self)
 
 int main(int argc, char **argv)
 {
-    if (argc > 1 && (strcmp(argv[1], "--mode") == 0 || strcmp(argv[1], "--user") == 0)) {   /* the stand-in game */
+    if (argc > 1 && strcmp(argv[1], "--user") == 0) {   /* the stand-in game */
         const char *const late = SDL_getenv("TNFS_STUB_MS");
         if (late != NULL) SDL_Delay((Uint32)atoi(late));
         const char *const out = SDL_getenv("TNFS_STUB_OUT");
@@ -178,7 +183,7 @@ int main(int argc, char **argv)
     test_args();
     test_run(argv[0]);
     test_leave(argv[0]);
-    static const char *const MADE[] = { "not there yet/manager.ini", "not there yet", "editions/zeta.ini", "editions/alpha.ini", "editions/broken.ini",
+    static const char *const MADE[] = { "not there yet/manager.ini", "not there yet/port.cfg", "not there yet/restomod.cfg", "not there yet", "editions/zeta.ini", "editions/alpha.ini", "editions/broken.ini",
                                         "editions/original.ini", "editions/notes.txt", "editions", "stub out" };
     for (size_t i = 0; i < sizeof MADE / sizeof MADE[0]; i++) SDL_RemovePath(in_base(MADE[i]));
     SDL_RemovePath(base);
