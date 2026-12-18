@@ -51,6 +51,12 @@ void says(const Page &p, float x, float y, const char *text, ImU32 colour, float
 
 const float BUTTON_GAP = 140.0f;   // from a row's CHANGE to its OPEN
 float end_of(const Page &p) { return p.right - END_GAP; }      // the buttons' right edge
+// `text` ending at the buttons' right edge: the reason under the shaded button it explains
+void says_right(const Page &p, float y, const char *text, ImU32 colour, float pt)
+{
+    const float width = ImGui::GetFont()->CalcTextSizeA(pt * p.s, 1e6f, 0.0f, text).x / p.s;
+    says(p, end_of(p) - width, y, text, colour, pt, width + 8.0f);
+}
 float says_width(const Page &p) { return end_of(p) - TEXT_X - 132.0f; }   // the rows' words, clear of the buttons
 
 // a path on one line: what does not fit is cut at the start, so the folder's own name is read
@@ -237,9 +243,12 @@ void player_row(Manager *m, const Page &p)
     if (known && m->data.total[0] != '\0') {
         char all[96];
         SDL_snprintf(all, sizeof all, "%s in all: your CD copy, saves and mods.", m->data.total);
-        says(p, TEXT_X, top + 56, all, CREAM, TEXT_PT, says_width(p));
+        says(p, TEXT_X, top + 56, all, CREAM, TEXT_PT, says_width(p) - 130.0f);   // clear of the reason at the right
     }
-    if (known && m->data_base[0] == '\0') says(p, TEXT_X, top + 76, "Set at start-up: it cannot be moved from here.", DIM, TEXT_PT, says_width(p));
+    if (known && m->data_base[0] == '\0') {   // why CHANGE is shaded, under it
+        says_right(p, top + 38, "Set at start-up:", DIM, SMALL_PT + 2.0f);
+        says_right(p, top + 56, "it cannot be moved from here.", DIM, SMALL_PT + 2.0f);
+    }
     if (word(p, "setup_change_user", "CHANGE", end_of(p), top, known && m->data_base[0] != '\0' && m->installing == 0 && m->running == 0)) m->data_pick_asked = 1;
     if (word(p, "setup_open_user", "OPEN", end_of(p) - BUTTON_GAP, top, known)) m->folder_asked = 1;
 }
