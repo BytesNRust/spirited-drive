@@ -661,6 +661,7 @@ static QuadTarget *map_select(void *ctx, HudSurface s)
 void drive_hud_map(DriveHud *h, const RaceState *race)
 {
     h->map_clear = 0;
+    h->map_shown = h->keys.use_parts != 0;
     if (!h->ready || !h->cockpit_ready) return;
     if (race->track < 0) return;
     QuadTarget t = { h->map + DRIVE_VIEW_HEADER, DRIVE_MAP_W, 0, 0, DRIVE_MAP_W, DRIVE_MAP_H };
