@@ -368,6 +368,15 @@ static void row_unseen(void *ctx, Car *car)
     car_skid_unseen(&ops, car);
 }
 
+void draw_cars_beside_eye(void)
+{
+    if (shadow_race == NULL || shadow_remap == NULL) return;
+    const RaceState *race = shadow_race;
+    const RowCarsOps ops = { NULL, row_prepare, row_draw, row_unseen };
+    const RowCarsBehindInputs back = { race->chase.node, race->segments, behind_rows, race->drawn, race->drawn_count, followed_car() };
+    cars_beside_eye(&ops, &back);
+}
+
 /* 0045a848 in a race; else each listed car on the node. */
 void draw_cars(void *user, int32_t node)
 {

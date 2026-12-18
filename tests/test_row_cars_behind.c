@@ -98,11 +98,42 @@ static void test_a_short_ring(void)
     CHECK_EQ_INT(set, 0);
 }
 
+/* port (wide field): a car on a row just behind the camera's node is still in a wide view (21:9, FOV up): cars_beside_eye draws the rows 1..ROW_CARS_BESIDE - 1 behind, wrapped round the ring, and no farther */
+static void test_beside_the_eye(void)
+{
+    RowCarsOps ops = { NULL, prepare, draw, unseen };
+    uint8_t flags[ROW_CARS_BEHIND];
+    setup(99, 100 - (ROW_CARS_BESIDE - 1), 100 - ROW_CARS_BESIDE, 100, 105);   /* camera node 100: one behind, the last row, one past it, its own row, ahead */
+    car_rows_behind(list, CARS, 64, 100, flags);
+    const RowCarsBehindInputs in = { 100, 64, flags, list, CARS, NULL };
+    cars_beside_eye(&ops, &in);
+    CHECK_EQ_INT(drawn[0], 1);
+    CHECK_EQ_INT(drawn[1], 1);
+    CHECK_EQ_INT(drawn[2], 0);   /* too far behind to be in a wide view */
+    CHECK_EQ_INT(drawn[3], 0);   /* the camera's row is the pass's */
+    CHECK_EQ_INT(drawn[4], 0);   /* ahead: the pass's */
+    /* round the ring: camera node 2, a car on node 255 of 256 is 3 behind */
+    setup(255, 0, 0, 0, 0);
+    for (int i = 1; i < CARS; i++) cars[i].physics = PHYSICS_SKIPPED;
+    car_rows_behind(list, CARS, 64, 2, flags);
+    const RowCarsBehindInputs ring = { 2, 64, flags, list, CARS, NULL };
+    cars_beside_eye(&ops, &ring);
+    CHECK_EQ_INT(drawn[0], 1);
+    /* the followed car is the port's, drawn after the track */
+    setup(99, 0, 0, 0, 0);
+    for (int i = 1; i < CARS; i++) cars[i].physics = PHYSICS_SKIPPED;
+    car_rows_behind(list, CARS, 64, 100, flags);
+    const RowCarsBehindInputs own = { 100, 64, flags, list, CARS, &cars[0] };
+    cars_beside_eye(&ops, &own);
+    CHECK_EQ_INT(drawn[0], 0);
+}
+
 int main(void)
 {
     test_flags();
     test_a_row_behind();
     test_the_ring();
     test_a_short_ring();
+    test_beside_the_eye();
     return TEST_REPORT();
 }

@@ -53,8 +53,7 @@ void ported_view_frame_rows(uint8_t behind[MIRROR_CAR_ROWS])
     skid_rows(&skid_marks, &ring, shadow_race->chase.node);
     car_rows_ahead(shadow_race->cars, shadow_race->car_count, shadow_race->segments, shadow_race->chase.node, ahead_rows,
                    behind);
-    if (shadow_race->port_follow_camera)
-        car_rows_behind(shadow_race->cars, shadow_race->car_count, shadow_race->segments, shadow_race->chase.node, behind_rows);
+    car_rows_behind(shadow_race->cars, shadow_race->car_count, shadow_race->segments, shadow_race->chase.node, behind_rows);   /* port: also for the wide view's rows beside the eye (draw_cars_beside_eye) */
 }
 
 /* port: the mirror's rows again for the camera's node of this frame, the cars not moved on (mirror_car_rows_at) */
@@ -339,6 +338,7 @@ void ported_view_render_cars(const Tri *tri, const TrackArt *art, const TrackInf
     const int ahead = draw_track(tri, pc, &cam, &ctx);
     track_light_hook = NULL;
     lit_active = 0;
+    if (ahead) draw_cars_beside_eye();   /* port: the rows just behind the camera's node, still in a wide field */
     if (shadow_race != NULL && shadow_race->port_follow_camera) draw_followed_car(pc, ahead);
     if (raster_active == &recorder) raster_record_end(&recorder);
     view_lamps_draw(&quad, art->palette);
