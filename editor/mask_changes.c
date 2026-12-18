@@ -181,7 +181,10 @@ static int compare_folders(const char *project, const char *game, MaskChanges *o
     struct stat st;
     if (!list_folder(game, out, 1) && !(first && stat(game, &st) != 0 && errno == ENOENT)) {
         memset(out, 0, sizeof *out);
-        snprintf(why, why_cap, "The game's masks folder %s is not there: there is nothing to compare with", game);
+        const char *tail = game + strlen(game);   /* a person's line: the folder by its last two parts (car_masks/911), not the whole path */
+        for (int parts = 0; tail > game && parts < 2; --tail)
+            if (tail[-1] == '/' && ++parts == 2) break;
+        snprintf(why, why_cap, "No game masks to compare with: the game has no %s", tail);
         return 0;
     }
     qsort(out->item, (size_t)out->count, sizeof out->item[0], by_name);
