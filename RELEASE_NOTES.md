@@ -11,17 +11,26 @@ Download the file for your system below:
 | Debian 12, Ubuntu 22.04 or newer, Linux Mint | `Spirited-Drive-0.17.0-linux-amd64.deb` |
 | Other Linux distributions, 64-bit | `Spirited-Drive-0.17.0-linux-x86_64.AppImage` |
 
-On the first start, Spirited Drive Manager asks for your CD (a folder with its files, or an ISO image of your own disc) and where to keep your data. On Windows, finishing the installer opens it. Spirited Drive contains no EA content. The Mac app is signed and notarized by Apple. The Windows app is not signed yet, so Windows asks you to allow it the first time. Step by step: **[Windows 11](https://bytesnrust.com/spirited-drive/windows-11/)** · **[Mac](https://bytesnrust.com/spirited-drive/macos/)** · **[Linux](https://bytesnrust.com/spirited-drive/linux/)**. `SHA256SUMS.txt` has the checksum of every download.
+On the first start, Spirited Drive Manager asks for your CD (a folder with its files, or an ISO image of your own disc) and where to keep your data. Spirited Drive contains no EA content. The Mac app is signed and notarized by Apple. The Windows app is not signed yet, so Windows asks you to allow it the first time. Step by step: **[Windows 11](https://bytesnrust.com/spirited-drive/windows-11/)** · **[Mac](https://bytesnrust.com/spirited-drive/macos/)** · **[Linux](https://bytesnrust.com/spirited-drive/linux/)**. `SHA256SUMS.txt` has the checksum of every download.
 
 **Updating?** Install the new version over the old one; your profile, settings and records are kept, in the same folder as before. With the Windows zip, delete the old folder first: don't unzip over it.
 
 ## New in 0.17.0
 
-- **Spirited Drive Manager.** The downloads now include it beside the game: pick a profile and press Play, with mouse, keys or gamepad. Its Setup page shows where your CD data, the game and your player folder are. It is also the base for what comes next: installing mods and making the game your own from one place. That is not in 0.17.0 yet.
-- **First-start assistant.** With no CD data yet, the Manager takes you through it step by step: your CD, where to keep your data, the copy, one question about usage data, then Play.
-- **Choose your data folder.** On a first install you can put the CD copy, saves, replays, settings and mods in another folder, for example on a second drive. Versions before 0.17.0 do not look there: if you go back to one, it asks for your CD again and keeps separate saves.
+### Manager
+
+- **Spirited Drive Manager.** The downloads now include it beside the game: pick a profile and press Play, with mouse, keys or gamepad. Its Setup page shows where your CD data, the game and your player folder are. This is the foundation for what comes next: installing mods and making the game your own, all from one place.
+- **First-start assistant.** With no CD data yet, the Manager welcomes you, says what it is going to do and takes you through it step by step: your CD, where to keep your data, the copy, one question about usage data, then Play.
+- **Choose your data folder.** On a first install you can put the CD copy, saves, replays, settings and mods in another folder, for example on a second drive.
+- **Move it later.** CHANGE on the Player folder row of Setup moves your data folder: it copies, checks the copy and only then deletes the old one. If the game is started with `--user` (a portable setup, or RecompLauncher), CHANGE is shaded.
+- **Where to find the Manager.** On Windows it is in the Start menu, and the installer offers to open it when it finishes. On macOS it is the second app in the DMG. With the .deb and the AppImage it has its own entry in the applications menu (the AppImage's entries can be removed in Setup).
+- **RecompLauncher:** its new "Open at start" setting chooses what Play opens: "Game" or "Manager".
+
+### Game
+
 - **Wheels and gamepads:** one with a switch or axis that stays pressed no longer locks the menus and the mouse.
 - **Clear map** (Restomod): the clear minimap now lines up with the rev counter on 16:9 and 21:9 screens, as it does on 4:3.
+- **Closing from outside** (kill, logout, shutdown) on macOS and Linux now also works while the first start's box is open.
 
 ## Always in the workshop
 
