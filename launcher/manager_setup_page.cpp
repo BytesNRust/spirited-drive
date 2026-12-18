@@ -49,6 +49,7 @@ void says(const Page &p, float x, float y, const char *text, ImU32 colour, float
     p.d->AddText(ImGui::GetFont(), pt * p.s, ImVec2(p.x(x), p.y(y)), colour, text, nullptr, width * p.s);
 }
 
+const float BUTTON_GAP = 140.0f;   // from a row's CHANGE to its OPEN
 float end_of(const Page &p) { return p.right - END_GAP; }      // the buttons' right edge
 float says_width(const Page &p) { return end_of(p) - TEXT_X - 132.0f; }   // the rows' words, clear of the buttons
 
@@ -117,7 +118,9 @@ void cd_row(Manager *m, const Page &p)
     if (given) SDL_strlcpy(size, "  (not copied by us)", sizeof size);
     else if (m->data.size[SETUP_FOLDER_DATA][0] != '\0') SDL_snprintf(size, sizeof size, "  (%s)", m->data.size[SETUP_FOLDER_DATA]);
     says_path(p, top + 30, "Installed: ", m->data.folder[SETUP_FOLDER_DATA], size);
-    if (word(p, "setup_open_data", "OPEN", end_of(p), top + 16)) m->folder_wanted = SETUP_FOLDER_DATA + 1;
+    // every row has OPEN and CHANGE on its title line, the one that does not apply shaded: the CD's is changed by a new first start
+    if (word(p, "setup_open_data", "OPEN", end_of(p) - BUTTON_GAP, top)) m->folder_wanted = SETUP_FOLDER_DATA + 1;
+    word(p, "setup_change_data", "CHANGE", end_of(p), top, false);
 }
 
 // the data folder's drive, asked once: not for each frame
@@ -216,7 +219,8 @@ void program_row(Manager *m, const Page &p)
     SDL_PathInfo info;
     if (m->game[0] != '\0' && SDL_GetPathInfo(m->game, &info) && info.type == SDL_PATHTYPE_FILE) says_path(p, top + 32, "Found: ", m->game, "");
     else says(p, TEXT_X, top + 32, manager_game_state(m), YELLOW, TEXT_PT, says_width(p));
-    if (word(p, "setup_choose_game", "CHANGE", end_of(p), top + 16, m->running == 0)) m->game_asked = 1;
+    word(p, "setup_open_game", "OPEN", end_of(p) - BUTTON_GAP, top, false);
+    if (word(p, "setup_choose_game", "CHANGE", end_of(p), top, m->running == 0)) m->game_asked = 1;
     const char *const entries = manager_menu_state(m);
     if (entries == nullptr) return;
     char line[64];
@@ -235,7 +239,7 @@ void player_row(Manager *m, const Page &p)
     if (known) says_path(p, top + 32, "", m->player_folder, size);
     else says(p, TEXT_X, top + 32, "Not found.", YELLOW, TEXT_PT, says_width(p));
     if (word(p, "setup_change_user", "CHANGE", end_of(p), top, known && m->data_base[0] != '\0' && m->installing == 0 && m->running == 0)) m->data_pick_asked = 1;
-    if (word(p, "setup_open_user", "OPEN", end_of(p) - 140, top, known)) m->folder_asked = 1;
+    if (word(p, "setup_open_user", "OPEN", end_of(p) - BUTTON_GAP, top, known)) m->folder_asked = 1;
 }
 
 // after a folder is picked there: what would be done, before it is
