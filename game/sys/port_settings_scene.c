@@ -11,12 +11,15 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include "game/sys/manager_start.h"
 #include "game/sys/port_settings_private.h"
 
 PlatformConfig port_platform_config(const char *title)
 {
     const PortSettings s = port_settings_load();
-    return (PlatformConfig){ port_screen_width(s.format), SCREEN_HEIGHT, title, s.scale_integer, s.fullscreen, s.refresh_hz };
+    /* port: a launcher's big picture mode (RECOMPLAUNCHER_MODE=bigpicture) starts full screen, for this run only: the setting is not changed */
+    const int fullscreen = s.fullscreen != 0 || big_picture_requested(getenv("RECOMPLAUNCHER_MODE"));
+    return (PlatformConfig){ port_screen_width(s.format), SCREEN_HEIGHT, title, s.scale_integer, fullscreen, s.refresh_hz };
 }
 
 static int conditions_on, conditions_time, conditions_weather;

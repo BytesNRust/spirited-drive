@@ -42,5 +42,10 @@ int main(void)
     there = NULL;
     CHECK_EQ_INT(manager_start_find("/opt/spirited-drive/", is_file, NULL, out, sizeof out), 0);
     CHECK_EQ_INT(manager_start_find(NULL, is_file, NULL, out, sizeof out), 0);
+    /* the launcher's big picture mode (RECOMPLAUNCHER_MODE): the game and the Manager start full screen */
+    CHECK_EQ_INT(big_picture_requested("bigpicture"), 1);
+    CHECK_EQ_INT(big_picture_requested(NULL), 0);
+    CHECK_EQ_INT(big_picture_requested(""), 0);
+    CHECK_EQ_INT(big_picture_requested("windowed"), 0);
     return TEST_REPORT();
 }
