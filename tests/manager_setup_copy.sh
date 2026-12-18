@@ -42,6 +42,12 @@ box=$(sed -n 's/^error box: //p' "$work/out" | tail -1)
 [ -n "$box" ] || fail "the failed copy's reason is not shown"
 echo "$box" | awk -F'|' '{ exit !($2 >= 190 && $2 + $4 <= 410 && $1 + $3 <= 936) }' || fail "the reason runs out of its panel: $box"
 
+# the fade to black comes at the assistant -> progress screen cut, and at progress -> the final question (the alpha is in the run's lines: "fade: A", per frame)
+TNFS_MANAGER_FADE=1 "$manager" --user "$work/fading" --game "$work/no-game" --frames 3 --click "drop:$cd_files" --click assist_next --click assist_next --click pad:up > "$work/out" 2>&1 || fail "the Manager did not run (fade)"
+for at in "copy: running" "copy: ask-usage"; do
+    sed -n "/^$at\$/,\$p" "$work/out" | grep -q '^fade: [1-9]' || fail "no fade at '$at'"
+done
+
 # the status block says the CD is there as soon as it is copied, while the question is still open
 mkdir "$work/asking"
 "$manager" --user "$work/asking" --game "$work/no-game" --frames 3 --click "drop:$cd_files" --click assist_next --click assist_next --click pad:up > "$work/out" 2>&1 || fail "the Manager did not run (asking)"

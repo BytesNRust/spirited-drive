@@ -331,7 +331,8 @@ static void fade_draw(Manager *m)
 {
     g_fade_alpha = 0;
     if (!g_fade_on) return;
-    const int scene = (int)m->page * 64 + m->assist_step * 2 + (m->installing != 0);
+    // the page, the assistant's step, and the screens that take the window: the copy's progress and its final question, the data moving
+    const int scene = (((int)m->page * 64 + m->assist_step * 2 + (m->installing != 0)) * 8 + (int)m->copy.state) * 4 + (int)m->relocate;
     if (g_scene >= 0 && scene != g_scene) g_fade_from = SDL_GetTicks();
     g_scene = scene;
     if (g_fade_from == 0) return;
