@@ -307,12 +307,12 @@ def red_relief(height, seed):
     return out.crop((m, m, out.width - m, out.height - m)).resize(out.size, Image.LANCZOS)
 
 
-def photo_dashboard(path, style):
-    """The progress screen's art: the same picture, darker, with the rev counter's relief lit over it (the lighter of the two,
-    so the dials read and the picture stays behind them)."""
-    base = photo_relief(path, style).point(lambda v: int(v * 0.5))
-    dial = red_relief(dashboard(), 11)
-    return ImageChops.lighter(base, dial.point(lambda v: int(v * 0.85)))
+def photo_dashboard(style):
+    """The progress screen's art as it was (the rev counter's relief, the pale &), softened as much as the picture behind the pages,
+    so the two look alike; no part of the picture is in it."""
+    img = red_relief(dashboard(), 11)
+    pale_amp(img, 772, 300)
+    return img.filter(ImageFilter.GaussianBlur(1.4 * K)) if style == "blur" else img.resize((img.width // (4 * K), img.height // (4 * K)), Image.BOX).resize(img.size, Image.NEAREST)
 
 
 def photo_relief(path, style):
@@ -349,7 +349,7 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--slab", required=True, help="Arvo-Bold.ttf")
     ap.add_argument("--out", type=Path, default=ROOT / "launcher/art", help="the folder the PNGs go to")
-    ap.add_argument("--photo", type=Path, help="the owner's picture: makes background.png and dashboard.png from it")
+    ap.add_argument("--photo", type=Path, help="the owner's picture: makes background.png from it, and dashboard.png softened the same way (without the picture)")
     ap.add_argument("--style", choices=("blur", "pixel"), default="blur", help="with --photo: slightly blurred, or low resolution scaled up")
     a = ap.parse_args()
     SLAB = a.slab
@@ -357,7 +357,7 @@ def main():
         global BAND_ALPHA
         BAND_ALPHA = 215
         save(photo_relief(a.photo, a.style), a.out / "background.png")
-        save(photo_dashboard(a.photo, a.style), a.out / "dashboard.png")
+        save(photo_dashboard(a.style), a.out / "dashboard.png")
         return
     img = red_relief(collage(), 7)
     pale_amp(img)
