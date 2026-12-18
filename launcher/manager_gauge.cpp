@@ -18,7 +18,7 @@ const float LEFT = 16.0f, PANEL_TOP = 548.0f;
 // the rev counter of the art and its sweep (turned 5 degrees to the left); the filling stays inside its ticks
 const float HUB_X = 465.0f, HUB_Y = 345.0f, FILL_R = 204.7f, FIRST_DEG = 145.0f, SWEEP_DEG = 240.0f, TO_RAD = 3.14159265f / 180.0f;
 const int STEPS = 120;
-const ImU32 CREAM = IM_COL32(0xE8, 0xD0, 0xB0, 255), WHITE = IM_COL32(0xF6, 0xF2, 0xEA, 255), BLACK = IM_COL32(0, 0, 0, 255);
+const ImU32 CREAM = IM_COL32(0xE8, 0xD0, 0xB0, 255), BLACK = IM_COL32(0, 0, 0, 255);
 const ImU32 YELLOW = IM_COL32(0xFF, 0xE2, 0x58, 255);
 
 // cream up to the middle of the counter, then orange to red, see-through: the numbers read under it
@@ -135,7 +135,7 @@ int manager_gauge_draw(SDL_Texture *art, float fraction, const char *file, long 
     sc.d->AddRectFilled(ImVec2(view->WorkPos.x, sc.to(0.0f, PANEL_TOP).y), ImVec2(end.x, sc.to(0.0f, PANEL_TOP + 2.0f).y), BLACK);
 
     ImFont *const display = manager_font_display(), *const body = ImGui::GetFont();
-    sc.write(display, 40.0f, LEFT - 3.0f, 96.0f, "SETUP", WHITE);
+    sc.write(display, 64.0f, LEFT - 3.0f, 93.0f, "SETUP");   // the size, colour and place of every page title
     char line[256];
     snprintf(line, sizeof line, "%d%%", static_cast<int>(f * 100.0f + 0.001f));
     ImFontBaked *const big = display->GetFontBaked(40.0f * sc.s);
