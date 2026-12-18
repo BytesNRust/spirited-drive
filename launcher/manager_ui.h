@@ -38,7 +38,7 @@ typedef struct {
     int report_asked;            /* the status block's links: a new Issue, the Discussions and the project's page, each opened in the browser */
     int feedback_asked;
     int star_asked;
-    int folder_asked;            /* Setup's PLAYER FOLDER, OPEN; the program opens the player folder */
+    int folder_asked;            /* Setup's PLAYER DATA, OPEN; the program opens the player folder */
     char message[MANAGER_MESSAGE]; /* what went wrong with the last run, "" when nothing did */
     char notice[MANAGER_MESSAGE];  /* why the chosen edition cannot be played, "" when it can */
     char noticed[EDITION_ID_MAX + 1]; /* the edition `notice` was made for */
@@ -125,7 +125,7 @@ int catalogue_entry_state(const Manager *m, const CatalogueEntry *e);
 
 /* one frame's widgets, between NewFrame and Render, over the whole window. Their names (ui_probe.h): the menu's rows page_play, page_setup, page_editions,
  * page_installed, page_catalogue (TNFS_CATALOGUE_PAGE builds); the Play page's and the status block's (manager_play_page.h);
- * the first-start assistant's assist_back, assist_next and assist_change (shaded when --user named the folder); Setup's setup_choose (then setup_choose_folder, setup_choose_iso or setup_choose_cancel), setup_choose_game, setup_use_anyway, setup_usage_yes, setup_usage_no, setup_open_data, setup_open_user and setup_change_user (move_yes and move_no after a folder is picked there); the progress screen's gauge_cancel; the Mods page's install and, per mod, remove_<id> (then remove_yes or remove_no), previous_<id> and update_<id> (the Catalogue page's too), use_<id> (Add to edition on the row of a mod no edition uses, then add_new or add_in_<edition>), and after an install add_to_edition (then add_new or add_in_<edition>), show_<id> (its name: the panel says it) and the Editions page's pick<row> (its row's name) */
+ * the first-start assistant's assist_back, assist_next and assist_change (shaded when --user named the folder); Setup's setup_choose (then setup_choose_folder, setup_choose_iso or setup_choose_cancel), setup_choose_game, setup_open_game, setup_use_anyway, setup_usage_yes, setup_usage_no, setup_open_data, setup_open_user and setup_change_user (move_yes and move_no after a folder is picked there); the progress screen's gauge_cancel; the Mods page's install and, per mod, remove_<id> (then remove_yes or remove_no), previous_<id> and update_<id> (the Catalogue page's too), use_<id> (Add to edition on the row of a mod no edition uses, then add_new or add_in_<edition>), and after an install add_to_edition (then add_new or add_in_<edition>), show_<id> (its name: the panel says it) and the Editions page's pick<row> (its row's name) */
 void manager_ui_frame(Manager *m);
 
 #ifdef __cplusplus

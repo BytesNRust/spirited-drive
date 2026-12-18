@@ -170,15 +170,17 @@ has "setup: 1=done 2=done 3=done 4=done"
 printf '0123456789' > "$work/player/gamedata/SIMDATA"
 mkdir "$work/player/gamedata/FRONTEND"
 dd if=/dev/zero of="$work/player/gamedata/FRONTEND/ART" bs=1024 count=2048 2>/dev/null
-run page_setup setup_open_data
+run page_setup setup_open_game
 has "game data: $work/player/gamedata (2.0 MB)"
-has "open folder: $work/player/gamedata"
+has "open folder: $work"
 grep -q '^versions: Manager [0-9]' "$work/out" || fail "no version line"
 # the program's folder and the player's own folder, which is measured without the CD copy
 printf '%01024d' 0 > "$work/player/notes.txt"
-run page_setup setup_open_data
+run page_setup
 has "game installed in: $work"
-has "open folder: $work/player/gamedata"
+# the player data row says ONE size, the CD copy included, and that --user named the folder (so it cannot be moved from Setup)
+has "player data: $work/player (2.0 MB in all)"
+has "player data can be moved: no"
 run page_setup setup_open_user
 grep -q "^your data: $work/player ([0-9]* KB)$" "$work/out" || fail "your data: $(grep '^your data' "$work/out")"
 has "open folder: $work/player"
