@@ -31,6 +31,12 @@ On the first start, Spirited Drive Manager asks for your CD (a folder with its f
 - **Wheels and gamepads:** one with a switch or axis that stays pressed no longer locks the menus and the mouse.
 - **Clear map** (Restomod): the clear minimap now lines up with the rev counter on 16:9 and 21:9 screens, as it does on 4:3.
 - **Closing from outside** (kill, logout, shutdown) on macOS and Linux now also works while the first start's box is open.
+- **Wide views:** cars you pass in wide views (21:9, higher field of view) no longer vanish at the side of the screen while still partly visible.
+- **Skid marks** are a bit narrower.
+- **Hiding the map** with M no longer makes it jump for a frame on wide screens.
+- **Warrior as rival:** a single race can now use the Warrior as the rival when the Warrior Rival Car switch is on.
+- **Rev counter** (Restomod '26): the T key hides and shows the rev counter in the external views.
+- **Replay from the race menu:** the gamepad no longer vibrates in it.
 
 ## Always in the workshop
 
