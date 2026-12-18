@@ -34,7 +34,13 @@ void race_buffet(RaceState *race, int32_t on)
 }
 
 /* port (replay_no_ffb) */
-int race_forces_replay_silent(const RaceState *race, int replay_no_ffb) { return replay_no_ffb != 0 && race != NULL && race->replay != 0; }
+int race_forces_replay_silent(const RaceState *race, int replay_no_ffb)
+{
+    enum { NO_CUT = -2 };   /* 00512f78 while no replay of the race plays (race_replay_seek.c) */
+    if (replay_no_ffb == 0 || race == NULL) return 0;
+    /* a replay file (race->replay), or the replay of the race's own menu: the race records and a cut plays */
+    return race->replay != 0 || (race->unknown_4fbb0c != 0 && race->unknown_512f78 > NO_CUT);
+}
 
 /* port (replay_no_ffb) */
 int race_forces_edge(int *was, int now)

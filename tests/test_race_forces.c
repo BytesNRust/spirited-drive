@@ -78,6 +78,26 @@ static void test_a_replay_is_silent_only_with_the_flag(void)
     CHECK_EQ_INT(race_forces_replay_silent(NULL, 1), 0);
 }
 
+/* the replay played from the race's menu (Replay, then the director's cut or the last minutes) is no file's replay: race->replay stays 0, the cut word (512f78) rises above -2 */
+static void test_the_replay_of_the_menu_is_silent(void)
+{
+    RaceState race;
+    memset(&race, 0, sizeof race);
+    race.unknown_4fbb0c = 1;      /* the race records */
+    race.unknown_512f78 = -2;     /* recording, no replay playing */
+    CHECK_EQ_INT(race_forces_replay_silent(&race, 1), 0);
+    race.unknown_512f78 = -1;     /* the last minutes play */
+    CHECK_EQ_INT(race_forces_replay_silent(&race, 1), 1);
+    CHECK_EQ_INT(race_forces_replay_silent(&race, 0), 0);   /* the flag decides, as for a file's replay */
+    race.unknown_512f78 = 2;      /* a cut of the director */
+    CHECK_EQ_INT(race_forces_replay_silent(&race, 1), 1);
+    race.unknown_512f78 = -2;     /* stopped: the stick shakes again */
+    CHECK_EQ_INT(race_forces_replay_silent(&race, 1), 0);
+    race.unknown_4fbb0c = 0;      /* a race that does not record never has a cut word set */
+    race.unknown_512f78 = 0;
+    CHECK_EQ_INT(race_forces_replay_silent(&race, 1), 0);
+}
+
 static void test_the_replay_clears_once_as_it_begins(void)
 {
     int was = 0;
@@ -94,6 +114,7 @@ int main(void)
     test_jolts_go_through_without_the_cheat();
     test_a_clock_held_at_zero_drops_the_jolt();
     test_a_replay_is_silent_only_with_the_flag();
+    test_the_replay_of_the_menu_is_silent();
     test_the_replay_clears_once_as_it_begins();
     return TEST_REPORT();
 }
