@@ -40,7 +40,7 @@ at_end() {
     "$manager" --user "$work/player" --game "$game" --frames 3 $clicks > "$work/out" 2>&1 || fail "the Manager did not run ($*)"
 }
 mkdir -p "$work/player/gamedata"
-printf 'mode=restomod\n' > "$work/player/manager.ini"   # these check Restomod's editions; a fresh install is Restored
+printf 'profile=restomod\n' > "$work/player/port.cfg"   # these check Restomod's editions; a fresh install is Restored
 : > "$work/player/gamedata/NFS_WIN.EXE"
 : > "$work/player/gamedata/.accepted"
 mkdir -p "$work/player/editions"

@@ -30,7 +30,8 @@ typedef struct {
 
 /* the last choice kept; when none was (or what was kept cannot be read), the mode port.cfg names, else Restored; and the standard edition */
 void play_choice_load(const char *player, PlayChoice *c);
-/* 1 when it was written (the player folder is made if it is not there) */
+/* 1 when it was written (the player folder is made if it is not there): edition and game in manager.ini, the mode as port.cfg's profile= line (the one store the game reads too;
+ * its other lines are kept). Not while the game runs: the caller checks */
 int play_choice_save(const char *player, const PlayChoice *c);
 
 typedef struct {

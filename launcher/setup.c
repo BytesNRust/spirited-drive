@@ -65,6 +65,28 @@ void setup_data(const char *game, const char *player, const char *given, SetupDa
     folder_size(d->folder[SETUP_FOLDER_DATA], NULL, d->size[SETUP_FOLDER_DATA], sizeof d->size[0]);
 }
 
+/* a log of a run of the game in `dir` (spirited-drive.log, or a run's time-stamped name; not the -command.log of a --help run) */
+static int game_logs_in(const char *dir)
+{
+    int count = 0, found = 0;
+    char **const names = SDL_GlobDirectory(dir, "spirited-drive*.log", 0, &count);
+    for (int i = 0; names != NULL && i < count && !found; i++) {
+        const size_t len = SDL_strlen(names[i]);
+        found = !(len >= 12 && SDL_strcmp(names[i] + len - 12, "-command.log") == 0);
+    }
+    SDL_free(names);
+    return found;
+}
+
+/* the game has run: it opens its log in the player folder's logs/ at every start (an older version left it beside the player's files, until the next run moves it). Nothing else of
+ * ours marks it: port.cfg is the Manager's too now (it keeps the mode there) */
+static int game_has_run(const char *player)
+{
+    char dir[1200];
+    SDL_snprintf(dir, sizeof dir, "%s/logs", player);
+    return game_logs_in(dir) || game_logs_in(player);
+}
+
 void setup_state(const char *player, int data_given, int mode_chosen, SetupState *s)
 {
     char cd[1200];
@@ -72,5 +94,5 @@ void setup_state(const char *player, int data_given, int mode_chosen, SetupState
     s->done[0] = s->installed || there(player, "gamedata");
     s->done[1] = s->installed;
     s->done[2] = s->done[1] && (mode_chosen || there(player, "manager.ini") || there(player, "port.cfg"));
-    s->done[3] = s->done[2] && there(player, "port.cfg");   /* the game writes it when it runs; a new install through the Manager does too (setup_copy.h) */
+    s->done[3] = s->done[2] && game_has_run(player);
 }

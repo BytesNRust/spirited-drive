@@ -396,6 +396,8 @@ static void data_folder_changed(Manager *m, char *player, size_t cap, const char
     SDL_strlcpy(player, target, cap);
     SDL_strlcpy(m->catalogue->player, player, sizeof m->catalogue->player);
     play_choice_load(player, &m->choice);
+    m->mode_kept = m->choice.mode;
+    SDL_strlcpy(m->edition_kept, m->choice.edition, sizeof m->edition_kept);
     editions_read(m);
     m->cd_set = installed_find_cd();
     m->free_stale = m->rows_stale = m->detail_stale = 1;
@@ -657,6 +659,8 @@ int main(int argc, char **argv)
     m.game = game;
     m.model = &model;
     play_choice_load(player, &m.choice);
+    m.mode_kept = m.choice.mode;
+    SDL_strlcpy(m.edition_kept, m.choice.edition, sizeof m.edition_kept);
     game_program(&o, m.choice.game, game, sizeof game);
     printf("player folder: %s\n", player);
     printf("game: %s\n", game[0] != '\0' ? game : "not found");
@@ -703,6 +707,11 @@ int main(int argc, char **argv)
         if (m.quit_asked) {   /* the menu's EXIT */
             if (scripted) puts("exit asked");
             break;
+        }
+        if (!m.running && (m.choice.mode != m.mode_kept || strcmp(m.choice.edition, m.edition_kept) != 0)) {   /* another mode or edition picked: the game's own files take it now, so a direct start agrees */
+            m.mode_kept = m.choice.mode;
+            SDL_strlcpy(m.edition_kept, m.choice.edition, sizeof m.edition_kept);
+            play_choice_save(m.player_folder, &m.choice);
         }
         relocate_step(&m, &move, player, sizeof player, o.data);
         if (m.relocate != RELOCATE_RUNNING) {

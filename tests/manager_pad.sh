@@ -21,7 +21,7 @@ run() {
     "$manager" --user "$work/player" --game "$game" --frames 3 $clicks > "$work/out" 2>&1 || fail "the Manager did not run ($*)"
 }
 mkdir -p "$work/player/gamedata"
-printf 'mode=restomod\n' > "$work/player/manager.ini"   # these check Restomod's editions; a fresh install is Restored
+printf 'profile=restomod\n' > "$work/player/port.cfg"   # these check Restomod's editions; a fresh install is Restored
 : > "$work/player/gamedata/NFS_WIN.EXE"   # a copy of the CD: Setup does not hold the Manager
 mkdir -p "$work/player/editions"   # an edition besides Standard: the edition is offered
 printf 'name=Alpha\ncars=viper\ntracks=alpine\n' > "$work/player/editions/alpha.ini"
@@ -41,7 +41,7 @@ run pad:a
 # Start plays from anywhere
 run pad:start
 [ -f "$work/args" ] || fail "Start did not play"
-[ "$(tr '\n' ' ' < "$work/args")" = "--user $work/player --mode restomod --edition original " ] || fail "Start played with: $(tr '\n' ' ' < "$work/args")"
+[ "$(tr '\n' ' ' < "$work/args")" = "--user $work/player " ] || fail "Start played with: $(tr '\n' ' ' < "$work/args")"
 
 # the D-pad: left from PLAY to the edition, up from it to the profile radios
 run pad:left
