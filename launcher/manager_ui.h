@@ -72,6 +72,7 @@ typedef struct {
     SDL_Texture *gauge;          /* the progress screen's art */
     int mode_chosen;             /* a mode radio was clicked: Setup's third step */
     int quit_asked;              /* the menu's EXIT */
+    int launched;                /* the game has just started: the window closes (a scripted run says so and stays) */
 
     InstalledRow rows[INSTALLED_MAX];
     SDL_Texture *cards[INSTALLED_MAX];  /* each row's card.png, NULL when it has none */

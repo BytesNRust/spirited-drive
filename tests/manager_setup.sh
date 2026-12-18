@@ -61,7 +61,7 @@ run pad:l1
 
 # NEXT goes to the CD; BACK there returns to the welcome
 run assist_next
-has "assistant: 1 cd=-"
+has "assistant: 1 cd=- button=CHOOSE"
 run assist_next assist_back
 [ "$(last assistant)" = "welcome" ] || fail "BACK on step 1: $(last assistant)"
 
@@ -80,18 +80,18 @@ run assist_next setup_choose setup_choose_cancel
 # the assistant: the CD chosen (dropped on the welcome too) copies nothing yet; NEXT shows where the data goes, with the free space; BACK goes back a step and keeps the CD
 mkdir "$work/chosen"
 run "drop:$work/chosen"
-has "assistant: 1 cd=$work/chosen"
+has "assistant: 1 cd=$work/chosen button=CHANGE"
 ! grep -q '^copy: ' "$work/out" || fail "the CD was copied before INSTALL"
 run "drop:$work/chosen" assist_next
 has "assistant: 2 data=$work/player"
 grep -qE '^free space: [0-9]+(\.[0-9])? [GM]B free$' "$work/out" || fail "no free space: $(grep '^free' "$work/out")"
 ! grep -q '^copy: ' "$work/out" || fail "the CD was copied at step 2"
 run "drop:$work/chosen" assist_next assist_back
-[ "$(last assistant)" = "1 cd=$work/chosen" ] || fail "BACK from step 2: $(last assistant)"
+[ "$(last assistant)" = "1 cd=$work/chosen button=CHANGE" ] || fail "BACK from step 2: $(last assistant)"
 run "drop:$work/chosen" assist_back
 [ "$(last assistant)" = "welcome" ] || fail "BACK on step 1 with the CD chosen: $(last assistant)"
 run "drop:$work/chosen" assist_back assist_next
-[ "$(last assistant)" = "1 cd=$work/chosen" ] || fail "the CD chosen was forgotten on the way back: $(last assistant)"
+[ "$(last assistant)" = "1 cd=$work/chosen button=CHANGE" ] || fail "the CD chosen was forgotten on the way back: $(last assistant)"
 
 # EXIT, the menu's last row, closes the Manager, with no copy of the CD too: nothing after it is pressed
 run page_exit report_link
@@ -118,7 +118,7 @@ mkdir "$work/junk"
 export TNFS_STATS_DRYRUN=9.9.9 TNFS_NO_SEND=1
 run "drop:$work/junk" assist_next assist_next
 has "copy: refused"
-[ "$(last assistant)" = "1 cd=$work/junk" ] || fail "a refused CD did not come back to step 1: $(last assistant)"
+[ "$(last assistant)" = "1 cd=$work/junk button=CHANGE" ] || fail "a refused CD did not come back to step 1: $(last assistant)"
 has "why: The game's files are not there."
 counted first_start || fail "the first start was not counted"
 counted wizard_rejected_missing || fail "the refusal was not counted on closing"
