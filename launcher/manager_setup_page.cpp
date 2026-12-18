@@ -199,7 +199,7 @@ void assistant(Manager *m, const Page &p)
     }
     if (m->assist_step == 1) {
         put(p, p.x(TEXT_X), p.y(top), "1. YOUR CD", LABEL_PT, CREAM);
-        says(p, TEXT_X, top + 40, "Your original CD, as a folder or an .iso. We copy it; the disc is not changed.", CREAM, TEXT_PT, says_width(p) + 100);
+        says(p, TEXT_X, top + 40, "The CD of the original The Need for Speed (1996), the PC Special Edition, as a folder with its files or an .iso. We copy it; the disc is not changed.", CREAM, TEXT_PT, says_width(p) + 100);
         if (chosen) says_path(p, top + 90, "", m->cd_source, "");
         else says(p, TEXT_X, top + 90, "Choose your CD folder or .iso", DIM, TEXT_PT, says_width(p));   // empty: CHOOSE (nothing to change yet); filled: CHANGE
         if (word(p, "setup_choose", chosen ? "CHANGE" : "CHOOSE", end_of(p), top + 90, m->installing == 0)) ImGui::OpenPopup("cd_kind");
