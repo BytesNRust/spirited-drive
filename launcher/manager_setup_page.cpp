@@ -44,6 +44,8 @@ const float LABEL_PT = 26.0f, BUTTON_PT = 26.0f, SMALL_PT = 14.0f;
 
 void says(const Page &p, float x, float y, const char *text, ImU32 colour, float pt, float width)
 {
+    const float shadow = shadow_of(pt) * p.s;
+    p.d->AddText(ImGui::GetFont(), pt * p.s, ImVec2(p.x(x) + shadow, p.y(y) + shadow), SHADOW, text, nullptr, width * p.s);
     p.d->AddText(ImGui::GetFont(), pt * p.s, ImVec2(p.x(x), p.y(y)), colour, text, nullptr, width * p.s);
 }
 

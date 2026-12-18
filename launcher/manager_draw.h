@@ -14,6 +14,7 @@ const ImU32 LIT = YELLOW, SHADE = IM_COL32(0xF8, 0xC8, 0x00, 60);
 const float DESIGN_W = 960.0f, DESIGN_H = 640.0f;
 const float PANEL_X = 236.0f;    // where the pages' panel starts
 const float MENU_END = 232.0f;   // where the text menu and its gap end (manager_ui.cpp)
+const float PAGE_Y = 168.0f;     // where the pages start under the header: the menu's top, which does not shrink with the window
 const float TEXT_PT = 18.0f;     // the body face's lines on Play and Setup, the size of the approved mock-up's
 
 // The design's points on the window: sizes and places shrink together when the pad's larger style would not fit them
@@ -22,9 +23,10 @@ struct Page {
     ImFont *font;
     ImVec2 at, size;
     float s, left;   // the scale, and where the panel starts
+    float dpi;       // the display's scale: the header and the menu keep it, the pages' places below them shrink with `s`
     float right;     // where the pages' panel ends, in design points: it keeps its margin from the window's right edge
     float x(float design) const { return left + (design - PANEL_X) * s; }
-    float y(float design) const { return at.y + design * s; }
+    float y(float design) const { return at.y + PAGE_Y * dpi + (design - PAGE_Y) * s; }   // PAGE_Y stays where the menu starts
     float from_right(float design) const { return at.x + size.x - (DESIGN_W - design) * s; }
     float from_bottom(float design) const { return at.y + size.y - (DESIGN_H - design) * s; }
 };
@@ -39,6 +41,8 @@ void put_on_baseline(const Page &p, float x, float base, const char *text, float
 void halo(const Page &p, float x, float y, const char *text, float pt);
 // The Play and Setup pages to a pad or the arrow keys are three columns: the menu, the panel's choices, and PLAY or the panel's buttons with the links under them
 enum NavColumn { NAV_MENU, NAV_MIDDLE, NAV_RIGHT, NAV_COLUMNS };
+// One shadow for every word, down and to the right, as the original installer's: a sixteenth of the size, two points at least (design points)
+inline float shadow_of(float pt) { return pt / 16.0f > 2.0f ? pt / 16.0f : 2.0f; }
 // a place the player can press; `lit` while the pointer, the pad's focus or a press is on it: then it is yellow with dark red on it
 bool spot(const char *probe, const ImVec2 &from, const ImVec2 &to, bool *lit, NavColumn column, bool preferred = false);
 // before an item is drawn: it takes the focus if it was handed to it

@@ -103,6 +103,8 @@ typedef struct {
 /* why the last copy of the CD was not taken or failed, "" when neither */
 void manager_copy_why(const SetupCopy *c, char *out, size_t cap);
 const char *manager_page_name(ManagerPage page);
+/* the Play page as drawn last: 2 while the profile and what it is sit side by side, 1 when the window is too narrow and the explanation goes under the profile */
+int manager_play_columns(void);
 const char *manager_game_state(const Manager *m);   /* Setup's line for the game program: found and the version, or what to do */
 const char *manager_menu_state(const Manager *m);     /* Setup's word for the applications-menu entries, NULL when it says nothing */
 #define MANAGER_MODS_NOTE "Mods are used in Restomod's editions; Stock and Restored load none."
