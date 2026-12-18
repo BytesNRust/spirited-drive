@@ -498,6 +498,7 @@ static void play_step(Manager *m, PlayRun *run, const char *user, int managed_up
         play_args(m->game, user, managed_updates, data, &m->choice, args);
         play_choice_save(m->player_folder, &m->choice);
         m->running = play_start(run, args, why, sizeof why);
+        m->launched = m->running;
         if (!m->running) {
             snprintf(m->message, sizeof m->message, "The game could not be started. Check Setup, or choose the game again.");
             printf("game not started: %s\n", why);   /* the technical text: the log, not the window */
@@ -693,6 +694,11 @@ int main(int argc, char **argv)
         const ManagerPage before = m.page;
         manager_window_frame(&m);
         if (highlight_sound_frame() && scripted) puts("sound: highlight");
+        if (m.launched) {   /* the game runs: the Manager is done, unless a failed start or a scripted run needs it */
+            m.launched = 0;
+            if (scripted) puts("window closes: the game started");
+            else break;
+        }
         if (m.quit_asked) {   /* the menu's EXIT */
             if (scripted) puts("exit asked");
             break;
@@ -740,7 +746,7 @@ int main(int argc, char **argv)
             if (m.page == PAGE_SETUP && m.data_missing[0] != '\0') printf("data missing: %s\n", m.data_missing);
             if (m.page == PAGE_SETUP && !m.setup.installed && m.data_missing[0] == '\0' && m.copy.state != SETUP_COPY_ASK_USAGE) {
                 if (m.assist_step == 0) puts("assistant: welcome");
-                else if (m.assist_step == 1) printf("assistant: 1 cd=%s\n", m.cd_source[0] != '\0' ? m.cd_source : "-");
+                else if (m.assist_step == 1) printf("assistant: 1 cd=%s button=%s\n", m.cd_source[0] != '\0' ? m.cd_source : "-", m.cd_source[0] != '\0' ? "CHANGE" : "CHOOSE");
                 else printf("assistant: 2 data=%s\nfree space: %s\n", m.player_folder, m.free_space);
             }
             if (m.page == PAGE_SETUP && manager_menu_state(&m) != NULL) printf("menu: %s\n", manager_menu_state(&m));

@@ -36,6 +36,7 @@ stub 0
 run play
 started "--mode restored"
 has "game ended: 0"
+has "window closes: the game started"   # a real run ends the window here; a scripted one says so and stays
 
 run mode_restomod edition edition_alpha play
 started "--mode restomod --edition alpha"
