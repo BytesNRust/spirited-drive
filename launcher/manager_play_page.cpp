@@ -19,6 +19,9 @@ namespace {
 
 // two columns, the profiles and what the one chosen is (with the editions under it): the panel ends above the big PLAY
 const float PANEL_Y = 168.0f, PANEL_W = 240.0f, ABOUT_X = 498.0f, EDITION_Y = 338.0f, ABOUT_MIN = 330.0f;   // the explanation's column needs ABOUT_MIN: narrower, it goes under the profile
+const float PLAY_MARGIN = 22.0f;   // from the status block's rule to DRIVE's baseline
+const float RULE_Y = 472.0f;
+const float DRIVE_PT_NARROW = 56.0f;   // the big word's size when the window is narrow (running: 40)
 const float ABOUT_PT = 20.0f, ABOUT_BODY_PT = 16.0f;
 int g_columns = 2;
 
@@ -27,7 +30,7 @@ struct Layout {
     int columns;
     float about_x, about_y, about_width, bottom;
     float left_bottom;   // where the profiles' box ends; the explanation's box (box_x, box_y) is beside it or, in one column, under it
-    float box_x, box_y;
+    float box_x, box_y, box_right;
 };
 
 // the explanation's heading and the lines under it, in design points: the second starts below the first (10 points of air, 30 at least)
@@ -51,20 +54,28 @@ Layout layout_of(const Manager *m, const Page &p)
     if (l.columns == 2) {
         l.about_x = ABOUT_X, l.about_y = 182.0f, l.about_width = wide;
         l.bottom = l.left_bottom = SDL_max(346.0f, edition_bottom + 16.0f);
-        l.box_x = PANEL_X + PANEL_W + 8.0f, l.box_y = PANEL_Y;
+        l.box_x = PANEL_X + PANEL_W + 8.0f, l.box_y = PANEL_Y, l.box_right = p.right;
     } else {
         l.left_bottom = SDL_max(346.0f, edition_bottom + 16.0f);
         l.box_x = PANEL_X, l.box_y = l.left_bottom + 8.0f;
+        l.box_right = p.right;
         l.about_x = 258.0f, l.about_y = l.box_y + 14.0f, l.about_width = p.right - 24.0f - 258.0f;
         l.bottom = l.about_y + about_height(m, p, l.about_width) + 16.0f;
+        // the big DRIVE is at the box's bottom right: where the box would reach it, the box ends before it
+        const float drive_top = RULE_Y - PLAY_MARGIN - 0.8f * DRIVE_PT_NARROW;
+        if (l.bottom > drive_top - 6.0f) {
+            const float keep = width_of(p, "DRIVE", DRIVE_PT_NARROW) / p.s + 40.0f;
+            l.box_right = p.right - keep;
+            l.about_width = l.box_right - 12.0f - l.about_x;
+            l.bottom = l.about_y + about_height(m, p, l.about_width) + 16.0f;
+        }
     }
     return l;
 }
-const float PLAY_MARGIN = 22.0f;   // from the status block's rule to PLAY's baseline
 const float ROW_X = 250.0f, ROW_END = PANEL_X + PANEL_W - 14.0f;   // the panel's rows, lit across its width
 const ImU32 FOOTER = IM_COL32(0x18, 0, 0, 215);
 const float LABEL_X = 132.0f, VALUE_X = 336.0f;   // the status's columns: labels from the left, values in their own
-const float EDGE = 26.0f, LEFT = 16.0f, RULE_Y = 472.0f;
+const float EDGE = 26.0f, LEFT = 16.0f;
 const float ROWS[4] = { 506.0f, 540.0f, 574.0f, 608.0f };   // the baselines the status rows and the links share
 const char *const MISSING = "\xE2\x80\x94";
 const char *const STANDARD = "Standard";
@@ -160,7 +171,7 @@ void play_word(Manager *m, const Page &p)
 {
     const bool can_play = !(m->game[0] == '\0' || m->running || m->installing);
     const char *word = m->running ? "RUNNING" : "DRIVE";
-    const float pt = g_columns == 1 ? (m->running ? 44.0f : 72.0f) : m->running ? 60.0f : 96.0f;   // 96 is the size before a mock-up round made it larger by mistake; smaller where the explanation goes under the profile
+    const float pt = g_columns == 1 ? (m->running ? 40.0f : DRIVE_PT_NARROW) : m->running ? 60.0f : 96.0f;   // 96 is the size before a mock-up round made it larger by mistake; smaller where the explanation goes under the profile
     const float right = p.from_right(934), base = p.from_bottom(RULE_Y) - PLAY_MARGIN * p.s, x = right - width_of(p, word, pt), top = base - ascent_of(p, pt);
     bool lit = false;
     ImGui::BeginDisabled(!can_play);
@@ -243,7 +254,7 @@ void manager_play_page(Manager *m)
     g_columns = l.columns;
     // each column has its box: the profiles, and what the one chosen is (under them when the window is narrow)
     p.d->AddRectFilled(ImVec2(p.x(PANEL_X), p.y(PANEL_Y)), ImVec2(p.x(l.columns == 2 ? PANEL_X + PANEL_W : p.right), p.y(l.left_bottom)), PANEL);
-    p.d->AddRectFilled(ImVec2(p.x(l.box_x), p.y(l.box_y)), ImVec2(p.x(p.right), p.y(l.bottom)), PANEL);
+    p.d->AddRectFilled(ImVec2(p.x(l.box_x), p.y(l.box_y)), ImVec2(p.x(l.box_right), p.y(l.bottom)), PANEL);
     profile_radios(m, p);
     profile_about(m, p, l);
     edition_selector(m, p);

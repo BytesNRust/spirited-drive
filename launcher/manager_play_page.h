@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
-/* The Manager's Play page (notes/work/manager-installer-look, round 19): the profile, the edition and PLAY, and the status block with the project's links under them.
+/* The Manager's Drive page (notes/work/manager-installer-look, round 19): the profile, the edition and DRIVE, and the status block with the project's links under them.
  * Both are drawn straight on the window, at the places of the 960 x 640 design. */
 #ifndef TNFS_MANAGER_PLAY_PAGE_H
 #define TNFS_MANAGER_PLAY_PAGE_H

@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
-/* What Play does, with no window: the player's last choice of mode and edition (<player folder>/manager.ini), the editions there are, the game's
+/* What Drive does, with no window: the player's last choice of mode and edition (<player folder>/manager.ini), the editions there are, the game's
  * arguments for a choice, and the game run as its own process. */
 #ifndef TNFS_MANAGER_PLAY_H
 #define TNFS_MANAGER_PLAY_H
