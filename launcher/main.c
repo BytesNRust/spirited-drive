@@ -698,6 +698,7 @@ int main(int argc, char **argv)
     for (int frame = 0; manager_window_events(&m); frame++) {
         const ManagerPage before = m.page;
         manager_window_frame(&m);
+        if (scripted && getenv("TNFS_MANAGER_FADE") != NULL) printf("fade: %d\n", manager_window_fade_alpha());
         if (highlight_sound_frame() && scripted) puts("sound: highlight");
         if (m.launched) {   /* the game runs: the Manager is done, unless a failed start or a scripted run needs it */
             m.launched = 0;
