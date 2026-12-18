@@ -6,6 +6,7 @@
 #include "game/race/view.h"
 #include "game/sys/fixed_math.h"
 
+#include <math.h>
 #include <string.h>
 
 enum { SKID_FROM = 0x3c0000, SKID_TYRES = 3, MARK_STEP = 0xa666, MARK_SMOOTH = 0x30000, BEFORE_FIRST = 0x7d,
@@ -74,6 +75,21 @@ static int32_t stroke_width(const SkidView *v, int32_t z, int32_t halve)
     return v->scale > 1 ? w * v->scale : w;
 }
 
+/* port (owner 12-18): the marks are 10 % narrower, trimmed from the OUTER edge: the stroke gets `trim` pixels thinner and its line moves half of them toward the
+ * car (side: which side of the mark's centre the tyre is on, in the camera's x), so the inner edge stays; the same share at every render scale */
+static int32_t narrowed(int32_t w) { return w - (w + 5) / 10; }
+
+static void inward(int32_t w, int side, int32_t a[2], int32_t e[2])
+{
+    const int32_t shift = (w + 5) / 10 / 2;
+    const double dx = e[0] - a[0], dy = e[1] - a[1], len = sqrt(dx * dx + dy * dy);
+    if (shift == 0 || len == 0) return;
+    double px = -dy / len, py = dx / len;   /* the line's normal */
+    if ((px > 0) == (side > 0)) px = -px, py = -py;   /* toward the car: against the tyre's side */
+    const int32_t ox = (int32_t)lround(px * shift), oy = (int32_t)lround(py * shift);
+    a[0] += ox, a[1] += oy, e[0] += ox, e[1] += oy;
+}
+
 typedef struct {
     const SkidView *v;
     SkidMarks *m;
@@ -83,7 +99,7 @@ typedef struct {
 } DrawPass;
 
 /* Corner k of mark cur, placed; joined to the newer mark prev's. */
-static void draw_corner(const DrawPass *p, int32_t cur, int32_t prev, int k, int joined)
+static void draw_corner(const DrawPass *p, int32_t cur, int32_t prev, int k, int joined, int side)
 {
     int32_t *c = p->m->marks[cur], *b = p->m->marks[prev];
     int32_t *cc = c + SKID_CAMERA + 3 * k, *bc = b + SKID_CAMERA + 3 * k;
@@ -100,8 +116,9 @@ static void draw_corner(const DrawPass *p, int32_t cur, int32_t prev, int k, int
     if (!joined) return;
     const int pair = k < 2 ? SKID_FRONT_ON : SKID_REAR_ON;
     if (b[pair] == 0 || c[pair] == 0) return;
-    const int32_t w = stroke_width(p->v, bc[2] >= cc[2] ? bc[2] : cc[2], p->halve);
-    const int32_t *a = c + SKID_SCREEN + 2 * k, *e = b + SKID_SCREEN + 2 * k;
+    const int32_t full = stroke_width(p->v, bc[2] >= cc[2] ? bc[2] : cc[2], p->halve), w = narrowed(full);
+    int32_t a[2] = { c[SKID_SCREEN + 2 * k], c[SKID_SCREEN + 2 * k + 1] }, e[2] = { b[SKID_SCREEN + 2 * k], b[SKID_SCREEN + 2 * k + 1] };
+    inward(full, side, a, e);
     if (p->every) skid_stroke(p->v->target, p->v->remap, a[0], a[1], e[0], e[1], p->s, p->t, w);
     else thick_line_shade(p->v->target, p->v->remap, a[0], a[1], e[0], e[1], w);
 }
@@ -117,7 +134,7 @@ static void draw_mark(const DrawPass *p, int32_t cur, int32_t prev, int joined)
         int32_t *cc = c + SKID_CAMERA + 3 * k;
         mat3_apply(c + 3 * k, mv->camera_matrix, cc);
         for (int i = 0; i < 3; i++) cc[i] = x_add(cc[i], at[i]);
-        draw_corner(p, cur, prev, k, joined);
+        draw_corner(p, cur, prev, k, joined, cc[0] > at[0] ? 1 : -1);
     }
 }
 
