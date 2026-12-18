@@ -337,11 +337,14 @@ def photo_relief(path, style):
     return img
 
 
-def save(img, out):
+def save(img, out, truecolour=False):
     header(img)
     out.parent.mkdir(parents=True, exist_ok=True)
-    # 256 colours with dither: the picture is one red and its lights, and the PNG goes into the program (1.5 MB, not 3.4)
-    img.convert("RGB").quantize(256, dither=Image.FLOYDSTEINBERG).save(out, optimize=True)
+    if truecolour:  # a softened picture: a 256-colour dither would show as grain and ragged edges in it
+        img.convert("RGB").save(out, optimize=True)
+    else:
+        # 256 colours with dither: the picture is one red and its lights, and the PNG goes into the program (1.5 MB, not 3.4)
+        img.convert("RGB").quantize(256, dither=Image.FLOYDSTEINBERG).save(out, optimize=True)
     print(f"{out}: {img.width}x{img.height}, {out.stat().st_size} bytes")
 
 
@@ -357,8 +360,8 @@ def main():
     if a.photo is not None:
         global BAND_ALPHA
         BAND_ALPHA = 215
-        save(photo_relief(a.photo, a.style), a.out / "background.png")
-        save(photo_dashboard(a.style), a.out / "dashboard.png")
+        save(photo_relief(a.photo, a.style), a.out / "background.png", truecolour=True)
+        save(photo_dashboard(a.style), a.out / "dashboard.png", truecolour=True)
         return
     img = red_relief(collage(), 7)
     pale_amp(img)
