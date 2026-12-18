@@ -170,8 +170,9 @@ void assistant(Manager *m, const Page &p)
         put(p, p.x(TEXT_X), p.y(top), "WELCOME", LABEL_PT, CREAM);
         says(p, TEXT_X, top + 40,
              "Spirited Drive is The Need for Speed (1996) on a new open-source engine.\n"
-             "This is its installer.\n\nIt sets the game up in two steps:\n"
-             "1. Your CD: choose your original CD, as a folder or an .iso.\n"
+             "It brings no game data, so you start with your own CD. This assistant takes you through the install and gets the game ready. When it is done, the disc can go back to its shelf for good.\n\n"
+             "It works in two steps:\n"
+             "1. Your CD: the folder or the .iso.\n"
              "2. Your data: where the copy, your saves and your mods go.\n"
              "Then it copies your CD and you can play.",
              CREAM, TEXT_PT, says_width(p) + 100);
