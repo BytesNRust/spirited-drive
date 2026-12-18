@@ -632,6 +632,7 @@ int main(int argc, char **argv)
     if (!SDL_InitSubSystem(SDL_INIT_GAMEPAD)) fprintf(stderr, "Spirited Drive Manager: no gamepad support: %s\n", SDL_GetError());   /* the mouse and keyboard are enough */
     const AppImageMenuResult menu = appimage_menu_start(o.managed_updates);   /* an AppImage: the game and the Manager in the applications menu */
     char player[PATH_CAP], game[PATH_CAP];
+    data_folder_use_beside(o.user, SDL_GetBasePath());   /* a recompdata folder beside the Manager is the player's folder, as the game takes it */
     player_folder(&o, player, sizeof player);
 
     if (player[0] != '\0') platform_set_user_dir(player);

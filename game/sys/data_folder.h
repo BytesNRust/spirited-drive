@@ -38,6 +38,12 @@ void data_folder_resolve(const char *user, const char *env, const char *base, Da
 /* data_folder_resolve with $TNFS_PREF_DIR and the system's own folder (SDL_GetPrefPath, which makes it; not asked when --user or the variable says where) */
 void data_folder_find(const char *user, DataFolder *out);
 
+/* A "recompdata" folder beside the program (`install`, with its trailing separator: SDL_GetBasePath) is the player's folder when neither --user (`user`) nor
+ * $TNFS_PREF_DIR says one: RecompLauncher keeps the game's data there, and the Manager opened by hand from the install folder must see the same. Sets
+ * $TNFS_PREF_DIR to it (so the game, the Manager and what they start agree) and returns 1; 0 and nothing changed otherwise. Call before the player's folder is
+ * looked for. */
+int data_folder_use_beside(const char *user, const char *install);
+
 /* Writes location.cfg for `dir` atomically (and the mark in `dir`), or removes it when `dir` is the base. `dir` must be an existing folder. 1, or 0 with `why`.
  * This is Setup's "Choose folder" and "use this folder": nothing is copied. */
 int data_folder_point(const char *base, const char *dir, char *why, size_t why_cap);

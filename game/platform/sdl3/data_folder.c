@@ -132,6 +132,17 @@ void data_folder_find(const char *user, DataFolder *out)
     SDL_free(base);
 }
 
+int data_folder_use_beside(const char *user, const char *install)
+{
+    const char *const env = SDL_getenv("TNFS_PREF_DIR");
+    if ((user != NULL && user[0] != '\0') || (env != NULL && env[0] != '\0') || install == NULL || install[0] == '\0') return 0;
+    char dir[DATA_FOLDER_PATH];
+    char folder[DATA_FOLDER_PATH];
+    if (!as_folder(install, dir, sizeof dir) || (size_t)SDL_snprintf(folder, sizeof folder, "%srecompdata/", dir) >= sizeof folder) return 0;
+    if (!is_directory(folder)) return 0;
+    return SDL_SetEnvironmentVariable(SDL_GetEnvironment(), "TNFS_PREF_DIR", folder, true) ? 1 : 0;
+}
+
 static int failed(char *why, size_t why_cap, const char *what)
 {
     SDL_snprintf(why, why_cap, "%s: %s", what, SDL_GetError());
