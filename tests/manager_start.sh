@@ -34,7 +34,11 @@ mkdir -p "$work/copy/gamedata"
 dd if=/dev/zero of="$work/copy/gamedata/NFS_WIN.EXE" bs=1 count=0 seek=1069056 2>/dev/null   # the right size, so it counts as installed; not the program
 run --user "$work/copy"
 [ "$rc" = 0 ] || fail "an unusable NFS_WIN.EXE: exit $rc: $(tail -3 "$work/log")"
-[ "$(opened)" = "--user $work/copy" ] || fail "an unusable NFS_WIN.EXE: the Manager got '$(opened)'"
+[ "$(opened)" = "--user $work/copy --first-play" ] || fail "an unusable NFS_WIN.EXE: the Manager got '$(opened)'"   # a new install with a copy: the first opening, which the Manager's own checks then follow
+# the same copy once the first opening was asked: the Manager only for the exe's problem, as before
+printf 'usage_asked=1\n' > "$work/copy/stats.cfg"
+run --user "$work/copy"
+[ "$(opened)" = "--user $work/copy" ] || fail "an unusable NFS_WIN.EXE after the first opening: the Manager got '$(opened)'"
 
 run --user "$work/u" --data "$work/nothing"
 [ -z "$(opened)" ] || fail "--data opened the Manager"

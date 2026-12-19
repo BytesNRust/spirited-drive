@@ -508,6 +508,7 @@ static int plays_the_game(const Options *opt)
     return opt->view == NULL && opt->replay == NULL && opt->movie == NULL && opt->drive == NULL && opt->track == NULL;
 }
 
+static int first_play_unseen;   /* the box that says what is counted could not be shown: nothing of this start is counted */
 static void count_first_start(void) { port_stats_event(STATS_FIRST_START); }   /* port: once per install, only with the switch On; a dev build sends nothing */
 static void usage_answered(int yes) { port_stats_event(yes ? STATS_USAGE_YES : STATS_USAGE_NO); }   /* port: the same, with no ID */
 
@@ -537,6 +538,7 @@ static int resolve_data_root(const Options *opt, char *out, size_t out_size, int
         /* port: a copy made before this start (RecompLauncher's Easy Setup runs no wizard): the question the wizard would have asked comes now, once */
         if (*players_copy && new_install && plays_the_game(opt) && !port_stats_usage_was_asked()) {
             if (first_run_ask_usage(usage_answered)) port_stats_usage_mark_asked();
+            else first_play_unseen = 1;
         }
         return 1;
     }
@@ -570,7 +572,7 @@ static int setup_cd_command(const char *source)
         return SETUP_CD_FAILED;
     }
     if (data_looks_installed(copy)) {
-        printf("progress 1.00 The CD is copied already\n");
+        printf("progress 1 Already built\n");
         return SETUP_CD_OK;
     }
     if (source == NULL) {
@@ -652,7 +654,7 @@ int main(int argc, char **argv)
         }
         return engine_audition_run(cd, opt.engine_sound, opt.engine_own, opt.wav);
     }
-    if (opt.manager && manager_open(opt.user, opt.managed_updates)) return EXIT_SUCCESS;
+    if (opt.manager && manager_open(opt.user, opt.managed_updates, 0)) return EXIT_SUCCESS;
     if (opt.edition != NULL && !edition_is_there(opt.edition)) return EXIT_FAILURE;   /* before any data is read or asked for */
     {   /* port: the pictures made from the CD's art are kept in <user folder>/cache/ (art_cache.h) */
         char cache[1100];
@@ -668,12 +670,26 @@ int main(int argc, char **argv)
     if (may_open_manager) {
         char copy[1024], found[1200];
         int has_copy = 0;
-        if (find_data_root(&opt, copy, sizeof copy, &has_copy, found, sizeof found) == DATA_ROOT_NEEDS_SETUP && manager_open(opt.user, opt.managed_updates)) {
+        if (find_data_root(&opt, copy, sizeof copy, &has_copy, found, sizeof found) == DATA_ROOT_NEEDS_SETUP && manager_open(opt.user, opt.managed_updates, 0)) {
             port_log("no game data: opened the Manager\n");
             return EXIT_SUCCESS;
         }
     }
     const int new_install = port_usage_new_install();   /* port: before anything writes a settings file */
+    /* port: a copy of the CD made before this start with no assistant (RecompLauncher's Easy Setup) on a new install: nobody has picked a profile, so Restored is kept in
+     * port.cfg now (the game would start in Stock), and the Manager opens once on its own welcome and the usage question. No Manager: the game's own box asks it, below. */
+    if (may_open_manager && new_install && !opt.data_explicit && !port_stats_usage_was_asked()) {
+        char copy[1024], found[1200];
+        int has_copy = 0;
+        if (find_data_root(&opt, copy, sizeof copy, &has_copy, found, sizeof found) == DATA_ROOT_USER_COPY) {
+            const PortSettings kept = port_settings_load();
+            (void)port_machine_save(PROFILE_RESTORED, kept.psx_dir);
+            if (manager_open(opt.user, opt.managed_updates, 1)) {
+                port_log("first play: opened the Manager\n");
+                return EXIT_SUCCESS;
+            }
+        }
+    }
     if (plays_the_game(&opt)) {
         usage_run_setup();
         port_usage_start();                              /* port: a session that ended badly is told; this one is marked (only with consent) */
@@ -682,7 +698,7 @@ int main(int argc, char **argv)
     const int rooted = resolve_data_root(&opt, data_root, sizeof data_root, &players_copy, &data_kind, new_install);
     if (rooted <= 0) return rooted < 0 ? EXIT_SUCCESS : EXIT_FAILURE;
     mod_store_set_cd(data_root);   /* port: an install from the game's menus takes a format 2 mod's CD files from here */
-    if (plays_the_game(&opt)) count_first_start();   /* a start with no wizard; with one it is already counted */
+    if (plays_the_game(&opt) && !first_play_unseen) count_first_start();   /* a start with no wizard; with one it is already counted */
     if (opt.mode != 0 || opt.edition != NULL)   /* after the wizard, whose choice of mode is the player's own and stays saved */
         port_settings_run_mode(opt.mode != 0 ? opt.mode - 1 : PROFILE_RESTOMOD, opt.edition);
     opt.data_root = data_root;
@@ -691,7 +707,7 @@ int main(int argc, char **argv)
     {   /* port: the tables of the original's exe, from the player's own copy */
         char tables_error[1200];
         if (exe_tables_install(opt.data_root, tables_error, sizeof tables_error) != 0) {
-            if (may_open_manager && manager_open(opt.user, opt.managed_updates)) {
+            if (may_open_manager && manager_open(opt.user, opt.managed_updates, 0)) {
                 port_log("%s\nopened the Manager\n", tables_error);
                 return EXIT_SUCCESS;
             }
@@ -707,7 +723,7 @@ int main(int argc, char **argv)
     log_header_write(opt.data_root, data_kind);   /* port: the mode and the data folder, at the head of the log (the settings are read by now) */
     if (!resolve_car(&opt)) return EXIT_FAILURE;
     startup_note("mods");
-    if (players_copy && plays_the_game(&opt)) port_stats_event(STATS_DATA_READY);   /* port: the player's copy of the CD ready (once per install, the switch On); stats.cfg goes to the player's folder (--user DIR) */
+    if (players_copy && plays_the_game(&opt) && !first_play_unseen) port_stats_event(STATS_DATA_READY);   /* port: the player's copy of the CD ready (once per install, the switch On); stats.cfg goes to the player's folder (--user DIR) */
     if (opt.view != NULL) ok = asset_viewer_main(opt.view, opt.entry, opt.screenshot);
     else if (opt.replay != NULL) ok = track_viewer_drive_replay(opt.data_root, opt.replay);
     else if (opt.movie != NULL) ok = run_movie(&opt);

@@ -19,17 +19,18 @@ static int is_file(const char *path, void *ctx)
     return SDL_GetPathInfo(path, &info) && info.type == SDL_PATHTYPE_FILE;
 }
 
-int manager_open(const char *user, int managed_updates)
+int manager_open(const char *user, int managed_updates, int first_play)
 {
     const char *const display = SDL_getenv("SDL_VIDEO_DRIVER");
     if (display != NULL && strcmp(display, "dummy") == 0) return 0;   /* a headless run has nobody to show it to */
     char program[1200];
     if (!manager_start_find(SDL_GetBasePath(), is_file, NULL, program, sizeof program)) return 0;
-    const char *args[5];
+    const char *args[6];
     int n = 0;
     args[n++] = program;
     if (user != NULL) args[n++] = "--user", args[n++] = user;
     if (managed_updates) args[n++] = "--managed-updates";
+    if (first_play) args[n++] = "--first-play";
     args[n] = NULL;
     SDL_Process *const process = SDL_CreateProcess(args, false);
     if (process == NULL) return 0;
