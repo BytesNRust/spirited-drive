@@ -45,6 +45,7 @@ int32_t wheel_spring_coeff(int32_t centring, int stop_spring_on, int single_slot
 enum {
     SLIP_START = 0x40000,     /* a skid under this is the tyres' normal work: smooth */
     SLIP_FULL = 0x400000,
+    SLIP_STEP = 10,           /* the strength goes to the device in steps of this */
     SLIP_STILL = 0x10000,     /* under this speed nothing vibrates */
     HZ_SPEED_STEP = 0x80000, HZ_SPEED_MAX = 16
 };
@@ -70,7 +71,8 @@ WheelSlip wheel_slip(int32_t speed, int32_t skid_front, int32_t skid_rear, int w
         { slip_of(skid_rear, 30), 12 + by_speed / 2 },
     };
     for (unsigned i = 0; i < sizeof cues / sizeof cues[0]; i++) {
-        if (cues[i].strength > best.strength) best = (WheelSlip){ cues[i].strength, cues[i].hz };   /* a tie keeps the first: the order above is the priority */
+        const int32_t step = (cues[i].strength + SLIP_STEP / 2) / SLIP_STEP * SLIP_STEP;   /* steps of 10: fewer messages to the device */
+        if (step > best.strength) best = (WheelSlip){ step, cues[i].hz };   /* a tie keeps the first: the order above is the priority */
     }
     return best;
 }

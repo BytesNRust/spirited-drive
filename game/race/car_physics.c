@@ -539,7 +539,7 @@ void car_driving_physics(Car *car, const CarSpecs *specs, RaceState *race)
     along = specs->unknown_32c * along / 256;
     car->lateral_force = lateral;
     car->along_force = along;
-    if (hb >= 0) race->port_wheelspin[hb] = race->wheelspin != 0;
+    if (hb >= 0) race->port_wheelspin[hb] = race->wheelspin != 0 ? race->tick + 1 : 0;   /* port (wheel_forces): the tick (+1) this car last spun its wheels; a car that is not driven stops being stamped */
     if (hb >= 0) race->port_front_lateral[hb] = f.front_lateral;   /* port (wheel_forces): kept for the wheel's torque, read by nothing here */
     accelerate(car, &f, lateral, along);
     move(car, race);
