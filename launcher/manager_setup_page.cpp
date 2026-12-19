@@ -38,7 +38,8 @@ namespace {
 // the panel (x from PANEL_X to the page's right), its three rows, and what the words and buttons leave at its right
 const float PANEL_TOP = 168.0f, PANEL_BOTTOM = 450.0f;
 const float TEXT_X = 260.0f, END_GAP = 24.0f;
-const float ROW_TOP[3] = { 180.0f, 256.0f, 358.0f };   // CD, PLAYER DATA, GAME: each row as high as its lines (52, 78, 52) and 12 above and below the separator between them
+const float ROW_TOP[4] = { 180.0f, 247.0f, 340.0f, 409.0f };   // CD, PLAYER DATA, GAME, MENU ENTRIES: each row as high as its lines (52, 78, 52, 52) and 9 above and below the separator between them
+const float PANEL_BOTTOM_MENU = 466.0f;   // the panel is this long when the MENU ENTRIES row is there (an AppImage)
 const ImU32 LINE = IM_COL32(0x80, 0x30, 0x28, 255);
 const float LABEL_PT = 26.0f, BUTTON_PT = 26.0f, SMALL_PT = 14.0f;
 
@@ -238,12 +239,21 @@ void program_row(Manager *m, const Page &p)
     else says(p, TEXT_X, top + 32, manager_game_state(m), YELLOW, TEXT_PT, says_width(p));
     if (word(p, "setup_open_game", "OPEN", end_of(p) - BUTTON_GAP, top, m->data.folder[SETUP_FOLDER_GAME][0] != '\0')) m->folder_wanted = SETUP_FOLDER_GAME + 1;
     if (word(p, "setup_choose_game", "CHANGE", end_of(p), top, m->running == 0)) m->game_asked = 1;
+}
+
+// an AppImage's applications-menu entries: a row of their own, apart from the game's program above, and REMOVE says what it takes away
+void menu_row(Manager *m, const Page &p)
+{
     const char *const entries = manager_menu_state(m);
     if (entries == nullptr) return;
+    const float top = ROW_TOP[3];
     char line[64];
-    SDL_snprintf(line, sizeof line, "Menu entries: %s", entries);
-    says(p, TEXT_X, top + 52, line, CREAM, TEXT_PT, says_width(p));
-    if (word(p, "setup_menu", m->menu == APPIMAGE_MENU_PRESENT ? "REMOVE" : "ADD", end_of(p), top + 48)) m->menu_asked = 1;
+    SDL_snprintf(line, sizeof line, "MENU ENTRIES: %s", entries);
+    put(p, p.x(TEXT_X), p.y(top), line, LABEL_PT, CREAM);
+    if (m->message[0] != '\0') says(p, TEXT_X, top + 34, m->message, YELLOW, SMALL_PT, says_width(p) + 100);   // what went wrong, in the line's place
+    else says(p, TEXT_X, top + 34, m->menu == APPIMAGE_MENU_PRESENT ? "Only the shortcuts in your applications menu. The game and your files stay."
+                                                                    : "Shortcuts to the game in your applications menu.", DIM, SMALL_PT, says_width(p) + 100);
+    if (word(p, "setup_menu", m->menu == APPIMAGE_MENU_PRESENT ? "REMOVE" : "ADD", end_of(p), top)) m->menu_asked = 1;
 }
 
 void player_row(Manager *m, const Page &p)
@@ -304,7 +314,9 @@ void data_missing(Manager *m, const Page &p)
 void manager_setup_page(Manager *m)
 {
     const Page p = page_of();
-    p.d->AddRectFilled(ImVec2(p.x(PANEL_X), p.y(PANEL_TOP)), ImVec2(p.x(p.right), p.y(PANEL_BOTTOM)), PANEL);
+    const bool menu_row_shown = m->setup.installed && manager_menu_state(m) != nullptr && m->copy.state != SETUP_COPY_ASK_USAGE && m->data_missing[0] == '\0'
+                                && m->relocate != RELOCATE_ASK_MOVE && m->relocate != RELOCATE_ASK_USE;
+    p.d->AddRectFilled(ImVec2(p.x(PANEL_X), p.y(PANEL_TOP)), ImVec2(p.x(p.right), p.y(menu_row_shown ? PANEL_BOTTOM_MENU : PANEL_BOTTOM)), PANEL);
     if (m->copy.state == SETUP_COPY_ASK_USAGE) {
         usage_question(m, p);
     } else if (m->data_missing[0] != '\0') {
@@ -314,15 +326,16 @@ void manager_setup_page(Manager *m)
     } else if (m->relocate == RELOCATE_ASK_MOVE || m->relocate == RELOCATE_ASK_USE) {
         relocate_question(m, p);
     } else {
-        for (int i = 1; i < 3; ++i)
+        for (int i = 1; i < (menu_row_shown ? 4 : 3); ++i)
         {   // a whole pixel thick on a whole pixel row, whatever the window: it never rounds away
-            const float y = SDL_roundf(p.y(ROW_TOP[i] - 12));
+            const float y = SDL_roundf(p.y(ROW_TOP[i] - 9));
             p.d->AddRectFilled(ImVec2(p.x(TEXT_X), y), ImVec2(p.x(end_of(p)), y + SDL_max(1.0f, SDL_roundf(p.s))), LINE);
         }
         cd_row(m, p);
         player_row(m, p);
         program_row(m, p);
-        if (m->message[0] != '\0') says(p, TEXT_X, 428, m->message, YELLOW, TEXT_PT, end_of(p) - TEXT_X);   // what went wrong
+        menu_row(m, p);
+        if (m->message[0] != '\0' && !menu_row_shown) says(p, TEXT_X, 428, m->message, YELLOW, TEXT_PT, end_of(p) - TEXT_X);   // what went wrong
     }
     manager_status_block(m);
 }
