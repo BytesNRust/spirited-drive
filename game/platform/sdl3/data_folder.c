@@ -78,6 +78,18 @@ static void first_line(const char *text, char *out, size_t cap)
     out[n] = '\0';
 }
 
+/* the folder holding `dir` (which ends in a separator) is there: so a `dir` that is not there was deleted, not left on a drive that is not connected */
+static int parent_is_there(const char *dir)
+{
+    char up[DATA_FOLDER_PATH];
+    size_t n = strlen(dir);
+    if (n >= sizeof up) return 0;
+    memcpy(up, dir, n + 1);
+    while (n > 0 && is_separator(up[n - 1])) up[--n] = '\0';
+    while (n > 0 && !is_separator(up[n - 1])) up[--n] = '\0';
+    return n > 0 && is_directory(up);
+}
+
 void data_folder_resolve(const char *user, const char *env, const char *base, DataFolder *out)
 {
     memset(out, 0, sizeof *out);
@@ -113,6 +125,11 @@ void data_folder_resolve(const char *user, const char *env, const char *base, Da
     char mark[DATA_FOLDER_PATH + 32];
     SDL_snprintf(mark, sizeof mark, "%s%s", out->dir, DATA_FOLDER_MARK);
     if (is_directory(out->dir) && is_file(mark)) out->state = DATA_FOLDER_MOVED;
+    else if (!is_directory(out->dir) && parent_is_there(out->dir)) {
+        /* the player deleted it: the pointer is as good as none (a drive that is not connected has no parent either) */
+        out->state = DATA_FOLDER_DEFAULT;
+        SDL_strlcpy(out->dir, out->base, sizeof out->dir);
+    }
 }
 
 void data_folder_find(const char *user, DataFolder *out)
