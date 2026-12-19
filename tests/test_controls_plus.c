@@ -1970,6 +1970,27 @@ static void test_f8_is_top_hud_layout_in_every_mode(void)
     }
 }
 
+/* the race's newer keys are on the keyboard hotkeys page: T (Restomod's rev counter) and Alt + Ctrl + 1 to 8 (follow a car) */
+static void test_help_lists_t_and_follow_car_keys(void)
+{
+    for (int mode = 0; mode < 2; mode++) {
+        Run r = { .port = port_controls_defaults(), .three = 1, .restomod = mode };
+        r.finish = 1;
+        run(&r, KEYS(OPEN_HELP, 0), PADS(idle()));
+        CHECK(shown(&r.fake, "Alt+Ctrl+1 to 8") && shown(&r.fake, "Follow a car"));
+        CHECK_EQ_INT(shown(&r.fake, "Rev counter on and off") && shown(&r.fake, "T"), mode);   /* Restomod only: the key does nothing elsewhere */
+    }
+}
+
+/* the hotkey buttons page has a row for the rev counter, its Defaults after it */
+static void test_the_hotkey_page_has_the_rev_counter_row(void)
+{
+    Run r = { .port = port_controls_defaults(), .three = 1 };
+    r.finish = 1;
+    run(&r, KEYS(OPEN_HOTKEYS, 0), PADS(idle()));
+    CHECK(shown(&r.fake, "Rev counter"));
+}
+
 /* one blank row before Defaults on Keyboard keys, as the hub has before Restore all defaults (the extra gap is not the rows' pitch) */
 static void test_keyboard_keys_has_a_gap_before_defaults(void)
 {
@@ -2167,7 +2188,7 @@ static void test_the_hotkey_rows_stay_in_their_band(void)
     Run r = { .port = port_controls_defaults(), .three = 1 };
     r.finish = 1;
     run(&r, KEYS(OPEN_HOTKEYS, 0), PADS(idle()));
-    const Text *const first = drawn_as(&r.fake, "Rear-view mirror"), *const last = drawn_as(&r.fake, "Previous car view"), *const defaults = drawn_as(&r.fake, "Defaults");
+    const Text *const first = drawn_as(&r.fake, "Rear-view mirror"), *const last = drawn_as(&r.fake, "Rev counter"), *const defaults = drawn_as(&r.fake, "Defaults");
     CHECK(first != NULL && last != NULL && defaults != NULL);
     if (first != NULL && last != NULL && defaults != NULL) CHECK(first->y >= 100 && last->y > first->y && defaults->y > last->y && defaults->y + 21 <= 430);
 }
@@ -2299,6 +2320,8 @@ int main(void)
     test_the_tuning_page();
     test_the_tuning_rows_clear_the_percent_sign();
     test_the_buttons_and_hotkeys_rows_do_not_cut_each_other();
+    test_help_lists_t_and_follow_car_keys();
+    test_the_hotkey_page_has_the_rev_counter_row();
     test_the_keyboard_and_buttons_pages_match();
     test_tuning_defaults_leave_the_bindings();
     test_a_wheel_shows_its_own_numbers();

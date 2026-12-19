@@ -44,12 +44,12 @@ enum { ROW_TOP = 100, ROW_PITCH = 21, ROW_TALL = 19, GROUP_GAP = 8, DEFAULTS_GAP
 /* the tuning page's rows are as far apart as its '%' needs: graver18's reaches y 5..21 of its line, and the smooth draw
  * keeps its shadow and the background's cover (own_plus_text, 6 of room) below that, which the next row's cover
  * would cut off at 21 apart. The page has only five lines, so it has the room. */
-enum { TUNE_PITCH = 28, PEDAL_PITCH = 26, HOTKEY_PITCH = 20, HOTKEY_DEFAULTS_GAP = 6 };
+enum { TUNE_PITCH = 28, PEDAL_PITCH = 26, HOTKEY_PITCH = 20, HOTKEY_DEFAULTS_GAP = 6, HOTKEY_LIFT = 20 };
 /* the actions each bind page shows, in its order. The buttons page is the keyboard's list; Pause and the race menu are the race's keys, with the hotkeys */
 static const PortAction BUTTON_ROWS[] = { ACT_STEER_LEFT, ACT_STEER_RIGHT, ACT_GAS, ACT_BRAKE, ACT_GEAR_UP, ACT_GEAR_DOWN,
                                           ACT_HANDBRAKE, ACT_HORN, ACT_CAMERA, ACT_NITRO, ACT_LOOK_BACK };   /* Look back last: it may be hidden */
 static const PortAction HOTKEY_ROWS[] = { ACT_MIRROR, ACT_RADAR, ACT_VIEW_DISTANCE, ACT_SOUND, ACT_MARKERS, ACT_HUD, ACT_TOP_ROW, ACT_REPLAY, ACT_STATS,
-                                          ACT_DASH_MAP, ACT_PAUSE, ACT_RACE_MENU, ACT_NEXT_CAR, ACT_PREV_CAR };
+                                          ACT_DASH_MAP, ACT_PAUSE, ACT_RACE_MENU, ACT_NEXT_CAR, ACT_PREV_CAR, ACT_TACH };
 enum { BUTTON_COUNT = sizeof BUTTON_ROWS / sizeof BUTTON_ROWS[0], HOTKEY_BINDS = sizeof HOTKEY_ROWS / sizeof HOTKEY_ROWS[0] };
 /* each page's two groups: the rows in each, and their headers (NULL none). The hotkeys page is one group, Defaults included.
  * Indexed by page - KEYBOARD_PAGE. */
@@ -242,7 +242,8 @@ static const HotKey HOTKEYS[] = {
     { "Full screen", FULL_SCREEN_KEY, 0, NULL },   /* first: its key is the longest, and the top rows are above the background's "&" */
     { "Rear-view mirror", "F1", 1, NULL }, { "Police radar", "F2", 1, NULL }, { "View distance", "F3", 0, NULL }, { "Sound on and off", "F5", 0, NULL },
     { "Rival car markers", "F6", 0, NULL }, { "Cycle HUDs and dials on and off", "F7", 0, "Top HUD on and off" }, { "Top HUD layout", "F8", 0, NULL }, { "Replay of this race", "F9", 0, NULL },
-    { "3D render stats", "F12", 1, NULL }, { "Dash map", "M", 0, NULL }, { "Pause", "P", 0, NULL }, { "Race menu", "Esc", 0, NULL } };
+    { "3D render stats", "F12", 1, NULL }, { "Dash map", "M", 0, NULL }, { "Rev counter on and off", "T", 1, NULL }, { "Follow a car", "Alt+Ctrl+1 to 8", 0, NULL },
+    { "Pause", "P", 0, NULL }, { "Race menu", "Esc", 0, NULL } };
 enum { HOTKEY_COUNT = sizeof HOTKEYS / sizeof HOTKEYS[0], HOTKEY_HEADER_Y = 100, HOTKEY_FIRST_Y = 121 };   /* the keys: one column, left aligned, clear of the longest label (to x 262) and, below y 240, ending before the background's big "&" (from x 410); the one long key, Full screen's, is the first row, above the "&" */
 
 /* the keyboard's keys shown: Look back is the last */
@@ -306,9 +307,10 @@ static int group_line(const Run *r, int page, int group)
 }
 
 /* a group after the first is GROUP_GAP lower than the lines above it */
-/* the hotkeys page has fifteen lines and Defaults under them: one closer, and a smaller gap before Defaults, keeps it above the buttons. The buttons page is the keyboard's */
+/* the hotkeys page has fifteen lines and Defaults under them: close together, and a smaller gap before Defaults, keeps it above the buttons. The buttons page is the keyboard's */
 static int pitch_of(int page) { return page == TUNE_PAGE - KEYBOARD_PAGE || page == FORCE_PAGE - KEYBOARD_PAGE ? TUNE_PITCH : page == PEDALS_PAGE - KEYBOARD_PAGE ? PEDAL_PITCH : page == HOTKEY_PAGE - KEYBOARD_PAGE ? HOTKEY_PITCH : ROW_PITCH; }
-static int line_y(int page, int line, int group) { return ROW_TOP + line * pitch_of(page) + (group > 0 ? GROUP_GAP : 0); }
+/* the hotkeys page's fifteen lines and Defaults start HOTKEY_LIFT higher than the other pages': they would end below the band */
+static int line_y(int page, int line, int group) { return ROW_TOP - (page == HOTKEY_PAGE - KEYBOARD_PAGE ? HOTKEY_LIFT : 0) + line * pitch_of(page) + (group > 0 ? GROUP_GAP : 0); }
 
 static int row_y(const Run *r, int row)
 {
