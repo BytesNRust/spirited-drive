@@ -7,6 +7,7 @@
 #include "game/race/car_specs.h"
 #include "game/race/input_queue.h"
 #include "game/race/input_setup.h"
+#include "game/race/fine_queue.h"
 #include "game/race/hud.h"
 #include "game/race/race_state.h"
 
@@ -27,6 +28,8 @@ typedef struct {
     int32_t *store_clock;             /* 004fb7a0, the run's: the host's store steps it */
     int32_t *late;                    /* 004fb790, the run's: a client's polls sent */
     int32_t *timer;                   /* 004bb8d8, the run's */
+    FineQueue fine;                   /* port (wheel fine steering): the wheel's value of each queued word, in the word's slot */
+    int32_t fine_read;                /* port: the value read with the word just read (FINE_NONE: none) */
     uint8_t pad_buttons;              /* 004fce68: the pad's buttons as the last read left them */
     HudState *hud;                    /* 004f9a8c / 004f9a94 / 004f9a98: the network notices */
     int32_t notice_on, notice_until;  /* 004fb7a8, 004fb7a4 */

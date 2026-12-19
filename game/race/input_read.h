@@ -66,4 +66,8 @@ typedef struct {
  * << 6, ORed as 32-bit values. */
 uint32_t input_read(const InputReadOps *ops, InputPad *pad, MouseSteerWords *mouse, const InputReadInputs *in);
 
+/* port (wheel fine steering): 1 when the word input_read just made takes its steering from the pad (the pad's setup, or both devices with no steering key held), 0 when the keys,
+ * the mouse or a stand-in word do; a wheel's fine value travels with the word only then */
+int input_read_pad_steers(const InputReadInputs *in);
+
 #endif

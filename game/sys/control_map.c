@@ -177,6 +177,20 @@ static int curved(const PortControls *c, const RawPad *r, int s)
     }
 }
 
+/* port (wheel fine steering): a wheel's steering after the same easing and curve, but continuous, not snapped to the car's 33 steps (steer_curve): the share of the travel raised to
+ * linearity / 100. A wheel has no Original: that and Auto read as Linear. -32767..32767 */
+static int fine_curved(const PortControls *c, int s)
+{
+    s = eased(c, s);
+    const int linearity = c->curve == CURVE_SOFT ? SOFT_AT : c->curve == CURVE_VERY_SOFT ? VERY_SOFT_AT : LINEAR_AT;
+    if (linearity != LINEAR_AT) {
+        const double share = fabs((double)s) / 32768.0;
+        const double bent = pow(share, linearity / 100.0) * 32767.0;
+        s = s < 0 ? -(int)(bent + 0.5) : (int)(bent + 0.5);
+    }
+    return clamp(s, -32767, 32767);
+}
+
 /* a button or a hat's direction held: the steering's end, whatever the gain */
 static int held(const ControlSource *s, const RawPad *r)
 {
@@ -197,8 +211,9 @@ static int pushed(const PortControls *c, PortAction side, const RawPad *r)
 /* Steer left and Steer right as the pedals are read: a button or a hat is the full lock, an axis (a half of a stick's, or a whole one) is in
  * proportion to its push, so the two halves of one axis give the whole axis with no dead spot between. A whole axis on Analog steering (a
  * controls.cfg of before) is still read. Left held wins over right held, as the d-pad always did. */
-static int steering(const PortControls *c, const RawPad *r)
+static int steering(const PortControls *c, const RawPad *r, int *fine)
 {
+    *fine = VIRTUAL_NO_FINE;   /* a held button or hat is the keys' full lock */
     for (int k = 0; k < 2; k++)
         if (held(&c->bind[ACT_STEER_LEFT][k], r)) return AXIS_MIDDLE + STICK_MIN;
     for (int k = 0; k < 2; k++)
@@ -210,6 +225,7 @@ static int steering(const PortControls *c, const RawPad *r)
     const int halves = (right >= PEDAL_MAX ? STICK_MAX : right) + (left >= PEDAL_MAX ? STICK_MIN : -left);   /* the left end is -32768, the right 32767 */
     if (abs(halves) > abs(s)) s = halves;
     s = clamp(shaped(rotated(c, r, s), c->deadzone, c->sensitivity, c->endstop), STICK_MIN, STICK_MAX);
+    if (r->wheel) *fine = fine_curved(c, s);
     return AXIS_MIDDLE + curved(c, r, s);
 }
 
@@ -235,7 +251,7 @@ static int32_t menu_vertical(const PortControls *c, const RawPad *r)
 /* a wheel with no controls.cfg: its first buttons and four axes as they came */
 static VirtualPad pass_through(const PortControls *c, const RawPad *r)
 {
-    VirtualPad v = { 0, { 0 }, 0 };
+    VirtualPad v = { 0, { 0 }, 0, VIRTUAL_NO_FINE };
     for (int k = 0; k < r->buttons && k < RAW_MAX_BUTTONS; k++)
         if (r->button[k]) v.buttons |= 1u << k;
     for (int k = 0; k < 4; k++) v.axis[k] = AXIS_MIDDLE + axis_of(r, k);
@@ -243,6 +259,7 @@ static VirtualPad pass_through(const PortControls *c, const RawPad *r)
     const int turned = rotated(c, r, axis_of(r, 0));   /* the player's rotation: the full steer at its end */
     v.axis[0] = AXIS_MIDDLE + turned;
     if (c->endstop >= 50 && c->endstop < PERCENT) v.axis[0] = AXIS_MIDDLE + clamp(shaped(turned, 0, PERCENT, c->endstop), STICK_MIN, STICK_MAX);   /* the wheel's travel used, with no controls.cfg too */
+    if (r->wheel) v.fine = fine_curved(c, v.axis[0] - AXIS_MIDDLE);
     v.axis[0] = AXIS_MIDDLE + curved(c, r, v.axis[0] - AXIS_MIDDLE);
     for (int k = 0; k < PEDAL_COUNT; k++) {   /* the pedals' own tuning, with none set they are as they came */
         if (pedal_plain(&c->pedal[k])) continue;
@@ -255,7 +272,7 @@ static VirtualPad pass_through(const PortControls *c, const RawPad *r)
 VirtualPad control_map_apply(const PortControls *c, const RawPad *raw)
 {
     if (!raw->gamepad && !c->custom) return pass_through(c, raw);
-    VirtualPad v = { 0, { 0 }, 0 };
+    VirtualPad v = { 0, { 0 }, 0, VIRTUAL_NO_FINE };
     for (int bit = 0; bit < BUTTON_BITS; bit++)
         if (action_pressed(c, BUTTON_ACTION[bit], raw)) v.buttons |= 1u << bit;
     if (raw->gamepad) {
@@ -269,7 +286,7 @@ VirtualPad control_map_apply(const PortControls *c, const RawPad *raw)
             if (raw->button[k]) v.buttons |= 1u << k;
         v.axis[1] = menu_vertical(c, raw);
     }
-    v.axis[0] = steering(c, raw);
+    v.axis[0] = steering(c, raw, &v.fine);
     v.axis[2] = pedal_of(c, ACT_GAS, raw);
     v.axis[3] = pedal_of(c, ACT_BRAKE, raw);
     for (size_t k = 0; k < sizeof KEY_ACTION / sizeof KEY_ACTION[0]; k++)

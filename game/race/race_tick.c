@@ -138,7 +138,7 @@ void race_tick(const RaceTickOps *ops, RaceState *race, RaceTickWords *w)
     if (race->phase != 0) ops->replay(ops->ctx);
     if (race->playback != 0 && w->dropped != 0) return;
     if (race->tick < REST_BEFORE)
-        for (int32_t i = 0; i < race->humans && i < RACE_PLAYERS; i++) race->inputs[i] = INPUT_REST;  /* port guard */
+        for (int32_t i = 0; i < race->humans && i < RACE_PLAYERS; i++) race->inputs[i] = INPUT_REST, race->port_fine_on[i] = 0;  /* port guard */
     if (race->phase == PHASE_STOPPED ||
         (race->phase == PHASE_HELD && race->unknown_4c5398 == 0 && race->unknown_4c539c <= 0)) {
         keep_all(race);

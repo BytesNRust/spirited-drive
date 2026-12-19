@@ -41,6 +41,9 @@ void drive_joy_menu(JoyState **j, int32_t *present, int32_t *device, const JoyOp
 /* 0043d598 into the race's pad (004fce54, 004fce58, 004fce68) */
 void drive_joy_pad_read(InputPad *pad);
 
+/* port (wheel fine steering): the wheel's steering as the last drive_joy_pad_read left it (platform_joy_fine), -32768 for none */
+int32_t drive_joy_fine(void);
+
 /* port: Controls Setup's Test feedback on the pad in use, with the strengths of c (the screen's, not the saved ones): step 0 opens the forces and pushes right, 1 pushes left, 2 ends and
  * leaves the forces as the game had them. 0 when the pad has no forces. */
 int32_t drive_joy_forces_test(const PortControls *c, int32_t step);

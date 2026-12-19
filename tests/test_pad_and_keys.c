@@ -120,9 +120,36 @@ static void test_flag_zero_is_the_exe(void)
     CHECK_EQ(PEDAL(word(0, 1, 0, -0x1e, 0, 1, NULL, 0)), 0);
 }
 
+/* port (wheel fine steering): when the pad's steering reaches the car (so a wheel's fine value may travel with the word) */
+static void test_when_the_pad_steers(void)
+{
+    static ControlSetup controls[RACE_PLAYERS];
+    static RaceEntry entries[RACE_PLAYERS];
+    int16_t stand_in[RACE_PLAYERS] = { 0 };
+    uint8_t keys[256] = { 0 };
+    InputReadInputs in = { keys, CODES, stand_in, controls, entries, 0, 0, 1, 0 };
+    controls[0].analog_steering = 0;
+    CHECK_EQ(input_read_pad_steers(&in), 0);   /* the keyboard's setup */
+    controls[0].analog_steering = 1;
+    CHECK_EQ(input_read_pad_steers(&in), 1);   /* the pad's */
+    controls[0].analog_steering = 2;
+    CHECK_EQ(input_read_pad_steers(&in), 0);   /* the mouse's */
+    stand_in[0] = 1;
+    CHECK_EQ(input_read_pad_steers(&in), 0);   /* a stand-in word */
+    stand_in[0] = 0;
+    in.port_pad_and_keys = 1;
+    controls[0].analog_steering = 0;
+    CHECK_EQ(input_read_pad_steers(&in), 1);   /* both devices: the pad unless a steering key is held */
+    keys[LEFT] = 1;
+    CHECK_EQ(input_read_pad_steers(&in), 0);
+    keys[LEFT] = 0, keys[RIGHT] = 1;
+    CHECK_EQ(input_read_pad_steers(&in), 0);
+}
+
 int main(void)
 {
     test_keyboard_only();
+    test_when_the_pad_steers();
     test_pad_only();
     test_both_at_once();
     test_flag_zero_is_the_exe();

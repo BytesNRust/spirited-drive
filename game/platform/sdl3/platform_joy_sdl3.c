@@ -407,11 +407,18 @@ static void virtual_refresh(void)
     }
 }
 
+static int32_t last_fine = VIRTUAL_NO_FINE;   /* VirtualPad.fine of the last read, with the device it was of */
+static int last_fine_device = -1;
+
+int32_t platform_joy_fine(int device) { return device == last_fine_device ? last_fine : VIRTUAL_NO_FINE; }
+
 bool platform_joy_read(int device, uint32_t *buttons, int32_t axis[4])
 {
     RawPad raw;
+    last_fine = VIRTUAL_NO_FINE;
     if (!platform_joy_raw(device, &raw)) return false;
     const VirtualPad v = control_map_apply(bindings(), &raw);
+    last_fine = v.fine, last_fine_device = device;
     *buttons = v.buttons;
     for (int k = 0; k < 4; k++) axis[k] = v.axis[k];
     platform_joy_virtual_set(device, v.keys);
