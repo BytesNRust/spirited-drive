@@ -596,7 +596,7 @@ static void draw_row(Run *r, const ControlsMenuState *st, const ControlsMenuOps 
         const PortAction act = act_of(r, row);
         words(o, lit ? STYLE_YELLOW : STYLE_CREAM, control_map_action_name(act), LABEL_X, y);
         if (r->capturing != (int)act)
-            row_note(o, control_map_action_name(act), act == ACT_NITRO ? NITRO_NOTE : act == ACT_LOOK_BACK ? LOOK_BACK_NOTE : (act == ACT_MIRROR || act == ACT_RADAR || act == ACT_STATS) && !r->restomod ? RESTOMOD_NOTE : NULL, y);
+            row_note(o, control_map_action_name(act), act == ACT_NITRO ? NITRO_NOTE : act == ACT_LOOK_BACK ? LOOK_BACK_NOTE : (act == ACT_MIRROR || act == ACT_RADAR || act == ACT_STATS || act == ACT_TACH) && !r->restomod ? RESTOMOD_NOTE : NULL, y);
         if (r->capturing == (int)act) {
             /* the long prompt runs into a long label (Analog steering) from the right: the shorter one then */
             const char *const prompt = o->plus_text_width(o->ctx, control_map_action_name(act)) + o->plus_text_width(o->ctx, PROMPT_LONG) +
