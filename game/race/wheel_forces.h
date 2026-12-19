@@ -14,6 +14,14 @@ int32_t wheel_centring(int32_t speed);
 /* one tick's step of *state toward target (half the way, so it arrives; no overshoot); returns the new *state */
 int32_t wheel_smooth(int32_t *state, int32_t target);
 
+/* the slip vibration (W5b): one periodic effect on a wheel, the strongest cue winning: brake lock, ABS pulses, wheelspin, the front
+ * tyres sliding, the rear tyres sliding. strength 0..100 (0: none), hz the rate. None at standstill. lock: the brake is past the locking
+ * point with no ABS; abs: the ABS is working; the skids are the Car's skid_front and skid_rear. */
+typedef struct WheelSlip {
+    int32_t strength, hz;
+} WheelSlip;
+WheelSlip wheel_slip(int32_t speed, int32_t skid_front, int32_t skid_rear, int wheelspin, int lock, int abs);
+
 /* the centring spring's coefficient for the device (0..0x3000) from the centring already scaled by the force strength (0..100):
  * 0 only when the end-stop spring runs on a device with one spring slot (SDL's Logitech driver); elsewhere both springs run */
 int32_t wheel_spring_coeff(int32_t centring, int stop_spring_on, int single_slot);

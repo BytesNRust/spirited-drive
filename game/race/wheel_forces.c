@@ -41,3 +41,36 @@ int32_t wheel_spring_coeff(int32_t centring, int stop_spring_on, int single_slot
     if (centring <= 0 || (stop_spring_on && single_slot)) return 0;
     return 0x3000 * (centring > 100 ? 100 : centring) / 100;
 }
+
+enum {
+    SLIP_START = 0x40000,     /* a skid under this is the tyres' normal work: smooth */
+    SLIP_FULL = 0x400000,
+    SLIP_STILL = 0x10000,     /* under this speed nothing vibrates */
+    HZ_SPEED_STEP = 0x80000, HZ_SPEED_MAX = 16
+};
+
+static int32_t slip_of(int32_t skid, int32_t top)
+{
+    if (skid <= SLIP_START) return 0;
+    const int64_t span = skid >= SLIP_FULL ? SLIP_FULL - SLIP_START : skid - SLIP_START;
+    return (int32_t)(top * span / (SLIP_FULL - SLIP_START));
+}
+
+WheelSlip wheel_slip(int32_t speed, int32_t skid_front, int32_t skid_rear, int wheelspin, int lock, int abs)
+{
+    WheelSlip best = { 0, 0 };
+    if (speed < SLIP_STILL) return best;
+    int32_t by_speed = speed / HZ_SPEED_STEP;
+    if (by_speed > HZ_SPEED_MAX) by_speed = HZ_SPEED_MAX;
+    const struct { int32_t strength, hz; } cues[] = {
+        { lock ? 70 : 0, 12 },
+        { abs ? 35 : 0, 16 },
+        { wheelspin ? 40 : 0, 28 },
+        { slip_of(skid_front, 60), 20 + by_speed / 2 },
+        { slip_of(skid_rear, 30), 12 + by_speed / 2 },
+    };
+    for (unsigned i = 0; i < sizeof cues / sizeof cues[0]; i++) {
+        if (cues[i].strength > best.strength) best = (WheelSlip){ cues[i].strength, cues[i].hz };   /* a tie keeps the first: the order above is the priority */
+    }
+    return best;
+}

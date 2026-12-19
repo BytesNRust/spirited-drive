@@ -16,6 +16,7 @@ enum {
     TILT_OFF = 0x240000,
     FORCE_SHIFT = 13,
     FORCE_MAX = 100,
+    LOCK_BRAKE = 0xf5,      /* car_tyres.c: the brake past which the tyres lock without ABS */
     FORCE_UNSENT = -1000,   /* no torque or centring has this value */
     CAMERA_HOLD = 0x3c,
     KIND_OFF_ROAD = 13,
@@ -57,6 +58,15 @@ void race_send_force(const Car *car, RaceState *race)
         const int hb = car->index >= 0 && car->index < RACE_CARS ? car->index : -1;
         const int32_t target = hb < 0 ? 0 : wheel_torque(race->port_front_lateral[hb], car->speed, car->skid_front);
         const int32_t torque = wheel_smooth(&race->port_torque_smooth, target), centring = wheel_centring(car->speed);
+        if (race->sounds.slip != NULL) {
+            const WheelSlip slip = wheel_slip(car->speed, car->skid_front, car->skid_rear, hb >= 0 && race->port_wheelspin[hb] != 0,
+                                              car->brake > LOCK_BRAKE && car->anti_lock == 0, car->anti_lock_active != 0);
+            if (slip.strength != race->port_slip_strength || slip.hz != race->port_slip_hz) {
+                race->port_slip_strength = slip.strength;
+                race->port_slip_hz = slip.hz;
+                race->sounds.slip(race->sounds.user, slip.strength, slip.hz);
+            }
+        }
         if (torque != race->port_torque_sent || centring != race->port_centring_sent) {
             race->port_torque_sent = torque;
             race->port_centring_sent = centring;
@@ -182,6 +192,7 @@ void race_forces_disable(RaceState *race)
 void race_forces_resend(RaceState *race)
 {
     race->port_torque_sent = race->port_centring_sent = FORCE_UNSENT;
+    race->port_slip_strength = race->port_slip_hz = FORCE_UNSENT;
 }
 
 void race_forces_clear(RaceState *race)
