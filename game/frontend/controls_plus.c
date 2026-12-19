@@ -44,7 +44,7 @@ enum { ROW_TOP = 100, ROW_PITCH = 21, ROW_TALL = 19, GROUP_GAP = 8, DEFAULTS_GAP
 /* the tuning page's rows are as far apart as its '%' needs: graver18's reaches y 5..21 of its line, and the smooth draw
  * keeps its shadow and the background's cover (own_plus_text, 6 of room) below that, which the next row's cover
  * would cut off at 21 apart. The page has only five lines, so it has the room. */
-enum { TUNE_PITCH = 28, PEDAL_PITCH = 26, HOTKEY_PITCH = 20, HOTKEY_DEFAULTS_GAP = 6, HOTKEY_LIFT = 20 };
+enum { WHEEL_PITCH = 19, TUNE_PITCH = 28, PEDAL_PITCH = 26, HOTKEY_PITCH = 20, HOTKEY_DEFAULTS_GAP = 6, HOTKEY_LIFT = 20 };
 /* the actions each bind page shows, in its order. The buttons page is the keyboard's list; Pause and the race menu are the race's keys, with the hotkeys */
 static const PortAction BUTTON_ROWS[] = { ACT_STEER_LEFT, ACT_STEER_RIGHT, ACT_GAS, ACT_BRAKE, ACT_GEAR_UP, ACT_GEAR_DOWN,
                                           ACT_HANDBRAKE, ACT_HORN, ACT_CAMERA, ACT_NITRO, ACT_LOOK_BACK };   /* Look back last: it may be hidden */
@@ -224,6 +224,7 @@ typedef struct Run {
     int pad_down;            /* a button of the pad is held (read by the hub's poll) */
     ControlSource test_last; /* the last source moved, kind SRC_NONE until one is */
     int hide_look_back;   /* ControlsPlus's */
+    int wheel;            /* the device when the screen opened is a wheel (not a pad): the buttons page has Menu accept and Menu back too */
     int restomod;         /* ControlsPlus's: the mode, for the help page's keys */
     int key_defaults[PKEY_COUNT];   /* config.dat's keys (the exe's page 1), what the keyboard has until it is the player's */
     const char *notice;      /* a key refused in the capture, shown in the row */
@@ -249,7 +250,9 @@ enum { HOTKEY_COUNT = sizeof HOTKEYS / sizeof HOTKEYS[0], HOTKEY_HEADER_Y = 100,
 /* the keyboard's keys shown: Look back is the last */
 static int key_rows(const Run *r) { return PKEY_COUNT - r->hide_look_back; }
 /* the controller's actions shown, Defaults the row after them (Analog steering has no row: Steer left and right take a stick's halves) */
-static int action_rows(const Run *r) { return BUTTON_COUNT - r->hide_look_back; }
+/* the buttons page's rows: BUTTON_ROWS (Look back, its last, unless the mode hides it), then a wheel's two for the menus */
+enum { MENU_ROWS = 2, NO_LOOK_BACK = BUTTON_COUNT - 1 };
+static int action_rows(const Run *r) { return BUTTON_COUNT - r->hide_look_back + (r->wheel ? MENU_ROWS : 0); }
 /* the controller hotkeys page: one row a hotkey, Defaults the row after them */
 static int hotkey_rows(void) { return HOTKEY_BINDS; }
 /* the pages of value rows (the tuning page, the Force feedback page), how many rows each has before Defaults, and the tune id of a row */
@@ -290,7 +293,12 @@ static int rows(const Run *r)
     return r->page == KEYBOARD_PAGE ? key_rows(r) + 1 : bind_page(r) ? bind_rows(r) + 1 : tune_rows(r) + 1 + bar_count(r);
 }
 static int done_row(const Run *r) { return rows(r); }
-static PortAction act_of(const Run *r, int row) { return r->page == HOTKEY_PAGE ? HOTKEY_ROWS[row] : BUTTON_ROWS[row]; }
+static PortAction act_of(const Run *r, int row)
+{
+    if (r->page == HOTKEY_PAGE) return HOTKEY_ROWS[row];
+    const int plain = BUTTON_COUNT - r->hide_look_back;   /* BUTTON_ROWS' rows shown */
+    return row < plain ? BUTTON_ROWS[row] : row == plain ? ACT_MENU_ACCEPT : ACT_MENU_BACK;
+}
 static int cancel_row(const Run *r) { return rows(r) + 1; }
 /* the page number between Done and Cancel, on Controller tuning's pages */
 static int nav_row(const Run *r) { return tune_page(r) ? rows(r) + 2 : -1; }
@@ -308,7 +316,9 @@ static int group_line(const Run *r, int page, int group)
 
 /* a group after the first is GROUP_GAP lower than the lines above it */
 /* the hotkeys page has fifteen lines and Defaults under them: close together, and a smaller gap before Defaults, keeps it above the buttons. The buttons page is the keyboard's */
-static int pitch_of(int page) { return page == TUNE_PAGE - KEYBOARD_PAGE || page == FORCE_PAGE - KEYBOARD_PAGE ? TUNE_PITCH : page == PEDALS_PAGE - KEYBOARD_PAGE ? PEDAL_PITCH : page == HOTKEY_PAGE - KEYBOARD_PAGE ? HOTKEY_PITCH : ROW_PITCH; }
+/* the buttons page of a wheel (two rows longer) has its rows closer, so that Defaults stays above the buttons; set when the screen opens */
+static int wheel_buttons_page;
+static int pitch_of(int page) { return page == ACTION_PAGE - KEYBOARD_PAGE && wheel_buttons_page ? WHEEL_PITCH : page == TUNE_PAGE - KEYBOARD_PAGE || page == FORCE_PAGE - KEYBOARD_PAGE ? TUNE_PITCH : page == PEDALS_PAGE - KEYBOARD_PAGE ? PEDAL_PITCH : page == HOTKEY_PAGE - KEYBOARD_PAGE ? HOTKEY_PITCH : ROW_PITCH; }
 /* the hotkeys page's fifteen lines and Defaults start HOTKEY_LIFT higher than the other pages': they would end below the band */
 static int line_y(int page, int line, int group) { return ROW_TOP - (page == HOTKEY_PAGE - KEYBOARD_PAGE ? HOTKEY_LIFT : 0) + line * pitch_of(page) + (group > 0 ? GROUP_GAP : 0); }
 
@@ -602,7 +612,9 @@ static void draw_row(Run *r, const ControlsMenuState *st, const ControlsMenuOps 
             const char *const prompt = o->plus_text_width(o->ctx, control_map_action_name(act)) + o->plus_text_width(o->ctx, PROMPT_LONG) +
                                                PROMPT_GAP > VALUE_RIGHT - LABEL_X ? PROMPT_SHORT : PROMPT_LONG;
             snprintf(value, sizeof value, "%s", r->have_pad ? prompt : "No controller found");
-        } else
+        } else if ((act == ACT_MENU_ACCEPT || act == ACT_MENU_BACK) && st->plus->port->bind[act][0].kind == SRC_NONE && st->plus->port->bind[act][1].kind == SRC_NONE)
+            snprintf(value, sizeof value, "Button %d", act == ACT_MENU_ACCEPT ? 0 : 1);   /* none of its own: the wheel's first two buttons (control_map_menu) */
+        else
             control_map_binding_text(st->plus->port, act, r->gamepad, value, sizeof value);
         text_right(o, lit, value, VALUE_RIGHT, y);
     } else if (on_bars(r, row)) {
@@ -1084,6 +1096,7 @@ ControlsPageResult controls_plus_run(const ControlsMenuState *st, const Controls
     snprintf(r.start_guid, sizeof r.start_guid, "%s", st->plus->port->pad_guid);
     mark_page(HUB_PAGE);
     if (o->pad_raw(o->ctx, &pad)) r.gamepad = pad.gamepad, r.auto_linear = !pad.gamepad || pad.wheel, r.wheel = pad.wheel != 0, r.test_have = 1, r.test_rest = pad;
+    wheel_buttons_page = r.wheel;
     if (st->controls != NULL && st->german != NULL) port_controls_key_defaults(st->controls, *st->german, r.key_defaults);
     move_to(&r, r.selected, o);
     do {
