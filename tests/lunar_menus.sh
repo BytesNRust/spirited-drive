@@ -10,7 +10,7 @@ abs() { case $1 in /* | [A-Za-z]:/*) echo "$1" ;; *) echo "$PWD/$1" ;; esac; }  
 tnfs=$(abs "$1")
 orig=$(abs "$2")
 shift 2
-parts=${*:-race pause best_times}
+parts=${*:-race abandon pause best_times}
 [ -f "$orig/SIMDATA/MISC/AL1.TRI" ] || { echo "skip: no AL1.TRI in $orig"; exit 77; }
 work=$(mktemp -d)
 trap '[ -n "${KEEP:-}" ] && echo "kept $work" >&2 || find "$work" -delete' EXIT
@@ -30,7 +30,7 @@ to_track_select() {   # the title to Lunar's track screen: three arrows past Rus
 }
 fresh_user() {
     mkdir -p "$work/user"
-    printf 'profile=restomod\n' > "$work/user/port.cfg"
+    printf "profile=%s\n" "${PROFILE:-restomod}" > "$work/user/port.cfg"
     printf 'lunar_springs=1\n' > "$work/user/restomod.cfg"
 }
 play() {   # the script; the game's log is left in $work/user/logs. The race's clock runs eight times faster (no key is sent while a race runs but pause's Esc, 3 s into a race of some 7 s)
@@ -54,7 +54,18 @@ for part in $parts; do
         play "$sc"
         no_script_fault race
         for m in results=circuit results=best_totals screen=after_race; do log | grep -aq "mark:$m" || fail "race: no mark $m"; done
+        # after the game Control Central still has Lunar picked (its card says track 10), not Rusty's desert
+        last=$(log | grep -a "mark:card=" | tail -1)
+        case $last in *"mark:card=10 "*) ;; *) fail "race: Control Central after the game does not hold Lunar: $last" ;; esac
         [ -f "$work/user/race_records_tracks2.dat" ] && grep -aq "lunar" "$work/user/race_records_tracks2.dat" || fail "race: no Lunar record under the id lunar"
+        ;;
+    abandon)
+        # a game given up (Esc, End game, yes) from Lunar: Control Central still holds Lunar
+        sc="$(to_track_select),$(click 30 455),$(wf 'car=' ),$(click 40 450),$(wf race_keys 90000),1500:ESC,$(wf race_menu 60000),300:UP,300:ENTER,$(wf yes_no 60000),300:Y,$(wf 'car=' 60000),2000:SHOT:after,0:WAIT:mark:walk_end:1"
+        play "$sc"
+        no_script_fault abandon
+        last=$(log | grep -a "mark:card=" | tail -1)
+        case $last in *"mark:card=10 "*) ;; *) fail "abandon: Control Central after a game given up does not hold Lunar: $last" ;; esac
         ;;
     pause)
         sc="$(to_track_select),$(click 30 455),$(wf 'car=' ),$(click 40 450),$(wf race_keys 90000),3000:ESC,$(wf race_menu 60000),1500:SHOT:pause,0:WAIT:mark:walk_end:1"
