@@ -44,6 +44,11 @@ void dialog_exe_problem(const char *err, char *out, size_t size);
     "screens and options you use, network games (never who you play with) and whether the game closed "              \
     "unexpectedly. No IP address is stored.\n\n"                                                                     \
     "You can change this in Customize Spirited Drive, Miscellaneous, Updates and statistics."
+/* the box of a first start with no wizard and no Manager (Easy Setup): the line the wizard's start box carries, before the question */
+#define FIRST_PLAY_COUNTS_TEXT                                                                                       \
+    "The game checks for updates and sends anonymous counts\n"                                                   \
+    "(version and system only). To turn this off:\n"                                                             \
+    "Customize Spirited Drive, Miscellaneous, Updates and statistics.\n\n"
 #define FIRST_RUN_BUTTON_YES "Yes"
 #define FIRST_RUN_BUTTON_NO "No"
 /* shown when no file chooser could be opened at all (what SDL said goes in the log only) */
