@@ -16,6 +16,17 @@ typedef enum { JOY_FORCES_NONE, JOY_FORCES_HAPTIC, JOY_FORCES_RUMBLE } JoyForces
 
 JoyForces joy_forces_pick(int constant, int sine, int rumble);
 
+/* The steady steering force (the game's x and y, percent, x with Invert FFB already applied). A wheel gets it on its steering axis alone: `percent` is x, signed, and there is no y (a
+ * second axis weakens the steering force by up to 30 %, and x = 0 with y < 0 is a full-force kick in SDL's Logitech driver). A stick keeps the two-axis push (dir_x, dir_y), its strength the
+ * larger of the two. */
+typedef struct {
+    int steering_axis;   /* 1: SDL_HAPTIC_STEERING_AXIS, `percent` signed; 0: the Cartesian push, `percent` its strength */
+    int dir_x, dir_y;
+    int percent;
+} JoyVectorForce;
+
+JoyVectorForce joy_vector_force(int wheel, int x, int y);
+
 /* port: which device the game picks of several. The keys say what each is: force feedback (a constant force, as joy_forces_pick), SDL's wheel type, a gamepad, the number of axes. The order puts the
  * best first: force feedback, then a wheel, then a gamepad over a plain joystick, then more axes; a tie keeps the order it came in. order[k] is the index of the k-th best. A wheel's driver that lists
  * one model twice (one entry with the steering and the force, one without) gets the working one first. */
