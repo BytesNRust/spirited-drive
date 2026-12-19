@@ -3,6 +3,7 @@
  * is refused. The setup naming a car past the twelve still needs the block: without it, it is no replay. */
 #include "game/race/car_registry.h"
 #include "game/race/race_replay_image.h"
+#include "game/race/race_replay_fine.h"
 #include "game/race/race_state.h"
 #include "test.h"
 
@@ -125,6 +126,19 @@ static void test_the_setup_needs_the_block(void)
     CHECK(!r.looks_known);
     CHECK_EQ_INT(race_replay_file_cars(file, sizeof file - 1, &r, id), REPLAY_CARS_BAD);   /* any other size: no Replay.rpx */
     CHECK_EQ_INT(race_replay_file_cars(file, REPLAY_CARS_AT, &r, id), REPLAY_CARS_BAD);
+    /* port (wheel fine steering): its block, last, is no part of the sizes; cut short or with another magic it is a size that is none */
+    static uint8_t with_fine[sizeof file + REPLAY_FINE_BLOCK];
+    static int16_t fine[REPLAY_FINE_VALUES];
+    race_replay_fine_clear(fine);
+    fine[7] = 100;
+    race_replay_looks_put(looks, file + REPLAY_CARS_AT + REPLAY_CARS_BLOCK);   /* the looks the 'X' spoiled, back */
+    memcpy(with_fine, file, sizeof file);
+    race_replay_fine_put(fine, with_fine + sizeof file);
+    CHECK_EQ_INT(race_replay_file_cars(with_fine, sizeof with_fine, &r, id), REPLAY_CARS_OK);
+    CHECK(r.looks_known && r.field.entries[0].car == 16);
+    CHECK_EQ_INT(race_replay_file_cars(with_fine, sizeof with_fine - 1, &r, id), REPLAY_CARS_BAD);
+    with_fine[sizeof file] ^= 1;
+    CHECK_EQ_INT(race_replay_file_cars(with_fine, sizeof with_fine, &r, id), REPLAY_CARS_BAD);
     car_registry_clear();
     CHECK_EQ_INT(race_replay_file_cars(file, sizeof file, &r, id), REPLAY_CARS_MISSING);
     CHECK(strcmp(id, "f40") == 0);

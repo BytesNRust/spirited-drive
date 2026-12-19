@@ -161,6 +161,7 @@ TrackViewerMenus drive_menus;
 int drive_menus_on;
 const ReplayRace *replay_of;   /* the replay played back, its file replay_file; NULL a race */
 static const uint8_t *replay_file;
+static size_t replay_file_size;   /* its size, the trailers included */
 static int replay_request;            /* 0044f534's: 4 or 5 */
 TrackViewerResults drive_results;
 
@@ -200,7 +201,7 @@ static void replay_begin(void)
 {
     enum { MODELS_AT = 0x2d8 };
     RaceState *race = &drive_sim.race;
-    drive_replay.file = replay_file;
+    drive_replay.file = replay_file, drive_replay.file_size = replay_file_size;
     race->replay = 1;
     race_replay_end_clear(&drive_replay.dir);
     race_replay_request(&drive_replay.dir, replay_request);
@@ -874,7 +875,7 @@ static int play_replay(const char *data_root, const uint8_t *file, size_t size, 
     race.conditions_known = race_replay_conditions_get(file, size, &race.conditions);   /* port (replay conditions): a CD's or older file plays as the original: day, clear, forward */
     port_conditions_force(1, race.conditions.light_time, race.conditions.weather);
     reverse_track_force(1, race.conditions.reverse);
-    replay_of = &race, replay_file = file, replay_request = request;
+    replay_of = &race, replay_file = file, replay_file_size = size, replay_request = request;
     const TrackPiece *const piece = race.added_track != 0 ? track_registry_piece(race.added_track) : NULL;
     if (piece != NULL) {   /* port (dep59 step 5, T5): the stem races as the added track its block names, with its traits */
         const TrackPieceFields fields = track_piece_fields(&piece->spec);

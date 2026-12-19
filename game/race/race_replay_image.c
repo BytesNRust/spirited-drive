@@ -1,4 +1,5 @@
 #include "game/race/race_replay_image.h"
+#include "game/race/race_replay_fine.h"
 #include "game/sys/port_settings.h"
 #include "game/sys/port_profile.h"
 #include "game/race/weather.h"
@@ -457,6 +458,7 @@ int race_replay_file_track_changed(const uint8_t *file, size_t size)
     const uint8_t *prints;
     int track;
     char id[REPLAY_TRACK_ID];
+    if (file != NULL) size = race_replay_fine_body(file, size);
     return file != NULL && file_parts(file, size, &body, &prints) && body == looks_end + REPLAY_TRACK_BLOCK &&
            track_read(file + looks_end, prints, &track, id) == REPLAY_CARS_CHANGED;
 }
@@ -475,6 +477,7 @@ ReplayCars race_replay_file_cars(const uint8_t *file, size_t size, ReplayRace *o
     const uint8_t *prints = NULL;
     id_out[0] = '\0';
     memset(out, 0, sizeof *out);
+    if (file != NULL) size = race_replay_fine_body(file, size);   /* port (wheel fine steering): its last block is no part of the cars' and track's sizes */
     if (file == NULL || !file_parts(file, size, &body, &prints)) return REPLAY_CARS_BAD;
     const int track = body == looks_end + REPLAY_TRACK_BLOCK, looks = body == looks_end || track;
     if (body != cars_end && !looks) return REPLAY_CARS_BAD;

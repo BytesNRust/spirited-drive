@@ -18,6 +18,7 @@
 typedef struct {
     RaceReplayDirector dir;
     uint8_t *recording;   /* 004c53b4: REPLAY_RECORDING_SIZE */
+    int16_t *fine;        /* port (wheel fine steering): the wheel's value of each slot of the recording's words (race_replay_fine.h): REPLAY_FINE_VALUES; NULL none */
     RaceSim *sim;
     RaceViews *views;
     int key_down;         /* the development key's state the frame before */
@@ -35,6 +36,7 @@ typedef struct {
     const ReplayArt *replay_art;  /* its buttons and boxes (0052b6a8.., 0052b804) */
     ReplayPanelMouse view_mouse;  /* 004718c0's 00524792, 004c5f90, 0052b900 / 0052b8fc */
     int32_t view_last_key;     /* 004c5f94: 00471a38's key the frame before */
+    size_t file_size;     /* port: its size, the trailers past REPLAY_FILE_SIZE included (0: not given) */
     const uint8_t *file;  /* a .RPL played back (REPLAY_FILE_SIZE bytes, the caller's): 0044d514 reads it; NULL none */
     size_t file_at;       /* 0044d514's reads so far */
     uint32_t seed;        /* 004fb7f4: the race's seed, for the setup 0044d420 writes */
