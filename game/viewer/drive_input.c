@@ -1,4 +1,5 @@
 /* --drive's controls through the race's input path (drive_input.h). */
+#include <stdlib.h>
 #include "viewer/drive_input.h"
 
 #include "platform/platform.h"
@@ -44,15 +45,24 @@ static void no_send(void *ctx, int32_t to, const int16_t *words, int32_t size) {
 static void no_call(void *ctx) { (void)ctx; }
 static void no_drop(void *ctx, int16_t player) { (void)ctx, (void)player; }
 
-/* port (wheel fine steering): off until the replay keeps the values (a race that played by them would replay by the words) and Controls Setup offers the curves */
-enum { FINE_STEER_ON = 0 };
+/* port (wheel fine steering, test harness only): TNFS_FINE_TEST=n gives every word the wheel value n (-32767..32767), as a wheel would, so a headless race can be recorded with a fine block */
+static int32_t fine_test(void)
+{
+    const char *v = getenv("TNFS_FINE_TEST");
+    if (v == NULL || *v == 0) return FINE_NONE;
+    const long n = strtol(v, NULL, 10);
+    return n < -32767 ? -32767 : n > 32767 ? 32767 : (int32_t)n;
+}
 
 static uint32_t read_word(void *ctx)
 {
     DriveCtx *c = ctx;
     const Car *own = c->race->cars[c->race->player];
     c->in->fine_read = FINE_NONE;
-    if (drive_autopilot_on() && own != NULL) return drive_autopilot_word(own, c->race, c->in->own_specs);  /* port: test harness only */
+    if (drive_autopilot_on() && own != NULL) {   /* port: test harness only */
+        c->in->fine_read = fine_test();
+        return drive_autopilot_word(own, c->race, c->in->own_specs);
+    }
     InputPad pad = { 0, 0, 0 };
     const InputReadOps ops = { &pad, pad_read, { NULL, no_range, no_buttons, pointer_x } };
     MouseSteerWords mouse = { c->race->replay, c->race->viewed, 0, c->race->unknown_513e6c, c->race->mirrored, 0, 0x20 };
@@ -62,7 +72,7 @@ static uint32_t read_word(void *ctx)
     control_map_set_speed(own != NULL ? own->local_velocity_z : 0);   /* port (speed steering): the pad is read for this car */
     const uint32_t word = input_read(&ops, &pad, &mouse, &inputs);
     control_map_set_speed(0);
-    if (FINE_STEER_ON && input_read_pad_steers(&inputs)) c->in->fine_read = drive_joy_fine();   /* port (wheel fine steering): travels with this word */
+    if (input_read_pad_steers(&inputs)) c->in->fine_read = drive_joy_fine();   /* port (wheel fine steering): only a wheel has a value (-32768 for a pad or keys); travels with this word */
     c->in->pad_buttons = pad.buttons;
     return word;
 }

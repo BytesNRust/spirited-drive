@@ -134,6 +134,28 @@ int controls_plus_travel(const PortControls *c, const RawPad *raw, int bar)
     return controls_plus_bar(&plain, raw, bar);
 }
 
+/* a wheel's curve by place: Linear, Soft, Very soft (a saved Original or Auto: the first) */
+static int wheel_curve(int curve) { return curve == CURVE_VERY_SOFT ? 2 : curve == CURVE_SOFT ? 1 : 0; }
+static const int WHEEL_CURVE_AT[3] = { CURVE_LINEAR, CURVE_SOFT, CURVE_VERY_SOFT };
+
+int controls_plus_tune_on(PortControls *c, int which, int direction, int wheel)
+{
+    if (!wheel || which != TUNE_CURVE) return controls_plus_tune(c, which, direction);
+    const int now = wheel_curve(c->curve), next = now + (direction < 0 ? -1 : 1);
+    if (next < 0 || next > 2) return 0;
+    c->curve = WHEEL_CURVE_AT[next], c->custom = 1;
+    return 1;
+}
+
+void controls_plus_tune_text_on(const PortControls *c, int which, int wheel, char out[16])
+{
+    if (!wheel || which != TUNE_CURVE) {
+        controls_plus_tune_text(c, which, out);
+        return;
+    }
+    snprintf(out, 16, "%s", CURVE_NAME[WHEEL_CURVE_AT[wheel_curve(c->curve)]]);
+}
+
 int controls_plus_tune(PortControls *c, int which, int direction)
 {
     if (which < 0 || which >= TUNE_ALL) return 0;
@@ -637,8 +659,8 @@ static void draw_row(Run *r, const ControlsMenuState *st, const ControlsMenuOps 
         text_right(o, lit, control_map_ffb_inverted(st->plus->port, wheel_now(o)) ? "On" : "Off", VALUE_RIGHT, y);
     } else if (row < tune_rows(r)) {
         words(o, lit ? STYLE_YELLOW : STYLE_CREAM, TUNE_LABEL[tune_id(r, row)], LABEL_X, y);
-        controls_plus_tune_text(st->plus->port, tune_id(r, row), value);
-        if (tune_id(r, row) == TUNE_CURVE && tune_value(st->plus->port, TUNE_CURVE) == CURVE_AUTO && r->test_have)
+        controls_plus_tune_text_on(st->plus->port, tune_id(r, row), r->wheel, value);
+        if (tune_id(r, row) == TUNE_CURVE && !r->wheel && tune_value(st->plus->port, TUNE_CURVE) == CURVE_AUTO && r->test_have)
             snprintf(value, sizeof value, "Auto (%s)", r->auto_linear ? "Linear" : "Original");
         text_right(o, lit, value, VALUE_RIGHT, y);
     } else {
@@ -1021,7 +1043,7 @@ static void choose(Run *r, const ControlsMenuState *st, const ControlsMenuOps *o
         } else if (is_invert_row(r, r->selected)) {
             toggle_invert(r, st, o);
         } else {   /* a tuning row: one step up, from the top back to the bottom */
-            if (!controls_plus_tune(st->plus->port, tune_id(r, r->selected), 1)) {
+            if (!controls_plus_tune_on(st->plus->port, tune_id(r, r->selected), 1, r->wheel)) {
                 *tune_field(st->plus->port, tune_id(r, r->selected)) = tune_low(st->plus->port, tune_id(r, r->selected));
                 st->plus->port->custom = 1;
             }
@@ -1077,7 +1099,7 @@ static void step(Run *r, uint16_t k, const ControlsMenuState *st, const Controls
         toggle_invert(r, st, o);
         o->sound(o->ctx, CHOSEN);
     } else if (tune_page(r) && r->selected < tune_rows(r) && !is_test_row(r, r->selected) && (k == LEFT || k == RIGHT)) {
-        controls_plus_tune(st->plus->port, tune_id(r, r->selected), k == RIGHT ? 1 : -1);
+        controls_plus_tune_on(st->plus->port, tune_id(r, r->selected), k == RIGHT ? 1 : -1, r->wheel);
         o->sound(o->ctx, CHOSEN);
         r->redraw = 1;
     } else if (r->page == KEYBOARD_PAGE && r->selected < key_rows(r) && k == DELETE) {
