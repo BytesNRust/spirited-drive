@@ -152,6 +152,26 @@ static void missing(void)
     }
 }
 
+/* a moved folder the player deleted (its drive is there) is "not set": the default folder, never an error that blocks the game or the Manager */
+static void deleted(void)
+{
+    char base[1000], drive[1000], gone[1000], why[DATA_FOLDER_WHY];
+    DataFolder f;
+    make("base4", base, sizeof base);
+    make("drive4", drive, sizeof drive);
+    make("drive4/data", gone, sizeof gone);
+    CHECK(data_folder_point(base, gone, why, sizeof why));
+    data_folder_resolve(NULL, NULL, base, &f);
+    CHECK(f.state == DATA_FOLDER_MOVED);
+    char mark[1100];
+    SDL_snprintf(mark, sizeof mark, "%s/%s", gone, DATA_FOLDER_MARK);
+    CHECK(SDL_RemovePath(mark));
+    CHECK(SDL_RemovePath(gone));
+    data_folder_resolve(NULL, NULL, base, &f);
+    CHECK(f.state == DATA_FOLDER_DEFAULT && names(f.dir, "base4"));
+    CHECK(!is_there(gone));   /* nothing was made there */
+}
+
 static void non_ascii(void)
 {
     char base[1000], moved[1000], why[DATA_FOLDER_WHY];
@@ -237,6 +257,7 @@ int main(int argc, char **argv)
     order();
     beside_the_install();
     missing();
+    deleted();
     non_ascii();
     unlockable();
     locks(argv[0]);

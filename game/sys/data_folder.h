@@ -1,8 +1,8 @@
 /* The player's data folder: everything in the player folder (the CD copy in gamedata/, saves, replays, config, mods, editions, log). It is the OS's per-user folder
  * ("base") until the player moves it; location.cfg in the base folder (one line, UTF-8, an absolute path) then says where it is, on every system. location.cfg
- * never moves. Order: --user, $TNFS_PREF_DIR (both ignore location.cfg), location.cfg, the base. A pointed folder that is not there (a drive unplugged) is
- * MISSING: nothing is created or written there or in the base. All paths are UTF-8; folders are given and returned with or without a trailing separator, and come
- * back with one. */
+ * never moves. Order: --user, $TNFS_PREF_DIR (both ignore location.cfg), location.cfg, the base. A pointed folder that is not there while its parent folder is too (a drive
+ * unplugged) is MISSING: nothing is created or written there or in the base. All paths are UTF-8; folders are given and returned with or without a trailing separator, and come
+ * back with one. A pointed folder the player deleted (its parent is there) counts as no pointer: the base. */
 #ifndef TNFS_DATA_FOLDER_H
 #define TNFS_DATA_FOLDER_H
 
