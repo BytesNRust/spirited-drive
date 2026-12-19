@@ -7,6 +7,7 @@
 #include "game/platform/window_fit.h"
 #include "game/sys/key_latch.h"
 #include "game/sys/log_path.h"
+#include "launcher/handheld.h"
 #include "game/sys/data_path.h"
 #include "game/sys/file_url.h"
 #include "game/sys/port_log.h"
@@ -126,6 +127,24 @@ static void wait_wayland_fullscreen(int asked_w, int asked_h)
 static void fit_windowed_window(int whole);
 static WindowFitState fit_state;   /* port: what the window was last sized for (window_fit_refit_needed) */
 
+/* port (handheld): a Deck, or a screen too small for the Manager's window, opens the game full screen as the Manager does, for this run only: the player's setting is not changed */
+static int on_handheld(void)
+{
+    char vendor[64] = "", product[64] = "";
+    const char *files[2] = { "/sys/class/dmi/id/board_vendor", "/sys/class/dmi/id/product_name" };
+    char *outs[2] = { vendor, product };
+    for (int i = 0; i < 2; i++) {   /* the firmware's board names (Linux; elsewhere there is no such file) */
+        FILE *f = fopen(files[i], "r");
+        if (f == NULL) continue;
+        if (fgets(outs[i], 64, f) != NULL) outs[i][strcspn(outs[i], "\r\n")] = '\0';
+        fclose(f);
+    }
+    SDL_Rect area = { 0, 0, 0, 0 };
+    SDL_GetDisplayUsableBounds(SDL_GetPrimaryDisplay(), &area);
+    const HandheldFacts facts = { SDL_getenv("TNFS_HANDHELD"), SDL_getenv("RECOMPLAUNCHER_MODE"), SDL_getenv("SteamDeck"), vendor, product, SDL_GetCurrentVideoDriver(), area.w, area.h };
+    return handheld_screen(&facts) != 0;
+}
+
 bool platform_init(const PlatformConfig *config)
 {
     data_path_set_base(SDL_GetBasePath());   /* port: our own data beside the program (the bundle's Contents/Resources/ on macOS): data_path.h */
@@ -142,7 +161,8 @@ bool platform_init(const PlatformConfig *config)
     sdl3_next_vblank_ns = 0;
 
     /* real pixels, not points: on a retina display the integer scale counts the display's pixels (3x, 4x), not the half-size point grid */
-    const SDL_WindowFlags flags = SDL_WINDOW_RESIZABLE | SDL_WINDOW_HIGH_PIXEL_DENSITY | (config->fullscreen != 0 ? SDL_WINDOW_FULLSCREEN : 0);
+    const int fullscreen = config->fullscreen != 0 || on_handheld();
+    const SDL_WindowFlags flags = SDL_WINDOW_RESIZABLE | SDL_WINDOW_HIGH_PIXEL_DENSITY | (fullscreen ? SDL_WINDOW_FULLSCREEN : 0);
     if (!SDL_CreateWindowAndRenderer(config->title, sdl3_fb_width, sdl3_fb_height, flags, &sdl3_window, &sdl3_renderer)) {
         port_fatal("platform: window creation failed: %s\n", SDL_GetError());
         platform_shutdown();
@@ -156,11 +176,11 @@ bool platform_init(const PlatformConfig *config)
     SDL_SetRenderLogicalPresentation(sdl3_renderer, sdl3_fb_width, sdl3_fb_height,
                                      config->scale_integer != 0 ? SDL_LOGICAL_PRESENTATION_INTEGER_SCALE
                                                                 : SDL_LOGICAL_PRESENTATION_LETTERBOX);
-    if (config->fullscreen != 0) wait_wayland_fullscreen(sdl3_fb_width, sdl3_fb_height);
+    if (fullscreen) wait_wayland_fullscreen(sdl3_fb_width, sdl3_fb_height);
     /* port (Whole at 125/150 %): the window created in points is not a whole multiple of the picture in pixels; with a density that is not a whole number it is sized to one
      * (windowed only: a fullscreen window is the display's own) */
-    if (config->scale_integer != 0 && config->fullscreen == 0 && !window_fit_density_is_whole(SDL_GetWindowPixelDensity(sdl3_window))) fit_windowed_window(1);
-    fit_state = (WindowFitState){ sdl3_fb_width, sdl3_fb_height, config->scale_integer, config->fullscreen };
+    if (config->scale_integer != 0 && !fullscreen && !window_fit_density_is_whole(SDL_GetWindowPixelDensity(sdl3_window))) fit_windowed_window(1);
+    fit_state = (WindowFitState){ sdl3_fb_width, sdl3_fb_height, config->scale_integer, fullscreen };
     log_window_sizes("created");
     input_script_load();
     sdl3_window_focused = true;
