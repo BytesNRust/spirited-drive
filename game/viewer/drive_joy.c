@@ -254,7 +254,13 @@ static void jolt(void *user, int32_t car_a, int32_t car_b, int32_t x, int32_t y,
 static void vector(void *user, int32_t x, int32_t y)
 {
     (void)user;
-    if (!quiet()) platform_forces_vector(x, y);
+    if (!quiet() && !platform_forces_wheel()) platform_forces_vector(x, y);   /* a wheel has the torque below instead */
+}
+
+static void torque(void *user, int32_t torque, int32_t centring)
+{
+    (void)user;
+    if (!quiet()) platform_forces_torque(torque, centring);
 }
 static void release(void *user) { race_buffet(user, 0); }
 
@@ -304,6 +310,7 @@ void drive_joy_install(RaceState *race)
     race->sounds.buffet = buffet;
     race->sounds.jolt = jolt;
     race->sounds.force = vector;
+    race->sounds.torque = platform_forces_wheel() ? torque : NULL;   /* a wheel only: a stick and a pad are as before */
     race->sounds.force_release = release;
     race->sounds.vibration = vibration;
     race->sounds.vibration_clear = vibration_clear;

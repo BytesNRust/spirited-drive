@@ -121,6 +121,9 @@ typedef struct {
     /* 004acd84 (_XYVectorForce): the steady force on the controls, each of
      * x and y in -100..100 (0043ce08); NULL for none. */
     void (*force)(void *user, int32_t x, int32_t y);
+    /* port (wheel_forces): a wheel's steering torque (-100..100, the force's sign) and its centring spring (0..100), sent on change;
+     * NULL for none. The device layer takes it on a wheel and leaves the vector to a stick. */
+    void (*torque)(void *user, int32_t torque, int32_t centring);
     /* The sound driver's voices: 0048eea0 starts `sound` (pan, then volume
      * and pitch as bytes) and returns the voice, negative when it could not;
      * 00473b4c, 00473c08 and 00473bb0 set a playing voice's volume (0..0x7f),
@@ -450,6 +453,8 @@ typedef struct {
     int32_t port_fine_steer[RACE_PLAYERS];   /* port (wheel fine steering): the wheel's turn, -32767 (full left) .. 32767 (full right) of the full lock; read only while port_fine_on */
     int32_t port_analog_pad;        /* port: 1 a pad's axis words steer and work the pedals in proportion (analog_pad.h); 0 the exe's key paths unless config.dat asks for the pad */
     int32_t port_hb_lamp[RACE_CARS];   /* port (handbrake_lamps): per car (index), 1 while its brake is the handbrake's alone (car_physics.c: the arcade handbrake is a full brake); written, never read by the physics; the lamps read it */
+    int32_t port_front_lateral[RACE_CARS];   /* port (wheel_forces): per car (index), the front axle's sideways force of its last driven tick (car_physics.c); written, never read by the physics; a wheel's torque reads it */
+    int32_t port_torque_smooth, port_torque_sent, port_centring_sent;   /* port (wheel_forces): the followed car's torque smoothed over the ticks, and the torque and centring last sent (race_camera.c) */
     int32_t port_hb_seen[RACE_CARS];   /* port (handbrake_lamps): the brake last seen while port_hb_lamp is set (a brake that rises is the pedal's) */
     int32_t port_rally_road;        /* port: 1 in a rally (the `r` variant, dirt roads), whatever port_rally_gravel is; 0 the exe's track */
     int32_t port_rally_gravel;      /* port: RALLY_GRAVEL_* (rally_gravel.h), the rally's gravel noise and dust; 0 the exe's */

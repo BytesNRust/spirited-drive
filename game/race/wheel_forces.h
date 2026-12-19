@@ -1,0 +1,17 @@
+/* A wheel's modern forces (port; owner 12-19: a wheel feels like a modern game, the classic driving untouched): read-only
+ * functions of values the physics already has, so replays, netplay and the handling are not touched. The torque is the
+ * steering force: the front axle's sideways force, in the legacy vector's sign (Invert FFB turns it), gone at standstill
+ * and lighter as the front tyres let go. The centring is the wheel's own spring, by speed. */
+#ifndef TNFS_WHEEL_FORCES_H
+#define TNFS_WHEEL_FORCES_H
+
+#include <stdint.h>
+
+/* -100..100 from the front axle's sideways force (the physics' units), the car's speed and skid_front (how far past grip) */
+int32_t wheel_torque(int32_t front_lateral, int32_t speed, int32_t skid_front);
+/* 0..100: the spring's strength; 0 at standstill */
+int32_t wheel_centring(int32_t speed);
+/* one tick's step of *state toward target (half the way, so it arrives; no overshoot); returns the new *state */
+int32_t wheel_smooth(int32_t *state, int32_t target);
+
+#endif
