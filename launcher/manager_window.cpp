@@ -319,33 +319,72 @@ int manager_window_events(Manager *m)
 
 static int g_fade_on = 0;
 static int g_scene = -1;           // the page, assistant step and installing of the last frame; -1 before the first
-static Uint64 g_fade_from = 0;     // SDL_GetTicks() when the cut to black happened; 0: no fade running
-const Uint64 FADE_MS = 220;
+static Uint64 g_fade_from = 0;     // SDL_GetTicks() when the page changed; 0: no fade running
+const Uint64 FADE_MS = 220;        // the old page fading out takes the first half, the new one fading in the second
+static SDL_Texture *g_now, *g_old; // the frame drawn last, and the page that is going: render targets, made only while fading is on
+static int g_tex_w, g_tex_h;
+static int g_fade_alpha = 0;       // the fading picture's opacity on the last frame, 0 when none
+static int g_fade_phase = 0;       // 1 the old page fading out, 2 the new one fading in, 0 none
 
-static int g_fade_alpha = 0;   // the black's last alpha, 0 when none
 void manager_window_fade(int on) { g_fade_on = on; }
 int manager_window_fade_alpha(void) { return g_fade_alpha; }
+int manager_window_fade_phase(void) { return g_fade_phase; }
 
-// the black over the picture: whole at the cut, gone when FADE_MS have passed
-static void fade_draw(Manager *m)
+static SDL_Texture *make_target(int w, int h)
 {
-    g_fade_alpha = 0;
-    if (!g_fade_on) return;
-    // the page, the assistant's step, and the screens that take the window: the copy's progress and its final question, the data moving
-    const int scene = (((int)m->page * 64 + m->assist_step * 2 + (m->installing != 0)) * 8 + (int)m->copy.state) * 4 + (int)m->relocate;
-    if (g_scene >= 0 && scene != g_scene) g_fade_from = SDL_GetTicks();
-    g_scene = scene;
-    if (g_fade_from == 0) return;
-    const Uint64 passed = SDL_GetTicks() - g_fade_from;
-    if (passed >= FADE_MS) { g_fade_from = 0; return; }
+    SDL_Texture *const t = SDL_CreateTexture(g_ren, SDL_PIXELFORMAT_RGBA32, SDL_TEXTUREACCESS_TARGET, w, h);
+    if (t != nullptr) SDL_SetTextureBlendMode(t, SDL_BLENDMODE_BLEND);
+    return t;
+}
+
+// before the frame is drawn: on a change of scene (the page, the assistant's step, and the screens that take the window: the copy's progress and its final
+// question, the data moving) the picture still in g_now is the old page: kept, and the fade starts. 1 when the frame is to be drawn into g_now.
+static int fade_begin(Manager *m)
+{
+    g_fade_alpha = g_fade_phase = 0;
+    if (!g_fade_on) return 0;
     int w = 0, h = 0;
     SDL_GetCurrentRenderOutputSize(g_ren, &w, &h);
+    if (g_now == nullptr || w != g_tex_w || h != g_tex_h) {   // first frame, or the window changed size: nothing old to show
+        SDL_DestroyTexture(g_now);
+        SDL_DestroyTexture(g_old);
+        g_now = make_target(w, h);
+        g_old = make_target(w, h);
+        g_tex_w = w, g_tex_h = h;
+        g_fade_from = 0;
+        g_scene = -1;
+    }
+    if (g_now == nullptr || g_old == nullptr) return 0;
+    const int scene = (((int)m->page * 64 + m->assist_step * 2 + (m->installing != 0)) * 8 + (int)m->copy.state) * 4 + (int)m->relocate;
+    if (g_scene >= 0 && scene != g_scene) {
+        SDL_SetRenderTarget(g_ren, g_old);
+        SDL_SetRenderScale(g_ren, 1.0f, 1.0f);
+        SDL_SetTextureAlphaMod(g_now, 255);
+        SDL_RenderTexture(g_ren, g_now, nullptr, nullptr);
+        g_fade_from = SDL_GetTicks();
+    }
+    g_scene = scene;
+    SDL_SetRenderTarget(g_ren, g_now);
+    return 1;
+}
+
+// the frame is in g_now: to the window, the old page fading out to black (the first half) or the new one fading in from it
+static void fade_present(void)
+{
+    SDL_SetRenderTarget(g_ren, nullptr);
     SDL_SetRenderScale(g_ren, 1.0f, 1.0f);
-    SDL_SetRenderDrawBlendMode(g_ren, SDL_BLENDMODE_BLEND);
-    g_fade_alpha = (int)(255 - 255 * passed / FADE_MS);
-    SDL_SetRenderDrawColor(g_ren, 0, 0, 0, (Uint8)g_fade_alpha);
-    const SDL_FRect all = { 0, 0, (float)w, (float)h };
-    SDL_RenderFillRect(g_ren, &all);
+    SDL_SetRenderDrawColor(g_ren, 0, 0, 0, 255);
+    SDL_RenderClear(g_ren);
+    const Uint64 passed = g_fade_from != 0 ? SDL_GetTicks() - g_fade_from : FADE_MS;
+    if (passed >= FADE_MS) g_fade_from = 0;
+    SDL_Texture *show = g_now;
+    int alpha = 255;
+    if (g_fade_from != 0 && passed < FADE_MS / 2) show = g_old, alpha = (int)(255 - 255 * passed / (FADE_MS / 2)), g_fade_phase = 1;
+    else if (g_fade_from != 0) alpha = (int)(255 * (passed - FADE_MS / 2) / (FADE_MS / 2)), g_fade_phase = 2;
+    g_fade_alpha = g_fade_from != 0 ? alpha : 0;
+    SDL_SetTextureAlphaMod(show, (Uint8)alpha);
+    SDL_RenderTexture(g_ren, show, nullptr, nullptr);
+    SDL_SetTextureAlphaMod(show, 255);
 }
 
 void manager_window_frame(Manager *m)
@@ -356,13 +395,14 @@ void manager_window_frame(Manager *m)
     ImGui::NewFrame();
     manager_ui_frame(m);
     ImGui::Render();
+    const int fading = fade_begin(m);
     SDL_SetRenderScale(g_ren, 1.0f, 1.0f);
     SDL_SetRenderDrawColor(g_ren, 0, 0, 0, 255);
     SDL_RenderClear(g_ren);
     // the window is in points and the picture in pixels (a Retina Mac): the backend does not scale the vertices, SDL does
     SDL_SetRenderScale(g_ren, ImGui::GetIO().DisplayFramebufferScale.x, ImGui::GetIO().DisplayFramebufferScale.y);
     ImGui_ImplSDLRenderer3_RenderDrawData(ImGui::GetDrawData(), g_ren);
-    fade_draw(m);
+    if (fading) fade_present();
 }
 
 void manager_window_present(void) { SDL_RenderPresent(g_ren); }
