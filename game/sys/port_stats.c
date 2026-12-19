@@ -57,6 +57,21 @@ static int take_flag(const char *name)
 
 int port_stats_first_race_end(void) { return take_flag("race_end"); }
 
+int port_stats_usage_was_asked(void)
+{
+    size_t size = 0;
+    uint8_t *const old = platform_read_user_file(STATS_FILE, &size);
+    if (old == NULL) return 0;
+    char text[512];
+    const size_t have = size < sizeof text ? size : sizeof text - 1;
+    memcpy(text, old, have);
+    text[have] = '\0';
+    platform_free_file(old);
+    return flag_set(text, "usage_asked");
+}
+
+void port_stats_usage_mark_asked(void) { (void)take_flag("usage_asked"); }
+
 /* the version to send, when anything may be sent at all: the switch On, a build that players have */
 static int sendable(char *version, size_t cap)
 {

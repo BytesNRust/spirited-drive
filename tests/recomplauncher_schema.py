@@ -7,7 +7,7 @@ import sys
 
 NOTES = {"$schema", "$id", "title", "description", "default", "examples", "id"}
 USED = {"type", "required", "properties", "additionalProperties", "items", "pattern", "enum", "const", "minItems", "maxItems", "minLength",
-        "minimum", "$ref", "if", "then", "else", "not", "anyOf", "propertyNames", "uniqueItems", "definitions", "format"}
+        "minimum", "$ref", "if", "then", "else", "not", "anyOf", "allOf", "propertyNames", "uniqueItems", "definitions", "format"}
 TYPES = {"object": dict, "array": list, "string": str, "boolean": bool, "null": type(None)}
 
 
@@ -72,6 +72,8 @@ def check(value, schema, root, where, errors):
                 check(v, schema["additionalProperties"], root, where + "." + name, errors)
     if "anyOf" in schema and not any(not sub_errors(value, s, root, where) for s in schema["anyOf"]):
         errors.append("%s: matches none of anyOf" % where)
+    for sub in schema.get("allOf", []):
+        check(value, sub, root, where, errors)
     if "not" in schema and not sub_errors(value, schema["not"], root, where):
         errors.append("%s: matches a schema it must not" % where)
     if "if" in schema:
