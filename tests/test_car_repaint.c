@@ -308,7 +308,7 @@ static void test_draft_carries_the_masks_classes(void)
         CHECK_EQ_INT(keep0[i], mask[i] == 0 ? REPAINT_DRAFT_PAINT : mask[i] == 128 ? REPAINT_DRAFT_SHINE : REPAINT_DRAFT_MATTE);
 }
 
-/* the lamp classes (240 brake, 244 position, 248 headlight, 252 reversing) shine by day exactly as the glass, class 128: a lamp texel is kept and drafted REPAINT_DRAFT_SHINE */
+/* the brake (240), position (244) and reversing (252) lamp classes shine by day exactly as the glass, class 128: a lamp texel is kept and drafted REPAINT_DRAFT_SHINE; the headlight (248) shines as the body (owner 12-19: it shone like glass even with Soft) */
 static void test_lamp_classes_shine_as_glass(void)
 {
     Fixture f;
@@ -320,7 +320,7 @@ static void test_lamp_classes_shine_as_glass(void)
     uint8_t *const keeps[3] = { keep0, keep1, keep2 };
     CHECK(car_repaint_draft(&f.bank, 44, keeps) > 0);
     CHECK_EQ_INT(keep0[0], REPAINT_DRAFT_PAINT);
-    for (int i = 1; i < TEXELS; i++) CHECK_EQ_INT(keep0[i], REPAINT_DRAFT_SHINE);
+    for (int i = 1; i < TEXELS; i++) CHECK_EQ_INT(keep0[i], mask[i] == 248 ? REPAINT_DRAFT_BODY : REPAINT_DRAFT_SHINE);
 }
 
 /* a mask's 192 keeps the texel's colour (no recolour, as 128 and 255) and its draft class is the body's own, REPAINT_DRAFT_BODY */
@@ -341,6 +341,30 @@ static void test_a_body_class_texel_is_kept_and_drafted_as_body(void)
     CHECK(car_repaint_paint(&f.bank, blue, 44) > 0);
     for (int i = 0; i < TEXELS; i++)
         if (mask[i] == 192) CHECK_EQ_INT(f.body[i], body_before[i]);
+}
+
+/* a headlight's lens (mask 248, the greys 248..251) shines as the body does (the owner found it shone like glass even with Soft): it is drafted as REPAINT_DRAFT_BODY and keeps its colour;
+ * the brake, position and reversing lamps and the glass (128) are drafted as before, as shine */
+static void test_a_headlight_texel_is_drafted_as_body_the_other_lamps_as_shine(void)
+{
+    Fixture f;
+    make(&f, 0x24);
+    f.tex[0].width = SIDE;
+    static const uint8_t CLASSES[8] = { 240, 244, 248, 250, 252, 128, 255, 0 };
+    uint8_t mask[TEXELS], keep0[TEXELS], keep1[TEXELS], keep2[TEXELS], body_before[TEXELS];
+    for (int i = 0; i < TEXELS; i++) mask[i] = CLASSES[i % 8];
+    f.tex[0].mask = mask;
+    memcpy(body_before, f.body, sizeof body_before);
+    uint8_t *const keeps[3] = { keep0, keep1, keep2 };
+    CHECK(car_repaint_draft(&f.bank, 44, keeps) > 0);
+    for (int i = 0; i < TEXELS; i++) {
+        const uint8_t m = mask[i];
+        CHECK_EQ_INT(keep0[i], m == 0 ? REPAINT_DRAFT_PAINT : m == 248 || m == 250 ? REPAINT_DRAFT_BODY : m == 255 ? REPAINT_DRAFT_MATTE : REPAINT_DRAFT_SHINE);
+    }
+    const uint8_t blue[3] = { 30, 70, 200 };
+    CHECK(car_repaint_paint(&f.bank, blue, 44) > 0);
+    for (int i = 0; i < TEXELS; i++)
+        if (mask[i] == 248 || mask[i] == 250) CHECK_EQ_INT(f.body[i], body_before[i]);
 }
 
 /* a mask's 224 (fixed black): the texel takes the black paint's colour whatever paint the car gets (car_repaint_fixed_black, then the paint), is drafted as
@@ -531,6 +555,7 @@ int main(void)
     test_draft_carries_the_masks_classes();
     test_lamp_classes_shine_as_glass();
     test_a_body_class_texel_is_kept_and_drafted_as_body();
+    test_a_headlight_texel_is_drafted_as_body_the_other_lamps_as_shine();
     test_a_fixed_black_texel_is_black_whatever_the_paint();
     test_a_fixed_black_texel_takes_the_bodys_tone();
     test_paint_after_the_black_took_the_last_spare();
