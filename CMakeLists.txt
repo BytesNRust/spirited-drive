@@ -2014,6 +2014,8 @@ if(NOT EMSCRIPTEN)
         set_tests_properties(editor_settings_first_run PROPERTIES TIMEOUT 300)
         add_test(NAME editor_tilde_paths COMMAND sh ${CMAKE_SOURCE_DIR}/tests/editor_tilde_paths.sh $<TARGET_FILE:tnfs-track-editor>)   # ~ and $HOME in the command line's folders; a missing folder is named
         set_tests_properties(editor_tilde_paths PROPERTIES TIMEOUT 300)
+        add_test(NAME editor_missing_data_status COMMAND sh ${CMAKE_SOURCE_DIR}/tests/editor_missing_data_status.sh $<TARGET_FILE:tnfs-track-editor>)   # no game data folder found at start: the status names it and File > Settings
+        set_tests_properties(editor_missing_data_status PROPERTIES TIMEOUT 300)
         add_test(NAME editor_ui_words COMMAND sh ${CMAKE_SOURCE_DIR}/tests/editor_ui_words.sh ${CMAKE_SOURCE_DIR})   # words Studio never shows ("GIMP")
         add_test(NAME editor_loose_text COMMAND sh ${CMAKE_SOURCE_DIR}/tests/editor_loose_text.sh ${CMAKE_SOURCE_DIR})   # no loose explanatory text in the car and Track light panels: (?) or a tooltip
         add_test(NAME editor_game_lookup COMMAND sh ${CMAKE_SOURCE_DIR}/tests/editor_game_lookup.sh $<TARGET_FILE:tnfs-track-editor> ${CMAKE_SOURCE_DIR}/editor/art/GENERIC.FAM)

@@ -1073,6 +1073,10 @@ int main(int argc, char **argv)
                 }
             }
         }
+        if (!app->data_dir_ok && app->status[0] == '\0') {   // no game data folder found at all (an installed app that cannot see the game): say which one was looked for, and where to give it
+            snprintf(app->status, sizeof app->status, "game data folder not found: %s (choose it in File > Settings...)", sources.data);
+            fprintf(stderr, "%s\n", app->status);
+        }
         status = run(app, &o) ? 0 : 1;
     } else {
         fprintf(stderr, "%s\n", app->status);
