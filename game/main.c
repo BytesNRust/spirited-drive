@@ -687,7 +687,7 @@ int main(int argc, char **argv)
         if (find_data_root(&opt, copy, sizeof copy, &has_copy, found, sizeof found) == DATA_ROOT_USER_COPY) {
             port_stats_first_play_mark_pending();
             const PortSettings kept = port_settings_load();
-            (void)port_machine_save(PROFILE_RESTORED, kept.psx_dir);
+            if (!port_settings_profile_chosen()) (void)port_machine_save(PROFILE_RESTORED, kept.psx_dir);   /* a mode picked since an earlier unseen start stays */
             if (manager_open(opt.user, opt.managed_updates, 1)) {
                 port_log("first play: opened the Manager\n");
                 return EXIT_SUCCESS;
