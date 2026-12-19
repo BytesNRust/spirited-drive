@@ -22,6 +22,19 @@ JoyForces joy_forces_pick(int constant, int sine, int rumble)
     return sine ? JOY_FORCES_HAPTIC : JOY_FORCES_NONE;
 }
 
+JoyVectorForce joy_vector_force(int wheel, int x, int y)
+{
+    JoyVectorForce f = { 0, 0, 0, 0 };
+    if (wheel) {
+        f.steering_axis = 1, f.percent = x;
+        return f;
+    }
+    f.dir_x = x, f.dir_y = y;
+    const int ax = x < 0 ? -x : x, ay = y < 0 ? -y : y;
+    f.percent = ax > ay ? ax : ay;
+    return f;
+}
+
 static int rank_before(const JoyRankKey *a, const JoyRankKey *b)
 {
     if (a->ffb != b->ffb) return a->ffb > b->ffb;

@@ -486,12 +486,16 @@ void platform_forces_vector(int x, int y)
     SDL_HapticEffect e;
     SDL_zero(e);
     e.constant.type = SDL_HAPTIC_CONSTANT;
-    e.constant.direction.type = SDL_HAPTIC_CARTESIAN;
-    e.constant.direction.dir[0] = control_map_ffb_x(bindings(), forces_wheel, x);
-    e.constant.direction.dir[1] = y;
+    const JoyVectorForce f = joy_vector_force(forces_wheel, control_map_ffb_x(bindings(), forces_wheel, x), y);
+    if (f.steering_axis) {
+        e.constant.direction.type = SDL_HAPTIC_STEERING_AXIS;   /* a wheel's steering axis alone: no y, the level carries the side */
+    } else {
+        e.constant.direction.type = SDL_HAPTIC_CARTESIAN;
+        e.constant.direction.dir[0] = f.dir_x;
+        e.constant.direction.dir[1] = f.dir_y;
+    }
     e.constant.length = SDL_HAPTIC_INFINITY;
-    const int big = SDL_abs(x) > SDL_abs(y) ? SDL_abs(x) : SDL_abs(y);
-    e.constant.level = level_of(big, PERCENT);   /* the steering force: the strength alone */
+    e.constant.level = level_of(f.percent, PERCENT);   /* the steering force: the strength alone */
     run_effect(&vector_effect, &e);
 }
 

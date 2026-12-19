@@ -38,6 +38,18 @@ int main(void)
     CHECK_EQ_INT(joy_forces_pick(0, 1, 1), JOY_FORCES_RUMBLE);
     CHECK_EQ_INT(joy_forces_pick(0, 0, 1), JOY_FORCES_RUMBLE);
     CHECK_EQ_INT(joy_forces_pick(0, 1, 0), JOY_FORCES_HAPTIC);
+    /* the steady steering force: a wheel gets it on its steering axis alone, the level signed by x (Invert FFB already applied), never a y that would weaken it;
+     * a stick keeps the two-axis push and the strength of the larger */
+    JoyVectorForce f = joy_vector_force(1, 40, -80);
+    CHECK(f.steering_axis == 1 && f.dir_y == 0 && f.percent == 40);
+    f = joy_vector_force(1, -25, 0);
+    CHECK(f.steering_axis == 1 && f.percent == -25);
+    f = joy_vector_force(1, 0, -100);   /* x = 0 with y < 0: no force at all, not the full-force kick */
+    CHECK(f.steering_axis == 1 && f.percent == 0);
+    f = joy_vector_force(0, -30, 60);
+    CHECK(f.steering_axis == 0 && f.dir_x == -30 && f.dir_y == 60 && f.percent == 60);
+    f = joy_vector_force(0, 70, -20);
+    CHECK(f.dir_x == 70 && f.dir_y == -20 && f.percent == 70);
     CHECK_EQ_INT(joy_forces_pick(0, 0, 0), JOY_FORCES_NONE);
     /* the auto pick's order: force feedback, then a wheel, then a gamepad over a plain joystick, then more axes; a tie keeps SDL's order */
     int order[6];
