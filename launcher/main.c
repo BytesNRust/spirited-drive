@@ -299,6 +299,7 @@ static void setup_print(const Manager *m)
         printf("player data: %s (%s in all)\nplayer data can be moved: %s\n", m->data.folder[SETUP_FOLDER_USER], m->data.total, m->data_base[0] != '\0' && !m->launcher ? "yes" : "no");
         if (m->launcher) printf("files kept by: RecompLauncher\n");
     }
+    if (m->setup.installed && m->usage_on >= 0) printf("usage data: %s\n", m->usage_on == 1 ? "on" : "off");
     printf("versions: Manager %s\n", TNFS_VERSION);
 }
 
@@ -582,6 +583,25 @@ static void menu_step(Manager *m)
     if (m->menu == APPIMAGE_MENU_FAILED) snprintf(m->message, sizeof m->message, "The menu entries could not be changed.");
 }
 
+/* Setup's USAGE DATA: read when the page opens and after each answer, not each frame; TURN ON and TURN OFF keep the answer as the game's own switch does */
+static void usage_step(Manager *m)
+{
+    if (m->page != PAGE_SETUP || !m->setup.installed || m->player_folder[0] == '\0') {
+        m->usage_on = -1;
+        m->usage_asked = 0;
+        return;
+    }
+    if (m->usage_asked) {
+        m->usage_asked = 0;
+        if (m->usage_on == 1 || m->usage_can_turn_on) port_usage_set_enabled(m->usage_on != 1);
+        m->usage_on = -1;
+    }
+    if (m->usage_on < 0) {
+        m->usage_on = port_usage_enabled() != 0;
+        m->usage_can_turn_on = port_extras_load().update_check != 0;
+    }
+}
+
 /* opens one of the project's pages for the player; a scripted run only says the address. Nothing is sent: it is a page the browser shows */
 static void link_step(Manager *m, int *asked, const char *url, int scripted)
 {
@@ -762,6 +782,7 @@ int main(int argc, char **argv)
             folder_step(&m, scripted);
             data_folder_step(&m, scripted);
             menu_step(&m);
+            usage_step(&m);
             link_step(&m, &m.report_asked, "https://github.com/BytesNRust/spirited-drive/issues/new/choose", scripted);
             link_step(&m, &m.feedback_asked, "https://github.com/BytesNRust/spirited-drive/discussions", scripted);
             link_step(&m, &m.star_asked, "https://github.com/BytesNRust/spirited-drive", scripted);

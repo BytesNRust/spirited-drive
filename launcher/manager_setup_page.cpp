@@ -38,8 +38,8 @@ namespace {
 // the panel (x from PANEL_X to the page's right), its three rows, and what the words and buttons leave at its right
 const float PANEL_TOP = 168.0f, PANEL_BOTTOM = 450.0f;
 const float TEXT_X = 260.0f, END_GAP = 24.0f;
-const float ROW_TOP[4] = { 180.0f, 247.0f, 340.0f, 409.0f };   // CD, PLAYER DATA, GAME, MENU ENTRIES: each row as high as its lines (52, 78, 52, 52) and 9 above and below the separator between them
-const float PANEL_BOTTOM_MENU = 466.0f;   // the panel is this long when the MENU ENTRIES row is there (an AppImage)
+const float ROW_TOP[4] = { 180.0f, 273.0f, 342.0f, 411.0f };   // PLAYER DATA, GAME, USAGE DATA, MENU ENTRIES: each row as high as its lines (78, 52, 52, 52) and 9 above and below the separator between them
+const float PANEL_BOTTOM_MENU = 468.0f;   // the panel is this long when the MENU ENTRIES row is there (an AppImage)
 const ImU32 LINE = IM_COL32(0x80, 0x30, 0x28, 255);
 const float LABEL_PT = 26.0f, BUTTON_PT = 26.0f, SMALL_PT = 14.0f;
 
@@ -127,16 +127,6 @@ void cd_kinds(Manager *m, const Page &p)
     if (asked != 0) m->pick_cd_asked = asked;
     if (asked != 0 || cancel || ImGui::IsKeyPressed(ImGuiKey_Escape, false) || ImGui::IsKeyPressed(ImGuiKey_GamepadFaceRight, false)) ImGui::CloseCurrentPopup();
     ImGui::EndPopup();
-}
-
-void cd_row(Manager *m, const Page &p)
-{
-    const float top = ROW_TOP[0];
-    put(p, p.x(TEXT_X), p.y(top), "CD", LABEL_PT, CREAM);
-    // the copy of the CD sits in the player data: its size is in that row's one total
-    says_path(p, top + 30, "", m->data.folder[SETUP_FOLDER_DATA], "");
-    // OPEN on the title line; no CHANGE here: the CD copy never moves on its own (a new CD is a new first start)
-    if (word(p, "setup_open_data", "OPEN", end_of(p), top, m->data.folder[SETUP_FOLDER_DATA][0] != '\0')) m->folder_wanted = SETUP_FOLDER_DATA + 1;
 }
 
 // the data folder's drive, asked once: not for each frame
@@ -239,7 +229,7 @@ void assistant(Manager *m, const Page &p)
 
 void program_row(Manager *m, const Page &p)
 {
-    const float top = ROW_TOP[2];
+    const float top = ROW_TOP[1];
     put(p, p.x(TEXT_X), p.y(top), "GAME", LABEL_PT, CREAM);
     SDL_PathInfo info;
     if (m->game[0] != '\0' && SDL_GetPathInfo(m->game, &info) && info.type == SDL_PATHTYPE_FILE) says_path(p, top + 32, "", m->data.folder[SETUP_FOLDER_GAME], "");
@@ -263,9 +253,21 @@ void menu_row(Manager *m, const Page &p)
     if (word(p, "setup_menu", m->menu == APPIMAGE_MENU_PRESENT ? "REMOVE" : "ADD", end_of(p), top)) m->menu_asked = 1;
 }
 
+// USAGE DATA: whether the anonymous counts are shared, and the one button that changes the answer (the game's own switch, Customize Spirited Drive, says the same)
+void usage_row(Manager *m, const Page &p)
+{
+    const float top = ROW_TOP[2];
+    const bool on = m->usage_on == 1;
+    char line[64];
+    SDL_snprintf(line, sizeof line, "USAGE DATA: %s", on ? "ON" : "OFF");
+    put(p, p.x(TEXT_X), p.y(top), line, LABEL_PT, CREAM);
+    says(p, TEXT_X, top + 34, on ? "Anonymous counts are shared: version and system only." : "Nothing is shared.", DIM, SMALL_PT, says_width(p) + 100);
+    if (word(p, "setup_usage", on ? "TURN OFF" : "TURN ON", end_of(p), top, on || m->usage_can_turn_on)) m->usage_asked = 1;   // shaded when the update check, the one control above it, is off
+}
+
 void player_row(Manager *m, const Page &p)
 {
-    const float top = ROW_TOP[1];
+    const float top = ROW_TOP[0];
     put(p, p.x(TEXT_X), p.y(top), "PLAYER DATA", LABEL_PT, CREAM);
     const bool known = m->player_folder[0] != '\0';
     if (known) says_path(p, top + 32, "", m->player_folder, "");
@@ -361,9 +363,9 @@ void manager_setup_page(Manager *m)
             const float y = SDL_roundf(p.y(ROW_TOP[i] - 9));
             p.d->AddRectFilled(ImVec2(p.x(TEXT_X), y), ImVec2(p.x(end_of(p)), y + SDL_max(1.0f, SDL_roundf(p.s))), LINE);
         }
-        cd_row(m, p);
         player_row(m, p);
         program_row(m, p);
+        usage_row(m, p);
         menu_row(m, p);
         if (m->message[0] != '\0' && !menu_row_shown) says(p, TEXT_X, 428, m->message, YELLOW, TEXT_PT, end_of(p) - TEXT_X);   // what went wrong
     }
