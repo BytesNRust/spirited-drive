@@ -77,6 +77,7 @@
 #include "platform/platform.h"
 #include "sys/manager_start.h"
 #include "tnfs_version.h"
+#include "launcher/setup_cd.h"
 #include "viewer/asset_viewer.h"
 #include "viewer/drive_joy.h"
 #include "viewer/track_viewer.h"
@@ -123,6 +124,8 @@ typedef struct {
     const char *live;   /* --live NAME SHM: the live view of a track */
     int managed_updates;   /* --managed-updates: a launcher or a package keeps this copy up to date: no update notice, the start counted with no question */
     int manager;   /* --manager: open Spirited Drive Manager instead, where the package has one (the second icon of those that can pass an option only) */
+    int setup_cd;           /* --setup-cd [--cd-from=PATH]: RecompLauncher's Easy Setup step (launcher/setup_cd.h) */
+    const char *cd_from;    /* --cd-from=PATH: the CD (a folder, a disc or an .iso) the step copies */
 } Options;
 
 /* the usage message: a fatal for arguments that are wrong, standard output for --help; each %s is the program's name */
@@ -134,7 +137,7 @@ typedef struct {
               "       %s [--data DIR] --movie FILE.TGV\n" \
               "       %s [--user DIR] --install FILE.zip | --check-mod [--no-cd] FILE.zip | --uninstall ID | --mods-list | --mods-format\n" \
               "       %s [--data DIR] --engine-sound WORD [--engine-own DIR] --wav OUT.wav\n" \
-              "       %s --update-check | --help\n"
+              "       %s --update-check | --setup-cd [--cd-from=PATH] [--user DIR] | --help\n"
 #define USAGE_NAMES(program) program, program, program, program, program, program, program, program, program
 
 /* returns 0 for a caller that goes on */
@@ -147,7 +150,7 @@ static int bad_usage(const char *program)
 static int parse_args(int argc, char **argv, Options *opt)
 {
     *opt = (Options){ "original", 0, NULL, NULL, 0, NULL, NULL, NULL, NULL, NULL, 0, TRACK_VIEWER_RACERS, -1, NULL, 0, 0, { NULL },
-                      0, NULL, NULL, NULL, NULL, 0, 0, 0, 0, { 0 }, 0, 0, 0, NULL, 0, NULL, NULL, NULL, NULL, 0, 0 };
+                      0, NULL, NULL, NULL, NULL, 0, 0, 0, 0, { 0 }, 0, 0, 0, NULL, 0, NULL, NULL, NULL, NULL, 0, 0, 0, NULL };
     for (int i = 1; i < argc; i++) {
         const int has_value = i + 1 < argc;
         if (strcmp(argv[i], "--data") == 0 && has_value) {
@@ -201,6 +204,10 @@ static int parse_args(int argc, char **argv, Options *opt)
             opt->mods_format = 1;
         } else if (strcmp(argv[i], "--update-check") == 0) {
             opt->update_check = 1;
+        } else if (strcmp(argv[i], "--setup-cd") == 0) {
+            opt->setup_cd = 1;
+        } else if (strncmp(argv[i], "--cd-from=", 10) == 0 && argv[i][10] != '\0') {
+            opt->cd_from = argv[i] + 10;
         } else if (strcmp(argv[i], "--help") == 0 || strcmp(argv[i], "-h") == 0) {
             opt->help = 1;
         } else if (strcmp(argv[i], "--movie") == 0 && has_value) {
@@ -527,6 +534,10 @@ static int resolve_data_root(const Options *opt, char *out, size_t out_size, int
     *kind = source == DATA_ROOT_EXPLICIT ? "the folder given with --data" : source == DATA_ROOT_USER_COPY ? "your copy of the CD" : "the development original/ folder";
     if (source != DATA_ROOT_NEEDS_SETUP) {
         *players_copy = source == DATA_ROOT_USER_COPY;
+        /* port: a copy made before this start (RecompLauncher's Easy Setup runs no wizard): the question the wizard would have asked comes now, once */
+        if (*players_copy && new_install && plays_the_game(opt) && !port_stats_usage_was_asked()) {
+            if (first_run_ask_usage(usage_answered)) port_stats_usage_mark_asked();
+        }
         return 1;
     }
     startup_note("setup begins");
@@ -545,6 +556,28 @@ static int resolve_data_root(const Options *opt, char *out, size_t out_size, int
     *players_copy = 1;   /* port: counted as data_ready once the mods directory is in place (below) */
     snprintf(out, out_size, "%s", copy);
     return 1;
+}
+
+/* port: `--setup-cd [--cd-from=PATH]` (RecompLauncher's Easy Setup): the CD at PATH (a folder, a disc or an .iso) is checked and copied into the player's own folder, no window, no
+ * question and no counter: the first start and the usage question stay the game's own, at its first start. The path is its own argument, so a launcher that runs the step again
+ * with the copy gone (keeps_copy) leaves it out and the step still never opens the game: a copy that is there is enough. Exit 0 when the copy is there, 2 when PATH is not the PC
+ * Special Edition's (the last line is "wrong-input game <why>"), 1 for any other failure. */
+static int setup_cd_command(const char *source)
+{
+    char copy[1024];
+    if (!first_run_user_copy(copy, sizeof copy)) {
+        printf("The player's folder is not there.\n");
+        return SETUP_CD_FAILED;
+    }
+    if (data_looks_installed(copy)) {
+        printf("progress 1.00 The CD is copied already\n");
+        return SETUP_CD_OK;
+    }
+    if (source == NULL) {
+        printf("No CD was given and there is no copy of it yet.\n");
+        return SETUP_CD_FAILED;
+    }
+    return setup_cd_run(source, copy, NULL, 0, stdout);
 }
 
 /* port: `--update-check` runs the update check once in the foreground, no window and no game data, and says what it found in one line:
@@ -589,7 +622,7 @@ int main(int argc, char **argv)
     port_settings_set_display_probe(platform_desktop_size);   /* the profiles' widescreen is the display's own shape */
     stats_sender_set();
     platform_set_user_dir(opt.user);   /* port: before the log opens in it */
-    port_log_set_command_run(opt.update_check || opt.install != NULL || opt.check_mod != NULL || opt.uninstall != NULL || opt.mods_list || opt.engine_sound != NULL);   /* no window: the game's runs stay as they are */
+    port_log_set_command_run(opt.update_check || opt.setup_cd || opt.install != NULL || opt.check_mod != NULL || opt.uninstall != NULL || opt.mods_list || opt.engine_sound != NULL);   /* no window: the game's runs stay as they are */
     char data_dir[1200];   /* port: the player's data folder is held for the run: not while it is being moved, and never a new one in place of one that is not there */
     const PlatformDataFolder data_folder = platform_data_folder_hold(data_dir, sizeof data_dir);
     if (data_folder != PLATFORM_DATA_HELD) return platform_data_folder_says(GAME_NAME, data_folder, data_dir), EXIT_FAILURE;
@@ -599,6 +632,7 @@ int main(int argc, char **argv)
         if (platform_user_dir(user, sizeof user)) fprintf(stderr, "user folder: %s (--user DIR uses another)\n", user);
     }
     if (opt.update_check) return update_check_command();
+    if (opt.setup_cd) return setup_cd_command(opt.cd_from);
     if (opt.install != NULL || opt.check_mod != NULL || opt.uninstall != NULL || opt.mods_list) {   /* port (dep59 step 2): the installed mods, no window nor game data */
         if (opt.check_mod == NULL) port_old_files_migrate();
         char copy[1024], cd[1200];
