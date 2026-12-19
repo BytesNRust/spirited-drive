@@ -1191,6 +1191,61 @@ static void test_the_keyboard_page_shows_the_exe_keys_and_says_so(void)
     CHECK(shown_as(&t.fake, "Game controller", SUBTITLE));
 }
 
+/* W1 (#549): a wheel's buttons page has two more rows, Menu accept and Menu back (a pad's and the keyboard's stay as they were); with no source of their own they show the
+ * button they default to; a source captured for one is kept; the page's Defaults takes it back; and the last row still fits above Done and Cancel. */
+static RawPad a_wheel(void)
+{
+    RawPad p = idle();
+    p.gamepad = 0, p.wheel = 1, p.buttons = 14, p.axes = 3, p.hats = 1;
+    return p;
+}
+
+static int y_of(const Fake *f, const char *text)
+{
+    for (int i = 0; i < f->drawn_count; i++)
+        if (f->drawn[i].kind == SMOOTH && strcmp(f->drawn[i].text, text) == 0) return f->drawn[i].y;
+    return -1;
+}
+
+static void test_a_wheel_has_the_menu_rows(void)
+{
+    Run pad_run = { .port = port_controls_defaults() };
+    pad_run.finish = 1;
+    run(&pad_run, KEYS(OPEN_BUTTONS), PADS(idle()));
+    CHECK(!shown(&pad_run.fake, "Menu accept"));
+    CHECK(!shown(&pad_run.fake, "Menu back"));
+    Run w = { .port = port_controls_defaults() };
+    w.finish = 1;
+    run(&w, KEYS(OPEN_BUTTONS), PADS(a_wheel()));
+    CHECK(shown_as(&w.fake, "Menu accept", SMOOTH));
+    CHECK(shown_as(&w.fake, "Menu back", SMOOTH));
+    CHECK(shown(&w.fake, "Button 0"));
+    CHECK(shown(&w.fake, "Button 1"));
+    CHECK(y_of(&w.fake, "Menu back") > y_of(&w.fake, "Menu accept"));
+    CHECK(y_of(&w.fake, "Defaults") > y_of(&w.fake, "Menu back"));
+    CHECK(y_of(&w.fake, "Defaults") + 19 <= 430);   /* above the buttons' band */
+    Run hidden = { .port = port_controls_defaults(), .hide_look_back = 1 };
+    hidden.finish = 1;
+    run(&hidden, KEYS(OPEN_BUTTONS), PADS(a_wheel()));
+    CHECK(shown(&hidden.fake, "Menu back"));
+    CHECK(!shown(&hidden.fake, "Look back"));
+}
+
+static void test_a_wheel_captures_menu_accept(void)
+{
+    RawPad pressed = a_wheel();
+    pressed.button[5] = 1;
+    Run r = { .port = port_controls_defaults() };
+    r.finish = 1;
+    /* down to Menu accept (row 11, after Look back), capture button 5 there */
+    run(&r, KEYS(OPEN_BUTTONS, DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, ENTER, 0, 0),
+        PADS(a_wheel(), a_wheel(), pressed));
+    CHECK_EQ_INT(r.port.bind[ACT_MENU_ACCEPT][0].kind, SRC_BUTTON);
+    CHECK_EQ_INT(r.port.bind[ACT_MENU_ACCEPT][0].index, 5);
+    CHECK_EQ_INT(r.port.bind[ACT_MENU_BACK][0].kind, SRC_NONE);   /* Menu back is still the default */
+    CHECK_EQ_INT(r.port.bind[ACT_GEAR_UP][0].index, 0);           /* the driving buttons are as they were */
+}
+
 /* a mode with no 360 camera: no Look back on either page; Nitro stays, with its note, and Defaults stands right after it */
 static void test_the_mode_hides_look_back(void)
 {
@@ -2301,6 +2356,8 @@ int main(void)
     test_the_input_bars_read_what_the_game_would();
     test_nitro_and_look_back_rows_say_when_they_work();
     test_the_mode_hides_look_back();
+    test_a_wheel_has_the_menu_rows();
+    test_a_wheel_captures_menu_accept();
     test_the_end_stop_row_steps_between_50_and_100();
     test_the_curve_row_cycles_the_named_curves();
     test_the_speed_sensitivity_row_steps_between_0_and_100();

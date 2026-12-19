@@ -66,7 +66,7 @@ static void controls_plus_save(void *ctx, const PortControls *cg_controls)
 }
 /* Test aid, not for play: TNFS_FAKE_PAD=<source> (button4, axis5+, axis0, hat0.8) is a gamepad that presses that
  * source a moment after each time it is asked afresh (a gap of 10 ticks), so that a script can capture a binding
- * without a pad. */
+ * without a pad. With TNFS_FAKE_PAD_WHEEL set it is a wheel (14 buttons, 3 axes, a hat). */
 static int fake_pad(RawPad *out)
 {
     enum { FRESH_GAP = 10, IDLE_CALLS = 20 };
@@ -86,6 +86,7 @@ static int fake_pad(RawPad *out)
     last = now;
     memset(out, 0, sizeof *out);
     out->gamepad = 1, out->buttons = 15, out->axes = 6, out->hats = 1;
+    if (getenv("TNFS_FAKE_PAD_WHEEL") != NULL) out->gamepad = 0, out->wheel = 1, out->buttons = 14, out->axes = 3;   /* a wheel instead: the screens only a wheel has */
     if (++calls <= IDLE_CALLS) return 1;
     switch (source.kind) {
     case SRC_BUTTON: if (source.index < out->buttons) out->button[source.index] = 1; break;
