@@ -57,6 +57,21 @@ static int take_flag(const char *name)
 
 int port_stats_first_race_end(void) { return take_flag("race_end"); }
 
+int port_stats_first_play_pending(void)
+{
+    size_t size = 0;
+    uint8_t *const old = platform_read_user_file(STATS_FILE, &size);
+    if (old == NULL) return 0;
+    char text[512];
+    const size_t have = size < sizeof text ? size : sizeof text - 1;
+    memcpy(text, old, have);
+    text[have] = '\0';
+    platform_free_file(old);
+    return flag_set(text, "first_play_pending");
+}
+
+void port_stats_first_play_mark_pending(void) { (void)take_flag("first_play_pending"); }
+
 int port_stats_usage_was_asked(void)
 {
     size_t size = 0;

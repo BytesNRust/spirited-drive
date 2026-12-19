@@ -38,6 +38,9 @@ void port_stats_start_counted(void);
 int port_stats_first_race_end(void);
 /* the usage question of a first start that had no wizard (Easy Setup): `was_asked` 1 once `mark_asked` has been called; kept in stats.cfg whatever the answer (a No keeps no usage file) */
 int port_stats_usage_was_asked(void);
+/* a first start with a copy made before it (Easy Setup) began and the question is not asked yet: kept in stats.cfg, so a later start (after a settings file was written) is still that first start */
+int port_stats_first_play_pending(void);
+void port_stats_first_play_mark_pending(void);
 void port_stats_usage_mark_asked(void);
 
 /* The curl command a send would run (for the tests), NULL when the version is not one the API takes */
