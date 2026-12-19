@@ -189,10 +189,10 @@ void assistant(Manager *m, const Page &p)
             "It works in two steps:\n"
             "1. Your CD: the folder or the .iso.\n"
             "2. Your data: where the copy, your saves and your mods go.\n"
-            "Then it copies your CD and you can play.";
+            "Then it copies your CD and you can drive.";
         static const char *const ONE_STEP =   // --user named the player folder: no step for it
             "It has one step: your CD, the folder or the .iso.\n"
-            "Then it copies your CD into your player folder and you can play.";
+            "Then it copies your CD into your player folder and you can drive.";
         char welcome[1200];
         SDL_snprintf(welcome, sizeof welcome, "%s%s", INTRO, m->data_base[0] == '\0' ? ONE_STEP : TWO_STEPS);
         says(p, TEXT_X, top + 40, welcome, CREAM, TEXT_PT - 2.0f, says_width(p) + 100);
