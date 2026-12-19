@@ -49,5 +49,7 @@ printf '%s\n' "$work/drive/data/" > "$base/location.cfg"
 "$game" --data "$work/no-game" > "$work/out" 2>&1 || true
 ! grep -qF "The data folder was not found" "$work/out" || fail "the game stopped for a folder the player deleted"
 "$manager" --game "$work/no-game" --frames 3 > "$work/out" 2>&1 || fail "the Manager did not run with the folder deleted"
-grep -qxF "player folder: $base/" "$work/out" || fail "the Manager did not fall back to the default folder"
+# the default folder is the one the system names: the same folder spelled with or without the links on the way (/var is /private/var on a Mac)
+phys=$(cd "$base" && pwd -P)
+grep -qxF "player folder: $base/" "$work/out" || grep -qxF "player folder: $phys/" "$work/out" || fail "the Manager did not fall back to the default folder"
 [ ! -e "$work/drive/data" ] || fail "the folder the player deleted was made again"
