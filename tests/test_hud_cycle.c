@@ -91,7 +91,6 @@ int main(void)
         CHECK_EQ_INT(hud_cycle_map_off(s), map[s]);
         CHECK_EQ_INT(hud_cycle_tach_off(s), tach[s]);
         CHECK_EQ_INT(hud_cycle_top_off(s), top[s]);
-        CHECK_EQ_INT(hud_cycle_m_acts(s), s != 3);
     }
 
     /* Restomod: four presses go round; the map follows (use_parts), the exe's redraw flip is not made */
@@ -103,23 +102,56 @@ int main(void)
         CHECK_EQ_INT(w->hud.redraw, 0);
     }
 
-    /* M in step 1 shows the map again on its own and F7 goes on from step 1; M in step 3 does nothing */
+    /* M works like T: its flip is kept across F7's steps and inverts what the step says about the map (the step alone: shown in 0, hidden in 1 to 3) */
     w = world(1);
-    press(w, HUD_KEY_REDRAW, 1, 1);
+    press(w, 0x32, 1, 1);               /* step 0: M hides the map */
+    CHECK_EQ_INT(w->st.use_parts, 0);
+    CHECK_EQ_INT(w->st.map_flip, 1);
+    for (int i = 1; i <= 4; i++) press(w, HUD_KEY_REDRAW, 1, 1);
+    CHECK_EQ_INT(w->st.cycle, 0);
+    CHECK_EQ_INT(w->st.use_parts, 0);   /* back at step 0: M's choice is still there */
+    press(w, 0x32, 1, 1);
+    CHECK_EQ_INT(w->st.use_parts, 1);
+    CHECK_EQ_INT(w->st.map_flip, 0);
+
+    w = world(1);
+    press(w, HUD_KEY_REDRAW, 1, 1);     /* step 1 hides the map; M shows it */
     CHECK_EQ_INT(w->st.use_parts, 0);
     press(w, 0x32, 1, 1);
     CHECK_EQ_INT(w->st.use_parts, 1);
-    press(w, HUD_KEY_REDRAW, 1, 1);
+    press(w, HUD_KEY_REDRAW, 1, 1);     /* steps 2 and 3 keep it shown, step 0 (map shown, flipped) hides it */
     CHECK_EQ_INT(w->st.cycle, 2);
-    CHECK_EQ_INT(w->st.use_parts, 0);   /* the map is hidden by the step again */
+    CHECK_EQ_INT(w->st.use_parts, 1);
     press(w, HUD_KEY_REDRAW, 1, 1);
     CHECK_EQ_INT(w->st.cycle, 3);
-    press(w, 0x32, 1, 1);
-    CHECK_EQ_INT(w->st.use_parts, 0);   /* a clean screen stays clean */
-    CHECK_EQ_INT(w->st.armed, 1);
+    CHECK_EQ_INT(w->st.use_parts, 1);
     press(w, HUD_KEY_REDRAW, 1, 1);
     CHECK_EQ_INT(w->st.cycle, 0);
-    CHECK_EQ_INT(w->st.use_parts, 1);   /* step 0: the map as the race starts it */
+    CHECK_EQ_INT(w->st.use_parts, 0);
+    CHECK_EQ_INT(w->st.armed, 1);
+
+    /* M acts in step 3 as T does: it shows the map there, and again hides it */
+    w = world(1);
+    for (int i = 1; i <= 3; i++) press(w, HUD_KEY_REDRAW, 1, 1);
+    CHECK_EQ_INT(w->st.cycle, 3);
+    CHECK_EQ_INT(w->st.use_parts, 0);
+    press(w, 0x32, 1, 1);
+    CHECK_EQ_INT(w->st.use_parts, 1);
+    press(w, 0x32, 1, 1);
+    CHECK_EQ_INT(w->st.use_parts, 0);
+    press(w, HUD_KEY_REDRAW, 1, 1);
+    CHECK_EQ_INT(w->st.cycle, 0);
+    CHECK_EQ_INT(w->st.use_parts, 1);   /* flip back to none: step 0, the map as the race starts it */
+
+    /* a map that a race starts without (Gear lever, Hidden): M shows it, and the flip stays through the steps */
+    w = world(0);
+    press(w, 0x32, 1, 0);
+    CHECK_EQ_INT(w->st.use_parts, 1);
+    press(w, HUD_KEY_REDRAW, 1, 0);
+    CHECK_EQ_INT(w->st.use_parts, 1);   /* step 1 hides it, flipped: shown */
+    for (int i = 0; i < 3; i++) press(w, HUD_KEY_REDRAW, 1, 0);
+    CHECK_EQ_INT(w->st.cycle, 0);
+    CHECK_EQ_INT(w->st.use_parts, 1);   /* step 0 with the map off at start, flipped: shown */
 
     /* a race that starts with the map off (Gear lever, Hidden): step 0 keeps it off */
     w = world(0);
@@ -130,7 +162,7 @@ int main(void)
     CHECK_EQ_INT(w->st.cycle, 0);
     CHECK_EQ_INT(w->st.use_parts, 0);
 
-    /* Stock and Restored: F7 is the exe's, the redraw flip, and M is the map's whatever the step */
+    /* Stock and Restored: F7 is the exe's, the redraw flip, and M is the map's whatever the step, with no flip kept */
     w = world(1);
     press(w, HUD_KEY_REDRAW, 0, 1);
     CHECK_EQ_INT(w->hud.redraw, 1);
@@ -141,5 +173,6 @@ int main(void)
     w->st.cycle = 3;
     press(w, 0x32, 0, 1);
     CHECK_EQ_INT(w->st.use_parts, 0);
+    CHECK_EQ_INT(w->st.map_flip, 0);
     return TEST_REPORT();
 }

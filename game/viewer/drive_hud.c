@@ -268,7 +268,7 @@ static void keys_take(void *ctx, int32_t kind)
 }
 
 /* port (Restomod's F7): the step the session keeps from one race to the next, not saved */
-static int cycle_kept, tach_flip_kept;   /* and T's turn of the rev counter */
+static int cycle_kept, tach_flip_kept, map_flip_kept;   /* and T's turn of the rev counter, M's of the map */
 
 int drive_hud_cycle_possible(void) { return port_settings_profile() == PROFILE_RESTOMOD; }
 int drive_hud_tach_hidden(const DriveHud *h) { return h->restomod != 0 && hud_tach_hidden(h->tach_setting, h->keys.cycle, h->keys.tach_flip); }
@@ -281,7 +281,11 @@ void drive_hud_cycle_start(DriveHud *h)
     h->restomod = drive_hud_cycle_possible();
     h->keys.cycle = h->restomod ? cycle_kept : 0;
     h->keys.tach_flip = h->restomod ? tach_flip_kept : 0;
-    if (h->restomod && hud_cycle_map_off(h->keys.cycle)) h->keys.use_parts = 0, h->parts_pending = 1;
+    h->keys.map_flip = h->restomod ? map_flip_kept : 0;
+    if (h->restomod) {
+        h->keys.use_parts = hud_map_shown(h->keys.cycle, dash_box_start_parts((DashBox)h->dash_box), h->keys.map_flip);
+        h->parts_pending = h->keys.use_parts == 0;
+    }
 }
 
 /* a key as the HUD reads it when its frame is drawn: held now, or pressed since its last look (a tap on a slow frame is up again by then; the sim has read it) */
@@ -313,6 +317,7 @@ static void draw_keys(DriveHud *h, RaceState *race, const QuadTarget *strip)
         if (h->keys.cycle != cycle_kept) port_log("mark:hud_press=%d\n", ++presses);
         cycle_kept = h->keys.cycle;
         tach_flip_kept = h->keys.tach_flip;
+        map_flip_kept = h->keys.map_flip;
     } else if (keys[HUD_KEY_REDRAW] != 0 && h->hud.redraw != redraw_was) {
         port_log("mark:hud_press=%d\n", ++presses);
     }

@@ -43,6 +43,7 @@ typedef struct {
     uint8_t clear_view;     /* 004fb78a */
     int32_t cycle;          /* port (Restomod): the step of F7's HUD cycle (hud_cycle.h) */
     int32_t tach_flip;      /* port (Restomod): T's turn of the outside views' rev counter (hud_tach_hidden) */
+    int32_t map_flip;       /* port (Restomod): M's turn of the map, kept across F7's steps: use_parts is what the step says (hud_cycle_map_off, else map_start) turned round by it */
 } HudKeysState;
 
 /* 00420710. Ten ticks after the start lights were last drawn (lights_until

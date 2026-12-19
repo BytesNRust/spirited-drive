@@ -8,4 +8,4 @@ int hud_cycle_map_off(int step) { return valid(step) && step >= 1; }
 int hud_cycle_tach_off(int step) { return valid(step) && step >= 2; }
 int hud_cycle_top_off(int step) { return valid(step) && step >= 3; }
 int hud_tach_hidden(int setting, int step, int flip) { return (setting != 0 || hud_cycle_tach_off(step)) != (flip != 0); }
-int hud_cycle_m_acts(int step) { return !(valid(step) && step == 3); }
+int hud_map_shown(int step, int map_start, int flip) { return ((hud_cycle_map_off(step) ? 0 : map_start != 0) != (flip != 0)); }

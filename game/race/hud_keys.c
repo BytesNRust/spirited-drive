@@ -27,13 +27,12 @@ static void parts_key(const HudKeysOps *ops, HudState *hud, HudKeysState *st, co
     if (in->screen_kind == 3) st->clear_view = 1;
 }
 
-/* port: F7 in Restomod: the next step of the cycle; the map goes the way M sends it (parts_key's own work), the rev counter and the top row are
- * left out of the picture by the compose */
+/* port: F7 in Restomod: the next step of the cycle; the map is what the step says turned round by M's flip (parts_key's own work), the rev counter and
+ * the top row are left out of the picture by the compose */
 static void cycle_key(const HudKeysOps *ops, HudState *hud, HudKeysState *st, const RaceState *race, const HudKeysInputs *in)
 {
     st->cycle = hud_cycle_next(st->cycle);
-    const int map_wanted = hud_cycle_map_off(st->cycle) ? 0 : in->map_start;
-    if ((st->use_parts != 0) != (map_wanted != 0)) parts_key(ops, hud, st, race, in);
+    if ((st->use_parts != 0) != hud_map_shown(st->cycle, in->map_start, st->map_flip)) parts_key(ops, hud, st, race, in);
     ops->labels(ops->ctx);
 }
 
@@ -67,7 +66,8 @@ void hud_keys(const HudKeysOps *ops, HudState *hud, HudKeysState *st, RaceState 
     }
     if (parts_held(in)) {
         if (st->armed == 0) return;
-        if (in->restomod == 0 || hud_cycle_m_acts(st->cycle)) parts_key(ops, hud, st, race, in);   /* port: a clean screen stays clean */
+        if (in->restomod != 0) st->map_flip = !st->map_flip;   /* port: M's turn is the map's, kept through F7's steps */
+        parts_key(ops, hud, st, race, in);
         st->armed = 0;
         return;
     }
