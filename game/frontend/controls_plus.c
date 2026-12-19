@@ -203,7 +203,7 @@ typedef struct Run {
     int bar[BAR_COUNT];      /* the tuning page's live bars as last drawn (controls_plus_bar) */
     int travel[BAR_COUNT];   /* and where the stick or pedal itself is (controls_plus_travel) */
     int auto_linear;         /* the device is a wheel: what the curve's Auto is */
-    int wheel;               /* the device now is a wheel (SDL calls it one): the Steering page has its Wheel rotation row, the buttons page Menu accept and Menu back */
+    int wheel;               /* the device now is a wheel (SDL calls it one): the Steering page has its Wheel rotation row */
     int page;                /* KEYBOARD_PAGE, ACTION_PAGE or TUNE_PAGE */
     int selected;
     int redraw, armed, released;
@@ -224,6 +224,7 @@ typedef struct Run {
     int pad_down;            /* a button of the pad is held (read by the hub's poll) */
     ControlSource test_last; /* the last source moved, kind SRC_NONE until one is */
     int hide_look_back;   /* ControlsPlus's */
+    int menu_wheel;       /* the device now is a wheel the menus read as one (not a gamepad-mapped wheel): the buttons page has Menu accept and Menu back */
     int restomod;         /* ControlsPlus's: the mode, for the help page's keys */
     int key_defaults[PKEY_COUNT];   /* config.dat's keys (the exe's page 1), what the keyboard has until it is the player's */
     const char *notice;      /* a key refused in the capture, shown in the row */
@@ -251,7 +252,7 @@ static int key_rows(const Run *r) { return PKEY_COUNT - r->hide_look_back; }
 /* the controller's actions shown, Defaults the row after them (Analog steering has no row: Steer left and right take a stick's halves) */
 /* the buttons page's rows: BUTTON_ROWS (Look back, its last, unless the mode hides it), then a wheel's two for the menus */
 enum { MENU_ROWS = 2, NO_LOOK_BACK = BUTTON_COUNT - 1 };
-static int action_rows(const Run *r) { return BUTTON_COUNT - r->hide_look_back + (r->wheel ? MENU_ROWS : 0); }
+static int action_rows(const Run *r) { return BUTTON_COUNT - r->hide_look_back + (r->menu_wheel ? MENU_ROWS : 0); }
 /* the controller hotkeys page: one row a hotkey, Defaults the row after them */
 static int hotkey_rows(void) { return HOTKEY_BINDS; }
 /* the pages of value rows (the tuning page, the Force feedback page), how many rows each has before Defaults, and the tune id of a row */
@@ -460,6 +461,7 @@ static void poll_test(Run *r, const ControlsMenuOps *o)
         if (have) r->test_rest = now, r->gamepad = now.gamepad, r->auto_linear = !now.gamepad || now.wheel;
     }
     if (r->wheel != (have && now.wheel)) r->wheel = have && now.wheel, r->redraw = 1;
+    if (r->menu_wheel != (have && now.wheel && !now.gamepad)) r->menu_wheel = have && now.wheel && !now.gamepad, r->redraw = 1;
     r->pad_down = 0;
     if (!have) return;
     for (int i = 0; i < now.buttons && i < (int)(sizeof now.button / sizeof now.button[0]); i++)
@@ -1103,8 +1105,8 @@ ControlsPageResult controls_plus_run(const ControlsMenuState *st, const Controls
               .three = st->plus->port_three_pages != 0, .hide_look_back = st->plus->hide_look_back != 0, .restomod = st->plus->restomod != 0 };
     snprintf(r.start_guid, sizeof r.start_guid, "%s", st->plus->port->pad_guid);
     mark_page(HUB_PAGE);
-    if (o->pad_raw(o->ctx, &pad)) r.gamepad = pad.gamepad, r.auto_linear = !pad.gamepad || pad.wheel, r.wheel = pad.wheel != 0, r.test_have = 1, r.test_rest = pad;
-    wheel_buttons_page = r.wheel;
+    if (o->pad_raw(o->ctx, &pad)) r.gamepad = pad.gamepad, r.auto_linear = !pad.gamepad || pad.wheel, r.wheel = pad.wheel != 0, r.test_have = 1, r.test_rest = pad, r.menu_wheel = pad.wheel && !pad.gamepad;
+    wheel_buttons_page = r.menu_wheel;
     if (st->controls != NULL && st->german != NULL) port_controls_key_defaults(st->controls, *st->german, r.key_defaults);
     move_to(&r, r.selected, o);
     do {
