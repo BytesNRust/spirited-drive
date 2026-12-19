@@ -296,7 +296,8 @@ static void setup_print(const Manager *m)
         if (m->data_given) printf("game data: %s (not copied by us)\n", m->data.folder[SETUP_FOLDER_DATA]);
         else printf("game data: %s (%s)\n", m->data.folder[SETUP_FOLDER_DATA], m->data.size[SETUP_FOLDER_DATA]);
         printf("your data: %s (%s)\n", m->data.folder[SETUP_FOLDER_USER], m->data.size[SETUP_FOLDER_USER]);
-        printf("player data: %s (%s in all)\nplayer data can be moved: %s\n", m->data.folder[SETUP_FOLDER_USER], m->data.total, m->data_base[0] != '\0' ? "yes" : "no");
+        printf("player data: %s (%s in all)\nplayer data can be moved: %s\n", m->data.folder[SETUP_FOLDER_USER], m->data.total, m->data_base[0] != '\0' && !m->launcher ? "yes" : "no");
+        if (m->launcher) printf("files kept by: RecompLauncher\n");
     }
     printf("versions: Manager %s\n", TNFS_VERSION);
 }
@@ -655,7 +656,7 @@ int main(int argc, char **argv)
     if (!SDL_InitSubSystem(SDL_INIT_GAMEPAD)) fprintf(stderr, "Spirited Drive Manager: no gamepad support: %s\n", SDL_GetError());   /* the mouse and keyboard are enough */
     const AppImageMenuResult menu = appimage_menu_start(o.managed_updates);   /* an AppImage: the game and the Manager in the applications menu */
     char player[PATH_CAP], game[PATH_CAP];
-    data_folder_use_beside(o.user, SDL_GetBasePath());   /* a recompdata folder beside the Manager is the player's folder, as the game takes it */
+    const int beside = data_folder_use_beside(o.user, SDL_GetBasePath());   /* a recompdata folder beside the Manager is the player's folder, as the game takes it */
     player_folder(&o, player, sizeof player);
 
     if (player[0] != '\0') platform_set_user_dir(player);
@@ -705,6 +706,7 @@ int main(int argc, char **argv)
     m.gauge = manager_gauge_art(manager_window_renderer());
     rows_read(&m);
     m.managed = o.managed_updates;
+    m.launcher = beside || o.managed_updates || (SDL_getenv("RECOMPLAUNCHER") != NULL && strcmp(SDL_getenv("RECOMPLAUNCHER"), "1") == 0);
     int asks_usage = 0;   /* the first opening after Easy Setup: asked even though the game already wrote port.cfg */
     if (o.first_play && m.setup.installed && player[0] != '\0' && !port_stats_usage_was_asked()) {
         stats_sender_set();

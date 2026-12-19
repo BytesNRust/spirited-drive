@@ -57,6 +57,7 @@ typedef struct {
     char cd_source[INSTALL_PATH_MAX];   /* the folder or image chosen (or dropped), "" when none */
     int first_welcome;           /* the first opening after RecompLauncher's Easy Setup (--first-play): its own welcome, then the usage question; 0 once NEXT is pressed */
     int managed;                 /* --managed-updates: a launcher keeps this copy up to date */
+    int launcher;                /* RecompLauncher keeps the player's files (RECOMPLAUNCHER=1, --managed-updates, or the recompdata folder beside the Manager): Setup says so and they are not moved from here */
     int assist_step;             /* the first-start assistant: 0 the welcome, 1 the CD, 2 where the data goes; then the copy */
     int assist_install;          /* its INSTALL: the program starts the copy */
     char free_space[32];         /* "12.3 GB free" on the data folder's drive, read when step 2 opens; "" when unknown */
