@@ -97,6 +97,8 @@ void preview_free(void);
 void masks_changes_section(App *a);   // the car masks against the game's, in the Changes panel
 void track_masks_changes_section(App *a);   // the track masks' PNGs against the game's, in the Changes panel
 void changes_panel(App *a);
+const char *handling_key(int setting);   // the name a setting's probes carry: handling_<key>
+void handling_load(App *a);              // the open car's handling and its base, read once
 void files_panel(App *a);   // files_panel.cpp
 void log_panel(App *a);   // the Log panel: Studio's messages and the game's log
 
