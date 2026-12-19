@@ -1238,6 +1238,18 @@ static void test_a_wheel_has_the_menu_rows(void)
     CHECK(!shown(&hidden.fake, "Look back"));
 }
 
+/* A wheel SDL maps as a gamepad has wheel = 1 and gamepad = 1: the menus read it as a pad (control_map_menu gives 0), so its buttons page has no menu rows */
+static void test_a_gamepad_mapped_wheel_has_no_menu_rows(void)
+{
+    RawPad p = a_wheel();
+    p.gamepad = 1;
+    Run g = { .port = port_controls_defaults() };
+    g.finish = 1;
+    run(&g, KEYS(OPEN_BUTTONS), PADS(p));
+    CHECK(!shown(&g.fake, "Menu accept"));
+    CHECK(!shown(&g.fake, "Menu back"));
+}
+
 static void test_a_wheel_captures_menu_accept(void)
 {
     RawPad pressed = a_wheel();
@@ -2364,6 +2376,7 @@ int main(void)
     test_nitro_and_look_back_rows_say_when_they_work();
     test_the_mode_hides_look_back();
     test_a_wheel_has_the_menu_rows();
+    test_a_gamepad_mapped_wheel_has_no_menu_rows();
     test_a_wheel_captures_menu_accept();
     test_the_end_stop_row_steps_between_50_and_100();
     test_the_curve_row_cycles_the_named_curves();
