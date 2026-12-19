@@ -34,7 +34,7 @@ wrongly.
 
 Next to the rest of the CD's files, in the game-data folder:
 
-- **First run.** The wizard asks you to choose the CD's folder and copies the data into
+- **First run.** Spirited Drive Manager asks for the CD's folder or an ISO image and copies the data into
   your player folder (`gamedata/`). If `NFS_WIN.EXE` is in the folder you chose, nothing
   more is needed.
 - **By hand.** Copy `NFS_WIN.EXE` into `<player folder>/gamedata/`:
