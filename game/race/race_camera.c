@@ -1,5 +1,6 @@
 /* The race camera's choice of view (race_camera.h). */
 #include "game/race/race_camera.h"
+#include "game/race/race_forces.h"
 #include "game/race/wheel_forces.h"
 
 #include "game/race/race_chase.h"
@@ -15,6 +16,7 @@ enum {
     TILT_OFF = 0x240000,
     FORCE_SHIFT = 13,
     FORCE_MAX = 100,
+    FORCE_UNSENT = -1000,   /* no torque or centring has this value */
     CAMERA_HOLD = 0x3c,
     KIND_OFF_ROAD = 13,
     KIND_IN_CAR = 1,              /* kinds 0..1 sit in the car, 2..3 just behind it */
@@ -177,9 +179,15 @@ void race_forces_disable(RaceState *race)
     if (race->effects != 0 && race->sounds.forces_disable != NULL) race->sounds.forces_disable(race->sounds.user);
 }
 
+void race_forces_resend(RaceState *race)
+{
+    race->port_torque_sent = race->port_centring_sent = FORCE_UNSENT;
+}
+
 void race_forces_clear(RaceState *race)
 {
     if (race->effects == 0) return;
+    race_forces_resend(race);
     if (race->sounds.forces_clear != NULL) race->sounds.forces_clear(race->sounds.user);
     race->force_off = 0;
 }
