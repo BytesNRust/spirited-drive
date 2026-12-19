@@ -28,6 +28,8 @@ int main(void)
     expect("another Valve board", (HandheldFacts){ .vendor = "Valve", .product = "Index", .video_driver = "x11", .screen_w = 1920, .screen_h = 1040 }, 0);
     expect("a firmware with no window system (R36S, Anbernic)", (HandheldFacts){ .video_driver = "kmsdrm", .screen_w = 1280, .screen_h = 720 }, 1);
     expect("a screen that cannot hold the window", (HandheldFacts){ .video_driver = "wayland", .screen_w = 640, .screen_h = 480 }, 1);
+    expect("a screen too short for the window and its title bar", (HandheldFacts){ .video_driver = "windows", .screen_w = 1366, .screen_h = 699 }, 1);
+    expect("a screen just tall enough", (HandheldFacts){ .video_driver = "windows", .screen_w = 1366, .screen_h = 700 }, 0);
     expect("forced on", (HandheldFacts){ .forced = "1", .video_driver = "x11", .screen_w = 1920, .screen_h = 1040 }, 1);
     expect("forced off on a Deck", (HandheldFacts){ .forced = "0", .steam_deck = "1" }, 0);
     expect("an empty override decides nothing", (HandheldFacts){ .forced = "", .steam_deck = "1" }, 1);
