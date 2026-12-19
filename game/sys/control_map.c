@@ -24,6 +24,8 @@ static const PortAction BUTTON_ACTION[BUTTON_BITS] = { ACT_GEAR_UP, ACT_GEAR_DOW
 static const PortAction KEY_ACTION[] = { ACT_HORN, ACT_PAUSE, ACT_RACE_MENU, ACT_NITRO, ACT_LOOK_BACK, ACT_MIRROR, ACT_RADAR, ACT_VIEW_DISTANCE,
                                          ACT_SOUND, ACT_MARKERS, ACT_HUD, ACT_TOP_ROW, ACT_REPLAY, ACT_STATS, ACT_DASH_MAP, ACT_NEXT_CAR, ACT_PREV_CAR };
 
+static int rotated(const PortControls *c, const RawPad *r, int s);   /* W4: below */
+
 static int clamp(int v, int lo, int hi)
 {
     return v < lo ? lo : v > hi ? hi : v;
@@ -207,7 +209,7 @@ static int steering(const PortControls *c, const RawPad *r)
     const int left = pushed(c, ACT_STEER_LEFT, r), right = pushed(c, ACT_STEER_RIGHT, r);
     const int halves = (right >= PEDAL_MAX ? STICK_MAX : right) + (left >= PEDAL_MAX ? STICK_MIN : -left);   /* the left end is -32768, the right 32767 */
     if (abs(halves) > abs(s)) s = halves;
-    s = clamp(shaped(s, c->deadzone, c->sensitivity, c->endstop), STICK_MIN, STICK_MAX);
+    s = clamp(shaped(rotated(c, r, s), c->deadzone, c->sensitivity, c->endstop), STICK_MIN, STICK_MAX);
     return AXIS_MIDDLE + curved(c, r, s);
 }
 
@@ -238,7 +240,9 @@ static VirtualPad pass_through(const PortControls *c, const RawPad *r)
         if (r->button[k]) v.buttons |= 1u << k;
     for (int k = 0; k < 4; k++) v.axis[k] = AXIS_MIDDLE + axis_of(r, k);
     v.axis[1] = menu_vertical(c, r);
-    if (c->endstop >= 50 && c->endstop < PERCENT) v.axis[0] = AXIS_MIDDLE + clamp(shaped(axis_of(r, 0), 0, PERCENT, c->endstop), STICK_MIN, STICK_MAX);   /* the wheel's travel used, with no controls.cfg too */
+    const int turned = rotated(c, r, axis_of(r, 0));   /* the player's rotation: the full steer at its end */
+    v.axis[0] = AXIS_MIDDLE + turned;
+    if (c->endstop >= 50 && c->endstop < PERCENT) v.axis[0] = AXIS_MIDDLE + clamp(shaped(turned, 0, PERCENT, c->endstop), STICK_MIN, STICK_MAX);   /* the wheel's travel used, with no controls.cfg too */
     v.axis[0] = AXIS_MIDDLE + curved(c, r, v.axis[0] - AXIS_MIDDLE);
     for (int k = 0; k < PEDAL_COUNT; k++) {   /* the pedals' own tuning, with none set they are as they came */
         if (pedal_plain(&c->pedal[k])) continue;
@@ -433,6 +437,30 @@ int control_map_force(int percent_game, int strength)
     const int k = strength < 0 ? 0 : strength > 100 ? 100 : strength;
     const int p = percent_game * k / 100;
     return p < -100 ? -100 : p > 100 ? 100 : p;
+}
+
+int control_map_wheel_rotation(const PortControls *c)
+{
+    return c->wheel_rotation >= WHEEL_ROTATION_MIN && c->wheel_rotation <= WHEEL_ROTATION_MAX ? c->wheel_rotation : WHEEL_ROTATION_DEFAULT;
+}
+
+int control_map_wheel_stop(const PortControls *c, const RawPad *raw)
+{
+    if (!raw->wheel) return STICK_MAX;
+    const int rotation = control_map_wheel_rotation(c), turn = raw->wheel_turn > 0 ? raw->wheel_turn : WHEEL_ROTATION_MAX;
+    return rotation >= turn ? STICK_MAX : (int)((long long)STICK_MAX * rotation / turn);
+}
+
+int control_map_wheel_sets_range(unsigned vendor, unsigned product)   /* SDL_hidapi_lg4ff.c's SetRange: the Driving Force Pro and GT, G25, G27 and G29 */
+{
+    return vendor == 0x046d && (product == 0xc298 || product == 0xc29a || product == 0xc299 || product == 0xc29b || product == 0xc24f);
+}
+
+/* the wheel's steering value (-32768..32767) taken to the player's rotation: the push at the rotation's end is the full steer. The wheel's whole turn, or any other device, as it came */
+static int rotated(const PortControls *c, const RawPad *r, int s)
+{
+    const int stop = control_map_wheel_stop(c, r);
+    return stop >= STICK_MAX ? s : clamp((int)((long long)s * STICK_MAX / stop), STICK_MIN, STICK_MAX);
 }
 
 int control_map_ffb_inverted(const PortControls *c, int wheel)

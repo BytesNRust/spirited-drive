@@ -19,6 +19,7 @@ typedef struct {
     int buttons, axes, hats;                 /* how many of the arrays below the device has */
     uint8_t button[RAW_MAX_BUTTONS];
     int16_t axis[RAW_MAX_AXES];
+    int wheel_turn;                          /* a wheel: the degrees from lock to lock the device itself turns (the range SDL set on it); 0 = not known, taken as 900 */
     uint8_t unreported[RAW_MAX_AXES];        /* a wheel's axis the device has sent nothing for yet: SDL reads it 0 until its first report, which is no position (set for wheels only) */
     uint8_t hat[RAW_MAX_HATS];               /* SDL's directions: up 1, right 2, down 4, left 8 */
 } RawPad;
@@ -31,6 +32,14 @@ typedef struct { uint32_t buttons; int32_t axis[4]; uint32_t keys; } VirtualPad;
 /* Sources the device does not have (a number past its buttons or axes) are ignored. A wheel (not a gamepad) without
  * a controls.cfg (c->custom 0) passes its buttons and first four axes through as before (but [1], as above). */
 VirtualPad control_map_apply(const PortControls *c, const RawPad *raw);
+
+/* W4: a wheel's rotation (PortControls.wheel_rotation, 0 or out of range = 360) and the degrees its own turn is (RawPad.wheel_turn, 0 = 900).
+ * control_map_wheel_stop: the steering axis value (0..32767, from the centre) at which a wheel is at the player's rotation, so at the full steer; 32767 for a
+ * device that is not a wheel, or whose own turn is the rotation or less (the hardware's range does it). The software end stop. */
+int control_map_wheel_rotation(const PortControls *c);
+int control_map_wheel_stop(const PortControls *c, const RawPad *raw);
+/* SDL drives these Logitech wheels itself and can set their range (SDL_HIDAPI_LG4FF_RANGE); 1 for them */
+int control_map_wheel_sets_range(unsigned vendor, unsigned product);
 
 /* Capture a binding by pressing it. rest: the device's photo when the capture began; now: the one now. The first
  * source that has moved enough, else SRC_NONE: a button newly pressed (not with want_axis), a hat direction newly

@@ -70,12 +70,12 @@ enum { NOTE_GAP = 12, NOTE_DROP = 6 };
 enum { BAR_TOP = 364, PEDAL_TOP = 358, BAR_PITCH = 46, PEDAL_BAR_PITCH = 44, BAR_H = 22, BAR_OUT = 8, BAR_MARK_OUT = 3, BAR_X0 = 160, BAR_X1 = 488, BAR_HEADER_UP = 28 };   /* sliders as tall as the Audio screen's */
 static const char *const BAR_LABEL[BAR_COUNT] = { "Steering", "Throttle", "Brake" };
 
-static const char *const TUNE_LABEL[TUNE_ALL] = { "Dead zone", "Sensitivity", "End stop", "Steering curve", "Speed sensitivity (gamepad)", "Gas dead zone", "Gas end stop", "Gas curve", "Brake dead zone", "Brake end stop", "Brake curve", "Force feedback", "Rumble", "Road effects", "Impacts" };
+static const char *const TUNE_LABEL[TUNE_ALL] = { "Dead zone", "Sensitivity", "End stop", "Steering curve", "Speed sensitivity (gamepad)", "Wheel rotation", "Gas dead zone", "Gas end stop", "Gas curve", "Brake dead zone", "Brake end stop", "Brake curve", "Force feedback", "Rumble", "Road effects", "Impacts" };
 static const char *const CURVE_NAME[CURVE_COUNT] = { "Auto", "Linear", "Original", "Soft", "Very soft" };
-static const int TUNE_MIN[TUNE_ALL] = { 0, 50, 50, CURVE_AUTO, 0, 0, 50, LINEAR_AT, 0, 50, LINEAR_AT, 0, 0, 0, 0 };
-static const int TUNE_MAX[TUNE_ALL] = { 50, 200, 100, CURVE_COUNT - 1, 100, 50, 100, 300, 50, 100, 300, 100, 100, 100, 100 };
-static const int TUNE_STEP[TUNE_ALL] = { STEP, STEP, STEP, 1, STEP, STEP, STEP, 0, STEP, STEP, 0, STEP, STEP, STEP, STEP };   /* a pedal's curve steps by name (pedal_curve) */
-static const int TUNE_NEUTRAL[TUNE_ALL] = { 0, 100, 100, CURVE_AUTO, 0, 0, 100, LINEAR_AT, 0, 100, LINEAR_AT, 100, 100, 100, 100 };   /* what a zero-initialised or out-of-range field counts as */
+static const int TUNE_MIN[TUNE_ALL] = { 0, 50, 50, CURVE_AUTO, 0, WHEEL_ROTATION_MIN, 0, 50, LINEAR_AT, 0, 50, LINEAR_AT, 0, 0, 0, 0 };
+static const int TUNE_MAX[TUNE_ALL] = { 50, 200, 100, CURVE_COUNT - 1, 100, WHEEL_ROTATION_MAX, 50, 100, 300, 50, 100, 300, 100, 100, 100, 100 };
+static const int TUNE_STEP[TUNE_ALL] = { STEP, STEP, STEP, 1, STEP, WHEEL_ROTATION_STEP, STEP, STEP, 0, STEP, STEP, 0, STEP, STEP, STEP, STEP };   /* a pedal's curve steps by name (pedal_curve) */
+static const int TUNE_NEUTRAL[TUNE_ALL] = { 0, 100, 100, CURVE_AUTO, 0, WHEEL_ROTATION_DEFAULT, 0, 100, LINEAR_AT, 0, 100, LINEAR_AT, 100, 100, 100, 100 };   /* what a zero-initialised or out-of-range field counts as */
 
 static int is_pedal_curve(int which) { return which == TUNE_GAS_CURVE || which == TUNE_BRAKE_CURVE; }
 
@@ -86,10 +86,10 @@ static int pedal_curve(int linearity) { return linearity < (LINEAR_AT + SOFT_AT)
 
 static int *tune_field(PortControls *c, int which)
 {
-    int *const field[TUNE_ALL] = { &c->deadzone, &c->sensitivity, &c->endstop, &c->curve, &c->speedsteer, &c->pedal[PEDAL_GAS].deadzone, &c->pedal[PEDAL_GAS].endstop, &c->pedal[PEDAL_GAS].linearity,
+    int *const field[TUNE_ALL] = { &c->deadzone, &c->sensitivity, &c->endstop, &c->curve, &c->speedsteer, &c->wheel_rotation, &c->pedal[PEDAL_GAS].deadzone, &c->pedal[PEDAL_GAS].endstop, &c->pedal[PEDAL_GAS].linearity,
                                    &c->pedal[PEDAL_BRAKE].deadzone, &c->pedal[PEDAL_BRAKE].endstop, &c->pedal[PEDAL_BRAKE].linearity, &c->ffb_strength, &c->rumble_strength, &c->ffb_road, &c->ffb_impacts };
     int *const v = field[which];
-    if ((which == TUNE_ENDSTOP || which == TUNE_CURVE || which == TUNE_GAS_ENDSTOP || which == TUNE_BRAKE_ENDSTOP || is_pedal_curve(which)) && (*v < TUNE_MIN[which] || *v > TUNE_MAX[which])) *v = TUNE_NEUTRAL[which];   /* zero-initialised: the whole travel, the device's own curve */
+    if ((which == TUNE_ENDSTOP || which == TUNE_CURVE || which == TUNE_ROTATION || which == TUNE_GAS_ENDSTOP || which == TUNE_BRAKE_ENDSTOP || is_pedal_curve(which)) && (*v < TUNE_MIN[which] || *v > TUNE_MAX[which])) *v = TUNE_NEUTRAL[which];   /* zero-initialised: the whole travel, the device's own curve */
     return v;
 }
 
@@ -160,6 +160,7 @@ void controls_plus_tune_text(const PortControls *c, int which, char out[16])
     const int v = tune_value(c, which);
     if (which == TUNE_CURVE) snprintf(out, 16, "%s", CURVE_NAME[v]);
     else if (is_pedal_curve(which)) snprintf(out, 16, "%s", CURVE_NAME[CURVE_LINEAR + (pedal_curve(v) == 0 ? 0 : pedal_curve(v) + 1)]);   /* past Original */
+    else if (which == TUNE_ROTATION) snprintf(out, 16, "%d deg", v);
     else snprintf(out, 16, "%d%%", v);
 }
 
@@ -202,6 +203,7 @@ typedef struct Run {
     int bar[BAR_COUNT];      /* the tuning page's live bars as last drawn (controls_plus_bar) */
     int travel[BAR_COUNT];   /* and where the stick or pedal itself is (controls_plus_travel) */
     int auto_linear;         /* the device is a wheel: what the curve's Auto is */
+    int wheel;               /* the device now is a wheel (SDL calls it one): the Steering page has its Wheel rotation row */
     int page;                /* KEYBOARD_PAGE, ACTION_PAGE or TUNE_PAGE */
     int selected;
     int redraw, armed, released;
@@ -251,7 +253,7 @@ static int action_rows(const Run *r) { return BUTTON_COUNT - r->hide_look_back; 
 static int hotkey_rows(void) { return HOTKEY_BINDS; }
 /* the pages of value rows (the tuning page, the Force feedback page), how many rows each has before Defaults, and the tune id of a row */
 static int tune_page(const Run *r) { return r->page == TUNE_PAGE || r->page == PEDALS_PAGE || r->page == FORCE_PAGE; }
-static int tune_rows(const Run *r) { return r->page == FORCE_PAGE ? FEEDBACK_ROWS : r->page == PEDALS_PAGE ? PEDAL_ROWS : STEER_ROWS; }
+static int tune_rows(const Run *r) { return r->page == FORCE_PAGE ? FEEDBACK_ROWS : r->page == PEDALS_PAGE ? PEDAL_ROWS : r->wheel ? STEER_ROWS : STEER_ROWS - 1; }
 static int tune_id(const Run *r, int row) { return r->page == FORCE_PAGE ? TUNE_FORCE + row : r->page == PEDALS_PAGE ? TUNE_GAS_DEADZONE + row : row; }
 /* the Feedback page's last row: not a value, the test */
 static int is_test_row(const Run *r, int row) { return r->page == FORCE_PAGE && row == TEST_ROW; }
@@ -293,12 +295,14 @@ static int cancel_row(const Run *r) { return rows(r) + 1; }
 static int nav_row(const Run *r) { return tune_page(r) ? rows(r) + 2 : -1; }
 
 /* the group a row is in, of the page's two */
-static int group_of(int page, int row) { return row < GROUP_ROWS[page][0] ? 0 : 1; }
+/* the Steering page's first group is a row shorter without a wheel (Wheel rotation is its last row) */
+static int group0_rows(const Run *r, int page) { return page == TUNE_PAGE - KEYBOARD_PAGE ? tune_rows(r) : GROUP_ROWS[page][0]; }
+static int group_of(const Run *r, int page, int row) { return row < group0_rows(r, page) ? 0 : 1; }
 
 /* the line a group's header takes (or its first row, when it has none): the lines before it are the earlier groups' */
-static int group_line(int page, int group)
+static int group_line(const Run *r, int page, int group)
 {
-    return group == 0 ? 0 : (GROUP_HEADER[page][0] != NULL) + GROUP_ROWS[page][0];
+    return group == 0 ? 0 : (GROUP_HEADER[page][0] != NULL) + group0_rows(r, page);
 }
 
 /* a group after the first is GROUP_GAP lower than the lines above it */
@@ -310,13 +314,13 @@ static int row_y(const Run *r, int row)
 {
     if (r->page == HUB_PAGE) return HUB_Y[row];
     if (on_bars(r, row)) return r->page == PEDALS_PAGE ? PEDAL_TOP + (row - bar_row(r)) * PEDAL_BAR_PITCH : BAR_TOP + (row - bar_row(r)) * BAR_PITCH;
-    const int page = r->page - KEYBOARD_PAGE, group = group_of(page, row);
-    const int first = group == 0 ? 0 : GROUP_ROWS[page][0];
-    const int line = group_line(page, group) + (GROUP_HEADER[page][group] != NULL) + (row - first);
+    const int page = r->page - KEYBOARD_PAGE, group = group_of(r, page, row);
+    const int first = group == 0 ? 0 : group0_rows(r, page);
+    const int line = group_line(r, page, group) + (GROUP_HEADER[page][group] != NULL) + (row - first);
     return line_y(page, line, group) + ((r->page == KEYBOARD_PAGE && row == key_rows(r)) || (bind_page(r) && row == bind_rows(r)) || (tune_page(r) && row == tune_rows(r)) ? (r->page == HOTKEY_PAGE || r->page == PEDALS_PAGE ? HOTKEY_DEFAULTS_GAP : DEFAULTS_GAP) : 0);   /* a blank row's worth (the hub's gap above Restore all defaults) before Defaults */
 }
 
-static int header_y(int page, int group) { return line_y(page, group_line(page, group), group); }
+static int header_y(const Run *r, int page, int group) { return line_y(page, group_line(r, page, group), group); }
 
 static void move_to(const Run *r, int row, const ControlsMenuOps *o)
 {
@@ -369,9 +373,9 @@ static void text_right(const ControlsMenuOps *o, int lit, const char *text, int 
 }
 
 /* a group's header: as the other configuration screens draw theirs, red (plus_header), or a red row without the op */
-static void header(const ControlsMenuOps *o, const char *text, int page, int group)
+static void header(const Run *r, const ControlsMenuOps *o, const char *text, int page, int group)
 {
-    const int y = header_y(page, group);
+    const int y = header_y(r, page, group);
     if (o->plus_header != NULL) o->plus_header(o->ctx, text, LABEL_X, y, VALUE_RIGHT - LABEL_X);
     else words(o, STYLE_RED, text, LABEL_X, y);
 }
@@ -444,6 +448,7 @@ static void poll_test(Run *r, const ControlsMenuOps *o)
         r->redraw = 1;
         if (have) r->test_rest = now, r->gamepad = now.gamepad, r->auto_linear = !now.gamepad || now.wheel;
     }
+    if (r->wheel != (have && now.wheel)) r->wheel = have && now.wheel, r->redraw = 1;
     r->pad_down = 0;
     if (!have) return;
     for (int i = 0; i < now.buttons && i < (int)(sizeof now.button / sizeof now.button[0]); i++)
@@ -692,7 +697,7 @@ static void draw(Run *r, const ControlsMenuState *st, const ControlsMenuOps *o)
         }
     } else {
         for (int group = 0; group < 2; group++)
-            if (GROUP_HEADER[page][group] != NULL) header(o, GROUP_HEADER[page][group], page, group);
+            if (GROUP_HEADER[page][group] != NULL) header(r, o, GROUP_HEADER[page][group], page, group);
         for (int row = 0; row < rows(r); row++) draw_row(r, st, o, row);
         if (has_bars(r)) draw_bars(r, st, o);
     }
@@ -1076,7 +1081,7 @@ ControlsPageResult controls_plus_run(const ControlsMenuState *st, const Controls
               .three = st->plus->port_three_pages != 0, .hide_look_back = st->plus->hide_look_back != 0, .restomod = st->plus->restomod != 0 };
     snprintf(r.start_guid, sizeof r.start_guid, "%s", st->plus->port->pad_guid);
     mark_page(HUB_PAGE);
-    if (o->pad_raw(o->ctx, &pad)) r.gamepad = pad.gamepad, r.auto_linear = !pad.gamepad || pad.wheel, r.test_have = 1, r.test_rest = pad;
+    if (o->pad_raw(o->ctx, &pad)) r.gamepad = pad.gamepad, r.auto_linear = !pad.gamepad || pad.wheel, r.wheel = pad.wheel != 0, r.test_have = 1, r.test_rest = pad;
     if (st->controls != NULL && st->german != NULL) port_controls_key_defaults(st->controls, *st->german, r.key_defaults);
     move_to(&r, r.selected, o);
     do {

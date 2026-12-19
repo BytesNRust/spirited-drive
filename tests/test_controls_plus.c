@@ -455,6 +455,65 @@ static void test_the_curve_row_cycles_the_named_curves(void)
     CHECK(strcmp(t, "Auto") == 0);
 }
 
+/* W4 (#549): the Wheel rotation row, 180..900 degrees in steps of 10, 360 as it starts; only a wheel is shown it */
+static void test_the_wheel_rotation_row_steps_between_180_and_900(void)
+{
+    PortControls c = port_controls_defaults();
+    char t[16];
+    controls_plus_tune_text(&c, TUNE_ROTATION, t);
+    CHECK(strcmp(t, "360 deg") == 0);
+    CHECK_EQ_INT(controls_plus_tune(&c, TUNE_ROTATION, 1), 1);
+    CHECK_EQ_INT(c.wheel_rotation, 370);
+    CHECK_EQ_INT(c.custom, 1);
+    for (int i = 0; i < 80; i++) controls_plus_tune(&c, TUNE_ROTATION, 1);
+    CHECK_EQ_INT(c.wheel_rotation, 900);
+    CHECK_EQ_INT(controls_plus_tune(&c, TUNE_ROTATION, 1), 0);   /* the top: no step */
+    for (int i = 0; i < 100; i++) controls_plus_tune(&c, TUNE_ROTATION, -1);
+    CHECK_EQ_INT(c.wheel_rotation, 180);
+    CHECK_EQ_INT(controls_plus_tune(&c, TUNE_ROTATION, -1), 0);
+    PortControls z;   /* zero-initialised: 360, and the first step is from it */
+    memset(&z, 0, sizeof z);
+    controls_plus_tune_text(&z, TUNE_ROTATION, t);
+    CHECK(strcmp(t, "360 deg") == 0);
+    controls_plus_tune(&z, TUNE_ROTATION, -1);
+    CHECK_EQ_INT(z.wheel_rotation, 350);
+}
+
+static RawPad idle_wheel(void)
+{
+    RawPad p = idle();
+    p.gamepad = 0, p.wheel = 1, p.buttons = 12, p.axes = 4;
+    return p;
+}
+
+static void test_a_wheel_sees_the_rotation_row_and_a_pad_does_not(void)
+{
+    Run w = { .port = port_controls_defaults() };
+    w.finish = 1;
+    run(&w, KEYS(OPEN_TUNING, DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, RIGHT, 0, RIGHT, 0, RIGHT, 0, LEFT, 0, UP, 0), PADS(idle_wheel()));
+    CHECK(shown(&w.fake, "Wheel rotation"));
+    CHECK(shown(&w.fake, "End stop"));
+    CHECK(shown(&w.fake, "Sensitivity"));
+    CHECK_EQ_INT(w.port.wheel_rotation, 380);   /* three steps up and one down, from 360 */
+    Run p = { .port = port_controls_defaults() };
+    p.finish = 1;
+    run(&p, KEYS(OPEN_TUNING, 0), PADS(idle()));
+    CHECK(!shown(&p.fake, "Wheel rotation"));
+    CHECK(shown(&p.fake, "End stop"));
+    Run n = { .port = port_controls_defaults() };   /* no controller: nothing to rotate */
+    n.finish = 1;
+    run(&n, KEYS(OPEN_TUNING, 0), NULL, 0);
+    CHECK(!shown(&n.fake, "Wheel rotation"));
+}
+
+/* a pad's Controls Setup writes the file it always did: no rotation row reached, the rotation untouched whatever its pad does on the page */
+static void test_a_pad_cannot_move_the_rotation(void)
+{
+    Run p = { .port = port_controls_defaults() };
+    run(&p, KEYS(OPEN_TUNING, DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, RIGHT, 0, RIGHT, 0, HUB_DONE_FROM_TUNING), PADS(idle()));
+    CHECK_EQ_INT(p.port.wheel_rotation, 360);
+}
+
 static void test_the_speed_sensitivity_row_steps_between_0_and_100(void)
 {
     PortControls c = port_controls_defaults();
@@ -2224,6 +2283,9 @@ int main(void)
     test_the_end_stop_row_steps_between_50_and_100();
     test_the_curve_row_cycles_the_named_curves();
     test_the_speed_sensitivity_row_steps_between_0_and_100();
+    test_the_wheel_rotation_row_steps_between_180_and_900();
+    test_a_wheel_sees_the_rotation_row_and_a_pad_does_not();
+    test_a_pad_cannot_move_the_rotation();
     test_enter_captures_a_stick_for_both_ways_of_steering();
     test_the_prompt_gives_way_to_a_long_label();
     test_escape_in_a_capture_assigns_nothing();
