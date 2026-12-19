@@ -78,9 +78,10 @@ at mode_stock mode_stock pad:down pad:down pad:down
 at play mode_stock pad:right
 at mode_stock mode_stock pad:right pad:left
 # Setup: its buttons and the links are the right column
-at setup_open_data page_setup pad:right
-at setup_open_game page_setup pad:right pad:down pad:down
-at setup_choose_game page_setup pad:right pad:down pad:down pad:right
+at setup_open_user page_setup pad:right
+at setup_open_game page_setup pad:right pad:down
+at setup_choose_game page_setup pad:right pad:down pad:right
+at setup_usage page_setup pad:right pad:down pad:right pad:down
 at star_link page_setup pad:right pad:up
 at page_setup page_setup pad:right pad:down pad:left
 # the menu ends in EXIT
