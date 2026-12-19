@@ -64,6 +64,12 @@ void portable_reason(const Page &p, float y)
     says_right(p, y, "Portable mode:", DIM, SMALL_PT + 2.0f);
     says_right(p, y + 18.0f, "your data stays in this folder.", DIM, SMALL_PT + 2.0f);
 }
+// RecompLauncher keeps the folder: the same place and the same shaded CHANGE, with its own words
+void launcher_reason(const Page &p, float y)
+{
+    says_right(p, y, "RecompLauncher keeps", DIM, SMALL_PT + 2.0f);
+    says_right(p, y + 18.0f, "your files here.", DIM, SMALL_PT + 2.0f);
+}
 
 float says_width(const Page &p) { return end_of(p) - TEXT_X - 132.0f; }   // the rows' words, clear of the buttons
 
@@ -154,7 +160,7 @@ void assistant_buttons(Manager *m, const Page &p, bool back, bool next, const ch
         focus_on(m->assist_step == 0 ? "assist_next" : "setup_choose");   // the CD chosen stays chosen
     }
     if (!word(p, "assist_next", next_word, end_of(p), top, next, true)) return;
-    if (m->assist_step == 2 || (m->assist_step == 1 && m->data_base[0] == '\0')) {   // --user named the player folder: nothing to choose, the copy follows the CD
+    if (m->assist_step == 2 || (m->assist_step == 1 && (m->data_base[0] == '\0' || m->launcher))) {   // --user named the player folder: nothing to choose, the copy follows the CD
         m->assist_install = 1;
         return;
     }
@@ -195,7 +201,7 @@ void assistant(Manager *m, const Page &p)
             "It has one step: your CD, the folder or the .iso.\n"
             "Then it copies your CD into your player folder and you can drive.";
         char welcome[1200];
-        SDL_snprintf(welcome, sizeof welcome, "%s%s", INTRO, m->data_base[0] == '\0' ? ONE_STEP : TWO_STEPS);
+        SDL_snprintf(welcome, sizeof welcome, "%s%s", INTRO, m->data_base[0] == '\0' || m->launcher ? ONE_STEP : TWO_STEPS);
         says(p, TEXT_X, top + 40, welcome, CREAM, TEXT_PT - 2.0f, says_width(p) + 100);
         assistant_buttons(m, p, false, true, "NEXT");
         if (m->message[0] != '\0') says(p, TEXT_X, PANEL_BOTTOM + 4, m->message, YELLOW, SMALL_PT, end_of(p) - TEXT_X);
@@ -214,7 +220,7 @@ void assistant(Manager *m, const Page &p)
         assistant_why(m, p, top + 130);
         if (m->copy.state == SETUP_COPY_REFUSED && m->copy.snap.state == CD_INSTALL_UNEXPECTED && data_can_use_anyway(&m->copy.snap.check))
             if (word(p, "setup_use_anyway", "USE ANYWAY", end_of(p), top + 160, m->installing == 0)) m->use_anyway_asked = 1;
-        assistant_buttons(m, p, true, chosen && m->installing == 0, m->data_base[0] == '\0' ? "INSTALL" : "NEXT");
+        assistant_buttons(m, p, true, chosen && m->installing == 0, m->data_base[0] == '\0' || m->launcher ? "INSTALL" : "NEXT");
         if (m->message[0] != '\0') says(p, TEXT_X, PANEL_BOTTOM + 4, m->message, YELLOW, SMALL_PT, end_of(p) - TEXT_X);
         return;
     }
@@ -223,8 +229,9 @@ void assistant(Manager *m, const Page &p)
     says(p, TEXT_X, top + 40, "The copy of your CD, your saves and your mods go here.", CREAM, TEXT_PT, says_width(p) + 100);
     says_path(p, top + 80, "", m->player_folder, "");
     says(p, TEXT_X, top + 104, m->free_space, DIM, TEXT_PT, says_width(p));
-    if (word(p, "assist_change", "CHANGE", end_of(p), top + 77, m->data_base[0] != '\0' && m->installing == 0)) m->data_pick_asked = 1;
-    if (m->data_base[0] == '\0') portable_reason(p, top + 104);   // a portable folder is shown, CHANGE shaded, and why
+    if (word(p, "assist_change", "CHANGE", end_of(p), top + 77, m->data_base[0] != '\0' && !m->launcher && m->installing == 0)) m->data_pick_asked = 1;
+    if (m->launcher) launcher_reason(p, top + 104);
+    else if (m->data_base[0] == '\0') portable_reason(p, top + 104);   // a portable folder is shown, CHANGE shaded, and why
     if (m->message[0] != '\0') says(p, TEXT_X, PANEL_BOTTOM + 4, m->message, YELLOW, SMALL_PT, end_of(p) - TEXT_X);
     assistant_why(m, p, top + 150);
     assistant_buttons(m, p, true, chosen && m->installing == 0, "INSTALL");
@@ -269,8 +276,9 @@ void player_row(Manager *m, const Page &p)
         SDL_snprintf(all, sizeof all, "%s in all: your CD copy, saves and mods.", m->data.total);
         says(p, TEXT_X, top + 56, all, CREAM, TEXT_PT, says_width(p) - 130.0f);   // clear of the reason at the right
     }
-    if (known && m->data_base[0] == '\0') portable_reason(p, top + 38);   // why CHANGE is shaded, under it
-    if (word(p, "setup_change_user", "CHANGE", end_of(p), top, known && m->data_base[0] != '\0' && m->installing == 0 && m->running == 0)) m->data_pick_asked = 1;
+    if (known && m->launcher) launcher_reason(p, top + 38);   // why CHANGE is shaded, under it
+    else if (known && m->data_base[0] == '\0') portable_reason(p, top + 38);
+    if (word(p, "setup_change_user", "CHANGE", end_of(p), top, known && !m->launcher && m->data_base[0] != '\0' && m->installing == 0 && m->running == 0)) m->data_pick_asked = 1;
     if (word(p, "setup_open_user", "OPEN", end_of(p) - BUTTON_GAP, top, known)) m->folder_asked = 1;
 }
 
