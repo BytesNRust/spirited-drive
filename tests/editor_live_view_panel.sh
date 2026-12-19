@@ -1,5 +1,5 @@
 #!/bin/sh
-# The Live view window as a modder uses it: started on an open track, the game's picture in it, a point raised and shown, the light made again, stopped, nothing left.
+# The Live view window as a modder uses it: started on an open track, the game's picture in it, a point raised and shown, the light made again, a click that selects, the camera dragged and wheeled and back, stopped, nothing left.
 # usage: editor_live_view_panel.sh EDITOR GAME REPO
 . "$(dirname "$0")/editor_headless_common.sh"
 game=$2
@@ -10,13 +10,22 @@ mkdir -p "$ws/tracks"
 run() { "$editor" --workspace "$ws" --user "$work/u" --game "$game" --cd "$repo/original" --port-data "$repo/data" --frames 6 "$@" >"$work/log" 2>&1; }
 
 run "$ws/tracks/loop" --save || fail "New track: $(cat "$work/log")"
-run "$ws/tracks/loop" --steps 'ui-focus:Live view,patience:5,ui-click:live_start,live-wait,live-print,height:3,8,live-wait,live-print,ui-click:live_stop,patience:5,live-print' \
+run "$ws/tracks/loop" --steps 'ui-focus:Live view,patience:5,ui-click:live_start,live-wait,live-print,height:3,8,live-wait,live-print,ui-click:live_picture,live-wait,live-print,ui-span:live_picture,0.3,0.45,live-wait,live-print,ui-click:live_picture,live-wait,live-print,ui-wheel:live_picture,2,live-wait,live-print,ui-click:live_follow,live-wait,live-print,ui-click:live_stop,patience:5,live-print' \
     || fail "Live view: $(tail -5 "$work/log")"
-[ "$(grep -c '^live: ' "$work/log")" = 3 ] || fail "three live lines expected: $(grep '^live' "$work/log")"
+[ "$(grep -c '^live: ' "$work/log")" = 8 ] || fail "eight live lines expected: $(grep '^live' "$work/log")"
 sed -n 's/^live: //p' "$work/log" > "$work/live"
-{ read -r first; read -r moved; read -r stopped; } < "$work/live"
+{ read -r first; read -r moved; read -r picked; read -r turned; read -r aimed; read -r closer; read -r followed; read -r stopped; } < "$work/live"
 case $first in "running picture=1 sent=0 settled=0 "*) ;; *) fail "started: $first" ;; esac
 case $moved in "running picture=1 sent=1 settled=1 "*) ;; *) fail "a raised point: $moved" ;; esac
+# a click in the middle of the picture, on the road ahead: that node is selected, and the camera goes there
+case $picked in *" picks=1 "*) ;; *) fail "a click on the picture: $picked" ;; esac
+case $picked in *" node=0 "*) fail "a click on the road ahead selected no other node: $picked" ;; esac
+# a drag turns the camera around the selected point, which stays in the middle: a click there hits the road, not the sky
+case $turned in *" cam=free picks=1 "*) ;; *) fail "a drag turns, it does not click: $turned" ;; esac
+case $aimed in *" picks=2 kind=0 "*) fail "the turned camera does not look at the road: $aimed" ;; *" picks=2 "*) ;; *) fail "a click with the camera turned: $aimed" ;; esac
+case $closer in *" cam=free "*) ;; *) fail "the wheel: $closer" ;; esac
+[ "${closer##* frames=}" != "${aimed##* frames=}" ] || fail "the wheel drew no new picture: $closer"
+case $followed in *" cam=follow "*) ;; *) fail "back to the point: $followed" ;; esac
 case $stopped in "off "*) ;; *) fail "stopped: $stopped" ;; esac
 [ -z "$(find "$work/tmp" -maxdepth 1 -name 'studio-race-*')" ] || fail "the scratch folder is left behind"
 

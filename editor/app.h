@@ -25,6 +25,7 @@
 #include "app_ab.h"
 #include "format2.h"
 #include "light_ui.h"
+#include "live_orbit.h"
 #include "live_view.h"
 #include "project.h"
 #include "psd_job.h"
@@ -282,6 +283,10 @@ typedef struct {
     unsigned long long live_road;   /* the trace it was last told, hashed */
     int live_node;               /* the node its camera follows, -1 none told yet */
     unsigned live_frames;        /* the game's frames seen */
+    unsigned live_asked, live_picked;   /* clicks on the picture sent to the game, answers taken */
+    int live_free;               /* the Live view shows the orbit's camera, not the one behind the selected node */
+    LiveOrbit live_orbit;
+    int32_t live_cam[5];         /* the last sent */
     int live_picture;            /* the window shows a picture of the running game */
     TrackSceneryPicture live_art[TRACK_SCENERY_PICTURES_MAX];   /* the art's pictures, read at the start: none is read while editing */
     int live_art_count;
@@ -508,6 +513,13 @@ int app_drive_start(App *a);
 int app_live_start(App *a);
 int app_live_poll(App *a, double now);
 void app_live_stop(App *a);
+/* a click at the game's pixel (x, y): the node drawn there is selected when the game answers */
+void app_live_pick(App *a, int x, int y);
+/* the mouse on the picture: a drag of (dx, dy) pixels turns the camera around the selected point or moves it, the wheel brings it closer; app_live_follow goes back behind the point */
+void app_live_turn(App *a, double dx, double dy);
+void app_live_pan(App *a, double dx, double dy);
+void app_live_zoom(App *a, double notches);
+void app_live_follow(App *a);
 /* The Card step's Drive from here: a time trial on the open whole track, the stage of the plan, from the picked stretch's first node (brought inside the race on a stage),
  * with the Drive dialog's car. 0 with the status saying why. */
 int app_kit_drive_here(App *a);

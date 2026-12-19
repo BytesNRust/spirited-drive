@@ -718,7 +718,7 @@ static int at_once(App *a, const char *name, const double *arg)
     if (strcmp(name, "live-wait") == 0) return 2;   /* by_frames: until the Live view shows the track as it is */
     if (strcmp(name, "live-print") == 0) {   /* "live: <off|installing|running|failed> picture= sent= settled= node= time= [why]" */
         static const char *const STATES[] = { "off", "installing", "running", "failed" };
-        return fprintf(stdout, "live: %s picture=%d sent=%u settled=%u node=%d time=%d %s\n", STATES[a->live.state], a->live_picture, a->live.sent, a->live.settled, a->live_node, a->live.sent_time, a->live.why), 1;
+        return fprintf(stdout, "live: %s picture=%d sent=%u settled=%u cam=%s picks=%u kind=%d node=%d time=%d %s frames=%u\n", STATES[a->live.state], a->live_picture, a->live.sent, a->live.settled, a->live_free ? "free" : "follow", a->live.client.picks, a->live.client.pick_kind, a->live_node, a->live.sent_time, a->live.why, a->live.client.frames), 1;
     }
     if (strncmp(name, "drive-wait:", 10) == 0) return 2;   /* by_frames: N frames at most for the Test drive's run to end */
     if (strncmp(name, "drive-ready:", 12) == 0) return 2;   /* by_frames: N frames at most for the test drive's game to be up with the last edit */
@@ -993,7 +993,7 @@ static int by_frames(Steps *s, App *a, SDL_Window *win, const char *name, const 
         return fflush(stdout), 0;
     }
     if (strcmp(name, "live-wait") == 0) {   /* live-wait: ends when the Live view has a picture and nothing on its way, or failed; 60 s at most, then the run fails */
-        const int done = a->live.state == LIVE_VIEW_FAILED || (p >= 2 && a->live_picture && !a->live.waiting && !a->live.stale);
+        const int done = a->live.state == LIVE_VIEW_FAILED || (p >= 2 && a->live_picture && !a->live.waiting && !a->live.stale && a->live_asked == a->live_picked);
         if (!done && p < 12000) return SDL_Delay(5), 1;
         if (!done) fprintf(stdout, "live-wait: not done: %s\n", a->live.why), s->failed = 1;
         return fflush(stdout), 0;
