@@ -209,6 +209,10 @@ static void test_the_warrior_card_has_its_name(void)
     CHECK(added_car == 11 && added_rival == 1);
     cards(11, 11, 11, 11);   /* nothing changed: nothing loaded */
     CHECK_EQ_INT(added_loads + loads, 0);
+    race_type = 2;   /* Single Race: its opponent's card is the Warrior's with the name too, as Head to Head's */
+    cards(3, 11, CENTRAL_NO_ART, CENTRAL_NO_ART);
+    CHECK_EQ_INT(added_loads, 1);
+    CHECK(added_car == 11 && added_rival == 1);
     race_type = 0;   /* a time trial has no rival card */
     cards_restomod = 0;   /* Stock and Restored: the CD's cards */
     cards(11, 11, CENTRAL_NO_ART, CENTRAL_NO_ART);
