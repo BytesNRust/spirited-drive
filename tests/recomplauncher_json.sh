@@ -19,7 +19,9 @@ printf '{"format":1,"repo":"a/b","name":"x","start":{"program":["x.exe"]},"nonse
 printf '{"repo":"a/b","name":"x"}' > "$work/noformat.json"
 printf '{"format":1,"repo":"a/b","name":"x","start":{"program":[]}}' > "$work/empty.json"
 printf '{"format":1,"saves":"{data}/a"}' > "$work/saves.json"
-for bad in extra noformat empty saves; do
+printf '{"format":1,"repo":"a/b","name":"x","start":{"program":["x.exe"]},"inputs":[{"id":"game","label":"x"}]}' > "$work/noformats.json"   # an input with no formats: an allOf rule
+printf '{"format":1,"repo":"a/b","name":"x","start":{"program":["x.exe"]},"prepare":{"args":[]}}' > "$work/noprogram.json"
+for bad in extra noformat empty saves noformats noprogram; do
     python3 -I "$chk" "$d/recomplauncher.schema.json" "$work/$bad.json" 2> /dev/null && fail "the check accepted $bad.json"
 done
 # the schema's prose rule the schema cannot check: a * only in the last part of a saves path

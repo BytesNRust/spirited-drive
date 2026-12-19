@@ -345,6 +345,18 @@ void first_run_tell(const char *title, const char *text)
     if (started) SDL_Quit();
 }
 
+int first_run_ask_usage(void (*answered)(int yes))
+{
+    const char *const display = SDL_getenv("SDL_VIDEO_DRIVER");
+    if (display != NULL && strcmp(display, "dummy") == 0 && box_stand_in() == NULL) return 0;
+    if (!SDL_Init(SDL_INIT_VIDEO)) return 0;
+    first_run_flow_begin(&flow, NULL);
+    const int usage = ask_for_usage();
+    if (usage >= 0) first_run_flow_usage(&flow, usage, answered);
+    SDL_Quit();
+    return usage >= 0;
+}
+
 FirstRunResult first_run_setup(const char *dest, void (*seen)(void), bool ask_usage, void (*answered)(int yes))
 {
     const char *const display = SDL_getenv("SDL_VIDEO_DRIVER");

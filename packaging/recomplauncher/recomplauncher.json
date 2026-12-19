@@ -7,6 +7,23 @@
     "program": ["Spirited Drive.exe", "Spirited-Drive-linux-x86_64.AppImage", "Spirited Drive.app"],
     "args": ["--user", "{data}", "--managed-updates"]
   },
+  "inputs": [
+    {
+      "id": "game",
+      "label": "Need for Speed: Special Edition CD",
+      "help": "The PC Special Edition CD, as a folder or an .iso image of it. Spirited Drive keeps its own copy of the files.",
+      "role": "game",
+      "formats": [{ "type": "folder" }, { "type": "file", "extensions": ["iso"] }],
+      "check": { "file": "NFS_WIN.EXE", "iso9660": "NFS_WIN.EXE" }
+    }
+  ],
+  "prepare": {
+    "program": ["Spirited Drive.exe", "Spirited-Drive-linux-x86_64.AppImage", "Spirited Drive.app"],
+    "args": ["--setup-cd", "--user", "{data}", "--cd-from={input:game}"],
+    "label": "Copying the CD",
+    "done": ["{data}/gamedata/NFS_WIN.EXE"],
+    "keeps_copy": true
+  },
   "settings": [
     {
       "id": "open_at_start",
