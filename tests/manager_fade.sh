@@ -1,6 +1,6 @@
 #!/bin/sh
 # SPDX-License-Identifier: GPL-3.0-or-later
-# A page change cuts to black and fades back in: with TNFS_MANAGER_FADE the frame after the click has the black over it ("fade: A", A > 0, printed per frame), none before the click, and without it
+# A page change fades the old page out to black and the new one in: with TNFS_MANAGER_FADE the frame after the click has the black over it ("fade: A", A > 0, printed per frame), none before the click, and without it
 # (every scripted run) no black at all. The alpha is read from the run's own lines, not the picture: a headless picture can be empty.
 # usage: manager_fade.sh <tnfs-launcher>
 set -eu
@@ -17,6 +17,9 @@ run --click page_setup
 ! grep -q '^fade: ' "$work/out" || fail "a scripted run fades"
 TNFS_MANAGER_FADE=1 run --click page_setup
 grep -q '^fade: [1-9]' "$work/out" || fail "no black after the page change: $(grep '^fade:' "$work/out" | tr '\n' ' ')"
+# the old page fades out first (its opacity falls from 255: "fade out: A"), then the new one fades in
+grep -q '^fade out: [1-9]' "$work/out" || fail "the old page does not fade out: $(grep '^fade' "$work/out" | tr '\n' ' ')"
 TNFS_MANAGER_FADE=1 run
+! grep -q '^fade out: ' "$work/out" || fail "an old page fading out with no page change"
 ! grep -q '^fade: [1-9]' "$work/out" || fail "black with no page change: $(grep '^fade:' "$work/out" | tr '\n' ' ')"
 echo "ok"
