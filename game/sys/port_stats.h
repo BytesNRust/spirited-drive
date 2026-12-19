@@ -36,6 +36,9 @@ void port_stats_start_counted(void);
 /* 1 the first time it is asked on an install, then 0: race_end's "first" (the install's first race). Its flag lives in stats.cfg beside the events'; nothing is sent here.
  * 0 when the flag cannot be written (a race is never marked first twice). */
 int port_stats_first_race_end(void);
+/* the usage question of a first start that had no wizard (Easy Setup): `was_asked` 1 once `mark_asked` has been called; kept in stats.cfg whatever the answer (a No keeps no usage file) */
+int port_stats_usage_was_asked(void);
+void port_stats_usage_mark_asked(void);
 
 /* The curl command a send would run (for the tests), NULL when the version is not one the API takes */
 const char *stats_command_for_tests(StatsEvent e, const char *version);

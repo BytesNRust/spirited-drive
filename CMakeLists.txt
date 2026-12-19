@@ -856,6 +856,8 @@ set(TNFS_SDL3_PLATFORM
     game/platform/frame_stats.c)   # platform_sdl3.c split by responsibility; the tests that link the platform list them all
 add_executable(tnfs
     game/main.c
+    launcher/setup_cd.c
+    launcher/cd_install.c
     game/frontend/config.c
     game/frontend/ea_lib.c
     game/frontend/lunar_art_bank.c
@@ -1723,9 +1725,19 @@ if(NOT EMSCRIPTEN)
         endif()
         target_compile_options(test_cd_install PRIVATE ${TNFS_WARNINGS})
         add_test(NAME cd_install COMMAND test_cd_install)
+        add_executable(test_setup_cd tests/test_setup_cd.c launcher/setup_cd.c launcher/cd_install.c tests/iso_build.c)
+        target_include_directories(test_setup_cd PRIVATE launcher tests ${CMAKE_SOURCE_DIR})
+        target_link_libraries(test_setup_cd PRIVATE tnfs_game SDL3::SDL3)
+        if(UNIX AND NOT APPLE)
+            target_link_libraries(test_setup_cd PRIVATE m)
+        endif()
+        target_compile_options(test_setup_cd PRIVATE ${TNFS_WARNINGS})
+        add_test(NAME setup_cd COMMAND test_setup_cd)
     endif()
     if(TARGET tnfs-launcher AND NOT WIN32)   # the tests are sh scripts
         add_test(NAME data_folder_flow COMMAND sh ${CMAKE_SOURCE_DIR}/tests/data_folder_flow.sh $<TARGET_FILE:tnfs> $<TARGET_FILE:tnfs-launcher>)
+        add_test(NAME setup_cd_flow COMMAND sh ${CMAKE_SOURCE_DIR}/tests/setup_cd_flow.sh $<TARGET_FILE:tnfs> ${CMAKE_SOURCE_DIR})
+        set_tests_properties(setup_cd_flow PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 120)
         add_test(NAME manager_pages COMMAND sh ${CMAKE_SOURCE_DIR}/tests/manager_pages.sh $<TARGET_FILE:tnfs-launcher> ${CMAKE_SOURCE_DIR} $<TARGET_FILE:tnfs-launcher-content>)
         add_test(NAME manager_play COMMAND sh ${CMAKE_SOURCE_DIR}/tests/manager_play.sh $<TARGET_FILE:tnfs-launcher>)
         add_test(NAME manager_data_missing COMMAND sh ${CMAKE_SOURCE_DIR}/tests/manager_data_missing.sh $<TARGET_FILE:tnfs-launcher>)
@@ -1746,6 +1758,7 @@ if(NOT EMSCRIPTEN)
         endif()
         if(EXISTS ${CMAKE_SOURCE_DIR}/original/SIMDATA/MISC/AL1.TRI)
             add_test(NAME manager_setup_copy COMMAND sh ${CMAKE_SOURCE_DIR}/tests/manager_setup_copy.sh $<TARGET_FILE:tnfs-launcher> ${CMAKE_SOURCE_DIR}/original)
+            add_test(NAME manager_first_play COMMAND sh ${CMAKE_SOURCE_DIR}/tests/manager_first_play.sh $<TARGET_FILE:tnfs-launcher> ${CMAKE_SOURCE_DIR}/original)
             add_test(NAME manager_keys_start COMMAND sh ${CMAKE_SOURCE_DIR}/tests/manager_keys_start.sh $<TARGET_FILE:tnfs-launcher> ${CMAKE_SOURCE_DIR}/original)
         endif()
         add_executable(catalogue_sign tests/catalogue_sign.c)

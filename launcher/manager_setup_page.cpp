@@ -288,6 +288,26 @@ void relocate_question(Manager *m, const Page &p)
     if (word(p, "move_yes", use ? "USE IT" : "MOVE", end_of(p) - 140, PANEL_BOTTOM - 32)) m->relocate_answer = 1;
 }
 
+// the first opening after Easy Setup, which has no assistant: its welcome, with the line about the anonymous counts the assistant's carries
+void first_welcome(Manager *m, const Page &p)
+{
+    const float top = ROW_TOP[0];
+    put(p, p.x(TEXT_X), p.y(top), "WELCOME", LABEL_PT, CREAM);
+    static const char *const TEXT =
+        "Spirited Drive is The Need for Speed (1996) on a new open-source engine.\n"
+        "Your CD is copied and the game is ready. The disc can go back to its shelf for good.\n\n"
+        "This is Spirited Drive Manager. Next, pick how you want to play, from the 1996 original to everything new, and press Drive.";
+    static const char *const MANAGED =
+        "\n\nFrom now on, Play opens the game. To open the Manager instead, change \"Open at start\" in your launcher's settings for this game.";
+    char text[600];
+    SDL_snprintf(text, sizeof text, "%s%s", TEXT, m->managed ? MANAGED : "");
+    says(p, TEXT_X, top + 40, text, CREAM, TEXT_PT - 2.0f, says_width(p) + 100);
+    says(p, TEXT_X, PANEL_BOTTOM - 76,   // the counts of this first start are sent from here on
+         "The Manager sends anonymous counts (version and system only).\n"
+         "To turn this off: Customize Spirited Drive, Miscellaneous, Updates and statistics.", DIM, SMALL_PT, end_of(p) - TEXT_X);
+    if (word(p, "welcome_next", "NEXT", end_of(p), PANEL_BOTTOM - 40.0f, true, true)) m->first_welcome = 0;
+}
+
 // once the CD is copied: the one question of a first start, instead of the rows
 void usage_question(Manager *m, const Page &p)
 {
@@ -317,7 +337,9 @@ void manager_setup_page(Manager *m)
     const bool menu_row_shown = m->setup.installed && manager_menu_state(m) != nullptr && m->copy.state != SETUP_COPY_ASK_USAGE && m->data_missing[0] == '\0'
                                 && m->relocate != RELOCATE_ASK_MOVE && m->relocate != RELOCATE_ASK_USE;
     p.d->AddRectFilled(ImVec2(p.x(PANEL_X), p.y(PANEL_TOP)), ImVec2(p.x(p.right), p.y(menu_row_shown ? PANEL_BOTTOM_MENU : PANEL_BOTTOM)), PANEL);
-    if (m->copy.state == SETUP_COPY_ASK_USAGE) {
+    if (m->first_welcome) {
+        first_welcome(m, p);
+    } else if (m->copy.state == SETUP_COPY_ASK_USAGE) {
         usage_question(m, p);
     } else if (m->data_missing[0] != '\0') {
         data_missing(m, p);
