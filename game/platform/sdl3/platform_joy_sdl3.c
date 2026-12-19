@@ -49,6 +49,8 @@ static SDL_Haptic *haptic;
 static SDL_Joystick *rumbler;
 static int forces_wheel;                /* the forces are on a wheel: what ffb_invert's auto goes by */
 static SDL_Joystick *forces_stick;      /* the wheel or pad the forces are on */
+static int centring_sent = -1;   /* W5: the spring's coefficient last given to the device (-1: none running), so it is touched only on change */
+static bool stop_spring_on;      /* W4: the end-stop spring runs; SDL's Logitech driver has one spring slot, so the centring leaves it alone */
 static SDL_HapticEffectID centring_effect = -1;   /* W5: a wheel's spring toward the middle, by speed */
 static SDL_HapticEffectID spring_effect = -1;   /* W4: a wheel's spring past its rotation */
 static SDL_HapticEffectID jolt_effect = -1, buffeting_effect = -1, vector_effect = -1;
@@ -508,8 +510,10 @@ static void update_wheel_spring(void)
     const int stop = control_map_wheel_stop(bindings(), &r);
     if (stop >= 32767 || (SDL_GetHapticFeatures(haptic) & SDL_HAPTIC_SPRING) == 0) {
         stop_effect(spring_effect);
+        stop_spring_on = false;
         return;
     }
+    stop_spring_on = true;
     SDL_HapticEffect e;
     SDL_zero(e);
     e.condition.type = SDL_HAPTIC_SPRING;
@@ -612,17 +616,23 @@ void platform_forces_torque(int torque, int centring)
 {
     if (haptic == NULL || !forces_wheel) return;
     platform_forces_vector(torque, 0);   /* the steering axis alone, the sign of Invert FFB and the strength as the vector's */
-    if (centring <= 0 || (SDL_GetHapticFeatures(haptic) & SDL_HAPTIC_SPRING) == 0) {
-        stop_effect(centring_effect);
+    /* the spring follows the force strength as the torque does; the end stop's spring, when it runs, has the one spring slot of SDL's Logitech driver */
+    const int strength = control_map_force(centring, bindings()->ffb_strength);
+    const int coeff = stop_spring_on ? 0 : 0x3000 * strength / 100;
+    if (coeff <= 0 || (SDL_GetHapticFeatures(haptic) & SDL_HAPTIC_SPRING) == 0) {
+        if (centring_sent != 0) stop_effect(centring_effect);
+        centring_sent = 0;
         return;
     }
+    if (coeff == centring_sent) return;
+    centring_sent = coeff;
     SDL_HapticEffect e;
     SDL_zero(e);
     e.condition.type = SDL_HAPTIC_SPRING;
     e.condition.direction.type = SDL_HAPTIC_STEERING_AXIS;
     e.condition.length = SDL_HAPTIC_INFINITY;
     e.condition.right_sat[0] = e.condition.left_sat[0] = 0xa000;
-    e.condition.right_coeff[0] = e.condition.left_coeff[0] = (Sint16)(0x3000 * centring / 100);
+    e.condition.right_coeff[0] = e.condition.left_coeff[0] = (Sint16)coeff;
     run_effect(&centring_effect, &e);
 }
 
@@ -641,6 +651,7 @@ void platform_forces_enable(bool on)
 
 void platform_forces_clear(void)
 {
+    centring_sent = -1;
     if (haptic != NULL) SDL_StopHapticEffects(haptic);
     rumble_low = rumble_high = 0;
     rumble(0, 0, 0);

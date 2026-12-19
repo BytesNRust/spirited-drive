@@ -32,4 +32,7 @@ int race_forces_replay_silent(const RaceState *race, int replay_no_ffb);
 /* port (replay_no_ffb): the rising edge of `now` against `*was` (which it updates): 1 the moment the replay begins to be silent, so the effects already running are cleared once. */
 int race_forces_edge(int *was, int now);
 
+/* port (wheel_forces): the torque and the centring last sent are forgotten: the next race_send_force sends both again (after a clear stopped the device's effects, or when the device became a wheel) */
+void race_forces_resend(RaceState *race);
+
 #endif

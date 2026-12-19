@@ -2,6 +2,7 @@
  * tyres let go and none at standstill; the centring by speed; the smoothing between ticks. And the flow: the followed
  * car's torque reaches the sounds' torque op through race_send_force, the physics keeping the front axle's force. */
 #include "game/race/race_camera.h"
+#include "game/race/race_forces.h"
 #include "game/race/wheel_forces.h"
 #include "test.h"
 
@@ -94,6 +95,31 @@ static void test_the_race_sends_the_followed_cars_torque(void)
     CHECK_EQ_INT(sent, 0);   /* force_off keeps it quiet as it keeps the vector */
 }
 
+static void clear_op(void *user) { (void)user; }
+
+/* a clear stops the device's effects: the same torque and centring go again at the next send, not only on a change */
+static void test_a_clear_sends_the_same_torque_and_centring_again(void)
+{
+    static RaceState race;
+    static Car car;
+    memset(&race, 0, sizeof race);
+    memset(&car, 0, sizeof car);
+    race.sounds.torque = torque_op;
+    race.sounds.forces_clear = clear_op;
+    race.effects = 1;
+    car.speed = FAST * 4;   /* the centring is at its full */
+    race.port_front_lateral[0] = FORCE;
+    sent = 0;
+    for (int i = 0; i < 12; i++) race_send_force(&car, &race);   /* settled: nothing changes any more */
+    const int settled = sent;
+    race_send_force(&car, &race);
+    CHECK_EQ_INT(sent, settled);
+    race_forces_clear(&race);
+    race_send_force(&car, &race);
+    CHECK_EQ_INT(sent, settled + 1);
+    CHECK(last_torque > 0 && last_centring == 100);
+}
+
 static int vectors;
 static void vector_op(void *user, int32_t x, int32_t y)
 {
@@ -130,5 +156,6 @@ int main(void)
     test_the_smoothing_reaches_the_target_without_overshoot();
     test_the_race_sends_the_followed_cars_torque();
     test_without_the_torque_op_the_vector_goes_alone();
+    test_a_clear_sends_the_same_torque_and_centring_again();
     return TEST_REPORT();
 }
