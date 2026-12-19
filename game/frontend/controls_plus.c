@@ -203,7 +203,7 @@ typedef struct Run {
     int bar[BAR_COUNT];      /* the tuning page's live bars as last drawn (controls_plus_bar) */
     int travel[BAR_COUNT];   /* and where the stick or pedal itself is (controls_plus_travel) */
     int auto_linear;         /* the device is a wheel: what the curve's Auto is */
-    int wheel;               /* the device now is a wheel (SDL calls it one): the Steering page has its Wheel rotation row */
+    int wheel;               /* the device now is a wheel (SDL calls it one): the Steering page has its Wheel rotation row, the buttons page Menu accept and Menu back */
     int page;                /* KEYBOARD_PAGE, ACTION_PAGE or TUNE_PAGE */
     int selected;
     int redraw, armed, released;
@@ -224,7 +224,6 @@ typedef struct Run {
     int pad_down;            /* a button of the pad is held (read by the hub's poll) */
     ControlSource test_last; /* the last source moved, kind SRC_NONE until one is */
     int hide_look_back;   /* ControlsPlus's */
-    int wheel;            /* the device when the screen opened is a wheel (not a pad): the buttons page has Menu accept and Menu back too */
     int restomod;         /* ControlsPlus's: the mode, for the help page's keys */
     int key_defaults[PKEY_COUNT];   /* config.dat's keys (the exe's page 1), what the keyboard has until it is the player's */
     const char *notice;      /* a key refused in the capture, shown in the row */
@@ -613,7 +612,16 @@ static void draw_row(Run *r, const ControlsMenuState *st, const ControlsMenuOps 
                                                PROMPT_GAP > VALUE_RIGHT - LABEL_X ? PROMPT_SHORT : PROMPT_LONG;
             snprintf(value, sizeof value, "%s", r->have_pad ? prompt : "No controller found");
         } else if ((act == ACT_MENU_ACCEPT || act == ACT_MENU_BACK) && st->plus->port->bind[act][0].kind == SRC_NONE && st->plus->port->bind[act][1].kind == SRC_NONE)
-            snprintf(value, sizeof value, "Button %d", act == ACT_MENU_ACCEPT ? 0 : 1);   /* none of its own: the wheel's first two buttons (control_map_menu) */
+        {   /* none of its own: the wheel's first two buttons and the gear paddle (control_map_menu), shown as the defaults they are */
+            char paddle[40];
+            control_map_source_name(&st->plus->port->bind[act == ACT_MENU_ACCEPT ? ACT_GEAR_UP : ACT_GEAR_DOWN][0], r->gamepad, paddle, sizeof paddle);
+            char first[16];
+            snprintf(first, sizeof first, "Button %d", act == ACT_MENU_ACCEPT ? 0 : 1);
+            if (st->plus->port->bind[act == ACT_MENU_ACCEPT ? ACT_GEAR_UP : ACT_GEAR_DOWN][0].kind == SRC_NONE || strcmp(first, paddle) == 0)
+                snprintf(value, sizeof value, "%s", first);
+            else
+                snprintf(value, sizeof value, "%s, %s", first, paddle);
+        }
         else
             control_map_binding_text(st->plus->port, act, r->gamepad, value, sizeof value);
         text_right(o, lit, value, VALUE_RIGHT, y);

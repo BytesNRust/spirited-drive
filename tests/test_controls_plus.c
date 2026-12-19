@@ -1219,8 +1219,15 @@ static void test_a_wheel_has_the_menu_rows(void)
     run(&w, KEYS(OPEN_BUTTONS), PADS(a_wheel()));
     CHECK(shown_as(&w.fake, "Menu accept", SMOOTH));
     CHECK(shown_as(&w.fake, "Menu back", SMOOTH));
-    CHECK(shown(&w.fake, "Button 0"));
+    CHECK(shown(&w.fake, "Button 0"));   /* the defaults show: the first buttons (the gears here are on them) */
     CHECK(shown(&w.fake, "Button 1"));
+    Run paddles = { .port = port_controls_defaults() };   /* gears on a wheel's paddles: the defaults name them too */
+    paddles.port.bind[ACT_GEAR_UP][0] = (ControlSource){ SRC_BUTTON, 5, 0, 0 };
+    paddles.port.bind[ACT_GEAR_DOWN][0] = (ControlSource){ SRC_BUTTON, 6, 0, 0 };
+    paddles.finish = 1;
+    run(&paddles, KEYS(OPEN_BUTTONS), PADS(a_wheel()));
+    CHECK(shown(&paddles.fake, "Button 0, Button 5"));
+    CHECK(shown(&paddles.fake, "Button 1, Button 6"));
     CHECK(y_of(&w.fake, "Menu back") > y_of(&w.fake, "Menu accept"));
     CHECK(y_of(&w.fake, "Defaults") > y_of(&w.fake, "Menu back"));
     CHECK(y_of(&w.fake, "Defaults") + 19 <= 430);   /* above the buttons' band */
