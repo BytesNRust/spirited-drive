@@ -12,7 +12,14 @@ export SDL_VIDEO_DRIVER=dummy SDL_AUDIO_DRIVER=dummy TNFS_NO_SEND=1
 export HOME="$work/home" CFFIXED_USER_HOME="$work/home" XDG_DATA_HOME="$work/home/share"
 unset TNFS_PREF_DIR || true
 
-fail() { echo "FAIL: $1" >&2; cat "$work/out" >&2; exit 1; }
+# a failure also says which check it was and the first three lines of the program's output, in GATE-LOG lines (tools/ci_gate_notes.sh prints them in the Gate's public log; the
+# programs here run on a made-up game folder and read nothing of the CD data)
+fail() {
+    echo "FAIL: $1" >&2; cat "$work/out" >&2
+    echo "GATE-LOG: data_folder_flow: $1"
+    head -3 "$work/out" | while IFS= read -r line; do echo "GATE-LOG: out: $line"; done
+    exit 1
+}
 
 case $(uname) in
     Darwin) base="$work/home/Library/Application Support/Spirited Drive" ;;
