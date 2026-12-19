@@ -13,6 +13,7 @@
 #include "platform/platform.h"
 
 #include "game/platform/joy_slots.h"
+#include "game/race/wheel_forces.h"
 #include "game/sys/control_map.h"
 #include "game/sys/port_controls.h"
 #include "game/sys/port_log.h"
@@ -50,7 +51,7 @@ static SDL_Joystick *rumbler;
 static int forces_wheel;                /* the forces are on a wheel: what ffb_invert's auto goes by */
 static SDL_Joystick *forces_stick;      /* the wheel or pad the forces are on */
 static int centring_sent = -1;   /* W5: the spring's coefficient last given to the device (-1: none running), so it is touched only on change */
-static bool stop_spring_on;      /* W4: the end-stop spring runs; SDL's Logitech driver has one spring slot, so the centring leaves it alone */
+static bool stop_spring_on;      /* W4: the end-stop spring is what the device plays (update_wheel_spring); on SDL's Logitech driver's one spring slot the centring leaves it alone */
 static SDL_HapticEffectID centring_effect = -1;   /* W5: a wheel's spring toward the middle, by speed */
 static SDL_HapticEffectID spring_effect = -1;   /* W4: a wheel's spring past its rotation */
 static SDL_HapticEffectID jolt_effect = -1, buffeting_effect = -1, vector_effect = -1;
@@ -81,18 +82,24 @@ static void set_wheel_range(int rotation)
     lg_range_applied = range;
 }
 
-/* the wheel's range SDL set (the degrees of its own turn), 0 when it did not or the wheel is not one SDL drives: Windows has that driver off, and Linux uses it through hidraw */
-static int wheel_turn_of_id(SDL_JoystickID id)
+/* the wheel is driven by SDL's own Logitech driver (SDL_hidapi_lg4ff.c; Windows has it off, and Linux uses it through hidraw): it has one spring slot, and sets the wheel's range */
+static bool lg_driver_of_id(SDL_JoystickID id)
 {
-    if (lg_range_applied <= 0 || !control_map_wheel_sets_range((unsigned)SDL_GetJoystickVendorForID(id), (unsigned)SDL_GetJoystickProductForID(id))) return 0;
+    if (!control_map_wheel_sets_range((unsigned)SDL_GetJoystickVendorForID(id), (unsigned)SDL_GetJoystickProductForID(id))) return false;
 #if defined(_WIN32)
-    return 0;
+    return false;
 #elif defined(__linux__)
     const char *const path = SDL_GetJoystickPathForID(id);
-    return path != NULL && strstr(path, "hidraw") != NULL ? lg_range_applied : 0;
+    return path != NULL && strstr(path, "hidraw") != NULL;
 #else
-    return lg_range_applied;
+    return true;
 #endif
+}
+
+/* the wheel's range SDL set (the degrees of its own turn), 0 when it did not or the wheel is not one SDL drives */
+static int wheel_turn_of_id(SDL_JoystickID id)
+{
+    return lg_range_applied > 0 && lg_driver_of_id(id) ? lg_range_applied : 0;
 }
 
 /* what a device is, for the pick among several: looked at through a handle opened and let go again (no slot is touched), and written in the log, every one of them */
@@ -494,6 +501,8 @@ void platform_forces_close(void)
     rumbler = NULL;
     rumble_off = false;
     jolt_effect = buffeting_effect = vector_effect = spring_effect = centring_effect = -1;
+    stop_spring_on = false;
+    centring_sent = -1;
     forces_stick = NULL;
     vibration_effect[0] = vibration_effect[1] = -1;
 }
@@ -618,7 +627,7 @@ void platform_forces_torque(int torque, int centring)
     platform_forces_vector(torque, 0);   /* the steering axis alone, the sign of Invert FFB and the strength as the vector's */
     /* the spring follows the force strength as the torque does; the end stop's spring, when it runs, has the one spring slot of SDL's Logitech driver */
     const int strength = control_map_force(centring, bindings()->ffb_strength);
-    const int coeff = stop_spring_on ? 0 : 0x3000 * strength / 100;
+    const int coeff = wheel_spring_coeff(strength, stop_spring_on, forces_stick != NULL && lg_driver_of_id(SDL_GetJoystickID(forces_stick)));
     if (coeff <= 0 || (SDL_GetHapticFeatures(haptic) & SDL_HAPTIC_SPRING) == 0) {
         if (centring_sent != 0) stop_effect(centring_effect);
         centring_sent = 0;
@@ -653,6 +662,8 @@ void platform_forces_clear(void)
 {
     centring_sent = -1;
     if (haptic != NULL) SDL_StopHapticEffects(haptic);
+    stop_spring_on = false;   /* it stopped with the rest: the wheel's end stop starts again, and with it this flag */
+    update_wheel_spring();
     rumble_low = rumble_high = 0;
     rumble(0, 0, 0);
 }

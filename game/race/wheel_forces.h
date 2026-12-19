@@ -14,4 +14,8 @@ int32_t wheel_centring(int32_t speed);
 /* one tick's step of *state toward target (half the way, so it arrives; no overshoot); returns the new *state */
 int32_t wheel_smooth(int32_t *state, int32_t target);
 
+/* the centring spring's coefficient for the device (0..0x3000) from the centring already scaled by the force strength (0..100):
+ * 0 only when the end-stop spring runs on a device with one spring slot (SDL's Logitech driver); elsewhere both springs run */
+int32_t wheel_spring_coeff(int32_t centring, int stop_spring_on, int single_slot);
+
 #endif
