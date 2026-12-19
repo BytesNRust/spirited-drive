@@ -63,6 +63,16 @@ static void test_the_smoothing_reaches_the_target_without_overshoot(void)
     CHECK_EQ_INT(state, -40);
 }
 
+static void test_the_spring_yields_only_on_one_slot_devices(void)
+{
+    CHECK_EQ_INT(wheel_spring_coeff(0, 0, 0), 0);
+    CHECK_EQ_INT(wheel_spring_coeff(100, 0, 0), 0x3000);
+    CHECK_EQ_INT(wheel_spring_coeff(50, 0, 1), 0x1800);        /* no end stop: the centring plays, on any device */
+    CHECK_EQ_INT(wheel_spring_coeff(100, 1, 1), 0);            /* the end stop on the one slot: it keeps it */
+    CHECK_EQ_INT(wheel_spring_coeff(100, 1, 0), 0x3000);       /* two slots: both run */
+    CHECK_EQ_INT(wheel_spring_coeff(500, 1, 0), 0x3000);       /* never past the full */
+}
+
 static int sent, last_torque, last_centring;
 
 static void torque_op(void *user, int32_t torque, int32_t centring)
@@ -154,6 +164,7 @@ int main(void)
     test_the_torque_never_passes_100();
     test_the_centring_grows_with_speed();
     test_the_smoothing_reaches_the_target_without_overshoot();
+    test_the_spring_yields_only_on_one_slot_devices();
     test_the_race_sends_the_followed_cars_torque();
     test_without_the_torque_op_the_vector_goes_alone();
     test_a_clear_sends_the_same_torque_and_centring_again();

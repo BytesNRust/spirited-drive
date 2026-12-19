@@ -35,3 +35,9 @@ int32_t wheel_smooth(int32_t *state, int32_t target)
     *state += gap / 2 + (gap % 2);   /* the odd unit goes with the step, so the target is reached */
     return *state;
 }
+
+int32_t wheel_spring_coeff(int32_t centring, int stop_spring_on, int single_slot)
+{
+    if (centring <= 0 || (stop_spring_on && single_slot)) return 0;
+    return 0x3000 * (centring > 100 ? 100 : centring) / 100;
+}
