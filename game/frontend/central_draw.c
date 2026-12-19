@@ -278,7 +278,11 @@ void central_opponent_art(CentralRun *r)
     char path[0x50];
     if (st->lost != 0 && *st->net_self == 0) *st->opponent = st->other_car[*st->net_player];
     if (st->lost != 0 && *st->race_type == 1) *st->opponent = st->other_car[1 - st->net_side];
-    if (st->lost == 0 && *st->race_type == 1 && (car_registry_is_added(*st->opponent) || warrior_named(r, *st->opponent))) {   /* port (dep59): an added head to head rival */
+    if (st->lost == 0 && *st->race_type == 1 && car_registry_is_added(*st->opponent)) {   /* port (dep59): an added head to head rival */
+        added_art(r, ART_OPPONENT, WAS_OPPONENT, *st->opponent, 1);
+        return;
+    }
+    if (st->lost == 0 && (*st->race_type == 1 || *st->race_type == 2) && warrior_named(r, *st->opponent)) {   /* port: the Warrior's rival card, named, in Head to Head and Single Race */
         added_art(r, ART_OPPONENT, WAS_OPPONENT, *st->opponent, 1);
         return;
     }
