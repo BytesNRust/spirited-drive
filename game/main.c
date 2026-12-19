@@ -279,6 +279,8 @@ static int edition_is_there(const char *id)
     return 0;
 }
 
+static int first_play_unseen;   /* the box that says what is counted could not be shown: nothing of this start is counted */
+
 /* --movie: the window, the menus' sound and one movie (development) */
 static int run_movie(const Options *opt)
 {
@@ -488,7 +490,8 @@ static int run_game(Options *opt)
     pointer_on_wait(menu_audio_music_service);
     joy_start_up(opt->german);
     startup_note("pads");
-    if (opt->managed_updates) port_stats_start_counted();   /* port: kept up to date from outside: the start is counted, nothing is asked and no notice shows */
+    if (first_play_unseen) {}   /* port: the box that says what is counted was not shown: this start counts nothing */
+    else if (opt->managed_updates) port_stats_start_counted();   /* port: kept up to date from outside: the start is counted, nothing is asked and no notice shows */
     else if (port_extras_load().update_check) platform_update_check_start(TNFS_VERSION);   /* port: one background question to our API (it counts the start), never blocking */
     startup_note("menus");
     usage_run_menus(data_word, opt->german);   /* port: usage statistics v2 (nothing without consent) */
@@ -508,7 +511,6 @@ static int plays_the_game(const Options *opt)
     return opt->view == NULL && opt->replay == NULL && opt->movie == NULL && opt->drive == NULL && opt->track == NULL;
 }
 
-static int first_play_unseen;   /* the box that says what is counted could not be shown: nothing of this start is counted */
 static void count_first_start(void) { port_stats_event(STATS_FIRST_START); }   /* port: once per install, only with the switch On; a dev build sends nothing */
 static void usage_answered(int yes) { port_stats_event(yes ? STATS_USAGE_YES : STATS_USAGE_NO); }   /* port: the same, with no ID */
 
@@ -675,13 +677,15 @@ int main(int argc, char **argv)
             return EXIT_SUCCESS;
         }
     }
-    const int new_install = port_usage_new_install();   /* port: before anything writes a settings file */
+    /* port: before anything writes a settings file; a first start after Easy Setup stays one until its question was asked, whatever was saved meanwhile */
+    const int new_install = port_usage_new_install() || (port_stats_first_play_pending() && !port_stats_usage_was_asked());
     /* port: a copy of the CD made before this start with no assistant (RecompLauncher's Easy Setup) on a new install: nobody has picked a profile, so Restored is kept in
      * port.cfg now (the game would start in Stock), and the Manager opens once on its own welcome and the usage question. No Manager: the game's own box asks it, below. */
     if (may_open_manager && new_install && !opt.data_explicit && !port_stats_usage_was_asked()) {
         char copy[1024], found[1200];
         int has_copy = 0;
         if (find_data_root(&opt, copy, sizeof copy, &has_copy, found, sizeof found) == DATA_ROOT_USER_COPY) {
+            port_stats_first_play_mark_pending();
             const PortSettings kept = port_settings_load();
             (void)port_machine_save(PROFILE_RESTORED, kept.psx_dir);
             if (manager_open(opt.user, opt.managed_updates, 1)) {
