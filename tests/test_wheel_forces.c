@@ -63,6 +63,37 @@ static void test_the_smoothing_reaches_the_target_without_overshoot(void)
     CHECK_EQ_INT(state, -40);
 }
 
+static void test_the_slip_is_none_at_standstill_and_in_normal_work(void)
+{
+    CHECK_EQ_INT(wheel_slip(0, GRIP_LOST, GRIP_LOST, 1, 1, 1).strength, 0);
+    CHECK_EQ_INT(wheel_slip(FAST, 0, 0, 0, 0, 0).strength, 0);
+    CHECK_EQ_INT(wheel_slip(FAST, 0x30000, 0x30000, 0, 0, 0).strength, 0);   /* the tyres' normal work is smooth */
+}
+
+static void test_the_front_slip_grows_with_the_skid_and_is_stronger_than_the_rear(void)
+{
+    int32_t was = 0;
+    for (int32_t skid = 0x100000; skid <= GRIP_LOST; skid += 0x100000) {
+        const WheelSlip now = wheel_slip(FAST, skid, 0, 0, 0, 0);
+        CHECK(now.strength >= was && now.hz > 0);
+        was = now.strength;
+    }
+    CHECK(was > 0 && was <= 100);
+    CHECK(wheel_slip(FAST, GRIP_LOST, 0, 0, 0, 0).strength > wheel_slip(FAST, 0, GRIP_LOST, 0, 0, 0).strength);
+    CHECK(wheel_slip(FAST, 0, GRIP_LOST, 0, 0, 0).strength > 0);
+    CHECK(wheel_slip(FAST, GRIP_LOST, 0, 0, 0, 0).hz > wheel_slip(FAST, 0, GRIP_LOST, 0, 0, 0).hz);
+}
+
+static void test_lock_abs_and_wheelspin_pulse_at_their_own_rate(void)
+{
+    const WheelSlip lock = wheel_slip(FAST, 0, 0, 0, 1, 0), abs = wheel_slip(FAST, 0, 0, 0, 0, 1), spin = wheel_slip(FAST, 0, 0, 1, 0, 0);
+    CHECK(lock.strength > 0 && abs.strength > 0 && spin.strength > 0);
+    CHECK(lock.hz != abs.hz && abs.hz != spin.hz && lock.hz != spin.hz);
+    CHECK(lock.strength > abs.strength);
+    CHECK_EQ_INT(wheel_slip(FAST, GRIP_LOST, GRIP_LOST, 1, 1, 1).hz, lock.hz);   /* lock wins over all */
+    CHECK_EQ_INT(wheel_slip(FAST, 0, GRIP_LOST, 0, 0, 1).hz, abs.hz);            /* the ABS over a slide */
+}
+
 static void test_the_spring_yields_only_on_one_slot_devices(void)
 {
     CHECK_EQ_INT(wheel_spring_coeff(0, 0, 0), 0);
@@ -130,6 +161,50 @@ static void test_a_clear_sends_the_same_torque_and_centring_again(void)
     CHECK(last_torque > 0 && last_centring == 100);
 }
 
+static int slips, last_slip, last_hz;
+static void slip_op(void *user, int32_t strength, int32_t hz)
+{
+    (void)user;
+    slips++, last_slip = strength, last_hz = hz;
+}
+
+/* the flow: a slide, a lock and a wheelspin of the followed car reach the slip op, on change only, and again after a clear */
+static void test_the_race_sends_the_slip_of_the_followed_car(void)
+{
+    static RaceState race;
+    static Car car;
+    memset(&race, 0, sizeof race);
+    memset(&car, 0, sizeof car);
+    race.sounds.torque = torque_op;
+    race.sounds.slip = slip_op;
+    race.sounds.forces_clear = clear_op;
+    race.effects = 1;
+    car.speed = FAST;
+    slips = 0;
+    race_send_force(&car, &race);
+    CHECK_EQ_INT(slips, 0);                     /* driving straight: smooth */
+    car.skid_front = GRIP_LOST;
+    race_send_force(&car, &race);
+    CHECK(slips == 1 && last_slip > 0);
+    race_send_force(&car, &race);
+    CHECK_EQ_INT(slips, 1);                     /* the same slide is not sent again */
+    car.skid_front = 0;
+    race.port_wheelspin[0] = 1;
+    race_send_force(&car, &race);
+    CHECK(slips == 2 && last_hz == 28);
+    car.brake = 0xf8;
+    race_send_force(&car, &race);
+    CHECK(slips == 3 && last_hz == 12);         /* the lock wins */
+    car.anti_lock = 1;
+    car.brake = 0;
+    race.port_wheelspin[0] = 0;
+    race_send_force(&car, &race);
+    CHECK(slips == 4 && last_slip == 0);        /* all let go: the effect stops */
+    race_forces_clear(&race);
+    race_send_force(&car, &race);
+    CHECK(slips == 5 && last_slip == 0);        /* a clear sends the state again */
+}
+
 static int vectors;
 static void vector_op(void *user, int32_t x, int32_t y)
 {
@@ -164,8 +239,12 @@ int main(void)
     test_the_torque_never_passes_100();
     test_the_centring_grows_with_speed();
     test_the_smoothing_reaches_the_target_without_overshoot();
+    test_the_slip_is_none_at_standstill_and_in_normal_work();
+    test_the_front_slip_grows_with_the_skid_and_is_stronger_than_the_rear();
+    test_lock_abs_and_wheelspin_pulse_at_their_own_rate();
     test_the_spring_yields_only_on_one_slot_devices();
     test_the_race_sends_the_followed_cars_torque();
+    test_the_race_sends_the_slip_of_the_followed_car();
     test_without_the_torque_op_the_vector_goes_alone();
     test_a_clear_sends_the_same_torque_and_centring_again();
     return TEST_REPORT();

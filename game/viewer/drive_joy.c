@@ -257,6 +257,12 @@ static void vector(void *user, int32_t x, int32_t y)
     if (!quiet() && !platform_forces_wheel()) platform_forces_vector(x, y);   /* a wheel has the torque below instead */
 }
 
+static void slip(void *user, int32_t strength, int32_t hz)
+{
+    (void)user;
+    if (!quiet() && platform_forces_wheel()) platform_forces_slip(strength, hz);
+}
+
 static void torque(void *user, int32_t torque, int32_t centring)
 {
     (void)user;
@@ -310,6 +316,7 @@ void drive_joy_install(RaceState *race)
     race->sounds.buffet = buffet;
     race->sounds.jolt = jolt;
     race->sounds.force = vector;
+    race->sounds.slip = slip;
     race->sounds.torque = torque;   /* the device is asked when it sends: a wheel picked later in the race takes it, a stick and a pad ignore it */
     race->sounds.force_release = release;
     race->sounds.vibration = vibration;

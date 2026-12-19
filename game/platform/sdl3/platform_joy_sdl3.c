@@ -52,6 +52,7 @@ static int forces_wheel;                /* the forces are on a wheel: what ffb_i
 static SDL_Joystick *forces_stick;      /* the wheel or pad the forces are on */
 static int centring_sent = -1;   /* W5: the spring's coefficient last given to the device (-1: none running), so it is touched only on change */
 static bool stop_spring_on;      /* W4: the end-stop spring is what the device plays (update_wheel_spring); on SDL's Logitech driver's one spring slot the centring leaves it alone */
+static SDL_HapticEffectID slip_effect = -1;       /* W5b: a wheel's slip vibration */
 static SDL_HapticEffectID centring_effect = -1;   /* W5: a wheel's spring toward the middle, by speed */
 static SDL_HapticEffectID spring_effect = -1;   /* W4: a wheel's spring past its rotation */
 static SDL_HapticEffectID jolt_effect = -1, buffeting_effect = -1, vector_effect = -1;
@@ -500,7 +501,7 @@ void platform_forces_close(void)
     haptic = NULL;
     rumbler = NULL;
     rumble_off = false;
-    jolt_effect = buffeting_effect = vector_effect = spring_effect = centring_effect = -1;
+    jolt_effect = buffeting_effect = vector_effect = spring_effect = centring_effect = slip_effect = -1;
     stop_spring_on = false;
     centring_sent = -1;
     forces_stick = NULL;
@@ -617,6 +618,23 @@ void platform_forces_vector(int x, int y)
     e.constant.length = SDL_HAPTIC_INFINITY;
     e.constant.level = level_of(f.percent, PERCENT);   /* the steering force: the strength alone */
     run_effect(&vector_effect, &e);
+}
+
+void platform_forces_slip(int strength, int hz)
+{
+    if (haptic == NULL || !forces_wheel) return;
+    if (strength <= 0 || (SDL_GetHapticFeatures(haptic) & SDL_HAPTIC_SINE) == 0) {
+        stop_effect(slip_effect);
+        return;
+    }
+    SDL_HapticEffect e;
+    SDL_zero(e);
+    e.periodic.type = SDL_HAPTIC_SINE;
+    e.periodic.direction.type = SDL_HAPTIC_STEERING_AXIS;
+    e.periodic.length = SDL_HAPTIC_INFINITY;
+    e.periodic.period = (Uint16)(MS_PER_SECOND / (hz > 0 ? hz : 1));
+    e.periodic.magnitude = level_of(strength, PERCENT);   /* the force strength alone until the Tyre slip row (W5c) */
+    run_effect(&slip_effect, &e);
 }
 
 bool platform_forces_wheel(void) { return haptic != NULL && forces_wheel; }
