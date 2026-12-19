@@ -127,6 +127,12 @@ static void analog_steering(Car *car, uint32_t input, int32_t aim)
     car->steer += step;
 }
 
+/* port (wheel fine steering): a wheel's turn is the lock itself, in proportion, with no dead centre and no steps; the wheel is the smoothing. */
+static void fine_steering(Car *car, int32_t fine)
+{
+    car->steer = (int32_t)((int64_t)fine * ANALOG_STEER_FULL / 32768);
+}
+
 /* 00438c84: gear keys act on a press, not while held. Manual: a gear
  * change cuts the throttle for a while; automatic: the selector moves
  * 1 drive, 2 neutral, 3 reverse... as the original counts it. */
@@ -362,7 +368,10 @@ void car_player_control(Car *car, const CarSpecs *specs, RaceState *race)
     const uint32_t input = race->inputs[car->player & (RACE_PLAYERS - 1)];
     const ControlSetup *setup = &race->controls[car->player & (RACE_PLAYERS - 1)];
     const int pad_steer = analog_pad_steering(race->port_analog_pad, input), pad_pedal = analog_pad_pedal(race->port_analog_pad, input);   /* port (analog_pad): a pad's deflection keeps its travel, a key its full lock */
-    if (setup->analog_steering == 0 && !pad_steer) {
+    const int fine = race->port_fine_on[car->player & (RACE_PLAYERS - 1)];
+    if (fine) {
+        fine_steering(car, race->port_fine_steer[car->player & (RACE_PLAYERS - 1)]);
+    } else if (setup->analog_steering == 0 && !pad_steer) {
         key_steering(car, specs, input, aim);
     } else {
         analog_steering(car, input, aim);

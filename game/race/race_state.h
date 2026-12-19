@@ -446,6 +446,8 @@ typedef struct {
     const uint8_t *port_open;       /* port (tunnel_dry): per ring node 0..16, how wet the road is there (weather_open_nodes: 0 inside a closed zone); NULL all wet. Owned by whoever set the race up; the same on every machine */
     int32_t port_rain_grip;         /* port: a wet race (port.cfg's rain_grip with weather=rain, track_gravity.h): the road grips at four fifths; 0 the exe's */
     int32_t port_lunar_gravity;     /* port: the moon's race (the mode's file's lunar_gravity, track_gravity.h): a third of the pull, two thirds of the grip; 0 the exe's */
+    int32_t port_fine_on[RACE_PLAYERS];      /* port (wheel fine steering): per player, 1 while a wheel's turn reaches the car in port_fine_steer; 0 the word's steering (keys, pad, exe) */
+    int32_t port_fine_steer[RACE_PLAYERS];   /* port (wheel fine steering): the wheel's turn, -32767 (full left) .. 32767 (full right) of the full lock; read only while port_fine_on */
     int32_t port_analog_pad;        /* port: 1 a pad's axis words steer and work the pedals in proportion (analog_pad.h); 0 the exe's key paths unless config.dat asks for the pad */
     int32_t port_hb_lamp[RACE_CARS];   /* port (handbrake_lamps): per car (index), 1 while its brake is the handbrake's alone (car_physics.c: the arcade handbrake is a full brake); written, never read by the physics; the lamps read it */
     int32_t port_hb_seen[RACE_CARS];   /* port (handbrake_lamps): the brake last seen while port_hb_lamp is set (a brake that rises is the pedal's) */

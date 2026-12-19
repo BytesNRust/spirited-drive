@@ -313,6 +313,9 @@ void platform_audio_unlock(void);
 int platform_joy_count(void);
 bool platform_joy_caps(int device, char *name, size_t name_size, int *buttons, uint32_t *axes);
 bool platform_joy_read(int device, uint32_t *buttons, int32_t axis[4]);
+/* port (wheel fine steering): the wheel's steering as the last platform_joy_read of `device` left it in full resolution (control_map.h's VirtualPad.fine), -32768 when the device
+ * is not a wheel, steered by a held button, or was not read */
+int32_t platform_joy_fine(int device);
 /* port: the devices are listed the best first (joy_rank_order: force feedback, a wheel, a gamepad (SDL's mapping: Xbox, PlayStation, ...), more axes; a tie in SDL's order), so the game's first
  * device is the wheel or pad to play with, not an RGB controller or a vJoy SDL lists ahead of it, nor a wheel driver's second entry that has no steering. A number that changes each time the list does (a device plugged in or out,
  * seen once SDL's events are pumped; the call pumps them): the game chooses its pad again when it differs from the one it last saw. Without a joystick subsystem 0. */

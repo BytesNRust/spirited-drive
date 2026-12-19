@@ -27,7 +27,10 @@ typedef struct {
 /* buttons: bit 0 gear up, 1 gear down, 2 camera, 3 handbrake, the rest as the original's pad had them; axis[0] the
  * steering, [1] the menus' vertical (a wheel's is its hat: its second axis is a pedal), [2] and [3] the pedals, each 0..0xffff (the steering 0x8000 at centre, a pedal
  * 0xffff released); keys: bit (1 << action) of ACT_HORN, ACT_PAUSE, ACT_RACE_MENU, ACT_NITRO, ACT_LOOK_BACK and the hotkeys' (ACT_MIRROR on) while their sources are down. */
-typedef struct { uint32_t buttons; int32_t axis[4]; uint32_t keys; } VirtualPad;
+/* port (wheel fine steering): `fine` is a wheel's steering in full resolution, -32767 (full left) .. 32767, the same turn as axis[0] less its middle; VIRTUAL_NO_FINE
+ * for a gamepad, a stick that is not a wheel, or steering from a held button or hat (the keys' full lock). */
+enum { VIRTUAL_NO_FINE = -32768 };
+typedef struct { uint32_t buttons; int32_t axis[4]; uint32_t keys; int32_t fine; } VirtualPad;
 
 /* Sources the device does not have (a number past its buttons or axes) are ignored. A wheel (not a gamepad) without
  * a controls.cfg (c->custom 0) passes its buttons and first four axes through as before (but [1], as above). */

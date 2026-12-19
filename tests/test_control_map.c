@@ -357,6 +357,43 @@ static RawPad real_wheel(void)
     return r;
 }
 
+/* port (wheel fine steering): a wheel's turn also leaves as VirtualPad.fine, its steering axis in full resolution (what the car steers by); a gamepad, a
+ * stick that is not a wheel, and a wheel steered by a held button or hat leave "none", and the 16-bit axis is as before. */
+static void test_a_wheel_leaves_its_fine_steering(void)
+{
+    PortControls c = port_controls_defaults();
+    RawPad r = real_wheel();
+    r.axis[0] = 100;   /* a hair to the right: inside one step of the car's 6 bit word, where the 16 bit axis reads 0 */
+    VirtualPad v = control_map_apply(&c, &r);
+    CHECK(v.fine > 0 && v.fine < 400);
+    r.axis[0] = -32768;
+    CHECK_EQ_INT(control_map_apply(&c, &r).fine, -32767);   /* the end is -32767: -32768 is "none" */
+    r.axis[0] = 8000;
+    const int linear = control_map_apply(&c, &r).fine;
+    c.curve = CURVE_SOFT;
+    const int soft = control_map_apply(&c, &r).fine;
+    c.curve = CURVE_VERY_SOFT;
+    const int very_soft = control_map_apply(&c, &r).fine;
+    CHECK(linear > soft && soft > very_soft && very_soft > 0);   /* each curve eases the middle of the turn more */
+    c.curve = CURVE_ORIGINAL;
+    CHECK_EQ_INT(control_map_apply(&c, &r).fine, linear);        /* a wheel has no Original: Linear */
+    c.curve = CURVE_AUTO;
+    CHECK_EQ_INT(control_map_apply(&c, &r).fine, linear);
+    c.custom = 1;   /* a controls.cfg: the steering from the bindings */
+    r.axis[0] = 100;
+    CHECK(control_map_apply(&c, &r).fine > 0);
+    c.bind[ACT_STEER_LEFT][0] = (ControlSource){ SRC_BUTTON, 3, 0, 0 };
+    r.button[3] = 1;
+    CHECK_EQ_INT(control_map_apply(&c, &r).fine, VIRTUAL_NO_FINE);   /* a held button is the full lock the keys give */
+    RawPad p = pad();
+    p.axis[LEFTX] = 4000;
+    CHECK_EQ_INT(control_map_apply(&c, &p).fine, VIRTUAL_NO_FINE);
+    RawPad stick = wheel(12, 4);   /* SDL does not call it a wheel */
+    stick.axis[0] = 4000;
+    c = port_controls_defaults();
+    CHECK_EQ_INT(control_map_apply(&c, &stick).fine, VIRTUAL_NO_FINE);
+}
+
 static void test_the_rotation_is_the_software_end_stop_of_a_wheel(void)
 {
     PortControls c = port_controls_defaults();   /* no controls.cfg: the wheel's axes pass through */
@@ -1053,6 +1090,7 @@ int main(void)
     test_defaults_buttons();
     test_a_wheel_pedal_resting_at_an_end();
     test_a_pedal_axis_not_yet_reported_is_released();
+    test_a_wheel_leaves_its_fine_steering();
     test_half_axes_steer_in_proportion();
     test_the_default_stick_is_two_halves();
     test_a_pushed_half_binds_the_other_side();

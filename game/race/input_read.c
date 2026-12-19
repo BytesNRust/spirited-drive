@@ -146,3 +146,10 @@ uint32_t input_read(const InputReadOps *ops, InputPad *pad, MouseSteerWords *mou
         g |= HORN;
     return g << 12 | (uint32_t)steer | (uint32_t)p << 6;
 }
+
+int input_read_pad_steers(const InputReadInputs *in)
+{
+    if (in->stand_in[in->player] == 1) return 0;
+    if (in->port_pad_and_keys != 0) return !key(in, INPUT_KEY_LEFT) && !key(in, INPUT_KEY_RIGHT);
+    return in->controls[in->player].analog_steering == PAD;
+}

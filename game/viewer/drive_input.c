@@ -44,10 +44,14 @@ static void no_send(void *ctx, int32_t to, const int16_t *words, int32_t size) {
 static void no_call(void *ctx) { (void)ctx; }
 static void no_drop(void *ctx, int16_t player) { (void)ctx, (void)player; }
 
+/* port (wheel fine steering): off until the replay keeps the values (a race that played by them would replay by the words) and Controls Setup offers the curves */
+enum { FINE_STEER_ON = 0 };
+
 static uint32_t read_word(void *ctx)
 {
     DriveCtx *c = ctx;
     const Car *own = c->race->cars[c->race->player];
+    c->in->fine_read = FINE_NONE;
     if (drive_autopilot_on() && own != NULL) return drive_autopilot_word(own, c->race, c->in->own_specs);  /* port: test harness only */
     InputPad pad = { 0, 0, 0 };
     const InputReadOps ops = { &pad, pad_read, { NULL, no_range, no_buttons, pointer_x } };
@@ -58,6 +62,7 @@ static uint32_t read_word(void *ctx)
     control_map_set_speed(own != NULL ? own->local_velocity_z : 0);   /* port (speed steering): the pad is read for this car */
     const uint32_t word = input_read(&ops, &pad, &mouse, &inputs);
     control_map_set_speed(0);
+    if (FINE_STEER_ON && input_read_pad_steers(&inputs)) c->in->fine_read = drive_joy_fine();   /* port (wheel fine steering): travels with this word */
     c->in->pad_buttons = pad.buttons;
     return word;
 }
@@ -66,6 +71,7 @@ static void put_word(void *ctx, int32_t player, int32_t word)
 {
     DriveCtx *c = ctx;
     const int was = c->words.dropped != 0;
+    fine_queue_put(&c->in->fine, player, &c->in->queues[player], c->in->link != NULL ? FINE_NONE : c->in->fine_read, c->race->mirrored);
     input_put(&c->in->queues[player], (int16_t)word, &c->words);
     if (!was && c->words.dropped != 0)   /* port: why a link race was given up, for a test run's failure report (tools/link_loopback.sh) */
         port_log("net: race given up: player %d's input queue overran at clock %d\n", (int)player, (int)c->in->queues[player].clock);
@@ -74,7 +80,9 @@ static void put_word(void *ctx, int32_t player, int32_t word)
 static int take_word(void *ctx, int32_t player, uint32_t *control, int32_t slot)
 {
     DriveCtx *c = ctx;
-    return input_take(&c->in->queues[player], control, slot, &c->words);
+    const int taken = input_take(&c->in->queues[player], control, slot, &c->words);
+    if (taken != 0 && c->race->replay == 0) fine_queue_apply(c->race, player, fine_queue_take(&c->in->fine, player, slot));   /* port (wheel fine steering) */
+    return taken;
 }
 
 /* 00475c14's place in the wait: never reached while the queue keeps up;
@@ -119,6 +127,7 @@ void drive_input_start(DriveInput *in, RaceState *race)
     platform_virtual_key(ACT_LOOK_BACK, RACE_KEYS_PAD_LOOK_BACK);   /* port: and its Look back button */
     in->stand_in_block = in->own_stand_ins;
     in->queues[0].active = 1;
+    fine_queue_clear(&in->fine);   /* port (wheel fine steering) */
 }
 
 void drive_input_read_keys(DriveInput *in)

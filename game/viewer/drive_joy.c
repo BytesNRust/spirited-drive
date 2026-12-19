@@ -227,6 +227,8 @@ void drive_joy_pad_read(InputPad *pad)
     pad->buttons = (uint8_t)joy.pad_buttons;
 }
 
+int32_t drive_joy_fine(void) { return started && start.present ? platform_joy_fine(start.device) : -32768; }
+
 /* RaceSounds' force ops, user the race */
 static void jolt_tone(void *user, int32_t strength, int32_t direction, int32_t ms)
 {
