@@ -457,7 +457,7 @@ typedef struct {
     int32_t port_hb_lamp[RACE_CARS];   /* port (handbrake_lamps): per car (index), 1 while its brake is the handbrake's alone (car_physics.c: the arcade handbrake is a full brake); written, never read by the physics; the lamps read it */
     int32_t port_front_lateral[RACE_CARS];   /* port (wheel_forces): per car (index), the front axle's sideways force of its last driven tick (car_physics.c); written, never read by the physics; a wheel's torque reads it */
     int32_t port_torque_smooth, port_torque_sent, port_centring_sent;   /* port (wheel_forces): the followed car's torque smoothed over the ticks, and the torque and centring last sent (race_camera.c) */
-    int32_t port_wheelspin[RACE_CARS];   /* port (wheel_forces): per car (index), the drive broke traction in its last driven tick (race->wheelspin is the last car's); written, never read by the physics */
+    int32_t port_wheelspin[RACE_CARS];   /* port (wheel_forces): per car (index), tick + 1 of its last driven tick in which the drive broke traction (race->wheelspin is the last car's), 0 for none; written, never read by the physics */
     int32_t port_slip_strength, port_slip_hz;   /* port (wheel_forces): the slip vibration last sent (race_camera.c) */
     int32_t port_hb_seen[RACE_CARS];   /* port (handbrake_lamps): the brake last seen while port_hb_lamp is set (a brake that rises is the pedal's) */
     int32_t port_rally_road;        /* port: 1 in a rally (the `r` variant, dirt roads), whatever port_rally_gravel is; 0 the exe's track */

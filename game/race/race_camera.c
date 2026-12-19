@@ -16,6 +16,7 @@ enum {
     TILT_OFF = 0x240000,
     FORCE_SHIFT = 13,
     FORCE_MAX = 100,
+    SPIN_AGE = 4,           /* race ticks (they go up by 2 a frame): a wheelspin older than this is over */
     LOCK_BRAKE = 0xf5,      /* car_tyres.c: the brake past which the tyres lock without ABS */
     FORCE_UNSENT = -1000,   /* no torque or centring has this value */
     CAMERA_HOLD = 0x3c,
@@ -59,8 +60,12 @@ void race_send_force(const Car *car, RaceState *race)
         const int32_t target = hb < 0 ? 0 : wheel_torque(race->port_front_lateral[hb], car->speed, car->skid_front);
         const int32_t torque = wheel_smooth(&race->port_torque_smooth, target), centring = wheel_centring(car->speed);
         if (race->sounds.slip != NULL) {
-            const WheelSlip slip = wheel_slip(car->speed, car->skid_front, car->skid_rear, hb >= 0 && race->port_wheelspin[hb] != 0,
-                                              car->brake > LOCK_BRAKE && car->anti_lock == 0, car->anti_lock_active != 0);
+            /* nothing in the air (the skids keep their last value there); the ABS cue is the brake past the locking point with ABS fitted:
+             * steady from tick to tick, unlike anti_lock_active, which the driver aids set on one tick of four and from a light braking on */
+            const int spinning = hb >= 0 && race->port_wheelspin[hb] != 0 && race->tick + 1 - race->port_wheelspin[hb] <= SPIN_AGE;
+            const int braking = car->brake > LOCK_BRAKE;
+            const WheelSlip slip = car->on_ground == 0 ? (WheelSlip){ 0, 0 }
+                                 : wheel_slip(car->speed, car->skid_front, car->skid_rear, spinning, braking && car->anti_lock == 0, braking && car->anti_lock != 0);
             if (slip.strength != race->port_slip_strength || slip.hz != race->port_slip_hz) {
                 race->port_slip_strength = slip.strength;
                 race->port_slip_hz = slip.hz;

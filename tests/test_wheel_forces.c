@@ -78,7 +78,7 @@ static void test_the_front_slip_grows_with_the_skid_and_is_stronger_than_the_rea
         CHECK(now.strength >= was && now.hz > 0);
         was = now.strength;
     }
-    CHECK(was > 0 && was <= 100);
+    CHECK(was > 0 && was <= 100 && was % 10 == 0);   /* steps of 10 */
     CHECK(wheel_slip(FAST, GRIP_LOST, 0, 0, 0, 0).strength > wheel_slip(FAST, 0, GRIP_LOST, 0, 0, 0).strength);
     CHECK(wheel_slip(FAST, 0, GRIP_LOST, 0, 0, 0).strength > 0);
     CHECK(wheel_slip(FAST, GRIP_LOST, 0, 0, 0, 0).hz > wheel_slip(FAST, 0, GRIP_LOST, 0, 0, 0).hz);
@@ -179,7 +179,9 @@ static void test_the_race_sends_the_slip_of_the_followed_car(void)
     race.sounds.slip = slip_op;
     race.sounds.forces_clear = clear_op;
     race.effects = 1;
+    race.tick = 100;
     car.speed = FAST;
+    car.on_ground = 1;
     slips = 0;
     race_send_force(&car, &race);
     CHECK_EQ_INT(slips, 0);                     /* driving straight: smooth */
@@ -189,7 +191,7 @@ static void test_the_race_sends_the_slip_of_the_followed_car(void)
     race_send_force(&car, &race);
     CHECK_EQ_INT(slips, 1);                     /* the same slide is not sent again */
     car.skid_front = 0;
-    race.port_wheelspin[0] = 1;
+    race.port_wheelspin[0] = race.tick + 1;     /* the tick the car spun its wheels */
     race_send_force(&car, &race);
     CHECK(slips == 2 && last_hz == 28);
     car.brake = 0xf8;
@@ -203,6 +205,60 @@ static void test_the_race_sends_the_slip_of_the_followed_car(void)
     race_forces_clear(&race);
     race_send_force(&car, &race);
     CHECK(slips == 5 && last_slip == 0);        /* a clear sends the state again */
+}
+
+/* the aids' flags as the race sets them: anti_lock_active is on one tick of four (and from a light braking on): the cue must not follow it */
+static void test_the_abs_cue_is_steady_and_only_at_full_braking(void)
+{
+    static RaceState race;
+    static Car car;
+    memset(&race, 0, sizeof race);
+    memset(&car, 0, sizeof car);
+    race.sounds.torque = torque_op;
+    race.sounds.slip = slip_op;
+    race.effects = 1;
+    car.speed = FAST;
+    car.on_ground = 1;
+    car.anti_lock = 1;
+    slips = 0;
+    car.brake = 0x60;   /* a light braking with full grip */
+    for (int tick = 0; tick < 16; tick += 2) {
+        race.tick = tick;
+        car.anti_lock_active = (tick & 7) == 0;
+        race_send_force(&car, &race);
+    }
+    CHECK_EQ_INT(slips, 0);
+    car.brake = 0xf8;   /* past the locking point, ABS fitted */
+    for (int tick = 16; tick < 48; tick += 2) {
+        race.tick = tick;
+        car.anti_lock_active = (tick & 7) == 0;
+        race_send_force(&car, &race);
+    }
+    CHECK(slips == 1 && last_slip > 0);   /* started once and kept: not stopped and started with the flag */
+}
+
+static void test_no_slip_in_the_air_and_no_stale_wheelspin(void)
+{
+    static RaceState race;
+    static Car car;
+    memset(&race, 0, sizeof race);
+    memset(&car, 0, sizeof car);
+    race.sounds.torque = torque_op;
+    race.sounds.slip = slip_op;
+    race.effects = 1;
+    car.speed = FAST;
+    car.skid_front = GRIP_LOST;
+    car.brake = 0xf8;
+    slips = 0;
+    race_send_force(&car, &race);
+    CHECK_EQ_INT(slips, 0);                    /* off the ground: the skids keep their last value, the vibration does not play */
+    car.on_ground = 1;
+    car.skid_front = 0;
+    car.brake = 0;
+    race.tick = 200;
+    race.port_wheelspin[0] = 101;              /* spun at tick 100, and nothing drove the car since */
+    race_send_force(&car, &race);
+    CHECK_EQ_INT(slips, 0);
 }
 
 static int vectors;
@@ -245,6 +301,8 @@ int main(void)
     test_the_spring_yields_only_on_one_slot_devices();
     test_the_race_sends_the_followed_cars_torque();
     test_the_race_sends_the_slip_of_the_followed_car();
+    test_the_abs_cue_is_steady_and_only_at_full_braking();
+    test_no_slip_in_the_air_and_no_stale_wheelspin();
     test_without_the_torque_op_the_vector_goes_alone();
     test_a_clear_sends_the_same_torque_and_centring_again();
     return TEST_REPORT();
