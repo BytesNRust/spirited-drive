@@ -25,6 +25,9 @@ int controls_plus_travel(const PortControls *c, const RawPad *raw, int bar);
 /* a tuning value one step (5) up (1) or down (-1), kept within its range (no wrap); 1 when it moved */
 int controls_plus_tune(PortControls *c, int which, int direction);
 void controls_plus_tune_text(const PortControls *c, int which, char out[16]);
+/* the same on a wheel (`wheel` 1): its Steering curve is Linear, Soft or Very soft (a saved Original or Auto reads as Linear), stepped between those three */
+int controls_plus_tune_on(PortControls *c, int which, int direction, int wheel);
+void controls_plus_tune_text_on(const PortControls *c, int which, int wheel, char out[16]);
 
 /* the page indicator of page 1 (0), 2 (1) or 3 (2): its count and a triangle to each side with a page to go to, the
  * `lit` one (1 left, 2 right, 0 none: controls_plus_nav_lit's) yellow */

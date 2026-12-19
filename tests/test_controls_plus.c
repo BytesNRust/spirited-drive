@@ -506,6 +506,43 @@ static void test_a_wheel_sees_the_rotation_row_and_a_pad_does_not(void)
     CHECK(!shown(&n.fake, "Wheel rotation"));
 }
 
+/* W3 (#549): a wheel's Steering curve row is Linear, Soft or Very soft (Original and Auto, which a saved file may hold, read as Linear); a pad's row keeps its five names */
+static void test_a_wheels_curve_row_is_linear_soft_very_soft(void)
+{
+    Run w = { .port = port_controls_defaults() };   /* Auto from the start: a wheel reads it as Linear */
+    w.finish = 1;
+    run(&w, KEYS(OPEN_TUNING, DOWN, 0, DOWN, 0, DOWN, 0), PADS(idle_wheel()));
+    CHECK(shown(&w.fake, "Linear"));
+    CHECK(!shown(&w.fake, "Auto (Linear)"));
+    Run s = { .port = port_controls_defaults() };
+    s.finish = 1;
+    run(&s, KEYS(OPEN_TUNING, DOWN, 0, DOWN, 0, DOWN, 0, RIGHT, 0), PADS(idle_wheel()));
+    CHECK_EQ_INT(s.port.curve, CURVE_SOFT);
+    CHECK(shown(&s.fake, "Soft"));
+    Run v = { .port = port_controls_defaults() };
+    v.finish = 1;
+    run(&v, KEYS(OPEN_TUNING, DOWN, 0, DOWN, 0, DOWN, 0, RIGHT, 0, RIGHT, 0, RIGHT, 0), PADS(idle_wheel()));
+    CHECK_EQ_INT(v.port.curve, CURVE_VERY_SOFT);   /* the last: no further */
+    Run b = { .port = port_controls_defaults() };
+    b.finish = 1;
+    run(&b, KEYS(OPEN_TUNING, DOWN, 0, DOWN, 0, DOWN, 0, RIGHT, 0, LEFT, 0), PADS(idle_wheel()));
+    CHECK_EQ_INT(b.port.curve, CURVE_LINEAR);
+    Run o = { .port = port_controls_defaults() };   /* a saved Original: shown Linear, one step up is Soft (not Linear to Original) */
+    o.port.curve = CURVE_ORIGINAL;
+    o.finish = 1;
+    run(&o, KEYS(OPEN_TUNING, DOWN, 0, DOWN, 0, DOWN, 0), PADS(idle_wheel()));
+    CHECK(shown(&o.fake, "Linear") && !shown(&o.fake, "Original"));
+    Run o2 = { .port = port_controls_defaults() };
+    o2.port.curve = CURVE_ORIGINAL;
+    o2.finish = 1;
+    run(&o2, KEYS(OPEN_TUNING, DOWN, 0, DOWN, 0, DOWN, 0, RIGHT, 0), PADS(idle_wheel()));
+    CHECK_EQ_INT(o2.port.curve, CURVE_SOFT);
+    Run p = { .port = port_controls_defaults() };   /* a pad: the five names, as before */
+    p.finish = 1;
+    run(&p, KEYS(OPEN_TUNING, DOWN, 0, DOWN, 0, DOWN, 0, RIGHT, 0), PADS(idle()));
+    CHECK_EQ_INT(p.port.curve, CURVE_LINEAR);
+}
+
 /* a pad's Controls Setup writes the file it always did: no rotation row reached, the rotation untouched whatever its pad does on the page */
 static void test_a_pad_cannot_move_the_rotation(void)
 {
@@ -2307,6 +2344,7 @@ int main(void)
     test_the_wheel_rotation_row_steps_between_180_and_900();
     test_a_wheel_sees_the_rotation_row_and_a_pad_does_not();
     test_a_pad_cannot_move_the_rotation();
+    test_a_wheels_curve_row_is_linear_soft_very_soft();
     test_enter_captures_a_stick_for_both_ways_of_steering();
     test_the_prompt_gives_way_to_a_long_label();
     test_escape_in_a_capture_assigns_nothing();
