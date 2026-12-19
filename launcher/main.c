@@ -47,6 +47,7 @@ typedef struct {
     const char *clicks[MOST_CLICKS];
     int typed[MOST_CLICKS];   /* 1: clicks[i] is text typed, not a widget's name */
     int click_count, frames;
+    int first_play;   /* --first-play: the game opened us on a new install whose CD was copied before (Easy Setup): welcome, usage question, Play */
     int managed_updates;   /* --managed-updates: the game was started with it and opened us; Play gives it back to the game */
 } Options;
 
@@ -56,6 +57,7 @@ static int options_read(int argc, char **argv, Options *o)
         const int has_value = i + 1 < argc;
         if (strcmp(argv[i], "--user") == 0 && has_value) o->user = argv[++i];
         else if (strcmp(argv[i], "--managed-updates") == 0) o->managed_updates = 1;
+        else if (strcmp(argv[i], "--first-play") == 0) o->first_play = 1;
         else if (strcmp(argv[i], "--game") == 0 && has_value) o->game = argv[++i];
         else if (strcmp(argv[i], "--data") == 0 && has_value) o->data = argv[++i];
         else if (strcmp(argv[i], "--shot") == 0 && has_value) o->shot = argv[++i];
@@ -702,6 +704,21 @@ int main(int argc, char **argv)
     m.background = manager_window_background();
     m.gauge = manager_gauge_art(manager_window_renderer());
     rows_read(&m);
+    m.managed = o.managed_updates;
+    int asks_usage = 0;   /* the first opening after Easy Setup: asked even though the game already wrote port.cfg */
+    if (o.first_play && m.setup.installed && player[0] != '\0' && !port_stats_usage_was_asked()) {
+        stats_sender_set();
+        usage_run_setup();
+        setup_copy_open(&m.copy, count_first_start);   /* the welcome is on the first frame: the counts are sent from here */
+        copy_began = SDL_GetTicks();
+        port_stats_event(STATS_DATA_READY);
+        m.copy.state = SETUP_COPY_ASK_USAGE;
+        m.first_welcome = 1;
+        m.page = m.shown = PAGE_SETUP;
+        port_stats_usage_mark_asked();   /* asked once: a Manager closed at the question does not ask again at the next start */
+        asks_usage = 1;
+        printf("first play: welcome\n");
+    }
     const int scripted = o.frames > 0 || o.click_count > 0;
     if (scripted) {
         char font_line[96];
@@ -751,7 +768,7 @@ int main(int argc, char **argv)
             if (m.page != before && m.page == PAGE_INSTALLED) m.rows_stale = 1; /* files may have changed since */
             if ((m.page != before && m.page == PAGE_SETUP) || (m.mode_chosen && !m.setup.done[2] && m.setup.done[1])) setup_read(&m, o.data);
             data_choice_step(&m, scripted, player, sizeof player, o.data);
-            copy_step(&m, scripted, new_install, o.data);
+            copy_step(&m, scripted, new_install || asks_usage, o.data);
             installed_step(&m, &job);
             catalogue_step(&m, &job);
             notice_read(&m);

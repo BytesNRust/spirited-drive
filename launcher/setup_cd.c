@@ -32,7 +32,7 @@ static void why_wrong(const CdInstallSnapshot *s, char *out, size_t cap)
     if (s->state == CD_INSTALL_UNREADABLE) snprintf(out, cap, "That image cannot be read: %s", s->error);
     else if (s->check.first_different) snprintf(out, cap, "NFS_WIN.EXE is not the PC Special Edition's.");
     else if (!s->check.found) snprintf(out, cap, "The game's files are not there.");
-    else snprintf(out, cap, "%d files are missing and %d are different.", s->check.missing, s->check.different);
+    else snprintf(out, cap, "%d files are missing and %d are different. Choose the whole CD, or an .iso of it.", s->check.missing, s->check.different);
 }
 
 int setup_cd_run(const char *source, const char *dest, const DataFile *files, int count, FILE *out)

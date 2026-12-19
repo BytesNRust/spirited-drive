@@ -147,11 +147,13 @@ static int ask(const char *title, const char *text, const char *const labels[], 
 static FirstRunFlow flow;
 
 /* the usage data question: Yes and No of the same weight, no button for Return; closed: No. 1 or 0 the answer, -1 when it could not be shown */
-static int ask_for_usage(void)
+static int ask_for_usage(const char *lead)
 {
     static const SDL_MessageBoxButtonData BUTTONS[2] = { { 0, 0, FIRST_RUN_BUTTON_YES }, { SDL_MESSAGEBOX_BUTTON_ESCAPEKEY_DEFAULT, 1, FIRST_RUN_BUTTON_NO } };
     char wrapped[1200];
-    dialog_wrap(FIRST_RUN_USAGE_TEXT, DIALOG_LINE_MAX, wrapped, sizeof wrapped);
+    char text[1600];
+    snprintf(text, sizeof text, "%s%s", lead, FIRST_RUN_USAGE_TEXT);
+    dialog_wrap(text, DIALOG_LINE_MAX, wrapped, sizeof wrapped);
     const SDL_MessageBoxData box = { box_flags(), NULL, FIRST_RUN_USAGE_TITLE, wrapped, 2, BUTTONS, NULL };
     int pressed = 1;
     if (!show_box(&box, &pressed)) return -1;
@@ -351,7 +353,7 @@ int first_run_ask_usage(void (*answered)(int yes))
     if (display != NULL && strcmp(display, "dummy") == 0 && box_stand_in() == NULL) return 0;
     if (!SDL_Init(SDL_INIT_VIDEO)) return 0;
     first_run_flow_begin(&flow, NULL);
-    const int usage = ask_for_usage();
+    const int usage = ask_for_usage(FIRST_PLAY_COUNTS_TEXT);   /* the line about the counts goes first: nothing is counted before it was seen */
     if (usage >= 0) first_run_flow_usage(&flow, usage, answered);
     SDL_Quit();
     return usage >= 0;
@@ -417,7 +419,7 @@ FirstRunResult first_run_setup(const char *dest, void (*seen)(void), bool ask_us
     if (done && !skipped) ok = install_chosen(kind, chosen, dest, &closed);
     const int seconds = (int)((SDL_GetTicks() - began) / 1000);   /* the question's own time is not the installing's */
     /* the usage data question comes last, to a player who has the game; the start box has said what the counters send */
-    const int usage = ok && ask_usage ? ask_for_usage() : -1;
+    const int usage = ok && ask_usage ? ask_for_usage("") : -1;
     if (usage >= 0) first_run_flow_usage(&flow, usage, answered);
     first_run_flow_end(&flow, ok ? FIRST_RUN_OUTCOME_DONE : done ? FIRST_RUN_OUTCOME_COPY_FAILED : FIRST_RUN_OUTCOME_QUIT, seconds);
     SDL_Quit();

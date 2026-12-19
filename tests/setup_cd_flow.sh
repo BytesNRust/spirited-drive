@@ -26,6 +26,14 @@ run "--cd-from=$work/other"
 tail -n 1 "$work/out" | grep -q '^wrong-input game ' || fail "a wrong CD: the last line is not wrong-input game"
 [ ! -e "$user/gamedata/NFS_WIN.EXE" ] || fail "a wrong CD was copied"
 
+# an incomplete CD (the exe is right, the rest is not there): refused, and the reason says what to do
+mkdir -p "$work/part"
+cp "$repo/original/NFS_WIN.EXE" "$work/part/"
+run "--cd-from=$work/part"
+[ "$rc" = 2 ] || fail "an incomplete CD ended with $rc, not 2"
+tail -n 1 "$work/out" | grep -q '^wrong-input game .*Choose the whole CD' || fail "an incomplete CD: the reason does not say what to do"
+[ ! -e "$user/gamedata/NFS_WIN.EXE" ] || fail "an incomplete CD was copied"
+
 # nothing given, nothing there
 run
 [ "$rc" = 1 ] || fail "no CD and no copy ended with $rc, not 1"
@@ -43,4 +51,4 @@ done
 # the launcher runs it again with the copy gone: the argument with the CD left out
 run
 [ "$rc" = 0 ] || fail "the step with the copy there and no CD ended with $rc"
-tail -n 1 "$work/out" | grep -q '^progress 1.00 ' || fail "the repeat: the last line is not progress 1.00"
+[ "$(tail -n 1 "$work/out")" = "progress 1 Already built" ] || fail "the repeat: the last line is not the guide's progress 1 Already built"

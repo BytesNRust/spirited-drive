@@ -24,6 +24,8 @@ printf '{"format":1,"repo":"a/b","name":"x","start":{"program":["x.exe"]},"prepa
 for bad in extra noformat empty saves noformats noprogram; do
     python3 -I "$chk" "$d/recomplauncher.schema.json" "$work/$bad.json" 2> /dev/null && fail "the check accepted $bad.json"
 done
+# keeps_copy names the build folder the step keeps what it needs in: folders.game (the schema cannot say it)
+python3 -I -c 'import json,sys; j=json.load(open(sys.argv[1])); sys.exit(0 if not j.get("prepare",{}).get("keeps_copy") or j.get("folders",{}).get("game") else 1)' "$d/recomplauncher.json" || fail "keeps_copy is set and folders.game is not"
 # the schema's prose rule the schema cannot check: a * only in the last part of a saves path
 grep -E '"[^"]*\*[^"]*/' "$d/recomplauncher.json" && fail "a saves entry has a * before its last part"
 # every network setting file the game writes in the player folder is kept (the port of a LAN race, the last internet address)
