@@ -67,6 +67,7 @@ static void check_same(const PortControls *a, const PortControls *b)
     CHECK_EQ_INT(a->rumble_strength, b->rumble_strength);
     CHECK_EQ_INT(a->ffb_road, b->ffb_road);
     CHECK_EQ_INT(a->ffb_impacts, b->ffb_impacts);
+    CHECK_EQ_INT(a->wheel_rotation, b->wheel_rotation);
 }
 
 static void check_source(ControlSource s, SourceKind kind, int index)
@@ -118,7 +119,7 @@ static void test_round_trip(void)
     c.bind[ACT_PAUSE][0] = (ControlSource){ SRC_BUTTON, 6, 0, 0 };
     c.bind[ACT_GEAR_UP][0] = (ControlSource){ SRC_NONE, 0, 0, 0 };                    /* cleared */
     c.deadzone = 25, c.sensitivity = 150, c.endstop = 70, c.curve = CURVE_SOFT, c.speedsteer = 30, c.ffb_strength = 40, c.rumble_strength = 70;
-    c.ffb_road = 60, c.ffb_impacts = 20;
+    c.ffb_road = 60, c.ffb_impacts = 20, c.wheel_rotation = 540;
     c.pedal[PEDAL_GAS] = (PedalTune){ 8, 90, 150, 0 };
     c.pedal[PEDAL_BRAKE] = (PedalTune){ 0, 75, 100, 1 };
     char text[2048];
@@ -126,6 +127,30 @@ static void test_round_trip(void)
     CHECK(n > 0 && n < sizeof text);
     const PortControls back = port_controls_parse(text, n);
     check_same(&back, &c);
+}
+
+/* W4: the wheel's rotation, 180..900 degrees; a file without it, or with a value out of range, has 360 */
+static void test_the_wheel_rotation_in_the_file(void)
+{
+    CHECK_EQ_INT(port_controls_defaults().wheel_rotation, WHEEL_ROTATION_DEFAULT);
+    const char *own = "wheel_rotation=540\n";
+    PortControls c = port_controls_parse(own, strlen(own));
+    CHECK_EQ_INT(c.wheel_rotation, 540);
+    const char *none = "deadzone=10\n";   /* a file from before the row */
+    c = port_controls_parse(none, strlen(none));
+    CHECK_EQ_INT(c.wheel_rotation, 360);
+    const char *low = "wheel_rotation=100\n", *high = "wheel_rotation=1080\n", *junk = "wheel_rotation=abc\n";
+    c = port_controls_parse(low, strlen(low));
+    CHECK_EQ_INT(c.wheel_rotation, 360);
+    c = port_controls_parse(high, strlen(high));
+    CHECK_EQ_INT(c.wheel_rotation, 360);
+    c = port_controls_parse(junk, strlen(junk));
+    CHECK_EQ_INT(c.wheel_rotation, 360);
+    PortControls w = port_controls_defaults();
+    w.wheel_rotation = 270;
+    char text[2048];
+    const size_t n = port_controls_format(&w, text, sizeof text);
+    CHECK(n > 0 && strstr(text, "wheel_rotation=270\n") != NULL);
 }
 
 static void test_rumble_strength_in_the_file(void)
@@ -528,6 +553,7 @@ int main(void)
     test_race_menu_row_defaults_and_round_trips();
     test_round_trip();
     test_parse_text();
+    test_the_wheel_rotation_in_the_file();
     test_rumble_strength_in_the_file();
     test_a_whole_steering_axis_loads_as_two_halves();
     test_a_preset_of_before_becomes_a_curve();

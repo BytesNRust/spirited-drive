@@ -63,6 +63,7 @@ enum { LINEAR_AT = 100, SOFT_AT = 180, VERY_SOFT_AT = 250 };   /* the named curv
 
 /* a pedal's own tuning (a wheel's pedal axis, a pad's trigger), as shares of its travel; a zero-initialised one is the identity (the whole travel as it came) */
 enum { PEDAL_GAS, PEDAL_BRAKE, PEDAL_COUNT };
+enum { WHEEL_ROTATION_MIN = 180, WHEEL_ROTATION_MAX = 900, WHEEL_ROTATION_DEFAULT = 360, WHEEL_ROTATION_STEP = 10 };   /* a wheel's turn from lock to lock, in degrees (W4) */
 enum { CONTROLS_END_OVER_DEAD = 10 };   /* an end stop is at least this far above its dead zone */
 typedef struct {
     int deadzone;    /* 0..50 %: the start of the travel that does nothing (Modern only); 0 */
@@ -78,6 +79,7 @@ typedef struct {
     int curve;                           /* CURVE_AUTO (0), CURVE_LINEAR, CURVE_ORIGINAL (as it came, onto the car's own curve), CURVE_SOFT or CURVE_VERY_SOFT */
     int speedsteer;                      /* 0..100 %: the steering counts for this much less at the reference speed (control_map_set_speed); 0, off */
     int endstop;                         /* 50..100 %: the part of the steering's travel (after the dead zone) that is the full steer; 100 (0 as zero-initialised counts as 100) */
+    int wheel_rotation;                  /* 180..900 degrees, a wheel only: the turn from lock to lock that is the full steer (0 counts as 360); 360 */
     int ffb_strength;                    /* 0..100 %; 30: a wheel's force */
     int rumble_strength;                 /* 0..100 %; 100: a pad's rumble (a file without it takes ffb_strength's, as before the two were apart) */
     int ffb_road;                        /* 0..100 %: the road's surface shake, on top of the strength; 100 */
@@ -96,7 +98,7 @@ typedef struct {
  * is 0 (the original's pad has none) so that a pad without a controls.cfg behaves exactly as it did. */
 PortControls port_controls_defaults(void);
 /* "key=value" a line, keys steer, steer_left, steer_right, gas, brake, gear_up, gear_down, camera, handbrake, horn,
- * pause, view, deadzone, sensitivity, endstop, curve, speedsteer, ffb_strength, rumble_strength, ffb_road, ffb_impacts, ffb_invert (0 or 1; absent is auto), gas_ and brake_ deadzone, endstop, linearity, invert; a source is button5, axis0 (a whole axis), axis5+ / axis2- (a
+ * pause, view, deadzone, sensitivity, endstop, curve, speedsteer, ffb_strength, rumble_strength, ffb_road, ffb_impacts, wheel_rotation, ffb_invert (0 or 1; absent is auto), gas_ and brake_ deadzone, endstop, linearity, invert; a source is button5, axis0 (a whole axis), axis5+ / axis2- (a
  * half), hat0.8 (a hat's direction), with @rest after an axis and ~ before to invert, two separated by a comma.
  * Unknown keys and values out of range or malformed are ignored (the default stays); an empty value clears. */
 PortControls port_controls_parse(const char *text, size_t size);

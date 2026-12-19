@@ -48,6 +48,8 @@ static int devices;
 static SDL_Haptic *haptic;
 static SDL_Joystick *rumbler;
 static int forces_wheel;                /* the forces are on a wheel: what ffb_invert's auto goes by */
+static SDL_Joystick *forces_stick;      /* the wheel or pad the forces are on */
+static SDL_HapticEffectID spring_effect = -1;   /* W4: a wheel's spring past its rotation */
 static SDL_HapticEffectID jolt_effect = -1, buffeting_effect = -1, vector_effect = -1;
 static SDL_HapticEffectID vibration_effect[VIBRATIONS] = { -1, -1 };
 static Uint16 rumble_low, rumble_high;  /* what the buffeting and the vibrations rumble with while they run */
@@ -56,6 +58,39 @@ static bool rumble_off;                 /* _DisableForces on a rumbler: nothing 
 static unsigned generation;   /* counts the lists made again after a change (platform_joy_generation) */
 
 static bool start_haptic(void);
+
+/* W4: SDL's Logitech driver (SDL_hidapi_lg4ff.c) sets the wheel's own range from SDL_HIDAPI_LG4FF_RANGE on the device's first report, once for as long as SDL keeps the device
+ * (opening it again does not read the variable): so it is set before SDL starts, from the player's rotation, and a change in the menu is the software stop's until the next start.
+ * An own value of the variable is the player's own range and stays. */
+static int lg_range_applied;   /* 0: none was set */
+
+static void set_wheel_range(int rotation)
+{
+    const char *own = SDL_getenv("SDL_HIDAPI_LG4FF_RANGE");
+    int range = own != NULL ? SDL_atoi(own) : rotation;
+    if (range < 40) range = 40;
+    if (range > 900) range = 900;
+    if (own == NULL) {
+        char text[16];
+        SDL_snprintf(text, sizeof text, "%d", range);
+        SDL_setenv_unsafe("SDL_HIDAPI_LG4FF_RANGE", text, 1);
+    }
+    lg_range_applied = range;
+}
+
+/* the wheel's range SDL set (the degrees of its own turn), 0 when it did not or the wheel is not one SDL drives: Windows has that driver off, and Linux uses it through hidraw */
+static int wheel_turn_of_id(SDL_JoystickID id)
+{
+    if (lg_range_applied <= 0 || !control_map_wheel_sets_range((unsigned)SDL_GetJoystickVendorForID(id), (unsigned)SDL_GetJoystickProductForID(id))) return 0;
+#if defined(_WIN32)
+    return 0;
+#elif defined(__linux__)
+    const char *const path = SDL_GetJoystickPathForID(id);
+    return path != NULL && strstr(path, "hidraw") != NULL ? lg_range_applied : 0;
+#else
+    return lg_range_applied;
+#endif
+}
 
 /* what a device is, for the pick among several: looked at through a handle opened and let go again (no slot is touched), and written in the log, every one of them */
 static JoyRankKey probe(SDL_JoystickID id, bool full)
@@ -165,10 +200,13 @@ static void virtual_refresh(void);
 /* Some sticks (macOS's GameController pads: Xbox, PlayStation, MFi) are announced a moment after the subsystem
  * starts, through its events: the watch is on before any is pumped, so one of those is found as a pad plugged in later
  * is (the list made again, drive_joy picks it at its next read), and the first look does not wait for it */
+static const PortControls *bindings(void);
+
 static bool start(void)
 {
     if (started) return !start_failed;
     started = true;
+    set_wheel_range(control_map_wheel_rotation(bindings()));
     if (!SDL_InitSubSystem(SDL_INIT_GAMEPAD)) {  /* the joystick subsystem with it */
         start_failed = true;
         return false;
@@ -217,6 +255,7 @@ static void raw_of_gamepad(SDL_Gamepad *pad, RawPad *out)
     SDL_zerop(out);
     out->gamepad = 1;
     out->wheel = SDL_GetJoystickType(SDL_GetGamepadJoystick(pad)) == SDL_JOYSTICK_TYPE_WHEEL;
+    if (out->wheel) out->wheel_turn = wheel_turn_of_id(SDL_GetJoystickID(SDL_GetGamepadJoystick(pad)));
     out->buttons = SDL_GAMEPAD_BUTTON_COUNT < RAW_MAX_BUTTONS ? SDL_GAMEPAD_BUTTON_COUNT : RAW_MAX_BUTTONS;
     out->axes = SDL_GAMEPAD_AXIS_COUNT < RAW_MAX_AXES ? SDL_GAMEPAD_AXIS_COUNT : RAW_MAX_AXES;
     for (int k = 0; k < out->buttons; k++) out->button[k] = SDL_GetGamepadButton(pad, (SDL_GamepadButton)k) ? 1 : 0;
@@ -259,6 +298,7 @@ static void raw_of_joystick(SDL_Joystick *j, RawPad *out)
     out->axes = axes < RAW_MAX_AXES ? axes : RAW_MAX_AXES;
     out->hats = hats < RAW_MAX_HATS ? hats : RAW_MAX_HATS;
     out->wheel = SDL_GetJoystickType(j) == SDL_JOYSTICK_TYPE_WHEEL;
+    if (out->wheel) out->wheel_turn = wheel_turn_of_id(SDL_GetJoystickID(j));
     for (int k = 0; k < out->buttons; k++) out->button[k] = SDL_GetJoystickButton(j, k) ? 1 : 0;
     for (int k = 0; k < out->axes; k++) out->axis[k] = SDL_GetJoystickAxis(j, k);
     if (out->wheel) mark_unreported(j, out);
@@ -274,10 +314,13 @@ static const PortControls *bindings(void)
     return &controls;
 }
 
+static void update_wheel_spring(void);
+
 void platform_controls_set(const PortControls *c)
 {
     controls = *c;
     controls_known = true;
+    update_wheel_spring();
 }
 
 PortControls platform_controls_get(void) { return *bindings(); }
@@ -418,6 +461,7 @@ bool platform_forces_open(int device)
     SDL_Joystick *j = device_of(device);
     if (j == NULL) return false;
     forces_wheel = SDL_GetJoystickType(j) == SDL_JOYSTICK_TYPE_WHEEL;
+    forces_stick = j;
     if (start_haptic() && SDL_IsJoystickHaptic(j)) {
         haptic = SDL_OpenHapticFromJoystick(j);
         if (haptic == NULL) port_log("pad: force feedback not opened: %s\n", SDL_GetError());
@@ -428,6 +472,7 @@ bool platform_forces_open(int device)
     if (way != JOY_FORCES_HAPTIC && haptic != NULL) SDL_CloseHaptic(haptic), haptic = NULL;
     if (way == JOY_FORCES_RUMBLE) rumbler = j;
     port_log("pad: forces: %s (haptic features 0x%x)\n", way == JOY_FORCES_HAPTIC ? "force feedback" : way == JOY_FORCES_RUMBLE ? "rumble" : "none", (unsigned)features);
+    update_wheel_spring();
     return way != JOY_FORCES_NONE;
 }
 
@@ -438,8 +483,34 @@ void platform_forces_close(void)
     haptic = NULL;
     rumbler = NULL;
     rumble_off = false;
-    jolt_effect = buffeting_effect = vector_effect = -1;
+    jolt_effect = buffeting_effect = vector_effect = spring_effect = -1;
+    forces_stick = NULL;
     vibration_effect[0] = vibration_effect[1] = -1;
+}
+
+/* W4: past the player's rotation a wheel that turns further (its own range, or the 900 degrees taken when it does not say) is pushed back by a spring, the end stop felt. A wheel
+ * whose own range is the rotation, a stick and a pad have none: nothing is run (or an earlier one is stopped) */
+static void update_wheel_spring(void)
+{
+    if (haptic == NULL || !forces_wheel || forces_stick == NULL) return;
+    RawPad r;
+    SDL_zero(r);
+    r.wheel = 1;
+    r.wheel_turn = wheel_turn_of_id(SDL_GetJoystickID(forces_stick));
+    const int stop = control_map_wheel_stop(bindings(), &r);
+    if (stop >= 32767 || (SDL_GetHapticFeatures(haptic) & SDL_HAPTIC_SPRING) == 0) {
+        stop_effect(spring_effect);
+        return;
+    }
+    SDL_HapticEffect e;
+    SDL_zero(e);
+    e.condition.type = SDL_HAPTIC_SPRING;
+    e.condition.direction.type = SDL_HAPTIC_STEERING_AXIS;
+    e.condition.length = SDL_HAPTIC_INFINITY;
+    e.condition.right_sat[0] = e.condition.left_sat[0] = 0xa000;
+    e.condition.right_coeff[0] = e.condition.left_coeff[0] = 0x6000;
+    e.condition.deadband[0] = (Uint16)(2 * stop);   /* the dead zone's whole width, the middle of the wheel to the stop on each side */
+    run_effect(&spring_effect, &e);
 }
 
 void platform_forces_jolt(int strength, int direction, int ms)

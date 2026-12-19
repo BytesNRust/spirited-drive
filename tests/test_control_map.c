@@ -348,6 +348,105 @@ static void test_the_end_stop_is_the_full_steer(void)
     }
 }
 
+/* W4 (#549): a wheel's rotation. The full steer is at rotation / 2 of the wheel's own turn (900 degrees when the device does not say): a wheel turned 180 degrees
+ * of 900 is at the full steer on a rotation of 360. A pad's and a stick's steering do not read it. */
+static RawPad real_wheel(void)
+{
+    RawPad r = wheel(12, 4);
+    r.wheel = 1;
+    return r;
+}
+
+static void test_the_rotation_is_the_software_end_stop_of_a_wheel(void)
+{
+    PortControls c = port_controls_defaults();   /* no controls.cfg: the wheel's axes pass through */
+    c.curve = CURVE_ORIGINAL, c.wheel_rotation = 360;
+    CHECK_EQ_INT(control_map_wheel_rotation(&c), 360);
+    RawPad r = real_wheel();
+    const int at = 32767 * 360 / 900;            /* rotation / 2 of the 900 degrees' half */
+    CHECK_EQ_INT(control_map_wheel_stop(&c, &r), at);
+    r.axis[0] = (int16_t)at;
+    CHECK_EQ_INT(control_map_apply(&c, &r).axis[0], TOP);
+    r.axis[0] = (int16_t)(at / 2);
+    CHECK(abs(control_map_apply(&c, &r).axis[0] - (MIDDLE + 16383)) <= 2);
+    r.axis[0] = (int16_t)-at;
+    CHECK(control_map_apply(&c, &r).axis[0] <= 1);
+    r.axis[0] = 32767;                            /* past the stop: no more than the full steer */
+    CHECK_EQ_INT(control_map_apply(&c, &r).axis[0], TOP);
+    c.wheel_rotation = 900;                       /* the wheel's whole turn: as it came */
+    r.axis[0] = 5000;
+    CHECK_EQ_INT(control_map_apply(&c, &r).axis[0], MIDDLE + 5000);
+    CHECK_EQ_INT(control_map_wheel_stop(&c, &r), 32767);
+    PortControls z;                               /* zero-initialised: 360 */
+    memset(&z, 0, sizeof z);
+    CHECK_EQ_INT(control_map_wheel_rotation(&z), 360);
+}
+
+static void test_the_rotation_reaches_a_wheel_with_bindings_too(void)
+{
+    PortControls c = port_controls_defaults();
+    c.custom = 1, c.curve = CURVE_ORIGINAL, c.wheel_rotation = 450;   /* 450 of 900: the half */
+    c.bind[ACT_STEER_LEFT][0] = (ControlSource){ SRC_AXIS_NEG, 0, 0, 0 };
+    c.bind[ACT_STEER_RIGHT][0] = (ControlSource){ SRC_AXIS_POS, 0, 0, 0 };
+    c.bind[ACT_STEER_LEFT][1] = c.bind[ACT_STEER_RIGHT][1] = (ControlSource){ SRC_NONE, 0, 0, 0 };
+    RawPad r = real_wheel();
+    r.axis[0] = 16383;
+    CHECK(control_map_apply(&c, &r).axis[0] >= TOP - 2);
+    r.axis[0] = -16384;
+    CHECK(control_map_apply(&c, &r).axis[0] <= 2);
+    r.axis[0] = 8000;
+    const int quarter = control_map_apply(&c, &r).axis[0];
+    CHECK(quarter > MIDDLE + 15000 && quarter < MIDDLE + 17000);
+}
+
+static void test_a_wheels_own_turn_is_used_as_it_reports(void)
+{
+    PortControls c = port_controls_defaults();
+    c.curve = CURVE_ORIGINAL, c.wheel_rotation = 360;
+    RawPad r = real_wheel();
+    r.wheel_turn = 360;                           /* SDL set the wheel's own range to the rotation: the axis is already the rotation */
+    CHECK_EQ_INT(control_map_wheel_stop(&c, &r), 32767);
+    r.axis[0] = 5000;
+    CHECK_EQ_INT(control_map_apply(&c, &r).axis[0], MIDDLE + 5000);
+    r.wheel_turn = 1080;                          /* a wheel that says it turns 1080: a third of the turn is the stop */
+    CHECK_EQ_INT(control_map_wheel_stop(&c, &r), 32767 * 360 / 1080);
+}
+
+/* the keyboard and the gamepad do not change: whatever the rotation, a pad's and a plain stick's steering is the same word */
+static void test_a_pad_and_a_stick_ignore_the_rotation(void)
+{
+    PortControls a = port_controls_defaults(), b = port_controls_defaults();
+    a.wheel_rotation = 180, b.wheel_rotation = 900;
+    for (int curve = 0; curve < CURVE_COUNT; curve++) {
+        a.curve = b.curve = curve;
+        for (int x = -32768; x <= 32767; x += 997) {
+            RawPad g = pad();
+            g.axis[LEFTX] = (int16_t)x;
+            g.button[DPAD_LEFT] = x < -30000;
+            CHECK_EQ_INT(control_map_apply(&a, &g).axis[0], control_map_apply(&b, &g).axis[0]);
+            CHECK_EQ_INT(control_map_apply(&a, &g).buttons, control_map_apply(&b, &g).buttons);
+            RawPad s = wheel(12, 4);              /* a stick that SDL does not call a wheel */
+            s.axis[0] = (int16_t)x;
+            CHECK_EQ_INT(control_map_apply(&a, &s).axis[0], control_map_apply(&b, &s).axis[0]);
+            RawPad gw = pad();                    /* a gamepad SDL maps and calls a wheel: that is a wheel */
+            gw.wheel = 0;
+            CHECK_EQ_INT(control_map_wheel_stop(&a, &gw), 32767);
+        }
+    }
+}
+
+/* SDL's own wheels: the Logitech ones its hidapi driver covers */
+static void test_which_wheels_sdl_sets_the_range_of(void)
+{
+    CHECK(control_map_wheel_sets_range(0x046d, 0xc298));   /* Driving Force Pro */
+    CHECK(control_map_wheel_sets_range(0x046d, 0xc29a));   /* Driving Force GT */
+    CHECK(control_map_wheel_sets_range(0x046d, 0xc299));   /* G25 */
+    CHECK(control_map_wheel_sets_range(0x046d, 0xc29b));   /* G27 */
+    CHECK(control_map_wheel_sets_range(0x046d, 0xc24f));   /* G29 */
+    CHECK(!control_map_wheel_sets_range(0x046d, 0xc294));  /* the old wheel: no range setting */
+    CHECK(!control_map_wheel_sets_range(0x0eb7, 0x0e03));  /* another make */
+}
+
 static void test_the_end_stop_reaches_a_wheel_without_a_file(void)
 {
     PortControls c = port_controls_defaults();   /* custom 0 */
@@ -387,6 +486,7 @@ static void test_the_named_curves_steer_through_their_linearity(void)
 static void test_auto_is_linear_for_a_wheel_and_original_for_a_pad(void)
 {
     PortControls c = port_controls_defaults();
+    c.wheel_rotation = WHEEL_ROTATION_MAX;   /* the curve is what is looked at here: the wheel's whole turn */
     CHECK_EQ_INT(c.curve, CURVE_AUTO);
     RawPad p = pad();
     p.axis[LEFTX] = 16384;
@@ -960,6 +1060,11 @@ int main(void)
     test_dead_zone_and_sensitivity_stay_in_range();
     test_low_sensitivity_keeps_full_lock();
     test_the_end_stop_is_the_full_steer();
+    test_the_rotation_is_the_software_end_stop_of_a_wheel();
+    test_the_rotation_reaches_a_wheel_with_bindings_too();
+    test_a_wheels_own_turn_is_used_as_it_reports();
+    test_a_pad_and_a_stick_ignore_the_rotation();
+    test_which_wheels_sdl_sets_the_range_of();
     test_the_end_stop_reaches_a_wheel_without_a_file();
     test_the_named_curves_steer_through_their_linearity();
     test_auto_is_linear_for_a_wheel_and_original_for_a_pad();
