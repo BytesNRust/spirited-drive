@@ -100,6 +100,10 @@ int32_t joy_keys(JoyState *j, int32_t present, int32_t device, const JoyOps *ops
     const int32_t x = j->axis[0], y = j->axis[1];
     uint32_t down = j->buttons & (IN_BUTTON0 | IN_BUTTON1);
     down |= (y < j->y_low ? IN_UP : 0) | (y > j->y_high ? IN_DOWN : 0) | (x < j->x_low ? IN_LEFT : 0) | (x > j->x_high ? IN_RIGHT : 0);
+    uint32_t wheel_buttons = 0;
+    int32_t dx = 0, dy = 0;
+    if (ops->menu != NULL && ops->menu(ops->ctx, device, &wheel_buttons, &dx, &dy) != 0)   /* a wheel: its hat and its two buttons, nothing of its axes */
+        down = (wheel_buttons & (IN_BUTTON0 | IN_BUTTON1)) | (dy < 0 ? IN_UP : 0) | (dy > 0 ? IN_DOWN : 0) | (dx < 0 ? IN_LEFT : 0) | (dx > 0 ? IN_RIGHT : 0);
     down = unstuck(down);
     j->button_key = (down & IN_BUTTON0) != 0 ? KEY_BUTTON0 : (down & IN_BUTTON1) != 0 ? KEY_BUTTON1 : 0;
     j->dir_key = (down & IN_UP) != 0 ? KEY_UP : (down & IN_DOWN) != 0 ? KEY_DOWN : (down & IN_LEFT) != 0 ? KEY_LEFT

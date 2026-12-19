@@ -44,6 +44,12 @@ int control_map_wheel_stop(const PortControls *c, const RawPad *raw);
 /* SDL drives these Logitech wheels itself and can set their range (SDL_HIDAPI_LG4FF_RANGE); 1 for them */
 int control_map_wheel_sets_range(unsigned vendor, unsigned product);
 
+/* A wheel in the menus: its hat moves (dx, dy: -1, 0, 1; up is -1), Menu accept and Menu back are buttons (0 and 1 by default) and so are its gear paddles (the one that
+ * shifts up accepts, the one that shifts down goes back); its steering and pedals give nothing there. 0 (and `out` untouched) for a gamepad or a device SDL does not call a wheel:
+ * those are read as they were. */
+typedef struct { int accept, back, dx, dy; } MenuInput;
+int control_map_menu(const PortControls *c, const RawPad *raw, MenuInput *out);
+
 /* Capture a binding by pressing it. rest: the device's photo when the capture began; now: the one now. The first
  * source that has moved enough, else SRC_NONE: a button newly pressed (not with want_axis), a hat direction newly
  * held (not with want_axis), or an axis moved more than half its travel from its rest toward the end farther away,

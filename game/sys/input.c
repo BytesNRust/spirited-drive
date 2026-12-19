@@ -105,7 +105,7 @@ static int read_key(void)
     uint8_t flags[KEY_FLAGS];
     for (int sc = 0; sc < KEYS_READ; sc++) flags[sc] = platform_key_down(sc) ? 1 : 0;
     static JoyState none;
-    static const JoyOps NO_JOY = { NULL, no_joy_read };
+    static const JoyOps NO_JOY = { NULL, no_joy_read, NULL };
     JoyState *j = &none;
     int32_t present = 0, device = 0;
     const JoyOps *joy_ops = &NO_JOY;
@@ -140,7 +140,7 @@ void input_swallow_held(void) { swallowed_key = last_key; }
 int32_t input_menu_button(void)
 {
     static JoyState none;
-    static const JoyOps NO_JOY = { NULL, no_joy_read };
+    static const JoyOps NO_JOY = { NULL, no_joy_read, NULL };
     JoyState *j = &none;
     int32_t present = 0, device = 0;
     const JoyOps *joy_ops = &NO_JOY;

@@ -40,7 +40,16 @@ static int32_t joy_read(void *ctx, int32_t device, uint32_t *buttons, int32_t ax
     return platform_joy_read(device, buttons, axis) ? 1 : 0;
 }
 
-static const JoyOps JOY = { NULL, joy_read };
+static int32_t joy_menu(void *ctx, int32_t device, uint32_t *buttons, int32_t *dx, int32_t *dy)
+{
+    (void)ctx;
+    int hx = 0, hy = 0;
+    if (!platform_joy_menu(device, buttons, &hx, &hy)) return 0;
+    *dx = hx, *dy = hy;
+    return 1;
+}
+
+static const JoyOps JOY = { NULL, joy_read, joy_menu };
 
 /* 0043bc00's place: the stick measured as resting at its mids, with the
  * whole of each axis's travel */

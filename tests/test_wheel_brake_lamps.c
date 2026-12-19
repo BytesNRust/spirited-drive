@@ -63,7 +63,7 @@ static void wheel_pad_read(void *ctx, int32_t player, int16_t stand_in)
     r.axis[0] = 0, r.axis[1] = (short)raw_gas, r.axis[2] = (short)raw_brake, r.axis[3] = 32767;
     const VirtualPad v = control_map_apply(&profile, &r);
     for (int k = 0; k < JOY_AXES; k++) the_axis[k] = v.axis[k];
-    joy_pad_read(&joy, &start, &(JoyOps){ NULL, read_axes });
+    joy_pad_read(&joy, &start, &(JoyOps){ NULL, read_axes, NULL });
     InputPad *pad = ctx;
     pad->x = joy.pad_x, pad->y = joy.pad_y, pad->buttons = 0;
 }

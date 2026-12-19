@@ -47,7 +47,7 @@ static int position_of(int offset)
     JoyStart start;
     memset(&start, 0, sizeof start);
     start.present = 1;
-    const JoyOps ops = { NULL, read_pad };
+    const JoyOps ops = { NULL, read_pad, NULL };
     the_axis[0] = MIDDLE + offset;
     the_axis[1] = the_axis[2] = the_axis[3] = MIDDLE;
     joy_pad_read(&j, &start, &ops);
