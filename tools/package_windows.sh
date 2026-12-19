@@ -26,7 +26,7 @@ fi
 MANAGER_NOTE=""
 CD_STEP="On the first start, point the game at your own CD, a folder with its files, or an ISO image of your own disc. It copies what it needs, and you can put the CD away."
 [ -z "$MANAGER" ] || CD_STEP="On the first start Spirited Drive Manager opens: give it your own CD, a folder with its files, or an ISO image of your own disc, see where your data will be kept, and press Install. It copies what it needs, and you can put the CD away."
-[ -z "$MANAGER" ] || MANAGER_NOTE=$(printf '\n\n%s' "Spirited Drive Manager.exe, in the same folder, is a second program, in its first version. After the first start it starts the game in the mode you pick, on its Play page; its Setup page shows where the game, the copy of your CD and your player folder are. You can still start the game on its own.")
+[ -z "$MANAGER" ] || MANAGER_NOTE=$(printf '\n\n%s' "Spirited Drive Manager.exe, in the same folder, is a second program, in its first version. After the first start it starts the game in the mode you pick, on its Drive page; its Setup page shows where the game, the copy of your CD and your player folder are. You can still start the game on its own.")
 [ -f "$EXE" ] || { echo "no tnfs.exe in $BUILD_DIR" >&2; exit 1; }
 [ -f "$VERSION_C" ] || { echo "no generated/tnfs_version.c in $BUILD_DIR" >&2; exit 1; }
 VERSION=$(sed -n 's/^const char tnfs_version\[\] = "\(.*\)";.*/\1/p' "$VERSION_C")

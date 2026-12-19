@@ -102,7 +102,7 @@ One screen for everything the original hid behind typed codes and for what we ad
 
 ## Network races
 
-**Network races** work in all three modes, on macOS, Windows and Linux, over your **local network (LAN)**: start the game on each machine, and the games on your network appear in a list. They are **very beta**: they have had little testing, so expect problems and tell us what you find. The Multiplayer screen has three tiles: host, join or watch a race. Over the internet you can join by typing the host's address (the host opens the port; nothing is encrypted yet). [How to play](docs/online.md).
+**Network races** work in all three modes, on macOS, Windows and Linux, over your **local network (LAN)**: start the game on each machine, and the games on your network appear in a list. They are **very beta**: they have had little testing, so expect problems and tell us what you find. The Multiplayer screen has three tiles: host, join or watch a race. Over the internet the host sends you an invitation and the race is encrypted; LAN races are not. [How to play](docs/online.md).
 
 ## Install
 
@@ -115,7 +115,7 @@ Download the file for your system from the [latest release](https://github.com/B
 | Debian 12, Ubuntu 22.04 or newer, Linux Mint | `.deb` |
 | Other Linux distributions, 64-bit | `.AppImage` |
 
-On the first start, point the game at your CD, a folder with its files, or an ISO image. The apps are not signed yet, so macOS and Windows ask you to allow them the first time. Step by step, with what to do if something goes wrong: **[Windows 11](https://bytesnrust.com/spirited-drive/windows-11/)** · **[Mac](https://bytesnrust.com/spirited-drive/macos/)** · **[Linux](https://bytesnrust.com/spirited-drive/linux/)**.
+The first time you start the game, **Spirited Drive Manager** opens and takes you through it: choose your CD, a folder with its files or an ISO image, and where to keep your data. It copies what it needs; then pick a profile and press **Drive**. After that, Spirited Drive opens straight into the game, and the Manager is there when you want to change profile or move your data. The Mac app is signed and notarized by Apple. The Windows app is not signed yet, so Windows asks you to allow it the first time. Step by step, with what to do if something goes wrong: **[Windows 11](https://bytesnrust.com/spirited-drive/windows-11/)** · **[Mac](https://bytesnrust.com/spirited-drive/macos/)** · **[Linux](https://bytesnrust.com/spirited-drive/linux/)**.
 
 Updates: the game tells you when a new version is out.
 
@@ -126,7 +126,7 @@ Spirited Drive contains no EA content. You need your own copy of ***The Need for
 ## Questions
 
 - **Can I play it like the original?** Yes: pick **Stock '96**.
-- **Does it send anything?** An update check at start-up and a few anonymous counters. Each carries the game's version and your system (macOS, Windows or Linux); the API works out the country from the connection and keeps only daily totals: no IP, no ID. When the first run asks for your CD, its window says so before anything is sent. Turn them off in **Customize Spirited Drive**, **Miscellaneous**, **Statistics** (**Off**). What the game sends and how to ask for deletion: [privacy](https://bytesnrust.com/spirited-drive/privacy/).
+- **Does it send anything?** An update check at start-up and a few anonymous counters. Each carries the game's version and your system (macOS, Windows or Linux); the API works out the country from the connection and keeps only daily totals: no IP, no ID. The Manager's welcome says so before anything is sent. Turn them off in **Customize Spirited Drive**, **Miscellaneous**, **Statistics** (**Off**). What the game sends and how to ask for deletion: [privacy](https://bytesnrust.com/spirited-drive/privacy/).
 - **Usage data** is separate and off unless you say yes (a new install is asked once, when the game is installed): sessions, races and their settings, which screens and options you use, network games (never who you play with) and whether the game closed unexpectedly, linked only by a random ID made on your computer. No IP is stored. Switch it with **Customize Spirited Drive**, **Miscellaneous**, **Statistics** (**Usage data** or **Only updates**); the same page shows your ID, to ask for its data to be deleted. **Off**, **Only updates** or **New usage ID** forget the ID: ask first, as data sent under it cannot be asked for afterwards.
 
 ## Help and feedback

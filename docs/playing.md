@@ -1,7 +1,7 @@
 # Playing Spirited Drive
 
-Spirited Drive plays *The Need for Speed SE* (PC, 1996) from your own copy of the game, in one of three modes. You pick one at the
-first start, and you can change it any time on the top row of the Game Mode screen (`‹ Restomod '26 ›`, Left / Right or a click):
+Spirited Drive plays *The Need for Speed SE* (PC, 1996) from your own copy of the game, in one of three modes. You pick one in
+Spirited Drive Manager, which opens at the first start, and you can change it any time on the top row of the Game Mode screen (`‹ Restomod '26 ›`, Left / Right or a click):
 
 - **Stock '96**: the 1996 game as it shipped, 4:3, original menus, only its bugs fixed;
 - **Restored '96**: the same game on a modern screen, widescreen and smooth motion up to 144 fps (start here if unsure);
