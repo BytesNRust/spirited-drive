@@ -223,6 +223,33 @@ static void raw_of_gamepad(SDL_Gamepad *pad, RawPad *out)
     for (int k = 0; k < out->axes; k++) out->axis[k] = SDL_GetGamepadAxis(pad, (SDL_GamepadAxis)k);
 }
 
+/* W6: a wheel's axis the device gave no initial value for reads 0 until its first report; that is no position (a pedal that rests at an end read half pushed: the brake on by itself).
+ * Kept per device and axis until the axis first reads anything but 0; a device with an initial value for an axis is never unreported there. */
+static uint8_t axis_reported[MAX_DEVICES][RAW_MAX_AXES];
+static SDL_JoystickID axis_reported_of[MAX_DEVICES];
+
+static void mark_unreported(SDL_Joystick *j, RawPad *out)
+{
+    const SDL_JoystickID id = SDL_GetJoystickID(j);
+    int slot = -1;
+    for (int d = 0; d < MAX_DEVICES && slot < 0; d++)
+        if (axis_reported_of[d] == id) slot = d;
+    if (slot < 0) {   /* a device first read: each axis starts as reported when SDL has its initial state */
+        for (int d = 0; d < MAX_DEVICES && slot < 0; d++)
+            if (axis_reported_of[d] == 0) slot = d;
+        if (slot < 0) return;
+        axis_reported_of[slot] = id;
+        for (int k = 0; k < RAW_MAX_AXES; k++) {
+            Sint16 initial = 0;
+            axis_reported[slot][k] = k < out->axes && SDL_GetJoystickAxisInitialState(j, k, &initial);
+        }
+    }
+    for (int k = 0; k < out->axes; k++) {
+        if (out->axis[k] != 0) axis_reported[slot][k] = 1;
+        out->unreported[k] = !axis_reported[slot][k];
+    }
+}
+
 /* a stick or wheel's, up to the arrays' sizes */
 static void raw_of_joystick(SDL_Joystick *j, RawPad *out)
 {
@@ -234,6 +261,7 @@ static void raw_of_joystick(SDL_Joystick *j, RawPad *out)
     out->wheel = SDL_GetJoystickType(j) == SDL_JOYSTICK_TYPE_WHEEL;
     for (int k = 0; k < out->buttons; k++) out->button[k] = SDL_GetJoystickButton(j, k) ? 1 : 0;
     for (int k = 0; k < out->axes; k++) out->axis[k] = SDL_GetJoystickAxis(j, k);
+    if (out->wheel) mark_unreported(j, out);
     for (int k = 0; k < out->hats; k++) out->hat[k] = SDL_GetJoystickHat(j, k);
 }
 

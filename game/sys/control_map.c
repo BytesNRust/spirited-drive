@@ -53,6 +53,7 @@ static int amount(const ControlSource *s, const RawPad *r)
     case SRC_AXIS_NEG:
     case SRC_AXIS_FULL: {
         if (s->index < 0 || s->index >= r->axes || s->index >= RAW_MAX_AXES) return 0;
+        if (r->unreported[s->index]) return 0;   /* no report yet: no position, not the middle (W6) */
         int v = axis_of(r, s->index), rest = s->rest;
         if (s->invert) v = clamp(-v, STICK_MIN, STICK_MAX), rest = clamp(-rest, STICK_MIN, STICK_MAX);
         if (s->kind == SRC_AXIS_POS) return clamp(v - rest, 0, PEDAL_MAX);
