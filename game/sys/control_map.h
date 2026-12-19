@@ -19,6 +19,7 @@ typedef struct {
     int buttons, axes, hats;                 /* how many of the arrays below the device has */
     uint8_t button[RAW_MAX_BUTTONS];
     int16_t axis[RAW_MAX_AXES];
+    uint8_t unreported[RAW_MAX_AXES];        /* a wheel's axis the device has sent nothing for yet: SDL reads it 0 until its first report, which is no position (set for wheels only) */
     uint8_t hat[RAW_MAX_HATS];               /* SDL's directions: up 1, right 2, down 4, left 8 */
 } RawPad;
 

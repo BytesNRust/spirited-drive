@@ -139,6 +139,28 @@ static void test_a_wheel_pedal_resting_at_an_end(void)
     CHECK(v.axis[2] > 0x7000 && v.axis[2] < 0x9000);
 }
 
+/* W6 (#549): a wheel's axis that has sent nothing yet reads 0 (SDL gives no value before the first report), the middle of its travel: a pedal that rests at an end then read half pushed,
+ * the brake on by itself with the throttle let go and the lamps lit. A pedal on an axis the device has not reported is released; the same axis once reported is read as ever. */
+static void test_a_pedal_axis_not_yet_reported_is_released(void)
+{
+    PortControls c = port_controls_defaults();
+    c.custom = 1;
+    c.bind[ACT_GAS][0] = (ControlSource){ SRC_AXIS_FULL, 1, 32767, 0 };    /* the owner's wheel: both pedals rest at +32767 */
+    c.bind[ACT_BRAKE][0] = (ControlSource){ SRC_AXIS_FULL, 2, 32767, 0 };
+    RawPad r = wheel(12, 3);
+    r.axis[1] = 32767, r.axis[2] = 0;   /* the throttle let go, the brake axis not reported yet: its 0 is no push */
+    r.unreported[2] = 1;
+    VirtualPad v = control_map_apply(&c, &r);
+    CHECK_EQ_INT(v.axis[2], TOP);
+    CHECK_EQ_INT(v.axis[3], TOP);
+    r.unreported[2] = 0;                /* reported, and truly half way: a half push, as before */
+    v = control_map_apply(&c, &r);
+    CHECK(v.axis[3] > 0x7000 && v.axis[3] < 0x9000);
+    r.axis[2] = -32768;                 /* the brake to the floor */
+    v = control_map_apply(&c, &r);
+    CHECK(v.axis[3] <= 2);
+}
+
 /* Steer left and Steer right on the two halves of one axis steer in proportion, like the pedals: no dead spot or jump at the centre, the ends reached */
 static void test_half_axes_steer_in_proportion(void)
 {
@@ -930,6 +952,7 @@ int main(void)
     test_defaults_are_the_pad_as_it_was();
     test_defaults_buttons();
     test_a_wheel_pedal_resting_at_an_end();
+    test_a_pedal_axis_not_yet_reported_is_released();
     test_half_axes_steer_in_proportion();
     test_the_default_stick_is_two_halves();
     test_a_pushed_half_binds_the_other_side();
