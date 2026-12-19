@@ -229,15 +229,7 @@ void manager_window_pick_zip(void)
     SDL_ShowOpenFileDialog(zip_picked, nullptr, g_win, FILTERS, 1, nullptr, false);
 }
 
-void manager_window_pick_game(void)
-{
-#ifdef _WIN32
-    static const SDL_DialogFileFilter FILTERS[] = { { "Program", "exe" } };
-    SDL_ShowOpenFileDialog(game_picked, nullptr, g_win, FILTERS, 1, nullptr, false);
-#else
-    SDL_ShowOpenFileDialog(game_picked, nullptr, g_win, nullptr, 0, nullptr, false);
-#endif
-}
+void manager_window_pick_game(void) { SDL_ShowOpenFolderDialog(game_picked, nullptr, g_win, nullptr, false); }   // the folder; the program in it is found after
 
 void manager_window_no_chooser(int data) { (data ? data_picked : cd_picked)(nullptr, nullptr, 0); }
 

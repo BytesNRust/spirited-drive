@@ -141,6 +141,14 @@ m --click page_setup --click setup_choose_game --click "pick:$work/Spirited Driv
 has "game chosen: $work/Spirited Drive.app/Contents/MacOS/tnfs"
 m --click page_setup --click setup_choose_game --click "pick:$work/nothing here"
 has "game not chosen: $work/nothing here"
+# CHANGE asks for the game's folder: a folder holding the program gives the program, one without it changes nothing
+mkdir -p "$work/Game Folder" "$work/Empty Folder"
+: > "$work/Game Folder/Spirited Drive.exe"
+m --click page_setup --click setup_choose_game --click "pick:$work/Game Folder"
+has "game chosen: $work/Game Folder/Spirited Drive.exe"
+m --click page_setup --click setup_choose_game --click "pick:$work/Empty Folder"
+has "game not chosen: $work/Empty Folder"
+m --click page_setup --click setup_choose_game --click "pick:$work/Spirited Drive.app"   # what the next test lines expect
 m
 has "game: $work/Spirited Drive.app/Contents/MacOS/tnfs"
 echo "ok"

@@ -517,6 +517,26 @@ static void play_step(Manager *m, PlayRun *run, const char *user, int managed_up
     }
 }
 
+/* a folder picked for the game: the program inside it (the names the game ships under), 0 when it is no folder or holds none */
+static int program_in_folder(const char *folder, char *out, size_t cap)
+{
+    static const char *const NAMES[] = { "tnfs", "tnfs.exe", "Spirited Drive.exe", "spirited-drive" };
+    SDL_PathInfo info;
+    if (!SDL_GetPathInfo(folder, &info) || info.type != SDL_PATHTYPE_DIRECTORY) return 0;
+    for (size_t i = 0; i < sizeof NAMES / sizeof NAMES[0]; i++) {
+        char path[PLAY_GAME_MAX];
+        const size_t n = strlen(folder);
+        if (SDL_snprintf(path, sizeof path, "%s%s%s", folder, n > 0 && folder[n - 1] == '/' ? "" : "/", NAMES[i]) >= (int)sizeof path) continue;
+        if (is_file(path, NULL)) return SDL_snprintf(out, cap, "%s", path) < (int)cap;
+    }
+    int count = 0;
+    char **found = SDL_GlobDirectory(folder, "Spirited-Drive*.AppImage", 0, &count);
+    int ok = 0;
+    if (found != NULL && count > 0) ok = SDL_snprintf(out, cap, "%s/%s", folder, found[0]) < (int)cap;
+    SDL_free(found);
+    return ok;
+}
+
 /* the Choose the game buttons: the file dialog, then what was picked there (an app folder gives its program), kept for the next start */
 static void game_step(Manager *m, char *game, size_t cap, int scripted)
 {
@@ -526,7 +546,8 @@ static void game_step(Manager *m, char *game, size_t cap, int scripted)
     }
     if (m->picked_game[0] == '\0') return;
     char program[PLAY_GAME_MAX];
-    if (!game_find_program_of(m->picked_game, program, sizeof program)) SDL_strlcpy(program, m->picked_game, sizeof program);
+    if (!game_find_program_of(m->picked_game, program, sizeof program) && !program_in_folder(m->picked_game, program, sizeof program))
+        SDL_strlcpy(program, m->picked_game, sizeof program);
     if (is_file(program, NULL) && strlen(program) < cap) {
         SDL_strlcpy(game, program, cap);
         SDL_strlcpy(m->choice.game, program, sizeof m->choice.game);
