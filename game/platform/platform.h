@@ -362,6 +362,10 @@ void platform_forces_buffeting(int level);
 void platform_forces_vibration(int axis, int a, int b, int c);
 void platform_forces_vibration_clear(int axis);
 void platform_forces_vector(int x, int y);
+/* W5: true when the open force-feedback device is a wheel with haptic effects: it takes torque below, not the vector */
+bool platform_forces_wheel(void);
+/* W5: a wheel's steering torque (-100..100, the vector's sign) and its centring spring (0..100, 0 stops it) */
+void platform_forces_torque(int torque, int centring);
 void platform_forces_enable(bool on);
 void platform_forces_clear(void);
 

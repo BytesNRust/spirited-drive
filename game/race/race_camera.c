@@ -1,5 +1,6 @@
 /* The race camera's choice of view (race_camera.h). */
 #include "game/race/race_camera.h"
+#include "game/race/wheel_forces.h"
 
 #include "game/race/race_chase.h"
 #include "game/gfx/x86_int.h"
@@ -50,6 +51,16 @@ void race_send_force(const Car *car, RaceState *race)
     if (x > FORCE_MAX) x = FORCE_MAX;
     else if (x < -FORCE_MAX) x = -FORCE_MAX;
     if (y > FORCE_MAX || y < -FORCE_MAX) y = FORCE_MAX;  /* the original's: a strong backward force reads +100 */
+    if (race->sounds.torque != NULL) {   /* port (wheel_forces): a wheel's torque and centring beside the vector */
+        const int hb = car->index >= 0 && car->index < RACE_CARS ? car->index : -1;
+        const int32_t target = hb < 0 ? 0 : wheel_torque(race->port_front_lateral[hb], car->speed, car->skid_front);
+        const int32_t torque = wheel_smooth(&race->port_torque_smooth, target), centring = wheel_centring(car->speed);
+        if (torque != race->port_torque_sent || centring != race->port_centring_sent) {
+            race->port_torque_sent = torque;
+            race->port_centring_sent = centring;
+            race->sounds.torque(race->sounds.user, torque, centring);
+        }
+    }
     if (x == race->force_x && y == race->force_y) return;
     race->force_x = x;
     race->force_y = y;

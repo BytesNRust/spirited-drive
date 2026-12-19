@@ -539,6 +539,7 @@ void car_driving_physics(Car *car, const CarSpecs *specs, RaceState *race)
     along = specs->unknown_32c * along / 256;
     car->lateral_force = lateral;
     car->along_force = along;
+    if (hb >= 0) race->port_front_lateral[hb] = f.front_lateral;   /* port (wheel_forces): kept for the wheel's torque, read by nothing here */
     accelerate(car, &f, lateral, along);
     move(car, race);
     body_tilt(car, specs);

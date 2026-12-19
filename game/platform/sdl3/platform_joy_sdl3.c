@@ -49,6 +49,7 @@ static SDL_Haptic *haptic;
 static SDL_Joystick *rumbler;
 static int forces_wheel;                /* the forces are on a wheel: what ffb_invert's auto goes by */
 static SDL_Joystick *forces_stick;      /* the wheel or pad the forces are on */
+static SDL_HapticEffectID centring_effect = -1;   /* W5: a wheel's spring toward the middle, by speed */
 static SDL_HapticEffectID spring_effect = -1;   /* W4: a wheel's spring past its rotation */
 static SDL_HapticEffectID jolt_effect = -1, buffeting_effect = -1, vector_effect = -1;
 static SDL_HapticEffectID vibration_effect[VIBRATIONS] = { -1, -1 };
@@ -490,7 +491,7 @@ void platform_forces_close(void)
     haptic = NULL;
     rumbler = NULL;
     rumble_off = false;
-    jolt_effect = buffeting_effect = vector_effect = spring_effect = -1;
+    jolt_effect = buffeting_effect = vector_effect = spring_effect = centring_effect = -1;
     forces_stick = NULL;
     vibration_effect[0] = vibration_effect[1] = -1;
 }
@@ -603,6 +604,26 @@ void platform_forces_vector(int x, int y)
     e.constant.length = SDL_HAPTIC_INFINITY;
     e.constant.level = level_of(f.percent, PERCENT);   /* the steering force: the strength alone */
     run_effect(&vector_effect, &e);
+}
+
+bool platform_forces_wheel(void) { return haptic != NULL && forces_wheel; }
+
+void platform_forces_torque(int torque, int centring)
+{
+    if (haptic == NULL || !forces_wheel) return;
+    platform_forces_vector(torque, 0);   /* the steering axis alone, the sign of Invert FFB and the strength as the vector's */
+    if (centring <= 0 || (SDL_GetHapticFeatures(haptic) & SDL_HAPTIC_SPRING) == 0) {
+        stop_effect(centring_effect);
+        return;
+    }
+    SDL_HapticEffect e;
+    SDL_zero(e);
+    e.condition.type = SDL_HAPTIC_SPRING;
+    e.condition.direction.type = SDL_HAPTIC_STEERING_AXIS;
+    e.condition.length = SDL_HAPTIC_INFINITY;
+    e.condition.right_sat[0] = e.condition.left_sat[0] = 0xa000;
+    e.condition.right_coeff[0] = e.condition.left_coeff[0] = (Sint16)(0x3000 * centring / 100);
+    run_effect(&centring_effect, &e);
 }
 
 void platform_forces_enable(bool on)
