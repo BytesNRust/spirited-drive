@@ -23,7 +23,7 @@ static int32_t key_with(uint32_t buttons, int cancel)
 {
     JoyState j = { 0 };
     j.raw = 1, j.raw_axes = 1;   /* the buttons as read, the axes where they were */
-    const JoyOps ops = { NULL, read_pad };
+    const JoyOps ops = { NULL, read_pad, NULL };
     down = buttons;
     (void)joy_keys(&j, 1, 0, &ops);
     return joy_menu_key(j.button_key, cancel);
@@ -48,7 +48,7 @@ static int32_t read_wheel(void *ctx, int32_t device, uint32_t *buttons, int32_t 
 /* a frame 16 ms on: the key the menus get */
 static int32_t frame(JoyState *j)
 {
-    const JoyOps ops = { NULL, read_wheel };
+    const JoyOps ops = { NULL, read_wheel, NULL };
     clock_ms += 16;
     (void)joy_keys(j, 1, 0, &ops);
     return j->button_key != 0 ? j->button_key : j->dir_key;
@@ -88,9 +88,63 @@ static void stuck_inputs(void)
     CHECK_EQ_INT(after(&j, 6000), SPACE);  /* with no clock: as the exe */
 }
 
+/* W1 (#549): a device the platform calls a wheel is read through its own menu read: the hat moves, the accept and back buttons are the first two bits, and its steering
+ * (axis 0) and pedals (axes 1..3) are not read at all; a device with no such read (a pad, a stick) is read as before, steering and all. */
+static uint32_t wheel_menu_accept, wheel_menu_back;
+static int32_t wheel_menu_dx, wheel_menu_dy, wheel_is_wheel;
+static int32_t menu_of(void *ctx, int32_t device, uint32_t *buttons, int32_t *dx, int32_t *dy)
+{
+    (void)ctx, (void)device;
+    if (!wheel_is_wheel) return 0;
+    *buttons = (wheel_menu_accept ? 1u : 0u) | (wheel_menu_back ? 2u : 0u);
+    *dx = wheel_menu_dx, *dy = wheel_menu_dy;
+    return 1;
+}
+
+static int32_t wheel_menu_key(void)
+{
+    JoyState j = { 0 };
+    j.raw = 1, j.raw_axes = 1, j.x_low = -10, j.x_high = 10, j.y_low = -10, j.y_high = 10;
+    const JoyOps ops = { NULL, read_wheel, menu_of };
+    clock_ms += 16;
+    (void)joy_keys(&j, 1, 0, &ops);
+    return j.button_key != 0 ? j.button_key : j.dir_key;
+}
+
+static void a_wheel_in_the_menus(void)
+{
+    enum { SPACE = 0x20, ENTER = 0xd, UP = 0x4800, DOWN = 0x5000, LEFT = 0x4b00, RIGHT = 0x4d00 };
+    down = 0, steer = 0, wheel_is_wheel = 1;
+    wheel_menu_accept = wheel_menu_back = 0, wheel_menu_dx = wheel_menu_dy = 0;
+    CHECK_EQ_INT(wheel_menu_key(), 0);
+    steer = -100;                                   /* the wheel turned: not a menu key */
+    CHECK_EQ_INT(wheel_menu_key(), 0);
+    steer = 100;
+    CHECK_EQ_INT(wheel_menu_key(), 0);
+    steer = 0, down = 3;                            /* the device's own button bits (a pedal's phantom) are not read either */
+    CHECK_EQ_INT(wheel_menu_key(), 0);
+    down = 0, wheel_menu_dx = -1;
+    CHECK_EQ_INT(wheel_menu_key(), LEFT);
+    wheel_menu_dx = 1;
+    CHECK_EQ_INT(wheel_menu_key(), RIGHT);
+    wheel_menu_dx = 0, wheel_menu_dy = -1;
+    CHECK_EQ_INT(wheel_menu_key(), UP);
+    wheel_menu_dy = 1;
+    CHECK_EQ_INT(wheel_menu_key(), DOWN);
+    wheel_menu_dy = 0, wheel_menu_accept = 1;
+    CHECK_EQ_INT(wheel_menu_key(), SPACE);
+    wheel_menu_accept = 0, wheel_menu_back = 1;
+    CHECK_EQ_INT(wheel_menu_key(), ENTER);          /* joy_menu_key turns it into Escape where the menu cancels */
+    wheel_is_wheel = 0, steer = -100, down = 0, wheel_menu_dx = 1;   /* not a wheel: read as before, the hat of the menu read ignored */
+    CHECK_EQ_INT(wheel_menu_key(), LEFT);
+    down = 1, steer = 0;
+    CHECK_EQ_INT(wheel_menu_key(), SPACE);
+}
+
 int main(void)
 {
     stuck_inputs();
+    a_wheel_in_the_menus();
     enum { SPACE = 0x20, ENTER = 0xd, ESCAPE = 0x1b };
     CHECK_EQ_INT(key_with(0, 0), 0);
     CHECK_EQ_INT(key_with(0, 1), 0);

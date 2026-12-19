@@ -161,6 +161,67 @@ static void test_a_pedal_axis_not_yet_reported_is_released(void)
     CHECK(v.axis[3] <= 2);
 }
 
+/* W1 (#549): a wheel in the menus. Its hat moves (up, down, left, right); its steering and pedals give nothing there; Menu accept and Menu back are buttons (0 and 1 by default) and
+ * the gear paddles (a second pair: the right one accepts, the left goes back). A pad or a keyboard is not read this way at all. */
+static void test_a_wheel_in_the_menus(void)
+{
+    PortControls c = port_controls_defaults();
+    MenuInput m;
+    RawPad r = pad();
+    CHECK_EQ_INT(control_map_menu(&c, &r, &m), 0);          /* a gamepad: the menus read it as before */
+    r = wheel(14, 3), r.hats = 1;
+    CHECK_EQ_INT(control_map_menu(&c, &r, &m), 0);          /* SDL does not call it a wheel (a stick): as before */
+    r.wheel = 1;
+    CHECK_EQ_INT(control_map_menu(&c, &r, &m), 1);
+    CHECK(!m.accept && !m.back && m.dx == 0 && m.dy == 0);
+    r.axis[0] = 32767, r.axis[1] = -32768, r.axis[2] = -32768;   /* the wheel turned full, both pedals floored: nothing moves */
+    CHECK_EQ_INT(control_map_menu(&c, &r, &m), 1);
+    CHECK(!m.accept && !m.back && m.dx == 0 && m.dy == 0);
+    memset(r.axis, 0, sizeof r.axis);
+    r.hat[0] = 8;
+    (void)control_map_menu(&c, &r, &m);
+    CHECK(m.dx == -1 && m.dy == 0);
+    r.hat[0] = 2;
+    (void)control_map_menu(&c, &r, &m);
+    CHECK(m.dx == 1 && m.dy == 0);
+    r.hat[0] = 1;
+    (void)control_map_menu(&c, &r, &m);
+    CHECK(m.dx == 0 && m.dy == -1);
+    r.hat[0] = 4;
+    (void)control_map_menu(&c, &r, &m);
+    CHECK(m.dx == 0 && m.dy == 1);
+    r.hat[0] = 0, r.button[0] = 1;                          /* with no controls.cfg: buttons 0 and 1 */
+    (void)control_map_menu(&c, &r, &m);
+    CHECK(m.accept && !m.back);
+    r.button[0] = 0, r.button[1] = 1;
+    (void)control_map_menu(&c, &r, &m);
+    CHECK(!m.accept && m.back);
+    /* the pad's and the wheel's races are read as before: Menu accept and Menu back (even bound) change nothing of the virtual pad */
+    PortControls bound = c;
+    bound.bind[ACT_MENU_ACCEPT][0] = (ControlSource){ SRC_BUTTON, 3, 0, 0 };
+    bound.bind[ACT_MENU_BACK][0] = (ControlSource){ SRC_BUTTON, 4, 0, 0 };
+    RawPad everything = pad();
+    for (int k = 0; k < 16; k++) everything.button[k] = 1;
+    CHECK_EQ_INT(control_map_apply(&c, &everything).buttons, control_map_apply(&bound, &everything).buttons);
+    CHECK_EQ_INT(control_map_apply(&c, &everything).keys, control_map_apply(&bound, &everything).keys);
+    c.custom = 1;                                           /* the owner's wheel: the paddles are its gear buttons 13 (up) and 12 (down) */
+    c.bind[ACT_GEAR_UP][0] = (ControlSource){ SRC_BUTTON, 13, 0, 0 };
+    c.bind[ACT_GEAR_DOWN][0] = (ControlSource){ SRC_BUTTON, 12, 0, 0 };
+    memset(r.button, 0, sizeof r.button), r.button[13] = 1;
+    (void)control_map_menu(&c, &r, &m);
+    CHECK(m.accept && !m.back);
+    memset(r.button, 0, sizeof r.button), r.button[12] = 1;
+    (void)control_map_menu(&c, &r, &m);
+    CHECK(!m.accept && m.back);
+    c.bind[ACT_MENU_ACCEPT][0] = (ControlSource){ SRC_BUTTON, 5, 0, 0 };   /* rebound in Controls Setup */
+    memset(r.button, 0, sizeof r.button), r.button[5] = 1;
+    (void)control_map_menu(&c, &r, &m);
+    CHECK(m.accept);
+    memset(r.button, 0, sizeof r.button), r.button[0] = 1;
+    (void)control_map_menu(&c, &r, &m);
+    CHECK(!m.accept);
+}
+
 /* Steer left and Steer right on the two halves of one axis steer in proportion, like the pedals: no dead spot or jump at the centre, the ends reached */
 static void test_half_axes_steer_in_proportion(void)
 {
@@ -601,13 +662,13 @@ static void test_hotkeys_have_no_default_button(void)
     const PortControls c = port_controls_defaults();
     RawPad r = pad();
     for (int b = 0; b < 16; b++) r.button[b] = 1;
-    for (int a = ACT_MIRROR; a < ACT_COUNT; a++) {
+    for (int a = ACT_MIRROR; a < ACT_MENU_ACCEPT; a++) {
         CHECK_EQ_INT(c.bind[a][0].kind, SRC_NONE);
         CHECK_EQ_INT(c.bind[a][1].kind, SRC_NONE);
         CHECK_EQ_INT(control_map_apply(&c, &r).keys & (1u << a), 0);   /* every button down: still none of them */
         CHECK(strcmp(control_map_action_name((PortAction)a), NAME[a - ACT_MIRROR]) == 0);
     }
-    for (int a = ACT_MIRROR; a < ACT_COUNT; a++) {
+    for (int a = ACT_MIRROR; a < ACT_MENU_ACCEPT; a++) {
         const PortControls bound = control_map_assign(&c, (PortAction)a, 0, (ControlSource){ SRC_BUTTON, 7, 0, 0 });
         RawPad one = pad();
         one.button[7] = 1;
@@ -1091,6 +1152,7 @@ int main(void)
     test_a_wheel_pedal_resting_at_an_end();
     test_a_pedal_axis_not_yet_reported_is_released();
     test_a_wheel_leaves_its_fine_steering();
+    test_a_wheel_in_the_menus();
     test_half_axes_steer_in_proportion();
     test_the_default_stick_is_two_halves();
     test_a_pushed_half_binds_the_other_side();

@@ -2167,7 +2167,7 @@ static void test_the_hotkey_page_defaults_and_cancel(void)
     int keys[80], n = 0;
     for (int i = 0; i < 6; i++) keys[n++] = DOWN, keys[n++] = 0;
     keys[n++] = ENTER, keys[n++] = 0;
-    for (int i = 0; i < ACT_COUNT - ACT_MIRROR + 2; i++) keys[n++] = DOWN, keys[n++] = 0;   /* Pause and Race menu are here too */
+    for (int i = 0; i < ACT_MENU_ACCEPT - ACT_MIRROR + 2; i++) keys[n++] = DOWN, keys[n++] = 0;   /* Pause and Race menu are here too */
     keys[n++] = ENTER, keys[n++] = 0;   /* Defaults, the row after the hotkeys */
     run(&d, keys, n, PADS(idle()));
     CHECK_EQ_INT(d.port.bind[ACT_DASH_MAP][0].kind, SRC_NONE);

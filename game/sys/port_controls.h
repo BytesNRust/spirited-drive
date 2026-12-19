@@ -37,6 +37,7 @@ typedef enum {
     ACT_DASH_MAP,                       /* M (0x32): the dash map */
     ACT_NEXT_CAR, ACT_PREV_CAR,         /* the next and the previous car's view, as Alt + Ctrl + n (RACE_KEYS_PAD_NEXT_CAR, _PREV_CAR) */
     ACT_TACH,                           /* T (0x14): the rev counter of the external views (Restomod) */
+    ACT_MENU_ACCEPT, ACT_MENU_BACK,     /* a wheel's menus only (control_map_menu): accept and back; a pad and a keyboard have their own */
     ACT_COUNT
 } PortAction;
 

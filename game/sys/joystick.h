@@ -49,6 +49,9 @@ typedef struct {
     /* 0048d1d0 (cdecl device, &buttons, &x, &y, &z, &r, 0, 0, 0): 0 when
      * there is nothing to read */
     int32_t (*read)(void *ctx, int32_t device, uint32_t *buttons, int32_t axis[JOY_AXES]);
+    /* port (#549), optional: the device read as a wheel in the menus. 1 when it is one: bit 0 of *buttons is accept, bit 1 back, and *dx, *dy (-1, 0, 1) the hat; its axes are then
+     * not read for the menus. 0 (or no such read): the device is read as before. */
+    int32_t (*menu)(void *ctx, int32_t device, uint32_t *buttons, int32_t *dx, int32_t *dy);
 } JoyOps;
 
 /* 0043da50 (eax the buttons): each button kept by its 004fce1e flag (the

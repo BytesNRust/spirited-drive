@@ -437,6 +437,16 @@ bool platform_joy_read(int device, uint32_t *buttons, int32_t axis[4])
     return true;
 }
 
+int platform_joy_menu(int device, uint32_t *buttons, int *dx, int *dy)
+{
+    RawPad raw;
+    MenuInput m;
+    if (!platform_joy_raw(device, &raw) || !control_map_menu(bindings(), &raw, &m)) return 0;
+    *buttons = (m.accept ? 1u : 0u) | (m.back ? 2u : 0u);
+    *dx = m.dx, *dy = m.dy;
+    return 1;
+}
+
 /* the strength the forces are felt at: controls.cfg's, as platform_controls_set last left it */
 static Sint16 level_of(int percent, int group)
 {

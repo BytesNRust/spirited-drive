@@ -48,7 +48,7 @@ static int32_t pad_y(int gas, int brake, int brake_wins)
     the_axis[0] = the_axis[1] = MID;
     the_axis[2] = BOTTOM - gas * (BOTTOM / 100);   /* gas, brake: 0..100 % pulled */
     the_axis[3] = BOTTOM - brake * (BOTTOM / 100);
-    const JoyOps ops = { NULL, read_pad };
+    const JoyOps ops = { NULL, read_pad, NULL };
     joy_pad_read(&j, &s, &ops);
     return j.pad_y;
 }

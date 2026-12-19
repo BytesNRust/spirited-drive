@@ -32,7 +32,7 @@ static int position_of(int push)
     JoyStart start;
     memset(&start, 0, sizeof start);
     start.present = 1;
-    const JoyOps ops = { NULL, read_stick };
+    const JoyOps ops = { NULL, read_stick, NULL };
     the_axis[0] = MIDDLE + push;
     the_axis[1] = the_axis[2] = the_axis[3] = MIDDLE;
     joy_pad_read(&j, &start, &ops);

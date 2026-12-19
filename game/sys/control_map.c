@@ -14,7 +14,7 @@ enum {
     /* the gamepad's own buttons and axes (SDL_GamepadButton / SDL_GamepadAxis), for what is not bindable */
     PAD_BACK = 4, PAD_START = 6, PAD_LEFT_STICK = 7, PAD_RIGHT_STICK = 8, PAD_LEFT_SHOULDER = 9,
     PAD_RIGHT_SHOULDER = 10, PAD_DPAD_UP = 11, PAD_DPAD_DOWN = 12, PAD_AXIS_LEFTY = 1,
-    SPEED_REFERENCE = 60 << 16, HAT_UP = 1, HAT_DOWN = 4, BUTTON_BITS = 4, FIRST_EXTRA_BIT = 4, EXTRA_PAD_BUTTONS = 6
+    SPEED_REFERENCE = 60 << 16, HAT_UP = 1, HAT_RIGHT = 2, HAT_DOWN = 4, HAT_LEFT = 8, BUTTON_BITS = 4, FIRST_EXTRA_BIT = 4, EXTRA_PAD_BUTTONS = 6
 };
 
 /* the pad's buttons after the four actions, in XInput's WinMM order (platform_joy_sdl3.c's old PAD_ORDER from 4) */
@@ -269,6 +269,20 @@ static VirtualPad pass_through(const PortControls *c, const RawPad *r)
     return v;
 }
 
+int control_map_menu(const PortControls *c, const RawPad *raw, MenuInput *out)
+{
+    if (raw->gamepad || !raw->wheel) return 0;
+    const int hat = raw->hats > 0 ? raw->hat[0] : 0;
+    out->dx = hat & HAT_RIGHT ? 1 : hat & HAT_LEFT ? -1 : 0;
+    out->dy = hat & HAT_DOWN ? 1 : hat & HAT_UP ? -1 : 0;
+    /* with no source of its own (the default: none, so a button is not taken from the gears by it) Menu accept is the first button and Menu back the second */
+    const int own_accept = c->bind[ACT_MENU_ACCEPT][0].kind != SRC_NONE || c->bind[ACT_MENU_ACCEPT][1].kind != SRC_NONE;
+    const int own_back = c->bind[ACT_MENU_BACK][0].kind != SRC_NONE || c->bind[ACT_MENU_BACK][1].kind != SRC_NONE;
+    out->accept = (own_accept ? action_pressed(c, ACT_MENU_ACCEPT, raw) : button_down(raw, 0)) || action_pressed(c, ACT_GEAR_UP, raw);
+    out->back = (own_back ? action_pressed(c, ACT_MENU_BACK, raw) : button_down(raw, 1)) || action_pressed(c, ACT_GEAR_DOWN, raw);
+    return 1;
+}
+
 VirtualPad control_map_apply(const PortControls *c, const RawPad *raw)
 {
     if (!raw->gamepad && !c->custom) return pass_through(c, raw);
@@ -445,7 +459,7 @@ const char *control_map_action_name(PortAction act)
     static const char *const NAME[ACT_COUNT] = { "Analog steering", "Steer left", "Steer right", "Accelerate", "Brake",
                                                  "Gear up", "Gear down", "Camera", "Handbrake", "Horn", "Pause",
                                                  "Race menu", "Nitro", "Look back", "Rear-view mirror", "Police radar", "View distance",
-                                                 "Sound on and off", "Rival markers", "HUD", "Top row", "Replay", "3D stats", "Dash map", "Next car view", "Previous car view", "Rev counter" };
+                                                 "Sound on and off", "Rival markers", "HUD", "Top row", "Replay", "3D stats", "Dash map", "Next car view", "Previous car view", "Rev counter", "Menu accept", "Menu back" };
     return act >= 0 && act < ACT_COUNT ? NAME[act] : "";
 }
 
