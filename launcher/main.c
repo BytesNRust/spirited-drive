@@ -640,7 +640,7 @@ int main(int argc, char **argv)
                 if (ui_probe_find("setup_why", &x, &y, &w, &h)) printf("error box: %.0f|%.0f|%.0f|%.0f\n", x, y, w, h);
             }
             if (m.page == PAGE_SETUP && m.first_welcome) printf("welcome state: %s\nwelcome next: %s\n", MANAGER_WELCOME_STATE, MANAGER_WELCOME_NEXT);
-            if (m.page == PAGE_SETUP && !m.first_welcome && m.copy.state == SETUP_COPY_ASK_USAGE) printf("usage lead: %s\nusage question: %s\n", MANAGER_USAGE_LEAD, MANAGER_USAGE_ASK);
+            if (m.page == PAGE_SETUP && !m.first_welcome && m.copy.state == SETUP_COPY_ASK_USAGE) printf("usage question: %s\n", MANAGER_USAGE_ASK);
             if (m.page == PAGE_INSTALLED) printf("mods note: %s\n", MANAGER_MODS_NOTE);
             if (m.page == PAGE_PLAY) printf("about: %s\n", manager_profile_about(&m));
             if (m.page == PAGE_PLAY || m.page == PAGE_SETUP) {   // the two pages with the status block
