@@ -23,6 +23,10 @@ int controls_plus_bar(const PortControls *c, const RawPad *raw, int bar)
 {
     if (c == NULL || raw == NULL || bar < 0 || bar >= BAR_COUNT) return 0;
     const VirtualPad v = control_map_apply(c, raw);
+    if (bar == BAR_STEER && v.fine != VIRTUAL_NO_FINE) {   /* a wheel: its fine steering, as the race reads it, not the car's 33 steps (a few degrees from the centre read 0 until the first step, then jumped) */
+        const long long f = v.fine;
+        return (int)((f * 100 + (f < 0 ? -16383 : 16383)) / 32767);
+    }
     if (bar == BAR_STEER) return (int)((v.axis[0] - 0x8000) * 100 / (v.axis[0] > 0x8000 ? 0x7fff : 0x8000));   /* the centre is 0x8000: a step less to the right than to the left */
     const int32_t released = 0xffff, at = v.axis[bar == BAR_GAS ? 2 : 3];
     return (int)((released - at) * 100 / (released - 1));   /* floored is 1, not 0: twice control_map's 0x7fff */

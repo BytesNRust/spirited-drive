@@ -2416,8 +2416,27 @@ static void test_controller_buttons_has_a_defaults_row(void)
     }
 }
 
+/* a wheel turned a few degrees from the centre moves the input bar in proportion: the bar reads the wheel's fine steering, not the car's 33 steps (which left it at 0 until the turn
+ * caught the first step and then jumped) */
+static void test_a_small_wheel_turn_moves_the_steering_bar_in_proportion(void)
+{
+    PortControls c = port_controls_defaults();
+    RawPad w = idle_wheel();
+    w.wheel_turn = 360;   /* the wheel's own turn is the player's rotation: the whole axis is the full steer */
+    for (int i = 0; i < 4; i++) {
+        static const int PERCENT[4] = { 2, 4, 8, 20 };
+        w.axis[0] = (int16_t)(32767 * PERCENT[i] / 100);
+        const int right = controls_plus_bar(&c, &w, BAR_STEER);
+        CHECK(right >= PERCENT[i] - 1 && right <= PERCENT[i] + 1);
+        w.axis[0] = (int16_t)(-32768 * PERCENT[i] / 100);
+        const int left = controls_plus_bar(&c, &w, BAR_STEER);
+        CHECK(left <= -(PERCENT[i] - 1) && left >= -(PERCENT[i] + 1));
+    }
+}
+
 int main(void)
 {
+    test_a_small_wheel_turn_moves_the_steering_bar_in_proportion();
     test_the_hub_opens_first();
     test_the_hub_is_two_groups();
     test_the_hub_has_keyboard_hotkeys_after_keyboard_keys_and_a_fixed_line();
