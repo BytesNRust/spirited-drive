@@ -7,6 +7,7 @@
 #include "manager_draw.h"
 #include "manager_fonts.h"
 #include "manager_play_page.h"
+#include "manager_words.h"
 #include "ui_probe.h"
 
 #include <SDL3/SDL.h>
@@ -48,6 +49,13 @@ void says(const Page &p, float x, float y, const char *text, ImU32 colour, float
     const float shadow = shadow_of(pt) * p.s;
     p.d->AddText(ImGui::GetFont(), pt * p.s, ImVec2(p.x(x) + shadow, p.y(y) + shadow), SHADOW, text, nullptr, width * p.s);
     p.d->AddText(ImGui::GetFont(), pt * p.s, ImVec2(p.x(x), p.y(y)), colour, text, nullptr, width * p.s);
+}
+
+// the state line: white and heavier than the lines around it (the face has no bold, so it is drawn twice, a hair apart)
+void says_state(const Page &p, float x, float y, const char *text, float pt, float width)
+{
+    says(p, x, y, text, STATE, pt, width);
+    p.d->AddText(ImGui::GetFont(), pt * p.s, ImVec2(p.x(x) + 0.8f * p.s, p.y(y)), STATE, text, nullptr, width * p.s);
 }
 
 const float BUTTON_GAP = 140.0f;   // from a row's CHANGE to its OPEN
@@ -261,7 +269,7 @@ void usage_row(Manager *m, const Page &p)
     char line[64];
     SDL_snprintf(line, sizeof line, "USAGE DATA: %s", on ? "ON" : "OFF");
     put(p, p.x(TEXT_X), p.y(top), line, LABEL_PT, CREAM);
-    says(p, TEXT_X, top + 34, on ? "Anonymous counts are shared: version and system only." : "Nothing is shared.", DIM, SMALL_PT, says_width(p) + 100);
+    says_state(p, TEXT_X, top + 34, on ? "Anonymous counts are shared: version and system only." : "Nothing is shared.", SMALL_PT, says_width(p) + 100);
     if (word(p, "setup_usage", on ? "TURN OFF" : "TURN ON", end_of(p), top, on || m->usage_can_turn_on)) m->usage_asked = 1;   // shaded when the update check, the one control above it, is off
 }
 
@@ -303,15 +311,22 @@ void first_welcome(Manager *m, const Page &p)
 {
     const float top = ROW_TOP[0];
     put(p, p.x(TEXT_X), p.y(top), "WELCOME", LABEL_PT, CREAM);
-    static const char *const TEXT =
-        "Spirited Drive is The Need for Speed (1996) on a new open-source engine.\n"
-        "Your CD is copied and the game is ready. The disc can go back to its shelf for good.\n\n"
-        "This is Spirited Drive Manager. Next, pick how you want to play, from the 1996 original to everything new, and press Drive.";
+    static const char *const INTRO = "Spirited Drive is The Need for Speed (1996) on a new open-source engine.";
+    static const char *const AFTER = "The disc can go back to its shelf for good.\n\nThis is Spirited Drive Manager. " MANAGER_WELCOME_NEXT;
     static const char *const MANAGED =
         "\n\nFrom now on, Play opens the game. To open the Manager instead, change \"Open at start\" in your launcher's settings for this game.";
+    const float pt = TEXT_PT - 2.0f, width = says_width(p) + 100;
+    float y = top + 40;
+    says(p, TEXT_X, y, INTRO, CREAM, pt, width);
+    y += ImGui::GetFont()->CalcTextSizeA(pt * p.s, 1e6f, width * p.s, INTRO).y / p.s + 8.0f;
+    says_state(p, TEXT_X, y, MANAGER_WELCOME_STATE, pt, width);   // apart, in the state colour: the player's question here is whether the CD is wanted again
+    ImGui::SetCursorScreenPos(ImVec2(p.x(TEXT_X), p.y(y)));
+    ImGui::Dummy(ImVec2(width * p.s, pt * p.s));
+    ui_probe("welcome_state");
+    y += pt + 8.0f;
     char text[600];
-    SDL_snprintf(text, sizeof text, "%s%s", TEXT, m->managed ? MANAGED : "");
-    says(p, TEXT_X, top + 40, text, CREAM, TEXT_PT - 2.0f, says_width(p) + 100);
+    SDL_snprintf(text, sizeof text, "%s%s", AFTER, m->managed ? MANAGED : "");
+    says(p, TEXT_X, y, text, CREAM, pt, width);
     says(p, TEXT_X, PANEL_BOTTOM - 76,   // the counts of this first start are sent from here on
          "The Manager sends anonymous counts (version and system only).\n"
          "To turn this off: Customize Spirited Drive, Miscellaneous, Updates and statistics.", DIM, SMALL_PT, end_of(p) - TEXT_X);
@@ -321,7 +336,9 @@ void first_welcome(Manager *m, const Page &p)
 // once the CD is copied: the one question of a first start, instead of the rows
 void usage_question(Manager *m, const Page &p)
 {
-    says(p, TEXT_X, ROW_TOP[0], FIRST_RUN_USAGE_TEXT, CREAM, TEXT_PT, end_of(p) - TEXT_X);
+    char question[1200];
+    manager_usage_text(question, sizeof question);
+    says(p, TEXT_X, ROW_TOP[0], question, CREAM, TEXT_PT, end_of(p) - TEXT_X);
     char yes[16], no[16];   // Yes and No of the same weight
     upper(yes, sizeof yes, FIRST_RUN_BUTTON_YES);
     upper(no, sizeof no, FIRST_RUN_BUTTON_NO);
