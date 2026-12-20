@@ -190,6 +190,10 @@ static void test_rumble_strength_in_the_file(void)
     const char *old = "ffb_strength=60\n";   /* a file from before the value: the pad keeps the strength it had */
     c = port_controls_parse(old, strlen(old));
     CHECK_EQ_INT(c.rumble_strength, 60);
+    const char *gain = "ffb_strength=150\n";   /* the wheel's gain goes to 200 %; a pad that took it from a file without its own value stays at 100 */
+    c = port_controls_parse(gain, strlen(gain));
+    CHECK_EQ_INT(c.ffb_strength, 150);
+    CHECK_EQ_INT(c.rumble_strength, 100);
     const char *none = "deadzone=10\n";
     c = port_controls_parse(none, strlen(none));
     CHECK_EQ_INT(c.rumble_strength, 100);
@@ -284,7 +288,7 @@ static void test_a_preset_of_before_becomes_a_curve(void)
 static void test_bad_lines_keep_the_default(void)
 {
     const char *text = "bogus=button1\ngas=button-3\ndeadzone=90\nendstop=30\ncurve=5\nlinearity=99\nspeedsteer=101\ncal_steer=1,2\ncal_steer=5,5,9\ncal_gas=7,7\ncal_brake=1,70000\ncal_guid=zz\ngas_deadzone=51\ngas_endstop=49\ngas_linearity=301\ngas_invert=2\nbrake_deadzone=-1\nbrake_endstop=x\nbrake=axis99\nsensitivity=10\nno equals sign\n"
-                       "gear_up=hat0.3x\nffb_strength=101\nsteer=axis0@40000\nhorn=hat0.0\npause=hat0.16\ngear_down=button7,bogus\n";
+                       "gear_up=hat0.3x\nffb_strength=201\nsteer=axis0@40000\nhorn=hat0.0\npause=hat0.16\ngear_down=button7,bogus\n";
     const PortControls bad = port_controls_parse(text, strlen(text)), want = port_controls_defaults();
     check_same(&bad, &want);
     const PortControls empty = port_controls_parse("", 0);

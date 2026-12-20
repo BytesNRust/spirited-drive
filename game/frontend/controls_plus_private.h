@@ -71,7 +71,7 @@ static const char *const BAR_LABEL[BAR_COUNT] = { "Steering", "Throttle", "Brake
 static const char *const TUNE_LABEL[TUNE_ALL] = { "Dead zone", "Sensitivity", "End stop", "Steering curve", "Speed sensitivity (gamepad)", "Wheel rotation", "Gas dead zone", "Gas end stop", "Gas curve", "Brake dead zone", "Brake end stop", "Brake curve", "Force feedback", "Rumble", "Road effects", "Impacts", "Steering force", "Centring", "Tyre slip" };
 static const char *const CURVE_NAME[CURVE_COUNT] = { "Auto", "Linear", "Original", "Soft", "Very soft" };
 static const int TUNE_MIN[TUNE_ALL] = { 0, 50, 50, CURVE_AUTO, 0, WHEEL_ROTATION_MIN, 0, 50, LINEAR_AT, 0, 50, LINEAR_AT, 0, 0, 0, 0, 0, 0, 0 };
-static const int TUNE_MAX[TUNE_ALL] = { 50, 200, 100, CURVE_COUNT - 1, 100, WHEEL_ROTATION_MAX, 50, 100, 300, 50, 100, 300, 100, 100, 100, 100, 100, 100, 100 };
+static const int TUNE_MAX[TUNE_ALL] = { 50, 200, 100, CURVE_COUNT - 1, 100, WHEEL_ROTATION_MAX, 50, 100, 300, 50, 100, 300, FFB_GAIN_MAX, 100, 100, 100, 100, 100, 100 };
 static const int TUNE_STEP[TUNE_ALL] = { STEP, STEP, STEP, 1, STEP, WHEEL_ROTATION_STEP, STEP, STEP, 0, STEP, STEP, 0, STEP, STEP, STEP, STEP, STEP, STEP, STEP };   /* a pedal's curve steps by name (pedal_curve) */
 static const int TUNE_NEUTRAL[TUNE_ALL] = { 0, 100, 100, CURVE_AUTO, 0, WHEEL_ROTATION_DEFAULT, 0, 100, LINEAR_AT, 0, 100, LINEAR_AT, 100, 100, 100, 100, 100, 100, 100 };   /* what a zero-initialised or out-of-range field counts as */
 

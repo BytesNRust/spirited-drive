@@ -55,6 +55,7 @@ typedef enum { SRC_NONE, SRC_BUTTON, SRC_AXIS_POS, SRC_AXIS_NEG, SRC_AXIS_FULL, 
 
 /* index: the button, axis or hat; rest: an axis's value when untouched (-32768..32767), a hat's direction mask (SDL's
  * up 1, right 2, down 4, left 8); invert: the axis the other way */
+enum { FFB_GAIN_MAX = 200 };   /* the wheel's force feedback gain, in %: 100 is the effect as the game makes it, past it is a lift for weak wheels (see control_map_force) */
 typedef struct { SourceKind kind; int index; int rest; int invert; } ControlSource;
 
 enum { PAD_GUID_SIZE = 33, PAD_NAME_SIZE = 80 };
@@ -82,7 +83,7 @@ typedef struct {
     int speedsteer;                      /* 0..100 %: the steering counts for this much less at the reference speed (control_map_set_speed); 0, off */
     int endstop;                         /* 50..100 %: the part of the steering's travel (after the dead zone) that is the full steer; 100 (0 as zero-initialised counts as 100) */
     int wheel_rotation;                  /* 180..900 degrees, a wheel only: the turn from lock to lock that is the full steer (0 counts as 360); 360 */
-    int ffb_strength;                    /* 0..100 %; 30: a wheel's force */
+    int ffb_strength;                    /* 0..200 %; 30: a wheel's force (past 100 lifts a weak wheel, softly pressed at the top: control_map_force) */
     int rumble_strength;                 /* 0..100 %; 100: a pad's rumble (a file without it takes ffb_strength's, as before the two were apart) */
     int ffb_road;                        /* 0..100 %: the road's surface shake, on top of the strength; 100 */
     int ffb_impacts;                     /* 0..100 %: the kicks (cars, walls, knocked scenery, a crash's shake, the gear's thump), on top of the strength; 100 */

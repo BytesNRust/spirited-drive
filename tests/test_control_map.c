@@ -997,7 +997,23 @@ static void test_force_strength_scales_the_games_level(void)
     CHECK_EQ_INT(control_map_force(-80, 50), -40);    /* a force's direction stays */
     CHECK_EQ_INT(control_map_force(150, 100), 100);   /* never past 100 */
     CHECK_EQ_INT(control_map_force(-150, 100), -100);
-    CHECK_EQ_INT(control_map_force(90, 300), 90);     /* a strength past 100 is 100 */
+    /* a gain past 100 % lifts the weak effects at once and presses the strong ones toward the top softly (never past it, never a flat clip) */
+    CHECK_EQ_INT(control_map_force(20, 200), 40);     /* under the knee (50 at 200 %): exactly the gain */
+    CHECK_EQ_INT(control_map_force(-20, 200), -40);
+    CHECK_EQ_INT(control_map_force(100, 200), 100);   /* the top stays the top (200 would clip, the curve's 87 is under its own value) */
+    CHECK_EQ_INT(control_map_force(90, 200), 90);
+    CHECK_EQ_INT(control_map_force(70, 200), 82);     /* between: the curve, 50 + 90 * 50 / 140 */
+    CHECK_EQ_INT(control_map_force(50, 200), 75);
+    CHECK_EQ_INT(control_map_force(-70, 200), -82);
+    CHECK_EQ_INT(control_map_force(90, 300), control_map_force(90, 200));   /* 200 % is the most */
+    int last = -1;
+    for (int p = 0; p <= 100; p++) {                  /* rising with the effect, and never past 100 */
+        const int o = control_map_force(p, 200);
+        CHECK(o >= last && o <= 100);
+        last = o;
+    }
+    for (int k = 100; k <= 200; k += 10) CHECK(control_map_force(100, k) >= control_map_force(100, k - 10));   /* and with the gain */
+    CHECK_EQ_INT(control_map_force(100, 100), 100);   /* up to 100 % nothing is pressed */
     CHECK_EQ_INT(control_map_force(90, -5), 0);       /* and one below 0 is 0 */
     CHECK_EQ_INT(control_map_force(1, 50), 0);        /* cut toward zero */
 }

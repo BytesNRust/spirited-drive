@@ -404,8 +404,10 @@ static void test_tuning_stays_in_range(void)
     CHECK_EQ_INT(c.sensitivity, 200);
     for (int i = 0; i < 40; i++) controls_plus_tune(&c, TUNE_SENSITIVITY, -1);
     CHECK_EQ_INT(c.sensitivity, 50);
-    for (int i = 0; i < 40; i++) controls_plus_tune(&c, TUNE_FORCE, 1);
-    CHECK_EQ_INT(c.ffb_strength, 100);
+    for (int i = 0; i < 60; i++) controls_plus_tune(&c, TUNE_FORCE, 1);
+    CHECK_EQ_INT(c.ffb_strength, 200);                         /* the wheel's gain goes past 100 %, to 200 */
+    for (int i = 0; i < 40; i++) controls_plus_tune(&c, TUNE_RUMBLE, 1);
+    CHECK_EQ_INT(c.rumble_strength, 100);                      /* a pad's rumble stops at 100 */
     c.ffb_strength = 25;                                       /* 1 % steps below 20 %, 5 % from there */
     controls_plus_tune(&c, TUNE_FORCE, -1); CHECK_EQ_INT(c.ffb_strength, 20);
     controls_plus_tune(&c, TUNE_FORCE, -1); CHECK_EQ_INT(c.ffb_strength, 19);
