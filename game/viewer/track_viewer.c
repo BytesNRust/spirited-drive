@@ -8,6 +8,7 @@
 #include "game/race/track_traits.h"
 #include "viewer/drive_session.h"
 #include "viewer/track_viewer_cars.h"
+#include "viewer/track_viewer_internal.h"
 #include "viewer/shine_class.h"
 #include "game/race/car_registry.h"
 #include "game/sys/car_pieces.h"
@@ -145,14 +146,6 @@ static void drive_wide_setup(void)
     drive_wide.ready = 0;
 }
 
-enum {
-    HEAD_TO_HEAD = 1,       /* RaceField.race_type */
-    SINGLE_RACE = 2,
-    DRIVE_SEED = 0x2b67,    /* 004fb7f4's stand-in for --drive without the menus */
-    REPLAY_KIND = 1,        /* 00524e9f for a replay played back (0042c498's 1..3): any set */
-    WARRIOR_CAR = 11        /* the secret car (CONCEPTCAR), "Traffc" */
-};
-
 /* Slot 0 the human's `model`, then the other race models (0..7) as
  * computer racers (a single race, as test_race runs it); racers 1 drives
  * alone. race_type 0..3: the cars 0042702c sets for it, the police and
@@ -215,7 +208,7 @@ static void replay_begin(void)
 
 /* port (replay extras): the replay's own moon, gravity and gravel when its record has them; NULL for a race, or a replay without them
  * (the CD's, an older port's), which takes the switches as they are now */
-static const ReplayConditions *replay_extras(void)
+const ReplayConditions *drive_replay_extras(void)
 {
     return replay_of != NULL && replay_of->conditions_known && replay_of->conditions.extras_known ? &replay_of->conditions : NULL;
 }
@@ -223,14 +216,14 @@ static const ReplayConditions *replay_extras(void)
 /* port: the moon's textures on Rusty Springs' rally (lunar_springs.h): the mode's file's switch, a replay's own */
 static int drive_moon(void)
 {
-    const ReplayConditions *x = replay_extras();
+    const ReplayConditions *x = drive_replay_extras();
     return x != NULL ? x->moon : race_extras().lunar_springs;
 }
 
 /* port: lunar_gravity (lunar_springs.h): the moon's race takes the moon's pull and grip (track_gravity.h); a replay's own */
-static int lunar_gravity_race(const char *name, int arcade)
+int drive_lunar_gravity_race(const char *name, int arcade)
 {
-    const ReplayConditions *x = replay_extras();
+    const ReplayConditions *x = drive_replay_extras();
     if (x != NULL) return x->lunar_gravity;
     const PortExtras e = race_extras();
     return lunar_gravity_active(race_sim_track_index(name), arcade, e.lunar_springs, e.lunar_gravity);
@@ -239,7 +232,7 @@ static int lunar_gravity_race(const char *name, int arcade)
 /* port (tunnel_dry): how much rain reaches each node, from the road's own property bytes (wet_zones.h): the places file's tunnels and Coastal's galleries, as the weather's looks; kept for the race's life, the next drive frees it */
 static uint8_t *drive_wet_open;
 
-static int drive_snow;   /* port (snow_weather): this race's track is a snowy one (its places file's `snow 1`) and the switch is on; set before the field is made */
+int drive_snow;   /* port (snow_weather): this race's track is a snowy one (its places file's `snow 1`) and the switch is on; set before the field is made */
 
 static const Tri *drive_wet_tri;   /* what drive_wet_open was made from, for the light editor's reload (drive_wet_reload) */
 static char drive_wet_name[16];
@@ -265,115 +258,6 @@ int drive_wet_reload(void)
     free(again);
     port_log("wet zones: %s made again\n", drive_wet_name);
     return 1;
-}
-
-static CarSpecs human_specs[RACE_PLAYERS];  /* a link race's other humans' */
-
-/* The race field for a race: its racers, type and counts, seed, flags and mirroring; the racer count the field settles on. */
-static int drive_field_init(RaceField *field, const char *name, int racers, int race_type, uint32_t seed, uint32_t flags)
-{
-    memset(field, 0, sizeof *field);
-    field->racers = racers;
-    field->race_type = racers > 1 ? SINGLE_RACE : 0;
-    if (race_type >= 0) {
-        field->race_type = race_type;
-        race_field_counts(field, track_traits_of_stem(name).traffic, track_traits_of_stem(name).police, flags, drive_link_on);  /* 0052b312: no police in a link game */
-        racers = field->racers;
-    }
-    field->seed = seed;
-    field->track_flags = flags;
-    field->mirrored = drive_menus_on ? drive_menus.variant_m != 0 : 0;  /* 004fbad8 / 004fbadc: the cheats' and track select's */
-    return racers;
-}
-
-/* The field's entries: the racers' names and cars, the menus' and the opponent's picks, the link machines' entries and specs; 0 if a human's specs do not load. */
-static int drive_field_entries(RaceField *field, const char *data_root, int model, int racers, const uint8_t *entries)
-{
-    drive_cars.data_root = data_root;
-    drive_cars.tint.tint = (RacePaletteTint){ 0x10000, 0x100, 0, 0x100, 0x100 };
-    drive_cars.tint.tint_ready = 1;
-    for (int i = 0, next = 0; i < racers; i++) {
-        if (i > 0 && next == model) next++;
-        const int m = i == 0 ? model : next++;  /* the others: the 8 race models in order */
-        if (i == 0) snprintf(field->entries[i].name, sizeof field->entries[i].name, "%s",
-                             drive_menus_on && drive_menus.name != NULL ? drive_menus.name : "Player");
-        else snprintf(field->entries[i].name, sizeof field->entries[i].name, "%s", car_model_names[m]);
-        field->entries[i].car = m;
-        field->entries[i].automatic = 1;
-    }
-    if (drive_menus_on) {
-        field->entries[0].automatic = drive_menus.automatic, field->entries[0].anti_lock = drive_menus.anti_lock;
-        field->entries[0].traction = drive_menus.traction;
-        if (field->race_type == HEAD_TO_HEAD && racers > 1) field->entries[1].car = drive_menus.opponent;
-    }
-    /* port, for the checks: TNFS_OPPONENT=<car 0..7, 11> the head to head opponent without the menus */
-    const char *opponent = getenv("TNFS_OPPONENT");
-    if (!drive_menus_on && opponent != NULL && field->race_type == HEAD_TO_HEAD && racers > 1) {
-        const int car = atoi(opponent);
-        if ((car >= 0 && car <= 7) || car == WARRIOR_CAR) field->entries[1].car = car;
-    }
-    /* A single race with the other entry's car 8 gets 00457870's field of eight different cars (004c5628); any other
-     * car there races seven copies of it. The menus' pick (0042702c's second record) is that entry; --drive without
-     * them stands in with the whole field. */
-    if (field->race_type == SINGLE_RACE && racers > 1 && !drive_link_on)
-        field->entries[1].car = single_rival_car(drive_menus_on, drive_menus.opponent);
-    for (int i = 0; entries != NULL && i < drive_link.humans && i < racers; i++) {  /* the machines' entries */
-        memcpy(&field->entries[i], entries + sizeof(RaceEntry) * (size_t)i, sizeof field->entries[i]);
-        field->entries[i].name[sizeof field->entries[i].name - 1] = 0;   /* port guard: the name came over the network */
-        if (i > 0 && !load_specs(data_root, field->entries[i].car, &human_specs[i])) return 0;
-        field->specs[i] = i > 0 ? &human_specs[i] : NULL;
-    }
-    if (drive_link_on) field->humans = drive_link.humans;
-    return 1;
-}
-
-/* A replay's own field takes the place of the one built, with its humans' specs; 0 if they do not load. */
-static int drive_field_replay(RaceField *field, int *arcade, const char *data_root)
-{
-    if (replay_of != NULL) {  /* the replay's own field (0044d3b0's setup), with its seed and its humans' specs */
-        *field = replay_of->field;
-        field->track_flags = replay_of->track_flags;
-        *arcade = replay_of->arcade;
-        field->load = drive_load;
-        field->slide = drive_menus_on ? drive_slide : NULL;
-        for (int i = 1; i < field->humans && i < RACE_PLAYERS; i++) {
-            if (!load_specs(data_root, field->entries[i].car, &human_specs[i])) return 0;
-            field->specs[i] = &human_specs[i];
-        }
-    }
-    return 1;
-}
-
-/* port (replay mode): the wet grip and the reversed rows a replay's record names are its own, the mode's otherwise */
-static int race_rain_grip(void)
-{
-    const int own = replay_of != NULL ? race_replay_play_rain_grip(&replay_of->conditions) : -1;
-    return own >= 0 ? own : port_rain_grip_active();
-}
-static int race_reverse_rows(void)
-{
-    const int own = replay_of != NULL ? race_replay_play_reverse_rows(&replay_of->conditions) : -1;
-    return own >= 0 ? own : port_reverse_rows();
-}
-
-/* The field's port words: the moon's gravity, the rain's grip, the difficulty, the gravel and the pad's, chase's settings. */
-static void drive_field_port(RaceField *field, const char *name, int arcade)
-{
-    field->port_lunar_gravity = lunar_gravity_race(name, arcade);
-    field->port_rain_grip = race_rain_grip();
-    /* port (difficulty.h): the mode's file's level; Original in a link race, a replay's own (the CD's demos: Original) */
-    field->port_difficulty = drive_link_on && session_rules_active() != NULL ? difficulty_from_extras(race_extras().difficulty)   /* port (online): the host's */
-        : difficulty_resolve(port_extras_load().difficulty, replay_of != NULL ? &replay_of->field.port_difficulty : NULL, drive_link_on);
-    {   /* port: the mode's file's rally_gravel (rally_gravel.h) */
-        const PortExtras gravel = race_extras();
-        const ReplayConditions *x = replay_extras();   /* port (replay extras): a replay's own */
-        field->port_rally_gravel = x != NULL ? x->gravel : rally_gravel_kind(track_traits_of_stem(name).rally_dust, arcade, gravel.lunar_springs, gravel.rally_gravel, drive_snow);
-        field->port_rally_road = arcade != 0;
-        field->port_analog_pad = port_analog_pad();
-        field->port_rally_shoulder_sound = port_rally_gravel_shoulder();
-        field->port_chase_height = 1;   /* the follow camera's chase eye (they act only with port_follow_camera; 0 is kept for test_chase_steady's comparison) */
-        field->port_chase_steady = 1;
-    }
 }
 
 static const Track *lit_track;   /* the race's, for drive_relight */
@@ -408,7 +292,7 @@ static void drive_start_world(const Track *t, const char *data_root, const char 
     drive_sim.race.port_reverse = t->reversed;
     reverse_track_set(t->reversed);
     track_wall_set_inner(t->reversed);   /* the walls where they were */
-    track_wall_set_rows(race_reverse_rows());   /* port (reverse_rows) */
+    track_wall_set_rows(drive_race_reverse_rows());   /* port (reverse_rows) */
     difficulty_running_set(&field->port_difficulty);
     /* port (dep55): the conditions the race's records are marked with (race_records.h) */
     race_records_conditions_set(race_records_conditions_of(port_weather(), drive_snow, field->port_rain_grip, port_light_effects() ? port_light_time() : race_records_original_time(drive_time_of_day),
@@ -584,11 +468,11 @@ static int start_drive(Track *t, const char *data_root, const char *name, int mo
     drive_replay_set_conditions(port_light_time(), port_weather(), t->reversed);   /* port (replay conditions): what the replay of this race is played with */
     port_log("%s: time %d, weather %d, reverse %d\n", replay_of != NULL ? (replay_of->conditions_known ? "replay conditions (recorded)" : "replay conditions (the original's)") : "race conditions", port_light_time(), port_weather(), t->reversed);
     drive_field_port(&field, name, arcade);
-    drive_replay_set_mode(port_settings_profile(), field.port_rain_grip, race_reverse_rows());   /* port (replay mode): what its replay plays in */
+    drive_replay_set_mode(port_settings_profile(), field.port_rain_grip, drive_race_reverse_rows());   /* port (replay mode): what its replay plays in */
     port_log("%s: %s, rain grip %d, reverse rows %d\n", replay_of != NULL ? "replay mode" : "race mode",
-             port_profile_key((Profile)port_settings_profile()), field.port_rain_grip, race_reverse_rows());
+             port_profile_key((Profile)port_settings_profile()), field.port_rain_grip, drive_race_reverse_rows());
     drive_replay_set_extras(drive_moon(), field.port_lunar_gravity, field.port_rally_gravel);   /* port (replay extras): what its replay plays with */
-    port_log("%s: moon %d, gravity %d, gravel %d\n", replay_of == NULL ? "race extras" : replay_extras() != NULL ? "replay extras (recorded)" : "replay extras (now)",
+    port_log("%s: moon %d, gravity %d, gravel %d\n", replay_of == NULL ? "race extras" : drive_replay_extras() != NULL ? "replay extras (recorded)" : "replay extras (now)",
              drive_moon(), field.port_lunar_gravity, field.port_rally_gravel);
     snow_grip_set(field.port_rally_gravel == RALLY_GRAVEL_SNOW);   /* port (snow_weather): this race's grip is the snow's: no time or record (records_glue_route) */
     field.port_open = drive_wet_open_make(&t->tri, name, t->reversed);   /* port (tunnel_dry): the rain's grip loss stops inside a closed zone, the weather's own */
