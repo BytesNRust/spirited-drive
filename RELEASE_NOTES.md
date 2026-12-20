@@ -40,7 +40,7 @@ Everything in this section is for wheels only. The keyboard and gamepads steer a
 ### First start and Manager
 
 - **First Play opens the Manager once.** With the Manager's easy setup, your first Play shows its welcome, one question about usage data, and Play with Restored '96.
-- **Clearer Setup.** Every page of the Manager has a title, and the two steps read "1. COPY ORIGINAL CD" and "2. CHOOSE PLAYER DATA FOLDER". The yes or no question (usage data, use this folder) is the last line of its message, highlighted, and the lines that explain each option share one shaded style.
+- **Clearer Setup.** Every page of the Manager has a title, and the two steps read "1. COPY ORIGINAL CD" and "2. CHOOSE PLAYER DATA FOLDER". The yes or no question (usage data, use this folder) comes first in its message, highlighted, and the lines that explain each option share one shaded style.
 - **RecompLauncher:** it can copy your CD in a step without a window, and the usage question comes at the first start when the copy came before it. Under RecompLauncher, Setup says "RecompLauncher keeps your files here." and its data folder button is shaded.
 - **Usage data row.** Setup has a USAGE DATA ON or OFF row with a TURN ON or TURN OFF button. The CD row is gone: PLAYER DATA covers it.
 - **First start fixes:** a first start whose box could not be shown is now still a first start the next time, and it keeps the mode you picked in the meantime.
