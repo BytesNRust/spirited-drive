@@ -22,6 +22,16 @@ void race_jolt(RaceForces *f, int32_t clock, int32_t viewed, int32_t player_a, i
     sounds->tone(sounds->user, STRENGTH[step], from, TIME[step]);
 }
 
+/* port (wall_hit_ffb) */
+void race_wall_jolt(const RaceState *race, int32_t hit, int right)
+{
+    enum { WALL_HARD = 0x60000, WALL_HEAVY = 0x100000, WALL_CRASH = 0x180000, FROM_RIGHT = 0x5a, FROM_LEFT = 0x10e };
+    if (race->effects == 0 || race->sounds.tone == NULL || hit <= WALL_HARD) return;
+    const int step = hit < WALL_HEAVY ? 0 : hit < WALL_CRASH ? 1 : 2;
+    static const int32_t WALL_STRENGTH[3] = { 0x50, 0x5a, 0x64 }, WALL_TIME[3] = { 150, 200, 280 };
+    race->sounds.tone(race->sounds.user, WALL_STRENGTH[step], right ? FROM_RIGHT : FROM_LEFT, WALL_TIME[step]);
+}
+
 /* 0043d120 */
 void race_buffet(RaceState *race, int32_t on)
 {

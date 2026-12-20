@@ -21,6 +21,11 @@ typedef struct RaceForces {
 void race_jolt(RaceForces *f, int32_t clock, int32_t viewed, int32_t player_a, int32_t x, int32_t impulse,
                const RaceSounds *sounds);
 
+/* port (wall_hit_ffb): a car's hit on a wall or fence, felt by the followed car: `hit` is its speed into the wall (car_walls.c's), `right` the wall's side.
+ * None below 0x60000 (a graze: the scrape tone covers it); else a push by its size, as a car-to-car hit's (strength 0x50 / 0x5a / 0x64, time 150 / 200 /
+ * 280 ms), from the wall's side. Nothing when the race has no effects. */
+void race_wall_jolt(const RaceState *race, int32_t hit, int right);
+
 /* 0043d120 (watcall eax on; all registers kept): the buffeting. Off (on 0)
  * while 004fcdd4 (force_off) is set: 0043cbf4 (race_forces_clear). On while
  * it is not: 0043cbf4, 004fcdd4 = 1 and _Buffeting (sounds.buffeting) 0x50.
