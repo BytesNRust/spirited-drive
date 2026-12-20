@@ -318,7 +318,12 @@ static int g_tex_w, g_tex_h;
 static int g_fade_alpha = 0;       // the fading picture's opacity on the last frame, 0 when none
 static int g_fade_phase = 0;       // 1 the old page fading out, 2 the new one fading in, 0 none
 
+static Uint64 g_fade_steps = 0;    // frames drawn with the fade on, when the clock is stepped (on = 2): a scripted run's frames do not depend on how fast the machine draws them
+
 void manager_window_fade(int on) { g_fade_on = on; }
+
+// the fade's clock: milliseconds. Stepped by 16 per frame in a scripted run (a loaded machine draws a frame in more than the fade's whole 220 ms), else the real one
+static Uint64 fade_clock(void) { return g_fade_on == 2 ? g_fade_steps * 16 : SDL_GetTicks(); }
 int manager_window_fade_alpha(void) { return g_fade_alpha; }
 int manager_window_fade_phase(void) { return g_fade_phase; }
 
@@ -353,7 +358,7 @@ static int fade_begin(Manager *m)
         SDL_SetRenderScale(g_ren, 1.0f, 1.0f);
         SDL_SetTextureAlphaMod(g_now, 255);
         SDL_RenderTexture(g_ren, g_now, nullptr, nullptr);
-        g_fade_from = SDL_GetTicks();
+        g_fade_from = fade_clock();
     }
     g_scene = scene;
     SDL_SetRenderTarget(g_ren, g_now);
@@ -367,7 +372,8 @@ static void fade_present(void)
     SDL_SetRenderScale(g_ren, 1.0f, 1.0f);
     SDL_SetRenderDrawColor(g_ren, 0, 0, 0, 255);
     SDL_RenderClear(g_ren);
-    const Uint64 passed = g_fade_from != 0 ? SDL_GetTicks() - g_fade_from : FADE_MS;
+    g_fade_steps++;
+    const Uint64 passed = g_fade_from != 0 ? fade_clock() - g_fade_from : FADE_MS;
     if (passed >= FADE_MS) g_fade_from = 0;
     SDL_Texture *show = g_now;
     int alpha = 255;
