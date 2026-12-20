@@ -13,17 +13,16 @@
 // what comes after the state line: only what the next page is (the usage question), then Drive
 #define MANAGER_WELCOME_NEXT \
     "Next comes one question about usage data. Then pick how you want to play, from the 1996 original to everything new, and press Drive."
-// the usage question as the Manager asks it: a lead that makes it a step of the trip, the game's own detail, and the question itself last, in the state colour (it is what the player answers)
-#define MANAGER_USAGE_LEAD "Before we hit the road: your game is installed."
-#define MANAGER_USAGE_ASK "Want to help make it better?"
-// the data folder that already holds game data: the question closes the message
+// the usage question as the Manager asks it: the first line, in the state colour (it is what the player answers), under a lead that makes it a step of the trip; the game's own detail follows
+#define MANAGER_USAGE_ASK "Before we hit the road: want to help make it better?"
+// the data folder that already holds game data: the question first on its line, as it was
 #define MANAGER_USE_ASK "Use it from now on?"
 
-// the lead and the detail (the game's text after its own first sentence), without the question
-static inline void manager_usage_text(char *out, size_t cap)
+// the detail under the question: the game's text after its own first sentence
+static inline const char *manager_usage_detail(void)
 {
     const char *const rest = strstr(FIRST_RUN_USAGE_TEXT, "\n\n");
-    snprintf(out, cap, "%s%s", MANAGER_USAGE_LEAD, rest != NULL ? rest : "");
+    return rest != NULL ? rest + 2 : "";
 }
 
 #endif
