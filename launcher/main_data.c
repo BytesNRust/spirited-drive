@@ -25,6 +25,7 @@
 #include "manager_window.h"
 #include "game/sys/file_url.h"
 #include "main_data.h"
+#include "manager_words.h"
 
 enum { PATH_CAP = 1024 };
 
@@ -148,6 +149,7 @@ static void relocate_ask(Manager *m, const char *player)
     m->relocate_answer = 0;
     m->relocate_fresh = 1;
     printf("move: ask %s%s\n", dest == DATA_DEST_HAS_DATA ? "use " : "", m->relocate_target);
+    if (dest == DATA_DEST_HAS_DATA) printf("move question: %s\n", MANAGER_USE_ASK);
 }
 
 /* the question's answer, then a slice of the move each frame; `move` is the one running */

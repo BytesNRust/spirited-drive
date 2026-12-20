@@ -82,6 +82,7 @@ installed "$work/old"
 printf 'laps=9\n' > "$work/old/marker.cfg"
 change "pickdir:$work/old"
 said "move: ask use $work/old/"
+said "move question: Use it from now on?"   # the yes/no question is the last line of the message, in the state colour
 change "pickdir:$work/old" move_yes
 [ "$(cat "$base/location.cfg")" = "$work/old/" ] || fail "use: $(cat "$base/location.cfg" 2>/dev/null)"
 whole "$base" && [ "$(cat "$work/old/marker.cfg")" = laps=9 ] || fail "use changed files"

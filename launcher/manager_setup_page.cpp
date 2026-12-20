@@ -298,9 +298,8 @@ void relocate_question(Manager *m, const Page &p)
     const bool use = m->relocate == RELOCATE_ASK_USE;
     says(p, TEXT_X, ROW_TOP[0], use ? "That folder already holds game data:" : "Move your data to:", CREAM, TEXT_PT, end_of(p) - TEXT_X);
     says_path(p, ROW_TOP[0] + 30, "", m->relocate_target, "");
-    says(p, TEXT_X, ROW_TOP[0] + 70,
-         use ? "Use it from now on? Nothing is copied or deleted." : "Your CD copy, saves and mods go there.\nThe old files are deleted once the copy is checked.",
-         CREAM, TEXT_PT, end_of(p) - TEXT_X);
+    says(p, TEXT_X, ROW_TOP[0] + 70, use ? "Nothing is copied or deleted." : "Your CD copy, saves and mods go there.\nThe old files are deleted once the copy is checked.", CREAM, TEXT_PT, end_of(p) - TEXT_X);
+    if (use) says_state(p, TEXT_X, ROW_TOP[0] + 100, MANAGER_USE_ASK, TEXT_PT, end_of(p) - TEXT_X);
     if (m->relocate_fresh) focus_on("move_no"), m->relocate_fresh = 0;
     if (word(p, "move_no", "CANCEL", end_of(p), PANEL_BOTTOM - 32)) m->relocate_answer = 2;
     if (word(p, "move_yes", use ? "USE IT" : "MOVE", end_of(p) - 140, PANEL_BOTTOM - 32)) m->relocate_answer = 1;
@@ -339,6 +338,8 @@ void usage_question(Manager *m, const Page &p)
     char question[1200];
     manager_usage_text(question, sizeof question);
     says(p, TEXT_X, ROW_TOP[0], question, CREAM, TEXT_PT, end_of(p) - TEXT_X);
+    const float asked = ImGui::GetFont()->CalcTextSizeA(TEXT_PT * p.s, 1e6f, (end_of(p) - TEXT_X) * p.s, question).y / p.s;
+    says_state(p, TEXT_X, ROW_TOP[0] + asked + 12.0f, MANAGER_USAGE_ASK, TEXT_PT, end_of(p) - TEXT_X);   // the last line: what the player answers
     char yes[16], no[16];   // Yes and No of the same weight
     upper(yes, sizeof yes, FIRST_RUN_BUTTON_YES);
     upper(no, sizeof no, FIRST_RUN_BUTTON_NO);
