@@ -641,6 +641,11 @@ int main(int argc, char **argv)
             }
             if (m.page == PAGE_SETUP && m.first_welcome) printf("welcome state: %s\nwelcome next: %s\n", MANAGER_WELCOME_STATE, MANAGER_WELCOME_NEXT);
             if (m.page == PAGE_SETUP && !m.first_welcome && m.copy.state == SETUP_COPY_ASK_USAGE) printf("usage question: %s\n", MANAGER_USAGE_ASK);
+            if (m.page == PAGE_SETUP && !m.first_welcome && m.copy.state == SETUP_COPY_ASK_USAGE) printf("page title: %s\n", MANAGER_TITLE_USAGE);
+            if (m.page == PAGE_SETUP && !m.first_welcome && m.copy.state != SETUP_COPY_ASK_USAGE && m.data_missing[0] == '\0' && !m.setup.installed && m.assist_step > 0)
+                printf("page title: %s\n", m.assist_step == 1 ? MANAGER_TITLE_STEP_CD : MANAGER_TITLE_STEP_DATA);
+            if (m.page == PAGE_SETUP && m.setup.installed && (m.relocate == RELOCATE_ASK_USE || m.relocate == RELOCATE_ASK_MOVE))
+                printf("page title: %s\n", m.relocate == RELOCATE_ASK_USE ? MANAGER_TITLE_USE : MANAGER_TITLE_MOVE);
             if (m.page == PAGE_INSTALLED) printf("mods note: %s\n", MANAGER_MODS_NOTE);
             if (m.page == PAGE_PLAY) printf("about: %s\n", manager_profile_about(&m));
             if (m.page == PAGE_PLAY || m.page == PAGE_SETUP) {   // the two pages with the status block

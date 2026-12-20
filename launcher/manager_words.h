@@ -18,6 +18,13 @@
 // the data folder that already holds game data: the question first on its line, as it was
 #define MANAGER_USE_ASK "Use it from now on?"
 
+// the titles of the sub-pages: the wizard's steps are numbered, the questions carry the name of what they ask about
+#define MANAGER_TITLE_STEP_CD "1. COPY ORIGINAL CD"
+#define MANAGER_TITLE_STEP_DATA "2. CHOOSE PLAYER DATA FOLDER"
+#define MANAGER_TITLE_USAGE "UPDATES AND STATISTICS"
+#define MANAGER_TITLE_USE "USE THIS FOLDER"
+#define MANAGER_TITLE_MOVE "MOVE PLAYER DATA"
+
 // the detail under the question: the game's text after its own first sentence
 static inline const char *manager_usage_detail(void)
 {

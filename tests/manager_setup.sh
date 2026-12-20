@@ -62,6 +62,7 @@ run pad:l1
 # NEXT goes to the CD; BACK there returns to the welcome
 run assist_next
 has "assistant: 1 cd=- button=CHOOSE"
+has "page title: 1. COPY ORIGINAL CD"   # the steps are numbered, and every sub-page has a title
 run assist_next assist_back
 [ "$(last assistant)" = "welcome" ] || fail "BACK on step 1: $(last assistant)"
 
