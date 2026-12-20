@@ -54,3 +54,6 @@ macos-checks menu_walk_marks
 macos-checks ci_workflows_parse
 # the Intel runner has no rsvg-convert since the Intel tools script (tools/ci_mac_intel_tools.sh) stopped building librsvg from source (Apple Silicon installs it and runs the test): the icon test exits 77
 macos-checks spirited_icon
+# the Easy Setup's CD copy flow needs the CD's files (original/NFS_WIN.EXE): setup_cd_flow exits 77 without them
+linux-checks setup_cd_flow
+macos-checks setup_cd_flow
