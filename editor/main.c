@@ -64,75 +64,6 @@ enum {
 #define STUDIO_LIGHT_DIR ""   /* a build with no source tree to tune: --light-dir names the folder */
 #endif
 
-/* the finder's questions to the file system and the system */
-static int sdl_is_file(const char *path, void *ctx)
-{
-    (void)ctx;
-    SDL_PathInfo info;
-    return SDL_GetPathInfo(path, &info) && info.type == SDL_PATHTYPE_FILE;
-}
-
-#if defined(__APPLE__)
-/* the game's app wherever Launch Services knows it by its bundle identifier (renamed, moved, on another volume) */
-static int mdfind_game(char *app, size_t cap, void *ctx)
-{
-    (void)ctx;
-    FILE *p = popen("/usr/bin/mdfind \"kMDItemCFBundleIdentifier == '" GAME_FIND_BUNDLE_ID "'\" 2>/dev/null", "r");
-    if (p == NULL) return 0;
-    const int got = fgets(app, (int)cap, p) != NULL;
-    pclose(p);
-    if (!got) return 0;
-    app[strcspn(app, "\r\n")] = '\0';
-    return app[0] != '\0';
-}
-#endif
-
-static int path_has_dir(const char *dir, const char *sub)
-{
-    char probe[APP_PATH + 32];
-    struct stat st;
-    return dir[0] != '\0' && snprintf(probe, sizeof probe, "%s/%s", dir, sub) < (int)sizeof probe && stat(probe, &st) == 0 && S_ISDIR(st.st_mode);
-}
-
-/* The game's program, when --game is not given: the one the user located, the app beside this one (the DMG's "Spirited Drive.app" next to
- * "Spirited Drive Studio.app", in the Applications folder or anywhere both were dragged), /Applications, ~/Applications, the app the system knows
- * by its bundle id, else ./tnfs as a build tree has it (game_find.h). `tried` gets every place; `memo` is the file the located game is kept in. */
-/* The player's documents folder, with a trailing slash; NULL when the system has none. TNFS_STUDIO_DOCUMENTS is a test's own: the real one is never written by a test. */
-static const char *documents_dir(void)
-{
-    static char own[GAME_FIND_PATH];
-    const char *given = getenv("TNFS_STUDIO_DOCUMENTS");
-    if (given != NULL && given[0] != '\0' && snprintf(own, sizeof own, "%s/", given) < (int)sizeof own) return own;
-    return SDL_GetUserFolder(SDL_FOLDER_DOCUMENTS);
-}
-
-static int default_game(char *out, size_t cap, char *tried, size_t tried_cap, char *memo, size_t memo_cap)
-{
-    const char *docs = documents_dir();
-    memo[0] = '\0';
-    char remembered[GAME_FIND_PATH] = "";
-    if (docs != NULL && snprintf(memo, memo_cap, "%sSpirited Drive Studio/game.txt", docs) < (int)memo_cap) {
-        FILE *f = fopen(memo, "rb");
-        if (f != NULL) {
-            if (fgets(remembered, sizeof remembered, f) != NULL) remembered[strcspn(remembered, "\r\n")] = '\0';
-            fclose(f);
-        }
-    }
-    const char *search = getenv("TNFS_STUDIO_GAME_SEARCH");   /* "off": a test that needs the game not to be found, whatever is installed on the machine */
-    if (search != NULL && strcmp(search, "off") == 0) return out[0] = '\0', snprintf(tried, tried_cap, "(the search is off: TNFS_STUDIO_GAME_SEARCH)"), 0;
-    GameFinder finder = { .base = SDL_GetBasePath(), .home = SDL_GetUserFolder(SDL_FOLDER_HOME), .remembered = remembered, .is_file = sdl_is_file };
-#if defined(_WIN32)
-    finder.local_appdata = getenv("LOCALAPPDATA");
-    finder.program_files = getenv("ProgramFiles");
-#elif defined(__linux__)
-    finder.deb = 1;
-#endif
-#if defined(__APPLE__)
-    finder.by_bundle_id = mdfind_game;
-#endif
-    return game_find(&finder, out, cap, tried, tried_cap);
-}
-
 /* the window's own events: closing it asks to quit (app_ask: always asked, and with unsaved changes the Save question); Escape never quits: it is Cancel on a question, and lets
  * the selected points go on a track */
 static void window_event(App *a, const SDL_Event *ev)
@@ -638,7 +569,7 @@ static int run(App *a, const Options *o)
         if (pref != NULL && snprintf(file, sizeof file, "%srecent.txt", pref) < (int)sizeof file) app_keep_recent(a, file);
         char def[APP_PATH] = "";   /* a test's run with settings of its own has a default workspace only in a documents folder of its own */
         const char *given = getenv("TNFS_STUDIO_DOCUMENTS");
-        if (test_prefs == NULL || test_prefs[0] == '\0' || (given != NULL && given[0] != '\0')) (void)workspace_default_dir(documents_dir(), def, sizeof def);
+        if (test_prefs == NULL || test_prefs[0] == '\0' || (given != NULL && given[0] != '\0')) (void)workspace_default_dir(editor_documents_dir(), def, sizeof def);
         if (pref != NULL && snprintf(file, sizeof file, "%sworkspace.txt", pref) < (int)sizeof file) app_workspace_keep(a, file, def);
         app_repo_data_apply(a);   /* the repo kept in workspace.txt feeds the data folder: it is read just above, after main() applied the arguments (it used to be applied before, with nothing read yet) */
     }
@@ -809,7 +740,7 @@ int main(int argc, char **argv)
 #endif
     char game[APP_PATH], tried[GAME_FIND_TRIED] = "", memo[APP_PATH] = "";
     if (o.game == NULL) {
-        default_game(game, sizeof game, tried, sizeof tried, memo, sizeof memo);
+        editor_default_game(game, sizeof game, tried, sizeof tried, memo, sizeof memo);
         o.game = game;
     }
     DataFolder data;   /* the game's player folder, as the game finds it (a test run, with --frames, holds none, and reads one only when no --cd names the game's files) */
@@ -853,7 +784,7 @@ int main(int argc, char **argv)
             snprintf(data, sizeof data, "%s", o.port_data != NULL ? o.port_data : o.light_dir != NULL ? o.light_dir : STUDIO_LIGHT_DIR);
             if (data[0] == '\0') app_light_default_dir(o.game, data, sizeof data);
             app_set_game_data(app, data, o.art_dir);
-            if (!app->data_dir_ok || !path_has_dir(data, "track_light")) {   // an installed app has no source tree (STUDIO_LIGHT_DIR is where it was built): the game's own data/, found as Export original car finds it, read only; the repo is for Apply
+            if (!app->data_dir_ok || !editor_path_has_dir(data, "track_light")) {   // an installed app has no source tree (STUDIO_LIGHT_DIR is where it was built): the game's own data/, found as Export original car finds it, read only; the repo is for Apply
                 char probe[APP_PATH + 16];
                 struct stat st;
                 if (snprintf(probe, sizeof probe, "%s/track_light", sources.data) < (int)sizeof probe && stat(probe, &st) == 0 && S_ISDIR(st.st_mode)) app_set_game_data(app, sources.data, o.art_dir);
