@@ -71,6 +71,7 @@ extern int street_lamp_on;
 extern int window_board_count;
 extern const float NIGHT_SKY_RAMP[3];
 extern int headlights_on;
+void add_tunnel_lamps(const Tri *tri, const char *track, TrackNodeLight *made, const TrackLightTweaks *file);   /* drive_light_tunnel_lamps.c */
 
 extern const WindowDark *dark_boards;
 extern int dusk_look;

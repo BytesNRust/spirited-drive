@@ -794,6 +794,7 @@ add_library(tnfs_game_logic STATIC
     game/viewer/mouth_ratio.c
     game/viewer/drive_light_sky.c
     game/viewer/drive_light_night.c
+    game/viewer/drive_light_tunnel_lamps.c
     game/viewer/drive_light_edit_text.c
     game/viewer/class_overlay.c
     game/viewer/class_cache.c
