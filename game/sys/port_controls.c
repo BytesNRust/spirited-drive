@@ -204,7 +204,7 @@ static void apply(PortControls *c, int *plain, Seen *seen, const char *key, cons
         else if (strcmp(what, "invert") == 0) apply_number(&t->invert, value, 0, 1);
     }
     else if (strcmp(key, "endstop") == 0) apply_number(&c->endstop, value, ENDSTOP_MIN, ENDSTOP_MAX);
-    else if (strcmp(key, "ffb_strength") == 0) seen->ffb |= apply_number(&c->ffb_strength, value, 0, STRENGTH_MAX);
+    else if (strcmp(key, "ffb_strength") == 0) seen->ffb |= apply_number(&c->ffb_strength, value, 0, FFB_GAIN_MAX);
     else if (strcmp(key, "rumble_strength") == 0) seen->rumble |= apply_number(&c->rumble_strength, value, 0, STRENGTH_MAX);
     else if (strcmp(key, "ffb_road") == 0) apply_number(&c->ffb_road, value, 0, STRENGTH_MAX);
     else if (strcmp(key, "ffb_impacts") == 0) apply_number(&c->ffb_impacts, value, 0, STRENGTH_MAX);
@@ -306,7 +306,7 @@ static PortControls parse(const char *text, size_t size, int *plain)
     end_over_dead(c.deadzone, &c.endstop);
     for (int k = 0; k < PEDAL_COUNT; k++) end_over_dead(c.pedal[k].deadzone, &c.pedal[k].endstop);
     if (!seen.curve) curve_of_before(&c, &seen);
-    if (!seen.rumble && seen.ffb) c.rumble_strength = c.ffb_strength;   /* a file from before the pad had its own value */
+    if (!seen.rumble && seen.ffb) c.rumble_strength = c.ffb_strength > STRENGTH_MAX ? STRENGTH_MAX : c.ffb_strength;   /* a file from before the pad had its own value */
     if (c.pad_guid[0] == '\0') c.pad_name[0] = '\0';   /* a name without a GUID chooses nothing */
     return c;
 }

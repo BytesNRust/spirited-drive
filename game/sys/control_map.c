@@ -465,9 +465,16 @@ const char *control_map_action_name(PortAction act)
 
 int control_map_force(int percent_game, int strength)
 {
-    const int k = strength < 0 ? 0 : strength > 100 ? 100 : strength;
+    const int k = strength < 0 ? 0 : strength > FFB_GAIN_MAX ? FFB_GAIN_MAX : strength;
     const int p = percent_game * k / 100;
-    return p < -100 ? -100 : p > 100 ? 100 : p;
+    if (k <= 100) return p < -100 ? -100 : p > 100 ? 100 : p;
+    /* port: a gain past 100 %. Up to a knee (100 * 100 / k: 50 at 200 %) the effect is the gain exactly, so a weak one (the road) comes up at once; past
+     * it the effect bends toward the top, T + d * (100 - T) / ((100 - T) + d), and so never reaches it: strong effects are pressed, not clipped flat; and none comes out under its own value (the top of the range stays where it is) */
+    const int t = 10000 / k, a = p < 0 ? -p : p;
+    if (a <= t) return p;
+    const int d = a - t, c = t + d * (100 - t) / ((100 - t) + d);
+    const int o = c > percent_game * (percent_game < 0 ? -1 : 1) ? c : (percent_game < 0 ? -percent_game : percent_game);   /* never under the effect at 100 %: more gain does not soften a strong one */
+    return p < 0 ? -o : o;
 }
 
 int control_map_wheel_rotation(const PortControls *c)
