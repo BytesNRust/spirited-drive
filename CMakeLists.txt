@@ -984,6 +984,7 @@ add_executable(tnfs
     game/viewer/drive_run_shot.c game/viewer/live_run.c
     game/viewer/track_viewer.c
     game/viewer/track_viewer_field.c
+    game/viewer/track_viewer_wet.c
     game/viewer/replay_mode.c
     game/viewer/track_viewer_cars.c
     game/viewer/viewer_main.c

@@ -22,5 +22,6 @@ int drive_field_init(RaceField *field, const char *name, int racers, int race_ty
 int drive_field_entries(RaceField *field, const char *data_root, int model, int racers, const uint8_t *entries);
 int drive_field_replay(RaceField *field, int *arcade, const char *data_root);
 void drive_field_port(RaceField *field, const char *name, int arcade);
+const uint8_t *drive_wet_open_make(const Tri *tri, const char *name, int reversed);
 
 #endif
