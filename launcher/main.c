@@ -35,6 +35,7 @@
 #include "game/sys/data_folder.h"
 #include "tnfs_version.h"
 #include "ui_probe.h"
+#include "manager_words.h"
 #include "manager_gauge.h"
 #include "main_data.h"
 #include "manager_window.h"
@@ -638,6 +639,8 @@ int main(int argc, char **argv)
                 float x, y, w, h;
                 if (ui_probe_find("setup_why", &x, &y, &w, &h)) printf("error box: %.0f|%.0f|%.0f|%.0f\n", x, y, w, h);
             }
+            if (m.page == PAGE_SETUP && m.first_welcome) printf("welcome state: %s\nwelcome next: %s\n", MANAGER_WELCOME_STATE, MANAGER_WELCOME_NEXT);
+            if (m.page == PAGE_SETUP && !m.first_welcome && m.copy.state == SETUP_COPY_ASK_USAGE) printf("usage question: %s\n", MANAGER_USAGE_LEAD);
             if (m.page == PAGE_INSTALLED) printf("mods note: %s\n", MANAGER_MODS_NOTE);
             if (m.page == PAGE_PLAY) printf("about: %s\n", manager_profile_about(&m));
             if (m.page == PAGE_PLAY || m.page == PAGE_SETUP) {   // the two pages with the status block

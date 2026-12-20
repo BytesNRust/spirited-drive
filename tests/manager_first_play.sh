@@ -23,6 +23,9 @@ flag() { grep -qx "$2=1" "$work/$1/stats.cfg" 2> /dev/null; }
 player yes
 run yes
 has "first play: welcome"
+# the welcome says the state in a line of its own (drawn apart, in the state colour), and promises only what is next: the usage question, then Drive
+has "welcome state: Your CD is copied and the game is ready."
+has "welcome next: Next comes one question about usage data. Then pick how you want to play, from the 1996 original to everything new, and press Drive."
 flag yes first_start || fail "the first start was not counted at the welcome"
 flag yes data_ready || fail "the copy was not counted at the welcome"
 flag yes usage_asked || fail "the question was not marked as asked"
@@ -32,6 +35,7 @@ flag yes usage_asked || fail "the question was not marked as asked"
 player next
 run next welcome_next
 has "copy: ask-usage"
+has "usage question: Before we hit the road: your game is installed. Want to help make it better?"
 player answered
 run answered welcome_next setup_usage_yes
 flag answered usage_yes || fail "Yes was not counted"
