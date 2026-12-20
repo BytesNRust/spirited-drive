@@ -277,6 +277,37 @@ static void test_the_road_texture_is_light_and_follows_the_speed(void)
     CHECK_EQ_INT(wheel_slip(FAST, 0, GRIP_LOST, 0, 0, 0).road, 0);   /* a slip is not the road */
 }
 
+/* the shoulder (the verge beyond the road's surface): a stronger, slower rumble than the road's texture, felt from a crawl, and the flow that sends it */
+static void test_the_shoulder_rumbles_stronger_than_the_road(void)
+{
+    CHECK_EQ_INT(wheel_shoulder(0).strength, 0);
+    const WheelSlip s = wheel_shoulder(FAST);
+    CHECK(s.strength >= 40 && s.strength <= 60);
+    CHECK(s.strength > wheel_texture(FAST * 3).strength);
+    CHECK(s.hz < wheel_texture(FAST).hz);              /* the rumble strip's slower beat */
+    CHECK_EQ_INT(s.road, 1);                           /* the Road row sets it */
+    static RaceState race;
+    static Car car;
+    memset(&race, 0, sizeof race);
+    memset(&car, 0, sizeof car);
+    race.sounds.torque = torque_op;
+    race.sounds.slip = slip_op;
+    race.effects = 1;
+    race.default_surface = 2;
+    car.speed = FAST;
+    car.on_ground = 1;
+    car.surface = 2;                                   /* on the road */
+    slips = 0;
+    race_send_force(&car, &race);
+    const int road_strength = last_slip;
+    car.surface = 5;                                   /* on the shoulder */
+    race_send_force(&car, &race);
+    CHECK(slips == 2 && last_slip > road_strength && last_road == 1);
+    car.surface = 2;                                   /* back on the road: the light texture again */
+    race_send_force(&car, &race);
+    CHECK(slips == 3 && last_slip == road_strength);
+}
+
 static int vectors;
 static void vector_op(void *user, int32_t x, int32_t y)
 {
@@ -313,6 +344,7 @@ int main(void)
     test_the_smoothing_reaches_the_target_without_overshoot();
     test_the_slip_is_none_at_standstill_and_in_normal_work();
     test_the_road_texture_is_light_and_follows_the_speed();
+    test_the_shoulder_rumbles_stronger_than_the_road();
     test_the_front_slip_grows_with_the_skid_and_is_stronger_than_the_rear();
     test_lock_abs_and_wheelspin_pulse_at_their_own_rate();
     test_the_spring_yields_only_on_one_slot_devices();
