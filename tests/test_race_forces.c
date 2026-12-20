@@ -8,12 +8,12 @@
 
 enum { GAP = 0x19, HIT = 0x1000, RACE_TICKS = 120, JOLT_TICK = 60 };
 
-static int tones;
+static int tones, last_strength, last_from, last_time;
 
 static void tone(void *user, int32_t strength, int32_t from, int32_t time)
 {
-    (void)user, (void)strength, (void)from, (void)time;
-    tones++;
+    (void)user;
+    tones++, last_strength = strength, last_from = from, last_time = time;
 }
 
 static RaceSounds sounds_with_tone(void)
@@ -108,8 +108,35 @@ static void test_the_replay_clears_once_as_it_begins(void)
     CHECK_EQ_INT(race_forces_edge(&was, 1), 1);   /* a second replay clears again */
 }
 
+/* a wall hit is felt by its size: a harder hit is a stronger and longer push, from the side of the wall, and a graze under the
+ * noted size is not a push of its own (the scrape tone covers it) */
+static void test_a_wall_hit_is_felt_by_its_size(void)
+{
+    RaceState race;
+    memset(&race, 0, sizeof race);
+    race.sounds = sounds_with_tone();
+    race.effects = 1;
+    tones = 0;
+    race_wall_jolt(&race, 0x40000, 1);   /* a graze */
+    CHECK_EQ_INT(tones, 0);
+    race_wall_jolt(&race, 0x80000, 1);   /* a light hit on the right wall */
+    CHECK_EQ_INT(tones, 1);
+    CHECK_EQ_INT(last_strength, 0x50);
+    CHECK_EQ_INT(last_from, 0x5a);
+    const int light_time = last_time;
+    race_wall_jolt(&race, 0x200000, 0);   /* a hard one on the left wall */
+    CHECK_EQ_INT(tones, 2);
+    CHECK_EQ_INT(last_strength, 0x64);
+    CHECK_EQ_INT(last_from, 0x10e);
+    CHECK(last_time > light_time);
+    race.effects = 0;   /* no effects: nothing is sent */
+    race_wall_jolt(&race, 0x200000, 0);
+    CHECK_EQ_INT(tones, 2);
+}
+
 int main(void)
 {
+    test_a_wall_hit_is_felt_by_its_size();
     test_a_jolt_past_the_window_goes_through();
     test_jolts_go_through_without_the_cheat();
     test_a_clock_held_at_zero_drops_the_jolt();
