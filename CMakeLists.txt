@@ -923,7 +923,7 @@ add_executable(tnfs
     game/viewer/drive_pause.c
     game/viewer/drive_menu.c
     game/viewer/drive_chat.c
-    game/viewer/drive_hud.c
+    game/viewer/drive_hud.c game/viewer/drive_hud_load.c
     game/viewer/drive_hud_mask.c
     game/viewer/drive_audio.c game/viewer/drive_audio_music.c
     game/viewer/engine_audition.c
