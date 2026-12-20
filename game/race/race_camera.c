@@ -67,6 +67,10 @@ void race_send_force(const Car *car, RaceState *race)
             WheelSlip slip = car->on_ground == 0 ? (WheelSlip){ 0, 0, 0 }
                            : wheel_slip(car->speed, car->skid_front, car->skid_rear, spinning, braking && car->anti_lock == 0, braking && car->anti_lock != 0);
             if (slip.strength == 0 && car->on_ground != 0) slip = wheel_texture(car->speed);   /* no slip: the road's light texture under the wheel */
+            if (car->on_ground != 0 && car->surface != race->default_surface) {   /* port: off the road's surface, on the shoulder: its rumble when it is stronger than what plays */
+                const WheelSlip rumble = wheel_shoulder(car->speed);
+                if (rumble.strength > slip.strength) slip = rumble;
+            }
             if (slip.strength != race->port_slip_strength || slip.hz != race->port_slip_hz || slip.road != race->port_slip_road) {
                 race->port_slip_strength = slip.strength;
                 race->port_slip_hz = slip.hz;

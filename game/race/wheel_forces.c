@@ -77,7 +77,13 @@ WheelSlip wheel_slip(int32_t speed, int32_t skid_front, int32_t skid_rear, int w
     return best;
 }
 
-enum { TEXTURE_START = 0x100000, TEXTURE_FAST = 0x400000, TEXTURE_HZ = 40 };
+enum { TEXTURE_START = 0x100000, TEXTURE_FAST = 0x400000, TEXTURE_HZ = 40, SHOULDER_HZ = 24 };
+
+WheelSlip wheel_shoulder(int32_t speed)
+{
+    if (speed < TEXTURE_START) return (WheelSlip){ 0, 0, 0 };
+    return (WheelSlip){ 5 * SLIP_STEP, SHOULDER_HZ, 1 };
+}
 
 WheelSlip wheel_texture(int32_t speed)
 {
