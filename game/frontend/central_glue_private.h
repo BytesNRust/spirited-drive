@@ -234,4 +234,17 @@ int32_t cg_net_setup(void *ctx, int car, const uint8_t palette[768]);
 void cg_load_save(void *ctx, int32_t mode);
 void cg_load_save2(void *ctx, int32_t mode);
 
+/* central_glue.c's, used by central_glue_setup.c */
+FrontendSession cg_session_of(void);
+void cg_session_put(const FrontendSession *f);
+void cg_car_flags(void *ctx);
+void cg_tournament_leave_closed(void);
+/* central_glue_setup.c's, used by glue_central */
+extern int cg_central_up;
+void cg_options(void *ctx);
+void cg_load(void);
+void cg_showcase(void *ctx);
+void cg_showcase_rival(void *ctx);
+int32_t cg_showcase_carousel(void *ctx, int rival, int entry);
+
 #endif

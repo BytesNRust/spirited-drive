@@ -88,7 +88,7 @@ static Edition central_edition;   /* port (dep59 step 4): ControlCentralState.ed
 /* port (dep59 step 4): 1 when the edition in use closes the tournament (edition_rules.h) */
 static int tournament_closed(void) { return central_edition.cars > 0 && !edition_gate(&central_edition).tournament; }
 
-static FrontendSession session_of(void)
+FrontendSession cg_session_of(void)
 {
     FrontendSession f = { cg_g.unlock_level, cg_g.vegas_cheat, menu_words.link_game, cg_g.net_self, cg_g.net_player,
                           menu_words.intro_seen, cg_g.nomercy, { 0 }, cg_g.tournament, resource_german(), 0, tournament_closed() };
@@ -96,7 +96,7 @@ static FrontendSession session_of(void)
     return f;
 }
 
-static void session_put(const FrontendSession *f)
+void cg_session_put(const FrontendSession *f)
 {
     cg_g.vegas_cheat = f->unknown_4baf1c, cg_g.net_self = (int16_t)f->unknown_4faa56, cg_g.net_player = (int16_t)f->other_index;
     cg_g.nomercy = (int16_t)f->unknown_4c5cc2, cg_g.tournament = (int16_t)f->tournament_on;
@@ -218,7 +218,7 @@ void cg_extras_apply(void)
 }
 
 /* 00465ec8, 00432974, 00432c40, 00432d48 and 00432720 on the shorts */
-static void car_flags(void *ctx)
+void cg_car_flags(void *ctx)
 {
     (void)ctx;
     RaceSettings s = cg_settings_of();
@@ -255,16 +255,16 @@ static void type_changed(void *ctx)
     RaceSettings s = cg_settings_of();
     const int was_type = s.race_type, was_m = s.variant_m, was_r = s.variant_r;
     Unlocks u = cg_unlocks_of();
-    FrontendSession f = session_of();
+    FrontendSession f = cg_session_of();
     race_settings_type_changed(&s, &u, &f);
-    cg_settings_put(&s), cg_unlocks_put(&u), session_put(&f);
+    cg_settings_put(&s), cg_unlocks_put(&u), cg_session_put(&f);
     cg_extras_apply();   /* port: the type change clears the variants */
     tournament_entered(was_type, was_m, was_r);
 }
 
 /* port (dep59 step 4): Control Central opening on a tournament (config.dat's, or a game loaded) in an edition that closes it opens on
  * Time Trial (the tournament no longer under way; its game state is left as it is); so does one loaded in Options */
-static void tournament_leave_closed(void)
+void cg_tournament_leave_closed(void)
 {
     if (cg_g.race_type != RACE_TOURNAMENT || !tournament_closed()) return;
     port_log("mark:race_type=no_tournament\n");
@@ -474,9 +474,9 @@ static void step_race_type(void *ctx, int32_t cg_key)
     RaceSettings s = cg_settings_of();
     const int was_type = s.race_type, was_m = s.variant_m, was_r = s.variant_r;
     Unlocks u = cg_unlocks_of();
-    FrontendSession f = session_of();
+    FrontendSession f = cg_session_of();
     race_settings_type_step(&s, &u, &f, cg_game_state, config_current(), cg_key, quit_tournament, ctx);
-    cg_settings_put(&s), cg_unlocks_put(&u), session_put(&f);
+    cg_settings_put(&s), cg_unlocks_put(&u), cg_session_put(&f);
     if (s.race_type == RACE_TOURNAMENT && was_type != RACE_TOURNAMENT) cg_races_from_state();   /* a new tournament's: none run */
     tournament_entered(was_type, was_m, was_r);
 }
@@ -488,11 +488,11 @@ static void art_free(void *ctx)
     void **const slot[7] = { &a.art_4bafc0, &a.art_4bafc4, &a.art_4bafc8, &a.art_4bafcc, &a.art_4bafd0, &a.art_4bafd4,
                              &a.art_4bafd8 };
     for (int i = 0; i < 7; i++) *slot[i] = (void *)(intptr_t)cg_g.art[i];
-    FrontendSession f = session_of();
+    FrontendSession f = cg_session_of();
     const ControlCentralArtOps ops = { free_handle, nothing, ctx };
     control_central_art_free(&a, &f, &ops);
     for (int i = 0; i < 7; i++) cg_g.art[i] = (int32_t)(intptr_t)*slot[i];
-    session_put(&f);
+    cg_session_put(&f);
 }
 
 /* Control Central holds 0052b316 and 004f81d2 as values, but in the original they are live words that 004104d0
@@ -802,245 +802,6 @@ int32_t cg_best_times_added(void *ctx, int track)
     word[0] = was_low, word[1] = was_high;
     return result;
 }
-/* Cancel or Escape: the settings back as they were on entry, and the config.dat image with them -- the view distance
- * is one of the screen's shorts there, not in port.cfg, so the kept image is what puts it back. Both are kept for as
- * long as the screen may be up, which is what the file scope is for. */
-static PortSettings port_settings_was;
-static uint8_t config_current_kept_image[GRAPHICS_KEPT];
-
-static void own_put_back(void *ctx, PortSettings *settings)
-{
-    (void)ctx;
-    *settings = port_settings_was;
-    memcpy(config_current()->image + 9, config_current_kept_image, GRAPHICS_KEPT);
-}
-
-/* port: the Graphics screen (graphics_own.c) from Options (mode 0, with the second page) and from the race's pause menu
- * (mode 1, GraphicsPlus.race: the rows the next race reads are dimmed there). Both edit port.cfg; the view distance is
- * config.dat's own short, which the race's menu takes back through its image. The race applies what it can when the
- * menu closes (drive_menu.c, track_viewer_graphics_apply). */
-static void graphics(void *ctx, int32_t mode)
-{
-    port_usage_screen(USAGE_SCREEN_GRAPHICS);
-    static int16_t showing;  /* 004f9e8c */
-    const int cg_race = mode != 0;
-    PortSettings port = port_settings_load();
-    const PortSettings was = port;
-    int desktop_w = 0, desktop_h = 0;
-    const int has_desktop = platform_desktop_size(&desktop_w, &desktop_h);
-    GraphicsPlus plus = { &port, has_desktop ? screen_format_nearest(desktop_w, desktop_h) : SCREEN_4_3, cg_race, port.f3_ultra };
-    cg_opt_in();
-    /* after opt_in: it writes Options' unsaved edits into the image, which Cancel must keep */
-    port_settings_was = port;
-    memcpy(config_current_kept_image, config_current()->image + 9, GRAPHICS_KEPT);
-    /* port: the palette that brought this screen up, kept: it fades the whole display out as it closes (00423d28's
-     * close_screen), so the styles rebuilt after it must be built from this copy rather than from what is left on the
-     * display -- which is that palette faded down to black, and a ramp built from black is not the caller's menu. */
-    uint8_t caller_palette[PALETTE_PUT_BYTES];
-    memcpy(caller_palette, cg_screen_palette, sizeof caller_palette);
-    const GraphicsMenuState st = { config_current()->image + 9, &showing, cg_word_52b302(), pointer_active_word(), &cg_g.buttons,
-                                   ea_screen_slot(), &cg_g.inverse, stage_word(), &plus };
-    const GraphicsMenuOps ops = {
-        move_to, load_art, no_inverse, music_feed, shape, cg_palette_set, poll, mark, in_rect, select_picture, blit,
-        picture_shape, select_default, hide, nothing, flip, show, buttons, styles, fade_in, deadline_set, sound,
-        nothing, ticks, activate, cg_key, click, off, music, net_sync, cg_deadline_passed, fade_out, free_handle_inverse,
-        free_bank, ctx, cg_plus_text, plus_text_width, cg_plus_panel, cg_plus_save,
-        /* port: the screen's own background, its shape with the palette that goes with it, and its title. The race's
-         * pause menu gets the same ones as Options. */
-        cg_own_bgnd, cg_own_bgnd_shape, own_title_text, own_put_back,
-        /* port: the letters go through the draw that restores the clean background under them */
-        own_plus_text,
-        /* port: whether the display is already dark, so the screen skips a fade of a display Options has already
-         * faded out rather than scaling zeros for seventeen vblanks */
-        cg_display_dark, central_page_arrow_size, central_page_arrow,
-        /* port: the page indicator's count at the CD buttons' size */
-        { glue_plus_text_scaled, own_plus_text_scaled, glue_plus_text_width_scaled } };
-    input_function_keys(&showing);
-    input_page_keys(!cg_race);
-    /* port: graphics_own.c, the port's own screen, from Options and from the race's pause menu alike */
-    graphics_own(&st, &ops);
-    /* the screen put its own palette on and faded the display out as it left; the one that brought it up goes
-     * back, so whatever is on screen afterwards is drawn the way its own caller means */
-    text_build_styles_from(caller_palette);
-    input_page_keys(0);
-    input_function_keys(NULL);
-    cg_opt_out();
-    /* port: the screen's settings changed (Done): the window takes them now, not at the next start */
-    const PortSettings now = port_settings_load();
-    if (mode == 0 && (was.format != now.format || was.scale_integer != now.scale_integer
-                      || was.fullscreen != now.fullscreen || was.refresh_hz != now.refresh_hz)) {
-        const PlatformConfig config = port_platform_config(NULL);
-        if (!platform_reconfigure(&config)) port_log("graphics: the window keeps its old settings\n");
-    }
-}
-
-/* check_options (00403760) on config.dat's image (the sub-screens' shorts taken from it first): the options after a race, mode
- * 0 from 0040b648, 1 from 0040c710 */
-int32_t glue_check_options(int32_t mode)
-{
-    ConfigDat *const config = config_current();
-    cg_opt_out();
-    const CheckOptionsOps ops = {
-        move_to, load_art, no_inverse, shape, cg_palette_set, poll, mark, in_rect, select_picture, blit, select_default,
-        hide, picture_shape, flip, show, buttons, fade_in, deadline_set, sound, nothing, ticks, activate, cg_key, click,
-        fade_out, free_handle_inverse, free_bank, cg_audio, graphics, cg_controls, cg_load_save, cg_load_save2, music_fade_to,
-        off, music, cg_deadline_passed, no_wait, music_feed, save_config, NULL };
-    const int16_t language = (int16_t)resource_german();
-    const CheckOptionsState st = { config->image, &menu_words.link_game, &language, pointer_active_word(), &cg_g.buttons,
-                                   ea_screen_slot(), &cg_g.inverse, stage_word() };
-    const int32_t done = check_options(mode, &st, &ops);
-    cg_opt_out();
-    return done;
-}
-
-/* 00447564's option screens from the race's pause menu, on config.dat's image: 004015dc with eax 2 (audio), 00423d28
- * with eax 1 (graphics, no resolution) */
-void glue_race_option(uint32_t address)
-{
-    if (address == 0x4015dc) cg_audio(NULL, 2);
-    else if (address == 0x423d28) graphics(NULL, 1);
-}
-
-/* port: the Extras row opens the EXTRAS screen over this screen's picture; Done writes the mode's file and the unlock
- * level back into config.dat, and extras_apply re-reads it for Control Central (the cheats, mirror, ghosts). */
-static void options_extras(void *ctx)
-{
-    (void)ctx;
-    ConfigDat *const config = config_current();
-    glue_extras_screen((int16_t)unlock_level_get(config));
-    cg_level_read();
-    cg_extras_apply();
-}
-
-/* port (dep59 showcase): the three settings Options keeps, for the showcase's SETUP panel, through the same shorts: transmission 0 automatic
- * or 1 manual; ABS and traction control 0 on, 1 off or 2 not offered */
-void cg_setup_get(int *transmission, int *abs, int *traction)
-{
-    ConfigDat *const config = config_current();
-    const RaceSettings before = cg_settings_of();
-    config_dat_set_race(config, &before);
-    cg_opt_out();
-    *transmission = cg_opt[OPT_TRANSMISSION], *abs = cg_opt[OPT_ABS], *traction = cg_opt[OPT_TRACTION];
-}
-
-/* port (2026-11-19): the same for the car whose page is shown, not the one the player had chosen when the page opened: ABS and traction control
- * are "not offered" (2) or take a value by that car's own tables (race_settings_car_offers), as Options reads them for the car it is on; a car that
- * offers one the player's own does not starts it at Options' default (ABS on, traction control off) */
-void cg_setup_get_for(int car, int *transmission, int *abs, int *traction)
-{
-    int offers_abs, offers_traction;
-    cg_setup_get(transmission, abs, traction);
-    race_settings_car_offers(car, &offers_abs, &offers_traction);
-    *abs = !offers_abs ? 2 : *abs == 2 ? 0 : *abs;
-    *traction = !offers_traction ? 2 : *traction == 2 ? 1 : *traction;
-}
-
-void cg_setup_put(int transmission, int abs, int traction)
-{
-    ConfigDat *const config = config_current();
-    const RaceSettings before = cg_settings_of();
-    config_dat_set_race(config, &before);
-    cg_opt_out();
-    cg_opt[OPT_TRANSMISSION] = (int16_t)transmission, cg_opt[OPT_AUTOMATIC] = transmission == 0;
-    if (abs != 2) cg_opt[OPT_ABS] = (int16_t)abs;   /* a value the shown car takes, whatever the player's own car offers */
-    if (traction != 2) cg_opt[OPT_TRACTION] = (int16_t)traction;
-    cg_opt_in();
-    RaceSettings after = before;
-    if (config_dat_get_race(config, &after)) cg_settings_put(&after);   /* as Options does on leaving: the car flags come back to the globals */
-}
-
-static void options(void *ctx)
-{
-    ConfigDat *const config = config_current();
-    const RaceSettings before = cg_settings_of();
-    config_dat_set_race(config, &before);
-    cg_opt_out();
-    const OptionsMenuOps ops = {
-        move_to, load_art, no_inverse, music_feed, shape, cg_palette_set, styles, poll, mark, in_rect, select_picture,
-        blit, select_default, hide, nothing, picture_shape, nothing, flip, show, buttons, fade_in, deadline_set, sound,
-        ticks, activate, cg_key, click, fade_out, free_handle_inverse, free_bank, cg_audio, graphics, cg_controls, cg_load_save,
-        music_fade_out, music_end, music_start, cg_credits, music_pick, cg_opt_car_flags, music_fade_to, off, music, net_sync,
-        cg_deadline_passed, ctx, options_extras, central_options_plus_text, plus_text_width, cg_plus_panel };
-    OptionsMenuState st = {
-        &cg_opt[OPT_TRANSMISSION], &cg_opt[OPT_AUTOMATIC], &cg_opt[OPT_ABS], &cg_opt[OPT_TRACTION], &cg_opt[OPT_RACE_TYPE],
-        &cg_opt[OPT_TRACK], &cg_opt[OPT_OPPONENT], &cg_opt[OPT_CAR], &cg_opt[OPT_NET_CAR], &cg_opt[OPT_LAPS], &cg_opt[OPT_DIFFICULTY],
-        &cg_opt[OPT_MUSIC_VOLUME], &menu_words.link_game, pointer_active_word(), &cg_g.buttons, ea_screen_slot(), &cg_g.inverse,
-        cg_word_52b302(), stage_word(), &menu_words.redraw };
-    options_menu(&st, &ops);
-    cg_opt_in();
-    RaceSettings after = before;
-    if (config_dat_get_race(config, &after)) cg_settings_put(&after);
-    tournament_leave_closed();   /* port (dep59 step 4): a tournament game loaded in an edition that closes it */
-    cg_variant_choice_apply();   /* port (dep65): get_race zeroes the variants; Restomod's come back from the player's choice */
-    cg_tournament_variants_apply();   /* port (dep56): get_race zeroes the variants; a tournament (one loaded too) runs its own */
-}
-
-/* config.dat's race settings and unlock level into the globals, as the draft read them */
-static void load(void)
-{
-    ConfigDat *const config = config_current();
-    RaceSettings s;
-    if (!config_dat_get_race(config, &s)) {
-        ConfigDat defaults;
-        config_dat_defaults(&defaults, resource_german());
-        config_dat_get_race(&defaults, &s);
-    }
-    cg_settings_put(&s);
-    cg_level_read();
-    cg_races_from_state();
-}
-
-/* 00466ae4 before Control Central: the game state for a new tournament (the controls, the names: config.dat's for
- * player 0, the computer players' for the rest), the race settings read from config.dat and put back to it */
-void glue_game_reset(void)
-{
-    load();
-    RaceSettings s = cg_settings_of();
-    FrontendSession f = session_of();
-    tournament_new(cg_game_state, &s, config_current(), &f);
-    cg_settings_put(&s);
-    session_put(&f);
-    tournament_variants_reset();   /* port (dep56): a new tournament's are the base until chosen */
-    config_dat_set_race(config_current(), &s);
-    /* the original's settings are config.dat's own words, so tournament_reset's variant = 0 clears 00524e83 */
-    config_dat_new_session(config_current());
-}
-
-/* 00408724 on Control Central's words */
-static void showcase(void *ctx)
-{
-    const ShowcaseGlue in = { &cg_g.player_car, &cg_g.race_type, &cg_g.track, pointer_active_word(), &cg_g.buttons, car_flags, ctx, NULL, 0 };
-    glue_showcase(&in);
-}
-
-/* port (2026-11-23): the showcase of the rival's car (the opponent card's click): the same page without the SETUP tile, which is the player's car's */
-static void showcase_rival(void *ctx)
-{
-    const ShowcaseGlue in = { &cg_g.player_car, &cg_g.race_type, &cg_g.track, pointer_active_word(), &cg_g.buttons, car_flags, ctx, NULL, 1 };
-    glue_showcase(&in);
-}
-
-/* port (dep59 section 4): ControlCentralOps.showcase_carousel: the showcase leaving on its Next / Previous */
-static int32_t showcase_carousel(void *ctx, int rival, int entry)
-{
-    int16_t step = (int16_t)entry;   /* in: the step it is entered by; out: the one it leaves on */
-    const ShowcaseGlue in = { &cg_g.player_car, &cg_g.race_type, &cg_g.track, pointer_active_word(), &cg_g.buttons, car_flags, ctx, &step, rival != 0 };
-    glue_showcase(&in);
-    return step;
-}
-
-static int central_up;  /* the race settings live in g while Control Central runs */
-
-/* A window closed in the menus (port: the original quits only through them): the race settings into config.dat's
- * image as on leaving Control Central, while it runs */
-void glue_settings_to_config(void)
-{
-    if (!central_up) return;
-    const RaceSettings s = cg_settings_of();
-    config_dat_set_race(config_current(), &s);
-    cg_level_to_image();
-}
-
 /* port (online): Control Central's INVITE... button (central_invite.h) */
 static int32_t cg_invite(void *ctx, int32_t show)
 {
@@ -1053,15 +814,15 @@ int32_t glue_central(void)
 {
     static const ControlCentralOps OPS = {
         pump, palette_clear, move_to, music, load_art, picture_new, sound_load, no_inverse, music_feed, mark, shape,
-        cg_palette_set, cg_net_service, in_rect, car_flags, type_changed, ticks, chat_waiting, select_picture, blit, blit_masked,
+        cg_palette_set, cg_net_service, in_rect, cg_car_flags, type_changed, ticks, chat_waiting, select_picture, blit, blit_masked,
         blit_word, picture_shape, width, style, shadowed, frame, free_bank, load_bank, text_at, select_default, flip,
         show, buttons, fade_in, nothing, styles, sound, deadline_set, cg_deadline_passed, cg_key, scancode, cheat_step,
-        key_down, activate, net_start, click, kick, music_fade_out, fade_out, music_end, music_start, showcase,
-        music_pick, step_race_type, track_forward, track_backward, nothing, cg_standings, track_select, art_free, options,
+        key_down, activate, net_start, click, kick, music_fade_out, fade_out, music_end, music_start, cg_showcase,
+        music_pick, step_race_type, track_forward, track_backward, nothing, cg_standings, track_select, art_free, cg_options,
         cg_chat, glue_yes_no, glue_drain, glue_banner, pre_race, sound_free, picture_free, cg_flush, cg_race, off,
-        cg_plus_text, NULL, 1, pad_buttons, palette_colour, card_marks, card_plain, cg_variants_chosen, cg_load_added_card, cg_load_track_card, cg_added_gallery, showcase_carousel, cg_track_page, showcase_rival, cg_net_setup, cg_car_marks, card_badges_on, cg_card_overlay, cg_invite };
+        cg_plus_text, NULL, 1, pad_buttons, palette_colour, card_marks, card_plain, cg_variants_chosen, cg_load_added_card, cg_load_track_card, cg_added_gallery, cg_showcase_carousel, cg_track_page, cg_showcase_rival, cg_net_setup, cg_car_marks, card_badges_on, cg_card_overlay, cg_invite };
     link_mode_entering();   /* port (online): a guest's Control Central opens in the host's mode */
-    load();
+    cg_load();
     ControlCentralState st = {
         &cg_g.race_type, &cg_g.opponent, &cg_g.track, &cg_g.player_car, cg_g.other_car, &cg_g.net_car, &cg_g.laps, cg_g.difficulty,
         menu_words.mode_menu, cg_g.volumes, menu_words.link_game, link_view_only(), &menu_words.redraw, (int16_t)resource_german(), 0,
@@ -1076,14 +837,14 @@ int32_t glue_central(void)
     link_central_bind(&link_menu);
     cg_extras_apply();   /* port: the switches are on from the first key, not after the first car change */
     picks_restore();
-    tournament_leave_closed();
-    central_up = 1, central_state = &st;
+    cg_tournament_leave_closed();
+    cg_central_up = 1, central_state = &st;
     cg_volumes_sync();
     central_left = 0;
     const int32_t result = control_central(&st, &OPS);
     if (central_left != 0) net_return_left();   /* port: Multiplayer next, not Game Mode (net_return.h) */
     cg_volumes_sync();
-    central_up = 0, central_state = NULL;
+    cg_central_up = 0, central_state = NULL;
     link_central_bind(NULL);
     cg_extras_apply();   /* port: 00432ff4's start clears the cheats; the switches come back for the race */
     cg_picks_save();
