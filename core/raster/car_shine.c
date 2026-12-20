@@ -115,13 +115,10 @@ void car_shine_tables_rows(const uint8_t palette[768], const uint8_t usable[256]
                     for (int k = 0; k < 3; k++) pw[k] = palette[3 * i + k] + (want[k] - palette[3 * i + k]) * ((float)fam[i].top / NEAR_BLACK);
                 paint[l][i] = nearest_entry(palette, usable, fam, like, pw);
             }
-            /* a dark glass (the black lamp glass of the masks) takes the reflection, not the lift to grey: its lift is in proportion to how dark it is, as the paint's, but the more steeply (glass under NEAR_BLACK only: a window's tint is above it and shines as before) */
+            /* a dark glass (the black lamp glass of the masks) is not lifted: it keeps its own tone at every level, as with Body shine Off (glass under NEAR_BLACK only: a window's tint is above it and shines as before) */
             float gw[3] = { want[0], want[1], want[2] };
             if (t > 0 && fam[i].top < NEAR_BLACK)
-            {
-                const float dark = (float)fam[i].top / NEAR_BLACK;
-                for (int k = 0; k < 3; k++) gw[k] = palette[3 * i + k] + (want[k] - palette[3 * i + k]) * dark * dark;   /* squared: a black stays black, a dark grey moves a little */
-            }
+                for (int k = 0; k < 3; k++) gw[k] = palette[3 * i + k];
             glass[l][i] = nearest_entry(palette, usable, fam, like, gw);
         }
     }

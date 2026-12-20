@@ -90,8 +90,8 @@ static void test_a_black_bodys_dark_tones_take_the_lift(void)
     for (int l = 0; l < CAR_SHINE_LEVELS; l++) CHECK_EQ_INT(paint[l][TYRE], TYRE);
 }
 
-/* a black lamp glass (class 128, the blue of the masks: the Ferrari's lamp bar, the RX-7's black zone) takes the reflection without the lift to grey: the darker its
- * colour, the less the lift moves it, as the paint's table does; a coloured glass lifts as before */
+/* a black lamp glass (class 128, the blue of the masks: the Ferrari's lamp bar, the RX-7's black zone) takes the reflection without the lift to grey: a glass under the
+ * black limit is not lifted at all; a coloured glass lifts as before */
 static void test_a_black_glass_keeps_its_tone(void)
 {
     enum { GLASS_DARK = 30, GLASS_DARKER = 31, GLASS_WINDOW = 33 };
@@ -100,8 +100,8 @@ static void test_a_black_glass_keeps_its_tone(void)
     set(pal, GLASS_DARK, 24, 28, 28), set(pal, GLASS_DARKER, 10, 10, 12), set(pal, GLASS_WINDOW, 60, 70, 80);
     car_envmap_tables(pal, paint, glass);
     for (int l = 0; l < CAR_SHINE_LEVELS; l++) {
-        CHECK(luma(pal, glass[l][BLACK]) < 40);
-        CHECK(luma(pal, glass[l][GLASS_DARKER]) < 50);
+        CHECK(luma(pal, glass[l][BLACK]) <= luma(pal, BLACK) + 4);   /* no lift at any level: the lamp's black as drawn (the owner's target) */
+        CHECK(luma(pal, glass[l][GLASS_DARKER]) <= luma(pal, GLASS_DARKER) + 4);
     }
     CHECK(luma(pal, glass[CAR_SHINE_LEVELS - 1][GLASS_WINDOW]) > luma(pal, GLASS_WINDOW) + 30);   /* a window's tint (over the black limit) lifts as before */
     CHECK(luma(pal, glass[CAR_SHINE_LEVELS - 1][BLUE]) > luma(pal, BLUE) + 30);   /* a coloured glass still shines */
