@@ -70,7 +70,7 @@ static void envmap_pixel(uint8_t *px, const EnvShine *env, int glass, float eu, 
     const uint8_t sample = car_envmap_sample(env->image, eu, ev);
     const float gain = glass ? CAR_ENVMAP_GLASS_GAIN : CAR_ENVMAP_BODY_GAIN;
     float want = car_envmap_level(sample, gain);
-    if (!glass && env->paint_cut > 0.0f) {   /* port (Body shine): Soft moves the paint part of the way from the neutral, Off not at all (the pixel is left as drawn) */
+    if (env->paint_cut > 0.0f) {   /* port (Body shine): Soft moves the paint and the glass part of the way from the neutral, Off not at all (the pixel is left as drawn) */
         if (env->paint_cut >= 1.0f) return;
         want = CAR_SHINE_NEUTRAL + (want - CAR_SHINE_NEUTRAL) * (1.0f - env->paint_cut);
     }
