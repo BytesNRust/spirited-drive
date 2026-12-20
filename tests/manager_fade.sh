@@ -19,6 +19,11 @@ TNFS_MANAGER_FADE=1 run --click page_setup
 grep -q '^fade: [1-9]' "$work/out" || fail "no black after the page change: $(grep '^fade:' "$work/out" | tr '\n' ' ')"
 # the old page fades out first (its opacity falls from 255: "fade out: A"), then the new one fades in
 grep -q '^fade out: [1-9]' "$work/out" || fail "the old page does not fade out: $(grep '^fade' "$work/out" | tr '\n' ' ')"
+# the fade's clock is stepped per frame, not the machine's: the same run gives the same alphas, however loaded the machine is
+TNFS_MANAGER_FADE=1 run --click page_setup
+grep '^fade' "$work/out" > "$work/first"
+TNFS_MANAGER_FADE=1 run --click page_setup
+grep '^fade' "$work/out" | cmp -s - "$work/first" || fail "two runs fade differently: $(tr '\n' ' ' < "$work/first") / $(grep '^fade' "$work/out" | tr '\n' ' ')"
 TNFS_MANAGER_FADE=1 run
 ! grep -q '^fade out: ' "$work/out" || fail "an old page fading out with no page change"
 ! grep -q '^fade: [1-9]' "$work/out" || fail "black with no page change: $(grep '^fade:' "$work/out" | tr '\n' ' ')"
