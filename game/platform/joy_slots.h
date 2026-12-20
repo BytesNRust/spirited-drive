@@ -16,6 +16,12 @@ typedef enum { JOY_FORCES_NONE, JOY_FORCES_HAPTIC, JOY_FORCES_RUMBLE } JoyForces
 
 JoyForces joy_forces_pick(int constant, int sine, int rumble);
 
+/* How the forces pause (the race's pause menu): a device with the haptic pause feature pauses its running effects and resumes them; one without it has them all stopped and the new
+ * ones held back until the resume, which sends them again. Either way no effect is held back past the resume. */
+typedef enum { JOY_PAUSE_DEVICE, JOY_PAUSE_STOP } JoyPause;
+
+JoyPause joy_forces_pause_way(int has_pause);
+
 /* The steady steering force (the game's x and y, percent, x with Invert FFB already applied). A wheel gets it on its steering axis alone: `percent` is x, signed, and there is no y (a
  * second axis weakens the steering force by up to 30 %, and x = 0 with y < 0 is a full-force kick in SDL's Logitech driver). A stick keeps the two-axis push (dir_x, dir_y), its strength the
  * larger of the two. */

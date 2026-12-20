@@ -188,7 +188,10 @@ void race_send_vibration(const Car *car, RaceState *race)
 
 void race_forces_enable(RaceState *race)
 {
-    if (race->effects != 0 && race->sounds.forces_enable != NULL) race->sounds.forces_enable(race->sounds.user);
+    if (race->effects != 0 && race->sounds.forces_enable != NULL) {
+        race_forces_resend(race);   /* port: what was held back while the forces were off (a pause) goes out again */
+        race->sounds.forces_enable(race->sounds.user);
+    }
 }
 
 void race_forces_disable(RaceState *race)

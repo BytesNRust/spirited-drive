@@ -3,8 +3,17 @@
 #include "game/platform/joy_slots.h"
 #include "test.h"
 
+/* the pause of the forces: a device that can pause its effects does; one that cannot (a wheel's driver without it) has them stopped and held back, else it
+ * keeps pushing in the pause menu */
+static void test_the_pause_of_the_forces(void)
+{
+    CHECK_EQ_INT(joy_forces_pause_way(1), JOY_PAUSE_DEVICE);
+    CHECK_EQ_INT(joy_forces_pause_way(0), JOY_PAUSE_STOP);
+}
+
 int main(void)
 {
+    test_the_pause_of_the_forces();
     int from[4], gone[4];
     /* a second pad plugged in: the first keeps its slot */
     joy_slots_match((const uint32_t[]){ 7 }, 1, (const uint32_t[]){ 7, 9 }, 2, from, gone);
