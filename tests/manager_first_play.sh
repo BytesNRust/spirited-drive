@@ -35,7 +35,8 @@ flag yes usage_asked || fail "the question was not marked as asked"
 player next
 run next welcome_next
 has "copy: ask-usage"
-has "usage question: Before we hit the road: your game is installed. Want to help make it better?"
+has "usage lead: Before we hit the road: your game is installed."
+has "usage question: Want to help make it better?"   # last line of the message, in the state colour: what the player answers
 player answered
 run answered welcome_next setup_usage_yes
 flag answered usage_yes || fail "Yes was not counted"
