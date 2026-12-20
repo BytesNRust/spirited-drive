@@ -22,6 +22,11 @@ JoyForces joy_forces_pick(int constant, int sine, int rumble)
     return sine ? JOY_FORCES_HAPTIC : JOY_FORCES_NONE;
 }
 
+JoyPause joy_forces_pause_way(int has_pause)
+{
+    return has_pause ? JOY_PAUSE_DEVICE : JOY_PAUSE_STOP;
+}
+
 JoyVectorForce joy_vector_force(int wheel, int x, int y)
 {
     JoyVectorForce f = { 0, 0, 0, 0 };

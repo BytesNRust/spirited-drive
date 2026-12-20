@@ -59,6 +59,7 @@ static SDL_HapticEffectID spring_effect = -1;   /* W4: a wheel's spring past its
 static SDL_HapticEffectID jolt_effect = -1, buffeting_effect = -1, vector_effect = -1;
 static SDL_HapticEffectID vibration_effect[VIBRATIONS] = { -1, -1 };
 static Uint16 rumble_low, rumble_high;  /* what the buffeting and the vibrations rumble with while they run */
+static bool forces_held;               /* the race is paused: no effect is sent until the forces are enabled again (the device may not pause its own) */
 static bool rumble_off;                 /* _DisableForces on a rumbler: nothing felt until they are enabled again */
 
 static unsigned generation;   /* counts the lists made again after a change (platform_joy_generation) */
@@ -465,7 +466,7 @@ static Uint16 rumble_of(int percent, int group)
 /* an effect made (or remade) in its slot and run once */
 static void run_effect(SDL_HapticEffectID *slot, const SDL_HapticEffect *e)
 {
-    if (haptic == NULL || !SDL_HapticEffectSupported(haptic, e)) return;
+    if (haptic == NULL || forces_held || !SDL_HapticEffectSupported(haptic, e)) return;
     if (*slot >= 0 && !SDL_UpdateHapticEffect(haptic, *slot, e)) {
         SDL_DestroyHapticEffect(haptic, *slot);
         *slot = -1;
@@ -686,13 +687,26 @@ void platform_forces_enable(bool on)
         if (on && (rumble_low != 0 || rumble_high != 0)) rumble(rumble_low, rumble_high, BUFFETING_RUMBLE_MS);
         return;
     }
-    if (haptic == NULL || (SDL_GetHapticFeatures(haptic) & SDL_HAPTIC_PAUSE) == 0) return;
-    if (on) SDL_ResumeHaptic(haptic);
-    else SDL_PauseHaptic(haptic);
+    if (haptic == NULL) return;
+    forces_held = !on;
+    if (joy_forces_pause_way((SDL_GetHapticFeatures(haptic) & SDL_HAPTIC_PAUSE) != 0) == JOY_PAUSE_DEVICE) {
+        if (on) SDL_ResumeHaptic(haptic);
+        else SDL_PauseHaptic(haptic);
+        return;
+    }
+    if (!on) {   /* no pause in the driver: everything stops, and what the race sends is held back until now */
+        centring_sent = -1;
+        slip_running = false;
+        SDL_StopHapticEffects(haptic);
+        stop_spring_on = false;
+    } else {
+        update_wheel_spring();   /* the end stop's spring comes back; the race sends the rest again (race_forces_enable) */
+    }
 }
 
 void platform_forces_clear(void)
 {
+    forces_held = false;   /* a new start of the forces: a pause that ended some other way does not hold them back */
     centring_sent = -1;
     slip_running = false;
     if (haptic != NULL) SDL_StopHapticEffects(haptic);
