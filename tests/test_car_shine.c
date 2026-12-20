@@ -90,6 +90,23 @@ static void test_a_black_bodys_dark_tones_take_the_lift(void)
     for (int l = 0; l < CAR_SHINE_LEVELS; l++) CHECK_EQ_INT(paint[l][TYRE], TYRE);
 }
 
+/* a black lamp glass (class 128, the blue of the masks: the Ferrari's lamp bar, the RX-7's black zone) takes the reflection without the lift to grey: the darker its
+ * colour, the less the lift moves it, as the paint's table does; a coloured glass lifts as before */
+static void test_a_black_glass_keeps_its_tone(void)
+{
+    enum { GLASS_DARK = 30, GLASS_DARKER = 31, GLASS_WINDOW = 33 };
+    uint8_t pal[768], paint[CAR_SHINE_LEVELS][256], glass[CAR_SHINE_LEVELS][256];
+    palette(pal);
+    set(pal, GLASS_DARK, 24, 28, 28), set(pal, GLASS_DARKER, 10, 10, 12), set(pal, GLASS_WINDOW, 60, 70, 80);
+    car_envmap_tables(pal, paint, glass);
+    for (int l = 0; l < CAR_SHINE_LEVELS; l++) {
+        CHECK(luma(pal, glass[l][BLACK]) < 40);
+        CHECK(luma(pal, glass[l][GLASS_DARKER]) < 50);
+    }
+    CHECK(luma(pal, glass[CAR_SHINE_LEVELS - 1][GLASS_WINDOW]) > luma(pal, GLASS_WINDOW) + 30);   /* a window's tint (over the black limit) lifts as before */
+    CHECK(luma(pal, glass[CAR_SHINE_LEVELS - 1][BLUE]) > luma(pal, BLUE) + 30);   /* a coloured glass still shines */
+}
+
 /* port (stutter, the brake lamp's flip): when only entries the searches cannot pick moved, the tables of the new palette are the old ones with the moved
  * entries' rows made again: the same bytes as a full make */
 static void test_rows_patch_equals_a_full_make(void)
@@ -124,5 +141,6 @@ int main(void)
     test_envmap_tables_lift_in_the_colours_own_family();
     test_a_saturated_colour_never_lifts_to_a_dull_tone_of_its_hue();
     test_a_black_bodys_dark_tones_take_the_lift();
+    test_a_black_glass_keeps_its_tone();
     return TEST_REPORT();
 }
