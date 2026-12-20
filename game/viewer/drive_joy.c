@@ -266,10 +266,10 @@ static void vector(void *user, int32_t x, int32_t y)
     if (!quiet() && !platform_forces_wheel()) platform_forces_vector(x, y);   /* a wheel has the torque below instead */
 }
 
-static void slip(void *user, int32_t strength, int32_t hz)
+static void slip(void *user, int32_t strength, int32_t hz, int32_t road)
 {
     (void)user;
-    if (!quiet() && platform_forces_wheel()) platform_forces_slip(strength, hz);
+    if (!quiet() && platform_forces_wheel()) platform_forces_slip(strength, hz, road);
 }
 
 static void torque(void *user, int32_t torque, int32_t centring)
@@ -298,7 +298,8 @@ static void buffeting(void *user, int32_t level)
 
 int32_t drive_joy_forces_test(const PortControls *c, int32_t step)
 {
-    enum { FULL = 100, RIGHT_DEGREES = 90, LEFT_DEGREES = 270, PUSH_MS = 400 };
+    enum { FULL = 100, RIGHT_DEGREES = 90, LEFT_DEGREES = 270, PUSH_MS = 400,
+           TEST_CENTRING = 3, TEST_SLIP = 4, TEST_ROAD = 5, TEST_IMPACT = 6, TEST_SLIP_STRENGTH = 60, TEST_SLIP_HZ = 20, TEST_ROAD_STRENGTH = 20, TEST_ROAD_HZ = 44 };
     if (step == 2) {
         if (forces_open) forces_open = platform_forces_open(start.device);   /* the race takes them as open: nothing else opens them again */
         else platform_forces_close();
@@ -307,6 +308,18 @@ int32_t drive_joy_forces_test(const PortControls *c, int32_t step)
     if (step == 0 && !platform_forces_open(start.found ? start.device : 0)) return 0;
     const PortControls saved = platform_controls_get();
     PortControls push = *c;
+    if (platform_forces_wheel()) {   /* a wheel: each effect apart, at the screen's strengths (the impact at the Impacts row's): steps 0 and 1 the steering force each way, 3 the centring, 4 a slip, 5 the road's texture, 6 an impact */
+        platform_controls_set(&push);
+        platform_forces_torque(0, 0);
+        platform_forces_slip(0, 0, 0);
+        if (step == 0 || step == 1) platform_forces_torque(step == 0 ? FULL : -FULL, 0);
+        else if (step == TEST_CENTRING) platform_forces_torque(0, FULL);
+        else if (step == TEST_SLIP) platform_forces_slip(TEST_SLIP_STRENGTH, TEST_SLIP_HZ, 0);
+        else if (step == TEST_ROAD) platform_forces_slip(TEST_ROAD_STRENGTH, TEST_ROAD_HZ, 1);
+        else if (step == TEST_IMPACT) platform_forces_jolt(FULL, RIGHT_DEGREES, PUSH_MS);
+        platform_controls_set(&saved);
+        return 1;
+    }
     push.ffb_impacts = FULL;   /* the push tries the strength, whatever the kicks are set to */
     platform_controls_set(&push);
     platform_forces_jolt(FULL, step == 0 ? RIGHT_DEGREES : LEFT_DEGREES, PUSH_MS);

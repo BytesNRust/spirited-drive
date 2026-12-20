@@ -45,7 +45,8 @@ void drive_joy_pad_read(InputPad *pad);
 int32_t drive_joy_fine(void);
 
 /* port: Controls Setup's Test feedback on the pad in use, with the strengths of c (the screen's, not the saved ones): step 0 opens the forces and pushes right, 1 pushes left, 2 ends and
- * leaves the forces as the game had them. 0 when the pad has no forces. */
+ * leaves the forces as the game had them. 0 when the pad has no forces. A wheel (W5c) also has steps 3..6, each effect apart: the centring, a slip, the road's texture, an impact;
+ * its steps 0 and 1 are the steering force each way. */
 int32_t drive_joy_forces_test(const PortControls *c, int32_t step);
 
 /* The race's force ops on the stick, and 0052b320 (race->effects) set when

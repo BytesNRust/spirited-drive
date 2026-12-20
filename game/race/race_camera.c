@@ -64,12 +64,14 @@ void race_send_force(const Car *car, RaceState *race)
              * steady from tick to tick, unlike anti_lock_active, which the driver aids set on one tick of four and from a light braking on */
             const int spinning = hb >= 0 && race->port_wheelspin[hb] != 0 && race->tick + 1 - race->port_wheelspin[hb] <= SPIN_AGE;
             const int braking = car->brake > LOCK_BRAKE;
-            const WheelSlip slip = car->on_ground == 0 ? (WheelSlip){ 0, 0 }
-                                 : wheel_slip(car->speed, car->skid_front, car->skid_rear, spinning, braking && car->anti_lock == 0, braking && car->anti_lock != 0);
-            if (slip.strength != race->port_slip_strength || slip.hz != race->port_slip_hz) {
+            WheelSlip slip = car->on_ground == 0 ? (WheelSlip){ 0, 0, 0 }
+                           : wheel_slip(car->speed, car->skid_front, car->skid_rear, spinning, braking && car->anti_lock == 0, braking && car->anti_lock != 0);
+            if (slip.strength == 0 && car->on_ground != 0) slip = wheel_texture(car->speed);   /* no slip: the road's light texture under the wheel */
+            if (slip.strength != race->port_slip_strength || slip.hz != race->port_slip_hz || slip.road != race->port_slip_road) {
                 race->port_slip_strength = slip.strength;
                 race->port_slip_hz = slip.hz;
-                race->sounds.slip(race->sounds.user, slip.strength, slip.hz);
+                race->port_slip_road = slip.road;
+                race->sounds.slip(race->sounds.user, slip.strength, slip.hz, slip.road);
             }
         }
         if (torque != race->port_torque_sent || centring != race->port_centring_sent) {
@@ -197,7 +199,7 @@ void race_forces_disable(RaceState *race)
 void race_forces_resend(RaceState *race)
 {
     race->port_torque_sent = race->port_centring_sent = FORCE_UNSENT;
-    race->port_slip_strength = race->port_slip_hz = FORCE_UNSENT;
+    race->port_slip_strength = race->port_slip_hz = race->port_slip_road = FORCE_UNSENT;
 }
 
 void race_forces_clear(RaceState *race)

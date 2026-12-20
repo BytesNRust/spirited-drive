@@ -161,11 +161,11 @@ static void test_a_clear_sends_the_same_torque_and_centring_again(void)
     CHECK(last_torque > 0 && last_centring == 100);
 }
 
-static int slips, last_slip, last_hz;
-static void slip_op(void *user, int32_t strength, int32_t hz)
+static int slips, last_slip, last_hz, last_road;
+static void slip_op(void *user, int32_t strength, int32_t hz, int32_t road)
 {
     (void)user;
-    slips++, last_slip = strength, last_hz = hz;
+    slips++, last_slip = strength, last_hz = hz, last_road = road;
 }
 
 /* the flow: a slide, a lock and a wheelspin of the followed car reach the slip op, on change only, and again after a clear */
@@ -184,27 +184,30 @@ static void test_the_race_sends_the_slip_of_the_followed_car(void)
     car.on_ground = 1;
     slips = 0;
     race_send_force(&car, &race);
-    CHECK_EQ_INT(slips, 0);                     /* driving straight: smooth */
+    CHECK(slips == 1 && last_road == 1 && last_slip > 0 && last_slip <= 20);   /* driving straight: only the road's light texture */
     car.skid_front = GRIP_LOST;
     race_send_force(&car, &race);
-    CHECK(slips == 1 && last_slip > 0);
+    CHECK(slips == 2 && last_slip > 20 && last_road == 0);
     race_send_force(&car, &race);
-    CHECK_EQ_INT(slips, 1);                     /* the same slide is not sent again */
+    CHECK_EQ_INT(slips, 2);                     /* the same slide is not sent again */
     car.skid_front = 0;
     race.port_wheelspin[0] = race.tick + 1;     /* the tick the car spun its wheels */
     race_send_force(&car, &race);
-    CHECK(slips == 2 && last_hz == 28);
+    CHECK(slips == 3 && last_hz == 28 && last_road == 0);
     car.brake = 0xf8;
     race_send_force(&car, &race);
-    CHECK(slips == 3 && last_hz == 12);         /* the lock wins */
+    CHECK(slips == 4 && last_hz == 12);         /* the lock wins */
     car.anti_lock = 1;
     car.brake = 0;
     race.port_wheelspin[0] = 0;
     race_send_force(&car, &race);
-    CHECK(slips == 4 && last_slip == 0);        /* all let go: the effect stops */
+    CHECK(slips == 5 && last_road == 1);        /* the slip lets go: the road's texture goes on */
     race_forces_clear(&race);
     race_send_force(&car, &race);
-    CHECK(slips == 5 && last_slip == 0);        /* a clear sends the state again */
+    CHECK(slips == 6 && last_road == 1);        /* a clear sends the state again */
+    car.speed = 0;
+    race_send_force(&car, &race);
+    CHECK(slips == 7 && last_slip == 0);        /* at standstill the effect stops */
 }
 
 /* the aids' flags as the race sets them: anti_lock_active is on one tick of four (and from a light braking on): the cue must not follow it */
@@ -227,14 +230,14 @@ static void test_the_abs_cue_is_steady_and_only_at_full_braking(void)
         car.anti_lock_active = (tick & 7) == 0;
         race_send_force(&car, &race);
     }
-    CHECK_EQ_INT(slips, 0);
+    CHECK(slips == 1 && last_road == 1);   /* the road's texture alone, kept: not started and stopped with the flag */
     car.brake = 0xf8;   /* past the locking point, ABS fitted */
     for (int tick = 16; tick < 48; tick += 2) {
         race.tick = tick;
         car.anti_lock_active = (tick & 7) == 0;
         race_send_force(&car, &race);
     }
-    CHECK(slips == 1 && last_slip > 0);   /* started once and kept: not stopped and started with the flag */
+    CHECK(slips == 2 && last_slip > 20 && last_road == 0);   /* started once and kept: not stopped and started with the flag */
 }
 
 static void test_no_slip_in_the_air_and_no_stale_wheelspin(void)
@@ -258,7 +261,20 @@ static void test_no_slip_in_the_air_and_no_stale_wheelspin(void)
     race.tick = 200;
     race.port_wheelspin[0] = 101;              /* spun at tick 100, and nothing drove the car since */
     race_send_force(&car, &race);
-    CHECK_EQ_INT(slips, 0);
+    CHECK(slips == 1 && last_road == 1 && last_hz != 28);   /* the road's texture, not a wheelspin */
+}
+
+/* W5c: the road's texture, the lightest cue: none at standstill, light, rising with the speed, and not a slip */
+static void test_the_road_texture_is_light_and_follows_the_speed(void)
+{
+    CHECK_EQ_INT(wheel_texture(0).strength, 0);
+    CHECK_EQ_INT(wheel_texture(SLOW).strength, 0);
+    const WheelSlip mid = wheel_texture(FAST), top = wheel_texture(FAST * 3);
+    CHECK(mid.strength > 0 && mid.strength <= 20);
+    CHECK(top.strength >= mid.strength && top.strength <= 20);
+    CHECK(top.hz > mid.hz);
+    CHECK_EQ_INT(mid.road, 1);
+    CHECK_EQ_INT(wheel_slip(FAST, 0, GRIP_LOST, 0, 0, 0).road, 0);   /* a slip is not the road */
 }
 
 static int vectors;
@@ -296,6 +312,7 @@ int main(void)
     test_the_centring_grows_with_speed();
     test_the_smoothing_reaches_the_target_without_overshoot();
     test_the_slip_is_none_at_standstill_and_in_normal_work();
+    test_the_road_texture_is_light_and_follows_the_speed();
     test_the_front_slip_grows_with_the_skid_and_is_stronger_than_the_rear();
     test_lock_abs_and_wheelspin_pulse_at_their_own_rate();
     test_the_spring_yields_only_on_one_slot_devices();
