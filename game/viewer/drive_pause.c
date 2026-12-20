@@ -2,9 +2,11 @@
 #include "viewer/drive_pause.h"
 
 #include "viewer/drive_audio.h"
+#include "viewer/drive_joy.h"
 #include "viewer/track_viewer.h"
 #include "game/platform/platform.h"
 #include "game/race/car_held.h"
+#include "game/race/fine_queue.h"
 #include "game/race/race_camera.h"
 #include "game/race/race_chase.h"
 #include "game/race/race_detail.h"
@@ -21,7 +23,7 @@ enum {
 
 typedef struct {
     DrivePause *p;
-    const DriveInput *in;
+    DriveInput *in;
     RaceState *race;
     DriveHud *hud;
     RacePauseInputs pause;
@@ -87,6 +89,11 @@ static void pause(PauseCtx *c)
     const uint32_t start = platform_ticks_ms();
     race_pause(&ops, &c->pause, &c->p->keys, &c->hud->police.loading);
     c->p->paused_ms += platform_ticks_ms() - start;
+    if (c->in->link == NULL && c->race->replay == 0) {   /* port (wheel fine steering): the words queued before the pause hold the wheel as it was; the wheel may have turned since, so they take its angle now and the car follows the physical wheel at once */
+        InputPad unused = { 0, 0, 0 };
+        drive_joy_pad_read(&unused);
+        fine_queue_refresh(&c->in->fine, c->race->player, drive_joy_fine(), c->race->mirrored);
+    }
 }
 
 /* 004b90dc: the in-race menu (00447564, drive_menu) or the pause; the timer stands still through either */
@@ -135,7 +142,7 @@ void drive_pause_start(DrivePause *p)
     p->port_resume_keys = 1;
 }
 
-void drive_pause_frame(DrivePause *p, const DriveInput *in, RaceState *race, DriveHud *hud, int16_t frame)
+void drive_pause_frame(DrivePause *p, DriveInput *in, RaceState *race, DriveHud *hud, int16_t frame)
 {
     PauseCtx c = { p, in, race, hud, { 0 } };
     const RaceScheduleOps sched = { &c, call };

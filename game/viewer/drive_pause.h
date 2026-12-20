@@ -26,6 +26,6 @@ typedef struct {
 void drive_pause_start(DrivePause *p);
 
 /* 00410b04 then 004557f4 at `frame` (0045597c's order), on in->keys. */
-void drive_pause_frame(DrivePause *p, const DriveInput *in, RaceState *race, DriveHud *hud, int16_t frame);
+void drive_pause_frame(DrivePause *p, DriveInput *in, RaceState *race, DriveHud *hud, int16_t frame);
 
 #endif
