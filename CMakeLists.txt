@@ -889,6 +889,7 @@ add_executable(tnfs
     game/frontend/central_glue_results.c
     game/frontend/central_glue_race.c
     game/frontend/central_glue_options.c
+    game/frontend/central_glue_setup.c
     game/frontend/central_glue_plus.c
     game/frontend/central_pages.c
     game/frontend/central_options_text.c
