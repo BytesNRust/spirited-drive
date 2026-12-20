@@ -1,6 +1,7 @@
 #include "game/sys/port_log.h"
 #include "game/sys/mod_set.h"
 #include "game/viewer/drive_audio.h"
+#include "game/viewer/drive_audio_internal.h"
 
 #include "game/audio/music_reader.h"
 #include "game/audio/hush.h"
@@ -25,28 +26,15 @@
 #include <stdlib.h>
 #include <string.h>
 
-enum {
-    MIX_RATE = 0x5622,      /* 0049212c's */
-    TICKS_PER_SECOND = 100, /* 0048c290's thread runs 004a4ac0 at 100 Hz */
-    STEPS_PER_SECOND = 30,  /* the race's steps (drive_clock.h) */
-    TICK_FRAMES = MIX_RATE / TICKS_PER_SECOND,  /* at most this many frames mixed between two ticks (00497cb2 takes 0x400) */
-    SOUND_VOLUME = 0x7f,    /* 00524e69 */
-    MUSIC_VOLUME = 100,     /* 00524e65 */
-    RAND_SEED = 1,          /* the C library's rand() before any srand */
-    TICK_MS = 1000 / TICKS_PER_SECOND,
-    MUSIC_RING_BASE = 0x10000000,  /* the ring's first address (the stream's links are 32-bit) */
-    MUSIC_READER = 1        /* 00524830: the one reader */
-};
-
-static SoundDriver driver;
+SoundDriver driver;
 static SoundBank banks[RACE_SOUND_BANKS];
 static uint8_t *files[RACE_SOUND_BANKS];
 static size_t file_sizes[RACE_SOUND_BANKS];
 enum { OWN_SAMPLES = 3 };   /* port (piece 2): a bank holds at most a car's own engine's two sounds and gear click */
 static uint8_t *own[RACE_SOUND_BANKS][OWN_SAMPLES];
 static size_t own_sizes[RACE_SOUND_BANKS][OWN_SAMPLES];
-static const char *root;
-static int open_;
+const char *root;
+int open_;
 static int mixing;           /* the driver set up: the device's thread mixes it */
 static uint32_t tick_frames;  /* the frames mixed since the last tick, x 100 */
 static Thunder thunder;                                    /* port (rain_v2): the storm's thunder, over the mix */
@@ -70,9 +58,7 @@ static SoundSample speech_sample[SOUND_QUEUE_ENTRIES];     /* each queued file's
 
 /* The game's hold on the driver (platform_audio_lock, recursive), counted so a wait can let the device's thread
  * run (music_service) */
-static int held;
-static void lock(void) { platform_audio_lock(), held++; }
-static void unlock(void) { held--, platform_audio_unlock(); }
+int held;
 
 /* The device's thread, the stream locked (platform_audio_lock keeps the game's changes out meanwhile): the driver
  * mixed (00497cb2) with its 100 Hz service (004a4ac0: the speech queue, volume ramps, countdowns) run every
@@ -632,7 +618,6 @@ enum { RETRY_TRIES = 3, RETRY_WAIT_MS = 1000 };
 static int retries_left;       /* after a device appeared and could not be opened: a headset's event can come before it is the default */
 static uint32_t retry_at_ms;
 
-static void music_late_start(void);
 
 int drive_audio_retry(void)
 {
@@ -764,179 +749,6 @@ void drive_audio_speech_play(void) { lock(), sound_queue_play(&speech), unlock()
 /* under the lock: once it returns the file is the caller's to free */
 void drive_audio_speech_stop(void) { lock(), sound_queue_stop(&driver, &speech), unlock(); }
 
-/* The music: the race's words, the reader, its ring and the file */
-static RaceMusic music;
-static MusicReader reader;
-static uint8_t *music_ring;
-static uint8_t *music_file;
-static char music_path[512];
-static uint32_t music_ticks_ms;
-static int music_lost_told;  /* music_lost_check's: once a play */
-static uint32_t music_starved_told;  /* the stream's starved count already logged */
-
-/* 00475c14(0): the sound kept going - the lock let go meanwhile, so the device's thread mixes and ticks (00464568
- * waits here for a fade to stop the music's voice) */
-static void music_service(void *ctx)
-{
-    (void)ctx;
-    const int depth = held;
-    for (int i = 0; i < depth; i++) unlock();
-    platform_sleep_ms(1);
-    for (int i = 0; i < depth; i++) lock();
-}
-
-/* 00473334: the 100 Hz ticks since its last call */
-static int32_t music_ticks(void *ctx)
-{
-    (void)ctx;
-    const uint32_t now = platform_ticks_ms(), ticks = (now - music_ticks_ms) / TICK_MS;
-    music_ticks_ms += ticks * TICK_MS;
-    return (int32_t)ticks;
-}
-
-static uint32_t music_next(void *ctx, uint32_t id) { (void)ctx, (void)id; return music_ring != NULL ? music_reader_next(&reader) : 0; }
-static int32_t music_queued(void *ctx) { (void)ctx; return sound_stream_queued(&driver.stream, SOUND_STREAM_BYTES); }
-static void music_block(void *ctx, uint32_t block) { (void)ctx, sound_stream_block(&driver, block); }
-static int32_t music_start(void *ctx) { (void)ctx; return sound_stream_start(&driver); }
-static void music_set_volume(void *ctx, int32_t handle, int32_t volume) { (void)ctx, sound_set_volume(&driver, handle, volume); }
-static void music_ramp(void *ctx, int32_t handle, int32_t steps, int32_t volume) { (void)ctx, sound_volume_ramp(&driver, handle, steps, volume); }
-static void music_stop(void *ctx, int32_t handle) { (void)ctx, sound_stop(&driver, handle); }
-static int32_t music_stopped(void *ctx, int32_t handle) { (void)ctx; return sound_handle_stopped(&driver.channels, handle); }
-
-static void music_close(void *ctx, uint32_t id)
-{
-    (void)ctx, (void)id;
-    platform_free_file(music_file);
-    free(music_ring);
-    music_file = NULL, music_ring = NULL;
-    reader = (MusicReader){ 0 };
-}
-
-static void music_settle(void *ctx) { (void)ctx; }
-
-/* 00473d43: 005242d8's folder and the name; the CD's names are upper case */
-static void music_name(void *ctx, const char *name)
-{
-    (void)ctx;
-    int n = snprintf(music_path, sizeof music_path, "%s/FRONTEND/MUSIC/", root);  /* resource.h's PATH_MUSIC */
-    for (const char *c = name; *c != '\0' && n < (int)sizeof music_path - 1; c++) music_path[n++] = (char)toupper((unsigned char)*c);
-    music_path[n] = '\0';
-}
-
-/* 0048a674: the ring */
-static uint32_t music_open(void *ctx, int32_t ring)
-{
-    (void)ctx;
-    music_close(NULL, MUSIC_READER);
-    music_ring = calloc((size_t)ring + SOUND_RING_PAD, 1);
-    reader.ring = (SoundRing){ music_ring, MUSIC_RING_BASE, music_ring != NULL ? (uint32_t)ring : 0 };
-    return MUSIC_READER;
-}
-
-/* 0048aa78: the file read whole, the reader over it from its start */
-static void music_request(void *ctx, uint32_t id)
-{
-    (void)ctx, (void)id;
-    size_t size = 0;
-    music_file = music_ring != NULL ? platform_read_file(music_path, &size) : NULL;
-    if (music_file == NULL) {
-        port_log("drive_audio: music %s not loaded\n", music_path);
-        music.sound_on = 0;
-        return;
-    }
-    music_reader_open(&reader, reader.ring, music_file, size);
-}
-
-/* 0048ab4c: the loop's seek */
-static void music_loop(void *ctx, uint32_t file, uint32_t offset) { (void)ctx, (void)file, music_reader_seek(&reader, offset); }
-
-static void music_reset(void *ctx, uint32_t id)
-{
-    (void)ctx;
-    driver.stream.ring = reader.ring;
-    driver.stream.loop = music_loop;
-    driver.stream.loop_ctx = NULL;
-    sound_stream_reset(&driver.stream, id);
-}
-
-static const RaceMusicStreamOps music_ops = { NULL, music_service, music_ticks, music_next, music_queued, music_block, music_start,
-                                              music_set_volume, music_ramp, music_stop, music_stopped, music_close, music_settle,
-                                              music_name, music_open, music_request, music_reset };
-
-void drive_audio_music_set(int16_t setting, int16_t volume, int16_t small)
-{
-    music.setting = setting, music.volume = volume, music.small = small, music.sound_on = (int16_t)open_;
-    music_ticks_ms = platform_ticks_ms();
-}
-
-static char music_asked[32];   /* the track asked for last and not stopped since: with no device, what one that appears later starts */
-void drive_audio_music_play(const char *name)
-{
-    if (name != music_asked) snprintf(music_asked, sizeof music_asked, "%s", name);
-    port_log("mark:music play=%s\n", name), lock(), music_lost_told = 0, race_music_play(&music_ops, &music, name), unlock();
-    /* port (diagnostic): what could leave this one unheard (our menu music, 2026-11-30) */
-    port_log("music: asked with setting=%d volume=%d sound=%d open=%d\n", (int)music.setting, (int)music.volume, (int)music.sound_on, (int)music.open);
-}
-/* the track asked for while there was no device (its play did nothing then), now that there is one */
-static void music_late_start(void)
-{
-    if (music_asked[0] == '\0') return;
-    music.sound_on = 1;
-    drive_audio_music_play(music_asked);
-}
-void drive_audio_music_fill(void) { lock(), race_music_fill(&music_ops, &music), unlock(); }
-/* port (diagnostic): the music went quiet with no call that stops it (our menus, 2026-11-13, not seen headless): logged once a play,
- * with the stream's state, its channel and the bytes queued, so the next log shows what took it */
-static void music_lost_check(void)
-{
-    if (music_lost_told || !music.open || !music.started || !sound_handle_stopped(&driver.channels, music.handle)) return;
-    music_lost_told = 1;
-    const SoundChannel *c = driver.stream.channel >= 0 ? &driver.channels.channel[driver.stream.channel] : NULL;
-    port_log("mark:music lost handle=%d state=%d channel=%d busy=%d kind=%d queued=%d\n", (int)music.handle, driver.stream.state, driver.stream.channel, c != NULL ? c->busy : -1,
-             c != NULL ? c->kind : -1, sound_stream_queued(&driver.stream, SOUND_STREAM_BYTES));
-}
-void drive_audio_music_pump(void)
-{
-    lock();
-    const int was = music.started;
-    if (music.started && driver.stream.starved != music_starved_told) port_log("mark:music starved times=%u\n", (unsigned)(driver.stream.starved - music_starved_told));
-    music_starved_told = driver.stream.starved;
-    race_music_pump(&music_ops, &music), music_lost_check();
-    const int now = music.started, volume = music.volume;
-    unlock();
-    if (now && !was) port_log("music: started at volume=%d\n", volume);   /* port (diagnostic): a track asked for with no such line never played */
-}
-void drive_audio_music_volume(int16_t volume) { port_log("mark:music volume=%d\n", volume), lock(), race_music_volume(&music_ops, &music, volume), unlock(); }
-void drive_audio_music_volume_now(int16_t volume)
-{
-    lock(), race_music_volume_now(&music_ops, &music, volume), unlock();
-}
-int16_t drive_audio_music_setting(void) { return music.setting; }
-void drive_audio_music_small(int16_t small) { music.small = small; }
-
-enum { MUSIC_FADE_STEPS = 100, MUSIC_FADE_TO_STOP = -1 };  /* 004644f0: 00473b00(handle, 100, -1) */
-
-static int music_playing(void) { return music.unknown_52b31e == 0 && music.setting != 0 && music.sound_on != 0 && music.open != 0; }
-
-void drive_audio_music_cut(void)
-{
-    port_log("mark:music cut\n");
-    music_asked[0] = '\0';
-    lock();
-    if (music_playing()) music_stop(NULL, music.handle);
-    unlock();
-}
-
-void drive_audio_music_fade(void)
-{
-    port_log("mark:music fade\n");
-    music_asked[0] = '\0';
-    lock();
-    if (music_playing()) music_ramp(NULL, music.handle, MUSIC_FADE_STEPS, MUSIC_FADE_TO_STOP);
-    unlock();
-}
-
-void drive_audio_music_stop(void) { music_asked[0] = '\0', port_log("mark:music stop\n"), lock(), race_music_stop(&music_ops, &music), unlock(); }
 
 void drive_audio_close(void)
 {
