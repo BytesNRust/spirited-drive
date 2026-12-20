@@ -52,6 +52,7 @@ said "choose: data folder"
 # asked first: nothing moves until MOVE, and CANCEL leaves all as it was
 change "pickdir:$work/drive"
 said "move: ask $work/drive/"
+said "page title: MOVE PLAYER DATA"   # every sub-page has a title
 [ ! -e "$base/location.cfg" ] && whole "$base" && [ ! -e "$work/drive/gamedata" ] || fail "moved without asking"
 change "pickdir:$work/drive" move_no
 [ ! -e "$base/location.cfg" ] && whole "$base" && [ ! -e "$work/drive/gamedata" ] || fail "moved after CANCEL"
@@ -82,6 +83,7 @@ installed "$work/old"
 printf 'laps=9\n' > "$work/old/marker.cfg"
 change "pickdir:$work/old"
 said "move: ask use $work/old/"
+said "page title: USE THIS FOLDER"
 said "move question: Use it from now on?"   # the yes/no question is first on its line, in the state colour
 change "pickdir:$work/old" move_yes
 [ "$(cat "$base/location.cfg")" = "$work/old/" ] || fail "use: $(cat "$base/location.cfg" 2>/dev/null)"

@@ -42,7 +42,7 @@ const float TEXT_X = 260.0f, END_GAP = 24.0f;
 const float ROW_TOP[4] = { 180.0f, 273.0f, 342.0f, 411.0f };   // PLAYER DATA, GAME, USAGE DATA, MENU ENTRIES: each row as high as its lines (78, 52, 52, 52) and 9 above and below the separator between them
 const float PANEL_BOTTOM_MENU = 468.0f;   // the panel is this long when the MENU ENTRIES row is there (an AppImage)
 const ImU32 LINE = IM_COL32(0x80, 0x30, 0x28, 255);
-const float LABEL_PT = 26.0f, BUTTON_PT = 26.0f, SMALL_PT = 14.0f;
+const float LABEL_PT = 26.0f, BUTTON_PT = 26.0f, SMALL_PT = 14.0f, NOTE_PT = SMALL_PT + 2.0f;   // NOTE_PT: the secondary description lines, all in DIM
 
 void says(const Page &p, float x, float y, const char *text, ImU32 colour, float pt, float width)
 {
@@ -69,14 +69,14 @@ void says_right(const Page &p, float y, const char *text, ImU32 colour, float pt
 // --user or TNFS_PREF_DIR named the player data's folder, so it is not moved from here: said in two short lines at the right, where the button is or would be
 void portable_reason(const Page &p, float y)
 {
-    says_right(p, y, "Portable mode:", DIM, SMALL_PT + 2.0f);
-    says_right(p, y + 18.0f, "your data stays in this folder.", DIM, SMALL_PT + 2.0f);
+    says_right(p, y, "Portable mode:", DIM, NOTE_PT);
+    says_right(p, y + 18.0f, "your data stays in this folder.", DIM, NOTE_PT);
 }
 // RecompLauncher keeps the folder: the same place and the same shaded CHANGE, with its own words
 void launcher_reason(const Page &p, float y)
 {
-    says_right(p, y, "RecompLauncher keeps", DIM, SMALL_PT + 2.0f);
-    says_right(p, y + 18.0f, "your files here.", DIM, SMALL_PT + 2.0f);
+    says_right(p, y, "RecompLauncher keeps", DIM, NOTE_PT);
+    says_right(p, y + 18.0f, "your files here.", DIM, NOTE_PT);
 }
 
 float says_width(const Page &p) { return end_of(p) - TEXT_X - 132.0f; }   // the rows' words, clear of the buttons
@@ -209,7 +209,7 @@ void assistant(Manager *m, const Page &p)
         return;
     }
     if (m->assist_step == 1) {
-        put(p, p.x(TEXT_X), p.y(top), "1. YOUR CD", LABEL_PT, CREAM);
+        put(p, p.x(TEXT_X), p.y(top), MANAGER_TITLE_STEP_CD, LABEL_PT, CREAM);
         says(p, TEXT_X, top + 40, "The CD of the original The Need for Speed (1996), the PC Special Edition, as a folder with its files or an .iso. We copy it; the disc is not changed.", CREAM, TEXT_PT, says_width(p) + 100);
         if (chosen) says_path(p, top + 90, "", m->cd_source, "");
         else says(p, TEXT_X, top + 90, "Choose your CD folder or .iso", DIM, TEXT_PT, says_width(p));   // empty: CHOOSE (nothing to change yet); filled: CHANGE
@@ -223,10 +223,10 @@ void assistant(Manager *m, const Page &p)
         return;
     }
     if (m->free_stale) read_free_space(m), m->free_stale = 0;
-    put(p, p.x(TEXT_X), p.y(top), "2. PLAYER DATA", LABEL_PT, CREAM);
+    put(p, p.x(TEXT_X), p.y(top), MANAGER_TITLE_STEP_DATA, LABEL_PT, CREAM);
     says(p, TEXT_X, top + 40, "The copy of your CD, your saves and your mods go here.", CREAM, TEXT_PT, says_width(p) + 100);
     says_path(p, top + 80, "", m->player_folder, "");
-    says(p, TEXT_X, top + 104, m->free_space, DIM, TEXT_PT, says_width(p));
+    says(p, TEXT_X, top + 104, m->free_space, DIM, NOTE_PT, says_width(p));
     if (word(p, "assist_change", "CHANGE", end_of(p), top + 77, m->data_base[0] != '\0' && !m->launcher && m->installing == 0)) m->data_pick_asked = 1;
     if (m->launcher) launcher_reason(p, top + 104);
     else if (m->data_base[0] == '\0') portable_reason(p, top + 104);   // a portable folder is shown, CHANGE shaded, and why
@@ -257,7 +257,7 @@ void menu_row(Manager *m, const Page &p)
     put(p, p.x(TEXT_X), p.y(top), line, LABEL_PT, CREAM);
     if (m->message[0] != '\0') says(p, TEXT_X, top + 34, m->message, YELLOW, SMALL_PT, says_width(p) + 100);   // what went wrong, in the line's place
     else says(p, TEXT_X, top + 34, m->menu == APPIMAGE_MENU_PRESENT ? "Only the shortcuts in your applications menu. The game and your files stay."
-                                                                    : "Shortcuts to the game in your applications menu.", DIM, SMALL_PT, says_width(p) + 100);
+                                                                    : "Shortcuts to the game in your applications menu.", DIM, NOTE_PT, says_width(p) + 100);
     if (word(p, "setup_menu", m->menu == APPIMAGE_MENU_PRESENT ? "REMOVE" : "ADD", end_of(p), top)) m->menu_asked = 1;
 }
 
@@ -269,7 +269,7 @@ void usage_row(Manager *m, const Page &p)
     char line[64];
     SDL_snprintf(line, sizeof line, "USAGE DATA: %s", on ? "ON" : "OFF");
     put(p, p.x(TEXT_X), p.y(top), line, LABEL_PT, CREAM);
-    says_state(p, TEXT_X, top + 34, on ? "Anonymous counts are shared: version and system only." : "Nothing is shared.", SMALL_PT, says_width(p) + 100);
+    says(p, TEXT_X, top + 34, on ? "Anonymous counts are shared: version and system only." : "Nothing is shared.", DIM, NOTE_PT, says_width(p) + 100);
     if (word(p, "setup_usage", on ? "TURN OFF" : "TURN ON", end_of(p), top, on || m->usage_can_turn_on)) m->usage_asked = 1;   // shaded when the update check, the one control above it, is off
 }
 
@@ -284,7 +284,7 @@ void player_row(Manager *m, const Page &p)
     if (known && m->data.total[0] != '\0') {
         char all[96];
         SDL_snprintf(all, sizeof all, "%s in all: your CD copy, saves and mods.", m->data.total);
-        says(p, TEXT_X, top + 56, all, CREAM, TEXT_PT, says_width(p) - 130.0f);   // clear of the reason at the right
+        says(p, TEXT_X, top + 56, all, DIM, NOTE_PT, says_width(p) - 130.0f);   // clear of the reason at the right
     }
     if (known && m->launcher) launcher_reason(p, top + 38);   // why CHANGE is shaded, under it
     else if (known && m->data_base[0] == '\0') portable_reason(p, top + 38);
@@ -296,13 +296,14 @@ void player_row(Manager *m, const Page &p)
 void relocate_question(Manager *m, const Page &p)
 {
     const bool use = m->relocate == RELOCATE_ASK_USE;
-    says(p, TEXT_X, ROW_TOP[0], use ? "That folder already holds game data:" : "Move your data to:", CREAM, TEXT_PT, end_of(p) - TEXT_X);
-    says_path(p, ROW_TOP[0] + 30, "", m->relocate_target, "");
+    put(p, p.x(TEXT_X), p.y(ROW_TOP[0]), use ? MANAGER_TITLE_USE : MANAGER_TITLE_MOVE, LABEL_PT, CREAM);
+    says(p, TEXT_X, ROW_TOP[0] + 40, use ? "That folder already holds game data:" : "Move your data to:", CREAM, TEXT_PT, end_of(p) - TEXT_X);
+    says_path(p, ROW_TOP[0] + 70, "", m->relocate_target, "");
     if (use) {
-        says_state(p, TEXT_X, ROW_TOP[0] + 70, MANAGER_USE_ASK, TEXT_PT, end_of(p) - TEXT_X);   // where it was, first on its line, now in the state colour
-        says(p, TEXT_X, ROW_TOP[0] + 100, "Nothing is copied or deleted.", CREAM, TEXT_PT, end_of(p) - TEXT_X);
+        says_state(p, TEXT_X, ROW_TOP[0] + 110, MANAGER_USE_ASK, TEXT_PT, end_of(p) - TEXT_X);   // where it was, first on its line, now in the state colour
+        says(p, TEXT_X, ROW_TOP[0] + 140, "Nothing is copied or deleted.", CREAM, TEXT_PT, end_of(p) - TEXT_X);
     } else {
-        says(p, TEXT_X, ROW_TOP[0] + 70, "Your CD copy, saves and mods go there.\nThe old files are deleted once the copy is checked.", CREAM, TEXT_PT, end_of(p) - TEXT_X);
+        says(p, TEXT_X, ROW_TOP[0] + 110, "Your CD copy, saves and mods go there.\nThe old files are deleted once the copy is checked.", CREAM, TEXT_PT, end_of(p) - TEXT_X);
     }
     if (m->relocate_fresh) focus_on("move_no"), m->relocate_fresh = 0;
     if (word(p, "move_no", "CANCEL", end_of(p), PANEL_BOTTOM - 32)) m->relocate_answer = 2;
@@ -339,8 +340,9 @@ void first_welcome(Manager *m, const Page &p)
 // once the CD is copied: the one question of a first start, instead of the rows
 void usage_question(Manager *m, const Page &p)
 {
-    says_state(p, TEXT_X, ROW_TOP[0], MANAGER_USAGE_ASK, TEXT_PT, end_of(p) - TEXT_X);   // the first line: what the player answers
-    says(p, TEXT_X, ROW_TOP[0] + 40.0f, manager_usage_detail(), CREAM, TEXT_PT, end_of(p) - TEXT_X);
+    put(p, p.x(TEXT_X), p.y(ROW_TOP[0]), MANAGER_TITLE_USAGE, LABEL_PT, CREAM);
+    says_state(p, TEXT_X, ROW_TOP[0] + 40.0f, MANAGER_USAGE_ASK, TEXT_PT, end_of(p) - TEXT_X);   // the first line: what the player answers
+    says(p, TEXT_X, ROW_TOP[0] + 80.0f, manager_usage_detail(), CREAM, TEXT_PT, end_of(p) - TEXT_X);
     char yes[16], no[16];   // Yes and No of the same weight
     upper(yes, sizeof yes, FIRST_RUN_BUTTON_YES);
     upper(no, sizeof no, FIRST_RUN_BUTTON_NO);

@@ -35,6 +35,7 @@ flag yes usage_asked || fail "the question was not marked as asked"
 player next
 run next welcome_next
 has "copy: ask-usage"
+has "page title: UPDATES AND STATISTICS"
 has "usage question: Before we hit the road: want to help make it better?"   # the first line of the message, in the state colour: what the player answers
 player answered
 run answered welcome_next setup_usage_yes

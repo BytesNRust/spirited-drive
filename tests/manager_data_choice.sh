@@ -44,6 +44,7 @@ step() { run "drop:$work/cd" assist_next "$@"; }
 # with no --user the data step is there: where the data goes, the free space, and BACK keeps the CD
 step
 grep -qE '^free space: [0-9]+(\.[0-9])? [GM]B free$' "$work/out" || fail "no free space: $(grep '^free' "$work/out")"
+grep -qxF "page title: 2. CHOOSE PLAYER DATA FOLDER" "$work/out" || fail "no title on the data step"
 step assist_back
 [ "$(last assistant)" = "1 cd=$work/cd button=CHANGE" ] || fail "BACK from step 2: $(last assistant)"
 
