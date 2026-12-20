@@ -1,6 +1,5 @@
 /* Spirited Drive Manager: the steps that open a data folder, copy the CD's data, move the game's data and choose it (split out of main.c, no behaviour change). */
 #include <SDL3/SDL.h>
-#include <SDL3/SDL_main.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
