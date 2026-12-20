@@ -269,7 +269,7 @@ static int32_t f_forces(void *ctx, const PortControls *c, int32_t step)
     Fake *f = ctx;
     if (f->nforces < 8) f->forces[f->nforces++] = step;
     f->forces_ffb = c->ffb_strength, f->forces_rumble = c->rumble_strength;
-    f->forcing = step < 2 && !f->forces_none;
+    f->forcing = step != 2 && !f->forces_none;
     return !f->forces_none;
 }
 static void f_save(void *ctx, const PortControls *c) { (void)ctx, (void)c; }
@@ -810,6 +810,24 @@ static void test_the_feedback_test_pushes_both_ways(void)
     run(&b, KEYS(OPEN_FEEDBACK, DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, ENTER, 0, 0), PADS(idle()));
     CHECK_EQ_INT(b.fake.nforces, 1);
     CHECK(shown(&b.fake, "Not supported"));
+}
+
+/* W5c: a wheel's Test feedback fires each effect apart: the steering force one way and the other, the centring, the slip, the road's texture, an impact; then lets the device go */
+static void test_a_wheels_feedback_test_fires_each_effect(void)
+{
+    RawPad wheel = idle();
+    wheel.wheel = 1;
+    Run a = { .port = port_controls_defaults(), .three = 1 };
+    a.finish = 1;
+    run(&a, KEYS(OPEN_FEEDBACK, DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, ENTER, 0, 0), PADS(wheel));
+    CHECK_EQ_INT(a.fake.nforces, 7);
+    const int want[] = { 0, 1, 3, 4, 5, 6, 2 };
+    for (int i = 0; i < 7 && i < a.fake.nforces; i++) CHECK_EQ_INT(a.fake.forces[i], want[i]);
+    CHECK(!shown(&a.fake, "Not supported"));
+    Run p = { .port = port_controls_defaults(), .three = 1 };
+    p.finish = 1;
+    run(&p, KEYS(OPEN_FEEDBACK, DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, ENTER, 0, 0), PADS(idle()));
+    CHECK_EQ_INT(p.fake.nforces, 3);   /* a pad: the two pushes and the end, as before */
 }
 
 /* after the test the screen stays: its pushes' deadline is not the screen's idle one */
@@ -1859,7 +1877,7 @@ static void test_the_feedback_page_inverts_a_wheels_forces(void)
     run(&b, KEYS(OPEN_FEEDBACK, 0), PADS(wheel));
     CHECK(shown(&b.fake, "On"));
     Run c = { .port = port_controls_defaults(), .three = 1, .finish = 1 };
-    run(&c, KEYS(OPEN_FEEDBACK, DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, ENTER, 0, HUB_DONE_FROM_TUNING), PADS(wheel));
+    run(&c, KEYS(OPEN_FEEDBACK, DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, ENTER, 0, HUB_DONE_FROM_TUNING), PADS(wheel));   /* a wheel's Invert FFB is two rows lower... */
     CHECK_EQ_INT(c.port.ffb_invert, 0);
     /* a wheel SDL does not handle as a gamepad, with no bindings of its own, is read as before: its pedals stay on their axes */
     CHECK_EQ_INT(c.port.custom, 0);
@@ -1873,8 +1891,39 @@ static void test_the_feedback_page_inverts_a_wheels_forces(void)
     CHECK_EQ_INT(e.port.ffb_invert, 1);
     Run d = { .port = port_controls_defaults(), .three = 1, .finish = 1 };
     d.port.ffb_invert = 1, d.port.custom = 1;
-    run(&d, KEYS(OPEN_FEEDBACK, DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, ENTER, 0, HUB_DONE_FROM_TUNING), PADS(wheel));
+    run(&d, KEYS(OPEN_FEEDBACK, DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, ENTER, 0, HUB_DONE_FROM_TUNING), PADS(wheel));   /* ...and so is its Defaults (the Rumble row is a pad's) */
     CHECK_EQ_INT(d.port.ffb_invert, -1);
+}
+
+/* W5c: a wheel's Feedback page: Steering force, Centring and Tyre slip beside the strength, Road and Impacts; no Rumble (a pad's); a pad's page as before */
+static void test_a_wheels_feedback_page_has_the_force_rows(void)
+{
+    RawPad wheel = idle();
+    wheel.wheel = 1;
+    Run a = { .port = port_controls_defaults(), .three = 1, .finish = 1 };
+    run(&a, KEYS(OPEN_FEEDBACK, 0), PADS(wheel));
+    CHECK(shown(&a.fake, "Force feedback") && shown(&a.fake, "Steering force") && shown(&a.fake, "Centring") && shown(&a.fake, "Tyre slip"));
+    CHECK(shown(&a.fake, "Road effects") && shown(&a.fake, "Impacts") && shown(&a.fake, "Invert FFB") && shown(&a.fake, "Test feedback") && shown(&a.fake, "Defaults"));
+    CHECK(!shown(&a.fake, "Rumble"));
+    Run p = { .port = port_controls_defaults(), .three = 1, .finish = 1 };
+    run(&p, KEYS(OPEN_FEEDBACK, 0), PADS(idle()));
+    CHECK(shown(&p.fake, "Rumble") && !shown(&p.fake, "Steering force") && !shown(&p.fake, "Centring") && !shown(&p.fake, "Tyre slip"));
+    Run b = { .port = port_controls_defaults(), .three = 1, .finish = 1 };
+    run(&b, KEYS(OPEN_FEEDBACK, DOWN, 0, LEFT, 0, DOWN, 0, LEFT, 0, LEFT, 0, DOWN, 0, LEFT, 0, LEFT, 0, LEFT, 0, DOWN, 0, LEFT, 0, DOWN, 0, LEFT, 0, LEFT, 0, DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, ENTER, 0), PADS(wheel));   /* then down to Done */
+    CHECK_EQ_INT(b.port.ffb_strength, 30);      /* the strength row is not the one that moved */
+    CHECK_EQ_INT(b.port.ffb_steer, 95);
+    CHECK_EQ_INT(b.port.ffb_centring, 90);
+    CHECK_EQ_INT(b.port.ffb_slip, 85);
+    CHECK_EQ_INT(b.port.ffb_road, 95);
+    CHECK_EQ_INT(b.port.ffb_impacts, 90);
+    CHECK_EQ_INT(b.port.custom, 1);
+    Run d = { .port = port_controls_defaults(), .three = 1, .finish = 1 };
+    d.port.ffb_steer = 10, d.port.ffb_centring = 20, d.port.ffb_slip = 30, d.port.custom = 1;
+    run(&d, KEYS(OPEN_FEEDBACK, DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, ENTER, 0, DOWN, 0, ENTER, 0), PADS(wheel));   /* the page's Defaults, then Done */
+    CHECK_EQ_INT(d.port.ffb_steer, 100);
+    CHECK_EQ_INT(d.port.ffb_centring, 100);
+    CHECK_EQ_INT(d.port.ffb_slip, 100);
+    CHECK_EQ_INT(d.port.custom, 0);             /* nothing of the player's is left */
 }
 
 /* each pedal's response curve, Linear / Soft / Very soft as the steering's, on its own row under that pedal's end stop */
@@ -2375,6 +2424,7 @@ int main(void)
     test_the_feedback_page_has_force_and_rumble();
     test_the_feedback_page_has_road_and_impacts();
     test_the_feedback_page_inverts_a_wheels_forces();
+    test_a_wheels_feedback_page_has_the_force_rows();
     test_the_tuning_page_no_longer_lists_force();
     test_each_pedal_has_its_curve();
     test_the_pedals_page_has_dead_zone_and_end_stop();
@@ -2446,6 +2496,7 @@ int main(void)
     test_the_three_tuning_pages_are_one_visit();
     test_the_stick_moves_nothing_on_the_bars();
     test_the_feedback_test_pushes_both_ways();
+    test_a_wheels_feedback_test_fires_each_effect();
     test_the_bars_show_travel_dead_zone_and_end_stop();
     test_full_lock_reads_one_hundred();
     test_the_input_test_looks_like_the_audio_sliders();

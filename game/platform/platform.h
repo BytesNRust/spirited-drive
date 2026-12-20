@@ -369,8 +369,8 @@ void platform_forces_vector(int x, int y);
 bool platform_forces_wheel(void);
 /* W5: a wheel's steering torque (-100..100, the vector's sign) and its centring spring (0..100, 0 stops it) */
 void platform_forces_torque(int torque, int centring);
-/* W5b: a wheel's slip vibration: strength 0..100 (0 stops it) at `hz`, a periodic effect on the steering axis */
-void platform_forces_slip(int strength, int hz);
+/* W5b: a wheel's slip vibration: strength 0..100 (0 stops it) at `hz`, a periodic effect on the steering axis. road (W5c): 1 the road's texture (the Road row's strength), 0 a slip (the Tyre slip row's) */
+void platform_forces_slip(int strength, int hz, int road);
 void platform_forces_enable(bool on);
 void platform_forces_clear(void);
 

@@ -67,6 +67,9 @@ static void check_same(const PortControls *a, const PortControls *b)
     CHECK_EQ_INT(a->rumble_strength, b->rumble_strength);
     CHECK_EQ_INT(a->ffb_road, b->ffb_road);
     CHECK_EQ_INT(a->ffb_impacts, b->ffb_impacts);
+    CHECK_EQ_INT(a->ffb_steer, b->ffb_steer);
+    CHECK_EQ_INT(a->ffb_centring, b->ffb_centring);
+    CHECK_EQ_INT(a->ffb_slip, b->ffb_slip);
     CHECK_EQ_INT(a->wheel_rotation, b->wheel_rotation);
 }
 
@@ -120,6 +123,7 @@ static void test_round_trip(void)
     c.bind[ACT_GEAR_UP][0] = (ControlSource){ SRC_NONE, 0, 0, 0 };                    /* cleared */
     c.deadzone = 25, c.sensitivity = 150, c.endstop = 70, c.curve = CURVE_SOFT, c.speedsteer = 30, c.ffb_strength = 40, c.rumble_strength = 70;
     c.ffb_road = 60, c.ffb_impacts = 20, c.wheel_rotation = 540;
+    c.ffb_steer = 80, c.ffb_centring = 35, c.ffb_slip = 0;
     c.pedal[PEDAL_GAS] = (PedalTune){ 8, 90, 150, 0 };
     c.pedal[PEDAL_BRAKE] = (PedalTune){ 0, 75, 100, 1 };
     char text[2048];
@@ -127,6 +131,30 @@ static void test_round_trip(void)
     CHECK(n > 0 && n < sizeof text);
     const PortControls back = port_controls_parse(text, n);
     check_same(&back, &c);
+}
+
+/* W5c: a wheel's Steering force, Centring and Tyre slip, 0..100 %, in full for a file without them or with a value out of range */
+static void test_the_wheel_force_rows_in_the_file(void)
+{
+    const PortControls d = port_controls_defaults();
+    CHECK_EQ_INT(d.ffb_steer, 100);
+    CHECK_EQ_INT(d.ffb_centring, 100);
+    CHECK_EQ_INT(d.ffb_slip, 100);
+    const char *none = "ffb_road=40\n";
+    PortControls c = port_controls_parse(none, strlen(none));
+    CHECK_EQ_INT(c.ffb_steer, 100);
+    CHECK_EQ_INT(c.ffb_centring, 100);
+    CHECK_EQ_INT(c.ffb_slip, 100);
+    const char *set = "ffb_steer=55\nffb_centring=0\nffb_slip=20\n";
+    c = port_controls_parse(set, strlen(set));
+    CHECK_EQ_INT(c.ffb_steer, 55);
+    CHECK_EQ_INT(c.ffb_centring, 0);
+    CHECK_EQ_INT(c.ffb_slip, 20);
+    const char *wild = "ffb_steer=300\nffb_centring=-5\nffb_slip=101\n";
+    c = port_controls_parse(wild, strlen(wild));
+    CHECK_EQ_INT(c.ffb_steer, 100);
+    CHECK_EQ_INT(c.ffb_centring, 100);   /* a negative one is no number to take: the default stays */
+    CHECK_EQ_INT(c.ffb_slip, 100);
 }
 
 /* W4: the wheel's rotation, 180..900 degrees; a file without it, or with a value out of range, has 360 */
@@ -554,6 +582,7 @@ int main(void)
     test_round_trip();
     test_parse_text();
     test_the_wheel_rotation_in_the_file();
+    test_the_wheel_force_rows_in_the_file();
     test_rumble_strength_in_the_file();
     test_a_whole_steering_axis_loads_as_two_halves();
     test_a_preset_of_before_becomes_a_curve();

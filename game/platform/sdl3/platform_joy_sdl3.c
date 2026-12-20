@@ -632,7 +632,7 @@ void platform_forces_vector(int x, int y)
     run_effect(&vector_effect, &e);
 }
 
-void platform_forces_slip(int strength, int hz)
+void platform_forces_slip(int strength, int hz, int road)
 {
     if (haptic == NULL || !forces_wheel) return;
     if (strength <= 0 || (SDL_GetHapticFeatures(haptic) & SDL_HAPTIC_SINE) == 0) {
@@ -646,7 +646,7 @@ void platform_forces_slip(int strength, int hz)
     e.periodic.direction.type = SDL_HAPTIC_STEERING_AXIS;
     e.periodic.length = SDL_HAPTIC_INFINITY;
     e.periodic.period = (Uint16)(MS_PER_SECOND / (hz > 0 ? hz : 1));
-    e.periodic.magnitude = level_of(strength, PERCENT);   /* the force strength alone until the Tyre slip row (W5c) */
+    e.periodic.magnitude = level_of(strength, road ? bindings()->ffb_road : bindings()->ffb_slip);
     if (slip_running && slip_effect >= 0 && SDL_UpdateHapticEffect(haptic, slip_effect, &e)) return;   /* the phase is kept */
     run_effect(&slip_effect, &e);
     slip_running = slip_effect >= 0;
@@ -657,9 +657,9 @@ bool platform_forces_wheel(void) { return haptic != NULL && forces_wheel; }
 void platform_forces_torque(int torque, int centring)
 {
     if (haptic == NULL || !forces_wheel) return;
-    platform_forces_vector(torque, 0);   /* the steering axis alone, the sign of Invert FFB and the strength as the vector's */
+    platform_forces_vector(control_map_force(torque, bindings()->ffb_steer), 0);   /* the steering axis alone, the sign of Invert FFB and the strength as the vector's */
     /* the spring follows the force strength as the torque does; the end stop's spring, when it runs, has the one spring slot of SDL's Logitech driver */
-    const int strength = control_map_force(centring, bindings()->ffb_strength);
+    const int strength = control_map_force(control_map_force(centring, bindings()->ffb_centring), bindings()->ffb_strength);
     const int coeff = wheel_spring_coeff(strength, stop_spring_on, forces_stick != NULL && lg_driver_of_id(SDL_GetJoystickID(forces_stick)));
     if (coeff <= 0 || (SDL_GetHapticFeatures(haptic) & SDL_HAPTIC_SPRING) == 0) {
         if (centring_sent != 0) stop_effect(centring_effect);

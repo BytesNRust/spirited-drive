@@ -59,7 +59,7 @@ static int32_t slip_of(int32_t skid, int32_t top)
 
 WheelSlip wheel_slip(int32_t speed, int32_t skid_front, int32_t skid_rear, int wheelspin, int lock, int abs)
 {
-    WheelSlip best = { 0, 0 };
+    WheelSlip best = { 0, 0, 0 };
     if (speed < SLIP_STILL) return best;
     int32_t by_speed = speed / HZ_SPEED_STEP;
     if (by_speed > HZ_SPEED_MAX) by_speed = HZ_SPEED_MAX;
@@ -72,7 +72,17 @@ WheelSlip wheel_slip(int32_t speed, int32_t skid_front, int32_t skid_rear, int w
     };
     for (unsigned i = 0; i < sizeof cues / sizeof cues[0]; i++) {
         const int32_t step = (cues[i].strength + SLIP_STEP / 2) / SLIP_STEP * SLIP_STEP;   /* steps of 10: fewer messages to the device */
-        if (step > best.strength) best = (WheelSlip){ step, cues[i].hz };   /* a tie keeps the first: the order above is the priority */
+        if (step > best.strength) best = (WheelSlip){ step, cues[i].hz, 0 };   /* a tie keeps the first: the order above is the priority */
     }
     return best;
+}
+
+enum { TEXTURE_START = 0x100000, TEXTURE_FAST = 0x400000, TEXTURE_HZ = 40 };
+
+WheelSlip wheel_texture(int32_t speed)
+{
+    if (speed < TEXTURE_START) return (WheelSlip){ 0, 0, 0 };
+    int32_t by_speed = speed / HZ_SPEED_STEP;
+    if (by_speed > HZ_SPEED_MAX) by_speed = HZ_SPEED_MAX;
+    return (WheelSlip){ speed < TEXTURE_FAST ? SLIP_STEP : 2 * SLIP_STEP, TEXTURE_HZ + by_speed, 1 };
 }

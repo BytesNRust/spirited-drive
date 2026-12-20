@@ -19,8 +19,11 @@ int32_t wheel_smooth(int32_t *state, int32_t target);
  * point with no ABS; abs: the ABS is working; the skids are the Car's skid_front and skid_rear. */
 typedef struct WheelSlip {
     int32_t strength, hz;
+    int32_t road;   /* 1: this is the road's texture (W5c), which the Road row sets; 0: a slip, which the Tyre slip row sets */
 } WheelSlip;
 WheelSlip wheel_slip(int32_t speed, int32_t skid_front, int32_t skid_rear, int wheelspin, int lock, int abs);
+/* the road's texture (W5c): a light, fast buzz that rises with the speed, the lightest cue (the race sends it when no slip plays); none at low speed. road is 1 */
+WheelSlip wheel_texture(int32_t speed);
 
 /* the centring spring's coefficient for the device (0..0x3000) from the centring already scaled by the force strength (0..100):
  * 0 only when the end-stop spring runs on a device with one spring slot (SDL's Logitech driver); elsewhere both springs run */
