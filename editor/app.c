@@ -1,4 +1,5 @@
 #include "app.h"
+#include "app_internal.h"
 #include "aw6_import.h"
 #include "track_tex.h"
 #include "edit_seq.h"
@@ -127,7 +128,7 @@ void app_keep_built_zip(App *a, const char *id)
 }
 
 /* a track's check is live: what it shows is recorded when the track is opened or saved (library.h reads it: Valid) */
-static void record_track_check(App *a)
+void app_record_track_check(App *a)
 {
     int red = 0;
     if (a->kind == APP_KIND_TRACK) library_check_save(a->dir, track_problem_total(a, &red), (long)time(NULL));
@@ -156,13 +157,12 @@ int app_open(App *a, const char *dir, const char *game, const char *user, const 
     view_fit(&a->view, a->trace.points, a->trace.count, 960, 600);
     set_status(a, "opened: arrows and keys are listed at the bottom");
     app_keep_built_zip(a, a->project.id);
-    record_track_check(a);
+    app_record_track_check(a);
     return 1;
 }
 
 /* the car at `dir` as the project of `a`, which has nothing open (app_begin) */
 static void build_unbuilt_kit(App *a);
-static int car_zip_path(const App *a, char *out, size_t cap);
 
 static int car_into(App *a, const char *dir)
 {
@@ -621,7 +621,7 @@ int app_car_build_poll(App *a)
         char card[APP_PATH + 16];
         snprintf(card, sizeof card, "%s/%s", a->car.root, car_kit_path(CAR_KIT_CARD));
         if (car_card_is_generic(card)) snprintf(a->status + strlen(a->status), sizeof a->status - strlen(a->status), "; card.png is still the generic card");
-        if (!car_zip_path(a, a->zip, sizeof a->zip)) a->zip[0] = '\0';
+        if (!app_car_zip_path(a, a->zip, sizeof a->zip)) a->zip[0] = '\0';
         if (a->zip_shared[0] != '\0') snprintf(a->status + strlen(a->status), sizeof a->status - strlen(a->status), "; to share: build/%s", a->zip_shared);
         if (texture)
             snprintf(a->status, sizeof a->status, "%s the texture %s: %zu error%s, %zu warning%s in Problems; export the OBJ from Blender again; Undo takes it back", resized ? "resized" : "added",
@@ -767,7 +767,7 @@ int app_node_count(const App *a)
 }
 
 /* 1 when a track project is open: the track's actions say so when it is not */
-static int track_open(App *a)
+int app_track_open(App *a)
 {
     if (a->kind == APP_KIND_TRACK) return 1;
     set_status(a, a->kind == APP_KIND_CAR ? "Build and Install are for a car kit: this project is a masks project or a car as exported, which has no build" : "open a track first");
@@ -789,7 +789,7 @@ static int app_save_inner(App *a);
 int app_save(App *a)
 {
     const int ok = app_save_inner(a);
-    if (ok) record_track_check(a);
+    if (ok) app_record_track_check(a);
     if (ok) library_changed();
     if (ok) a->tweak_stale = 1;   /* the Tweak panel makes the tweak again from what was just saved, once (app.c is linked by unit tests that have no tweak code) */
     return ok;
@@ -816,7 +816,7 @@ static int app_save_inner(App *a)
         set_status(a, changed ? "saved mod.ini" : "nothing to save: mod.ini is as it was");
         return 1;
     }
-    if (!track_open(a)) return 0;
+    if (!app_track_open(a)) return 0;
     if (a->project.name[strspn(a->project.name, " ")] == '\0') {   /* before anything is written: project.ini takes no empty name */
         set_status(a, "the track needs a name: type one in the Name box on the Card step");
         return 0;
@@ -874,7 +874,7 @@ int app_car_is_kit(const App *a)
 }
 
 /* the package car build writes: build/<id>.zip (the stem when the card has no id: as studio's write_build names it) */
-static int car_zip_path(const App *a, char *out, size_t cap)
+int app_car_zip_path(const App *a, char *out, size_t cap)
 {
     const char *name = a->car.info.id[0] != '\0' ? a->car.info.id : a->car.info.stem;
     return snprintf(out, cap, "%s/build/%s.zip", a->car.root, name) < (int)cap;
@@ -886,7 +886,7 @@ int app_car_is_original(const App *a)
 }
 
 /* Build on a kit: car build's work, in a thread; app_car_build_poll tells its end. The sources are read from disk, so what is not saved is saved first */
-static int build_car(App *a, int files_only)
+int app_build_car(App *a, int files_only)
 {
     char why[APP_MSG];
     if (car_piece_stem_is_original(a->car.info.stem)) return set_status(a, "build: an original car is the game's own: it has no package to build (its car file is made for the Preview when it opens); Install does not take it either"), 0;
@@ -973,7 +973,7 @@ int app_model_import_undo(App *a)
         return 0;
     }
     a->model_import_seq = 0;
-    const int built = build_car(a, 0);
+    const int built = app_build_car(a, 0);
     app_car_reread(a);
     static const char *const TAKEN[3] = { "the imported model", "the texture change", "the wheels change" };
     if (built) {
@@ -987,14 +987,14 @@ int app_model_import_undo(App *a)
 
 int app_build_files(App *a)
 {
-    return car_kit_open(a) && build_car(a, 1);
+    return car_kit_open(a) && app_build_car(a, 1);
 }
 
 int app_build(App *a)
 {
     char why[APP_MSG], zip[APP_PATH];
-    if (car_kit_open(a)) return build_car(a, 0);
-    if (a->kind != APP_KIND_KIT && a->kind != APP_KIND_IMPORT && !track_open(a)) return 0;
+    if (car_kit_open(a)) return app_build_car(a, 0);
+    if (a->kind != APP_KIND_KIT && a->kind != APP_KIND_IMPORT && !app_track_open(a)) return 0;
     if (app_install_busy(a) || car_race_installing(&a->race)) return set_status(a, "build: the game is installing the package: wait for it to end"), 0;   /* it reads the zip */
     if (app_light_here(a) && light_track_session_dirty(&a->light.session) && !app_light_save(a)) return set_status(a, a->light.error), 0;   /* the piece holds the light as the panel shows it */
     if (a->kind == APP_KIND_KIT) return app_kit_build(a);
@@ -1085,12 +1085,12 @@ int app_check_game(App *a)
 int app_install(App *a)
 {
     struct stat st;
-    if (!car_kit_open(a) && a->kind != APP_KIND_KIT && a->kind != APP_KIND_IMPORT && !track_open(a)) return 0;
+    if (!car_kit_open(a) && a->kind != APP_KIND_KIT && a->kind != APP_KIND_IMPORT && !app_track_open(a)) return 0;
     if (!game_there(a)) return game_missing_status(a, "install: ");
     if (car_kit_open(a) && car_piece_stem_is_original(a->car.info.stem)) return set_status(a, "install: an original car is the game's own: it is not installed (look at it, retouch its masks, take a photo)"), 0;
     if (car_kit_open(a)) {   /* the kit's package is the one its last build made; it is there from an earlier session too */
         if (car_build_job_busy(&a->car_build)) return set_status(a, "install: the car is being built: wait for it to end"), 0;
-        if (!car_zip_path(a, a->zip, sizeof a->zip) || stat(a->zip, &st) != 0) {
+        if (!app_car_zip_path(a, a->zip, sizeof a->zip) || stat(a->zip, &st) != 0) {
             a->zip[0] = '\0';
             return set_status(a, "Zip first (Deliver > Zip): install takes that zip"), 0;
         }
