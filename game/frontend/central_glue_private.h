@@ -247,4 +247,12 @@ void cg_showcase(void *ctx);
 void cg_showcase_rival(void *ctx);
 int32_t cg_showcase_carousel(void *ctx, int rival, int entry);
 
+extern Edition cg_edition;
+const TrackList *cg_edition_tracks(TrackList *l);
+int cg_lunar_list_of(void);
+int32_t cg_lunar_or_bank(void *ctx, const char *path, int32_t flags);
+int32_t cg_lunar_or_art(void *ctx, const char *name);
+void cg_track_select(void *ctx);
+int32_t cg_best_times(void *ctx);
+
 #endif

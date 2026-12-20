@@ -83,10 +83,10 @@ void cg_unlocks_put(const Unlocks *u)
     cg_g.warrior = (int16_t)u->warrior;
 }
 
-static Edition central_edition;   /* port (dep59 step 4): ControlCentralState.edition, read again with the switches (cg_extras_apply) */
+Edition cg_edition;   /* port (dep59 step 4): ControlCentralState.edition, read again with the switches (cg_extras_apply) */
 
 /* port (dep59 step 4): 1 when the edition in use closes the tournament (edition_rules.h) */
-static int tournament_closed(void) { return central_edition.cars > 0 && !edition_gate(&central_edition).tournament; }
+static int tournament_closed(void) { return cg_edition.cars > 0 && !edition_gate(&cg_edition).tournament; }
 
 FrontendSession cg_session_of(void)
 {
@@ -185,19 +185,19 @@ void cg_extras_apply(void)
     ExtrasFlags f;
     extras_flags(&f);
     /* port (dep59 step 4): an edition of the player's own settles to what it lists instead (edition_rules.h); the standard edition (or one
-     * that cannot be used) leaves central_edition with no cars */
+     * that cannot be used) leaves cg_edition with no cars */
     track_pieces_follow();   /* port (dep59 step 5, T7c): the added tracks of the mods in effect, before the edition that lists them is judged and for the arrows (track_list.h) */
-    const int own = edition_active(&central_edition) == 1;
+    const int own = edition_active(&cg_edition) == 1;
     static Edition session_edition;   /* the edition the session's typed cheats belong to; zero, the standard one */
-    if (memcmp(&central_edition, &session_edition, sizeof central_edition) != 0) {   /* another edition: a new session */
+    if (memcmp(&cg_edition, &session_edition, sizeof cg_edition) != 0) {   /* another edition: a new session */
         extras_session_restart(&f, &extras_session);
-        session_edition = central_edition;
+        session_edition = cg_edition;
     }
-    const PortExtras saved = port_extras_load(), e = own ? edition_extras(&central_edition, saved) : saved;
+    const PortExtras saved = port_extras_load(), e = own ? edition_extras(&cg_edition, saved) : saved;
     /* port: the level, the switches and the cheats typed in the session decide what is on: a switch turned off in
      * CUSTOMIZE takes its flag away, a cheat typed stays for the session and is never written to the mode's file (the
      * switch is the player's default, not a veto on the cheat); mirror, rally and Lost Vegas are the level's alone */
-    extras_settle_to(&e, own ? edition_expect(&central_edition) : extras_expect_level(cg_g.unlock_level), &f, &extras_session);
+    extras_settle_to(&e, own ? edition_expect(&cg_edition) : extras_expect_level(cg_g.unlock_level), &f, &extras_session);
     if (cg_g.unlock_level < 2) reverse_track_pick(0);   /* port: the way round (INVERSE) is level 2's, as the rally */
     /* cheat_codes writes the globals, so they are read back and put into g again after the reapply */
     cg_g.unlock_m = *f.unlock_m, cg_g.unlock_r = *f.unlock_r, cg_g.variant_m = *f.variant_m, cg_g.variant_r = *f.variant_r;
@@ -273,10 +273,10 @@ void cg_tournament_leave_closed(void)
 }
 
 /* port (dep59 step 4): the edition's tracks Control Central's arrows walk (track_list.h), into `l`; NULL in the standard edition */
-static const TrackList *edition_tracks(TrackList *l)
+const TrackList *cg_edition_tracks(TrackList *l)
 {
-    if (central_edition.tracks == 0) return NULL;
-    track_list_build(l, &central_edition, 0, TRACK_LIST_LUNAR_NEVER);
+    if (cg_edition.tracks == 0) return NULL;
+    track_list_build(l, &cg_edition, 0, TRACK_LIST_LUNAR_NEVER);
     track_list_stock_only(l);   /* port (dep59 step 5): Best Times' tables are the original's nine (an added track's are T7e's) */
     return l;
 }
@@ -286,7 +286,7 @@ static const TrackList *edition_tracks(TrackList *l)
 static int lunar_offered(void)
 {
     if (cg_g.race_type == RACE_TOURNAMENT) return 0;
-    return unlock_level_gate(port_extras_load(), cg_g.unlock_level, central_edition.cars > 0 ? &central_edition : NULL).lunar_springs != 0;
+    return unlock_level_gate(port_extras_load(), cg_g.unlock_level, cg_edition.cars > 0 ? &cg_edition : NULL).lunar_springs != 0;
 }
 
 /* port (dep59 Lunar L2): the tracks Control Central's arrows walk, Lunar among them when offered (track_pick.h); NULL for the standard
@@ -294,8 +294,8 @@ static int lunar_offered(void)
 static const TrackList *central_tracks(TrackList *l)
 {
     const int lunar = lunar_offered() ? TRACK_LIST_LUNAR_OFF : TRACK_LIST_LUNAR_NEVER;
-    if (central_edition.tracks > 0) {
-        track_list_build(l, &central_edition, 0, lunar);
+    if (cg_edition.tracks > 0) {
+        track_list_build(l, &cg_edition, 0, lunar);
         if (menu_words.link_game != 0) track_list_stock_only(l);   /* port: the guests know the original's tracks alone */
         return l;
     }
@@ -312,14 +312,14 @@ void cg_records_tracks(TrackList *l)
 }
 
 /* port (dep59 Lunar L5): the list the track screen's arrows walk with Lunar (track_list.h's TRACK_LIST_LUNAR_*) */
-static int lunar_list_of(void)
+int cg_lunar_list_of(void)
 {
-    return !lunar_offered() ? TRACK_LIST_LUNAR_NEVER : central_edition.tracks > 0 ? TRACK_LIST_LUNAR_OFF : TRACK_LIST_LUNAR_ON;
+    return !lunar_offered() ? TRACK_LIST_LUNAR_NEVER : cg_edition.tracks > 0 ? TRACK_LIST_LUNAR_OFF : TRACK_LIST_LUNAR_ON;
 }
 
 /* port (dep59 Lunar L5): the screens' banks, Lunar Springs' made art for its names (track_select.h's LUNAR_SELECT_FILE, best_times.h's
  * LUNAR_BEST_FILE): Rusty's when it cannot be made (logged by lunar_art_bank) */
-static int32_t lunar_or_bank(void *ctx, const char *path, int32_t flags)
+int32_t cg_lunar_or_bank(void *ctx, const char *path, int32_t flags)
 {
     {   /* port (dep59 step 5, T7e2): an added track's Best Times art, Coastal's when it cannot be made (logged by added_best_art_bank) */
         const char *slash = strrchr(path, '/');
@@ -349,7 +349,7 @@ static int32_t lunar_or_bank(void *ctx, const char *path, int32_t flags)
     return load_bank(ctx, path, flags);
 }
 
-static int32_t lunar_or_art(void *ctx, const char *name) { return lunar_or_bank(ctx, name, 0); }
+int32_t cg_lunar_or_art(void *ctx, const char *name) { return cg_lunar_or_bank(ctx, name, 0); }
 
 /* port (dep59 Lunar L8): this machine joined a host's link game (link_race.c: intro_seen 0 is a guest) */
 static int link_guest(void) { return menu_words.link_game != 0 && menu_words.intro_seen == 0; }
@@ -638,170 +638,7 @@ void cg_image_car_flags(void *ctx)
     config_dat_set_race(config, &s);
 }
 
-/* 004687d0 on config.dat's image (00524df9..), the globals written to it first and read back after */
-static int32_t best_times(void *ctx);
-/* port (dep59 step 5, T7e2): the added track Best Times is on (BestTimesInputs.added), 0 none; cg_best_times_added sets it */
-static int best_added;
-/* port (dep56): the track screen's way round while it is open (its Inverse or Reverse row), so Best Times opened from it reads the
- * layout the screen shows; NULL when the screen is closed or offers none. The pick itself is stored as the screen closes. */
-static const int *track_screen_reverse;
-/* port (dep59 Lunar L5): the track screen's Lunar pick while it is open, so Best Times opened from it shows the entry it shows */
-static int *track_screen_lunar;
-static int32_t plus_text_width(void *ctx, const char *text);
-static void track_select(void *ctx)
-{
-    (void)ctx;
-    if (track_registry_is_added(cg_g.track)) {   /* port (dep59 step 5): this screen's tables are the original's nine; an added track's page is T7d's */
-        port_log("track screen: track %d is an added track: its page is not made yet\n", cg_g.track);
-        return;
-    }
-    ConfigDat *const config = config_current();
-    const RaceSettings before = cg_settings_of();
-    port_log("mark:screen=track_select\n");   /* port: the headless walk (tools/menu_walk.sh) waits for it */
-    config_dat_set_race(config, &before);
-    cg_tournament_variants_apply();   /* port (dep56): a tournament's variants on its switches */
-    const int tournament = variant_switches_on() && cg_g.race_type == RACE_TOURNAMENT;
-    const int32_t screen = ea_screen();
-    const TrackSelectInputs in = { "", resource_kmh(), cg_g.variant_m, cg_g.variant_r, cg_g.lost_vegas, screen,
-                                   ea_picture_shape(screen), &central_edition };   /* port (dep59 step 4): its tracks the arrows walk */
-    /* port: the weather row, and with the light effects the time-of-day item on its light_time; both written to port.cfg
-     * when the screen leaves them changed (the race reads them there, as it does today) */
-    int weather = port_weather(), light_time = port_light_time();
-    int reverse = reverse_track_picked();   /* port: the mode's file's reverse offers the row; Restomod keeps the pick as its choice (dep65) */
-    int laps = port_settings_load().laps;   /* port (dep55): Restomod's custom laps on the laps row, written back to port.cfg */
-    const int was_laps = laps;
-    const PortExtras extras = port_extras_load();
-    const int reverse_offered = cg_reverse_offered();
-    const PortSettings choice = port_settings_load();   /* port (dep65): the switches' choice, kept through Lost Vegas */
-    TrackSelectPlus plus = { cg_g.unlock_m, cg_g.unlock_r, &cg_g.variant_m, &cg_g.variant_r,
-                             extras.variant_time,   /* port: variants as entries */
-                             port_settings_profile() == PROFILE_RESTOMOD, &weather, port_light_effects() ? &light_time : NULL, reverse_offered ? &reverse : NULL,
-                             port_records_unified() ? &laps : NULL, variant_switches_on(), tournament && tournament_variants_locked(cg_g.races),
-                             choice.variant_mirror, choice.variant_rally, NULL, lunar_list_of() };
-    int lunar = track_pick_lunar();   /* port (dep59 Lunar L5): the screen's entry, Lunar among them */
-    plus.lunar = plus.lunar_list != TRACK_LIST_LUNAR_NEVER ? &lunar : NULL;
-    const int was_weather = weather, was_light_time = light_time;
-    TrackSelectState st = { config->image + (0x524df9 - 0x524df0), cg_time_of_day, cg_g.inverse, cg_screen_palette, &plus };
-    int x, y;
-    pointer_position(&x, &y);
-    DialogPointer p = { pointer_active(), 0, x, y, x, y };
-    const TrackSelectOps ops = {
-        cg_flush, move_to, lunar_or_bank, no_inverse, music_feed, shape, set_palette, nothing, styles, cg_poll_pointer, hide,
-        in_rect, select_picture, select_default, blit, blit_masked, blit_word, style, shadowed, nothing, nothing, flip,
-        show_dialog, cg_mark_at, buttons, track_music, fade_in, track_play, deadline_set, sound, ticks, activate_dialog,
-        cg_key, click, track_stop, track_free, fade_out, free_bank, free_handle_inverse, best_times, cg_image_car_flags,
-        off_dialog, music,
-        cg_deadline_passed, music_fade_out, music_end, &p };
-    track_screen_reverse = reverse_offered ? &reverse : NULL;
-    track_screen_lunar = &lunar;
-    track_select_screen(&in, &st, &p, &ops);
-    track_screen_reverse = NULL, track_screen_lunar = NULL;
-    if (reverse_offered) reverse_track_pick(reverse);
-    if (weather != was_weather || light_time != was_light_time || laps != was_laps) {
-        PortSettings saved = port_settings_load();
-        if (weather != was_weather) saved.weather = weather;
-        if (light_time != was_light_time) saved.light_time = light_time;
-        if (laps != was_laps) saved.laps = laps;
-        if (!port_settings_save(&saved)) port_log("track select: port.cfg could not be saved\n");
-    }
-    RaceSettings after = before;
-    if (config_dat_get_race(config, &after)) {
-        after.variant_m = cg_g.variant_m, after.variant_r = cg_g.variant_r;   /* port: as the screen left them (get_race zeroes them) */
-        cg_settings_put(&after);
-    }
-    track_pick_lunar_put(lunar);
-    cg_lunar_settle();
-    cg_variant_choice_keep(plus.kept_m, plus.kept_r, reverse_offered ? &reverse : NULL);   /* port (dep65): Restomod keeps them */
-    const int added_next = track_select_handoff();   /* port (2026-11-18): Next / Previous went on to an added track: its page opens */
-    if (added_next >= 0) {
-        RaceSettings s = cg_settings_of();
-        s.track = added_next, s.variant_m = 0, s.variant_r = 0;
-        cg_settings_put(&s);
-        track_pick_lunar_put(0);
-        cg_variant_choice_apply();
-        cg_lunar_settle();
-    }
-    if (tournament && !tournament_variants_locked(cg_g.races))   /* port (dep56): before its first race, the switches are its variants */
-        tournament_variants_set(tournament_variants_follow(tournament_variants_get(), cg_g.track, cg_g.variant_m,
-                                                           reverse_offered ? reverse : tournament_variants_get().inverse, cg_g.variant_r));
-    cg_tournament_variants_apply();
-}
 
-void cg_fit(void *ctx, const char *text, int32_t x, int32_t y, int32_t width)
-{
-    (void)ctx;
-    static const TextFitOps ops = { fit_width, fit_ramp, fit_draw, NULL };
-    text_fit_shadowed(text, x, y, width, &ops);
-}
-void cg_band_text(void *ctx, const char *text, int32_t x, int32_t y_mid, int32_t room)
-{
-    (void)ctx;
-    static const int SCALES[][2] = { { 1, 1 }, { 7, 8 }, { 3, 4 }, { 2, 3 }, { 1, 2 } };
-    enum { SCALE_COUNT = (int)(sizeof SCALES / sizeof SCALES[0]) };
-    int k = 0;
-    while (k < SCALE_COUNT - 1 && text_width_scaled(text, SCALES[k][0], SCALES[k][1]) > room) k++;
-    const int height = text_line_height() * SCALES[k][0] / SCALES[k][1];
-    text_draw_smooth(text, x, y_mid - height / 2, SCALES[k][0], SCALES[k][1]);
-}
-void cg_average_text(void *ctx, char *out, int32_t time, int32_t distance)
-{
-    (void)ctx;
-    stat_average_speed_text(out, resource_kmh(), time, distance);
-}
-
-/* port (dep55): the letters' rows, for the records' conditions block */
-static void letters_ink(void *ctx, const char *text, int32_t num, int32_t den, int32_t *top, int32_t *bottom)
-{
-    (void)ctx;
-    int t, b;
-    text_ink_scaled(text, num, den, &t, &b);
-    *top = t, *bottom = b;
-}
-
-/* 004676d8 from the track screen on config.dat's image and its records; ctx is the track screen's pointer */
-static int32_t best_times(void *ctx)
-{
-    uint8_t *const image = config_current()->image;
-    const int32_t screen = ea_screen();
-    port_log("mark:screen=best_times\n");   /* port: the headless walk (tools/menu_walk.sh) waits for it */
-    if (track_screen_reverse != NULL) reverse_track_pick(*track_screen_reverse);   /* port (dep56): the screen's layout as it shows it */
-    TrackList l;
-    int lunar_own = track_pick_lunar();   /* port (dep59 Lunar L5): the entry's pick, the track screen's while it is open */
-    int *const lunar = track_screen_lunar != NULL ? track_screen_lunar : &lunar_own;
-    const BestTimesInputs in = { "", resource_german(), cg_g.lost_vegas, screen, ea_picture_shape(screen),
-                                 image + (0x524f8f - 0x524df0), edition_tracks(&l), lunar, &best_added };
-    BestTimesState st = { image + (0x524df9 - 0x524df0), cg_g.inverse, cg_screen_palette,
-                          records_glue_best_plus(image, cg_g.variant_m, cg_g.variant_r, cg_g.explode, cg_g.nitro, (menu_cheats.keys_506 & 8) != 0,
-                                                 cg_g.player_car) };   /* port (dep55): Restomod's pages; NULL the exe's screen */
-    const BestTimesOps ops = {
-        move_to, lunar_or_art, no_inverse, music_feed, shape, cg_flush, set_palette, nothing, styles, cg_poll_pointer, cg_mark_at,
-        in_rect, select_picture, blit, blit_masked, blit_word, style, cg_fit, time_text, speed_text, shadowed,
-        select_default, hide, nothing, nothing, flip, show_dialog, buttons, fade_in, deadline_set, sound, ticks,
-        activate_dialog, cg_key, click, cg_image_car_flags, fade_out, free_handle_inverse, free_bank, lunar_or_bank, off_dialog,
-        music,
-        cg_deadline_passed, music_fade_out, music_end, ctx, cg_plus_text, plus_text_width, glue_plus_text_scaled, glue_plus_text_width_scaled,
-        letters_ink };   /* port (dep55): the pages' words */
-    input_page_keys(st.plus != NULL);   /* port (dep55): Page Up / Page Down turn the pages */
-    const int32_t result = best_times_screen(&in, &st, ctx, &ops);
-    input_page_keys(0);
-    if (track_screen_lunar == NULL) {   /* port (dep59 Lunar L5): opened from Control Central, the pick is put back as it left it */
-        track_pick_lunar_put(lunar_own);
-        cg_lunar_settle();
-    }
-    return result;
-}
-int32_t cg_best_times_added(void *ctx, int track)
-{
-    uint8_t *const word = config_current()->image + (0x524df9 - 0x524df0) + TRACK_SELECT_TRACK;   /* the screen's track word, a short */
-    const uint8_t was_low = word[0], was_high = word[1];
-    const int was_added = best_added;
-    word[0] = 1, word[1] = 0;   /* Coastal's stage layout, the added track's (best_times.h) */
-    best_added = track_registry_is_added(track) ? track : 0;
-    const int32_t result = best_times(ctx);
-    best_added = was_added;
-    word[0] = was_low, word[1] = was_high;
-    return result;
-}
 /* port (online): Control Central's INVITE... button (central_invite.h) */
 static int32_t cg_invite(void *ctx, int32_t show)
 {
@@ -818,7 +655,7 @@ int32_t glue_central(void)
         blit_word, picture_shape, width, style, shadowed, frame, free_bank, load_bank, text_at, select_default, flip,
         show, buttons, fade_in, nothing, styles, sound, deadline_set, cg_deadline_passed, cg_key, scancode, cheat_step,
         key_down, activate, net_start, click, kick, music_fade_out, fade_out, music_end, music_start, cg_showcase,
-        music_pick, step_race_type, track_forward, track_backward, nothing, cg_standings, track_select, art_free, cg_options,
+        music_pick, step_race_type, track_forward, track_backward, nothing, cg_standings, cg_track_select, art_free, cg_options,
         cg_chat, glue_yes_no, glue_drain, glue_banner, pre_race, sound_free, picture_free, cg_flush, cg_race, off,
         cg_plus_text, NULL, 1, pad_buttons, palette_colour, card_marks, card_plain, cg_variants_chosen, cg_load_added_card, cg_load_track_card, cg_added_gallery, cg_showcase_carousel, cg_track_page, cg_showcase_rival, cg_net_setup, cg_car_marks, card_badges_on, cg_card_overlay, cg_invite };
     link_mode_entering();   /* port (online): a guest's Control Central opens in the host's mode */
@@ -830,7 +667,7 @@ int32_t glue_central(void)
         &cg_g.unlock_level, &cg_g.unlock_m, &cg_g.unlock_r, &cg_g.lost_vegas, &cg_g.vegas_cheat, &cg_g.net_player, &cg_g.net_player_was,
         cg_g.was, cg_g.art, &cg_g.variant_m, &cg_g.variant_r, menu_words.single, menu_words.intro_seen, &cg_g.nomercy, &cg_g.warrior,
         &cg_g.explode, menu_audio_silent(), &cg_g.inverse, &cg_g.nitro, &cg_g.net_hover, &cg_g.net_self, &cg_g.net_second, &cg_g.letter_held,
-        panel_players(), link_names(), pointer_active_word(), &cg_g.buttons, ea_screen_slot(), "", keys, &warrior_rival_flag, &warrior_keep_flag, &central_edition,
+        panel_players(), link_names(), pointer_active_word(), &cg_g.buttons, ea_screen_slot(), "", keys, &warrior_rival_flag, &warrior_keep_flag, &cg_edition,
         &restomod_flag, &central_left, &warrior_host_flag };
     const LinkMenu link_menu = { &cg_g.race_type, &cg_g.track, &cg_g.laps, &cg_g.difficulty, &cg_g.net_car, &cg_g.nomercy, &cg_g.tournament,
                                  &cg_g.player_car, cg_g.other_car, &cg_g.variant_m, &cg_g.variant_r };
