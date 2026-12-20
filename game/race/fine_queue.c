@@ -32,3 +32,11 @@ void fine_queue_apply(RaceState *race, int32_t player, int32_t value)
     race->port_fine_on[player] = value != FINE_NONE;
     race->port_fine_steer[player] = value != FINE_NONE ? value : 0;
 }
+
+void fine_queue_refresh(FineQueue *f, int32_t player, int32_t fine, int32_t mirrored)
+{
+    if ((uint32_t)player >= RACE_PLAYERS || fine == FINE_NONE) return;
+    if (mirrored) fine = -fine;
+    for (int s = 0; s < INPUT_SLOTS; s++)
+        if (f->value[player][s] != FINE_NONE) f->value[player][s] = (int16_t)fine;
+}

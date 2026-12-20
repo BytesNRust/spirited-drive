@@ -23,6 +23,9 @@ void fine_queue_put(FineQueue *f, int32_t player, const InputQueue *q, int32_t f
 /* the value of `slot` of `player`, taken once: none afterwards, so a repeated or stand-in word cannot reuse it */
 int32_t fine_queue_take(FineQueue *f, int32_t player, int32_t slot);
 
+/* after a pause: every slot of `player` that holds a value takes `fine` (the wheel now; FINE_NONE: nothing changes), mirrored as fine_queue_put does */
+void fine_queue_refresh(FineQueue *f, int32_t player, int32_t fine, int32_t mirrored);
+
 /* the race's per player fields for `value` (FINE_NONE: off) */
 void fine_queue_apply(RaceState *race, int32_t player, int32_t value);
 
