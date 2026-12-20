@@ -1,0 +1,16 @@
+/* What the parts of the editor's App (app.c and the app_*.c split from it) share and app.h does not offer the window. */
+#ifndef TNFS_TRACK_EDITOR_APP_INTERNAL_H
+#define TNFS_TRACK_EDITOR_APP_INTERNAL_H
+
+#include "app.h"
+
+/* 1 when a track project is open: the track's actions say so when it is not */
+int app_track_open(App *a);
+/* the package car build writes: build/<id>.zip */
+int app_car_zip_path(const App *a, char *out, size_t cap);
+/* Build on a kit: car build's work, in a thread */
+int app_build_car(App *a, int files_only);
+/* a track's check is recorded when the track is opened or saved */
+void app_record_track_check(App *a);
+
+#endif
