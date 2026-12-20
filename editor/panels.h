@@ -27,6 +27,7 @@ void project_panel(App *a);
 void track_panel(App *a);
 void scenery_panel(App *a, SDL_Renderer *ren);   // the objects beside the road (scenery_panel.cpp)
 void gameplay_panel(App *a);   // the Gameplay step of a track: the card's keys
+void gameplay_label(const char *label, const char *probe, const char *help);   // a row of the Gameplay step and of the track card: its name, the "(?)" after it, the widget on the line under it
 void zip_dialog(App *a);     // Deliver > Zip of a kit car: the table of what the zip holds, Write zip and Cancel
 void catalogue_panel(App *a); // Deliver > Catalogue: the licence, description and pictures (catalogue_panel.cpp)
 void drive_dialog(App *a);   // the Drive dialog (app_drive_open): track and car, each the game's or the workspace's, the look, Test drive
