@@ -29,8 +29,8 @@
 #include <string.h>
 
 /* the Viewport fits the trace to its size on its third frame: the mouse goes in after SETTLED_FRAMES; the game's log and its end are
- * waited for, not for ever */
-enum { UI_STILL_FRAMES = 3, UI_WAIT_FRAMES = 600, DRAG_MOVES = 4, SETTLED_FRAMES = 4, RACE_LOG_FRAMES = 4000, RACE_STOP_FRAMES = 1000, SHEET_FRAMES = 12000 };
+ * waited for, not for ever (a frame is FRAME_MS = 16 ms: the log's 128 s and the end's 64 s, long enough for a game under a sanitizer on a busy runner; ctest's TIMEOUT is the outer bound) */
+enum { UI_STILL_FRAMES = 3, UI_WAIT_FRAMES = 600, DRAG_MOVES = 4, SETTLED_FRAMES = 4, RACE_LOG_FRAMES = 8000, RACE_STOP_FRAMES = 4000, SHEET_FRAMES = 12000 };
 
 int shine_draw_get_soft(void);   /* core/raster/shine_draw.h, not included: its View clashes with the editor's */
 int shine_draw_get_render_scale(void);
