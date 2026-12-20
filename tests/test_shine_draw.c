@@ -144,18 +144,18 @@ static void test_a_dark_sample_shades_the_paint_below_neutral(void)
     CHECK_EQ_INT(screen_px[24 * W + 10], 64);
 }
 
-/* Body shine (Customize): Off leaves the paint and the body class as drawn, Soft moves them half as far from the neutral level, the glass and
- * lamps (class 128) shine the same in the three positions */
-static void test_the_body_shine_positions_move_the_paint_only(void)
+/* Body shine (Customize): Off leaves the paint, the body class and the glass and lamps (class 128) as drawn, Soft moves each half as far from
+ * the neutral level, Full as before */
+static void test_the_body_shine_positions_move_paint_and_glass(void)
 {
     const int32_t screen[8] = { 8, 8, 40, 8, 40, 40, 8, 40 }, uv[8] = { 0, 0, TEX, 0, TEX, TEX, 0, TEX };
     int32_t packed[4];
     centre(packed);
     static const struct { float cut; int sample, lo, hi; } CASES[] = { { 1.0f, 255, 0, 0 }, { 0.5f, 255, 7, 8 }, { 0.5f, 0, 2, 3 } };
     for (int c = 0; c < 3; c++) {
-        EnvShine env = env_setup((uint8_t)CASES[c].sample);
+        EnvShine env = env_setup((uint8_t)CASES[c].sample);   /* Full: the glass's level as it is shined */
         shine_draw_env_affine(&Q, &CLS, &env, screen, uv, packed, 4, OBJ_QUAD, &TEXE, MAP_OPAQUE);
-        const int glass = screen_px[24 * W + 22];
+        const int glass_full = screen_px[24 * W + 22];
         env = env_setup((uint8_t)CASES[c].sample);
         env.paint_cut = CASES[c].cut;
         for (int y = 0; y < TEX; y++)
@@ -167,7 +167,13 @@ static void test_the_body_shine_positions_move_the_paint_only(void)
             else CHECK(v == 60 + CASES[c].lo || v == 60 + CASES[c].hi);
         }
         if (CASES[c].cut >= 1.0f) CHECK_EQ_INT(screen_px[24 * W + 36], START);
-        CHECK_EQ_INT(screen_px[24 * W + 22], glass);
+        const int glass = screen_px[24 * W + 22];
+        if (CASES[c].cut >= 1.0f) CHECK_EQ_INT(glass, START);   /* Off: no reflection on the glass either */
+        else {   /* Soft: between the neutral and Full's level (a level moves one step of the table a pixel) */
+            const int full = glass_full - 160, half = glass - 160;
+            CHECK(half >= (full < CAR_SHINE_NEUTRAL ? full : CAR_SHINE_NEUTRAL) && half <= (full > CAR_SHINE_NEUTRAL ? full : CAR_SHINE_NEUTRAL) + 1);
+            CHECK(full != CAR_SHINE_NEUTRAL ? half != full : 1);
+        }
     }
 }
 
@@ -484,7 +490,7 @@ int main(void)
     test_the_body_class_shines_through_the_paint_table_at_the_body_gain();
     test_a_dark_sample_shades_the_paint_below_neutral();
     test_a_hard_step_is_not_dithered();
-    test_the_body_shine_positions_move_the_paint_only();
+    test_the_body_shine_positions_move_paint_and_glass();
     test_a_triangle_and_the_clip();
     test_the_diagonal_is_drawn_once();
     test_a_shared_edge_between_polygons_leaves_no_gap();

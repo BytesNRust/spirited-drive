@@ -14,7 +14,7 @@
 enum { CACHED = 2 };
 
 static int enabled;
-static float paint_cut;   /* Body shine: 0 Full */
+static float paint_cut;   /* Body shine: 0 Full, 1 Off (paint and glass) */
 
 typedef struct {
     uint8_t palette[768], usable[256], emissive[256];
