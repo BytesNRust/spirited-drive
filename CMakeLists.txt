@@ -213,6 +213,7 @@ add_library(tnfs_core STATIC
     core/formats/track_trace_stretch.c
     core/formats/track_trace_strip.c
     core/formats/track_trace.c
+    core/formats/track_trace_keys.c
     core/formats/fixed_math.c
     core/raster/flat.c
     core/raster/flat_edge.c
