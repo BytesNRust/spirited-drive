@@ -113,7 +113,8 @@ The **Problems** window (at the bottom) starts with the road against its limits:
 closing point), the length and, in red or amber, a line for each rule some point breaks ("2 points turn more than 16.5° per point: the track can't be
 built", "26 points turn more than 8° per point: they may not look right in the game"; the same for the radius). A rule no point breaks has no line. Under
 them are the points themselves, one row each, red first and then by point number: "point 80: turns 9.4° (more than 8°) and radius 38 m (under 43 m), may
-not look right". A click on a row selects the nearest point and centres the Viewport on that point. With none it says "No problems". It is dockable like
+not look right". A click on a row selects the nearest point and centres the Viewport on that point. A click on a warning about the road as a whole opens the
+step where it is fixed: Layout for a road not made or too short for a stage, Edges and scenery for asphalt shoulders, lanes, the barrier and objects. With none it says "No problems". It is dockable like
 the other windows and its layout is kept.
 In the first layout (and after Window > Reset layout) the right column is as wide as all the Points columns need and the Road profile as wide as its labels and
 both sides' choices need, while the Viewport keeps the larger part (at 960x600 Problems gets the least). The Project window keeps each path on one line: a long one
