@@ -254,25 +254,11 @@ static void run_car_draw_setup(void *ctx)
     car_draw_setup(&words, ported_view_skids(), run_no_recording, NULL);
 }
 
-/* 00464604: the music's volume ramped to */
-void run_music_volume(void *user, int16_t volume) { (void)user, drive_audio_music_volume(volume); }
-
 static void run_last_grey(void *ctx) { (void)ctx, race_palette_last_grey(drive_hud_palette_write, &drive_hud); }  /* 00446918 */
 
 /* 00456244 on the music setting (00524e63: the CONFIG default 1, a track of the twelve drawn) at the music volume
  * (00524e65: 100); 00464428 plays the track */
-enum { DRIVE_MUSIC_SETTING = 1, DRIVE_MUSIC_VOLUME = 100, DRIVE_MUSIC_TRACKS = 12 };
-static const char *const drive_music_names[DRIVE_MUSIC_TRACKS] = {  /* 004c55ac */
-    "rock1.as4", "rock2.as4", "rock3.as4", "rock4.as4", "rock5.as4", "rock6.as4",
-    "techno1.as4", "techno2.as4", "techno3.as4", "techno4.as4", "techno5.as4", "techno6.as4"
-};
-static int32_t run_music_rand(void *ctx, int32_t n) { (void)ctx; return race_rand_below(&drive_sim.race, n); }
-static void run_music_play(void *ctx, int32_t track)
-{
-    (void)ctx;
-    if (track >= 0 && track < DRIVE_MUSIC_TRACKS) drive_audio_music_play(drive_music_names[track]);
-}
-static void run_music_fill(void *ctx) { (void)ctx, drive_audio_music_fill(); }  /* 004640d0 */
+enum { DRIVE_MUSIC_SETTING = 1, DRIVE_MUSIC_VOLUME = 100 };
 static void run_music_start(void *ctx)
 {
     const DriveRun *r = ctx;
@@ -280,8 +266,6 @@ static void run_music_start(void *ctx)
     const RaceMusicOps ops = { ctx, run_music_rand, run_music_play };
     race_music_start(&ops, r->w->music_on);
 }
-
-static void run_sound_setup(void *ctx) { (void)ctx, race_sound_setup(&drive_sim.race, drive_keys.state.f5, run_music_volume, NULL); }  /* 00443b64 */
 
 static void run_draw_setup(void *ctx) { (void)ctx, drive_frame_setup(&drive_sim.race); }  /* 0044d2c4 */
 
@@ -332,35 +316,6 @@ static void run_stand_in_start(void *ctx)
     const InputStandInStartOps ops = { ctx, run_send_none, run_linked };
     input_stand_in_start(drive_input.stand_in_block, drive_sim.race.players, &w, &ops);
 }
-/* 00443be0: --drive loads no sound banks (audio output waits, option B), so only the channels stop */
-RaceSoundBanks drive_banks;
-
-static void run_sound_end(void *ctx) { (void)ctx, race_sound_end(&drive_sim.race, &drive_banks, drive_audio_bank_ops()); }
-static void run_sound_banks(void *ctx) { (void)ctx, race_sound_load_banks(&drive_sim.race, drive_audio_load, &drive_banks); }  /* 00443924 */
-/* 004275f8's words for the followed slot */
-static void run_followed_sound_words(void)
-{
-    if (!drive_menus_on) return;
-    RaceEntry *followed = &drive_sim.race.entries[race_slot(drive_sim.race.player)];
-    followed->sound_volume = drive_menus.sound_volume, followed->music_volume = drive_menus.music_volume;
-    followed->sound_mode = drive_menus.sound_mode;
-}
-
-/* the race began with no sound device and one has appeared (drive_audio_retry): the followed slot's sound is on as the start would have had it, the banks are read and the voices and the engine start */
-static void run_audio_reopened(void *ctx)
-{
-    (void)ctx;
-    drive_audio_refresh_race(&drive_sim.race);
-    run_followed_sound_words();
-    if (drive_banks.count == 0) race_sound_load_banks(&drive_sim.race, drive_audio_load, &drive_banks);   /* loading appends: once */
-    race_sound_start_engine(&drive_sim.race);
-}
-static void run_start_voices(void *ctx) { (void)ctx, race_sound_start_voices(&drive_sim.race); }  /* 00443820 */
-static void run_engines_start(void *ctx) { (void)ctx, race_sound_start_engine(&drive_sim.race); }  /* 00444394 */
-/* 0043cbe0 / 0043cbf4 / 0043cbcc: the controls' forces (no force hooks in --drive) */
-static void run_forces_on(void *ctx) { (void)ctx, race_forces_enable(&drive_sim.race); }
-static void run_forces_clear(void *ctx) { (void)ctx, race_forces_clear(&drive_sim.race); }
-static void run_forces_off(void *ctx) { (void)ctx, race_forces_disable(&drive_sim.race); }
 static void run_laps(void *ctx, int32_t nodes, int32_t laps) { (void)ctx, (void)nodes, (void)laps; start_at_node(&drive_sim.race); }  /* race_sim_start_field's laps; the dev start */
 static void run_tick(void *ctx) { (void)ctx, race_sim_tick_only(&drive_sim); }
 

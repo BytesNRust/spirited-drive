@@ -20,6 +20,20 @@ void police_keep(RaceState *race);
 void start_at_node(RaceState *race);
 int f3_env_press(int32_t frame);
 int env_press(int32_t frame);
+/* the race loop's sound, music and force calls (drive_run_sound.c; RaceRunOps) */
+int32_t run_music_rand(void *ctx, int32_t n);
+void run_music_play(void *ctx, int32_t track);
+void run_music_fill(void *ctx);
+void run_sound_setup(void *ctx);
+void run_sound_end(void *ctx);
+void run_sound_banks(void *ctx);
+void run_audio_reopened(void *ctx);
+void run_followed_sound_words(void);
+void run_start_voices(void *ctx);
+void run_engines_start(void *ctx);
+void run_forces_on(void *ctx);
+void run_forces_clear(void *ctx);
+void run_forces_off(void *ctx);
 /* the frame as it is shown, overlays and light's mask with it (ViewerImage, track_load.h): good until the next call */
 void drive_compose_image(const uint8_t *shown, int width, const uint8_t *palette, ViewerImage *out);
 /* port (dev, env only): TNFS_START_NODE's placing of a car at a node of the road */
