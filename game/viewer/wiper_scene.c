@@ -54,7 +54,7 @@ void wiper_scene_frame_glass(const uint8_t *flags, int width, uint8_t *map)
     for (int y = 0; y < SCREEN_H; y++) {
         const uint8_t *const from = flags + (size_t)screen_dash_y(y) * SCREEN_W;
         uint8_t *const to = map + (size_t)y * (size_t)width;
-        for (int x = 0; x < width; x++) to[x] = from[column[x]];
+        for (int x = 0; x < width; x++) to[x] = column[x] >= 0 && column[x] < SCREEN_W ? from[column[x]] : 0;
     }
 }
 

@@ -28,6 +28,9 @@ typedef struct {
     int in_car;                     /* 1: the rest of the layer is the dash (screen_dash_x / _y); 0: the rest centred */
     const LayerPiece *pieces;
     int piece_count;
+    /* port: drawn over the rows just composed, under the pieces (the wide dash art, dash_wide.h); NULL none */
+    void (*over)(const void *user, uint8_t *wide, int top, int bottom);
+    const void *over_user;
 } LayerCompose;
 
 void layer_compose(const LayerCompose *c, const uint8_t *layer, uint8_t *wide);

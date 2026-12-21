@@ -74,7 +74,7 @@ static void rest(const LayerCompose *c, const uint8_t *layer, uint8_t *wide, int
         uint8_t *out = wide + (int64_t)y * c->width;
         for (int x = 0; x < width; x++) {
             const int sx = column[x];
-            if (sx < c->layer_w && !masked[sx] && row[sx] != LAYER_KEY) out[x] = row[sx];
+            if (sx >= 0 && sx < c->layer_w && !masked[sx] && row[sx] != LAYER_KEY) out[x] = row[sx];
         }
     }
     mark_pieces(c, 0, lo, hi);
@@ -91,7 +91,9 @@ void layer_dash_grab(const uint8_t *art, int width, int x, int y, uint8_t *out, 
         const int sy = screen_dash_y(y + j);
         if (sy < 0 || sy >= SCREEN_HEIGHT) continue;
         for (int i = 0; i < w; i++) {
-            const uint8_t p = art[sy * ORIGINAL_WIDTH + dash_column(width, x + i)];
+            const int sx = dash_column(width, x + i);
+            if (sx < 0 || sx >= ORIGINAL_WIDTH) continue;   /* past the dash (wide art): `out` as it was */
+            const uint8_t p = art[sy * ORIGINAL_WIDTH + sx];
             if (p != LAYER_KEY) out[j * w + i] = p;
         }
     }
@@ -141,6 +143,7 @@ void layer_compose_rows(const LayerCompose *c, const uint8_t *layer, uint8_t *wi
     if (bottom > c->layer_h) bottom = c->layer_h;
     if (bottom <= top) return;
     rest(c, layer, wide, top, bottom);
+    if (c->over != NULL) c->over(c->over_user, wide, top, bottom);
     for (int i = 0; i < c->piece_count; i++) piece(c, &c->pieces[i], layer, wide, top, bottom);
 }
 
