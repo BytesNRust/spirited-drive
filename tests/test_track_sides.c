@@ -98,7 +98,7 @@ enum { ALL = TRACK_GEN_SIDE_SHOULDER | TRACK_GEN_SIDE_BARRIER | TRACK_GEN_SIDE_W
 static void check_no_sides_is_the_road_of_before(const uint8_t *tmpl, size_t tsize)
 {
     static const struct { double degrees, width; uint64_t hash; } PINS[] = {
-        { 0.0, WIDTH, 0x0f716e1d735c19bdull }, { 8.0, WIDTH, 0x657c3ddefebb1d2cull }, { 15.0, 56, 0xea96bf57d18ba178ull },
+        { 0.0, WIDTH, 0x0f716e1d735c19bdull }, { 8.0, WIDTH, 0x6d4df7c0f21dc27cull }, { 15.0, 56, 0xc012baf9935c14a4ull },
     };
     static TrackGenNode n[COUNT];
     for (size_t i = 0; i < sizeof PINS / sizeof PINS[0]; ++i) {
@@ -117,7 +117,7 @@ static void check_template_values_are_the_road_of_before(const uint8_t *tmpl, si
     s_nodes(n, 8.0, WIDTH);
     for (int i = 0; i < COUNT; ++i)
         for (int side = 0; side < 2; ++side) set_side(&n[i], side, ALL, 24, 24, TRACK_GEN_WALL_SOFT, 1);
-    CHECK(generate_hash(n, tmpl, tsize) == 0x657c3ddefebb1d2cull);
+    CHECK(generate_hash(n, tmpl, tsize) == 0x6d4df7c0f21dc27cull);
 }
 
 /* the wall's distance from the road edge, each side its own: the node's barrier bytes are the verge byte plus it (1/8 m) */

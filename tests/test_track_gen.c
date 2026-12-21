@@ -99,6 +99,77 @@ static double side_reach(const uint8_t *row, int side, int upto, double heading)
     return fabs(across);
 }
 
+/* cumulative across and up (units) of the points 0..upto of one side of a row */
+static void side_profile(const uint8_t *row, int side, int upto, double heading, double *across, double *up)
+{
+    const double a = heading / 0x4000 * 2 * M_PI;
+    *across = *up = 0;
+    for (int k = 0; k <= upto; ++k) {
+        const uint8_t *p = row + 6 * (1 + 5 * side + k);
+        const double dx = (int16_t)(p[0] | p[1] << 8) / 128.0, dy = (int16_t)(p[2] | p[3] << 8) / 128.0, dz = (int16_t)(p[4] | p[5] << 8) / 128.0;
+        *across += fabs(dx * cos(a) - dz * sin(a));
+        *up += dy;
+    }
+}
+
+/* the terrain held on the inside of a curve is cut there, not squeezed into it: a point drawn in keeps the height the template's cross-section has at
+ * that distance, so a hill further out does not stand as a wall by the road */
+static void check_held_heights(void)
+{
+    uint8_t *tmpl = NULL;
+    size_t tsize = 0;
+    ExchangeError terr = {0};
+    CHECK(track_template_generic(&tmpl, &tsize, &terr));
+    if (tmpl == NULL) return;
+    Tri t;
+    TriParts parts;
+    CHECK_EQ_INT(tri_open(&t, tmpl, tsize), TRI_OK);
+    CHECK_EQ_INT(tri_parts(&t, &parts), TRI_OK);
+    for (uint32_t r = 0; r < parts.segment_count * 4; ++r) {   /* a hill 25 units up at the far point of both sides */
+        uint8_t *row = tmpl + (parts.terrain - tmpl) + (size_t)(r / 4) * TRI_SEGMENT_SIZE + 0x18 + 66 * (r % 4);
+        for (int side = 0; side < 2; ++side) {
+            uint8_t *p = row + 6 * (1 + 5 * side + 4) + 2;
+            put_i16(p, (int16_t)(p[0] | p[1] << 8) + 25 * 128);
+        }
+    }
+    enum { COUNT = 61 };
+    static TrackGenNode n[COUNT];
+    const double turns[] = { 3, -3, 12, -12 };
+    for (int v = 0; v < 4; ++v) {
+        turned_nodes(n, COUNT, turns[v]);
+        const int inner = turns[v] > 0 ? 0 : 1;
+        uint8_t *out = NULL;
+        size_t len = 0;
+        ExchangeError err = {0};
+        CHECK(track_generate_nodes_turned(n, COUNT, tmpl, tsize, &out, &len, &err));
+        if (out == NULL) { fprintf(stderr, "%s\n", err.message); break; }
+        Tri tri;
+        TriParts made;
+        CHECK_EQ_INT(tri_open(&tri, out, len), TRI_OK);
+        CHECK_EQ_INT(tri_parts(&tri, &made), TRI_OK);
+        for (int i = 30; i < 40; ++i) {
+            const uint8_t *row = made.terrain + (size_t)(i / 4) * TRI_SEGMENT_SIZE + 0x18 + 66 * (i % 4);
+            const uint8_t *model = parts.terrain + 10 * TRI_SEGMENT_SIZE + 0x18 + 66 * (i % 4);
+            for (int k = 2; k < 5; ++k) {
+                double reach, up, at = 0, height = 0, want = 0;
+                side_profile(row, inner, k, n[i].heading, &reach, &up);
+                for (int j = 0; j <= k; ++j) {   /* the template's cross-section, at that distance */
+                    double a1, u1;
+                    side_profile(model, inner, j, 0, &a1, &u1);
+                    if (reach <= a1 + 0.3) {
+                        want = a1 > at ? height + (u1 - height) * fmin(1, (reach - at) / (a1 - at)) : u1;
+                        break;
+                    }
+                    at = a1, height = u1, want = u1;
+                }
+                CHECK(fabs(up - want) < 0.5);
+            }
+        }
+        free(out);
+    }
+    free(tmpl);
+}
+
 /* a road that widens (the road keys of the editor): 20 nodes of 10 m, a smoothstep to 14 m over 24 nodes, then 14 m. The verge byte of each node is the
  * width, steps at the most of what the smoothstep allows (1.5 x 16 bytes / 24 nodes, so 1 byte, rounded up: 2), and the terrain row's road edge moves
  * with it, 16 raw units a byte (an eighth of a unit): the edge of the road is where the verge byte says */
@@ -621,6 +692,7 @@ int main(int argc, char **argv)
     check_terrain_reach();
     check_s_bend_edges();
     check_width_ramp();
+    check_held_heights();
     check_straight_and_curve(tmpl, tsize);
     check_golden(tmpl, tsize);
     check_layout_nodes();

@@ -289,8 +289,9 @@ static void shape_frame(const TrackGenNode *shape, TrackFrame *frame)
 
 /* one point of a row (3 x i16 deltas in world axes) from the template node's axes to the new node's, `lateral` added across the road on the
  * way. `*across` is the point's lateral reach from the road's centre in the new axes, summed along the row's side (`*across` of the side's
- * point before, in and out): when it passes `cap` the point is held at `cap`, the lateral step of the chain shortened to match. */
-static void turn_point(uint8_t *p, const TrackFrame *from, const TrackFrame *to, int lateral, int hold, double cap, const int *step, double *across)
+ * point before, in and out): when it passes `cap` the cross-section is cut there. The point is held at `cap`, its step across and up shortened
+ * alike (so it stays on the template's slope), and the side's points after it (`*cut`) add nothing: a hill further out must not stand by the road. */
+static void turn_point(uint8_t *p, const TrackFrame *from, const TrackFrame *to, int lateral, int hold, double cap, const int *step, double *across, int *cut)
 {
     const int32_t world[3] = { get_i16(p), get_i16(p + 2), get_i16(p + 4) };
     int32_t local[3], turned[3];
@@ -299,10 +300,19 @@ static void turn_point(uint8_t *p, const TrackFrame *from, const TrackFrame *to,
     if (step != NULL) local[0] = *step;   /* a step across of its own (a shoulder's width), in place of the template's */
     if (hold) {
         const double reach = *across + local[0];
-        double held = fabs(reach) > cap ? (reach < 0 ? -cap : cap) : reach;
-        if (fabs(held) < fabs(*across)) held = *across;   /* never back towards the road: the points before it stay where they are */
-        local[0] = (int32_t)lround(held - *across);
-        *across = held;
+        if (*cut) {
+            local[0] = local[1] = 0;
+        } else if (fabs(reach) > cap) {
+            double held = reach < 0 ? -cap : cap;
+            if (fabs(held) < fabs(*across)) held = *across;   /* never back towards the road: the points before it stay where they are */
+            const double share = local[0] != 0 ? fmin(1, fmax(0, (held - *across) / local[0])) : 0;
+            local[0] = (int32_t)lround(held - *across);
+            local[1] = (int32_t)lround(local[1] * share);
+            *across = held;
+            *cut = 1;
+        } else {
+            *across = reach;
+        }
     } else {
         *across += local[0];
     }
@@ -378,6 +388,7 @@ static void write_strip_turned(uint8_t *seg, const uint8_t *model, const TrackGe
         shape_frame(&shapes[row], &to);
         const int widen = 16 * ((int)lround(shapes[row].width) - tmpl->left_verge), widen_r = 16 * (right_half(&shapes[row]) - tmpl->left_verge);
         double across[2] = { 0, 0 };   /* right, left */
+        int cut[2] = { 0, 0 };
         for (int point = 0; point < 11; ++point) {
             const int lateral = point == 1 ? widen_r : point == 6 ? -widen : 0;   /* right[0] and left[0]: the road's edges */
             const int side = point >= 6, on_side = point == 0 ? -1 : point - 1 - 5 * side;   /* 0..4 along its side; -1 the middle */
@@ -387,8 +398,9 @@ static void write_strip_turned(uint8_t *seg, const uint8_t *model, const TrackGe
             const int shoulder = on_side == road && (own->has & TRACK_GEN_SIDE_SHOULDER);   /* the shoulder's end: its step across is the shoulder */
             const int step = shoulder ? (int)lround(16 * own->shoulder) * (side == 0 ? 1 : -1) : 0;
             double middle = 0;
+            int whole = 0;
             turn_point(r + 6 * point, &from[row], &to, lateral, hold, caps[row][side], shoulder ? &step : NULL,
-                       on_side < 0 ? &middle : &across[side]);
+                       on_side < 0 ? &middle : &across[side], on_side < 0 ? &whole : &cut[side]);
         }
     }
     write_fence(seg, &shapes[0]);
