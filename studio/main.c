@@ -26,6 +26,7 @@
 #include "studio/fsio.h"
 #include "studio/nfs2.h"
 #include "studio/nfs3.h"
+#include "studio/od1.h"
 #include "studio/help.h"
 #include "studio/mod_pack.h"
 #include "studio/mod_validate.h"
@@ -74,6 +75,7 @@ static void usage(FILE *to)
           "  tnfs-studio nfs2 list DISC   (the cars of a Need for Speed II SE disc: its folder or .iso)\n"
           "  tnfs-studio nfs3 list DISC   (the cars of a Need for Speed III disc: its folder or .iso)\n"
           "  tnfs-studio nfs3 import DISC COD PIECE   (one of them as a car mod)\n"
+          "  tnfs-studio od1 list DISC   (the cars of an Over Drivin' Skyline Memorial disc: its folder, .iso or raw .bin)\n"
           "  (export = unpack, import = pack)\n"
           "Level 1 limit: a replaced car's short name on the results and records screens stays the original model's\n"
           "  (EXE text); its full name on the selection screens is a bitmap and can be replaced (docs/modding/limitations.md)\n"
@@ -249,6 +251,12 @@ int main(int argc, char **argv)
         ExchangeError nfs2_err = {{0}};
         if (nfs2_command(argc - 1, argv + 1, &nfs2_err)) return 0;
         fprintf(stderr, "tnfs-studio: %s\n", nfs2_err.message);
+        return 1;
+    }
+    if (strcmp(command, "od1") == 0) {
+        ExchangeError od1_err = {{0}};
+        if (od1_command(argc - 1, argv + 1, &od1_err)) return 0;
+        fprintf(stderr, "tnfs-studio: %s\n", od1_err.message);
         return 1;
     }
     if (strcmp(command, "nfs3") == 0) {

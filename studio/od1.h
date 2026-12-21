@@ -1,0 +1,12 @@
+/* SPDX-License-Identifier: GPL-3.0-or-later */
+/* tnfs-studio od1: the cars of the player's own Over Drivin' Skyline Memorial (PlayStation) disc (formats/od1.h). The disc is only read. */
+#ifndef TNFS_STUDIO_OD1_H
+#define TNFS_STUDIO_OD1_H
+
+#include "formats/exchange.h"
+
+/* `od1 list DISC`: argv[0] is "od1". DISC is the disc's folder (its Z<CODE>.VSM files) or its image (.iso, or the raw .bin of a PlayStation disc).
+ * Prints a line a car, in the order of the names; a car that cannot be read says why on its line. 0 with `err` when there is no car at all. */
+int od1_command(int argc, char **argv, ExchangeError *err);
+
+#endif

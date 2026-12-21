@@ -186,6 +186,10 @@ static const char *const HELP_NFS2 =
     "usage: tnfs-studio nfs2 list DISC\n"
     "DISC             your own Need for Speed II SE disc: the folder that holds GAMEDATA, or its .iso. Read only; list prints one line a car\n";
 
+static const char *const HELP_OD1 =
+    "usage: tnfs-studio od1 list DISC\n"
+    "DISC             your own Over Drivin' Skyline Memorial (PlayStation) disc: its folder, .iso or raw .bin. Read only; list prints one line a car\n";
+
 static const struct {
     const char *key, *text;
 } HELP[] = {
@@ -199,6 +203,7 @@ static const struct {
     { "mod pack", HELP_MOD },
     { "fam", HELP_FAM },            { "fam build", HELP_FAM },
     { "nfs2", HELP_NFS2 },          { "nfs2 list", HELP_NFS2 },
+    { "od1", HELP_OD1 },            { "od1 list", HELP_OD1 },
     { "nfs3", HELP_NFS3 },          { "nfs3 list", HELP_NFS3 },   { "nfs3 import", HELP_NFS3 },
 };
 
