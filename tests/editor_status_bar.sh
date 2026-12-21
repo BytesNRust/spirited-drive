@@ -8,6 +8,7 @@
 # a game that is there. Its install lasts until $work/go is there (at most 30 s): the test makes it when the bar has said "Installing", so no slow frame can outlast the install
 printf '#!/bin/sh\nuser=; zip=\nwhile [ $# -gt 0 ]; do case "$1" in --user) user=$2; shift;; --install) zip=$2; shift;; esac; shift; done\nn=0; while [ ! -e "%s" ] && [ "$n" -lt 300 ]; do sleep 0.1; n=$((n + 1)); done\nmkdir -p "$user/mods/$(basename "$zip" .zip)" && echo "installed $(basename "$zip" .zip) 0.1"\n' "$work/go" > "$work/slow-tnfs"
 chmod +x "$work/slow-tnfs"
+mkdir -p "$work/data/track_light"   # its data/ beside it: a released Studio has no source tree to fall back on and would say the folder is not found
 game="$work/slow-tnfs"
 
 # start screen: the bar is there with nothing to say
