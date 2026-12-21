@@ -160,7 +160,7 @@ ViewLayout screen_cockpit_view(int width, const ViewLayout *row)
     v.width = width;   /* the centre in the middle; the field widened to keep the focal length (screen_fov_x) */
     v.y += DASH_DROP;
     v.unknown_20 = width;
-    v.unknown_24 = box < SCREEN_HEIGHT ? box : SCREEN_HEIGHT;
+    v.unknown_24 = dash_extended ? SCREEN_HEIGHT - v.top : box < SCREEN_HEIGHT ? box : SCREEN_HEIGHT;   /* wide art's glass goes lower than the CD's */
     return v;
 }
 

@@ -69,6 +69,33 @@ int main(void)
     CHECK_EQ_INT(frame[0], 3);
     CHECK_EQ_INT(frame[1], 0);
 
+    /* a box of the frame (the map's back): the art over what the box holds, at the box's place */
+    dash_wide_colours(&art, palette, usable);
+    uint8_t box[4 * 2];
+    memset(box, GREY, sizeof box);
+    dash_wide_grab(&art, box, 1, 0, 4, 2, width, drop);
+    CHECK_EQ_INT(box[0], RED);     /* frame (1, 0) */
+    CHECK_EQ_INT(box[3], GREY);    /* (4, 0): a soft white over grey, still grey */
+    CHECK_EQ_INT(box[4], GREY);    /* (1, 1): no art */
+
+    /* the mirror's place, from the car's text file: centre x and top y in the art's pixels */
+    int x = -1, y = -1, w = -1;
+    const char text[] = "# visors\r\nmirror=985 120\r\n";
+    CHECK(dash_wide_mirror_read(text, sizeof text - 1, &x, &y, &w));
+    CHECK_EQ_INT(x, 985);
+    CHECK_EQ_INT(y, 120);
+    CHECK_EQ_INT(w, 0);   /* no width: today's size */
+    CHECK(dash_wide_mirror_read("mirror=985 120 180", 18, &x, &y, &w));
+    CHECK_EQ_INT(w, 180);
+    CHECK(!dash_wide_mirror_read("mirror=985\n", 11, &x, &y, &w));
+    CHECK(!dash_wide_mirror_read("", 0, &x, &y, &w));
+    dash_wide_mirror_at(985, 120, width, drop, 210, &x, &y);
+    CHECK_EQ_INT(x, 985 - 112 - 105);
+    CHECK_EQ_INT(y, 120 - 96 + 25);
+    dash_wide_mirror_at(1340, 0, width, drop, 210, &x, &y);   /* kept on the frame */
+    CHECK_EQ_INT(x, width - 210);
+    CHECK_EQ_INT(y, 0);
+
     dash_wide_free(&art);
     free(rgba);
     free(frame);
