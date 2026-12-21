@@ -685,8 +685,38 @@ typedef struct {
     LayerRect mirror;
     int32_t mirror_scale;
     int mirror_w;
+    int mirror_end;            /* the picture's right end from the mirror's left, on the wide frame: a cut side's border follows to mirror_w */
+    int border;                /* the columns of the frame's left border drawn again past a picture the 640 cuts */
+    int body_top;              /* the first row of the mirror's body; above it only the stalk, in [stalk_left, stalk_right) */
+    int stalk_left, stalk_right;
     HudAnchors a;
 } WideFrame;
+
+/* the mirror below its stalk, and where that goes: every part of the body is placed from this one corner, so their rows meet */
+static LayerRect mirror_body(const WideFrame *w, ScreenPoint *at)
+{
+    const LayerRect body = { w->mirror.left, w->body_top, w->mirror.right, w->mirror.bottom };
+    *at = (ScreenPoint){ w->a.mirror.x, w->a.mirror.y + (int)((int64_t)(w->body_top - w->mirror.top) * w->mirror_scale >> 16) };
+    return body;
+}
+
+/* port: the wide screen's mirror: the CD art cuts it at the 640's right side, so it gets its left border again there, and its
+ * stalk is found, to stand over its middle */
+static void mirror_shape(WideFrame *w, const uint8_t *frame, LayerRect picture)
+{
+    const LayerRect *r = &w->mirror;
+    const int thick = drive_hud.mirror_x - r->left;
+    w->border = picture.right >= SCREEN_W && r->right >= SCREEN_W && thick > 0 ? thick : 0;
+    w->body_top = r->top;
+    w->stalk_left = SCREEN_W, w->stalk_right = 0;
+    for (int y = r->top; y < drive_hud.mirror_y - thick; y++)
+        for (int x = r->left; x < r->right; x++)
+            if (frame[y * SCREEN_W + x] != LAYER_KEY) {
+                if (x < w->stalk_left) w->stalk_left = x;
+                if (x >= w->stalk_right) w->stalk_right = x + 1;
+            }
+    if (w->stalk_right > w->stalk_left) w->body_top = drive_hud.mirror_y - thick;
+}
 
 /* the frame's layout: who is drawn (the police screen, the cockpit, the mirror) and where the HUD's pieces go on the wide screen */
 static WideFrame wide_frame_start(const RaceState *race, const uint8_t *frame)
@@ -704,7 +734,11 @@ static WideFrame wide_frame_start(const RaceState *race, const uint8_t *frame)
     w.mirror = w.mirror_on ? grow_piece(frame, picture, MIRROR_FRAME) : picture;
     w.mirror_scale = screen_mirror_scale(drive_wide.width);
     if (w.mirror_on) w.mirror_scale = drive_wide_dash_mirror_scale(m->width, w.mirror_scale);
-    w.mirror_w = (int)((int64_t)(w.mirror.right - w.mirror.left + (w.mirror_on ? m->extra : 0)) * w.mirror_scale >> 16);
+    w.body_top = w.mirror.top;
+    if (w.mirror_on && drive_wide.width > SCREEN_W) mirror_shape(&w, frame, picture);
+    const int mirror_cols = w.mirror.right - w.mirror.left + (w.mirror_on ? m->extra : 0);
+    w.mirror_end = (int)((int64_t)mirror_cols * w.mirror_scale >> 16);
+    w.mirror_w = (int)((int64_t)(mirror_cols + w.border) * w.mirror_scale >> 16);
     const int mirror_h = (int)((int64_t)(w.mirror.bottom - w.mirror.top) * w.mirror_scale >> 16);
     const ScreenPoint sizes[7] = { { BAR_MIDDLE_640, HUD_BAR_HEIGHT }, { BAR_END_640 - BAR_MIDDLE_640, HUD_BAR_HEIGHT },
                                    { SCREEN_W - BAR_END_640, HUD_BAR_HEIGHT }, { w.mirror_w, mirror_h },
@@ -718,10 +752,50 @@ static WideFrame wide_frame_start(const RaceState *race, const uint8_t *frame)
     return w;
 }
 
+/* the mirror: whole, or in two apart when widened; its stalk, when it has one, apart and over its middle */
+static int mirror_pieces(const WideFrame *w, LayerPiece *pieces)
+{
+    const DriveMirror *m = w->m;
+    ScreenPoint at;
+    const LayerRect body = mirror_body(w, &at), *r = &body;
+    int n = 0;
+    if (body.top > w->mirror.top) {
+        const int stalk_w = (int)((int64_t)(w->stalk_right - w->stalk_left) * w->mirror_scale >> 16);
+        pieces[n++] = (LayerPiece){ { w->stalk_left, w->mirror.top, w->stalk_right, body.top }, at.x + (w->mirror_w - stalk_w) / 2, w->a.mirror.y, 1, 0 };
+    }
+    if (m->extra == 0) pieces[n++] = (LayerPiece){ *r, at.x, at.y, 1, 0 };
+    else {  /* the frame in two, either side of the picture's middle, apart by the extra */
+        const int mid = drive_hud.mirror_x + (m->width - m->extra) / 2;
+        const int apart = (int)((int64_t)(mid - r->left + m->extra) * w->mirror_scale >> 16);
+        pieces[n++] = (LayerPiece){ { r->left, r->top, mid, r->bottom }, at.x, at.y, 1, 0 };
+        pieces[n++] = (LayerPiece){ { mid, r->top, r->right, r->bottom }, at.x + apart, at.y, 1, w->mirror_end - apart };  /* to the picture's end */
+    }
+    return n;
+}
+
+/* the left border turned over past the picture's right end */
+static void mirror_border(const WideFrame *w, const uint8_t *frame)
+{
+    ScreenPoint at;
+    const LayerRect body = mirror_body(w, &at), *r = &body;
+    const int32_t scale = w->mirror_scale;
+    const int from = at.x + w->mirror_end, to = at.x + w->mirror_w;
+    const int rows = (int)((int64_t)(r->bottom - r->top) * scale >> 16);
+    for (int y = 0; y < rows; y++) {
+        const int sy = r->top + (int)(((int64_t)y << 16) / scale), dy = at.y + y;
+        if (dy < 0 || dy >= SCREEN_H) continue;
+        for (int x = from; x < to; x++) {
+            int sx = r->left + (int)(((int64_t)(to - 1 - x) << 16) / scale);
+            if (sx >= drive_hud.mirror_x) sx = drive_hud.mirror_x - 1;
+            const uint8_t p = frame[sy * SCREEN_W + sx];
+            if (p != LAYER_KEY && x >= 0 && x < drive_wide.width) drive_wide_canvas()[(size_t)dy * drive_wide.width + x] = p;
+        }
+    }
+}
+
 /* the pieces of the layer, in order: the start lights or the bar's three groups with the map's box, the mirror (whole, or in two apart), or the gauge; returns how many */
 static int wide_pieces(const WideFrame *w, LayerPiece pieces[12])
 {
-    const DriveMirror *m = w->m;
     const HudAnchors *a = &w->a;
     int n = 0;
     if (w->lights) {  /* the start lights whole, each at its width spread across the screen, not cut with the groups */
@@ -738,14 +812,7 @@ static int wide_pieces(const WideFrame *w, LayerPiece pieces[12])
         if (w->box_on) pieces[n++] = wide_box_piece(w->map_on, a->map);
     }
     if (w->in_car) {
-        if (w->mirror_on && m->extra == 0) pieces[n++] = (LayerPiece){ w->mirror, a->mirror.x, a->mirror.y, 1, 0 };
-        if (w->mirror_on && m->extra != 0) {  /* the frame in two, either side of the picture's middle, apart by the extra */
-            const int mid = drive_hud.mirror_x + (m->width - m->extra) / 2;
-            const int apart = (int)((int64_t)(mid - w->mirror.left + m->extra) * w->mirror_scale >> 16);
-            pieces[n++] = (LayerPiece){ { w->mirror.left, w->mirror.top, mid, w->mirror.bottom }, a->mirror.x, a->mirror.y, 1, 0 };
-            pieces[n++] = (LayerPiece){ { mid, w->mirror.top, w->mirror.right, w->mirror.bottom }, a->mirror.x + apart, a->mirror.y, 1,
-                                        w->mirror_w - apart };   /* to the mirror's end, as anchored */
-        }
+        if (w->mirror_on) n += mirror_pieces(w, pieces + n);
     } else if (!w->police && !w->hide_tach) {
         pieces[n++] = wide_piece(GAUGE_X_640, GAUGE_Y_640, GAUGE_SIZE, GAUGE_SIZE, a->gauge, 0);
     }
@@ -758,17 +825,20 @@ static void wide_mirror_and_strips(const WideFrame *w, const uint8_t *frame)
     const DriveMirror *m = w->m;
     const HudAnchors *a = &w->a;
     const CockpitScale mirror_cs = { w->mirror_scale, screen_cockpit_scale(drive_wide.width).crop_top };
+    ScreenPoint at;
+    const LayerRect body = mirror_body(w, &at);
     if (w->mirror_on) {  /* the picture's place in the layer, as wide_mirror puts it */
-        const int left = (int)((int64_t)(drive_hud.mirror_x - w->mirror.left) * w->mirror_scale >> 16);
-        const int top = (int)((int64_t)(drive_hud.mirror_y - w->mirror.top) * w->mirror_scale >> 16);
-        const int out_w = (int)((int64_t)(drive_hud.mirror_x - w->mirror.left + m->width) * w->mirror_scale >> 16) - left;
-        const int out_h = (int)((int64_t)(drive_hud.mirror_y - w->mirror.top + m->height) * w->mirror_scale >> 16) - top;
-        drive_wide_hires_place(m, a->mirror.x + left, a->mirror.y + top, out_w, out_h);
+        const int left = (int)((int64_t)(drive_hud.mirror_x - body.left) * w->mirror_scale >> 16);
+        const int top = (int)((int64_t)(drive_hud.mirror_y - body.top) * w->mirror_scale >> 16);
+        const int out_w = (int)((int64_t)(drive_hud.mirror_x - body.left + m->width) * w->mirror_scale >> 16) - left;
+        const int out_h = (int)((int64_t)(drive_hud.mirror_y - body.top + m->height) * w->mirror_scale >> 16) - top;
+        drive_wide_hires_place(m, at.x + left, at.y + top, out_w, out_h);
         const int s = drive_wide.scale;   /* the picture shows the 3D: the baked light's tint reaches it */
-        drive_light_world_rect(drive_wide.width * s, (a->mirror.x + left) * s, (a->mirror.y + top) * s, out_w * s, out_h * s);
+        drive_light_world_rect(drive_wide.width * s, (at.x + left) * s, (at.y + top) * s, out_w * s, out_h * s);
     }
     if (w->in_car && m->on_dash && m->picture != NULL && m->state != 0) drive_wide_dash_hires_place(m, drive_hud.mirror_x, drive_hud.mirror_y);
-    if (w->mirror_on && m->extra != 0) wide_mirror(frame, m, &w->mirror, a->mirror, &mirror_cs);
+    if (w->mirror_on && m->extra != 0) wide_mirror(frame, m, &body, at, &mirror_cs);
+    if (w->mirror_on && w->border > 0) mirror_border(w, frame);
     if (w->lights) {  /* the strip between the lights */
         for (int i = 0; i + 1 < LIGHT_COUNT; i++)
             wide_strip_gap(frame, screen_light_x(drive_wide.width, i) + LIGHT_WIDTH, screen_light_x(drive_wide.width, i + 1));
