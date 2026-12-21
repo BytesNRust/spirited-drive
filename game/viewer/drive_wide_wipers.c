@@ -178,12 +178,15 @@ const uint8_t *blades_hidden(const uint8_t *frame, int nose)
     }
     const int *nose_at = NULL;
     const size_t nose_count = nose ? nose_listed(&nose_at) : 0;
-    if (blade_count == 0 && nose_count == 0) return frame;
+    const int *art_at = NULL;
+    const int art_count = drive_wide_dash_hidden(&art_at);
+    if (blade_count == 0 && nose_count == 0 && art_count == 0) return frame;
     memcpy(copy, frame, sizeof copy);
     for (size_t k = 0; k < blade_count; k++) copy[blade_at[k]] = LAYER_KEY;
     const uint8_t *const art = dash_art_layer(&drive_hud.cockpit);
     for (size_t k = 0; k < nose_count; k++)
         if (frame[nose_at[k]] == art[nose_at[k]]) copy[nose_at[k]] = LAYER_KEY;
+    for (int k = 0; k < art_count; k++) copy[art_at[k]] = LAYER_KEY;
     return copy;
 }
 
