@@ -2164,6 +2164,8 @@ foreach(name wheel_forces replay_fine fine_queue fine_steer added_gallery_tints 
     if(NOT WIN32)   # a sh script
         add_test(NAME studio_od1 COMMAND sh ${CMAKE_SOURCE_DIR}/tests/studio_od1.sh $<TARGET_FILE:tnfs-studio> $<TARGET_FILE:od1_disc>)
         set_tests_properties(studio_od1 PROPERTIES TIMEOUT 120)
+        add_test(NAME studio_od1_import COMMAND sh ${CMAKE_SOURCE_DIR}/tests/studio_od1_import.sh $<TARGET_FILE:tnfs-studio> $<TARGET_FILE:od1_disc> ${CMAKE_SOURCE_DIR}/original ${CMAKE_SOURCE_DIR}/data)
+        set_tests_properties(studio_od1_import PROPERTIES TIMEOUT 120)
     endif()
     add_executable(test_nfs3 tests/test_nfs3.c tests/iso_build.c)   # NFS III cars, on synthetic bytes
     target_link_libraries(test_nfs3 PRIVATE tnfs_core)

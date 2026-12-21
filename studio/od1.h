@@ -7,6 +7,8 @@
 
 /* `od1 list DISC`: argv[0] is "od1". DISC is the disc's folder (its Z<CODE>.VSM files) or its image (.iso, or the raw .bin of a PlayStation disc).
  * Prints a line a car, in the order of the names; a car that cannot be read says why on its line. 0 with `err` when there is no car at all. */
+/* `od1 import DISC COD PIECE`: car new (from --donor, default the Viper) as a piece, with the car of the disc put into it: its CFM from the PS1 meshes
+ * and pictures, its PDN and PBS as the disc has them. Nothing is made when the car cannot be read. */
 int od1_command(int argc, char **argv, ExchangeError *err);
 
 #endif
