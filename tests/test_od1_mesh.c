@@ -24,7 +24,8 @@ static void build(uint8_t *f)
     put32(f + 0x38, 2), put32(f + 0x3C, TEX_AT);
     for (int i = 0; i < 2; i++) put32(f + 0x44 + 8 * i, VERT_AT);   /* no sections */
     put32(f + 0x58, VERT_AT), put32(f + 0x60, VERT_AT);
-    put32(f + 0x50, MAP_AT), put32(f + 0x68, POLY_AT), put32(f + 0x6C, 1);
+    put32(f + 0x50, MAP_AT), put32(f + 0x68, POLY_AT), put32(f + 0x6C, 1), put32(f + 0x70, 0x78);
+    put32(f + 0x78, 1), memcpy(f + 0x7C, "J007", 4);
     for (int i = 0; i < 2; i++) {
         uint8_t *p = f + POLY_AT + 16 * i;
         p[0] = i == 0 ? 0x84 : 0x83, p[2] = (uint8_t)i;
@@ -52,7 +53,7 @@ static void converts_the_tables(void)
     CHECK_EQ_INT(mesh_open(&m, &c), MESH_OK);
     CHECK_EQ_INT(m.vertex_count, 4);
     CHECK_EQ_INT(m.polygon_count, 2);
-    CHECK_EQ_INT(m.texture_count, 2);
+    CHECK_EQ_INT(m.texture_count, 3);   /* the table adds one */
     CHECK_EQ_INT(m.vertex_map_slots, 8);
     CHECK(memcmp(m.name, "_R33", 4) == 0);
     MeshPolygon p;
@@ -61,13 +62,16 @@ static void converts_the_tables(void)
     CHECK_EQ_INT(p.vertex_slot, 0);
     CHECK_EQ_INT(p.uv_slot, 4);
     CHECK_EQ_INT(mesh_polygon(&m, 1, &p), MESH_OK);
-    CHECK_EQ_INT(p.texture, 1);
+    CHECK_EQ_INT(p.texture, 2);   /* the table's picture, not the record's */
     CHECK_EQ_INT(p.vertex_slot, 4);
     MeshTexture t;
     CHECK_EQ_INT(mesh_texture(&m, 1, &t), MESH_OK);
     CHECK(memcmp(t.name, "Frnt", 4) == 0);
     CHECK_EQ_INT(t.unknown_1[0], 0x222222);
     CHECK_EQ_INT(t.unknown_1[1], 0x272727);
+    CHECK_EQ_INT(mesh_texture(&m, 2, &t), MESH_OK);
+    CHECK(memcmp(t.name, "J007", 4) == 0);
+    CHECK_EQ_INT(t.unknown_1[1], 0x272727);   /* as the reference it stands for */
     MeshVertex v;
     CHECK_EQ_INT(mesh_vertex(&m, 3, &v), MESH_OK);
     CHECK_EQ_INT(v.x, 4);
@@ -90,6 +94,10 @@ static void refuses_what_is_not_an_orix(void)
     build(f), put32(f + 0x18, END + 4);                    /* a table past the end */
     CHECK(od1_mesh_to_orip(f, END, &n) == NULL);
     build(f), put32(f + 0x50, END + 4);
+    CHECK(od1_mesh_to_orip(f, END, &n) == NULL);
+    build(f), put32(f + 0x78, 2);                          /* the table names a polygon there is not */
+    CHECK(od1_mesh_to_orip(f, END, &n) == NULL);
+    build(f), put32(f + 0x6C, 100000);                     /* a table longer than the file */
     CHECK(od1_mesh_to_orip(f, END, &n) == NULL);
 }
 
