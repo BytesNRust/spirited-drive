@@ -721,6 +721,7 @@ int main(int argc, char **argv)
         } else if (frame >= 2 && click < o.click_count && phase == 0) {
             if (!manager_window_find(widget, &x, &y)) {
                 fprintf(stderr, "Spirited Drive Manager: no widget '%s'\n", widget);
+                catalogue_print(&m);   /* why it is not there: a failed fetch leaves the cached entries up */
                 status = 1;
                 break;
             }
