@@ -1857,7 +1857,7 @@ if(NOT EMSCRIPTEN)
         add_test(NAME editor_status_log COMMAND test_editor_status_log)
         add_test(NAME editor_kit_look_drive COMMAND sh ${CMAKE_SOURCE_DIR}/tests/editor_kit_look_drive.sh $<TARGET_FILE:tnfs-track-editor> ${CMAKE_SOURCE_DIR})   # a new car's Look step: its Drive panel opens the Drive window
         add_test(NAME editor_project_bar COMMAND sh ${CMAKE_SOURCE_DIR}/tests/editor_project_bar.sh $<TARGET_FILE:tnfs-track-editor>)   # the project bar under the menu bar: Undo and Redo with their reasons, the Deliver menu
-    add_test(NAME editor_limits_text COMMAND sh ${CMAKE_SOURCE_DIR}/tests/editor_limits_text.sh $<TARGET_FILE:tnfs-track-editor>)   # the Limits panel's warnings wrap inside it
+    add_test(NAME editor_limits_text COMMAND sh ${CMAKE_SOURCE_DIR}/tests/editor_limits_text.sh $<TARGET_FILE:tnfs-track-editor>)   # the limits' rule lines at the top of Problems wrap inside it
     if(TARGET test_editor_live_view)
         add_test(NAME editor_live_view_panel COMMAND sh ${CMAKE_SOURCE_DIR}/tests/editor_live_view_panel.sh $<TARGET_FILE:tnfs-track-editor> $<TARGET_FILE:tnfs> ${CMAKE_SOURCE_DIR})   # the Live view window: start, an edit shown, stop
         set_tests_properties(editor_live_view_panel PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 300)

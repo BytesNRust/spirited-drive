@@ -109,14 +109,14 @@ layout of `track new` does not turn the terrain and keeps its own limit of 8 deg
 How tight a curve is depends on how far apart its points are: two points close together make the curve turn within a short distance. Hover a red or amber
 stretch to see it; the fix is to space the points out or to smooth them.
 
-The **Limits** window (a tab beside Problems at the bottom) shows the point count against the 2397 a TRI holds (599 segments and the closing point), the
-length and, in red or amber, a line for each rule some point breaks ("2 points turn more than 16.5° per point: the track can't be built", "26 points turn
-more than 8° per point: they may not look right in the game"; the same for the radius). A rule no point breaks has no line. The **Problems** window lists
-the points themselves, one row each, red first and then by point number: "point 80: turns 9.4° (more than 8°) and radius 38 m (under 43 m), may
-not look right". A click on a row selects the nearest point and centres the Viewport on that point. With none it says "No problems". Both windows are
-dockable like the others and their layout is kept.
+The **Problems** window (at the bottom) starts with the road against its limits: the point count against the 2397 a TRI holds (599 segments and the
+closing point), the length and, in red or amber, a line for each rule some point breaks ("2 points turn more than 16.5° per point: the track can't be
+built", "26 points turn more than 8° per point: they may not look right in the game"; the same for the radius). A rule no point breaks has no line. Under
+them are the points themselves, one row each, red first and then by point number: "point 80: turns 9.4° (more than 8°) and radius 38 m (under 43 m), may
+not look right". A click on a row selects the nearest point and centres the Viewport on that point. With none it says "No problems". It is dockable like
+the other windows and its layout is kept.
 In the first layout (and after Window > Reset layout) the right column is as wide as all the Points columns need and the Road profile as wide as its labels and
-both sides' choices need, while the Viewport keeps the larger part (at 960x600 Limits gets the least). The Project window keeps each path on one line: a long one
+both sides' choices need, while the Viewport keeps the larger part (at 960x600 Problems gets the least). The Project window keeps each path on one line: a long one
 shows its start and its end with "..." between, the whole path in its tooltip.
 
 Both also say in red, above the rest, when the road is too short for a stage: a stage's race ends 181 nodes (about 1.1 km) before the road's last
@@ -322,7 +322,7 @@ keys that change how the track plays, they start an installed copy's records ane
 
 ## Edges and scenery: objects beside the road
 
-The step **Edges and scenery** shows the Scenery window, with Limits and Road profile below. **Place by clicking** makes a click on the plan place the chosen
+The step **Edges and scenery** shows the Scenery window, with Problems and Road profile below. **Place by clicking** makes a click on the plan place the chosen
 picture at the road point nearest the click, as far to the side as it was clicked (at most 100 m); a click on an object chooses it, and a drag moves it (no further than 100 m from the road). The chosen object's picture,
 point, side, height and turn are edited below the list (which shows each object's picture in miniature); **Copy** makes another a few points on, **Remove** (or Delete, or X) takes it away (the keys take what was chosen last: a road point chosen after the object is what goes). A track holds 1000 objects. The
 pictures are the scenery pictures of the project's art. An object past the road's end (after the road was shortened) is listed in Problems, and Build refuses it. An object standing on the road itself is listed too, as a warning: Build takes it.
@@ -345,7 +345,7 @@ so an 8 to 14 m ramp is right at the limit at 45 m of road (5.00 bytes), clean f
 
 ### Shoulder surface
 
-The **Road profile** window (beside Limits and Problems, so Point stays in sight; its header says "Road profile at point N") sets, for the selected point
+The **Road profile** window (beside Problems, so Point stays in sight; its header says "Road profile at point N") sets, for the selected point
 and each side (Left | Right), the shoulder's surface from there on: **Asphalt** (grips as the road does) or **Off-road** (the Track window's Verge material:
 the player's car loses grip; the rivals feel neither). A value the point inherits shows dimmed; right-click a set one and choose "Inherit again". (In
 `trace.json` and in the code Asphalt is `tarmac` and Off-road `verge`.) An asphalt shoulder is drawn with asphalt in the game (bank 4 of Studio's
@@ -368,7 +368,7 @@ The Points table's `bank (°)` column banks the road at a point, the same way as
 curve between two keys, the last key's after it. Right-click "Inherit again (clear this bank)" clears it. Positive banks the road for a right-hand curve
 (the outside edge up), as the CD's tracks do; the Point window says "bank: R 30.0°" or "L ...", or "level".
 
-The limits (notes/dep59-banking-spike.md), in Problems, the Limits summary, the Viewport and the column's colour:
+The limits (notes/dep59-banking-spike.md), in Problems, the Viewport and the column's colour:
 
 - **amber over 25°**: built. The CD banks over 25° only in short stretches of three tracks, and the game measures the road's edge in plan, so at 25° the edge is
   about 10 % off (13 % at 30°, 18 % at 35°): on a banked curve the car can run over the inside line. Drive it.
@@ -402,7 +402,7 @@ builds the track, installs it into a scratch player folder and drives the stage 
 
 ## Drive: the Drive window
 
-The **Drive** window (a tab beside Limits and Problems) runs the game on the open track. **Drive** builds the piece (as Build does), installs it into a
+The **Drive** window (a tab beside Problems) runs the game on the open track. **Drive** builds the piece (as Build does), installs it into a
 scratch player folder of its own (never yours: your player folder and its `mods/` are not touched), and starts the game in its window on the piece as a time
 trial. **Stop**, or closing the game's window, ends it; the scratch folder goes with it.
 
