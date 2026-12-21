@@ -34,8 +34,13 @@ static uint8_t *picture(const uint8_t *tex, size_t length, Palette *pal, int *w,
 {
     if (length < HEAD || tex[0] != IMAGE_4BPP) return exchange_fail(err, "a picture that is not 4bpp"), NULL;
     *w = (int)le16(tex + 4), *h = (int)le16(tex + 6);
+    if (*w == 0 || *h == 0) {   /* an empty picture that polygons still name: one see-through pixel */
+        uint8_t *none = malloc(1);
+        if (none == NULL) return exchange_fail(err, "out of memory"), NULL;
+        return *none = 0xFF, *w = *h = 1, none;
+    }
     const size_t stride = (((size_t)*w + 3) / 4) * 2;   /* VRAM halfwords */
-    if (*w == 0 || *h == 0 || *w > SIDE_MOST || *h > SIDE_MOST || HEAD + stride * (size_t)*h > length) return exchange_fail(err, "a picture runs out"), NULL;
+    if (*w > SIDE_MOST || *h > SIDE_MOST || HEAD + stride * (size_t)*h > length) return exchange_fail(err, "a picture runs out"), NULL;
     size_t at = le24(tex + 1);
     while (at >= HEAD && at + HEAD <= length && tex[at] != CLUT) {
         const size_t len = le24(tex + at + 1);
