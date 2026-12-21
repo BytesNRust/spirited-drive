@@ -8,11 +8,12 @@
 #include <stdlib.h>
 #include <string.h>
 
-enum { SECTOR = 2048, PVD_SECTOR = 16, MAX_DIR_BYTES = 8 * 1024 * 1024, MAX_PATH_PARTS = 32 };
+enum { SECTOR = 2048, RAW_SECTOR = 2352, PVD_SECTOR = 16, MAX_DIR_BYTES = 8 * 1024 * 1024, MAX_PATH_PARTS = 32 };
 
 struct IsoImage {
     FILE *f;
-    int64_t size;
+    int64_t size;       /* of the data: the 2048-byte sectors added up, as a plain image has them */
+    int stride, lead;   /* the sector's size in the file, and the bytes before its data: 2048 and 0 for a plain image, 2352 and 24 (MODE2) or 16 (MODE1) for a raw .bin */
     uint32_t root_lba, root_size;
 };
 
@@ -23,12 +24,19 @@ static void say(char *err, size_t cap, const char *text)
 
 static uint32_t le32(const uint8_t *p) { return (uint32_t)p[0] | (uint32_t)p[1] << 8 | (uint32_t)p[2] << 16 | (uint32_t)p[3] << 24; }
 
-/* bytes [off, off + n) of the image into buf: 1 when all of them were there */
+/* bytes [off, off + n) of the image's data into buf: 1 when all of them were there */
 static int read_at(const IsoImage *iso, int64_t off, void *buf, size_t n)
 {
     if (off < 0 || (int64_t)n > iso->size - off) return 0;
-    if (fseeko(iso->f, (off_t)off, SEEK_SET) != 0) return 0;
-    return fread(buf, 1, n, iso->f) == n;
+    uint8_t *out = buf;
+    while (n > 0) {
+        const int64_t sector = off / SECTOR, in = off % SECTOR;
+        size_t take = (size_t)(SECTOR - in);
+        if (take > n) take = n;
+        if (fseeko(iso->f, (off_t)(sector * iso->stride + iso->lead + in), SEEK_SET) != 0 || fread(out, 1, take, iso->f) != take) return 0;
+        out += take, off += (int64_t)take, n -= take;
+    }
+    return 1;
 }
 
 /* is [lba, lba + size) inside the image */
@@ -48,10 +56,18 @@ IsoImage *iso_open(const char *path, char *err, size_t err_cap)
         return say(err, err_cap, "the file could not be read"), NULL;
     }
     iso->f = f;
-    iso->size = (int64_t)ftello(f);
+    const int64_t file_size = (int64_t)ftello(f);
     uint8_t pvd[SECTOR];
-    if (iso->size < (int64_t)(PVD_SECTOR + 1) * SECTOR || !read_at(iso, (int64_t)PVD_SECTOR * SECTOR, pvd, sizeof pvd) || pvd[0] != 1 || memcmp(pvd + 1, "CD001", 5) != 0 ||
-        pvd[6] != 1) {
+    /* a plain image first, then a raw .bin (MODE2 then MODE1): the one whose sector 16 holds the volume descriptor */
+    static const int layouts[3][2] = { { SECTOR, 0 }, { RAW_SECTOR, 24 }, { RAW_SECTOR, 16 } };
+    int found = 0;
+    for (int i = 0; i < 3 && !found; i++) {
+        iso->stride = layouts[i][0], iso->lead = layouts[i][1];
+        iso->size = i == 0 ? file_size : file_size / RAW_SECTOR * SECTOR;
+        found = iso->size >= (int64_t)(PVD_SECTOR + 1) * SECTOR && read_at(iso, (int64_t)PVD_SECTOR * SECTOR, pvd, sizeof pvd) && pvd[0] == 1 &&
+                memcmp(pvd + 1, "CD001", 5) == 0 && pvd[6] == 1;
+    }
+    if (!found) {
         iso_close(iso);
         return say(err, err_cap, "not a CD image: it has no ISO 9660 header"), NULL;
     }

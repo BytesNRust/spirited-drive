@@ -171,6 +171,60 @@ static void iso_rejects_truncated(void)
 }
 
 /* a folder whose record points at its parent: listing it never reports "." or ".." and a path through it is bounded */
+/* wraps each 2048-byte sector of `src` in a raw CD sector (`lead` bytes of sync and header before, zeros after, 2352 in all) */
+static void make_raw(const char *src, const char *dst, int lead)
+{
+    FILE *in = fopen(src, "rb"), *out = fopen(dst, "wb");
+    CHECK(in != NULL && out != NULL);
+    if (in == NULL || out == NULL) { if (in) fclose(in); if (out) fclose(out); return; }
+    uint8_t sec[2048], head[24] = { 0 }, tail[2352];
+    memset(tail, 0xEE, sizeof tail);
+    memset(head, 0xAA, sizeof head);
+    size_t got;
+    while ((got = fread(sec, 1, sizeof sec, in)) > 0) {
+        if (got < sizeof sec) memset(sec + got, 0, sizeof sec - got);
+        fwrite(head, 1, (size_t)lead, out);
+        fwrite(sec, 1, sizeof sec, out);
+        fwrite(tail, 1, (size_t)(2352 - lead - 2048), out);
+    }
+    fclose(in);
+    fclose(out);
+}
+
+/* a .bin of raw sectors (MODE2/2352 with its 24 bytes before the data, MODE1/2352 with 16) reads as the same files as the cooked image */
+static void iso_reads_raw_sectors(void)
+{
+    char img[600], raw[600], err[128];
+    path_in("cooked.iso", img, sizeof img);
+    uint8_t *data = pattern(5000, 3);
+    const IsoBuildFile files[] = { { "ZSKY.VSM", data, 5000 }, { "SUB/B.BIN", "xyz", 3 } };
+    CHECK(iso_build(img, files, 2));
+    const int leads[] = { 24, 16 };
+    for (int k = 0; k < 2; k++) {
+        path_in("raw.bin", raw, sizeof raw);
+        make_raw(img, raw, leads[k]);
+        IsoImage *iso = iso_open(raw, err, sizeof err);
+        CHECK(iso != NULL);
+        if (iso == NULL) continue;
+        IsoEntry e;
+        CHECK_EQ_INT(iso_stat(iso, "zsky.vsm", &e), 1);
+        CHECK_EQ_INT((int)e.size, 5000);
+        uint8_t back[5000];
+        CHECK_EQ_INT((int)iso_read(iso, &e, 0, back, sizeof back), 5000);
+        CHECK(memcmp(back, data, 5000) == 0);
+        CHECK_EQ_INT((int)iso_read(iso, &e, 2040, back, 20), 20);   /* across a sector's edge */
+        CHECK(memcmp(back, data + 2040, 20) == 0);
+        CHECK_EQ_INT(iso_stat(iso, "sub/b.bin", &e), 1);
+        iso_close(iso);
+    }
+    /* a raw image cut short is refused, not read past its end */
+    path_in("cut.bin", raw, sizeof raw);
+    make_raw(img, raw, 24);
+    CHECK_EQ_INT(truncate(raw, 2352 * 20 + 100), 0);
+    CHECK(iso_open(raw, err, sizeof err) == NULL);
+    free(data);
+}
+
 static void iso_rejects_dir_loop(void)
 {
     char img[600], err[128];
@@ -238,6 +292,7 @@ int main(void)
     iso_reads_across_sectors();
     iso_rejects_garbage();
     iso_rejects_truncated();
+    iso_reads_raw_sectors();
     iso_rejects_dir_loop();
     iso_rejects_damaged_records();
     CHECK_EQ_INT(test_rmtree(dir), 0);
