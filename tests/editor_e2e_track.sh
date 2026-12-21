@@ -87,10 +87,10 @@ done
 fi
 
 if [ "$part" != a ]; then
-# 2c1b. Problems at 960x600: a red row's long text wraps to the panel (it was cut at the edge: its end, the radius, was lost) and a click on the row still takes the
+# 2c1b. Problems at 960x2000 (under the points bar and the rule lines): a red row's long text wraps to the panel (it was cut at the edge: its end, the radius, was lost) and a click on the row still takes the
 # Viewport to its node; a curve tighter than the limits makes the rows
 "$editor" "$work/redcurve" --user "$player" --frames 2 --save >"$work/log" 2>&1 || fail "New project (redcurve): $(cat "$work/log")"
-"$editor" "$work/redcurve" --user "$player" --window 960x600 --frames 2 --steps curve:1,90,15,6,ui-focus:Problems,ui-rect:problem_row0,print-view,ui-click:problem_row0,print-view >"$work/log" 2>&1 \
+"$editor" "$work/redcurve" --user "$work/redcurve-u" --window 960x2000 --frames 2 --steps curve:1,90,15,6,ui-focus:Problems,ui-rect:problem_row0,print-view,ui-click:problem_row0,print-view >"$work/log" 2>&1 \
     || fail "the Problems rows: $(cat "$work/log")"
 row_h=$(sed -n 's/^ui rect: problem_row0 [0-9]* [0-9]* [0-9]* \([0-9]*\)$/\1/p' "$work/log")
 [ -n "$row_h" ] && [ "$row_h" -ge 40 ] || fail "a red Problems row is not wrapped to the panel (its height is ${row_h:-none} px, a wrapped row is two lines or more): $(grep 'ui rect' "$work/log")"

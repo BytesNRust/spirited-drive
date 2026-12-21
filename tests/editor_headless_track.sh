@@ -107,7 +107,7 @@ python3 "$work/tri_surfaces.py" "$work/surface/build/surface.zip" || fail "the T
 # the template's was before, and the segments (4 nodes, 25 m) from 125 m on lose the right fence bit (0x40), every other bit the template's
 mkdir "$work/sides"
 printf '{\n  "version": 3,\n  "width": 40.0,\n  "points": [[0.0, 0.0], [0.0, 60.0], [0.0, 120.0], [0.0, 180.0], [0.0, 240.0], [0.0, 300.0]],\n  "keys": [{"point": 0, "barrier_r_m": 8.0}, {"point": 1, "wall_l": "soft"}, {"point": 2, "fence_r": false}, {"point": 3, "wall_l": "hard"}]\n}\n' > "$work/sides/trace.json"
-"$editor" "$work/sides" --window 960x1200 --frames 6 --select 1 --shot "$work/sides.png" >"$work/log" 2>&1 || fail "run on a project with side keys: $(cat "$work/log")"
+"$editor" "$work/sides" --window 960x1200 --frames 6 --select 1 --steps ui-focus:Log --shot "$work/sides.png" >"$work/log" 2>&1 || fail "run on a project with side keys: $(cat "$work/log")"
 png_check "$work/sides.png" good
 "$editor" "$work/sides" --frames 2 --build >"$work/log" 2>&1 || fail "Build refused a project with side keys: $(cat "$work/log")"
 cat > "$work/tri_sides.py" <<'PY'
@@ -530,16 +530,16 @@ grep -q "\-\-window wants WxH" "$work/log" || fail "the refusal of --window does
 "$editor" "$work/proj" --changes --frames 2 >"$work/log" 2>&1 && fail "--changes of a track project went"
 "$editor" --no-such-option >/dev/null 2>&1 && fail "an unknown option was accepted"
 # ==== Window menu: every panel the frame draws is listed, each item closes and reopens it, the closed ones are kept in the ini ====
-panels=$("$editor" "$work/warn" --user "$work/u-win" --window 1280x960 --frames 6 --steps print-panels,panel:3,print-panels,panel:3,print-panels,panel:11 2>&1)
-[ "$(echo "$panels" | grep -c '^panel [0-9]*: .*: open, drawn, docked$')" = 47 ] || fail "the track's panels are not 16 open and drawn, 15 after closing one, 16 after opening it: $panels"
+panels=$("$editor" "$work/warn" --user "$work/u-win" --window 1280x960 --frames 6 --steps print-panels,panel:3,print-panels,panel:3,print-panels,panel:10 2>&1)
+[ "$(echo "$panels" | grep -c '^panel [0-9]*: .*: open, drawn, docked$')" = 44 ] || fail "the track's panels are not 15 open and drawn, 14 after closing one, 15 after opening it: $panels"
 [ "$(echo "$panels" | grep -c '^unlisted:$')" = 3 ] || fail "a panel is drawn that the Window menu does not list: $(echo "$panels" | grep '^unlisted')"
 echo "$panels" | grep -q '^panel 3: Points: closed, not drawn, docked$' || fail "Window > Points did not close the panel: $panels"
-echo "$panels" | grep -q '^panel 11: Drive: ' || fail "the Drive panel is not in the Window menu: $panels"
-echo "$panels" | grep -q '^panel 16: Live view: ' || fail "the Live view panel is not in the Window menu: $panels"
+echo "$panels" | grep -q '^panel 10: Drive: ' || fail "the Drive panel is not in the Window menu: $panels"
+echo "$panels" | grep -q '^panel 15: Live view: ' || fail "the Live view panel is not in the Window menu: $panels"
 grep -q '^Closed=Drive$' "$work/u-win/track-editor.ini" || fail "a closed panel is not kept in the ini: $(cat "$work/u-win/track-editor.ini")"
-panels=$("$editor" "$work/warn" --user "$work/u-win" --window 1280x960 --frames 6 --steps print-panels,panel:11,print-panels 2>&1)
-echo "$panels" | grep -q '^panel 11: Drive: closed, not drawn' || fail "the panel closed in the last run is open again: $panels"
-echo "$panels" | tail -15 | grep -q '^panel 11: Drive: open, drawn, docked$' || fail "Window > Drive did not open the panel again, docked: $panels"
+panels=$("$editor" "$work/warn" --user "$work/u-win" --window 1280x960 --frames 6 --steps print-panels,panel:10,print-panels 2>&1)
+echo "$panels" | grep -q '^panel 10: Drive: closed, not drawn' || fail "the panel closed in the last run is open again: $panels"
+echo "$panels" | tail -14 | grep -q '^panel 10: Drive: open, drawn, docked$' || fail "Window > Drive did not open the panel again, docked: $panels"
 fi
 
 [ "$failures" -eq 0 ] && echo "editor_headless_track: ok"

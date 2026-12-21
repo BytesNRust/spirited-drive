@@ -1,4 +1,4 @@
-// The Distance strip window (a tab beside Limits): the road's height profile on top (the control points' heights over the road's length: drag a point up or down),
+// The Distance strip window (a tab beside Problems): the road's height profile on top (the control points' heights over the road's length: drag a point up or down),
 // then one bar per road value along the road's length, from the start to the end. A bright stretch starts at a
 // key that sets the value and lasts to the next key that sets it (track_trace_strip_runs); the dim first stretch is the template's, where no key has said
 // anything yet. It answers "how far does this value reach". A click on a stretch selects the point it starts at; Shift-click selects the whole stretch.
@@ -297,8 +297,8 @@ const char *const PANEL_STRIP = "Distance strip";
 
 void strip_panel(App *a)
 {
-    const ImGuiID beside = panels_limits_dock();
-    if (beside != 0) ImGui::SetNextWindowDockID(beside, ImGuiCond_FirstUseEver);   // a tab beside Limits
+    const ImGuiID beside = panels_problems_dock();
+    if (beside != 0) ImGui::SetNextWindowDockID(beside, ImGuiCond_FirstUseEver);   // a tab beside Problems
     a->profile_drawn.drawn = 0;
     a->strip_win.drawn = 0;
     if (a->focus_strip) {

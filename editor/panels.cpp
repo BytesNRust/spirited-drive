@@ -8,6 +8,7 @@
 #include "path_elide.h"
 
 #include "imgui.h"
+#include "imgui_internal.h"
 #include <algorithm>
 #include <SDL3/SDL.h>
 
@@ -25,7 +26,7 @@ extern "C" {
 #include "shortcut_keys.h"
 }
 
-const char *const PANEL_LOG = "Log", *const PANEL_CHANGES = "Changes", *const PANEL_FILES = "Files", *const PANEL_POINTS = "Points", *const PANEL_LIMITS = "Limits", *const PANEL_PROBLEMS = "Problems", *const PANEL_NODE = "Point", *const PANEL_PROJECT = "Project", *const PANEL_TRACK = "Track", *const PANEL_GAMEPLAY = "Gameplay", *const PANEL_SCENERY = "Scenery",
+const char *const PANEL_LOG = "Log", *const PANEL_CHANGES = "Changes", *const PANEL_FILES = "Files", *const PANEL_POINTS = "Points", *const PANEL_PROBLEMS = "Problems", *const PANEL_NODE = "Point", *const PANEL_PROJECT = "Project", *const PANEL_TRACK = "Track", *const PANEL_GAMEPLAY = "Gameplay", *const PANEL_SCENERY = "Scenery",
                   *const PANEL_ROAD_KEY = "Road profile";   // the window's title, and the start of its header ("Road profile at point 3")
 
 namespace {
@@ -298,45 +299,40 @@ void points_panel(App *a)
     ImGui::End();
 }
 
-static ImGuiID limits_dock = 0;   // the dock node Limits is in, where a layout kept from before the Problems window puts it as a tab
+static ImGuiID problems_dock = 0;   // the dock node Problems is in, where the windows added since dock as tabs
 
-ImGuiID panels_limits_dock(void)
+ImGuiID panels_problems_dock(void)
 {
-    return limits_dock;
+    return problems_dock;
 }
 
-void limits_panel(App *a)
+// the road against its limits, on top of a track's Problems: the points used of the most there can be, the length, what Build would refuse,
+// a stage too short to race and a line per rule some node breaks (red first; the nodes are the rows under them)
+static void track_limits(App *a, const char *refusal)
 {
-    if (ImGui::Begin(PANEL_LIMITS)) {
-        limits_dock = ImGui::GetWindowDockID();
-        const int nodes = app_node_count(a);
-        char text[48];
-        snprintf(text, sizeof text, "%d / %d points", nodes, (int)TRACK_GEN_MAX_NODES);
-        ImGui::ProgressBar((float)nodes / (float)TRACK_GEN_MAX_NODES, ImVec2(-FLT_MIN, 0), text);
-        ImGui::Text("length %.0f m (%.2f km)", TRACE_METRES(a->length), TRACE_METRES(a->length) / 1000.0);
-        const char *refusal = app_road_refusal(a);   // the road not made, or the generator refuses it: Build's words
-        if (refusal != NULL) {
-            ImGui::PushStyleColor(ImGuiCol_Text, BAD_TEXT);
-            ImGui::TextWrapped("%s", refusal);
-            ImGui::PopStyleColor();
-        } else if (a->summary_count == 0 && !a->stage_short) {
-            ImGui::TextColored(OK_TEXT, "limits: all good");
-        }
-        if (a->road_made && a->stage_short) {   // the road as a whole: too short for a stage's race
-            ImGui::PushStyleColor(ImGuiCol_Text, BAD_TEXT);
-            ImGui::TextWrapped("%s", a->stage_text);
-            ImGui::PopStyleColor();
-        }
-        // a line per rule some node breaks, red first: the nodes themselves are in Problems
-        for (int i = 0; a->road_made && i < a->summary_count; ++i)
-        {
-            ImGui::PushStyleColor(ImGuiCol_Text, a->summary[i].red ? BAD_TEXT : WARN_TEXT);
-            ImGui::TextWrapped("%s", a->summary[i].text);
-            ui_probe("limits_warning");
-            ImGui::PopStyleColor();
-        }
+    const int nodes = app_node_count(a);
+    char text[48];
+    snprintf(text, sizeof text, "%d / %d points", nodes, (int)TRACK_GEN_MAX_NODES);
+    ImGui::ProgressBar((float)nodes / (float)TRACK_GEN_MAX_NODES, ImVec2(-FLT_MIN, 0), text);
+    ui_probe("limits_points");
+    ImGui::TextWrapped("length %.0f m (%.2f km)", TRACE_METRES(a->length), TRACE_METRES(a->length) / 1000.0);
+    if (refusal != NULL) {   // the road not made, or the generator refuses it: Build's words
+        ImGui::PushStyleColor(ImGuiCol_Text, BAD_TEXT);
+        ImGui::TextWrapped("%s", refusal);
+        ImGui::PopStyleColor();
     }
-    ImGui::End();
+    if (a->road_made && a->stage_short) {   // the road as a whole: too short for a stage's race
+        ImGui::PushStyleColor(ImGuiCol_Text, BAD_TEXT);
+        ImGui::TextWrapped("%s", a->stage_text);
+        ImGui::PopStyleColor();
+    }
+    for (int i = 0; a->road_made && i < a->summary_count; ++i)
+    {
+        ImGui::PushStyleColor(ImGuiCol_Text, a->summary[i].red ? BAD_TEXT : WARN_TEXT);
+        ImGui::TextWrapped("%s", a->summary[i].text);
+        ui_probe("limits_warning");
+        ImGui::PopStyleColor();
+    }
 }
 
 // the finding line just drawn, as a link to the step where it is fixed
@@ -396,19 +392,13 @@ void problems_panel(App *a)
         ImGui::End();
         return;
     }
-    if (limits_dock != 0) ImGui::SetNextWindowDockID(limits_dock, ImGuiCond_FirstUseEver);
+    // a layout kept from when the limits had a window of their own: this one takes its place
+    const ImGuiWindowSettings *limits = ImGui::FindWindowSettingsByID(ImHashStr("Limits"));
+    if (limits != nullptr && limits->DockId != 0) ImGui::SetNextWindowDockID(limits->DockId, ImGuiCond_FirstUseEver);
     if (ImGui::Begin(PANEL_PROBLEMS)) {
-        const char *refusal = app_road_refusal(a);   // what Build would refuse that no red row says: first, in Build's words
-        if (refusal != NULL) {
-            ImGui::PushStyleColor(ImGuiCol_Text, BAD_TEXT);
-            ImGui::TextWrapped("%s", refusal);
-            ImGui::PopStyleColor();
-        }
-        if (a->road_made && a->stage_short) {   // the road as a whole first: a stage this short has no race
-            ImGui::PushStyleColor(ImGuiCol_Text, BAD_TEXT);
-            ImGui::TextWrapped("%s", a->stage_text);
-            ImGui::PopStyleColor();
-        }
+        problems_dock = ImGui::GetWindowDockID();
+        const char *refusal = app_road_refusal(a);
+        track_limits(a, refusal);
         char art[APP_MSG];
         const bool art_line = app_tarmac_art_note(a, art, sizeof art);   // tarmac shoulders on an art that is not Studio's current generic: said, nothing changed
         if (art_line) {

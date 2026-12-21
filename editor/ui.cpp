@@ -333,7 +333,7 @@ void ui_event(const SDL_Event *ev)
 
 namespace {
 
-const char *const TRACK_PANELS[] = { "Viewport", PANEL_TRACK, PANEL_PROJECT, PANEL_POINTS, PANEL_NODE, PANEL_ROAD_KEY, PANEL_LIMITS, PANEL_PROBLEMS, PANEL_LOG, PANEL_CHANGES, PANEL_STRIP, PANEL_DRIVE, PANEL_TRACK_MASKS, PANEL_GAMEPLAY, PANEL_LIGHT, PANEL_SCENERY, PANEL_LIVE };
+const char *const TRACK_PANELS[] = { "Viewport", PANEL_TRACK, PANEL_PROJECT, PANEL_POINTS, PANEL_NODE, PANEL_ROAD_KEY, PANEL_PROBLEMS, PANEL_LOG, PANEL_CHANGES, PANEL_STRIP, PANEL_DRIVE, PANEL_TRACK_MASKS, PANEL_GAMEPLAY, PANEL_LIGHT, PANEL_SCENERY, PANEL_LIVE };
 
 // the panels of the mode on screen, as the Window menu lists them
 int mode_panels(const App *a, const char *out[], int cap)
@@ -401,7 +401,7 @@ void uncollapse_panels(const App *a)
 // as on a first run, so it is chosen here)
 void front_tabs(const App *a)
 {
-    const char *const track[] = { PANEL_LIMITS, PANEL_NODE }, *const car[] = { PANEL_PREVIEW, PANEL_CAR }, *const masks[] = { PANEL_MASKS, PANEL_PREVIEW };
+    const char *const track[] = { PANEL_PROBLEMS, PANEL_NODE }, *const car[] = { PANEL_PREVIEW, PANEL_CAR }, *const masks[] = { PANEL_MASKS, PANEL_PREVIEW };
     const char *const *names = a->kind == APP_KIND_TRACK ? track : a->car.masks_only ? masks : car;
     if (a->kind == APP_KIND_NONE || a->kind == APP_KIND_LIGHT || a->kind == APP_KIND_KIT || a->kind == APP_KIND_IMPORT) return;   // no tabs
     for (int i = 0; i < 2; ++i) ImGui::SetWindowFocus(names[i]);  
@@ -530,7 +530,6 @@ void ui_frame(SDL_Renderer *ren, App *a)
         if (panel_open(PANEL_GAMEPLAY)) gameplay_panel(a);
         if (panel_open(PANEL_SCENERY)) scenery_panel(a, ren);
         if (panel_open(PANEL_POINTS)) points_panel(a);
-        if (panel_open(PANEL_LIMITS)) limits_panel(a);
         if (panel_open(PANEL_PROBLEMS)) problems_panel(a);
         if (panel_open(PANEL_LOG)) log_panel(a);
         if (panel_open(PANEL_CHANGES)) changes_panel(a);
