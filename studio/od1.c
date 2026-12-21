@@ -39,18 +39,41 @@ static void code_of(const char *file, char *out)
 }
 
 /* the codes of the disc's cars, sorted; -1 with `err` when the disc cannot be opened */
+/* a PlayStation dump's folder holds its image instead of the files: 1 with `image` its path */
+static int image_in(const char *dir, char *image, size_t cap)
+{
+    DIR *d = opendir(dir);
+    if (d == NULL) return 0;
+    int found = 0;
+    for (struct dirent *e; !found && (e = readdir(d)) != NULL;) {
+        const char *dot = strrchr(e->d_name, '.');
+        if (dot == NULL || (strcasecmp(dot, ".bin") != 0 && strcasecmp(dot, ".iso") != 0)) continue;
+        found = snprintf(image, cap, "%s/%s", dir, e->d_name) < (int)cap;
+    }
+    closedir(d);
+    return found;
+}
+
+static int car_codes_of_image(Disc *disc, char codes[CARS][NAME])
+{
+    IsoEntry entries[600];
+    const int found = iso_list(disc->iso, "", entries, 600);
+    int n = 0;
+    for (int i = 0; i < found && i < 600 && n < CARS; i++) {
+        if (entries[i].is_dir) continue;
+        code_of(entries[i].name, codes[n]);
+        if (codes[n][0] != '\0') n++;
+    }
+    qsort(codes, (size_t)n, NAME, by_name);
+    return n;
+}
+
 static int car_codes(Disc *disc, const char *path, char codes[CARS][NAME], ExchangeError *err)
 {
     char why[160];
     int n = 0;
     if ((disc->iso = iso_open(path, why, sizeof why)) != NULL) {
-        IsoEntry entries[600];
-        const int found = iso_list(disc->iso, "", entries, 600);
-        for (int i = 0; i < found && i < 600 && n < CARS; i++) {
-            if (entries[i].is_dir) continue;
-            code_of(entries[i].name, codes[n]);
-            if (codes[n][0] != '\0') n++;
-        }
+        return car_codes_of_image(disc, codes);
     } else {
         DIR *d = opendir(path);
         if (d == NULL) return exchange_fail(err, "%s: %s", path, why), -1;
@@ -60,6 +83,8 @@ static int car_codes(Disc *disc, const char *path, char codes[CARS][NAME], Excha
             if (codes[n][0] != '\0') n++;
         }
         closedir(d);
+        char image[1200];
+        if (n == 0 && image_in(path, image, sizeof image) && (disc->iso = iso_open(image, why, sizeof why)) != NULL) return car_codes_of_image(disc, codes);
     }
     qsort(codes, (size_t)n, NAME, by_name);
     return n;
@@ -96,37 +121,62 @@ static int member_of(const uint8_t *vsm, size_t size, const char *code, const ch
     return exchange_fail(err, "no %s in Z%s.VSM", name, code), 0;
 }
 
-/* 1 when the car was read; the disc's other vehicles (BIGF archives) and the traffic file say nothing */
-static int list_car(const Disc *disc, const char *code)
+/* 1 with `out` when `code` is a car (read or not); 0 for the disc's other vehicles (BIGF archives) and the traffic file */
+static int check_car(const Disc *disc, const char *code, DiscCar *out, size_t sizes[4])
 {
     if (strncasecmp(code, "TRAFF", 5) == 0) return 0;
     ExchangeError err = { { 0 } };
     size_t size = 0;
     uint8_t *vsm = read_vsm(disc, code, &size, &err);
     if (vsm != NULL && size >= 4 && memcmp(vsm, "BIGF", 4) == 0) return free(vsm), 0;
+    memset(out, 0, sizeof *out);
+    snprintf(out->code, sizeof out->code, "%s", code);
+    snprintf(out->name, sizeof out->name, "Skyline %s", code);
     const uint8_t *mesh, *tex, *pdn, *pbs;
-    size_t mesh_n = 0, tex_n = 0, pdn_n = 0, pbs_n = 0;
-    int ok = 0;
     if (vsm != NULL && od1_members(vsm, size, NULL, 0) == 0) exchange_fail(&err, "not a car archive");
-    else if (vsm != NULL && member_of(vsm, size, code, ".por", &mesh, &mesh_n, &err) && member_of(vsm, size, code, ".psh", &tex, &tex_n, &err) &&
-             member_of(vsm, size, code, ".PDN", &pdn, &pdn_n, &err) && member_of(vsm, size, code, ".PBS", &pbs, &pbs_n, &err)) {
-        printf("%-6s  mesh %zu bytes, textures %zu bytes, physics %zu + %zu bytes\n", code, mesh_n, tex_n, pdn_n, pbs_n);
-        ok = 1;
-    }
-    if (!ok) printf("%-6s  cannot be read: %s\n", code, err.message[0] != '\0' ? err.message : "no archive");
+    else if (vsm != NULL && member_of(vsm, size, code, ".por", &mesh, &sizes[0], &err) && member_of(vsm, size, code, ".psh", &tex, &sizes[1], &err) &&
+             member_of(vsm, size, code, ".PDN", &pdn, &sizes[2], &err))
+        (void)member_of(vsm, size, code, ".PBS", &pbs, &sizes[3], &err);
+    if (err.message[0] != '\0' || vsm == NULL) snprintf(out->why, sizeof out->why, "%.*s", (int)sizeof out->why - 1, err.message[0] != '\0' ? err.message : "no archive");
     free(vsm);
-    return ok;
+    return 1;
 }
 
-static int list(const char *path, ExchangeError *err)
+/* the cars of the disc at `path`; -1 with `err` when it cannot be read */
+static int cars_of(const char *path, DiscCar *out, int cap, size_t (*sizes)[4], ExchangeError *err)
 {
     static char codes[CARS][NAME];
     Disc disc = { 0 };
     const int n = car_codes(&disc, path, codes, err);
-    int read = 0;
-    for (int i = 0; i < n; i++) read += list_car(&disc, codes[i]);
-    if (read == 0 && n >= 0) exchange_fail(err, "%s: no car (give the disc's folder or its image)", path);
+    int count = n < 0 ? -1 : 0, read = 0;
+    for (int i = 0; i < n && count < cap; i++) {
+        size_t own[4] = { 0 };
+        if (!check_car(&disc, codes[i], &out[count], sizes != NULL ? sizes[count] : own)) continue;
+        read += out[count].why[0] == '\0';
+        count++;
+    }
     if (disc.iso != NULL) iso_close(disc.iso);
+    if (count >= 0 && read == 0) exchange_fail(err, "%s: no car (give the disc's folder or its image)", path);
+    return count;
+}
+
+int od1_disc_cars(const char *disc, DiscCar *out, int cap, ExchangeError *err)
+{
+    const int n = cars_of(disc, out, cap, NULL, err);
+    return n > 0 ? n : 0;
+}
+
+static int list(const char *path, ExchangeError *err)
+{
+    static DiscCar cars[CARS];
+    static size_t sizes[CARS][4];
+    memset(sizes, 0, sizeof sizes);
+    const int n = cars_of(path, cars, CARS, sizes, err);
+    int read = 0;
+    for (int i = 0; i < n; i++) {
+        if (cars[i].why[0] != '\0') printf("%-6s  cannot be read: %s\n", cars[i].code, cars[i].why);
+        else printf("%-6s  mesh %zu bytes, textures %zu bytes, physics %zu + %zu bytes\n", cars[i].code, sizes[i][0], sizes[i][1], sizes[i][2], sizes[i][3]), read++;
+    }
     return read > 0;
 }
 

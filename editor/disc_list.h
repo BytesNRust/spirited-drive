@@ -1,0 +1,42 @@
+/* What Import lists from one of the player's car discs (studio/nfs3.h, studio/od1.h): a row for each of its cars, and the ticked rows made into
+ * projects one at a time (car_new_kit.h). */
+#ifndef TNFS_EDITOR_DISC_LIST_H
+#define TNFS_EDITOR_DISC_LIST_H
+
+#include "studio/disc_car.h"
+
+#include <stddef.h>
+
+#ifdef __cplusplus
+extern "C" {
+#endif
+
+enum { DISC_LIST_CARS = 128 };
+enum { DISC_NFS3, DISC_OD1, DISC_KINDS };
+
+typedef struct {
+    DiscCar car;
+    char result[256];    /* what its import did, "" until it was tried */
+    int ticked;
+} DiscRow;
+
+typedef struct {
+    DiscRow *row;
+    int count;
+    int kind;            /* DISC_* */
+} DiscList;
+
+/* The rows of the disc at `disc`. Reads every car: not for every frame. 1 with `out` (disc_list_free), 0 with `why`. */
+int disc_list_open(int kind, const char *disc, DiscList *out, char *why, size_t why_cap);
+void disc_list_free(DiscList *list);
+/* how many rows are ticked, can be imported and have not been tried */
+int disc_list_waiting(const DiscList *list);
+/* Imports the first of them into `cars_dir` over the car of `donor` and says what happened in its `result`; 0 when there was none.
+ * `wheel_size` is for NFS III only. */
+int disc_list_import_next(DiscList *list, const char *disc, const char *cd, const char *port, const char *cars_dir, const char *donor, int wheel_size);
+
+#ifdef __cplusplus
+}
+#endif
+
+#endif

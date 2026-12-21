@@ -1,6 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /* Writes a made-up Over Drivin' PS1 disc for studio_od1.sh: DIR/disc (a folder: a car, a broken one, a file that is not a car) and DIR/disc.iso and
- * DIR/disc.bin (the same files as a plain and as a raw MODE2 image), and DIR/good (one car that converts, for studio_od1_import.sh). */
+ * DIR/disc.bin (the same files as a plain and as a raw MODE2 image), and DIR/good (one car that converts, for the import tests). With PDN and PBS (a CD's own, for the tests that make a project of it) the good car has
+ * those physics instead of made-up bytes. */
 #include "iso_build.h"
 #include "od1_build.h"
 #include "od1_fixtures.h"
@@ -14,6 +15,16 @@ static void write_file(const char *path, const void *data, size_t n)
     FILE *f = fopen(path, "wb");
     if (f == NULL || fwrite(data, 1, n, f) != n) exit(2);
     fclose(f);
+}
+
+static size_t read_file(const char *path, uint8_t *out, size_t cap)
+{
+    FILE *f = fopen(path, "rb");
+    if (f == NULL) exit(2);
+    const size_t n = fread(out, 1, cap, f);
+    if (n == 0 || n == cap) exit(2);
+    fclose(f);
+    return n;
 }
 
 /* each 2048-byte sector of `src` in a raw MODE2 sector of `dst` */
@@ -32,7 +43,7 @@ static void raw_copy(const char *src, const char *dst)
 
 int main(int argc, char **argv)
 {
-    if (argc != 2) return 2;
+    if (argc != 2 && argc != 4) return 2;
     char path[1200], iso[1200];
     uint8_t car[512], broken[512];
     const char *const names[] = { "TEST.PDN", "TESTL.POR", "test.por", "test.psh", "TEST.PBS" };
@@ -53,16 +64,20 @@ int main(int argc, char **argv)
     snprintf(path, sizeof path, "%s/disc.bin", argv[1]);
     raw_copy(iso, path);
 
-    static uint8_t orix[END], psh[512], good[4096];
+    static uint8_t orix[END], psh[512], good[8192];
     od1_build_orix(orix);
     const size_t psh_n = od1_build_psh(psh);
     const char *const names3[] = { "GOOD.por", "GOOD.psh", "GOODL.POR", "GOODL.PSH", "GOOD.PDN", "GOOD.PBS" };
-    const void *const data3[] = { orix, psh, orix, psh, "phys", "specs" };
-    const size_t sizes3[] = { sizeof orix, psh_n, sizeof orix, psh_n, 4, 5 };
+    static uint8_t pdn[2048] = "phys", pbs[2048] = "specs";
+    const size_t pdn_n = argc == 4 ? read_file(argv[2], pdn, sizeof pdn) : 4, pbs_n = argc == 4 ? read_file(argv[3], pbs, sizeof pbs) : 5;
+    const void *const data3[] = { orix, psh, orix, psh, pdn, pbs };
+    const size_t sizes3[] = { sizeof orix, psh_n, sizeof orix, psh_n, pdn_n, pbs_n };
     const size_t good_n = od1_build_sized(good, names3, data3, sizes3, 6);
     snprintf(path, sizeof path, "%s/good", argv[1]);
     if (mkdir(path, 0777) != 0) return 2;
     snprintf(iso, sizeof iso, "%s/ZGOOD.VSM", path);
     write_file(iso, good, good_n);
+    snprintf(iso, sizeof iso, "%s/ZBAD.VSM", path);
+    write_file(iso, broken, broken_n);   /* a car the Import list shows and cannot take */
     return 0;
 }

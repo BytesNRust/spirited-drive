@@ -1210,7 +1210,7 @@ if(NOT EMSCRIPTEN AND TNFS_EDITOR)
         editor/app_engine.c editor/app_photos.c editor/app_psd.c editor/app_road_edit.c editor/app_select.c editor/app_sides.c editor/app_scenery.c editor/scenery_ops.c editor/app_slope.c editor/app_track_kit.c editor/app_workspace.c editor/app_zip.c editor/arc_block.c
         editor/build.c editor/car_build_job.c editor/car_edit.c editor/car_export.c editor/car_export_kit.c editor/car_model_import.c editor/car_new_kit.c editor/track_kit_project.c editor/car_photos.c
         editor/car_handling.c editor/car_physics_from.c editor/car_preview.c editor/car_project.c editor/car_race.c editor/car_race_command.c editor/car_race_job.c editor/car_race_user.c editor/car_table_rewrite.c editor/card_backdrop.c
-        editor/card_central.c editor/card_photo.c editor/catalogue_submit.c editor/colour_row_diff.c editor/drive_session.c editor/drive_state.c editor/duplicate.c editor/app_clone.c editor/aw6_scan.c editor/aw6_manifest.c editor/aw6_import.c editor/aw6_list.c editor/nfs3_list.c
+        editor/card_central.c editor/card_photo.c editor/catalogue_submit.c editor/colour_row_diff.c editor/drive_session.c editor/drive_state.c editor/duplicate.c editor/app_clone.c editor/aw6_scan.c editor/aw6_manifest.c editor/aw6_import.c editor/aw6_list.c editor/disc_list.c
         editor/edit_seq.c editor/game_find.c editor/idle.c editor/install_job.c editor/key_ops.c editor/kit_art.c editor/kit_art_add.c editor/kit_plan.c editor/kit_reshape.c editor/kit_road.c editor/kit_scenery.c editor/kit_sky.c editor/library.c editor/light_compare.c editor/project_files.c
         editor/light_band.c editor/light_brush.c editor/light_drive.c editor/light_photo.c editor/live_client.c editor/live_view.c editor/light_rows.c editor/light_strip.c editor/light_track.c editor/light_track_write.c editor/light_track_copy.c editor/light_track_session.c
         editor/mask_changes.c editor/mask_edit.c editor/mask_tex.c editor/model_scene.c editor/model_view.c editor/night_view.c editor/original_track.c
@@ -1897,6 +1897,8 @@ if(NOT EMSCRIPTEN)
         set_tests_properties(editor_import_wizard PROPERTIES TIMEOUT 300)
         add_test(NAME editor_import_nfs3 COMMAND sh ${CMAKE_SOURCE_DIR}/tests/editor_import_nfs3.sh $<TARGET_FILE:tnfs-track-editor> $<TARGET_FILE:test_nfs3> ${CMAKE_SOURCE_DIR}/original ${CMAKE_SOURCE_DIR}/data)   # Import on My projects: the NFS III tab
         set_tests_properties(editor_import_nfs3 PROPERTIES TIMEOUT 300)
+        add_test(NAME editor_import_od1 COMMAND sh ${CMAKE_SOURCE_DIR}/tests/editor_import_od1.sh $<TARGET_FILE:tnfs-track-editor> $<TARGET_FILE:od1_disc> ${CMAKE_SOURCE_DIR}/original ${CMAKE_SOURCE_DIR}/data)   # Import on My projects: the Over Drivin' tab
+        set_tests_properties(editor_import_od1 PROPERTIES TIMEOUT 300)
         add_test(NAME editor_catalogue COMMAND test_editor_catalogue)
         add_test(NAME editor_track_kit COMMAND test_editor_track_kit)
         add_test(NAME editor_kit_art COMMAND sh ${CMAKE_SOURCE_DIR}/tests/editor_kit_art.sh $<TARGET_FILE:tnfs-track-editor> $<TARGET_FILE:tnfs-studio> $<TARGET_FILE:test_editor_kit_art>)

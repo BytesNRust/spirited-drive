@@ -19,6 +19,13 @@ for disc in "$work/disc" "$work/disc.iso" "$work/disc.bin"; do
     [ "$(sed -n 's/ .*//p' "$work/out" | tr '\n' ' ')" = "BAD JUNK TEST " ] || fail "the cars are not in order, or README was listed"
 done
 
+# the folder a PlayStation dump comes in: the image and its .cue
+mkdir "$work/dump"
+cp "$work/disc.bin" "$work/dump/Disc.BIN"
+echo 'FILE "Disc.BIN" BINARY' > "$work/dump/Disc.cue"
+"$studio" od1 list "$work/dump" > "$work/out" 2>&1 || fail "list of a folder that holds the image failed"
+has "TEST    mesh 10 bytes, textures 3 bytes, physics 4 + 5 bytes"
+
 mkdir "$work/empty"
 if "$studio" od1 list "$work/empty" > "$work/out" 2>&1; then fail "a folder with no cars passed"; fi
 grep -q 'no car' "$work/out" || fail "it does not say what is missing"
