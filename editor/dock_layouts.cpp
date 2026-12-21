@@ -37,7 +37,7 @@ const float RIGHT_LEAST = 0.33f, RIGHT_MOST = 0.45f, PROFILE_LEAST = 0.5f, PROFI
 const float STRIP_PART = 0.46f;   // the Distance strip's share of the height under the Viewport (what is left of the centre after the bottom row) at most
 const float STRIP_DEFAULT_PX = 120.0f;   // the Distance strip's height on a first run (we drag its top border for more); the layout is kept in the ini
 
-// the layout of a first run (no ini): the top view in the middle, the Distance strip as a row under it, then the limits and the problems (tabs), the project and the points to its right
+// the layout of a first run (no ini): the top view in the middle, the Distance strip as a row under it, then the problems, the project and the points to its right
 void default_layout(ImGuiID dock)
 {
     ImGui::DockBuilderRemoveNode(dock);
@@ -57,8 +57,7 @@ void default_layout(ImGuiID dock)
     points = ImGui::DockBuilderSplitNode(right, ImGuiDir_Down, 0.55f, nullptr, &right);
     ImGui::DockBuilderDockWindow("Viewport", centre);
     ImGui::DockBuilderDockWindow(PANEL_LIVE, centre);   // a tab beside the top view: the game's picture needs its room
-    ImGui::DockBuilderDockWindow(PANEL_LIMITS, bottom);
-    ImGui::DockBuilderDockWindow(PANEL_PROBLEMS, bottom);   // its own tab beside Limits
+    ImGui::DockBuilderDockWindow(PANEL_PROBLEMS, bottom);
     ImGui::DockBuilderDockWindow(PANEL_LOG, bottom);
     ImGui::DockBuilderDockWindow(PANEL_CHANGES, bottom);   // and Changes: the masks against the game's
     const ImGuiID profile = ImGui::DockBuilderSplitNode(bottom, ImGuiDir_Right, profile_part, nullptr, &bottom);   // the Road profile beside them: Node stays in sight

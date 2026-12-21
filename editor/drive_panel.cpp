@@ -69,8 +69,8 @@ void drive_panel(App *a)
     static char refused[APP_MSG];   // the last click's refusal, until the next click or another project
     static char refused_dir[APP_PATH];
     if (strcmp(refused_dir, a->dir) != 0) refused[0] = '\0';
-    const ImGuiID beside = panels_limits_dock();
-    if (beside != 0) ImGui::SetNextWindowDockID(beside, ImGuiCond_FirstUseEver);   // a layout kept from before this window: a tab beside Limits
+    const ImGuiID beside = panels_problems_dock();
+    if (beside != 0) ImGui::SetNextWindowDockID(beside, ImGuiCond_FirstUseEver);   // a layout kept from before this window: a tab beside Problems
     if (ImGui::Begin(PANEL_DRIVE)) {
         const bool busy = car_race_busy(&a->race);
         ImGui::BeginDisabled(busy || app_install_busy(a));   // nor while Install writes the player folder

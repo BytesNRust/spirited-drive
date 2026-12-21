@@ -17,10 +17,9 @@ float road_key_panel_width();   // the Road profile window's width that shows it
 void road_extend_menu(App *a, int point, unsigned mask);   // in a right-click menu of a set value: «Extend to next change» and «Extend to the end» (key_ops.h keys_extend)
 void road_reach_hover(App *a, int point, unsigned mask);   // right after an item of the value `mask` on `point`: while it is hovered the Viewport shows how far the value reaches
 void road_key_panel(App *a);   // the selected point's road key, each side (Left | Right): the Road profile window's content
-void road_key_window(App *a);   // the Road profile window (PANEL_ROAD_KEY), beside Limits and Problems
-void strip_panel(App *a);   // the Distance strip window (strip_panel.cpp): each road value's stretches along the road, a tab beside Limits
+void road_key_window(App *a);   // the Road profile window (PANEL_ROAD_KEY), beside Problems
+void strip_panel(App *a);   // the Distance strip window (strip_panel.cpp): each road value's stretches along the road, a tab beside Problems
 ImGuiID panels_project_dock(void);
-void limits_panel(App *a);
 void problems_panel(App *a);
 void node_panel(App *a);
 void project_panel(App *a);
@@ -34,7 +33,7 @@ void drive_dialog(App *a);   // the Drive dialog (app_drive_open): track and car
 void ab_window(App *a, ImTextureID photo);   // "A/B with the original" (app_ab.h): the pair of photos, flipped with Space (photo_view.cpp)
 void drive_panel(App *a);   // Test drive of the open track: the car, the buttons, a state line, the look
 void live_view_panel(App *a, SDL_Renderer *ren);   // the game's picture of the open track as it is edited
-ImGuiID panels_limits_dock(void);   // the dock node Limits is in (0 before it is drawn): the windows added since dock there as tabs
+ImGuiID panels_problems_dock(void);   // the dock node Problems is in (0 before it is drawn): the windows added since dock there as tabs
 void race_look_controls(RaceLook *look);   // the race look's switches and resolution, under a folded "Look" header (race_look_ui.cpp): the Race and Drive windows'
 
 // the Track light window (light_panel.cpp): the file's controls and rows, and the photo (a texture of the job's picture, 0 for none)
@@ -102,7 +101,7 @@ void files_panel(App *a);   // files_panel.cpp
 void log_panel(App *a);   // the Log panel: Studio's messages and the game's log
 
 // the panels' names, as the dock layout places them
-extern const char *const PANEL_LOG, *const PANEL_CHANGES, *const PANEL_FILES, *const PANEL_POINTS, *const PANEL_LIMITS, *const PANEL_PROBLEMS, *const PANEL_NODE, *const PANEL_PROJECT, *const PANEL_TRACK, *const PANEL_GAMEPLAY, *const PANEL_ROAD_KEY, *const PANEL_SCENERY;
+extern const char *const PANEL_LOG, *const PANEL_CHANGES, *const PANEL_FILES, *const PANEL_POINTS, *const PANEL_PROBLEMS, *const PANEL_NODE, *const PANEL_PROJECT, *const PANEL_TRACK, *const PANEL_GAMEPLAY, *const PANEL_ROAD_KEY, *const PANEL_SCENERY;
 extern const char *const PANEL_MODEL, *const PANEL_DRIVE, *const PANEL_LIGHT, *const PANEL_LIGHT_PHOTO, *const PANEL_STRIP, *const PANEL_LIVE;
 extern const char *const PANEL_CAR, *const PANEL_MASKS, *const PANEL_RACE, *const PANEL_PREVIEW, *const PANEL_TWEAK;
 

@@ -58,7 +58,7 @@ void steps_of(const App *a, Steps *out)
         out->add("Card", 1, 2, { "Viewport", PANEL_PROJECT, PANEL_TRACK });
         out->add("Layout", 2, 2, { "Viewport", PANEL_LIVE, PANEL_POINTS, PANEL_NODE, PANEL_STRIP, PANEL_ROAD_KEY, PANEL_DRIVE });
         out->step[out->count - 1].front = "Viewport";
-        out->add("Edges and scenery", 1, 1, { "Viewport", PANEL_SCENERY, PANEL_ROAD_KEY, PANEL_LIMITS });
+        out->add("Edges and scenery", 1, 1, { "Viewport", PANEL_SCENERY, PANEL_ROAD_KEY });
         out->step[out->count - 1].front = PANEL_ROAD_KEY;   // the step that sets the road profile
         out->add("Look", 1, 1, { "Viewport", PANEL_TRACK_MASKS });
         out->add("Light", 1, 1, { "Viewport", PANEL_LIGHT });
