@@ -186,6 +186,13 @@ int main(void)
     const ViewLayout in1120 = screen_cockpit_view(1120, exe0);
     CHECK_EQ_INT(in1120.width, 1120);
     CHECK_EQ_INT(in1120.unknown_20, 1120);
+    /* with wide art the art's glass goes lower than the CD's: the 3D is drawn down to the frame's last row, the projection the same */
+    screen_dash_extend(1);
+    const ViewLayout deep = screen_cockpit_view(1120, exe0);
+    CHECK_EQ_INT(deep.top + deep.unknown_24, SCREEN_HEIGHT);
+    CHECK_EQ_INT(deep.height, in1120.height);
+    CHECK_EQ_INT(deep.top + deep.y, in1120.top + in1120.y);
+    screen_dash_extend(0);
     /* the row as the race left it for the car (00405630: a long bonnet's view moved up, its windshield's bottom set):
      * those kept, DASH_DROP lower */
     ViewLayout viper = *exe0;

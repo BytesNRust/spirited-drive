@@ -89,7 +89,7 @@ int32_t drive_wide_mirror_zoom(const DriveMirror *m)
 {
     if (drive_wide.scale <= 1) return 0;
     if (m->on_dash) return drive_wide.scale << 16;   /* the dash's box is drawn at the dash's size (1:1 about the middle), as many times over as the scale */
-    return (int32_t)((int64_t)screen_mirror_scale(drive_wide.width) * drive_wide.scale);
+    return (int32_t)((int64_t)drive_wide_dash_mirror_scale(m->width, screen_mirror_scale(drive_wide.width)) * drive_wide.scale);
 }
 
 /* a mirror on the dash (the Warrior's, by the wheel): its box is part of the dash the layer draws, so its picture goes over the scaled dash pixel by pixel,
@@ -213,6 +213,7 @@ PortedViewport drive_wide_viewport(const RaceState *race)
     const int32_t base = camera != NULL ? camera->fov : 70;
     const ViewLayout *live = camera != NULL && camera->layout_row != NULL ? camera->layout_row
                                                                           : &race_view_layouts[HIGH_SCREEN][0];
+    if (row == 0) drive_wide_dash_update(1);   /* the wide art's glass goes lower: the clip box, before the 3D is drawn */
     const ViewLayout l = row == 0 ? screen_cockpit_view(drive_wide.width, live) : drive_wide.rows[row];
     const ViewLayout *orig = &race_view_layouts[HIGH_SCREEN][row];
     /* every row keeps the 640's focal lengths at its width (inside the car too: the dash keeps its size) */
@@ -291,8 +292,10 @@ void drive_wide_map_grab(uint8_t *back)
     if (drive_wide.width <= SCREEN_W) return;
     const ScreenPoint sizes[7] = { { 0, 0 }, { 0, 0 }, { 0, 0 }, { 0, 0 }, { DRIVE_MAP_W, DRIVE_MAP_H }, { 0, 0 }, { 0, 0 } };
     const ScreenPoint at = screen_hud_anchors(drive_wide.width, sizes, (ScreenPoint){ 0, 0 }).map;
+    drive_wide_dash_update(1);   /* the first grab comes before the first 3D frame: the art and the dash's columns decided here too */
     layer_dash_grab(dash_art_layer(&drive_hud.cockpit), drive_wide.width, at.x + GRAB_X - DRIVE_MAP_X,
                     at.y + GRAB_Y - DRIVE_MAP_Y, back + DRIVE_VIEW_HEADER, DRIVE_BACK_W, DRIVE_BACK_H);
+    drive_wide_dash_grab(back + DRIVE_VIEW_HEADER, at.x + GRAB_X - DRIVE_MAP_X, at.y + GRAB_Y - DRIVE_MAP_Y, DRIVE_BACK_W, DRIVE_BACK_H);
 }
 
 static int line_drawn(const uint8_t *frame, int x0, int y0, int x1, int y1)
@@ -700,6 +703,7 @@ static WideFrame wide_frame_start(const RaceState *race, const uint8_t *frame)
                                 drive_hud.mirror_y + m->height };  /* as the frame holds it: a widened one's middle */
     w.mirror = w.mirror_on ? grow_piece(frame, picture, MIRROR_FRAME) : picture;
     w.mirror_scale = screen_mirror_scale(drive_wide.width);
+    if (w.mirror_on) w.mirror_scale = drive_wide_dash_mirror_scale(m->width, w.mirror_scale);
     w.mirror_w = (int)((int64_t)(w.mirror.right - w.mirror.left + (w.mirror_on ? m->extra : 0)) * w.mirror_scale >> 16);
     const int mirror_h = (int)((int64_t)(w.mirror.bottom - w.mirror.top) * w.mirror_scale >> 16);
     const ScreenPoint sizes[7] = { { BAR_MIDDLE_640, HUD_BAR_HEIGHT }, { BAR_END_640 - BAR_MIDDLE_640, HUD_BAR_HEIGHT },
@@ -707,6 +711,7 @@ static WideFrame wide_frame_start(const RaceState *race, const uint8_t *frame)
                                    { DRIVE_MAP_W, DRIVE_MAP_H }, { 0, 0 },   /* the radar detector stays on the dash */
                                    { GAUGE_SIZE, GAUGE_SIZE } };
     w.a = screen_hud_anchors(drive_wide.width, sizes, (ScreenPoint){ w.mirror.left, w.mirror.top });
+    if (w.mirror_on) drive_wide_dash_mirror(w.mirror_w, &w.a.mirror);   /* between the wide art's visors */
     /* the box where the exe's 640 frame has it (the anchor is the dash's grab, 2 px on) when the wide path is on only for the dawn / dusk tint:
      * that frame is the day's; the other reasons keep the wide path's own place */
     if (drive_wide.width <= SCREEN_W && drive_light_time_tinted()) w.a.map = (ScreenPoint){ DRIVE_MAP_X, DRIVE_MAP_Y };
