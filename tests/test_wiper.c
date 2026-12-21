@@ -7,7 +7,7 @@
 
 static WiperBlade blade(void)
 {
-    const WiperBlade b = { 300.0f, 400.0f, 200.0f, 3.14159265f * 0.9f, 3.14159265f * 0.4f, 0, 0, 0, 0, 0 };   /* parked pointing left, sweeping up to near vertical */
+    const WiperBlade b = { 300.0f, 400.0f, 200.0f, 3.14159265f * 0.9f, 3.14159265f * 0.4f, 0, 0, 0, 0, 0, 0 };   /* parked pointing left, sweeping up to near vertical */
     return b;
 }
 
@@ -100,7 +100,7 @@ static void test_a_wiped_drop_stays_off_until_its_next_life(void)
 /* the glass's plane: a blade turned up the glass is squashed on the screen (its tip traces an ellipse), the point the matrix puts it at is swept at the fraction it has, and nothing past xmax is swept */
 static void test_the_blade_turns_in_the_glass_plane_and_stops_at_xmax(void)
 {
-    WiperBlade b = { 300.0f, 400.0f, 200.0f, 0.0f, 3.14159265f * 0.5f, 1.0f, 0.0f, 0.0f, 0.5f, 0.0f };   /* u as is, v half as long */
+    WiperBlade b = { 300.0f, 400.0f, 200.0f, 0.0f, 3.14159265f * 0.5f, 1.0f, 0.0f, 0.0f, 0.5f, 0.0f, 0 };   /* u as is, v half as long */
     float dx, dy, f;
     wiper_offset(&b, 200.0f, 0.0f, &dx, &dy);
     CHECK(dx > 199.9f && dx < 200.1f && dy > -0.1f && dy < 0.1f);          /* parked: the whole length along the edge */

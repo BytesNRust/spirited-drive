@@ -20,8 +20,14 @@ def chunk(t, d): return struct.pack(">I", len(d)) + t + d + struct.pack(">I", zl
 open(sys.argv[1].replace("car.png", "back.png"), "wb").write(b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", W, H, 8, 6, 0, 0, 0))
     + chunk(b"IDAT", zlib.compress(b"".join(b"\0" + (white if 100 <= y < 180 else clear) * W for y in range(H)))) + chunk(b"IEND", b""))   # a white band behind the mirror's stalk
 open(sys.argv[1], "wb").write(b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", W, H, 8, 6, 0, 0, 0)) + chunk(b"IDAT", zlib.compress(rows)) + chunk(b"IEND", b""))
+def bar(name, x0, x1, y0, y1):   # a white bar on a clear picture: a wiper's blade
+    rows = b"".join(b"\0" + (clear * x0 + white * (x1 - x0) + clear * (W - x1) if y0 <= y < y1 else clear * W) for y in range(H))
+    open(sys.argv[1].replace("car.png", name), "wb").write(b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", W, H, 8, 6, 0, 0, 0))
+        + chunk(b"IDAT", zlib.compress(rows)) + chunk(b"IEND", b""))
+bar("parked.png", 720, 860, 296, 305)   # to the right of the pivot (672, 300)
+bar("key.png", 668, 677, 160, 401)      # over it, its root down behind the dash
 PY
-# name mode screen fov art(0/1)
+# name mode screen fov art(0/1) mirror artname blade(0/1)
 run() {
   mkdir -p "$work/$1"
   printf 'profile=%s\npsx_dir=\nfov_adjust=%s\n' "$2" "$4" > "$work/$1/port.cfg"
@@ -31,9 +37,12 @@ run() {
     for f in "$original"/SIMDATA/CARFAMS/*.CFM; do
       s=$(basename "$f" .CFM); cp "$work/art/dash_wide/${7:-car}.png" "$work/$1/dash_wide/$s.png"
       [ -z "${6:-}" ] || printf 'mirror=%s\n' "$6" > "$work/$1/dash_wide/$s.txt"
+      [ -z "${8:-}" ] || { printf 'wiper=672 300\n' >> "$work/$1/dash_wide/$s.txt"
+                           cp "$work/art/dash_wide/parked.png" "$work/$1/dash_wide/${s}_wiper.png"
+                           cp "$work/art/dash_wide/key.png" "$work/$1/dash_wide/${s}_wiper1.png"; }
     done
   fi
-  TNFS_SCREEN=$3 TNFS_LIGHT_TIME=day TNFS_WEATHER=clear TNFS_VIEW=0 TNFS_AUTOPILOT=1 TNFS_FRAMES=1 SDL_VIDEO_DRIVER=dummy SDL_AUDIO_DRIVER=dummy \
+  TNFS_SCREEN=$3 TNFS_LIGHT_TIME=day TNFS_WEATHER=${weather:-clear} TNFS_WIPER_FRACTION=${fraction:-} TNFS_VIEW=0 TNFS_AUTOPILOT=1 TNFS_FRAMES=1 SDL_VIDEO_DRIVER=dummy SDL_AUDIO_DRIVER=dummy \
     "$bin" --data "$original" --user "$work/$1" --drive CL1 --car 3 --node 30 --screenshot "$work/$1.ppm" > "$work/$1.log" 2>&1 || { echo "FAIL: $1 did not run"; tail -5 "$work/$1.log"; exit 1; }
 }
 run wide       restomod 21:9 0 1
@@ -48,6 +57,12 @@ run fov        restomod 21:9 5 1
 run fovbare    restomod 21:9 5 0
 run stalk      restomod 21:9 0 1 '' back
 run stalkmoved restomod 21:9 0 1 '500 130' back
+run blade      restomod 21:9 0 1 '' car 1
+weather=rain
+fraction=0;   run bladerest restomod 21:9 0 1 '' car 1
+fraction=1;   run bladetop  restomod 21:9 0 1 '' car 1
+fraction=0.5; run bladehalf restomod 21:9 0 1 '' car 1
+fraction=; weather=
 python3 -I - "$work" << 'PY' || exit 1
 import sys
 w = sys.argv[1]
@@ -99,6 +114,14 @@ def top_of(n, x, y0):
     return next((y for y in range(y0, H) if min(p[(y * W + x) * 3:(y * W + x) * 3 + 3]) < 200), None)
 tops = sorted({top_of("stalkmoved", x, 80) for x in list(range(292, 370)) + list(range(406, 484))})
 check(len(tops) == 1, "the mirror's top edge is at more than one height: %s" % tops)
+# the art's wiper blade: parked (art 720..860, 300: the frame's 608..748, 229) when it is dry or at rest, the key turned on
+# its pivot (the frame's 560, 229) as the sweep goes: up at the top, along the diagonal halfway
+def white(n, x, y): return min(box(n, x, y, x + 1, y + 1)) > 200
+PARKED, TOP, HALF = (700, 229), (560, 139), (624, 165)
+for n, on in (("blade", PARKED), ("bladerest", PARKED), ("bladetop", TOP), ("bladehalf", HALF)):
+    for at in (PARKED, TOP, HALF):
+        check(white(n, *at) == (at == on), "%s: the blade is %s at %s" % (n, "not" if at == on else "also", at))
+check(box("bladetop", 560, 310, 561, 311) == box("bladerest", 560, 310, 561, 311), "the dash does not hide the sweeping blade's root")
 # the middle is the CD's dash at its size: the 4:3 frame's, 240 columns in and 25 rows down
 check(box("wide", 440, 425, 640, 470) == box("narrow", 200, 400, 400, 445), "the middle is not the 4:3 dash at its own size")
 for a, b, what in (("narrow", "narrowbare", "4:3"), ("stock", "stockbare", "Stock"), ("fov", "fovbare", "field of view +5")):

@@ -37,4 +37,24 @@ int dash_wide_mirror_read(const char *text, size_t size, int *x, int *top, int *
 /* That place on a frame `width` wide as the top left corner of a mirror `mirror_w` wide, kept on the frame. */
 void dash_wide_mirror_at(int x, int top, int width, int drop, int mirror_w, int *out_x, int *out_y);
 
+/* The art's wiper blade: pictures of the blade alone, 1344 x 576 RGBA, the first parked as the original draws it and the rest
+ * keys of its sweep, turned on a pivot that the car's .txt names (a line "wiper=X Y", art pixels). Angles are radians, 0 to
+ * the right, counter-clockwise (up on the screen). */
+enum { DASH_WIDE_BLADES = 5 };
+/* a picture's blade from the pivot: its direction and reach, and its angle on the glass, which the sweep goes by */
+typedef struct { float angle, len, plane; } DashBladeShape;
+typedef struct { float x, y, turn, scale; } DashBladePose;  /* how a picture is drawn: turned and scaled about (x, y) */
+int dash_wide_pivot_read(const char *text, size_t size, int *x, int *y);
+/* 0 when the picture holds no pixel of half alpha or more. */
+int dash_wide_blade_measure(const uint8_t *rgba, int x, int y, DashBladeShape *out);
+/* The car's .txt line "wiper_angles=A B C ..": the pictures' angles on the glass in degrees, parked first; how many it read. */
+int dash_wide_angles_read(const char *text, size_t size, float *radians, int most);
+/* The picture of `n` (the parked first) to draw at `fraction` of the sweep (0 parked .. 1 at the last key), and its turn and
+ * scale: the key nearest the angle on the glass there, turned and sized to what lies between the pictures either side. */
+int dash_wide_blade_pick(const DashBladeShape *shapes, int n, float fraction, float *turn, float *scale);
+/* The picture, posed, over the rows [top, bottom) of the frame: only where the frame holds `only` (-1: anywhere), in the
+ * art's colours (value -1) or as `value` (a plane of classes). */
+void dash_wide_blade_rows(const DashWide *d, uint8_t *canvas, int width, int drop, const DashBladePose *pose, int only, int value,
+                          int top, int bottom);
+
 #endif

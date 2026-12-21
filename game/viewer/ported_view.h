@@ -103,6 +103,8 @@ void ported_view_set_wiper_glass(const uint8_t *glass, int width, float x, float
 void ported_view_set_wiper_nose(const uint8_t *nose, const int box[4]);
 /* port (wipers): 1 when this frame's wipers are on (blades set and rain or snow falling): the dash's drawn blades are then hidden (dash_mask.h BLADE) */
 int ported_view_wipers_active(void);
+/* port (wipers): where in the sweep this frame's blades are (0 parked .. 1 at the top); 0 when they are off */
+float ported_view_wiper_fraction(void);
 void ported_view_set_snow(int snow);   /* port (snow_weather): the race's track is a snowy one with the switch on: the rain falls as snow (weather_snow.h) */
 void ported_view_set_modern(int on);
 /* port (weather): the mirror's road style for the weather (0: clear weather, nothing set) and its sky, drawn by then */

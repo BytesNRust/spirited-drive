@@ -11,7 +11,7 @@ extern const uint8_t *lit_palette;   /* drive_wide_set_palette's: the frame's pa
 int in_gauge(const Cockpit *k, int x, int y);
 int in_dial(const Cockpit *k, int x, int y);
 void dash_dump(const Cockpit *k, const uint8_t *art);
-const uint8_t *blades_hidden(const uint8_t *frame);
+const uint8_t *blades_hidden(const uint8_t *frame, int nose);   /* `nose`: it too, for the sweeping wipers */
 const uint8_t *nose_classed(const uint8_t *shown);
 const uint8_t *dash_art_layer(const Cockpit *k);
 const uint8_t *dash_mask_now(void);
@@ -22,5 +22,8 @@ int32_t drive_wide_dash_mirror_scale(int picture_w, int32_t scale);   /* `scale`
 void drive_wide_dash_mirror(int mirror_w, ScreenPoint *at);           /* the mirror's place from the car's .txt, or `at` as it was */
 void drive_wide_dash_frame(int in_car, LayerCompose *c);
 void drive_wide_dash_classed(LayerCompose *c);   /* the same hook for the plane of classes */
+int drive_wide_dash_has_blade(void);   /* the art draws the wiper's blade: the CD dash's own is not shown */
+/* the blade the art sweeps (it has keys) as the frame's wiper, at 1 x; 0 when the art has none */
+int drive_wide_dash_wiper(struct WiperBlade *out);
 
 #endif

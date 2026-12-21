@@ -349,6 +349,15 @@ void ported_view_render_cars(const Tri *tri, const TrackArt *art, const TrackInf
 
 int ported_view_wipers_active(void) { return weather_hooks_wiper_blades() > 0 && weather_wet(weather); }
 
+float ported_view_wiper_fraction(void)
+{
+    WiperPass now;
+    const int32_t box[4] = { 0, 0, 0, 0 };
+    const WeatherFrame frame = weather_frame();
+    const WiperPass *const pass = ported_view_wipers_active() ? weather_hooks_wiper_pass(&now, box, &frame) : NULL;
+    return pass != NULL ? wiper_pose_fraction((uint32_t)anim_tick, pass->timing) : 0.0f;
+}
+
 uint8_t ported_view_light_at(uint32_t node, int point, uint8_t *tunnel)
 {
     *tunnel = (uint8_t)track_node_light_tunnel(light_effects, node);

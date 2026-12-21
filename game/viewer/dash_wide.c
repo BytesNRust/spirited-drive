@@ -2,6 +2,7 @@
 
 #include "game/sys/palette.h"
 
+#include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -123,4 +124,100 @@ void dash_wide_mirror_at(int x, int top, int width, int drop, int mirror_w, int 
 {
     *out_x = kept(x - (DASH_WIDE_W - width) / 2 - mirror_w / 2, width - mirror_w);
     *out_y = kept(top - DASH_WIDE_Y + drop, DASH_WIDE_H);
+}
+
+int dash_wide_pivot_read(const char *text, size_t size, int *x, int *y)
+{
+    for (size_t at = 0; at < size; at++) {
+        if ((at > 0 && text[at - 1] != '\n') || size - at < 6 || memcmp(text + at, "wiper=", 6) != 0) continue;
+        char line[64];
+        snprintf(line, sizeof line, "%.*s", (int)(size - at - 6 < sizeof line - 1 ? size - at - 6 : sizeof line - 1), text + at + 6);
+        return sscanf(line, "%d %d", x, y) == 2;
+    }
+    return 0;
+}
+
+int dash_wide_blade_measure(const uint8_t *rgba, int x, int y, DashBladeShape *out)
+{
+    double sum_x = 0, sum_y = 0, far = 0;
+    long count = 0;
+    for (int j = 0; j < DASH_WIDE_H; j++)
+        for (int i = 0; i < DASH_WIDE_W; i++) {
+            if (rgba[((size_t)j * DASH_WIDE_W + i) * 4 + 3] < 128) continue;
+            const double dx = i - x, dy = y - j;
+            sum_x += dx, sum_y += dy, count++;
+            if (dx * dx + dy * dy > far) far = dx * dx + dy * dy;
+        }
+    if (count == 0) return 0;
+    out->angle = out->plane = (float)atan2(sum_y, sum_x);
+    out->len = (float)sqrt(far);
+    return 1;
+}
+
+/* the screen's angle and the reach at `plane` on the glass: between the nearest picture under it and the nearest over it; past
+ * the ends, the end's */
+static DashBladeShape shape_at(const DashBladeShape *s, int n, float plane)
+{
+    int lo = -1, hi = -1;
+    for (int k = 0; k < n; k++) {
+        if (s[k].plane <= plane && (lo < 0 || s[k].plane > s[lo].plane)) lo = k;
+        if (s[k].plane >= plane && (hi < 0 || s[k].plane < s[hi].plane)) hi = k;
+    }
+    if (lo < 0) return s[hi];
+    if (hi < 0 || s[hi].plane <= s[lo].plane) return s[lo];
+    const float t = (plane - s[lo].plane) / (s[hi].plane - s[lo].plane);
+    return (DashBladeShape){ s[lo].angle + t * (s[hi].angle - s[lo].angle), s[lo].len + t * (s[hi].len - s[lo].len), plane };
+}
+
+int dash_wide_blade_pick(const DashBladeShape *shapes, int n, float fraction, float *turn, float *scale)
+{
+    *turn = 0.0f, *scale = 1.0f;
+    if (n < 2 || fraction <= 0.0f) return 0;
+    float top = shapes[1].plane;
+    for (int k = 2; k < n; k++)
+        if (shapes[k].plane > top) top = shapes[k].plane;
+    const float plane = shapes[0].plane + (fraction < 1.0f ? fraction : 1.0f) * (top - shapes[0].plane);
+    int best = 1;
+    for (int k = 2; k < n; k++)
+        if (fabsf(shapes[k].plane - plane) < fabsf(shapes[best].plane - plane)) best = k;
+    const DashBladeShape there = shape_at(shapes, n, plane);
+    *turn = there.angle - shapes[best].angle;
+    if (shapes[best].len > 0.0f) *scale = there.len / shapes[best].len;
+    return best;
+}
+
+void dash_wide_blade_rows(const DashWide *d, uint8_t *canvas, int width, int drop, const DashBladePose *pose, int only, int value,
+                          int top, int bottom)
+{
+    if (!d->made || pose->scale <= 0.0f) return;
+    const float c = cosf(pose->turn) / pose->scale, s = sinf(pose->turn) / pose->scale;
+    for (int y = top; y < bottom; y++) {
+        uint8_t *const row = canvas + (size_t)y * (size_t)width;
+        const float up = pose->y - (float)(y + DASH_WIDE_Y - drop);
+        for (int x = 0; x < width; x++) {
+            if (only >= 0 && row[x] != only) continue;
+            const float right = (float)(x + (DASH_WIDE_W - width) / 2) - pose->x;
+            /* back by the turn: where this pixel is in the picture */
+            const int sx = (int)lrintf(pose->x + c * right + s * up);
+            const int sy = (int)lrintf(pose->y - (c * up - s * right));
+            if (sx < 0 || sx >= DASH_WIDE_W || sy < 0 || sy >= DASH_WIDE_H) continue;
+            const int at = sy * DASH_WIDE_W + sx;
+            if (d->rgba[(size_t)at * 4 + 3] >= 128) row[x] = value >= 0 ? (uint8_t)value : d->index[at];
+        }
+    }
+}
+
+int dash_wide_angles_read(const char *text, size_t size, float *radians, int most)
+{
+    for (size_t at = 0; at < size; at++) {
+        if ((at > 0 && text[at - 1] != '\n') || size - at < 13 || memcmp(text + at, "wiper_angles=", 13) != 0) continue;
+        char line[128];
+        snprintf(line, sizeof line, "%.*s", (int)(size - at - 13 < sizeof line - 1 ? size - at - 13 : sizeof line - 1), text + at + 13);
+        line[strcspn(line, "\r\n")] = '\0';
+        int n = 0, used = 0;
+        float degrees = 0.0f;
+        for (const char *p = line; n < most && sscanf(p, "%f%n", &degrees, &used) == 1; p += used) radians[n++] = degrees * (3.14159265f / 180.0f);
+        return n;
+    }
+    return 0;
 }
