@@ -1,0 +1,88 @@
+#!/usr/bin/env python3
+"""tools/dash_wide_art.py: a generated dash picture (flat green glass) becomes a wide dash art: glass clear, the CD frame's place clear but for the fade bands and the roof rows, the car's
+door mirror box clear, a `mirror=` line written, and the art's own check refuses a picture that covers the CD's."""
+import importlib.util
+import os
+import subprocess
+import sys
+import tempfile
+
+here = os.path.dirname(os.path.abspath(__file__))
+tool_path = os.path.join(here, "..", "tools", "dash_wide_art.py")
+spec = importlib.util.spec_from_file_location("dash_wide_art", tool_path)
+tool = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(tool)
+failures = 0
+
+
+def check(name, got, want):
+    global failures
+    if got != want:
+        failures += 1
+        print("FAIL %s: got %r, want %r" % (name, got, want))
+
+
+GREEN, DARK, RED, BLUE = (0, 255, 0), (20, 20, 20), (200, 30, 30), (30, 30, 200)
+
+
+def source(path, w, h):
+    """a w x h generated picture: green glass; a dark roof over its first 130 art rows; a dark left pillar; a red door mirror at the (scaled) art place 330..350 x 400..420 (the rx7's box); blue dash in the middle"""
+    sx, sy = w / tool.W, h / tool.H
+
+    def pixel(x, y):
+        ax, ay = x / sx, y / sy
+        if ay < 130:
+            return DARK
+        if 330 <= ax < 350 and 400 <= ay < 420:
+            return RED
+        if 500 <= ax < 900 and 300 <= ay < 500:
+            return BLUE
+        if ax < 420:
+            return DARK
+        return GREEN
+    rows = [b"".join(bytes(pixel(x, y)) for x in range(w)) for y in range(h)]
+    raw = b"".join(b"\0" + row for row in rows)
+    open(path, "wb").write(b"\x89PNG\r\n\x1a\n" + tool.chunk(b"IHDR", tool.struct.pack(">IIBBBBB", w, h, 8, 2, 0, 0, 0)) + tool.chunk(b"IDAT", tool.zlib.compress(raw)) + tool.chunk(b"IEND", b""))
+
+
+def run(car, size, out):
+    picture = os.path.join(out, "in-%s-%d.png" % (car, size[0]))
+    source(picture, *size)
+    done = subprocess.run([sys.executable, "-I", tool_path, car, picture, out], capture_output=True, text=True)
+    check("%s runs" % car, (done.returncode, done.stderr[-200:]), (0, ""))
+    return done
+
+
+def alpha(rows, x, y):
+    return rows[y][x * 4 + 3]
+
+
+with tempfile.TemporaryDirectory() as out:
+    run("rx7", (1493, 640), out)    # a 1493 wide picture is scaled too
+    run("911", (1496, 640), out)
+    _, _, rx7 = tool.png_read(os.path.join(out, "MRX7.png"), alpha=True)
+    _, _, p911 = tool.png_read(os.path.join(out, "P911.png"), alpha=True)
+    check("size", (len(rx7), len(rx7[0]) // 4), (tool.H, tool.W))
+    check("glass is clear", alpha(rx7, 1100, 300), 0)
+    check("the roof is opaque", alpha(rx7, 100, 200 - 150), 255)
+    check("the left pillar is opaque", alpha(p911, 100, 300), 255)
+    check("a door mirror stays without a box", alpha(p911, 340, 410), 255)
+    check("a door mirror in the box is glass", alpha(rx7, 340, 410), 0)
+    check("the pillar outside the box stays", alpha(rx7, 100, 300), 255)
+    check("the CD's place is clear: its dash", alpha(p911, 700, 400), 0)
+    check("the join is opaque at the frame's edge", alpha(p911, 352, 400), 255)
+    fade = [alpha(p911, x, 400) for x in range(tool.FRAME_X, tool.FRAME_X + tool.FADE_LEFT + 1)]
+    check("the fade is nothing past its band", fade[-1], 0)
+    check("the fade is monotonic", fade == sorted(fade, reverse=True), True)
+    _, _, roof = tool.png_read(os.path.join(out, "P911.png"), alpha=True)
+    check("the roof rows over the CD's picture are opaque", alpha(roof, 700, 110), 255)
+    mirror = open(os.path.join(out, "MRX7.txt")).read()
+    check("mirror line", [l for l in mirror.splitlines() if l.startswith("mirror=")][0].split()[0], "mirror=960")
+    check("art passes its check", tool.check(rx7), [])
+    covered = [bytearray(row) for row in rx7]
+    covered[300][700 * 4 + 3] = 255
+    check("a picture covering the CD's is refused", len(tool.check([bytes(r) for r in covered])), 1)
+    done = subprocess.run([sys.executable, "-I", tool_path, "--check", os.path.join(out, "MRX7.png")], capture_output=True, text=True)
+    check("--check of good art", (done.returncode, "fine" in done.stdout), (0, True))
+
+sys.exit(1 if failures else 0)
