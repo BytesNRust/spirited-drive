@@ -390,6 +390,28 @@ static void test_the_device_type_drives_what_the_device_is(void)
     settle(generation);
 }
 
+/* #549: a Fanatec base in a PlayStation compatibility mode says nothing of being a wheel; its IDs do */
+static void test_a_wheel_base_in_compatibility_mode_is_a_wheel(void)
+{
+    SDL_VirtualJoystickDesc d;
+    SDL_INIT_INTERFACE(&d);
+    d.type = SDL_JOYSTICK_TYPE_UNKNOWN;
+    d.name = "FANATEC WHEEL(PS5 / PS4 MODE)";
+    d.naxes = 6, d.nbuttons = 14, d.nhats = 1;
+    d.vendor_id = 0x0eb7, d.product_id = 0x0e07;
+    const unsigned before = platform_joy_generation();
+    const SDL_JoystickID id = SDL_AttachVirtualJoystick(&d);
+    CHECK(id != 0);
+    settle(before);
+    RawPad raw;
+    CHECK(platform_joy_raw(0, &raw));
+    CHECK_EQ_INT(raw.wheel, 1);
+    CHECK_EQ_INT(raw.overridden, 0);   /* detected, not forced */
+    const unsigned after = platform_joy_generation();
+    SDL_DetachVirtualJoystick(id);
+    settle(after);
+}
+
 int main(void)
 {
     setenv("SDL_VIDEO_DRIVER", "dummy", 1);
@@ -408,6 +430,7 @@ int main(void)
     test_road_and_impacts_scale_their_own_effects();
     test_a_wheels_resting_pedal_is_not_a_held_menu_direction();
     test_the_device_type_drives_what_the_device_is();
+    test_a_wheel_base_in_compatibility_mode_is_a_wheel();
     SDL_Quit();
     return TEST_REPORT();
 }

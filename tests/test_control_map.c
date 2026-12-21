@@ -1171,6 +1171,16 @@ static void test_a_wheels_forces_are_mirrored_by_default(void)
     CHECK_EQ_INT(control_map_ffb_degrees(&c, 0, 270), 90);
 }
 
+/* #549: the bases seen as plain joysticks in PlayStation compatibility mode, by their IDs; a maker's other parts (pedals) are not wheels */
+static void test_known_wheels_by_id(void)
+{
+    CHECK_EQ_INT(control_map_known_wheel(0x0eb7, 0x0e07), 1);
+    CHECK_EQ_INT(control_map_known_wheel(0x0eb7, 0x0e04), 1);
+    CHECK_EQ_INT(control_map_known_wheel(0x0eb7, 0x6204), 0);
+    CHECK_EQ_INT(control_map_known_wheel(0x046d, 0x0e07), 0);
+    CHECK_EQ_INT(control_map_known_wheel(0, 0), 0);
+}
+
 int main(void)
 {
     test_force_strength_scales_the_games_level();
@@ -1207,6 +1217,7 @@ int main(void)
     test_a_pad_and_a_stick_at_the_default_rotation_steer_as_before();
     test_the_rotation_below_360_reaches_a_stick_too();
     test_the_device_type_overrides_sdls();
+    test_known_wheels_by_id();
     test_which_wheels_sdl_sets_the_range_of();
     test_the_end_stop_reaches_a_wheel_without_a_file();
     test_the_named_curves_steer_through_their_linearity();

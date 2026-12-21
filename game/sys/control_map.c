@@ -494,6 +494,11 @@ int control_map_wheel_stop(const PortControls *c, const RawPad *raw)
     return rotation >= turn ? STICK_MAX : (int)((long long)STICK_MAX * rotation / turn);
 }
 
+int control_map_known_wheel(unsigned vendor, unsigned product)
+{
+    return vendor == 0x0eb7 && (product == 0x0e04 || product == 0x0e07);   /* CSL Elite PS4 Comp. Mode and PS5/PS4 Mode: 6 axes, 14 buttons, no force feedback */
+}
+
 int control_map_wheel_sets_range(unsigned vendor, unsigned product)   /* SDL_hidapi_lg4ff.c's SetRange: the Driving Force Pro and GT, G25, G27 and G29 */
 {
     return vendor == 0x046d && (product == 0xc298 || product == 0xc29a || product == 0xc299 || product == 0xc29b || product == 0xc24f);

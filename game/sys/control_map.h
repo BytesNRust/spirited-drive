@@ -44,6 +44,8 @@ int control_map_wheel_rotation(const PortControls *c);
 /* #549: whether the device is taken to be a wheel: the player's Device type, or with Auto what SDL says (`detected`) */
 int control_map_is_wheel(const PortControls *c, int detected);
 int control_map_wheel_stop(const PortControls *c, const RawPad *raw);
+/* wheel bases that do not say they are one (#549): a Fanatec in a PlayStation compatibility mode */
+int control_map_known_wheel(unsigned vendor, unsigned product);
 /* SDL drives these Logitech wheels itself and can set their range (SDL_HIDAPI_LG4FF_RANGE); 1 for them */
 int control_map_wheel_sets_range(unsigned vendor, unsigned product);
 

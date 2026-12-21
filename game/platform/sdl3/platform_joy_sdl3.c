@@ -48,7 +48,7 @@ static int devices;
 /* the force-feedback device: a haptic one, else a joystick that rumbles */
 static SDL_Haptic *haptic;
 static SDL_Joystick *rumbler;
-static int forces_sdl_wheel;            /* SDL says the forces are on a wheel; what counts is forces_on_wheel(), with the player's Device type over it (#549) */
+static int forces_detected_wheel;            /* the forces are on a wheel as detected; what counts is forces_on_wheel(), with the player's Device type over it (#549) */
 static SDL_Joystick *forces_stick;      /* the wheel or pad the forces are on */
 static int centring_sent = -1;   /* W5: the spring's coefficient last given to the device (-1: none running), so it is touched only on change */
 static bool stop_spring_on;      /* W4: the end-stop spring is what the device plays (update_wheel_spring); on SDL's Logitech driver's one spring slot the centring leaves it alone */
@@ -105,10 +105,16 @@ static int wheel_turn_of_id(SDL_JoystickID id)
     return lg_range_applied > 0 && lg_driver_of_id(id) ? lg_range_applied : 0;
 }
 
+/* SDL's word, or the IDs of a base that does not say it is a wheel */
+static bool wheel_of_id(SDL_JoystickID id)
+{
+    return SDL_GetJoystickTypeForID(id) == SDL_JOYSTICK_TYPE_WHEEL || control_map_known_wheel((unsigned)SDL_GetJoystickVendorForID(id), (unsigned)SDL_GetJoystickProductForID(id));
+}
+
 /* what a device is, for the pick among several: looked at through a handle opened and let go again (no slot is touched), and written in the log, every one of them */
 static JoyRankKey probe(SDL_JoystickID id, bool full)
 {
-    JoyRankKey key = { 0, SDL_GetJoystickTypeForID(id) == SDL_JOYSTICK_TYPE_WHEEL, SDL_IsGamepad(id), 0 };
+    JoyRankKey key = { 0, wheel_of_id(id), SDL_IsGamepad(id), 0 };
     Uint32 features = 0;
     int buttons = 0, hats = 0;
     SDL_Joystick *j = SDL_OpenJoystick(id);
@@ -262,10 +268,10 @@ static SDL_Joystick *device_of(int device)
 
 static SDL_Gamepad *pad_of(int device) { return device_of(device) != NULL ? pads[device] : NULL; }
 
-/* #549: what the device is taken to be (the player's Device type over SDL's word); returns SDL's word */
+/* #549: what the device is taken to be (the player's Device type over the detection); returns what was detected */
 static int set_wheel_type(SDL_Joystick *j, RawPad *out)
 {
-    const int detected = SDL_GetJoystickType(j) == SDL_JOYSTICK_TYPE_WHEEL;
+    const int detected = wheel_of_id(SDL_GetJoystickID(j));
     out->wheel = control_map_is_wheel(bindings(), detected);
     out->overridden = out->wheel != detected;
     if (out->wheel) out->wheel_turn = wheel_turn_of_id(SDL_GetJoystickID(j));
@@ -335,7 +341,7 @@ static const PortControls *bindings(void)
     return &controls;
 }
 
-static bool forces_on_wheel(void) { return control_map_is_wheel(bindings(), forces_sdl_wheel); }
+static bool forces_on_wheel(void) { return control_map_is_wheel(bindings(), forces_detected_wheel); }
 
 static void update_wheel_spring(void);
 
@@ -500,7 +506,7 @@ bool platform_forces_open(int device)
     platform_forces_close();
     SDL_Joystick *j = device_of(device);
     if (j == NULL) return false;
-    forces_sdl_wheel = SDL_GetJoystickType(j) == SDL_JOYSTICK_TYPE_WHEEL;
+    forces_detected_wheel = wheel_of_id(SDL_GetJoystickID(j));
     forces_stick = j;
     if (start_haptic() && SDL_IsJoystickHaptic(j)) {
         haptic = SDL_OpenHapticFromJoystick(j);
