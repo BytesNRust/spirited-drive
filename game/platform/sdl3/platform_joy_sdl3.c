@@ -48,7 +48,7 @@ static int devices;
 /* the force-feedback device: a haptic one, else a joystick that rumbles */
 static SDL_Haptic *haptic;
 static SDL_Joystick *rumbler;
-static int forces_wheel;                /* the forces are on a wheel: what ffb_invert's auto goes by */
+static int forces_sdl_wheel;            /* SDL says the forces are on a wheel; what counts is forces_on_wheel(), with the player's Device type over it (#549) */
 static SDL_Joystick *forces_stick;      /* the wheel or pad the forces are on */
 static int centring_sent = -1;   /* W5: the spring's coefficient last given to the device (-1: none running), so it is touched only on change */
 static bool stop_spring_on;      /* W4: the end-stop spring is what the device plays (update_wheel_spring); on SDL's Logitech driver's one spring slot the centring leaves it alone */
@@ -219,7 +219,7 @@ static bool start(void)
 {
     if (started) return !start_failed;
     started = true;
-    set_wheel_range(control_map_wheel_rotation(bindings()));
+    if (bindings()->device_type != DEVICE_GAMEPAD) set_wheel_range(control_map_wheel_rotation(bindings()));   /* a wheel taken for a gamepad is shared out in software alone */
     if (!SDL_InitSubSystem(SDL_INIT_GAMEPAD)) {  /* the joystick subsystem with it */
         start_failed = true;
         return false;
@@ -262,13 +262,22 @@ static SDL_Joystick *device_of(int device)
 
 static SDL_Gamepad *pad_of(int device) { return device_of(device) != NULL ? pads[device] : NULL; }
 
+/* #549: what the device is taken to be (the player's Device type over SDL's word); returns SDL's word */
+static int set_wheel_type(SDL_Joystick *j, RawPad *out)
+{
+    const int detected = SDL_GetJoystickType(j) == SDL_JOYSTICK_TYPE_WHEEL;
+    out->wheel = control_map_is_wheel(bindings(), detected);
+    out->overridden = out->wheel != detected;
+    if (out->wheel) out->wheel_turn = wheel_turn_of_id(SDL_GetJoystickID(j));
+    return detected;
+}
+
 /* the pad's buttons and axes, all of them, in SDL_Gamepad's numbers */
 static void raw_of_gamepad(SDL_Gamepad *pad, RawPad *out)
 {
     SDL_zerop(out);
     out->gamepad = 1;
-    out->wheel = SDL_GetJoystickType(SDL_GetGamepadJoystick(pad)) == SDL_JOYSTICK_TYPE_WHEEL;
-    if (out->wheel) out->wheel_turn = wheel_turn_of_id(SDL_GetJoystickID(SDL_GetGamepadJoystick(pad)));
+    set_wheel_type(SDL_GetGamepadJoystick(pad), out);
     out->buttons = SDL_GAMEPAD_BUTTON_COUNT < RAW_MAX_BUTTONS ? SDL_GAMEPAD_BUTTON_COUNT : RAW_MAX_BUTTONS;
     out->axes = SDL_GAMEPAD_AXIS_COUNT < RAW_MAX_AXES ? SDL_GAMEPAD_AXIS_COUNT : RAW_MAX_AXES;
     for (int k = 0; k < out->buttons; k++) out->button[k] = SDL_GetGamepadButton(pad, (SDL_GamepadButton)k) ? 1 : 0;
@@ -310,11 +319,10 @@ static void raw_of_joystick(SDL_Joystick *j, RawPad *out)
     out->buttons = buttons < RAW_MAX_BUTTONS ? buttons : RAW_MAX_BUTTONS;
     out->axes = axes < RAW_MAX_AXES ? axes : RAW_MAX_AXES;
     out->hats = hats < RAW_MAX_HATS ? hats : RAW_MAX_HATS;
-    out->wheel = SDL_GetJoystickType(j) == SDL_JOYSTICK_TYPE_WHEEL;
-    if (out->wheel) out->wheel_turn = wheel_turn_of_id(SDL_GetJoystickID(j));
+    const int detected = set_wheel_type(j, out);
     for (int k = 0; k < out->buttons; k++) out->button[k] = SDL_GetJoystickButton(j, k) ? 1 : 0;
     for (int k = 0; k < out->axes; k++) out->axis[k] = SDL_GetJoystickAxis(j, k);
-    if (out->wheel) mark_unreported(j, out);
+    if (out->wheel || detected) mark_unreported(j, out);   /* the axes' silence is the hardware's, whatever it is taken for */
     for (int k = 0; k < out->hats; k++) out->hat[k] = SDL_GetJoystickHat(j, k);
 }
 
@@ -326,6 +334,8 @@ static const PortControls *bindings(void)
     if (!controls_known) controls = port_controls_load(), controls_known = true;
     return &controls;
 }
+
+static bool forces_on_wheel(void) { return control_map_is_wheel(bindings(), forces_sdl_wheel); }
 
 static void update_wheel_spring(void);
 
@@ -490,7 +500,7 @@ bool platform_forces_open(int device)
     platform_forces_close();
     SDL_Joystick *j = device_of(device);
     if (j == NULL) return false;
-    forces_wheel = SDL_GetJoystickType(j) == SDL_JOYSTICK_TYPE_WHEEL;
+    forces_sdl_wheel = SDL_GetJoystickType(j) == SDL_JOYSTICK_TYPE_WHEEL;
     forces_stick = j;
     if (start_haptic() && SDL_IsJoystickHaptic(j)) {
         haptic = SDL_OpenHapticFromJoystick(j);
@@ -525,7 +535,12 @@ void platform_forces_close(void)
  * whose own range is the rotation, a stick and a pad have none: nothing is run (or an earlier one is stopped) */
 static void update_wheel_spring(void)
 {
-    if (haptic == NULL || !forces_wheel || forces_stick == NULL) return;
+    if (haptic == NULL || forces_stick == NULL) return;
+    if (!forces_on_wheel()) {   /* the Device type changed under a running spring */
+        stop_effect(spring_effect);
+        stop_spring_on = false;
+        return;
+    }
     RawPad r;
     SDL_zero(r);
     r.wheel = 1;
@@ -555,7 +570,7 @@ void platform_forces_jolt(int strength, int direction, int ms)
         SDL_zero(e);
         e.constant.type = SDL_HAPTIC_CONSTANT;
         e.constant.direction.type = SDL_HAPTIC_POLAR;
-        e.constant.direction.dir[0] = control_map_ffb_degrees(bindings(), forces_wheel, direction) * CENTI_DEGREES;
+        e.constant.direction.dir[0] = control_map_ffb_degrees(bindings(), forces_on_wheel(), direction) * CENTI_DEGREES;
         e.constant.length = (Uint32)(ms > 0 ? ms : 0);
         e.constant.level = level_of(strength, bindings()->ffb_impacts);
         run_effect(&jolt_effect, &e);
@@ -620,7 +635,7 @@ void platform_forces_vector(int x, int y)
     SDL_HapticEffect e;
     SDL_zero(e);
     e.constant.type = SDL_HAPTIC_CONSTANT;
-    const JoyVectorForce f = joy_vector_force(forces_wheel, control_map_ffb_x(bindings(), forces_wheel, x), y);
+    const JoyVectorForce f = joy_vector_force(forces_on_wheel(), control_map_ffb_x(bindings(), forces_on_wheel(), x), y);
     if (f.steering_axis) {
         e.constant.direction.type = SDL_HAPTIC_STEERING_AXIS;   /* a wheel's steering axis alone: no y, the level carries the side */
     } else {
@@ -635,7 +650,7 @@ void platform_forces_vector(int x, int y)
 
 void platform_forces_slip(int strength, int hz, int road)
 {
-    if (haptic == NULL || !forces_wheel) return;
+    if (haptic == NULL || !forces_on_wheel()) return;
     if (strength <= 0 || (SDL_GetHapticFeatures(haptic) & SDL_HAPTIC_SINE) == 0) {
         stop_effect(slip_effect);
         slip_running = false;
@@ -653,11 +668,11 @@ void platform_forces_slip(int strength, int hz, int road)
     slip_running = slip_effect >= 0;
 }
 
-bool platform_forces_wheel(void) { return haptic != NULL && forces_wheel; }
+bool platform_forces_wheel(void) { return haptic != NULL && forces_on_wheel(); }
 
 void platform_forces_torque(int torque, int centring)
 {
-    if (haptic == NULL || !forces_wheel) return;
+    if (haptic == NULL || !forces_on_wheel()) return;
     platform_forces_vector(control_map_force(torque, bindings()->ffb_steer), 0);   /* the steering axis alone, the sign of Invert FFB and the strength as the vector's */
     /* the spring follows the force strength as the torque does; the end stop's spring, when it runs, has the one spring slot of SDL's Logitech driver */
     const int strength = control_map_force(control_map_force(centring, bindings()->ffb_centring), bindings()->ffb_strength);

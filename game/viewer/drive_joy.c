@@ -308,8 +308,8 @@ int32_t drive_joy_forces_test(const PortControls *c, int32_t step)
     if (step == 0 && !platform_forces_open(start.found ? start.device : 0)) return 0;
     const PortControls saved = platform_controls_get();
     PortControls push = *c;
+    platform_controls_set(&push);   /* the page's Device type decides whether this is a wheel (#549) */
     if (platform_forces_wheel()) {   /* a wheel: each effect apart, at the screen's strengths (the impact at the Impacts row's): steps 0 and 1 the steering force each way, 3 the centring, 4 a slip, 5 the road's texture, 6 an impact */
-        platform_controls_set(&push);
         platform_forces_torque(0, 0);
         platform_forces_slip(0, 0, 0);
         if (step == 0 || step == 1) platform_forces_torque(step == 0 ? FULL : -FULL, 0);

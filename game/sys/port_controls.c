@@ -174,6 +174,10 @@ static void apply(PortControls *c, int *plain, Seen *seen, const char *key, cons
             if (parse_scancode(value, &code)) c->key[k] = code, c->keys_custom = 1;
             return;
         }
+    if (strcmp(key, "device_type") == 0) {
+        c->device_type = strcmp(value, "wheel") == 0 ? DEVICE_WHEEL : strcmp(value, "gamepad") == 0 ? DEVICE_GAMEPAD : DEVICE_AUTO;
+        return;
+    }
     if (strcmp(key, "pad_device") == 0) {
         size_t n = strlen(value);
         int ok = n > 0 && n < PAD_GUID_SIZE;
@@ -374,6 +378,11 @@ size_t port_controls_format(const PortControls *c, char *out, size_t size)
                                k == PEDAL_GAS ? "gas" : "brake", t->endstop >= ENDSTOP_MIN && t->endstop <= ENDSTOP_MAX ? t->endstop : ENDSTOP_MAX,
                                k == PEDAL_GAS ? "gas" : "brake", t->linearity >= LINEARITY_MIN && t->linearity <= LINEARITY_MAX ? t->linearity : LINEARITY_MIN,
                                k == PEDAL_GAS ? "gas" : "brake", t->invert == 1);
+        if (m < 0 || (size_t)m >= size - used) return 0;
+        used += (size_t)m;
+    }
+    if (c->device_type == DEVICE_WHEEL || c->device_type == DEVICE_GAMEPAD) {   /* auto writes nothing */
+        const int m = snprintf(out + used, size - used, "device_type=%s\n", c->device_type == DEVICE_WHEEL ? "wheel" : "gamepad");
         if (m < 0 || (size_t)m >= size - used) return 0;
         used += (size_t)m;
     }

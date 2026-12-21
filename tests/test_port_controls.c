@@ -579,8 +579,26 @@ static void test_the_forces_inversion_is_auto_unless_said(void)
     CHECK_EQ_INT(port_controls_parse(bad, strlen(bad)).ffb_invert, -1);
 }
 
+/* #549: the Device type: Auto (not written), wheel or gamepad; anything else is Auto */
+static void test_the_device_type_in_the_file(void)
+{
+    char text[4096];
+    PortControls c = port_controls_defaults();
+    size_t n = port_controls_format(&c, text, sizeof text);
+    CHECK(n > 0 && strstr(text, "device_type") == NULL);
+    for (int type = DEVICE_WHEEL; type <= DEVICE_GAMEPAD; type++) {
+        c.device_type = type;
+        n = port_controls_format(&c, text, sizeof text);
+        CHECK(n > 0 && strstr(text, type == DEVICE_WHEEL ? "device_type=wheel\n" : "device_type=gamepad\n") != NULL);
+        CHECK_EQ_INT(port_controls_parse(text, n).device_type, type);
+    }
+    const char *junk = "device_type=joystick\n";
+    CHECK_EQ_INT(port_controls_parse(junk, strlen(junk)).device_type, DEVICE_AUTO);
+}
+
 int main(void)
 {
+    test_the_device_type_in_the_file();
     test_defaults_are_todays_pad();
     test_race_menu_row_defaults_and_round_trips();
     test_round_trip();

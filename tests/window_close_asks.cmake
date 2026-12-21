@@ -125,7 +125,7 @@ if(noted EQUAL -1)
     red("Customize with a changed row: the question does not carry the lost-changes note: ${walk_err}")
 endif()
 # Controls Setup, a Game controller row changed (saved at Done only): the same note
-walk(controls_edit "${to_game_mode},300:CLICK:310:215,0:WAIT:mark:screen=name_box:${step},500:TEXT:R,500:ENTER,0:WAIT:mark:screen=central:${step},500:CLICK:215:450,0:WAIT:mark:screen=options:${step},500:CLICK:80:285,0:WAIT:mark:screen=controls_hub:${step},500:CLICK:100:291,0:WAIT:mark:screen=controls_tune:${step},500:DOWN,500:RIGHT,500:RIGHT,500:CLOSE,0:WAIT:mark:yes_no:30,500:N,0:WAIT:mark:never:3")
+walk(controls_edit "${to_game_mode},300:CLICK:310:215,0:WAIT:mark:screen=name_box:${step},500:TEXT:R,500:ENTER,0:WAIT:mark:screen=central:${step},500:CLICK:215:450,0:WAIT:mark:screen=options:${step},500:CLICK:80:285,0:WAIT:mark:screen=controls_hub:${step},500:CLICK:100:315,0:WAIT:mark:screen=controls_tune:${step},500:DOWN,500:RIGHT,500:RIGHT,500:CLOSE,0:WAIT:mark:yes_no:30,500:N,0:WAIT:mark:never:3")
 string(FIND "${walk_log}" "mark:close_unsaved" noted)
 if(noted EQUAL -1)
     red("Controls Setup with a changed row: the question does not carry the lost-changes note: ${walk_err}")

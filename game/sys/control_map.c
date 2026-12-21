@@ -482,10 +482,15 @@ int control_map_wheel_rotation(const PortControls *c)
     return c->wheel_rotation >= WHEEL_ROTATION_MIN && c->wheel_rotation <= WHEEL_ROTATION_MAX ? c->wheel_rotation : WHEEL_ROTATION_DEFAULT;
 }
 
+int control_map_is_wheel(const PortControls *c, int detected)
+{
+    return c->device_type == DEVICE_WHEEL ? 1 : c->device_type == DEVICE_GAMEPAD ? 0 : detected != 0;
+}
+
 int control_map_wheel_stop(const PortControls *c, const RawPad *raw)
 {
-    if (!raw->wheel) return STICK_MAX;
-    const int rotation = control_map_wheel_rotation(c), turn = raw->wheel_turn > 0 ? raw->wheel_turn : WHEEL_ROTATION_MAX;
+    const int turn = !raw->wheel ? WHEEL_ROTATION_DEFAULT : raw->wheel_turn > 0 ? raw->wheel_turn : WHEEL_ROTATION_MAX;   /* #549: a stick counts as the default turn: under it, a share of its travel */
+    const int rotation = control_map_wheel_rotation(c);
     return rotation >= turn ? STICK_MAX : (int)((long long)STICK_MAX * rotation / turn);
 }
 
@@ -494,7 +499,7 @@ int control_map_wheel_sets_range(unsigned vendor, unsigned product)   /* SDL_hid
     return vendor == 0x046d && (product == 0xc298 || product == 0xc29a || product == 0xc299 || product == 0xc29b || product == 0xc24f);
 }
 
-/* the wheel's steering value (-32768..32767) taken to the player's rotation: the push at the rotation's end is the full steer. The wheel's whole turn, or any other device, as it came */
+/* the wheel's steering value (-32768..32767) taken to the player's rotation: the push at the rotation's end is the full steer. The device's whole turn (a stick's at the default 360 or over), as it came */
 static int rotated(const PortControls *c, const RawPad *r, int s)
 {
     const int stop = control_map_wheel_stop(c, r);

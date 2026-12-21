@@ -17,7 +17,6 @@
 #include "game/frontend/controls_plus_private.h"
 
 int wheel_buttons_page;
-int wheel_feedback_page;
 
 int controls_plus_bar(const PortControls *c, const RawPad *raw, int bar)
 {
@@ -130,7 +129,7 @@ static void capture(Run *r, int act, int add, const ControlsMenuState *st, const
     if (several) {
         have = 0;
         for (int i = 0; i < devices; i++) have_dev[i] = o->plus_device_raw(o->ctx, i, &rests[i]) != 0, have |= have_dev[i];
-    } else have = o->pad_raw(o->ctx, &rest) != 0;
+    } else have = read_pad(st, o, &rest);
     r->have_pad = have;
     ControlSource got = { SRC_NONE, 0, 0, 0 };
     r->capturing = act;
@@ -145,7 +144,7 @@ static void capture(Run *r, int act, int add, const ControlsMenuState *st, const
                     got = control_map_detect(&rests[i], &now, 0);
                     if (got.kind != SRC_NONE) winner = i;
                 }
-        } else if (have && o->pad_raw(o->ctx, &now)) got = control_map_detect(&rest, &now, 0);
+        } else if (have && read_pad(st, o, &now)) got = control_map_detect(&rest, &now, 0);
     }
     drain(o);
     o->deadline_set(o->ctx, WAIT);   /* the screen's idle wait again: a capture's may have run out */
@@ -352,6 +351,7 @@ static void choose(Run *r, const ControlsMenuState *st, const ControlsMenuOps *o
             if (id == HUB_TEST) {}   /* only a line to read */
             else if (id == HUB_RESTORE) restore_all(r, st);
             else if (id == HUB_DEVICE) step_device(r, 1, st, o);
+            else if (id == HUB_TYPE) step_type(r, 1, st);
             else enter_page(r, HUB_ROW_PAGE[id], st, o);
         } else if (r->page == KEYBOARD_PAGE && r->selected == key_rows(r)) {
             port_controls_reset_keys(st->plus->port);   /* config.dat's keys again */
@@ -425,6 +425,9 @@ static void step(Run *r, uint16_t k, const ControlsMenuState *st, const Controls
         move_to(r, r->selected, o);
     } else if (r->page == HUB_PAGE && r->selected == HUB_DEVICE && (k == LEFT || k == RIGHT)) {
         step_device(r, k == RIGHT ? 1 : -1, st, o);
+    } else if (r->page == HUB_PAGE && r->selected == HUB_TYPE && (k == LEFT || k == RIGHT)) {
+        step_type(r, k == RIGHT ? 1 : -1, st);
+        o->sound(o->ctx, CHOSEN);
     } else if (is_invert_row(r, r->selected) && (k == LEFT || k == RIGHT)) {
         toggle_invert(r, st, o);
         o->sound(o->ctx, CHOSEN);
@@ -457,9 +460,8 @@ ControlsPageResult controls_plus_run(const ControlsMenuState *st, const Controls
               .three = st->plus->port_three_pages != 0, .hide_look_back = st->plus->hide_look_back != 0, .restomod = st->plus->restomod != 0 };
     snprintf(r.start_guid, sizeof r.start_guid, "%s", st->plus->port->pad_guid);
     mark_page(HUB_PAGE);
-    if (o->pad_raw(o->ctx, &pad)) r.gamepad = pad.gamepad, r.auto_linear = !pad.gamepad || pad.wheel, r.wheel = pad.wheel != 0, r.test_have = 1, r.test_rest = pad, r.menu_wheel = pad.wheel && !pad.gamepad;
+    if (read_pad(st, o, &pad)) r.gamepad = pad.gamepad, r.auto_linear = !pad.gamepad || pad.wheel, r.wheel = pad.wheel != 0, r.test_have = 1, r.test_rest = pad, r.menu_wheel = pad.wheel && !pad.gamepad;
     wheel_buttons_page = r.menu_wheel;
-    wheel_feedback_page = r.wheel;
     if (st->controls != NULL && st->german != NULL) port_controls_key_defaults(st->controls, *st->german, r.key_defaults);
     move_to(&r, r.selected, o);
     do {
@@ -473,7 +475,7 @@ ControlsPageResult controls_plus_run(const ControlsMenuState *st, const Controls
         if (*st->buttons == 0) r.released = 1;
         o->pointer_activate_if_moved(o->ctx);
         uint16_t k = (uint16_t)o->key(o->ctx);
-        if (r.page == HUB_PAGE) poll_test(&r, o);
+        if (r.page == HUB_PAGE) poll_test(&r, o, st);
         else if (tune_page(&r)) poll_bars(&r, o, st);
         /* on Test the controller's accept and cancel (they arrive as Enter, Space and Escape, with a pad button held) only show on its line */
         if (r.page == HUB_PAGE && r.selected == HUB_TEST && r.pad_down && (k == SPACE || k == ENTER || k == ESCAPE)) {

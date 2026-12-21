@@ -11,7 +11,7 @@ static int hub_arrow_room(const ControlsMenuOps *o)
 
 static void draw_hub(Run *r, const ControlsMenuState *st, const ControlsMenuOps *o)
 {
-    static const char *const LABEL[HUB_ROWS] = { "Assignments", "Hotkeys", "Device", "Test", "Assignments", "Tuning", "Hotkeys", "Restore all defaults" };
+    static const char *const LABEL[HUB_ROWS] = { "Assignments", "Hotkeys", "Device", "Device type", "Test", "Assignments", "Tuning", "Hotkeys", "Restore all defaults" };
     char value[64];
     if (o->plus_header != NULL) {
         o->plus_header(o->ctx, "Keyboard", LABEL_X, HUB_HEADER_KEYBOARD_Y, VALUE_RIGHT - LABEL_X);
@@ -27,6 +27,10 @@ static void draw_hub(Run *r, const ControlsMenuState *st, const ControlsMenuOps 
             const int good = device_text(st, o, value, sizeof value);
             if (!good) words(o, STYLE_RED, value, VALUE_RIGHT - o->plus_text_width(o->ctx, value), y);   /* none connected, or the chosen one not there */
             else text_right(o, lit, value, VALUE_RIGHT, y);
+        } else if (row == HUB_TYPE) {
+            static const char *const TYPE[DEVICE_TYPES] = { "Auto", "Wheel", "Gamepad" };
+            const int type = st->plus->port->device_type;
+            text_right(o, lit, TYPE[type >= 0 && type < DEVICE_TYPES ? type : DEVICE_AUTO], VALUE_RIGHT, y);
         } else if (row == HUB_TEST) {
             if (!r->test_have) {
                 static const char NONE[] = "No controller";
@@ -96,7 +100,7 @@ static void draw_row(Run *r, const ControlsMenuState *st, const ControlsMenuOps 
         if (r->notice != NULL) words(o, STYLE_RED, r->notice, VALUE_RIGHT - o->plus_text_width(o->ctx, r->notice), y);
     } else if (is_invert_row(r, row)) {
         words(o, lit ? STYLE_YELLOW : STYLE_CREAM, "Invert FFB", LABEL_X, y);
-        text_right(o, lit, control_map_ffb_inverted(st->plus->port, wheel_now(o)) ? "On" : "Off", VALUE_RIGHT, y);
+        text_right(o, lit, control_map_ffb_inverted(st->plus->port, wheel_now(st, o)) ? "On" : "Off", VALUE_RIGHT, y);
     } else if (row < tune_rows(r)) {
         words(o, lit ? STYLE_YELLOW : STYLE_CREAM, TUNE_LABEL[tune_id(r, row)], LABEL_X, y);
         controls_plus_tune_text_on(st->plus->port, tune_id(r, row), r->wheel, value);
