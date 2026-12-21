@@ -3,12 +3,27 @@
 
 #include "game/platform/platform.h"
 #include "game/sys/data_root.h"
+#include "game/sys/edition_file.h"
 #include "game/sys/mod_store.h"
 
 const char *installed_state_key(int state)
 {
     static const char *const KEYS[INSTALLED_STATES] = { "ok", "unreadable", "removed" };
     return KEYS[state >= 0 && state < INSTALLED_STATES ? state : INSTALLED_UNREADABLE];
+}
+
+// how many editions name the row's mod, and which, by the names a player gave them
+static void used_by(InstalledRow *row)
+{
+    static char ids[INSTALLED_EDITIONS_MAX][EDITION_ID_MAX + 1];
+    static Edition e;
+    row->used = mod_store_used_by(row->id, ids, INSTALLED_EDITIONS_MAX);
+    for (int k = 0; k < row->used && k < INSTALLED_EDITIONS_MAX; k++) {
+        char why[160];
+        if (!edition_load(ids[k], &e, why, sizeof why)) continue;
+        if (row->editions[0] != '\0') SDL_strlcat(row->editions, ", ", sizeof row->editions);
+        SDL_strlcat(row->editions, e.name, sizeof row->editions);
+    }
 }
 
 static void from_card(InstalledRow *row, const ModStoreEntry *e, int state)
@@ -20,7 +35,7 @@ static void from_card(InstalledRow *row, const ModStoreEntry *e, int state)
     SDL_strlcpy(row->author, e->info.author, sizeof row->author);
     SDL_strlcpy(row->licence, e->info.licence, sizeof row->licence);
     row->state = state;
-    row->used = mod_store_used_in(row->id);
+    used_by(row);
     row->backups = e->backups;
 }
 
@@ -40,7 +55,7 @@ int installed_list(InstalledRow *out, int cap)
         SDL_strlcpy(out[n].id, broken[j].id, sizeof out[n].id);
         SDL_strlcpy(out[n].why, broken[j++].why, sizeof out[n].why);
         out[n].state = INSTALLED_UNREADABLE;
-        out[n].used = mod_store_used_in(out[n].id);
+        used_by(&out[n]);
     }
     const int removed = mod_store_removed(entries, INSTALLED_MAX);
     for (int i = 0; i < removed && n < cap; i++) from_card(&out[n++], &entries[i], INSTALLED_REMOVED);

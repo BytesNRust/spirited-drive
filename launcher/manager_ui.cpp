@@ -233,6 +233,21 @@ void row_actions(Manager *m, int at)
     ImGui::EndDisabled();
 }
 
+// the editions' names on one line: as many whole ones as fit (the first at least), then how many are left out; the whole list is in the tooltip
+void edition_names(const char *names, int count)
+{
+    const float room = ImGui::GetContentRegionAvail().x;
+    char shown[INSTALLED_EDITIONS_TEXT + 16];
+    SDL_strlcpy(shown, names, sizeof shown);
+    for (int kept = count - 1; kept >= 1 && ImGui::CalcTextSize(shown).x > room; --kept) {
+        const char *end = names;
+        for (int i = 0; i < kept && end != nullptr; ++i) end = SDL_strstr(i == 0 ? end : end + 2, ", ");
+        if (end != nullptr) SDL_snprintf(shown, sizeof shown, "%.*s, +%d", static_cast<int>(end - names), names, count - kept);
+    }
+    ImGui::TextUnformatted(shown);
+    if (SDL_strcmp(shown, names) != 0 && ImGui::IsItemHovered()) ImGui::SetTooltip("%s", names);
+}
+
 void installed_row(Manager *m, int i)
 {
     const InstalledRow *row = &m->rows[i];
@@ -264,7 +279,7 @@ void installed_row(Manager *m, int i)
     else if (m->row_withdrawn[i] != nullptr) ImGui::TextWrapped("Withdrawn from the catalogue: %s", m->row_withdrawn[i]);
     else ImGui::TextUnformatted("OK");
     ImGui::TableNextColumn();
-    if (row->used > 0) ImGui::Text(row->used == 1 ? "%d edition" : "%d editions", row->used);
+    if (row->used > 0) edition_names(row->editions, row->used);
     else ImGui::TextDisabled("none");
     ImGui::TableNextColumn();
     row_actions(m, i);
@@ -309,7 +324,7 @@ void installed_page(Manager *m)
     ImGui::TableSetupColumn("Version", ImGuiTableColumnFlags_WidthFixed);
     ImGui::TableSetupColumn("Author", ImGuiTableColumnFlags_WidthStretch, 1.0f);
     ImGui::TableSetupColumn("Status", ImGuiTableColumnFlags_WidthStretch, 1.0f);
-    ImGui::TableSetupColumn("Used in", ImGuiTableColumnFlags_WidthFixed);
+    ImGui::TableSetupColumn("Used in", ImGuiTableColumnFlags_WidthStretch, 1.0f);
     ImGui::TableSetupColumn("", ImGuiTableColumnFlags_WidthFixed);
     ImGui::TableSetupScrollFreeze(0, 1);
     ImGui::TableHeadersRow();

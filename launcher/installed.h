@@ -14,7 +14,7 @@
 extern "C" {
 #endif
 
-enum { INSTALLED_MAX = 256, INSTALL_PATH_MAX = 1024, INSTALL_MESSAGE_MAX = 400 };
+enum { INSTALLED_MAX = 256, INSTALL_PATH_MAX = 1024, INSTALL_MESSAGE_MAX = 400, INSTALLED_EDITIONS_MAX = 256, INSTALLED_EDITIONS_TEXT = 512 };
 
 enum {
     INSTALLED_OK,
@@ -32,6 +32,7 @@ typedef struct {
     char why[160];
     int state;   /* INSTALLED_* */
     int used;    /* editions that name it */
+    char editions[INSTALLED_EDITIONS_TEXT]; /* their names, "Alpha, Beta"; "" when none */
     int backups; /* versions Previous version can bring back */
 } InstalledRow;
 

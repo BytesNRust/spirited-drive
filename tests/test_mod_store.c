@@ -274,6 +274,11 @@ static void test_uninstall_and_restore(void)
     CHECK_EQ_INT(mod_store_used_in("twk"), 2);
     CHECK_EQ_INT(mod_store_used_in("other"), 1);
     CHECK_EQ_INT(mod_store_used_in("../x"), 0);
+    char by[4][EDITION_ID_MAX + 1];   /* the same editions by id, in order; more than there is room for are counted */
+    CHECK_EQ_INT(mod_store_used_by("twk", by, 4), 2);
+    CHECK(strcmp(by[0], "both") == 0 && strcmp(by[1], "solo") == 0);
+    CHECK_EQ_INT(mod_store_used_by("twk", by, 1), 2);
+    CHECK_EQ_INT(mod_store_used_by("../x", by, 4), 0);
 }
 
 /* Previous version brings back the folder that left last, also when two left within a second (their names then order by version) or when the
