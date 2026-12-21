@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
-/* port: a read-only ISO 9660 reader for the first start (the player's .iso of the CD). Plain ISO 9660 level 1/2 with 2048-byte sectors; Joliet and Rock Ridge are
+/* port: a read-only ISO 9660 reader for the first start (the player's .iso of the CD). Plain ISO 9660 level 1/2 with 2048-byte sectors, or a raw .bin of 2352-byte sectors (MODE1 or MODE2 Form 1: a PlayStation disc); Joliet and Rock Ridge are
  * ignored. Every read is bounded by the file's size, so a truncated or hostile image gives an error and never a crash or a hang. */
 #ifndef TNFS_ISO9660_H
 #define TNFS_ISO9660_H
