@@ -23,6 +23,20 @@ int main(void)
     CHECK_EQ_INT(screen_menu_left(854), 107);
     CHECK_EQ_INT(screen_menu_left(1120), 240);
 
+    /* a dash with wide art keeps its size about the centre: past the original's 640 columns there is no column of it */
+    screen_dash_extend(1);
+    CHECK_EQ_INT(screen_dash_x(1120, 240), 0);
+    CHECK_EQ_INT(screen_dash_x(1120, 560), 320);
+    CHECK_EQ_INT(screen_dash_x(1120, 879), 639);
+    CHECK_EQ_INT(screen_dash_x(1120, 239), -1);
+    CHECK_EQ_INT(screen_dash_x(1120, 880), 640);
+    CHECK_EQ_INT(screen_dash_columns(1120)[0], -1);
+    CHECK_EQ_INT(screen_dash_columns(1120)[1119], 640);
+    CHECK_EQ_INT(screen_dash_x(640, 100), 100);
+    screen_dash_extend(0);
+    CHECK_EQ_INT(screen_dash_columns(1120)[0], 0);   /* off again: the sides stretched, the kept columns remade */
+    CHECK_EQ_INT(screen_dash_columns(1120)[1119], 639);
+
     CHECK_EQ_INT(screen_fov_x(70, 640), 70);
     CHECK_EQ_INT(screen_fov_x(70, 854), 86);
     CHECK_EQ_INT(screen_fov_y(70, 384, 448, 0), 78);  /* 78.49: the plan's 79 contradicts its own rounding */

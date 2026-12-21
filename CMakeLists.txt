@@ -1008,6 +1008,8 @@ add_executable(tnfs
     game/viewer/drive_wide_dump.c
     game/viewer/drive_wide_pointer.c
     game/viewer/drive_wide_wipers.c
+    game/viewer/drive_wide_dash.c
+    game/viewer/dash_wide.c
     game/viewer/drive_draw.c
     game/viewer/drive_bumper_draw.c
     game/viewer/drive_run.c
@@ -2656,6 +2658,12 @@ foreach(name wheel_forces replay_fine fine_queue fine_steer added_gallery_tints 
     target_compile_options(test_layer_compose PRIVATE ${TNFS_WARNINGS})
     add_test(NAME layer_compose COMMAND test_layer_compose)
 
+    add_executable(test_dash_wide tests/test_dash_wide.c game/viewer/dash_wide.c)
+    target_include_directories(test_dash_wide PRIVATE game .)
+    target_link_libraries(test_dash_wide PRIVATE tnfs_game)
+    target_compile_options(test_dash_wide PRIVATE ${TNFS_WARNINGS})
+    add_test(NAME dash_wide COMMAND test_dash_wide)
+
     add_executable(test_central_opponent tests/test_central_opponent.c)
     target_include_directories(test_central_opponent PRIVATE game .)
     target_link_libraries(test_central_opponent PRIVATE tnfs_game)
@@ -3134,6 +3142,8 @@ if(NOT EMSCRIPTEN)
         set_tests_properties(dash_light_game PROPERTIES TIMEOUT 300 SKIP_RETURN_CODE 77)
         add_test(NAME dash_mask_game COMMAND sh ${CMAKE_SOURCE_DIR}/tests/dash_mask_game.sh $<TARGET_FILE:tnfs> ${CMAKE_SOURCE_DIR}/original WORKING_DIRECTORY ${CMAKE_SOURCE_DIR})
         set_tests_properties(dash_mask_game PROPERTIES TIMEOUT 300 SKIP_RETURN_CODE 77)
+        add_test(NAME dash_wide_game COMMAND sh ${CMAKE_SOURCE_DIR}/tests/dash_wide_game.sh $<TARGET_FILE:tnfs> ${CMAKE_SOURCE_DIR}/original WORKING_DIRECTORY ${CMAKE_SOURCE_DIR})
+        set_tests_properties(dash_wide_game PROPERTIES TIMEOUT 300 SKIP_RETURN_CODE 77)
         add_test(NAME reflectors_day_weather_game COMMAND sh ${CMAKE_SOURCE_DIR}/tests/reflectors_day_weather_game.sh $<TARGET_FILE:tnfs> ${CMAKE_SOURCE_DIR}/original WORKING_DIRECTORY ${CMAKE_SOURCE_DIR})   # by day the reflectors shine in fog, not in rain or clear sun
         set_tests_properties(reflectors_day_weather_game PROPERTIES TIMEOUT 600 SKIP_RETURN_CODE 77 PROCESSORS 3)   # its drives run three at a time
         add_test(NAME tunnel_gradient_game COMMAND sh ${CMAKE_SOURCE_DIR}/tests/tunnel_gradient_game.sh $<TARGET_FILE:tnfs> ${CMAKE_SOURCE_DIR}/original WORKING_DIRECTORY ${CMAKE_SOURCE_DIR})
