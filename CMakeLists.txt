@@ -180,6 +180,7 @@ add_library(tnfs_core STATIC
     core/formats/od1.c
     core/formats/od1_bank.c
     core/formats/od1_mesh.c
+    core/formats/nfs2_geo.c
     core/formats/nfs3.c
     core/formats/nfs3_model.c
     core/formats/nfs3_fedata.c
@@ -2156,6 +2157,10 @@ foreach(name wheel_forces replay_fine fine_queue fine_steer added_gallery_tints 
     target_link_libraries(test_nfs2 PRIVATE tnfs_core)
     target_compile_options(test_nfs2 PRIVATE ${TNFS_WARNINGS})
     add_test(NAME nfs2 COMMAND test_nfs2)
+    add_executable(test_nfs2_geo tests/test_nfs2_geo.c)
+    target_link_libraries(test_nfs2_geo PRIVATE tnfs_core)
+    target_compile_options(test_nfs2_geo PRIVATE ${TNFS_WARNINGS})
+    add_test(NAME nfs2_geo COMMAND test_nfs2_geo)
     if(NOT WIN32)   # a sh script
         add_test(NAME studio_nfs2 COMMAND sh ${CMAKE_SOURCE_DIR}/tests/studio_nfs2.sh $<TARGET_FILE:tnfs-studio> $<TARGET_FILE:test_nfs2>)
     endif()
