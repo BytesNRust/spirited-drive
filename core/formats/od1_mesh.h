@@ -7,8 +7,8 @@
 #include <stddef.h>
 #include <stdint.h>
 
-/* The ORIP made of `orix`, malloc'd, its length in `out_size`; NULL when the bytes are not an ORIX or a table runs out of them. Only the tables the ORIP
- * header names are carried: the PS1 one between the header and the polygons is left out. */
+/* The ORIP made of `orix`, malloc'd, its length in `out_size`; NULL when the bytes are not an ORIX or a table runs out of them. The PS1 keeps its
+ * small pictures (J000..) in a table of its own (a polygon, a name): each becomes a texture reference the polygon points at. */
 uint8_t *od1_mesh_to_orip(const uint8_t *orix, size_t size, size_t *out_size);
 
 #endif

@@ -5,7 +5,7 @@
 #include <stdlib.h>
 #include <string.h>
 
-enum { HEADER = 0x70, VERSION = 0x2BC, ORIX_VERSION = 0x320 };
+enum { HEADER = 0x70, VERSION = 0x2BC, ORIX_VERSION = 0x320, POLY_IN = 16, POLY_OUT = 12, TEX_OUT = 20, TEX_MOST = 255, DECAL = 8 };
 
 static uint32_t le32(const uint8_t *p) { return (uint32_t)p[0] | (uint32_t)p[1] << 8 | (uint32_t)p[2] << 16 | (uint32_t)p[3] << 24; }
 static void put32(uint8_t *p, uint32_t v) { p[0] = (uint8_t)v, p[1] = (uint8_t)(v >> 8), p[2] = (uint8_t)(v >> 16), p[3] = (uint8_t)(v >> 24); }
@@ -26,6 +26,38 @@ static const Table TABLES[] = {
 
 enum { TABLES_N = sizeof TABLES / sizeof TABLES[0] };
 
+/* The PS1's table (its offset at +70, its count at +6C): a polygon and the 4-letter picture it shows instead of its record's reference. */
+typedef struct {
+    const uint8_t *at;
+    uint32_t count;
+    int names;                          /* the references it adds */
+    uint8_t name[TEX_MOST][4];          /* their pictures, in the order first met */
+    uint8_t like[TEX_MOST];             /* the reference each is copied from */
+} Decals;
+
+/* 0 when the table runs out of the bytes, names a polygon or a reference there is not, or needs more references than a byte names */
+static int read_decals(const uint8_t *orix, size_t length, Decals *d)
+{
+    const uint32_t count = le32(orix + 0x6C), at = le32(orix + 0x70), polygons = le32(orix + 0x24), refs = le32(orix + 0x38);
+    memset(d, 0, sizeof *d);
+    if (count == 0) return 1;
+    if (at > length || count > (length - at) / DECAL || refs > TEX_MOST) return 0;
+    d->at = orix + at, d->count = count;
+    for (uint32_t i = 0; i < count; i++) {
+        const uint32_t polygon = le32(d->at + DECAL * i);
+        const uint8_t *name = d->at + DECAL * i + 4;
+        if (polygon >= polygons) return 0;
+        const uint8_t like = orix[le32(orix + 0x28) + POLY_IN * polygon + 2];
+        if (like >= refs) return 0;
+        int k = 0;
+        while (k < d->names && memcmp(d->name[k], name, 4) != 0) k++;
+        if (k < d->names) continue;
+        if (refs + (uint32_t)d->names >= TEX_MOST) return 0;
+        memcpy(d->name[d->names], name, 4), d->like[d->names++] = like;
+    }
+    return 1;
+}
+
 uint8_t *od1_mesh_to_orip(const uint8_t *orix, size_t size, size_t *out_size)
 {
     if (orix == NULL || size < HEADER || memcmp(orix, "ORIX", 4) != 0 || le32(orix + 8) != ORIX_VERSION) return NULL;
@@ -38,6 +70,9 @@ uint8_t *od1_mesh_to_orip(const uint8_t *orix, size_t size, size_t *out_size)
         if (at > length || count > (length - at) / TABLES[i].from) return NULL;
         need += count * TABLES[i].to;
     }
+    Decals decals;
+    if (!read_decals(orix, length, &decals)) return NULL;
+    need += (size_t)decals.names * TEX_OUT;
     uint8_t *out = calloc(1, need);
     if (out == NULL) return NULL;
     memcpy(out, orix, HEADER);
@@ -46,6 +81,7 @@ uint8_t *od1_mesh_to_orip(const uint8_t *orix, size_t size, size_t *out_size)
     put32(out + 8, VERSION);
     put32(out + 0x0C, 0);
     put32(out + 0x6C, 0);
+
     size_t pos = HEADER;
     for (int i = 0; i < TABLES_N; i++) {
         const Table *t = &TABLES[i];
@@ -56,6 +92,20 @@ uint8_t *od1_mesh_to_orip(const uint8_t *orix, size_t size, size_t *out_size)
             memcpy(out + pos, from, t->before);
             memcpy(out + pos + t->before, from + t->before + (t->from - t->to), t->to - t->before);
         }
+        if (t->offset == 0x3C) {   /* the table's pictures, after the references they are copied from */
+            for (int k = 0; k < decals.names; k++, pos += TEX_OUT) {
+                const uint8_t *like = orix + le32(orix + 0x3C) + (size_t)t->from * decals.like[k];
+                memcpy(out + pos + 8, decals.name[k], 4);
+                memcpy(out + pos + 12, like + 12, TEX_OUT - 12);
+            }
+            put32(out + 0x38, count + (uint32_t)decals.names);
+        }
+    }
+    for (uint32_t i = 0; i < decals.count; i++) {
+        const uint32_t polygon = le32(decals.at + DECAL * i);
+        int k = 0;
+        while (memcmp(decals.name[k], decals.at + DECAL * i + 4, 4) != 0) k++;
+        out[le32(out + 0x28) + POLY_OUT * polygon + 2] = (uint8_t)(le32(orix + 0x38) + (uint32_t)k);
     }
     put32(out + 0x50, (uint32_t)pos);
     put32(out + 0x68, le32(out + 0x28));   /* the PC's field names the polygons too */
