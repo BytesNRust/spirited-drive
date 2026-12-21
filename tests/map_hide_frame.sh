@@ -1,6 +1,7 @@
 #!/bin/sh
 # M hides the map (Right panel Map and Clear) in the chase view at 21:9: every frame that shows the map shows it where the layout puts it, and then it is gone. The frame of the key
 # used to keep the map's pixels of the 640 picture, which the wide layout drew at the 640's place: the map slid there for one frame while it hid.
+# M is pressed only once the race is on screen (spray_v4 is logged by its first frames): at a fixed time it could arrive while a slow build was still loading, and be lost.
 # usage: map_hide_frame.sh TNFS REPO WORK [DATA]   (needs the CD's data)
 set -u
 TNFS=$1 REPO=$2 WORK=$3 DATA=${4:-$2/original}
@@ -14,7 +15,7 @@ for box in map clear; do
     env TNFS_AUTOPILOT=1 TNFS_WEATHER=clear TNFS_VIEW=2 TNFS_LIGHT_TIME=day TNFS_START_NODE=5 TNFS_NO_SEND=1 TNFS_BANDS=0 TNFS_INPUT_SETTLE=300 \
         TNFS_CAPTURE_DIR="$WORK/$box/cap" TNFS_CAPTURE_EVERY=1 TNFS_PREF_DIR="$WORK/$box/pref" \
         SDL_VIDEO_DRIVER=dummy SDL_AUDIO_DRIVER=dummy SDL_AUDIODRIVER=dummy ASAN_OPTIONS=detect_leaks=0 \
-        "TNFS_INPUT_SCRIPT=3000:M,0:WAIT:mark:never:1" \
+        "TNFS_INPUT_SCRIPT=0:WAIT:mark:spray_v4=1:120,2000:M,0:WAIT:mark:never:2" \
         "$TNFS" --data "$DATA" --user "$WORK/$box/user" --mods "$WORK/$box/mods" --drive TR5 --node 200 > "$WORK/$box.out" 2>&1
     [ $? -eq 3 ] || { cat "$WORK/$box.out" >&2; echo "FAIL: the game did not end at the script's last WAIT" >&2; exit 1; }
     python3 -I - "$WORK/$box/cap" "$box" <<'PY' || exit 1
