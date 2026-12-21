@@ -35,7 +35,7 @@ static void converts_the_pictures(void)
     CHECK_EQ_INT(e[3].data[0], 1);   /* the same green as the other picture's */
     CHECK_EQ_INT(e[3].data[1], 2);
     CHECK_EQ_INT(e[0].data[0], 248);
-    CHECK_EQ_INT(e[0].data[4], 248);
+    CHECK_EQ_INT(e[0].data[4], 184);
     CHECK_EQ_INT(e[0].data[8], 248);
     free(bank);
 }
@@ -50,11 +50,11 @@ static void an_empty_picture_is_see_through(void)
     const uint8_t pixels[] = { 0x11, 0x11 };
     const char *names[3] = { "Shad", "J018", "Circ" };
     memcpy(f, "SHPP", 4);
-    put32(f + 8, 3);
+    od1_put32(f + 8, 3);
     size_t at = 40;
     for (int i = 0; i < 3; i++) {
-        memcpy(f + 16 + 8 * i, names[i], 4), put32(f + 20 + 8 * i, (uint32_t)at);
-        at += picture(f + at, i == 1 ? 0 : 4, i == 1 ? 0 : 1, pixels, clut);
+        memcpy(f + 16 + 8 * i, names[i], 4), od1_put32(f + 20 + 8 * i, (uint32_t)at);
+        at += od1_build_picture(f + at, i == 1 ? 0 : 4, i == 1 ? 0 : 1, pixels, clut);
     }
     CHECK_EQ_INT(od1_bank(f, at, &bank, &n, &err), 1);
     if (bank == NULL) return;
@@ -67,6 +67,26 @@ static void an_empty_picture_is_see_through(void)
     CHECK_EQ_INT(e[3].height, 1);
     CHECK_EQ_INT(e[3].data[0], 0xFF);
     CHECK_EQ_INT(e[4].data[0], 0);   /* the pictures around it are as ever */
+    free(bank);
+}
+
+/* the PS1 marks a tail light's lit area with pure green (it recolours it in the race): it becomes a dark red lamp */
+static void the_lamp_key_is_a_red_lamp(void)
+{
+    uint8_t f[512], *bank = NULL;
+    size_t n = 0;
+    ExchangeError err = { { 0 } };
+    const size_t size = od1_build_psh(f);
+    od1_put16(f + 70, 0x83E0);   /* "Shad"'s third colour, with the semi-transparency bit set */
+    CHECK_EQ_INT(od1_bank(f, size, &bank, &n, &err), 1);
+    if (bank == NULL) return;
+    ShpiDescEntry e[8];
+    size_t count = 0;
+    CHECK_EQ_INT(shpi_describe(bank, n, e, 8, &count, &err), 1);
+    const uint8_t *lamp = e[0].data + 3 * e[2].data[2];
+    CHECK_EQ_INT(lamp[0], 144);
+    CHECK_EQ_INT(lamp[1], 16);
+    CHECK_EQ_INT(lamp[2], 24);
     free(bank);
 }
 
@@ -93,6 +113,7 @@ static void refuses_what_is_not_a_bank(void)
 int main(void)
 {
     converts_the_pictures();
+    the_lamp_key_is_a_red_lamp();
     an_empty_picture_is_see_through();
     refuses_what_is_not_a_bank();
     return TEST_REPORT();

@@ -60,7 +60,7 @@ static inline size_t od1_build_psh(uint8_t *f)
     memcpy(f, "SHPP", 4);
     od1_put32(f + 8, 2);
     memcpy(f + 16, "Shad", 4), memcpy(f + 24, "Circ", 4);
-    const uint16_t a[16] = { 0, 0x001F, 0x03E0 }, b[16] = { 0, 0x03E0, 0x7C00 };   /* see-through, red, green / green, blue */
+    const uint16_t a[16] = { 0, 0x001F, 0x02E0 }, b[16] = { 0, 0x02E0, 0x7C00 };   /* see-through, red, green / green, blue */
     const uint8_t pa[] = { 0x10, 0x12 }, pb[] = { 0x21, 0x00 };
     size_t at = 32;
     od1_put32(f + 20, (uint32_t)at);

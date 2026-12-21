@@ -6,7 +6,9 @@
 #include <stdlib.h>
 #include <string.h>
 
-enum { ENTRIES_MOST = 128, HEAD = 16, ENTRY = 8, IMAGE_4BPP = 0x40, CLUT = 0x23, CLUT_ENTRIES = 16, COLOURS_MOST = 250, SIDE_MOST = 256 };
+enum { ENTRIES_MOST = 128, HEAD = 16, ENTRY = 8, IMAGE_4BPP = 0x40, CLUT = 0x23, CLUT_ENTRIES = 16, COLOURS_MOST = 250, SIDE_MOST = 256,
+       /* BGR555: pure green marks a tail light's lit area, which the PS1 game recolours in the race; ours is a dark red lamp */
+       LAMP_KEY = 0x03E0, LAMP_RED = 18 | 2 << 5 | 3 << 10 };
 
 static uint32_t le32(const uint8_t *p) { return (uint32_t)p[0] | (uint32_t)p[1] << 8 | (uint32_t)p[2] << 16 | (uint32_t)p[3] << 24; }
 static uint32_t le24(const uint8_t *p) { return (uint32_t)p[0] | (uint32_t)p[1] << 8 | (uint32_t)p[2] << 16; }
@@ -22,6 +24,7 @@ static int index_of(Palette *pal, uint32_t v)
 {
     if (v == 0) return 0xFF;
     v &= 0x7FFF;
+    if (v == LAMP_KEY) v = LAMP_RED;
     for (int i = 0; i < pal->count; i++)
         if (pal->colour[i] == v) return i;
     if (pal->count == COLOURS_MOST) return -1;
