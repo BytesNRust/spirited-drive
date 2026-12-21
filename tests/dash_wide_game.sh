@@ -17,6 +17,8 @@ def row(y):
     return clear * 1100 + white * 140 + clear * 104 if 500 <= y < 540 else clear * W
 rows = b"".join(b"\0" + row(y) for y in range(H))
 def chunk(t, d): return struct.pack(">I", len(d)) + t + d + struct.pack(">I", zlib.crc32(t + d))
+open(sys.argv[1].replace("car.png", "back.png"), "wb").write(b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", W, H, 8, 6, 0, 0, 0))
+    + chunk(b"IDAT", zlib.compress(b"".join(b"\0" + (white if 100 <= y < 180 else clear) * W for y in range(H)))) + chunk(b"IEND", b""))   # a white band behind the mirror's stalk
 open(sys.argv[1], "wb").write(b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", W, H, 8, 6, 0, 0, 0)) + chunk(b"IDAT", zlib.compress(rows)) + chunk(b"IEND", b""))
 PY
 # name mode screen fov art(0/1)
@@ -27,7 +29,7 @@ run() {
   if [ "$5" = 1 ]; then
     mkdir -p "$work/$1/dash_wide"
     for f in "$original"/SIMDATA/CARFAMS/*.CFM; do
-      s=$(basename "$f" .CFM); cp "$work/art/dash_wide/car.png" "$work/$1/dash_wide/$s.png"
+      s=$(basename "$f" .CFM); cp "$work/art/dash_wide/${7:-car}.png" "$work/$1/dash_wide/$s.png"
       [ -z "${6:-}" ] || printf 'mirror=%s\n' "$6" > "$work/$1/dash_wide/$s.txt"
     done
   fi
@@ -44,6 +46,8 @@ run stock      stock    21:9 0 1
 run stockbare  stock    21:9 0 0
 run fov        restomod 21:9 5 1
 run fovbare    restomod 21:9 5 0
+run stalk      restomod 21:9 0 1 '' back
+run stalkmoved restomod 21:9 0 1 '500 130' back
 python3 -I - "$work" << 'PY' || exit 1
 import sys
 w = sys.argv[1]
@@ -80,6 +84,21 @@ check(box("moved", 340, 62, 436, 100) != box("wide", 340, 62, 436, 100), "the mi
 # a third number: the picture's width
 check(box("small", 340, 62, 436, 100) != box("moved", 340, 62, 436, 100), "the file's width does not size the mirror")
 check(box("moved", 980, 62, 1100, 100) != box("wide", 980, 62, 1100, 100), "the mirror is still at the right edge")
+# the mirror the CD art cuts at the screen's right side has a border there as on its left, and its stalk stands over its middle
+def stalk(n, x0, x1, y0, y1):
+    W, H, p = ppm(n)
+    xs = [x for y in range(y0, y1) for x in range(x0, x1) if max(p[(y * W + x) * 3:(y * W + x) * 3 + 3]) < 24]
+    return (min(xs) + max(xs) + 1) / 2 if xs else None
+check(box("plain", 1119, 80, 1120, 125) == box("plain", 902, 80, 903, 125), "the mirror has no right border")
+for n, x0, x1, y0, want in (("stalk", 902, 1120, 44, 1011), ("stalkmoved", 260, 520, 65, 388)):
+    at = stalk(n, x0, x1, y0, y0 + 10)
+    check(at is not None and abs(at - want) <= 2, "%s: the stalk is not over the mirror's middle (%s, %d)" % (n, at, want))
+# the body's top edge is one line: the halves and the middle drawn across the gap between them
+def top_of(n, x, y0):
+    W, H, p = ppm(n)
+    return next((y for y in range(y0, H) if min(p[(y * W + x) * 3:(y * W + x) * 3 + 3]) < 200), None)
+tops = sorted({top_of("stalkmoved", x, 80) for x in list(range(292, 370)) + list(range(406, 484))})
+check(len(tops) == 1, "the mirror's top edge is at more than one height: %s" % tops)
 # the middle is the CD's dash at its size: the 4:3 frame's, 240 columns in and 25 rows down
 check(box("wide", 440, 425, 640, 470) == box("narrow", 200, 400, 400, 445), "the middle is not the 4:3 dash at its own size")
 for a, b, what in (("narrow", "narrowbare", "4:3"), ("stock", "stockbare", "Stock"), ("fov", "fovbare", "field of view +5")):
