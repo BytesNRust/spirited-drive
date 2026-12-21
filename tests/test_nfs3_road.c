@@ -1,0 +1,121 @@
+/* The road of an NFS III track (core/formats/nfs3_road.c): a .COL made here (a banked, climbing circle) is read, and its nodes keep its length, heading, grade,
+ * bank side and walls. No NFS III data. */
+#include "formats/nfs3_road.h"
+#include "formats/track_frame.h"
+#include "formats/track_template.h"
+#include "test.h"
+
+#include <math.h>
+#include <stdlib.h>
+#include <string.h>
+
+enum { POINTS = 400, HEADER = 16 + 8, VROAD = 8 + 36 * POINTS, BLOCK0 = 16 };
+#define RADIUS 400.0
+#define BANK_DEGREES 10.0
+
+static void put_u32(uint8_t *p, uint32_t v) { for (int i = 0; i < 4; ++i) p[i] = (uint8_t)(v >> (8 * i)); }
+static void put_fixed(uint8_t *p, double v) { put_u32(p, (uint32_t)(int32_t)lround(v * 65536)); }
+static void put_unit(uint8_t *p, double x, double y, double z) { p[0] = (uint8_t)(int8_t)lround(x * 127); p[1] = (uint8_t)(int8_t)lround(y * 127); p[2] = (uint8_t)(int8_t)lround(z * 127); }
+
+/* a right-hand circle of radius RADIUS from (100, 20, 300), its height a wave of 8 m, the right side (the inside) tilted `tilt` (the y of the right vector) */
+static uint8_t *circle(double tilt, size_t *size)
+{
+    *size = HEADER + BLOCK0 + VROAD;
+    uint8_t *d = calloc(1, *size);
+    memcpy(d, "COLL", 4);
+    put_u32(d + 4, 11);
+    put_u32(d + 8, (uint32_t)*size);
+    put_u32(d + 12, 2);
+    put_u32(d + 16, 8);                 /* block 0: another one, not the road's */
+    put_u32(d + 20, 8 + BLOCK0);
+    put_u32(d + 24, BLOCK0);
+    d[28] = 2;
+    uint8_t *block = d + 24 + BLOCK0;
+    put_u32(block, VROAD);
+    block[4] = 15;
+    block[6] = (uint8_t)(POINTS & 0xff), block[7] = (uint8_t)(POINTS >> 8);
+    for (int i = 0; i < POINTS; ++i) {
+        uint8_t *r = block + 8 + 36 * i;
+        const double a = 2 * M_PI * i / POINTS;
+        put_fixed(r, 100 + RADIUS - RADIUS * cos(a));
+        put_fixed(r + 4, 20 + 8 * sin(a));
+        put_fixed(r + 8, 300 + RADIUS * sin(a));
+        put_unit(r + 16, 0, 1, 0);
+        put_unit(r + 20, sin(a), 0, cos(a));
+        put_unit(r + 24, cos(a) * sqrt(1 - tilt * tilt), tilt, -sin(a) * sqrt(1 - tilt * tilt));
+        put_fixed(r + 28, 9);           /* walls: 9 m left, 14 m right */
+        put_fixed(r + 32, 14);
+    }
+    return d;
+}
+
+static void check_read_and_nodes(double tilt)
+{
+    size_t size = 0;
+    uint8_t *data = circle(tilt, &size);
+    Nfs3RoadPoint *points = NULL;
+    int count = 0;
+    ExchangeError err = {0};
+    CHECK(nfs3_road_read(data, size, &points, &count, &err));
+    CHECK_EQ_INT(count, POINTS);
+    free(data);
+    if (points == NULL) return;
+    CHECK(fabs(points[0].position[0] - 100) < 1e-4 && fabs(points[0].position[2] - 300) < 1e-4);
+    CHECK(fabs(points[0].wall_left - 9) < 1e-4 && fabs(points[0].wall_right - 14) < 1e-4);
+    TrackGenNode *nodes = NULL;
+    int made = 0;
+    CHECK(nfs3_road_nodes(points, count, 128, &nodes, &made, &err));
+    free(points);
+    if (nodes == NULL) { fprintf(stderr, "%s\n", err.message); return; }
+    CHECK_EQ_INT(made, 513);
+    double length = 0;
+    for (int i = 0; i + 1 < made; ++i) {
+        const double dx = (nodes[i + 1].position[0] - nodes[i].position[0]) / 65536.0, dz = (nodes[i + 1].position[2] - nodes[i].position[2]) / 65536.0;
+        length += hypot(dx, dz);
+    }
+    CHECK(fabs(length - 2 * M_PI * RADIUS) < 5);
+    CHECK_EQ_INT(nodes[0].position[0], 0);
+    CHECK_EQ_INT(memcmp(nodes[made - 1].position, nodes[0].position, sizeof nodes[0].position), 0);
+    const TrackGenNode *quarter = &nodes[128];                     /* a quarter round: heading east (a right turn from +z) */
+    CHECK(fabs(quarter->heading - 0x1000) < 30);
+    CHECK(fabs(nodes[0].grade - 100 * 8 / RADIUS) < 0.2);           /* dy/ds at the start of the wave */
+    CHECK(fabs(nodes[0].width - 48) < 0.01);                        /* 6 m, the walls being further */
+    CHECK(fabs(nodes[0].side[TRACK_GEN_LEFT].barrier - 24) < 0.1 && fabs(nodes[0].side[TRACK_GEN_RIGHT].barrier - 64) < 0.1);   /* past the road edge, 1/8 m */
+    /* the bank's side: the generator's right axis at the node goes up or down as the road's right vector does */
+    TrackFrame frame;
+    track_frame_make((int32_t)lround(nodes[0].heading), 0, (int32_t)lround(nodes[0].bank / 360 * 0x4000), &frame);
+    CHECK((frame.axis[0][1] > 0) == (tilt > 0));
+    CHECK(fabs(fabs(nodes[0].bank) - BANK_DEGREES) < 0.3);
+    uint8_t *tmpl = NULL, *out = NULL;
+    size_t tsize = 0, len = 0;
+    CHECK(track_template_generic(&tmpl, &tsize, &err));
+    CHECK(tmpl != NULL && track_generate_ring_turned(nodes, made, tmpl, tsize, &out, &len, &err));
+    if (out == NULL) fprintf(stderr, "%s\n", err.message);
+    free(out), free(tmpl), free(nodes);
+}
+
+static void check_refusals(void)
+{
+    size_t size = 0;
+    uint8_t *data = circle(0, &size);
+    Nfs3RoadPoint *points = NULL;
+    int count = 0;
+    ExchangeError err = {0};
+    CHECK(!nfs3_road_read(data, 12, &points, &count, &err));            /* too short */
+    CHECK(!nfs3_road_read(data, size - 40, &points, &count, &err));     /* the road's records past the end */
+    put_u32(data + 20, 0xfffffff0u);
+    CHECK(!nfs3_road_read(data, size, &points, &count, &err));          /* a block offset past the end */
+    put_u32(data + 20, 8 + BLOCK0);
+    data[0] = 'X';
+    CHECK(!nfs3_road_read(data, size, &points, &count, &err));
+    CHECK(points == NULL);
+    free(data);
+}
+
+int main(void)
+{
+    check_read_and_nodes(sin(BANK_DEGREES * M_PI / 180));
+    check_read_and_nodes(-sin(BANK_DEGREES * M_PI / 180));
+    check_refusals();
+    return TEST_REPORT();
+}
