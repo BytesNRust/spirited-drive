@@ -7,6 +7,8 @@
 #include "game/sys/palette.h"
 #include "game/sys/port_profile.h"
 #include "game/viewer/dash_wide.h"
+#include "game/race/wiper.h"
+#include "viewer/ported_view.h"
 #include "game/viewer/drive_light.h"
 #include "game/viewer/screen_layout.h"
 
@@ -18,31 +20,62 @@ static char art_stem[COCKPIT_NAME];   /* the car the file was looked for */
 static int art_on;
 static int mirror_set, mirror_x, mirror_top, mirror_width;   /* the car's .txt */
 static unsigned art_serial;   /* the dash load the files were read for: again at each race's start */
+/* the art's wiper blade: its pictures (parked first), what each measures from the pivot, and this frame's */
+static DashWide blades[DASH_WIDE_BLADES];
+static DashBladeShape shapes[DASH_WIDE_BLADES];
+static int blade_count, blade_shown, pivot_x, pivot_y;
+static DashBladePose blade_pose;
+
+/* the picture at `path` into `d`: 0 with none (said only for a file that is not the art's kind) */
+static int read_art(DashWide *d, const char *path)
+{
+    size_t size = 0;
+    uint8_t *const data = platform_read_data_file(path, &size);
+    if (data == NULL) return 0;
+    uint32_t w = 0, h = 0;
+    PngImage img = { 0 };
+    const int ok = png_size(data, size, &w, &h) == PNG_OK && w == DASH_WIDE_W && h == DASH_WIDE_H && png_read(data, size, &img) == PNG_OK
+                   && !img.indexed && dash_wide_take(d, img.pixels);
+    if (ok) printf("wide dash: %s\n", strrchr(path, '/') != NULL ? strrchr(path, '/') + 1 : path);
+    else fprintf(stderr, "wide dash: %s is not a %d x %d RGBA picture\n", path, DASH_WIDE_W, DASH_WIDE_H);
+    if (img.pixels != NULL) png_free(img.pixels);
+    platform_free_file(data);
+    return ok;
+}
+
+/* <car>_wiper.png and <car>_wiper1.png..: up to the first that is not there */
+static void load_blades(const char *user, const char *stem)
+{
+    for (int i = 0; i < DASH_WIDE_BLADES; i++) {
+        char path[1100], number[2] = "";
+        if (i > 0) number[0] = (char)('0' + i);
+        if (snprintf(path, sizeof path, "%sdash_wide/%s_wiper%s.png", user, stem, number) >= (int)sizeof path || !read_art(&blades[i], path)
+            || !dash_wide_blade_measure(blades[i].rgba, pivot_x, pivot_y, &shapes[i]))
+            return;
+        blade_count = i + 1;
+    }
+}
 
 static void load(const char *stem)
 {
     snprintf(art_stem, sizeof art_stem, "%s", stem);
     dash_wide_free(&art);
+    for (int i = 0; i < DASH_WIDE_BLADES; i++) dash_wide_free(&blades[i]);
+    blade_count = 0;
     mirror_set = 0;
     char user[1024], path[1100];
     if (!platform_user_dir(user, sizeof user) || snprintf(path, sizeof path, "%sdash_wide/%s.png", user, stem) >= (int)sizeof path) return;
     const int stem_end = (int)strlen(path) - (int)strlen(".png");
-    size_t size = 0;
-    uint8_t *const data = platform_read_data_file(path, &size);
-    if (data == NULL) return;
-    uint32_t w = 0, h = 0;
-    PngImage img = { 0 };
-    if (png_size(data, size, &w, &h) == PNG_OK && w == DASH_WIDE_W && h == DASH_WIDE_H && png_read(data, size, &img) == PNG_OK && !img.indexed
-        && dash_wide_take(&art, img.pixels))
-        printf("wide dash: %s.png\n", stem);
-    else
-        fprintf(stderr, "wide dash: %s.png is not a %d x %d RGBA picture\n", stem, DASH_WIDE_W, DASH_WIDE_H);
-    if (img.pixels != NULL) png_free(img.pixels);
-    platform_free_file(data);
+    if (!read_art(&art, path)) return;
     snprintf(path + stem_end, sizeof path - (size_t)stem_end, ".txt");
+    size_t size = 0;
     uint8_t *const text = platform_read_data_file(path, &size);
     if (text == NULL) return;
     mirror_set = dash_wide_mirror_read((const char *)text, size, &mirror_x, &mirror_top, &mirror_width);
+    if (dash_wide_pivot_read((const char *)text, size, &pivot_x, &pivot_y)) load_blades(user, stem);
+    float on_glass[DASH_WIDE_BLADES];
+    const int given = dash_wide_angles_read((const char *)text, size, on_glass, DASH_WIDE_BLADES);
+    for (int i = 0; i < blade_count && i < given; i++) shapes[i].plane = on_glass[i];
     platform_free_file(text);
 }
 
@@ -50,12 +83,30 @@ static void over_frame(const void *user, uint8_t *wide, int top, int bottom)
 {
     (void)user;
     dash_wide_rows(&art, wide, drive_wide.width, DASH_DROP, LAYER_KEY, top, bottom);
+    if (blade_count > 0 && blade_shown == 0)   /* parked it lies on the dash */
+        dash_wide_blade_rows(&blades[0], wide, drive_wide.width, DASH_DROP, &blade_pose, -1, -1, top, bottom);
+}
+
+/* sweeping it goes under the layer and the art: the glass shows it and the dash hides its root */
+static void under_frame(const void *user, uint8_t *wide, int top, int bottom)
+{
+    (void)user;
+    if (blade_shown > 0) dash_wide_blade_rows(&blades[blade_shown], wide, drive_wide.width, DASH_DROP, &blade_pose, -1, -1, top, bottom);
+}
+
+static void under_classes(const void *user, uint8_t *classes, int top, int bottom)
+{
+    (void)user;
+    if (blade_shown > 0)
+        dash_wide_blade_rows(&blades[blade_shown], classes, drive_wide.width, DASH_DROP, &blade_pose, -1, LIGHT_CLASS_DASH, top, bottom);
 }
 
 static void over_classes(const void *user, uint8_t *classes, int top, int bottom)
 {
     (void)user;
     dash_wide_class_rows(&art, classes, drive_wide.width, DASH_DROP, LIGHT_CLASS_DASH, top, bottom);
+    if (blade_count > 0 && blade_shown == 0)
+        dash_wide_blade_rows(&blades[0], classes, drive_wide.width, DASH_DROP, &blade_pose, -1, LIGHT_CLASS_DASH, top, bottom);
 }
 
 void drive_wide_dash_update(int in_car)
@@ -70,13 +121,37 @@ void drive_wide_dash_update(int in_car)
         art_on = art.rgba != NULL;
     }
     screen_dash_extend(art_on);
-    if (art_on) dash_wide_colours(&art, drive_hud.rgb, palette_usable());   /* the frame's palette, there before the first frame */
+    if (!art_on) return;
+    dash_wide_colours(&art, drive_hud.rgb, palette_usable());   /* the frame's palette, there before the first frame */
+    for (int i = 0; i < blade_count; i++) dash_wide_colours(&blades[i], drive_hud.rgb, palette_usable());
 }
 
 void drive_wide_dash_frame(int in_car, LayerCompose *c)
 {
     drive_wide_dash_update(in_car);
-    if (art_on) c->over = over_frame;
+    if (!art_on) return;
+    c->over = over_frame;
+    if (blade_count == 0) return;
+    blade_pose.x = (float)pivot_x, blade_pose.y = (float)pivot_y;
+    blade_shown = dash_wide_blade_pick(shapes, blade_count, ported_view_wiper_fraction(), &blade_pose.turn, &blade_pose.scale);
+    c->under = under_frame;
+}
+
+int drive_wide_dash_has_blade(void) { return art_on && blade_count > 0; }
+
+int drive_wide_dash_wiper(WiperBlade *out)
+{
+    if (!art_on || blade_count < 2) return 0;
+    float top = shapes[1].angle, len = 0.0f;
+    for (int i = 1; i < blade_count; i++) {
+        if (shapes[i].angle > top) top = shapes[i].angle;
+        if (shapes[i].len > len) len = shapes[i].len;
+    }
+    memset(out, 0, sizeof *out);
+    out->x = (float)(pivot_x - (DASH_WIDE_W - drive_wide.width) / 2), out->y = (float)(pivot_y - DASH_WIDE_Y + DASH_DROP);
+    out->len = len, out->park = shapes[0].angle, out->top = top;
+    out->unseen = 1;
+    return 1;
 }
 
 void drive_wide_dash_grab(uint8_t *out, int x, int y, int w, int h)
@@ -97,4 +172,5 @@ void drive_wide_dash_mirror(int mirror_w, ScreenPoint *at)
 void drive_wide_dash_classed(LayerCompose *c)
 {
     if (c->over != NULL) c->over = over_classes;
+    if (c->under != NULL) c->under = under_classes;
 }

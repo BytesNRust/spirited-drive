@@ -83,11 +83,16 @@ static void nose_paint(const Stamper *st)
     }
 }
 
+float wiper_pose_fraction(uint32_t tick, WiperTiming t)
+{
+    const char *pose = getenv("TNFS_WIPER_FRACTION");   /* port (dev, env only): the blades held at this fraction (0 parked .. 1 at the top), for the captures */
+    return pose != NULL && *pose != '\0' ? fminf(fmaxf(strtof(pose, NULL), 0.0f), 1.0f) : wiper_fraction(tick, t);
+}
+
 void wiper_draw(uint8_t *pixels, int32_t pitch, const int32_t box[4], const WiperPass *w, uint32_t tick, const uint8_t dark[256])
 {
     if (pixels == NULL || w == NULL || dark == NULL) return;
-    const char *pose = getenv("TNFS_WIPER_FRACTION");   /* port (dev, env only): the blades held at this fraction (0 parked .. 1 at the top), for the captures */
-    const float frac = pose != NULL && *pose != '\0' ? fminf(fmaxf(strtof(pose, NULL), 0.0f), 1.0f) : wiper_fraction(tick, w->timing), k = (float)(box[3] - box[1]) / 480.0f;
+    const float frac = wiper_pose_fraction(tick, w->timing), k = (float)(box[3] - box[1]) / 480.0f;
     const int arm = (int)lrintf(1.4f * k), blade = (int)lrintf(3.0f * k);   /* the arm's and the blade's half widths */
     Stamper st = { pixels, pitch, box[0], box[1], box[2] - box[0], box[3] - box[1], 0, w, 0, 0, 0, 1, dark };
     st.xlim = st.w;
@@ -96,6 +101,7 @@ void wiper_draw(uint8_t *pixels, int32_t pitch, const int32_t box[4], const Wipe
     if (w->glass != NULL && w->nose != NULL) nose_paint(&st);   /* the nose first: the blades are drawn over it */
     for (int i = 0; i < w->count && i < WIPER_BLADES; i++) {
         const WiperBlade *b = &w->blade[i];
+        if (b->unseen) continue;
         const float a = wiper_angle(b, frac);
         float tx, ty, hx, hy;
         wiper_offset(b, b->len, a, &tx, &ty);

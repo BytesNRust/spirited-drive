@@ -142,6 +142,7 @@ void layer_compose_rows(const LayerCompose *c, const uint8_t *layer, uint8_t *wi
     if (top < 0) top = 0;
     if (bottom > c->layer_h) bottom = c->layer_h;
     if (bottom <= top) return;
+    if (c->under != NULL) c->under(c->over_user, wide, top, bottom);
     rest(c, layer, wide, top, bottom);
     if (c->over != NULL) c->over(c->over_user, wide, top, bottom);
     for (int i = 0; i < c->piece_count; i++) piece(c, &c->pieces[i], layer, wide, top, bottom);

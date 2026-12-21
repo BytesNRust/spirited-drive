@@ -128,7 +128,11 @@ int drive_wide_wiper_scene(const RaceState *race, WiperBlade *out)
     }
     ported_view_set_wiper_glass(map, width, 0.0f, 0.0f, scale);
     wiper_nose_frame(width);   /* port (wipers, dep49): the nose under the blades, on the same grid */
-    return WIPER_BLADES;
+    WiperBlade own;
+    if (!wide || !drive_wide_dash_wiper(&own)) return WIPER_BLADES;
+    own.x *= scale, own.y *= scale, own.len *= scale;   /* the wide art's one blade, in its pictures' place */
+    out[0] = own;
+    return 1;
 }
 
 /* port (wipers, dep49): the nose's pixels (wiper_nose_now) listed once per nose; 0 with none */
@@ -155,7 +159,7 @@ static size_t nose_listed(const int **at)
 
 /* port (wipers): `frame` with the pixels the dash's mask marks as a wiper blade (dash_mask.h BLADE) made nothing, as the windscreen is, and (dep49) the nose's pixels where the
  * frame shows the dash's art (the wheel and the rest drawn over it stay): the nose is the 3D's then, under the blades (wiper_draw); `frame` itself when the dash has neither */
-const uint8_t *blades_hidden(const uint8_t *frame)
+const uint8_t *blades_hidden(const uint8_t *frame, int nose)
 {
     static uint8_t copy[SCREEN_W * SCREEN_H];
     static const uint8_t *listed_for;   /* the mask's blade pixels, listed once per mask */
@@ -173,7 +177,7 @@ const uint8_t *blades_hidden(const uint8_t *frame)
         listed_for = mask;
     }
     const int *nose_at = NULL;
-    const size_t nose_count = nose_listed(&nose_at);
+    const size_t nose_count = nose ? nose_listed(&nose_at) : 0;
     if (blade_count == 0 && nose_count == 0) return frame;
     memcpy(copy, frame, sizeof copy);
     for (size_t k = 0; k < blade_count; k++) copy[blade_at[k]] = LAYER_KEY;

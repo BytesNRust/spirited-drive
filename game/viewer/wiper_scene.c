@@ -154,8 +154,8 @@ void wiper_scene_measure(const uint8_t *map, int width, float wheel_x, WiperBlad
     const float rx = wheel_x >= 0.0f ? wheel_x + spread : (float)gl + WIPER_RIGHT_SHARE * seen;
     const float ux = cosf(slope), uy = sinf(slope), vx = -sinf(slope) * WIPER_RAKE, vy = cosf(slope) * WIPER_RAKE;
     const WiperBlade pair[WIPER_BLADES] = {
-        { lx, ya - tn * (lx - (float)xa), len, slope, 0.0f, ux, uy, vx, vy, 0.0f },
-        { rx, ya - tn * (rx - (float)xa), len, slope, 0.0f, ux, uy, vx, vy, 0.0f }
+        { lx, ya - tn * (lx - (float)xa), len, slope, 0.0f, ux, uy, vx, vy, 0.0f, 0 },
+        { rx, ya - tn * (rx - (float)xa), len, slope, 0.0f, ux, uy, vx, vy, 0.0f, 0 }
     };
     blades[0] = pair[0], blades[1] = pair[1];
     /* upright ON THE SCREEN is the plane angle at which the blade's screen x offset is nil (cos t * ux + sin t * vx = 0), not 90 degrees in the glass's plane, which the slope and the raking tilt; the sweep may go

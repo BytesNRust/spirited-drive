@@ -903,11 +903,11 @@ void drive_wide_compose(const RaceState *race, const uint8_t *frame)
     if (w.police) memset(drive_wide_canvas(), 0, (size_t)drive_wide.width * SCREEN_H);  /* 004214e4's screen on black */
     else if (drive_wide.scale > 1) memset(drive_wide.layer, LAYER_KEY, (size_t)drive_wide.width * SCREEN_H);  /* the 3D shows through */
     const LayerRect map = { DRIVE_MAP_X, DRIVE_MAP_Y, DRIVE_MAP_X + DRIVE_MAP_W, DRIVE_MAP_Y + DRIVE_MAP_H };
-    LayerCompose c = { SCREEN_W, SCREEN_H, drive_wide.width, w.mirror_scale, w.in_car, pieces, n, NULL, NULL };
+    LayerCompose c = { SCREEN_W, SCREEN_H, drive_wide.width, w.mirror_scale, w.in_car, pieces, n, NULL, NULL, NULL };
     drive_wide_dash_frame(w.in_car, &c);
     if (w.in_car && w.box_on) wide_art_placed(&map, dash_art_layer(&drive_hud.cockpit), drive_wide_canvas(), 0);  /* the dash where the map was */
     const int wipers_on = w.in_car && ported_view_wipers_active();
-    const uint8_t *const shown = wipers_on ? blades_hidden(frame) : frame;   /* port (wipers): the dash art's own blades are not there when ours sweep (dep49: nor the nose, the 3D's under them) */
+    const uint8_t *const shown = wipers_on || drive_wide_dash_has_blade() ? blades_hidden(frame, wipers_on) : frame;   /* port (wipers): the dash art's own blades are not there when ours sweep (dep49: nor the nose, the 3D's under them) */
     compose_banded(&c, shown);
     if (drive_light_active()) compose_classes(&c, wipers_on ? nose_classed(shown) : shown, w.in_car, w.in_car && w.box_on ? &map : NULL, w.map_on);   /* the nose keeps the dash's light */
     wide_mirror_and_strips(&w, frame);
@@ -919,7 +919,7 @@ void drive_wide_centre(const uint8_t *frame)
 {
     if (!drive_wide_active()) return;
     memset(drive_wide_canvas(), 0, (size_t)drive_wide.width * SCREEN_H);
-    const LayerCompose c = { SCREEN_W, SCREEN_H, drive_wide.width, 1 << 16, 0, NULL, 0, NULL, NULL };
+    const LayerCompose c = { SCREEN_W, SCREEN_H, drive_wide.width, 1 << 16, 0, NULL, 0, NULL, NULL, NULL };
     layer_compose(&c, frame, drive_wide_canvas());
     drive_wide_finish();
 }
