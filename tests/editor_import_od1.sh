@@ -1,0 +1,30 @@
+#!/bin/sh
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Import on My projects, the Over Drivin' Skyline tab, as the player uses it: without the disc's folder it says where to choose one; with it, the
+# disc's cars, one ticked, and the car's project in the workspace. A made-up disc (od1_disc writes it) over the game's CD: without a CD it is left out.
+# usage: editor_import_od1.sh EDITOR MAKER ORIGINAL DATA
+. "$(dirname "$0")/editor_headless_common.sh"
+maker=$2
+original=$3
+port=$4
+if [ -z "$(find "$original/" -iname DVIPER.CFM 2>/dev/null | head -n 1)" ]; then echo "editor_import_od1: ok (no CD: left out)"; exit 0; fi
+export TNFS_STUDIO_PREFS="$work/prefs"
+mkdir -p "$work/prefs" "$work/art" "$work/ws"
+pdn=$(find "$original/" -iname DVIPER.PDN | head -n 1)
+pbs=$(find "$original/" -iname DVIPER.PBS | head -n 1)
+"$maker" "$work" "$pdn" "$pbs" || { echo "FAIL: no synthetic disc" >&2; exit 1; }
+cd "$work" || exit 1   # a step holds 47 characters: the folder is named from here
+run() { HOME="$work/home" "$editor" --workspace "$work/ws" --game "$work/no-game" --user "$work/u" --cd "$original" --port-data "$port" --art-dir "$work/art" --frames 6 --steps "$1" >"$work/log" 2>&1; }
+
+run "ui-click:origin_import,patience:10,ui-click:import_tab_od1,patience:10,ui-rect:import_why,ui-click:import_close" || fail "without a folder the tab says so: $(tail -3 "$work/log")"
+
+# rows by name: BAD (cannot be read), GOOD
+run "source:od1:good,ui-click:origin_import,patience:30,ui-click:import_tab_od1,patience:30,ui-click:od1_row_1,ui-click:od1_go,patience:120,status,ui-click:import_close" || fail "the import: $(tail -5 "$work/log")"
+grep -q "1 car imported from Over Drivin'" "$work/log" || fail "the status bar says what came in: $(tail -12 "$work/log")"
+ini=$(find "$work/ws/cars/od1-good" -name mod.ini | head -n 1)
+[ -n "$ini" ] || fail "no project of the car: $(ls -R "$work/ws" 2>&1 | head)"
+grep -qx "name=Skyline GOOD" "$ini" 2>/dev/null || fail "the project is not named: $(cat "$ini" 2>&1)"
+[ ! -e "$work/ws/cars/od1-good.piece" ] && [ ! -e "$work/ws/cars/od1-good.making" ] || fail "work folders were left"
+
+[ "$failures" = 0 ] && echo "editor_import_od1: ok"
+[ "$failures" = 0 ]

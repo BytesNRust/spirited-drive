@@ -22,5 +22,8 @@ int car_new_kit(const char *cd, const char *port, const char *cars_dir, const ch
  * car of `template_word`; the wheels at `wheel_size` percent. Otherwise as car_new_kit: the folder must not be there, nothing is left behind. */
 int car_nfs3_kit(const char *disc, const char *code, const char *cd, const char *port, const char *cars_dir, const char *template_word, const char *id,
                  int wheel_size, char *why, size_t why_cap);
+/* The same from a car of an Over Drivin' Skyline Memorial disc (`tnfs-studio od1 import`). */
+int car_od1_kit(const char *disc, const char *code, const char *cd, const char *port, const char *cars_dir, const char *template_word, const char *id,
+                char *why, size_t why_cap);
 
 #endif

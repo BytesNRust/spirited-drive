@@ -5,7 +5,8 @@ extern "C" {
 #include "aw6_list.h"
 #include "formats/car_piece.h"
 #include "formats/nfs3_fedata.h"
-#include "nfs3_list.h"
+#include "disc_list.h"
+#include "studio/nfs3.h"
 #include "studio/car_import.h"
 #include "sources.h"
 }
@@ -98,22 +99,35 @@ void rows(App *a)
     ImGui::EndTable();
 }
 
-// --- Need for Speed III: cars
+// --- cars of a disc: Need for Speed III, Over Drivin'
 
-Nfs3List g_cars;             // read when its tab first comes up
-SDL_Texture **g_pics;        // a showroom picture a row, NULL where the disc has none
-char g_cars_why[200];
-int g_cars_read;
+struct CarSource {
+    int source;                  // SOURCE_*
+    const char *probe;           // the start of its probes' names
+    const char *title, *from;    // the tab, and the status line's "imported from"
+    const char *choose;          // said without its folder
+    DiscList list;               // read when its tab first comes up
+    SDL_Texture **pics;          // a showroom picture a row, NULL where the disc has none
+    char why[200];
+    int read;
+};
+
+CarSource g_disc[DISC_KINDS] = {
+    { SOURCE_NFS3, "nfs3", "Need for Speed III cars", "Need for Speed III", "Choose your Need for Speed III folder in Settings first: the disc, or the folder that holds GAMEDATA.", {}, nullptr, "", 0 },
+    { SOURCE_OD1, "od1", "Over Drivin' Skyline cars", "Over Drivin'", "Choose your Over Drivin' Skyline Memorial folder in Settings first: the disc's image or its files.", {}, nullptr, "", 0 },
+};
 int g_donor;                 // car_piece_word_of_model
 int g_wheel_size = 100;
 
 void cars_free()
 {
-    for (int i = 0; g_pics != nullptr && i < g_cars.count; ++i) SDL_DestroyTexture(g_pics[i]);
-    free(g_pics);
-    g_pics = nullptr;
-    nfs3_list_free(&g_cars);
-    g_cars_read = 0;
+    for (CarSource &c : g_disc) {
+        for (int i = 0; c.pics != nullptr && i < c.list.count; ++i) SDL_DestroyTexture(c.pics[i]);
+        free(c.pics);
+        c.pics = nullptr;
+        disc_list_free(&c.list);
+        c.read = 0;
+    }
 }
 
 // a picture of at most 144 x 90, its pixels averaged down from the slide
@@ -134,52 +148,54 @@ SDL_Texture *thumbnail(SDL_Renderer *ren, const char *disc, const char *code)
     return tex;
 }
 
-void cars_read(App *a, SDL_Renderer *ren)
+void cars_read(App *a, SDL_Renderer *ren, int kind)
 {
-    cars_free();
-    g_cars_read = 1;
-    g_cars_why[0] = '\0';
-    if (a->source[SOURCE_NFS3][0] == '\0') snprintf(g_cars_why, sizeof g_cars_why, "Choose your Need for Speed III folder in Settings first: the disc, or the folder that holds GAMEDATA.");
-    else if (a->workspace[0] == '\0') snprintf(g_cars_why, sizeof g_cars_why, "Choose a workspace first.");
-    else if (!a->cd_found) snprintf(g_cars_why, sizeof g_cars_why, "Imported cars are made over the game's own: choose your CD's folder in Settings first.");
-    else if (nfs3_list_open(a->source[SOURCE_NFS3], &g_cars, g_cars_why, sizeof g_cars_why)) {
-        g_pics = (SDL_Texture **)calloc((size_t)g_cars.count, sizeof *g_pics);
-        for (int i = 0; g_pics != nullptr && i < g_cars.count; ++i) g_pics[i] = thumbnail(ren, a->source[SOURCE_NFS3], g_cars.row[i].car.code);
+    CarSource &c = g_disc[kind];
+    const char *const disc = a->source[c.source];
+    c.read = 1;
+    c.why[0] = '\0';
+    if (disc[0] == '\0') snprintf(c.why, sizeof c.why, "%s", c.choose);
+    else if (a->workspace[0] == '\0') snprintf(c.why, sizeof c.why, "Choose a workspace first.");
+    else if (!a->cd_found) snprintf(c.why, sizeof c.why, "Imported cars are made over the game's own: choose your CD's folder in Settings first.");
+    else if (disc_list_open(kind, disc, &c.list, c.why, sizeof c.why) && kind == DISC_NFS3) {
+        c.pics = (SDL_Texture **)calloc((size_t)c.list.count, sizeof *c.pics);
+        for (int i = 0; c.pics != nullptr && i < c.list.count; ++i) c.pics[i] = thumbnail(ren, disc, c.list.row[i].car.code);
     }
 }
 
 // one ticked row a frame, so the window says where it is
-void import_one_car(App *a)
+void import_one_car(App *a, int kind)
 {
+    CarSource &c = g_disc[kind];
     char why[200], cars[APP_PATH + 16];
     if (!app_workspace_ready(a, why, sizeof why)) {
-        snprintf(g_cars_why, sizeof g_cars_why, "%s", why);
+        snprintf(c.why, sizeof c.why, "%s", why);
         a->import_running = 0;
         return;
     }
     snprintf(cars, sizeof cars, "%s/cars", a->workspace);
-    (void)nfs3_list_import_next(&g_cars, a->source[SOURCE_NFS3], a->export_src.cd, a->data_dir, cars, car_piece_word_of_model(g_donor), g_wheel_size);
+    (void)disc_list_import_next(&c.list, a->source[c.source], a->export_src.cd, a->data_dir, cars, car_piece_word_of_model(g_donor), g_wheel_size);
     app_workspace_refresh(a);
     a->library_stale = 1;
-    if (nfs3_list_waiting(&g_cars) > 0) return;
+    if (disc_list_waiting(&c.list) > 0) return;
     a->import_running = 0;
     int in = 0;
-    for (int i = 0; i < g_cars.count; ++i) in += strncmp(g_cars.row[i].result, "imported", 8) == 0;
-    snprintf(a->status, sizeof a->status, "%d car%s imported from Need for Speed III", in, in == 1 ? "" : "s");
+    for (int i = 0; i < c.list.count; ++i) in += strncmp(c.list.row[i].result, "imported", 8) == 0;
+    snprintf(a->status, sizeof a->status, "%d car%s imported from %s", in, in == 1 ? "" : "s", c.from);
 }
 
-void car_rows(App *a)
+void car_rows(App *a, CarSource &c)
 {
     const ImVec2 size(860.0f, 360.0f);
     if (!ImGui::BeginTable("cars", 4, ImGuiTableFlags_RowBg | ImGuiTableFlags_BordersInnerH | ImGuiTableFlags_ScrollY, size)) return;
     ImGui::TableSetupScrollFreeze(0, 1);
     ImGui::TableSetupColumn("##chosen", ImGuiTableColumnFlags_WidthFixed, ImGui::GetFrameHeight());
-    ImGui::TableSetupColumn("Picture", ImGuiTableColumnFlags_WidthFixed, 144.0f);
+    ImGui::TableSetupColumn("Picture", ImGuiTableColumnFlags_WidthFixed | (c.pics == nullptr ? ImGuiTableColumnFlags_Disabled : 0), 144.0f);
     ImGui::TableSetupColumn("Car", ImGuiTableColumnFlags_WidthStretch, 1.6f);
     ImGui::TableSetupColumn("State", ImGuiTableColumnFlags_WidthStretch, 2.0f);
     ImGui::TableHeadersRow();
-    for (int i = 0; i < g_cars.count; ++i) {
-        Nfs3Row &r = g_cars.row[i];
+    for (int i = 0; i < c.list.count; ++i) {
+        DiscRow &r = c.list.row[i];
         ImGui::TableNextRow();
         ImGui::TableNextColumn();
         ImGui::PushID(i);
@@ -187,13 +203,13 @@ void car_rows(App *a)
         bool ticked = r.ticked != 0;
         if (ImGui::Checkbox("##tick", &ticked)) r.ticked = ticked;
         char probe[32];
-        snprintf(probe, sizeof probe, "nfs3_row_%d", i);
+        snprintf(probe, sizeof probe, "%s_row_%d", c.probe, i);
         ui_probe(probe);
         ImGui::EndDisabled();
         ImGui::PopID();
         ImGui::TableNextColumn();
         float w = 0, h = 0;
-        if (g_pics != nullptr && g_pics[i] != nullptr && SDL_GetTextureSize(g_pics[i], &w, &h)) ImGui::Image((ImTextureID)g_pics[i], ImVec2(w, h));
+        if (c.pics != nullptr && c.pics[i] != nullptr && SDL_GetTextureSize(c.pics[i], &w, &h)) ImGui::Image((ImTextureID)c.pics[i], ImVec2(w, h));
         ImGui::TableNextColumn();
         ImGui::TextWrapped("%s", r.car.name);
         if (ImGui::IsItemHovered()) ImGui::SetTooltip("%s", r.car.code);
@@ -204,17 +220,19 @@ void car_rows(App *a)
 }
 
 // the tab's text and controls above Close; 1 when it has the list
-bool cars_tab(App *a)
+bool cars_tab(App *a, int kind)
 {
-    if (g_cars_why[0] != '\0') {
-        ImGui::TextUnformatted(g_cars_why);
+    CarSource &c = g_disc[kind];
+    char probe[32];
+    if (c.why[0] != '\0') {
+        ImGui::TextUnformatted(c.why);
         ui_probe("import_why");
         if (ImGui::Button("Settings")) a->settings_dialog = 1, a->import_tracks = 0;
         ui_probe("import_settings");
         ImGui::SameLine();
         return false;
     }
-    car_rows(a);
+    car_rows(a, c);
     ImGui::BeginDisabled(a->import_running != 0);
     ImGui::SetNextItemWidth(160.0f);
     if (ImGui::BeginCombo("Grips and sounds like", car_piece_word_of_model(g_donor))) {
@@ -222,20 +240,24 @@ bool cars_tab(App *a)
             if (ImGui::Selectable(car_piece_word_of_model(i), i == g_donor)) g_donor = i;
         ImGui::EndCombo();
     }
-    ui_probe("nfs3_donor");
-    ImGui::SameLine();
-    ImGui::SetNextItemWidth(160.0f);
-    ImGui::SliderInt("Wheel size", &g_wheel_size, CAR_IMPORT_WHEEL_SIZE_MIN, CAR_IMPORT_WHEEL_SIZE_MAX, "%d %%", ImGuiSliderFlags_AlwaysClamp);
-    ui_probe("nfs3_wheel_size");
+    snprintf(probe, sizeof probe, "%s_donor", c.probe);
+    ui_probe(probe);
+    if (kind == DISC_NFS3) {
+        ImGui::SameLine();
+        ImGui::SetNextItemWidth(160.0f);
+        ImGui::SliderInt("Wheel size", &g_wheel_size, CAR_IMPORT_WHEEL_SIZE_MIN, CAR_IMPORT_WHEEL_SIZE_MAX, "%d %%", ImGuiSliderFlags_AlwaysClamp);
+        ui_probe("nfs3_wheel_size");
+    }
     ImGui::EndDisabled();
-    const int waiting = nfs3_list_waiting(&g_cars);
+    const int waiting = disc_list_waiting(&c.list);
     if (a->import_running) ImGui::Text("Importing, %d to go...", waiting);
     else ImGui::TextUnformatted("Imported cars appear in My projects, to retouch like a clone.");
     char label[48];
     snprintf(label, sizeof label, "Import %d car%s###go", waiting, waiting == 1 ? "" : "s");
     ImGui::BeginDisabled(waiting == 0 || a->import_running != 0);
     if (ImGui::Button(label)) a->import_running = 1;
-    ui_probe("nfs3_go");
+    snprintf(probe, sizeof probe, "%s_go", c.probe);
+    ui_probe(probe);
     ImGui::EndDisabled();
     ImGui::SameLine();
     return true;
@@ -246,7 +268,7 @@ bool cars_tab(App *a)
 void import_popup(App *a, SDL_Renderer *ren)
 {
     static const char *const NAME = "Import";
-    static int tab;   // 0 Action Ware 6, 1 Need for Speed III: the one whose import runs
+    static int tab;   // 0 Action Ware 6, then 1 + DISC_*: the one whose import runs
     const bool want = a->import_tracks != 0 && a->kind == APP_KIND_NONE && !a->settings_dialog && a->confirm == APP_ACT_NONE && a->open_error[0] == '\0';
     if (want && !ImGui::IsPopupOpen(NAME)) ImGui::OpenPopup(NAME);
     // centred every frame: it grows when a list comes in, and must not grow past the bottom of the screen
@@ -258,9 +280,11 @@ void import_popup(App *a, SDL_Renderer *ren)
         return;
     }
     if (ImGui::IsWindowAppearing()) read_list(a), cars_free();
-    else if (a->import_running) tab == 0 ? import_one(a) : import_one_car(a);
-    // only Need for Speed III is set: its tab comes up
-    const bool cars_first = ImGui::IsWindowAppearing() && a->source[SOURCE_AW6][0] == '\0' && a->source[SOURCE_NFS3][0] != '\0';
+    else if (a->import_running) tab == 0 ? import_one(a) : import_one_car(a, tab - 1);
+    // with no Action Ware 6, the first car disc that is set comes up
+    int first = -1;
+    for (int k = DISC_KINDS - 1; ImGui::IsWindowAppearing() && a->source[SOURCE_AW6][0] == '\0' && k >= 0; --k)
+        if (a->source[g_disc[k].source][0] != '\0') first = k;
     if (ImGui::BeginTabBar("import_from")) {
         ImGui::BeginDisabled(a->import_running != 0);
         const bool aw6 = ImGui::BeginTabItem("Action Ware 6 tracks");
@@ -268,17 +292,21 @@ void import_popup(App *a, SDL_Renderer *ren)
         if (aw6) tab = 0;
         ImGui::EndDisabled();
         if (aw6) ImGui::EndTabItem();
-        ImGui::BeginDisabled(a->import_running != 0);
-        const bool nfs3 = ImGui::BeginTabItem("Need for Speed III cars", nullptr, cars_first ? ImGuiTabItemFlags_SetSelected : 0);
-        ui_probe("import_tab_nfs3");
-        if (nfs3) tab = 1;
-        ImGui::EndDisabled();
-        if (nfs3) ImGui::EndTabItem();
+        for (int k = 0; k < DISC_KINDS; ++k) {
+            ImGui::BeginDisabled(a->import_running != 0);
+            const bool open = ImGui::BeginTabItem(g_disc[k].title, nullptr, first == k ? ImGuiTabItemFlags_SetSelected : 0);
+            char probe[32];
+            snprintf(probe, sizeof probe, "import_tab_%s", g_disc[k].probe);
+            ui_probe(probe);
+            if (open) tab = 1 + k;
+            ImGui::EndDisabled();
+            if (open) ImGui::EndTabItem();
+        }
         ImGui::EndTabBar();
     }
-    if (tab == 1) {
-        if (!g_cars_read) cars_read(a, ren);
-        cars_tab(a);
+    if (tab > 0) {
+        if (!g_disc[tab - 1].read) cars_read(a, ren, tab - 1);
+        cars_tab(a, tab - 1);
     } else if (g_why[0] != '\0') {
         ImGui::TextUnformatted(g_why);
         ui_probe("import_why");

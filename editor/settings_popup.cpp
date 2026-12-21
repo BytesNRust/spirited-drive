@@ -104,7 +104,8 @@ void sources_rows(App *a, bool opened)
     static const char *const HELP[SOURCE_COUNT] = {
         "The folder with the files of your Need for Speed SE (PC) CD. Studio reads the original cars and tracks from it. Required to retouch or copy them.",
         "Your copy of Action Ware 6 (1996): the folder with tracks1 and tracks2. Optional: Import... in My projects makes projects from its tracks.",
-        "Your copy of Need for Speed III. Optional: kept for Import, which comes later." };
+        "Your copy of Need for Speed III. Optional: Import... in My projects makes projects from its cars.",
+        "Your copy of Over Drivin' Skyline Memorial (PlayStation): its image (.bin or .iso) or a folder with its files. Optional: Import... makes projects from its cars." };
     take_picked(a);
     ImGui::SeparatorText("Sources");
     for (int i = 0; i < SOURCE_COUNT; ++i) {
@@ -114,7 +115,7 @@ void sources_rows(App *a, bool opened)
         ImGui::PushID(i);
         ImGui::SameLine();
         if (ImGui::SmallButton("Choose...")) choose_source(i);
-        ui_probe(i == SOURCE_TNFS ? "source_tnfs" : i == SOURCE_AW6 ? "source_aw6" : "source_nfs3");
+        ui_probe(i == SOURCE_TNFS ? "source_tnfs" : i == SOURCE_AW6 ? "source_aw6" : i == SOURCE_NFS3 ? "source_nfs3" : "source_od1");
         ImGui::SameLine();
         ImGui::BeginDisabled(a->source[i][0] == '\0');
         if (ImGui::SmallButton("Clear")) app_source_set(a, i, "");

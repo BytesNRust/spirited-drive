@@ -1,6 +1,7 @@
 /* See car_new_kit.h. */
 #include "car_new_kit.h"
 #include "studio/nfs3.h"
+#include "studio/od1.h"
 
 #include "car_export.h"
 #include "card_central.h"
@@ -192,8 +193,9 @@ static int donor_look(const char *kit, const char *cd, const char *cars_dir, int
     return ok;
 }
 
-int car_nfs3_kit(const char *disc, const char *code, const char *cd, const char *port, const char *cars_dir, const char *template_word, const char *id,
-                 int wheel_size, char *why, size_t why_cap)
+/* <cars_dir>/<id> from a car of a disc: `tnfs-studio <maker> import` into a piece (`command`, its own arguments after DISC COD PIECE), then `car kit` */
+static int disc_car_kit(int (*maker)(int, char **, ExchangeError *), const char *command, const char *disc, const char *code, const char *cd, const char *port,
+                        const char *cars_dir, const char *template_word, const char *id, int wheel_size, char *why, size_t why_cap)
 {
     char kit[PATH], piece[PATH], tmp[PATH];
     if (snprintf(kit, sizeof kit, "%s/%s", cars_dir, id) >= (int)sizeof kit || snprintf(piece, sizeof piece, "%s.piece", kit) >= (int)sizeof piece ||
@@ -201,13 +203,15 @@ int car_nfs3_kit(const char *disc, const char *code, const char *cd, const char 
         return refuse(why, why_cap, "the path is too long", kit);
     struct stat st;
     if (lstat(kit, &st) == 0) return refuse(why, why_cap, id, "is already in your projects");
-    char p[PATH], c[64], d[PATH], port_dir[PATH], t[64], i[64], size[16], o[PATH];
+    char m[8], p[PATH], c[64], d[PATH], port_dir[PATH], t[64], i[64], size[16], o[PATH];
+    snprintf(m, sizeof m, "%s", command);
     snprintf(p, sizeof p, "%s", disc), snprintf(c, sizeof c, "%s", code), snprintf(d, sizeof d, "%s", cd), snprintf(port_dir, sizeof port_dir, "%s", port);
     snprintf(t, sizeof t, "%s", template_word), snprintf(i, sizeof i, "%s", id), snprintf(o, sizeof o, "%s", piece);
     snprintf(size, sizeof size, "%d", wheel_size);
-    char *argv[] = { "nfs3", "import", p, c, o, "--donor", t, "--id", i, "--data", d, "--port-data", port_dir, "--wheel-size", size, "--force" };
+    char *argv[] = { m, "import", p, c, o, "--donor", t, "--id", i, "--data", d, "--port-data", port_dir, "--force", "--wheel-size", size };
+    const int argc = (int)(sizeof argv / sizeof argv[0]) - (wheel_size > 0 ? 0 : 2);
     ExchangeError err = { { 0 } };
-    int ok = nfs3_command((int)(sizeof argv / sizeof argv[0]), argv, &err);
+    int ok = maker(argc, argv, &err);
     ok = ok && car_kit_from_piece(piece, tmp, &err);
     ok = ok && car_kit_save_base(tmp, slot_stems(SLOT_CAR)[car_template_model(template_word)], &err);
     if (!ok) refuse(why, why_cap, "not imported", err.message);
@@ -215,6 +219,18 @@ int car_nfs3_kit(const char *disc, const char *code, const char *cd, const char 
     fsio_remove_tree(piece);
     if (!ok) fsio_remove_tree(tmp);
     return ok;
+}
+
+int car_nfs3_kit(const char *disc, const char *code, const char *cd, const char *port, const char *cars_dir, const char *template_word, const char *id,
+                 int wheel_size, char *why, size_t why_cap)
+{
+    return disc_car_kit(nfs3_command, "nfs3", disc, code, cd, port, cars_dir, template_word, id, wheel_size, why, why_cap);
+}
+
+int car_od1_kit(const char *disc, const char *code, const char *cd, const char *port, const char *cars_dir, const char *template_word, const char *id, char *why,
+                size_t why_cap)
+{
+    return disc_car_kit(od1_command, "od1", disc, code, cd, port, cars_dir, template_word, id, 0, why, why_cap);
 }
 
 /* the empty car: <port>/empty_car (port: the folder art_empty_car_find() names) as it is, its card under the new id, name and stem */
