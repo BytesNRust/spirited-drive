@@ -20,6 +20,18 @@ static const float DEG = 3.14159265f / 180.0f;
 
 /* the blade: where its pivot is read, what a picture of it measures, which key stands for a place of the sweep and how it
  * lands on the frame */
+static void hide(void)
+{
+    int box[DASH_WIDE_HIDES][4];
+    const char text[] = "mirror=985 120\nhide=185 368 388 478\nwiper=467 400\nhide=1316 338 1344 442\nhide=1 2 3\n";
+    CHECK_EQ_INT(dash_wide_hide_read(text, sizeof text - 1, box, DASH_WIDE_HIDES), 2);
+    CHECK_EQ_INT(box[0][0], 185);
+    CHECK_EQ_INT(box[0][3], 478);
+    CHECK_EQ_INT(box[1][0], 1316);
+    CHECK_EQ_INT(dash_wide_hide_read("mirror=1 2 3\n", 13, box, DASH_WIDE_HIDES), 0);
+    CHECK_EQ_INT(dash_wide_hide_read(text, sizeof text - 1, box, 1), 1);   /* only as many as there is room for */
+}
+
 static void blade(const uint8_t *palette, const uint8_t *usable)
 {
     int x = -1, y = -1;
@@ -170,6 +182,7 @@ int main(void)
     CHECK_EQ_INT(x, width - 210);
     CHECK_EQ_INT(y, 0);
 
+    hide();
     blade(palette, usable);
 
     dash_wide_free(&art);

@@ -4,7 +4,8 @@ at its left, right and top edges (and the opaque roof rows above the CD's pictur
 
 usage: dash_wide_art.py <car> <picture> <out dir>        <car> is one of CARS below; <picture> a PNG (or a JPEG, with Pillow or macOS's sips) of any size, scaled to 1344 x 576
        dash_wide_art.py --check <art.png>                 the art's own check: nothing of the CD's picture can show outside the fade bands
-Writes <out dir>/<dash stem>.png and <dash stem>.txt (the first guess of its `mirror=` line: the rear-view mirror's centre, its top at the glass's top, and its width)."""
+Writes <out dir>/<dash stem>.png and <dash stem>.txt: the first guess of its `mirror=` line (the rear-view mirror's centre, its top at the glass's top, and its width) and a
+`hide=` line for each door mirror box, where the game does not show the CD's own picture."""
 import os
 import struct
 import subprocess
@@ -19,16 +20,17 @@ FADE_LEFT = FADE_RIGHT = 40                # the soft band at each join, in colu
 FADE_TOP = 2
 MIRROR_X, MIRROR_W = 960, 180
 
-# the car, its dash's stem (SIMDATA/DASH/<stem>DH.FSH) and the boxes (x0, y0, x1, y1) in the art's pixels where a door mirror is: made glass
+# the car, its dash's stem (SIMDATA/DASH/<stem>DH.FSH), the boxes (x0, y0, x1, y1) in the art's pixels where a door mirror is, made glass, and the boxes of the
+# mirror's own pixels in the CD's picture (the 640 x 480 frame at 352,96), written as hide= lines
 CARS = {
-    "rx7": ("MRX7", [(322, 358, 428, 472)]),
-    "nsx": ("ANSX", [(185, 368, 388, 478), (1316, 338, 1344, 442)]),
-    "supra": ("TSUPRA", [(172, 328, 402, 442)]),
-    "911": ("P911", []),
-    "zr1": ("CZR1", [(180, 336, 408, 446)]),
-    "viper": ("DVIPER", []),
-    "512tr": ("F512TR", []),
-    "warrior": ("TRAFFC", [(240, 340, 428, 418), (1252, 340, 1344, 418)]),
+    "rx7": ("MRX7", [(322, 358, 428, 472)], [(352, 378, 417, 467)]),
+    "nsx": ("ANSX", [(185, 368, 388, 478), (1316, 338, 1344, 442)], [(352, 379, 384, 456)]),
+    "supra": ("TSUPRA", [(172, 328, 402, 442)], [(352, 350, 398, 440)]),
+    "911": ("P911", [], []),
+    "zr1": ("CZR1", [(180, 336, 408, 446)], [(352, 347, 402, 424)]),
+    "viper": ("DVIPER", [], []),
+    "512tr": ("F512TR", [], []),
+    "warrior": ("TRAFFC", [(240, 340, 428, 418), (1252, 340, 1344, 418)], [(352, 344, 422, 419)]),
 }
 
 
@@ -170,14 +172,17 @@ def main(argv):
     if len(argv) != 4 or argv[1] not in CARS:
         raise SystemExit(__doc__)
     car, source, out_dir = argv[1:]
-    stem, boxes = CARS[car]
+    stem, boxes, hides = CARS[car]
     rows, glass_top = make(picture(source), boxes)
     problems = check(rows)
     if problems:
         raise SystemExit("%s: %s" % (car, "; ".join(problems)))
     os.makedirs(out_dir, exist_ok=True)
     png_write(os.path.join(out_dir, stem + ".png"), rows)
-    open(os.path.join(out_dir, stem + ".txt"), "w").write("# mirror: centre x, top y, width: a first guess, to set by eye in the game\nmirror=%d %d %d\n" % (MIRROR_X, glass_top or FRAME_Y + 22, MIRROR_W))
+    text = "# mirror: centre x, top y, width: a first guess, to set by eye in the game\nmirror=%d %d %d\n" % (MIRROR_X, glass_top or FRAME_Y + 22, MIRROR_W)
+    if hides:
+        text += "# hide: boxes where the CD's picture is not shown (its door mirror)\n" + "".join("hide=%d %d %d %d\n" % box for box in hides)
+    open(os.path.join(out_dir, stem + ".txt"), "w").write(text)
     print("%s: %s.png, mirror=%d %d %d" % (car, stem, MIRROR_X, glass_top or FRAME_Y + 22, MIRROR_W))
 
 

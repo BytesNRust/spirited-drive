@@ -77,6 +77,8 @@ with tempfile.TemporaryDirectory() as out:
     _, _, roof = tool.png_read(os.path.join(out, "P911.png"), alpha=True)
     check("the roof rows over the CD's picture are opaque", alpha(roof, 700, 110), 255)
     mirror = open(os.path.join(out, "MRX7.txt")).read()
+    check("the box is a hide= line", [l for l in mirror.splitlines() if l.startswith("hide=")], ["hide=352 378 417 467"])
+    check("no box, no hide= line", [l for l in open(os.path.join(out, "P911.txt")).read().splitlines() if l.startswith("hide=")], [])
     check("mirror line", [l for l in mirror.splitlines() if l.startswith("mirror=")][0].split()[0], "mirror=960")
     check("art passes its check", tool.check(rx7), [])
     covered = [bytearray(row) for row in rx7]
