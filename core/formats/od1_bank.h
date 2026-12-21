@@ -1,0 +1,16 @@
+/* SPDX-License-Identifier: GPL-3.0-or-later */
+/* port: the pictures of an Over Drivin' PS1 car (the .psh member of its archive, formats/od1.h: a SHPP directory of 4bpp images, each with its own
+ * 16 colours of BGR555) made into a car's texture bank (SHPI, formats/shpi_build.h) with one palette for all of them. */
+#ifndef TNFS_OD1_BANK_H
+#define TNFS_OD1_BANK_H
+
+#include "formats/exchange.h"
+
+#include <stddef.h>
+#include <stdint.h>
+
+/* The bank, malloc'd, its length in `out_size`: "!PAL" (type 0x24, 8 bits a channel) then each picture under its own name; a pixel of the PS1's
+ * see-through colour 0 is 0xFF. 0 with `err` when the bytes are not a SHPP of 4bpp pictures or they use more than the 250 colours a bank has free. */
+int od1_bank(const uint8_t *psh, size_t size, uint8_t **out, size_t *out_size, ExchangeError *err);
+
+#endif
