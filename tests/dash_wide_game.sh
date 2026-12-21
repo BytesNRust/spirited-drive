@@ -32,7 +32,7 @@ def bar(name, *rects):   # white bars (x0, x1, y0, y1) on a clear picture: a wip
 bar("parked.png", (720, 860, 296, 305), (810, 815, 423, 428))   # to the right of the pivot (672, 300), and a speck over the CD's dash
 bar("key.png", (668, 677, 160, 401))      # over it, its root down behind the dash
 PY
-# name mode screen fov art(0/1) mirror artname blade(0/1)
+# name mode screen fov art(0/1) mirror artname blade(0/1) hide car
 run() {
   mkdir -p "$work/$1"
   printf 'profile=%s\npsx_dir=\nfov_adjust=%s\n' "$2" "$4" > "$work/$1/port.cfg"
@@ -49,7 +49,7 @@ run() {
     done
   fi
   TNFS_SCREEN=$3 TNFS_LIGHT_TIME=day TNFS_WEATHER=${weather:-clear} TNFS_WIPER_FRACTION=${fraction:-} TNFS_VIEW=0 TNFS_AUTOPILOT=1 TNFS_FRAMES=1 SDL_VIDEO_DRIVER=dummy SDL_AUDIO_DRIVER=dummy \
-    "$bin" --data "$original" --user "$work/$1" --drive CL1 --car 3 --node 30 --screenshot "$work/$1.ppm" > "$work/$1.log" 2>&1 || { echo "FAIL: $1 did not run"; tail -5 "$work/$1.log"; exit 1; }
+    "$bin" --data "$original" --user "$work/$1" --drive CL1 --car ${10:-3} --node 30 --screenshot "$work/$1.ppm" > "$work/$1.log" 2>&1 || { echo "FAIL: $1 did not run"; tail -5 "$work/$1.log"; exit 1; }
 }
 run wide       restomod 21:9 0 1
 run plain      restomod 21:9 0 0
@@ -63,7 +63,9 @@ run fov        restomod 21:9 5 1
 run fovbare    restomod 21:9 5 0
 run stalk      restomod 21:9 0 1 '' back
 run stalkmoved restomod 21:9 0 1 '500 130' back
-run hidden     restomod 21:9 0 1 '' car '' '800 415 830 435'
+run hidden     restomod 21:9 0 1 '' car '' '800 415 830 415 830 435 800 435'
+run nine       restomod 21:9 0 1 '' car '' ''                2
+run ninehide   restomod 21:9 0 1 '' car '' '800 415 830 415 830 435 800 435' 2
 run blade      restomod 21:9 0 1 '' car 1
 weather=rain
 fraction=0;   run bladerest restomod 21:9 0 1 '' car 1
@@ -136,6 +138,12 @@ check(box("bladetop", 730, 354, 731, 355) == box("rainart", 730, 354, 731, 355),
 # a hide= box: the CD's picture is not shown in it, and is beside it
 check(box("hidden", 700, 354, 701, 355) != box("wide", 700, 354, 701, 355), "the CD's dash shows in a hide= box")
 check(box("hidden", 740, 354, 741, 355) == box("wide", 740, 354, 741, 355), "the CD's dash is gone beside a hide= box")
+# hide= alone, dry: the 911's own parked blades (the mask's) stay; the two pictures differ in the box alone
+def outside(a, b, x0, y0, x1, y1):
+    W, H, p = ppm(a)
+    q = ppm(b)[2]
+    return sum(1 for y in range(H) for x in range(W) if not (x0 <= x < x1 and y0 <= y < y1) and p[(y * W + x) * 3:(y * W + x) * 3 + 3] != q[(y * W + x) * 3:(y * W + x) * 3 + 3])
+check(outside("nine", "ninehide", 684, 336, 724, 376) == 0, "a hide= line changes the 911 away from its box (%d pixels)" % outside("nine", "ninehide", 684, 336, 724, 376))
 # the middle is the CD's dash at its size: the 4:3 frame's, 240 columns in and 25 rows down
 check(box("wide", 440, 425, 640, 470) == box("narrow", 200, 400, 400, 445), "the middle is not the 4:3 dash at its own size")
 for a, b, what in (("narrow", "narrowbare", "4:3"), ("stock", "stockbare", "Stock"), ("fov", "fovbare", "field of view +5")):

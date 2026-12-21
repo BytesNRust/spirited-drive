@@ -29,7 +29,8 @@ static DashBladeShape shapes[DASH_WIDE_BLADES];
 static int blade_count, blade_shown, pivot_x, pivot_y;
 static DashBladePose blade_pose;
 static int hidden_at[SCREEN_W * SCREEN_H], hidden_base, hidden_count, hidden_width;   /* the layer pixels not shown, for the screen width they were listed for: the .txt's boxes first, then the parked picture's */
-static int hide_box[DASH_WIDE_HIDES][4], hide_count;   /* the car's .txt hide= boxes */
+static DashWidePoly hide_box[DASH_WIDE_HIDES];   /* the car's .txt hide= polygons */
+static int hide_count;
 
 /* the picture at `path` into `d`: 0 with none (said only for a file that is not the art's kind) */
 static int read_art(DashWide *d, const char *path)
@@ -144,7 +145,7 @@ void drive_wide_dash_frame(int in_car, LayerCompose *c)
     c->under = under_frame;
 }
 
-int drive_wide_dash_has_blade(void) { return art_on && (blade_count > 0 || hide_count > 0); }
+int drive_wide_dash_has_blade(void) { return art_on && blade_count > 0; }
 
 int drive_wide_dash_wiper(WiperBlade *out)
 {
@@ -159,6 +160,11 @@ int drive_wide_dash_wiper(WiperBlade *out)
     out->len = len, out->park = shapes[0].angle, out->top = top;
     out->unseen = 1;
     return 1;
+}
+
+int drive_wide_dash_has_hide(void)
+{
+    return art_on && hide_count > 0;
 }
 
 /* the layer pixel of an art pixel (ax, ay) on this screen, or -1 off the layer */
@@ -181,12 +187,19 @@ int drive_wide_dash_hidden(const int **at)
         memset(listed, 0, sizeof listed);
         hidden_width = drive_wide.width, hidden_base = hidden_count = 0;
         const int *const column = screen_dash_columns(drive_wide.width);
-        for (int k = 0; k < hide_count; k++)
-            for (int y = hide_box[k][1]; y < hide_box[k][3] && y < DASH_WIDE_H; y++)
-                for (int x = hide_box[k][0]; x < hide_box[k][2] && x < DASH_WIDE_W; x++) {
-                    const int i = y < 0 || x < 0 ? -1 : layer_at(x, y, column);
+        for (int k = 0; k < hide_count; k++) {
+            const DashWidePoly *const shape = &hide_box[k];
+            int x0 = DASH_WIDE_W, y0 = DASH_WIDE_H, x1 = 0, y1 = 0;
+            for (int c = 0; c < shape->count; c++) {
+                x0 = shape->x[c] < x0 ? shape->x[c] : x0, x1 = shape->x[c] > x1 ? shape->x[c] : x1;
+                y0 = shape->y[c] < y0 ? shape->y[c] : y0, y1 = shape->y[c] > y1 ? shape->y[c] : y1;
+            }
+            for (int y = y0; y < y1; y++)
+                for (int x = x0; x < x1; x++) {
+                    const int i = dash_wide_inside(shape, x, y) ? layer_at(x, y, column) : -1;
                     if (i >= 0 && !listed[i]) listed[i] = 1, hidden_at[hidden_count++] = i;
                 }
+        }
         hidden_base = hidden_count;
         if (blade_count >= 2)
             for (int y = 0; y < DASH_WIDE_H; y++)

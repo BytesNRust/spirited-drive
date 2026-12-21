@@ -179,7 +179,8 @@ const uint8_t *blades_hidden(const uint8_t *frame, int nose)
     const size_t nose_count = nose ? nose_listed(&nose_at) : 0;
     const int *art_at = NULL;
     const int art_count = drive_wide_dash_hidden(&art_at);
-    const size_t blades = mask != NULL ? blade_count : 0;
+    /* the mask's blades go when ours sweep or the art draws its own: an art with hide= lines alone keeps them */
+    const size_t blades = mask != NULL && (nose || drive_wide_dash_has_blade()) ? blade_count : 0;
     if (blades == 0 && nose_count == 0 && art_count == 0) return frame;
     memcpy(copy, frame, sizeof copy);
     for (size_t k = 0; k < blades; k++) copy[blade_at[k]] = LAYER_KEY;

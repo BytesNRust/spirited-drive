@@ -20,18 +20,36 @@ FADE_LEFT = FADE_RIGHT = 40                # the soft band at each join, in colu
 FADE_TOP = 2
 MIRROR_X, MIRROR_W = 960, 180
 
-# the car, its dash's stem (SIMDATA/DASH/<stem>DH.FSH), the boxes (x0, y0, x1, y1) in the art's pixels where a door mirror is, made glass, and the boxes of the
-# mirror's own pixels in the CD's picture (the 640 x 480 frame at 352,96), written as hide= lines
+# the car, its dash's stem (SIMDATA/DASH/<stem>DH.FSH), the polygons (x y x y ..., in the art's pixels) where a door mirror is, made glass, and the polygons
+# round the mirror's own pixels in the CD's picture (the 640 x 480 frame at 352,96), written as hide= lines. Their lower and right edges follow the sill and
+# the pillar, so the cut does not show against the road
+def box(x0, y0, x1, y1):
+    return (x0, y0, x1, y0, x1, y1, x0, y1)
+
+
 CARS = {
-    "rx7": ("MRX7", [(322, 358, 428, 472)], [(352, 378, 417, 467)]),
-    "nsx": ("ANSX", [(185, 368, 388, 478), (1316, 338, 1344, 442)], [(352, 379, 384, 456)]),
-    "supra": ("TSUPRA", [(172, 328, 402, 442)], [(352, 350, 398, 440)]),
-    "911": ("P911", [], []),
-    "zr1": ("CZR1", [(180, 336, 408, 446)], [(352, 347, 402, 424)]),
+    "rx7": ("MRX7", [(322, 358, 392, 358, 392, 453, 350, 465, 322, 475)], [(352, 381, 357, 381, 414, 410, 416, 436, 412, 443, 352, 463)]),
+    "nsx": ("ANSX", [(170, 370, 384, 370, 384, 445, 170, 525), box(1316, 338, 1344, 442)], [(352, 386, 364, 388, 380, 416, 382, 436, 380, 446, 352, 457)]),
+    "supra": ("TSUPRA", [(170, 325, 370, 325, 382, 345, 392, 360, 392, 425, 170, 478)], [(352, 346, 364, 346, 400, 423, 397, 427, 352, 441)]),
+    "911": ("P911", [], [(352, 386, 372, 386, 394, 453, 352, 471)]),
+    "zr1": ("CZR1", [(170, 340, 392, 340, 392, 415, 170, 475)], [(352, 348, 377, 348, 401, 386, 403, 412, 352, 428)]),
     "viper": ("DVIPER", [], []),
     "512tr": ("F512TR", [], []),
-    "warrior": ("TRAFFC", [(240, 340, 428, 418), (1252, 340, 1344, 418)], [(352, 344, 422, 419)]),
+    "warrior": ("TRAFFC", [(245, 343, 392, 343, 392, 402, 347, 413, 300, 407, 250, 403, 245, 387), box(1252, 340, 1344, 418)],
+                [(352, 346, 398, 346, 430, 396, 424, 401, 352, 417)]),
 }
+
+
+def inside(shape, x, y):
+    """whether the middle of the pixel x, y is in the polygon (even-odd), as the game reads a hide= line"""
+    hit, n = False, len(shape) // 2
+    cx, cy = x + 0.5, y + 0.5
+    for k in range(n):
+        ax, ay = shape[2 * k], shape[2 * k + 1]
+        bx, by = shape[2 * ((k + 1) % n)], shape[2 * ((k + 1) % n) + 1]
+        if (ay > cy) != (by > cy) and cx < ax + (cy - ay) * (bx - ax) / (by - ay):
+            hit = not hit
+    return hit
 
 
 def chunk(kind, data):
@@ -88,15 +106,17 @@ def png_write(path, rows):
 
 def picture(path):
     """the picture as 1344 x 576 rows of RGB bytes: a JPEG goes through Pillow or sips first, another size is scaled (bilinear)"""
-    if not open(path, "rb").read(8).startswith(b"\x89PNG"):
-        converted = os.path.join(tempfile.mkdtemp(), "in.png")
-        try:
-            from PIL import Image
-            Image.open(path).convert("RGB").save(converted)
-        except ImportError:
-            subprocess.run(["sips", "-s", "format", "png", path, "--out", converted], check=True, stdout=subprocess.DEVNULL)
-        path = converted
-    w, h, rows = png_read(path)
+    if open(path, "rb").read(8).startswith(b"\x89PNG"):
+        w, h, rows = png_read(path)
+    else:
+        with tempfile.TemporaryDirectory() as folder:
+            converted = os.path.join(folder, "in.png")
+            try:
+                from PIL import Image
+                Image.open(path).convert("RGB").save(converted)
+            except ImportError:
+                subprocess.run(["sips", "-s", "format", "png", path, "--out", converted], check=True, stdout=subprocess.DEVNULL)
+            w, h, rows = png_read(converted)
     if (w, h) == (W, H):
         return rows
     out = []
@@ -121,7 +141,7 @@ def green_of(r, g, b):
     return g - max(r, b)
 
 
-def make(rows, boxes):
+def make(rows, shapes):
     """(RGBA rows, the glass's top row at the mirror's column) of the art for the picture's rows"""
     out, glass_top = [], None
     for y in range(H):
@@ -137,7 +157,7 @@ def make(rows, boxes):
                 a = 0
             elif green > 30:
                 a, g = a * (90 - green) // 60, max(r, b)
-            if any(x0 <= x < x1 and y0 <= y < y1 for x0, y0, x1, y1 in boxes):
+            if any(inside(shape, x, y) for shape in shapes):
                 a = 0
             if x == MIRROR_X and glass_top is None and y >= FRAME_Y and green > 90:
                 glass_top = y
@@ -172,8 +192,8 @@ def main(argv):
     if len(argv) != 4 or argv[1] not in CARS:
         raise SystemExit(__doc__)
     car, source, out_dir = argv[1:]
-    stem, boxes, hides = CARS[car]
-    rows, glass_top = make(picture(source), boxes)
+    stem, shapes, hides = CARS[car]
+    rows, glass_top = make(picture(source), shapes)
     problems = check(rows)
     if problems:
         raise SystemExit("%s: %s" % (car, "; ".join(problems)))
@@ -181,7 +201,7 @@ def main(argv):
     png_write(os.path.join(out_dir, stem + ".png"), rows)
     text = "# mirror: centre x, top y, width: a first guess, to set by eye in the game\nmirror=%d %d %d\n" % (MIRROR_X, glass_top or FRAME_Y + 22, MIRROR_W)
     if hides:
-        text += "# hide: boxes where the CD's picture is not shown (its door mirror)\n" + "".join("hide=%d %d %d %d\n" % box for box in hides)
+        text += "# hide: polygons where the CD's picture is not shown (its door mirror)\n" + "".join("hide=%s\n" % " ".join(map(str, shape)) for shape in hides)
     open(os.path.join(out_dir, stem + ".txt"), "w").write(text)
     print("%s: %s.png, mirror=%d %d %d" % (car, stem, MIRROR_X, glass_top or FRAME_Y + 22, MIRROR_W))
 

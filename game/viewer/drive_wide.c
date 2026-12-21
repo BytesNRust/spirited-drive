@@ -907,7 +907,7 @@ void drive_wide_compose(const RaceState *race, const uint8_t *frame)
     drive_wide_dash_frame(w.in_car, &c);
     if (w.in_car && w.box_on) wide_art_placed(&map, dash_art_layer(&drive_hud.cockpit), drive_wide_canvas(), 0);  /* the dash where the map was */
     const int wipers_on = w.in_car && ported_view_wipers_active();
-    const uint8_t *const shown = wipers_on || drive_wide_dash_has_blade() ? blades_hidden(frame, wipers_on) : frame;   /* port (wipers): the dash art's own blades are not there when ours sweep (dep49: nor the nose, the 3D's under them) */
+    const uint8_t *const shown = wipers_on || drive_wide_dash_has_blade() || drive_wide_dash_has_hide() ? blades_hidden(frame, wipers_on) : frame;   /* port (wipers): the dash art's own blades are not there when ours sweep (dep49: nor the nose, the 3D's under them) */
     compose_banded(&c, shown);
     if (drive_light_active()) compose_classes(&c, wipers_on ? nose_classed(shown) : shown, w.in_car, w.in_car && w.box_on ? &map : NULL, w.map_on);   /* the nose keeps the dash's light */
     wide_mirror_and_strips(&w, frame);
