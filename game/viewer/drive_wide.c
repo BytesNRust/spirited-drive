@@ -666,7 +666,9 @@ static void compose_classes(const LayerCompose *c, const uint8_t *frame, int in_
     memset(shadow, LAYER_KEY, out);
     shadow_out = shadow;
     if (placed != NULL) wide_art_placed(placed, art, shadow, 1);   /* the dash placed where the map was is the dash's: half the tint, not the 3D's */
-    const ComposeJob cj = { c, classes };
+    LayerCompose classed = *c;
+    drive_wide_dash_classed(&classed);
+    const ComposeJob cj = { &classed, classes };
     bands_rows(0, c->layer_h, shadow_band, (void *)&cj);
     drive_wide_pointer_class(shadow);
     drive_light_world_class(shadow, drive_wide.width, SCREEN_H, drive_wide.scale);
@@ -826,8 +828,9 @@ void drive_wide_compose(const RaceState *race, const uint8_t *frame)
     if (w.police) memset(drive_wide_canvas(), 0, (size_t)drive_wide.width * SCREEN_H);  /* 004214e4's screen on black */
     else if (drive_wide.scale > 1) memset(drive_wide.layer, LAYER_KEY, (size_t)drive_wide.width * SCREEN_H);  /* the 3D shows through */
     const LayerRect map = { DRIVE_MAP_X, DRIVE_MAP_Y, DRIVE_MAP_X + DRIVE_MAP_W, DRIVE_MAP_Y + DRIVE_MAP_H };
+    LayerCompose c = { SCREEN_W, SCREEN_H, drive_wide.width, w.mirror_scale, w.in_car, pieces, n, NULL, NULL };
+    drive_wide_dash_frame(w.in_car, &c);
     if (w.in_car && w.box_on) wide_art_placed(&map, dash_art_layer(&drive_hud.cockpit), drive_wide_canvas(), 0);  /* the dash where the map was */
-    const LayerCompose c = { SCREEN_W, SCREEN_H, drive_wide.width, w.mirror_scale, w.in_car, pieces, n };
     const int wipers_on = w.in_car && ported_view_wipers_active();
     const uint8_t *const shown = wipers_on ? blades_hidden(frame) : frame;   /* port (wipers): the dash art's own blades are not there when ours sweep (dep49: nor the nose, the 3D's under them) */
     compose_banded(&c, shown);
@@ -841,7 +844,7 @@ void drive_wide_centre(const uint8_t *frame)
 {
     if (!drive_wide_active()) return;
     memset(drive_wide_canvas(), 0, (size_t)drive_wide.width * SCREEN_H);
-    const LayerCompose c = { SCREEN_W, SCREEN_H, drive_wide.width, 1 << 16, 0, NULL, 0 };
+    const LayerCompose c = { SCREEN_W, SCREEN_H, drive_wide.width, 1 << 16, 0, NULL, 0, NULL, NULL };
     layer_compose(&c, frame, drive_wide_canvas());
     drive_wide_finish();
 }

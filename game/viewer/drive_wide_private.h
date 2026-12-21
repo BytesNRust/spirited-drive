@@ -3,6 +3,7 @@
 #define TNFS_DRIVE_WIDE_PRIVATE_H
 
 #include "viewer/drive_session.h"
+#include "viewer/layer_compose.h"
 
 #include <stdint.h>
 
@@ -14,5 +15,8 @@ const uint8_t *blades_hidden(const uint8_t *frame);
 const uint8_t *nose_classed(const uint8_t *shown);
 const uint8_t *dash_art_layer(const Cockpit *k);
 const uint8_t *dash_mask_now(void);
+/* drive_wide_dash.c: before the frame's compose `c`: the wide dash art for it when there is one (screen_dash_extend), and its hook */
+void drive_wide_dash_frame(int in_car, LayerCompose *c);
+void drive_wide_dash_classed(LayerCompose *c);   /* the same hook for the plane of classes */
 
 #endif

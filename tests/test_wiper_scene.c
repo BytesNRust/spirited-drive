@@ -47,6 +47,21 @@ static void test_the_frame_glass_is_the_dash_as_the_screen_places_it(void)
     CHECK_EQ_INT(map[(GBOT + DASH_DROP + 1) * WIDE + WIDE - 1], 0);
 }
 
+/* wide dash art: the dash keeps its size, and its flags say nothing about the glass past its sides */
+static void test_the_frame_glass_of_a_dash_with_wide_art(void)
+{
+    make_dash();
+    memset(flags, 1, sizeof flags);
+    screen_dash_extend(1);
+    wiper_scene_frame_glass(flags, WIDE, map);
+    screen_dash_extend(0);
+    const int side = (WIDE - SCREEN_W) / 2, y = 200;
+    CHECK_EQ_INT(map[y * WIDE + side], 1);
+    CHECK_EQ_INT(map[y * WIDE + side - 1], 0);
+    CHECK_EQ_INT(map[y * WIDE + side + SCREEN_W], 0);
+    CHECK_EQ_INT(map[y * WIDE + WIDE - 1], 0);
+}
+
 static void test_the_edges_are_read_from_the_map(void)
 {
     make_dash();
@@ -176,6 +191,7 @@ int main(void)
     test_the_sweep_passes_behind_the_mirror();
     test_the_flags_are_the_windscreen_alone();
     test_the_frame_glass_is_the_dash_as_the_screen_places_it();
+    test_the_frame_glass_of_a_dash_with_wide_art();
     test_the_edges_are_read_from_the_map();
     test_the_pair_is_placed_on_the_glass_the_frame_shows();
     return TEST_REPORT();

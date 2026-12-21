@@ -49,6 +49,8 @@ int32_t screen_mirror_scale(int width);
  * centre as they are, the rest stretched to the screen's edges, the whole DASH_DROP lines lower with the roof's first
  * line stretched over the lines above (our choice: the field of the bumper's view, less road covered). */
 enum { DASH_MIDDLE = 192, DASH_DROP = 25 };
+/* port: 1: the dash has art past its sides (dash_wide.h): it keeps its size about the centre, and a column outside its 640 is -1 (left) or 640 (right); 0 the sides stretched. */
+void screen_dash_extend(int on);
 /* The dash's column (0..639) that column x of a `width` screen shows; x itself at 640. */
 int screen_dash_x(int width, int x);
 /* The same for a point between the pixels: `x` is a position in the screen's columns (column c's middle is c + 0.5), the answer the dash's position (0..640, column d's middle d + 0.5),

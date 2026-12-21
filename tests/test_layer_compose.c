@@ -32,7 +32,7 @@ static void test_bands_make_the_whole(void)
     for (int w = 0; w < 3; w++)
         for (int in_car = 0; in_car < 2; in_car++) {
             const int32_t scale = (int32_t)(((int64_t)widths[w] << 16) / LW);
-            const LayerCompose c = { LW, H, widths[w], scale, in_car, pieces, PIECES };
+            const LayerCompose c = { LW, H, widths[w], scale, in_car, pieces, PIECES, NULL, NULL };
             memcpy(whole, background, sizeof whole);
             layer_compose(&c, rnd_layer, whole);
             memcpy(banded, background, sizeof banded);
@@ -65,7 +65,7 @@ static void test_mask_rows_follow_the_band(void)
         for (int w = 0; w < 3; w++)
             for (int in_car = 0; in_car < 2; in_car++) {
                 const int32_t scale = (int32_t)(((int64_t)widths[w] << 16) / LW);
-                const LayerCompose c = { LW, H, widths[w], scale, in_car, sets[frame], PIECES };
+                const LayerCompose c = { LW, H, widths[w], scale, in_car, sets[frame], PIECES, NULL, NULL };
                 memcpy(whole, background, sizeof whole);
                 layer_compose(&c, rnd_layer, whole);
                 for (int run = 0; run < 6; run++) {
@@ -232,7 +232,7 @@ static void test_matches_the_reference(void)
             const int px = RND(width + 200) - 100, py = RND(500) - 20, scaled = RND(2), set_w = RND(3) == 0 ? RND(300) : 0;
             pieces[i] = (LayerPiece){ { l, t, l + pw, t + ph }, px, py, scaled, set_w };
         }
-        const LayerCompose c = { LW, H, width, (int32_t)(((int64_t)width << 16) / LW), RND(2), pieces, n };
+        const LayerCompose c = { LW, H, width, (int32_t)(((int64_t)width << 16) / LW), RND(2), pieces, n, NULL, NULL };
         memcpy(got, bg, sizeof got), memcpy(want, bg, sizeof want);
         int cut = 0;
         while (cut < H) {   /* the same bands for both, in order */
@@ -251,15 +251,46 @@ static void test_matches_the_reference(void)
     memset(big_got, 7, sizeof big_got), memset(big_want, 7, sizeof big_want);
     for (int i = 0; i < LW * H; i++) lay[i] = i % 7 == 0 ? LAYER_KEY : (uint8_t)(i * 31);
     const LayerPiece wide_piece = { { 10, 20, 300, 90 }, -50, 15, 1, 4200 };
-    const LayerCompose big = { LW, H, 4600, (int32_t)(((int64_t)4600 << 16) / LW), 0, &wide_piece, 1 };
+    const LayerCompose big = { LW, H, 4600, (int32_t)(((int64_t)4600 << 16) / LW), 0, &wide_piece, 1, NULL, NULL };
     layer_compose_rows(&big, lay, big_got, 0, H);
     ref_layer_compose_rows(&big, lay, big_want, 0, H);
     CHECK(memcmp(big_got, big_want, sizeof big_got) == 0);
 }
 
+static void over_paint(const void *user, uint8_t *out, int top, int bottom)
+{
+    for (int y = top; y < bottom; y++) out[y * W + *(const int *)user] = 11;
+}
+
+/* wide dash art: it goes over the dash and under the pieces; past the dash's 640 columns nothing is stretched */
+static void test_wide_dash(void)
+{
+    memset(layer, LAYER_KEY, sizeof layer);
+    box(0, 400, LW, 440, 7);   /* a dash band from edge to edge of the layer */
+    box(520, 306, 633, 446, 9);
+    memset(wide, 3, sizeof wide);
+    static const int column = 854 - 6 - 1;   /* a column the piece covers */
+    const LayerPiece pieces[1] = { { { 520, 306, 633, 446 }, 854 - 113 - 6, 480 - 140 - 6, 0, 0 } };
+    const LayerCompose c = { LW, H, W, SCALE_854, 1, pieces, 1, over_paint, &column };
+    const LayerCompose bare = { LW, H, W, SCALE_854, 1, NULL, 0, NULL, NULL };
+    static uint8_t plain[W * H];
+    memset(plain, 3, sizeof plain);
+    screen_dash_extend(1);
+    layer_compose(&c, layer, wide);
+    layer_compose(&bare, layer, plain);
+    screen_dash_extend(0);
+    const int row = 410 + DASH_DROP, side = (W - LW) / 2;
+    CHECK_EQ_INT(plain[row * W + side], 7);
+    CHECK_EQ_INT(plain[row * W + side - 1], 3);
+    CHECK_EQ_INT(plain[row * W + side + LW], 3);
+    CHECK_EQ_INT(wide[100 * W + column], 11);
+    CHECK_EQ_INT(wide[(480 - 6 - 1) * W + column], 9);
+}
+
 int main(void)
 {
     test_upscale();
+    test_wide_dash();
     /* a dash pixel, a piece, and nothing drawn elsewhere */
     memset(layer, LAYER_KEY, sizeof layer);
     box(300, 400, 340, 440, 7);         /* the dash */
@@ -267,7 +298,7 @@ int main(void)
     memset(wide, 3, sizeof wide);       /* the 3D view */
     const LayerPiece pieces[1] = { { { 520, 306, 633, 446 }, 854 - 113 - 6, 480 - 140 - 6, 0, 0 } };
     box(100, HUD_BAR_HEIGHT, 101, HUD_BAR_HEIGHT + 1, 4);   /* the roof's first line, under the scoreboard */
-    const LayerCompose c = { LW, H, W, SCALE_854, 1, pieces, 1 };
+    const LayerCompose c = { LW, H, W, SCALE_854, 1, pieces, 1, NULL, NULL };
     layer_compose(&c, layer, wide);
     /* the 3D stays where the layer drew nothing */
     CHECK_EQ_INT(wide[100 * W + 10], 3);
@@ -287,7 +318,7 @@ int main(void)
 
     /* outside the car: no scaling, what is not a piece lands centred */
     memset(wide, 3, sizeof wide);
-    const LayerCompose out = { LW, H, W, 1 << 16, 0, pieces, 1 };
+    const LayerCompose out = { LW, H, W, 1 << 16, 0, pieces, 1, NULL, NULL };
     layer_compose(&out, layer, wide);
     CHECK_EQ_INT(wide[420 * W + 320 + (W - LW) / 2], 7);
     CHECK_EQ_INT(wide[420 * W + 320], 3);
@@ -298,7 +329,7 @@ int main(void)
     box(543, 53, 633, 104, 5);
     memset(wide, 3, sizeof wide);
     const LayerPiece mirror[1] = { { { 543, 53, 633, 104 }, 700, 38, 1, 0 } };
-    const LayerCompose m = { LW, H, W, SCALE_854, 1, mirror, 1 };
+    const LayerCompose m = { LW, H, W, SCALE_854, 1, mirror, 1, NULL, NULL };
     layer_compose(&m, layer, wide);
     CHECK_EQ_INT(wide[38 * W + 700], 5);
     const int mw = (633 - 543) * 854 / 640;
@@ -309,7 +340,7 @@ int main(void)
      * width, that column its last pixel's, not the view behind */
     memset(wide, 3, sizeof wide);
     const LayerPiece to_end[1] = { { { 543, 53, 633, 104 }, 700, 38, 1, mw + 1 } };
-    const LayerCompose e = { LW, H, W, SCALE_854, 1, to_end, 1 };
+    const LayerCompose e = { LW, H, W, SCALE_854, 1, to_end, 1, NULL, NULL };
     layer_compose(&e, layer, wide);
     CHECK_EQ_INT(wide[38 * W + 700 + mw], 5);
     CHECK_EQ_INT(wide[38 * W + 700 + mw + 1], 3);
@@ -320,7 +351,7 @@ int main(void)
     memset(layer, LAYER_KEY, sizeof layer);
     box(300, 400, 340, 440, 7);
     const LayerPiece here[1] = { { { 520, 306, 633, 446 }, 520, 306, 0, 0 } };
-    const LayerCompose id = { LW, H, LW, 1 << 16, 1, here, 1 };
+    const LayerCompose id = { LW, H, LW, 1 << 16, 1, here, 1, NULL, NULL };
     layer_compose(&id, layer, same);
     CHECK_EQ_INT(same[420 * LW + 320], 7);
     CHECK_EQ_INT(same[10 * LW + 10], 3);
@@ -331,7 +362,7 @@ int main(void)
         for (int x = 0; x < LW; x++) layer[y * LW + x] = (uint8_t)(10 + (x * 7 + y * 13) % 120);
     box(560, 300, 600, 330, LAYER_KEY);
     memset(wide, 3, sizeof wide);
-    const LayerCompose dash = { LW, H, W, SCALE_854, 1, NULL, 0 };
+    const LayerCompose dash = { LW, H, W, SCALE_854, 1, NULL, 0, NULL, NULL };
     layer_compose(&dash, layer, wide);
     enum { BW = 113, BH = 140, BX = 854 - 113 - 6 + 2 - 40, BY = 480 - 140 - 6 + 2 - 60 };
     static uint8_t back[BW * BH];
