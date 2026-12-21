@@ -27,3 +27,4 @@ if "$studio" od1 > "$work/out" 2>&1; then fail "od1 with nothing passed"; fi
 grep -q '^tnfs-studio: usage: tnfs-studio od1 list DISC' "$work/out" || fail "the usage is not shown"
 "$studio" od1 --help > "$work/out" 2>&1 || fail "no help"
 grep -q '^usage: tnfs-studio od1 list DISC' "$work/out" || fail "the help does not show the form"
+grep -q '^       tnfs-studio od1 import DISC COD PIECE' "$work/out" || fail "the help does not show import"

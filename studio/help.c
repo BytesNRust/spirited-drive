@@ -188,7 +188,17 @@ static const char *const HELP_NFS2 =
 
 static const char *const HELP_OD1 =
     "usage: tnfs-studio od1 list DISC\n"
-    "DISC             your own Over Drivin' Skyline Memorial (PlayStation) disc: its folder, .iso or raw .bin. Read only; list prints one line a car\n";
+    "       tnfs-studio od1 import DISC COD PIECE [--donor CAR] [--id ID] [--name NAME]\n"
+    "                                             [--data DIR] [--port-data DIR] [--force]\n"
+    "DISC             your own Over Drivin' Skyline Memorial (PlayStation) disc: its folder, .iso or raw .bin. Read only; list prints one line a car\n"
+    "COD              the car's code, as list prints it\n"
+    "PIECE            the folder of the new car mod\n"
+    "--donor CAR      the car it is made from (default viper)\n"
+    "--id ID          the mod's id (default od1-COD)\n"
+    "--name NAME      the car's name (default Skyline COD)\n"
+    "--data DIR       the game's data (default original)\n"
+    "--port-data DIR  the port's data, for the masks (default data)\n"
+    "--force          overwrite an existing piece\n";
 
 static const struct {
     const char *key, *text;
@@ -203,7 +213,7 @@ static const struct {
     { "mod pack", HELP_MOD },
     { "fam", HELP_FAM },            { "fam build", HELP_FAM },
     { "nfs2", HELP_NFS2 },          { "nfs2 list", HELP_NFS2 },
-    { "od1", HELP_OD1 },            { "od1 list", HELP_OD1 },
+    { "od1", HELP_OD1 },            { "od1 list", HELP_OD1 },   { "od1 import", HELP_OD1 },
     { "nfs3", HELP_NFS3 },          { "nfs3 list", HELP_NFS3 },   { "nfs3 import", HELP_NFS3 },
 };
 
