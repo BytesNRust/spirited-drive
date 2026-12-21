@@ -306,6 +306,22 @@ ImGuiID panels_problems_dock(void)
     return problems_dock;
 }
 
+// the line just drawn, as a link to the step where it is fixed
+static void step_link(App *a, const char *step, const char *probe)
+{
+    ui_probe(probe);
+    if (!ImGui::IsItemHovered()) return;
+    ImGui::SetMouseCursor(ImGuiMouseCursor_Hand);
+    ImGui::SetTooltip("Click to open the %s step", step);
+    if (ImGui::IsMouseClicked(ImGuiMouseButton_Left)) step_nav_select(a, step);
+}
+
+static void finding_step_link(App *a, CarCheckPlace place)
+{
+    if (place == CAR_CHECK_MODEL) step_link(a, "Model", "check_model");
+    else if (place == CAR_CHECK_LOOK) step_link(a, "Look", "check_look");
+}
+
 // the road against its limits, on top of a track's Problems: the points used of the most there can be, the length, what Build would refuse,
 // a stage too short to race and a line per rule some node breaks (red first; the nodes are the rows under them)
 static void track_limits(App *a, const char *refusal)
@@ -320,11 +336,13 @@ static void track_limits(App *a, const char *refusal)
         ImGui::PushStyleColor(ImGuiCol_Text, BAD_TEXT);
         ImGui::TextWrapped("%s", refusal);
         ImGui::PopStyleColor();
+        if (a->road_text[0] != '\0') step_link(a, "Layout", "link_road");   // the road not made: its points; the generator's other words stay plain
     }
     if (a->road_made && a->stage_short) {   // the road as a whole: too short for a stage's race
         ImGui::PushStyleColor(ImGuiCol_Text, BAD_TEXT);
         ImGui::TextWrapped("%s", a->stage_text);
         ImGui::PopStyleColor();
+        step_link(a, "Layout", "link_stage");
     }
     for (int i = 0; a->road_made && i < a->summary_count; ++i)
     {
@@ -333,18 +351,6 @@ static void track_limits(App *a, const char *refusal)
         ui_probe("limits_warning");
         ImGui::PopStyleColor();
     }
-}
-
-// the finding line just drawn, as a link to the step where it is fixed
-static void finding_step_link(App *a, CarCheckPlace place)
-{
-    const char *step = place == CAR_CHECK_MODEL ? "Model" : place == CAR_CHECK_LOOK ? "Look" : nullptr;
-    if (step == nullptr) return;
-    ui_probe(place == CAR_CHECK_MODEL ? "check_model" : "check_look");
-    if (!ImGui::IsItemHovered()) return;
-    ImGui::SetMouseCursor(ImGuiMouseCursor_Hand);
-    ImGui::SetTooltip("Click to open the %s step", step);
-    if (ImGui::IsMouseClicked(ImGuiMouseButton_Left)) step_nav_select(a, step);
 }
 
 // the Problems panel of a car or a Track light project: the kit's check findings (a line each, red for an error, amber for a warning) and a tweak's Check answer
@@ -405,6 +411,7 @@ void problems_panel(App *a)
             ImGui::PushStyleColor(ImGuiCol_Text, WARN_TEXT);
             ImGui::TextWrapped("%s", art);
             ImGui::PopStyleColor();
+            step_link(a, "Edges and scenery", "link_art");
         }
         char lanes[APP_MSG];
         const bool lanes_line = app_lane_width_note(a, lanes, sizeof lanes);   // a width key inside a lane stretch: ignored, said
@@ -412,6 +419,7 @@ void problems_panel(App *a)
             ImGui::PushStyleColor(ImGuiCol_Text, WARN_TEXT);
             ImGui::TextWrapped("%s", lanes);
             ImGui::PopStyleColor();
+            step_link(a, "Edges and scenery", "link_lanes");
         }
         char custom[APP_MSG];
         const bool custom_line = app_barrier_custom_note(a, custom, sizeof custom);   // a barrier set apart from the fence: amber, built as asked
@@ -419,6 +427,7 @@ void problems_panel(App *a)
             ImGui::PushStyleColor(ImGuiCol_Text, WARN_TEXT);
             ImGui::TextWrapped("%s", custom);
             ImGui::PopStyleColor();
+            step_link(a, "Edges and scenery", "link_barrier");
         }
         char scenery[APP_MSG];
         const bool scenery_line = app_scenery_note(a, scenery, sizeof scenery);   // an object Build would refuse
@@ -426,6 +435,7 @@ void problems_panel(App *a)
             ImGui::PushStyleColor(ImGuiCol_Text, BAD_TEXT);
             ImGui::TextWrapped("%s", scenery);
             ImGui::PopStyleColor();
+            step_link(a, "Edges and scenery", "link_scenery");
         }
         char on_road[APP_MSG];
         const bool road_line = app_scenery_road_note(a, on_road, sizeof on_road);   // an object on the road: amber, built as asked
@@ -433,6 +443,7 @@ void problems_panel(App *a)
             ImGui::PushStyleColor(ImGuiCol_Text, WARN_TEXT);
             ImGui::TextWrapped("%s", on_road);
             ImGui::PopStyleColor();
+            step_link(a, "Edges and scenery", "link_on_road");
         }
         if (refusal == NULL && (!a->road_made || (a->problem_count == 0 && !a->stage_short)) && !art_line && !lanes_line && !custom_line && !scenery_line && !road_line) ImGui::TextDisabled("No problems");
         // red rows first, then amber, each by node (track_trace_problems); a click centres the Viewport on the node
