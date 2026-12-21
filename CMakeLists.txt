@@ -4013,6 +4013,7 @@ if(NOT EMSCRIPTEN)
         endif()
         set_tests_properties(dash_color_draft PROPERTIES TIMEOUT 300 SKIP_RETURN_CODE 77)
         add_test(NAME frame_pick COMMAND ${TNFS_PYTHON3} -I "${CMAKE_SOURCE_DIR}/tests/test_frame_pick.py")
+        add_test(NAME dash_wide_art COMMAND ${TNFS_PYTHON3} -I "${CMAKE_SOURCE_DIR}/tests/test_dash_wide_art.py")   # tools/dash_wide_art.py: a generated dash picture into the wide dash art
         add_test(NAME free_udp_ports COMMAND ${TNFS_PYTHON3} -I "${CMAKE_SOURCE_DIR}/tests/test_free_udp_ports.py")   # the free block of ports a link test takes (tools/free_udp_ports.py)
         add_test(NAME spirited_logo COMMAND ${TNFS_PYTHON3} "${CMAKE_SOURCE_DIR}/tests/test_spirited_logo.py")
         add_test(NAME spirited_icon COMMAND ${TNFS_PYTHON3} "${CMAKE_SOURCE_DIR}/tests/test_spirited_icon.py")
