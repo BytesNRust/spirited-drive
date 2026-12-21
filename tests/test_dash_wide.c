@@ -2,6 +2,7 @@
 #include "game/viewer/dash_wide.h"
 #include "test.h"
 
+#include <math.h>
 #include <stdlib.h>
 #include <string.h>
 
@@ -13,6 +14,79 @@ static void put(uint8_t *rgba, int x, int y, int r, int g, int b, int a)
 {
     uint8_t *p = rgba + 4 * ((size_t)y * DASH_WIDE_W + x);
     p[0] = (uint8_t)r, p[1] = (uint8_t)g, p[2] = (uint8_t)b, p[3] = (uint8_t)a;
+}
+
+static const float DEG = 3.14159265f / 180.0f;
+
+/* the blade: where its pivot is read, what a picture of it measures, which key stands for a place of the sweep and how it
+ * lands on the frame */
+static void blade(const uint8_t *palette, const uint8_t *usable)
+{
+    int x = -1, y = -1;
+    const char text[] = "mirror=985 120\nwiper=467 400\n";
+    CHECK(dash_wide_pivot_read(text, sizeof text - 1, &x, &y));
+    CHECK_EQ_INT(x, 467);
+    CHECK_EQ_INT(y, 400);
+    CHECK(!dash_wide_pivot_read("mirror=985 120\n", 15, &x, &y));
+
+    uint8_t *rgba = calloc((size_t)DASH_WIDE_W * DASH_WIDE_H, 4);
+    uint8_t *frame = malloc((size_t)1120 * 480);
+    if (rgba == NULL || frame == NULL) exit(1);
+    DashBladeShape shape = { 0 };
+    CHECK(!dash_wide_blade_measure(rgba, 500, 300, &shape));
+    for (int i = 560; i <= 600; i++) put(rgba, i, 300, 255, 255, 255, 255);   /* right of the pivot (500, 300) */
+    CHECK(dash_wide_blade_measure(rgba, 500, 300, &shape));
+    CHECK(fabsf(shape.angle) < 0.001f);
+    CHECK(shape.plane == shape.angle);   /* with no angle on the glass given, the screen's */
+    CHECK(fabsf(shape.len - 100.0f) < 0.5f);
+    CHECK(dash_wide_blade_measure(rgba, 580, 400, &shape));   /* from below: straight up */
+    CHECK(fabsf(shape.angle - 90.0f * DEG) < 0.001f);
+
+    /* parked, then three keys: the screen's angle, the reach, the angle on the glass the sweep goes by */
+    const DashBladeShape s[4] = { { 10 * DEG, 500, 0 }, { 20 * DEG, 400, 34 * DEG }, { 60 * DEG, 260, 74 * DEG }, { 110 * DEG, 300, 97 * DEG } };
+    float turn = 9, scale = 9;
+    CHECK_EQ_INT(dash_wide_blade_pick(s, 4, 0.0f, &turn, &scale), 0);   /* at rest: the original's blade as it is */
+    CHECK(turn == 0.0f && scale == 1.0f);
+    CHECK_EQ_INT(dash_wide_blade_pick(s, 4, 1.0f, &turn, &scale), 3);   /* the top: the last key, unturned */
+    CHECK(fabsf(turn) < 0.001f && fabsf(scale - 1.0f) < 0.001f);
+    CHECK_EQ_INT(dash_wide_blade_pick(s, 4, 0.5f, &turn, &scale), 1);   /* 48.5 on the glass: the 34 key, on towards the 74 one */
+    CHECK(fabsf(turn - 14.5f * DEG) < 0.001f);                          /* the screen's angle there, between the two keys' */
+    CHECK(fabsf(scale - 349.25f / 400.0f) < 0.001f);                    /* and their reach */
+    CHECK_EQ_INT(dash_wide_blade_pick(s, 4, 0.1f, &turn, &scale), 1);   /* 9.7: still under the lowest key, above the parked one */
+    CHECK(fabsf(turn + (10.0f - 100.0f / 34.0f * 0.97f) * DEG) < 0.001f);
+    CHECK(fabsf(scale - (500.0f - 100.0f * 9.7f / 34.0f) / 400.0f) < 0.001f);
+    CHECK_EQ_INT(dash_wide_blade_pick(s, 1, 0.5f, &turn, &scale), 0);   /* no keys: it stays parked */
+    CHECK(turn == 0.0f && scale == 1.0f);
+
+    float on_glass[DASH_WIDE_BLADES] = { 0 };
+    const char lines[] = "wiper=675 346\r\nwiper_angles=0 34 74 97 115\r\n";
+    CHECK_EQ_INT(dash_wide_angles_read(lines, sizeof lines - 1, on_glass, DASH_WIDE_BLADES), 5);
+    CHECK(fabsf(on_glass[4] - 115 * DEG) < 0.001f && fabsf(on_glass[1] - 34 * DEG) < 0.001f);
+    CHECK(dash_wide_pivot_read(lines, sizeof lines - 1, &x, &y) && x == 675 && y == 346);
+    CHECK_EQ_INT(dash_wide_angles_read("wiper=1 2\n", 10, on_glass, DASH_WIDE_BLADES), 0);
+
+    DashWide d = { 0 };
+    CHECK(dash_wide_take(&d, rgba));
+    dash_wide_colours(&d, palette, usable);
+    const int width = 1120, drop = 25;   /* frame (x, y) shows art (x + 112, y + 71) */
+    DashBladePose pose = { 500, 300, 90 * DEG, 1 };
+    memset(frame, KEY, (size_t)width * 480);
+    dash_wide_blade_rows(&d, frame, width, drop, &pose, KEY, -1, 0, 480);
+    CHECK_EQ_INT(frame[(size_t)(220 - 71) * width + 500 - 112], WHITE);   /* turned up: 80 px over the pivot */
+    CHECK_EQ_INT(frame[(size_t)(300 - 71) * width + 580 - 112], KEY);
+    pose.scale = 2;
+    memset(frame, KEY, (size_t)width * 480);
+    dash_wide_blade_rows(&d, frame, width, drop, &pose, KEY, -1, 0, 480);
+    CHECK_EQ_INT(frame[(size_t)(140 - 71) * width + 500 - 112], WHITE);   /* twice the reach */
+    memset(frame, GREY, (size_t)width * 480);
+    dash_wide_blade_rows(&d, frame, width, drop, &pose, KEY, -1, 0, 480);
+    CHECK_EQ_INT(frame[(size_t)(140 - 71) * width + 500 - 112], GREY);    /* the dash hides it */
+    dash_wide_blade_rows(&d, frame, width, drop, &pose, -1, 7, 0, 480);
+    CHECK_EQ_INT(frame[(size_t)(140 - 71) * width + 500 - 112], 7);
+    CHECK_EQ_INT(frame[(size_t)(300 - 71) * width + 580 - 112], GREY);
+    dash_wide_free(&d);
+    free(rgba);
+    free(frame);
 }
 
 int main(void)
@@ -95,6 +169,8 @@ int main(void)
     dash_wide_mirror_at(1340, 0, width, drop, 210, &x, &y);   /* kept on the frame */
     CHECK_EQ_INT(x, width - 210);
     CHECK_EQ_INT(y, 0);
+
+    blade(palette, usable);
 
     dash_wide_free(&art);
     free(rgba);

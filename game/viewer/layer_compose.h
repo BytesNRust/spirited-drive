@@ -31,6 +31,8 @@ typedef struct {
     /* port: drawn over the rows just composed, under the pieces (the wide dash art, dash_wide.h); NULL none */
     void (*over)(const void *user, uint8_t *wide, int top, int bottom);
     const void *over_user;
+    /* port: drawn on the rows before the layer, which covers it (the wide art's sweeping wiper blade); NULL none; its user is over_user */
+    void (*under)(const void *user, uint8_t *wide, int top, int bottom);
 } LayerCompose;
 
 void layer_compose(const LayerCompose *c, const uint8_t *layer, uint8_t *wide);

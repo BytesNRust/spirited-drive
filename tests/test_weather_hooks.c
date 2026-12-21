@@ -95,7 +95,7 @@ static void test_the_wipers_pass(void)
 {
     WiperPass pass;
     const int32_t box[4] = { 10, 20, 650, 500 };
-    const WiperBlade blades[2] = { { 100, 400, 60, 0.1f, 1.2f, 1, 0, 0, 1, 300 }, { 200, 410, 70, 0.1f, 1.2f, 1, 0, 0, 1, 0 } };
+    const WiperBlade blades[2] = { { 100, 400, 60, 0.1f, 1.2f, 1, 0, 0, 1, 300, 0 }, { 200, 410, 70, 0.1f, 1.2f, 1, 0, 0, 1, 0, 0 } };
     WeatherFrame dry = frame(WEATHER_CLEAR, SNOW_NONE, 16), rain = frame(WEATHER_RAIN, SNOW_NONE, 16), storm = frame(WEATHER_STORM, SNOW_NONE, 16), snow = frame(WEATHER_RAIN, SNOW_LIGHT, 16);
     ported_view_set_wipers(NULL, 0);
     CHECK_EQ_INT(weather_hooks_wiper_blades(), 0);

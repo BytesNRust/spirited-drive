@@ -16,6 +16,7 @@ typedef struct WiperBlade {
     float park, top;   /* the angle at rest and the angle at the top of the sweep, in the glass's own plane */
     float ux, uy, vx, vy;   /* the glass's axes on the screen (y up): where one unit along the glass's bottom edge (u) and one unit up the glass (v) land; all zero: the identity */
     float xmax;        /* nothing is drawn or swept at or past this x (the dash layer's right edge); 0: no limit */
+    int unseen;        /* 1: not drawn as lines: the dash's art has its own picture of the blade; drops and marks are wiped by it all the same */
 } WiperBlade;
 
 typedef struct {
