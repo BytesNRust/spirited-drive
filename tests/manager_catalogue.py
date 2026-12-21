@@ -46,6 +46,7 @@ class Server(http.server.SimpleHTTPRequestHandler):
     seen = []
     late = 0.0   # seconds the index is held back
     refuse = 0   # requests for the index answered 503
+    planned = False   # this script asked for a refusal: its retry is not written to the summary
 
     def do_GET(self):
         Server.seen.append(self.path)
@@ -120,7 +121,7 @@ def main(manager, sign):
 
         retried = []
 
-        def run(*clicks, url=base, page="page_catalogue", fails=False):
+        def run(*clicks, url=base, page="page_catalogue", fails=False, again=False):
             env = {k: v for k, v in os.environ.items() if k.lower() not in ("http_proxy", "https_proxy", "all_proxy")}
             env.update(SDL_VIDEO_DRIVER="dummy", SDL_AUDIO_DRIVER="dummy", TNFS_CATALOGUE_BASE=url, TNFS_CATALOGUE_KEY=key)
             args = [manager, "--data", root, "--user", player, "--game", os.path.join(root, "no game"), "--frames", "3"]
@@ -133,10 +134,11 @@ def main(manager, sign):
             p = subprocess.run(args, env=env, capture_output=True, text=True, timeout=90, cwd=root)
             out = p.stdout + p.stderr
             # a fetch that should have worked and did not (a loaded CI Mac): the cached entries stay up, so the run is made once more, said
-            if url == base and not fails and not retried and any(l.startswith("catalogue: ") and l.endswith("|offline") for l in out.splitlines()):
+            if url == base and not fails and not again and any(l.startswith("catalogue: ") and l.endswith("|offline") for l in out.splitlines()):
                 retried.append("".join(l for l in out.splitlines() if l.startswith("why: ")))
-                note("manager_catalogue ran a step again after a failed fetch: " + retried[0])
-                return run(*clicks, url=url, page=page)
+                if not Server.planned:   # a refusal this script asked for is not news
+                    note("manager_catalogue ran a step again after a failed fetch: " + retried[-1])
+                return run(*clicks, url=url, page=page, again=True)
             check(p.returncode == 0, "the Manager ended with %d (%s)" % (p.returncode, clicks), out)
             return out
 
@@ -164,9 +166,10 @@ def main(manager, sign):
         second = [entry("my-tweak", "My tweak", "tweak", "2.0", two, "tag/two.zip")] + others
         publish(serve, sign, 4, second)
         os.remove(os.path.join(player, "catalogue.installed"))
-        Server.refuse = 1   # one fetch fails: the run is made again, and what the Manager said of the failed one is kept
+        Server.refuse, Server.planned = 1, True   # one fetch fails: the run is made again, and what the Manager said of the failed one is kept
         out = run("install_my-tweak", "replace_no")
         check(len(retried) == 1 and retried[0].startswith("why: "), "the failed fetch is said: %s" % retried, out)
+        Server.planned = False
         check(lines(out, "catalogue install: ") == [], "installed without a yes", out)
         check("my-tweak|install|" in lines(out, "entry: "), "still offered", out)
         out = run("install_my-tweak", "replace_yes")
@@ -176,7 +179,10 @@ def main(manager, sign):
         three = mod_zip(serve, "three.zip", "2.1")
         third = [entry("my-tweak", "My tweak", "tweak", "2.1", three, "tag/three.zip")] + others
         publish(serve, sign, 5, third)
+        Server.refuse, Server.planned = 1, True   # a later step's failed fetch is made again too
         out = run()
+        check(len(retried) == 2, "the later failed fetch is made again: %s" % retried, out)
+        Server.planned = False
         check("my-tweak|update|" in lines(out, "entry: "), "an update is said", out)
         check(lines(out, "update: ") == ["my-tweak"] and lines(out, "updates: ") == ["1"], "the update is counted", out)
         del Server.seen[:]
