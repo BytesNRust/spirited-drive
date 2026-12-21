@@ -76,6 +76,9 @@ static uint32_t settle_ms, last_present_ms, script_last_ms;  /* TNFS_INPUT_SETTL
 static uint32_t last_read_ms, reading_since_ms;               /* the pointer read with no gap since */
 static int script_next;
 static bool keys_apart;   /* TNFS_INPUT_KEYS_APART: a key pressed again only once read up */
+/* the game reads the pad's buttons only where it polls its events: the polls counted, and the count at the pad's last press or let go */
+static uint32_t pad_polls, pad_changed_polls;
+enum { PAD_READ_POLLS = 2 };   /* polls after a change for the game to have read it through a whole frame */
 static SDL_Joystick *script_pad;   /* the script's virtual gamepad (a PAD in the script), opened here to press its buttons */
 static const void *hold_event;   /* the script's last key: TNFS_INPUT_KEY_HOLD_MS holds this one only */
 static uint32_t key_hold_ms = SCRIPT_HOLD_MS;
@@ -284,7 +287,9 @@ static void pad_attach(void)
     port_log("input script: pad attached\n");
 }
 
-/* the PADs due: the button down from the event's turn and up after the hold, as a CLICK is */
+void input_script_note_poll(void) { pad_polls++; }
+
+/* the PADs due: the button down from the event's turn and up after the hold, as a CLICK is, and not before the game has read it */
 static void pad_apply(uint32_t now)
 {
     for (int i = 0; i < script_count; i++) {
@@ -292,12 +297,13 @@ static void pad_apply(uint32_t now)
         if (e->scancode != -8 || e->at_ms == UINT32_MAX || e->seen || script_pad == NULL) continue;
         /* SDL_GetJoystickButton is the state as of the last event pump: a button is pressed again only once its release was pumped, and let go only once its press
          * was; a slow frame asks the script several times with no pump between, and the two would cancel out */
-        if (!e->queued && now >= e->at_ms && !SDL_GetJoystickButton(script_pad, e->x)) {
+        const bool read = pad_polls - pad_changed_polls >= PAD_READ_POLLS;   /* the last change */
+        if (!e->queued && now >= e->at_ms && read && !SDL_GetJoystickButton(script_pad, e->x)) {
             SDL_SetJoystickVirtualButton(script_pad, e->x, true);
-            e->queued = true, e->at_ms = now;
-        } else if (e->queued && now >= e->at_ms + click_hold_ms && SDL_GetJoystickButton(script_pad, e->x)) {
+            e->queued = true, e->at_ms = now, pad_changed_polls = pad_polls;
+        } else if (e->queued && now >= e->at_ms + click_hold_ms && read && SDL_GetJoystickButton(script_pad, e->x)) {
             SDL_SetJoystickVirtualButton(script_pad, e->x, false);
-            e->seen = true;
+            e->seen = true, pad_changed_polls = pad_polls;
         }
     }
 }
