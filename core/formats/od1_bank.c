@@ -1,0 +1,98 @@
+/* SPDX-License-Identifier: GPL-3.0-or-later */
+/* port: see od1_bank.h. Every offset is checked against the buffer before it is read: the files come from outside. */
+#include "formats/od1_bank.h"
+#include "formats/shpi_build.h"
+
+#include <stdlib.h>
+#include <string.h>
+
+enum { ENTRIES_MOST = 128, HEAD = 16, ENTRY = 8, IMAGE_4BPP = 0x40, CLUT = 0x23, CLUT_ENTRIES = 16, COLOURS_MOST = 250, SIDE_MOST = 256 };
+
+static uint32_t le32(const uint8_t *p) { return (uint32_t)p[0] | (uint32_t)p[1] << 8 | (uint32_t)p[2] << 16 | (uint32_t)p[3] << 24; }
+static uint32_t le24(const uint8_t *p) { return (uint32_t)p[0] | (uint32_t)p[1] << 8 | (uint32_t)p[2] << 16; }
+static uint32_t le16(const uint8_t *p) { return (uint32_t)p[0] | (uint32_t)p[1] << 8; }
+
+typedef struct {
+    uint16_t colour[COLOURS_MOST];
+    int count;
+} Palette;
+
+/* the palette index of the BGR555 colour `v`, adding it; -1 when the palette is full. The see-through colour is 0xFF. */
+static int index_of(Palette *pal, uint32_t v)
+{
+    if (v == 0) return 0xFF;
+    v &= 0x7FFF;
+    for (int i = 0; i < pal->count; i++)
+        if (pal->colour[i] == v) return i;
+    if (pal->count == COLOURS_MOST) return -1;
+    pal->colour[pal->count] = (uint16_t)v;
+    return pal->count++;
+}
+
+/* picture `tex` (of `length` bytes) as 8-bit indexes, malloc'd */
+static uint8_t *picture(const uint8_t *tex, size_t length, Palette *pal, int *w, int *h, ExchangeError *err)
+{
+    if (length < HEAD || tex[0] != IMAGE_4BPP) return exchange_fail(err, "a picture that is not 4bpp"), NULL;
+    *w = (int)le16(tex + 4), *h = (int)le16(tex + 6);
+    const size_t stride = (((size_t)*w + 3) / 4) * 2;   /* VRAM halfwords */
+    if (*w == 0 || *h == 0 || *w > SIDE_MOST || *h > SIDE_MOST || HEAD + stride * (size_t)*h > length) return exchange_fail(err, "a picture runs out"), NULL;
+    size_t at = le24(tex + 1);
+    while (at >= HEAD && at + HEAD <= length && tex[at] != CLUT) {
+        const size_t len = le24(tex + at + 1);
+        if (len == 0 || len > length - at) break;
+        at += len;
+    }
+    if (at < HEAD || at + HEAD + 2 * CLUT_ENTRIES > length || tex[at] != CLUT) return exchange_fail(err, "a picture with no colours"), NULL;
+    const uint8_t *colours = tex + at + HEAD;
+    uint8_t *out = malloc((size_t)*w * (size_t)*h);
+    if (out == NULL) return exchange_fail(err, "out of memory"), NULL;
+    for (int y = 0; y < *h; y++)
+        for (int x = 0; x < *w; x++) {
+            const uint8_t byte = tex[HEAD + (size_t)y * stride + (size_t)x / 2];
+            const int index = index_of(pal, le16(colours + 2 * ((x & 1) ? byte >> 4 : byte & 15)));
+            if (index < 0) return free(out), exchange_fail(err, "more than %d colours", COLOURS_MOST), NULL;
+            out[y * *w + x] = (uint8_t)index;
+        }
+    return out;
+}
+
+int od1_bank(const uint8_t *psh, size_t size, uint8_t **out, size_t *out_size, ExchangeError *err)
+{
+    if (psh == NULL || size < HEAD || memcmp(psh, "SHPP", 4) != 0) return exchange_fail(err, "not a SHPP bank"), 0;
+    const uint32_t count = le32(psh + 8);
+    if (count == 0 || count > ENTRIES_MOST || count > (size - HEAD) / ENTRY) return exchange_fail(err, "not a SHPP bank"), 0;
+    ShpiDescEntry entries[ENTRIES_MOST + 1];
+    uint8_t *pixels[ENTRIES_MOST] = { 0 }, palette[SHPI_PALETTE_BYTES] = { 0 };
+    Palette pal = { { 0 }, 0 };
+    memset(entries, 0, sizeof entries);
+    int ok = 1;
+    for (uint32_t i = 0; i < count && ok; i++) {
+        const uint8_t *entry = psh + HEAD + ENTRY * i;
+        const size_t at = le32(entry + 4);
+        size_t end = size;
+        for (uint32_t k = 0; k < count; k++) {
+            const size_t next = le32(psh + HEAD + ENTRY * k + 4);
+            if (next > at && next < end) end = next;
+        }
+        int w = 0, h = 0;
+        if (at >= size) ok = (exchange_fail(err, "a picture past the end"), 0);
+        else ok = (pixels[i] = picture(psh + at, end - at, &pal, &w, &h, err)) != NULL;
+        ShpiDescEntry *e = &entries[i + 1];
+        memcpy(e->name, entry, 4);
+        e->type = 0x7b, e->width = (uint16_t)w, e->height = (uint16_t)h, e->data = pixels[i];
+        e->block_size = SHPI_BLOCK_AUTO, e->dir_index = i + 1;
+    }
+    if (ok) {
+        for (int i = 0; i < pal.count; i++)
+            for (int c = 0; c < 3; c++) palette[3 * i + c] = (uint8_t)(((pal.colour[i] >> (5 * c)) & 31) << 3);
+        /* 0xFA..0xFF as the PC's own cars have them: the lights and the see-through index */
+        static const uint8_t FIXED[6 * 3] = { 48, 8, 16, 164, 56, 72, 148, 64, 72, 140, 56, 64, 172, 252, 64, 0, 0, 252 };
+        memcpy(palette + 3 * 0xFA, FIXED, sizeof FIXED);
+        memcpy(entries[0].name, "!PAL", 4);
+        entries[0].type = 0x24, entries[0].width = 256, entries[0].height = 3, entries[0].misc[0] = 256;
+        entries[0].data = palette, entries[0].block_size = SHPI_BLOCK_AUTO;
+        ok = shpi_build(entries, count + 1, out, out_size, err);
+    }
+    for (uint32_t i = 0; i < count; i++) free(pixels[i]);
+    return ok;
+}
