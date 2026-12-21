@@ -23,6 +23,7 @@ void drive_wide_dash_mirror(int mirror_w, ScreenPoint *at);           /* the mir
 void drive_wide_dash_frame(int in_car, LayerCompose *c);
 void drive_wide_dash_classed(LayerCompose *c);   /* the same hook for the plane of classes */
 int drive_wide_dash_hidden(const int **at);   /* the layer pixels not to show under the sweeping art blade, their count */
+/* the art has a blade, or boxes of the CD dash to hide: blades_hidden is to run */
 int drive_wide_dash_has_blade(void);   /* the art draws the wiper's blade: the CD dash's own is not shown */
 /* the blade the art sweeps (it has keys) as the frame's wiper, at 1 x; 0 when the art has none */
 int drive_wide_dash_wiper(struct WiperBlade *out);

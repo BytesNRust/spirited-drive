@@ -28,7 +28,8 @@ static DashWide blades[DASH_WIDE_BLADES];
 static DashBladeShape shapes[DASH_WIDE_BLADES];
 static int blade_count, blade_shown, pivot_x, pivot_y;
 static DashBladePose blade_pose;
-static int hidden_at[SCREEN_W * SCREEN_H], hidden_count, hidden_width;   /* the layer pixels under the parked picture, for the screen width they were listed for */
+static int hidden_at[SCREEN_W * SCREEN_H], hidden_base, hidden_count, hidden_width;   /* the layer pixels not shown, for the screen width they were listed for: the .txt's boxes first, then the parked picture's */
+static int hide_box[DASH_WIDE_HIDES][4], hide_count;   /* the car's .txt hide= boxes */
 
 /* the picture at `path` into `d`: 0 with none (said only for a file that is not the art's kind) */
 static int read_art(DashWide *d, const char *path)
@@ -66,7 +67,7 @@ static void load(const char *stem)
     dash_wide_free(&art);
     for (int i = 0; i < DASH_WIDE_BLADES; i++) dash_wide_free(&blades[i]);
     blade_count = 0;
-    hidden_width = 0;
+    hidden_width = 0, hide_count = 0;
     mirror_set = 0;
     char user[1024], path[1100];
     if (!platform_user_dir(user, sizeof user) || snprintf(path, sizeof path, "%sdash_wide/%s.png", user, stem) >= (int)sizeof path) return;
@@ -76,6 +77,7 @@ static void load(const char *stem)
     size_t size = 0;
     uint8_t *const text = platform_read_data_file(path, &size);
     if (text == NULL) return;
+    hide_count = dash_wide_hide_read((const char *)text, size, hide_box, DASH_WIDE_HIDES);
     mirror_set = dash_wide_mirror_read((const char *)text, size, &mirror_x, &mirror_top, &mirror_width);
     if (dash_wide_pivot_read((const char *)text, size, &pivot_x, &pivot_y)) load_blades(user, stem);
     float on_glass[DASH_WIDE_BLADES];
@@ -142,7 +144,7 @@ void drive_wide_dash_frame(int in_car, LayerCompose *c)
     c->under = under_frame;
 }
 
-int drive_wide_dash_has_blade(void) { return art_on && blade_count > 0; }
+int drive_wide_dash_has_blade(void) { return art_on && (blade_count > 0 || hide_count > 0); }
 
 int drive_wide_dash_wiper(WiperBlade *out)
 {
@@ -159,29 +161,44 @@ int drive_wide_dash_wiper(WiperBlade *out)
     return 1;
 }
 
-/* the CD dash has its own blade about where the parked picture lies: while ours is away from rest the layer shows nothing there */
+/* the layer pixel of an art pixel (ax, ay) on this screen, or -1 off the layer */
+static int layer_at(int ax, int ay, const int *column)
+{
+    const int x = ax - (DASH_WIDE_W - drive_wide.width) / 2, y = ay - DASH_WIDE_Y + DASH_DROP;
+    if (x < 0 || x >= drive_wide.width) return -1;
+    const int sx = column[x], sy = screen_dash_y(y);
+    return sx < 0 || sx >= SCREEN_W || sy < 0 || sy >= SCREEN_H ? -1 : sy * SCREEN_W + sx;
+}
+
+/* the layer pixels the CD's dash does not show: the .txt's hide= boxes (the door mirror it draws where the art made glass), and, while the art's blade is away from rest,
+ * where the parked picture lies (the CD dash has its own blade about there) and a few rows above it */
 int drive_wide_dash_hidden(const int **at)
 {
     *at = hidden_at;
-    if (!art_on || blade_count < 2 || blade_shown <= 0) return 0;
+    if (!art_on || (hide_count == 0 && (blade_count < 2 || blade_shown <= 0))) return 0;
     if (hidden_width != drive_wide.width) {
         static uint8_t listed[SCREEN_W * SCREEN_H];
         memset(listed, 0, sizeof listed);
-        hidden_width = drive_wide.width, hidden_count = 0;
+        hidden_width = drive_wide.width, hidden_base = hidden_count = 0;
         const int *const column = screen_dash_columns(drive_wide.width);
-        for (int y = 0; y < DASH_WIDE_H; y++)
-            for (int x = 0; x < drive_wide.width; x++) {
-                if (blades[0].rgba[(y * DASH_WIDE_W + x + (DASH_WIDE_W - drive_wide.width) / 2) * 4 + 3] < 128) continue;
-                const int sx = column[x], sy = screen_dash_y(y - DASH_WIDE_Y + DASH_DROP);
-                if (sx < 0 || sx >= SCREEN_W || sy < 0 || sy >= SCREEN_H) continue;
-                for (int up = sy; up >= 0 && up >= sy - BLADE_REACH; up--) {   /* upwards only: under it the dash starts */
-                    if (listed[up * SCREEN_W + sx]) continue;
-                    listed[up * SCREEN_W + sx] = 1;
-                    hidden_at[hidden_count++] = up * SCREEN_W + sx;
+        for (int k = 0; k < hide_count; k++)
+            for (int y = hide_box[k][1]; y < hide_box[k][3] && y < DASH_WIDE_H; y++)
+                for (int x = hide_box[k][0]; x < hide_box[k][2] && x < DASH_WIDE_W; x++) {
+                    const int i = y < 0 || x < 0 ? -1 : layer_at(x, y, column);
+                    if (i >= 0 && !listed[i]) listed[i] = 1, hidden_at[hidden_count++] = i;
                 }
-            }
+        hidden_base = hidden_count;
+        if (blade_count >= 2)
+            for (int y = 0; y < DASH_WIDE_H; y++)
+                for (int x = 0; x < DASH_WIDE_W; x++) {
+                    if (blades[0].rgba[((size_t)y * DASH_WIDE_W + x) * 4 + 3] < 128) continue;
+                    for (int up = 0; up <= BLADE_REACH; up++) {   /* upwards only: under it the dash starts */
+                        const int i = layer_at(x, y - up, column);
+                        if (i >= 0 && !listed[i]) listed[i] = 1, hidden_at[hidden_count++] = i;
+                    }
+                }
     }
-    return hidden_count;
+    return blade_count >= 2 && blade_shown > 0 ? hidden_count : hidden_base;
 }
 
 void drive_wide_dash_grab(uint8_t *out, int x, int y, int w, int h)

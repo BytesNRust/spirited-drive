@@ -126,6 +126,19 @@ void dash_wide_mirror_at(int x, int top, int width, int drop, int mirror_w, int 
     *out_y = kept(top - DASH_WIDE_Y + drop, DASH_WIDE_H);
 }
 
+int dash_wide_hide_read(const char *text, size_t size, int box[][4], int room)
+{
+    int count = 0;
+    for (size_t at = 0; at < size && count < room; at++) {
+        if ((at > 0 && text[at - 1] != '\n') || size - at < 5 || memcmp(text + at, "hide=", 5) != 0) continue;
+        char line[96];
+        const size_t left = size - at - 5;
+        snprintf(line, sizeof line, "%.*s", (int)(left < sizeof line - 1 ? left : sizeof line - 1), text + at + 5);
+        if (sscanf(line, "%d %d %d %d", &box[count][0], &box[count][1], &box[count][2], &box[count][3]) == 4) count++;
+    }
+    return count;
+}
+
 int dash_wide_pivot_read(const char *text, size_t size, int *x, int *y)
 {
     for (size_t at = 0; at < size; at++) {

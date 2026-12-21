@@ -42,6 +42,7 @@ run() {
     for f in "$original"/SIMDATA/CARFAMS/*.CFM; do
       s=$(basename "$f" .CFM); cp "$work/art/dash_wide/${7:-car}.png" "$work/$1/dash_wide/$s.png"
       [ -z "${6:-}" ] || printf 'mirror=%s\n' "$6" > "$work/$1/dash_wide/$s.txt"
+      [ -z "${9:-}" ] || printf 'hide=%s\n' "$9" >> "$work/$1/dash_wide/$s.txt"
       [ -z "${8:-}" ] || { printf 'wiper=672 300\n' >> "$work/$1/dash_wide/$s.txt"
                            cp "$work/art/dash_wide/parked.png" "$work/$1/dash_wide/${s}_wiper.png"
                            cp "$work/art/dash_wide/key.png" "$work/$1/dash_wide/${s}_wiper1.png"; }
@@ -62,6 +63,7 @@ run fov        restomod 21:9 5 1
 run fovbare    restomod 21:9 5 0
 run stalk      restomod 21:9 0 1 '' back
 run stalkmoved restomod 21:9 0 1 '500 130' back
+run hidden     restomod 21:9 0 1 '' car '' '800 415 830 435'
 run blade      restomod 21:9 0 1 '' car 1
 weather=rain
 fraction=0;   run bladerest restomod 21:9 0 1 '' car 1
@@ -131,6 +133,9 @@ check(box("bladetop", 560, 310, 561, 311) == box("bladerest", 560, 310, 561, 311
 # where the parked picture lies the CD's dash is not shown while the blade sweeps (its own blade lies there), and it is beside it
 check(box("bladetop", 700, 354, 701, 355) != box("rainart", 700, 354, 701, 355), "the CD's dash shows under the parked blade while it sweeps")
 check(box("bladetop", 730, 354, 731, 355) == box("rainart", 730, 354, 731, 355), "the CD's dash is gone beside the parked blade")
+# a hide= box: the CD's picture is not shown in it, and is beside it
+check(box("hidden", 700, 354, 701, 355) != box("wide", 700, 354, 701, 355), "the CD's dash shows in a hide= box")
+check(box("hidden", 740, 354, 741, 355) == box("wide", 740, 354, 741, 355), "the CD's dash is gone beside a hide= box")
 # the middle is the CD's dash at its size: the 4:3 frame's, 240 columns in and 25 rows down
 check(box("wide", 440, 425, 640, 470) == box("narrow", 200, 400, 400, 445), "the middle is not the 4:3 dash at its own size")
 for a, b, what in (("narrow", "narrowbare", "4:3"), ("stock", "stockbare", "Stock"), ("fov", "fovbare", "field of view +5")):

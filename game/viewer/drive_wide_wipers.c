@@ -166,8 +166,7 @@ const uint8_t *blades_hidden(const uint8_t *frame, int nose)
     static int *blade_at;
     static size_t blade_count;
     const uint8_t *const mask = dash_mask_now();
-    if (mask == NULL) return frame;
-    if (mask != listed_for) {
+    if (mask != NULL && mask != listed_for) {
         free(blade_at);
         blade_at = malloc(sizeof(int) * SCREEN_W * SCREEN_H);
         blade_count = 0;
@@ -180,9 +179,10 @@ const uint8_t *blades_hidden(const uint8_t *frame, int nose)
     const size_t nose_count = nose ? nose_listed(&nose_at) : 0;
     const int *art_at = NULL;
     const int art_count = drive_wide_dash_hidden(&art_at);
-    if (blade_count == 0 && nose_count == 0 && art_count == 0) return frame;
+    const size_t blades = mask != NULL ? blade_count : 0;
+    if (blades == 0 && nose_count == 0 && art_count == 0) return frame;
     memcpy(copy, frame, sizeof copy);
-    for (size_t k = 0; k < blade_count; k++) copy[blade_at[k]] = LAYER_KEY;
+    for (size_t k = 0; k < blades; k++) copy[blade_at[k]] = LAYER_KEY;
     const uint8_t *const art = dash_art_layer(&drive_hud.cockpit);
     for (size_t k = 0; k < nose_count; k++)
         if (frame[nose_at[k]] == art[nose_at[k]]) copy[nose_at[k]] = LAYER_KEY;
