@@ -62,6 +62,7 @@ printf 'name=Alpha\ncars=viper\ntracks=alpine\ntweaks=twk\n' > "$player/editions
 run "drop:$work/two.zip"
 has "install: Updated Night Lights from 0.1 to 0.2."
 rows_are "twk|0.2|ok|used=1|backups=1 "
+has "used_by: twk: Alpha"   # the column names the editions
 
 run previous_twk
 rows_are "twk|0.1|ok|used=1|backups=1 "
@@ -92,6 +93,10 @@ with zipfile.ZipFile(sys.argv[1], "w") as z:
     z.writestr("mod.ini", "id=cdmod\nname=From CD\nversion=1\nformat=2\n")
     z.writestr("files.ini", "track_light/TR1B.txt = cd SIMDATA/MISC/light.txt %s\n" % hashlib.sha256(light).hexdigest())
 PY
+printf 'name=Beta\ncars=viper\ntracks=alpine\ntweaks=twk\n' > "$player/editions/beta.ini"
+run
+has "used_by: twk: Alpha, Beta"
+rm "$player/editions/beta.ini"
 run "drop:$work/two2.zip"
 has "install: Installed From CD 1."
 run remove_cdmod remove_yes

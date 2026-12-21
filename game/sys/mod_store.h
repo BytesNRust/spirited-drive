@@ -8,6 +8,7 @@
 #ifndef TNFS_MOD_STORE_H
 #define TNFS_MOD_STORE_H
 
+#include "formats/edition_ini.h"
 #include "formats/mod_check.h"
 #include "formats/mod_ini.h"
 
@@ -74,5 +75,7 @@ int mod_store_removed(ModStoreEntry *out, int cap);
 /* port (dep59 step 4b): how many editions in editions/ name `id` among their cars, tracks or tweaks ("Used in N editions"); 0 for an id
  * that is not a mod's */
 int mod_store_used_in(const char *id);
+/* the same editions by id, in order: at most `cap` into `ids`, and how many there are */
+int mod_store_used_by(const char *id, char ids[][EDITION_ID_MAX + 1], int cap);
 
 #endif

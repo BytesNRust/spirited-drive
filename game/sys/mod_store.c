@@ -546,19 +546,26 @@ int mod_store_removed(ModStoreEntry *out, int cap)
     return n;
 }
 
-int mod_store_used_in(const char *id)
+int mod_store_used_by(const char *id, char ids[][EDITION_ID_MAX + 1], int cap)
 {
-    static char ids[EDITION_IDS_MAX][EDITION_ID_MAX + 1];
+    static char all[EDITION_IDS_MAX][EDITION_ID_MAX + 1];
     static Edition e;
     if (id == NULL || !mod_ini_id_ok(id)) return 0;
-    const int count = edition_list(ids, EDITION_IDS_MAX);
+    const int count = edition_list(all, EDITION_IDS_MAX);
     int used = 0;
     for (int k = 0; k < count; k++) {
         char why[160];
-        if (!edition_load(ids[k], &e, why, sizeof why)) continue;
+        if (!edition_load(all[k], &e, why, sizeof why)) continue;
         int names = named(&e, id);
         for (int i = 0; i < e.tracks && !names; i++) names = strcmp(e.track[i], id) == 0;
-        used += names;
+        if (!names) continue;
+        if (used < cap) snprintf(ids[used], EDITION_ID_MAX + 1, "%s", all[k]);
+        used++;
     }
     return used;
+}
+
+int mod_store_used_in(const char *id)
+{
+    return mod_store_used_by(id, NULL, 0);
 }

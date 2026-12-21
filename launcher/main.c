@@ -235,6 +235,7 @@ static void rows_print(const Manager *m)
     for (int i = 0; i < m->row_count; i++) {
         const InstalledRow *r = &m->rows[i];
         printf("row: %s|%s|%s|used=%d|backups=%d\n", r->id, r->version, installed_state_key(r->state), r->used, r->backups);
+        if (r->used > 0) printf("used_by: %s: %s\n", r->id, r->editions);
         if (r->licence[0] != '\0') printf("licence: %s: %s\n", r->id, r->licence);
         if (r->state == INSTALLED_UNREADABLE) printf("why: %s: %s\n", r->id, r->why);
         if (m->row_update[i] >= 0) printf("update: %s\n", r->id);
