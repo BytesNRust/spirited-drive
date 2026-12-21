@@ -15,6 +15,9 @@
 #include <stdio.h>
 #include <string.h>
 
+/* the CD blade's glints stand this many layer rows over the parked picture */
+enum { BLADE_REACH = 6 };
+
 static DashWide art;
 static char art_stem[COCKPIT_NAME];   /* the car the file was looked for */
 static int art_on;
@@ -25,6 +28,7 @@ static DashWide blades[DASH_WIDE_BLADES];
 static DashBladeShape shapes[DASH_WIDE_BLADES];
 static int blade_count, blade_shown, pivot_x, pivot_y;
 static DashBladePose blade_pose;
+static int hidden_at[SCREEN_W * SCREEN_H], hidden_count, hidden_width;   /* the layer pixels under the parked picture, for the screen width they were listed for */
 
 /* the picture at `path` into `d`: 0 with none (said only for a file that is not the art's kind) */
 static int read_art(DashWide *d, const char *path)
@@ -62,6 +66,7 @@ static void load(const char *stem)
     dash_wide_free(&art);
     for (int i = 0; i < DASH_WIDE_BLADES; i++) dash_wide_free(&blades[i]);
     blade_count = 0;
+    hidden_width = 0;
     mirror_set = 0;
     char user[1024], path[1100];
     if (!platform_user_dir(user, sizeof user) || snprintf(path, sizeof path, "%sdash_wide/%s.png", user, stem) >= (int)sizeof path) return;
@@ -152,6 +157,31 @@ int drive_wide_dash_wiper(WiperBlade *out)
     out->len = len, out->park = shapes[0].angle, out->top = top;
     out->unseen = 1;
     return 1;
+}
+
+/* the CD dash has its own blade about where the parked picture lies: while ours is away from rest the layer shows nothing there */
+int drive_wide_dash_hidden(const int **at)
+{
+    *at = hidden_at;
+    if (!art_on || blade_count < 2 || blade_shown <= 0) return 0;
+    if (hidden_width != drive_wide.width) {
+        static uint8_t listed[SCREEN_W * SCREEN_H];
+        memset(listed, 0, sizeof listed);
+        hidden_width = drive_wide.width, hidden_count = 0;
+        const int *const column = screen_dash_columns(drive_wide.width);
+        for (int y = 0; y < DASH_WIDE_H; y++)
+            for (int x = 0; x < drive_wide.width; x++) {
+                if (blades[0].rgba[(y * DASH_WIDE_W + x + (DASH_WIDE_W - drive_wide.width) / 2) * 4 + 3] < 128) continue;
+                const int sx = column[x], sy = screen_dash_y(y - DASH_WIDE_Y + DASH_DROP);
+                if (sx < 0 || sx >= SCREEN_W || sy < 0 || sy >= SCREEN_H) continue;
+                for (int up = sy; up >= 0 && up >= sy - BLADE_REACH; up--) {   /* upwards only: under it the dash starts */
+                    if (listed[up * SCREEN_W + sx]) continue;
+                    listed[up * SCREEN_W + sx] = 1;
+                    hidden_at[hidden_count++] = up * SCREEN_W + sx;
+                }
+            }
+    }
+    return hidden_count;
 }
 
 void drive_wide_dash_grab(uint8_t *out, int x, int y, int w, int h)

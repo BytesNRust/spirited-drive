@@ -20,12 +20,17 @@ def chunk(t, d): return struct.pack(">I", len(d)) + t + d + struct.pack(">I", zl
 open(sys.argv[1].replace("car.png", "back.png"), "wb").write(b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", W, H, 8, 6, 0, 0, 0))
     + chunk(b"IDAT", zlib.compress(b"".join(b"\0" + (white if 100 <= y < 180 else clear) * W for y in range(H)))) + chunk(b"IEND", b""))   # a white band behind the mirror's stalk
 open(sys.argv[1], "wb").write(b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", W, H, 8, 6, 0, 0, 0)) + chunk(b"IDAT", zlib.compress(rows)) + chunk(b"IEND", b""))
-def bar(name, x0, x1, y0, y1):   # a white bar on a clear picture: a wiper's blade
-    rows = b"".join(b"\0" + (clear * x0 + white * (x1 - x0) + clear * (W - x1) if y0 <= y < y1 else clear * W) for y in range(H))
+def bar(name, *rects):   # white bars (x0, x1, y0, y1) on a clear picture: a wiper's blade
+    def row(y):
+        line = bytearray(clear * W)
+        for x0, x1, y0, y1 in rects:
+            if y0 <= y < y1: line[x0 * len(white):x1 * len(white)] = white * (x1 - x0)
+        return bytes(line)
+    rows = b"".join(b"\0" + row(y) for y in range(H))
     open(sys.argv[1].replace("car.png", name), "wb").write(b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", W, H, 8, 6, 0, 0, 0))
         + chunk(b"IDAT", zlib.compress(rows)) + chunk(b"IEND", b""))
-bar("parked.png", 720, 860, 296, 305)   # to the right of the pivot (672, 300)
-bar("key.png", 668, 677, 160, 401)      # over it, its root down behind the dash
+bar("parked.png", (720, 860, 296, 305), (810, 815, 423, 428))   # to the right of the pivot (672, 300), and a speck over the CD's dash
+bar("key.png", (668, 677, 160, 401))      # over it, its root down behind the dash
 PY
 # name mode screen fov art(0/1) mirror artname blade(0/1)
 run() {
@@ -62,7 +67,8 @@ weather=rain
 fraction=0;   run bladerest restomod 21:9 0 1 '' car 1
 fraction=1;   run bladetop  restomod 21:9 0 1 '' car 1
 fraction=0.5; run bladehalf restomod 21:9 0 1 '' car 1
-fraction=; weather=
+fraction=;    run rainart  restomod 21:9 0 1 '' car
+weather=
 python3 -I - "$work" << 'PY' || exit 1
 import sys
 w = sys.argv[1]
@@ -122,6 +128,9 @@ for n, on in (("blade", PARKED), ("bladerest", PARKED), ("bladetop", TOP), ("bla
     for at in (PARKED, TOP, HALF):
         check(white(n, *at) == (at == on), "%s: the blade is %s at %s" % (n, "not" if at == on else "also", at))
 check(box("bladetop", 560, 310, 561, 311) == box("bladerest", 560, 310, 561, 311), "the dash does not hide the sweeping blade's root")
+# where the parked picture lies the CD's dash is not shown while the blade sweeps (its own blade lies there), and it is beside it
+check(box("bladetop", 700, 354, 701, 355) != box("rainart", 700, 354, 701, 355), "the CD's dash shows under the parked blade while it sweeps")
+check(box("bladetop", 730, 354, 731, 355) == box("rainart", 730, 354, 731, 355), "the CD's dash is gone beside the parked blade")
 # the middle is the CD's dash at its size: the 4:3 frame's, 240 columns in and 25 rows down
 check(box("wide", 440, 425, 640, 470) == box("narrow", 200, 400, 400, 445), "the middle is not the 4:3 dash at its own size")
 for a, b, what in (("narrow", "narrowbare", "4:3"), ("stock", "stockbare", "Stock"), ("fov", "fovbare", "field of view +5")):
