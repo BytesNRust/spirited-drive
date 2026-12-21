@@ -352,20 +352,20 @@ static void run(Run *r, const int *keys, int key_count, const RawPad *pads, int 
 #define PADS(...) (const RawPad[]){ __VA_ARGS__ }, (int)(sizeof((const RawPad[]){ __VA_ARGS__ }) / sizeof(RawPad))
 
 #define OPEN_KEYBOARD ENTER, 0
-#define OPEN_BUTTONS DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, ENTER, 0
-#define OPEN_TUNING_BARS DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, ENTER, 0   /* a tuning page opens on its bars when there is a pad */
+#define OPEN_BUTTONS DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, ENTER, 0
+#define OPEN_TUNING_BARS DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, ENTER, 0   /* a tuning page opens on its bars when there is a pad */
 #define OPEN_TUNING OPEN_TUNING_BARS, DOWN, 0, DOWN, 0                            /* and Done, then the first row */
 #define TUNE_CANCEL UP, 0, LEFT, 0, ENTER, 0   /* on a tuning page: Done, then Left wraps to Cancel */
 #define DONE_ROW UP, 0, ENTER, 0   /* from the first row, Up wraps to Done */
 #define CANCEL_ROW UP, 0, RIGHT, 0, ENTER, 0   /* Done, then Right is Cancel */
 /* back at the hub the selection is on the row that opened the page: the keyboard's Assignments is the first row, Controller tuning the sixth; Done is after Restore, the last row */
-#define HUB_DONE_FROM_KEYBOARD DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, ENTER, 0
+#define HUB_DONE_FROM_KEYBOARD DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, ENTER, 0
 #define HUB_DONE_FROM_TUNING DOWN, 0, DOWN, 0, DOWN, 0, ENTER, 0
 /* Controller tuning's three pages open on the bars; Down is Done, Right the page number between Done and Cancel: Enter there is the next page, and Down from it the first row */
 #define NEXT_PAGE DOWN, 0, RIGHT, 0, ENTER, 0
 #define OPEN_PEDALS OPEN_TUNING_BARS, NEXT_PAGE, DOWN, 0
 #define OPEN_FEEDBACK OPEN_TUNING_BARS, NEXT_PAGE, ENTER, 0, DOWN, 0
-#define OPEN_HOTKEYS DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, ENTER, 0
+#define OPEN_HOTKEYS DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, ENTER, 0
 #define HUB_DONE_FROM_HOTKEYS DOWN, 0, DOWN, 0, ENTER, 0
 
 
@@ -488,7 +488,7 @@ static RawPad idle_wheel(void)
     return p;
 }
 
-static void test_a_wheel_sees_the_rotation_row_and_a_pad_does_not(void)
+static void test_every_device_sees_the_rotation_row(void)
 {
     Run w = { .port = port_controls_defaults() };
     w.finish = 1;
@@ -499,13 +499,31 @@ static void test_a_wheel_sees_the_rotation_row_and_a_pad_does_not(void)
     CHECK_EQ_INT(w.port.wheel_rotation, 380);   /* three steps up and one down, from 360 */
     Run p = { .port = port_controls_defaults() };
     p.finish = 1;
-    run(&p, KEYS(OPEN_TUNING, 0), PADS(idle()));
-    CHECK(!shown(&p.fake, "Wheel rotation"));
-    CHECK(shown(&p.fake, "End stop"));
-    Run n = { .port = port_controls_defaults() };   /* no controller: nothing to rotate */
+    run(&p, KEYS(OPEN_TUNING, DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, LEFT, 0), PADS(idle()));
+    CHECK(shown(&p.fake, "Wheel rotation"));
+    CHECK_EQ_INT(p.port.wheel_rotation, 350);
+    Run n = { .port = port_controls_defaults() };
     n.finish = 1;
     run(&n, KEYS(OPEN_TUNING, 0), NULL, 0);
-    CHECK(!shown(&n.fake, "Wheel rotation"));
+    CHECK(shown(&n.fake, "Wheel rotation"));
+}
+
+/* #549: the hub's Device type row, Auto as it starts; a plain joystick forced to Wheel has the wheel's menu rows */
+static void test_the_device_type_row(void)
+{
+    RawPad stick = idle_wheel();
+    stick.wheel = 0;
+    Run a = { .port = port_controls_defaults() };
+    a.finish = 1;
+    run(&a, KEYS(ESCAPE), PADS(stick));
+    CHECK(shown(&a.fake, "Device type") && shown(&a.fake, "Auto"));
+    Run w = { .port = port_controls_defaults(), .three = 1, .finish = 1 };
+    run(&w, KEYS(DOWN, 0, DOWN, 0, DOWN, 0, RIGHT, 0, DOWN, 0, DOWN, 0, ENTER, 0), PADS(stick));   /* Device type: Wheel; then Controller Assignments */
+    CHECK_EQ_INT(w.port.device_type, DEVICE_WHEEL);
+    CHECK(shown(&w.fake, "Menu accept"));
+    Run g = { .port = port_controls_defaults(), .three = 1, .finish = 1 };
+    run(&g, KEYS(DOWN, 0, DOWN, 0, DOWN, 0, LEFT, 0, ESCAPE), PADS(idle_wheel()));   /* left from Auto wraps to Gamepad */
+    CHECK_EQ_INT(g.port.device_type, DEVICE_GAMEPAD);
 }
 
 /* W3 (#549): a wheel's Steering curve row is Linear, Soft or Very soft (Original and Auto, which a saved file may hold, read as Linear); a pad's row keeps its five names */
@@ -545,12 +563,12 @@ static void test_a_wheels_curve_row_is_linear_soft_very_soft(void)
     CHECK_EQ_INT(p.port.curve, CURVE_LINEAR);
 }
 
-/* a pad's Controls Setup writes the file it always did: no rotation row reached, the rotation untouched whatever its pad does on the page */
-static void test_a_pad_cannot_move_the_rotation(void)
+/* #549: the rotation row is every device's: a pad steps it too (its default, 360, leaves a stick as it was) */
+static void test_a_pad_steps_the_rotation(void)
 {
     Run p = { .port = port_controls_defaults() };
     run(&p, KEYS(OPEN_TUNING, DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, RIGHT, 0, RIGHT, 0, HUB_DONE_FROM_TUNING), PADS(idle()));
-    CHECK_EQ_INT(p.port.wheel_rotation, 360);
+    CHECK_EQ_INT(p.port.wheel_rotation, 380);
 }
 
 static void test_the_speed_sensitivity_row_steps_between_0_and_100(void)
@@ -641,7 +659,7 @@ static void test_no_pad_waits_and_says_so(void)
 {
     Run r = { .port = port_controls_defaults() };
     const PortControls before = r.port;
-    r.fake.deadline_calls = 11;
+    r.fake.deadline_calls = 13;
     r.finish = 1;
     run(&r, KEYS(OPEN_BUTTONS, ENTER, 0, 0, 0, 0), NULL, 0);
     CHECK(memcmp(&r.port, &before, sizeof before) == 0);
@@ -796,12 +814,13 @@ static void test_the_stick_moves_nothing_on_the_bars(void)
     CHECK_EQ_INT(a.port.deadzone, 0);   /* the stick's Down stayed on the bar: its Right changed no row */
 }
 
+#define TO_FEEDBACK_TEST DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0   /* the eight rows above Test feedback */
 /* Test feedback: a push one way, then the other, then the device is let go, with the screen's own strengths */
 static void test_the_feedback_test_pushes_both_ways(void)
 {
     Run a = { .port = port_controls_defaults() };
     a.finish = 1;
-    run(&a, KEYS(OPEN_FEEDBACK, RIGHT, 0, DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, ENTER, 0, 0), PADS(idle()));
+    run(&a, KEYS(OPEN_FEEDBACK, RIGHT, 0, TO_FEEDBACK_TEST, ENTER, 0, 0), PADS(idle()));
     CHECK_EQ_INT(a.fake.nforces, 3);
     CHECK(a.fake.forces[0] == 0 && a.fake.forces[1] == 1 && a.fake.forces[2] == 2);
     CHECK_EQ_INT(a.fake.forces_ffb, 35);
@@ -809,7 +828,7 @@ static void test_the_feedback_test_pushes_both_ways(void)
     Run b = { .port = port_controls_defaults() };
     b.finish = 1;
     b.fake.forces_none = 1;
-    run(&b, KEYS(OPEN_FEEDBACK, DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, ENTER, 0, 0), PADS(idle()));
+    run(&b, KEYS(OPEN_FEEDBACK, TO_FEEDBACK_TEST, ENTER, 0, 0), PADS(idle()));
     CHECK_EQ_INT(b.fake.nforces, 1);
     CHECK(shown(&b.fake, "Not supported"));
 }
@@ -821,14 +840,14 @@ static void test_a_wheels_feedback_test_fires_each_effect(void)
     wheel.wheel = 1;
     Run a = { .port = port_controls_defaults(), .three = 1 };
     a.finish = 1;
-    run(&a, KEYS(OPEN_FEEDBACK, DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, ENTER, 0, 0), PADS(wheel));
+    run(&a, KEYS(OPEN_FEEDBACK, TO_FEEDBACK_TEST, ENTER, 0, 0), PADS(wheel));
     CHECK_EQ_INT(a.fake.nforces, 7);
     const int want[] = { 0, 1, 3, 4, 5, 6, 2 };
     for (int i = 0; i < 7 && i < a.fake.nforces; i++) CHECK_EQ_INT(a.fake.forces[i], want[i]);
     CHECK(!shown(&a.fake, "Not supported"));
     Run p = { .port = port_controls_defaults(), .three = 1 };
     p.finish = 1;
-    run(&p, KEYS(OPEN_FEEDBACK, DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, ENTER, 0, 0), PADS(idle()));
+    run(&p, KEYS(OPEN_FEEDBACK, TO_FEEDBACK_TEST, ENTER, 0, 0), PADS(idle()));
     CHECK_EQ_INT(p.fake.nforces, 3);   /* a pad: the two pushes and the end, as before */
 }
 
@@ -837,7 +856,7 @@ static void test_the_screen_stays_after_the_feedback_test(void)
 {
     Run a = { .port = port_controls_defaults(), .fake = { .last_frame = 1 } };
     a.finish = 1;
-    run(&a, KEYS(OPEN_FEEDBACK, DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, ENTER, 0, UP, 0, UP, 0, LEFT, 0, 0), PADS(idle()));
+    run(&a, KEYS(OPEN_FEEDBACK, TO_FEEDBACK_TEST, ENTER, 0, UP, 0, UP, 0, UP, 0, LEFT, 0, 0), PADS(idle()));
     CHECK_EQ_INT(a.fake.nforces, 3);
     CHECK_EQ_INT(a.port.ffb_impacts, port_controls_defaults().ffb_impacts - 5);
 }
@@ -1196,16 +1215,16 @@ static void test_tuning_defaults_leave_the_bindings(void)
     r.port.bind[ACT_GAS][0] = (ControlSource){ SRC_BUTTON, 9, 0, 0 };
     r.port.deadzone = 20;
     r.port.custom = 1;
-    /* five rows, then Defaults */
+    /* six rows, then Defaults */
     r.finish = 1;
-    run(&r, KEYS(OPEN_TUNING, DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, ENTER, 0), PADS(idle()));
+    run(&r, KEYS(OPEN_TUNING, DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, ENTER, 0), PADS(idle()));
     CHECK_EQ_INT(r.port.bind[ACT_GAS][0].kind, SRC_BUTTON);
     CHECK_EQ_INT(r.port.deadzone, 0);
     CHECK_EQ_INT(r.port.custom, 1);
     Run t = { .port = port_controls_defaults() };
     t.port.deadzone = 20, t.port.custom = 1;
     t.finish = 1;
-    run(&t, KEYS(OPEN_TUNING, DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, ENTER, 0), PADS(idle()));
+    run(&t, KEYS(OPEN_TUNING, DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, ENTER, 0), PADS(idle()));
     CHECK_EQ_INT(t.port.custom, 0);   /* a wheel passes straight through again */
 }
 
@@ -1453,7 +1472,7 @@ static void test_the_pad_defaults_leave_the_keyboard_alone(void)
     r.port.deadzone = 20;
     r.port.custom = 1;
     r.finish = 1;
-    run(&r, KEYS(OPEN_TUNING, RIGHT, 0, DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, ENTER, 0), PADS(idle()));
+    run(&r, KEYS(OPEN_TUNING, RIGHT, 0, DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, ENTER, 0), PADS(idle()));
     CHECK_EQ_INT(r.port.deadzone, 0);
     CHECK_EQ_INT(r.port.keys_custom, 1);
     CHECK_EQ_INT(r.port.key[PKEY_LEFT], SC_Q);
@@ -1544,15 +1563,15 @@ static void test_the_hub_is_two_groups(void)
     }
     CHECK(keyboard >= 96 && controller > keyboard);
     const Text *keys = row_between(&r.fake, "Assignments", keyboard, controller), *help = row_between(&r.fake, "Hotkeys", keyboard, controller);
-    const Text *device = row_between(&r.fake, "Device", controller, 420), *test = row_between(&r.fake, "Test", controller, 420);
+    const Text *device = row_between(&r.fake, "Device", controller, 420), *test = row_between(&r.fake, "Test", controller, 420), *type = row_between(&r.fake, "Device type", controller, 420);
     const Text *buttons = row_between(&r.fake, "Assignments", controller, 420), *tune = row_between(&r.fake, "Tuning", controller, 420), *hot = row_between(&r.fake, "Hotkeys", controller, 420);
     const Text *all = row_between(&r.fake, "Restore all defaults", controller, 420);
-    CHECK(keys != NULL && help != NULL && device != NULL && test != NULL && buttons != NULL && tune != NULL && hot != NULL && all != NULL);
-    if (keys == NULL || help == NULL || device == NULL || test == NULL || buttons == NULL || tune == NULL || hot == NULL || all == NULL) return;
-    CHECK(keys->y < help->y && device->y < test->y && test->y < buttons->y && buttons->y < tune->y && tune->y < hot->y && hot->y < all->y);
+    CHECK(keys != NULL && help != NULL && device != NULL && type != NULL && test != NULL && buttons != NULL && tune != NULL && hot != NULL && all != NULL);
+    if (keys == NULL || help == NULL || device == NULL || type == NULL || test == NULL || buttons == NULL || tune == NULL || hot == NULL || all == NULL) return;
+    CHECK(keys->y < help->y && device->y < type->y && type->y < test->y && test->y < buttons->y && buttons->y < tune->y && tune->y < hot->y && hot->y < all->y);
     CHECK(controller - help->y >= 40);        /* the groups well apart */
     CHECK(buttons->y - test->y >= 32);        /* and the pages apart from the line that only reads */
-    CHECK(all->y - hot->y >= 48 && all->y + 21 <= 420);
+    CHECK(all->y - hot->y >= 40 && all->y + 21 <= 420);
 }
 
 static void test_the_hub_says_default_or_changed(void)
@@ -1641,7 +1660,7 @@ static void test_restore_all_defaults(void)
     r.port.bind[ACT_GAS][0] = (ControlSource){ SRC_BUTTON, 9, 0, 0 };
     r.port.deadzone = 20, r.port.custom = 1;
     r.port.keys_custom = 1, r.port.key[PKEY_LEFT] = 0x1e;
-    run(&r, KEYS(DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, ENTER, 0), PADS(idle()));   /* the eighth row: Restore all defaults */
+    run(&r, KEYS(DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, ENTER, 0), PADS(idle()));   /* the ninth row: Restore all defaults */
     CHECK_EQ_INT(r.port.bind[ACT_GAS][0].kind, SRC_AXIS_POS);
     CHECK_EQ_INT(r.port.deadzone, 0);
     CHECK_EQ_INT(r.port.custom, 0);
@@ -1796,13 +1815,13 @@ static void test_the_defaults_keep_the_device(void)
     add_device(&r, "AA", "Xbox Wireless Controller", 1);
     snprintf(r.port.pad_guid, sizeof r.port.pad_guid, "AA"), snprintf(r.port.pad_name, sizeof r.port.pad_name, "Xbox Wireless Controller");
     r.port.deadzone = 20, r.port.custom = 1;
-    run(&r, KEYS(DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, ENTER, 0), PADS(idle()));   /* Restore all defaults */
+    run(&r, KEYS(DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, ENTER, 0), PADS(idle()));   /* Restore all defaults */
     CHECK_EQ_INT(r.port.deadzone, 0);
     CHECK(strcmp(r.port.pad_guid, "AA") == 0 && strcmp(r.port.pad_name, "Xbox Wireless Controller") == 0);
     Run t = { .port = port_controls_defaults(), .three = 1, .finish = 1 };
     snprintf(t.port.pad_guid, sizeof t.port.pad_guid, "AA"), snprintf(t.port.pad_name, sizeof t.port.pad_name, "Xbox Wireless Controller");
     t.port.deadzone = 20, t.port.custom = 1;
-    run(&t, KEYS(OPEN_TUNING, DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, ENTER, 0), PADS(idle()));   /* the tuning page's own Defaults */
+    run(&t, KEYS(OPEN_TUNING, DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, ENTER, 0), PADS(idle()));   /* the tuning page's own Defaults */
     CHECK_EQ_INT(t.port.deadzone, 0);
     CHECK(strcmp(t.port.pad_guid, "AA") == 0);
 }
@@ -1825,23 +1844,23 @@ static void test_the_feedback_page_has_force_and_rumble(void)
 {
     Run r = { .port = port_controls_defaults(), .three = 1, .finish = 1 };
     r.port.ffb_strength = 40, r.port.rumble_strength = 60;
-    run(&r, KEYS(OPEN_FEEDBACK, RIGHT, 0, DOWN, 0, LEFT, 0, LEFT, 0, DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, ENTER, 0, HUB_DONE_FROM_TUNING), PADS(idle()));   /* Force 40 -> 45, Rumble 60 -> 50, Done */
+    run(&r, KEYS(OPEN_FEEDBACK, RIGHT, 0, DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, LEFT, 0, LEFT, 0, DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, ENTER, 0, HUB_DONE_FROM_TUNING), PADS(idle()));   /* Force 40 -> 45, Rumble 60 -> 50, Done */
     CHECK_EQ_INT(r.port.ffb_strength, 45);
     CHECK_EQ_INT(r.port.rumble_strength, 50);
     CHECK_EQ_INT(r.result, CONTROLS_PAGE_DONE);
     Run c = { .port = port_controls_defaults(), .three = 1, .finish = 1 };
-    run(&c, KEYS(OPEN_FEEDBACK, RIGHT, 0, DOWN, 0, LEFT, 0, DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, RIGHT, 0, RIGHT, 0, ENTER, 0, HUB_DONE_FROM_TUNING), PADS(idle()));   /* Done, the page number, Cancel */
+    run(&c, KEYS(OPEN_FEEDBACK, RIGHT, 0, DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, LEFT, 0, DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, RIGHT, 0, RIGHT, 0, ENTER, 0, HUB_DONE_FROM_TUNING), PADS(idle()));   /* Done, the page number, Cancel */
     CHECK_EQ_INT(c.port.ffb_strength, 30);                     /* Cancel puts both back */
     CHECK_EQ_INT(c.port.rumble_strength, 100);
     Run d = { .port = port_controls_defaults(), .three = 1, .finish = 1 };
     d.port.ffb_strength = 70, d.port.rumble_strength = 20, d.port.deadzone = 15, d.port.custom = 1;
-    run(&d, KEYS(OPEN_FEEDBACK, DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, ENTER, 0, DOWN, 0, ENTER, 0, HUB_DONE_FROM_TUNING), PADS(idle()));   /* the page's own Defaults: only its own values */
+    run(&d, KEYS(OPEN_FEEDBACK, DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, ENTER, 0, DOWN, 0, ENTER, 0, HUB_DONE_FROM_TUNING), PADS(idle()));   /* the page's own Defaults: only its own values */
     CHECK_EQ_INT(d.port.ffb_strength, 30);
     CHECK_EQ_INT(d.port.rumble_strength, 100);
     CHECK_EQ_INT(d.port.deadzone, 15);
     Run t = { .port = port_controls_defaults(), .three = 1, .finish = 1 };
     t.port.ffb_strength = 70, t.port.rumble_strength = 20, t.port.deadzone = 15, t.port.custom = 1;
-    run(&t, KEYS(OPEN_TUNING, DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, ENTER, 0), PADS(idle()));   /* the steering page's Defaults leave the feedback page's values */
+    run(&t, KEYS(OPEN_TUNING, DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, ENTER, 0), PADS(idle()));   /* the steering page's Defaults leave the feedback page's values */
     CHECK_EQ_INT(t.port.deadzone, 0);
     CHECK_EQ_INT(t.port.ffb_strength, 70);
     CHECK_EQ_INT(t.port.rumble_strength, 20);
@@ -1851,7 +1870,7 @@ static void test_the_feedback_page_has_force_and_rumble(void)
 static void test_the_feedback_page_has_road_and_impacts(void)
 {
     Run r = { .port = port_controls_defaults(), .three = 1, .finish = 1 };
-    run(&r, KEYS(OPEN_FEEDBACK, DOWN, 0, DOWN, 0, LEFT, 0, DOWN, 0, LEFT, 0, LEFT, 0, DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, ENTER, 0, HUB_DONE_FROM_TUNING), PADS(idle()));
+    run(&r, KEYS(OPEN_FEEDBACK, DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, LEFT, 0, DOWN, 0, LEFT, 0, LEFT, 0, DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, ENTER, 0, HUB_DONE_FROM_TUNING), PADS(idle()));
     CHECK(shown(&r.fake, "Road effects"));
     CHECK(shown(&r.fake, "Impacts"));
     CHECK_EQ_INT(r.port.ffb_road, 95);
@@ -1859,7 +1878,7 @@ static void test_the_feedback_page_has_road_and_impacts(void)
     CHECK_EQ_INT(r.result, CONTROLS_PAGE_DONE);
     Run d = { .port = port_controls_defaults(), .three = 1, .finish = 1 };
     d.port.ffb_road = 30, d.port.ffb_impacts = 0, d.port.custom = 1;
-    run(&d, KEYS(OPEN_FEEDBACK, DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, ENTER, 0, HUB_DONE_FROM_TUNING), PADS(idle()));
+    run(&d, KEYS(OPEN_FEEDBACK, DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, ENTER, 0, HUB_DONE_FROM_TUNING), PADS(idle()));
     CHECK_EQ_INT(d.port.ffb_road, 100);
     CHECK_EQ_INT(d.port.ffb_impacts, 100);
 }
@@ -1879,7 +1898,7 @@ static void test_the_feedback_page_inverts_a_wheels_forces(void)
     run(&b, KEYS(OPEN_FEEDBACK, 0), PADS(wheel));
     CHECK(shown(&b.fake, "On"));
     Run c = { .port = port_controls_defaults(), .three = 1, .finish = 1 };
-    run(&c, KEYS(OPEN_FEEDBACK, DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, ENTER, 0, HUB_DONE_FROM_TUNING), PADS(wheel));   /* a wheel's Invert FFB is two rows lower... */
+    run(&c, KEYS(OPEN_FEEDBACK, DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, ENTER, 0, HUB_DONE_FROM_TUNING), PADS(wheel));   /* a wheel's Invert FFB is two rows lower... */
     CHECK_EQ_INT(c.port.ffb_invert, 0);
     /* a wheel SDL does not handle as a gamepad, with no bindings of its own, is read as before: its pedals stay on their axes */
     CHECK_EQ_INT(c.port.custom, 0);
@@ -1889,15 +1908,15 @@ static void test_the_feedback_page_inverts_a_wheels_forces(void)
     const VirtualPad was = control_map_apply(&untouched, &pedals), is = control_map_apply(&c.port, &pedals);
     CHECK(memcmp(was.axis, is.axis, sizeof was.axis) == 0);
     Run e = { .port = port_controls_defaults(), .three = 1, .finish = 1 };
-    run(&e, KEYS(OPEN_FEEDBACK, DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, LEFT, 0, HUB_DONE_FROM_TUNING), PADS(idle()));
+    run(&e, KEYS(OPEN_FEEDBACK, DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, LEFT, 0, HUB_DONE_FROM_TUNING), PADS(idle()));
     CHECK_EQ_INT(e.port.ffb_invert, 1);
     Run d = { .port = port_controls_defaults(), .three = 1, .finish = 1 };
     d.port.ffb_invert = 1, d.port.custom = 1;
-    run(&d, KEYS(OPEN_FEEDBACK, DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, ENTER, 0, HUB_DONE_FROM_TUNING), PADS(wheel));   /* ...and so is its Defaults (the Rumble row is a pad's) */
+    run(&d, KEYS(OPEN_FEEDBACK, DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, ENTER, 0, HUB_DONE_FROM_TUNING), PADS(wheel));   /* ...and so is its Defaults (the Rumble row is a pad's) */
     CHECK_EQ_INT(d.port.ffb_invert, -1);
 }
 
-/* W5c: a wheel's Feedback page: Steering force, Centring and Tyre slip beside the strength, Road and Impacts; no Rumble (a pad's); a pad's page as before */
+/* W5c: a wheel's Feedback page: Steering force, Centring and Tyre slip beside the strength, Road and Impacts; #549: and Rumble; a pad sees the same rows */
 static void test_a_wheels_feedback_page_has_the_force_rows(void)
 {
     RawPad wheel = idle();
@@ -1906,12 +1925,12 @@ static void test_a_wheels_feedback_page_has_the_force_rows(void)
     run(&a, KEYS(OPEN_FEEDBACK, 0), PADS(wheel));
     CHECK(shown(&a.fake, "Force feedback") && shown(&a.fake, "Steering force") && shown(&a.fake, "Centring") && shown(&a.fake, "Tyre slip"));
     CHECK(shown(&a.fake, "Road effects") && shown(&a.fake, "Impacts") && shown(&a.fake, "Invert FFB") && shown(&a.fake, "Test feedback") && shown(&a.fake, "Defaults"));
-    CHECK(!shown(&a.fake, "Rumble"));
+    CHECK(shown(&a.fake, "Rumble"));
     Run p = { .port = port_controls_defaults(), .three = 1, .finish = 1 };
     run(&p, KEYS(OPEN_FEEDBACK, 0), PADS(idle()));
-    CHECK(shown(&p.fake, "Rumble") && !shown(&p.fake, "Steering force") && !shown(&p.fake, "Centring") && !shown(&p.fake, "Tyre slip"));
+    CHECK(shown(&p.fake, "Rumble") && shown(&p.fake, "Steering force") && shown(&p.fake, "Centring") && shown(&p.fake, "Tyre slip"));
     Run b = { .port = port_controls_defaults(), .three = 1, .finish = 1 };
-    run(&b, KEYS(OPEN_FEEDBACK, DOWN, 0, LEFT, 0, DOWN, 0, LEFT, 0, LEFT, 0, DOWN, 0, LEFT, 0, LEFT, 0, LEFT, 0, DOWN, 0, LEFT, 0, DOWN, 0, LEFT, 0, LEFT, 0, DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, ENTER, 0), PADS(wheel));   /* then down to Done */
+    run(&b, KEYS(OPEN_FEEDBACK, DOWN, 0, LEFT, 0, DOWN, 0, LEFT, 0, LEFT, 0, DOWN, 0, LEFT, 0, LEFT, 0, LEFT, 0, DOWN, 0, LEFT, 0, DOWN, 0, LEFT, 0, LEFT, 0, DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, ENTER, 0), PADS(wheel));   /* then down to Done */
     CHECK_EQ_INT(b.port.ffb_strength, 30);      /* the strength row is not the one that moved */
     CHECK_EQ_INT(b.port.ffb_steer, 95);
     CHECK_EQ_INT(b.port.ffb_centring, 90);
@@ -1973,7 +1992,7 @@ static void test_the_pedals_page_has_dead_zone_and_end_stop(void)
     CHECK_EQ_INT(d.port.deadzone, 15);
     Run t = { .port = port_controls_defaults(), .three = 1, .finish = 1 };
     t.port.pedal[PEDAL_GAS].deadzone = 20, t.port.deadzone = 15, t.port.custom = 1;
-    run(&t, KEYS(OPEN_TUNING, DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, ENTER, 0), PADS(idle()));   /* the steering page's Defaults leave the pedals */
+    run(&t, KEYS(OPEN_TUNING, DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, ENTER, 0), PADS(idle()));   /* the steering page's Defaults leave the pedals */
     CHECK_EQ_INT(t.port.deadzone, 0);
     CHECK_EQ_INT(t.port.pedal[PEDAL_GAS].deadzone, 20);
     char text[16];
@@ -2233,14 +2252,14 @@ static void test_the_pages_fade_through_black(void)
     CHECK_EQ_INT(help.fake.fades_out, 3);
 }
 
-/* Test is a row: three Downs from the first row land on it, and with the focus there a controller's accept and cancel (Enter and Escape with a pad button held) change nothing and do not leave, so every
+/* Test is a row: four Downs from the first row land on it, and with the focus there a controller's accept and cancel (Enter and Escape with a pad button held) change nothing and do not leave, so every
  * button can be tried; the keyboard's own Escape still leaves, and Enter there opens nothing */
 static void test_the_test_row_takes_the_focus_and_the_pad_buttons_do_nothing_there(void)
 {
     Run on = { .port = port_controls_defaults(), .three = 1 };
     on.finish = 1;
     on.fake.hub_pads = 1;
-    run(&on, KEYS(DOWN, 0, DOWN, 0, DOWN, 0), PADS(idle()));
+    run(&on, KEYS(DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0), PADS(idle()));
     const Text *test = drawn_as(&on.fake, "Test");
     CHECK(test != NULL && test->style == 1);   /* lit: it has the focus */
     /* a pad button held: its accept (Enter) and cancel (Escape, Space) do nothing on Test, and the screen is still the hub's */
@@ -2248,18 +2267,18 @@ static void test_the_test_row_takes_the_focus_and_the_pad_buttons_do_nothing_the
     held.finish = 1;
     held.fake.hub_pads = 1;
     snprintf(held.port.pad_guid, sizeof held.port.pad_guid, "%s", "guid-a");
-    run(&held, KEYS(DOWN, 0, DOWN, 0, DOWN, 0, ENTER, 0, ESCAPE, 0, ' ', 0), PADS(idle(), with_button(0)));
+    run(&held, KEYS(DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, ENTER, 0, ESCAPE, 0, ' ', 0), PADS(idle(), with_button(0)));
     CHECK_EQ_INT(held.result, CONTROLS_PAGE_DONE);   /* only the end of the script left it (quit), the Escape did not cancel */
     CHECK_EQ_INT(held.fake.chose_calls, 0);
     CHECK(strcmp(held.port.pad_guid, "guid-a") == 0);
     CHECK(!held.fake.in_page);
     /* the same keys with no pad button down: Escape is the keyboard's, and leaves; Enter on Test opens nothing */
     Run kb = { .port = port_controls_defaults(), .three = 1 };
-    run(&kb, KEYS(DOWN, 0, DOWN, 0, DOWN, 0, ESCAPE), PADS(idle()));
+    run(&kb, KEYS(DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, ESCAPE), PADS(idle()));
     CHECK_EQ_INT(kb.result, CONTROLS_PAGE_CANCEL);
     Run en = { .port = port_controls_defaults(), .three = 1 };
     en.finish = 1;
-    run(&en, KEYS(DOWN, 0, DOWN, 0, DOWN, 0, ENTER, 0), PADS(idle()));
+    run(&en, KEYS(DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, ENTER, 0), PADS(idle()));
     CHECK_EQ_INT(en.result, CONTROLS_PAGE_DONE);
     CHECK(!en.fake.in_page);
     /* on another row the pad's Escape still cancels, as before */
@@ -2327,7 +2346,7 @@ static void test_the_hotkey_page_defaults_and_cancel(void)
     d.port.bind[ACT_GAS][0] = (ControlSource){ SRC_BUTTON, 9, 0, 0 };
     d.port.bind[ACT_DASH_MAP][0] = (ControlSource){ SRC_BUTTON, 7, 0, 0 }, d.port.custom = 1;
     int keys[80], n = 0;
-    for (int i = 0; i < 6; i++) keys[n++] = DOWN, keys[n++] = 0;
+    for (int i = 0; i < 7; i++) keys[n++] = DOWN, keys[n++] = 0;
     keys[n++] = ENTER, keys[n++] = 0;
     for (int i = 0; i < ACT_MENU_ACCEPT - ACT_MIRROR + 2; i++) keys[n++] = DOWN, keys[n++] = 0;   /* Pause and Race menu are here too */
     keys[n++] = ENTER, keys[n++] = 0;   /* Defaults, the row after the hotkeys */
@@ -2395,7 +2414,7 @@ static void test_controller_buttons_has_a_defaults_row(void)
         snprintf(d.port.pad_guid, sizeof d.port.pad_guid, "AA");
         int keys[80], n = 0;
         const int rows = ACT_MIRROR - 3 - hide;   /* not Analog steering, Pause or Race menu */
-        for (int i = 0; i < 4; i++) keys[n++] = DOWN, keys[n++] = 0;   /* the hub's Buttons row, with Test and Keyboard hotkeys before it */
+        for (int i = 0; i < 5; i++) keys[n++] = DOWN, keys[n++] = 0;   /* the hub's Buttons row, with Device type, Test and Keyboard hotkeys before it */
         keys[n++] = ENTER, keys[n++] = 0;
         for (int i = 0; i < rows; i++) keys[n++] = DOWN, keys[n++] = 0;
         keys[n++] = ENTER, keys[n++] = 0;
@@ -2490,8 +2509,9 @@ int main(void)
     test_the_curve_row_cycles_the_named_curves();
     test_the_speed_sensitivity_row_steps_between_0_and_100();
     test_the_wheel_rotation_row_steps_between_180_and_900();
-    test_a_wheel_sees_the_rotation_row_and_a_pad_does_not();
-    test_a_pad_cannot_move_the_rotation();
+    test_every_device_sees_the_rotation_row();
+    test_the_device_type_row();
+    test_a_pad_steps_the_rotation();
     test_a_wheels_curve_row_is_linear_soft_very_soft();
     test_enter_captures_a_stick_for_both_ways_of_steering();
     test_the_prompt_gives_way_to_a_long_label();

@@ -510,11 +510,11 @@ static void test_a_wheels_own_turn_is_used_as_it_reports(void)
     CHECK_EQ_INT(control_map_wheel_stop(&c, &r), 32767 * 360 / 1080);
 }
 
-/* the keyboard and the gamepad do not change: whatever the rotation, a pad's and a plain stick's steering is the same word */
-static void test_a_pad_and_a_stick_ignore_the_rotation(void)
+/* #549: at 360 degrees (the default) and above, a pad's and a plain stick's steering is as without the row */
+static void test_a_pad_and_a_stick_at_the_default_rotation_steer_as_before(void)
 {
     PortControls a = port_controls_defaults(), b = port_controls_defaults();
-    a.wheel_rotation = 180, b.wheel_rotation = 900;
+    a.wheel_rotation = 360, b.wheel_rotation = 900;
     for (int curve = 0; curve < CURVE_COUNT; curve++) {
         a.curve = b.curve = curve;
         for (int x = -32768; x <= 32767; x += 997) {
@@ -526,11 +526,36 @@ static void test_a_pad_and_a_stick_ignore_the_rotation(void)
             RawPad s = wheel(12, 4);              /* a stick that SDL does not call a wheel */
             s.axis[0] = (int16_t)x;
             CHECK_EQ_INT(control_map_apply(&a, &s).axis[0], control_map_apply(&b, &s).axis[0]);
-            RawPad gw = pad();                    /* a gamepad SDL maps and calls a wheel: that is a wheel */
-            gw.wheel = 0;
-            CHECK_EQ_INT(control_map_wheel_stop(&a, &gw), 32767);
         }
     }
+    const RawPad g = pad();
+    CHECK_EQ_INT(control_map_wheel_stop(&a, &g), 32767);
+}
+
+/* #549: turned below 360, the row acts on a stick too: the full steer comes at that share of its travel */
+static void test_the_rotation_below_360_reaches_a_stick_too(void)
+{
+    PortControls c = port_controls_defaults();
+    c.curve = CURVE_ORIGINAL, c.wheel_rotation = 180;
+    RawPad s = wheel(12, 4);
+    CHECK_EQ_INT(control_map_wheel_stop(&c, &s), 32767 / 2);
+    s.axis[0] = 16383;
+    CHECK(control_map_apply(&c, &s).axis[0] >= TOP - 2);
+    RawPad g = pad();
+    CHECK_EQ_INT(control_map_wheel_stop(&c, &g), 32767 / 2);
+}
+
+/* #549: the player's Device type says what the device is; Auto keeps what SDL says */
+static void test_the_device_type_overrides_sdls(void)
+{
+    PortControls c = port_controls_defaults();
+    CHECK_EQ_INT(c.device_type, DEVICE_AUTO);
+    CHECK_EQ_INT(control_map_is_wheel(&c, 1), 1);
+    CHECK_EQ_INT(control_map_is_wheel(&c, 0), 0);
+    c.device_type = DEVICE_WHEEL;
+    CHECK_EQ_INT(control_map_is_wheel(&c, 0), 1);
+    c.device_type = DEVICE_GAMEPAD;
+    CHECK_EQ_INT(control_map_is_wheel(&c, 1), 0);
 }
 
 /* SDL's own wheels: the Logitech ones its hidapi driver covers */
@@ -1179,7 +1204,9 @@ int main(void)
     test_the_rotation_is_the_software_end_stop_of_a_wheel();
     test_the_rotation_reaches_a_wheel_with_bindings_too();
     test_a_wheels_own_turn_is_used_as_it_reports();
-    test_a_pad_and_a_stick_ignore_the_rotation();
+    test_a_pad_and_a_stick_at_the_default_rotation_steer_as_before();
+    test_the_rotation_below_360_reaches_a_stick_too();
+    test_the_device_type_overrides_sdls();
     test_which_wheels_sdl_sets_the_range_of();
     test_the_end_stop_reaches_a_wheel_without_a_file();
     test_the_named_curves_steer_through_their_linearity();

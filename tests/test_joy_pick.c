@@ -368,6 +368,28 @@ static void test_a_wheels_resting_pedal_is_not_a_held_menu_direction(void)
     settle(attached);
 }
 
+/* #549: the Device type is what the game reads the device as: a plain joystick forced to Wheel, a wheel forced to Gamepad */
+static void test_the_device_type_drives_what_the_device_is(void)
+{
+    const PortControls before = platform_controls_get();
+    unsigned generation = platform_joy_generation();
+    const SDL_JoystickID stick = attach(SDL_JOYSTICK_TYPE_UNKNOWN, "Compat Base", 4, 12);
+    settle(generation);
+    PortControls c = before;
+    RawPad raw;
+    CHECK(platform_joy_raw(platform_joy_count() - 1, &raw));
+    CHECK_EQ_INT(raw.wheel, 0);
+    c.device_type = DEVICE_WHEEL;
+    platform_controls_set(&c);
+    CHECK(platform_joy_raw(platform_joy_count() - 1, &raw));
+    CHECK_EQ_INT(raw.wheel, 1);
+    CHECK_EQ_INT(raw.overridden, 1);
+    platform_controls_set(&before);
+    generation = platform_joy_generation();
+    SDL_DetachVirtualJoystick(stick);
+    settle(generation);
+}
+
 int main(void)
 {
     setenv("SDL_VIDEO_DRIVER", "dummy", 1);
@@ -385,6 +407,7 @@ int main(void)
     test_the_feedback_test_leaves_the_forces_as_the_game_had_them();
     test_road_and_impacts_scale_their_own_effects();
     test_a_wheels_resting_pedal_is_not_a_held_menu_direction();
+    test_the_device_type_drives_what_the_device_is();
     SDL_Quit();
     return TEST_REPORT();
 }

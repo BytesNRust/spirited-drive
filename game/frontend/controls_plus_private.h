@@ -20,15 +20,15 @@ enum { MOVED = 0x47, CHOSEN = 0x48, WAIT = 0x2ee0, CAPTURE_WAIT = 500, REST = 0x
 enum { PROMPT_GAP = 16 };   /* the room kept between a label and the prompt that follows it */
 enum { STYLE_CREAM = 0, STYLE_YELLOW = 1, STYLE_RED = 2, STYLE_DIM = 4, STYLE_WHITE = 3, LABEL_X = 16, VALUE_RIGHT = 600, STEP = 5, FORCE_FINE = 20 };
 enum { PAGES = 4, HUB_PAGE = 0, KEYBOARD_PAGE = 1, ACTION_PAGE = 2, TUNE_PAGE = 3, PEDALS_PAGE = 4, FORCE_PAGE = 5, HOTKEY_PAGE = 6, HELP_PAGE = 7, SETUP_PAGES = 6 };   /* PAGES: the page indicator's count (the exe's three); the setup pages are the six after the hub (Controller tuning's three are TUNE, PEDALS and FORCE, the hotkey buttons the last) and the help page follows them */
-enum { TUNE_PAGES = 3, STEER_ROWS = TUNE_COUNT, PEDAL_ROWS = 6, FEEDBACK_ROWS = 6, WHEEL_FEEDBACK_ROWS = 8, FORCE_PUSH = 40, DPAD_FIRST = 11, DPAD_LAST = 14, STICK_HELD = 16000, FORCE_STEP_CENTRING = 3, FORCE_STEP_IMPACT = 6 };   /* FORCE_PUSH: how long each way of the test's push lasts (deadline ticks); the gamepad's D-pad buttons; STICK_HELD: a stick this far out is what sends a menu its arrows */
-/* the hub's rows (Controls Setup, level 1), in two groups. Keyboard: its keys and the race's hotkeys. Controller: the device, Test (the last button or axis moved, live),
+enum { TUNE_PAGES = 3, STEER_ROWS = TUNE_COUNT, PEDAL_ROWS = 6, FEEDBACK_ROWS = 9, FORCE_PUSH = 40, DPAD_FIRST = 11, DPAD_LAST = 14, STICK_HELD = 16000, FORCE_STEP_CENTRING = 3, FORCE_STEP_IMPACT = 6 };   /* FORCE_PUSH: how long each way of the test's push lasts (deadline ticks); the gamepad's D-pad buttons; STICK_HELD: a stick this far out is what sends a menu its arrows */
+/* the hub's rows (Controls Setup, level 1), in two groups. Keyboard: its keys and the race's hotkeys. Controller: the device, its type (Auto, or what the player says it is), Test (the last button or axis moved, live),
  * the three pages (each with its summary and a triangle). Then Restore all defaults.
  * Test can have the focus: a controller's accept and cancel buttons then do nothing but show on its line, so every button can be tried */
-enum { HUB_KEYBOARD, HUB_HELP, HUB_DEVICE, HUB_TEST, HUB_BUTTONS, HUB_TUNING, HUB_HOTKEYS, HUB_RESTORE, HUB_ROWS };   /* HUB_HELP is the keyboard hotkeys' row: read only, it opens the help page */
-static const int HUB_Y[HUB_ROWS] = { 116, 140, 200, 224, 258, 282, 306, 354 };   /* the pages apart from Test; Restore all defaults a blank row below the pages */
+enum { HUB_KEYBOARD, HUB_HELP, HUB_DEVICE, HUB_TYPE, HUB_TEST, HUB_BUTTONS, HUB_TUNING, HUB_HOTKEYS, HUB_RESTORE, HUB_ROWS };   /* HUB_HELP is the keyboard hotkeys' row: read only, it opens the help page */
+static const int HUB_Y[HUB_ROWS] = { 116, 140, 200, 224, 248, 282, 306, 330, 372 };   /* the pages apart from Test; Restore all defaults a blank row below the pages */
 /* the page each of the hub's page rows opens (0: not a page row) */
-static const int HUB_ROW_PAGE[HUB_ROWS] = { KEYBOARD_PAGE, HELP_PAGE, 0, 0, ACTION_PAGE, TUNE_PAGE, HOTKEY_PAGE, 0 };
-enum { HUB_TEST_Y = 224, HUB_HEADER_KEYBOARD_Y = 100, HUB_HEADER_CONTROLLER_Y = 184, HUB_PITCH = 24, HUB_ARROW_GAP = 4 };
+static const int HUB_ROW_PAGE[HUB_ROWS] = { KEYBOARD_PAGE, HELP_PAGE, 0, 0, 0, ACTION_PAGE, TUNE_PAGE, HOTKEY_PAGE, 0 };
+enum { HUB_TEST_Y = 248, HUB_HEADER_KEYBOARD_Y = 100, HUB_HEADER_CONTROLLER_Y = 184, HUB_PITCH = 24, HUB_ARROW_GAP = 4 };
 /* the device each page is for, under the title */
 enum { SUBTITLE_RIGHT = 600, SUBTITLE_Y = 64 };   /* on the title's line, to its right: the rows' right edge; 64 puts the small capitals' body (y 72..81) at the title's (69..83) */
 static const char *const SUBTITLE[SETUP_PAGES] = { "Keyboard", "Game controller", "Game controller", "Game controller", "Game controller", "Game controller" };
@@ -42,7 +42,7 @@ enum { ROW_TOP = 100, ROW_PITCH = 21, ROW_TALL = 19, GROUP_GAP = 8, DEFAULTS_GAP
 /* the tuning page's rows are as far apart as its '%' needs: graver18's reaches y 5..21 of its line, and the smooth draw
  * keeps its shadow and the background's cover (own_plus_text, 6 of room) below that, which the next row's cover
  * would cut off at 21 apart. The page has only five lines, so it has the room. */
-enum { FEEDBACK_WHEEL_PITCH = 22, WHEEL_PITCH = 19, TUNE_PITCH = 28, PEDAL_PITCH = 26, HOTKEY_PITCH = 20, HOTKEY_DEFAULTS_GAP = 6, HOTKEY_LIFT = 20 };
+enum { FEEDBACK_PITCH = 22, WHEEL_PITCH = 19, TUNE_PITCH = 28, PEDAL_PITCH = 26, HOTKEY_PITCH = 20, HOTKEY_DEFAULTS_GAP = 6, HOTKEY_LIFT = 20 };
 /* the actions each bind page shows, in its order. The buttons page is the keyboard's list; Pause and the race menu are the race's keys, with the hotkeys */
 static const PortAction BUTTON_ROWS[] = { ACT_STEER_LEFT, ACT_STEER_RIGHT, ACT_GAS, ACT_BRAKE, ACT_GEAR_UP, ACT_GEAR_DOWN,
                                           ACT_HANDBRAKE, ACT_HORN, ACT_CAMERA, ACT_NITRO, ACT_LOOK_BACK };   /* Look back last: it may be hidden */
@@ -65,7 +65,7 @@ enum { NOTE_GAP = 12, NOTE_DROP = 6 };
 
 /* the live bars, the tuning pages' last group: a label, a track with the dead zone shaded and the end stop marked, a fill to where the stick or pedal is, and what
  * the game reads in words; the fill runs from the track's middle (steering) or left end (a pedal) */
-enum { BAR_TOP = 364, PEDAL_TOP = 358, BAR_PITCH = 46, PEDAL_BAR_PITCH = 44, BAR_H = 22, BAR_OUT = 8, BAR_MARK_OUT = 3, BAR_X0 = 160, BAR_X1 = 488, BAR_HEADER_UP = 28 };   /* sliders as tall as the Audio screen's */
+enum { BAR_TOP = 372, PEDAL_TOP = 358, BAR_PITCH = 46, PEDAL_BAR_PITCH = 44, BAR_H = 22, BAR_OUT = 8, BAR_MARK_OUT = 3, BAR_X0 = 160, BAR_X1 = 488, BAR_HEADER_UP = 28 };   /* sliders as tall as the Audio screen's */
 static const char *const BAR_LABEL[BAR_COUNT] = { "Steering", "Throttle", "Brake" };
 
 static const char *const TUNE_LABEL[TUNE_ALL] = { "Dead zone", "Sensitivity", "End stop", "Steering curve", "Speed sensitivity (gamepad)", "Wheel rotation", "Gas dead zone", "Gas end stop", "Gas curve", "Brake dead zone", "Brake end stop", "Brake curve", "Force feedback", "Rumble", "Road effects", "Impacts", "Steering force", "Centring", "Tyre slip" };
@@ -189,25 +189,34 @@ static inline int action_rows(const Run *r) { return BUTTON_COUNT - r->hide_look
 static inline int hotkey_rows(void) { return HOTKEY_BINDS; }
 /* the pages of value rows (the tuning page, the Force feedback page), how many rows each has before Defaults, and the tune id of a row */
 static inline int tune_page(const Run *r) { return r->page == TUNE_PAGE || r->page == PEDALS_PAGE || r->page == FORCE_PAGE; }
-static inline int tune_rows(const Run *r) { return r->page == FORCE_PAGE ? (r->wheel ? WHEEL_FEEDBACK_ROWS : FEEDBACK_ROWS) : r->page == PEDALS_PAGE ? PEDAL_ROWS : r->wheel ? STEER_ROWS : STEER_ROWS - 1; }
-/* a wheel's Feedback rows (W5c): the strength, then the three forces of its own, then Road and Impacts; no Rumble (a pad's). A pad's are the strength, Rumble, Road and Impacts */
-static const int WHEEL_FEEDBACK_ID[] = { TUNE_FORCE, TUNE_STEER, TUNE_CENTRING, TUNE_SLIP, TUNE_ROAD, TUNE_IMPACTS };
-static inline int tune_id(const Run *r, int row) { return r->page == FORCE_PAGE ? (r->wheel ? (row < (int)(sizeof WHEEL_FEEDBACK_ID / sizeof WHEEL_FEEDBACK_ID[0]) ? WHEEL_FEEDBACK_ID[row] : -1) : TUNE_FORCE + row) : r->page == PEDALS_PAGE ? TUNE_GAS_DEADZONE + row : row; }
+static inline int tune_rows(const Run *r) { return r->page == FORCE_PAGE ? FEEDBACK_ROWS : r->page == PEDALS_PAGE ? PEDAL_ROWS : STEER_ROWS; }
+/* the Feedback rows, the same for every device (#549): the strength, the three forces of a wheel, Road, Impacts and a pad's Rumble. A force the device cannot play is not felt, and can still be set */
+static const int FEEDBACK_ID[] = { TUNE_FORCE, TUNE_STEER, TUNE_CENTRING, TUNE_SLIP, TUNE_ROAD, TUNE_IMPACTS, TUNE_RUMBLE };
+static inline int tune_id(const Run *r, int row) { return r->page == FORCE_PAGE ? (row < (int)(sizeof FEEDBACK_ID / sizeof FEEDBACK_ID[0]) ? FEEDBACK_ID[row] : -1) : r->page == PEDALS_PAGE ? TUNE_GAS_DEADZONE + row : row; }
 /* the Feedback page's last row: not a value, the test */
-static inline int invert_row_of(const Run *r) { return r->wheel ? WHEEL_FEEDBACK_ROWS - 2 : FEEDBACK_ROWS - 2; }
-static inline int is_test_row(const Run *r, int row) { return r->page == FORCE_PAGE && row == invert_row_of(r) + 1; }
+static inline int invert_row_of(void) { return FEEDBACK_ROWS - 2; }
+static inline int is_test_row(const Run *r, int row) { return r->page == FORCE_PAGE && row == invert_row_of() + 1; }
 /* the Feedback page's row for the forces' direction: On or Off, not a tune value */
-static inline int is_invert_row(const Run *r, int row) { return r->page == FORCE_PAGE && row == invert_row_of(r); }
-static inline int wheel_now(const ControlsMenuOps *o)
+static inline int is_invert_row(const Run *r, int row) { return r->page == FORCE_PAGE && row == invert_row_of(); }
+/* the pad, taken for what the page's own Device type says, saved or not (#549) */
+static inline int read_pad(const ControlsMenuState *st, const ControlsMenuOps *o, RawPad *out)
+{
+    if (!o->pad_raw(o->ctx, out)) return 0;
+    const int detected = (out->wheel != 0) ^ out->overridden;
+    out->wheel = control_map_is_wheel(st->plus->port, detected);
+    out->overridden = out->wheel != detected;
+    return 1;
+}
+static inline int wheel_now(const ControlsMenuState *st, const ControlsMenuOps *o)
 {
     RawPad now;
-    return o->pad_raw(o->ctx, &now) != 0 && now.wheel;
+    return read_pad(st, o, &now) && now.wheel;
 }
 /* auto becomes the other of what it gives this device */
 static inline void toggle_invert(Run *r, const ControlsMenuState *st, const ControlsMenuOps *o)
 {
     PortControls *const c = st->plus->port;
-    c->ffb_invert = !control_map_ffb_inverted(c, wheel_now(o));   /* not `custom`: a wheel with no bindings keeps its pedals */
+    c->ffb_invert = !control_map_ffb_inverted(c, wheel_now(st, o));   /* not `custom`: a wheel with no bindings keeps its pedals */
     r->redraw = 1;
 }
 /* the pages with bars have them as a row after Defaults, the test area */
@@ -254,8 +263,7 @@ static inline int group_line(const Run *r, int page, int group)
 /* the buttons page of a wheel (two rows longer) has its rows closer, so that Defaults stays above the buttons; set when the screen opens */
 extern int wheel_buttons_page;   /* defined in controls_plus.c */
 /* a wheel's Feedback page has two rows more than a pad's: closer too. Kept up to date as the device changes */
-extern int wheel_feedback_page;   /* defined in controls_plus.c */
-static inline int pitch_of(int page) { return page == ACTION_PAGE - KEYBOARD_PAGE && wheel_buttons_page ? WHEEL_PITCH : page == FORCE_PAGE - KEYBOARD_PAGE && wheel_feedback_page ? FEEDBACK_WHEEL_PITCH : page == TUNE_PAGE - KEYBOARD_PAGE || page == FORCE_PAGE - KEYBOARD_PAGE ? TUNE_PITCH : page == PEDALS_PAGE - KEYBOARD_PAGE ? PEDAL_PITCH : page == HOTKEY_PAGE - KEYBOARD_PAGE ? HOTKEY_PITCH : ROW_PITCH; }
+static inline int pitch_of(int page) { return page == ACTION_PAGE - KEYBOARD_PAGE && wheel_buttons_page ? WHEEL_PITCH : page == FORCE_PAGE - KEYBOARD_PAGE ? FEEDBACK_PITCH : page == TUNE_PAGE - KEYBOARD_PAGE ? TUNE_PITCH : page == PEDALS_PAGE - KEYBOARD_PAGE ? PEDAL_PITCH : page == HOTKEY_PAGE - KEYBOARD_PAGE ? HOTKEY_PITCH : ROW_PITCH; }
 /* the hotkeys page's fifteen lines and Defaults start HOTKEY_LIFT higher than the other pages': they would end below the band */
 static inline int line_y(int page, int line, int group) { return ROW_TOP - (page == HOTKEY_PAGE - KEYBOARD_PAGE ? HOTKEY_LIFT : 0) + line * pitch_of(page) + (group > 0 ? GROUP_GAP : 0); }
 
@@ -266,7 +274,7 @@ static inline int row_y(const Run *r, int row)
     const int page = r->page - KEYBOARD_PAGE, group = group_of(r, page, row);
     const int first = group == 0 ? 0 : group0_rows(r, page);
     const int line = group_line(r, page, group) + (GROUP_HEADER[page][group] != NULL) + (row - first);
-    return line_y(page, line, group) + ((r->page == KEYBOARD_PAGE && row == key_rows(r)) || (bind_page(r) && row == bind_rows(r)) || (tune_page(r) && row == tune_rows(r)) ? (r->page == HOTKEY_PAGE || r->page == PEDALS_PAGE ? HOTKEY_DEFAULTS_GAP : DEFAULTS_GAP) : 0);   /* a blank row's worth (the hub's gap above Restore all defaults) before Defaults */
+    return line_y(page, line, group) + ((r->page == KEYBOARD_PAGE && row == key_rows(r)) || (bind_page(r) && row == bind_rows(r)) || (tune_page(r) && row == tune_rows(r)) ? (r->page == HOTKEY_PAGE || r->page == PEDALS_PAGE || r->page == TUNE_PAGE ? HOTKEY_DEFAULTS_GAP : DEFAULTS_GAP) : 0);   /* a blank row's worth (the hub's gap above Restore all defaults) before Defaults */
 }
 
 static inline int header_y(const Run *r, int page, int group) { return line_y(page, group_line(r, page, group), group); }
@@ -390,16 +398,16 @@ static inline int hub_changed(const PortControls *c, int row)
 }
 
 /* the Test line: the last button or axis moved, named as the Game controller page names it; "No controller" in red with none; nothing until one moves */
-static inline void poll_test(Run *r, const ControlsMenuOps *o)
+static inline void poll_test(Run *r, const ControlsMenuOps *o, const ControlsMenuState *st)
 {
     RawPad now;
-    const int have = o->pad_raw(o->ctx, &now) != 0;
+    const int have = read_pad(st, o, &now);
     if (have != r->test_have) {
         r->test_have = have;
         r->redraw = 1;
         if (have) r->test_rest = now, r->gamepad = now.gamepad, r->auto_linear = !now.gamepad || now.wheel;
     }
-    if (r->wheel != (have && now.wheel)) r->wheel = have && now.wheel, wheel_feedback_page = r->wheel, r->redraw = 1;
+    if (r->wheel != (have && now.wheel)) r->wheel = have && now.wheel, r->redraw = 1;
     if (r->menu_wheel != (have && now.wheel && !now.gamepad)) r->menu_wheel = have && now.wheel && !now.gamepad, r->redraw = 1;
     r->pad_down = 0;
     if (!have) return;
@@ -413,7 +421,7 @@ static inline void poll_test(Run *r, const ControlsMenuOps *o)
 static inline void poll_bars(Run *r, const ControlsMenuOps *o, const ControlsMenuState *st)
 {
     RawPad now;
-    const int have = o->pad_raw(o->ctx, &now) != 0;
+    const int have = read_pad(st, o, &now);
     if (have != r->test_have) r->test_have = have, r->redraw = 1;
     for (int b = 0; b < BAR_COUNT; b++) {
         const int v = have ? controls_plus_bar(st->plus->port, &now, b) : 0, travel = have ? controls_plus_travel(st->plus->port, &now, b) : 0;
@@ -430,6 +438,14 @@ static inline void row_arrow(const ControlsMenuOps *o, int lit, int y)
 }
 
 enum { DEVICES_MAX = 8 };
+
+/* the Device type row: Auto, Wheel, Gamepad, around (#549) */
+static inline void step_type(Run *r, int direction, const ControlsMenuState *st)
+{
+    PortControls *const c = st->plus->port;
+    c->device_type = (c->device_type + DEVICE_TYPES + direction) % DEVICE_TYPES;
+    r->redraw = 1;
+}
 
 static inline int device_list(const ControlsMenuOps *o, ControlsDevice out[DEVICES_MAX])
 {

@@ -6,7 +6,7 @@
 
 #include "game/frontend/controls_menu.h"
 
-/* Controller tuning's rows, page by page: Steering (up to TUNE_COUNT: Wheel rotation is a wheel's only), Pedals, Feedback */
+/* Controller tuning's rows, page by page: Steering (TUNE_COUNT of them, for every device), Pedals, Feedback */
 enum { TUNE_DEADZONE, TUNE_SENSITIVITY, TUNE_ENDSTOP, TUNE_CURVE, TUNE_SPEED, TUNE_ROTATION, TUNE_COUNT,
        TUNE_GAS_DEADZONE = TUNE_COUNT, TUNE_GAS_ENDSTOP, TUNE_GAS_CURVE, TUNE_BRAKE_DEADZONE, TUNE_BRAKE_ENDSTOP, TUNE_BRAKE_CURVE, TUNE_FORCE, TUNE_RUMBLE, TUNE_ROAD, TUNE_IMPACTS,
        TUNE_STEER, TUNE_CENTRING, TUNE_SLIP, TUNE_ALL };   /* the last three are a wheel's Feedback rows (W5c) */
