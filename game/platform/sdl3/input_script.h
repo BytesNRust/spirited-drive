@@ -8,6 +8,7 @@
 void input_script_load(void);                          /* TNFS_INPUT_SCRIPT / TNFS_INPUT_SETTLE, once at platform_init */
 bool input_script_active(void);                        /* a script was loaded */
 void input_script_latch_presses(void);
+void input_script_note_poll(void);                     /* the game polls its events and reads the pads */
 void input_script_apply_keys(void);
 void input_script_apply_text(void);
 void input_script_apply_mouse(void);
