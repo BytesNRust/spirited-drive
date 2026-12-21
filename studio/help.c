@@ -182,6 +182,10 @@ static const char *const HELP_NFS3 =
     "--port-data DIR  the port's data, for the masks (default data)\n"
     "--force          overwrite an existing piece\n";
 
+static const char *const HELP_NFS2 =
+    "usage: tnfs-studio nfs2 list DISC\n"
+    "DISC             your own Need for Speed II SE disc: the folder that holds GAMEDATA, or its .iso. Read only; list prints one line a car\n";
+
 static const struct {
     const char *key, *text;
 } HELP[] = {
@@ -194,6 +198,7 @@ static const struct {
     { "car resize", HELP_CAR_RESIZE }, { "car texture", HELP_CAR_TEXTURE }, { "car wheel", HELP_CAR_WHEEL }, { "mod", HELP_MOD },
     { "mod pack", HELP_MOD },
     { "fam", HELP_FAM },            { "fam build", HELP_FAM },
+    { "nfs2", HELP_NFS2 },          { "nfs2 list", HELP_NFS2 },
     { "nfs3", HELP_NFS3 },          { "nfs3 list", HELP_NFS3 },   { "nfs3 import", HELP_NFS3 },
 };
 
