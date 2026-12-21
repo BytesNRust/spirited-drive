@@ -69,6 +69,36 @@ static void converts_the_pictures(void)
     free(bank);
 }
 
+/* the disc has an empty picture (0x0) that polygons still name: it becomes one see-through pixel under that name */
+static void an_empty_picture_is_see_through(void)
+{
+    uint8_t f[512] = { 0 }, *bank = NULL;
+    size_t n = 0;
+    ExchangeError err = { { 0 } };
+    const uint16_t clut[16] = { 0, 0x001F };
+    const uint8_t pixels[] = { 0x11, 0x11 };
+    const char *names[3] = { "Shad", "J018", "Circ" };
+    memcpy(f, "SHPP", 4);
+    put32(f + 8, 3);
+    size_t at = 40;
+    for (int i = 0; i < 3; i++) {
+        memcpy(f + 16 + 8 * i, names[i], 4), put32(f + 20 + 8 * i, (uint32_t)at);
+        at += picture(f + at, i == 1 ? 0 : 4, i == 1 ? 0 : 1, pixels, clut);
+    }
+    CHECK_EQ_INT(od1_bank(f, at, &bank, &n, &err), 1);
+    if (bank == NULL) return;
+    ShpiDescEntry e[8];
+    size_t count = 0;
+    CHECK_EQ_INT(shpi_describe(bank, n, e, 8, &count, &err), 1);
+    CHECK_EQ_INT(count, 4);
+    CHECK(memcmp(e[2].name, "J018", 4) == 0);
+    CHECK_EQ_INT(e[2].width, 1);
+    CHECK_EQ_INT(e[2].height, 1);
+    CHECK_EQ_INT(e[2].data[0], 0xFF);
+    CHECK_EQ_INT(e[3].data[0], 0);   /* the pictures around it are as ever */
+    free(bank);
+}
+
 static void refuses_what_is_not_a_bank(void)
 {
     uint8_t f[512], *bank = NULL;
@@ -92,6 +122,7 @@ static void refuses_what_is_not_a_bank(void)
 int main(void)
 {
     converts_the_pictures();
+    an_empty_picture_is_see_through();
     refuses_what_is_not_a_bank();
     return TEST_REPORT();
 }
