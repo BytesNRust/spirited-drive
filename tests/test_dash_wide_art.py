@@ -53,6 +53,35 @@ def run(car, size, out):
     return done
 
 
+def jpeg_leaves_nothing(out):
+    """a JPEG is converted in a temporary folder, which is gone afterwards (a stand-in for Pillow: the converter is not what is tested)"""
+    png, jpeg, scratch = os.path.join(out, "stand-in.png"), os.path.join(out, "in.jpg"), os.path.join(out, "scratch")
+    source(png, tool.W, tool.H)
+    open(jpeg, "wb").write(b"\xff\xd8\xff")
+    os.mkdir(scratch)
+
+    class Image:
+        def convert(mode):
+            return Image
+
+        def save(path):
+            open(path, "wb").write(open(png, "rb").read())
+    Image.open = staticmethod(lambda path: Image)
+    stand_in = type(sys)("PIL")
+    stand_in.Image = Image
+    before = (tempfile.tempdir, sys.modules.get("PIL"))
+    tempfile.tempdir, sys.modules["PIL"] = scratch, stand_in
+    try:
+        check("a JPEG is read", len(tool.picture(jpeg)), tool.H)
+        check("nothing is left behind", os.listdir(scratch), [])
+    finally:
+        tempfile.tempdir = before[0]
+        if before[1] is None:
+            del sys.modules["PIL"]
+        else:
+            sys.modules["PIL"] = before[1]
+
+
 def alpha(rows, x, y):
     return rows[y][x * 4 + 3]
 
@@ -60,6 +89,8 @@ def alpha(rows, x, y):
 with tempfile.TemporaryDirectory() as out:
     run("rx7", (1493, 640), out)    # a 1493 wide picture is scaled too
     run("911", (1496, 640), out)
+    run("viper", (1496, 640), out)
+    jpeg_leaves_nothing(out)
     _, _, rx7 = tool.png_read(os.path.join(out, "MRX7.png"), alpha=True)
     _, _, p911 = tool.png_read(os.path.join(out, "P911.png"), alpha=True)
     check("size", (len(rx7), len(rx7[0]) // 4), (tool.H, tool.W))
@@ -77,8 +108,9 @@ with tempfile.TemporaryDirectory() as out:
     _, _, roof = tool.png_read(os.path.join(out, "P911.png"), alpha=True)
     check("the roof rows over the CD's picture are opaque", alpha(roof, 700, 110), 255)
     mirror = open(os.path.join(out, "MRX7.txt")).read()
-    check("the box is a hide= line", [l for l in mirror.splitlines() if l.startswith("hide=")], ["hide=352 378 417 467"])
-    check("no box, no hide= line", [l for l in open(os.path.join(out, "P911.txt")).read().splitlines() if l.startswith("hide=")], [])
+    check("the cut follows the sill: under its slant the art stays", alpha(rx7, 360, 470) > 0, True)
+    check("the box is a hide= line", [l for l in mirror.splitlines() if l.startswith("hide=")], ["hide=352 381 357 381 414 410 416 436 412 443 352 463"])
+    check("no box, no hide= line", [l for l in open(os.path.join(out, "DVIPER.txt")).read().splitlines() if l.startswith("hide=")], [])
     check("mirror line", [l for l in mirror.splitlines() if l.startswith("mirror=")][0].split()[0], "mirror=960")
     check("art passes its check", tool.check(rx7), [])
     covered = [bytearray(row) for row in rx7]

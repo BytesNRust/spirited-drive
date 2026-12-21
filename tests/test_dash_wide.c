@@ -22,14 +22,27 @@ static const float DEG = 3.14159265f / 180.0f;
  * lands on the frame */
 static void hide(void)
 {
-    int box[DASH_WIDE_HIDES][4];
-    const char text[] = "mirror=985 120\nhide=185 368 388 478\nwiper=467 400\nhide=1316 338 1344 442\nhide=1 2 3\n";
-    CHECK_EQ_INT(dash_wide_hide_read(text, sizeof text - 1, box, DASH_WIDE_HIDES), 2);
-    CHECK_EQ_INT(box[0][0], 185);
-    CHECK_EQ_INT(box[0][3], 478);
-    CHECK_EQ_INT(box[1][0], 1316);
+    DashWidePoly box[DASH_WIDE_HIDES];
+    const char text[] = "mirror=985 120\nhide=185 368 388 368 388 478\nwiper=467 400\nhide=1316 338 1344 338 1344 442 1316 442\nhide=1 2 3 4\nhide=1 2 3 4 5\n";
+    CHECK_EQ_INT(dash_wide_hide_read(text, sizeof text - 1, box, DASH_WIDE_HIDES), 2);   /* three corners or more, in pairs */
+    CHECK_EQ_INT(box[0].count, 3);
+    CHECK_EQ_INT(box[0].x[0], 185);
+    CHECK_EQ_INT(box[0].y[2], 478);
+    CHECK_EQ_INT(box[1].count, 4);
     CHECK_EQ_INT(dash_wide_hide_read("mirror=1 2 3\n", 13, box, DASH_WIDE_HIDES), 0);
     CHECK_EQ_INT(dash_wide_hide_read(text, sizeof text - 1, box, 1), 1);   /* only as many as there is room for */
+    const char far[] = "hide=-2000000000 -2000000000 2000000000 -2000000000 2000000000 2000000000\n";
+    CHECK_EQ_INT(dash_wide_hide_read(far, sizeof far - 1, box, DASH_WIDE_HIDES), 1);   /* held inside the art */
+    CHECK_EQ_INT(box[0].x[0], 0);
+    CHECK_EQ_INT(box[0].y[0], 0);
+    CHECK_EQ_INT(box[0].x[1], DASH_WIDE_W);
+    CHECK_EQ_INT(box[0].y[2], DASH_WIDE_H);
+    /* a slanted edge: the pixel is in when its middle is */
+    const DashWidePoly tri = { 3, { 0, 10, 0 }, { 0, 0, 10 } };
+    CHECK(dash_wide_inside(&tri, 0, 0));
+    CHECK(dash_wide_inside(&tri, 8, 0));
+    CHECK(!dash_wide_inside(&tri, 9, 9));
+    CHECK(!dash_wide_inside(&tri, 10, 0));
 }
 
 static void blade(const uint8_t *palette, const uint8_t *usable)

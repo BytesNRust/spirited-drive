@@ -44,10 +44,13 @@ enum { DASH_WIDE_BLADES = 5 };
 /* a picture's blade from the pivot: its direction and reach, and its angle on the glass, which the sweep goes by */
 typedef struct { float angle, len, plane; } DashBladeShape;
 typedef struct { float x, y, turn, scale; } DashBladePose;  /* how a picture is drawn: turned and scaled about (x, y) */
-/* The car's .txt lines "hide=X0 Y0 X1 Y1" (art pixels): boxes where the CD's picture is not shown (a door mirror it draws, over what the art made glass). Fills
- * `box` with up to `room` of them, and says how many. */
-enum { DASH_WIDE_HIDES = 8 };
-int dash_wide_hide_read(const char *text, size_t size, int box[][4], int room);
+/* a polygon of the art's pixels */
+enum { DASH_WIDE_HIDES = 8, DASH_WIDE_CORNERS = 8 };
+typedef struct { int count, x[DASH_WIDE_CORNERS], y[DASH_WIDE_CORNERS]; } DashWidePoly;
+/* the `hide=X Y X Y X Y ...` lines (3 to DASH_WIDE_CORNERS corners, held inside the art) of the art's text file: polygons of the CD's picture not to show,
+ * up to `room`; their count */
+int dash_wide_hide_read(const char *text, size_t size, DashWidePoly *box, int room);
+int dash_wide_inside(const DashWidePoly *shape, int x, int y);   /* whether the pixel's middle is in it (even-odd) */
 int dash_wide_pivot_read(const char *text, size_t size, int *x, int *y);
 /* 0 when the picture holds no pixel of half alpha or more. */
 int dash_wide_blade_measure(const uint8_t *rgba, int x, int y, DashBladeShape *out);

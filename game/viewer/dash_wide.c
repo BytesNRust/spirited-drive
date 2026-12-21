@@ -126,17 +126,43 @@ void dash_wide_mirror_at(int x, int top, int width, int drop, int mirror_w, int 
     *out_y = kept(top - DASH_WIDE_Y + drop, DASH_WIDE_H);
 }
 
-int dash_wide_hide_read(const char *text, size_t size, int box[][4], int room)
+int dash_wide_hide_read(const char *text, size_t size, DashWidePoly *box, int room)
 {
     int count = 0;
     for (size_t at = 0; at < size && count < room; at++) {
         if ((at > 0 && text[at - 1] != '\n') || size - at < 5 || memcmp(text + at, "hide=", 5) != 0) continue;
-        char line[96];
+        char line[192];
         const size_t left = size - at - 5;
         snprintf(line, sizeof line, "%.*s", (int)(left < sizeof line - 1 ? left : sizeof line - 1), text + at + 5);
-        if (sscanf(line, "%d %d %d %d", &box[count][0], &box[count][1], &box[count][2], &box[count][3]) == 4) count++;
+        line[strcspn(line, "\r\n")] = '\0';
+        int n = 0;
+        const long at_most[2] = { DASH_WIDE_W, DASH_WIDE_H };
+        long value[2 * DASH_WIDE_CORNERS + 1];
+        for (char *p = line, *end; n <= 2 * DASH_WIDE_CORNERS; p = end, n++) {
+            value[n] = strtol(p, &end, 10);
+            if (end == p) break;
+        }
+        if (n < 6 || n > 2 * DASH_WIDE_CORNERS || n % 2 != 0) continue;
+        box[count].count = n / 2;
+        for (int k = 0; k < n; k++) {   /* a number far outside would be walked pixel by pixel */
+            const long v = value[k] < 0 ? 0 : value[k] > at_most[k % 2] ? at_most[k % 2] : value[k];
+            *(k % 2 == 0 ? &box[count].x[k / 2] : &box[count].y[k / 2]) = (int)v;
+        }
+        count++;
     }
     return count;
+}
+
+int dash_wide_inside(const DashWidePoly *shape, int x, int y)
+{
+    const double cx = x + 0.5, cy = y + 0.5;
+    int hit = 0;
+    for (int k = 0; k < shape->count; k++) {
+        const int b = (k + 1) % shape->count;
+        const double ay = shape->y[k], by = shape->y[b];
+        if ((ay > cy) != (by > cy) && cx < shape->x[k] + (cy - ay) * (shape->x[b] - shape->x[k]) / (by - ay)) hit = !hit;
+    }
+    return hit;
 }
 
 int dash_wide_pivot_read(const char *text, size_t size, int *x, int *y)
