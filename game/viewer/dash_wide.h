@@ -4,6 +4,7 @@
 #ifndef TNFS_DASH_WIDE_H
 #define TNFS_DASH_WIDE_H
 
+#include <stddef.h>
 #include <stdint.h>
 
 enum { DASH_WIDE_W = 1344, DASH_WIDE_H = 576, DASH_WIDE_X = 352, DASH_WIDE_Y = 96 };
@@ -27,5 +28,13 @@ void dash_wide_colours(DashWide *d, const uint8_t palette[768], const uint8_t us
 void dash_wide_rows(const DashWide *d, uint8_t *canvas, int width, int drop, uint8_t key, int top, int bottom);
 /* The same places of a plane of classes: `cls` where the art covers half a pixel or more. */
 void dash_wide_class_rows(const DashWide *d, uint8_t *classes, int width, int drop, uint8_t cls, int top, int bottom);
+/* The art over a copy of a box of that frame: `out` is `w` x `h`, its first pixel the frame's (x, y). */
+void dash_wide_grab(const DashWide *d, uint8_t *out, int x, int y, int w, int h, int width, int drop);
+/* The car's rear view mirror on its art, <user folder>/dash_wide/<car>.txt: a line "mirror=X Y [W]", the mirror's centre x and
+ * top y in the art's pixels, and its picture's width there (the height follows; none: the game's size, *w 0). 0 when the text
+ * holds no such line. */
+int dash_wide_mirror_read(const char *text, size_t size, int *x, int *top, int *w);
+/* That place on a frame `width` wide as the top left corner of a mirror `mirror_w` wide, kept on the frame. */
+void dash_wide_mirror_at(int x, int top, int width, int drop, int mirror_w, int *out_x, int *out_y);
 
 #endif

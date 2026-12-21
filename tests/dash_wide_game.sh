@@ -12,7 +12,10 @@ python3 -I - "$work/art/dash_wide/car.png" << 'PY'
 import struct, sys, zlib
 W, H = 1344, 576
 clear, white = b"\0\0\0\0", b"\xff\xff\xff\xff"
-rows = b"".join(b"\0" + (clear * 112 + white * 200 + clear * (W - 312) if 400 <= y < 500 else clear * W) for y in range(H))
+def row(y):
+    if 400 <= y < 500: return clear * 112 + white * 200 + clear * 788 + white * 140 + clear * 104   # the left side, and under the map
+    return clear * 1100 + white * 140 + clear * 104 if 500 <= y < 540 else clear * W
+rows = b"".join(b"\0" + row(y) for y in range(H))
 def chunk(t, d): return struct.pack(">I", len(d)) + t + d + struct.pack(">I", zlib.crc32(t + d))
 open(sys.argv[1], "wb").write(b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", W, H, 8, 6, 0, 0, 0)) + chunk(b"IDAT", zlib.compress(rows)) + chunk(b"IEND", b""))
 PY
@@ -23,13 +26,18 @@ run() {
   printf 'fov_adjust=%s\nrender_scale=1\n' "$4" > "$work/$1/$2.cfg"
   if [ "$5" = 1 ]; then
     mkdir -p "$work/$1/dash_wide"
-    for f in "$original"/SIMDATA/CARFAMS/*.CFM; do s=$(basename "$f" .CFM); cp "$work/art/dash_wide/car.png" "$work/$1/dash_wide/$s.png"; done
+    for f in "$original"/SIMDATA/CARFAMS/*.CFM; do
+      s=$(basename "$f" .CFM); cp "$work/art/dash_wide/car.png" "$work/$1/dash_wide/$s.png"
+      [ -z "${6:-}" ] || printf 'mirror=%s\n' "$6" > "$work/$1/dash_wide/$s.txt"
+    done
   fi
   TNFS_SCREEN=$3 TNFS_LIGHT_TIME=day TNFS_WEATHER=clear TNFS_VIEW=0 TNFS_AUTOPILOT=1 TNFS_FRAMES=1 SDL_VIDEO_DRIVER=dummy SDL_AUDIO_DRIVER=dummy \
     "$bin" --data "$original" --user "$work/$1" --drive CL1 --car 3 --node 30 --screenshot "$work/$1.ppm" > "$work/$1.log" 2>&1 || { echo "FAIL: $1 did not run"; tail -5 "$work/$1.log"; exit 1; }
 }
 run wide       restomod 21:9 0 1
 run plain      restomod 21:9 0 0
+run moved      restomod 21:9 0 1 '500 130'
+run small      restomod 21:9 0 1 '500 130 90'
 run narrow     restomod 4:3  0 1
 run narrowbare restomod 4:3  0 0
 run stock      stock    21:9 0 1
@@ -58,6 +66,20 @@ check(W == 1120, "the 21:9 frame is %d wide" % W)
 white, bare = box("wide", 10, 340, 190, 420), box("plain", 10, 340, 190, 420)
 check(min(white) > 200, "the art's white block is not at the frame's left side")
 check(white != bare, "the art changed nothing")
+# the glass under the CD dash's top line: the race shows there, not an undrawn (black) band
+low = box("wide", 0, 440, 100, 476)
+check(sum(1 for i in range(0, len(low), 3) if max(low[i:i + 3]) > 8) > len(low) // 6, "the glass below the dash's top line is black")
+# the map's box over the art: its see-through back is the art (here flat, so one shade under the map's lines and marks), not the CD's dash (its vents)
+def commonest(n):
+    p = box(n, 1010, 400, 1090, 450)
+    px = [p[i:i + 3] for i in range(0, len(p), 3)]
+    return max(px.count(c) for c in set(px)) / len(px)
+check(commonest("wide") > 0.6 and commonest("plain") < 0.4, "the map's box does not show the art behind it (%.2f, %.2f)" % (commonest("wide"), commonest("plain")))
+# mirror=500 130: the mirror's centre at the art's x 500 (the frame's 388), its top at the art's row 130 (the frame's 59)
+check(box("moved", 340, 62, 436, 100) != box("wide", 340, 62, 436, 100), "the mirror is not at the file's place")
+# a third number: the picture's width
+check(box("small", 340, 62, 436, 100) != box("moved", 340, 62, 436, 100), "the file's width does not size the mirror")
+check(box("moved", 980, 62, 1100, 100) != box("wide", 980, 62, 1100, 100), "the mirror is still at the right edge")
 # the middle is the CD's dash at its size: the 4:3 frame's, 240 columns in and 25 rows down
 check(box("wide", 440, 425, 640, 470) == box("narrow", 200, 400, 400, 445), "the middle is not the 4:3 dash at its own size")
 for a, b, what in (("narrow", "narrowbare", "4:3"), ("stock", "stockbare", "Stock"), ("fov", "fovbare", "field of view +5")):
