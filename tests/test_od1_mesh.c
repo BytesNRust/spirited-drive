@@ -79,6 +79,18 @@ static void converts_the_tables(void)
     free(orip);
 }
 
+/* a PS1 header includes the decal table's offset at +70: a file that ends before it is refused without reading past it */
+static void refuses_a_header_without_the_decal_offset(void)
+{
+    uint8_t *f = calloc(1, 0x70);   /* exactly: a sanitizer sees a read past it */
+    size_t n;
+    if (f == NULL) return;
+    memcpy(f, "ORIX", 4);
+    put32(f + 4, 0x70), put32(f + 8, 0x320), put32(f + 0x50, 0x70);
+    CHECK(od1_mesh_to_orip(f, 0x70, &n) == NULL);
+    free(f);
+}
+
 static void refuses_what_is_not_an_orix(void)
 {
     uint8_t f[END];
@@ -105,5 +117,6 @@ int main(void)
 {
     converts_the_tables();
     refuses_what_is_not_an_orix();
+    refuses_a_header_without_the_decal_offset();
     return TEST_REPORT();
 }

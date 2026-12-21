@@ -5,7 +5,7 @@
 #include <stdlib.h>
 #include <string.h>
 
-enum { HEADER = 0x70, VERSION = 0x2BC, ORIX_VERSION = 0x320, POLY_IN = 16, POLY_OUT = 12, TEX_OUT = 20, TEX_MOST = 255, DECAL = 8 };
+enum { HEADER = 0x70, ORIX_HEADER = 0x74, VERSION = 0x2BC, ORIX_VERSION = 0x320, POLY_IN = 16, POLY_OUT = 12, TEX_OUT = 20, TEX_MOST = 255, DECAL = 8 };
 
 static uint32_t le32(const uint8_t *p) { return (uint32_t)p[0] | (uint32_t)p[1] << 8 | (uint32_t)p[2] << 16 | (uint32_t)p[3] << 24; }
 static void put32(uint8_t *p, uint32_t v) { p[0] = (uint8_t)v, p[1] = (uint8_t)(v >> 8), p[2] = (uint8_t)(v >> 16), p[3] = (uint8_t)(v >> 24); }
@@ -60,10 +60,10 @@ static int read_decals(const uint8_t *orix, size_t length, Decals *d)
 
 uint8_t *od1_mesh_to_orip(const uint8_t *orix, size_t size, size_t *out_size)
 {
-    if (orix == NULL || size < HEADER || memcmp(orix, "ORIX", 4) != 0 || le32(orix + 8) != ORIX_VERSION) return NULL;
+    if (orix == NULL || size < ORIX_HEADER || memcmp(orix, "ORIX", 4) != 0 || le32(orix + 8) != ORIX_VERSION) return NULL;
     const size_t length = le32(orix + 4);
     const size_t map = le32(orix + 0x50);
-    if (length > size || length < HEADER || map > length || (length - map) % 4 != 0) return NULL;
+    if (length > size || length < ORIX_HEADER || map > length || (length - map) % 4 != 0) return NULL;
     size_t need = HEADER + (length - map);
     for (int i = 0; i < TABLES_N; i++) {
         const size_t at = le32(orix + TABLES[i].offset), count = le32(orix + TABLES[i].count);
