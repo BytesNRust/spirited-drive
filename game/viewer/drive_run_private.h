@@ -2,6 +2,7 @@
 #ifndef TNFS_DRIVE_RUN_PRIVATE_H
 #define TNFS_DRIVE_RUN_PRIVATE_H
 
+#include "game/race/race_sound.h"
 #include "viewer/drive_session.h"
 #include "viewer/track_viewer.h"
 
