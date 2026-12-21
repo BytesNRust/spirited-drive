@@ -66,8 +66,8 @@ int od1_bank(const uint8_t *psh, size_t size, uint8_t **out, size_t *out_size, E
     if (psh == NULL || size < HEAD || memcmp(psh, "SHPP", 4) != 0) return exchange_fail(err, "not a SHPP bank"), 0;
     const uint32_t count = le32(psh + 8);
     if (count == 0 || count > ENTRIES_MOST || count > (size - HEAD) / ENTRY) return exchange_fail(err, "not a SHPP bank"), 0;
-    ShpiDescEntry entries[ENTRIES_MOST + 1];
-    uint8_t *pixels[ENTRIES_MOST] = { 0 }, palette[SHPI_PALETTE_BYTES] = { 0 };
+    ShpiDescEntry entries[ENTRIES_MOST + 2];
+    uint8_t *pixels[ENTRIES_MOST] = { 0 }, palette[SHPI_PALETTE_BYTES] = { 0 }, own[SHPI_PALETTE_BYTES];
     Palette pal = { { 0 }, 0 };
     memset(entries, 0, sizeof entries);
     int ok = 1;
@@ -82,10 +82,10 @@ int od1_bank(const uint8_t *psh, size_t size, uint8_t **out, size_t *out_size, E
         int w = 0, h = 0;
         if (at >= size) ok = (exchange_fail(err, "a picture past the end"), 0);
         else ok = (pixels[i] = picture(psh + at, end - at, &pal, &w, &h, err)) != NULL;
-        ShpiDescEntry *e = &entries[i + 1];
+        ShpiDescEntry *e = &entries[i + 2];
         memcpy(e->name, entry, 4);
         e->type = 0x7b, e->width = (uint16_t)w, e->height = (uint16_t)h, e->data = pixels[i];
-        e->block_size = SHPI_BLOCK_AUTO, e->dir_index = i + 1;
+        e->block_size = SHPI_BLOCK_AUTO, e->dir_index = i + 2;
     }
     if (ok) {
         for (int i = 0; i < pal.count; i++)
@@ -96,7 +96,12 @@ int od1_bank(const uint8_t *psh, size_t size, uint8_t **out, size_t *out_size, E
         memcpy(entries[0].name, "!PAL", 4);
         entries[0].type = 0x24, entries[0].width = 256, entries[0].height = 3, entries[0].misc[0] = 256;
         entries[0].data = palette, entries[0].block_size = SHPI_BLOCK_AUTO;
-        ok = shpi_build(entries, count + 1, out, out_size, err);
+        /* !xxx: the player's own colours, which the car loader asks for: the same, 6 bits a channel */
+        for (int i = 0; i < SHPI_PALETTE_BYTES; i++) own[i] = (uint8_t)(palette[i] >> 2);
+        entries[1] = entries[0];
+        memcpy(entries[1].name, "!xxx", 4);
+        entries[1].type = 0x22, entries[1].misc[0] = 0, entries[1].data = own, entries[1].dir_index = 1;
+        ok = shpi_build(entries, count + 2, out, out_size, err);
     }
     for (uint32_t i = 0; i < count; i++) free(pixels[i]);
     return ok;

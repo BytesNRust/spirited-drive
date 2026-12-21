@@ -1,8 +1,9 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /* Writes a made-up Over Drivin' PS1 disc for studio_od1.sh: DIR/disc (a folder: a car, a broken one, a file that is not a car) and DIR/disc.iso and
- * DIR/disc.bin (the same files as a plain and as a raw MODE2 image). */
+ * DIR/disc.bin (the same files as a plain and as a raw MODE2 image), and DIR/good (one car that converts, for studio_od1_import.sh). */
 #include "iso_build.h"
 #include "od1_build.h"
+#include "od1_fixtures.h"
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -51,5 +52,17 @@ int main(int argc, char **argv)
     if (!iso_build(iso, files, 6)) return 2;
     snprintf(path, sizeof path, "%s/disc.bin", argv[1]);
     raw_copy(iso, path);
+
+    static uint8_t orix[END], psh[512], good[4096];
+    od1_build_orix(orix);
+    const size_t psh_n = od1_build_psh(psh);
+    const char *const names3[] = { "GOOD.por", "GOOD.psh", "GOODL.POR", "GOODL.PSH", "GOOD.PDN", "GOOD.PBS" };
+    const void *const data3[] = { orix, psh, orix, psh, "phys", "specs" };
+    const size_t sizes3[] = { sizeof orix, psh_n, sizeof orix, psh_n, 4, 5 };
+    const size_t good_n = od1_build_sized(good, names3, data3, sizes3, 6);
+    snprintf(path, sizeof path, "%s/good", argv[1]);
+    if (mkdir(path, 0777) != 0) return 2;
+    snprintf(iso, sizeof iso, "%s/ZGOOD.VSM", path);
+    write_file(iso, good, good_n);
     return 0;
 }

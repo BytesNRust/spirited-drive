@@ -76,6 +76,7 @@ static void usage(FILE *to)
           "  tnfs-studio nfs3 list DISC   (the cars of a Need for Speed III disc: its folder or .iso)\n"
           "  tnfs-studio nfs3 import DISC COD PIECE   (one of them as a car mod)\n"
           "  tnfs-studio od1 list DISC   (the cars of an Over Drivin' Skyline Memorial disc: its folder, .iso or raw .bin)\n"
+          "  tnfs-studio od1 import DISC COD PIECE   (one of them as a car mod)\n"
           "  (export = unpack, import = pack)\n"
           "Level 1 limit: a replaced car's short name on the results and records screens stays the original model's\n"
           "  (EXE text); its full name on the selection screens is a bitmap and can be replaced (docs/modding/limitations.md)\n"

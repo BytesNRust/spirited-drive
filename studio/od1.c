@@ -1,8 +1,12 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 #include "studio/od1.h"
 
+#include "formats/cfm_build.h"
 #include "formats/od1.h"
+#include "formats/od1_bank.h"
+#include "formats/od1_mesh.h"
 #include "iso/iso9660.h"
+#include "studio/car_new.h"
 #include "studio/fsio.h"
 
 #include <ctype.h>
@@ -14,7 +18,9 @@
 
 enum { CARS = 128, CODE = 16, VSM_MOST = 4 << 20 /* the disc's largest is under 100 KB */, NAME = 80 };
 
-#define USAGE "usage: tnfs-studio od1 list DISC"
+#define USAGE                                                                                                       \
+    "usage: tnfs-studio od1 list DISC | tnfs-studio od1 import DISC COD PIECE [--donor CAR] [--id ID] [--name NAME] " \
+    "[--data DIR] [--port-data DIR] [--force]"
 
 typedef struct {
     IsoImage *iso;      /* NULL: a folder */
@@ -124,9 +130,118 @@ static int list(const char *path, ExchangeError *err)
     return read > 0;
 }
 
+/* the CFM's two halves of the car: the mesh and bank of `mesh_name` and `bank_name`; 0 with `err` */
+static int half(const uint8_t *vsm, size_t size, const char *code, const char *mesh_ext, const char *bank_ext, uint8_t **mesh, size_t *mesh_n,
+                uint8_t **bank, size_t *bank_n, ExchangeError *err)
+{
+    const uint8_t *por, *psh;
+    size_t por_n, psh_n;
+    if (!member_of(vsm, size, code, mesh_ext, &por, &por_n, err) || !member_of(vsm, size, code, bank_ext, &psh, &psh_n, err)) return 0;
+    if ((*mesh = od1_mesh_to_orip(por, por_n, mesh_n)) == NULL) return exchange_fail(err, "%s%s is not a mesh", code, mesh_ext), 0;
+    return od1_bank(psh, psh_n, bank, bank_n, err);
+}
+
+/* the car's CFM, from its archive */
+static uint8_t *build_cfm(const uint8_t *vsm, size_t size, const char *code, size_t *out_size, ExchangeError *err)
+{
+    uint8_t *child[CFM_CHILDREN] = { 0 }, *out = NULL;
+    size_t len[CFM_CHILDREN] = { 0 };
+    if (half(vsm, size, code, ".por", ".psh", &child[0], &len[0], &child[1], &len[1], err) &&
+        half(vsm, size, code, "L.POR", "L.PSH", &child[2], &len[2], &child[3], &len[3], err) &&
+        !cfm_build((const uint8_t *const *)child, len, &out, out_size, err))
+        out = NULL;
+    for (int i = 0; i < CFM_CHILDREN; i++) free(child[i]);
+    return out;
+}
+
+/* over the donor's file `rel` of the piece */
+static int put_file(const char *piece, const char *rel, const uint8_t *bytes, size_t size, ExchangeError *err)
+{
+    char path[1400];
+    snprintf(path, sizeof path, "%s/%s", piece, rel);
+    return fsio_write_file(path, bytes, size, 1, err);
+}
+
+/* the donor's paint masks are of the donor's pictures: none of ours */
+static void drop_masks(const char *piece, const char *stem)
+{
+    char path[1400], dir[1400];
+    snprintf(dir, sizeof dir, "%s/car_masks/%s", piece, stem);
+    DIR *d = opendir(dir);
+    if (d == NULL) return;
+    for (struct dirent *e; (e = readdir(d)) != NULL;) {
+        if (e->d_name[0] == '.') continue;
+        snprintf(path, sizeof path, "%s/%s", dir, e->d_name);
+        fsio_remove(path);
+    }
+    closedir(d);
+    fsio_prune_empty(dir, piece);
+}
+
+static int import(int argc, char **argv, ExchangeError *err)
+{
+    const char *path = NULL, *code = NULL, *piece = NULL, *donor = "viper", *id = NULL, *name = NULL, *data = "original", *port = "data";
+    int force = 0;
+    for (int i = 2; i < argc; ++i) {
+        const int has_value = i + 1 < argc;
+        if (strcmp(argv[i], "--donor") == 0 && has_value) donor = argv[++i];
+        else if (strcmp(argv[i], "--id") == 0 && has_value) id = argv[++i];
+        else if (strcmp(argv[i], "--name") == 0 && has_value) name = argv[++i];
+        else if (strcmp(argv[i], "--data") == 0 && has_value) data = argv[++i];
+        else if (strcmp(argv[i], "--port-data") == 0 && has_value) port = argv[++i];
+        else if (strcmp(argv[i], "--force") == 0) force = 1;
+        else if (argv[i][0] != '-' && path == NULL) path = argv[i];
+        else if (argv[i][0] != '-' && code == NULL) code = argv[i];
+        else if (argv[i][0] != '-' && piece == NULL) piece = argv[i];
+        else return exchange_fail(err, "unexpected argument '%s'; %s", argv[i], USAGE), 0;
+    }
+    if (piece == NULL) return exchange_fail(err, USAGE), 0;
+
+    char upper[CODE] = "", stem[CODE + 1], own_id[CODE + 8];
+    const size_t n = strlen(code);
+    if (n == 0 || n >= CODE) return exchange_fail(err, "'%s' is not a car's code", code), 0;
+    for (size_t i = 0; i < n; i++) upper[i] = (char)toupper((unsigned char)code[i]);
+    snprintf(stem, sizeof stem, "N%s", upper);
+    snprintf(own_id, sizeof own_id, "od1-%s", upper);
+    for (char *c = own_id + 4; *c != '\0'; c++) *c = (char)tolower((unsigned char)*c);
+
+    static char codes[CARS][NAME];
+    Disc disc = { 0 };
+    if (car_codes(&disc, path, codes, err) < 0) return 0;
+    size_t size = 0;
+    uint8_t *vsm = read_vsm(&disc, upper, &size, err);
+    if (disc.iso != NULL) iso_close(disc.iso);
+    if (vsm == NULL) return 0;
+
+    /* everything is read and converted before the piece is made: a car that cannot be read leaves nothing */
+    const uint8_t *pdn = NULL, *pbs = NULL;
+    size_t pdn_n = 0, pbs_n = 0, cfm_n = 0;
+    uint8_t *cfm = NULL;
+    int ok = member_of(vsm, size, upper, ".PDN", &pdn, &pdn_n, err) && member_of(vsm, size, upper, ".PBS", &pbs, &pbs_n, err) &&
+             (cfm = build_cfm(vsm, size, upper, &cfm_n, err)) != NULL;
+
+    char own_name[CODE + 16];
+    snprintf(own_name, sizeof own_name, "Skyline %s", upper);
+    char *new_argv[] = { "car", "new", "--template", (char *)donor, "--id", id != NULL ? (char *)id : own_id, "--stem", stem,
+                         "--name", name != NULL ? (char *)name : own_name, "--out", (char *)piece, "--data", (char *)data,
+                         "--port-data", (char *)port, "--force" };
+    const int new_argc = (int)(sizeof new_argv / sizeof new_argv[0]) - (force ? 0 : 1);
+    char rel[3][64];
+    snprintf(rel[0], sizeof rel[0], "SIMDATA/CARFAMS/%s.CFM", stem);
+    snprintf(rel[1], sizeof rel[1], "SIMDATA/CARFAMS/%s.PDN", stem);
+    snprintf(rel[2], sizeof rel[2], "SIMDATA/CARSPECS/%s.PBS", stem);
+    ok = ok && car_command(new_argc, new_argv, err) && put_file(piece, rel[0], cfm, cfm_n, err) && put_file(piece, rel[1], pdn, pdn_n, err) &&
+         put_file(piece, rel[2], pbs, pbs_n, err);
+    if (ok) drop_masks(piece, stem);
+    free(cfm);
+    free(vsm);
+    return ok;
+}
+
 int od1_command(int argc, char **argv, ExchangeError *err)
 {
     if (argc == 3 && strcmp(argv[1], "list") == 0) return list(argv[2], err);
+    if (argc >= 2 && strcmp(argv[1], "import") == 0) return import(argc, argv, err);
     exchange_fail(err, USAGE);
     return 0;
 }
