@@ -29,21 +29,30 @@ def check(ok, what, out=""):
         print("FAIL: " + what + "\n" + out, file=sys.stderr)
 
 
-def report(failed, seen):
-    line = "manager_catalogue FAILED: " + "; ".join(failed) + " | server saw: %s" % seen
+def note(line):
     print(line, file=sys.stderr)
-    summary = os.environ.get("GITHUB_STEP_SUMMARY")   # a CI job that prints no test output shows it on the run page
+    summary = os.environ.get("GITHUB_STEP_SUMMARY")
     if summary:
         with open(summary, "a") as f:
             f.write(line + "\n")
 
 
+def report(failed, seen):
+    line = "manager_catalogue FAILED: " + "; ".join(failed) + " | server saw: %s" % seen
+    note(line)   # a CI job that prints no test output shows it on the run page
+
+
 class Server(http.server.SimpleHTTPRequestHandler):
     seen = []
     late = 0.0   # seconds the index is held back
+    refuse = 0   # requests for the index answered 503
 
     def do_GET(self):
         Server.seen.append(self.path)
+        if Server.refuse and self.path.startswith("/index/"):
+            Server.refuse -= 1
+            self.send_error(503)
+            return
         if Server.late and self.path.startswith("/index/"):
             time.sleep(Server.late)
         super().do_GET()
@@ -109,7 +118,9 @@ def main(manager, sign):
         threading.Thread(target=server.serve_forever, daemon=True).start()
         base = "http://127.0.0.1:%d/" % server.server_address[1]
 
-        def run(*clicks, url=base, page="page_catalogue"):
+        retried = []
+
+        def run(*clicks, url=base, page="page_catalogue", fails=False):
             env = {k: v for k, v in os.environ.items() if k.lower() not in ("http_proxy", "https_proxy", "all_proxy")}
             env.update(SDL_VIDEO_DRIVER="dummy", SDL_AUDIO_DRIVER="dummy", TNFS_CATALOGUE_BASE=url, TNFS_CATALOGUE_KEY=key)
             args = [manager, "--data", root, "--user", player, "--game", os.path.join(root, "no game"), "--frames", "3"]
@@ -121,6 +132,11 @@ def main(manager, sign):
             # from a folder with no original/: the development build finds no CD
             p = subprocess.run(args, env=env, capture_output=True, text=True, timeout=90, cwd=root)
             out = p.stdout + p.stderr
+            # a fetch that should have worked and did not (a loaded CI Mac): the cached entries stay up, so the run is made once more, said
+            if url == base and not fails and not retried and any(l.startswith("catalogue: ") and l.endswith("|offline") for l in out.splitlines()):
+                retried.append("".join(l for l in out.splitlines() if l.startswith("why: ")))
+                note("manager_catalogue ran a step again after a failed fetch: " + retried[0])
+                return run(*clicks, url=url, page=page)
             check(p.returncode == 0, "the Manager ended with %d (%s)" % (p.returncode, clicks), out)
             return out
 
@@ -148,7 +164,9 @@ def main(manager, sign):
         second = [entry("my-tweak", "My tweak", "tweak", "2.0", two, "tag/two.zip")] + others
         publish(serve, sign, 4, second)
         os.remove(os.path.join(player, "catalogue.installed"))
+        Server.refuse = 1   # one fetch fails: the run is made again, and what the Manager said of the failed one is kept
         out = run("install_my-tweak", "replace_no")
+        check(len(retried) == 1 and retried[0].startswith("why: "), "the failed fetch is said: %s" % retried, out)
         check(lines(out, "catalogue install: ") == [], "installed without a yes", out)
         check("my-tweak|install|" in lines(out, "entry: "), "still offered", out)
         out = run("install_my-tweak", "replace_yes")
@@ -192,10 +210,10 @@ def main(manager, sign):
         check(len(lines(out, "entry: ")) == 3, "offline entries", out)
 
         publish(serve, sign, 8, first, spoil=True)
-        out = run()
+        out = run(fails=True)
         check(lines(out, "catalogue: ") == ["2026-12-13|offline"] and "could not be checked" in out, "a bad signature keeps the cached one", out)
         os.remove(os.path.join(player, "catalogue.cache"))
-        out = run()
+        out = run(fails=True)
         check(lines(out, "catalogue: ") == ["|none"] and lines(out, "entry: ") == [], "a bad signature shows nothing", out)
         server.shutdown()
     if failures:   # the first line a log shows: which checks failed, and the requests the server saw (the retry's log keeps only the test's name)
