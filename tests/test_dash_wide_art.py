@@ -148,8 +148,51 @@ def body_mask(out):
     check("no more than that", sum(row[i] == 255 for row in got for i in range(3, len(row), 4)), 41 * 20)
 
 
+def cowl_mask(out):
+    """--cowl: a body the hue cannot find (dark), by its shape: in each column of the box, from the art's top edge down to the first light pixel, in one grey; what --body
+    marked before stays white, and the grey is its middle lightness"""
+    art, mask = os.path.join(out, "cowl.png"), os.path.join(out, "cowl_body.png")
+    rows = [bytearray(tool.W * 4) for _ in range(tool.H)]
+
+    def put(x0, y0, x1, y1, rgba):
+        for y in range(y0, y1):
+            rows[y][x0 * 4:x1 * 4] = bytes(rgba) * (x1 - x0)
+    put(1000, 370, 1040, 380, (10, 30, 10, 255))     # the dark bonnet
+    put(1000, 380, 1040, 400, (200, 200, 200, 255))  # the dash's lip under it
+    put(1000, 400, 1040, 410, (10, 10, 10, 255))     # dark again, under the lip: the dash
+    put(1050, 370, 1051, 439, (10, 30, 10, 255))     # dark all the way down: no lip to stop at
+    tool.png_write(art, [bytes(r) for r in rows])
+    done = subprocess.run([sys.executable, "-I", tool_path, "--cowl", art, "992", "1020", "320", "440", mask], capture_output=True, text=True)
+    check("--cowl runs", (done.returncode, done.stderr[-200:]), (0, ""))
+    if done.returncode:
+        return
+    _, _, got = tool.png_read(mask, alpha=True)
+    check("the strip, not the lip, the dash, past the box or above", [alpha(got, 1000, 370), alpha(got, 1019, 379), alpha(got, 1000, 381), alpha(got, 1000, 405), alpha(got, 1021, 375), alpha(got, 1000, 369)],
+          [255, 255, 0, 0, 0, 0])
+    subprocess.run([sys.executable, "-I", tool_path, "--cowl", art, "1050", "1051", "320", "440", mask + ".deep"], capture_output=True, text=True)
+    check("no deeper than a bonnet strip", sum(row[1050 * 4 + 3] == 255 for row in tool.png_read(mask + ".deep", alpha=True)[2]), 20)
+    check("one grey, not white", sorted({row[i] for row in got for i in range(0, len(row), 4) if row[i + 3]}), [128])
+    red = [bytearray(tool.W * 4) for _ in range(tool.H)]
+    red[370][1000 * 4:1001 * 4] = b"\xff" * 4
+    tool.png_write(mask, [bytes(r) for r in red])
+    subprocess.run([sys.executable, "-I", tool_path, "--cowl", art, "992", "1020", "320", "440", mask], capture_output=True, text=True)
+    _, _, got = tool.png_read(mask, alpha=True)
+    check("what was white stays; the rest takes its lightness", [got[370][1000 * 4], got[375][1010 * 4]], [255, (10 * 77 + 30 * 150 + 10 * 29) >> 8])
+    put(1000, 370, 1001, 372, (200, 30, 30, 255))     # a red line along the top, lighter than the stop, already marked: the walk goes on under it
+    tool.png_write(art, [bytes(r) for r in rows])
+    red[371][1000 * 4:1001 * 4] = b"\xff" * 4
+    tool.png_write(mask, [bytes(r) for r in red])
+    subprocess.run([sys.executable, "-I", tool_path, "--cowl", art, "992", "1020", "320", "440", mask], capture_output=True, text=True)
+    check("under a marked line too", tool.png_read(mask, alpha=True)[2][374][1000 * 4 + 3], 255)
+    tool.png_write(mask, [bytes(tool.W * 4)] * tool.H)
+    subprocess.run([sys.executable, "-I", tool_path, "--cowl", art, "1000", "1001", "320", "440", mask], capture_output=True, text=True)
+    got = tool.png_read(mask, alpha=True)[2]
+    check("a light edge at the top is part of the strip", [got[y][1000 * 4 + 3] for y in (370, 371, 374, 381)], [255, 255, 255, 0])
+
+
 with tempfile.TemporaryDirectory() as out:
     body_mask(out)
+    cowl_mask(out)
 
 # the art that ships (data/dash_wide): nine cars, each with a blank hole and no colour under a clear pixel
 shipped = os.path.join(here, "..", "data", "dash_wide")
@@ -160,12 +203,13 @@ for name in found:
     check(name, tool.check(rows) if (w, h) == (tool.W, tool.H) else ["size"], [])
 # the body masks: the cars whose paint shows outside the frame's place, each mask only over the art's own opaque pixels, never in the frame's place
 masks = sorted(f for f in os.listdir(shipped) if f.endswith("_body.png"))
-check("the body masks", masks, ["DVIPER_body.png", "F512TR_body.png", "TSUPRA_body.png"])
+check("the body masks", masks, ["CZR1_body.png", "DVIPER_body.png", "F512TR_body.png", "TSUPRA_body.png"])
 for name in masks:
     _, _, art = tool.png_read(os.path.join(shipped, name.replace("_body", "")), alpha=True)
     w, h, mask = tool.png_read(os.path.join(shipped, name), alpha=True)
     marked = [(x, y) for y in range(h) for x in range(w) if mask[y][x * 4 + 3]]
     check(name + " marks something", len(marked) > 500, True)
+    check(name + " reaches the right join", sum(tool.FRAME_X + tool.FRAME_W <= x < tool.FRAME_X + tool.FRAME_W + 8 for x, _ in marked) >= 8, True)
     check(name + " only on the art", [p for p in marked if art[p[1]][p[0] * 4 + 3] == 0 or (p[1] >= tool.FRAME_Y and tool.FRAME_X <= p[0] < tool.FRAME_X + tool.FRAME_W)][:3], [])
 
 sys.exit(1 if failures else 0)

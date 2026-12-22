@@ -8,6 +8,8 @@ usage: dash_wide_art.py <car> <picture> <out dir>        <car> is one of CARS be
        dash_wide_art.py --blank <art.png> <out.png>       an art made another way, blanked to pass the check
        dash_wide_art.py --body <art.png> <hue from> <hue to> <out.png>
                                                           <stem>_body.png: the car's paint in the art, by hue, which the game recolours with the chosen paint
+       dash_wide_art.py --cowl <art.png> <x0> <x1> <y0> <y1> <body.png>
+                                                          adds to <body.png> the dark body under the art's top edge in that box, which the hue cannot find
 Writes <out dir>/<dash stem>.png and <dash stem>.txt: the first guess of its `mirror=` line (the rear-view mirror's centre, its top at the glass's top, and its width) and a
 `hide=` line for each door mirror box, where the game does not show the CD's own picture."""
 import colorsys
@@ -21,6 +23,8 @@ import zlib
 W, H = 1344, 576
 FRAME_X, FRAME_Y, FRAME_W = 352, 96, 640   # the original's 640 x 480 frame in the art
 MIRROR_X, MIRROR_W = 960, 180
+COWL_LIGHT = 30    # --cowl stops at a pixel lighter than this under a darker one, unless the mask has it already
+COWL_DEEP = 20     # and this far under the art's top edge: a bonnet seen over the dash is a thin strip
 BODY_LEAST = 100   # a smaller patch of the car's hue is a lamp or a stitch, not its paint
 
 # the car, its dash's stem (SIMDATA/DASH/<stem>DH.FSH), the polygons (x y x y ..., in the art's pixels) where a door mirror is, made glass, and the polygons
@@ -225,6 +229,30 @@ def body(rows, hue_from, hue_to):
     return [b"".join(b"\xff\xff\xff\xff" if (x, y) in mask else b"\0\0\0\0" for x in range(W)) for y in range(H)]
 
 
+def cowl(rows, x0, x1, y0, y1, mask):
+    """the body the hue cannot find (a dark bonnet, a dark band), by its shape, added to `mask` (rows of RGBA bytes): in each column x0..x1-1, from the art's top
+    edge at or below row y0 down to the first light pixel under a dark one (the dash's lip), row y1 or COWL_DEEP rows. Those pixels take one grey, the middle lightness of what `mask` already
+    marked white (128 with none): the game paints them as that lightness"""
+    def light(p):
+        return (p[0] * 77 + p[1] * 150 + p[2] * 29) >> 8
+    white = sorted(light(rows[y][4 * x:4 * x + 3]) for y in range(H) for x in range(W) if mask[y][4 * x + 3] and mask[y][4 * x] == 255)
+    grey = max(1, min(254, white[len(white) // 2])) if white else 128
+    out = [bytearray(row) for row in mask]
+    for x in range(x0, x1):
+        y = next((y for y in range(y0, y1) if rows[y][4 * x + 3] >= 128), y1)
+        foot = min(y1, y + COWL_DEEP)
+        dark = False
+        while y < foot and rows[y][4 * x + 3] >= 128:
+            here = light(rows[y][4 * x:4 * x + 3])
+            if dark and here > COWL_LIGHT and not out[y][4 * x + 3]:
+                break
+            dark = dark or here <= COWL_LIGHT
+            if not out[y][4 * x + 3]:
+                out[y][4 * x:4 * x + 4] = bytes((grey, grey, grey, 255))
+            y += 1
+    return [bytes(row) for row in out]
+
+
 def main(argv):
     if len(argv) == 3 and argv[1] == "--check":
         w, h, rows = png_read(argv[2], alpha=True)
@@ -242,6 +270,13 @@ def main(argv):
         if (w, h) != (W, H):
             raise SystemExit("%s: not %d x %d" % (argv[2], W, H))
         png_write(argv[5], body(rows, int(argv[3]), int(argv[4])))
+        return
+    if len(argv) == 8 and argv[1] == "--cowl":
+        w, h, rows = png_read(argv[2], alpha=True)
+        if (w, h) != (W, H):
+            raise SystemExit("%s: not %d x %d" % (argv[2], W, H))
+        mask = png_read(argv[7], alpha=True)[2] if os.path.exists(argv[7]) else [bytes(W * 4)] * H
+        png_write(argv[7], cowl(rows, *map(int, argv[3:7]), mask))
         return
     if len(argv) != 4 or argv[1] not in CARS:
         raise SystemExit(__doc__)
