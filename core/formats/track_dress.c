@@ -56,7 +56,10 @@ static int segment_under(const Tri *tri, uint32_t s, const TrackDressGround *gro
             }
         }
     }
-    for (int k = 0; k < STRIPS; ++k) under[k] = most(rows[k], TRI_NODES_PER_SEGMENT);
+    for (int k = 0; k < STRIPS; ++k) {
+        under[k] = most(rows[k], TRI_NODES_PER_SEGMENT);
+        if (under[k] == BARE && k % SIDE != 0) under[k] = under[k - 1];   /* past the ground's edge the land goes on as at the edge */
+    }
     return 1;
 }
 
