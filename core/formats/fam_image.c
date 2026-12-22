@@ -122,14 +122,14 @@ static void box_mean(const uint32_t *hist, const Box *box, uint8_t out[CHANNELS]
 /* the entries kept back from the median cut for the shades of the colours that have none (reserve_shades) */
 enum { SHADE_SLOTS = 8, MAX_BOXES = FAM_PIXEL_INDICES - SHADE_SLOTS };
 
-/* the boxes of the median cut: returns how many there are, at most MAX_BOXES (one per palette entry 0..254) */
-static int median_cut_boxes(const uint32_t *hist, Box *boxes)
+/* the boxes of the median cut: returns how many there are, at most `most` (one per palette entry) */
+static int median_cut_boxes(const uint32_t *hist, Box *boxes, int most)
 {
     Box whole = { { 0, 0, 0 }, { CELL_LEVELS, CELL_LEVELS, CELL_LEVELS }, 0 };
     whole.population = population_of(hist, &whole);
     boxes[0] = whole;
     int count = 1;
-    while (count < MAX_BOXES) {
+    while (count < most) {
         const int i = busiest_splittable(boxes, count);
         if (i < 0 || !split_box(hist, boxes, i, count)) break;
         count++;
@@ -195,17 +195,30 @@ static void reserve_shades(uint8_t palette6[FAM_PALETTE_BYTES], int count)
     for (int i = 0; i < picked; i++) memcpy(palette6 + 3 * (at + i), picks[i], CHANNELS);
 }
 
-int fam_palette_make(const FamPicture *pics, size_t n, uint8_t palette6[FAM_PALETTE_BYTES])
+/* the cut's entries from 0, at most `most`: how many it made, 0 when memory runs out */
+static int cut_into(const FamPicture *pics, size_t n, int most, uint8_t palette6[FAM_PALETTE_BYTES])
 {
     memset(palette6, 0, FAM_PALETTE_BYTES);
     uint32_t *hist = histogram_of(pics, n);
     Box *boxes = malloc(sizeof *boxes * MAX_BOXES);
     if (hist == NULL || boxes == NULL) { free(hist); free(boxes); return 0; }
-    const int count = median_cut_boxes(hist, boxes);
+    const int count = median_cut_boxes(hist, boxes, most);
     for (int i = 0; i < count; i++) box_mean(hist, &boxes[i], palette6 + 3 * i);
-    reserve_shades(palette6, count);
     free(boxes);
     free(hist);
+    return count;
+}
+
+int fam_palette_cut(const FamPicture *pics, size_t n, int colours, uint8_t palette6[FAM_PALETTE_BYTES])
+{
+    return cut_into(pics, n, colours < MAX_BOXES ? colours : MAX_BOXES, palette6) != 0;
+}
+
+int fam_palette_make(const FamPicture *pics, size_t n, uint8_t palette6[FAM_PALETTE_BYTES])
+{
+    const int count = cut_into(pics, n, MAX_BOXES, palette6);
+    if (count == 0) return 0;
+    reserve_shades(palette6, count);
     return 1;
 }
 

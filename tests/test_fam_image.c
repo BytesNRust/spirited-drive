@@ -158,6 +158,21 @@ static void test_line_shades_keep_their_hue(void)
     CHECK_EQ_INT(fam_palette_index(pal, 240, 190, 0) != FAM_PIXEL_INDICES, 1);   /* the lines are still in the palette */
 }
 
+/* a picture of 64 greys cut to 48 colours (a dashboard's share of its palette): nothing past the 48th entry is used */
+static void test_a_cut_of_fewer_colours(void)
+{
+    uint8_t rgba[4 * 64];
+    for (int i = 0; i < 64; i++) rgba[4 * i] = rgba[4 * i + 1] = rgba[4 * i + 2] = (uint8_t)(4 * i), rgba[4 * i + 3] = 255;
+    FamPicture p = picture(rgba, 64, 1);
+    uint8_t pal[FAM_PALETTE_BYTES];
+    CHECK(fam_palette_cut(&p, 1, 48, pal));
+    int used = 0, past = 0;
+    for (int i = 0; i < 48; i++) used += pal[3 * i] != 0;
+    for (int i = 3 * 48; i < FAM_PALETTE_BYTES; i++) past += pal[i] != 0;
+    CHECK(used >= 40);
+    CHECK_EQ_INT(past, 0);
+}
+
 int main(void)
 {
     test_resample_colour_by_alpha();
@@ -168,5 +183,6 @@ int main(void)
     test_no_pixel_is_transparent();
     test_black_and_white_palette();
     test_line_shades_keep_their_hue();
+    test_a_cut_of_fewer_colours();
     return TEST_REPORT();
 }
