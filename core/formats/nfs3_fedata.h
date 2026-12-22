@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
-/* port: what a Need for Speed III disc says of a car beside its mesh: the names in CAR.VIV's fedata.eng, and the showroom's slides
+/* port: what a Need for Speed III or High Stakes disc says of a car beside its mesh: the names in CAR.VIV's fedata.eng, and the showroom's slides
  * (FEDATA/ART/SHOWCASE/SL<code>NN.QFS: SHPI, shape "back", 16-bit pixels). */
 #ifndef TNFS_NFS3_FEDATA_H
 #define TNFS_NFS3_FEDATA_H

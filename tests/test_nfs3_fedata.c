@@ -26,6 +26,26 @@ static void test_names(void)
     CHECK(name[0] == '\0' && car.colour_name[0][0] == '\0');
 }
 
+static void test_names_high_stakes(void)
+{
+    static const char *const COLOURS[] = { "Bright Red", "Silver" };
+    uint8_t eng[2048];
+    const size_t n = build_fedata_hs(eng, "BMW Z3", COLOURS, 2);
+    static Nfs3Car car;
+    memset(&car, 0, sizeof car);
+    char name[49];
+    CHECK(nfs3_fedata_read(eng, n, name, sizeof name, &car));
+    CHECK(strcmp(name, "BMW Z3") == 0);
+    CHECK(strcmp(car.colour_name[0], "Bright Red") == 0);
+    CHECK(strcmp(car.colour_name[1], "Silver") == 0);
+    CHECK(car.colour_name[2][0] == '\0');
+    CHECK(!nfs3_fedata_read(eng, 1000, name, sizeof name, &car));   /* cut inside the table */
+    CHECK(name[0] == '\0' && car.colour_name[0][0] == '\0');
+    build_le(eng + 960 + 4 * 2, 0xFFFFFFF0u, 4);                    /* a string outside the file */
+    CHECK(nfs3_fedata_read(eng, n, name, sizeof name, &car));
+    CHECK(name[0] == '\0');
+}
+
 static void test_slide(void)
 {
     static uint8_t shpi[SLIDE_MAX], packed[SLIDE_MAX * 2];
@@ -63,6 +83,7 @@ static void test_cover(void)
 int main(void)
 {
     test_names();
+    test_names_high_stakes();
     test_slide();
     test_cover();
     return TEST_REPORT();
