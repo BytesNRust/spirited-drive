@@ -1,5 +1,5 @@
 /* The scenery of an NFS III track (core/formats/nfs3_frd.c): a two-block .FRD made here is read, and its finest quads and textures come out; the coarse copies,
- * lane marks and objects are walked over. Cut short or pointing outside itself, it is refused. No NFS III data. */
+ * lane marks are walked over; its objects and surfaces come out too. Cut short or pointing outside itself, it is refused. No NFS III data. */
 #include "formats/nfs3_frd.h"
 #include "test.h"
 
@@ -16,6 +16,9 @@ static void put_float(File *f, float v) { uint32_t bits; memcpy(&bits, &v, 4); p
 
 enum { BLOCKS = 2, VERTICES = 8 };
 
+/* what the objects' polygons say: their last corner and texture, a block's own and a listed one */
+static int own_corner = 3, own_texture, listed_corner = 3, listed_texture;
+
 /* block b's vertex k is at (100b + k, 10 + k, 20k) */
 static void block_data(File *f, int b)
 {
@@ -26,7 +29,9 @@ static void block_data(File *f, int b)
     zeros(f, VERTICES * 4 + 0x12C * 4);
     const uint32_t counts[8] = {0, 2, 3, 1, 1, 1, 1, 1};    /* start, positions, polygons, road, xobj, polyobj, sound, light */
     for (int i = 0; i < 8; ++i) put_u32(f, counts[i]);
-    zeros(f, 2 * 8 + 3 * 8 + 1 * 12 + 20 + 20 + 16 + 16);
+    zeros(f, 2 * 8);
+    for (int i = 0; i < 3; ++i) put_u8(f, 0), put_u8(f, 0x41u + (unsigned)i), zeros(f, 6);    /* what each polygon of chunk 4 is made of */
+    zeros(f, 1 * 12 + 20 + 20 + 16 + 16);
 }
 
 static void polygon(File *f, int v0, int v1, int v2, int v3, int texture, int texture_flags, int flags)
@@ -60,16 +65,21 @@ static void make(File *f, int texture, int vertex)
             if (b || o) { put_u32(f, 0); continue; }
             put_u32(f, 1), put_u32(f, 2);                               /* one polygon among two objects */
             put_u32(f, 7);
-            put_u32(f, 1), put_u32(f, 1), polygon(f, 0, 1, 2, 3, 0, 0, 0);
+            put_u32(f, 1), put_u32(f, 1), polygon(f, 0, 1, 2, own_corner, own_texture, 0, 0);
         }
     }
     for (int list = 0; list < 4 * BLOCKS + 1; ++list) {
         if (list > 1) { put_u32(f, 0); continue; }
         put_u32(f, 1), put_u32(f, list == 0 ? 4 : 3), put_u32(f, 0), put_u32(f, 0);
-        if (list == 0) zeros(f, 12 + 4);                                /* a place and a number */
-        else { zeros(f, 9 * 2), put_u8(f, 3), put_u8(f, 0), put_u16(f, 2), put_u16(f, 1), zeros(f, 2 * 20); }   /* two animation frames */
-        put_u32(f, 4), zeros(f, 4 * 12 + 4 * 4);
-        put_u32(f, 1), polygon(f, 0, 1, 2, 3, 0, 0, 0);
+        if (list == 0) put_float(f, 5), put_float(f, 6), put_float(f, 7), put_u32(f, 0);    /* a place and a number */
+        else {                                                          /* two animation frames: a place 16.16 and a turn each */
+            zeros(f, 9 * 2), put_u8(f, 3), put_u8(f, 0), put_u16(f, 2), put_u16(f, 1);
+            put_u32(f, 3 * 65536), put_u32(f, 4 * 65536), put_u32(f, 5 * 65536), zeros(f, 8 + 20);
+        }
+        put_u32(f, 4);
+        for (int k = 0; k < 4; ++k) put_float(f, (float)k), put_float(f, (float)(2 * k)), put_float(f, (float)(3 * k));
+        zeros(f, 4 * 4);
+        put_u32(f, 1), polygon(f, 0, 1, 2, listed_corner, listed_texture, 0, 0);
     }
     put_u32(f, 2);
     for (int i = 0; i < 2; ++i) {
@@ -87,7 +97,7 @@ static int refused(const File *f, size_t size)
     ExchangeError err = {0};
     const int ok = nfs3_frd_read(cut, size, &frd, &err);
     free(cut);
-    const int empty = frd.quads == NULL && frd.textures == NULL;
+    const int empty = frd.quads == NULL && frd.textures == NULL && frd.objects == NULL;
     nfs3_frd_free(&frd);
     return !ok && empty && err.message[0] != '\0';
 }
@@ -110,6 +120,20 @@ int main(void)
         const Nfs3Texture *t = &frd.textures[1];
         CHECK(t->width == 64 && t->height == 32 && t->lane == 1 && t->bitmap == 6 && t->uv[0] == 1 && t->uv[7] == 8);
         CHECK(frd.textures[0].lane == 0 && frd.textures[0].bitmap == 5);
+        CHECK(frd.quads[0].surface == 0x41 && q->surface == 0x42 && frd.quads[4].surface == 0);    /* chunk 5 says none */
+        CHECK(frd.object_count == 3);
+    }
+    if (ok && frd.object_count == 3) {
+        /* a block's own: the corners are its vertices, said from the middle of their foot */
+        const Nfs3Object *o = &frd.objects[0];
+        CHECK(o->polygon_count == 1 && o->vertex_count == 4 && o->position[0] == 1.5 && o->position[1] == 10 && o->position[2] == 30);
+        CHECK(o->vertex_count == 4 && o->vertices[0][0] == -1.5f && o->vertices[0][1] == 0 && o->vertices[0][2] == -30);
+        CHECK(o->polygon_count == 1 && o->polygons[0].vertex[3] == 3 && o->polygons[0].texture == 0);
+        /* after the blocks: a fixed one, and a moving one at its first frame */
+        const Nfs3Object *fixed = &frd.objects[1], *moving = &frd.objects[2];
+        CHECK(fixed->position[0] == 5 && fixed->position[1] == 6 && fixed->position[2] == 7);
+        CHECK(fixed->vertex_count == 4 && fixed->vertices[1][0] == 1 && fixed->vertices[1][1] == 2 && fixed->vertices[1][2] == 3);
+        CHECK(moving->position[0] == 3 && moving->position[1] == 4 && moving->position[2] == 5 && moving->polygon_count == 1);
     }
     nfs3_frd_free(&frd);
 
@@ -120,6 +144,15 @@ int main(void)
     CHECK(refused(&f, f.size));                 /* a texture that is not there */
     make(&f, 0, VERTICES);
     CHECK(refused(&f, f.size));                 /* a corner that is not there */
+    int *const said[] = { &own_corner, &listed_corner, &own_texture, &listed_texture };
+    const int wrong[] = { VERTICES, 4, 2, 2 };
+    for (int i = 0; i < 4; ++i) {
+        const int right = *said[i];
+        *said[i] = wrong[i];
+        make(&f, 0, 4);
+        CHECK(refused(&f, f.size));             /* an object pointing outside itself */
+        *said[i] = right;
+    }
     make(&f, 0, 4);
     f.data[28] = 0xff, f.data[29] = 0xff;
     CHECK(refused(&f, f.size));                 /* more blocks than a track has */

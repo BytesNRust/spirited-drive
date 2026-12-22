@@ -16,7 +16,20 @@ typedef struct {
     uint16_t texture;               /* index into textures */
     uint16_t texture_flags;         /* how the texture lies on the quad, as on disc */
     uint8_t flags;
+    uint8_t surface;                /* what it is made of, the finest chunk's (low 4 bits: 1 and 5 the road); 0 for the rest */
 } Nfs3Quad;
+
+typedef struct {
+    uint16_t vertex[4];
+    uint16_t texture;               /* index into textures */
+} Nfs3Polygon;
+
+typedef struct {
+    double position[3];             /* metres; a moving object's first frame */
+    float (*vertices)[3];           /* from its position */
+    Nfs3Polygon *polygons;
+    int vertex_count, polygon_count;
+} Nfs3Object;
 
 typedef struct {
     uint16_t width, height;
@@ -30,6 +43,8 @@ typedef struct {
     int quad_count;
     Nfs3Texture *textures;
     int texture_count;
+    Nfs3Object *objects;            /* what stands beside the road: the blocks' own and the ones listed after them */
+    int object_count;
 } Nfs3Frd;
 
 /* 1 and *frd (free with nfs3_frd_free); 0 with err, and *frd empty, otherwise. */
