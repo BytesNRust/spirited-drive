@@ -1038,6 +1038,7 @@ add_executable(tnfs
     game/viewer/mouth_cells.c
     game/viewer/modern_look.c
     game/viewer/weather_draw.c
+    game/viewer/wiper_art.c
     game/viewer/wiper_draw.c
     game/viewer/wiper_scene.c
     game/viewer/spray_v4_draw.c
