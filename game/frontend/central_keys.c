@@ -93,7 +93,7 @@ static int16_t up(CentralRun *r)
     case CC_CAR:
         if (st->lost != 0 && race == 1 && central_invite_shown(r)) return CC_INVITE;   /* port: head to head has no opponent or players item to go up through */
         if (st->lost != 0) return race == 2 || race == 3 ? CC_PLAYERS : host_many ? CC_RACE : CC_OPTIONS;
-        return race == 3 || race == 0 ? CC_RACE : CC_OPPONENT;
+        return (race == 3 && !central_cups_on(st)) || race == 0 ? CC_RACE : CC_OPPONENT;
     case CC_TRACK: case CC_RACE_TYPE: case CC_RACE: return (int16_t)(r->item - 1);
     case CC_OPTIONS: case CC_CHAT: case CC_CANCEL:
         if (st->lost != 0 && st->view_only != 0) return race == 1 ? r->item : CC_PLAYERS;
@@ -116,7 +116,7 @@ static int16_t down(CentralRun *r)
     case CC_TRACK: return CC_RACE_TYPE;
     case CC_RACE_TYPE: return st->lost == 0 || (st->players > 1 && st->e7b != 0) ? CC_RACE : CC_OPTIONS;
     case CC_RACE: case CC_OPTIONS: case CC_CHAT: case CC_CANCEL:
-        if (st->lost == 0) return race == 3 || race == 0 ? CC_CAR : CC_OPPONENT;
+        if (st->lost == 0) return (race == 3 && !central_cups_on(st)) || race == 0 ? CC_CAR : CC_OPPONENT;
         if (st->view_only != 0) return *st->net_self != 0 ? CC_PLAYERS : CC_OPPONENT;
         if (race == 1) return CC_CAR;
         return *st->net_self != 0 && (st->net_host == 0 || race == 3) ? CC_PLAYERS : CC_OPPONENT;

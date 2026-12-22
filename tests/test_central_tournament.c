@@ -14,7 +14,9 @@ static int16_t race_type = 3, opponent = 10, track = 1, player_car = 4, warrior,
 static int32_t lost_vegas;
 static TournamentCards cards;
 static int flags_read, forwards;
-static int16_t was[8];
+static int16_t was[8], hover, nomercy, pointer_active;
+static uint32_t flags;
+static int32_t screen;
 static int32_t art[8];
 
 static void no_flags(void *ctx) { (void)ctx, flags_read++; }
@@ -22,6 +24,7 @@ static void forward(void *ctx) { (void)ctx, forwards++; }
 static int32_t none(void *ctx) { (void)ctx; return 0; }
 
 static char drawn[64];
+static int32_t drawn_y;
 static int32_t art_ids;
 static int32_t load_bank(void *ctx, const char *path, int32_t flags) { (void)ctx, (void)path, (void)flags; return ++art_ids; }
 static const uint8_t *shape(void *ctx, int32_t bank, const char *tag)
@@ -34,9 +37,15 @@ static void blit(void *ctx, const uint8_t *s) { (void)ctx, (void)s; }
 static void free_bank(void *ctx, int32_t bank) { (void)ctx, (void)bank; }
 static int32_t width(void *ctx, const char *text) { (void)ctx; return (int32_t)strlen(text) * 8; }
 static void select_style(void *ctx, int32_t s) { (void)ctx, (void)s; }
-static void shadowed(void *ctx, const char *text, int32_t x, int32_t y) { (void)ctx, (void)x, (void)y; snprintf(drawn, sizeof drawn, "%s", text); }
+static void shadowed(void *ctx, const char *text, int32_t x, int32_t y) { (void)ctx, (void)x; drawn_y = y; snprintf(drawn, sizeof drawn, "%s", text); }
 
-static const ControlCentralOps OPS = { .load_bank = load_bank, .shape = shape, .blit = blit, .blit_masked = blit, .free = free_bank,
+static int32_t px, py;
+static int32_t in_rect(void *ctx, int32_t x0, int32_t x1, int32_t y0, int32_t y1) { (void)ctx; return px >= x0 && px <= x1 && py >= y0 && py <= y1; }
+static void quiet(void *ctx) { (void)ctx; }
+static void move_to(void *ctx, int32_t x, int32_t y) { (void)ctx, (void)x, (void)y; }
+static void play(void *ctx, int32_t s) { (void)ctx, (void)s; }
+
+static const ControlCentralOps OPS = { .select = play, .in_rect = in_rect, .pointer_off = quiet, .pointer_move_to = move_to, .sound = play, .deadline_set = play, .load_bank = load_bank, .shape = shape, .blit = blit, .blit_masked = blit, .free = free_bank,
                                        .text_width = width, .text_select = select_style, .text_shadowed = shadowed, .car_flags = no_flags, .type_changed = no_flags, .track_forward = forward,
                                        .track_backward = forward, .ticks = none, .chat_waiting = none };
 static ControlCentralState st;
@@ -46,7 +55,7 @@ static void start(int track_now, int16_t lost)
 {
     memset(&st, 0, sizeof st);
     st.race_type = &race_type, st.opponent = &opponent, st.track = &track, st.player_car = &player_car, st.warrior = &warrior;
-    st.laps = &laps, st.restomod = &restomod, st.net_self = &net_self, st.lost_vegas = &lost_vegas, st.lost = lost, st.cups = &cards, st.was = was, st.art = art, st.paths = "";
+    st.laps = &laps, st.restomod = &restomod, st.net_self = &net_self, st.lost_vegas = &lost_vegas, st.lost = lost, st.cups = &cards, st.was = was, st.art = art, st.paths = "", st.net_hover = &hover, st.nomercy = &nomercy, st.track_flags = &flags, st.pointer_active = &pointer_active, st.screen = &screen;
     memset(&r, 0, sizeof r);
     r.st = &st, r.ops = &OPS;
     race_type = 3, track = (int16_t)track_now, player_car = 4, restomod = 1;
@@ -98,13 +107,14 @@ static void test_a_cup(void)
     CHECK_EQ_INT(track, 7);
 }
 
-/* the card: the entry's name at its foot; none on the original's screen */
+/* the card: the entry's name at its head; none on the original's screen */
 static void test_the_card(void)
 {
     start(1, 0);
     drawn[0] = 0;
     central_opponent_art(&r);
     CHECK(strcmp(drawn, "Class B") == 0);
+    CHECK(drawn_y < 130);   /* at the card's head: its foot has the original's "Tournament / Opponent" */
     central_opponent_up(&r, 0);
     central_opponent_up(&r, 0);
     central_opponent_art(&r);
@@ -112,6 +122,38 @@ static void test_the_card(void)
     restomod = 0, race_type = 1, opponent = 0, drawn[0] = 0;
     central_opponent_art(&r);
     CHECK(drawn[0] == 0);
+}
+
+static void press(int16_t key)
+{
+    r.keys_armed = 1;
+    central_keys(&r, key);
+}
+
+/* the pointer and the keys reach the card, whose arrows step it: the original's never lets the tournament's card be picked */
+static void test_reaching_the_card(void)
+{
+    start(1, 0);
+    r.item = CC_CAR;
+    px = 615, py = 156;
+    central_follow(&r);
+    CHECK_EQ_INT(r.item, CC_OPPONENT);
+    CHECK_EQ_INT(r.sub, 2);
+    r.item = CC_CAR;
+    press(0x4800);   /* up from the car */
+    CHECK_EQ_INT(r.item, CC_OPPONENT);
+    press(0x4d00);   /* right */
+    CHECK_EQ_INT(cards.at, 2);
+    r.item = CC_RACE;
+    press(0x5000);   /* down from the bottom row, round to the top */
+    CHECK_EQ_INT(r.item, CC_OPPONENT);
+
+    restomod = 0, r.item = CC_CAR;
+    central_follow(&r);
+    CHECK(r.item != CC_OPPONENT);
+    r.item = CC_CAR;
+    press(0x4800);
+    CHECK_EQ_INT(r.item, CC_RACE);
 }
 
 /* Time Trial to Tournament: the card's entry takes the track and the car */
@@ -151,6 +193,7 @@ int main(void)
     test_a_cup();
     test_entering();
     test_the_card();
+    test_reaching_the_card();
     test_the_original();
     snprintf(cmd, sizeof cmd, "rm -rf '%s'", base);
     if (system(cmd) != 0) fprintf(stderr, "could not remove %s\n", base);

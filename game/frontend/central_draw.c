@@ -306,10 +306,10 @@ void central_opponent_art(CentralRun *r)
         st->was[WAS_OPPONENT] = *st->opponent;
     }
     r->ops->blit(r->ops->ctx, shape(r, ART_OPPONENT, "0000"));
-    if (central_cups_on(st)) {   /* port: the tournament card names its entry at the foot */
+    if (central_cups_on(st)) {   /* port: the tournament card names its entry at its head (its foot has the original's label) */
         const char *const name = st->cups->ops->name(st->cups);
         r->ops->text_select(r->ops->ctx, 1);
-        r->ops->text_shadowed(r->ops->ctx, name, OPP_X + OPP_W / 2 - r->ops->text_width(r->ops->ctx, name) / 2, OPP_Y + OPP_H - 20);
+        r->ops->text_shadowed(r->ops->ctx, name, OPP_X + OPP_W / 2 - r->ops->text_width(r->ops->ctx, name) / 2, OPP_Y + 8);
     }
 }
 
