@@ -194,6 +194,7 @@ add_library(tnfs_core STATIC
     core/formats/gt2_vol.c
     core/formats/gt2_model.c
     core/formats/gt2_car_model.c
+    core/formats/gt2_physics.c
     core/formats/pbs_fields.c
     core/formats/limits.c
     core/formats/pdn.c
@@ -2257,6 +2258,10 @@ foreach(name wheel_forces replay_fine fine_queue fine_steer added_gallery_tints 
     target_link_libraries(test_gt2_car_model PRIVATE tnfs_core)
     target_compile_options(test_gt2_car_model PRIVATE ${TNFS_WARNINGS})
     add_test(NAME gt2_car_model COMMAND test_gt2_car_model)
+    add_executable(test_gt2_physics tests/test_gt2_physics.c)
+    target_link_libraries(test_gt2_physics PRIVATE tnfs_core)
+    target_compile_options(test_gt2_physics PRIVATE ${TNFS_WARNINGS})
+    add_test(NAME gt2_physics COMMAND test_gt2_physics)
     add_executable(gt2_disc_write tests/gt2_disc_write.c tests/iso_build.c)   # a made-up GT2 disc for studio_gt2.sh
     target_link_libraries(gt2_disc_write PRIVATE tnfs_core)
     target_compile_options(gt2_disc_write PRIVATE ${TNFS_WARNINGS})
