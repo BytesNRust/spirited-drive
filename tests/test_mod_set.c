@@ -305,6 +305,10 @@ static void test_a_tweak_acts_on_the_original_game_only(void)
     write_file(dir, "TR1D.txt", "# a comment\n  \tsnow 1\n");                                                 /* snow: left out */
     write_file(dir, "TR1E.txt", "snow_map 3 4\n");                                                           /* snow_map: left out */
     write_file(dir, "TR1F.txt", "track TR1 B\n# tunnel 1 2 is only a comment\n  tunnel_lamp 100\n");         /* words that only start like them: served */
+    snprintf(dir, sizeof dir, "%s/SIMDATA/CARFAMS", cd);
+    write_file(dir, "WAGON.CFM", "from the cd");
+    snprintf(dir, sizeof dir, "%s/mods/tw2/SIMDATA/CARFAMS", pref);
+    write_file(dir, "WAGON.CFM", "from tw2");   /* a traffic car's model: its size is the collision's */
     CHECK(mod_set_start(cd, NULL));
     edition_tracks = "city,trkx";
     use_edition("tw2ed", "tw2", "carx");
@@ -312,6 +316,7 @@ static void test_a_tweak_acts_on_the_original_game_only(void)
     port_log_watch("tw2: SIMDATA/CARFAMS/CARX.CFM is left out: it is a file of the car CARX of the mod carx: a tweak acts on the original game only");
     CHECK(game_file_is("SIMDATA/CARFAMS/CARX.CFM", "from the cd"));
     CHECK(port_log_watch_hit());
+    CHECK(game_file_is("SIMDATA/CARFAMS/WAGON.CFM", "from the cd"));
     CHECK(data_from("track_light/TR1B.txt", "/mods/tw2/"));
     CHECK(data_from("track_light/TR1F.txt", "/mods/tw2/"));
     CHECK(!data_from("track_light/XTRK1.txt", "/mods/tw2/"));
