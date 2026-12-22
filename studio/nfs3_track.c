@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /* tnfs-studio nfs3 track: the road of a track of the player's own Need for Speed III disc (formats/nfs3_road.h) as a circuit piece. The disc is only
- * read. The road, the ground and its pictures come from the disc; the objects are the donor's. */
+ * read. The road, the ground, its pictures and the objects beside the road come from the disc. */
 #include "studio/nfs3.h"
 
 #include "formats/nfs3_road.h"

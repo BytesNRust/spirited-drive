@@ -25,7 +25,7 @@ int disc_land_height(void *context, double x, double z, double near_y, double *y
 /* The dressing for track `number` of the disc, over its land (`quads`, `surface`; `start`: the nodes' origin in the disc's metres; all kept, not owned).
  * NULL with *absent 1 when the disc has no pictures for the track, NULL with err otherwise. */
 Nfs2Dress *nfs2_dress_new(const char *disc, int number, const Nfs3Frd *quads, const Nfs3Surface *surface, const double *start, int *absent, ExchangeError *err);
-/* The same for an NFS III track: the pictures are those of its .QFS the .FRD's textures name. */
+/* The same for an NFS III track: the pictures are those of its .QFS the .FRD's textures name, the objects the .FRD's (formats/nfs3_objects.h). */
 Nfs2Dress *nfs3_dress_new(const char *disc, int number, const Nfs3Frd *quads, const Nfs3Surface *surface, const double *start, int *absent, ExchangeError *err);
 /* the callbacks for track_new_ring; valid while `d` is */
 TrackNewDress nfs2_dress_callbacks(Nfs2Dress *d);

@@ -8,6 +8,7 @@
 #include "formats/nfs2_objects.h"
 #include "formats/nfs2_pick.h"
 #include "formats/nfs2_place.h"
+#include "formats/nfs3_objects.h"
 #include "formats/track_dress.h"
 #include "formats/track_frame.h"
 #include "formats/track_scenery.h"
@@ -122,7 +123,7 @@ static int object_texture(void *context, unsigned index, FamPicture *out)
 /* how wide and how high a flat shape is, in the scenery's pixels */
 static void board_size(const Nfs2Shape *s, int *width_px, int *height_px)
 {
-    const uint8_t *q = s->polygons[0].vertex;
+    const uint16_t *q = s->polygons[0].vertex;
     double low = s->vertices[q[0]][1], high = low, wide = 0;
     for (int i = 0; i < 4; ++i) {
         const float *a = s->vertices[q[i]];
@@ -197,7 +198,7 @@ static int item_of(const Nfs2Dress *d, const Tri *t, const Nfs2Chosen *c, int pi
     const double heading = n.orientation * 360.0 / 16384;
     double at[3] = { p->position[0], p->position[1], p->position[2] }, turn = c->turn * 360.0 / 256 - heading;
     if (billboard) {
-        const uint8_t *q = s->polygons[0].vertex;
+        const uint16_t *q = s->polygons[0].vertex;
         double x = 0, z = 0, low = s->vertices[q[0]][1];
         for (int i = 0; i < 4; ++i) {
             x += s->vertices[q[i]][0] / 4, z += s->vertices[q[i]][2] / 4;
@@ -375,7 +376,7 @@ Nfs2Dress *nfs3_dress_new(const char *disc, int number, const Nfs3Frd *quads, co
     }
     /* a lane mark's picture is in another file: a number no .QFS has */
     for (int i = 0; ok && i < d->number_count; ++i) d->numbers[i] = quads->textures[i].lane ? UINT16_MAX : quads->textures[i].bitmap;
-    ok = ok && nfs2_pictures_open(&d->art, qfs, size, err);
+    ok = ok && nfs2_pictures_open(&d->art, qfs, size, err) && nfs3_objects(quads, &d->objects, err);
     free(qfs);
     if (!ok) nfs2_dress_free(d), d = NULL;
     return d;

@@ -77,7 +77,7 @@ static void add_face(Model *m, const Nfs2Polygon *p, int material, int back)
         for (uint32_t j = f->first; j < o->corner_count; ++j) said |= o->corner_vertex[j] == p->vertex[c];
         if (said) continue;
         o->corner_vertex[o->corner_count] = p->vertex[c];
-        o->corner_uv[o->corner_count++] = back ? BACK[c] : FRONT[c];
+        o->corner_uv[o->corner_count++] = back ? BACK[c] : p->corners != 0 ? (p->corners >> 2 * c) & 3 : FRONT[c];
         ++f->corners;
     }
     if (f->corners >= 3) ++o->face_count;

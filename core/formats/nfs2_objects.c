@@ -81,7 +81,7 @@ static int add_shape(Nfs2Objects *o, const uint8_t *r, size_t size)
         for (int c = 0; c < 4; ++c)
             if (p[4 + c] >= vertices) return 0;
         if (corners(p + 4) < 3) continue;
-        s->polygons[s->polygon_count++] = (Nfs2Polygon){ (uint16_t)u16(p), (uint16_t)u16(p + 2), { p[4], p[5], p[6], p[7] } };
+        s->polygons[s->polygon_count++] = (Nfs2Polygon){ (uint16_t)u16(p), (uint16_t)u16(p + 2), { p[4], p[5], p[6], p[7] }, 0 };
     }
     return 1;
 }

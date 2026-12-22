@@ -15,10 +15,13 @@
 #include <stdint.h>
 
 #define NFS2_NO_BACK 0xffffu
+/* the picture's corner each vertex of a polygon takes (0 bottom left, 1 bottom right, 2 top right, 3 top left), when it is not the game's usual way round */
+#define NFS2_CORNERS(a, b, c, d) ((uint8_t)((a) | (b) << 2 | (c) << 4 | (d) << 6))
 
 typedef struct {
     uint16_t texture, back;   /* indices into the .COL's texture table; back: NFS2_NO_BACK for none */
-    uint8_t vertex[4];
+    uint16_t vertex[4];
+    uint8_t corners;          /* NFS2_CORNERS for the front; 0: the usual way round */
 } Nfs2Polygon;
 
 typedef struct {
