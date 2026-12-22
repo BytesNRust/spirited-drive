@@ -22,4 +22,11 @@ int psx_vag_list(const uint8_t *bank, size_t size, PsxVag *out, int cap);
 /* SPU ADPCM (16-byte blocks of 28 samples) into mono PCM, up to the mute block that ends a one-shot sample; returns the samples written, whole blocks only, at most `cap`. */
 size_t psx_vag_decode(const uint8_t *data, size_t size, int16_t *pcm, size_t cap);
 
+enum { PSX_VAG_FADE = 1024 };   /* 23 ms at 44.1 kHz: a few turns of an engine */
+
+/* Closes `pcm` into a loop with no step where its end meets its start: the loop ends where its last PSX_VAG_FADE samples (a quarter of a shorter one) are most in step
+ * with the first ones (at most PSX_VAG_FADE short of `n`), fades from the one into the other, and the first ones are then cut off the front. Returns the samples left, at
+ * the start of `pcm`. */
+size_t psx_vag_loop(int16_t *pcm, size_t n);
+
 #endif
