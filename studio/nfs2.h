@@ -8,7 +8,8 @@
 /* `nfs2 list DISC`: argv[0] is "nfs2". DISC is the disc's folder (or an installed copy that keeps GAMEDATA) or its .iso. Prints a line a car, by code; a car
  * that cannot be read says why on its line. 0 with `err` when the disc has no car at all.
  * `nfs2 import DISC COD PIECE`: car new (from --donor, default the Viper) with that car of the disc put into it by car import: mesh, wheels, scale,
- * picture, paint shades and colour choices. The physics, sounds and photos stay the donor's. PIECE is left alone when the car cannot be read. */
+ * picture, paint shades and colour choices; gearbox, torque, shift points and top speed from its .dat (formats/nfs2_physics.h). The mass, sounds
+ * and photos stay the donor's. PIECE is left alone when the car cannot be read. */
 int nfs2_command(int argc, char **argv, ExchangeError *err);
 
 /* `nfs2 track DISC TRnn PIECE`: argv[0] is "nfs2". The road of the disc's track as a circuit piece in PIECE (studio/nfs2_track.c). */

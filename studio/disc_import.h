@@ -6,7 +6,14 @@
 
 #include "formats/exchange.h"
 #include "formats/nfs3_model.h"
+#include "formats/pbs.h"
+#include "formats/pdn.h"
 
+#include <stdint.h>
+
+/* the piece's performance records, unpacked, given to `apply` and written back packed when it returns 1 */
+typedef int (*DiscPhysics)(const void *source, uint8_t pbs[PBS_SIZE], uint8_t pdn[PDN_SIZE], ExchangeError *err);
+int disc_physics(const char *piece, const char *stem, DiscPhysics apply, const void *source, ExchangeError *err);
 /* one key of the piece's mod.ini set */
 int disc_card_set(const char *piece, const char *key, const char *value, ExchangeError *err);
 /* the car's colours (`m->paints`) as the card's Color choices and the masks of the body's texture `stem`; nothing to do with one colour */
