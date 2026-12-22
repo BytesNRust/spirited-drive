@@ -23,7 +23,7 @@ enum { TRACK_NUMBERS = 64 };   /* the files looked for: the game ships eight */
 static void col_name(int number, char *rel, size_t cap) { snprintf(rel, cap, "GAMEDATA/TRACKS/SE/TR%02d.COL", number); }
 
 /* The road of a track as the generator's nodes. 1 and *nodes (*count); *eased the ramps that were too steep; *over 1 when it goes over itself (at
- * *a and *b), which is no error here; 0 with err when it cannot be read. */
+ * *a and *b), which is no error: 0 with err when it cannot be read. */
 typedef struct {
     TrackGenNode *nodes;
     int count, eased, over, a, b;
@@ -100,7 +100,7 @@ int nfs2_disc_tracks(const char *disc, int *numbers, int *refused, int cap, Exch
         free(col);
         Road road;
         ExchangeError unread = {{0}};
-        refused[found] = !read_road(disc, number, &road, &unread) || road.over;
+        refused[found] = !read_road(disc, number, &road, &unread);
         numbers[found++] = number;
         free(road.nodes);
     }
@@ -120,10 +120,6 @@ int nfs2_track_import(const char *disc, int number, const char *donor, const cha
     uint8_t *speeds = NULL;
     Land land = {0};
     int ok = read_road(disc, number, &road, err);
-    if (ok && road.over) {
-        ok = 0;
-        exchange_fail(err, "TR%02d goes over itself (points %d and %d), which the game's ground cannot do: it cannot be imported", number, road.a, road.b);
-    }
     ok = ok && read_land(disc, number, road.start, &land, err);
     if (ok && (speeds = malloc(3 * (size_t)((road.count - 1) / 4))) == NULL) {
         ok = 0;
@@ -134,6 +130,7 @@ int nfs2_track_import(const char *disc, int number, const char *donor, const cha
         const TrackGenGround ground = {land_height, &land};
         ok = track_new_ring(road.nodes, road.count, speeds, land.surface != NULL ? &ground : NULL, donor, data, stem, id != NULL ? id : own_id, name != NULL ? name : own_name, piece, force, err);
     }
+    if (ok && road.over) printf("TR%02d goes over itself (points %d and %d): the ground where it crosses may look or drive wrong\n", number, road.a, road.b);
     if (ok && road.eased > 0) printf("TR%02d has ramps too steep for the game: their height is spread over the road around them\n", number);
     nfs3_surface_free(land.surface);
     nfs3_frd_free(&land.quads);

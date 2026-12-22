@@ -1,6 +1,6 @@
 #!/bin/sh
 # A track of an NFS II SE disc becomes a circuit piece (tnfs-studio nfs2 track): it validates and the game drives it; a ramp too steep for the game is eased,
-# a track that goes over itself is refused, the land beside the road takes the heights of the disc's .TRK, and what cannot be read stops with a reason. A made-up disc (test_nfs2_road writes it) over the game's CD.
+# a track that goes over itself comes in with a warning, the land beside the road takes the heights of the disc's .TRK, and what cannot be read stops with a reason. A made-up disc (test_nfs2_road writes it) over the game's CD.
 # usage: studio_nfs2_track.sh TNFS STUDIO MAKER ORIGINAL_DIR
 set -u
 tnfs=$1
@@ -48,8 +48,13 @@ grep -qi steep "$work/log" || fail "it does not say the ramps were eased: $(cat 
 "$studio" validate "$steep" >"$work/log" 2>&1 || fail "the steep one does not validate: $(cat "$work/log")"
 grep -q '^error' "$work/log" && fail "the steep one has errors: $(cat "$work/log")"
 
-"$studio" nfs2 track "$disc" TR03 "$work/none" --data "$orig" >/dev/null 2>"$work/log" && fail "a track that goes over itself was accepted"
-grep -q "TR03.*over itself" "$work/log" || fail "the refusal does not say why: $(cat "$work/log")"
+over="$work/over"
+"$studio" nfs2 track "$disc" TR03 "$over" --data "$orig" >"$work/log" 2>&1 || fail "a track that goes over itself: $(cat "$work/log")"
+grep -q "TR03.*over itself" "$work/log" || fail "it does not warn of the crossing: $(cat "$work/log")"
+"$studio" validate "$over" >"$work/log" 2>&1 || fail "the crossing one does not validate: $(cat "$work/log")"
+grep -q '^error' "$work/log" && fail "the crossing one has errors: $(cat "$work/log")"
+"$tnfs" --data "$orig" --user "$work/user" --mods "$over" --drive nfs2-tr03 --car 5 --racers 1 --node 40 --screenshot "$work/over.ppm" </dev/null >"$work/log" 2>&1 ||
+    fail "the game does not drive the crossing one: $(tail -3 "$work/log")"
 "$studio" nfs2 track "$disc" TR09 "$work/none" --data "$orig" >/dev/null 2>"$work/log" && fail "a track the disc lacks was accepted"
 grep -q TR09 "$work/log" || fail "the refusal does not name the track: $(cat "$work/log")"
 echo junk > "$disc/GAMEDATA/TRACKS/SE/TR02.TRK"
