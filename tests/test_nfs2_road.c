@@ -1,6 +1,7 @@
 /* The road of an NFS II track (core/formats/nfs2_road.c): a .COL made here (a level circle with lanes) is read; the road is centred on its lanes, its walls
  * move with it, a change of lanes is eased, and a file that is not one is refused. No NFS II data. */
 #include "formats/nfs2_road.h"
+#include "formats/tri.h"
 #include "test.h"
 
 #include <math.h>
@@ -266,6 +267,55 @@ static void shape(uint8_t d[SIZE], int which)
     }
 }
 
+/* a signed distance in 1/256 m */
+static void put_metres(uint8_t *p, int metres) { const uint16_t v = (uint16_t)(int16_t)(metres * 256); p[0] = (uint8_t)v, p[1] = (uint8_t)(v >> 8); }
+
+/* TR02's ground: one flat square 5 m above the road, 200 m wide, round the first point (100, 20, 300) */
+static int write_ground(const char *dir)
+{
+    enum { REF_AT = 0x20 + 4, SUPER_AT = REF_AT + 12, BLOCK_AT = 16, BLOCK = 88 + 4 * 6 + 8, GROUND = SUPER_AT + BLOCK_AT + BLOCK };
+    uint8_t d[GROUND] = { 'T', 'R', 'A', 'C' };
+    put_u32(d + 0x18, 1), put_u32(d + 0x1c, 1), put_u32(d + 0x20, SUPER_AT);
+    put_fixed(d + REF_AT, 100), put_fixed(d + REF_AT + 4, 25), put_fixed(d + REF_AT + 8, 300);
+    put_u32(d + SUPER_AT, BLOCK_AT + BLOCK), put_u32(d + SUPER_AT + 4, 1), put_u32(d + SUPER_AT + 12, BLOCK_AT);
+    uint8_t *block = d + SUPER_AT + BLOCK_AT;
+    block[74] = 4, block[84] = 1;   /* four vertices of its own, one high polygon */
+    static const int CORNER[4][2] = { { -100, -100 }, { -100, 100 }, { 100, 100 }, { 100, -100 } };
+    for (int i = 0; i < 4; ++i) {
+        put_metres(block + 88 + 6 * i, CORNER[i][0]), put_metres(block + 88 + 6 * i + 4, CORNER[i][1]);
+        block[88 + 4 * 6 + 4 + i] = (uint8_t)i;
+    }
+    char path[1024];
+    snprintf(path, sizeof path, "%s/GAMEDATA/TRACKS/SE/TR02.TRK", dir);
+    FILE *f = fopen(path, "wb");
+    if (f == NULL) return 0;
+    const int ok = fwrite(d, 1, GROUND, f) == GROUND;
+    return fclose(f) == 0 && ok;
+}
+
+/* whether the first row's points beyond the road's edges stand 5 m up, on that ground */
+static int check_raised(const char *path)
+{
+    FILE *f = fopen(path, "rb");
+    if (f == NULL) return 0;
+    static uint8_t file[1 << 22];
+    const size_t size = fread(file, 1, sizeof file, f);
+    fclose(f);
+    Tri tri;
+    TriSegment s;
+    if (tri_open(&tri, file, size) != TRI_OK || tri_segment(&tri, 0, &s) != TRI_OK) return 0;
+    int raised = 1;
+    for (int side = 0; side < 2; ++side) {
+        const TriPoint *p = side ? s.rows[0].left : s.rows[0].right;
+        double y = s.rows[0].middle.y / 128.0;
+        for (int k = 0; k < 5; ++k) {
+            y += p[k].y / 128.0;
+            if (k > 0 && fabs(y - 5) > 0.1) fprintf(stderr, "side %d point %d stands at %.2f\n", side, k, y), raised = 0;
+        }
+    }
+    return raised;
+}
+
 static int write_disc(const char *dir)
 {
     static const int TRACKS[] = { 2, 3, 4 };
@@ -278,12 +328,13 @@ static int write_disc(const char *dir)
         const int ok = fwrite(data, 1, SIZE, f) == SIZE;
         if (fclose(f) != 0 || !ok) return 0;
     }
-    return 1;
+    return write_ground(dir);
 }
 
 int main(int argc, char **argv)
 {
     if (argc == 3 && strcmp(argv[1], "--disc") == 0) return write_disc(argv[2]) ? 0 : 1;
+    if (argc == 3 && strcmp(argv[1], "--raised") == 0) return check_raised(argv[2]) ? 0 : 1;
     check_grades();
     check_crossing();
     check_symmetric();

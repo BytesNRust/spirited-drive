@@ -22,6 +22,7 @@ typedef struct {
     const TrackGenNode *nodes;   /* a circuit's, in place of `layout` */
     int node_count;
     const uint8_t *speeds;       /* with `nodes`: the computer's speed table, 3 bytes a segment */
+    const TrackGenGround *ground; /* with `nodes`: the land beside the road; NULL: the donor's */
 } Args;
 
 /* a piece's card on disk, read before --force writes it again: its parsed keys, and the lines of the keys the generator does not write */
@@ -306,7 +307,7 @@ static int track_new(const Args *a, ExchangeError *err)
     }
     if ((tri = fsio_read_file(real, &tri_size, err)) == NULL) goto done;
     if (a->nodes != NULL) {
-        if (!track_generate_ring_turned(a->nodes, a->node_count, tri, tri_size, &made, &made_size, err)) goto done;
+        if (!track_generate_ring_ground(a->nodes, a->node_count, tri, tri_size, a->ground, &made, &made_size, err)) goto done;
         memcpy(made + SPEED_TABLE_AT, a->speeds, 3 * (size_t)((a->node_count - 1) / 4));
     } else if (!track_generate((const char *)layout, layout_size, tri, tri_size, &made, &made_size, err)) {
         char detail[sizeof err->message];
@@ -338,11 +339,11 @@ done:
     return ok;
 }
 
-int track_new_ring(const TrackGenNode *nodes, int count, const uint8_t *speeds, const char *slot, const char *data, const char *stem, const char *id, const char *name,
+int track_new_ring(const TrackGenNode *nodes, int count, const uint8_t *speeds, const TrackGenGround *ground, const char *slot, const char *data, const char *stem, const char *id, const char *name,
                    const char *out, int force, ExchangeError *err)
 {
     if (has_line_break(name)) { exchange_fail(err, "--name is one line of text"); return 0; }
-    const Args a = { .nodes = nodes, .node_count = count, .speeds = speeds, .slot = slot, .data = data, .stem = stem, .id = id, .name = name, .out = out, .force = force, .piece = 1 };
+    const Args a = { .nodes = nodes, .node_count = count, .speeds = speeds, .ground = ground, .slot = slot, .data = data, .stem = stem, .id = id, .name = name, .out = out, .force = force, .piece = 1 };
     return track_new(&a, err);
 }
 

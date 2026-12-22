@@ -44,7 +44,12 @@ static uint8_t *template_tri(size_t *size)
         put_u32(seg + 4, TRI_SEGMENT_SIZE - 12);
         seg[0x0d] = 0xff;
         memset(seg + 0x0e, 0x21, 10);
-        for (int row = 0; row < 4; ++row) put_i16(seg + 0x18 + 66 * row + 6, WIDTH * 16);
+        for (int row = 0; row < 4; ++row)
+            for (int k = 0; k < 5; ++k) {                /* the road's edge, then four points further out on each side */
+                const int across = k == 0 ? WIDTH * 16 : 640;
+                put_i16(seg + 0x18 + 66 * row + 6 * (1 + k), across);
+                put_i16(seg + 0x18 + 66 * row + 6 * (6 + k), -across);
+            }
     }
     const TriParts parts = { header, descriptors, DESCRIPTORS, scenery, terrain, TSEGS, NULL, 0 };
     uint8_t *file = malloc(tri_write_size(&parts));
@@ -231,8 +236,64 @@ static void test_ring_segments(void)
     CHECK_EQ_INT(track_trace_ring_segments(760 * 4 * node), 0);   /* too long */
 }
 
+/* a slope across the world: 1 unit up for every 16 along x; `context` set: no ground at all */
+static int slope(void *context, double x, double z, double near_y, double *y)
+{
+    (void)z, (void)near_y;
+    *y = x / 16;
+    return context == NULL;
+}
+
+/* every point beyond the road's edge stands on the ground; without ground it stays level with the edge; the edge is the road's */
+static void test_laid_over_ground(void)
+{
+    static TracePoint p[64];
+    const int n = oval(300, 200, 24, 0, p);
+    TrackGenNode *nodes = NULL;
+    int count = 0;
+    ExchangeError err;
+    CHECK(ring(p, n, NULL, 0, &nodes, &count, &err));
+    size_t size, plain_len = 0, len = 0, none_len = 0;
+    uint8_t *template = template_tri(&size), *plain = NULL, *draped = NULL, *bare = NULL;
+    int none = 1;
+    const TrackGenGround ground = {slope, NULL}, missing = {slope, &none};
+    CHECK(track_generate_ring_turned(nodes, count, template, size, &plain, &plain_len, &err));
+    CHECK(track_generate_ring_ground(nodes, count, template, size, &ground, &draped, &len, &err));
+    CHECK(track_generate_ring_ground(nodes, count, template, size, &missing, &bare, &none_len, &err));
+    Tri a, b, c;
+    int opened = plain != NULL && draped != NULL && bare != NULL && tri_open(&a, plain, plain_len) == TRI_OK && tri_open(&b, draped, len) == TRI_OK
+                 && tri_open(&c, bare, none_len) == TRI_OK;
+    CHECK(opened);
+    int wrong = 0, moved = 0;
+    for (uint32_t s = 0; opened && s < a.segment_count; ++s) {
+        TriSegment sa, sb, sc;
+        tri_segment(&a, s, &sa), tri_segment(&b, s, &sb), tri_segment(&c, s, &sc);
+        for (int row = 0; row < 4; ++row) {
+            const int32_t *at = nodes[4 * s + row].position;
+            for (int side = 0; side < 2; ++side) {
+                const TriPoint *pa = side ? sa.rows[row].left : sa.rows[row].right, *pb = side ? sb.rows[row].left : sb.rows[row].right,
+                               *pc = side ? sc.rows[row].left : sc.rows[row].right;
+                double x = unit(at[0]) + sb.rows[row].middle.x / 128.0, y = unit(at[1]) + sb.rows[row].middle.y / 128.0;
+                for (int k = 0; k < 5; ++k) {
+                    x += pb[k].x / 128.0, y += pb[k].y / 128.0;
+                    wrong += pb[k].x != pa[k].x || pb[k].z != pa[k].z;
+                    if (k == 0) wrong += pb[k].y != pa[k].y || pc[k].y != pa[k].y;
+                    else {
+                        wrong += fabs(y - x / 16) > 1.0 / 64 || pc[k].y != 0;
+                        moved += pb[k].y != pa[k].y;
+                    }
+                }
+            }
+        }
+    }
+    CHECK_EQ_INT(wrong, 0);
+    CHECK(moved > 0);
+    free(plain), free(draped), free(bare), free(template), free(nodes);
+}
+
 int main(void)
 {
+    test_laid_over_ground();
     test_square_and_oval_close();
     test_heights_meet();
     test_keys_go_round();
