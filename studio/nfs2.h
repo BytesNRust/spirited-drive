@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
-/* tnfs-studio nfs2: the cars of the player's own Need for Speed II SE disc (formats/nfs2.h). The disc is only read. */
+/* tnfs-studio nfs2: the cars and tracks of the player's own Need for Speed II SE disc (formats/nfs2.h, formats/nfs2_road.h). The disc is only read. */
 #ifndef TNFS_STUDIO_NFS2_H
 #define TNFS_STUDIO_NFS2_H
 
@@ -8,5 +8,8 @@
 /* `nfs2 list DISC`: argv[0] is "nfs2". DISC is the disc's folder (or an installed copy that keeps GAMEDATA) or its .iso. Prints a line a car, by code; a car
  * that cannot be read says why on its line. 0 with `err` when the disc has no car at all. */
 int nfs2_command(int argc, char **argv, ExchangeError *err);
+
+/* `nfs2 track DISC TRnn PIECE`: argv[0] is "nfs2". The road of the disc's track as a circuit piece in PIECE (studio/nfs2_track.c). */
+int nfs2_track_command(int argc, char **argv, ExchangeError *err);
 
 #endif
