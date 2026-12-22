@@ -14,4 +14,8 @@
 /* 1 and the high polygons as *ground's quads (no textures; free with nfs3_frd_free); 0 with err, and *ground empty, otherwise. */
 int nfs2_trk_read(const uint8_t *data, size_t size, Nfs3Frd *ground, ExchangeError *err);
 
+/* `fn` once for every block of a .TRK, in order, with the block's place in the file (inside it) and number. 0 when the file is not a .TRK, its superblocks
+ * do not fit, or `fn` returns 0. */
+int nfs2_trk_each_block(const uint8_t *data, size_t size, int (*fn)(void *context, size_t at, int block), void *context);
+
 #endif
