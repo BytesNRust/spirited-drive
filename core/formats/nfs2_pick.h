@@ -1,0 +1,32 @@
+/* Which of a Need for Speed II track's objects (formats/nfs2_objects.h) a stage shows: a stage's art holds few models and pictures, so shapes that are one
+ * shape turned become one kind, the kinds are ranked by how much they are seen (size over distance to the road, summed over their objects) and only the
+ * first of each sort are kept. One upright quadrilateral is a billboard; anything else a model. */
+#ifndef TNFS_NFS2_PICK_H
+#define TNFS_NFS2_PICK_H
+
+#include "formats/nfs2_objects.h"
+
+typedef struct {
+    int shape;       /* the one that stands for the kind, into Nfs2Objects.shapes */
+    int billboard;
+    double weight;
+} Nfs2Kind;
+
+typedef struct {
+    int placement;   /* into Nfs2Objects.placements */
+    int kind;        /* into Nfs2Pick.kinds */
+    int node;        /* the nearest road point */
+    int turn;        /* 1/256 of a turn about y from the kind's shape to this one's: x' = x cos + z sin, z' = z cos - x sin */
+} Nfs2Chosen;
+
+typedef struct {
+    Nfs2Kind *kinds;       /* the kept ones, the most seen first */
+    Nfs2Chosen *chosen;    /* every object of a kept kind */
+    int kind_count, chosen_count;
+} Nfs2Pick;
+
+/* 1 and *out (free with nfs2_pick_free) over the `road_count` points of the road (metres, the objects' coordinates); 0 with err, and *out empty, otherwise. */
+int nfs2_pick(const Nfs2Objects *objects, const double (*road)[3], int road_count, int max_models, int max_billboards, Nfs2Pick *out, ExchangeError *err);
+void nfs2_pick_free(Nfs2Pick *p);
+
+#endif
