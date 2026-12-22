@@ -59,42 +59,74 @@ static int add_block(const Trk *trk, const Block *block, int b, Nfs3Quad *quads)
     return 1;
 }
 
-/* Every block of every superblock: the number of high polygons, -1 when something does not fit; with `quads`, they are written there. */
-static long walk(const Trk *trk, uint32_t supers, Nfs3Quad *quads)
+static int each_block(const Trk *trk, uint32_t supers, int (*fn)(void *context, size_t at, int block), void *context)
 {
-    long total = 0;
     int b = 0;
     for (uint32_t s = 0; s < supers; ++s) {
         const size_t super = u32(trk->data + HEADER + 4 * s);
-        if (super > trk->size || trk->size - super < SUPER_HEADER) return -1;
+        if (super > trk->size || trk->size - super < SUPER_HEADER) return 0;
         const uint32_t count = u32(trk->data + super + 4);
-        if (count > (uint32_t)(trk->blocks - b) || count > (trk->size - super - SUPER_HEADER) / 4) return -1;
+        if (count > (uint32_t)(trk->blocks - b) || count > (trk->size - super - SUPER_HEADER) / 4) return 0;
         for (uint32_t j = 0; j < count; ++j, ++b) {
             const size_t offset = u32(trk->data + super + SUPER_HEADER + 4 * j);
-            Block block;
-            if (offset > trk->size - super || !parse_block(trk, super + offset, &block)) return -1;
-            if (!add_block(trk, &block, b, quads != NULL ? quads + total : NULL)) return -1;
-            total += block.poly_count;
-            if ((size_t)total > trk->size / POLY) return -1;   /* blocks laid over each other: a damaged file */
+            if (offset > trk->size - super || !fn(context, super + offset, b)) return 0;
         }
     }
-    return b == trk->blocks ? total : -1;
+    return b == trk->blocks;
+}
+
+/* the header read into *trk: its superblocks' number, 0 when it is not a usable .TRK */
+static uint32_t open_trk(Trk *trk, const uint8_t *data, size_t size)
+{
+    const uint32_t supers = u32(data + SUPER_COUNT_AT), blocks = u32(data + BLOCK_COUNT_AT);
+    *trk = (Trk){ .data = data, .size = size, .blocks = (int)blocks };
+    if (blocks == 0 || blocks > MAX_BLOCKS || supers == 0 || supers > blocks || size - HEADER < (size_t)4 * supers + (size_t)REF * blocks) return 0;
+    trk->refs = data + HEADER + (size_t)4 * supers;
+    return supers;
+}
+
+static int is_trk(const uint8_t *data, size_t size) { return size >= HEADER && memcmp(data, "TRAC", 4) == 0; }
+
+int nfs2_trk_each_block(const uint8_t *data, size_t size, int (*fn)(void *context, size_t at, int block), void *context)
+{
+    Trk trk;
+    const uint32_t supers = is_trk(data, size) ? open_trk(&trk, data, size) : 0;
+    return supers != 0 && each_block(&trk, supers, fn, context);
+}
+
+typedef struct {
+    const Trk *trk;
+    Nfs3Quad *quads;   /* NULL: only counted */
+    long total;
+} Walk;
+
+static int walk_block(void *context, size_t at, int b)
+{
+    Walk *w = context;
+    Block block;
+    if (!parse_block(w->trk, at, &block)) return 0;
+    if (!add_block(w->trk, &block, b, w->quads != NULL ? w->quads + w->total : NULL)) return 0;
+    w->total += block.poly_count;
+    return (size_t)w->total <= w->trk->size / POLY;   /* blocks laid over each other: a damaged file */
+}
+
+/* Every block of every superblock: the number of high polygons, -1 when something does not fit; with `quads`, they are written there. */
+static long walk(const Trk *trk, uint32_t supers, Nfs3Quad *quads)
+{
+    Walk w = { trk, quads, 0 };
+    return each_block(trk, supers, walk_block, &w) ? w.total : -1;
 }
 
 int nfs2_trk_read(const uint8_t *data, size_t size, Nfs3Frd *ground, ExchangeError *err)
 {
     *ground = (Nfs3Frd){0};
-    if (size < HEADER || memcmp(data, "TRAC", 4) != 0) {
+    if (!is_trk(data, size)) {
         exchange_fail(err, "not a Need for Speed II track (.TRK)");
         return 0;
     }
-    const uint32_t supers = u32(data + SUPER_COUNT_AT), blocks = u32(data + BLOCK_COUNT_AT);
-    Trk trk = { .data = data, .size = size, .blocks = (int)blocks };
-    long count = -1;
-    if (blocks > 0 && blocks <= MAX_BLOCKS && supers > 0 && supers <= blocks && (size - HEADER) >= (size_t)4 * supers + (size_t)REF * blocks) {
-        trk.refs = data + HEADER + (size_t)4 * supers;
-        count = walk(&trk, supers, NULL);
-    }
+    Trk trk;
+    const uint32_t supers = open_trk(&trk, data, size);
+    const long count = supers != 0 ? walk(&trk, supers, NULL) : -1;
     if (count <= 0) {
         exchange_fail(err, "the .TRK is damaged");
         return 0;
