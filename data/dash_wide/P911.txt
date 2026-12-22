@@ -1,4 +1,4 @@
 # mirror: centre x, top y, width: a first guess, to set by eye in the game
 mirror=960 162 180
 # hide: polygons where the CD's picture is not shown (its door mirror)
-hide=352 386 372 386 394 453 352 471
+hide=352 386 374 386 396 440 396 468 352 474
