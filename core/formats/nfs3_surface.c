@@ -1,11 +1,13 @@
 #include "formats/nfs3_surface.h"
 
 #include <math.h>
+#include <stdint.h>
 #include <stdlib.h>
 
 #define CELL_METRES 8.0
 #define MAX_CELLS_PER_SIDE 1024
 #define FARTHEST 1e5            /* m from the origin: a quad further out is damage, not track */
+#define MAX_FILED (1 << 24)     /* quad-in-cell entries of the whole grid: a real track files far fewer, a damaged one can ask for more than an int counts */
 #define EDGE_SLACK 1e-6         /* of a triangle: a point on a shared edge is inside both */
 
 /* cell c's quads are list[start[c]] .. list[start[c + 1] - 1] */
@@ -35,6 +37,20 @@ static int cell_of(double v, double min, double cell, int count)
 {
     const int i = (int)((v - min) / cell);
     return i < 0 ? 0 : i >= count ? count - 1 : i;
+}
+
+/* 1 when the quads' cells add up to no more than MAX_FILED */
+static int fits(const Nfs3Surface *s)
+{
+    int64_t filed = 0;
+    for (int i = 0; i < s->frd->quad_count && filed <= MAX_FILED; ++i) {
+        double x0, x1, z0, z1;
+        if (!bounds(&s->frd->quads[i], &x0, &x1, &z0, &z1)) continue;
+        const int64_t wide = cell_of(x1, s->min_x, s->cell, s->columns) - cell_of(x0, s->min_x, s->cell, s->columns) + 1;
+        const int64_t deep = cell_of(z1, s->min_z, s->cell, s->rows) - cell_of(z0, s->min_z, s->cell, s->rows) + 1;
+        filed += wide * deep;
+    }
+    return filed <= MAX_FILED;
 }
 
 /* one pass over the cells every quad touches: counts them into start[c + 1] when next is NULL, files them at next[c] otherwise */
@@ -77,6 +93,10 @@ Nfs3Surface *nfs3_surface_new(const Nfs3Frd *frd)
     if (s == NULL) return NULL;
     s->frd = frd;
     measure(s);
+    if (!fits(s)) {
+        free(s);
+        return NULL;
+    }
     const size_t cells = (size_t)s->columns * (size_t)s->rows;
     s->start = calloc(cells + 1, sizeof *s->start);
     int *next = malloc(cells * sizeof *next);
