@@ -312,6 +312,12 @@ In Studio, Import... in My projects has a Need for Speed III tracks tab: tick tr
 
 DISC is your own disc (the folder that holds `GAMEDATA`, or its `.iso`), only read, and `TRKnnn` a folder of its `GAMEDATA/TRACKS`. DIR gets a circuit piece with that track's road: its bends, climbs and banking. The ground, the roadside art and the walls' look are those of `--donor`, a track of your CD (default `AL1`): the disc's scenery is not imported yet. The speeds the computer's cars drive at are set from the bends, as the CD's tracks set theirs.
 
+### A track from your Need for Speed II SE disc
+
+    tnfs-studio nfs2 track DISC TRnn DIR [--donor SLOT] [--id ID] [--name NAME] --data original
+
+DISC is your own disc (the folder that holds `GAMEDATA`, or its `.iso`), only read, and `TRnn` a track of its `GAMEDATA/TRACKS/SE`. DIR gets a circuit piece with that road: its bends, climbs, banking and width; the ground, roadside art and walls' look are those of `--donor`, as for the NFS III tracks above. Ramps steeper than the game takes are eased, their height spread over the road around them, and the command says so. A track that goes over itself (three of the disc's) cannot be imported.
+
 ### Art for a generic track
 
 `tnfs-studio fam build SPEC --out FILE.FAM [--force]` makes a track's art file from PNG pictures. SPEC is a text file, one picture per line in the order the file takes them; paths are relative to the SPEC's folder; `#` starts a comment:

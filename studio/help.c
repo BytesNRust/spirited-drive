@@ -187,7 +187,11 @@ static const char *const HELP_NFS3 =
 
 static const char *const HELP_NFS2 =
     "usage: tnfs-studio nfs2 list DISC\n"
-    "DISC             your own Need for Speed II SE disc: the folder that holds GAMEDATA, or its .iso. Read only; list prints one line a car\n";
+    "       tnfs-studio nfs2 track DISC TRnn PIECE [--donor SLOT] [--id ID] [--name NAME] [--data DIR] [--force]\n"
+    "DISC             your own Need for Speed II SE disc: the folder that holds GAMEDATA, or its .iso. Read only; list prints one line a car\n"
+    "TRnn             track: a .COL under GAMEDATA/TRACKS/SE. The piece is a circuit with that road (bends, climbs, banking, width); its ground\n"
+    "                 and roadside art are those of --donor SLOT, a track of your CD (default AL1). The id defaults to nfs2-trnn. Ramps too steep\n"
+    "                 for the game are eased; a track that goes over itself cannot be imported\n";
 
 static const char *const HELP_OD1 =
     "usage: tnfs-studio od1 list DISC\n"
@@ -215,7 +219,7 @@ static const struct {
     { "car resize", HELP_CAR_RESIZE }, { "car texture", HELP_CAR_TEXTURE }, { "car wheel", HELP_CAR_WHEEL }, { "mod", HELP_MOD },
     { "mod pack", HELP_MOD },
     { "fam", HELP_FAM },            { "fam build", HELP_FAM },
-    { "nfs2", HELP_NFS2 },          { "nfs2 list", HELP_NFS2 },
+    { "nfs2", HELP_NFS2 },          { "nfs2 list", HELP_NFS2 },   { "nfs2 track", HELP_NFS2 },
     { "od1", HELP_OD1 },            { "od1 list", HELP_OD1 },   { "od1 import", HELP_OD1 },
     { "nfs3", HELP_NFS3 },          { "nfs3 list", HELP_NFS3 },   { "nfs3 import", HELP_NFS3 },   { "nfs3 track", HELP_NFS3 },
 };

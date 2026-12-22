@@ -4,7 +4,8 @@
 #include <stdlib.h>
 #include <string.h>
 
-enum { FILE_HEADER = 16, BLOCK_HEADER = 8, BLOCK_VROAD = 15, VERSION = 11, RECORD = 36, MIN_POINTS = 4, SMOOTH = 5 };
+enum { FILE_HEADER = 16, BLOCK_HEADER = 8, BLOCK_VROAD = 15, VERSION = 11, RECORD = 36, MIN_POINTS = 4, SMOOTH = 5, LANE_LEAST = 3 };
+enum { CROSSING_METRES = 30, CROSSING_NODES = 40, TAME_PASSES = 100000 };
 enum { AT_NORMAL = 12, AT_FORWARD = 15, AT_RIGHT = 18, AT_WALL_LEFT = 26, AT_WALL_RIGHT = 28, AT_LANES = 31, AT_LANE_LEFT = 32, AT_LANE_RIGHT = 33 };
 
 static uint32_t u32(const uint8_t *p) { return (uint32_t)p[0] | (uint32_t)p[1] << 8 | (uint32_t)p[2] << 16 | (uint32_t)p[3] << 24; }
@@ -54,7 +55,7 @@ static int read_point(const uint8_t *records, int n, int i, Nfs3RoadPoint *p)
     for (int k = 0; k < 3; ++k) p->position[k] = fixed(r + 4 * k) + shift * p->right[k];
     p->wall_left = fmax(0, wall(r + AT_WALL_LEFT) + shift);
     p->wall_right = fmax(0, wall(r + AT_WALL_RIGHT) - shift);
-    p->half = half;
+    p->half = fmin(half, fmax(LANE_LEAST, fmin(p->wall_left, p->wall_right)));   /* never drawn past a wall */
     return 1;
 }
 
@@ -102,4 +103,41 @@ int nfs2_road_read(const uint8_t *data, size_t size, Nfs3RoadPoint **points, int
     *points = out;
     *count = n;
     return 1;
+}
+
+/* one pass over the ring: each step steeper than `most` is brought to it, half from each end; the number of steps that were */
+static int tame_pass(Nfs3RoadPoint *points, int n, double most)
+{
+    int steep = 0;
+    for (int i = 0; i < n; ++i) {
+        double *a = points[i].position, *b = points[(i + 1) % n].position;
+        const double rise = b[1] - a[1], limit = most / 100 * hypot(b[0] - a[0], b[2] - a[2]);
+        if (fabs(rise) <= limit + 1e-6) continue;
+        const double half = (fabs(rise) - limit) / 2 * (rise > 0 ? 1 : -1);
+        a[1] += half, b[1] -= half;
+        ++steep;
+    }
+    return steep;
+}
+
+int nfs2_road_tame_grades(Nfs3RoadPoint *points, int count, double most)
+{
+    const int steep = tame_pass(points, count, most);
+    for (int pass = 1; steep > 0 && pass < TAME_PASSES; ++pass)
+        if (tame_pass(points, count, most) == 0) break;
+    return steep;
+}
+
+int nfs2_road_crossing(const TrackGenNode *nodes, int count, int *a, int *b)
+{
+    const int ring = count - 1;
+    const double near = CROSSING_METRES * 65536.0;
+    for (int i = 0; i < ring; ++i)
+        for (int j = i + CROSSING_NODES + 1; j < ring && ring - (j - i) > CROSSING_NODES; ++j) {
+            const double dx = (double)nodes[j].position[0] - nodes[i].position[0], dz = (double)nodes[j].position[2] - nodes[i].position[2];
+            if (dx * dx + dz * dz >= near * near) continue;
+            *a = i, *b = j;
+            return 1;
+        }
+    return 0;
 }

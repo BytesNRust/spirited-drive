@@ -16,7 +16,7 @@
 
 enum { FILE_MOST = 16 << 20 /* the disc's largest here is under 250 KB */ };
 
-#define USAGE "usage: tnfs-studio nfs2 list DISC"
+#define USAGE "usage: tnfs-studio nfs2 list DISC | nfs2 track DISC TRnn PIECE"
 
 typedef struct {
     IsoImage *iso;      /* NULL: a folder */
@@ -89,6 +89,7 @@ static int list(const char *path, ExchangeError *err)
 int nfs2_command(int argc, char **argv, ExchangeError *err)
 {
     if (argc == 3 && strcmp(argv[1], "list") == 0) return list(argv[2], err);
+    if (argc >= 2 && strcmp(argv[1], "track") == 0) return nfs2_track_command(argc, argv, err);
     exchange_fail(err, USAGE);
     return 0;
 }

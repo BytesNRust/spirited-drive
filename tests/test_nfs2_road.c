@@ -96,7 +96,12 @@ static void check_recentred(void)
 /* four lanes open on the right at once: the middle moves over five records and not in one step, and the road past 12 m wide is as wide as the file says */
 static void check_eased(void)
 {
-    Nfs3RoadPoint *p = read_circle(opens);
+    circle(data, opens);
+    for (int i = 0; i < POINTS; ++i) put_wall(data + TABLE + 8 + 36 * i + 28, 30);   /* room for the lanes that open */
+    Nfs3RoadPoint *p = NULL;
+    int count = 0;
+    ExchangeError read_err = {0};
+    CHECK(nfs2_road_read(data, SIZE, &p, &count, &read_err));
     if (p == NULL) return;
     double most = 0;
     for (int i = 0; i < POINTS; ++i) {
@@ -128,6 +133,23 @@ static void check_axis_eased(void)
     CHECK(p[0].position[0] - 100 < 0.8 && p[2].position[0] - p[3].position[0] < 1);
     CHECK(fabs(p[200].position[0] - 900) < 0.15);   /* elsewhere the circle is where it was */
     free(p);
+}
+
+/* a wall nearer than the lanes reach: the road is as wide as to the wall, and no narrower than a lane */
+static void check_inside_walls(void)
+{
+    static const double AT[2][2] = { { 4, 4 }, { 0.5, 3 } };   /* the left wall, the half road made of it */
+    for (int k = 0; k < 2; ++k) {
+        circle(data, both_two);
+        for (int i = 0; i < POINTS; ++i) put_wall(data + TABLE + 8 + 36 * i + 26, AT[k][0]);
+        Nfs3RoadPoint *p = NULL;
+        int count = 0;
+        ExchangeError err = {0};
+        CHECK(nfs2_road_read(data, SIZE, &p, &count, &err));
+        if (p == NULL) return;
+        CHECK(fabs(p[0].half - AT[k][1]) < 0.01);
+        free(p);
+    }
 }
 
 static void check_refusals(void)
@@ -181,12 +203,94 @@ static void check_damaged(void)
     }
 }
 
-int main(void)
+/* a ramp of 90 % over sixteen records: its height is spread to the neighbours until no step is steeper than asked; the ring stays closed, the plan and the
+ * mean height do not move, and a road that was within the limit is left as it was */
+static void check_grades(void)
 {
+    Nfs3RoadPoint *p = read_circle(both_two);
+    if (p == NULL) return;
+    CHECK_EQ_INT(nfs2_road_tame_grades(p, POINTS, 62), 0);
+    const double step = 2 * M_PI * RADIUS / POINTS;
+    for (int i = 100; i < POINTS; ++i) {
+        double up = i < 116 ? (i - 99) * step * 0.9 : 16 * step * 0.9 - (i - 115) * step * 0.9 * 16 / (POINTS - 115);
+        p[i].position[1] += up;
+    }
+    double before = 0, after = 0, x = p[108].position[0];
+    for (int i = 0; i < POINTS; ++i) before += p[i].position[1];
+    CHECK(nfs2_road_tame_grades(p, POINTS, 62) > 0);
+    for (int i = 0; i < POINTS; ++i) {
+        const double *a = p[i].position, *b = p[(i + 1) % POINTS].position;
+        CHECK(fabs(b[1] - a[1]) <= 0.6201 * hypot(b[0] - a[0], b[2] - a[2]));
+        after += a[1];
+    }
+    CHECK(fabs(before - after) < 1e-3 && p[108].position[0] == x);
+    free(p);
+}
+
+/* two parts of the road nearer than 30 m in plan and far apart along it: the two names of the nodes; a round track has none */
+static void check_crossing(void)
+{
+    enum { N = 401 };
+    static TrackGenNode nodes[N];
+    int a = -1, b = -1;
+    for (int eight = 0; eight < 2; ++eight) {
+        for (int i = 0; i < N; ++i) {
+            const double t = 2 * M_PI * (i % (N - 1)) / (N - 1);
+            const double x = 300 * sin(t), z = eight ? 200 * sin(2 * t) : 300 * (1 - cos(t));
+            nodes[i].position[0] = (int32_t)lround(x * 65536), nodes[i].position[2] = (int32_t)lround(z * 65536);
+            nodes[i].position[1] = i < (N - 1) / 2 ? 0 : 20 * 65536;   /* a bridge is a crossing too */
+        }
+        const int found = nfs2_road_crossing(nodes, N, &a, &b);
+        CHECK_EQ_INT(found, eight);
+    }
+    CHECK(a >= 0 && b > a && b - a > 40 && N - 1 - (b - a) > 40);
+}
+
+/* the made-up disc of studio_nfs2_track.sh: TR02 a level circle, TR04 the circle with a ramp steeper than the game takes, TR03 a figure of eight that goes
+ * over itself */
+static void shape(uint8_t d[SIZE], int which)
+{
+    circle(d, both_two);
+    for (int i = 0; i < POINTS; ++i) {
+        uint8_t *r = d + TABLE + 8 + 36 * i;
+        const double t = 2 * M_PI * i / POINTS;
+        if (which == 4) {
+            const double step = 2 * M_PI * RADIUS / POINTS, up = i < 100 || i >= 116 ? 0 : (i - 99) * step * 0.9;
+            put_fixed(r + 4, 20 + (i >= 116 ? 16 * step * 0.9 * (POINTS - i) / (POINTS - 115.0) : up));
+        } else if (which == 3) {
+            const double dx = 300 * cos(t), dz = 400 * cos(2 * t), length = hypot(dx, dz);
+            put_fixed(r, 100 + 300 * sin(t)), put_fixed(r + 4, 20 + 10 * (1 - cos(t))), put_fixed(r + 8, 300 + 200 * sin(2 * t));
+            put_unit(r + 15, dx / length, 0, dz / length);
+            put_unit(r + 18, dz / length, 0, -dx / length);
+        }
+    }
+}
+
+static int write_disc(const char *dir)
+{
+    static const int TRACKS[] = { 2, 3, 4 };
+    for (int k = 0; k < 3; ++k) {
+        char path[1024];
+        snprintf(path, sizeof path, "%s/GAMEDATA/TRACKS/SE/TR%02d.COL", dir, TRACKS[k]);
+        FILE *f = fopen(path, "wb");
+        if (f == NULL) return 0;
+        shape(data, TRACKS[k]);
+        const int ok = fwrite(data, 1, SIZE, f) == SIZE;
+        if (fclose(f) != 0 || !ok) return 0;
+    }
+    return 1;
+}
+
+int main(int argc, char **argv)
+{
+    if (argc == 3 && strcmp(argv[1], "--disc") == 0) return write_disc(argv[2]) ? 0 : 1;
+    check_grades();
+    check_crossing();
     check_symmetric();
     check_recentred();
     check_eased();
     check_axis_eased();
+    check_inside_walls();
     check_refusals();
     check_damaged();
     return TEST_REPORT();
