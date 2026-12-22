@@ -3,10 +3,12 @@
 #ifndef TNFS_TRACK_EDITOR_MASK_TEX_H
 #define TNFS_TRACK_EDITOR_MASK_TEX_H
 
+#include "formats/car_bank_walk.h"
+
 #include <stddef.h>
 #include <stdint.h>
 
-enum { MASK_TEX_LIST = 32, MASK_TEX_NAME = 8 };
+enum { MASK_TEX_LIST = 2 * CAR_BANK_MAX_TEXTURES, MASK_TEX_NAME = 8 };   /* a list holds both banks */
 
 typedef struct {
     int level;                    /* 0 the high detail bank, 1 the low one */
