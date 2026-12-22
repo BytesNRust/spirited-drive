@@ -9,7 +9,7 @@
 #include <stdlib.h>
 #include <string.h>
 
-enum { ENTRIES_MOST = 128, HEAD = 16, ENTRY = 8, IMAGE_4BPP = 0x40, CLUT = 0x23, CLUT_ENTRIES = 16, COLOURS_MOST = 250, SIDE_MOST = 256,
+enum { ENTRIES_MOST = 128, HEAD = 16, ENTRY = 8, IMAGE_4BPP = 0x40, IMAGE_8BPP = 0x41, CLUT = 0x23, CLUT_ENTRIES = 16, COLOURS_MOST = 250, SIDE_MOST = 256,
        /* BGR555: pure green marks a tail light's lit area, which the PS1 game recolours in the race; ours is a dark red lamp */
        LAMP_KEY = 0x03E0, LAMP_RED = 18 | 2 << 5 | 3 << 10 };
 
@@ -101,6 +101,50 @@ static uint32_t pictures_of(const uint8_t *psh, size_t size, ExchangeError *err)
     return count;
 }
 
+static int colours_of_4bpp(const uint8_t *tex, size_t length, Od1Picture *out, ExchangeError *err)
+{
+    Palette pal = { { 0 }, 0 };
+    uint8_t *indexes = picture(tex, length, &pal, &out->w, &out->h, NULL, err);
+    if (indexes == NULL) return 0;
+    const size_t n = (size_t)out->w * (size_t)out->h;
+    out->pixels = malloc(n * sizeof *out->pixels);
+    if (out->pixels == NULL) return free(indexes), exchange_fail(err, "out of memory"), 0;
+    for (size_t k = 0; k < n; k++) {
+        const uint32_t colour = indexes[k] == 0xFF ? 0 : indexes[k] == CAR_BRAKE_LAMP_ENTRY ? LAMP_KEY : pal.colour[indexes[k]];
+        out->pixels[k] = (uint16_t)(indexes[k] == 0xFF ? 0 : colour | 0x8000);
+    }
+    free(indexes);
+    return 1;
+}
+
+/* as picture(), with its 256 colours; rows are whole VRAM halfwords */
+static int colours_of_8bpp(const uint8_t *tex, size_t length, Od1Picture *out, ExchangeError *err)
+{
+    if (length < HEAD) return exchange_fail(err, "a picture runs out"), 0;
+    out->w = (int)le16(tex + 4), out->h = (int)le16(tex + 6);
+    const size_t stride = ((size_t)out->w + 1) / 2 * 2;
+    if (out->w == 0 || out->h == 0 || out->w > SIDE_MOST || out->h > SIDE_MOST || HEAD + stride * (size_t)out->h > length)
+        return exchange_fail(err, "a picture runs out"), 0;
+    size_t at = le24(tex + 1);
+    while (at >= HEAD && at + HEAD <= length && tex[at] != CLUT) {
+        const size_t len = le24(tex + at + 1);
+        if (len == 0 || len > length - at) break;
+        at += len;
+    }
+    if (at < HEAD || at + HEAD > length || tex[at] != CLUT) return exchange_fail(err, "a picture with no colours"), 0;
+    const uint32_t colours = le16(tex + at + 4);   /* as many as it uses: 64 on the disc's wheels */
+    if (colours == 0 || colours > 256 || at + HEAD + 2 * colours > length) return exchange_fail(err, "a picture with no colours"), 0;
+    out->pixels = malloc((size_t)out->w * (size_t)out->h * sizeof *out->pixels);
+    if (out->pixels == NULL) return exchange_fail(err, "out of memory"), 0;
+    for (int y = 0; y < out->h; y++)
+        for (int x = 0; x < out->w; x++) {
+            const uint32_t i = tex[HEAD + (size_t)y * stride + (size_t)x];
+            const uint32_t colour = i < colours ? le16(tex + at + HEAD + 2 * i) : 0;
+            out->pixels[y * out->w + x] = (uint16_t)(colour == 0 ? 0 : colour | 0x8000);
+        }
+    return 1;
+}
+
 int od1_picture(const uint8_t *psh, size_t size, const char name[4], Od1Picture *out, ExchangeError *err)
 {
     const uint32_t count = pictures_of(psh, size, err);
@@ -110,17 +154,7 @@ int od1_picture(const uint8_t *psh, size_t size, const char name[4], Od1Picture 
         const uint8_t *tex;
         size_t length;
         if (!entry_of(psh, size, count, i, &tex, &length)) return exchange_fail(err, "a picture past the end"), 0;
-        Palette pal = { { 0 }, 0 };
-        uint8_t *indexes = picture(tex, length, &pal, &out->w, &out->h, NULL, err);
-        if (indexes == NULL) return 0;
-        const size_t n = (size_t)out->w * (size_t)out->h;
-        out->pixels = malloc(n * sizeof *out->pixels);
-        if (out->pixels == NULL) return free(indexes), exchange_fail(err, "out of memory"), 0;
-        for (size_t k = 0; k < n; k++) {
-            const uint32_t colour = indexes[k] == 0xFF ? 0 : indexes[k] == CAR_BRAKE_LAMP_ENTRY ? LAMP_KEY : pal.colour[indexes[k]];
-            out->pixels[k] = (uint16_t)(indexes[k] == 0xFF ? 0 : colour | 0x8000);
-        }
-        free(indexes);
+        if (!(length > 0 && tex[0] == IMAGE_8BPP ? colours_of_8bpp(tex, length, out, err) : colours_of_4bpp(tex, length, out, err))) return 0;
         out->x = (int)le16(tex + 8), out->y = (int)le16(tex + 10);
         return 1;
     }
