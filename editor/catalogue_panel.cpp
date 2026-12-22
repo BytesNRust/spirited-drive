@@ -18,12 +18,12 @@ void catalogue_panel(App *a)
     if (!ImGui::BeginPopupModal(TITLE, nullptr, ImGuiWindowFlags_AlwaysAutoResize | ImGuiWindowFlags_NoSavedSettings)) return;
     const float wide = ImGui::GetFontSize() * 26.0f;
     ImGui::SetNextItemWidth(wide);
-    const char *chosen = c.licence >= 0 ? mod_ini_licence(c.licence) : "Choose a licence...";
+    const char *chosen = c.licence >= 0 ? mod_ini_licence_label(mod_ini_licence(c.licence)) : "Choose a licence...";
     const bool combo = ImGui::BeginCombo("Licence", chosen);
     ui_probe("catalogue_licence");
     if (combo) {
         for (int i = 0; mod_ini_licence(i) != nullptr; ++i) {
-            if (ImGui::Selectable(mod_ini_licence(i), i == c.licence)) c.licence = i;
+            if (ImGui::Selectable(mod_ini_licence_label(mod_ini_licence(i)), i == c.licence)) c.licence = i;
             char probe[32];
             snprintf(probe, sizeof probe, "catalogue_licence_%d", i);
             ui_probe(probe);
@@ -31,7 +31,7 @@ void catalogue_panel(App *a)
         ImGui::EndCombo();
     }
     ImGui::SameLine();
-    help_marker("What others may do with your mod. CC0: anything. CC-BY: with your name. CC-BY-SA: with your name, changes shared the same way. GPL: for code.");
+    help_marker("What others may do with your mod. CC0: anything. CC-BY: with your name. CC-BY-SA: with your name, changes shared the same way. GPL: for code. No licence from its owner: somebody else's content, taken down if they ask.");
     ImGui::SetNextItemWidth(wide);
     ImGui::InputText("Description", c.description, sizeof c.description);
     ui_probe("catalogue_description");

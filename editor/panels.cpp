@@ -581,7 +581,7 @@ static void card_fields(App *a)
     ImGui::InputText("##card_description", p->description, sizeof p->description);
     ui_probe("card_description");
     gameplay_label("Licence", "card_licence_help", "What others may do with your track. Left out, the card says nothing; sending to the catalogue asks for one.");
-    const bool open = ImGui::BeginCombo("##card_licence", p->licence[0] != '\0' ? p->licence : "Not given");
+    const bool open = ImGui::BeginCombo("##card_licence", p->licence[0] != '\0' ? mod_ini_licence_label(p->licence) : "Not given");
     ui_probe("card_licence");
     if (!open) return;
     if (ImGui::Selectable("Not given", p->licence[0] == '\0')) p->licence[0] = '\0';
@@ -589,7 +589,7 @@ static void card_fields(App *a)
     for (int i = 0; mod_ini_licence(i) != nullptr; ++i) {
         char probe[24];
         snprintf(probe, sizeof probe, "card_lic_%d", i);
-        if (ImGui::Selectable(mod_ini_licence(i), strcmp(p->licence, mod_ini_licence(i)) == 0)) snprintf(p->licence, sizeof p->licence, "%s", mod_ini_licence(i));
+        if (ImGui::Selectable(mod_ini_licence_label(mod_ini_licence(i)), strcmp(p->licence, mod_ini_licence(i)) == 0)) snprintf(p->licence, sizeof p->licence, "%s", mod_ini_licence(i));
         ui_probe(probe);
     }
     ImGui::EndCombo();

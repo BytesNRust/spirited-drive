@@ -29,6 +29,11 @@ cmp -s "$track/build/catalogue/shot-1.png" "$work/s.png" || fail "the track's pi
 out=$(run --frames 30 "$track" --steps "$fill,ui-click:catalogue_send,$open,status" 2>&1) || fail "Track, again: $out"
 echo "$out" | grep -q 'save your changes first' && fail "the track is unsaved right after sending: $out"
 
+# somebody else's content is sent as such: the card and the form carry the identifier
+out=$(run --frames 30 "$track" --steps "$open,ui-click:catalogue_licence,ui-click:catalogue_licence_4,ui-click:catalogue_send,status" 2>&1) || fail "Third party: $out"
+echo "$out" | grep -qF "&licence=LicenseRef-third-party" || fail "third party: no identifier in the form: $out"
+grep -qx 'licence=LicenseRef-third-party' "$track/project.ini" || fail "third party: not in project.ini"
+
 # a kit car: Deliver > Zip's table comes first; the address when the zip is written, none when it is cancelled
 out=$(run --frames 10 --steps new-car:0 2>&1) || fail "New car: $out"
 kit="$ws/cars/car-supra"

@@ -137,6 +137,8 @@ int mod_ini_paints_parse(const char *value, ModPaint *paints, int *count, char *
  * is only kept, never refused for it): the list is what a shared mod needs */
 const char *mod_ini_licence(int i);
 int mod_ini_licence_listed(const char *licence);
+/* what a person reads for `licence`: itself, or for LicenseRef-third-party (somebody else's content) that its owner gave no licence */
+const char *mod_ini_licence_label(const char *licence);
 
 /* 1 when `id` is a usable mod id (the rule above) */
 int mod_ini_id_ok(const char *id);

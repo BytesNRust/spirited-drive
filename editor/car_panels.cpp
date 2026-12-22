@@ -105,13 +105,13 @@ void word_row(App *a, int field, const char *none, const char *const *words, int
     const bool sound = field == CE_SOUND_FROM;   // its row also has «Listen»
     ImGui::SetNextItemWidth(sound ? -(ImGui::CalcTextSize("Listen").x + 2 * ImGui::GetStyle().FramePadding.x + ImGui::GetStyle().ItemSpacing.x) : -FLT_MIN);
     if (bad != nullptr) ImGui::PushStyleColor(ImGuiCol_FrameBg, ImVec4(0.45f, 0.10f, 0.10f, 1.0f));
-    if (ImGui::BeginCombo("##w", now[0] != '\0' ? now : none)) {
+    if (ImGui::BeginCombo("##w", now[0] != '\0' ? mod_ini_licence_label(now) : none)) {
         if (none != nullptr) {
             if (ImGui::Selectable(none, now[0] == '\0')) car_edit_set(&a->edit, field, "");
             if (field == CE_LICENCE) ui_probe("licence_none");
         }
         for (int i = 0; i < word_count; ++i) {
-            if (ImGui::Selectable(words[i], strcmp(now, words[i]) == 0)) car_edit_set(&a->edit, field, words[i]);
+            if (ImGui::Selectable(mod_ini_licence_label(words[i]), strcmp(now, words[i]) == 0)) car_edit_set(&a->edit, field, words[i]);
             if (field == CE_LICENCE) {
                 char probe[24];
                 snprintf(probe, sizeof probe, "licence_%d", i);

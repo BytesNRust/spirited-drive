@@ -21,7 +21,7 @@ Then one `[entry]` section per mod, up to 2000, each `id` once:
 | `id`, `name`, `version`, `author` | as in the zip's `mod.ini` ([mod format](mod-format.md)), with its limits |
 | `type` | `tweak`, `car` or `track` |
 | `format` | the zip's `format=`, 1 when not given. A game that reads less says the mod needs a newer one |
-| `licence` | the licence's identifier, up to 32 of `A-Z a-z 0-9 . _ - +`. The catalogue takes `CC0-1.0`, `CC-BY-4.0`, `CC-BY-SA-4.0` and `GPL-3.0-or-later` |
+| `licence` | the licence's identifier, up to 32 of `A-Z a-z 0-9 . _ - +`. The catalogue takes `CC0-1.0`, `CC-BY-4.0`, `CC-BY-SA-4.0` and `GPL-3.0-or-later`, and `LicenseRef-third-party` for somebody else's content that came with no licence: the Manager and Studio show it as "no licence from its owner", and such a mod is taken down when its owner asks |
 | `description` | optional, up to 400 bytes |
 | `requires_cd` | optional, `yes` or `no` (when not given): whether installing needs the files of the original CD |
 | `url` | the zip's download |
