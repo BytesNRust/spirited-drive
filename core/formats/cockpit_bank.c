@@ -26,6 +26,23 @@ static int points(const uint8_t *data, size_t size, const uint8_t *at, int read)
     return -1;
 }
 
+static int32_t s16(const uint8_t *b) { return (int16_t)(b[0] | b[1] << 8); }
+
+/* dash's ten points, placed as the load places them (the record's words + the shape's hotspot + its place), inside the picture: points 0 and 1
+ * are the mirror's box, whose picture is made that size (drive_mirror_start), and the wide screen's sums take the others (drive_wide.c) */
+static int dash_points_inside(const uint8_t *data, const uint8_t *dash)
+{
+    size_t o = (size_t)(dash - data);
+    while ((le32(data + o) & 0xff) != POINTS) o += le32(data + o) >> 8;   /* points() has found it */
+    int64_t x[DASH_POINTS], y[DASH_POINTS];
+    for (int k = 0; k < DASH_POINTS; k++) {
+        x[k] = (int64_t)(int32_t)le32(data + o + 8 + 8 * k) + s16(dash + 8) + s16(dash + 0xc);
+        y[k] = (int64_t)(int32_t)le32(data + o + 12 + 8 * k) + s16(dash + 0xa) + s16(dash + 0xe);
+        if (x[k] < 0 || x[k] >= DASH_W || y[k] < 0 || y[k] >= DASH_H) return 0;
+    }
+    return x[1] >= x[0] && y[1] >= y[0];
+}
+
 static int fail(char *why, size_t cap, const char *what, const char *name)
 {
     snprintf(why, cap, what, name);
@@ -48,6 +65,7 @@ int cockpit_bank_check(const uint8_t *data, size_t size, int digits, char *why, 
         if (at > size || size - at < PALETTE_BYTES) return fail(why, why_cap, "%s has no palette", "'dash'");
     }
     if (points(data, size, dash, DASH_POINTS) < DASH_POINTS) return fail(why, why_cap, "'%s' lacks its ten points", "dash");
+    if (!dash_points_inside(data, dash)) return fail(why, why_cap, "%s points are not inside the picture, the first two the mirror's corners", "'dash'");
     const char *const gauges[] = { "tach", "sped" };
     for (int i = 0; i < 2; i++) {
         const int n = points(data, size, shape(data, gauges[i]), 0);
