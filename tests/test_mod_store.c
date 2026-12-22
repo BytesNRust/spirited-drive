@@ -216,6 +216,18 @@ static void test_what_is_never_replaced(void)
     CHECK(!mod_store_install(missing, &got, old, sizeof old, why, sizeof why));
 }
 
+#ifdef _WIN32
+/* a junction at `rel` of the player's folder to the folder `target` */
+static void make_junction(const char *rel, const char *target)
+{
+    char cmd[1200];
+    int n = snprintf(cmd, sizeof cmd, "mklink /J \"%s/%s\" \"%s\" >NUL", pref, rel, target);
+    for (int i = 0; i < n; i++)
+        if (cmd[i] == '/' && i > 8) cmd[i] = '\\';   /* mklink takes no forward slashes; "/J" is its own */
+    CHECK_EQ_INT(system(cmd), 0);
+}
+#endif
+
 static void test_mods_not_a_folder(void)
 {
     fresh();
@@ -236,6 +248,29 @@ static void test_mods_not_a_folder(void)
     CHECK(stat(inside, &st) != 0);   /* nothing written through the link */
     snprintf(inside, sizeof inside, "%s/.staging", elsewhere);
     CHECK(stat(inside, &st) != 0);
+#else   /* a junction: Windows' folder link that needs no privilege */
+    fresh();
+    char elsewhere[400];
+    snprintf(elsewhere, sizeof elsewhere, "%s/elsewhere", base);
+    make_dirs(elsewhere);
+    make_junction("mods", elsewhere);
+    CHECK(!mod_store_install(tweak_zip("a.zip", "twk", "0.1", "track TR1 B\n"), &got, old, sizeof old, why, sizeof why));
+    char inside[500];
+    snprintf(inside, sizeof inside, "%s/twk", elsewhere);
+    struct stat st;
+    CHECK(stat(inside, &st) != 0);   /* nothing written through the junction */
+    snprintf(inside, sizeof inside, "%s/.staging", elsewhere);
+    CHECK(stat(inside, &st) != 0);
+    /* a junction inside a tree that is removed goes, what it points at stays */
+    fresh();
+    snprintf(inside, sizeof inside, "%s/kept.txt", elsewhere);
+    FILE *f = fopen(inside, "wb");
+    CHECK(f != NULL);
+    if (f != NULL) fclose(f);
+    CHECK(platform_user_mkdirs("mods/old"));
+    make_junction("mods/old/link", elsewhere);
+    CHECK(platform_user_remove_tree("mods/old") && !exists("mods/old"));
+    CHECK(stat(inside, &st) == 0);
 #endif
 }
 
