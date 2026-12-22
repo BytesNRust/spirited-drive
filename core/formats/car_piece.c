@@ -1,5 +1,7 @@
 /* See car_piece.h. */
 #include "formats/car_piece.h"
+#include "formats/cockpit_bank.h"
+#include "formats/fmm.h"
 
 #include "formats/engine_wav.h"
 #include "formats/car_ai.h"
@@ -508,6 +510,25 @@ static void sounds_ok(const FileSet *files, Report *r)
         report_add(r, "PIECE.SOUND", 1, "%s needs %s", CAR_PIECE_ENGINE_OFF_WAV, CAR_PIECE_ENGINE_WAV);
 }
 
+/* PIECE.DASH: its own cockpit, when it brings one: what the race reads of it (cockpit_bank.h, fmm.h) */
+static void cockpit_ok(const ModInfo *card, const FileSet *files, Report *r)
+{
+    enum { SCREEN_W = 640, SCREEN_H = 480, DIGIT_MODEL = 3 };   /* cockpit_load: the ZR-1's cockpit model shows its speed in digits */
+    char paths[CAR_PIECE_DASH_FILES][CAR_PIECE_PATH];
+    car_piece_dash_paths(card->stem, paths);
+    const SetFile *f[CAR_PIECE_DASH_FILES];
+    int any = 0;
+    for (int i = 0; i < CAR_PIECE_DASH_FILES; i++) any |= (f[i] = find_any_case(files, paths[i])) != NULL;
+    if (!any) return;
+    const int digits = car_piece_model_of_word(card->dash_from) == DIGIT_MODEL;
+    for (int i = 0; i < CAR_PIECE_DASH_FILES; i++) {
+        char why[128];
+        if (f[i] == NULL) report_add(r, "PIECE.DASH", i, "%s is not in the piece: its own cockpit is all four files", paths[i]);
+        else if (i % 2 == 0 && !cockpit_bank_check(f[i]->data, f[i]->size, digits, why, sizeof why)) report_add(r, "PIECE.DASH", i, "%s: %s", paths[i], why);
+        else if (i % 2 != 0 && fmm_check(f[i]->data, f[i]->size, SCREEN_W, SCREEN_H) != 0) report_add(r, "PIECE.DASH", i, "%s: the mask reads or writes outside the 640 x 480 screen", paths[i]);
+    }
+}
+
 int car_piece_assist_key_ok(const char *key)
 {
     return key[0] == '\0' || strcmp(key, "yes") == 0 || strcmp(key, "no") == 0;
@@ -559,6 +580,7 @@ int car_piece_check(const ModInfo *card, const FileSet *files, Report *r)
     picture_ok(files, "gallery.png", CAR_PIECE_GALLERY_W, CAR_PIECE_GALLERY_H, 0, "PIECE.PICTURE", r);
     photos_ok(card, files, r);
     sounds_ok(files, r);
+    cockpit_ok(card, files, r);
     skins_ok(files, found[0] ? find_any_case(files, paths[0]) : NULL, r);
     return report_fatal_count(r) == fatal_before;
 }
