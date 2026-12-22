@@ -71,8 +71,10 @@ run narrow     restomod 4:3  0 1
 run narrowbare restomod 4:3  0 0
 run stock      stock    21:9 0 1
 run stockbare  stock    21:9 0 0
-run fov        restomod 21:9 5 1
-run fovbare    restomod 21:9 5 0
+run fov        restomod 21:9 20 1
+run fovbare    restomod 21:9 20 0
+run fovlow     restomod 21:9 -10 1
+run fovlowbare restomod 21:9 -10 0
 run stalk      restomod 21:9 0 1 '' back
 run stalkmoved restomod 21:9 0 1 '500 130' back
 run hidden     restomod 21:9 0 1 '' car '' '800 415 830 415 830 435 800 435'
@@ -164,7 +166,12 @@ def outside(a, b, x0, y0, x1, y1):
 check(outside("nine", "ninehide", 684, 336, 724, 376) == 0, "a hide= line changes the 911 away from its box (%d pixels)" % outside("nine", "ninehide", 684, 336, 724, 376))
 # the middle is the CD's dash at its size: the 4:3 frame's, 240 columns in and 25 rows down
 check(box("wide", 440, 425, 640, 470) == box("narrow", 200, 400, 400, 445), "the middle is not the 4:3 dash at its own size")
-for a, b, what in (("narrow", "narrowbare", "4:3"), ("stock", "stockbare", "Stock"), ("fov", "fovbare", "field of view +5")):
+# another field of view: the world is seen wider or closer, the dash and its art stay where they are (as the original's)
+for n in ("fov", "fovlow"):
+    check(ppm(n) != ppm(n + "bare"), "%s: no art with the field of view changed" % n)
+    for x0, y0, x1, y1 in ((20, 340, 180, 420), (1000, 440, 1100, 465)):   # inside the made art's two blocks
+        check(box(n, x0, y0, x1, y1) == box("wide", x0, y0, x1, y1), "%s: the art at column %d is not where it is at the default view" % (n, x0))
+for a, b, what in (("narrow", "narrowbare", "4:3"), ("stock", "stockbare", "Stock")):
     check(ppm(a) == ppm(b), "the art changed the picture at " + what)
 sys.exit(bad)
 PY
