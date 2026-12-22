@@ -42,7 +42,7 @@ static bool is_link(const char *path)
 
 /* the folders of the player's folder that may change, and what is in them: the installed mods, their backups, the folders of mods set aside as unreadable,
  * the editions (dep59 4b) */
-static const char *const CHANGED[] = { "mods", "mods_backup", "mods_unreadable", "editions" };
+static const char *const CHANGED[] = { "mods", "mods_backup", "mods_unreadable", "editions", "tournaments" };
 
 /* 1 when the first part of the clean path `clean` is one of CHANGED */
 static bool may_change(const char *clean)
@@ -60,7 +60,7 @@ static bool tree_path_for(const char *rel, char out[TREE_PATH], bool change)
     char clean[1024], dir[1200];
     if (rel == NULL || !modpath_clean(rel, clean, sizeof clean) || strcmp(clean, rel) != 0) return false;
     if (change && !may_change(clean)) {
-        port_log("platform: %s is not below mods/, mods_backup/, mods_unreadable/ or editions/: not changed\n", clean);
+        port_log("platform: %s is not below mods/, mods_backup/, mods_unreadable/, editions/ or tournaments/: not changed\n", clean);
         return false;
     }
     if (sdl3_user_dir(dir, sizeof dir) == NULL) return false;
