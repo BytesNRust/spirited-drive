@@ -29,6 +29,7 @@
 #include "project.h"
 #include "psd_job.h"
 #include "selection.h"
+#include "source_keys.h"
 #include "race_sheet.h"
 #include "session.h"
 #include "track_undo.h"
@@ -258,7 +259,7 @@ typedef struct {
     int tex_far, tex_pick;       /* the far model's bank; the texture Resize changes (index into mask.tex) */
     int model_import_kind;       /* the change Undo would take back: 0 a model, 1 a texture, 2 the wheels */
     unsigned long model_import_seq;   /* the step number (edit_seq.h) of the import Undo would take back, 0 for none */
-    char source[3][APP_PATH];    /* Settings > Sources: the kept folders, indexed as editor/sources.h (TNFS CD, AW6, NFS3); "" none */
+    char source[SOURCE_COUNT][APP_PATH];   /* Settings > Sources: the kept folders, indexed by editor/source_keys.h; "" none */
     char cd_auto[APP_PATH];      /* the CD folder found without the kept one: what Clear goes back to */
     int cd_given;                /* --cd DIR: wins over the kept TNFS source */
     int cd_found;                /* export_src.cd has the game's files (looked at when it is set, not every frame) */
