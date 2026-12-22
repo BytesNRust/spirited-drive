@@ -17,7 +17,7 @@ fail() { echo "FAIL: $*" >&2; failures=$((failures + 1)); }
 [ -f "$orig/SIMDATA/MISC/AL1.TRI" ] || { echo "skip: no AL1.TRI"; exit 77; }
 
 disc="$work/disc"
-mkdir -p "$disc/GAMEDATA/TRACKS/SE"
+mkdir -p "$disc/GAMEDATA/TRACKS/SE" "$disc/GAMEDATA/TRACKS/PC"
 "$maker" --disc "$disc" || { echo "FAIL: the made-up disc"; exit 1; }
 piece="$work/piece"
 "$studio" nfs2 track "$disc" TR02 "$piece" --data "$orig" >"$work/log" 2>&1 || fail "nfs2 track: $(cat "$work/log")"
@@ -27,6 +27,12 @@ done
 speeds=$(od -An -tu1 -j $((0x15b0c)) -N 6 "$piece/SIMDATA/MISC/S0021.TRI" | tr -s ' \n' ' ')
 [ "$speeds" = " 56 27 36 56 27 36 " ] || fail "the computer's speeds are '$speeds'"
 "$maker" --raised "$piece/SIMDATA/MISC/S0021.TRI" >"$work/log" 2>&1 || fail "the land beside the road is not the disc's: $(cat "$work/log")"
+art=0
+for fam in "$piece"/SIMDATA/*TRACKFM/S0021_001.FAM; do
+    "$maker" --dressed "$fam" || fail "the ground's picture is not the disc's in $fam"
+    art=$((art + 1))
+done
+[ "$art" -gt 0 ] || fail "the piece has no FAM"
 "$studio" validate "$piece" >"$work/log" 2>&1 || fail "it does not validate: $(cat "$work/log")"
 grep -q '^error' "$work/log" && fail "validate reported errors: $(cat "$work/log")"
 "$studio" nfs2 track "$disc" TR02 "$piece" --data "$orig" >/dev/null 2>"$work/log" && fail "a second run overwrote the piece"
@@ -47,6 +53,16 @@ steep="$work/steep"
 grep -qi steep "$work/log" || fail "it does not say the ramps were eased: $(cat "$work/log")"
 "$studio" validate "$steep" >"$work/log" 2>&1 || fail "the steep one does not validate: $(cat "$work/log")"
 grep -q '^error' "$work/log" && fail "the steep one has errors: $(cat "$work/log")"
+
+mv "$disc/GAMEDATA/TRACKS/PC/TR020.QFS" "$work/TR020.QFS"
+"$studio" nfs2 track "$disc" TR02 "$work/plain" --data "$orig" >"$work/log" 2>&1 || fail "a disc without the track's pictures: $(cat "$work/log")"
+for fam in "$work/plain"/SIMDATA/*TRACKFM/S0021_001.FAM; do
+    "$maker" --dressed "$fam" && fail "pictures the disc lacks in $fam"
+done
+echo junk > "$disc/GAMEDATA/TRACKS/PC/TR020.QFS"
+"$studio" nfs2 track "$disc" TR02 "$work/none" --data "$orig" >/dev/null 2>"$work/log" && fail "damaged pictures were accepted"
+grep -q picture "$work/log" || fail "the refusal does not name the pictures: $(cat "$work/log")"
+mv "$work/TR020.QFS" "$disc/GAMEDATA/TRACKS/PC/TR020.QFS"
 
 over="$work/over"
 "$studio" nfs2 track "$disc" TR03 "$over" --data "$orig" >"$work/log" 2>&1 || fail "a track that goes over itself: $(cat "$work/log")"

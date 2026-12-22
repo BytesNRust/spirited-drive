@@ -80,7 +80,7 @@ int nfs3_track_import(const char *disc, int number, const char *donor, const cha
                    (speeds = malloc(3 * (size_t)((count - 1) / 4))) != NULL;
     if (ok) {
         nfs3_road_speeds(nodes, count, speeds);
-        ok = track_new_ring(nodes, count, speeds, NULL, donor, data, stem, id != NULL ? id : own_id, name != NULL ? name : own_name, piece, force, err);
+        ok = track_new_ring(nodes, count, speeds, NULL, NULL, donor, data, stem, id != NULL ? id : own_id, name != NULL ? name : own_name, piece, force, err);
     } else if (err->message[0] == '\0') {
         exchange_fail(err, "out of memory");
     }

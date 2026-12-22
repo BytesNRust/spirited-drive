@@ -155,7 +155,7 @@ static int build(const Args *a, ExchangeError *err)
     uint8_t *bytes = NULL;
     size_t len = 0;
     if (ok) {
-        const FamSource src = { p.terrain, p.terrain_count, p.scenery, p.scenery_count, &p.horizon, p.letters, p.fence, NULL, 0 };
+        const FamSource src = { p.terrain, p.terrain_count, p.scenery, p.scenery_count, &p.horizon, p.letters, p.fence, NULL, 0, 0 };
         ok = fam_build(&src, &bytes, &len, err) && fsio_write_file(a->out, bytes, len, a->force, err);
     }
     if (ok) printf("%s: %zu bytes, %zu terrain textures, %zu scenery textures\n", a->out, len, p.terrain_count, p.scenery_count);

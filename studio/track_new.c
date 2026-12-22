@@ -23,6 +23,7 @@ typedef struct {
     int node_count;
     const uint8_t *speeds;       /* with `nodes`: the computer's speed table, 3 bytes a segment */
     const TrackGenGround *ground; /* with `nodes`: the land beside the road; NULL: the donor's */
+    const TrackNewDress *dress;   /* with `nodes`: the art in place of the donor's; NULL: the donor's */
 } Args;
 
 /* a piece's card on disk, read before --force writes it again: its parsed keys, and the lines of the keys the generator does not write */
@@ -94,11 +95,19 @@ static int stem_ok(const char *stem)
 }
 
 /* Adds `real` (a path in the data root) to the set as `SIMDATA/<dir>/<new_name>`. */
-static int add_copy(FileSet *set, const char *real, const char *dir, const char *new_name, ExchangeError *err)
+static int add_copy(FileSet *set, const char *real, const char *dir, const char *new_name, const TrackNewDress *dress, ExchangeError *err)
 {
     size_t size = 0;
     uint8_t *data = fsio_read_file(real, &size, err);
     if (data == NULL) return 0;
+    if (dress != NULL) {   /* the donor's art replaced */
+        uint8_t *donor = data;
+        const size_t donor_size = size;
+        data = NULL;
+        const int made = dress->fam(dress->context, donor, donor_size, &data, &size, err);
+        free(donor);
+        if (!made) return 0;
+    }
     char name[PATH_MAX];
     snprintf(name, sizeof name, "SIMDATA/%s/%s", dir, new_name);
     const int ok = fileset_add(set, name, data, size);
@@ -109,7 +118,7 @@ static int add_copy(FileSet *set, const char *real, const char *dir, const char 
 
 /* The FAMs of the template: STEM_*.FAM in the three track-family directories. */
 /* `piece` (a piece's stem, or NULL): only the files that piece may carry */
-static int add_fams(FileSet *set, const char *data, const char *stem, const char *new_stem, const char *piece, ExchangeError *err)
+static int add_fams(FileSet *set, const char *data, const char *stem, const char *new_stem, const char *piece, const TrackNewDress *dress, ExchangeError *err)
 {
     static const char *const dirs[] = { "NTRACKFM", "ETRACKFM", "GTRACKFM" };
     const size_t stem_len = strlen(stem);
@@ -132,7 +141,7 @@ static int add_fams(FileSet *set, const char *data, const char *stem, const char
                 snprintf(rel_name, sizeof rel_name, "SIMDATA/%s/%s", dirs[d], renamed);
                 if (!track_piece_owns(piece, rel_name)) continue;
             }
-            if (!add_copy(set, real, dirs[d], renamed, err)) { closedir(handle); return 0; }
+            if (!add_copy(set, real, dirs[d], renamed, dress, err)) { closedir(handle); return 0; }
         }
         closedir(handle);
     }
@@ -257,7 +266,7 @@ static int track_new_generic(const Args *a, ExchangeError *err)
     static const char *const dirs[] = { "ETRACKFM", "GTRACKFM" };   /* the day art, the English and the German folder, the same file */
     for (size_t d = 0; d < 2; ++d) {
         snprintf(name, sizeof name, "%s_001.FAM", new_stem);
-        if (!add_copy(&set, a->fam, dirs[d], name, err)) goto done;
+        if (!add_copy(&set, a->fam, dirs[d], name, NULL, err)) goto done;
     }
     if (!add_card(&set, a, piece_stem, &kept, err) || !fsio_write_tree(a->out, &set, a->force, err)) goto done;
     printf("track piece %s (stem %s): %d segments from our own template and %s; %zu files in %s; pack it with: tnfs-studio mod pack %s OUT.zip, or install the folder\n",
@@ -308,6 +317,7 @@ static int track_new(const Args *a, ExchangeError *err)
     if ((tri = fsio_read_file(real, &tri_size, err)) == NULL) goto done;
     if (a->nodes != NULL) {
         if (!track_generate_ring_ground(a->nodes, a->node_count, tri, tri_size, a->ground, &made, &made_size, err)) goto done;
+        if (a->dress != NULL && !a->dress->tri(a->dress->context, made, made_size, err)) goto done;
         memcpy(made + SPEED_TABLE_AT, a->speeds, 3 * (size_t)((a->node_count - 1) / 4));
     } else if (!track_generate((const char *)layout, layout_size, tri, tri_size, &made, &made_size, err)) {
         char detail[sizeof err->message];
@@ -321,9 +331,9 @@ static int track_new(const Args *a, ExchangeError *err)
     snprintf(rel, sizeof rel, "SIMDATA/MISC/%sINFO", stem);
     if (fsio_find_ci(a->data, rel, real, sizeof real)) {
         snprintf(name, sizeof name, "%sINFO", new_stem);
-        if (!add_copy(&set, real, "MISC", name, err)) goto done;
+        if (!add_copy(&set, real, "MISC", name, NULL, err)) goto done;
     }
-    if (!add_fams(&set, a->data, stem, new_stem, a->piece ? piece_stem : NULL, err)) goto done;
+    if (!add_fams(&set, a->data, stem, new_stem, a->piece ? piece_stem : NULL, a->dress, err)) goto done;
     if (a->piece && !add_card(&set, a, piece_stem, &kept, err)) goto done;
     if (!fsio_write_tree(a->out, &set, a->force, err)) goto done;
     if (a->piece) printf("track piece %s (stem %s): %d segments built from %s; %zu files in %s; pack it with: tnfs-studio mod pack %s OUT.zip, or install the folder\n",
@@ -339,11 +349,11 @@ done:
     return ok;
 }
 
-int track_new_ring(const TrackGenNode *nodes, int count, const uint8_t *speeds, const TrackGenGround *ground, const char *slot, const char *data, const char *stem, const char *id, const char *name,
+int track_new_ring(const TrackGenNode *nodes, int count, const uint8_t *speeds, const TrackGenGround *ground, const TrackNewDress *dress, const char *slot, const char *data, const char *stem, const char *id, const char *name,
                    const char *out, int force, ExchangeError *err)
 {
     if (has_line_break(name)) { exchange_fail(err, "--name is one line of text"); return 0; }
-    const Args a = { .nodes = nodes, .node_count = count, .speeds = speeds, .ground = ground, .slot = slot, .data = data, .stem = stem, .id = id, .name = name, .out = out, .force = force, .piece = 1 };
+    const Args a = { .nodes = nodes, .node_count = count, .speeds = speeds, .ground = ground, .dress = dress, .slot = slot, .data = data, .stem = stem, .id = id, .name = name, .out = out, .force = force, .piece = 1 };
     return track_new(&a, err);
 }
 

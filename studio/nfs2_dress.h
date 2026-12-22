@@ -1,0 +1,21 @@
+/* SPDX-License-Identifier: GPL-3.0-or-later */
+/* The ground of an NFS II track in its own pictures: the generated TRI's strips numbered (formats/track_dress.h) and the donor's FAMs rebuilt with the pictures
+ * the .TRK's polygons show (formats/nfs2_art.h, read from the player's disc), under the donor's horizon. No scenery and no objects. */
+#ifndef TNFS_STUDIO_NFS2_DRESS_H
+#define TNFS_STUDIO_NFS2_DRESS_H
+
+#include "formats/nfs2_art.h"
+#include "formats/nfs3_frd.h"
+#include "formats/nfs3_surface.h"
+#include "studio/track_new.h"
+
+typedef struct Nfs2Dress Nfs2Dress;
+
+/* The dressing for track `number` of the disc, over its land (`quads`, `surface`; `start`: the nodes' origin in the disc's metres; all kept, not owned).
+ * NULL with *absent 1 when the disc has no pictures for the track, NULL with err otherwise. */
+Nfs2Dress *nfs2_dress_new(const char *disc, int number, const Nfs3Frd *quads, const Nfs3Surface *surface, const double *start, int *absent, ExchangeError *err);
+/* the callbacks for track_new_ring; valid while `d` is */
+TrackNewDress nfs2_dress_callbacks(Nfs2Dress *d);
+void nfs2_dress_free(Nfs2Dress *d);
+
+#endif
