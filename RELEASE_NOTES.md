@@ -20,6 +20,8 @@ On the first start, Spirited Drive Manager asks for your CD (a folder with its f
 - **Every tuning row for any device.** Controls Setup, Controller, Tuning now shows every row whatever the device is: a gamepad can set Wheel rotation and the wheel's force rows, and a wheel base the pad's rows. Wheel rotation under 360 degrees now also works on a stick or pad, for a quicker full steer.
 - **Device type.** A new row under Controller, between Device and Test: Auto (what the device says it is), Wheel or Gamepad. Use it when a wheel is read as something else, for example a wheel base in a console (PS4 or PS5) compatibility mode: set it to Wheel and the wheel's rows and menu buttons appear. Refs #549.
 - **Added cars with many textures.** A car's masks now reach every one of its textures, not only the first 32, so an added car with more shows its masked paint, glass and lamps on all of them.
+- **Digital speed with the ZR-1's cockpit.** An added car that borrows the ZR-1's cockpit now shows its digital speed.
+- **Distance on added tracks.** Added and imported tracks now show the right distance and average speed.
 
 ## Always in the workshop
 
