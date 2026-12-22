@@ -88,6 +88,37 @@ static void test_bitmap_pixels(void)
     CHECK(!shape_bank_valid(bank, size));
 }
 
+/* a side of 32768 or more: the readers take the sides as signed, so it must be refused even when the pixels fit (one side 0) */
+static void test_signed_sides(void)
+{
+    size_t size = good_bank();
+    put16(bank + HEADER + 2 * ENTRY + 4, 0), put16(bank + HEADER + 2 * ENTRY + 6, 0xffff);
+    CHECK(!shape_bank_valid(bank, size));
+    good_bank();
+    put16(bank + HEADER + 2 * ENTRY + 4, 0x8000), put16(bank + HEADER + 2 * ENTRY + 6, 0);
+    CHECK(!shape_bank_valid(bank, size));
+}
+
+/* a bitmap or a palette that runs into the next shape: the race remaps pixels and tints palettes in place, so it would rewrite that
+ * shape's header after the bank was checked */
+static void test_overlap(void)
+{
+    const uint32_t first = HEADER + 3 * ENTRY, second = first + SHAPE_HEADER + 32, third = second + SHAPE_HEADER + 32;
+    const uint32_t size = third + SHAPE_HEADER + PALETTE;
+    shpi(size, 3);
+    entry(0, "one ", first, 0x7b, 8, 4);
+    entry(1, "two ", second, 0x7b, 8, 4);
+    entry(2, "!pal", third, 0x22, 256, 3);
+    CHECK(shape_bank_valid(bank, size));
+    entry(0, "one ", first, 0x7b, 49, 1);   /* one byte into 'two ' */
+    CHECK(!shape_bank_valid(bank, size));
+    entry(0, "one ", first, 0x7b, 8, 4);
+    entry(1, "two ", third - 8, 0x7b, 0, 0);   /* a header across the next shape's */
+    CHECK(!shape_bank_valid(bank, size));
+    entry(1, "two ", first, 0x7b, 8, 4);   /* two names of one shape */
+    CHECK(shape_bank_valid(bank, size));
+}
+
 /* a palette, or a shape named "!pal" (read as one), with fewer than 768 bytes; a shape of a type the game does not draw */
 static void test_palettes_and_types(void)
 {
@@ -127,6 +158,8 @@ static void test_dash_paint_refuses(void)
 int main(void)
 {
     test_dash_paint_refuses();
+    test_signed_sides();
+    test_overlap();
     test_good_bank();
     test_header();
     test_offsets();

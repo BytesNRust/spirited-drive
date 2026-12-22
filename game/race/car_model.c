@@ -1,4 +1,5 @@
 #include "game/race/car_model.h"
+#include "formats/shape_bank.h"
 #include "game/race/car_registry.h"
 
 
@@ -118,7 +119,8 @@ static CarLoadResult open_level(CarLoad *m, RacePalette *pal, int level)
     if (chunk_child(&m->file, 2 * (uint32_t)level, &orip) != CHUNK_OK || mesh_open(&m->mesh[level], &orip) != MESH_OK)
         return CAR_LOAD_FILE;
     m->has_bank[level] = chunk_child(&m->file, 2 * (uint32_t)level + 1, &shpi) == CHUNK_OK &&
-                         shpi.kind == CHUNK_KIND_BITMAP && fsh_open(&m->bank[level], shpi.data, shpi.size) == FSH_OK;
+                         shpi.kind == CHUNK_KIND_BITMAP && shape_bank_valid(shpi.data, shpi.size) &&
+                         fsh_open(&m->bank[level], shpi.data, shpi.size) == FSH_OK;
     uint8_t *shape = bank_shape(m, level, PAL_NAME);
     if (shape == NULL) return CAR_LOAD_PALETTE;
     m->palette[level] = shape + SHAPE_DATA;
