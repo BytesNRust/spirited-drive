@@ -78,7 +78,10 @@ static int shelves(Atlas *a, int width)
 
 static int place(Atlas *a, ExchangeError *err)
 {
-    for (int width = 256; width <= ATLAS_WIDEST; width *= 2) {
+    int first = 256;
+    for (int i = 0; i < a->n; i++)
+        while (a->t[i].w > first) first *= 2;   /* no wider than ATLAS_WIDEST / 2 (read_textures) */
+    for (int width = first; width <= ATLAS_WIDEST; width *= 2) {
         const int used = shelves(a, width);
         if (used > width) continue;
         int height = 1;
