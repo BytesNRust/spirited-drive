@@ -29,6 +29,14 @@ static int wheel_of(const Od1Picture *half, Od1Dash *out)
     return 1;
 }
 
+/* rows as columns: the S54B's pillar is stored so, wider than it is tall (rows and columns swapped, it meets the pillar on its board) */
+static void stand_up(Od1Part *part, const uint16_t *pixels, int w, int h)
+{
+    part->w = h, part->h = w;
+    for (int y = 0; y < w; y++)
+        for (int x = 0; x < h; x++) part->pixels[y * h + x] = pixels[x * w + y];
+}
+
 /* a piece the bank may lack; one too big is left out */
 static void part_of(const uint8_t *psh, size_t size, const char name[4], Od1Part *out)
 {
@@ -59,6 +67,10 @@ int od1_dash_compose(const uint8_t *psh, size_t size, Od1Dash *out, ExchangeErro
     const int fits = wheel_of(&p, out);
     free(p.pixels);
     part_of(psh, size, "pila", &out->pillar);
+    if (out->pillar.w > out->pillar.h) {
+        const Od1Part lying = out->pillar;
+        stand_up(&out->pillar, lying.pixels, lying.w, lying.h);
+    }
     part_of(psh, size, "topp", &out->roof);
     part_of(psh, size, "mirr", &out->mirror);
     return fits ? 1 : (exchange_fail(err, "a dashboard whose wheel is too big"), 0);

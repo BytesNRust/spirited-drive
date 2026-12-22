@@ -8,10 +8,10 @@
 #include <string.h>
 
 /* sh01 (2x1: red, see-through) at 0,0; sh02 (2x1: green, black) at 2,1; ster (2x1: blue, red): the wheel's left half */
-static size_t build_dash(uint8_t *f)
+static size_t build_dash_with(uint8_t *f, int pillar_w, int pillar_h, const uint8_t *pd)
 {
     const uint16_t a[16] = { 0, 0x001F }, b[16] = { 0, 0x02E0, 0x8000 }, c[16] = { 0, 0x7C00, 0x001F };
-    const uint8_t pa[] = { 0x01, 0x00 }, pb[] = { 0x21, 0x00 }, pc[] = { 0x21, 0x00 }, pd[] = { 0x11, 0x00 };
+    const uint8_t pa[] = { 0x01, 0x00 }, pb[] = { 0x21, 0x00 }, pc[] = { 0x21, 0x00 };
     const struct { const char *name; const uint8_t *pixels; const uint16_t *clut; int x, y; } in[] = {
         { "sh01", pa, a, 0, 0 }, { "sh02", pb, b, 2, 1 }, { "ster", pc, c, 0, 0 },
         { "pila", pd, a, 265, 32 }, { "topp", pb, b, 0, 0 }, { "mirr", pa, a, -8, 31 } };
@@ -21,12 +21,20 @@ static size_t build_dash(uint8_t *f)
     size_t at = 64;
     for (int i = 0; i < 6; i++) {
         memcpy(f + 16 + 8 * i, in[i].name, 4), od1_put32(f + 20 + 8 * i, (uint32_t)at);
-        const size_t n = od1_build_picture(f + at, 2, 1, in[i].pixels, in[i].clut);
+        const int pillar = i == 3;
+        const size_t n = od1_build_picture(f + at, pillar ? pillar_w : 2, pillar ? pillar_h : 1, in[i].pixels, in[i].clut);
         od1_put16(f + at + 8, (unsigned)in[i].x), od1_put16(f + at + 10, (unsigned)in[i].y);
         at += n;
     }
     od1_put32(f + 4, (uint32_t)at);
     return at;
+}
+
+/* the same with an upright pillar, 1x2 */
+static size_t build_dash(uint8_t *f)
+{
+    static const uint8_t upright[] = { 0x01, 0x00, 0x01, 0x00 };
+    return build_dash_with(f, 1, 2, upright);
 }
 
 static void puts_the_pieces_in_their_places(void)
@@ -52,7 +60,7 @@ static void the_pieces_of_the_windscreen_are_read(void)
     ExchangeError err = { { 0 } };
     Od1Dash *d = malloc(sizeof *d);
     CHECK_EQ_INT(od1_dash_compose(f, size, d, &err), 1);
-    CHECK(d->pillar.w == 2 && d->pillar.x == 265 && d->pillar.y == 32 && d->pillar.pixels[0] == 0x801F);
+    CHECK(d->pillar.w == 1 && d->pillar.h == 2 && d->pillar.x == 265 && d->pillar.y == 32 && d->pillar.pixels[0] == 0x801F);
     CHECK(d->roof.w == 2 && d->roof.x == 0 && d->roof.y == 0 && d->roof.pixels[1] == 0x8000);
     CHECK(d->mirror.w == 2 && d->mirror.x == -8 && d->mirror.y == 31);
     free(d);
@@ -128,6 +136,24 @@ static void a_wheel_is_turned_about_its_centre(void)
     CHECK_EQ_INT(rgba[4 * (15 + 2) + 1], 248);   /* green below */
 }
 
+/* one car's pillar is stored with its rows as columns: wider than it is tall, unlike any pillar */
+static void a_pillar_stored_on_its_side_is_stood_up(void)
+{
+    static const uint8_t lying[] = { 0x01, 0x00, 0x11, 0x00 };   /* 3x2: red, -, - / red, red, - */
+    uint8_t f[1024];
+    const size_t size = build_dash_with(f, 3, 2, lying);
+    ExchangeError err = { { 0 } };
+    Od1Dash *d = malloc(sizeof *d);
+    CHECK_EQ_INT(od1_dash_compose(f, size, d, &err), 1);
+    CHECK_EQ_INT(d->pillar.w, 2);
+    CHECK_EQ_INT(d->pillar.h, 3);
+    CHECK_EQ_INT(d->pillar.pixels[0], 0x801F);
+    CHECK_EQ_INT(d->pillar.pixels[1], 0x801F);
+    CHECK_EQ_INT(d->pillar.pixels[2], 0);
+    CHECK_EQ_INT(d->pillar.pixels[3], 0x801F);
+    free(d);
+}
+
 static void a_bank_without_the_pieces_is_refused(void)
 {
     uint8_t f[512];
@@ -145,6 +171,7 @@ int main(void)
     the_wheel_is_its_half_and_its_mirror();
     the_pieces_of_the_windscreen_are_read();
     an_8bpp_wheel_is_read();
+    a_pillar_stored_on_its_side_is_stood_up();
     a_piece_is_drawn_twice_the_size();
     a_wheel_is_turned_about_its_centre();
     a_bank_without_the_pieces_is_refused();

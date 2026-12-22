@@ -148,8 +148,27 @@ static void refuses_what_is_not_a_bank(void)
     CHECK(bank == NULL);
 }
 
+/* one of the PS1's cars has 130 pictures in its cockpit's bank */
+static void reads_a_bank_of_130_pictures(void)
+{
+    enum { PICTURES = 130, FIRST = 16 + 8 * PICTURES };
+    static uint8_t f[FIRST + 128];
+    memcpy(f, "SHPP", 4);
+    od1_put32(f + 8, PICTURES);
+    const uint16_t clut[16] = { 0, 0x001F };
+    const uint8_t pixels[] = { 0x11, 0x00 };
+    const size_t size = FIRST + od1_build_picture(f + FIRST, 2, 1, pixels, clut);
+    for (int i = 0; i < PICTURES; i++) memcpy(f + 16 + 8 * i, i + 1 < PICTURES ? "sh00" : "last", 4), od1_put32(f + 20 + 8 * i, FIRST);
+    Od1Picture p = { 0 };
+    ExchangeError err = { { 0 } };
+    CHECK_EQ_INT(od1_picture(f, size, "last", &p, &err), 1);
+    CHECK_EQ_INT(p.w, 2);
+    free(p.pixels);
+}
+
 int main(void)
 {
+    reads_a_bank_of_130_pictures();
     converts_the_pictures();
     the_lamp_key_is_a_red_lamp();
     an_empty_picture_is_see_through();

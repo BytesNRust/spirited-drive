@@ -123,6 +123,36 @@ static void the_mask_is_where_the_road_shows(void)
 /* the game paints the dials' boxes over the wheel, so each wheel frame brings the piece of itself that lies on each box */
 /* where the PS1 game puts them (its program: the board at (-16, 128), the wheel's centre (160, 241) and radius 94, the needle (182, 184),
  * on a 320 x 240 screen), so the wheel's rim passes over the dials and leaves them in sight */
+/* the wheel and the needle's centre (the rev counter's) are the PS1 game's own tables', drawn at twice their size */
+static void every_car_of_the_disc_has_its_measures(void)
+{
+    static const struct { const char *code; int wheel_x, wheel_y, radius, needle_x, needle_y; } CARS[] = {
+        { "KPGC", 324, 466, 176, 282, 400 }, { "BCNR", 320, 482, 188, 364, 368 }, { "KHGC", 332, 472, 168, 260, 368 },
+        { "EHR", 324, 474, 184, 362, 366 },  { "KBNR", 318, 460, 192, 362, 396 }, { "KDR", 316, 428, 192, 372, 356 },
+        { "PGC", 326, 480, 172, 242, 414 },  { "S54B", 320, 468, 160, 252, 368 },
+    };
+    for (size_t i = 0; i < sizeof CARS / sizeof CARS[0]; i++) {
+        const Od1Measures *m = od1_measures(CARS[i].code);
+        CHECK(m != NULL);
+        if (m == NULL) continue;
+        CHECK_EQ_INT(m->board_x, -32);
+        CHECK_EQ_INT(m->board_y, 256);
+        CHECK_EQ_INT(m->wheel_x, CARS[i].wheel_x);
+        CHECK_EQ_INT(m->wheel_y, CARS[i].wheel_y);
+        CHECK_EQ_INT(m->wheel_radius, CARS[i].radius);
+        CHECK_EQ_INT(m->tach.x, CARS[i].needle_x);
+        CHECK_EQ_INT(m->tach.y, CARS[i].needle_y);
+        const int dx = m->speedo.x - m->tach.x, dy = m->speedo.y - m->tach.y, apart = m->speedo.radius + m->tach.radius;
+        CHECK(dx * dx + dy * dy >= apart * apart);       /* two dials, not one over the other */
+        const Od1Dial *dials[] = { &m->speedo, &m->tach };
+        for (int g = 0; g < 2; g++) {
+            const Od1Dial *d = dials[g];
+            CHECK(d->x - d->radius >= 0 && d->x + d->radius < 640 && d->y - d->radius >= m->board_y && d->y + d->radius < 480);
+            CHECK(d->per_100 > 0 && d->sweep > 180 && d->sweep < 360);
+        }
+    }
+}
+
 static void the_dials_are_in_sight_over_the_wheels_rim(void)
 {
     const Od1Measures *m = od1_measures("BCNR");
@@ -275,6 +305,7 @@ int main(void)
 {
     makes_files_the_game_takes();
     the_mask_is_where_the_road_shows();
+    every_car_of_the_disc_has_its_measures();
     the_dials_are_in_sight_over_the_wheels_rim();
     the_wheel_stays_before_the_dials();
     the_windscreen_has_its_roof_pillar_and_mirror();
