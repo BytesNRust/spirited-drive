@@ -67,7 +67,7 @@ static size_t make_geo(uint8_t *out, size_t cap, const char *roof_texture)
 }
 
 /* an SHPI of a palette (0 clear, 1 a pure green, 2 one with some red and blue as the disc's paint has, 3 red) and two 4 x 2 bitmaps: a000 half green half red, a001 all red with a clear corner */
-static size_t make_bank(uint8_t *out, size_t cap)
+static size_t make_bank_wide(uint8_t *out, size_t cap, int wide)
 {
     memset(out, 0, cap);
     memcpy(out, "SHPI", 4);
@@ -79,7 +79,7 @@ static size_t make_bank(uint8_t *out, size_t cap)
     for (int i = 0; i < 3; i++) {
         memcpy(out + dir + (size_t)i * 8, names[i], 4);
         put_le32(out + dir + (size_t)i * 8 + 4, (uint32_t)at);
-        const int w = i == 0 ? 256 : 4, h = i == 0 ? 1 : 2;
+        const int w = i == 0 ? 256 : i == 1 ? wide : 4, h = i == 0 ? 1 : 2;
         const size_t payload = i == 0 ? 1024 : (size_t)(w * h);
         out[at] = i == 0 ? 0x2A : 0x7B;
         put_le16(out + at + 4, w), put_le16(out + at + 6, h);
@@ -89,13 +89,15 @@ static size_t make_bank(uint8_t *out, size_t cap)
             memcpy(data, colours, sizeof colours);
         } else {
             static const uint8_t half[8] = { 1, 2, 3, 3, 2, 1, 3, 3 }, red[8] = { 0, 3, 3, 3, 3, 3, 3, 3 };
-            memcpy(data, i == 1 ? half : red, payload);
+            for (size_t k = 0; k < payload; k++) data[k] = (i == 1 ? half : red)[k % 8];
         }
         at += 16 + payload;
     }
     put_le32(out + 4, (uint32_t)at);
     return at;
 }
+
+static size_t make_bank(uint8_t *out, size_t cap) { return make_bank_wide(out, cap, 4); }
 
 static int count(const char *text, const char *line_start)
 {
@@ -148,6 +150,22 @@ static void test_model(void)
         png_free(mask.pixels);
     }
     CHECK(m.scale > 100 && m.scale < 150);
+    nfs3_model_free(&m);
+}
+
+static void test_wide_texture(void)
+{
+    static uint8_t file[8000], bank[8000];
+    const size_t size = make_geo(file, sizeof file, "a000"), bank_size = make_bank_wide(bank, sizeof bank, 512);   /* wider than the first sheet tried */
+    Nfs2Geo geo;
+    ExchangeError err = { { 0 } };
+    CHECK(nfs2_geo_read(file, size, &geo, &err));
+    Nfs3Model m;
+    CHECK(nfs2_model_make(&geo, bank, bank_size, &m, &err));
+    PngImage picture;
+    CHECK(png_read(m.png, m.png_len, &picture) == PNG_OK);
+    CHECK(picture.width >= 512);
+    png_free(picture.pixels);
     nfs3_model_free(&m);
 }
 
@@ -222,6 +240,7 @@ int main(int argc, char **argv)
 {
     if (argc == 3 && strcmp(argv[1], "write") == 0) return write_disc(argv[2]) ? 0 : 1;
     test_model();
+    test_wide_texture();
     test_broken();
     return TEST_REPORT();
 }
