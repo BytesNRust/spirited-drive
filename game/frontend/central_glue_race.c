@@ -91,6 +91,7 @@ void cg_race(void *ctx)
     cg_extras_apply();   /* port: a tournament's start (central_select.c) clears rally, explode, warrior and turbo */
     cg_tournament_variants_apply();   /* port (dep56): a Restomod tournament runs its variants, whatever 00433c58 cleared */
     cg_lunar_settle();   /* port (dep59 Lunar L2): the race runs the moon on Lunar's entry alone */
+    const int before_cup = cg_g.laps;
     const int cup = cg_cup_begin();   /* port: a tournament of ours: its conditions, its standings */
     ConfigDat *const config = config_current();
     const RaceSettings before = cg_settings_of();
@@ -134,12 +135,20 @@ void cg_race(void *ctx)
     if (*slot != 0) ea_picture_free(*slot);  /* Control Central makes its own next */
     *slot = 0;
     RaceSettings after = before;
-    if (config_dat_get_race(config, &after)) cg_settings_put(&after);
+    if (config_dat_get_race(config, &after)) {
+        if (cup) {   /* port: a tournament file's laps= are its race's, not the player's setting */
+            after.laps = before_cup;
+            config_dat_set_race(config, &after);
+        }
+        cg_settings_put(&after);
+    }
     if (level_kept) unlock_level_put_back(config, own_level, level_in);
     cg_level_read();
     cg_races_from_state();
     cg_extras_apply();   /* port: get_race zeroes the variants; the next race from the same Control Central keeps them */
     cg_tournament_variants_apply();
+    RaceSettings left = after;
+    if (cup && config_dat_get_race(config, &left)) port_log("mark:cup_laps after=%d\n", left.laps);
 }
 
 /* port: the host's last guest left the race: it stays in its game (link_reopen_alone) */

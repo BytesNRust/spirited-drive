@@ -46,6 +46,7 @@ int cg_cup_begin(void)
     tournament_cup_enter(cg_game_state, kept, &cg_cards.progress);
     racing = 1, raced_track = cg_g.track, raced_car = cg_g.player_car, laps_kept = cg_g.laps;
     cg_cup_variants();
+    port_log("mark:cup_laps before=%d\n", cg_g.laps);
     if (r->laps != 0) cg_g.laps = (int16_t)r->laps;
     port_conditions_force(1, (int)r->time, (int)r->weather);   /* the file's words are in the settings' order */
     port_log("mark:cup_round=%s %s\n", cg_cards.entry[cg_cards.at].id, r->track);
