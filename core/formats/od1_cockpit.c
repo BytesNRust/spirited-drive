@@ -5,15 +5,16 @@
 #include "formats/shpi_build.h"
 
 #include <math.h>
+#include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 
-enum { SCREEN_W = 640, SCREEN_H = 480, SCALE = 2, COLOURS = 48, FRAMES = 11, SHAPES_MOST = 32, DONOR_MOST = 128, POINTS = 0x7c, POINTS_MOST = 30,
+enum { SCREEN_W = 640, SCREEN_H = 480, SCALE = 2, COLOURS = 48, FRAMES = 11, SHAPES_MOST = 64, DONOR_MOST = 128, POINTS = 0x7c, POINTS_MOST = 30,
        PAL_AT = 16, PATCH_MARGIN = 6, MASK_BLOCKS = 5, LIST_AT = 24, LIST_HEAD = 20, RUN_SIZE = 8, TACH_MARKS = 10, MPH_MARKS = 19, KMH_MARKS = 15 };
 
 /* Measured on the disc's pictures, drawn twice their size: the BCNR's board starts 32 to the left of the screen, its dials are 56 rows down it. */
 static const Od1Measures MEASURES[] = {
-    { "BCNR", -32, 224, 325, 470, { 280, 336, 28, 100, 161, 290 }, { 368, 336, 28, 90, 29, 265 } },
+    { "BCNR", -32, 224, 325, 470, { 280, 336, 28, 100, 161, 290 }, { 368, 336, 28, 90, 29, 265 }, { 0, 94, 123, 139 } },
 };
 
 const Od1Measures *od1_measures(const char *code)
@@ -58,6 +59,11 @@ static const uint8_t *points_of(const ShpiDescEntry *e, size_t *len)
     return NULL;
 }
 
+static void put32(uint8_t *p, uint32_t v)
+{
+    for (int i = 0; i < 4; i++) p[i] = (uint8_t)(v >> (8 * i));
+}
+
 static int read_donor(const uint8_t *bytes, size_t size, Donor *d, ExchangeError *err)
 {
     static const char *const NEEDED[] = { "dash", "gate", "gbak", "smlt", "smdk", "bglt", "bgdk" };
@@ -94,11 +100,6 @@ static void indices_of(const uint8_t *rgba, size_t n, const uint8_t *pal6, uint8
 {
     for (size_t i = 0; i < n; i++)
         out[i] = rgba[4 * i + 3] >= FAM_SEEN_ALPHA ? nearest(pal6, rgba[4 * i], rgba[4 * i + 1], rgba[4 * i + 2]) : FAM_TRANSPARENT;
-}
-
-static void put32(uint8_t *p, uint32_t v)
-{
-    for (int i = 0; i < 4; i++) p[i] = (uint8_t)(v >> (8 * i));
 }
 
 /* a dial's points, relative to its patch at (x, y): a mark each `step` units (hundredths of what the dial turns by), then the needle's centre */
@@ -146,6 +147,28 @@ static int borrow(const Donor *d, const char *name, const uint8_t *pal6, ShpiDes
     return 1;
 }
 
+/* the game's mirror box (points 0 and 1) */
+static void mirror_box(uint8_t *record, const int box[4])
+{
+    if (record[4] < 2) return;
+    for (int i = 0; i < 4; i++) put32(record + 8 + 4 * i, (uint32_t)box[i]);
+}
+
+/* a piece of the PS1's screen on the game's, twice the size */
+static void draw_part(uint8_t *rgba, const Od1Part *p, int x, int y)
+{
+    od1_dash_draw(rgba, SCREEN_W, SCREEN_H, p->pixels, p->w, p->h, SCALE, SCALE * x, SCALE * y);
+}
+
+/* the roof's tile across the top, the dashboard, then the pillar and the mirror's frame */
+static void draw_screen(uint8_t *rgba, const Od1Dash *dash, const Od1Measures *m)
+{
+    for (int x = 0; dash->roof.w > 0 && x < SCREEN_W / SCALE; x += dash->roof.w) draw_part(rgba, &dash->roof, x, dash->roof.y);
+    od1_dash_draw(rgba, SCREEN_W, SCREEN_H, dash->board, OD1_BOARD_W, OD1_BOARD_H, SCALE, m->board_x, m->board_y);
+    draw_part(rgba, &dash->pillar, dash->pillar.x, dash->pillar.y);
+    draw_part(rgba, &dash->mirror, dash->mirror.x, dash->mirror.y);
+}
+
 /* the mask: the see-through pixels copied from the view, one list for the four the game may ask for */
 static uint8_t *mask_of(const uint8_t *dash, size_t *size)
 {
@@ -177,6 +200,17 @@ static uint8_t *mask_of(const uint8_t *dash, size_t *size)
     return out;
 }
 
+/* what of the wheel frame (at x, y on the screen) lies on a dial's patch; the game paints it back over the dial */
+static void cover_of(const uint8_t *wheel, int w, int h, int x, int y, const ShpiDescEntry *dial, uint8_t *out)
+{
+    memset(out, FAM_TRANSPARENT, (size_t)dial->width * dial->height);
+    for (int row = 0; row < dial->height; row++)
+        for (int col = 0; col < dial->width; col++) {
+            const int wx = dial->misc[2] + col - x, wy = dial->misc[3] + row - y;
+            if (wx >= 0 && wy >= 0 && wx < w && wy < h) out[row * dial->width + col] = wheel[wy * w + wx];
+        }
+}
+
 int od1_cockpit(const Od1Dash *dash, const Od1Measures *m, const uint8_t *donor_bytes, size_t donor_size, int kmh, Od1Cockpit *out, ExchangeError *err)
 {
     static const char *const FRAME_NAMES[FRAMES] = { "wstr", "wl06", "wl14", "wl22", "wl32", "wl45", "wr06", "wr14", "wr22", "wr32", "wr45" };
@@ -193,11 +227,12 @@ int od1_cockpit(const Od1Dash *dash, const Od1Measures *m, const uint8_t *donor_
     ShpiDescEntry e[SHAPES_MOST];
     uint8_t *owned[SHAPES_MOST] = { 0 }, palette[SHPI_PALETTE_BYTES], ours[SHPI_PALETTE_BYTES];
     size_t n = 0, held = 0;
+    uint8_t dash_rec[8 + 8 * 255];
     uint8_t *rgba = calloc(SCREEN_W * SCREEN_H, 4), *wheel_rgba = calloc((size_t)ww * (size_t)wh, 4);
     uint8_t *screen = malloc(SCREEN_W * SCREEN_H);
     int ok = rgba != NULL && wheel_rgba != NULL && screen != NULL && wh > 0;
     if (ok) {
-        od1_dash_draw(rgba, SCREEN_W, SCREEN_H, dash->board, OD1_BOARD_W, OD1_BOARD_H, SCALE, m->board_x, m->board_y);
+        draw_screen(rgba, dash, m);
         od1_dash_draw_turned(wheel_rgba, ww, wh, dash->wheel, dash->wheel_w, dash->wheel_h, SCALE, reach, reach, 0);
         const FamPicture pics[2] = { { SCREEN_W, SCREEN_H, rgba }, { (uint32_t)ww, (uint32_t)wh, wheel_rgba } };
         ok = fam_palette_cut(pics, 2, COLOURS, ours);
@@ -210,15 +245,21 @@ int od1_cockpit(const Od1Dash *dash, const Od1Measures *m, const uint8_t *donor_
 
         indices_of(rgba, SCREEN_W * SCREEN_H, palette, screen);
         e[n] = shape_of("dash", SCREEN_W, SCREEN_H, 0, 0, screen);
-        e[n].tail = points_of(donor_shape(donor, "dash"), &e[n].tail_len), n++;
+        const uint8_t *points = points_of(donor_shape(donor, "dash"), &e[n].tail_len);
+        memcpy(dash_rec, points, e[n].tail_len);
+        mirror_box(dash_rec, m->mirror);
+        e[n].tail = dash_rec, n++;
     }
     uint8_t dial_rec[2][8 + 8 * POINTS_MOST];
+    size_t dials[2] = { 0, 0 };                     /* where 'tach' and 'sped' are among the shapes */
+    char covers[2 * FRAMES][5];
     for (int g = 0; ok && g < 2; g++) {
         const Od1Dial *dial = g == 0 ? &m->tach : &m->speedo;
         const int r = dial->radius + PATCH_MARGIN, x = dial->x - r, y = dial->y - r, side = 2 * r;
         uint8_t *patch = owned[held++] = malloc((size_t)side * (size_t)side);
         if ((ok = patch != NULL) == 0) break;
         for (int row = 0; row < side; row++) memcpy(patch + row * side, screen + (y + row) * SCREEN_W + x, (size_t)side);
+        dials[g] = n;
         e[n] = shape_of(g == 0 ? "tach" : "sped", side, side, x, y, patch);
         /* 1024 rpm a mark; 20 km/h, or 10 mph, a mark */
         const int marks = g == 0 ? TACH_MARKS : kmh ? KMH_MARKS : MPH_MARKS;
@@ -236,6 +277,15 @@ int od1_cockpit(const Od1Dash *dash, const Od1Measures *m, const uint8_t *donor_
         od1_dash_draw_turned(wheel_rgba, ww, wh, dash->wheel, dash->wheel_w, dash->wheel_h, SCALE, reach, reach, FRAME_TURNS[i]);
         indices_of(wheel_rgba, (size_t)ww * (size_t)wh, palette, pixels);
         e[n++] = shape_of(FRAME_NAMES[i], ww, wh, wx, wy, pixels);
+        for (int g = 0; ok && g < 2; g++) {          /* 'tstr', 'tl06'... over the tach, 'sstr'... over the speedometer */
+            const ShpiDescEntry *dial = &e[dials[g]];
+            uint8_t *cover = owned[held++] = malloc((size_t)dial->width * dial->height);
+            if ((ok = cover != NULL) == 0) break;
+            cover_of(pixels, ww, wh, wx, wy, dial, cover);
+            char *name = covers[2 * i + g];
+            snprintf(name, 5, "%c%s", g == 0 ? 't' : 's', FRAME_NAMES[i] + 1);
+            e[n++] = shape_of(name, dial->width, dial->height, dial->misc[2], dial->misc[3], cover);
+        }
     }
     if (ok) {
         for (size_t i = 0; i < n; i++) e[i].dir_index = (uint32_t)i;
