@@ -487,7 +487,7 @@ static int at_once(App *a, const char *name, const double *arg)
         }
         return printf("source: no such source in %s\n", name), 0;
     }
-    if (strcmp(name, "sources") == 0) return printf("sources: tnfs=%s aw6=%s nfs3=%s cd=%s found=%d\n", a->source[0], a->source[1], a->source[2], a->export_src.cd, a->cd_found), 1;
+    if (strcmp(name, "sources") == 0) return printf("sources: tnfs=%s aw6=%s nfs3=%s od1=%s cd=%s found=%d\n", a->source[0], a->source[1], a->source[2], a->source[3], a->export_src.cd, a->cd_found), 1;
     if (strcmp(name, "tweak-list") == 0) {   /* the Edit tweak list's rows on stdout: name, kind, tweak, what changed */
         app_tweak_list_refresh(a);
         for (int i = 0; i < a->tweak_rows; ++i)

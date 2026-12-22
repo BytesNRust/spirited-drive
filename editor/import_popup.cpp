@@ -114,7 +114,7 @@ struct CarSource {
 
 CarSource g_disc[DISC_KINDS] = {
     { SOURCE_NFS3, "nfs3", "Need for Speed III cars", "Need for Speed III", "Choose your Need for Speed III folder in Settings first: the disc, or the folder that holds GAMEDATA.", {}, nullptr, "", 0 },
-    { SOURCE_OD1, "od1", "Over Drivin' Skyline cars", "Over Drivin'", "Choose your Over Drivin' Skyline Memorial folder in Settings first: the disc's image or its files.", {}, nullptr, "", 0 },
+    { SOURCE_OD1, "od1", "Over Drivin' Skyline cars", "Over Drivin'", "Choose your Over Drivin' Skyline Memorial folder in Settings first: the folder with the disc's image or its files.", {}, nullptr, "", 0 },
 };
 int g_donor;                 // car_piece_word_of_model
 int g_wheel_size = 100;

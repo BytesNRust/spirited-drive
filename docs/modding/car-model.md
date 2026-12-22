@@ -220,6 +220,14 @@ What an importer has to turn a model into, measured by `tests/test_car_import_la
 
 In the Studio: give the disc's folder in **Settings > Sources**, then **Import...** and the **Need for Speed III cars** tab. Tick the cars, pick the car whose grips and horn they take and the wheels' size, and press **Import**: each becomes a car project under **My projects**.
 
+## Cars of an Over Drivin' PS1 disc
+
+`tnfs-studio od1 list DISC` reads the cars of your own Over Drivin' Skyline Memorial (PlayStation) disc (its raw `.bin` or `.iso`, or the folder that holds the image or its files) and prints one line a car. The disc is only read.
+
+`tnfs-studio od1 import DISC COD PIECE` makes a car mod of one of them (`COD` as `list` names it): the disc's two meshes and its pictures, put on a copy of a donor car (`--donor`, default the Viper), with the disc's own `PDN` and `PBS` physics. The disc marks the lit area of a tail light with pure green; it becomes a dark red lamp. `--id`, `--name` (default `Skyline COD`), `--data`, `--port-data` and `--force` are as in `car new`. The disc's dashboards and sounds are not brought over: those stay the donor's.
+
+In the Studio: give the disc in **Settings > Sources**, then **Import...** and the **Over Drivin' Skyline cars** tab. Tick the cars and press **Import**: each becomes a car project under **My projects**.
+
 ## A car kit
 
 A kit is a car's sources as flat files, the folders of `core/formats/car_kit_paths.h` (the one place that spells them): `mod.ini` and `card.png`; `art-source/mesh/near.obj` and `far.obj` (the Blender OBJs, each with its `.mtl` and the `.<label>.png` copies Blender previews; the MTL's textures are `../../model/near/bank/`, which is not tested in Blender 3.6) and `art-source/masks/` (the PSDs); `model/near/bank/` (the bank's flat files, "A texture bank" above; the textures stay at the kit's top), the same under `model/far/`; `art-generated/model/near/mesh/` (mesh_export's tables, the same for `far`); `specs/specs.tsv` and `specs/pdn.tsv` (optional); `art-generated/car_masks/<tex>_mask.png` (`_lo` for the far bank) and `art-generated/dash_masks/`, grey, with no stem level; `photos/`; and `build/`, which a build writes and anything may delete. `tnfs-studio car kit PIECE KIT` lays a car piece out as one; `tnfs-studio car build KIT` makes `build/piece/` (the piece as the game installs it: the stem level of the masks added back) and `build/<id>.zip` from the sources alone, with no donor and no binary to start from, and writes nothing else.
