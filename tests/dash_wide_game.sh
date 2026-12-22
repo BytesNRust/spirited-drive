@@ -73,6 +73,7 @@ run stock      stock    21:9 0 1
 run stockbare  stock    21:9 0 0
 run fov        restomod 21:9 20 1
 run fovbare    restomod 21:9 20 0
+run fovmirror  restomod 21:9 20 1 '500 130'
 run fovlow     restomod 21:9 -10 1
 run fovlowbare restomod 21:9 -10 0
 run stalk      restomod 21:9 0 1 '' back
@@ -172,7 +173,10 @@ check(min(box("fov", 100, 362, 250, 430)) > 200, "fov +20: the art's left block 
 check(box("fov", 20, 362, 80, 420) == box("fovbare", 20, 362, 80, 420) or min(box("fov", 20, 362, 80, 420)) <= 200, "fov +20: the art is still at the default view's place")
 check(min(box("fovlow", 10, 300, 100, 325)) > 200, "fov -10: the art's left block is not where the grown dash puts it")
 check(min(box("wide", 10, 300, 100, 325)) <= 200, "the check above holds at the default view too")
-# the right-edge mirror stays where it is
+# a mirror the art places hangs from the zoomed roof: lower, toward the middle and smaller
+check(box("fovmirror", 340, 62, 436, 100) == box("fov", 340, 62, 436, 100), "fov +20: the art's mirror is still at the default view's place")
+check(box("fovmirror", 370, 130, 470, 180) != box("fov", 370, 130, 470, 180), "fov +20: the art's mirror did not follow the dash")
+# one the art does not place stays at the right edge
 for n in ("fov", "fovlow"):
     check(box(n, 1119, 80, 1120, 125) == box("wide", 1119, 80, 1120, 125), "%s: the mirror moved" % n)
 for a, b, what in (("narrow", "narrowbare", "4:3"), ("stock", "stockbare", "Stock")):

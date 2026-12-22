@@ -167,8 +167,12 @@ static int kept(int v, int most) { return v > most ? (most > 0 ? most : 0) : v <
 
 void dash_wide_mirror_at(int x, int top, int width, int drop, int mirror_w, int *out_x, int *out_y)
 {
-    *out_x = kept(x - (DASH_WIDE_W - width) / 2 - mirror_w / 2, width - mirror_w);
-    *out_y = kept(top - DASH_WIDE_Y + drop, DASH_WIDE_H);
+    /* its place on the art, as the field of view's zoom moves it: the mirror stays hung from the roof; no higher than under the HUD bars */
+    const double zoom = screen_dash_zoom_now();
+    const int centre = (int)floor(screen_dash_frame_x(width, x - (DASH_WIDE_W - width) / 2));
+    const int line = (int)floor(screen_dash_frame_y(top - DASH_WIDE_Y + drop));
+    *out_x = kept(centre - mirror_w / 2, width - mirror_w);
+    *out_y = kept(zoom != 1.0 && line < HUD_BAR_HEIGHT ? HUD_BAR_HEIGHT : line, DASH_WIDE_H);
 }
 
 int dash_wide_hide_read(const char *text, size_t size, DashWidePoly *box, int room)
