@@ -49,7 +49,7 @@ for disc in "$work/disc" "$work/disc.iso"; do
     cfm=$(find "$piece" -name NFULL.CFM | head -n 1)
     [ -n "$cfm" ] || fail "no CFM"
     ! cmp -s "$cfm" "$donor" || fail "the CFM is still the donor's"
-    [ ! -e "$piece/nfs3_source" ] || fail "the converted model was left in the piece"
+    [ ! -e "$piece/disc_source" ] || fail "the converted model was left in the piece"
     grep -qx "abs=yes" "$piece/mod.ini" || fail "the card does not say the car has ABS"
     grep -qx "paints=Scarlet:ff0000,Sea Blue:0000ff" "$piece/mod.ini" || fail "the card does not offer the disc's colours"
     # the showroom's slides, their black bars cut, and the first as Control Central's card

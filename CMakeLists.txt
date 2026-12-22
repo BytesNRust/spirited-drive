@@ -181,6 +181,7 @@ add_library(tnfs_core STATIC
     core/formats/od1_bank.c
     core/formats/od1_mesh.c
     core/formats/nfs2_geo.c
+    core/formats/nfs2_model.c
     core/formats/nfs3.c
     core/formats/nfs3_model.c
     core/formats/nfs3_fedata.c
@@ -1069,7 +1070,7 @@ if(NOT EMSCRIPTEN)
     else()
         set(TNFS_CARD_SHOT studio/car_card_shot.c)
     endif()
-    add_library(tnfs_tools STATIC studio/fsio.c studio/slot.c studio/track_new.c studio/help.c studio/car_new.c studio/car_import.c studio/car_resize.c studio/car_texture.c studio/car_wheel.c studio/car_kit.c studio/track_kit.c studio/track_kit_object.c studio/car_kit_check.c studio/car_view.c studio/car_card.c ${TNFS_CARD_SHOT} studio/car_masks.c studio/mod_validate.c studio/mod_pack.c studio/fam_command.c studio/pack_tree.c studio/nfs3.c studio/nfs3_track.c studio/nfs2.c studio/nfs2_track.c studio/od1.c)
+    add_library(tnfs_tools STATIC studio/fsio.c studio/slot.c studio/track_new.c studio/help.c studio/car_new.c studio/car_import.c studio/car_resize.c studio/car_texture.c studio/car_wheel.c studio/car_kit.c studio/track_kit.c studio/track_kit_object.c studio/car_kit_check.c studio/car_view.c studio/car_card.c ${TNFS_CARD_SHOT} studio/car_masks.c studio/mod_validate.c studio/mod_pack.c studio/fam_command.c studio/pack_tree.c studio/nfs3.c studio/nfs3_track.c studio/nfs2.c studio/nfs2_track.c studio/od1.c studio/disc_import.c)
     target_include_directories(tnfs_tools PUBLIC .)
     target_link_libraries(tnfs_tools PUBLIC tnfs_core)
     target_compile_options(tnfs_tools PRIVATE ${TNFS_WARNINGS})
@@ -2168,8 +2169,13 @@ foreach(name wheel_forces replay_fine fine_queue fine_steer added_gallery_tints 
     target_link_libraries(test_nfs2_geo PRIVATE tnfs_core)
     target_compile_options(test_nfs2_geo PRIVATE ${TNFS_WARNINGS})
     add_test(NAME nfs2_geo COMMAND test_nfs2_geo)
+    add_executable(test_nfs2_model tests/test_nfs2_model.c)
+    target_link_libraries(test_nfs2_model PRIVATE tnfs_core)
+    target_compile_options(test_nfs2_model PRIVATE ${TNFS_WARNINGS})
+    add_test(NAME nfs2_model COMMAND test_nfs2_model)
     if(NOT WIN32)   # a sh script
-        add_test(NAME studio_nfs2 COMMAND sh ${CMAKE_SOURCE_DIR}/tests/studio_nfs2.sh $<TARGET_FILE:tnfs-studio> $<TARGET_FILE:test_nfs2>)
+        add_test(NAME studio_nfs2 COMMAND sh ${CMAKE_SOURCE_DIR}/tests/studio_nfs2.sh $<TARGET_FILE:tnfs-studio> $<TARGET_FILE:test_nfs2> $<TARGET_FILE:test_nfs2_model>
+                 ${CMAKE_SOURCE_DIR}/original ${CMAKE_SOURCE_DIR}/data)
     endif()
     add_executable(od1_disc tests/od1_disc.c tests/iso_build.c)   # writes the made-up Over Drivin' PS1 disc studio_od1 lists
     target_compile_options(od1_disc PRIVATE ${TNFS_WARNINGS})

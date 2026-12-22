@@ -1,0 +1,227 @@
+/* SPDX-License-Identifier: GPL-3.0-or-later */
+/* The Need for Speed II SE car adapter on a made-up mesh and texture bank: a body of a painted quad and a mirrored one, a far body and four wheels.
+ * No byte here comes from a disc.
+ * `test_nfs2_model write DIR` leaves DIR a made-up disc with that car as "f355", for tests/studio_nfs2.sh. */
+#include "formats/nfs2_model.h"
+#include "formats/png.h"
+#include "formats/qfs.h"
+#include "test.h"
+
+#include <stdint.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#ifdef _WIN32
+#include <direct.h>
+#define make_dir(p) _mkdir(p)
+#else
+#include <sys/stat.h>
+#define make_dir(p) mkdir(p, 0777)
+#endif
+
+static void put_le16(uint8_t *p, int v) { p[0] = (uint8_t)v, p[1] = (uint8_t)((uint32_t)v >> 8); }
+static void put_le32(uint8_t *p, uint32_t v) { p[0] = (uint8_t)v, p[1] = (uint8_t)(v >> 8), p[2] = (uint8_t)(v >> 16), p[3] = (uint8_t)(v >> 24); }
+
+typedef struct { int flags; int v[4]; const char *texture; } Poly;
+
+/* a part at `p`, its position (x, y, z) in 1/65536 m, four corners `quad` (1/256 m) and its polygons; returns its bytes */
+static size_t make_part(uint8_t *p, int x, int y, int z, const int (*quad)[3], int vertices, const Poly *polys, int polygons)
+{
+    put_le32(p, (uint32_t)vertices), put_le32(p + 4, (uint32_t)polygons);
+    put_le32(p + 8, (uint32_t)x), put_le32(p + 12, (uint32_t)y), put_le32(p + 16, (uint32_t)z);
+    size_t at = 52;
+    for (int i = 0; i < vertices + vertices % 2; i++, at += 6)
+        for (int k = 0; k < 3; k++) put_le16(p + at + 2 * k, i < vertices ? quad[i][k] : 0);
+    for (int i = 0; i < polygons; i++, at += 12) {
+        put_le32(p + at, (uint32_t)polys[i].flags);
+        for (int k = 0; k < 4; k++) p[at + 4 + k] = (uint8_t)polys[i].v[k];
+        memcpy(p + at + 8, polys[i].texture, 4);
+    }
+    return at;
+}
+
+/* part 0 a roof quad and its mirror, part 21 the far body, parts 12 to 19 the wheels two by corner; the rest empty */
+static size_t make_geo(uint8_t *out, size_t cap, const char *roof_texture)
+{
+    memset(out, 0, cap);
+    put_le32(out, 2);
+    size_t at = 140;
+    static const int roof[4][3] = { { -200, 150, 200 }, { 200, 150, 200 }, { 200, 150, -200 }, { -200, 150, -200 } };
+    static const int wheel[4][3] = { { 0, -88, -88 }, { 0, 88, -88 }, { 0, 88, 88 }, { 0, -88, 88 } };
+    const Poly near[2] = { { 2, { 0, 1, 2, 3 }, roof_texture }, { 6, { 1, 0, 3, 2 }, "a000" } };
+    const Poly far = { 1, { 0, 1, 2, 2 }, "a001" };
+    for (int i = 0; i < NFS2_GEO_PARTS; i++) {
+        if (i == 0) at += make_part(out + at, 0, 39321, 0, roof, 4, near, 2);
+        else if (i == 21) at += make_part(out + at, 0, 39321, 0, roof, 4, &far, 1);
+        else if (i >= 12 && i < 20) {
+            const int corner = (i - 12) / 2, x = corner % 2 ? 55575 : -55575, z = corner < 2 ? 78216 : -97205;
+            const Poly side = { 2, { 0, 1, 2, 3 }, "a001" };
+            /* the disc's rear wheels stand near the middle and carry their side in the vertices */
+            const int inward = corner < 2 ? 0 : corner % 2 ? -1 : 1;
+            int moved[4][3];
+            for (int k = 0; k < 4; k++) moved[k][0] = wheel[k][0] + inward * 256, moved[k][1] = wheel[k][1], moved[k][2] = wheel[k][2];
+            at += make_part(out + at, inward ? inward * -6554 : x, 520, z, (const int (*)[3])moved, 4, &side, 1);
+        } else at += make_part(out + at, 0, 0, 0, roof, 0, NULL, 0);
+    }
+    return at;
+}
+
+/* an SHPI of a palette (0 clear, 1 a pure green, 2 one with some red and blue as the disc's paint has, 3 red) and two 4 x 2 bitmaps: a000 half green half red, a001 all red with a clear corner */
+static size_t make_bank(uint8_t *out, size_t cap)
+{
+    memset(out, 0, cap);
+    memcpy(out, "SHPI", 4);
+    put_le32(out + 8, 3);
+    memcpy(out + 12, "GIMX", 4);
+    const size_t dir = 16, first = dir + 3 * 8;
+    const char *names[3] = { "0000", "a000", "a001" };
+    size_t at = first;
+    for (int i = 0; i < 3; i++) {
+        memcpy(out + dir + (size_t)i * 8, names[i], 4);
+        put_le32(out + dir + (size_t)i * 8 + 4, (uint32_t)at);
+        const int w = i == 0 ? 256 : 4, h = i == 0 ? 1 : 2;
+        const size_t payload = i == 0 ? 1024 : (size_t)(w * h);
+        out[at] = i == 0 ? 0x2A : 0x7B;
+        put_le16(out + at + 4, w), put_le16(out + at + 6, h);
+        uint8_t *data = out + at + 16;
+        if (i == 0) {
+            static const uint8_t colours[4][4] = { { 9, 9, 9, 0 }, { 0, 0xBD, 0, 255 }, { 26, 0x9D, 15, 255 }, { 0x0B, 0x0A, 0xA0, 255 } };
+            memcpy(data, colours, sizeof colours);
+        } else {
+            static const uint8_t half[8] = { 1, 2, 3, 3, 2, 1, 3, 3 }, red[8] = { 0, 3, 3, 3, 3, 3, 3, 3 };
+            memcpy(data, i == 1 ? half : red, payload);
+        }
+        at += 16 + payload;
+    }
+    put_le32(out + 4, (uint32_t)at);
+    return at;
+}
+
+static int count(const char *text, const char *line_start)
+{
+    int n = 0;
+    for (const char *p = text; p != NULL && *p != '\0'; p = strchr(p, '\n') != NULL ? strchr(p, '\n') + 1 : NULL)
+        n += strncmp(p, line_start, strlen(line_start)) == 0;
+    return n;
+}
+
+/* the mean x of the vertices of the OBJ's object `name` */
+static double object_x(const char *obj, const char *name)
+{
+    const char *at = strstr(obj, name);
+    if (at == NULL) return 0;
+    double sum = 0, x = 0;
+    int n = 0;
+    for (at = strchr(at, '\n'); at != NULL && strncmp(at + 1, "o ", 2) != 0; at = strchr(at + 1, '\n'))
+        if (sscanf(at + 1, "v %lf", &x) == 1) sum += x, n++;
+    return n > 0 ? sum / n : 0;
+}
+
+static void test_model(void)
+{
+    static uint8_t file[8000], bank[4000];
+    const size_t size = make_geo(file, sizeof file, "a000"), bank_size = make_bank(bank, sizeof bank);
+    Nfs2Geo geo;
+    ExchangeError err = { { 0 } };
+    CHECK(nfs2_geo_read(file, size, &geo, &err));
+    Nfs3Model m;
+    CHECK(nfs2_model_make(&geo, bank, bank_size, &m, &err));
+    if (m.high == NULL) { fprintf(stderr, "%s\n", err.message); return; }
+    CHECK_EQ_INT(count(m.high, "o "), 5);   /* body and four wheels */
+    CHECK(strstr(m.high, "o wheel_fl\n") != NULL && strstr(m.high, "o wheel_rr\n") != NULL);
+    CHECK_EQ_INT(count(m.high, "f "), 2 * 2 + 4);   /* two quads as two triangles each, and a face a wheel */
+    CHECK(object_x(m.high, "o wheel_fl\n") < -0.5 && object_x(m.high, "o wheel_rl\n") < -0.5);   /* each on its own side */
+    CHECK(object_x(m.high, "o wheel_fr\n") > 0.5 && object_x(m.high, "o wheel_rr\n") > 0.5);
+    CHECK_EQ_INT(count(m.low, "f "), 1 + 4);
+    PngImage picture = { 0 };
+    CHECK(png_read(m.png, m.png_len, &picture) == PNG_OK);
+    CHECK(picture.width >= 4 && picture.width <= 512 && picture.height >= 2 && picture.height <= 512);
+    png_free(picture.pixels);
+    CHECK(m.paints[0] != '\0');   /* colours to choose */
+    CHECK(m.mask != NULL && m.wheel != NULL);
+    PngImage mask;
+    CHECK(m.mask != NULL && png_read(m.mask, m.mask_len, &mask) == PNG_OK);
+    if (m.mask != NULL) {
+        int painted = 0;
+        for (int i = 0; i < (int)(mask.width * mask.height); i++) painted += mask.pixels[4 * i + 3] == 0;
+        CHECK_EQ_INT(painted, 4);   /* a000's four green texels, both greens */
+        png_free(mask.pixels);
+    }
+    CHECK(m.scale > 100 && m.scale < 150);
+    nfs3_model_free(&m);
+}
+
+static void test_broken(void)
+{
+    static uint8_t file[8000], bank[4000];
+    const size_t size = make_geo(file, sizeof file, "zzzz"), bank_size = make_bank(bank, sizeof bank);
+    Nfs2Geo geo;
+    ExchangeError err = { { 0 } };
+    CHECK(nfs2_geo_read(file, size, &geo, &err));
+    Nfs3Model m;
+    CHECK(!nfs2_model_make(&geo, bank, bank_size, &m, &err));   /* a texture the bank does not have */
+    CHECK(strstr(err.message, "zzzz") != NULL);
+    const size_t good = make_geo(file, sizeof file, "a000");
+    CHECK(nfs2_geo_read(file, good, &geo, &err));
+    CHECK(!nfs2_model_make(&geo, (const uint8_t *)"junk of no bank at all", 22, &m, &err));
+    for (size_t cut = 0; cut < bank_size; cut += 13) {   /* a cut bank is refused, and never read outside (ASan) */
+        uint8_t *only = malloc(cut + 1);
+        CHECK(only != NULL);
+        if (only == NULL) return;
+        memcpy(only, bank, cut);
+        memset(&err, 0, sizeof err);
+        CHECK(!nfs2_model_make(&geo, only, cut, &m, &err));
+        free(only);
+    }
+    memset(&geo.part[12], 0, sizeof geo.part[12]);
+    memset(&geo.part[13], 0, sizeof geo.part[13]);
+    CHECK(!nfs2_model_make(&geo, bank, bank_size, &m, &err));   /* a car with no front left wheel */
+}
+
+static void put_be32(uint8_t *p, uint32_t v) { p[0] = (uint8_t)(v >> 24), p[1] = (uint8_t)(v >> 16), p[2] = (uint8_t)(v >> 8), p[3] = (uint8_t)v; }
+
+static int write_file(const char *dir, const char *rel, const uint8_t *data, size_t size)
+{
+    char path[1024];
+    snprintf(path, sizeof path, "%s/%s", dir, rel);
+    FILE *to = fopen(path, "wb");
+    if (to == NULL) return 0;
+    const int ok = fwrite(data, 1, size, to) == size;
+    return fclose(to) == 0 && ok;
+}
+
+/* a disc's folder with the one car: its archive (the .dat and the mesh) and its packed textures */
+static int write_disc(const char *dir)
+{
+    static const char *const FOLDERS[] = { "disc", "disc/GameData", "disc/GameData/Sim", "disc/GameData/Sim/CarData", "disc/GameData/CarModel", "disc/GameData/CarModel/PC" };
+    for (size_t i = 0; i < sizeof FOLDERS / sizeof FOLDERS[0]; i++) {
+        char path[1024];
+        snprintf(path, sizeof path, "%s/%s", dir, FOLDERS[i]);
+        if (make_dir(path) != 0) return 0;
+    }
+    static uint8_t geo[8000], bank[4000], packed[8000], viv[10000];
+    const size_t geo_size = make_geo(geo, sizeof geo, "a000"), bank_size = make_bank(bank, sizeof bank);
+    size_t packed_size = 0;
+    if (qfs_compress_bound(bank_size) > sizeof packed || qfs_compress(bank, bank_size, packed, sizeof packed, &packed_size) != QFS_OK) return 0;
+    static const char *const NAMES[2] = { "f355.dat", "f355.geo" };
+    const size_t sizes[2] = { 524, geo_size };
+    memcpy(viv, "BIGF", 4);
+    put_be32(viv + 8, 2);
+    size_t at = 16, data = 16 + 2 * (8 + sizeof "f355.dat");
+    for (int i = 0; i < 2; i++, at += 8 + sizeof "f355.dat") {
+        put_be32(viv + at, (uint32_t)data), put_be32(viv + at + 4, (uint32_t)sizes[i]);
+        memcpy(viv + at + 8, NAMES[i], sizeof "f355.dat");
+        if (i == 1) memcpy(viv + data, geo, geo_size);
+        data += sizes[i];
+    }
+    put_be32(viv + 4, (uint32_t)data);
+    return write_file(dir, "disc/GameData/Sim/CarData/CarData.viv", viv, data) && write_file(dir, "disc/GameData/CarModel/PC/F355.QFS", packed, packed_size);
+}
+
+int main(int argc, char **argv)
+{
+    if (argc == 3 && strcmp(argv[1], "write") == 0) return write_disc(argv[2]) ? 0 : 1;
+    test_model();
+    test_broken();
+    return TEST_REPORT();
+}
