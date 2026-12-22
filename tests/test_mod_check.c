@@ -319,11 +319,13 @@ static void test_rules(void)
 {
     static const char *const TWEAK_OK[] = { "track_light/CY1N.txt", "car_masks/DVIPER/topv_mask.png", "FRONTEND/ART/CONTROL/RX71.QFS",
                                             "SIMDATA/SOUNDBNK/VIPERSW.BNK", "SIMDATA/DASH/DVIPERDH.FSH", "mod.ini", "preview.png", "README.md",
-                                            "SIMDATA/MISC/TR1INFO", "simdata/misc/cy1info", "SIMDATA/CARFAMS/DVIPER.CFM", "SIMDATA/ETRACKFM/TR1_001.FAM" };
+                                            "SIMDATA/MISC/TR1INFO", "simdata/misc/cy1info", "SIMDATA/CARFAMS/DVIPER.CFM", "SIMDATA/CARFAMS/TRAFFC.CFM", "SIMDATA/ETRACKFM/TR1_001.FAM" };
     for (size_t i = 0; i < sizeof TWEAK_OK / sizeof TWEAK_OK[0]; i++) CHECK_EQ_INT(mod_file_rule(MOD_TYPE_TWEAK, "", TWEAK_OK[i]), MOD_FILE_OK);
     static const char *const TWEAK_RACE[] = { "SIMDATA/MISC/TR1.TRI", "simdata/misc/tr1.tri", "SIMDATA/CARSPECS/DVIPER.PBS",
                                               "SIMDATA/CARFAMS/DVIPER.PDN", "track/CY1.txt", "TRACK/cy1.TXT",
-                                              "SIMDATA/MISC/X.B21", "SIMDATA/MISC/TR1.FSB", "SIMDATA/MISC/TR1.MMB", "SIMDATA/CARSPECS/BY_R&T" };
+                                              "SIMDATA/MISC/X.B21", "SIMDATA/MISC/TR1.FSB", "SIMDATA/MISC/TR1.MMB", "SIMDATA/CARSPECS/BY_R&T",
+                                              /* a traffic or police car's model: its PDN has no size, so the collision takes the model's */
+                                              "SIMDATA/CARFAMS/WAGON.CFM", "simdata/carfams/pickup.cfm", "SIMDATA/CARFAMS/AXXESS.CFM", "SIMDATA/CARFAMS/COPMUST.CFM" };
     for (size_t i = 0; i < sizeof TWEAK_RACE / sizeof TWEAK_RACE[0]; i++) CHECK_EQ_INT(mod_file_rule(MOD_TYPE_TWEAK, "", TWEAK_RACE[i]), MOD_FILE_RACE);
     static const char *const CAR_OK[] = { "SIMDATA/CARFAMS/F40.CFM", "simdata/carfams/f40.pdn", "SIMDATA/CARSPECS/F40.PBS",
                                           "car_masks/F40/topv_mask.png", "dash_masks/f40/dash_color.png", "preview.png", "mod.ini", "LICENSE" };

@@ -143,15 +143,28 @@ static int in_game_folder(const char *rel, const Parts *p, const char *dir, cons
     return p->count == 3 && strncasecmp(rel, dir, n) == 0 && rel[n] == '/' && (ext[0] == '\0' || is(p->ext, ext));
 }
 
+/* a traffic or police car's model: their PDN has no size, so the collision takes it from the CFM (car_body_init) */
+static int sizes_the_body(const char *rel, const Parts *p)
+{
+    static const char *const BY_MODEL[] = { "COPMUST", "COPCAMARO", "COPCAPRICE", "COPVIC", "WAGON", "CRX", "VANDURA", "BMW", "SUNBIRD",
+                                            "JETTA", "RODEO", "AXXESS", "PROBE", "JEEP", "LEMANS", "PICKUP" };
+    if (!in_game_folder(rel, p, "SIMDATA/CARFAMS", "CFM")) return 0;
+    const size_t n = strlen(p->last) - strlen(".CFM");
+    for (size_t i = 0; i < sizeof BY_MODEL / sizeof BY_MODEL[0]; i++)
+        if (strlen(BY_MODEL[i]) == n && strncasecmp(p->last, BY_MODEL[i], n) == 0) return 1;
+    return 0;
+}
+
 /* the files a tweak may not carry: what the race reads to run (docs/modding/inventory.md, "Files that change the race"): the track's TRI
- * and the rest of SIMDATA/MISC but its INFO (the B*, FSB, MMB, FSH and QFS there have no reader: in doubt, race), a car's PBS and PDN,
- * and the port's track/<TRACK>.txt (its tunnel, canyon and snow lines change the grip) */
+ * and the rest of SIMDATA/MISC but its INFO (the B*, FSB, MMB, FSH and QFS there have no reader: in doubt, race), a car's PBS and PDN, the CFM of a car whose
+ * PDN has no size, and the port's track/<TRACK>.txt (its tunnel, canyon and snow lines change the grip) */
 static int changes_the_race(const char *rel, const Parts *p)
 {
     const size_t n = strlen(p->last);
     const int info = n > 4 && p->ext[0] == '\0' && strncasecmp(p->last + n - 4, "INFO", 4) == 0;   /* <TRACK>INFO: the sky, look only */
     return (in_game_folder(rel, p, "SIMDATA/MISC", "") && !info) || in_game_folder(rel, p, "SIMDATA/CARSPECS", "") ||
-           in_game_folder(rel, p, "SIMDATA/CARFAMS", "PDN") || (p->count == 2 && is(p->first, "track") && is(p->ext, "txt"));
+           in_game_folder(rel, p, "SIMDATA/CARFAMS", "PDN") || sizes_the_body(rel, p) ||
+           (p->count == 2 && is(p->first, "track") && is(p->ext, "txt"));
 }
 
 static int dash_file(const char *stem, const char *rel)
