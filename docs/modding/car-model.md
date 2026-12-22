@@ -224,7 +224,7 @@ In the Studio: give the disc's folder in **Settings > Sources**, then **Import..
 
 `tnfs-studio od1 list DISC` reads the cars of your own Over Drivin' Skyline Memorial (PlayStation) disc (its raw `.bin` or `.iso`, or the folder that holds the image or its files) and prints one line a car. The disc is only read.
 
-`tnfs-studio od1 import DISC COD PIECE` makes a car mod of one of them (`COD` as `list` names it): the disc's two meshes and its pictures, put on a copy of a donor car (`--donor`, default the Viper), with the disc's own `PDN` and `PBS` physics. The disc marks the lit area of a tail light with pure green; it becomes a dark red lamp. `--id`, `--name` (default `Skyline COD`), `--data`, `--port-data` and `--force` are as in `car new`. The disc's dashboards and sounds are not brought over: those stay the donor's.
+`tnfs-studio od1 import DISC COD PIECE` makes a car mod of one of them (`COD` as `list` names it): the disc's two meshes and its pictures, put on a copy of a donor car (`--donor`, default the Viper), with the disc's own `PDN` and `PBS` physics. The disc marks the lit area of a tail light with pure green; it becomes a dark red lamp, and the car gets a mask that marks it as a brake light, so in Restomod it lights when you brake. `--id`, `--name` (default `Skyline COD`), `--data`, `--port-data` and `--force` are as in `car new`. The disc's dashboards and sounds are not brought over: those stay the donor's.
 
 In the Studio: give the disc in **Settings > Sources**, then **Import...** and the **Over Drivin' Skyline cars** tab. Tick the cars and press **Import**: each becomes a car project under **My projects**.
 

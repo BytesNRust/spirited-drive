@@ -22,7 +22,8 @@ import "$work/good" good "$piece" || fail "the car was not imported"
 [ "$(cat "$piece/SIMDATA/CARSPECS/NGOOD.PBS")" = specs ] || fail "the specs are not the disc's"
 [ "$(head -c 4 "$piece/SIMDATA/CARFAMS/NGOOD.CFM")" = wwww ] || fail "no car file"
 grep -a -q ORIP "$piece/SIMDATA/CARFAMS/NGOOD.CFM" || fail "the mesh was not converted"
-[ "$(find "$piece/car_masks" -type f 2>/dev/null | wc -l | tr -d ' ')" = 0 ] || fail "the donor's paint masks stayed"
+[ "$(find "$piece/car_masks" -type f | sort | sed 's|.*/car_masks/||' | tr '\n' ' ')" = "NGOOD/Shad_lo_mask.png NGOOD/Shad_mask.png " ] ||
+    fail "the masks are not the tail lights' alone: $(find "$piece/car_masks" -type f)"
 grep -q 'Skyline GOOD' "$piece/mod.ini" || fail "the car has no name"
 
 if import "$work/good" GOOD "$piece"; then fail "a piece was overwritten without --force"; fi

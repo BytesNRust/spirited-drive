@@ -1,8 +1,10 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /* port: see od1_bank.h. Every offset is checked against the buffer before it is read: the files come from outside. */
 #include "formats/od1_bank.h"
+#include "formats/car_mask_codec.h"
 #include "formats/shpi_build.h"
 
+#include <ctype.h>
 #include <stdlib.h>
 #include <string.h>
 
@@ -32,9 +34,10 @@ static int index_of(Palette *pal, uint32_t v)
     return pal->count++;
 }
 
-/* picture `tex` (of `length` bytes) as 8-bit indexes, malloc'd */
-static uint8_t *picture(const uint8_t *tex, size_t length, Palette *pal, int *w, int *h, ExchangeError *err)
+/* picture `tex` (of `length` bytes) as 8-bit indexes, malloc'd; with `lamps`, the mask of its marker-colour texels too, NULL when it has none */
+static uint8_t *picture(const uint8_t *tex, size_t length, Palette *pal, int *w, int *h, uint8_t **lamps, ExchangeError *err)
 {
+    if (lamps != NULL) *lamps = NULL;
     if (length < HEAD || tex[0] != IMAGE_4BPP) return exchange_fail(err, "a picture that is not 4bpp"), NULL;
     *w = (int)le16(tex + 4), *h = (int)le16(tex + 6);
     if (*w == 0 || *h == 0) {   /* an empty picture that polygons still name: one see-through pixel */
@@ -54,37 +57,88 @@ static uint8_t *picture(const uint8_t *tex, size_t length, Palette *pal, int *w,
     const uint8_t *colours = tex + at + HEAD;
     uint8_t *out = malloc((size_t)*w * (size_t)*h);
     if (out == NULL) return exchange_fail(err, "out of memory"), NULL;
+    uint8_t *mask = lamps != NULL ? malloc((size_t)*w * (size_t)*h) : NULL;
+    if (lamps != NULL && mask == NULL) return free(out), exchange_fail(err, "out of memory"), NULL;
+    int lit = 0;
     for (int y = 0; y < *h; y++)
         for (int x = 0; x < *w; x++) {
             const uint8_t byte = tex[HEAD + (size_t)y * stride + (size_t)x / 2];
-            const int index = index_of(pal, le16(colours + 2 * ((x & 1) ? byte >> 4 : byte & 15)));
-            if (index < 0) return free(out), exchange_fail(err, "more than %d colours", COLOURS_MOST), NULL;
+            const uint32_t colour = le16(colours + 2 * ((x & 1) ? byte >> 4 : byte & 15));
+            const int index = index_of(pal, colour);
+            if (index < 0) return free(out), free(mask), exchange_fail(err, "more than %d colours", COLOURS_MOST), NULL;
             out[y * *w + x] = (uint8_t)index;
+            if (mask != NULL) {
+                const int key = (colour & 0x7FFF) == LAMP_KEY;
+                mask[y * *w + x] = key ? CAR_MASK_BRAKE : CAR_MASK_BODY, lit |= key;
+            }
         }
+    if (lit) *lamps = mask;
+    else free(mask);
     return out;
 }
 
-int od1_bank(const uint8_t *psh, size_t size, uint8_t **out, size_t *out_size, ExchangeError *err)
+/* entry `i` of the SHPP's `count` pictures: its bytes and their length up to the next one; 0 when it is past the end */
+static int entry_of(const uint8_t *psh, size_t size, uint32_t count, uint32_t i, const uint8_t **tex, size_t *length)
+{
+    const size_t at = le32(psh + HEAD + ENTRY * i + 4);
+    size_t end = size;
+    for (uint32_t k = 0; k < count; k++) {
+        const size_t next = le32(psh + HEAD + ENTRY * k + 4);
+        if (next > at && next < end) end = next;
+    }
+    if (at >= size) return 0;
+    *tex = psh + at, *length = end - at;
+    return 1;
+}
+
+/* the SHPP's count of pictures; 0 with `err` when the bytes are not one */
+static uint32_t pictures_of(const uint8_t *psh, size_t size, ExchangeError *err)
 {
     if (psh == NULL || size < HEAD || memcmp(psh, "SHPP", 4) != 0) return exchange_fail(err, "not a SHPP bank"), 0;
     const uint32_t count = le32(psh + 8);
     if (count == 0 || count > ENTRIES_MOST || count > (size - HEAD) / ENTRY) return exchange_fail(err, "not a SHPP bank"), 0;
+    return count;
+}
+
+int od1_bank_lamps(const uint8_t *psh, size_t size, Od1LampFn fn, void *ctx, ExchangeError *err)
+{
+    const uint32_t count = pictures_of(psh, size, err);
+    if (count == 0) return 0;
+    Palette pal = { { 0 }, 0 };
+    for (uint32_t i = 0; i < count; i++) {
+        const uint8_t *tex;
+        size_t length;
+        if (!entry_of(psh, size, count, i, &tex, &length)) return exchange_fail(err, "a picture past the end"), 0;
+        int w = 0, h = 0;
+        uint8_t *lamps, *pixels = picture(tex, length, &pal, &w, &h, &lamps, err);
+        if (pixels == NULL) return 0;
+        free(pixels);
+        if (lamps == NULL) continue;
+        const char *name = (const char *)psh + HEAD + ENTRY * i;
+        int named = 1;
+        for (int k = 0; k < 4; k++) named &= isalnum((unsigned char)name[k]) != 0;
+        const int ok = !named || fn(ctx, name, lamps, w, h);
+        free(lamps);
+        if (!ok) return 0;
+    }
+    return 1;
+}
+
+int od1_bank(const uint8_t *psh, size_t size, uint8_t **out, size_t *out_size, ExchangeError *err)
+{
+    const uint32_t count = pictures_of(psh, size, err);
+    if (count == 0) return 0;
     ShpiDescEntry entries[ENTRIES_MOST + 2];
     uint8_t *pixels[ENTRIES_MOST] = { 0 }, palette[SHPI_PALETTE_BYTES] = { 0 }, own[SHPI_PALETTE_BYTES];
     Palette pal = { { 0 }, 0 };
     memset(entries, 0, sizeof entries);
     int ok = 1;
     for (uint32_t i = 0; i < count && ok; i++) {
-        const uint8_t *entry = psh + HEAD + ENTRY * i;
-        const size_t at = le32(entry + 4);
-        size_t end = size;
-        for (uint32_t k = 0; k < count; k++) {
-            const size_t next = le32(psh + HEAD + ENTRY * k + 4);
-            if (next > at && next < end) end = next;
-        }
+        const uint8_t *entry = psh + HEAD + ENTRY * i, *tex;
+        size_t length;
         int w = 0, h = 0;
-        if (at >= size) ok = (exchange_fail(err, "a picture past the end"), 0);
-        else ok = (pixels[i] = picture(psh + at, end - at, &pal, &w, &h, err)) != NULL;
+        if (!entry_of(psh, size, count, i, &tex, &length)) ok = (exchange_fail(err, "a picture past the end"), 0);
+        else ok = (pixels[i] = picture(tex, length, &pal, &w, &h, NULL, err)) != NULL;
         ShpiDescEntry *e = &entries[i + 2];
         memcpy(e->name, entry, 4);
         e->type = 0x7b, e->width = (uint16_t)w, e->height = (uint16_t)h, e->data = pixels[i];

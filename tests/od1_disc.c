@@ -67,6 +67,7 @@ int main(int argc, char **argv)
     static uint8_t orix[END], psh[512], good[8192];
     od1_build_orix(orix);
     const size_t psh_n = od1_build_psh(psh);
+    od1_put16(psh + 70, 0x83E0);   /* "Shad" has the tail lights' marker colour */
     const char *const names3[] = { "GOOD.por", "GOOD.psh", "GOODL.POR", "GOODL.PSH", "GOOD.PDN", "GOOD.PBS" };
     static uint8_t pdn[2048] = "phys", pbs[2048] = "specs";
     const size_t pdn_n = argc == 4 ? read_file(argv[2], pdn, sizeof pdn) : 4, pbs_n = argc == 4 ? read_file(argv[3], pbs, sizeof pbs) : 5;
