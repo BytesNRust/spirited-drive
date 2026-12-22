@@ -13,6 +13,14 @@
  * see-through colour 0 is 0xFF. 0 with `err` when the bytes are not a SHPP of 4bpp pictures or they use more than the 250 colours a bank has free. */
 int od1_bank(const uint8_t *psh, size_t size, uint8_t **out, size_t *out_size, ExchangeError *err);
 
+/* The picture `name`, opened on its own: `pixels` (malloc'd, w x h) are BGR555 with bit 15 set, 0 see-through, and x, y the place its header gives.
+ * 1; 0 with `err` when the bank has no such picture or it cannot be read. */
+typedef struct {
+    uint16_t *pixels;
+    int w, h, x, y;
+} Od1Picture;
+int od1_picture(const uint8_t *psh, size_t size, const char name[4], Od1Picture *out, ExchangeError *err);
+
 /* A picture with tail lights: `classes` (w x h) is its mask (formats/car_mask_codec.h), the texels of the PS1's marker colour CAR_MASK_BRAKE and the
  * rest CAR_MASK_BODY (their own colour, shining as the body). 0 to stop. */
 typedef int (*Od1LampFn)(void *ctx, const char name[4], const uint8_t *classes, int w, int h);

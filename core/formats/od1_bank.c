@@ -101,6 +101,32 @@ static uint32_t pictures_of(const uint8_t *psh, size_t size, ExchangeError *err)
     return count;
 }
 
+int od1_picture(const uint8_t *psh, size_t size, const char name[4], Od1Picture *out, ExchangeError *err)
+{
+    const uint32_t count = pictures_of(psh, size, err);
+    if (count == 0) return 0;
+    for (uint32_t i = 0; i < count; i++) {
+        if (memcmp(psh + HEAD + ENTRY * i, name, 4) != 0) continue;
+        const uint8_t *tex;
+        size_t length;
+        if (!entry_of(psh, size, count, i, &tex, &length)) return exchange_fail(err, "a picture past the end"), 0;
+        Palette pal = { { 0 }, 0 };
+        uint8_t *indexes = picture(tex, length, &pal, &out->w, &out->h, NULL, err);
+        if (indexes == NULL) return 0;
+        const size_t n = (size_t)out->w * (size_t)out->h;
+        out->pixels = malloc(n * sizeof *out->pixels);
+        if (out->pixels == NULL) return free(indexes), exchange_fail(err, "out of memory"), 0;
+        for (size_t k = 0; k < n; k++) {
+            const uint32_t colour = indexes[k] == 0xFF ? 0 : indexes[k] == CAR_BRAKE_LAMP_ENTRY ? LAMP_KEY : pal.colour[indexes[k]];
+            out->pixels[k] = (uint16_t)(indexes[k] == 0xFF ? 0 : colour | 0x8000);
+        }
+        free(indexes);
+        out->x = (int)le16(tex + 8), out->y = (int)le16(tex + 10);
+        return 1;
+    }
+    return exchange_fail(err, "no picture of that name"), 0;
+}
+
 int od1_bank_lamps(const uint8_t *psh, size_t size, Od1LampFn fn, void *ctx, ExchangeError *err)
 {
     const uint32_t count = pictures_of(psh, size, err);
