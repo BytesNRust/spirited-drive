@@ -4,6 +4,7 @@
 #include "formats/track_frame.h"
 #include "formats/track_template.h"
 #include "test.h"
+#include "disc_track_checks.h"
 
 #include <math.h>
 #include <stdio.h>
@@ -17,6 +18,19 @@ enum { POINTS = 400, HEADER = 16 + 8, VROAD = 8 + 36 * POINTS, BLOCK0 = 16 };
 static void put_u32(uint8_t *p, uint32_t v) { for (int i = 0; i < 4; ++i) p[i] = (uint8_t)(v >> (8 * i)); }
 static void put_fixed(uint8_t *p, double v) { put_u32(p, (uint32_t)(int32_t)lround(v * 65536)); }
 static void put_unit(uint8_t *p, double x, double y, double z) { p[0] = (uint8_t)(int8_t)lround(x * 127); p[1] = (uint8_t)(int8_t)lround(y * 127); p[2] = (uint8_t)(int8_t)lround(z * 127); }
+
+static uint8_t *next_u32(uint8_t *p, uint32_t v) { return put_u32(p, v), p + 4; }
+static uint8_t *next_float(uint8_t *p, float v) { uint32_t bits; memcpy(&bits, &v, 4); return next_u32(p, bits); }
+
+static int write_file(const char *dir, const char *name, const uint8_t *data, size_t size)
+{
+    char path[1024];
+    snprintf(path, sizeof path, "%s/GAMEDATA/TRACKS/TRK002/%s", dir, name);
+    FILE *f = fopen(path, "wb");
+    if (f == NULL) return 0;
+    const int ok = fwrite(data, 1, size, f) == size;
+    return fclose(f) == 0 && ok;
+}
 
 /* a right-hand circle of radius RADIUS from (100, 20, 300), its height a wave of 8 m, the right side (the inside) tilted `tilt` (the y of the right vector) */
 static uint8_t *circle(double tilt, size_t *size)
@@ -191,15 +205,53 @@ static void check_nodes_pinned(void)
     free(points), free(nodes);
 }
 
+/* TR02's ground: one flat square 5 m above the road, 200 m wide, round the first point (100, 20, 300), in one block of one finest polygon and a texture whose
+ * picture is the .QFS's first */
+static int write_ground(const char *dir)
+{
+    static uint8_t d[4096];
+    uint8_t *p = d + 28;
+    p = next_u32(p, 0);                          /* one block */
+    p += 12 + 4 * 12;
+    p = next_u32(p, 4);                          /* its vertices */
+    p += 5 * 4;
+    static const int CORNER[4][2] = { { -100, -100 }, { -100, 100 }, { 100, 100 }, { 100, -100 } };
+    for (int k = 0; k < 4; ++k) p = next_float(p, 100 + (float)CORNER[k][0]), p = next_float(p, 25), p = next_float(p, 300 + (float)CORNER[k][1]);
+    p += 4 * 4 + 0x12C * 4;
+    static const uint32_t COUNTS[8] = { 0, 0, 1, 1, 1, 1, 1, 1 };   /* start, positions, polygons, road, xobj, polyobj, sound, light */
+    for (int i = 0; i < 8; ++i) p = next_u32(p, COUNTS[i]);
+    p[1] = 1;                                    /* the polygon is road */
+    p += 8 + 12 + 20 + 20 + 16 + 16;
+    for (int c = 0; c < 7; ++c) {
+        if (c != 4) { p = next_u32(p, 0); continue; }
+        p = next_u32(next_u32(p, 1), 1);
+        for (int k = 0; k < 4; ++k) p[2 * k] = (uint8_t)k;
+        p += 14;                                 /* texture 0 */
+    }
+    for (int list = 0; list < 4 + 4 + 1; ++list) p = next_u32(p, 0);
+    p = next_u32(p, 1);                          /* the texture: 64 x 64, the four corners, not a lane mark, picture 0 */
+    p[0] = 64, p[2] = 64;
+    p += 8 + 32 + 4 + 1 + 2;
+    return write_file(dir, "TR02.FRD", d, (size_t)(p - d));
+}
+
+/* its pictures: one of 16-bit pixels, all of GROUND_RGB */
+static int write_pictures(const char *dir)
+{
+    enum { AT = 16 + 8, SIDE = 64, SIZE = AT + 16 + 2 * SIDE * SIDE };
+    static uint8_t d[SIZE] = { 'S', 'H', 'P', 'I' };
+    put_u32(d + 4, SIZE), put_u32(d + 8, 1), memcpy(d + 16, "GRND", 4), put_u32(d + 20, AT);
+    d[AT] = 0x7e, d[AT + 4] = SIDE, d[AT + 6] = SIDE;
+    for (int i = 0; i < SIDE * SIDE; ++i) d[AT + 16 + 2 * i] = 0x1f, d[AT + 17 + 2 * i] = 0xfc;
+    return write_file(dir, "TR020.QFS", d, SIZE);
+}
+
 /* a made-up disc: the folder DIR with one track, a level circle, for tests/studio_nfs3_track.sh */
 static int write_disc(const char *dir)
 {
     size_t size = 0;
     uint8_t *d = circle(0, &size);
-    char path[1024];
-    snprintf(path, sizeof path, "%s/GAMEDATA/TRACKS/TRK002/TR02.COL", dir);
-    FILE *f = fopen(path, "wb");
-    const int ok = f != NULL && fwrite(d, 1, size, f) == size && fclose(f) == 0;
+    const int ok = write_file(dir, "TR02.COL", d, size) && write_ground(dir) && write_pictures(dir);
     free(d);
     return ok ? 0 : 1;
 }
@@ -207,6 +259,8 @@ static int write_disc(const char *dir)
 int main(int argc, char **argv)
 {
     if (argc == 3 && strcmp(argv[1], "--disc") == 0) return write_disc(argv[2]);
+    if (argc == 3 && strcmp(argv[1], "--raised") == 0) return check_raised(argv[2]) ? 0 : 1;
+    if (argc == 3 && strcmp(argv[1], "--dressed") == 0) return check_dressed(argv[2]) ? 0 : 1;
     check_segments();
     check_speeds();
     check_read_and_nodes(sin(BANK_DEGREES * M_PI / 180));

@@ -29,6 +29,23 @@ speeds=$(od -An -tu1 -j $((0x15b0c)) -N 6 "$piece/SIMDATA/MISC/N0021.TRI" | tr -
 [ "$speeds" = " 56 27 36 56 27 36 " ] || fail "the computer's speeds are '$speeds'"
 "$studio" validate "$piece" >"$work/log" 2>&1 || fail "it does not validate: $(cat "$work/log")"
 grep -q '^error' "$work/log" && fail "validate reported errors: $(cat "$work/log")"
+# the ground is the disc's, in its pictures
+"$maker" --raised "$piece/SIMDATA/MISC/N0021.TRI" || fail "the ground beside the road is not the disc's"
+art=0
+for fam in "$piece"/SIMDATA/*TRACKFM/N0021_001.FAM; do
+    "$maker" --dressed "$fam" || fail "the ground's picture is not the disc's in $fam"
+    art=$((art + 1))
+done
+[ "$art" -gt 0 ] || fail "the piece has no FAM"
+mv "$disc/GAMEDATA/TRACKS/TRK002/TR020.QFS" "$work/TR020.QFS"
+"$studio" nfs3 track "$disc" TRK002 "$work/plain" --data "$orig" >"$work/log" 2>&1 || fail "a disc without the track's pictures: $(cat "$work/log")"
+for fam in "$work/plain"/SIMDATA/*TRACKFM/N0021_001.FAM; do
+    "$maker" --dressed "$fam" 2>/dev/null && fail "pictures the disc lacks in $fam"
+done
+echo junk > "$disc/GAMEDATA/TRACKS/TRK002/TR020.QFS"
+"$studio" nfs3 track "$disc" TRK002 "$work/none" --data "$orig" >/dev/null 2>"$work/log" && fail "damaged pictures were accepted"
+grep -q picture "$work/log" || fail "the refusal does not name the pictures: $(cat "$work/log")"
+mv "$work/TR020.QFS" "$disc/GAMEDATA/TRACKS/TRK002/TR020.QFS"
 "$studio" nfs3 track "$disc" TRK002 "$piece" --data "$orig" >/dev/null 2>"$work/log" && fail "a second run overwrote the piece"
 grep -q exist "$work/log" || fail "the refusal does not say a file exists: $(cat "$work/log")"
 "$studio" nfs3 track "$disc" trk002 "$piece" --data "$orig" --id my-loop --name "My loop" --force >"$work/log" 2>&1 || fail "--force: $(cat "$work/log")"
