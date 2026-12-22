@@ -6,8 +6,11 @@ become glass too. No clear pixel keeps a colour.
 usage: dash_wide_art.py <car> <picture> <out dir>        <car> is one of CARS below; <picture> a PNG (or a JPEG, with Pillow or macOS's sips) of any size, scaled to 1344 x 576
        dash_wide_art.py --check <art.png>                 the art's own check: the frame's place blank, no colour under a clear pixel
        dash_wide_art.py --blank <art.png> <out.png>       an art made another way, blanked to pass the check
+       dash_wide_art.py --body <art.png> <hue from> <hue to> <out.png>
+                                                          <stem>_body.png: the car's paint in the art, by hue, which the game recolours with the chosen paint
 Writes <out dir>/<dash stem>.png and <dash stem>.txt: the first guess of its `mirror=` line (the rear-view mirror's centre, its top at the glass's top, and its width) and a
 `hide=` line for each door mirror box, where the game does not show the CD's own picture."""
+import colorsys
 import os
 import struct
 import subprocess
@@ -18,6 +21,7 @@ import zlib
 W, H = 1344, 576
 FRAME_X, FRAME_Y, FRAME_W = 352, 96, 640   # the original's 640 x 480 frame in the art
 MIRROR_X, MIRROR_W = 960, 180
+BODY_LEAST = 100   # a smaller patch of the car's hue is a lamp or a stitch, not its paint
 
 # the car, its dash's stem (SIMDATA/DASH/<stem>DH.FSH), the polygons (x y x y ..., in the art's pixels) where a door mirror is, made glass, and the polygons
 # round the mirror's own pixels in the CD's picture (the 640 x 480 frame at 352,96), written as hide= lines. Their lower and right edges follow the sill and
@@ -191,6 +195,36 @@ def check(rows):
     return bad
 
 
+def body(rows, hue_from, hue_to):
+    """the car's paint in an art (rows of RGBA bytes), as a mask of the same size: white where it is, the rest empty. It is the strong colour of a hue from
+    `hue_from` to `hue_to` degrees (over 0 when from > to) outside the frame's place, in patches of BODY_LEAST pixels or more, with their soft edge"""
+    def of_hue(x, y, saturation):
+        r, g, b, a = rows[y][4 * x:4 * x + 4]
+        h, s, v = colorsys.rgb_to_hsv(r / 255, g / 255, b / 255)
+        h *= 360
+        hue = hue_from <= h <= hue_to if hue_from <= hue_to else h >= hue_from or h <= hue_to
+        return a >= 128 and v > 0.2 and s > saturation and hue and not (y >= FRAME_Y and FRAME_X <= x < FRAME_X + FRAME_W)
+
+    def around(x, y):
+        return [(i, j) for i in (x - 1, x, x + 1) for j in (y - 1, y, y + 1) if 0 <= i < W and 0 <= j < H and (i, j) != (x, y)]
+    strong = {(x, y) for y in range(H) for x in range(W) if of_hue(x, y, 0.4)}
+    seen, mask = set(), set()
+    for start in strong:
+        if start in seen:
+            continue
+        seen.add(start)
+        patch = [start]
+        for p in patch:   # grows while it is walked
+            for q in around(*p):
+                if q in strong and q not in seen:
+                    seen.add(q)
+                    patch.append(q)
+        if len(patch) >= BODY_LEAST:
+            mask.update(patch)
+    mask.update([q for p in mask for q in around(*p) if q not in mask and of_hue(q[0], q[1], 0.15)])
+    return [b"".join(b"\xff\xff\xff\xff" if (x, y) in mask else b"\0\0\0\0" for x in range(W)) for y in range(H)]
+
+
 def main(argv):
     if len(argv) == 3 and argv[1] == "--check":
         w, h, rows = png_read(argv[2], alpha=True)
@@ -202,6 +236,12 @@ def main(argv):
         if (w, h) != (W, H):
             raise SystemExit("%s: not %d x %d" % (argv[2], W, H))
         png_write(argv[3], blank(rows))
+        return
+    if len(argv) == 6 and argv[1] == "--body":
+        w, h, rows = png_read(argv[2], alpha=True)
+        if (w, h) != (W, H):
+            raise SystemExit("%s: not %d x %d" % (argv[2], W, H))
+        png_write(argv[5], body(rows, int(argv[3]), int(argv[4])))
         return
     if len(argv) != 4 or argv[1] not in CARS:
         raise SystemExit(__doc__)

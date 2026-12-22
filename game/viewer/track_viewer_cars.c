@@ -325,15 +325,21 @@ void rival_liveries(const RaceField *field, int player, const char *track, int r
     slot_colours(player, player_car);   /* the player's own is known now: the dash art asks for it before the cars are read */
 }
 
+/* port: the colour the player's car is painted with: its console livery's main colour, else the catalogue paint; 0 with neither */
+int drive_cars_dash_paint(uint8_t rgb[3])
+{
+    const int slot = race_slot(drive_sim.race.player);
+    if (slot < 0 || slot >= RACE_CARS || car_registry_stem(drive_cars.model[slot]) == NULL) return 0;
+    if (drive_cars.livery[slot] && drive_cars.dash_rgb_on) return memcpy(rgb, drive_cars.dash_rgb, 3), 1;
+    return drive_cars.paint_on[slot] ? (memcpy(rgb, drive_cars.paint[slot], 3), 1) : 0;
+}
+
 /* port: the player's livery or paint on the dash art's body, for the HUD's loads of the dash bank (drive_hud.dash_paint) */
 int paint_dash(void *user, uint8_t *bank, size_t size)
 {
-    const int slot = race_slot(drive_sim.race.player);
-    if (user == NULL || slot < 0 || slot >= RACE_CARS || car_registry_stem(drive_cars.model[slot]) == NULL) return 0;
+    uint8_t rgb[3];
+    if (user == NULL || !drive_cars_dash_paint(rgb)) return 0;
     /* port (dep59 3b): the bank is the loaded cockpit's (its dash_from's for an added car), and its name decides the glass's floor
      * (drive_livery_dash: ANSX's 72); the paint is the car's own */
-    const char *stem = ((const DriveHud *)user)->dash_stem;
-    if (drive_cars.livery[slot] && drive_cars.dash_rgb_on) return drive_livery_dash(stem, bank, size, drive_cars.dash_rgb);
-    if (drive_cars.paint_on[slot]) return drive_livery_dash(stem, bank, size, drive_cars.paint[slot]);
-    return 0;
+    return drive_livery_dash(((const DriveHud *)user)->dash_stem, bank, size, rgb);
 }

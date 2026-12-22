@@ -123,12 +123,49 @@ with tempfile.TemporaryDirectory() as out:
     done = subprocess.run([sys.executable, "-I", tool_path, "--check", os.path.join(out, "MRX7.png")], capture_output=True, text=True)
     check("--check of good art", (done.returncode, "fine" in done.stdout), (0, True))
 
+def body_mask(out):
+    """--body: the car's paint in an art, by its hue: a large patch of it outside the frame's place, white; small specks, other colours, clear pixels and the frame's place, not"""
+    art, mask = os.path.join(out, "paint.png"), os.path.join(out, "paint_body.png")
+    rows = [bytearray(tool.W * 4) for _ in range(tool.H)]
+
+    def put(x0, y0, x1, y1, rgba):
+        for y in range(y0, y1):
+            rows[y][x0 * 4:x1 * 4] = bytes(rgba) * (x1 - x0)
+    put(1000, 370, 1040, 390, (200, 30, 30, 255))   # red paint
+    put(1100, 370, 1103, 373, (200, 30, 30, 255))   # a red lamp: too small
+    put(1000, 420, 1040, 440, (30, 30, 200, 255))   # blue: not this hue
+    put(100, 370, 140, 390, (200, 30, 30, 0))       # clear
+    put(500, 370, 540, 390, (200, 30, 30, 255))     # the frame's place
+    put(1040, 370, 1041, 390, (140, 110, 110, 255))   # the patch's soft edge
+    tool.png_write(art, [bytes(r) for r in rows])
+    done = subprocess.run([sys.executable, "-I", tool_path, "--body", art, "340", "30", mask], capture_output=True, text=True)
+    check("--body runs", (done.returncode, done.stderr[-200:]), (0, ""))
+    if done.returncode:
+        return
+    _, _, got = tool.png_read(mask, alpha=True)
+    check("the paint and its soft edge", [alpha(got, 1000, 370), alpha(got, 1039, 389), alpha(got, 1040, 380)], [255, 255, 255])
+    check("not a speck, another hue, a clear pixel or the frame's place", [alpha(got, 1101, 371), alpha(got, 1020, 430), alpha(got, 120, 380), alpha(got, 520, 380)], [0, 0, 0, 0])
+    check("no more than that", sum(row[i] == 255 for row in got for i in range(3, len(row), 4)), 41 * 20)
+
+
+with tempfile.TemporaryDirectory() as out:
+    body_mask(out)
+
 # the art that ships (data/dash_wide): nine cars, each with a blank hole and no colour under a clear pixel
 shipped = os.path.join(here, "..", "data", "dash_wide")
-found = sorted(f for f in (os.listdir(shipped) if os.path.isdir(shipped) else []) if f.endswith(".png"))
+found = sorted(f for f in (os.listdir(shipped) if os.path.isdir(shipped) else []) if f.endswith(".png") and not f.endswith("_body.png"))
 check("the cars' art", len(found), 9)
 for name in found:
     w, h, rows = tool.png_read(os.path.join(shipped, name), alpha=True)
     check(name, tool.check(rows) if (w, h) == (tool.W, tool.H) else ["size"], [])
+# the body masks: the cars whose paint shows outside the frame's place, each mask only over the art's own opaque pixels, never in the frame's place
+masks = sorted(f for f in os.listdir(shipped) if f.endswith("_body.png"))
+check("the body masks", masks, ["DVIPER_body.png", "F512TR_body.png", "TSUPRA_body.png"])
+for name in masks:
+    _, _, art = tool.png_read(os.path.join(shipped, name.replace("_body", "")), alpha=True)
+    w, h, mask = tool.png_read(os.path.join(shipped, name), alpha=True)
+    marked = [(x, y) for y in range(h) for x in range(w) if mask[y][x * 4 + 3]]
+    check(name + " marks something", len(marked) > 500, True)
+    check(name + " only on the art", [p for p in marked if art[p[1]][p[0] * 4 + 3] == 0 or (p[1] >= tool.FRAME_Y and tool.FRAME_X <= p[0] < tool.FRAME_X + tool.FRAME_W)][:3], [])
 
 sys.exit(1 if failures else 0)

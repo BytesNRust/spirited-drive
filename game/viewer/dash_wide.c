@@ -1,5 +1,7 @@
 #include "game/viewer/dash_wide.h"
 
+#include "formats/car_paint.h"
+
 #include "game/sys/palette.h"
 
 #include <math.h>
@@ -25,7 +27,7 @@ int dash_wide_take(DashWide *d, const uint8_t *rgba)
 enum {
     HOLE_W = 640,
     JOIN_ROOF = 32,       /* the rows over the CD's picture, under the HUD's bars */
-    JOIN_SIDE = 40,       /* the soft band at each side, in columns */
+    JOIN_SIDE = 12,       /* the soft band at each side, in columns */
     JOIN_TOP = 2          /* and under the roof rows */
 };
 
@@ -45,10 +47,106 @@ static void join_pixel(uint8_t *rgba, int x, int y, int from_x, int from_y, int 
     to[3] = (uint8_t)(to[3] * fade / 255);
 }
 
-void dash_wide_join(uint8_t *rgba)
+enum { TONE_STRIP = 8, TONE_ROWS = 8, TONE_REACH = 192, TONE_FEWEST = 24, HOLE_H = 480 };
+
+/* the colour sums and how many of the rows around `y`: `strip` columns from `x0` of a picture `width` wide, its pixels of `alpha` or more */
+static int tone_sum(const uint8_t *rgba, int width, int height, int x0, int y, int alpha, double sum[3])
+{
+    int n = 0;
+    sum[0] = sum[1] = sum[2] = 0;
+    for (int yy = y - TONE_ROWS; yy <= y + TONE_ROWS; yy++) {
+        if (yy < 0 || yy >= height) continue;
+        for (int x = x0; x < x0 + TONE_STRIP; x++) {
+            const uint8_t *const p = rgba + 4 * ((size_t)yy * (size_t)width + (size_t)x);
+            if (p[3] < alpha) continue;
+            for (int c = 0; c < 3; c++) sum[c] += p[c];
+            n++;
+        }
+    }
+    return n;
+}
+
+/* one side's art towards the CD's tone: each row's gain is the CD's colour just inside the hole over the art's just outside it, smoothed down the rows,
+ * and fades to 1 over TONE_REACH columns. A row with too little of either takes its neighbours' */
+static void tone_side(uint8_t *rgba, const uint8_t *cd, int right)
+{
+    static float gain[DASH_WIDE_H][3];
+    unsigned char known[DASH_WIDE_H] = { 0 };
+    const int edge = right ? DASH_WIDE_X + HOLE_W : DASH_WIDE_X - 1, step = right ? 1 : -1;
+    for (int y = DASH_WIDE_Y + JOIN_ROOF; y < DASH_WIDE_H; y++) {
+        double in[3], out[3];
+        const int inside = tone_sum(cd, HOLE_W, HOLE_H, right ? HOLE_W - TONE_STRIP : 0, y - DASH_WIDE_Y, 128, in);
+        const int outside = tone_sum(rgba, DASH_WIDE_W, DASH_WIDE_H, right ? edge : edge - TONE_STRIP + 1, y, 250, out);
+        if (inside < TONE_FEWEST || outside < TONE_FEWEST) continue;
+        known[y] = 1;
+        for (int c = 0; c < 3; c++) {
+            const double g = (in[c] / inside + 8) / (out[c] / outside + 8);
+            gain[y][c] = (float)(g < 0.6 ? 0.6 : g > 1.7 ? 1.7 : g);
+        }
+    }
+    static float smooth[DASH_WIDE_H][3];
+    for (int y = 0; y < DASH_WIDE_H; y++) {
+        float sum[3] = { 0, 0, 0 };
+        int n = 0;
+        for (int reach = 16; n == 0 && reach <= DASH_WIDE_H; reach *= 2)
+            for (int yy = y - reach; yy <= y + reach; yy++) {
+                if (yy < 0 || yy >= DASH_WIDE_H || !known[yy]) continue;
+                for (int c = 0; c < 3; c++) sum[c] += gain[yy][c];
+                n++;
+            }
+        for (int c = 0; c < 3; c++) smooth[y][c] = n > 0 ? sum[c] / (float)n : 1.0f;
+    }
+    for (int y = 0; y < DASH_WIDE_H; y++)
+        for (int d = 0; d < TONE_REACH; d++) {
+            const int x = edge + step * d;
+            if (x < 0 || x >= DASH_WIDE_W) break;
+            uint8_t *const p = rgba + 4 * ((size_t)y * DASH_WIDE_W + (size_t)x);
+            if (p[3] == 0) continue;
+            const float w = 1.0f - (float)d / TONE_REACH;
+            for (int c = 0; c < 3; c++) {
+                const float v = ((float)p[c] + 8) * (1.0f + (smooth[y][c] - 1.0f) * w) - 8 + 0.5f;   /* the 8 of the gain's ratio */
+                p[c] = (uint8_t)(v > 255.0f ? 255 : v < 0.0f ? 0 : v);
+            }
+        }
+}
+
+void dash_wide_paint(uint8_t *rgba, const uint8_t *mask, const uint8_t rgb[3])
+{
+    enum { LEVELS = CAR_PAINT_ENTRIES };
+    static uint8_t colour[LEVELS][3];
+    uint32_t weight[LEVELS] = { 0 };
+    double sum[LEVELS][3];
+    memset(sum, 0, sizeof sum);
+    /* the body's colours for the plan: one per level of lightness */
+    for (size_t i = 0; i < (size_t)DASH_WIDE_W * DASH_WIDE_H; i++) {
+        const uint8_t *const p = rgba + 4 * i;
+        if (p[3] == 0 || mask[4 * i + 3] < 128) continue;
+        const int level = (p[0] * 77 + p[1] * 150 + p[2] * 29) >> 8;
+        for (int c = 0; c < 3; c++) sum[level][c] += p[c];
+        weight[level]++;
+    }
+    int n = 0;
+    for (int level = 0; level < LEVELS; level++) {
+        if (weight[level] == 0) continue;
+        for (int c = 0; c < 3; c++) colour[n][c] = (uint8_t)(sum[level][c] / weight[level] + 0.5);
+        weight[n++] = weight[level];
+    }
+    if (n == 0) return;
+    CarPaintPlan plan;
+    car_paint_plan(&plan, (const uint8_t (*)[3])colour, weight, n, rgb);
+    for (size_t i = 0; i < (size_t)DASH_WIDE_W * DASH_WIDE_H; i++) {
+        uint8_t *const p = rgba + 4 * i;
+        if (p[3] == 0 || mask[4 * i + 3] < 128) continue;
+        const uint8_t in[3] = { p[0], p[1], p[2] };
+        car_paint_shade(&plan, in, p);
+    }
+}
+
+void dash_wide_join(uint8_t *rgba, const uint8_t *cd)
 {
     enum { RIGHT = DASH_WIDE_X + HOLE_W, PICTURE = DASH_WIDE_Y + JOIN_ROOF };
     if (!hole_blank(rgba)) return;
+    if (cd != NULL) tone_side(rgba, cd, 0), tone_side(rgba, cd, 1);
     for (int y = DASH_WIDE_Y; y < PICTURE; y++)
         for (int x = DASH_WIDE_X; x < RIGHT; x++) join_pixel(rgba, x, y, x, 2 * DASH_WIDE_Y - 1 - y, 255);
     for (int y = PICTURE; y < DASH_WIDE_H; y++) {
