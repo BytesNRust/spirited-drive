@@ -75,7 +75,7 @@ static const char *const LABEL[EXTRAS_ROWS] = {
     "Warrior Rival Car", "Lunar Springs Track",
     "Unlock Level", "Car Colours", "Body shine",
     "Speed units", "No driving assists", "Bumper view mirror", "Exterior views police radar",
-    "Replay cameras in race mode", "Rival car markers", "3D render stats", "Right panel", "Rev counter", "360 Camera", "Difficulty", "Traffic", "Police",
+    "Replay cameras in race mode", "Rival car markers", "3D render stats", "Right panel", "Rev counter", "360 Camera", "Difficulty", "Head-to-head traffic", "Head-to-head police",
     "Start Screen", "Intro video", "Card badges (track, car)", "On-screen keyboard", "Open the log folder", "Star us on GitHub", "Restore profile defaults", "Statistics", "New usage ID"
 };
 
