@@ -1,5 +1,5 @@
 /* port: the wide dash art of the car being driven (dash_wide.h), read from the player's folder, else the game's data. Restored and Restomod, in the car, on a
- * screen wider than 640 and at field of view 0; anything else, or no file, keeps the dash's sides stretched. */
+ * screen wider than 640 at any field of view (the dash stays put, as the CD's); anything else, or no file, keeps the dash's sides stretched. */
 #include "viewer/drive_wide_private.h"
 
 #include "core/formats/png.h"
@@ -168,7 +168,7 @@ static void over_classes(const void *user, uint8_t *classes, int top, int bottom
 void drive_wide_dash_update(int in_car)
 {
     art_on = 0;
-    if (in_car && drive_wide.width > SCREEN_W && drive_wide.width <= DASH_WIDE_W && drive_wide.fov_adjust == 0 && drive_hud.rgb != NULL
+    if (in_car && drive_wide.width > SCREEN_W && drive_wide.width <= DASH_WIDE_W && drive_hud.rgb != NULL
         && drive_hud.cockpit_ready && port_settings_load().profile != PROFILE_STOCK) {
         if (art_serial != drive_hud.dash_serial || strcmp(art_stem, drive_hud.dash_stem) != 0) {
             art_serial = drive_hud.dash_serial;
