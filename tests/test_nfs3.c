@@ -324,6 +324,96 @@ static void test_broken(void)
     refused(TRIANGLE_AT + 4, 4, FCE);                    /* a corner outside its part */
 }
 
+/* make_fce's car as High Stakes lays it out (FCE4): 0x2038 bytes of header, four-byte colours and its own part names. */
+enum {
+    HEAD4 = 0x2038, PARTS4 = 6, VERTEX4_AT = HEAD4, NORMAL4_AT = VERTEX4_AT + VERTICES * 12, TRIANGLE4_AT = NORMAL4_AT + VERTICES * 12,
+    FCE4 = TRIANGLE4_AT + TRIANGLES * TRIANGLE
+};
+
+static void make_fce4(uint8_t *f)
+{
+    static const char *const names[PARTS4] = { ":HB", ":HLFW", ":MRRW", ":MB", ":OD", ":HLMW" };
+    uint8_t old[FCE];
+    make_fce(old);
+    memset(f, 0, FCE4);
+    le32(f, 0x00101014u), le32(f + 0x08, TRIANGLES), le32(f + 0x0C, VERTICES);
+    le32(f + 0x14, VERTEX4_AT - HEAD4), le32(f + 0x18, NORMAL4_AT - HEAD4), le32(f + 0x1C, TRIANGLE4_AT - HEAD4);
+    memcpy(f + 0x4C, old + 0x28, 12);
+    memcpy(f + 0x58, old + 0x34, 4), memcpy(f + 0x5C, old + 0x38, 12);
+    le32(f + 0x11C, PARTS4);
+    memcpy(f + 0x120 + 12, old + 0xFC + 12, 12);
+    memcpy(f + 0x420, old + 0x3FC, 8), memcpy(f + 0x520, old + 0x4FC, 8);
+    memcpy(f + 0x620, old + 0x5FC, 8), memcpy(f + 0x720, old + 0x6FC, 8);
+    le32(f + 0x820, 1);
+    f[0x824] = 10, f[0x825] = 200, f[0x826] = 30, f[0x827] = 127;
+    memcpy(f + 0xA28, "HWYN550", 7);
+    for (int i = 0; i < PARTS4; i++) memcpy(f + 0xE28 + 64 * i, names[i], strlen(names[i]));
+    memcpy(f + VERTEX4_AT, old + VERTEX_AT, FCE - VERTEX_AT);
+}
+
+static void test_mesh4(void)
+{
+    uint8_t f[FCE4];
+    make_fce4(f);
+    Nfs3Car car;
+    ExchangeError err = { { 0 } };
+    CHECK(nfs3_fce_read(f, sizeof f, &car, &err));
+    CHECK_EQ_INT(car.n_vertices, VERTICES);
+    CHECK_EQ_INT(car.n_triangles, TRIANGLES);
+    CHECK_EQ_INT(car.n_parts, PARTS4);
+    CHECK_EQ_INT(car.n_dummies, 1);
+    CHECK_EQ_INT(car.n_colours, 1);
+    if (car.n_parts == PARTS4 && car.vertices != NULL && car.triangles != NULL) {
+        /* the body and the four-wheeled parts take NFS III's names, so one importer serves both games; a truck's middle wheel stays
+         * out of the four */
+        CHECK(strcmp(car.parts[0].name, "high body") == 0);
+        CHECK(strcmp(car.parts[1].name, "wheel HLFW") == 0);
+        CHECK(strcmp(car.parts[2].name, "medium wheel MRRW") == 0);
+        CHECK(strcmp(car.parts[3].name, "medium body") == 0);
+        CHECK(strcmp(car.parts[4].name, ":OD") == 0);
+        CHECK(strcmp(car.parts[5].name, ":HLMW") == 0);
+        CHECK_EQ_INT(car.parts[1].first_vertex, 4);
+        CHECK_EQ_INT(car.parts[1].triangles, 1);
+        CHECK(car.parts[1].centre[0] == -1.0f && car.parts[1].centre[2] == 2.0f);
+        CHECK(car.vertices[5][0] == 5.0f && car.normals[5][1] == 1.0f);
+        CHECK_EQ_INT(car.triangles[1].v[2], 3);
+        CHECK_EQ_INT((int)car.triangles[1].flags, 8);
+        CHECK(strcmp(car.dummies[0].name, "HWYN550") == 0 && car.dummies[0].at[2] == 2.5f);
+        CHECK(car.half[2] == 2.5f);
+        CHECK_EQ_INT(car.primary[0].hue, 10);
+        CHECK_EQ_INT(car.primary[0].saturation, 200);
+        CHECK_EQ_INT(car.primary[0].brightness, 30);
+        CHECK_EQ_INT(car.primary[0].transparency, 127);
+    }
+    nfs3_car_free(&car);
+}
+
+static void refused4(size_t at, uint32_t value, size_t size)
+{
+    uint8_t f[FCE4];
+    make_fce4(f);
+    le32(f + at, value);
+    Nfs3Car car;
+    ExchangeError err = { { 0 } };
+    CHECK(!nfs3_fce_read(f, size, &car, &err));
+    CHECK(err.message[0] != '\0');
+    CHECK(car.vertices == NULL && car.triangles == NULL && car.n_vertices == 0);
+}
+
+static void test_broken4(void)
+{
+    refused4(0x08, TRIANGLES, HEAD4 - 1);                /* cut inside the header */
+    refused4(0x08, TRIANGLES, FCE4 - 1);                 /* cut inside the triangles */
+    refused4(0x0C, 0xffffffffu, FCE4);
+    refused4(0x14, 0xfffffff0u, FCE4);                   /* a table outside the file */
+    refused4(0x11C, NFS3_PARTS + 1, FCE4);
+    refused4(0x58, NFS3_DUMMIES + 1, FCE4);
+    refused4(0x820, NFS3_COLOURS + 1, FCE4);
+    refused4(0x520, VERTICES + 1, FCE4);                 /* a part past the vertices */
+    refused4(0x720 + 4, 2, FCE4);                        /* a part past the triangles */
+    refused4(TRIANGLE4_AT + 4, 4, FCE4);                 /* a corner outside its part */
+}
+
 static void test_carp(void)
 {
     double v[16];
@@ -405,6 +495,8 @@ int main(int argc, char **argv)
     if (argc == 3 && strcmp(argv[1], "write") == 0) return write_disc(argv[2]) ? 0 : 1;
     test_mesh();
     test_broken();
+    test_mesh4();
+    test_broken4();
     test_carp();
     test_archive();
     test_sound();
