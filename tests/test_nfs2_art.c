@@ -1,0 +1,89 @@
+/* The ground's pictures of an NFS II track (core/formats/nfs2_art.c): a .COL texture table and a .QFS made here are read, packed and not; an index past the
+ * palette is see-through; what is not there is refused. No NFS II data. */
+#include "formats/nfs2_art.h"
+#include "formats/qfs.h"
+#include "test.h"
+
+#include <stdlib.h>
+#include <string.h>
+
+static void put_u16(uint8_t *p, unsigned v) { p[0] = (uint8_t)v, p[1] = (uint8_t)(v >> 8); }
+static void put_u32(uint8_t *p, uint32_t v) { for (int i = 0; i < 4; ++i) p[i] = (uint8_t)(v >> (8 * i)); }
+
+/* "COLL", version 11, one block of `id` with two records of 10 bytes (numbers 7 and 1) */
+enum { COL_SIZE = 16 + 4 + 8 + 20 };
+static void col(uint8_t d[COL_SIZE], int id)
+{
+    memset(d, 0, COL_SIZE);
+    memcpy(d, "COLL", 4);
+    put_u32(d + 4, 11), put_u32(d + 8, COL_SIZE), put_u32(d + 12, 1), put_u32(d + 16, 4);
+    put_u32(d + 20, 8 + 20);
+    d[24] = (uint8_t)id;
+    put_u16(d + 26, 2);
+    put_u16(d + 28, 7), put_u16(d + 38, 1);
+}
+
+/* an SHPI: "_pal" of 3 colours and picture "0007", 2 x 2 with indices 0, 1, 2, 200 */
+enum { DIR = 16, PAL_AT = DIR + 2 * 8, PAL_BYTES = 16 + 9, PIC_AT = PAL_AT + PAL_BYTES, SHPI_SIZE = PIC_AT + 16 + 4 };
+static void shpi(uint8_t d[SHPI_SIZE])
+{
+    memset(d, 0, SHPI_SIZE);
+    memcpy(d, "SHPI", 4), put_u32(d + 4, SHPI_SIZE), put_u32(d + 8, 2), memcpy(d + 12, "GIMX", 4);
+    memcpy(d + DIR, "_pal", 4), put_u32(d + DIR + 4, PAL_AT);
+    memcpy(d + DIR + 8, "0007", 4), put_u32(d + DIR + 12, PIC_AT);
+    d[PAL_AT] = FSH_TYPE_PALETTE_8BIT, d[PAL_AT + 1] = PAL_BYTES, put_u16(d + PAL_AT + 4, 3), put_u16(d + PAL_AT + 6, 1);
+    static const uint8_t RGB[9] = { 255, 0, 0, 0, 255, 0, 10, 20, 30 };
+    memcpy(d + PAL_AT + 16, RGB, sizeof RGB);
+    d[PIC_AT] = FSH_TYPE_BITMAP, d[PIC_AT + 1] = 20, put_u16(d + PIC_AT + 4, 2), put_u16(d + PIC_AT + 6, 2);
+    d[PIC_AT + 16] = 0, d[PIC_AT + 17] = 1, d[PIC_AT + 18] = 2, d[PIC_AT + 19] = 200;
+}
+
+static void test_table(void)
+{
+    uint8_t d[COL_SIZE];
+    ExchangeError err;
+    uint16_t *numbers = NULL;
+    int count = 0;
+    col(d, 2);
+    CHECK(nfs2_col_textures(d, sizeof d, &numbers, &count, &err));
+    CHECK(count == 2 && numbers != NULL && numbers[0] == 7 && numbers[1] == 1);
+    free(numbers);
+    CHECK(!nfs2_col_textures(d, sizeof d - 1, &numbers, &count, &err) && numbers == NULL);   /* the records cut short */
+    col(d, 15);
+    CHECK(!nfs2_col_textures(d, sizeof d, &numbers, &count, &err) && numbers == NULL);       /* no table */
+}
+
+static void check_picture(const uint8_t *data, size_t size)
+{
+    Nfs2Pictures p;
+    ExchangeError err;
+    uint32_t width = 0, height = 0;
+    uint8_t *rgba = NULL;
+    CHECK(nfs2_pictures_open(&p, data, size, &err));
+    CHECK(nfs2_picture(&p, 7, &width, &height, &rgba, &err));
+    static const uint8_t WANT[16] = { 255, 0, 0, 255, 0, 255, 0, 255, 10, 20, 30, 255, 0, 0, 0, 0 };
+    CHECK(width == 2 && height == 2 && rgba != NULL && memcmp(rgba, WANT, sizeof WANT) == 0);
+    free(rgba);
+    CHECK(!nfs2_picture(&p, 8, &width, &height, &rgba, &err) && rgba == NULL);
+    nfs2_pictures_free(&p);
+}
+
+static void test_pictures(void)
+{
+    uint8_t d[SHPI_SIZE], packed[SHPI_SIZE * 2 + 64];
+    size_t n = 0;
+    shpi(d);
+    check_picture(d, sizeof d);
+    CHECK(qfs_compress(d, sizeof d, packed, sizeof packed, &n) == QFS_OK);
+    check_picture(packed, n);
+    Nfs2Pictures p;
+    ExchangeError err;
+    CHECK(!nfs2_pictures_open(&p, d, 8, &err));
+}
+
+int main(void)
+{
+    test_table();
+    test_pictures();
+    return TEST_REPORT();
+}
