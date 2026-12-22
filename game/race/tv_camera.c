@@ -89,3 +89,14 @@ TvShot tv_camera_auto(int circuit, int32_t node)
     static const TvShot on_stage[8] = { TV_SHOT_HELI_SIDE, TV_SHOT_HELI_FRONT, TV_SHOT_HELI_SIDE, TV_SHOT_PAN, TV_SHOT_HELI_SIDE, TV_SHOT_FIXED, TV_SHOT_HELI_FRONT, TV_SHOT_HELI_SIDE };
     return (circuit ? on_circuit : on_stage)[(uint32_t)post_index(node) & 7u];
 }
+
+int tv_button_press(TvButton *b)
+{
+    if (b->choice == TV_CHOICE_CLASSIC && b->classic < TV_CLASSIC_VIEWS) {
+        b->classic++;
+        return 0;
+    }
+    b->choice = b->choice == TV_CHOICE_CLASSIC ? TV_CHOICE_AUTO : (TvChoice)(b->choice + 1);
+    b->classic = b->choice == TV_CHOICE_CLASSIC;
+    return b->choice != TV_CHOICE_CLASSIC;
+}

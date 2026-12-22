@@ -46,4 +46,15 @@ TvCamera tv_camera_at(TvNodeAt at, const void *road, TvShot shot, TvTarget car, 
 /* the automatic director: the shot for a car at `node`, the same for the whole stretch of one post */
 TvShot tv_camera_auto(int circuit, int32_t node);
 
+/* the replay's camera button: auto, the four shots, then the original's cameras and auto again */
+typedef struct {
+    TvChoice choice;
+    int32_t classic;      /* the classic views shown since the choice became TV_CHOICE_CLASSIC */
+} TvButton;
+
+enum { TV_CLASSIC_VIEWS = 5 };   /* the replay panel's five camera views */
+
+/* 1 when the press was the television's own; 0 when the original's button is to do its work (the next classic camera) */
+int tv_button_press(TvButton *b);
+
 #endif

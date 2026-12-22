@@ -127,7 +127,7 @@ static void take(ReplayPanel *p, ReplayPanelWorld *w, const ReplayPanelInputOps 
     } else if (p->view == VIEW_ON && fresh) {
         if (++w->viewed >= w->racers) w->viewed = 0;
         ops->follow(ops->ctx, w->viewed);
-    } else if (p->view == REPLAY_PANEL_CAMERA_VIEW && fresh && w->viewed < w->humans) {
+    } else if (p->view == REPLAY_PANEL_CAMERA_VIEW && fresh && (w->viewed < w->humans || w->any_car != 0)) {
         ops->cycle(ops->ctx);
     }
 }
@@ -159,7 +159,7 @@ void replay_panel_input(ReplayPanel *p, const ReplayArt *art, ReplayPanelWorld *
  * camera only with a human's car shown, 'don' only in a replay */
 static int mouse_can_take(int32_t k, const ReplayPanelMouseInputs *in)
 {
-    if (k == REPLAY_PANEL_CAMERA_VIEW && in->viewed >= in->humans) return 0;
+    if (k == REPLAY_PANEL_CAMERA_VIEW && in->viewed >= in->humans && in->any_car == 0) return 0;
     return k != VIEW_DONE || in->replay != 0;
 }
 
