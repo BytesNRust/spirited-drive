@@ -128,7 +128,11 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
+        runner: [ubuntu-24.04, ubuntu-24.04-arm]
         build: [release, sanitizers]
+        exclude:   # ARM runs the release build only: the sanitizers run on x86_64 (and on Apple Silicon, above)
+          - runner: ubuntu-24.04-arm
+            build: sanitizers
         include:
           - build: release
             cmake: -DCMAKE_BUILD_TYPE=Release
@@ -136,8 +140,8 @@ jobs:
           # false positives; the release build of the same code has none): off in this job only, the sanitizers themselves check those accesses at run time
           - build: sanitizers
             cmake: -DCMAKE_BUILD_TYPE=Debug "-DCMAKE_C_FLAGS=-fsanitize=address,undefined -fno-omit-frame-pointer -Wno-stringop-overflow -Wno-stringop-overread"
-    name: linux · ${{ matrix.build == 'release' && 'tests' || 'sanitizers' }}
-    runs-on: ubuntu-24.04
+    name: linux${{ matrix.runner == 'ubuntu-24.04-arm' && ' (arm64)' || '' }} · ${{ matrix.build == 'release' && 'tests' || 'sanitizers' }}
+    runs-on: ${{ matrix.runner }}
     timeout-minutes: 60
     env:
       UBSAN_OPTIONS: halt_on_error=1:print_stacktrace=1
@@ -158,8 +162,8 @@ jobs:
         uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830   # v4
         with:
           path: .ccache
-          key: ccache-ubuntu-24.04-${{ matrix.build }}-${{ github.sha }}
-          restore-keys: ccache-ubuntu-24.04-${{ matrix.build }}-
+          key: ccache-${{ matrix.runner }}-${{ matrix.build }}-${{ github.sha }}
+          restore-keys: ccache-${{ matrix.runner }}-${{ matrix.build }}-
       - name: Configure
         run: |
           nix develop -c ccache -z
@@ -175,7 +179,7 @@ jobs:
         uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830   # v4
         with:
           path: .ccache
-          key: ccache-ubuntu-24.04-${{ matrix.build }}-${{ github.sha }}
+          key: ccache-${{ matrix.runner }}-${{ matrix.build }}-${{ github.sha }}
       - name: No compiler warnings
         run: |
           if grep 'warning:' build.log | sort -u | grep .; then
@@ -510,3 +514,15 @@ jobs:
           nix develop -c ctest --test-dir build --output-on-failure -R update_check
       - name: Silence and no hang (a server of our own)
         run: python3 tests/update_check_e2e.py local build/tnfs
+
+  # the ARM packages are built, installed and started on GitHub's ARM runner (nothing of them is released yet)
+  linux-arm-package:
+    uses: ./.github/workflows/build-test.yml
+    with:
+      linux: false
+      macos: false
+      windows: false
+      linux_arm: true
+    permissions:
+      contents: read
+

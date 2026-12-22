@@ -223,10 +223,20 @@ has "$bt" "  workflow_call:"
 for platform in linux macos windows; do
     [ "$(awk -v p="      $platform:" '$0 == p { f = 1; next } f && /default:/ { print $2; f = 0 }' "$bt" | sort -u)" = true ] || fail "${wf_build_test}'s $platform input does not default to true in both triggers"
     [ "$(grep -c "^      $platform:\$" "$bt")" = 2 ] || fail "${wf_build_test}'s $platform input is not in both workflow_call and workflow_dispatch"
-    awk -v job="  $platform:" '$0 == job { on = 1; next } /^  [a-z][a-z0-9-]*:$/ { on = 0 } on && /^    needs: select$/ { n = 1 } on && /^    if: inputs\.'"$platform"'$/ { i = 1 } END { exit !(n && i) }' "$bt" ||
+    want="    if: inputs.$platform"
+    [ "$platform" != linux ] || want="    if: inputs.linux || inputs.linux_arm"
+    awk -v job="  $platform:" -v want="$want" '$0 == job { on = 1; next } /^  [a-z][a-z0-9-]*:$/ { on = 0 } on && /^    needs: select$/ { n = 1 } on && $0 == want { i = 1 } END { exit !(n && i) }' "$bt" ||
         fail "${wf_build_test}'s job $platform does not wait for select and run only on inputs.$platform"
 done
 has "$bt" "No platform is selected: turn on linux, macos or windows"
+# Linux on ARM: the same Linux job on GitHub's ARM runner, off unless a run asks for it (the Gate's call does not); its artifacts carry arm64 in their names,
+# and it takes no part in the appimagetool cache the release restores (the cache key does not say the architecture)
+[ "$(awk '$0 == "      linux_arm:" { f = 1; next } f && /default:/ { print $2; f = 0 }' "$bt" | sort -u)" = false ] || fail "${wf_build_test}'s linux_arm input does not default to false"
+[ "$(grep -c '^      linux_arm:$' "$bt")" = 2 ] || fail "${wf_build_test}'s linux_arm input is not in both workflow_call and workflow_dispatch"
+has "$bt" '"runner":"ubuntu-22.04-arm"'
+has "$bt" 'runs-on: ${{ matrix.runner }}'
+has "$bt" 'name: spirited-drive-linux-${{ matrix.art }}'
+[ "$(grep -c "if: matrix.art == ''   # the key does not say the architecture" "$bt")" = 2 ] || fail "${wf_build_test}'s ARM job shares the x86_64 appimagetool cache"
 bad=$(grep -nE 'environment:|cd-data|secrets\.' "$bt" || true)
 [ -z "$bad" ] || fail "${wf_build_test}, called by the Gate, holds the data's names: $bad"
 has "$rel" 'sh tools/gate_release_green.sh "$GITHUB_SHA"'
@@ -235,6 +245,9 @@ awk '/^  on-main:$/ { on = 1; next } /^  [a-z][a-z0-9-]*:$/ { on = 0 } on && /ac
 
 # the Nightly (nightly.yml): the only schedule of the night. gate.yml, nightly-checks.yml and validate.yml are called by it and have none of their own; each can still be run by hand
 nchk=$repo/.github/workflows/${wf_nchecks}
+has "$nchk" 'runner: [ubuntu-24.04, ubuntu-24.04-arm]'
+has "$nchk" 'uses: ./.github/workflows/build-test.yml'
+has "$nchk" 'linux_arm: true'
 ngt=$repo/.github/workflows/${wf_nightly}
 for f in "$gate" "$nchk" "$val"; do
     has "$f" '  workflow_call:'

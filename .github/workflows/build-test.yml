@@ -4,6 +4,7 @@
 # <version>-dev+<hash>, so the game's update check stays off in these builds. The DMG holds the game and the Manager (Spirited Drive.app, Spirited Drive Manager.app);
 # the `studio` input adds Spirited Drive Studio.app for our internal test apps. Spirited Drive Manager is packed here only, for now: the release does not have it.
 # The `linux`, `macos` and `windows` inputs (all on, so the Gate's call and a plain run build all three) pick the platforms of a run: only the jobs of the ones on run, and a run with none on fails at once.
+# The `linux_arm` input (off unless asked for; the Nightly's checks ask) runs the Linux job on GitHub's ARM runner too: a 64-bit ARM AppImage and .deb, with arm64 in the artifacts' names.
 # CACHES: SDL's build on macOS (keyed by SDL_COMMIT) and ccache on Windows (the universal macOS build has several -arch per compile, which ccache cannot keep), so a test build is quick. A run is never cancelled by a newer one (no concurrency group): a build we
 # we asked for is never cut. The release restores one thing only, the pinned downloads saved here (appimagetool, its runtime, SDL's sources: tools/fetch_pinned.sh
 # checks each against its pin before use), and builds everything clean.
@@ -33,6 +34,9 @@ on:
       windows:
         type: boolean
         default: true
+      linux_arm:
+        type: boolean
+        default: false
   workflow_dispatch:
     inputs:
       studio:
@@ -59,6 +63,10 @@ on:
         description: "Build the Windows zip and installer"
         type: boolean
         default: true
+      linux_arm:
+        description: "Build the Linux AppImage and .deb for 64-bit ARM"
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -75,18 +83,26 @@ jobs:
   select:
     runs-on: ubuntu-24.04
     timeout-minutes: 5
+    outputs:
+      linux: ${{ steps.pick.outputs.linux }}   # the Linux job's matrix: an entry per architecture asked for
     steps:
       - name: At least one platform is selected
+        id: pick
         env:
           LINUX: ${{ inputs.linux }}
+          LINUX_ARM: ${{ inputs.linux_arm }}
           MACOS: ${{ inputs.macos }}
           WINDOWS: ${{ inputs.windows }}
         run: |
-          if [ "$LINUX" != true ] && [ "$MACOS" != true ] && [ "$WINDOWS" != true ]; then
-              echo "::error::No platform is selected: turn on linux, macos or windows"
+          if [ "$LINUX" != true ] && [ "$LINUX_ARM" != true ] && [ "$MACOS" != true ] && [ "$WINDOWS" != true ]; then
+              echo "::error::No platform is selected: turn on linux, macos or windows (or linux_arm)"
               exit 1
           fi
-          echo "Platforms: linux=$LINUX macos=$MACOS windows=$WINDOWS"
+          echo "Platforms: linux=$LINUX linux_arm=$LINUX_ARM macos=$MACOS windows=$WINDOWS"
+          matrix=
+          [ "$LINUX" != true ] || matrix='{"runner":"ubuntu-22.04","suffix":"","art":""}'
+          [ "$LINUX_ARM" != true ] || matrix="$matrix${matrix:+,}"'{"runner":"ubuntu-22.04-arm","suffix":" (arm64)","art":"arm64-"}'
+          echo "linux=[$matrix]" >> "${GITHUB_OUTPUT:?}"
 
   macos:
     needs: select
@@ -312,9 +328,14 @@ jobs:
 
   linux:
     needs: select
-    if: inputs.linux
+    if: inputs.linux || inputs.linux_arm
+    strategy:
+      fail-fast: false
+      matrix:
+        include: ${{ fromJSON(needs.select.outputs.linux) }}
+    name: linux${{ matrix.suffix }}
     # built on the oldest Ubuntu the AppImage is for: its glibc (2.35) is the oldest it runs with. No nix here: a nix build wants nix's own libraries.
-    runs-on: ubuntu-22.04
+    runs-on: ${{ matrix.runner }}
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262   # v4
@@ -376,7 +397,7 @@ jobs:
 
       # its own build dir: build/rel (the game's packages) stays without the editor
       - name: Build Spirited Drive Studio and package it with the game
-        if: inputs.studio
+        if: inputs.studio && matrix.art == ''   # our test apps are x86_64
         run: |
           cmake -S . -B build/studio -G Ninja -DCMAKE_BUILD_TYPE=Release -DTNFS_RELEASE=ON -DTNFS_EDITOR=ON -DTNFS_LAUNCHER=OFF -DCMAKE_PREFIX_PATH="$RUNNER_TEMP/sdl3"
           set -o pipefail
@@ -389,14 +410,15 @@ jobs:
 
       # a tar.gz inside: an artifact's zip loses the executable bit
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02   # v4
-        if: inputs.studio
+        if: inputs.studio && matrix.art == ''
         with:
-          name: spirited-drive-studio-linux-${{ github.sha }}
+          name: spirited-drive-studio-linux-${{ matrix.art }}${{ github.sha }}
           path: studio-dist/*.tar.gz
           if-no-files-found: error
           retention-days: 14
 
       - name: appimagetool and its runtime, from the cache
+        if: matrix.art == ''   # the key does not say the architecture: ARM downloads its own (checked against its pins all the same)
         uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830   # v4
         with:
           path: ${{ runner.temp }}/appimage-tools
@@ -413,6 +435,7 @@ jobs:
           cd dist && sha256sum *.AppImage *.deb > SHA256SUMS.txt && cat SHA256SUMS.txt
 
       - name: Keep appimagetool and its runtime for the next runs and the release
+        if: matrix.art == ''   # the key does not say the architecture
         uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830   # v4
         with:
           path: ${{ runner.temp }}/appimage-tools
@@ -431,14 +454,14 @@ jobs:
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02   # v4
         if: always()
         with:
-          name: spirited-drive-linux-desktop-${{ github.sha }}
+          name: spirited-drive-linux-desktop-${{ matrix.art }}${{ github.sha }}
           path: desktop/
           if-no-files-found: warn
           retention-days: 14
 
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02   # v4
         with:
-          name: spirited-drive-linux-${{ inputs.update_test && 'UPDATE-TEST-' || '' }}${{ github.sha }}
+          name: spirited-drive-linux-${{ matrix.art }}${{ inputs.update_test && 'UPDATE-TEST-' || '' }}${{ github.sha }}
           path: |
             dist/*.AppImage
             dist/*.deb
