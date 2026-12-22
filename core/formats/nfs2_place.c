@@ -1,0 +1,156 @@
+#include "formats/nfs2_place.h"
+
+#include "formats/obj_read.h"
+#include "formats/track_object.h"
+
+#include <math.h>
+#include <stdlib.h>
+#include <string.h>
+
+#define UNDER_M 4.5   /* what a car passes under: lower than this over the road is in the way */
+
+/* a picture halved (each pixel the mean of four, see-through where most of them are) */
+static uint8_t *halved(const uint8_t *rgba, uint32_t width, uint32_t height, uint32_t out_width, uint32_t out_height)
+{
+    uint8_t *out = malloc(4u * out_width * out_height);
+    if (out == NULL) return NULL;
+    for (uint32_t y = 0; y < out_height; ++y)
+        for (uint32_t x = 0; x < out_width; ++x) {
+            unsigned sum[3] = { 0, 0, 0 }, seen = 0;
+            for (int k = 0; k < 4; ++k) {
+                const uint32_t px = 2 * x + (k & 1) < width ? 2 * x + (k & 1) : width - 1, py = 2 * y + (k >> 1) < height ? 2 * y + (k >> 1) : height - 1;
+                const uint8_t *p = rgba + 4u * (py * width + px);
+                if (p[3] == 0) continue;
+                for (int c = 0; c < 3; ++c) sum[c] += p[c];
+                ++seen;
+            }
+            uint8_t *q = out + 4u * (y * out_width + x);
+            for (int c = 0; c < 3; ++c) q[c] = (uint8_t)(seen ? sum[c] / seen : 0);
+            q[3] = seen >= 2 ? 255 : 0;
+        }
+    return out;
+}
+
+static int shrink(FamPicture *p, uint8_t **owned)
+{
+    while (p->width > NFS2_OBJECT_PICTURE_SIDE || p->height > NFS2_OBJECT_PICTURE_SIDE) {
+        const uint32_t width = p->width > 1 ? p->width / 2 : 1, height = p->height > 1 ? p->height / 2 : 1;
+        uint8_t *smaller = halved(p->rgba, p->width, p->height, width, height);
+        if (smaller == NULL) return 0;
+        free(*owned);
+        *owned = smaller;
+        *p = (FamPicture){ width, height, smaller };
+    }
+    return 1;
+}
+
+typedef struct {
+    ObjModel obj;
+    FamPicture pictures[256];
+    uint8_t *owned[256];
+    unsigned textures[256];
+} Model;
+
+/* the material of texture `index`, -1 when it has no picture */
+static int material_of(Model *m, unsigned index, Nfs2Texture texture, void *context)
+{
+    for (uint32_t i = 0; i < m->obj.material_count; ++i)
+        if (m->textures[i] == index) return (int)i;
+    const uint32_t i = m->obj.material_count;
+    if (i == 256 || !texture(context, index, &m->pictures[i]) || !shrink(&m->pictures[i], &m->owned[i])) return -1;
+    m->textures[i] = index;
+    ++m->obj.material_count;
+    return (int)i;
+}
+
+/* a face on the polygon's distinct corners; `back`: from behind */
+static void add_face(Model *m, const Nfs2Polygon *p, int material, int back)
+{
+    static const int32_t UV[4] = { 0, 1, 2, 3 };
+    ObjModel *o = &m->obj;
+    ObjFace *f = &o->faces[o->face_count];
+    *f = (ObjFace){ o->corner_count, 0, material, 0, o->face_count + 1 };
+    for (int k = 0; k < 4; ++k) {
+        const int c = back ? 3 - k : k;
+        int said = 0;
+        for (uint32_t j = f->first; j < o->corner_count; ++j) said |= o->corner_vertex[j] == p->vertex[c];
+        if (said) continue;
+        o->corner_vertex[o->corner_count] = p->vertex[c];
+        o->corner_uv[o->corner_count++] = UV[c];
+        ++f->corners;
+    }
+    if (f->corners >= 3) ++o->face_count;
+    else o->corner_count = f->first;
+}
+
+int nfs2_object_pair(const Nfs2Shape *shape, Nfs2Texture texture, void *context, uint8_t **pair, size_t *len, ExchangeError *err)
+{
+    /* the pictures' corners, the polygon's in this order */
+    static const ObjVec2 CORNERS[4] = { { 0, 1 }, { 1, 1 }, { 1, 0 }, { 0, 0 } };
+    *pair = NULL, *len = 0;
+    const size_t faces = 2u * (size_t)shape->polygon_count + 1;
+    Model *m = calloc(1, sizeof *m);
+    int ok = m != NULL;
+    if (ok) {
+        m->obj.vertices = malloc(((size_t)shape->vertex_count + 1) * sizeof *m->obj.vertices);
+        m->obj.faces = malloc(faces * sizeof *m->obj.faces);
+        m->obj.corner_vertex = malloc(4 * faces * sizeof *m->obj.corner_vertex);
+        m->obj.corner_uv = malloc(4 * faces * sizeof *m->obj.corner_uv);
+        m->obj.materials = calloc(256, sizeof *m->obj.materials);
+        ok = m->obj.vertices && m->obj.faces && m->obj.corner_vertex && m->obj.corner_uv && m->obj.materials;
+    }
+    if (!ok) exchange_fail(err, "out of memory");
+    if (ok) {
+        m->obj.uvs = (ObjVec2 *)CORNERS, m->obj.uv_count = 4;
+        for (int v = 0; v < shape->vertex_count; ++v)   /* an OBJ's forward is -z */
+            m->obj.vertices[v] = (ObjVec3){ shape->vertices[v][0], shape->vertices[v][1], -shape->vertices[v][2] };
+        m->obj.vertex_count = (uint32_t)shape->vertex_count;
+        for (int i = 0; i < shape->polygon_count; ++i) {
+            const Nfs2Polygon *p = &shape->polygons[i];
+            int material = material_of(m, p->texture, texture, context);
+            if (material >= 0) add_face(m, p, material, 0);
+            if (p->back == NFS2_NO_BACK) continue;
+            material = material_of(m, p->back, texture, context);
+            if (material >= 0) add_face(m, p, material, 1);
+        }
+        ok = track_object_build(&m->obj, m->pictures, pair, len, err);
+    }
+    if (m != NULL) {
+        for (int i = 0; i < 256; ++i) free(m->owned[i]);
+        free(m->obj.vertices), free(m->obj.faces), free(m->obj.corner_vertex), free(m->obj.corner_uv), free(m->obj.materials);
+        free(m);
+    }
+    return ok;
+}
+
+typedef struct { double side, height; } Seen;
+
+/* a point beside the road: how far right of the nearest node's middle, and over it */
+static Seen seen_from_road(const Nfs2Node *road, int count, double x, double y, double z, const Nfs2Node **at)
+{
+    int best = 0;
+    double least = -1;
+    for (int i = 0; i < count; ++i) {
+        const double dx = x - road[i].at[0], dz = z - road[i].at[2], d = dx * dx + dz * dz;
+        if (least < 0 || d < least) least = d, best = i;
+    }
+    *at = &road[best];
+    return (Seen){ (x - road[best].at[0]) * road[best].right[0] + (z - road[best].at[2]) * road[best].right[1], y - road[best].at[1] };
+}
+
+int nfs2_on_road(const Nfs2Shape *shape, const double *position, const Nfs2Node *road, int count)
+{
+    for (int i = 0; count > 0 && i < shape->polygon_count; ++i) {
+        double left = 0, right = 0, low = 0, left_edge = 0, right_edge = 0;
+        for (int k = 0; k < 4; ++k) {
+            const float *v = shape->vertices[shape->polygons[i].vertex[k]];
+            const Nfs2Node *node;
+            const Seen s = seen_from_road(road, count, position[0] + v[0], position[1] + v[1], position[2] + v[2], &node);
+            if (k == 0 || s.side < left) left = s.side, left_edge = node->left_m;
+            if (k == 0 || s.side > right) right = s.side, right_edge = node->right_m;
+            if (k == 0 || s.height < low) low = s.height;
+        }
+        if (low < UNDER_M && right > -left_edge && left < right_edge) return 1;
+    }
+    return 0;
+}

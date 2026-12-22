@@ -1,0 +1,32 @@
+/* The objects of a Need for Speed II track (formats/nfs2_objects.h) made ready for a stage: a shape as the pair of a scenery object (formats/track_object.h),
+ * and whether a placement would stand on the road. */
+#ifndef TNFS_NFS2_PLACE_H
+#define TNFS_NFS2_PLACE_H
+
+#include "formats/exchange.h"
+#include "formats/fam_image.h"
+#include "formats/nfs2_objects.h"
+
+#include <stddef.h>
+#include <stdint.h>
+
+enum { NFS2_OBJECT_PICTURE_SIDE = 64 };   /* a model's picture is halved until neither side is longer: 30 of them share what the stage's art leaves */
+
+/* 1 and the picture of texture `index` in *out (the caller's, valid while it is); 0 when the disc has none */
+typedef int (*Nfs2Texture)(void *context, unsigned index, FamPicture *out);
+
+/* A road node: its place, its right direction (x, z) and the road's half width each side, metres. */
+typedef struct {
+    double at[3];
+    double right[2];
+    double left_m, right_m;
+} Nfs2Node;
+
+/* 1 and the shape as a scenery object's pair (malloc'd) whose origin is the placement's: a face for every polygon with a picture, and one seen from behind
+ * for one with a back. 0 with err, and *pair NULL, when no face is left or the object does not fit the game's limits. */
+int nfs2_object_pair(const Nfs2Shape *shape, Nfs2Texture texture, void *context, uint8_t **pair, size_t *len, ExchangeError *err);
+
+/* 1 when a part of the shape at `position`, lower than a car passes under, is over the road */
+int nfs2_on_road(const Nfs2Shape *shape, const double *position, const Nfs2Node *road, int count);
+
+#endif

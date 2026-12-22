@@ -10,7 +10,10 @@
 #include "formats/track_frame.h"
 #include "formats/tri.h"
 
-enum { DESCRIPTOR_BITMAP = 4, UNITS_PER_M = 256, SCENERY_SLOTS_OFFSET = 0x16218 };   /* core/formats/tri.c */
+enum { DESCRIPTOR_MODEL = 1, DESCRIPTOR_BITMAP = 4, UNITS_PER_M = 256, SCENERY_SLOTS_OFFSET = 0x16218 };   /* core/formats/tri.c */
+
+/* what the CD's model descriptors hold after the two object numbers */
+static const uint8_t MODEL_TAIL[TRI_DESCRIPTOR_SIZE - 4] = { 0x00, 0x80, 0x01, 0x00, 0x00, 0x80, 0x01, 0x00, 0x00, 0x00, 0x03, 0x00 };
 
 static void put_u16(uint8_t *p, unsigned v)
 {
@@ -31,7 +34,7 @@ static int items_fit(const Tri *t, const TrackSceneryItem *items, int count, con
         const TrackSceneryItem *it = &items[i];
         if (it->node < 0 || (uint32_t)it->node >= t->node_count)
             return exchange_fail(err, "object %d: node %d is not on the road, which has nodes 0..%u", i, it->node, (unsigned)t->node_count - 1), 0;
-        if (it->picture < 0 || it->picture >= picture_count || pictures[it->picture].width_px <= 0)
+        if (it->picture < 0 || it->picture >= picture_count || (pictures[it->picture].model == 0 && pictures[it->picture].width_px <= 0))
             return exchange_fail(err, "object %d: the stage art has no scenery picture %d (it has %d)", i, it->picture, picture_count), 0;
         if (!(fabs(it->side_m) <= TRACK_SCENERY_SIDE_MAX_M))
             return exchange_fail(err, "object %d: the side offset is at most %d m", i, TRACK_SCENERY_SIDE_MAX_M), 0;
@@ -48,8 +51,8 @@ static TrackSceneryPicture size_of(const Chunk *chunk, const char *name)
     uint32_t index;
     FshEntry e;
     if (chunk->kind != CHUNK_KIND_BITMAP || chunk_bitmaps(chunk, &fsh) != FSH_OK || fsh_find(&fsh, name, &index) != FSH_OK || fsh_entry(&fsh, index, &e) != FSH_OK)
-        return (TrackSceneryPicture){ 0, 0 };
-    return (TrackSceneryPicture){ e.width, e.height };
+        return (TrackSceneryPicture){ 0, 0, 0 };
+    return (TrackSceneryPicture){ e.width, e.height, 0 };
 }
 
 int track_scenery_pictures(const uint8_t *fam, size_t size, TrackSceneryPicture *out, int cap)
@@ -60,7 +63,7 @@ int track_scenery_pictures(const uint8_t *fam, size_t size, TrackSceneryPicture 
     const int most = one_bank ? TRACK_SCENERY_PICTURES_MAX : (int)scenery.count;
     int count = 0;
     for (int n = 0; n < most && n < cap; ++n) {
-        TrackSceneryPicture p = { 0, 0 };
+        TrackSceneryPicture p = { 0, 0, 0 };
         if (chunk_child(&scenery, one_bank ? 0u : (uint32_t)n, &child) == CHUNK_OK) {
             char name[8] = "0000";
             if (one_bank) snprintf(name, sizeof name, "%02d00", n);
@@ -82,6 +85,12 @@ int track_scenery_place(uint8_t *tri, size_t size, const TrackSceneryItem *items
     for (int i = 0; i < picture_count; ++i) {
         uint8_t *d = tri + t.descriptors_offset + (size_t)i * TRI_DESCRIPTOR_SIZE;
         memset(d, 0, TRI_DESCRIPTOR_SIZE);
+        if (pictures[i].model > 0) {
+            d[1] = DESCRIPTOR_MODEL;
+            d[2] = d[3] = (uint8_t)(pictures[i].model - 1);
+            memcpy(d + 4, MODEL_TAIL, sizeof MODEL_TAIL);
+            continue;
+        }
         d[1] = DESCRIPTOR_BITMAP;
         d[2] = (uint8_t)(i * 4);   /* resource_id / 4 is the scenery texture */
         const uint32_t width = (uint32_t)pictures[i].width_px * (65536 / TRACK_SCENERY_PX_PER_M), height = (uint32_t)pictures[i].height_px * (65536 / TRACK_SCENERY_PX_PER_M);
@@ -103,7 +112,7 @@ int track_scenery_place(uint8_t *tri, size_t size, const TrackSceneryItem *items
         if (tri_node(&t, (uint32_t)items[i].node, &node) != TRI_OK) return exchange_fail(err, "object %d: node %d does not read", i, items[i].node), 0;
         TrackFrame frame;
         track_frame_of_node(&node, &frame);
-        const int32_t local[3] = { (int32_t)lround(items[i].side_m * UNITS_PER_M), (int32_t)lround(items[i].height_m * UNITS_PER_M), 0 };
+        const int32_t local[3] = { (int32_t)lround(items[i].side_m * UNITS_PER_M), (int32_t)lround(items[i].height_m * UNITS_PER_M), (int32_t)lround(items[i].along_m * UNITS_PER_M) };
         int32_t world[3];
         track_frame_to_world(&frame, local, world);
         memset(slot, 0, TRI_SCENERY_SIZE);
