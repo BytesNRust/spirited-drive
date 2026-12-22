@@ -18,6 +18,7 @@
 #include "game/sys/port_log.h"
 #include "viewer/weather_draw.h"
 #include "viewer/wiper_draw.h"
+#include "viewer/wiper_art.h"
 #include "viewer/drive_light.h"
 #include "viewer/view_spray.h"
 #include "viewer/view_cars.h"
@@ -262,7 +263,12 @@ static void rain_over_view(uint8_t *pixels, const int32_t box[4], const View *vi
         } else
             weather_snow_draw(pixels, view_screen_w, box, rs, (uint32_t)anim_tick, snow_level(), rain_open, wt->rain4[WEATHER_RAIN_LEVELS - 1]);
     }
-    if (wipers != NULL) wiper_draw(pixels, view_screen_w, box, wipers, (uint32_t)anim_tick, weather_hooks_wiper_dark(object_pixels.palette));   /* port (wipers): over the drops, under the dash */
+    if (wipers != NULL && wiper_art_active()) {   /* SPIKE: the textured arm instead of the two lines (the nose as ever) */
+        WiperPass bare = *wipers;
+        bare.count = 0;
+        wiper_draw(pixels, view_screen_w, box, &bare, (uint32_t)anim_tick, weather_hooks_wiper_dark(object_pixels.palette));
+        wiper_art_draw(pixels, view_screen_w, box, wipers, (uint32_t)anim_tick, object_pixels.palette);
+    } else if (wipers != NULL) wiper_draw(pixels, view_screen_w, box, wipers, (uint32_t)anim_tick, weather_hooks_wiper_dark(object_pixels.palette));   /* port (wipers): over the drops, under the dash */
 }
 
 
