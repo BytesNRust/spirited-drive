@@ -68,6 +68,8 @@ int drive_field_init(RaceField *field, const char *name, int racers, int race_ty
     if (race_type >= 0) {
         field->race_type = race_type;
         race_field_counts(field, track_traits_of_stem(name).traffic, track_traits_of_stem(name).police, flags, drive_link_on);  /* 0052b312: no police in a link game */
+        const PortExtras settings = race_extras();   /* port: the player's traffic and police */
+        field->port_field_eased = race_field_settings(field, settings.traffic_amount, settings.no_police, drive_link_on);
         racers = field->racers;
     }
     field->seed = seed;

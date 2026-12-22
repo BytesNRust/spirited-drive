@@ -38,6 +38,7 @@ static int running_original = 1;
 
 void difficulty_running_set(const RaceDifficulty *d) { running_original = difficulty_is_original(d); }
 int difficulty_running_original(void) { return running_original; }
+void difficulty_running_eased(void) { running_original = 0; }
 
 int difficulty_is_original(const RaceDifficulty *d)
 {

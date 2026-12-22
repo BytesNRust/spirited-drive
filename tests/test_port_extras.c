@@ -87,6 +87,26 @@ static void test_defaults(void)
     CHECK_EQ_INT(d.movies_wide, 1);     /* the movies fill a wide screen */
 }
 
+/* traffic_amount 0 Original (the default), 1 Less, 2 None; no_police 0 (the default) or 1: written and read back; another value keeps the default */
+static void test_traffic_and_police_keys(void)
+{
+    CHECK_EQ_INT(port_extras_defaults().traffic_amount, 0);
+    CHECK_EQ_INT(port_extras_defaults().no_police, 0);
+    const char *text = "traffic_amount=2\nno_police=1\n";
+    const PortExtras e = port_extras_parse(text, strlen(text));
+    CHECK_EQ_INT(e.traffic_amount, 2);
+    CHECK_EQ_INT(e.no_police, 1);
+    char out[2048];
+    const size_t n = port_extras_format(&e, out, sizeof out);
+    CHECK(n > 0);
+    CHECK(strstr(out, "traffic_amount=2\n") != NULL);
+    CHECK(strstr(out, "no_police=1\n") != NULL);
+    CHECK_EQ_INT(port_extras_parse(out, n).traffic_amount, 2);
+    CHECK_EQ_INT(port_extras_parse(out, n).no_police, 1);
+    text = "traffic_amount=3\n";
+    CHECK_EQ_INT(port_extras_parse(text, strlen(text)).traffic_amount, 0);
+}
+
 /* difficulty: 0 Easy, 1 Original (the default), 2 Hard; written and read back; another value keeps the default */
 static void test_difficulty_key(void)
 {
@@ -334,6 +354,7 @@ int main(void)
     test_defaults();
     test_movies_wide();
     test_difficulty_key();
+    test_traffic_and_police_keys();
     test_units_default_to_mph();
     test_units_parse();
     test_units_round_trip();

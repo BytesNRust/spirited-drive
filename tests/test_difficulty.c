@@ -3,6 +3,7 @@
 #include "game/race/ai_setup.h"
 #include "game/race/difficulty.h"
 #include "game/race/race_replay_image.h"
+#include "game/race/race_sim.h"
 #include "test.h"
 
 #include <string.h>
@@ -87,6 +88,44 @@ static void test_hard(void)
     CHECK_EQ_INT(difficulty_police_odds(&mixed, 2, 96), 96);
 }
 
+/* port: the head-to-head's own settings (traffic_amount, no_police) on the field race_field_counts made: the setting rules the traffic count and
+ * the police car, Original leaves the field alone, a link race too; 1 when the field is no longer the exe's */
+static void test_field_settings(void)
+{
+    RaceField f = { .race_type = 1 };
+    race_field_counts(&f, 1, 1, 0, 0);
+    CHECK_EQ_INT(race_field_settings(&f, TRAFFIC_AMOUNT_ORIGINAL, 0, 0), 0);
+    CHECK_EQ_INT(f.traffic, 6);
+    CHECK_EQ_INT(f.cops, 1);
+    CHECK_EQ_INT(race_field_settings(&f, TRAFFIC_AMOUNT_LESS, 0, 0), 1);
+    CHECK_EQ_INT(f.traffic, 3);
+    CHECK_EQ_INT(f.cops, 1);
+    CHECK_EQ_INT(race_field_settings(&f, TRAFFIC_AMOUNT_NONE, 1, 0), 1);
+    CHECK_EQ_INT(f.traffic, 0);
+    CHECK_EQ_INT(f.cops, 0);
+    race_field_counts(&f, 1, 1, 0, 0);
+    CHECK_EQ_INT(race_field_settings(&f, TRAFFIC_AMOUNT_ORIGINAL, 1, 0), 1);   /* the police alone */
+    CHECK_EQ_INT(f.traffic, 6);
+    CHECK_EQ_INT(f.cops, 0);
+    race_field_counts(&f, 1, 1, 0, 0);
+    CHECK_EQ_INT(race_field_settings(&f, TRAFFIC_AMOUNT_NONE, 1, 1), 0);       /* a link race: the two machines must agree */
+    CHECK_EQ_INT(f.traffic, 6);
+    race_field_counts(&f, 0, 0, 4, 0);                                         /* a circuit has neither: nothing changes */
+    CHECK_EQ_INT(race_field_settings(&f, TRAFFIC_AMOUNT_NONE, 1, 0), 0);
+}
+
+/* a race whose field was eased keeps no record, as one that is not Original */
+static void test_eased_field_keeps_no_record(void)
+{
+    const RaceDifficulty o = all(DIFFICULTY_ORIGINAL);
+    difficulty_running_set(&o);
+    CHECK(difficulty_running_original());
+    difficulty_running_eased();
+    CHECK(!difficulty_running_original());
+    difficulty_running_set(&o);
+    CHECK(difficulty_running_original());
+}
+
 static void test_forcing(void)
 {
     const RaceDifficulty hard = all(DIFFICULTY_HARD), orig = all(DIFFICULTY_ORIGINAL);
@@ -159,6 +198,8 @@ int main(void)
     test_original();
     test_easy();
     test_hard();
+    test_field_settings();
+    test_eased_field_keeps_no_record();
     test_forcing();
     test_stamp();
     test_replay_setup();

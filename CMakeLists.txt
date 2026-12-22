@@ -3276,6 +3276,7 @@ if(NOT EMSCRIPTEN)
         add_test(NAME track_new COMMAND sh ${CMAKE_SOURCE_DIR}/tests/track_new.sh $<TARGET_FILE:tnfs> $<TARGET_FILE:tnfs-studio> ${CMAKE_SOURCE_DIR}/original)
         set_tests_properties(track_new PROPERTIES PROCESSORS 2)   # its shots run two at a time
         add_test(NAME track_piece_drive COMMAND sh ${CMAKE_SOURCE_DIR}/tests/track_piece_drive.sh $<TARGET_FILE:tnfs> $<TARGET_FILE:tnfs-studio> ${CMAKE_SOURCE_DIR}/original)
+        add_test(NAME race_field_settings COMMAND sh ${CMAKE_SOURCE_DIR}/tests/race_field_settings.sh $<TARGET_FILE:tnfs> ${CMAKE_SOURCE_DIR}/original)
         add_test(NAME track_piece_drive_names COMMAND sh ${CMAKE_SOURCE_DIR}/tests/track_piece_drive_names.sh $<TARGET_FILE:tnfs> $<TARGET_FILE:tnfs-studio> ${CMAKE_SOURCE_DIR}/original)
         add_test(NAME pause_map_added COMMAND sh ${CMAKE_SOURCE_DIR}/tests/pause_map_added.sh $<TARGET_FILE:tnfs> $<TARGET_FILE:tnfs-studio> ${CMAKE_SOURCE_DIR}/original)
         add_test(NAME track_kit_cd COMMAND sh ${CMAKE_SOURCE_DIR}/tests/track_kit_cd.sh $<TARGET_FILE:tnfs-studio> $<TARGET_FILE:tnfs> ${CMAKE_SOURCE_DIR}/original ${CMAKE_SOURCE_DIR}/data)
@@ -4429,7 +4430,7 @@ set(TNFS_SKIP_TESTS light_rows_game
     car_piece_race_replay car_piece_race_refusals car_piece_race_stock ghost_race car_card_menus_cards car_card_menus_names car_card_menus_modes_stock car_card_menus_modes_restored car_card_menus_steps car_card_menus_replays showcase_setup_tile
     stock_screens_golden_stock stock_screens_golden_restored stock_screens_golden_restored-16x9 tweak_race_facts_A tweak_race_facts_B tweak_race_facts_C tweak_race_facts_compare
     lunar_menus_race lunar_menus_pause lunar_menus_best_times edition_menus_menus edition_menus_modes edition_menus_race edition_menus_trackrace track_menus_central track_menus_race track_menus_card track_menus_page track_menus_best_times track_menus_reverse
-    track_piece_run car_own_behaviour track_new track_piece_drive track_piece_drive_names pause_map_added editor_e2e_track_a editor_e2e_track_b editor_e2e_car_a editor_e2e_car_b editor_copy_originals editor_tweak_list
+    track_piece_run car_own_behaviour track_new track_piece_drive track_piece_drive_names race_field_settings pause_map_added editor_e2e_track_a editor_e2e_track_b editor_e2e_car_a editor_e2e_car_b editor_copy_originals editor_tweak_list
     editor_tweak_pack editor_tweak_flows_a editor_tweak_flows_b editor_first_start_flow editor_tweak_game_data editor_original_psd_newer editor_e2e_diablo editor_traffic_car_panel_axxess editor_traffic_car_panel_copmust editor_real_workspace
     editor_e2e_cockpit editor_e2e_kit editor_import_race car_new car_card model_build mod_install_game_cars mod_install_game_tweak mod_install_game_before mod_install_game_tri mod_install_game_stock
     car_import_game car_resize_game car_texture_game car_kit_cli car_export_kits migration_acceptance reference_mod car_mask_psd track_mask_psd track_starter_psds dash_mask_psd

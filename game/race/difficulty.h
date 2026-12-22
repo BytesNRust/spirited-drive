@@ -24,6 +24,8 @@ int difficulty_is_original(const RaceDifficulty *d);
 /* The race now running (set at its start, like reverse_track_set): records_route.c keeps no record in a race that is not Original */
 void difficulty_running_set(const RaceDifficulty *d);
 int difficulty_running_original(void);
+/* the race now running has less traffic or no police by the player's settings (race_field_settings): no record, as if not Original */
+void difficulty_running_eased(void);
 
 /* The race's difficulty: Original in a link race, the replay's own (NULL: a race, not a replay) in a replay, else the mode's file's level */
 RaceDifficulty difficulty_resolve(int extras_level, const RaceDifficulty *replay, int linked);

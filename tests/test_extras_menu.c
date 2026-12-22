@@ -157,7 +157,7 @@ static void test_every_screen_shows_its_rows(void)
     const char *const LABELS[EXTRAS_ROWS] = {
         "Explode mode", "Nitro mode", "Turbo mode", "Warrior Player Car", "Lunar Gravity", "Warrior Rival Car", "Lunar Springs Track",
         "Unlock Level", "Car Colours", "Body shine", "Speed units", "No driving assists", "Bumper view mirror", "Exterior views police radar",
-        "Replay cameras in race mode", "Rival car markers", "3D render stats", "Right panel", "Rev counter", "360 Camera", "Difficulty",
+        "Replay cameras in race mode", "Rival car markers", "3D render stats", "Right panel", "Rev counter", "360 Camera", "Difficulty", "Traffic", "Police",
         "Start Screen", "Intro video", "Card badges (track, car)", "On-screen keyboard", "Open the log folder", "Star us on GitHub",
         "Restore profile defaults", "Statistics", "New usage ID" };
     int seen[EXTRAS_ROWS] = { 0 };
@@ -701,7 +701,7 @@ static void test_follow_camera_row_toggles_and_saves(void)
     keys[n++] = ENTER;
     n = finish_downs(keys, n, ROW_FOLLOW_CAMERA);
     keys[n++] = ENTER;
-    CHECK_EQ_INT(ROW_FOLLOW_CAMERA, EXTRAS_ROWS - 11);   /* before Difficulty, the last row of In-race options, and page 3's nine */
+    CHECK_EQ_INT(ROW_FOLLOW_CAMERA, EXTRAS_ROWS - 13);   /* before Difficulty, Traffic and Police, and page 3's nine */
     setup(&r);
     CHECK_EQ_INT(r.e.follow_camera, 0);
     run(&r, keys, n);
@@ -840,6 +840,46 @@ static void test_difficulty_row_cycles_saves_and_escapes(void)
     run(&esc, k3, q);
     CHECK_EQ_INT(esc.e.difficulty, 1);
     CHECK_EQ_INT(esc.fake.saves, 0);
+}
+
+/* Traffic goes None, Less, Original rightwards (Original -> Left is Less) and Police switches; Done saves both */
+static void test_traffic_and_police_rows(void)
+{
+    Rig r;
+    int keys[48] = {0};
+    int n = keys_to_row(keys, ROW_TRAFFIC);
+    keys[n++] = LEFT;                                      /* Original -> Less */
+    n = finish_downs(keys, n, ROW_TRAFFIC);
+    keys[n++] = ENTER;
+    setup(&r);
+    run(&r, keys, n);
+    CHECK_EQ_INT(r.e.traffic_amount, 1);
+    CHECK_EQ_INT(r.fake.saved.traffic_amount, 1);
+    CHECK(shown(&r.fake, "Traffic"));
+    CHECK(shown(&r.fake, "Less"));
+
+    Rig wrap;                                              /* Right from Original wraps to None */
+    int k2[48] = {0};
+    int m = keys_to_row(k2, ROW_TRAFFIC);
+    k2[m++] = RIGHT;
+    m = finish_downs(k2, m, ROW_TRAFFIC);
+    k2[m++] = ENTER;
+    setup(&wrap);
+    run(&wrap, k2, m);
+    CHECK_EQ_INT(wrap.e.traffic_amount, 2);
+    CHECK(shown(&wrap.fake, "None"));
+
+    Rig p;
+    int k3[48] = {0};
+    int q = keys_to_row(k3, ROW_POLICE);
+    k3[q++] = RIGHT;
+    q = finish_downs(k3, q, ROW_POLICE);
+    k3[q++] = ENTER;
+    setup(&p);
+    run(&p, k3, q);
+    CHECK_EQ_INT(p.e.no_police, 1);
+    CHECK_EQ_INT(p.fake.saved.no_police, 1);
+    CHECK(shown(&p.fake, "Police"));
 }
 
 /* Done writes the on-disk file (saves++ in the rig) */
@@ -1150,6 +1190,7 @@ int main(void)
     test_card_badges_row_toggles_saves_and_escapes();
     test_on_screen_keyboard_row_toggles_saves_and_escapes();
     test_difficulty_row_cycles_saves_and_escapes();
+    test_traffic_and_police_rows();
     test_right_panel_and_rev_counter_rows();
     test_body_shine_row_cycles_and_saves();
     test_speed_units_row_reads_mph_in_english();
