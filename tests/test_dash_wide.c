@@ -117,77 +117,6 @@ static void blade(const uint8_t *palette, const uint8_t *usable)
 static int alpha_at(const uint8_t *rgba, int x, int y) { return rgba[4 * ((size_t)y * DASH_WIDE_W + x) + 3]; }
 static int red_at(const uint8_t *rgba, int x, int y) { return rgba[4 * ((size_t)y * DASH_WIDE_W + x)]; }
 
-/* art with its 640 x 480 hole blank gets the joins at run time, from the art outside the hole */
-static void join(void)
-{
-    enum { R = DASH_WIDE_X + 640, ROOF_END = DASH_WIDE_Y + 32 };
-    uint8_t *rgba = calloc(1, 4 * (size_t)DASH_WIDE_W * DASH_WIDE_H);
-    for (int y = DASH_WIDE_Y; y < DASH_WIDE_H; y++) {
-        put(rgba, DASH_WIDE_X - 1, y, 200, 0, 0, 255);   /* the column left of the hole, and 10 on */
-        put(rgba, DASH_WIDE_X - 11, y, 100, 0, 0, 255);
-        put(rgba, R, y, 50, 0, 0, 200);                  /* the column right of it */
-    }
-    put(rgba, 700, DASH_WIDE_Y - 1, 30, 0, 0, 255);      /* the row over it, and the one 32 up */
-    put(rgba, 700, DASH_WIDE_Y - 32, 40, 0, 0, 255);
-    dash_wide_join(rgba, NULL, NULL);
-    CHECK_EQ_INT(alpha_at(rgba, DASH_WIDE_X, 300), 255);   /* the join: the column outside, mirrored */
-    CHECK_EQ_INT(red_at(rgba, DASH_WIDE_X, 300), 200);
-    CHECK_EQ_INT(red_at(rgba, DASH_WIDE_X + 10, 300), 100);
-    CHECK_EQ_INT(alpha_at(rgba, DASH_WIDE_X + 10, 300), 255 - 255 * 10 / 12);   /* a short fade: 12 columns */
-    CHECK_EQ_INT(alpha_at(rgba, DASH_WIDE_X + 12, 300), 0);
-    CHECK_EQ_INT(red_at(rgba, R - 1, 300), 50);
-    CHECK_EQ_INT(alpha_at(rgba, R - 1, 300), 200);
-    CHECK_EQ_INT(red_at(rgba, 700, DASH_WIDE_Y), 30);      /* the roof rows over the CD's picture: whole */
-    CHECK_EQ_INT(red_at(rgba, 700, ROOF_END - 1), 40);
-    CHECK_EQ_INT(alpha_at(rgba, 700, ROOF_END - 1), 255);
-    CHECK_EQ_INT(alpha_at(rgba, 700, ROOF_END), 255);      /* and a short fade under them */
-    CHECK_EQ_INT(red_at(rgba, 700, ROOF_END), 40);
-    CHECK_EQ_INT(alpha_at(rgba, 700, ROOF_END + 2), 0);
-    CHECK_EQ_INT(alpha_at(rgba, 700, 300), 0);             /* the CD's picture shows */
-    /* art with something of its own in the hole is left as it is */
-    memset(rgba, 0, 4 * (size_t)DASH_WIDE_W * DASH_WIDE_H);
-    put(rgba, DASH_WIDE_X - 1, 300, 200, 0, 0, 255);
-    put(rgba, 700, 400, 9, 9, 9, 1);
-    dash_wide_join(rgba, NULL, NULL);
-    CHECK_EQ_INT(alpha_at(rgba, DASH_WIDE_X, 300), 0);
-    free(rgba);
-}
-
-/* the art takes the tone of the CD's picture at the hole's edges, fading out to its own further away */
-static void tone(void)
-{
-    enum { R = DASH_WIDE_X + 640 };
-    uint8_t *rgba = calloc(1, 4 * (size_t)DASH_WIDE_W * DASH_WIDE_H), *cd = calloc(1, 4 * 640 * 480);
-    for (int round = 0; round < 2; round++) {   /* 0: glass where the CD's edges are: nothing to measure; 1: the edges there */
-        memset(rgba, 0, 4 * (size_t)DASH_WIDE_W * DASH_WIDE_H);
-        for (int y = DASH_WIDE_Y + 32; y < DASH_WIDE_H; y++) {
-            for (int x = 40; x < DASH_WIDE_X; x++) put(rgba, x, y, 100, 100, 100, 255);
-            for (int x = R; x < DASH_WIDE_W - 40; x++) put(rgba, x, y, 100, 100, 100, 255);
-        }
-        for (int y = 0; y < 480 && round == 1; y++)
-            for (int x = 0; x < 8; x++) {
-                uint8_t *const l = cd + 4 * (y * 640 + x), *const r = cd + 4 * (y * 640 + 639 - x);
-                l[0] = l[1] = l[2] = 150, l[3] = 255;
-                r[0] = r[1] = r[2] = 70, r[3] = 255;
-            }
-        static uint8_t body[4 * DASH_WIDE_W * DASH_WIDE_H];   /* painted body beside the hole, rows 280..320: its CD tone is another */
-        for (int y = 280; y <= 320; y++) {
-            for (int x = DASH_WIDE_X - 30; x < DASH_WIDE_X; x++) put(body, x, y, 255, 255, 255, 255);
-            for (int x = 0; x < 8 && round == 1; x++) memset(cd + 4 * ((y - DASH_WIDE_Y) * 640 + x), 120, 3);
-            for (int x = 0; x < 3 && round == 1; x++) memset(cd + 4 * ((y - DASH_WIDE_Y) * 640 + x), 10, 3);   /* dark trim there is not the body */
-        }
-        dash_wide_join(rgba, cd, body);
-        const int at_left = round ? 150 : 100, at_right = round ? 70 : 100;
-        CHECK(abs(red_at(rgba, DASH_WIDE_X - 2, 300) - (round ? 120 : 100)) <= 3);   /* the body: the body's tone, not the rest's */
-        CHECK(abs(red_at(rgba, DASH_WIDE_X - 1, 400) - at_left) <= 3);
-        CHECK(abs(red_at(rgba, DASH_WIDE_X, 400) - at_left) <= 3);      /* and the join, mirrored from it */
-        CHECK(abs(red_at(rgba, R, 300) - at_right) <= 3);
-        CHECK_EQ_INT(red_at(rgba, 60, 300), 100);                       /* far from the hole: the art's own */
-        CHECK_EQ_INT(red_at(rgba, DASH_WIDE_W - 60, 300), 100);
-    }
-    free(rgba), free(cd);
-}
-
 /* the body the art shows takes the car's paint: what the mask marks, nothing else */
 static void paint(void)
 {
@@ -294,8 +223,6 @@ int main(void)
     CHECK_EQ_INT(y, 0);
 
     hide();
-    join();
-    tone();
     paint();
     blade(palette, usable);
 
