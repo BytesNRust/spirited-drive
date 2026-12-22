@@ -20,7 +20,7 @@ tab="ui-click:origin_import,patience:30,ui-click:import_tab_nfstrk,patience:60"
 run "source:nfs2:disc,$tab,ui-click:nfstrk_row_3,ui-click:nfstrk_go,patience:60,status,ui-click:import_close" || fail "the refused row: $(tail -5 "$work/log")"
 grep -q "imported from" "$work/log" && fail "the unreadable track could be ticked: $(tail -5 "$work/log")"
 # the rows are TR02, TR03 (goes over itself), TR04, TR05 (junk): the last cannot be ticked, the others come in
-run "source:nfs2:disc,$tab,ui-click:nfstrk_row_3,ui-click:nfstrk_row_1,ui-click:nfstrk_row_0,ui-click:nfstrk_go,patience:120,status,ui-click:import_close" || fail "the import: $(tail -5 "$work/log")"
+run "source:nfs2:disc,$tab,ui-click:nfstrk_row_3,ui-click:nfstrk_row_1,ui-click:nfstrk_row_0,ui-click:nfstrk_go,patience:120,status,ui-click:nfstrk_warn_1,ui-click:import_close" || fail "the import, or the row of the track that goes over itself says nothing: $(tail -5 "$work/log")"
 grep -q "2 tracks imported" "$work/log" || fail "two tracks came in, not the refused one: $(tail -5 "$work/log")"
 project="$work/ws/tracks/nfs2-tr02"
 ini="$project/project.ini"
@@ -29,6 +29,12 @@ grep -qx "kind=circuit" "$ini" && grep -qx "base=AL" "$ini" && grep -qx "source=
 [ -f "$project/piece/SIMDATA/MISC/S0021.TRI" ] && [ -f "$project/piece/card.png" ] || fail "the road and the card picture: $(ls -R "$project" 2>&1 | head -20)"
 [ -f "$work/ws/tracks/nfs2-tr03/project.ini" ] || fail "no project of the track that goes over itself"
 [ -d "$work/ws/tracks/nfs2-tr05" ] && fail "the unreadable track was imported"
+
+# a track that does not go over itself says nothing: its row has no warning to click
+mkdir -p "$work/ws2"
+HOME="$work/home" "$editor" --workspace "$work/ws2" --game "$work/no-game" --user "$work/u" --cd "$original" --port-data "$port" --art-dir "$work/art" --frames 6 \
+    --steps "source:nfs2:disc,$tab,ui-click:nfstrk_row_0,ui-click:nfstrk_go,patience:120,ui-click:nfstrk_warn_0" >"$work/log" 2>&1 && fail "the plain track's row warns"
+[ -f "$work/ws2/tracks/nfs2-tr02/project.ini" ] || fail "the plain track did not import: $(tail -5 "$work/log")"
 
 # the project opens as an imported track, and its zip builds
 HOME="$work/home" "$editor" "$project" --workspace "$work/ws" --game "$work/no-game" --user "$work/u" --cd "$original" --port-data "$port" --art-dir "$work/art" --frames 6 --steps status,zip-ask,zip-wait,zip-write >"$work/log" 2>&1 || fail "opening it: $(tail -5 "$work/log")"

@@ -59,8 +59,9 @@ static int lay_out(int game, const char *raw, int number, const char *donor, Fil
     return ok;
 }
 
-int nfs_project_import(int game, const char *disc, int number, const char *donor, const char *cd, const char *tracks_dir, char *why, size_t why_cap)
+int nfs_project_import(int game, const char *disc, int number, const char *donor, const char *cd, const char *tracks_dir, int *over, char *why, size_t why_cap)
 {
+    if (over != NULL) *over = 0;
     why[0] = '\0';
     char id[24], dir[PATH_CAP], raw[PATH_CAP], making[PATH_CAP], mod[PATH_CAP];
     struct stat st;
@@ -74,7 +75,7 @@ int nfs_project_import(int game, const char *disc, int number, const char *donor
     ExchangeError err = { { 0 } };
     FileSet out;
     fileset_init(&out);
-    int ok = (game == NFS_II ? nfs2_track_import(disc, number, donor, cd, NULL, NULL, raw, 0, &err)
+    int ok = (game == NFS_II ? nfs2_track_import(disc, number, donor, cd, NULL, NULL, raw, 0, over, &err)
                              : nfs3_track_import(disc, number, donor, cd, NULL, NULL, raw, 0, &err)) ||
              refuse(why, why_cap, err.message, "");
     if (ok) {

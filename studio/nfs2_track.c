@@ -109,7 +109,7 @@ int nfs2_disc_tracks(const char *disc, int *numbers, int *refused, int cap, Exch
 }
 
 int nfs2_track_import(const char *disc, int number, const char *donor, const char *data, const char *id, const char *name, const char *piece, int force,
-                      ExchangeError *err)
+                      int *over, ExchangeError *err)
 {
     char stem[8], own_id[16], own_name[32];
     snprintf(stem, sizeof stem, "S%03d", number);   /* a piece's stem must not begin like the CD's, and "TR" does */
@@ -117,6 +117,7 @@ int nfs2_track_import(const char *disc, int number, const char *donor, const cha
     snprintf(own_name, sizeof own_name, "NFS II TR%02d", number);
 
     Road road;
+    if (over != NULL) *over = 0;
     uint8_t *speeds = NULL;
     Land land = {0};
     int ok = read_road(disc, number, &road, err);
@@ -130,6 +131,7 @@ int nfs2_track_import(const char *disc, int number, const char *donor, const cha
         const TrackGenGround ground = {land_height, &land};
         ok = track_new_ring(road.nodes, road.count, speeds, land.surface != NULL ? &ground : NULL, donor, data, stem, id != NULL ? id : own_id, name != NULL ? name : own_name, piece, force, err);
     }
+    if (ok && over != NULL) *over = road.over;
     if (ok && road.over) printf("TR%02d goes over itself (points %d and %d): the ground where it crosses may look or drive wrong\n", number, road.a, road.b);
     if (ok && road.eased > 0) printf("TR%02d has ramps too steep for the game: their height is spread over the road around them\n", number);
     nfs3_surface_free(land.surface);
@@ -158,5 +160,5 @@ int nfs2_track_command(int argc, char **argv, ExchangeError *err)
     if (piece == NULL) return exchange_fail(err, TRACK_USAGE), 0;
     if (strlen(track) != 4 || strncasecmp(track, "TR", 2) != 0 || !isdigit((unsigned char)track[2]) || !isdigit((unsigned char)track[3]))
         return exchange_fail(err, "'%s' is not a track of the disc: TR00, TR02, ...", track), 0;
-    return nfs2_track_import(disc, atoi(track + 2), donor, data, id, name, piece, force, err);
+    return nfs2_track_import(disc, atoi(track + 2), donor, data, id, name, piece, force, NULL, err);
 }

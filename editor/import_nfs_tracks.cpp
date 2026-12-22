@@ -24,6 +24,7 @@ struct Row {
     bool ticked, there;          // there: its project is in the workspace
     bool refused;                // the disc's track cannot be imported
     char result[256];            // what its import did, "" until it was tried
+    bool over;                   // it came in and goes over itself
 };
 
 Row g_row[ROWS];
@@ -47,7 +48,7 @@ void add_disc(const App *a, int game)
         nfs_project_id(game, numbers[i], id, sizeof id);
         snprintf(ini, sizeof ini, "%s/tracks/%s/project.ini", a->workspace, id);
         struct stat st;
-        g_row[g_count++] = Row{ game, numbers[i], false, stat(ini, &st) == 0, refused[i] != 0, "" };
+        g_row[g_count++] = Row{ game, numbers[i], false, stat(ini, &st) == 0, refused[i] != 0, "", false };
     }
 }
 
@@ -100,6 +101,12 @@ void rows(const App *a)
         else ImGui::Text("NFS III TRK%03d", r.number);
         ImGui::TableNextColumn();
         ImGui::TextWrapped("%s", r.result[0] != '\0' ? r.result : r.there ? "already in My projects" : r.refused ? "cannot be imported" : "ready");
+        if (r.over) {
+            ImGui::TextWrapped("The ground where it crosses may look or drive wrong.");
+            char warn[32];
+            snprintf(warn, sizeof warn, "nfstrk_warn_%d", i);
+            ui_probe(warn);
+        }
         ImGui::EndDisabled();
     }
     ImGui::EndTable();
@@ -125,9 +132,11 @@ void nfs_tracks_import_one(App *a)
         Row &r = g_row[i];
         if (!r.ticked || r.there || r.result[0] != '\0') continue;
         snprintf(tracks, sizeof tracks, "%s/tracks", a->workspace);
-        if (nfs_project_import(r.game, a->source[source_of(r.game)], r.number, DONORS[g_donor], a->export_src.cd, tracks, why, sizeof why))
+        int over = 0;
+        if (nfs_project_import(r.game, a->source[source_of(r.game)], r.number, DONORS[g_donor], a->export_src.cd, tracks, &over, why, sizeof why))
             snprintf(r.result, sizeof r.result, "imported");
         else snprintf(r.result, sizeof r.result, "%s", why);
+        r.over = over != 0;
         app_workspace_refresh(a);
         a->library_stale = 1;
         break;
