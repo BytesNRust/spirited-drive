@@ -10,6 +10,7 @@
 
 enum {
     COUNT_AT = 45, TABLE = 47, NAME_STRING = 2, FIRST_COLOUR_STRING = 30,   /* fedata.eng: a count, offsets, the strings */
+    HS_VERSION = 4, HS_TABLE = 960, HS_STRINGS = 41, HS_FIRST_COLOUR_STRING = 31,   /* High Stakes': a version word, no count */
     PIXELS_565 = 0x78, SIDE_MOST = 2048, UNPACKED_MOST = 16 << 20,
     BLACK_UNDER = 12                                                        /* a border's darkest channel value */
 };
@@ -42,11 +43,13 @@ int nfs3_fedata_read(const uint8_t *data, size_t len, char *name, size_t cap, Nf
     if (cap > 0) name[0] = '\0';
     memset(car->colour_name, 0, sizeof car->colour_name);
     if (len < TABLE) return 0;
-    const size_t count = le(data + COUNT_AT, 2);
-    if (count <= NAME_STRING || count > (len - TABLE) / 4) return 0;
-    if (cap > 0) plain(data, len, le(data + TABLE + 4 * NAME_STRING, 4), name, cap);
-    for (size_t i = 0; i < NFS3_COLOURS && FIRST_COLOUR_STRING + i < count; i++)
-        plain(data, len, le(data + TABLE + 4 * (FIRST_COLOUR_STRING + i), 4), car->colour_name[i], sizeof car->colour_name[i]);
+    const int high_stakes = le(data, 4) == HS_VERSION && le(data + COUNT_AT, 2) == 0;
+    const size_t table = high_stakes ? HS_TABLE : TABLE, count = high_stakes ? HS_STRINGS : le(data + COUNT_AT, 2);
+    const size_t first_colour = high_stakes ? HS_FIRST_COLOUR_STRING : FIRST_COLOUR_STRING;
+    if (len < table || count <= NAME_STRING || count > (len - table) / 4) return 0;
+    if (cap > 0) plain(data, len, le(data + table + 4 * NAME_STRING, 4), name, cap);
+    for (size_t i = 0; i < NFS3_COLOURS && first_colour + i < count; i++)
+        plain(data, len, le(data + table + 4 * (first_colour + i), 4), car->colour_name[i], sizeof car->colour_name[i]);
     return 1;
 }
 
