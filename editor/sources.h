@@ -1,5 +1,5 @@
 /* Settings > Sources: the folders of the player's own copies of games, and what Studio can say of each. The TNFS CD (PC SE) is judged by the game's own check
- * (game/sys/data_check.h): the game's verdict. An Action Ware 6 folder is judged by its tracks (aw6_scan.h). An NFS3 disc is only looked for here; Import reads it. */
+ * (game/sys/data_check.h): the game's verdict. An Action Ware 6 folder is judged by its tracks (aw6_scan.h). An NFS II SE or NFS III disc is only looked for here; Import reads it. */
 #ifndef TNFS_EDITOR_SOURCES_H
 #define TNFS_EDITOR_SOURCES_H
 

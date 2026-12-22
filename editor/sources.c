@@ -12,7 +12,7 @@
 
 const char *source_title(int which)
 {
-    static const char *const TITLE[SOURCE_COUNT] = { "TNFS CD", "AW6", "NFS3", "Over Drivin'" };
+    static const char *const TITLE[SOURCE_COUNT] = { "TNFS CD", "AW6", "NFS3", "Over Drivin'", "NFS2 SE" };
     return which >= 0 && which < SOURCE_COUNT ? TITLE[which] : "";
 }
 

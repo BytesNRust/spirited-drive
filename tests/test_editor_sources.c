@@ -72,6 +72,8 @@ int main(void)
     CHECK(c.state == SOURCE_WRONG, "an empty folder is not Action Ware 6 (the scan: test_editor_aw6.c): %s", c.text);
     source_check(SOURCE_NFS3, at("gone"), &c);
     CHECK(c.state == SOURCE_WRONG, "NFS3 gone: %s", c.text);
+    source_check(SOURCE_NFS2, at("empty"), &c);
+    CHECK(c.state == SOURCE_UNCHECKED && strcmp(source_key(SOURCE_NFS2), "nfs2") == 0, "an NFS II folder is read by Import: %d %s", c.state, c.text);
 
     /* the kept paths: each save keeps the others */
     char file[512], got[512];
