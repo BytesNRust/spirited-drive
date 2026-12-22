@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
-/* tnfs-studio nfs3: the cars of the player's own Need for Speed III disc (formats/nfs3.h). The disc is only read. */
+/* tnfs-studio nfs3: the cars of the player's own Need for Speed III or High Stakes disc (formats/nfs3.h). The disc is only read. */
 #ifndef TNFS_STUDIO_NFS3_H
 #define TNFS_STUDIO_NFS3_H
 

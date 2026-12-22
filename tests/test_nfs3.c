@@ -149,6 +149,25 @@ static void make_tga(uint8_t *tga)
     }
 }
 
+/* make_full_fce's car laid out as High Stakes does, under its part names; returns its size */
+static size_t make_full_fce4(uint8_t *f)
+{
+    static const char *const names[FULL_PARTS] = { ":HB", ":HLFW", ":HRFW", ":HLRW", ":HRRW" };
+    static uint8_t old[FULL_FCE];
+    make_full_fce(old);
+    const size_t data = FULL_FCE - HEAD;
+    memset(f, 0, 0x2038);
+    le32(f, 0x00101014u);
+    memcpy(f + 0x08, old + 4, 8), memcpy(f + 0x14, old + 0x10, 12), memcpy(f + 0x4C, old + 0x28, 12);
+    memcpy(f + 0x11C, old + 0xF8, 0x704);   /* the parts' count, centres and runs */
+    le32(f + 0x820, 2);
+    for (int i = 0; i < 2; i++)
+        for (int k = 0; k < 4; k++) f[0x824 + 4 * i + k] = old[0x800 + 16 * i + 4 * k];
+    for (int i = 0; i < FULL_PARTS; i++) memcpy(f + 0xE28 + 64 * i, names[i], strlen(names[i]));
+    memcpy(f + 0x2038, old + HEAD, data);
+    return 0x2038 + data;
+}
+
 /* BIGF of the members; returns its size */
 static size_t make_archive(uint8_t *v, size_t cap, int n, const char *const names[], const void *const data[], const size_t sizes[])
 {
@@ -275,6 +294,7 @@ static void test_mesh(void)
     CHECK_EQ_INT(car.n_vertices, VERTICES);
     CHECK_EQ_INT(car.n_triangles, TRIANGLES);
     CHECK_EQ_INT(car.n_parts, 2);
+    CHECK(!car.high_stakes);
     CHECK_EQ_INT(car.n_dummies, 1);
     CHECK_EQ_INT(car.n_colours, 1);
     if (car.n_parts == 2 && car.vertices != NULL && car.triangles != NULL) {
@@ -361,6 +381,7 @@ static void test_mesh4(void)
     CHECK_EQ_INT(car.n_vertices, VERTICES);
     CHECK_EQ_INT(car.n_triangles, TRIANGLES);
     CHECK_EQ_INT(car.n_parts, PARTS4);
+    CHECK(car.high_stakes);
     CHECK_EQ_INT(car.n_dummies, 1);
     CHECK_EQ_INT(car.n_colours, 1);
     if (car.n_parts == PARTS4 && car.vertices != NULL && car.triangles != NULL) {
@@ -440,8 +461,46 @@ static void test_archive(void)
 }
 
 /* DIR/disc (GameData/CarModel/TEST/Car.viv and a broken BAD/Car.viv) and DIR/disc.iso with the same */
+/* High Stakes' car of make_full_viv: its mesh, fedata and curve, and paint under alpha 223; no car.bnk */
+static size_t make_hs_viv(uint8_t *v, size_t cap)
+{
+    static uint8_t fce[0x2038 + FULL_FCE], tga[TGA], eng[2048];
+    const size_t fce_size = make_full_fce4(fce);
+    make_tga(tga);
+    for (int i = 0; i < 16 * 8; i++) tga[18 + 4 * i + 3] = 223;
+    static const char *const COLOURS[] = { "Scarlet", "Sea Blue" };
+    const size_t eng_size = build_fedata_hs(eng, "Made Up Stakes", COLOURS, 2);
+    const char *names[] = { "car.fce", "carp.txt", "car00.tga", "fedata.eng" };
+    const void *data[] = { fce, FULL_CARP, tga, eng };
+    const size_t sizes[] = { fce_size, sizeof FULL_CARP - 1, sizeof tga, eng_size };
+    return make_archive(v, cap, 4, names, data, sizes);
+}
+
+/* hs/ and hs.iso: a High Stakes disc with one car and its traffic folder */
+static int write_hs_disc(const char *dir)
+{
+    static const char *const FOLDERS[] = { "hs", "hs/Data", "hs/Data/Cars", "hs/Data/Cars/STAK", "hs/Data/Cars/TRAFFIC" };
+    char path[1024];
+    for (size_t i = 0; i < sizeof FOLDERS / sizeof FOLDERS[0]; i++) {
+        snprintf(path, sizeof path, "%s/%s", dir, FOLDERS[i]);
+        if (make_dir(path) != 0) return 0;
+    }
+    static uint8_t viv[FULL_FCE + TGA + 8192];
+    const size_t n = make_hs_viv(viv, sizeof viv);
+    if (n == 0) return 0;
+    snprintf(path, sizeof path, "%s/hs/Data/Cars/STAK/Car.viv", dir);
+    FILE *to = fopen(path, "wb");
+    if (to == NULL) return 0;
+    const int ok = fwrite(viv, 1, n, to) == n;
+    if (fclose(to) != 0 || !ok) return 0;
+    const IsoBuildFile files[] = { { "DATA/CARS/STAK/CAR.VIV", viv, n }, { "DATA/CARS/TRAFFIC/README", "no car of its own", 17 } };
+    snprintf(path, sizeof path, "%s/hs.iso", dir);
+    return iso_build(path, files, (int)(sizeof files / sizeof files[0]));
+}
+
 static int write_disc(const char *dir)
 {
+    if (!write_hs_disc(dir)) return 0;
     uint8_t f[FCE], viv[FCE + 512];
     make_fce(f);
     const size_t n = make_viv(viv, sizeof viv, f, sizeof f);

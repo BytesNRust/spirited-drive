@@ -34,6 +34,7 @@ typedef struct { int hue, saturation, brightness, transparency; } Nfs3Colour;
 
 typedef struct {
     int n_vertices, n_triangles, n_parts, n_dummies, n_colours;
+    int high_stakes;                     /* an FCE4: its texture marks the paint with another alpha */
     float half[3];                       /* half the car's size */
     float (*vertices)[3], (*normals)[3];
     Nfs3Triangle *triangles;

@@ -11,7 +11,13 @@
 #include <string.h>
 #include <strings.h>
 
-enum { WHEELS = 4, TWO_SIDED = 4, CLEAR_UNDER = 40, PAINT_UNDER = 200, UNITS_PER_METRE = 130 };
+enum { WHEELS = 4, TWO_SIDED = 4, CLEAR_UNDER = 40, PAINT_UNDER = 200, HS_PAINT_FROM = 200, HS_PAINT_UNDER = 240, UNITS_PER_METRE = 130 };
+/* 1 when a texel of this alpha is paint: High Stakes writes 223 or 224 there, and keeps the lower alphas for the cabin's own colour */
+static int is_paint(const Nfs3Car *car, int alpha)
+{
+    return car->high_stakes ? alpha >= HS_PAINT_FROM && alpha < HS_PAINT_UNDER : alpha >= CLEAR_UNDER && alpha < PAINT_UNDER;
+}
+
 static const char *const WHEEL_NAMES[WHEELS] = { "wheel_fl", "wheel_fr", "wheel_rl", "wheel_rr" };
 
 typedef struct {
@@ -38,8 +44,13 @@ static void put(Text *t, const char *format, ...)
     t->len += (size_t)n;
 }
 
+/* High Stakes keeps the cabin, the driver, their head and the two mirrors apart from the body; NFS III has them in it */
+static const char *const HS_PIECES[] = { ":OC", ":OD", ":OH", ":OLM", ":ORM" };
+enum { PIECES = sizeof HS_PIECES / sizeof HS_PIECES[0] };
+
 typedef struct {
-    const Nfs3Part *body, *wheel[WHEELS];
+    const Nfs3Part *body[1 + PIECES], *wheel[WHEELS];   /* the body part first, then the near model's High Stakes pieces */
+    int n_body;
 } Level;
 
 /* the parts of the near or the far model */
@@ -48,14 +59,15 @@ static int level_parts(const Nfs3Car *car, int far, Level *out, ExchangeError *e
     static const char *const FAR_BODIES[2] = { "med", "small body" };   /* "medium body", "Med FalconGT" */
     const Nfs3Part *high[WHEELS] = { NULL }, *medium[WHEELS] = { NULL };
     memset(out, 0, sizeof *out);
-    for (int b = 0; far && b < 2 && out->body == NULL; b++)
-        for (int i = 0; i < car->n_parts && out->body == NULL; i++)
+    const Nfs3Part *body = NULL;
+    for (int b = 0; far && b < 2 && body == NULL; b++)
+        for (int i = 0; i < car->n_parts && body == NULL; i++)
             if (strncasecmp(car->parts[i].name, FAR_BODIES[b], strlen(FAR_BODIES[b])) == 0 && strstr(car->parts[i].name, "wheel") == NULL)
-                out->body = &car->parts[i];
-    for (int i = 0; i < car->n_parts && out->body == NULL; i++)
-        if (strncmp(car->parts[i].name, "high body", 9) == 0) out->body = &car->parts[i];
+                body = &car->parts[i];
+    for (int i = 0; i < car->n_parts && body == NULL; i++)
+        if (strncmp(car->parts[i].name, "high body", 9) == 0) body = &car->parts[i];
     /* else the first part, which is the near body in every car of the disc, whatever it is called ("body", "hi body", a model's name) */
-    if (out->body == NULL && car->n_parts > 0 && strstr(car->parts[0].name, "wheel") == NULL) out->body = &car->parts[0];
+    if (body == NULL && car->n_parts > 0 && strstr(car->parts[0].name, "wheel") == NULL) body = &car->parts[0];
     for (int i = 0; i < car->n_parts; i++) {
         const Nfs3Part *p = &car->parts[i];
         if (strstr(p->name, "wheel") == NULL || strncmp(p->name, "small", 5) == 0 || strncmp(p->name, "tiny", 4) == 0) continue;
@@ -66,7 +78,11 @@ static int level_parts(const Nfs3Car *car, int far, Level *out, ExchangeError *e
         out->wheel[w] = medium[w] != NULL && (far || high[w] == NULL) ? medium[w] : high[w];
         if (out->wheel[w] == NULL || out->wheel[w]->vertices == 0) { exchange_fail(err, "the car has no wheel part for %s", WHEEL_NAMES[w]); return 0; }
     }
-    if (out->body == NULL) { exchange_fail(err, "the car has no body part"); return 0; }
+    if (body == NULL) { exchange_fail(err, "the car has no body part"); return 0; }
+    out->body[out->n_body++] = body;
+    for (int k = 0; !far && car->high_stakes && k < PIECES; k++)
+        for (int i = 0; i < car->n_parts; i++)
+            if (strcmp(car->parts[i].name, HS_PIECES[k]) == 0) { out->body[out->n_body++] = &car->parts[i]; break; }
     return 1;
 }
 
@@ -155,22 +171,27 @@ static uint8_t *wheel_picture(const Nfs3Car *car, const Nfs3Part *p, int w, cons
 static char *obj_of(const Nfs3Car *car, const Level *l, double ground)
 {
     Text t = { 0 };
-    const Nfs3Part *b = l->body;
     put(&t, "mtllib body.mtl\no body\nusemtl " NFS3_MODEL_MATERIAL "\n");
-    for (int i = 0; i < b->vertices; i++) vertex(&t, b, car->vertices[b->first_vertex + i], ground);
-    int two_sided = 0;
-    for (int i = 0; i < b->triangles; i++) {
-        const Nfs3Triangle *tri = &car->triangles[b->first_triangle + i];
-        if (tri->flags & TWO_SIDED) two_sided = 1;
-        else triangle(&t, tri, 0, 0);
+    int first[1 + PIECES], two_sided = 0;   /* where each part's vertices start in the file */
+    for (int n = 0; n < l->n_body; n++) {
+        const Nfs3Part *b = l->body[n];
+        first[n] = t.v;
+        for (int i = 0; i < b->vertices; i++) vertex(&t, b, car->vertices[b->first_vertex + i], ground);
     }
+    for (int n = 0; n < l->n_body; n++)
+        for (int i = 0; i < l->body[n]->triangles; i++) {
+            const Nfs3Triangle *tri = &car->triangles[l->body[n]->first_triangle + i];
+            if (tri->flags & TWO_SIDED) two_sided = 1;
+            else triangle(&t, tri, first[n], 0);
+        }
     if (two_sided) put(&t, "o outside_two\nusemtl " NFS3_MODEL_MATERIAL "\n");
-    for (int i = 0; two_sided && i < b->triangles; i++) {
-        const Nfs3Triangle *tri = &car->triangles[b->first_triangle + i];
-        if (!(tri->flags & TWO_SIDED)) continue;
-        triangle(&t, tri, 0, 0);
-        triangle(&t, tri, 0, 1);
-    }
+    for (int n = 0; two_sided && n < l->n_body; n++)
+        for (int i = 0; i < l->body[n]->triangles; i++) {
+            const Nfs3Triangle *tri = &car->triangles[l->body[n]->first_triangle + i];
+            if (!(tri->flags & TWO_SIDED)) continue;
+            triangle(&t, tri, first[n], 0);
+            triangle(&t, tri, first[n], 1);
+        }
     for (int w = 0; w < WHEELS; w++) wheel(&t, car, l->wheel[w], w, ground);
     if (t.failed) { free(t.s); return NULL; }
     return t.s;
@@ -210,12 +231,12 @@ static void rgb_of(const Nfs3Colour *c, double rgb[3])
 
 /* the paint tinted with `colour`, its shading kept (the 90th brightest paint texel in a hundred is the colour itself); the ramp of its
  * shades, brightest first */
-static void paint(uint8_t *rgba, size_t n, const double colour[3], uint8_t ramp[NFS3_RAMP * 3])
+static void paint(const Nfs3Car *car, uint8_t *rgba, size_t n, const double colour[3], uint8_t ramp[NFS3_RAMP * 3])
 {
     size_t histogram[256] = { 0 }, total = 0;
     for (size_t i = 0; i < n; i++) {
         uint8_t *p = rgba + 4 * i;
-        if (p[3] >= CLEAR_UNDER && p[3] < PAINT_UNDER) histogram[(p[0] + p[1] + p[2]) / 3]++, total++;
+        if (is_paint(car, p[3])) histogram[(p[0] + p[1] + p[2]) / 3]++, total++;
     }
     int reference = 255;
     for (size_t above = 0; reference > 1; reference--)
@@ -223,7 +244,7 @@ static void paint(uint8_t *rgba, size_t n, const double colour[3], uint8_t ramp[
     for (size_t i = 0; i < n; i++) {
         uint8_t *p = rgba + 4 * i;
         if (p[3] < CLEAR_UNDER) { memset(p, 0, 4); continue; }
-        if (p[3] < PAINT_UNDER) {
+        if (is_paint(car, p[3])) {
             const double light = (p[0] + p[1] + p[2]) / 3.0 / reference;
             for (int k = 0; k < 3; k++) {
                 const double c = colour[k] * (light < 1.25 ? light : 1.25);
@@ -273,14 +294,14 @@ static void paints_of(const Nfs3Car *car, char *out, size_t cap)
 }
 
 /* the car mask of the picture: transparent where it is paint, white (left as it is) elsewhere; a PNG (png_free), NULL without memory */
-static uint8_t *mask_of(const uint8_t *rgba, int width, int height, size_t *len)
+static uint8_t *mask_of(const Nfs3Car *car, const uint8_t *rgba, int width, int height, size_t *len)
 {
     const size_t n = (size_t)width * height;
     uint8_t *mask = malloc(n * 4), *png = NULL;
     if (mask == NULL) return NULL;
     memset(mask, 255, n * 4);
     for (size_t i = 0; i < n; i++)
-        if (rgba[4 * i + 3] >= CLEAR_UNDER && rgba[4 * i + 3] < PAINT_UNDER) memset(mask + 4 * i, 0, 4);
+        if (is_paint(car, rgba[4 * i + 3])) memset(mask + 4 * i, 0, 4);
     if (png_write_rgba(mask, (uint32_t)width, (uint32_t)height, &png, len) != PNG_OK) png = NULL;
     free(mask);
     return png;
@@ -306,8 +327,8 @@ int nfs3_model_make(const Nfs3Car *car, const uint8_t *tga, size_t tga_len, doub
     if (car->n_colours > 0) rgb_of(&car->primary[0], colour);
     paints_of(car, out->paints, sizeof out->paints);
     const int masked = out->paints[0] != '\0';
-    if (masked) out->mask = mask_of(rgba, width, height, &out->mask_len);
-    paint(rgba, (size_t)width * height, colour, out->ramp);
+    if (masked) out->mask = mask_of(car, rgba, width, height, &out->mask_len);
+    paint(car, rgba, (size_t)width * height, colour, out->ramp);
     out->wheel = wheel_picture(car, near.wheel[0], 0, rgba, width, height, &out->wheel_len);
     const PngResult r = png_write_rgba(rgba, (uint32_t)width, (uint32_t)height, &out->png, &out->png_len);
     free(rgba);
