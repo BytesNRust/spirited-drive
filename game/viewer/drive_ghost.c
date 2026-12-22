@@ -127,7 +127,7 @@ void drive_ghost_palette(int building)
 static GhostSample sample_of(const Car *car)
 {
     GhostSample s = { .x = car->x, .y = car->y, .z = car->z, .steer = car->steer, .brake = car->brake != 0 };
-    car_body_matrix(car, s.matrix);
+    car_race_matrix(car, s.matrix);
     s.node = car_row(car, car->node, drive_sim.race.segments * 4);
     return s;
 }

@@ -18,7 +18,7 @@ enum {
 /* The car as one step left it. */
 typedef struct GhostSample {
     int32_t x, y, z;                /* world 16.16 */
-    int32_t matrix[9];              /* the body's as drawn (car_body_matrix), 16.16, kept to 1/16384 */
+    int32_t matrix[9];              /* the body's as drawn (car_race_matrix), 16.16, kept to 1/16384 */
     int32_t steer;
     int32_t node;                   /* the road row the car was drawn with */
     uint8_t brake;
