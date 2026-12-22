@@ -8,6 +8,7 @@
 
 #include <stdio.h>
 #include <stdlib.h>
+#include <string.h>
 #include <sys/stat.h>
 
 static void write_file(const char *path, const void *data, size_t n)
@@ -39,6 +40,24 @@ static void raw_copy(const char *src, const char *dst)
         fwrite(head, 1, sizeof head, out), fwrite(sec, 1, sizeof sec, out), fwrite(tail, 1, sizeof tail, out);
     }
     fclose(in), fclose(out);
+}
+
+/* a dashboard's bank: one piece of the board and the wheel's left half, two pixels each */
+static size_t build_dashboard(uint8_t *f)
+{
+    const uint16_t clut[16] = { 0, 0x001F };
+    const uint8_t pixels[] = { 0x11, 0x00 };
+    const char *const names[] = { "sh01", "ster" };
+    memset(f, 0, 512);
+    memcpy(f, "SHPP", 4);
+    od1_put32(f + 8, 2);
+    size_t at = 32;
+    for (int i = 0; i < 2; i++) {
+        memcpy(f + 16 + 8 * i, names[i], 4), od1_put32(f + 20 + 8 * i, (uint32_t)at);
+        at += od1_build_picture(f + at, 2, 1, pixels, clut);
+    }
+    od1_put32(f + 4, (uint32_t)at);
+    return at;
 }
 
 int main(int argc, char **argv)
@@ -83,6 +102,9 @@ int main(int argc, char **argv)
     static uint8_t vb[8192];
     snprintf(iso, sizeof iso, "%s/ZGOOD.VB", path);
     write_file(iso, vb, od1_build_vb(vb, vags, rates, values, 100, 4));
+    uint8_t board[512];
+    snprintf(iso, sizeof iso, "%s/ZDBCNR.PSH", path);
+    write_file(iso, board, build_dashboard(board));
     snprintf(iso, sizeof iso, "%s/ZBAD.VSM", path);
     write_file(iso, broken, broken_n);   /* a car the Import list shows and cannot take */
     return 0;
