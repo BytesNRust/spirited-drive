@@ -957,6 +957,7 @@ add_executable(tnfs
     game/viewer/drive_keys.c
     game/viewer/drive_ghost.c
     game/viewer/drive_replay.c
+    game/viewer/drive_tv.c
     game/viewer/drive_panel.c
     game/viewer/drive_pause.c
     game/viewer/drive_menu.c
@@ -4252,6 +4253,9 @@ if(NOT EMSCRIPTEN)
         # a replay keeps a wheel's fine steering beside its words: an older file plays as before, a fine block steers the car
         add_test(NAME replay_fine_flow COMMAND bash ${CMAKE_SOURCE_DIR}/tests/replay_fine.sh $<TARGET_FILE:tnfs> ${CMAKE_SOURCE_DIR} ${CMAKE_BINARY_DIR}/replay_fine)
         set_tests_properties(replay_fine_flow PROPERTIES TIMEOUT 400 SKIP_RETURN_CODE 77)
+        # a Restomod replay plays with the television cameras and the camera button goes round; the race watched is the same one
+        add_test(NAME replay_tv_flow COMMAND bash ${CMAKE_SOURCE_DIR}/tests/replay_tv.sh $<TARGET_FILE:tnfs> ${CMAKE_SOURCE_DIR} ${CMAKE_BINARY_DIR}/replay_tv)
+        set_tests_properties(replay_tv_flow PROPERTIES TIMEOUT 600 SKIP_RETURN_CODE 77)
         # a replay opened from the menus resizes the window only when the picture's shape changes (in and back), not at each reconfigure of the framebuffer
         foreach(resize_case stock_to_restomod same_shape)
             add_test(NAME replay_window_resizes_${resize_case} COMMAND bash ${CMAKE_SOURCE_DIR}/tests/replay_window_resizes.sh $<TARGET_FILE:tnfs> ${CMAKE_SOURCE_DIR} ${CMAKE_BINARY_DIR}/replay_window_resizes ${resize_case})

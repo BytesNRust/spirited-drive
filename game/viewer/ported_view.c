@@ -63,6 +63,10 @@ void ported_view_mirror_rows_again(uint8_t behind[MIRROR_CAR_ROWS])
     mirror_car_rows_at(shadow_race->cars, shadow_race->car_count, shadow_race->segments, shadow_race->chase.node, behind);
 }
 
+/* port (tv_cameras): the frame's television lens in degrees, 0 the race's own camera */
+static int tv_fov;
+void ported_view_set_tv(int fov) { tv_fov = fov; }
+
 const Car *followed_car(void)
 {
     return shadow_race->cars[race_slot(shadow_race->player)];
@@ -133,7 +137,7 @@ void stream(const Tri *tri, const TrackArt *art, int32_t camera_node)
         render.build.first_node = -1;
     }
     track_render_set_ring(&render, shadow_race != NULL && shadow_race->port_follow_ring ? TRACK_CACHE_RECORDS_MAX : TRACK_CACHE_RECORDS);   /* port (port_follow_ring) */
-    if (shadow_race != NULL && shadow_race->port_follow_camera) follow_arm_window(&render, follow_arm_segments());   /* the window's reach behind before it is filled */
+    if (shadow_race != NULL && (shadow_race->port_follow_camera || tv_fov)) follow_arm_window(&render, follow_arm_segments());   /* the window's reach behind before it is filled */
     track_render_build(&render, tri, art, camera_node);
     if (relit && light_effects != NULL) {   /* the editor's proof: the sum of the built vertices' light */
         uint64_t sum = 0;
@@ -189,7 +193,7 @@ static void draw_followed_car(const PortedCamera *pc, int ahead_drawn)
 {
     const RaceState *race = shadow_race;
     Car *car = (Car *)followed_car();
-    if (car == NULL || race->chase.kind == 0 || car->physics == 6) return;
+    if (car == NULL || (race->chase.kind == 0 && !tv_fov) || car->physics == 6) return;
     const int32_t ring = (int32_t)((uint32_t)race->segments << 2);
     const int32_t d = car->draw_node >= pc->node ? car->draw_node - pc->node : car->draw_node + ring - pc->node;
     if (ahead_drawn && d >= 0 && d < ROW_CARS_AHEAD && ahead_rows[d] != 0) return;   /* the pass drew it */
@@ -277,7 +281,7 @@ static void draw_sky(const TrackArt *art, const TrackInfo *info, const PortedCam
 static int draw_track(const Tri *tri, const PortedCamera *pc, TrackCamera *cam, DrawContext *ctx)
 {
     int ahead = 1;   /* the exe's pass draws the track */
-    if (shadow_race != NULL && shadow_race->port_follow_camera) {   /* port: the camera may look along the track either way */
+    if (shadow_race != NULL && (shadow_race->port_follow_camera || tv_fov)) {   /* port: the camera may look along the track either way */
         follow_arm_window(&render, follow_arm_segments());
         ahead = follow_off_road(pc) <= FOLLOW_EXE_BELOW;
         if (!ahead) {
@@ -302,7 +306,12 @@ void ported_view_render_cars(const Tri *tri, const TrackArt *art, const TrackInf
 {
     static View view;
     static HorizonTables horizon;
-    const PortedViewport *vp = &view_viewport;
+    PortedViewport lens = view_viewport;
+    if (tv_fov != 0 && lens.fov != 0) {   /* port (tv_cameras): the lens, both ways in proportion */
+        if (lens.fov_y != 0) lens.fov_y = lens.fov_y * tv_fov / lens.fov;
+        lens.fov = tv_fov;
+    }
+    const PortedViewport *vp = &lens;
     view_init(&view, vp->left, vp->top, vp->width, vp->height, vp->fov, vp->fov_y != 0 ? vp->fov_y : vp->fov);
     /* port: the exe's rows scale grows with the width (0043a028); past 640 it keeps the 640's zoom */
     const int32_t rs = vp->render_scale > 0 ? vp->render_scale : 1;   /* port (render scale): the zoom of the unscaled width */
@@ -317,7 +326,7 @@ void ported_view_render_cars(const Tri *tri, const TrackArt *art, const TrackInf
                           modern ? draw_camera : NULL, draw_camera }, 0,
                         vp->near_scale };
     track_port_wide_board = wide_board_on();
-    track_port_close_boxes = port_close_boxes(shadow_race != NULL && (shadow_race->port_reverse != 0 || shadow_race->port_follow_camera != 0));
+    track_port_close_boxes = port_close_boxes(shadow_race != NULL && (shadow_race->port_reverse != 0 || shadow_race->port_follow_camera != 0 || tv_fov != 0));
     TrackCamera cam = { { pc->position[0], pc->position[1], pc->position[2] }, { 0 }, pc->node };
     track_camera_matrix(pc->pitch, pc->yaw, pc->roll, view_mirrored(), vp->scale, cam.matrix);  /* the layout's +4 (00449670) */
     /* 0044cc74 clears nothing (00473680 picks the surface): the horizon's
@@ -339,7 +348,7 @@ void ported_view_render_cars(const Tri *tri, const TrackArt *art, const TrackInf
     track_light_hook = NULL;
     lit_active = 0;
     if (ahead) draw_cars_beside_eye();   /* port: the rows just behind the camera's node, still in a wide field */
-    if (shadow_race != NULL && shadow_race->port_follow_camera) draw_followed_car(pc, ahead);
+    if (shadow_race != NULL && (shadow_race->port_follow_camera || tv_fov)) draw_followed_car(pc, ahead);
     if (raster_active == &recorder) raster_record_end(&recorder);
     view_lamps_draw(&quad, art->palette);
     street_halo_draw(&quad, art->palette, drive_light_night());
