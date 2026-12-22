@@ -17,6 +17,7 @@ typedef struct {
     double position[3];
     double forward[3], right[3];   /* unit vectors */
     double wall_left, wall_right;  /* metres from the centre */
+    double half;                   /* the road's half width in metres when the file says it (NFS II, formats/nfs2_road.h); 0: taken from the walls */
 } Nfs3RoadPoint;
 
 /* The virtual road of a .COL: 1 and *points (malloc'd, *count, at least 4); 0 with err otherwise. */
