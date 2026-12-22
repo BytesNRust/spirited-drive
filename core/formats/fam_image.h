@@ -32,6 +32,8 @@ uint8_t *fam_resample(const FamPicture *src, uint32_t width, uint32_t height);
 enum { FAM_SHADE_SCALE = 0x9999, FAM_SHADE_BAR = 450 };
 
 int fam_palette_make(const FamPicture *pics, size_t n, uint8_t palette6[FAM_PALETTE_BYTES]);
+/* The same median cut into at most `colours` entries (1..247), from entry 0, the rest black, and no shades kept back. 0 when memory runs out. */
+int fam_palette_cut(const FamPicture *pics, size_t n, int colours, uint8_t palette6[FAM_PALETTE_BYTES]);
 
 /* The index 0..254 of the palette entry nearest (r, g, b). */
 uint8_t fam_palette_index(const uint8_t palette6[FAM_PALETTE_BYTES], uint8_t r, uint8_t g, uint8_t b);
