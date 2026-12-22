@@ -9,15 +9,15 @@
 extern "C" {
 #endif
 
-#define CATALOGUE_REPO "https://github.com/BytesNRust/spirited-drive-catalogue"
 enum { CATALOGUE_SHOTS = 3 };
 
 typedef struct {
     const char *id, *name, *type, *version, *licence, *description;   /* as the card says them; "" for none */
 } CatalogueSubmit;
 
-/* the new-issue address with the form's fields filled in; 0 when `cap` cannot hold it */
-int catalogue_submit_url(const CatalogueSubmit *s, char *out, size_t cap);
+/* the new-issue address, with the form's fields filled in, of the repository whose releases address `releases` is (catalogue_address_ok; our API
+ * gives it): 0 and "" when it is not one, 0 when `cap` cannot hold it */
+int catalogue_submit_url(const CatalogueSubmit *s, const char *releases, char *out, size_t cap);
 
 /* `licence` (one of mod_ini_licence's) and `description` ("" removes it) into the mod.ini at `path`, every other byte kept; 0 with `why`, the card as it was */
 int catalogue_card_set(const char *path, const char *licence, const char *description, char *why, size_t why_cap);

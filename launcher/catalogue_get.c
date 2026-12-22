@@ -221,8 +221,7 @@ static int address_keep(const CatalogueSource *s, const char *address)
     return ok;
 }
 
-/* the address our API gives now; 0 when it gives none */
-static int address_asked(const CatalogueSource *s, char out[CATALOGUE_ADDRESS_MAX + 1])
+int catalogue_get_address(const CatalogueSource *s, char out[CATALOGUE_ADDRESS_MAX + 1])
 {
     char path[PATH_CAP], ignored[200];
     CatalogueCurl curl;
@@ -319,7 +318,7 @@ int catalogue_get_fetch(const CatalogueSource *s, Catalogue *out, char *why, siz
         || !download_part(s, "index.sig", sig_path, sizeof sig_path, why, why_cap))
         return 0;
     char address[CATALOGUE_ADDRESS_MAX + 1], text_url[CATALOGUE_URL_MAX + 1], sig_url[CATALOGUE_URL_MAX + 1];
-    if (!address_asked(s, address) && !address_kept(s, address)) return say(why, why_cap, "the catalogue's address is not known yet"), 0;
+    if (!catalogue_get_address(s, address) && !address_kept(s, address)) return say(why, why_cap, "the catalogue's address is not known yet"), 0;
     SDL_snprintf(text_url, sizeof text_url, "%sindex/index.txt", address);
     SDL_snprintf(sig_url, sizeof sig_url, "%sindex/index.sig", address);
     const int seconds = s->seconds > 0 ? s->seconds : INDEX_SECONDS;

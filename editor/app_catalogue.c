@@ -2,6 +2,7 @@
  * catalogue's issue form opens in the browser, its fields filled in. Nothing is uploaded from here. Not offered to players yet: TNFS_STUDIO_CATALOGUE=1. */
 #include "app.h"
 
+#include "launcher/catalogue_get.h"
 #include "car_edit.h"
 #include "formats/car_check.h"
 #include "formats/mod_ini.h"
@@ -66,6 +67,19 @@ static int failed(App *a, const char *why)
     return 0;
 }
 
+/* where the catalogue is: our API says (no other request: nothing is uploaded). TNFS_STUDIO_CATALOGUE_ADDRESS, when set, is used instead (the tests',
+ * and an author's own catalogue); "" for none */
+static int ask_address(App *a)
+{
+    const char *given = getenv("TNFS_STUDIO_CATALOGUE_ADDRESS");
+    if (given != NULL) {
+        snprintf(a->catalogue.address, sizeof a->catalogue.address, "%s", catalogue_address_ok(given) ? given : "");
+        return a->catalogue.address[0] != '\0';
+    }
+    const CatalogueSource s = { .player = a->user };
+    return catalogue_get_address(&s, a->catalogue.address);
+}
+
 /* the zip is at `zip`: the pictures beside it, the form's address for main.c to open, the zip shown */
 static int finish(App *a, const char *zip, const ModInfo *info, const char *type)
 {
@@ -78,7 +92,7 @@ static int finish(App *a, const char *zip, const ModInfo *info, const char *type
     for (int i = 0; i < CATALOGUE_SHOTS; i++) shot[i] = a->catalogue.shot[i];
     if (!catalogue_shots(dir, shot, why, sizeof why)) return failed(a, why);
     const CatalogueSubmit s = { info->id, info->name, type, info->version, mod_ini_licence(a->catalogue.licence), a->catalogue.description };
-    if (!catalogue_submit_url(&s, a->open_url, sizeof a->open_url)) return a->open_url[0] = '\0', failed(a, "the form's address is too long: shorten the description");
+    if (!catalogue_submit_url(&s, a->catalogue.address, a->open_url, sizeof a->open_url)) return a->open_url[0] = '\0', failed(a, "the form's address is too long: shorten the description");
     snprintf(a->reveal, sizeof a->reveal, "%s", zip);
     snprintf(a->status, sizeof a->status, "catalogue: attach %s (and the pictures in catalogue/) to the form that opened", slash + 1);
     a->catalogue.open = 0;
@@ -92,6 +106,7 @@ int app_catalogue_send(App *a)
     if (licence == NULL) return failed(a, "choose a licence");
     char why[APP_MSG] = "", path[APP_PATH + 96];
     c->note[0] = '\0';
+    if (!ask_address(a)) return failed(a, "no address for the catalogue: it is not open yet, or there is no network");
     ModInfo info;
     memset(&info, 0, sizeof info);
     if (a->kind == APP_KIND_TRACK && is_package(a)) {

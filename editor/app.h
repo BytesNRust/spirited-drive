@@ -6,6 +6,7 @@
 #include "car_handling.h"
 #include "car_build_job.h"
 #include "car_edit.h"
+#include "catalogue/catalogue_index.h"
 #include "catalogue_submit.h"
 #include "mask_edit.h"
 #include "mask_tex.h"
@@ -110,6 +111,7 @@ typedef struct {
     int pick, picking;                               /* a Choose... asks main.c for a PNG (1..CATALOGUE_SHOTS; main.c takes it back to 0) and whose dialog is up */
     int pending, errors;                             /* a kit car's zip is being made: the window goes on when it is written; what Check found wrong */
     char note[400];                                  /* why the last try did not finish */
+    char address[CATALOGUE_ADDRESS_MAX + 1];   /* the catalogue's, as asked at Send */
 } CatalogueUi;
 
 /* the answers to "unsaved changes" */

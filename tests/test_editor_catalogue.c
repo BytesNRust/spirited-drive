@@ -35,11 +35,14 @@ static void url(void)
 {
     const CatalogueSubmit s = { "coast-road", "Coast & Road", "track", "0.1", "CC-BY-4.0", "Night, 100% fun\xc3\xb1" };
     char out[2048], tiny[64];
-    CHECK(catalogue_submit_url(&s, out, sizeof out) == 1, "no address");
-    CHECK(strcmp(out, "https://github.com/BytesNRust/spirited-drive-catalogue/issues/new?template=submit.yml"
+    const char *releases = "https://github.com/Some-Org/mods.catalogue/releases/download/";   /* as our API gives it */
+    CHECK(catalogue_submit_url(&s, releases, out, sizeof out) == 1, "no address");
+    CHECK(strcmp(out, "https://github.com/Some-Org/mods.catalogue/issues/new?template=submit.yml"
                       "&title=%5Btrack%5D%20Coast%20%26%20Road%200.1&mod-id=coast-road&name=Coast%20%26%20Road&type=track&version=0.1"
                       "&licence=CC-BY-4.0&description=Night%2C%20100%25%20fun%C3%B1") == 0, "%s", out);
-    CHECK(catalogue_submit_url(&s, tiny, sizeof tiny) == 0, "a short buffer took it");
+    CHECK(catalogue_submit_url(&s, releases, tiny, sizeof tiny) == 0, "a short buffer took it");
+    CHECK(catalogue_submit_url(&s, "", out, sizeof out) == 0 && out[0] == '\0', "a form with no catalogue: %s", out);
+    CHECK(catalogue_submit_url(&s, "https://evil.example/releases/download/", out, sizeof out) == 0 && out[0] == '\0', "not a GitHub repository: %s", out);
 }
 
 static void card(const char *dir)

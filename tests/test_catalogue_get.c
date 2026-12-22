@@ -152,6 +152,21 @@ static int cached(void)
     return serial;
 }
 
+/* what Studio asks before it opens the catalogue's form */
+static void address_checks(void)
+{
+    const CatalogueSource s = source();
+    char got[CATALOGUE_ADDRESS_MAX + 1] = "x";
+    api(NULL);
+    CHECK(!catalogue_get_address(&s, got) && got[0] == '\0');
+    api("https://evil.example/releases/download/");
+    CHECK(!catalogue_get_address(&s, got) && got[0] == '\0');
+    api(ADDRESS);
+    CHECK(catalogue_get_address(&s, got) && strcmp(got, ADDRESS) == 0);
+    CHECK_EQ_INT(leftovers(), 0);
+    api(NULL);
+}
+
 static void index_checks(void)
 {
     int serial = 0;
@@ -335,6 +350,7 @@ int main(int argc, char **argv)
     CHECK_EQ_INT(argc, 4);
     if (argc != 4) return TEST_REPORT();
     base = argv[1], serve = argv[2], player = argv[3];
+    address_checks();
     index_checks();
     file_checks();
     two_managers();
