@@ -211,6 +211,7 @@ add_library(tnfs_core STATIC
     core/iso/iso9660.c
     core/formats/tri_exchange.c
     core/formats/track_gen.c
+    core/formats/fmm.c
     core/formats/nfs3_frd.c
     core/formats/nfs2_road.c
     core/formats/nfs2_trk.c
@@ -2074,7 +2075,7 @@ if(NOT EMSCRIPTEN)
     if(NOT WIN32)
         add_test(NAME try_online_local COMMAND ${CMAKE_COMMAND} -DREPO=${CMAKE_SOURCE_DIR} -DWORK=${CMAKE_BINARY_DIR}/try_online_local -P ${CMAKE_SOURCE_DIR}/tests/try_online_local.cmake)
     endif()
-    foreach(name psd_mask live_wire live_frame qfs qfs_encode car_piece track_piece mesh_layout mesh_build shpi_build shpi_flat cfm_build car_import_layout obj_read car_steer car_check_wheels car_texture car_import car_kit_banks car_kit car_resize car_texture_add doc fsh ffn ico chunk mesh pbs pdn car_ai bnk tri tri_write tri_reverse tri_upgrade tsv png fileset shpi_exchange table_exchange tri_exchange wav engine_wav bnk_exchange mesh_exchange mesh_blender resource_exchange validate modpath slots track_gen track_frame psx_bigf psx_vag od1 od1_mesh od1_bank car_bank_walk update_check usage zip patch mod_ini mod_ini_set mod_check mod_expand mod_no_cd mod_install edition_ini stock_content track_turned track_trace track_sides track_trace_sides track_trace_bank track_lanes track_trace_lanes track_trace_height track_trace_profile track_trace_fence track_trace_stretch track_trace_strip track_ring track_scenery track_object road_reshape nfs3_road nfs2_road nfs2_trk nfs3_frd nfs3_surface)
+    foreach(name psd_mask live_wire live_frame qfs qfs_encode car_piece track_piece mesh_layout mesh_build shpi_build shpi_flat cfm_build car_import_layout obj_read car_steer car_check_wheels car_texture car_import car_kit_banks car_kit car_resize car_texture_add doc fsh ffn ico chunk mesh pbs pdn car_ai bnk tri tri_write tri_reverse tri_upgrade tsv png fileset shpi_exchange table_exchange tri_exchange wav engine_wav bnk_exchange mesh_exchange mesh_blender resource_exchange validate modpath slots track_gen track_frame psx_bigf psx_vag od1 od1_mesh od1_bank car_bank_walk update_check usage zip patch mod_ini mod_ini_set mod_check mod_expand mod_no_cd mod_install edition_ini stock_content track_turned track_trace track_sides track_trace_sides track_trace_bank track_lanes track_trace_lanes track_trace_height track_trace_profile track_trace_fence track_trace_stretch track_trace_strip track_ring track_scenery track_object road_reshape nfs3_road nfs2_road nfs2_trk nfs3_frd nfs3_surface fmm)
         add_executable(test_${name} tests/test_${name}.c)
         target_link_libraries(test_${name} PRIVATE tnfs_core)
         target_compile_options(test_${name} PRIVATE ${TNFS_WARNINGS})
@@ -2865,6 +2866,11 @@ foreach(name wheel_forces replay_fine fine_queue fine_steer added_gallery_tints 
     target_link_libraries(test_cockpit_frame_clip PRIVATE tnfs_game)
     target_compile_options(test_cockpit_frame_clip PRIVATE ${TNFS_WARNINGS})
     add_test(NAME cockpit_frame_clip COMMAND test_cockpit_frame_clip)
+    add_executable(test_cockpit_digits tests/test_cockpit_digits.c)
+    target_include_directories(test_cockpit_digits PRIVATE game .)
+    target_link_libraries(test_cockpit_digits PRIVATE tnfs_game)
+    target_compile_options(test_cockpit_digits PRIVATE ${TNFS_WARNINGS})
+    add_test(NAME cockpit_digits COMMAND test_cockpit_digits)
     add_executable(test_drive_interp tests/test_drive_interp.c game/viewer/drive_interp.c)
     target_include_directories(test_drive_interp PRIVATE game)
     target_link_libraries(test_drive_interp PRIVATE tnfs_game)
@@ -3102,6 +3108,8 @@ if(NOT EMSCRIPTEN)
         endif()
         add_test(NAME dash_light_game COMMAND sh ${CMAKE_SOURCE_DIR}/tests/dash_light_game.sh $<TARGET_FILE:tnfs> ${CMAKE_SOURCE_DIR}/original WORKING_DIRECTORY ${CMAKE_SOURCE_DIR})
         set_tests_properties(dash_light_game PROPERTIES TIMEOUT 300 SKIP_RETURN_CODE 77)
+        add_test(NAME dash_mask_game COMMAND sh ${CMAKE_SOURCE_DIR}/tests/dash_mask_game.sh $<TARGET_FILE:tnfs> ${CMAKE_SOURCE_DIR}/original WORKING_DIRECTORY ${CMAKE_SOURCE_DIR})
+        set_tests_properties(dash_mask_game PROPERTIES TIMEOUT 300 SKIP_RETURN_CODE 77)
         add_test(NAME reflectors_day_weather_game COMMAND sh ${CMAKE_SOURCE_DIR}/tests/reflectors_day_weather_game.sh $<TARGET_FILE:tnfs> ${CMAKE_SOURCE_DIR}/original WORKING_DIRECTORY ${CMAKE_SOURCE_DIR})   # by day the reflectors shine in fog, not in rain or clear sun
         set_tests_properties(reflectors_day_weather_game PROPERTIES TIMEOUT 600 SKIP_RETURN_CODE 77 PROCESSORS 3)   # its drives run three at a time
         add_test(NAME tunnel_gradient_game COMMAND sh ${CMAKE_SOURCE_DIR}/tests/tunnel_gradient_game.sh $<TARGET_FILE:tnfs> ${CMAKE_SOURCE_DIR}/original WORKING_DIRECTORY ${CMAKE_SOURCE_DIR})

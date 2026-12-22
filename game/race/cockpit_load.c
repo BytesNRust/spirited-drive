@@ -1,6 +1,7 @@
 /* The in-car dashboard's load (0041f9a0). */
 #include "game/race/cockpit.h"
 
+#include "game/race/car_registry.h"
 #include "game/sys/shape_bank.h"
 
 #include <stdio.h>
@@ -213,7 +214,7 @@ int cockpit_load(Cockpit *c, CockpitWorld *w, HudState *hud, RaceState *race, in
     w->height = high ? 480 : 200;
     c->bank = bank;
     const Car *car = race->cars[race_slot(race->player)];
-    if (car == NULL || find_palette(c, bank, bank_size) != 0 || find_shapes(c, bank, high, car->model) != 0) return -1;
+    if (car == NULL || find_palette(c, bank, bank_size) != 0 || find_shapes(c, bank, high, car_registry_dash_model(car->model)) != 0) return -1;
     if (full) {
         gauge_boxes(c);
         if (read_points(c, bank, bank_size) != 0 || fmm == NULL) return -1;
