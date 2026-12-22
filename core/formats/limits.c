@@ -45,6 +45,9 @@ const Limit limit_table[] = {
     { "BNK.DATA_BOUNDS", "a sample's data (offset + length x frame) lies inside the file (checked for banks the EXE opens)", 0, "0048ed30", 1, 0 },
     { "BNK.SOUND_NUMBERS", "banks loaded together use disjoint sound numbers (slots)", 0, "0048ed30", 1, 0 },
 
+    /* dashboard */
+    { "DASH.MASK", "every run list of a dashboard mask (DH.FMM / DL.FMM) lies inside the file and reads and writes inside the screen", 0, "004512f8, 00483fa0", 1, 0 },
+
     /* text files */
     { "INFO.LINE_LENGTH", "a line of a track INFO file is read with fgets 0x7f: 126 characters at most", 126, "00429020", 1, 0 },
     { "INFO.DATA_LINES", "an INFO file has 29 data lines holding 33 values (a shorter file repeats its last line)", 29, "0043a370, 00429020", 0, 0 },

@@ -525,6 +525,30 @@ static void test_cfm(void)
     free(cfm.data);
 }
 
+/* ---- dashboard masks */
+
+static void test_dash_mask(void)
+{
+    Blob b = blob_new(0x100);
+    for (int i = 0; i < 4; ++i) put_u32(b.data + 8 + 4 * i, 0x40);      /* four words, one list */
+    put_u32(b.data + 0x40 + 0xc, 0x10000);
+    b.data[0x40 + 8] = 1, b.data[0x40 + 0x14] = 1;                       /* one block, one run */
+    uint8_t *run = b.data + 0x40 + 0x16;
+    put_u32(run, 0);
+    run[6] = 16;
+    expect_clean(&b, "ZZDH.FMM");
+    put_u32(run, 640 * 480);
+    expect("DASH.MASK", &b, "ZZDH.FMM", -1);
+    put_u32(run, 320 * 200);
+    expect("DASH.MASK", &b, "ZZDL.FMM", -1);
+    Report r;
+    report_init(&r);
+    validate_file(b.data, b.size, "NOTADASH.FMM", &r);
+    CHECK_EQ_INT(r.count, 0);
+    report_free(&r);
+    free(b.data);
+}
+
 /* ---- sound banks */
 
 static Blob make_bank(uint32_t length, int slot)
@@ -696,6 +720,7 @@ int main(void)
     test_fam();
     test_mesh_textures();
     test_cfm();
+    test_dash_mask();
     test_bnk();
     test_info();
     test_report();

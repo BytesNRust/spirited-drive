@@ -1,5 +1,6 @@
 /* validate for bitmaps (SHPI), sound banks (BNK) and the track INFO text files. */
 #include "formats/bnk.h"
+#include "formats/fmm.h"
 #include "formats/fsh.h"
 #include "formats/le.h"
 #include "formats/validate_internal.h"
@@ -48,6 +49,19 @@ static int bank_is_opened(const char *base)
     for (size_t k = 0; k < sizeof names / sizeof names[0]; ++k)
         if (strcmp(stem, names[k]) == 0) return 1;
     return 0;
+}
+
+void validate_dash_mask(const uint8_t *d, size_t n, const char *name, Report *r)
+{
+    const char *base = validate_base_name(name);
+    const size_t len = strlen(base);
+    if (len < 6) return;
+    const char *tail = base + len - 6;   /* "DH.FMM" / "DL.FMM" */
+    if (toupper((unsigned char)tail[0]) != 'D') return;
+    const int high = toupper((unsigned char)tail[1]) == 'H';
+    if (!high && toupper((unsigned char)tail[1]) != 'L') return;
+    if (fmm_check(d, n, high ? 640 : 320, high ? 480 : 200) != 0)
+        report_add(r, "DASH.MASK", 0, "%s: a run list of the mask leaves the file or the screen", name);
 }
 
 void validate_bnk(const uint8_t *d, size_t n, const char *name, Report *r)

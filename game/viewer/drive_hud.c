@@ -14,6 +14,7 @@
 #include "game/sys/port_log.h"
 #include "game/sys/shape_bank.h"
 #include "game/sys/resource.h"
+#include "game/race/car_registry.h"
 #include "game/race/dash_controls.h"
 #include "game/race/dash_load.h"
 #include "game/race/hud_cycle.h"
@@ -480,7 +481,7 @@ static void frame_gauges(void *ctx)
     NeedleLine *line = &h->needle_line;
     line->left = h->colours.line_left, line->top = h->colours.line_top;
     line->right = h->colours.line_right, line->bottom = h->colours.line_bottom;
-    const CockpitGaugeInputs in = { f->car->rpm, f->redline, f->car->local_velocity_z, f->car->model, HIGH_RES, (int16_t)resource_kmh(),
+    const CockpitGaugeInputs in = { f->car->rpm, f->redline, f->car->local_velocity_z, car_registry_dash_model(f->car->model), HIGH_RES, (int16_t)resource_kmh(),
                                     h->colours.fade };
     cockpit_gauges(f->target, line, &h->cockpit, &in);
 }
@@ -551,7 +552,7 @@ static int draw_cockpit(DriveHud *h, CockpitSurfaces *s, const Car *car, int32_t
     uint8_t clear_view = 0;
     int32_t unknown_4b956c = 0;
     const CockpitFrameWords w = { &h->police.loading, &clear_view, &unknown_4b956c };
-    const CockpitFrameInputs in = { 0, 0, HIGH_RES, 0, s->race->window_size, LIVE_RACE, car->model, h->keys.use_parts,
+    const CockpitFrameInputs in = { 0, 0, HIGH_RES, 0, s->race->window_size, LIVE_RACE, car_registry_dash_model(car->model), h->keys.use_parts,
                                     h->strip_colour, s->screen.pitch, s->screen.clip_bottom, 0 };
     cockpit_frame(&ops, &h->hud, s->race, &h->cockpit, car, &w, &in);
     return notice;

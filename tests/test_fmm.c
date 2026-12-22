@@ -1,0 +1,57 @@
+/* The dashboard mask (.FMM) check: every run list stays inside the file and reads and writes inside the screen. */
+#include "formats/fmm.h"
+
+#include "test.h"
+
+#include <stdint.h>
+#include <string.h>
+
+enum { W = 640, H = 480, SIZE = 0x200, LIST = 0x40, RUN = LIST + 0x16 };
+
+static void put16(uint8_t *p, uint32_t v) { p[0] = (uint8_t)v, p[1] = (uint8_t)(v >> 8); }
+static void put32(uint8_t *p, uint32_t v) { put16(p, v), put16(p + 2, v >> 16); }
+
+/* four words at +8 all naming one list: one block of one run */
+static void make(uint8_t *d, uint32_t from, uint32_t to, uint32_t count, uint32_t blocks, uint32_t step)
+{
+    memset(d, 0, SIZE);
+    for (int i = 0; i < 4; i++) put32(d + 8 + 4 * i, LIST);
+    put16(d + LIST + 8, blocks);
+    put32(d + LIST + 0xc, step);
+    put16(d + LIST + 0x14, 1);
+    put32(d + RUN, from), put16(d + RUN + 4, to), put16(d + RUN + 6, count);
+}
+
+static int run(uint32_t from, uint32_t to, uint32_t count, uint32_t blocks, uint32_t step)
+{
+    uint8_t d[SIZE];
+    make(d, from, to, count, blocks, step);
+    return fmm_check(d, sizeof d, W, H);
+}
+
+int main(void)
+{
+    CHECK_EQ_INT(run(0, 0, 640, 1, 0x10000), 0);
+    CHECK_EQ_INT(run(W * H - 10, 0, 10, 1, 0x10000), 0);
+    CHECK_EQ_INT(run(600, 600, 100, 1, 0x10000), 0);           /* wraps to the next row */
+    CHECK_EQ_INT(run(W * H - 9, 0, 10, 1, 0x10000), -1);       /* reads past the screen */
+    CHECK_EQ_INT(run(W * H, 0, 0, 1, 0x10000), -1);
+    CHECK_EQ_INT(run(0xffffffffu, 0, 4, 1, 0x10000), -1);      /* a negative source */
+    CHECK_EQ_INT(run(W * (H - 1), 600, 100, 1, 0x10000), -1);  /* wraps to a source row past the screen */
+    CHECK_EQ_INT(run(0, 0, 640, 1, 0xffffffffu), -1);          /* a step out of range */
+
+    uint8_t d[SIZE];
+    make(d, 0, 65535, 2, 1, 0x10000);
+    CHECK_EQ_INT(fmm_check(d, sizeof d, 256, 256), -1);        /* writes past the screen */
+    make(d, 0, 0, 1, 1, 0x10000);
+    CHECK_EQ_INT(fmm_check(d, 0x17, W, H), -1);                /* shorter than its header */
+    CHECK_EQ_INT(fmm_check(d, RUN + 7, W, H), -1);             /* the run is cut */
+    put32(d + 8 + 4 * 3, SIZE);
+    CHECK_EQ_INT(fmm_check(d, sizeof d, W, H), -1);            /* a list past the end */
+    put32(d + 8 + 4 * 3, 0xfffffff0u);
+    CHECK_EQ_INT(fmm_check(d, sizeof d, W, H), -1);
+    make(d, 0, 0, 1, 1, 0x10000);
+    put16(d + LIST + 0x14, 0xffff);                            /* more runs than the file holds */
+    CHECK_EQ_INT(fmm_check(d, sizeof d, W, H), -1);
+    return TEST_REPORT();
+}

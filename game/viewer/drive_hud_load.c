@@ -6,6 +6,7 @@
 #include "viewer/dash_box.h"
 #include "viewer/drive_replay.h"
 #include "viewer/drive_session.h"
+#include "formats/fmm.h"
 #include "game/platform/platform.h"
 #include "game/gfx/blit.h"
 #include "game/gfx/clip.h"
@@ -89,7 +90,7 @@ int drive_hud_cockpit(DriveHud *h, RaceState *race, const char *data_root, const
     h->dash_serial = next_dash_serial();
     if (h->dash_bank != NULL && h->dash_paint != NULL) h->dash_paint(h, h->dash_bank, bank_size);
     h->dash_fmm = read_sized(h->root, files.fmm, (size_t)n, &fmm_size);
-    h->cockpit_ready = h->dash_bank != NULL && h->dash_fmm != NULL && fmm_size >= 0x18 &&
+    h->cockpit_ready = h->dash_bank != NULL && h->dash_fmm != NULL && fmm_check(h->dash_fmm, fmm_size, DRIVE_VIEW_W, DRIVE_VIEW_H) == 0 &&
                        cockpit_load(&h->cockpit, &h->cockpit_world, &h->hud, race, &h->keys.dash_camera, h->dash_bank,
                                     bank_size, h->dash_fmm, stem, HIGH_RES, 1) == 0;
     if (!h->cockpit_ready) port_log("drive_hud: no dashboard from %s\n", files.bank);

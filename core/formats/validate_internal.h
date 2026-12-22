@@ -16,6 +16,7 @@ void validate_car_cfm(const uint8_t *data, size_t size, const char *name, Report
 void validate_car_piece_cfm(const uint8_t *data, size_t size, const char *name, Report *r);
 void validate_shpi(const uint8_t *data, size_t size, const char *name, Report *r);
 void validate_bnk(const uint8_t *data, size_t size, const char *name, Report *r);
+void validate_dash_mask(const uint8_t *data, size_t size, const char *name, Report *r);   /* a DH.FMM / DL.FMM; other names are not checked */
 void validate_info(const uint8_t *data, size_t size, const char *name, Report *r);
 
 #endif
