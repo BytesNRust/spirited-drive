@@ -98,7 +98,7 @@ typedef enum {
     APP_ACT_IMPORT_TEXTURES_PICK,
     APP_ACT_KIT_OBJ_PICK,    /* and the OBJ of the Scenery step's «Add the model» */
     APP_ACT_IMPORT_WHEEL_PICK, /* and the picture of «Wheels...» */
-    APP_ACT_IMPORT_GLASS_PICK, /* and the glass picture of a High Stakes car (Import, Need for Speed III cars) */
+    APP_ACT_IMPORT_GLASS_PICK, /* and the glass picture of a High Stakes car (Import, NFS III cars) */
     APP_ACT_IMPORT_PNG_PICK, /* and the PNG of «Add texture…» and «Resize…» */
     APP_ACT_SHOT_PICK /* main.c's file dialog is on screen for a catalogue picture (a->catalogue.pick asks for it) */
 } AppAction;

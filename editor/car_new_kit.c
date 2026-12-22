@@ -1,5 +1,6 @@
 /* See car_new_kit.h. */
 #include "car_new_kit.h"
+#include "studio/gt2.h"
 #include "studio/nfs2.h"
 #include "studio/nfs3.h"
 #include "studio/od1.h"
@@ -255,6 +256,12 @@ int car_nfs2_kit(const char *disc, const char *code, const char *cd, const char 
                  int wheel_size, char *why, size_t why_cap)
 {
     return disc_car_kit(nfs2_command, "nfs2", disc, code, cd, port, cars_dir, template_word, id, wheel_size, NULL, why, why_cap);
+}
+
+int car_gt2_kit(const char *disc, const char *code, const char *cd, const char *port, const char *cars_dir, const char *template_word, const char *id,
+                int wheel_size, char *why, size_t why_cap)
+{
+    return disc_car_kit(gt2_command, "gt2", disc, code, cd, port, cars_dir, template_word, id, wheel_size, NULL, why, why_cap);
 }
 
 int car_od1_kit(const char *disc, const char *code, const char *cd, const char *port, const char *cars_dir, const char *template_word, const char *id, char *why,

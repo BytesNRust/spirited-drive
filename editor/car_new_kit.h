@@ -40,6 +40,9 @@ int car_nfs3_kit(const char *disc, const char *code, const char *cd, const char 
 int car_nfs2_kit(const char *disc, const char *code, const char *cd, const char *port, const char *cars_dir, const char *template_word, const char *id,
                  int wheel_size, char *why, size_t why_cap);
 /* The same from a car of an Over Drivin' Skyline Memorial disc (`tnfs-studio od1 import`). */
+/* the same from a Gran Turismo 2 disc (tnfs-studio gt2 import) */
+int car_gt2_kit(const char *disc, const char *code, const char *cd, const char *port, const char *cars_dir, const char *template_word, const char *id,
+                int wheel_size, char *why, size_t why_cap);
 int car_od1_kit(const char *disc, const char *code, const char *cd, const char *port, const char *cars_dir, const char *template_word, const char *id,
                 char *why, size_t why_cap);
 

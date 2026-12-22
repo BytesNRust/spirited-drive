@@ -106,7 +106,8 @@ void sources_rows(App *a, bool opened)
         "Your copy of Action Ware 6 (1996): the folder with tracks1 and tracks2. Optional: Import... in My projects makes projects from its tracks.",
         "Your copy of Need for Speed III. Optional: Import... in My projects makes projects from its cars.",
         "Your copy of Over Drivin' Skyline Memorial (PlayStation): the folder with its image (.bin or .iso) or its files. Optional: Import... makes projects from its cars.",
-        "Your copy of Need for Speed II SE. Optional: Import... in My projects makes projects from its cars and tracks." };
+        "Your copy of Need for Speed II SE. Optional: Import... in My projects makes projects from its cars and tracks.",
+        "Your copy of Gran Turismo 2 (PlayStation): the folder with GT2.VOL, or the disc's image (.iso or .bin). Optional: Import... makes projects from its cars." };
     take_picked(a);
     ImGui::SeparatorText("Sources");
     for (int i = 0; i < SOURCE_COUNT; ++i) {
@@ -116,7 +117,7 @@ void sources_rows(App *a, bool opened)
         ImGui::PushID(i);
         ImGui::SameLine();
         if (ImGui::SmallButton("Choose...")) choose_source(i);
-        ui_probe(i == SOURCE_TNFS ? "source_tnfs" : i == SOURCE_AW6 ? "source_aw6" : i == SOURCE_NFS3 ? "source_nfs3" : i == SOURCE_NFS2 ? "source_nfs2" : "source_od1");
+        ui_probe(i == SOURCE_TNFS ? "source_tnfs" : i == SOURCE_AW6 ? "source_aw6" : i == SOURCE_NFS3 ? "source_nfs3" : i == SOURCE_NFS2 ? "source_nfs2" : i == SOURCE_GT2 ? "source_gt2" : "source_od1");
         ImGui::SameLine();
         ImGui::BeginDisabled(a->source[i][0] == '\0');
         if (ImGui::SmallButton("Clear")) app_source_set(a, i, "");

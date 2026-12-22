@@ -12,6 +12,7 @@ extern "C" {
 #include "sources.h"
 }
 #include "imgui.h"
+#include "imgui_internal.h"
 #include "ui_probe.h"
 #include "help_marker.h"
 
@@ -115,12 +116,20 @@ struct CarSource {
 };
 
 CarSource g_disc[DISC_KINDS] = {
-    { SOURCE_NFS3, "nfs3", "Need for Speed III cars", "Need for Speed III", "Choose your Need for Speed III folder in Settings first: the disc, or the folder that holds GAMEDATA.", {}, nullptr, "", 0 },
-    { SOURCE_NFS2, "nfs2", "Need for Speed II SE cars", "Need for Speed II SE", "Choose your Need for Speed II SE folder in Settings first: the disc, or the folder that holds GAMEDATA.", {}, nullptr, "", 0 },
-    { SOURCE_OD1, "od1", "Over Drivin' Skyline cars", "Over Drivin'", "Choose your Over Drivin' Skyline Memorial folder in Settings first: the folder with the disc's image or its files.", {}, nullptr, "", 0 },
+    { SOURCE_NFS3, "nfs3", "NFS III cars", "Need for Speed III", "Choose your Need for Speed III folder in Settings first: the disc, or the folder that holds GAMEDATA.", {}, nullptr, "", 0 },
+    { SOURCE_NFS2, "nfs2", "NFS II SE cars", "Need for Speed II SE", "Choose your Need for Speed II SE folder in Settings first: the disc, or the folder that holds GAMEDATA.", {}, nullptr, "", 0 },
+    { SOURCE_OD1, "od1", "Over Drivin' cars", "Over Drivin'", "Choose your Over Drivin' Skyline Memorial folder in Settings first: the folder with the disc's image or its files.", {}, nullptr, "", 0 },
+    { SOURCE_GT2, "gt2", "Gran Turismo 2 cars", "Gran Turismo 2", "Choose your Gran Turismo 2 folder in Settings first: the folder with GT2.VOL, or the disc's image.", {}, nullptr, "", 0 },
 };
 int g_donor;                 // car_piece_word_of_model
 int g_wheel_size = 100;
+char g_find[48];                                 // Gran Turismo 2 has hundreds of cars: the list shows those that match
+
+// `text` in the car's name or code, whatever the case
+bool matches(const DiscCar &car, const char *text)
+{
+    return text[0] == '\0' || ImStristr(car.name, nullptr, text, nullptr) != nullptr || ImStristr(car.code, nullptr, text, nullptr) != nullptr;
+}
 int g_keep_interior;                             // High Stakes: the choice, and the glass of a car whose cabin is left out
 int g_glass = CAR_GLASS_COLOUR;
 float g_glass_rgb[3] = { 32 / 255.0f, 40 / 255.0f, 52 / 255.0f };   // nfs3_interior_default
@@ -250,7 +259,13 @@ void import_one_car(App *a, int kind)
 
 void car_rows(App *a, CarSource &c)
 {
-    const ImVec2 size(860.0f, 360.0f);
+    const bool search = c.source == SOURCE_GT2;
+    if (search) {
+        ImGui::SetNextItemWidth(320.0f);
+        ImGui::InputTextWithHint("##find", "Search", g_find, sizeof g_find);
+        ui_probe("gt2_find");
+    }
+    const ImVec2 size(860.0f, search ? 360.0f - ImGui::GetFrameHeightWithSpacing() : 360.0f);
     if (!ImGui::BeginTable("cars", 4, ImGuiTableFlags_RowBg | ImGuiTableFlags_BordersInnerH | ImGuiTableFlags_ScrollY, size)) return;
     ImGui::TableSetupScrollFreeze(0, 1);
     ImGui::TableSetupColumn("##chosen", ImGuiTableColumnFlags_WidthFixed, ImGui::GetFrameHeight());
@@ -260,6 +275,7 @@ void car_rows(App *a, CarSource &c)
     ImGui::TableHeadersRow();
     for (int i = 0; i < c.list.count; ++i) {
         DiscRow &r = c.list.row[i];
+        if (search && !matches(r.car, g_find)) continue;
         ImGui::TableNextRow();
         ImGui::TableNextColumn();
         ImGui::PushID(i);

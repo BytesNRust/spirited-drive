@@ -117,6 +117,24 @@ static int list(const char *path, ExchangeError *err)
     return ok;
 }
 
+int gt2_disc_cars(const char *path, DiscCar *out, int cap, ExchangeError *err)
+{
+    Disc d = { 0 };
+    int count = 0;
+    const int open = disc_open(path, &d, err);
+    for (int i = 0; open && i < d.cars.n_cars && count < cap; i++) {
+        const Gt2Car *c = &d.cars.cars[i];
+        if (car_file(&d, c->code, "cdo") == NULL || car_file(&d, c->code, "cdp") == NULL) continue;
+        DiscCar *to = &out[count++];
+        memset(to, 0, sizeof *to);
+        snprintf(to->code, sizeof to->code, "%.*s", (int)sizeof to->code - 1, c->code);
+        snprintf(to->name, sizeof to->name, "%.*s", (int)sizeof to->name - 1, c->name);
+    }
+    if (open && count == 0) exchange_fail(err, "%s: no car with a model", path);
+    disc_close(&d);
+    return count;
+}
+
 /* the disc's car `code` (whatever its case) as what car import takes; `car` gets its record */
 static int read_model(const char *path, const char *code, Nfs3Model *model, Gt2Car *car, ExchangeError *err)
 {
