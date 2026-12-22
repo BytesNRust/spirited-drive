@@ -67,13 +67,16 @@ static int picture_fits(const FamPicture *p, const char *what, ExchangeError *er
     return 0;
 }
 
+/* the pictures a bank holds in `terrain`: one, or one a letter */
+static size_t bank_pictures(const FamSource *src) { return src->per_letter ? FAM_LETTERS : 1; }
+
 static int check_pictures(const FamSource *src, ExchangeError *err)
 {
     if (src->horizon == NULL) { exchange_fail(err, "a stage needs a horizon picture"); return 0; }
     if (!picture_fits(src->horizon, "the horizon", err)) return 0;
     for (size_t i = 0; i < src->scenery_count; i++)
         if (!picture_fits(&src->scenery[i], "a scenery picture", err)) return 0;
-    for (size_t i = 0; i < src->terrain_count; i++)
+    for (size_t i = 0; i < src->terrain_count * bank_pictures(src); i++)
         if (!picture_fits(&src->terrain[i], "a terrain picture", err)) return 0;
     return 1;
 }
@@ -154,15 +157,17 @@ static int bank_of(ShpiDescEntry *e, size_t n, Blob *out, ExchangeError *err)
     return shpi_build(e, n, &out->data, &out->len, err);
 }
 
-/* a terrain bank: the palette, then letters A, B, C each with the variants 000..007 (a fence's: 000 and 001) */
-static int terrain_bank(const Terrain *t, const uint8_t palette6[FAM_PALETTE_BYTES], Blob *out, ExchangeError *err)
+/* a terrain bank: the palette, then letters A, B, C each with the variants 000..007 (a fence's: 000 and 001). `stride` 1: the three
+   letters show t[0]; FAM_LETTERS: each its own */
+static int terrain_bank(const Terrain *t, size_t stride, const uint8_t palette6[FAM_PALETTE_BYTES], Blob *out, ExchangeError *err)
 {
     enum { ENTRIES = 1 + FAM_LETTERS * FAM_VARIANTS };
     ShpiDescEntry e[ENTRIES];
     e[BANK_PALETTE] = palette_entry(palette6, BANK_PALETTE);
     uint32_t place = 1;
-    for (int l = 0; l < FAM_LETTERS; l++) {
-        if (!(t->letters & (1u << l))) continue;
+    const unsigned letters = t->letters;
+    for (int l = 0; l < FAM_LETTERS; l++, t += stride == 1 ? 0 : 1) {
+        if (!(letters & (1u << l))) continue;
         for (int v = 0; v < t->variants; v++, place++) {
             const char name[4] = { LETTERS[l], '0', '0', (char)('0' + v) };
             e[place] = entry_of(name, BITMAP_TYPE, t->width[v], t->height[v], t->index[v], place);
@@ -206,11 +211,12 @@ static FamPicture variant_picture(const Terrain *t, int v)
 /* the palette of every picture the stage shows: each terrain variant, the scenery and the horizon */
 static int stage_palette(const FamSource *src, const Terrain *t, uint8_t palette6[FAM_PALETTE_BYTES], ExchangeError *err)
 {
-    const size_t total = src->terrain_count * FAM_VARIANTS + src->scenery_count + 1;
+    const size_t pictures = src->terrain_count * bank_pictures(src);
+    const size_t total = pictures * FAM_VARIANTS + src->scenery_count + 1;
     FamPicture *pics = malloc(total * sizeof *pics);
     if (pics == NULL) { exchange_fail(err, "out of memory"); return 0; }
     size_t k = 0;
-    for (size_t i = 0; i < src->terrain_count; i++)
+    for (size_t i = 0; i < pictures; i++)
         for (int v = 0; v < t[i].variants; v++) pics[k++] = variant_picture(&t[i], v);
     for (size_t i = 0; i < src->scenery_count; i++) pics[k++] = src->scenery[i];
     pics[k++] = *src->horizon;
@@ -246,12 +252,12 @@ static int bank_table(Blob *bank, size_t n, Blob *out, ExchangeError *err)
     return ok;
 }
 
-static int terrain_table(const Terrain *t, size_t n, const uint8_t palette6[FAM_PALETTE_BYTES], Blob *out, ExchangeError *err)
+static int terrain_table(const Terrain *t, size_t n, size_t stride, const uint8_t palette6[FAM_PALETTE_BYTES], Blob *out, ExchangeError *err)
 {
     Blob *bank = calloc(n, sizeof *bank);
     if (bank == NULL) { exchange_fail(err, "out of memory"); return 0; }
     int ok = 1;
-    for (size_t i = 0; ok && i < n; i++) ok = terrain_bank(&t[i], palette6, &bank[i], err);
+    for (size_t i = 0; ok && i < n; i++) ok = terrain_bank(&t[i * stride], stride, palette6, &bank[i], err);
     ok = ok && bank_table(bank, n, out, err);
     free(bank);
     return ok;
@@ -284,9 +290,9 @@ static int root_children(const FamSource *src, Terrain *t, Blob child[FAM_CHILDR
 {
     uint8_t palette6[FAM_PALETTE_BYTES];
     if (!stage_palette(src, t, palette6, err)) return 0;
-    for (size_t i = 0; i < src->terrain_count; i++)
+    for (size_t i = 0; i < src->terrain_count * bank_pictures(src); i++)
         if (!terrain_index(&t[i], palette6, err)) return 0;
-    return terrain_table(t, src->terrain_count, palette6, &child[FAM_CHILD_TERRAIN], err)
+    return terrain_table(t, src->terrain_count, bank_pictures(src), palette6, &child[FAM_CHILD_TERRAIN], err)
         && scenery_table(src, palette6, &child[FAM_CHILD_SCENERY], err)
         && picture_bank("horz", src->horizon, palette6, &child[FAM_CHILD_HORIZON], err)
         && objects_table(src, &child[FAM_CHILD_OBJECTS], err);
@@ -309,21 +315,23 @@ int fam_build(const FamSource *src, uint8_t **out, size_t *out_len, ExchangeErro
 {
     *out = NULL, *out_len = 0;
     if (!check_source(src, err)) return 0;
-    Terrain *t = calloc(src->terrain_count, sizeof *t);
+    const size_t stride = bank_pictures(src), pictures = src->terrain_count * stride;
+    Terrain *t = calloc(pictures, sizeof *t);
     if (t == NULL) { exchange_fail(err, "out of memory"); return 0; }
     int ok = 1;
-    for (size_t i = 0; ok && i < src->terrain_count; i++) {
-        t[i].letters = src->terrain_letters != NULL ? src->terrain_letters[i] : FAM_LETTERS_ALL;
+    for (size_t i = 0; ok && i < pictures; i++) {
+        const size_t bank = i / stride;
+        t[i].letters = src->terrain_letters != NULL ? src->terrain_letters[bank] : FAM_LETTERS_ALL;
         if ((t[i].letters & FAM_LETTERS_ALL) == 0 || (t[i].letters & ~(unsigned)FAM_LETTERS_ALL) != 0) {
-            exchange_fail(err, "terrain texture %zu: letters must be some of A, B, C", i);
+            exchange_fail(err, "terrain texture %zu: letters must be some of A, B, C", bank);
             ok = 0;
             break;
         }
-        t[i].variants = src->terrain_fence != NULL && src->terrain_fence[i] ? FAM_FENCE_VARIANTS : FAM_VARIANTS;
+        t[i].variants = src->terrain_fence != NULL && src->terrain_fence[bank] ? FAM_FENCE_VARIANTS : FAM_VARIANTS;
         ok = terrain_resample(&src->terrain[i], &t[i], err);
     }
     ok = ok && file_of(src, t, out, out_len, err);
-    terrain_free(t, src->terrain_count);
+    terrain_free(t, pictures);
     return ok;
 }
 

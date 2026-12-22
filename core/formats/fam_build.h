@@ -28,6 +28,7 @@ typedef struct {
                                              bank 16 (the game takes 001 for the 002..007 it does not find, track_art.c); NULL: none */
     const uint8_t *objects;      /* child 3 of another FAM, copied as it is (its offsets are its own); NULL: an empty table */
     size_t objects_size;
+    int per_letter;              /* 1: terrain holds three pictures a bank, terrain[n * 3 + letter] (terrain_count stays the banks') */
 } FamSource;
 
 /* The FAM bytes (malloc'd, free with free()). 0 with the reason in `err`: no horizon, fewer than 2 terrain textures, more than the
