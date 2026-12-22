@@ -104,7 +104,8 @@ static int parse(const uint8_t *data, size_t size, Nfs3Car *car, ExchangeError *
         for (int k = 0; k < 3; k++) {
             const uint32_t corner = le32(r + CORNERS + 4 * k);
             out->v[k] = corner < MOST ? (int)corner : MOST;   /* checked against its part below */
-            out->u[k] = lef(r + U + 4 * k), out->t[k] = lef(r + T + 4 * k);
+            const float v_of_picture = lef(r + T + 4 * k);   /* High Stakes counts V from the picture's top, NFS III from its bottom */
+            out->u[k] = lef(r + U + 4 * k), out->t[k] = high_stakes ? 1.0f - v_of_picture : v_of_picture;
         }
     }
     for (uint32_t i = 0; i < parts; i++) {
