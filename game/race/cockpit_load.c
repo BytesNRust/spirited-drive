@@ -140,8 +140,18 @@ static const uint8_t *points(const uint8_t *shape, const uint8_t *bank, size_t b
 /* x = the record's word + the shape's hotspot x (+8) + place x (+0xc); y likewise (+0xa, +0xe). */
 static CockpitPoint point_at(const uint8_t *rec, int k, const uint8_t *shape)
 {
-    return (CockpitPoint){ le32(rec + 8 + 8 * k) + s16(shape + 8) + s16(shape + 0xc),
-                           le32(rec + 0xc + 8 * k) + s16(shape + 0xa) + s16(shape + 0xe) };
+    /* unsigned: a damaged record's word wraps instead of overflowing */
+    return (CockpitPoint){ (int32_t)((uint32_t)le32(rec + 8 + 8 * k) + (uint32_t)(s16(shape + 8) + s16(shape + 0xc))),
+                           (int32_t)((uint32_t)le32(rec + 0xc + 8 * k) + (uint32_t)(s16(shape + 0xa) + s16(shape + 0xe))) };
+}
+
+/* the ten dash points on the 640 x 480 screen, the mirror's far corner (1) not left of or above its near one (0): the mirror's
+ * picture is sized from them and the lights' boxes are summed from them */
+static int dash_points_fit(const CockpitPoint *p)
+{
+    for (int k = 0; k < COCKPIT_DASH_POINTS; k++)
+        if (p[k].x < 0 || p[k].x >= 640 || p[k].y < 0 || p[k].y >= 480) return 0;
+    return p[1].x >= p[0].x && p[1].y >= p[0].y;
 }
 
 static int read_points(Cockpit *c, const uint8_t *bank, size_t bank_size)
@@ -149,6 +159,7 @@ static int read_points(Cockpit *c, const uint8_t *bank, size_t bank_size)
     const uint8_t *rec = points(c->dash, bank, bank_size);
     if (rec == NULL || rec + 8 + 8 * COCKPIT_DASH_POINTS > bank + bank_size) return -1;
     for (int k = 0; k < COCKPIT_DASH_POINTS; k++) c->dash_points[k] = point_at(rec, k, c->dash);
+    if (!dash_points_fit(c->dash_points)) return -1;
     c->dash_points[8].x -= c->dash_points[2].x, c->dash_points[8].y -= c->dash_points[2].y;
     c->dash_points[9].x -= c->dash_points[3].x, c->dash_points[9].y -= c->dash_points[3].y;
     const struct { const uint8_t *shape; int32_t *count; CockpitPoint *out; } gauges[] = {
