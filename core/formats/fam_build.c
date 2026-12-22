@@ -176,14 +176,15 @@ static int terrain_bank(const Terrain *t, size_t stride, const uint8_t palette6[
     return bank_of(e, place, out, err);
 }
 
-/* a bank of one picture under `name` (scenery "0000", the horizon "horz") */
-static int picture_bank(const char name[4], const FamPicture *pic, const uint8_t palette6[FAM_PALETTE_BYTES], Blob *out, ExchangeError *err)
+/* a bank of one picture under `name` (scenery "0000", the horizon "horz"), its entry's header words `misc` (NULL: zero) */
+static int picture_bank(const char name[4], const FamPicture *pic, const int16_t misc[4], const uint8_t palette6[FAM_PALETTE_BYTES], Blob *out, ExchangeError *err)
 {
     uint8_t *index = fam_indices(pic, palette6);
     if (index == NULL) { exchange_fail(err, "out of memory"); return 0; }
     ShpiDescEntry e[2];
     e[BANK_PALETTE] = palette_entry(palette6, BANK_PALETTE);
     e[1] = entry_of(name, BITMAP_TYPE, pic->width, pic->height, index, 1);
+    if (misc != NULL) memcpy(e[1].misc, misc, sizeof e[1].misc);
     const int ok = bank_of(e, 2, out, err);
     free(index);
     return ok;
@@ -268,7 +269,7 @@ static int scenery_table(const FamSource *src, const uint8_t palette6[FAM_PALETT
     Blob *bank = calloc(src->scenery_count ? src->scenery_count : 1, sizeof *bank);
     if (bank == NULL) { exchange_fail(err, "out of memory"); return 0; }
     int ok = 1;
-    for (size_t i = 0; ok && i < src->scenery_count; i++) ok = picture_bank("0000", &src->scenery[i], palette6, &bank[i], err);
+    for (size_t i = 0; ok && i < src->scenery_count; i++) ok = picture_bank("0000", &src->scenery[i], NULL, palette6, &bank[i], err);
     ok = ok && bank_table(bank, src->scenery_count, out, err);
     free(bank);
     return ok;
@@ -294,7 +295,7 @@ static int root_children(const FamSource *src, Terrain *t, Blob child[FAM_CHILDR
         if (!terrain_index(&t[i], palette6, err)) return 0;
     return terrain_table(t, src->terrain_count, bank_pictures(src), palette6, &child[FAM_CHILD_TERRAIN], err)
         && scenery_table(src, palette6, &child[FAM_CHILD_SCENERY], err)
-        && picture_bank("horz", src->horizon, palette6, &child[FAM_CHILD_HORIZON], err)
+        && picture_bank("horz", src->horizon, src->horizon_place, palette6, &child[FAM_CHILD_HORIZON], err)
         && objects_table(src, &child[FAM_CHILD_OBJECTS], err);
 }
 

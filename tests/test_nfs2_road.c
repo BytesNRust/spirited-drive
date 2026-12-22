@@ -377,7 +377,11 @@ static int check_dressed(const char *path)
     const uint8_t *got = rgb + 3 * pic.payload[0];
     for (int c = 0; c < 3; ++c)
         if (abs(got[c] - GROUND_RGB[c]) > 8) return 0;
-    return 1;
+    Chunk horizon;
+    if (chunk_child(&root, FAM_CHILD_HORIZON, &horizon) != CHUNK_OK || chunk_bitmaps(&horizon, &fsh) != FSH_OK || fsh_find(&fsh, "horz", &i) != FSH_OK
+        || fsh_entry(&fsh, i, &pic) != FSH_OK)
+        return 0;
+    return pic.misc[1] > 0;   /* the donor's sky stays above the horizon line */
 }
 
 static int write_disc(const char *dir)

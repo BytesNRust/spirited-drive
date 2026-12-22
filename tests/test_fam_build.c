@@ -153,7 +153,7 @@ static void test_refusals(const Stage *s)
         { TEXTURES, 0, 0, "a stage needs a horizon" },
     };
     for (size_t i = 0; i < sizeof cases / sizeof cases[0]; i++) {
-        const FamSource src = { many, cases[i].terrain, s->scenery_pic, cases[i].scenery, cases[i].horizon ? &s->horizon_pic : NULL, NULL, NULL, NULL, 0, 0 };
+        const FamSource src = { many, cases[i].terrain, s->scenery_pic, cases[i].scenery, cases[i].horizon ? &s->horizon_pic : NULL, NULL, NULL, NULL, 0, 0, { 0 } };
         uint8_t *out = NULL;
         size_t len = 0;
         char msg[256];
@@ -169,7 +169,7 @@ static void test_file_limit(const Stage *s)
 {
     static FamPicture many[LIMIT_TERRAIN];
     for (int i = 0; i < LIMIT_TERRAIN; i++) many[i] = s->terrain_pic[i % TEXTURES];
-    const FamSource src = { many, LIMIT_TERRAIN, NULL, 0, &s->horizon_pic, NULL, NULL, NULL, 0, 0 };
+    const FamSource src = { many, LIMIT_TERRAIN, NULL, 0, &s->horizon_pic, NULL, NULL, NULL, 0, 0, { 0 } };
     uint8_t *out = NULL;
     size_t len = 0;
     char msg[256];
@@ -299,7 +299,7 @@ static void test_letters(const Stage *stage, size_t all_len)
     for (int i = 0; i < TEXTURES; i++) letters[i] = FAM_LETTERS_ALL;
     letters[0] = FAM_LETTER_A;
     letters[1] = FAM_LETTER_B | FAM_LETTER_C;
-    const FamSource src = { stage->terrain_pic, TEXTURES, stage->scenery_pic, 1, &stage->horizon_pic, letters, NULL, NULL, 0, 0 };
+    const FamSource src = { stage->terrain_pic, TEXTURES, stage->scenery_pic, 1, &stage->horizon_pic, letters, NULL, NULL, 0, 0, { 0 } };
     uint8_t *file = NULL;
     size_t len = 0;
     char msg[256];
@@ -320,6 +320,28 @@ static void test_letters(const Stage *stage, size_t all_len)
 }
 
 /* per_letter: three pictures a bank, each letter its own */
+/* the horizon keeps the place words of the FAM it comes from: the game draws that many of its rows above the horizon line */
+static void test_horizon_place(void)
+{
+    static uint8_t rgba[SIDE * SIDE * 4];
+    for (int k = 0; k < SIDE * SIDE; k++) rgba[4 * k] = 90, rgba[4 * k + 3] = 255;
+    const FamPicture pics[2] = { { SIDE, SIDE, rgba }, { SIDE, SIDE, rgba } };
+    const FamSource src = { .terrain = pics, .terrain_count = 2, .horizon = &pics[0], .horizon_place = { 317, 75, 0, 345 } };
+    uint8_t *file = NULL;
+    size_t len = 0;
+    char msg[256];
+    CHECK(build(&src, &file, &len, msg, sizeof msg));
+    if (file == NULL) return;
+    Chunk root, horizon;
+    Fsh fsh;
+    FshEntry pic;
+    uint32_t i;
+    CHECK(chunk_open(&root, file, len) == CHUNK_OK && chunk_child(&root, FAM_CHILD_HORIZON, &horizon) == CHUNK_OK && chunk_bitmaps(&horizon, &fsh) == FSH_OK
+          && fsh_find(&fsh, "horz", &i) == FSH_OK && fsh_entry(&fsh, i, &pic) == FSH_OK);
+    CHECK(pic.misc[0] == 317 && pic.misc[1] == 75 && pic.misc[2] == 0 && pic.misc[3] == 345);
+    free(file);
+}
+
 static void test_letter_pictures(void)
 {
     static uint8_t rgba[6][SIDE * SIDE * 4];
@@ -368,8 +390,8 @@ static void test_generic_check(const Stage *s)
     static unsigned letters[TRACK_GENERIC_BANKS];
     for (int i = 0; i < TRACK_GENERIC_BANKS; i++) many[i] = s->terrain_pic[i % TEXTURES], letters[i] = FAM_LETTER_A;
     letters[TRACK_GENERIC_BANKS - 1] = FAM_LETTER_C;
-    const FamSource good = { many, TRACK_GENERIC_BANKS, NULL, 0, &s->horizon_pic, letters, NULL, NULL, 0, 0 };
-    const FamSource few = { many, TRACK_GENERIC_BANKS - 1, NULL, 0, &s->horizon_pic, letters, NULL, NULL, 0, 0 };
+    const FamSource good = { many, TRACK_GENERIC_BANKS, NULL, 0, &s->horizon_pic, letters, NULL, NULL, 0, 0, { 0 } };
+    const FamSource few = { many, TRACK_GENERIC_BANKS - 1, NULL, 0, &s->horizon_pic, letters, NULL, NULL, 0, 0, { 0 } };
     uint8_t *file = NULL;
     size_t len = 0;
     char msg[256];
@@ -413,7 +435,7 @@ static void test_see_through_bank(const Stage *stage)
     for (int y = 0; y < SIDE; y++)
         for (int x = 0; x < SIDE / 2; x++) gaps[4 * (y * SIDE + x) + 3] = 0;
     const FamPicture terrain[TEXTURES] = { stage->terrain_pic[0], { SIDE, SIDE, gaps } };
-    const FamSource src = { terrain, TEXTURES, NULL, 0, &stage->horizon_pic, NULL, NULL, NULL, 0, 0 };
+    const FamSource src = { terrain, TEXTURES, NULL, 0, &stage->horizon_pic, NULL, NULL, NULL, 0, 0, { 0 } };
     uint8_t *file = NULL;
     size_t len = 0;
     char msg[256];
@@ -450,7 +472,7 @@ static void test_fence_bank(const Stage *stage)
 {
     const unsigned letters[TEXTURES] = { FAM_LETTERS_ALL, FAM_LETTER_A | FAM_LETTER_C };
     const unsigned char fence[TEXTURES] = { 0, 1 };
-    const FamSource src = { stage->terrain_pic, TEXTURES, NULL, 0, &stage->horizon_pic, letters, fence, NULL, 0, 0 };
+    const FamSource src = { stage->terrain_pic, TEXTURES, NULL, 0, &stage->horizon_pic, letters, fence, NULL, 0, 0, { 0 } };
     uint8_t *file = NULL;
     size_t len = 0;
     char msg[256];
@@ -498,7 +520,7 @@ static void test_fence_slots(const Stage *s)
     uint8_t *seg2 = tri + (parts.terrain - tri) + 2 * TRI_SEGMENT_SIZE + 0xd;   /* the template's own bytes, changed here */
     char msg[256];
     for (int n = TRACK_GENERIC_BANKS; n <= BANKS; n += 2) {   /* the 11-bank art, then the 13-bank one */
-        const FamSource src = { many, (size_t)n, NULL, 0, &s->horizon_pic, letters, fence, NULL, 0, 0 };
+        const FamSource src = { many, (size_t)n, NULL, 0, &s->horizon_pic, letters, fence, NULL, 0, 0, { 0 } };
         uint8_t *file = NULL;
         size_t len = 0;
         CHECK(build(&src, &file, &len, msg, sizeof msg));
@@ -520,7 +542,7 @@ int main(int argc, char **argv)
 {
     static Stage stage;
     stage_init(&stage);
-    const FamSource src = { stage.terrain_pic, TEXTURES, stage.scenery_pic, 1, &stage.horizon_pic, NULL, NULL, NULL, 0, 0 };
+    const FamSource src = { stage.terrain_pic, TEXTURES, stage.scenery_pic, 1, &stage.horizon_pic, NULL, NULL, NULL, 0, 0, { 0 } };
     uint8_t *file = NULL;
     size_t len = 0;
     char msg[256];
@@ -535,6 +557,7 @@ int main(int argc, char **argv)
     test_refusals(&stage);
     test_file_limit(&stage);
     test_letters(&stage, len);
+    test_horizon_place();
     test_letter_pictures();
     test_generic_check(&stage);
     test_see_through_bank(&stage);
