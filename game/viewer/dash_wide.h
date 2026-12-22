@@ -17,6 +17,10 @@ typedef struct {
     int made;                       /* 1: `index`, `cube` and `palette` are filled */
 } DashWide;
 
+/* Art with its 640 x 480 hole blank (alpha 0 all over, as the shipped art is: nothing of the CD's picture is stored) gets the soft joins here, mirrored from
+ * the art outside the hole: 40 columns at each side, the 32 roof rows over the CD's picture whole and 2 rows fading under them. Art with anything in the
+ * hole is left as it is. `rgba` is 1344 x 576 RGBA. */
+void dash_wide_join(uint8_t *rgba);
 /* Takes a copy of a 1344 x 576 RGBA picture; 0 when out of memory. */
 int dash_wide_take(DashWide *d, const uint8_t *rgba);
 void dash_wide_free(DashWide *d);

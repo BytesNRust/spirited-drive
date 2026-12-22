@@ -48,10 +48,11 @@ run() {
                            cp "$work/art/dash_wide/key.png" "$work/$1/dash_wide/${s}_wiper1.png"; }
     done
   fi
-  TNFS_SCREEN=$3 TNFS_LIGHT_TIME=day TNFS_WEATHER=${weather:-clear} TNFS_WIPER_FRACTION=${fraction:-} TNFS_VIEW=0 TNFS_AUTOPILOT=1 TNFS_FRAMES=1 SDL_VIDEO_DRIVER=dummy SDL_AUDIO_DRIVER=dummy \
+  TNFS_SCREEN=$3 TNFS_LIGHT_TIME=day TNFS_WEATHER=${weather:-clear} TNFS_WIPER_FRACTION=${fraction:-} TNFS_VIEW=0 TNFS_AUTOPILOT=1 TNFS_FRAMES=1 TNFS_DASH_WIDE=${shipped-$work/none} SDL_VIDEO_DRIVER=dummy SDL_AUDIO_DRIVER=dummy \
     "$bin" --data "$original" --user "$work/$1" --drive CL1 --car ${10:-3} --node 30 --screenshot "$work/$1.ppm" > "$work/$1.log" 2>&1 || { echo "FAIL: $1 did not run"; tail -5 "$work/$1.log"; exit 1; }
 }
 run wide       restomod 21:9 0 1
+shipped=; run shipped restomod 21:9 0 0; unset shipped   # no file of the player's: the game's own art (data/dash_wide)
 run plain      restomod 21:9 0 0
 run moved      restomod 21:9 0 1 '500 130'
 run small      restomod 21:9 0 1 '500 130 90'
@@ -90,6 +91,7 @@ def check(ok, what):
         print("FAIL: " + what)
         bad = 1
 W = ppm("wide")[0]
+check(box("shipped", 0, 100, 1120, 480) != box("plain", 0, 100, 1120, 480), "the game's own art did not show")
 check(W == 1120, "the 21:9 frame is %d wide" % W)
 # the white block: art rows 400..499 are the frame's 329..428, its columns 112..311 the frame's 0..199
 white, bare = box("wide", 10, 340, 190, 420), box("plain", 10, 340, 190, 420)
@@ -151,4 +153,5 @@ for a, b, what in (("narrow", "narrowbare", "4:3"), ("stock", "stockbare", "Stoc
 sys.exit(bad)
 PY
 grep -q "wide dash: " "$work/wide.log" || { echo "FAIL: the log does not name the art"; exit 1; }
+grep -q "wide dash: " "$work/shipped.log" || { echo "FAIL: the log does not name the game's own art"; exit 1; }
 echo "dash_wide_game: ok" && rm -rf "${work:?}"

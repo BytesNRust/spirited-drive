@@ -1,9 +1,10 @@
-/* port: the wide dash art of the car being driven (dash_wide.h), read from the player's folder. Restored and Restomod, in the car, on a
+/* port: the wide dash art of the car being driven (dash_wide.h), read from the player's folder, else the game's data. Restored and Restomod, in the car, on a
  * screen wider than 640 and at field of view 0; anything else, or no file, keeps the dash's sides stretched. */
 #include "viewer/drive_wide_private.h"
 
 #include "core/formats/png.h"
 #include "game/platform/platform.h"
+#include "game/sys/data_path.h"
 #include "game/sys/palette.h"
 #include "game/sys/port_profile.h"
 #include "game/viewer/dash_wide.h"
@@ -13,6 +14,7 @@
 #include "game/viewer/screen_layout.h"
 
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 
 /* the CD blade's glints stand this many layer rows over the parked picture */
@@ -49,17 +51,38 @@ static int read_art(DashWide *d, const char *path)
     return ok;
 }
 
-/* <car>_wiper.png and <car>_wiper1.png..: up to the first that is not there */
-static void load_blades(const char *user, const char *stem)
+/* <car>_wiper.png and <car>_wiper1.png.. beside the art in `folder`: up to the first that is not there */
+static void load_blades(const char *folder, const char *stem)
 {
     for (int i = 0; i < DASH_WIDE_BLADES; i++) {
         char path[1100], number[2] = "";
         if (i > 0) number[0] = (char)('0' + i);
-        if (snprintf(path, sizeof path, "%sdash_wide/%s_wiper%s.png", user, stem, number) >= (int)sizeof path || !read_art(&blades[i], path)
+        if (snprintf(path, sizeof path, "%s%s_wiper%s.png", folder, stem, number) >= (int)sizeof path || !read_art(&blades[i], path)
             || !dash_wide_blade_measure(blades[i].rgba, pivot_x, pivot_y, &shapes[i]))
             return;
         blade_count = i + 1;
     }
+}
+
+/* the car's art: the player's <user folder>/dash_wide/<car>.png, else the game's own data/dash_wide/<car>.png (TNFS_DASH_WIDE=<folder> in its place).
+ * `path` gets the file read, `folder` what is before its name. 0 with none. */
+static int read_car_art(const char *stem, char *path, char *folder, size_t cap)
+{
+    char user[1024], found[DATA_PATH_CANDIDATES][DATA_PATH_MAX], name[96];
+    const char *const env = getenv("TNFS_DASH_WIDE");
+    if (platform_user_dir(user, sizeof user) && snprintf(folder, cap, "%sdash_wide/", user) < (int)cap
+        && snprintf(path, cap, "%s%s.png", folder, stem) < (int)cap && read_art(&art, path))
+        return 1;
+    if (env != NULL && env[0] != '\0')
+        return snprintf(folder, cap, "%s/", env) < (int)cap && snprintf(path, cap, "%s%s.png", folder, stem) < (int)cap && read_art(&art, path);
+    snprintf(name, sizeof name, "dash_wide/%s.png", stem);
+    (void)data_path_candidates(name, found);
+    for (int i = 0; i < DATA_PATH_CANDIDATES; i++) {
+        if (found[i][0] == '\0' || !data_path_exists(found[i]) || snprintf(path, cap, "%s", found[i]) >= (int)cap || !read_art(&art, path)) continue;
+        snprintf(folder, cap, "%.*s", (int)(strlen(path) - strlen(stem) - strlen(".png")), path);
+        return 1;
+    }
+    return 0;
 }
 
 static void load(const char *stem)
@@ -70,17 +93,17 @@ static void load(const char *stem)
     blade_count = 0;
     hidden_width = 0, hide_count = 0;
     mirror_set = 0;
-    char user[1024], path[1100];
-    if (!platform_user_dir(user, sizeof user) || snprintf(path, sizeof path, "%sdash_wide/%s.png", user, stem) >= (int)sizeof path) return;
+    char path[1100], folder[1100];
+    if (!read_car_art(stem, path, folder, sizeof path)) return;
     const int stem_end = (int)strlen(path) - (int)strlen(".png");
-    if (!read_art(&art, path)) return;
+    dash_wide_join(art.rgba);
     snprintf(path + stem_end, sizeof path - (size_t)stem_end, ".txt");
     size_t size = 0;
     uint8_t *const text = platform_read_data_file(path, &size);
     if (text == NULL) return;
     hide_count = dash_wide_hide_read((const char *)text, size, hide_box, DASH_WIDE_HIDES);
     mirror_set = dash_wide_mirror_read((const char *)text, size, &mirror_x, &mirror_top, &mirror_width);
-    if (dash_wide_pivot_read((const char *)text, size, &pivot_x, &pivot_y)) load_blades(user, stem);
+    if (dash_wide_pivot_read((const char *)text, size, &pivot_x, &pivot_y)) load_blades(folder, stem);
     float on_glass[DASH_WIDE_BLADES];
     const int given = dash_wide_angles_read((const char *)text, size, on_glass, DASH_WIDE_BLADES);
     for (int i = 0; i < blade_count && i < given; i++) shapes[i].plane = on_glass[i];

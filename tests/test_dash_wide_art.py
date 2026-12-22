@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""tools/dash_wide_art.py: a generated dash picture (flat green glass) becomes a wide dash art: glass clear, the CD frame's place clear but for the fade bands and the roof rows, the car's
+"""tools/dash_wide_art.py: a generated dash picture (flat green glass) becomes a wide dash art: glass clear, the CD frame's place blank (alpha and colour: the game makes the joins), the car's
 door mirror box clear, a `mirror=` line written, and the art's own check refuses a picture that covers the CD's."""
 import importlib.util
 import os
@@ -101,14 +101,10 @@ with tempfile.TemporaryDirectory() as out:
     check("a door mirror in the box is glass", alpha(rx7, 340, 410), 0)
     check("the pillar outside the box stays", alpha(rx7, 100, 300), 255)
     check("the CD's place is clear: its dash", alpha(p911, 700, 400), 0)
-    check("the join is opaque at the frame's edge", alpha(p911, 352, 400), 255)
-    fade = [alpha(p911, x, 400) for x in range(tool.FRAME_X, tool.FRAME_X + tool.FADE_LEFT + 1)]
-    check("the fade is nothing past its band", fade[-1], 0)
-    check("the fade is monotonic", fade == sorted(fade, reverse=True), True)
-    _, _, roof = tool.png_read(os.path.join(out, "P911.png"), alpha=True)
-    check("the roof rows over the CD's picture are opaque", alpha(roof, 700, 110), 255)
+    hole = {bytes(row[tool.FRAME_X * 4:(tool.FRAME_X + tool.FRAME_W) * 4]) for row in p911[tool.FRAME_Y:]}
+    check("the whole hole is blank, colour too", hole, {bytes(tool.FRAME_W * 4)})
+    check("no clear pixel carries a colour", any(row[i + 3] == 0 and row[i:i + 3] != b"\0\0\0" for row in rx7 for i in range(0, len(row), 4)), False)
     mirror = open(os.path.join(out, "MRX7.txt")).read()
-    check("the cut follows the sill: under its slant the art stays", alpha(rx7, 360, 470) > 0, True)
     check("the box is a hide= line", [l for l in mirror.splitlines() if l.startswith("hide=")], ["hide=352 381 357 381 414 410 416 436 412 443 352 463"])
     check("no box, no hide= line", [l for l in open(os.path.join(out, "DVIPER.txt")).read().splitlines() if l.startswith("hide=")], [])
     check("mirror line", [l for l in mirror.splitlines() if l.startswith("mirror=")][0].split()[0], "mirror=960")
@@ -116,7 +112,23 @@ with tempfile.TemporaryDirectory() as out:
     covered = [bytearray(row) for row in rx7]
     covered[300][700 * 4 + 3] = 255
     check("a picture covering the CD's is refused", len(tool.check([bytes(r) for r in covered])), 1)
+    dirty = [bytearray(row) for row in rx7]
+    dirty[300][1100 * 4] = 7   # glass, outside the hole, with a colour left in it
+    check("a colour under a clear pixel is refused", len(tool.check([bytes(r) for r in dirty])), 1)
+    old = os.path.join(out, "old.png")
+    tool.png_write(old, [bytes(r) for r in dirty])
+    done = subprocess.run([sys.executable, "-I", tool_path, "--blank", old, os.path.join(out, "new.png")], capture_output=True, text=True)
+    check("--blank runs", (done.returncode, done.stderr[-200:]), (0, ""))
+    check("--blank cleans it", tool.check(tool.png_read(os.path.join(out, "new.png"), alpha=True)[2]), [])
     done = subprocess.run([sys.executable, "-I", tool_path, "--check", os.path.join(out, "MRX7.png")], capture_output=True, text=True)
     check("--check of good art", (done.returncode, "fine" in done.stdout), (0, True))
+
+# the art that ships (data/dash_wide): nine cars, each with a blank hole and no colour under a clear pixel
+shipped = os.path.join(here, "..", "data", "dash_wide")
+found = sorted(f for f in (os.listdir(shipped) if os.path.isdir(shipped) else []) if f.endswith(".png"))
+check("the cars' art", len(found), 9)
+for name in found:
+    w, h, rows = tool.png_read(os.path.join(shipped, name), alpha=True)
+    check(name, tool.check(rows) if (w, h) == (tool.W, tool.H) else ["size"], [])
 
 sys.exit(1 if failures else 0)

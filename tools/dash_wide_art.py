@@ -1,9 +1,11 @@
 #!/usr/bin/env python3
-"""The wide dash art of a car (docs/settings.md, "Wide dash art") from a generated picture: flat green becomes glass, the 640 x 480 frame's place becomes clear but for a soft band
-at its left, right and top edges (and the opaque roof rows above the CD's picture), and the car's door mirrors, where its box list says, become glass too.
+"""The wide dash art of a car (docs/settings.md, "Wide dash art") from a generated picture: flat green becomes glass, the 640 x 480 frame's place becomes blank (alpha and colour:
+a generated picture repeats the CD's pixels there, which must not be stored; the game makes the soft joins at run time), and the car's door mirrors, where its box list says,
+become glass too. No clear pixel keeps a colour.
 
 usage: dash_wide_art.py <car> <picture> <out dir>        <car> is one of CARS below; <picture> a PNG (or a JPEG, with Pillow or macOS's sips) of any size, scaled to 1344 x 576
-       dash_wide_art.py --check <art.png>                 the art's own check: nothing of the CD's picture can show outside the fade bands
+       dash_wide_art.py --check <art.png>                 the art's own check: the frame's place blank, no colour under a clear pixel
+       dash_wide_art.py --blank <art.png> <out.png>       an art made another way, blanked to pass the check
 Writes <out dir>/<dash stem>.png and <dash stem>.txt: the first guess of its `mirror=` line (the rear-view mirror's centre, its top at the glass's top, and its width) and a
 `hide=` line for each door mirror box, where the game does not show the CD's own picture."""
 import os
@@ -15,9 +17,6 @@ import zlib
 
 W, H = 1344, 576
 FRAME_X, FRAME_Y, FRAME_W = 352, 96, 640   # the original's 640 x 480 frame in the art
-PICTURE_Y = FRAME_Y + 32                   # the CD's picture starts 32 rows down, under the HUD bars: above it the art is opaque
-FADE_LEFT = FADE_RIGHT = 40                # the soft band at each join, in columns
-FADE_TOP = 2
 MIRROR_X, MIRROR_W = 960, 180
 
 # the car, its dash's stem (SIMDATA/DASH/<stem>DH.FSH), the polygons (x y x y ..., in the art's pixels) where a door mirror is, made glass, and the polygons
@@ -148,10 +147,7 @@ def make(rows, shapes):
         line = bytearray(W * 4)
         for x in range(W):
             r, g, b = rows[y][x * 3:x * 3 + 3]
-            if FRAME_X <= x < FRAME_X + FRAME_W and y >= PICTURE_Y:
-                a = max(0, 255 - 255 * (x - FRAME_X) // FADE_LEFT, 255 - 255 * (FRAME_X + FRAME_W - 1 - x) // FADE_RIGHT, 255 - 255 * (y - PICTURE_Y) // FADE_TOP)
-            else:
-                a = 255
+            a = 255
             green = green_of(r, g, b)
             if green > 90:
                 a = 0
@@ -163,7 +159,21 @@ def make(rows, shapes):
                 glass_top = y
             line[x * 4:x * 4 + 4] = bytes((r, g, b, a))
         out.append(bytes(line))
-    return out, glass_top
+    return blank(out), glass_top
+
+
+def blank(rows):
+    """the art with nothing in the frame's place and no colour under a clear pixel"""
+    out = []
+    for y, row in enumerate(rows):
+        line = bytearray(row)
+        if y >= FRAME_Y:
+            line[FRAME_X * 4:(FRAME_X + FRAME_W) * 4] = bytes(FRAME_W * 4)
+        for i in range(0, len(line), 4):
+            if line[i + 3] == 0:
+                line[i:i + 3] = b"\0\0\0"
+        out.append(bytes(line))
+    return out
 
 
 def check(rows):
@@ -171,15 +181,13 @@ def check(rows):
     bad = []
     if len(rows) != H or any(len(row) != W * 4 for row in rows):
         return ["not %d x %d" % (W, H)]
-    for y in range(PICTURE_Y, H):
-        for x in range(FRAME_X + FADE_LEFT, FRAME_X + FRAME_W - FADE_RIGHT):
-            if y >= PICTURE_Y + FADE_TOP and rows[y][x * 4 + 3] != 0:
-                bad.append("the CD's picture is covered at %d,%d" % (x, y))
-                return bad
-    for y in range(FRAME_Y, PICTURE_Y):
-        for x in range(FRAME_X, FRAME_X + FRAME_W):
-            if rows[y][x * 4 + 3] not in (0, 255):   # the roof rows over the CD's picture: whole, or glass
-                return ["the roof row %d is half covered at %d" % (y, x)]
+    for y in range(FRAME_Y, H):
+        if rows[y][FRAME_X * 4:(FRAME_X + FRAME_W) * 4] != bytes(FRAME_W * 4):
+            return ["something in the frame's place on row %d" % y]
+    for y in range(H):
+        for i in range(0, W * 4, 4):
+            if rows[y][i + 3] == 0 and rows[y][i:i + 3] != b"\0\0\0":
+                return ["a colour under the clear pixel %d,%d" % (i // 4, y)]
     return bad
 
 
@@ -189,6 +197,12 @@ def main(argv):
         problems = check(rows) if (w, h) == (W, H) else ["not %d x %d" % (W, H)]
         print("%s: %s" % (argv[2], "; ".join(problems) or "fine"))
         raise SystemExit(1 if problems else 0)
+    if len(argv) == 4 and argv[1] == "--blank":
+        w, h, rows = png_read(argv[2], alpha=True)
+        if (w, h) != (W, H):
+            raise SystemExit("%s: not %d x %d" % (argv[2], W, H))
+        png_write(argv[3], blank(rows))
+        return
     if len(argv) != 4 or argv[1] not in CARS:
         raise SystemExit(__doc__)
     car, source, out_dir = argv[1:]
