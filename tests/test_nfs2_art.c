@@ -38,6 +38,32 @@ static void shpi(uint8_t d[SHPI_SIZE])
     d[PIC_AT + 16] = 0, d[PIC_AT + 17] = 1, d[PIC_AT + 18] = 2, d[PIC_AT + 19] = 200;
 }
 
+/* NFS III's: no palette, pictures taken by their place in the file whatever their name, of 16-bit pixels, the top bit for opaque, then 5 bits red, green, blue */
+static void test_sixteen_bits(void)
+{
+    enum { AT = DIR + 8, SIZE = AT + 16 + 8 };
+    uint8_t d[SIZE] = { 0 };
+    memcpy(d, "SHPI", 4), put_u32(d + 4, SIZE), put_u32(d + 8, 1), memcpy(d + 12, "GIMX", 4);
+    memcpy(d + DIR, "HOR1", 4), put_u32(d + DIR + 4, AT);
+    d[AT] = 0x7e, d[AT + 1] = 24, put_u16(d + AT + 4, 2), put_u16(d + AT + 6, 2);
+    put_u16(d + AT + 16, 0xfc00), put_u16(d + AT + 18, 0x83e0), put_u16(d + AT + 20, 0x801f), put_u16(d + AT + 22, 0x7fff);
+    Nfs2Pictures p;
+    ExchangeError err;
+    uint32_t width = 0, height = 0;
+    uint8_t *rgba = NULL;
+    CHECK(nfs2_pictures_open(&p, d, sizeof d, &err));
+    CHECK(nfs2_picture_at(&p, 0, &width, &height, &rgba, &err));
+    static const uint8_t WANT[16] = { 255, 0, 0, 255, 0, 255, 0, 255, 0, 0, 255, 255, 0, 0, 0, 0 };
+    CHECK(width == 2 && height == 2 && rgba != NULL && memcmp(rgba, WANT, sizeof WANT) == 0);
+    free(rgba);
+    CHECK(!nfs2_picture_at(&p, 1, &width, &height, &rgba, &err) && rgba == NULL);
+    nfs2_pictures_free(&p);
+    put_u16(d + AT + 6, 3);    /* more rows than it holds */
+    CHECK(nfs2_pictures_open(&p, d, sizeof d, &err));
+    CHECK(!nfs2_picture_at(&p, 0, &width, &height, &rgba, &err) && rgba == NULL);
+    nfs2_pictures_free(&p);
+}
+
 static void test_table(void)
 {
     uint8_t d[COL_SIZE];
@@ -85,5 +111,6 @@ int main(void)
 {
     test_table();
     test_pictures();
+    test_sixteen_bits();
     return TEST_REPORT();
 }
