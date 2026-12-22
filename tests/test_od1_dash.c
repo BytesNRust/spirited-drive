@@ -84,6 +84,35 @@ static void an_8bpp_wheel_is_read(void)
     free(d);
 }
 
+/* 2 x 1: red, green, drawn at twice the size */
+static void a_piece_is_drawn_twice_the_size(void)
+{
+    const uint16_t src[2] = { 0x801F, 0x83E0 };
+    uint8_t rgba[6 * 3 * 4] = { 0 };
+    od1_dash_draw(rgba, 6, 3, src, 2, 1, 2, 1, 1);
+    const uint8_t red[4] = { 248, 0, 0, 255 }, green[4] = { 0, 248, 0, 255 };
+    CHECK_MEM(rgba + 4 * (6 + 1), red, 4);
+    CHECK_MEM(rgba + 4 * (12 + 2), red, 4);
+    CHECK_MEM(rgba + 4 * (6 + 3), green, 4);
+    CHECK_EQ_INT(rgba[3], 0);
+    CHECK_EQ_INT(rgba[4 * (6 + 5) + 3], 0);
+}
+
+/* a half turn swaps the ends; a quarter turn to the right puts the left end on top; a see-through pixel leaves what is under it */
+static void a_wheel_is_turned_about_its_centre(void)
+{
+    const uint16_t src[3] = { 0x801F, 0, 0x83E0 };
+    uint8_t rgba[5 * 5 * 4] = { 0 };
+    od1_dash_draw_turned(rgba, 5, 5, src, 3, 1, 1, 2, 2, 180);
+    CHECK_EQ_INT(rgba[4 * (10 + 1) + 1], 248);   /* green on the left */
+    CHECK_EQ_INT(rgba[4 * (10 + 3)], 248);       /* red on the right */
+    CHECK_EQ_INT(rgba[4 * (10 + 2) + 3], 0);
+    memset(rgba, 0, sizeof rgba);
+    od1_dash_draw_turned(rgba, 5, 5, src, 3, 1, 1, 2, 2, 90);
+    CHECK_EQ_INT(rgba[4 * (5 + 2)], 248);        /* red on top */
+    CHECK_EQ_INT(rgba[4 * (15 + 2) + 1], 248);   /* green below */
+}
+
 static void a_bank_without_the_pieces_is_refused(void)
 {
     uint8_t f[512];
@@ -100,6 +129,8 @@ int main(void)
     puts_the_pieces_in_their_places();
     the_wheel_is_its_half_and_its_mirror();
     an_8bpp_wheel_is_read();
+    a_piece_is_drawn_twice_the_size();
+    a_wheel_is_turned_about_its_centre();
     a_bank_without_the_pieces_is_refused();
     return TEST_REPORT();
 }
