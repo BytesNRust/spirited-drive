@@ -318,7 +318,7 @@ In Studio, the same Need for Speed tracks tab lists the tracks of the disc chose
 
     tnfs-studio nfs2 track DISC TRnn DIR [--donor SLOT] [--id ID] [--name NAME] --data original
 
-DISC is your own disc (the folder that holds `GAMEDATA`, or its `.iso`), only read, and `TRnn` a track of its `GAMEDATA/TRACKS/SE`. DIR gets a circuit piece with that road: its bends, climbs, banking and width; the ground, roadside art and walls' look are those of `--donor`, as for the NFS III tracks above. Ramps steeper than the game takes are eased, their height spread over the road around them, and the command says so. A track that goes over itself (three of the disc's) cannot be imported.
+DISC is your own disc (the folder that holds `GAMEDATA`, or its `.iso`), only read, and `TRnn` a track of its `GAMEDATA/TRACKS/SE`. DIR gets a circuit piece with that road: its bends, climbs, banking and width; the height of the land beside the road is the disc's own, from the track's `.TRK`; the ground's textures, the roadside art and the walls' look are those of `--donor`. Ramps steeper than the game takes are eased, their height spread over the road around them, and the command says so. A track that goes over itself (three of the disc's) cannot be imported.
 
 ### Art for a generic track
 
