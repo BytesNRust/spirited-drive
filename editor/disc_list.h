@@ -1,4 +1,4 @@
-/* What Import lists from one of the player's car discs (studio/nfs3.h, studio/od1.h): a row for each of its cars, and the ticked rows made into
+/* What Import lists from one of the player's car discs (studio/nfs3.h, studio/nfs2.h, studio/od1.h): a row for each of its cars, and the ticked rows made into
  * projects one at a time (car_new_kit.h). */
 #ifndef TNFS_EDITOR_DISC_LIST_H
 #define TNFS_EDITOR_DISC_LIST_H
@@ -12,7 +12,7 @@ extern "C" {
 #endif
 
 enum { DISC_LIST_CARS = 128 };
-enum { DISC_NFS3, DISC_OD1, DISC_KINDS };
+enum { DISC_NFS3, DISC_NFS2, DISC_OD1, DISC_KINDS };
 
 typedef struct {
     DiscCar car;
@@ -32,7 +32,7 @@ void disc_list_free(DiscList *list);
 /* how many rows are ticked, can be imported and have not been tried */
 int disc_list_waiting(const DiscList *list);
 /* Imports the first of them into `cars_dir` over the car of `donor` and says what happened in its `result`; 0 when there was none.
- * `wheel_size` is for NFS III only. */
+ * `wheel_size` is for the Need for Speed discs. */
 int disc_list_import_next(DiscList *list, const char *disc, const char *cd, const char *port, const char *cars_dir, const char *donor, int wheel_size);
 
 #ifdef __cplusplus

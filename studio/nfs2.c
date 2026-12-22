@@ -86,6 +86,37 @@ static void model_path(const char *code, char *out, size_t cap)
     snprintf(out, cap, MODELS "/%s.QFS", upper);
 }
 
+/* why the car cannot be imported, "" when it can */
+static void car_why(const Disc *disc, const Nfs2Car *car, char *why, size_t cap)
+{
+    char model[64];
+    model_path(car->code, model, sizeof model);
+    why[0] = '\0';
+    if (car->geo == NULL) snprintf(why, cap, "no mesh (%s.geo)", car->code);
+    else if (!disc_has(disc, model)) snprintf(why, cap, "no textures (%s)", model);
+}
+
+int nfs2_disc_cars(const char *path, DiscCar *out, int cap, ExchangeError *err)
+{
+    Disc disc;
+    if (!disc_open(path, &disc, err)) return 0;
+    size_t viv_size = 0, text_size = 0;
+    uint8_t *viv = disc_file(&disc, CARDATA, &viv_size), *text = disc_file(&disc, TEXT_ENG, &text_size);
+    Nfs2Car cars[NFS2_CARS];
+    const int n = viv != NULL ? nfs2_viv_cars(viv, viv_size, cars, NFS2_CARS, err) : 0;
+    if (viv == NULL) exchange_fail(err, "%s: no " CARDATA " (give the disc's folder or its .iso)", path);
+    const int count = n < cap ? n : cap;
+    for (int i = 0; i < count; i++) {
+        snprintf(out[i].code, sizeof out[i].code, "%s", cars[i].code);
+        if (text == NULL || !nfs2_car_name(text, text_size, cars[i].code, out[i].name, sizeof out[i].name)) snprintf(out[i].name, sizeof out[i].name, "%s", cars[i].code);
+        car_why(&disc, &cars[i], out[i].why, sizeof out[i].why);
+    }
+    free(viv);
+    free(text);
+    if (disc.iso != NULL) iso_close(disc.iso);
+    return count;
+}
+
 static int list(const char *path, ExchangeError *err)
 {
     Disc disc;
@@ -96,11 +127,10 @@ static int list(const char *path, ExchangeError *err)
     const int n = viv != NULL ? nfs2_viv_cars(viv, viv_size, cars, NFS2_CARS, err) : 0;
     if (viv == NULL) exchange_fail(err, "%s: no " CARDATA " (give the disc's folder or its .iso)", path);
     for (int i = 0; i < n; i++) {
-        char name[48], model[64];
+        char name[48], why[160];
         if (text == NULL || !nfs2_car_name(text, text_size, cars[i].code, name, sizeof name)) snprintf(name, sizeof name, "%s", cars[i].code);
-        model_path(cars[i].code, model, sizeof model);
-        if (cars[i].geo == NULL) printf("%-4s  cannot be read: no mesh (%s.geo)\n", cars[i].code, cars[i].code);
-        else if (!disc_has(&disc, model)) printf("%-4s  cannot be read: no textures (%s)\n", cars[i].code, model);
+        car_why(&disc, &cars[i], why, sizeof why);
+        if (why[0] != '\0') printf("%-4s  cannot be read: %s\n", cars[i].code, why);
         else printf("%-4s  %s  mesh %zu bytes, physics %zu bytes\n", cars[i].code, name, cars[i].geo_size, cars[i].dat_size);
     }
     free(viv);
