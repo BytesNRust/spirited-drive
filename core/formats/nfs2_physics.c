@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /* port: see nfs2_physics.h. The record's units are the race's (game/race/car_specs.h). The .dat's drive by speed is taken as each rear wheel's
  * share of the engine's torque through the gearbox: engine torque = 2 x drive x (the gear's speed at the redline) x wheel rpm / (redline x final
- * drive). It comes within a few percent of the real cars' torque. */
+ * drive). On some cars it matches the published torque closely; on others (McLaren F1, GT90) it is well below. */
 #include "formats/nfs2_physics.h"
 
 #include "formats/race_record.h"
