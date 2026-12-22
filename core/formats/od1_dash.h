@@ -21,4 +21,10 @@ typedef struct {
 /* 0 with `err` when the bytes are not a dashboard's bank */
 int od1_dash_compose(const uint8_t *psh, size_t size, Od1Dash *out, ExchangeError *err);
 
+/* The piece (sw x sh) drawn `scale` times its size with its top left corner at (x, y) of an RGBA picture (w x h); see-through pixels leave what is
+ * under them, and what falls outside is dropped. */
+void od1_dash_draw(uint8_t *rgba, int w, int h, const uint16_t *src, int sw, int sh, int scale, int x, int y);
+/* As od1_dash_draw, with its centre at (cx, cy) and turned `degrees` to the right (clockwise on screen). */
+void od1_dash_draw_turned(uint8_t *rgba, int w, int h, const uint16_t *src, int sw, int sh, int scale, int cx, int cy, int degrees);
+
 #endif

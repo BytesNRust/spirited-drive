@@ -3,6 +3,7 @@
 
 #include "formats/od1_bank.h"
 
+#include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -45,4 +46,34 @@ int od1_dash_compose(const uint8_t *psh, size_t size, Od1Dash *out, ExchangeErro
     const int fits = wheel_of(&p, out);
     free(p.pixels);
     return fits ? 1 : (exchange_fail(err, "a dashboard whose wheel is too big"), 0);
+}
+
+/* one pixel of BGR555 as opaque RGBA */
+static void put(uint8_t *rgba, uint16_t colour)
+{
+    for (int c = 0; c < 3; c++) rgba[c] = (uint8_t)(((colour >> (5 * c)) & 31) << 3);
+    rgba[3] = 255;
+}
+
+void od1_dash_draw(uint8_t *rgba, int w, int h, const uint16_t *src, int sw, int sh, int scale, int x, int y)
+{
+    for (int row = y < 0 ? -y : 0; row < sh * scale && y + row < h; row++)
+        for (int col = x < 0 ? -x : 0; col < sw * scale && x + col < w; col++) {
+            const uint16_t colour = src[row / scale * sw + col / scale];
+            if (colour != 0) put(rgba + 4 * ((size_t)(y + row) * (size_t)w + (size_t)(x + col)), colour);
+        }
+}
+
+void od1_dash_draw_turned(uint8_t *rgba, int w, int h, const uint16_t *src, int sw, int sh, int scale, int cx, int cy, int degrees)
+{
+    const double angle = degrees * 3.14159265358979323846 / 180.0, cosine = cos(angle), sine = sin(angle);
+    for (int y = 0; y < h; y++)
+        for (int x = 0; x < w; x++) {
+            /* from the middle of the drawn pixel, turned back to the piece */
+            const double dx = x - cx, dy = y - cy;
+            const double u = (dx * cosine + dy * sine) / scale + (sw - 1) / 2.0, v = (dy * cosine - dx * sine) / scale + (sh - 1) / 2.0;
+            const long col = lround(u), row = lround(v);
+            if (col < 0 || col >= sw || row < 0 || row >= sh || src[row * sw + col] == 0) continue;
+            put(rgba + 4 * ((size_t)y * (size_t)w + (size_t)x), src[row * sw + col]);
+        }
 }
