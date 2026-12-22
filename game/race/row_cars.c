@@ -23,6 +23,12 @@ void cars_on_row(const RowCarsOps *ops, const RowCarsInputs *in, int32_t row)
     }
 }
 
+int32_t car_row(const Car *car, int32_t node, int32_t ring)
+{
+    if (x_sub(car->lateral, LANE_EDGE) < 0) node = x_sub(node, 1);
+    return node < 0 ? x_add(node, ring) : node;
+}
+
 void car_rows_ahead(Car *const *cars, int32_t count, int32_t segments, int32_t camera_node,
                     uint8_t ahead[ROW_CARS_AHEAD], uint8_t behind[MIRROR_CAR_ROWS])
 {
@@ -31,9 +37,7 @@ void car_rows_ahead(Car *const *cars, int32_t count, int32_t segments, int32_t c
     for (int32_t i = 0; i < count; i++) {
         Car *car = cars[i];
         if (car->physics == PHYSICS_SKIPPED) continue;
-        int32_t node = car->draw_node;
-        if (x_sub(car->lateral, LANE_EDGE) < 0) node = x_sub(node, 1);
-        if (node < 0) node = x_add(node, ring);
+        const int32_t node = car_row(car, car->draw_node, ring);
         car->draw_node = node;
         const int32_t d = node >= camera_node ? x_sub(node, camera_node) : x_sub(x_add(node, ring), camera_node);
         if (d < ROW_CARS_AHEAD) ahead[d] = 1;

@@ -64,6 +64,12 @@ void hud_keys(const HudKeysOps *ops, HudState *hud, HudKeysState *st, RaceState 
         st->armed = 0;
         return;
     }
+    if (in->restomod != 0 && in->keys[HUD_KEY_GHOST] != 0) {   /* port: G, the time trial's ghost */
+        if (st->armed == 0) return;
+        st->ghost_asked = 1;
+        st->armed = 0;
+        return;
+    }
     if (parts_held(in)) {
         if (st->armed == 0) return;
         if (in->restomod != 0) st->map_flip = !st->map_flip;   /* port: M's turn is the map's, kept through F7's steps */

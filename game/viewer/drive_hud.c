@@ -1,3 +1,4 @@
+#include "viewer/drive_ghost.h"
 #include "viewer/drive_hud.h"
 #include "viewer/drive_hud_mask.h"
 #include "viewer/drive_hud_internal.h"
@@ -200,6 +201,7 @@ static void draw_keys(DriveHud *h, RaceState *race, const QuadTarget *strip)
     uint8_t keys[0x100] = { 0 };
     for (int code = HUD_KEY_REDRAW; code <= HUD_KEY_CAMERA; code++) keys[code] = hud_key(code);
     keys[HUD_KEY_TACH] = hud_key(HUD_KEY_TACH);
+    keys[HUD_KEY_GHOST] = hud_key(HUD_KEY_GHOST);
     if (h->parts_key > 0 && h->parts_key < (int32_t)sizeof keys) keys[h->parts_key] = hud_key(h->parts_key);
     KeysCalls calls = { h, race, strip };
     const HudKeysOps ops = { &calls, keys_labels, keys_parts_redraw, keys_take };
@@ -209,6 +211,7 @@ static void draw_keys(DriveHud *h, RaceState *race, const QuadTarget *strip)
     h->keys.view_changed = *h->view_changed;
     const int redraw_was = h->hud.redraw;
     hud_keys(&ops, &h->hud, &h->keys, race, &in);
+    if (h->keys.ghost_asked != 0) h->keys.ghost_asked = 0, drive_ghost_toggle();
     /* port (test harness): a script waits for the F7 press it sent, the number counting from 1: Restomod's cycle stepped, or elsewhere the exe's top-row redraw
      * flipped */
     static int presses;

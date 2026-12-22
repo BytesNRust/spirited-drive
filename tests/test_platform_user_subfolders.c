@@ -67,6 +67,10 @@ static void test_routing(void)
     CHECK(reads_as("A.SAV", "a") && reads_as("B.rpl", "b") && platform_user_file_exists("C.RPX"));
     CHECK(listed("*.SAV", "A.SAV") == 1 && listed("*.rpl", "B.rpl") == 1 && listed("*.RPX", "C.RPX") == 1);
     CHECK(platform_remove_user_file("A.SAV") && !platform_user_file_exists("A.SAV") && !there("saves/A.SAV"));
+    put("TR1.GHO", "g"), put("TR1-M.GHR", "gr");                 /* the time trial's ghosts and the replays kept with them */
+    CHECK(there("ghosts/TR1.GHO") && !there("TR1.GHO"));
+    CHECK(there("ghosts/TR1-M.GHR") && !there("TR1-M.GHR"));
+    CHECK(reads_as("TR1.GHO", "g"));
 }
 
 static void test_root_still_read(void)   /* an older version's file, not moved yet */

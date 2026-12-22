@@ -75,10 +75,23 @@ static void test_tach_key(void)
     CHECK_EQ_INT(w->st.tach_flip, 0);
 }
 
+/* G asks for the time trial's ghost, once a press, in Restomod alone */
+static void test_ghost_key(void)
+{
+    World *w = world(1);
+    press(w, HUD_KEY_GHOST, 1, 1);
+    CHECK_EQ_INT(w->st.ghost_asked, 1);
+    CHECK_EQ_INT(w->st.tach_flip, 0);
+    w = world(1);
+    press(w, HUD_KEY_GHOST, 0, 1);
+    CHECK_EQ_INT(w->st.ghost_asked, 0);
+}
+
 int main(void)
 {
     test_tach_setting_keeps_the_radar();
     test_tach_key();
+    test_ghost_key();
     /* the steps */
     CHECK_EQ_INT(hud_cycle_next(0), 1);
     CHECK_EQ_INT(hud_cycle_next(1), 2);

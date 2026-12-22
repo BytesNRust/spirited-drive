@@ -93,4 +93,7 @@ void drive_replay_set_track(const TrackPiece *piece);
 /* 1 when the last replay this run kept was a Replay.rpx */
 int drive_replay_kept_added(void);
 
+/* The replay drive_replay_end just wrote, its file's name; NULL with none. */
+const char *drive_replay_written(void);
+
 #endif

@@ -236,6 +236,7 @@ add_library(tnfs_core STATIC
     core/formats/track_trace.c
     core/formats/track_trace_keys.c
     core/formats/fixed_math.c
+    core/raster/checker.c
     core/raster/flat.c
     core/raster/flat_edge.c
     core/raster/flat_scan.c
@@ -567,6 +568,7 @@ add_library(tnfs_game_logic STATIC
     game/race/race_chase.c
     game/race/follow_yaw.c
     game/race/race_follow.c
+    game/race/ghost.c
     game/race/race_splits.c
     game/race/ai_model.c
     game/race/ai_parked.c
@@ -945,6 +947,7 @@ add_executable(tnfs
     game/viewer/layer_compose.c
     game/viewer/drive_joy.c
     game/viewer/drive_keys.c
+    game/viewer/drive_ghost.c
     game/viewer/drive_replay.c
     game/viewer/drive_panel.c
     game/viewer/drive_pause.c
@@ -3032,6 +3035,9 @@ if(NOT EMSCRIPTEN)
         set_tests_properties(car_piece_race_giveup PROPERTIES FIXTURES_SETUP car_piece_giveup)
         set_tests_properties(car_piece_race_finish PROPERTIES FIXTURES_REQUIRED car_piece_giveup FIXTURES_SETUP car_piece_finish)
         set_tests_properties(car_piece_race_replay car_piece_race_refusals car_piece_race_stock PROPERTIES FIXTURES_REQUIRED car_piece_finish)
+        # the time trial's ghost: a lap kept, loaded and reproduced, hidden, and none in Stock
+        add_test(NAME ghost_race COMMAND sh ${CMAKE_SOURCE_DIR}/tests/ghost_race.sh $<TARGET_FILE:tnfs> ${CMAKE_SOURCE_DIR}/original)
+        set_tests_properties(ghost_race PROPERTIES TIMEOUT 600 SKIP_RETURN_CODE 77)
         # dep59 step 3: an added car in the menus, one test per part so they run side by side
         foreach(part cards names modes_stock modes_restored steps replays)
             add_test(NAME car_card_menus_${part} COMMAND sh ${CMAKE_SOURCE_DIR}/tests/car_card_menus.sh $<TARGET_FILE:tnfs>
@@ -3487,6 +3493,15 @@ if(NOT EMSCRIPTEN)
     endif()
     target_compile_options(test_config_persist PRIVATE ${TNFS_WARNINGS})
     add_test(NAME config_persist COMMAND test_config_persist)
+    add_executable(test_checker tests/test_checker.c)
+    target_link_libraries(test_checker PRIVATE tnfs_game)
+    target_compile_options(test_checker PRIVATE ${TNFS_WARNINGS})
+    add_test(NAME checker COMMAND test_checker)
+    add_executable(test_ghost tests/test_ghost.c)
+    target_include_directories(test_ghost PRIVATE game)
+    target_link_libraries(test_ghost PRIVATE tnfs_game)
+    target_compile_options(test_ghost PRIVATE ${TNFS_WARNINGS})
+    add_test(NAME ghost COMMAND test_ghost)
     add_executable(test_mod_set tests/test_mod_set.c ${TNFS_SDL3_PLATFORM} game/platform/sdl3/pad_keys.c game/platform/sdl3/input_script.c)
     target_link_libraries(test_mod_set PRIVATE tnfs_game SDL3::SDL3)
     if(UNIX AND NOT APPLE)
@@ -4351,7 +4366,7 @@ include(fuzz/fuzz.cmake)
 # fails on a script that skips with exit 0, and on a test of such a script missing here
 set(TNFS_SKIP_TESTS light_rows_game
     gate_candidate local_checks editor_new_car editor_ui_io editor_ui_io_light editor_ui_io_paint editor_export_track track_new_generic track_kit mods_overlay car_piece_race_quick car_piece_race_giveup car_piece_race_finish
-    car_piece_race_replay car_piece_race_refusals car_piece_race_stock car_card_menus_cards car_card_menus_names car_card_menus_modes_stock car_card_menus_modes_restored car_card_menus_steps car_card_menus_replays showcase_setup_tile
+    car_piece_race_replay car_piece_race_refusals car_piece_race_stock ghost_race car_card_menus_cards car_card_menus_names car_card_menus_modes_stock car_card_menus_modes_restored car_card_menus_steps car_card_menus_replays showcase_setup_tile
     stock_screens_golden_stock stock_screens_golden_restored stock_screens_golden_restored-16x9 tweak_race_facts_A tweak_race_facts_B tweak_race_facts_C tweak_race_facts_compare
     lunar_menus_race lunar_menus_pause lunar_menus_best_times edition_menus_menus edition_menus_modes edition_menus_race edition_menus_trackrace track_menus_central track_menus_race track_menus_card track_menus_page track_menus_best_times track_menus_reverse
     track_piece_run car_own_behaviour track_new track_piece_drive track_piece_drive_names pause_map_added editor_e2e_track_a editor_e2e_track_b editor_e2e_car_a editor_e2e_car_b editor_copy_originals editor_tweak_list
@@ -4448,6 +4463,7 @@ set(TNFS_E2E_TESTS
     car_piece_race_finish
     car_piece_race_replay
     car_piece_race_stock
+    ghost_race
     car_card_menus_cards
     car_card_menus_names
     car_card_menus_modes_stock

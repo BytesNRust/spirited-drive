@@ -106,6 +106,7 @@ The effects' keys used to be called `psx_*` (`psx_light`, `psx_shadow`, `psx_tim
 | `tunnel_lamps` | 0 | 0 | 0, 1 (by day and at night; an older file's 2 reads as 1: the lamps of the tunnels and caverns (the lamp textures of `game/race/tunnel_lamp_textures.c`: CY1, CY2, CY3, TR3, TR4) light the walls and the road in a pool under each lamp, like the street lamps' pools; the light is ADDED over the tunnel's own (`tunnel_tone`), so a dark tunnel still has bright pools under its lamps; the car takes them too: its light in the tunnel is the between-lamps level everywhere and each lamp's pool lifts it to full light by its distance to the lamp, in place of the node-parity alternation; 0 the exe's) | none | `TNFS_TUNNEL_LAMPS` | 0 / 0 / 1 | `light_effects`, `headlight_beams`, night |
 | `wrong_way` | 0 | 0 | 0..1 (a centred blinking WRONG WAY, FALSCHE RICHTUNG with `--german`, in the upper third when the player's car drives forwards (not in reverse, forward speed above 30 km/h) with its nose more than a quarter turn from the road's heading at its node, not spinning, for 1.5 s; it goes after 0.5 s of anything else; reversing never turns it on, whichever way the nose points; not in the countdown, after the finish or in a replay; 0 the exe's: no warning) | none | `TNFS_WRONG_WAY` | 0 / 0 / 1 | a race |
 | `sun_shadow` | 0 | 0 | 0..1 (Restomod '26 only, on by default there (decided 2026-11-23): the made track light has the sun's cast shadow on every point of the road and its sides, long at dawn and dusk, only in a clear race and never at night, when there is no sun; a time block's `sun AZIMUTH ELEVATION SHADOW` line sets the sun; `TNFS_SUN_SHADOW` wins; 0 the light as it was made) | none | `TNFS_SUN_SHADOW` | 0 / 0 / 1 |
+| `ghost` | 0 | 0 | 0..1 (Restomod '26 only, on there): the time trial's ghost car, a checkerboard car that drives your best lap of that track and variant on this computer; **G** in a race shows and hides it. With it hidden the rival's times on the dash are still the ghost's. The ghosts are kept in `ghosts/` of the player's folder, each with a copy of the replay of the race it was driven in; a race with cheats or on snow runs against the ghost and never replaces it |
 
 ### Dash, cameras and replay
 
@@ -264,6 +265,7 @@ All 62 columns of the table. A column that is not here is not touched by any pro
 | `tunnel_lamps` | settings | 0 | 0 | 1 |
 | `wrong_way` | settings | 0 | 0 | 1 |
 | `sun_shadow` | settings | 0 | 0 | 1 |
+| `ghost` | settings | 0 | 0 | 1 |
 | `records_unified` | settings | 0 | 0 | 1 |
 
 The profile does not set: `fullscreen`, `fov_adjust`, `laps`, `psx_dir`, `light_time`, `weather`, `render_bands`, `camera_kind`, and extras' `mirror`, `rally`, `warrior`, `vegas`, the cheats, `lunar_*`, `reverse`, `units`, `difficulty`, `start`, `no_movies`, `no_assists`, `replay_cameras`, `car_markers`, `stats_overlay`, `dash_box`, `tach`, `variant_time`, `car_paint`, `update_check`.

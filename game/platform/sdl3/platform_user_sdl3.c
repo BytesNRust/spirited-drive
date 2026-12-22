@@ -128,13 +128,14 @@ const char *sdl3_user_path(const char *name, char *out, size_t out_size)
     return out;
 }
 
-/* Saved games and replays have their own folders in the player's folder, by the name's extension (platform.h, platform_migrate_user_subfolders). */
+/* Saved games, replays and ghosts have their own folders in the player's folder, by the name's extension (platform.h, platform_migrate_user_subfolders). */
 static const char *user_subfolder(const char *name)
 {
     const char *dot = strrchr(name, '.');
     if (dot == NULL) return NULL;
     if (SDL_strcasecmp(dot, ".SAV") == 0 || SDL_strcasecmp(dot, ".VAR") == 0) return "saves";
     if (SDL_strcasecmp(dot, ".RPL") == 0 || SDL_strcasecmp(dot, ".RPX") == 0) return "replays";
+    if (SDL_strcasecmp(dot, ".GHO") == 0 || SDL_strcasecmp(dot, ".GHR") == 0) return "ghosts";
     return NULL;
 }
 

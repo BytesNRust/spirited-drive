@@ -14,7 +14,8 @@ enum {
     HUD_KEY_REDRAW = 0x41,  /* 004c697d: F7 */
     HUD_KEY_LAYOUT = 0x42,  /* 004c697e: F8 */
     HUD_KEY_CAMERA = 0x43,  /* 004c697f: F9 */
-    HUD_KEY_TACH = 0x14     /* port (Restomod): T, set-1 code */
+    HUD_KEY_TACH = 0x14,    /* port (Restomod): T, set-1 code */
+    HUD_KEY_GHOST = 0x22    /* port (Restomod): G, set-1 code */
 };
 
 typedef struct {
@@ -43,6 +44,7 @@ typedef struct {
     uint8_t clear_view;     /* 004fb78a */
     int32_t cycle;          /* port (Restomod): the step of F7's HUD cycle (hud_cycle.h) */
     int32_t tach_flip;      /* port (Restomod): T's turn of the outside views' rev counter (hud_tach_hidden) */
+    int32_t ghost_asked;    /* port (Restomod): G was pressed: the time trial's ghost is shown or hidden; the caller takes it */
     int32_t map_flip;       /* port (Restomod): M's turn of the map, kept across F7's steps: use_parts is what the step says (hud_cycle_map_off, else map_start) turned round by it */
 } HudKeysState;
 

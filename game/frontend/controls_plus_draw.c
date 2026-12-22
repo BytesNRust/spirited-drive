@@ -181,7 +181,7 @@ void cp_draw(Run *r, const ControlsMenuState *st, const ControlsMenuOps *o)
         int line = 0;
         for (int i = 0; i < HOTKEY_COUNT; i++) {
             if (HOTKEYS[i].restomod && !r->restomod) continue;   /* the other modes: the key does nothing */
-            const int y = HOTKEY_FIRST_Y + line++ * ROW_PITCH;
+            const int y = HOTKEY_FIRST_Y + line++ * HOTKEY_PITCH;   /* the closer pitch: the rows end above DONE and CANCEL */
             words(o, STYLE_CREAM, HOTKEYS[i].other != NULL && !r->restomod ? HOTKEYS[i].other : HOTKEYS[i].what, LABEL_X, y);
             words(o, STYLE_DIM, HOTKEYS[i].key, VALUE_RIGHT - o->plus_text_width(o->ctx, HOTKEYS[i].key), y);   /* the value column's right edge, as the other pages; dimmed: nothing here can be changed */
         }

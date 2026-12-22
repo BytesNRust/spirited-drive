@@ -73,4 +73,7 @@ enum { ROW_CARS_BESIDE = 8 };
  * ahead reads a row behind as the end of the ring, so a car beside the eye in a wide view would vanish with half of it still in frame */
 void cars_beside_eye(const RowCarsOps *ops, const RowCarsBehindInputs *in);
 
+/* The row a car on road node `node` is drawn with, on a road of `ring` nodes. */
+int32_t car_row(const Car *car, int32_t node, int32_t ring);
+
 #endif

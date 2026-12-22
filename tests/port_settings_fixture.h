@@ -129,6 +129,7 @@ static inline void check_same(PortSettings a, PortSettings b)
     CHECK_EQ_INT(a.brake_over_gas, b.brake_over_gas);
     CHECK_EQ_INT(a.reflectors, b.reflectors);
     CHECK_EQ_INT(a.handbrake_lamps, b.handbrake_lamps);
+    CHECK_EQ_INT(a.ghost, b.ghost);
     CHECK_EQ_INT(a.rally_spray, b.rally_spray);
     CHECK_EQ_INT(a.snow_fx, b.snow_fx);
     CHECK_EQ_INT(a.lamp_halos, b.lamp_halos);

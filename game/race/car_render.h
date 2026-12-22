@@ -46,4 +46,7 @@ typedef struct {
  * car's place, raised by 0x3800 / z + 15 (high) or 0x2000 / z + 7. */
 void car_render(const CarRenderOps *ops, const CarRenderInputs *in, Car *car, int32_t mirror, int32_t world[9]);
 
+/* The body's matrix as car_render draws it: the crash's own, else the angles with the suspension's sway and the tilt. */
+void car_body_matrix(const Car *car, int32_t out[9]);
+
 #endif

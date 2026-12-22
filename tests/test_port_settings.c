@@ -37,6 +37,7 @@ static void test_defaults(void)
     CHECK_EQ_INT(d.snow_weather, 0);       /* the rain as it was until asked */
     CHECK_EQ_INT(d.reflectors, 0);   /* the exe's, until asked */
     CHECK_EQ_INT(d.handbrake_lamps, 0);   /* the exe's, until asked */
+    CHECK_EQ_INT(d.ghost, 0);
     CHECK_EQ_INT(d.rally_spray, 0);   /* the exe's, until asked */
     CHECK_EQ_INT(d.snow_fx, 0);   /* the exe's, until asked */
     CHECK_EQ_INT(d.lamp_halos, 0);

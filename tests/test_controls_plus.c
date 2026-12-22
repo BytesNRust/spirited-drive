@@ -2160,6 +2160,9 @@ static void test_help_lists_t_and_follow_car_keys(void)
         run(&r, KEYS(OPEN_HELP, 0), PADS(idle()));
         CHECK(shown(&r.fake, "Alt+Ctrl+1 to 8") && shown(&r.fake, "Follow a car"));
         CHECK_EQ_INT(shown(&r.fake, "Rev counter on and off") && shown(&r.fake, "T"), mode);   /* Restomod only: the key does nothing elsewhere */
+        CHECK_EQ_INT(shown(&r.fake, "Ghost car on and off") && shown(&r.fake, "G"), mode);     /* the time trial's ghost, Restomod only too */
+        const Text *last = drawn_as(&r.fake, "Race menu");
+        CHECK(last != NULL && last->y <= 424);              /* the last row ends above DONE and CANCEL (their art from y 440) */
     }
 }
 

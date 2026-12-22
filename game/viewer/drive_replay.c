@@ -543,6 +543,9 @@ void drive_replay_set_extras(int moon, int lunar_gravity, int gravel)
     race_conditions.extras_known = 1, race_conditions.moon = moon != 0, race_conditions.lunar_gravity = lunar_gravity != 0, race_conditions.gravel = gravel;
 }
 
+static char written[sizeof out_name];   /* port (ghost): the file this race's replay went to, "" none */
+const char *drive_replay_written(void) { return written[0] != '\0' ? written : NULL; }
+
 static int32_t out_close(void *ctx, void *file)
 {
     (void)ctx;
@@ -564,6 +567,7 @@ static int32_t out_close(void *ctx, void *file)
     const int ok = file != NULL && platform_write_user_file(out_name, out, out_size);
     if (file != NULL && !ok) port_log("drive_replay: %s not written\n", out_name);
     if (file != NULL) kept_added = ok && (race_cars_on || race_track_on);
+    if (ok) snprintf(written, sizeof written, "%s", out_name);
     free(out);
     out = NULL;
     return ok ? 0 : -1;
@@ -590,6 +594,7 @@ static void free_recording(void *ctx, uint8_t *block) { (void)ctx, free(block); 
 void drive_replay_end(DriveReplay *r)
 {
     pointer_range(0, 0, VIDEO_WIDTH, VIDEO_HEIGHT);   /* port: any_window's sides are not the menus' */
+    written[0] = '\0';
     if (r->sim == NULL) return;
     RaceState *race = &r->sim->race;
     const RaceReplayEndOps ops = { r, save, free_recording };
