@@ -11,6 +11,8 @@
 
 #ifdef _WIN32
 #include <windows.h>
+#else
+#include <unistd.h>
 #endif
 
 #ifdef TNFS_CATALOGUE_TEST
@@ -19,7 +21,7 @@
 #define PROTOCOL "=https"
 #endif
 
-enum { PATH_CAP = 1100, ADDRESS_SECONDS = 5, INDEX_SECONDS = 30, FILE_SECONDS = 900, GRACE_SECONDS = 5, ANSWER_MAX = 4096 };
+enum { PATH_CAP = 1100, ADDRESS_SECONDS = 5, INDEX_SECONDS = 30, FILE_SECONDS = 900, GRACE_SECONDS = 5, PART_SECONDS = 24 * 3600, ANSWER_MAX = 4096 };
 
 static void say(char *why, size_t cap, const char *fmt, ...) SDL_PRINTF_VARARG_FUNC(3);
 static void say(char *why, size_t cap, const char *fmt, ...)
@@ -134,6 +136,34 @@ static int run_curl(const CatalogueCurl *c, uint32_t max, int seconds, const cha
     return 1;
 }
 
+int catalogue_get_part(const char *path, char *out, size_t cap)
+{
+    static SDL_AtomicInt next;
+#ifdef _WIN32
+    const unsigned long process = GetCurrentProcessId();
+#else
+    const unsigned long process = (unsigned long)getpid();
+#endif
+    return (size_t)SDL_snprintf(out, cap, "%s.%lu-%d.part", path, process, SDL_AddAtomicInt(&next, 1)) < cap;
+}
+
+/* the part files of `dir` a day old: no download lasts that long, a Manager that was closed left them */
+static void drop_old_parts(const char *dir)
+{
+    int count = 0;
+    char **const names = SDL_GlobDirectory(dir, "*.part", 0, &count);
+    SDL_Time now = 0;
+    if (names != NULL && SDL_GetCurrentTime(&now))
+        for (int i = 0; i < count; i++) {
+            char path[PATH_CAP];
+            SDL_PathInfo info;
+            if ((size_t)SDL_snprintf(path, sizeof path, "%s/%s", dir, names[i]) < sizeof path && SDL_GetPathInfo(path, &info)
+                && now - info.modify_time > (SDL_Time)PART_SECONDS * SDL_NS_PER_SECOND)
+                SDL_RemovePath(path);
+        }
+    SDL_free(names);
+}
+
 /* <player>/mods/.downloads, made; the path of `name` in it */
 static int download_path(const CatalogueSource *s, const char *name, char *path, size_t cap, char *why, size_t why_cap)
 {
@@ -142,6 +172,16 @@ static int download_path(const CatalogueSource *s, const char *name, char *path,
         || (size_t)SDL_snprintf(path, cap, "%s/%s", dir, name) >= cap)
         return say(why, why_cap, "the player folder's path is too long"), 0;
     if (!SDL_CreateDirectory(dir)) return say(why, why_cap, "cannot make the downloads folder: %s", SDL_GetError()), 0;
+    drop_old_parts(dir);
+    return 1;
+}
+
+/* a part file of this download's own for `name` in mods/.downloads */
+static int download_part(const CatalogueSource *s, const char *name, char *part, size_t cap, char *why, size_t why_cap)
+{
+    char path[PATH_CAP];
+    if (!download_path(s, name, path, sizeof path, why, why_cap)) return 0;
+    if (!catalogue_get_part(path, part, cap)) return say(why, why_cap, "the player folder's path is too long"), 0;
     return 1;
 }
 
@@ -155,9 +195,9 @@ static int download(const CatalogueSource *s, const char *address, const char *u
 
 /* ---- the address ---- */
 
-static int address_path(const CatalogueSource *s, const char *suffix, char *path, size_t cap)
+static int address_path(const CatalogueSource *s, char *path, size_t cap)
 {
-    return (size_t)SDL_snprintf(path, cap, "%s/catalogue.address%s", s->player, suffix) < cap;
+    return (size_t)SDL_snprintf(path, cap, "%s/catalogue.address", s->player) < cap;
 }
 
 /* the address the kept index came from; 0 and "" when there is none */
@@ -165,7 +205,7 @@ static int address_kept(const CatalogueSource *s, char out[CATALOGUE_ADDRESS_MAX
 {
     char path[PATH_CAP];
     size_t size = 0;
-    char *const data = address_path(s, "", path, sizeof path) ? SDL_LoadFile(path, &size) : NULL;
+    char *const data = address_path(s, path, sizeof path) ? SDL_LoadFile(path, &size) : NULL;
     out[0] = '\0';
     if (data != NULL && size <= CATALOGUE_ADDRESS_MAX && catalogue_address_ok(data)) SDL_strlcpy(out, data, CATALOGUE_ADDRESS_MAX + 1);
     SDL_free(data);
@@ -175,7 +215,7 @@ static int address_kept(const CatalogueSource *s, char out[CATALOGUE_ADDRESS_MAX
 static int address_keep(const CatalogueSource *s, const char *address)
 {
     char path[PATH_CAP], part[PATH_CAP];
-    if (!address_path(s, "", path, sizeof path) || !address_path(s, ".part", part, sizeof part)) return 0;
+    if (!address_path(s, path, sizeof path) || !catalogue_get_part(path, part, sizeof part)) return 0;
     const int ok = SDL_SaveFile(part, address, strlen(address)) && SDL_RenamePath(part, path);
     if (!ok) SDL_RemovePath(part);
     return ok;
@@ -190,7 +230,7 @@ static int address_asked(const CatalogueSource *s, char out[CATALOGUE_ADDRESS_MA
     size_t got = 0, size = 0;
     uint8_t digest[32];
     out[0] = '\0';
-    if (!download_path(s, "address", path, sizeof path, ignored, sizeof ignored) || !catalogue_get_address_args(s, seconds, &curl)) return 0;
+    if (!download_part(s, "address", path, sizeof path, ignored, sizeof ignored) || !catalogue_get_address_args(s, seconds, &curl)) return 0;
     if (run_curl(&curl, ANSWER_MAX, seconds, path, &got, digest, ignored, sizeof ignored)) {
         char *const answer = SDL_LoadFile(path, &size);
         if (answer != NULL) (void)catalogue_address_parse(answer, out, CATALOGUE_ADDRESS_MAX + 1);
@@ -203,19 +243,17 @@ static int address_asked(const CatalogueSource *s, char out[CATALOGUE_ADDRESS_MA
 int catalogue_get_file(const CatalogueSource *s, const char *url, uint32_t size, const uint8_t sha256[32], char *path, size_t path_cap,
                        char *why, size_t why_cap)
 {
-    char name[65], part[PATH_CAP], done[PATH_CAP];
+    char name[65], part[PATH_CAP];
     if (path_cap > 0) path[0] = '\0';
     for (int i = 0; i < 32; i++) SDL_snprintf(name + 2 * i, 3, "%02x", sha256[i]);
-    if (!download_path(s, name, done, sizeof done, why, why_cap)) return 0;
-    if ((size_t)SDL_snprintf(part, sizeof part, "%s.part", done) >= sizeof part) return say(why, why_cap, "the player folder's path is too long"), 0;
+    if (!download_part(s, name, part, sizeof part, why, why_cap)) return 0;
     size_t got = 0;
     uint8_t digest[32];
     char address[CATALOGUE_ADDRESS_MAX + 1];
     (void)address_kept(s, address);   /* none: download() refuses the url */
     int ok = download(s, address, url, size, s->seconds > 0 ? s->seconds : FILE_SECONDS, part, &got, digest, why, why_cap);
     if (ok && (got != size || memcmp(digest, sha256, sizeof digest) != 0)) ok = 0, say(why, why_cap, "the download is not the file the catalogue lists");
-    if (ok && ((size_t)SDL_snprintf(path, path_cap, "%s", done) >= path_cap || !SDL_RenamePath(part, done)))
-        ok = 0, say(why, why_cap, "cannot keep the download");
+    if (ok && (size_t)SDL_snprintf(path, path_cap, "%s", part) >= path_cap) ok = 0, say(why, why_cap, "cannot keep the download");
     if (!ok) {
         if (path_cap > 0) path[0] = '\0';
         SDL_RemovePath(part);
@@ -233,9 +271,9 @@ static int read_signed(const CatalogueSource *s, const char *address, const uint
     return catalogue_parse(text, size, address, out, why, why_cap);
 }
 
-static int cache_path(const CatalogueSource *s, const char *suffix, char *path, size_t cap)
+static int cache_path(const CatalogueSource *s, char *path, size_t cap)
 {
-    return (size_t)SDL_snprintf(path, cap, "%s/catalogue.cache%s", s->player, suffix) < cap;
+    return (size_t)SDL_snprintf(path, cap, "%s/catalogue.cache", s->player) < cap;
 }
 
 /* the cached index, read against `address` (NULL: whatever repository it came from, for its serial) */
@@ -243,7 +281,7 @@ static int cached_read(const CatalogueSource *s, const char *address, Catalogue 
 {
     char path[PATH_CAP];
     size_t size = 0;
-    uint8_t *const data = cache_path(s, "", path, sizeof path) ? SDL_LoadFile(path, &size) : NULL;
+    uint8_t *const data = cache_path(s, path, sizeof path) ? SDL_LoadFile(path, &size) : NULL;
     int ok = 0;
     if (data == NULL || size <= CATALOGUE_SIG_SIZE || size > CATALOGUE_SIG_SIZE + CATALOGUE_MAX_SIZE)
         say(why, why_cap, "no catalogue has been read yet");
@@ -264,7 +302,7 @@ int catalogue_get_cached(const CatalogueSource *s, Catalogue *out, char *why, si
 static int cache_keep(const CatalogueSource *s, const uint8_t *sig, const uint8_t *text, size_t size)
 {
     char path[PATH_CAP], part[PATH_CAP];
-    if (!cache_path(s, "", path, sizeof path) || !cache_path(s, ".part", part, sizeof part)) return 0;
+    if (!cache_path(s, path, sizeof path) || !catalogue_get_part(path, part, sizeof part)) return 0;
     SDL_IOStream *const file = SDL_IOFromFile(part, "wb");
     if (file == NULL) return 0;
     int ok = SDL_WriteIO(file, sig, CATALOGUE_SIG_SIZE) == CATALOGUE_SIG_SIZE && SDL_WriteIO(file, text, size) == size;
@@ -277,8 +315,8 @@ static int cache_keep(const CatalogueSource *s, const uint8_t *sig, const uint8_
 int catalogue_get_fetch(const CatalogueSource *s, Catalogue *out, char *why, size_t why_cap)
 {
     char text_path[PATH_CAP], sig_path[PATH_CAP];
-    if (!download_path(s, "index.txt", text_path, sizeof text_path, why, why_cap)
-        || !download_path(s, "index.sig", sig_path, sizeof sig_path, why, why_cap))
+    if (!download_part(s, "index.txt", text_path, sizeof text_path, why, why_cap)
+        || !download_part(s, "index.sig", sig_path, sizeof sig_path, why, why_cap))
         return 0;
     char address[CATALOGUE_ADDRESS_MAX + 1], text_url[CATALOGUE_URL_MAX + 1], sig_url[CATALOGUE_URL_MAX + 1];
     if (!address_asked(s, address) && !address_kept(s, address)) return say(why, why_cap, "the catalogue's address is not known yet"), 0;

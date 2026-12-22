@@ -11,6 +11,12 @@
 #include <SDL3/SDL.h>
 
 #include <stdlib.h>
+#include <time.h>
+#ifdef _WIN32
+#include <sys/utime.h>
+#else
+#include <utime.h>
+#endif
 
 #define ADDRESS "https://github.com/SomeOrg/some-catalogue/releases/download/"
 #define MOVED "https://github.com/OtherOrg/moved-catalogue/releases/download/"
@@ -253,6 +259,70 @@ static void file_checks(void)
     CHECK(!get("endless/a.zip", "twelve bytes", 12));    /* no length given and no end: stopped at the cap */
     CHECK(!get("silent/a.zip", "twelve bytes", 12));     /* a server that never answers: the time cap */
 }
+/* 1 when the file `rel` of the player's folder still holds "theirs" */
+static int theirs(const char *rel)
+{
+    char path[1024];
+    snprintf(path, sizeof path, "%s/%s", player, rel);
+    size_t n = 0;
+    char *const data = SDL_LoadFile(path, &n);
+    const int same = data != NULL && n == 6 && memcmp(data, "theirs", 6) == 0;
+    SDL_free(data);
+    return same;
+}
+
+static void write_theirs(const char *rel, time_t age)
+{
+    char path[1024];
+    snprintf(path, sizeof path, "%s/%s", player, rel);
+    CHECK(SDL_SaveFile(path, "theirs", 6));
+    struct utimbuf when = { time(NULL) - age, time(NULL) - age };
+    CHECK_EQ_INT(utime(path, &when), 0);
+}
+
+/* another Manager on the same player folder is in the middle of its own downloads: ours write none of its files */
+static void two_managers(void)
+{
+    uint8_t digest[32];
+    Sha256 h;
+    sha256_init(&h);
+    sha256_update(&h, "twelve bytes", 12);
+    sha256_digest(&h, digest);
+    char zip_part[128] = "mods/.downloads/";
+    for (int i = 0; i < 32; i++) snprintf(zip_part + strlen(zip_part), 3, "%02x", digest[i]);
+    SDL_strlcat(zip_part, ".part", sizeof zip_part);
+    const char *const held[] = { zip_part, "mods/.downloads/index.txt", "mods/.downloads/index.sig", "mods/.downloads/address",
+                                 "catalogue.cache.part", "catalogue.address.part" };
+    for (size_t i = 0; i < SDL_arraysize(held); i++) write_theirs(held[i], 0);
+
+    put("tag/a.zip", "twelve bytes", 12);
+    char path[1024] = "", why[200] = "";
+    const CatalogueSource s = source();
+    CHECK(catalogue_get_file(&s, ADDRESS "tag/a.zip", 12, digest, path, sizeof path, why, sizeof why));
+    CHECK(SDL_RemovePath(path));
+    publish(10, "zip ten", 0);
+    Catalogue c;
+    CHECK(catalogue_get_fetch(&s, &c, why, sizeof why));
+    if (c.entries > 0) catalogue_free(&c);
+    for (size_t i = 0; i < SDL_arraysize(held); i++) CHECK(theirs(held[i]));
+    CHECK_EQ_INT(leftovers(), 4);   /* theirs and nothing of ours */
+
+    /* the same file asked for by both: each gets its own, and deleting one leaves the other's */
+    char other[1024] = "";
+    CHECK(catalogue_get_file(&s, ADDRESS "tag/a.zip", 12, digest, path, sizeof path, why, sizeof why));
+    CHECK(catalogue_get_file(&s, ADDRESS "tag/a.zip", 12, digest, other, sizeof other, why, sizeof why));
+    CHECK(strcmp(path, other) != 0);
+    CHECK(SDL_RemovePath(path));
+    CHECK(SDL_GetPathInfo(other, NULL));
+    CHECK(SDL_RemovePath(other));
+
+    /* a part file a day old is nobody's: a Manager that was closed left it */
+    write_theirs("mods/.downloads/old.part", 2 * 24 * 3600);
+    CHECK(catalogue_get_file(&s, ADDRESS "tag/a.zip", 12, digest, path, sizeof path, why, sizeof why));
+    CHECK(SDL_RemovePath(path));
+    CHECK(!theirs("mods/.downloads/old.part"));
+    CHECK(theirs(zip_part));
+}
 #endif
 
 int main(int argc, char **argv)
@@ -267,6 +337,7 @@ int main(int argc, char **argv)
     base = argv[1], serve = argv[2], player = argv[3];
     index_checks();
     file_checks();
+    two_managers();
 #else
     (void)argc, (void)argv;
 #endif

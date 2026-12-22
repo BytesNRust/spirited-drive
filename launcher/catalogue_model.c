@@ -128,7 +128,7 @@ static int record_keep(const char *player, const char *id, const char *version, 
 {
     char path[PATH_CAP], part[PATH_CAP];
     record_path(player, "", path, sizeof path);
-    record_path(player, ".part", part, sizeof part);
+    if (!catalogue_get_part(path, part, sizeof part)) return 0;
     SDL_IOStream *const file = SDL_IOFromFile(part, "wb");
     if (file == NULL) return 0;
     int ok = 1;
