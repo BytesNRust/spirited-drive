@@ -5,11 +5,13 @@
 #include "core/formats/png.h"
 #include "game/platform/platform.h"
 #include "game/sys/data_path.h"
+#include "game/sys/mod_set.h"
 #include "game/sys/palette.h"
 #include "game/sys/port_profile.h"
 #include "game/viewer/dash_wide.h"
 #include "game/race/wiper.h"
 #include "viewer/ported_view.h"
+#include "viewer/track_viewer_cars.h"
 #include "game/viewer/drive_light.h"
 #include "game/viewer/screen_layout.h"
 
@@ -22,6 +24,7 @@ enum { BLADE_REACH = 6 };
 
 static DashWide art;
 static char art_stem[COCKPIT_NAME];   /* the car the file was looked for */
+static int join_due;
 static int art_on;
 static int mirror_set, mirror_x, mirror_top, mirror_width;   /* the car's .txt */
 static unsigned art_serial;   /* the dash load the files were read for: again at each race's start */
@@ -64,8 +67,20 @@ static void load_blades(const char *folder, const char *stem)
     }
 }
 
+/* whether the dash on screen is a mod's: its pictures do not meet the game's own wide art, which stays off then */
+static int dash_from_mod(void)
+{
+    const char *dirs[DATA_PATH_MODS_MAX];
+    const int n = mod_set_dirs(dirs, DATA_PATH_MODS_MAX);
+    for (int i = 0; i < n; i++) {
+        char path[DATA_PATH_MAX];
+        if (snprintf(path, sizeof path, "%s/%s", dirs[i], drive_hud.dash_path) < (int)sizeof path && data_path_exists(path)) return 1;
+    }
+    return 0;
+}
+
 /* the car's art: the player's <user folder>/dash_wide/<car>.png, else the game's own data/dash_wide/<car>.png (TNFS_DASH_WIDE=<folder> in its place).
- * `path` gets the file read, `folder` what is before its name. 0 with none. */
+ * With a mod's dash, only the player's or a mod's own. `path` gets the file read, `folder` what is before its name. 0 with none. */
 static int read_car_art(const char *stem, char *path, char *folder, size_t cap)
 {
     char user[1024], found[DATA_PATH_CANDIDATES][DATA_PATH_MAX], name[96];
@@ -73,16 +88,45 @@ static int read_car_art(const char *stem, char *path, char *folder, size_t cap)
     if (platform_user_dir(user, sizeof user) && snprintf(folder, cap, "%sdash_wide/", user) < (int)cap
         && snprintf(path, cap, "%s%s.png", folder, stem) < (int)cap && read_art(&art, path))
         return 1;
-    if (env != NULL && env[0] != '\0')
+    const int modded = dash_from_mod();
+    if (!modded && env != NULL && env[0] != '\0')
         return snprintf(folder, cap, "%s/", env) < (int)cap && snprintf(path, cap, "%s%s.png", folder, stem) < (int)cap && read_art(&art, path);
     snprintf(name, sizeof name, "dash_wide/%s.png", stem);
     (void)data_path_candidates(name, found);
-    for (int i = 0; i < DATA_PATH_CANDIDATES; i++) {
+    for (int i = 0; i < (modded ? 1 : DATA_PATH_CANDIDATES); i++) {   /* the first is the mods' */
         if (found[i][0] == '\0' || !data_path_exists(found[i]) || snprintf(path, cap, "%s", found[i]) >= (int)cap || !read_art(&art, path)) continue;
         snprintf(folder, cap, "%.*s", (int)(strlen(path) - strlen(stem) - strlen(".png")), path);
         return 1;
     }
     return 0;
+}
+
+/* the body in the car's paint: what <car>_body.png beside the art marks */
+static void paint_body(const char *folder, const char *stem, const uint8_t rgb[3])
+{
+    static DashWide mask;
+    char path[1100];
+    if (snprintf(path, sizeof path, "%s%s_body.png", folder, stem) < (int)sizeof path && read_art(&mask, path)) dash_wide_paint(art.rgba, mask.rgba, rgb);
+    dash_wide_free(&mask);
+}
+
+/* the joins with the CD's dash on screen, in its tones: once the columns are placed (screen_dash_extend) */
+static void join(void)
+{
+    static uint8_t cd[SCREEN_W * SCREEN_H * 4];
+    const uint8_t *const layer = dash_art_layer(&drive_hud.cockpit);
+    memset(cd, 0, sizeof cd);
+    for (int y = 0; y < SCREEN_H && layer != NULL; y++) {
+        const int sy = screen_dash_y(y + DASH_DROP);
+        if (sy < 0 || sy >= SCREEN_H) continue;
+        for (int x = 0; x < SCREEN_W; x++) {
+            const uint8_t v = layer[sy * SCREEN_W + x];
+            if (v == LAYER_KEY) continue;
+            uint8_t *const p = cd + 4 * (y * SCREEN_W + x);
+            memcpy(p, drive_hud.rgb + 3 * v, 3), p[3] = 255;
+        }
+    }
+    dash_wide_join(art.rgba, cd);
 }
 
 static void load(const char *stem)
@@ -96,7 +140,9 @@ static void load(const char *stem)
     char path[1100], folder[1100];
     if (!read_car_art(stem, path, folder, sizeof path)) return;
     const int stem_end = (int)strlen(path) - (int)strlen(".png");
-    dash_wide_join(art.rgba);
+    join_due = 1;
+    uint8_t rgb[3];
+    if (drive_cars_dash_paint(rgb)) paint_body(folder, stem, rgb);
     snprintf(path + stem_end, sizeof path - (size_t)stem_end, ".txt");
     size_t size = 0;
     uint8_t *const text = platform_read_data_file(path, &size);
@@ -153,6 +199,7 @@ void drive_wide_dash_update(int in_car)
     }
     screen_dash_extend(art_on);
     if (!art_on) return;
+    if (join_due) join(), join_due = 0;
     dash_wide_colours(&art, drive_hud.rgb, palette_usable());   /* the frame's palette, there before the first frame */
     for (int i = 0; i < blade_count; i++) dash_wide_colours(&blades[i], drive_hud.rgb, palette_usable());
 }

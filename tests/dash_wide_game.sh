@@ -31,29 +31,40 @@ def bar(name, *rects):   # white bars (x0, x1, y0, y1) on a clear picture: a wip
         + chunk(b"IDAT", zlib.compress(rows)) + chunk(b"IEND", b""))
 bar("parked.png", (720, 860, 296, 305), (810, 815, 423, 428))   # to the right of the pivot (672, 300), and a speck over the CD's dash
 bar("key.png", (668, 677, 160, 401))      # over it, its root down behind the dash
+bar("car_body.png", (112, 212, 400, 500))  # the left half of the left side's block is the car's paint
 PY
 # name mode screen fov art(0/1) mirror artname blade(0/1) hide car
 run() {
   mkdir -p "$work/$1"
   printf 'profile=%s\npsx_dir=\nfov_adjust=%s\n' "$2" "$4" > "$work/$1/port.cfg"
   printf 'fov_adjust=%s\nrender_scale=1\n' "$4" > "$work/$1/$2.cfg"
+  [ -z "${paint:-}" ] || printf 'extra_liveries=1\ncar_paint=%s\n' "$paint" >> "$work/$1/$2.cfg"
   if [ "$5" = 1 ]; then
     mkdir -p "$work/$1/dash_wide"
     for f in "$original"/SIMDATA/CARFAMS/*.CFM; do
       s=$(basename "$f" .CFM); cp "$work/art/dash_wide/${7:-car}.png" "$work/$1/dash_wide/$s.png"
       [ -z "${6:-}" ] || printf 'mirror=%s\n' "$6" > "$work/$1/dash_wide/$s.txt"
       [ -z "${9:-}" ] || printf 'hide=%s\n' "$9" >> "$work/$1/dash_wide/$s.txt"
+      [ -z "${paint:-}" ] || cp "$work/art/dash_wide/car_body.png" "$work/$1/dash_wide/${s}_body.png"
       [ -z "${8:-}" ] || { printf 'wiper=672 300\n' >> "$work/$1/dash_wide/$s.txt"
                            cp "$work/art/dash_wide/parked.png" "$work/$1/dash_wide/${s}_wiper.png"
                            cp "$work/art/dash_wide/key.png" "$work/$1/dash_wide/${s}_wiper1.png"; }
     done
   fi
   TNFS_SCREEN=$3 TNFS_LIGHT_TIME=day TNFS_WEATHER=${weather:-clear} TNFS_WIPER_FRACTION=${fraction:-} TNFS_VIEW=0 TNFS_AUTOPILOT=1 TNFS_FRAMES=1 TNFS_DASH_WIDE=${shipped-$work/none} SDL_VIDEO_DRIVER=dummy SDL_AUDIO_DRIVER=dummy \
-    "$bin" --data "$original" --user "$work/$1" --drive CL1 --car ${10:-3} --node 30 --screenshot "$work/$1.ppm" > "$work/$1.log" 2>&1 || { echo "FAIL: $1 did not run"; tail -5 "$work/$1.log"; exit 1; }
+    "$bin" --data "$original" --user "$work/$1" ${mods:+--mods "$mods"} --drive CL1 --car ${10:-3} --node 30 --screenshot "$work/$1.ppm" > "$work/$1.log" 2>&1 || { echo "FAIL: $1 did not run"; tail -5 "$work/$1.log"; exit 1; }
 }
 run wide       restomod 21:9 0 1
 shipped=; run shipped restomod 21:9 0 0; unset shipped   # no file of the player's: the game's own art (data/dash_wide)
 run plain      restomod 21:9 0 0
+paint=444444444444; run painted restomod 21:9 0 1; paint=   # every car in its third catalogue colour
+# a mod's dash (here the CD's own files under another name of folder): the game's art is for the CD's, so it stays off
+mkdir -p "$work/mod/SIMDATA/DASH"
+cp "$original"/SIMDATA/DASH/*DH.FSH "$work/mod/SIMDATA/DASH/" || { echo "FAIL: no dash files to copy"; exit 1; }
+mods=$work/mod
+shipped=; run modded restomod 21:9 0 0; unset shipped
+run moddedplain restomod 21:9 0 0
+mods=
 run moved      restomod 21:9 0 1 '500 130'
 run small      restomod 21:9 0 1 '500 130 90'
 run narrow     restomod 4:3  0 1
@@ -97,6 +108,11 @@ check(W == 1120, "the 21:9 frame is %d wide" % W)
 white, bare = box("wide", 10, 340, 190, 420), box("plain", 10, 340, 190, 420)
 check(min(white) > 200, "the art's white block is not at the frame's left side")
 check(white != bare, "the art changed nothing")
+# <car>_body.png: the art's paint there takes the car's chosen colour, the rest of the art keeps its own
+painted = box("painted", 10, 340, 90, 420)
+check(min(painted) < 200 and painted != box("plain", 10, 340, 90, 420), "the art's body did not take the car's paint")
+check(min(box("painted", 110, 340, 190, 420)) > 200, "the paint went past the art's body mask")
+check(ppm("modded") == ppm("moddedplain"), "the game's art shows round a mod's dash")
 # the glass under the CD dash's top line: the race shows there, not an undrawn (black) band
 low = box("wide", 0, 440, 100, 476)
 check(sum(1 for i in range(0, len(low), 3) if max(low[i:i + 3]) > 8) > len(low) // 6, "the glass below the dash's top line is black")

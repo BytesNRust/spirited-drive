@@ -21,5 +21,7 @@ int32_t le32_at(const uint8_t *p);
 void slot_colours(int slot, int car);
 void rival_liveries(const RaceField *field, int player, const char *track, int replay);
 int paint_dash(void *user, uint8_t *bank, size_t size);
+/* port: the colour the player's car's body is painted this race, into `rgb`; 0 when it keeps its own */
+int drive_cars_dash_paint(uint8_t rgb[3]);
 
 #endif
