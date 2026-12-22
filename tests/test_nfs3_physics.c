@@ -21,6 +21,11 @@ static int32_t get(const uint8_t *r, int at)
 /* a car of 1000 kg, 5 gears, final drive 4; torque 100 Nm per 256 rpm point */
 static char carp[4096];
 
+static const char *curve_row;   /* entry 10 as given, NULL: NFS III's 41 points */
+
+/* High Stakes' curve: a point every 500 rpm, the same line as NFS III's one above to the nearest Nm */
+static const char CURVE_500[] = "100,102,104,106,108,110,112,114,116,118,120,122,124,126,128,130,132,134,136,138,140";
+
 static size_t make_carp(const char *skip)
 {
     char torque[512];
@@ -28,7 +33,7 @@ static size_t make_carp(const char *skip)
     for (int i = 0; i < 41; i++) n += (size_t)snprintf(torque + n, sizeof torque - n, "%s%d", i ? "," : "", 100 + i);
     const struct { int tag; const char *value; } rows[] = {
         { 2, "1000.0" }, { 3, "7" }, { 7, "-200,0,240,160,120,90,70,0" }, { 8, "2,0,3,2,1.5,1,0.75,0" }, { 9, "0.8,0,1,0.9,0.8,0.7,0.6,0" },
-        { 10, torque }, { 11, "4.0" }, { 12, "900" }, { 13, "7000" }, { 14, "80.0" }, { 16, "0.5" }, { 17, "1" }, { 19, "0.25" }, { 24, "2.5" },
+        { 10, curve_row != NULL ? curve_row : torque }, { 11, "4.0" }, { 12, "900" }, { 13, "7000" }, { 14, "80.0" }, { 16, "0.5" }, { 17, "1" }, { 19, "0.25" }, { 24, "2.5" },
     };
     size_t used = 0;
     for (size_t i = 0; i < sizeof rows / sizeof rows[0]; i++) {
@@ -100,6 +105,20 @@ int main(void)
     make_donor();
     size = make_carp("10");
     CHECK(!nfs3_physics_apply((const uint8_t *)carp, size, pbs, pdn, &abs, &err) && err.message[0] != '\0');
+    CHECK(get(pbs, 0x008) == 2000 << 16);
+
+    /* High Stakes' 21 points: 1100 rpm is point 2.2 of them */
+    make_donor();
+    curve_row = CURVE_500;
+    size = make_carp(NULL);
+    CHECK(nfs3_physics_apply((const uint8_t *)carp, size, pbs, pdn, &abs, &err));
+    CHECK(get(pbs, 0x0b8) == 104 && get(pbs, 0x0b8 + 8 * 50) == 140);
+
+    /* neither 21 nor 41 points */
+    make_donor();
+    curve_row = "100,102,104,106,108,110,112,114,116,118,120,122,124,126,128,130,132,134,136,138,140,142";
+    size = make_carp(NULL);
+    CHECK(!nfs3_physics_apply((const uint8_t *)carp, size, pbs, pdn, &abs, &err));
     CHECK(get(pbs, 0x008) == 2000 << 16);
 
     printf("%d checks, %d failures\n", checks, failures);

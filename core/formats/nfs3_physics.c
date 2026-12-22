@@ -13,13 +13,14 @@ enum {
     WHEEL_FACTOR = 0x064, GEAR_RATIOS = 0x068, TORQUE_POINTS = 0x088, REDLINE = 0x0ac, IDLE = 0x0b0, TORQUE_START = 0x0b4,
     CURVE = 0x0b8, SHIFT_RPM = 0x288, DRIVE_RATIOS = 0x2b8, ABS_WORD = 0x334, PDN_REDLINE = 0x1c4, PDN_GEAR_SPEEDS = 0x1ac,
     BINS = 8,                /* carp's per-gear rows: reverse, neutral, six forward */
-    CARP_POINTS = 41, CARP_STEP = 256, RPM_STEP = 200, POINT_STRIDE = 8, MOST_POINTS = (SHIFT_RPM - CURVE) / POINT_STRIDE,
+    CARP_POINTS = 41, CARP_STEP = 256, HS_POINTS = 21, HS_STEP = 500, RPM_STEP = 200, POINT_STRIDE = 8, MOST_POINTS = (SHIFT_RPM - CURVE) / POINT_STRIDE,
     FORWARD = 6, SHIFT_BELOW = 100, TOP_GEAR_SPEED = PDN_GEAR_SPEEDS + 4 * (FORWARD - 1)
 };
 
 typedef struct {
     double mass, gears, wheel_rpm[BINS], ratio[BINS], efficiency[BINS], torque[CARP_POINTS], final, idle, redline, top_speed,
         front_drive, abs, front_brake, wheelbase;
+    int points, step;   /* of the torque curve: NFS III's, or High Stakes' */
 } Carp;
 
 static int no(ExchangeError *err, const char *what, int tag)
@@ -39,9 +40,11 @@ static int entry(const uint8_t *text, size_t size, int tag, double *out, int n, 
 
 static int read_carp(const uint8_t *t, size_t n, Carp *c, ExchangeError *err)
 {
+    const int high_stakes = nfs3_carp_values(t, n, 10, c->torque, CARP_POINTS) == HS_POINTS;
+    c->points = high_stakes ? HS_POINTS : CARP_POINTS, c->step = high_stakes ? HS_STEP : CARP_STEP;
     return entry(t, n, 2, &c->mass, 1, 100, 9999, err) && entry(t, n, 3, &c->gears, 1, 4, BINS, err) &&
            entry(t, n, 7, c->wheel_rpm, BINS, -2000, 2000, err) && entry(t, n, 8, c->ratio, BINS, 0, 10, err) &&
-           entry(t, n, 9, c->efficiency, BINS, 0, 4, err) && entry(t, n, 10, c->torque, CARP_POINTS, 0, 5000, err) &&
+           entry(t, n, 9, c->efficiency, BINS, 0, 4, err) && entry(t, n, 10, c->torque, c->points, 0, 5000, err) &&
            entry(t, n, 11, &c->final, 1, 0.5, 20, err) && entry(t, n, 12, &c->idle, 1, 100, 5000, err) &&
            entry(t, n, 13, &c->redline, 1, 1000, 20000, err) && entry(t, n, 14, &c->top_speed, 1, 10, 200, err) &&
            entry(t, n, 16, &c->front_drive, 1, 0, 1, err) && entry(t, n, 17, &c->abs, 1, 0, 1, err) &&
@@ -49,12 +52,12 @@ static int read_carp(const uint8_t *t, size_t n, Carp *c, ExchangeError *err)
            ((c->ratio[2] > 0 && c->wheel_rpm[2] > 0) || no(err, "carp.txt: no first gear (entry %d)", 8));
 }
 
-/* carp's curve (a point every 256 rpm from 0) at `rpm`, its last point past the end */
+/* carp's curve (a point every `step` rpm from 0) at `rpm`, its last point past the end */
 static double torque_at(const Carp *c, double rpm)
 {
-    const double at = rpm / CARP_STEP;
+    const double at = rpm / c->step;
     const int i = (int)at;
-    if (i >= CARP_POINTS - 1) return c->torque[CARP_POINTS - 1];
+    if (i >= c->points - 1) return c->torque[c->points - 1];
     return c->torque[i] + (c->torque[i + 1] - c->torque[i]) * (at - i);
 }
 

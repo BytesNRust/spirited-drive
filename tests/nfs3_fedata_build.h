@@ -29,6 +29,23 @@ static inline size_t build_fedata(uint8_t *out, const char *name, const char *co
     return at;
 }
 
+/* High Stakes' fedata: a version word, zeros, the car's code at 274 and 41 string offsets at 960; the name at 2, a history caption at 30,
+ * the colours' names from 31. Returns the size (under 2048 with short names) */
+static inline size_t build_fedata_hs(uint8_t *out, const char *name, const char *const *colours, int count)
+{
+    enum { CODE_AT = 274, TABLE = 960, STRINGS = 41, NAME = 2, COLOUR = 31 };
+    memset(out, 0, TABLE);
+    build_le(out, 4, 4), memcpy(out + CODE_AT, "Code", 4);
+    size_t at = TABLE + 4 * STRINGS;
+    for (int i = 0; i < STRINGS; i++) {
+        const char *s = i == NAME ? name : i < COLOUR ? "x" : i - COLOUR < count ? colours[i - COLOUR] : "";
+        build_le(out + TABLE + 4 * i, (uint32_t)at, 4);
+        memcpy(out + at, s, strlen(s) + 1);
+        at += strlen(s) + 1;
+    }
+    return at;
+}
+
 /* SHPI with the shape "back": black bars above and below a picture red on the left and blue on the right; returns SLIDE_MAX */
 static inline size_t build_slide(uint8_t *out)
 {
