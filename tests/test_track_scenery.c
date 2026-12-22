@@ -11,7 +11,7 @@
 enum { POINTS = 5, WIDTH = 40 };   /* a straight of 5 points 100 m apart, along +z (heading 0): right is +x */
 
 /* a tree of 64 x 128 px (4 x 8 m) and a post of 8 x 16 px (0.5 x 1 m) */
-static const TrackSceneryPicture PICTURES[] = { { 64, 128 }, { 8, 16 } };
+static const TrackSceneryPicture PICTURES[] = { { 64, 128, 0 }, { 8, 16, 0 } };
 
 static uint8_t *straight_tri(size_t *len, int *nodes_count)
 {
@@ -118,6 +118,32 @@ static void test_records_go_in_node_order(void)
     free(tri);
 }
 
+static void test_a_model_shows_an_object_of_the_art(void)
+{
+    size_t len = 0;
+    int count = 0;
+    uint8_t *tri = straight_tri(&len, &count);
+    const TrackSceneryPicture pictures[] = { { 64, 128, 0 }, { 0, 0, 3 } };   /* the second: the art's object 2 */
+    const TrackSceneryItem items[] = { { .node = 7, .side_m = 9, .along_m = 1.5, .turn_deg = 90, .picture = 1 } };
+    ExchangeError err;
+    memset(&err, 0, sizeof err);
+    CHECK(track_scenery_place(tri, len, items, 1, pictures, 2, &err));
+    Tri t;
+    CHECK_EQ_INT(tri_open(&t, tri, len), TRI_OK);
+    TriScenery s;
+    CHECK_EQ_INT(tri_scenery(&t, 0, &s), TRI_OK);
+    CHECK_EQ_INT(s.descriptor, 1);
+    CHECK_EQ_INT(s.orientation, 64);
+    CHECK_EQ_INT(s.x, 9 * 256);
+    CHECK_EQ_INT(s.z, 1.5 * 256);
+    TriDescriptor d;
+    CHECK_EQ_INT(tri_descriptor(&t, 1, &d), TRI_OK);
+    CHECK_EQ_INT(d.type, 1);
+    CHECK_EQ_INT(d.resource_id, 2);
+    CHECK_EQ_INT(d.resource2_id, 2);
+    free(tri);
+}
+
 static void refused(const TrackSceneryItem *items, int count, const char *word)
 {
     size_t len = 0;
@@ -161,6 +187,7 @@ int main(void)
     test_no_item_leaves_the_tri_as_it_was();
     test_items_reach_the_tri_at_their_nodes();
     test_records_go_in_node_order();
+    test_a_model_shows_an_object_of_the_art();
     test_refusals();
     return TEST_REPORT();
 }

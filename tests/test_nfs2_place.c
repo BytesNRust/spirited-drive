@@ -1,0 +1,88 @@
+/* The objects of a Need for Speed II track made ready for a stage (formats/nfs2_place.h): a shape as a scenery object's pair, and whether one stands on the road. */
+#include "formats/chunk.h"
+#include "formats/mesh_build.h"
+#include "formats/nfs2_place.h"
+#include "formats/shpi_build.h"
+#include "test.h"
+
+#include <stdlib.h>
+
+enum { SIDE = 128 };
+
+static uint8_t pixels[SIDE * SIDE * 4];
+
+/* texture 5 is missing */
+static int texture(void *context, unsigned index, FamPicture *out)
+{
+    (void)context;
+    if (index == 5) return 0;
+    *out = (FamPicture){ SIDE, SIDE, pixels };
+    return 1;
+}
+
+/* a 4 x 2 m panel facing z, 3 m up to 5 m; the second polygon says the same corner twice (a triangle) */
+static float panel[4][3] = { { -2, 5, 0 }, { 2, 5, 0 }, { 2, 3, 0 }, { -2, 3, 0 } };
+
+static void open_pair(const uint8_t *pair, size_t len, MeshDesc *d, ShpiDescEntry *e, size_t cap, size_t *entries)
+{
+    Chunk table, mesh, bank;
+    Mesh m;
+    ExchangeError err = { { 0 } };
+    CHECK(chunk_open(&table, pair, len) == CHUNK_OK && chunk_child(&table, 0, &mesh) == CHUNK_OK && chunk_child(&table, 1, &bank) == CHUNK_OK);
+    CHECK(mesh_open(&m, &mesh) == MESH_OK && mesh_describe(&m, d, &err));
+    CHECK(shpi_describe(bank.data, bank.size, e, cap, entries, &err));
+}
+
+static void test_a_shape_is_a_pair(void)
+{
+    Nfs2Polygon polygons[] = { { 1, 2, { 0, 1, 2, 3 } }, { 1, NFS2_NO_BACK, { 0, 1, 2, 2 } }, { 5, NFS2_NO_BACK, { 0, 1, 2, 3 } } };
+    const Nfs2Shape shape = { panel, polygons, 4, 3 };
+    uint8_t *pair = NULL;
+    size_t len = 0;
+    ExchangeError err = { { 0 } };
+    CHECK_EQ_INT(nfs2_object_pair(&shape, texture, NULL, &pair, &len, &err), 1);
+    if (pair == NULL) return;
+    MeshDesc d = { 0 };
+    ShpiDescEntry e[8];
+    size_t entries = 0;
+    open_pair(pair, len, &d, e, 8, &entries);
+    CHECK_EQ_INT(d.polygon_count, 3);   /* a quad with a back is two faces, the triangle one, the one with no picture none */
+    CHECK(d.polygon_count == 3 && (d.polygons[0].flags & 7) == 4 && (d.polygons[1].flags & 7) == 4 && (d.polygons[2].flags & 7) == 3);
+    CHECK(d.polygon_count == 3 && d.polygons[1].vertex[0] == 3 && d.polygons[1].vertex[3] == 0);   /* the back runs the other way */
+    CHECK(d.vertex_count == 4 && d.vertices[0].x == -32 && d.vertices[0].y == 80 && d.vertices[0].z == 0);
+    CHECK_EQ_INT(entries, 3);   /* the palette and the two textures */
+    CHECK(entries == 3 && e[1].width == NFS2_OBJECT_PICTURE_SIDE && e[1].height == NFS2_OBJECT_PICTURE_SIDE);
+    mesh_desc_free(&d);
+    free(pair);
+
+    Nfs2Polygon bare[] = { { 5, NFS2_NO_BACK, { 0, 1, 2, 3 } } };
+    const Nfs2Shape unseen = { panel, bare, 4, 1 };
+    CHECK_EQ_INT(nfs2_object_pair(&unseen, texture, NULL, &pair, &len, &err), 0);
+    CHECK(pair == NULL);
+}
+
+static void test_the_road_is_left_clear(void)
+{
+    /* a road along z, 7 m each side */
+    Nfs2Node road[20];
+    for (int i = 0; i < 20; ++i) road[i] = (Nfs2Node){ { 0, 0, 10 * i }, { 1, 0 }, 7, 7 };
+    Nfs2Polygon one[] = { { 1, NFS2_NO_BACK, { 0, 1, 2, 3 } } };
+    static float kerb[4][3] = { { -2, 1, 0 }, { 2, 1, 0 }, { 2, 0, 0 }, { -2, 0, 0 } };
+    static float arch[4][3] = { { -12, 8, 0 }, { 12, 8, 0 }, { 12, 6, 0 }, { -12, 6, 0 } };
+    static float gate[4][3] = { { -12, 3, 0 }, { 12, 3, 0 }, { 12, 0, 0 }, { -12, 0, 0 } };
+    const Nfs2Shape low = { kerb, one, 4, 1 }, over = { arch, one, 4, 1 }, across = { gate, one, 4, 1 };
+    const double beside[3] = { 10, 0, 50 }, middle[3] = { 0, 0, 50 }, edge[3] = { -8, 0, 50 };
+    CHECK_EQ_INT(nfs2_on_road(&low, beside, road, 20), 0);
+    CHECK_EQ_INT(nfs2_on_road(&low, middle, road, 20), 1);
+    CHECK_EQ_INT(nfs2_on_road(&low, edge, road, 20), 1);    /* it reaches a metre in */
+    CHECK_EQ_INT(nfs2_on_road(&over, middle, road, 20), 0); /* high enough to drive under */
+    CHECK_EQ_INT(nfs2_on_road(&across, middle, road, 20), 1);   /* no corner on the road, the face across it */
+}
+
+int main(void)
+{
+    for (size_t i = 0; i < SIDE * SIDE; ++i) pixels[4 * i] = 200, pixels[4 * i + 3] = 255;
+    test_a_shape_is_a_pair();
+    test_the_road_is_left_clear();
+    return TEST_REPORT();
+}
