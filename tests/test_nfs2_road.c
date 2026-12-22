@@ -6,6 +6,7 @@
 #include "formats/nfs2_road.h"
 #include "formats/tri.h"
 #include "test.h"
+#include "disc_track_checks.h"
 
 #include <math.h>
 #include <stdio.h>
@@ -336,32 +337,8 @@ static int write_ground(const char *dir)
     return fclose(f) == 0 && ok;
 }
 
-/* whether the first row's points beyond the road's edges stand 5 m up, on that ground */
-static int check_raised(const char *path)
-{
-    FILE *f = fopen(path, "rb");
-    if (f == NULL) return 0;
-    static uint8_t file[1 << 22];
-    const size_t size = fread(file, 1, sizeof file, f);
-    fclose(f);
-    Tri tri;
-    TriSegment s;
-    if (tri_open(&tri, file, size) != TRI_OK || tri_segment(&tri, 0, &s) != TRI_OK) return 0;
-    int raised = 1;
-    for (int side = 0; side < 2; ++side) {
-        const TriPoint *p = side ? s.rows[0].left : s.rows[0].right;
-        double y = s.rows[0].middle.y / 128.0;
-        for (int k = 0; k < 5; ++k) {
-            y += p[k].y / 128.0;
-            if (k > 0 && fabs(y - 5) > 0.1) fprintf(stderr, "side %d point %d stands at %.2f\n", side, k, y), raised = 0;
-        }
-    }
-    return raised;
-}
-
 /* TR02's pictures: one, 64 x 64, all of the palette's one colour; the ground's polygon wears it through the .COL's texture table (record 0, number 0) */
 enum { PIXELS = 64 * 64, PAL_AT = 16 + 2 * 8, PIC_AT = PAL_AT + 16 + 3, PICTURES = PIC_AT + 16 + PIXELS };
-static const uint8_t GROUND_RGB[3] = { 252, 0, 252 };
 
 static int write_pictures(const char *dir)
 {
@@ -395,33 +372,6 @@ static int write_col(const char *path, const uint8_t road[SIZE])
     if (f == NULL) return 0;
     const int ok = fwrite(d, 1, BOTH, f) == BOTH;
     return fclose(f) == 0 && ok;
-}
-
-/* whether the FAM's first terrain picture is the ground's */
-static int check_dressed(const char *path)
-{
-    FILE *f = fopen(path, "rb");
-    if (f == NULL) return 0;
-    static uint8_t file[1 << 22];
-    const size_t size = fread(file, 1, sizeof file, f);
-    fclose(f);
-    Chunk root, terrain, bank;
-    Fsh fsh;
-    FshEntry pal, pic;
-    uint32_t i;
-    uint8_t rgb[768];
-    if (chunk_open(&root, file, size) != CHUNK_OK || chunk_child(&root, FAM_CHILD_TERRAIN, &terrain) != CHUNK_OK || chunk_child(&terrain, 0, &bank) != CHUNK_OK
-        || chunk_bitmaps(&bank, &fsh) != FSH_OK || fsh_find(&fsh, "!pal", &i) != FSH_OK || fsh_entry(&fsh, i, &pal) != FSH_OK
-        || fsh_palette_rgb(&pal, rgb) != FSH_OK || fsh_find(&fsh, "A000", &i) != FSH_OK || fsh_entry(&fsh, i, &pic) != FSH_OK)
-        return 0;
-    const uint8_t *got = rgb + 3 * pic.payload[0];
-    for (int c = 0; c < 3; ++c)
-        if (abs(got[c] - GROUND_RGB[c]) > 8) return 0;
-    Chunk horizon;
-    if (chunk_child(&root, FAM_CHILD_HORIZON, &horizon) != CHUNK_OK || chunk_bitmaps(&horizon, &fsh) != FSH_OK || fsh_find(&fsh, "horz", &i) != FSH_OK
-        || fsh_entry(&fsh, i, &pic) != FSH_OK)
-        return 0;
-    return pic.misc[1] > 0;   /* the donor's sky stays above the horizon line */
 }
 
 /* whether the road file places the flat picture and the corner of walls (not the one on the road) and the art has them */

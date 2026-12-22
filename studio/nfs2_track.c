@@ -52,28 +52,12 @@ static int read_road(const char *disc, int number, Road *road, ExchangeError *er
     return ok;
 }
 
-/* the land of a track's .TRK, looked up in the nodes' axes */
-typedef struct {
-    Nfs3Frd quads;
-    Nfs3Surface *surface;   /* NULL: the disc has no .TRK */
-    const double *start;
-} Land;
-
-static int land_height(void *context, double x, double z, double near_y, double *y)
-{
-    const Land *land = context;
-    int quad;
-    if (!nfs3_surface_at(land->surface, x + land->start[0], z + land->start[2], near_y + land->start[1], y, &quad)) return 0;
-    *y -= land->start[1];
-    return 1;
-}
-
 /* 1 with the land read, or none when the disc lacks the file; 0 with err when it is damaged */
-static int read_land(const char *disc, int number, const double *start, Land *land, ExchangeError *err)
+static int read_land(const char *disc, int number, const double *start, DiscLand *land, ExchangeError *err)
 {
     char rel[64];
     snprintf(rel, sizeof rel, "GAMEDATA/TRACKS/SE/TR%02d.TRK", number);
-    *land = (Land){ .start = start };
+    *land = (DiscLand){ .start = start };
     size_t size = 0;
     ExchangeError absent = {{0}};
     uint8_t *trk = nfs3_disc_read(disc, rel, &size, &absent);
@@ -121,7 +105,7 @@ int nfs2_track_import(const char *disc, int number, const char *donor, const cha
     Road road;
     if (over != NULL) *over = 0;
     uint8_t *speeds = NULL;
-    Land land = {0};
+    DiscLand land = {0};
     Nfs2Dress *dress = NULL;
     int no_pictures = 0;
     int ok = read_road(disc, number, &road, err);
@@ -132,7 +116,7 @@ int nfs2_track_import(const char *disc, int number, const char *donor, const cha
     }
     if (ok) {
         nfs3_road_speeds(road.nodes, road.count, speeds);
-        const TrackGenGround ground = {land_height, &land};
+        const TrackGenGround ground = {disc_land_height, &land};
         TrackNewDress art;
         if (land.surface != NULL) {
             dress = nfs2_dress_new(disc, number, &land.quads, land.surface, road.start, &no_pictures, err);

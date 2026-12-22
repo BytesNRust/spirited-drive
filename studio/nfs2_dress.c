@@ -50,6 +50,7 @@ struct Nfs2Dress {
     uint16_t *numbers;   /* the .COL's texture table */
     int number_count;
     Nfs2Pictures art;
+    int (*load)(const Nfs2Pictures *, unsigned, uint32_t *, uint32_t *, uint8_t **, ExchangeError *);   /* a table number's picture */
     Picture *pictures;   /* by the table's index */
     unsigned slots[SLOTS_MOST];   /* table indices */
     int slot_count;
@@ -61,13 +62,22 @@ struct Nfs2Dress {
     int *kind_picture;   /* a kind's place: a billboard's n, a model's -1 - n; INT16_MIN: not built */
 };
 
+int disc_land_height(void *context, double x, double z, double near_y, double *y)
+{
+    const DiscLand *land = context;
+    int quad;
+    if (!nfs3_surface_at(land->surface, x + land->start[0], z + land->start[2], near_y + land->start[1], y, &quad)) return 0;
+    *y -= land->start[1];
+    return 1;
+}
+
 static Picture *picture_of(Nfs2Dress *d, unsigned index)
 {
     Picture *p = &d->pictures[index];
     if (p->tried) return p;
     p->tried = 1;
     ExchangeError why = {{0}};
-    if (!nfs2_picture(&d->art, d->numbers[index], &p->width, &p->height, &p->rgba, &why)) return p;
+    if (!d->load(&d->art, d->numbers[index], &p->width, &p->height, &p->rgba, &why)) return p;
     long long sum[3] = { 0, 0, 0 }, seen = 0;
     for (size_t i = 0; i < (size_t)p->width * p->height; ++i) {
         if (p->rgba[4 * i + 3] == 0) continue;
@@ -328,7 +338,7 @@ Nfs2Dress *nfs2_dress_new(const char *disc, int number, const Nfs3Frd *quads, co
     int ok = d != NULL;
     if (col != NULL && !ok) exchange_fail(err, "out of memory");
     if (ok) {
-        d->quads = quads, d->surface = surface, d->start = start;
+        d->quads = quads, d->surface = surface, d->start = start, d->load = nfs2_picture;
         ok = nfs2_col_textures(col, col_size, &d->numbers, &d->number_count, err) && nfs2_pictures_open(&d->art, qfs, qfs_size, err);
     }
     if (ok && (d->pictures = calloc((size_t)d->number_count, sizeof *d->pictures)) == NULL) ok = 0, exchange_fail(err, "out of memory");
@@ -339,6 +349,33 @@ Nfs2Dress *nfs2_dress_new(const char *disc, int number, const Nfs3Frd *quads, co
         free(trk);
     }
     free(col);
+    free(qfs);
+    if (!ok) nfs2_dress_free(d), d = NULL;
+    return d;
+}
+
+Nfs2Dress *nfs3_dress_new(const char *disc, int number, const Nfs3Frd *quads, const Nfs3Surface *surface, const double *start, int *absent, ExchangeError *err)
+{
+    *absent = 0;
+    char rel[64];
+    snprintf(rel, sizeof rel, "GAMEDATA/TRACKS/TRK%03d/TR%02d0.QFS", number, number);
+    size_t size = 0;
+    ExchangeError missing = {{0}};
+    uint8_t *qfs = nfs3_disc_read(disc, rel, &size, &missing);
+    if (qfs == NULL) return *absent = 1, NULL;
+    Nfs2Dress *d = calloc(1, sizeof *d);
+    int ok = d != NULL;
+    if (!ok) exchange_fail(err, "out of memory");
+    if (ok) {
+        d->quads = quads, d->surface = surface, d->start = start, d->load = nfs2_picture_at;
+        d->number_count = quads->texture_count;
+        d->numbers = malloc(((size_t)d->number_count + 1) * sizeof *d->numbers);
+        d->pictures = calloc((size_t)d->number_count + 1, sizeof *d->pictures);
+        if (d->numbers == NULL || d->pictures == NULL) ok = 0, exchange_fail(err, "out of memory");
+    }
+    /* a lane mark's picture is in another file: a number no .QFS has */
+    for (int i = 0; ok && i < d->number_count; ++i) d->numbers[i] = quads->textures[i].lane ? UINT16_MAX : quads->textures[i].bitmap;
+    ok = ok && nfs2_pictures_open(&d->art, qfs, size, err);
     free(qfs);
     if (!ok) nfs2_dress_free(d), d = NULL;
     return d;

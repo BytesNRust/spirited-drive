@@ -1,9 +1,10 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /* tnfs-studio nfs3 track: the road of a track of the player's own Need for Speed III disc (formats/nfs3_road.h) as a circuit piece. The disc is only
- * read. The road comes from the disc; the ground, the art and the objects are the donor's. */
+ * read. The road, the ground and its pictures come from the disc; the objects are the donor's. */
 #include "studio/nfs3.h"
 
 #include "formats/nfs3_road.h"
+#include "studio/nfs2_dress.h"
 #include "studio/track_new.h"
 
 #include <ctype.h>
@@ -59,6 +60,27 @@ int nfs3_disc_tracks(const char *disc, int *numbers, int cap, ExchangeError *err
     return found;
 }
 
+/* 1 with the land of the track's .FRD read, or none when the disc lacks the file; 0 with err when it is damaged */
+static int read_land(const char *disc, int number, const double *start, DiscLand *land, ExchangeError *err)
+{
+    char rel[64];
+    snprintf(rel, sizeof rel, "GAMEDATA/TRACKS/TRK%03d/TR%02d.FRD", number, number);
+    *land = (DiscLand){ .start = start };
+    size_t size = 0;
+    ExchangeError absent = {{0}};
+    uint8_t *frd = nfs3_disc_read(disc, rel, &size, &absent);
+    if (frd == NULL) return 1;
+    ExchangeError why = {{0}};
+    int ok = nfs3_frd_read(frd, size, &land->quads, &why);
+    free(frd);
+    if (!ok) exchange_fail(err, "%s: %s", rel, why.message);
+    else if ((land->surface = nfs3_surface_new(&land->quads)) == NULL) {
+        ok = 0;
+        exchange_fail(err, "%s: the land cannot be laid out (out of memory, or a damaged file)", rel);
+    }
+    return ok;
+}
+
 int nfs3_track_import(const char *disc, int number, const char *donor, const char *data, const char *id, const char *name, const char *piece, int force,
                       ExchangeError *err)
 {
@@ -74,16 +96,32 @@ int nfs3_track_import(const char *disc, int number, const char *donor, const cha
     Nfs3RoadPoint *points = NULL;
     TrackGenNode *nodes = NULL;
     uint8_t *speeds = NULL;
-    int point_count = 0, count = 0;
-    int ok = nfs3_road_read(col, size, &points, &point_count, err) &&
-                   nfs3_road_nodes(points, point_count, nfs3_road_segments(points, point_count), &nodes, &count, err) &&
-                   (speeds = malloc(3 * (size_t)((count - 1) / 4))) != NULL;
-    if (ok) {
-        nfs3_road_speeds(nodes, count, speeds);
-        ok = track_new_ring(nodes, count, speeds, NULL, NULL, donor, data, stem, id != NULL ? id : own_id, name != NULL ? name : own_name, piece, force, err);
-    } else if (err->message[0] == '\0') {
+    int point_count = 0, count = 0, no_pictures = 0;
+    double start[3] = { 0, 0, 0 };
+    DiscLand land = {0};
+    Nfs2Dress *dress = NULL;
+    int ok = nfs3_road_read(col, size, &points, &point_count, err);
+    if (ok) memcpy(start, points[0].position, sizeof start);
+    ok = ok && nfs3_road_nodes(points, point_count, nfs3_road_segments(points, point_count), &nodes, &count, err);
+    ok = ok && read_land(disc, number, start, &land, err);
+    if (ok && (speeds = malloc(3 * (size_t)((count - 1) / 4))) == NULL) {
+        ok = 0;
         exchange_fail(err, "out of memory");
     }
+    if (ok) {
+        nfs3_road_speeds(nodes, count, speeds);
+        const TrackGenGround ground = {disc_land_height, &land};
+        TrackNewDress art;
+        if (land.surface != NULL) {
+            dress = nfs3_dress_new(disc, number, &land.quads, land.surface, start, &no_pictures, err);
+            ok = dress != NULL || no_pictures;
+            if (dress != NULL) art = nfs2_dress_callbacks(dress);
+        }
+        ok = ok && track_new_ring(nodes, count, speeds, land.surface != NULL ? &ground : NULL, dress != NULL ? &art : NULL, donor, data, stem, id != NULL ? id : own_id, name != NULL ? name : own_name, piece, force, err);
+    }
+    nfs2_dress_free(dress);
+    nfs3_surface_free(land.surface);
+    nfs3_frd_free(&land.quads);
     free(col);
     free(speeds);
     free(points);
