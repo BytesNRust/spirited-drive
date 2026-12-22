@@ -1,0 +1,38 @@
+#!/bin/sh
+# SPDX-License-Identifier: GPL-3.0-or-later
+# tnfs-studio od1 dash on a made-up disc (od1_disc writes it): an imported car gets its own cockpit, made of the disc's dashboard and the donor's.
+# The donor is the CD's, so without original/ it is left out.
+# usage: studio_od1_dash.sh <tnfs-studio> <od1_disc> <original> <data>
+set -eu
+studio=$1
+original=$3
+port=$4
+work=$(mktemp -d "${TMPDIR:-/tmp}/tnfs_od1.XXXXXX")
+trap 'rm -rf "${work:?}"' EXIT
+
+fail() { echo "FAIL: $1" >&2; cat "$work/out" >&2; exit 1; }
+dash() { "$studio" od1 dash "$@" --data "$original" > "$work/out" 2>&1; }
+
+donor=$(find "$original/" -iname MRX7DH.FSH 2>/dev/null | head -n 1)
+if [ -z "$donor" ]; then echo "ok (no CD: cockpit left out)"; exit 0; fi
+
+"$2" "$work"
+piece="$work/piece"
+"$studio" od1 import "$work/good" GOOD "$piece" --donor rx7 --data "$original" --port-data "$port" > "$work/out" 2>&1 || fail "the car was not imported"
+
+dash "$work/good" BCNR "$piece" || fail "no cockpit was made"
+for f in DASH/NGOODDH.FSH DASH/NGOODDH.FMM GDASH/NGOODDH.FSH GDASH/NGOODDH.FMM; do
+    [ -s "$piece/SIMDATA/$f" ] || fail "no $f"
+done
+[ "$(head -c 4 "$piece/SIMDATA/DASH/NGOODDH.FSH")" = SHPI ] || fail "not a picture bank"
+cmp -s "$piece/SIMDATA/DASH/NGOODDH.FSH" "$piece/SIMDATA/GDASH/NGOODDH.FSH" && fail "the two dials are the same"
+"$studio" validate "$piece" --data "$original" > "$work/out" 2>&1 || true
+if grep -q 'PIECE.DASH' "$work/out"; then fail "the game would refuse the cockpit"; fi
+
+if dash "$work/good" BCNR "$piece"; then fail "a cockpit was overwritten without --force"; fi
+dash "$work/good" BCNR "$piece" --force || fail "--force failed"
+if dash "$work/good" GOOD "$piece" --force; then fail "a car with no measures got a cockpit"; fi
+grep -q 'no measures' "$work/out" || fail "it does not say why"
+if dash "$work/disc" BCNR "$piece" --force; then fail "a disc without the dashboard was taken"; fi
+grep -q 'ZDBCNR.PSH' "$work/out" || fail "it does not say what is missing"
+echo ok
