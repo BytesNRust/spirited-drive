@@ -167,6 +167,21 @@ static const char *const HELP_MOD =
     "usage: tnfs-studio mod pack DIR OUT.zip [--force]\n"
     "--force           overwrite an existing OUT.zip\n";
 
+static const char *const HELP_GT2 =
+    "usage: tnfs-studio gt2 list DISC\n"
+    "       tnfs-studio gt2 import DISC CODE PIECE [--donor CAR] [--id ID] [--name NAME]\n"
+    "                                   [--wheel-size PERCENT] [--data DIR] [--port-data DIR] [--force]\n"
+    "DISC             your own Gran Turismo 2 disc: the folder that holds GT2.VOL, its .iso or its raw .bin. Read only; list prints one line a car\n"
+    "CODE             the car's code, as list prints it\n"
+    "PIECE            the car piece to make: that car's shape, wheels, first paint and name; physics, sounds and dashboard are the donor's\n"
+    "--donor CAR      the car of your CD it grips, steers and sounds like (default viper)\n"
+    "--id ID          the mod's id (default gt2-CODE)\n"
+    "--name NAME      the car's name (default the disc's)\n"
+    "--wheel-size PERCENT  how big the wheels are drawn, 50 to 150 (default 100)\n"
+    "--data DIR       the game's data (default original)\n"
+    "--port-data DIR  the port's data, for the masks (default data)\n"
+    "--force          overwrite an existing piece\n";
+
 static const char *const HELP_NFS3 =
     "usage: tnfs-studio nfs3 list DISC\n"
     "       tnfs-studio nfs3 import DISC COD PIECE [--donor CAR] [--id ID] [--name NAME]\n"
@@ -226,6 +241,7 @@ static const struct {
     { "fam", HELP_FAM },            { "fam build", HELP_FAM },
     { "nfs2", HELP_NFS2 },          { "nfs2 list", HELP_NFS2 },   { "nfs2 import", HELP_NFS2 }, { "nfs2 track", HELP_NFS2 },
     { "od1", HELP_OD1 },            { "od1 list", HELP_OD1 },   { "od1 import", HELP_OD1 },
+    { "gt2", HELP_GT2 },            { "gt2 list", HELP_GT2 },     { "gt2 import", HELP_GT2 },
     { "nfs3", HELP_NFS3 },          { "nfs3 list", HELP_NFS3 },   { "nfs3 import", HELP_NFS3 },   { "nfs3 track", HELP_NFS3 },
 };
 

@@ -24,6 +24,7 @@
 #include "formats/validate.h"
 #include "studio/fam_command.h"
 #include "studio/fsio.h"
+#include "studio/gt2.h"
 #include "studio/nfs2.h"
 #include "studio/nfs3.h"
 #include "studio/od1.h"
@@ -72,6 +73,8 @@ static void usage(FILE *to)
           "  tnfs-studio car masks KIT_DIR [--stem STEM] [--force]\n"
           "  tnfs-studio fam build SPEC --out FILE.FAM [--force]   (studio/fam_command.h)\n"
           "  tnfs-studio mod pack DIR OUT.zip [--force]\n"
+          "  tnfs-studio gt2 list DISC   (the cars of a Gran Turismo 2 disc: its folder, .iso or raw .bin)\n"
+          "  tnfs-studio gt2 import DISC CODE PIECE   (one of them as a car mod)\n"
           "  tnfs-studio nfs2 list DISC   (the cars of a Need for Speed II SE disc: its folder or .iso)\n"
           "  tnfs-studio nfs2 import DISC COD PIECE\n"
           "  tnfs-studio nfs2 track DISC TRnn PIECE   (one of its tracks as a circuit mod)\n"
@@ -261,6 +264,12 @@ int main(int argc, char **argv)
         ExchangeError od1_err = {{0}};
         if (od1_command(argc - 1, argv + 1, &od1_err)) return 0;
         fprintf(stderr, "tnfs-studio: %s\n", od1_err.message);
+        return 1;
+    }
+    if (strcmp(command, "gt2") == 0) {
+        ExchangeError gt2_err = {{0}};
+        if (gt2_command(argc - 1, argv + 1, &gt2_err)) return 0;
+        fprintf(stderr, "tnfs-studio: %s\n", gt2_err.message);
         return 1;
     }
     if (strcmp(command, "nfs3") == 0) {
