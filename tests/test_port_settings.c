@@ -255,6 +255,12 @@ static void test_every_int_key_round_trips(void)
     int count = 0;
     const PortSettingsKey *keys = port_settings_int_keys(&count);
     CHECK(count > 50);
+    for (int i = 0; i < count; i++)   /* each key once: a second row would hide a change made to the first */
+        for (int j = i + 1; j < count; j++)
+            if (strcmp(keys[i].key, keys[j].key) == 0) {
+                fprintf(stderr, "key %s is twice in the table\n", keys[i].key);
+                CHECK(0);
+            }
     const PortSettings defaults = port_settings_defaults();
     for (int i = 0; i < count; i++) {
         PortSettings s = port_settings_defaults();
