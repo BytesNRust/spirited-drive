@@ -318,7 +318,7 @@ In Studio, the same Need for Speed tracks tab lists the tracks of the disc chose
 
     tnfs-studio nfs2 track DISC TRnn DIR [--donor SLOT] [--id ID] [--name NAME] --data original
 
-DISC is your own disc (the folder that holds `GAMEDATA`, or its `.iso`), only read, and `TRnn` a track of its `GAMEDATA/TRACKS/SE`. DIR gets a circuit piece with that road: its bends, climbs, banking and width; the height of the land beside the road is the disc's own, from the track's `.TRK`; the ground's textures, the roadside art and the walls' look are those of `--donor`. Ramps steeper than the game takes are eased, their height spread over the road around them, and the command says so. A track that goes over itself (three of the disc's) is imported with a warning: the ground where it crosses may look or drive wrong. A wall further than 30 m from the centre comes in at 30 m.
+DISC is your own disc (the folder that holds `GAMEDATA`, or its `.iso`), only read, and `TRnn` a track of its `GAMEDATA/TRACKS/SE`. DIR gets a circuit piece with that road: its bends, climbs, banking and width; the height of the land beside the road is the disc's own, from the track's `.TRK`, and so are the ground's textures, from `GAMEDATA/TRACKS/PC` (the 24 most used; the rest take the nearest in colour; a disc without them keeps `--donor`'s). The sky, the roadside art and the walls' look are those of `--donor`. Ramps steeper than the game takes are eased, their height spread over the road around them, and the command says so. A track that goes over itself (three of the disc's) is imported with a warning: the ground where it crosses may look or drive wrong. A wall further than 30 m from the centre comes in at 30 m.
 
 ### Art for a generic track
 
