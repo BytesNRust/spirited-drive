@@ -1,6 +1,6 @@
 #!/bin/sh
 # SPDX-License-Identifier: GPL-3.0-or-later
-# Packs a built tnfs into Spirited-Drive-<version>-linux-x86_64.AppImage, with the same README beside it.
+# Packs a built tnfs into Spirited-Drive-<version>-linux-<x86_64|aarch64, the machine's>.AppImage, with the same README beside it.
 #
 #   tools/package_appimage.sh BUILD_DIR OUT_DIR
 #
@@ -18,6 +18,7 @@ BUILD_DIR=$(cd "$1" && pwd)
 mkdir -p "$2"
 OUT_DIR=$(cd "$2" && pwd)
 SRC_DIR=$(cd "$(dirname "$0")/.." && pwd)
+. "$SRC_DIR/tools/linux_arch.sh"
 EXE="$BUILD_DIR/tnfs"
 MANAGER="$BUILD_DIR/tnfs-launcher"
 VERSION_C="$BUILD_DIR/generated/tnfs_version.c"
@@ -121,8 +122,8 @@ EOF
 fi
 chmod +x "$APP/AppRun"
 
-APPIMAGE_NAME="Spirited-Drive-$VERSION-linux-x86_64.AppImage"
-DEB_NAME="Spirited-Drive-$VERSION-linux-amd64.deb"   # tools/package_deb.sh's, told first in the README beside the downloads
+APPIMAGE_NAME="Spirited-Drive-$VERSION-linux-$ARCH_NAME.AppImage"
+DEB_NAME="Spirited-Drive-$VERSION-linux-$DEB_ARCH.deb"   # tools/package_deb.sh's, told first in the README beside the downloads
 README="$OUT_DIR/README-linux.txt"
 # the text follows the approved wording of the README and the release notes (tests/readme_wording.py checks this file too)
 CD_STEP="On the first start, point the game at your own CD, a folder with its files, or an ISO image of your own disc. It copies what it needs, and you can put the CD away."
@@ -131,7 +132,7 @@ CD_STEP="On the first start, point the game at your own CD, a folder with its fi
 MENU_NOTE="To have the AppImage in your applications menu with its icon, add it with an AppImage manager (Gear Lever or AppImageLauncher, for example); on its own an AppImage does not add itself there."
 [ "${WITH_MANAGER:-0}" != 1 ] || MENU_NOTE="The first time you run it, the AppImage adds Spirited Drive and Spirited Drive Manager to your applications menu, and follows the file if you move it. It does not when Gear Lever or AppImageLauncher already added it."
 cat > "$README" <<EOF
-Spirited Drive $VERSION (Linux, x86_64)
+Spirited Drive $VERSION (Linux, $ARCH_NAME)
 
 The Need for Speed SE (1996), rebuilt to run natively on today's computers. Free and open source.
 
@@ -162,7 +163,7 @@ Bring your own CD. Spirited Drive contains no game data: you need your own copy 
 
 Three ways to play: Stock '96 (the 1996 game as it shipped), Restored '96 (the same game on a modern screen) and Restomod '26 (weather, four times of day, night lighting, cars that shine and more, all of it still 8-bit, palette-indexed art). Not sure? Take Restored '96. You can change it at any time on the Game Mode screen.
 
-This Linux version is a first test build. It needs a 64-bit PC and a distribution from 2022 or newer (glibc 2.35, as in Ubuntu 22.04).
+This Linux version is a first test build. It needs a $COMPUTER and a distribution from 2022 or newer (glibc 2.35, as in Ubuntu 22.04).
 
 Your player folder is ~/.local/share/Spirited Drive/ (\$XDG_DATA_HOME/Spirited Drive/ if you set that variable). It keeps your settings, your records and your copy of the game's files, and they stay when you install or download a newer version. To keep them somewhere else, a portable install for instance, start the game with --user and a folder: ./$APPIMAGE_NAME --user /path/to/folder
 The update notice uses your system's curl; without it, or without internet, the game starts as usual and shows no notice.
@@ -176,5 +177,5 @@ EOF
 cp "$README" "$DOC/README.txt"
 
 # --appimage-extract-and-run: the tool is an AppImage itself and a build machine may have no FUSE
-ARCH=x86_64 "$APPIMAGETOOL" --appimage-extract-and-run --no-appstream --runtime-file "$APPIMAGE_RUNTIME" "$APP" "$OUT_DIR/$APPIMAGE_NAME"
+ARCH=$ARCH_NAME "$APPIMAGETOOL" --appimage-extract-and-run --no-appstream --runtime-file "$APPIMAGE_RUNTIME" "$APP" "$OUT_DIR/$APPIMAGE_NAME"
 echo "$OUT_DIR/$APPIMAGE_NAME"

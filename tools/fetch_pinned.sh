@@ -8,10 +8,21 @@
 # The *_URL, *_SHA256 and FETCH_PAUSE variables are for tests/fetch_pinned.sh.
 set -eu
 
-APPIMAGETOOL_URL=${APPIMAGETOOL_URL:-https://github.com/AppImage/appimagetool/releases/download/1.9.1/appimagetool-x86_64.AppImage}
-APPIMAGETOOL_SHA256=${APPIMAGETOOL_SHA256:-ed4ce84f0d9caff66f50bcca6ff6f35aae54ce8135408b3fa33abfc3cb384eb0}
-RUNTIME_URL=${RUNTIME_URL:-https://github.com/AppImage/type2-runtime/releases/download/20251108/runtime-x86_64}
-RUNTIME_SHA256=${RUNTIME_SHA256:-2fca8b443c92510f1483a883f60061ad09b46b978b2631c807cd873a47ec260d}
+# the AppImage pair of this machine's architecture (FETCH_ARCH for tests/fetch_pinned.sh)
+FETCH_ARCH=${FETCH_ARCH:-$(uname -m)}
+case $FETCH_ARCH in
+x86_64 | arm64) tool_pin=ed4ce84f0d9caff66f50bcca6ff6f35aae54ce8135408b3fa33abfc3cb384eb0   # arm64 is a Mac's name for itself: it packs no AppImage, the pins only have to be there
+    runtime_pin=2fca8b443c92510f1483a883f60061ad09b46b978b2631c807cd873a47ec260d
+    appimage_arch=x86_64 ;;
+aarch64) tool_pin=f0837e7448a0c1e4e650a93bb3e85802546e60654ef287576f46c71c126a9158
+    runtime_pin=00cbdfcf917cc6c0ff6d3347d59e0ca1f7f45a6df1a428a0d6d8a78664d87444
+    appimage_arch=aarch64 ;;
+*) tool_pin= runtime_pin= appimage_arch= ;;
+esac
+APPIMAGETOOL_URL=${APPIMAGETOOL_URL:-https://github.com/AppImage/appimagetool/releases/download/1.9.1/appimagetool-$appimage_arch.AppImage}
+APPIMAGETOOL_SHA256=${APPIMAGETOOL_SHA256:-$tool_pin}
+RUNTIME_URL=${RUNTIME_URL:-https://github.com/AppImage/type2-runtime/releases/download/20251108/runtime-$appimage_arch}
+RUNTIME_SHA256=${RUNTIME_SHA256:-$runtime_pin}
 SDL_URL=${SDL_URL:-https://github.com/libsdl-org/SDL.git}
 
 sha256() { if command -v sha256sum >/dev/null 2>&1; then sha256sum "$1"; else shasum -a 256 "$1"; fi | cut -d' ' -f1; }
@@ -37,6 +48,7 @@ from_cache() {
 case ${1:-} in
 appimage)
     [ $# -eq 2 ] || { echo "usage: $0 appimage DIR" >&2; exit 2; }
+    [ -n "$appimage_arch" ] || { echo "fetch_pinned: no pin for $FETCH_ARCH" >&2; exit 1; }
     mkdir -p "$2"
     one "$2/appimagetool" "$APPIMAGETOOL_URL" "$APPIMAGETOOL_SHA256"
     one "$2/runtime" "$RUNTIME_URL" "$RUNTIME_SHA256"

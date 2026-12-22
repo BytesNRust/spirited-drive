@@ -60,7 +60,19 @@ grep -q 'dist/\*\.AppImage dist/\*\.deb dist/SHA256SUMS.txt --draft' "$rel" || b
 grep -q 'tools/release_checksums.sh dist' "$rel" || bad "the publish job does not make the one checksum list of every asset"
 grep -q 'tools/package_deb.sh build/rel dist' "$rel" || bad "the release does not build the .deb"
 grep -q 'tools/deb_smoke.sh dist/\*\.deb' "$rel" || bad "the .deb is not installed, upgraded and removed before it is released"
-grep -q 'Spirited-Drive-\$VERSION-linux-amd64.deb' tools/package_deb.sh 2>/dev/null || bad "the .deb is not named Spirited-Drive-<version>-linux-amd64.deb"
+grep -q 'Spirited-Drive-\$VERSION-linux-\$DEB_ARCH.deb' tools/package_deb.sh 2>/dev/null && grep -q '^Architecture: \$DEB_ARCH$' tools/package_deb.sh || bad "the .deb is not named, or marked, for the architecture it is packed on"
+# the packages are named for the machine that packs them: the program is built there (a fake uname stands for it)
+fake=$(mktemp -d)
+for arch in "x86_64 amd64" "aarch64 arm64"; do
+    printf '#!/bin/sh\necho %s\n' "${arch% *}" > "$fake/uname"; chmod +x "$fake/uname"
+    got=$(PATH="$fake:$PATH" sh -c '. tools/linux_arch.sh && echo "$ARCH_NAME $DEB_ARCH"' 2>/dev/null)
+    [ "$got" = "$arch" ] || bad "a ${arch% *} machine does not make ${arch% *} packages (got: $got)"
+done
+printf '#!/bin/sh\necho riscv64\n' > "$fake/uname"
+PATH="$fake:$PATH" sh -c '. tools/linux_arch.sh' >/dev/null 2>&1 && bad "a machine there is no package for packs one anyway"
+for script in tools/package_appimage.sh tools/package_deb.sh; do
+    grep -q '^\. "$SRC_DIR/tools/linux_arch.sh"$' "$script" || bad "$script does not take its architecture from tools/linux_arch.sh"
+done
 
 # the one checksum list, on made-up assets: every asset in it, each as its build job listed it (the few tiny files stay in the system's temporary folder)
 sums=$(mktemp -d)
@@ -123,7 +135,7 @@ deb_line=$(printf '%s\n' "$readme" | grep -n 'apt install \./\$DEB_NAME' | head 
 app_line=$(printf '%s\n' "$readme" | grep -n 'Put \$APPIMAGE_NAME' | head -1 | cut -d: -f1)
 [ -n "$deb_line" ] && [ -n "$app_line" ] && [ "$deb_line" -lt "$app_line" ] || bad "README-linux does not tell the .deb way first and the AppImage second"
 printf '%s\n' "$readme" | grep -q 'apt remove spirited-drive' || bad "README-linux does not say how to remove the .deb"
-grep -q 'Spirited-Drive-\$VERSION-linux-x86_64.AppImage' tools/package_appimage.sh || bad "the AppImage is not named Spirited-Drive-<version>-linux-x86_64.AppImage"
+grep -q 'Spirited-Drive-\$VERSION-linux-\$ARCH_NAME.AppImage' tools/package_appimage.sh || bad "the AppImage is not named Spirited-Drive-<version>-linux-<architecture>.AppImage"
 [ "$(grep -c 'tnfs_version' "$rel")" -ge 2 ] && grep -q 'GITHUB_REF_NAME#v' "$rel" || bad "the release workflow does not check each build's version against the tag"
 grep -q 'Spirited-Drive-\$VERSION-windows-x64.zip' "$pack" || bad "the Windows zip is not named Spirited-Drive-<version>-windows-x64.zip"
 grep -q 'windows-zip' "$rel" || bad "the release workflow does not carry the Windows zip"

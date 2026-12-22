@@ -53,5 +53,5 @@ for s in package_windows package_appimage; do
 done
 # the start entries name what the packages hold
 grep -q '"Spirited Drive.exe"' "$d/recomplauncher.json" || fail "start.program does not name Spirited Drive.exe"
-grep -q 'Spirited-Drive-.*linux-x86_64.AppImage' "$repo/tools/package_appimage.sh" && grep -q '\.AppImage"' "$d/recomplauncher.json" || fail "start.program names no AppImage"
+grep -q 'Spirited-Drive-.*linux-\$ARCH_NAME.AppImage' "$repo/tools/package_appimage.sh" && grep -q '\.AppImage"' "$d/recomplauncher.json" || fail "start.program names no AppImage"
 [ "$fails" = 0 ]
