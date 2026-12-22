@@ -1,4 +1,4 @@
-/* What Import lists from one of the player's car discs (studio/nfs3.h, studio/nfs2.h, studio/od1.h): a row for each of its cars, and the ticked rows made into
+/* What Import lists from one of the player's car discs (studio/nfs3.h, studio/nfs2.h, studio/od1.h, studio/gt2.h): a row for each of its cars, and the ticked rows made into
  * projects one at a time (car_new_kit.h). */
 #ifndef TNFS_EDITOR_DISC_LIST_H
 #define TNFS_EDITOR_DISC_LIST_H
@@ -12,8 +12,8 @@
 extern "C" {
 #endif
 
-enum { DISC_LIST_CARS = 128 };
-enum { DISC_NFS3, DISC_NFS2, DISC_OD1, DISC_KINDS };
+enum { DISC_LIST_CARS = 1024 };
+enum { DISC_NFS3, DISC_NFS2, DISC_OD1, DISC_GT2, DISC_KINDS };
 
 typedef struct {
     DiscCar car;

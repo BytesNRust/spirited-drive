@@ -228,13 +228,13 @@ The card's `interior=` and `glass=` lines say what was chosen. Need for Speed II
 
 `--wheel-size` is as for `car import`. `--id`, `--name`, `--data`, `--port-data` and `--force` are as in `car new`. Lights keep the places `car import` gives them, and the far model is the disc's medium one. The piece is a car mod like any other: tweak it as you would a cloned car and share it as a zip (`tnfs-studio mod pack`).
 
-In the Studio: give the disc's folder in **Settings > Sources**, then **Import...** and the **Need for Speed III cars** tab. Tick the cars, pick the car whose grips and horn they take and the wheels' size, and press **Import**: each becomes a car project under **My projects**.
+In the Studio: give the disc's folder in **Settings > Sources**, then **Import...** and the **NFS III cars** tab. Tick the cars, pick the car whose grips and horn they take and the wheels' size, and press **Import**: each becomes a car project under **My projects**.
 
 ## Cars of a Gran Turismo 2 disc
 
 `tnfs-studio gt2 list DISC` reads the cars of your own Gran Turismo 2 disc (the folder that holds `GT2.VOL`, its `.iso` or its raw `.bin`) and prints one line for each car that has a model: its code, name, mass and gears. The disc is only read.
 
-`tnfs-studio gt2 import DISC CODE PIECE` makes a car mod of one of them: the disc's two meshes, its wheels, its picture and its decals, in the first paint the disc gives it, under the disc's name (`--name` overrides it). The weight and its share, torque curve, redline, gearbox, drive wheels, wheelbase and top speed come from the disc's tables. The disc stores no top speed, so it is estimated from the gearing and power. Grip, brakes, sounds and dashboard stay the donor's (`--donor`, default the Viper). If the disc's figures for a car cannot be used it keeps the donor's physics and the command says why. `--wheel-size` is as for `car import`; `--id` (default `gt2-CODE`), `--data`, `--port-data` and `--force` are as in `car new`.
+`tnfs-studio gt2 import DISC CODE PIECE` makes a car mod of one of them: the disc's two meshes, its wheels, its picture and its decals, in the first paint the disc gives it, under the disc's name (`--name` overrides it). The weight and its share, torque curve, redline, gearbox, drive wheels, wheelbase and top speed come from the disc's tables. The disc stores no top speed, so it is estimated from the gearing and power. Grip, brakes, sounds and dashboard stay the donor's (`--donor`, default the Viper). If the disc's figures for a car cannot be used it keeps the donor's physics and the command says why. `--wheel-size` is as for `car import`; `--id` (default `gt2-CODE`), `--data`, `--port-data` and `--force` are as in `car new`. Studio does the same from its **Import** window, tab **Gran Turismo 2 cars** (choose the disc's folder in **Settings** first); **Search** narrows the disc's hundreds of cars by name or code.
 
 ## Cars of a Need for Speed II SE disc
 
@@ -242,7 +242,7 @@ In the Studio: give the disc's folder in **Settings > Sources**, then **Import..
 
 `tnfs-studio nfs2 import DISC COD PIECE` makes a car mod of one of them (`COD` as `list` names it): the disc's mesh, its four wheels, its picture and its paint's shades, put on a copy of a donor car (`--donor`, default the Viper). The disc marks its paint with green; the car offers Color choices of our own (Red, Yellow, Blue, Silver, Black), not the disc's. The name is the disc's (`--name` overrides it). The gearbox, torque curve, shift points and top speed come from the car's `.dat` on the disc; the mass, sounds, dashboard and showroom pictures stay the donor's. If the `.dat` cannot be used the car keeps the donor's physics and the command says why. `--wheel-size` is as for `car import`; `--id`, `--name`, `--data`, `--port-data` and `--force` are as in `car new`.
 
-In the Studio: give the disc's folder in **Settings > Sources**, then **Import...** and the **Need for Speed II SE cars** tab. Tick the cars, pick the car whose grips and horn they take and the wheels' size, and press **Import**: each becomes a car project under **My projects**. A car the disc gives no mesh or textures for is shaded.
+In the Studio: give the disc's folder in **Settings > Sources**, then **Import...** and the **NFS II SE cars** tab. Tick the cars, pick the car whose grips and horn they take and the wheels' size, and press **Import**: each becomes a car project under **My projects**. A car the disc gives no mesh or textures for is shaded.
 
 ## Cars of an Over Drivin' PS1 disc
 
@@ -252,7 +252,7 @@ In the Studio: give the disc's folder in **Settings > Sources**, then **Import..
 
 `tnfs-studio od1 dash DISC COD PIECE` gives an imported car its own cockpit: the disc's dashboard, steering wheel, pillar, roof and mirror frame, drawn twice their size, written as the four files `SIMDATA/DASH/<stem>DH.FSH` and `.FMM` (mph) and `SIMDATA/GDASH/...` (km/h). What the PlayStation game has no picture for (the gear stick, the warning lights) comes from the cockpit of the piece's `dash_from` car in `--data`. `--force` overwrites a cockpit that is there. All eight Skylines of the disc are measured (`KPGC`, `BCNR`, `KHGC`, `EHR`, `KBNR`, `KDR`, `PGC`, `S54B`); the dials' angles are read off the low-resolution dial art, so a needle may be a few degrees from its mark. Because of the shapes taken from your CD (recoloured to the new palette), the four cockpit files hold CD art, and neither `mod pack` nor the Studio's Deliver > Zip leaves it out, the Studio counting them as files you made: once `od1 dash` has run, keep a zip of the piece for yourself.
 
-In the Studio: give the disc in **Settings > Sources**, then **Import...** and the **Over Drivin' Skyline cars** tab. Tick the cars and press **Import**: each becomes a car project under **My projects**.
+In the Studio: give the disc in **Settings > Sources**, then **Import...** and the **Over Drivin' cars** tab. Tick the cars and press **Import**: each becomes a car project under **My projects**.
 
 ## A car kit
 
