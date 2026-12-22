@@ -604,6 +604,7 @@ add_library(tnfs_game_logic STATIC
     game/sys/mod_generation.c
     game/sys/catalogue_used.c
     game/sys/edition_file.c
+    game/sys/tournament_file.c
     game/sys/edition.c
     game/sys/edition_store.c
     game/sys/edition_list.c
@@ -3575,6 +3576,13 @@ if(NOT EMSCRIPTEN)
     endif()
     target_compile_options(test_edition_file PRIVATE ${TNFS_WARNINGS})
     add_test(NAME edition_file COMMAND test_edition_file)
+    add_executable(test_tournament_file tests/test_tournament_file.c ${TNFS_SDL3_PLATFORM} game/platform/sdl3/pad_keys.c game/platform/sdl3/input_script.c)
+    target_link_libraries(test_tournament_file PRIVATE tnfs_game SDL3::SDL3)
+    if(UNIX AND NOT APPLE)
+        target_link_libraries(test_tournament_file PRIVATE m)
+    endif()
+    target_compile_options(test_tournament_file PRIVATE ${TNFS_WARNINGS})
+    add_test(NAME tournament_file COMMAND test_tournament_file)
     add_executable(test_edition_rules tests/test_edition_rules.c ${TNFS_SDL3_PLATFORM} game/platform/sdl3/pad_keys.c game/platform/sdl3/input_script.c)
     target_link_libraries(test_edition_rules PRIVATE tnfs_game SDL3::SDL3)
     if(UNIX AND NOT APPLE)

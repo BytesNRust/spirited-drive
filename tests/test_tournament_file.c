@@ -1,0 +1,135 @@
+/* The tournaments a player can race (game/sys/tournament_file.h) on a scratch player folder: the game's own come first and load and can
+ * be raced with the standard game; the player's files follow in order; one whose pieces or conditions the game cannot give is refused. */
+#include "formats/stock_content.h"
+#include "game/sys/tournament_file.h"
+#include "test.h"
+
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <sys/stat.h>
+#include <unistd.h>
+
+enum { LIST = 32 };
+
+static char base[256], pref[300];
+
+static void write_file(const char *rel, const char *text)
+{
+    char path[1100];
+    snprintf(path, sizeof path, "%s/tournaments", pref);
+    mkdir(path, 0777);
+    snprintf(path, sizeof path, "%s/%s", pref, rel);
+    FILE *f = fopen(path, "wb");
+    CHECK(f != NULL);
+    if (f != NULL) {
+        fputs(text, f);
+        fclose(f);
+    }
+}
+
+static TournamentIni of(const char *text)
+{
+    TournamentIni t;
+    char why[160] = "";
+    CHECK(tournament_ini_parse((const uint8_t *)text, strlen(text), &t, why, sizeof why));
+    return t;
+}
+
+static int playable(const char *text, const Edition *edition)
+{
+    const TournamentIni t = of(text);
+    char why[160] = "";
+    const int ok = tournament_playable(&t, edition, why, sizeof why);
+    CHECK(ok ? why[0] == '\0' : why[0] != '\0');
+    return ok;
+}
+
+static void test_the_games_own(void)
+{
+    char ids[LIST][MOD_INI_ID_MAX + 1];
+    const int n = tournament_list(ids, LIST);
+    CHECK_EQ_INT(n, 3);
+    CHECK(strcmp(ids[0], "circuit-cup") == 0 && strcmp(ids[1], "rally-cup") == 0 && strcmp(ids[2], "storm-cup") == 0);
+    for (int i = 0; i < n; i++) {
+        TournamentIni t;
+        char why[160] = "";
+        CHECK(tournament_load(ids[i], &t, why, sizeof why));
+        CHECK(tournament_playable(&t, NULL, why, sizeof why));
+        CHECK(t.races >= 3);
+    }
+}
+
+static void test_the_players(void)
+{
+    write_file("tournaments/zeta.ini", "name=Zeta\nrace=city\n");
+    write_file("tournaments/alfa.ini", "name=Alfa\nrace=coastal\n");
+    write_file("tournaments/storm-cup.ini", "name=Mine\nrace=city\n");   /* a name of the game's own */
+    write_file("tournaments/broken.ini", "name=Broken\n");
+    write_file("tournaments/Bad Name.ini", "name=Bad\nrace=city\n");
+    char ids[LIST][MOD_INI_ID_MAX + 1];
+    CHECK_EQ_INT(tournament_list(ids, LIST), 6);
+    CHECK(strcmp(ids[3], "alfa") == 0 && strcmp(ids[4], "broken") == 0 && strcmp(ids[5], "zeta") == 0);
+    CHECK_EQ_INT(tournament_list(ids, 2), 2);
+    TournamentIni t;
+    char why[160] = "";
+    CHECK(tournament_load("alfa", &t, why, sizeof why) && strcmp(t.name, "Alfa") == 0);
+    CHECK(tournament_load("storm-cup", &t, why, sizeof why) && strcmp(t.name, "Mine") != 0);
+    CHECK(!tournament_load("broken", &t, why, sizeof why) && why[0] != '\0');
+    CHECK(!tournament_load("nothing", &t, why, sizeof why) && why[0] != '\0');
+    CHECK(!tournament_load("../alfa", &t, why, sizeof why) && why[0] != '\0');
+}
+
+static void test_what_can_be_raced(void)
+{
+    CHECK(playable("name=A\nrace=city\nrace=rusty laps=4 mirror reverse rally\nrace=vegas laps=2\n", NULL));
+    CHECK(!playable("name=A\nrace=nowhere\n", NULL));
+    CHECK(!playable("name=A\nrace=hidden\n", NULL));
+    CHECK(!playable("name=A\nrace=lunar\n", NULL));
+    CHECK(!playable("name=A\nrace=city reverse\n", NULL));   /* a way round is a circuit's */
+    CHECK(!playable("name=A\nrace=city laps=4\n", NULL));    /* and so are laps */
+    CHECK(!playable("name=A\nrace=vegas mirror\n", NULL));   /* Lost Vegas takes neither */
+    CHECK(!playable("name=A\nrace=vegas rally\n", NULL));
+    CHECK(!playable("name=A\ncars=my-car,warrior-2\nrace=city\n", NULL));
+    CHECK(playable("name=A\ncars=my-car,rx7\nrace=city\n", NULL));
+}
+
+static void test_in_an_edition(void)
+{
+    Edition e;
+    char why[160] = "";
+    const char *text = "name=E\ncars=rx7,supra\ntracks=city,rusty\n";
+    CHECK(edition_parse((const uint8_t *)text, strlen(text), &e, why, sizeof why));
+    CHECK(playable("name=A\nrace=city\nrace=rusty\n", &e));
+    CHECK(!playable("name=A\nrace=city\nrace=alpine\n", &e));
+    CHECK(playable("name=A\ncars=supra,nsx\nrace=city\n", &e));
+    CHECK(!playable("name=A\ncars=nsx\nrace=city\n", &e));
+}
+
+static void test_the_cars_that_may_enter(void)
+{
+    const TournamentIni any = of("name=A\nrace=city\n"), two = of("name=A\ncars=rx7,warrior\nrace=city\n");
+    for (int car = 0; car < 8; car++) CHECK(tournament_car_eligible(&any, car));
+    CHECK(!tournament_car_eligible(&any, STOCK_CAR_WARRIOR));   /* only when named */
+    CHECK(!tournament_car_eligible(&any, 9));
+    CHECK(tournament_car_eligible(&two, 0) && tournament_car_eligible(&two, STOCK_CAR_WARRIOR));
+    CHECK(!tournament_car_eligible(&two, 1));
+}
+
+int main(void)
+{
+    snprintf(base, sizeof base, "%s/tnfs_tournament_file_test_%d", getenv("TMPDIR") ? getenv("TMPDIR") : "/tmp", (int)getpid());
+    snprintf(pref, sizeof pref, "%s/pref", base);
+    mkdir(base, 0777);
+    mkdir(pref, 0777);
+    setenv("TNFS_PREF_DIR", pref, 1);
+    test_the_games_own();
+    test_the_players();
+    test_what_can_be_raced();
+    test_in_an_edition();
+    test_the_cars_that_may_enter();
+    char cmd[400];
+    snprintf(cmd, sizeof cmd, "rm -rf '%s'", base);
+    if (system(cmd) != 0) fprintf(stderr, "could not remove %s\n", base);
+    return TEST_REPORT();
+}
