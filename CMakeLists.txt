@@ -192,6 +192,7 @@ add_library(tnfs_core STATIC
     core/formats/nfs3_physics.c
     core/formats/nfs3_sound.c
     core/formats/gt2_vol.c
+    core/formats/gt2_model.c
     core/formats/pbs_fields.c
     core/formats/limits.c
     core/formats/pdn.c
@@ -2230,6 +2231,10 @@ foreach(name wheel_forces replay_fine fine_queue fine_steer added_gallery_tints 
     target_link_libraries(test_gt2_vol PRIVATE tnfs_core)
     target_compile_options(test_gt2_vol PRIVATE ${TNFS_WARNINGS})
     add_test(NAME gt2_vol COMMAND test_gt2_vol)
+    add_executable(test_gt2_model tests/test_gt2_model.c)
+    target_link_libraries(test_gt2_model PRIVATE tnfs_core)
+    target_compile_options(test_gt2_model PRIVATE ${TNFS_WARNINGS})
+    add_test(NAME gt2_model COMMAND test_gt2_model)
     add_executable(test_nfs3_fedata tests/test_nfs3_fedata.c)
     target_link_libraries(test_nfs3_fedata PRIVATE tnfs_core)
     target_compile_options(test_nfs3_fedata PRIVATE ${TNFS_WARNINGS})
