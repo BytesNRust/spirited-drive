@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 #include "formats/fmm.h"
 
-enum { LISTS = 4, LISTS_AT = 8, HEADER = LISTS_AT + 4 * LISTS, BLOCKS_AT = 8, STEP_AT = 0xc, FIRST_AT = 0x14, RUN_SIZE = 8, BLOCK_SHIFT = 16 };
+enum { LISTS = 4, LISTS_AT = 8, MMB_LISTS = 12, BLOCKS_AT = 8, STEP_AT = 0xc, FIRST_AT = 0x14, RUN_SIZE = 8, BLOCK_SHIFT = 16 };
 
 static uint32_t u16(const uint8_t *p) { return (uint32_t)p[0] | (uint32_t)p[1] << 8; }
 static uint32_t u32(const uint8_t *p) { return u16(p) | u16(p + 2) << 16; }
@@ -41,10 +41,25 @@ static int list_fits(const uint8_t *data, size_t size, size_t list, int32_t widt
     return 1;
 }
 
-int fmm_check(const uint8_t *data, size_t size, int32_t width, int32_t height)
+static int words_fit(const uint8_t *data, size_t size, int lists, int32_t width, int32_t height)
 {
-    if (data == NULL || size < HEADER || width <= 0 || height <= 0) return -1;
-    for (int i = 0; i < LISTS; i++)
+    if (data == NULL || size < (size_t)LISTS_AT + 4 * (size_t)lists || width <= 0 || height <= 0) return -1;
+    for (int i = 0; i < lists; i++)
         if (!list_fits(data, size, u32(data + LISTS_AT + 4 * i), width, height)) return -1;
     return 0;
+}
+
+int fmm_check(const uint8_t *data, size_t size, int32_t width, int32_t height)
+{
+    return words_fit(data, size, LISTS, width, height);
+}
+
+int mmb_check(const uint8_t *data, size_t size, int32_t width, int32_t height)
+{
+    return words_fit(data, size, MMB_LISTS, width, height);
+}
+
+int fmm_list_check(const uint8_t *data, size_t size, size_t offset, int32_t width, int32_t height)
+{
+    return data != NULL && width > 0 && height > 0 && list_fits(data, size, offset, width, height) ? 0 : -1;
 }

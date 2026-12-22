@@ -149,11 +149,12 @@ void validate_file(const uint8_t *file, size_t size, const char *name, Report *r
     else if (validate_has_extension(base, ".pdn")) { if (n != PDN_SIZE) report_add(r, "PDN.SIZE", (int64_t)n, "%s: unpacks to %zu bytes", name, n); }
     else if (validate_has_extension(base, ".tri")) validate_tri(payload, n, name, r);
     else if (validate_has_extension(base, ".bnk")) validate_bnk(payload, n, name, r);
-    else if (validate_has_extension(base, ".fmm")) validate_dash_mask(payload, n, name, r);
+    else if (validate_has_extension(base, ".fmm") || validate_has_extension(base, ".mmb")) validate_dash_mask(payload, n, name, r);
     else if (validate_has_extension(base, ".cfm")) validate_car_cfm(payload, n, name, r);
     else if (validate_has_extension(base, ".fam")) validate_track_fam(payload, n, name, r);
     else if (validate_has_extension(base, ".fsh") || validate_has_extension(base, ".qfs")) { if (n >= 4 && memcmp(payload, "SHPI", 4) == 0) validate_shpi(payload, n, name, r); }
     else if (strlen(base) > 4 && validate_has_extension(base, "info")) validate_info(payload, n, name, r);
+    else validate_dash_mask(payload, n, name, r);   /* a mask part, MASKHI.Brc */
     free(unpacked);
 }
 

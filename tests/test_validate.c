@@ -546,6 +546,20 @@ static void test_dash_mask(void)
     validate_file(b.data, b.size, "NOTADASH.FMM", &r);
     CHECK_EQ_INT(r.count, 0);
     report_free(&r);
+    put_u32(run, 0);
+    for (int i = 0; i < 12; ++i) put_u32(b.data + 8 + 4 * i, 0x40);
+    expect_clean(&b, "MASKHI.MMB");
+    put_u32(run, 640 * 480);
+    expect("DASH.MASK", &b, "MASKHI.MMB", -1);
+    free(b.data);
+    b = blob_new(0x40);                                                  /* a part is one list, at 0 */
+    put_u32(b.data + 0xc, 0x10000);
+    b.data[8] = 1, b.data[0x14] = 1;
+    run = b.data + 0x16;
+    run[6] = 16;
+    expect_clean(&b, "MASKHI.B13");
+    put_u32(run, 320 * 200);
+    expect("DASH.MASK", &b, "MASKLO.B00", -1);
     free(b.data);
 }
 
