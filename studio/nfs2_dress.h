@@ -1,6 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /* The ground of an NFS II track in its own pictures: the generated TRI's strips numbered (formats/track_dress.h) and the donor's FAMs rebuilt with the pictures
- * the .TRK's polygons show (formats/nfs2_art.h, read from the player's disc), under the donor's horizon. No scenery and no objects. */
+ * the .TRK's polygons show (formats/nfs2_art.h, read from the player's disc), under the donor's horizon, and what stands beside the road (formats/nfs2_objects.h): flat upright shapes
+ * as scenery pictures, the others as scenery objects, as many as the game holds and the file takes. */
 #ifndef TNFS_STUDIO_NFS2_DRESS_H
 #define TNFS_STUDIO_NFS2_DRESS_H
 

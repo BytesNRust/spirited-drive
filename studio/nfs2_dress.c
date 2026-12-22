@@ -5,14 +5,37 @@
 #include "formats/fam_build.h"
 #include "formats/fam_spec.h"
 #include "formats/fsh.h"
+#include "formats/nfs2_objects.h"
+#include "formats/nfs2_pick.h"
+#include "formats/nfs2_place.h"
 #include "formats/track_dress.h"
+#include "formats/track_frame.h"
+#include "formats/track_scenery.h"
 #include "studio/nfs3.h"
 
+#include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 
-enum { BANKS_MOST = 8, SLOTS_MOST = BANKS_MOST * FAM_LETTERS };   /* 8 banks of 3 pictures at every size: what FAM.FILE_SIZE holds beside a horizon */
+enum {
+    BANKS_MOST = 8, SLOTS_MOST = BANKS_MOST * FAM_LETTERS,   /* 8 banks of 3 pictures at every size: what FAM.FILE_SIZE holds beside a horizon */
+    MODELS_MOST = 30,   /* FAM.OBJECTS */
+    BILLBOARDS_MOST = 24, BILLBOARD_SIDE = 64
+};
+
+#define PI 3.14159265358979323846
+
+typedef struct {
+    uint8_t *pair;
+    size_t len;
+} Model;
+
+typedef struct {
+    FamPicture picture;
+    uint8_t *owned;
+    int width_px, height_px;   /* the size it stands in the world, track_scenery's */
+} Billboard;
 
 typedef struct {
     uint32_t width, height;
@@ -30,6 +53,12 @@ struct Nfs2Dress {
     Picture *pictures;   /* by the table's index */
     unsigned slots[SLOTS_MOST];   /* table indices */
     int slot_count;
+    Nfs2Objects objects;
+    Nfs2Pick pick;
+    Model models[MODELS_MOST];
+    Billboard billboards[BILLBOARDS_MOST];
+    int model_count, billboard_count, models_fit;
+    int *kind_picture;   /* a kind's place: a billboard's n, a model's -1 - n; INT16_MIN: not built */
 };
 
 static Picture *picture_of(Nfs2Dress *d, unsigned index)
@@ -70,11 +99,146 @@ static void ground_colour(void *context, unsigned index, int rgb[3])
     memcpy(rgb, picture_of(context, index)->mean, 3 * sizeof *rgb);
 }
 
+static int object_texture(void *context, unsigned index, FamPicture *out)
+{
+    Nfs2Dress *d = context;
+    if (index >= (unsigned)d->number_count) return 0;
+    const Picture *p = picture_of(d, index);
+    if (p->rgba == NULL) return 0;
+    *out = (FamPicture){ p->width, p->height, p->rgba };
+    return 1;
+}
+
+/* how wide and how high a flat shape is, in the scenery's pixels */
+static void board_size(const Nfs2Shape *s, int *width_px, int *height_px)
+{
+    const uint8_t *q = s->polygons[0].vertex;
+    double low = s->vertices[q[0]][1], high = low, wide = 0;
+    for (int i = 0; i < 4; ++i) {
+        const float *a = s->vertices[q[i]];
+        if (a[1] < low) low = a[1];
+        if (a[1] > high) high = a[1];
+        for (int k = i + 1; k < 4; ++k) {
+            const double across = hypot(a[0] - s->vertices[q[k]][0], a[2] - s->vertices[q[k]][2]);
+            if (across > wide) wide = across;
+        }
+    }
+    *width_px = (int)lround(wide * TRACK_SCENERY_PX_PER_M), *height_px = (int)lround((high - low) * TRACK_SCENERY_PX_PER_M);
+}
+
+static int build_kind(Nfs2Dress *d, const Nfs2Kind *kind)
+{
+    const Nfs2Shape *s = &d->objects.shapes[kind->shape];
+    ExchangeError why = {{0}};
+    if (!kind->billboard) {
+        Model *m = &d->models[d->model_count];
+        if (!nfs2_object_pair(s, object_texture, d, &m->pair, &m->len, &why)) return INT16_MIN;
+        return -1 - d->model_count++;
+    }
+    Billboard *b = &d->billboards[d->billboard_count];
+    board_size(s, &b->width_px, &b->height_px);
+    if (b->width_px <= 0 || b->height_px <= 0 || !object_texture(d, s->polygons[0].texture, &b->picture) || !nfs2_shrink(&b->picture, BILLBOARD_SIDE, &b->owned)) return INT16_MIN;
+    return d->billboard_count++;
+}
+
+/* which objects the stage shows, built: by the generated road's nodes, none standing on the road */
+static int choose_objects(Nfs2Dress *d, const uint8_t *tri, size_t size, ExchangeError *err)
+{
+    Tri t;
+    if (tri_open(&t, tri, size) != TRI_OK) return exchange_fail(err, "the generated road does not read"), 0;
+    const int count = (int)t.node_count;
+    Nfs2Node *road = malloc(((size_t)count + 1) * sizeof *road);
+    double (*middle)[3] = malloc(((size_t)count + 1) * sizeof *middle);
+    int ok = road != NULL && middle != NULL;
+    if (!ok) exchange_fail(err, "out of memory");
+    for (int i = 0; ok && i < count; ++i) {
+        TriNode n;
+        if (tri_node(&t, (uint32_t)i, &n) != TRI_OK) ok = 0, exchange_fail(err, "the generated road does not read");
+        const double heading = n.orientation * 2 * PI / 16384;
+        road[i] = (Nfs2Node){ { n.position.x / 65536.0, n.position.y / 65536.0, n.position.z / 65536.0 }, { cos(heading), -sin(heading) },
+                              n.left_verge / 8.0, n.right_verge / 8.0 };
+        memcpy(middle[i], road[i].at, sizeof middle[i]);
+    }
+    if (ok) {
+        int kept = 0;
+        for (int i = 0; i < d->objects.placement_count; ++i) {
+            Nfs2Placement p = d->objects.placements[i];
+            for (int k = 0; k < 3; ++k) p.position[k] -= d->start[k];
+            if (!nfs2_on_road(&d->objects.shapes[p.shape], p.position, road, count)) d->objects.placements[kept++] = p;
+        }
+        d->objects.placement_count = kept;
+        ok = nfs2_pick(&d->objects, (const double (*)[3])middle, count, MODELS_MOST, BILLBOARDS_MOST, &d->pick, err);
+    }
+    if (ok && (d->kind_picture = malloc(((size_t)d->pick.kind_count + 1) * sizeof *d->kind_picture)) == NULL) ok = 0, exchange_fail(err, "out of memory");
+    for (int i = 0; ok && i < d->pick.kind_count; ++i) d->kind_picture[i] = build_kind(d, &d->pick.kinds[i]);
+    d->models_fit = d->model_count;
+    free(road);
+    free(middle);
+    return ok;
+}
+
+/* the placement's record: where the shape stands in the node's own axes, and its turn from the road's heading */
+static int item_of(const Nfs2Dress *d, const Tri *t, const Nfs2Chosen *c, int picture, int billboard, TrackSceneryItem *out)
+{
+    const Nfs2Placement *p = &d->objects.placements[c->placement];
+    const Nfs2Shape *s = &d->objects.shapes[p->shape];
+    TriNode n;
+    if (tri_node(t, (uint32_t)c->node, &n) != TRI_OK) return 0;
+    const double heading = n.orientation * 360.0 / 16384;
+    double at[3] = { p->position[0], p->position[1], p->position[2] }, turn = c->turn * 360.0 / 256 - heading;
+    if (billboard) {
+        const uint8_t *q = s->polygons[0].vertex;
+        double x = 0, z = 0, low = s->vertices[q[0]][1];
+        for (int i = 0; i < 4; ++i) {
+            x += s->vertices[q[i]][0] / 4, z += s->vertices[q[i]][2] / 4;
+            if (s->vertices[q[i]][1] < low) low = s->vertices[q[i]][1];
+        }
+        at[0] += x, at[1] += low, at[2] += z;
+        const double ax = (double)s->vertices[q[1]][0] - s->vertices[q[0]][0], az = (double)s->vertices[q[1]][2] - s->vertices[q[0]][2];
+        turn = remainder(atan2(-az, ax) * 180 / PI - heading, 360.0);
+        if (fabs(turn) > 90) turn += 180;   /* it faces the drivers */
+    }
+    TrackFrame frame;
+    track_frame_of_node(&n, &frame);
+    const int32_t world[3] = { (int32_t)lround(at[0] * 256) - n.position.x / 256, (int32_t)lround(at[1] * 256) - n.position.y / 256,
+                               (int32_t)lround(at[2] * 256) - n.position.z / 256 };
+    int32_t local[3];
+    track_frame_to_local(&frame, world, local);
+    *out = (TrackSceneryItem){ c->node, local[0] / 256.0, local[1] / 256.0, turn, picture, local[2] / 256.0 };
+    /* what a record's 16 bits and the writer's limits hold */
+    return fabs(out->side_m) <= TRACK_SCENERY_SIDE_MAX_M && fabs(out->height_m) <= TRACK_SCENERY_HEIGHT_MAX_M && fabs(out->along_m) <= TRACK_SCENERY_SIDE_MAX_M;
+}
+
+static int place_objects(void *context, uint8_t *tri, size_t size, ExchangeError *err)
+{
+    Nfs2Dress *d = context;
+    TrackSceneryPicture pictures[BILLBOARDS_MOST + MODELS_MOST];
+    for (int i = 0; i < d->billboard_count; ++i) pictures[i] = (TrackSceneryPicture){ d->billboards[i].width_px, d->billboards[i].height_px, 0 };
+    for (int i = 0; i < d->models_fit; ++i) pictures[d->billboard_count + i] = (TrackSceneryPicture){ 0, 0, i + 1 };
+    Tri t;
+    TrackSceneryItem *items = malloc(TRI_SCENERY_MAX * sizeof *items);
+    if (items == NULL || tri_open(&t, tri, size) != TRI_OK) {
+        free(items);
+        return exchange_fail(err, "out of memory"), 0;
+    }
+    int count = 0;
+    for (int i = 0; i < d->pick.chosen_count && count < TRI_SCENERY_MAX; ++i) {
+        const Nfs2Chosen *c = &d->pick.chosen[i];
+        const int kind = d->kind_picture[c->kind];
+        if (kind == INT16_MIN || (kind < 0 && -1 - kind >= d->models_fit)) continue;
+        const int picture = kind >= 0 ? kind : d->billboard_count - 1 - kind;
+        if (item_of(d, &t, c, picture, kind >= 0, &items[count])) ++count;
+    }
+    const int ok = track_scenery_place(tri, size, items, count, pictures, d->billboard_count + d->models_fit, err);
+    free(items);
+    return ok;
+}
+
 static int dress_tri(void *context, uint8_t *tri, size_t size, ExchangeError *err)
 {
     Nfs2Dress *d = context;
     const TrackDressGround ground = { ground_picture, ground_colour, d };
-    return track_dress(tri, size, &ground, SLOTS_MOST, d->slots, &d->slot_count, err);
+    return track_dress(tri, size, &ground, SLOTS_MOST, d->slots, &d->slot_count, err) && choose_objects(d, tri, size, err);
 }
 
 /* the donor's sky ("horz" under its "!pal") as RGBA (malloc'd) */
@@ -113,20 +277,36 @@ static int dress_fam(void *context, const uint8_t *donor, size_t donor_size, uin
         const Picture *p = picture_of(d, d->slots[i]);
         terrain[i] = (FamPicture){ p->width, p->height, p->rgba };
     }
-    FamSource src = { .terrain = terrain, .terrain_count = (size_t)d->slot_count / FAM_LETTERS, .horizon = &horizon, .per_letter = 1 };
+    FamPicture boards[BILLBOARDS_MOST];
+    for (int i = 0; i < d->billboard_count; ++i) boards[i] = d->billboards[i].picture;
+    FamSource src = { .scenery = boards, .scenery_count = (size_t)d->billboard_count, .terrain = terrain, .terrain_count = (size_t)d->slot_count / FAM_LETTERS, .horizon = &horizon, .per_letter = 1 };
     memcpy(src.horizon_place, place, sizeof src.horizon_place);
     const int ok = fam_build(&src, out, out_size, err);
     free(sky);
+    int added = 0;
+    for (ExchangeError full = {{0}}; ok && added < d->models_fit; ++added) {   /* the most seen first, while the file takes them */
+        uint8_t *more = NULL;
+        size_t more_size = 0;
+        if (!fam_object_add(*out, *out_size, d->models[added].pair, d->models[added].len, &more, &more_size, &full)) break;
+        free(*out);
+        *out = more, *out_size = more_size;
+    }
+    d->models_fit = added < d->models_fit ? added : d->models_fit;
     return ok;
 }
 
-TrackNewDress nfs2_dress_callbacks(Nfs2Dress *d) { return (TrackNewDress){ dress_tri, dress_fam, d }; }
+TrackNewDress nfs2_dress_callbacks(Nfs2Dress *d) { return (TrackNewDress){ dress_tri, dress_fam, place_objects, d }; }
 
 void nfs2_dress_free(Nfs2Dress *d)
 {
     if (d == NULL) return;
     for (int i = 0; d->pictures != NULL && i < d->number_count; ++i) free(d->pictures[i].rgba);
     free(d->pictures);
+    for (int i = 0; i < d->model_count; ++i) free(d->models[i].pair);
+    for (int i = 0; i < d->billboard_count; ++i) free(d->billboards[i].owned);
+    free(d->kind_picture);
+    nfs2_pick_free(&d->pick);
+    nfs2_objects_free(&d->objects);
     free(d->numbers);
     nfs2_pictures_free(&d->art);
     free(d);
@@ -135,7 +315,8 @@ void nfs2_dress_free(Nfs2Dress *d)
 Nfs2Dress *nfs2_dress_new(const char *disc, int number, const Nfs3Frd *quads, const Nfs3Surface *surface, const double *start, int *absent, ExchangeError *err)
 {
     *absent = 0;
-    char col_rel[64], qfs_rel[64];
+    char col_rel[64], qfs_rel[64], trk_rel[64];
+    snprintf(trk_rel, sizeof trk_rel, "GAMEDATA/TRACKS/SE/TR%02d.TRK", number);
     snprintf(col_rel, sizeof col_rel, "GAMEDATA/TRACKS/SE/TR%02d.COL", number);
     snprintf(qfs_rel, sizeof qfs_rel, "GAMEDATA/TRACKS/PC/TR%02d0.QFS", number);
     size_t col_size = 0, qfs_size = 0;
@@ -151,6 +332,12 @@ Nfs2Dress *nfs2_dress_new(const char *disc, int number, const Nfs3Frd *quads, co
         ok = nfs2_col_textures(col, col_size, &d->numbers, &d->number_count, err) && nfs2_pictures_open(&d->art, qfs, qfs_size, err);
     }
     if (ok && (d->pictures = calloc((size_t)d->number_count, sizeof *d->pictures)) == NULL) ok = 0, exchange_fail(err, "out of memory");
+    if (ok) {
+        size_t trk_size = 0;
+        uint8_t *trk = nfs3_disc_read(disc, trk_rel, &trk_size, err);
+        ok = trk != NULL && nfs2_objects_read(trk, trk_size, col, col_size, &d->objects, err);
+        free(trk);
+    }
     free(col);
     free(qfs);
     if (!ok) nfs2_dress_free(d), d = NULL;

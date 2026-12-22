@@ -16,10 +16,11 @@
 int track_command(int argc, char **argv, ExchangeError *err);
 
 /* The donor's art replaced by another: `tri` rewrites the generated TRI in place (its texture numbers), then `fam` gives the file (malloc'd) for each FAM of the
- * donor, under the same name. 0 with err stops the piece. */
+ * donor, under the same name, and last `place` (NULL: nothing) writes what stands beside the road, knowing what the art holds. 0 with err stops the piece. */
 typedef struct {
     int (*tri)(void *context, uint8_t *tri, size_t size, ExchangeError *err);
     int (*fam)(void *context, const uint8_t *donor, size_t donor_size, uint8_t **out, size_t *out_size, ExchangeError *err);
+    int (*place)(void *context, uint8_t *tri, size_t size, ExchangeError *err);
     void *context;
 } TrackNewDress;
 

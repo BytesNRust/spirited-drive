@@ -30,6 +30,7 @@ speeds=$(od -An -tu1 -j $((0x15b0c)) -N 6 "$piece/SIMDATA/MISC/S0021.TRI" | tr -
 art=0
 for fam in "$piece"/SIMDATA/*TRACKFM/S0021_001.FAM; do
     "$maker" --dressed "$fam" || fail "the ground's picture is not the disc's in $fam"
+    "$maker" --placed "$piece/SIMDATA/MISC/S0021.TRI" "$fam" || fail "the objects beside the road are not the disc's in $fam"
     art=$((art + 1))
 done
 [ "$art" -gt 0 ] || fail "the piece has no FAM"
