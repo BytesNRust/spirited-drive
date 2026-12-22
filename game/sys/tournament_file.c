@@ -1,0 +1,104 @@
+/* port: see tournament_file.h. */
+#include "game/sys/tournament_file.h"
+
+#include "formats/stock_content.h"
+#include "game/platform/platform.h"
+
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+enum { CARS = 8, CIRCUIT = 3, VEGAS = 8, HIDDEN = 9, REL_MAX = MOD_INI_ID_MAX + 32 };
+
+/* the game's own, written as a player's file is */
+static const struct {
+    const char *id, *text;
+} OWN[] = {
+    { "circuit-cup", "name=Circuit Cup\nrace=rusty\nrace=autumn\nrace=burnt\nrace=vertigo\nrace=transtropolis\n" },
+    { "rally-cup", "name=Rally Cup\nrace=rusty rally\nrace=autumn rally\nrace=burnt rally\nrace=vertigo rally\nrace=transtropolis rally\n" },
+    { "storm-cup", "name=Storm Cup\nrace=city weather=rain\nrace=coastal weather=storm\nrace=alpine weather=fog\n"
+                   "race=rusty weather=storm\nrace=vertigo weather=rain\n" },
+};
+enum { OWN_COUNT = sizeof OWN / sizeof OWN[0] };
+
+static int own_of(const char *id)
+{
+    for (int i = 0; i < OWN_COUNT; i++)
+        if (strcmp(OWN[i].id, id) == 0) return i;
+    return -1;
+}
+
+int tournament_load(const char *id, TournamentIni *out, char *why, size_t why_cap)
+{
+    memset(out, 0, sizeof *out);
+    if (why_cap > 0) why[0] = '\0';
+    if (!mod_ini_id_ok(id)) return snprintf(why, why_cap, "not a tournament's id"), 0;
+    const int own = own_of(id);
+    if (own >= 0) return tournament_ini_parse((const uint8_t *)OWN[own].text, strlen(OWN[own].text), out, why, why_cap);
+    char rel[REL_MAX];
+    snprintf(rel, sizeof rel, "tournaments/%s.ini", id);
+    size_t size = 0;
+    uint8_t *data = platform_user_read_file_at(rel, &size);
+    if (data == NULL) return snprintf(why, why_cap, "%s is not there", rel), 0;
+    const int ok = tournament_ini_parse(data, size, out, why, why_cap);
+    platform_free_file(data);
+    return ok;
+}
+
+static int by_name(const void *a, const void *b) { return strcmp(a, b); }
+
+int tournament_list(char ids[][MOD_INI_ID_MAX + 1], int cap)
+{
+    int n = 0;
+    for (; n < OWN_COUNT && n < cap; n++) strcpy(ids[n], OWN[n].id);
+    char dir[1024];
+    if (!platform_user_dir(dir, sizeof dir) || strlen(dir) + sizeof "tournaments" >= sizeof dir) return n;
+    strcat(dir, "tournaments");
+    const int first = n;
+    int count = 0;
+    char **names = platform_list_files(dir, "*.ini", &count);
+    for (int i = 0; i < count && n < cap; i++) {
+        const size_t len = strlen(names[i]);
+        if (len <= 4 || len - 4 > MOD_INI_ID_MAX || strcmp(names[i] + len - 4, ".ini") != 0) continue;   /* (the pattern ignores case) */
+        char id[MOD_INI_ID_MAX + 1], rel[REL_MAX];
+        memcpy(id, names[i], len - 4), id[len - 4] = '\0';
+        snprintf(rel, sizeof rel, "tournaments/%s", names[i]);
+        if (!mod_ini_id_ok(id) || own_of(id) >= 0 || platform_user_is_dir(rel)) continue;
+        strcpy(ids[n++], id);
+    }
+    platform_free_names(names);
+    qsort(ids + first, (size_t)(n - first), sizeof ids[0], by_name);
+    return n;
+}
+
+/* 1 when `id` is one of the `n` ids of an edition's list */
+static int listed(const char (*list)[MOD_INI_ID_MAX + 1], int n, const char *id)
+{
+    for (int i = 0; i < n; i++)
+        if (strcmp(list[i], id) == 0) return 1;
+    return 0;
+}
+
+int tournament_car_eligible(const TournamentIni *t, int car)
+{
+    const char *const id = stock_car_id(car);
+    if (id == NULL) return 0;
+    return t->cars == 0 ? car < CARS : listed(t->car, t->cars, id);   /* the Warrior only when named */
+}
+
+int tournament_playable(const TournamentIni *t, const Edition *edition, char *why, size_t why_cap)
+{
+    if (why_cap > 0) why[0] = '\0';
+    for (int i = 0; i < t->races; i++) {
+        const TournamentRace *const r = &t->race[i];
+        const int track = stock_track_of_id(r->track);
+        if (track < 0 || track >= HIDDEN || (edition != NULL && !listed(edition->track, edition->tracks, r->track)))
+            return snprintf(why, why_cap, "the track %s is not there", r->track), 0;
+        const int circuit = track >= CIRCUIT;
+        if ((!circuit && (r->laps != 0 || r->reverse)) || (track == VEGAS && (r->mirror || r->rally || r->reverse)))
+            return snprintf(why, why_cap, "the track %s does not take its conditions", r->track), 0;
+    }
+    for (int car = 0; car <= STOCK_CAR_WARRIOR; car++)
+        if (tournament_car_eligible(t, car) && (edition == NULL || listed(edition->car, edition->cars, stock_car_id(car)))) return 1;
+    return snprintf(why, why_cap, "no car that may enter it is there"), 0;
+}
