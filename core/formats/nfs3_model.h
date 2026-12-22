@@ -2,10 +2,12 @@
 /* port: a Need for Speed III car (formats/nfs3.h) as what `car import` takes (formats/car_import.h): two OBJs, their one picture, the paint's
  * shades and the scale. The OBJ is in metres, Blender's frame (Y up, -Z forward, faces counter-clockwise from outside), the lowest wheel on y 0.
  *  - the near body is "high body", else the first part; the far model is the medium body (else the small one, else the near one);
+ *    High Stakes keeps the cabin, the driver, their head and the mirrors apart, and the near body takes them too;
  *  - the four wheels of each are one flat face at the wheel part's outer side, where the race puts its tyre frames;
  *  - a double-sided triangle (flag 4: wings, their supports) is given both ways, in an `outside` object, so that the race draws it after the
  *    body instead of sorting it under the body;
- *  - the picture's alpha says what a texel is: under 40 clear, under 200 paint (tinted with the car's first colour), else as it is;
+ *  - the picture's alpha says what a texel is: under 40 clear, under 200 paint (tinted with the car's first colour), else as it is; in
+ *    High Stakes' the paint is 200..239 and everything else from 40 up is as it is;
  *  - with two or more different colours they are the card's Color choices (paints), painted where the mask says. */
 #ifndef TNFS_NFS3_MODEL_H
 #define TNFS_NFS3_MODEL_H

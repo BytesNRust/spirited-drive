@@ -27,6 +27,7 @@
 #include <strings.h>
 
 #define CARS_DIR "GAMEDATA/CARMODEL"
+#define HS_CARS_DIR "DATA/CARS"   /* High Stakes; its traffic and police cars are not listed */
 
 enum { CARS = 128, CODE = 64, VIV_MOST = 16 << 20 /* the disc's largest is under 1 MB */, TAG_MASS = 2, TAG_GEARS = 3, TAG_RATIOS = 8, TAG_WHEELBASE = 24 };
 enum {
@@ -41,7 +42,9 @@ enum {
 
 typedef struct {
     IsoImage *iso;      /* NULL: a folder */
-    char dir[1024];     /* the folder's CARMODEL, as it is spelled */
+    char dir[1024];     /* the folder's cars, as it is spelled */
+    const char *root;   /* CARS_DIR or HS_CARS_DIR, the .iso's path to them */
+    int high_stakes;
 } Disc;
 
 static int by_code(const void *a, const void *b) { return strcmp(a, b); }
@@ -57,7 +60,7 @@ static int other_car(const char *code, int *kind)
     return 0;
 }
 
-/* the car's folder under CARMODEL */
+/* the car's folder under the disc's cars */
 static void folder_of(const char *code, char *out, size_t cap)
 {
     int k;
@@ -107,7 +110,9 @@ static int car_codes(Disc *disc, const char *path, char codes[CARS][CODE], Excha
     DIR *d = opendir(path);
     if (d != NULL) {
         closedir(d);
-        if (!fsio_find_ci(path, CARS_DIR, disc->dir, sizeof disc->dir) || (d = opendir(disc->dir)) == NULL) return -1;
+        disc->high_stakes = !fsio_find_ci(path, CARS_DIR, disc->dir, sizeof disc->dir);
+        if ((disc->high_stakes && !fsio_find_ci(path, HS_CARS_DIR, disc->dir, sizeof disc->dir)) || (d = opendir(disc->dir)) == NULL) return -1;
+        disc->root = disc->high_stakes ? HS_CARS_DIR : CARS_DIR;
         for (const struct dirent *e = readdir(d); e != NULL && n < CARS; e = readdir(d))
             if (e->d_name[0] != '.' && strlen(e->d_name) < CODE) memcpy(codes[n++], e->d_name, strlen(e->d_name) + 1);
         closedir(d);
@@ -116,13 +121,15 @@ static int car_codes(Disc *disc, const char *path, char codes[CARS][CODE], Excha
         disc->iso = iso_open(path, why, sizeof why);
         if (disc->iso == NULL) { exchange_fail(err, "%s: %s", path, why); return -2; }
         static IsoEntry entries[CARS];
-        const int found = iso_list(disc->iso, CARS_DIR, entries, CARS);
+        disc->root = CARS_DIR;
+        int found = iso_list(disc->iso, disc->root, entries, CARS);
+        if (found < 0) disc->high_stakes = 1, found = iso_list(disc->iso, disc->root = HS_CARS_DIR, entries, CARS);
         if (found < 0) return -1;
         for (int i = 0; i < found && i < CARS; i++)
             if (entries[i].is_dir) memcpy(codes[n++], entries[i].name, sizeof entries[i].name);
     }
     qsort(codes, (size_t)n, CODE, by_code);
-    for (int k = 0; k < 2; k++) other_codes(disc, k, codes, &n);
+    for (int k = 0; k < 2 && !disc->high_stakes; k++) other_codes(disc, k, codes, &n);
     return n;
 }
 
@@ -133,7 +140,7 @@ static int has_viv(const Disc *disc, const char *code)
     folder_of(code, folder, sizeof folder);
     char path[1200], found[1200];
     IsoEntry file;
-    snprintf(path, sizeof path, "%s%s%s/CAR.VIV", disc->iso != NULL ? CARS_DIR : "", disc->iso != NULL ? "/" : "", folder);
+    snprintf(path, sizeof path, "%s%s%s/CAR.VIV", disc->iso != NULL ? disc->root : "", disc->iso != NULL ? "/" : "", folder);
     return disc->iso != NULL ? iso_stat(disc->iso, path, &file) && !file.is_dir : fsio_find_ci(disc->dir, path, found, sizeof found);
 }
 
@@ -149,7 +156,7 @@ static uint8_t *read_viv(const Disc *disc, const char *code, size_t *size, Excha
         return fsio_read_file(found, size, err);
     }
     IsoEntry file;
-    snprintf(path, sizeof path, CARS_DIR "/%s/CAR.VIV", folder);
+    snprintf(path, sizeof path, "%s/%s/CAR.VIV", disc->root, folder);
     if (!iso_stat(disc->iso, path, &file) || file.is_dir) { exchange_fail(err, "no CAR.VIV"); return NULL; }
     uint8_t *data = file.size <= VIV_MOST ? malloc((size_t)file.size + 1) : NULL;
     if (data == NULL || iso_read(disc->iso, &file, 0, data, file.size) != (int64_t)file.size) {
@@ -193,7 +200,7 @@ static int list(const char *path, ExchangeError *err)
     int read = 0;
     for (int i = 0; i < n; i++)
         if (has_viv(&disc, codes[i])) list_car(&disc, codes[i], &read);
-    if (read == 0 && n != -2) exchange_fail(err, "%s: no car under " CARS_DIR " (give the disc's folder or its .iso)", path);
+    if (read == 0 && n != -2) exchange_fail(err, "%s: no car under " CARS_DIR " or " HS_CARS_DIR " (give the disc's folder or its .iso)", path);
     if (disc.iso != NULL) iso_close(disc.iso);
     return read > 0;
 }
@@ -225,7 +232,7 @@ int nfs3_disc_cars(const char *path, Nfs3Entry *out, int cap, ExchangeError *err
     int count = 0;
     for (int i = 0; i < n && count < cap; i++)
         if (has_viv(&disc, codes[i])) entry_read(&disc, codes[i], &out[count++]);
-    if (count == 0 && n != -2) exchange_fail(err, "%s: no car under " CARS_DIR " (give the disc's folder or its .iso)", path);
+    if (count == 0 && n != -2) exchange_fail(err, "%s: no car under " CARS_DIR " or " HS_CARS_DIR " (give the disc's folder or its .iso)", path);
     if (disc.iso != NULL) iso_close(disc.iso);
     return count;
 }

@@ -23,9 +23,15 @@ for disc in "$work/disc" "$work/disc.iso"; do
     [ "$(sed -n '1s/ .*//p' "$work/out")" = BAD ] || fail "the cars are not in order"
 done
 
+# High Stakes keeps its cars under DATA/CARS
+for disc in "$work/hs" "$work/hs.iso"; do
+    "$studio" nfs3 list "$disc" > "$work/out" 2>&1 || fail "list of $disc failed"
+    has "STAK  24 vertices, 20 triangles, 5 parts, 1500 kg, 6 gears"
+done
+
 mkdir "$work/empty"
 if "$studio" nfs3 list "$work/empty" > "$work/out" 2>&1; then fail "a folder with no cars passed"; fi
-grep -q 'GAMEDATA/CARMODEL' "$work/out" || fail "it does not say what is missing"
+grep -q 'GAMEDATA/CARMODEL' "$work/out" && grep -q 'DATA/CARS' "$work/out" || fail "it does not say what is missing"
 if "$studio" nfs3 list "$work/nowhere" > "$work/out" 2>&1; then fail "a path that is not there passed"; fi
 "$studio" nfs3 --help > "$work/out" 2>&1 || fail "no help"
 grep -q '^usage: tnfs-studio nfs3 list DISC' "$work/out" || fail "the help does not show the form"
@@ -68,6 +74,14 @@ cmp -s "$(find "$work/piece-disc" -name NFULL.CFM)" "$(find "$work/piece-disc.is
 if "$studio" nfs3 import "$work/disc" FULL "$work/piece-disc" --data "$original" --port-data "$port" > "$work/out" 2>&1; then fail "a piece was overwritten without --force"; fi
 "$studio" nfs3 import "$work/disc" FULL "$work/piece-disc" --data "$original" --port-data "$port" --force --name "Full car" > "$work/out" 2>&1 || fail "--force failed"
 grep -qx "name=Full car" "$work/piece-disc/mod.ini" || fail "--name is not the card's"
+# High Stakes' car: its name, its colours and the paint its alpha marks
+for disc in "$work/hs" "$work/hs.iso"; do
+    piece="$work/piece-$(basename "$disc")"
+    "$studio" nfs3 import "$disc" STAK "$piece" --data "$original" --port-data "$port" > "$work/out" 2>&1 || fail "import of $disc failed"
+    grep -qx "name=Made Up Stakes" "$piece/mod.ini" || fail "High Stakes' name"
+    grep -qx "paints=Scarlet:ff0000,Sea Blue:0000ff" "$piece/mod.ini" || fail "the card does not offer High Stakes' colours"
+    "$studio" validate "$piece" > "$work/out" 2>&1 || fail "High Stakes' piece does not validate"
+done
 # a traffic car has no gearing and no sounds: it keeps the donor's; a police car brings its sounds
 "$studio" nfs3 import "$work/disc.iso" t003 "$work/traffic" --data "$original" --port-data "$port" > "$work/out" 2>&1 || fail "the traffic car was not imported"
 grep -q "no gearing" "$work/out" || fail "it does not say the donor's physics stay"

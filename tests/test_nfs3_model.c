@@ -15,7 +15,7 @@ static int checks, failures;
 #define CHECK(c) do { checks++; if (!(c)) { failures++; printf("FAIL %s:%d: %s\n", __FILE__, __LINE__, #c); } } while (0)
 
 /* a body of two triangles (one of them double-sided), a medium body of one, four wheels of a square each; wheelbase 2 m in the mesh */
-enum { PARTS = 6, VERTS = 3 + 3 + 4 * 4, TRIS = 2 + 1 + 4 * 2 };
+enum { PARTS = 6, EXTRA = 3, VERTS = 3 + 3 + 4 * 4 + 3 * EXTRA, TRIS = 2 + 1 + 4 * 2 + EXTRA };
 static float vertices[VERTS][3];
 static Nfs3Triangle triangles[TRIS];
 static Nfs3Car car;
@@ -203,6 +203,52 @@ int main(void)
         obj_free(&high), obj_free(&low);
     }
     nfs3_model_free(&m);
+    make_car();
+
+    /* High Stakes marks its paint with alpha 223 or 224; its 164 is the cabin's own colour and stays as it is */
+    make_car();
+    car.high_stakes = 1;
+    car.n_colours = 2;
+    car.primary[1] = (Nfs3Colour){ 170, 255, 255, 0 };
+    for (int x = 0; x < 4; x++) tga[18 + x * 4 + 3] = x < 2 ? 223 : 224, tga[18 + 2 * 16 + x * 4 + 3] = 164, tga[18 + 2 * 16 + x * 4] = 200;
+    CHECK(nfs3_model_make(&car, tga, len, 1.9, &m, &err));
+    PngImage hs_image, hs_mask;
+    CHECK(m.png != NULL && png_read(m.png, m.png_len, &hs_image) == PNG_OK);
+    CHECK(m.mask != NULL && png_read(m.mask, m.mask_len, &hs_mask) == PNG_OK);
+    if (m.png != NULL && m.mask != NULL) {
+        const uint8_t *cabin = hs_image.pixels + 16, *painted = hs_image.pixels + 3 * 16;   /* the TGA's third and bottom rows */
+        CHECK(painted[12] > 200 && painted[13] == 0 && painted[14] == 0 && painted[15] == 255);
+        CHECK(cabin[0] == 0 && cabin[2] == 200 && cabin[3] == 255);
+        CHECK(hs_mask.pixels[3 * 16 + 3] == 0 && hs_mask.pixels[3 * 16 + 15] == 0 && hs_mask.pixels[16 + 3] == 255);
+        png_free(hs_image.pixels), png_free(hs_mask.pixels);
+    }
+    nfs3_model_free(&m);
+    make_car();
+
+    /* High Stakes keeps the cabin, the driver and the mirrors apart from the body; the convertible's top is left off */
+    static const float piece[3][3] = { { 0, 0, 0 }, { 0.5f, 0, 0 }, { 0, 0.5f, 0 } };
+    static const char *const PIECES[EXTRA] = { ":OC", ":OLM", ":OT" };
+    for (int hs = 0; hs < 2; hs++) {
+        make_car();
+        car.high_stakes = hs;
+        for (int i = 0; i < EXTRA; i++) part(PIECES[i], 0, 1.0f + (float)i, 0, piece, 3, 1, 0);
+        car.n_vertices = nv, car.n_triangles = nt;
+        CHECK(nfs3_model_make(&car, tga, len, 1.9, &m, &err));
+        ObjModel near, away;
+        if (m.high != NULL && obj_read((const uint8_t *)m.high, strlen(m.high), (const uint8_t *)NFS3_MODEL_MTL, strlen(NFS3_MODEL_MTL), &near, &err)) {
+            CHECK(faces_of(&near, object_named(&near, "body")) == (hs ? 3 : 1));
+            obj_free(&near);
+        } else {
+            CHECK(!"the near model reads");
+        }
+        if (m.low != NULL && obj_read((const uint8_t *)m.low, strlen(m.low), (const uint8_t *)NFS3_MODEL_MTL, strlen(NFS3_MODEL_MTL), &away, &err)) {
+            CHECK(faces_of(&away, object_named(&away, "body")) == 1);
+            obj_free(&away);
+        } else {
+            CHECK(!"the far model reads");
+        }
+        nfs3_model_free(&m);
+    }
     make_car();
 
     car.n_parts = PARTS - 1;   /* a wheel missing */
