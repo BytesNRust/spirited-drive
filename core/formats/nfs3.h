@@ -43,7 +43,8 @@ typedef struct {
     char colour_name[NFS3_COLOURS][25];   /* the primaries' names (formats/nfs3_fedata.h); "" when the disc gives none */
 } Nfs3Car;
 
-/* Reads an FCE3 mesh. 0 with a reason in `err` when the bytes are not one or a part, a triangle or a table runs out of bounds; `out` is
+/* Reads an FCE3 mesh, or High Stakes' FCE4: its body and wheel parts then take the FCE3 names, and its secondary colours are not read.
+ * 0 with a reason in `err` when the bytes are not one or a part, a triangle or a table runs out of bounds; `out` is
  * then empty. Free with nfs3_car_free. */
 int nfs3_fce_read(const uint8_t *data, size_t size, Nfs3Car *out, ExchangeError *err);
 void nfs3_car_free(Nfs3Car *car);
