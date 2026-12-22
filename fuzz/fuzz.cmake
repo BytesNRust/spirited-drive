@@ -11,7 +11,7 @@ set(TNFS_FUZZ_GAME track_light terrain_rules settings_cfg config_dat psx_light m
 if(NOT EMSCRIPTEN AND NOT WIN32)
     if(TNFS_FUZZ)
         # coverage for the libraries the harnesses reach; ASan and UBSan come from CMAKE_C_FLAGS (docs/fuzzing.md), and a UBSan report stops
-        foreach(lib tnfs_core tnfs_game)
+        foreach(lib tnfs_core tnfs_game_logic)   # tnfs_game is an INTERFACE target: its code is in tnfs_game_logic
             target_compile_options(${lib} PRIVATE -fsanitize=fuzzer-no-link -fno-sanitize-recover=undefined)
         endforeach()
     endif()
