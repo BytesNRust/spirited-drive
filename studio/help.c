@@ -193,8 +193,8 @@ static const char *const HELP_NFS2 =
     "TRnn             track: a .COL under GAMEDATA/TRACKS/SE. The piece is a circuit with that road (bends, climbs, banking, width); its ground\n"
     "                 and roadside art are those of --donor SLOT, a track of your CD (default AL1). The id defaults to nfs2-trnn. Ramps too steep\n"
     "                 for the game are eased; a track that goes over itself cannot be imported\n"
-    "import           a new car piece in PIECE from the donor (--donor, default viper) with the car COD of the disc: mesh, wheels, picture and\n"
-    "                 colours; physics and sounds stay the donor's\n";
+    "import           a new car piece in PIECE from the donor (--donor, default viper) with the car COD of the disc: mesh, wheels, picture,\n"
+    "                 colours, gearbox, torque and top speed; mass and sounds stay the donor's\n";
 
 static const char *const HELP_OD1 =
     "usage: tnfs-studio od1 list DISC\n"

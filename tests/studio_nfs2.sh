@@ -56,5 +56,9 @@ cfm=$(find "$piece" -name SF355.CFM | head -n 1)
 [ ! -e "$piece/disc_source" ] || fail "the converted model was left in the piece"
 grep -q '^paints=Red:' "$piece/mod.ini" || fail "the card offers no colours"
 [ -s "$piece/car_masks/SF355/body_mask.png" ] || fail "no mask: the colours would paint nothing"
+! grep -q "donor's physics" "$work/out" || fail "the .dat was not applied"
+"$studio" car new --template viper --id nfs2-f355 --stem SF355 --out "$work/plain" --data "$4" --port-data "$5" > "$work/out" 2>&1 || fail "car new failed"
+pbs=$(cd "$work/plain" && find . -name SF355.PBS)
+[ -n "$pbs" ] && ! cmp -s "$work/plain/$pbs" "$piece/$pbs" || fail "the performance record is still the donor's"
 "$studio" validate "$piece" > "$work/out" 2>&1 || fail "the piece does not validate"
 echo "studio_nfs2 ok"

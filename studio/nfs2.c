@@ -3,6 +3,7 @@
 
 #include "formats/nfs2.h"
 #include "formats/nfs2_model.h"
+#include "formats/nfs2_physics.h"
 #include "formats/qfs.h"
 #include "iso/iso9660.h"
 #include "studio/car_import.h"
@@ -108,8 +109,13 @@ static int list(const char *path, ExchangeError *err)
     return n > 0;
 }
 
-/* the disc's car `code` as car import's model, and its menu name ("" when it has none) */
-static int read_model(const char *path, const char *code, Nfs3Model *model, char *name, size_t cap, ExchangeError *err)
+static int apply_dat(const void *dat, uint8_t pbs[PBS_SIZE], uint8_t pdn[PDN_SIZE], ExchangeError *err)
+{
+    return nfs2_physics_apply(dat, NFS2_DAT_BYTES, pbs, pdn, err);
+}
+
+/* the disc's car `code` as car import's model, its .dat and its menu name ("" when it has none) */
+static int read_car(const char *path, const char *code, Nfs3Model *model, uint8_t dat[NFS2_DAT_BYTES], char *name, size_t cap, ExchangeError *err)
 {
     Disc disc;
     if (!disc_open(path, &disc, err)) return 0;
@@ -134,6 +140,7 @@ static int read_model(const char *path, const char *code, Nfs3Model *model, char
         exchange_fail(err, "%s: %s cannot be unpacked", code, rel);
         ok = 0;
     }
+    if (ok) memcpy(dat, car->dat, NFS2_DAT_BYTES);   /* every car listed has one of that size */
     Nfs2Geo geo;
     ok = ok && nfs2_geo_read(car->geo, car->geo_size, &geo, err) && nfs2_model_make(&geo, bank, bank_size, model, err);
     if (ok && (text == NULL || !nfs2_car_name(text, text_size, car->code, name, cap))) name[0] = '\0';
@@ -179,7 +186,8 @@ static int import(int argc, char **argv, ExchangeError *err)
     Nfs3Model model;
     memset(&model, 0, sizeof model);
     char disc_name[48] = "";
-    if (!read_model(disc, code, &model, disc_name, sizeof disc_name, err)) return 0;
+    uint8_t dat[NFS2_DAT_BYTES];
+    if (!read_car(disc, code, &model, dat, disc_name, sizeof disc_name, err)) return 0;
     char *new_argv[] = { "car", "new", "--template", (char *)donor, "--id", id != NULL ? (char *)id : own_id, "--stem", stem,
                          "--name", name != NULL ? (char *)name : disc_name[0] != '\0' ? disc_name : own_name, "--out", (char *)piece, "--data", (char *)data,
                          "--port-data", (char *)port, "--force" };
@@ -187,6 +195,8 @@ static int import(int argc, char **argv, ExchangeError *err)
     const int ok = car_command(new_argc, new_argv, err) && disc_import_model(piece, donor, data, wheel_size, &model, err) &&
                    disc_apply_paints(piece, stem, &model, err);
     nfs3_model_free(&model);
+    ExchangeError why = { { 0 } };   /* a .dat that cannot be read leaves the car drivable */
+    if (ok && !disc_physics(piece, stem, apply_dat, dat, &why)) fprintf(stderr, "%s; the car keeps the donor's physics\n", why.message);
     return ok;
 }
 

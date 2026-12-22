@@ -2,8 +2,10 @@
 /* See disc_import.h. */
 #include "studio/disc_import.h"
 
+#include "formats/car_piece.h"
 #include "formats/car_texture.h"
 #include "formats/mod_ini.h"
+#include "formats/qfs.h"
 #include "studio/car_import.h"
 #include "studio/fsio.h"
 
@@ -11,6 +13,28 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+
+int disc_physics(const char *piece, const char *stem, DiscPhysics apply, const void *source, ExchangeError *err)
+{
+    char rel[CAR_PIECE_FILES][CAR_PIECE_PATH], pdn_path[PATH_MAX], pbs_path[PATH_MAX];
+    car_piece_paths(stem, rel);
+    snprintf(pdn_path, sizeof pdn_path, "%s/%s", piece, rel[1]);
+    snprintf(pbs_path, sizeof pbs_path, "%s/%s", piece, rel[2]);
+
+    uint8_t pbs[PBS_SIZE], pdn[PDN_SIZE], packed[2 * PBS_SIZE];
+    size_t pbs_size = 0, pdn_size = 0, len = 0;
+    uint8_t *pbs_file = fsio_read_file(pbs_path, &pbs_size, err);
+    uint8_t *pdn_file = pbs_file != NULL ? fsio_read_file(pdn_path, &pdn_size, err) : NULL;
+    int ok = pdn_file != NULL;
+    if (ok && !(pbs_read(pbs, pbs_file, pbs_size) && pdn_read(pdn, pdn_file, pdn_size))) ok = 0, exchange_fail(err, "%s: the donor's PBS or PDN cannot be read", piece);
+    free(pbs_file);
+    free(pdn_file);
+    ok = ok && apply(source, pbs, pdn, err);
+    if (ok && pbs_pack(pbs, packed, sizeof packed, &len) != QFS_OK) ok = 0, exchange_fail(err, "%s: cannot pack the PBS", piece);
+    ok = ok && fsio_write_atomic(pbs_path, packed, len, err);
+    if (ok && pdn_pack(pdn, packed, sizeof packed, &len) != QFS_OK) ok = 0, exchange_fail(err, "%s: cannot pack the PDN", piece);
+    return ok && fsio_write_atomic(pdn_path, packed, len, err);
+}
 
 /* one key of the piece's mod.ini set */
 int disc_card_set(const char *piece, const char *key, const char *value, ExchangeError *err)

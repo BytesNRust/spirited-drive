@@ -276,38 +276,27 @@ static int read_model(const char *path, const char *code, Nfs3Model *model, char
 }
 
 /* carp.txt over the donor's PBS and PDN, the piece's own copies */
+typedef struct { const uint8_t *carp; size_t len; int *abs; } Carp;
+
+static int apply_carp(const void *source, uint8_t pbs[PBS_SIZE], uint8_t pdn[PDN_SIZE], ExchangeError *err)
+{
+    const Carp *c = source;
+    return nfs3_physics_apply(c->carp, c->len, pbs, pdn, c->abs, err);
+}
+
 static int apply_physics(const char *piece, const char *stem, const uint8_t *carp, size_t carp_len, ExchangeError *err)
 {
-    char rel[CAR_PIECE_FILES][CAR_PIECE_PATH], pdn_path[PATH_MAX], pbs_path[PATH_MAX];
-    car_piece_paths(stem, rel);
-    snprintf(pdn_path, sizeof pdn_path, "%s/%s", piece, rel[1]);
-    snprintf(pbs_path, sizeof pbs_path, "%s/%s", piece, rel[2]);
-
-    uint8_t pbs[PBS_SIZE], pdn[PDN_SIZE], packed[2 * PBS_SIZE];
-    size_t pbs_size = 0, pdn_size = 0, len = 0;
-    uint8_t *pbs_file = fsio_read_file(pbs_path, &pbs_size, err);
-    uint8_t *pdn_file = pbs_file != NULL ? fsio_read_file(pdn_path, &pdn_size, err) : NULL;
-    int ok = pdn_file != NULL;
-    if (ok && !(pbs_read(pbs, pbs_file, pbs_size) && pdn_read(pdn, pdn_file, pdn_size))) ok = 0, exchange_fail(err, "%s: the donor's PBS or PDN cannot be read", piece);
-    free(pbs_file);
-    free(pdn_file);
-
     double gears[8] = { 0 }, any = 0;   /* a traffic car has none: it keeps the donor's physics */
-    if (ok && nfs3_carp_values(carp, carp_len, TAG_RATIOS, gears, 8) == 8) {
+    if (nfs3_carp_values(carp, carp_len, TAG_RATIOS, gears, 8) == 8) {
         for (int i = 0; i < 8; i++) any += gears[i];
         if (any == 0) {
             fprintf(stderr, "carp.txt: no gearing; the car keeps the donor's physics\n");
             return 1;
         }
     }
-
     int abs = 0;
-    ok = ok && nfs3_physics_apply(carp, carp_len, pbs, pdn, &abs, err);
-    if (ok && pbs_pack(pbs, packed, sizeof packed, &len) != QFS_OK) ok = 0, exchange_fail(err, "%s: cannot pack the PBS", piece);
-    ok = ok && fsio_write_atomic(pbs_path, packed, len, err);
-    if (ok && pdn_pack(pdn, packed, sizeof packed, &len) != QFS_OK) ok = 0, exchange_fail(err, "%s: cannot pack the PDN", piece);
-    ok = ok && fsio_write_atomic(pdn_path, packed, len, err);
-    return ok && disc_card_set(piece, "abs", abs ? "yes" : "no", err);
+    const Carp source = { carp, carp_len, &abs };
+    return disc_physics(piece, stem, apply_carp, &source, err) && disc_card_set(piece, "abs", abs ? "yes" : "no", err);
 }
 
 /* the disc's file `rel`, malloc'd; NULL when it has none */
