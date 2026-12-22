@@ -147,6 +147,28 @@ static void check_speeds(void)
     CHECK_EQ_INT(got[0], 33);
 }
 
+/* the nodes of an NFS III road do not change: NFS II shares nfs3_road_nodes and adds its own half road (Nfs3RoadPoint.half), 0 here */
+static void check_nodes_pinned(void)
+{
+    size_t size = 0;
+    uint8_t *data = circle(sin(BANK_DEGREES * M_PI / 180), &size);
+    Nfs3RoadPoint *points = NULL;
+    TrackGenNode *nodes = NULL;
+    int count = 0, made = 0;
+    ExchangeError err = {0};
+    CHECK(nfs3_road_read(data, size, &points, &count, &err));
+    free(data);
+    if (points == NULL || !nfs3_road_nodes(points, count, 128, &nodes, &made, &err)) { free(points); return; }
+    long long sum = 0;
+    for (int i = 0; i < made; ++i) {
+        const TrackGenNode *n = &nodes[i];
+        sum = sum * 31 % 1000000007 + llround(n->heading + n->grade * 100 + n->bank * 100 + n->width * 100 + n->side[0].barrier * 100 + n->side[1].barrier * 100)
+              + n->position[0] + n->position[1] + n->position[2];
+    }
+    CHECK_EQ_INT((int)(sum % 1000000007), 643728858);
+    free(points), free(nodes);
+}
+
 /* a made-up disc: the folder DIR with one track, a level circle, for tests/studio_nfs3_track.sh */
 static int write_disc(const char *dir)
 {
@@ -168,5 +190,6 @@ int main(int argc, char **argv)
     check_read_and_nodes(sin(BANK_DEGREES * M_PI / 180));
     check_read_and_nodes(-sin(BANK_DEGREES * M_PI / 180));
     check_refusals();
+    check_nodes_pinned();
     return TEST_REPORT();
 }

@@ -13,6 +13,7 @@ enum { FILE_HEADER = 16, BLOCK_HEADER = 8, BLOCK_VROAD = 15, VERSION = 11, RECOR
 
 #define HALF_WIDTH_MIN 3.0      /* m */
 #define HALF_WIDTH_MAX 6.0
+#define HALF_WIDTH_GEN 31.875   /* a node's width (0..255) in metres: the most a file's own half road can be */
 #define WALL_CLEARANCE 0.5      /* the road's edge stays this far inside the nearer wall */
 
 static uint32_t u32(const uint8_t *p) { return (uint32_t)p[0] | (uint32_t)p[1] << 8 | (uint32_t)p[2] << 16 | (uint32_t)p[3] << 24; }
@@ -52,6 +53,7 @@ int nfs3_road_read(const uint8_t *data, size_t size, Nfs3RoadPoint **points, int
     for (int i = 0; i < n; ++i) {
         const uint8_t *r = records + (size_t)i * RECORD;
         for (int k = 0; k < 3; ++k) out[i].position[k] = fixed(r + 4 * k);
+        out[i].half = 0;
         unit(r + 20, out[i].forward);
         unit(r + 24, out[i].right);
         out[i].wall_left = fixed(r + 28);
@@ -80,6 +82,7 @@ static Nfs3RoadPoint road_at(const Nfs3RoadPoint *points, const double *from, in
     at.right[1] = mix(a->right[1], b->right[1], t);
     at.wall_left = mix(a->wall_left, b->wall_left, t);
     at.wall_right = mix(a->wall_right, b->wall_right, t);
+    at.half = mix(a->half, b->half, t);
     return at;
 }
 
@@ -88,7 +91,8 @@ static double barrier(double wall, double half) { return 8 * fmin(TRACK_GEN_SIDE
 static void shape_node(TrackGenNode *node, const Nfs3RoadPoint *here, const Nfs3RoadPoint *next, const double start[3])
 {
     const double dx = next->position[0] - here->position[0], dy = next->position[1] - here->position[1], dz = next->position[2] - here->position[2];
-    const double across = hypot(dx, dz), half = fmax(HALF_WIDTH_MIN, fmin(HALF_WIDTH_MAX, fmin(here->wall_left, here->wall_right) - WALL_CLEARANCE));
+    const double across = hypot(dx, dz), walls = fmin(HALF_WIDTH_MAX, fmin(here->wall_left, here->wall_right) - WALL_CLEARANCE);
+    const double half = fmax(HALF_WIDTH_MIN, here->half > 0 ? fmin(HALF_WIDTH_GEN, here->half) : walls);
     node->heading = fmod(atan2(dx, dz) / (2 * M_PI) * 0x4000 + 0x4000, 0x4000);
     node->grade = across > 0 ? dy / across * 100 : 0;
     node->bank = -asin(fmax(-1, fmin(1, here->right[1]))) * 180 / M_PI;   /* a positive bank lowers the right side (track_frame) */
