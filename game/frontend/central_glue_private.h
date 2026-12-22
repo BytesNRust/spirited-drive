@@ -187,6 +187,15 @@ void cg_track_results(void *ctx, int32_t ask);
 void cg_circuit_results(void *ctx, int32_t ask);
 void cg_standings(void *ctx, int32_t segment);
 void cg_race(void *ctx);
+/* central_glue_cups.c: Restomod's tournament card and the port's own tournaments */
+extern TournamentCards cg_cards;
+void cg_cards_open(void);
+int cg_cup(void);             /* 1 when the card shows a tournament of the port's */
+void cg_cup_variants(void);   /* its race's mirror, rally and reverse on the track */
+void cg_cup_standings(void *ctx, int32_t segment);
+int cg_cup_begin(void);       /* before a race: 1 when it is one of the port's tournaments' */
+void cg_cup_scored(void);     /* the race was scored */
+void cg_cup_end(void);        /* after it: the progress kept, the original's game state back */
 extern int32_t cg_credits_idle;
 extern uint32_t cg_credits_last;
 void cg_credits_tick(void *ctx);

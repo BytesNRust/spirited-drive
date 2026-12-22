@@ -108,8 +108,13 @@ static void show(TournamentCards *c, int at)
     c->progress = tournament_progress_load(c->entry[at].id);
 }
 
+static const TournamentCardsOps OPS = {
+    tournament_cards_step, tournament_cards_cup, tournament_cards_name, tournament_cards_tracks, tournament_pick_fit_track,
+    tournament_pick_track_step, tournament_cards_car, tournament_cards_ran };
+
 void tournament_cards_open(TournamentCards *c, const Edition *edition, int track)
 {
+    c->ops = &OPS;
     const int had = c->n > 0;
     const TournamentEntry was = had ? c->entry[c->at] : (TournamentEntry){ 0 };
     c->n = tournament_pick_entries(c->entry, TOURNAMENT_ENTRIES, 1, edition);

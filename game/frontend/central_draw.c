@@ -211,8 +211,8 @@ void central_track_art(CentralRun *r)
     r->ops->blit(r->ops->ctx, wiped != NULL ? wiped : picture);
     free(wiped);
     free(named);
-    const int cup = central_cups_on(st) && tournament_cards_cup(st->cups);   /* port: a tournament of ours has its own races run */
-    if (cup ? tournament_cards_ran(st->cups, *st->track) : *st->race_type == 3 && st->races[*st->track] != 0) masked(r, "flad");
+    const int cup = central_cups_on(st) && st->cups->ops->cup(st->cups);   /* port: a tournament of ours has its own races run */
+    if (cup ? st->cups->ops->ran(st->cups, *st->track) : *st->race_type == 3 && st->races[*st->track] != 0) masked(r, "flad");
     track_marks(r, 1);
 }
 
@@ -307,7 +307,7 @@ void central_opponent_art(CentralRun *r)
     }
     r->ops->blit(r->ops->ctx, shape(r, ART_OPPONENT, "0000"));
     if (central_cups_on(st)) {   /* port: the tournament card names its entry at the foot */
-        const char *const name = tournament_cards_name(st->cups);
+        const char *const name = st->cups->ops->name(st->cups);
         r->ops->text_select(r->ops->ctx, 1);
         r->ops->text_shadowed(r->ops->ctx, name, OPP_X + OPP_W / 2 - r->ops->text_width(r->ops->ctx, name) / 2, OPP_Y + OPP_H - 20);
     }

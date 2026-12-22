@@ -60,7 +60,7 @@ void cg_track_select(void *ctx)
     TrackSelectPlus plus = { cg_g.unlock_m, cg_g.unlock_r, &cg_g.variant_m, &cg_g.variant_r,
                              extras.variant_time,   /* port: variants as entries */
                              port_settings_profile() == PROFILE_RESTOMOD, &weather, port_light_effects() ? &light_time : NULL, reverse_offered ? &reverse : NULL,
-                             port_records_unified() ? &laps : NULL, variant_switches_on(), tournament && tournament_variants_locked(cg_g.races),
+                             port_records_unified() ? &laps : NULL, variant_switches_on(), cg_cup() || (tournament && tournament_variants_locked(cg_g.races)),
                              choice.variant_mirror, choice.variant_rally, NULL, cg_lunar_list_of() };
     int lunar = track_pick_lunar();   /* port (dep59 Lunar L5): the screen's entry, Lunar among them */
     plus.lunar = plus.lunar_list != TRACK_LIST_LUNAR_NEVER ? &lunar : NULL;
@@ -105,7 +105,7 @@ void cg_track_select(void *ctx)
         cg_variant_choice_apply();
         cg_lunar_settle();
     }
-    if (tournament && !tournament_variants_locked(cg_g.races))   /* port (dep56): before its first race, the switches are its variants */
+    if (tournament && !cg_cup() && !tournament_variants_locked(cg_g.races))   /* port (dep56): before its first race, the switches are its variants */
         tournament_variants_set(tournament_variants_follow(tournament_variants_get(), cg_g.track, cg_g.variant_m,
                                                            reverse_offered ? reverse : tournament_variants_get().inverse, cg_g.variant_r));
     cg_tournament_variants_apply();
