@@ -49,8 +49,19 @@ static void join_pixel(uint8_t *rgba, int x, int y, int from_x, int from_y, int 
 
 enum { TONE_STRIP = 8, TONE_ROWS = 8, TONE_REACH = 192, TONE_FEWEST = 24, HOLE_H = 480 };
 
-/* the colour sums and how many of the rows around `y`: `strip` columns from `x0` of a picture `width` wide, its pixels of `alpha` or more */
-static int tone_sum(const uint8_t *rgba, int width, int height, int x0, int y, int alpha, double sum[3])
+static int painted(const uint8_t *body, int x, int y) { return body[4 * ((size_t)y * DASH_WIDE_W + (size_t)x) + 3] >= 128; }
+
+/* whether the pixel `p` is of the colour `like`: its hue, and between half and twice as light */
+static int alike(const uint8_t *p, const double like[3])
+{
+    const double dot = p[0] * like[0] + p[1] * like[1] + p[2] * like[2], mine = (double)p[0] * p[0] + (double)p[1] * p[1] + (double)p[2] * p[2];
+    const double theirs = like[0] * like[0] + like[1] * like[1] + like[2] * like[2], light = p[0] + p[1] + p[2], other = like[0] + like[1] + like[2];
+    return dot * dot >= 0.97 * 0.97 * mine * theirs && light * 2 > other && light < other * 2;
+}
+
+/* the colour sums and how many of the rows around `y`: `strip` columns from `x0` of a picture `width` wide, its pixels of `alpha` or more. With `body`, only
+ * the pixels whose place in the art (columns from `art_x0`, rows `art_dy` down) is painted body; with `like`, only those of its colour */
+static int tone_sum(const uint8_t *rgba, int width, int height, int x0, int y, int alpha, const uint8_t *body, int art_x0, int art_dy, const double *like, double sum[3])
 {
     int n = 0;
     sum[0] = sum[1] = sum[2] = 0;
@@ -58,7 +69,7 @@ static int tone_sum(const uint8_t *rgba, int width, int height, int x0, int y, i
         if (yy < 0 || yy >= height) continue;
         for (int x = x0; x < x0 + TONE_STRIP; x++) {
             const uint8_t *const p = rgba + 4 * ((size_t)yy * (size_t)width + (size_t)x);
-            if (p[3] < alpha) continue;
+            if (p[3] < alpha || (body != NULL && !painted(body, art_x0 + x - x0, yy + art_dy)) || (like != NULL && !alike(p, like))) continue;
             for (int c = 0; c < 3; c++) sum[c] += p[c];
             n++;
         }
@@ -66,25 +77,26 @@ static int tone_sum(const uint8_t *rgba, int width, int height, int x0, int y, i
     return n;
 }
 
-/* one side's art towards the CD's tone: each row's gain is the CD's colour just inside the hole over the art's just outside it, smoothed down the rows,
- * and fades to 1 over TONE_REACH columns. A row with too little of either takes its neighbours' */
-static void tone_side(uint8_t *rgba, const uint8_t *cd, int right)
+/* one side's gain per row: the CD's colour just inside the hole over the art's just outside it (with `body`, of the painted body alone), smoothed down the
+ * rows. A row with too little of either takes its neighbours' */
+static void tone_gain(const uint8_t *rgba, const uint8_t *cd, const uint8_t *body, int right, float smooth[DASH_WIDE_H][3])
 {
     static float gain[DASH_WIDE_H][3];
     unsigned char known[DASH_WIDE_H] = { 0 };
-    const int edge = right ? DASH_WIDE_X + HOLE_W : DASH_WIDE_X - 1, step = right ? 1 : -1;
+    const int strip = right ? DASH_WIDE_X + HOLE_W : DASH_WIDE_X - TONE_STRIP;
     for (int y = DASH_WIDE_Y + JOIN_ROOF; y < DASH_WIDE_H; y++) {
         double in[3], out[3];
-        const int inside = tone_sum(cd, HOLE_W, HOLE_H, right ? HOLE_W - TONE_STRIP : 0, y - DASH_WIDE_Y, 128, in);
-        const int outside = tone_sum(rgba, DASH_WIDE_W, DASH_WIDE_H, right ? edge : edge - TONE_STRIP + 1, y, 250, out);
-        if (inside < TONE_FEWEST || outside < TONE_FEWEST) continue;
+        const int outside = tone_sum(rgba, DASH_WIDE_W, DASH_WIDE_H, strip, y, 250, body, strip, 0, NULL, out);
+        if (outside < TONE_FEWEST) continue;
+        const double mean[3] = { out[0] / outside, out[1] / outside, out[2] / outside };   /* the body's: the CD's trim beside it is not measured */
+        const int inside = tone_sum(cd, HOLE_W, HOLE_H, right ? HOLE_W - TONE_STRIP : 0, y - DASH_WIDE_Y, 128, body, strip, DASH_WIDE_Y, body != NULL ? mean : NULL, in);
+        if (inside < TONE_FEWEST) continue;
         known[y] = 1;
         for (int c = 0; c < 3; c++) {
             const double g = (in[c] / inside + 8) / (out[c] / outside + 8);
             gain[y][c] = (float)(g < 0.6 ? 0.6 : g > 1.7 ? 1.7 : g);
         }
     }
-    static float smooth[DASH_WIDE_H][3];
     for (int y = 0; y < DASH_WIDE_H; y++) {
         float sum[3] = { 0, 0, 0 };
         int n = 0;
@@ -96,19 +108,33 @@ static void tone_side(uint8_t *rgba, const uint8_t *cd, int right)
             }
         for (int c = 0; c < 3; c++) smooth[y][c] = n > 0 ? sum[c] / (float)n : 1.0f;
     }
+}
+
+/* one side's art towards the CD's tone, fading to 1 over TONE_REACH columns. The painted body (`body`, or NULL) takes the body's own gain: what lies
+ * beside it on the same rows is another colour */
+static void tone_side(uint8_t *rgba, const uint8_t *cd, const uint8_t *body, int right)
+{
+    static float smooth[2][DASH_WIDE_H][3];
+    tone_gain(rgba, cd, NULL, right, smooth[0]);
+    if (body != NULL) tone_gain(rgba, cd, body, right, smooth[1]);
+    const int edge = right ? DASH_WIDE_X + HOLE_W : DASH_WIDE_X - 1, step = right ? 1 : -1;
     for (int y = 0; y < DASH_WIDE_H; y++)
         for (int d = 0; d < TONE_REACH; d++) {
             const int x = edge + step * d;
             if (x < 0 || x >= DASH_WIDE_W) break;
             uint8_t *const p = rgba + 4 * ((size_t)y * DASH_WIDE_W + (size_t)x);
             if (p[3] == 0) continue;
+            const float *const gain = smooth[body != NULL && painted(body, x, y)][y];
             const float w = 1.0f - (float)d / TONE_REACH;
             for (int c = 0; c < 3; c++) {
-                const float v = ((float)p[c] + 8) * (1.0f + (smooth[y][c] - 1.0f) * w) - 8 + 0.5f;   /* the 8 of the gain's ratio */
+                const float v = ((float)p[c] + 8) * (1.0f + (gain[c] - 1.0f) * w) - 8 + 0.5f;   /* the 8 of the gain's ratio */
                 p[c] = (uint8_t)(v > 255.0f ? 255 : v < 0.0f ? 0 : v);
             }
         }
 }
+
+/* how light a body pixel is for the paint: its own, or the mask's grey (a part the art has too dark for its paint: the CD's takes it at full) */
+static int lightness(const uint8_t *p, const uint8_t *mask) { return mask[0] < 255 ? mask[0] : (p[0] * 77 + p[1] * 150 + p[2] * 29) >> 8; }
 
 void dash_wide_paint(uint8_t *rgba, const uint8_t *mask, const uint8_t rgb[3])
 {
@@ -121,8 +147,8 @@ void dash_wide_paint(uint8_t *rgba, const uint8_t *mask, const uint8_t rgb[3])
     for (size_t i = 0; i < (size_t)DASH_WIDE_W * DASH_WIDE_H; i++) {
         const uint8_t *const p = rgba + 4 * i;
         if (p[3] == 0 || mask[4 * i + 3] < 128) continue;
-        const int level = (p[0] * 77 + p[1] * 150 + p[2] * 29) >> 8;
-        for (int c = 0; c < 3; c++) sum[level][c] += p[c];
+        const int level = lightness(p, mask + 4 * i);
+        for (int c = 0; c < 3; c++) sum[level][c] += mask[4 * i] < 255 ? level : p[c];
         weight[level]++;
     }
     int n = 0;
@@ -137,16 +163,17 @@ void dash_wide_paint(uint8_t *rgba, const uint8_t *mask, const uint8_t rgb[3])
     for (size_t i = 0; i < (size_t)DASH_WIDE_W * DASH_WIDE_H; i++) {
         uint8_t *const p = rgba + 4 * i;
         if (p[3] == 0 || mask[4 * i + 3] < 128) continue;
-        const uint8_t in[3] = { p[0], p[1], p[2] };
+        const uint8_t level = (uint8_t)lightness(p, mask + 4 * i), flat = mask[4 * i] < 255;
+        const uint8_t in[3] = { flat ? level : p[0], flat ? level : p[1], flat ? level : p[2] };
         car_paint_shade(&plan, in, p);
     }
 }
 
-void dash_wide_join(uint8_t *rgba, const uint8_t *cd)
+void dash_wide_join(uint8_t *rgba, const uint8_t *cd, const uint8_t *body)
 {
     enum { RIGHT = DASH_WIDE_X + HOLE_W, PICTURE = DASH_WIDE_Y + JOIN_ROOF };
     if (!hole_blank(rgba)) return;
-    if (cd != NULL) tone_side(rgba, cd, 0), tone_side(rgba, cd, 1);
+    if (cd != NULL) tone_side(rgba, cd, body, 0), tone_side(rgba, cd, body, 1);
     for (int y = DASH_WIDE_Y; y < PICTURE; y++)
         for (int x = DASH_WIDE_X; x < RIGHT; x++) join_pixel(rgba, x, y, x, 2 * DASH_WIDE_Y - 1 - y, 255);
     for (int y = PICTURE; y < DASH_WIDE_H; y++) {

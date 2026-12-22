@@ -20,9 +20,11 @@ typedef struct {
 /* Art with its 640 x 480 hole blank (alpha 0 all over, as the shipped art is: nothing of the CD's picture is stored) gets the soft joins here, mirrored from
  * the art outside the hole: 12 columns at each side, the 32 roof rows over the CD's picture whole and 2 rows fading under them. Art with anything in the
  * hole is left as it is. `rgba` is 1344 x 576 RGBA. `cd` (NULL: none) is the player's own CD picture as it stands in the hole, 640 x 480 RGBA with alpha 0
- * where it shows the glass: the art's sides take its tone at the hole's edges first, fading to their own over 192 columns. */
-void dash_wide_join(uint8_t *rgba, const uint8_t *cd);
-/* The body the art shows, towards the paint `rgb` (car_paint.h's shading): the pixels `mask` (1344 x 576 RGBA) covers with half its alpha or more. */
+ * where it shows the glass: the art's sides take its tone at the hole's edges first, fading to their own over 192 columns; the pixels
+ * `body` (NULL: none) covers, painted by dash_wide_paint, by the tone of the body alone. */
+void dash_wide_join(uint8_t *rgba, const uint8_t *cd, const uint8_t *body);
+/* The body the art shows, towards the paint `rgb` (car_paint.h's shading): the pixels `mask` (1344 x 576 RGBA) covers with half its alpha or more; a grey below white
+ * in the mask (its red) is the lightness that pixel is painted as, not its own. */
 void dash_wide_paint(uint8_t *rgba, const uint8_t *mask, const uint8_t rgb[3]);
 /* Takes a copy of a 1344 x 576 RGBA picture; 0 when out of memory. */
 int dash_wide_take(DashWide *d, const uint8_t *rgba);

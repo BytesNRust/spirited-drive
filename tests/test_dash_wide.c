@@ -129,7 +129,7 @@ static void join(void)
     }
     put(rgba, 700, DASH_WIDE_Y - 1, 30, 0, 0, 255);      /* the row over it, and the one 32 up */
     put(rgba, 700, DASH_WIDE_Y - 32, 40, 0, 0, 255);
-    dash_wide_join(rgba, NULL);
+    dash_wide_join(rgba, NULL, NULL);
     CHECK_EQ_INT(alpha_at(rgba, DASH_WIDE_X, 300), 255);   /* the join: the column outside, mirrored */
     CHECK_EQ_INT(red_at(rgba, DASH_WIDE_X, 300), 200);
     CHECK_EQ_INT(red_at(rgba, DASH_WIDE_X + 10, 300), 100);
@@ -148,7 +148,7 @@ static void join(void)
     memset(rgba, 0, 4 * (size_t)DASH_WIDE_W * DASH_WIDE_H);
     put(rgba, DASH_WIDE_X - 1, 300, 200, 0, 0, 255);
     put(rgba, 700, 400, 9, 9, 9, 1);
-    dash_wide_join(rgba, NULL);
+    dash_wide_join(rgba, NULL, NULL);
     CHECK_EQ_INT(alpha_at(rgba, DASH_WIDE_X, 300), 0);
     free(rgba);
 }
@@ -170,10 +170,17 @@ static void tone(void)
                 l[0] = l[1] = l[2] = 150, l[3] = 255;
                 r[0] = r[1] = r[2] = 70, r[3] = 255;
             }
-        dash_wide_join(rgba, cd);
+        static uint8_t body[4 * DASH_WIDE_W * DASH_WIDE_H];   /* painted body beside the hole, rows 280..320: its CD tone is another */
+        for (int y = 280; y <= 320; y++) {
+            for (int x = DASH_WIDE_X - 30; x < DASH_WIDE_X; x++) put(body, x, y, 255, 255, 255, 255);
+            for (int x = 0; x < 8 && round == 1; x++) memset(cd + 4 * ((y - DASH_WIDE_Y) * 640 + x), 120, 3);
+            for (int x = 0; x < 3 && round == 1; x++) memset(cd + 4 * ((y - DASH_WIDE_Y) * 640 + x), 10, 3);   /* dark trim there is not the body */
+        }
+        dash_wide_join(rgba, cd, body);
         const int at_left = round ? 150 : 100, at_right = round ? 70 : 100;
-        CHECK(abs(red_at(rgba, DASH_WIDE_X - 1, 300) - at_left) <= 3);
-        CHECK(abs(red_at(rgba, DASH_WIDE_X, 300) - at_left) <= 3);      /* and the join, mirrored from it */
+        CHECK(abs(red_at(rgba, DASH_WIDE_X - 2, 300) - (round ? 120 : 100)) <= 3);   /* the body: the body's tone, not the rest's */
+        CHECK(abs(red_at(rgba, DASH_WIDE_X - 1, 400) - at_left) <= 3);
+        CHECK(abs(red_at(rgba, DASH_WIDE_X, 400) - at_left) <= 3);      /* and the join, mirrored from it */
         CHECK(abs(red_at(rgba, R, 300) - at_right) <= 3);
         CHECK_EQ_INT(red_at(rgba, 60, 300), 100);                       /* far from the hole: the art's own */
         CHECK_EQ_INT(red_at(rgba, DASH_WIDE_W - 60, 300), 100);
@@ -194,6 +201,14 @@ static void paint(void)
     CHECK(body[2] > 100 && body[0] < 80 && body[3] == 255);
     CHECK_EQ_INT(red_at(rgba, 20, 400), 164);
     CHECK_EQ_INT(alpha_at(rgba, 30, 400), 0);
+    /* a grey mask pixel is painted as that lightness, not its own: a dark band of the art takes the paint as the CD's does; white keeps its own */
+    put(rgba, 40, 400, 0, 0, 0, 255), put(mask, 40, 400, 90, 90, 90, 255);
+    put(rgba, 50, 400, 0, 0, 0, 255), put(mask, 50, 400, 255, 255, 255, 255);
+    for (int x = 10; x < 30; x++) put(rgba, x, 401, 164, 24, 24, 255), put(mask, x, 401, 255, 255, 255, 255);   /* the body's main tone: red */
+    put(rgba, 10, 400, 164, 24, 24, 255);
+    dash_wide_paint(rgba, mask, blue);
+    CHECK(rgba[4 * ((size_t)400 * DASH_WIDE_W + 40) + 2] > 100);
+    CHECK(rgba[4 * ((size_t)400 * DASH_WIDE_W + 50) + 2] < 80);
     free(rgba), free(mask);
 }
 
