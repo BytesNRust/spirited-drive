@@ -22,8 +22,8 @@ int nfs2_track_command(int argc, char **argv, ExchangeError *err);
 /* The disc's track numbers (TRnn) in `numbers`, at most `cap`, and in `refused` 1 for each that cannot be imported; 0 with `err` when there is none. */
 int nfs2_disc_tracks(const char *disc, int *numbers, int *refused, int cap, ExchangeError *err);
 
-/* What `nfs2 track` does: DIR `piece` gets the road of TR<number>. `id` and `name` NULL: the track's own. 0 with `err`. */
+/* What `nfs2 track` does: DIR `piece` gets the road of TR<number>. `id` and `name` NULL: the track's own. 0 with `err`. `over` (NULL: not wanted) is 1 when the track that came in goes over itself. */
 int nfs2_track_import(const char *disc, int number, const char *donor, const char *data, const char *id, const char *name, const char *piece, int force,
-                      ExchangeError *err);
+                      int *over, ExchangeError *err);
 
 #endif

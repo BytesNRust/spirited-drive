@@ -16,8 +16,8 @@ enum { NFS_II = 2, NFS_III = 3 };
 void nfs_project_id(int game, int number, char *id, size_t cap);
 
 /* Makes <tracks_dir>/<id> from track `number` of `disc`; `cd` is the folder of the CD's files. 0 with `why`, and nothing left, on failure (a project
- * already there is one). */
-int nfs_project_import(int game, const char *disc, int number, const char *donor, const char *cd, const char *tracks_dir, char *why, size_t why_cap);
+ * already there is one). `over` (NULL: not wanted) is 1 when the track came in and goes over itself. */
+int nfs_project_import(int game, const char *disc, int number, const char *donor, const char *cd, const char *tracks_dir, int *over, char *why, size_t why_cap);
 
 #ifdef __cplusplus
 }
