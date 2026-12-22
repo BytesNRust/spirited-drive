@@ -553,6 +553,7 @@ add_library(tnfs_game_logic STATIC
     game/race/wheel_forces.c
     game/race/tach_dim.c
     game/race/wheel_front.c
+    game/race/race_length.c
     game/race/race_results.c
     game/race/race_view.c
     game/race/race_chase.c

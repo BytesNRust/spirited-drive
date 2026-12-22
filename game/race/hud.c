@@ -4,6 +4,7 @@
 #include "game/gfx/blit.h"
 #include "game/gfx/clip.h"
 #include "game/gfx/flat.h"
+#include "game/race/race_length.h"
 #include "game/sys/fixed_math.h"
 #include "game/sys/shape_bank.h"
 
@@ -16,7 +17,7 @@ enum {
     YELLOW_BLANK = 14, YELLOW_PLUS = 12, YELLOW_MINUS = 13,
     YELLOW_FIRST_GEAR = 1, YELLOW_REVERSE = 10, YELLOW_NEUTRAL = 11,
     SECONDS_LIMIT = 1200,
-    DISTANCE_SCALE = 0x30, MILE_NODES = 1600, KM_NODES = 1000,
+    MILE_NODES = 1600, KM_NODES = 1000,
     YELLOW_ONE = 1,
     LIGHTS_START = 300, LIGHT_TICKS = 60, RED_LIGHTS = 3,
     LIGHT_STEP_LOW = 0x41, LIGHT_STEP_HIGH = 0x82,
@@ -208,7 +209,7 @@ void hud_draw_distance(const QuadTarget *t, HudState *hud, const DashArt *dash, 
     if (hud->distance_tens_shown == HUD_GAP_UNSET) draw_unit(t, dash);
     const int32_t nodes = kmh != 0 ? KM_NODES : MILE_NODES;
     const int32_t left = car->node < race->loop_nodes
-        ? (int32_t)((uint32_t)(race->loop_nodes - car->node) * DISTANCE_SCALE) / nodes + 1 : 0;
+        ? (int32_t)race_length_dm(race, race->loop_nodes - car->node) / nodes + 1 : 0;
     const int32_t tens = left / 10, ones = left % 10;
     const int32_t next = step + x;
     if (tens == hud->distance_tens_shown) {

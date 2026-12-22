@@ -19,6 +19,7 @@
 #include "game/race/race_finish.h"
 #include "game/race/race_results.h"
 #include "game/race/race_grid.h"
+#include "game/race/race_length.h"
 #include "game/race/race_models.h"
 #include "game/race/race_sound.h"
 #include "game/race/race_split_times.h"
@@ -337,6 +338,7 @@ void race_sim_start_field(RaceSim *sim, const Tri *tri, const char *stem, const 
     ai_race_setup(race, 0);
     /* 00455a5c -> 0043fbac: a circuit's lap is its ring of nodes, run the
      * laps chosen; a stage is run once, to 0xb5 nodes before its end. */
+    race_length_set(race, tri);   /* port: an added track is as long as its nodes */
     if (race->circuit) race_laps_start(race, race->segments * 4, laps);
     else {
         const int run_off = track_traits_of(race->track, race->track_variant).run_off;   /* port (P12): an added stage's run_off= */
