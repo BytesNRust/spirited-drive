@@ -52,6 +52,24 @@ static void puts_the_pieces_in_their_places(void)
     free(d);
 }
 
+/* a place is signed: what falls left of the board or above it is left out */
+static void a_piece_left_of_or_above_the_board_is_cut(void)
+{
+    uint8_t f[1024];
+    const size_t size = build_dash(f);
+    uint8_t *second = f + f[28] + 256 * f[29];          /* sh02's picture, from the bank's table */
+    ExchangeError err = { { 0 } };
+    Od1Dash *d = malloc(sizeof *d);
+    od1_put16(second + 8, 0xFFFF), od1_put16(second + 10, 0);        /* -1, 0 */
+    CHECK_EQ_INT(od1_dash_compose(f, size, d, &err), 1);
+    CHECK_EQ_INT(d->board[0], 0x8000);                  /* its second pixel; the first is off the board */
+    od1_put16(second + 8, 0), od1_put16(second + 10, 0xFFFF);        /* 0, -1 */
+    CHECK_EQ_INT(od1_dash_compose(f, size, d, &err), 1);
+    CHECK_EQ_INT(d->board[0], 0x801F);                  /* sh01 alone */
+    CHECK_EQ_INT(d->board[1], 0);
+    free(d);
+}
+
 /* the pillar, the roof's tile and the mirror's frame have their places on the screen, not on the board; a place may be left of it */
 static void the_pieces_of_the_windscreen_are_read(void)
 {
@@ -168,6 +186,7 @@ static void a_bank_without_the_pieces_is_refused(void)
 int main(void)
 {
     puts_the_pieces_in_their_places();
+    a_piece_left_of_or_above_the_board_is_cut();
     the_wheel_is_its_half_and_its_mirror();
     the_pieces_of_the_windscreen_are_read();
     an_8bpp_wheel_is_read();
