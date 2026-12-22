@@ -87,6 +87,7 @@ typedef struct {
     int handbrake_lamps;   /* 1: a brake that is the handbrake's alone (the rally's handbrake is a full brake, car_physics.c) does not light the brake lamps; 0 the exe's */
     int rally_spray;    /* 1: in a rally with rain_fx and rain or snow, every car (the player's too) throws the road's spray, tinted by the road it is on (gravel grey, brown dirt, snow white) and darker than water; 0 the exe's */
     int weather_fog;    /* 1: the weather's fog in snow and in the rain storm (modern 3D): snow fog whiter, closer and with the exponential curve (heavier in the snow storm), the rain storm's denser than the rain's, and no dark rain mood over the snow; an older file's 2 reads as 1; 0 the exe's */
+    int sparks;        /* 1: a car that comes down from a long jump onto asphalt throws sparks from under it (race/sparks.h): picture only, the race does not know */
     int spray_v4;      /* 1: the wheels' spray and dust as the generated sprites of each material (water drops and a flat mist, the desert's cottony dust, the snow's powder and lumps, gravel stones and a fine dust), thrown by physics with gravity and landing on the road, born each simulation tick at the wheel's place; replaces rain_fx's spray and the rally's dust; 0 as before */
     int menu_pad_cancel;   /* 0..1: the gamepad's second button (B by default, the exe's Enter) is Escape in the menus and the name box (back / exit / cancel); the first (A) keeps accepting; 0 the exe's: both accept */
     int sun_shadow;     /* 0..1 (Restomod '26): the made light has the sun's cast shadow on every point of the road and its sides, long at dawn and dusk (terrain_light.h), only in a clear race; 0 the light as it was made */
@@ -211,6 +212,8 @@ int port_wipers(void);
 /* 0..2 weather_fog: TNFS_WEATHER_FOG=0..2 when set, else the mode's. */
 int port_weather_fog(void);
 
+/* 0/1 sparks: TNFS_SPARKS=0/1 when set, else the mode's. */
+int port_sparks(void);
 /* 0/1 spray_v4: TNFS_SPRAY_V4=0/1 when set, else the mode's. */
 int port_spray_v4(void);
 

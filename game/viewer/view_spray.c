@@ -11,6 +11,7 @@
 #include "game/sys/port_log.h"
 #include "viewer/spray_v4_draw.h"
 #include "game/viewer/spray_v4_switch.h"
+#include "game/viewer/view_sparks.h"
 #include <math.h>
 #include <stdlib.h>
 #include <string.h>
@@ -39,6 +40,8 @@ static int spray_v4_on(void) { return spray_v4_switch_on(); }   /* the mode's sp
 
 static void spray_v4_tick(const RaceState *race)
 {
+    view_sparks_tick(race);   /* port (sparks): the hook is one, shared */
+    if (!spray_v4_on()) return;
     const int rain = weather_wet(view_weather()) && port_rain_fx();
     const int32_t n = race->car_count < RACE_CARS ? race->car_count : RACE_CARS;
     for (int32_t i = 0; i < n; i++) {
@@ -225,6 +228,7 @@ void view_spray_frame(const TrackArt *art)
     if (spray_v4_on() != logged) port_log("mark:spray_v4=%d\n", logged = spray_v4_on());   /* port: a headless run can tell which dust a race draws */
     spray_v4_switch_hook(spray_v4_tick);   /* port (spray v4): its emitter while it is on, none left behind when it is off */
     if (spray_v4_on()) spray_v4_frame(art);
+    view_sparks_frame();
 }
 
 void view_spray_v4_hook(void)
@@ -236,4 +240,5 @@ void view_spray_v4_hook(void)
 void view_spray_row(int32_t node, int far_side)
 {
     if (spray_v4_on()) spray_v4_draw_row(node, far_side);
+    if (!far_side) view_sparks_row(node);   /* over the row's cars */
 }
