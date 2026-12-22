@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""tools/dash_wide_art.py: a generated dash picture (flat green glass) becomes a wide dash art: glass clear, the CD frame's place blank (alpha and colour: the game makes the joins), the car's
+"""tools/dash_wide_art.py: a generated dash picture (flat green glass) becomes a wide dash art: glass clear, the CD frame's place blank but for a soft band at its sides and top (the join with the CD's dash), the car's
 door mirror box clear, a `mirror=` line written, and the art's own check refuses a picture that covers the CD's."""
 import importlib.util
 import os
@@ -101,8 +101,12 @@ with tempfile.TemporaryDirectory() as out:
     check("a door mirror in the box is glass", alpha(rx7, 340, 410), 0)
     check("the pillar outside the box stays", alpha(rx7, 100, 300), 255)
     check("the CD's place is clear: its dash", alpha(p911, 700, 400), 0)
-    hole = {bytes(row[tool.FRAME_X * 4:(tool.FRAME_X + tool.FRAME_W) * 4]) for row in p911[tool.FRAME_Y:]}
-    check("the whole hole is blank, colour too", hole, {bytes(tool.FRAME_W * 4)})
+    check("the band at the sides fades over 40 columns", [alpha(p911, x, 300) for x in (352, 372, 391, 392, 951, 952)], [255, 128, 7, 0, 0, 0])
+    check("and keeps the picture's colour", bytes(p911[300][352 * 4:352 * 4 + 3]), bytes(DARK))
+    check("the rows over the CD's picture are whole, two fade under them", [alpha(p911, 370, y) for y in (100, 127, 128)], [255, 255, 255])
+    check("a door mirror's box is glass in the band too", alpha(rx7, 355, 410), 0)
+    inner = {bytes(row[(tool.FRAME_X + 40) * 4:(tool.FRAME_X + tool.FRAME_W - 40) * 4]) for row in p911[tool.FRAME_Y + 34:]}
+    check("the rest of the hole is blank, colour too", inner, {bytes((tool.FRAME_W - 80) * 4)})
     check("no clear pixel carries a colour", any(row[i + 3] == 0 and row[i:i + 3] != b"\0\0\0" for row in rx7 for i in range(0, len(row), 4)), False)
     mirror = open(os.path.join(out, "MRX7.txt")).read()
     check("the box is a hide= line", [l for l in mirror.splitlines() if l.startswith("hide=")], ["hide=352 381 357 381 414 410 416 436 412 443 352 463"])
@@ -137,6 +141,7 @@ def body_mask(out):
     put(100, 370, 140, 390, (200, 30, 30, 0))       # clear
     put(500, 370, 540, 390, (200, 30, 30, 255))     # the frame's place
     put(1040, 370, 1041, 390, (140, 110, 110, 255))   # the patch's soft edge
+    put(952, 370, 992, 390, (200, 30, 30, 60))       # the join's band: paint there too, faint as it is
     tool.png_write(art, [bytes(r) for r in rows])
     done = subprocess.run([sys.executable, "-I", tool_path, "--body", art, "340", "30", mask], capture_output=True, text=True)
     check("--body runs", (done.returncode, done.stderr[-200:]), (0, ""))
@@ -145,7 +150,8 @@ def body_mask(out):
     _, _, got = tool.png_read(mask, alpha=True)
     check("the paint and its soft edge", [alpha(got, 1000, 370), alpha(got, 1039, 389), alpha(got, 1040, 380)], [255, 255, 255])
     check("not a speck, another hue, a clear pixel or the frame's place", [alpha(got, 1101, 371), alpha(got, 1020, 430), alpha(got, 120, 380), alpha(got, 520, 380)], [0, 0, 0, 0])
-    check("no more than that", sum(row[i] == 255 for row in got for i in range(3, len(row), 4)), 41 * 20)
+    check("in the join's band too", [alpha(got, 952, 370), alpha(got, 991, 389)], [255, 255])
+    check("no more than that", sum(row[i] == 255 for row in got for i in range(3, len(row), 4)), 81 * 20)
 
 
 def cowl_mask(out):
@@ -187,6 +193,13 @@ def cowl_mask(out):
     tool.png_write(mask, [bytes(tool.W * 4)] * tool.H)
     subprocess.run([sys.executable, "-I", tool_path, "--cowl", art, "1000", "1001", "320", "440", mask], capture_output=True, text=True)
     got = tool.png_read(mask, alpha=True)[2]
+    put(960, 370, 961, 380, (10, 30, 10, 60))
+    tool.png_write(art, [bytes(r) for r in rows])
+    tool.png_write(mask, [bytes(tool.W * 4)] * tool.H)
+    subprocess.run([sys.executable, "-I", tool_path, "--cowl", art, "960", "961", "320", "440", mask], capture_output=True, text=True)
+    check("the cowl in the join's band too", tool.png_read(mask, alpha=True)[2][375][960 * 4 + 3], 255)
+    subprocess.run([sys.executable, "-I", tool_path, "--cowl", art, "1000", "1001", "320", "440", mask], capture_output=True, text=True)
+    got = tool.png_read(mask, alpha=True)[2]
     check("a light edge at the top is part of the strip", [got[y][1000 * 4 + 3] for y in (370, 371, 374, 381)], [255, 255, 255, 0])
 
 
@@ -194,7 +207,7 @@ with tempfile.TemporaryDirectory() as out:
     body_mask(out)
     cowl_mask(out)
 
-# the art that ships (data/dash_wide): nine cars, each with a blank hole and no colour under a clear pixel
+# the art that ships (data/dash_wide): nine cars, each with only the join's band in the hole and no colour under a clear pixel
 shipped = os.path.join(here, "..", "data", "dash_wide")
 found = sorted(f for f in (os.listdir(shipped) if os.path.isdir(shipped) else []) if f.endswith(".png") and not f.endswith("_body.png"))
 check("the cars' art", len(found), 9)
@@ -210,6 +223,6 @@ for name in masks:
     marked = [(x, y) for y in range(h) for x in range(w) if mask[y][x * 4 + 3]]
     check(name + " marks something", len(marked) > 500, True)
     check(name + " reaches the right join", sum(tool.FRAME_X + tool.FRAME_W <= x < tool.FRAME_X + tool.FRAME_W + 8 for x, _ in marked) >= 8, True)
-    check(name + " only on the art", [p for p in marked if art[p[1]][p[0] * 4 + 3] == 0 or (p[1] >= tool.FRAME_Y and tool.FRAME_X <= p[0] < tool.FRAME_X + tool.FRAME_W)][:3], [])
+    check(name + " only on the art", [p for p in marked if not tool.shows(art, *p)][:3], [])
 
 sys.exit(1 if failures else 0)

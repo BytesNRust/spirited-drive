@@ -24,8 +24,6 @@ enum { BLADE_REACH = 6 };
 
 static DashWide art;
 static char art_stem[COCKPIT_NAME];   /* the car the file was looked for */
-static int join_due;
-static DashWide body_mask;   /* the painted body's pixels, until the joins are made */
 static int art_on;
 static int mirror_set, mirror_x, mirror_top, mirror_width;   /* the car's .txt */
 static unsigned art_serial;   /* the dash load the files were read for: again at each race's start */
@@ -106,34 +104,15 @@ static int read_car_art(const char *stem, char *path, char *folder, size_t cap)
 static void paint_body(const char *folder, const char *stem, const uint8_t rgb[3])
 {
     char path[1100];
-    if (snprintf(path, sizeof path, "%s%s_body.png", folder, stem) < (int)sizeof path && read_art(&body_mask, path)) dash_wide_paint(art.rgba, body_mask.rgba, rgb);
-}
-
-/* the joins with the CD's dash on screen, in its tones: once the columns are placed (screen_dash_extend) */
-static void join(void)
-{
-    static uint8_t cd[SCREEN_W * SCREEN_H * 4];
-    const uint8_t *const layer = dash_art_layer(&drive_hud.cockpit);
-    memset(cd, 0, sizeof cd);
-    for (int y = 0; y < SCREEN_H && layer != NULL; y++) {
-        const int sy = screen_dash_y(y + DASH_DROP);
-        if (sy < 0 || sy >= SCREEN_H) continue;
-        for (int x = 0; x < SCREEN_W; x++) {
-            const uint8_t v = layer[sy * SCREEN_W + x];
-            if (v == LAYER_KEY) continue;
-            uint8_t *const p = cd + 4 * (y * SCREEN_W + x);
-            memcpy(p, drive_hud.rgb + 3 * v, 3), p[3] = 255;
-        }
-    }
-    dash_wide_join(art.rgba, cd, body_mask.rgba);
-    dash_wide_free(&body_mask);
+    static DashWide mask;
+    if (snprintf(path, sizeof path, "%s%s_body.png", folder, stem) < (int)sizeof path && read_art(&mask, path)) dash_wide_paint(art.rgba, mask.rgba, rgb);
+    dash_wide_free(&mask);
 }
 
 static void load(const char *stem)
 {
     snprintf(art_stem, sizeof art_stem, "%s", stem);
     dash_wide_free(&art);
-    dash_wide_free(&body_mask);
     for (int i = 0; i < DASH_WIDE_BLADES; i++) dash_wide_free(&blades[i]);
     blade_count = 0;
     hidden_width = 0, hide_count = 0;
@@ -141,7 +120,6 @@ static void load(const char *stem)
     char path[1100], folder[1100];
     if (!read_car_art(stem, path, folder, sizeof path)) return;
     const int stem_end = (int)strlen(path) - (int)strlen(".png");
-    join_due = 1;
     uint8_t rgb[3];
     if (drive_cars_dash_paint(rgb)) paint_body(folder, stem, rgb);
     snprintf(path + stem_end, sizeof path - (size_t)stem_end, ".txt");
@@ -200,7 +178,6 @@ void drive_wide_dash_update(int in_car)
     }
     screen_dash_extend(art_on);
     if (!art_on) return;
-    if (join_due) join(), join_due = 0;
     dash_wide_colours(&art, drive_hud.rgb, palette_usable());   /* the frame's palette, there before the first frame */
     for (int i = 0; i < blade_count; i++) dash_wide_colours(&blades[i], drive_hud.rgb, palette_usable());
 }

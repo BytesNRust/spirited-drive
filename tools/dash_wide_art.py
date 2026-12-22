@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
 """The wide dash art of a car (docs/settings.md, "Wide dash art") from a generated picture: flat green becomes glass, the 640 x 480 frame's place becomes blank (alpha and colour:
-a generated picture repeats the CD's pixels there, which must not be stored; the game makes the soft joins at run time), and the car's door mirrors, where its box list says,
+the game shows the CD's dash there) but for a soft band of the picture itself at its sides and top, which joins the two, and the car's door mirrors, where its box list says,
 become glass too. No clear pixel keeps a colour.
 
 usage: dash_wide_art.py <car> <picture> <out dir>        <car> is one of CARS below; <picture> a PNG (or a JPEG, with Pillow or macOS's sips) of any size, scaled to 1344 x 576
-       dash_wide_art.py --check <art.png>                 the art's own check: the frame's place blank, no colour under a clear pixel
+       dash_wide_art.py --check <art.png>                 the art's own check: nothing in the frame's place beyond the join's band, no colour under a clear pixel
        dash_wide_art.py --blank <art.png> <out.png>       an art made another way, blanked to pass the check
        dash_wide_art.py --body <art.png> <hue from> <hue to> <out.png>
                                                           <stem>_body.png: the car's paint in the art, by hue, which the game recolours with the chosen paint
@@ -23,6 +23,7 @@ import zlib
 W, H = 1344, 576
 FRAME_X, FRAME_Y, FRAME_W = 352, 96, 640   # the original's 640 x 480 frame in the art
 MIRROR_X, MIRROR_W = 960, 180
+BAND, BAND_ROOF, BAND_TOP = 40, 32, 2   # the join: columns at each side; the rows over the CD's picture (under the HUD's bars), whole, and the rows fading under them
 COWL_LIGHT = 30    # --cowl stops at a pixel lighter than this under a darker one, unless the mask has it already
 COWL_DEEP = 20     # and this far under the art's top edge: a bonnet seen over the dash is a thin strip
 BODY_LEAST = 100   # a smaller patch of the car's hue is a lamp or a stitch, not its paint
@@ -170,13 +171,30 @@ def make(rows, shapes):
     return blank(out), glass_top
 
 
+def band(x, y):
+    """how opaque the art may be at x, y of the frame's place: the soft join with the CD's dash, BAND columns at each side and BAND_TOP rows under the rows over the CD's
+    picture, which are whole. 0 elsewhere in it"""
+    if y < FRAME_Y + BAND_ROOF:
+        return 255
+    return max(0, 255 - 255 * (x - FRAME_X) // BAND, 255 - 255 * (FRAME_X + FRAME_W - 1 - x) // BAND, 255 - 255 * (y - FRAME_Y - BAND_ROOF) // BAND_TOP)
+
+
+def shows(rows, x, y):
+    """whether the art has a pixel there: half opaque, or any of it in the join's faint band"""
+    a = rows[y][4 * x + 3]
+    if y >= FRAME_Y and FRAME_X <= x < FRAME_X + FRAME_W:
+        return a > 0 and band(x, y) > 0
+    return a >= 128
+
+
 def blank(rows):
-    """the art with nothing in the frame's place and no colour under a clear pixel"""
+    """the art with nothing in the frame's place but the join's band, and no colour under a clear pixel"""
     out = []
     for y, row in enumerate(rows):
         line = bytearray(row)
         if y >= FRAME_Y:
-            line[FRAME_X * 4:(FRAME_X + FRAME_W) * 4] = bytes(FRAME_W * 4)
+            for x in range(FRAME_X, FRAME_X + FRAME_W):
+                line[x * 4 + 3] = min(line[x * 4 + 3], band(x, y))
         for i in range(0, len(line), 4):
             if line[i + 3] == 0:
                 line[i:i + 3] = b"\0\0\0"
@@ -190,7 +208,7 @@ def check(rows):
     if len(rows) != H or any(len(row) != W * 4 for row in rows):
         return ["not %d x %d" % (W, H)]
     for y in range(FRAME_Y, H):
-        if rows[y][FRAME_X * 4:(FRAME_X + FRAME_W) * 4] != bytes(FRAME_W * 4):
+        if any(rows[y][x * 4 + 3] > band(x, y) for x in range(FRAME_X, FRAME_X + FRAME_W)):
             return ["something in the frame's place on row %d" % y]
     for y in range(H):
         for i in range(0, W * 4, 4):
@@ -201,13 +219,13 @@ def check(rows):
 
 def body(rows, hue_from, hue_to):
     """the car's paint in an art (rows of RGBA bytes), as a mask of the same size: white where it is, the rest empty. It is the strong colour of a hue from
-    `hue_from` to `hue_to` degrees (over 0 when from > to) outside the frame's place, in patches of BODY_LEAST pixels or more, with their soft edge"""
+    `hue_from` to `hue_to` degrees (over 0 when from > to) (the frame's place but its band holds nothing), in patches of BODY_LEAST pixels or more, with their soft edge"""
     def of_hue(x, y, saturation):
-        r, g, b, a = rows[y][4 * x:4 * x + 4]
+        r, g, b = rows[y][4 * x:4 * x + 3]
         h, s, v = colorsys.rgb_to_hsv(r / 255, g / 255, b / 255)
         h *= 360
         hue = hue_from <= h <= hue_to if hue_from <= hue_to else h >= hue_from or h <= hue_to
-        return a >= 128 and v > 0.2 and s > saturation and hue and not (y >= FRAME_Y and FRAME_X <= x < FRAME_X + FRAME_W)
+        return shows(rows, x, y) and v > 0.2 and s > saturation and hue
 
     def around(x, y):
         return [(i, j) for i in (x - 1, x, x + 1) for j in (y - 1, y, y + 1) if 0 <= i < W and 0 <= j < H and (i, j) != (x, y)]
@@ -239,10 +257,10 @@ def cowl(rows, x0, x1, y0, y1, mask):
     grey = max(1, min(254, white[len(white) // 2])) if white else 128
     out = [bytearray(row) for row in mask]
     for x in range(x0, x1):
-        y = next((y for y in range(y0, y1) if rows[y][4 * x + 3] >= 128), y1)
+        y = next((y for y in range(y0, y1) if shows(rows, x, y)), y1)
         foot = min(y1, y + COWL_DEEP)
         dark = False
-        while y < foot and rows[y][4 * x + 3] >= 128:
+        while y < foot and shows(rows, x, y):
             here = light(rows[y][4 * x:4 * x + 3])
             if dark and here > COWL_LIGHT and not out[y][4 * x + 3]:
                 break
