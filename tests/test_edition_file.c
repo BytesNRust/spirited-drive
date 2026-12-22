@@ -2,6 +2,7 @@
  * editions/<id>.ini: no key is the standard edition; a file that is missing, damaged or names no car and no track that are there is
  * logged and the standard edition used (the key and the file left as they are); Stock and Restored have none. The editions in the
  * folder are listed by id, in order. */
+#include "game/sys/catalogue_used.h"
 #include "game/sys/edition_file.h"
 #include "game/sys/port_extras.h"
 #include "game/sys/port_log.h"
@@ -126,6 +127,33 @@ static void test_what_can_be_used(void)
     use("");
 }
 
+/* a catalogue mod in use in a race: a tweak of the edition in use, or the raced car or track; the record is the Manager's
+ * catalogue.installed ("id version sha256") and only the version it installed counts */
+static void test_catalogue_mod_in_use(void)
+{
+#define SHA " 0000000000000000000000000000000000000000000000000000000000000000\n"
+    CHECK(port_profile_select(PROFILE_RESTOMOD));
+    write_file("mods/night/mod.ini", "id=night\nname=Night\nversion=1\n");
+    write_file("mods/f40/mod.ini", "id=f40\nname=F40\nversion=1\ntype=car\nstem=F40\nsound_from=viper\n");
+    write_file("mods/dune/mod.ini", "id=dune\nname=Dune\nversion=1\ntype=track\nstem=ZZB\n");
+    write_file("editions/used.ini", "name=Used\ncars=supra,f40\ntracks=city,dune\ntweaks=night\n");
+    use("used");
+    CHECK(!catalogue_used_in_race(NULL, NULL));       /* nothing recorded */
+    write_file("catalogue.installed", "f40 1" SHA "dune 1" SHA);
+    CHECK(!catalogue_used_in_race(NULL, NULL));       /* a car and a track of the edition, neither raced */
+    CHECK(catalogue_used_in_race("f40", NULL));
+    CHECK(catalogue_used_in_race(NULL, "dune"));
+    CHECK(!catalogue_used_in_race("other", "another"));
+    write_file("catalogue.installed", "night 2" SHA);
+    CHECK(!catalogue_used_in_race(NULL, NULL));       /* another version since: not the catalogue's */
+    write_file("catalogue.installed", "night 1" SHA);
+    CHECK(catalogue_used_in_race(NULL, NULL));        /* its tweak is in effect */
+    CHECK(port_profile_select(PROFILE_RESTORED));
+    CHECK(!catalogue_used_in_race("night", NULL));    /* no mods outside Restomod */
+    CHECK(port_profile_select(PROFILE_RESTOMOD));
+#undef SHA
+}
+
 static void test_the_list(void)
 {
     char ids[8][EDITION_ID_MAX + 1];
@@ -150,6 +178,7 @@ int main(void)
     test_the_edition_in_use();
     test_what_can_be_used();
     test_the_list();
+    test_catalogue_mod_in_use();
     char cmd[400];
     snprintf(cmd, sizeof cmd, "rm -rf '%s'", base);
     if (system(cmd) != 0) fprintf(stderr, "could not remove %s\n", base);

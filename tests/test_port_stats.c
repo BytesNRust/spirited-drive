@@ -175,6 +175,19 @@ static void stats_wizard_dropouts(void)
     CHECK_EQ_INT(sent, 10);   /* the first five were not repeated either */
 }
 
+/* the catalogue's two counts: each its own name, once per install, with every other flag already in the file */
+static void stats_catalogue_once(void)
+{
+    fresh("0.19.0", 1);
+    for (int i = 0; i < STATS_CATALOGUE_INSTALL; i++) port_stats_event((StatsEvent)i);
+    port_stats_first_race_end(), port_stats_first_play_mark_pending(), port_stats_usage_mark_asked();
+    const int before = sent;
+    CHECK(strcmp(stats_event_name(STATS_CATALOGUE_INSTALL), "catalogue_install") == 0);
+    CHECK(strcmp(stats_event_name(STATS_CATALOGUE_RACE), "catalogue_race") == 0);
+    for (int i = 0; i < 2; i++) port_stats_event(STATS_CATALOGUE_INSTALL), port_stats_event(STATS_CATALOGUE_RACE);
+    CHECK_EQ_INT(sent, before + 2);
+}
+
 /* the install's first race (race_end's "first"): 1 once, then 0, across restarts, beside the events' flags; it sends nothing itself */
 static void stats_first_race_end_once(void)
 {
@@ -225,6 +238,7 @@ int main(void)
     stats_command_is_bounded();
     stats_wizard_dropouts();
     stats_first_race_end_once();
+    stats_catalogue_once();
     stats_start_counted();
     event_names();
     return TEST_REPORT();

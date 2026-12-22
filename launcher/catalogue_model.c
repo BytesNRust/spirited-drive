@@ -77,34 +77,11 @@ static char *records_read(const char *player)
     return text;
 }
 
-static int hex_value(char c) { return c >= '0' && c <= '9' ? c - '0' : c >= 'a' && c <= 'f' ? c - 'a' + 10 : -1; }
-
-/* "id version sha256" */
-static int record_parse(const char *line, const char *id, CatalogueRecord *out)
-{
-    const size_t n = strlen(id);
-    if (strncmp(line, id, n) != 0 || line[n] != ' ') return 0;
-    const char *const version = line + n + 1;
-    const char *const space = strchr(version, ' ');
-    if (space == NULL || (size_t)(space - version) > MOD_INI_VERSION_MAX || strlen(space + 1) != 64) return 0;
-    for (int i = 0; i < 32; i++) {
-        const int hi = hex_value(space[1 + 2 * i]), lo = hex_value(space[2 + 2 * i]);
-        if (hi < 0 || lo < 0) return 0;
-        out->sha256[i] = (uint8_t)(hi << 4 | lo);
-    }
-    memcpy(out->version, version, (size_t)(space - version));
-    out->version[space - version] = '\0';
-    return 1;
-}
-
 int catalogue_model_record(const char *player, const char *id, CatalogueRecord *out)
 {
     char *const text = records_read(player);
     if (text == NULL) return 0;
-    int found = 0;
-    char *rest = NULL;
-    for (char *line = SDL_strtok_r(text, "\r\n", &rest); line != NULL && !found; line = SDL_strtok_r(NULL, "\r\n", &rest))
-        found = record_parse(line, id, out);
+    const int found = catalogue_record_find(text, id, out);
     SDL_free(text);
     return found;
 }

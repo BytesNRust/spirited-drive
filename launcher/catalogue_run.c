@@ -1,6 +1,8 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /* See catalogue_run.h. */
 #include "catalogue_run.h"
+#include "game/platform/stats_sender.h"
+#include "game/sys/port_stats.h"
 
 #include "installed.h"
 #include "manager_window.h"
@@ -161,6 +163,8 @@ int catalogue_run_step(CatalogueRun *r, int shown)
             if (r->result == CATALOGUE_INSTALLED) {
                 SDL_snprintf(r->installed_message, sizeof r->installed_message, "Installed %s %s.", e->name, e->version);
                 installed = 1;
+                stats_sender_set();
+                port_stats_event(STATS_CATALOGUE_INSTALL);   /* the install's first one, if the switch is On */
             } else {
                 SDL_snprintf(r->installed_message, sizeof r->installed_message, "%s", r->why);
             }

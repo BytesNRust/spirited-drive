@@ -1,5 +1,7 @@
 /* The Control Central glue's race start, tournament steps and credits (central_glue.c's third part). */
 #include "game/frontend/central_glue_private.h"
+#include "game/race/car_registry.h"
+#include "game/sys/catalogue_used.h"
 #include "game/sys/port_settings.h"
 #include "game/frontend/credits_pages.h"
 #include "game/frontend/edition_rules.h"
@@ -144,13 +146,16 @@ static int32_t race_alone(void *ctx)
     return link_reopen_alone();
 }
 
-/* port: a race run to its end (not one given up or lost): the first one of an install is counted, if the switch is On */
+/* port: a race run to its end (not one given up or lost): the first one of an install is counted, and the first with a catalogue mod in use, if the switch is On */
 static void race_finished(void *ctx)
 {
     (void)ctx;
     race_ran_to_end = 1;
     link_say_others();   /* port: the others who left during this race, before its results */
     port_stats_event(STATS_FIRST_RACE);
+    const CarPiece *const car = car_registry_piece(cg_g.player_car);
+    const TrackPiece *const track = track_registry_piece(cg_g.track);
+    if (catalogue_used_in_race(car != NULL ? car->id : NULL, track != NULL ? track->id : NULL)) port_stats_event(STATS_CATALOGUE_RACE);
 }
 
 /* 004bb8dc: counted up by the timer (0043b9e8); here by the ticks gone between two of 004166e0's music calls */
