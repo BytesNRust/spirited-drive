@@ -6,7 +6,7 @@
 
 typedef struct Nfs3Surface Nfs3Surface;
 
-/* The surface of frd's quads (frd must outlive it); NULL when out of memory. */
+/* The surface of frd's quads (frd must outlive it); NULL when out of memory, or when the quads are too many or too wide for a track (a damaged file). */
 Nfs3Surface *nfs3_surface_new(const Nfs3Frd *frd);
 void nfs3_surface_free(Nfs3Surface *surface);
 

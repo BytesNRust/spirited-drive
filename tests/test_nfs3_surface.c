@@ -44,5 +44,10 @@ int main(void)
     surface = nfs3_surface_new(&nothing);
     CHECK(surface != NULL && !nfs3_surface_at(surface, 0, 0, 0, &y, &quad));
     nfs3_surface_free(surface);
+
+    static Nfs3Quad huge[40];                           /* a damaged file: every quad as wide as the whole track, too many to file */
+    for (int i = 0; i < 40; ++i) huge[i] = square(0, 0, 8000, 0, 0);
+    Nfs3Frd damaged = {huge, 40, NULL, 0};
+    CHECK(nfs3_surface_new(&damaged) == NULL);
     return TEST_REPORT();
 }
