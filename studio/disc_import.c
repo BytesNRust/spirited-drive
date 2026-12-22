@@ -1,0 +1,83 @@
+/* SPDX-License-Identifier: GPL-3.0-or-later */
+/* See disc_import.h. */
+#include "studio/disc_import.h"
+
+#include "formats/car_texture.h"
+#include "formats/mod_ini.h"
+#include "studio/car_import.h"
+#include "studio/fsio.h"
+
+#include <limits.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+/* one key of the piece's mod.ini set */
+int disc_card_set(const char *piece, const char *key, const char *value, ExchangeError *err)
+{
+    char path[PATH_MAX], out[MOD_INI_MAX_SIZE + 1], why[160];
+    snprintf(path, sizeof path, "%s/mod.ini", piece);
+    size_t size = 0, len = 0;
+    uint8_t *text = fsio_read_file(path, &size, err);
+    if (text == NULL) return 0;
+    const int ok = mod_ini_set((const char *)text, size, key, value, out, sizeof out, &len, NULL, why, sizeof why);
+    free(text);
+    if (!ok) { exchange_fail(err, "%s: %s", path, why); return 0; }
+    return fsio_write_atomic(path, (const uint8_t *)out, len, err);
+}
+
+/* the disc's colours as the card's Color choices: the masks say which texels of the body's one texture they paint, near and far */
+int disc_apply_paints(const char *piece, const char *stem, const Nfs3Model *m, ExchangeError *err)
+{
+    if (m->paints[0] == '\0') return 1;
+    char texture[4], dir[PATH_MAX], near[32], far[32];
+    car_texture_entry_name(NFS3_MODEL_MATERIAL, NULL, 0, texture);
+    snprintf(dir, sizeof dir, "%s/car_masks/%s", piece, stem);
+    snprintf(near, sizeof near, "%.4s_mask.png", texture);
+    snprintf(far, sizeof far, "%.4s_lo_mask.png", texture);
+    FileSet set;
+    fileset_init(&set);
+    int ok = fileset_add(&set, near, m->mask, m->mask_len) && fileset_add(&set, far, m->mask, m->mask_len);
+    if (!ok) exchange_fail(err, "out of memory");
+    ok = ok && fsio_write_tree(dir, &set, 1, err);
+    fileset_free(&set);
+    return ok && disc_card_set(piece, "paints", m->paints, err);
+}
+
+static const char *const SOURCE_FILES[] = { "high.obj", "low.obj", "body.mtl", NFS3_MODEL_PICTURE, "wheel.png" };
+enum { SOURCE_COUNT = 5 };
+
+/* the converted model in PIECE/disc_source, put into the piece by car import and removed */
+int disc_import_model(const char *piece, const char *donor, const char *data, const char *wheel_size, const Nfs3Model *m,
+                        ExchangeError *err)
+{
+    char dir[PATH_MAX], high[PATH_MAX], low[PATH_MAX], scale[32];
+    snprintf(dir, sizeof dir, "%s/disc_source", piece);
+    snprintf(high, sizeof high, "%s/%s", dir, SOURCE_FILES[0]);
+    snprintf(low, sizeof low, "%s/%s", dir, SOURCE_FILES[1]);
+    snprintf(scale, sizeof scale, "%.4f", m->scale);
+
+    const void *const bytes[SOURCE_COUNT] = { m->high, m->low, NFS3_MODEL_MTL, m->png, m->wheel };
+    const size_t sizes[SOURCE_COUNT] = { strlen(m->high), strlen(m->low), strlen(NFS3_MODEL_MTL), m->png_len, m->wheel_len };
+    FileSet set;
+    fileset_init(&set);
+    int ok = 1;
+    for (int i = 0; ok && i < SOURCE_COUNT; i++) ok = fileset_add(&set, SOURCE_FILES[i], bytes[i], sizes[i]);
+    if (!ok) exchange_fail(err, "out of memory");
+    ok = ok && fsio_write_tree(dir, &set, 1, err);
+    fileset_free(&set);
+
+    char wheel[PATH_MAX];
+    snprintf(wheel, sizeof wheel, "%s/%s", dir, SOURCE_FILES[4]);
+    char *argv[] = { "car", "import", (char *)piece, "--obj", high, "--low", low, "--wheel", wheel, "--scale", scale, "--donor", (char *)donor,
+                     "--data", (char *)data, "--force", "--wheel-size", (char *)wheel_size };
+    ok = ok && car_import_run((int)(sizeof argv / sizeof argv[0]), argv, m->ramp, err);
+
+    for (int i = 0; i < SOURCE_COUNT; i++) {
+        char path[PATH_MAX];
+        snprintf(path, sizeof path, "%s/%s", dir, SOURCE_FILES[i]);
+        if (fsio_exists(path)) fsio_remove(path);
+    }
+    fsio_prune_empty(dir, piece);
+    return ok;
+}

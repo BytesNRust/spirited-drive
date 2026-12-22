@@ -2,13 +2,19 @@
 #include "studio/nfs2.h"
 
 #include "formats/nfs2.h"
+#include "formats/nfs2_model.h"
+#include "formats/qfs.h"
 #include "iso/iso9660.h"
+#include "studio/car_import.h"
+#include "studio/car_new.h"
+#include "studio/disc_import.h"
 #include "studio/fsio.h"
 
 #include <ctype.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <strings.h>
 
 #define CARDATA "GAMEDATA/SIM/CARDATA/CARDATA.VIV"
 #define TEXT_ENG "FEDATA/PC/TEXT/TEXT.ENG"
@@ -16,7 +22,10 @@
 
 enum { FILE_MOST = 16 << 20 /* the disc's largest here is under 250 KB */ };
 
-#define USAGE "usage: tnfs-studio nfs2 list DISC | nfs2 track DISC TRnn PIECE"
+#define USAGE                                                                                                  \
+    "usage: tnfs-studio nfs2 list DISC\n"                                                                      \
+    "       tnfs-studio nfs2 import DISC COD PIECE [--donor CAR] [--id ID] [--name NAME] [--data DIR] [--port-data DIR] [--wheel-size PERCENT] [--force]\n" \
+    "       tnfs-studio nfs2 track DISC TRnn PIECE"
 
 typedef struct {
     IsoImage *iso;      /* NULL: a folder */
@@ -58,24 +67,37 @@ static int is_folder(const char *path)
     return fsio_find_ci(path, ".", found, sizeof found);
 }
 
+static int disc_open(const char *path, Disc *disc, ExchangeError *err)
+{
+    *disc = (Disc){ NULL, path };
+    if (is_folder(path)) return 1;
+    char why[200] = "";
+    disc->iso = iso_open(path, why, sizeof why);
+    if (disc->iso != NULL) return 1;
+    exchange_fail(err, "%s: %s", path, why);
+    return 0;
+}
+
+static void model_path(const char *code, char *out, size_t cap)
+{
+    char upper[NFS2_CODE];
+    for (size_t k = 0; k <= strlen(code); k++) upper[k] = (char)toupper((unsigned char)code[k]);
+    snprintf(out, cap, MODELS "/%s.QFS", upper);
+}
+
 static int list(const char *path, ExchangeError *err)
 {
-    Disc disc = { NULL, path };
-    if (!is_folder(path)) {
-        char why[200] = "";
-        disc.iso = iso_open(path, why, sizeof why);
-        if (disc.iso == NULL) return exchange_fail(err, "%s: %s", path, why), 0;
-    }
+    Disc disc;
+    if (!disc_open(path, &disc, err)) return 0;
     size_t viv_size = 0, text_size = 0;
     uint8_t *viv = disc_file(&disc, CARDATA, &viv_size), *text = disc_file(&disc, TEXT_ENG, &text_size);
     Nfs2Car cars[NFS2_CARS];
     const int n = viv != NULL ? nfs2_viv_cars(viv, viv_size, cars, NFS2_CARS, err) : 0;
     if (viv == NULL) exchange_fail(err, "%s: no " CARDATA " (give the disc's folder or its .iso)", path);
     for (int i = 0; i < n; i++) {
-        char name[48], upper[NFS2_CODE], model[64];
+        char name[48], model[64];
         if (text == NULL || !nfs2_car_name(text, text_size, cars[i].code, name, sizeof name)) snprintf(name, sizeof name, "%s", cars[i].code);
-        for (size_t k = 0; k <= strlen(cars[i].code); k++) upper[k] = (char)toupper((unsigned char)cars[i].code[k]);
-        snprintf(model, sizeof model, MODELS "/%s.QFS", upper);
+        model_path(cars[i].code, model, sizeof model);
         if (cars[i].geo == NULL) printf("%-4s  cannot be read: no mesh (%s.geo)\n", cars[i].code, cars[i].code);
         else if (!disc_has(&disc, model)) printf("%-4s  cannot be read: no textures (%s)\n", cars[i].code, model);
         else printf("%-4s  %s  mesh %zu bytes, physics %zu bytes\n", cars[i].code, name, cars[i].geo_size, cars[i].dat_size);
@@ -86,9 +108,92 @@ static int list(const char *path, ExchangeError *err)
     return n > 0;
 }
 
+/* the disc's car `code` as car import's model, and its menu name ("" when it has none) */
+static int read_model(const char *path, const char *code, Nfs3Model *model, char *name, size_t cap, ExchangeError *err)
+{
+    Disc disc;
+    if (!disc_open(path, &disc, err)) return 0;
+    size_t viv_size = 0, text_size = 0, qfs_size = 0, bank_size = 0;
+    uint8_t *viv = disc_file(&disc, CARDATA, &viv_size), *text = disc_file(&disc, TEXT_ENG, &text_size), *qfs = NULL, *bank = NULL;
+    Nfs2Car cars[NFS2_CARS];
+    const int n = viv != NULL ? nfs2_viv_cars(viv, viv_size, cars, NFS2_CARS, err) : 0;
+    if (viv == NULL) exchange_fail(err, "%s: no " CARDATA " (give the disc's folder or its .iso)", path);
+    const Nfs2Car *car = NULL;
+    for (int i = 0; i < n; i++)
+        if (strcasecmp(cars[i].code, code) == 0) car = &cars[i];
+    int ok = car != NULL;
+    if (n > 0 && car == NULL) exchange_fail(err, "%s: the disc has no car '%s'", path, code);
+    if (ok && car->geo == NULL) { exchange_fail(err, "%s: the car has no mesh", code); ok = 0; }
+    char rel[64] = "";
+    if (ok) {
+        model_path(car->code, rel, sizeof rel);
+        if ((qfs = disc_file(&disc, rel, &qfs_size)) == NULL) { exchange_fail(err, "%s: the car has no textures (%s)", code, rel); ok = 0; }
+    }
+    if (ok && (qfs_decompressed_size(qfs, qfs_size, &bank_size) != QFS_OK || bank_size > FILE_MOST || (bank = malloc(bank_size + 1)) == NULL ||
+               qfs_decompress(qfs, qfs_size, bank, bank_size) != QFS_OK)) {
+        exchange_fail(err, "%s: %s cannot be unpacked", code, rel);
+        ok = 0;
+    }
+    Nfs2Geo geo;
+    ok = ok && nfs2_geo_read(car->geo, car->geo_size, &geo, err) && nfs2_model_make(&geo, bank, bank_size, model, err);
+    if (ok && (text == NULL || !nfs2_car_name(text, text_size, car->code, name, cap))) name[0] = '\0';
+    free(viv), free(text), free(qfs), free(bank);
+    if (disc.iso != NULL) iso_close(disc.iso);
+    return ok;
+}
+
+static int import(int argc, char **argv, ExchangeError *err)
+{
+    const char *disc = NULL, *code = NULL, *piece = NULL, *donor = "viper", *id = NULL, *name = NULL, *data = "original", *port = "data", *wheel_size = "100";
+    int force = 0;
+    for (int i = 2; i < argc; ++i) {
+        const int has_value = i + 1 < argc;
+        if (strcmp(argv[i], "--donor") == 0 && has_value) donor = argv[++i];
+        else if (strcmp(argv[i], "--id") == 0 && has_value) id = argv[++i];
+        else if (strcmp(argv[i], "--name") == 0 && has_value) name = argv[++i];
+        else if (strcmp(argv[i], "--data") == 0 && has_value) data = argv[++i];
+        else if (strcmp(argv[i], "--port-data") == 0 && has_value) port = argv[++i];
+        else if (strcmp(argv[i], "--wheel-size") == 0 && has_value) wheel_size = argv[++i];
+        else if (strcmp(argv[i], "--force") == 0) force = 1;
+        else if (argv[i][0] != '-' && disc == NULL) disc = argv[i];
+        else if (argv[i][0] != '-' && code == NULL) code = argv[i];
+        else if (argv[i][0] != '-' && piece == NULL) piece = argv[i];
+        else { exchange_fail(err, "unexpected argument '%s'; %s", argv[i], USAGE); return 0; }
+    }
+    if (piece == NULL) { exchange_fail(err, USAGE); return 0; }
+    char *end;
+    const double size = strtod(wheel_size, &end);   /* refused here, before a piece is made */
+    if (end == wheel_size || *end != '\0' || !(size >= CAR_IMPORT_WHEEL_SIZE_MIN && size <= CAR_IMPORT_WHEEL_SIZE_MAX)) {
+        exchange_fail(err, "--wheel-size '%s' is not a percent between %d and %d", wheel_size, CAR_IMPORT_WHEEL_SIZE_MIN, CAR_IMPORT_WHEEL_SIZE_MAX);
+        return 0;
+    }
+    const size_t n = strlen(code);
+    if (n == 0 || n >= NFS2_CODE) { exchange_fail(err, "'%s' is not a car's code", code); return 0; }
+    char stem[NFS2_CODE + 1] = "S", own_id[NFS2_CODE + 6] = "nfs2-", own_name[NFS2_CODE];
+    for (size_t i = 0; i < n; i++) {
+        stem[i + 1] = own_name[i] = (char)toupper((unsigned char)code[i]);
+        own_id[5 + i] = (char)tolower((unsigned char)code[i]);
+    }
+    stem[n + 1] = own_id[n + 5] = own_name[n] = '\0';
+
+    Nfs3Model model;
+    memset(&model, 0, sizeof model);
+    char disc_name[48] = "";
+    if (!read_model(disc, code, &model, disc_name, sizeof disc_name, err)) return 0;
+    char *new_argv[] = { "car", "new", "--template", (char *)donor, "--id", id != NULL ? (char *)id : own_id, "--stem", stem,
+                         "--name", name != NULL ? (char *)name : disc_name[0] != '\0' ? disc_name : own_name, "--out", (char *)piece, "--data", (char *)data,
+                         "--port-data", (char *)port, "--force" };
+    const int new_argc = (int)(sizeof new_argv / sizeof new_argv[0]) - (force ? 0 : 1);
+    const int ok = car_command(new_argc, new_argv, err) && disc_import_model(piece, donor, data, wheel_size, &model, err) &&
+                   disc_apply_paints(piece, stem, &model, err);
+    nfs3_model_free(&model);
+    return ok;
+}
+
 int nfs2_command(int argc, char **argv, ExchangeError *err)
 {
     if (argc == 3 && strcmp(argv[1], "list") == 0) return list(argv[2], err);
+    if (argc >= 2 && strcmp(argv[1], "import") == 0) return import(argc, argv, err);
     if (argc >= 2 && strcmp(argv[1], "track") == 0) return nfs2_track_command(argc, argv, err);
     exchange_fail(err, USAGE);
     return 0;

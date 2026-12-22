@@ -15,6 +15,7 @@
 #include "studio/car_card.h"
 #include "studio/car_import.h"
 #include "studio/car_new.h"
+#include "studio/disc_import.h"
 #include "studio/fsio.h"
 
 #include <ctype.h>
@@ -274,20 +275,6 @@ static int read_model(const char *path, const char *code, Nfs3Model *model, char
     return ok;
 }
 
-/* one key of the piece's mod.ini set */
-static int card_set(const char *piece, const char *key, const char *value, ExchangeError *err)
-{
-    char path[PATH_MAX], out[MOD_INI_MAX_SIZE + 1], why[160];
-    snprintf(path, sizeof path, "%s/mod.ini", piece);
-    size_t size = 0, len = 0;
-    uint8_t *text = fsio_read_file(path, &size, err);
-    if (text == NULL) return 0;
-    const int ok = mod_ini_set((const char *)text, size, key, value, out, sizeof out, &len, NULL, why, sizeof why);
-    free(text);
-    if (!ok) { exchange_fail(err, "%s: %s", path, why); return 0; }
-    return fsio_write_atomic(path, (const uint8_t *)out, len, err);
-}
-
 /* carp.txt over the donor's PBS and PDN, the piece's own copies */
 static int apply_physics(const char *piece, const char *stem, const uint8_t *carp, size_t carp_len, ExchangeError *err)
 {
@@ -320,25 +307,7 @@ static int apply_physics(const char *piece, const char *stem, const uint8_t *car
     ok = ok && fsio_write_atomic(pbs_path, packed, len, err);
     if (ok && pdn_pack(pdn, packed, sizeof packed, &len) != QFS_OK) ok = 0, exchange_fail(err, "%s: cannot pack the PDN", piece);
     ok = ok && fsio_write_atomic(pdn_path, packed, len, err);
-    return ok && card_set(piece, "abs", abs ? "yes" : "no", err);
-}
-
-/* the disc's colours as the card's Color choices: the masks say which texels of the body's one texture they paint, near and far */
-static int apply_paints(const char *piece, const char *stem, const Nfs3Model *m, ExchangeError *err)
-{
-    if (m->paints[0] == '\0') return 1;
-    char texture[4], dir[PATH_MAX], near[32], far[32];
-    car_texture_entry_name(NFS3_MODEL_MATERIAL, NULL, 0, texture);
-    snprintf(dir, sizeof dir, "%s/car_masks/%s", piece, stem);
-    snprintf(near, sizeof near, "%.4s_mask.png", texture);
-    snprintf(far, sizeof far, "%.4s_lo_mask.png", texture);
-    FileSet set;
-    fileset_init(&set);
-    int ok = fileset_add(&set, near, m->mask, m->mask_len) && fileset_add(&set, far, m->mask, m->mask_len);
-    if (!ok) exchange_fail(err, "out of memory");
-    ok = ok && fsio_write_tree(dir, &set, 1, err);
-    fileset_free(&set);
-    return ok && card_set(piece, "paints", m->paints, err);
+    return ok && disc_card_set(piece, "abs", abs ? "yes" : "no", err);
 }
 
 /* the disc's file `rel`, malloc'd; NULL when it has none */
@@ -441,46 +410,8 @@ static int apply_photos(const char *path, const char *code, const char *piece, E
     }
     if (iso != NULL) iso_close(iso);
     if (!ok) exchange_fail(err, "out of memory");
-    ok = ok && (count == 0 || (fsio_write_tree(piece, &set, 1, err) && card_set(piece, "photos", list, err)));
+    ok = ok && (count == 0 || (fsio_write_tree(piece, &set, 1, err) && disc_card_set(piece, "photos", list, err)));
     fileset_free(&set);
-    return ok;
-}
-
-static const char *const SOURCE_FILES[] = { "high.obj", "low.obj", "body.mtl", NFS3_MODEL_PICTURE, "wheel.png" };
-enum { SOURCE_COUNT = 5 };
-
-/* the converted model in PIECE/nfs3_source, put into the piece by car import and removed */
-static int import_model(const char *piece, const char *donor, const char *data, const char *wheel_size, const Nfs3Model *m,
-                        ExchangeError *err)
-{
-    char dir[PATH_MAX], high[PATH_MAX], low[PATH_MAX], scale[32];
-    snprintf(dir, sizeof dir, "%s/nfs3_source", piece);
-    snprintf(high, sizeof high, "%s/%s", dir, SOURCE_FILES[0]);
-    snprintf(low, sizeof low, "%s/%s", dir, SOURCE_FILES[1]);
-    snprintf(scale, sizeof scale, "%.4f", m->scale);
-
-    const void *const bytes[SOURCE_COUNT] = { m->high, m->low, NFS3_MODEL_MTL, m->png, m->wheel };
-    const size_t sizes[SOURCE_COUNT] = { strlen(m->high), strlen(m->low), strlen(NFS3_MODEL_MTL), m->png_len, m->wheel_len };
-    FileSet set;
-    fileset_init(&set);
-    int ok = 1;
-    for (int i = 0; ok && i < SOURCE_COUNT; i++) ok = fileset_add(&set, SOURCE_FILES[i], bytes[i], sizes[i]);
-    if (!ok) exchange_fail(err, "out of memory");
-    ok = ok && fsio_write_tree(dir, &set, 1, err);
-    fileset_free(&set);
-
-    char wheel[PATH_MAX];
-    snprintf(wheel, sizeof wheel, "%s/%s", dir, SOURCE_FILES[4]);
-    char *argv[] = { "car", "import", (char *)piece, "--obj", high, "--low", low, "--wheel", wheel, "--scale", scale, "--donor", (char *)donor,
-                     "--data", (char *)data, "--force", "--wheel-size", (char *)wheel_size };
-    ok = ok && car_import_run((int)(sizeof argv / sizeof argv[0]), argv, m->ramp, err);
-
-    for (int i = 0; i < SOURCE_COUNT; i++) {
-        char path[PATH_MAX];
-        snprintf(path, sizeof path, "%s/%s", dir, SOURCE_FILES[i]);
-        if (fsio_exists(path)) fsio_remove(path);
-    }
-    fsio_prune_empty(dir, piece);
     return ok;
 }
 
@@ -561,8 +492,8 @@ static int import(int argc, char **argv, ExchangeError *err)
                          "--name", name != NULL ? (char *)name : disc_name[0] != '\0' ? disc_name : own_name, "--out", (char *)piece, "--data", (char *)data,
                          "--port-data", (char *)port, "--force" };
     const int new_argc = (int)(sizeof new_argv / sizeof new_argv[0]) - (force ? 0 : 1);
-    const int ok = car_command(new_argc, new_argv, err) && import_model(piece, donor, data, wheel_size, &model, err) &&
-                   apply_paints(piece, stem, &model, err) && apply_photos(disc, code, piece, err) &&
+    const int ok = car_command(new_argc, new_argv, err) && disc_import_model(piece, donor, data, wheel_size, &model, err) &&
+                   disc_apply_paints(piece, stem, &model, err) && apply_photos(disc, code, piece, err) &&
                    apply_sounds(disc, piece, code, err) &&
                    apply_physics(piece, stem, carp, carp_len, err);
     free(carp);

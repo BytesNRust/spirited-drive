@@ -1,7 +1,8 @@
 #!/bin/sh
 # SPDX-License-Identifier: GPL-3.0-or-later
-# tnfs-studio nfs2 list on a made-up disc (test_nfs2 writes it; nothing comes from a real one): as a folder and as an .iso.
-# usage: studio_nfs2.sh <tnfs-studio> <test_nfs2>
+# tnfs-studio nfs2 list and import on made-up discs (test_nfs2 and test_nfs2_model write them; nothing comes from a real one).
+# The import takes its donor from the game's CD: without one it is left out.
+# usage: studio_nfs2.sh <tnfs-studio> <test_nfs2> <test_nfs2_model> <original> <data>
 set -eu
 studio=$1
 work=$(mktemp -d "${TMPDIR:-/tmp}/tnfs_nfs2.XXXXXX")
@@ -34,4 +35,26 @@ if "$studio" nfs2 list "$work/nowhere" > "$work/out" 2>&1; then fail "a path tha
 if "$studio" nfs2 list > "$work/out" 2>&1; then fail "a list with no disc passed"; fi
 "$studio" nfs2 --help > "$work/out" 2>&1 || fail "no help"
 grep -q '^usage: tnfs-studio nfs2 list DISC' "$work/out" || fail "the help does not show the form"
+grep -q 'tnfs-studio nfs2 import DISC COD PIECE' "$work/out" || fail "the help does not show import"
+
+mkdir "$work/car"
+"$3" write "$work/car"
+car="$work/car/disc"
+if "$studio" nfs2 import "$car" none "$work/p-none" > "$work/out" 2>&1; then fail "a car that is not there was imported"; fi
+if "$studio" nfs2 import "$work/disc" f355 "$work/p-qfs" > "$work/out" 2>&1; then fail "textures that cannot be unpacked were imported"; fi
+if "$studio" nfs2 import "$car" f355 "$work/p-size" --wheel-size nope > "$work/out" 2>&1; then fail "a wheel size that is no number passed"; fi
+[ ! -e "$work/p-none" ] && [ ! -e "$work/p-qfs" ] && [ ! -e "$work/p-size" ] || fail "a refused import left a piece"
+
+donor=$(find "$4/" -iname DVIPER.CFM 2>/dev/null | head -n 1)
+if [ -z "$donor" ]; then echo "studio_nfs2 ok (no CD: import left out)"; exit 0; fi
+piece="$work/piece"
+"$studio" nfs2 import "$car" F355 "$piece" --data "$4" --port-data "$5" > "$work/out" 2>&1 || fail "import failed"
+for line in id=nfs2-f355 name=F355 stem=SF355; do grep -qx "$line" "$piece/mod.ini" || fail "mod.ini has no $line"; done
+cfm=$(find "$piece" -name SF355.CFM | head -n 1)
+[ -n "$cfm" ] || fail "no CFM"
+! cmp -s "$cfm" "$donor" || fail "the CFM is still the donor's"
+[ ! -e "$piece/disc_source" ] || fail "the converted model was left in the piece"
+grep -q '^paints=Red:' "$piece/mod.ini" || fail "the card offers no colours"
+[ -s "$piece/car_masks/SF355/body_mask.png" ] || fail "no mask: the colours would paint nothing"
+"$studio" validate "$piece" > "$work/out" 2>&1 || fail "the piece does not validate"
 echo "studio_nfs2 ok"

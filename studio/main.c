@@ -73,6 +73,7 @@ static void usage(FILE *to)
           "  tnfs-studio fam build SPEC --out FILE.FAM [--force]   (studio/fam_command.h)\n"
           "  tnfs-studio mod pack DIR OUT.zip [--force]\n"
           "  tnfs-studio nfs2 list DISC   (the cars of a Need for Speed II SE disc: its folder or .iso)\n"
+          "  tnfs-studio nfs2 import DISC COD PIECE\n"
           "  tnfs-studio nfs2 track DISC TRnn PIECE   (one of its tracks as a circuit mod)\n"
           "  tnfs-studio nfs3 list DISC   (the cars of a Need for Speed III disc: its folder or .iso)\n"
           "  tnfs-studio nfs3 import DISC COD PIECE   (one of them as a car mod)\n"
