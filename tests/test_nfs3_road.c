@@ -95,6 +95,28 @@ static void check_read_and_nodes(double tilt)
     free(out), free(tmpl), free(nodes);
 }
 
+/* a wall further than a node holds (31.875 m from the centre) comes in as far as it can: the track is still built */
+static void check_far_walls(void)
+{
+    size_t size = 0;
+    uint8_t *data = circle(0, &size);
+    for (int i = 0; i < POINTS; ++i) put_fixed(data + 24 + BLOCK0 + 8 + 36 * i + 32, 40);   /* the right wall */
+    Nfs3RoadPoint *points = NULL;
+    TrackGenNode *nodes = NULL;
+    int count = 0, made = 0;
+    ExchangeError err = {0};
+    CHECK(nfs3_road_read(data, size, &points, &count, &err));
+    free(data);
+    if (points != NULL) for (int i = 0; i < count; ++i) points[i].half = 14;   /* a wide road (NFS II gives its own): 14 m and 20 m more is past 31.875 */
+    if (points == NULL || !nfs3_road_nodes(points, count, 128, &nodes, &made, &err)) { free(points); return; }
+    CHECK(fabs(nodes[0].width + nodes[0].side[TRACK_GEN_RIGHT].barrier - 240) < 0.1);   /* 30 m from the centre */
+    uint8_t *tmpl = NULL, *out = NULL;
+    size_t tsize = 0, len = 0;
+    CHECK(track_template_generic(&tmpl, &tsize, &err));
+    CHECK(tmpl != NULL && track_generate_ring_turned(nodes, made, tmpl, tsize, &out, &len, &err));
+    free(out), free(tmpl), free(points), free(nodes);
+}
+
 static void check_refusals(void)
 {
     size_t size = 0;
@@ -189,6 +211,7 @@ int main(int argc, char **argv)
     check_speeds();
     check_read_and_nodes(sin(BANK_DEGREES * M_PI / 180));
     check_read_and_nodes(-sin(BANK_DEGREES * M_PI / 180));
+    check_far_walls();
     check_refusals();
     check_nodes_pinned();
     return TEST_REPORT();

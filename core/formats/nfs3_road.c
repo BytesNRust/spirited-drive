@@ -15,6 +15,7 @@ enum { FILE_HEADER = 16, BLOCK_HEADER = 8, BLOCK_VROAD = 15, VERSION = 11, RECOR
 #define HALF_WIDTH_MAX 6.0
 #define HALF_WIDTH_GEN 31.875   /* a node's width (0..255) in metres: the most a file's own half road can be */
 #define WALL_CLEARANCE 0.5      /* the road's edge stays this far inside the nearer wall */
+#define WALL_FAR_MOST 30.0      /* m from the centre: a node holds 31.875, and a template's uneven verges take some of it */
 
 static uint32_t u32(const uint8_t *p) { return (uint32_t)p[0] | (uint32_t)p[1] << 8 | (uint32_t)p[2] << 16 | (uint32_t)p[3] << 24; }
 static double fixed(const uint8_t *p) { return (int32_t)u32(p) / 65536.0; }
@@ -86,7 +87,7 @@ static Nfs3RoadPoint road_at(const Nfs3RoadPoint *points, const double *from, in
     return at;
 }
 
-static double barrier(double wall, double half) { return 8 * fmin(TRACK_GEN_SIDE_MAX / 8, fmax(0, wall - half)); }
+static double barrier(double wall, double half) { return 8 * fmax(0, fmin(TRACK_GEN_SIDE_MAX / 8, fmin(wall, WALL_FAR_MOST) - half)); }
 
 static void shape_node(TrackGenNode *node, const Nfs3RoadPoint *here, const Nfs3RoadPoint *next, const double start[3])
 {
