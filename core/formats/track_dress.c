@@ -1,0 +1,142 @@
+#include "formats/track_dress.h"
+
+#include "formats/tri.h"
+
+#include <limits.h>
+#include <stdlib.h>
+#include <string.h>
+
+enum { STRIPS = 10, SIDE = 5, BARE = -1, SEGMENT_TEXTURES = 0x0e, SEGMENT_FENCE = 0x0d };
+
+#define POINT_UNITS 128.0   /* a row point's step per unit of the node positions (track_gen.c) */
+
+typedef struct {
+    unsigned picture;
+    int uses;
+} Used;
+
+typedef struct {
+    double x, y, z;
+} At;
+
+static At step(At at, TriPoint p) { return (At){ at.x + p.x / POINT_UNITS, at.y + p.y / POINT_UNITS, at.z + p.z / POINT_UNITS }; }
+
+/* the value most of the `n` carry (the first of equals); BARE when all are */
+static long most(const long *v, int n)
+{
+    long best = BARE;
+    int best_votes = 0;
+    for (int i = 0; i < n; ++i) {
+        int votes = 0;
+        for (int k = 0; k < n; ++k) votes += v[k] == v[i];
+        if (v[i] != BARE && votes > best_votes) best = v[i], best_votes = votes;
+    }
+    return best;
+}
+
+/* what the ground under each of the segment's strips shows */
+static int segment_under(const Tri *tri, uint32_t s, const TrackDressGround *ground, long under[STRIPS])
+{
+    TriSegment seg;
+    if (tri_segment(tri, s, &seg) != TRI_OK) return 0;
+    long rows[STRIPS][TRI_NODES_PER_SEGMENT];
+    for (int row = 0; row < TRI_NODES_PER_SEGMENT; ++row) {
+        TriNode node;
+        if (tri_node(tri, s * TRI_NODES_PER_SEGMENT + (uint32_t)row, &node) != TRI_OK) return 0;
+        const At middle = step((At){ node.position.x / 65536.0, node.position.y / 65536.0, node.position.z / 65536.0 }, seg.rows[row].middle);
+        for (int side = 0; side < 2; ++side) {
+            const TriPoint *points = side == 0 ? seg.rows[row].right : seg.rows[row].left;
+            At from = middle;
+            for (int i = 0; i < SIDE; ++i) {
+                const At to = step(from, points[i]);
+                unsigned picture = 0;
+                const int found = ground->picture(ground->context, (from.x + to.x) / 2, (from.z + to.z) / 2, (from.y + to.y) / 2, &picture);
+                rows[side * SIDE + i][row] = found ? (long)picture : BARE;
+                from = to;
+            }
+        }
+    }
+    for (int k = 0; k < STRIPS; ++k) under[k] = most(rows[k], TRI_NODES_PER_SEGMENT);
+    return 1;
+}
+
+/* the pictures under the strips, the most used first (the first seen of equals); their number */
+static size_t count_uses(const long *under, size_t strips, Used *used)
+{
+    size_t n = 0;
+    for (size_t i = 0; i < strips; ++i) {
+        if (under[i] == BARE) continue;
+        size_t k = 0;
+        while (k < n && used[k].picture != (unsigned)under[i]) ++k;
+        if (k == n) used[n++] = (Used){ (unsigned)under[i], 0 };
+        used[k].uses++;
+    }
+    for (size_t i = 1; i < n; ++i)
+        for (size_t k = i; k > 0 && used[k].uses > used[k - 1].uses; --k) {
+            const Used u = used[k];
+            used[k] = used[k - 1], used[k - 1] = u;
+        }
+    return n;
+}
+
+/* the slot of `picture` among the first `kept`: its own, else the nearest in colour */
+static uint8_t slot_of(const TrackDressGround *ground, const unsigned *pictures, int kept, unsigned picture)
+{
+    for (int i = 0; i < kept; ++i)
+        if (pictures[i] == picture) return (uint8_t)i;
+    int want[3], best = 0;
+    long best_distance = LONG_MAX;
+    ground->colour(ground->context, picture, want);
+    for (int i = 0; i < kept; ++i) {
+        int have[3];
+        ground->colour(ground->context, pictures[i], have);
+        long distance = 0;
+        for (int c = 0; c < 3; ++c) distance += (long)(want[c] - have[c]) * (want[c] - have[c]);
+        if (distance < best_distance) best = i, best_distance = distance;
+    }
+    return (uint8_t)best;
+}
+
+static int write_slots(uint8_t *terrain, const long *under, uint32_t segments, const Used *used, size_t distinct, const TrackDressGround *ground,
+                       int max, unsigned *pictures, int *count)
+{
+    const int kept = distinct < (size_t)max ? (int)distinct : max;
+    for (int i = 0; i < kept; ++i) pictures[i] = used[i].picture;
+    int total = kept < TRACK_DRESS_LEAST ? TRACK_DRESS_LEAST : (kept + 2) / 3 * 3;
+    for (int i = kept; i < total; ++i) pictures[i] = pictures[i % kept];
+    for (uint32_t s = 0; s < segments; ++s) {
+        uint8_t *seg = terrain + (size_t)s * TRI_SEGMENT_SIZE;
+        seg[SEGMENT_FENCE] = 0;
+        for (int k = 0; k < STRIPS; ++k) {
+            const long u = under[(size_t)s * STRIPS + k];
+            seg[SEGMENT_TEXTURES + k] = u == BARE ? 0 : slot_of(ground, pictures, kept, (unsigned)u);
+        }
+    }
+    *count = total;
+    return 1;
+}
+
+int track_dress(uint8_t *tri_data, size_t size, const TrackDressGround *ground, int max, unsigned *pictures, int *count, ExchangeError *err)
+{
+    *count = 0;
+    Tri tri;
+    TriParts parts;
+    if (max < TRACK_DRESS_LEAST || max % 3 != 0 || tri_open(&tri, tri_data, size) != TRI_OK || tri_parts(&tri, &parts) != TRI_OK
+        || parts.segment_count == 0)
+        return exchange_fail(err, "the generated track cannot be dressed: it is not a usable TRI"), 0;
+    const size_t strips = (size_t)parts.segment_count * STRIPS;
+    long *under = malloc(strips * sizeof *under);
+    Used *used = malloc(strips * sizeof *used);
+    int ok = under != NULL && used != NULL;
+    if (!ok) exchange_fail(err, "out of memory");
+    for (uint32_t s = 0; ok && s < parts.segment_count; ++s)
+        if (!segment_under(&tri, s, ground, under + (size_t)s * STRIPS)) ok = 0, exchange_fail(err, "the generated track cannot be dressed: it is not a usable TRI");
+    if (ok) {
+        const size_t distinct = count_uses(under, strips, used);
+        if (distinct == 0) ok = 0, exchange_fail(err, "the track's ground shows no pictures");
+        else ok = write_slots(tri_data + (parts.terrain - tri_data), under, parts.segment_count, used, distinct, ground, max, pictures, count);
+    }
+    free(under);
+    free(used);
+    return ok;
+}

@@ -1,0 +1,27 @@
+/* A generated track's ground dressed with the pictures of the ground it was made over: each of a segment's ten terrain strips (formats/tri.h, texture[]) takes
+ * the picture that most of its rows stand on. The TRI's texture bytes then number the slots of the list given back (formats/fam_build.h per_letter: slot n * 3 +
+ * letter), and the donor's fences are taken away (they would show pictures the new FAM does not have). */
+#ifndef TNFS_TRACK_DRESS_H
+#define TNFS_TRACK_DRESS_H
+
+#include "formats/exchange.h"
+
+#include <stddef.h>
+#include <stdint.h>
+
+enum { TRACK_DRESS_LEAST = 6 };   /* two banks of three: the game takes a stage with fewer for a circuit */
+
+typedef struct {
+    /* 1 and the picture the ground at (x, z), the height nearest near_y, shows; 0 when there is no ground there */
+    int (*picture)(void *context, double x, double z, double near_y, unsigned *picture);
+    /* the picture's mean colour, for the ones that are left out */
+    void (*colour)(void *context, unsigned picture, int rgb[3]);
+    void *context;
+} TrackDressGround;
+
+/* Dresses `tri` in place with at most `max` pictures (a multiple of 3, at least TRACK_DRESS_LEAST), the most used; a strip of another takes the nearest in
+ * colour, one with no ground the most used. pictures[] (room for `max`) gets the slots, *count of them (a multiple of 3, at least TRACK_DRESS_LEAST: the last
+ * ones repeat when the ground has fewer). 0 with err when the TRI cannot be read or there is no ground anywhere. */
+int track_dress(uint8_t *tri, size_t size, const TrackDressGround *ground, int max, unsigned *pictures, int *count, ExchangeError *err);
+
+#endif

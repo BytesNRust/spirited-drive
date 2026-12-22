@@ -1,0 +1,119 @@
+/* A generated track dressed with the ground's pictures (core/formats/track_dress.c), on a TRI made here: every strip takes the picture under it, the fences go,
+ * a strip with no ground takes the most used, and past the limit a picture gives way to the nearest colour. No CD files. */
+#include "formats/track_dress.h"
+#include "formats/tri.h"
+#include "test.h"
+
+#include <math.h>
+#include <stdlib.h>
+#include <string.h>
+
+enum { SEGS = 2, SCENERY_AREA = TRI_SCENERY_MAX * TRI_SCENERY_SIZE, NONE = 0 };
+
+static void put_u32(uint8_t *p, uint32_t v) { for (int i = 0; i < 4; ++i) p[i] = (uint8_t)(v >> (8 * i)); }
+static void put_i16(uint8_t *p, int v) { p[0] = (uint8_t)v; p[1] = (uint8_t)(v >> 8); }
+
+/* every node at the origin; on each side five points 5 units apart, so strip k's middle is at x = 5k + 2.5 (the left ones negative) */
+static uint8_t *made_tri(size_t *size)
+{
+    uint8_t *header = calloc(1, TRI_HEADER_SIZE), *scenery = calloc(1, SCENERY_AREA), terrain[SEGS * TRI_SEGMENT_SIZE];
+    const uint8_t descriptors[TRI_DESCRIPTOR_SIZE] = { 0 };
+    header[0] = TRI_VERSION;
+    put_i16(header + 4, 16);
+    memset(terrain, 0, sizeof terrain);
+    for (int s = 0; s < SEGS; ++s) {
+        uint8_t *seg = terrain + s * TRI_SEGMENT_SIZE;
+        memcpy(seg, "TRKD", 4);
+        put_u32(seg + 4, TRI_SEGMENT_SIZE - 12);
+        seg[0x0d] = 0xc5;
+        memset(seg + 0x0e, 0x21, 10);
+        for (int row = 0; row < 4; ++row)
+            for (int k = 0; k < 5; ++k) {
+                put_i16(seg + 0x18 + 66 * row + 6 * (1 + k), 5 * 128);
+                put_i16(seg + 0x18 + 66 * row + 6 * (6 + k), -5 * 128);
+            }
+    }
+    const TriParts parts = { header, descriptors, 1, scenery, terrain, SEGS, NULL, 0 };
+    uint8_t *file = malloc(tri_write_size(&parts));
+    tri_write(&parts, file, tri_write_size(&parts), size);
+    free(header);
+    free(scenery);
+    return file;
+}
+
+/* what the ground shows under each strip: right 0..4, then left 0..4 */
+static int picture(void *context, double x, double z, double near_y, unsigned *out)
+{
+    const unsigned *under = context;
+    (void)z, (void)near_y;
+    const int k = (int)(fabs(x) / 5);
+    *out = under[(x < 0 ? 5 : 0) + (k < 5 ? k : 4)];
+    return *out != NONE;
+}
+
+static void colour(void *context, unsigned p, int rgb[3])
+{
+    (void)context;
+    rgb[0] = (int)p, rgb[1] = rgb[2] = 0;
+}
+
+/* dresses a made TRI over `under`; `shown` gets what each strip of the first segment now shows */
+static int dress(const unsigned under[10], int max, unsigned shown[10], int *count)
+{
+    size_t size = 0;
+    uint8_t *file = made_tri(&size);
+    unsigned pictures[24] = { 0 };
+    ExchangeError err;
+    const TrackDressGround ground = { picture, colour, (void *)under };
+    const int ok = track_dress(file, size, &ground, max, pictures, count, &err);
+    Tri tri;
+    TriSegment seg;
+    for (int s = 0; ok && s < SEGS; ++s) {
+        CHECK(tri_open(&tri, file, size) == TRI_OK && tri_segment(&tri, (uint32_t)s, &seg) == TRI_OK);
+        CHECK(seg.fence == 0);
+        for (int k = 0; k < 10; ++k) {
+            CHECK(seg.texture[k] < *count);
+            shown[k] = pictures[seg.texture[k] % 24];
+        }
+    }
+    free(file);
+    return ok;
+}
+
+static void test_under_each_strip(void)
+{
+    static const unsigned UNDER[10] = { 10, 10, 10, 10, 11, 12, 12, 12, 12, NONE };
+    static const unsigned WANT[10] = { 10, 10, 10, 10, 11, 12, 12, 12, 12, 10 };
+    unsigned shown[10] = { 0 };
+    int count = 0;
+    CHECK(dress(UNDER, 24, shown, &count));
+    CHECK(count == 6);
+    CHECK(memcmp(shown, WANT, sizeof WANT) == 0);
+}
+
+static void test_past_the_limit(void)
+{
+    static const unsigned UNDER[10] = { 10, 10, 20, 20, 30, 40, 50, 60, 33, 57 };
+    static const unsigned WANT[10] = { 10, 10, 20, 20, 30, 40, 50, 60, 30, 60 };
+    unsigned shown[10] = { 0 };
+    int count = 0;
+    CHECK(dress(UNDER, 6, shown, &count));
+    CHECK(count == 6);
+    CHECK(memcmp(shown, WANT, sizeof WANT) == 0);
+}
+
+static void test_no_ground(void)
+{
+    static const unsigned UNDER[10] = { NONE, NONE, NONE, NONE, NONE, NONE, NONE, NONE, NONE, NONE };
+    unsigned shown[10];
+    int count = 0;
+    CHECK(!dress(UNDER, 24, shown, &count));
+}
+
+int main(void)
+{
+    test_under_each_strip();
+    test_past_the_limit();
+    test_no_ground();
+    return TEST_REPORT();
+}
