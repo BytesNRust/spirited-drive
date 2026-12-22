@@ -6,6 +6,7 @@
 #include "test.h"
 
 #include <math.h>
+#include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 
@@ -112,8 +113,35 @@ static void check_refusals(void)
     free(data);
 }
 
-int main(void)
+/* the fewest segments (a power of two, as a circuit needs) that keep the nodes no further apart than the CD's */
+static void check_segments(void)
 {
+    static Nfs3RoadPoint p[5];
+    const double sides[] = { 100, 2513.0 / 4, 7982.0 / 4, 40000.0 / 4 };
+    const int want[] = { 32, 128, 512, 512 };
+    for (int s = 0; s < 4; ++s) {   /* a square of that side */
+        for (int i = 0; i < 4; ++i) p[i] = (Nfs3RoadPoint){ .position = { (i == 1 || i == 2) ? sides[s] : 0, 0, i >= 2 ? sides[s] : 0 } };
+        CHECK_EQ_INT(nfs3_road_segments(p, 4), want[s]);
+    }
+}
+
+/* a made-up disc: the folder DIR with one track, a level circle, for tests/studio_nfs3_track.sh */
+static int write_disc(const char *dir)
+{
+    size_t size = 0;
+    uint8_t *d = circle(0, &size);
+    char path[1024];
+    snprintf(path, sizeof path, "%s/GAMEDATA/TRACKS/TRK002/TR02.COL", dir);
+    FILE *f = fopen(path, "wb");
+    const int ok = f != NULL && fwrite(d, 1, size, f) == size && fclose(f) == 0;
+    free(d);
+    return ok ? 0 : 1;
+}
+
+int main(int argc, char **argv)
+{
+    if (argc == 3 && strcmp(argv[1], "--disc") == 0) return write_disc(argv[2]);
+    check_segments();
     check_read_and_nodes(sin(BANK_DEGREES * M_PI / 180));
     check_read_and_nodes(-sin(BANK_DEGREES * M_PI / 180));
     check_refusals();

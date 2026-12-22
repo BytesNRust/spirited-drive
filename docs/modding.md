@@ -304,6 +304,12 @@ A circuit's `.TRI` is a closed ring: its `circuit_segments` equals its segment c
 
 **The sky: `<STEM><n>INFO`.** One text file for each stage, the horizon and the light of its times of day: CR LF lines, the values one to a line, lines that begin with `#` and blank lines skipped (a comment before each value, as the CD's files have). In this order: the horizon's vertical offset, z offset, height and radius, each near then far (decimals, `48` or `0.25`); the sky's top colour, then its bottom colour (`r g b`, each 0 to 31); the ring type (`1` a 3D sky ring, `0` a flat horizon bitmap), the ring's y offset and its height; then three groups of five numbers, the tint of the three times of day the game numbers 0, 1 and 2 (red, green, blue, saturation and brightness), and a last flag, `1` to turn the ring on. A file with fewer values than that is read short, with the last line standing for the rest: keep all of them. The game reads this file for a time of day other than 1. An added track races at time 1 (midday), and there the file counts once you have edited it, that is, once its values differ from the INFO of the track named by `looks_like=`, or from the template's for a track without it (a changed comment alone does not count); unedited, the sky is the one it always had. With `looks_like=` only the values you changed are applied, over that track's own midday sky (the CD's files do not hold it); a track without it takes the whole file. [game/race/track_info.h](../game/race/track_info.h) is the reference. `--template` copies the template track's INFO, `--generic` writes the one the port's template comes with.
 
+### A track from your Need for Speed III disc
+
+    tnfs-studio nfs3 track DISC TRKnnn DIR [--donor SLOT] [--id ID] [--name NAME] --data original
+
+DISC is your own disc (the folder that holds `GAMEDATA`, or its `.iso`), only read, and `TRKnnn` a folder of its `GAMEDATA/TRACKS`. DIR gets a circuit piece with that track's road: its bends, climbs and banking. The ground, the roadside art and the walls' look are those of `--donor`, a track of your CD (default `AL1`): the disc's scenery is not imported yet.
+
 ### Art for a generic track
 
 `tnfs-studio fam build SPEC --out FILE.FAM [--force]` makes a track's art file from PNG pictures. SPEC is a text file, one picture per line in the order the file takes them; paths are relative to the SPEC's folder; `#` starts a comment:
