@@ -133,10 +133,10 @@ float wiper_scene_wheel_x(const uint8_t *zone)
     return right < 0 ? -1.0f : (float)(left + right) / 2.0f;
 }
 
-/* the dash's middle is drawn 1:1 about the frame's centre (screen_dash_x): its columns move by half the width the frame has over 640 */
+/* the dash's middle is drawn 1:1 about the frame's centre (screen_dash_x): its columns move by half the width the frame has over 640, and then as the field of view's zoom moves them */
 float wiper_scene_frame_x(int width, float dash_x)
 {
-    return width <= SCREEN_W ? dash_x : dash_x + (float)(width - SCREEN_W) / 2.0f;
+    return width <= SCREEN_W ? dash_x : (float)screen_dash_frame_x(width, dash_x + (width - SCREEN_W) / 2.0);
 }
 
 void wiper_scene_measure(const uint8_t *map, int width, float wheel_x, WiperBlade blades[WIPER_BLADES], float *span_out)

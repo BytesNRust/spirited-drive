@@ -1,7 +1,9 @@
 /* The wide screen's calculations (screen_layout.h). Port glue: nothing here is the original's. */
 #include "game/viewer/screen_layout.h"
+#include "game/viewer/dash_wide.h"
 
 #include <math.h>
+#include <stdlib.h>
 
 enum {
     HIGH_MODE = 1,              /* race_view_layouts[1]: the 640 x 480 mode */
@@ -113,9 +115,46 @@ static int dash_extended;
 
 void screen_dash_extend(int on) { dash_extended = on != 0; }
 
+/* the field of view's steps over which the dash zooms, and how much the lens itself grows the picture at the narrow end */
+#define ZOOM_STEPS 10
+#define ZOOM_NARROW 1.24
+
+static double dash_zoom = 1.0;
+
+void screen_dash_zoom(double zoom) { dash_zoom = zoom; }
+double screen_dash_zoom_now(void) { return dash_zoom; }
+
+double screen_dash_zoom_for(int width, int fov_adjust)
+{
+    if (width <= ORIGINAL_WIDTH || fov_adjust == 0) return 1.0;
+    const int steps = abs(fov_adjust) < ZOOM_STEPS ? abs(fov_adjust) : ZOOM_STEPS;
+    const double end = fov_adjust < 0 ? ZOOM_NARROW : width < DASH_WIDE_W ? (double)width / DASH_WIDE_W : 1.0;
+    return 1.0 + (end - 1.0) * steps / ZOOM_STEPS;
+}
+
+double screen_dash_rest_x(int width, double x) { return width / 2.0 + (x - width / 2.0) / dash_zoom; }
+double screen_dash_rest_y(double y) { return SCREEN_HEIGHT - (SCREEN_HEIGHT - y) / dash_zoom; }
+double screen_dash_frame_x(int width, double rest_x) { return width / 2.0 + (rest_x - width / 2.0) * dash_zoom; }
+double screen_dash_frame_y(double rest_y) { return SCREEN_HEIGHT - (SCREEN_HEIGHT - rest_y) * dash_zoom; }
+
+int screen_dash_rest_row(int y) { return (int)floor(screen_dash_rest_y(y + 0.5)); }
+
+const int *screen_dash_rest_columns(int width)
+{
+    static int columns[SCREEN_DASH_MOST_WIDTH], made = -1;
+    static double made_zoom;
+    if (width > SCREEN_DASH_MOST_WIDTH) width = SCREEN_DASH_MOST_WIDTH;
+    if (width != made || dash_zoom != made_zoom) {
+        for (int x = 0; x < width; x++) columns[x] = (int)floor(screen_dash_rest_x(width, x + 0.5));
+        made = width, made_zoom = dash_zoom;
+    }
+    return columns;
+}
+
 double screen_dash_pos(int width, double x)
 {
     if (width <= ORIGINAL_WIDTH) return x;
+    x = screen_dash_rest_x(width, x);
     const double half = ORIGINAL_WIDTH / 2.0, from_centre = x - width / 2.0;
     if (dash_extended) return half + from_centre;
     const double a = fabs(from_centre), edge = width / 2.0;
@@ -134,10 +173,11 @@ int screen_dash_x(int width, int x)
 const int *screen_dash_columns(int width)
 {
     static int columns[SCREEN_DASH_MOST_WIDTH], made = -1, made_extended;
+    static double made_zoom;
     if (width > SCREEN_DASH_MOST_WIDTH) width = SCREEN_DASH_MOST_WIDTH;
-    if (width != made || dash_extended != made_extended) {
+    if (width != made || dash_extended != made_extended || dash_zoom != made_zoom) {
         for (int x = 0; x < width; x++) columns[x] = screen_dash_x(width, x);
-        made = width, made_extended = dash_extended;
+        made = width, made_extended = dash_extended, made_zoom = dash_zoom;
     }
     return columns;
 }
@@ -149,6 +189,7 @@ int screen_light_x(int width, int i)
 
 int screen_dash_y(int y)
 {
+    y = screen_dash_rest_row(y);
     return y < DASH_DROP + HUD_BAR_HEIGHT ? HUD_BAR_HEIGHT : y - DASH_DROP;
 }
 

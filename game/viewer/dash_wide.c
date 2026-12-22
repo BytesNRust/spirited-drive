@@ -1,4 +1,5 @@
 #include "game/viewer/dash_wide.h"
+#include "game/viewer/screen_layout.h"
 
 #include "formats/car_paint.h"
 
@@ -89,8 +90,8 @@ void dash_wide_colours(DashWide *d, const uint8_t palette[768], const uint8_t us
 /* the art's pixel under the frame's (x, y); -1 outside the art */
 static int under(int x, int y, int width, int drop)
 {
-    const int ax = x + (DASH_WIDE_W - width) / 2, ay = y + DASH_WIDE_Y - drop;
-    return ax >= 0 && ax < DASH_WIDE_W && ay >= 0 && ay < DASH_WIDE_H ? ay * DASH_WIDE_W + ax : -1;
+    const int ax = x + (DASH_WIDE_W - width) / 2, up = y + DASH_WIDE_Y - drop, ay = up < 0 ? 0 : up;
+    return ax >= 0 && ax < DASH_WIDE_W && ay < DASH_WIDE_H ? ay * DASH_WIDE_W + ax : -1;
 }
 
 /* the art's pixel `at` over *px; `clear` (the frame shows the 3D there) is not blended: covered from half the alpha up */
@@ -110,10 +111,12 @@ static void over(const DashWide *d, uint8_t *px, int at, int clear)
 void dash_wide_rows(const DashWide *d, uint8_t *canvas, int width, int drop, uint8_t key, int top, int bottom)
 {
     if (!d->made) return;
+    const int *const column = screen_dash_rest_columns(width);
     for (int y = top; y < bottom; y++) {
         uint8_t *const row = canvas + (size_t)y * (size_t)width;
+        const int rest = screen_dash_rest_row(y);
         for (int x = 0; x < width; x++) {
-            const int at = under(x, y, width, drop);
+            const int at = under(column[x], rest, width, drop);
             if (at >= 0) over(d, row + x, at, row[x] == key);
         }
     }
@@ -122,9 +125,11 @@ void dash_wide_rows(const DashWide *d, uint8_t *canvas, int width, int drop, uin
 void dash_wide_grab(const DashWide *d, uint8_t *out, int x, int y, int w, int h, int width, int drop)
 {
     if (!d->made) return;
+    const int *const column = screen_dash_rest_columns(width);
     for (int j = 0; j < h; j++)
         for (int i = 0; i < w; i++) {
-            const int at = under(x + i, y + j, width, drop);
+            if (x + i < 0 || x + i >= width) continue;
+            const int at = under(column[x + i], screen_dash_rest_row(y + j), width, drop);
             if (at >= 0) over(d, out + j * w + i, at, 0);
         }
 }
@@ -132,9 +137,10 @@ void dash_wide_grab(const DashWide *d, uint8_t *out, int x, int y, int w, int h,
 void dash_wide_class_rows(const DashWide *d, uint8_t *classes, int width, int drop, uint8_t cls, int top, int bottom)
 {
     if (d->rgba == NULL) return;
+    const int *const column = screen_dash_rest_columns(width);
     for (int y = top; y < bottom; y++)
         for (int x = 0; x < width; x++) {
-            const int at = under(x, y, width, drop);
+            const int at = under(column[x], screen_dash_rest_row(y), width, drop);
             if (at >= 0 && d->rgba[(size_t)at * 4 + 3] >= 128) classes[(size_t)y * (size_t)width + x] = cls;
         }
 }
@@ -269,12 +275,13 @@ void dash_wide_blade_rows(const DashWide *d, uint8_t *canvas, int width, int dro
 {
     if (!d->made || pose->scale <= 0.0f) return;
     const float c = cosf(pose->turn) / pose->scale, s = sinf(pose->turn) / pose->scale;
+    const int *const column = screen_dash_rest_columns(width);
     for (int y = top; y < bottom; y++) {
         uint8_t *const row = canvas + (size_t)y * (size_t)width;
-        const float up = pose->y - (float)(y + DASH_WIDE_Y - drop);
+        const float up = pose->y - (float)(screen_dash_rest_row(y) + DASH_WIDE_Y - drop);
         for (int x = 0; x < width; x++) {
             if (only >= 0 && row[x] != only) continue;
-            const float right = (float)(x + (DASH_WIDE_W - width) / 2) - pose->x;
+            const float right = (float)(column[x] + (DASH_WIDE_W - width) / 2) - pose->x;
             /* back by the turn: where this pixel is in the picture */
             const int sx = (int)lrintf(pose->x + c * right + s * up);
             const int sy = (int)lrintf(pose->y - (c * up - s * right));

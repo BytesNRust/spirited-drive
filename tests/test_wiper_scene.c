@@ -194,5 +194,10 @@ int main(void)
     test_the_frame_glass_of_a_dash_with_wide_art();
     test_the_edges_are_read_from_the_map();
     test_the_pair_is_placed_on_the_glass_the_frame_shows();
+    /* a dash zoomed by the field of view: the point goes where the zoom about the bottom middle puts it */
+    screen_dash_zoom(1.25);
+    CHECK(wiper_scene_frame_x(WIDE, 326.5f) == (float)screen_dash_frame_x(WIDE, 326.5 + (WIDE - SCREEN_W) / 2.0));
+    CHECK(wiper_scene_frame_x(WIDE, 326.5f) != 326.5f + (WIDE - SCREEN_W) / 2.0f);
+    screen_dash_zoom(1.0);
     return TEST_REPORT();
 }
