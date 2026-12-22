@@ -2,7 +2,7 @@
  * and the pictures of its .QFS (GameData/Tracks/PC/TRnn0.QFS).
  *
  * The .COL (formats/nfs2_road.h) block 2 is the texture table: records of 10 bytes, u16 the QFS's entry number first; a polygon's texture (formats/nfs2_trk.h)
- * is an index into it. The QFS is an SHPI (formats/fsh.h) of 8-bit pictures named by their number ("0000"), all under the one palette "_pal": 24-bit RGB, as
+ * is an index into it. The QFS is an SHPI (formats/fsh.h) of 8-bit pictures named by their number ("0000"), all under the one palette "!pal": 24-bit RGB, as
  * many colours as its width; a pixel of an index past them is see-through. */
 #ifndef TNFS_NFS2_ART_H
 #define TNFS_NFS2_ART_H
