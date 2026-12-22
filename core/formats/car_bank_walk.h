@@ -10,7 +10,7 @@
 #include <stddef.h>
 #include <stdint.h>
 
-enum { CAR_BANK_MAX_TEXTURES = 32 };
+enum { CAR_BANK_MAX_TEXTURES = 128 };   /* the CD's cars have few; an added or imported car more (Over Drivin's over forty) */
 
 /* what the `bank` callback knows of the bank beside the texture list: its detail level (0 high, 1 low) and the textures' names, in the list's order */
 typedef struct {
