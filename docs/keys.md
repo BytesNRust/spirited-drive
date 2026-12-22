@@ -99,4 +99,5 @@ The other screens (the menus of Game Mode, Options, Graphics Detail and Customiz
 - Shift + Esc while a playback runs drops the playback (`race_schedule.c`); what a player sees was not traced.
 - Alt + M flips `w4c2d80` in the race keys' state. Its effect was not traced.
 - The replay controls on a pad: the D-pad steps the cursor over the eight buttons, A presses it, B (the menu cancel) leaves the replay as Esc does (after the first moments), and Start leaves it too. The camera keys have no traced effect, so they have no pad button.
+- Restomod only: a replay plays with television cameras (posts beside the road and two helicopter shots, chosen automatically). The camera button of the replay controls goes round auto, the posts that turn after the car, the fixed one, the two helicopter shots and the race's own camera views; the view buttons take any car, rivals included.
 - The keys of the replay controls and of the editor are not listed here.
