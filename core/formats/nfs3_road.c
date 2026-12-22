@@ -6,6 +6,8 @@
 
 #define CD_SPACING 6.03   /* m between the road nodes of the CD's tracks */
 #define SEGMENTS_MOST 512
+#define BEND_WINDOW 24.0    /* m: the stretch a bend is measured over (4 of the CD's nodes) */
+#define BEND_AHEAD 145.0    /* m: how far a segment looks for it */
 
 enum { FILE_HEADER = 16, BLOCK_HEADER = 8, BLOCK_VROAD = 15, VERSION = 11, RECORD = 36, MIN_POINTS = 4 };
 
@@ -138,4 +140,33 @@ int nfs3_road_segments(const Nfs3RoadPoint *points, int point_count)
     int segments = 8;
     while (segments < SEGMENTS_MOST && length / (4 * segments) > CD_SPACING) segments *= 2;
     return segments;
+}
+
+/* The CD's own speed entries by bend: the medians over its nine stages, one row for each 3 degrees of the sharpest turn of 24 m within 145 m. */
+static const uint8_t BEND_SPEEDS[][3] = { { 67, 27, 44 }, { 56, 27, 36 }, { 52, 27, 32 }, { 46, 27, 30 }, { 43, 27, 28 }, { 42, 27, 28 },
+                                          { 41, 27, 28 }, { 41, 27, 27 }, { 41, 27, 27 }, { 36, 27, 27 }, { 33, 27, 20 } };
+
+void nfs3_road_speeds(const TrackGenNode *nodes, int count, uint8_t *speeds)
+{
+    const int ring = count - 1, rows = (int)(sizeof BEND_SPEEDS / sizeof BEND_SPEEDS[0]);
+    double length = 0;
+    for (int i = 0; i < ring; ++i) {
+        const double dx = (nodes[i + 1].position[0] - nodes[i].position[0]) / 65536.0, dy = (nodes[i + 1].position[1] - nodes[i].position[1]) / 65536.0,
+                     dz = (nodes[i + 1].position[2] - nodes[i].position[2]) / 65536.0;
+        length += sqrt(dx * dx + dy * dy + dz * dz);
+    }
+    const double spacing = length > 0 ? length / ring : CD_SPACING;
+    int window = (int)(BEND_WINDOW / spacing + 0.5), ahead = (int)(BEND_AHEAD / spacing + 0.5);
+    if (window < 1) window = 1;
+    for (int s = 0; s < ring / 4; ++s) {
+        double most = 0;
+        for (int j = 0; j + window <= ahead; ++j) {
+            double turn = fabs(nodes[(4 * s + j + window) % ring].heading - nodes[(4 * s + j) % ring].heading);
+            if (turn > 0x2000) turn = 0x4000 - turn;
+            if (turn > most) most = turn;
+        }
+        int row = (int)(most * 360 / 0x4000 / 3);
+        if (row >= rows) row = rows - 1;
+        memcpy(speeds + 3 * s, BEND_SPEEDS[row], 3);
+    }
 }

@@ -24,6 +24,9 @@ piece="$work/piece"
 for line in id=nfs3-trk002 kind=circuit "name=NFS III TRK002" stem=N002; do
     grep -qx "$line" "$piece/mod.ini" 2>/dev/null || fail "mod.ini lacks $line: $(cat "$piece/mod.ini" 2>/dev/null)"
 done
+# the computer's speeds come from the road's bends (this circle turns about 3.5 degrees in 24 m: 56 27 36), not one entry of the CD's template for all
+speeds=$(od -An -tu1 -j $((0x15b0c)) -N 6 "$piece/SIMDATA/MISC/N0021.TRI" | tr -s ' \n' ' ')
+[ "$speeds" = " 56 27 36 56 27 36 " ] || fail "the computer's speeds are '$speeds'"
 "$studio" validate "$piece" >"$work/log" 2>&1 || fail "it does not validate: $(cat "$work/log")"
 grep -q '^error' "$work/log" && fail "validate reported errors: $(cat "$work/log")"
 "$studio" nfs3 track "$disc" TRK002 "$piece" --data "$orig" >/dev/null 2>"$work/log" && fail "a second run overwrote the piece"

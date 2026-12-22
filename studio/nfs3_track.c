@@ -48,11 +48,19 @@ int nfs3_track_command(int argc, char **argv, ExchangeError *err)
     if (col == NULL) return 0;
     Nfs3RoadPoint *points = NULL;
     TrackGenNode *nodes = NULL;
+    uint8_t *speeds = NULL;
     int point_count = 0, count = 0;
-    const int ok = nfs3_road_read(col, size, &points, &point_count, err) &&
+    int ok = nfs3_road_read(col, size, &points, &point_count, err) &&
                    nfs3_road_nodes(points, point_count, nfs3_road_segments(points, point_count), &nodes, &count, err) &&
-                   track_new_ring(nodes, count, donor, data, stem, id != NULL ? id : own_id, name != NULL ? name : own_name, piece, force, err);
+                   (speeds = malloc(3 * (size_t)((count - 1) / 4))) != NULL;
+    if (ok) {
+        nfs3_road_speeds(nodes, count, speeds);
+        ok = track_new_ring(nodes, count, speeds, donor, data, stem, id != NULL ? id : own_id, name != NULL ? name : own_name, piece, force, err);
+    } else if (err->message[0] == '\0') {
+        exchange_fail(err, "out of memory");
+    }
     free(col);
+    free(speeds);
     free(points);
     free(nodes);
     return ok;
