@@ -84,6 +84,7 @@ static void the_lamp_key_is_a_red_lamp(void)
     ShpiDescEntry e[8];
     size_t count = 0;
     CHECK_EQ_INT(shpi_describe(bank, n, e, 8, &count, &err), 1);
+    CHECK_EQ_INT(e[2].data[2], 0xfe);   /* the race's lamp entry, which it lights by day too */
     const uint8_t *lamp = e[0].data + 3 * e[2].data[2];
     CHECK_EQ_INT(lamp[0], 144);
     CHECK_EQ_INT(lamp[1], 16);

@@ -1,6 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /* port: see od1_bank.h. Every offset is checked against the buffer before it is read: the files come from outside. */
 #include "formats/od1_bank.h"
+#include "formats/car_brake_lamp.h"
 #include "formats/car_mask_codec.h"
 #include "formats/shpi_build.h"
 
@@ -26,7 +27,7 @@ static int index_of(Palette *pal, uint32_t v)
 {
     if (v == 0) return 0xFF;
     v &= 0x7FFF;
-    if (v == LAMP_KEY) v = LAMP_RED;
+    if (v == LAMP_KEY) return CAR_BRAKE_LAMP_ENTRY;
     for (int i = 0; i < pal->count; i++)
         if (pal->colour[i] == v) return i;
     if (pal->count == COLOURS_MOST) return -1;
@@ -150,6 +151,8 @@ int od1_bank(const uint8_t *psh, size_t size, uint8_t **out, size_t *out_size, E
         /* 0xFA..0xFF as the PC's own cars have them: the lights and the see-through index */
         static const uint8_t FIXED[6 * 3] = { 48, 8, 16, 164, 56, 72, 148, 64, 72, 140, 56, 64, 172, 252, 64, 0, 0, 252 };
         memcpy(palette + 3 * 0xFA, FIXED, sizeof FIXED);
+        /* the lamp's marker takes the entry the race lights and unlights by its index, as on the PC's own cars */
+        for (int c = 0; c < 3; c++) palette[3 * CAR_BRAKE_LAMP_ENTRY + c] = (uint8_t)(((LAMP_RED >> (5 * c)) & 31) << 3);
         memcpy(entries[0].name, "!PAL", 4);
         entries[0].type = 0x24, entries[0].width = 256, entries[0].height = 3, entries[0].misc[0] = 256;
         entries[0].data = palette, entries[0].block_size = SHPI_BLOCK_AUTO;
