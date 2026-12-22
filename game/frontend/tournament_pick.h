@@ -40,4 +40,28 @@ int tournament_pick_track_step(const int *tracks, int n, int track, int directio
 int tournament_pick_car(const TournamentEntry *e, const TournamentIni *t, const TournamentProgress *p, const Edition *edition, int car,
                         int direction);
 
+/* The tournament card's state: the entries, the one shown and, for a tournament of the port's, its file and the player's progress */
+typedef struct {
+    TournamentEntry entry[TOURNAMENT_ENTRIES];
+    int n, at;
+    TournamentIni ini;
+    TournamentProgress progress;
+} TournamentCards;
+
+/* the cards read again (a zeroed struct the first time): the entry shown before stays when it is still there, else the class of `track` */
+void tournament_cards_open(TournamentCards *c, const Edition *edition, int track);
+/* the entry one `direction` on */
+void tournament_cards_step(TournamentCards *c, int direction);
+/* 1 when the entry shown is a tournament of the port's, not a class of the original's */
+int tournament_cards_cup(const TournamentCards *c);
+/* the entry's name: "Class A", or the tournament's */
+const char *tournament_cards_name(const TournamentCards *c);
+int tournament_cards_tracks(const TournamentCards *c, int lost_vegas, int out[TOURNAMENT_ENTRY_TRACKS]);
+/* as tournament_pick_car, for the entry shown */
+int tournament_cards_car(const TournamentCards *c, const Edition *edition, int car, int direction);
+/* 1 when a tournament of the port's has `track`'s race run and is not over */
+int tournament_cards_ran(const TournamentCards *c, int track);
+/* the race of the tournament shown on `track` with its conditions; NULL: none */
+const TournamentRace *tournament_cards_race(const TournamentCards *c, int track);
+
 #endif

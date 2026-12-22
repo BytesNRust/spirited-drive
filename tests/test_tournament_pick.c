@@ -105,6 +105,41 @@ static void test_the_cars(void)
     CHECK_EQ_INT(tournament_pick_car(&own, &locked, &p, NULL, 4, 1), 5);
 }
 
+static void test_the_cards(void)
+{
+    static TournamentCards c;
+    int got[TOURNAMENT_ENTRY_TRACKS];
+    tournament_cards_open(&c, NULL, 1);   /* coastal: class B */
+    CHECK_EQ_INT(c.n, 6);
+    CHECK(!tournament_cards_cup(&c));
+    CHECK(strcmp(tournament_cards_name(&c), "Class B") == 0);
+    CHECK_EQ_INT(tournament_cards_tracks(&c, 0, got), 3);
+    CHECK_EQ_INT(tournament_cards_car(&c, NULL, 7, 0), 3);
+    CHECK_EQ_INT(tournament_cards_ran(&c, 1), 0);
+    CHECK(tournament_cards_race(&c, 1) == NULL);
+
+    tournament_cards_step(&c, 1);
+    tournament_cards_step(&c, 1);   /* the first tournament of ours */
+    CHECK(tournament_cards_cup(&c));
+    CHECK(strcmp(tournament_cards_name(&c), "Circuit Cup") == 0);
+    CHECK_EQ_INT(tournament_cards_tracks(&c, 0, got), 5);
+    CHECK(tournament_cards_race(&c, 3) != NULL && strcmp(tournament_cards_race(&c, 3)->track, "rusty") == 0);
+    CHECK(tournament_cards_race(&c, 0) == NULL);
+    tournament_cards_open(&c, NULL, 1);   /* the same entry stays */
+    CHECK(strcmp(tournament_cards_name(&c), "Circuit Cup") == 0);
+
+    int16_t points[TOURNAMENT_RACERS] = { 20 };
+    TournamentProgress p = c.progress;
+    CHECK_EQ_INT(tournament_progress_race(&p, &c.ini, "rusty", 2, points), 0);
+    CHECK(tournament_progress_save("circuit-cup", &p));
+    tournament_cards_open(&c, NULL, 0);
+    CHECK_EQ_INT(c.progress.done, 1);
+    CHECK_EQ_INT(tournament_cards_ran(&c, 3), 1);
+    CHECK_EQ_INT(tournament_cards_tracks(&c, 0, got), 4);
+    tournament_cards_step(&c, -1);
+    CHECK(strcmp(tournament_cards_name(&c), "Class C") == 0);
+}
+
 int main(void)
 {
     char base[256], cmd[400];
@@ -115,6 +150,7 @@ int main(void)
     test_the_entries();
     test_the_tracks();
     test_the_cars();
+    test_the_cards();
     snprintf(cmd, sizeof cmd, "rm -rf '%s'", base);
     if (system(cmd) != 0) fprintf(stderr, "could not remove %s\n", base);
     return TEST_REPORT();

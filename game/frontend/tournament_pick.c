@@ -97,3 +97,59 @@ int tournament_pick_car(const TournamentEntry *e, const TournamentIni *t, const 
     }
     return car;
 }
+
+static void show(TournamentCards *c, int at)
+{
+    c->at = at;
+    c->ini = (TournamentIni){ 0 };
+    c->progress = (TournamentProgress){ .car = -1 };
+    char why[160];
+    if (!tournament_cards_cup(c) || !tournament_load(c->entry[at].id, &c->ini, why, sizeof why)) return;
+    c->progress = tournament_progress_load(c->entry[at].id);
+}
+
+void tournament_cards_open(TournamentCards *c, const Edition *edition, int track)
+{
+    const int had = c->n > 0;
+    const TournamentEntry was = had ? c->entry[c->at] : (TournamentEntry){ 0 };
+    c->n = tournament_pick_entries(c->entry, TOURNAMENT_ENTRIES, 1, edition);
+    const int cls = tournament_pick_class(track);
+    int at = cls > 0 ? cls : 0;
+    for (int i = 0; had && i < c->n; i++)
+        if (c->entry[i].original == was.original && c->entry[i].cls == was.cls && strcmp(c->entry[i].id, was.id) == 0) at = i;
+    show(c, at);
+}
+
+void tournament_cards_step(TournamentCards *c, int direction) { show(c, tournament_pick_step(c->n, c->at, direction)); }
+
+int tournament_cards_cup(const TournamentCards *c) { return c->n > 0 && !c->entry[c->at].original; }
+
+const char *tournament_cards_name(const TournamentCards *c)
+{
+    static const char *const CLASSES[3] = { "Class A", "Class B", "Class C" };
+    if (c->n == 0) return "";
+    return tournament_cards_cup(c) ? c->ini.name : CLASSES[c->entry[c->at].cls];
+}
+
+int tournament_cards_tracks(const TournamentCards *c, int lost_vegas, int out[TOURNAMENT_ENTRY_TRACKS])
+{
+    return c->n > 0 ? tournament_pick_tracks(&c->entry[c->at], &c->ini, &c->progress, lost_vegas, out) : 0;
+}
+
+int tournament_cards_car(const TournamentCards *c, const Edition *edition, int car, int direction)
+{
+    return c->n > 0 ? tournament_pick_car(&c->entry[c->at], &c->ini, &c->progress, edition, car, direction) : car;
+}
+
+const TournamentRace *tournament_cards_race(const TournamentCards *c, int track)
+{
+    for (int i = 0; tournament_cards_cup(c) && i < c->ini.races; i++)
+        if (stock_track_of_id(c->ini.race[i].track) == track) return &c->ini.race[i];
+    return NULL;
+}
+
+int tournament_cards_ran(const TournamentCards *c, int track)
+{
+    const TournamentRace *const r = tournament_cards_race(c, track);
+    return r != NULL && c->progress.done < c->ini.races && tournament_progress_ran(&c->progress, r->track);
+}
