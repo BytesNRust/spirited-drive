@@ -3,7 +3,7 @@
 #include <math.h>
 #include <string.h>
 
-static const float MIN_WATER_SPEED = 8.0f, MIN_GRAVEL_SPEED = 6.0f, MIN_EARTH_SPEED = 3.0f;
+static const float MIN_WATER_SPEED = 8.0f, MIN_GRAVEL_SPEED = 6.0f, MIN_EARTH_SPEED = 3.0f, STANDING_SPEED = 0.5f;
 
 static uint32_t hash2(uint32_t a, uint32_t b)
 {
@@ -27,7 +27,8 @@ static const Physics PHYSICS[SPRAY_V4_KINDS] = {
     [SPRAY_V4_DROP]   = { 9.8f, 0.8f, 0.5f, 0.7f, 0.8f, 1 },   /* a cluster grows a little as it goes */
     [SPRAY_V4_EARTH]  = { 0.0f, 0.0f, 0.95f, 0.8f, 3.2f, 0 },
     [SPRAY_V4_SNOW]   = { 0.9f, 0.0f, 0.75f, 0.8f, 2.4f, 0 },
-    [SPRAY_V4_CLUMP]  = { 9.8f, 0.3f, 0.95f, 1.0f, 0.0f, 1 }
+    [SPRAY_V4_CLUMP]  = { 9.8f, 0.3f, 0.95f, 1.0f, 0.0f, 1 },
+    [SPRAY_V4_VAPOUR] = { 0.0f, 0.8f, 0.35f, 1.0f, 2.5f, 0 }
 };
 
 static SprayV4Particle *take(SprayV4 *s, const SprayV4Emit *e, SprayV4Kind kind, int life, const float at[3], float slope)
@@ -144,6 +145,18 @@ static int snow(SprayV4 *s, const SprayV4Emit *e, float slope)
     return n;
 }
 
+/* one small puff now and then at the pipe: it rises, drifts back and thins out in a second */
+static int vapour(SprayV4 *s, const SprayV4Emit *e)
+{
+    static const uint32_t EVERY[4] = { 0, 6, 4, 2 };   /* simulation steps a puff, by the amount */
+    if (e->vapour <= 0 || e->vapour > 3 || e->speed >= STANDING_SPEED || e->speed <= -STANDING_SPEED || e->tick / 2u % EVERY[e->vapour] != 0) return 0;
+    const uint32_t h = hash2((uint32_t)e->car + 77u, e->tick * 3u + 41u);
+    SprayV4Particle *p = take(s, e, SPRAY_V4_VAPOUR, 60, e->pipe, 0.0f);
+    throw_at(p, e, 0.5f, (unit(h, 0) - 0.5f) * 0.2f, 0.3f + 0.15f * unit(h, 8));
+    p->size = 0.1f + 0.05f * unit(h, 16);
+    return 1;
+}
+
 int spray_v4_emit(SprayV4 *s, const SprayV4Emit *e)
 {
     if (e->car < 0 || e->car >= SPRAY_V4_CARS) return 0;
@@ -161,6 +174,7 @@ int spray_v4_emit(SprayV4 *s, const SprayV4Emit *e)
     }
     memcpy(s->last_foot[e->car], foot, sizeof foot), s->has_foot[e->car] = 1;
     if (!e->on_ground) return 0;
+    if (vapour(s, e) != 0) return 1;
     switch (e->surface) {
     case SPRAY_V4_WATER:     return e->speed >= MIN_WATER_SPEED ? water(s, e, slope) : 0;
     case SPRAY_V4_ON_GRAVEL: return e->speed >= MIN_GRAVEL_SPEED ? gravel(s, e, slope) : 0;
