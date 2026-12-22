@@ -121,6 +121,56 @@ static void the_mask_is_where_the_road_shows(void)
 }
 
 /* the game paints the dials' boxes over the wheel, so each wheel frame brings the piece of itself that lies on each box */
+/* where the PS1 game puts them (its program: the board at (-16, 128), the wheel's centre (160, 241) and radius 94, the needle (182, 184),
+ * on a 320 x 240 screen), so the wheel's rim passes over the dials and leaves them in sight */
+static void the_dials_are_in_sight_over_the_wheels_rim(void)
+{
+    const Od1Measures *m = od1_measures("BCNR");
+    CHECK_EQ_INT(m->board_x, -32);
+    CHECK_EQ_INT(m->board_y, 256);
+    CHECK_EQ_INT(m->wheel_x, 320);
+    CHECK_EQ_INT(m->wheel_y, 482);
+    CHECK_EQ_INT(m->wheel_radius, 188);
+    CHECK_EQ_INT(m->tach.x, 364);
+    CHECK_EQ_INT(m->tach.y, 368);
+    CHECK_EQ_INT(m->speedo.x, 280);
+    CHECK_EQ_INT(m->speedo.y, 368);
+
+    Od1Dash *d = made_up_dash();
+    d->wheel_w = d->wheel_h = 172;
+    memset(d->wheel, 0, sizeof d->wheel);
+    for (int i = 0; i < 172 * 172; i++) {       /* a rim 11 pixels wide, as the disc's is */
+        const double dx = i % 172 - 85.5, dy = i / 172 - 85.5, r = dx * dx + dy * dy;
+        if (r <= 86.0 * 86.0 && r >= 75.0 * 75.0) d->wheel[i] = 0x83E0;
+    }
+    size_t donor_size = 0;
+    uint8_t *donor = donor_bank(&donor_size);
+    Od1Cockpit c;
+    ExchangeError err = { { 0 } };
+    CHECK_EQ_INT(od1_cockpit(d, m, donor, donor_size, 0, &c, &err), 1);
+    ShpiDescEntry e[64];
+    size_t n = 0;
+    CHECK_EQ_INT(shpi_describe(c.fsh, c.fsh_size, e, 64, &n, &err), 1);
+    const ShpiDescEntry *wheel = named(e, n, "wstr");
+    CHECK(wheel != NULL);
+    if (wheel != NULL) CHECK_EQ_INT(wheel->misc[3], 482 - 188);      /* the frame's top */
+    for (int g = 0; g < 2; g++) {
+        const ShpiDescEntry *cover = named(e, n, g == 0 ? "tstr" : "sstr");
+        CHECK(cover != NULL);
+        if (cover == NULL) continue;
+        size_t covered = 0;
+        const Od1Dial *dial = g == 0 ? &m->tach : &m->speedo;
+        for (int i = 0; i < cover->width * cover->height; i++) {     /* a corner of the box may lie under the rim, the dial's circle not */
+            const int dx = cover->misc[2] + i % cover->width - dial->x, dy = cover->misc[3] + i / cover->width - dial->y;
+            covered += dx * dx + dy * dy <= dial->radius * dial->radius && cover->data[i] != 0xFF;
+        }
+        CHECK_EQ_INT((int)covered, 0);
+    }
+    od1_cockpit_free(&c);
+    free(donor);
+    free(d);
+}
+
 static void the_wheel_stays_before_the_dials(void)
 {
     size_t donor_size = 0;
@@ -225,6 +275,7 @@ int main(void)
 {
     makes_files_the_game_takes();
     the_mask_is_where_the_road_shows();
+    the_dials_are_in_sight_over_the_wheels_rim();
     the_wheel_stays_before_the_dials();
     the_windscreen_has_its_roof_pillar_and_mirror();
     refuses_a_donor_that_is_not_one();
