@@ -128,8 +128,22 @@ static void test_beside_the_eye(void)
     CHECK_EQ_INT(drawn[0], 0);
 }
 
+/* port (tv_cameras): the rows ahead of a camera that is not the race's: a car there is flagged, and no car is moved to another row */
+static void test_seen_from_another_node(void)
+{
+    uint8_t ahead[ROW_CARS_AHEAD];
+    setup(95, 100, 3, 39, 90);   /* a television camera at node 90, the race's own past all of them */
+    cars[4].physics = PHYSICS_SKIPPED;
+    car_rows_seen(list, CARS, 64, 90, ahead);
+    CHECK_EQ_INT(ahead[5], 1);    /* node 95 */
+    CHECK_EQ_INT(ahead[10], 1);   /* node 100 */
+    CHECK_EQ_INT(ahead[0], 0);    /* the skipped car */
+    CHECK_EQ_INT(cars[0].draw_node, 95);   /* car_rows_ahead would have moved it a lane back */
+}
+
 int main(void)
 {
+    test_seen_from_another_node();
     test_flags();
     test_a_row_behind();
     test_the_ring();

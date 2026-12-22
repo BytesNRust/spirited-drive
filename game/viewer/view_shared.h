@@ -68,6 +68,15 @@ extern CrashTrail *puff_trail;
 extern uint8_t ahead_rows[ROW_CARS_AHEAD];
 extern int arm_drawing;
 extern uint8_t behind_rows[ROW_CARS_BEHIND];
+
+/* port (tv_cameras): where the frame's cars are bucketed from (ported_view.c): the race camera's node, or the television camera's */
+typedef struct {
+    int32_t node;
+    int32_t chase_kind;      /* 0: the followed car is not drawn, the camera is inside it */
+    const uint8_t *ahead;    /* ROW_CARS_AHEAD flags */
+    const uint8_t *behind;   /* ROW_CARS_BEHIND flags */
+} ViewEye;
+const ViewEye *view_eye(void);
 const uint8_t *car_light(int32_t node, const double *xz, int car, const uint8_t palette[768]);
 const uint8_t *car_table(const Car *car, const uint8_t palette[768]);
 const View *modern_view(const View *view);

@@ -402,7 +402,7 @@ void draw_cars_beside_eye(void)
     if (shadow_race == NULL || shadow_remap == NULL) return;
     const RaceState *race = shadow_race;
     const RowCarsOps ops = { NULL, row_prepare, row_draw, row_unseen };
-    const RowCarsBehindInputs back = { race->chase.node, race->segments, behind_rows, race->drawn, race->drawn_count, followed_car() };
+    const RowCarsBehindInputs back = { view_eye()->node, race->segments, view_eye()->behind, race->drawn, race->drawn_count, followed_car() };
     cars_beside_eye(&ops, &back);
 }
 
@@ -413,13 +413,13 @@ void draw_cars(void *user, int32_t node)
     if (shadow_race != NULL && shadow_remap != NULL) {
         const RaceState *race = shadow_race;
         const RowCarsOps ops = { NULL, row_prepare, row_draw, row_unseen };
-        const RowCarsInputs in = { race->chase.node, race->segments, ahead_rows, race->drawn, race->drawn_count, followed_car(),
-                                   race->chase.kind, 0 };
+        const RowCarsInputs in = { view_eye()->node, race->segments, view_eye()->ahead, race->drawn, race->drawn_count, followed_car(),
+                                   view_eye()->chase_kind, 0 };
         view_spray_row(node, 1);   /* the spray and the dust farther off than their car, first */
         cars_on_row(&ops, &in, node);
         draw_ghost(node);
         if (arm_drawing) {   /* port: the rows behind the camera's node, which the exe's pass reads as the end of the ring */
-            const RowCarsBehindInputs back = { race->chase.node, race->segments, behind_rows, race->drawn, race->drawn_count, followed_car() };
+            const RowCarsBehindInputs back = { view_eye()->node, race->segments, view_eye()->behind, race->drawn, race->drawn_count, followed_car() };
             cars_on_row_behind(&ops, &back, node);
         }
         view_spray_row(node, 0);   /* and the nearer, after the cars */

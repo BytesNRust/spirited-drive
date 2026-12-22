@@ -388,6 +388,25 @@ static void drive_steer(void *ctx, Car *car)
     if (has_wheels(car)) car_steer_wheels(car, &drive_sim.race, morph_wheels, NULL);
 }
 
+enum { TV_VIEW = 1, TV_CHASE_KIND = 2 };   /* the full screen's outside view; a chase kind that is neither the dash's (0) nor the bumper's (1) */
+
+/* port (tv_cameras): a television frame is drawn as the outside view's, whatever view the race's camera is on (no dash, wipers or mirror over it). The race's
+ * record is given a camera of the frame's own for the drawing and takes its own back after it; 1 when this frame is one */
+static int tv_frame_begin(RaceState *race, PortedCamera *cam)
+{
+    static RaceViews views;
+    static RaceCamera outside;
+    static int was;
+    const int fov = race->chase.camera != NULL ? drive_tv_camera(race, cam) : 0, tv = fov != 0;
+    ported_view_set_tv(fov);
+    if (tv != was) drive_frame.changed = 1, was = tv;   /* the view's horizon and tiles again */
+    if (!tv) return 0;
+    outside = *race->chase.camera, views = drive_views;
+    race_view_select(&views, &outside, TV_VIEW, race->window_size);
+    race->chase.camera = &outside, race->chase.kind = TV_CHASE_KIND;
+    return 1;
+}
+
 void render_drive(const Track *t, uint8_t *pixels)
 {
     RaceState *race = &drive_sim.race;
@@ -406,14 +425,17 @@ void render_drive(const Track *t, uint8_t *pixels)
     static uint32_t last_ms;
     DriveFrame f = { 0 };
     f.t = t, f.pixels = pixels, f.race = race, f.d = &drive_frame, f.ticked = ticked, f.last_ms = last_ms;
+    const int32_t race_kind = race->chase.kind;
+    RaceCamera *const race_camera = race->chase.camera;
+    PortedCamera tv_cam = { 0 };
+    const int tv = tv_frame_begin(race, &tv_cam);
     drive_frame_in(&drive_frame, race);
     drive_wide_set_viewport(race);
     {   /* port (wipers): the dash view's blades, set before the 3D is drawn under them */
         WiperBlade blades[WIPER_BLADES];
         ported_view_set_wipers(blades, drive_wide_wiper_scene(race, blades));
     }
-    f.cam = chase_camera(&race->chase, t->tri.ring_nodes);
-    ported_view_set_tv(drive_tv_camera(race, &f.cam));
+    f.cam = tv ? tv_cam : chase_camera(&race->chase, t->tri.ring_nodes);
     FrameDrawOps ops = drive_frame_ops;
     ops.ctx = &f;
     frame_draw(&ops, &drive_frame);
@@ -425,4 +447,5 @@ void render_drive(const Track *t, uint8_t *pixels)
     if (drive_wide_active()) drive_wide_compose(race, pixels);
     drive_bumper_draw(race, pixels, bumper);
     drive_wide_finish();   /* port (render scale): the 2D layer over the enlarged 3D, bumper pieces and all */
+    race->chase.kind = race_kind, race->chase.camera = race_camera;
 }
