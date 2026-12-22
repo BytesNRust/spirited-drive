@@ -28,6 +28,7 @@ typedef enum {
     SPRAY_V4_EARTH,      /* the desert's dust */
     SPRAY_V4_SNOW,       /* the snow's powder */
     SPRAY_V4_CLUMP,      /* the snow's lumps */
+    SPRAY_V4_VAPOUR,     /* a stopped car's exhaust */
     SPRAY_V4_KINDS
 } SprayV4Kind;
 
@@ -62,6 +63,8 @@ typedef struct {
     SprayV4Surface surface;
     float wheel[2][3];   /* metres */
     float forward[2], right[2];
+    int vapour;          /* the exhaust while the car stands: 0 none, 1 dry, 2 a wet road, 3 snow (the sparser the drier) */
+    float pipe[3];       /* metres: the exhaust's end */
 } SprayV4Emit;
 
 void spray_v4_clear(SprayV4 *s);

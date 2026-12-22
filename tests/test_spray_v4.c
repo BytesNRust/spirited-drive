@@ -10,7 +10,7 @@
 
 static SprayV4Emit car_at(int car, uint32_t tick, float x, float z, float y, SprayV4Surface surface)
 {
-    SprayV4Emit e = { car, tick, 7, 30.0f, 1, surface, { { x - 0.7f, y, z }, { x + 0.7f, y, z } }, { 0, 1 }, { 1, 0 } };
+    SprayV4Emit e = { car, tick, 7, 30.0f, 1, surface, { { x - 0.7f, y, z }, { x + 0.7f, y, z } }, { 0, 1 }, { 1, 0 }, 0, { 0 } };
     return e;
 }
 
@@ -269,6 +269,38 @@ static void test_a_puff_fades_by_its_angular_size_in_every_target(void)
     CHECK(spray_v4_fade_height(184, 86, 1, 0.0f) == 86.0f);   /* no main frame yet: its own */
 }
 
+/* the exhaust's vapour: only from a stopped car, a thin thread when dry, more on a wet road, the most in snow; it rises, drifts back and is gone in about a second */
+static int vapour_puffs(int amount, float speed)
+{
+    static SprayV4 s;
+    spray_v4_clear(&s);
+    for (uint32_t t = 100; t < 220; t += 2) {   /* two seconds */
+        SprayV4Emit e = car_at(0, t, 0, 0, 0, SPRAY_V4_NONE);
+        e.speed = speed, e.vapour = amount;
+        e.pipe[0] = 0.0f, e.pipe[1] = 0.35f, e.pipe[2] = -2.0f;
+        spray_v4_emit(&s, &e);
+    }
+    return count_kind(&s, SPRAY_V4_VAPOUR);
+}
+
+static void test_a_stopped_car_has_exhaust_vapour_more_in_wet_and_snow(void)
+{
+    const int dry = vapour_puffs(1, 0.0f), wet = vapour_puffs(2, 0.0f), snowy = vapour_puffs(3, 0.0f);
+    CHECK(dry > 0 && wet > dry && snowy > wet && snowy <= 40);
+    CHECK_EQ_INT(vapour_puffs(0, 0.0f), 0);
+    CHECK_EQ_INT(vapour_puffs(3, 5.0f), 0);   /* moving: none */
+    static SprayV4 s;
+    spray_v4_clear(&s);
+    SprayV4Emit e = car_at(0, 0, 0, 0, 0, SPRAY_V4_NONE);
+    e.speed = 0.0f, e.vapour = 1, e.pipe[1] = 0.35f, e.pipe[2] = -2.0f;
+    CHECK_EQ_INT(spray_v4_emit(&s, &e), 1);
+    SprayV4Look born, later;
+    CHECK(spray_v4_look(&s.p[0], 0, 0, &born));
+    CHECK(spray_v4_look(&s.p[0], 30, 0, &later));   /* a closed zone too */
+    CHECK(later.y > born.y && later.z < born.z && later.radius > born.radius);
+    CHECK(!spray_v4_look(&s.p[0], 90, 16, &later));
+}
+
 int main(void)
 {
     test_a_particle_is_born_where_and_when_its_wheel_was();
@@ -280,6 +312,7 @@ int main(void)
     test_no_spray_when_dry_in_the_air_or_slow();
     test_each_material_has_its_own_sprites();
     test_the_snow_has_loose_sparks();
+    test_a_stopped_car_has_exhaust_vapour_more_in_wet_and_snow();
     test_each_target_keeps_its_own_budget();
     test_a_puff_fades_by_its_angular_size_in_every_target();
     return TEST_REPORT();
