@@ -20,6 +20,8 @@ static const char *const DIGITS[] = { "num0", "num1", "num2", "num3", "num4", "n
 
 static void put32(uint8_t *p, uint32_t v) { p[0] = (uint8_t)v, p[1] = (uint8_t)(v >> 8), p[2] = (uint8_t)(v >> 16), p[3] = (uint8_t)(v >> 24); }
 
+static uint32_t get32(const uint8_t *p) { return (uint32_t)p[0] | (uint32_t)p[1] << 8 | (uint32_t)p[2] << 16 | (uint32_t)p[3] << 24; }
+
 static size_t pixels(const Shape *s) { return strcmp(s->name, "!pal") == 0 ? 768 : (size_t)s->w * (size_t)s->h; }
 
 /* the bank of `n` shapes; the caller frees it */
@@ -68,8 +70,34 @@ static int check(const char *name, const Shape *edit, int digits)
     return ok;
 }
 
+/* the good bank with dash's point `k` at x, y (the hotspot's x `hot` added by the load) */
+static int check_point(int k, int32_t x, int32_t y, int hot)
+{
+    size_t size = 0;
+    uint8_t *bank = build(GOOD, (int)(sizeof GOOD / sizeof GOOD[0]), &size);
+    uint8_t *dash = bank + get32(bank + HEAD + DIR * 1 + 4);   /* GOOD[1] is dash */
+    uint8_t *record = dash + ENTRY + pixels(&GOOD[1]);
+    dash[8] = (uint8_t)hot, dash[9] = (uint8_t)((unsigned)hot >> 8);
+    put32(record + 8 + 8 * k, (uint32_t)x), put32(record + 12 + 8 * k, (uint32_t)y);
+    char why[96] = "";
+    const int ok = cockpit_bank_check(bank, size, 0, why, sizeof why);
+    if (!ok) CHECK(why[0] != '\0');
+    free(bank);
+    return ok;
+}
+
 int main(void)
 {
+    CHECK(check_point(1, DASH_W - 1, DASH_H - 1, 0));   /* the ten points are inside the picture */
+    CHECK(!check_point(1, DASH_W, 95, 0));
+    CHECK(!check_point(1, 600, DASH_H, 0));
+    CHECK(!check_point(1, 8000, 6000, 0));
+    CHECK(!check_point(9, -1, 0, 0));
+    CHECK(!check_point(9, 0, -1, 0));
+    CHECK(!check_point(2, DASH_W - 1, 0, 1));                 /* the hotspot counts */
+    CHECK(!check_point(5, INT32_MAX, INT32_MIN, 1));          /* a sum past 32 bits */
+    CHECK(!check_point(0, 100, 100, 0));                      /* point 1 (0, 0 here) left of and above point 0: the mirror's box turned round */
+
     CHECK(check(NULL, NULL, 0));
     CHECK(check(NULL, NULL, 1));   /* with the digits, wanted */
     static const char *const NEEDED[] = { "dash", "tach", "sped", "gate", "gbak", "smlt", "smdk", "bglt", "bgdk", "wstr" };
