@@ -1,6 +1,6 @@
 #!/bin/sh
 # SPDX-License-Identifier: GPL-3.0-or-later
-# Packs a built tnfs into Spirited-Drive-<version>-linux-amd64.deb (Ubuntu and the systems built on it, Debian): the same program as the AppImage's.
+# Packs a built tnfs into Spirited-Drive-<version>-linux-<amd64|arm64, the machine's>.deb (Ubuntu and the systems built on it, Debian): the same program as the AppImage's.
 #
 #   tools/package_deb.sh BUILD_DIR OUT_DIR
 #
@@ -15,6 +15,7 @@ BUILD_DIR=$(cd "$1" && pwd)
 mkdir -p "$2"
 OUT_DIR=$(cd "$2" && pwd)
 SRC_DIR=$(cd "$(dirname "$0")/.." && pwd)
+. "$SRC_DIR/tools/linux_arch.sh"
 EXE="$BUILD_DIR/tnfs"
 MANAGER="$BUILD_DIR/tnfs-launcher"
 VERSION_C="$BUILD_DIR/generated/tnfs_version.c"
@@ -211,7 +212,7 @@ SIZE=$(du -sk --exclude=DEBIAN "$ROOT" | cut -f1)
 cat > "$ROOT/DEBIAN/control" <<CONTROL
 Package: spirited-drive
 Version: $DEB_VERSION
-Architecture: amd64
+Architecture: $DEB_ARCH
 Maintainer: $MAINTAINER
 Installed-Size: $SIZE
 Depends: $DEPENDS
@@ -228,7 +229,7 @@ CONTROL
 find "${ROOT:?}" -type d -exec chmod 755 {} +
 find "${ROOT:?}/usr" "${ROOT:?}/DEBIAN" "${APP:?}/data" -type f -exec chmod 644 {} +
 
-DEB="$OUT_DIR/Spirited-Drive-$VERSION-linux-amd64.deb"
+DEB="$OUT_DIR/Spirited-Drive-$VERSION-linux-$DEB_ARCH.deb"
 # xz: every dpkg of the systems it is for reads it
 dpkg-deb --root-owner-group -Zxz --build "$ROOT" "$DEB" >/dev/null
 echo "$DEB"

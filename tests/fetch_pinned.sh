@@ -31,6 +31,18 @@ printf 'other\n' > "$work/other"
 app "$work/b" APPIMAGETOOL_URL="file://$work/other"
 [ $rc -ne 0 ] || fail "a download that is not the pinned content passed: $out"
 
+# the pinned pair follows the machine's architecture: a made-up curl records what would be downloaded
+mkdir -p "$work/bin"
+printf '#!/bin/sh\nfor a in "$@"; do case $a in http*) echo "$a" >> "%s/urls";; esac; done\nexit 1\n' "$work" > "$work/bin/curl"
+chmod +x "$work/bin/curl"
+for arch in x86_64 aarch64; do
+    : > "$work/urls"
+    out=$(env PATH="$work/bin:$PATH" FETCH_ARCH=$arch sh "$repo/tools/fetch_pinned.sh" appimage "$work/$arch" 2>&1)
+    grep -q "appimagetool-$arch.AppImage$" "$work/urls" || fail "$arch: appimagetool is not this architecture's: $(cat "$work/urls") $out"
+done
+out=$(env PATH="$work/bin:$PATH" FETCH_ARCH=riscv64 sh "$repo/tools/fetch_pinned.sh" appimage "$work/riscv" 2>&1) && fail "an architecture with no pin passed: $out"
+printf '%s' "$out" | grep -q 'no pin for riscv64' || fail "an architecture with no pin does not say so: $out"
+
 git init -q "$work/up"
 printf 'licence\n' > "$work/up/LICENSE.txt"
 git -C "$work/up" add LICENSE.txt
