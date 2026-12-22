@@ -68,6 +68,21 @@ static void test_add_and_look_up(void)
     dashed.dash_model = 6;
     CHECK_EQ_INT(car_registry_add(&dashed, why, sizeof why), 18);
     CHECK_EQ_INT(car_registry_dash_model(18), 6);   /* its dash_from */
+    /* whose cockpit the race shows: an original's own, an added car's own files, else its dash_from's, else none */
+    CHECK_EQ_INT(car_registry_cockpit_car(3), 3);
+    CHECK_EQ_INT(car_registry_cockpit_car(16), -1);
+    CHECK_EQ_INT(car_registry_cockpit_car(18), 6);
+    CHECK_EQ_INT(car_registry_cockpit_car(40), -1);
+    CarPiece own = piece("own", "OWNDASH", 2, 3);
+    own.own_cockpit = 1;
+    CHECK_EQ_INT(car_registry_add(&own, why, sizeof why), 19);
+    CHECK_EQ_INT(car_registry_cockpit_car(19), 19);
+    CHECK_EQ_INT(car_registry_dash_model(19), -1);   /* the needle and digits still follow dash_from */
+    own.dash_model = 3, own.own_cockpit = 1;
+    CHECK_EQ_INT(car_registry_update(&own, why, sizeof why), 19);
+    CHECK_EQ_INT(car_registry_cockpit_car(19), 19);
+    CHECK_EQ_INT(car_registry_dash_model(19), 3);
+    CHECK_EQ_INT(car_registry_remove("own"), 1);
     CHECK_EQ_INT(car_registry_remove("dashed"), 1);
     CHECK_EQ_INT(car_registry_count(), 2);
     CHECK_EQ_INT(car_registry_find("nope"), -1);

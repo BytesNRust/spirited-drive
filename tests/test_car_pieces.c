@@ -465,6 +465,37 @@ static void test_engine_at_load(void)
     CHECK_EQ_INT(load1(d, 1), 1);
 }
 
+/* its own cockpit's files under the piece's stem, the CD Viper's */
+static int give_cockpit(const char *d, int files)
+{
+    static const char *const DIR[4] = { "DASH", "DASH", "GDASH", "GDASH" };
+    for (int i = 0; i < files; i++) {
+        char src[600], dir[600], name[64];
+        const char *ext = i % 2 == 0 ? "FSH" : "FMM";
+        snprintf(src, sizeof src, "%s/original/SIMDATA/%s/DVIPERDH.%s", TNFS_SOURCE_DIR, DIR[i], ext);
+        snprintf(dir, sizeof dir, "%s/SIMDATA/%s", d, DIR[i]);
+        snprintf(name, sizeof name, "OWNCARDH.%s", ext);
+        if (!copy(src, dir, name)) return 0;
+    }
+    return 1;
+}
+
+static void test_its_own_cockpit_at_load(void)
+{
+    char d[400];
+    CHECK(piece("owncab", "own-car", "OWNCAR", FROM, "", d));
+    car_registry_clear();
+    CHECK_EQ_INT(load1(d, 1), 1);
+    CHECK_EQ_INT(car_registry_cockpit_car(16), -1);
+    CHECK(give_cockpit(d, 2));
+    car_registry_clear();
+    CHECK_EQ_INT(load1(d, 1), 0);   /* half a cockpit */
+    CHECK(give_cockpit(d, 4));
+    car_registry_clear();
+    CHECK_EQ_INT(load1(d, 1), 1);
+    CHECK_EQ_INT(car_registry_cockpit_car(16), 16);
+}
+
 int main(void)
 {
     char probe[600];
@@ -489,6 +520,7 @@ int main(void)
     test_pictures_at_load();
     test_photos_at_load();
     test_engine_at_load();
+    test_its_own_cockpit_at_load();
     char cmd[400];
     snprintf(cmd, sizeof cmd, "rm -rf '%s'", base);
     if (system(cmd) != 0) fprintf(stderr, "could not remove %s\n", base);
