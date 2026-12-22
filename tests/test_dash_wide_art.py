@@ -216,16 +216,17 @@ for name in found:
     check(name, tool.check(rows) if (w, h) == (tool.W, tool.H) else ["size"], [])
 # the body masks: the cars whose paint shows outside the frame's place, each mask only over the art's own opaque pixels, never in the frame's place
 masks = sorted(f for f in os.listdir(shipped) if f.endswith("_body.png"))
-check("the body masks", masks, ["CZR1_body.png", "DVIPER_body.png", "F512TR_body.png", "P911_body.png", "TSUPRA_body.png"])
+check("the body masks", masks, ["CZR1_body.png", "DVIPER_body.png", "F512TR_body.png", "TSUPRA_body.png"])
 for name in masks:
     _, _, art = tool.png_read(os.path.join(shipped, name.replace("_body", "")), alpha=True)
     w, h, mask = tool.png_read(os.path.join(shipped, name), alpha=True)
     marked = [(x, y) for y in range(h) for x in range(w) if mask[y][x * 4 + 3]]
     check(name + " marks something", len(marked) > 500, True)
-    if name != "P911_body.png":   # the 911's mask is its door mirrors: no bonnet of its art goes under the join
-        check(name + " reaches the right join", sum(tool.FRAME_X + tool.FRAME_W <= x < tool.FRAME_X + tool.FRAME_W + 8 for x, _ in marked) >= 8, True)
-    else:
-        check(name + " marks both door mirrors", [any(x < tool.FRAME_X for x, _ in marked), any(x >= tool.FRAME_X + tool.FRAME_W for x, _ in marked)], [True, True])
+    check(name + " reaches the right join", sum(tool.FRAME_X + tool.FRAME_W <= x < tool.FRAME_X + tool.FRAME_W + 8 for x, _ in marked) >= 8, True)
     check(name + " only on the art", [p for p in marked if not tool.shows(art, *p)][:3], [])
+# the 911's art draws no door mirror: nothing of its picture's green paint in the side windows
+_, _, art = tool.png_read(os.path.join(shipped, "P911.png"), alpha=True)
+check("the 911's door mirrors", sum(art[y][4 * x + 3] > 0 and art[y][4 * x + 1] > art[y][4 * x] + 20
+                                    for y in range(374, 440) for x0, x1 in ((318, 390), (1326, 1344)) for x in range(x0, x1)), 0)
 
 sys.exit(1 if failures else 0)
