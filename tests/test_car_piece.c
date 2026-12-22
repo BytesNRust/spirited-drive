@@ -74,6 +74,12 @@ static void test_paths(void)
     CHECK(strcmp(paths[0], "SIMDATA/CARFAMS/F40.CFM") == 0);
     CHECK(strcmp(paths[1], "SIMDATA/CARFAMS/F40.PDN") == 0);
     CHECK(strcmp(paths[2], "SIMDATA/CARSPECS/F40.PBS") == 0);
+    char dash[CAR_PIECE_DASH_FILES][CAR_PIECE_PATH];   /* its own cockpit: the two dials' folders */
+    car_piece_dash_paths("F40", dash);
+    CHECK(strcmp(dash[0], "SIMDATA/DASH/F40DH.FSH") == 0);
+    CHECK(strcmp(dash[1], "SIMDATA/DASH/F40DH.FMM") == 0);
+    CHECK(strcmp(dash[2], "SIMDATA/GDASH/F40DH.FSH") == 0);
+    CHECK(strcmp(dash[3], "SIMDATA/GDASH/F40DH.FMM") == 0);
 }
 
 /* ---- car_piece_check, on copies of the CD's Viper under the stem TESTCAR (skipped without the CD, as test_models) */

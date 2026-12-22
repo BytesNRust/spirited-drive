@@ -297,6 +297,12 @@ static void test_piece_files_and_race_facts(void)
 {
     CHECK(mod_file_of_piece(MOD_TYPE_CAR, "F40", "SIMDATA/CARFAMS/F40.CFM") && mod_file_of_piece(MOD_TYPE_CAR, "F40", "simdata/carspecs/f40.pbs"));
     CHECK(mod_file_of_piece(MOD_TYPE_CAR, "F40", "car_masks/F40/body.png") && mod_file_of_piece(MOD_TYPE_CAR, "F40", "dash_masks/F40/dash.png"));
+    CHECK(mod_file_of_piece(MOD_TYPE_CAR, "F40", "SIMDATA/DASH/F40DH.FSH") && mod_file_of_piece(MOD_TYPE_CAR, "F40", "simdata/gdash/f40dh.fmm"));
+    CHECK(!mod_file_of_piece(MOD_TYPE_CAR, "F40", "SIMDATA/DASH/DVIPERDH.FSH"));
+    CHECK_EQ_INT(mod_file_rule(MOD_TYPE_CAR, "F40", "SIMDATA/DASH/F40DH.FSH"), MOD_FILE_OK);
+    CHECK_EQ_INT(mod_file_rule(MOD_TYPE_CAR, "F40", "SIMDATA/GDASH/F40DH.FMM"), MOD_FILE_OK);
+    CHECK_EQ_INT(mod_file_rule(MOD_TYPE_CAR, "F40", "SIMDATA/DASH/F40DL.FSH"), MOD_FILE_FOREIGN);   /* the port draws the 640x480 one only */
+    CHECK_EQ_INT(mod_file_rule(MOD_TYPE_CAR, "F40", "SIMDATA/DASH/DVIPERDH.FSH"), MOD_FILE_FOREIGN);
     CHECK(!mod_file_of_piece(MOD_TYPE_CAR, "F40", "SIMDATA/CARFAMS/DVIPER.CFM") && !mod_file_of_piece(MOD_TYPE_CAR, "F40", "car_envmap.png"));   /* another car's, a shared one */
     CHECK(!mod_file_of_piece(MOD_TYPE_CAR, "F40", "mod.ini") && !mod_file_of_piece(MOD_TYPE_CAR, "", "SIMDATA/CARFAMS/.CFM") && !mod_file_of_piece(MOD_TYPE_TWEAK, "F40", "SIMDATA/CARFAMS/F40.CFM"));
     CHECK(mod_file_of_piece(MOD_TYPE_TRACK, "XTRK", "track_light/XTRK1.txt") && mod_file_of_piece(MOD_TYPE_TRACK, "XTRK", "SIMDATA/MISC/XTRK1.TRI"));

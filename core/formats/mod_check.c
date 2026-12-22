@@ -151,6 +151,15 @@ static int changes_the_race(const char *rel, const Parts *p)
            in_game_folder(rel, p, "SIMDATA/CARFAMS", "PDN") || (p->count == 2 && is(p->first, "track") && is(p->ext, "txt"));
 }
 
+static int dash_file(const char *stem, const char *rel)
+{
+    char paths[CAR_PIECE_DASH_FILES][CAR_PIECE_PATH];
+    car_piece_dash_paths(stem, paths);
+    for (int i = 0; i < CAR_PIECE_DASH_FILES; i++)
+        if (is(rel, paths[i])) return 1;
+    return 0;
+}
+
 ModFileRule mod_file_rule(int type, const char *stem, const char *rel)
 {
     const Parts p = parts_of(rel);
@@ -165,7 +174,7 @@ ModFileRule mod_file_rule(int type, const char *stem, const char *rel)
         for (int i = 0; i < CAR_PIECE_FILES; i++)
             if (is(rel, paths[i])) return MOD_FILE_OK;
         if (kind == MOD_KIND_PNG && car_piece_picture(rel)) return MOD_FILE_OK;   /* port (dep59 step 3): its pictures and skins */
-        if (car_piece_sound_wav(rel)) return MOD_FILE_OK;
+        if (car_piece_sound_wav(rel) || dash_file(stem, rel)) return MOD_FILE_OK;
         const int mask = kind == MOD_KIND_PNG && (in_stem_folder(rel, &p, "car_masks", stem) || in_stem_folder(rel, &p, "dash_masks", stem));
         return mask ? MOD_FILE_OK : MOD_FILE_FOREIGN;
     }
@@ -184,6 +193,7 @@ int mod_file_of_piece(int type, const char *stem, const char *rel)
         car_piece_paths(stem, paths);
         for (int i = 0; i < CAR_PIECE_FILES; i++)
             if (is(rel, paths[i])) return 1;
+        if (dash_file(stem, rel)) return 1;
         return in_stem_folder(rel, &p, "car_masks", stem) || in_stem_folder(rel, &p, "dash_masks", stem) || in_stem_folder(rel, &p, "skins", stem);
     }
     return 0;

@@ -6,7 +6,7 @@
 #include "formats/mod_ini.h"
 #include "formats/validate.h"
 
-enum { CAR_PIECE_FILES = 3, CAR_PIECE_PATH = 64, CAR_PIECE_DIR_MAX = 512, CAR_PIECE_SKINS_MAX = 15, CAR_PIECE_SKIN_NAME_MAX = 16 };   /* CAR_PIECE_DIR_MAX: a piece's folder, with the NUL (dep59 step 3) */
+enum { CAR_PIECE_FILES = 3, CAR_PIECE_DASH_FILES = 4, CAR_PIECE_PATH = 64, CAR_PIECE_DIR_MAX = 512, CAR_PIECE_SKINS_MAX = 15, CAR_PIECE_SKIN_NAME_MAX = 16 };   /* CAR_PIECE_DIR_MAX: a piece's folder, with the NUL (dep59 step 3) */
 /* port (dep59 step 3): a piece's pictures, each of its exact size (the game does not scale): Control Central's card, the head to head
  * rival's card, the gallery's picture; a skin's mask is no larger than CAR_PIECE_MASK_MAX_SIDE a side */
 enum { CAR_PIECE_CARD_W = 309, CAR_PIECE_CARD_H = 166, CAR_PIECE_RIVAL_W = 284, CAR_PIECE_RIVAL_H = 117, CAR_PIECE_GALLERY_W = 320,
@@ -51,6 +51,8 @@ int car_piece_stem_ok(const char *stem);
 int car_piece_stem_is_original(const char *stem);
 /* the three files of the car `stem`, as paths below the piece's root: its CFM, its PDN, its PBS */
 void car_piece_paths(const char *stem, char paths[CAR_PIECE_FILES][CAR_PIECE_PATH]);
+/* its own cockpit's files, optional: DASH's bank and .FMM (the mph dial), then GDASH's (km/h) */
+void car_piece_dash_paths(const char *stem, char paths[CAR_PIECE_DASH_FILES][CAR_PIECE_PATH]);
 /* port (dep59 step 3): 1 when `rel` is one of a car piece's own pictures, by these names in lower case as the game reads them:
  * card.png, rival.png, gallery.png, or a PNG of a folder of skins/ (skins/<name>/<file>.png; which names and files are a skin's is
  * car_piece_check's PIECE.SKIN to say) */
