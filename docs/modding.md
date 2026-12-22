@@ -291,7 +291,7 @@ A `track` piece (`type=track` in its `mod.ini`) is an A-to-B track like Coastal 
 | `times` | the times of day it takes | optional; some of `dawn`, `day`, `dusk`, `night`, each once |
 | `showcase_tint` | the tone of its page's background: the CD's sepia pages turned to this colour, each shade keeping its brightness | optional; `#RRGGBB` (hex digits, either case, nothing else); without it the page is sepia. `tnfs-studio mod pack` and the game refuse a value that is not `#RRGGBB` (`PIECE.TINT`) |
 | `author`, `description` | the maker's name and what the track is, shown on its page | optional; up to 48 and 400 characters of text, one line |
-| `licence` | the mod's licence, for sharing it | optional; up to 32 characters of printable ASCII. The catalogue takes `CC0-1.0`, `CC-BY-4.0`, `CC-BY-SA-4.0` and `GPL-3.0-or-later` |
+| `licence` | the mod's licence, for sharing it | optional; up to 32 characters of printable ASCII. The catalogue takes `CC0-1.0`, `CC-BY-4.0`, `CC-BY-SA-4.0`, `GPL-3.0-or-later` and `LicenseRef-third-party` (somebody else's content that came with no licence) |
 | `card_name` | whether the game draws the track's name over its `card.png` | optional; `on` (the default) or `off`, for a card that shows its own name |
 
 `road=` does not change the grip: the game has one road surface, so `dirt` drives like `asphalt`. Today the key only enters the track's print (changing it starts the track's records anew); grip by zone is to come with the track editor.

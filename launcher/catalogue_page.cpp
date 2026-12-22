@@ -36,14 +36,14 @@ void filters(CatalogueRun *r)
     }
     ImGui::SameLine();
     ImGui::SetNextItemWidth(wide);
-    const bool licence_open = ImGui::BeginCombo("##licence", r->filter.licence[0] != '\0' ? r->filter.licence : "Any licence");
+    const bool licence_open = ImGui::BeginCombo("##licence", r->filter.licence[0] != '\0' ? mod_ini_licence_label(r->filter.licence) : "Any licence");
     ui_probe("catalogue_licence");
     if (licence_open) {
         if (ImGui::Selectable("Any licence", r->filter.licence[0] == '\0')) r->filter.licence[0] = '\0';
         static const char *licences[64];
         const int n = catalogue_model_licences(&r->catalogue, licences, 64);
         for (int i = 0; i < n; ++i)
-            if (ImGui::Selectable(licences[i], SDL_strcmp(r->filter.licence, licences[i]) == 0))
+            if (ImGui::Selectable(mod_ini_licence_label(licences[i]), SDL_strcmp(r->filter.licence, licences[i]) == 0))
                 SDL_strlcpy(r->filter.licence, licences[i], sizeof r->filter.licence);
         ImGui::EndCombo();
     }
@@ -101,7 +101,7 @@ void entry_row(Manager *m, int at)
     ImGui::TableNextColumn();
     ImGui::TextUnformatted(e->version);
     ImGui::TableNextColumn();
-    text_elided(e->licence);
+    text_elided(mod_ini_licence_label(e->licence));
     ImGui::TableNextColumn();
     text_elided(e->author);
     ImGui::TableNextColumn();
@@ -156,7 +156,7 @@ void catalogue_page(Manager *m)
     ImGui::TableSetupColumn("Name", ImGuiTableColumnFlags_WidthStretch, 2.0f);
     ImGui::TableSetupColumn("Type", ImGuiTableColumnFlags_WidthFixed);
     ImGui::TableSetupColumn("Version", ImGuiTableColumnFlags_WidthFixed);
-    ImGui::TableSetupColumn("Licence", ImGuiTableColumnFlags_WidthStretch, 1.0f);
+    ImGui::TableSetupColumn("Licence", ImGuiTableColumnFlags_WidthFixed, ImGui::CalcTextSize("0").x * (SDL_strlen(mod_ini_licence_label("LicenseRef-third-party")) + 1));   // read whole (text_elided counts in "0"s): it is a warning
     ImGui::TableSetupColumn("Author", ImGuiTableColumnFlags_WidthStretch, 1.0f);
     ImGui::TableSetupColumn("", ImGuiTableColumnFlags_WidthFixed, ImGui::CalcTextSize("Needs a newer game").x);
     ImGui::TableSetupScrollFreeze(0, 1);

@@ -340,7 +340,7 @@ static int take_line(const char *line, const char *end, ModInfo *out, int seen[F
 
 const char *mod_ini_licence(int i)
 {
-    static const char *const LISTED[] = { "CC0-1.0", "CC-BY-4.0", "CC-BY-SA-4.0", "GPL-3.0-or-later" };
+    static const char *const LISTED[] = { "CC0-1.0", "CC-BY-4.0", "CC-BY-SA-4.0", "GPL-3.0-or-later", "LicenseRef-third-party" };
     return i >= 0 && i < (int)(sizeof LISTED / sizeof LISTED[0]) ? LISTED[i] : NULL;
 }
 
@@ -349,6 +349,11 @@ int mod_ini_licence_listed(const char *licence)
     for (int i = 0; mod_ini_licence(i) != NULL; i++)
         if (strcmp(mod_ini_licence(i), licence) == 0) return 1;
     return 0;
+}
+
+const char *mod_ini_licence_label(const char *licence)
+{
+    return strcmp(licence, "LicenseRef-third-party") == 0 ? "no licence from its owner" : licence;
 }
 
 int mod_ini_parse(const uint8_t *text, size_t size, ModInfo *out, char *why, size_t why_cap)

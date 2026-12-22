@@ -404,7 +404,7 @@ static void test_the_format_key(void)
     }
 }
 
-/* M8 PR2: licence= is kept as written (any short printable ASCII: a mod of the player's own is never refused for it); which ones the catalogue takes is a list of four */
+/* M8 PR2: licence= is kept as written (any short printable ASCII: a mod of the player's own is never refused for it); which ones the catalogue takes is a short list */
 static void test_the_licence_key(void)
 {
     ModInfo m;
@@ -418,14 +418,18 @@ static void test_the_licence_key(void)
     CHECK(strstr(why, "licence") != NULL);
     CHECK_EQ_INT(parse("id=a\nname=A\nversion=1\nlicence=\xc3\x93\n", &m, why), 0);
     CHECK(strstr(why, "licence") != NULL);
-    static const char *const LISTED[] = { "CC0-1.0", "CC-BY-4.0", "CC-BY-SA-4.0", "GPL-3.0-or-later" };
+    static const char *const LISTED[] = { "CC0-1.0", "CC-BY-4.0", "CC-BY-SA-4.0", "GPL-3.0-or-later", "LicenseRef-third-party" };
     int n = 0;
     while (mod_ini_licence(n) != NULL) n++;
-    CHECK_EQ_INT(n, 4);
+    CHECK_EQ_INT(n, 5);
     for (size_t i = 0; i < sizeof LISTED / sizeof LISTED[0]; i++) CHECK_EQ_INT(mod_ini_licence_listed(LISTED[i]), 1);
     CHECK_EQ_INT(mod_ini_licence_listed("cc0-1.0"), 0);
     CHECK_EQ_INT(mod_ini_licence_listed("CC-BY-NC-4.0"), 0);
     CHECK_EQ_INT(mod_ini_licence_listed(""), 0);
+    /* what a person reads: an identifier says itself, but for the one of somebody else's content */
+    CHECK(strcmp(mod_ini_licence_label("LicenseRef-third-party"), "no licence from its owner") == 0);
+    CHECK(strcmp(mod_ini_licence_label("CC0-1.0"), "CC0-1.0") == 0);
+    CHECK(strcmp(mod_ini_licence_label("My own terms"), "My own terms") == 0);
 }
 
 int main(void)
