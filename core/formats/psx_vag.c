@@ -1,6 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 #include "formats/psx_vag.h"
 
+#include <math.h>
 #include <string.h>
 
 enum { HEADER = 48, BLOCK = 16, SAMPLES = 28, MUTE_FLAGS = 7, FILTERS = 5 };
@@ -44,4 +45,33 @@ size_t psx_vag_decode(const uint8_t *data, size_t size, int16_t *pcm, size_t cap
         }
     }
     return n;
+}
+
+/* where to end the loop, at most PSX_VAG_FADE samples short of `n`: the place whose last `fade` samples are most in step with the first ones */
+static size_t loop_end(const int16_t *pcm, size_t n, size_t fade)
+{
+    size_t best = n;
+    double most = -1e300;
+    for (size_t end = n; end >= 2 * fade && n - end <= PSX_VAG_FADE; end--) {
+        double same = 0, energy = 1;
+        for (size_t i = 0; i < fade; i++) {
+            const double t = pcm[end - fade + i];
+            same += t * pcm[i];
+            energy += t * t;
+        }
+        const double score = same / sqrt(energy);
+        if (score > most) most = score, best = end;
+    }
+    return best;
+}
+
+size_t psx_vag_loop(int16_t *pcm, size_t n)
+{
+    const size_t fade = n / 4 < PSX_VAG_FADE ? n / 4 : PSX_VAG_FADE;
+    if (fade == 0) return n;
+    const size_t end = loop_end(pcm, n, fade);
+    int16_t *const tail = pcm + end - fade;
+    for (size_t i = 0; i < fade; i++) tail[i] = (int16_t)(((int)tail[i] * (int)(fade - 1 - i) + (int)pcm[i] * (int)(i + 1)) / (int)fade);
+    memmove(pcm, pcm + fade, (end - fade) * sizeof *pcm);
+    return end - fade;
 }
