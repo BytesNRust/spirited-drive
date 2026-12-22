@@ -5,6 +5,7 @@
 
 #include "formats/exchange.h"
 
+#include <stddef.h>
 #include <stdint.h>
 
 /* a car of the disc, as Studio's Import lists it */
@@ -19,6 +20,11 @@ int nfs3_disc_cars(const char *disc, Nfs3Entry *out, int cap, ExchangeError *err
 /* The first showroom picture of the car, `*w` x `*h` x 3 bytes, malloc'd; NULL when the disc has none. */
 uint8_t *nfs3_disc_photo(const char *disc, const char *code, int *w, int *h);
 
+/* The file `rel` (GAMEDATA/...) of the disc, folder or .iso, malloc'd; NULL when it is not there or the disc cannot be opened (`err`). */
+uint8_t *nfs3_disc_read(const char *disc, const char *rel, size_t *size, ExchangeError *err);
+/* `nfs3 track DISC TRKnnn PIECE` (nfs3_track.c): the road of that track as a circuit piece over a track of the player's CD (--donor, default AL1),
+ * which gives the ground and the art. argv[0] is "nfs3". */
+int nfs3_track_command(int argc, char **argv, ExchangeError *err);
 /* `nfs3 import DISC COD PIECE`: car new (from --donor, default the Viper) with that car of the disc put into it by car import: mesh, wheels,
  * scale, picture and paint shades. PIECE is left alone when the car cannot be read.
  * `nfs3 list DISC`: argv[0] is "nfs3". DISC is the disc's folder (or an installed copy that keeps GAMEDATA) or its .iso. Prints a line a car,

@@ -4,6 +4,9 @@
 #include <stdlib.h>
 #include <string.h>
 
+#define CD_SPACING 6.03   /* m between the road nodes of the CD's tracks */
+#define SEGMENTS_MOST 512
+
 enum { FILE_HEADER = 16, BLOCK_HEADER = 8, BLOCK_VROAD = 15, VERSION = 11, RECORD = 36, MIN_POINTS = 4 };
 
 #define HALF_WIDTH_MIN 3.0      /* m */
@@ -123,4 +126,16 @@ int nfs3_road_nodes(const Nfs3RoadPoint *points, int point_count, int segments, 
     *nodes = out;
     *count = n + 1;
     return 1;
+}
+
+int nfs3_road_segments(const Nfs3RoadPoint *points, int point_count)
+{
+    double length = 0;
+    for (int i = 0; i < point_count; ++i) {
+        const double *a = points[i].position, *b = points[(i + 1) % point_count].position;
+        length += sqrt((b[0] - a[0]) * (b[0] - a[0]) + (b[1] - a[1]) * (b[1] - a[1]) + (b[2] - a[2]) * (b[2] - a[2]));
+    }
+    int segments = 8;
+    while (segments < SEGMENTS_MOST && length / (4 * segments) > CD_SPACING) segments *= 2;
+    return segments;
 }

@@ -171,6 +171,7 @@ static const char *const HELP_NFS3 =
     "usage: tnfs-studio nfs3 list DISC\n"
     "       tnfs-studio nfs3 import DISC COD PIECE [--donor CAR] [--id ID] [--name NAME]\n"
     "                                  [--wheel-size PERCENT] [--data DIR] [--port-data DIR] [--force]\n"
+    "       tnfs-studio nfs3 track DISC TRKnnn PIECE [--donor SLOT] [--id ID] [--name NAME] [--data DIR] [--force]\n"
     "DISC             your own Need for Speed III disc: the folder that holds GAMEDATA, or its .iso. Read only; list prints one line a car\n"
     "COD              the car's folder under GAMEDATA/CARMODEL, as list names it\n"
     "PIECE            the car piece to make: that car's shape, colours, engine, names and photos, with everything else the donor's\n"
@@ -180,7 +181,9 @@ static const char *const HELP_NFS3 =
     "--name NAME      the car's name (default the disc's, else COD)\n"
     "--data DIR       the game's data (default original)\n"
     "--port-data DIR  the port's data, for the masks (default data)\n"
-    "--force          overwrite an existing piece\n";
+    "--force          overwrite an existing piece\n"
+    "TRKnnn           nfs3 track: a folder under GAMEDATA/TRACKS. The piece is a circuit with that road (bends, climbs, banking); its ground\n"
+    "                 and roadside art are those of --donor SLOT, a track of your CD (default AL1). The id defaults to nfs3-trknnn\n";
 
 static const char *const HELP_NFS2 =
     "usage: tnfs-studio nfs2 list DISC\n"
@@ -214,7 +217,7 @@ static const struct {
     { "fam", HELP_FAM },            { "fam build", HELP_FAM },
     { "nfs2", HELP_NFS2 },          { "nfs2 list", HELP_NFS2 },
     { "od1", HELP_OD1 },            { "od1 list", HELP_OD1 },   { "od1 import", HELP_OD1 },
-    { "nfs3", HELP_NFS3 },          { "nfs3 list", HELP_NFS3 },   { "nfs3 import", HELP_NFS3 },
+    { "nfs3", HELP_NFS3 },          { "nfs3 list", HELP_NFS3 },   { "nfs3 import", HELP_NFS3 },   { "nfs3 track", HELP_NFS3 },
 };
 
 static int asks_for_help(int argc, char **argv)

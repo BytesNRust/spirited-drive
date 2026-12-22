@@ -22,6 +22,9 @@ typedef struct {
 /* The virtual road of a .COL: 1 and *points (malloc'd, *count, at least 4); 0 with err otherwise. */
 int nfs3_road_read(const uint8_t *data, size_t size, Nfs3RoadPoint **points, int *count, ExchangeError *err);
 
+/* The segments to build a closed road in: the smallest power of two (a circuit's ring needs one) that puts its nodes no further apart than the CD's, at most 512. */
+int nfs3_road_segments(const Nfs3RoadPoint *points, int point_count);
+
 /* The generator's nodes of a closed road, resampled evenly to `segments` segments (4 nodes each, and the closing node, which is node 0 again); the positions
  * are from the first point. 1 and *nodes (malloc'd, *count = 4 x segments + 1); 0 with err otherwise. The generator then validates them. */
 int nfs3_road_nodes(const Nfs3RoadPoint *points, int point_count, int segments, TrackGenNode **nodes, int *count, ExchangeError *err);
