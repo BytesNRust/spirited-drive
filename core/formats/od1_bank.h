@@ -13,4 +13,12 @@
  * see-through colour 0 is 0xFF. 0 with `err` when the bytes are not a SHPP of 4bpp pictures or they use more than the 250 colours a bank has free. */
 int od1_bank(const uint8_t *psh, size_t size, uint8_t **out, size_t *out_size, ExchangeError *err);
 
+/* A picture with tail lights: `classes` (w x h) is its mask (formats/car_mask_codec.h), the texels of the PS1's marker colour CAR_MASK_BRAKE and the
+ * rest CAR_MASK_BODY (their own colour, shining as the body). 0 to stop. */
+typedef int (*Od1LampFn)(void *ctx, const char name[4], const uint8_t *classes, int w, int h);
+
+/* `fn` for each picture of the SHPP that has the marker colour; a name that is not 4 letters or digits is passed over. 0 with `err` as od1_bank, or
+ * when `fn` returns 0. */
+int od1_bank_lamps(const uint8_t *psh, size_t size, Od1LampFn fn, void *ctx, ExchangeError *err);
+
 #endif

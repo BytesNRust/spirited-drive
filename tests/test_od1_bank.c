@@ -1,5 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /* The Over Drivin' PS1 pictures made into a car's bank (core/formats/od1_bank.c), on bytes the test builds. */
+#include "formats/car_mask_codec.h"
 #include "formats/od1_bank.h"
 #include "formats/shpi_build.h"
 #include "od1_fixtures.h"
@@ -90,6 +91,42 @@ static void the_lamp_key_is_a_red_lamp(void)
     free(bank);
 }
 
+typedef struct {
+    int calls;
+    char name[5];
+    int w, h;
+    uint8_t classes[16];
+} Lamps;
+
+static int keep_lamps(void *ctx, const char name[4], const uint8_t *classes, int w, int h)
+{
+    Lamps *l = ctx;
+    l->calls++, l->w = w, l->h = h;
+    memcpy(l->name, name, 4);
+    if (w * h <= 16) memcpy(l->classes, classes, (size_t)(w * h));
+    return 1;
+}
+
+/* a picture with the lamp key gets a mask: the key's texels brake lights, the rest keeping its colour; one without gets none */
+static void the_lamp_key_marks_brake_lights(void)
+{
+    uint8_t f[512];
+    Lamps l = { 0 };
+    ExchangeError err = { { 0 } };
+    const size_t size = od1_build_psh(f);
+    CHECK_EQ_INT(od1_bank_lamps(f, size, keep_lamps, &l, &err), 1);
+    CHECK_EQ_INT(l.calls, 0);
+    od1_put16(f + 70, 0x83E0);   /* "Shad"'s third colour */
+    CHECK_EQ_INT(od1_bank_lamps(f, size, keep_lamps, &l, &err), 1);
+    CHECK_EQ_INT(l.calls, 1);
+    CHECK(strcmp(l.name, "Shad") == 0);
+    CHECK_EQ_INT(l.w, 4);
+    CHECK_EQ_INT(l.h, 1);
+    CHECK_EQ_INT(l.classes[0], CAR_MASK_BODY);
+    CHECK_EQ_INT(l.classes[2], CAR_MASK_BRAKE);
+    CHECK_EQ_INT(l.classes[3], CAR_MASK_BODY);
+}
+
 static void refuses_what_is_not_a_bank(void)
 {
     uint8_t f[512], *bank = NULL;
@@ -115,6 +152,7 @@ int main(void)
     converts_the_pictures();
     the_lamp_key_is_a_red_lamp();
     an_empty_picture_is_see_through();
+    the_lamp_key_marks_brake_lights();
     refuses_what_is_not_a_bank();
     return TEST_REPORT();
 }

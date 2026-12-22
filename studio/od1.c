@@ -1,6 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 #include "studio/od1.h"
 
+#include "formats/car_mask_codec.h"
 #include "formats/cfm_build.h"
 #include "formats/od1.h"
 #include "formats/od1_bank.h"
@@ -228,6 +229,37 @@ static void drop_masks(const char *piece, const char *stem)
     fsio_prune_empty(dir, piece);
 }
 
+typedef struct {
+    const char *piece, *stem, *suffix;
+    ExchangeError *err;
+} Masks;
+
+static int write_mask(void *ctx, const char name[4], const uint8_t *classes, int w, int h)
+{
+    const Masks *m = ctx;
+    uint8_t *png = NULL;
+    size_t n = 0;
+    if (!car_mask_write_grey(classes, w, h, &png, &n)) return exchange_fail(m->err, "out of memory"), 0;
+    char rel[96];
+    snprintf(rel, sizeof rel, "car_masks/%s/%.4s%s_mask.png", m->stem, name, m->suffix);
+    const int ok = put_file(m->piece, rel, png, n, m->err);
+    free(png);
+    return ok;
+}
+
+/* the car's own masks: its tail lights, from the marker colour of both banks' pictures (the Restomod lights a brake from the mask alone) */
+static int put_masks(const uint8_t *vsm, size_t size, const char *code, const char *piece, const char *stem, ExchangeError *err)
+{
+    static const struct { const char *ext, *suffix; } LEVEL[] = { { ".psh", "" }, { "L.PSH", "_lo" } };
+    for (int i = 0; i < 2; i++) {
+        const uint8_t *psh;
+        size_t n;
+        Masks m = { piece, stem, LEVEL[i].suffix, err };
+        if (!member_of(vsm, size, code, LEVEL[i].ext, &psh, &n, err) || !od1_bank_lamps(psh, n, write_mask, &m, err)) return 0;
+    }
+    return 1;
+}
+
 static int import(int argc, char **argv, ExchangeError *err)
 {
     const char *path = NULL, *code = NULL, *piece = NULL, *donor = "viper", *id = NULL, *name = NULL, *data = "original", *port = "data";
@@ -283,6 +315,7 @@ static int import(int argc, char **argv, ExchangeError *err)
     ok = ok && car_command(new_argc, new_argv, err) && put_file(piece, rel[0], cfm, cfm_n, err) && put_file(piece, rel[1], pdn, pdn_n, err) &&
          put_file(piece, rel[2], pbs, pbs_n, err);
     if (ok) drop_masks(piece, stem);
+    ok = ok && put_masks(vsm, size, upper, piece, stem, err);
     free(cfm);
     free(vsm);
     return ok;
