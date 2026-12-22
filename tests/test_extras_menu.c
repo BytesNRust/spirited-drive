@@ -157,7 +157,7 @@ static void test_every_screen_shows_its_rows(void)
     const char *const LABELS[EXTRAS_ROWS] = {
         "Explode mode", "Nitro mode", "Turbo mode", "Warrior Player Car", "Lunar Gravity", "Warrior Rival Car", "Lunar Springs Track",
         "Unlock Level", "Car Colours", "Body shine", "Speed units", "No driving assists", "Bumper view mirror", "Exterior views police radar",
-        "Replay cameras in race mode", "Rival car markers", "3D render stats", "Right panel", "Rev counter", "360 Camera", "Difficulty", "Traffic", "Police",
+        "Replay cameras in race mode", "Rival car markers", "3D render stats", "Right panel", "Rev counter", "360 Camera", "Difficulty", "Head-to-head traffic", "Head-to-head police",
         "Start Screen", "Intro video", "Card badges (track, car)", "On-screen keyboard", "Open the log folder", "Star us on GitHub",
         "Restore profile defaults", "Statistics", "New usage ID" };
     int seen[EXTRAS_ROWS] = { 0 };
@@ -855,7 +855,7 @@ static void test_traffic_and_police_rows(void)
     run(&r, keys, n);
     CHECK_EQ_INT(r.e.traffic_amount, 1);
     CHECK_EQ_INT(r.fake.saved.traffic_amount, 1);
-    CHECK(shown(&r.fake, "Traffic"));
+    CHECK(shown(&r.fake, "Head-to-head traffic"));
     CHECK(shown(&r.fake, "Less"));
 
     Rig wrap;                                              /* Right from Original wraps to None */
@@ -879,7 +879,7 @@ static void test_traffic_and_police_rows(void)
     run(&p, k3, q);
     CHECK_EQ_INT(p.e.no_police, 1);
     CHECK_EQ_INT(p.fake.saved.no_police, 1);
-    CHECK(shown(&p.fake, "Police"));
+    CHECK(shown(&p.fake, "Head-to-head police"));
 }
 
 /* Done writes the on-disk file (saves++ in the rig) */
