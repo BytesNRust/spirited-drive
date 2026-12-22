@@ -85,7 +85,7 @@ static size_t make_bank_wide(uint8_t *out, size_t cap, int wide)
         put_le16(out + at + 4, w), put_le16(out + at + 6, h);
         uint8_t *data = out + at + 16;
         if (i == 0) {
-            static const uint8_t colours[4][4] = { { 9, 9, 9, 0 }, { 0, 0xBD, 0, 255 }, { 26, 0x9D, 15, 255 }, { 0x0B, 0x0A, 0xA0, 255 } };
+            static const uint8_t colours[4][4] = { { 9, 9, 9, 0 }, { 0, 0xBD, 0, 255 }, { 1, 134, 43, 255 }, { 0x0B, 0x0A, 0xA0, 255 } };
             memcpy(data, colours, sizeof colours);
         } else {
             static const uint8_t half[8] = { 1, 2, 3, 3, 2, 1, 3, 3 }, red[8] = { 0, 3, 3, 3, 3, 3, 3, 3 };
