@@ -11,7 +11,10 @@
 #include "game/viewer/follow_behind.h"
 #include "game/viewer/view_lamps.h"
 #include "viewer/body_shine.h"
+#include "viewer/drive_ghost.h"
 #include "viewer/drive_lamps.h"
+#include "core/raster/checker.h"
+#include "core/raster/raster_record.h"
 #include "viewer/drive_light.h"
 #include "viewer/soft_shadow.h"
 #include "viewer/view_spray.h"
@@ -360,6 +363,32 @@ int ported_view_render_car(Car *car, const ModelView *mv, int mirror, const Quad
     return 1;
 }
 
+/* port (ghost): the ghost's car over the row, one pixel in two: drawn on a copy of the picture, then the copy's squares taken, so the
+ * rasteriser and its spans stay as they are. A car not in the race: no shadow, no tags, no flare on the picture itself. */
+static void draw_ghost(int32_t node)
+{
+    int32_t row;
+    Car *car = drive_ghost_car(&row);
+    const QuadTarget *target = object_pixels.target;
+    if (car == NULL || row != node) return;
+    static uint8_t *copy;
+    static size_t room;
+    const size_t size = (size_t)target->pitch * (size_t)target->clip_bottom;
+    if (size > room) {
+        uint8_t *grown = realloc(copy, size);
+        if (grown == NULL) return;
+        copy = grown, room = size;
+    }
+    raster_record_sync(target);     /* the rows before are on the picture */
+    memcpy(copy, target->pixels, size);
+    QuadTarget aside = *target;
+    aside.pixels = copy;
+    car_shadow(NULL, car, &model_view, 1, 0, NULL);    /* sets the camera's position in the car's frame; a mirrored pass draws nothing */
+    ported_view_render_car(car, &model_view, 0, &aside, object_pixels.palette);
+    raster_record_sync(&aside);
+    checker_compose(target, copy, port_render_scale());
+}
+
 /* 0045a768 */
 static void row_unseen(void *ctx, Car *car)
 {
@@ -388,6 +417,7 @@ void draw_cars(void *user, int32_t node)
                                    race->chase.kind, 0 };
         view_spray_row(node, 1);   /* the spray and the dust farther off than their car, first */
         cars_on_row(&ops, &in, node);
+        draw_ghost(node);
         if (arm_drawing) {   /* port: the rows behind the camera's node, which the exe's pass reads as the end of the ring */
             const RowCarsBehindInputs back = { race->chase.node, race->segments, behind_rows, race->drawn, race->drawn_count, followed_car() };
             cars_on_row_behind(&ops, &back, node);

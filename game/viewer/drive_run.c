@@ -21,6 +21,7 @@
 #include "race/input_queue.h"
 #include "game/sys/close_ask.h"
 #include "viewer/drive_interp.h"
+#include "viewer/drive_ghost.h"
 #include "viewer/race_stats.h"
 #include "viewer/light_edit.h"
 #include "game/viewer/wrong_way_draw.h"
@@ -116,6 +117,7 @@ void drive_tick(uint32_t input)
 {
     start_clock_fill(&drive_sim.race.start_clock, drive_input.ticks);  /* 004bb8e0, the timer: every race, cheat or not */
     race_sim_tick(&drive_sim, input);
+    drive_ghost_step();
     wrong_way_tick();
     drive_steps++;
     trace_player();
@@ -573,7 +575,9 @@ static void render_blended(const Track *t, uint8_t *pixels)
     platform_frame_pose((drive_steps - 1) * 1000 + (int32_t)((int64_t)alpha * 1000 / DRIVE_INTERP_ONE), pose_even());
     DriveInterpPose saved;
     drive_interp_apply(&drive_sim, &drive_interp.prev, &drive_interp.cur, alpha, &saved);
+    drive_ghost_pose(alpha);
     render_drive(t, pixels);
+    drive_ghost_pose(DRIVE_INTERP_ONE);
     drive_interp_restore(&drive_sim, &saved);
 }
 

@@ -52,6 +52,8 @@
 #include "game/race/difficulty.h"
 #include "game/race/rally_gravel.h"
 
+#include "game/frontend/records_route.h"
+#include "viewer/drive_ghost.h"
 #include <ctype.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -393,7 +395,10 @@ static void drive_start_hud(Track *t, const char *data_root, const char *stem)
     /* 00456a7c from 00455a5c (after the cars' load), its bank and 00456948 at 00447098's end */
     drive_smoke_setup(&drive_smoke, data_root, &drive_sim.race.trail);
     const DrivePaletteLate late = { &drive_smoke, drive_smoke_palette, drive_smoke_blend };
-    if (!drive_palette_build(&drive_sim.race, &t->fam, cars, drive_cars.carpal, &drive_hud, &late, &t->tint, t->art.palette)) {
+    drive_ghost_palette(1);
+    const int built = drive_palette_build(&drive_sim.race, &t->fam, cars, drive_cars.carpal, &drive_hud, &late, &t->tint, t->art.palette);
+    drive_ghost_palette(0);
+    if (!built) {
         port_log("track_viewer: the race palette was not built; the track's own is used\n");
         view_lamps_set_remapped(NULL);   /* port: no colours moved, none of the last race's stay */
     }
@@ -461,6 +466,13 @@ static int start_drive(Track *t, const char *data_root, const char *name, int mo
     drive_sim.race.port_no_cockpit = dash < 0;   /* port (dep59 3b): the chase never takes view 0 for it */
     drive_start_input();
     drive_start_views(field.seed);
+    {   /* port (ghost): cheats and the snow's grip run against the ghost and never replace it */
+        const PortExtras e = race_extras();
+        const RaceKind kind = records_kind_with_car(records_race_kind(0, 0, 0, e.explode, e.nitro, e.turbo), own);
+        const DriveGhostStart g = { data_root, name, field.mirrored, arcade, t->reversed, drive_moon(),
+                                    records_has_cheats(kind) || field.port_lunar_gravity || field.port_rally_gravel == RALLY_GRAVEL_SNOW };
+        drive_ghost_start(&g);
+    }
     drive_start_hud(t, data_root, stem);
     return 1;
 }
@@ -480,10 +492,12 @@ static void free_drive(void)
     drive_cars.carpal = NULL;
     drive_hud.director = NULL;
     drive_replay_end(&drive_replay);
+    drive_ghost_save(drive_replay_written());   /* port (ghost): after the replay, which it keeps a copy of; an abandoned race's too */
     drive_hud_end(&drive_hud, &drive_sim.race);
     drive_hud_free(&drive_hud);
     ported_view_set_puffs(NULL, NULL, NULL, NULL, NULL);
     drive_smoke_free(&drive_smoke);
+    drive_ghost_free();
 }
 
 /* The race's end (once): 004275f8 runs 0045af80 after race_run however it

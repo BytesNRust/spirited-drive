@@ -175,7 +175,7 @@ static const HotKey HOTKEYS[] = {
     { "Full screen", FULL_SCREEN_KEY, 0, NULL },   /* first: its key is the longest, and the top rows are above the background's "&" */
     { "Rear-view mirror", "F1", 1, NULL }, { "Police radar", "F2", 1, NULL }, { "View distance", "F3", 0, NULL }, { "Sound on and off", "F5", 0, NULL },
     { "Rival car markers", "F6", 0, NULL }, { "Cycle HUDs and dials on and off", "F7", 0, "Top HUD on and off" }, { "Top HUD layout", "F8", 0, NULL }, { "Replay of this race", "F9", 0, NULL },
-    { "3D render stats", "F12", 1, NULL }, { "Dash map", "M", 0, NULL }, { "Rev counter on and off", "T", 1, NULL }, { "Follow a car", "Alt+Ctrl+1 to 8", 0, NULL },
+    { "3D render stats", "F12", 1, NULL }, { "Dash map", "M", 0, NULL }, { "Rev counter on and off", "T", 1, NULL }, { "Ghost car on and off", "G", 1, NULL }, { "Follow a car", "Alt+Ctrl+1 to 8", 0, NULL },
     { "Pause", "P", 0, NULL }, { "Race menu", "Esc", 0, NULL } };
 enum { HOTKEY_COUNT = sizeof HOTKEYS / sizeof HOTKEYS[0], HOTKEY_HEADER_Y = 100, HOTKEY_FIRST_Y = 121 };   /* the keys: one column, left aligned, clear of the longest label (to x 262) and, below y 240, ending before the background's big "&" (from x 410); the one long key, Full screen's, is the first row, above the "&" */
 
