@@ -1,11 +1,13 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /* tnfs-studio nfs2 track: the road of a track of the player's own Need for Speed II SE disc (formats/nfs2_road.h) as a circuit piece. The disc is only read.
- * The road and the height of the land beside it come from the disc; the art and the objects are the donor's. */
+ * The road, the height of the land beside it and the ground's pictures come from the disc; the sky and what stands
+ * beside the road are the donor's. */
 #include "studio/nfs2.h"
 
 #include "formats/nfs2_road.h"
 #include "formats/nfs2_trk.h"
 #include "formats/nfs3_surface.h"
+#include "studio/nfs2_dress.h"
 #include "studio/nfs3.h"
 #include "studio/track_new.h"
 
@@ -120,6 +122,8 @@ int nfs2_track_import(const char *disc, int number, const char *donor, const cha
     if (over != NULL) *over = 0;
     uint8_t *speeds = NULL;
     Land land = {0};
+    Nfs2Dress *dress = NULL;
+    int no_pictures = 0;
     int ok = read_road(disc, number, &road, err);
     ok = ok && read_land(disc, number, road.start, &land, err);
     if (ok && (speeds = malloc(3 * (size_t)((road.count - 1) / 4))) == NULL) {
@@ -129,11 +133,18 @@ int nfs2_track_import(const char *disc, int number, const char *donor, const cha
     if (ok) {
         nfs3_road_speeds(road.nodes, road.count, speeds);
         const TrackGenGround ground = {land_height, &land};
-        ok = track_new_ring(road.nodes, road.count, speeds, land.surface != NULL ? &ground : NULL, donor, data, stem, id != NULL ? id : own_id, name != NULL ? name : own_name, piece, force, err);
+        TrackNewDress art;
+        if (land.surface != NULL) {
+            dress = nfs2_dress_new(disc, number, &land.quads, land.surface, road.start, &no_pictures, err);
+            ok = dress != NULL || no_pictures;
+            if (dress != NULL) art = nfs2_dress_callbacks(dress);
+        }
+        ok = ok && track_new_ring(road.nodes, road.count, speeds, land.surface != NULL ? &ground : NULL, dress != NULL ? &art : NULL, donor, data, stem, id != NULL ? id : own_id, name != NULL ? name : own_name, piece, force, err);
     }
     if (ok && over != NULL) *over = road.over;
     if (ok && road.over) printf("TR%02d goes over itself (points %d and %d): the ground where it crosses may look or drive wrong\n", number, road.a, road.b);
     if (ok && road.eased > 0) printf("TR%02d has ramps too steep for the game: their height is spread over the road around them\n", number);
+    nfs2_dress_free(dress);
     nfs3_surface_free(land.surface);
     nfs3_frd_free(&land.quads);
     free(speeds);

@@ -9,7 +9,7 @@ original=$3
 port=$4
 if [ ! -f "$original/SIMDATA/MISC/AL1.TRI" ]; then echo "editor_import_nfs2_track: ok (no CD: left out)"; exit 0; fi
 export TNFS_STUDIO_PREFS="$work/prefs"
-mkdir -p "$work/prefs" "$work/art" "$work/ws" "$work/disc/GAMEDATA/TRACKS/SE"
+mkdir -p "$work/prefs" "$work/art" "$work/ws" "$work/disc/GAMEDATA/TRACKS/SE" "$work/disc/GAMEDATA/TRACKS/PC"
 "$maker" --disc "$work/disc" || { echo "FAIL: no synthetic disc" >&2; exit 1; }
 echo junk >"$work/disc/GAMEDATA/TRACKS/SE/TR05.COL"
 cd "$work" || exit 1   # a step holds 47 characters: the folder is named from here

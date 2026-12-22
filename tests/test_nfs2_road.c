@@ -1,5 +1,8 @@
 /* The road of an NFS II track (core/formats/nfs2_road.c): a .COL made here (a level circle with lanes) is read; the road is centred on its lanes, its walls
  * move with it, a change of lanes is eased, and a file that is not one is refused. No NFS II data. */
+#include "formats/chunk.h"
+#include "formats/fam_spec.h"
+#include "formats/fsh.h"
 #include "formats/nfs2_road.h"
 #include "formats/tri.h"
 #include "test.h"
@@ -316,25 +319,84 @@ static int check_raised(const char *path)
     return raised;
 }
 
+/* TR02's pictures: one, 64 x 64, all of the palette's one colour; the ground's polygon wears it through the .COL's texture table (record 0, number 0) */
+enum { PIXELS = 64 * 64, PAL_AT = 16 + 2 * 8, PIC_AT = PAL_AT + 16 + 3, PICTURES = PIC_AT + 16 + PIXELS };
+static const uint8_t GROUND_RGB[3] = { 252, 0, 252 };
+
+static int write_pictures(const char *dir)
+{
+    static uint8_t d[PICTURES] = { 'S', 'H', 'P', 'I' };
+    put_u32(d + 4, PICTURES), put_u32(d + 8, 2);
+    memcpy(d + 16, "_pal", 4), put_u32(d + 20, PAL_AT);
+    memcpy(d + 24, "0000", 4), put_u32(d + 28, PIC_AT);
+    d[PAL_AT] = FSH_TYPE_PALETTE_8BIT, d[PAL_AT + 4] = 1, d[PAL_AT + 6] = 1;
+    memcpy(d + PAL_AT + 16, GROUND_RGB, 3);
+    d[PIC_AT] = FSH_TYPE_BITMAP, d[PIC_AT + 4] = 64, d[PIC_AT + 6] = 64;
+    char path[1024];
+    snprintf(path, sizeof path, "%s/GAMEDATA/TRACKS/PC/TR020.QFS", dir);
+    FILE *f = fopen(path, "wb");
+    if (f == NULL) return 0;
+    const int ok = fwrite(d, 1, PICTURES, f) == PICTURES;
+    return fclose(f) == 0 && ok;
+}
+
+/* a .COL of `road` (one block) with a texture table of one record added */
+static int write_col(const char *path, const uint8_t road[SIZE])
+{
+    enum { BOTH = 16 + 8 + VROAD + 8 + 10 };
+    static uint8_t d[BOTH];
+    memcpy(d, road, 16);
+    put_u32(d + 8, BOTH), put_u32(d + 12, 2);
+    put_u32(d + 16, 8), put_u32(d + 20, 8 + VROAD);
+    memcpy(d + 24, road + TABLE, VROAD);
+    put_u32(d + 24 + VROAD, 8 + 10);
+    d[24 + VROAD + 4] = 2, d[24 + VROAD + 6] = 1;
+    FILE *f = fopen(path, "wb");
+    if (f == NULL) return 0;
+    const int ok = fwrite(d, 1, BOTH, f) == BOTH;
+    return fclose(f) == 0 && ok;
+}
+
+/* whether the FAM's first terrain picture is the ground's */
+static int check_dressed(const char *path)
+{
+    FILE *f = fopen(path, "rb");
+    if (f == NULL) return 0;
+    static uint8_t file[1 << 22];
+    const size_t size = fread(file, 1, sizeof file, f);
+    fclose(f);
+    Chunk root, terrain, bank;
+    Fsh fsh;
+    FshEntry pal, pic;
+    uint32_t i;
+    uint8_t rgb[768];
+    if (chunk_open(&root, file, size) != CHUNK_OK || chunk_child(&root, FAM_CHILD_TERRAIN, &terrain) != CHUNK_OK || chunk_child(&terrain, 0, &bank) != CHUNK_OK
+        || chunk_bitmaps(&bank, &fsh) != FSH_OK || fsh_find(&fsh, "!pal", &i) != FSH_OK || fsh_entry(&fsh, i, &pal) != FSH_OK
+        || fsh_palette_rgb(&pal, rgb) != FSH_OK || fsh_find(&fsh, "A000", &i) != FSH_OK || fsh_entry(&fsh, i, &pic) != FSH_OK)
+        return 0;
+    const uint8_t *got = rgb + 3 * pic.payload[0];
+    for (int c = 0; c < 3; ++c)
+        if (abs(got[c] - GROUND_RGB[c]) > 8) return 0;
+    return 1;
+}
+
 static int write_disc(const char *dir)
 {
     static const int TRACKS[] = { 2, 3, 4 };
     for (int k = 0; k < 3; ++k) {
         char path[1024];
         snprintf(path, sizeof path, "%s/GAMEDATA/TRACKS/SE/TR%02d.COL", dir, TRACKS[k]);
-        FILE *f = fopen(path, "wb");
-        if (f == NULL) return 0;
         shape(data, TRACKS[k]);
-        const int ok = fwrite(data, 1, SIZE, f) == SIZE;
-        if (fclose(f) != 0 || !ok) return 0;
+        if (!write_col(path, data)) return 0;
     }
-    return write_ground(dir);
+    return write_ground(dir) && write_pictures(dir);
 }
 
 int main(int argc, char **argv)
 {
     if (argc == 3 && strcmp(argv[1], "--disc") == 0) return write_disc(argv[2]) ? 0 : 1;
     if (argc == 3 && strcmp(argv[1], "--raised") == 0) return check_raised(argv[2]) ? 0 : 1;
+    if (argc == 3 && strcmp(argv[1], "--dressed") == 0) return check_dressed(argv[2]) ? 0 : 1;
     check_grades();
     check_crossing();
     check_symmetric();

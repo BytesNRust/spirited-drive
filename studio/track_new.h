@@ -15,9 +15,18 @@
 /* argv[0] is "track". 0 with `err` filled on failure. */
 int track_command(int argc, char **argv, ExchangeError *err);
 
+/* The donor's art replaced by another: `tri` rewrites the generated TRI in place (its texture numbers), then `fam` gives the file (malloc'd) for each FAM of the
+ * donor, under the same name. 0 with err stops the piece. */
+typedef struct {
+    int (*tri)(void *context, uint8_t *tri, size_t size, ExchangeError *err);
+    int (*fam)(void *context, const uint8_t *donor, size_t donor_size, uint8_t **out, size_t *out_size, ExchangeError *err);
+    void *context;
+} TrackNewDress;
+
 /* A circuit piece from nodes (formats/track_gen.h's ring) over the track SLOT of the data root: `track new --piece` without a layout.
- * `speeds`: 3 bytes a segment for the computer drivers, over the donor's. `ground`: the land beside the road, in the nodes' axes (NULL: the donor's). */
-int track_new_ring(const TrackGenNode *nodes, int count, const uint8_t *speeds, const TrackGenGround *ground, const char *slot, const char *data, const char *stem, const char *id, const char *name,
+ * `speeds`: 3 bytes a segment for the computer drivers, over the donor's. `ground`: the land beside the road, in the nodes' axes (NULL: the donor's).
+ * `dress`: the art in place of the donor's (NULL: the donor's). */
+int track_new_ring(const TrackGenNode *nodes, int count, const uint8_t *speeds, const TrackGenGround *ground, const TrackNewDress *dress, const char *slot, const char *data, const char *stem, const char *id, const char *name,
                    const char *out, int force, ExchangeError *err);
 
 #endif
