@@ -125,6 +125,28 @@ static void check_segments(void)
     }
 }
 
+/* the speeds the computer drives at, a segment's 3 bytes: the CD's by how much the road turns in the next 145 m, round the ring */
+static void check_speeds(void)
+{
+    enum { SEGMENTS = 64, NODES = 4 * SEGMENTS + 1 };
+    static TrackGenNode n[NODES];
+    static uint8_t got[3 * SEGMENTS];
+    for (int i = 0; i < NODES; ++i) n[i] = (TrackGenNode){ .position = { 0, 0, i * (6 << 16) } };   /* 6 m apart */
+    nfs3_road_speeds(n, NODES, got);
+    CHECK_EQ_INT(got[0], 67);
+    CHECK_EQ_INT(got[1], 27);
+    CHECK_EQ_INT(got[2], 44);
+    for (int i = 2; i < NODES; ++i) n[i].heading = 0x4000 / 11;   /* 33 degrees between node 1 and 2 */
+    nfs3_road_speeds(n, NODES, got);
+    CHECK_EQ_INT(got[0], 33);
+    CHECK_EQ_INT(got[2], 20);
+    CHECK_EQ_INT(got[3 * 32], 67);                    /* far from the bend */
+    CHECK_EQ_INT(got[3 * (SEGMENTS - 3)], 33);        /* braking before the ring comes round to it */
+    for (int i = 2; i < NODES; ++i) n[i].heading = 0x4000 - 0x4000 / 11;   /* the same bend to the left */
+    nfs3_road_speeds(n, NODES, got);
+    CHECK_EQ_INT(got[0], 33);
+}
+
 /* a made-up disc: the folder DIR with one track, a level circle, for tests/studio_nfs3_track.sh */
 static int write_disc(const char *dir)
 {
@@ -142,6 +164,7 @@ int main(int argc, char **argv)
 {
     if (argc == 3 && strcmp(argv[1], "--disc") == 0) return write_disc(argv[2]);
     check_segments();
+    check_speeds();
     check_read_and_nodes(sin(BANK_DEGREES * M_PI / 180));
     check_read_and_nodes(-sin(BANK_DEGREES * M_PI / 180));
     check_refusals();

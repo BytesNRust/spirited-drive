@@ -15,8 +15,9 @@
 /* argv[0] is "track". 0 with `err` filled on failure. */
 int track_command(int argc, char **argv, ExchangeError *err);
 
-/* A circuit piece from nodes (formats/track_gen.h's ring) over the track SLOT of the data root: `track new --piece` without a layout. */
-int track_new_ring(const TrackGenNode *nodes, int count, const char *slot, const char *data, const char *stem, const char *id, const char *name,
+/* A circuit piece from nodes (formats/track_gen.h's ring) over the track SLOT of the data root: `track new --piece` without a layout.
+ * `speeds`: 3 bytes a segment for the computer drivers, over the donor's. */
+int track_new_ring(const TrackGenNode *nodes, int count, const uint8_t *speeds, const char *slot, const char *data, const char *stem, const char *id, const char *name,
                    const char *out, int force, ExchangeError *err);
 
 #endif
