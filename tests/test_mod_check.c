@@ -12,7 +12,7 @@
 #include <string.h>
 
 static const char *const CARD = "id=test-mod\nname=Test Mod\nversion=1.0\nauthor=Tester\n";
-static uint8_t buf[1 << 18];
+static uint8_t buf[1 << 22];
 static char why[256];
 
 static int check(const ZbEntry *e, int n, ModCheck *c)
@@ -476,8 +476,61 @@ static void test_rules_in_the_zip(void)
     free(cfm), free(pdn), free(pbs), free(other);
 }
 
+static uint32_t le_at(const uint8_t *b) { return (uint32_t)b[0] | (uint32_t)b[1] << 8 | (uint32_t)b[2] << 16 | (uint32_t)b[3] << 24; }
+
+/* the first shape of `bank` named `name` (NULL: the first that is neither a palette nor named !xxx) */
+static uint8_t *shape_at(uint8_t *bank, const char *name)
+{
+    for (uint32_t i = 0; i < le_at(bank + 8); i++)
+        if (name == NULL ? bank[16 + 8 * i] != '!' : memcmp(bank + 16 + 8 * i, name, 4) == 0) return bank + le_at(bank + 20 + 8 * i);
+    return NULL;
+}
+
+static int check_one(const char *rel, const uint8_t *data, size_t size)
+{
+    ModCheck c;
+    ZbEntry e[] = { zb_text("mod.ini", CARD), raw(rel, data, size) };
+    const int ok = check(e, 2, &c);
+    if (ok) mod_check_free(&c);
+    return ok;
+}
+
+/* what the race's readers would refuse when it loads is refused at install: a car's shape banks, a dashboard's shapes and points */
+static void test_banks_the_race_would_refuse(void)
+{
+    size_t cfm_n = 0, dash_n = 0;
+    uint8_t *cfm = read_cd("SIMDATA/CARFAMS/CZR1.CFM", &cfm_n), *dash = read_cd("SIMDATA/DASH/CZR1DH.FSH", &dash_n);
+    if (cfm == NULL || dash == NULL) {
+        printf("test_banks_the_race_would_refuse: no CD in original/: not checked\n");
+        free(cfm), free(dash);
+        return;
+    }
+    CHECK_EQ_INT(check_one("SIMDATA/CARFAMS/CZR1.CFM", cfm, cfm_n), 1);
+    CHECK_EQ_INT(check_one("SIMDATA/DASH/CZR1DH.FSH", dash, dash_n), 1);
+    for (int child = 1; child <= 3; child += 2) {   /* the high and the low bank */
+        uint8_t *shape = shape_at(cfm + le_at(cfm + 8 + 4 * child), NULL);
+        const uint8_t width[2] = { shape[4], shape[5] };
+        shape[4] = shape[5] = 0xff;
+        CHECK_EQ_INT(check_one("SIMDATA/CARFAMS/CZR1.CFM", cfm, cfm_n), 0);
+        CHECK(strstr(why, "CZR1.CFM") != NULL);
+        memcpy(shape + 4, width, 2);
+    }
+    uint8_t *shape = shape_at(dash, "dash");
+    const uint8_t hotspot[2] = { shape[8], shape[9] };
+    shape[8] = 0x00, shape[9] = 0x40;   /* every point moves 16384 to the right: off the screen */
+    CHECK_EQ_INT(check_one("SIMDATA/DASH/CZR1DH.FSH", dash, dash_n), 0);
+    CHECK(strstr(why, "CZR1DH.FSH") != NULL);
+    CHECK_EQ_INT(check_one("SIMDATA/GDASH/CZR1DH.FSH", dash, dash_n), 0);
+    memcpy(shape + 8, hotspot, 2);
+    shape = shape_at(dash, NULL);
+    shape[4] = shape[5] = 0xff;
+    CHECK_EQ_INT(check_one("SIMDATA/DASH/CZR1DH.FSH", dash, dash_n), 0);
+    free(cfm), free(dash);
+}
+
 int main(void)
 {
+    test_banks_the_race_would_refuse();
     test_rules();
     test_piece_files_and_race_facts();
     test_rules_in_the_zip();
