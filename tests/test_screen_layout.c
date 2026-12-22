@@ -47,6 +47,8 @@ int main(void)
     CHECK(fabs(screen_dash_zoom_for(1120, -5) - 1.12) < 1e-9);
     CHECK(screen_dash_zoom_for(1120, -20) == screen_dash_zoom_for(1120, -10));
     CHECK(screen_dash_zoom_for(1344, 10) == 1.0);
+    CHECK(fabs(screen_dash_zoom_for(854, 10) - 0.83) < 1e-9);   /* a narrower screen does not shrink the dash down to the art's width: a floor */
+    CHECK(fabs(screen_dash_zoom_for(768, 10) - 0.83) < 1e-9);
     CHECK(screen_dash_zoom_for(640, -10) == 1.0);
     /* zoomed about the frame's bottom middle: the dash's columns and lines follow, and a point goes back where it came from */
     screen_dash_extend(1);

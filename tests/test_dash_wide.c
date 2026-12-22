@@ -174,6 +174,19 @@ static void zoomed(const uint8_t *palette, const uint8_t *usable)
     memset(frame, GREY, (size_t)width * 480);
     dash_wide_rows(&d, frame, width, drop, KEY, 0, 480);
     CHECK_EQ_INT(frame[560], WHITE);
+    /* the mirror hangs where the zoomed dash puts its place; no higher than under the HUD bars */
+    int mx = 0, my = 0;
+    screen_dash_zoom(1.0);
+    dash_wide_mirror_at(500, 130, width, drop, 100, &mx, &my);
+    CHECK_EQ_INT(mx, 338);
+    CHECK_EQ_INT(my, 59);
+    screen_dash_zoom(0.8);
+    dash_wide_mirror_at(500, 130, width, drop, 100, &mx, &my);
+    CHECK_EQ_INT(mx, 372);
+    CHECK_EQ_INT(my, 143);
+    screen_dash_zoom(1.24);
+    dash_wide_mirror_at(500, 130, width, drop, 100, &mx, &my);
+    CHECK_EQ_INT(my, HUD_BAR_HEIGHT);
     screen_dash_zoom(1.0);
     dash_wide_free(&d);
     free(rgba);

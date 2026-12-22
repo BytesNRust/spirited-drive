@@ -269,7 +269,7 @@ void drive_wide_dash_grab(uint8_t *out, int x, int y, int w, int h)
 
 int32_t drive_wide_dash_mirror_scale(int picture_w, int32_t scale)
 {
-    return art_on && mirror_set && mirror_width > 0 && picture_w > 0 ? (int32_t)(((int64_t)mirror_width << 16) / picture_w) : scale;
+    return art_on && mirror_set && mirror_width > 0 && picture_w > 0 ? (int32_t)((double)mirror_width * screen_dash_zoom_now() * 65536 / picture_w) : scale;
 }
 
 void drive_wide_dash_mirror(int mirror_w, ScreenPoint *at)

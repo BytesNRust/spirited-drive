@@ -118,6 +118,8 @@ void screen_dash_extend(int on) { dash_extended = on != 0; }
 /* the field of view's steps over which the dash zooms, and how much the lens itself grows the picture at the narrow end */
 #define ZOOM_STEPS 10
 #define ZOOM_NARROW 1.24
+/* the most it shrinks: below this the roof over the shrunk art is a tall flat band (16:9 would reach 0.64) */
+#define ZOOM_FLOOR 0.83
 
 static double dash_zoom = 1.0;
 
@@ -128,7 +130,8 @@ double screen_dash_zoom_for(int width, int fov_adjust)
 {
     if (width <= ORIGINAL_WIDTH || fov_adjust == 0) return 1.0;
     const int steps = abs(fov_adjust) < ZOOM_STEPS ? abs(fov_adjust) : ZOOM_STEPS;
-    const double end = fov_adjust < 0 ? ZOOM_NARROW : width < DASH_WIDE_W ? (double)width / DASH_WIDE_W : 1.0;
+    const double whole = width < DASH_WIDE_W ? (double)width / DASH_WIDE_W : 1.0;   /* the art's width all showing */
+    const double end = fov_adjust < 0 ? ZOOM_NARROW : whole < ZOOM_FLOOR ? ZOOM_FLOOR : whole;
     return 1.0 + (end - 1.0) * steps / ZOOM_STEPS;
 }
 
