@@ -210,6 +210,13 @@ int port_wipers(void)
     return port_settings_load().wipers;
 }
 
+int port_sparks(void)
+{
+    const char *v = getenv("TNFS_SPARKS");
+    if (v != NULL && (v[0] == '0' || v[0] == '1') && v[1] == '\0') return v[0] - '0';
+    return port_settings_load().sparks;
+}
+
 int port_spray_v4(void)
 {
     const char *v = getenv("TNFS_SPRAY_V4");

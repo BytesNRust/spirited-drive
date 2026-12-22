@@ -167,6 +167,18 @@ static void test_old_selector_file_loads_as_switches(void)
     unsetenv("TNFS_CITY_LIFT"), unsetenv("TNFS_VEGAS_LIFT"), unsetenv("TNFS_LIGHT_EFFECTS");
 }
 
+static void test_sparks_values(void)
+{
+    const char *const on = "sparks=1\n", *const bad = "sparks=2\n";
+    CHECK_EQ_INT(port_settings_parse(on, strlen(on)).sparks, 1);
+    CHECK_EQ_INT(port_settings_parse(bad, strlen(bad)).sparks, 0);
+    setenv("TNFS_SPARKS", "1", 1);
+    CHECK_EQ_INT(port_sparks(), 1);
+    setenv("TNFS_SPARKS", "0", 1);
+    CHECK_EQ_INT(port_sparks(), 0);
+    unsetenv("TNFS_SPARKS");
+}
+
 static void test_spray_v4_values(void)
 {
     const char *const on = "spray_v4=1\n", *const bad = "spray_v4=2\n";
@@ -499,6 +511,7 @@ int main(void)
     test_retired_keys_are_ignored();
     test_old_selector_file_loads_as_switches();
     test_spray_v4_values();
+    test_sparks_values();
     test_menu_pad_cancel_values();
     test_tunnel_lamps_values();
     test_sun_shadow_values();
