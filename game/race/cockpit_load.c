@@ -159,7 +159,10 @@ static int read_points(Cockpit *c, const uint8_t *bank, size_t bank_size)
     const uint8_t *rec = points(c->dash, bank, bank_size);
     if (rec == NULL || rec + 8 + 8 * COCKPIT_DASH_POINTS > bank + bank_size) return -1;
     for (int k = 0; k < COCKPIT_DASH_POINTS; k++) c->dash_points[k] = point_at(rec, k, c->dash);
-    if (!dash_points_fit(c->dash_points)) return -1;
+    if (!dash_points_fit(c->dash_points)) {
+        memset(c->dash_points, 0, sizeof c->dash_points);   /* the frame's drawing reads them with no dashboard too */
+        return -1;
+    }
     c->dash_points[8].x -= c->dash_points[2].x, c->dash_points[8].y -= c->dash_points[2].y;
     c->dash_points[9].x -= c->dash_points[3].x, c->dash_points[9].y -= c->dash_points[3].y;
     const struct { const uint8_t *shape; int32_t *count; CockpitPoint *out; } gauges[] = {

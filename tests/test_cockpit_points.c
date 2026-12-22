@@ -43,6 +43,7 @@ static void make_bank(void)
 }
 
 static uint8_t hot;
+static Cockpit c;
 
 static int load_with(int point, int32_t x, int32_t y)   /* the dash shape's hotspot x is `hot` */
 {
@@ -50,7 +51,6 @@ static int load_with(int point, int32_t x, int32_t y)   /* the dash shape's hots
     static CockpitWorld world;
     static HudState hud;
     static RaceState race;
-    static Cockpit c;
     static uint8_t fmm[0x100];
     int32_t camera = 0;
     make_bank();
@@ -76,5 +76,11 @@ int main(void)
     CHECK_EQ_INT(load_with(1, 400, 10), -1);   /* above it */
     hot = 1;   /* a word near the largest, plus the shape's hotspot: added without overflowing */
     CHECK_EQ_INT(load_with(4, INT32_MAX, 20), -1);
+    /* the frame's drawing still sums the dash's points after a refusal: none of the bank's are left */
+    CHECK_EQ_INT(load_with(2, INT32_MAX - 100, 20), -1);
+    for (int k = 0; k < COCKPIT_DASH_POINTS; k++) {
+        CHECK_EQ_INT(c.dash_points[k].x, 0);
+        CHECK_EQ_INT(c.dash_points[k].y, 0);
+    }
     return TEST_REPORT();
 }
