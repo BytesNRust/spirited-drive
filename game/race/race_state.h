@@ -483,6 +483,7 @@ typedef struct {
                                      * int32, the AI zones' int16 progress); 0 the exe's, byte for byte */
     int32_t port_reverse;           /* port: 1 the track runs the other way round (tri_reverse.h): no rival times (the splits' tables
                                      * are for the track's own direction); 0 the exe's */
+    int32_t port_node_spacing;      /* port: an added track's mean distance between nodes, 16.16 units (race_length.h); 0 the exe's 4.8 m a node */
 } RaceState;
 
 enum {

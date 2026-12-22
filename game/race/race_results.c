@@ -1,5 +1,6 @@
 /* The race's results (race_results.h). */
 #include "game/race/car_registry.h"
+#include "game/race/race_length.h"
 #include "game/race/ai_setup.h"
 #include "game/race/track_traits.h"
 #include "game/race/race_results.h"
@@ -139,7 +140,6 @@ void race_results_record(RaceState *race)
 
 enum {
     FLAGS_AT = 0x5a4,             /* game_state: the racers' flags (0052b2e8) */
-    LENGTH_MARK = 0x30,           /* record +0x1c8 = loop nodes x 0x30 / 10 */
     FINISH_OFFSET = 300,
     SPLITS = 85,
     GHOST_LAPS = 0x4c             /* record +0x4c: the split ticks a rival runs to (0045aab4) */
@@ -180,7 +180,7 @@ void race_results_end(RaceState *race)
         memcpy(race->game_state + FLAGS_AT + 2 * k, &f, sizeof f);
     }
     const int32_t moved = ai_grid_moved(race);   /* port (P12): the road behind a moved grid is not raced */
-    const int32_t mark = (race->loop_nodes - moved) * LENGTH_MARK / 10;
+    const int32_t mark = (int32_t)(race_length_dm(race, race->loop_nodes - moved) / 10);   /* record +0x1c8: the road raced, m */
     const int64_t record = (int64_t)sizeof(PlayerRecord);
     for (int32_t i = 0; i < race->finish_humans && i < RACE_PLAYERS; i++) {  /* port guard: 8 cars */
         set_player_word(race, i * record + 0x1c8, mark);

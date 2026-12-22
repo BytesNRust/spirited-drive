@@ -128,7 +128,7 @@ void hud_draw_gap(const QuadTarget *t, HudState *hud, const DashArt *dash, int32
                   int32_t step, int32_t space);
 
 /* 0041f044 (a race without laps): the distance left, (loop_nodes - node)
- * x 0x30 / 1600 (miles) or / 1000 (km) + 1 tenths, 0 at or past
+ * x 0x30 (race_length.h) / 1600 (miles) or / 1000 (km) + 1 tenths, 0 at or past
  * the end, as tens at x and ones at x + 2 step + space ... (see hud.c);
  * the 'mile' shape first while the tens were never shown. */
 void hud_draw_distance(const QuadTarget *t, HudState *hud, const DashArt *dash, const Car *car, const RaceState *race,

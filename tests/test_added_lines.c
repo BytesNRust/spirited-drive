@@ -5,6 +5,7 @@
 #include "formats/path_case.h"
 #include "formats/tri.h"
 #include "game/race/car_load.h"
+#include "game/race/race_length.h"
 #include "game/race/race_results.h"
 #include "game/race/race_sim.h"
 #include "game/race/track_traits.h"
@@ -25,6 +26,8 @@ enum {
     ROWS_BACK = 12,        /* the CD's head to head puts its two cars this far behind the front row */
     LANES_APART = 0x20000
 };
+
+#define CHECK_NEAR_PART(got, want) CHECK(llabs((long long)(got) - (long long)(want)) * 500 <= llabs((long long)(want)))   /* within 0.2 % */
 
 static RaceSim sim;
 static CarPdn pdns[RACERS];
@@ -122,9 +125,46 @@ static void test_the_results_leave_out_the_road_behind(const Tri *tri, const Car
     sim.race.finish_humans = 1, sim.race.finish_cars = 2;
     sim.race.cars[1]->lap = 1, sim.race.cars[1]->node = AT_NODE;
     race_results_end(&sim.race);
-    CHECK_EQ_INT(record_word(0, MARK_AT), raced * 0x30 / 10);
-    CHECK_EQ_INT(record_word(1, MARK_AT), raced * 0x30 / 10);
+    CHECK_NEAR_PART(record_word(0, MARK_AT), raced * 0x30 / 10);   /* AL1's nodes are the CD's 6 units apart, to a part in a thousand */
+    CHECK_EQ_INT(record_word(1, MARK_AT), record_word(0, MARK_AT));
     CHECK_EQ_INT(record_word(1, FINISH_AT), (raced * FINISH_TICK - 300) / (AT_NODE + 1 - moved));
+}
+
+/* an added track's length is its nodes' own units / 1.25 m: AL1 squeezed to 65 % of its size has nodes 3.9 units apart, 3.12 m each, not 4.8 */
+static void test_an_added_track_is_as_long_as_its_nodes(const uint8_t *file, size_t size, const CarSpecs *specs, RaceField *field)
+{
+    uint8_t *small = malloc(size);
+    CHECK(small != NULL);
+    if (small == NULL) return;
+    memcpy(small, file, size);
+    Tri tri;
+    CHECK(tri_open(&tri, small, size) == TRI_OK);
+    for (uint32_t i = 0; i <= tri.node_count; i++) {
+        uint8_t *at = small + TRI_NODES_OFFSET + (size_t)i * TRI_NODE_SIZE + 8;
+        int32_t p[3];
+        memcpy(p, at, sizeof p);
+        for (int k = 0; k < 3; k++) p[k] = (int32_t)((int64_t)p[k] * 65 / 100);
+        memcpy(at, p, sizeof p);
+    }
+    TrackPieceKeys keys = { 0 };
+    start_with(&tri, specs, field, &keys);
+    const int32_t raced = (int32_t)tri.segment_count * 4 - 181;
+    sim.race.tick = FINISH_TICK;
+    sim.race.finish_humans = 1, sim.race.finish_cars = 2;
+    race_results_end(&sim.race);
+    CHECK_NEAR_PART(record_word(0, MARK_AT), raced * 312 / 100);
+    /* the HUD's distance left counts the same nodes */
+    CHECK_NEAR_PART(race_length_dm(&sim.race, 1000), 31200);
+    free(small);
+}
+
+/* one of the CD's tracks keeps the exe's 4.8 m a node, whatever its nodes */
+static void test_a_cd_track_keeps_its_length(const Tri *tri, const CarSpecs *specs, RaceField *field)
+{
+    const TrackPieceFields none = { 0 };
+    track_traits_race_set("AL1", 0, &none);
+    race_sim_start_field(&sim, tri, "AL1", specs, field, 2, 0);
+    CHECK_EQ_INT(race_length_dm(&sim.race, 1000), 48000);
 }
 
 int main(int argc, char **argv)
@@ -161,6 +201,8 @@ int main(int argc, char **argv)
 
     test_the_results_leave_out_the_road_behind(&tri, &specs, &field, road, 0);
     test_the_results_leave_out_the_road_behind(&tri, &specs, &field, road, START);
+    test_a_cd_track_keeps_its_length(&tri, &specs, &field);
+    test_an_added_track_is_as_long_as_its_nodes(file, size, &specs, &field);
     police_spots(file, &tri, START - 200, START + 20);
     test_the_police_wait_ahead_of_the_grid(&tri, &specs, &field);
 
