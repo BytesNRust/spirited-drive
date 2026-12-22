@@ -53,5 +53,16 @@ int main(void)
     sparks_draw_frame(&host, &sparks, 100 + SPARKS_TICKS_A_SECOND);
     sparks_draw_row(7);
     CHECK_EQ_INT(lit(pixels, &ok), 0);
+    /* a long streak is a solid line: no gap between its pixels */
+    sparks_clear(&sparks);
+    sparks.p[0] = (Spark){ .x = 0.0f, .y = 2.0f, .z = 50.0f, .vx = 90.0f, .vy = 6.0f, .born = 200, .node = 7, .live = 1, .life = 30 };
+    SparkLook look;
+    CHECK(sparks_look(&sparks.p[0], 208, &look));
+    const int wide = (int)((look.head[0] - look.tail[0]) * 16.0f);   /* the test camera: 16 pixels a metre */
+    CHECK(wide > 16 && wide < 64);
+    memset(pixels, 0, sizeof pixels);
+    sparks_draw_frame(&host, &sparks, 208);
+    sparks_draw_row(7);
+    CHECK(lit(pixels, &ok) >= wide);
     return TEST_REPORT();
 }

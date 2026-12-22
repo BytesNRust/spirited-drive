@@ -7,7 +7,7 @@
 #include <stddef.h>
 #include <stdlib.h>
 
-enum { HEATS = 3, PIXEL_AT = 0x10, SHAPE_BYTES = PIXEL_AT + 1, MAX_DOTS = 12, NEAR_Z = 64, LINE_HEIGHT = 240 };
+enum { HEATS = 3, PIXEL_AT = 0x10, SHAPE_BYTES = PIXEL_AT + 1, MAX_DOTS = 64, NEAR_Z = 64, LINE_HEIGHT = 240 };
 
 static const uint8_t WARM[HEATS][3] = { { 170, 80, 20 }, { 250, 160, 40 }, { 255, 240, 170 } };   /* by heat */
 
