@@ -19,7 +19,8 @@ static const char *version_override;
 const char *stats_event_name(StatsEvent e)
 {
     static const char *const NAMES[STATS_EVENT_COUNT] = { "first_start", "data_ready", "first_race", "usage_yes", "usage_no", "wizard_left",
-                                                         "wizard_rejected_exe", "wizard_rejected_missing", "wizard_rejected_different", "wizard_rejected_image" };
+                                                         "wizard_rejected_exe", "wizard_rejected_missing", "wizard_rejected_different", "wizard_rejected_image",
+                                                         "catalogue_install", "catalogue_race" };
     return (unsigned)e < STATS_EVENT_COUNT ? NAMES[e] : "";
 }
 

@@ -125,7 +125,7 @@ def main(manager, sign):
 
         def run(*clicks, url=base, page="page_catalogue", fails=False, again=False):
             env = {k: v for k, v in os.environ.items() if k.lower() not in ("http_proxy", "https_proxy", "all_proxy")}
-            env.update(SDL_VIDEO_DRIVER="dummy", SDL_AUDIO_DRIVER="dummy", TNFS_CATALOGUE_BASE=url, TNFS_CATALOGUE_KEY=key)
+            env.update(SDL_VIDEO_DRIVER="dummy", SDL_AUDIO_DRIVER="dummy", TNFS_CATALOGUE_BASE=url, TNFS_CATALOGUE_KEY=key, TNFS_STATS_DRYRUN="0.19.0")
             args = [manager, "--data", root, "--user", player, "--game", os.path.join(root, "no game"), "--frames", "3"]
             for c in ((page,) if page else ()) + clicks:
                 if c.startswith("type:"):
@@ -165,6 +165,9 @@ def main(manager, sign):
 
         out = run("install_my-tweak")
         check(lines(out, "catalogue install: ") == ["Installed My tweak 1.0."], "install", out)
+        count = "stats: dry run, would send catalogue_install v=0.19.0"
+        with open(os.path.join(player, "stats.cfg")) as f:   # the count's flag, written when it is sent (a dry run here: nothing goes out)
+            check("catalogue_install=1" in f.read().splitlines(), "the first install from the catalogue is counted", out)
         check("my-tweak|installed|thumb" in lines(out, "entry: "), "installed is said", out)
         check(os.path.isfile(os.path.join(player, "mods", "my-tweak", "mod.ini")), "no mod folder", out)
 

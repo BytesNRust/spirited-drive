@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /* port: anonymous one-shot counters, sent to our API (core/update/update_check.h) and only when the one switch
  * (the mode's file's update_check, "Updates and statistics") is On: the first start, the data ready after the first-run
- * copy, the first finished race, and the wizard's drop-outs. Nothing but the event's name and the version goes out. Each event is sent once per
+ * copy, the first finished race, the first mod installed from the catalogue and the first race finished with one, and the wizard's drop-outs. Nothing but the event's name and the version goes out. Each event is sent once per
  * install: its flag is written to <user dir>/stats.cfg (the player's folder, --user DIR; a mods folder, --mods, is never written) BEFORE it is sent, so a crash can only lose an event, never
  * repeat one. A development build ("-dev") and an update test build ("-updatetest") send nothing, and the sender itself (update.h) sends only from a release build. */
 #ifndef TNFS_PORT_STATS_H
@@ -11,10 +11,11 @@
  * DATA_REJECT_*; image: an ISO that cannot be read). A v1 counter carries no code, so one name each. */
 typedef enum { STATS_FIRST_START, STATS_DATA_READY, STATS_FIRST_RACE, STATS_USAGE_YES, STATS_USAGE_NO,
                STATS_WIZARD_LEFT, STATS_WIZARD_REJECTED_EXE, STATS_WIZARD_REJECTED_MISSING, STATS_WIZARD_REJECTED_DIFFERENT, STATS_WIZARD_REJECTED_IMAGE,
+               STATS_CATALOGUE_INSTALL, STATS_CATALOGUE_RACE,
                STATS_EVENT_COUNT } StatsEvent;
 
 /* "first_start", "data_ready", "first_race", "usage_yes", "usage_no" (the wizard's usage data question answered: no ID, as the others), "wizard_left",
- * "wizard_rejected_exe", "wizard_rejected_missing", "wizard_rejected_different", "wizard_rejected_image" */
+ * "wizard_rejected_exe", "wizard_rejected_missing", "wizard_rejected_different", "wizard_rejected_image", "catalogue_install", "catalogue_race" */
 const char *stats_event_name(StatsEvent e);
 
 /* The send is a seam: the game sets the platform's (platform_stats_post), the tests a fake; none set sends nothing.

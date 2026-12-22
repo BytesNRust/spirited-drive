@@ -4,6 +4,7 @@
 #ifndef TNFS_MANAGER_CATALOGUE_MODEL_H
 #define TNFS_MANAGER_CATALOGUE_MODEL_H
 
+#include "catalogue/catalogue_record.h"
 #include "catalogue_get.h"
 
 #ifdef __cplusplus
@@ -26,10 +27,6 @@ typedef enum { CATALOGUE_CAN_INSTALL, CATALOGUE_NEEDS_NEWER_GAME, CATALOGUE_NEED
 /* why the entry cannot be installed here, said before any download */
 CatalogueBlock catalogue_model_block(const CatalogueEntry *e, int cd_set);
 
-typedef struct {
-    char version[MOD_INI_VERSION_MAX + 1];
-    uint8_t sha256[32];
-} CatalogueRecord;
 /* 1 and `out` when `id` was installed from the catalogue */
 int catalogue_model_record(const char *player, const char *id, CatalogueRecord *out);
 

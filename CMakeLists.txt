@@ -210,6 +210,7 @@ add_library(tnfs_core STATIC
     core/update/update_check.c
     core/update/usage.c
     core/catalogue/catalogue_index.c
+    core/catalogue/catalogue_record.c
     core/catalogue/catalogue_sig.c
     core/iso/iso9660.c
     core/formats/tri_exchange.c
@@ -596,6 +597,7 @@ add_library(tnfs_game_logic STATIC
     game/race/dash_color.c
     game/sys/data_path.c
     game/sys/mod_generation.c
+    game/sys/catalogue_used.c
     game/sys/edition_file.c
     game/sys/edition.c
     game/sys/edition_store.c
