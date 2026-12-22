@@ -12,8 +12,8 @@ enum { PIECES_MOST = 99 };
 
 static void place(const Od1Picture *p, uint16_t *board)
 {
-    for (int y = 0; y < p->h && p->y + y < OD1_BOARD_H; y++)
-        for (int x = 0; x < p->w && p->x + x < OD1_BOARD_W; x++)
+    for (int y = p->y < 0 ? -p->y : 0; y < p->h && p->y + y < OD1_BOARD_H; y++)
+        for (int x = p->x < 0 ? -p->x : 0; x < p->w && p->x + x < OD1_BOARD_W; x++)
             board[(p->y + y) * OD1_BOARD_W + p->x + x] = p->pixels[y * p->w + x];
 }
 
