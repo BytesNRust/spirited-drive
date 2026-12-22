@@ -127,6 +127,16 @@ void race_field_counts(RaceField *field, int traffic, int police, uint32_t track
     }
 }
 
+int race_field_settings(RaceField *field, int traffic_amount, int no_police, int linked)
+{
+    if (linked) return 0;
+    const int traffic = field->traffic, cops = field->cops;
+    if (traffic_amount == TRAFFIC_AMOUNT_NONE) field->traffic = 0;
+    else if (traffic_amount == TRAFFIC_AMOUNT_LESS && field->traffic > TRAFFIC_LESS_CARS) field->traffic = TRAFFIC_LESS_CARS;
+    if (no_police) field->cops = 0;
+    return field->traffic != traffic || field->cops != cops;
+}
+
 /* RaceSounds.push / crash: 0046a654 on the car, from a blown engine
  * (0046b080, a slot) or a wall hit (004302a4, the car +0x88 names). */
 static void sim_push(void *user, int32_t car, int32_t up, int32_t along, int32_t side)

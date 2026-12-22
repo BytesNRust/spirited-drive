@@ -267,6 +267,7 @@ static void drive_start_world(const Track *t, const char *data_root, const char 
     track_wall_set_inner(t->reversed);   /* the walls where they were */
     track_wall_set_rows(drive_race_reverse_rows());   /* port (reverse_rows) */
     difficulty_running_set(&field->port_difficulty);
+    if (field->port_field_eased) difficulty_running_eased();
     /* port (dep55): the conditions the race's records are marked with (race_records.h) */
     race_records_conditions_set(race_records_conditions_of(port_weather(), drive_snow, field->port_rain_grip, port_light_effects() ? port_light_time() : race_records_original_time(drive_time_of_day),
                                                            field->port_difficulty.rivals, field->port_difficulty.police, field->port_difficulty.traffic));

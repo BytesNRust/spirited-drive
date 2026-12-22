@@ -52,7 +52,7 @@ enum { BUTTON_Y = 445, DONE_X = 40, CANCEL_RIGHT = 600, DONE_X1 = 0x141, CANCEL_
 const ExtrasScreen EXTRAS_SCREEN[EXTRAS_SCREENS] = {
     { "Cheats", 5, { ROW_EXPLODE, ROW_NITRO, ROW_TURBO, ROW_WARRIOR, ROW_LUNAR_GRAVITY } },
     { "Unlocks and mods", 5, { ROW_RIVAL, ROW_LUNAR, ROW_UNLOCK, ROW_EXTRA_LIVERY, ROW_BODY_SHINE } },
-    { "Driving", 4, { ROW_UNITS, ROW_ASSISTS, ROW_DIFFICULTY, ROW_FOLLOW_CAMERA } },
+    { "Driving", 6, { ROW_UNITS, ROW_ASSISTS, ROW_DIFFICULTY, ROW_FOLLOW_CAMERA, ROW_TRAFFIC, ROW_POLICE } },
     { "Race screen", 7, { ROW_BUMPER_MIRROR, ROW_BUMPER_RADAR, ROW_REPLAY, ROW_MARKERS, ROW_STATS, ROW_DASH_BOX, ROW_TACH } },
     { "Miscellaneous", 6, { ROW_START, ROW_MOVIES, ROW_CARD_BADGES, ROW_PAD_KEYBOARD, ROW_STATISTICS, ROW_USAGE_ID } },
 };
@@ -75,7 +75,7 @@ static const char *const LABEL[EXTRAS_ROWS] = {
     "Warrior Rival Car", "Lunar Springs Track",
     "Unlock Level", "Car Colours", "Body shine",
     "Speed units", "No driving assists", "Bumper view mirror", "Exterior views police radar",
-    "Replay cameras in race mode", "Rival car markers", "3D render stats", "Right panel", "Rev counter", "360 Camera", "Difficulty",
+    "Replay cameras in race mode", "Rival car markers", "3D render stats", "Right panel", "Rev counter", "360 Camera", "Difficulty", "Traffic", "Police",
     "Start Screen", "Intro video", "Card badges (track, car)", "On-screen keyboard", "Open the log folder", "Star us on GitHub", "Restore profile defaults", "Statistics", "New usage ID"
 };
 
@@ -85,7 +85,7 @@ static const char *const ROW_KEY[EXTRAS_ROWS] = {
     "warrior_rival", "lunar_springs",
     NULL, "extra_liveries", "paint_shine",
     "units", "no_assists", "bumper_mirror", "bumper_radar",
-    "replay_cameras", "car_markers", "stats_overlay", "dash_box", "tach", "follow_camera", "difficulty",
+    "replay_cameras", "car_markers", "stats_overlay", "dash_box", "tach", "follow_camera", "difficulty", "traffic_amount", "no_police",
     "start", "no_movies", "card_badges", "pad_keyboard", NULL, NULL, NULL, "update_check", NULL
 };
 
@@ -107,10 +107,11 @@ static int *flag_of(PortExtras *e, int row)
     case ROW_MARKERS: return &e->car_markers;
     case ROW_STATS: return &e->stats_overlay;
     case ROW_FOLLOW_CAMERA: return &e->follow_camera;
+    case ROW_POLICE: return &e->no_police;
     case ROW_MOVIES: return &e->no_movies;
     case ROW_CARD_BADGES: return &e->card_badges;
     case ROW_PAD_KEYBOARD: return &e->pad_keyboard;
-    default: return NULL;   /* Lunar Gravity, Unlock Level, Speed units, Dash box, Difficulty, Start Screen, Statistics: more values; the rest are actions */
+    default: return NULL;   /* Lunar Gravity, Unlock Level, Speed units, Dash box, Difficulty, Traffic, Start Screen, Statistics: more values; the rest are actions */
     }
 }
 
@@ -187,12 +188,13 @@ static void value(PortExtras *e, int16_t unlock, int row, char out[16])
     static const char *const DASH_BOX[4] = { "Map", "Clear map", "Gear lever", "Hidden" };
     static const char *const PAINT_SHINE[3] = { "Off", "Soft", "Full" };   /* PAINT_SHINE_*'s order */
     static const char *const DIFFICULTY[3] = { "Easy", "Original", "Hard" };
+    static const char *const TRAFFIC[3] = { "Original", "Less", "None" };   /* TRAFFIC_AMOUNT_*'s order */
     static const char *const GRAVITY[3] = { "Off", "Lunar Springs", "All Tracks" };   /* LunarGravity's order */
     static const char *const SHARING[3] = { "Off", "Only updates", "Usage data" };
     const int *const flag = flag_of(e, row);
     /* port: the movies switch reads the other way round, "Intro video" On while the mode's file's no_movies is 0, so the
      * file keeps its meaning */
-    const int on = flag != NULL && (flag == &e->no_movies ? !*flag : *flag);
+    const int on = flag != NULL && (flag == &e->no_movies || flag == &e->no_police ? !*flag : *flag);
     if (warrior_by_level(unlock, row)) snprintf(out, 16, "On (level)");
     else if (lunar_below_level(unlock, row)) snprintf(out, 16, "Off (level 2)");
     else if (flag != NULL) snprintf(out, 16, "%s", on ? "On" : "Off");
@@ -202,6 +204,7 @@ static void value(PortExtras *e, int16_t unlock, int row, char out[16])
     else if (row == ROW_TACH) snprintf(out, 16, "%s", e->tach == TACH_HIDDEN ? "Hidden" : "Dial");
     else if (row == ROW_DASH_BOX) snprintf(out, 16, "%s", DASH_BOX[(unsigned)e->dash_box % 4]);
     else if (row == ROW_DIFFICULTY) snprintf(out, 16, "%s", DIFFICULTY[(unsigned)e->difficulty % 3]);
+    else if (row == ROW_TRAFFIC) snprintf(out, 16, "%s", TRAFFIC[(unsigned)e->traffic_amount % 3]);
     else if (row == ROW_BODY_SHINE) snprintf(out, 16, "%s", PAINT_SHINE[(unsigned)e->paint_shine % 3]);
     else if (action_row(row)) out[0] = '\0';
     else if (row == ROW_STATISTICS) snprintf(out, 16, "%s", SHARING[sharing_of(e)]);
@@ -399,6 +402,7 @@ static void change(Page *p, PortExtras *e, int16_t *unlock, int step, const Extr
     else if (row == ROW_DASH_BOX) e->dash_box = (DashBox)((e->dash_box + step + 4) % 4);
     else if (row == ROW_TACH) e->tach = e->tach == TACH_HIDDEN ? TACH_DIAL : TACH_HIDDEN;
     else if (row == ROW_DIFFICULTY) e->difficulty = (e->difficulty + step + 3) % 3;
+    else if (row == ROW_TRAFFIC) e->traffic_amount = (e->traffic_amount - step + 3) % 3;   /* rightwards: more of it */
     else if (row == ROW_BODY_SHINE) e->paint_shine = (e->paint_shine + step + 3) % 3;
     else if (row == ROW_UNITS) e->units = shows_kmh(e) ? UNITS_MPH : UNITS_KMH;
     else if (row == ROW_STATISTICS) {
