@@ -10,4 +10,10 @@
 /* 0 when every list lies inside the `size` bytes and every run reads and writes inside a `width` x `height` screen; else -1. */
 int fmm_check(const uint8_t *data, size_t size, int32_t width, int32_t height);
 
+/* The same for the one run list at `offset` (a MASKHI.Bxx part). */
+int fmm_list_check(const uint8_t *data, size_t size, size_t offset, int32_t width, int32_t height);
+
+/* The same for an .MMB: the twelve lists its words from +8 name. */
+int mmb_check(const uint8_t *data, size_t size, int32_t width, int32_t height);
+
 #endif

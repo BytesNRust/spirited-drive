@@ -48,12 +48,6 @@ static uint8_t *read_sized(const char *root, const char *path, size_t dir_length
     return platform_read_file(full, size);
 }
 
-static uint8_t *read_named(const char *root, const char *path, size_t dir_length)
-{
-    size_t size = 0;
-    return read_sized(root, path, dir_length, &size);
-}
-
 /* port: a shape bank read as read_sized does, refused as a missing one when the HUD and the cockpit cannot read it within its
  * bytes (shape_bank_valid: a damaged or hostile mod's) */
 uint8_t *read_bank(const char *root, const char *path, size_t dir_length, size_t *size)
@@ -104,6 +98,15 @@ void free_parts(DriveHud *h)
         for (int c = 0; c < DASH_PART_COLUMNS; c++) platform_free_file(h->parts[r][c]), h->parts[r][c] = NULL;
 }
 
+/* one of the mask's parts: a single run list, NULL when missing or when it does not fit the screen */
+static uint8_t *read_part(const char *root, const char *path, size_t dir_length)
+{
+    size_t size = 0;
+    uint8_t *part = read_sized(root, path, dir_length, &size);
+    if (part != NULL && fmm_list_check(part, size, 0, DRIVE_VIEW_W, DRIVE_VIEW_H) != 0) platform_free_file(part), part = NULL;
+    return part;
+}
+
 int drive_hud_read(DriveHud *h, const char *data_root)
 {
     memset(h, 0, sizeof *h);
@@ -112,9 +115,10 @@ int drive_hud_read(DriveHud *h, const char *data_root)
     snprintf(h->root, sizeof h->root, "%s", data_root);
     DashFiles files;
     if (n < 0 || n >= (int)sizeof dir || dash_load_paths(&files, dir, (int16_t)resource_german(), HIGH_RES) != 0) return 0;
-    size_t bank_size = 0;
+    size_t bank_size = 0, mmb_size = 0;
     h->bank = read_bank(h->root, files.bank, (size_t)n, &bank_size);
-    h->mmb = read_named(h->root, files.mmb, (size_t)n);
+    h->mmb = read_sized(h->root, files.mmb, (size_t)n, &mmb_size);
+    if (h->mmb != NULL && mmb_check(h->mmb, mmb_size, DRIVE_VIEW_W, DRIVE_VIEW_H) != 0) platform_free_file(h->mmb), h->mmb = NULL;
     if (h->bank == NULL || h->mmb == NULL) {
         port_log("drive_hud: no %s or %s\n", files.bank, files.mmb);
         drive_hud_free(h);
@@ -123,7 +127,7 @@ int drive_hud_read(DriveHud *h, const char *data_root)
     int parts = 1;
     for (int r = 0; r < DASH_PART_ROWS; r++)
         for (int c = 0; c < DASH_PART_COLUMNS; c++)
-            parts = parts && (h->parts[r][c] = read_named(h->root, files.parts[r][c], (size_t)n)) != NULL;
+            parts = parts && (h->parts[r][c] = read_part(h->root, files.parts[r][c], (size_t)n)) != NULL;
     if (!parts) {
         port_log("drive_hud: no %s and the other parts, the mask from %s\n", files.parts[0][0], files.mmb);
         free_parts(h);

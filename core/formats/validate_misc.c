@@ -51,17 +51,34 @@ static int bank_is_opened(const char *base)
     return 0;
 }
 
+/* A cockpit's "xxxxDH.FMM" / "xxxxDL.FMM" ('F'), the outside view's "MASKHI.MMB" / "MASKLO.MMB" ('M') and their parts "MASKHI.Brc" ('B').
+ * Returns 1 for the high-resolution one, 0 for the low one, -1 for any other name. */
+static int mask_height_kind(const char *base, char *kind)
+{
+    char up[16];
+    size_t n = 0;
+    for (; base[n] != '\0' && n < sizeof up - 1; n++) up[n] = (char)toupper((unsigned char)base[n]);
+    up[n] = '\0';
+    if (base[n] != '\0') return -1;
+    if (n >= 6 && up[n - 6] == 'D' && strcmp(up + n - 4, ".FMM") == 0) {
+        *kind = 'F';
+        return up[n - 5] == 'H' ? 1 : up[n - 5] == 'L' ? 0 : -1;
+    }
+    if (strncmp(up, "MASKHI.", 7) != 0 && strncmp(up, "MASKLO.", 7) != 0) return -1;
+    if (strcmp(up + 7, "MMB") == 0) *kind = 'M';
+    else if (n == 10 && up[7] == 'B' && isdigit((unsigned char)up[8]) && isdigit((unsigned char)up[9])) *kind = 'B';
+    else return -1;
+    return up[4] == 'H';
+}
+
 void validate_dash_mask(const uint8_t *d, size_t n, const char *name, Report *r)
 {
-    const char *base = validate_base_name(name);
-    const size_t len = strlen(base);
-    if (len < 6) return;
-    const char *tail = base + len - 6;   /* "DH.FMM" / "DL.FMM" */
-    if (toupper((unsigned char)tail[0]) != 'D') return;
-    const int high = toupper((unsigned char)tail[1]) == 'H';
-    if (!high && toupper((unsigned char)tail[1]) != 'L') return;
-    if (fmm_check(d, n, high ? 640 : 320, high ? 480 : 200) != 0)
-        report_add(r, "DASH.MASK", 0, "%s: a run list of the mask leaves the file or the screen", name);
+    char kind = 0;
+    const int high = mask_height_kind(validate_base_name(name), &kind);
+    if (high < 0) return;
+    const int32_t width = high ? 640 : 320, height = high ? 480 : 200;
+    const int bad = kind == 'F' ? fmm_check(d, n, width, height) : kind == 'M' ? mmb_check(d, n, width, height) : fmm_list_check(d, n, 0, width, height);
+    if (bad != 0) report_add(r, "DASH.MASK", 0, "%s: a run list of the mask leaves the file or the screen", name);
 }
 
 void validate_bnk(const uint8_t *d, size_t n, const char *name, Report *r)

@@ -53,5 +53,20 @@ int main(void)
     make(d, 0, 0, 1, 1, 0x10000);
     put16(d + LIST + 0x14, 0xffff);                            /* more runs than the file holds */
     CHECK_EQ_INT(fmm_check(d, sizeof d, W, H), -1);
+
+    /* one list alone (a MASKHI.Bxx part) */
+    make(d, 0, 0, 16, 1, 0x10000);
+    CHECK_EQ_INT(fmm_list_check(d, sizeof d, LIST, W, H), 0);
+    CHECK_EQ_INT(fmm_list_check(d, sizeof d, SIZE, W, H), -1);
+    put32(d + RUN, W * H);
+    CHECK_EQ_INT(fmm_list_check(d, sizeof d, LIST, W, H), -1);
+
+    /* an .MMB: twelve words from +8 */
+    make(d, 0, 0, 16, 1, 0x10000);
+    for (int i = 0; i < 12; i++) put32(d + 8 + 4 * i, LIST);
+    CHECK_EQ_INT(mmb_check(d, sizeof d, W, H), 0);
+    CHECK_EQ_INT(mmb_check(d, 8 + 4 * 12 - 1, W, H), -1);      /* shorter than its twelve words */
+    put32(d + 8 + 4 * 11, SIZE);
+    CHECK_EQ_INT(mmb_check(d, sizeof d, W, H), -1);            /* the last list past the end */
     return TEST_REPORT();
 }
