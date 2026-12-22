@@ -1,5 +1,5 @@
 /* A generated track dressed with the ground's pictures (core/formats/track_dress.c), on a TRI made here: every strip takes the picture under it, the fences go,
- * a strip with no ground takes the most used, and past the limit a picture gives way to the nearest colour. No CD files. */
+ * a strip past the ground's edge carries the last ground on its side outward, and past the limit a picture gives way to the nearest colour. No CD files. */
 #include "formats/track_dress.h"
 #include "formats/tri.h"
 #include "test.h"
@@ -83,12 +83,28 @@ static int dress(const unsigned under[10], int max, unsigned shown[10], int *cou
 static void test_under_each_strip(void)
 {
     static const unsigned UNDER[10] = { 10, 10, 10, 10, 11, 12, 12, 12, 12, NONE };
-    static const unsigned WANT[10] = { 10, 10, 10, 10, 11, 12, 12, 12, 12, 10 };
+    static const unsigned WANT[10] = { 10, 10, 10, 10, 11, 12, 12, 12, 12, 12 };
     unsigned shown[10] = { 0 };
     int count = 0;
     CHECK(dress(UNDER, 24, shown, &count));
     CHECK(count == 6);
     CHECK(memcmp(shown, WANT, sizeof WANT) == 0);
+}
+
+/* the disc's ground is narrow: the land beyond it goes on as at its edge, not as the road; a side with none at all takes the most used */
+static void test_past_the_ground(void)
+{
+    static const unsigned UNDER[10] = { 10, 11, NONE, NONE, NONE, 12, NONE, 13, NONE, NONE };
+    static const unsigned WANT[10] = { 10, 11, 11, 11, 11, 12, 12, 13, 13, 13 };
+    static const unsigned ONE_SIDE[10] = { 10, 10, 11, NONE, NONE, NONE, NONE, NONE, NONE, NONE };
+    static const unsigned WANT_ONE[5] = { 10, 10, 11, 11, 11 };
+    unsigned shown[10] = { 0 };
+    int count = 0;
+    CHECK(dress(UNDER, 24, shown, &count));
+    CHECK(memcmp(shown, WANT, sizeof WANT) == 0);
+    CHECK(dress(ONE_SIDE, 24, shown, &count));
+    CHECK(memcmp(shown, WANT_ONE, sizeof WANT_ONE) == 0);
+    for (int k = 5; k < 10; ++k) CHECK(shown[k] == 11);
 }
 
 static void test_past_the_limit(void)
@@ -113,6 +129,7 @@ static void test_no_ground(void)
 int main(void)
 {
     test_under_each_strip();
+    test_past_the_ground();
     test_past_the_limit();
     test_no_ground();
     return TEST_REPORT();
