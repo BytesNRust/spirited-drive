@@ -226,6 +226,8 @@ In the Studio: give the disc's folder in **Settings > Sources**, then **Import..
 
 `tnfs-studio nfs2 import DISC COD PIECE` makes a car mod of one of them (`COD` as `list` names it): the disc's mesh, its four wheels, its picture and its paint's shades, put on a copy of a donor car (`--donor`, default the Viper). The disc marks its paint with green; the car offers Color choices of our own (Red, Yellow, Blue, Silver, Black), not the disc's. The name is the disc's (`--name` overrides it). The gearbox, torque curve, shift points and top speed come from the car's `.dat` on the disc; the mass, sounds, dashboard and showroom pictures stay the donor's. If the `.dat` cannot be used the car keeps the donor's physics and the command says why. `--wheel-size` is as for `car import`; `--id`, `--name`, `--data`, `--port-data` and `--force` are as in `car new`.
 
+In the Studio: give the disc's folder in **Settings > Sources**, then **Import...** and the **Need for Speed II SE cars** tab. Tick the cars, pick the car whose grips and horn they take and the wheels' size, and press **Import**: each becomes a car project under **My projects**. A car the disc gives no mesh or textures for is shaded.
+
 ## Cars of an Over Drivin' PS1 disc
 
 `tnfs-studio od1 list DISC` reads the cars of your own Over Drivin' Skyline Memorial (PlayStation) disc (its raw `.bin` or `.iso`, or the folder that holds the image or its files) and prints one line a car. The disc is only read.

@@ -221,20 +221,20 @@ static int write_disc(const char *dir)
     const size_t geo_size = make_geo(geo, sizeof geo, "a000"), bank_size = make_bank(bank, sizeof bank);
     size_t packed_size = 0;
     if (qfs_compress_bound(bank_size) > sizeof packed || qfs_compress(bank, bank_size, packed, sizeof packed, &packed_size) != QFS_OK) return 0;
-    static const char *const NAMES[2] = { "f355.dat", "f355.geo" };
-    const size_t sizes[2] = { 524, geo_size };
+    static const char *const NAMES[3] = { "f355.dat", "f355.geo", "strd.dat" };   /* the last has no mesh */
+    const size_t sizes[3] = { 524, geo_size, 524 };
     uint8_t dat[524] = { 0 };   /* 6000 rpm, gears at 20, 30, 40 and 60 m/s */
     static const unsigned TOP[4] = { 20, 30, 40, 60 };
     put_le32(dat + 4, 6000u << 16);
     for (int g = 0; g < 4; g++) put_le32(dat + 8 + 4 * g, TOP[g] << 16);
     for (int k = 0; k < 30; k++) put_le32(dat + 0x24 + 4 * k, 800u << 16);
     memcpy(viv, "BIGF", 4);
-    put_be32(viv + 8, 2);
-    size_t at = 16, data = 16 + 2 * (8 + sizeof "f355.dat");
-    for (int i = 0; i < 2; i++, at += 8 + sizeof "f355.dat") {
+    put_be32(viv + 8, 3);
+    size_t at = 16, data = 16 + 3 * (8 + sizeof "f355.dat");
+    for (int i = 0; i < 3; i++, at += 8 + sizeof "f355.dat") {
         put_be32(viv + at, (uint32_t)data), put_be32(viv + at + 4, (uint32_t)sizes[i]);
         memcpy(viv + at + 8, NAMES[i], sizeof "f355.dat");
-        memcpy(viv + data, i == 0 ? dat : geo, sizes[i]);
+        memcpy(viv + data, i == 1 ? geo : dat, sizes[i]);
         data += sizes[i];
     }
     put_be32(viv + 4, (uint32_t)data);

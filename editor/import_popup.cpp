@@ -100,7 +100,7 @@ void rows(App *a)
     ImGui::EndTable();
 }
 
-// --- cars of a disc: Need for Speed III, Over Drivin'
+// --- cars of a disc: Need for Speed III, II SE, Over Drivin'
 
 struct CarSource {
     int source;                  // SOURCE_*
@@ -115,6 +115,7 @@ struct CarSource {
 
 CarSource g_disc[DISC_KINDS] = {
     { SOURCE_NFS3, "nfs3", "Need for Speed III cars", "Need for Speed III", "Choose your Need for Speed III folder in Settings first: the disc, or the folder that holds GAMEDATA.", {}, nullptr, "", 0 },
+    { SOURCE_NFS2, "nfs2", "Need for Speed II SE cars", "Need for Speed II SE", "Choose your Need for Speed II SE folder in Settings first: the disc, or the folder that holds GAMEDATA.", {}, nullptr, "", 0 },
     { SOURCE_OD1, "od1", "Over Drivin' Skyline cars", "Over Drivin'", "Choose your Over Drivin' Skyline Memorial folder in Settings first: the folder with the disc's image or its files.", {}, nullptr, "", 0 },
 };
 int g_donor;                 // car_piece_word_of_model
@@ -243,11 +244,12 @@ bool cars_tab(App *a, int kind)
     }
     snprintf(probe, sizeof probe, "%s_donor", c.probe);
     ui_probe(probe);
-    if (kind == DISC_NFS3) {
+    if (kind != DISC_OD1) {
         ImGui::SameLine();
         ImGui::SetNextItemWidth(160.0f);
         ImGui::SliderInt("Wheel size", &g_wheel_size, CAR_IMPORT_WHEEL_SIZE_MIN, CAR_IMPORT_WHEEL_SIZE_MAX, "%d %%", ImGuiSliderFlags_AlwaysClamp);
-        ui_probe("nfs3_wheel_size");
+        snprintf(probe, sizeof probe, "%s_wheel_size", c.probe);
+        ui_probe(probe);
     }
     ImGui::EndDisabled();
     const int waiting = disc_list_waiting(&c.list);
