@@ -185,10 +185,16 @@ static int read_piece(const char *dir, ModInfo *card, CarPiece *out, char *why, 
     if (!parsed || card->type != MOD_TYPE_CAR) return memset(card, 0, sizeof *card), 0;   /* not a car piece: mod_check's to say */
     FileSet set;
     fileset_init(&set);
+    int own_cockpit = 0;
     char paths[CAR_PIECE_FILES][CAR_PIECE_PATH];
     if (car_piece_stem_ok(card->stem)) {
         car_piece_paths(card->stem, paths);
         for (int i = 0; i < CAR_PIECE_FILES; i++) take_file(&set, dir, paths[i]);
+        char dash[CAR_PIECE_DASH_FILES][CAR_PIECE_PATH];   /* its own cockpit, when it brings one: all four, or the check refuses */
+        car_piece_dash_paths(card->stem, dash);
+        const size_t before = set.count;
+        for (int i = 0; i < CAR_PIECE_DASH_FILES; i++) take_file(&set, dir, dash[i]);
+        own_cockpit = set.count > before;
     }
     take_pictures(&set, dir, card);
     take_exact(&set, dir, CAR_PIECE_ENGINE_WAV);       /* port (piece 2): its own engine loops, checked with the rest */
@@ -218,6 +224,7 @@ static int read_piece(const char *dir, ModInfo *card, CarPiece *out, char *why, 
     snprintf(out->short_name, sizeof out->short_name, "%s", card->short_name[0] != '\0' ? card->short_name : card->stem);
     out->sound_model = car_piece_sound_model_of_word(card->sound_from);
     out->dash_model = card->dash_from[0] != '\0' ? car_piece_model_of_word(card->dash_from) : -1;
+    out->own_cockpit = own_cockpit;
     out->abs_on = assists[0], out->traction_on = assists[1];
     out->card_name_off = card->card_name_off;
     if (snprintf(out->dir, sizeof out->dir, "%s", dir) >= (int)sizeof out->dir)

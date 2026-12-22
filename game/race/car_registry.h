@@ -27,6 +27,7 @@ typedef struct {
     char dir[CAR_PIECE_DIR_MAX]; /* dep59 step 3: the folder it was read from, for its pictures and skins ("" for one not read from a folder) */
     int abs_on, traction_on;     /* port (dep78): whether it has ABS and traction control: its mod.ini's abs= / traction=, else its PBS's words at 0x334 / 0x338 (car_piece_assist) */
     int card_name_off;           /* mod.ini card_name=off: no name drawn over its card (its picture shows its own) */
+    int own_cockpit;             /* its piece brings a cockpit of its own (car_piece_dash_paths) */
 } CarPiece;
 
 /* no added car */
@@ -52,8 +53,10 @@ const char *car_registry_stem(int car);
 /* the original whose engine sound it plays: 0..11 for an original (itself), the piece's for an added car; -1 otherwise */
 int car_registry_sound_model(int car);
 /* the original whose cockpit it shows (SIMDATA/DASH/<stem>DH): itself for an original, an added car's dash_from; -1 for an added car that
- * names none (it has no cockpit view: race_state.h's port_no_cockpit) and otherwise */
+ * names none and otherwise (car_registry_cockpit_car says whether there is a cockpit view) */
 int car_registry_dash_model(int car);
+/* whose stem names the cockpit the race shows (car_stem): an added car's own when its piece brings one, else car_registry_dash_model's */
+int car_registry_cockpit_car(int car);
 /* port (dep59 3b): the lamp row of an added car: car_brake_lamp_rows's row 0, (15,3,3) off and (62,5,5) lit (row 13), the red ten of
  * the twelve originals share */
 enum { CAR_LAMP_STANDARD = CAR_BRAKE_LAMP_STANDARD };   /* formats/car_brake_lamp.h: Studio shows the same row */

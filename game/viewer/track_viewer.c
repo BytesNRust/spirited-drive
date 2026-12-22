@@ -418,7 +418,7 @@ static int start_drive(Track *t, const char *data_root, const char *name, int mo
     int own = model;  /* the dash (0041f9a0) is this machine's car's: in a link race its slot's in the setup */
     if (entries != NULL) memcpy(&own, entries + sizeof(RaceEntry) * (size_t)drive_link.slot + offsetof(RaceEntry, car), sizeof own);
     char stem[16];
-    const int dash = car_registry_dash_model(own);   /* port (dep59): an added car shows its dash_from's cockpit (car_registry.h)... */
+    const int dash = car_registry_cockpit_car(own);   /* port (dep59): an added car shows its own cockpit, else its dash_from's (car_registry.h)... */
     car_stem(dash >= 0 ? dash : CAR_HUD_STAND_IN, stem);   /* ...or, with none, a fixed one for the HUD alone, never shown (3b) */
     RaceField field;
     racers = drive_field_init(&field, name, racers, race_type, seed, flags);

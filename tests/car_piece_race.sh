@@ -144,6 +144,37 @@ PY
     TNFS_VIEW=0 run --mods "$piece" --drive TR1 --car test-car --racers 1 --node 200 --screenshot "$work/v0.ppm" || fail "the piece's cockpit view did not race"
     cmp -s "$work/v0.ppm" "$work/n1.ppm" && fail "the piece with dash_from=viper drew no cockpit"
 
+    # 2c. a cockpit of its own (the NSX's four files under its stem) is the one shown, whatever dash_from says and also without it: with
+    # dash_from=nsx (the needle's colour) the frame is the one of the NSX's cockpit taken by dash_from
+    owncab=$work/owncab
+    cp -R "$piece" "$owncab"
+    find "$owncab/dash_masks" -delete
+    for folder in DASH GDASH; do
+        mkdir -p "$owncab/SIMDATA/$folder"
+        for ext in FSH FMM; do cp "$orig/SIMDATA/$folder/ANSXDH.$ext" "$owncab/SIMDATA/$folder/TESTCARDH.$ext"; done
+    done
+    nsxdash=$work/nsxdash
+    cp -R "$piece" "$nsxdash"
+    find "$nsxdash/dash_masks" -delete
+    grep -v '^dash_from=' "$piece/mod.ini" > "$nsxdash/mod.ini" && echo "dash_from=nsx" >> "$nsxdash/mod.ini"
+    cp "$nsxdash/mod.ini" "$owncab/mod.ini"
+    cockpit_frame() {   # the piece $1's cockpit view into $2
+        user_in restomod
+        echo "extra_liveries=0" > "$work/user/restomod.cfg"
+        TNFS_VIEW=0 run --mods "$1" --drive TR1 --car test-car --racers 1 --node 200 --screenshot "$2" || fail "$1 did not race: $(cat "$work/err")"
+        grep -q "no dashboard from" "$work/user/logs/spirited-drive.log" && fail "$1: a cockpit file did not load"
+    }
+    cockpit_frame "$nsxdash" "$work/nsx.ppm"
+    cockpit_frame "$owncab" "$work/own.ppm"
+    cmp -s "$work/own.ppm" "$work/nsx.ppm" || fail "the piece's own cockpit (the NSX's files) is not drawn as the NSX's"
+    cp "$piece/mod.ini" "$owncab/mod.ini"   # dash_from=viper: its own still wins
+    cockpit_frame "$owncab" "$work/ownv.ppm"
+    cmp -s "$work/ownv.ppm" "$work/v0.ppm" && fail "dash_from hid the piece's own cockpit"
+    cp "$dashless/mod.ini" "$owncab/mod.ini"
+    cockpit_frame "$owncab" "$work/own0.ppm"
+    cmp -s "$work/own0.ppm" "$work/n1.ppm" && fail "a piece with a cockpit of its own and no dash_from drew none"
+    cmp -s "$work/own0.ppm" "$work/v0.ppm" && fail "a piece with a cockpit of its own drew the Viper's"
+
     # 3. Stock: no added car, --mods ignored, a clean refusal
     user_in stock
     run --mods "$piece" --drive TR1 --car test-car --node 200 --screenshot "$work/c.ppm"
