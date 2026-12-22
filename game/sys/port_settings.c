@@ -113,7 +113,6 @@ static const PortSettingsKey INT_KEYS[] = {
     { "car_colours", offsetof(PortSettings, car_colours), 0, 1 },
     { "reflectors", offsetof(PortSettings, reflectors), 0, 1 },
     { "handbrake_lamps", offsetof(PortSettings, handbrake_lamps), 0, 1 },
-    { "ghost", offsetof(PortSettings, ghost), 0, 1 },
     { "rally_spray", offsetof(PortSettings, rally_spray), 0, 1 },
     { "wipers", offsetof(PortSettings, wipers), 0, 1 },
     { "weather_fog", offsetof(PortSettings, weather_fog), 0, 1 },
