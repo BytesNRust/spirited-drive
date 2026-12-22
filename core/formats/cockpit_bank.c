@@ -49,6 +49,16 @@ static int fail(char *why, size_t cap, const char *what, const char *name)
     return 0;
 }
 
+int cockpit_bank_load_check(const uint8_t *data, size_t size, char *why, size_t why_cap)
+{
+    if (!shape_bank_valid(data, size)) return fail(why, why_cap, "%s", "not a shape bank the game can read");
+    const uint8_t *dash = shape(data, "dash");
+    if (dash == NULL) return 1;
+    if (points(data, size, dash, DASH_POINTS) < DASH_POINTS) return fail(why, why_cap, "'%s' lacks its ten points", "dash");
+    if (!dash_points_inside(data, dash)) return fail(why, why_cap, "%s points are not inside the picture, the first two the mirror's corners", "'dash'");
+    return 1;
+}
+
 int cockpit_bank_check(const uint8_t *data, size_t size, int digits, char *why, size_t why_cap)
 {
     static const char *const NEEDED[] = { "dash", "tach", "sped", "gate", "gbak", "smlt", "smdk", "bglt", "bgdk", "wstr" };

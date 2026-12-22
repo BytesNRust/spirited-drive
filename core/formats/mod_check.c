@@ -2,6 +2,9 @@
 #include "formats/mod_check.h"
 
 #include "formats/car_piece.h"
+#include "formats/chunk.h"
+#include "formats/cockpit_bank.h"
+#include "formats/shape_bank.h"
 #include "formats/track_piece.h"
 #include "formats/exchange.h"
 #include "formats/modpath.h"
@@ -252,6 +255,25 @@ static int install_path(const ModCheck *c, const char *entry_name, char *rel, si
 
 static int text_ok(const uint8_t *data, size_t size, size_t max) { return size <= max && memchr(data, '\0', size) == NULL; }
 
+/* what the race's readers refuse when they load, which the original's limits (validate_file) let through: a car's two shape banks, and
+ * a dashboard's bank; 0 with `why` set */
+static int banks_ok(const char *rel, const uint8_t *data, size_t size, char *why, size_t cap)
+{
+    const Parts p = parts_of(rel);
+    if (in_game_folder(rel, &p, "SIMDATA/CARFAMS", "CFM")) {
+        Chunk root, bank;
+        const int open = chunk_open(&root, data, size) == CHUNK_OK;   /* the race reads the file as it is, packed or not */
+        for (uint32_t child = 1; child <= 3; child += 2)
+            if (!open || chunk_child(&root, child, &bank) != CHUNK_OK || bank.kind != CHUNK_KIND_BITMAP || !shape_bank_valid(bank.data, bank.size))
+                return refuse(why, cap, "%s is not valid for the game: a shape bank it cannot read", rel);
+    }
+    if (in_game_folder(rel, &p, "SIMDATA/DASH", "FSH") || in_game_folder(rel, &p, "SIMDATA/GDASH", "FSH")) {
+        char found[128];
+        if (!cockpit_bank_load_check(data, size, found, sizeof found)) return refuse(why, cap, "%s is not valid for the game: %s", rel, found);
+    }
+    return 1;
+}
+
 /* entry `rel`'s content checked by its kind; 0 with `why` set when it is refused. A picture was measured already (pictures_ok). */
 static int content_ok(ModFileKind kind, const char *rel, const uint8_t *data, size_t size, ModCheck *c, char *why, size_t cap)
 {
@@ -269,7 +291,7 @@ static int content_ok(ModFileKind kind, const char *rel, const uint8_t *data, si
             ok = refuse(why, cap, "%s is not valid for the game: %s (%s)", rel, found, f->limit->id);
         }
         report_free(&report);
-        return ok;
+        return ok && banks_ok(rel, data, size, why, cap);
     }
     case MOD_KIND_TEXT: return text_ok(data, size, MOD_TEXT_MAX) ? 1 : refuse(why, cap, "%s is not a text file of up to 1 MB", rel);
     case MOD_KIND_DOC: return text_ok(data, size, MOD_DOC_MAX) ? 1 : refuse(why, cap, "%s is not a text file of up to 64 KB", rel);
