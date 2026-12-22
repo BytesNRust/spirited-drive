@@ -1,5 +1,6 @@
 #include "catalogue_submit.h"
 
+#include "catalogue/catalogue_index.h"
 #include "formats/mod_ini.h"
 #include "studio/fsio.h"
 #include <stdio.h>
@@ -26,12 +27,16 @@ static int add(char *out, size_t cap, size_t *n, const char *text, int encode)
     return 1;
 }
 
-int catalogue_submit_url(const CatalogueSubmit *s, char *out, size_t cap)
+int catalogue_submit_url(const CatalogueSubmit *s, const char *releases, char *out, size_t cap)
 {
+    if (cap > 0) out[0] = '\0';
+    if (!catalogue_address_ok(releases)) return 0;
+    char repo[CATALOGUE_ADDRESS_MAX + 1];   /* the address without its "releases/download/" */
+    snprintf(repo, sizeof repo, "%.*s", (int)(strlen(releases) - strlen("releases/download/")), releases);
     const struct { const char *key, *value; } field[] = { { "mod-id", s->id },           { "name", s->name },       { "type", s->type },
                                                           { "version", s->version },     { "licence", s->licence }, { "description", s->description } };
     size_t n = 0;
-    int ok = add(out, cap, &n, CATALOGUE_REPO "/issues/new?template=submit.yml&title=%5B", 0) && add(out, cap, &n, s->type, 1) && add(out, cap, &n, "%5D%20", 0) &&
+    int ok = add(out, cap, &n, repo, 0) && add(out, cap, &n, "issues/new?template=submit.yml&title=%5B", 0) && add(out, cap, &n, s->type, 1) && add(out, cap, &n, "%5D%20", 0) &&
              add(out, cap, &n, s->name, 1) && add(out, cap, &n, "%20", 0) && add(out, cap, &n, s->version, 1);
     for (size_t i = 0; ok && i < sizeof field / sizeof field[0]; i++)
         ok = add(out, cap, &n, "&", 0) && add(out, cap, &n, field[i].key, 0) && add(out, cap, &n, "=", 0) && add(out, cap, &n, field[i].value, 1);

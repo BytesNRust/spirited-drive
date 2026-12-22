@@ -11,10 +11,11 @@ mkdir -p "$ws"
 printf '\211PNG\r\n\032\nx' > "$work/s.png"
 cd "$work" || exit 1   # a step holds 48 characters: the typed paths are short, from here
 export TNFS_STUDIO_CATALOGUE=1
+export TNFS_STUDIO_CATALOGUE_ADDRESS=https://github.com/Some-Org/mods/releases/download/   # instead of asking our API
 run() { "$editor" --workspace "$ws" --user "$work/u" --cd "$repo/original" --port-data "$repo/data" --window 1280x800 "$@"; }
 open="ui-click:deliver,ui-click:catalogue"
 fill="$open,ui-click:catalogue_licence,ui-click:catalogue_licence_1,ui-click:catalogue_description,ui-text:Red dusk,ui-click:catalogue_shot_1,ui-text:s.png"
-form="open-url: https://github.com/BytesNRust/spirited-drive-catalogue/issues/new?template=submit.yml&title=%5B"
+form="open-url: https://github.com/Some-Org/mods/issues/new?template=submit.yml&title=%5B"
 url_of() { echo "$1" | grep -qF "$form$2%5D" || fail "$2: no form address: $1"; echo "$1" | grep -qF "&licence=CC-BY-4.0&description=Red%20dusk" || fail "$2: licence or description: $1"; }
 
 # a track: the licence and description live in project.ini, the zip's card has them
@@ -28,6 +29,12 @@ cmp -s "$track/build/catalogue/shot-1.png" "$work/s.png" || fail "the track's pi
 # what Send wrote in project.ini is saved: the window opens again straight after it
 out=$(run --frames 30 "$track" --steps "$fill,ui-click:catalogue_send,$open,status" 2>&1) || fail "Track, again: $out"
 echo "$out" | grep -q 'save your changes first' && fail "the track is unsaved right after sending: $out"
+
+# with no address for the catalogue, Studio says so and sends nothing: no form, the card as it was
+out=$(TNFS_STUDIO_CATALOGUE_ADDRESS= run --frames 30 "$track" --steps "$open,ui-click:catalogue_licence,ui-click:catalogue_licence_0,ui-click:catalogue_send,status" 2>&1) || fail "No address: $out"
+echo "$out" | grep -q '^open-url:' && fail "a form was opened with no catalogue: $out"
+echo "$out" | grep -q 'catalogue: no address' || fail "no address is not said: $out"
+grep -qx 'licence=CC-BY-4.0' "$track/project.ini" || fail "nothing was to be sent, yet the licence changed"
 
 # somebody else's content is sent as such: the card and the form carry the identifier
 out=$(run --frames 30 "$track" --steps "$open,ui-click:catalogue_licence,ui-click:catalogue_licence_4,ui-click:catalogue_send,status" 2>&1) || fail "Third party: $out"

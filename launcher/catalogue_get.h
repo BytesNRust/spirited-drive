@@ -38,6 +38,9 @@ int catalogue_get_args(const CatalogueSource *s, const char *address, const char
 /* the command that asks our API for the address */
 int catalogue_get_address_args(const CatalogueSource *s, int seconds, CatalogueCurl *out);
 
+/* the address our API gives now, asked for at most a few seconds: 1 and `out`, or 0 and "". Nothing is kept. */
+int catalogue_get_address(const CatalogueSource *s, char out[CATALOGUE_ADDRESS_MAX + 1]);
+
 /* The address asked of the API (else the one kept), then index.txt and index.sig downloaded, checked (signature, format, serial not below the cached one) and cached: 1 and `out` (catalogue_free it);
  * 0 with the reason in `why`, the cache untouched. */
 int catalogue_get_fetch(const CatalogueSource *s, Catalogue *out, char *why, size_t why_cap);
