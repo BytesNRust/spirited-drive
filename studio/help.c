@@ -208,7 +208,8 @@ static const char *const HELP_OD1 =
     "--name NAME      the car's name (default Skyline COD)\n"
     "--data DIR       the game's data (default original)\n"
     "--port-data DIR  the port's data, for the masks (default data)\n"
-    "--force          overwrite an existing piece\n";
+    "--force          overwrite an existing piece\n"
+    "The car gets the disc's engine and gear change as engine.wav and shift.wav; horn, crashes and dashboard stay the donor's\n";
 
 static const struct {
     const char *key, *text;

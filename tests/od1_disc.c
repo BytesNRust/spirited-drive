@@ -78,6 +78,11 @@ int main(int argc, char **argv)
     if (mkdir(path, 0777) != 0) return 2;
     snprintf(iso, sizeof iso, "%s/ZGOOD.VSM", path);
     write_file(iso, good, good_n);
+    const char *const vags[] = { "R_low2", "R_MT1", "R_HI3", "R_shf" };
+    const int rates[] = { 44070, 44085, 44077, 22050 }, values[] = { 1, 2, 3, 4 };
+    static uint8_t vb[8192];
+    snprintf(iso, sizeof iso, "%s/ZGOOD.VB", path);
+    write_file(iso, vb, od1_build_vb(vb, vags, rates, values, 100, 4));
     snprintf(iso, sizeof iso, "%s/ZBAD.VSM", path);
     write_file(iso, broken, broken_n);   /* a car the Import list shows and cannot take */
     return 0;

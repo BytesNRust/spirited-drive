@@ -38,4 +38,30 @@ static inline size_t od1_build(uint8_t *out, const char *const *names, const cha
     return od1_build_sized(out, names, (const void *const *)data, sizes, n < 16 ? n : 16);
 }
 
+/* a car's sound bank as the disc's Z<CODE>.VB: "Bgav", then each sample as a "VAGp" header (version, 0, bytes, rate: big-endian; name at +32) and its
+ * SPU ADPCM blocks of 16 bytes. Each sample is `blocks` blocks of filter 0, shift 0 whose nibbles are `value`, the last one followed by the mute block. */
+static inline size_t od1_build_vb(uint8_t *out, const char *const *names, const int *rates, const int *values, int blocks, int n)
+{
+    size_t at = 16;
+    memset(out, 0, at);
+    memcpy(out, "Bgav", 4);
+    for (int i = 0; i < n; i++) {
+        const uint32_t bytes = (uint32_t)(blocks + 2) * 16;   /* a silent block first, as the disc's samples have */
+        uint8_t *const h = out + at;
+        memset(h, 0, 48 + bytes);
+        memcpy(h, "VAGp", 4);
+        h[7] = 3;
+        h[14] = (uint8_t)(bytes >> 8), h[15] = (uint8_t)bytes;
+        h[18] = (uint8_t)(rates[i] >> 8), h[19] = (uint8_t)rates[i];
+        strncpy((char *)h + 32, names[i], 15);
+        for (int b = 0; b < blocks; b++) {
+            uint8_t *const k = h + 48 + 16 * (b + 1);
+            memset(k + 2, (values[i] & 15) | ((values[i] & 15) << 4), 14);
+        }
+        h[48 + 16 * (blocks + 1) + 1] = 7;   /* the mute block that ends a sample that does not loop */
+        at += 48 + bytes;
+    }
+    return at;
+}
+
 #endif

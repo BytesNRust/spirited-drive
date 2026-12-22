@@ -24,6 +24,12 @@ import "$work/good" good "$piece" || fail "the car was not imported"
 grep -a -q ORIP "$piece/SIMDATA/CARFAMS/NGOOD.CFM" || fail "the mesh was not converted"
 [ "$(find "$piece/car_masks" -type f | sort | sed 's|.*/car_masks/||' | tr '\n' ' ')" = "NGOOD/Shad_lo_mask.png NGOOD/Shad_mask.png " ] ||
     fail "the masks are not the tail lights' alone: $(find "$piece/car_masks" -type f)"
+# the disc's engine (its middle sample) and gear change, as 16-bit mono WAVs at the sample's own rate
+rate_of() { od -A n -t u4 -j 24 -N 4 "$1" | tr -d ' '; }
+[ "$(rate_of "$piece/engine.wav")" = 44085 ] || fail "the engine is not the middle sample"
+[ "$(rate_of "$piece/shift.wav")" = 22050 ] || fail "the gear change is not the disc's"
+[ "$(od -A n -t d2 -j 44 -N 2 "$piece/engine.wav" | tr -d ' ')" = 8192 ] || fail "the engine's samples are wrong"
+[ ! -e "$piece/engine_off.wav" ] || fail "an off-throttle engine was made up"
 grep -q 'Skyline GOOD' "$piece/mod.ini" || fail "the car has no name"
 
 if import "$work/good" GOOD "$piece"; then fail "a piece was overwritten without --force"; fi
