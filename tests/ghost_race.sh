@@ -25,7 +25,7 @@ race() {
         timeout -k 5 300 "$tnfs" --data "$orig" --user "$work/user" --drive TR1 --type 0 >"$work/out" 2>"$work/err"
     rc=$?
     [ "$rc" -eq 0 ] || fail "a race ended with status $rc: $(tail -3 "$work/err")"
-    grep '^trace 0 ' "$work/out" > "$work/trace"
+    sed -n 's/^\(trace 0 .*\) seed [0-9]*$/\1/p' "$work/out" > "$work/trace"   # each race has its own random seed
 }
 # Enter on each results screen once it has faded in, then on the after-race menu
 through() {
@@ -63,7 +63,7 @@ cp "$work/trace" "$work/trace.shown"
 echo "ghost=0" >> "$work/user/restomod.cfg"
 race 1 "$whole"
 grep -q "ghost: TR1.GHO (hidden), " "$log" || fail "ghost=0 did not hide it: $(grep ghost "$log")"
-cmp -s "$work/trace" "$work/trace.shown" || fail "the race differs with the ghost hidden"
+cmp -s "$work/trace" "$work/trace.shown" || fail "the race differs with the ghost hidden: $(diff "$work/trace" "$work/trace.shown" | head -6)"
 
 # 4. Stock: no ghost is read or written
 user_in stock

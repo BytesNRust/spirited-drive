@@ -86,8 +86,9 @@ static void trace_player(void)
     const Car *car = race->cars[0];
     if (every == 0 || car == NULL || race->tick % every != 0 || race->tick == last) return;
     last = race->tick;
-    printf("trace %d %d: node %d x %d y %d z %d yaw %d speed %d\n", race->replay, race->tick, car->node, car->x, car->y,
-           car->z, car->yaw, car->speed);
+    printf("trace %d %d: node %d x %d y %d z %d yaw %d speed %d seed %u\n", race->replay, race->tick, car->node,
+           car->x, car->y, car->z, car->yaw, car->speed, (unsigned)race->random_seed);
+    fflush(stdout);   /* port: the log is unbuffered and shares the file; a line left half written is cut by it */
     port_log("mark:trace=%d\n", race->tick);   /* port (test harness): a script can wait for a tick of the race */
 }
 

@@ -1,6 +1,7 @@
 #!/bin/bash
 # The television cameras of a Restomod replay (tv_camera.h): a race recorded in Restomod plays with them by itself, the
-# camera button goes on to the other shots and to the original's cameras, and whatever is watched the race is the same one.
+# camera button goes on to the other shots and to the original's cameras, and whatever is watched the replay is the
+# recorded race, tick by tick: the player's car and the race's random seed.
 # A race recorded in Stock shows none of it.
 # usage: replay_tv.sh TNFS REPO WORK [DATA]
 set -u
@@ -13,21 +14,26 @@ mkdir -p "$WORK/mods" "$WORK/user"
 fail() { echo "FAIL: $1"; exit 1; }
 export TNFS_BANDS=0 TNFS_VERBOSE=1 TNFS_INPUT_SETTLE=300 TNFS_CLOCK_RATE=8 TNFS_TRACE_PLAYER=30 TNFS_RENDER_SCALE=1 TNFS_INPUT_CLICK_HOLD_MS=300 SDL_VIDEO_DRIVER=dummy SDL_AUDIO_DRIVER=dummy SDL_AUDIODRIVER=dummy
 
-record() {   # the mode $1: a race given up from the pause menu, its Replay.rpl into $2
+ticks() {   # the lines of $2 for race $1 (0 recorded, 1 replayed) up to tick 600, each tick once (a replay begins again at its end)
+    grep -a "^trace $1 " "$2" | sed "s/^trace $1 //" | awk '{ t = $1; sub(":", "", t); if (t + 0 <= 600 && !seen[t]++) print }'
+}
+
+record() {   # the mode $1: a race given up from the pause menu, its Replay.rpl into $2, what the race traced into $2.trace
     rm -rf "${WORK:?}/user" && mkdir -p "$WORK/user" && printf 'profile=%s\n' "$1" > "$WORK/user/port.cfg"
-    local script="0:WAIT:mark:trace=30:120,0:WAIT:mark:trace=2400:200,0:ESC,0:WAIT:mark:race_menu:60,300:UP,300:ENTER,0:WAIT:mark:yes_no:60,300:Y,0:WAIT:mark:results=circuit:120,300:ENTER,300:ENTER"
-    env TNFS_AUTOPILOT=1 TNFS_LAPS=1 TNFS_INPUT_SCRIPT="$script" timeout -k 5 300 "$TNFS" --data "$DATA" --user "$WORK/user" --mods "$WORK/mods" --drive TR1 --car 5 --type 0 > "$WORK/race.out" 2>&1
+    local script="0:WAIT:mark:trace=30:120,0:WAIT:mark:trace=2400:200,0:ESC,0:WAIT:mark:race_menu:60,300:UP,300:ENTER,0:WAIT:mark:yes_no:60,300:Y,0:WAIT:mark:results=segment:120,300:ENTER,0:ELSE:ENTER:5,0:WAIT:mark:results=track:120,300:ENTER,0:WAIT:mark:results=best_totals:120,300:ENTER,0:ELSE:ENTER:5,0:WAIT:mark:screen=after_race:120,300:ENTER,0:ELSE:ENTER:5,0:WAIT:mark:music close:60"
+    env TNFS_AUTOPILOT=1 TNFS_LAPS=1 TNFS_INPUT_SCRIPT="$script" timeout -k 5 300 "$TNFS" --data "$DATA" --user "$WORK/user" --mods "$WORK/mods" --drive CL1 --car 5 --type 1 > "$WORK/race.out" 2>&1
     [ $? -eq 0 ] || fail "the race ended with a bad status: $(tail -3 "$WORK/race.out")"
     local kept; kept=$(find "$WORK/user" -iname 'replay.rpl' | head -1)
     [ -n "$kept" ] || fail "the race kept no Replay.rpl"
     cp "$kept" "$2"
+    ticks 0 "$WORK/race.out" > "$2.trace"
 }
 
 watch() {   # the replay $1, the script's steps $2 between the start and tick 600: the log into $3.out, its trace into $3
     TNFS_REPLAY_EXIT=1 TNFS_INPUT_SETTLE=1 TNFS_INPUT_SCRIPT="0:WAIT:mark:trace=30:120,$2 0:WAIT:mark:trace=600:120,300:ESC" \
         timeout -k 5 100 "$TNFS" --data "$DATA" --user "$WORK/user" --mods "$WORK/mods" --replay "$1" > "$3.out" 2>&1
     [ $? -eq 0 ] || fail "the replay of $1 did not end by itself: $(tail -3 "$3.out")"
-    grep -a "^trace 1 " "$3.out" | awk '{ t = $3; sub(":", "", t); if (t + 0 <= 600 && !seen[t]++) print }' > "$3"   # the first pass: a replay begins again at its end
+    ticks 1 "$3.out" > "$3"
     [ "$(wc -l < "$3")" -ge 10 ] || fail "the replay of $1 traced $(wc -l < "$3") lines"
 }
 
@@ -40,7 +46,9 @@ watch "$WORK/restomod.rpl" "$press$press$press$press$press" "$WORK/classic"
 for name in pan fixed heli-side heli-front classic; do
     grep -aq "replay: camera $name" "$WORK/classic.out" || fail "the camera button never reached $name: $(grep -a 'replay: camera' "$WORK/classic.out")"
 done
-cmp -s "$WORK/tv" "$WORK/classic" || fail "the race watched with other cameras is another race"
+for watched in tv classic; do
+    cmp -s "$WORK/restomod.rpl.trace" "$WORK/$watched" || fail "the race watched with the $watched cameras is not the recorded one: $(diff "$WORK/restomod.rpl.trace" "$WORK/$watched" | head -3)"
+done
 
 record stock "$WORK/stock.rpl"
 watch "$WORK/stock.rpl" "$press" "$WORK/stock"
