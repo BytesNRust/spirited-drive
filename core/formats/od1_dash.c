@@ -29,6 +29,19 @@ static int wheel_of(const Od1Picture *half, Od1Dash *out)
     return 1;
 }
 
+/* a piece the bank may lack; one too big is left out */
+static void part_of(const uint8_t *psh, size_t size, const char name[4], Od1Part *out)
+{
+    ExchangeError why = { { 0 } };
+    Od1Picture p;
+    if (!od1_picture(psh, size, name, &p, &why)) return;
+    if ((size_t)p.w * (size_t)p.h <= OD1_PART_MOST) {
+        out->w = p.w, out->h = p.h, out->x = p.x, out->y = p.y;
+        memcpy(out->pixels, p.pixels, (size_t)p.w * (size_t)p.h * sizeof out->pixels[0]);
+    }
+    free(p.pixels);
+}
+
 int od1_dash_compose(const uint8_t *psh, size_t size, Od1Dash *out, ExchangeError *err)
 {
     memset(out, 0, sizeof *out);
@@ -45,6 +58,9 @@ int od1_dash_compose(const uint8_t *psh, size_t size, Od1Dash *out, ExchangeErro
     if (pieces == 0 || !od1_picture(psh, size, "ster", &p, &why)) return exchange_fail(err, "not a dashboard: it lacks its pieces or its wheel"), 0;
     const int fits = wheel_of(&p, out);
     free(p.pixels);
+    part_of(psh, size, "pila", &out->pillar);
+    part_of(psh, size, "topp", &out->roof);
+    part_of(psh, size, "mirr", &out->mirror);
     return fits ? 1 : (exchange_fail(err, "a dashboard whose wheel is too big"), 0);
 }
 

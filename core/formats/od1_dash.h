@@ -9,13 +9,20 @@
 #include <stddef.h>
 #include <stdint.h>
 
-enum { OD1_BOARD_W = 352, OD1_BOARD_H = 128, OD1_WHEEL_MOST = 192 };
+enum { OD1_BOARD_W = 352, OD1_BOARD_H = 128, OD1_WHEEL_MOST = 192, OD1_PART_MOST = 128 * 128 };
+
+/* a piece placed on the PS1's 320 x 240 screen; w 0 when the bank has none */
+typedef struct {
+    int w, h, x, y;
+    uint16_t pixels[OD1_PART_MOST];                    /* rows of w */
+} Od1Part;
 
 /* pixels are BGR555 with bit 15 set; 0 is see-through */
 typedef struct {
     uint16_t board[OD1_BOARD_W * OD1_BOARD_H];
     uint16_t wheel[OD1_WHEEL_MOST * OD1_WHEEL_MOST];   /* wheel_w x wheel_h, rows of wheel_w */
     int wheel_w, wheel_h;
+    Od1Part pillar, roof, mirror;                      /* 'pila', 'topp' (a tile, repeated across) and 'mirr' (its frame) */
 } Od1Dash;
 
 /* 0 with `err` when the bytes are not a dashboard's bank */

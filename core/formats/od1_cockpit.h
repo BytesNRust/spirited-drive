@@ -19,6 +19,7 @@ typedef struct {
     int board_x, board_y;        /* the board's top left corner, drawn twice its size */
     int wheel_x, wheel_y;        /* the wheel's centre */
     Od1Dial speedo, tach;
+    int mirror[4];                                     /* the box the game's mirror goes in: left, top, right, bottom */
 } Od1Measures;
 
 /* The measures of car `code`; NULL when it has none yet. */

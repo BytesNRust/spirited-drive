@@ -6,6 +6,7 @@
 #include "formats/shpi_build.h"
 #include "test.h"
 
+#include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 
@@ -71,9 +72,9 @@ static void makes_files_the_game_takes(void)
         if (c.fsh == NULL) break;
         CHECK_EQ_INT(cockpit_bank_check(c.fsh, c.fsh_size, 0, why, sizeof why), 1);
         CHECK_EQ_INT(fmm_check(c.fmm, c.fmm_size, SCREEN_W, SCREEN_H), 0);
-        ShpiDescEntry e[32];
+        ShpiDescEntry e[64];
         size_t n = 0;
-        CHECK_EQ_INT(shpi_describe(c.fsh, c.fsh_size, e, 32, &n, &err), 1);
+        CHECK_EQ_INT(shpi_describe(c.fsh, c.fsh_size, e, 64, &n, &err), 1);
         const ShpiDescEntry *dash = named(e, n, "dash"), *sped = named(e, n, "sped"), *wheel = named(e, n, "wr45"), *lit = named(e, n, "smlt");
         CHECK(dash != NULL && sped != NULL && wheel != NULL && lit != NULL && named(e, n, "nob1") == NULL && named(e, n, "lth1") != NULL);
         if (dash == NULL || sped == NULL || wheel == NULL || lit == NULL) break;
@@ -98,9 +99,9 @@ static void the_mask_is_where_the_road_shows(void)
     Od1Cockpit c = { 0 };
     CHECK_EQ_INT(od1_cockpit(d, od1_measures("BCNR"), donor, donor_size, 0, &c, &err), 1);
     if (c.fsh != NULL && c.fmm != NULL) {
-        ShpiDescEntry e[32];
+        ShpiDescEntry e[64];
         size_t n = 0;
-        CHECK_EQ_INT(shpi_describe(c.fsh, c.fsh_size, e, 32, &n, &err), 1);
+        CHECK_EQ_INT(shpi_describe(c.fsh, c.fsh_size, e, 64, &n, &err), 1);
         const ShpiDescEntry *dash = named(e, n, "dash");
         long clear = 0, copied = 0;
         for (long i = 0; dash != NULL && i < (long)SCREEN_W * SCREEN_H; i++) clear += dash->data[i] == 0xFF;
@@ -113,6 +114,95 @@ static void the_mask_is_where_the_road_shows(void)
         }
         CHECK(clear > 0);
         CHECK_EQ_INT(copied, clear);
+    }
+    od1_cockpit_free(&c);
+    free(d);
+    free(donor);
+}
+
+/* the game paints the dials' boxes over the wheel, so each wheel frame brings the piece of itself that lies on each box */
+static void the_wheel_stays_before_the_dials(void)
+{
+    size_t donor_size = 0;
+    uint8_t *donor = donor_bank(&donor_size);
+    Od1Dash *d = made_up_dash();
+    d->wheel_w = d->wheel_h = 172;
+    memset(d->wheel, 0, sizeof d->wheel);
+    for (int i = 0; i < 172 * 100; i++) d->wheel[i] = i % 172 < 86 ? 0x83E0 : 0x801F;
+    ExchangeError err = { { 0 } };
+    Od1Cockpit c = { 0 };
+    CHECK_EQ_INT(od1_cockpit(d, od1_measures("BCNR"), donor, donor_size, 0, &c, &err), 1);
+    static const char *const frames[] = { "str", "l06", "l45", "r06", "r45" };
+    ShpiDescEntry e[64];
+    size_t n = 0;
+    if (c.fsh != NULL) CHECK_EQ_INT(shpi_describe(c.fsh, c.fsh_size, e, 64, &n, &err), 1);
+    for (size_t g = 0; g < 2; g++) {
+        const ShpiDescEntry *dial = named(e, n, g == 0 ? "tach" : "sped");
+        for (size_t f = 0; dial != NULL && f < sizeof frames / sizeof frames[0]; f++) {
+            char cover_name[5], wheel_name[5];
+            snprintf(cover_name, sizeof cover_name, "%c%s", g == 0 ? 't' : 's', frames[f]);
+            snprintf(wheel_name, sizeof wheel_name, "w%s", frames[f]);
+            const ShpiDescEntry *cover = named(e, n, cover_name), *wheel = named(e, n, wheel_name);
+            CHECK(cover != NULL && wheel != NULL);
+            if (cover == NULL || wheel == NULL) continue;
+            CHECK(cover->misc[2] == dial->misc[2] && cover->misc[3] == dial->misc[3] && cover->width == dial->width && cover->height == dial->height);
+            long wrong = 0, covered = 0;
+            for (int y = 0; y < cover->height; y++)
+                for (int x = 0; x < cover->width; x++) {
+                    const int wx = cover->misc[2] + x - wheel->misc[2], wy = cover->misc[3] + y - wheel->misc[3];
+                    const int inside = wx >= 0 && wy >= 0 && wx < wheel->width && wy < wheel->height;
+                    const uint8_t want = inside ? wheel->data[wy * wheel->width + wx] : 0xFF;
+                    wrong += cover->data[y * cover->width + x] != want;
+                    covered += want != 0xFF;
+                }
+            CHECK_EQ_INT(wrong, 0);
+            CHECK(covered > 0);
+        }
+        CHECK(dial != NULL);
+    }
+    od1_cockpit_free(&c);
+    free(d);
+    free(donor);
+}
+
+static void fill(Od1Part *p, int w, int h, int x, int y, uint16_t colour)
+{
+    p->w = w, p->h = h, p->x = x, p->y = y;
+    for (int i = 0; i < w * h; i++) p->pixels[i] = colour;
+}
+
+/* the roof across the top, the pillar at its place and the mirror's frame on the left, its glass see-through; the game's mirror goes in the glass */
+static void the_windscreen_has_its_roof_pillar_and_mirror(void)
+{
+    size_t donor_size = 0;
+    uint8_t *donor = donor_bank(&donor_size);
+    Od1Dash *d = made_up_dash();
+    fill(&d->roof, 32, 32, 0, 0, 0x8421);
+    fill(&d->pillar, 72, 96, 265, 32, 0x8421);
+    fill(&d->mirror, 80, 42, -8, 31, 0);
+    for (int x = 0; x < 80; x++) d->mirror.pixels[13 * 80 + x] = d->mirror.pixels[41 * 80 + x] = 0x8421;
+    ExchangeError err = { { 0 } };
+    Od1Cockpit c = { 0 };
+    CHECK_EQ_INT(od1_cockpit(d, od1_measures("BCNR"), donor, donor_size, 0, &c, &err), 1);
+    ShpiDescEntry e[64];
+    size_t n = 0;
+    if (c.fsh != NULL) CHECK_EQ_INT(shpi_describe(c.fsh, c.fsh_size, e, 64, &n, &err), 1);
+    const ShpiDescEntry *dash = named(e, n, "dash");
+    CHECK(dash != NULL);
+    if (dash != NULL) {
+        const uint8_t *at = dash->data;
+        CHECK(at[0] < 48 && at[SCREEN_W - 1] < 48 && at[63 * SCREEN_W + 300] < 48);   /* the roof, two times 32 rows, all across */
+        CHECK_EQ_INT(at[64 * SCREEN_W + 300], 0xFF);                                  /* and the road below it */
+        CHECK(at[100 * SCREEN_W + 560] < 48);                                        /* the pillar, at 265,32 doubled */
+        CHECK_EQ_INT(at[100 * SCREEN_W + 520], 0xFF);
+        CHECK(at[(31 + 13) * 2 * SCREEN_W + 20] < 48);                               /* the frame's upper edge */
+        CHECK_EQ_INT(at[110 * SCREEN_W + 20], 0xFF);                                 /* the glass */
+        CHECK(dash->tail != NULL && dash->tail_len >= 24);
+        if (dash->tail != NULL) {
+            const Od1Measures *m = od1_measures("BCNR");
+            for (int i = 0; i < 4; i++) CHECK_EQ_INT(dash->tail[8 + 4 * i] | dash->tail[9 + 4 * i] << 8, m->mirror[i]);
+            CHECK(m->mirror[0] + m->mirror[2] < SCREEN_W);                            /* on the left: these are driven from the right */
+        }
     }
     od1_cockpit_free(&c);
     free(d);
@@ -135,6 +225,8 @@ int main(void)
 {
     makes_files_the_game_takes();
     the_mask_is_where_the_road_shows();
+    the_wheel_stays_before_the_dials();
+    the_windscreen_has_its_roof_pillar_and_mirror();
     refuses_a_donor_that_is_not_one();
     return TEST_REPORT();
 }

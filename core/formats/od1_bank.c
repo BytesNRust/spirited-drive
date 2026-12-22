@@ -155,7 +155,7 @@ int od1_picture(const uint8_t *psh, size_t size, const char name[4], Od1Picture 
         size_t length;
         if (!entry_of(psh, size, count, i, &tex, &length)) return exchange_fail(err, "a picture past the end"), 0;
         if (!(length > 0 && tex[0] == IMAGE_8BPP ? colours_of_8bpp(tex, length, out, err) : colours_of_4bpp(tex, length, out, err))) return 0;
-        out->x = (int)le16(tex + 8), out->y = (int)le16(tex + 10);
+        out->x = (int16_t)le16(tex + 8), out->y = (int16_t)le16(tex + 10);
         return 1;
     }
     return exchange_fail(err, "no picture of that name"), 0;

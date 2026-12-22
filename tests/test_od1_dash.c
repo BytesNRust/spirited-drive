@@ -11,14 +11,15 @@
 static size_t build_dash(uint8_t *f)
 {
     const uint16_t a[16] = { 0, 0x001F }, b[16] = { 0, 0x02E0, 0x8000 }, c[16] = { 0, 0x7C00, 0x001F };
-    const uint8_t pa[] = { 0x01, 0x00 }, pb[] = { 0x21, 0x00 }, pc[] = { 0x21, 0x00 };
+    const uint8_t pa[] = { 0x01, 0x00 }, pb[] = { 0x21, 0x00 }, pc[] = { 0x21, 0x00 }, pd[] = { 0x11, 0x00 };
     const struct { const char *name; const uint8_t *pixels; const uint16_t *clut; int x, y; } in[] = {
-        { "sh01", pa, a, 0, 0 }, { "sh02", pb, b, 2, 1 }, { "ster", pc, c, 0, 0 } };
+        { "sh01", pa, a, 0, 0 }, { "sh02", pb, b, 2, 1 }, { "ster", pc, c, 0, 0 },
+        { "pila", pd, a, 265, 32 }, { "topp", pb, b, 0, 0 }, { "mirr", pa, a, -8, 31 } };
     memset(f, 0, 1024);
     memcpy(f, "SHPP", 4);
-    od1_put32(f + 8, 3);
-    size_t at = 40;
-    for (int i = 0; i < 3; i++) {
+    od1_put32(f + 8, 6);
+    size_t at = 64;
+    for (int i = 0; i < 6; i++) {
         memcpy(f + 16 + 8 * i, in[i].name, 4), od1_put32(f + 20 + 8 * i, (uint32_t)at);
         const size_t n = od1_build_picture(f + at, 2, 1, in[i].pixels, in[i].clut);
         od1_put16(f + at + 8, (unsigned)in[i].x), od1_put16(f + at + 10, (unsigned)in[i].y);
@@ -40,6 +41,20 @@ static void puts_the_pieces_in_their_places(void)
     CHECK_EQ_INT(d->board[OD1_BOARD_W + 2], 0x82E0);
     CHECK_EQ_INT(d->board[OD1_BOARD_W + 3], 0x8000);    /* black that is not see-through */
     CHECK_EQ_INT(d->board[2], 0);
+    free(d);
+}
+
+/* the pillar, the roof's tile and the mirror's frame have their places on the screen, not on the board; a place may be left of it */
+static void the_pieces_of_the_windscreen_are_read(void)
+{
+    uint8_t f[1024];
+    const size_t size = build_dash(f);
+    ExchangeError err = { { 0 } };
+    Od1Dash *d = malloc(sizeof *d);
+    CHECK_EQ_INT(od1_dash_compose(f, size, d, &err), 1);
+    CHECK(d->pillar.w == 2 && d->pillar.x == 265 && d->pillar.y == 32 && d->pillar.pixels[0] == 0x801F);
+    CHECK(d->roof.w == 2 && d->roof.x == 0 && d->roof.y == 0 && d->roof.pixels[1] == 0x8000);
+    CHECK(d->mirror.w == 2 && d->mirror.x == -8 && d->mirror.y == 31);
     free(d);
 }
 
@@ -128,6 +143,7 @@ int main(void)
 {
     puts_the_pieces_in_their_places();
     the_wheel_is_its_half_and_its_mirror();
+    the_pieces_of_the_windscreen_are_read();
     an_8bpp_wheel_is_read();
     a_piece_is_drawn_twice_the_size();
     a_wheel_is_turned_about_its_centre();
