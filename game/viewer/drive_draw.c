@@ -6,6 +6,7 @@
 #include "game/race/race_chase.h"
 #include "game/race/race_draw_setup.h"
 #include "viewer/draw_rands.h"
+#include "game/viewer/drive_tv.h"
 #include "viewer/dash_box.h"
 #include "game/race/wiper.h"
 
@@ -23,6 +24,7 @@ static int32_t race_rand_of(void *user, int32_t n)
 int32_t drive_draw_rand(void *ctx, int32_t n)
 {
     (void)ctx;
+    if (drive_tv_active(&drive_sim.race)) return drive_tv_rand(n);   /* port (tv_cameras): the smoke's own draws, whatever camera is watched */
     return draw_rands_take(&draw_rands, n, race_rand_of, &drive_sim.race);
 }
 RaceViews drive_views;
@@ -396,7 +398,7 @@ void render_drive(const Track *t, uint8_t *pixels)
     draw_rands_frame(&draw_rands, ticked);
     /* port: the open models of the scenery are drawn from behind too in a reversed or 360 camera race; both are fixed for the race (the mode's file is read at its start, the pause menu cannot change them), and the models are made once per track */
     ported_view_set_scenery_map(t->tri_plain_file != NULL ? t->scenery_map : NULL);   /* port (portal_both): the picture's list has the portals' second faces, the race's has not */
-    ported_view_set_models(t->models, t->model_ok, race->mirrored, port_two_sided_scenery(race->port_reverse != 0 || race->port_follow_camera != 0), port_close_houses());
+    ported_view_set_models(t->models, t->model_ok, race->mirrored, port_two_sided_scenery(race->port_reverse != 0 || race->port_follow_camera != 0 || drive_tv_active(race)), port_close_houses());
     ported_view_set_shadows(race, drive_hud.ready ? drive_hud.shade : NULL);
     ported_view_set_tick(race->tick);
     if (drive_hud.ready) ported_view_set_tags(drive_hud.car_colours, HUD_MAP_COLOURS, drive_hud.strip_colour);
@@ -411,6 +413,7 @@ void render_drive(const Track *t, uint8_t *pixels)
         ported_view_set_wipers(blades, drive_wide_wiper_scene(race, blades));
     }
     f.cam = chase_camera(&race->chase, t->tri.ring_nodes);
+    ported_view_set_tv(drive_tv_camera(race, &f.cam));
     FrameDrawOps ops = drive_frame_ops;
     ops.ctx = &f;
     frame_draw(&ops, &drive_frame);

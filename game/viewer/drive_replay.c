@@ -1,5 +1,6 @@
 /* --drive's replay (drive_replay.h): the ported replay functions on the
  * sim's race, each op the port's function for the call the original makes. */
+#include "game/viewer/drive_tv.h"
 #include "viewer/drive_replay.h"
 
 #include "viewer/drive_audio.h"
@@ -62,6 +63,12 @@ static void notices_off(void *ctx) { race_stop_notices_clear(race_of(ctx)); }
 static void marks_back(void *ctx) { (void)ctx, skid_reset(ported_view_skids()); }
 static void road_yaw(void *ctx) { race_chase_road_yaw(race_of(ctx), &race_of(ctx)->chase); }
 static void cycle_view(void *ctx) { race_chase_cycle(race_of(ctx), &race_of(ctx)->chase); }
+/* port (tv_cameras): the camera button: the television's own press, else the original's next camera */
+static int view_own(void *ctx) { return drive_tv_press(race_of(ctx)); }
+static void panel_camera(void *ctx)
+{
+    if (!view_own(ctx)) cycle_view(ctx);
+}
 
 static void jump(void *ctx, int32_t clock, int32_t until)
 {
@@ -216,6 +223,7 @@ static void begin(void *ctx, int32_t how)
 {
     DriveReplay *r = ctx;
     const RaceReplayJumpTo ops = { r, jump };
+    drive_tv_reset();
     race_replay_begin(&r->sim->race, &r->dir, &ops, how);
 }
 
@@ -282,7 +290,7 @@ static int32_t view_mouse(void *ctx)
     int x, y;
     pointer_now(&x, &y);
     r->view_mouse.present = *pointer_active_word();
-    const ReplayPanelMouseInputs in = { x, y, 1, race->racers, race->humans, race->viewed, race->replay };
+    const ReplayPanelMouseInputs in = { x, y, 1, race->racers, race->humans, race->viewed, race->replay, drive_tv_active(race) };
     const ReplayPanelMouseOps ops = { r, any_window, view_buttons, view_inside };
     return replay_panel_mouse(&r->panel->panel, r->replay_art->box, &r->view_mouse, &in, &ops);
 }
@@ -298,7 +306,7 @@ static int32_t view_pick(void *ctx)
     int32_t present, device;
     const JoyOps *ops;
     drive_joy_menu(&j, &present, &device, &ops);
-    const RaceViewPickInputs in = { race->racers, race->humans, race->viewed, race->replay, present, device };   /* port (pad only): the view picker's keys from the pad too */
+    const RaceViewPickInputs in = { race->racers, race->humans, race->viewed, race->replay, present, device, drive_tv_active(race) };   /* port (pad only): the view picker's keys from the pad too */
     const int32_t hit = race_view_pick(&pick, r->key_flags, j, ops, &in);
     p->view = pick.view, p->cursor = pick.cursor, p->redraw = pick.redraw, r->view_last_key = pick.last_key;
     return hit;
@@ -319,8 +327,8 @@ static void panel_draw(void *ctx)
     DriveReplay *r = ctx;
     if (r->panel == NULL || r->replay_art == NULL || r->key_flags == NULL) return;
     RaceState *race = race_of(ctx);
-    ReplayPanelWorld w = { race->racers, race->humans, race->viewed, race->dropped };
-    const ReplayPanelInputOps ops = { r, view_mouse, view_pick, view_follow, view_engine, cycle_view, place };
+    ReplayPanelWorld w = { race->racers, race->humans, race->viewed, race->dropped, drive_tv_active(race) };
+    const ReplayPanelInputOps ops = { r, view_mouse, view_pick, view_follow, view_engine, panel_camera, place };
     replay_panel_input(&r->panel->panel, r->replay_art, &w, &ops);
     race->viewed = w.viewed, race->dropped = w.done;
 }
@@ -384,7 +392,7 @@ static void button(void *ctx, int32_t which, int32_t held)
 static void keys(void *ctx)
 {
     DriveReplay *r = ctx;
-    const RaceReplayKeysOps ops = { r, load, begin, to_end, panel_draw, panel_input, scrub, button, cycle_view };
+    const RaceReplayKeysOps ops = { r, load, begin, to_end, panel_draw, panel_input, scrub, button, cycle_view, view_own };
     race_replay_keys(&r->sim->race, &r->dir, &ops);
 }
 

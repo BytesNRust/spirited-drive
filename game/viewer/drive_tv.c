@@ -1,0 +1,59 @@
+#include "game/viewer/drive_tv.h"
+
+#include "game/race/tv_camera.h"
+#include "game/sys/port_log.h"
+#include "game/sys/port_profile.h"
+#include "game/sys/port_settings.h"
+
+static TvButton button;
+static uint32_t smoke_seed;
+static TvShot shown = TV_SHOTS;
+
+static const char *const CHOICE_NAMES[] = { "auto", "pan", "fixed", "heli-side", "heli-front", "classic" };
+static const char *const SHOT_NAMES[TV_SHOTS] = { "pan", "fixed", "heli-side", "heli-front" };
+
+int drive_tv_active(const RaceState *race)
+{
+    return race->replay != 0 && port_settings_profile() == PROFILE_RESTOMOD;
+}
+
+void drive_tv_reset(void)
+{
+    button = (TvButton){ TV_CHOICE_AUTO, 0 };
+    smoke_seed = 1;
+    shown = TV_SHOTS;
+}
+
+int drive_tv_press(const RaceState *race)
+{
+    if (!drive_tv_active(race)) return 0;
+    const int own = tv_button_press(&button);
+    shown = TV_SHOTS;
+    port_log("replay: camera %s\n", CHOICE_NAMES[button.choice]);
+    return own;
+}
+
+static TriNode node_at(const void *race, int32_t node) { return race_node(race, node); }
+
+int drive_tv_camera(const RaceState *race, PortedCamera *cam)
+{
+    if (!drive_tv_active(race) || button.choice == TV_CHOICE_CLASSIC) return 0;
+    if (race->viewed < 0 || race->viewed >= RACE_CARS || race->tri == NULL) return 0;
+    const Car *car = race->cars[race->viewed];
+    if (car == NULL) return 0;
+    const TvShot shot = button.choice == TV_CHOICE_AUTO ? tv_camera_auto(race->circuit, car->draw_node) : (TvShot)(button.choice - TV_CHOICE_PAN);
+    const TvCamera c = tv_camera_at(node_at, race, shot, (TvTarget){ car->x, car->y, car->z, car->draw_node }, race->tick);
+    if (shot != shown) {
+        shown = shot;
+        port_log("replay: tv shot %s\n", SHOT_NAMES[shot]);
+    }
+    *cam = (PortedCamera){ { c.position[0], c.position[1], c.position[2] }, c.yaw, c.pitch,
+                           (int32_t)((uint32_t)c.node & (race->tri->ring_nodes - 1u)), 0 };
+    return c.fov;
+}
+
+int32_t drive_tv_rand(int32_t n)
+{
+    smoke_seed = smoke_seed * 1103515245u + 12345u;
+    return n > 0 ? (int32_t)((smoke_seed >> 16) % (uint32_t)n) : 0;
+}
