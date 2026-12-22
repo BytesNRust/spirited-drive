@@ -1,6 +1,6 @@
 /* The SDL3 platform's folders below the player's folder (platform.h, dep59 step 2): the installed mods' tree, and (step 4b) the editions'. Every path is checked to be
  * a clean relative one, and every part of it that exists not to be a symbolic link, before anything is done; a tree is removed without
- * following the links in it. On Windows and the web there is no link check (lstat), only the path's. */
+ * following the links in it. On Windows a link is a symbolic link or a junction; on the web there is no link check, only the path's. */
 #include "platform/platform.h"
 
 #include "formats/modpath.h"
@@ -9,19 +9,31 @@
 
 #include <SDL3/SDL.h>
 #include <string.h>
-#if !defined(_WIN32) && !defined(__EMSCRIPTEN__)
+#ifdef _WIN32
+#include <windows.h>
+#elif !defined(__EMSCRIPTEN__)
 #include <sys/stat.h>
 #define TREE_HAS_LSTAT 1
 #endif
 
 enum { TREE_PATH = 1400 };
 
-/* 1 when `path` is a symbolic link */
+/* 1 when `path` is a symbolic link (on Windows, or a junction) */
 static bool is_link(const char *path)
 {
 #ifdef TREE_HAS_LSTAT
     struct stat st;
     return lstat(path, &st) == 0 && S_ISLNK(st.st_mode);
+#elif defined(_WIN32)
+    wchar_t *const w = (wchar_t *)SDL_iconv_string("UTF-16LE", "UTF-8", path, strlen(path) + 1);
+    if (w == NULL) return false;
+    WIN32_FIND_DATAW found;
+    const HANDLE h = FindFirstFileW(w, &found);
+    SDL_free(w);
+    if (h == INVALID_HANDLE_VALUE) return false;
+    FindClose(h);
+    /* other reparse points (files kept online) are not links */
+    return (found.dwFileAttributes & FILE_ATTRIBUTE_REPARSE_POINT) != 0 && (found.dwReserved0 == IO_REPARSE_TAG_SYMLINK || found.dwReserved0 == IO_REPARSE_TAG_MOUNT_POINT);
 #else
     (void)path;
     return false;
@@ -61,7 +73,7 @@ static bool tree_path_for(const char *rel, char out[TREE_PATH], bool change)
         const bool link = is_link(out);
         out[i] = keep;
         if (link) {
-            port_log("platform: %s is a symbolic link: not followed\n", out);
+            port_log("platform: %s is a link: not followed\n", out);
             return false;
         }
         if (keep == '\0') break;
