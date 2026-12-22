@@ -57,6 +57,9 @@ macos-checks spirited_icon
 # the Easy Setup's CD copy flow needs the CD's files (original/NFS_WIN.EXE): setup_cd_flow exits 77 without them
 linux-checks setup_cd_flow
 macos-checks setup_cd_flow
+# tnfs-studio nfs2 track builds over a track of the CD: studio_nfs2_track exits 77 without original/SIMDATA/MISC/AL1.TRI
+linux-checks studio_nfs2_track
+macos-checks studio_nfs2_track
 # tnfs-studio nfs3 track builds over a track of the CD: studio_nfs3_track exits 77 without original/SIMDATA/MISC/AL1.TRI
 linux-checks studio_nfs3_track
 macos-checks studio_nfs3_track
