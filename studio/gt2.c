@@ -3,6 +3,7 @@
 
 #include "formats/gt2_car_model.h"
 #include "formats/gt2_cars.h"
+#include "formats/gt2_physics.h"
 #include "formats/gt2_vol.h"
 #include "formats/mod_ini.h"
 #include "iso/iso9660.h"
@@ -141,6 +142,18 @@ static int read_model(const char *path, const char *code, Nfs3Model *model, Gt2C
     return ok;
 }
 
+static int apply_car(const void *source, uint8_t pbs[PBS_SIZE], uint8_t pdn[PDN_SIZE], ExchangeError *err)
+{
+    return gt2_physics_apply(source, pbs, pdn, err);
+}
+
+/* the disc's physics over the donor's; a record that cannot be used leaves the donor's and says why */
+static void apply_physics(const char *piece, const char *stem, const Gt2Car *car)
+{
+    ExchangeError why = { { 0 } };
+    if (!disc_physics(piece, stem, apply_car, car, &why)) fprintf(stderr, "%s; the car keeps the donor's physics\n", why.message);
+}
+
 static int import(int argc, char **argv, ExchangeError *err)
 {
     const char *disc = NULL, *code = NULL, *piece = NULL, *donor = "viper", *id = NULL, *name = NULL, *data = "original", *port = "data", *wheel_size = "100";
@@ -182,6 +195,7 @@ static int import(int argc, char **argv, ExchangeError *err)
                          "--port-data", (char *)port, "--force" };
     const int new_argc = (int)(sizeof new_argv / sizeof new_argv[0]) - (force ? 0 : 1);
     const int ok = car_command(new_argc, new_argv, err) && disc_import_model(piece, donor, data, wheel_size, &model, err);
+    if (ok) apply_physics(piece, stem, &car);
     nfs3_model_free(&model);
     return ok;
 }

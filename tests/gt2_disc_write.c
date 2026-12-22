@@ -76,7 +76,7 @@ static size_t make_tables(uint8_t *tables)
     g[9] = 5;
     for (int i = 0; i < 6; i++) w16(g + 0x0A + 2 * i, 3000u - 400u * (unsigned)i);
     w16(g + 0x1A, 4100);
-    rec[T_SIZE][4] = 16, rec[T_SIZE][5] = 17, rec[T_SIZE][6] = 12;
+    rec[T_SIZE][0] = 16, rec[T_SIZE][1] = 17, rec[T_SIZE][2] = 12;   /* the tyres name the first size */
     return len;
 }
 

@@ -173,7 +173,7 @@ static const char *const HELP_GT2 =
     "                                   [--wheel-size PERCENT] [--data DIR] [--port-data DIR] [--force]\n"
     "DISC             your own Gran Turismo 2 disc: the folder that holds GT2.VOL, its .iso or its raw .bin. Read only; list prints one line a car\n"
     "CODE             the car's code, as list prints it\n"
-    "PIECE            the car piece to make: that car's shape, wheels, first paint and name; physics, sounds and dashboard are the donor's\n"
+    "PIECE            the car piece to make: that car's shape, wheels, first paint, name and physics; sounds and dashboard are the donor's\n"
     "--donor CAR      the car of your CD it grips, steers and sounds like (default viper)\n"
     "--id ID          the mod's id (default gt2-CODE)\n"
     "--name NAME      the car's name (default the disc's)\n"
