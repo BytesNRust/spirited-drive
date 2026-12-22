@@ -78,7 +78,7 @@ static int dress_tri(void *context, uint8_t *tri, size_t size, ExchangeError *er
 }
 
 /* the donor's sky ("horz" under its "!pal") as RGBA (malloc'd) */
-static int donor_horizon(const uint8_t *fam, size_t size, FamPicture *out, uint8_t **rgba)
+static int donor_horizon(const uint8_t *fam, size_t size, FamPicture *out, int16_t place[4], uint8_t **rgba)
 {
     Chunk root, child;
     Fsh fsh;
@@ -98,6 +98,7 @@ static int donor_horizon(const uint8_t *fam, size_t size, FamPicture *out, uint8
         (*rgba)[4 * p + 3] = pic.payload[p] == FAM_TRANSPARENT ? 0 : 255;
     }
     *out = (FamPicture){ pic.width, pic.height, *rgba };
+    memcpy(place, pic.misc, 4 * sizeof *place);
     return 1;
 }
 
@@ -106,12 +107,14 @@ static int dress_fam(void *context, const uint8_t *donor, size_t donor_size, uin
     Nfs2Dress *d = context;
     FamPicture terrain[SLOTS_MOST], horizon;
     uint8_t *sky = NULL;
-    if (!donor_horizon(donor, donor_size, &horizon, &sky)) return exchange_fail(err, "the donor's FAM has no horizon to keep"), 0;
+    int16_t place[4];
+    if (!donor_horizon(donor, donor_size, &horizon, place, &sky)) return exchange_fail(err, "the donor's FAM has no horizon to keep"), 0;
     for (int i = 0; i < d->slot_count; ++i) {
         const Picture *p = picture_of(d, d->slots[i]);
         terrain[i] = (FamPicture){ p->width, p->height, p->rgba };
     }
-    const FamSource src = { .terrain = terrain, .terrain_count = (size_t)d->slot_count / FAM_LETTERS, .horizon = &horizon, .per_letter = 1 };
+    FamSource src = { .terrain = terrain, .terrain_count = (size_t)d->slot_count / FAM_LETTERS, .horizon = &horizon, .per_letter = 1 };
+    memcpy(src.horizon_place, place, sizeof src.horizon_place);
     const int ok = fam_build(&src, out, out_size, err);
     free(sky);
     return ok;

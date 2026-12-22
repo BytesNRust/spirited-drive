@@ -29,6 +29,8 @@ typedef struct {
     const uint8_t *objects;      /* child 3 of another FAM, copied as it is (its offsets are its own); NULL: an empty table */
     size_t objects_size;
     int per_letter;              /* 1: terrain holds three pictures a bank, terrain[n * 3 + letter] (terrain_count stays the banks') */
+    int16_t horizon_place[4];    /* the horizon entry's four header words, as another FAM stores them: [1] is the sky's rows above the
+                                    horizon line (game/race/horizon.h) */
 } FamSource;
 
 /* The FAM bytes (malloc'd, free with free()). 0 with the reason in `err`: no horizon, fewer than 2 terrain textures, more than the
