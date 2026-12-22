@@ -15,10 +15,13 @@ On the first start, Spirited Drive Manager asks for your CD (a folder with its f
 
 **Updating?** Install the new version over the old one; your profile, settings and records are kept, in the same folder as before. With the Windows zip, delete the old folder first: don't unzip over it.
 
-## New in 0.18.1
+## New in 0.19.0
 
+- **Wide-screen dashboards.** On screens wider than 4:3, Restored and Restomod now draw the in-car dash out to the sides with new art for nine cars, instead of stretching the original.
+- **Time-trial ghost.** In Restomod, your best lap of each track drives along with you as a see-through checkered car. Press G to hide or show it.
 - **Every tuning row for any device.** Controls Setup, Controller, Tuning now shows every row whatever the device is: a gamepad can set Wheel rotation and the wheel's force rows, and a wheel base the pad's rows. Wheel rotation under 360 degrees now also works on a stick or pad, for a quicker full steer.
 - **Device type.** A new row under Controller, between Device and Test: Auto (what the device says it is), Wheel or Gamepad. Use it when a wheel is read as something else, for example a wheel base in a console (PS4 or PS5) compatibility mode: set it to Wheel and the wheel's rows and menu buttons appear. Refs #549.
+- A Fanatec base in a PlayStation compatibility mode is now recognised as a wheel.
 
 ## Always in the workshop
 
