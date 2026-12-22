@@ -22,6 +22,46 @@ int dash_wide_take(DashWide *d, const uint8_t *rgba)
     return 1;
 }
 
+enum {
+    HOLE_W = 640,
+    JOIN_ROOF = 32,       /* the rows over the CD's picture, under the HUD's bars */
+    JOIN_SIDE = 40,       /* the soft band at each side, in columns */
+    JOIN_TOP = 2          /* and under the roof rows */
+};
+
+static int hole_blank(const uint8_t *rgba)
+{
+    for (int y = DASH_WIDE_Y; y < DASH_WIDE_H; y++)
+        for (int x = DASH_WIDE_X; x < DASH_WIDE_X + HOLE_W; x++)
+            if (rgba[4 * ((size_t)y * DASH_WIDE_W + x) + 3] != 0) return 0;
+    return 1;
+}
+
+/* the pixel (x, y) from (from_x, from_y), at `fade` of 255 of its alpha */
+static void join_pixel(uint8_t *rgba, int x, int y, int from_x, int from_y, int fade)
+{
+    uint8_t *const to = rgba + 4 * ((size_t)y * DASH_WIDE_W + x);
+    memcpy(to, rgba + 4 * ((size_t)from_y * DASH_WIDE_W + from_x), 4);
+    to[3] = (uint8_t)(to[3] * fade / 255);
+}
+
+void dash_wide_join(uint8_t *rgba)
+{
+    enum { RIGHT = DASH_WIDE_X + HOLE_W, PICTURE = DASH_WIDE_Y + JOIN_ROOF };
+    if (!hole_blank(rgba)) return;
+    for (int y = DASH_WIDE_Y; y < PICTURE; y++)
+        for (int x = DASH_WIDE_X; x < RIGHT; x++) join_pixel(rgba, x, y, x, 2 * DASH_WIDE_Y - 1 - y, 255);
+    for (int y = PICTURE; y < DASH_WIDE_H; y++) {
+        const int top = y - PICTURE < JOIN_TOP ? 255 - 255 * (y - PICTURE) / JOIN_TOP : 0;
+        for (int x = DASH_WIDE_X; x < RIGHT; x++) {
+            const int left = x - DASH_WIDE_X, right = RIGHT - 1 - x, d = left < right ? left : right;
+            const int side = d < JOIN_SIDE ? 255 - 255 * d / JOIN_SIDE : 0;
+            if (side > top) join_pixel(rgba, x, y, left < right ? 2 * DASH_WIDE_X - 1 - x : 2 * RIGHT - 1 - x, y, side);
+            else if (top > 0) join_pixel(rgba, x, y, x, 2 * PICTURE - 1 - y, top);
+        }
+    }
+}
+
 void dash_wide_free(DashWide *d)
 {
     free(d->rgba);

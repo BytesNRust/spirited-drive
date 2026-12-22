@@ -1,0 +1,2 @@
+# the rear view mirror on this art: centre x, top y, picture width (art pixels; the file is 1344 x 576)
+mirror=960 118 180

@@ -114,6 +114,45 @@ static void blade(const uint8_t *palette, const uint8_t *usable)
     free(frame);
 }
 
+static int alpha_at(const uint8_t *rgba, int x, int y) { return rgba[4 * ((size_t)y * DASH_WIDE_W + x) + 3]; }
+static int red_at(const uint8_t *rgba, int x, int y) { return rgba[4 * ((size_t)y * DASH_WIDE_W + x)]; }
+
+/* art with its 640 x 480 hole blank gets the joins at run time, from the art outside the hole */
+static void join(void)
+{
+    enum { R = DASH_WIDE_X + 640, ROOF_END = DASH_WIDE_Y + 32 };
+    uint8_t *rgba = calloc(1, 4 * (size_t)DASH_WIDE_W * DASH_WIDE_H);
+    for (int y = DASH_WIDE_Y; y < DASH_WIDE_H; y++) {
+        put(rgba, DASH_WIDE_X - 1, y, 200, 0, 0, 255);   /* the column left of the hole, and 10 on */
+        put(rgba, DASH_WIDE_X - 11, y, 100, 0, 0, 255);
+        put(rgba, R, y, 50, 0, 0, 200);                  /* the column right of it */
+    }
+    put(rgba, 700, DASH_WIDE_Y - 1, 30, 0, 0, 255);      /* the row over it, and the one 32 up */
+    put(rgba, 700, DASH_WIDE_Y - 32, 40, 0, 0, 255);
+    dash_wide_join(rgba);
+    CHECK_EQ_INT(alpha_at(rgba, DASH_WIDE_X, 300), 255);   /* the join: the column outside, mirrored */
+    CHECK_EQ_INT(red_at(rgba, DASH_WIDE_X, 300), 200);
+    CHECK_EQ_INT(red_at(rgba, DASH_WIDE_X + 10, 300), 100);
+    CHECK_EQ_INT(alpha_at(rgba, DASH_WIDE_X + 10, 300), 255 - 255 * 10 / 40);   /* fading over 40 columns */
+    CHECK_EQ_INT(alpha_at(rgba, DASH_WIDE_X + 40, 300), 0);
+    CHECK_EQ_INT(red_at(rgba, R - 1, 300), 50);
+    CHECK_EQ_INT(alpha_at(rgba, R - 1, 300), 200);
+    CHECK_EQ_INT(red_at(rgba, 700, DASH_WIDE_Y), 30);      /* the roof rows over the CD's picture: whole */
+    CHECK_EQ_INT(red_at(rgba, 700, ROOF_END - 1), 40);
+    CHECK_EQ_INT(alpha_at(rgba, 700, ROOF_END - 1), 255);
+    CHECK_EQ_INT(alpha_at(rgba, 700, ROOF_END), 255);      /* and a short fade under them */
+    CHECK_EQ_INT(red_at(rgba, 700, ROOF_END), 40);
+    CHECK_EQ_INT(alpha_at(rgba, 700, ROOF_END + 2), 0);
+    CHECK_EQ_INT(alpha_at(rgba, 700, 300), 0);             /* the CD's picture shows */
+    /* art with something of its own in the hole is left as it is */
+    memset(rgba, 0, 4 * (size_t)DASH_WIDE_W * DASH_WIDE_H);
+    put(rgba, DASH_WIDE_X - 1, 300, 200, 0, 0, 255);
+    put(rgba, 700, 400, 9, 9, 9, 1);
+    dash_wide_join(rgba);
+    CHECK_EQ_INT(alpha_at(rgba, DASH_WIDE_X, 300), 0);
+    free(rgba);
+}
+
 int main(void)
 {
     uint8_t palette[768] = { 0, 0, 0, 255, 255, 255, 128, 128, 128, 255, 0, 0 };
@@ -196,6 +235,7 @@ int main(void)
     CHECK_EQ_INT(y, 0);
 
     hide();
+    join();
     blade(palette, usable);
 
     dash_wide_free(&art);

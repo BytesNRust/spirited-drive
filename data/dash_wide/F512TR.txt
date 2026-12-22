@@ -1,0 +1,2 @@
+# mirror: centre x, top y, width: a first guess, to set by eye in the game
+mirror=960 135 180
