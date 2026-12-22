@@ -48,8 +48,9 @@ static void won(void *ctx)
                                cg_g.track, cg_g.player_car, cg_g.lost_vegas, ea_screen_slot() };
     win_movie(&st, &(const CopStopOps){ picture_new, screen_file, picture_free, pick, movie, ctx });
 }
-static void points(void *ctx) { (void)ctx; tournament_points(cg_game_state, cg_car_points); }
-static int32_t champion(void *ctx, int32_t player) { (void)ctx; return tournament_champion(cg_game_state, player); }
+static void points(void *ctx) { (void)ctx; tournament_points(cg_game_state, cg_car_points); cg_cup_scored(); }
+static void no_reset(void *ctx) { (void)ctx; }   /* port: a tournament of ours ends without a new game */
+static int32_t champion(void *ctx, int32_t player) { (void)ctx; return !cg_cup() && tournament_champion(cg_game_state, player); }   /* ours unlock nothing */
 
 /* the short 004c5cc4 while 00427ae0 runs */
 static int32_t race_warrior;
@@ -90,6 +91,7 @@ void cg_race(void *ctx)
     cg_extras_apply();   /* port: a tournament's start (central_select.c) clears rally, explode, warrior and turbo */
     cg_tournament_variants_apply();   /* port (dep56): a Restomod tournament runs its variants, whatever 00433c58 cleared */
     cg_lunar_settle();   /* port (dep59 Lunar L2): the race runs the moon on Lunar's entry alone */
+    const int cup = cg_cup_begin();   /* port: a tournament of ours: its conditions, its standings */
     ConfigDat *const config = config_current();
     const RaceSettings before = cg_settings_of();
     config_dat_set_race(config, &before);
@@ -114,7 +116,7 @@ void cg_race(void *ctx)
     const MenuRaceOps ops = {
         no_mode, hide, nothing, clip, nothing, race_drive, no_mode, nothing, set_palette, no_two, no_three, no_mode,
         nothing, music_pick, cops, won, sound_load, race_picture, cg_circuit_results, cg_segment_results, cg_standings, cg_track_results,
-        points, cg_after_race, race_next_segment, reset_tournament, champion, raise_unlocks, game_reset, ctx, race_finished, race_alone };
+        points, cg_after_race, race_next_segment, reset_tournament, champion, raise_unlocks, cup ? no_reset : game_reset, ctx, race_finished, race_alone };
     /* port (dep59 step 5, T7g): an added track's records are kept by its id (race_records_tracks.h) from the race to the end of its results, which
      * the menus check after the drive returns */
     const TrackPiece *const piece = track_registry_piece(before.track);
@@ -123,6 +125,7 @@ void cg_race(void *ctx)
     if (held != NULL) race_records_tracks_race_set(held);
     race_ran_to_end = 0;
     menu_race(&st, &ops);
+    cg_cup_end();
     link_say_others();   /* port: the others who left, once */
     if (race_ran_to_end) link_reopen_after_race();   /* port: only a race run to its end; one stopped has its own ways out */
     race_records_tracks_race_set(NULL);   /* also a guest's, whose moon race the drive left set (lunar_records_outlive_drive) */

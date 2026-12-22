@@ -73,6 +73,7 @@ static void start(CentralRun *r)
     if (*st->lost_vegas == 0 && *st->track == 8) *st->track = 0;
     central_track_start(st);   /* port (dep59 step 4): an edition's tracks */
     central_car_start(st);
+    if (central_cups_on(st)) central_cups_fit(r);   /* port: the tournament card's track and car */
     o->wait(o->ctx, 0);
     o->music(o->ctx);
     st->art[ART_CENTRAL] = o->load_art(o->ctx, "control/central.qfs");

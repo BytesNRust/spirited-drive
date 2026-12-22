@@ -231,6 +231,10 @@ void cg_car_flags(void *ctx)
 void cg_tournament_variants_apply(void)
 {
     if (cg_g.race_type != RACE_TOURNAMENT) return;
+    if (cg_cup()) {
+        cg_cup_variants();
+        return;
+    }
     TournamentVariants v;
     if (!tournament_variants_settings(tournament_variants_get(), cg_g.track, variant_switches_on(), cg_g.unlock_m, cg_g.unlock_r,
                                       cg_g.unlock_level, &v))
@@ -655,7 +659,7 @@ int32_t glue_central(void)
         blit_word, picture_shape, width, style, shadowed, frame, free_bank, load_bank, text_at, select_default, flip,
         show, buttons, fade_in, nothing, styles, sound, deadline_set, cg_deadline_passed, cg_key, scancode, cheat_step,
         key_down, activate, net_start, click, kick, music_fade_out, fade_out, music_end, music_start, cg_showcase,
-        music_pick, step_race_type, track_forward, track_backward, nothing, cg_standings, cg_track_select, art_free, cg_options,
+        music_pick, step_race_type, track_forward, track_backward, nothing, cg_cup_standings, cg_track_select, art_free, cg_options,
         cg_chat, glue_yes_no, glue_drain, glue_banner, pre_race, sound_free, picture_free, cg_flush, cg_race, off,
         cg_plus_text, NULL, 1, pad_buttons, palette_colour, card_marks, card_plain, cg_variants_chosen, cg_load_added_card, cg_load_track_card, cg_added_gallery, cg_showcase_carousel, cg_track_page, cg_showcase_rival, cg_net_setup, cg_car_marks, card_badges_on, cg_card_overlay, cg_invite };
     link_mode_entering();   /* port (online): a guest's Control Central opens in the host's mode */
@@ -668,13 +672,14 @@ int32_t glue_central(void)
         cg_g.was, cg_g.art, &cg_g.variant_m, &cg_g.variant_r, menu_words.single, menu_words.intro_seen, &cg_g.nomercy, &cg_g.warrior,
         &cg_g.explode, menu_audio_silent(), &cg_g.inverse, &cg_g.nitro, &cg_g.net_hover, &cg_g.net_self, &cg_g.net_second, &cg_g.letter_held,
         panel_players(), link_names(), pointer_active_word(), &cg_g.buttons, ea_screen_slot(), "", keys, &warrior_rival_flag, &warrior_keep_flag, &cg_edition,
-        &restomod_flag, &central_left, &warrior_host_flag };
+        &restomod_flag, &central_left, &warrior_host_flag, &cg_cards };
     const LinkMenu link_menu = { &cg_g.race_type, &cg_g.track, &cg_g.laps, &cg_g.difficulty, &cg_g.net_car, &cg_g.nomercy, &cg_g.tournament,
                                  &cg_g.player_car, cg_g.other_car, &cg_g.variant_m, &cg_g.variant_r };
     link_central_bind(&link_menu);
     cg_extras_apply();   /* port: the switches are on from the first key, not after the first car change */
     picks_restore();
     cg_tournament_leave_closed();
+    cg_cards_open();   /* port: the tournament card's entries and progress */
     cg_central_up = 1, central_state = &st;
     cg_volumes_sync();
     central_left = 0;

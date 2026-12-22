@@ -41,12 +41,26 @@ int tournament_pick_car(const TournamentEntry *e, const TournamentIni *t, const 
                         int direction);
 
 /* The tournament card's state: the entries, the one shown and, for a tournament of the port's, its file and the player's progress */
+typedef struct TournamentCards TournamentCards;
+/* what Control Central calls on the cards: through a table, so that the screen's code links without the tournaments' files */
 typedef struct {
+    void (*step)(TournamentCards *c, int direction);
+    int (*cup)(const TournamentCards *c);
+    const char *(*name)(const TournamentCards *c);
+    int (*tracks)(const TournamentCards *c, int lost_vegas, int out[TOURNAMENT_ENTRY_TRACKS]);
+    int (*fit_track)(const int *tracks, int n, int track);
+    int (*track_step)(const int *tracks, int n, int track, int direction);
+    int (*car)(const TournamentCards *c, const Edition *edition, int car, int direction);
+    int (*ran)(const TournamentCards *c, int track);
+} TournamentCardsOps;
+
+struct TournamentCards {
+    const TournamentCardsOps *ops;   /* set by tournament_cards_open */
     TournamentEntry entry[TOURNAMENT_ENTRIES];
     int n, at;
     TournamentIni ini;
     TournamentProgress progress;
-} TournamentCards;
+};
 
 /* the cards read again (a zeroed struct the first time): the entry shown before stays when it is still there, else the class of `track` */
 void tournament_cards_open(TournamentCards *c, const Edition *edition, int track);
