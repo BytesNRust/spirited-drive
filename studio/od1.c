@@ -6,6 +6,7 @@
 #include "formats/od1.h"
 #include "formats/od1_bank.h"
 #include "formats/od1_mesh.h"
+#include "formats/psx_vag.h"
 #include "iso/iso9660.h"
 #include "studio/car_new.h"
 #include "studio/fsio.h"
@@ -91,26 +92,33 @@ static int car_codes(Disc *disc, const char *path, char codes[CARS][NAME], Excha
     return n;
 }
 
-/* the car's archive, malloc'd */
-static uint8_t *read_vsm(const Disc *disc, const char *code, size_t *size, ExchangeError *err)
+/* a file of the disc's root, malloc'd */
+static uint8_t *read_disc_file(const Disc *disc, const char *file_name, size_t *size, ExchangeError *err)
 {
     char path[1200];
     if (disc->iso == NULL) {
         char found[1200];
-        snprintf(path, sizeof path, "Z%s.VSM", code);
-        if (!fsio_find_ci(disc->dir, path, found, sizeof found)) return exchange_fail(err, "no Z%s.VSM", code), NULL;
+        if (!fsio_find_ci(disc->dir, file_name, found, sizeof found)) return exchange_fail(err, "no %s", file_name), NULL;
         return fsio_read_file(found, size, err);
     }
     IsoEntry file;
-    snprintf(path, sizeof path, "Z%s.VSM", code);
-    if (!iso_stat(disc->iso, path, &file) || file.is_dir) return exchange_fail(err, "no Z%s.VSM", code), NULL;
+    snprintf(path, sizeof path, "%s", file_name);
+    if (!iso_stat(disc->iso, path, &file) || file.is_dir) return exchange_fail(err, "no %s", file_name), NULL;
     uint8_t *data = file.size <= VSM_MOST ? malloc((size_t)file.size + 1) : NULL;
     if (data == NULL || iso_read(disc->iso, &file, 0, data, file.size) != (int64_t)file.size) {
         free(data);
-        return exchange_fail(err, "Z%s.VSM cannot be read", code), NULL;
+        return exchange_fail(err, "%s cannot be read", file_name), NULL;
     }
     *size = file.size;
     return data;
+}
+
+/* the car's archive, malloc'd */
+static uint8_t *read_vsm(const Disc *disc, const char *code, size_t *size, ExchangeError *err)
+{
+    char name[CODE + 8];
+    snprintf(name, sizeof name, "Z%s.VSM", code);
+    return read_disc_file(disc, name, size, err);
 }
 
 /* the member `<code><ext>` of the archive; 0 with `err` naming it when there is none */
@@ -260,6 +268,50 @@ static int put_masks(const uint8_t *vsm, size_t size, const char *code, const ch
     return 1;
 }
 
+static void put_le(uint8_t *p, uint32_t v, int bytes)
+{
+    for (int i = 0; i < bytes; i++) p[i] = (uint8_t)(v >> (8 * i));
+}
+
+/* a sample of the disc's as the piece's `rel`: a 16-bit mono WAV at its own rate */
+static int put_wav(const char *piece, const char *rel, const PsxVag *v, int loop, ExchangeError *err)
+{
+    enum { HEAD = 44 };
+    const size_t most = v->size / 16 * 28;
+    int16_t *pcm = malloc(most * sizeof *pcm + 1);
+    uint8_t *wav = malloc(HEAD + most * 2 + 1);
+    int ok = 0;
+    if (pcm == NULL || wav == NULL) exchange_fail(err, "out of memory");
+    else {
+        size_t n = psx_vag_decode(v->data, v->size, pcm, most), from = 0;
+        while (loop && from < n && pcm[from] == 0) from++;   /* the silence the samples start with would be heard at every turn of the loop */
+        n -= from;
+        memcpy(wav, "RIFF", 4), put_le(wav + 4, (uint32_t)(HEAD - 8 + n * 2), 4), memcpy(wav + 8, "WAVEfmt ", 8);
+        put_le(wav + 16, 16, 4), put_le(wav + 20, 1, 2), put_le(wav + 22, 1, 2), put_le(wav + 24, (uint32_t)v->rate, 4);
+        put_le(wav + 28, (uint32_t)v->rate * 2, 4), put_le(wav + 32, 2, 2), put_le(wav + 34, 16, 2), memcpy(wav + 36, "data", 4);
+        put_le(wav + 40, (uint32_t)(n * 2), 4);
+        for (size_t i = 0; i < n; i++) put_le(wav + HEAD + 2 * i, (uint16_t)pcm[from + i], 2);
+        ok = put_file(piece, rel, wav, HEAD + n * 2, err);
+    }
+    free(pcm);
+    free(wav);
+    return ok;
+}
+
+/* the car's own engine and gear change, from its Z<CODE>.VB: low, middle and high revs, then the gear change ("..._shf"). The game pitches one mid-revs loop,
+ * so the engine is the middle one. A car without its bank keeps the donor's sounds. */
+static int put_sounds(const uint8_t *vb, size_t size, const char *piece, ExchangeError *err)
+{
+    PsxVag v[8];
+    const int n = psx_vag_list(vb, size, v, 8);
+    if (n >= 3 && !put_wav(piece, "engine.wav", &v[1], 1, err)) return 0;
+    for (int i = 0; i < n; i++) {
+        const size_t len = strlen(v[i].name);
+        if (len > 3 && strcasecmp(v[i].name + len - 3, "shf") == 0) return put_wav(piece, "shift.wav", &v[i], 0, err);
+    }
+    return 1;
+}
+
 static int import(int argc, char **argv, ExchangeError *err)
 {
     const char *path = NULL, *code = NULL, *piece = NULL, *donor = "viper", *id = NULL, *name = NULL, *data = "original", *port = "data";
@@ -292,6 +344,11 @@ static int import(int argc, char **argv, ExchangeError *err)
     if (car_codes(&disc, path, codes, err) < 0) return 0;
     size_t size = 0;
     uint8_t *vsm = read_vsm(&disc, upper, &size, err);
+    char vb_name[CODE + 8];
+    snprintf(vb_name, sizeof vb_name, "Z%s.VB", upper);
+    size_t vb_n = 0;
+    ExchangeError no_sounds = { { 0 } };
+    uint8_t *vb = vsm != NULL ? read_disc_file(&disc, vb_name, &vb_n, &no_sounds) : NULL;
     if (disc.iso != NULL) iso_close(disc.iso);
     if (vsm == NULL) return 0;
 
@@ -315,7 +372,8 @@ static int import(int argc, char **argv, ExchangeError *err)
     ok = ok && car_command(new_argc, new_argv, err) && put_file(piece, rel[0], cfm, cfm_n, err) && put_file(piece, rel[1], pdn, pdn_n, err) &&
          put_file(piece, rel[2], pbs, pbs_n, err);
     if (ok) drop_masks(piece, stem);
-    ok = ok && put_masks(vsm, size, upper, piece, stem, err);
+    ok = ok && put_masks(vsm, size, upper, piece, stem, err) && (vb == NULL || put_sounds(vb, vb_n, piece, err));
+    free(vb);
     free(cfm);
     free(vsm);
     return ok;
