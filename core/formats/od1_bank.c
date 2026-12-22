@@ -9,7 +9,7 @@
 #include <stdlib.h>
 #include <string.h>
 
-enum { ENTRIES_MOST = 128, HEAD = 16, ENTRY = 8, IMAGE_4BPP = 0x40, IMAGE_8BPP = 0x41, CLUT = 0x23, CLUT_ENTRIES = 16, COLOURS_MOST = 250, SIDE_MOST = 256,
+enum { ENTRIES_MOST = 256, HEAD = 16, ENTRY = 8, IMAGE_4BPP = 0x40, IMAGE_8BPP = 0x41, CLUT = 0x23, CLUT_ENTRIES = 16, COLOURS_MOST = 250, SIDE_MOST = 256,
        /* BGR555: pure green marks a tail light's lit area, which the PS1 game recolours in the race; ours is a dark red lamp */
        LAMP_KEY = 0x03E0, LAMP_RED = 18 | 2 << 5 | 3 << 10 };
 
