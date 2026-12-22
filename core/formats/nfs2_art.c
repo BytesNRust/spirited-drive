@@ -62,12 +62,51 @@ void nfs2_pictures_free(Nfs2Pictures *p)
     memset(p, 0, sizeof *p);
 }
 
-/* entry `name` of `type`, its payload at least `bytes` per pixel of width x height */
-static int entry_of(const Nfs2Pictures *p, const char name[4], uint8_t type, size_t bytes, FshEntry *e)
+enum { TYPE_1555 = 0x7e };    /* NFS III's pictures: 16 bits, the top one opaque */
+
+/* `e` is of `type` with at least `bytes` per pixel of width x height */
+static int is_picture(const FshEntry *e, uint8_t type, size_t bytes)
+{
+    return e->type == type && e->width > 0 && e->height > 0 && e->payload_size / e->width / bytes >= e->height;
+}
+
+/* the RGBA of `pic`: 16-bit, or 8-bit under `pal` */
+static int pixels_of(const FshEntry *pic, const FshEntry *pal, uint32_t *width, uint32_t *height, uint8_t **rgba, ExchangeError *err)
+{
+    const size_t pixels = (size_t)pic->width * pic->height;
+    if ((*rgba = calloc(pixels, 4)) == NULL) return exchange_fail(err, "out of memory"), 0;
+    for (size_t i = 0; pic->type == TYPE_1555 && i < pixels; ++i) {
+        const unsigned c = pic->payload[2 * i] | (unsigned)pic->payload[2 * i + 1] << 8;
+        if (!(c & 0x8000)) continue;
+        for (int k = 0; k < 3; ++k) {
+            const unsigned five = c >> (10 - 5 * k) & 31;
+            (*rgba)[4 * i + k] = (uint8_t)(five << 3 | five >> 2);
+        }
+        (*rgba)[4 * i + 3] = 255;
+    }
+    for (size_t i = 0; pic->type != TYPE_1555 && i < pixels; ++i) {
+        const unsigned c = pic->payload[i];
+        if (c >= pal->width) continue;
+        memcpy(*rgba + 4 * i, pal->payload + 3 * c, 3);
+        (*rgba)[4 * i + 3] = 255;
+    }
+    *width = pic->width, *height = pic->height;
+    return 1;
+}
+
+/* entry `name` */
+static int entry_of(const Nfs2Pictures *p, const char name[4], FshEntry *e)
 {
     uint32_t i;
-    return fsh_find(&p->fsh, name, &i) == FSH_OK && fsh_entry(&p->fsh, i, e) == FSH_OK && e->type == type && e->width > 0 && e->height > 0
-        && e->payload_size / e->width / bytes >= e->height;
+    return fsh_find(&p->fsh, name, &i) == FSH_OK && fsh_entry(&p->fsh, i, e) == FSH_OK;
+}
+
+int nfs2_picture_at(const Nfs2Pictures *p, unsigned index, uint32_t *width, uint32_t *height, uint8_t **rgba, ExchangeError *err)
+{
+    *rgba = NULL;
+    FshEntry pic;
+    if (fsh_entry(&p->fsh, index, &pic) != FSH_OK || !is_picture(&pic, TYPE_1555, 2)) return exchange_fail(err, "the track has no picture %u", index), 0;
+    return pixels_of(&pic, NULL, width, height, rgba, err);
 }
 
 int nfs2_picture(const Nfs2Pictures *p, unsigned number, uint32_t *width, uint32_t *height, uint8_t **rgba, ExchangeError *err)
@@ -76,16 +115,8 @@ int nfs2_picture(const Nfs2Pictures *p, unsigned number, uint32_t *width, uint32
     char name[16];
     snprintf(name, sizeof name, "%04u", number % 10000);
     FshEntry pal, pic;
-    if (number >= 10000 || !entry_of(p, "!pal", FSH_TYPE_PALETTE_8BIT, 3, &pal) || pal.width > 256 || !entry_of(p, name, FSH_TYPE_BITMAP, 1, &pic))
+    if (number >= 10000 || !entry_of(p, "!pal", &pal) || !is_picture(&pal, FSH_TYPE_PALETTE_8BIT, 3) || pal.width > 256 || !entry_of(p, name, &pic)
+        || !is_picture(&pic, FSH_TYPE_BITMAP, 1))
         return exchange_fail(err, "the track has no picture %u", number), 0;
-    const size_t pixels = (size_t)pic.width * pic.height;
-    if ((*rgba = calloc(pixels, 4)) == NULL) return exchange_fail(err, "out of memory"), 0;
-    for (size_t i = 0; i < pixels; ++i) {
-        const unsigned c = pic.payload[i];
-        if (c >= pal.width) continue;
-        memcpy(*rgba + 4 * i, pal.payload + 3 * c, 3);
-        (*rgba)[4 * i + 3] = 255;
-    }
-    *width = pic.width, *height = pic.height;
-    return 1;
+    return pixels_of(&pic, &pal, width, height, rgba, err);
 }
