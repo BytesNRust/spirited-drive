@@ -51,7 +51,7 @@ race() {
         timeout -k 5 400 "$tnfs" --data "$orig" --user "$user" "$@" --drive TR1 --type 0 > "$work/$name.out" 2>&1
     rc=$?
     [ "$rc" -eq 0 ] || fail "race $name ended with status $rc: $(tail -3 "$work/$name.out")"
-    sed -n 's/^\(trace [0-9]* [0-9]*: node [0-9]* x [-0-9]* y [-0-9]* z [-0-9]* yaw [-0-9]* speed [-0-9]*\)$/\1/p' "$work/$name.out" > "$work/$name.trace"
+    sed -n 's/^\(trace [0-9]* [0-9]*: node [0-9]* x [-0-9]* y [-0-9]* z [-0-9]* yaw [-0-9]* speed [-0-9]*\) seed [0-9]*$/\1/p' "$work/$name.out" > "$work/$name.trace"
     grep -m1 '^finish:' "$work/$name.out" > "$work/$name.finish"
     [ -s "$work/$name.trace" ] && [ -s "$work/$name.finish" ] || fail "race $name has no trace or no finish"
 }
