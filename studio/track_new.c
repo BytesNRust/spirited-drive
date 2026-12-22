@@ -326,14 +326,15 @@ static int track_new(const Args *a, ExchangeError *err)
         goto done;
     }
     char name[PATH_MAX];
-    snprintf(name, sizeof name, "SIMDATA/MISC/%s.TRI", new_stem);
-    if (!fileset_add(&set, name, made, made_size)) { exchange_fail(err, "cannot add %s", name); goto done; }
     snprintf(rel, sizeof rel, "SIMDATA/MISC/%sINFO", stem);
     if (fsio_find_ci(a->data, rel, real, sizeof real)) {
         snprintf(name, sizeof name, "%sINFO", new_stem);
         if (!add_copy(&set, real, "MISC", name, NULL, err)) goto done;
     }
     if (!add_fams(&set, a->data, stem, new_stem, a->piece ? piece_stem : NULL, a->dress, err)) goto done;
+    if (a->nodes != NULL && a->dress != NULL && a->dress->place != NULL && !a->dress->place(a->dress->context, made, made_size, err)) goto done;
+    snprintf(name, sizeof name, "SIMDATA/MISC/%s.TRI", new_stem);
+    if (!fileset_add(&set, name, made, made_size)) { exchange_fail(err, "cannot add %s", name); goto done; }
     if (a->piece && !add_card(&set, a, piece_stem, &kept, err)) goto done;
     if (!fsio_write_tree(a->out, &set, a->force, err)) goto done;
     if (a->piece) printf("track piece %s (stem %s): %d segments built from %s; %zu files in %s; pack it with: tnfs-studio mod pack %s OUT.zip, or install the folder\n",

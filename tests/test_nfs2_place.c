@@ -49,6 +49,14 @@ static void test_a_shape_is_a_pair(void)
     CHECK_EQ_INT(d.polygon_count, 3);   /* a quad with a back is two faces, the triangle one, the one with no picture none */
     CHECK(d.polygon_count == 3 && (d.polygons[0].flags & 7) == 4 && (d.polygons[1].flags & 7) == 4 && (d.polygons[2].flags & 7) == 3);
     CHECK(d.polygon_count == 3 && d.polygons[1].vertex[0] == 3 && d.polygons[1].vertex[3] == 0);   /* the back runs the other way */
+    /* seen from its front (the panel's +z side) the first corner is at the top right: the picture reads there, not mirrored; the back
+     * reads from behind */
+    for (int k = 0; d.polygon_count == 3 && k < 4; ++k) {
+        static const int FRONT[4][2] = { { 1, 0 }, { 0, 0 }, { 0, 1 }, { 1, 1 } }, BACK[4][2] = { { 0, 1 }, { 1, 1 }, { 1, 0 }, { 0, 0 } };
+        const MeshUv front = d.uvs[d.polygons[0].uv[k]], back = d.uvs[d.polygons[1].uv[k]];
+        CHECK(front.u == FRONT[k][0] * NFS2_OBJECT_PICTURE_SIDE && front.v == FRONT[k][1] * NFS2_OBJECT_PICTURE_SIDE);
+        CHECK(back.u == BACK[k][0] * NFS2_OBJECT_PICTURE_SIDE && back.v == BACK[k][1] * NFS2_OBJECT_PICTURE_SIDE);
+    }
     CHECK(d.vertex_count == 4 && d.vertices[0].x == -32 && d.vertices[0].y == 80 && d.vertices[0].z == 0);
     CHECK_EQ_INT(entries, 3);   /* the palette and the two textures */
     CHECK(entries == 3 && e[1].width == NFS2_OBJECT_PICTURE_SIDE && e[1].height == NFS2_OBJECT_PICTURE_SIDE);

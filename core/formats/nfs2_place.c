@@ -31,9 +31,9 @@ static uint8_t *halved(const uint8_t *rgba, uint32_t width, uint32_t height, uin
     return out;
 }
 
-static int shrink(FamPicture *p, uint8_t **owned)
+int nfs2_shrink(FamPicture *p, uint32_t side, uint8_t **owned)
 {
-    while (p->width > NFS2_OBJECT_PICTURE_SIDE || p->height > NFS2_OBJECT_PICTURE_SIDE) {
+    while (p->width > side || p->height > side) {
         const uint32_t width = p->width > 1 ? p->width / 2 : 1, height = p->height > 1 ? p->height / 2 : 1;
         uint8_t *smaller = halved(p->rgba, p->width, p->height, width, height);
         if (smaller == NULL) return 0;
@@ -57,7 +57,7 @@ static int material_of(Model *m, unsigned index, Nfs2Texture texture, void *cont
     for (uint32_t i = 0; i < m->obj.material_count; ++i)
         if (m->textures[i] == index) return (int)i;
     const uint32_t i = m->obj.material_count;
-    if (i == 256 || !texture(context, index, &m->pictures[i]) || !shrink(&m->pictures[i], &m->owned[i])) return -1;
+    if (i == 256 || !texture(context, index, &m->pictures[i]) || !nfs2_shrink(&m->pictures[i], NFS2_OBJECT_PICTURE_SIDE, &m->owned[i])) return -1;
     m->textures[i] = index;
     ++m->obj.material_count;
     return (int)i;
@@ -66,7 +66,8 @@ static int material_of(Model *m, unsigned index, Nfs2Texture texture, void *cont
 /* a face on the polygon's distinct corners; `back`: from behind */
 static void add_face(Model *m, const Nfs2Polygon *p, int material, int back)
 {
-    static const int32_t UV[4] = { 0, 1, 2, 3 };
+    /* seen from its front a polygon's corners run counter-clockwise from the top right; its back reads the same way from behind */
+    static const int32_t FRONT[4] = { 1, 0, 3, 2 }, BACK[4] = { 0, 1, 2, 3 };
     ObjModel *o = &m->obj;
     ObjFace *f = &o->faces[o->face_count];
     *f = (ObjFace){ o->corner_count, 0, material, 0, o->face_count + 1 };
@@ -76,7 +77,7 @@ static void add_face(Model *m, const Nfs2Polygon *p, int material, int back)
         for (uint32_t j = f->first; j < o->corner_count; ++j) said |= o->corner_vertex[j] == p->vertex[c];
         if (said) continue;
         o->corner_vertex[o->corner_count] = p->vertex[c];
-        o->corner_uv[o->corner_count++] = UV[c];
+        o->corner_uv[o->corner_count++] = back ? BACK[c] : FRONT[c];
         ++f->corners;
     }
     if (f->corners >= 3) ++o->face_count;
@@ -85,7 +86,7 @@ static void add_face(Model *m, const Nfs2Polygon *p, int material, int back)
 
 int nfs2_object_pair(const Nfs2Shape *shape, Nfs2Texture texture, void *context, uint8_t **pair, size_t *len, ExchangeError *err)
 {
-    /* the pictures' corners, the polygon's in this order */
+    /* a picture's corners: bottom left, bottom right, top right, top left */
     static const ObjVec2 CORNERS[4] = { { 0, 1 }, { 1, 1 }, { 1, 0 }, { 0, 0 } };
     *pair = NULL, *len = 0;
     const size_t faces = 2u * (size_t)shape->polygon_count + 1;

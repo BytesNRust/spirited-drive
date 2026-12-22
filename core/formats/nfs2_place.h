@@ -15,6 +15,9 @@ enum { NFS2_OBJECT_PICTURE_SIDE = 64 };   /* a model's picture is halved until n
 /* 1 and the picture of texture `index` in *out (the caller's, valid while it is); 0 when the disc has none */
 typedef int (*Nfs2Texture)(void *context, unsigned index, FamPicture *out);
 
+/* `p` halved until neither side is over `side`; a halved one's pixels are in *owned (free() it, NULL to start). 0: out of memory. */
+int nfs2_shrink(FamPicture *p, uint32_t side, uint8_t **owned);
+
 /* A road node: its place, its right direction (x, z) and the road's half width each side, metres. */
 typedef struct {
     double at[3];

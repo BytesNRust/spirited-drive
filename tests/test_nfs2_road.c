@@ -273,14 +273,53 @@ static void shape(uint8_t d[SIZE], int which)
 /* a signed distance in 1/256 m */
 static void put_metres(uint8_t *p, int metres) { const uint16_t v = (uint16_t)(int16_t)(metres * 256); p[0] = (uint8_t)v, p[1] = (uint8_t)(v >> 8); }
 
+/* TR02's objects, in the extra blocks of its one block: a flat upright picture 4 x 6 m and a corner of two walls, placed 15 m either side of the first point, and
+ * one more of the corner in the middle of the road */
+enum { SHAPE_ONE = 8 + 4 * 6 + 8, SHAPE_TWO = 8 + 6 * 6 + 2 * 8, SHAPES = 8 + SHAPE_ONE + SHAPE_TWO, PLACED = 8 + 3 * 16, TABLE_SIZE = 2 * 4, OBJECTS = TABLE_SIZE + SHAPES + PLACED };
+
+static void put_shape(uint8_t *r, int size, const int (*v)[3], int vertices, const uint8_t (*quads)[4], int polygons)
+{
+    put_u32(r, (uint32_t)size);
+    r[4] = (uint8_t)vertices, r[6] = (uint8_t)polygons;
+    for (int i = 0; i < vertices; ++i)
+        for (int k = 0; k < 3; ++k) put_metres(r + 8 + 6 * i + 2 * k, v[i][k]);
+    for (int p = 0; p < polygons; ++p) {
+        uint8_t *q = r + 8 + 6 * vertices + 8 * p;
+        q[2] = q[3] = 0xff;   /* texture 0, no back */
+        memcpy(q + 4, quads[p], 4);
+    }
+}
+
+static void put_objects(uint8_t *block, size_t table_at)
+{
+    static const int BOARD[4][3] = { { -2, 6, 0 }, { 2, 6, 0 }, { 2, 0, 0 }, { -2, 0, 0 } };
+    static const int WALLS[6][3] = { { -2, 3, 0 }, { 2, 3, 0 }, { 2, 0, 0 }, { -2, 0, 0 }, { 2, 3, 4 }, { 2, 0, 4 } };
+    static const uint8_t BOARD_QUADS[1][4] = { { 0, 1, 2, 3 } }, WALL_QUADS[2][4] = { { 0, 1, 2, 3 }, { 1, 4, 5, 2 } };
+    static const int AT[3][3] = { { 115, 20, 300 }, { 85, 20, 330 }, { 101, 20, 340 } }, SHAPE[3] = { 0, 1, 1 };
+    block[8] = 2;
+    put_u32(block + 64, (uint32_t)(table_at - 64));
+    put_u32(block + table_at, (uint32_t)(table_at + TABLE_SIZE)), put_u32(block + table_at + 4, (uint32_t)(table_at + TABLE_SIZE + SHAPES));
+    uint8_t *e = block + table_at + TABLE_SIZE;
+    put_u32(e, SHAPES), e[4] = 8, e[6] = 2;
+    put_shape(e + 8, SHAPE_ONE, BOARD, 4, BOARD_QUADS, 1);
+    put_shape(e + 8 + SHAPE_ONE, SHAPE_TWO, WALLS, 6, WALL_QUADS, 2);
+    e += SHAPES;
+    put_u32(e, PLACED), e[4] = 7, e[6] = 3;
+    for (int i = 0; i < 3; ++i) {
+        uint8_t *r = e + 8 + 16 * i;
+        r[0] = 16, r[2] = 1, r[3] = (uint8_t)SHAPE[i];
+        for (int k = 0; k < 3; ++k) put_fixed(r + 4 + 4 * k, AT[i][k]);
+    }
+}
+
 /* TR02's ground: one flat square 5 m above the road, 200 m wide, round the first point (100, 20, 300) */
 static int write_ground(const char *dir)
 {
-    enum { REF_AT = 0x20 + 4, SUPER_AT = REF_AT + 12, BLOCK_AT = 16, BLOCK = 88 + 4 * 6 + 8, GROUND = SUPER_AT + BLOCK_AT + BLOCK };
+    enum { REF_AT = 0x20 + 4, SUPER_AT = REF_AT + 12, BLOCK_AT = 16, BLOCK = 88 + 4 * 6 + 8, GROUND = SUPER_AT + BLOCK_AT + BLOCK + OBJECTS };
     uint8_t d[GROUND] = { 'T', 'R', 'A', 'C' };
     put_u32(d + 0x18, 1), put_u32(d + 0x1c, 1), put_u32(d + 0x20, SUPER_AT);
     put_fixed(d + REF_AT, 100), put_fixed(d + REF_AT + 4, 25), put_fixed(d + REF_AT + 8, 300);
-    put_u32(d + SUPER_AT, BLOCK_AT + BLOCK), put_u32(d + SUPER_AT + 4, 1), put_u32(d + SUPER_AT + 12, BLOCK_AT);
+    put_u32(d + SUPER_AT, BLOCK_AT + BLOCK + OBJECTS), put_u32(d + SUPER_AT + 4, 1), put_u32(d + SUPER_AT + 12, BLOCK_AT);
     uint8_t *block = d + SUPER_AT + BLOCK_AT;
     block[74] = 4, block[84] = 1;   /* four vertices of its own, one high polygon */
     static const int CORNER[4][2] = { { -100, -100 }, { -100, 100 }, { 100, 100 }, { 100, -100 } };
@@ -288,6 +327,7 @@ static int write_ground(const char *dir)
         put_metres(block + 88 + 6 * i, CORNER[i][0]), put_metres(block + 88 + 6 * i + 4, CORNER[i][1]);
         block[88 + 4 * 6 + 4 + i] = (uint8_t)i;
     }
+    put_objects(block, BLOCK);
     char path[1024];
     snprintf(path, sizeof path, "%s/GAMEDATA/TRACKS/SE/TR02.TRK", dir);
     FILE *f = fopen(path, "wb");
@@ -384,6 +424,34 @@ static int check_dressed(const char *path)
     return pic.misc[1] > 0;   /* the donor's sky stays above the horizon line */
 }
 
+/* whether the road file places the flat picture and the corner of walls (not the one on the road) and the art has them */
+static int check_placed(const char *tri_path, const char *fam_path)
+{
+    static uint8_t road[1 << 22], art[1 << 22];
+    FILE *f = fopen(tri_path, "rb");
+    if (f == NULL) return 0;
+    const size_t road_size = fread(road, 1, sizeof road, f);
+    fclose(f);
+    if ((f = fopen(fam_path, "rb")) == NULL) return 0;
+    const size_t art_size = fread(art, 1, sizeof art, f);
+    fclose(f);
+    Tri tri;
+    Chunk root, scenery, objects;
+    if (tri_open(&tri, road, road_size) != TRI_OK || chunk_open(&root, art, art_size) != CHUNK_OK || chunk_child(&root, FAM_CHILD_SCENERY, &scenery) != CHUNK_OK
+        || chunk_child(&root, FAM_CHILD_OBJECTS, &objects) != CHUNK_OK || scenery.count != 1 || objects.count != 1 || tri.scenery_count != 2)
+        return fprintf(stderr, "%u placements\n", (unsigned)tri.scenery_count), 0;
+    int flat = 0, model = 0;
+    for (uint32_t i = 0; i < 2; ++i) {
+        TriScenery s;
+        TriDescriptor d;
+        if (tri_scenery(&tri, i, &s) != TRI_OK || tri_descriptor(&tri, s.descriptor, &d) != TRI_OK) return 0;
+        /* 15 m to the right or the left of the road, on it */
+        if (d.type == 4) flat += s.x > 14 * 256 && s.x < 16 * 256 && d.resource_id == 0 && abs(s.y) < 256;
+        if (d.type == 1) model += s.x < -13 * 256 && s.x > -17 * 256 && d.resource_id == 0;
+    }
+    return flat == 1 && model == 1;
+}
+
 static int write_disc(const char *dir)
 {
     static const int TRACKS[] = { 2, 3, 4 };
@@ -401,6 +469,7 @@ int main(int argc, char **argv)
     if (argc == 3 && strcmp(argv[1], "--disc") == 0) return write_disc(argv[2]) ? 0 : 1;
     if (argc == 3 && strcmp(argv[1], "--raised") == 0) return check_raised(argv[2]) ? 0 : 1;
     if (argc == 3 && strcmp(argv[1], "--dressed") == 0) return check_dressed(argv[2]) ? 0 : 1;
+    if (argc == 4 && strcmp(argv[1], "--placed") == 0) return check_placed(argv[2], argv[3]) ? 0 : 1;
     check_grades();
     check_crossing();
     check_symmetric();
