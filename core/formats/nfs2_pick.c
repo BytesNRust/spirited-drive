@@ -13,7 +13,7 @@ static int same_pictures(const Nfs2Shape *a, const Nfs2Shape *b)
     if (a->vertex_count != b->vertex_count || a->polygon_count != b->polygon_count) return 0;
     for (int i = 0; i < a->polygon_count; ++i) {
         const Nfs2Polygon *p = &a->polygons[i], *q = &b->polygons[i];
-        if (p->texture != q->texture || p->back != q->back || memcmp(p->vertex, q->vertex, sizeof p->vertex) != 0) return 0;
+        if (p->texture != q->texture || p->back != q->back || p->corners != q->corners || memcmp(p->vertex, q->vertex, sizeof p->vertex) != 0) return 0;
     }
     return 1;
 }
@@ -41,7 +41,7 @@ static int turned(const Nfs2Shape *a, const Nfs2Shape *b, double *angle)
 static int is_billboard(const Nfs2Shape *s)
 {
     if (s->polygon_count != 1) return 0;
-    const uint8_t *q = s->polygons[0].vertex;
+    const uint16_t *q = s->polygons[0].vertex;
     double u[3], w[3];
     for (int k = 0; k < 3; ++k) {   /* the diagonals: the normal of a quadrilateral, or of a triangle said as one */
         u[k] = (double)s->vertices[q[2]][k] - s->vertices[q[0]][k];

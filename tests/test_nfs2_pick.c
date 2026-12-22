@@ -7,9 +7,9 @@ static float upright[4][3] = { { -1, 0, 0 }, { 1, 0, 0 }, { 1, 3, 0 }, { -1, 3, 
 static float corner_a[5][3] = { { 0, 0, 0 }, { 4, 0, 0 }, { 4, 2, 0 }, { 0, 2, 0 }, { 0, 0, 2 } };
 static float corner_b[5][3] = { { 0, 0, 0 }, { 0, 0, -4 }, { 0, 2, -4 }, { 0, 2, 0 }, { 2, 0, 0 } };   /* corner_a turned a quarter */
 static float ground[4][3] = { { 0, 0, 0 }, { 2, 0, 0 }, { 2, 0, 2 }, { 0, 0, 2 } };
-static Nfs2Polygon two[2] = { { 1, NFS2_NO_BACK, { 0, 1, 2, 3 } }, { 2, NFS2_NO_BACK, { 0, 3, 4, 4 } } };
-static Nfs2Polygon other[2] = { { 7, NFS2_NO_BACK, { 0, 1, 2, 3 } }, { 2, NFS2_NO_BACK, { 0, 3, 4, 4 } } };
-static Nfs2Polygon one[1] = { { 3, NFS2_NO_BACK, { 0, 1, 2, 3 } } };
+static Nfs2Polygon two[2] = { { 1, NFS2_NO_BACK, { 0, 1, 2, 3 }, 0 }, { 2, NFS2_NO_BACK, { 0, 3, 4, 4 }, 0 } };
+static Nfs2Polygon other[2] = { { 7, NFS2_NO_BACK, { 0, 1, 2, 3 }, 0 }, { 2, NFS2_NO_BACK, { 0, 3, 4, 4 }, 0 } };
+static Nfs2Polygon one[1] = { { 3, NFS2_NO_BACK, { 0, 1, 2, 3 }, 0 } };
 
 /* shapes: 0 corner_a, 1 the same turned, 2 corner_a in other pictures, 3 upright, 4 on the ground */
 static Nfs2Shape shapes[5] = {

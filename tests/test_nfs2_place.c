@@ -35,7 +35,7 @@ static void open_pair(const uint8_t *pair, size_t len, MeshDesc *d, ShpiDescEntr
 
 static void test_a_shape_is_a_pair(void)
 {
-    Nfs2Polygon polygons[] = { { 1, 2, { 0, 1, 2, 3 } }, { 1, NFS2_NO_BACK, { 0, 1, 2, 2 } }, { 5, NFS2_NO_BACK, { 0, 1, 2, 3 } } };
+    Nfs2Polygon polygons[] = { { 1, 2, { 0, 1, 2, 3 }, 0 }, { 1, NFS2_NO_BACK, { 0, 1, 2, 2 }, 0 }, { 5, NFS2_NO_BACK, { 0, 1, 2, 3 }, 0 } };
     const Nfs2Shape shape = { panel, polygons, 4, 3 };
     uint8_t *pair = NULL;
     size_t len = 0;
@@ -63,7 +63,22 @@ static void test_a_shape_is_a_pair(void)
     mesh_desc_free(&d);
     free(pair);
 
-    Nfs2Polygon bare[] = { { 5, NFS2_NO_BACK, { 0, 1, 2, 3 } } };
+    /* a polygon that says its picture's corners (top left, top right, bottom right, bottom left) is drawn so */
+    Nfs2Polygon told[] = { { 1, NFS2_NO_BACK, { 0, 1, 2, 3 }, NFS2_CORNERS(0, 1, 2, 3) } };
+    const Nfs2Shape signed_ = { panel, told, 4, 1 };
+    CHECK_EQ_INT(nfs2_object_pair(&signed_, texture, NULL, &pair, &len, &err), 1);
+    if (pair == NULL) return;
+    d = (MeshDesc){ 0 };
+    open_pair(pair, len, &d, e, 8, &entries);
+    for (int k = 0; d.polygon_count == 1 && k < 4; ++k) {
+        static const int TOLD[4][2] = { { 0, 0 }, { 1, 0 }, { 1, 1 }, { 0, 1 } };
+        const MeshUv at = d.uvs[d.polygons[0].uv[k]];
+        CHECK(at.u == TOLD[k][0] * NFS2_OBJECT_PICTURE_SIDE && at.v == TOLD[k][1] * NFS2_OBJECT_PICTURE_SIDE);
+    }
+    mesh_desc_free(&d);
+    free(pair);
+
+    Nfs2Polygon bare[] = { { 5, NFS2_NO_BACK, { 0, 1, 2, 3 }, 0 } };
     const Nfs2Shape unseen = { panel, bare, 4, 1 };
     CHECK_EQ_INT(nfs2_object_pair(&unseen, texture, NULL, &pair, &len, &err), 0);
     CHECK(pair == NULL);
@@ -74,7 +89,7 @@ static void test_the_road_is_left_clear(void)
     /* a road along z, 7 m each side */
     Nfs2Node road[20];
     for (int i = 0; i < 20; ++i) road[i] = (Nfs2Node){ { 0, 0, 10 * i }, { 1, 0 }, 7, 7 };
-    Nfs2Polygon one[] = { { 1, NFS2_NO_BACK, { 0, 1, 2, 3 } } };
+    Nfs2Polygon one[] = { { 1, NFS2_NO_BACK, { 0, 1, 2, 3 }, 0 } };
     static float kerb[4][3] = { { -2, 1, 0 }, { 2, 1, 0 }, { 2, 0, 0 }, { -2, 0, 0 } };
     static float arch[4][3] = { { -12, 8, 0 }, { 12, 8, 0 }, { 12, 6, 0 }, { -12, 6, 0 } };
     static float gate[4][3] = { { -12, 3, 0 }, { 12, 3, 0 }, { 12, 0, 0 }, { -12, 0, 0 } };

@@ -34,6 +34,7 @@ grep -q '^error' "$work/log" && fail "validate reported errors: $(cat "$work/log
 art=0
 for fam in "$piece"/SIMDATA/*TRACKFM/N0021_001.FAM; do
     "$maker" --dressed "$fam" || fail "the ground's picture is not the disc's in $fam"
+    "$maker" --placed "$piece/SIMDATA/MISC/N0021.TRI" "$fam" || fail "the objects beside the road are not the disc's in $fam"
     art=$((art + 1))
 done
 [ "$art" -gt 0 ] || fail "the piece has no FAM"

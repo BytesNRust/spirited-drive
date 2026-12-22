@@ -1,8 +1,11 @@
 /* The road of an NFS III track (core/formats/nfs3_road.c): a .COL made here (a banked, climbing circle) is read, and its nodes keep its length, heading, grade,
  * bank side and walls. No NFS III data. */
+#include "formats/chunk.h"
+#include "formats/fam_spec.h"
 #include "formats/nfs3_road.h"
 #include "formats/track_frame.h"
 #include "formats/track_template.h"
+#include "formats/tri.h"
 #include "test.h"
 #include "disc_track_checks.h"
 
@@ -228,7 +231,24 @@ static int write_ground(const char *dir)
         for (int k = 0; k < 4; ++k) p[2 * k] = (uint8_t)k;
         p += 14;                                 /* texture 0 */
     }
-    for (int list = 0; list < 4 + 4 + 1; ++list) p = next_u32(p, 0);
+    for (int list = 0; list < 4 + 4; ++list) p = next_u32(p, 0);
+    p = next_u32(p, 2);                          /* what stands beside the road: a flat picture right of it, a corner of walls left of it */
+    static const float FLAT[4][3] = { { -1, 0, 0 }, { 1, 0, 0 }, { 1, 2, 0 }, { -1, 2, 0 } };
+    static const float SIDE_ON[4][3] = { { 0, 0, -1 }, { 0, 0, 1 }, { 0, 2, 1 }, { 0, 2, -1 } };
+    for (int walls = 1; walls <= 2; ++walls) {
+        p = next_u32(p, 4) + 8;                  /* placed */
+        p = next_float(next_float(next_float(p, walls == 1 ? 115 : 85), 20), 300) + 4;
+        p = next_u32(p, (uint32_t)(4 * walls));
+        for (int w = 0; w < walls; ++w)
+            for (int k = 0; k < 4; ++k)
+                for (int axis = 0; axis < 3; ++axis) p = next_float(p, w == 0 ? FLAT[k][axis] : SIDE_ON[k][axis]);
+        p += 4 * 4 * walls;                      /* their colours */
+        p = next_u32(p, (uint32_t)walls);
+        for (int w = 0; w < walls; ++w) {
+            for (int k = 0; k < 4; ++k) p[2 * k] = (uint8_t)(4 * w + k);
+            p += 14;                             /* texture 0 */
+        }
+    }
     p = next_u32(p, 1);                          /* the texture: 64 x 64, the four corners, not a lane mark, picture 0 */
     p[0] = 64, p[2] = 64;
     p += 8 + 32 + 4 + 1 + 2;
@@ -246,6 +266,34 @@ static int write_pictures(const char *dir)
     return write_file(dir, "TR020.QFS", d, SIZE);
 }
 
+/* whether the road file places the flat picture and the corner of walls (not the one on the road) and the art has them */
+static int check_placed(const char *tri_path, const char *fam_path)
+{
+    static uint8_t road[1 << 22], art[1 << 22];
+    FILE *f = fopen(tri_path, "rb");
+    if (f == NULL) return 0;
+    const size_t road_size = fread(road, 1, sizeof road, f);
+    fclose(f);
+    if ((f = fopen(fam_path, "rb")) == NULL) return 0;
+    const size_t art_size = fread(art, 1, sizeof art, f);
+    fclose(f);
+    Tri tri;
+    Chunk root, scenery, objects;
+    if (tri_open(&tri, road, road_size) != TRI_OK || chunk_open(&root, art, art_size) != CHUNK_OK || chunk_child(&root, FAM_CHILD_SCENERY, &scenery) != CHUNK_OK
+        || chunk_child(&root, FAM_CHILD_OBJECTS, &objects) != CHUNK_OK || scenery.count != 1 || objects.count != 1 || tri.scenery_count != 2)
+        return fprintf(stderr, "%u placements\n", (unsigned)tri.scenery_count), 0;
+    int flat = 0, model = 0;
+    for (uint32_t i = 0; i < 2; ++i) {
+        TriScenery s;
+        TriDescriptor d;
+        if (tri_scenery(&tri, i, &s) != TRI_OK || tri_descriptor(&tri, s.descriptor, &d) != TRI_OK) return 0;
+        /* 15 m to the right or the left of the road, on it */
+        if (d.type == 4) flat += s.x > 14 * 256 && s.x < 16 * 256 && d.resource_id == 0 && abs(s.y) < 256;
+        if (d.type == 1) model += s.x < -13 * 256 && s.x > -17 * 256 && d.resource_id == 0;
+    }
+    return flat == 1 && model == 1;
+}
+
 /* a made-up disc: the folder DIR with one track, a level circle, for tests/studio_nfs3_track.sh */
 static int write_disc(const char *dir)
 {
@@ -261,6 +309,7 @@ int main(int argc, char **argv)
     if (argc == 3 && strcmp(argv[1], "--disc") == 0) return write_disc(argv[2]);
     if (argc == 3 && strcmp(argv[1], "--raised") == 0) return check_raised(argv[2]) ? 0 : 1;
     if (argc == 3 && strcmp(argv[1], "--dressed") == 0) return check_dressed(argv[2]) ? 0 : 1;
+    if (argc == 4 && strcmp(argv[1], "--placed") == 0) return check_placed(argv[2], argv[3]) ? 0 : 1;
     check_segments();
     check_speeds();
     check_read_and_nodes(sin(BANK_DEGREES * M_PI / 180));
