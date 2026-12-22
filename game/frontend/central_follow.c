@@ -118,10 +118,12 @@ void central_after_follow(CentralRun *r)
         if (st->players >= 8 && *st->net_self != 0) *st->net_self = 0, st->was[WAS_OPPONENT] = -1;
         if (*st->net_player + 1 >= st->players) *st->net_player = (int16_t)(st->players - 1);
     }
+    /* port: a track from elsewhere (the track screen, a loaded game) or Tournament just picked: into the card's entry */
+    if (central_cups_on(st) && (r->track_was != *st->track || r->race_was != *st->race_type)) central_cups_fit(r);
     if (r->track_was != *st->track) {
         r->track_was = *st->track;
         r->changed = 1;
-        if (*st->race_type == 3) {
+        if (*st->race_type == 3 && !central_cups_on(st)) {
             *st->player_car = TOURNAMENT_CAR_OF(CENTRAL_TOURNAMENT_CAR, r->track_was);
             o->car_flags(o->ctx);
             st->was[WAS_OPPONENT] = CENTRAL_NO_ART;
