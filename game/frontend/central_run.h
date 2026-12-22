@@ -71,6 +71,12 @@ void central_intro_key(CentralRun *r);
 int16_t central_first_key(CentralRun *r, int16_t key);
 /* Escape's and Cancel's question before leaving (a tournament's, or a link game's): 1 to leave */
 int central_may_leave(CentralRun *r);
+/* port: 1 when the tournament card is shown (ControlCentralState.cups) */
+int central_cups_on(const ControlCentralState *st);
+/* port: the track and the car brought into the card's entry, after anything that may have left them out of it */
+void central_cups_fit(CentralRun *r);
+/* the track one on (`direction` 1) or back (-1): the card's entry's, else the original's step (track_forward / track_backward) */
+void central_track_step(CentralRun *r, int direction);
 void central_opponent_up(CentralRun *r, int mouse);
 void central_opponent_down(CentralRun *r, int mouse);
 void central_car_start(ControlCentralState *st);   /* 00432ff4's player car at the start: 11 goes to 0 */

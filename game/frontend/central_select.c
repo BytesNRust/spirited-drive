@@ -28,11 +28,62 @@ static void list_step(const ControlCentralState *st, int16_t *car, int step)
     *car = car_list_step(&l, *car, step);
 }
 
+static int restomod(const ControlCentralState *st) { return st->restomod != NULL && *st->restomod != 0; }
+
+int central_cups_on(const ControlCentralState *st)
+{
+    return st->cups != NULL && restomod(st) && st->lost == 0 && st->race_type != NULL && *st->race_type == 3;
+}
+
+static void cups_car(CentralRun *r, int direction)
+{
+    ControlCentralState *st = r->st;
+    const int16_t car = (int16_t)tournament_cards_car(st->cups, central_edition_of(st), *st->player_car, direction);
+    if (car != *st->player_car) {
+        *st->player_car = car;
+        r->ops->car_flags(r->ops->ctx);
+    }
+    r->redraw = 1;
+}
+
+void central_cups_fit(CentralRun *r)
+{
+    ControlCentralState *st = r->st;
+    int tracks[TOURNAMENT_ENTRY_TRACKS];
+    const int n = tournament_cards_tracks(st->cups, st->lost_vegas != NULL && *st->lost_vegas != 0, tracks);
+    *st->track = (int16_t)tournament_pick_fit_track(tracks, n, *st->track);
+    *st->opponent = 10;   /* the tournament's field, as a new track sets it */
+    cups_car(r, 0);
+}
+
+static void cups_step(CentralRun *r, int direction)
+{
+    tournament_cards_step(r->st->cups, direction);
+    central_cups_fit(r);
+    r->st->was[WAS_OPPONENT] = CENTRAL_NO_ART;
+}
+
+void central_track_step(CentralRun *r, int direction)
+{
+    ControlCentralState *st = r->st;
+    if (!central_cups_on(st)) {
+        (direction > 0 ? r->ops->track_forward : r->ops->track_backward)(r->ops->ctx);
+        return;
+    }
+    int tracks[TOURNAMENT_ENTRY_TRACKS];
+    const int n = tournament_cards_tracks(st->cups, st->lost_vegas != NULL && *st->lost_vegas != 0, tracks);
+    *st->track = (int16_t)tournament_pick_track_step(tracks, n, *st->track, direction);
+}
+
 /* the opponent (in a link game the player picked, or a single race's car) one on */
 void central_opponent_up(CentralRun *r, int mouse)
 {
     ControlCentralState *st = r->st;
     (void)mouse;
+    if (central_cups_on(st)) {
+        cups_step(r, 1);
+        return;
+    }
     if (st->lost != 0 && *st->net_self == 0) {
         *st->net_player = *st->net_player + 1 < st->players ? (int16_t)(*st->net_player + 1) : 0;
     } else if (*st->race_type == 2 && st->lost == 0) {
@@ -55,6 +106,10 @@ void central_opponent_up(CentralRun *r, int mouse)
 void central_opponent_down(CentralRun *r, int mouse)
 {
     ControlCentralState *st = r->st;
+    if (central_cups_on(st)) {
+        cups_step(r, -1);
+        return;
+    }
     if (st->lost != 0 && *st->net_self == 0) {
         if (mouse) *st->net_player_was = -1;
         const int back = mouse ? *st->net_player > 0 : *st->net_player != 0;
@@ -118,6 +173,10 @@ void central_track_start(ControlCentralState *st)
 void central_car_up(CentralRun *r)
 {
     ControlCentralState *st = r->st;
+    if (central_cups_on(st)) {
+        cups_car(r, 1);
+        return;
+    }
     if (*st->race_type != 3 && added_on(st)) {
         list_step(st, st->player_car, 1);   /* port (dep59): the edition's cars */
     } else if (*st->race_type == 3) {
@@ -142,6 +201,10 @@ void central_car_up(CentralRun *r)
 void central_car_down(CentralRun *r)
 {
     ControlCentralState *st = r->st;
+    if (central_cups_on(st)) {
+        cups_car(r, -1);
+        return;
+    }
     if (*st->race_type != 3 && added_on(st)) {
         list_step(st, st->player_car, -1);
         r->ops->car_flags(r->ops->ctx);
@@ -213,8 +276,6 @@ static void added_gallery(CentralRun *r)
 
 /* port (dep59 section 8): a car whose page is the added_gallery op's: an added car's, the Warrior's */
 static int has_page(int16_t car) { return car_registry_is_added(car) || car == 11; }
-
-static int restomod(const ControlCentralState *st) { return st->restomod != NULL && *st->restomod != 0; }
 
 /* port (dep120): Restomod with no edition and the Warrior unlocked: the originals and the Warrior (car_list.h's list for no edition) */
 static int warrior_lineup(const ControlCentralState *st)
@@ -385,10 +446,10 @@ static void track_item(CentralRun *r)
     ControlCentralState *st = r->st;
     const ControlCentralOps *o = r->ops;
     if (in(r, 0x20f, 0x224, 0x131, 0x14e)) {
-        o->track_forward(o->ctx);
+        central_track_step(r, 1);
         r->redraw = 1;
     } else if (in(r, 0x155, 0x168, 0x131, 0x14e)) {
-        o->track_backward(o->ctx);
+        central_track_step(r, -1);
         r->redraw = 1;
     } else if (st->no_music == 0 && ((o->track_page != NULL && *st->track >= TRACK_ADDED_FIRST) || *st->track != 9)) {
         track_pages(r);
@@ -407,6 +468,7 @@ static void race_type_item(CentralRun *r)
     } else {
         int16_t sum = 0;
         for (int i = 0; i < 9; i++) sum = (int16_t)(sum + st->races[i]);
+        if (central_cups_on(st) && tournament_cards_cup(st->cups)) sum = (int16_t)st->cups->progress.done;
         if (sum == 0) return;
         o->fade_out(o->ctx, 0, 0x100);
         o->free_inverse(o->ctx);
@@ -467,7 +529,8 @@ static int race_item(CentralRun *r)
 {
     ControlCentralState *st = r->st;
     const ControlCentralOps *o = r->ops;
-    if (*st->race_type == 3 && st->races[*st->track] != 0) {
+    const int cup = central_cups_on(st) && tournament_cards_cup(st->cups);   /* port: a tournament of ours keeps its own progress */
+    if (cup ? tournament_cards_ran(st->cups, *st->track) : *st->race_type == 3 && st->races[*st->track] != 0) {
         o->banner(o->ctx, st->german != 0 ? "Strecke bereits fertiggestellt" : "Track already completed");
         o->deadline_set(o->ctx, 0x64);
         while (o->deadline_passed(o->ctx) == 0) {
@@ -479,7 +542,7 @@ static int race_item(CentralRun *r)
         return 0;
     }
     o->pre_race(o->ctx);
-    *st->tournament = 1;
+    if (!cup) *st->tournament = 1;   /* ours is left and entered as any race: nothing to quit */
     if (*st->race_type == 3) {
         *st->explode = 0, *st->variant_r = 0, *st->warrior = 0;
         *st->track_flags &= 0xfff7;

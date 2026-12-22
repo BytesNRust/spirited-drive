@@ -172,7 +172,7 @@ static void right(CentralRun *r)
         break;
     case CC_TRACK:
         ding(r), o->pointer_off(o->ctx);
-        o->track_forward(o->ctx);
+        central_track_step(r, 1);
         arrow_shown(r, "Aro8");
         r->redraw = 1;
         break;
@@ -204,12 +204,12 @@ static void left(CentralRun *r)
         break;
     case CC_TRACK:
         ding(r), o->pointer_off(o->ctx);
-        o->track_backward(o->ctx);
+        central_track_step(r, -1);
         if (*st->track < 0) {
             *st->track = 7;
             if (*st->lost_vegas != 0) *st->track = 8;
         }
-        if (*st->race_type == 3) {
+        if (*st->race_type == 3 && !central_cups_on(st)) {
             *st->player_car = TOURNAMENT_CAR_OF(CENTRAL_TOURNAMENT_CAR, *st->track);
             o->car_flags(o->ctx);
             st->was[WAS_OPPONENT] = CENTRAL_NO_ART;
