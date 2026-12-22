@@ -23,13 +23,13 @@ static void col(uint8_t d[COL_SIZE], int id)
     put_u16(d + 28, 7), put_u16(d + 38, 1);
 }
 
-/* an SHPI: "_pal" of 3 colours and picture "0007", 2 x 2 with indices 0, 1, 2, 200 */
+/* an SHPI: "!pal" of 3 colours and picture "0007", 2 x 2 with indices 0, 1, 2, 200 */
 enum { DIR = 16, PAL_AT = DIR + 2 * 8, PAL_BYTES = 16 + 9, PIC_AT = PAL_AT + PAL_BYTES, SHPI_SIZE = PIC_AT + 16 + 4 };
 static void shpi(uint8_t d[SHPI_SIZE])
 {
     memset(d, 0, SHPI_SIZE);
     memcpy(d, "SHPI", 4), put_u32(d + 4, SHPI_SIZE), put_u32(d + 8, 2), memcpy(d + 12, "GIMX", 4);
-    memcpy(d + DIR, "_pal", 4), put_u32(d + DIR + 4, PAL_AT);
+    memcpy(d + DIR, "!pal", 4), put_u32(d + DIR + 4, PAL_AT);
     memcpy(d + DIR + 8, "0007", 4), put_u32(d + DIR + 12, PIC_AT);
     d[PAL_AT] = FSH_TYPE_PALETTE_8BIT, d[PAL_AT + 1] = PAL_BYTES, put_u16(d + PAL_AT + 4, 3), put_u16(d + PAL_AT + 6, 1);
     static const uint8_t RGB[9] = { 255, 0, 0, 0, 255, 0, 10, 20, 30 };

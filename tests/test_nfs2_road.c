@@ -327,7 +327,7 @@ static int write_pictures(const char *dir)
 {
     static uint8_t d[PICTURES] = { 'S', 'H', 'P', 'I' };
     put_u32(d + 4, PICTURES), put_u32(d + 8, 2);
-    memcpy(d + 16, "_pal", 4), put_u32(d + 20, PAL_AT);
+    memcpy(d + 16, "!pal", 4), put_u32(d + 20, PAL_AT);
     memcpy(d + 24, "0000", 4), put_u32(d + 28, PIC_AT);
     d[PAL_AT] = FSH_TYPE_PALETTE_8BIT, d[PAL_AT + 4] = 1, d[PAL_AT + 6] = 1;
     memcpy(d + PAL_AT + 16, GROUND_RGB, 3);

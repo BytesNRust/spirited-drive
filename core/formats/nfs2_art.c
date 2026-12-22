@@ -76,7 +76,7 @@ int nfs2_picture(const Nfs2Pictures *p, unsigned number, uint32_t *width, uint32
     char name[16];
     snprintf(name, sizeof name, "%04u", number % 10000);
     FshEntry pal, pic;
-    if (number >= 10000 || !entry_of(p, "_pal", FSH_TYPE_PALETTE_8BIT, 3, &pal) || pal.width > 256 || !entry_of(p, name, FSH_TYPE_BITMAP, 1, &pic))
+    if (number >= 10000 || !entry_of(p, "!pal", FSH_TYPE_PALETTE_8BIT, 3, &pal) || pal.width > 256 || !entry_of(p, name, FSH_TYPE_BITMAP, 1, &pic))
         return exchange_fail(err, "the track has no picture %u", number), 0;
     const size_t pixels = (size_t)pic.width * pic.height;
     if ((*rgba = calloc(pixels, 4)) == NULL) return exchange_fail(err, "out of memory"), 0;
