@@ -1,5 +1,6 @@
 // See import_popup.h.
 #include "import_popup.h"
+#include "import_nfs3_tracks.h"
 
 extern "C" {
 #include "aw6_list.h"
@@ -268,7 +269,8 @@ bool cars_tab(App *a, int kind)
 void import_popup(App *a, SDL_Renderer *ren)
 {
     static const char *const NAME = "Import";
-    static int tab;   // 0 Action Ware 6, then 1 + DISC_*: the one whose import runs
+    static int tab;   // 0 Action Ware 6, then 1 + DISC_*, then the NFS III tracks: the one whose import runs
+    const int tracks_tab = 1 + DISC_KINDS;
     const bool want = a->import_tracks != 0 && a->kind == APP_KIND_NONE && !a->settings_dialog && a->confirm == APP_ACT_NONE && a->open_error[0] == '\0';
     if (want && !ImGui::IsPopupOpen(NAME)) ImGui::OpenPopup(NAME);
     // centred every frame: it grows when a list comes in, and must not grow past the bottom of the screen
@@ -279,8 +281,8 @@ void import_popup(App *a, SDL_Renderer *ren)
         ImGui::EndPopup();
         return;
     }
-    if (ImGui::IsWindowAppearing()) read_list(a), cars_free();
-    else if (a->import_running) tab == 0 ? import_one(a) : import_one_car(a, tab - 1);
+    if (ImGui::IsWindowAppearing()) read_list(a), cars_free(), nfs3_tracks_free();
+    else if (a->import_running) tab == 0 ? import_one(a) : tab == tracks_tab ? nfs3_tracks_import_one(a) : import_one_car(a, tab - 1);
     // with no Action Ware 6, the first car disc that is set comes up
     int first = -1;
     for (int k = DISC_KINDS - 1; ImGui::IsWindowAppearing() && a->source[SOURCE_AW6][0] == '\0' && k >= 0; --k)
@@ -302,9 +304,17 @@ void import_popup(App *a, SDL_Renderer *ren)
             ImGui::EndDisabled();
             if (open) ImGui::EndTabItem();
         }
+        ImGui::BeginDisabled(a->import_running != 0);
+        const bool nfs3_tracks = ImGui::BeginTabItem("Need for Speed III tracks");
+        ui_probe("import_tab_nfs3trk");
+        if (nfs3_tracks) tab = tracks_tab;
+        ImGui::EndDisabled();
+        if (nfs3_tracks) ImGui::EndTabItem();
         ImGui::EndTabBar();
     }
-    if (tab > 0) {
+    if (tab == tracks_tab) {
+        nfs3_tracks_tab(a);
+    } else if (tab > 0) {
         if (!g_disc[tab - 1].read) cars_read(a, ren, tab - 1);
         cars_tab(a, tab - 1);
     } else if (g_why[0] != '\0') {
@@ -333,6 +343,7 @@ void import_popup(App *a, SDL_Renderer *ren)
     if (a->import_tracks == 0) {
         aw6_list_free(&g_list);
         cars_free();
+        nfs3_tracks_free();
         ImGui::CloseCurrentPopup();
     }
     ImGui::EndPopup();

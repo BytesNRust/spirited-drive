@@ -195,7 +195,7 @@ static void plot(uint8_t *rgba, int x, int y)
 }
 
 /* card.png: the road of `tri` seen from above on a flat background, north up */
-static int add_card_picture(const Tri *tri, FileSet *set)
+int aw6_card_picture(const Tri *tri, FileSet *set)
 {
     const uint32_t count = tri->segment_count * TRI_NODES_PER_SEGMENT;
     double lo[2] = { 0, 0 }, hi[2] = { 0, 0 };
@@ -291,7 +291,7 @@ int aw6_import(const Aw6From *from, const Aw6Entry *entry, int chosen, const cha
     int ring = 0;
     if (ok && !(ok = stage_one(&piece, stem, &tri))) refuse(why, why_cap, "the converted road does not open", "");
     if (ok) ring = tri.circuit_segments != 0;
-    if (ok && !(ok = add_card_picture(&tri, &piece))) refuse(why, why_cap, "cannot draw the card picture", "");
+    if (ok && !(ok = aw6_card_picture(&tri, &piece))) refuse(why, why_cap, "cannot draw the card picture", "");
     if (ok) {
         char *readme = aw6_readme(from->aw6, entry);
         if (readme != NULL) ok = fileset_add(&piece, "README.txt", (const uint8_t *)readme, strlen(readme));
@@ -353,7 +353,7 @@ int aw6_project_present(const char *dir)
     char source[16] = "";
     if (ini != NULL) ini_get(ini, "source", source, sizeof source);
     free(ini);
-    return strcmp(source, "aw6") == 0;
+    return strcmp(source, "aw6") == 0 || strcmp(source, "nfs3") == 0;
 }
 
 /* the length of the road of every stage in `piece`, metres */
