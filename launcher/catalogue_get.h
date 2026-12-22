@@ -44,6 +44,10 @@ int catalogue_get_fetch(const CatalogueSource *s, Catalogue *out, char *why, siz
 /* the cached index, checked again: 1 and `out`, or 0 with the reason */
 int catalogue_get_cached(const CatalogueSource *s, Catalogue *out, char *why, size_t why_cap);
 
+/* The name `path` is written under before it takes its own, into `out`: one for this process and call, so two Managers on the same
+ * player folder write no file of each other's. 1 when it fits. */
+int catalogue_get_part(const char *path, char *out, size_t cap);
+
 /* The file at `url` (an entry's zip or thumbnail, under the address kept) of exactly `size` bytes and `sha256`, in mods/.downloads/: 1 and its path in `path` (the caller
  * deletes it), or 0 with the reason and nothing left. */
 int catalogue_get_file(const CatalogueSource *s, const char *url, uint32_t size, const uint8_t sha256[32], char *path, size_t path_cap,

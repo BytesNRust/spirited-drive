@@ -146,8 +146,15 @@ static void install_checks(void)
     CHECK_EQ_INT(strlen(installed_version()), 0);
     CHECK(!catalogue_model_record(player, "my-tweak", &r));
 
+    char held[1024];   /* another Manager's records, half written */
+    SDL_snprintf(held, sizeof held, "%s/catalogue.installed.part", player);
+    CHECK(SDL_SaveFile(held, "theirs", 6));
     CHECK_EQ_INT(install(&one, 0), CATALOGUE_INSTALLED);
     CHECK(strcmp(installed_version(), "1.0") == 0);
+    size_t held_size = 0;
+    char *const kept = SDL_LoadFile(held, &held_size);
+    CHECK(kept != NULL && held_size == 6 && memcmp(kept, "theirs", 6) == 0);
+    SDL_free(kept);
     CHECK(catalogue_model_record(player, "my-tweak", &r) && strcmp(r.version, "1.0") == 0 && memcmp(r.sha256, one.sha256, 32) == 0);
     CHECK_EQ_INT(install(&two, 0), CATALOGUE_INSTALLED);   /* over what the catalogue installed: no question */
     CHECK(catalogue_model_record(player, "my-tweak", &r) && strcmp(r.version, "2.0") == 0 && memcmp(r.sha256, two.sha256, 32) == 0);
