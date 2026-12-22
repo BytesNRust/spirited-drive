@@ -80,7 +80,7 @@ void od1_dash_draw(uint8_t *rgba, int w, int h, const uint16_t *src, int sw, int
         }
 }
 
-void od1_dash_draw_turned(uint8_t *rgba, int w, int h, const uint16_t *src, int sw, int sh, int scale, int cx, int cy, int degrees)
+void od1_dash_draw_turned(uint8_t *rgba, int w, int h, const uint16_t *src, int sw, int sh, double scale, int cx, int cy, int degrees)
 {
     const double angle = degrees * 3.14159265358979323846 / 180.0, cosine = cos(angle), sine = sin(angle);
     for (int y = 0; y < h; y++)

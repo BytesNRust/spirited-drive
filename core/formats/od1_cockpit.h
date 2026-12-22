@@ -18,6 +18,7 @@ typedef struct {
     const char *code;            /* the car, as the disc names it */
     int board_x, board_y;        /* the board's top left corner, drawn twice its size */
     int wheel_x, wheel_y;        /* the wheel's centre */
+    int wheel_radius;            /* half the straight wheel's height on the screen */
     Od1Dial speedo, tach;
     int mirror[4];                                     /* the box the game's mirror goes in: left, top, right, bottom */
 } Od1Measures;

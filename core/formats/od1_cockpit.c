@@ -12,9 +12,11 @@
 enum { SCREEN_W = 640, SCREEN_H = 480, SCALE = 2, COLOURS = 48, FRAMES = 11, SHAPES_MOST = 64, DONOR_MOST = 128, POINTS = 0x7c, POINTS_MOST = 30,
        PAL_AT = 16, PATCH_MARGIN = 6, MASK_BLOCKS = 5, LIST_AT = 24, LIST_HEAD = 20, RUN_SIZE = 8, TACH_MARKS = 10, MPH_MARKS = 19, KMH_MARKS = 15 };
 
-/* Measured on the disc's pictures, drawn twice their size: the BCNR's board starts 32 to the left of the screen, its dials are 56 rows down it. */
+/* On the PS1's 320 x 240 screen, drawn twice its size. The board's, the wheel's and the needle's places are its program's (SLPS_010.24: the
+ * board at (-16, 128), and per car the wheel's centre and radius and the needle: the BCNR's (160, 241), 94 and (182, 184), which is row 56 of
+ * the board). The speedometer, which the PS1 shows in figures, the dials' radii and angles and the mirror's box are measured on the pictures. */
 static const Od1Measures MEASURES[] = {
-    { "BCNR", -32, 224, 325, 470, { 280, 336, 28, 100, 161, 290 }, { 368, 336, 28, 90, 29, 265 }, { 0, 94, 123, 139 } },
+    { "BCNR", -32, 256, 320, 482, 188, { 280, 368, 28, 100, 161, 290 }, { 364, 368, 28, 90, 29, 265 }, { 0, 94, 123, 139 } },
 };
 
 const Od1Measures *od1_measures(const char *code)
@@ -222,7 +224,9 @@ int od1_cockpit(const Od1Dash *dash, const Od1Measures *m, const uint8_t *donor_
     if (donor == NULL) return exchange_fail(err, "out of memory"), 0;
     if (!read_donor(donor_bytes, donor_size, donor, err)) return free(donor), 0;
 
-    const int reach = dash->wheel_w > dash->wheel_h ? dash->wheel_w : dash->wheel_h;   /* half the frame: the wheel twice its size, however turned */
+    const double scale = 2.0 * m->wheel_radius / dash->wheel_h;                          /* the PS1 stretches the wheel to its radius */
+    const int longest = dash->wheel_w > dash->wheel_h ? dash->wheel_w : dash->wheel_h;
+    const int reach = (longest * m->wheel_radius + dash->wheel_h - 1) / dash->wheel_h;    /* half the frame, however turned */
     const int wx = m->wheel_x - reach, wy = m->wheel_y - reach, ww = 2 * reach, wh = SCREEN_H - wy < 2 * reach ? SCREEN_H - wy : 2 * reach;
     ShpiDescEntry e[SHAPES_MOST];
     uint8_t *owned[SHAPES_MOST] = { 0 }, palette[SHPI_PALETTE_BYTES], ours[SHPI_PALETTE_BYTES];
@@ -233,7 +237,7 @@ int od1_cockpit(const Od1Dash *dash, const Od1Measures *m, const uint8_t *donor_
     int ok = rgba != NULL && wheel_rgba != NULL && screen != NULL && wh > 0;
     if (ok) {
         draw_screen(rgba, dash, m);
-        od1_dash_draw_turned(wheel_rgba, ww, wh, dash->wheel, dash->wheel_w, dash->wheel_h, SCALE, reach, reach, 0);
+        od1_dash_draw_turned(wheel_rgba, ww, wh, dash->wheel, dash->wheel_w, dash->wheel_h, scale, reach, reach, 0);
         const FamPicture pics[2] = { { SCREEN_W, SCREEN_H, rgba }, { (uint32_t)ww, (uint32_t)wh, wheel_rgba } };
         ok = fam_palette_cut(pics, 2, COLOURS, ours);
     }
@@ -274,7 +278,7 @@ int od1_cockpit(const Od1Dash *dash, const Od1Measures *m, const uint8_t *donor_
         uint8_t *pixels = owned[held++] = malloc((size_t)ww * (size_t)wh);
         if ((ok = pixels != NULL) == 0) break;
         memset(wheel_rgba, 0, (size_t)ww * (size_t)wh * 4);
-        od1_dash_draw_turned(wheel_rgba, ww, wh, dash->wheel, dash->wheel_w, dash->wheel_h, SCALE, reach, reach, FRAME_TURNS[i]);
+        od1_dash_draw_turned(wheel_rgba, ww, wh, dash->wheel, dash->wheel_w, dash->wheel_h, scale, reach, reach, FRAME_TURNS[i]);
         indices_of(wheel_rgba, (size_t)ww * (size_t)wh, palette, pixels);
         e[n++] = shape_of(FRAME_NAMES[i], ww, wh, wx, wy, pixels);
         for (int g = 0; ok && g < 2; g++) {          /* 'tstr', 'tl06'... over the tach, 'sstr'... over the speedometer */
