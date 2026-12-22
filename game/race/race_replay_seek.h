@@ -263,6 +263,7 @@ typedef struct {
     void (*scrub)(void *ctx, int32_t button, int32_t held);     /* 0044ef3c */
     void (*button)(void *ctx, int32_t button, int32_t held);    /* 0044f378 */
     void (*cycle_view)(void *ctx);                              /* 0040594c(004f801c) */
+    int (*view_own)(void *ctx);                                 /* port (tv_cameras): 1 when the camera button's press is the viewer's own, nothing of the race touched; NULL none */
 } RaceReplayKeysOps;
 
 /* 0044f534 (watcall (request), from 004275f8 and the in-race menu): 00513738

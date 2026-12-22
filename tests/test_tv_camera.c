@@ -3,6 +3,11 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "game/race/race_replay_seek.h"
+#include "game/race/race_view_pick.h"
+#include "game/sys/key_codes.h"
+#include "game/sys/menu_key.h"
+#include "game/race/replay_panel.h"
 #include "game/race/tv_camera.h"
 #include "test.h"
 
@@ -145,6 +150,84 @@ static void test_auto_prefers_posts_on_circuits_and_the_helicopter_on_stages(voi
     }
 }
 
+static void test_the_button_goes_round(void)
+{
+    TvButton b = { 0 };
+    const TvChoice own[] = { TV_CHOICE_PAN, TV_CHOICE_FIXED, TV_CHOICE_HELI_SIDE, TV_CHOICE_HELI_FRONT };
+    for (int i = 0; i < 4; i++) {
+        CHECK_EQ_INT(tv_button_press(&b), 1);
+        CHECK_EQ_INT(b.choice, own[i]);
+    }
+    /* then the original's cameras, each press the original's own */
+    for (int i = 0; i < TV_CLASSIC_VIEWS; i++) {
+        CHECK_EQ_INT(tv_button_press(&b), 0);
+        CHECK_EQ_INT(b.choice, TV_CHOICE_CLASSIC);
+    }
+    CHECK_EQ_INT(tv_button_press(&b), 1);
+    CHECK_EQ_INT(b.choice, TV_CHOICE_AUTO);
+    CHECK_EQ_INT(tv_button_press(&b), 1);
+    CHECK_EQ_INT(b.choice, TV_CHOICE_PAN);
+}
+
+static int inside_the_camera_button(void *ctx, int16_t left, int16_t right, int16_t top, int16_t bottom)
+{
+    (void)ctx, (void)right, (void)top, (void)bottom;
+    return left == REPLAY_PANEL_CAMERA_VIEW;
+}
+
+static void no_range(void *ctx, int32_t l, int32_t t, int32_t r, int32_t b) { (void)ctx, (void)l, (void)t, (void)r, (void)b; }
+static int16_t pressed(void *ctx) { (void)ctx; return 1; }
+
+/* a click on the panel's camera button with a rival shown: nothing in the original, taken with the television */
+static void test_the_button_takes_a_rival(void)
+{
+    DashRect box[REPLAY_BUTTONS] = { 0 };
+    for (int i = 0; i < REPLAY_BUTTONS; i++) box[i].left = i;
+    const ReplayPanelMouseOps ops = { NULL, no_range, pressed, inside_the_camera_button };
+    for (int any = 0; any <= 1; any++) {
+        ReplayPanel panel = { 0 };
+        ReplayPanelMouse mouse = { .present = 1 };
+        const ReplayPanelMouseInputs in = { 1, 1, 1, 4, 1, 2, 1, any };
+        CHECK_EQ_INT(replay_panel_mouse(&panel, box, &mouse, &in, &ops), any);
+    }
+}
+
+/* and the keys' cursor reaches it */
+static void test_the_keys_reach_the_button_with_a_rival(void)
+{
+    uint8_t flags[KEY_FLAGS] = { 0 };
+    flags[key_code(0x4d00)] = 1;   /* the right arrow */
+    JoyState joy = { 0 };
+    for (int any = 0; any <= 1; any++) {
+        RaceViewPick pick = { .cursor = 11 };
+        const RaceViewPickInputs in = { 4, 1, 2, 1, 0, 0, any };
+        CHECK_EQ_INT(race_view_pick(&pick, flags, &joy, NULL, &in), 1);
+        CHECK_EQ_INT(pick.cursor, any ? REPLAY_PANEL_CAMERA_VIEW : 1);
+    }
+}
+
+static int cycled;
+static void count_cycle(void *ctx) { (void)ctx, cycled++; }
+static void nothing(void *ctx) { (void)ctx; }
+static RaceReplayDirector director;
+static void press_view(void *ctx) { (void)ctx, director.button = 10; }
+static int view_own(void *ctx) { return *(const int *)ctx; }
+
+/* the camera button in a replay: the television's own press leaves the race's director running */
+static void test_the_button_leaves_the_race_alone(void)
+{
+    static RaceState race;
+    for (int own = 0; own <= 1; own++) {
+        memset(&race, 0, sizeof race), memset(&director, 0, sizeof director);
+        cycled = 0;
+        race.phase = 2, race.unknown_51371c = 1;
+        const RaceReplayKeysOps ops = { .ctx = &own, .panel_draw = nothing, .panel_input = press_view, .cycle_view = count_cycle, .view_own = view_own };
+        race_replay_keys(&race, &director, &ops);
+        CHECK_EQ_INT(cycled, own ? 0 : 1);
+        CHECK_EQ_INT(race.unknown_51371c, own);
+    }
+}
+
 int main(void)
 {
     test_post_stands_outside_the_curve();
@@ -153,5 +236,9 @@ int main(void)
     test_helicopter_goes_with_the_car();
     test_in_a_tunnel_every_shot_is_a_low_post_inside();
     test_auto_prefers_posts_on_circuits_and_the_helicopter_on_stages();
+    test_the_button_goes_round();
+    test_the_button_takes_a_rival();
+    test_the_keys_reach_the_button_with_a_rival();
+    test_the_button_leaves_the_race_alone();
     return TEST_REPORT();
 }

@@ -119,6 +119,7 @@ typedef struct {
     int32_t humans;    /* 004fb7e0 */
     int32_t viewed;    /* 004fbb04: the shown car */
     int16_t done;      /* 0052b314: written 1 by view 1 ('don') */
+    int32_t any_car;   /* port (tv_cameras): the camera button takes a rival's car too */
 } ReplayPanelWorld;
 
 /* 00471460 (watcall ()), the panel's input (from 0044f9b8 in a replay):
@@ -158,6 +159,7 @@ typedef struct {
     int32_t humans;    /* 004fb7e0 */
     int32_t viewed;    /* 004fbb04 */
     int16_t replay;    /* 0052b316 */
+    int32_t any_car;   /* port (tv_cameras): the camera button takes a rival's car too */
 } ReplayPanelMouseInputs;
 
 /* 004718c0 (watcall ()): the pointer kept to the panel's strip (0047723c:

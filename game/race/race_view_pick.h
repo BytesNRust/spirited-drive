@@ -22,6 +22,7 @@ typedef struct {
     int16_t replay;     /* 0052b316 */
     int32_t present;    /* 004fcdcc */
     int32_t device;     /* 004bb908 */
+    int32_t any_car;    /* port (tv_cameras): the cursor reaches the camera with a rival shown too */
 } RaceViewPickInputs;
 
 /* 00471a38: the menu key (00465358). None: the first of the flags 0x33

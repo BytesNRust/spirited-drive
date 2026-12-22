@@ -39,7 +39,7 @@ static void left(RaceViewPick *p, const RaceViewPickInputs *in)
     p->cursor--;
     int32_t at = p->cursor;
     if (at == VIEW_FIRST && in->replay == 0) at = 0;
-    if (at < VIEW_FIRST) p->cursor = in->viewed < in->humans ? VIEW_HUMAN : VIEW_ANY;
+    if (at < VIEW_FIRST) p->cursor = in->viewed < in->humans || in->any_car != 0 ? VIEW_HUMAN : VIEW_ANY;
     else if (at == VIEW_LAST_CAR) p->cursor = in->racers + VIEW_CARS_BASE;
 }
 
@@ -47,7 +47,7 @@ static void right(RaceViewPick *p, const RaceViewPickInputs *in)
 {
     p->cursor++;
     const int32_t at = p->cursor;
-    if (at > VIEW_HUMAN || (at == VIEW_HUMAN && in->viewed >= in->humans))
+    if (at > VIEW_HUMAN || (at == VIEW_HUMAN && in->viewed >= in->humans && in->any_car == 0))
         p->cursor = in->replay != 0 ? VIEW_FIRST : VIEW_OWN;
     else if (at >= VIEW_CARS_FROM && at <= VIEW_CARS_TO && at > in->racers + VIEW_CARS_BASE)
         p->cursor = VIEW_ANY;

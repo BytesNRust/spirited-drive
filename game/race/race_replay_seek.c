@@ -577,12 +577,16 @@ void race_replay_keys(RaceState *race, RaceReplayDirector *w, const RaceReplayKe
             w->unknown_4c5388 = 1;
             race->unknown_51371c = 0;
         } else if (w->held == 0 && w->button == BUTTON_VIEW && race->phase != STOPPED) {
-            ops->cycle_view(ops->ctx);
-            race->camera_roll_add = 0;
+            /* port (tv_cameras): the viewer's own press leaves the director and the race as they are */
+            const int own = ops->view_own != NULL && ops->view_own(ops->ctx);
+            if (!own) {
+                ops->cycle_view(ops->ctx);
+                race->camera_roll_add = 0;
+            }
             if (race->phase == SEEKING && race->unknown_4c5398 == 0 && race->unknown_4c539c <= 0)
                 race->unknown_4c539c = SEEKING;
             w->unknown_4c5388 = 0;
-            race->unknown_51371c = 0;
+            if (!own) race->unknown_51371c = 0;
         } else if (w->button >= BUTTON_PLAY_FIRST && w->button <= BUTTON_PLAY_LAST) {
             ops->button(ops->ctx, w->button, w->held);
             w->unknown_4c5388 = 0;
