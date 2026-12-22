@@ -8,6 +8,10 @@
  *    body instead of sorting it under the body;
  *  - the picture's alpha says what a texel is: under 40 clear, under 200 paint (tinted with the car's first colour), else as it is; in
  *    High Stakes' the paint is 200..239 and everything else from 40 up is as it is;
+ *  - High Stakes' windows are the body's see-through triangles (flags 0x8 and 0x20), the cabin showing through them. Unless the interior is
+ *    kept, the cabin, the driver and their head are left out and the windows take an opaque glass of their own picture, as the 1996 cars have
+ *    them; the mirrors stay. An open car (no roof over the driver's head) would be left with a hole: it keeps its interior unless it is
+ *    asked for. NFS III marks no windows: its cars are not touched;
  *  - with two or more different colours they are the card's Color choices (paints), painted where the mask says. */
 #ifndef TNFS_NFS3_MODEL_H
 #define TNFS_NFS3_MODEL_H
@@ -20,6 +24,23 @@ enum { NFS3_RAMP = 23 };   /* the paint shades the race takes from !xxx for the 
 #define NFS3_MODEL_PICTURE "body.png"
 #define NFS3_MODEL_MATERIAL "body"   /* and the CFM texture's name: 4 letters, or the game reads no mask of it */
 #define NFS3_MODEL_MTL "newmtl " NFS3_MODEL_MATERIAL "\nmap_Kd " NFS3_MODEL_PICTURE "\n"
+#define NFS3_GLASS_PICTURE "glass.png"
+#define NFS3_GLASS_MATERIAL "glas"   /* four letters, as the body's: the game reads its mask */
+#define NFS3_MODEL_GLASS_MTL "newmtl " NFS3_GLASS_MATERIAL "\nmap_Kd " NFS3_GLASS_PICTURE "\n"   /* after NFS3_MODEL_MTL, with a glass */
+
+/* what an import makes of a High Stakes car's interior and windows. AUTO, the default, discards a closed car's and keeps an open one's */
+enum { NFS3_INTERIOR_AUTO, NFS3_INTERIOR_KEEP, NFS3_INTERIOR_DISCARD };
+
+typedef struct {
+    int choice;               /* NFS3_INTERIOR_* */
+    uint8_t colour[3];        /* when discarded: the glass's colour, */
+    int texture;              /* or 1: Studio's glass picture, a dark gradient with a highlight, */
+    const uint8_t *png;       /* or the modder's picture (a PNG, taken as opaque), before both */
+    size_t png_len;
+} Nfs3Interior;
+
+/* automatic, a dark glass */
+void nfs3_interior_default(Nfs3Interior *interior);
 
 typedef struct {
     char *high, *low;                    /* the OBJs' text; both name `body.mtl` */
@@ -32,11 +53,21 @@ typedef struct {
     size_t mask_len;
     uint8_t *wheel;                      /* the left front wheel seen from outside, a square PNG: car import's --wheel */
     size_t wheel_len;
+    uint8_t *glass;                      /* the windows' picture, a PNG named NFS3_GLASS_PICTURE; NULL: no window was replaced */
+    size_t glass_len;
+    uint8_t *glass_mask;                 /* with `glass`: its car mask, all of it the glass's shine */
+    size_t glass_mask_len;
+    int high_stakes;                     /* the car has an interior that can be left out, */
+    int open_car;                        /* it has no roof over the driver's head, */
+    int discarded;                       /* and it was left out */
 } Nfs3Model;
 
 /* `tga` is car00.tga (type 2, 24 or 32 bits); `wheelbase` carp.txt's entry 24 in metres, 0 when unknown (the meshes are about 5 % large).
- * 0 with a reason in `err` when the car has no body or not the four wheels, or the picture is not such a TGA; `out` is then empty. */
-int nfs3_model_make(const Nfs3Car *car, const uint8_t *tga, size_t tga_len, double wheelbase, Nfs3Model *out, ExchangeError *err);
+ * `interior` NULL: nfs3_interior_default.
+ * 0 with a reason in `err` when the car has no body or not the four wheels, or the picture is not such a TGA, or the modder's glass is no
+ * picture; `out` is then empty. */
+int nfs3_model_make(const Nfs3Car *car, const uint8_t *tga, size_t tga_len, double wheelbase, const Nfs3Interior *interior, Nfs3Model *out,
+                    ExchangeError *err);
 void nfs3_model_free(Nfs3Model *model);
 
 #endif

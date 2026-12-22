@@ -2,9 +2,11 @@
 /* See nfs3_model.h. */
 #include "formats/nfs3_model.h"
 #include "formats/car_paint.h"
+#include "formats/car_mask_codec.h"
 
 #include "formats/png.h"
 
+#include <math.h>
 #include <stdarg.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -12,6 +14,7 @@
 #include <strings.h>
 
 enum { WHEELS = 4, TWO_SIDED = 4, CLEAR_UNDER = 40, PAINT_UNDER = 200, HS_PAINT_FROM = 200, HS_PAINT_UNDER = 240, UNITS_PER_METRE = 130 };
+enum { WINDOW = 0x28, GLASS_SIDE = 64, GLASS_MOST = 256, INTERIOR_PIECES = 3, HEAD_PIECE = 2 };   /* HS_PIECES' first three are inside the car */
 /* 1 when a texel of this alpha is paint: High Stakes writes 223 or 224 there, and keeps the lower alphas for the cabin's own colour */
 static int is_paint(const Nfs3Car *car, int alpha)
 {
@@ -53,8 +56,38 @@ typedef struct {
     int n_body;
 } Level;
 
+/* 1 when nothing of the body is over the driver's head (:OH): a roofless car */
+static int open_car(const Nfs3Car *car)
+{
+    const Nfs3Part *head = NULL, *body = NULL;
+    for (int i = 0; car->high_stakes && i < car->n_parts; i++) {
+        if (head == NULL && strcmp(car->parts[i].name, HS_PIECES[HEAD_PIECE]) == 0) head = &car->parts[i];
+        if (body == NULL && strncmp(car->parts[i].name, "high body", 9) == 0) body = &car->parts[i];
+    }
+    if (body == NULL && car->n_parts > 0) body = &car->parts[0];
+    if (head == NULL || body == NULL || head->vertices == 0) return 0;
+    float lo[3] = { 1e9f, 1e9f, 1e9f }, hi[3] = { -1e9f, -1e9f, -1e9f };
+    for (int i = 0; i < head->vertices; i++)
+        for (int k = 0; k < 3; k++) {
+            const float x = car->vertices[head->first_vertex + i][k] + head->centre[k];
+            lo[k] = x < lo[k] ? x : lo[k], hi[k] = x > hi[k] ? x : hi[k];
+        }
+    const float x = (lo[0] + hi[0]) / 2, y = (lo[1] + hi[1]) / 2, z = (lo[2] + hi[2]) / 2;
+    for (int i = 0; i < body->triangles; i++) {
+        float c[3][3];
+        for (int k = 0; k < 3; k++)
+            for (int a = 0; a < 3; a++) c[k][a] = car->vertices[body->first_vertex + car->triangles[body->first_triangle + i].v[k]][a] + body->centre[a];
+        const float d = (c[1][2] - c[2][2]) * (c[0][0] - c[2][0]) + (c[2][0] - c[1][0]) * (c[0][2] - c[2][2]);
+        if (fabsf(d) < 1e-9f) continue;
+        const float a = ((c[1][2] - c[2][2]) * (x - c[2][0]) + (c[2][0] - c[1][0]) * (z - c[2][2])) / d;
+        const float b = ((c[2][2] - c[0][2]) * (x - c[2][0]) + (c[0][0] - c[2][0]) * (z - c[2][2])) / d, rest = 1 - a - b;
+        if (a >= -1e-3f && b >= -1e-3f && rest >= -1e-3f && a * c[0][1] + b * c[1][1] + rest * c[2][1] > y) return 0;
+    }
+    return 1;
+}
+
 /* the parts of the near or the far model */
-static int level_parts(const Nfs3Car *car, int far, Level *out, ExchangeError *err)
+static int level_parts(const Nfs3Car *car, int far, int discard, Level *out, ExchangeError *err)
 {
     static const char *const FAR_BODIES[2] = { "med", "small body" };   /* "medium body", "Med FalconGT" */
     const Nfs3Part *high[WHEELS] = { NULL }, *medium[WHEELS] = { NULL };
@@ -80,7 +113,7 @@ static int level_parts(const Nfs3Car *car, int far, Level *out, ExchangeError *e
     }
     if (body == NULL) { exchange_fail(err, "the car has no body part"); return 0; }
     out->body[out->n_body++] = body;
-    for (int k = 0; !far && car->high_stakes && k < PIECES; k++)
+    for (int k = discard ? INTERIOR_PIECES : 0; !far && car->high_stakes && k < PIECES; k++)
         for (int i = 0; i < car->n_parts; i++)
             if (strcmp(car->parts[i].name, HS_PIECES[k]) == 0) { out->body[out->n_body++] = &car->parts[i]; break; }
     return 1;
@@ -92,10 +125,24 @@ static void vertex(Text *t, const Nfs3Part *p, const float v[3], double ground)
     t->v++;
 }
 
-/* a triangle of the body, its corners as the file has them or the other way round */
-static void triangle(Text *t, const Nfs3Triangle *tri, int first_vertex, int reversed)
+/* where the windows' corners sit, to spread the glass picture over them: up is v, along and across together u */
+typedef struct { float lo_u, hi_u, lo_v, hi_v; } Panes;
+
+static float along(const Nfs3Part *b, const float v[3]) { return v[2] + b->centre[2] + v[0] + b->centre[0]; }
+
+static void glass_uv(const Panes *panes, const Nfs3Part *b, const float v[3], float *u, float *t)
 {
-    for (int k = 0; k < 3; k++) put(t, "vt %f %f\n", (double)tri->u[reversed ? 2 - k : k], (double)tri->t[reversed ? 2 - k : k]);
+    const float du = panes->hi_u - panes->lo_u, dv = panes->hi_v - panes->lo_v;
+    *u = du > 0 ? (along(b, v) - panes->lo_u) / du : 0.5f;
+    *t = dv > 0 ? (v[1] + b->centre[1] - panes->lo_v) / dv : 0.5f;
+}
+
+static int is_window(const Nfs3Car *car, const Nfs3Triangle *tri) { return car->high_stakes && (tri->flags & WINDOW) == WINDOW; }
+
+/* a triangle of the body, its corners as the file has them or the other way round */
+static void triangle(Text *t, const Nfs3Triangle *tri, int first_vertex, int reversed, const float u[3], const float v[3])
+{
+    for (int k = 0; k < 3; k++) put(t, "vt %f %f\n", (double)u[reversed ? 2 - k : k], (double)v[reversed ? 2 - k : k]);
     put(t, "f");
     for (int k = 0; k < 3; k++) put(t, " %d/%d", first_vertex + tri->v[reversed ? 2 - k : k] + 1, t->vt + k + 1);
     put(t, "\n");
@@ -168,33 +215,114 @@ static uint8_t *wheel_picture(const Nfs3Car *car, const Nfs3Part *p, int w, cons
     return png;
 }
 
-static char *obj_of(const Nfs3Car *car, const Level *l, double ground)
+/* the body's triangles of one kind: `two` the double-sided ones (both ways), `panes` the windows (NULL: every one is the body's) */
+static void triangles_of(Text *t, const Nfs3Car *car, const Level *l, const int *first, int two, const Panes *panes, int windows)
+{
+    for (int n = 0; n < l->n_body; n++)
+        for (int i = 0; i < l->body[n]->triangles; i++) {
+            const Nfs3Part *b = l->body[n];
+            const Nfs3Triangle *tri = &car->triangles[b->first_triangle + i];
+            if (!(tri->flags & TWO_SIDED) != !two || (panes != NULL && is_window(car, tri)) != windows) continue;
+            float u[3], v[3];
+            for (int k = 0; k < 3; k++) {
+                u[k] = tri->u[k], v[k] = tri->t[k];
+                if (windows) glass_uv(panes, b, car->vertices[b->first_vertex + tri->v[k]], &u[k], &v[k]);
+            }
+            triangle(t, tri, first[n], 0, u, v);
+            if (two) triangle(t, tri, first[n], 1, u, v);
+        }
+}
+
+/* `discard`: the windows take the glass material */
+static char *obj_of(const Nfs3Car *car, const Level *l, double ground, int discard)
 {
     Text t = { 0 };
     put(&t, "mtllib body.mtl\no body\nusemtl " NFS3_MODEL_MATERIAL "\n");
-    int first[1 + PIECES], two_sided = 0;   /* where each part's vertices start in the file */
+    int first[1 + PIECES], two_sided = 0, windows = 0, two_windows = 0;   /* where each part's vertices start in the file */
+    Panes panes = { 1e9f, -1e9f, 1e9f, -1e9f };
     for (int n = 0; n < l->n_body; n++) {
         const Nfs3Part *b = l->body[n];
         first[n] = t.v;
         for (int i = 0; i < b->vertices; i++) vertex(&t, b, car->vertices[b->first_vertex + i], ground);
+        for (int i = 0; i < b->triangles; i++) {
+            const Nfs3Triangle *tri = &car->triangles[b->first_triangle + i];
+            const int window = discard && is_window(car, tri);
+            if (tri->flags & TWO_SIDED) two_sided |= !window, two_windows |= window;
+            windows |= window;
+            for (int k = 0; window && k < 3; k++) {
+                const float *v = car->vertices[b->first_vertex + tri->v[k]];
+                const float u = along(b, v), y = v[1] + b->centre[1];
+                panes.lo_u = u < panes.lo_u ? u : panes.lo_u, panes.hi_u = u > panes.hi_u ? u : panes.hi_u;
+                panes.lo_v = y < panes.lo_v ? y : panes.lo_v, panes.hi_v = y > panes.hi_v ? y : panes.hi_v;
+            }
+        }
     }
-    for (int n = 0; n < l->n_body; n++)
-        for (int i = 0; i < l->body[n]->triangles; i++) {
-            const Nfs3Triangle *tri = &car->triangles[l->body[n]->first_triangle + i];
-            if (tri->flags & TWO_SIDED) two_sided = 1;
-            else triangle(&t, tri, first[n], 0);
-        }
-    if (two_sided) put(&t, "o outside_two\nusemtl " NFS3_MODEL_MATERIAL "\n");
-    for (int n = 0; two_sided && n < l->n_body; n++)
-        for (int i = 0; i < l->body[n]->triangles; i++) {
-            const Nfs3Triangle *tri = &car->triangles[l->body[n]->first_triangle + i];
-            if (!(tri->flags & TWO_SIDED)) continue;
-            triangle(&t, tri, first[n], 0);
-            triangle(&t, tri, first[n], 1);
-        }
-    for (int w = 0; w < WHEELS; w++) wheel(&t, car, l->wheel[w], w, ground);
+    const Panes *glass = discard ? &panes : NULL;
+    triangles_of(&t, car, l, first, 0, glass, 0);
+    if (windows) {
+        put(&t, "usemtl " NFS3_GLASS_MATERIAL "\n");
+        triangles_of(&t, car, l, first, 0, glass, 1);
+    }
+    if (two_sided || two_windows) put(&t, "o outside_two\nusemtl " NFS3_MODEL_MATERIAL "\n");
+    if (two_sided) triangles_of(&t, car, l, first, 1, glass, 0);
+    if (two_windows) {
+        put(&t, "usemtl " NFS3_GLASS_MATERIAL "\n");
+        triangles_of(&t, car, l, first, 1, glass, 1);
+    }
+    for (int w = 0; w < WHEELS; w++) {
+        wheel(&t, car, l->wheel[w], w, ground);
+    }
     if (t.failed) { free(t.s); return NULL; }
     return t.s;
+}
+
+void nfs3_interior_default(Nfs3Interior *interior)
+{
+    /* the dark blue grey the 1996 cars' windows are painted in */
+    *interior = (Nfs3Interior){ .colour = { 32, 40, 52 } };
+}
+
+/* the glass's picture and its mask into `out`; 0 with a reason */
+static int glass_make(const Nfs3Interior *interior, Nfs3Model *out, ExchangeError *err)
+{
+    uint8_t *pixels = NULL;
+    uint32_t width = 1, height = 1;
+    if (interior->png != NULL) {
+        PngImage image;
+        if (png_read(interior->png, interior->png_len, &image) != PNG_OK) return exchange_fail(err, "the glass picture is not a PNG"), 0;
+        if (image.indexed || image.width < 1 || image.height < 1 || image.width > GLASS_MOST || image.height > GLASS_MOST) {
+            png_free(image.pixels);
+            return exchange_fail(err, "the glass picture must be a colour PNG of at most %d by %d", GLASS_MOST, GLASS_MOST), 0;
+        }
+        width = image.width, height = image.height;
+        pixels = malloc((size_t)width * height * 4);
+        if (pixels != NULL) memcpy(pixels, image.pixels, (size_t)width * height * 4);
+        png_free(image.pixels);
+    } else {
+        width = height = interior->texture ? GLASS_SIDE : 4;
+        pixels = malloc((size_t)width * height * 4);
+        for (uint32_t y = 0; pixels != NULL && y < height; y++)
+            for (uint32_t x = 0; x < width; x++) {
+                uint8_t *p = pixels + 4 * ((size_t)y * width + x);
+                memcpy(p, interior->colour, 3);
+                if (!interior->texture) continue;
+                const double down = (double)y / (height - 1), streak = fabs((double)x + (double)y * 0.6 - width * 0.75) / (width * 0.16);
+                const double light = streak < 1 ? (1 - streak) * 70 : 0;
+                p[0] = (uint8_t)(70 - 54 * down + light), p[1] = (uint8_t)(86 - 66 * down + light), p[2] = (uint8_t)(104 - 76 * down + light);
+            }
+    }
+    const size_t n = (size_t)width * height;
+    uint8_t *mask = malloc(n * 4);
+    int ok = pixels != NULL && mask != NULL;
+    for (size_t i = 0; ok && i < n; i++) {
+        pixels[4 * i + 3] = 255;
+        memset(mask + 4 * i, CAR_MASK_SHINE, 3), mask[4 * i + 3] = 255;
+    }
+    ok = ok && png_write_rgba(pixels, width, height, &out->glass, &out->glass_len) == PNG_OK &&
+         png_write_rgba(mask, width, height, &out->glass_mask, &out->glass_mask_len) == PNG_OK;
+    free(pixels), free(mask);
+    if (!ok) exchange_fail(err, "out of memory");
+    return ok;
 }
 
 /* the TGA's texels as RGBA, the top row first (malloc'd) */
@@ -307,11 +435,17 @@ static uint8_t *mask_of(const Nfs3Car *car, const uint8_t *rgba, int width, int 
     return png;
 }
 
-int nfs3_model_make(const Nfs3Car *car, const uint8_t *tga, size_t tga_len, double wheelbase, Nfs3Model *out, ExchangeError *err)
+int nfs3_model_make(const Nfs3Car *car, const uint8_t *tga, size_t tga_len, double wheelbase, const Nfs3Interior *interior, Nfs3Model *out,
+                    ExchangeError *err)
 {
     memset(out, 0, sizeof *out);
+    Nfs3Interior plain;
+    nfs3_interior_default(&plain);
+    if (interior == NULL) interior = &plain;
+    const int open = open_car(car);
+    const int discard = car->high_stakes && (interior->choice == NFS3_INTERIOR_DISCARD || (interior->choice == NFS3_INTERIOR_AUTO && !open));
     Level near, far;
-    if (!level_parts(car, 0, &near, err) || !level_parts(car, 1, &far, err)) return 0;
+    if (!level_parts(car, 0, discard, &near, err) || !level_parts(car, 1, discard, &far, err)) return 0;
     double ground = 1e9;
     for (int w = 0; w < WHEELS; w++)
         for (int i = 0; i < near.wheel[w]->vertices; i++) {
@@ -319,6 +453,7 @@ int nfs3_model_make(const Nfs3Car *car, const uint8_t *tga, size_t tga_len, doub
             ground = y < ground ? y : ground;
         }
     const double mesh_base = (double)(near.wheel[0]->centre[2] + near.wheel[1]->centre[2] - near.wheel[2]->centre[2] - near.wheel[3]->centre[2]) / 2;
+    out->high_stakes = car->high_stakes, out->open_car = open, out->discarded = discard;
     out->scale = UNITS_PER_METRE * (wheelbase > 0 && mesh_base > 0 ? wheelbase / mesh_base : 0.955);
     int width = 0, height = 0;
     uint8_t *rgba = tga_rgba(tga, tga_len, &width, &height, err);
@@ -332,8 +467,12 @@ int nfs3_model_make(const Nfs3Car *car, const uint8_t *tga, size_t tga_len, doub
     out->wheel = wheel_picture(car, near.wheel[0], 0, rgba, width, height, &out->wheel_len);
     const PngResult r = png_write_rgba(rgba, (uint32_t)width, (uint32_t)height, &out->png, &out->png_len);
     free(rgba);
-    out->high = obj_of(car, &near, ground);
-    out->low = obj_of(car, &far, ground);
+    out->high = obj_of(car, &near, ground, discard);
+    out->low = obj_of(car, &far, ground, discard);
+    if (discard && !glass_make(interior, out, err)) {
+        nfs3_model_free(out);
+        return 0;
+    }
     if (r != PNG_OK || out->high == NULL || out->low == NULL || (masked && out->mask == NULL) || out->wheel == NULL) {
         exchange_fail(err, "out of memory");
         nfs3_model_free(out);
@@ -348,5 +487,7 @@ void nfs3_model_free(Nfs3Model *model)
     png_free(model->png);
     png_free(model->mask);
     png_free(model->wheel);
+    png_free(model->glass);
+    png_free(model->glass_mask);
     memset(model, 0, sizeof *model);
 }

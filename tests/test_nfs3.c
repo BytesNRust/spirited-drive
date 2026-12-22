@@ -471,6 +471,7 @@ static size_t make_hs_viv(uint8_t *v, size_t cap)
     make_bank(own, 0), make_bank(other, 0);
     le32(own + 20, 0), le32(own + 24, 0);
     const size_t fce_size = make_full_fce4(fce);
+    le32(fce + 0x2038 + (FULL_TRIANGLE_AT - HEAD) + 28, 0x2a);   /* the body's first triangle is a window */
     make_tga(tga);
     for (int i = 0; i < 16 * 8; i++) tga[18 + 4 * i + 3] = 223;
     static const char *const COLOURS[] = { "Scarlet", "Sea Blue" };

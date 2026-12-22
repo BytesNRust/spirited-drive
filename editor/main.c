@@ -447,8 +447,8 @@ static int run(App *a, const Options *o)
         if (a->import_dialog) {   /* Import a model's Choose... (a headless run types the paths) */
             const int pick = a->import_dialog;
             a->import_dialog = 0;
-            const char *from = pick == 1 ? a->import_obj : pick == 2 ? a->import_low : pick == 5 ? a->kit_obj : pick == 6 ? a->wheel_png : a->import_textures;
-            if (!headless) editor_import_dialog_start(win, from, pick == 1 ? APP_ACT_IMPORT_OBJ_PICK : pick == 2 ? APP_ACT_IMPORT_LOW_PICK : pick == 4 ? APP_ACT_IMPORT_PNG_PICK : pick == 5 ? APP_ACT_KIT_OBJ_PICK : pick == 6 ? APP_ACT_IMPORT_WHEEL_PICK : APP_ACT_IMPORT_TEXTURES_PICK);
+            const char *from = pick == 1 ? a->import_obj : pick == 2 ? a->import_low : pick == 5 ? a->kit_obj : pick == 6 ? a->wheel_png : pick == 7 ? a->glass_png : a->import_textures;
+            if (!headless) editor_import_dialog_start(win, from, pick == 1 ? APP_ACT_IMPORT_OBJ_PICK : pick == 2 ? APP_ACT_IMPORT_LOW_PICK : pick == 4 ? APP_ACT_IMPORT_PNG_PICK : pick == 5 ? APP_ACT_KIT_OBJ_PICK : pick == 6 ? APP_ACT_IMPORT_WHEEL_PICK : pick == 7 ? APP_ACT_IMPORT_GLASS_PICK : APP_ACT_IMPORT_TEXTURES_PICK);
         }
         if (a->photo_dialog) {   /* the Car window's Add photo... (a headless run has --add-photo) */
             a->photo_dialog = 0;

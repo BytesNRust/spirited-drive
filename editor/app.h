@@ -98,6 +98,7 @@ typedef enum {
     APP_ACT_IMPORT_TEXTURES_PICK,
     APP_ACT_KIT_OBJ_PICK,    /* and the OBJ of the Scenery step's «Add the model» */
     APP_ACT_IMPORT_WHEEL_PICK, /* and the picture of «Wheels...» */
+    APP_ACT_IMPORT_GLASS_PICK, /* and the glass picture of a High Stakes car (Import, Need for Speed III cars) */
     APP_ACT_IMPORT_PNG_PICK, /* and the PNG of «Add texture…» and «Resize…» */
     APP_ACT_SHOT_PICK /* main.c's file dialog is on screen for a catalogue picture (a->catalogue.pick asks for it) */
 } AppAction;
@@ -255,7 +256,8 @@ typedef struct {
     int import_keep_size;        /* ...and Keep size: the PDN keeps the body's size */
     CatalogueUi catalogue;       /* Deliver > Catalogue (app_catalogue.c) */
     char open_url[4096];         /* an address main.c opens in the browser and clears */
-    int import_dialog;           /* its Choose... buttons ask main.c for a picker: 1 the OBJ, 2 the far OBJ, 3 the textures folder, 4 a texture's PNG, 5 the Scenery step's OBJ, 6 a wheel's picture; main.c takes it back to 0 */
+    int import_dialog;           /* its Choose... buttons ask main.c for a picker: 1 the OBJ, 2 the far OBJ, 3 the textures folder, 4 a texture's PNG, 5 the Scenery step's OBJ, 6 a wheel's picture, 7 a car's glass picture; main.c takes it back to 0 */
+    char glass_png[APP_PATH];    /* the glass picture for High Stakes imports (import_popup.cpp) */
     char wheel_png[APP_PATH];     /* the Model window's Wheels...: the picture of a wheel ("": the pictures stay) */
     int wheel_percent;           /* ...and the size, percent of the present one (0: 100) */
     char tex_name[8], tex_png[APP_PATH], tex_size[16];   /* the fields of «Add texture…» and «Resize…» (mask_panel.cpp) */

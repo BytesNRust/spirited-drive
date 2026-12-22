@@ -84,6 +84,32 @@ for disc in "$work/hs" "$work/hs.iso"; do
     [ ! -e "$piece/engine_off.wav" ] || fail "High Stakes' one engine loop plays off the throttle too"
     "$studio" validate "$piece" > "$work/out" 2>&1 || fail "High Stakes' piece does not validate"
 done
+# High Stakes' windows: by default the interior is left out and they take a dark glass, its own texture with the glass's shine
+hs="$work/piece-hs"
+for line in interior=discard "glass=#202834"; do grep -qx "$line" "$hs/mod.ini" || fail "mod.ini has no $line"; done
+for mask in glas_mask.png glas_lo_mask.png; do [ -s "$hs/car_masks/NSTAK/$mask" ] || fail "no $mask: the glass would not shine"; done
+! grep -q '^interior=' "$work/piece-disc/mod.ini" || fail "an NFS III car says what became of its interior"
+hs_import() { piece="$work/$1"; shift; "$studio" nfs3 import "$work/hs" STAK "$piece" --data "$original" --port-data "$port" "$@" > "$work/out" 2>&1; }
+hs_import hs-keep --interior keep || fail "--interior keep failed"
+grep -qx interior=keep "$work/hs-keep/mod.ini" || fail "the card does not say the interior is kept"
+! grep -q '^glass=' "$work/hs-keep/mod.ini" || fail "a kept interior has a glass on the card"
+[ ! -e "$work/hs-keep/car_masks/NSTAK/glas_mask.png" ] || fail "a kept interior has a glass mask"
+"$studio" validate "$work/hs-keep" > "$work/out" 2>&1 || fail "the kept interior does not validate"
+hs_import hs-green --glass '#0ac81e' || fail "--glass with a colour failed"
+grep -qx "glass=#0ac81e" "$work/hs-green/mod.ini" || fail "the card does not say the glass's colour"
+! cmp -s "$(find "$hs" -name NSTAK.CFM)" "$(find "$work/hs-green" -name NSTAK.CFM)" || fail "--glass changed nothing"
+hs_import hs-texture --glass texture || fail "--glass texture failed"
+grep -qx glass=texture "$work/hs-texture/mod.ini" || fail "the card does not say the glass picture"
+"$studio" validate "$work/hs-texture" > "$work/out" 2>&1 || fail "the glass picture's piece does not validate"
+hs_import hs-own --glass-png "$work/piece-disc/photo1.png" && fail "a glass picture of 320 wide passed"
+grep -q 'at most 256' "$work/out" || fail "it does not say why the picture is refused"
+[ ! -e "$work/hs-own" ] || fail "a refused glass left a piece"
+hs_import hs-own --glass-png "$hs/card.png" && fail "a glass picture of 309 wide passed"
+hs_import hs-own --glass-png "$work/nowhere.png" && fail "a glass picture that is not there passed"
+hs_import hs-bad --interior maybe && fail "--interior maybe passed"
+hs_import hs-bad --glass red && fail "--glass red passed"
+grep -q -- '--glass' "$work/out" || fail "the refusal does not name --glass"
+[ ! -e "$work/hs-bad" ] || fail "a refused option left a piece"
 # a traffic car has no gearing and no sounds: it keeps the donor's; a police car brings its sounds
 "$studio" nfs3 import "$work/disc.iso" t003 "$work/traffic" --data "$original" --port-data "$port" > "$work/out" 2>&1 || fail "the traffic car was not imported"
 grep -q "no gearing" "$work/out" || fail "it does not say the donor's physics stay"
