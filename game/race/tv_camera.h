@@ -1,0 +1,49 @@
+#ifndef TNFS_GAME_TV_CAMERA_H
+#define TNFS_GAME_TV_CAMERA_H
+
+/* port (tv_cameras): the television cameras of a Restomod replay. A camera is a function of the road, the watched car's
+ * place and the replay's clock: it keeps no state, draws no random number and writes nothing of the race, so what is
+ * watched never changes what happens. Posts stand by the road and turn and zoom to follow the car; the helicopter is
+ * tied to it. */
+
+#include <stdint.h>
+
+#include "core/formats/tri.h"
+
+typedef enum {
+    TV_SHOT_PAN,          /* a post by the road that turns and zooms after the car */
+    TV_SHOT_FIXED,        /* a post that holds its frame and lets the car drive through it */
+    TV_SHOT_HELI_SIDE,
+    TV_SHOT_HELI_FRONT,
+    TV_SHOTS,
+} TvShot;
+
+/* what the replay's camera button chooses, in the order it goes round */
+typedef enum {
+    TV_CHOICE_AUTO,
+    TV_CHOICE_PAN,
+    TV_CHOICE_FIXED,
+    TV_CHOICE_HELI_SIDE,
+    TV_CHOICE_HELI_FRONT,
+    TV_CHOICE_CLASSIC,    /* the original's cameras, until they come round */
+} TvChoice;
+
+typedef TriNode (*TvNodeAt)(const void *road, int32_t node);   /* node: any value, wrapped by the road */
+
+typedef struct {
+    int32_t x, y, z;      /* 16.16 */
+    int32_t node;         /* the road node it is drawn at */
+} TvTarget;
+
+typedef struct {
+    int32_t position[3];  /* 16.16 */
+    int32_t yaw, pitch;   /* 24-bit angles, as PortedCamera's */
+    int32_t node;         /* the road node the track is drawn from; not wrapped */
+    int32_t fov;          /* degrees */
+} TvCamera;
+
+TvCamera tv_camera_at(TvNodeAt at, const void *road, TvShot shot, TvTarget car, int32_t tick);
+/* the automatic director: the shot for a car at `node`, the same for the whole stretch of one post */
+TvShot tv_camera_auto(int circuit, int32_t node);
+
+#endif
