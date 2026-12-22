@@ -3,6 +3,7 @@
 #ifndef TNFS_EDITOR_DISC_LIST_H
 #define TNFS_EDITOR_DISC_LIST_H
 
+#include "car_new_kit.h"
 #include "studio/disc_car.h"
 
 #include <stddef.h>
@@ -32,8 +33,9 @@ void disc_list_free(DiscList *list);
 /* how many rows are ticked, can be imported and have not been tried */
 int disc_list_waiting(const DiscList *list);
 /* Imports the first of them into `cars_dir` over the car of `donor` and says what happened in its `result`; 0 when there was none.
- * `wheel_size` is for the Need for Speed discs. */
-int disc_list_import_next(DiscList *list, const char *disc, const char *cd, const char *port, const char *cars_dir, const char *donor, int wheel_size);
+ * `wheel_size` is for the Need for Speed discs, `interior` for High Stakes cars. */
+int disc_list_import_next(DiscList *list, const char *disc, const char *cd, const char *port, const char *cars_dir, const char *donor, int wheel_size,
+                          const CarInterior *interior);
 
 #ifdef __cplusplus
 }

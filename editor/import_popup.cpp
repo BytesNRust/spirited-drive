@@ -13,6 +13,7 @@ extern "C" {
 }
 #include "imgui.h"
 #include "ui_probe.h"
+#include "help_marker.h"
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -120,6 +121,66 @@ CarSource g_disc[DISC_KINDS] = {
 };
 int g_donor;                 // car_piece_word_of_model
 int g_wheel_size = 100;
+int g_keep_interior;                             // High Stakes: the choice, and the glass of a car whose cabin is left out
+int g_glass = CAR_GLASS_COLOUR;
+float g_glass_rgb[3] = { 32 / 255.0f, 40 / 255.0f, 52 / 255.0f };   // nfs3_interior_default
+
+CarInterior chosen_interior(const App *a)
+{
+    CarInterior in = { g_keep_interior, g_glass, {}, a->glass_png };
+    for (int i = 0; i < 3; ++i) in.colour[i] = (unsigned char)(g_glass_rgb[i] * 255.0f + 0.5f);
+    return in;
+}
+
+// «Interior» and «Glass», shaded on a disc with no High Stakes car
+void interior_controls(App *a, const CarSource &c)
+{
+    bool high_stakes = false;
+    for (int i = 0; i < c.list.count; ++i) high_stakes = high_stakes || c.list.row[i].car.high_stakes != 0;
+    const char *const why = high_stakes ? nullptr : "Only High Stakes cars keep their cabin apart: these have it inside the body.";
+    static const char *const INTERIOR[] = { "Discard", "Keep" };
+    static const char *const INTERIOR_PROBE[] = { "nfs3_interior_discard", "nfs3_interior_keep" };
+    static const char *const GLASS[] = { "Colour", "Texture", "Own picture" };
+    static const char *const GLASS_PROBE[] = { "nfs3_glass_colour", "nfs3_glass_texture", "nfs3_glass_picture" };
+    ImGui::BeginDisabled(!high_stakes || a->import_running != 0);
+    ImGui::SetNextItemWidth(160.0f);
+    if (ImGui::BeginCombo("Interior", INTERIOR[g_keep_interior])) {
+        for (int i = 0; i < 2; ++i) {
+            if (ImGui::Selectable(INTERIOR[i], i == g_keep_interior)) g_keep_interior = i;
+            ui_probe(INTERIOR_PROBE[i]);
+        }
+        ImGui::EndCombo();
+    }
+    ui_probe("nfs3_interior");
+    ImGui::EndDisabled();
+    why_disabled(why);
+    ImGui::SameLine();
+    help_marker("Discard leaves out the cabin and the driver and paints the windows, as the game's own cars have them; an open car keeps its cabin. "
+                "Keep shows the cabin through clear glass.");
+    if (!high_stakes || g_keep_interior) return;
+    ImGui::BeginDisabled(a->import_running != 0);
+    ImGui::SameLine();
+    ImGui::SetNextItemWidth(160.0f);
+    if (ImGui::BeginCombo("Glass", GLASS[g_glass])) {
+        for (int i = 0; i < 3; ++i) {
+            if (ImGui::Selectable(GLASS[i], i == g_glass)) g_glass = i;
+            ui_probe(GLASS_PROBE[i]);
+        }
+        ImGui::EndCombo();
+    }
+    ui_probe("nfs3_glass");
+    if (g_glass == CAR_GLASS_COLOUR) {
+        ImGui::SameLine();
+        ImGui::ColorEdit3("##glass_rgb", g_glass_rgb, ImGuiColorEditFlags_NoInputs | ImGuiColorEditFlags_NoLabel);
+    } else if (g_glass == CAR_GLASS_PICTURE) {
+        ImGui::SetNextItemWidth(ImGui::GetFontSize() * 14);
+        ImGui::InputText("##glass_png", a->glass_png, sizeof a->glass_png);
+        ui_probe("nfs3_glass_png");
+        ImGui::SameLine();
+        if (ImGui::Button("Choose...##glass")) a->import_dialog = 7;
+    }
+    ImGui::EndDisabled();
+}
 
 void cars_free()
 {
@@ -176,7 +237,8 @@ void import_one_car(App *a, int kind)
         return;
     }
     snprintf(cars, sizeof cars, "%s/cars", a->workspace);
-    (void)disc_list_import_next(&c.list, a->source[c.source], a->export_src.cd, a->data_dir, cars, car_piece_word_of_model(g_donor), g_wheel_size);
+    const CarInterior interior = chosen_interior(a);
+    (void)disc_list_import_next(&c.list, a->source[c.source], a->export_src.cd, a->data_dir, cars, car_piece_word_of_model(g_donor), g_wheel_size, &interior);
     app_workspace_refresh(a);
     a->library_stale = 1;
     if (disc_list_waiting(&c.list) > 0) return;
@@ -252,12 +314,15 @@ bool cars_tab(App *a, int kind)
         ui_probe(probe);
     }
     ImGui::EndDisabled();
+    if (kind == DISC_NFS3) interior_controls(a, c);
     const int waiting = disc_list_waiting(&c.list);
     if (a->import_running) ImGui::Text("Importing, %d to go...", waiting);
     else ImGui::TextUnformatted("Imported cars appear in My projects, to retouch like a clone.");
     char label[48];
     snprintf(label, sizeof label, "Import %d car%s###go", waiting, waiting == 1 ? "" : "s");
-    ImGui::BeginDisabled(waiting == 0 || a->import_running != 0);
+    // a picture still to be chosen: nothing to paint the glass with
+    const bool no_picture = kind == DISC_NFS3 && !g_keep_interior && g_glass == CAR_GLASS_PICTURE && a->glass_png[0] == '\0';
+    ImGui::BeginDisabled(waiting == 0 || a->import_running != 0 || no_picture);
     if (ImGui::Button(label)) a->import_running = 1;
     snprintf(probe, sizeof probe, "%s_go", c.probe);
     ui_probe(probe);

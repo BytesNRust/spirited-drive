@@ -15,7 +15,7 @@ static int checks, failures;
 #define CHECK(c) do { checks++; if (!(c)) { failures++; printf("FAIL %s:%d: %s\n", __FILE__, __LINE__, #c); } } while (0)
 
 /* a body of two triangles (one of them double-sided), a medium body of one, four wheels of a square each; wheelbase 2 m in the mesh */
-enum { PARTS = 6, EXTRA = 3, VERTS = 3 + 3 + 4 * 4 + 3 * EXTRA, TRIS = 2 + 1 + 4 * 2 + EXTRA };
+enum { PARTS = 6, EXTRA = 3, VERTS = 3 + 3 + 4 * 4 + 3 * EXTRA + 8, TRIS = 2 + 1 + 4 * 2 + EXTRA + 8 };   /* the 8 more: the High Stakes car's */
 static float vertices[VERTS][3];
 static Nfs3Triangle triangles[TRIS];
 static Nfs3Car car;
@@ -85,6 +85,145 @@ static int faces_of(const ObjModel *m, int object)
     return n;
 }
 
+/* a High Stakes car: the body's second triangle and the far body's are windows (flags 0x28 and more), a slot over the rear is see-through
+ * but no window (0x8), and the cabin, the driver, their head and the mirrors are parts of their own, a triangle each */
+static void make_hs_car(void)
+{
+    static const float body[4][3] = { { -1, 0, 0 }, { 1, 0, 0 }, { 0, 0.5f, 1 }, { 0, 0.6f, -1 } };
+    static const float one[3][3] = { { -0.2f, 0, 0 }, { 0.2f, 0, 0 }, { 0, 0.2f, 0 } };
+    static const float square[4][3] = { { 0, -0.3f, -0.3f }, { 0, 0.3f, -0.3f }, { 0, 0.3f, 0.3f }, { 0, -0.3f, 0.3f } };
+    static const char *const PIECE[5] = { ":OC", ":OD", ":OH", ":OLM", ":ORM" };
+    memset(&car, 0, sizeof car);
+    nv = nt = 0;
+    car.vertices = vertices, car.triangles = triangles, car.high_stakes = 1;
+    part("high body", 0, 0.5f, 0, body, 4, 3, 0x2a);
+    triangles[2].flags = 0x8;
+    part("medium body", 0, 0.5f, 0, body, 3, 1, 0);
+    triangles[nt - 1].flags = 0x6a;
+    for (int i = 0; i < 5; i++) part(PIECE[i], 0, 0.2f, 0, one, 3, 1, 0);
+    part("wheel HLFW", -0.9f, 0.3f, 1, square, 4, 2, 0);
+    part("wheel HRFW", 0.9f, 0.3f, 1, square, 4, 2, 0);
+    part("wheel HLRW", -0.9f, 0.3f, -1, square, 4, 2, 0);
+    part("wheel HRRW", 0.9f, 0.3f, -1, square, 4, 2, 0);
+    car.n_vertices = nv, car.n_triangles = nt;
+    car.n_colours = 1;
+    car.primary[0] = (Nfs3Colour){ 0, 255, 255, 0 };
+}
+
+/* the faces of the OBJ's body (both ways' object too) that take the material `name` */
+static int faces_with(const char *obj, const char *name)
+{
+    ObjModel m;
+    ExchangeError err = { { 0 } };
+    static const char MTL[] = NFS3_MODEL_MTL NFS3_MODEL_GLASS_MTL;
+    if (!obj_read((const uint8_t *)obj, strlen(obj), (const uint8_t *)MTL, strlen(MTL), &m, &err)) return -1;
+    int n = 0;
+    for (uint32_t i = 0; i < m.face_count; i++)
+        n += strncmp(m.objects[m.faces[i].object].name, "wheel", 5) != 0 && m.faces[i].material >= 0 && strcmp(m.materials[m.faces[i].material].name, name) == 0;
+    obj_free(&m);
+    return n;
+}
+
+/* the picture's first texel; `solid` 1 when every texel is that one, opaque */
+static void glass_of(const uint8_t *png, size_t len, uint8_t first[3], int *solid, int *opaque)
+{
+    PngImage image;
+    first[0] = first[1] = first[2] = 0, *solid = *opaque = 0;
+    if (png == NULL || png_read(png, len, &image) != PNG_OK) return;
+    memcpy(first, image.pixels, 3);
+    *solid = *opaque = 1;
+    for (size_t i = 0; i < (size_t)image.width * image.height; i++) {
+        if (memcmp(image.pixels + 4 * i, first, 3) != 0) *solid = 0;
+        if (image.pixels[4 * i + 3] != 255) *opaque = 0;
+    }
+    png_free(image.pixels);
+}
+
+static void high_stakes_interior(const uint8_t *tga, size_t len)
+{
+    make_hs_car();
+    Nfs3Model m;
+    ExchangeError err = { { 0 } };
+    uint8_t c[3];
+    int solid, opaque;
+
+    /* by default the cabin, the driver and the head are left out, and the windows of both models take a solid dark glass */
+    CHECK(nfs3_model_make(&car, tga, len, 1.9, NULL, &m, &err));
+    CHECK(m.high != NULL && faces_with(m.high, "body") == 4 && faces_with(m.high, "glas") == 1);   /* body, slot, two mirrors; a window */
+    CHECK(m.low != NULL && faces_with(m.low, "body") == 0 && faces_with(m.low, "glas") == 1);
+    glass_of(m.glass, m.glass_len, c, &solid, &opaque);
+    CHECK(solid && opaque && c[0] < 80 && c[1] < 80 && c[2] < 96);
+    PngImage mask;
+    CHECK(m.glass_mask != NULL && png_read(m.glass_mask, m.glass_mask_len, &mask) == PNG_OK);
+    if (m.glass_mask != NULL) {
+        CHECK(mask.pixels[0] == 128 && mask.pixels[1] == 128 && mask.pixels[2] == 128 && mask.pixels[3] == 255);   /* the glass's shine */
+        png_free(mask.pixels);
+    }
+    nfs3_model_free(&m);
+
+    /* kept: everything as the disc has it */
+    Nfs3Interior interior;
+    nfs3_interior_default(&interior);
+    interior.choice = NFS3_INTERIOR_KEEP;
+    CHECK(nfs3_model_make(&car, tga, len, 1.9, &interior, &m, &err));
+    CHECK(m.high != NULL && faces_with(m.high, "body") == 8 && faces_with(m.high, "glas") == 0);
+    CHECK(m.low != NULL && faces_with(m.low, "body") == 1 && m.glass == NULL && m.glass_mask == NULL);
+    nfs3_model_free(&m);
+
+    /* a colour of one's own */
+    nfs3_interior_default(&interior);
+    interior.colour[0] = 10, interior.colour[1] = 200, interior.colour[2] = 30;
+    CHECK(nfs3_model_make(&car, tga, len, 1.9, &interior, &m, &err));
+    glass_of(m.glass, m.glass_len, c, &solid, &opaque);
+    CHECK(solid && opaque && c[0] == 10 && c[1] == 200 && c[2] == 30);
+    nfs3_model_free(&m);
+
+    /* Studio's glass picture: dark, with a highlight */
+    nfs3_interior_default(&interior);
+    interior.texture = 1;
+    CHECK(nfs3_model_make(&car, tga, len, 1.9, &interior, &m, &err));
+    glass_of(m.glass, m.glass_len, c, &solid, &opaque);
+    CHECK(m.glass != NULL && !solid && opaque);
+    nfs3_model_free(&m);
+
+    /* the modder's picture, made opaque; one that is no PNG is refused */
+    const uint8_t texel[4] = { 90, 60, 30, 10 };
+    uint8_t *own = NULL;
+    size_t own_len = 0;
+    CHECK(png_write_rgba(texel, 1, 1, &own, &own_len) == PNG_OK);
+    nfs3_interior_default(&interior);
+    interior.png = own, interior.png_len = own_len;
+    CHECK(nfs3_model_make(&car, tga, len, 1.9, &interior, &m, &err));
+    glass_of(m.glass, m.glass_len, c, &solid, &opaque);
+    CHECK(solid && opaque && c[0] == 90 && c[1] == 60 && c[2] == 30);
+    nfs3_model_free(&m);
+    png_free(own);
+    interior.png = (const uint8_t *)"no", interior.png_len = 2;
+    CHECK(!nfs3_model_make(&car, tga, len, 1.9, &interior, &m, &err) && strstr(err.message, "glass") != NULL && m.high == NULL);
+
+    /* an open car has no roof over the driver's head: without its cabin it would be a hole, so it is kept unless asked for */
+    make_hs_car();
+    car.parts[4].centre[1] = 1.4f;   /* :OH, above the body */
+    CHECK(nfs3_model_make(&car, tga, len, 1.9, NULL, &m, &err));
+    CHECK(m.open_car && !m.discarded && m.glass == NULL && m.high != NULL && faces_with(m.high, "body") == 8);
+    nfs3_model_free(&m);
+    nfs3_interior_default(&interior);
+    interior.choice = NFS3_INTERIOR_DISCARD;
+    CHECK(nfs3_model_make(&car, tga, len, 1.9, &interior, &m, &err));
+    CHECK(m.open_car && m.discarded && m.glass != NULL && faces_with(m.high, "body") == 4);
+    nfs3_model_free(&m);
+    make_hs_car();
+    CHECK(nfs3_model_make(&car, tga, len, 1.9, NULL, &m, &err));
+    CHECK(!m.open_car && m.discarded);
+    nfs3_model_free(&m);
+
+    /* NFS III has no window marks and its cabin in the body: the car is as it is */
+    car.high_stakes = 0;
+    CHECK(nfs3_model_make(&car, tga, len, 1.9, NULL, &m, &err));
+    CHECK(m.glass == NULL && m.high != NULL && faces_with(m.high, "glas") == 0 && faces_with(m.high, "body") == 3);
+    nfs3_model_free(&m);
+}
+
 int main(void)
 {
     make_car();
@@ -92,7 +231,7 @@ int main(void)
     const size_t len = make_tga(tga);
     Nfs3Model m;
     ExchangeError err = { { 0 } };
-    CHECK(nfs3_model_make(&car, tga, len, 1.9, &m, &err));
+    CHECK(nfs3_model_make(&car, tga, len, 1.9, NULL, &m, &err));
     if (!m.high) { printf("%s\n%d checks, %d failures\n", err.message, checks, failures); return 1; }
     CHECK(fabs(m.scale - 130.0 * 1.9 / 2.0) < 0.01);
 
@@ -102,7 +241,7 @@ int main(void)
     /* a colour out of range in the file (a damaged or edited disc) is clamped, not read outside the hue table */
     car.primary[0] = (Nfs3Colour){ -100, -5, 900, 0 };
     Nfs3Model wild;
-    CHECK(nfs3_model_make(&car, tga, len, 1.9, &wild, &err));
+    CHECK(nfs3_model_make(&car, tga, len, 1.9, NULL, &wild, &err));
     CHECK(wild.ramp[0] <= 63 && wild.ramp[0] == wild.ramp[1] && wild.ramp[1] == wild.ramp[2]);   /* no saturation: grey */
     nfs3_model_free(&wild);
     car.primary[0] = (Nfs3Colour){ 0, 255, 255, 0 };
@@ -150,7 +289,7 @@ int main(void)
     /* the car's own wheel, pictured from outside: the left front wheel's texels, here the TGA's blue top */
     for (int k = car.parts[2].first_triangle; k < car.parts[2].first_triangle + 2; k++)
         for (int c = 0; c < 3; c++) triangles[k].t[c] = 0.8f + 0.05f * (float)c;
-    CHECK(nfs3_model_make(&car, tga, len, 1.9, &m, &err));
+    CHECK(nfs3_model_make(&car, tga, len, 1.9, NULL, &m, &err));
     PngImage pic;
     CHECK(m.wheel != NULL && png_read(m.wheel, m.wheel_len, &pic) == PNG_OK && pic.width == pic.height && pic.width >= 64);
     if (m.wheel != NULL) {
@@ -165,7 +304,7 @@ int main(void)
     car.primary[1] = (Nfs3Colour){ 170, 255, 255, 0 };   /* blue */
     car.primary[2] = car.primary[0];                     /* red again */
     car.primary[3] = (Nfs3Colour){ 170, 255, 200, 0 };   /* another blue */
-    CHECK(nfs3_model_make(&car, tga, len, 1.9, &m, &err));
+    CHECK(nfs3_model_make(&car, tga, len, 1.9, NULL, &m, &err));
     CHECK(strcmp(m.paints, "Red:ff0000,Blue:0000ff,Blue 2:0000c8") == 0);
     PngImage mask;
     CHECK(m.mask != NULL && png_read(m.mask, m.mask_len, &mask) == PNG_OK && mask.width == 4 && mask.height == 4);
@@ -180,7 +319,7 @@ int main(void)
     /* the disc's own names; a colour with none is named by its hue, a name said twice gets a number */
     snprintf(car.colour_name[0], sizeof car.colour_name[0], "Rosso Corsa");
     snprintf(car.colour_name[3], sizeof car.colour_name[3], "rosso corsa");
-    CHECK(nfs3_model_make(&car, tga, len, 1.9, &m, &err));
+    CHECK(nfs3_model_make(&car, tga, len, 1.9, NULL, &m, &err));
     CHECK(strcmp(m.paints, "Rosso Corsa:ff0000,Blue:0000ff,rosso corsa 2:0000c8") == 0);
     nfs3_model_free(&m);
     memset(car.colour_name, 0, sizeof car.colour_name);
@@ -194,7 +333,7 @@ int main(void)
     static const char *const ODD[PARTS] = { "hi body", "Med Falcon", "medium l front wheel", "medium r front wheel", "medium l rear wheel",
                                             "medium r rear wheel" };
     for (int i = 0; i < PARTS; i++) snprintf(car.parts[i].name, sizeof car.parts[i].name, "%s", ODD[i]);
-    CHECK(nfs3_model_make(&car, tga, len, 1.9, &m, &err));
+    CHECK(nfs3_model_make(&car, tga, len, 1.9, NULL, &m, &err));
     if (m.high != NULL) {
         CHECK(obj_read((const uint8_t *)m.high, strlen(m.high), (const uint8_t *)NFS3_MODEL_MTL, strlen(NFS3_MODEL_MTL), &high, &err));
         CHECK(obj_read((const uint8_t *)m.low, strlen(m.low), (const uint8_t *)NFS3_MODEL_MTL, strlen(NFS3_MODEL_MTL), &low, &err));
@@ -211,7 +350,7 @@ int main(void)
     car.n_colours = 2;
     car.primary[1] = (Nfs3Colour){ 170, 255, 255, 0 };
     for (int x = 0; x < 4; x++) tga[18 + x * 4 + 3] = x < 2 ? 223 : 224, tga[18 + 2 * 16 + x * 4 + 3] = 164, tga[18 + 2 * 16 + x * 4] = 200;
-    CHECK(nfs3_model_make(&car, tga, len, 1.9, &m, &err));
+    CHECK(nfs3_model_make(&car, tga, len, 1.9, NULL, &m, &err));
     PngImage hs_image, hs_mask;
     CHECK(m.png != NULL && png_read(m.png, m.png_len, &hs_image) == PNG_OK);
     CHECK(m.mask != NULL && png_read(m.mask, m.mask_len, &hs_mask) == PNG_OK);
@@ -233,7 +372,10 @@ int main(void)
         car.high_stakes = hs;
         for (int i = 0; i < EXTRA; i++) part(PIECES[i], 0, 1.0f + (float)i, 0, piece, 3, 1, 0);
         car.n_vertices = nv, car.n_triangles = nt;
-        CHECK(nfs3_model_make(&car, tga, len, 1.9, &m, &err));
+        Nfs3Interior kept;
+        nfs3_interior_default(&kept);
+        kept.choice = NFS3_INTERIOR_KEEP;
+        CHECK(nfs3_model_make(&car, tga, len, 1.9, &kept, &m, &err));
         ObjModel near, away;
         if (m.high != NULL && obj_read((const uint8_t *)m.high, strlen(m.high), (const uint8_t *)NFS3_MODEL_MTL, strlen(NFS3_MODEL_MTL), &near, &err)) {
             CHECK(faces_of(&near, object_named(&near, "body")) == (hs ? 3 : 1));
@@ -252,9 +394,10 @@ int main(void)
     make_car();
 
     car.n_parts = PARTS - 1;   /* a wheel missing */
-    CHECK(!nfs3_model_make(&car, tga, len, 0, &m, &err) && m.high == NULL && strstr(err.message, "wheel"));
+    CHECK(!nfs3_model_make(&car, tga, len, 0, NULL, &m, &err) && m.high == NULL && strstr(err.message, "wheel"));
     car.n_parts = PARTS;
-    CHECK(!nfs3_model_make(&car, tga, 40, 0, &m, &err) && m.png == NULL);
+    CHECK(!nfs3_model_make(&car, tga, 40, 0, NULL, &m, &err) && m.png == NULL);
+    high_stakes_interior(tga, len);
     printf("%d checks, %d failures\n", checks, failures);
     return failures != 0;
 }

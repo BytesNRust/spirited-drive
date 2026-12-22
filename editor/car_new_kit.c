@@ -207,7 +207,8 @@ static int donor_look(const char *kit, const char *cd, const char *cars_dir, int
 
 /* <cars_dir>/<id> from a car of a disc: `tnfs-studio <maker> import` into a piece (`command`, its own arguments after DISC COD PIECE), then `car kit` */
 static int disc_car_kit(int (*maker)(int, char **, ExchangeError *), const char *command, const char *disc, const char *code, const char *cd, const char *port,
-                        const char *cars_dir, const char *template_word, const char *id, int wheel_size, char *why, size_t why_cap)
+                        const char *cars_dir, const char *template_word, const char *id, int wheel_size, const CarInterior *interior, char *why,
+                        size_t why_cap)
 {
     char kit[PATH], piece[PATH], tmp[PATH];
     if (snprintf(kit, sizeof kit, "%s/%s", cars_dir, id) >= (int)sizeof kit || snprintf(piece, sizeof piece, "%s.piece", kit) >= (int)sizeof piece ||
@@ -220,8 +221,19 @@ static int disc_car_kit(int (*maker)(int, char **, ExchangeError *), const char 
     snprintf(p, sizeof p, "%s", disc), snprintf(c, sizeof c, "%s", code), snprintf(d, sizeof d, "%s", cd), snprintf(port_dir, sizeof port_dir, "%s", port);
     snprintf(t, sizeof t, "%s", template_word), snprintf(i, sizeof i, "%s", id), snprintf(o, sizeof o, "%s", piece);
     snprintf(size, sizeof size, "%d", wheel_size);
-    char *argv[] = { m, "import", p, c, o, "--donor", t, "--id", i, "--data", d, "--port-data", port_dir, "--force", "--wheel-size", size };
-    const int argc = (int)(sizeof argv / sizeof argv[0]) - (wheel_size > 0 ? 0 : 2);
+    char *argv[24] = { m, "import", p, c, o, "--donor", t, "--id", i, "--data", d, "--port-data", port_dir, "--force" };
+    int argc = 14;
+    if (wheel_size > 0) argv[argc++] = "--wheel-size", argv[argc++] = size;
+    char glass[16] = "texture", png[PATH];
+    if (interior != NULL && interior->keep) argv[argc++] = "--interior", argv[argc++] = "keep";
+    else if (interior != NULL && interior->glass == CAR_GLASS_PICTURE && interior->png != NULL) {
+        snprintf(png, sizeof png, "%s", interior->png);
+        argv[argc++] = "--glass-png", argv[argc++] = png;
+    } else if (interior != NULL) {
+        const unsigned char *rgb = interior->colour;
+        if (interior->glass != CAR_GLASS_TEXTURE && (rgb[0] | rgb[1] | rgb[2]) != 0) snprintf(glass, sizeof glass, "#%02x%02x%02x", rgb[0], rgb[1], rgb[2]);
+        if (interior->glass == CAR_GLASS_TEXTURE || glass[0] == '#') argv[argc++] = "--glass", argv[argc++] = glass;
+    }
     ExchangeError err = { { 0 } };
     int ok = maker(argc, argv, &err);
     ok = ok && car_kit_from_piece(piece, tmp, &err);
@@ -234,21 +246,21 @@ static int disc_car_kit(int (*maker)(int, char **, ExchangeError *), const char 
 }
 
 int car_nfs3_kit(const char *disc, const char *code, const char *cd, const char *port, const char *cars_dir, const char *template_word, const char *id,
-                 int wheel_size, char *why, size_t why_cap)
+                 int wheel_size, const CarInterior *interior, char *why, size_t why_cap)
 {
-    return disc_car_kit(nfs3_command, "nfs3", disc, code, cd, port, cars_dir, template_word, id, wheel_size, why, why_cap);
+    return disc_car_kit(nfs3_command, "nfs3", disc, code, cd, port, cars_dir, template_word, id, wheel_size, interior, why, why_cap);
 }
 
 int car_nfs2_kit(const char *disc, const char *code, const char *cd, const char *port, const char *cars_dir, const char *template_word, const char *id,
                  int wheel_size, char *why, size_t why_cap)
 {
-    return disc_car_kit(nfs2_command, "nfs2", disc, code, cd, port, cars_dir, template_word, id, wheel_size, why, why_cap);
+    return disc_car_kit(nfs2_command, "nfs2", disc, code, cd, port, cars_dir, template_word, id, wheel_size, NULL, why, why_cap);
 }
 
 int car_od1_kit(const char *disc, const char *code, const char *cd, const char *port, const char *cars_dir, const char *template_word, const char *id, char *why,
                 size_t why_cap)
 {
-    return disc_car_kit(od1_command, "od1", disc, code, cd, port, cars_dir, template_word, id, 0, why, why_cap);
+    return disc_car_kit(od1_command, "od1", disc, code, cd, port, cars_dir, template_word, id, 0, NULL, why, why_cap);
 }
 
 /* the empty car: <port>/empty_car (port: the folder art_empty_car_find() names) as it is, its card under the new id, name and stem */

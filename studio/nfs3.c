@@ -37,7 +37,8 @@ enum {
 
 #define USAGE                                                                                                  \
     "usage: tnfs-studio nfs3 list DISC | tnfs-studio nfs3 import DISC COD PIECE [--donor CAR] [--id ID] [--name NAME] " \
-    "[--wheel-size PERCENT] [--data DIR] [--port-data DIR] [--force] | " \
+    "[--wheel-size PERCENT] [--interior keep|discard] [--glass #RRGGBB|texture] [--glass-png FILE] " \
+    "[--data DIR] [--port-data DIR] [--force] | " \
     "tnfs-studio nfs3 track DISC TRKnnn PIECE [--donor SLOT] [--id ID] [--name NAME] [--data DIR] [--force]"
 
 typedef struct {
@@ -211,6 +212,7 @@ static void entry_read(const Disc *disc, const char *code, Nfs3Entry *out)
     memset(out, 0, sizeof *out);
     snprintf(out->code, sizeof out->code, "%.*s", (int)sizeof out->code - 1, code);
     unnamed(out->code, out->name, sizeof out->name);
+    out->high_stakes = disc->high_stakes;
     size_t size = 0, fce_size = 0, eng_size = 0;
     uint8_t *viv = read_viv(disc, code, &size, &err);
     const uint8_t *fce = NULL, *eng = NULL;
@@ -254,8 +256,8 @@ static uint8_t *viv_of(const char *path, const char *code, size_t *size, Exchang
 }
 
 
-static int read_model(const char *path, const char *code, Nfs3Model *model, char *name, size_t name_cap, uint8_t **carp_text, size_t *carp_len,
-                      ExchangeError *err)
+static int read_model(const char *path, const char *code, const Nfs3Interior *interior, Nfs3Model *model, char *name, size_t name_cap,
+                      uint8_t **carp_text, size_t *carp_len, ExchangeError *err)
 {
     size_t size = 0, fce_size = 0, tga_size = 0, carp_size = 0;
     uint8_t *viv = viv_of(path, code, &size, err);
@@ -276,10 +278,56 @@ static int read_model(const char *path, const char *code, Nfs3Model *model, char
     const uint8_t *eng = NULL;
     size_t eng_size = 0;
     if (ok && psx_bigf_member(viv, size, "fedata.eng", &eng, &eng_size)) nfs3_fedata_read(eng, eng_size, name, name_cap, &car);
-    ok = ok && nfs3_model_make(&car, tga, tga_size, wheelbase, model, err);
+    ok = ok && nfs3_model_make(&car, tga, tga_size, wheelbase, interior, model, err);
     nfs3_car_free(&car);
     free(viv);
     return ok;
+}
+
+/* 0 .. 255 from two hex digits, -1 when they are not */
+static int hex_byte(const char *s)
+{
+    int v = 0;
+    for (int i = 0; i < 2; i++) {
+        const int c = tolower((unsigned char)s[i]);
+        if (!isxdigit(c)) return -1;
+        v = v * 16 + (isdigit(c) ? c - '0' : c - 'a' + 10);
+    }
+    return v;
+}
+
+/* --interior, --glass and --glass-png (NULL when not given) as what the model takes; `*png` is the picture's bytes, to be freed */
+static int interior_of(const char *interior_word, const char *glass, const char *glass_png, Nfs3Interior *out, uint8_t **png, ExchangeError *err)
+{
+    nfs3_interior_default(out);
+    if (interior_word != NULL && strcmp(interior_word, "keep") == 0) out->choice = NFS3_INTERIOR_KEEP;
+    else if (interior_word != NULL && strcmp(interior_word, "discard") == 0) out->choice = NFS3_INTERIOR_DISCARD;
+    else if (interior_word != NULL)
+        return exchange_fail(err, "--interior '%s' is not keep or discard", interior_word), 0;
+    if (glass != NULL && strcmp(glass, "texture") == 0) out->texture = 1;
+    else if (glass != NULL) {
+        int rgb[3] = { -1, -1, -1 };
+        for (int k = 0; glass[0] == '#' && strlen(glass) == 7 && k < 3; k++) rgb[k] = hex_byte(glass + 1 + 2 * k);
+        if (rgb[0] < 0 || rgb[1] < 0 || rgb[2] < 0) return exchange_fail(err, "--glass '%s' is not #RRGGBB or texture", glass), 0;
+        for (int k = 0; k < 3; k++) out->colour[k] = (uint8_t)rgb[k];
+    }
+    if (glass_png == NULL) return 1;
+    *png = fsio_read_file(glass_png, &out->png_len, err);
+    out->png = *png;
+    return *png != NULL;
+}
+
+/* what became of a High Stakes car's interior, on its card: a later import repeats it from there */
+static int card_interior(const char *piece, const Nfs3Model *m, const Nfs3Interior *interior, ExchangeError *err)
+{
+    if (!m->high_stakes) return 1;
+    if (m->open_car && !m->discarded && interior->choice == NFS3_INTERIOR_AUTO)
+        fprintf(stderr, "an open car: its interior is kept (--interior discard leaves it out)\n");
+    if (!disc_card_set(piece, "interior", m->discarded ? "discard" : "keep", err)) return 0;
+    if (!m->discarded) return 1;
+    char colour[8];
+    snprintf(colour, sizeof colour, "#%02x%02x%02x", interior->colour[0], interior->colour[1], interior->colour[2]);
+    return disc_card_set(piece, "glass", interior->png != NULL ? "picture" : interior->texture ? "texture" : colour, err);
 }
 
 /* carp.txt over the donor's PBS and PDN, the piece's own copies */
@@ -450,6 +498,7 @@ static int apply_sounds(const char *path, const char *piece, const char *code, E
 static int import(int argc, char **argv, ExchangeError *err)
 {
     const char *disc = NULL, *code = NULL, *piece = NULL, *donor = "viper", *id = NULL, *name = NULL, *data = "original", *port = "data", *wheel_size = "100";
+    const char *interior_word = NULL, *glass = NULL, *glass_png = NULL;
     int force = 0;
     for (int i = 2; i < argc; ++i) {
         const int has_value = i + 1 < argc;
@@ -459,6 +508,9 @@ static int import(int argc, char **argv, ExchangeError *err)
         else if (strcmp(argv[i], "--data") == 0 && has_value) data = argv[++i];
         else if (strcmp(argv[i], "--port-data") == 0 && has_value) port = argv[++i];
         else if (strcmp(argv[i], "--wheel-size") == 0 && has_value) wheel_size = argv[++i];
+        else if (strcmp(argv[i], "--interior") == 0 && has_value) interior_word = argv[++i];
+        else if (strcmp(argv[i], "--glass") == 0 && has_value) glass = argv[++i];
+        else if (strcmp(argv[i], "--glass-png") == 0 && has_value) glass_png = argv[++i];
         else if (strcmp(argv[i], "--force") == 0) force = 1;
         else if (argv[i][0] != '-' && disc == NULL) disc = argv[i];
         else if (argv[i][0] != '-' && code == NULL) code = argv[i];
@@ -489,7 +541,11 @@ static int import(int argc, char **argv, ExchangeError *err)
     uint8_t *carp = NULL;
     size_t carp_len = 0;
     char disc_name[MOD_INI_NAME_MAX + 1] = "";
-    if (!read_model(disc, code, &model, disc_name, sizeof disc_name, &carp, &carp_len, err)) return free(carp), 0;
+    Nfs3Interior interior;
+    uint8_t *picture = NULL;
+    if (!interior_of(interior_word, glass, glass_png, &interior, &picture, err) ||
+        !read_model(disc, code, &interior, &model, disc_name, sizeof disc_name, &carp, &carp_len, err))
+        return free(carp), free(picture), 0;
     char *new_argv[] = { "car", "new", "--template", (char *)donor, "--id", id != NULL ? (char *)id : own_id, "--stem", stem,
                          "--name", name != NULL ? (char *)name : disc_name[0] != '\0' ? disc_name : own_name, "--out", (char *)piece, "--data", (char *)data,
                          "--port-data", (char *)port, "--force" };
@@ -497,8 +553,9 @@ static int import(int argc, char **argv, ExchangeError *err)
     const int ok = car_command(new_argc, new_argv, err) && disc_import_model(piece, donor, data, wheel_size, &model, err) &&
                    disc_apply_paints(piece, stem, &model, err) && apply_photos(disc, code, piece, err) &&
                    apply_sounds(disc, piece, code, err) &&
-                   apply_physics(piece, stem, carp, carp_len, err);
+                   card_interior(piece, &model, &interior, err) && apply_physics(piece, stem, carp, carp_len, err);
     free(carp);
+    free(picture);
     nfs3_model_free(&model);
     return ok;
 }

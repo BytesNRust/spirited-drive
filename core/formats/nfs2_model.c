@@ -216,7 +216,7 @@ int nfs2_model_make(const Nfs2Geo *geo, const uint8_t *qfs, size_t qfs_len, Nfs3
         add_part(car, "med body", geo, a, FAR_PART, FAR_PART);
         add_wheels(car, geo, a);
         colours(car);
-        ok = nfs3_model_make(car, tga, len, 0, out, err);
+        ok = nfs3_model_make(car, tga, len, 0, NULL, out, err);
     }
     if (car != NULL) free(car->vertices), free(car->triangles);
     free(car), free(a), free(tga);

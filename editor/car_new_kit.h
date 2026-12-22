@@ -21,10 +21,21 @@ int car_new_donor_paints(const char *cars_dir, int model, char *paints, size_t p
  * 1 when made, `kit` the folder; 0 with `why` in words, nothing left behind. */
 int car_new_kit(const char *cd, const char *port, const char *cars_dir, const char *template_word, const char *name, const char *id, char *kit, size_t kit_cap, char *why, size_t why_cap);
 
+/* What a High Stakes car's import does with its cabin (tnfs-studio nfs3 import: --interior, --glass, --glass-png). All zero: left out, an open car's
+ * kept, the glass in the default colour. */
+enum { CAR_GLASS_COLOUR, CAR_GLASS_TEXTURE, CAR_GLASS_PICTURE };
+
+typedef struct {
+    int keep;
+    int glass;                /* CAR_GLASS_* */
+    unsigned char colour[3];  /* for CAR_GLASS_COLOUR; all zero: the importer's default */
+    const char *png;          /* for CAR_GLASS_PICTURE */
+} CarInterior;
+
 /* Makes <cars_dir>/<id> from the car `code` of a Need for Speed III disc (`tnfs-studio nfs3 import` into a piece, then `car kit`), over the
  * car of `template_word`; the wheels at `wheel_size` percent. Otherwise as car_new_kit: the folder must not be there, nothing is left behind. */
 int car_nfs3_kit(const char *disc, const char *code, const char *cd, const char *port, const char *cars_dir, const char *template_word, const char *id,
-                 int wheel_size, char *why, size_t why_cap);
+                 int wheel_size, const CarInterior *interior, char *why, size_t why_cap);
 /* The same from a car of a Need for Speed II SE disc (`tnfs-studio nfs2 import`). */
 int car_nfs2_kit(const char *disc, const char *code, const char *cd, const char *port, const char *cars_dir, const char *template_word, const char *id,
                  int wheel_size, char *why, size_t why_cap);

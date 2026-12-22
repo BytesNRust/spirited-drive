@@ -50,26 +50,34 @@ int disc_card_set(const char *piece, const char *key, const char *value, Exchang
     return fsio_write_atomic(path, (const uint8_t *)out, len, err);
 }
 
-/* the disc's colours as the card's Color choices: the masks say which texels of the body's one texture they paint, near and far */
-int disc_apply_paints(const char *piece, const char *stem, const Nfs3Model *m, ExchangeError *err)
+/* the car mask of the body's or the glass's texture, near and far (the same), into the piece */
+static int mask_write(const char *piece, const char *stem, const char *material, const uint8_t *png, size_t len, ExchangeError *err)
 {
-    if (m->paints[0] == '\0') return 1;
     char texture[4], dir[PATH_MAX], near[32], far[32];
-    car_texture_entry_name(NFS3_MODEL_MATERIAL, NULL, 0, texture);
+    car_texture_entry_name(material, NULL, 0, texture);
     snprintf(dir, sizeof dir, "%s/car_masks/%s", piece, stem);
     snprintf(near, sizeof near, "%.4s_mask.png", texture);
     snprintf(far, sizeof far, "%.4s_lo_mask.png", texture);
     FileSet set;
     fileset_init(&set);
-    int ok = fileset_add(&set, near, m->mask, m->mask_len) && fileset_add(&set, far, m->mask, m->mask_len);
+    int ok = fileset_add(&set, near, png, len) && fileset_add(&set, far, png, len);
     if (!ok) exchange_fail(err, "out of memory");
     ok = ok && fsio_write_tree(dir, &set, 1, err);
     fileset_free(&set);
-    return ok && disc_card_set(piece, "paints", m->paints, err);
+    return ok;
 }
 
-static const char *const SOURCE_FILES[] = { "high.obj", "low.obj", "body.mtl", NFS3_MODEL_PICTURE, "wheel.png" };
-enum { SOURCE_COUNT = 5 };
+/* the disc's colours as the card's Color choices: the masks say which texels of the body's one texture they paint. A glass of its own
+ * has its mask with or without colours */
+int disc_apply_paints(const char *piece, const char *stem, const Nfs3Model *m, ExchangeError *err)
+{
+    if (m->glass != NULL && !mask_write(piece, stem, NFS3_GLASS_MATERIAL, m->glass_mask, m->glass_mask_len, err)) return 0;
+    if (m->paints[0] == '\0') return 1;
+    return mask_write(piece, stem, NFS3_MODEL_MATERIAL, m->mask, m->mask_len, err) && disc_card_set(piece, "paints", m->paints, err);
+}
+
+static const char *const SOURCE_FILES[] = { "high.obj", "low.obj", "body.mtl", NFS3_MODEL_PICTURE, "wheel.png", NFS3_GLASS_PICTURE };
+enum { SOURCE_COUNT = 6, WHEEL_FILE = 4 };
 
 /* the converted model in PIECE/disc_source, put into the piece by car import and removed */
 int disc_import_model(const char *piece, const char *donor, const char *data, const char *wheel_size, const Nfs3Model *m,
@@ -81,18 +89,20 @@ int disc_import_model(const char *piece, const char *donor, const char *data, co
     snprintf(low, sizeof low, "%s/%s", dir, SOURCE_FILES[1]);
     snprintf(scale, sizeof scale, "%.4f", m->scale);
 
-    const void *const bytes[SOURCE_COUNT] = { m->high, m->low, NFS3_MODEL_MTL, m->png, m->wheel };
-    const size_t sizes[SOURCE_COUNT] = { strlen(m->high), strlen(m->low), strlen(NFS3_MODEL_MTL), m->png_len, m->wheel_len };
+    const char *mtl = m->glass != NULL ? NFS3_MODEL_MTL NFS3_MODEL_GLASS_MTL : NFS3_MODEL_MTL;
+    const void *const bytes[SOURCE_COUNT] = { m->high, m->low, mtl, m->png, m->wheel, m->glass };
+    const size_t sizes[SOURCE_COUNT] = { strlen(m->high), strlen(m->low), strlen(mtl), m->png_len, m->wheel_len, m->glass_len };
+    const int sources = m->glass != NULL ? SOURCE_COUNT : SOURCE_COUNT - 1;
     FileSet set;
     fileset_init(&set);
     int ok = 1;
-    for (int i = 0; ok && i < SOURCE_COUNT; i++) ok = fileset_add(&set, SOURCE_FILES[i], bytes[i], sizes[i]);
+    for (int i = 0; ok && i < sources; i++) ok = fileset_add(&set, SOURCE_FILES[i], bytes[i], sizes[i]);
     if (!ok) exchange_fail(err, "out of memory");
     ok = ok && fsio_write_tree(dir, &set, 1, err);
     fileset_free(&set);
 
     char wheel[PATH_MAX];
-    snprintf(wheel, sizeof wheel, "%s/%s", dir, SOURCE_FILES[4]);
+    snprintf(wheel, sizeof wheel, "%s/%s", dir, SOURCE_FILES[WHEEL_FILE]);
     char *argv[] = { "car", "import", (char *)piece, "--obj", high, "--low", low, "--wheel", wheel, "--scale", scale, "--donor", (char *)donor,
                      "--data", (char *)data, "--force", "--wheel-size", (char *)wheel_size };
     ok = ok && car_import_run((int)(sizeof argv / sizeof argv[0]), argv, m->ramp, err);

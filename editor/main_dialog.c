@@ -92,7 +92,7 @@ void editor_import_dialog_start(SDL_Window *win, const char *from, AppAction kin
     g_dialog.ready = 0;
     g_dialog.kind = kind;
     if (kind == APP_ACT_IMPORT_TEXTURES_PICK) SDL_ShowOpenFolderDialog(dialog_done, &g_dialog, win, where[0] != '\0' ? where : NULL, false);
-    else SDL_ShowOpenFileDialog(dialog_done, &g_dialog, win, kind == APP_ACT_IMPORT_PNG_PICK || kind == APP_ACT_IMPORT_WHEEL_PICK ? PICTURES : OBJ_FILES, 1, where[0] != '\0' ? where : NULL, false);
+    else SDL_ShowOpenFileDialog(dialog_done, &g_dialog, win, kind == APP_ACT_IMPORT_PNG_PICK || kind == APP_ACT_IMPORT_WHEEL_PICK || kind == APP_ACT_IMPORT_GLASS_PICK ? PICTURES : OBJ_FILES, 1, where[0] != '\0' ? where : NULL, false);
 }
 
 /* the folder the dialog gave, when it did: the project is opened (or made) in it; a cancelled dialog changes nothing */
@@ -156,8 +156,8 @@ void editor_take_dialog(App *a)
         return;
     }
     if (kind == APP_ACT_IMPORT_OBJ_PICK || kind == APP_ACT_IMPORT_LOW_PICK || kind == APP_ACT_IMPORT_TEXTURES_PICK ||
-        kind == APP_ACT_IMPORT_PNG_PICK || kind == APP_ACT_IMPORT_WHEEL_PICK) {   /* a path for the fields of Import a model and the texture windows */
-        char *to = kind == APP_ACT_IMPORT_OBJ_PICK ? a->import_obj : kind == APP_ACT_IMPORT_LOW_PICK ? a->import_low : kind == APP_ACT_IMPORT_PNG_PICK ? a->tex_png : kind == APP_ACT_IMPORT_WHEEL_PICK ? a->wheel_png : a->import_textures;
+        kind == APP_ACT_IMPORT_PNG_PICK || kind == APP_ACT_IMPORT_WHEEL_PICK || kind == APP_ACT_IMPORT_GLASS_PICK) {   /* a path for the fields of Import a model and the texture windows */
+        char *to = kind == APP_ACT_IMPORT_OBJ_PICK ? a->import_obj : kind == APP_ACT_IMPORT_LOW_PICK ? a->import_low : kind == APP_ACT_IMPORT_PNG_PICK ? a->tex_png : kind == APP_ACT_IMPORT_WHEEL_PICK ? a->wheel_png : kind == APP_ACT_IMPORT_GLASS_PICK ? a->glass_png : a->import_textures;
         snprintf(to, sizeof a->import_obj, "%s", path);
         return;
     }

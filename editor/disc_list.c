@@ -42,7 +42,8 @@ int disc_list_waiting(const DiscList *list)
     return n;
 }
 
-int disc_list_import_next(DiscList *list, const char *disc, const char *cd, const char *port, const char *cars_dir, const char *donor, int wheel_size)
+int disc_list_import_next(DiscList *list, const char *disc, const char *cd, const char *port, const char *cars_dir, const char *donor, int wheel_size,
+                          const CarInterior *interior)
 {
     for (int i = 0; i < list->count; i++) {
         DiscRow *r = &list->row[i];
@@ -53,7 +54,7 @@ int disc_list_import_next(DiscList *list, const char *disc, const char *cd, cons
         for (char *c = id; *c != '\0'; c++) *c = (char)tolower((unsigned char)*c);
         const int made = list->kind == DISC_OD1    ? car_od1_kit(disc, r->car.code, cd, port, cars_dir, donor, id, why, sizeof why)
                          : list->kind == DISC_NFS2 ? car_nfs2_kit(disc, r->car.code, cd, port, cars_dir, donor, id, wheel_size, why, sizeof why)
-                                                   : car_nfs3_kit(disc, r->car.code, cd, port, cars_dir, donor, id, wheel_size, why, sizeof why);
+                                                   : car_nfs3_kit(disc, r->car.code, cd, port, cars_dir, donor, id, wheel_size, interior, why, sizeof why);
         if (made) snprintf(r->result, sizeof r->result, "imported as %s", id);
         else snprintf(r->result, sizeof r->result, "%s", why);
         return 1;
