@@ -33,7 +33,7 @@ static void turn_y(int32_t a, int32_t m[9])
     for (int i = 0; i < 9; i++) m[i] = r[i];
 }
 
-void car_body_matrix(const Car *car, int32_t out[9])
+void car_race_matrix(const Car *car, int32_t out[9])
 {
     if (car->use_matrix != 0) {
         for (int i = 0; i < 9; i++) out[i] = car->matrix[i];
@@ -88,7 +88,7 @@ void car_render(const CarRenderOps *ops, const CarRenderInputs *in, Car *car, in
     if (mirror != 0 && z > MIRROR_MAX_Z) return;
     car->far = far_model(car, mirror, z);
     int32_t body[9];
-    car_body_matrix(car, body);
+    car_race_matrix(car, body);
     mat3_mul(body, in->camera_matrix, world);
     ops->near(ops->ctx, car->body_object, z < NEAR_Z);
     ops->near(ops->ctx, car->far_object, z < NEAR_Z);
