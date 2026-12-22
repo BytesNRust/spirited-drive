@@ -93,6 +93,13 @@ void car_piece_paths(const char *stem, char paths[CAR_PIECE_FILES][CAR_PIECE_PAT
     snprintf(paths[2], CAR_PIECE_PATH, "SIMDATA/CARSPECS/%s.PBS", stem);
 }
 
+void car_piece_dash_paths(const char *stem, char paths[CAR_PIECE_DASH_FILES][CAR_PIECE_PATH])
+{
+    static const char *const DIRS[CAR_PIECE_DASH_FILES / 2] = { "DASH", "GDASH" };
+    for (int i = 0; i < CAR_PIECE_DASH_FILES; i++)
+        snprintf(paths[i], CAR_PIECE_PATH, "SIMDATA/%s/%sDH.%s", DIRS[i / 2], stem, i % 2 == 0 ? "FSH" : "FMM");
+}
+
 /* the file of `path` in `files`, as it is, in upper case or in lower case (the overlay's rule, docs/modding.md) */
 static const SetFile *find_any_case(const FileSet *files, const char *path)
 {
