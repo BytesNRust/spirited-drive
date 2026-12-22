@@ -306,6 +306,8 @@ A circuit's `.TRI` is a closed ring: its `circuit_segments` equals its segment c
 
 ### A track from your Need for Speed III disc
 
+In Studio, Import... in My projects has a Need for Speed III tracks tab: tick tracks, choose the CD track that gives their ground and roadside, and Import. Each becomes an imported project (its road cannot be edited). The same from a terminal:
+
     tnfs-studio nfs3 track DISC TRKnnn DIR [--donor SLOT] [--id ID] [--name NAME] --data original
 
 DISC is your own disc (the folder that holds `GAMEDATA`, or its `.iso`), only read, and `TRKnnn` a folder of its `GAMEDATA/TRACKS`. DIR gets a circuit piece with that track's road: its bends, climbs and banking. The ground, the roadside art and the walls' look are those of `--donor`, a track of your CD (default `AL1`): the disc's scenery is not imported yet. The speeds the computer's cars drive at are set from the bends, as the CD's tracks set theirs.

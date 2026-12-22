@@ -36,9 +36,34 @@ int nfs3_track_command(int argc, char **argv, ExchangeError *err)
         exchange_fail(err, "'%s' is not a track of the disc: TRK000, TRK001, ...", track);
         return 0;
     }
-    const int number = atoi(track + 3);
+    return nfs3_track_import(disc, atoi(track + 3), donor, data, id, name, piece, force, err);
+}
+
+enum { TRACK_NUMBERS = 64 };   /* the folders looked into: the game ships nine */
+
+static void road_file(int number, char *rel, size_t cap) { snprintf(rel, cap, "GAMEDATA/TRACKS/TRK%03d/TR%02d.COL", number, number); }
+
+int nfs3_disc_tracks(const char *disc, int *numbers, int cap, ExchangeError *err)
+{
+    int found = 0;
+    for (int number = 0; number < TRACK_NUMBERS && found < cap; ++number) {
+        char rel[64];
+        size_t size = 0;
+        road_file(number, rel, sizeof rel);
+        ExchangeError absent = {{0}};
+        uint8_t *col = nfs3_disc_read(disc, rel, &size, &absent);
+        if (col != NULL) numbers[found++] = number;
+        free(col);
+    }
+    if (found == 0) exchange_fail(err, "%s: no GAMEDATA/TRACKS/TRKnnn on the disc", disc);
+    return found;
+}
+
+int nfs3_track_import(const char *disc, int number, const char *donor, const char *data, const char *id, const char *name, const char *piece, int force,
+                      ExchangeError *err)
+{
     char rel[64], stem[8], own_id[16], own_name[32];
-    snprintf(rel, sizeof rel, "GAMEDATA/TRACKS/TRK%03d/TR%02d.COL", number, number);
+    road_file(number, rel, sizeof rel);
     snprintf(stem, sizeof stem, "N%03d", number);   /* a piece's stem must not begin like the CD's, and "TRK" does */
     snprintf(own_id, sizeof own_id, "nfs3-trk%03d", number);
     snprintf(own_name, sizeof own_name, "NFS III TRK%03d", number);

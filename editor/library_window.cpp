@@ -150,7 +150,7 @@ static void origin_buttons(App *a)
     ImGui::SameLine();
     if (ImGui::Button("Import...")) a->import_tracks = 1;
     ui_probe("origin_import");
-    if (ImGui::IsItemHovered()) ImGui::SetTooltip("Tracks from your own copy of Action Ware 6, or cars from your own Need for Speed III or Over Drivin' Skyline disc (Settings > Sources)");
+    if (ImGui::IsItemHovered()) ImGui::SetTooltip("Tracks from your own copy of Action Ware 6, cars and tracks from your own Need for Speed III disc, or cars from Over Drivin' Skyline (Settings > Sources)");
     ImGui::SameLine(ImGui::GetContentRegionAvail().x - ImGui::CalcTextSize("Settings").x);
     if (ImGui::SmallButton("Settings")) a->settings_dialog = 1;
     ui_probe("library_settings");

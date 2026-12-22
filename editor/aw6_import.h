@@ -5,13 +5,14 @@
  *   piece/        the package's files, as the game installs them: they are packed as they are
  *   build/        the zip
  *
- * and no trace.json: the road cannot be edited. */
+ * and no trace.json: the road cannot be edited. A track of the Need for Speed III disc (nfs3_import.h) is laid out the same, with source=nfs3. */
 #ifndef TNFS_EDITOR_AW6_IMPORT_H
 #define TNFS_EDITOR_AW6_IMPORT_H
 
 #include "aw6_scan.h"
 #include "formats/exchange.h"
 #include "formats/mod_ini.h"
+#include "formats/tri.h"
 
 #include <stddef.h>
 #include <stdint.h>
@@ -49,6 +50,9 @@ int aw6_project_open(const char *dir, Aw6Project *out, char *why, size_t why_cap
 /* The card's name and description and the times of day (of dawn, day and dusk; dawn and dusk only where the piece has dusk art) into project.ini, the
  * other lines kept. 0 with `why`, and nothing written. */
 int aw6_project_save(const char *dir, const char *name, const char *description, const char *times, char *why, size_t why_cap);
+
+/* card.png added to `set`: the road of `tri` seen from above, north up */
+int aw6_card_picture(const Tri *tri, FileSet *set);
 
 /* 1 when `dir` holds an imported project */
 int aw6_project_present(const char *dir);
