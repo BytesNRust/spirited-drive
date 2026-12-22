@@ -469,6 +469,7 @@ add_library(tnfs_game_logic STATIC
     game/frontend/track_page_layout.c
     game/frontend/track_page_glue.c
     game/frontend/tournament.c
+    game/frontend/tournament_cup.c
     game/frontend/tournament_pick.c
     game/frontend/tournament_variants.c
     game/frontend/cop_stop.c
@@ -3599,6 +3600,13 @@ if(NOT EMSCRIPTEN)
     endif()
     target_compile_options(test_tournament_pick PRIVATE ${TNFS_WARNINGS})
     add_test(NAME tournament_pick COMMAND test_tournament_pick)
+    add_executable(test_tournament_cup tests/test_tournament_cup.c ${TNFS_SDL3_PLATFORM} game/platform/sdl3/pad_keys.c game/platform/sdl3/input_script.c)
+    target_link_libraries(test_tournament_cup PRIVATE tnfs_game SDL3::SDL3)
+    if(UNIX AND NOT APPLE)
+        target_link_libraries(test_tournament_cup PRIVATE m)
+    endif()
+    target_compile_options(test_tournament_cup PRIVATE ${TNFS_WARNINGS})
+    add_test(NAME tournament_cup COMMAND test_tournament_cup)
     add_executable(test_edition_rules tests/test_edition_rules.c ${TNFS_SDL3_PLATFORM} game/platform/sdl3/pad_keys.c game/platform/sdl3/input_script.c)
     target_link_libraries(test_edition_rules PRIVATE tnfs_game SDL3::SDL3)
     if(UNIX AND NOT APPLE)
