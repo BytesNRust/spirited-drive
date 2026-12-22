@@ -50,6 +50,9 @@ void cars_on_row(const RowCarsOps *ops, const RowCarsInputs *in, int32_t row);
  * ROW_CARS_BEHIND - 1 (the camera's own is the pass's). */
 enum { ROW_CARS_BEHIND = 0x80 };
 
+/* port (tv_cameras): car_rows_ahead's flags for another camera's node, from the draw_node it has moved on this frame: no car moves */
+void car_rows_seen(Car *const *cars, int32_t count, int32_t segments, int32_t camera_node, uint8_t ahead[ROW_CARS_AHEAD]);
+
 /* the flags of the rows behind holding a car (not physics 6), from the draw_node car_rows_ahead has moved on this frame; `behind` cleared first */
 void car_rows_behind(Car *const *cars, int32_t count, int32_t segments, int32_t camera_node, uint8_t behind[ROW_CARS_BEHIND]);
 

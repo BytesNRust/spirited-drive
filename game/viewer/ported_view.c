@@ -67,9 +67,31 @@ void ported_view_mirror_rows_again(uint8_t behind[MIRROR_CAR_ROWS])
 static int tv_fov;
 void ported_view_set_tv(int fov) { tv_fov = fov; }
 
+/* a television frame follows the watched car, a rival's too */
 const Car *followed_car(void)
 {
-    return shadow_race->cars[race_slot(shadow_race->player)];
+    return shadow_race->cars[tv_fov != 0 ? shadow_race->viewed : race_slot(shadow_race->player)];
+}
+
+/* port (tv_cameras): the node the frame's cars and skid marks are bucketed from, and their rows: the race camera's, or the television camera's in its frames.
+ * The race's rows stay as the tick made them. */
+static ViewEye eye;
+static uint8_t tv_ahead[ROW_CARS_AHEAD], tv_behind[ROW_CARS_BEHIND];
+
+const ViewEye *view_eye(void) { return &eye; }
+
+static void view_eye_set(const PortedCamera *pc)
+{
+    if (shadow_race == NULL) return;
+    if (tv_fov == 0) {
+        eye = (ViewEye){ shadow_race->chase.node, shadow_race->chase.kind, ahead_rows, behind_rows };
+        return;
+    }
+    eye = (ViewEye){ pc->node, 1, tv_ahead, tv_behind };   /* kind 1: the watched car is seen from outside */
+    car_rows_seen(shadow_race->cars, shadow_race->car_count, shadow_race->segments, pc->node, tv_ahead);
+    car_rows_behind(shadow_race->cars, shadow_race->car_count, shadow_race->segments, pc->node, tv_behind);
+    const SkidRing ring = skid_ring();
+    skid_rows(&skid_marks, &ring, pc->node);
 }
 
 
@@ -193,10 +215,10 @@ static void draw_followed_car(const PortedCamera *pc, int ahead_drawn)
 {
     const RaceState *race = shadow_race;
     Car *car = (Car *)followed_car();
-    if (car == NULL || (race->chase.kind == 0 && !tv_fov) || car->physics == 6) return;
+    if (car == NULL || view_eye()->chase_kind == 0 || car->physics == 6) return;
     const int32_t ring = (int32_t)((uint32_t)race->segments << 2);
     const int32_t d = car->draw_node >= pc->node ? car->draw_node - pc->node : car->draw_node + ring - pc->node;
-    if (ahead_drawn && d >= 0 && d < ROW_CARS_AHEAD && ahead_rows[d] != 0) return;   /* the pass drew it */
+    if (ahead_drawn && d >= 0 && d < ROW_CARS_AHEAD && view_eye()->ahead[d] != 0) return;   /* the pass drew it */
     row_prepare(NULL, car, 0);
     row_draw(NULL, car, 0);
 }
@@ -332,7 +354,8 @@ void ported_view_render_cars(const Tri *tri, const TrackArt *art, const TrackInf
     /* 0044cc74 clears nothing (00473680 picks the surface): the horizon's
      * fills cover the view; the view (only: the rest of the surface holds
      * 004218d0's tiles and frame) cleared here for the frames without one. */
-    rain_open = weather != WEATHER_CLEAR && shadow_race != NULL ? rain_open_at(shadow_race->chase.node) : 16;   /* port (weather_zones): once a frame, before anything of the weather */
+    view_eye_set(pc);
+    rain_open = weather != WEATHER_CLEAR && shadow_race != NULL ? rain_open_at(view_eye()->node) : 16;   /* port (weather_zones): once a frame, before anything of the weather */
     draw_sky(art, info, pc, pixels, &quad, &target, &view, &horizon, &ctx, &cam, box);
     const WeatherTables *wt = weather != WEATHER_CLEAR ? weather_tables(art) : NULL;
     cars_weather_sky(wt, pixels, box, &view, &cam);

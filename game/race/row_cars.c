@@ -58,6 +58,19 @@ static int32_t behind_reach(int32_t ring)
     return room < ROW_CARS_BEHIND ? room : ROW_CARS_BEHIND;
 }
 
+void car_rows_seen(Car *const *cars, int32_t count, int32_t segments, int32_t camera_node, uint8_t ahead[ROW_CARS_AHEAD])
+{
+    memset(ahead, 0, ROW_CARS_AHEAD);
+    const int32_t ring = x_shl(segments, 2);
+    for (int32_t i = 0; i < count; i++) {
+        const Car *car = cars[i];
+        if (car->physics == PHYSICS_SKIPPED) continue;
+        const int32_t node = car->draw_node;
+        const int32_t d = node >= camera_node ? x_sub(node, camera_node) : x_sub(x_add(node, ring), camera_node);
+        if (d < ROW_CARS_AHEAD) ahead[d] = 1;
+    }
+}
+
 void car_rows_behind(Car *const *cars, int32_t count, int32_t segments, int32_t camera_node, uint8_t behind[ROW_CARS_BEHIND])
 {
     memset(behind, 0, ROW_CARS_BEHIND);
