@@ -222,6 +222,12 @@ A High Stakes disc works the same way (its cars are under `DATA/CARS`; its traff
 
 In the Studio: give the disc's folder in **Settings > Sources**, then **Import...** and the **Need for Speed III cars** tab. Tick the cars, pick the car whose grips and horn they take and the wheels' size, and press **Import**: each becomes a car project under **My projects**.
 
+## Cars of a Gran Turismo 2 disc
+
+`tnfs-studio gt2 list DISC` reads the cars of your own Gran Turismo 2 disc (the folder that holds `GT2.VOL`, its `.iso` or its raw `.bin`) and prints one line for each car that has a model: its code, name, mass and gears. The disc is only read.
+
+`tnfs-studio gt2 import DISC CODE PIECE` makes a car mod of one of them: the disc's two meshes, its wheels, its picture and its decals, in the first paint the disc gives it, under the disc's name (`--name` overrides it). The physics, sounds and dashboard are the donor's (`--donor`, default the Viper). `--wheel-size` is as for `car import`; `--id` (default `gt2-CODE`), `--data`, `--port-data` and `--force` are as in `car new`.
+
 ## Cars of a Need for Speed II SE disc
 
 `tnfs-studio nfs2 list DISC` reads the cars of your own Need for Speed II SE disc (the folder that holds `GAMEDATA`, or its `.iso`) and prints one line a car. The disc is only read.
