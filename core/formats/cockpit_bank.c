@@ -7,18 +7,19 @@
 #include <stdio.h>
 #include <string.h>
 
-enum { ENTRY = 16, POINTS = 0x7c, DASH_W = 640, DASH_H = 480, PALETTE_BYTES = 768, DASH_POINTS = 10, GAUGE_POINTS = 30, GATE_POINTS = 9 };
+enum { ENTRY = 16, POINTS = 0x7c, DASH_W = 640, DASH_H = 480, PALETTE_BYTES = 768, DASH_POINTS = 10, GAUGE_POINTS = 30, GATE_POINTS = 9, GATE_LEAST = 7 };   /* the CD's gates hold 7 to 9 (the gears), and the load reads 9 */
 
 static uint32_t le32(const uint8_t *b) { return (uint32_t)b[0] | (uint32_t)b[1] << 8 | (uint32_t)b[2] << 16 | (uint32_t)b[3] << 24; }
 
 static const uint8_t *shape(const uint8_t *data, const char *name) { return shape_bank_find((uint8_t *)(uintptr_t)data, (const uint8_t *)name); }
 
-/* how many places the first 0x7c record of the block chain at `at` holds, all of them inside the bank; -1 without one */
-static int points(const uint8_t *data, size_t size, const uint8_t *at)
+/* how many places the first 0x7c record of the block chain at `at` holds, those and the `read` the load takes all inside the bank; -1
+ * without one */
+static int points(const uint8_t *data, size_t size, const uint8_t *at, int read)
 {
     for (size_t o = (size_t)(at - data); size - o >= 8;) {
         const uint32_t word = le32(data + o), step = word >> 8;
-        if ((word & 0xff) == POINTS) return (size - o - 8) / 8 >= data[o + 4] ? data[o + 4] : -1;
+        if ((word & 0xff) == POINTS) return (size - o - 8) / 8 >= (size_t)(data[o + 4] > read ? data[o + 4] : read) ? data[o + 4] : -1;
         if (step == 0 || step >= size - o) return -1;
         o += step;
     }
@@ -46,12 +47,12 @@ int cockpit_bank_check(const uint8_t *data, size_t size, int digits, char *why, 
         const size_t at = (size_t)(dash - data) + (le32(dash) >> 8) + ENTRY;
         if (at > size || size - at < PALETTE_BYTES) return fail(why, why_cap, "%s has no palette", "'dash'");
     }
-    if (points(data, size, dash) < DASH_POINTS) return fail(why, why_cap, "'%s' lacks its ten points", "dash");
+    if (points(data, size, dash, DASH_POINTS) < DASH_POINTS) return fail(why, why_cap, "'%s' lacks its ten points", "dash");
     const char *const gauges[] = { "tach", "sped" };
     for (int i = 0; i < 2; i++) {
-        const int n = points(data, size, shape(data, gauges[i]));
+        const int n = points(data, size, shape(data, gauges[i]), 0);
         if (n < 2 || n > GAUGE_POINTS) return fail(why, why_cap, "'%s' needs 2 to 30 points: its marks, then the needle's centre", gauges[i]);
     }
-    if (points(data, size, shape(data, "gate")) < GATE_POINTS) return fail(why, why_cap, "'%s' lacks its nine points", "gate");
+    if (points(data, size, shape(data, "gate"), GATE_POINTS) < GATE_LEAST) return fail(why, why_cap, "'%s' lacks its gears' points (7 to 9)", "gate");
     return 1;
 }

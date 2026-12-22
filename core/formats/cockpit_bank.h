@@ -7,7 +7,7 @@
 #include <stdint.h>
 
 /* 1 when the `size` bytes at `data` are a cockpit: a shape bank (shape_bank_valid) with the 640 x 480 'dash' and its ten points and
- * palette ('!pal', or the block after its pixels), 'tach' and 'sped' with their marks, 'gate' with its nine places, 'gbak', 'smlt',
+ * palette ('!pal', or the block after its pixels), 'tach' and 'sped' with their marks, 'gate' with its 7 to 9 places, 'gbak', 'smlt',
  * 'smdk', 'bglt', 'bgdk' and 'wstr'; with `digits`, 'num0'..'num9' and 'numb' too. 0 with what is missing (English) in `why`. */
 int cockpit_bank_check(const uint8_t *data, size_t size, int digits, char *why, size_t why_cap);
 

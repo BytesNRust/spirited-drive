@@ -81,7 +81,8 @@ int main(void)
     CHECK(!check("tach", &(Shape){ "tach", 4, 4, 0 }, 0));
     CHECK(!check("tach", &(Shape){ "tach", 4, 4, 31 }, 0));   /* more than the port keeps */
     CHECK(!check("sped", &(Shape){ "sped", 4, 4, 1 }, 0));    /* a needle needs a mark and its centre */
-    CHECK(!check("gate", &(Shape){ "gate", 4, 4, 8 }, 0));
+    CHECK(!check("gate", &(Shape){ "gate", 4, 4, 6 }, 0));
+    CHECK(check("gate", &(Shape){ "gate", 4, 4, 7 }, 0));    /* as the CD's cars of five gears */
 
     size_t size = 0;
     uint8_t *bank = build(GOOD, (int)(sizeof GOOD / sizeof GOOD[0]), &size);

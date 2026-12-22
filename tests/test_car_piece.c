@@ -237,6 +237,55 @@ static void test_engine_wavs(void)
     }
 }
 
+/* a CD file of `rel` into `set` under `name`, its bytes changed by `edit` */
+static void add_cd(FileSet *set, const char *rel, const char *name, void (*edit)(uint8_t *data, size_t size))
+{
+    size_t size = 0;
+    uint8_t *d = read_cd(rel, &size);
+    if (d != NULL && edit != NULL) edit(d, size);
+    if (d == NULL || !fileset_add_owned(set, name, d, size)) free(d);
+}
+
+static void no_shapes(uint8_t *d, size_t size) { if (size > 12) memset(d + 8, 0, 4); }   /* an empty bank */
+static void wild_runs(uint8_t *d, size_t size) { if (size > 24) memset(d + 8, 0x7f, 16); }   /* its lists far outside it */
+
+/* its own cockpit: the four files or none, each a cockpit the game can draw */
+static void test_the_cockpit(void)
+{
+    static const char *const CD[4] = { "SIMDATA/DASH/%sDH.FSH", "SIMDATA/DASH/%sDH.FMM", "SIMDATA/GDASH/%sDH.FSH", "SIMDATA/GDASH/%sDH.FMM" };
+    static const struct { const char *from, *dash_from; int leave; int edit; const char *finding; } CASES[] = {
+        { "DVIPER", "viper", -1, -1, NULL },
+        { "CZR1", "zr1", -1, -1, NULL },                     /* the ZR-1's digits are in its own bank */
+        { "DVIPER", "zr1", -1, -1, "num0" },                 /* and wanted of a car that shows them */
+        { "DVIPER", "viper", 2, -1, "GDASH/TESTCARDH.FSH" },  /* all four */
+        { "DVIPER", "viper", 1, -1, "DASH/TESTCARDH.FMM" },
+        { "DVIPER", "viper", -1, 0, "DASH/TESTCARDH.FSH" },   /* a bank the game cannot draw */
+        { "DVIPER", "viper", -1, 3, "GDASH/TESTCARDH.FMM" },  /* a mask outside the screen */
+    };
+    char own[CAR_PIECE_DASH_FILES][CAR_PIECE_PATH];
+    car_piece_dash_paths("TESTCAR", own);
+    for (size_t i = 0; i < sizeof CASES / sizeof CASES[0]; i++) {
+        FileSet set;
+        if (!piece(&set, CFM, PDN, PBS, NULL)) return;
+        for (int f = 0; f < 4; f++) {
+            char rel[64];
+            snprintf(rel, sizeof rel, CD[f], CASES[i].from);
+            if (CASES[i].leave != f) add_cd(&set, rel, own[f], CASES[i].edit != f ? NULL : f % 2 == 0 ? no_shapes : wild_runs);
+        }
+        char text[256];
+        snprintf(text, sizeof text, "%sdash_from=%s\n", GOOD, CASES[i].dash_from);
+        Report r;
+        report_init(&r);
+        const ModInfo m = card(text);
+        const int ok = car_piece_check(&m, &set, &r);
+        for (size_t k = 0; CASES[i].finding == NULL && k < r.count; k++) fprintf(stderr, "case %zu: %s %s\n", i, r.item[k].limit->id, r.item[k].item);
+        if (CASES[i].finding == NULL) CHECK_EQ_INT((int)r.count, 0);
+        else CHECK(!ok && has(&r, "PIECE.DASH", CASES[i].finding));
+        report_free(&r);
+        fileset_free(&set);
+    }
+}
+
 static void test_the_check(void)
 {
     Report r;
@@ -597,6 +646,7 @@ int main(void)
     test_stems();
     test_paths();
     test_the_check();
+    test_the_cockpit();
     test_engine_wavs();
     test_the_model();
     test_the_pictures();
