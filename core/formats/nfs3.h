@@ -22,7 +22,7 @@ typedef struct {
 typedef struct {
     uint32_t page, flags;
     int v[3];                            /* local to the part: add its first_vertex */
-    float u[3], t[3];
+    float u[3], t[3];                    /* t from the picture's bottom (NFS III's sense; an FCE4 is turned to it on reading) */
 } Nfs3Triangle;
 
 typedef struct {

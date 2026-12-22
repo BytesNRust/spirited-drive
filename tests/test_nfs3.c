@@ -375,6 +375,7 @@ static void test_mesh4(void)
 {
     uint8_t f[FCE4];
     make_fce4(f);
+    lef(f + TRIANGLE4_AT + 44, 0.25f);                   /* the first corner's V, counted from the picture's other edge than NFS III's */
     Nfs3Car car;
     ExchangeError err = { { 0 } };
     CHECK(nfs3_fce_read(f, sizeof f, &car, &err));
@@ -405,6 +406,7 @@ static void test_mesh4(void)
         CHECK_EQ_INT(car.primary[0].saturation, 200);
         CHECK_EQ_INT(car.primary[0].brightness, 30);
         CHECK_EQ_INT(car.primary[0].transparency, 127);
+        CHECK(car.triangles[0].t[0] == 0.75f && car.triangles[0].t[1] == 0.5f && car.triangles[0].u[1] == 0.25f);
     }
     nfs3_car_free(&car);
 }
