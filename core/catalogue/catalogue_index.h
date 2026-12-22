@@ -11,9 +11,6 @@
 #include <stddef.h>
 #include <stdint.h>
 
-/* every download URL starts with this, then holds exactly <release tag>/<file name>, of A-Z a-z 0-9 '.' '_' '-' */
-#define CATALOGUE_URL_PREFIX "https://github.com/BytesNRust/spirited-drive-catalogue/releases/download/"
-
 enum {
     CATALOGUE_FORMAT = 1,                   /* format= of the index this build reads */
     CATALOGUE_MAX_SIZE = 1 << 20,           /* index.txt */
@@ -22,6 +19,7 @@ enum {
     CATALOGUE_THUMB_MAX = 256 << 10,        /* a thumbnail's bytes */
     CATALOGUE_LICENCE_MAX = 32,
     CATALOGUE_URL_MAX = 200,
+    CATALOGUE_ADDRESS_MAX = 160,            /* the releases address, which leaves room for <tag>/<file> */
     CATALOGUE_REASON_MAX = 200,
     CATALOGUE_DATE_LEN = 10                 /* YYYY-MM-DD */
 };
@@ -59,8 +57,15 @@ typedef struct {
     size_t withdrawals;
 } Catalogue;
 
-/* 1 and `out` filled (catalogue_free it); 0 with the reason in `why` and nothing to free. */
-int catalogue_parse(const uint8_t *data, size_t size, Catalogue *out, char *why, size_t why_cap);
+/* The catalogue's address is not built in (our API gives it, launcher/catalogue_get.h): 1 when `address` is exactly
+ * https://github.com/<owner>/<repository>/releases/download/, the two names of A-Z a-z 0-9 '.' '_' '-'. */
+int catalogue_address_ok(const char *address);
+/* the "url" of the API's answer {"url":"..."}: 1 and `out` filled when it is such an address and fits, else 0 and `out` empty */
+int catalogue_address_parse(const char *json, char *out, size_t cap);
+
+/* 1 and `out` filled (catalogue_free it); 0 with the reason in `why` and nothing to free. Every URL starts with `address` and then holds exactly
+ * <release tag>/<file name>; with a NULL address, any repository's releases (to read the serial of an index cached before a move). */
+int catalogue_parse(const uint8_t *data, size_t size, const char *address, Catalogue *out, char *why, size_t why_cap);
 void catalogue_free(Catalogue *c);
 
 #endif
