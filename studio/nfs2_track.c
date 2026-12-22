@@ -1,9 +1,11 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /* tnfs-studio nfs2 track: the road of a track of the player's own Need for Speed II SE disc (formats/nfs2_road.h) as a circuit piece. The disc is only read.
- * The road comes from the disc; the ground, the art and the objects are the donor's. */
+ * The road and the height of the land beside it come from the disc; the art and the objects are the donor's. */
 #include "studio/nfs2.h"
 
 #include "formats/nfs2_road.h"
+#include "formats/nfs2_trk.h"
+#include "formats/nfs3_surface.h"
 #include "studio/nfs3.h"
 #include "studio/track_new.h"
 
@@ -25,6 +27,7 @@ static void col_name(int number, char *rel, size_t cap) { snprintf(rel, cap, "GA
 typedef struct {
     TrackGenNode *nodes;
     int count, eased, over, a, b;
+    double start[3];   /* the nodes' origin, in the disc's metres */
 } Road;
 
 static int read_road(const char *disc, int number, Road *road, ExchangeError *err)
@@ -39,10 +42,48 @@ static int read_road(const char *disc, int number, Road *road, ExchangeError *er
     int point_count = 0;
     int ok = nfs2_road_read(col, size, &points, &point_count, err);
     if (ok) road->eased = nfs2_road_tame_grades(points, point_count, GRADE_MOST);
+    if (ok) memcpy(road->start, points[0].position, sizeof road->start);
     ok = ok && nfs3_road_nodes(points, point_count, nfs3_road_segments(points, point_count), &road->nodes, &road->count, err);
     if (ok) road->over = nfs2_road_crossing(road->nodes, road->count, &road->a, &road->b);
     free(col);
     free(points);
+    return ok;
+}
+
+/* the land of a track's .TRK, looked up in the nodes' axes */
+typedef struct {
+    Nfs3Frd quads;
+    Nfs3Surface *surface;   /* NULL: the disc has no .TRK */
+    const double *start;
+} Land;
+
+static int land_height(void *context, double x, double z, double near_y, double *y)
+{
+    const Land *land = context;
+    int quad;
+    if (!nfs3_surface_at(land->surface, x + land->start[0], z + land->start[2], near_y + land->start[1], y, &quad)) return 0;
+    *y -= land->start[1];
+    return 1;
+}
+
+/* 1 with the land read, or none when the disc lacks the file; 0 with err when it is damaged */
+static int read_land(const char *disc, int number, const double *start, Land *land, ExchangeError *err)
+{
+    char rel[64];
+    snprintf(rel, sizeof rel, "GAMEDATA/TRACKS/SE/TR%02d.TRK", number);
+    *land = (Land){ .start = start };
+    size_t size = 0;
+    ExchangeError absent = {{0}};
+    uint8_t *trk = nfs3_disc_read(disc, rel, &size, &absent);
+    if (trk == NULL) return 1;
+    ExchangeError why = {{0}};
+    int ok = nfs2_trk_read(trk, size, &land->quads, &why);
+    free(trk);
+    if (!ok) exchange_fail(err, "%s: %s", rel, why.message);
+    else if ((land->surface = nfs3_surface_new(&land->quads)) == NULL) {
+        ok = 0;
+        exchange_fail(err, "%s: the land cannot be laid out (out of memory, or a damaged file)", rel);
+    }
     return ok;
 }
 
@@ -77,20 +118,25 @@ int nfs2_track_import(const char *disc, int number, const char *donor, const cha
 
     Road road;
     uint8_t *speeds = NULL;
+    Land land = {0};
     int ok = read_road(disc, number, &road, err);
     if (ok && road.over) {
         ok = 0;
         exchange_fail(err, "TR%02d goes over itself (points %d and %d), which the game's ground cannot do: it cannot be imported", number, road.a, road.b);
     }
+    ok = ok && read_land(disc, number, road.start, &land, err);
     if (ok && (speeds = malloc(3 * (size_t)((road.count - 1) / 4))) == NULL) {
         ok = 0;
         exchange_fail(err, "out of memory");
     }
     if (ok) {
         nfs3_road_speeds(road.nodes, road.count, speeds);
-        ok = track_new_ring(road.nodes, road.count, speeds, donor, data, stem, id != NULL ? id : own_id, name != NULL ? name : own_name, piece, force, err);
+        const TrackGenGround ground = {land_height, &land};
+        ok = track_new_ring(road.nodes, road.count, speeds, land.surface != NULL ? &ground : NULL, donor, data, stem, id != NULL ? id : own_id, name != NULL ? name : own_name, piece, force, err);
     }
     if (ok && road.eased > 0) printf("TR%02d has ramps too steep for the game: their height is spread over the road around them\n", number);
+    nfs3_surface_free(land.surface);
+    nfs3_frd_free(&land.quads);
     free(speeds);
     free(road.nodes);
     return ok;

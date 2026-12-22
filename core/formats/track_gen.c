@@ -22,6 +22,7 @@ enum {
     ROW_SIZE = 66,
     ROW_RIGHT0 = 6,          /* right[0].x inside a row */
     ROW_LEFT0 = 0x24,        /* left[0].x inside a row */
+    SIDE_POINTS = 5,         /* a row: the middle, five points to the right, five to the left */
     ANGLE_TURN = 0x4000,     /* 14-bit angles: one full turn */
     VECTOR_ONE = 32767,
     TEMPLATE_SEGMENT = 10,   /* the cross-section is taken from this strip of the template (or the last one) */
@@ -31,6 +32,7 @@ enum {
     MAX_SECTIONS = 256
 };
 
+#define POINT_UNITS 128.0   /* a row point's step per unit of the node positions */
 #define MAX_GRADE_PERCENT TRACK_GEN_GRADE_MAX_PERCENT
 #define MAX_BANK_DEGREES TRACK_GEN_LAYOUT_BANK_MAX_DEGREES
 #define MAX_TURN_DEGREES_PER_NODE TRACK_GEN_LAYOUT_TURN_MAX_DEGREES
@@ -407,6 +409,29 @@ static void write_strip_turned(uint8_t *seg, const uint8_t *model, const TrackGe
     lane_slots(seg, &shapes[0]);
 }
 
+/* a turned strip's side points beyond the road's edge, moved up or down to stand on the ground where they are; without ground they stay level */
+static void drape_strip(uint8_t *seg, const TrackGenNode *shapes, const TrackGenGround *ground)
+{
+    for (int row = 0; row < TRI_NODES_PER_SEGMENT; ++row) {
+        uint8_t *r = seg + ROW_BASE + ROW_SIZE * row;
+        const int32_t *node = shapes[row].position;
+        for (int side = 0; side < 2; ++side) {
+            double at[3];
+            for (int k = 0; k < 3; ++k) at[k] = node[k] / 65536.0 + get_i16(r + 2 * k) / POINT_UNITS;
+            for (int i = 0; i < SIDE_POINTS; ++i) {
+                uint8_t *point = r + 6 * (1 + SIDE_POINTS * side + i);
+                at[0] += get_i16(point) / POINT_UNITS, at[2] += get_i16(point + 4) / POINT_UNITS;
+                if (i > 0) {   /* the first is the road's edge */
+                    double y;
+                    const int found = ground->height(ground->context, at[0], at[2], at[1], &y);
+                    put_i16(point + 2, found ? (int)lround(fmax(INT16_MIN, fmin(INT16_MAX, (y - at[1]) * POINT_UNITS))) : 0);
+                }
+                at[1] += get_i16(point + 2) / POINT_UNITS;
+            }
+        }
+    }
+}
+
 /* the positions along the headings: each node one node length from the one before (the closing node's too, as the CD's) */
 static void integrate_positions(TrackGenNode *nodes, int count)
 {
@@ -561,8 +586,8 @@ static int check_nodes(const TrackGenNode *shapes, int count, const uint8_t *tem
     return check_wall_bytes(shapes, count, model, err);
 }
 
-static int generate_nodes(const TrackGenNode *shapes, int count, const uint8_t *template_tri, size_t template_size, int turned, int ring, uint8_t **out,
-                          size_t *out_len, ExchangeError *err)
+static int generate_nodes(const TrackGenNode *shapes, int count, const uint8_t *template_tri, size_t template_size, int turned, int ring,
+                          const TrackGenGround *ground, uint8_t **out, size_t *out_len, ExchangeError *err)
 {
     *out = NULL;
     Tri tri;
@@ -619,6 +644,7 @@ static int generate_nodes(const TrackGenNode *shapes, int count, const uint8_t *
             write_strip(terrain + (size_t)s * TRI_SEGMENT_SIZE, parts.terrain + (size_t)model_segment * TRI_SEGMENT_SIZE,
                         shapes + s * TRI_NODES_PER_SEGMENT, &model);
         strip_side_slots(terrain + (size_t)s * TRI_SEGMENT_SIZE, shapes + s * TRI_NODES_PER_SEGMENT);
+        if (ground != NULL) drape_strip(terrain + (size_t)s * TRI_SEGMENT_SIZE, shapes + s * TRI_NODES_PER_SEGMENT, ground);
     }
     free(caps);
     memcpy(scenery, parts.scenery, (size_t)TRI_SCENERY_MAX * TRI_SCENERY_SIZE);
@@ -641,13 +667,13 @@ static int generate_nodes(const TrackGenNode *shapes, int count, const uint8_t *
 int track_generate_nodes(const TrackGenNode *shapes, int count, const uint8_t *template_tri, size_t template_size, uint8_t **out,
                          size_t *out_len, ExchangeError *err)
 {
-    return generate_nodes(shapes, count, template_tri, template_size, 0, 0, out, out_len, err);
+    return generate_nodes(shapes, count, template_tri, template_size, 0, 0, NULL, out, out_len, err);
 }
 
 int track_generate_nodes_turned(const TrackGenNode *shapes, int count, const uint8_t *template_tri, size_t template_size, uint8_t **out,
                                 size_t *out_len, ExchangeError *err)
 {
-    return generate_nodes(shapes, count, template_tri, template_size, 1, 0, out, out_len, err);
+    return generate_nodes(shapes, count, template_tri, template_size, 1, 0, NULL, out, out_len, err);
 }
 
 int track_generate_check_turned(const TrackGenNode *shapes, int count, const uint8_t *template_tri, size_t template_size, ExchangeError *err)
@@ -661,7 +687,7 @@ int track_generate_check_turned(const TrackGenNode *shapes, int count, const uin
 int track_generate_ring_turned(const TrackGenNode *shapes, int count, const uint8_t *template_tri, size_t template_size, uint8_t **out,
                                size_t *out_len, ExchangeError *err)
 {
-    return generate_nodes(shapes, count, template_tri, template_size, 1, 1, out, out_len, err);
+    return generate_nodes(shapes, count, template_tri, template_size, 1, 1, NULL, out, out_len, err);
 }
 
 int track_generate_check_ring(const TrackGenNode *shapes, int count, const uint8_t *template_tri, size_t template_size, ExchangeError *err)
@@ -690,4 +716,10 @@ int track_generate(const char *layout, size_t layout_len, const uint8_t *templat
     const int ok = track_generate_nodes(nodes, count, template_tri, template_size, out, out_len, err);
     free(nodes);
     return ok;
+}
+
+int track_generate_ring_ground(const TrackGenNode *shapes, int count, const uint8_t *template_tri, size_t template_size, const TrackGenGround *ground,
+                               uint8_t **out, size_t *out_len, ExchangeError *err)
+{
+    return generate_nodes(shapes, count, template_tri, template_size, 1, 1, ground, out, out_len, err);
 }

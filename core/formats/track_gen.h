@@ -127,6 +127,17 @@ int track_generate_ring_turned(const TrackGenNode *nodes, int count, const uint8
                                size_t *out_len, ExchangeError *err);
 int track_generate_check_ring(const TrackGenNode *nodes, int count, const uint8_t *template_tri, size_t template_size, ExchangeError *err);
 
+/* The ground a circuit is laid over, in the nodes' axes and units: the height under (x, z) nearest `near_y`: 1 and *y; 0 where there is none. */
+typedef struct {
+    int (*height)(void *context, double x, double z, double near_y, double *y);
+    void *context;
+} TrackGenGround;
+
+/* track_generate_ring_turned, its rows laid over `ground` (NULL: not at all): each point beyond the road's edge takes the ground's height where it stands, and stays level with
+ * the point before it where there is no ground. Across the road, the road and its edges, the bytes are track_generate_ring_turned's. */
+int track_generate_ring_ground(const TrackGenNode *nodes, int count, const uint8_t *template_tri, size_t template_size, const TrackGenGround *ground,
+                               uint8_t **out, size_t *out_len, ExchangeError *err);
+
 /* 1 and *out (malloc'd, *out_len bytes) on success; 0 with err naming the layout line otherwise. */
 int track_generate(const char *layout, size_t layout_len, const uint8_t *template_tri, size_t template_size,
                    uint8_t **out, size_t *out_len, ExchangeError *err);

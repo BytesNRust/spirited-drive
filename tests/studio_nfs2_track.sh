@@ -1,6 +1,6 @@
 #!/bin/sh
 # A track of an NFS II SE disc becomes a circuit piece (tnfs-studio nfs2 track): it validates and the game drives it; a ramp too steep for the game is eased,
-# a track that goes over itself is refused, and what cannot be read stops with a reason. A made-up disc (test_nfs2_road writes it) over the game's CD.
+# a track that goes over itself is refused, the land beside the road takes the heights of the disc's .TRK, and what cannot be read stops with a reason. A made-up disc (test_nfs2_road writes it) over the game's CD.
 # usage: studio_nfs2_track.sh TNFS STUDIO MAKER ORIGINAL_DIR
 set -u
 tnfs=$1
@@ -26,6 +26,7 @@ for line in id=nfs2-tr02 kind=circuit "name=NFS II TR02" stem=S002; do
 done
 speeds=$(od -An -tu1 -j $((0x15b0c)) -N 6 "$piece/SIMDATA/MISC/S0021.TRI" | tr -s ' \n' ' ')
 [ "$speeds" = " 56 27 36 56 27 36 " ] || fail "the computer's speeds are '$speeds'"
+"$maker" --raised "$piece/SIMDATA/MISC/S0021.TRI" >"$work/log" 2>&1 || fail "the land beside the road is not the disc's: $(cat "$work/log")"
 "$studio" validate "$piece" >"$work/log" 2>&1 || fail "it does not validate: $(cat "$work/log")"
 grep -q '^error' "$work/log" && fail "validate reported errors: $(cat "$work/log")"
 "$studio" nfs2 track "$disc" TR02 "$piece" --data "$orig" >/dev/null 2>"$work/log" && fail "a second run overwrote the piece"
@@ -51,6 +52,9 @@ grep -q '^error' "$work/log" && fail "the steep one has errors: $(cat "$work/log
 grep -q "TR03.*over itself" "$work/log" || fail "the refusal does not say why: $(cat "$work/log")"
 "$studio" nfs2 track "$disc" TR09 "$work/none" --data "$orig" >/dev/null 2>"$work/log" && fail "a track the disc lacks was accepted"
 grep -q TR09 "$work/log" || fail "the refusal does not name the track: $(cat "$work/log")"
+echo junk > "$disc/GAMEDATA/TRACKS/SE/TR02.TRK"
+"$studio" nfs2 track "$disc" TR02 "$work/none" --data "$orig" >/dev/null 2>"$work/log" && fail "a damaged .TRK was accepted"
+grep -q '\.TRK' "$work/log" || fail "the refusal does not name the .TRK: $(cat "$work/log")"
 "$studio" nfs2 track "$disc" viper "$work/none" --data "$orig" >/dev/null 2>"$work/log" && fail "a word that is no track was accepted"
 "$studio" nfs2 track "$disc" TR02 >/dev/null 2>&1 && fail "no piece folder was accepted"
 [ -e "$work/none" ] && fail "a refused run left files"
