@@ -80,6 +80,8 @@ for disc in "$work/hs" "$work/hs.iso"; do
     "$studio" nfs3 import "$disc" STAK "$piece" --data "$original" --port-data "$port" > "$work/out" 2>&1 || fail "import of $disc failed"
     grep -qx "name=Made Up Stakes" "$piece/mod.ini" || fail "High Stakes' name"
     grep -qx "paints=Scarlet:ff0000,Sea Blue:0000ff" "$piece/mod.ini" || fail "the card does not offer High Stakes' colours"
+    for wav in engine.wav shift.wav; do [ -s "$piece/$wav" ] || fail "High Stakes: no $wav, the car would sound like its donor"; done
+    [ ! -e "$piece/engine_off.wav" ] || fail "High Stakes' one engine loop plays off the throttle too"
     "$studio" validate "$piece" > "$work/out" 2>&1 || fail "High Stakes' piece does not validate"
 done
 # a traffic car has no gearing and no sounds: it keeps the donor's; a police car brings its sounds

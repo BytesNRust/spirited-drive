@@ -461,19 +461,22 @@ static void test_archive(void)
 }
 
 /* DIR/disc (GameData/CarModel/TEST/Car.viv and a broken BAD/Car.viv) and DIR/disc.iso with the same */
-/* High Stakes' car of make_full_viv: its mesh, fedata and curve, and paint under alpha 223; no car.bnk */
+/* High Stakes' car of make_full_viv: its mesh, fedata and curve, and paint under alpha 223; no car.bnk, but careng.bnk (its patches 0 and 1
+ * empty) and ocareng.bnk */
 static size_t make_hs_viv(uint8_t *v, size_t cap)
 {
-    static uint8_t fce[0x2038 + FULL_FCE], tga[TGA], eng[2048];
+    static uint8_t fce[0x2038 + FULL_FCE], tga[TGA], eng[2048], own[BANK], other[BANK];
+    make_bank(own, 0), make_bank(other, 0);
+    le32(own + 20, 0), le32(own + 24, 0);
     const size_t fce_size = make_full_fce4(fce);
     make_tga(tga);
     for (int i = 0; i < 16 * 8; i++) tga[18 + 4 * i + 3] = 223;
     static const char *const COLOURS[] = { "Scarlet", "Sea Blue" };
     const size_t eng_size = build_fedata_hs(eng, "Made Up Stakes", COLOURS, 2);
-    const char *names[] = { "car.fce", "carp.txt", "car00.tga", "fedata.eng" };
-    const void *data[] = { fce, FULL_CARP, tga, eng };
-    const size_t sizes[] = { fce_size, sizeof FULL_CARP - 1, sizeof tga, eng_size };
-    return make_archive(v, cap, 4, names, data, sizes);
+    const char *names[] = { "car.fce", "carp.txt", "car00.tga", "fedata.eng", "careng.bnk", "ocareng.bnk" };
+    const void *data[] = { fce, FULL_CARP, tga, eng, own, other };
+    const size_t sizes[] = { fce_size, sizeof FULL_CARP - 1, sizeof tga, eng_size, sizeof own, sizeof other };
+    return make_archive(v, cap, 6, names, data, sizes);
 }
 
 /* hs/ and hs.iso: a High Stakes disc with one car and its traffic folder */
@@ -485,7 +488,7 @@ static int write_hs_disc(const char *dir)
         snprintf(path, sizeof path, "%s/%s", dir, FOLDERS[i]);
         if (make_dir(path) != 0) return 0;
     }
-    static uint8_t viv[FULL_FCE + TGA + 8192];
+    static uint8_t viv[FULL_FCE + TGA + 2 * BANK + 8192];
     const size_t n = make_hs_viv(viv, sizeof viv);
     if (n == 0) return 0;
     snprintf(path, sizeof path, "%s/hs/Data/Cars/STAK/Car.viv", dir);
