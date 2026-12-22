@@ -1,6 +1,6 @@
 #!/bin/sh
 # The wide dash art (dash_wide.h) in a race: <user folder>/dash_wide/<car>.png draws the sides of the dash on a 21:9 screen, the middle stays the
-# CD's at its own size; without the file, at 4:3, in Stock and at a field of view other than 0 the picture is the one without it. The art is a
+# CD's at its own size; without the file, at 4:3, in Stock it is the picture without it; the field of view zooms the dash and its art. The art is a
 # white block made here (no game data). usage: tests/dash_wide_game.sh <tnfs binary> <original/ dir>   (from the repo's root)   Exit 77 without the CD.
 set -u
 bin=$1
@@ -166,11 +166,15 @@ def outside(a, b, x0, y0, x1, y1):
 check(outside("nine", "ninehide", 684, 336, 724, 376) == 0, "a hide= line changes the 911 away from its box (%d pixels)" % outside("nine", "ninehide", 684, 336, 724, 376))
 # the middle is the CD's dash at its size: the 4:3 frame's, 240 columns in and 25 rows down
 check(box("wide", 440, 425, 640, 470) == box("narrow", 200, 400, 400, 445), "the middle is not the 4:3 dash at its own size")
-# another field of view: the world is seen wider or closer, the dash and its art stay where they are (as the original's)
+# the field of view zooms the dash about the frame's bottom middle: at +20 (as at +10) the art is shrunk until it shows whole, so the left block (frame 0..199,
+# 329..428 at the default view) is at 93..259, 354..437; at -10 it is grown (x1.24) and cut, at 0..113, 293..416
+check(min(box("fov", 100, 362, 250, 430)) > 200, "fov +20: the art's left block is not where the shrunk dash puts it")
+check(box("fov", 20, 362, 80, 420) == box("fovbare", 20, 362, 80, 420) or min(box("fov", 20, 362, 80, 420)) <= 200, "fov +20: the art is still at the default view's place")
+check(min(box("fovlow", 10, 300, 100, 325)) > 200, "fov -10: the art's left block is not where the grown dash puts it")
+check(min(box("wide", 10, 300, 100, 325)) <= 200, "the check above holds at the default view too")
+# the right-edge mirror stays where it is
 for n in ("fov", "fovlow"):
-    check(ppm(n) != ppm(n + "bare"), "%s: no art with the field of view changed" % n)
-    for x0, y0, x1, y1 in ((20, 340, 180, 420), (1000, 440, 1100, 465)):   # inside the made art's two blocks
-        check(box(n, x0, y0, x1, y1) == box("wide", x0, y0, x1, y1), "%s: the art at column %d is not where it is at the default view" % (n, x0))
+    check(box(n, 1119, 80, 1120, 125) == box("wide", 1119, 80, 1120, 125), "%s: the mirror moved" % n)
 for a, b, what in (("narrow", "narrowbare", "4:3"), ("stock", "stockbare", "Stock")):
     check(ppm(a) == ppm(b), "the art changed the picture at " + what)
 sys.exit(bad)

@@ -1,5 +1,6 @@
 /* The wide dash art over the wide frame: where each pixel lands, its alpha and the palette. */
 #include "game/viewer/dash_wide.h"
+#include "game/viewer/screen_layout.h"
 #include "test.h"
 
 #include <math.h>
@@ -141,6 +142,44 @@ static void paint(void)
     free(rgba), free(mask);
 }
 
+/* the frame zoomed about its bottom middle (screen_dash_zoom, the field of view's): each pixel takes the art's from where it was at no zoom, the art's first row
+ * going on above it, and the blade with it */
+static void zoomed(const uint8_t *palette, const uint8_t *usable)
+{
+    uint8_t *rgba = calloc((size_t)DASH_WIDE_W * DASH_WIDE_H, 4), *frame = malloc((size_t)1120 * 480);
+    if (rgba == NULL || frame == NULL) return;
+    const int width = 1120, drop = 25;
+    put(rgba, 722, 501, 255, 255, 255, 255);   /* frame (660, 380) at twice: 100.5 / 2 right of the middle, 99.5 / 2 over the bottom */
+    put(rgba, 673, 0, 255, 255, 255, 255);     /* frame (560, 0) at half: over the art's top */
+    DashWide d = { 0 };
+    CHECK(dash_wide_take(&d, rgba));
+    dash_wide_colours(&d, palette, usable);
+    screen_dash_zoom(2.0);
+    memset(frame, GREY, (size_t)width * 480);
+    dash_wide_rows(&d, frame, width, drop, KEY, 0, 480);
+    CHECK_EQ_INT(frame[(size_t)380 * width + 660], WHITE);
+    CHECK_EQ_INT(frame[(size_t)(501 - 96 + drop) * width + 722 - 112], GREY);   /* not where it is at no zoom */
+    uint8_t box[1];
+    box[0] = GREY;
+    dash_wide_grab(&d, box, 660, 380, 1, 1, width, drop);
+    CHECK_EQ_INT(box[0], WHITE);
+    memset(frame, 0, (size_t)width * 480);
+    dash_wide_class_rows(&d, frame, width, drop, 7, 0, 480);
+    CHECK_EQ_INT(frame[(size_t)380 * width + 660], 7);
+    const DashBladePose pose = { 700, 500, 0, 1 };
+    memset(frame, GREY, (size_t)width * 480);
+    dash_wide_blade_rows(&d, frame, width, drop, &pose, -1, 7, 0, 480);
+    CHECK_EQ_INT(frame[(size_t)380 * width + 660], 7);
+    screen_dash_zoom(0.5);
+    memset(frame, GREY, (size_t)width * 480);
+    dash_wide_rows(&d, frame, width, drop, KEY, 0, 480);
+    CHECK_EQ_INT(frame[560], WHITE);
+    screen_dash_zoom(1.0);
+    dash_wide_free(&d);
+    free(rgba);
+    free(frame);
+}
+
 int main(void)
 {
     uint8_t palette[768] = { 0, 0, 0, 255, 255, 255, 128, 128, 128, 255, 0, 0 };
@@ -229,5 +268,6 @@ int main(void)
     dash_wide_free(&art);
     free(rgba);
     free(frame);
+    zoomed(palette, usable);
     return TEST_REPORT();
 }

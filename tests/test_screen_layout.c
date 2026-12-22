@@ -37,6 +37,38 @@ int main(void)
     CHECK_EQ_INT(screen_dash_columns(1120)[0], 0);   /* off again: the sides stretched, the kept columns remade */
     CHECK_EQ_INT(screen_dash_columns(1120)[1119], 639);
 
+    /* the field of view's zoom on a dash with wide art (the frame's width over the art's 1344): wider shrinks it until the whole art shows at +10, narrower grows it until
+     * -10; past them as at them */
+    CHECK(screen_dash_zoom_for(1120, 0) == 1.0);
+    CHECK(fabs(screen_dash_zoom_for(1120, 10) - 1120.0 / 1344) < 1e-9);
+    CHECK(fabs(screen_dash_zoom_for(1120, 5) - (1 + (1120.0 / 1344 - 1) / 2)) < 1e-9);
+    CHECK(screen_dash_zoom_for(1120, 20) == screen_dash_zoom_for(1120, 10));
+    CHECK(fabs(screen_dash_zoom_for(1120, -10) - 1.24) < 1e-9);
+    CHECK(fabs(screen_dash_zoom_for(1120, -5) - 1.12) < 1e-9);
+    CHECK(screen_dash_zoom_for(1120, -20) == screen_dash_zoom_for(1120, -10));
+    CHECK(screen_dash_zoom_for(1344, 10) == 1.0);
+    CHECK(screen_dash_zoom_for(640, -10) == 1.0);
+    /* zoomed about the frame's bottom middle: the dash's columns and lines follow, and a point goes back where it came from */
+    screen_dash_extend(1);
+    CHECK_EQ_INT(screen_dash_columns(1120)[660], 420);
+    screen_dash_zoom(1.25);
+    CHECK_EQ_INT(screen_dash_x(1120, 660), 400);
+    CHECK_EQ_INT(screen_dash_columns(1120)[660], 400);   /* the kept columns remade */
+    CHECK_EQ_INT(screen_dash_y(479), 479 - DASH_DROP);
+    CHECK_EQ_INT(screen_dash_y(230), 280 - DASH_DROP);
+    CHECK_EQ_INT(screen_dash_rest_columns(1120)[660], 640);
+    CHECK_EQ_INT(screen_dash_rest_row(230), 280);
+    CHECK(fabs(screen_dash_frame_x(1120, screen_dash_rest_x(1120, 700.25)) - 700.25) < 1e-9);
+    CHECK(fabs(screen_dash_frame_y(screen_dash_rest_y(300.25)) - 300.25) < 1e-9);
+    screen_dash_zoom(1120.0 / 1344);
+    CHECK_EQ_INT(screen_dash_x(1120, 660), 440);
+    CHECK_EQ_INT(screen_dash_rest_columns(1120)[0], -112);   /* the art's first column */
+    CHECK_EQ_INT(screen_dash_rest_columns(1120)[1119], 1231);
+    CHECK_EQ_INT(screen_dash_y(0), HUD_BAR_HEIGHT);
+    screen_dash_zoom(1.0);
+    CHECK_EQ_INT(screen_dash_columns(1120)[660], 420);
+    screen_dash_extend(0);
+
     CHECK_EQ_INT(screen_fov_x(70, 640), 70);
     CHECK_EQ_INT(screen_fov_x(70, 854), 86);
     CHECK_EQ_INT(screen_fov_y(70, 384, 448, 0), 78);  /* 78.49: the plan's 79 contradicts its own rounding */

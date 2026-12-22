@@ -177,6 +177,7 @@ void drive_wide_dash_update(int in_car)
         art_on = art.rgba != NULL;
     }
     screen_dash_extend(art_on);
+    screen_dash_zoom(art_on ? screen_dash_zoom_for(drive_wide.width, drive_wide.fov_adjust) : 1.0);
     if (!art_on) return;
     dash_wide_colours(&art, drive_hud.rgb, palette_usable());   /* the frame's palette, there before the first frame */
     for (int i = 0; i < blade_count; i++) dash_wide_colours(&blades[i], drive_hud.rgb, palette_usable());
@@ -204,8 +205,9 @@ int drive_wide_dash_wiper(WiperBlade *out)
         if (shapes[i].len > len) len = shapes[i].len;
     }
     memset(out, 0, sizeof *out);
-    out->x = (float)(pivot_x - (DASH_WIDE_W - drive_wide.width) / 2), out->y = (float)(pivot_y - DASH_WIDE_Y + DASH_DROP);
-    out->len = len, out->park = shapes[0].angle, out->top = top;
+    out->x = (float)screen_dash_frame_x(drive_wide.width, pivot_x - (DASH_WIDE_W - drive_wide.width) / 2);
+    out->y = (float)screen_dash_frame_y(pivot_y - DASH_WIDE_Y + DASH_DROP);
+    out->len = len * (float)screen_dash_zoom_now(), out->park = shapes[0].angle, out->top = top;
     out->unseen = 1;
     return 1;
 }
@@ -216,11 +218,10 @@ int drive_wide_dash_has_hide(void)
 }
 
 /* the layer pixel of an art pixel (ax, ay) on this screen, or -1 off the layer */
-static int layer_at(int ax, int ay, const int *column)
+static int layer_at(int ax, int ay)
 {
     const int x = ax - (DASH_WIDE_W - drive_wide.width) / 2, y = ay - DASH_WIDE_Y + DASH_DROP;
-    if (x < 0 || x >= drive_wide.width) return -1;
-    const int sx = column[x], sy = screen_dash_y(y);
+    const int sx = x - drive_wide.width / 2 + SCREEN_W / 2, sy = y < DASH_DROP + HUD_BAR_HEIGHT ? HUD_BAR_HEIGHT : y - DASH_DROP;
     return sx < 0 || sx >= SCREEN_W || sy < 0 || sy >= SCREEN_H ? -1 : sy * SCREEN_W + sx;
 }
 
@@ -234,7 +235,6 @@ int drive_wide_dash_hidden(const int **at)
         static uint8_t listed[SCREEN_W * SCREEN_H];
         memset(listed, 0, sizeof listed);
         hidden_width = drive_wide.width, hidden_base = hidden_count = 0;
-        const int *const column = screen_dash_columns(drive_wide.width);
         for (int k = 0; k < hide_count; k++) {
             const DashWidePoly *const shape = &hide_box[k];
             int x0 = DASH_WIDE_W, y0 = DASH_WIDE_H, x1 = 0, y1 = 0;
@@ -244,7 +244,7 @@ int drive_wide_dash_hidden(const int **at)
             }
             for (int y = y0; y < y1; y++)
                 for (int x = x0; x < x1; x++) {
-                    const int i = dash_wide_inside(shape, x, y) ? layer_at(x, y, column) : -1;
+                    const int i = dash_wide_inside(shape, x, y) ? layer_at(x, y) : -1;
                     if (i >= 0 && !listed[i]) listed[i] = 1, hidden_at[hidden_count++] = i;
                 }
         }
@@ -254,7 +254,7 @@ int drive_wide_dash_hidden(const int **at)
                 for (int x = 0; x < DASH_WIDE_W; x++) {
                     if (blades[0].rgba[((size_t)y * DASH_WIDE_W + x) * 4 + 3] < 128) continue;
                     for (int up = 0; up <= BLADE_REACH; up++) {   /* upwards only: under it the dash starts */
-                        const int i = layer_at(x, y - up, column);
+                        const int i = layer_at(x, y - up);
                         if (i >= 0 && !listed[i]) listed[i] = 1, hidden_at[hidden_count++] = i;
                     }
                 }

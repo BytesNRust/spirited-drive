@@ -72,10 +72,11 @@ static void wiper_nose_frame(int width)
     static uint8_t *map;
     static unsigned made_for;
     static int made_width, box[4];
+    static double made_zoom;
     unsigned builds = 0;
     const uint8_t *const nose = wiper_nose_now(&builds);
     if (nose == NULL) return;
-    if (map == NULL || made_for != builds || made_width != width) {
+    if (map == NULL || made_for != builds || made_width != width || made_zoom != screen_dash_zoom_now()) {
         uint8_t *const grown = realloc(map, (size_t)width * SCREEN_H);
         if (grown == NULL) return;
         map = grown;
@@ -89,7 +90,7 @@ static void wiper_nose_frame(int width)
                     if (x + 1 > box[2]) box[2] = x + 1;
                     if (y + 1 > box[3]) box[3] = y + 1;
                 }
-        made_for = builds, made_width = width;
+        made_for = builds, made_width = width, made_zoom = screen_dash_zoom_now();
     }
     ported_view_set_wiper_nose(map, box);
 }
@@ -108,16 +109,17 @@ int drive_wide_wiper_scene(const RaceState *race, WiperBlade *out)
     static uint8_t *map;   /* the glass as the frame shows it (wiper_scene_frame_glass), and the pair on it: made once per read of the dash and width */
     static unsigned measured_for;
     static int measured_width;
+    static double measured_zoom;
     static WiperBlade frame[WIPER_BLADES];
     static float span;
-    if (measured_for != drive_hud.dash_serial || measured_width != width) {
+    if (measured_for != drive_hud.dash_serial || measured_width != width || measured_zoom != screen_dash_zoom_now()) {
         uint8_t *const grown = realloc(map, (size_t)width * SCREEN_H);
         if (grown == NULL) return 0;
         map = grown;
         wiper_scene_frame_glass(flags, width, map);
         const float wheel = wiper_wheel_x(art);   /* the pivots either side of the wheel (wiper_scene.h) */
         wiper_scene_measure(map, width, wheel >= 0.0f ? wiper_scene_frame_x(width, wheel) : -1.0f, frame, &span);
-        measured_for = drive_hud.dash_serial, measured_width = width;
+        measured_for = drive_hud.dash_serial, measured_width = width, measured_zoom = screen_dash_zoom_now();
     }
     const float scale = wide ? (float)drive_wide.scale : 1.0f;
     for (int i = 0; i < WIPER_BLADES; i++) {

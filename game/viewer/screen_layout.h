@@ -51,6 +51,22 @@ int32_t screen_mirror_scale(int width);
 enum { DASH_MIDDLE = 192, DASH_DROP = 25 };
 /* port: 1: the dash has art past its sides (dash_wide.h): it keeps its size about the centre, and a column outside its 640 is -1 (left) or 640 (right); 0 the sides stretched. */
 void screen_dash_extend(int on);
+/* A dash with wide art follows the field of view's setting, zoomed about the frame's bottom middle: wider (+) shrinks it
+ * until the whole art shows at +10 on a `width` screen, narrower (-) grows it until -10, past them as at them; 1 at 0 and
+ * at 640. screen_dash_zoom sets it (1: none); the dash's columns and lines below follow it. */
+double screen_dash_zoom_for(int width, int fov_adjust);
+void screen_dash_zoom(double zoom);
+double screen_dash_zoom_now(void);
+/* A point between the pixels of the zoomed frame and where it is in the frame at no zoom ("rest", the art's and the
+ * pieces' own coordinates), and back. */
+double screen_dash_rest_x(int width, double x);
+double screen_dash_rest_y(double y);
+double screen_dash_frame_x(int width, double rest_x);
+double screen_dash_frame_y(double rest_y);
+/* The pixel at rest that each column (at most SCREEN_DASH_MOST_WIDTH) and line of the frame shows; past the frame's
+ * edges where the dash is shrunk. */
+const int *screen_dash_rest_columns(int width);
+int screen_dash_rest_row(int y);
 /* The dash's column (0..639) that column x of a `width` screen shows; x itself at 640. */
 int screen_dash_x(int width, int x);
 /* The same for a point between the pixels: `x` is a position in the screen's columns (column c's middle is c + 0.5), the answer the dash's position (0..640, column d's middle d + 0.5),
