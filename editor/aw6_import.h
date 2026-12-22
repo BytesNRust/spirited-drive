@@ -5,7 +5,7 @@
  *   piece/        the package's files, as the game installs them: they are packed as they are
  *   build/        the zip
  *
- * and no trace.json: the road cannot be edited. A track of the Need for Speed III disc (nfs3_import.h) is laid out the same, with source=nfs3. */
+ * and no trace.json: the road cannot be edited. A track of the Need for Speed III or II SE disc (nfs_import.h) is laid out the same, with source=nfs3 or nfs2. */
 #ifndef TNFS_EDITOR_AW6_IMPORT_H
 #define TNFS_EDITOR_AW6_IMPORT_H
 

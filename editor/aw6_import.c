@@ -353,7 +353,7 @@ int aw6_project_present(const char *dir)
     char source[16] = "";
     if (ini != NULL) ini_get(ini, "source", source, sizeof source);
     free(ini);
-    return strcmp(source, "aw6") == 0 || strcmp(source, "nfs3") == 0;
+    return strcmp(source, "aw6") == 0 || strcmp(source, "nfs3") == 0 || strcmp(source, "nfs2") == 0;
 }
 
 /* the length of the road of every stage in `piece`, metres */

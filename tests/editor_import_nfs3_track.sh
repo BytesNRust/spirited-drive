@@ -1,6 +1,6 @@
 #!/bin/sh
 # SPDX-License-Identifier: GPL-3.0-or-later
-# Import on My projects, the Need for Speed III tracks tab, as the player uses it: without the disc's folder it says where to choose one; with it, the disc's
+# Import on My projects, the Need for Speed tracks tab, with a Need for Speed III disc, as the player uses it: without the disc's folder it says where to choose one; with it, the disc's
 # tracks, one ticked, and the track's project in the workspace; a second visit says it is there. A made-up disc (test_nfs3_road writes it) over the game's CD:
 # without a CD it is left out.
 # usage: editor_import_nfs3_track.sh EDITOR MAKER ORIGINAL DATA
@@ -15,10 +15,10 @@ mkdir -p "$work/prefs" "$work/art" "$work/ws" "$work/disc/GAMEDATA/TRACKS/TRK002
 cd "$work" || exit 1   # a step holds 47 characters: the folder is named from here
 run() { HOME="$work/home" "$editor" --workspace "$work/ws" --game "$work/no-game" --user "$work/u" --cd "$original" --port-data "$port" --art-dir "$work/art" --frames 6 --steps "$1" >"$work/log" 2>&1; }
 
-tab="ui-click:origin_import,patience:30,ui-click:import_tab_nfs3trk,patience:30"
+tab="ui-click:origin_import,patience:30,ui-click:import_tab_nfstrk,patience:30"
 run "$tab,ui-rect:import_why,ui-click:import_close" || fail "without a folder the tab says so: $(tail -3 "$work/log")"
 
-run "source:nfs3:disc,$tab,ui-click:nfs3trk_row_0,ui-click:nfs3trk_go,patience:120,status,ui-click:import_close" || fail "the import: $(tail -5 "$work/log")"
+run "source:nfs3:disc,$tab,ui-click:nfstrk_row_0,ui-click:nfstrk_go,patience:120,status,ui-click:import_close" || fail "the import: $(tail -5 "$work/log")"
 grep -q "1 track imported" "$work/log" || fail "the status bar says what came in: $(tail -5 "$work/log")"
 project="$work/ws/tracks/nfs3-trk002"
 ini="$project/project.ini"
@@ -34,7 +34,7 @@ unzip -l "$project/build/nfs3-trk002.zip" | grep -q "mod.ini" || fail "no zip wi
 
 # the second visit: the track is there, so ticking it does nothing
 cp "$ini" "$work/before.ini"
-run "source:nfs3:disc,$tab,ui-click:nfs3trk_row_0,ui-click:nfs3trk_go,patience:30,status,ui-click:import_close" || fail "a second visit: $(tail -5 "$work/log")"
+run "source:nfs3:disc,$tab,ui-click:nfstrk_row_0,ui-click:nfstrk_go,patience:30,status,ui-click:import_close" || fail "a second visit: $(tail -5 "$work/log")"
 grep -q "1 track imported" "$work/log" && fail "a track already there was imported again"
 cmp -s "$ini" "$work/before.ini" || fail "the project was rewritten"
 
