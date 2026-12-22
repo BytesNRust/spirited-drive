@@ -35,7 +35,8 @@ enum {
 
 #define USAGE                                                                                                  \
     "usage: tnfs-studio nfs3 list DISC | tnfs-studio nfs3 import DISC COD PIECE [--donor CAR] [--id ID] [--name NAME] " \
-    "[--wheel-size PERCENT] [--data DIR] [--port-data DIR] [--force]"
+    "[--wheel-size PERCENT] [--data DIR] [--port-data DIR] [--force] | " \
+    "tnfs-studio nfs3 track DISC TRKnnn PIECE [--donor SLOT] [--id ID] [--name NAME] [--data DIR] [--force]"
 
 typedef struct {
     IsoImage *iso;      /* NULL: a folder */
@@ -356,6 +357,19 @@ static uint8_t *read_disc_file(const char *root, IsoImage *iso, const char *rel,
     return data;
 }
 
+uint8_t *nfs3_disc_read(const char *disc, const char *rel, size_t *size, ExchangeError *err)
+{
+    IsoImage *iso = NULL;
+    DIR *d = opendir(disc);
+    char why[200] = "";
+    if (d != NULL) closedir(d);
+    else if ((iso = iso_open(disc, why, sizeof why)) == NULL) return exchange_fail(err, "%s: %s", disc, why), NULL;
+    uint8_t *data = read_disc_file(disc, iso, rel, size);
+    if (iso != NULL) iso_close(iso);
+    if (data == NULL) exchange_fail(err, "%s: no %s on the disc", disc, rel);
+    return data;
+}
+
 /* `rgb` filling w x h, as a PNG added to `set` under `name` */
 static int add_picture(FileSet *set, const char *name, const uint8_t *rgb, int rgb_w, int rgb_h, int w, int h)
 {
@@ -560,6 +574,7 @@ int nfs3_command(int argc, char **argv, ExchangeError *err)
 {
     if (argc == 3 && strcmp(argv[1], "list") == 0) return list(argv[2], err);
     if (argc >= 2 && strcmp(argv[1], "import") == 0) return import(argc, argv, err);
+    if (argc >= 2 && strcmp(argv[1], "track") == 0) return nfs3_track_command(argc, argv, err);
     exchange_fail(err, USAGE);
     return 0;
 }

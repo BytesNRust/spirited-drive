@@ -1,0 +1,50 @@
+#!/bin/sh
+# A track of an NFS III disc becomes a circuit piece (tnfs-studio nfs3 track): it validates, the game drives it, a second run keeps what is there, and what
+# cannot be read stops with a reason. A made-up disc (test_nfs3_road writes it) over the game's CD.
+# usage: studio_nfs3_track.sh TNFS STUDIO MAKER ORIGINAL_DIR
+set -u
+tnfs=$1
+studio=$2
+maker=$3
+orig=$4
+work=$(mktemp -d)
+trap 'rm -rf "$work"' EXIT
+export TNFS_PREF_DIR="$work/pref"
+export SDL_VIDEO_DRIVER=dummy SDL_RENDER_DRIVER=software
+failures=0
+fail() { echo "FAIL: $*" >&2; failures=$((failures + 1)); }
+
+[ -f "$orig/SIMDATA/MISC/AL1.TRI" ] || { echo "skip: no AL1.TRI"; exit 77; }
+
+disc="$work/disc"
+mkdir -p "$disc/GAMEDATA/TRACKS/TRK002"
+"$maker" --disc "$disc" || { echo "FAIL: the made-up disc"; exit 1; }
+piece="$work/piece"
+"$studio" nfs3 track "$disc" TRK002 "$piece" --data "$orig" >"$work/log" 2>&1 || fail "nfs3 track: $(cat "$work/log")"
+for line in id=nfs3-trk002 kind=circuit "name=NFS III TRK002" stem=N002; do
+    grep -qx "$line" "$piece/mod.ini" 2>/dev/null || fail "mod.ini lacks $line: $(cat "$piece/mod.ini" 2>/dev/null)"
+done
+"$studio" validate "$piece" >"$work/log" 2>&1 || fail "it does not validate: $(cat "$work/log")"
+grep -q '^error' "$work/log" && fail "validate reported errors: $(cat "$work/log")"
+"$studio" nfs3 track "$disc" TRK002 "$piece" --data "$orig" >/dev/null 2>"$work/log" && fail "a second run overwrote the piece"
+grep -q exist "$work/log" || fail "the refusal does not say a file exists: $(cat "$work/log")"
+"$studio" nfs3 track "$disc" trk002 "$piece" --data "$orig" --id my-loop --name "My loop" --force >"$work/log" 2>&1 || fail "--force: $(cat "$work/log")"
+grep -qx 'name=My loop' "$piece/mod.ini" || fail "--name was not used"
+
+mkdir -p "$work/user" && echo "profile=restomod" > "$work/user/port.cfg"
+for node in 0 400; do
+    "$tnfs" --data "$orig" --user "$work/user" --mods "$piece" --drive my-loop --car 5 --racers 1 --node "$node" --screenshot "$work/$node.ppm" </dev/null >"$work/log" 2>&1 ||
+        fail "the game does not drive it at node $node: $(tail -3 "$work/log")"
+    [ -s "$work/$node.ppm" ] || fail "no picture at node $node"
+done
+cmp -s "$work/0.ppm" "$work/400.ppm" && fail "the car did not move along the track"
+
+"$studio" nfs3 track "$disc" TRK009 "$work/none" --data "$orig" >/dev/null 2>"$work/log" && fail "a track the disc lacks was accepted"
+grep -q TRK009 "$work/log" || fail "the refusal does not name the track: $(cat "$work/log")"
+"$studio" nfs3 track "$disc" viper "$work/none" --data "$orig" >/dev/null 2>"$work/log" && fail "a word that is no track was accepted"
+"$studio" nfs3 track "$disc" TRK002 >/dev/null 2>&1 && fail "no piece folder was accepted"
+[ -e "$work/none" ] && fail "a refused run left files"
+"$studio" nfs3 track --help >"$work/log" 2>&1 || fail "--help"
+grep -q "nfs3 track DISC" "$work/log" || fail "--help does not name the command: $(cat "$work/log")"
+[ "$failures" -eq 0 ] || exit 1
+echo "studio_nfs3_track: ok"

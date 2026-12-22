@@ -10,8 +10,13 @@
 #define TNFS_STUDIO_TRACK_NEW_H
 
 #include "formats/exchange.h"
+#include "formats/track_gen.h"
 
 /* argv[0] is "track". 0 with `err` filled on failure. */
 int track_command(int argc, char **argv, ExchangeError *err);
+
+/* A circuit piece from nodes (formats/track_gen.h's ring) over the track SLOT of the data root: `track new --piece` without a layout. */
+int track_new_ring(const TrackGenNode *nodes, int count, const char *slot, const char *data, const char *stem, const char *id, const char *name,
+                   const char *out, int force, ExchangeError *err);
 
 #endif

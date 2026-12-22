@@ -19,6 +19,8 @@
 typedef struct {
     const char *layout, *slot, *out, *stem, *data, *id, *name, *road, *edge, *author, *description, *fam;
     int force, piece;
+    const TrackGenNode *nodes;   /* a circuit's, in place of `layout` */
+    int node_count;
 } Args;
 
 /* a piece's card on disk, read before --force writes it again: its parsed keys, and the lines of the keys the generator does not write */
@@ -154,8 +156,8 @@ static int add_card(FileSet *set, const Args *a, const char *stem, const Kept *k
     const char *description = pick(a->description, kept->info.description, "");
     ModInfo info;
     char why[160];
-    const int h = snprintf(head, sizeof head, "id=%s\nname=%s\nversion=%s\ntype=track\nstem=%s\nkind=stage\nsegments=1\nroad=%s\nedge=%s\n",
-                           a->id, name, version, stem, road, edge);
+    const int h = snprintf(head, sizeof head, "id=%s\nname=%s\nversion=%s\ntype=track\nstem=%s\nkind=%s\nsegments=1\nroad=%s\nedge=%s\n",
+                           a->id, name, version, stem, a->nodes != NULL ? "circuit" : "stage", road, edge);
     if (h < 0 || (size_t)h >= sizeof head || !mod_ini_text_keys(author, description, texts, sizeof texts)) {
         exchange_fail(err, "the card does not fit mod.ini's %d bytes", MOD_INI_MAX_SIZE);
         return 0;
@@ -286,8 +288,8 @@ static int track_new(const Args *a, ExchangeError *err)
 
     size_t layout_size = 0, tri_size = 0;
     if (!read_kept(a, &kept, err)) return 0;
-    uint8_t *layout = fsio_read_file(a->layout, &layout_size, err);
-    if (layout == NULL) return 0;
+    uint8_t *layout = a->nodes != NULL ? NULL : fsio_read_file(a->layout, &layout_size, err);
+    if (a->nodes == NULL && layout == NULL) return 0;
     char rel[64], real[PATH_MAX];
     snprintf(rel, sizeof rel, "SIMDATA/MISC/%s.TRI", stem);
     uint8_t *tri = NULL, *made = NULL;
@@ -300,7 +302,9 @@ static int track_new(const Args *a, ExchangeError *err)
         goto done;
     }
     if ((tri = fsio_read_file(real, &tri_size, err)) == NULL) goto done;
-    if (!track_generate((const char *)layout, layout_size, tri, tri_size, &made, &made_size, err)) {
+    if (a->nodes != NULL) {
+        if (!track_generate_ring_turned(a->nodes, a->node_count, tri, tri_size, &made, &made_size, err)) goto done;
+    } else if (!track_generate((const char *)layout, layout_size, tri, tri_size, &made, &made_size, err)) {
         char detail[sizeof err->message];
         snprintf(detail, sizeof detail, "%s", err->message);
         exchange_fail(err, "%s: %s", a->layout, detail);
@@ -328,6 +332,14 @@ done:
     free(made);
     fileset_free(&set);
     return ok;
+}
+
+int track_new_ring(const TrackGenNode *nodes, int count, const char *slot, const char *data, const char *stem, const char *id, const char *name,
+                   const char *out, int force, ExchangeError *err)
+{
+    if (has_line_break(name)) { exchange_fail(err, "--name is one line of text"); return 0; }
+    const Args a = { .nodes = nodes, .node_count = count, .slot = slot, .data = data, .stem = stem, .id = id, .name = name, .out = out, .force = force, .piece = 1 };
+    return track_new(&a, err);
 }
 
 int track_command(int argc, char **argv, ExchangeError *err)
