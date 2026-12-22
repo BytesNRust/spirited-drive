@@ -12,13 +12,16 @@
 
 #include <stdlib.h>
 
+#define ADDRESS "https://github.com/SomeOrg/some-catalogue/releases/download/"
+#define MOVED "https://github.com/OtherOrg/moved-catalogue/releases/download/"
+
 static uint8_t secret[64], pub[2][CATALOGUE_KEY_SIZE];
 
 static void arg_checks(void)
 {
     CatalogueSource s = { "p", (const uint8_t (*)[CATALOGUE_KEY_SIZE])pub, 1, "http://127.0.0.1:1/", 0 };
     static CatalogueCurl c;
-    CHECK(catalogue_get_args(&s, CATALOGUE_URL_PREFIX "t/f.zip", 100, 7, &c));
+    CHECK(catalogue_get_args(&s, ADDRESS, ADDRESS "t/f.zip", 100, 7, &c));
     int proto = 0, redir = 0, q_first = 0, size = 0, time = 0, last = 0;
     for (int i = 0; c.argv[i] != NULL; i++) {
         if (strcmp(c.argv[i], "--proto") == 0) proto = strcmp(c.argv[i + 1], "=https") == 0;
@@ -33,11 +36,24 @@ static void arg_checks(void)
     CHECK(strcmp(c.argv[last], "http://127.0.0.1:1/t/f.zip") == 0);
 #else
     CHECK(proto && redir);   /* a release build knows no other server and no http, whatever the source says */
-    CHECK(strcmp(c.argv[last], CATALOGUE_URL_PREFIX "t/f.zip") == 0);
+    CHECK(strcmp(c.argv[last], ADDRESS "t/f.zip") == 0);
 #endif
     CHECK(q_first && size && time);
-    CHECK(!catalogue_get_args(&s, "https://example.com/f.zip", 100, 7, &c));   /* not the catalogue's */
-    CHECK(!catalogue_get_args(&s, "file:///etc/passwd", 100, 7, &c));
+    CHECK(!catalogue_get_args(&s, ADDRESS, "https://example.com/f.zip", 100, 7, &c));   /* not the catalogue's */
+    CHECK(!catalogue_get_args(&s, ADDRESS, "file:///etc/passwd", 100, 7, &c));
+    CHECK(!catalogue_get_args(&s, ADDRESS, MOVED "t/f.zip", 100, 7, &c));
+    CHECK(!catalogue_get_args(&s, "https://example.com/", "https://example.com/f.zip", 100, 7, &c));   /* no address of ours */
+    CHECK(!catalogue_get_args(&s, "", ADDRESS "t/f.zip", 100, 7, &c));
+
+    /* the request for the address: our API, https, nothing about the player in it */
+    CHECK(catalogue_get_address_args(&s, 7, &c));
+    int end = 0;
+    while (c.argv[end + 1] != NULL) end++;
+#ifdef TNFS_CATALOGUE_TEST
+    CHECK(strcmp(c.argv[end], "http://127.0.0.1:1/api/catalogue") == 0);
+#else
+    CHECK(strcmp(c.argv[end], "https://api.bytesnrust.com/spirited-drive/v1/catalogue") == 0);
+#endif
 }
 
 #ifdef TNFS_CATALOGUE_TEST
@@ -57,6 +73,8 @@ static void put(const char *name, const void *data, size_t size)
 }
 
 /* index.txt with `serial` and one entry whose zip is `zip` (size and sha256 of it), and its signature; `spoil` 1 flips a byte of the signature */
+static const char *at = ADDRESS;   /* the address the index published is under */
+
 static void publish(int serial, const char *zip, int spoil)
 {
     uint8_t sig[CATALOGUE_SIG_SIZE], keyid[32];
@@ -67,8 +85,8 @@ static void publish(int serial, const char *zip, int spoil)
     sha256_hex(&h, hex);
     const int n = snprintf(text, sizeof text,
                            "format=1\nserial=%d\ndate=2026-12-13\n[entry]\nid=alpha\nname=Alpha\ntype=car\nversion=1.0\nformat=1\n"
-                           "author=Someone\nlicence=CC0-1.0\nrequires_cd=no\nsize=%u\nsha256=%s\nurl=" CATALOGUE_URL_PREFIX "alpha-1.0/alpha.zip\n",
-                           serial, (unsigned)strlen(zip), hex);
+                           "author=Someone\nlicence=CC0-1.0\nrequires_cd=no\nsize=%u\nsha256=%s\nurl=%salpha-1.0/alpha.zip\n",
+                           serial, (unsigned)strlen(zip), hex, at);
     sha256_init(&h);
     sha256_update(&h, pub[0], CATALOGUE_KEY_SIZE);
     sha256_digest(&h, keyid);
@@ -78,6 +96,19 @@ static void publish(int serial, const char *zip, int spoil)
     if (spoil) sig[CATALOGUE_SIG_SIZE - 1] ^= 1;
     put("index/index.txt", text, (size_t)n);
     put("index/index.sig", sig, sizeof sig);
+}
+
+/* what our API answers from now on; NULL: nothing (the API is down) */
+static void api(const char *address)
+{
+    char path[1024], json[256];
+    snprintf(path, sizeof path, "%s/api/catalogue", serve);
+    if (address == NULL) {
+        SDL_RemovePath(path);
+        return;
+    }
+    snprintf(json, sizeof json, "{\"url\":\"%s\"}", address);
+    CHECK(SDL_SaveFile(path, json, strlen(json)));
 }
 
 /* how many files (and folders) mods/.downloads holds */
@@ -119,6 +150,14 @@ static void index_checks(void)
 {
     int serial = 0;
     CHECK_EQ_INT(cached(), -1);                      /* nothing yet */
+    publish(1, "zip one", 0);
+    CHECK(!fetch(&serial));                          /* the API gives no address yet: nothing to ask */
+    api("https://evil.example/releases/download/");
+    CHECK(!fetch(&serial));                          /* nor one that is not a GitHub releases address */
+    api(ADDRESS);
+    char index[1024];
+    snprintf(index, sizeof index, "%s/index/index.txt", serve);
+    CHECK(SDL_RemovePath(index));
     CHECK(!fetch(&serial));                          /* nothing published: 404 */
     publish(5, "zip five", 0);
     CHECK(fetch(&serial));                           /* the first fetch takes any serial */
@@ -150,10 +189,30 @@ static void index_checks(void)
     CHECK_EQ_INT(cached(), 6);
     base = real;
 
+    publish(6, "zip six", 0);
+    api(NULL);
+    CHECK(fetch(&serial));                           /* the API is down: the address it gave last serves */
+    api("garbage");
+    CHECK(fetch(&serial));
+
+    /* the catalogue moves: the new address is taken with its first good index, and an older serial is still refused there */
+    api(MOVED);
+    at = MOVED;
+    publish(5, "zip five", 0);
+    CHECK(!fetch(&serial));
+    CHECK_EQ_INT(cached(), 6);                       /* the one kept is still under the old address */
+    publish(7, "zip seven", 0);
+    CHECK(fetch(&serial));
+    CHECK_EQ_INT(cached(), 7);
+    api(ADDRESS);
+    at = ADDRESS;
+    publish(8, "zip eight", 0);
+    CHECK(fetch(&serial));
+
     snprintf(path, sizeof path, "%s/catalogue.cache", player);
     CHECK(SDL_SaveFile(path, "garbage", 7));
     CHECK_EQ_INT(cached(), -1);                      /* a damaged cache is no catalogue */
-    publish(6, "zip six", 0);
+    publish(8, "zip eight", 0);
     CHECK(fetch(&serial));                           /* and is replaced */
 }
 
@@ -166,7 +225,7 @@ static int get(const char *name, const char *content, uint32_t size)
     sha256_update(&h, content, strlen(content));
     sha256_digest(&h, digest);
     char url[512], path[1024] = "", why[200] = "";
-    snprintf(url, sizeof url, CATALOGUE_URL_PREFIX "%s", name);
+    snprintf(url, sizeof url, ADDRESS "%s", name);
     const CatalogueSource s = source();
     const int ok = catalogue_get_file(&s, url, size, digest, path, sizeof path, why, sizeof why);
     if (ok) {

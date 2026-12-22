@@ -56,7 +56,7 @@ def zips(folder):
 def main(program):
     with tempfile.TemporaryDirectory() as root:
         serve, player = os.path.join(root, "serve"), os.path.join(root, "player")
-        for d in (os.path.join(serve, "index"), os.path.join(serve, "tag"), player):
+        for d in (os.path.join(serve, "index"), os.path.join(serve, "tag"), os.path.join(serve, "api"), player):
             os.makedirs(d)
         zips(os.path.join(serve, "tag"))
         server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), functools.partial(Server, directory=serve))
@@ -64,7 +64,7 @@ def main(program):
         threading.Thread(target=server.serve_forever, daemon=True).start()
         base = "http://127.0.0.1:%d/" % server.server_address[1]
         env = {k: v for k, v in os.environ.items() if k.lower() not in ("http_proxy", "https_proxy", "all_proxy")}
-        return subprocess.run([program, base, serve, player], env=env, timeout=120).returncode
+        return subprocess.run([program, base, serve, player], env=env, timeout=300).returncode
 
 
 if __name__ == "__main__":

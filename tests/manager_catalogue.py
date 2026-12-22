@@ -9,6 +9,7 @@ Standard library only. Nothing leaves this machine. Exit 0 when every case holds
 import functools
 import hashlib
 import http.server
+import json
 import os
 import struct
 import subprocess
@@ -105,9 +106,10 @@ def publish(serve, sign, serial, entries, spoil=False):
 def main(manager, sign):
     with tempfile.TemporaryDirectory() as root:
         serve, player = os.path.join(root, "serve"), os.path.join(root, "player")
-        for d in (os.path.join(serve, "index"), os.path.join(serve, "tag"), player):
+        for d in (os.path.join(serve, "index"), os.path.join(serve, "tag"), os.path.join(serve, "api"), player):
             os.makedirs(d)
         one, two = mod_zip(serve, "one.zip", "1.0"), mod_zip(serve, "two.zip", "2.0")
+        put(serve, "api/catalogue", json.dumps({"url": PREFIX}).encode())
         picture = png(64, 32)
         put(serve, "tag/thumb.png", picture)
         others = [entry("cd-car", "CD car", "car", "1", one, "tag/one.zip", cd="yes"),
@@ -151,6 +153,10 @@ def main(manager, sign):
         out = run()
         check(lines(out, "catalogue: ") == ["2026-12-13|ok"], "the catalogue line", out)
         check(lines(out, "entry: ") == ["cd-car|needs-cd|", "future|needs-newer|", "my-tweak|install|thumb"], "the entries", out)
+        check(Server.seen[:1] == ["/api/catalogue"], "the address is asked first, with nothing about the player: %s" % Server.seen, out)
+        os.remove(os.path.join(serve, "api", "catalogue"))
+        out = run()
+        check(lines(out, "catalogue: ") == ["2026-12-13|ok"], "the API down: the address it gave last serves", out)
 
         out = run("catalogue_search", "type:future")
         check(lines(out, "entry: ") == ["future|needs-newer|"], "the search", out)

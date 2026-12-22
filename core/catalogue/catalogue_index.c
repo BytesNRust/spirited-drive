@@ -111,16 +111,67 @@ static int sha_value(const char *s, uint8_t out[32])
 
 static int name_char(char c) { return (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') || c == '.' || c == '_' || c == '-'; }
 
-/* the catalogue repository's releases, then <tag>/<file> and nothing else: a ".." would leave them once curl joined the path */
-static int url_ok(const char *s)
+/* a name of the address or of the URL at `p`: its length, 0 when there is none or it is "." or ".." (which would leave the path once curl joined it) */
+static size_t name_length(const char *p)
 {
-    const size_t prefix = strlen(CATALOGUE_URL_PREFIX);
-    if (strlen(s) > CATALOGUE_URL_MAX || strncmp(s, CATALOGUE_URL_PREFIX, prefix) != 0) return 0;
+    size_t n = 0;
+    while (name_char(p[n])) n++;
+    return n > 0 && p[0] == '.' && (n == 1 || (n == 2 && p[1] == '.')) ? 0 : n;
+}
+
+/* the length of the releases address `s` starts with, 0 when it starts with none */
+static size_t address_length(const char *s)
+{
+    static const char HOST[] = "https://github.com/", TAIL[] = "/releases/download/";
+    if (strncmp(s, HOST, sizeof HOST - 1) != 0) return 0;
+    const char *p = s + sizeof HOST - 1;
+    size_t n = name_length(p);
+    if (n == 0 || p[n] != '/') return 0;
+    p += n + 1;
+    n = name_length(p);
+    if (n == 0 || strncmp(p + n, TAIL, sizeof TAIL - 1) != 0) return 0;
+    return (size_t)(p + n + sizeof TAIL - 1 - s);
+}
+
+int catalogue_address_ok(const char *address)
+{
+    const size_t n = address_length(address);
+    return n > 0 && n <= CATALOGUE_ADDRESS_MAX && address[n] == '\0';
+}
+
+static const char *past_space(const char *p)
+{
+    while (*p == ' ' || *p == '\t' || *p == '\r' || *p == '\n') p++;
+    return p;
+}
+
+int catalogue_address_parse(const char *json, char *out, size_t cap)
+{
+    if (cap > 0) out[0] = '\0';
+    const char *p = strstr(json, "\"url\"");
+    if (p == NULL) return 0;
+    p = past_space(p + 5);
+    if (*p != ':') return 0;
+    p = past_space(p + 1);
+    if (*p++ != '"') return 0;
+    const char *const end = strchr(p, '"');
+    if (end == NULL || (size_t)(end - p) >= cap) return 0;
+    memcpy(out, p, (size_t)(end - p));
+    out[end - p] = '\0';
+    if (catalogue_address_ok(out)) return 1;
+    out[0] = '\0';
+    return 0;
+}
+
+/* <address><tag>/<file> and nothing else */
+static int url_ok(const char *s, const char *address)
+{
+    const size_t prefix = address == NULL ? address_length(s) : strlen(address);
+    if (strlen(s) > CATALOGUE_URL_MAX || prefix == 0 || (address != NULL && strncmp(s, address, prefix) != 0)) return 0;
     const char *p = s + prefix;
     for (int part = 0; part < 2; part++) {
-        size_t n = 0;
-        while (name_char(p[n])) n++;
-        if (n == 0 || (p[0] == '.' && (n == 1 || (n == 2 && p[1] == '.')))) return 0;
+        const size_t n = name_length(p);
+        if (n == 0) return 0;
         p += n;
         if (part == 0 && *p++ != '/') return 0;
     }
@@ -135,7 +186,7 @@ static int date_ok(const char *s)
     return 1;
 }
 
-static int set(const Field *f, void *record, const char *v)
+static int set(const Field *f, void *record, const char *v, const char *address)
 {
     char *const at = (char *)record + f->offset;
     uint64_t n = 0;
@@ -152,7 +203,7 @@ static int set(const Field *f, void *record, const char *v)
         if (*v == '\0') return 0;
         break;
     case KIND_URL:
-        if (!url_ok(v)) return 0;
+        if (!url_ok(v, address)) return 0;
         break;
     case KIND_DATE:
         if (!date_ok(v)) return 0;
@@ -259,7 +310,7 @@ static int open_section(Catalogue *out, Section *s, const char *name, char *why,
     return 1;
 }
 
-static int read_line(Catalogue *out, Header *header, Section *s, char *line, char *why, size_t cap)
+static int read_line(Catalogue *out, Header *header, Section *s, char *line, const char *address, char *why, size_t cap)
 {
     while (*line == ' ' || *line == '\t') line++;
     size_t n = strlen(line);
@@ -278,20 +329,20 @@ static int read_line(Catalogue *out, Header *header, Section *s, char *line, cha
         if (strcmp(s->fields[i].key, line) != 0) continue;
         if (s->seen & 1u << i) return refuse(why, cap, "%s= is there twice", line);
         s->seen |= 1u << i;
-        if (!set(&s->fields[i], s->record != NULL ? s->record : (void *)header, value)) return refuse(why, cap, "the value of %s= is not one", line);
+        if (!set(&s->fields[i], s->record != NULL ? s->record : (void *)header, value, address)) return refuse(why, cap, "the value of %s= is not one", line);
         return 1;
     }
     return 1;   /* a key of a later version */
 }
 
-static int read_all(char *text, Catalogue *out, char *why, size_t cap)
+static int read_all(char *text, const char *address, Catalogue *out, char *why, size_t cap)
 {
     Header header = { 0 };
     Section s = { HEADER, COUNT(HEADER), NULL, 0, "the index" };
     for (char *line = text, *next; line != NULL; line = next) {
         next = strchr(line, '\n');
         if (next != NULL) *next++ = '\0';
-        if (!read_line(out, &header, &s, line, why, cap)) return 0;   /* a section's opening checks the one before, the header first */
+        if (!read_line(out, &header, &s, line, address, why, cap)) return 0;   /* a section's opening checks the one before, the header first */
     }
     if (!finish(&s, why, cap)) return 0;
     out->serial = header.serial;
@@ -302,7 +353,7 @@ static int read_all(char *text, Catalogue *out, char *why, size_t cap)
     return 1;
 }
 
-int catalogue_parse(const uint8_t *data, size_t size, Catalogue *out, char *why, size_t why_cap)
+int catalogue_parse(const uint8_t *data, size_t size, const char *address, Catalogue *out, char *why, size_t why_cap)
 {
     memset(out, 0, sizeof *out);
     if (size > CATALOGUE_MAX_SIZE) return refuse(why, why_cap, "the index is over %d bytes", CATALOGUE_MAX_SIZE);
@@ -311,7 +362,7 @@ int catalogue_parse(const uint8_t *data, size_t size, Catalogue *out, char *why,
     if (text == NULL) return refuse(why, why_cap, "out of memory");
     memcpy(text, data, size);
     text[size] = '\0';
-    const int ok = read_all(text, out, why, why_cap);
+    const int ok = read_all(text, address, out, why, why_cap);
     free(text);
     if (!ok) catalogue_free(out);
     return ok;

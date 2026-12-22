@@ -10,6 +10,8 @@
 
 #include <SDL3/SDL.h>
 
+#define ADDRESS "https://github.com/SomeOrg/some-catalogue/releases/download/"
+
 static const char *base, *serve, *player;
 
 static CatalogueEntry entry(const char *id, const char *name, int type, const char *licence, int cd)
@@ -99,7 +101,7 @@ static CatalogueEntry offered(const char *file, const char *version)
     sha256_digest(&h, e.sha256);
     SDL_free(data);
     e.size = (uint32_t)size;
-    SDL_snprintf(e.url, sizeof e.url, CATALOGUE_URL_PREFIX "tag/%s", file);
+    SDL_snprintf(e.url, sizeof e.url, ADDRESS "tag/%s", file);
     return e;
 }
 
@@ -167,6 +169,9 @@ int main(int argc, char **argv)
     if (argc != 4) return TEST_REPORT();
     base = argv[1], serve = argv[2], player = argv[3];
     platform_set_user_dir(player);
+    char address[1024];
+    SDL_snprintf(address, sizeof address, "%s/catalogue.address", player);   /* as the fetch of an index keeps it */
+    CHECK(SDL_SaveFile(address, ADDRESS, strlen(ADDRESS)));
     list_checks();
     status_checks();
     install_checks();

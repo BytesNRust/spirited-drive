@@ -4,7 +4,7 @@
 
 #include <stdlib.h>
 
-#define BASE CATALOGUE_URL_PREFIX
+#define BASE "https://github.com/SomeOrg/some-catalogue/releases/download/"
 #define SHA "0101010101010101010101010101010101010101010101010101010101010101"
 
 #define HEADER "format=1\nserial=3\ndate=2027-01-05\n"
@@ -14,7 +14,7 @@
 
 static char why[200];
 
-static int parse(const char *text, Catalogue *c) { return catalogue_parse((const uint8_t *)text, strlen(text), c, why, sizeof why); }
+static int parse(const char *text, Catalogue *c) { return catalogue_parse((const uint8_t *)text, strlen(text), BASE, c, why, sizeof why); }
 
 /* refused, and nothing left to free */
 static int refused(const char *text)
@@ -170,6 +170,7 @@ static void test_urls(void)
     CHECK(entry_with("url", BASE "coastal-1.0/coastal_1.0.zip"));
     static const char *const BAD[] = {
         "https://evil.example/v1/a.zip",
+        "https://github.com/BytesNRust/spirited-drive-catalogue/releases/download/v1/a.zip",   /* another repository than the one asked for */
         "http://github.com/BytesNRust/spirited-drive-catalogue/releases/download/v1/a.zip",
         "https://github.com/BytesNRust/spirited-drive-catalogue.evil/releases/download/v1/a.zip",
         BASE "a.zip",                       /* no tag */
@@ -206,26 +207,65 @@ static void test_limits(void)
     memset(big, '#', CATALOGUE_MAX_SIZE + 1);
     memcpy(big, HEADER, strlen(HEADER));
     Catalogue c;
-    CHECK(!catalogue_parse(big, CATALOGUE_MAX_SIZE + 1, &c, why, sizeof why));
-    CHECK(catalogue_parse(big, CATALOGUE_MAX_SIZE, &c, why, sizeof why));
+    CHECK(!catalogue_parse(big, CATALOGUE_MAX_SIZE + 1, BASE, &c, why, sizeof why));
+    CHECK(catalogue_parse(big, CATALOGUE_MAX_SIZE, BASE, &c, why, sizeof why));
     catalogue_free(&c);
     memset(big, '\n', 100);
-    CHECK(!catalogue_parse((const uint8_t *)HEADER "\0x", sizeof HEADER + 2, &c, why, sizeof why));   /* a NUL */
+    CHECK(!catalogue_parse((const uint8_t *)HEADER "\0x", sizeof HEADER + 2, BASE, &c, why, sizeof why));   /* a NUL */
 
     /* more entries than the cap, and more withdrawals */
     size_t n = (size_t)snprintf((char *)big, CATALOGUE_MAX_SIZE, HEADER);
     for (int i = 0; i <= CATALOGUE_ENTRIES_MAX && n < CATALOGUE_MAX_SIZE - 400; i++)
         n += (size_t)snprintf((char *)big + n, CATALOGUE_MAX_SIZE - n, "[entry]\nid=m%d\nname=M\ntype=car\nversion=1\nauthor=a\nlicence=CC0-1.0\n" ENTRY_FILE, i);
-    CHECK(!catalogue_parse(big, n, &c, why, sizeof why) && strstr(why, "more than") != NULL);
+    CHECK(!catalogue_parse(big, n, BASE, &c, why, sizeof why) && strstr(why, "more than") != NULL);
     n = (size_t)snprintf((char *)big, CATALOGUE_MAX_SIZE, HEADER);
     for (int i = 0; i <= CATALOGUE_WITHDRAWN_MAX; i++)
         n += (size_t)snprintf((char *)big + n, CATALOGUE_MAX_SIZE - n, "[withdrawn]\nid=old\nsha256=" SHA "\nreason=x\n");
-    CHECK(!catalogue_parse(big, n, &c, why, sizeof why) && strstr(why, "more than") != NULL);
+    CHECK(!catalogue_parse(big, n, BASE, &c, why, sizeof why) && strstr(why, "more than") != NULL);
     free(big);
+}
+
+/* the address our API gives: a GitHub repository's releases and nothing else */
+static void test_address(void)
+{
+    static const char *const BAD[] = {
+        "", "https://github.com/", "http://github.com/a/b/releases/download/", "https://evil.example/a/b/releases/download/",
+        "https://github.com.evil.example/a/b/releases/download/", "https://github.com@evil.example/a/b/releases/download/",
+        "https://github.com/a/releases/download/", "https://github.com/a/b/c/releases/download/", "https://github.com//b/releases/download/",
+        "https://github.com/../b/releases/download/", "https://github.com/a/./releases/download/", "https://github.com/a/b/releases/download",
+        "https://github.com/a/b/releases/download/x", "https://github.com/a/b%2f/releases/download/", "https://github.com/a/b/releases/download/?x",
+    };
+    CHECK(catalogue_address_ok(BASE));
+    CHECK(catalogue_address_ok("https://github.com/Bytes-n.Rust/spirited_drive-catalogue/releases/download/"));
+    for (size_t i = 0; i < sizeof BAD / sizeof BAD[0]; i++) {
+        const int ok = !catalogue_address_ok(BAD[i]);
+        if (!ok) fprintf(stderr, "accepted: %s\n", BAD[i]);
+        CHECK(ok);
+    }
+    char longer[400];
+    snprintf(longer, sizeof longer, "https://github.com/a/%0200d/releases/download/", 1);
+    CHECK(!catalogue_address_ok(longer));
+
+    /* out of the API's answer */
+    char got[CATALOGUE_ADDRESS_MAX + 1];
+    CHECK(catalogue_address_parse("{\"url\":\"" BASE "\"}", got, sizeof got) && strcmp(got, BASE) == 0);
+    CHECK(catalogue_address_parse(" {\n \"x\": 1, \"url\" : \"" BASE "\" }\n", got, sizeof got) && strcmp(got, BASE) == 0);
+    static const char *const NONE[] = { "", "{}", "{\"url\":null}", "{\"url\":\"https://evil.example/\"}", ("{\"url\":\"" BASE), "<html>", "{\"url\":5}" };
+    for (size_t i = 0; i < sizeof NONE / sizeof NONE[0]; i++) CHECK(!catalogue_address_parse(NONE[i], got, sizeof got) && got[0] == '\0');
+    CHECK(!catalogue_address_parse("{\"url\":\"" BASE "\"}", got, 10) && got[0] == '\0');
+
+    /* with no address (the serial of a catalogue cached under an earlier one): any repository's releases */
+    Catalogue c;
+    static const char OTHER[] = HEADER ENTRY_HEAD "url=https://github.com/x/y/releases/download/v1/a.zip\nsize=1\nsha256=" SHA "\n";
+    CHECK(catalogue_parse((const uint8_t *)OTHER, sizeof OTHER - 1, NULL, &c, why, sizeof why));
+    catalogue_free(&c);
+    static const char EVIL[] = HEADER ENTRY_HEAD "url=https://evil.example/v1/a.zip\nsize=1\nsha256=" SHA "\n";
+    CHECK(!catalogue_parse((const uint8_t *)EVIL, sizeof EVIL - 1, NULL, &c, why, sizeof why));
 }
 
 int main(void)
 {
+    test_address();
     test_fields();
     test_defaults_and_forms();
     test_header();

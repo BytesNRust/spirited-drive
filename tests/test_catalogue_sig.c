@@ -47,7 +47,7 @@ int main(int argc, char **argv)
     Catalogue c;
     char why[200];
     why[0] = '\0';
-    CHECK(catalogue_parse(text, text_size, &c, why, sizeof why));   /* what was signed reads */
+    CHECK(catalogue_parse(text, text_size, "https://github.com/BytesNRust/spirited-drive-catalogue/releases/download/", &c, why, sizeof why));   /* what was signed reads */
     if (why[0] != '\0') fprintf(stderr, "%s\n", why);
     CHECK_EQ_INT(c.entries, 2);
     CHECK_EQ_INT(c.serial, 7);

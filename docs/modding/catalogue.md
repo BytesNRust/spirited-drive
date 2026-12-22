@@ -37,7 +37,9 @@ And one `[withdrawn]` section per piece taken down, up to 500:
 | `sha256` | of the zip taken down |
 | `reason` | why, up to 200 bytes |
 
-A URL is up to 200 characters, starts with `https://github.com/BytesNRust/spirited-drive-catalogue/releases/download/` and then holds exactly `<release tag>/<file name>`, each of `A-Z a-z 0-9 . _ -` and neither `.` nor `..`.
+The Manager does not have the catalogue's address built in: it asks our API (`GET /spirited-drive/v1/catalogue`, answered `{"url":"..."}`, with nothing about the player in the request) when the catalogue is opened. The address must be exactly `https://github.com/<owner>/<repository>/releases/download/`. The one the last good index came from is kept as `catalogue.address` in the player folder and serves while the API does not answer. The signature, not the address, is what makes the index trusted.
+
+A URL is up to 200 characters, starts with that address and then holds exactly `<release tag>/<file name>`, each of `A-Z a-z 0-9 . _ -` and neither `.` nor `..`.
 
 A value holds no control character and no bidirectional mark. A key the reader does not know is left for a later version. A key given twice, an unknown section or a bad value refuses the whole file.
 

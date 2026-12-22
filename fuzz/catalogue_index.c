@@ -8,7 +8,7 @@ int LLVMFuzzerTestOneInput(const uint8_t *data, size_t size)
 {
     Catalogue c;
     char why[160];
-    if (!catalogue_parse(data, size, &c, why, sizeof why)) return 0;
+    if (!catalogue_parse(data, size, "https://github.com/BytesNRust/spirited-drive-catalogue/releases/download/", &c, why, sizeof why)) return 0;
     for (size_t i = 0; i < c.entries; i++) {
         const CatalogueEntry *e = &c.entry[i];
         fuzz_touch((const uint8_t *)e->name, strlen(e->name));
