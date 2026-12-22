@@ -142,7 +142,7 @@ void main_menu(App *a)
         shortcut_label(undo_keys, sizeof undo_keys, SHORTCUT_MAC, "Z");
         shortcut_label(redo_keys, sizeof redo_keys, SHORTCUT_MAC, "Shift+Z");
         char undo_text[96] = "Undo", redo_text[96] = "Redo", what[64];   // a track says what it would take back, "Undo: Remove point 3"
-        if (a->kind == APP_KIND_TRACK) {
+        if (a->kind == APP_KIND_TRACK && !a->light_step) {
             track_undo_label(&a->track_undo, &a->project, &a->trace, 0, what, sizeof what);
             if (what[0] != '\0') snprintf(undo_text, sizeof undo_text, "Undo: %s", what);
             track_undo_label(&a->track_undo, &a->project, &a->trace, 1, what, sizeof what);

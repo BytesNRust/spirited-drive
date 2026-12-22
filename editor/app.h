@@ -176,6 +176,7 @@ typedef struct {
     NightSettings night;         /* the Preview's Day / Night and lamp switches (editor/night_view.h) */
     int lights_open;             /* --steps lights-open: 1 the Preview's Lights header is unfolded by the next frame (then 0), as a click on it */
     LightUi light;               /* the Track light window (light_ui.h), when kind is APP_KIND_LIGHT */
+    int light_step;              /* an own track's Light step is the one on screen (ui.cpp): Undo and Redo are its light file's, not the road's */
     char light_dir[APP_PATH];    /* the light folder the Track light window tunes: its track_light/ and track/ (--light-dir, else the source tree's data/); "" for none */
     MaskUi mask;                 /* the masks window's state (editor/mask_edit.h), when kind is APP_KIND_CAR */
     char repo_arg[APP_PATH];     /* --port-data DIR: the game repo's data/ for this run; wins over the kept setting */

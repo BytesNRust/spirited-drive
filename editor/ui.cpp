@@ -539,7 +539,8 @@ void ui_frame(SDL_Renderer *ren, App *a)
         if (panel_open(PANEL_STRIP)) strip_panel(a);
         if (panel_open(PANEL_NODE)) node_panel(a);
         if (panel_open(PANEL_ROAD_KEY)) road_key_window(a);
-        if (strcmp(step_nav_active(a), "Light") == 0 && panel_open(PANEL_LIGHT)) {   // the Light step only: opening it is what makes the project's light file
+        a->light_step = strcmp(step_nav_active(a), "Light") == 0;
+        if (a->light_step && panel_open(PANEL_LIGHT)) {   // the Light step only: opening it is what makes the project's light file
             app_light_own_sync(a);
             light_panel(a);
         }
@@ -604,7 +605,8 @@ void ui_frame(SDL_Renderer *ren, App *a)
             app_track_masks_load(a);   // the masks of the stage on show: scanned and made from the PSDs once, and again when a PSD is saved
             app_track_masks_poll(a);
             if (panel_open(PANEL_TRACK_MASKS)) track_masks_panel(a, track_mask_texture(ren, a));
-            if (strcmp(step_nav_active(a), "Light") == 0 && panel_open(PANEL_LIGHT)) {   // the Light step only: opening it is what makes a stage's light file
+            a->light_step = strcmp(step_nav_active(a), "Light") == 0;
+            if (a->light_step && panel_open(PANEL_LIGHT)) {   // the Light step only: opening it is what makes a stage's light file
                 app_light_own_sync(a);
                 light_panel(a);
             }

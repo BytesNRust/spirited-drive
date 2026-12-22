@@ -146,7 +146,7 @@ int trash_move(const char *dir, char *why, size_t why_cap)
         return 0;
     }
 #endif
-    if (stat(dir, &st) != 0 || !S_ISDIR(st.st_mode)) {
+    if (stat(dir, &st) != 0 || !(S_ISDIR(st.st_mode) || S_ISREG(st.st_mode))) {
         snprintf(why, why_cap, "the folder is not there");
         return 0;
     }

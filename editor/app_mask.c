@@ -204,8 +204,12 @@ static void drop_stale_redo(App *a, unsigned long undoing)
     if (handling != 0 && handling < undoing) car_handling_drop_redo(a->handling);
 }
 
+/* an own track's Light step: what is changed there is the light file, which has its own history */
+static int light_step(const App *a) { return a->light_step && a->light.open && (a->kind == APP_KIND_TRACK || a->kind == APP_KIND_KIT); }
+
 int app_can_undo(const App *a)
 {
+    if (light_step(a)) return a->light.session.undo.count > 0;
     if (a->kind == APP_KIND_KIT) return a->kit_road != NULL && kit_road_can(a->kit_road, 0);
     if (a->kind == APP_KIND_TRACK) return track_undo_can_undo(&a->track_undo, &a->project, &a->trace);
     if (a->kind == APP_KIND_LIGHT) return a->light.open && a->light.session.undo.count > 0;
@@ -214,6 +218,7 @@ int app_can_undo(const App *a)
 
 int app_can_redo(const App *a)
 {
+    if (light_step(a)) return a->light.session.undo.redo > 0;
     if (a->kind == APP_KIND_KIT) return a->kit_road != NULL && kit_road_can(a->kit_road, 1);
     if (a->kind == APP_KIND_TRACK) return track_undo_can_redo(&a->track_undo);
     if (a->kind == APP_KIND_LIGHT) return a->light.open && a->light.session.undo.redo > 0;
@@ -222,6 +227,7 @@ int app_can_redo(const App *a)
 
 int app_undo(App *a)
 {
+    if (light_step(a)) return app_light_undo(a);
     if (a->kind == APP_KIND_KIT) return app_kit_road_step(a, 0);
     if (a->kind == APP_KIND_TRACK) return app_track_undo(a, 0);
     if (a->kind == APP_KIND_LIGHT) return app_light_undo(a);
@@ -233,6 +239,7 @@ int app_undo(App *a)
 
 int app_redo(App *a)
 {
+    if (light_step(a)) return app_light_redo(a);
     if (a->kind == APP_KIND_KIT) return app_kit_road_step(a, 1);
     if (a->kind == APP_KIND_TRACK) return app_track_undo(a, 1);
     if (a->kind == APP_KIND_LIGHT) return app_light_redo(a);
