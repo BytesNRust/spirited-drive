@@ -48,6 +48,7 @@ int cg_cup_begin(void)
     cg_cup_variants();
     if (r->laps != 0) cg_g.laps = (int16_t)r->laps;
     port_conditions_force(1, (int)r->time, (int)r->weather);   /* the file's words are in the settings' order */
+    port_log("mark:cup_round=%s %s\n", cg_cards.entry[cg_cards.at].id, r->track);
     return 1;
 }
 
@@ -64,4 +65,5 @@ void cg_cup_end(void)
     const TournamentRace *const r = tournament_cards_race(&cg_cards, raced_track);
     tournament_progress_race(&cg_cards.progress, &cg_cards.ini, r->track, raced_car, cg_car_points);
     if (!tournament_progress_save(cg_cards.entry[cg_cards.at].id, &cg_cards.progress)) port_log("tournament: the progress was not saved\n");
+    else port_log("mark:cup_scored=%s\n", cg_cards.entry[cg_cards.at].id);
 }

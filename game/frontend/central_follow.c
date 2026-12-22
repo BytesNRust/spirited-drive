@@ -60,7 +60,7 @@ static void players(CentralRun *r)
 static void race_type_box(CentralRun *r)
 {
     ControlCentralState *st = r->st;
-    const int arrows_on = st->lost == 0 ||
+    const int arrows_on = st->lost == 0 ||   /* port: Tournament outside a link game only with the port's card */
                           (!(st->net_host == 0 && *st->net_self != 0) && (*st->race_type == 3 || *st->race_type == 2));
     if (!arrows_on) {
         none(r);
@@ -75,7 +75,7 @@ void central_follow(CentralRun *r)
     ControlCentralState *st = r->st;
     const int16_t race = *st->race_type;
     if (in(r, 0x153, 0x271, 0x61, 0xda) &&
-        (race == 1 || race == 2 || (st->lost != 0 && race == 3 && *st->net_self == 0))) {
+        (race == 1 || race == 2 || (st->lost != 0 && race == 3 && *st->net_self == 0) || central_cups_on(st))) {
         race_type_box(r);
     } else if (in(r, 0x13, 0x14a, 0x70, 0x11a) && st->view_only == 0) {
         set_item(r, CC_CAR);

@@ -412,6 +412,16 @@ static void card_marks_log(const CardWords *w, int track)
     port_log("mark:card=%s\n", now);
 }
 
+/* port: the tournament card's entry in the log when it changes, "mark:cup=<id>", for the walks (tests/tournament_cup_race.cmake) */
+static void cup_marks_log(void)
+{
+    static int logged = -1;
+    const int at = cg_cup() ? cg_cards.at : -1;
+    if (at == logged) return;
+    logged = at;
+    if (at >= 0) port_log("mark:cup=%s\n", cg_cards.entry[at].id);
+}
+
 /* port (2026-12-06): Customize Spirited Drive's Card badges, read at each draw so a change shows at once */
 static int32_t card_badges_on(void *ctx)
 {
@@ -454,6 +464,7 @@ static void card_marks(void *ctx, int32_t left, int32_t right, int32_t bottom)
     if (!variant_switches_on()) return;
     const CardWords w = track_words_now(&shown);
     card_marks_log(&w, shown);
+    cup_marks_log();
     /* port (2026-12-06): in the card's cream, on the gradient, each side's lines standing on `bottom` */
     uint8_t scratch[768];
     (void)cg_card_palette(scratch);   /* the styles from the screen's palette, not the previous screen's */
