@@ -411,29 +411,35 @@ static int apply_photos(const char *path, const char *code, const char *piece, E
     return ok;
 }
 
-/* the car's own engine and gear change from car.bnk, over the donor's; a car with no bank, or one that cannot be read, keeps the donor's */
+/* the car's own engine and gear change over the donor's: from car.bnk, or a High Stakes car's from ocareng.bnk (the one loop the game
+ * plays for an opponent) and careng.bnk; a car with no bank, or one that cannot be read, keeps the donor's */
 static int apply_sounds(const char *path, const char *piece, const char *code, ExchangeError *err)
 {
-    static const struct { int patch; const char *file; } SOUNDS[] = { { NFS3_SOUND_ENGINE, CAR_PIECE_ENGINE_WAV },
-        { NFS3_SOUND_ENGINE_OFF, CAR_PIECE_ENGINE_OFF_WAV }, { NFS3_SOUND_SHIFT, CAR_PIECE_SHIFT_WAV } };
+    typedef struct { const char *bank; int patch; const char *file; } From;
+    static const From NFS3[] = { { "car.bnk", NFS3_SOUND_ENGINE, CAR_PIECE_ENGINE_WAV },
+        { "car.bnk", NFS3_SOUND_ENGINE_OFF, CAR_PIECE_ENGINE_OFF_WAV }, { "car.bnk", NFS3_SOUND_SHIFT, CAR_PIECE_SHIFT_WAV } };
+    static const From HIGH_STAKES[] = { { "ocareng.bnk", NFS3_SOUND_ENGINE, CAR_PIECE_ENGINE_WAV },
+        { "careng.bnk", NFS3_SOUND_SHIFT, CAR_PIECE_SHIFT_WAV } };
     size_t size = 0;
     uint8_t *viv = viv_of(path, code, &size, err);
     if (viv == NULL) return 0;
     const uint8_t *bnk = NULL;
     size_t bnk_size = 0;
+    const int nfs3 = psx_bigf_member(viv, size, "car.bnk", &bnk, &bnk_size);
+    const From *from = nfs3 ? NFS3 : HIGH_STAKES;
+    const size_t count = nfs3 ? sizeof NFS3 / sizeof NFS3[0] : sizeof HIGH_STAKES / sizeof HIGH_STAKES[0];
     FileSet set;
     fileset_init(&set);
     int ok = 1;
-    if (psx_bigf_member(viv, size, "car.bnk", &bnk, &bnk_size))
-        for (size_t i = 0; ok && i < sizeof SOUNDS / sizeof SOUNDS[0]; i++) {
-            uint8_t *wav = NULL;
-            size_t wav_len = 0;
-            const char *why = nfs3_sound_wav(bnk, bnk_size, SOUNDS[i].patch, &wav, &wav_len);
-            if (why != NULL) fprintf(stderr, "car.bnk: %s; the car sounds like its donor\n", why);
-            if (wav != NULL) ok = fileset_add(&set, SOUNDS[i].file, wav, wav_len);
-            free(wav);
-            if (why != NULL || (i == 0 && wav == NULL)) break;   /* the other two go with an engine */
-        }
+    for (size_t i = 0; ok && i < count && psx_bigf_member(viv, size, from[i].bank, &bnk, &bnk_size); i++) {
+        uint8_t *wav = NULL;
+        size_t wav_len = 0;
+        const char *why = nfs3_sound_wav(bnk, bnk_size, from[i].patch, &wav, &wav_len);
+        if (why != NULL) fprintf(stderr, "%s: %s; the car sounds like its donor\n", from[i].bank, why);
+        if (wav != NULL) ok = fileset_add(&set, from[i].file, wav, wav_len);
+        free(wav);
+        if (why != NULL || (i == 0 && wav == NULL)) break;   /* the others go with an engine */
+    }
     if (!ok) exchange_fail(err, "out of memory");
     ok = ok && (set.count == 0 || fsio_write_tree(piece, &set, 1, err));
     fileset_free(&set);
