@@ -1,5 +1,6 @@
 /* See disc_list.h. */
 #include "disc_list.h"
+#include "app_job.h"
 
 #include "car_new_kit.h"
 #include "studio/gt2.h"
@@ -7,7 +8,6 @@
 #include "studio/nfs3.h"
 #include "studio/od1.h"
 
-#include <SDL3/SDL_timer.h>
 #include <ctype.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -55,8 +55,7 @@ int disc_list_import_next(DiscList *list, const char *disc, const char *cd, cons
         static const char *const PREFIX[DISC_KINDS] = { "nfs3", "nfs2", "od1", "gt2" };
         snprintf(id, sizeof id, "%s-%s", PREFIX[list->kind], r->car.code);
         for (char *c = id; *c != '\0'; c++) *c = (char)tolower((unsigned char)*c);
-        const char *const slow = getenv("TNFS_JOB_SLOW_MS");   /* a test's slow disk: the window must go on drawing meanwhile (tests/editor_import_od1.sh) */
-        if (slow != NULL) SDL_Delay((Uint32)atoi(slow));
+        app_job_slow();
         const int made = list->kind == DISC_OD1    ? car_od1_kit(disc, r->car.code, cd, port, cars_dir, donor, id, why, sizeof why)
                          : list->kind == DISC_GT2  ? car_gt2_kit(disc, r->car.code, cd, port, cars_dir, donor, id, wheel_size, why, sizeof why)
                          : list->kind == DISC_NFS2 ? car_nfs2_kit(disc, r->car.code, cd, port, cars_dir, donor, id, wheel_size, why, sizeof why)

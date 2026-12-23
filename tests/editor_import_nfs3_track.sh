@@ -38,5 +38,11 @@ run "source:nfs3:disc,$tab,ui-click:nfstrk_row_0,ui-click:nfstrk_go,patience:30,
 grep -q "1 track imported" "$work/log" && fail "a track already there was imported again"
 cmp -s "$ini" "$work/before.ini" || fail "the project was rewritten"
 
+# a slow disk (the track takes 4 s more): the window goes on drawing while it is imported
+rm -rf "${work:?}/ws/tracks"
+TNFS_JOB_SLOW_MS=4000 TNFS_STATUS_STALLS=1 run "source:nfs3:disc,$tab,ui-click:nfstrk_row_0,ui-click:nfstrk_go,patience:120,print-messages,ui-click:import_close" || fail "the slow import: $(tail -5 "$work/log")"
+grep -q "1 track imported" "$work/log" || fail "the slow import did not end: $(tail -12 "$work/log")"
+grep -E "stopped( the window)? for ([4-9]|[1-9][0-9])" "$work/log" && fail "the window stopped drawing while the track was imported"
+
 [ "$failures" = 0 ] && echo "editor_import_nfs3_track: ok"
 [ "$failures" = 0 ]

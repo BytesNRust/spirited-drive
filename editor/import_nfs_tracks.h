@@ -12,5 +12,7 @@ void nfs_tracks_tab(App *a);
 // one ticked row, while a->import_running (which it clears with the last)
 void nfs_tracks_import_one(App *a);
 void nfs_tracks_free();
+// waits for a track still being imported (Studio is closing)
+void nfs_tracks_close();
 
 #endif

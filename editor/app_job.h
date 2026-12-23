@@ -24,6 +24,8 @@ int app_job_start(AppJob *job, void (*work)(void *arg), void *arg);
 int app_job_running(AppJob *job);
 /* waits for a running one to end */
 void app_job_wait(AppJob *job);
+/* a test's slow disk (TNFS_JOB_SLOW_MS): what a long step calls, so a test sees the window go on drawing meanwhile */
+void app_job_slow(void);
 
 #ifdef __cplusplus
 }
