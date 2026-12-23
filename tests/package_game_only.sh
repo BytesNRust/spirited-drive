@@ -25,7 +25,8 @@ grep -q 'GAME_ONLY=1' "$bt" || fail "Build Test does not package with GAME_ONLY=
 grep -q 'check_dmg_contents.sh' "$bt" || fail "Build Test does not check the DMG's contents"
 grep -q 'GAME_ONLY' "$pk" || fail "package_macos.sh does not know GAME_ONLY"
 grep -q 'pack_app "$MANAGER_NAME"' "$pk" || fail "package_macos.sh does not pack Spirited Drive Manager"
-[ "$(grep -c -- '--target tnfs-launcher' "$bt")" = 3 ] || fail "Build Test does not build the Manager on the three systems"
+# (the test package's catalogue step builds it a second time on each: not counted)
+[ "$(awk '/- name:/ { skip = /The Catalogue page on/ } !skip' "$bt" | grep -c -- '--target tnfs-launcher')" = 3 ] || fail "Build Test does not build the Manager on the three systems"
 grep -q 'check_dmg_manager.sh dist' "$bt" || fail "Build Test does not start the Manager inside the game's app"
 grep -q 'NSLocalNetworkUsageDescription' "$pk" || fail "the app does not say why it reaches the local network"
 if ! command -v hdiutil > /dev/null 2>&1; then
