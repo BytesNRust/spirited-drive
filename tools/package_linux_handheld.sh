@@ -29,6 +29,11 @@ if readelf -d "$EXE" | grep -q 'NEEDED.*libSDL3'; then
     exit 1
 fi
 
+# handhelds' Linux is old (ArkOS has glibc 2.30): the program must not need a newer one (tools/build_linux_old.sh builds it so)
+NEEDS=$(readelf -V "$EXE" | grep -o 'GLIBC_[0-9][0-9.]*' | sed 's/^GLIBC_//' | sort -uV | tail -1)
+[ -n "$NEEDS" ] || { echo "cannot read which glibc $EXE needs" >&2; exit 1; }
+[ "$(printf '%s\n2.30\n' "$NEEDS" | sort -V | tail -1)" = 2.30 ] || { echo "$EXE needs glibc $NEEDS; the handhelds have 2.30" >&2; exit 1; }
+
 STAGE=$(mktemp -d "$OUT_DIR/handheld.XXXXXX")
 APP="$STAGE/spiriteddrive"
 mkdir -p "$APP/gamedata" "$APP/licenses/third-party/SDL3"
@@ -47,7 +52,7 @@ EOF
 cat > "$APP/README.txt" <<EOF
 Spirited Drive $VERSION: test zip for 64-bit ARM Linux (Raspberry Pi 3, handhelds such as the R36S)
 
-A test build, not a release. It needs a 64-bit system (uname -m says aarch64) with glibc 2.35 or newer.
+A test build, not a release. It needs a 64-bit system (uname -m says aarch64) with glibc $NEEDS or newer.
 
 1. Copy "Spirited Drive.sh" and the folder spiriteddrive to the device (on a handheld with PortMaster, its ports folder).
 2. Copy your own CD's files into spiriteddrive/gamedata. The zip has no game data.
