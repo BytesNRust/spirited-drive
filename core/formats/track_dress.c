@@ -16,6 +16,10 @@ enum { STRIPS = 10, SIDE = 5, BARE = -1, SEGMENT_TEXTURES = 0x0e, SEGMENT_FENCE 
 #define WALL_MOST_M 12.0
 #define WALL_FOOT_M 0.25   /* how far behind the fence's point the raised face stands */
 
+enum { WALL_GAP_ROWS = 2,    /* a break this short in a tall wall is closed */
+       WALL_RUN_ROWS = 6,    /* a tall wall shorter than this does not stand up: it would be a lone slab (a fence takes its place) */
+       WALL_SMOOTH_ROWS = 2 };   /* each raised row takes the mean of its wall's heights this far either way: no saw-tooth top */
+
 #define POINT_UNITS 128.0   /* a row point's step per unit of the node positions (track_gen.c) */
 
 typedef struct {
@@ -46,7 +50,9 @@ static long most(const long *v, int n)
 typedef struct {
     unsigned char bits;   /* TRI_FENCE_*, 0: no fence */
     long picture;         /* the faces' most common; BARE with no bits */
-    double wall[2][TRI_NODES_PER_SEGMENT];   /* right, left: the height the row's ground stands up to, 0 where it does not */
+    double found[2][TRI_NODES_PER_SEGMENT];  /* right, left: the height of the face by the row's side, 0 with none */
+    long face[2][TRI_NODES_PER_SEGMENT];     /* that face's picture */
+    double wall[2][TRI_NODES_PER_SEGMENT];   /* the height the row's ground stands up to, 0 where it does not */
 } Fence;
 
 static int get_i16(const uint8_t *p) { return (int16_t)(p[0] | p[1] << 8); }
@@ -85,6 +91,66 @@ static void raise_walls(uint8_t *terrain, const Fence *fence, uint32_t segments)
             }
 }
 
+/* the faces standing where the game stands a fence, beside every row */
+static int find_faces(const Tri *tri, const TrackDressGround *ground, Fence *fence, uint32_t segments)
+{
+    for (uint32_t s = 0; s < segments; ++s) {
+        TriSegment seg;
+        if (tri_segment(tri, s, &seg) != TRI_OK) return 0;
+        memset(fence[s].found, 0, sizeof fence[s].found);
+        for (int row = 0; ground->wall != NULL && row < TRI_NODES_PER_SEGMENT; ++row) {
+            TriNode node;
+            if (tri_node(tri, s * TRI_NODES_PER_SEGMENT + (uint32_t)row, &node) != TRI_OK) return 0;
+            const At middle = step((At){ node.position.x / 65536.0, node.position.y / 65536.0, node.position.z / 65536.0 }, seg.rows[row].middle);
+            for (int side = 0; side < 2; ++side) {
+                const TriPoint *points = side == 0 ? seg.rows[row].right : seg.rows[row].left;
+                At to = middle;
+                for (int i = 0; i <= FENCE_POINT; ++i) to = step(to, points[i]);
+                unsigned picture = 0;
+                double height = 0;
+                if (ground->wall(ground->context, to.x, to.z, to.y, &picture, &height))
+                    fence[s].found[side][row] = height, fence[s].face[side][row] = (long)picture;
+            }
+        }
+    }
+    return 1;
+}
+
+static double *found_at(Fence *fence, int side, long row) { return &fence[row / TRI_NODES_PER_SEGMENT].found[side][row % TRI_NODES_PER_SEGMENT]; }
+
+/* which rows stand up: the runs of tall faces along each side, short breaks closed, short runs left to the fences, the heights evened out */
+static void settle_walls(Fence *fence, uint32_t segments)
+{
+    const long rows = (long)segments * TRI_NODES_PER_SEGMENT;
+    for (uint32_t s = 0; s < segments; ++s) memset(fence[s].wall, 0, sizeof fence[s].wall);
+    for (int side = 0; side < 2; ++side) {
+        long first = 0;
+        while (first < rows) {
+            if (*found_at(fence, side, first) <= WALL_RAISE_M) {
+                ++first;
+                continue;
+            }
+            long end = first + 1;   /* one past the run's last tall row */
+            for (long i = end; i < rows && i <= end + WALL_GAP_ROWS; ++i)
+                if (*found_at(fence, side, i) > WALL_RAISE_M) end = i + 1;
+            long shown = BARE;   /* a closed break shows the wall's picture before it */
+            for (long i = first; end - first >= WALL_RUN_ROWS && i < end; ++i) {
+                long *face = &fence[i / TRI_NODES_PER_SEGMENT].face[side][i % TRI_NODES_PER_SEGMENT];
+                if (*found_at(fence, side, i) > WALL_RAISE_M) shown = *face;
+                else *face = shown;
+                double sum = 0;
+                int n = 0;
+                for (long k = i - WALL_SMOOTH_ROWS; k <= i + WALL_SMOOTH_ROWS; ++k) {
+                    const double h = k >= first && k < end ? *found_at(fence, side, k) : 0;
+                    if (h > WALL_RAISE_M) sum += h < WALL_MOST_M ? h : WALL_MOST_M, ++n;
+                }
+                if (n > 0) fence[i / TRI_NODES_PER_SEGMENT].wall[side][i % TRI_NODES_PER_SEGMENT] = sum / n;
+            }
+            first = end;
+        }
+    }
+}
+
 /* what the ground under each of the segment's strips shows, and the faces standing by its sides */
 static int segment_under(const Tri *tri, uint32_t s, const TrackDressGround *ground, long under[STRIPS], Fence *fence)
 {
@@ -93,7 +159,6 @@ static int segment_under(const Tri *tri, uint32_t s, const TrackDressGround *gro
     long rows[STRIPS][TRI_NODES_PER_SEGMENT], faces[2 * TRI_NODES_PER_SEGMENT];
     int hits[2] = { 0, 0 }, tall = 0;
     for (int i = 0; i < 2 * TRI_NODES_PER_SEGMENT; ++i) faces[i] = BARE;
-    memset(fence->wall, 0, sizeof fence->wall);
     for (int row = 0; row < TRI_NODES_PER_SEGMENT; ++row) {
         TriNode node;
         if (tri_node(tri, s * TRI_NODES_PER_SEGMENT + (uint32_t)row, &node) != TRI_OK) return 0;
@@ -101,26 +166,20 @@ static int segment_under(const Tri *tri, uint32_t s, const TrackDressGround *gro
         for (int side = 0; side < 2; ++side) {
             const TriPoint *points = side == 0 ? seg.rows[row].right : seg.rows[row].left;
             At from = middle;
-            long face = BARE;   /* a tall wall's picture */
             for (int i = 0; i < SIDE; ++i) {
                 const At to = step(from, points[i]);
                 unsigned picture = 0;
                 const int found = ground->picture(ground->context, (from.x + to.x) / 2, (from.z + to.z) / 2, (from.y + to.y) / 2, &picture);
                 rows[side * SIDE + i][row] = found ? (long)picture : BARE;
-                double height = 0;
-                if (i == FENCE_POINT && ground->wall != NULL && ground->wall(ground->context, to.x, to.z, to.y, &picture, &height)) {
-                    if (height > WALL_RAISE_M) {
-                        fence->wall[side][row] = height < WALL_MOST_M ? height : WALL_MOST_M;
-                        face = (long)picture;
-                    } else {
-                        faces[side * TRI_NODES_PER_SEGMENT + row] = (long)picture;
-                        ++hits[side];
-                        tall += height > FENCE_TALL_M ? 1 : -1;
-                    }
-                }
                 from = to;
             }
-            if (face != BARE) rows[side * SIDE + WALL_STRIP][row] = face;
+            if (fence->wall[side][row] > 0) {
+                rows[side * SIDE + WALL_STRIP][row] = fence->face[side][row];
+            } else if (fence->found[side][row] > 0) {
+                faces[side * TRI_NODES_PER_SEGMENT + row] = fence->face[side][row];
+                ++hits[side];
+                tall += fence->found[side][row] > FENCE_TALL_M ? 1 : -1;
+            }
         }
     }
     for (int k = 0; k < STRIPS; ++k) {
@@ -217,6 +276,8 @@ int track_dress(uint8_t *tri_data, size_t size, const TrackDressGround *ground, 
     Fence *fence = malloc((size_t)parts.segment_count * sizeof *fence);
     int ok = under != NULL && used != NULL && fence != NULL;
     if (!ok) exchange_fail(err, "out of memory");
+    if (ok && !find_faces(&tri, ground, fence, parts.segment_count)) ok = 0, exchange_fail(err, "the generated track cannot be dressed: it is not a usable TRI");
+    if (ok) settle_walls(fence, parts.segment_count);
     for (uint32_t s = 0; ok && s < parts.segment_count; ++s)
         if (!segment_under(&tri, s, ground, under + (size_t)s * STRIPS, &fence[s])) ok = 0, exchange_fail(err, "the generated track cannot be dressed: it is not a usable TRI");
     if (ok) {

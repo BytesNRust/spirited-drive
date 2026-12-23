@@ -2,7 +2,7 @@
  * the picture that most of its rows stand on, or, with no ground under it, that of the strip inward of it on its side. The TRI's texture bytes then number the
  * slots of the list given back (formats/fam_build.h per_letter: slot n * 3 + letter), and the donor's fences are taken away (they would show pictures the new
  * FAM does not have); where the ground has a face standing by the road's side, a fence with its picture takes its place,
- * or, past a fence's height, the ground itself stands up as a wall. */
+ * or, past a fence's height and along enough of the road, the ground itself stands up as a wall. */
 #ifndef TNFS_TRACK_DRESS_H
 #define TNFS_TRACK_DRESS_H
 
