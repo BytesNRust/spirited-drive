@@ -87,6 +87,18 @@ cmp -s "$p/skins/red/$tex" "$work/skinned/skins/red/$tex" || fail "the kit has n
 cmp -s "$p/skins/red/$tex" "$work/skinned/build/piece/skins/red/$tex" || fail "the build has not the kit's skin"
 rm -r "${p:?}/skins"
 
+# 2c. car skin KIT NAME: a new skin with a copy of every texture of the two banks, to paint over; the build takes it and validate finds nothing
+"$studio" car skin "$work/skinned" night >"$work/log" 2>&1 || fail "car skin: $(cat "$work/log")"
+near=$(cd "$k/model/near/bank" && ls *.png | wc -l)
+far=$(cd "$k/model/far/bank" && ls *.png | wc -l)
+[ "$(ls "$work/skinned/skins/night" | wc -l)" -eq $((near + far)) ] || fail "the new skin has not every texture: $(ls "$work/skinned/skins/night")"
+cmp -s "$k/model/near/bank/$bank" "$work/skinned/skins/night/$tex" || fail "a skin's texture is not the bank's"
+ls "$work/skinned/skins/night" | grep -q '_lo\.png$' || fail "the far bank's textures are not named _lo"
+"$studio" car build "$work/skinned" >"$work/log" 2>&1 || fail "car build with a new skin: $(cat "$work/log")"
+for bad in night 'Bad Name' ../up; do
+    "$studio" car skin "$work/skinned" "$bad" >"$work/log" 2>&1 && fail "car skin took '$bad'"
+done
+
 # 3. refusals
 "$studio" car kit "$p" "$k" >"$work/log" 2>&1 && fail "car kit into a folder with files went on"
 [ "$(sources "$k")" = "$before" ] || fail "a refused car kit wrote into the kit"

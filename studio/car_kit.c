@@ -206,8 +206,71 @@ int car_kit_from_piece(const char *piece, const char *kit, ExchangeError *err)
     return make_kit(piece, kit, err);
 }
 
+int car_kit_skin_new(const char *kit, const char *name, ExchangeError *err)
+{
+    if (!car_piece_skin_name_ok(name, strlen(name))) { exchange_fail(err, "'%s' is not a skin's name: 1 to %d of a-z, 0-9 and '-'", name, CAR_PIECE_SKIN_NAME_MAX); return 0; }
+    char skins[PATH_MAX], rel[PATH_MAX], dir[PATH_MAX];
+    joined(skins, sizeof skins, kit, car_kit_path(CAR_KIT_SKINS));
+    joined(dir, sizeof dir, skins, name);
+    if (fsio_exists(dir)) { exchange_fail(err, "there is a skin '%s' already", name); return 0; }
+    char names[CAR_PIECE_SKINS_MAX][CAR_PIECE_SKIN_NAME_MAX + 1];
+    if (car_kit_skins(kit, names, CAR_PIECE_SKINS_MAX) >= CAR_PIECE_SKINS_MAX) { exchange_fail(err, "a car holds %d skins", CAR_PIECE_SKINS_MAX); return 0; }
+    static const CarKitPath BANK[CAR_KIT_LEVELS] = { CAR_KIT_NEAR_BANK, CAR_KIT_FAR_BANK };
+    FileSet out;
+    fileset_init(&out);
+    int ok = 1;
+    for (int l = 0; ok && l < CAR_KIT_LEVELS; ++l) {
+        FileSet bank;
+        fileset_init(&bank);
+        joined(rel, sizeof rel, kit, car_kit_path(BANK[l]));
+        ok = fsio_read_tree(rel, &bank, err);
+        for (size_t i = 0; ok && i < bank.count; ++i) {
+            const char *file = bank.file[i].name, *ext = strrchr(file, '.');
+            if (strchr(file, '/') != NULL || ext == NULL || strcmp(ext, ".png") != 0) continue;
+            const char *tex = file + strspn(file, "0123456789");   /* the bank's NNNN_ order is not part of a texture's name */
+            if (*tex == '_') ++tex;
+            snprintf(rel, sizeof rel, "%.*s%s.png", (int)(ext - tex), tex, l == 1 ? "_lo" : "");
+            ok = fileset_add(&out, rel, bank.file[i].data, bank.file[i].size);
+        }
+        fileset_free(&bank);
+    }
+    if (ok && out.count == 0) exchange_fail(err, "%s: the kit has no textures", kit), ok = 0;
+    ok = ok && fsio_write_tree(dir, &out, 0, err);
+    fileset_free(&out);
+    return ok;
+}
+
+int car_kit_skins(const char *kit, char (*names)[CAR_PIECE_SKIN_NAME_MAX + 1], int max)
+{
+    char skins[PATH_MAX];
+    joined(skins, sizeof skins, kit, car_kit_path(CAR_KIT_SKINS));
+    if (!fsio_exists(skins)) return 0;
+    ExchangeError err = { 0 };
+    FileSet set;
+    fileset_init(&set);
+    int n = 0;
+    if (fsio_read_tree(skins, &set, &err))
+        for (size_t i = 0; i < set.count && n < max; ++i) {
+            const char *slash = strchr(set.file[i].name, '/');
+            if (slash == NULL || !car_piece_skin_name_ok(set.file[i].name, (size_t)(slash - set.file[i].name))) continue;
+            char name[CAR_PIECE_SKIN_NAME_MAX + 1];
+            snprintf(name, sizeof name, "%.*s", (int)(slash - set.file[i].name), set.file[i].name);
+            int seen = 0;
+            for (int k = 0; k < n; ++k) seen |= strcmp(names[k], name) == 0;
+            if (!seen) memcpy(names[n++], name, sizeof name);
+        }
+    fileset_free(&set);
+    return n;
+}
+
 int car_kit_command(int argc, char **argv, ExchangeError *err)
 {
+    if (argc >= 2 && strcmp(argv[1], "skin") == 0) {
+        if (argc != 4) { exchange_fail(err, "usage: tnfs-studio car skin KIT_DIR NAME"); return 0; }
+        if (!car_kit_skin_new(argv[2], argv[3], err)) return 0;
+        printf("skin '%s': paint its textures in %s/%s/%s\n", argv[3], argv[2], car_kit_path(CAR_KIT_SKINS), argv[3]);
+        return 1;
+    }
     if (argc != 4) { exchange_fail(err, "usage: tnfs-studio car kit PIECE_DIR KIT_DIR"); return 0; }
     if (has_files(argv[3])) { exchange_fail(err, "%s has files already: a kit is made into an empty folder", argv[3]); return 0; }
     return make_kit(argv[2], argv[3], err);
