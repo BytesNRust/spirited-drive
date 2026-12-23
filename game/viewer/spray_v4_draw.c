@@ -23,6 +23,7 @@ static const Look LOOKS[KINDS] = {
     [SPRAY_V4_EARTH]  = { SPRAY_V4_ART_EARTH,      8, 2.0f, 1.00f, 0.30f, 2.0f, 4.5f, 80.0f, 300.0f },
     [SPRAY_V4_SNOW]   = { SPRAY_V4_ART_SNOW,      11, 1.5f, 1.00f, 0.30f, 2.0f, 4.5f, 80.0f, 300.0f },
     [SPRAY_V4_CLUMP]  = { SPRAY_V4_ART_CLUMP,     10, 2.2f, 1.00f, 0.00f, 1.5f, 3.5f, 40.0f, 120.0f },
+    [SPRAY_V4_VAPOUR] = { SPRAY_V4_ART_MIST,      12, 1.5f, 1.00f, 0.00f, 1.0f, 2.5f, 30.0f, 60.0f },
     [GLINT]           = { SPRAY_V4_ART_STONE,      8, 1.5f, 1.00f, 0.00f, 1.5f, 3.5f, 30.0f, 90.0f }
 };
 /* a puff's half width from SIZE_FADE_FROM to SIZE_FADE_TO of the screen's height fades out: the compositor's cost is the texels its puffs cover, and the largest (near the camera) are most of them, eight plumes several screens a frame */

@@ -986,6 +986,7 @@ add_executable(tnfs
     game/viewer/spray_v4_draw.c
     game/viewer/spray_v4_art.c
     game/race/spray_v4.c
+    game/race/vapour_car.c
     game/race/sparks.c
     game/race/sparks_race.c
     game/viewer/sparks_draw.c
@@ -2592,6 +2593,11 @@ foreach(name wheel_forces replay_fine fine_queue fine_steer added_gallery_tints 
     target_link_libraries(test_spray_v4 PRIVATE tnfs_game)
     target_compile_options(test_spray_v4 PRIVATE ${TNFS_WARNINGS})
     add_test(NAME spray_v4 COMMAND test_spray_v4)
+    add_executable(test_vapour_car tests/test_vapour_car.c game/race/vapour_car.c)
+    target_include_directories(test_vapour_car PRIVATE game)
+    target_link_libraries(test_vapour_car PRIVATE tnfs_game)
+    target_compile_options(test_vapour_car PRIVATE ${TNFS_WARNINGS})
+    add_test(NAME vapour_car COMMAND test_vapour_car)
     add_executable(test_sparks tests/test_sparks.c game/race/sparks.c game/race/sparks_race.c)
     target_include_directories(test_sparks PRIVATE game)
     target_link_libraries(test_sparks PRIVATE tnfs_game)

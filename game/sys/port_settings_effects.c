@@ -217,6 +217,13 @@ int port_sparks(void)
     return port_settings_load().sparks;
 }
 
+int port_exhaust_vapour(void)
+{
+    const char *v = getenv("TNFS_EXHAUST_VAPOUR");
+    if (v != NULL && (v[0] == '0' || v[0] == '1') && v[1] == '\0') return v[0] - '0';
+    return port_settings_load().exhaust_vapour;
+}
+
 int port_spray_v4(void)
 {
     const char *v = getenv("TNFS_SPRAY_V4");
