@@ -6,6 +6,6 @@
 #include "game/race/spray_v4.h"
 
 /* Sets e->vapour (0 when this car has none) and e->pipe, from e's wheels, forward and speed. `followed`: the followed car's slot; `amount`: 1 dry, 2 wet, 3 snow. */
-void vapour_car(const RaceState *race, int slot, int followed, int amount, SprayV4Emit *e);
+void vapour_car(const RaceState *race, int slot, int followed, int amount, const CarPipes *pipes, SprayV4Emit *e);   /* `pipes` NULL: car_pipes_default */
 
 #endif

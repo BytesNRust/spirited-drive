@@ -5,7 +5,7 @@
 #include <stdlib.h>
 #include <string.h>
 
-CarPipes car_pipes_default(void) { return (CarPipes){ 1, { { 0.45f, 0.20f, 0.30f } } }; }
+CarPipes car_pipes_default(void) { return (CarPipes){ 1, { { 0.45f, 0.22f, 0.55f } } }; }
 
 int car_pipes_parse(const char *value, CarPipes *out)
 {

@@ -112,6 +112,7 @@ ModFileKind mod_file_kind(const char *rel)
     if (p.count == 2 && (is(p.first, "track_light") || is(p.first, "track")) && is(p.ext, "txt")) return MOD_KIND_TEXT;
     if (p.count == 3 && (is(p.first, "car_masks") || is(p.first, "dash_masks") || is(p.first, "track_masks")) && is(p.ext, "png"))
         return MOD_KIND_PNG;
+    if (p.count == 2 && is(p.first, "car_pipes") && is(p.ext, "txt")) return MOD_KIND_TEXT;
     if (p.count == 2 && is(p.first, "sounds") && is(p.ext, "wav")) return MOD_KIND_WAV;
     if (p.count == 2 && is(p.first, "dash_wide") && is(p.ext, "png")) return MOD_KIND_PNG;   /* a car's wide dash (game/viewer/drive_wide_dash.c) */
     if (p.count == 2 && is(p.first, "dash_wide") && is(p.ext, "txt")) return MOD_KIND_TEXT;

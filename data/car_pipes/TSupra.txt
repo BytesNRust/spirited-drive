@@ -1,0 +1,2 @@
+# Exhaust pipes: one pipe on the right (x,y,z; docs/modding.md, Exhaust pipes)
+pipes=0.50,0.22,0.55

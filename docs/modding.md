@@ -52,7 +52,7 @@ What a mod may carry depends on its `type` in `mod.ini`:
 
 | Type | May carry |
 |------|-----------|
-| `tweak` (or no `type`) | how the game looks and sounds: art, fonts, music, sounds, dashboards, car models (CFM), track scenery (FAM), the sky (`<TRACK>INFO`), `track_light/`, the masks, `car_envmap.png`. **Never** what changes a race: a track's `.TRI` and the rest of `SIMDATA/MISC` (but its INFO), `SIMDATA/CARSPECS/`, a car's `.PDN`, the `.CFM` of a traffic or police car (its size is the collision's), `track/<TRACK>.txt`. [modding/inventory.md](modding/inventory.md) §12 says why for each |
+| `tweak` (or no `type`) | how the game looks and sounds: art, fonts, music, sounds, dashboards, car models (CFM), track scenery (FAM), the sky (`<TRACK>INFO`), `track_light/`, the masks, `car_pipes/`, `car_envmap.png`. **Never** what changes a race: a track's `.TRI` and the rest of `SIMDATA/MISC` (but its INFO), `SIMDATA/CARSPECS/`, a car's `.PDN`, the `.CFM` of a traffic or police car (its size is the collision's), `track/<TRACK>.txt`. [modding/inventory.md](modding/inventory.md) §12 says why for each |
 | `car` | its own three files (its stem's CFM, PDN and PBS) and `car_masks/<STEM>/`, `dash_masks/<STEM>/`, and nothing else (see *Adding a car*) |
 | `track` | its stages' files: for each stage `<STEM>1`..`<STEM>3` its `.TRI`, `<STEM><n>INFO` and the day art `ETRACKFM/` and `GTRACKFM/` `<STEM><n>_001.FAM` (optional: `NTRACKFM/` `_T01`, `_M01`, `_R01`, and the port's `track/`, `track_light/` text and `track_masks/` PNG named by the same root), its `card.png` (208 x 127, *Adding a track*), and nothing else. A stem may not begin with AL, CL, CY or TR. It is an A-to-B track (`kind=stage`) or a circuit (`kind=circuit`, one stage); the game checks, installs and runs it in Restomod (*Try your piece*, below) |
 
@@ -250,6 +250,20 @@ For a track the built-in table does not know (or one you changed), the lamps are
 
 The masks are made from layered PSDs, as the car's are: `tools/track_mask_draft` (built with the game) writes each texture of the CD's tracks as a PNG, `tools/track_mask_psd.py <drafts> <output>` turns them into PSDs (the texture on a locked layer, an empty **`mask`** layer over it at 50% opacity), and `tools/track_mask_from_psd.py <dir of TRACK/<name>.psd>` reads the **`mask` layer** back into the PNGs: paint what is reflective in any colour but black (white is easiest); an unpainted or black texel is not. The layer's own opacity is ignored. Needs `pip install psd-tools Pillow`. A mod puts its masks in `<mod>/track_masks/<TRACK>/`. To try a folder of masks without installing them: `TNFS_TRACK_MASKS=<dir of <TRACK>/<name>.png>`; the log's `track mask:` lines say which file each texture used.
 
+## Exhaust pipes
+
+Where a car's cold exhaust vapour leaves it, as data: one to four pipes, each `x,y,z`, separated by `;`.
+
+| value | meaning | range |
+|---|---|---|
+| `x` | sideways from the car's middle, positive to the right | -1.5 to 1.5 |
+| `y` | height above the points where the rear wheels touch the road | 0 to 1.5 |
+| `z` | behind the rear axle | -1 to 3 |
+
+- An original car (the CD's eight and the Warrior, stem `Traffc`): `car_pipes/<STEM>.txt` with the line `pipes=x,y,z[;x,y,z]`. The port's own are in `data/car_pipes/`; a tweak's `car_pipes/<STEM>.txt` wins over them.
+- An added car: the key `pipes` in its `mod.ini`.
+- Without either, one pipe at `0.45,0.22,0.55`. A value that does not follow the format is left unused.
+
 ## Car environment map
 
 With `body_shine` 4 the cars' paint and glass take their light from an environment map, a sphere map of the sky around the car. The port makes one at start-up (a sky gradient with soft clouds and a sun spot, a dark band under the horizon, flat dark ground, no EA or Sony pixels); `data/car_envmap.png`, or `<mod>/car_envmap.png`, replaces it.
@@ -415,6 +429,7 @@ In Restomod a mod can add a car beside the twelve of the original game: a folder
 | `short_name` | what the results show | up to 8 characters of printable ASCII; the stem when not given |
 | `year`, `power`, `weight` | the figures its gallery shows (`1992`, `400 hp`, `1500 kg`): `year` as written in General, `power` and `weight` read as numbers for Mechanical, in the player's units (see The gallery) | optional, up to 16 bytes each |
 | `make`, `model`, `country` | the car's make, model and country, as written (`Porsche`, `911 Carrera`, `Germany`) | optional, up to 32 bytes each; `make` and `country` are shown in the gallery's General box, `model` is read and kept, not shown yet |
+| `pipes` | where its exhaust vapour leaves (*Exhaust pipes*) | optional; 1 to 4 `x,y,z` joined by `;` |
 | `paints` | its gallery's Color choices: `Name:rrggbb,Name:rrggbb` | optional; up to 16, a name of 1 to 24 printable ASCII characters without `:` or `,`, six hex digits, no two names alike in any case |
 | `sound_from` | the original car whose engine it plays | required: `supra`, `diablo`, `911`, `zr1`, `512tr`, `viper`, `nsx`, `rx7` or `warrior` (the Warrior's, which is the traffic car's, sound bank, `traffc.bnk`; only `sound_from` takes it, `dash_from` stays one of the eight; a mod that says `traffic`, the word before 0.14.2, still loads, and Studio writes `warrior`) |
 | `ai_level` | how fast a computer driver takes it: `slow`, `medium`, `fast` or `top` | optional; without it the pace comes from the car's own PDN (its top gear's limit), kept between `slow` and `top` |

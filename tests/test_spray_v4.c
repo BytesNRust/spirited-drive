@@ -10,7 +10,7 @@
 
 static SprayV4Emit car_at(int car, uint32_t tick, float x, float z, float y, SprayV4Surface surface)
 {
-    SprayV4Emit e = { car, tick, 7, 30.0f, 1, surface, { { x - 0.7f, y, z }, { x + 0.7f, y, z } }, { 0, 1 }, { 1, 0 }, 0, { 0 } };
+    SprayV4Emit e = { car, tick, 7, 30.0f, 1, surface, { { x - 0.7f, y, z }, { x + 0.7f, y, z } }, { 0, 1 }, { 1, 0 }, 0, 0, { { 0 } } };
     return e;
 }
 
@@ -277,7 +277,7 @@ static int vapour_puffs(int amount, float speed)
     for (uint32_t t = 100; t < 220; t += 2) {   /* two seconds */
         SprayV4Emit e = car_at(0, t, 0, 0, 0, SPRAY_V4_NONE);
         e.speed = speed, e.vapour = amount;
-        e.pipe[0] = 0.0f, e.pipe[1] = 0.35f, e.pipe[2] = -2.0f;
+        e.pipes = 1, e.pipe[0][0] = 0.0f, e.pipe[0][1] = 0.35f, e.pipe[0][2] = -2.0f;
         spray_v4_emit(&s, &e);
     }
     return count_kind(&s, SPRAY_V4_VAPOUR);
@@ -292,12 +292,18 @@ static void test_a_stopped_car_has_exhaust_vapour_more_in_wet_and_snow(void)
     static SprayV4 s;
     spray_v4_clear(&s);
     SprayV4Emit e = car_at(0, 0, 0, 0, 0, SPRAY_V4_NONE);
-    e.speed = 0.0f, e.vapour = 1, e.pipe[1] = 0.35f, e.pipe[2] = -2.0f;
+    e.speed = 0.0f, e.vapour = 1, e.pipes = 1, e.pipe[0][1] = 0.35f, e.pipe[0][2] = -2.0f;
     CHECK_EQ_INT(spray_v4_emit(&s, &e), 1);
+    /* two pipes: a puff at each */
+    SprayV4Emit twin = e;
+    twin.pipes = 2, twin.pipe[0][0] = 0.5f, twin.pipe[1][0] = -0.5f, twin.pipe[1][1] = 0.35f, twin.pipe[1][2] = -2.0f;
+    spray_v4_clear(&s);
+    CHECK_EQ_INT(spray_v4_emit(&s, &twin), 2);
+    CHECK(s.p[0].x > 0.3f && s.p[1].x < -0.3f);
     SprayV4Look born, later;
     /* a row nearer than its car's: the followed car is drawn in the row after its own, over anything drawn before */
     SprayV4Emit ahead = car_at(0, 0, 0, 0, 0, SPRAY_V4_NONE);
-    ahead.speed = 0.0f, ahead.vapour = 3, ahead.pipe[2] = -2.0f, ahead.node = 18;
+    ahead.speed = 0.0f, ahead.vapour = 3, ahead.pipes = 1, ahead.pipe[0][2] = -2.0f, ahead.node = 18;
     spray_v4_clear(&s);
     CHECK_EQ_INT(spray_v4_emit(&s, &ahead), 1);
     CHECK_EQ_INT(s.p[0].node, 17);

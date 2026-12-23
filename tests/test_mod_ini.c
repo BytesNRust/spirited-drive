@@ -186,6 +186,16 @@ static void test_piece_fields(void)
 }
 
 /* dep59 step 3: a car's figures, shown as written, and its paints, the Color selector's choices (Review Focus 3) */
+/* a car's exhaust pipes: kept as written, for car_pipes.h to judge */
+static void test_the_pipes_are_kept(void)
+{
+    static const char card[] = "id=x\nname=X\nversion=1\ntype=car\npipes=0.5,0.3,0.9;-0.5,0.3,0.9\n";
+    ModInfo m;
+    char err[200];
+    CHECK(mod_ini_parse((const uint8_t *)card, strlen(card), &m, err, sizeof err));
+    CHECK(strcmp(m.pipes, "0.5,0.3,0.9;-0.5,0.3,0.9") == 0);
+}
+
 static void test_figures_and_paints(void)
 {
     ModInfo m;
@@ -447,6 +457,7 @@ int main(void)
     test_values_are_clean_utf8();
     test_messages_hold_no_control_bytes();
     test_piece_fields();
+    test_the_pipes_are_kept();
     test_figures_and_paints();
     test_card_name();
     test_track_fields();

@@ -9,6 +9,8 @@
 #ifndef TNFS_SPRAY_V4_H
 #define TNFS_SPRAY_V4_H
 
+#include "formats/car_pipes.h"
+
 #include <stdint.h>
 
 #include "game/race/tick_rate.h"
@@ -64,7 +66,8 @@ typedef struct {
     float wheel[2][3];   /* metres */
     float forward[2], right[2];
     int vapour;          /* the exhaust while the car stands: 0 none, 1 dry, 2 a wet road, 3 snow (the sparser the drier) */
-    float pipe[3];       /* metres: the exhaust's end */
+    int pipes;           /* how many of `pipe` */
+    float pipe[CAR_PIPES_MAX][3];   /* metres: the exhausts' ends */
 } SprayV4Emit;
 
 void spray_v4_clear(SprayV4 *s);
