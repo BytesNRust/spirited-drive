@@ -434,9 +434,12 @@ jobs:
           lintian --fail-on error,warning dist/*.deb
           cd dist && sha256sum *.AppImage *.deb > SHA256SUMS.txt && cat SHA256SUMS.txt
 
+      # handhelds' Linux is older than this runner's: their program is built apart, inside Ubuntu 18.04 (glibc 2.27)
       - name: The test zip for a Raspberry Pi or a handheld
         if: matrix.art == 'arm64-'
-        run: SDL_LICENSE="$RUNNER_TEMP/SDL/LICENSE.txt" tools/package_linux_handheld.sh build/rel dist
+        run: |
+          docker run --rm -v "$PWD:/src" -v "$RUNNER_TEMP/SDL:/sdl:ro" ubuntu:18.04@sha256:152dc042452c496007f07ca9127571cb9c29697f42acbfad72324b2bb2e43c98 /src/tools/build_linux_old.sh
+          SDL_LICENSE="$RUNNER_TEMP/SDL/LICENSE.txt" tools/package_linux_handheld.sh build/old dist
 
       - name: Keep appimagetool and its runtime for the next runs and the release
         if: matrix.art == ''   # the key does not say the architecture

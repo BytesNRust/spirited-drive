@@ -20,7 +20,8 @@ EOF
 chmod +x "$T/build/tnfs"
 echo licence > "$T/SDL-LICENSE.txt"
 printf '#!/bin/sh\ncase ${1:-} in -m) echo aarch64 ;; *) echo Linux ;; esac\n' > "$T/bin/uname"
-printf '#!/bin/sh\nexit 0\n' > "$T/bin/readelf"
+# readelf -V names the glibc versions the program needs ($NEEDS, the newest last)
+printf '#!/bin/sh\n[ "$1" != -V ] || printf "Name: GLIBC_2.17\\nName: GLIBC_%%s\\n" "${NEEDS:-2.27}"\n' > "$T/bin/readelf"
 printf '#!/bin/sh\nexit 0\n' > "$T/bin/strip"
 chmod +x "$T/bin/uname" "$T/bin/readelf" "$T/bin/strip"
 
@@ -37,6 +38,12 @@ for f in README.txt gamedata/README.txt licenses/LICENSE licenses/NOTICE.md lice
 done
 [ -z "$(find "$T/unpacked" -type l)" ] || { echo "the zip has symbolic links" >&2; exit 1; }
 
+grep -q 'glibc 2.27 or newer' "$D/README.txt" || { echo "the README does not name the glibc the program needs" >&2; exit 1; }
+# a program that needs more than the handhelds' glibc (2.30) is refused
+if NEEDS=2.34 PATH="$T/bin:$PATH" SDL_LICENSE="$T/SDL-LICENSE.txt" "$SRC/tools/package_linux_handheld.sh" "$T/build" "$T/refused" >/dev/null 2>&1; then
+    echo "it packed a program that needs glibc 2.34" >&2; exit 1
+fi
+
 # without the player's files: it says so, and does not start the program
 if sh "$S" >/dev/null 2>&1; then echo "it started with an empty gamedata" >&2; exit 1; fi
 grep -q gamedata "$D/log.txt" || { echo "the log does not say what is missing" >&2; exit 1; }
@@ -46,6 +53,7 @@ mkdir "$D/gamedata/SIMDATA"
 grep -q "handheld=1 args=--data gamedata --user $(cd "$D" && pwd -P)/user --verbose" "$D/log.txt" || { cat "$D/log.txt" >&2; exit 1; }
 
 W="$SRC/.github/workflows/build-test.yml"
-grep -q 'tools/package_linux_handheld.sh build/rel dist' "$W" || { echo "Build Test does not run the script" >&2; exit 1; }
+grep -q 'tools/build_linux_old.sh' "$W" || { echo "Build Test does not build the program on the old system" >&2; exit 1; }
+grep -q 'tools/package_linux_handheld.sh build/old dist' "$W" || { echo "Build Test does not run the script" >&2; exit 1; }
 grep -q 'dist/\*-handheld-test.zip' "$W" || { echo "Build Test uploads no handheld zip" >&2; exit 1; }
 echo ok
