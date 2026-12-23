@@ -270,13 +270,42 @@ void central_car_art(CentralRun *r)
     if (r->ops->car_marks != NULL && badges_on(r)) r->ops->car_marks(r->ops->ctx, *r->st->player_car, MARKS_LEFT, MARKS_RIGHT, floor_row);
 }
 
+enum { OPP_X = 341, OPP_Y = 99, OPP_W = 284, OPP_H = 117 };   /* the rival card's place */
+
+/* the tournament card's head */
+static void cup_name(CentralRun *r)
+{
+    const char *const name = r->st->cups->ops->name(r->st->cups);
+    r->ops->text_select(r->ops->ctx, 1);
+    r->ops->text_shadowed(r->ops->ctx, name, OPP_X + OPP_W / 2 - r->ops->text_width(r->ops->ctx, name) / 2, OPP_Y + 8);
+}
+
+/* port: one of our tournaments' own picture in the card's place; 0 for a class of the original's or with no picture, the CD's card then */
+static int cup_picture(CentralRun *r)
+{
+    enum { WAS_CUP = 100 };   /* past every car's number: the CD's card is loaded again after it */
+    ControlCentralState *st = r->st;
+    if (!central_cups_on(st) || r->ops->load_cup_card == NULL || !st->cups->ops->cup(st->cups)) return 0;
+    const int16_t shown = (int16_t)(WAS_CUP + st->cups->at);
+    if (st->was[WAS_OPPONENT] != shown) {
+        const int32_t bank = r->ops->load_cup_card(r->ops->ctx, st->cups->ops->id(st->cups), r->palette);
+        if (bank == 0) return 0;
+        if (st->art[ART_OPPONENT] != 0) r->ops->free(r->ops->ctx, st->art[ART_OPPONENT]);
+        st->art[ART_OPPONENT] = bank;
+        st->was[WAS_OPPONENT] = shown;
+    }
+    r->ops->blit(r->ops->ctx, shape(r, ART_OPPONENT, "0000"));
+    cup_name(r);
+    return 1;
+}
+
 /* the opponent's card (the rival card: 284 x 117 at 341, 99) */
-enum { OPP_X = 341, OPP_Y = 99, OPP_W = 284, OPP_H = 117 };
 
 void central_opponent_art(CentralRun *r)
 {
     ControlCentralState *st = r->st;
     char path[0x50];
+    if (cup_picture(r)) return;
     if (st->lost != 0 && *st->net_self == 0) *st->opponent = st->other_car[*st->net_player];
     if (st->lost != 0 && *st->race_type == 1) *st->opponent = st->other_car[1 - st->net_side];
     if (st->lost == 0 && *st->race_type == 1 && car_registry_is_added(*st->opponent)) {   /* port (dep59): an added head to head rival */
@@ -307,9 +336,7 @@ void central_opponent_art(CentralRun *r)
     }
     r->ops->blit(r->ops->ctx, shape(r, ART_OPPONENT, "0000"));
     if (central_cups_on(st)) {   /* port: the tournament card names its entry at its head (its foot has the original's label) */
-        const char *const name = st->cups->ops->name(st->cups);
-        r->ops->text_select(r->ops->ctx, 1);
-        r->ops->text_shadowed(r->ops->ctx, name, OPP_X + OPP_W / 2 - r->ops->text_width(r->ops->ctx, name) / 2, OPP_Y + 8);
+        cup_name(r);
     }
 }
 

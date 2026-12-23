@@ -33,6 +33,13 @@ static const uint8_t *shape(void *ctx, int32_t bank, const char *tag)
     (void)ctx, (void)bank, (void)tag;
     return pixels;
 }
+static char card_asked[64];
+static int32_t load_cup_card(void *ctx, const char *id, const uint8_t palette[768])
+{
+    (void)ctx, (void)palette;
+    snprintf(card_asked, sizeof card_asked, "%s", id);
+    return ++art_ids;
+}
 static void blit(void *ctx, const uint8_t *s) { (void)ctx, (void)s; }
 static void free_bank(void *ctx, int32_t bank) { (void)ctx, (void)bank; }
 static int32_t width(void *ctx, const char *text) { (void)ctx; return (int32_t)strlen(text) * 8; }
@@ -45,7 +52,7 @@ static void quiet(void *ctx) { (void)ctx; }
 static void move_to(void *ctx, int32_t x, int32_t y) { (void)ctx, (void)x, (void)y; }
 static void play(void *ctx, int32_t s) { (void)ctx, (void)s; }
 
-static const ControlCentralOps OPS = { .select = play, .in_rect = in_rect, .pointer_off = quiet, .pointer_move_to = move_to, .sound = play, .deadline_set = play, .load_bank = load_bank, .shape = shape, .blit = blit, .blit_masked = blit, .free = free_bank,
+static const ControlCentralOps OPS = { .select = play, .in_rect = in_rect, .pointer_off = quiet, .pointer_move_to = move_to, .sound = play, .deadline_set = play, .load_bank = load_bank, .load_cup_card = load_cup_card, .shape = shape, .blit = blit, .blit_masked = blit, .free = free_bank,
                                        .text_width = width, .text_select = select_style, .text_shadowed = shadowed, .car_flags = no_flags, .type_changed = no_flags, .track_forward = forward,
                                        .track_backward = forward, .ticks = none, .chat_waiting = none };
 static ControlCentralState st;
@@ -117,14 +124,34 @@ static void test_the_card(void)
     drawn[0] = 0;
     central_opponent_art(&r);
     CHECK(strcmp(drawn, "Class B") == 0);
+    CHECK(card_asked[0] == 0);   /* a class of the original's keeps the CD's card */
     CHECK(drawn_y < 130);   /* at the card's head: its foot has the original's "Tournament / Opponent" */
     central_opponent_up(&r, 0);
     central_opponent_up(&r, 0);
     central_opponent_art(&r);
     CHECK(strcmp(drawn, "Circuit Masters") == 0);
+    CHECK(strcmp(card_asked, "circuit-masters") == 0);   /* ours have a picture of their own under the name */
     restomod = 0, race_type = 1, opponent = 0, drawn[0] = 0;
     central_opponent_art(&r);
     CHECK(drawn[0] == 0);
+}
+
+/* each of the game's own tournaments ships its picture, the rival card's size */
+static void test_the_pictures(void)
+{
+    static const char *const IDS[] = { "circuit-masters", "dust-devil-rally", "midnight-cup" };
+    for (int i = 0; i < 3; i++) {
+        char path[512];
+        snprintf(path, sizeof path, "%s/data/tournament_cards/%s.png", TNFS_SOURCE_DIR, IDS[i]);
+        uint8_t head[24] = { 0 };
+        FILE *const f = fopen(path, "rb");
+        CHECK(f != NULL);
+        if (f == NULL) continue;
+        CHECK_EQ_INT((int)fread(head, 1, sizeof head, f), 24);
+        fclose(f);
+        CHECK_EQ_INT(head[18] << 8 | head[19], 284);
+        CHECK_EQ_INT(head[22] << 8 | head[23], 117);
+    }
 }
 
 static void press(int16_t key)
@@ -196,6 +223,7 @@ int main(void)
     test_a_cup();
     test_entering();
     test_the_card();
+    test_the_pictures();
     test_reaching_the_card();
     test_the_original();
     snprintf(cmd, sizeof cmd, "rm -rf '%s'", base);

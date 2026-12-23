@@ -110,7 +110,7 @@ static void show(TournamentCards *c, int at)
 
 static const TournamentCardsOps OPS = {
     tournament_cards_step, tournament_cards_cup, tournament_cards_name, tournament_cards_tracks, tournament_pick_fit_track,
-    tournament_pick_track_step, tournament_cards_car, tournament_cards_ran };
+    tournament_pick_track_step, tournament_cards_car, tournament_cards_ran, tournament_cards_id };
 
 void tournament_cards_open(TournamentCards *c, const Edition *edition, int track)
 {
@@ -128,6 +128,8 @@ void tournament_cards_open(TournamentCards *c, const Edition *edition, int track
 void tournament_cards_step(TournamentCards *c, int direction) { show(c, tournament_pick_step(c->n, c->at, direction)); }
 
 int tournament_cards_cup(const TournamentCards *c) { return c->n > 0 && !c->entry[c->at].original; }
+
+const char *tournament_cards_id(const TournamentCards *c) { return tournament_cards_cup(c) ? c->entry[c->at].id : ""; }
 
 const char *tournament_cards_name(const TournamentCards *c)
 {

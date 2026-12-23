@@ -52,6 +52,7 @@ typedef struct {
     int (*track_step)(const int *tracks, int n, int track, int direction);
     int (*car)(const TournamentCards *c, const Edition *edition, int car, int direction);
     int (*ran)(const TournamentCards *c, int track);
+    const char *(*id)(const TournamentCards *c);
 } TournamentCardsOps;
 
 struct TournamentCards {
@@ -71,6 +72,8 @@ int tournament_cards_cup(const TournamentCards *c);
 /* the entry's name: "Class A", or the tournament's */
 const char *tournament_cards_name(const TournamentCards *c);
 int tournament_cards_tracks(const TournamentCards *c, int lost_vegas, int out[TOURNAMENT_ENTRY_TRACKS]);
+/* the id of the tournament shown (its picture is named after it); "" for a class of the original's */
+const char *tournament_cards_id(const TournamentCards *c);
 /* as tournament_pick_car, for the entry shown */
 int tournament_cards_car(const TournamentCards *c, const Edition *edition, int car, int direction);
 /* 1 when a tournament of the port's has `track`'s race run and is not over */
