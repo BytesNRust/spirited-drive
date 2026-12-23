@@ -575,6 +575,13 @@ static void summary(PortExtras *e, int16_t unlock, int screen, char out[24])
     else out[0] = '\0';
 }
 
+/* port: a block's heading in the page's group-header style, as Setup and Controls draw theirs */
+static void block_heading(const ExtrasMenuOps *o, const char *words, int y)
+{
+    if (o->plus_header != NULL) o->plus_header(o->ctx, words, LABEL_X, y, VALUE_RIGHT - LABEL_X);
+    else text(o, STYLE_RED, words, LABEL_X, y);
+}
+
 /* the level's rows: label at the left, value at the right (the hub's sub-screens a triangle), the selection lit */
 static void draw_rows(Page *p, PortExtras *e, int16_t unlock, const ExtrasMenuOps *o)
 {
@@ -583,7 +590,7 @@ static void draw_rows(Page *p, PortExtras *e, int16_t unlock, const ExtrasMenuOp
         const int row = row_of(p, index);
         const int lit = p->selected == index;
         const int y = y_of(p, index);
-        if (row == ROW_TRAFFIC) text(o, STYLE_RED, "HEAD-TO-HEAD", LABEL_X, y - ROW_PITCH);   /* port: the block's heading, in the blank line */
+        if (row == ROW_TRAFFIC) block_heading(o, "Head-to-head", y - ROW_PITCH);   /* port: in the blank line */
         if (row < 0 && held_row(p, o, index)) {   /* a sub-screen with nothing to change: its reason, no triangle */
             const char *const why = held_reason(o, index);
             text(o, STYLE_DIM, EXTRAS_SCREEN[index].name, LABEL_X, y);
