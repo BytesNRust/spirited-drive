@@ -34,12 +34,12 @@ enum { NFS3_INTERIOR_AUTO, NFS3_INTERIOR_KEEP, NFS3_INTERIOR_DISCARD };
 typedef struct {
     int choice;               /* NFS3_INTERIOR_* */
     uint8_t colour[3];        /* when discarded: the glass's colour, */
-    int texture;              /* or 1: Studio's glass picture, a dark gradient with a highlight, */
+    int texture;              /* or 1: Studio's glass picture, a silver grey gradient with a highlight, */
     const uint8_t *png;       /* or the modder's picture (a PNG, taken as opaque), before both */
     size_t png_len;
 } Nfs3Interior;
 
-/* automatic, a dark glass */
+/* automatic, the silver grey glass picture */
 void nfs3_interior_default(Nfs3Interior *interior);
 
 typedef struct {

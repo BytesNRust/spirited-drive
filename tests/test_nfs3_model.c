@@ -139,6 +139,38 @@ static void glass_of(const uint8_t *png, size_t len, uint8_t first[3], int *soli
     png_free(image.pixels);
 }
 
+/* light and near enough to neutral */
+static int silver(const uint8_t c[3]) { return c[0] >= 150 && c[0] <= 200 && abs(c[1] - c[0]) < 8 && abs(c[2] - c[0]) < 16; }
+
+/* NFS III has no window flag of its own: its glass is the body's shiny triangles (0x2) that show a black patch of the picture */
+static void nfs3_windows(const uint8_t *plain, size_t len)
+{
+    uint8_t tga[18 + 64];
+    memcpy(tga, plain, len);
+    for (int x = 0; x < 4; x++) {   /* the second row from the bottom: black, opaque */
+        uint8_t *p = tga + 18 + (4 + x) * 4;
+        p[0] = p[1] = p[2] = 0, p[3] = 255;
+    }
+    Nfs3Model m;
+    ExchangeError err = { { 0 } };
+    uint8_t c[3];
+    int solid, opaque;
+    make_car();
+    for (int k = 0; k < 3; k++) triangles[1].t[k] = 0.3f + 0.05f * (float)k;
+    triangles[1].flags = 0x2;
+    CHECK(nfs3_model_make(&car, tga, len, 1.9, NULL, &m, &err));
+    CHECK(m.high != NULL && faces_with(m.high, "glas") == 1 && faces_with(m.high, "body") == 1 && !m.discarded);
+    glass_of(m.glass, m.glass_len, c, &solid, &opaque);
+    CHECK(!solid && opaque && silver(c) && m.glass_mask != NULL);
+    nfs3_model_free(&m);
+
+    triangles[1].t[0] = triangles[1].t[1] = triangles[1].t[2] = 0.9f;   /* shiny but not black: chrome, the body's */
+    CHECK(nfs3_model_make(&car, tga, len, 1.9, NULL, &m, &err));
+    CHECK(m.high != NULL && faces_with(m.high, "glas") == 0 && m.glass == NULL);
+    nfs3_model_free(&m);
+    make_car();
+}
+
 static void high_stakes_interior(const uint8_t *tga, size_t len)
 {
     make_hs_car();
@@ -147,12 +179,13 @@ static void high_stakes_interior(const uint8_t *tga, size_t len)
     uint8_t c[3];
     int solid, opaque;
 
-    /* by default the cabin, the driver and the head are left out, and the windows of both models take a solid dark glass */
+    /* by default the cabin, the driver and the head are left out, and the windows of both models take a silver grey gradient, as the
+     * game's own cars' windows are painted */
     CHECK(nfs3_model_make(&car, tga, len, 1.9, NULL, &m, &err));
     CHECK(m.high != NULL && faces_with(m.high, "body") == 4 && faces_with(m.high, "glas") == 1);   /* body, slot, two mirrors; a window */
     CHECK(m.low != NULL && faces_with(m.low, "body") == 0 && faces_with(m.low, "glas") == 1);
     glass_of(m.glass, m.glass_len, c, &solid, &opaque);
-    CHECK(solid && opaque && c[0] < 80 && c[1] < 80 && c[2] < 96);
+    CHECK(!solid && opaque && silver(c));
     PngImage mask;
     CHECK(m.glass_mask != NULL && png_read(m.glass_mask, m.glass_mask_len, &mask) == PNG_OK);
     if (m.glass_mask != NULL) {
@@ -172,18 +205,11 @@ static void high_stakes_interior(const uint8_t *tga, size_t len)
 
     /* a colour of one's own */
     nfs3_interior_default(&interior);
+    interior.texture = 0;
     interior.colour[0] = 10, interior.colour[1] = 200, interior.colour[2] = 30;
     CHECK(nfs3_model_make(&car, tga, len, 1.9, &interior, &m, &err));
     glass_of(m.glass, m.glass_len, c, &solid, &opaque);
     CHECK(solid && opaque && c[0] == 10 && c[1] == 200 && c[2] == 30);
-    nfs3_model_free(&m);
-
-    /* Studio's glass picture: dark, with a highlight */
-    nfs3_interior_default(&interior);
-    interior.texture = 1;
-    CHECK(nfs3_model_make(&car, tga, len, 1.9, &interior, &m, &err));
-    glass_of(m.glass, m.glass_len, c, &solid, &opaque);
-    CHECK(m.glass != NULL && !solid && opaque);
     nfs3_model_free(&m);
 
     /* the modder's picture, made opaque; one that is no PNG is refused */
@@ -398,6 +424,7 @@ int main(void)
     car.n_parts = PARTS;
     CHECK(!nfs3_model_make(&car, tga, 40, 0, NULL, &m, &err) && m.png == NULL);
     high_stakes_interior(tga, len);
+    nfs3_windows(tga, len);
     printf("%d checks, %d failures\n", checks, failures);
     return failures != 0;
 }
