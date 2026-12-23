@@ -142,7 +142,7 @@ void menu_glue_extras_text_glue(void *ctx, int32_t style, const char *text, int3
     int w = 0;
     const uint8_t *const art = item_mask(text, &w);
     if (art != NULL) text_draw_item_mask(art, w, ITEM_ART_H, x, MODEM_CAP_TOP - ITEM_ART_PAD);
-    else text_draw_smooth(text, x, y, MODE_TEXT_NUM, MODE_TEXT_DEN);
+    else text_draw_item(text, x, y, MODE_TEXT_NUM, MODE_TEXT_DEN);
 }
 void menu_glue_mode_arrow(void *ctx, int32_t right, int32_t lit, int32_t x, int32_t y)
 {

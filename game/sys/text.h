@@ -34,6 +34,8 @@ int text_width_scaled(const char *text, int num, int den);
 void text_draw_smooth(const char *text, int x, int y, int num, int den);
 /* port: the same with no light rim, red too: a red button in a screen's foot (Control Central's RACE, the CD's DONE), not a title */
 void text_draw_smooth_no_rim(const char *text, int x, int y, int num, int den);
+/* port: the same as a menu item the CD does not have: the soft shadow of its items' art too (text_soft_item_shadow) */
+void text_draw_item(const char *text, int x, int y, int num, int den);
 /* port: where text_draw_smooth's letters of `text` at num/den start and end below its y (the glyphs' own rows, not the line's); both 0
  * for no letters */
 void text_ink_scaled(const char *text, int num, int den, int *top, int *bottom);
@@ -48,7 +50,7 @@ int text_mask_scaled(const char *text, int num, int den, uint8_t *mask, int mw, 
  * (0, 0) at (x, y) */
 void text_draw_mask(const uint8_t *mask, int w, int h, int x, int y);
 /* port: an item's own letters (item_art.h), a w x h coverage mask drawn as text_draw_smooth draws the items: in the
- * current style, with the item shadow (text_soft_shadow), the mask's (0, 0) at (x, y) */
+ * current style, with the item shadow (text_soft_item_shadow), the mask's (0, 0) at (x, y) */
 void text_draw_item_mask(const uint8_t *mask, int w, int h, int x, int y);
 /* port: a solid badge, as the page indicator's triangles: the mask's letter pixels (coverage 8 and up) in the current style's fill and
  * grain, its outline pixels (coverage 1 to 7) black and a soft shadow down-right of both; the mask's (0, 0) at (x, y), with room for
