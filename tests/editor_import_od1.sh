@@ -26,5 +26,11 @@ ini=$(find "$work/ws/cars/od1-good" -name mod.ini | head -n 1)
 grep -qx "name=Skyline GOOD" "$ini" 2>/dev/null || fail "the project is not named: $(cat "$ini" 2>&1)"
 [ ! -e "$work/ws/cars/od1-good.piece" ] && [ ! -e "$work/ws/cars/od1-good.making" ] || fail "work folders were left"
 
+# a slow disk (each car takes 4 s more): the window goes on drawing while the car is converted
+rm -rf "${work:?}/ws/cars"
+TNFS_JOB_SLOW_MS=4000 TNFS_STATUS_STALLS=1 run "source:od1:good,ui-click:origin_import,patience:30,ui-click:import_tab_od1,patience:30,ui-click:od1_row_1,ui-click:od1_go,patience:600,print-messages,ui-click:import_close" || fail "the slow import: $(tail -5 "$work/log")"
+grep -q "1 car imported from Over Drivin'" "$work/log" || fail "the slow import did not end: $(tail -12 "$work/log")"
+grep -E "stopped( the window)? for ([4-9]|[1-9][0-9])" "$work/log" && fail "the window stopped drawing while the car was imported"
+
 [ "$failures" = 0 ] && echo "editor_import_od1: ok"
 [ "$failures" = 0 ]

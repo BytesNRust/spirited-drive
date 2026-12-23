@@ -574,6 +574,7 @@ void steps_frame(Steps *s, App *a, SDL_Window *win)
 {
     s->frames++;
     if (library_window_reading()) s->ui_wait = 0;   // a widget that is not there yet may be a row of the workspace still being read
+    if (a->import_running) return;   // a car is converted in a thread: the steps after Import take up once it is in, however long it takes
     while (steps_running(s)) {
         const char *name = s->name[s->at];
         const double *arg = s->arg[s->at];

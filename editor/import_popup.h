@@ -15,5 +15,7 @@ extern "C" {
 #endif
 
 void import_popup(App *a, SDL_Renderer *ren);
+// waits for a car still being converted (Studio is closing): its files are written whole
+void import_popup_close();
 
 #endif

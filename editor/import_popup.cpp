@@ -1,5 +1,6 @@
 // See import_popup.h.
 #include "import_popup.h"
+#include "app_job.h"
 #include "import_nfs_tracks.h"
 
 extern "C" {
@@ -235,22 +236,72 @@ void cars_read(App *a, SDL_Renderer *ren, int kind)
     }
 }
 
-// one ticked row a frame, so the window says where it is
-void import_one_car(App *a, int kind)
+// the ticked row being converted, in a thread (app_job.h): a car takes seconds, more on a slow disk. All it reads is its own copy, so the popup and its
+// list go on as they were meanwhile; `list` is that one row
+struct CarImport {
+    AppJob job;
+    DiscList list;
+    DiscRow row;
+    char disc[APP_PATH], cd[APP_PATH], port[APP_PATH], cars[APP_PATH + 16], png[APP_PATH];
+    const char *donor;
+    int wheel_size, kind;
+    CarInterior interior;
+    bool pending;   // started, its result not taken yet
+};
+CarImport g_car;
+
+void car_import_work(void *arg)
+{
+    CarImport &j = *static_cast<CarImport *>(arg);
+    (void)disc_list_import_next(&j.list, j.disc, j.cd, j.port, j.cars, j.donor, j.wheel_size, &j.interior);
+}
+
+// the next ticked row started; false when it cannot be
+bool car_import_start(App *a, int kind)
 {
     CarSource &c = g_disc[kind];
-    char why[200], cars[APP_PATH + 16];
+    char why[200];
     if (!app_workspace_ready(a, why, sizeof why)) {
         snprintf(c.why, sizeof c.why, "%s", why);
-        a->import_running = 0;
-        return;
+        return false;
     }
-    snprintf(cars, sizeof cars, "%s/cars", a->workspace);
-    const CarInterior interior = chosen_interior(a);
-    (void)disc_list_import_next(&c.list, a->source[c.source], a->export_src.cd, a->data_dir, cars, car_piece_word_of_model(g_donor), g_wheel_size, &interior);
-    app_workspace_refresh(a);
-    a->library_stale = 1;
-    if (disc_list_waiting(&c.list) > 0) return;
+    int i = 0;
+    while (i < c.list.count && (!c.list.row[i].ticked || c.list.row[i].result[0] != '\0' || c.list.row[i].car.why[0] != '\0')) ++i;
+    if (i == c.list.count) return false;
+    g_car.row = c.list.row[i];
+    g_car.list = c.list;
+    g_car.list.row = &g_car.row, g_car.list.count = 1;
+    snprintf(g_car.disc, sizeof g_car.disc, "%s", a->source[c.source]);
+    snprintf(g_car.cd, sizeof g_car.cd, "%s", a->export_src.cd);
+    snprintf(g_car.port, sizeof g_car.port, "%s", a->data_dir);
+    snprintf(g_car.cars, sizeof g_car.cars, "%s/cars", a->workspace);
+    g_car.donor = car_piece_word_of_model(g_donor), g_car.wheel_size = g_wheel_size, g_car.kind = kind;
+    g_car.interior = chosen_interior(a);
+    snprintf(g_car.png, sizeof g_car.png, "%s", a->glass_png);
+    g_car.interior.png = g_car.png;
+    g_car.pending = app_job_start(&g_car.job, car_import_work, &g_car);
+    if (!g_car.pending) snprintf(c.why, sizeof c.why, "the import could not start");
+    return g_car.pending;
+}
+
+// every frame while importing: one row at a time
+void import_one_car(App *a, int kind)
+{
+    if (g_car.pending) {
+        if (app_job_running(&g_car.job)) return;
+        g_car.pending = false;
+        CarSource &done = g_disc[g_car.kind];
+        // by its code: a popup closed by a question of the window's reads its list anew
+        for (int i = 0; i < done.list.count; ++i)
+            if (strcmp(done.list.row[i].car.code, g_car.row.car.code) == 0) {
+                snprintf(done.list.row[i].result, sizeof done.list.row[i].result, "%s", g_car.row.result);
+                done.list.row[i].ticked = g_car.row.ticked;
+            }
+        app_workspace_refresh(a);
+        a->library_stale = 1;
+    }
+    CarSource &c = g_disc[kind];
+    if (disc_list_waiting(&c.list) > 0 && car_import_start(a, kind)) return;
     a->import_running = 0;
     int in = 0;
     for (int i = 0; i < c.list.count; ++i) in += strncmp(c.list.row[i].result, "imported", 8) == 0;
@@ -332,7 +383,7 @@ bool cars_tab(App *a, int kind)
     ImGui::EndDisabled();
     if (kind == DISC_NFS3) interior_controls(a, c);
     const int waiting = disc_list_waiting(&c.list);
-    if (a->import_running) ImGui::Text("Importing, %d to go...", waiting);
+    if (a->import_running) ImGui::Text("Importing, %d to go... %c", waiting, "|/-\\"[static_cast<int>(ImGui::GetTime() * 8.0) & 3]);
     else ImGui::TextUnformatted("Imported cars appear in My projects, to retouch like a clone.");
     char label[48];
     snprintf(label, sizeof label, "Import %d car%s###go", waiting, waiting == 1 ? "" : "s");
@@ -348,6 +399,12 @@ bool cars_tab(App *a, int kind)
 }
 
 }   // namespace
+
+void import_popup_close()
+{
+    app_job_wait(&g_car.job);
+    g_car.pending = false;
+}
 
 void import_popup(App *a, SDL_Renderer *ren)
 {
