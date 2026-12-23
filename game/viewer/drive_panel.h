@@ -27,6 +27,7 @@ typedef struct {
 /* 0044edd8's panel words at the race's start: the cursor and the view 3,
  * 0052b8ec = 1, 0052b8e8 = 3, 0052b8e0 = 0. */
 void drive_panel_start(DrivePanel *p);
+void drive_panel_pointer_off(void);   /* port (#1254): the frame shown, the pixels under the replay's pointer go back */
 
 /* What the panels draw with */
 typedef struct {

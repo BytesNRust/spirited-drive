@@ -11,6 +11,8 @@
 #include "game/sys/pointer.h"
 #include "game/sys/resource.h"
 
+#include <string.h>
+
 enum { HIGH_RES = 1, START_VIEW = 3, NAME_STRIDE = 0x95 };
 
 typedef struct {
@@ -40,16 +42,40 @@ static void clip(void *ctx, int32_t left, int32_t right, int32_t top, int32_t bo
     clip_set(&c->t, left, right, top, bottom, c->d->surface_w, c->d->surface_h);  /* 0047383c */
 }
 
-/* 00441938: nothing to put back, the frame is drawn whole each time; [004c6194] read without 004417f8's drawing
- * (the menus' overlay), its answer dropped as 00450d60 drops it */
+/* 00441938: nothing to put back here, the pointer's pixels went back after the frame was shown (drive_panel_pointer_off); [004c6194]
+ * read without 004417f8's drawing (the menus' overlay), its answer dropped as 00450d60 drops it */
 static void no_pointer(void *ctx) { (void)ctx; }
 static int32_t buttons(void *ctx) { return (void)ctx, pointer_buttons_unseen(); }
 static int32_t inside(void *ctx, int16_t l, int16_t r, int16_t t, int16_t b) { return (void)ctx, pointer_in_rect(l, r, t, b); }
 
-/* 004418a4's calls on the frame: the screen whole (00473680 drops the panel's clip), nothing kept under it (the
- * frame is drawn again), the pointer drawn with 0xff left out at the pointer as the menus' overlay draws it */
+/* port (#1254): what the pointer covers on the 640 frame, as the original's 00441938 keeps it: the strip between the picture and the
+ * controls is not drawn every frame, so the pointer would stay there */
+enum { POINTER_MOST = 64 };
+static struct { uint8_t pixels[POINTER_MOST * POINTER_MOST]; uint8_t *at; int width, height, pitch; } under;
+
+void drive_panel_pointer_off(void)
+{
+    for (int row = 0; under.at != NULL && row < under.height; row++)
+        memcpy(under.at + (size_t)row * under.pitch, under.pixels + row * POINTER_MOST, (size_t)under.width);
+    under.at = NULL;
+}
+
+/* 004418a4's calls on the frame: the screen whole (00473680 drops the panel's clip), the pointer drawn with 0xff left out at the
+ * pointer as the menus' overlay draws it */
 static void pointer_select(void *ctx, HudSurface s) { (void)s, ((PanelCalls *)ctx)->t = *((PanelCalls *)ctx)->d->screen; }
-static void pointer_grab(void *ctx, const uint8_t *shape, int32_t x, int32_t y) { (void)ctx, (void)shape, (void)x, (void)y; }
+static void pointer_grab(void *ctx, const uint8_t *shape, int32_t x, int32_t y)
+{
+    const QuadTarget *t = &((PanelCalls *)ctx)->t;
+    drive_panel_pointer_off();
+    const int32_t width = ((PanelCalls *)ctx)->d->surface_w - x, height = ((PanelCalls *)ctx)->d->surface_h - y;
+    (void)shape;   /* the original asks for none: the shape drawn next is at most POINTER_MOST a side */
+    if (x < 0 || y < 0 || width <= 0 || height <= 0) return;
+    under.pitch = t->pitch;
+    under.width = width < POINTER_MOST ? width : POINTER_MOST, under.height = height < POINTER_MOST ? height : POINTER_MOST;
+    under.at = t->pixels + (size_t)y * t->pitch + x;
+    for (int row = 0; row < under.height; row++)
+        memcpy(under.pixels + row * POINTER_MOST, under.at + (size_t)row * under.pitch, (size_t)under.width);
+}
 static void pointer_draw(void *ctx, const uint8_t *shape, int32_t x, int32_t y)
 {
     if (shape != NULL) blit_shape_at_transparent(&((PanelCalls *)ctx)->t, shape, x, y);
