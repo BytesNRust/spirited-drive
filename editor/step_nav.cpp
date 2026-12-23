@@ -81,7 +81,7 @@ void steps_of(const App *a, Steps *out)
         out->kind = "import";
         out->add("Card", 2, 0, { PANEL_KIT, PANEL_LIVE });
         out->step[out->count - 1].front = PANEL_KIT;
-        out->add_off("Layout", "Imported roads are not editable yet.");
+        out->add_off("Layout", "The road of an imported track stays as in its file. Its name, description and times of day are changed on the Card step.");
     } else if (a->kind == APP_KIND_KIT) {
         out->kind = "kit";
         out->add("Card", 2, 0, { PANEL_KIT, PANEL_LIVE });
