@@ -1137,6 +1137,11 @@ if(NOT EMSCRIPTEN)
     target_link_libraries(test_fsio PRIVATE tnfs_tools tnfs_core)
     target_compile_options(test_fsio PRIVATE ${TNFS_WARNINGS})
     add_test(NAME fsio COMMAND test_fsio)
+    # the catalogue's index.txt from a folder of zips (docs/modding/catalogue.md), run by whoever publishes; not shipped
+    add_executable(catalogue_index tools/catalogue_index.c)
+    target_link_libraries(catalogue_index PRIVATE tnfs_tools tnfs_core)
+    target_compile_options(catalogue_index PRIVATE ${TNFS_WARNINGS})
+    add_test(NAME catalogue_index_tool COMMAND sh ${CMAKE_SOURCE_DIR}/tests/catalogue_index_tool.sh $<TARGET_FILE:catalogue_index> ${CMAKE_COMMAND})
     # dep100 item 6: the originals as kits (editor/car_export_kit.c), run by tools/migrate_originals.py; not shipped
     add_executable(car_export_kits tools/car_export_kits.c tools/car_migrate_art.c editor/car_export_kit.c editor/car_export.c editor/psd_manifest.c editor/track_mask_make_psd.c)
     target_include_directories(car_export_kits PRIVATE editor ${CMAKE_SOURCE_DIR})
