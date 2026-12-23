@@ -124,6 +124,22 @@ static void test_quiet_start(void)
     CHECK_EQ_INT(race.unknown_4c5cd8, 1);
 }
 
+/* a patrol stays where it drives: the head to head's respawn of cars out of the player's sight leaves it */
+static void test_patrols_stay(void)
+{
+    static RaceState race;
+    static Car player, rival, cop;
+    static uint8_t data[0x15b0c + 3 * 1024];
+    static Tri tri;
+    tri.data = data, tri.size = sizeof data;
+    race.tri = &tri, race.cops = 5, race.racers = 2, race.humans = 1, race.car_count = 3, race.cars[0] = &player, race.cars[1] = &rival, race.cars[2] = &cop;
+    player.index = 0, rival.index = 1, cop.index = 2, cop.node = 500, cop.flags_174 = AI_COP;
+    CHECK_EQ_INT(ai_lane_update(&cop, &race), 1);
+    CHECK_EQ_INT(cop.node, 500);
+    ai_recheck_cars(&race);
+    CHECK_EQ_INT(cop.node, 500);
+}
+
 static void test_replay_setup(void)
 {
     static uint8_t setup[REPLAY_SETUP_SIZE];
@@ -148,6 +164,7 @@ int main(void)
     test_models();
     test_patrol_nodes();
     test_quiet_start();
+    test_patrols_stay();
     test_replay_setup();
     return TEST_REPORT();
 }

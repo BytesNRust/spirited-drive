@@ -460,8 +460,15 @@ void ai_find_spawn(Car *car, RaceState *race)
     }
 }
 
+/* port (pursuit): a patrol goes where it drives, in sight or not; the respawns of the cars left behind are not for it */
+static int patrol(const Car *car, const RaceState *race)
+{
+    return race->cops > 1 && (flags_of(car) & AI_COP);
+}
+
 int ai_lane_update(Car *car, RaceState *race)
 {
+    if (patrol(car, race)) return 1;
     if (car->progress < 2) {
         if (!(flags_of(car) & AI_RACER)) car->zone = 0;
         ai_place_car(car, race, 1);
@@ -504,6 +511,7 @@ void ai_recheck_cars(RaceState *race)
         const int unseen = ai_view_zone(race, car->node) == 0;
         race->unknown_4c5cd8 = 0;
         set_flags(car, flags_of(car) & FLAGS_RECHECK_CLEAR);
+        if (patrol(car, race)) continue;
         const int32_t physics = car->physics;
         if (!(physics == PHYSICS_CRASH_B || physics == PHYSICS_CRASH || (flags_of(car) & AI_COP) || unseen))
             continue;
