@@ -25,7 +25,7 @@ void race_stop_notices_clear(RaceState *race);
 void car_held_tick(Car *car, RaceState *race);
 
 /* 0040d870: a player's car the police are pulling over (+0x176 bit 0)
- * steers toward the police car (cars[2]) and lets the throttle go. */
+ * steers toward the police car (race_police_slot) and lets the throttle go. */
 void car_pulled_over(Car *car, const RaceState *race);
 
 /* 0046d308: the car stopped by the police set down at its node, turned to

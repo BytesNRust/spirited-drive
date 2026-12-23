@@ -35,7 +35,7 @@ typedef struct {
     uint8_t *bank;                  /* 005137f0: 'mpbd', 'aro1', 'aru1', 'pos1' */
     int32_t viewed;                 /* 004fbb04: the car the map turns with */
     int16_t car_node[HUD_MAP_CARS]; /* 00509e1c[i] + 0x48 */
-    int32_t police_present;         /* 00509e24 (slot 2) not NULL */
+    int32_t police_present;         /* 00509e24, the police car, not NULL */
     uint8_t police_flags;           /* its +0x51a: bit 4 the police car shown */
     int32_t police_chase;           /* 004fbab8 */
     int32_t place;                  /* 004f9a18 */
@@ -47,6 +47,7 @@ typedef struct {
     int32_t surface_w, surface_h;   /* 004c78b4 / 004c78b8 after the select */
     int32_t clear;                  /* port (#417): the outside views' map with no box and no frame, the surface LAYER_KEY where nothing is drawn */
     uint32_t shadow_colour;         /* port: the clear map's 1-pixel shadow under the road and the car dots */
+    int16_t police_node;            /* 00509e24 + 0x48 */
 } HudMapInputs;
 
 /* 00423aec (watcall x, y, colour): a car's marker on the map, the clip set

@@ -576,7 +576,7 @@ void drive_hud_map(DriveHud *h, const RaceState *race)
     if (race->track < 0) return;
     QuadTarget t = { h->map + DRIVE_VIEW_HEADER, DRIVE_MAP_W, 0, 0, DRIVE_MAP_W, DRIVE_MAP_H };
     const HudMapOps ops = { &t, map_select };
-    const Car *police = race->cars[2];
+    const Car *police = race->cars[race_police_slot(race)];
     const int32_t ring = race->circuit ? race->segments * 4 : 0x20000;  /* 0043e4e0 */
     HudMapInputs in = {
         race->tri, race->circuit ? ring - 1 : -1, ring, h->cockpit_world.unknown_4f9b40, HIGH_RES,
@@ -585,7 +585,8 @@ void drive_hud_map(DriveHud *h, const RaceState *race)
         h->bank, race->viewed, { 0 }, police != NULL, police != NULL ? police->flags_51a : 0,
         race->unknown_4fbab8, h->hud.place, race->car_places, h->car_colours, h->frame_colour,
         h->road_colour, h->needle_colour, DRIVE_MAP_W, DRIVE_MAP_H,
-        h->dash_box == DASH_BOX_CLEAR, h->strip_colour };
+        h->dash_box == DASH_BOX_CLEAR, h->strip_colour,
+        police != NULL ? (int16_t)police->node : 0 };
     for (int i = 0; i < HUD_MAP_CARS; i++)
         in.car_node[i] = race->cars[i] != NULL ? (int16_t)race->cars[i]->node : 0;  /* port guard: no car, node 0 */
     hud_map_draw(&ops, &in, &h->map_blink);

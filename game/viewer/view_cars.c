@@ -233,7 +233,7 @@ static void render_body(void *ctx, Car *car, const int32_t matrix[9], const int3
                              body_draw_list, body_wheels, body_steer, body_smoke, body_palette };
     const CarLightInputs in = { { race->stop_notice[0], race->stop_notice[1] },
                                 light_slots != NULL ? light_slots : NO_SLOT_COLOURS, race->finish_cars, race->tick,
-                                &flash_tick, &flash };
+                                &flash_tick, &flash, race_police_slot(race) };
     if (car != lamps_stepped) lamp_state(car);   /* a car's lamps step once a frame: the player's already have (player_lamps_update) */
     body_draws++;
     if (car->index >= 0 && car->index < RACE_CARS) body_drawn_tick[car->index] = race->tick + 1;   /* port (headlight_beams): this car was drawn: its pool may light the road */

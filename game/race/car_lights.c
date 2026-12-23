@@ -5,7 +5,7 @@
 #include "game/race/race_palette.h"
 #include "game/race/car_registry.h"
 
-enum { BRAKE_LIT = 10, LIT_ROWS = 13, POLICE_SLOT = 2, POLICE_FLAGS = 0xc, FLASH_TICKS = 15, POLICE_FIRST = 0xfa,
+enum { BRAKE_LIT = 10, LIT_ROWS = 13, POLICE_FLAGS = 0xc, FLASH_TICKS = 15, POLICE_FIRST = 0xfa,
        POLICE_COLOURS = 4 };
 
 void car_lights(const CarLightOps *ops, const CarLightInputs *in, const Car *car)
@@ -20,7 +20,7 @@ void car_lights(const CarLightOps *ops, const CarLightInputs *in, const Car *car
         ops->write(ops->ctx, entry, 1, car_brake_lamp_rows + 3 * row);
         return;
     }
-    if (slot != POLICE_SLOT || !(car->flags_176[0] & POLICE_FLAGS)) return;
+    if (slot != in->police_slot || !(car->flags_176[0] & POLICE_FLAGS)) return;
     if (x_sub(in->tick, *in->flash_tick) > FLASH_TICKS) {
         *in->flash = 1 - *in->flash;
         *in->flash_tick = in->tick;

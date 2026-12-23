@@ -486,6 +486,12 @@ typedef struct {
     int32_t port_node_spacing;      /* port: an added track's mean distance between nodes, 16.16 units (race_length.h); 0 the exe's 4.8 m a node */
 } RaceState;
 
+/* port: the police car's slot, behind the last racer; 2 with two racers or fewer, or with no police (the original's fixed slot) */
+static inline int32_t race_police_slot(const RaceState *race)
+{
+    return race->cops > 0 && race->racers > 2 ? race->racers : 2;
+}
+
 enum {
     /* 004fb7d8 bit 0x20: falling cars skip the extra half pull (00428bd8) and,
      * except on "tr6", come back from long jumps more slowly */

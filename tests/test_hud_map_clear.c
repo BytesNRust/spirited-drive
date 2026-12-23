@@ -136,7 +136,7 @@ static void test_circle(void)
                         .bank = bank, .car_places = places, .car_colours = colours, .road_colour = ROAD, .arrow_colour = ROAD,
                         .surface_w = W, .surface_h = H, .clear = 1, .shadow_colour = SHADOW };
     for (int i = 0; i < HUD_MAP_CARS; i++) in.car_node[i] = 1000;
-    in.car_node[1] = 1000 + 4 * 57, in.car_node[2] = 1000 - 4 * 200;
+    in.car_node[1] = 1000 + 4 * 57, in.police_node = in.car_node[2] = 1000 - 4 * 200;
     static const uint8_t behind[HUD_MAP_CARS] = { 0, 0, 1 };
     in.car_places = behind;
     target = (QuadTarget){ pixels, W, 0, 0, W, H };
