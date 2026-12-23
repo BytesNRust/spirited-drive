@@ -492,6 +492,38 @@ static inline int32_t race_police_slot(const RaceState *race)
     return race->cops > 0 && race->racers > 2 ? race->racers : 2;
 }
 
+/* port: several police cars (cops > 1) sit in a row from race_police_slot; with one or none it is that slot alone, as ever */
+enum { RACE_POLICE_MOST = 5 };   /* port: the nine cars hold two racers, five police and two of traffic */
+
+static inline int race_is_police(const RaceState *race, int32_t slot)
+{
+    const int32_t first = race_police_slot(race);
+    return slot == first || (slot > first && slot - first < race->cops);
+}
+
+/* port: the police cars' slots as bits */
+static inline uint32_t race_police_slots(const RaceState *race)
+{
+    uint32_t slots = 0;
+    for (int32_t i = 0; i < RACE_CARS; i++)
+        if (race_is_police(race, i)) slots |= 1u << i;
+    return slots;
+}
+
+/* port: the police car nearest the road node, of those that are out (+0x51a bit 4); race_police_slot with one police car or none, or none out */
+static inline int32_t race_police_nearest(const RaceState *race, int32_t node)
+{
+    int32_t best = race_police_slot(race), best_gap = INT32_MAX;
+    if (race->cops <= 1) return best;
+    for (int32_t i = best; i < RACE_CARS && race_is_police(race, i); i++) {
+        const Car *car = race->cars[i];
+        if (car == NULL || (car->flags_51a & 4) == 0) continue;
+        const int32_t gap = car->node > node ? car->node - node : node - car->node;
+        if (gap < best_gap) best = i, best_gap = gap;
+    }
+    return best;
+}
+
 enum {
     /* 004fb7d8 bit 0x20: falling cars skip the extra half pull (00428bd8) and,
      * except on "tr6", come back from long jumps more slowly */

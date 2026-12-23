@@ -20,7 +20,7 @@ void car_lights(const CarLightOps *ops, const CarLightInputs *in, const Car *car
         ops->write(ops->ctx, entry, 1, car_brake_lamp_rows + 3 * row);
         return;
     }
-    if (slot != in->police_slot || !(car->flags_176[0] & POLICE_FLAGS)) return;
+    if (!(slot >= 0 && slot < 32 && (in->police_slots >> slot & 1u)) || !(car->flags_176[0] & POLICE_FLAGS)) return;
     if (x_sub(in->tick, *in->flash_tick) > FLASH_TICKS) {
         *in->flash = 1 - *in->flash;
         *in->flash_tick = in->tick;

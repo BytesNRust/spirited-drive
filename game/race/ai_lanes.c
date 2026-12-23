@@ -161,13 +161,17 @@ int ai_view_zone(const RaceState *race, int32_t node)
 
 void ai_release_cops(RaceState *race, int32_t clear_flag)
 {
-    if (race->cops != 1) return;
-    Car *player = race->cars[0], *cop = race->cars[race_police_slot(race)];
-    if (clear_flag) cop->flags_176[0] &= 0xf7;
-    cop->flags_175 &= 0xdb;
+    if (race->cops < 1) return;
+    Car *player = race->cars[0];
+    for (int32_t i = race_police_slot(race); i < RACE_CARS && race_is_police(race, i); i++) {
+        Car *cop = race->cars[i];
+        if (cop == NULL) continue;  /* port guard */
+        if (clear_flag) cop->flags_176[0] &= 0xf7;
+        cop->flags_175 &= 0xdb;
+        set_flags(cop, flags_of(cop) & FLAGS_COP_CLEAR);
+    }
     set_flags(player, flags_of(player) & FLAGS_PLAYER_CLEAR);
     race->unknown_4c5cd8 = 0;
-    set_flags(cop, flags_of(cop) & FLAGS_COP_CLEAR);
 }
 
 /* 0046aab0: how fast a car placed behind the zone's car goes, by that
@@ -408,7 +412,7 @@ void ai_respawn(Car *car, RaceState *race, int32_t node, int32_t lane, int32_t o
 
 void ai_place_car(Car *car, RaceState *race, int32_t activate)
 {
-    if (race->cops == 1 && (flags_of(car) & AI_COP)) race->cars[race_police_slot(race)]->zone = race->cars[0]->zone;
+    if (race->cops >= 1 && (flags_of(car) & AI_COP)) car->zone = race->cars[0]->zone;
     car->skid_front = 0;
     car->skid_rear = 0;
     if (car == race->cars[0]) set_flags(car, flags_of(car) & FLAGS_PLAYER_CLEAR);
@@ -451,7 +455,7 @@ void ai_find_spawn(Car *car, RaceState *race)
         }
         car->flags_176[0] &= 0x8f;
         set_flags(car, flags_of(car) | (uint32_t)(stage * (1 << COP_STAGE_SHIFT)));
-        race->cars[race_police_slot(race)]->zone = race->cars[0]->zone;
+        car->zone = race->cars[0]->zone;
         ai_place_car(car, race, 0);
     }
 }

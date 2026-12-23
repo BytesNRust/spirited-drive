@@ -132,7 +132,7 @@ void car_lamp_halo_draw(const Object3D *body, const Car *car, int mirror, const 
     const int traffic_ok = lamp_flare_traffic_halo(port_traffic_halo(), drive_lamps_low(car->index));   /* port (traffic_halo): the traffic's lit lamps get their halo too, in the light that lights the racers' (dawn, dusk, night, a tunnel), not only at night */
     if (car->index < 0 || car->index >= RACE_CARS || (car->index >= shadow_race->finish_cars && !cop && !traffic_ok)) return;
     /* port (Restomod's cars are always the high model): a car past the exe's distance is far for its lamps whatever model it was drawn with: its lamp texels are a pixel or two, and the halos go by its rectangle as before */
-    const int far = car->far != 0 || car_draw_beyond_far(mirror, car->camera_position[2], car->index == race_police_slot(shadow_race));
+    const int far = car->far != 0 || car_draw_beyond_far(mirror, car->camera_position[2], race_is_police(shadow_race, car->index));
     const int far_police = far && police_flash_on && police_lights_on(shadow_race, car);   /* the low detail model has no light texels: a far police car flashes by its rectangle */
     const int far_traffic = far && !far_police && traffic_ok;   /* port (traffic_halo): the far model has no lamp texels: the pair of headlights by the car's rectangle, faded by distance */
     if (far && !far_police && !far_traffic) return;

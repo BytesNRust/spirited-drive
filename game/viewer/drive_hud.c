@@ -576,7 +576,8 @@ void drive_hud_map(DriveHud *h, const RaceState *race)
     if (race->track < 0) return;
     QuadTarget t = { h->map + DRIVE_VIEW_HEADER, DRIVE_MAP_W, 0, 0, DRIVE_MAP_W, DRIVE_MAP_H };
     const HudMapOps ops = { &t, map_select };
-    const Car *police = race->cars[race_police_slot(race)];
+    const Car *viewed = race->cars[race_slot(race->viewed)];
+    const Car *police = race->cars[race_police_nearest(race, viewed != NULL ? viewed->node : 0)];
     const int32_t ring = race->circuit ? race->segments * 4 : 0x20000;  /* 0043e4e0 */
     HudMapInputs in = {
         race->tri, race->circuit ? ring - 1 : -1, ring, h->cockpit_world.unknown_4f9b40, HIGH_RES,

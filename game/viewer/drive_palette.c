@@ -118,7 +118,7 @@ static void remap_cars(RacePalette *p, const RaceState *race, CarLoad *const car
 {
     RaceCarArt art[RACE_CARS];
     car_art(race, cars, art);
-    race_palette_remap_cars(p, race->car_count, art, race->unknown_4fbab8 != 0 ? race_police_slot(race) : -1);
+    race_palette_remap_cars(p, race->car_count, art, race->unknown_4fbab8 != 0 ? race_police_slots(race) : 0u);
 }
 
 /* port (car colours): the cars' slots of the screen palette, fitted to the colours the cars show (car_colours.h) */

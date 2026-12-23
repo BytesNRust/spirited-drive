@@ -115,6 +115,13 @@ static const Car *slot_car(const RaceState *race, int32_t slot)
     return slot >= 0 && slot < RACE_CARS ? race->cars[slot] : NULL;
 }
 
+/* port: the police car the cameras go by: the one nearest the player */
+static int32_t police_slot_near(const RaceState *race)
+{
+    const Car *car = slot_car(race, race->player);
+    return race_police_nearest(race, car != NULL ? car->node : 0);
+}
+
 static int ahead_by(const RaceState *race, const Car *other, int32_t after, int32_t upto)
 {
     const Car *car = slot_car(race, race->player);
@@ -125,7 +132,7 @@ static int ahead_by(const RaceState *race, const Car *other, int32_t after, int3
 
 int race_chase_ahead_of_police(const RaceState *race, int32_t after, int32_t upto)
 {
-    const Car *other = slot_car(race, race_police_slot(race));
+    const Car *other = slot_car(race, police_slot_near(race));
     if (race->unknown_4fbab8 == 0 || other == NULL) return 0;
     /* the word at +0x174: flags_174..flags_176[1] */
     const uint32_t flags = (uint32_t)other->flags_174 | (uint32_t)other->flags_175 << 8 |
@@ -280,7 +287,7 @@ void race_chase_cycle(RaceState *race, RaceChase *chase)
                 chase->kind = kind;
                 continue;
             }
-            car = cycle_car(race, race_police_slot(race));
+            car = cycle_car(race, police_slot_near(race));
         } else {
             if ((kind == KIND_NEAR_A || kind == KIND_NEAR_B || kind <= KIND_LAST_OUTSIDE) && race->camera_hold != 0) {
                 chase->next_kind = was;
@@ -640,7 +647,7 @@ void race_chase_tick(RaceState *race, RaceChase *chase)
             return;
         }
     } else if (chase->kind == KIND_PASSED_COP) {
-        if (!race_chase_ahead_of_police(race, -1, 12) || !faces_road(race, race->cars[race_police_slot(race)])) {
+        if (!race_chase_ahead_of_police(race, -1, 12) || !faces_road(race, race->cars[police_slot_near(race)])) {
             race_chase_follow(race, chase, (Car *)viewed, KIND_NO_ROAD);
             return;
         }

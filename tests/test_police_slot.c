@@ -2,7 +2,9 @@
 #include "game/race/ai_lanes.h"
 #include "game/race/car_held.h"
 #include "game/race/police_lights.h"
+#include "game/race/race_models.h"
 #include "game/race/race_chase.h"
+#include "game/race/race_replay_image.h"
 #include "test.h"
 
 #include <string.h>
@@ -50,9 +52,70 @@ static void test_eight_racers(void)
     CHECK_EQ_INT(third.flags_175 & 4, 4);
 }
 
+/* several police cars (cops > 1): they sit in a row behind the racers */
+static void test_several(void)
+{
+    static RaceState race;
+    static Car car[9];
+    race.racers = 2, race.cops = 1;
+    CHECK(race_is_police(&race, 2));
+    CHECK(!race_is_police(&race, 3) && !race_is_police(&race, 1));
+    race.cops = 0;
+    CHECK(race_is_police(&race, 2));                  /* no police: slot 2 as before, the callers' own guards say there is none */
+    CHECK(!race_is_police(&race, 3));
+    race.cops = 5;
+    CHECK(race_is_police(&race, 2) && race_is_police(&race, 6));
+    CHECK(!race_is_police(&race, 1) && !race_is_police(&race, 7));
+
+    race.cops = 3, race.unknown_4fbab8 = 1;
+    for (int i = 0; i < 9; i++) car[i].index = i, race.cars[i] = &car[i];
+    car[0].node = 100, car[1].node = 100;
+    car[2].node = 10, car[3].node = 90, car[4].node = 300, car[5].node = 100;   /* car 5 is traffic */
+    for (int i = 2; i < 5; i++) car[i].flags_51a = 4, car[i].flags_175 = 4;
+    CHECK_EQ_INT(race_police_nearest(&race, 100), 3);
+    car[3].flags_51a = 0;                             /* not out yet: the nearest of those that are */
+    CHECK_EQ_INT(race_police_nearest(&race, 100), 2);
+
+    CHECK(police_lights_on(&race, &car[4]));
+    CHECK(!police_lights_on(&race, &car[5]));
+    ai_release_cops(&race, 0);
+    for (int i = 2; i < 5; i++) CHECK_EQ_INT(car[i].flags_175 & 4, 0);
+}
+
+/* every police car gets the police model, and the traffic sits behind the last of them */
+static void test_models(void)
+{
+    static RaceState race;
+    race.race_type = 1, race.humans = 1, race.racers = 2, race.cops = 5, race.traffic_setting = 2;
+    race.entries[0].car = 0, race.entries[1].car = 1;
+    race_random_seed(&race, 7);
+    race_models(&race);
+    for (int i = 3; i < 7; i++) CHECK_EQ_INT(race.models[i], race.models[2]);
+    CHECK(race.models[7] != race.models[2] && race.models[8] != race.models[2]);
+}
+
+static void test_replay_setup(void)
+{
+    static uint8_t setup[REPLAY_SETUP_SIZE];
+    RaceState race;
+    memset(&race, 0, sizeof race);
+    strcpy(race.track_name, "cy1");
+    ReplayRace out;
+    race.racers = 2, race.cops = 5, race.traffic_setting = 2, race.humans = 1, race.race_type = 1, race.laps_setting = 1;
+    race_replay_image_setup(&race, 1, setup);
+    CHECK(race_replay_image_race(setup, &out));
+    CHECK_EQ_INT(out.field.cops, 5);
+    race.cops = 6, race.traffic_setting = 0;
+    race_replay_image_setup(&race, 1, setup);
+    CHECK(!race_replay_image_race(setup, &out));      /* more than the nine cars hold beside the two racers */
+}
+
 int main(void)
 {
     test_slot();
     test_eight_racers();
+    test_several();
+    test_models();
+    test_replay_setup();
     return TEST_REPORT();
 }
