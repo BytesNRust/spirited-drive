@@ -5,6 +5,7 @@
 #include "formats/car_paint.h"
 #include "test.h"
 
+#include <errno.h>
 #include <limits.h>
 #include <ftw.h>
 #include <stdio.h>
@@ -457,7 +458,7 @@ static void test_studio_unchanged(void)
     char mode[900];
     snprintf(path, sizeof path, "%s/restomod.cfg", user);
     read_all(path, mode, sizeof mode);
-    snprintf(both, sizeof both, "%scamera_kind=0\n%s", mode, port);
+    snprintf(both, sizeof both, "%scamera_kind=0\nedition=studio-test\n%s", mode, port);
     put(user, "restomod.cfg", both);
     put(user, "config.dat", "from-the-cd");
     CHECK(car_race_studio_keep(user, why, sizeof why));
@@ -468,6 +469,27 @@ static void test_studio_unchanged(void)
     put(user, "restomod.cfg", both);
     CHECK(car_race_studio_keep(user, why, sizeof why));
     CHECK(car_race_studio_own());
+    CHECK(!file_has(mine, "restomod.cfg", "edition="));   /* the run's own: never kept */
+
+    /* nothing installed, so no config.dat before: what the first run's game made is remembered, and a later change in it alone is kept */
+    CHECK(car_race_studio_reset(why, sizeof why));
+    snprintf(path, sizeof path, "%s/config.base", mine);   /* and the one the first run above left */
+    CHECK(remove(path) == 0);
+    put(user, "config.dat", "made-by-the-game");
+    CHECK(car_race_studio_settings(user, why, sizeof why));
+    snprintf(path, sizeof path, "%s/config.dat", user);
+    CHECK(remove(path) == 0 || errno == ENOENT);
+    CHECK(car_race_studio_settings(user, why, sizeof why));
+    put(user, "config.dat", "made-by-the-game");
+    CHECK(car_race_studio_keep(user, why, sizeof why));
+    CHECK(!car_race_studio_own());
+    snprintf(path, sizeof path, "%s/config.dat", user);
+    CHECK(remove(path) == 0);
+    CHECK(car_race_studio_settings(user, why, sizeof why));
+    CHECK(file_has(user, "config.dat", "made-by-the-game"));
+    put(user, "config.dat", "music-turned-off");
+    CHECK(car_race_studio_keep(user, why, sizeof why));
+    CHECK(file_has(mine, "config.dat", "music-turned-off"));
     CHECK(car_race_temp_remove(temp));
     car_race_set_studio("");
 }
@@ -666,7 +688,7 @@ static void make_fake_game(char *path, size_t cap)
         "if [ -n \"$zip\" ]; then echo \"$zip\" > \"$user/../installed_from\"; sleep 1; case \"$zip\" in *broken*) exit 4;; esac; mkdir -p \"$user/mods/loop\"; echo 'installed loop 0.1'; exit 0; fi\n"
         "echo \"fake game out follow=$TNFS_FOLLOW_CAR seed=$TNFS_DRIVE_SEED masks=$TNFS_CAR_MASKS saw=$([ -n \"$TNFS_CAR_MASKS\" ] && ls \"$TNFS_CAR_MASKS\"/*/ 2>/dev/null | tr '\\n' ' ') dashsaw=$([ -n \"$TNFS_DASH_MASKS\" ] && ls \"$TNFS_DASH_MASKS\"/*/ 2>/dev/null | tr '\\n' ' ')\"\n"
         "case \"$FAKE_MODE\" in\n"
-        "  drive) [ -f \"$user/config.dat\" ] && had=yes || had=no; echo \"had=$had save=$TNFS_DRIVE_SAVE\"; echo saved-by-the-game > \"$user/config.dat\"\n"
+        "  drive) [ -f \"$user/config.dat\" ] && had=yes || had=no; echo \"had=$had save=$TNFS_DRIVE_SAVE\"; echo saved-by-the-game > \"$user/config.dat\"; echo hud_units=imperial >> \"$user/restomod.cfg\"\n"
         "         printf 'mods: 1\\ntrack piece: loop is track 18\\n' > \"$user/logs/spirited-drive.log\"; echo \"$@\"; sleep 30; exit 0;;\n"
         "  pieces) printf 'track piece: loop is track 18\\ncar piece: mycar is car 9\\n' > \"$user/logs/spirited-drive.log\"; echo \"$@\"; sleep 30; exit 0;;\n"
         "  carrefused) printf 'car piece: mycar refused: its files are not a car\\n' > \"$user/logs/spirited-drive.log\"; exit 0;;\n"

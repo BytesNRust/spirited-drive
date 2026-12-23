@@ -475,6 +475,34 @@ int car_race_studio_copy(int mode, char *why, size_t why_cap)
     return taken > 0 ? 1 : refuse(why, why_cap, "the installed game has no settings yet: %s", player_dir);
 }
 
+/* the edition= line is the run's own (Test drive names its pieces with it): never a change, never kept */
+static int edition_line(const char *line, size_t len) { return len >= 8 && memcmp(line, "edition=", 8) == 0; }
+
+static size_t without_edition(char *text, size_t size)
+{
+    size_t out = 0;
+    for (size_t at = 0; at < size;) {
+        const char *end = memchr(text + at, '\n', size - at);
+        const size_t n = end != NULL ? (size_t)(end - (text + at)) + 1 : size - at;
+        if (!edition_line(text + at, n)) memmove(text + out, text + at, n), out += n;
+        at += n;
+    }
+    return out;
+}
+
+static int copy_as(const char *from, const char *to, char *why, size_t why_cap)
+{
+    size_t size = 0;
+    char *text = slurp(from, &size);
+    if (text == NULL) return 1;
+    ExchangeError err = { 0 };
+    const int ok = fsio_write_atomic(to, (const uint8_t *)text, size, &err);
+    free(text);
+    return ok ? 1 : refuse(why, why_cap, "cannot write %s", to);
+}
+
+#define CONFIG_BASE "config.base"
+
 /* what the scratch folder held when the last run started, to tell a change made in it from what was put there */
 static char *before[STUDIO_FILES_N];
 static size_t before_size[STUDIO_FILES_N];
@@ -518,7 +546,7 @@ static int changed_in(const char *user)
         else
             for (const char *at = text; *at != '\0' && !changed;) {
                 const size_t n = strcspn(at, "\n");
-                int by_itself = n == 0;
+                int by_itself = n == 0 || edition_line(at, n);
                 for (size_t k = 0; k < sizeof BY_ITSELF / sizeof BY_ITSELF[0]; ++k) by_itself |= n == strlen(BY_ITSELF[k]) && memcmp(at, BY_ITSELF[k], n) == 0;
                 changed = !by_itself && !was_there(at, n);
                 at += n + (at[n] == '\n');
@@ -541,14 +569,25 @@ static int settings_in(const char *user, char *why, size_t why_cap)
 int car_race_studio_settings(const char *user, char *why, size_t why_cap)
 {
     if (studio_dir[0] == '\0') return 1;
-    const int ok = settings_in(user, why, why_cap);
+    int ok = settings_in(user, why, why_cap);
+    /* no config.dat from anywhere (no game installed): the one an earlier drive's game made, so that a change in it can be told */
+    char path[EXPORT_PATH + 32], base[EXPORT_PATH + 32];
+    if (ok && snprintf(path, sizeof path, "%s/config.dat", user) < (int)sizeof path && access(path, F_OK) != 0 && snprintf(base, sizeof base, "%s/%s", studio_dir, CONFIG_BASE) < (int)sizeof base && access(base, F_OK) == 0)
+        ok = copy_as(base, path, why, why_cap);
     remember(user);
     return ok;
 }
 
 int car_race_studio_keep(const char *user, char *why, size_t why_cap)
 {
-    if (studio_dir[0] == '\0' || !changed_in(user)) return 1;
+    if (studio_dir[0] == '\0') return 1;
+    if (before[0] == NULL) {   /* STUDIO_FILES[0] is config.dat */
+        char made[EXPORT_PATH + 32], base[EXPORT_PATH + 32];
+        if (snprintf(made, sizeof made, "%s/config.dat", user) < (int)sizeof made && access(made, F_OK) == 0 && snprintf(base, sizeof base, "%s/%s", studio_dir, CONFIG_BASE) < (int)sizeof base &&
+            !copy_as(made, base, why, why_cap))
+            return 0;
+    }
+    if (!changed_in(user)) return 1;
     for (int i = 0; i < STUDIO_FILES_N; ++i) {
         char from[EXPORT_PATH + 32], to[EXPORT_PATH + 32];
         if (snprintf(from, sizeof from, "%s/%s", user, STUDIO_FILES[i]) >= (int)sizeof from || snprintf(to, sizeof to, "%s/%s", studio_dir, STUDIO_FILES[i]) >= (int)sizeof to)
@@ -559,6 +598,7 @@ int car_race_studio_keep(const char *user, char *why, size_t why_cap)
             if (strcmp(STUDIO_FILES[i], "port.cfg") == 0) (void)remove(to);   /* the game moved it into the mode's file: an old one would come back over it */
             continue;
         }
+        if (strcmp(STUDIO_FILES[i], "config.dat") != 0) size = without_edition(text, size);
         ExchangeError err = { 0 };
         const int ok = fsio_write_atomic(to, (const uint8_t *)text, size, &err);
         free(text);
