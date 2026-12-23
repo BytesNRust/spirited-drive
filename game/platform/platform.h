@@ -339,6 +339,8 @@ bool platform_joy_raw(int device, RawPad *out);
 /* port (#549): the device as the menus read it when it is a wheel (control_map_menu): 1, with bit 0 of *buttons accept, bit 1 back and *dx, *dy the hat. 0 for a pad, a stick or a
  * device that is not there: those are read through platform_joy_read as before. */
 int platform_joy_menu(int device, uint32_t *buttons, int *dx, int *dy);
+/* port: the controls page's wheel rotation sent to the wheel now (SDL's Logitech driver reads it only as it takes a wheel); nothing when it has not changed */
+void platform_joy_wheel_range_apply(void);
 /* The scancode the virtual key of action ACT_HORN, ACT_PAUSE, ACT_RACE_MENU or ACT_NITRO presses (P until set, Esc for the race menu, the hotkeys' own keys F1.. M; the
  * horn's is config.dat's, set when a race starts; the Nitro's is RACE_KEYS_PAD_NITRO, set then too); platform_key_down
  * answers true for it while a binding of the action is held. */
