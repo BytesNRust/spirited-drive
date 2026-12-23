@@ -16,14 +16,14 @@ out=$(run --steps new-car:0) || fail "New car: $out"
 [ -z "$(pipes)" ] || fail "a new car already has pipes: $(pipes)"
 
 out=$(run "$kit" --steps "$open,ui-click:pipes_add,save") || fail "adding a pipe: $out"
-[ "$(pipes)" = "0.45,0.20,0.30;-0.45,0.20,0.30" ] || fail "a pipe added does not mirror the one there: '$(pipes)' $out"
+[ "$(pipes)" = "0.45,0.22,0.55;-0.45,0.22,0.55" ] || fail "a pipe added does not mirror the one there: '$(pipes)' $out"
 
 out=$(run "$kit" --steps "$open,ui-click:pipes_remove_1,save") || fail "removing a pipe: $out"
-[ "$(pipes)" = "0.45,0.20,0.30" ] || fail "the second pipe is not gone: '$(pipes)'"
+[ "$(pipes)" = "0.45,0.22,0.55" ] || fail "the second pipe is not gone: '$(pipes)'"
 
 out=$(run "$kit" --steps "$open,ui-span:pipe_marker_0,0.5,4.0,save") || fail "dragging a marker: $out"
 case "$(pipes)" in
-""|"0.45,0.20,0.30") fail "the marker's drag did not move the pipe: '$(pipes)'" ;;
+""|"0.45,0.22,0.55") fail "the marker's drag did not move the pipe: '$(pipes)'" ;;
 esac
 
 out=$(run "$kit" --steps "$open,ui-click:pipes_default,save") || fail "back to the default: $out"

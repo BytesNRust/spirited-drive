@@ -1,5 +1,8 @@
 #include "pipes_panel.h"
 
+extern "C" {
+#include "app_car.h"
+}
 #include "help_marker.h"
 #include "pipes_view.h"
 #include "ui_probe.h"
@@ -7,13 +10,23 @@
 #include <stdio.h>
 #include <string.h>
 
-static int shown_frame = -2;   // the last frame the section was open: the markers are for it
+static bool shown;             // the Exhaust pipes box is on
+static int shown_frame = -2;   // the last frame the rows were drawn: the markers are for it
+
+// a kit car's pipes; the game's own cars keep theirs apart, a traffic car has only its masks
+static bool has_pipes(const App *a) { return !a->car.masks_only && !app_car_is_original(a); }
+
+void pipes_toggle(App *a)
+{
+    if (!has_pipes(a)) return;
+    ImGui::SameLine();
+    ImGui::Checkbox("Exhaust pipes", &shown);
+    ui_probe("pipes_header");
+}
 
 bool pipes_section(App *a)
 {
-    const bool open = ImGui::CollapsingHeader("Exhaust pipes");
-    ui_probe("pipes_header");
-    if (!open) return false;
+    if (!shown || !has_pipes(a)) return false;
     const bool opened = ImGui::GetFrameCount() - shown_frame > 1;
     shown_frame = ImGui::GetFrameCount();
     help_marker("Where the vapour of a standing car comes out, in metres: side from the car's centre line (+ right), up from the ground under the rear wheels, back from the rear axle.\n"

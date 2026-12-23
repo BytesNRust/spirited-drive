@@ -440,8 +440,8 @@ void model_panel(App *a, SDL_Renderer *ren)
             ImGui::TextWrapped("%s", g.why[0] != 0 ? g.why : "No car is open.");
         } else {
             toolbar(a);
-            // a kit car's pipes (the game's own cars have theirs apart): just opened, the car is shown from behind, where they are
-            if (!g.card_view && !a->car.masks_only && !app_car_is_original(a) && pipes_section(a)) orbit_view(&g.orbit, ORBIT_REAR), g.fit = g.dirty = true;
+            // just turned on, the car is shown from behind, where the pipes are
+            if (!g.card_view && pipes_section(a)) orbit_view(&g.orbit, ORBIT_REAR), g.fit = g.dirty = true;
             keys();
             if (g.shine_asked && !busy) set_shine(a, rgb), g.dirty = true;   // the draft is of the masks as they are
             const ImVec2 size = ImGui::GetContentRegionAvail();
