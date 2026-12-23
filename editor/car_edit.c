@@ -1,4 +1,5 @@
 #include "car_edit.h"
+#include "formats/car_pipes.h"
 #include "edit_seq.h"
 
 #include "formats/car_piece.h"
@@ -33,6 +34,7 @@ static const FieldInfo FIELDS[CE_FIELDS] = {
     { "police", "Police car", 0 },
     { "sound_from", "Sound from", 0 },
     { "photos", "Showcase photos", MOD_INI_PHOTOS_MAX * (MOD_INI_PHOTO_NAME_MAX + 1) },
+    { "pipes", "Exhaust pipes", CAR_PIPES_TEXT_MAX - 1 },
 };
 
 int car_edit_sound_words(const char **out, int cap)
@@ -135,6 +137,8 @@ int car_edit_open(CarEdit *e, const char *path, char *why, size_t why_cap)
     if (info.type != MOD_TYPE_CAR) return snprintf(why, why_cap, "mod.ini is not a car's card (type=car)"), 0;
     snprintf(e->path, sizeof e->path, "%s", path);
     fill_state(&e->now, &info);
+    CarPipes pipes;   /* not a card key of the game's reader: the card's own pipes= line; one that is no value is left as it is until the pipes are edited */
+    if (car_pipes_file(e->original, e->original_len, &pipes)) (void)car_pipes_format(&pipes, e->now.value[CE_PIPES], CE_VALUE_MAX);
     e->saved = e->now;
     e->undo = calloc(CE_UNDO_MAX, sizeof *e->undo);
     e->redo = calloc(CE_UNDO_MAX, sizeof *e->redo);
@@ -356,6 +360,11 @@ static int field_problem(const CarEdit *e, int f, char *text)
         if (v[0] == '\0') snprintf(text, CE_PROBLEM_TEXT, "%s: not set. The game refuses a car with no original car to take its engine sound from (%s). Save is blocked until one is chosen.", fi->label, words);
         else if (car_piece_sound_model_of_word(v) < 0) snprintf(text, CE_PROBLEM_TEXT, "%s: \"%.40s\" is not one of %s. The game would refuse the car. Save is blocked until it is.", fi->label, v, words);
         else return 0;
+        return 1;
+    }
+    CarPipes pipes;
+    if (f == CE_PIPES && v[0] != '\0' && !car_pipes_parse(v, &pipes)) {
+        snprintf(text, CE_PROBLEM_TEXT, "%s: 1 to %d pipes, each inside the car's limits. Save is blocked until they are.", fi->label, CAR_PIPES_MAX);
         return 1;
     }
     if (f == CE_VERSION && v[0] == '\0') {

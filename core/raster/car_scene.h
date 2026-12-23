@@ -46,6 +46,9 @@ void car_scene_close(CarScene *s);
  * pixels are square and the scale is that of a square picture of the smaller side, in the middle; a wider or taller one shows more around it. */
 void car_scene_render(CarScene *s, const Orbit *o, uint8_t *pixels, int w, int h);
 
+/* Where a point of the car's model (16.16 metres: x right, y up, z forward) is on that w x h picture. 0 when it is too close to the eye. */
+int car_scene_project(const Orbit *o, int w, int h, const int32_t model[3], int32_t screen[2]);
+
 /* The same picture with the textures of the slots `layer` names (s->obj.texture_count of them, NULL for a slot kept) in place of the car's own, and every flat
  * polygon and line drawn in `flat`: a second plane of the same pixels, as the editor's night view takes the lamp texels from (a layer of their kinds). */
 void car_scene_render_layer(CarScene *s, const Orbit *o, uint8_t *pixels, int w, int h, const FshEntry *const *layer, uint8_t flat);
