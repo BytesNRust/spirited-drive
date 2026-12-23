@@ -469,6 +469,16 @@ static void check_pipes(void)
     CHECK_EQ_INT(problems(e, p), 0);
     car_edit_set(e, CE_PIPES, "9,9,9");
     CHECK(has_problem(p, problems(e, p), CE_PIPES));
+    /* the pipes as numbers: a card that says nothing has the default one; writing them is a change of the field */
+    car_edit_set(e, CE_PIPES, "");
+    CarPipes pipes = car_edit_pipes(e);
+    CHECK_EQ_INT(pipes.count, 1);
+    CHECK(pipes.at[0][0] == car_pipes_default().at[0][0]);
+    pipes.count = 2;
+    memcpy(pipes.at[1], pipes.at[0], sizeof pipes.at[0]);
+    pipes.at[1][0] = -pipes.at[1][0];
+    CHECK_EQ_INT(car_edit_set_pipes(e, &pipes), 1);
+    CHECK(strcmp(e->now.value[CE_PIPES], "0.45,0.20,0.30;-0.45,0.20,0.30") == 0);
     car_edit_free(e);
 }
 
