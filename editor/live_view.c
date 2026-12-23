@@ -45,7 +45,7 @@ static void installing(LiveView *v)
         failed(v, v->install.why);
         return;
     }
-    const LiveClientSetup setup = { v->game, v->data, v->user, NULL, v->id, v->stage };
+    const LiveClientSetup setup = { v->game, v->data, v->user, NULL, v->id, v->stage, v->car };
     char why[sizeof v->why] = "";
     DriveSession session;   /* the edition that names the piece: without it the game has no track of that id */
     memset(&session, 0, sizeof session);

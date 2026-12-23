@@ -22,6 +22,7 @@ typedef struct {
     char *const *base;
     char game[1024], data[1024], temp[1024], user[1024], id[64];
     int stage;              /* LiveClientSetup's */
+    int car;                /* LiveClientSetup's: set after the start, before the game runs */
     uint8_t *road;          /* the newest road told, `road_len` bytes */
     size_t road_len;
     int waiting;            /* it has not been sent */

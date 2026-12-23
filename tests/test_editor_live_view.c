@@ -84,7 +84,7 @@ int main(int argc, char **argv)
     }
 
     const size_t cap = (size_t)LIVE_FRAME_W * LIVE_FRAME_H * 3;
-    uint8_t *const first = malloc(cap), *const moved = malloc(cap), *const other = malloc(cap);
+    uint8_t *const first = malloc(cap), *const moved = malloc(cap), *const other = malloc(cap), *const car0 = malloc(cap);
     CHECK(first != NULL && moved != NULL && other != NULL);
     if (first == NULL || moved == NULL || other == NULL) return TEST_REPORT();
     LiveView v = { 0 };
@@ -116,6 +116,19 @@ int main(int argc, char **argv)
     road_to_the_edge(first, w, h);
     CHECK(live_client_chase(&v.client, 40, 0));
     CHECK(next_frame(&v, first, cap, &w, &h));
+    quiet(&v, other, cap);
+
+    /* another camera (from outside the car) shows another picture; the car hidden, another still; the first camera again, the first picture */
+    CHECK(live_client_look(&v.client, 2, 0));
+    CHECK(next_frame(&v, other, cap, &w, &h));
+    CHECK(memcmp(other, first, bytes) != 0);
+    CHECK(live_client_look(&v.client, 2, 1));
+    CHECK(next_frame(&v, moved, cap, &w, &h));
+    CHECK(memcmp(moved, other, bytes) != 0);
+    memcpy(car0, moved, bytes);
+    CHECK(live_client_look(&v.client, 0, 0));
+    CHECK(next_frame(&v, other, cap, &w, &h));
+    CHECK_MEM(other, first, bytes);
     quiet(&v, other, cap);
 
     /* the time of day: shown at once, and back to day is the picture as it was */
@@ -174,6 +187,16 @@ int main(int argc, char **argv)
     CHECK_EQ_INT(v.waiting, 0);
     CHECK_EQ_INT(v.stale, 0);
     CHECK(next_frame(&v, other, cap, &w, &h));
+    live_view_stop(&v);
+
+    /* another car: from the same camera, another picture */
+    CHECK(live_view_start(&v, game, data, zip, p.id, 0, environ, why, sizeof why));
+    v.car = 1;
+    CHECK(next_frame(&v, other, cap, &w, &h));
+    quiet(&v, other, cap);
+    CHECK(live_client_look(&v.client, 2, 1));
+    CHECK(next_frame(&v, other, cap, &w, &h));
+    CHECK(memcmp(other, car0, bytes) != 0);
     live_view_stop(&v);
 
     /* a zip that is not there: it says so */

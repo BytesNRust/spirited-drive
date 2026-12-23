@@ -16,6 +16,7 @@ typedef struct {
     const char *mods;   /* NULL for none */
     const char *stem;   /* the track: "AL1" */
     int stage;          /* of a track of its own with several roads, from 1; 0 for the first */
+    int car;            /* the game's --car; 0 its first */
 } LiveClientSetup;
 
 typedef struct {
@@ -44,6 +45,8 @@ int live_client_frame(LiveClient *c, uint8_t *rgb, size_t cap, int *w, int *h);
 /* the commands: 0 when the game takes no more. Positions are 16.16 metres, angles 0x1000000 a turn, the lane offset right positive. */
 int live_client_chase(LiveClient *c, int32_t node, int32_t lane);
 int live_client_at(LiveClient *c, int32_t node);   /* where the node is, in at_* */
+/* LIVE_LOOK: the view (0..LIVE_VIEWS-1) and whether the car shows */
+int live_client_look(LiveClient *c, int view, int car_shown);
 int live_client_cam(LiveClient *c, int32_t x, int32_t y, int32_t z, int32_t yaw, int32_t pitch);
 int live_client_tri(LiveClient *c, const void *tri, size_t size);   /* the whole TRI */
 int live_client_settle(LiveClient *c);                              /* make the light again */

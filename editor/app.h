@@ -294,6 +294,9 @@ typedef struct {
     unsigned live_frames;        /* the game's frames seen */
     unsigned live_asked, live_picked;   /* clicks on the picture sent to the game, answers taken */
     int live_free;               /* the Live view shows the orbit's camera, not the one behind the selected node */
+    int live_view, live_car_shown;   /* the Live view's camera (0 the race's own) and whether its car is drawn */
+    int live_car;                /* its car, the game's --car */
+    int live_look_sent;          /* the two above as the game was last told (view * 2 + shown) */
     LiveOrbit live_orbit;
     int32_t live_cam[5];         /* the last sent */
     int live_picture;            /* the window shows a picture of the running game */
@@ -528,6 +531,8 @@ void app_live_pick(App *a, int x, int y);
 void app_live_turn(App *a, double dx, double dy);
 void app_live_pan(App *a, double dx, double dy);
 void app_live_zoom(App *a, double notches);
+void app_live_camera(App *a);        /* the next of the Live view's cameras, behind the selected point */
+void app_live_car(App *a, int car);  /* another car: the view starts again with it */
 void app_live_follow(App *a);
 /* The Card step's Drive from here: a time trial on the open whole track, the stage of the plan, from the picked stretch's first node (brought inside the race on a stage),
  * with the Drive dialog's car. 0 with the status saying why. */
