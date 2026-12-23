@@ -127,7 +127,7 @@ static int flat_into(CarKitFlat *flat, FileSet *out)
     return ok;
 }
 
-/* the piece's card, masks (their stem level dropped) and photos into the kit's places */
+/* the piece's card, masks (their stem level dropped), photos and skins into the kit's places */
 static int piece_extras(const char *piece, const ModInfo *info, FileSet *out, ExchangeError *err)
 {
     char rel[PATH_MAX], prefix[PATH_MAX];
@@ -144,6 +144,8 @@ static int piece_extras(const char *piece, const ModInfo *info, FileSet *out, Ex
     ok = ok && add_file(piece, CAR_PIECE_ENGINE_WAV, out, CAR_PIECE_ENGINE_WAV, 0, err) &&   /* port (piece 2): its own engine, at the kit's top */
          add_file(piece, CAR_PIECE_ENGINE_OFF_WAV, out, CAR_PIECE_ENGINE_OFF_WAV, 0, err) &&
          add_file(piece, CAR_PIECE_SHIFT_WAV, out, CAR_PIECE_SHIFT_WAV, 0, err);   /* and its gear click */
+    snprintf(prefix, sizeof prefix, "%s/", car_kit_path(CAR_KIT_SKINS));
+    ok = ok && add_tree(piece, "skins", out, prefix, err);
     const char *readme = car_kit_readme();
     return ok && fileset_add(out, car_kit_path(CAR_KIT_README), (const uint8_t *)readme, strlen(readme));
 }
@@ -229,7 +231,7 @@ static int read_flat(const char *kit, CarKitFlat *flat, ExchangeError *err)
     return add_file(kit, car_kit_path(CAR_KIT_SPECS), &flat->specs, "specs.tsv", 0, err) && add_file(kit, car_kit_path(CAR_KIT_PDN), &flat->pdn, "pdn.tsv", 0, err);
 }
 
-/* the piece as the game installs it: the card, the car's files, the masks under the stem, the photos at the root */
+/* the piece as the game installs it: the card, the car's files, the masks under the stem, the photos at the root, the skins as they are */
 static int piece_files(const char *kit, const ModInfo *info, const CarKitBuilt *built, FileSet *out, ExchangeError *err)
 {
     char paths[CAR_PIECE_FILES][CAR_PIECE_PATH], prefix[PATH_MAX];
@@ -244,7 +246,8 @@ static int piece_files(const char *kit, const ModInfo *info, const CarKitBuilt *
     ok = ok && add_file(kit, CAR_PIECE_ENGINE_WAV, out, CAR_PIECE_ENGINE_WAV, 0, err) &&
          add_file(kit, CAR_PIECE_ENGINE_OFF_WAV, out, CAR_PIECE_ENGINE_OFF_WAV, 0, err) &&
          add_file(kit, CAR_PIECE_SHIFT_WAV, out, CAR_PIECE_SHIFT_WAV, 0, err);
-    return ok && add_tree(kit, car_kit_path(CAR_KIT_PHOTOS), out, "", err);
+    snprintf(prefix, sizeof prefix, "%s/", car_kit_path(CAR_KIT_SKINS));
+    return ok && add_tree(kit, car_kit_path(CAR_KIT_PHOTOS), out, "", err) && add_tree(kit, car_kit_path(CAR_KIT_SKINS), out, prefix, err);
 }
 
 /* build/piece/ written again from `files` and zipped as build/<id>.zip (mod pack: validated, the installation's own check); for an original's stem only build/piece/ */
