@@ -6,7 +6,7 @@
 enum { HEADER = 4, ANY = -1 };
 
 /* the payload each type takes, by LiveType */
-static const int payload_of[] = { 0, 24, 8, ANY, 0, ANY, 4, 8, 4, 0 };
+static const int payload_of[] = { 0, 24, 8, ANY, 0, ANY, 4, 8, 4, 8, 0 };
 
 static uint32_t get32(const uint8_t *p)
 {

@@ -52,7 +52,9 @@ int live_client_start(LiveClient *c, const LiveClientSetup *s, char *const *base
     c->frames = c->picks = c->refused = 0;
     c->nodes = 0;
     c->at_node = -1;
-    char *argv[12];
+    char car[16];
+    snprintf(car, sizeof car, "%d", s->car);
+    char *argv[14];
     int n = 0;
     argv[n++] = (char *)s->game;
     argv[n++] = "--data";
@@ -63,6 +65,7 @@ int live_client_start(LiveClient *c, const LiveClientSetup *s, char *const *base
     argv[n++] = "--live";
     argv[n++] = (char *)s->stem;
     argv[n++] = name;
+    argv[n++] = "--car", argv[n++] = car;   /* always: the player's own choice would not match Studio's list */
     argv[n] = NULL;
     char stage[32];
     snprintf(stage, sizeof stage, "TNFS_DRIVE_STAGE=%d", s->stage);
@@ -148,6 +151,8 @@ int live_client_chase(LiveClient *c, int32_t node, int32_t lane)
 }
 
 int live_client_at(LiveClient *c, int32_t node) { return send_numbers(c, LIVE_AT, (const int32_t[1]){ node }, 1); }
+
+int live_client_look(LiveClient *c, int view, int car_shown) { return send_numbers(c, LIVE_LOOK, (const int32_t[2]){ view, car_shown }, 2); }
 
 int live_client_cam(LiveClient *c, int32_t x, int32_t y, int32_t z, int32_t yaw, int32_t pitch)
 {

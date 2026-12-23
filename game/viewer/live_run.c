@@ -1,6 +1,7 @@
 #include "viewer/live_run.h"
 
 #include "game/race/ai_lanes.h"
+#include "game/race/car_load.h"
 #include "game/race/race_chase.h"
 #include "game/race/race_sound.h"
 #include "live/live_frame.h"
@@ -29,6 +30,10 @@ static const char *wanted;
 void live_run_wanted(const char *shm_name) { wanted = shm_name; }
 const char *live_run_name(void) { return wanted; }
 
+static int car_hidden;
+
+int live_run_car_hidden(void) { return car_hidden; }
+
 typedef struct {
     Track *t;
     uint8_t *pixels;
@@ -42,9 +47,12 @@ typedef struct {
     void *frame;
     uint32_t frames;
     int width, height;   /* the last frame's */
+    int view, car_shown; /* LIVE_LOOK's */
 } Live;
 
-enum { LIVE_CAMERA_KIND = 1 };
+enum { LIVE_CAMERA_KIND = 1, VIEW_SETTLE_TICKS = 128 };
+/* LIVE_LOOK's views: the race's own first, then the game's other camera kinds */
+static const int32_t VIEW_KINDS[LIVE_VIEWS] = { LIVE_CAMERA_KIND, 2, 3, 4, 5, 0 };
 
 /* the view drawn as the headless screenshot draws it, into the shared frame */
 static int draw(Live *live)
@@ -90,6 +98,19 @@ static int32_t nearest_node(const Tri *tri, int32_t x, int32_t z)
     return best;
 }
 
+/* the car in the frame, after the camera is placed: a race that never ticks lists none to draw and keeps the rows of its start */
+static void list_car(const Live *live)
+{
+    RaceState *const race = &drive_sim.race;
+    race->drawn_count = 0;
+    if (!live->car_shown || race->cars[0] == NULL) return;
+    race->drawn[0] = race->cars[0];
+    race->drawn_count = 1;
+    car_keep_draw_state(race->cars[0]);
+    uint8_t behind[MIRROR_CAR_ROWS];
+    ported_view_frame_rows(behind);
+}
+
 /* LIVE_CAM's camera, where Studio put it */
 static void place_camera(Live *live)
 {
@@ -101,6 +122,7 @@ static void place_camera(Live *live)
     race->chase.angles[2] = 0;
     race->chase.node = nearest_node(&live->t->tri, live->cam[0], live->cam[2]);
     ported_view_stream(&live->t->tri, &live->t->art, race->chase.node);
+    list_car(live);
 }
 
 /* the car and its camera at the followed node of the road, `lane` (16.16 metres, right positive) off its middle */
@@ -120,8 +142,11 @@ static void chase(Live *live)
     race->chase = live->start;
     memcpy(race->chase_kinds, live->rows, sizeof race->chase_kinds);
     race->chase.car = NULL;
-    race_chase_follow(race, &race->chase, car, race->chase.kind);
+    race_chase_follow(race, &race->chase, car, VIEW_KINDS[live->view]);
+    if (live->view != 0)   /* the outside views glide to their place: the picture is where they end */
+        for (int i = 0; i < VIEW_SETTLE_TICKS; i++) race_chase_tick(race, &race->chase);
     ported_view_stream(&live->t->tri, &live->t->art, chase_camera(&race->chase, live->t->tri.ring_nodes).node);
+    list_car(live);
 }
 
 /* the track Studio is editing, over the one loaded; the light keeps its rows until LIVE_SETTLE, and is off when the nodes are not those it was made for. 1 taken; 0 a file
@@ -176,6 +201,14 @@ static int commands(Live *live, LiveStream *stream)
         case LIVE_CHASE:
             live->node = c.v[0] > 0 ? c.v[0] : 0, live->lane = c.v[1];
             chase(live), moved = 1;
+            break;
+        case LIVE_LOOK:
+            live->view = (int)((uint32_t)c.v[0] % LIVE_VIEWS);
+            live->car_shown = c.v[1] != 0;
+            car_hidden = !live->car_shown;
+            if (live->free_camera) place_camera(live);
+            else chase(live);
+            moved = 1;
             break;
         case LIVE_CAM:
             memcpy(live->cam, c.v, sizeof live->cam);
@@ -244,6 +277,7 @@ int live_run(Track *t, uint8_t *pixels)
 #ifdef _WIN32
     _setmode(0, _O_BINARY);
 #endif
+    car_hidden = 1;
     Live live = { .t = t, .pixels = pixels, .frame = shm.data, .node = -1 };
     drive_wide_picture_only(LIVE_FRAME_W, LIVE_FRAME_H);   /* the picture is of the track: no HUD over it, the whole frame drawn, at a scale the shared block holds */
     drive_wide_size(port_screen_width(SCREEN_16_9));   /* the picture is 16:9, whatever the player's format */

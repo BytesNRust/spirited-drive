@@ -10,6 +10,7 @@
 /* the shared memory's name for the next drive, which becomes a live view; NULL: none */
 void live_run_wanted(const char *shm_name);
 const char *live_run_name(void);
+int live_run_car_hidden(void);   /* a live view whose frames draw no car */
 /* runs until QUIT or stdin's end; 0 when it could not start or the channel broke */
 int live_run(Track *t, uint8_t *pixels);
 

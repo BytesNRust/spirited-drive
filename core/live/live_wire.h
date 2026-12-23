@@ -17,8 +17,11 @@ typedef enum {
     LIVE_TOD,       /* v: the time of day */
     LIVE_PICK,      /* v: x, y in the frame's pixels */
     LIVE_AT,        /* v: node; answered "live:at <node> <x> <y> <z> <heading>" (16.16 metres, the road's 0x4000 a turn), nothing drawn */
+    LIVE_LOOK,      /* v: view (0 the race's own, then others of the game's camera kinds), 1 when the car shows */
     LIVE_QUIT
 } LiveType;
+
+enum { LIVE_VIEWS = 6 };   /* LIVE_LOOK's views */
 
 typedef struct {
     LiveType type;
