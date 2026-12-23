@@ -17,6 +17,7 @@ static void put_float(File *f, float v) { uint32_t bits; memcpy(&bits, &v, 4); p
 enum { BLOCKS = 2, VERTICES = 8 };
 
 /* what the objects' polygons say: their last corner and texture, a block's own and a listed one */
+static int lane_corner, lane_texture = 1;   /* block 0's lane mark's first corner and texture */
 static int own_corner = 3, own_texture, listed_corner = 3, listed_texture;
 
 /* block b's vertex k is at (100b + k, 10 + k, 20k) */
@@ -60,7 +61,8 @@ static void make(File *f, int texture, int vertex)
         chunk(f, 2, 1);                                                /* chunk 4: finest */
         if (b == 1) put_u32(f, 1), put_u32(f, 1), polygon(f, vertex, 1, 2, 3, texture, 0, 0);
         else chunk(f, 0, 0);
-        chunk(f, 1, b == 0 ? 1 : 0);                                   /* lanes: block 0's wears a lane's picture */
+        if (b == 0) put_u32(f, 1), put_u32(f, 1), polygon(f, lane_corner, 1, 2, 3, lane_texture, 0, 0);   /* lanes: block 0's wears a lane's picture */
+        else chunk(f, 1, 0);
         for (int o = 0; o < 4; ++o) {
             if (b || o) { put_u32(f, 0); continue; }
             put_u32(f, 1), put_u32(f, 2);                               /* one polygon among two objects */
@@ -142,6 +144,17 @@ int main(void)
     size_t survived = 0;
     for (size_t size = 0; size < f.size; ++size) survived += !refused(&f, size);
     CHECK(survived == 0);
+    /* a lane mark that points outside itself is left out: the track is read without it */
+    int *const lane_said[] = { &lane_corner, &lane_texture };
+    const int lane_was[] = { 0, 1 }, lane_wrong[] = { VERTICES, 2 };
+    for (int i = 0; i < 2; ++i) {
+        *lane_said[i] = lane_wrong[i];
+        make(&f, 0, 4);
+        const int read = nfs3_frd_read(f.data, f.size, &frd, &err);
+        CHECK(read && frd.quad_count == 5 && frd.mark_count == 0);
+        nfs3_frd_free(&frd);
+        *lane_said[i] = lane_was[i];
+    }
     make(&f, 2, 4);
     CHECK(refused(&f, f.size));                 /* a texture that is not there */
     make(&f, 0, VERTICES);
