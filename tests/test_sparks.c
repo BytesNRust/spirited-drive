@@ -101,11 +101,14 @@ static void test_the_race_s_scrape_mark_makes_sparks(void)
     static Car car;
     static Sparks s;
     race.car_count = 1, race.cars[0] = &car, race.tick = 100;
-    car.speed = 30 << 16;
+    car.speed = 30 << 16, car.physics = 2;   /* driving */
     sparks_clear(&s);
     sparks_race_tick(&s, &race);
     CHECK_EQ_INT(live(&s), 0);
-    race.tick = 102, race.port_scrape[0] = 1;
+    race.tick = 102, race.port_scrape[0] = 1, car.physics = 4;   /* it rubbed, then crashed: the mark is no longer written */
+    sparks_race_tick(&s, &race);
+    CHECK_EQ_INT(live(&s), 0);
+    race.tick = 104, car.physics = 2;   /* driving */
     sparks_race_tick(&s, &race);
     CHECK(live(&s) > 0);
 }
