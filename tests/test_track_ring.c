@@ -291,8 +291,61 @@ static void test_laid_over_ground(void)
     free(plain), free(draped), free(bare), free(template), free(nodes);
 }
 
+/* ground near the road at height 12, then none, then another road's hill at 40; `context`: the ring's nodes */
+typedef struct { const TrackGenNode *nodes; int count; } Road;
+static int far_hill(void *context, double x, double z, double near_y, double *y)
+{
+    const Road *road = context;
+    double nearest = 1e9;
+    (void)near_y;
+    for (int i = 0; i < road->count; ++i)
+        nearest = fmin(nearest, hypot(x - unit(road->nodes[i].position[0]), z - unit(road->nodes[i].position[2])));
+    *y = nearest < 12 ? 12 : 40;
+    return nearest < 12 || nearest > 22;
+}
+
+/* a strip never reaches across a gap in the ground: beyond it the points run level, but no higher than 8 m over the road */
+static void test_ground_ends_at_a_gap(void)
+{
+    static TracePoint p[64];
+    const int n = oval(300, 200, 24, 0, p);
+    TrackGenNode *nodes = NULL;
+    int count = 0;
+    ExchangeError err;
+    CHECK(ring(p, n, NULL, 0, &nodes, &count, &err));
+    size_t size, len = 0;
+    uint8_t *template = template_tri(&size), *draped = NULL;
+    Road road = {nodes, count};
+    const TrackGenGround ground = {far_hill, &road};
+    CHECK(track_generate_ring_ground(nodes, count, template, size, &ground, &draped, &len, &err));
+    Tri tri;
+    const int opened = draped != NULL && tri_open(&tri, draped, len) == TRI_OK;
+    CHECK(opened);
+    int high = 0, low = 0, narrow = 0;
+    for (uint32_t s = 0; opened && s < tri.segment_count; ++s) {
+        TriSegment segment;
+        tri_segment(&tri, s, &segment);
+        for (int row = 0; row < 4; ++row)
+            for (int side = 0; side < 2; ++side) {
+                const TriPoint *points = side ? segment.rows[row].left : segment.rows[row].right;
+                double y = unit(nodes[4 * s + row].position[1]) + segment.rows[row].middle.y / 128.0;
+                for (int k = 0; k < 5; ++k) {
+                    y += points[k].y / 128.0;
+                    high += y > 12.5;
+                    low += k >= 2 && fabs(y - unit(nodes[4 * s + row].position[1]) - 8) > 0.1;
+                    narrow += k >= 2 && points[k].x == 0 && points[k].z == 0;
+                }
+            }
+    }
+    CHECK_EQ_INT(high, 0);
+    CHECK_EQ_INT(low, 0);
+    CHECK_EQ_INT(narrow, 0);
+    free(draped), free(template), free(nodes);
+}
+
 int main(void)
 {
+    test_ground_ends_at_a_gap();
     test_laid_over_ground();
     test_square_and_oval_close();
     test_heights_meet();
