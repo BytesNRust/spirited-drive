@@ -295,6 +295,14 @@ static void test_a_stopped_car_has_exhaust_vapour_more_in_wet_and_snow(void)
     e.speed = 0.0f, e.vapour = 1, e.pipe[1] = 0.35f, e.pipe[2] = -2.0f;
     CHECK_EQ_INT(spray_v4_emit(&s, &e), 1);
     SprayV4Look born, later;
+    /* a row nearer than its car's: the followed car is drawn in the row after its own, over anything drawn before */
+    SprayV4Emit ahead = car_at(0, 0, 0, 0, 0, SPRAY_V4_NONE);
+    ahead.speed = 0.0f, ahead.vapour = 3, ahead.pipe[2] = -2.0f, ahead.node = 18;
+    spray_v4_clear(&s);
+    CHECK_EQ_INT(spray_v4_emit(&s, &ahead), 1);
+    CHECK_EQ_INT(s.p[0].node, 17);
+    spray_v4_clear(&s);
+    CHECK_EQ_INT(spray_v4_emit(&s, &e), 1);
     CHECK(spray_v4_look(&s.p[0], 0, 0, &born));
     CHECK(spray_v4_look(&s.p[0], 30, 0, &later));   /* a closed zone too */
     CHECK(later.y > born.y && later.z < born.z && later.radius > born.radius);

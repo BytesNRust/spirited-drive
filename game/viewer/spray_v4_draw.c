@@ -452,7 +452,7 @@ void spray_v4_draw_row(int32_t node, int far_side)
         if (!p->live || p->node != node || !spray_v4_look(p, tick, open, &look)) continue;
         const int32_t place[3] = { (int32_t)(look.x * 65536.0f), (int32_t)(look.y * 65536.0f), (int32_t)(look.z * 65536.0f) };
         int32_t camera[3], screen[2];
-        if (!H.world_screen(place, camera, screen) || camera[2] < 64) continue;
+        if (!H.world_screen(place, camera, screen) || camera[2] < (p->kind == SPRAY_V4_VAPOUR ? 32 : 64)) continue;   /* the own pipe is near the chase camera */
         const Car *owner = p->car < RACE_CARS ? H.race->cars[p->car] : NULL;
         int32_t own_camera[3], own_screen[2];
         const int32_t own_at[3] = { owner != NULL ? owner->x : 0, owner != NULL ? owner->y : 0, owner != NULL ? owner->z : 0 };
@@ -463,14 +463,14 @@ void spray_v4_draw_row(int32_t node, int far_side)
         if (metres > BUDGET_NEAR && !budget_keep(p)) continue;
         const float fade = ramp(metres, lk->near0, lk->near1) * (1.0f - ramp(metres, lk->far0, lk->far1));
         float keep = 1.0f;
-        if (owner != NULL && !far_side && own_camera[2] > 64) {   /* a plume between the camera and its own car does not fog the body: over the car's box it keeps a fraction */
+        if (owner != NULL && !far_side && own_camera[2] > 64 && p->kind != SPRAY_V4_VAPOUR) {   /* a plume between the camera and its own car does not fog the body: over the car's box it keeps a fraction */
             const float unit_px = 32.0f * (float)focal / (float)own_camera[2];   /* pixels in a metre at the car's depth */
             const float half = (owner->model_width > 0 ? (float)owner->model_width / 65536.0f : 1.8f) * 0.5f * unit_px;
             const float dx = (float)(screen[0] - own_screen[0]), dy = (float)(screen[1] - own_screen[1]);
             if (fabsf(dx) < half && dy > -1.6f * unit_px && dy < 0.4f * unit_px) keep = BODY_KEEP;
         }
         float birth = 1.0f;   /* small and faint until past the rear bumper */
-        if (owner != NULL && !born_whole(p, owner)) {
+        if (owner != NULL && !born_whole(p, owner) && p->kind != SPRAY_V4_VAPOUR) {   /* the vapour is born at the pipe, whole */
             int32_t heading[2];
             rain_spray_heading(owner->use_matrix, owner->yaw, owner->matrix[6], owner->matrix[8], heading);
             const float behind = -(look.x - (float)owner->x / 65536.0f) * (float)heading[0] / 65536.0f - (look.z - (float)owner->z / 65536.0f) * (float)heading[1] / 65536.0f;
