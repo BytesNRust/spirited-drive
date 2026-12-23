@@ -537,6 +537,7 @@ void start_screen(App *a, SDL_Renderer *ren)
             if (a->workspace[0] == '\0') workspace_row(a);
             if (ImGui::GetFrameCount() - g_library_seen > 1 || strcmp(g_library_for, a->workspace) != 0 || a->library_stale) library_refresh(a), a->library_stale = 0;   // the screen was away (a project was open) or the workspace changed
             library_take(a);
+            library_thumbs_collect(ren);
             g_library_seen = ImGui::GetFrameCount();
             continue_card(a, ren);
             library_view(a, ren);

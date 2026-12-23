@@ -111,6 +111,15 @@ void start(Thumb &t, const char *dir)
     for (int i = 0; i < 10 && SDL_GetAtomicInt(&r->state) == READING; ++i) SDL_Delay(1);
 }
 
+// a finished read becomes the row's picture
+void collect(SDL_Renderer *ren, Thumb &t)
+{
+    if (t.read == nullptr || SDL_GetAtomicInt(&t.read->state) != DONE) return;
+    if (t.read->file != nullptr) t.tex = picture(ren, t.read->file, t.read->size);
+    drop(t.read);
+    t.read = nullptr;
+}
+
 }   // namespace
 
 ImTextureID library_thumb(SDL_Renderer *ren, int row, const char *dir)
@@ -118,12 +127,13 @@ ImTextureID library_thumb(SDL_Renderer *ren, int row, const char *dir)
     if (row < 0 || row >= LIBRARY_MAX) return 0;
     Thumb &t = g_thumb[row];
     if (!t.tried) start(t, dir);
-    if (t.read != nullptr && SDL_GetAtomicInt(&t.read->state) == DONE) {
-        if (t.read->file != nullptr) t.tex = picture(ren, t.read->file, t.read->size);
-        drop(t.read);
-        t.read = nullptr;
-    }
+    collect(ren, t);
     return reinterpret_cast<ImTextureID>(t.tex);
+}
+
+void library_thumbs_collect(SDL_Renderer *ren)
+{
+    for (Thumb &t : g_thumb) collect(ren, t);
 }
 
 int library_thumbs_pending(void)

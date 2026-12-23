@@ -9,6 +9,9 @@ struct SDL_Renderer;
 /* The picture of row `row`, whose project is in `dir`; 0 when it has no card.png or one that is no picture. */
 ImTextureID library_thumb(SDL_Renderer *ren, int row, const char *dir);
 
+/* Every frame: takes the pictures whose reads ended, of rows drawn or not. */
+void library_thumbs_collect(SDL_Renderer *ren);
+
 /* 1 while a picture asked for is still being read */
 int library_thumbs_pending(void);
 
