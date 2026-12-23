@@ -1,0 +1,2 @@
+# Exhaust pipes: centre outlets (x,y,z; docs/modding.md, Exhaust pipes)
+pipes=-0.20,0.22,0.55;0.20,0.22,0.55

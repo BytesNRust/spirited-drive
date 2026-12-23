@@ -2,6 +2,8 @@
 #include "game/race/vapour_car.h"
 #include "tests/test.h"
 
+#include <math.h>
+
 static SprayV4Emit emit_of(float speed, float z)
 {
     return (SprayV4Emit){ .speed = speed, .wheel = { { -0.7f, 1.0f, z }, { 0.7f, 1.0f, z } }, .forward = { 0, 1 }, .right = { 1, 0 } };
@@ -18,21 +20,28 @@ int main(void)
     cars[3].x = 200 << 16;
 
     SprayV4Emit e = emit_of(0.0f, 50.0f);
-    vapour_car(&race, 0, 0, 2, &e);
+    vapour_car(&race, 0, 0, 2, NULL, &e);
     CHECK_EQ_INT(e.vapour, 2);
-    CHECK(e.pipe[0] > 0.3f && e.pipe[0] < 0.7f /* to the right side */ && e.pipe[1] > 1.1f && e.pipe[2] < 49.8f);
+    CHECK(e.pipes == 1 && e.pipe[0][0] > 0.3f && e.pipe[0][0] < 0.7f /* to the right side */ && e.pipe[0][1] > 1.1f && e.pipe[0][2] < 49.8f);
     e = emit_of(0.0f, 50.0f);
-    vapour_car(&race, 1, 0, 1, &e);
+    vapour_car(&race, 1, 0, 1, NULL, &e);
     CHECK_EQ_INT(e.vapour, 1);
     e = emit_of(3.0f, 50.0f);
-    vapour_car(&race, 0, 0, 1, &e);
+    vapour_car(&race, 0, 0, 1, NULL, &e);
     CHECK_EQ_INT(e.vapour, 0);
     e = emit_of(0.0f, 50.0f);
-    vapour_car(&race, 2, 0, 1, &e);
+    vapour_car(&race, 2, 0, 1, NULL, &e);
     CHECK_EQ_INT(e.vapour, 0);
     race.racers = 4;
     e = emit_of(0.0f, 50.0f);
-    vapour_car(&race, 3, 0, 1, &e);
+    vapour_car(&race, 3, 0, 1, NULL, &e);
     CHECK_EQ_INT(e.vapour, 0);   /* 200 m away */
+
+    const CarPipes twin = { 2, { { 0.5f, 0.3f, 0.9f }, { -0.5f, 0.3f, 0.9f } } };   /* a car's own: from the rear wheels' middle, side, up and behind */
+    e = emit_of(0.0f, 50.0f);
+    vapour_car(&race, 0, 0, 2, &twin, &e);
+    CHECK_EQ_INT(e.pipes, 2);
+    CHECK(fabsf(e.pipe[0][0] - 0.5f) < 1e-4f && fabsf(e.pipe[0][1] - 1.3f) < 1e-4f && fabsf(e.pipe[0][2] - 49.1f) < 1e-4f);
+    CHECK(fabsf(e.pipe[1][0] + 0.5f) < 1e-4f && fabsf(e.pipe[1][2] - 49.1f) < 1e-4f);
     return TEST_REPORT();
 }

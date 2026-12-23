@@ -23,6 +23,8 @@
 #ifndef TNFS_MOD_INI_H
 #define TNFS_MOD_INI_H
 
+#include "formats/car_pipes.h"
+
 #include <stddef.h>
 #include <stdint.h>
 
@@ -91,6 +93,7 @@ typedef struct {
     char photo[MOD_INI_PHOTOS_MAX][MOD_INI_PHOTO_NAME_MAX + 1];   /* photos=, in order */
     int photo_count;
     char photo_small[MOD_INI_PHOTO_NAME_MAX + 1];   /* "" when not given */
+    char pipes[CAR_PIPES_TEXT_MAX];   /* a car's pipes= as written (car_pipes.h judges it); "" when not given */
     int card_name_off;   /* card_name=off: the game draws no name over card.png and rival.png (the picture shows its own); on by default */
 } ModInfo;
 

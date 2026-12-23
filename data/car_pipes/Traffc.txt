@@ -1,0 +1,2 @@
+# Exhaust pipes: four rectangular outlets, two each side (x,y,z; docs/modding.md, Exhaust pipes)
+pipes=-0.72,0.18,0.65;-0.42,0.18,0.65;0.42,0.18,0.65;0.72,0.18,0.65

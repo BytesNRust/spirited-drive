@@ -150,12 +150,16 @@ static int vapour(SprayV4 *s, const SprayV4Emit *e)
 {
     static const uint32_t EVERY[4] = { 0, 6, 4, 2 };   /* simulation steps a puff, by the amount */
     if (e->vapour <= 0 || e->vapour > 3 || e->speed >= STANDING_SPEED || e->speed <= -STANDING_SPEED || e->tick / 2u % EVERY[e->vapour] != 0) return 0;
-    const uint32_t h = hash2((uint32_t)e->car + 77u, e->tick * 3u + 41u);
-    SprayV4Particle *p = take(s, e, SPRAY_V4_VAPOUR, 60, e->pipe, 0.0f);
-    throw_at(p, e, 0.15f, (unit(h, 0) - 0.5f) * 0.2f, 0.45f + 0.2f * unit(h, 8));
-    p->size = 0.07f + 0.04f * unit(h, 16);
-    if (p->node > 0) p->node--;   /* drawn over its car: the followed car is painted in the row after its own */
-    return 1;
+    int n = 0;
+    for (int i = 0; i < e->pipes && i < CAR_PIPES_MAX; i++) {
+        const uint32_t h = hash2((uint32_t)e->car + 77u + (uint32_t)i * 101u, e->tick * 3u + 41u);
+        SprayV4Particle *p = take(s, e, SPRAY_V4_VAPOUR, 60, e->pipe[i], 0.0f);
+        throw_at(p, e, 0.15f, (unit(h, 0) - 0.5f) * 0.2f, 0.45f + 0.2f * unit(h, 8));
+        p->size = 0.07f + 0.04f * unit(h, 16);
+        if (p->node > 0) p->node--;   /* drawn over its car: the followed car is painted in the row after its own */
+        n++;
+    }
+    return n;
 }
 
 int spray_v4_emit(SprayV4 *s, const SprayV4Emit *e)
@@ -175,7 +179,8 @@ int spray_v4_emit(SprayV4 *s, const SprayV4Emit *e)
     }
     memcpy(s->last_foot[e->car], foot, sizeof foot), s->has_foot[e->car] = 1;
     if (!e->on_ground) return 0;
-    if (vapour(s, e) != 0) return 1;
+    const int puffs = vapour(s, e);
+    if (puffs != 0) return puffs;
     switch (e->surface) {
     case SPRAY_V4_WATER:     return e->speed >= MIN_WATER_SPEED ? water(s, e, slope) : 0;
     case SPRAY_V4_ON_GRAVEL: return e->speed >= MIN_GRAVEL_SPEED ? gravel(s, e, slope) : 0;
