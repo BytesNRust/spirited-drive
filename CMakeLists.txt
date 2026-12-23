@@ -2107,6 +2107,8 @@ if(NOT EMSCRIPTEN)
             set_tests_properties(editor_ui_io PROPERTIES TIMEOUT 300)
             add_test(NAME editor_ui_io_light COMMAND sh ${CMAKE_SOURCE_DIR}/tests/editor_ui_io_light.sh $<TARGET_FILE:tnfs-track-editor> $<TARGET_FILE:make_fake_tri> $<TARGET_FILE:tnfs_io_count>)
             set_tests_properties(editor_ui_io_light PROPERTIES TIMEOUT 300)
+            add_test(NAME editor_ui_io_start COMMAND sh ${CMAKE_SOURCE_DIR}/tests/editor_ui_io_start.sh $<TARGET_FILE:tnfs-track-editor> $<TARGET_FILE:tnfs_io_count>)
+            set_tests_properties(editor_ui_io_start PROPERTIES TIMEOUT 300)
         endif()
         add_test(NAME editor_export_track COMMAND sh ${CMAKE_SOURCE_DIR}/tests/editor_export_track.sh $<TARGET_FILE:tnfs-track-editor> ${CMAKE_SOURCE_DIR})
         set_tests_properties(editor_export_track PROPERTIES TIMEOUT 600)
@@ -4569,7 +4571,7 @@ include(fuzz/fuzz.cmake)
 # a test that cannot run (no CD data, no Pillow, no zsh, not this system) exits 77 and ctest says "Skipped": never "Passed". The tests whose scripts can do that; tests/skip_codes.py
 # fails on a script that skips with exit 0, and on a test of such a script missing here
 set(TNFS_SKIP_TESTS light_rows_game
-    gate_candidate local_checks editor_new_car editor_ui_io editor_ui_io_light editor_ui_io_paint editor_export_track track_new_generic track_kit mods_overlay car_piece_race_quick car_piece_race_giveup car_piece_race_finish
+    gate_candidate local_checks editor_new_car editor_ui_io editor_ui_io_light editor_ui_io_paint editor_ui_io_start editor_export_track track_new_generic track_kit mods_overlay car_piece_race_quick car_piece_race_giveup car_piece_race_finish
     car_piece_race_replay car_piece_race_refusals car_piece_race_stock ghost_race car_card_menus_cards car_card_menus_names car_card_menus_modes_stock car_card_menus_modes_restored car_card_menus_steps car_card_menus_replays showcase_setup_tile
     stock_screens_golden_stock stock_screens_golden_restored stock_screens_golden_restored-16x9 tweak_race_facts_A tweak_race_facts_B tweak_race_facts_C tweak_race_facts_compare
     lunar_menus_race lunar_menus_pause lunar_menus_best_times edition_menus_menus edition_menus_modes edition_menus_race edition_menus_trackrace track_menus_central track_menus_race track_menus_card track_menus_page track_menus_best_times track_menus_reverse
