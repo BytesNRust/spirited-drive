@@ -59,6 +59,13 @@ void menu_audio_close(void)
     sound.sound_on = 0;
 }
 
+void menu_audio_race_menu(int open)
+{
+    if (!open) menu_audio_bank_free();
+    sound.sound_on = open;
+    if (open) menu_audio_bank_load();
+}
+
 void menu_audio_bank_load(void)
 {
     if (sound.sound_on && banks.count == 0) drive_audio_load(&banks, "front_mw.bnk");
@@ -80,7 +87,9 @@ void menu_audio_bank_free(void)
 static int32_t voice_start(void *ctx, int32_t s, int32_t pan, int32_t volume, int32_t pitch)
 {
     (void)ctx;
-    return drive_audio_sound(s, pan, volume, pitch);
+    const int32_t voice = drive_audio_sound(s, pan, volume, pitch);
+    port_log("mark:menu_voice=%x %s\n", (unsigned)s, voice < 0 ? "silent" : "played");
+    return voice;
 }
 
 void menu_audio_sound(int32_t s)

@@ -561,10 +561,13 @@ void drive_audio_load(void *user, const char *name)
     RaceSoundBanks *loaded = user;
     const int32_t i = loaded->count;
     if (i < 0 || i >= RACE_SOUND_BANKS) return;
+    int s = 0;   /* port (#1256): a slot no set holds; the race menu's bank is loaded over the race's own */
+    while (s < RACE_SOUND_BANKS && files[s] != NULL) s++;
+    if (s == RACE_SOUND_BANKS) return;
     size_t size = 0;
     uint8_t *file = read_bank(name, &size);
     lock();
-    const int32_t slot = file != NULL ? sound_bank_register(&driver, &banks[i], file, size) : SOUND_BANK_NONE;
+    const int32_t slot = file != NULL ? sound_bank_register(&driver, &banks[s], file, size) : SOUND_BANK_NONE;
     unlock();
     if (slot < 0) {  /* the original stops the game here (004c6f88) */
         port_log("drive_audio: bank %s not loaded (%d)\n", name, slot);
@@ -572,9 +575,9 @@ void drive_audio_load(void *user, const char *name)
         return;
     }
     port_log("drive_audio: bank %s loaded\n", name);   /* (dep59) which engine bank a race took: an added car's sound_from shows here */
-    files[i] = file, file_sizes[i] = size;
+    files[s] = file, file_sizes[s] = size;
     loaded->registered[i] = (uint32_t)slot;
-    loaded->file[i] = (uint32_t)i;
+    loaded->file[i] = (uint32_t)s;
     loaded->count = i + 1;
 }
 
