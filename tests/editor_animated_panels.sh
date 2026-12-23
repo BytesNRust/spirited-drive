@@ -7,8 +7,8 @@ set -u
 repo=$1
 # status_bar.cpp: its spinner turns only while a job runs, and the main loop already holds the frame rate for every one of them
 # main_menu.cpp: the same spinner, in the window that waits for a car to be built
-# import_popup.cpp: the spinner of an import running in a thread; the main loop holds the frame rate while one does (import_running, in busy)
-known="model_panel.cpp preview_panel.cpp status_bar.cpp main_menu.cpp import_popup.cpp"
+# import_popup.cpp, import_nfs_tracks.cpp: the spinner of an import running in a thread; the main loop holds the frame rate while one does (import_running, in busy)
+known="model_panel.cpp preview_panel.cpp status_bar.cpp main_menu.cpp import_popup.cpp import_nfs_tracks.cpp"
 found=""
 for f in "$repo"/editor/*.cpp; do
     b=$(basename "$f")
