@@ -87,6 +87,8 @@ void dash_wide_colours(DashWide *d, const uint8_t palette[768], const uint8_t us
     d->made = 1;
 }
 
+void dash_wide_fit(DashWide *d, const uint8_t palette[768]) { dash_wide_colours(d, palette, palette_world_usable()); }
+
 /* the art's pixel under the frame's (x, y); -1 outside the art */
 static int under(int x, int y, int width, int drop)
 {

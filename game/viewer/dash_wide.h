@@ -25,6 +25,8 @@ int dash_wide_take(DashWide *d, const uint8_t *rgba);
 void dash_wide_free(DashWide *d);
 /* The art in the colours of `palette` (8 bits a channel), remade only when it changed; `usable` marks the entries it may use. */
 void dash_wide_colours(DashWide *d, const uint8_t palette[768], const uint8_t usable[256]);
+/* The same in the race's own colours: not the entries given to the cars (palette_world_usable). */
+void dash_wide_fit(DashWide *d, const uint8_t palette[768]);
 /* The art over the rows [top, bottom) of a wide frame `width` (at most DASH_WIDE_W) x 480 whose dash is `drop` lines low.
  * A see-through pixel of the frame (`key`) is not blended: the art covers it from half its alpha up. Thread safe for
  * disjoint rows. */

@@ -1,4 +1,5 @@
 /* The wide dash art over the wide frame: where each pixel lands, its alpha and the palette. */
+#include "game/sys/palette.h"
 #include "game/viewer/dash_wide.h"
 #include "game/viewer/screen_layout.h"
 #include "test.h"
@@ -193,6 +194,27 @@ static void zoomed(const uint8_t *palette, const uint8_t *usable)
     free(frame);
 }
 
+/* the race gives some entries to the cars' colours (palette_world_hide): the art of the dash takes none of them, though one has its very colour */
+static void fit_keeps_off_the_cars_entries(void)
+{
+    uint8_t palette[768] = { 0 }, hidden[256] = { 0 };
+    for (int i = 0; i < 256; i++) palette[3 * i] = palette[3 * i + 1] = palette[3 * i + 2] = 200;
+    palette[3 * 10] = palette[3 * 10 + 1] = palette[3 * 10 + 2] = 0;   /* a car's black */
+    palette[3 * 20] = palette[3 * 20 + 1] = palette[3 * 20 + 2] = 9;   /* the world's near black */
+    hidden[10] = 1;
+    palette_world_hide(hidden);
+    DashWide d = { 0 };
+    uint8_t *rgba = calloc((size_t)DASH_WIDE_W * DASH_WIDE_H, 4);
+    CHECK(rgba != NULL && dash_wide_take(&d, rgba));
+    if (rgba != NULL && d.index != NULL) {
+        dash_wide_fit(&d, palette);
+        CHECK_EQ_INT(d.index[0], 20);
+    }
+    palette_world_hide(NULL);
+    dash_wide_free(&d);
+    free(rgba);
+}
+
 int main(void)
 {
     uint8_t palette[768] = { 0, 0, 0, 255, 255, 255, 128, 128, 128, 255, 0, 0 };
@@ -282,5 +304,6 @@ int main(void)
     free(rgba);
     free(frame);
     zoomed(palette, usable);
+    fit_keeps_off_the_cars_entries();
     return TEST_REPORT();
 }
