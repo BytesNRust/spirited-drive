@@ -246,15 +246,24 @@ void new_project_popup(App *a)
     }
     if (error_of(a, c.act)[0] != '\0') ImGui::TextColored(BAD_TEXT, "%s", error_of(a, c.act));
     ImGui::Spacing();
-    ImGui::BeginDisabled(blocked);
+    const bool making = a->create.busy != 0;
+    if (making) ImGui::Text("Creating... %c", "|/-\\"[static_cast<int>(ImGui::GetTime() * 8.0) & 3]);
+    ImGui::BeginDisabled(blocked || making);
     bool create = ImGui::Button("Create");
     ui_probe("wizard_create");
     ImGui::EndDisabled();
-    if (!blocked && ImGui::IsKeyPressed(ImGuiKey_Enter, false)) create = true;
+    if (!blocked && !making && ImGui::IsKeyPressed(ImGuiKey_Enter, false)) create = true;
     ImGui::SameLine();
-    const bool cancel = ImGui::Button("Cancel") || ImGui::IsKeyPressed(ImGuiKey_Escape, false);
+    ImGui::BeginDisabled(making);
+    const bool cancel = ImGui::Button("Cancel") || (!making && ImGui::IsKeyPressed(ImGuiKey_Escape, false));
     ui_probe("wizard_cancel");
-    if (create && create_project(a, c)) a->wizard.open = 0;
+    ImGui::EndDisabled();
+    if (create) {   // a creator that writes files runs in a thread: the window stays, saying so, and app_create_poll closes it
+        a->create.async = 1;
+        const bool done = create_project(a, c) != 0;
+        a->create.async = 0;
+        if (done && !a->create.busy) a->wizard.open = 0;
+    }
     if (cancel) a->wizard.open = 0;
     if (!a->wizard.open) ImGui::CloseCurrentPopup();
     ImGui::EndPopup();

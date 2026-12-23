@@ -23,7 +23,7 @@
 
 int app_new_track_kit(App *a, const char *from, const char *name, const char *id)
 {
-    char made[MOD_INI_ID_MAX + 1], tracks[APP_PATH], dir[APP_PATH], text[APP_MSG];
+    char made[MOD_INI_ID_MAX + 1], tracks[APP_PATH], text[APP_MSG];
     text[0] = '\0';
     if (a->workspace[0] == '\0') snprintf(text, sizeof text, "no workspace: the track is made in the workspace's tracks/ folder");
     else if (from == NULL) snprintf(text, sizeof text, "choose the original track");
@@ -31,17 +31,21 @@ int app_new_track_kit(App *a, const char *from, const char *name, const char *id
     else {
         if (id == NULL || id[0] == '\0') id = name != NULL && workspace_id_from_name(name, made, sizeof made, MOD_INI_ID_MAX) ? made : "";
         if (snprintf(tracks, sizeof tracks, "%s/tracks", a->workspace) >= (int)sizeof tracks) snprintf(text, sizeof text, "the workspace's path is too long");
-        else if (app_workspace_ready(a, text, sizeof text) && !track_kit_new(a->export_src.cd, a->data_dir[0] != '\0' ? a->data_dir : a->export_src.cd, tracks, id, name, from, dir, sizeof dir, text, sizeof text) && text[0] == '\0')
-            snprintf(text, sizeof text, "the track was not made");
+        else (void)app_workspace_ready(a, text, sizeof text);
     }
     if (text[0] != '\0') {
         snprintf(a->kit_error, sizeof a->kit_error, "%s", text);
         snprintf(a->status, sizeof a->status, "%s", text);
         return 0;
     }
-    a->kit_error[0] = '\0';
-    app_workspace_refresh(a);
-    return app_open_project(a, dir);
+    AppCreate *const c = &a->create;
+    snprintf(c->cd, sizeof c->cd, "%s", a->export_src.cd);
+    snprintf(c->port, sizeof c->port, "%s", a->data_dir[0] != '\0' ? a->data_dir : a->export_src.cd);
+    snprintf(c->into, sizeof c->into, "%s", tracks);
+    snprintf(c->source, sizeof c->source, "%s", from);
+    snprintf(c->name, sizeof c->name, "%s", name != NULL ? name : "");
+    snprintf(c->id, sizeof c->id, "%s", id);
+    return app_create_run(a, APP_CREATE_KIT);
 }
 
 /* dir/mod.ini into a->kit_info: 0 with why in the status */

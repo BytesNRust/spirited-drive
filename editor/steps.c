@@ -574,7 +574,7 @@ void steps_frame(Steps *s, App *a, SDL_Window *win)
 {
     s->frames++;
     if (library_window_reading()) s->ui_wait = 0;   // a widget that is not there yet may be a row of the workspace still being read
-    if (a->import_running || a->zip_ask == APP_ZIP_WRITING) return;   // a long step runs in a thread (an import, the zip): the steps after it take up once it ends
+    if (a->import_running || a->zip_ask == APP_ZIP_WRITING || a->create.busy) return;   // a long step runs in a thread (an import, the zip, a new project): the steps after it take up once it ends
     while (steps_running(s)) {
         const char *name = s->name[s->at];
         const double *arg = s->arg[s->at];
