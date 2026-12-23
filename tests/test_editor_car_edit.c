@@ -457,10 +457,10 @@ static void check_pipes(void)
     size_t n = 0;
     CarEdit *e = open_card(KIT);
     CHECK(strcmp(e->now.value[CE_PIPES], "") == 0);
-    CHECK_EQ_INT(car_edit_set(e, CE_PIPES, "0.45,0.20,0.30;-0.45,0.20,0.30"), 1);
+    CHECK_EQ_INT(car_edit_set(e, CE_PIPES, "0.45,0.22,0.55;-0.45,0.22,0.55"), 1);
     CHECK_EQ_INT(car_edit_render(e, out, sizeof out, &n, why, sizeof why), 1);
     out[n] = '\0';
-    CHECK(strstr(out, "\npipes=0.45,0.20,0.30;-0.45,0.20,0.30\n") != NULL);
+    CHECK(strstr(out, "\npipes=0.45,0.22,0.55;-0.45,0.22,0.55\n") != NULL);
     car_edit_free(e);
     snprintf(text, sizeof text, "%spipes=0.10,0.50,1.00\n", KIT);
     e = open_card(text);
@@ -478,7 +478,7 @@ static void check_pipes(void)
     memcpy(pipes.at[1], pipes.at[0], sizeof pipes.at[0]);
     pipes.at[1][0] = -pipes.at[1][0];
     CHECK_EQ_INT(car_edit_set_pipes(e, &pipes), 1);
-    CHECK(strcmp(e->now.value[CE_PIPES], "0.45,0.20,0.30;-0.45,0.20,0.30") == 0);
+    CHECK(strcmp(e->now.value[CE_PIPES], "0.45,0.22,0.55;-0.45,0.22,0.55") == 0);
     car_edit_free(e);
 }
 
