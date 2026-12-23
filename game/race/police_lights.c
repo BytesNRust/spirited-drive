@@ -6,7 +6,7 @@ enum { ACTIVE = 4, CHASE = 4, SIREN_FLAGS = 0xc, STOP_HELD = 1, STOP_NODES = 12 
 
 int police_lights_on(const RaceState *race, const Car *car)
 {
-    if (race == NULL || car == NULL || race->unknown_4fbab8 == 0 || car->index != race_police_slot(race) || (car->flags_51a & ACTIVE) == 0) return 0;
+    if (race == NULL || car == NULL || race->unknown_4fbab8 == 0 || !race_is_police(race, car->index) || (car->flags_51a & ACTIVE) == 0) return 0;
     if ((car->flags_175 & CHASE) != 0 || (car->flags_176[0] & SIREN_FLAGS) != 0) return 1;
     /* port: ai_police.c's stop() clears the chase when the cop has stopped the player, who is held (physics 1); the cop stays lit while the stop lasts */
     const Car *const player = race->cars[0];

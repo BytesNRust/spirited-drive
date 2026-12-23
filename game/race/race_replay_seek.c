@@ -63,7 +63,7 @@ static void follow(RaceState *race)
 {
     int32_t kind = race->chase.next_kind, slot = race->player;
     if (kind == KIND_SLOT2) {
-        if (race_chase_ahead_of_police(race, AHEAD_AFTER, AHEAD_UPTO)) slot = race_police_slot(race);
+        if (race_chase_ahead_of_police(race, AHEAD_AFTER, AHEAD_UPTO)) slot = race_police_nearest(race, race->cars[race_slot(race->player)] != NULL ? race->cars[race_slot(race->player)]->node : 0);
         else kind = race->chase.next_kind = KIND_FOLLOW;
     } else if (kind == KIND_OTHER) {
         if (race_chase_ahead_of_other(race, AHEAD_AFTER, AHEAD_UPTO)) slot = race->player == 0;
@@ -201,7 +201,7 @@ void race_replay_camera(RaceState *race, int32_t word)
     } else {
         kind = race_rand_below(race, PICK_TENTHS) < PICK_SLOT2_FROM ? KIND_OTHER : KIND_SLOT2;
     }
-    if (kind == KIND_SLOT2) slot = race_police_slot(race);
+    if (kind == KIND_SLOT2) slot = race_police_nearest(race, race->cars[race_slot(race->player)] != NULL ? race->cars[race_slot(race->player)]->node : 0);
     else if (kind == KIND_OTHER) slot = race->player == 0;
     race->chase.next_kind = kind;
     if (race->sounds.camera != NULL) race->sounds.camera(race->sounds.user, slot, kind);

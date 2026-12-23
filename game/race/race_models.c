@@ -87,13 +87,13 @@ static void open_road(RaceState *race, int32_t other)
 {
     if (race->race_type == 1 && race->humans == 1 && race->cops != 0) {
         race->unknown_4fbab8 = race->race_type;
-        set_model(race, race_police_slot(race), POLICE_MODEL);
+        for (int32_t i = race_police_slot(race); i < RACE_CARS && race_is_police(race, i); i++) set_model(race, i, POLICE_MODEL);
     }
     if (race->humans == 1) set_model(race, other, race->entries[other].car + HUMAN_SET);
     int used[TRAFFIC_MODELS] = { 0 };
     int drawn = 0;
-    for (int32_t i = race->racers + race->unknown_4fbab8;
-         i < race->traffic_setting + race->racers + race->unknown_4fbab8; i++) {
+    const int32_t police = race->unknown_4fbab8 != 0 ? race->cops : 0;   /* port: the traffic sits behind every police car */
+    for (int32_t i = race->racers + police; i < race->traffic_setting + race->racers + police; i++) {
         if (drawn == TRAFFIC_MODELS) return;  /* port guard: the original loops for ever */
         uint32_t model;
         int32_t tries = 0;

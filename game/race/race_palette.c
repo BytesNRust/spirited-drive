@@ -91,7 +91,7 @@ static void remap_shapes(RacePalette *p, uint8_t *bank)
     }
 }
 
-void race_palette_remap_bank(RacePalette *p, uint8_t *bank, const uint8_t *palette6, int32_t slot, int32_t police)
+void race_palette_remap_bank(RacePalette *p, uint8_t *bank, const uint8_t *palette6, int32_t slot, uint32_t police)
 {
     uint8_t rgb[RACE_PALETTE_COLOURS * 3];
     palette_6_to_8(RACE_PALETTE_COLOURS, palette6, rgb);
@@ -101,7 +101,7 @@ void race_palette_remap_bank(RacePalette *p, uint8_t *bank, const uint8_t *palet
         p->unknown_50ad2e[LIGHTS] = own;
         p->table[OWN_COLOUR] = own;
     }
-    if (police >= 0 && slot == police)
+    if (slot >= 0 && slot < 32 && (police >> slot & 1u))
         for (int k = 0; k < LIGHTS; k++) {
             p->unknown_50ad2e[k] = (uint8_t)(LIGHTS_FIRST + k);
             p->table[LIGHTS_FIRST + k] = (uint8_t)(LIGHTS_FIRST + k);
@@ -319,7 +319,7 @@ void race_palette_fade(const RacePalette *p, int32_t red, int32_t green, int32_t
     }
 }
 
-void race_palette_remap_cars(RacePalette *p, int32_t car_count, const RaceCarArt art[RACE_CARS], int32_t police)
+void race_palette_remap_cars(RacePalette *p, int32_t car_count, const RaceCarArt art[RACE_CARS], uint32_t police)
 {
     const PaletteMatch m = { p->inverse, p->screen, p->enabled };
     for (int32_t slot = 0; slot < car_count && slot < RACE_CARS; slot++) {

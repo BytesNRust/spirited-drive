@@ -76,7 +76,7 @@ void race_palette_table(RacePalette *p, int first, int count, const uint8_t *rgb
  * 0xfe the slot's own colour when it has one, 0xfa..0xfd themselves for slot
  * 2 when `police` is set, then every shape not named "!..." through it, last
  * shape first. */
-void race_palette_remap_bank(RacePalette *p, uint8_t *bank, const uint8_t *palette6, int32_t slot, int32_t police);
+void race_palette_remap_bank(RacePalette *p, uint8_t *bank, const uint8_t *palette6, int32_t slot, uint32_t police);
 
 /* 00446fd0: the same for a track, sky or object bank (00447098 runs it on
  * the banks 00446f58 queued): table 0..0xfe from the palette, 0xff itself,
@@ -198,9 +198,9 @@ typedef struct {
 /* 004574ec: each of the race's cars (004fb7e8, up to RACE_CARS) has its
  * two banks mapped onto the race palette (004470e0, the slot passed) and,
  * for slots 0 and 1, its mesh's texture colours found again (00490cc0).
- * `police` is the police car's slot, -1 without the police mode (004fbab8). A missing bank or mesh is skipped (the original
+ * `police` is the police cars' slots as bits, 0 without the police mode (004fbab8). A missing bank or mesh is skipped (the original
  * faults). */
-void race_palette_remap_cars(RacePalette *p, int32_t car_count, const RaceCarArt art[RACE_CARS], int32_t police);
+void race_palette_remap_cars(RacePalette *p, int32_t car_count, const RaceCarArt art[RACE_CARS], uint32_t police);
 
 /* The entries the matcher may pick (race_palette_enable's `enabled`), as they stand now. */
 void race_palette_enabled_mask(const RacePalette *p, const RaceState *race, uint8_t out[RACE_PALETTE_COLOURS]);

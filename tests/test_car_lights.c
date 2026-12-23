@@ -41,7 +41,7 @@ static Written lights_of(int model, int32_t brake)
     car.model = model, car.index = 0, car.brake = brake;
     const uint8_t slots[1] = { ENTRY };
     int32_t flash_tick = 0, flash = 0;
-    const CarLightInputs in = { { 0, 0 }, slots, 1, 0, &flash_tick, &flash, 2 };
+    const CarLightInputs in = { { 0, 0 }, slots, 1, 0, &flash_tick, &flash, 1u << 2 };
     Written w = { -1, -1, { 0, 0, 0 }, 0 };
     const CarLightOps ops = { &w, record };
     car_lights(&ops, &in, &car);

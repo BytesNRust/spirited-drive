@@ -95,7 +95,7 @@ typedef struct {
 static void loudest(const RaceState *race, const Car *heard, Heard *loud, Heard *second)
 {
     for (int32_t i = 0; i < race->car_count; i++) {
-        if (race->unknown_4fbab8 != 0 && i == race_police_slot(race)) continue;
+        if (race->unknown_4fbab8 != 0 && race_is_police(race, i)) continue;
         const Car *car = race->cars[race_slot(i)];
         if (car == NULL || car == heard || (car->flags_51a & ACTIVE) == 0) continue;  /* port guard: NULL */
         int32_t d[3];
@@ -138,7 +138,7 @@ static void siren(RaceState *race, const Car *heard, const Car *cop, int32_t dis
     const int32_t factor = race_sound_doppler((Car *)cop, &race->chase);
     if (factor != 0 && magnitude(x_sub(race->siren_node, cop->node)) < 2) {
         pitch = x_mul(factor, SIREN_PITCH) / 256;
-        const Car *police = race->cars[race_police_slot(race)];
+        const Car *police = race->cars[race_police_nearest(race, heard->node)];
         if (police != NULL && police->physics == PHYSICS_HELD_MODEL) {  /* port guard: NULL */
             race->siren_pitch = pitch;
         } else {
@@ -197,7 +197,7 @@ void race_sound_others(RaceState *race, int32_t *police_lights)
     const Car *cop = NULL;
     int32_t cop_distance = 0;
     int near = 0;
-    const Car *police = race->cars[race_police_slot(race)];
+    const Car *police = race->cars[race_police_nearest(race, heard->node)];
     if (race->unknown_4fbab8 != 0 && police != NULL && (police->flags_51a & ACTIVE) != 0 &&
         magnitude(x_sub(police->node, heard->node)) < SIREN_NODES)
         near = siren_near(race, heard, police, &cop, &cop_distance);

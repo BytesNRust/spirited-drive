@@ -74,7 +74,7 @@ int car_cars_collide(Car *a, Car *b, RaceState *race)
     const int32_t hard_from = player ? HIT_HARD_PLAYER : HIT_HARD;
     const int hard = hard_from < race->car_impulse;
     const int second = a == race->second_car || b == race->second_car;
-    const int police = a == race->cars[race_police_slot(race)] || b == race->cars[race_police_slot(race)];
+    const int police = race_is_police(race, a->index) || race_is_police(race, b->index);
     const int index = second * 2 + player * 4 + police;
     if (!hard && !(player_a && a->crashed_hard == 1) && !(player_b && b->crashed_hard == 1)) {
         if (a->physics != PHYSICS_CRASH) car_crash_end(a, race, a->physics);

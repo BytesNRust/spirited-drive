@@ -58,7 +58,7 @@ void car_held_tick(Car *car, RaceState *race)
 void car_pulled_over(Car *car, const RaceState *race)
 {
     if (!(car->flags_176[0] & PULLED_OVER)) return;
-    const Car *police = race->cars[race_police_slot(race)];   /* 00509e24 */
+    const Car *police = race->cars[race_police_nearest(race, car->node)];   /* 00509e24 */
     if (police == NULL) return;  /* port guard: the original reads its police car unchecked */
     /* 0042ebbc(dz, dx): the heading to the police car, less the car's own */
     int32_t turn = (int32_t)((uint32_t)((fx_atan2(police->x - car->x, police->z - car->z) << 8) - car->yaw) & 0xffffff);
