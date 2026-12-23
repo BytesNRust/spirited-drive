@@ -124,10 +124,9 @@ static void fix_subject(App *a)
 {
     const char *dir = project_dir(a);
     if (dir[0] == '\0') return;
-    char real[APP_PATH];
-    if (realpath(dir, real) == NULL) snprintf(real, sizeof real, "%s", dir);
-    const char *const slash = strrchr(real, '/');
-    const char *const name = slash != NULL ? slash + 1 : real;
+    char name[APP_PATH], real[APP_PATH];
+    drive_folder_name(dir, name, sizeof name);
+    if ((strcmp(name, ".") == 0 || strcmp(name, "..") == 0) && realpath(dir, real) != NULL) drive_folder_name(real, name, sizeof name);
     if (a->kind == APP_KIND_CAR) {
         snprintf(a->drive.car, sizeof a->drive.car, "%s", name), a->drive.car_own = DRIVE_WORKSPACE;
         if (a->drive.track[0] == '\0') snprintf(a->drive.track, sizeof a->drive.track, "%s", car_race_track(0)->stem), a->drive.track_own = DRIVE_GAME;

@@ -119,3 +119,12 @@ void drive_tested_clear(const char *dir)
     char path[1100];
     if (path_of(dir, "state.ini", path, sizeof path)) unlink(path);
 }
+
+void drive_folder_name(const char *dir, char *name, size_t cap)
+{
+    size_t end = strlen(dir);
+    while (end > 0 && (dir[end - 1] == '/' || dir[end - 1] == '\\')) --end;
+    size_t from = end;
+    while (from > 0 && dir[from - 1] != '/' && dir[from - 1] != '\\') --from;
+    snprintf(name, cap, "%.*s", (int)(end - from), dir + from);
+}
