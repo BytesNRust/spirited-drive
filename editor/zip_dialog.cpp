@@ -30,10 +30,11 @@ static void from_cell(const ProvenanceRow &r)
 void zip_dialog(App *a)
 {
     static const char *const TITLE = "What the zip holds";
-    if (a->zip_ask == APP_ZIP_ASKING && !ImGui::IsPopupOpen(TITLE)) ImGui::OpenPopup(TITLE);
+    const bool writing = a->zip_ask == APP_ZIP_WRITING;
+    if ((a->zip_ask == APP_ZIP_ASKING || writing) && !ImGui::IsPopupOpen(TITLE)) ImGui::OpenPopup(TITLE);
     ImGui::SetNextWindowPos(ImGui::GetMainViewport()->GetCenter(), ImGuiCond_Always, ImVec2(0.5f, 0.5f));   // a long list would push Write zip off the screen
     if (!ImGui::BeginPopupModal(TITLE, nullptr, ImGuiWindowFlags_AlwaysAutoResize | ImGuiWindowFlags_NoSavedSettings)) return;
-    if (a->zip_ask != APP_ZIP_ASKING) ImGui::CloseCurrentPopup();
+    if (a->zip_ask != APP_ZIP_ASKING && !writing) ImGui::CloseCurrentPopup();
     // a whole track has more files than the screen has rows: the list scrolls, and Write zip stays in view
     ImGui::SetNextWindowSizeConstraints(ImVec2(0, 0), ImVec2(FLT_MAX, ImGui::GetMainViewport()->Size.y * 0.55f));
     ImGui::BeginChild("zip_rows", ImVec2(0, 0), ImGuiChildFlags_AutoResizeX | ImGuiChildFlags_AutoResizeY);
@@ -70,15 +71,17 @@ void zip_dialog(App *a)
     ui_probe("zip_notes");
     ImGui::SameLine();
     help_marker("The release notes of the zip to share, in one line. Leave it empty for none.");
-    ImGui::BeginDisabled(a->zip_table.problems > 0);
+    if (writing) ImGui::Text("Writing the zip... %c", "|/-\\"[static_cast<int>(ImGui::GetTime() * 8.0) & 3]);
+    ImGui::BeginDisabled(writing || a->zip_table.problems > 0);
     const bool write = ImGui::Button("Write zip");
     ui_probe("zip_write");
     ImGui::EndDisabled();
     ImGui::SameLine();
-    const bool cancel = ImGui::Button("Cancel") || ImGui::IsKeyPressed(ImGuiKey_Escape, false);
+    ImGui::BeginDisabled(writing);
+    const bool cancel = ImGui::Button("Cancel") || (!writing && ImGui::IsKeyPressed(ImGuiKey_Escape, false));
     ui_probe("zip_cancel");
-    if (write || cancel) ImGui::CloseCurrentPopup();   // a refused Write zip opens it again
-    if (write) app_zip_write(a);
-    else if (cancel) app_zip_close(a);
+    ImGui::EndDisabled();
+    if (write) app_zip_write_start(a);   // the dialog stays, saying so, until the zip is made
+    else if (cancel) ImGui::CloseCurrentPopup(), app_zip_close(a);
     ImGui::EndPopup();
 }

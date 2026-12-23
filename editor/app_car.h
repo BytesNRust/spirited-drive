@@ -40,6 +40,9 @@ int app_catalogue_send(App *a);
 void app_catalogue_poll(App *a);
 void app_zip_files_built(App *a);
 int app_zip_write(App *a);   /* refused while a file of the table is not on the CD */
+/* The dialog's Write zip: the same, the zip made off the window's thread (app_job.h); 0 when refused. app_zip_poll every frame finishes it: 1 while it is being made */
+int app_zip_write_start(App *a);
+int app_zip_poll(App *a);
 void app_zip_close(App *a);
 /* Changes > Compare of a kit car, a whole track or an import (app_zip.c): built as Deliver > Zip builds it, then the table's files that are not the CD's unchanged are kept in App::compare. No window, no zip. */
 int app_zip_compare(App *a);
