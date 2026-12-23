@@ -72,7 +72,9 @@ void pad_kb_glue_draw(void *ctx, const PadKb *kb)
 {
     char legend[48];
     const PortControls c = platform_controls_get();
-    padkb_legend(&c, 1, legend, sizeof legend);
+    RawPad raw;
+    const int wheel = platform_joy_count() != 0 && platform_joy_raw(0, &raw) && !raw.gamepad;
+    padkb_legend(&c, !wheel, legend, sizeof legend);
     const PadKbDraw d = { ctx, panel, cell, footer, legend };
     padkb_draw(kb, &d);
 }

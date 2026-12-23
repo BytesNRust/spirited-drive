@@ -258,6 +258,7 @@ bool platform_poll_events(void)
             continue;
         }
         if (event.type == SDL_EVENT_GAMEPAD_BUTTON_DOWN || event.type == SDL_EVENT_JOYSTICK_BUTTON_DOWN) last_input_pad = 1;   /* port (pad-only play) */
+        if (event.type == SDL_EVENT_JOYSTICK_HAT_MOTION && event.jhat.value != SDL_HAT_CENTERED) last_input_pad = 1;   /* a wheel's d-pad is its hat */
         if (event.type == SDL_EVENT_KEY_DOWN || event.type == SDL_EVENT_MOUSE_BUTTON_DOWN) last_input_pad = 0;
         if (event.type == SDL_EVENT_MOUSE_MOTION) {
             SDL_ConvertEventToRenderCoordinates(sdl3_renderer, &event);

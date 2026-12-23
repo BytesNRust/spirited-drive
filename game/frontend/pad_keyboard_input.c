@@ -102,7 +102,12 @@ static uint32_t bits_taken_by(const PortControls *c, PortAction act)
 
 uint32_t padkb_mask_bound(const PortControls *c, const RawPad *raw)
 {
-    if (!raw->gamepad) return 0;
+    if (!raw->gamepad) {   /* a wheel: what drives the menus drives the keyboard (control_map_menu); any other joystick, nothing */
+        MenuInput menu;
+        if (!control_map_menu(c, raw, &menu)) return 0;
+        return (menu.dx < 0 ? PADKB_PAD_LEFT : menu.dx > 0 ? PADKB_PAD_RIGHT : 0u) | (menu.dy < 0 ? PADKB_PAD_UP : menu.dy > 0 ? PADKB_PAD_DOWN : 0u) |
+               (menu.accept ? PADKB_PAD_A : 0u) | (menu.back ? PADKB_PAD_X : 0u);
+    }
     const uint32_t taken = bits_taken_by(c, ACT_GEAR_UP) | bits_taken_by(c, ACT_GEAR_DOWN) | PADKB_PAD_A | PADKB_PAD_B | PADKB_PAD_X | PADKB_PAD_Y;
     const VirtualPad v = control_map_apply(c, raw);
     uint32_t m = padkb_mask_of_raw(raw) & ~taken;
@@ -114,7 +119,10 @@ uint32_t padkb_mask_bound(const PortControls *c, const RawPad *raw)
 void padkb_legend(const PortControls *c, int gamepad, char *out, size_t size)
 {
     char accept[40], cancel[40];
-    control_map_source_name(&c->bind[ACT_GEAR_UP][0], gamepad, accept, sizeof accept);
-    control_map_source_name(&c->bind[ACT_GEAR_DOWN][0], gamepad, cancel, sizeof cancel);
+    /* a wheel's own menu buttons when it has them, else the paddles */
+    const int own_accept = !gamepad && c->bind[ACT_MENU_ACCEPT][0].kind != SRC_NONE;
+    const int own_back = !gamepad && c->bind[ACT_MENU_BACK][0].kind != SRC_NONE;
+    control_map_source_name(&c->bind[own_accept ? ACT_MENU_ACCEPT : ACT_GEAR_UP][0], gamepad, accept, sizeof accept);
+    control_map_source_name(&c->bind[own_back ? ACT_MENU_BACK : ACT_GEAR_DOWN][0], gamepad, cancel, sizeof cancel);
     snprintf(out, size, "%s Type   %s Delete", accept, cancel);
 }
