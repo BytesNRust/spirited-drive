@@ -1346,11 +1346,14 @@ static void check_export(const char *real_cd, const char *real_data)
         CHECK(!app_modified(a));
         CHECK(car_race_original_of(&a->car) == car_export_car(a->export_pick));      /* the kit's stem finds its original, of any kind */
         CHECK(strcmp(car_race_track(a->race_track)->stem, "CL1") == 0);   /* a traffic car starts on a stage: the circuits have no traffic */
+        /* until then the views have no car file to read: they say the car is being built, never that a file cannot be opened */
+        CHECK(app_car_building(a) && app_car_wait(a) != NULL && strstr(app_car_wait(a), "Building") != NULL);
         for (int i = 0; i < 4000 && app_car_building(a); ++i) {          /* the car file for the Preview: made as it opens, with no package */
             app_car_build_poll(a);
             usleep(2000);
         }
         CHECK(!app_car_building(a));
+        CHECK(app_car_wait(a) == NULL && a->car.built);
         {
             char car_file[900], zip[900];
             snprintf(car_file, sizeof car_file, "%s/wagon/build/piece/SIMDATA/CARFAMS/WAGON.CFM", real_out);
