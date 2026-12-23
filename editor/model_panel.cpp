@@ -9,6 +9,7 @@
 #include "help_marker.h"
 #include "model_view.h"
 #include "ui_probe.h"
+#include "pipes_panel.h"
 
 #include "imgui.h"
 #include "imgui_internal.h"
@@ -439,6 +440,8 @@ void model_panel(App *a, SDL_Renderer *ren)
             ImGui::TextWrapped("%s", g.why[0] != 0 ? g.why : "No car is open.");
         } else {
             toolbar(a);
+            // a kit car's pipes (the game's own cars have theirs apart): just opened, the car is shown from behind, where they are
+            if (!g.card_view && !a->car.masks_only && !app_car_is_original(a) && pipes_section(a)) orbit_view(&g.orbit, ORBIT_REAR), g.fit = g.dirty = true;
             keys();
             if (g.shine_asked && !busy) set_shine(a, rgb), g.dirty = true;   // the draft is of the masks as they are
             const ImVec2 size = ImGui::GetContentRegionAvail();
@@ -475,6 +478,7 @@ void model_panel(App *a, SDL_Renderer *ren)
                 const int phase = a->night.police ? static_cast<int>((SDL_GetTicks() / 500u) & 1u) : 0;   // the flash, as the Preview window has it
                 if (g.dirty || (g.back_dirty && g.card_view) || g.key_phase != phase || g.key_wheel != wheel_frame(a) || memcmp(&g.key_night, &a->night, sizeof a->night) != 0) { draw_picture(a, phase, w, h, moving ? 1 : g.render_scale); g.drawn_low = moving; }
                 const ImVec2 at = ImGui::GetCursorScreenPos(), area(static_cast<float>(area_w), static_cast<float>(area_h));
+                ImGui::SetNextItemAllowOverlap();   // the pipes' markers are on top of it
                 ImGui::InvisibleButton("##orbit", area);
                 turn_and_zoom();
                 ImVec2 from = at, to(at.x + area.x, at.y + area.y);
@@ -493,6 +497,7 @@ void model_panel(App *a, SDL_Renderer *ren)
                 }
                 ImDrawList *draw = ImGui::GetWindowDrawList();
                 if (!g.card_view) SDL_SetTextureScaleMode(g.tex, to.x - from.x < static_cast<float>(w) ? SDL_SCALEMODE_LINEAR : SDL_SCALEMODE_NEAREST);   // a frame larger than the panel is averaged down; at 1:1 or enlarged its pixels stay as they are
+                const ImVec2 whole_from = from, whole_to = to;
                 ImVec2 uv0(0, 0), uv1(1, 1);
                 if (!g.card_view) {   // the part of the moved picture inside the area, with the matching part of the texture (a quad drawn partly outside the window is not drawn right by every renderer)
                     const ImVec2 lo(fmaxf(from.x, at.x), fmaxf(from.y, at.y)), hi(fminf(to.x, at.x + area.x), fminf(to.y, at.y + area.y));
@@ -500,6 +505,7 @@ void model_panel(App *a, SDL_Renderer *ren)
                     from = lo, to = hi;
                 }
                 draw->AddImage(reinterpret_cast<ImTextureID>(g.tex), from, to, uv0, uv1);
+                if (!g.card_view) pipes_markers(a, &g.orbit, w, h, whole_from, whole_to, at, area);
                 if (g.card_view) {   // where Control Central writes the name (measured on the game's own card, bottom left)
                     const float k = (to.x - from.x) / CARD_PHOTO_W;
                     draw->AddRectFilled(ImVec2(from.x, from.y + 142 * k), ImVec2(from.x + 112 * k, to.y), IM_COL32(0, 0, 0, 70));

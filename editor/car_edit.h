@@ -4,6 +4,7 @@
 #ifndef TNFS_TRACK_EDITOR_CAR_EDIT_H
 #define TNFS_TRACK_EDITOR_CAR_EDIT_H
 
+#include "formats/car_pipes.h"
 #include "formats/mod_ini.h"
 
 #include <stddef.h>
@@ -68,6 +69,9 @@ void car_edit_free(CarEdit *e);
 /* Edits; each is one step to undo (typing in one field, or dragging one color, is one step). 1 when something changed, 0 when it was the same or refused
  * (a 17th color; a color that is not there). */
 int car_edit_set(CarEdit *e, int field, const char *value);
+/* CE_PIPES as numbers: the card's pipes, the default one when it says nothing; and writing them back (1 when something changed) */
+CarPipes car_edit_pipes(const CarEdit *e);
+int car_edit_set_pipes(CarEdit *e, const CarPipes *pipes);
 int car_edit_paint_add(CarEdit *e, const char *name, const uint8_t rgb[3]);
 int car_edit_paint_remove(CarEdit *e, int index);
 int car_edit_paint_move(CarEdit *e, int index, int delta);   /* delta -1 up, +1 down */

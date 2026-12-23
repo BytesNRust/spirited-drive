@@ -186,6 +186,19 @@ int car_edit_set(CarEdit *e, int field, const char *value)
     return 1;
 }
 
+CarPipes car_edit_pipes(const CarEdit *e)
+{
+    CarPipes pipes = car_pipes_default();
+    car_pipes_parse(e->now.value[CE_PIPES], &pipes);
+    return pipes;
+}
+
+int car_edit_set_pipes(CarEdit *e, const CarPipes *pipes)
+{
+    char text[CAR_PIPES_TEXT_MAX];
+    return car_pipes_format(pipes, text, sizeof text) && car_edit_set(e, CE_PIPES, text);
+}
+
 int car_edit_paint_add(CarEdit *e, const char *name, const uint8_t rgb[3])
 {
     if (e->now.paint_count >= MOD_INI_PAINTS_MAX || name == NULL) return 0;

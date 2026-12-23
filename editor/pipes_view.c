@@ -5,21 +5,26 @@
 
 #include <math.h>
 
-/* the game's rear wheel points (race/rain_spray.c): 1.4 m behind the car's position and 0.3125 m under it */
+/* the car's mesh: 128 units to the metre, the origin on the ground under the car's middle. The rear axle is 1.4 m behind it (race/rain_spray.c's rear wheel points) */
+#define UNITS 128.0f
 #define AXLE_BACK 1.4f
-#define GROUND_DOWN 0.3125f
 
 void pipes_view_model(const float at[3], int32_t model[3])
 {
-    model[0] = (int32_t)lroundf(at[0] * 65536.0f);
-    model[1] = (int32_t)lroundf((at[1] - GROUND_DOWN) * 65536.0f);
-    model[2] = (int32_t)lroundf(-(AXLE_BACK + at[2]) * 65536.0f);
+    model[0] = (int32_t)lroundf(at[0] * UNITS);
+    model[1] = (int32_t)lroundf(at[1] * UNITS);
+    model[2] = (int32_t)lroundf(-(AXLE_BACK + at[2]) * UNITS);
 }
 
 static int place(const Orbit *o, int w, int h, const float at[3], int32_t screen[2])
 {
     int32_t model[3];
     pipes_view_model(at, model);
+    return car_scene_project(o, w, h, model, screen);
+}
+
+int pipes_view_project(const Orbit *o, int w, int h, const int32_t model[3], int32_t screen[2])
+{
     return car_scene_project(o, w, h, model, screen);
 }
 
