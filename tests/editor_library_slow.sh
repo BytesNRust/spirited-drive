@@ -32,4 +32,19 @@ lib "ui-rect:library_row_slow,ui-rect:library_row_quick" 90
 rc=$?
 [ "$rc" = 0 ] || fail "the projects did not show once read (status $rc): $(tail -3 "$work/log")"
 kill "$writer" 2>/dev/null
+
+# a card's picture the disk holds: the cards draw and can be used, the picture shows when it is read
+ws="$work/pictures"
+mkdir -p "$ws/cars/held"
+printf 'name=Held\n' >"$ws/cars/held/mod.ini"
+mkfifo "$ws/cars/held/card.png"
+lib "ui-rect:library_row_held" 60
+rc=$?
+[ "$rc" = 0 ] || fail "with a picture held the window did not draw the card, or did not close (status $rc): $(tail -3 "$work/log")"
+(sleep 3; cat "$(dirname "$0")/../editor/art/empty_car/card.png" >"$ws/cars/held/card.png") &
+writer=$!
+lib "ui-rect:library_thumb_held" 90
+rc=$?
+[ "$rc" = 0 ] || fail "the picture did not show once read (status $rc): $(tail -3 "$work/log")"
+kill "$writer" 2>/dev/null
 [ "$failures" = 0 ]
