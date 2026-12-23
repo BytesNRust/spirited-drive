@@ -209,6 +209,10 @@ void engine_section(App *a)
                 "played once, heard from the driver's seat. PCM WAV, 8000 to 48000 Hz, 1/20 to 10 seconds. Choose... copies the file into the car's folder at once; "
                 "Remove deletes that copy. Sound from still gives the other sounds. Listen plays the engine.");
     ImGui::Separator();
+    if (app_engine_has(a, APP_SOUND_ENGINE) || app_engine_has(a, APP_SOUND_SHIFT)) {   // both boxes filled: which one is heard
+        muted_wrapped("\"Sound from\" only gives what has no sound of its own here.");
+        ui_probe("own_sound_note");
+    }
     for (int k = 0; k < APP_SOUNDS; ++k) {
         const bool has = app_engine_has(a, k) != 0;
         ImGui::PushID(k);

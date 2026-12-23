@@ -45,6 +45,8 @@ echo "$out" | grep -q "engine-wav" || fail "the refusal does not say which optio
 [ ! -e "$kit/engine.wav" ] || fail "a refused file was written"
 out=$(studio --engine-wav "$work/load.wav" --engine-off-wav "$work/coast.wav") || fail "choosing the two sounds: $out"
 cmp -s "$work/load.wav" "$kit/engine.wav" && cmp -s "$work/coast.wav" "$kit/engine_off.wav" || fail "the car's folder has not the two sounds: $out"
+# with a sound of its own, the screen says what "Sound from" is still for
+out=$(studio --steps ui-click:step_Sound,ui-hover:own_sound_note,0.5) || fail "no note on what Sound from covers: $out"
 # another sound over one the car has: the one before is kept, in the trash
 out=$(studio --engine-wav "$work/coast.wav") || fail "choosing over the engine sound: $out"
 trashed engine "$work/load.wav" || fail "the sound that was replaced is gone: $out"
@@ -60,6 +62,7 @@ if [ -f "$src/original/SIMDATA/SOUNDBNK/VIPERSW.BNK" ] || [ -f "$src/original/SI
 fi
 out=$(studio --steps ui-click:step_Sound,ui-click:engine_remove,status) || fail "Remove: $out"
 [ ! -e "$kit/engine.wav" ] && [ ! -e "$kit/engine_off.wav" ] || fail "Remove (under load) leaves a sound: $out"
+out=$(studio --steps ui-click:step_Sound,ui-absent:own_sound_note) || fail "the note stays with no sound of its own: $out"
 
 # piece 3: the car's own gear click, apart from the engine's sounds (--shift-wav)
 out=$(studio --shift-wav "$work/bad.wav") && fail "a file that is no WAV was taken as the gear click: $out"
