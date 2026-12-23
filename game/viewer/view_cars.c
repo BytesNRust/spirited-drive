@@ -10,6 +10,7 @@
 #include "game/viewer/car_lamp_halo.h"
 #include "game/viewer/follow_behind.h"
 #include "game/viewer/view_lamps.h"
+#include "viewer/live_run.h"
 #include "viewer/body_shine.h"
 #include "viewer/drive_ghost.h"
 #include "viewer/drive_lamps.h"
@@ -70,6 +71,7 @@ static int look_tunnel_on_car(const Car *car)
 void row_prepare(void *ctx, Car *car, int pass)
 {
     (void)ctx;
+    if (live_run_name() != NULL) return;   /* port (live view): no car, no shadow (row_draw) */
     const CarShadowOps ops = { NULL, shadow_contact, shadow_followed, NULL, 0 };
     int32_t screen[8];
     if (soft_shadow_on && shadow_remap != NULL && object_pixels.palette != NULL) {   /* port: the quad's corners, the shade not drawn (remap NULL) */
@@ -330,6 +332,7 @@ static void render_slot(ViewCar *vc, Car *car, int pass, const ModelView *mv, co
 void row_draw(void *ctx, Car *car, int pass)
 {
     (void)ctx;
+    if (live_run_name() != NULL) return;   /* port (live view): the picture is of the track: no car in it (none moves, and the camera stands where the player's would be) */
     const Object3DSink sink = object_sink(&object_pixels);
     for (int i = 0; i < car_count; i++)
         if (cars[i].ok && cars[i].car == car) {
@@ -393,6 +396,7 @@ static void draw_ghost(int32_t node)
 static void row_unseen(void *ctx, Car *car)
 {
     (void)ctx;
+    if (live_run_name() != NULL) return;   /* port (live view): no car, no shadow (row_draw) */
     const CarShadowOps ops = { NULL, shadow_contact, shadow_followed, NULL, 0 };
     car_skid_unseen(&ops, car);
 }
