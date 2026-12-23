@@ -35,4 +35,16 @@ if dash "$work/good" GOOD "$piece" --force; then fail "a car with no measures go
 grep -q 'no measures' "$work/out" || fail "it does not say why"
 if dash "$work/disc" BCNR "$piece" --force; then fail "a disc without the dashboard was taken"; fi
 grep -q 'ZDBCNR.PSH' "$work/out" || fail "it does not say what is missing"
+
+# a car kit's cockpit goes into what Studio builds of it: build/piece/ and the zip
+kit="$work/kit"
+piece="$work/kit-from"
+"$studio" car new --template rx7 --id od1-kit --stem NKIT --out "$piece" --data "$original" --port-data "$port" > "$work/out" 2>&1 || fail "no car was made"
+"$studio" car kit "$piece" "$kit" > "$work/out" 2>&1 || fail "no kit was made"
+dash "$work/good" BCNR "$kit" || fail "no cockpit was made for the kit"
+"$studio" car build "$kit" > "$work/out" 2>&1 || fail "the kit was not built"
+for f in DASH/NKITDH.FSH DASH/NKITDH.FMM GDASH/NKITDH.FSH GDASH/NKITDH.FMM; do
+    cmp -s "$kit/SIMDATA/$f" "$kit/build/piece/SIMDATA/$f" || fail "the built piece has no $f"
+    unzip -l "$kit/build/od1-kit.zip" | grep -q "SIMDATA/$f" || fail "the zip has no $f"
+done
 echo ok

@@ -294,7 +294,7 @@ static int read_flat(const char *kit, CarKitFlat *flat, ExchangeError *err)
     return add_file(kit, car_kit_path(CAR_KIT_SPECS), &flat->specs, "specs.tsv", 0, err) && add_file(kit, car_kit_path(CAR_KIT_PDN), &flat->pdn, "pdn.tsv", 0, err);
 }
 
-/* the piece as the game installs it: the card, the car's files, the masks under the stem, the photos at the root, the skins as they are */
+/* the piece as the game installs it: the card, the car's files, its own cockpit, the masks under the stem, the photos at the root, the skins as they are */
 static int piece_files(const char *kit, const ModInfo *info, const CarKitBuilt *built, FileSet *out, ExchangeError *err)
 {
     char paths[CAR_PIECE_FILES][CAR_PIECE_PATH], prefix[PATH_MAX];
@@ -306,6 +306,10 @@ static int piece_files(const char *kit, const ModInfo *info, const CarKitBuilt *
     ok = ok && add_tree(kit, car_kit_path(CAR_KIT_GEN_CAR_MASKS), out, prefix, err);
     snprintf(prefix, sizeof prefix, "dash_masks/%s/", info->stem);
     ok = ok && add_tree(kit, car_kit_path(CAR_KIT_GEN_DASH_MASKS), out, prefix, err);
+    /* the car's own cockpit, when the kit has one (`od1 dash`): mod pack refuses half of it */
+    char dash[CAR_PIECE_DASH_FILES][CAR_PIECE_PATH];
+    car_piece_dash_paths(info->stem, dash);
+    for (int i = 0; i < CAR_PIECE_DASH_FILES; ++i) ok = ok && add_file(kit, dash[i], out, dash[i], 0, err);
     ok = ok && add_file(kit, CAR_PIECE_ENGINE_WAV, out, CAR_PIECE_ENGINE_WAV, 0, err) &&
          add_file(kit, CAR_PIECE_ENGINE_OFF_WAV, out, CAR_PIECE_ENGINE_OFF_WAV, 0, err) &&
          add_file(kit, CAR_PIECE_SHIFT_WAV, out, CAR_PIECE_SHIFT_WAV, 0, err);
