@@ -306,8 +306,8 @@ static int dress_fam(void *context, const uint8_t *donor, size_t donor_size, uin
         terrain[i] = (FamPicture){ p->width, p->height, p->rgba };
     }
     size_t banks = (size_t)d->slot_count / FAM_LETTERS;
-    if (d->fences.count > 0) {   /* the fences' banks stand at 10 and 11: what is before them and no ground's is small (a fence's sizes) and unused */
-        for (size_t b = banks; b < BANKS_FENCED; ++b) fence_bank[b] = 1;
+    if (d->fences.count > 0) {   /* the fences' banks stand at 10 and 11: what is before them and no ground's is tiny and unused */
+        for (size_t b = banks; b < BANKS_FENCED; ++b) fence_bank[b] = b < FENCE_BANK ? FAM_BANK_FILLER : 1;
         for (int i = d->slot_count; i < BANKS_FENCED * FAM_LETTERS; ++i) terrain[i] = terrain[0];
         for (int k = 0; k < TRACK_DRESS_FENCES; ++k) {
             const Picture *p = picture_of(d, d->fences.picture[k < d->fences.count ? k : 0]);

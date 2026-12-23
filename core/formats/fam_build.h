@@ -16,6 +16,7 @@
 #include <stdint.h>
 
 enum { FAM_VARIANTS = 8, FAM_LETTERS = 3, FAM_FENCE_VARIANTS = 2 };
+enum { FAM_BANK_FILLER = 2 };   /* FamSource.terrain_fence */
 
 typedef struct {
     const FamPicture *terrain;   /* terrain[i] is texture id i */
@@ -25,7 +26,8 @@ typedef struct {
     const FamPicture *horizon;   /* the sky and the background: required */
     const unsigned *terrain_letters;   /* terrain_letters[i]: the FAM_LETTER_ bits (fam_spec.h) bank i holds; NULL: all three for every bank */
     const unsigned char *terrain_fence;   /* terrain_fence[i] 1: bank i is a fence's, each letter 000 at 64 x 64 and 001 at 80 x 40 as the CD's AL1
-                                             bank 16 (the game takes 001 for the 002..007 it does not find, track_art.c); NULL: none */
+                                             bank 16 (the game takes 001 for the 002..007 it does not find, track_art.c); NULL: none.
+                                             FAM_BANK_FILLER: a fence's bank no row draws, kept only for the banks after it: 8 x 8 */
     const uint8_t *objects;      /* child 3 of another FAM, copied as it is (its offsets are its own); NULL: an empty table */
     size_t objects_size;
     int per_letter;              /* 1: terrain holds three pictures a bank, terrain[n * 3 + letter] (terrain_count stays the banks') */

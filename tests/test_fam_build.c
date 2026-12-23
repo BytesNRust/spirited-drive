@@ -530,6 +530,30 @@ static void test_fence_bank(const Stage *stage)
     free(file);
 }
 
+/* a filler bank (terrain_fence FAM_BANK_FILLER): the banks before a fence's that no row draws take hardly any room in the file */
+static void test_filler_bank(const Stage *stage)
+{
+    const unsigned letters[TEXTURES] = { FAM_LETTERS_ALL, FAM_LETTERS_ALL };
+    const unsigned char filler[TEXTURES] = { 0, FAM_BANK_FILLER };
+    const FamSource src = { stage->terrain_pic, TEXTURES, NULL, 0, &stage->horizon_pic, letters, filler, NULL, 0, 0, { 0 }, 0 };
+    uint8_t *file = NULL;
+    size_t len = 0;
+    char msg[256];
+    CHECK(build(&src, &file, &len, msg, sizeof msg));
+    if (file == NULL) return;
+    Chunk root, group, bank;
+    Fsh fsh;
+    CHECK(chunk_open(&root, file, len) == CHUNK_OK);
+    CHECK(chunk_child(&root, FAM_CHILD_TERRAIN, &group) == CHUNK_OK);
+    CHECK(chunk_child(&group, 1, &bank) == CHUNK_OK && bank_open(&bank, &fsh));
+    CHECK_EQ_INT((int)fsh.count, 1 + FAM_LETTERS * 2);   /* every letter's 000 and 001 */
+    FshEntry e;
+    CHECK(find_entry(&fsh, "C001", &e));
+    CHECK(e.width == 8 && e.height == 8);
+    CHECK(bank.size < 4096);
+    free(file);
+}
+
 /* the fence's pictures a track asks for are in its art (the fence step): each segment with a fence draws slot 32 + the fence byte's low bits, the letter
  * slot % 3 of bank slot / 3. The template's planks (slot 32: bank 10's C) are in the 11-bank art; a segment asking for the rail (slot 35: bank 11's C) is
  * refused by segment and slot until the art has 13 banks with them */
@@ -595,6 +619,7 @@ int main(int argc, char **argv)
     test_generic_check(&stage);
     test_see_through_bank(&stage);
     test_fence_bank(&stage);
+    test_filler_bank(&stage);
     test_fence_slots(&stage);
     test_objects(&stage, file, len);
     if (argc > 1) test_ladder_matches_cd(file, len, argv[1]);

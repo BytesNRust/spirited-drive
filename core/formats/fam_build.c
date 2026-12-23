@@ -20,6 +20,7 @@ static const uint16_t LADDER[FAM_VARIANTS][2] = {
 
 /* a fence's two pictures, the CD's AL1 bank 16 (slot 48): 000 and 001; the game draws a fence with the near variants, so with 001 */
 static const uint16_t FENCE_LADDER[FAM_FENCE_VARIANTS][2] = { { 64, 64 }, { 80, 40 } };
+enum { FILLER_SIDE = 8 };   /* FAM_BANK_FILLER */
 
 enum { SMALL_WIDEST = 64 };   /* FamSource.small_terrain */
 
@@ -32,6 +33,7 @@ typedef struct {
     uint8_t *index[FAM_VARIANTS];
     unsigned letters;   /* FAM_LETTER_ bits of the letters the bank holds */
     int variants;       /* FAM_VARIANTS, or FAM_FENCE_VARIANTS for a fence's bank */
+    int filler;         /* FAM_BANK_FILLER */
     int small;          /* FamSource.small_terrain: variant 000 at 64 x 128, no 001 */
 } Terrain;
 
@@ -202,7 +204,7 @@ static int terrain_resample(const FamPicture *src, Terrain *t, ExchangeError *er
     for (int v = 0; v < t->variants; v++) {
         const uint16_t *size = t->variants == FAM_FENCE_VARIANTS ? FENCE_LADDER[v] : LADDER[v];
         if (v == 0 && t->small) size = LADDER[1];
-        t->width[v] = size[0], t->height[v] = size[1];
+        t->width[v] = t->filler ? FILLER_SIDE : size[0], t->height[v] = t->filler ? FILLER_SIDE : size[1];
         t->rgba[v] = fam_resample(src, t->width[v], t->height[v]);
         if (t->rgba[v] == NULL) { exchange_fail(err, "out of memory"); return 0; }
     }
@@ -335,6 +337,7 @@ int fam_build(const FamSource *src, uint8_t **out, size_t *out_len, ExchangeErro
             break;
         }
         t[i].variants = src->terrain_fence != NULL && src->terrain_fence[bank] ? FAM_FENCE_VARIANTS : FAM_VARIANTS;
+        t[i].filler = src->terrain_fence != NULL && src->terrain_fence[bank] == FAM_BANK_FILLER;
         t[i].small = src->small_terrain && t[i].variants == FAM_VARIANTS && src->terrain[i].width <= SMALL_WIDEST;
         ok = terrain_resample(&src->terrain[i], &t[i], err);
     }
