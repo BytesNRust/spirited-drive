@@ -205,6 +205,15 @@ static int commands(Live *live, LiveStream *stream)
             if (!pick(live, c.v[0], c.v[1])) return -1;
             moved = 0;
             break;
+        case LIVE_AT:   /* where a node of the road is: Studio's free camera looks at it */
+            {
+                TriNode at;
+                if (c.v[0] >= 0 && tri_node(&live->t->tri, (uint32_t)c.v[0], &at) == TRI_OK) {
+                    printf("live:at %d %d %d %d %d\n", (int)c.v[0], (int)at.position.x, (int)at.position.y, (int)at.position.z, (int)at.orientation);
+                    fflush(stdout);
+                }
+            }
+            break;
         case LIVE_QUIT:
             return 0;
         default:

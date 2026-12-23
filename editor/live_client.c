@@ -51,6 +51,7 @@ int live_client_start(LiveClient *c, const LiveClientSetup *s, char *const *base
     c->frame_seen = 0;
     c->frames = c->picks = c->refused = 0;
     c->nodes = 0;
+    c->at_node = -1;
     char *argv[12];
     int n = 0;
     argv[n++] = (char *)s->game;
@@ -77,12 +78,14 @@ int live_client_start(LiveClient *c, const LiveClientSetup *s, char *const *base
 static void reply(LiveClient *c, const char *line)
 {
     unsigned frame;
-    int k, node, column, object;
+    int k, node, column, object, heading;
     if (sscanf(line, "live:frame %u", &frame) == 1) {
         c->frames = frame;
     } else if (sscanf(line, "live:pick %d %d %d %d", &k, &node, &column, &object) == 4) {
         c->pick_kind = k, c->pick_node = node, c->pick_column = column, c->pick_object = object;
         ++c->picks;
+    } else if (sscanf(line, "live:at %d %d %d %d %d", &node, &k, &column, &object, &heading) == 5) {
+        c->at_node = node, c->at_pos[0] = k, c->at_pos[1] = column, c->at_pos[2] = object, c->at_heading = heading;
     } else if (sscanf(line, "live:nodes %d", &node) == 1) {
         c->nodes = node;
     } else if (strcmp(line, "live:error tri") == 0) {
@@ -143,6 +146,8 @@ int live_client_chase(LiveClient *c, int32_t node, int32_t lane)
 {
     return send_numbers(c, LIVE_CHASE, (const int32_t[2]){ node, lane }, 2);
 }
+
+int live_client_at(LiveClient *c, int32_t node) { return send_numbers(c, LIVE_AT, (const int32_t[1]){ node }, 1); }
 
 int live_client_cam(LiveClient *c, int32_t x, int32_t y, int32_t z, int32_t yaw, int32_t pitch)
 {

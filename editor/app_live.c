@@ -53,6 +53,7 @@ int app_live_start(App *a)
     snprintf(a->live_dir, sizeof a->live_dir, "%s", a->dir);
     a->live_road = own ? trace_hash(&a->trace) : 0;
     a->live_node = -1;
+    a->live_at_asked = -1;
     return 1;
 }
 
@@ -72,14 +73,31 @@ void app_live_pick(App *a, int x, int y)
     if (a->live.state == LIVE_VIEW_RUNNING && live_client_pick(&a->live.client, x, y)) ++a->live_asked;
 }
 
-static int live_node_of(const App *a) { return a->road_made && a->node >= 0 ? a->node : 0; }
+/* the node the camera is at: the selected one of a track drawn here, the slider's of a whole or imported one */
+static int live_node_of(const App *a) { return a->kind != APP_KIND_TRACK ? a->live_along : a->road_made && a->node >= 0 ? a->node : 0; }
+
+/* where `node` is and the road's heading there: from the road made here, or for a whole or imported track as the game answered; 0 when not known (yet) */
+static int node_place(const App *a, int node, int32_t pos[3], int *heading)
+{
+    if (a->kind != APP_KIND_TRACK) {
+        if (a->live.client.at_node != node) return 0;
+        memcpy(pos, a->live.client.at_pos, 3 * sizeof *pos), *heading = a->live.client.at_heading;
+        return 1;
+    }
+    if (!a->road_made || node >= a->node_count) return 0;
+    memcpy(pos, a->nodes[node].position, 3 * sizeof *pos), *heading = a->nodes[node].heading;
+    return 1;
+}
 
 /* the orbit starts behind the selected node, looking down the road */
 static int free_camera(App *a)
 {
-    if (a->live.state != LIVE_VIEW_RUNNING || !a->road_made || a->node_count == 0) return 0;
+    int32_t pos[3];
+    int heading;
+    if (a->live.state != LIVE_VIEW_RUNNING) return 0;
     if (!a->live_free) {
-        live_orbit_start(&a->live_orbit, a->nodes[live_node_of(a)].heading * HEADING_RADIANS);
+        if (!node_place(a, live_node_of(a), pos, &heading)) return 0;
+        live_orbit_start(&a->live_orbit, heading * HEADING_RADIANS);
         a->live_free = 1;
         a->live_node = -1;   /* the next follow sends the chase again */
         memset(a->live_cam, 0, sizeof a->live_cam);
@@ -102,7 +120,11 @@ void app_live_zoom(App *a, double notches)
     if (free_camera(a)) live_orbit_zoom(&a->live_orbit, notches);
 }
 
-void app_live_follow(App *a) { a->live_free = 0; }
+void app_live_follow(App *a)
+{
+    if (a->live_free) a->live_node = -1;   /* the game's picture is the free camera's: the chase is sent again */
+    a->live_free = 0;
+}
 
 int app_live_poll(App *a, double now)
 {
@@ -131,13 +153,16 @@ int app_live_poll(App *a, double now)
             }
         }
         if (!own && a->live.client.nodes > 0 && a->live_along >= a->live.client.nodes) a->live_along = a->live.client.nodes - 1;   /* a cut made the road shorter */
-        const int node = own ? live_node_of(a) : a->live_along;
+        const int node = live_node_of(a);
+        int32_t pos[3];
+        int heading;
+        if (!own && node != a->live_at_asked && live_client_at(&a->live.client, node)) a->live_at_asked = node;
         if (!a->live_free) {
             if (node != a->live_node && live_client_chase(&a->live.client, node, 0)) a->live_node = node, a->live_chased = a->live.client.frames;
-        } else if (a->road_made && node < a->node_count) {
+        } else if (node_place(a, node, pos, &heading)) {
             if (node != a->live_node) a->live_orbit.shift_x = a->live_orbit.shift_z = 0;   /* another point selected: it is what the camera looks at */
             int32_t cam[5];
-            live_orbit_camera(&a->live_orbit, a->nodes[node].position, cam);
+            live_orbit_camera(&a->live_orbit, pos, cam);
             if ((node != a->live_node || memcmp(cam, a->live_cam, sizeof cam) != 0) && live_client_cam(&a->live.client, cam[0], cam[1], cam[2], cam[3], cam[4])) {
                 a->live_node = node;
                 memcpy(a->live_cam, cam, sizeof cam);
