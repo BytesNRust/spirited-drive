@@ -2,7 +2,9 @@
 /* The Need for Speed II SE reader on a made-up archive: a BIGF with cars' .dat and .geo members in mixed case, a repeated .dat, a police .dat of another size, and a
  * text file with an index. No byte here comes from a disc. `test_nfs2 write DIR` leaves a made-up disc (a folder and an .iso of it) for tests/studio_nfs2.sh. */
 #include "formats/nfs2.h"
+#include "formats/qfs.h"
 #include "iso_build.h"
+#include "nfs2_dash_build.h"
 #include "test.h"
 
 #include <stdint.h>
@@ -148,6 +150,27 @@ static int write_file(const char *path, const void *data, size_t size)
     return fclose(to) == 0 && ok;
 }
 
+/* the dashboards, packed as the disc keeps them: the F355's (DSH02), the digital one (DSH04) and the Mach III's (DSH05), bodywork in green */
+static int write_dashboards(const char *dir)
+{
+    static const struct { const char *name; int digital; } DASHES[] = { { "DSH02.QFS", 0 }, { "DSH04.QFS", 1 }, { "DSH05.QFS", 0 } };
+    static const char *const FOLDERS[] = { "disc/GameData/DashHud", "disc/GameData/DashHud/PC" };
+    char path[1024];
+    for (size_t i = 0; i < 2; i++) {
+        snprintf(path, sizeof path, "%s/%s", dir, FOLDERS[i]);
+        if (make_dir(path) != 0) return 0;
+    }
+    int ok = 1;
+    for (size_t i = 0; ok && i < sizeof DASHES / sizeof DASHES[0]; i++) {
+        size_t size = 0, packed_size = 0;
+        uint8_t *bank = nfs2_dash_bank(DASHES[i].digital, &size), *packed = malloc(qfs_compress_bound(size));
+        snprintf(path, sizeof path, "%s/disc/GameData/DashHud/PC/%s", dir, DASHES[i].name);
+        ok = packed != NULL && qfs_compress(bank, size, packed, qfs_compress_bound(size), &packed_size) == QFS_OK && write_file(path, packed, packed_size);
+        free(bank), free(packed);
+    }
+    return ok;
+}
+
 /* a disc of the made-up cars: the archive, the text and the textures of f355 and mcf1 (strd and ab have none) */
 static int write_disc(const char *dir)
 {
@@ -160,6 +183,7 @@ static int write_disc(const char *dir)
         snprintf(path, sizeof path, "%s/%s", dir, FOLDERS[i]);
         if (make_dir(path) != 0) return 0;
     }
+    if (!write_dashboards(dir)) return 0;
     snprintf(path, sizeof path, "%s/disc/GameData/Sim/CarData/CarData.viv", dir);
     if (!write_file(path, viv, viv_n)) return 0;
     snprintf(path, sizeof path, "%s/disc/FeData/PC/Text/Text.eng", dir);

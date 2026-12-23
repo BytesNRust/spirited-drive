@@ -209,12 +209,17 @@ static const char *const HELP_NFS2 =
     "usage: tnfs-studio nfs2 list DISC\n"
     "       tnfs-studio nfs2 track DISC TRnn PIECE [--donor SLOT] [--id ID] [--name NAME] [--data DIR] [--force]\n"
     "       tnfs-studio nfs2 import DISC COD PIECE [--donor CAR] [--id ID] [--name NAME] [--data DIR] [--port-data DIR] [--wheel-size PERCENT] [--force]\n"
+    "       tnfs-studio nfs2 dash DISC COD PIECE [--paint RRGGBB] [--data DIR] [--art DIR] [--force]\n"
     "DISC             your own Need for Speed II SE disc: the folder that holds GAMEDATA, or its .iso. Read only; list prints one line a car\n"
     "TRnn             track: a .COL under GAMEDATA/TRACKS/SE. The piece is a circuit with that road (bends, climbs, banking, width); its ground\n"
     "                 and roadside art are those of --donor SLOT, a track of your CD (default AL1). The id defaults to nfs2-trnn. Ramps too steep\n"
     "                 for the game are eased; a track that goes over itself is imported with a warning\n"
     "import           a new car piece in PIECE from the donor (--donor, default viper) with the car COD of the disc: mesh, wheels, picture,\n"
-    "                 colours, gearbox, torque and top speed; mass and sounds stay the donor's\n";
+    "                 colours, gearbox, torque and top speed; mass and sounds stay the donor's\n"
+    "dash             PIECE (a car piece or kit) gets its own cockpit: the car's dashboard, mirror and wheel from the disc, with the gear stick\n"
+    "                 and warning lights of the cockpit of the piece's dash_from car in --data\n"
+    "--paint RRGGBB   dash: the colour of the Mach III's bodywork (default A01818)\n"
+    "--art DIR        dash: also write DIR/<stem>.png, the dashboard in true colour on a 1344 x 576 canvas, to paint a wide one on\n";
 
 static const char *const HELP_OD1 =
     "usage: tnfs-studio od1 list DISC\n"
@@ -243,7 +248,7 @@ static const struct {
     { "car resize", HELP_CAR_RESIZE }, { "car texture", HELP_CAR_TEXTURE }, { "car wheel", HELP_CAR_WHEEL }, { "mod", HELP_MOD },
     { "mod pack", HELP_MOD },
     { "fam", HELP_FAM },            { "fam build", HELP_FAM },
-    { "nfs2", HELP_NFS2 },          { "nfs2 list", HELP_NFS2 },   { "nfs2 import", HELP_NFS2 }, { "nfs2 track", HELP_NFS2 },
+    { "nfs2", HELP_NFS2 },          { "nfs2 list", HELP_NFS2 },   { "nfs2 import", HELP_NFS2 }, { "nfs2 track", HELP_NFS2 }, { "nfs2 dash", HELP_NFS2 },
     { "od1", HELP_OD1 },            { "od1 list", HELP_OD1 },   { "od1 import", HELP_OD1 },
     { "gt2", HELP_GT2 },            { "gt2 list", HELP_GT2 },     { "gt2 import", HELP_GT2 },
     { "nfs3", HELP_NFS3 },          { "nfs3 list", HELP_NFS3 },   { "nfs3 import", HELP_NFS3 },   { "nfs3 track", HELP_NFS3 },

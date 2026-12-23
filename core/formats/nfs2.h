@@ -22,6 +22,8 @@ typedef struct {
  * The archive repeats its cars' .dat members; the first of each is the one taken. The member names are matched without regard to case. */
 int nfs2_viv_cars(const uint8_t *viv, size_t size, Nfs2Car *out, int cap, ExchangeError *err);
 
+/* the car's place in the disc's menu, which its menu name and its dashboard (DSHnn.QFS) go by; -1 when the car has none */
+int nfs2_menu_place(const char *code);
 /* The menu name of the car `code` from TEXT.<lang> into `name` (at most `cap` bytes with its end, plain ASCII with no ':' or ','). 1 when the file gives
  * one; 0 (name "") when the car is not one whose place in the file is known or the file is not a text file. */
 int nfs2_car_name(const uint8_t *text, size_t len, const char *code, char *name, size_t cap);

@@ -2,12 +2,14 @@
 #include "studio/nfs2.h"
 
 #include "formats/nfs2.h"
+#include "formats/nfs2_dash.h"
 #include "formats/nfs2_model.h"
 #include "formats/nfs2_physics.h"
 #include "formats/qfs.h"
 #include "iso/iso9660.h"
 #include "studio/car_import.h"
 #include "studio/car_new.h"
+#include "studio/dash_piece.h"
 #include "studio/disc_import.h"
 #include "studio/fsio.h"
 
@@ -26,6 +28,7 @@ enum { FILE_MOST = 16 << 20 /* the disc's largest here is under 250 KB */ };
 #define USAGE                                                                                                  \
     "usage: tnfs-studio nfs2 list DISC\n"                                                                      \
     "       tnfs-studio nfs2 import DISC COD PIECE [--donor CAR] [--id ID] [--name NAME] [--data DIR] [--port-data DIR] [--wheel-size PERCENT] [--force]\n" \
+    "       tnfs-studio nfs2 dash DISC COD PIECE [--paint RRGGBB] [--data DIR] [--art DIR] [--force]\n"                     \
     "       tnfs-studio nfs2 track DISC TRnn PIECE"
 
 typedef struct {
@@ -230,10 +233,70 @@ static int import(int argc, char **argv, ExchangeError *err)
     return ok;
 }
 
+static int make_cockpit(void *ctx, const uint8_t *donor, size_t size, int kmh, CockpitFiles *out, ExchangeError *err)
+{
+    return nfs2_cockpit(ctx, donor, size, kmh, out, err);
+}
+
+/* the car's dashboard bank off the disc: DSHnn, nn its place in the menu */
+static int read_dash(const char *path, const char *code, Nfs2Dash *out, ExchangeError *err)
+{
+    const int place = nfs2_menu_place(code);
+    if (place < 0) return exchange_fail(err, "'%s' has no dashboard on the disc", code), 0;
+    Disc disc;
+    if (!disc_open(path, &disc, err)) return 0;
+    char rel[64];
+    snprintf(rel, sizeof rel, "GAMEDATA/DASHHUD/PC/DSH%02d.QFS", place);
+    size_t size = 0;
+    uint8_t *qfs = disc_file(&disc, rel, &size);
+    const int ok = qfs != NULL ? nfs2_dash_read(qfs, size, out, err) : (exchange_fail(err, "%s: the disc has no dashboard for '%s' (%s)", path, code, rel), 0);
+    free(qfs);
+    if (disc.iso != NULL) iso_close(disc.iso);
+    return ok;
+}
+
+static int paint_of(const char *text, uint8_t rgb[3])
+{
+    if (strlen(text) != 6 || strspn(text, "0123456789abcdefABCDEF") != 6) return 0;
+    const unsigned long v = strtoul(text, NULL, 16);
+    rgb[0] = (uint8_t)(v >> 16), rgb[1] = (uint8_t)(v >> 8), rgb[2] = (uint8_t)v;
+    return 1;
+}
+
+/* `nfs2 dash`: the piece's own cockpit, the car's dashboard with what it lacks taken from the piece's dash_from's */
+static int dash_command(int argc, char **argv, ExchangeError *err)
+{
+    const char *path = NULL, *code = NULL, *piece = NULL, *data = "original", *art = NULL, *paint = "A01818";
+    int force = 0;
+    for (int i = 2; i < argc; ++i) {
+        const int has_value = i + 1 < argc;
+        if (strcmp(argv[i], "--data") == 0 && has_value) data = argv[++i];
+        else if (strcmp(argv[i], "--art") == 0 && has_value) art = argv[++i];
+        else if (strcmp(argv[i], "--paint") == 0 && has_value) paint = argv[++i];
+        else if (strcmp(argv[i], "--force") == 0) force = 1;
+        else if (argv[i][0] != '-' && path == NULL) path = argv[i];
+        else if (argv[i][0] != '-' && code == NULL) code = argv[i];
+        else if (argv[i][0] != '-' && piece == NULL) piece = argv[i];
+        else return exchange_fail(err, "unexpected argument '%s'; %s", argv[i], USAGE), 0;
+    }
+    if (piece == NULL) return exchange_fail(err, USAGE), 0;
+    uint8_t rgb[3];
+    if (!paint_of(paint, rgb)) return exchange_fail(err, "--paint '%s' is not a colour as RRGGBB", paint), 0;
+    Nfs2Dash dash;
+    if (!read_dash(path, code, &dash, err)) return 0;
+    if (strcasecmp(code, "mach") == 0) nfs2_dash_paint(&dash, rgb);   /* its bodywork alone is drawn in green */
+    char stem[64] = "";
+    int ok = piece_dash_write(piece, data, force, make_cockpit, &dash, stem, sizeof stem, err);
+    if (ok && art != NULL) ok = dash_art_write(art, stem, nfs2_dash_template(&dash), NFS2_ART_W, NFS2_ART_H, err);
+    nfs2_dash_free(&dash);
+    return ok;
+}
+
 int nfs2_command(int argc, char **argv, ExchangeError *err)
 {
     if (argc == 3 && strcmp(argv[1], "list") == 0) return list(argv[2], err);
     if (argc >= 2 && strcmp(argv[1], "import") == 0) return import(argc, argv, err);
+    if (argc >= 2 && strcmp(argv[1], "dash") == 0) return dash_command(argc, argv, err);
     if (argc >= 2 && strcmp(argv[1], "track") == 0) return nfs2_track_command(argc, argv, err);
     exchange_fail(err, USAGE);
     return 0;

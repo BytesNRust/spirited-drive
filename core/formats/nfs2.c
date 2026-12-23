@@ -74,13 +74,18 @@ int nfs2_viv_cars(const uint8_t *viv, size_t size, Nfs2Car *out, int cap, Exchan
     return n;
 }
 
+int nfs2_menu_place(const char *code)
+{
+    for (size_t i = 0; i < sizeof MENU / sizeof MENU[0]; i++)
+        if (strcasecmp(MENU[i], code) == 0) return (int)i;
+    return -1;
+}
+
 int nfs2_car_name(const uint8_t *text, size_t len, const char *code, char *name, size_t cap)
 {
     if (cap == 0) return 0;
     name[0] = '\0';
-    int place = -1;
-    for (size_t i = 0; i < sizeof MENU / sizeof MENU[0]; i++)
-        if (strcasecmp(MENU[i], code) == 0) place = (int)i;
+    const int place = nfs2_menu_place(code);
     if (place < 0 || len < TEXT_ENTRY) return 0;
     const uint32_t first = le32(text + TEXT_OFFSET);   /* the first string: where the index ends */
     const size_t entries = first / TEXT_ENTRY;

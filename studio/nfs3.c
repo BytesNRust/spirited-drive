@@ -588,21 +588,6 @@ static int read_dash(const char *path, const char *code, Nfs3Dash *out, Exchange
     return ok;
 }
 
-static int write_template(const char *dir, const char *stem, const Nfs3Dash *dash, ExchangeError *err)
-{
-    char path[1400];
-    snprintf(path, sizeof path, "%s/%s.png", dir, stem);
-    uint8_t *art = nfs3_dash_template(dash), *png = NULL;
-    size_t n = 0;
-    int ok = art != NULL && png_write_rgba(art, NFS3_ART_W, NFS3_ART_H, &png, &n) == PNG_OK;
-    if (!ok)
-        exchange_fail(err, "out of memory");
-    else
-        ok = fsio_write_file(path, png, n, 1, err);
-    free(art), free(png);
-    return ok;
-}
-
 /* `nfs3 dash`: the piece's own cockpit, the car's dashboard with what it lacks taken from the piece's dash_from's */
 static int dash_command(int argc, char **argv, ExchangeError *err)
 {
@@ -624,7 +609,7 @@ static int dash_command(int argc, char **argv, ExchangeError *err)
     if (!read_dash(path, code, &dash, err)) return 0;
     char stem[64] = "";
     int ok = piece_dash_write(piece, data, force, make_cockpit, &dash, stem, sizeof stem, err);
-    if (ok && art != NULL) ok = write_template(art, stem, &dash, err);
+    if (ok && art != NULL) ok = dash_art_write(art, stem, nfs3_dash_template(&dash), NFS3_ART_W, NFS3_ART_H, err);
     nfs3_dash_free(&dash);
     return ok;
 }
