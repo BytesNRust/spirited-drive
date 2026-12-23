@@ -8,6 +8,7 @@
 #include "formats/nfs3_model.h"
 #include "formats/pbs.h"
 #include "formats/pdn.h"
+#include "formats/psx_vag.h"
 
 #include <stdint.h>
 
@@ -18,6 +19,8 @@ int disc_physics(const char *piece, const char *stem, DiscPhysics apply, const v
 int disc_card_set(const char *piece, const char *key, const char *value, ExchangeError *err);
 /* the car's colours (`m->paints`) as the card's Color choices and the masks of the body's texture `stem`; nothing to do with one colour */
 int disc_apply_paints(const char *piece, const char *stem, const Nfs3Model *m, ExchangeError *err);
+/* a sample of the disc's as the piece's `rel`: a 16-bit mono WAV at its own rate. A `loop` (the engine) is closed so it repeats without a click. */
+int disc_put_wav(const char *piece, const char *rel, const PsxVag *v, int loop, ExchangeError *err);
 /* car import of the model into the piece: mesh, wheels, scale, picture and paint shades. The source files it writes in the piece are removed again. */
 int disc_import_model(const char *piece, const char *donor, const char *data, const char *wheel_size, const Nfs3Model *m, ExchangeError *err);
 

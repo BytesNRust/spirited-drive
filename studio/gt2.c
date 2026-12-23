@@ -4,6 +4,7 @@
 #include "formats/gt2_car_model.h"
 #include "formats/gt2_cars.h"
 #include "formats/gt2_physics.h"
+#include "formats/gt2_sound.h"
 #include "formats/gt2_vol.h"
 #include "formats/mod_ini.h"
 #include "iso/iso9660.h"
@@ -185,6 +186,35 @@ static void apply_physics(const char *piece, const char *stem, const Gt2Car *car
     if (!disc_physics(piece, stem, apply_car, car, &why)) fprintf(stderr, "%s; the car keeps the donor's physics\n", why.message);
 }
 
+/* the car's engine: the mid-revs loop of its sound on or off the throttle, whichever has more of them (the game pitches one loop by the revs). The two of a car
+ * with none of its own have two zones: it keeps the donor's sounds, as does one whose file cannot be read. */
+static int put_engine(const char *path, int sound_id, const char *piece, ExchangeError *err)
+{
+    Disc d = { 0 };
+    if (!disc_open(path, &d, err)) return disc_close(&d), 0;
+    uint8_t *es[2] = { NULL, NULL };
+    Gt2Loop loop, best;
+    int best_zones = 2;
+    for (int i = 0; i < 2; i++) {
+        char name[GT2_VOL_PATH];
+        snprintf(name, sizeof name, "engine/%05d_%c0.es", sound_id, i ? 'n' : 't');
+        const Gt2VolEntry *e = gt2_vol_find(&d.vol, name);
+        size_t len = 0;
+        ExchangeError ignored = { { 0 } };
+        if (e != NULL) es[i] = gt2_vol_get(&d.vol, e, &len, &ignored);
+        const int zones = es[i] != NULL ? gt2_sound_loop(es[i], len, &loop) : 0;
+        if (zones > best_zones) best = loop, best_zones = zones;
+    }
+    int ok = 1;
+    if (best_zones > 2) {
+        const PsxVag v = { "", best.rate, best.data, best.size };
+        ok = disc_put_wav(piece, "engine.wav", &v, 1, err);
+    }
+    free(es[0]), free(es[1]);
+    disc_close(&d);
+    return ok;
+}
+
 static int import(int argc, char **argv, ExchangeError *err)
 {
     const char *disc = NULL, *code = NULL, *piece = NULL, *donor = "viper", *id = NULL, *name = NULL, *data = "original", *port = "data", *wheel_size = "100";
@@ -226,7 +256,8 @@ static int import(int argc, char **argv, ExchangeError *err)
                          "--port-data", (char *)port, "--force" };
     const int new_argc = (int)(sizeof new_argv / sizeof new_argv[0]) - (force ? 0 : 1);
     const int ok = car_command(new_argc, new_argv, err) && disc_import_model(piece, donor, data, wheel_size, &model, err) &&
-                   disc_apply_paints(piece, stem, &model, err);
+                   disc_apply_paints(piece, stem, &model, err) &&
+                   put_engine(disc, car.sound_id, piece, err);
     if (ok) apply_physics(piece, stem, &car);
     nfs3_model_free(&model);
     return ok;

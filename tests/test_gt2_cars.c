@@ -65,6 +65,7 @@ static void make(void)
     uint8_t *e = rec[T_ENGINE];
     for (int i = 0; i < 16; i++) w16(e + 0x0C + 2 * i, 0xffff);
     w16(e + 0x0C, 900); w16(e + 0x0E, 1300); w16(e + 0x10, 1000); /* 0.01 kgf m */
+    w16(e + 0x0A, 41);   /* its sound: engine/00041_*.es */
     e[0x3B] = 10; e[0x3C] = 40; e[0x3D] = 70;                  /* x 100 rpm */
     e[0x4B] = 3; e[0x3A] = 70; w16(e + 0x2E, 100);
     rec[T_DRIVE][8] = 1;   /* front wheels */
@@ -98,6 +99,7 @@ static void reads_a_car(void)
     CHECK(c->n_gears == 5);
     NEAR(c->reverse, 3.214); NEAR(c->gears[0], 3.416); NEAR(c->gears[4], 0.775); NEAR(c->final_drive, 4.105);
     CHECK(c->n_torque == 3);
+    CHECK(c->sound_id == 41);
     NEAR(c->rpm[1], 4000); NEAR(c->torque_nm[1], 1300 * 0.0980665);
     NEAR(c->redline_rpm, 7000);
     NEAR(c->tire_radius_m, 14 * 0.0254 / 2 + 0.175 * 0.65);
