@@ -2,6 +2,7 @@
 #include "viewer/drive_menu.h"
 
 #include "viewer/drive_audio.h"
+#include "game/frontend/menu_audio.h"
 #include "viewer/track_viewer.h"
 #include "game/frontend/link_game.h"
 #include "game/frontend/lunar_pause.h"
@@ -154,7 +155,9 @@ static void call(void *ctx, uint32_t address)
         if (c->m->words != NULL) c->m->words->music_started = c->w->unknown_4c5cca;
         if (c->m->music_start != NULL) c->m->music_start(c->m->music_user);
         break;
-    default: break;  /* the menu's own sounds and music, the network and the screen modes: not in --drive */
+    case 0x4648dc: menu_audio_race_menu(1); break;
+    case 0x4649c8: menu_audio_race_menu(0); break;
+    default: break;  /* the network and the screen modes: not in --drive */
     }
 }
 
@@ -250,11 +253,12 @@ static void palette(void *ctx, uint8_t *to, const uint8_t *from, int16_t count)
 }
 
 /* 0044f534: the replay's request (00513738); 004015dc and 00423d28: the option screens, which keep their words in the
- * settings block 00524df9 (config.dat's image from +9), so it goes there and back around them; the sounds are not here */
+ * settings block 00524df9 (config.dat's image from +9), so it goes there and back around them; 0046492c: a menu sound */
 static void number(void *ctx, uint32_t address, int32_t value)
 {
     MenuCtx *c = ctx;
     if (address == 0x44f534 && c->m->replay != NULL && c->m->replay->recording != NULL) race_replay_request(&c->m->replay->dir, value);
+    if (address == 0x46492c) menu_audio_sound(value);
     if (address != 0x4015dc && address != 0x423d28) return;
     uint8_t *const block = config_current()->image + SETTINGS_AT;
     memcpy(block, c->w->settings, RACE_MENU_SETTINGS);
