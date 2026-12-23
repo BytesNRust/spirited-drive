@@ -47,4 +47,17 @@ lib "ui-rect:library_thumb_held" 90
 rc=$?
 [ "$rc" = 0 ] || fail "the picture did not show once read (status $rc): $(tail -3 "$work/log")"
 kill "$writer" 2>/dev/null
+
+# a card hidden by the search while its picture is read: the read still ends, and Studio is at rest again (a step looking for a missing widget gives up)
+ws="$work/hidden"
+mkdir -p "$ws/cars/held" "$ws/cars/quick"
+printf 'name=Held\n' >"$ws/cars/held/mod.ini"
+printf 'name=Quick\n' >"$ws/cars/quick/mod.ini"
+mkfifo "$ws/cars/held/card.png"
+(sleep 3; cat "$(dirname "$0")/../editor/art/empty_car/card.png" >"$ws/cars/held/card.png") &
+writer=$!
+lib "ui-click:library_search,ui-text:Quick,ui-rect:nothing_here" 90
+rc=$?
+[ "$rc" = 1 ] && grep -q "ui-rect:nothing_here: no such widget drawn" "$work/log" || fail "a hidden card's picture kept Studio busy (status $rc): $(tail -3 "$work/log")"
+kill "$writer" 2>/dev/null
 [ "$failures" = 0 ]
