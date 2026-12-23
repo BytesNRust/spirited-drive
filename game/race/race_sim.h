@@ -113,6 +113,9 @@ void race_field_counts(RaceField *field, int traffic, int police, uint32_t track
 enum { TRAFFIC_AMOUNT_ORIGINAL = 0, TRAFFIC_AMOUNT_LESS = 1, TRAFFIC_AMOUNT_NONE = 2, TRAFFIC_LESS_CARS = 3 };
 int race_field_settings(RaceField *field, int traffic_amount, int no_police, int linked);
 
+/* port (the mode's file's pursuit), after race_field_settings: a head to head with its police car has RACE_POLICE_MOST of them and at most two of traffic; 1 if so */
+int race_field_pursuit(RaceField *field, int pursuit, int linked);
+
 /* `field`'s cars on `tri`, the human's specs (the decompressed PBS) in slot
  * 0, entered as 00440858 does. */
 void race_sim_start_field(RaceSim *sim, const Tri *tri, const char *stem, const CarSpecs *specs,

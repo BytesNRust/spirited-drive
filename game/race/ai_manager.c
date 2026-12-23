@@ -1,4 +1,5 @@
 #include "game/race/car_registry.h"
+#include "game/sys/port_log.h"
 #include "game/race/ai_manager.h"
 
 #include "game/gfx/x86_int.h"
@@ -38,7 +39,8 @@ enum {
     POLICE_AHEAD = 0x32,         /* nodes ahead of the first car the police car is placed */
     POLICE_SPOT = 1,             /* node +0x1a: the police car may be placed here */
     POLICE_FAR_SIDE = 2,         /* node +0x1a: at the left barrier */
-    POLICE_STAYS = 4             /* node +0x1a: leaves +0x176 bit 1 clear */
+    POLICE_STAYS = 4,            /* node +0x1a: leaves +0x176 bit 1 clear */
+    PATROL_ONE_WAITS_IN = 5      /* port (pursuit) */
 };
 
 enum {
@@ -359,12 +361,50 @@ static void place_police_car(RaceState *race, Car *cop, const Car *first, int32_
     if (!(spot->unknown_1a & POLICE_STAYS)) cop->flags_176[0] |= 2;
 }
 
+int32_t race_patrol_node(int32_t loop_nodes, int i, int patrols, uint32_t draw)
+{
+    const int32_t part = loop_nodes / (patrols + 1);
+    return part * (i + 1) + (int32_t)((draw & 0xffffu) * (uint32_t)(part / 4) >> 16) - part / 8;
+}
+
+/* port (pursuit): every patrol out once, spread over the track, the way of travel alternating, one in five waiting at the road's side */
+static void place_patrols(RaceState *race)
+{
+    if (race->police_node == INT32_MAX) return;   /* placed: ai_setup.c's police_node is a new race's again */
+    race->police_node = INT32_MAX;
+    const Car *first = race->cars[0];
+    const TriNode start = race_node(race, 0);
+    int placed = 0;
+    for (int32_t slot = race_police_slot(race); slot < RACE_CARS && race_is_police(race, slot); slot++) {
+        Car *cop = race->cars[slot];
+        if (cop == NULL) continue;  /* port guard */
+        int32_t at = race_patrol_node(race->loop_nodes, placed, race->cops, race_random(race));
+        if (at >= (int32_t)race->tri->node_count) at = (int32_t)race->tri->node_count - 1;
+        const TriNode spot = race_node(race, at);
+        const int waits = (race_random(race) * PATROL_ONE_WAITS_IN >> 16) == 0;
+        const int32_t lane = (start.flags[0] >> 4) == 0 ? 1 : placed & 1;
+        cop->zone = first->zone;
+        cop->flags_175 &= 0xdb;
+        cop->flags_176[0] &= 0x87;
+        ai_respawn(cop, race, at, lane, waits ? (spot.right_barrier << 13) - cop->body_extent_a : 0, 0);
+        cop->flags_51a |= ACTIVE;
+        if (waits) cop->flags_176[0] |= 2;
+        port_log("pursuit: patrol in slot %d at node %d%s\n", slot, at, waits ? ", waiting" : "");
+        placed++;
+    }
+    port_log("pursuit: %d patrols\n", placed);
+}
+
 void ai_place_police(RaceState *race)
 {
     if (race->ai.params[POLICE_SWITCH] == 0 || race->unknown_4fb7d4 == 1) return;
     const Car *first = race->cars[0];
     const int32_t node = first->node;
     if (node > race->loop_nodes) ai_release_cops(race, 1);
+    if (race->cops > 1) {
+        place_patrols(race);
+        return;
+    }
     if (node <= race->police_node) return;
     Car *cop = race->cars[race_police_slot(race)];
     if (cop == NULL) return;  /* port guard: a field without the police car (--drive --racers 2) leaves slot 2 empty */

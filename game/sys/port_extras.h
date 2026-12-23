@@ -74,6 +74,7 @@ typedef struct {
     int paint_shine;    /* PAINT_SHINE_*: Customize Spirited Drive's Body shine, the envmap's strength on the cars' paint (body_shine 4); glass and lamps as they are.
                          * Restomod's own, Off in the other modes. Full. Last, after pad_keyboard. */
     int no_police;      /* 0/1: the head-to-head without its police car (race_field_settings). Restomod's own. Last, after paint_shine. */
+    int pursuit;        /* 0/1: the head-to-head with five police cars (race_field_pursuit). Restomod's own; no menu row yet. */
     int traffic_amount; /* TRAFFIC_AMOUNT_*: the head-to-head's traffic, Original (the default), Less or None. Restomod's own. Last. */
 } PortExtras;
 
