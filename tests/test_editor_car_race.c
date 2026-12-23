@@ -441,6 +441,37 @@ static void test_studio_settings(void)
     CHECK(car_race_temp_remove(temp2));
 }
 
+/* a drive nobody changed anything in gives Studio no settings of its own, whatever the game rewrites by itself (port.cfg moved into the mode's file, camera_kind, config.dat from the CD) */
+static void test_studio_unchanged(void)
+{
+    char temp[1024], user[1100], mine[1100], why[300], path[1300], port[900], both[2000];
+    CHECK(car_race_temp(temp, sizeof temp, user, sizeof user, why, sizeof why));
+    snprintf(mine, sizeof mine, "%s/prefs/game-settings", temp);
+    car_race_set_studio(mine);
+    const RaceLook look = car_race_look_default();
+    CHECK(car_race_user_files(user, 0, &look, why, sizeof why) && car_race_studio_settings(user, why, sizeof why));
+    snprintf(path, sizeof path, "%s/port.cfg", user);
+    read_all(path, port, sizeof port);
+    CHECK(remove(path) == 0);
+    put(user, "port.cfg", "profile=restomod\npsx_dir=\n");
+    char mode[900];
+    snprintf(path, sizeof path, "%s/restomod.cfg", user);
+    read_all(path, mode, sizeof mode);
+    snprintf(both, sizeof both, "%scamera_kind=0\n%s", mode, port);
+    put(user, "restomod.cfg", both);
+    put(user, "config.dat", "from-the-cd");
+    CHECK(car_race_studio_keep(user, why, sizeof why));
+    CHECK(!car_race_studio_own());
+
+    CHECK(car_race_studio_settings(user, why, sizeof why));   /* the next run: now one setting changes */
+    snprintf(both, sizeof both, "%shud_units=imperial\n", mode);
+    put(user, "restomod.cfg", both);
+    CHECK(car_race_studio_keep(user, why, sizeof why));
+    CHECK(car_race_studio_own());
+    CHECK(car_race_temp_remove(temp));
+    car_race_set_studio("");
+}
+
 /* The Drive settings of Studio's Settings window: the installed game's until Studio has its own; its own copied from one of the installed game's modes, or dropped again */
 static void test_studio_from_installed(void)
 {
@@ -1243,6 +1274,7 @@ int main(int argc, char **argv)
         test_player_dir();
         test_player_options();
         test_studio_settings();
+    test_studio_unchanged();
     test_studio_from_installed();
         test_log();
         test_ppm();
