@@ -364,6 +364,8 @@ bool platform_forces_open(int device);
 void platform_forces_close(void);
 void platform_forces_jolt(int strength, int direction, int ms);
 void platform_forces_buffeting(int level);
+/* port (wheel_forces): a wheel's short back-and-forth shake (strength 0..100) that dies away in `ms` */
+void platform_forces_knock(int strength, int ms);
 void platform_forces_vibration(int axis, int a, int b, int c);
 void platform_forces_vibration_clear(int axis);
 void platform_forces_vector(int x, int y);

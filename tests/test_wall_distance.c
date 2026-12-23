@@ -4,6 +4,7 @@
 #include "formats/track_gen.h"
 #include "formats/track_template.h"
 #include "formats/tri.h"
+#include "game/race/car_vertical.h"
 #include "game/race/car_walls.h"
 #include "game/race/race_state.h"
 #include "test.h"
@@ -24,6 +25,37 @@ enum {
 };
 
 static int wall_kind;   /* 0 hard, 1 soft */
+
+static int knocks, knock_strength;
+static void knock(void *user, int32_t strength, int32_t ms) { (void)user, (void)ms; knocks++, knock_strength = strength; }
+static void tone(void *user, int32_t strength, int32_t from, int32_t time) { (void)user, (void)strength, (void)from, (void)time; }
+static int32_t wheel(void *user) { (void)user; return 1; }
+
+/* a wheel's knock through the race's own steps: a fast car running into the wall at a small angle, then one coming down from a jump */
+static void knocks_on_a_wheel(RaceState *race, int32_t past_the_wall)
+{
+    Car *car = calloc(1, sizeof *car);
+    if (car == NULL) { CHECK(0); return; }
+    race->effects = 1;
+    race->sounds.wheel = wheel, race->sounds.knock = knock, race->sounds.tone = tone;
+    const TriNode n = race_node(race, AT);
+    car->node = AT;
+    car->half_width = car->half_length = HALF_WIDTH;
+    car->tick_scale = 0x10000;
+    car->x = n.position.x + past_the_wall, car->y = n.position.y, car->z = n.position.z;
+    car->velocity_x = 3 * 0x10000, car->velocity_z = 40 * 0x10000;
+    race->viewed = car->player;
+    knocks = 0;
+    car_walls(car, race);
+    CHECK_EQ_INT(knocks, 1);
+    CHECK_EQ_INT(knock_strength, 0x64);
+    car->x = n.position.x, car->y = n.position.y;
+    car->velocity_x = car->velocity_y = 0;
+    car->airborne_ticks = 15;
+    car_vertical(car, race, 1);
+    CHECK_EQ_INT(knocks, 2);
+    free(car);
+}
 
 /* whether the wall pushes a car at node AT, `across` (16.16, negative left) from the centre line, heading along the road, back towards the road */
 static int pushed_back(RaceState *race, int32_t across)
@@ -77,6 +109,7 @@ static void wall_at(double metres, int32_t out[2])
         CHECK_EQ_INT(n.right_barrier - n.right_verge, (int)(8 * metres));
         out[0] = first_push(race, -1);
         out[1] = first_push(race, 1);
+        knocks_on_a_wheel(race, WIDTH * EIGHTH + out[1]);
     } else {
         CHECK(0);
     }

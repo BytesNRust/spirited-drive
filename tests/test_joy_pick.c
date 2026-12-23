@@ -323,6 +323,8 @@ static void test_road_and_impacts_scale_their_own_effects(void)
     CHECK_EQ_INT(motor_low, HALF);
     platform_forces_buffeting(100);                       /* a crash's shake is a kick too */
     CHECK_EQ_INT(motor_low, HALF);
+    platform_forces_knock(50, 300);                       /* and a hit's knock: half of the half */
+    CHECK(motor_low > 0 && motor_low < HALF);
     platform_forces_vibration(0, 100, 100, 10);
     CHECK_EQ_INT(motor_high, FULL);
     platform_forces_close();

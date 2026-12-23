@@ -246,6 +246,13 @@ static void jolt_tone(void *user, int32_t strength, int32_t direction, int32_t m
     platform_forces_jolt(strength, direction, ms);
 }
 
+static void knock_wheel(void *user, int32_t strength, int32_t ms)
+{
+    (void)user;
+    if (quiet()) return;
+    platform_forces_knock(strength, ms);
+}
+
 static void buffet(void *user, int32_t speed, int32_t kick)
 {
     (void)speed, (void)kick;
@@ -343,6 +350,7 @@ void drive_joy_install(RaceState *race)
     race->sounds.torque = torque;   /* the device is asked when it sends: a wheel picked later in the race takes it, a stick and a pad ignore it */
     race->sounds.force_release = release;
     race->sounds.wheel = on_wheel;
+    race->sounds.knock = knock_wheel;
     race->sounds.vibration = vibration;
     race->sounds.vibration_clear = vibration_clear;
     race->sounds.forces_enable = enable;

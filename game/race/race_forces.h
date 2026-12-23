@@ -21,10 +21,17 @@ typedef struct RaceForces {
 void race_jolt(RaceForces *f, int32_t clock, int32_t viewed, int32_t player_a, int32_t x, int32_t impulse,
                const RaceSounds *sounds);
 
-/* port (wall_hit_ffb): a car's hit on a wall or fence, felt by the followed car: `hit` is its speed into the wall (car_walls.c's), `right` the wall's side.
- * None below 0x60000 (a graze: the scrape tone covers it); else a push by its size, as a car-to-car hit's (strength 0x50 / 0x5a / 0x64, time 150 / 200 /
- * 280 ms), from the wall's side. Nothing when the race has no effects. */
-void race_wall_jolt(const RaceState *race, int32_t hit, int right);
+/* port (wall_hit_ffb): a hit against the track's wall, `hit` the car's speed into it and `speed` its whole speed (16.16 m/s), `right` its side.
+ * A stick or a pad: none below a `hit` of 0x60000 (a graze: the scrape tone covers it), else a push by its size, as a car-to-car hit's (strength
+ * 0x50 / 0x5a / 0x64, time 150 / 200 / 280 ms), from the wall's side. A wheel: none below a `hit` of 0x20000 (sliding along the wall), else that
+ * push and a knock (sounds.knock) by `speed`. Nothing when the race has no effects. */
+void race_wall_jolt(const RaceState *race, int32_t hit, int32_t speed, int right);
+
+/* port (wheel_forces): a wheel's push from the front and a knock as a car lands from a jump, by its speed. Nothing on a stick or a pad. */
+void race_landing_jolt(const RaceState *race, int32_t speed);
+
+/* port: the car's speed over the ground (16.16 m/s, near enough): what sizes a knock */
+int32_t race_impact_speed(const Car *car);
 
 /* 0043d120 (watcall eax on; all registers kept): the buffeting. Off (on 0)
  * while 004fcdd4 (force_off) is set: 0043cbf4 (race_forces_clear). On while
@@ -32,7 +39,7 @@ void race_wall_jolt(const RaceState *race, int32_t hit, int right);
  * The race's buffet op is it with 1, force_release with 0. */
 void race_buffet(RaceState *race, int32_t on);
 
-/* port (wheel_forces): a wheel has no buffeting in a crash (an endless shake until the car is back on the road): race_buffet gives it one jolt, and this one for each
+/* port (wheel_forces): a wheel has no buffeting in a crash (an endless shake until the car is back on the road): race_buffet gives it one jolt, and this one (with a knock) for each
  * blow the tumbling car takes. Nothing on a stick or a pad, or when the race has no effects. */
 void race_bounce_jolt(const RaceState *race);
 
