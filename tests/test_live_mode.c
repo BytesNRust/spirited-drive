@@ -46,11 +46,14 @@ static void command_data(uint8_t type, const uint8_t *data, size_t size)
     }
 }
 
-/* the next reply line (the game's log goes to the same pipe: passed over); 0 at its end */
+/* the track's node count, as the view says it before its first picture */
+static unsigned track_nodes;
+
+/* the next reply line (the game's log goes to the same pipe: passed over, and the node count kept); 0 at its end */
 static int reply(char *line, int cap)
 {
     while (fgets(line, cap, from_game) != NULL)
-        if (strncmp(line, "live:", 5) == 0) return 1;
+        if (strncmp(line, "live:", 5) == 0 && sscanf(line, "live:nodes %u", &track_nodes) != 1) return 1;
     return 0;
 }
 
@@ -292,6 +295,7 @@ int main(int argc, char **argv)
     CHECK(reply(line, sizeof line));
     CHECK(strncmp(line, "live:frame ", 11) == 0);
     CHECK_EQ_INT(live_frame_read(shm.data, &seen, first, cap, &w, &h), 1);
+    CHECK(track_nodes > NODE);
     CHECK_EQ_INT(w * 480, h * 854);   /* 16:9, whatever the player's format says */
     uint8_t *const want = screenshot(shot, w, h);
     CHECK(want != NULL);
