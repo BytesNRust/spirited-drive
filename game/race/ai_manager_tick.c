@@ -4,6 +4,7 @@
 #include "game/race/ai_lanes.h"
 #include "game/race/ai_police.h"
 #include "game/race/ai_zones.h"
+#include "game/race/pursuit.h"
 #include "game/sys/fixed_math.h"
 
 enum {
@@ -281,6 +282,7 @@ void ai_manager_tick(RaceState *race)
         }
     }
     if (!(race->track_flags & MANAGER_OFF)) ai_place_police(race);
+    if (race->cops > 1) pursuit_step(race);   /* port (pursuit) */
     int32_t counts[SLOTS + 1] = { 0 };          /* [8]: the original's counts reach one past, into a row it resets */
     uint32_t covered[RACE_CARS] = { 0 };     /* port guard: the original leaves gone cars' words unset; never read */
     cover_slots(race, covered, counts);

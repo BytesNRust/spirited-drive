@@ -616,6 +616,10 @@ static void aim_speed(Car *car, RaceState *race, const Car *first, int32_t leade
         car->ai_target_speed = pursuit_speed(race, car, car->index);
         return;
     }
+    if ((car->flags_174 & RACER) && race->cops > 1 && pursuit_held(race, car->index)) {   /* port (pursuit): stopped by a patrol */
+        car->ai_target_speed = 0;
+        return;
+    }
     if (car->flags_175 & ONCOMING) {
         car->ai_target_speed = ai_scale_speed(car, -ai_leader_speed(car, race));
         return;
