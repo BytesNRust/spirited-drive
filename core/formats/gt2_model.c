@@ -9,7 +9,7 @@ enum {
     WHEELS_AT = 0x10, WHEELS_AT_LONG = 0x20, WHEEL = 8, AFTER_WHEELS = 0x828, LOD_COUNT_HEAD = 28,
     LOD_COUNTS = 12, LOD_TEXTURED = 4 + 44 + 16, LOD_SCALE = 4, SCALE_BASE = 16, SCALE_MOST = 8, VERTEX = 8, NORMAL = 4, FACE = 16, FACE_UV = 12,
     FIXED_ONE = 4096,
-    PALETTES_AT = 0x20, PAINT_STRIDE = 0x240, SHEET_AT = 0x43A0, SHEET_BYTES = GT2_SHEET_W / 2 * GT2_SHEET_H
+    PALETTES_AT = 0x20, LIGHTS_AT = PALETTES_AT + 32 * GT2_PALETTES, PAINT_STRIDE = 0x240, SHEET_AT = 0x43A0, SHEET_BYTES = GT2_SHEET_W / 2 * GT2_SHEET_H
 };
 
 /* a place in the file; `ok` falls when a read would run past its end */
@@ -133,6 +133,7 @@ int gt2_picture_read(const uint8_t *cdp, size_t len, Gt2Picture *out, ExchangeEr
     for (int i = 0; i < paints; i++)
         for (int p = 0; p < GT2_PALETTES; p++)
             for (int k = 0; k < 16; k++) out->palettes[i][p][k] = (uint16_t)u16le(cdp + PALETTES_AT + PAINT_STRIDE * i + 32 * p + 2 * k);
+    for (int p = 0; p < GT2_PALETTES; p++) out->lights[p] = (uint16_t)u16le(cdp + LIGHTS_AT + 2 * p);
     for (int y = 0; y < GT2_SHEET_H; y++)
         for (int x = 0; x < GT2_SHEET_W; x++) {
             const uint8_t b = cdp[SHEET_AT + (size_t)y * (GT2_SHEET_W / 2) + x / 2];

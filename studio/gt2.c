@@ -135,6 +135,19 @@ int gt2_disc_cars(const char *path, DiscCar *out, int cap, ExchangeError *err)
     return count;
 }
 
+/* the night's picture (.cnp) marks the lamps the day's does not; a car without one keeps the day's */
+static void add_night_lamps(const Disc *d, const char *code, Gt2Picture *picture)
+{
+    static Gt2Picture night;
+    ExchangeError ignored = { { 0 } };
+    const Gt2VolEntry *e = car_file(d, code, "cnp");
+    size_t len = 0;
+    uint8_t *cnp = e != NULL ? gt2_vol_get(&d->vol, e, &len, &ignored) : NULL;
+    if (cnp != NULL && gt2_picture_read(cnp, len, &night, &ignored))
+        for (int p = 0; p < GT2_PALETTES; p++) picture->lights[p] |= night.lights[p];
+    free(cnp);
+}
+
 /* the disc's car `code` (whatever its case) as what car import takes; `car` gets its record */
 static int read_model(const char *path, const char *code, Nfs3Model *model, Gt2Car *car, ExchangeError *err)
 {
@@ -153,7 +166,7 @@ static int read_model(const char *path, const char *code, Nfs3Model *model, Gt2C
     if (ok) *car = *found, cdo = gt2_vol_get(&d.vol, car_file(&d, found->code, "cdo"), &cdo_len, err);
     if (cdo != NULL) cdp = gt2_vol_get(&d.vol, car_file(&d, found->code, "cdp"), &cdp_len, err);
     ok = cdp != NULL && gt2_mesh_read(cdo, cdo_len, &mesh, err) && gt2_picture_read(cdp, cdp_len, &picture, err) &&
-         gt2_car_model_make(&mesh, &picture, car->tire_radius_m, model, err);
+         (add_night_lamps(&d, found->code, &picture), 1) && gt2_car_model_make(&mesh, &picture, car->tire_radius_m, model, err);
     gt2_mesh_free(&mesh);
     free(cdo), free(cdp);
     disc_close(&d);

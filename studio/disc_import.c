@@ -67,13 +67,13 @@ static int mask_write(const char *piece, const char *stem, const char *material,
     return ok;
 }
 
-/* the disc's colours as the card's Color choices: the masks say which texels of the body's one texture they paint. A glass of its own
- * has its mask with or without colours */
+/* the disc's colours as the card's Color choices: the masks say which texels of the body's one texture they paint, and which are
+ * lamps. The body's and a glass of its own are written with or without colours */
 int disc_apply_paints(const char *piece, const char *stem, const Nfs3Model *m, ExchangeError *err)
 {
     if (m->glass != NULL && !mask_write(piece, stem, NFS3_GLASS_MATERIAL, m->glass_mask, m->glass_mask_len, err)) return 0;
-    if (m->paints[0] == '\0') return 1;
-    return mask_write(piece, stem, NFS3_MODEL_MATERIAL, m->mask, m->mask_len, err) && disc_card_set(piece, "paints", m->paints, err);
+    if (m->mask != NULL && !mask_write(piece, stem, NFS3_MODEL_MATERIAL, m->mask, m->mask_len, err)) return 0;
+    return m->paints[0] == '\0' || disc_card_set(piece, "paints", m->paints, err);
 }
 
 static const char *const SOURCE_FILES[] = { "high.obj", "low.obj", "body.mtl", NFS3_MODEL_PICTURE, "wheel.png", NFS3_GLASS_PICTURE };
