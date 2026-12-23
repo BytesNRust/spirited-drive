@@ -118,6 +118,14 @@ for line in id=nfs3-t003 stem=NT003 "name=NFS III traffic 3"; do grep -qx "$line
 "$studio" validate "$work/traffic" > "$work/out" 2>&1 || fail "the traffic car does not validate"
 "$studio" nfs3 import "$work/disc" P001 "$work/police" --data "$original" --port-data "$port" > "$work/out" 2>&1 || fail "the police car was not imported"
 grep -qx "name=NFS III police 1" "$work/police/mod.ini" || fail "the police car's name"
+grep -qx "police=yes" "$work/police/mod.ini" || fail "the police car is not marked as one"
+! grep -q "^police=" "$work/piece-disc/mod.ini" || fail "a race car is marked as a police car"
+# the three race models with police equipment (LCOP, PELN, VCOP) are police cars too
+cp -R "$work/disc" "$work/disc-cop"
+full=$(find "$work/disc-cop" -type d -name FULL | head -n 1)
+cp -R "$full" "${full%FULL}LCOP"
+"$studio" nfs3 import "$work/disc-cop" LCOP "$work/lcop" --data "$original" --port-data "$port" > "$work/out" 2>&1 || fail "LCOP was not imported"
+grep -qx "police=yes" "$work/lcop/mod.ini" || fail "LCOP is not marked as a police car"
 [ -s "$work/police/engine.wav" ] || fail "the police car has no engine"
 # the wheels' size is the player's: another size, another picture
 "$studio" nfs3 import "$work/disc" FULL "$work/piece-small" --data "$original" --port-data "$port" --wheel-size 60 > "$work/out" 2>&1 || fail "--wheel-size failed"

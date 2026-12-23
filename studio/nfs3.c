@@ -499,6 +499,16 @@ static int apply_sounds(const char *path, const char *piece, const char *code, E
     return ok;
 }
 
+/* a police car's card says so (police=yes): the game's police leave its player alone. They are the numbered police cars and the race models
+ * that come with police equipment */
+static int mark_police(const char *piece, const char *code, ExchangeError *err)
+{
+    static const char *const EQUIPPED[] = { "LCOP", "PELN", "VCOP" };
+    int k = 0, police = other_car(code, &k) && strcmp(OTHERS[k].kind, "police") == 0;
+    for (size_t i = 0; !police && i < sizeof EQUIPPED / sizeof EQUIPPED[0]; i++) police = strcasecmp(code, EQUIPPED[i]) == 0;
+    return !police || disc_card_set(piece, "police", "yes", err);
+}
+
 static int import(int argc, char **argv, ExchangeError *err)
 {
     const char *disc = NULL, *code = NULL, *piece = NULL, *donor = "viper", *id = NULL, *name = NULL, *data = "original", *port = "data", *wheel_size = "100";
@@ -557,7 +567,8 @@ static int import(int argc, char **argv, ExchangeError *err)
     const int ok = car_command(new_argc, new_argv, err) && disc_import_model(piece, donor, data, wheel_size, &model, err) &&
                    disc_apply_paints(piece, stem, &model, err) && apply_photos(disc, code, piece, err) &&
                    apply_sounds(disc, piece, code, err) &&
-                   card_interior(piece, &model, &interior, err) && apply_physics(piece, stem, carp, carp_len, err);
+                   card_interior(piece, &model, &interior, err) && apply_physics(piece, stem, carp, carp_len, err) &&
+                   mark_police(piece, code, err);
     free(carp);
     free(picture);
     nfs3_model_free(&model);

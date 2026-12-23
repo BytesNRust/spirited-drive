@@ -57,6 +57,12 @@ const CarPiece *car_registry_piece(int car)
     return car_registry_is_added(car) ? &pieces[car - CAR_ADDED_FIRST] : NULL;
 }
 
+int car_registry_police(int car)
+{
+    const CarPiece *p = car_registry_piece(car);
+    return p != NULL && p->police;
+}
+
 int car_registry_cars(int16_t out[], int cap)
 {
     int n = 0;

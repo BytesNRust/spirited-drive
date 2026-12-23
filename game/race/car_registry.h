@@ -28,6 +28,7 @@ typedef struct {
     int abs_on, traction_on;     /* port (dep78): whether it has ABS and traction control: its mod.ini's abs= / traction=, else its PBS's words at 0x334 / 0x338 (car_piece_assist) */
     int card_name_off;           /* mod.ini card_name=off: no name drawn over its card (its picture shows its own) */
     int own_cockpit;             /* its piece brings a cockpit of its own (car_piece_dash_paths) */
+    int police;                  /* mod.ini police=yes: a police car */
 } CarPiece;
 
 /* no added car */
@@ -37,6 +38,8 @@ int car_registry_add(const CarPiece *piece, char *why, size_t why_cap);
 /* the registered car of `piece`'s id made `piece`, keeping its number (a reload of a piece that stays: car_pieces.h); its number, or -1
  * with the reason in `why` (then it is as it was) */
 int car_registry_update(const CarPiece *piece, char *why, size_t why_cap);
+/* 1 for an added car that is a police car (CarPiece.police), 0 for any other */
+int car_registry_police(int car);
 /* the car of id `id` taken out, its number set free; 1 when there was one */
 int car_registry_remove(const char *id);
 int car_registry_count(void);

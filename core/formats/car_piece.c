@@ -554,6 +554,8 @@ int car_piece_check(const ModInfo *card, const FileSet *files, Report *r)
     from_ok("dash_from", card->dash_from, 0, 0, r);
     if (!car_piece_assist_key_ok(card->assist_abs)) report_add(r, "PIECE.ASSIST", 0, "mod.ini: abs=%s is not yes or no", card->assist_abs);
     if (!car_piece_assist_key_ok(card->assist_traction)) report_add(r, "PIECE.ASSIST", 1, "mod.ini: traction=%s is not yes or no", card->assist_traction);
+    if (card->police[0] != '\0' && strcmp(card->police, "yes") != 0 && strcmp(card->police, "no") != 0)
+        report_add(r, "PIECE.POLICE", 0, "mod.ini: police=%s is not yes or no", card->police);
     if (!car_ai_level_ok(card->ai_level)) report_add(r, "PIECE.AI", 0, "mod.ini: ai_level=%s is not slow, medium, fast or top", card->ai_level);
     if (!car_piece_stem_ok(card->stem)) {
         report_add(r, "PIECE.STEM", (int64_t)strlen(card->stem), "mod.ini: stem \"%s\" is not 1..8 of A-Z 0-9, or is an original car's", card->stem);

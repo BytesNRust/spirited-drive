@@ -2,6 +2,7 @@
 
 #include "game/race/ai_police.h"
 #include "game/race/car_held.h"
+#include "game/race/car_registry.h"
 #include "game/sys/port_log.h"
 
 #include <stdlib.h>
@@ -48,11 +49,16 @@ static int chaseable(const RaceState *race, int32_t slot)
     return race->cars[slot] != NULL && slot <= RACE_PLAYERS && race->players[slot].finish == 0;
 }
 
+int pursuit_ignores(const RaceState *race, int32_t racer)
+{
+    return racer >= 0 && racer < race->humans && racer < RACE_PLAYERS && car_registry_police(race->entries[racer].car);
+}
+
 int pursuit_pick(const RaceState *race, const Car *cop)
 {
     int best = -1, best_score = 0;
     for (int32_t i = 0; i < race->racers && i < RACE_CARS; i++) {
-        if (!chaseable(race, i) || race->pursuit.stopped[i] != 0) continue;
+        if (!chaseable(race, i) || race->pursuit.stopped[i] != 0 || pursuit_ignores(race, i)) continue;
         const Car *car = race->cars[i];
         if (abs(nodes_ahead(race, cop, car)) >= SEEN_NODES) continue;
         const int32_t excess = car->ai_speed - ai_police_limit(race, (uint32_t)car->node);

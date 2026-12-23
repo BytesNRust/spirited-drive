@@ -126,6 +126,29 @@ static void check_save_changes_only_what_changed(void)
     car_edit_free(e);
 }
 
+/* the card's "Police car" box: police=yes, and no line when it is off */
+static void check_police_box(void)
+{
+    CarEdit *e = open_card(KIT);
+    char why[200];
+    CHECK(e->now.value[CE_POLICE][0] == '\0' && strcmp(car_edit_key(CE_POLICE), "police") == 0);
+    CHECK_EQ_INT(car_edit_set(e, CE_POLICE, "maybe"), 1);
+    CarEditProblem p[CE_PROBLEMS_MAX];
+    CHECK(has_problem(p, problems(e, p), CE_POLICE));
+    CHECK_EQ_INT(car_edit_set(e, CE_POLICE, "yes"), 1);
+    CHECK_EQ_INT(problems(e, p), 0);
+    CHECK_EQ_INT(car_edit_save(e, why, sizeof why), 1);
+    CarEdit again;
+    memset(&again, 0, sizeof again);
+    CHECK_EQ_INT(car_edit_open(&again, path, why, sizeof why), 1);
+    CHECK(strcmp(again.now.value[CE_POLICE], "yes") == 0);
+    car_edit_free(&again);
+    CHECK_EQ_INT(car_edit_set(e, CE_POLICE, ""), 1);
+    CHECK_EQ_INT(car_edit_save(e, why, sizeof why), 1);
+    CHECK(file_is(KIT));
+    car_edit_free(e);
+}
+
 static void check_what_the_author_wrote_stays(void)
 {
     /* comments, order, blank lines, spacing and CRLF are the author's: a change keeps them */
@@ -438,6 +461,7 @@ int main(void)
     snprintf(path, sizeof path, "%s/mod.ini", dir);
     check_open();
     check_save_changes_only_what_changed();
+    check_police_box();
     check_what_the_author_wrote_stays();
     check_undo_and_redo();
     check_colors();

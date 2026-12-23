@@ -119,6 +119,26 @@ static void test_one_piece(void)
     CHECK_EQ_INT(car_registry_count(), 0);
 }
 
+/* police=yes: a police car (the police leave it alone: pursuit.h); a mod.ini without it prints as before */
+static void test_police_car(void)
+{
+    char a[400], b[400];
+    CHECK(piece("plain", "print-car", "PRINT", FROM, "", a));
+    CHECK(piece("cop", "print-car", "PRINT", "sound_from=viper\npolice=yes\n", "", b));
+    car_registry_clear();
+    CHECK_EQ_INT(load1(a, 1), 1);
+    CHECK_EQ_INT(car_registry_police(16), 0);
+    CHECK_EQ_INT(car_registry_police(5), 0);   /* an original is none */
+    const uint32_t plain = car_registry_piece(16)->fingerprint;
+    uint8_t print[32];
+    memcpy(print, car_registry_piece(16)->print, sizeof print);
+    car_registry_clear();
+    CHECK_EQ_INT(load1(b, 1), 1);
+    CHECK_EQ_INT(car_registry_police(16), 1);
+    CHECK(car_registry_piece(16)->fingerprint != plain);   /* it changes how a race goes */
+    CHECK(memcmp(car_registry_piece(16)->print, print, sizeof print) != 0);
+}
+
 static void test_refused_and_passed_over(void)
 {
     char d[400];
@@ -511,6 +531,7 @@ int main(void)
     make_dirs(pref);
     setenv("TNFS_PREF_DIR", pref, 1);
     test_one_piece();
+    test_police_car();
     test_refused_and_passed_over();
     test_numbers_stay_across_reloads();
     test_it_follows_the_mods();
