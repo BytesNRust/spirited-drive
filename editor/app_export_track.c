@@ -10,7 +10,7 @@
 
 int app_export_original_track(App *a, const char *stem, const char *name, const char *id)
 {
-    char made[MOD_INI_ID_MAX + 1], tracks[APP_PATH], dir[APP_PATH], text[APP_MSG];
+    char made[MOD_INI_ID_MAX + 1], tracks[APP_PATH], text[APP_MSG];
     text[0] = '\0';
     if (a->workspace[0] == '\0') snprintf(text, sizeof text, "no workspace: the track is made in the workspace's tracks/ folder");
     else if (name == NULL || name[strspn(name, " ")] == '\0') snprintf(text, sizeof text, "give the track a name");
@@ -18,17 +18,19 @@ int app_export_original_track(App *a, const char *stem, const char *name, const 
     else {
         if (id == NULL || id[0] == '\0') id = workspace_id_from_name(name, made, sizeof made, MOD_INI_ID_MAX) ? made : "";
         if (snprintf(tracks, sizeof tracks, "%s/tracks", a->workspace) >= (int)sizeof tracks) snprintf(text, sizeof text, "the workspace's path is too long");
-        else if (app_workspace_ready(a, text, sizeof text) && !original_track_export(a->export_src.cd, stem, tracks, id, name, a->generic[0] != '\0' ? a->generic : NULL, dir, sizeof dir, text, sizeof text)) {
-            if (text[0] == '\0') snprintf(text, sizeof text, "the track was not made");
-        }
+        else (void)app_workspace_ready(a, text, sizeof text);
     }
     if (text[0] != '\0') {
         snprintf(a->export_track_error, sizeof a->export_track_error, "%s", text);
         snprintf(a->status, sizeof a->status, "%s", text);
         return 0;
     }
-    a->export_track_error[0] = '\0';
-    library_origin_save_clone(dir, stem);   /* the Library calls this track a Clone: a copy of the original's road */
-    app_workspace_refresh(a);
-    return app_open_project(a, dir);
+    AppCreate *const c = &a->create;
+    snprintf(c->cd, sizeof c->cd, "%s", a->export_src.cd);
+    snprintf(c->into, sizeof c->into, "%s", tracks);
+    snprintf(c->word, sizeof c->word, "%s", stem);
+    snprintf(c->source, sizeof c->source, "%s", a->generic);
+    snprintf(c->name, sizeof c->name, "%s", name);
+    snprintf(c->id, sizeof c->id, "%s", id);
+    return app_create_run(a, APP_CREATE_EXPORT);
 }

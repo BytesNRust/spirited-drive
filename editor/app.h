@@ -4,6 +4,7 @@
 #define TNFS_TRACK_EDITOR_APP_H
 
 #include "car_handling.h"
+#include "app_create.h"
 #include "app_job.h"
 #include "car_build_job.h"
 #include "car_edit.h"
@@ -49,6 +50,15 @@ enum {
     APP_MSG = 320,
     APP_NEW_STEP = 40        /* units between a point and the one added after it */
 };
+/* what a creator is making (app_create.h): the inputs are its own, read by the thread */
+typedef struct {
+    AppJob job;
+    int kind, car, async, busy, ok;   /* APP_CREATE_*; car: the thing made is one; async: the next one runs in a thread; busy: one is running */
+    char cd[APP_PATH], port[APP_PATH], into[APP_PATH], source[APP_PATH], made[APP_PATH];
+    char name[64], id[40], word[32];
+    char why[APP_MSG];
+} AppCreate;
+
 enum { APP_ZIP_NONE = 0, APP_ZIP_BUILDING, APP_ZIP_ASKING, APP_ZIP_WRITING };
 
 /* what the window has open: nothing (the start screen), a track project, a car project or the Track light window (a light folder, no project). Exactly one; the fields of the other kinds are not read. */
@@ -164,7 +174,7 @@ typedef struct {
 } TweakRow;
 enum { TWEAK_ROWS = EXPORT_CARS + OT_STEMS };
 
-typedef struct {
+typedef struct App {
     AppKind kind;                /* what is open: the track fields below are read for APP_KIND_TRACK, `car` for APP_KIND_CAR */
     CarProject car;              /* the car project, when kind is APP_KIND_CAR */
     ModInfo kit_info;            /* the card of the whole track, when kind is APP_KIND_KIT or APP_KIND_IMPORT */
@@ -321,6 +331,7 @@ typedef struct {
     RaceModTrack drive_tracks[RACE_MOD_TRACKS], drive_cars[RACE_MOD_TRACKS];   /* the player's installed tracks and cars, read when the dialog opens or a drive starts */
     int drive_track_n, drive_car_n;
     int zip_ask;                 /* Deliver > Zip of a kit: APP_ZIP_NONE, APP_ZIP_BUILDING (build/piece is being made), APP_ZIP_ASKING (the table is up) or APP_ZIP_WRITING (the zip is being made, in zip_job) */
+    AppCreate create;
     AppJob zip_job;
     int zip_ok;                  /* what zip_job did, with zip_why when not */
     char zip_why[APP_MSG];

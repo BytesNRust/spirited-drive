@@ -120,4 +120,9 @@ grep -q '^zip-ask: .*made from' "$work/log" || fail "the refusal does not say wh
 run "ui-click:origin_new,patience:10,ui-click:wizard_car,patience:5,ui-rect:wizard_base" && fail "New offers a game car"
 grep -q "ui-rect:wizard_base: no such widget drawn" "$work/log" || fail "New car: the run did not end at the missing base: $(tail -3 "$work/log")"
 
+# a slow disk (the car takes 4 s more): the window goes on drawing while it is made, then opens it
+TNFS_JOB_SLOW_MS=4000 TNFS_STATUS_STALLS=1 run "ui-click:origin_clone,patience:10,$(typed 'Slow one'),print-messages" || fail "Clone over a slow disk: $(tail -5 "$work/log")"
+grep -q '^title: .*slow-one' "$work/log" || fail "the car cloned over a slow disk is not open: $(tail -5 "$work/log")"
+grep -E "stopped( the window)? for ([4-9]|[1-9][0-9])" "$work/log" && fail "the window stopped drawing while the car was cloned"
+
 exit $failures
