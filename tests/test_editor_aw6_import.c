@@ -194,6 +194,13 @@ static void zip_it(App *a, const char *dir)
         const ProvenanceRow *r = zip_row(a, WANT[i].path);
         CHECK(r != NULL && r->kind == WANT[i].kind, "%s: %d", WANT[i].path, r != NULL ? r->kind : -1);
     }
+    /* the dialog's Write zip makes the zip in a thread: what the fields say afterwards is not what it is made with */
+    snprintf(a->zip_version, sizeof a->zip_version, "0.9");
+    CHECK(app_zip_write_start(a), "started: %s", a->status);
+    snprintf(a->zip_version, sizeof a->zip_version, "7.7");
+    while (app_zip_poll(a)) usleep(5000);
+    CHECK(strcmp(a->zip_written, "pine-run-0.9.zip") == 0, "named by the version it was asked with: %s (%s)", a->zip_written, a->status);
+    CHECK(app_track_zip(a) && a->zip_ask == APP_ZIP_ASKING, "asked again: %s", a->status);
     snprintf(a->zip_version, sizeof a->zip_version, "1.0");
     CHECK(app_zip_write(a), "written: %s", a->status);
     CHECK(strcmp(ini(dir, "version"), "1.0") == 0 && strcmp(a->kit_info.version, "1.0") == 0, "the version is kept: '%s' '%s'", ini(dir, "version"), a->kit_info.version);
