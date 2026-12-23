@@ -15,11 +15,23 @@ extern "C" {
 
 namespace {
 
+// one card being read off the window's thread; whoever comes second (the thread done, or the row dropped) frees it
+struct Read {
+    SDL_AtomicInt state;   // READING, DONE or DROPPED
+    char dir[LIBRARY_PATH];
+    uint8_t *file;   // card.png's bytes, null when there is none to show
+    size_t size;
+};
+enum { READING, DONE, DROPPED };
+enum { READS_AT_ONCE = 8 };   // a disk that never answers holds these, not a thread for every card
+
 struct Thumb {
     bool tried;
+    Read *read;   // under way
     SDL_Texture *tex;
 };
 Thumb g_thumb[LIBRARY_MAX];
+SDL_AtomicInt g_reading;   // the reads under way, the dropped ones too
 
 constexpr long CARD_FILE_MAX = 4 * 1024 * 1024;   // a card is 309 x 166: far more than any takes
 constexpr uint32_t CARD_SIDE_MAX = 1024;
@@ -45,21 +57,58 @@ SDL_Texture *picture(SDL_Renderer *ren, const uint8_t *file, size_t size)
     return tex;
 }
 
-SDL_Texture *load(SDL_Renderer *ren, const char *dir)
+void drop(Read *r)
+{
+    free(r->file);
+    free(r);
+}
+
+void read_card(Read *r)
 {
     char path[LIBRARY_PATH + 16];
-    snprintf(path, sizeof path, "%s/card.png", dir);
+    snprintf(path, sizeof path, "%s/card.png", r->dir);
     FILE *f = fopen(path, "rb");
-    if (f == nullptr) return nullptr;
-    SDL_Texture *tex = nullptr;
-    const long size = fseek(f, 0, SEEK_END) == 0 ? ftell(f) : -1;
-    if (size > 0 && size <= CARD_FILE_MAX && fseek(f, 0, SEEK_SET) == 0) {
-        uint8_t *file = static_cast<uint8_t *>(malloc(static_cast<size_t>(size)));
-        if (file != nullptr && fread(file, 1, static_cast<size_t>(size), f) == static_cast<size_t>(size)) tex = picture(ren, file, static_cast<size_t>(size));
-        free(file);
-    }
+    if (f == nullptr) return;
+    // read in one go to the end, not sized by a seek first: a pipe and some network files have no size to ask
+    uint8_t *file = static_cast<uint8_t *>(malloc(CARD_FILE_MAX + 1));
+    const size_t size = file != nullptr ? fread(file, 1, CARD_FILE_MAX + 1, f) : 0;
     fclose(f);
-    return tex;
+    if (size == 0 || size > CARD_FILE_MAX) {
+        free(file);
+        return;
+    }
+    uint8_t *held = static_cast<uint8_t *>(realloc(file, size));
+    r->file = held != nullptr ? held : file;
+    r->size = size;
+}
+
+int SDLCALL read_thread(void *arg)
+{
+    Read *r = static_cast<Read *>(arg);
+    read_card(r);
+    SDL_AddAtomicInt(&g_reading, -1);
+    if (SDL_SetAtomicInt(&r->state, DONE) == DROPPED) drop(r);
+    return 0;
+}
+
+void start(Thumb &t, const char *dir)
+{
+    if (SDL_GetAtomicInt(&g_reading) >= READS_AT_ONCE) return;   // asked again next frame
+    t.tried = true;
+    Read *r = static_cast<Read *>(calloc(1, sizeof *r));
+    if (r == nullptr) return;
+    snprintf(r->dir, sizeof r->dir, "%s", dir);
+    SDL_AddAtomicInt(&g_reading, 1);
+    SDL_Thread *thread = SDL_CreateThread(read_thread, "card", r);
+    if (thread == nullptr) {
+        SDL_AddAtomicInt(&g_reading, -1);
+        free(r);
+        return;
+    }
+    SDL_DetachThread(thread);
+    t.read = r;
+    // a local disk answers at once: the picture is there in the same frame
+    for (int i = 0; i < 10 && SDL_GetAtomicInt(&r->state) == READING; ++i) SDL_Delay(1);
 }
 
 }   // namespace
@@ -68,14 +117,27 @@ ImTextureID library_thumb(SDL_Renderer *ren, int row, const char *dir)
 {
     if (row < 0 || row >= LIBRARY_MAX) return 0;
     Thumb &t = g_thumb[row];
-    if (!t.tried) t.tried = true, t.tex = load(ren, dir);
+    if (!t.tried) start(t, dir);
+    if (t.read != nullptr && SDL_GetAtomicInt(&t.read->state) == DONE) {
+        if (t.read->file != nullptr) t.tex = picture(ren, t.read->file, t.read->size);
+        drop(t.read);
+        t.read = nullptr;
+    }
     return reinterpret_cast<ImTextureID>(t.tex);
+}
+
+int library_thumbs_pending(void)
+{
+    for (const Thumb &t : g_thumb)
+        if (t.read != nullptr) return 1;
+    return 0;
 }
 
 void library_thumbs_clear(void)
 {
     for (Thumb &t : g_thumb) {
         if (t.tex != nullptr) SDL_DestroyTexture(t.tex);
+        if (t.read != nullptr && SDL_SetAtomicInt(&t.read->state, DROPPED) == DONE) drop(t.read);
         t = Thumb{};
     }
 }

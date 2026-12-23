@@ -92,7 +92,7 @@ static void library_refresh(App *a)
 }
 
 // until its rows are taken, and only while the screen that takes them is up (a project opened meanwhile leaves the scan to end by itself)
-int library_window_reading(void) { return g_library_reading && ImGui::GetFrameCount() - g_library_seen <= 1; }
+int library_window_reading(void) { return (g_library_reading || library_thumbs_pending()) && ImGui::GetFrameCount() - g_library_seen <= 1; }
 
 static bool library_shown(const LibraryRow &r)
 {
