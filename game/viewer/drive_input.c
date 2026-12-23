@@ -81,7 +81,7 @@ static void put_word(void *ctx, int32_t player, int32_t word)
 {
     DriveCtx *c = ctx;
     const int was = c->words.dropped != 0;
-    fine_queue_put(&c->in->fine, player, &c->in->queues[player], c->in->link != NULL ? FINE_NONE : c->in->fine_read, c->race->mirrored);
+    fine_queue_put(&c->in->fine, player, &c->in->queues[player], c->in->fine_read, c->race->mirrored);
     input_put(&c->in->queues[player], (int16_t)word, &c->words);
     if (!was && c->words.dropped != 0)   /* port: why a link race was given up, for a test run's failure report (tools/link_loopback.sh) */
         port_log("net: race given up: player %d's input queue overran at clock %d\n", (int)player, (int)c->in->queues[player].clock);
@@ -107,11 +107,19 @@ static void wait_service(void *ctx)
 
 static uint32_t link_read_word(void *ctx) { return read_word(ctx); }
 
+/* port (wheel fine steering): the value read_word just took, as the queue's words are (mirrored with the track) */
+static int32_t link_read_fine(void *ctx)
+{
+    const DriveCtx *c = ctx;
+    const int32_t value = c->in->fine_read;
+    return value != FINE_NONE && c->race->mirrored ? -value : value;
+}
+
 static uint32_t link_tick(DriveInput *in, RaceState *race)
 {
     DriveCtx c = { in, race, { 0, 0, 0, 0, 0, 0 }, 0, NULL, NULL, 0, 0 };   /* read_word's */
     const RaceLinkTick t = { in->queues, in->stand_in_block, in->link, &in->ticks, in->store_clock, in->late, in->timer,
-                             in->hud, &in->notice_on, &in->notice_until, &c, link_read_word, platform_ticks_ms,
+                             in->hud, &in->notice_on, &in->notice_until, &c, link_read_word, link_read_fine, platform_ticks_ms,
                              platform_sleep_ms };
     return race_link_tick(&t, race);
 }
@@ -151,7 +159,7 @@ uint32_t drive_input_tick(DriveInput *in, RaceState *race)
 {
     if (in->link != NULL) return link_tick(in, race);
     DriveCtx c = { in, race, { race->playback, 0, 1, 0, 0, 0 }, 0, NULL, NULL, 0, 0 };
-    const InputPollOps poll = { &c, read_word, no_send, put_word, no_call };
+    const InputPollOps poll = { &c, read_word, no_send, put_word, no_call, NULL, NULL };
     InputPollWords pw = { race->replay, race->playback, 0, 1, 0, 0 };
     input_poll(&poll, &pw);
     InputTickWords tw = { 1, 0, 0, in->ticks, 0, 0, 0, race->playback, 0, 0, 1, 0, 0 };

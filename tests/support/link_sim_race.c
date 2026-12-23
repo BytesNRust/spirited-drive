@@ -45,6 +45,7 @@ typedef struct {
     uint32_t words[LINK_SIM_RACE_FRAMES][RACE_PLAYERS];   /* each frame's words, by player: what the drive's race_sim_tick would take */
     int32_t frame_ticks[LINK_SIM_RACE_FRAMES];   /* each frame's tick count after the link's tick: the start clock (drive_run.c's drive_tick) */
     uint32_t seed;                 /* the race's seed, the host's (the exchange) */
+    int wheeled[RACE_PLAYERS];     /* the frames each player's wheel value was applied in */
 } Drive;
 
 static Drive drives[LINK_SIM_NODES + 1];   /* by node: each machine's own, as nodes[] */
@@ -226,6 +227,9 @@ static uint32_t read_word(void *ctx)
     return IDLE_WORD ^ (d->steer & 0x3f);
 }
 
+/* that word's wheel: a value of its own, -16384 to 16383 */
+static int32_t read_fine(void *ctx) { return (int32_t)(((const Drive *)ctx)->steer >> 17) - 16384; }
+
 static uint32_t now_ms(void) { return platform_ticks_ms(); }
 static void sleep_ms(uint32_t ms) { platform_sleep_ms(ms); }
 
@@ -235,12 +239,16 @@ static void frame(Drive *d)
     race_schedule_run(&sched, d->sched, (int16_t)d->race.tick);   /* drive_pause_frame, before the tick */
     if (d->race.dropped != 0) return;
     const RaceLinkTick t = { d->queues, d->link.stand_ins, &d->link, &d->ticks, &d->store_clock, &d->late, &d->timer, &d->hud,
-                             &d->notice_on, &d->notice_until, d, read_word, now_ms, sleep_ms };
+                             &d->notice_on, &d->notice_until, d, read_word, read_fine, now_ms, sleep_ms };
     const uint32_t word0 = race_link_tick(&t, &d->race);   /* player 0's; the others' in race.inputs */
     d->race.tick += 2;
     uint32_t h = d->inputs;
     for (int32_t i = 0; i < d->race.humans && i < RACE_PLAYERS; i++)
         h = (h ^ (i == 0 ? word0 : d->race.inputs[i])) * 16777619u;   /* FNV-1a's prime */
+    for (int32_t i = 0; i < d->race.humans && i < RACE_PLAYERS; i++) {   /* and every player's wheel */
+        h = (h ^ (uint32_t)(d->race.port_fine_on[i] != 0 ? d->race.port_fine_steer[i] : -32768)) * 16777619u;
+        d->wheeled[i] += d->race.port_fine_on[i] != 0;
+    }
     d->inputs = h;
     if (d->frames < LINK_SIM_RACE_FRAMES) {
         d->frame_hash[d->frames] = h, d->frame_ticks[d->frames] = d->ticks;
@@ -343,6 +351,7 @@ int link_sim_race_schedules(int n)
     return count;
 }
 uint32_t link_sim_race_inputs(int n) { return n >= 1 && n <= LINK_SIM_NODES ? drives[n].inputs : 0; }
+int link_sim_race_wheeled(int n, int player) { return n >= 1 && n <= LINK_SIM_NODES && player >= 0 && player < RACE_PLAYERS ? drives[n].wheeled[player] : 0; }
 int link_sim_race_frames(int n) { return n >= 1 && n <= LINK_SIM_NODES ? drives[n].frames : 0; }
 int link_sim_race_burst(int n) { return n >= 1 && n <= LINK_SIM_NODES ? drives[n].burst : 0; }
 uint32_t link_sim_race_frame_hash(int n, int frame)

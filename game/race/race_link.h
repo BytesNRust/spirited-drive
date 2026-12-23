@@ -58,6 +58,7 @@ typedef struct {
     int32_t *notice_on, *notice_until; /* 004fb7a8, 004fb7a4 */
     void *ctx;                         /* read_word's */
     uint32_t (*read_word)(void *ctx);  /* 0043915c: this machine's word for the tick */
+    int32_t (*read_fine)(void *ctx);   /* port (wheel fine steering): the wheel's value for that word, or FINE_NONE (NULL: none) */
     uint32_t (*now_ms)(void);          /* the wait's clock */
     void (*sleep_ms)(uint32_t ms);     /* the wait's sleep */
 } RaceLinkTick;
