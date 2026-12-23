@@ -11,6 +11,7 @@
 
 #include <stdint.h>
 
+#include "formats/car_piece.h"
 #include "formats/exchange.h"
 
 /* car build, without the talk: build/piece/ and build/<id>.zip made again from the kit's sources (the Studio window's Build runs it in a thread). `verbose`
@@ -34,7 +35,14 @@ int car_kit_base(const char *kit, char *base, size_t cap);
  * the migration of the originals (a traffic car has no PBS, so car build refuses it), which checks the CFM is the original's byte for byte. */
 int car_kit_cfm_of_dir(const char *kit, uint8_t **cfm, size_t *cfm_len, ExchangeError *err);
 
-/* argv[0] is "car", argv[1] "kit" or "build". 0 with `err` filled on failure. */
+/* a new skin of the kit, skins/<name>/: a copy of every texture of the two banks (<tex>.png, <tex>_lo.png the far one's), to paint over. 0 with `err` filled for a
+ * name that is none, a skin that is there, or one over the piece's limit. */
+int car_kit_skin_new(const char *kit, const char *name, ExchangeError *err);
+/* the names of the kit's skins, at most `max`; returns how many */
+int car_kit_skins(const char *kit, char (*names)[CAR_PIECE_SKIN_NAME_MAX + 1], int max);
+
+/*   tnfs-studio car skin KIT_DIR NAME   (car_kit_skin_new)
+ * argv[0] is "car", argv[1] "kit", "skin" or "build". 0 with `err` filled on failure. */
 int car_kit_command(int argc, char **argv, ExchangeError *err);
 int car_build_command(int argc, char **argv, ExchangeError *err);
 
