@@ -92,6 +92,24 @@ void text_row(App *a, int field, const CarEditProblem *problems, int count)
 }
 
 // a row with a few words to choose from; "" is `none` (the card gives no line)
+// a police car's box: police=yes, no line when it is off
+void police_row(App *a, const CarEditProblem *problems, int count)
+{
+    ImGui::TableNextRow();
+    ImGui::TableSetColumnIndex(0);
+    ImGui::AlignTextToFramePadding();
+    ImGui::TextUnformatted(car_edit_label(CE_POLICE));
+    ImGui::TableSetColumnIndex(1);
+    bool on = strcmp(a->edit.now.value[CE_POLICE], "yes") == 0;
+    const bool bad = problem_for(problems, count, CE_POLICE) != nullptr;
+    if (bad) ImGui::PushStyleColor(ImGuiCol_FrameBg, ImVec4(0.45f, 0.10f, 0.10f, 1.0f));
+    if (ImGui::Checkbox("##police", &on)) car_edit_set(&a->edit, CE_POLICE, on ? "yes" : "");
+    ui_probe("police_car");
+    if (bad) ImGui::PopStyleColor();
+    ImGui::SameLine();
+    help_marker("In the game the police leave a player who drives a police car alone. In a Pursuit race they still chase the rival.");
+}
+
 void word_row(App *a, int field, const char *none, const char *const *words, int word_count, const CarEditProblem *problems, int count)
 {
     const CarEditProblem *bad = problem_for(problems, count, field);
@@ -432,6 +450,7 @@ void car_panel(App *a)
             int licence_count = 0;
             while (licence_count < 8 && mod_ini_licence(licence_count) != nullptr) licences[licence_count] = mod_ini_licence(licence_count), ++licence_count;
             if (card_rows && (!own_card || a->edit.now.value[CE_LICENCE][0] != '\0')) word_row(a, CE_LICENCE, "Not given", licences, licence_count, problems, count);
+            if (card_rows && !own_card) police_row(a, problems, count);
             if (handling_rows) {
                 word_row(a, CE_ABS, "Default (the car's own file)", YES_NO, 2, problems, count);
                 word_row(a, CE_TRACTION, "Default (the car's own file)", YES_NO, 2, problems, count);

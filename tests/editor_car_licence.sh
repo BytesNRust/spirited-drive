@@ -19,4 +19,11 @@ grep -qx 'licence=CC-BY-4.0' "$kit/mod.ini" || fail "the licence picked is not o
 out=$(run "$kit" --steps ui-click:step_Card,ui-click:licence_box,ui-click:licence_none,save) || fail "taking the licence off: $out"
 grep -q '^licence=' "$kit/mod.ini" && fail "'Not given' left the licence on the card: $(cat "$kit/mod.ini")"
 
+# the "Police car" box, on the same card: ticked it writes police=yes, cleared it takes the line out
+out=$(run "$kit" --steps ui-click:step_Card,ui-click:police_car,save) || fail "ticking Police car: $out"
+grep -qx 'police=yes' "$kit/mod.ini" || fail "the police car box is not on the card: $(cat "$kit/mod.ini")"
+
+out=$(run "$kit" --steps ui-click:step_Card,ui-click:police_car,save) || fail "clearing Police car: $out"
+grep -q '^police=' "$kit/mod.ini" && fail "a cleared box left the line: $(cat "$kit/mod.ini")"
+
 exit $failures

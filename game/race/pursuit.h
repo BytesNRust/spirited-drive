@@ -7,6 +7,8 @@
 
 enum { PURSUIT_QUIET_TICKS = 600 };   /* nobody is chased in the race's first ten seconds */
 
+/* 1 for a player in a police car (mod.ini police=yes): the police, one car or several, never go after them. */
+int pursuit_ignores(const RaceState *race, int32_t racer);
 /* The racer's slot the patrol would go after, -1 for none. */
 int pursuit_pick(const RaceState *race, const Car *cop);
 /* The patrol in slot takes a racer up, or loses the one it follows. */

@@ -334,6 +334,7 @@ static void test_the_check(void)
         { "id=t\nname=T\nversion=1\ntype=car\nstem=TESTCAR\nsound_from=viper\nai_level=turbo\n", "PIECE.AI" },
         { "id=t\nname=T\nversion=1\ntype=car\nstem=TESTCAR\nsound_from=viper\nabs=maybe\n", "PIECE.ASSIST" },   /* dep78 */
         { "id=t\nname=T\nversion=1\ntype=car\nstem=TESTCAR\nsound_from=viper\ntraction=1\n", "PIECE.ASSIST" },
+        { "id=t\nname=T\nversion=1\ntype=car\nstem=TESTCAR\nsound_from=viper\npolice=maybe\n", "PIECE.POLICE" },
     };
     for (size_t i = 0; i < sizeof CARDS / sizeof CARDS[0]; i++) {
         CHECK_EQ_INT(check(CARDS[i].text, CFM, PDN, PBS, NULL, &r), 0);

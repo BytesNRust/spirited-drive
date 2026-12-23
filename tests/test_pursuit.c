@@ -2,6 +2,7 @@
 #include "game/race/ai_lanes.h"
 #include "game/race/ai_police.h"
 #include "game/race/car_held.h"
+#include "game/race/car_registry.h"
 #include "game/race/pursuit.h"
 #include "test.h"
 
@@ -219,9 +220,48 @@ static void test_rolled(void)
     CHECK_EQ_INT(pursuit_rolled(&race, 2), 0);             /* counts anew */
 }
 
+/* a human in a police car (mod.ini police=yes) is left alone by the patrols; the rival is still chased */
+static void test_police_car(void)
+{
+    reset();
+    CarPiece p;
+    char why[160];
+    memset(&p, 0, sizeof p);
+    snprintf(p.id, sizeof p.id, "cop-car");
+    snprintf(p.name, sizeof p.name, "Cop car");
+    snprintf(p.stem, sizeof p.stem, "COPCAR");
+    p.ai = (CarAiTuning){ CAR_AI_PACE_MIN, CAR_AI_COAST_DEFAULT }, p.dash_model = -1, p.police = 1;
+    car_registry_clear();
+    const int car = car_registry_add(&p, why, sizeof why);
+    CHECK(car >= 0);
+    race.entries[0].car = car;
+    human.ai_speed = MPS(60);
+    CHECK_EQ_INT(pursuit_pick(&race, &cop), -1);
+    rival.ai_speed = MPS(40);
+    CHECK_EQ_INT(pursuit_pick(&race, &cop), 1);
+    race.entries[1].car = car;                 /* the computer's is not the player's: still chased */
+    CHECK_EQ_INT(pursuit_pick(&race, &cop), 1);
+
+    /* the one patrol: no chase starts, and the radar's mark is still set */
+    for (int police = 1; police >= 0; police--) {
+        reset();
+        race.cops = 1;
+        race.entries[0].car = police ? car : 0;
+        human.ai_speed = MPS(60);
+        cop.node = 108;
+        int32_t wish[3] = { 0, 0, 0 };
+        ai_police_stop(&cop, &race, 0, wish);
+        CHECK_EQ_INT(race.unknown_4c5cd8, police ? 0 : 1);
+        CHECK_EQ_INT(cop.flags_175 & 4, police ? 0 : 4);
+        CHECK(human.flags_175 & 8);
+    }
+    car_registry_clear();
+}
+
 int main(void)
 {
     test_pick();
+    test_police_car();
     test_chase_and_escape();
     test_released();
     test_lap_end();

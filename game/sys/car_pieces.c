@@ -97,9 +97,11 @@ static const SetFile *file_at(const FileSet *set, const char *path)
     return NULL;
 }
 
+static const uint8_t POLICE_MARK = 'P';
+
 /* port (dep59 1b): the CRC-32 of the PBS then the PDN in `set` (their paths in `paths`), then (3b) `ai`'s pace and coast, 4 bytes LE each:
- * what decides how the car drives; 1 for a 0 */
-static uint32_t fingerprint(const FileSet *set, char paths[CAR_PIECE_FILES][CAR_PIECE_PATH], const CarAiTuning *ai, const int assists[3])
+ * what decides how the car drives; then (police=yes) a byte for a police car, which the police leave alone; 1 for a 0 */
+static uint32_t fingerprint(const FileSet *set, char paths[CAR_PIECE_FILES][CAR_PIECE_PATH], const CarAiTuning *ai, const int assists[3], int police)
 {
     uint32_t crc = 0;
     static const int ORDER[2] = { 2, 1 };   /* car_piece_paths': the PBS, then the PDN */
@@ -114,11 +116,12 @@ static uint32_t fingerprint(const FileSet *set, char paths[CAR_PIECE_FILES][CAR_
         const uint8_t extra[2] = { (uint8_t)assists[0], (uint8_t)assists[1] };
         crc = crc32_update(crc, extra, sizeof extra);
     }
+    if (police) crc = crc32_update(crc, &POLICE_MARK, 1);
     return crc != 0 ? crc : 1;
 }
 
 /* port (dep59 step 5, records by id + print): the same stream as `fingerprint` (the PBS, the PDN, the AI's pace and coast) under the SHA-256 */
-static void print_of(const FileSet *set, char paths[CAR_PIECE_FILES][CAR_PIECE_PATH], const CarAiTuning *ai, const int assists[3], uint8_t out[PIECE_PRINT_SIZE])
+static void print_of(const FileSet *set, char paths[CAR_PIECE_FILES][CAR_PIECE_PATH], const CarAiTuning *ai, const int assists[3], int police, uint8_t out[PIECE_PRINT_SIZE])
 {
     PiecePrint pp;
     piece_print_begin(&pp, PIECE_PRINT_CAR);
@@ -134,6 +137,7 @@ static void print_of(const FileSet *set, char paths[CAR_PIECE_FILES][CAR_PIECE_P
         const uint8_t extra[2] = { (uint8_t)assists[0], (uint8_t)assists[1] };
         piece_print_add(&pp, extra, sizeof extra);
     }
+    if (police) piece_print_add(&pp, &POLICE_MARK, 1);
     piece_print_end(&pp, out);
 }
 
@@ -209,9 +213,10 @@ static int read_piece(const char *dir, ModInfo *card, CarPiece *out, char *why, 
     ok = ok && piece_ai(&set, paths, card->ai_level, &ai, why, why_cap);
     int assists[3] = { 0, 0, 0 };
     if (ok) assists_of(&set, paths, card, assists);
-    const uint32_t crc = ok ? fingerprint(&set, paths, &ai, assists) : 0;
+    const int police = strcmp(card->police, "yes") == 0;
+    const uint32_t crc = ok ? fingerprint(&set, paths, &ai, assists, police) : 0;
     uint8_t print[PIECE_PRINT_SIZE] = { 0 };
-    if (ok) print_of(&set, paths, &ai, assists, print);   /* before the files are let go: it hashes them */
+    if (ok) print_of(&set, paths, &ai, assists, police, print);   /* before the files are let go: it hashes them */
     fileset_free(&set);
     if (!ok) return 0;
     memset(out, 0, sizeof *out);
@@ -227,6 +232,7 @@ static int read_piece(const char *dir, ModInfo *card, CarPiece *out, char *why, 
     out->own_cockpit = own_cockpit;
     out->abs_on = assists[0], out->traction_on = assists[1];
     out->card_name_off = card->card_name_off;
+    out->police = police;
     if (snprintf(out->dir, sizeof out->dir, "%s", dir) >= (int)sizeof out->dir)
         return snprintf(why, why_cap, "its folder's path is longer than %d characters", CAR_PIECE_DIR_MAX - 1), 0;
     return 1;

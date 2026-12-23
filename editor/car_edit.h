@@ -15,6 +15,7 @@ enum {
     CE_LICENCE,       /* one of mod_ini_licence's words, or "" for not given */
     CE_ABS,           /* "yes", "no" or "" (the car's own file says) */
     CE_TRACTION,      /* the same */
+    CE_POLICE,        /* "yes" (a police car) or "" */
     CE_SOUND_FROM,    /* the word of an original car: car_piece_word_of_model */
     CE_PHOTOS,        /* the showcase's photos: names between commas (car_photos.h), up to MOD_INI_PHOTOS_MAX */
     CE_FIELDS,

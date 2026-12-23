@@ -121,7 +121,7 @@ void ai_police_stop(Car *cop, RaceState *race, int32_t slot, int32_t wish[3])
     if (cop->flags_175 & CHASING) player->flags_175 |= MARKED;
     if (gap >= 10 || (cop->flags_175 & OFF_DUTY)) return;
     player->flags_175 |= NEAR;
-    if (gap < 5 && race->unknown_4c5cd8 == 0 && ai_police_limit(race, player_node) < player->ai_speed) {
+    if (gap < 5 && race->unknown_4c5cd8 == 0 && !pursuit_ignores(race, 0) && ai_police_limit(race, player_node) < player->ai_speed) {
         race->ai.unknown_364 = 0;
         race->unknown_4c5cd8 = 1;
     }

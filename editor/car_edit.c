@@ -30,6 +30,7 @@ static const FieldInfo FIELDS[CE_FIELDS] = {
     { "licence", "Licence", MOD_INI_LICENCE_MAX },
     { "abs", "ABS", 0 },
     { "traction", "Traction control", 0 },
+    { "police", "Police car", 0 },
     { "sound_from", "Sound from", 0 },
     { "photos", "Showcase photos", MOD_INI_PHOTOS_MAX * (MOD_INI_PHOTO_NAME_MAX + 1) },
 };
@@ -109,6 +110,7 @@ static void fill_state(CarEditState *s, const ModInfo *m)
     snprintf(s->value[CE_LICENCE], CE_VALUE_MAX, "%s", m->licence);
     snprintf(s->value[CE_ABS], CE_VALUE_MAX, "%s", m->assist_abs);
     snprintf(s->value[CE_TRACTION], CE_VALUE_MAX, "%s", m->assist_traction);
+    snprintf(s->value[CE_POLICE], CE_VALUE_MAX, "%s", m->police);
     snprintf(s->value[CE_SOUND_FROM], CE_VALUE_MAX, "%s", m->sound_from);
     char photos[MOD_INI_PHOTOS_MAX][MOD_INI_PHOTO_NAME_MAX + 1];
     memcpy(photos, m->photo, sizeof photos);
@@ -341,6 +343,11 @@ static int field_problem(const CarEdit *e, int f, char *text)
     if (f == CE_ABS || f == CE_TRACTION) {
         if (car_piece_assist_key_ok(v)) return 0;
         snprintf(text, CE_PROBLEM_TEXT, "%s: \"%.40s\" is not yes or no. The card takes yes, no or nothing (the car's own file then decides). Save is blocked until it is one of them.", fi->label, v);
+        return 1;
+    }
+    if (f == CE_POLICE) {
+        if (car_piece_assist_key_ok(v)) return 0;   /* the same words: yes, no or nothing */
+        snprintf(text, CE_PROBLEM_TEXT, "%s: \"%.40s\" is not yes or no. Save is blocked until the box is ticked or cleared.", fi->label, v);
         return 1;
     }
     if (f == CE_SOUND_FROM) {
