@@ -21,6 +21,7 @@ typedef struct {
     /* the rest is the session's */
     char *const *base;
     char game[1024], data[1024], temp[1024], user[1024], id[64];
+    int stage;              /* LiveClientSetup's */
     uint8_t *road;          /* the newest road told, `road_len` bytes */
     size_t road_len;
     int waiting;            /* it has not been sent */
@@ -30,8 +31,8 @@ typedef struct {
 } LiveView;
 
 /* Installs `zip` (the piece `id`'s build) into a scratch player folder, then runs the game on it. `v` all zero or stopped; `base` is the environment
- * (kept, not copied). 1, or 0 with `why`. */
-int live_view_start(LiveView *v, const char *game, const char *data, const char *zip, const char *id, char *const *base, char *why, size_t why_cap);
+ * (kept, not copied), `stage` LiveClientSetup's. 1, or 0 with `why`. */
+int live_view_start(LiveView *v, const char *game, const char *data, const char *zip, const char *id, int stage, char *const *base, char *why, size_t why_cap);
 /* every frame, `now` in seconds */
 void live_view_poll(LiveView *v, double now);
 /* the road as it is now (build_road_tri's): kept and sent when it differs from the last told. `road` is taken (freed here). */

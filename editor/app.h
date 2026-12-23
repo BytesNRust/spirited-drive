@@ -285,6 +285,8 @@ typedef struct {
     int export_pick;             /* the car chosen in it (car_export_car's index), -1 for none */
     RaceJob race;                /* Test in race / Race photo of the open original car (car_race.h), running or last run */
     LiveView live;               /* the Live view of the open track (app_live.c) */
+    unsigned live_chased;        /* frames told when the camera was last sent to a node: the picture of it is a later one */
+    int live_along;              /* of a whole or imported track: the node of its road the camera follows */
     char live_dir[APP_PATH];     /* the project it was started on */
     unsigned long long live_road;   /* the trace it was last told, hashed */
     int live_node;               /* the node its camera follows, -1 none told yet */

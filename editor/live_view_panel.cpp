@@ -53,6 +53,7 @@ void take_frame(App *a, SDL_Renderer *ren)
 void live_view_panel(App *a, SDL_Renderer *ren)
 {
     live_view_hold(&a->live, ImGui::IsMouseDown(ImGuiMouseButton_Left));   // a drag: the light waits for the release
+    const bool own = a->kind == APP_KIND_TRACK;
     if (ImGui::Begin(PANEL_LIVE)) {
         const bool up = a->live.state == LIVE_VIEW_INSTALLING || a->live.state == LIVE_VIEW_RUNNING;
         if (!up) {
@@ -62,13 +63,24 @@ void live_view_panel(App *a, SDL_Renderer *ren)
             if (ImGui::Button("Stop")) app_live_stop(a);
             ui_probe("live_stop");
             ImGui::SameLine();
-            ImGui::BeginDisabled(!a->live_free);
-            if (ImGui::Button("Follow the point")) app_live_follow(a);
-            ui_probe("live_follow");
-            ImGui::EndDisabled();
+            if (own) {
+                ImGui::BeginDisabled(!a->live_free);
+                if (ImGui::Button("Follow the point")) app_live_follow(a);
+                ui_probe("live_follow");
+                ImGui::EndDisabled();
+            } else {
+                if (ImGui::Button("Show changes")) app_live_start(a);
+                ui_probe("live_reload");
+            }
         }
         ImGui::SameLine();
-        help_marker("The game draws the open track here, from behind the selected point. A click on the picture selects that part of the road. Drag it to look around the selected point, right drag to move, the wheel to come closer; Follow the point goes back behind it. Changes show as you make them; the light is made again when you let go.");
+        help_marker(own ? "The game draws the open track here, from behind the selected point. A click on the picture selects that part of the road. Drag it to look around the selected point, right drag to move, the wheel to come closer; Follow the point goes back behind it. Changes show as you make them; the light is made again when you let go."
+                        : "The game draws this track here, as it is built. Move along the road with the slider or click a part of it in the picture. Show changes builds the track again with what you edited since.");
+        if (!own && a->live.state == LIVE_VIEW_RUNNING && a->live.client.nodes > 1) {
+            ImGui::SetNextItemWidth(-1.0f);
+            ImGui::SliderInt("##live_along", &a->live_along, 0, a->live.client.nodes - 1, "along the road: %d");
+            ui_probe("live_along");
+        }
         if (a->live.state == LIVE_VIEW_INSTALLING) ImGui::TextUnformatted("Installing the track...");
         if (a->live.state == LIVE_VIEW_FAILED) {
             ImGui::PushStyleColor(ImGuiCol_Text, BAD_TEXT);
@@ -91,11 +103,11 @@ void live_view_panel(App *a, SDL_Renderer *ren)
                 ImGui::SetCursorScreenPos(ImGui::GetItemRectMin());
                 ImGui::InvisibleButton("##live_camera", ImVec2((float)texture_w * scale, (float)texture_h * scale), ImGuiButtonFlags_MouseButtonLeft | ImGuiButtonFlags_MouseButtonRight | ImGuiButtonFlags_MouseButtonMiddle);
                 const ImGuiIO &io = ImGui::GetIO();
-                if (ImGui::IsItemActive() && (io.MouseDelta.x != 0 || io.MouseDelta.y != 0)) {
+                if (own && ImGui::IsItemActive() && (io.MouseDelta.x != 0 || io.MouseDelta.y != 0)) {
                     if (ImGui::IsMouseDragging(ImGuiMouseButton_Left, CLICK_PIXELS)) app_live_turn(a, io.MouseDelta.x, io.MouseDelta.y);
                     else if (ImGui::IsMouseDragging(ImGuiMouseButton_Right, CLICK_PIXELS) || ImGui::IsMouseDragging(ImGuiMouseButton_Middle, CLICK_PIXELS)) app_live_pan(a, io.MouseDelta.x, io.MouseDelta.y);
                 }
-                if (ImGui::IsItemHovered()) {
+                if (own && ImGui::IsItemHovered()) {
                     ImGui::SetItemKeyOwner(ImGuiKey_MouseWheelY);   // the wheel zooms, it does not scroll the window
                     if (io.MouseWheel != 0) app_live_zoom(a, io.MouseWheel);
                 }

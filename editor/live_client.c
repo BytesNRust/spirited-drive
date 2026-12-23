@@ -19,18 +19,19 @@ static void nap(int ms) { usleep((useconds_t)ms * 1000); }
 enum { STOP_WAIT_MS = 2000 };
 
 /* the game's environment: the caller's without TNFS_* and SDL_* (a variable of the person's cannot change the view), with no window and no sound */
-static char **environment(char *const *base)
+static char **environment(char *const *base, char *stage)
 {
     static char *const own[] = { "SDL_VIDEO_DRIVER=dummy", "SDL_AUDIO_DRIVER=dummy", "SDL_AUDIODRIVER=dummy" };
     const size_t owned = sizeof own / sizeof *own;
     size_t n = 0;
     while (base != NULL && base[n] != NULL) ++n;
-    char **const envp = malloc((n + owned + 1) * sizeof *envp);
+    char **const envp = malloc((n + owned + 2) * sizeof *envp);
     if (envp == NULL) return NULL;
     size_t kept = 0;
     for (size_t i = 0; i < n; ++i)
         if (strncmp(base[i], "TNFS_", 5) != 0 && strncmp(base[i], "SDL_", 4) != 0) envp[kept++] = base[i];
     for (size_t i = 0; i < owned; ++i) envp[kept++] = own[i];
+    if (stage != NULL) envp[kept++] = stage;
     envp[kept] = NULL;
     return envp;
 }
@@ -49,6 +50,7 @@ int live_client_start(LiveClient *c, const LiveClientSetup *s, char *const *base
     c->line_len = 0;
     c->frame_seen = 0;
     c->frames = c->picks = c->refused = 0;
+    c->nodes = 0;
     char *argv[12];
     int n = 0;
     argv[n++] = (char *)s->game;
@@ -61,7 +63,9 @@ int live_client_start(LiveClient *c, const LiveClientSetup *s, char *const *base
     argv[n++] = (char *)s->stem;
     argv[n++] = name;
     argv[n] = NULL;
-    char **const envp = environment(base);
+    char stage[32];
+    snprintf(stage, sizeof stage, "TNFS_DRIVE_STAGE=%d", s->stage);
+    char **const envp = environment(base, s->stage > 0 ? stage : NULL);
     int started = 0;
     if (envp == NULL) snprintf(why, why_cap, "out of memory");
     else started = proc_start_input(&c->run, argv, envp, NULL, why, why_cap);
@@ -79,6 +83,8 @@ static void reply(LiveClient *c, const char *line)
     } else if (sscanf(line, "live:pick %d %d %d %d", &k, &node, &column, &object) == 4) {
         c->pick_kind = k, c->pick_node = node, c->pick_column = column, c->pick_object = object;
         ++c->picks;
+    } else if (sscanf(line, "live:nodes %d", &node) == 1) {
+        c->nodes = node;
     } else if (strcmp(line, "live:error tri") == 0) {
         ++c->refused;
     }

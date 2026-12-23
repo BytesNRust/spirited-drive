@@ -33,19 +33,25 @@ int app_live_start(App *a)
 {
     char why[APP_MSG];
     app_live_stop(a);
-    if (a->kind != APP_KIND_TRACK) return 0;
+    const int own = a->kind == APP_KIND_TRACK;   /* a track drawn here: its road is made as it is edited; a whole or an imported one is shown as built */
+    if (!own && a->kind != APP_KIND_KIT && a->kind != APP_KIND_IMPORT) return 0;
+    const char *const id = own ? a->project.id : a->kit_info.id;
     if (!app_check_game(a)) return a->settings_dialog = 1, 0;
-    if (!car_race_piece_id_ok(a->project.id)) return snprintf(a->status, sizeof a->status, "live view: the id %s has more than letters, digits, - and _", a->project.id), 0;
+    if (!car_race_piece_id_ok(id)) return snprintf(a->status, sizeof a->status, "live view: the id %s has more than letters, digits, - and _", id), 0;
     if (a->export_src.cd[0] == '\0') return snprintf(a->status, sizeof a->status, "live view: the game's files were not found (start the editor with --cd DIR)"), 0;
     if (!app_build(a)) return 0;
-    a->live_art_count = build_scenery_pictures(&a->project, a->dir, a->live_art, TRACK_SCENERY_PICTURES_MAX, why, sizeof why);
-    if (a->live_art_count < 0) a->live_art_count = 0;
-    if (!live_view_start(&a->live, a->game, a->export_src.cd, a->zip, a->project.id, environ, why, sizeof why)) {
+    if (own) {
+        a->live_art_count = build_scenery_pictures(&a->project, a->dir, a->live_art, TRACK_SCENERY_PICTURES_MAX, why, sizeof why);
+        if (a->live_art_count < 0) a->live_art_count = 0;
+    }
+    const int stage = a->kind == APP_KIND_KIT && a->kit_plan != NULL ? a->kit_plan->stage : 0;
+    if (!live_view_start(&a->live, a->game, a->export_src.cd, a->zip, id, stage, environ, why, sizeof why)) {
         snprintf(a->status, sizeof a->status, "live view: %s", why);
         return 0;
     }
+    if (strcmp(a->live_dir, a->dir) != 0) a->live_along = 0;   /* another track: from its start */
     snprintf(a->live_dir, sizeof a->live_dir, "%s", a->dir);
-    a->live_road = trace_hash(&a->trace);
+    a->live_road = own ? trace_hash(&a->trace) : 0;
     a->live_node = -1;
     return 1;
 }
@@ -55,6 +61,7 @@ void app_live_stop(App *a)
     live_view_stop(&a->live);
     a->live_frames = a->live_asked = a->live_picked = 0;
     a->live_picture = 0;
+    a->live_chased = 0;
     a->live_free = 0;
 }
 
@@ -100,8 +107,9 @@ void app_live_follow(App *a) { a->live_free = 0; }
 int app_live_poll(App *a, double now)
 {
     if (a->live.state == LIVE_VIEW_OFF) return 0;
-    if (a->kind != APP_KIND_TRACK || strcmp(a->live_dir, a->dir) != 0) return app_live_stop(a), 0;
-    const unsigned long long road = trace_hash(&a->trace);
+    const int own = a->kind == APP_KIND_TRACK;
+    if ((!own && a->kind != APP_KIND_KIT && a->kind != APP_KIND_IMPORT) || strcmp(a->live_dir, a->dir) != 0) return app_live_stop(a), 0;
+    const unsigned long long road = own ? trace_hash(&a->trace) : a->live_road;
     if (road != a->live_road && a->road_made) {   /* a trace that makes no road keeps the last one shown */
         uint8_t *tri = NULL;
         size_t len = 0;
@@ -117,11 +125,15 @@ int app_live_poll(App *a, double now)
     if (a->live.state == LIVE_VIEW_RUNNING) {
         if (a->live.client.picks != a->live_picked) {   /* the answer to a click: the road, a fence or an object, all on a node; sky and ground past them select nothing */
             a->live_picked = a->live.client.picks;
-            if (a->live.client.pick_kind != VIEW_PICK_ID_NONE) app_select_node(a, a->live.client.pick_node);
+            if (a->live.client.pick_kind != VIEW_PICK_ID_NONE) {
+                if (own) app_select_node(a, a->live.client.pick_node);
+                else a->live_along = a->live.client.pick_node;
+            }
         }
-        const int node = live_node_of(a);
+        if (!own && a->live.client.nodes > 0 && a->live_along >= a->live.client.nodes) a->live_along = a->live.client.nodes - 1;   /* a cut made the road shorter */
+        const int node = own ? live_node_of(a) : a->live_along;
         if (!a->live_free) {
-            if (node != a->live_node && live_client_chase(&a->live.client, node, 0)) a->live_node = node;
+            if (node != a->live_node && live_client_chase(&a->live.client, node, 0)) a->live_node = node, a->live_chased = a->live.client.frames;
         } else if (a->road_made && node < a->node_count) {
             if (node != a->live_node) a->live_orbit.shift_x = a->live_orbit.shift_z = 0;   /* another point selected: it is what the camera looks at */
             int32_t cam[5];

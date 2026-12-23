@@ -350,13 +350,13 @@ int mode_panels(const App *a, const char *out[], int cap)
         return cap < n ? cap : n;
     }
     if (a->kind == APP_KIND_IMPORT) {
-        const char *const import[] = { PANEL_KIT, PANEL_CHANGES, PANEL_FILES, PANEL_PROBLEMS, PANEL_LOG };
+        const char *const import[] = { PANEL_KIT, PANEL_LIVE, PANEL_CHANGES, PANEL_FILES, PANEL_PROBLEMS, PANEL_LOG };
         const int n = (int)(sizeof import / sizeof import[0]);
         for (int i = 0; i < n && i < cap; ++i) out[i] = import[i];
         return n < cap ? n : cap;
     }
     if (a->kind == APP_KIND_KIT) {
-        const char *const kit[] = { PANEL_KIT, PANEL_SCENERY, PANEL_KIT_ART, PANEL_KIT_SKY, PANEL_TRACK_MASKS, PANEL_LIGHT, PANEL_GAMEPLAY, PANEL_CHANGES, PANEL_FILES, PANEL_PROBLEMS, PANEL_LOG };
+        const char *const kit[] = { PANEL_KIT, PANEL_SCENERY, PANEL_KIT_ART, PANEL_KIT_SKY, PANEL_TRACK_MASKS, PANEL_LIGHT, PANEL_GAMEPLAY, PANEL_LIVE, PANEL_CHANGES, PANEL_FILES, PANEL_PROBLEMS, PANEL_LOG };
         const int n = (int)(sizeof kit / sizeof kit[0]);
         for (int i = 0; i < n && i < cap; ++i) out[i] = kit[i];
         return n < cap ? n : cap;
@@ -595,8 +595,12 @@ void ui_frame(SDL_Renderer *ren, App *a)
             static const char *const NEAR_CHANGES[] = { PANEL_PROBLEMS, PANEL_LOG, PANEL_KIT };
             dock_beside(dock, PANEL_CHANGES, NEAR_CHANGES, 3);   // a layout saved before this dock had the panel
             dock_beside(dock, PANEL_FILES, NEAR_CHANGES, 3);
+            static const char *const NEAR_LIVE[] = { PANEL_KIT };
+            dock_beside(dock, PANEL_LIVE, NEAR_LIVE, 1);   // a tab beside the track's card
         }
         if (panel_open(PANEL_KIT)) kit_panel(a);
+        if (panel_open(PANEL_LIVE)) live_view_panel(a, ren);
+        else app_live_stop(a);
         if (a->kind == APP_KIND_KIT && panel_open(PANEL_SCENERY)) kit_scenery_panel(a);
         if (a->kind == APP_KIND_KIT) {   // an import's files are sealed: no pictures, masks or light to show
             if (panel_open(PANEL_KIT_ART)) kit_art_panel(a, kit_art_texture(ren, a));

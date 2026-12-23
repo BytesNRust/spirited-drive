@@ -21,6 +21,7 @@ linux-checks editor_retouch_ab
 linux-checks editor_kit_folders
 linux-checks editor_live_client
 linux-checks editor_live_view
+linux-checks editor_live_view_kit
 linux-checks editor_live_view_panel
 linux-checks editor_light_photo_day
 linux-checks editor_model_import_window
@@ -46,6 +47,7 @@ macos-checks editor_retouch_ab
 macos-checks editor_kit_folders
 macos-checks editor_live_client
 macos-checks editor_live_view
+macos-checks editor_live_view_kit
 macos-checks editor_live_view_panel
 macos-checks editor_light_photo_day
 macos-checks editor_model_import_window

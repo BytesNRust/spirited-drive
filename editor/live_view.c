@@ -10,7 +10,7 @@
 
 static const double SEND_EVERY = 0.05, STILL = 0.3;   /* seconds */
 
-int live_view_start(LiveView *v, const char *game, const char *data, const char *zip, const char *id, char *const *base, char *why, size_t why_cap)
+int live_view_start(LiveView *v, const char *game, const char *data, const char *zip, const char *id, int stage, char *const *base, char *why, size_t why_cap)
 {
     memset(v, 0, sizeof *v);
     install_job_init(&v->install);
@@ -20,6 +20,7 @@ int live_view_start(LiveView *v, const char *game, const char *data, const char 
         snprintf(why, why_cap, "a path is too long");
         return 0;
     }
+    v->stage = stage;
     if (!car_race_temp(v->temp, sizeof v->temp, v->user, sizeof v->user, why, why_cap)) return 0;
     if (!car_race_user_files(v->user, 0, NULL, why, why_cap) || !car_race_player_options(v->user, why, why_cap) ||
         !install_job_start(&v->install, v->game, zip, v->user, why, why_cap)) {
@@ -44,7 +45,7 @@ static void installing(LiveView *v)
         failed(v, v->install.why);
         return;
     }
-    const LiveClientSetup setup = { v->game, v->data, v->user, NULL, v->id };
+    const LiveClientSetup setup = { v->game, v->data, v->user, NULL, v->id, v->stage };
     char why[sizeof v->why] = "";
     DriveSession session;   /* the edition that names the piece: without it the game has no track of that id */
     memset(&session, 0, sizeof session);

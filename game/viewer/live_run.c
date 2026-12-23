@@ -244,6 +244,8 @@ int live_run(Track *t, uint8_t *pixels)
     live.follow_camera = drive_sim.race.port_follow_camera, live.follow_ring = drive_sim.race.port_follow_ring;
     live.start = drive_sim.race.chase;
     memcpy(live.rows, drive_sim.race.chase_kinds, sizeof live.rows);
+    printf("live:nodes %u\n", (unsigned)drive_sim.race.tri->node_count);
+    fflush(stdout);
     LiveStream stream = { 0 };
     int state = draw(&live) ? 1 : -1;
     uint8_t buf[65536];
