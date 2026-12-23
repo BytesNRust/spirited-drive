@@ -6,6 +6,7 @@
 enum { BURST = 28, LIFE_SHORTEST = 12, LIFE_SPREAD = 16 };   /* ticks: a fifth of a second to under half */
 static const float SCRAPE_SLOWEST = 10.0f, SIDE_OUT = 0.9f;   /* a rubbing side: metres a second, metres from the middle */
 enum { SCRAPE_BURST = 4 };
+static const float TAIL_AT = -1.55f, TAIL_SPREAD = 0.65f;   /* metres from the middle: a landing's burst, behind it */
 static const float SLOWEST = 8.0f, GRAVITY = 9.8f, CARRIED = 0.7f, STREAK_SECONDS = 0.02f;
 
 void sparks_clear(Sparks *s)
@@ -37,8 +38,9 @@ int sparks_emit(Sparks *s, const SparksEmit *e)
         const float forward = e->speed * CARRIED * (0.6f + 0.6f * chance(e->tick, e->car, i, 2)), side = across * 3.0f;
         Spark *p = &s->p[s->next];
         s->next = (s->next + 1) % SPARKS_MAX;
-        p->x = e->at[0] + e->right[0] * across * 0.8f + e->forward[0] * along * 1.8f;
-        p->z = e->at[2] + e->right[1] * across * 0.8f + e->forward[1] * along * 1.8f;
+        const float back = TAIL_AT + along * TAIL_SPREAD;   /* a landing: under the tail, so none shows over the hood */
+        p->x = e->at[0] + e->right[0] * across * 0.8f + e->forward[0] * back;
+        p->z = e->at[2] + e->right[1] * across * 0.8f + e->forward[1] * back;
         p->y = e->at[1];
         p->vx = e->forward[0] * forward + e->right[0] * side;
         p->vz = e->forward[1] * forward + e->right[1] * side;

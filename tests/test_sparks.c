@@ -33,7 +33,7 @@ static void test_a_landing_throws_one_burst_from_under_the_car(void)
     for (int i = 0; i < SPARKS_MAX; i++)
         if (s.p[i].live) {
             CHECK(s.p[i].born == 102u && s.p[i].node == 7);
-            CHECK(s.p[i].x > 8.5f && s.p[i].x < 11.5f && s.p[i].z > 47.0f && s.p[i].z < 53.0f);   /* under the car */
+            CHECK(s.p[i].x > 8.5f && s.p[i].x < 11.5f && s.p[i].z > 47.5f && s.p[i].z < 49.2f);   /* under the car's tail, not its hood */
             CHECK(s.p[i].life > 0 && s.p[i].life < SPARKS_TICKS_A_SECOND / 2);
             CHECK(s.p[i].vz > 0.0f);   /* carried on with the car */
         }
@@ -151,6 +151,7 @@ static void test_a_car_sparks_on_landing_on_asphalt(void)
         car.airborne_ticks = CASES[i].airborne, car.off_road = CASES[i].off_road, race.port_rally_gravel = CASES[i].gravel;
         sparks_race_tick(&s, &race);
         CHECK_EQ_INT(s.next > 0, CASES[i].sparks);
+        if (s.next > 0) CHECK(s.p[0].y == -0.3125f);   /* from the road under the wheels, 0x5000 below the car's position */
     }
 }
 

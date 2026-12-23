@@ -24,6 +24,7 @@ void sparks_race_tick(Sparks *s, const RaceState *race)
                          (float)car->speed / 65536.0f, { 0 }, { 0 }, { (float)right[0] / 65536.0f, (float)right[1] / 65536.0f },
                          car->physics == PHYSICS_DRIVING && car->index >= 0 && car->index < RACE_CARS ? (int)race->port_scrape[car->index] : 0 };   /* only the driving tick writes the mark: a crashed or parked car keeps a stale one */
         for (int k = 0; k < 3; k++) e.at[k] = (float)at[k] / 65536.0f;
+        e.at[1] = (float)wheel[0][1] / 65536.0f;   /* the road: the car's position is above it */
         e.forward[0] = -e.right[1], e.forward[1] = e.right[0];
         sparks_emit(s, &e);
     }
