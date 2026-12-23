@@ -63,6 +63,16 @@ size=1234567
 sha256=abababababababababababababababababababababababababababababababab
 ```
 
+## Making `index.txt`
+
+`tools/catalogue_index.c` (built with the game, target `catalogue_index`) writes it from a folder of zips:
+
+```
+catalogue_index FOLDER https://github.com/<owner>/<repository>/releases/download/ --previous index.txt --out index.txt
+```
+
+Each entry's fields come from the zip's `mod.ini`, its `size` and `sha256` from the file, and its `url` is `<address><id>-<version>/<file name>`: publish each zip in the release of that tag. `--previous` gives the next `serial` and keeps the `[withdrawn]` sections (leave it out for the first index; add a new withdrawal by hand, before signing). A zip with no `author=` or no licence the catalogue takes, or one the game would refuse, is named and nothing is written. No thumbnail keys are written.
+
 ## How the Manager reads it
 
 The index and its signature are the files `index.txt` and `index.sig` of the catalogue's release `index`. The Manager downloads them with the
