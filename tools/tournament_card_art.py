@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Draws data/tournament_cards/<id>.png, the pictures of the game's own tournaments (284x117, our own art: shapes only).
-The name is painted by the game across the top, so the top stays dark. Usage: tournament_card_art.py [OUT_DIR]"""
+The name is painted by the game at the foot, on the left, as on the CD's cards; no frame: the highlight is the game's. Usage: tournament_card_art.py [OUT_DIR]"""
 import math
 import random
 import struct
@@ -126,9 +126,8 @@ def draw(scene):
                     c = scene(x + (i + 0.5) / S, y + (j + 0.5) / S, grain)
                     for k in range(3):
                         total[k] += c[k]
-            edge = x < 2 or y < 2 or x >= W - 2 or y >= H - 2
             for k in range(3):
-                v = (214, 168, 60)[k] if edge else total[k] / (S * S)
+                v = total[k] / (S * S) * (1 - 0.6 * max(0.0, min(1.0, (y - 88) / 10.0)))   # quiet under the name
                 out.append(max(0, min(255, int(v + 0.5))))
     return bytes(out)
 
