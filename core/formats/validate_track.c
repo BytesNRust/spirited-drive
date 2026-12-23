@@ -8,6 +8,7 @@
 
 #include <ctype.h>
 #include <string.h>
+#include <strings.h>
 
 enum { SEGMENT_FIELD = 6, CIRCUIT_FIELD = 4, FAM_BUFFER = 0x162400, SCENERY_AREA = TRI_SCENERY_MAX * TRI_SCENERY_SIZE, REPORT_LIMIT = 3 };
 
@@ -118,6 +119,16 @@ static uint32_t banks_of(const Chunk *c)
     return c->kind == CHUNK_KIND_ABSENT ? 0 : 1;
 }
 
+/* the CD's own tracks begin AL, CL, CY or TR, which an added track's stem may not (track_piece_stem_ok) */
+static int cd_track_file(const char *name)
+{
+    const char *slash = strrchr(name, '/'), *base = slash != NULL ? slash + 1 : name;
+    static const char *const CD[] = { "AL", "CL", "CY", "TR" };
+    for (size_t i = 0; i < sizeof CD / sizeof CD[0]; i++)
+        if (strncasecmp(base, CD[i], 2) == 0) return 1;
+    return 0;
+}
+
 void validate_track_fam(const uint8_t *d, size_t n, const char *name, Report *r)
 {
     if (n > FAM_BUFFER) report_add(r, "FAM.FILE_SIZE", (int64_t)n, "%s: %zu bytes", name, n);
@@ -141,7 +152,8 @@ void validate_track_fam(const uint8_t *d, size_t n, const char *name, Report *r)
     if (nf > limit_find("FAM.BANKS_FOREGROUND")->max) report_add(r, "FAM.BANKS_FOREGROUND", nf, "%s: child 1 holds %u banks", name, nf);
     if (nb + nf > limit_find("FAM.BANKS_TOTAL")->max) report_add(r, "FAM.BANKS_TOTAL", nb + nf, "%s: %u + %u banks", name, nb, nf);
     if (root.count < 4 || chunk_child(&root, FAM_CHILD_OBJECTS, &objects) != CHUNK_OK || objects.kind != CHUNK_KIND_HEADER) return;
-    if (objects.count > limit_find("FAM.OBJECTS")->max) report_add(r, "FAM.OBJECTS", objects.count, "%s: %u scenery objects", name, objects.count);
+    const char *most = cd_track_file(name) ? "FAM.OBJECTS" : "PIECE.OBJECTS";   /* the original's table, or the port's for a track it never saw */
+    if (objects.count > limit_find(most)->max) report_add(r, most, objects.count, "%s: %u scenery objects", name, objects.count);
     Directories shared = {0};
     Chunk horizon;
     for (uint32_t i = 0; i < nb; ++i) {

@@ -1,4 +1,5 @@
 #include "formats/nfs2_pick.h"
+#include "formats/track_scenery.h"
 
 #include <math.h>
 #include <stdlib.h>
@@ -126,7 +127,7 @@ int nfs2_pick(const Nfs2Objects *objects, const double (*road)[3], int road_coun
     int models = 0, billboards = 0;
     for (int i = 0; i < kinds; ++i) {
         int *taken = met[i].kind.billboard ? &billboards : &models;
-        const int keep = *taken < (met[i].kind.billboard ? max_billboards : max_models);
+        const int keep = out->kind_count < TRACK_SCENERY_PICTURES_MAX && *taken < (met[i].kind.billboard ? max_billboards : max_models);
         place[met[i].found] = keep ? out->kind_count : -1;
         if (keep) out->kinds[out->kind_count++] = met[i].kind, ++*taken;
     }

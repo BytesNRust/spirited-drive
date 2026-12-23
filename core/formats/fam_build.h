@@ -41,8 +41,8 @@ typedef struct {
  * game holds (terrain 48, scenery 63, both 96: validate limits, formats/limits.h), or a file over the 0x162400 bytes the game reads. */
 int fam_build(const FamSource *src, uint8_t **out, size_t *out_len, ExchangeError *err);
 /* The FAM `fam` with the scenery object `pair` (a "wwww" of an ORIP and its SHPI) after the ones it has: the new object's number is the old
- * count. The terrain, scenery and horizon are the same bytes. 0 with why in `err`: not a FAM or an object, more objects than the game's table
- * holds (FAM.OBJECTS), or a file over FAM.FILE_SIZE. *out is malloc'd. */
+ * count. The terrain, scenery and horizon are the same bytes. 0 with why in `err`: not a FAM or an object, more objects than an added track's art
+ * holds (PIECE.OBJECTS; both callers make one), or a file over FAM.FILE_SIZE. *out is malloc'd. */
 int fam_object_add(const uint8_t *fam, size_t len, const uint8_t *pair, size_t pair_len, uint8_t **out, size_t *out_len, ExchangeError *err);
 
 #endif

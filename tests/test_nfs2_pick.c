@@ -54,9 +54,31 @@ static void test_billboards_and_limits(void)
     nfs2_pick_free(&p);
 }
 
+/* a road's file has 64 descriptors, one per kind shown: the two sorts share them */
+static void test_no_more_kinds_than_the_road_holds(void)
+{
+    enum { KINDS = 70 };
+    static Nfs2Polygon polygon[KINDS];
+    static Nfs2Shape shape[KINDS];
+    static Nfs2Placement at[KINDS];
+    for (int i = 0; i < KINDS; ++i) {
+        polygon[i] = (Nfs2Polygon){ (uint16_t)(100 + i), NFS2_NO_BACK, { 0, 1, 2, 3 }, 0 };   /* its own picture: its own kind */
+        shape[i] = i % 2 ? (Nfs2Shape){ upright, &polygon[i], 4, 1 } : (Nfs2Shape){ ground, &polygon[i], 4, 1 };
+        at[i] = (Nfs2Placement){ { 5 + i, 0, 0 }, i };
+    }
+    const Nfs2Objects o = { shape, at, KINDS, KINDS };
+    Nfs2Pick p;
+    ExchangeError err = {{0}};
+    CHECK(nfs2_pick(&o, road, 3, 64, 64, &p, &err));
+    CHECK_EQ_INT(p.kind_count, 64);
+    CHECK_EQ_INT(p.chosen_count, 64);
+    nfs2_pick_free(&p);
+}
+
 int main(void)
 {
     test_turned_shapes_are_one_kind();
     test_billboards_and_limits();
+    test_no_more_kinds_than_the_road_holds();
     return TEST_REPORT();
 }
