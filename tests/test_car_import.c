@@ -4,6 +4,7 @@
  * Raw mode gives the Viper back from its own export, takes an export with a quad added, and refuses an export with no lists.tsv.
  * The refusals of the plan's Review Focus. Skipped without the CD. */
 #include "formats/car_import.h"
+#include "formats/car_import_internal.h"
 #include "formats/car_piece.h"
 #include "formats/car_resize.h"
 #include "formats/car_texture_add.h"
@@ -239,6 +240,45 @@ static void test_obj(const uint8_t *donor, size_t donor_len, const FileSet *pngs
     mesh_desc_free(&d.mesh);
     obj_free(&obj);
     free(text);
+}
+
+/* UVs between texels (a converted car's): each corner takes a texel inside its polygon, or the seam of two halves samples the
+ * neighbouring island and the car shows a line along its middle */
+static void test_uvs_inside(const uint8_t *donor, size_t donor_len, const FileSet *pngs)
+{
+    char *text = car_obj(0, 0, 0);
+    char *vt = strstr(text, "vt 0 0\nvt 1 0\nvt 1 1\nvt 0 1\n");
+    CHECK(vt != NULL);
+    const char *old = "vt 0 0\nvt 1 0\nvt 1 1\nvt 0 1\n";
+    const size_t cap = strlen(text) + 64;
+    char *off = malloc(cap);
+    snprintf(off, cap, "%.*svt 0.3 0.3\nvt 0.699 0.3\nvt 0.699 0.699\nvt 0.3 0.699\n%s", (int)(vt - text), text, vt + strlen(old));
+    ObjModel obj;
+    ExchangeError err = { { 0 } };
+    CHECK(obj_read((const uint8_t *)off, strlen(off), (const uint8_t *)CAR_MTL, strlen(CAR_MTL), &obj, &err));
+    CarImportIn in = input(donor, donor_len, &obj, pngs);
+    Donor d;
+    CHECK(donor_of(donor, donor_len, &d));
+    MeshDesc m;
+    CarImportBank bank;
+    CHECK(car_import_mesh(&in, 0, &d.mesh, d.bank, d.bank_n, &m, &bank, &err));
+    int seen = 0;
+    for (uint32_t i = 0; err.message[0] == '\0' && i < m.polygon_count; i++) {
+        const MeshDescPolygon *p = &m.polygons[i];
+        const ShpiDescEntry *t = p->has_uv ? ci_bank_find(bank.entry, bank.count, m.textures[p->texture].name) : NULL;
+        if (t == NULL) continue;
+        seen++;
+        for (int k = 0; k < (p->flags & 7); k++) {
+            const MeshUv u = m.uvs[p->uv[k]];
+            CHECK(u.u >= 0.3 * t->width && u.u <= 0.699 * t->width);
+            CHECK(u.v >= (1 - 0.699) * t->height && u.v <= (1 - 0.3) * t->height);
+        }
+    }
+    CHECK(seen > 0);
+    if (err.message[0] == '\0') mesh_desc_free(&m), car_import_bank_free(&bank);
+    mesh_desc_free(&d.mesh);
+    obj_free(&obj);
+    free(off), free(text);
 }
 
 /* car_import of the test's car with the variation refused, `word` in the message */
@@ -1041,6 +1081,7 @@ int main(void)
     add_png(&pngs, "paint.png", 16, 8, 200, 30, 30, 255);
     add_png(&pngs, "seat.png", 8, 8, 60, 60, 60, 0);   /* one clear texel */
     test_obj(donor, n, &pngs);
+    test_uvs_inside(donor, n, &pngs);
     test_own_palette(donor, n, &pngs);
     test_own_palette_wild_donor(donor, n, &pngs);
     /* donors whose !xxx is typed as a bitmap: 256x3 (P911) and 256x1 (WARRIOR) */
