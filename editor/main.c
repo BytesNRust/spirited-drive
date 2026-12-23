@@ -13,6 +13,7 @@
  * run. */
 #include "path_expand.h"
 #include "app.h"
+#include "app_drive_settings.h"
 #include "main_internal.h"
 #include "perf.h"
 #include "status_bar.h"
@@ -488,6 +489,7 @@ static int run(App *a, const Options *o)
         }
         uint64_t t = perf_begin();
         app_car_build_poll(a);
+        app_drive_settings_poll();   /* the settings game: its output is taken, its end noticed */
         sound_listen_poll(a);
         app_install_poll(a);
         app_psd_poll(a);

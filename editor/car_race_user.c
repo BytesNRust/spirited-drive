@@ -417,12 +417,72 @@ void car_race_set_studio(const char *dir)
 static const char *const STUDIO_FILES[] = { "config.dat", "controls.cfg", "stock.cfg", "restored.cfg", "port.cfg", "restomod.cfg" };
 enum { STUDIO_FILES_N = 6, COPIED_N = 4 };
 
+const char *car_race_studio_dir(void) { return studio_dir; }
+
+int car_race_studio_window(char *why, size_t why_cap)
+{
+    char path[EXPORT_PATH + 32];
+    if (studio_dir[0] == '\0' || snprintf(path, sizeof path, "%s/port.cfg", studio_dir) >= (int)sizeof path) return refuse(why, why_cap, "Studio has no settings folder in this run");
+    ExchangeError err = { 0 };
+    if (access(path, F_OK) != 0 && !fsio_write_atomic(path, (const uint8_t *)"", 0, &err)) return refuse(why, why_cap, "cannot write %s", path);
+    return car_race_force_lines(studio_dir, "profile=restomod\nfullscreen=0\n", why, why_cap);
+}
+
+int car_race_studio_own(void)
+{
+    char path[EXPORT_PATH + 32];
+    for (int i = 0; i < STUDIO_FILES_N && studio_dir[0] != '\0'; ++i)
+        if (snprintf(path, sizeof path, "%s/%s", studio_dir, STUDIO_FILES[i]) < (int)sizeof path && access(path, F_OK) == 0) return 1;
+    return 0;
+}
+
+int car_race_studio_reset(char *why, size_t why_cap)
+{
+    char path[EXPORT_PATH + 32];
+    for (int i = 0; i < STUDIO_FILES_N && studio_dir[0] != '\0'; ++i)
+        if (snprintf(path, sizeof path, "%s/%s", studio_dir, STUDIO_FILES[i]) < (int)sizeof path && remove(path) != 0 && errno != ENOENT)
+            return refuse(why, why_cap, "cannot remove %s: %s", path, strerror(errno));
+    return 1;
+}
+
+/* <from dir>/<name> kept as Studio's <as>; not there: nothing */
+static int studio_take(const char *dir, const char *name, const char *as, int *taken, char *why, size_t why_cap)
+{
+    char from[EXPORT_PATH + 32], to[EXPORT_PATH + 32];
+    if (snprintf(from, sizeof from, "%s/%s", dir, name) >= (int)sizeof from || snprintf(to, sizeof to, "%s/%s", studio_dir, as) >= (int)sizeof to) return refuse(why, why_cap, "the path is too long: %s", dir);
+    size_t size = 0;
+    char *text = slurp(from, &size);
+    if (text == NULL) return 1;
+    ExchangeError err = { 0 };
+    const int ok = fsio_write_atomic(to, (const uint8_t *)text, size, &err);
+    free(text);
+    if (!ok) return refuse(why, why_cap, "cannot keep %s in %s", as, studio_dir);
+    ++*taken;
+    return 1;
+}
+
+int car_race_studio_copy(int mode, char *why, size_t why_cap)
+{
+    static const char *const MODE_FILES[] = { "stock.cfg", "restored.cfg", "restomod.cfg" };
+    static const char *const AS_THEY_ARE[] = { "config.dat", "controls.cfg", "port.cfg" };
+    int taken = 0;
+    if (studio_dir[0] == '\0') return refuse(why, why_cap, "Studio has no settings folder in this run");
+    if (player_dir[0] == '\0') return refuse(why, why_cap, "the installed game's settings are not found");
+    if (!car_race_studio_reset(why, why_cap)) return 0;
+    for (size_t i = 0; i < sizeof AS_THEY_ARE / sizeof AS_THEY_ARE[0]; ++i)
+        if (!studio_take(player_dir, AS_THEY_ARE[i], AS_THEY_ARE[i], &taken, why, why_cap)) return 0;
+    if (!studio_take(player_dir, MODE_FILES[mode], "restomod.cfg", &taken, why, why_cap)) return 0;
+    return taken > 0 ? 1 : refuse(why, why_cap, "the installed game has no settings yet: %s", player_dir);
+}
+
 int car_race_studio_settings(const char *user, char *why, size_t why_cap)
 {
     if (studio_dir[0] == '\0') return 1;
-    if (!graphics_from(studio_dir, user, why, why_cap)) return 0;
+    const char *const from = car_race_studio_own() ? studio_dir : player_dir;
+    if (from[0] == '\0') return 1;
+    if (!graphics_from(from, user, why, why_cap)) return 0;
     for (int i = 0; i < STUDIO_FILES_N; ++i)
-        if (!(i < COPIED_N ? copy_file_from : merge_file_from)(studio_dir, user, STUDIO_FILES[i], why, why_cap)) return 0;
+        if (!(i < COPIED_N ? copy_file_from : merge_file_from)(from, user, STUDIO_FILES[i], why, why_cap)) return 0;
     return 1;
 }
 

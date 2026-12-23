@@ -1,4 +1,5 @@
 #include "app.h"
+#include "app_drive_settings.h"
 #include "app_internal.h"
 #include "aw6_import.h"
 #include "track_tex.h"
@@ -234,6 +235,7 @@ void app_free(App *a)
     for (int i = 0; i < DASH_PHOTOS; i++) free(a->dash.photo[i].rgba);
     install_job_free(&a->install);
     psd_job_free(&a->psd);
+    app_drive_settings_close();
     car_build_job_free(&a->car_build);
     car_edit_free(&a->edit);
     car_handling_free(a->handling);

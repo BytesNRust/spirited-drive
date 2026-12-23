@@ -441,6 +441,46 @@ static void test_studio_settings(void)
     CHECK(car_race_temp_remove(temp2));
 }
 
+/* The Drive settings of Studio's Settings window: the installed game's until Studio has its own; its own copied from one of the installed game's modes, or dropped again */
+static void test_studio_from_installed(void)
+{
+    char temp[1024], user[1100], mine[1100], theirs[1100], why[300];
+    CHECK(car_race_temp(temp, sizeof temp, user, sizeof user, why, sizeof why));
+    snprintf(mine, sizeof mine, "%s/prefs/game-settings", temp);
+    snprintf(theirs, sizeof theirs, "%s/installed", temp);
+    CHECK(mkdir(theirs, 0777) == 0);
+    put(theirs, "config.dat", "installed-config");
+    put(theirs, "controls.cfg", "steer=axis7\n");
+    put(theirs, "port.cfg", "profile=stock\nrefresh_hz=120\n");
+    put(theirs, "restomod.cfg", "render_scale=3\nhud_units=metric\n");
+    put(theirs, "stock.cfg", "render_scale=1\nhud_units=imperial\n");
+    car_race_set_player(theirs);
+    car_race_set_studio(mine);
+    const RaceLook look = car_race_look_default();
+    CHECK(!car_race_studio_own());
+    CHECK(car_race_user_files(user, 0, &look, why, sizeof why) && car_race_studio_settings(user, why, sizeof why));
+    CHECK(file_has(user, "config.dat", "installed-config") && file_has(user, "controls.cfg", "steer=axis7") && file_has(user, "restomod.cfg", "render_scale=3\n") && file_has(user, "port.cfg", "refresh_hz=120\n"));
+    CHECK(!car_race_studio_own());   /* reading made nothing of Studio's */
+
+    CHECK(car_race_studio_copy(CAR_RACE_MODE_STOCK, why, sizeof why));
+    CHECK(car_race_studio_own());
+    CHECK(file_has(mine, "restomod.cfg", "render_scale=1") && file_has(mine, "restomod.cfg", "hud_units=imperial") && file_has(mine, "config.dat", "installed-config"));
+    put(theirs, "config.dat", "changed-later");
+    CHECK(car_race_user_files(user, 0, &look, why, sizeof why) && car_race_studio_settings(user, why, sizeof why));
+    CHECK(file_has(user, "config.dat", "installed-config") && file_has(user, "restomod.cfg", "render_scale=1\n"));   /* Studio's own now */
+
+    CHECK(car_race_studio_reset(why, sizeof why));
+    CHECK(!car_race_studio_own());
+    CHECK(car_race_user_files(user, 0, &look, why, sizeof why) && car_race_studio_settings(user, why, sizeof why));
+    CHECK(file_has(user, "config.dat", "changed-later"));
+
+    car_race_set_player("");
+    CHECK(!car_race_studio_copy(CAR_RACE_MODE_RESTOMOD, why, sizeof why) && why[0] != '\0');   /* no installed game's folder: said, nothing made */
+    CHECK(!car_race_studio_own());
+    car_race_set_studio("");
+    CHECK(car_race_temp_remove(temp));
+}
+
 static void test_files_and_temp(void)
 {
     char temp[1024], user[1100], why[300], text[400], path[1200];
@@ -1203,6 +1243,7 @@ int main(int argc, char **argv)
         test_player_dir();
         test_player_options();
         test_studio_settings();
+    test_studio_from_installed();
         test_log();
         test_ppm();
         test_original_of();
