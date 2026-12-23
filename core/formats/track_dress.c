@@ -6,7 +6,10 @@
 #include <stdlib.h>
 #include <string.h>
 
-enum { STRIPS = 10, SIDE = 5, BARE = -1, SEGMENT_TEXTURES = 0x0e, SEGMENT_FENCE = 0x0d };
+enum { STRIPS = 10, SIDE = 5, BARE = -1, SEGMENT_TEXTURES = 0x0e, SEGMENT_FENCE = 0x0d, FENCE_POINT = 1,
+       SIDE_HITS_LEAST = 2 };   /* a side's fence stands on its second point (track_gen.c) and takes a wall at two of the segment's rows */
+
+#define FENCE_TALL_M 1.4   /* a face higher than this takes the game's tall fence (2 m), a lower one the low (0.9 m) */
 
 #define POINT_UNITS 128.0   /* a row point's step per unit of the node positions (track_gen.c) */
 
@@ -34,12 +37,20 @@ static long most(const long *v, int n)
     return best;
 }
 
-/* what the ground under each of the segment's strips shows */
-static int segment_under(const Tri *tri, uint32_t s, const TrackDressGround *ground, long under[STRIPS])
+/* the faces standing by one segment's two sides */
+typedef struct {
+    unsigned char bits;   /* TRI_FENCE_*, 0: no fence */
+    long picture;         /* the faces' most common; BARE with no bits */
+} Fence;
+
+/* what the ground under each of the segment's strips shows, and the faces standing by its sides */
+static int segment_under(const Tri *tri, uint32_t s, const TrackDressGround *ground, long under[STRIPS], Fence *fence)
 {
     TriSegment seg;
     if (tri_segment(tri, s, &seg) != TRI_OK) return 0;
-    long rows[STRIPS][TRI_NODES_PER_SEGMENT];
+    long rows[STRIPS][TRI_NODES_PER_SEGMENT], faces[2 * TRI_NODES_PER_SEGMENT];
+    int hits[2] = { 0, 0 }, tall = 0;
+    for (int i = 0; i < 2 * TRI_NODES_PER_SEGMENT; ++i) faces[i] = BARE;
     for (int row = 0; row < TRI_NODES_PER_SEGMENT; ++row) {
         TriNode node;
         if (tri_node(tri, s * TRI_NODES_PER_SEGMENT + (uint32_t)row, &node) != TRI_OK) return 0;
@@ -52,6 +63,12 @@ static int segment_under(const Tri *tri, uint32_t s, const TrackDressGround *gro
                 unsigned picture = 0;
                 const int found = ground->picture(ground->context, (from.x + to.x) / 2, (from.z + to.z) / 2, (from.y + to.y) / 2, &picture);
                 rows[side * SIDE + i][row] = found ? (long)picture : BARE;
+                double height = 0;
+                if (i == FENCE_POINT && ground->wall != NULL && ground->wall(ground->context, to.x, to.z, to.y, &picture, &height)) {
+                    faces[side * TRI_NODES_PER_SEGMENT + row] = (long)picture;
+                    ++hits[side];
+                    tall += height > FENCE_TALL_M ? 1 : -1;
+                }
                 from = to;
             }
         }
@@ -60,6 +77,9 @@ static int segment_under(const Tri *tri, uint32_t s, const TrackDressGround *gro
         under[k] = most(rows[k], TRI_NODES_PER_SEGMENT);
         if (under[k] == BARE && k % SIDE != 0) under[k] = under[k - 1];   /* past the ground's edge the land goes on as at the edge */
     }
+    fence->bits = (unsigned char)((hits[0] >= SIDE_HITS_LEAST ? TRI_FENCE_RIGHT : 0) | (hits[1] >= SIDE_HITS_LEAST ? TRI_FENCE_LEFT : 0));
+    if (fence->bits != 0 && tall <= 0) fence->bits |= TRI_FENCE_LOW;
+    fence->picture = fence->bits != 0 ? most(faces, 2 * TRI_NODES_PER_SEGMENT) : BARE;
     return 1;
 }
 
@@ -119,9 +139,23 @@ static int write_slots(uint8_t *terrain, const long *under, uint32_t segments, c
     return 1;
 }
 
-int track_dress(uint8_t *tri_data, size_t size, const TrackDressGround *ground, int max, unsigned *pictures, int *count, ExchangeError *err)
+/* the fence bytes, their pictures the most used (the rest take the nearest in colour) */
+static void write_fences(uint8_t *terrain, const Fence *fence, uint32_t segments, const TrackDressGround *ground, long *scratch, Used *used, TrackDressFences *out)
+{
+    for (uint32_t s = 0; s < segments; ++s) scratch[s] = fence[s].picture;
+    const size_t distinct = count_uses(scratch, segments, used);
+    out->count = distinct < TRACK_DRESS_FENCES ? (int)distinct : TRACK_DRESS_FENCES;
+    for (int i = 0; i < out->count; ++i) out->picture[i] = used[i].picture;
+    for (uint32_t s = 0; s < segments; ++s)
+        if (fence[s].bits != 0)
+            terrain[(size_t)s * TRI_SEGMENT_SIZE + SEGMENT_FENCE] = (uint8_t)(fence[s].bits | slot_of(ground, out->picture, out->count, (unsigned)fence[s].picture));
+}
+
+int track_dress(uint8_t *tri_data, size_t size, const TrackDressGround *ground, int max, unsigned *pictures, int *count, TrackDressFences *fences,
+                ExchangeError *err)
 {
     *count = 0;
+    if (fences != NULL) fences->count = 0;
     Tri tri;
     TriParts parts;
     if (max < TRACK_DRESS_LEAST || max % 3 != 0 || tri_open(&tri, tri_data, size) != TRI_OK || tri_parts(&tri, &parts) != TRI_OK
@@ -130,15 +164,18 @@ int track_dress(uint8_t *tri_data, size_t size, const TrackDressGround *ground, 
     const size_t strips = (size_t)parts.segment_count * STRIPS;
     long *under = malloc(strips * sizeof *under);
     Used *used = malloc(strips * sizeof *used);
-    int ok = under != NULL && used != NULL;
+    Fence *fence = malloc((size_t)parts.segment_count * sizeof *fence);
+    int ok = under != NULL && used != NULL && fence != NULL;
     if (!ok) exchange_fail(err, "out of memory");
     for (uint32_t s = 0; ok && s < parts.segment_count; ++s)
-        if (!segment_under(&tri, s, ground, under + (size_t)s * STRIPS)) ok = 0, exchange_fail(err, "the generated track cannot be dressed: it is not a usable TRI");
+        if (!segment_under(&tri, s, ground, under + (size_t)s * STRIPS, &fence[s])) ok = 0, exchange_fail(err, "the generated track cannot be dressed: it is not a usable TRI");
     if (ok) {
         const size_t distinct = count_uses(under, strips, used);
         if (distinct == 0) ok = 0, exchange_fail(err, "the track's ground shows no pictures");
         else ok = write_slots(tri_data + (parts.terrain - tri_data), under, parts.segment_count, used, distinct, ground, max, pictures, count);
+        if (ok && fences != NULL) write_fences(tri_data + (parts.terrain - tri_data), fence, parts.segment_count, ground, under, used, fences);
     }
+    free(fence);
     free(under);
     free(used);
     return ok;

@@ -8,6 +8,9 @@
 #define MAX_CELLS_PER_SIDE 1024
 #define FARTHEST 1e5            /* m from the origin: a quad further out is damage, not track */
 #define MAX_FILED (1 << 24)     /* quad-in-cell entries of the whole grid: a real track files far fewer, a damaged one can ask for more than an int counts */
+#define WALL_LEAN 0.35          /* a face whose normal leans no more than this stands (|y| of the unit normal) */
+#define WALL_LEAST 0.8          /* m: lower is a kerb */
+#define WALL_FOOT 1.5           /* m above near_y a face may begin */
 #define EDGE_SLACK 1e-6         /* of a triangle: a point on a shared edge is inside both */
 
 /* cell c's quads are list[start[c]] .. list[start[c + 1] - 1] */
@@ -156,5 +159,50 @@ int nfs3_surface_at(const Nfs3Surface *surface, double x, double z, double near_
         *quad = surface->list[k];
         found = 1;
     }
+    return found;
+}
+
+/* a standing face's height and its distance from (x, z) seen from above; 0 when it is not one, or begins above or ends below near_y */
+static int face_at(const Nfs3Quad *q, double x, double z, double near_y, double *height, double *distance)
+{
+    double a[3], b[3], n[3], low = q->corner[0][1], high = low, x0, x1, z0, z1;
+    if (!bounds(q, &x0, &x1, &z0, &z1)) return 0;
+    for (int k = 0; k < 3; ++k) a[k] = (double)q->corner[2][k] - q->corner[0][k], b[k] = (double)q->corner[3][k] - q->corner[1][k];
+    n[0] = a[1] * b[2] - a[2] * b[1], n[1] = a[2] * b[0] - a[0] * b[2], n[2] = a[0] * b[1] - a[1] * b[0];
+    const double length = sqrt(n[0] * n[0] + n[1] * n[1] + n[2] * n[2]);
+    if (!(length > 1e-9) || fabs(n[1]) > WALL_LEAN * length) return 0;
+    for (int k = 1; k < 4; ++k) low = fmin(low, q->corner[k][1]), high = fmax(high, q->corner[k][1]);
+    if (high - low < WALL_LEAST || low > near_y + WALL_FOOT || high < near_y + 0.5) return 0;
+    int from = 0, to = 1;   /* its two corners farthest apart seen from above */
+    double widest = -1;
+    for (int i = 0; i < 4; ++i)
+        for (int k = i + 1; k < 4; ++k) {
+            const double w = hypot((double)q->corner[k][0] - q->corner[i][0], (double)q->corner[k][2] - q->corner[i][2]);
+            if (w > widest) widest = w, from = i, to = k;
+        }
+    const double dx = (double)q->corner[to][0] - q->corner[from][0], dz = (double)q->corner[to][2] - q->corner[from][2];
+    const double along = widest > 0 ? ((x - q->corner[from][0]) * dx + (z - q->corner[from][2]) * dz) / (widest * widest) : 0;
+    const double t = along < 0 ? 0 : along > 1 ? 1 : along;
+    *distance = hypot(x - q->corner[from][0] - t * dx, z - q->corner[from][2] - t * dz);
+    *height = high - low;
+    return 1;
+}
+
+int nfs3_surface_wall(const Nfs3Surface *surface, double x, double z, double near_y, double reach, double *height, int *quad)
+{
+    if (surface == NULL || !(fabs(x) <= FARTHEST && fabs(z) <= FARTHEST)) return 0;
+    const int left = cell_of(x - reach, surface->min_x, surface->cell, surface->columns), right = cell_of(x + reach, surface->min_x, surface->cell, surface->columns);
+    const int top = cell_of(z - reach, surface->min_z, surface->cell, surface->rows), bottom = cell_of(z + reach, surface->min_z, surface->cell, surface->rows);
+    double nearest = reach;
+    int found = 0;
+    for (int row = top; row <= bottom; ++row)
+        for (int column = left; column <= right; ++column) {
+            const size_t c = (size_t)row * (size_t)surface->columns + (size_t)column;
+            for (int k = surface->start[c]; k < surface->start[c + 1]; ++k) {
+                double h, distance;
+                if (!face_at(&surface->frd->quads[surface->list[k]], x, z, near_y, &h, &distance) || distance > nearest) continue;
+                nearest = distance, *height = h, *quad = surface->list[k], found = 1;
+            }
+        }
     return found;
 }

@@ -1,7 +1,7 @@
 /* A generated track's ground dressed with the pictures of the ground it was made over: each of a segment's ten terrain strips (formats/tri.h, texture[]) takes
  * the picture that most of its rows stand on, or, with no ground under it, that of the strip inward of it on its side. The TRI's texture bytes then number the
  * slots of the list given back (formats/fam_build.h per_letter: slot n * 3 + letter), and the donor's fences are taken away (they would show pictures the new
- * FAM does not have). */
+ * FAM does not have); where the ground has a face standing by the road's side, a fence with its picture takes its place. */
 #ifndef TNFS_TRACK_DRESS_H
 #define TNFS_TRACK_DRESS_H
 
@@ -18,11 +18,22 @@ typedef struct {
     /* the picture's mean colour, for the ones that are left out */
     void (*colour)(void *context, unsigned picture, int rgb[3]);
     void *context;
+    /* 1 when a face stands at (x, z) about near_y: its picture and height in metres; NULL: no fences */
+    int (*wall)(void *context, double x, double z, double near_y, unsigned *picture, double *height_m);
 } TrackDressGround;
+
+enum { TRACK_DRESS_FENCES = 4 };   /* the fence byte's slots 0..3: FAM banks 10 (letter C) and 11 (A, B, C) */
+
+typedef struct {
+    unsigned picture[TRACK_DRESS_FENCES];   /* the pictures of the fences, by the fence byte's slot */
+    int count;
+} TrackDressFences;
 
 /* Dresses `tri` in place with at most `max` pictures (a multiple of 3, at least TRACK_DRESS_LEAST), the most used; a strip of another takes the nearest in
  * colour; a side with no ground at all, the most used. pictures[] (room for `max`) gets the slots, *count of them (a multiple of 3, at least TRACK_DRESS_LEAST: the last
- * ones repeat when the ground has fewer). 0 with err when the TRI cannot be read or there is no ground anywhere. */
-int track_dress(uint8_t *tri, size_t size, const TrackDressGround *ground, int max, unsigned *pictures, int *count, ExchangeError *err);
+ * ones repeat when the ground has fewer). `fences` (may be NULL: none are made) gets the pictures of the
+ * fences set. 0 with err when the TRI cannot be read or there is no ground anywhere. */
+int track_dress(uint8_t *tri, size_t size, const TrackDressGround *ground, int max, unsigned *pictures, int *count, TrackDressFences *fences,
+                ExchangeError *err);
 
 #endif

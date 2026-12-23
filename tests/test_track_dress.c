@@ -57,6 +57,50 @@ static void colour(void *context, unsigned p, int rgb[3])
     rgb[0] = (int)p, rgb[1] = rgb[2] = 0;
 }
 
+/* a wall stands where the side's sign says (context: 1 right, -1 left, 0 none), with the picture and height given */
+typedef struct {
+    int side;
+    unsigned picture;
+    double height;
+} Walls;
+
+static Walls walls;
+
+static int wall(void *context, double x, double z, double near_y, unsigned *out, double *height)
+{
+    (void)context, (void)z, (void)near_y;
+    if (walls.side == 0 || (x > 0) != (walls.side > 0)) return 0;
+    CHECK(fabs(fabs(x) - 10) < 0.01);   /* where the game stands a fence: the side's second point */
+    *out = walls.picture, *height = walls.height;
+    return 1;
+}
+
+static void test_fences(void)
+{
+    static const unsigned UNDER[10] = { 10, 10, 10, 10, 11, 12, 12, 12, 12, 12 };
+    static const struct { int side; double height; int want; } CASES[] = {
+        { 0, 3, 0 }, { 1, 3, TRI_FENCE_RIGHT }, { -1, 3, TRI_FENCE_LEFT }, { 1, 1, TRI_FENCE_RIGHT | TRI_FENCE_LOW },
+    };
+    for (size_t c = 0; c < sizeof CASES / sizeof CASES[0]; ++c) {
+        size_t size = 0;
+        uint8_t *file = made_tri(&size);
+        unsigned pictures[24] = { 0 };
+        int count = 0;
+        TrackDressFences fences = { { 0 }, 0 };
+        ExchangeError err;
+        walls = (Walls){ CASES[c].side, 77, CASES[c].height };
+        const TrackDressGround ground = { picture, colour, (void *)UNDER, wall };
+        CHECK(track_dress(file, size, &ground, 24, pictures, &count, &fences, &err));
+        Tri tri;
+        TriSegment seg;
+        CHECK(tri_open(&tri, file, size) == TRI_OK && tri_segment(&tri, 1, &seg) == TRI_OK);
+        CHECK(seg.fence == CASES[c].want);
+        CHECK(fences.count == (CASES[c].side != 0));
+        if (fences.count == 1) CHECK(fences.picture[0] == 77);
+        free(file);
+    }
+}
+
 /* dresses a made TRI over `under`; `shown` gets what each strip of the first segment now shows */
 static int dress(const unsigned under[10], int max, unsigned shown[10], int *count)
 {
@@ -64,8 +108,8 @@ static int dress(const unsigned under[10], int max, unsigned shown[10], int *cou
     uint8_t *file = made_tri(&size);
     unsigned pictures[24] = { 0 };
     ExchangeError err;
-    const TrackDressGround ground = { picture, colour, (void *)under };
-    const int ok = track_dress(file, size, &ground, max, pictures, count, &err);
+    const TrackDressGround ground = { picture, colour, (void *)under, NULL };
+    const int ok = track_dress(file, size, &ground, max, pictures, count, NULL, &err);
     Tri tri;
     TriSegment seg;
     for (int s = 0; ok && s < SEGS; ++s) {
@@ -132,5 +176,6 @@ int main(void)
     test_past_the_ground();
     test_past_the_limit();
     test_no_ground();
+    test_fences();
     return TEST_REPORT();
 }

@@ -14,4 +14,8 @@ void nfs3_surface_free(Nfs3Surface *surface);
  * frd->quads); 0 when nothing is there. Walls, which have no extent seen from above, are not ground. */
 int nfs3_surface_at(const Nfs3Surface *surface, double x, double z, double near_y, double *y, int *quad);
 
+/* A face standing within `reach` metres of (x, z) as seen from above, from about near_y up: 1, its height in metres and *quad, the nearest; 0 when there
+ * is none. A face lower than 0.8 m is a kerb, not one. */
+int nfs3_surface_wall(const Nfs3Surface *surface, double x, double z, double near_y, double reach, double *height, int *quad);
+
 #endif
