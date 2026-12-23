@@ -155,13 +155,13 @@ static void test_spray_v4_follows_a_row(void)
     CHECK_EQ_INT(spray_v4_switch_on(), 1);
 }
 
-/* the one tick hook serves the sparks too: set while either wants it */
+/* the one tick hook serves the sparks and the exhaust vapour too: set while any of them wants it */
 static void test_the_tick_hook_runs_for_sparks_alone(void)
 {
     port_profile_reset(PROFILE_RESTOMOD);
     mode(PROFILE_RESTOMOD);
     PortSettings s = port_settings_load();
-    s.spray_v4 = 0, s.sparks = 1;
+    s.spray_v4 = 0, s.exhaust_vapour = 0, s.sparks = 1;
     CHECK(port_settings_save(&s));
     spray_v4_switch_hook(tick);
     CHECK(race_sim_tick_hook() == tick);
@@ -169,6 +169,10 @@ static void test_the_tick_hook_runs_for_sparks_alone(void)
     CHECK(port_settings_save(&s));
     spray_v4_switch_hook(tick);
     CHECK(race_sim_tick_hook() == NULL);
+    s.exhaust_vapour = 1;
+    CHECK(port_settings_save(&s));
+    spray_v4_switch_hook(tick);
+    CHECK(race_sim_tick_hook() == tick);
 }
 
 /* a launcher's big picture mode (RECOMPLAUNCHER_MODE=bigpicture, a Deck or a TV): the window starts full screen though the player's setting is windowed, and the setting stays */

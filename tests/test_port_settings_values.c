@@ -179,6 +179,18 @@ static void test_sparks_values(void)
     unsetenv("TNFS_SPARKS");
 }
 
+static void test_exhaust_vapour_values(void)
+{
+    const char *const on = "exhaust_vapour=1\n", *const bad = "exhaust_vapour=2\n";
+    CHECK_EQ_INT(port_settings_parse(on, strlen(on)).exhaust_vapour, 1);
+    CHECK_EQ_INT(port_settings_parse(bad, strlen(bad)).exhaust_vapour, 0);
+    setenv("TNFS_EXHAUST_VAPOUR", "1", 1);
+    CHECK_EQ_INT(port_exhaust_vapour(), 1);
+    setenv("TNFS_EXHAUST_VAPOUR", "0", 1);
+    CHECK_EQ_INT(port_exhaust_vapour(), 0);
+    unsetenv("TNFS_EXHAUST_VAPOUR");
+}
+
 static void test_spray_v4_values(void)
 {
     const char *const on = "spray_v4=1\n", *const bad = "spray_v4=2\n";
@@ -512,6 +524,7 @@ int main(void)
     test_old_selector_file_loads_as_switches();
     test_spray_v4_values();
     test_sparks_values();
+    test_exhaust_vapour_values();
     test_menu_pad_cancel_values();
     test_tunnel_lamps_values();
     test_sun_shadow_values();

@@ -8,7 +8,7 @@
 /* 1 when spray v4 is on: port_spray_v4 (the mode's spray_v4, TNFS_SPRAY_V4 over it), read again after any change of the settings */
 int spray_v4_switch_on(void);
 
-/* the sim's tick hook (race_sim_set_tick_hook): `tick` while spray v4 or the sparks are on, none when both are off */
+/* the sim's tick hook (race_sim_set_tick_hook): `tick` while spray v4, the sparks or the exhaust vapour are on, none when all are off */
 void spray_v4_switch_hook(void (*tick)(const RaceState *race));
 
 #endif

@@ -12,10 +12,18 @@
 #include "viewer/spray_v4_draw.h"
 #include "game/viewer/spray_v4_switch.h"
 #include "game/viewer/view_sparks.h"
+#include "game/race/vapour_car.h"
+#include "game/race/weather_snow.h"
 #include <math.h>
 #include <stdlib.h>
 #include <string.h>
 #include "viewer/view_spray.h"
+#include "viewer/view_tables.h"
+#include "game/race/track_info.h"
+#include "viewer/sky_art_draw.h"
+#include "game/viewer/weather_hooks.h"
+#include "game/viewer/horizon_smooth.h"
+#include "viewer/view_weather.h"
 #include "viewer/view_spray_mirror.h"
 
 static DustTrail dust_trails[RACE_CARS];   /* port (rally_spray): one a car, so a rival's dust is its own; the followed car's is the car's slot too */
@@ -36,12 +44,14 @@ static int32_t spray_car_pace(const RaceState *race, const Car *car, int slot, i
     return car == followed ? kept : spray_pace(&spray_paces[slot], tick, car->x, car->z, kept);   /* the followed car is driven by the player: its pace is real */
 }
 
-static int spray_v4_on(void) { return spray_v4_switch_on(); }   /* the mode's spray_v4 (TNFS_SPRAY_V4 over it) as the settings are now: a change with no restart is followed */
+static int spray_v4_on(void) { return spray_v4_switch_on(); }
+static int particles_on(void) { return spray_v4_on() || port_exhaust_vapour(); }   /* the particles are the spray's and the exhaust vapour's */   /* the mode's spray_v4 (TNFS_SPRAY_V4 over it) as the settings are now: a change with no restart is followed */
 
 static void spray_v4_tick(const RaceState *race)
 {
     view_sparks_tick(race);   /* port (sparks): the hook is one, shared */
-    if (!spray_v4_on()) return;
+    if (!particles_on()) return;
+    const int vapour = !port_exhaust_vapour() ? 0 : snow_level() != SNOW_NONE ? 3 : weather_wet(view_weather()) ? 2 : 1;
     const int rain = weather_wet(view_weather()) && port_rain_fx();
     const int32_t n = race->car_count < RACE_CARS ? race->car_count : RACE_CARS;
     for (int32_t i = 0; i < n; i++) {
@@ -60,11 +70,13 @@ static void spray_v4_tick(const RaceState *race)
         default:                    surface = car->off_road != 0 ? SPRAY_V4_ON_GRAVEL : rain && rain_open_at(car->node) > 0 ? SPRAY_V4_WATER : SPRAY_V4_NONE; break;
         }
         SprayV4Emit e = { (int)i, (uint32_t)race->tick, car->node, (float)spray_car_pace(race, car, (int)i, (int32_t)race->tick) / 65536.0f,
-                          car->airborne_ticks == 0, surface, { { 0 } }, { 0 }, { 0 } };
+                          car->airborne_ticks == 0, surface, { { 0 } }, { 0 }, { 0 }, 0, { 0 } };
+        if (!spray_v4_on()) e.surface = SPRAY_V4_NONE;
         for (int w = 0; w < 2; w++)
             for (int k = 0; k < 3; k++) e.wheel[w][k] = (float)wheel[w][k] / 65536.0f;
         e.right[0] = (float)right[0] / 65536.0f, e.right[1] = (float)right[1] / 65536.0f;
         e.forward[0] = -e.right[1], e.forward[1] = e.right[0];   /* the heading (right is (fz, -fx)) */
+        if (vapour) vapour_car(race, (int)i, race_slot(race->player), vapour, &e);
         spray_v4_emit(spray_v4_state(), &e);
     }
 }
@@ -96,6 +108,7 @@ static void spray_v4_frame(const TrackArt *art)
         rgb[SPRAY_V4_GRAVEL][k] = (uint8_t)((night ? fog[k] * 6 / 10 : fog[k]) * 30 / 100);
         rgb[SPRAY_V4_EARTH][k] = (uint8_t)(earth > 255 ? 255 : earth);
         rgb[SPRAY_V4_SNOW][k] = rgb[SPRAY_V4_CLUMP][k] = (uint8_t)snow;
+        rgb[SPRAY_V4_VAPOUR][k] = (uint8_t)(night ? fog[k] * 4 / 10 + 70 : (fog[k] * 40 + PALE[k] * 60) / 100);
     }
     memcpy(frame_rgb, rgb, sizeof frame_rgb), frame_rgb_made = 1;
     const SprayV4Host host = { object_pixels.target, object_pixels.palette, &model_view, shadow_race, world_screen, rain_open_at, 0 };
@@ -105,7 +118,7 @@ static void spray_v4_frame(const TrackArt *art)
 int view_spray_mirror_begin(const QuadTarget *target, const uint8_t *palette, const ModelView *view, const RaceState *race,
                             int (*screen_of)(const int32_t place[3], int32_t camera[3], int32_t screen[2]))
 {
-    if (!spray_v4_on() || !frame_rgb_made || race == NULL) return 0;
+    if (!particles_on() || !frame_rgb_made || race == NULL) return 0;
     const SprayV4Host host = { target, palette, view, race, screen_of, rain_open_at, 1 };
     spray_v4_draw_frame(&host, frame_rgb);
     return 1;
@@ -227,7 +240,7 @@ void view_spray_frame(const TrackArt *art)
     static int logged = -1;
     if (spray_v4_on() != logged) port_log("mark:spray_v4=%d\n", logged = spray_v4_on());   /* port: a headless run can tell which dust a race draws */
     spray_v4_switch_hook(spray_v4_tick);   /* port (spray v4): its emitter while it is on, none left behind when it is off */
-    if (spray_v4_on()) spray_v4_frame(art);
+    if (particles_on()) spray_v4_frame(art);
     view_sparks_frame();
 }
 
@@ -239,6 +252,6 @@ void view_spray_v4_hook(void)
 /* a road row's spray and dust: far_side 1 the puffs farther off than their car (before the row's cars), 0 the nearer (after) */
 void view_spray_row(int32_t node, int far_side)
 {
-    if (spray_v4_on()) spray_v4_draw_row(node, far_side);
+    if (particles_on()) spray_v4_draw_row(node, far_side);
     if (!far_side) view_sparks_row(node);   /* over the row's cars */
 }
