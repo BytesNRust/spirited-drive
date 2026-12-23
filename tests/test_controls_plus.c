@@ -294,6 +294,13 @@ static int shown_as(const Fake *f, const char *text, int kind)
     return 0;
 }
 
+static int y_of_word(const Fake *f, const char *text, int kind)
+{
+    for (int i = f->drawn_count - 1; i >= 0; i--)
+        if (f->drawn[i].kind == kind && strcmp(f->drawn[i].text, text) == 0) return f->drawn[i].y;
+    return -1000;
+}
+
 static ControlsMenuOps make_ops(Fake *f)
 {
     ControlsMenuOps o = {
@@ -736,6 +743,9 @@ static void test_no_panel_and_no_key_hint(void)
     run(&r, KEYS(ESCAPE), PADS(idle()));
     CHECK_EQ_INT(r.fake.panels, 0);
     CHECK(!shown(&r.fake, "Enter: set   Insert: add   Delete: clear"));
+    /* room under each separator of the hub */
+    CHECK_EQ_INT(y_of_word(&r.fake, "Assignments", SMOOTH) > 0, 1);
+    CHECK_EQ_INT(y_of_word(&r.fake, "Device", SMOOTH) - y_of_word(&r.fake, "Controller", HEADER), 21);
 }
 
 static int panels_of(const Fake *f, int style)

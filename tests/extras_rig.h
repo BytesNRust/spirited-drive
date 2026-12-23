@@ -77,6 +77,7 @@ typedef struct Fake {
     char first_header[40];   /* the first group header of the last frame: a new one is a new page, and what was lit on the last is forgotten */
     int header_first;
     char last_header[40];   /* the words the header op drew last */
+    int32_t last_header_y;
     int with_arrows;   /* the indicator's triangles drawn as masks (plus_arrow), not as "< 1/3 >" */
     int footer[4];     /* lit at the last draw: Done, the left triangle, the right one, Cancel */
     int frozen;        /* the script's last key was read: what the screen draws after it (the hub it returns to on that Escape) is not the page the test looks at */
@@ -255,6 +256,7 @@ static inline void f_header(void *ctx, const char *text, int32_t x, int32_t y, i
     Fake *f = ctx;
     f->headers++;
     f->header_width = width;
+    f->last_header_y = y;
     snprintf(f->last_header, sizeof f->last_header, "%s", text);
     if (f->header_first) {
         f->header_first = 0;
