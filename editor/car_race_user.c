@@ -202,14 +202,15 @@ static size_t pick_lines(const char *from, size_t size, int keep, char *out, siz
     return at;
 }
 
-int car_race_player_options(const char *user, char *why, size_t why_cap)
+/* the graphics keys of `dir`'s port.cfg and restomod.cfg in place of the ones the scratch `user` has */
+static int graphics_from(const char *dir, const char *user, char *why, size_t why_cap)
 {
     static const char *const NAMES[] = { "port.cfg", "restomod.cfg" };
-    if (player_dir[0] == '\0') return 1;
+    if (dir[0] == '\0') return 1;
     for (int i = 0; i < 2; ++i) {
         char path[EXPORT_PATH + 32];
         size_t psize = 0, ssize = 0;
-        if (snprintf(path, sizeof path, "%s/%s", player_dir, NAMES[i]) >= (int)sizeof path) continue;
+        if (snprintf(path, sizeof path, "%s/%s", dir, NAMES[i]) >= (int)sizeof path) continue;
         char *mine = slurp(path, &psize);
         if (mine == NULL) continue;
         if (snprintf(path, sizeof path, "%s/%s", user, NAMES[i]) >= (int)sizeof path) {
@@ -247,12 +248,12 @@ static int text_has_key(const char *text, size_t size, const char *line, size_t 
     return 0;
 }
 
-/* a copy of the player's `name` file into `user`, as it is (not there: nothing) */
-static int copy_player_file(const char *user, const char *name, char *why, size_t why_cap)
+/* a copy of `dir`'s `name` file into `user`, as it is (not there: nothing) */
+static int copy_file_from(const char *dir, const char *user, const char *name, char *why, size_t why_cap)
 {
     char path[EXPORT_PATH + 32];
     size_t size = 0;
-    if (player_dir[0] == '\0' || snprintf(path, sizeof path, "%s/%s", player_dir, name) >= (int)sizeof path) return 1;
+    if (dir[0] == '\0' || snprintf(path, sizeof path, "%s/%s", dir, name) >= (int)sizeof path) return 1;
     char *text = slurp(path, &size);
     if (text == NULL) return 1;
     int ok = snprintf(path, sizeof path, "%s/%s", user, name) < (int)sizeof path;
@@ -263,12 +264,12 @@ static int copy_player_file(const char *user, const char *name, char *why, size_
     return ok ? 1 : refuse(why, why_cap, "cannot write %s/%s: %s", user, name, strerror(errno));
 }
 
-/* the player's `name` text merged into the scratch's file of the same name: the scratch's own lines first, then every key=value line of the player's whose key they do not set (not there: nothing) */
-static int merge_player_file(const char *user, const char *name, char *why, size_t why_cap)
+/* `dir`'s `name` text merged into the scratch's file of the same name: the scratch's own lines first, then every key=value line of the player's whose key they do not set (not there: nothing) */
+static int merge_file_from(const char *dir, const char *user, const char *name, char *why, size_t why_cap)
 {
     char path[EXPORT_PATH + 32];
     size_t psize = 0, ssize = 0;
-    if (snprintf(path, sizeof path, "%s/%s", player_dir, name) >= (int)sizeof path) return 1;
+    if (snprintf(path, sizeof path, "%s/%s", dir, name) >= (int)sizeof path) return 1;
     char *mine = slurp(path, &psize);
     if (mine == NULL) return 1;
     if (snprintf(path, sizeof path, "%s/%s", user, name) >= (int)sizeof path) {
@@ -288,6 +289,7 @@ static int merge_player_file(const char *user, const char *name, char *why, size
             pos += len + 1;
             if (len > 0 && line[len - 1] == '\r') len--;
             if (len == 0 || text_has_key(out, at, line, len) || memchr(line, '=', len) == NULL) continue;
+            if (len > 8 && memcmp(line, "profile=", 8) == 0) continue;   /* the run fixes the mode, in port.cfg */
             memcpy(out + at, line, len), at += len;
             out[at++] = '\n';
         }
@@ -310,11 +312,11 @@ int car_race_player_whole(const char *user, char *why, size_t why_cap)
     for (size_t i = 0; i < sizeof COPIED / sizeof COPIED[0]; i++) {
         char path[EXPORT_PATH + 32];
         const int there = snprintf(path, sizeof path, "%s/%s", player_dir, COPIED[i]) < (int)sizeof path && access(path, R_OK) == 0;
-        if (!copy_player_file(user, COPIED[i], why, why_cap)) return 0;
+        if (!copy_file_from(player_dir, user, COPIED[i], why, why_cap)) return 0;
         fprintf(stderr, "drive: player folder %s: %s %s\n", player_dir, COPIED[i], there ? "copied" : "not there");
     }
     for (size_t i = 0; i < sizeof MERGED / sizeof MERGED[0]; i++) {
-        if (!merge_player_file(user, MERGED[i], why, why_cap)) return 0;
+        if (!merge_file_from(player_dir, user, MERGED[i], why, why_cap)) return 0;
         fprintf(stderr, "drive: player folder %s: %s merged\n", player_dir, MERGED[i]);
     }
     return 1;
@@ -401,4 +403,46 @@ int car_race_temp_remove(const char *temp)
     struct stat st;
     if (lstat(temp, &st) != 0 || !S_ISDIR(st.st_mode)) return lstat(temp, &st) != 0;
     return fsio_remove_tree(temp);
+}
+
+
+static char studio_dir[EXPORT_PATH];
+
+void car_race_set_studio(const char *dir)
+{
+    snprintf(studio_dir, sizeof studio_dir, "%s", dir != NULL ? dir : "");
+}
+
+/* what a drive keeps: the first COPIED_N go back to the game as they are, the last two are merged under what the run sets */
+static const char *const STUDIO_FILES[] = { "config.dat", "controls.cfg", "stock.cfg", "restored.cfg", "port.cfg", "restomod.cfg" };
+enum { STUDIO_FILES_N = 6, COPIED_N = 4 };
+
+int car_race_studio_settings(const char *user, char *why, size_t why_cap)
+{
+    if (studio_dir[0] == '\0') return 1;
+    if (!graphics_from(studio_dir, user, why, why_cap)) return 0;
+    for (int i = 0; i < STUDIO_FILES_N; ++i)
+        if (!(i < COPIED_N ? copy_file_from : merge_file_from)(studio_dir, user, STUDIO_FILES[i], why, why_cap)) return 0;
+    return 1;
+}
+
+int car_race_studio_keep(const char *user, char *why, size_t why_cap)
+{
+    if (studio_dir[0] == '\0') return 1;
+    for (int i = 0; i < STUDIO_FILES_N; ++i) {
+        char from[EXPORT_PATH + 32], to[EXPORT_PATH + 32];
+        if (snprintf(from, sizeof from, "%s/%s", user, STUDIO_FILES[i]) >= (int)sizeof from || snprintf(to, sizeof to, "%s/%s", studio_dir, STUDIO_FILES[i]) >= (int)sizeof to)
+            return refuse(why, why_cap, "the path is too long: %s", studio_dir);
+        size_t size = 0;
+        char *text = slurp(from, &size);
+        if (text == NULL) {
+            if (strcmp(STUDIO_FILES[i], "port.cfg") == 0) (void)remove(to);   /* the game moved it into the mode's file: an old one would come back over it */
+            continue;
+        }
+        ExchangeError err = { 0 };
+        const int ok = fsio_write_atomic(to, (const uint8_t *)text, size, &err);
+        free(text);
+        if (!ok) return refuse(why, why_cap, "cannot keep %s in %s", STUDIO_FILES[i], studio_dir);
+    }
+    return 1;
 }

@@ -152,7 +152,7 @@ int car_race_paint_digit(const ExportCar *car, const uint8_t *rgb);
  * logic is on for the whole field: the rivals may be painted from the seed too), so the project's livery is the one shown; the time of day), into the existing folder `user`. Every other key is the Restomod table's. */
 int car_race_user_files(const char *user, int night, const RaceLook *look, char *why, size_t why_cap);
 
-/* The player's own folder (the one Studio was started with; "" or NULL when it is the game's default, which Studio does not know): where car_race_player_options reads their settings. */
+/* The player's own folder (the one Studio was started with; "" or NULL when it is the game's default, which Studio does not know): where car_race_player_whole reads their settings. */
 void car_race_set_player(const char *dir);
 /* The player folder of this run: `user` (--user) when given, else `pref` (the game's own folder, SDL_GetPrefPath: ~/Library/Application Support/Spirited Drive/ on macOS; a normal start
  * without --user), a trailing slash dropped; "" when neither is there. 1 when `out` is a folder, 0 when it is "" (or does not fit). */
@@ -161,15 +161,18 @@ int car_race_player_shine_soft(void);
 /* the render_scale (1..3) the player's port.cfg / restomod.cfg say, Restomod's 2 when none: the Model window starts at it (the game's own setting; the window may change it for itself, never the files) */
 int car_race_player_render_scale(void);
 int car_race_player_dir(const char *user, const char *pref, char *out, size_t cap);
-/* An INTERACTIVE run (a test drive the person drives) shows the game as the person set it up: the graphics keys of the player's port.cfg and restomod.cfg (screen format, refresh,
- * scaling, field of view, render scale and bands, view distance, texture filter, fog, light effects, shadows, lamps) replace the fixed ones car_race_user_files wrote into the scratch
- * `user` folder. Never fullscreen, the profile or the PS1 folder; the player's files are only read. Photos do not call it: their values stay fixed (the pictures are compared). 1, also
- * when there is no player folder or file; 0 with `why` when the scratch files cannot be written. */
-int car_race_player_options(const char *user, char *why, size_t why_cap);
+/* Studio's own game settings: a folder of its own ("" or NULL: none), apart from the player's, that the test drives and the Live view start from and that keeps what the game saved in a drive. */
+void car_race_set_studio(const char *dir);
+/* After car_race_user_files, for an INTERACTIVE run and the Live view (photos keep the fixed values: the pictures are compared): the kept settings into the scratch `user`: config.dat, controls.cfg
+ * and the other modes' files as they are; in port.cfg and restomod.cfg the graphics keys (screen format, refresh, scaling, field of view, render scale, effects...) are the kept ones in place of
+ * the fixed ones, what else the run sets wins, every other key comes along. 1, also with no folder or nothing kept yet; 0 with `why`. */
+int car_race_studio_settings(const char *user, char *why, size_t why_cap);
+/* After a drive: the settings files of the scratch `user` into Studio's folder (made if missing). 1, or 0 with `why`. */
+int car_race_studio_keep(const char *user, char *why, size_t why_cap);
 /* After car_race_user_files: the Track light drive takes the person's own game, not a picked part of it: their whole setup: config.dat (transmission, units, ...) and controls.cfg (the gamepad's and keyboard's map)
  * copied as they are, port.cfg and restomod.cfg with every key the scratch does not set. It logs the folder it used and what it took (stderr). Read only: the person's files are never written, and the scratch folder, which holds what the drive fixes, is removed after. 1, or 0 with `why`. */
 int car_race_player_whole(const char *user, char *why, size_t why_cap);
-/* After car_race_player_options: the Track light drive's picture is the same whatever the person set: 16:9, the player's own render scale (car_race_player_render_scale: 2 when they set none), the window never full screen and every effect of
+/* After car_race_player_whole: the Track light drive's picture is the same whatever the person set: 16:9, the player's own render scale (car_race_player_render_scale: 2 when they set none), the window never full screen and every effect of
  * Restomod on (RACE_LOOK_ON's keys, lamp_halos, shine_soft, reflectors, headlight_beams, sun_shadow). The lines of those keys are taken out of <user>/port.cfg and restomod.cfg
  * (what the person's copy brought, or the file's own), and restomod.cfg ends with the forced ones; the rest of the person's options (the field of view...) stay. 1, or 0 with `why`. */
 int car_race_force_max_look(const char *user, char *why, size_t why_cap);
@@ -238,6 +241,7 @@ typedef struct {
     char car_piece_line[200];
     struct { char zip[EXPORT_PATH], id[64]; int car, tweak; } queue[2];   /* the pieces the installer puts in the scratch folder, one after the other: the track's first */
     int queue_n, queue_at;
+    int keep;                        /* Studio's own game settings: 1 this run starts from them (a person drives it), 2 and its game ran, so what it saved is kept */
 } RaceJob;
 
 /* Starts Test in race (a race in the game's window) or Race photo (headless, then the picture in job->photo) of `car` from `project`. `game` and `cd` are the game's

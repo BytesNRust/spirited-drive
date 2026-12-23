@@ -22,7 +22,7 @@ int live_view_start(LiveView *v, const char *game, const char *data, const char 
     }
     v->stage = stage;
     if (!car_race_temp(v->temp, sizeof v->temp, v->user, sizeof v->user, why, why_cap)) return 0;
-    if (!car_race_user_files(v->user, 0, NULL, why, why_cap) || !car_race_player_options(v->user, why, why_cap) ||
+    if (!car_race_user_files(v->user, 0, NULL, why, why_cap) || !car_race_studio_settings(v->user, why, why_cap) ||
         !install_job_start(&v->install, v->game, zip, v->user, why, why_cap)) {
         live_view_stop(v);
         return 0;

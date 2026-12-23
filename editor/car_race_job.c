@@ -78,7 +78,24 @@ static int launch(RaceJob *j, char *why, size_t why_cap)
     snprintf(j->own[4], sizeof j->own[4], "%s", shot);
     car_race_command_free(&j->command);   /* a probe's words, before the next run's */
     if (!car_race_command(s, environ, &j->command, why, why_cap)) return 0;
-    return proc_start(&j->run, j->command.argv, j->command.envp, NULL, why, why_cap);
+    if (!proc_start(&j->run, j->command.argv, j->command.envp, NULL, why, why_cap)) return 0;
+    if (j->keep == 1) j->keep = 2;
+    return 1;
+}
+
+/* a run a person drives: Studio's own game settings into its scratch folder */
+static int studio_play(RaceJob *j, const char *user, char *why, size_t why_cap)
+{
+    j->keep = 1;
+    return car_race_studio_settings(user, why, why_cap);
+}
+
+/* what the game saved in a drive, into Studio's folder before the scratch one goes */
+static void studio_keep(RaceJob *j)
+{
+    char why[300];
+    if (j->keep == 2 && !car_race_studio_keep(j->own[3], why, sizeof why)) job_say(j, "%s\n", why);
+    j->keep = 0;
 }
 
 /* nothing running and a game where `game` says */
@@ -190,7 +207,7 @@ static int start_common(RaceJob *j, const char *game, const char *cd, const char
     j->setup.weather = look != NULL ? look->weather : 0;
     j->setup.car = car, j->setup.night = night, j->setup.photo_ticks = state == RACE_JOB_RACE ? 0 : state == RACE_JOB_PROBE ? 1 : car_race_photo_ticks(car);
     j->state = state;
-    if ((project != NULL && !stage_kit_masks(j, car, project, why, why_cap)) || !car_race_user_files(user, night, &j->look, why, why_cap) || (state == RACE_JOB_RACE && !car_race_player_options(user, why, why_cap)) || !launch(j, why, why_cap)) return job_abandon(j);
+    if ((project != NULL && !stage_kit_masks(j, car, project, why, why_cap)) || !car_race_user_files(user, night, &j->look, why, why_cap) || (state == RACE_JOB_RACE && !studio_play(j, user, why, why_cap)) || !launch(j, why, why_cap)) return job_abandon(j);
     return 1;
 }
 
@@ -241,7 +258,7 @@ int car_race_start_drive(RaceJob *job, const char *game, const char *cd, const c
     job->setup.car = car, job->setup.piece = job->piece, job->setup.weather = look != NULL ? look->weather : 0;
     job->setup.laps = zip_is_circuit(zip) ? RACE_CIRCUIT_LAPS : 0;
     job->state = RACE_JOB_INSTALL;
-    if (!car_race_user_files(job->own[3], 0, &job->look, why, why_cap) || !car_race_player_options(job->own[3], why, why_cap) || !install_job_start(&job->install, game, zip, job->own[3], why, why_cap)) return job_abandon(job);
+    if (!car_race_user_files(job->own[3], 0, &job->look, why, why_cap) || !studio_play(job, job->own[3], why, why_cap) || !install_job_start(&job->install, game, zip, job->own[3], why, why_cap)) return job_abandon(job);
     job_say(job, "Drive of %s: you drive the %s, a time trial. A scratch player folder: installing the track.\n", piece, car->label);
     return 1;
 }
@@ -293,7 +310,7 @@ int car_race_start_pieces(RaceJob *job, const char *game, const char *cd, const 
     job->setup.car = p->car, job->setup.night = p->night != 0, job->setup.race = p->race, job->setup.weather = look != NULL ? look->weather : 0;
     job->setup.laps = p->track_id != NULL && (p->track_dir != NULL ? race_mod_is_circuit(p->track_dir) : zip_is_circuit(p->track_zip)) ? RACE_CIRCUIT_LAPS : 0;
     job->state = RACE_JOB_INSTALL;
-    if (!car_race_user_files(job->own[3], p->night != 0, &job->look, why, why_cap) || (!p->photo && !car_race_player_options(job->own[3], why, why_cap)) ||
+    if (!car_race_user_files(job->own[3], p->night != 0, &job->look, why, why_cap) || (!p->photo && !studio_play(job, job->own[3], why, why_cap)) ||
         (p->track_dir != NULL && !copy_installed(job, p->track_dir, p->track_id, why, why_cap)) || (p->car_dir != NULL && !copy_installed(job, p->car_dir, p->car_id, why, why_cap)))
         return job_abandon(job);
     if (job->queue_n == 0) job_say(job, "Photo, %s: %s at node %u. A scratch player folder.\n", p->night ? "night" : "day", p->track_stem, p->from_node);   /* the original stage: nothing to install */
@@ -319,7 +336,7 @@ static int start_tweaked(RaceJob *job, const char *game, const char *cd, const E
     job->setup.photo_ticks = state == RACE_JOB_RACE ? 0 : car_race_photo_ticks(car);
     job->setup.cockpit = look != NULL && look->cockpit, job->setup.gauge_set = look != NULL && look->gauge_set, job->setup.gauge_light = look != NULL ? look->gauge_light : 0;
     job->state = RACE_JOB_INSTALL;
-    if (!car_race_user_files(job->own[3], night, &job->look, why, why_cap) || (state == RACE_JOB_RACE && !car_race_player_options(job->own[3], why, why_cap)) ||
+    if (!car_race_user_files(job->own[3], night, &job->look, why, why_cap) || (state == RACE_JOB_RACE && !studio_play(job, job->own[3], why, why_cap)) ||
         !install_job_start(&job->install, game, zip, job->own[3], why, why_cap))
         return job_abandon(job);
     char note[500];
@@ -399,6 +416,7 @@ static void finish(RaceJob *j, int ok, const char *format, ...)
     j->ok = ok;
     j->finished = 1;
     j->state = RACE_JOB_IDLE;
+    studio_keep(j);
     car_race_temp_remove(j->temp);
     j->temp[0] = '\0';
     job_say(j, "%s\n", j->summary);
@@ -646,7 +664,7 @@ void car_race_free(RaceJob *j)
     proc_free(&j->run);
     install_job_free(&j->install);
     car_race_command_free(&j->command);
-    if (j->temp[0] != '\0') car_race_temp_remove(j->temp);
+    if (j->temp[0] != '\0') studio_keep(j), car_race_temp_remove(j->temp);
     free(j->photo);
     free(j->log);
     memset(j, 0, sizeof *j);

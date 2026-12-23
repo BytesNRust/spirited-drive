@@ -352,44 +352,93 @@ static void test_player_dir(void)
     CHECK(!car_race_player_dir(NULL, "/a/very/long/folder/name/that/does/not/fit/in/sixty/four/bytes/at/all/", dir, sizeof dir) && dir[0] == '\0');
 }
 
+/* what Studio reads of the player's own folder: how the Preview draws */
 static void test_player_options(void)
 {
-    char temp[1024], user[1100], mine[1100], why[300], text[600], path[1200], before[600];
+    char temp[1024], user[1100], mine[1100], why[300], path[1200];
     CHECK(car_race_temp(temp, sizeof temp, user, sizeof user, why, sizeof why));
     snprintf(mine, sizeof mine, "%s/player", temp);
     CHECK(mkdir(mine, 0777) == 0);
-    snprintf(path, sizeof path, "%s/port.cfg", mine);
-    write_text(path, "profile=stock\nfullscreen=1\npsx_dir=/somewhere\nformat=16_9\nrefresh_hz=144\n");
     snprintf(path, sizeof path, "%s/restomod.cfg", mine);
-    write_text(path, "fullscreen=1\nfov_adjust=10\nscale=fill\nrender_scale=3\nlight_effects=1\nlight_time=night\nweather=rain\nshine_soft=0\nsome_other=7\n");
-    read_all(path, before, sizeof before);
-    RaceLook look = car_race_look_default();
-    CHECK(car_race_user_files(user, 0, &look, why, sizeof why));   /* a photo: the fixed values only, car_race_player_options is not called */
-    snprintf(path, sizeof path, "%s/restomod.cfg", user);
-    read_all(path, text, sizeof text);
-    CHECK(strstr(text, "fov_adjust=10") == NULL && strstr(text, "render_scale=2\n") != NULL);
+    write_text(path, "render_scale=3\nshine_soft=0\n");
     car_race_set_player(mine);
-    CHECK(car_race_player_options(user, why, sizeof why));   /* an interactive run */
-    read_all(path, text, sizeof text);
-    CHECK(strstr(text, "fov_adjust=10\n") != NULL && strstr(text, "scale=fill\n") != NULL && strstr(text, "render_scale=3\n") != NULL && strstr(text, "render_scale=2\n") == NULL);   /* the player's value in place of the fixed one */
-    CHECK(strstr(text, "light_time=day\n") != NULL && strstr(text, "weather=rain") == NULL && strstr(text, "some_other") == NULL && strstr(text, "fullscreen=1") == NULL);   /* the run's own keys stay */
-    CHECK(strstr(text, "shine_soft=0\n") != NULL);   /* the player's soft edges choice goes to the test drive too */
-    CHECK_EQ_INT(car_race_player_shine_soft(), 0);   /* and the Preview reads it from the same files */
-    CHECK_EQ_INT(car_race_player_render_scale(), 3);   /* the Model window starts at the player's render scale */
-    snprintf(path, sizeof path, "%s/port.cfg", user);
-    read_all(path, text, sizeof text);
-    CHECK(strstr(text, "format=16_9\n") != NULL && strstr(text, "refresh_hz=144\n") != NULL && strstr(text, "profile=restomod\n") != NULL && strstr(text, "fullscreen=0\n") != NULL);
-    CHECK(strstr(text, "profile=stock") == NULL && strstr(text, "psx_dir") == NULL && strstr(text, "fullscreen=1") == NULL);
-    snprintf(path, sizeof path, "%s/restomod.cfg", mine);
-    char after[600];
-    read_all(path, after, sizeof after);
-    CHECK(strcmp(before, after) == 0);   /* the player's file is as it was */
+    CHECK_EQ_INT(car_race_player_shine_soft(), 0);
+    CHECK_EQ_INT(car_race_player_render_scale(), 3);
     car_race_set_player("");
     CHECK_EQ_INT(car_race_player_shine_soft(), 1);   /* no player files: Restomod's default, on */
-    CHECK_EQ_INT(car_race_player_render_scale(), 2);   /* and Restomod's render scale */
-    CHECK(car_race_player_options(user, why, sizeof why));   /* no player folder: nothing to do */
+    CHECK_EQ_INT(car_race_player_render_scale(), 2);
     car_race_set_player(NULL);
     CHECK(car_race_temp_remove(temp));
+}
+
+static int file_has(const char *dir, const char *name, const char *needle)
+{
+    char path[1300], text[900];
+    snprintf(path, sizeof path, "%s/%s", dir, name);
+    if (access(path, R_OK) != 0) return 0;
+    read_all(path, text, sizeof text);
+    return strstr(text, needle) != NULL;
+}
+
+static void put(const char *dir, const char *name, const char *text)
+{
+    char path[1300];
+    snprintf(path, sizeof path, "%s/%s", dir, name);
+    write_text(path, text);
+}
+
+static int mkdir_both(const char *dir)
+{
+    char parent[1100];
+    snprintf(parent, sizeof parent, "%s", dir);
+    *strrchr(parent, '/') = '\0';
+    return mkdir(parent, 0777) == 0 && mkdir(dir, 0777) == 0;
+}
+
+/* Studio's own game settings, in a folder of its own: a run starts from them and leaves what the game saved */
+static void test_studio_settings(void)
+{
+    char temp[1024], user[1100], mine[1100], why[300], path[1300];
+    CHECK(car_race_temp(temp, sizeof temp, user, sizeof user, why, sizeof why));
+    snprintf(mine, sizeof mine, "%s/prefs/game-settings", temp);   /* neither level is there yet */
+    car_race_set_studio(mine);
+    RaceLook look = car_race_look_default();
+    CHECK(car_race_user_files(user, 1, &look, why, sizeof why));
+    CHECK(car_race_studio_settings(user, why, sizeof why));   /* the first run: nothing kept yet */
+    put(user, "config.dat", "music-off");
+    put(user, "controls.cfg", "steer=axis1\n");
+    put(user, "restomod.cfg", "render_scale=3\nlight_time=night\nhud_units=metric\nprofile=restomod\n");
+    snprintf(path, sizeof path, "%s/port.cfg", user);
+    CHECK(remove(path) == 0);   /* the game moves port.cfg into the mode's file */
+    CHECK(mkdir_both(mine));
+    put(mine, "port.cfg", "profile=stock\n");
+    CHECK(car_race_studio_keep(user, why, sizeof why));
+    CHECK(file_has(mine, "config.dat", "music-off") && file_has(mine, "controls.cfg", "steer=axis1") && file_has(mine, "restomod.cfg", "render_scale=3"));
+    snprintf(path, sizeof path, "%s/port.cfg", mine);
+    CHECK(access(path, F_OK) != 0);   /* the game moved port.cfg into restomod.cfg: none is kept */
+
+    CHECK(car_race_temp_remove(temp));
+    char temp2[1024], user2[1100];
+    CHECK(car_race_temp(temp2, sizeof temp2, user2, sizeof user2, why, sizeof why));
+    snprintf(mine, sizeof mine, "%s/kept", temp2);
+    CHECK(mkdir(mine, 0777) == 0);
+    put(mine, "config.dat", "music-off");
+    put(mine, "controls.cfg", "steer=axis1\n");
+    put(mine, "restomod.cfg", "render_scale=3\nlight_time=night\nhud_units=metric\nprofile=stock\n");
+    put(mine, "stock.cfg", "hud_units=imperial\n");
+    put(mine, "port.cfg", "profile=stock\nfullscreen=1\nrefresh_hz=144\n");
+    car_race_set_studio(mine);
+    CHECK(car_race_user_files(user2, 0, &look, why, sizeof why));   /* this run is by day */
+    CHECK(car_race_studio_settings(user2, why, sizeof why));
+    CHECK(file_has(user2, "config.dat", "music-off") && file_has(user2, "controls.cfg", "steer=axis1") && file_has(user2, "stock.cfg", "hud_units=imperial"));
+    CHECK(file_has(user2, "restomod.cfg", "render_scale=3\n") && !file_has(user2, "restomod.cfg", "render_scale=2\n"));   /* the kept graphics in place of the fixed ones */
+    CHECK(file_has(user2, "restomod.cfg", "hud_units=metric"));   /* every other key comes along */
+    CHECK(file_has(user2, "restomod.cfg", "light_time=day\n") && !file_has(user2, "restomod.cfg", "light_time=night"));   /* what the run sets wins */
+    CHECK(!file_has(user2, "restomod.cfg", "profile=stock"));
+    CHECK(file_has(user2, "port.cfg", "refresh_hz=144\n") && file_has(user2, "port.cfg", "profile=restomod\n") && !file_has(user2, "port.cfg", "profile=stock") && !file_has(user2, "port.cfg", "fullscreen=1"));
+    car_race_set_studio("");
+    CHECK(car_race_studio_keep(user2, why, sizeof why) && car_race_studio_settings(user2, why, sizeof why));   /* no folder: nothing to do */
+    CHECK(car_race_temp_remove(temp2));
 }
 
 static void test_files_and_temp(void)
@@ -546,7 +595,8 @@ static void make_fake_game(char *path, size_t cap)
         "if [ -n \"$zip\" ]; then echo \"$zip\" > \"$user/../installed_from\"; sleep 1; case \"$zip\" in *broken*) exit 4;; esac; mkdir -p \"$user/mods/loop\"; echo 'installed loop 0.1'; exit 0; fi\n"
         "echo \"fake game out follow=$TNFS_FOLLOW_CAR seed=$TNFS_DRIVE_SEED masks=$TNFS_CAR_MASKS saw=$([ -n \"$TNFS_CAR_MASKS\" ] && ls \"$TNFS_CAR_MASKS\"/*/ 2>/dev/null | tr '\\n' ' ') dashsaw=$([ -n \"$TNFS_DASH_MASKS\" ] && ls \"$TNFS_DASH_MASKS\"/*/ 2>/dev/null | tr '\\n' ' ')\"\n"
         "case \"$FAKE_MODE\" in\n"
-        "  drive) printf 'mods: 1\\ntrack piece: loop is track 18\\n' > \"$user/logs/spirited-drive.log\"; echo \"$@\"; sleep 30; exit 0;;\n"
+        "  drive) [ -f \"$user/config.dat\" ] && had=yes || had=no; echo \"had=$had save=$TNFS_DRIVE_SAVE\"; echo saved-by-the-game > \"$user/config.dat\"\n"
+        "         printf 'mods: 1\\ntrack piece: loop is track 18\\n' > \"$user/logs/spirited-drive.log\"; echo \"$@\"; sleep 30; exit 0;;\n"
         "  pieces) printf 'track piece: loop is track 18\\ncar piece: mycar is car 9\\n' > \"$user/logs/spirited-drive.log\"; echo \"$@\"; sleep 30; exit 0;;\n"
         "  carrefused) printf 'car piece: mycar refused: its files are not a car\\n' > \"$user/logs/spirited-drive.log\"; exit 0;;\n"
         "  caronly) printf 'car piece: mycar is car 9\\n' > \"$user/logs/spirited-drive.log\"; echo \"$@\"; sleep 30; exit 0;;\n"
@@ -848,6 +898,21 @@ static void test_drive_job(void)
     CHECK(strstr(job.log, "--drive loop") != NULL || strstr(job.log, "Drive") != NULL);
     CHECK(!temps_left());
 
+    /* what the game saved in the drive is there for the next one */
+    char kept[700];
+    snprintf(kept, sizeof kept, "%s/studio-settings", base);
+    car_race_set_studio(kept);
+    for (int round = 0; round < 2; ++round) {
+        CHECK(car_race_start_drive(&job, game, "/cd", "/p/loop/build/loop.zip", "loop", car_race_menu_car(0), NULL, why, sizeof why));
+        for (int i = 0; i < 4000 && job.piece_track == 0 && car_race_poll(&job); ++i) usleep(5000);
+        car_race_stop(&job);
+        run_job(&job);
+        CHECK(job.ok && strstr(job.log, round == 0 ? "had=no save=1" : "had=yes save=1") != NULL);
+        CHECK(file_has(kept, "config.dat", "saved-by-the-game"));
+        CHECK(!temps_left());
+    }
+    car_race_set_studio("");
+
     setenv("FAKE_MODE", "half", 1);   /* a line the game is still writing ("track 1" of "track 18") is not taken */
     CHECK(car_race_start_drive(&job, game, "/cd", "/p/loop/build/loop.zip", "loop", car_race_menu_car(0), NULL, why, sizeof why));
     for (int i = 0; i < 4000 && job.piece_track == 0 && car_race_poll(&job); ++i) usleep(5000);
@@ -1137,6 +1202,7 @@ int main(int argc, char **argv)
         test_files_and_temp();
         test_player_dir();
         test_player_options();
+        test_studio_settings();
         test_log();
         test_ppm();
         test_original_of();

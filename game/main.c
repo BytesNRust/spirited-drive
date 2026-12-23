@@ -415,6 +415,9 @@ static int run_drive(const Options *opt)
     joy_start_up(opt->german);
     menu_audio_open();
     config_load();
+    const char *const save = getenv("TNFS_DRIVE_SAVE");   /* port: Studio's drives keep what the player changes (music, volumes, units...) for the next one; any other --drive writes nothing */
+    const bool keep_settings = save != NULL && save[0] != '\0';
+    if (keep_settings) frontend_keep_on_close();
     int variant_m = 0, variant_r = 0;
     const int added = track_registry_is_added(track);   /* an id may end in m or r: no variants; the stage is the first, or TNFS_DRIVE_STAGE's */
     const int stage = added ? drive_stage(track_registry_piece(track)) : 0;
@@ -431,6 +434,7 @@ static int run_drive(const Options *opt)
                         opt->race_type >= 0 ? opt->race_type : FULL_FIELD, variant_m, variant_r);
     }
 #endif
+    if (keep_settings) config_save();
     menu_audio_close();
     text_free();
     pointer_free();

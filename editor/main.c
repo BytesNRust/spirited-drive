@@ -412,6 +412,7 @@ static int run(App *a, const Options *o)
         const char *pref = test_prefs != NULL && test_prefs[0] != '\0' && snprintf(own_prefs, sizeof own_prefs, "%s/", test_prefs) < (int)sizeof own_prefs ? own_prefs : SDL_GetPrefPath(NULL, "spirited-drive-studio");
         char file[APP_PATH];
         if (pref != NULL && snprintf(file, sizeof file, "%srecent.txt", pref) < (int)sizeof file) app_keep_recent(a, file);
+        if (pref != NULL && snprintf(file, sizeof file, "%sgame-settings", pref) < (int)sizeof file) car_race_set_studio(file);   /* the drives and the Live view start the game with Studio's own settings, not the player's */
         char def[APP_PATH] = "";   /* a test's run with settings of its own has a default workspace only in a documents folder of its own */
         const char *given = getenv("TNFS_STUDIO_DOCUMENTS");
         if (test_prefs == NULL || test_prefs[0] == '\0' || (given != NULL && given[0] != '\0')) (void)workspace_default_dir(editor_documents_dir(), def, sizeof def);
@@ -611,7 +612,7 @@ int main(int argc, char **argv)
     int opened = 1;
     if (o.dir != NULL) opened = app_open_any(app, o.dir, o.game, o.user != NULL ? o.user : "", generic_art);
     else app_begin(app, o.game, o.user != NULL ? o.user : "", generic_art);   /* nothing given: the start screen */
-    {   // the interactive test drives show the game as the player set it up: the --user folder, or the game's own player folder on a normal start (read only; a test run, with --frames, keeps the fixed values)
+    {   // the Preview and the Track light drive follow the player's own settings: the --user folder, or the game's own player folder on a normal start (read only; a test run, with --frames, keeps the fixed values)
         char player[APP_PATH];
         car_race_player_dir(o.user, o.frames == 0 ? data_dir : NULL, player, sizeof player);
         car_race_set_player(player);

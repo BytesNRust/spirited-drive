@@ -4399,6 +4399,8 @@ if(NOT EMSCRIPTEN)
         set_tests_properties(follow_car_settle PROPERTIES TIMEOUT 250)
         add_test(NAME live_mode_switch_race COMMAND ${CMAKE_COMMAND} -DTNFS=$<TARGET_FILE:tnfs> -DREPO=${CMAKE_SOURCE_DIR} -DWORK=${CMAKE_BINARY_DIR}/live_mode_switch_race -P ${CMAKE_SOURCE_DIR}/tests/live_mode_switch_race.cmake)
         set_tests_properties(live_mode_switch_race PROPERTIES TIMEOUT 450)
+        add_test(NAME drive_keeps_settings COMMAND ${CMAKE_COMMAND} -DTNFS=$<TARGET_FILE:tnfs> -DREPO=${CMAKE_SOURCE_DIR} -DWORK=${CMAKE_BINARY_DIR}/drive_keeps_settings -P ${CMAKE_SOURCE_DIR}/tests/drive_keeps_settings.cmake)
+        set_tests_properties(drive_keeps_settings PROPERTIES TIMEOUT 450)
         add_test(NAME fullscreen_race COMMAND ${CMAKE_COMMAND} -DTNFS=$<TARGET_FILE:tnfs> -DREPO=${CMAKE_SOURCE_DIR} -DWORK=${CMAKE_BINARY_DIR}/fullscreen_race -P ${CMAKE_SOURCE_DIR}/tests/fullscreen_race.cmake)
         set_tests_properties(fullscreen_race PROPERTIES TIMEOUT 400)
         add_test(NAME mods_live_switch_race COMMAND ${CMAKE_COMMAND} -DTNFS=$<TARGET_FILE:tnfs> -DREPO=${CMAKE_SOURCE_DIR} -DWORK=${CMAKE_BINARY_DIR}/mods_live_switch_race -P ${CMAKE_SOURCE_DIR}/tests/mods_live_switch_race.cmake)
@@ -4687,7 +4689,7 @@ set(TNFS_E2E_TESTS
     audio_slider_stall
     audio_slider_taps
     variant_choice_kept tournament_cup_race tournament_cup_laps
-    live_mode_switch_race fullscreen_race
+    live_mode_switch_race fullscreen_race drive_keeps_settings
     mods_live_switch_race
     boot_skip_chain_key boot_skip_chain_click)
 get_directory_property(tnfs_all_tests TESTS)
