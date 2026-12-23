@@ -38,8 +38,9 @@ static size_t make_cdo(uint8_t *cdo)
 
 static size_t make_cdp(uint8_t *cdp)
 {
-    w16(cdp, 1);
-    w16(cdp + 0x20 + 2, 0x001F);   /* paint 0, palette 0, colour 1: red */
+    w16(cdp, 2);
+    w16(cdp + 0x20 + 2, 0x001F);           /* paint 0, palette 0, colour 1: red */
+    w16(cdp + 0x20 + 0x240 + 2, 0x7C00);   /* paint 1's: blue */
     memset(cdp + 0x43A0, 0x11, 128 * 224);
     return 0x43A0 + 128 * 224;
 }

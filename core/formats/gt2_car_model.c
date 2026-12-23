@@ -50,8 +50,8 @@ static int covers(const Gt2Face *f, int x, int y, int lo_u, int hi_u, int lo_t, 
     return hit;
 }
 
-/* the face's texels baked into `rgba` (NULL: only counted); the share of them that are clear */
-static float bake_face(const Gt2Picture *p, const Gt2Face *f, uint8_t *rgba)
+/* the face's texels baked into `rgba` (NULL: only counted) in paint `paint`; the share of them that are clear */
+static float bake_face(const Gt2Picture *p, int paint, const Gt2Face *f, uint8_t *rgba)
 {
     int lo_u = f->u[0], hi_u = f->u[0], lo_t = f->t[0], hi_t = f->t[0], texels = 0, clear = 0;
     for (int i = 1; i < f->corners; i++) {
@@ -61,7 +61,7 @@ static float bake_face(const Gt2Picture *p, const Gt2Face *f, uint8_t *rgba)
     for (int y = lo_t; y <= hi_t && y < GT2_SHEET_H; y++)
         for (int x = lo_u; x <= hi_u; x++) {
             if (!covers(f, x, y, lo_u, hi_u, lo_t, hi_t)) continue;
-            const uint16_t c = p->palettes[0][f->palette & 15][p->sheet[y][x] & 15];
+            const uint16_t c = p->palettes[paint][f->palette & 15][p->sheet[y][x] & 15];
             texels++, clear += c == 0;
             if (rgba == NULL || c == 0) continue;
             uint8_t *o = rgba + 4 * ((size_t)y * PICTURE + (size_t)x);
@@ -123,7 +123,7 @@ static char *obj_of(const Gt2Mesh *mesh, const Gt2Lod *lod, const Gt2Picture *pi
     float *clear = calloc((size_t)lod->n_faces + 1, sizeof *clear);
     if (clear == NULL) return NULL;
     for (int i = 0; i < lod->n_faces; i++)
-        if (lod->faces[i].textured) clear[i] = bake_face(picture, &lod->faces[i], NULL);
+        if (lod->faces[i].textured) clear[i] = bake_face(picture, 0, &lod->faces[i], NULL);
 
     Text t = { 0 };
     put(&t, "mtllib body.mtl\no body\nusemtl " NFS3_MODEL_MATERIAL "\n");
@@ -187,25 +187,69 @@ static uint8_t *wheel_picture(const Gt2Picture *p, size_t *len)
     return png;
 }
 
-/* the paint's shades, brightest first, from the commonest colour of the picture that is not near black */
-static void ramp_of(const uint8_t *rgba, uint8_t ramp[NFS3_RAMP * 3])
+/* the commonest colour of the picture's texels into `rgb`: those `where` marks, or without it those not near black; grey with none */
+static void commonest(const uint8_t *rgba, const uint8_t *where, uint8_t rgb[3])
 {
     enum { COLOURS = 1 << 15 };
     uint32_t *count = calloc(COLOURS, sizeof *count);
-    int best = 16 | 16 << 5 | 16 << 10;   /* grey */
+    int best = 16 | 16 << 5 | 16 << 10;
     uint32_t most = 0;
     for (size_t i = 0; count != NULL && i < (size_t)PICTURE * PICTURE; i++) {
         const uint8_t *p = rgba + 4 * i;
-        if (p[3] == 0 || p[0] + p[1] + p[2] <= 96) continue;
+        if (p[3] == 0 || (where != NULL ? !where[i] : p[0] + p[1] + p[2] <= 96)) continue;
         const int c = p[0] >> 3 | p[1] >> 3 << 5 | p[2] >> 3 << 10;
         if (++count[c] > most) most = count[c], best = c;
     }
     free(count);
+    for (int k = 0; k < 3; k++) rgb[k] = (uint8_t)((best >> 5 * k & 31) * 8);
+}
+
+/* the paint's shades, brightest first, of its colour */
+static void ramp_of(const uint8_t rgb[3], uint8_t ramp[NFS3_RAMP * 3])
+{
     for (int i = 0; i < NFS3_RAMP; i++)
         for (int k = 0; k < 3; k++) {
-            const float c = (float)((best >> 5 * k & 31) * 8) * (1.6f - 1.2f * (float)i / (NFS3_RAMP - 1));
+            const float c = (float)rgb[k] * (1.6f - 1.2f * (float)i / (NFS3_RAMP - 1));
             ramp[3 * i + k] = (uint8_t)((int)(c < 255 ? c : 255) >> 2);
         }
+}
+
+/* every textured face of the two levels, in paint `paint` */
+static void bake(const Gt2Picture *picture, int paint, const Gt2Lod *near, const Gt2Lod *far, uint8_t *rgba)
+{
+    memset(rgba, 0, (size_t)PICTURE * PICTURE * 4);
+    for (const Gt2Lod *lod = far; lod != NULL; lod = lod == near ? NULL : near)
+        for (int i = 0; i < lod->n_faces; i++)
+            if (lod->faces[i].textured) bake_face(picture, paint, &lod->faces[i], rgba);
+}
+
+/* The disc's paints as the card's Color choices: what differs from the first paint's picture `first` in any other is paint, and each
+ * paint's colour is the commonest one there. Writes out->paints and out->mask and gives the first colour in `rgb`; neither with one
+ * colour. 0 without memory. */
+static int paints_of(const Gt2Picture *picture, const Gt2Lod *near, const Gt2Lod *far, const uint8_t *first, uint8_t rgb[3], Nfs3Model *out)
+{
+    const size_t n = (size_t)PICTURE * PICTURE;
+    uint8_t *other = malloc(n * 4), *painted = calloc(n, 1), *mask = malloc(n * 4);
+    uint8_t colours[GT2_PAINTS][3];
+    int ok = other != NULL && painted != NULL && mask != NULL;
+    for (int k = 1; ok && k < picture->n_paints; k++) {
+        bake(picture, k, near, far, other);
+        for (size_t i = 0; i < n; i++) painted[i] |= first[4 * i + 3] != 0 && memcmp(first + 4 * i, other + 4 * i, 4) != 0;
+    }
+    for (int k = 0; ok && k < picture->n_paints; k++) {
+        bake(picture, k, near, far, other);
+        commonest(other, painted, colours[k]);
+    }
+    if (ok) nfs3_paints_format((const uint8_t (*)[3])colours, NULL, picture->n_paints, out->paints, sizeof out->paints);
+    if (ok && out->paints[0] != '\0') {
+        memcpy(rgb, colours[0], 3);
+        memset(mask, 255, n * 4);
+        for (size_t i = 0; i < n; i++)
+            if (painted[i]) memset(mask + 4 * i, 0, 4);
+        ok = png_write_rgba(mask, PICTURE, PICTURE, &out->mask, &out->mask_len) == PNG_OK;
+    }
+    free(other), free(painted), free(mask);
+    return ok;
 }
 
 static int textured(const Gt2Lod *lod)
@@ -229,17 +273,18 @@ int gt2_car_model_make(const Gt2Mesh *mesh, const Gt2Picture *picture, float rad
 
     uint8_t *rgba = calloc((size_t)PICTURE * PICTURE, 4);
     if (rgba == NULL) { exchange_fail(err, "out of memory"); return 0; }
-    for (const Gt2Lod *lod = far; lod != NULL; lod = lod == near ? NULL : near)
-        for (int i = 0; i < lod->n_faces; i++)
-            if (lod->faces[i].textured) bake_face(picture, &lod->faces[i], rgba);
+    bake(picture, 0, near, far, rgba);
     out->scale = UNITS_PER_METRE;
-    ramp_of(rgba, out->ramp);
+    uint8_t colour[3];
+    commonest(rgba, NULL, colour);
+    const int painted = picture->n_paints < 2 || paints_of(picture, near, far, rgba, colour, out);
+    ramp_of(colour, out->ramp);
     if (png_write_rgba(rgba, PICTURE, PICTURE, &out->png, &out->png_len) != PNG_OK) out->png = NULL;
     free(rgba);
     out->wheel = wheel_picture(picture, &out->wheel_len);
     out->high = obj_of(mesh, near, picture, front, ground, size);
     out->low = obj_of(mesh, far, picture, front, ground, size);
-    if (out->png != NULL && out->wheel != NULL && out->high != NULL && out->low != NULL) return 1;
+    if (painted && out->png != NULL && out->wheel != NULL && out->high != NULL && out->low != NULL) return 1;
     nfs3_model_free(out);
     exchange_fail(err, "out of memory");
     return 0;

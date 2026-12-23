@@ -5,7 +5,8 @@
  *  - a texel of colour 0 is clear, so that a decal shows the body under it;
  *  - of faces that share their corners, the more see-through ones are decals, moved a little outward to be drawn over the body;
  *  - the four wheels are one flat face each, `radius` in size;
- *  - the first paint only, its shades made from the body's commonest colour. */
+ *  - the first paint's picture, its shades made from the body's commonest colour. With two or more paints of different colours they are
+ *    the card's Color choices (paints), painted where they differ from the first (the mask), each named by its hue. */
 #ifndef TNFS_GT2_CAR_MODEL_H
 #define TNFS_GT2_CAR_MODEL_H
 
