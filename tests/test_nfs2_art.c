@@ -23,19 +23,26 @@ static void col(uint8_t d[COL_SIZE], int id)
     put_u16(d + 28, 7), put_u16(d + 38, 1);
 }
 
-/* an SHPI: "!pal" of 3 colours and picture "0007", 2 x 2 with indices 0, 1, 2, 200 */
-enum { DIR = 16, PAL_AT = DIR + 2 * 8, PAL_BYTES = 16 + 9, PIC_AT = PAL_AT + PAL_BYTES, SHPI_SIZE = PIC_AT + 16 + 4 };
+/* an SHPI as the disc's: its pictures, then "!pal" of 3 colours. A .COL's number is a picture's place in the file, not its name: a name can come twice, so
+ * the names run behind the places from there on. Each picture is 2 x 2; place 1 has indices 0, 1, 2, 200, the others one colour */
+enum { DIR = 16, PICTURES = 3, ENTRIES = PICTURES + 1, FIRST_PIC = DIR + ENTRIES * 8, PIC_BYTES = 16 + 4, PAL_BYTES = 16 + 9,
+       PAL_AT = FIRST_PIC + PICTURES * PIC_BYTES, SHPI_SIZE = PAL_AT + PAL_BYTES };
 static void shpi(uint8_t d[SHPI_SIZE])
 {
+    static const char NAMES[PICTURES][5] = { "0000", "0000", "0001" };
+    static const uint8_t PIXELS[PICTURES][4] = { { 1, 1, 1, 1 }, { 0, 1, 2, 200 }, { 2, 2, 2, 2 } };
     memset(d, 0, SHPI_SIZE);
-    memcpy(d, "SHPI", 4), put_u32(d + 4, SHPI_SIZE), put_u32(d + 8, 2), memcpy(d + 12, "GIMX", 4);
-    memcpy(d + DIR, "!pal", 4), put_u32(d + DIR + 4, PAL_AT);
-    memcpy(d + DIR + 8, "0007", 4), put_u32(d + DIR + 12, PIC_AT);
+    memcpy(d, "SHPI", 4), put_u32(d + 4, SHPI_SIZE), put_u32(d + 8, ENTRIES), memcpy(d + 12, "GIMX", 4);
+    for (int i = 0; i < PICTURES; ++i) {
+        uint8_t *pic = d + FIRST_PIC + i * PIC_BYTES;
+        memcpy(d + DIR + 8 * i, NAMES[i], 4), put_u32(d + DIR + 8 * i + 4, (uint32_t)(FIRST_PIC + i * PIC_BYTES));
+        pic[0] = FSH_TYPE_BITMAP, pic[1] = PIC_BYTES, put_u16(pic + 4, 2), put_u16(pic + 6, 2);
+        memcpy(pic + 16, PIXELS[i], 4);
+    }
+    memcpy(d + DIR + 8 * PICTURES, "!pal", 4), put_u32(d + DIR + 8 * PICTURES + 4, PAL_AT);
     d[PAL_AT] = FSH_TYPE_PALETTE_8BIT, d[PAL_AT + 1] = PAL_BYTES, put_u16(d + PAL_AT + 4, 3), put_u16(d + PAL_AT + 6, 1);
     static const uint8_t RGB[9] = { 255, 0, 0, 0, 255, 0, 10, 20, 30 };
     memcpy(d + PAL_AT + 16, RGB, sizeof RGB);
-    d[PIC_AT] = FSH_TYPE_BITMAP, d[PIC_AT + 1] = 20, put_u16(d + PIC_AT + 4, 2), put_u16(d + PIC_AT + 6, 2);
-    d[PIC_AT + 16] = 0, d[PIC_AT + 17] = 1, d[PIC_AT + 18] = 2, d[PIC_AT + 19] = 200;
 }
 
 /* NFS III's: no palette, pictures taken by their place in the file whatever their name, of 16-bit pixels, the top bit for opaque, then 5 bits red, green, blue */
@@ -86,11 +93,12 @@ static void check_picture(const uint8_t *data, size_t size)
     uint32_t width = 0, height = 0;
     uint8_t *rgba = NULL;
     CHECK(nfs2_pictures_open(&p, data, size, &err));
-    CHECK(nfs2_picture(&p, 7, &width, &height, &rgba, &err));
+    CHECK(nfs2_picture(&p, 1, &width, &height, &rgba, &err));
     static const uint8_t WANT[16] = { 255, 0, 0, 255, 0, 255, 0, 255, 10, 20, 30, 255, 0, 0, 0, 0 };
     CHECK(width == 2 && height == 2 && rgba != NULL && memcmp(rgba, WANT, sizeof WANT) == 0);
     free(rgba);
-    CHECK(!nfs2_picture(&p, 8, &width, &height, &rgba, &err) && rgba == NULL);
+    CHECK(!nfs2_picture(&p, PICTURES, &width, &height, &rgba, &err) && rgba == NULL);   /* the palette is no picture */
+    CHECK(!nfs2_picture(&p, ENTRIES, &width, &height, &rgba, &err) && rgba == NULL);
     nfs2_pictures_free(&p);
 }
 

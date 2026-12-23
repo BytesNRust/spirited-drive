@@ -2,7 +2,6 @@
 
 #include "formats/qfs.h"
 
-#include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 
@@ -112,10 +111,8 @@ int nfs2_picture_at(const Nfs2Pictures *p, unsigned index, uint32_t *width, uint
 int nfs2_picture(const Nfs2Pictures *p, unsigned number, uint32_t *width, uint32_t *height, uint8_t **rgba, ExchangeError *err)
 {
     *rgba = NULL;
-    char name[16];
-    snprintf(name, sizeof name, "%04u", number % 10000);
     FshEntry pal, pic;
-    if (number >= 10000 || !entry_of(p, "!pal", &pal) || !is_picture(&pal, FSH_TYPE_PALETTE_8BIT, 3) || pal.width > 256 || !entry_of(p, name, &pic)
+    if (!entry_of(p, "!pal", &pal) || !is_picture(&pal, FSH_TYPE_PALETTE_8BIT, 3) || pal.width > 256 || fsh_entry(&p->fsh, number, &pic) != FSH_OK
         || !is_picture(&pic, FSH_TYPE_BITMAP, 1))
         return exchange_fail(err, "the track has no picture %u", number), 0;
     return pixels_of(&pic, &pal, width, height, rgba, err);
