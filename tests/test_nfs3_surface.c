@@ -19,7 +19,7 @@ static void test_wall(void)
     q[1] = (Nfs3Quad){ { {10, 0, 0}, {10, 0, 10}, {10, 3, 10}, {10, 3, 0} }, 0, 0, 0, 0 };     /* a 3 m wall along z at x = 10 */
     q[2] = (Nfs3Quad){ { {30, 0, 0}, {30, 0, 10}, {30, 0.3f, 10}, {30, 0.3f, 0} }, 0, 0, 0, 0 };   /* a kerb */
     q[3] = (Nfs3Quad){ { {50, 9, 0}, {50, 9, 10}, {50, 12, 10}, {50, 12, 0} }, 0, 0, 0, 0 };   /* high above */
-    Nfs3Frd frd = { q, 4, NULL, 0, NULL, 0 };
+    Nfs3Frd frd = { q, 4, NULL, 0, NULL, 0, NULL, 0 };
     Nfs3Surface *surface = nfs3_surface_new(&frd);
     CHECK(surface != NULL);
     double height = 0;
@@ -46,7 +46,7 @@ int main(void)
     quads[3].corner[2][1] = quads[3].corner[3][1] = 4;
     quads[4] = square(0, 500, 10, 0, 0);
     quads[4].corner[2][0] = INFINITY;
-    Nfs3Frd frd = {quads, 5, NULL, 0, NULL, 0};
+    Nfs3Frd frd = {quads, 5, NULL, 0, NULL, 0, NULL, 0};
 
     Nfs3Surface *surface = nfs3_surface_new(&frd);
     CHECK(surface != NULL);
@@ -64,14 +64,14 @@ int main(void)
     CHECK(!nfs3_surface_at(surface, 5, 505, 0, &y, &quad));
     nfs3_surface_free(surface);
 
-    Nfs3Frd nothing = {NULL, 0, NULL, 0, NULL, 0};
+    Nfs3Frd nothing = {NULL, 0, NULL, 0, NULL, 0, NULL, 0};
     surface = nfs3_surface_new(&nothing);
     CHECK(surface != NULL && !nfs3_surface_at(surface, 0, 0, 0, &y, &quad));
     nfs3_surface_free(surface);
 
     static Nfs3Quad huge[40];                           /* a damaged file: every quad as wide as the whole track, too many to file */
     for (int i = 0; i < 40; ++i) huge[i] = square(0, 0, 8000, 0, 0);
-    Nfs3Frd damaged = {huge, 40, NULL, 0, NULL, 0};
+    Nfs3Frd damaged = {huge, 40, NULL, 0, NULL, 0, NULL, 0};
     CHECK(nfs3_surface_new(&damaged) == NULL);
     return TEST_REPORT();
 }

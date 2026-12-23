@@ -91,7 +91,7 @@ static void test_fences(void)
         TrackDressFences fences = { { 0 }, 0 };
         ExchangeError err;
         walls = (Walls){ CASES[c].side, 77, CASES[c].height, { 0 }, 0, 0 };
-        const TrackDressGround ground = { picture, colour, (void *)UNDER, wall };
+        const TrackDressGround ground = { picture, colour, (void *)UNDER, wall, NULL, NULL };
         CHECK(track_dress(file, size, &ground, 24, pictures, &count, &fences, &err));
         Tri tri;
         TriSegment seg;
@@ -124,7 +124,7 @@ static void test_tall_walls(void)
         ExchangeError err;
         const int side = CASES[c].side;
         walls = (Walls){ side, 77, CASES[c].height, { 0 }, 0, 0 };
-        const TrackDressGround ground = { picture, colour, (void *)UNDER, wall };
+        const TrackDressGround ground = { picture, colour, (void *)UNDER, wall, NULL, NULL };
         CHECK(track_dress(file, size, &ground, 24, pictures, &count, &fences, &err));
         Tri tri;
         TriSegment seg;
@@ -157,7 +157,7 @@ static void raised_to(const double heights[SEGS * 4], double out[SEGS * 4], int 
     ExchangeError err;
     walls = (Walls){ 1, 77, 0, { 0 }, 1, 0 };
     memcpy(walls.rows, heights, sizeof walls.rows);
-    const TrackDressGround ground = { picture, colour, (void *)UNDER, wall };
+    const TrackDressGround ground = { picture, colour, (void *)UNDER, wall, NULL, NULL };
     CHECK(track_dress(file, size, &ground, 24, pictures, &count, &fences, &err));
     Tri tri;
     TriSegment seg;
@@ -209,7 +209,7 @@ static int dress(const unsigned under[10], int max, unsigned shown[10], int *cou
     uint8_t *file = made_tri(&size);
     unsigned pictures[24] = { 0 };
     ExchangeError err;
-    const TrackDressGround ground = { picture, colour, (void *)under, NULL };
+    const TrackDressGround ground = { picture, colour, (void *)under, NULL, NULL, NULL };
     const int ok = track_dress(file, size, &ground, max, pictures, count, NULL, &err);
     Tri tri;
     TriSegment seg;
@@ -280,7 +280,7 @@ static void test_past_the_limit_the_road_first(void)
     unsigned pictures[24] = { 0 };
     int count = 0;
     ExchangeError err;
-    const TrackDressGround ground = { picture_by_segment, colour, (void *)UNDER, NULL };
+    const TrackDressGround ground = { picture_by_segment, colour, (void *)UNDER, NULL, NULL, NULL };
     CHECK(track_dress(file, size, &ground, 6, pictures, &count, NULL, &err));
     Tri tri;
     TriSegment seg;
@@ -300,6 +300,45 @@ static void test_no_ground(void)
     CHECK(!dress(UNDER, 24, shown, &count));
 }
 
+/* a lane mark 0.2 m wide along the middle of the right side's first strip (x 0..5), of kind 3 */
+static int mark(void *context, double x, double z, double near_y)
+{
+    (void)context, (void)z, (void)near_y;
+    return fabs(x - 2.5) < 0.1 ? 3 : 0;
+}
+
+static struct { unsigned picture; uint8_t paint[TRACK_DRESS_ACROSS]; int calls; } marked_with;
+
+static unsigned marked(void *context, unsigned p, const uint8_t paint[TRACK_DRESS_ACROSS])
+{
+    (void)context;
+    marked_with.picture = p;
+    memcpy(marked_with.paint, paint, TRACK_DRESS_ACROSS);
+    ++marked_with.calls;
+    return 200;
+}
+
+/* the strip a lane mark crosses takes the picture with the mark laid over it, at its place across the strip */
+static void test_lane_marks(void)
+{
+    static const unsigned UNDER[10] = { 10, 10, 10, 10, 11, 12, 12, 12, 12, 12 };
+    size_t size = 0;
+    uint8_t *file = made_tri(&size);
+    unsigned pictures[24] = { 0 };
+    int count = 0;
+    ExchangeError err;
+    const TrackDressGround ground = { .picture = picture, .colour = colour, .context = (void *)UNDER, .mark = mark, .marked = marked };
+    CHECK(track_dress(file, size, &ground, 24, pictures, &count, NULL, &err));
+    Tri tri;
+    TriSegment seg;
+    CHECK(tri_open(&tri, file, size) == TRI_OK && tri_segment(&tri, 1, &seg) == TRI_OK);
+    CHECK(pictures[seg.texture[0]] == 200);
+    CHECK(pictures[seg.texture[1]] == 10 && pictures[seg.texture[5]] == 12);
+    CHECK(marked_with.calls == SEGS && marked_with.picture == 10);
+    for (int c = 0; c < TRACK_DRESS_ACROSS; ++c) CHECK(marked_with.paint[c] == (c == TRACK_DRESS_ACROSS / 2 ? 3 : 0));
+    free(file);
+}
+
 int main(void)
 {
     test_under_each_strip();
@@ -307,6 +346,7 @@ int main(void)
     test_past_the_limit();
     test_past_the_limit_the_road_first();
     test_no_ground();
+    test_lane_marks();
     test_fences();
     test_tall_walls();
     test_tall_walls_run_on();

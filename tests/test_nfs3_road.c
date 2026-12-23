@@ -247,20 +247,24 @@ static int write_ground(const char *dir)
     uint8_t *p = d + 28;
     p = next_u32(p, 0);                          /* one block */
     p += 12 + 4 * 12;
-    p = next_u32(p, 4);                          /* its vertices */
+    p = next_u32(p, 8);                          /* its vertices: the square's four and a lane mark's */
     p += 5 * 4;
     static const int CORNER[4][2] = { { -100, -100 }, { -100, 100 }, { 100, 100 }, { 100, -100 } };
     for (int k = 0; k < 4; ++k) p = next_float(p, 100 + (float)CORNER[k][0]), p = next_float(p, 25), p = next_float(p, 300 + (float)CORNER[k][1]);
-    p += 4 * 4 + 0x12C * 4;
+    /* the mark: on the road, 40 m along it and 0.6 m wide, its middle at the first point */
+    static const float MARK[4][2] = { { -0.3f, -20 }, { 0.3f, -20 }, { 0.3f, 20 }, { -0.3f, 20 } };
+    for (int k = 0; k < 4; ++k) p = next_float(p, 100 + MARK[k][0]), p = next_float(p, 20), p = next_float(p, 300 + MARK[k][1]);
+    p += 8 * 4 + 0x12C * 4;
     static const uint32_t COUNTS[8] = { 0, 0, 1, 1, 1, 1, 1, 1 };   /* start, positions, polygons, road, xobj, polyobj, sound, light */
     for (int i = 0; i < 8; ++i) p = next_u32(p, COUNTS[i]);
     p[1] = 1;                                    /* the polygon is road */
     p += 8 + 12 + 20 + 20 + 16 + 16;
     for (int c = 0; c < 7; ++c) {
-        if (c != 4) { p = next_u32(p, 0); continue; }
+        if (c != 4 && c != 6) { p = next_u32(p, 0); continue; }
         p = next_u32(next_u32(p, 1), 1);
-        for (int k = 0; k < 4; ++k) p[2 * k] = (uint8_t)k;
-        p += 14;                                 /* texture 0 */
+        for (int k = 0; k < 4; ++k) p[2 * k] = (uint8_t)(c == 4 ? k : 4 + k);
+        if (c == 6) p[8] = 1;                    /* the mark's texture is 1, the ground's 0 */
+        p += 14;
     }
     for (int list = 0; list < 4 + 4; ++list) p = next_u32(p, 0);
     p = next_u32(p, 2);                          /* what stands beside the road: a flat picture right of it, a corner of walls left of it */
@@ -280,9 +284,12 @@ static int write_ground(const char *dir)
             p += 14;                             /* texture 0 */
         }
     }
-    p = next_u32(p, 1);                          /* the texture: 64 x 64, the four corners, not a lane mark, picture 0 */
-    p[0] = 64, p[2] = 64;
-    p += 8 + 32 + 4 + 1 + 2;
+    p = next_u32(p, 2);                          /* the textures: 64 x 64, the four corners; the ground's picture 0 and a lane mark's "lin0" */
+    for (int t = 0; t < 2; ++t) {
+        p[0] = 64, p[2] = 64;
+        p[8 + 32 + 4] = (uint8_t)t;              /* a lane mark */
+        p += 8 + 32 + 4 + 1 + 2;
+    }
     return write_file(dir, "TR02.FRD", d, (size_t)(p - d));
 }
 
@@ -295,6 +302,23 @@ static int write_pictures(const char *dir)
     d[AT] = 0x7e, d[AT + 4] = SIDE, d[AT + 6] = SIDE;
     for (int i = 0; i < SIDE * SIDE; ++i) d[AT + 16 + 2 * i] = 0x1f, d[AT + 17 + 2 * i] = 0xfc;
     return write_file(dir, "TR020.QFS", d, SIZE);
+}
+
+static const uint8_t LINE_RGB[3] = { 0, 255, 0 };   /* a lane mark's */
+
+/* the lane marks' pictures, as SFX.FSH has them: "lin0", 16 x 16 of 32-bit blue-green-red-alpha, columns 5 to 10 of LINE_RGB and the rest see-through */
+static int write_lines(const char *dir)
+{
+    enum { AT = 16 + 8, SIDE = 16, SIZE = AT + 16 + 4 * SIDE * SIDE };
+    static uint8_t d[SIZE] = { 'S', 'H', 'P', 'I' };
+    put_u32(d + 4, SIZE), put_u32(d + 8, 1), memcpy(d + 16, "lin0", 4), put_u32(d + 20, AT);
+    d[AT] = 0x7d, d[AT + 4] = SIDE, d[AT + 6] = SIDE;
+    for (int y = 0; y < SIDE; ++y)
+        for (int x = 5; x <= 10; ++x) {
+            uint8_t *px = d + AT + 16 + 4 * (y * SIDE + x);
+            px[0] = LINE_RGB[2], px[1] = LINE_RGB[1], px[2] = LINE_RGB[0], px[3] = 255;
+        }
+    return write_file(dir, "SFX.FSH", d, SIZE);
 }
 
 /* whether the road file places the flat picture and the corner of walls (not the one on the road) and the art has them */
@@ -325,12 +349,44 @@ static int check_placed(const char *tri_path, const char *fam_path)
     return flat == 1 && model == 1;
 }
 
+/* whether a terrain picture of the FAM's first bank has a lane mark of LINE_RGB along it */
+static int check_marked(const char *path)
+{
+    FILE *f = fopen(path, "rb");
+    if (f == NULL) return 0;
+    static uint8_t file[1 << 22];
+    const size_t size = fread(file, 1, sizeof file, f);
+    fclose(f);
+    Chunk root, terrain, bank;
+    Fsh fsh;
+    FshEntry pal, pic;
+    uint32_t n;
+    uint8_t rgb[768];
+    if (chunk_open(&root, file, size) != CHUNK_OK || chunk_child(&root, FAM_CHILD_TERRAIN, &terrain) != CHUNK_OK || chunk_child(&terrain, 0, &bank) != CHUNK_OK
+        || chunk_bitmaps(&bank, &fsh) != FSH_OK || fsh_find(&fsh, "!pal", &n) != FSH_OK || fsh_entry(&fsh, n, &pal) != FSH_OK
+        || fsh_palette_rgb(&pal, rgb) != FSH_OK)
+        return 0;
+    for (uint32_t i = 0; i < fsh.count; ++i) {
+        if (fsh_entry(&fsh, i, &pic) != FSH_OK || pic.type != FSH_TYPE_BITMAP) continue;
+        /* the line runs along the road: the picture's width, so a whole row of it; on the road's middle, the picture's lower half (its inner edge) */
+        for (uint32_t y = pic.height / 2; y < pic.height; ++y) {
+            uint32_t of_line = 0;
+            for (uint32_t x = 0; x < pic.width; ++x) {
+                const uint8_t *c = rgb + 3 * pic.payload[(size_t)y * pic.width + x];
+                of_line += abs(c[0] - LINE_RGB[0]) <= 24 && abs(c[1] - LINE_RGB[1]) <= 24 && abs(c[2] - LINE_RGB[2]) <= 24;
+            }
+            if (of_line == pic.width) return 1;
+        }
+    }
+    return 0;
+}
+
 /* a made-up disc: the folder DIR with one track, a level circle, for tests/studio_nfs3_track.sh */
 static int write_disc(const char *dir)
 {
     size_t size = 0;
     uint8_t *d = circle(0, &size);
-    const int ok = write_file(dir, "TR02.COL", d, size) && write_ground(dir) && write_pictures(dir);
+    const int ok = write_file(dir, "TR02.COL", d, size) && write_ground(dir) && write_pictures(dir) && write_lines(dir);
     free(d);
     return ok ? 0 : 1;
 }
@@ -340,6 +396,7 @@ int main(int argc, char **argv)
     if (argc == 3 && strcmp(argv[1], "--disc") == 0) return write_disc(argv[2]);
     if (argc == 3 && strcmp(argv[1], "--raised") == 0) return check_raised(argv[2]) ? 0 : 1;
     if (argc == 3 && strcmp(argv[1], "--dressed") == 0) return check_dressed(argv[2]) ? 0 : 1;
+    if (argc == 3 && strcmp(argv[1], "--marked") == 0) return check_marked(argv[2]) ? 0 : 1;
     if (argc == 4 && strcmp(argv[1], "--placed") == 0) return check_placed(argv[2], argv[3]) ? 0 : 1;
     check_segments();
     check_speeds();

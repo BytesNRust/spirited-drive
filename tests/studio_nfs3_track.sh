@@ -17,8 +17,9 @@ fail() { echo "FAIL: $*" >&2; failures=$((failures + 1)); }
 [ -f "$orig/SIMDATA/MISC/AL1.TRI" ] || { echo "skip: no AL1.TRI"; exit 77; }
 
 disc="$work/disc"
-mkdir -p "$disc/GAMEDATA/TRACKS/TRK002"
+mkdir -p "$disc/GAMEDATA/TRACKS/TRK002" "$disc/GAMEDATA/RENDER/PC"
 "$maker" --disc "$disc" || { echo "FAIL: the made-up disc"; exit 1; }
+mv "$disc/GAMEDATA/TRACKS/TRK002/SFX.FSH" "$disc/GAMEDATA/RENDER/PC/SFX.FSH" || { echo "FAIL: the made-up disc's lane marks"; exit 1; }
 piece="$work/piece"
 "$studio" nfs3 track "$disc" TRK002 "$piece" --data "$orig" >"$work/log" 2>&1 || fail "nfs3 track: $(cat "$work/log")"
 for line in id=nfs3-trk002 kind=circuit "name=NFS III TRK002" stem=N002; do
@@ -35,6 +36,7 @@ art=0
 for fam in "$piece"/SIMDATA/*TRACKFM/N0021_001.FAM; do
     "$maker" --dressed "$fam" || fail "the ground's picture is not the disc's in $fam"
     "$maker" --placed "$piece/SIMDATA/MISC/N0021.TRI" "$fam" || fail "the objects beside the road are not the disc's in $fam"
+    "$maker" --marked "$fam" || fail "no lane mark is painted on the ground in $fam"
     art=$((art + 1))
 done
 [ "$art" -gt 0 ] || fail "the piece has no FAM"

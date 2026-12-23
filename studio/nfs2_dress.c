@@ -8,6 +8,7 @@
 #include "formats/nfs2_objects.h"
 #include "formats/nfs2_pick.h"
 #include "formats/nfs2_place.h"
+#include "formats/nfs3_marks.h"
 #include "formats/nfs3_objects.h"
 #include "formats/track_dress.h"
 #include "formats/track_frame.h"
@@ -23,7 +24,9 @@ enum {
     BANKS_MOST = 8, SLOTS_MOST = BANKS_MOST * FAM_LETTERS,   /* 8 banks of 3 pictures at every size: what FAM.FILE_SIZE holds beside a horizon */
     MODELS_MOST = 30,   /* FAM.OBJECTS */
     FENCE_BANK = 10, BANKS_FENCED = FENCE_BANK + 2,   /* the fence byte's slots 0..3 are bank 10's C and bank 11's A, B, C */
-    BILLBOARDS_MOST = 24, BILLBOARD_SIDE = 64
+    BILLBOARDS_MOST = 24, BILLBOARD_SIDE = 64,
+    LINES = 10, PAINTED_MOST = 512,   /* NFS III's lane marks "lin0".."lin9"; the ground's pictures made with them */
+    LINE_PICTURE = 0x7d   /* 32 bits a pixel: blue, green, red, alpha */
 };
 
 #define PI 3.14159265358979323846
@@ -46,6 +49,19 @@ typedef struct {
     int tried, mean[3];
 } Picture;
 
+/* a ground's picture with lane marks laid over it */
+typedef struct {
+    unsigned under;
+    uint8_t paint[TRACK_DRESS_ACROSS];
+    Picture picture;
+} Painted;
+
+typedef struct {
+    uint32_t width, height;
+    const uint8_t *bgra;   /* NULL: the disc lacks it */
+    int rgb[3];            /* its opaque pixels' mean */
+} Line;
+
 struct Nfs2Dress {
     const Nfs3Frd *quads;
     const Nfs3Surface *surface;
@@ -55,6 +71,11 @@ struct Nfs2Dress {
     Nfs2Pictures art;
     int (*load)(const Nfs2Pictures *, unsigned, uint32_t *, uint32_t *, uint8_t **, ExchangeError *);   /* a table number's picture */
     Picture *pictures;   /* by the table's index */
+    Painted *painted;    /* their numbers follow the table's */
+    int painted_count;
+    Nfs3Marks *marks;    /* NULL: none to paint */
+    Nfs2Pictures line_art;
+    Line lines[LINES];
     unsigned slots[SLOTS_MOST];   /* table indices */
     int slot_count;
     TrackDressFences fences;
@@ -75,13 +96,8 @@ int disc_land_height(void *context, double x, double z, double near_y, double *y
     return 1;
 }
 
-static Picture *picture_of(Nfs2Dress *d, unsigned index)
+static void mean_of(Picture *p)
 {
-    Picture *p = &d->pictures[index];
-    if (p->tried) return p;
-    p->tried = 1;
-    ExchangeError why = {{0}};
-    if (!d->load(&d->art, d->numbers[index], &p->width, &p->height, &p->rgba, &why)) return p;
     long long sum[3] = { 0, 0, 0 }, seen = 0;
     for (size_t i = 0; i < (size_t)p->width * p->height; ++i) {
         if (p->rgba[4 * i + 3] == 0) continue;
@@ -89,6 +105,17 @@ static Picture *picture_of(Nfs2Dress *d, unsigned index)
         ++seen;
     }
     for (int c = 0; c < 3; ++c) p->mean[c] = seen ? (int)(sum[c] / seen) : 0;
+}
+
+static Picture *picture_of(Nfs2Dress *d, unsigned index)
+{
+    if (index >= (unsigned)d->number_count) return &d->painted[index - (unsigned)d->number_count].picture;
+    Picture *p = &d->pictures[index];
+    if (p->tried) return p;
+    p->tried = 1;
+    ExchangeError why = {{0}};
+    if (!d->load(&d->art, d->numbers[index], &p->width, &p->height, &p->rgba, &why)) return p;
+    mean_of(p);
     return p;
 }
 
@@ -119,6 +146,88 @@ static int wall_picture(void *context, double x, double z, double near_y, unsign
     int quad;
     if (!nfs3_surface_wall(d->surface, x + d->start[0], z + d->start[2], near_y + d->start[1], WALL_REACH_M, height, &quad)) return 0;
     return quad_picture(d, quad, out);
+}
+
+static int line_opaque(const Line *l, uint32_t column, uint32_t row) { return l->bgra[4 * ((size_t)row * l->width + column) + 3] > 128; }
+
+static int line_mark(void *context, double x, double z, double near_y)
+{
+    Nfs2Dress *d = context;
+    int mark;
+    double across;
+    if (!nfs3_marks_at(d->marks, x + d->start[0], z + d->start[2], near_y + d->start[1], &mark, &across)) return 0;
+    const unsigned kind = d->quads->textures[d->quads->marks[mark].texture].bitmap;
+    if (kind >= LINES || d->lines[kind].bgra == NULL) return 0;
+    const Line *l = &d->lines[kind];
+    const uint32_t column = across < 1 ? (uint32_t)(across * l->width) : l->width - 1;
+    for (uint32_t y = 0; y < l->height; ++y)
+        if (line_opaque(l, column, y)) return (int)kind + 1;
+    return 0;
+}
+
+/* whether the line is painted at all in its row `row`: the gap of a dashed one is not */
+static int line_row(const Line *l, uint32_t row)
+{
+    for (uint32_t x = 0; x < l->width; ++x)
+        if (line_opaque(l, x, row)) return 1;
+    return 0;
+}
+
+static unsigned ground_marked(void *context, unsigned under, const uint8_t paint[TRACK_DRESS_ACROSS])
+{
+    Nfs2Dress *d = context;
+    for (int i = 0; i < d->painted_count; ++i)
+        if (d->painted[i].under == under && memcmp(d->painted[i].paint, paint, TRACK_DRESS_ACROSS) == 0) return (unsigned)(d->number_count + i);
+    const Picture *base = picture_of(d, under);
+    if (d->painted_count >= PAINTED_MOST) return under;
+    Painted *made = &d->painted[d->painted_count];
+    const size_t bytes = 4 * (size_t)base->width * base->height;
+    if ((made->picture.rgba = malloc(bytes)) == NULL) return under;
+    memcpy(made->picture.rgba, base->rgba, bytes);
+    made->picture.width = base->width, made->picture.height = base->height, made->picture.tried = 1;
+    /* a ground's picture lies with its width along the road and its height across the strip */
+    for (uint32_t y = 0; y < base->height; ++y)
+        for (uint32_t x = 0; x < base->width; ++x) {
+            const unsigned kind = paint[(base->height - 1 - y) * TRACK_DRESS_ACROSS / base->height];   /* the inner edge is at the bottom */
+            if (kind == 0) continue;
+            const Line *l = &d->lines[kind - 1];
+            /* the segment holds two of the line's lengths */
+            if (!line_row(l, (uint32_t)((uint64_t)x * 2 * l->height / base->width) % l->height)) continue;
+            uint8_t *px = made->picture.rgba + 4 * ((size_t)y * base->width + x);
+            for (int c = 0; c < 3; ++c) px[c] = (uint8_t)l->rgb[c];
+            px[3] = 255;
+        }
+    mean_of(&made->picture);
+    made->under = under;
+    memcpy(made->paint, paint, TRACK_DRESS_ACROSS);
+    return (unsigned)(d->number_count + d->painted_count++);
+}
+
+/* the lane marks of the disc, when it has their pictures: without them the road goes without lines */
+static void read_lines(Nfs2Dress *d, const char *disc)
+{
+    size_t size = 0;
+    ExchangeError missing = {{0}};
+    uint8_t *file = nfs3_disc_read(disc, "GAMEDATA/RENDER/PC/SFX.FSH", &size, &missing);
+    const int open = file != NULL && nfs2_pictures_open(&d->line_art, file, size, &missing);
+    free(file);
+    for (int i = 0; open && i < LINES; ++i) {
+        const char name[4] = { 'l', 'i', 'n', (char)('0' + i) };
+        uint32_t at;
+        FshEntry e;
+        if (fsh_find(&d->line_art.fsh, name, &at) != FSH_OK || fsh_entry(&d->line_art.fsh, at, &e) != FSH_OK || e.type != LINE_PICTURE || e.width == 0
+            || e.height == 0 || e.payload_size / e.width / 4 < e.height)
+            continue;
+        Line *l = &d->lines[i];
+        *l = (Line){ e.width, e.height, e.payload, { 0 } };
+        long long sum[3] = { 0 }, seen = 0;
+        for (size_t p = 0; p < (size_t)e.width * e.height; ++p) {
+            if (e.payload[4 * p + 3] <= 128) continue;
+            for (int c = 0; c < 3; ++c) sum[c] += e.payload[4 * p + 2 - c];
+            ++seen;
+        }
+        for (int c = 0; c < 3; ++c) l->rgb[c] = seen ? (int)(sum[c] / seen) : 0;
+    }
 }
 
 static void ground_colour(void *context, unsigned index, int rgb[3])
@@ -264,7 +373,7 @@ static int place_objects(void *context, uint8_t *tri, size_t size, ExchangeError
 static int dress_tri(void *context, uint8_t *tri, size_t size, ExchangeError *err)
 {
     Nfs2Dress *d = context;
-    const TrackDressGround ground = { ground_picture, ground_colour, d, wall_picture };
+    const TrackDressGround ground = { ground_picture, ground_colour, d, wall_picture, d->marks != NULL ? line_mark : NULL, ground_marked };
     return track_dress(tri, size, &ground, SLOTS_MOST, d->slots, &d->slot_count, &d->fences, err) && choose_objects(d, tri, size, err);
 }
 
@@ -340,6 +449,10 @@ void nfs2_dress_free(Nfs2Dress *d)
     if (d == NULL) return;
     for (int i = 0; d->pictures != NULL && i < d->number_count; ++i) free(d->pictures[i].rgba);
     free(d->pictures);
+    for (int i = 0; i < d->painted_count; ++i) free(d->painted[i].picture.rgba);
+    free(d->painted);
+    nfs3_marks_free(d->marks);
+    nfs2_pictures_free(&d->line_art);
     for (int i = 0; i < d->model_count; ++i) free(d->models[i].pair);
     for (int i = 0; i < d->billboard_count; ++i) free(d->billboards[i].owned);
     free(d->kind_picture);
@@ -405,6 +518,12 @@ Nfs2Dress *nfs3_dress_new(const char *disc, int number, const Nfs3Frd *quads, co
     for (int i = 0; ok && i < d->number_count; ++i) d->numbers[i] = quads->textures[i].lane ? UINT16_MAX : quads->textures[i].bitmap;
     ok = ok && nfs2_pictures_open(&d->art, qfs, size, err) && nfs3_objects(quads, &d->objects, err);
     free(qfs);
+    if (ok) {
+        read_lines(d, disc);
+        d->painted = calloc(PAINTED_MOST, sizeof *d->painted);
+        d->marks = d->painted != NULL && quads->mark_count > 0 ? nfs3_marks_new(quads) : NULL;
+        if (d->painted == NULL) ok = 0, exchange_fail(err, "out of memory");
+    }
     if (!ok) nfs2_dress_free(d), d = NULL;
     return d;
 }
