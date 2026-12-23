@@ -11,6 +11,12 @@ enum { PURSUIT_QUIET_TICKS = 600 };   /* nobody is chased in the race's first te
 int pursuit_pick(const RaceState *race, const Car *cop);
 /* The patrol in slot takes a racer up, or loses the one it follows. */
 void pursuit_tick(RaceState *race, Car *cop, int32_t slot);
+/* Once a tick: who is slow next to its patrol gets stopped and ticketed, the holds run down, the ticket past the laps' count arrests. */
+void pursuit_step(RaceState *race);
+/* 1 while the racer is stopped by a patrol, or arrested. */
+int pursuit_held(const RaceState *race, int32_t racer);
+/* Counts a tick of the patrol in slot tumbling; 1 when it has been at it long enough to be set on the road. */
+int pursuit_rolled(RaceState *race, int32_t slot);
 /* The speed the patrol in slot aims at. */
 int32_t pursuit_speed(const RaceState *race, const Car *cop, int32_t slot);
 

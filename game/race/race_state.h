@@ -362,7 +362,11 @@ typedef struct {
     int32_t finish_humans;          /* 00509d84: players whose records 00440c30 marks out before the start (0043fbac: 1 in a time trial, else the humans) */
     int32_t manager_countdown;      /* 004f80fc: calls of 0040d8e8 left until the manager runs; 1 from 0040fec8, kept in replays */
     int32_t unknown_4b92d4;         /* 004b92d4: non-zero keeps the manager's car sound off (0046c490); 00472560, 0041f9a0 and others set it */
-    struct { int8_t target[RACE_CARS]; uint8_t escapes[RACE_CARS]; } pursuit;  /* port (pursuit): each patrol's racer as slot + 1, and each racer's escapes */
+    struct {                        /* port (pursuit) */
+        int8_t target[RACE_CARS];   /* each patrol's racer as slot + 1 */
+        uint8_t escapes[RACE_CARS], tickets[RACE_CARS];                 /* each racer's */
+        uint16_t near_ticks[RACE_CARS], stopped[RACE_CARS], rolled[RACE_CARS];  /* a racer slow by its patrol, a stop's run; a patrol tumbling */
+    } pursuit;
     int32_t police_node;            /* 004c5d40: the first car's node the police placement last looked from (0046b950) */
     int32_t unknown_4fb7d4;         /* 004fb7d4: 0052b312 != 0 at the start; 1 keeps the police car from being placed (0046b950) */
     /* 00509d6c, 00509d70: the race's end request; 4 once the police have

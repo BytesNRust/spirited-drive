@@ -1,6 +1,7 @@
 /* The pursuit with several police cars (pursuit.h): whom a patrol takes, how fast it goes, and escaping it. */
 #include "game/race/ai_lanes.h"
 #include "game/race/ai_police.h"
+#include "game/race/car_held.h"
 #include "game/race/pursuit.h"
 #include "test.h"
 
@@ -106,12 +107,14 @@ static void test_speed(void)
     CHECK_EQ_INT(pursuit_speed(&race, &cop, 2), -(MPS(30) / 100 * 119));   /* and as fast coming the other way */
     cop.flags_175 = 0;
     race.pursuit.target[2] = 2;
-    rival.ai_speed = MPS(40), rival.node = 110;
+    rival.ai_speed = rival.speed = MPS(40), rival.node = 110;
     CHECK_EQ_INT(pursuit_speed(&race, &cop, 2), MPS(45));               /* near: 10 nodes, half a m/s each */
     rival.node = 120;
     CHECK_EQ_INT(pursuit_speed(&race, &cop, 2), MPS(50));               /* far */
     rival.node = 95;
     CHECK_EQ_INT(pursuit_speed(&race, &cop, 2), MPS(12));               /* ahead: braking in its way */
+    rival.speed = rival.ai_speed = MPS(11);
+    CHECK_EQ_INT(pursuit_speed(&race, &cop, 2), 0);                     /* and waiting for one that all but stopped */
 }
 
 /* the computer cars' tick asks the police stop: with several police cars the patrol takes the rival */
@@ -128,6 +131,94 @@ static void test_from_police_stop(void)
     CHECK_EQ_INT(cop.flags_175 & 4, 4);
 }
 
+static void steps(int n)
+{
+    while (n-- > 0) pursuit_step(&race);
+}
+
+/* slower than 40 km/h within 20 m of its patrol for three seconds: stopped, ticketed, and one patrol stays */
+static void test_stop(void)
+{
+    reset();
+    rival.ai_speed = MPS(40);
+    pursuit_tick(&race, &cop, 2);
+    pursuit_tick(&race, &second, 3);
+    rival.x = MPS(19), rival.speed = MPS(12);
+    second.x = MPS(10);                                    /* the nearer one */
+    rival.throttle = 1;
+    steps(200);
+    CHECK_EQ_INT(race.pursuit.tickets[1], 0);              /* too fast */
+    rival.speed = MPS(11);
+    steps(89);
+    CHECK_EQ_INT(race.pursuit.tickets[1], 0);
+    steps(1);
+    CHECK_EQ_INT(race.pursuit.tickets[1], 1);
+    CHECK_EQ_INT(pursuit_held(&race, 1), 1);
+    CHECK_EQ_INT(race.pursuit.target[3], 2);               /* the nearer stays */
+    CHECK_EQ_INT(race.pursuit.target[2], 0);
+    CHECK_EQ_INT(cop.flags_175 & 4, 0);
+    CHECK_EQ_INT(pursuit_speed(&race, &second, 3), 0);
+    CHECK_EQ_INT(pursuit_pick(&race, &cop), -1);
+    steps(180);                                            /* six seconds held */
+    CHECK_EQ_INT(pursuit_held(&race, 1), 0);
+    CHECK_EQ_INT(race.pursuit.target[3], 0);
+    CHECK_EQ_INT(second.flags_175 & 4, 0);
+    steps(419);
+    CHECK_EQ_INT(pursuit_pick(&race, &cop), -1);           /* fourteen more left alone */
+    steps(1);
+    CHECK_EQ_INT(pursuit_pick(&race, &cop), 1);
+    CHECK_EQ_INT(race.pursuit.escapes[1], 0);
+}
+
+/* off the throttle the player's wait is half; the hold is the original's, and the ticket after the laps' count ends the race */
+static void test_arrest(void)
+{
+    reset();
+    race.phase = 1;
+    human.ai_speed = MPS(40);
+    pursuit_tick(&race, &cop, 2);
+    human.throttle = 0, human.speed = 0;
+    steps(44);
+    CHECK_EQ_INT(race.pursuit.tickets[0], 0);
+    steps(1);
+    CHECK_EQ_INT(race.pursuit.tickets[0], 1);
+    CHECK_EQ_INT(human.physics, 1);
+    CHECK_EQ_INT(human.unknown_148, 180);
+    CHECK_EQ_INT(race.players[0].police_stops[0], 1);
+    CHECK_EQ_INT(race_stop_notice_up(&race), 1);
+    CHECK_EQ_INT(race.end_request, 0);
+    steps(600);
+    pursuit_tick(&race, &cop, 2);
+    steps(45);
+    CHECK_EQ_INT(race.pursuit.tickets[0], 2);              /* one lap: the second is the arrest */
+    CHECK_EQ_INT(race.end_request, 4);
+    CHECK_EQ_INT(race.end_state, 4);
+}
+
+/* an arrested rival stays where it stopped */
+static void test_rival_arrested(void)
+{
+    reset();
+    race.pursuit.tickets[1] = 1;
+    rival.ai_speed = MPS(40);
+    pursuit_tick(&race, &cop, 2);
+    rival.speed = 0;
+    steps(90);
+    CHECK_EQ_INT(race.pursuit.tickets[1], 2);
+    CHECK_EQ_INT(race.end_request, 0);
+    steps(2000);
+    CHECK_EQ_INT(pursuit_held(&race, 1), 1);
+}
+
+/* a patrol on its roof is set back on the road after six seconds */
+static void test_rolled(void)
+{
+    reset();
+    for (int i = 0; i < 179; i++) CHECK_EQ_INT(pursuit_rolled(&race, 2), 0);
+    CHECK_EQ_INT(pursuit_rolled(&race, 2), 1);
+    CHECK_EQ_INT(pursuit_rolled(&race, 2), 0);             /* counts anew */
+}
+
 int main(void)
 {
     test_pick();
@@ -136,5 +227,9 @@ int main(void)
     test_lap_end();
     test_speed();
     test_from_police_stop();
+    test_stop();
+    test_arrest();
+    test_rival_arrested();
+    test_rolled();
     return TEST_REPORT();
 }
