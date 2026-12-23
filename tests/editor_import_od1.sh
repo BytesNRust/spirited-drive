@@ -24,6 +24,10 @@ grep -q "1 car imported from Over Drivin'" "$work/log" || fail "the status bar s
 ini=$(find "$work/ws/cars/od1-good" -name mod.ini | head -n 1)
 [ -n "$ini" ] || fail "no project of the car: $(ls -R "$work/ws" 2>&1 | head)"
 grep -qx "name=Skyline GOOD" "$ini" 2>/dev/null || fail "the project is not named: $(cat "$ini" 2>&1)"
+# the disc has no photo of the car: the card is drawn from its model, not left as New car's empty box
+card=$(find "$work/ws/cars/od1-good" -name card.png | head -n 1)
+[ -n "$card" ] || fail "the project has no card"
+cmp -s "$card" "$port/../editor/art/empty_car/card.png" && fail "the card is the empty box"
 [ ! -e "$work/ws/cars/od1-good.piece" ] && [ ! -e "$work/ws/cars/od1-good.making" ] || fail "work folders were left"
 
 # a slow disk (each car takes 4 s more): the window goes on drawing while the car is converted

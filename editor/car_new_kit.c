@@ -6,7 +6,11 @@
 #include "studio/od1.h"
 
 #include "car_export.h"
+#include "card_backdrop.h"
 #include "card_central.h"
+#include "card_photo.h"
+#include "model_scene.h"
+#include "studio/car_card.h"
 #include "formats/car_kit_paths.h"
 #include "formats/car_piece.h"
 #include "formats/exchange.h"
@@ -26,7 +30,7 @@
 #include <strings.h>
 #include <sys/stat.h>
 
-enum { PATH = 1024, STEM_DIGITS = 2 };
+enum { PATH = 1024, STEM_DIGITS = 2, CARD_PHOTO_PERCENT = 80 };
 
 static int refuse(char *why, size_t cap, const char *text, const char *detail)
 {
@@ -206,6 +210,33 @@ static int donor_look(const char *kit, const char *cd, const char *cars_dir, int
     return ok;
 }
 
+/* A disc with no showroom photo of a car leaves New car's empty box as its card: the card is drawn from the piece's own model. A model that cannot be drawn keeps the box. */
+static void card_from_model(const char *piece)
+{
+    char card[PATH], dir[PATH], cfm[PATH] = "", why[256];
+    if (snprintf(card, sizeof card, "%s/card.png", piece) >= (int)sizeof card || !car_card_is_generic(card) ||
+        snprintf(dir, sizeof dir, "%s/SIMDATA/CARFAMS", piece) >= (int)sizeof dir)
+        return;
+    DIR *d = opendir(dir);
+    if (d == NULL) return;
+    for (const struct dirent *e; (e = readdir(d)) != NULL;) {
+        const char *dot = strrchr(e->d_name, '.');
+        if (dot != NULL && strcmp(dot, ".CFM") == 0 && snprintf(cfm, sizeof cfm, "%s/%s", dir, e->d_name) >= (int)sizeof cfm) cfm[0] = '\0';
+    }
+    closedir(d);
+    ModelScene *scene = cfm[0] != '\0' ? model_scene_open(cfm, why, sizeof why) : NULL;
+    uint8_t *backdrop = scene != NULL ? malloc((size_t)CARD_PHOTO_W * CARD_PHOTO_H * 4) : NULL;
+    const CardBackdrop plain = card_backdrop_default();
+    if (backdrop != NULL && card_backdrop_fill(&plain, CARD_PHOTO_W, CARD_PHOTO_H, backdrop, why, sizeof why)) {
+        Orbit o;
+        orbit_init(&o, model_scene_radius(scene));
+        model_scene_frame(scene, &o, CARD_PHOTO_W, CARD_PHOTO_H, CARD_PHOTO_PERCENT);
+        (void)card_photo_write(scene, &o, NULL, backdrop, piece, why, sizeof why);
+    }
+    free(backdrop);
+    model_scene_close(scene);
+}
+
 /* <cars_dir>/<id> from a car of a disc: `tnfs-studio <maker> import` into a piece (`command`, its own arguments after DISC COD PIECE), then `car kit` */
 static int disc_car_kit(int (*maker)(int, char **, ExchangeError *), const char *command, const char *disc, const char *code, const char *cd, const char *port,
                         const char *cars_dir, const char *template_word, const char *id, int wheel_size, const CarInterior *interior, char *why,
@@ -237,6 +268,7 @@ static int disc_car_kit(int (*maker)(int, char **, ExchangeError *), const char 
     }
     ExchangeError err = { { 0 } };
     int ok = maker(argc, argv, &err);
+    if (ok) card_from_model(piece);
     ok = ok && car_kit_from_piece(piece, tmp, &err);
     ok = ok && car_kit_save_base(tmp, slot_stems(SLOT_CAR)[car_template_model(template_word)], &err);
     if (!ok) refuse(why, why_cap, "not imported", err.message);
