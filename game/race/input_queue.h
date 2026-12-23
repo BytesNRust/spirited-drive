@@ -17,6 +17,7 @@ typedef struct {
     int16_t input[INPUT_SLOTS];    /* +0xc: the slot's control word */
     int16_t ready[INPUT_SLOTS];    /* +0x8c: the slot holds a word not yet taken */
     int16_t filled[INPUT_SLOTS];   /* +0x10c: the slot's word is in already */
+    uint16_t fine[INPUT_SLOTS];    /* port (wheel fine steering, link races): the wheel's value that goes with the slot's word, as value + 32768; 0 none */
 } InputQueue;
 
 typedef struct {
@@ -87,6 +88,8 @@ void input_store(InputQueue *queues, int32_t *clock, int32_t humans, const int16
  * (the reader is 22 slots behind). Then the slot is ready and filled with
  * the word, clock += 2. */
 void input_put(InputQueue *q, int16_t word, InputWords *w);
+/* port (wheel fine steering): `code` (value + 32768, 0 none) goes with the word input_put has just stored */
+void input_fine_put(InputQueue *q, uint16_t code);
 
 typedef struct {
     void *ctx;
@@ -103,6 +106,7 @@ typedef struct {
     int32_t w4fb78c;    /* 004fb78c */
     int32_t w4c5598;    /* 004c5598: written, a queue's clock */
     int16_t humans;     /* 004f81d2 */
+    int32_t size;       /* port: the message's bytes; a longer one carries the wheels' values (0: the word alone) */
 } InputMessageWords;
 
 /* 004395cc (004bcb98[2], message kind 2: eax link, edx data): lock(004f8160).
@@ -129,6 +133,8 @@ typedef struct {
     void (*send)(void *ctx, int32_t to, const int16_t *words, int32_t size);  /* 00445e00 */
     void (*put)(void *ctx, int32_t player, int32_t word);  /* 00439738 on 004faa7c + player x 0x18c */
     void (*store)(void *ctx);                           /* 00439b24 */
+    uint16_t (*fine)(void *ctx);                        /* port: this machine's wheel for the word just read, value + 32768; 0 (or NULL) none */
+    void (*put_fine)(void *ctx, int32_t player, uint16_t code);   /* port: input_fine_put, after `put` */
 } InputPollOps;
 
 typedef struct {

@@ -454,6 +454,8 @@ static void test_race_to_the_end(void)
     CHECK(link_sim_marked(HOST, "net_lost") == 0);
     CHECK(link_sim_marked(GUEST, "net_lost") == 0);
     CHECK(link_sim_race_inputs(HOST) != 0);
+    CHECK(link_sim_race_wheeled(HOST, 0) > 0);   /* both players drive with a wheel: each machine takes both values */
+    CHECK(link_sim_race_wheeled(HOST, 1) > 0);
     CHECK(link_sim_race_frames(HOST) == RACE_FRAMES);
     CHECK(same_frames(HOST, GUEST));   /* the lockstep: both took both players' words, frame by frame */
     if (!ran || link_sim_marked(GUEST, "race_over") != 1) link_sim_print(HOST), link_sim_print(GUEST);

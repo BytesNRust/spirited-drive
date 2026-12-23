@@ -2,6 +2,7 @@
  * track_viewer_drive_message, unchanged. */
 #include "game/race/race_link.h"
 
+#include "game/race/fine_queue.h"
 #include "game/race/input_tick.h"
 #include "game/sys/port_log.h"
 
@@ -28,6 +29,15 @@ static uint32_t read_word(void *ctx)
     return c->in->read_word(c->in->ctx);
 }
 
+/* port (wheel fine steering): the wheel's value of the word just read, coded as the queue keeps it */
+static uint16_t read_fine(void *ctx)
+{
+    const LinkCtx *c = ctx;
+    return c->in->read_fine != NULL ? (uint16_t)(c->in->read_fine(c->in->ctx) + 32768) : 0;
+}
+
+static void put_fine(void *ctx, int32_t player, uint16_t code) { input_fine_put(&((LinkCtx *)ctx)->in->queues[player], code); }
+
 static void put_word(void *ctx, int32_t player, int32_t word)
 {
     LinkCtx *c = ctx;
@@ -40,7 +50,10 @@ static void put_word(void *ctx, int32_t player, int32_t word)
 static int take_word(void *ctx, int32_t player, uint32_t *control, int32_t slot)
 {
     LinkCtx *c = ctx;
-    return input_take(&c->in->queues[player], control, slot, &c->words);
+    const int taken = input_take(&c->in->queues[player], control, slot, &c->words);
+    if (taken != 0 && c->race->replay == 0)   /* port (wheel fine steering): 0 is FINE_NONE */
+        fine_queue_apply(c->race, player, (int32_t)c->in->queues[player].fine[slot & (INPUT_SLOTS - 1)] - 32768);
+    return taken;
 }
 
 static void link_send(void *ctx, int32_t to, const int16_t *words, int32_t size)
@@ -97,7 +110,7 @@ uint32_t race_link_tick(const RaceLinkTick *in, RaceState *race)
     const TrackViewerLink *l = in->link;
     l->service();  /* the original's transport runs on its own thread (0049ceb8): here once a tick */
     LinkCtx c = { in, race, { 1, 0, l->host, l->slot, 0, 0 }, 0, NULL, NULL, 0, 0 };
-    const InputPollOps poll = { &c, read_word, link_send, put_word, link_store };
+    const InputPollOps poll = { &c, read_word, link_send, put_word, link_store, read_fine, put_fine };
     InputPollWords pw = { race->replay, 1, l->slot, l->host, *in->late, 0 };
     input_poll(&poll, &pw);
     *in->late = pw.late;
@@ -135,7 +148,7 @@ void race_link_message(const RaceLinkMessage *m, const RaceState *race, int16_t 
     const TrackViewerLink *l = m->link;
     if (kind == INPUTS && size >= (l->host != 0 ? 4 : 2 + 2 * race->humans)) {  /* a word, or every human's */
         InputMessageWords w = { 0, { 1, 0, l->host, l->slot, 0, 0 }, *m->late, *m->w4fb78c,
-                                *m->replay_due * 2 /* the clock again */, (int16_t)race->humans };
+                                *m->replay_due * 2 /* the clock again */, (int16_t)race->humans, size };
         const InputMessageOps ops = { &self, message_lock, message_lock, message_slot_of };
         /* 0052b314 is the link's word: an overrun round drops the game (kept in a copy, the race went on out of step and never ended) */
         if (input_on_round(&ops, m->queues, &w, from, data, l->lost))

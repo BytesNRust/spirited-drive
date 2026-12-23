@@ -27,7 +27,7 @@ static void guest_start(Guest *g)
 static int round_in(Guest *g, int16_t word)
 {
     static const InputMessageOps ops = { NULL, no_lock, no_lock, no_slot };
-    InputMessageWords m = { 0, { 1, 0, 0, 1, 0, 0 }, 0, 0, 0, HUMANS };
+    InputMessageWords m = { 0, { 1, 0, 0, 1, 0, 0 }, 0, 0, 0, HUMANS, 0 };
     uint8_t data[2 + 2 * HUMANS] = { 2, 0 };
     for (int i = 0; i < HUMANS; i++) data[2 + 2 * i] = (uint8_t)word, data[3 + 2 * i] = (uint8_t)((uint16_t)word >> 8);
     return input_on_round(&ops, g->queues, &m, 7, data, &g->lost);
