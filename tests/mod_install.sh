@@ -55,6 +55,12 @@ car_zip() {
     [ -e "$work/test-car.zip" ] && return   # made by an earlier part of this run
     "$studio" car new --template viper --id test-car --stem TESTCAR --out "$work/p" --data "$orig" --port-data "$port" >"$work/log" 2>&1 ||
         fail "car new: $(cat "$work/log")"
+    for d in DASH GDASH; do   # its own cockpit (the Viper's files under its stem) and that cockpit's wide art: read only for a car with its own
+        mkdir -p "$work/p/SIMDATA/$d"
+        cp "$orig/SIMDATA/$d/DVIPERDH.FSH" "$work/p/SIMDATA/$d/TESTCARDH.FSH" && cp "$orig/SIMDATA/$d/DVIPERDH.FMM" "$work/p/SIMDATA/$d/TESTCARDH.FMM" ||
+            fail "the Viper's cockpit was not copied"
+    done
+    mkdir -p "$work/p/dash_wide" && cp "$port/dash_wide/DVIPER.png" "$work/p/dash_wide/TESTCAR.png"
     "$studio" mod pack "$work/p" "$work/test-car.zip" >"$work/log" 2>&1 || fail "mod pack: $(cat "$work/log")"
 }
 # the tweak made by hand, a track's light, installed (5)
@@ -83,6 +89,14 @@ part_cars() {
     cmd --mods-list
     grep -q "^test-car	0.1	car	on	" "$work/out" || fail "--mods-list, the car in the edition: $(cat "$work/out")"
     frame --car test-car || fail "the installed car did not race: $(tail -3 "$work/err")"
+    # 2b. its wide dash is drawn in the cockpit of a wide screen: the frame differs from the one without the installed picture
+    art=$U/mods/test-car/dash_wide/TESTCAR.png
+    wide() { TNFS_SCREEN=21:9 TNFS_VIEW=0 TNFS_DASH_WIDE=$work/none frame --car test-car || fail "the wide race: $(tail -3 "$work/err")"; cp "$work/f.ppm" "$work/$1.ppm"; }
+    wide with
+    mv "$art" "$work/art.png" || fail "the installed car has no dash_wide picture"
+    wide without
+    mv "$work/art.png" "$art"
+    cmp -s "$work/with.ppm" "$work/without.ppm" && fail "the car mod's wide dash is not drawn"
 
     # 4. the zip again with another version: an update, the old one kept as a backup
     sed 's/^version=0.1$/version=0.2/' "$work/p/mod.ini" > "$work/mod.ini" && cp "$work/mod.ini" "$work/p/mod.ini"

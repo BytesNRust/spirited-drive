@@ -268,6 +268,34 @@ static void test_pictures_are_measured_before_they_are_read(void)
     free(small);
 }
 
+/* a car's wide dash (dash_wide/<stem>*): its pictures are 1344 x 576, nothing else; only its own car's names */
+static void test_wide_dash_art(void)
+{
+    static const char *const OK[] = { "dash_wide/F40.png", "DASH_WIDE/f40_body.png", "dash_wide/F40_wiper.png", "dash_wide/F40_wiper4.png",
+                                      "dash_wide/F40.txt" };
+    for (size_t i = 0; i < sizeof OK / sizeof OK[0]; i++) {
+        CHECK_EQ_INT(mod_file_rule(MOD_TYPE_CAR, "F40", OK[i]), MOD_FILE_OK);
+        CHECK(mod_file_of_piece(MOD_TYPE_CAR, "F40", OK[i]));
+        CHECK_EQ_INT(mod_file_rule(MOD_TYPE_TWEAK, "", OK[i]), MOD_FILE_OK);
+    }
+    static const char *const BAD[] = { "dash_wide/DVIPER.png", "dash_wide/F400.png", "dash_wide/F40_other.png", "dash_wide/F40_wiper5.png",
+                                       "dash_wide/F40_body.txt", "dash_wide/F40/F40.png" };
+    for (size_t i = 0; i < sizeof BAD / sizeof BAD[0]; i++) {
+        CHECK_EQ_INT(mod_file_rule(MOD_TYPE_CAR, "F40", BAD[i]), MOD_FILE_FOREIGN);
+        CHECK(!mod_file_of_piece(MOD_TYPE_CAR, "F40", BAD[i]));
+    }
+    ModCheck c;
+    uint8_t *png = NULL, *small = NULL;
+    ZbEntry good[] = { zb_text("mod.ini", CARD), png_entry("dash_wide/F40.png", 1344, 576, &png), zb_text("dash_wide/F40.txt", "mirror=1 2 3\n") };
+    CHECK_EQ_INT(check(good, 3, &c), 1);
+    mod_check_free(&c);
+    ZbEntry bad[] = { zb_text("mod.ini", CARD), png_entry("dash_wide/F40.png", 640, 480, &small) };
+    CHECK_EQ_INT(check(bad, 2, &c), 0);
+    CHECK(strstr(why, "not 1344 x 576") != NULL);
+    free(png);
+    free(small);
+}
+
 /* review of 4977a5c5, 2: a file of the game's tree only in a folder the CD has, with an extension that folder holds there */
 static void test_game_files_only_where_the_cd_has_them(void)
 {
@@ -543,6 +571,7 @@ int main(void)
     test_a_bad_game_file_says_what_is_wrong();
     test_a_newer_format_is_refused();
     test_pictures_are_measured_before_they_are_read();
+    test_wide_dash_art();
     test_picture_data_past_the_rows();
     test_game_files_only_where_the_cd_has_them();
     test_a_file_and_a_folder_of_one_name();

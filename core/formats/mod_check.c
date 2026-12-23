@@ -113,6 +113,8 @@ ModFileKind mod_file_kind(const char *rel)
     if (p.count == 3 && (is(p.first, "car_masks") || is(p.first, "dash_masks") || is(p.first, "track_masks")) && is(p.ext, "png"))
         return MOD_KIND_PNG;
     if (p.count == 2 && is(p.first, "sounds") && is(p.ext, "wav")) return MOD_KIND_WAV;
+    if (p.count == 2 && is(p.first, "dash_wide") && is(p.ext, "png")) return MOD_KIND_PNG;   /* a car's wide dash (game/viewer/drive_wide_dash.c) */
+    if (p.count == 2 && is(p.first, "dash_wide") && is(p.ext, "txt")) return MOD_KIND_TEXT;
     if (p.count == 3 && is(p.first, "skins") && car_piece_picture(rel)) return MOD_KIND_PNG;   /* a car piece's skin (dep59 step 3) */
     if (p.count == 1) {
         if (is(rel, "mod.ini")) return MOD_KIND_CARD;
@@ -167,6 +169,17 @@ static int changes_the_race(const char *rel, const Parts *p)
            (p->count == 2 && is(p->first, "track") && is(p->ext, "txt"));
 }
 
+/* whether `rel` is one of the wide dash's files of the car `stem`, any case: the names the game reads */
+static int wide_dash_file(const char *stem, const char *rel)
+{
+    static const char *const AFTER[] = { ".png", ".txt", "_body.png", "_wiper.png", "_wiper1.png", "_wiper2.png", "_wiper3.png", "_wiper4.png" };
+    const size_t dir = strlen("dash_wide/"), n = strlen(stem);
+    if (strlen(rel) < dir + n || strncasecmp(rel, "dash_wide/", dir) != 0 || strncasecmp(rel + dir, stem, n) != 0) return 0;
+    for (size_t i = 0; i < sizeof AFTER / sizeof AFTER[0]; i++)
+        if (is(rel + dir + n, AFTER[i])) return 1;
+    return 0;
+}
+
 static int dash_file(const char *stem, const char *rel)
 {
     char paths[CAR_PIECE_DASH_FILES][CAR_PIECE_PATH];
@@ -190,7 +203,7 @@ ModFileRule mod_file_rule(int type, const char *stem, const char *rel)
         for (int i = 0; i < CAR_PIECE_FILES; i++)
             if (is(rel, paths[i])) return MOD_FILE_OK;
         if (kind == MOD_KIND_PNG && car_piece_picture(rel)) return MOD_FILE_OK;   /* port (dep59 step 3): its pictures and skins */
-        if (car_piece_sound_wav(rel) || dash_file(stem, rel)) return MOD_FILE_OK;
+        if (car_piece_sound_wav(rel) || dash_file(stem, rel) || wide_dash_file(stem, rel)) return MOD_FILE_OK;
         const int mask = kind == MOD_KIND_PNG && (in_stem_folder(rel, &p, "car_masks", stem) || in_stem_folder(rel, &p, "dash_masks", stem));
         return mask ? MOD_FILE_OK : MOD_FILE_FOREIGN;
     }
@@ -209,7 +222,7 @@ int mod_file_of_piece(int type, const char *stem, const char *rel)
         car_piece_paths(stem, paths);
         for (int i = 0; i < CAR_PIECE_FILES; i++)
             if (is(rel, paths[i])) return 1;
-        if (dash_file(stem, rel)) return 1;
+        if (dash_file(stem, rel) || wide_dash_file(stem, rel)) return 1;
         return in_stem_folder(rel, &p, "car_masks", stem) || in_stem_folder(rel, &p, "dash_masks", stem) || in_stem_folder(rel, &p, "skins", stem);
     }
     return 0;
@@ -397,7 +410,10 @@ static int pictures_ok(const ZipArchive *z, const ModCheck *c, char (*rels)[ZIP_
             return refuse(why, cap, "preview.png is larger than %d x %d", MOD_PREVIEW_W, MOD_PREVIEW_H);
         if (c->info.type == MOD_TYPE_TRACK && strcmp(rels[i], "card.png") == 0 && (w != MOD_TRACK_CARD_W || h != MOD_TRACK_CARD_H))
             return refuse(why, cap, "card.png is %u x %u, not %d x %d", (unsigned)w, (unsigned)h, MOD_TRACK_CARD_W, MOD_TRACK_CARD_H);
-        if (w > MOD_PNG_MAX_SIDE || h > MOD_PNG_MAX_SIDE) return refuse(why, cap, "%s is larger than %d x %d", rels[i], MOD_PNG_MAX_SIDE, MOD_PNG_MAX_SIDE);
+        const int wide = parts_of(rels[i]).count == 2 && is(parts_of(rels[i]).first, "dash_wide");
+        if (wide && (w != MOD_WIDE_DASH_W || h != MOD_WIDE_DASH_H))
+            return refuse(why, cap, "%s is %u x %u, not %d x %d", rels[i], (unsigned)w, (unsigned)h, MOD_WIDE_DASH_W, MOD_WIDE_DASH_H);
+        if (!wide && (w > MOD_PNG_MAX_SIDE || h > MOD_PNG_MAX_SIDE)) return refuse(why, cap, "%s is larger than %d x %d", rels[i], MOD_PNG_MAX_SIDE, MOD_PNG_MAX_SIDE);
         total += (uint64_t)w * h;
         if (total > MOD_PNG_MAX_PIXELS) return refuse(why, cap, "the mod's pictures add up to more than %u pixels", (unsigned)MOD_PNG_MAX_PIXELS);
     }
