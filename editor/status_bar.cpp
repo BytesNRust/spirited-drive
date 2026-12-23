@@ -7,6 +7,7 @@ extern "C" {
 #include "text_elided.h"
 #include "ui_probe.h"
 
+#include "path_elide.h"
 #include "imgui.h"
 #include "imgui_internal.h"
 
@@ -123,7 +124,18 @@ void status_bar_draw(App *a)
             const float slow_room = slow > room * 0.5f ? room * 0.5f : slow;
             room -= slow_room;
             const ImVec2 left = ImGui::GetCursorPos();
-            if (shown_status[0] != '\0' && room > 0) text_elided(shown_status, room);
+            if (a->kind == APP_KIND_NONE) {   /* the start screen: where the files are, with the workspace's Change */
+                char places[APP_PATH + 80], shown[APP_PATH];
+                path_elide(a->workspace, 48, shown, sizeof shown);
+                snprintf(places, sizeof places, "CD: %s   Game: %s   Workspace: %s", a->cd_found ? "found" : "not found", app_game_found(a) ? "found" : "not found",
+                         a->workspace[0] != '\0' ? shown : "not chosen");
+                text_elided(places, room > 80 ? room - 80 : room);
+                ImGui::SameLine();
+                ImGui::PushStyleColor(ImGuiCol_Button, ImVec4(0.25f, 0.25f, 0.28f, 1.0f));
+                if (ImGui::SmallButton("Change")) app_workspace_pick(a);
+                ImGui::PopStyleColor();
+                ui_probe("status_workspace_change");
+            } else if (shown_status[0] != '\0' && room > 0) text_elided(shown_status, room);
             ImGui::SetCursorPos(ImVec2(left.x + room, left.y));
             if (slow_room > 0) {
                 ImGui::PushStyleColor(ImGuiCol_Text, ImVec4(0.90f, 0.80f, 0.55f, 1.0f));
@@ -136,7 +148,9 @@ void status_bar_draw(App *a)
                 ui_probe("show_zip");
                 if (ImGui::IsItemHovered()) ImGui::SetTooltip("%s", zip);
             }
+            ImGui::PushStyleColor(ImGuiCol_Button, ImVec4(0.25f, 0.25f, 0.28f, 1.0f));
             if (ImGui::SmallButton("Messages")) ImGui::OpenPopup("Messages");
+            ImGui::PopStyleColor();
             ui_probe("status_messages");
             if (ImGui::IsItemHovered()) ImGui::SetTooltip("The messages so far, with the times the window stopped answering and what it was doing");
             messages_popup();

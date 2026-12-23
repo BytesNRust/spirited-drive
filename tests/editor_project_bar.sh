@@ -61,10 +61,10 @@ label_run() {   # label_run PROJECT STEPS
 labels() { sed -n 's/^label: //p' "$work/log" | tr '\n' '/'; }
 "$editor" "$work/q" --user "$work/q0" --frames 2 --save >"$work/log" 2>&1 || fail "New project q: $(cat "$work/log")"
 label_run q print-label,ui-click:deliver,ui-click:track_build,patience:10,print-label
-[ "$(labels)" = "q · New · Valid/q · New · Packed/" ] || fail "label over Zip: $(labels)"
+[ "$(labels)" = "q · New · Ready/q · New · Delivered/" ] || fail "label over Zip: $(labels)"
 sleep 1   # file times are whole seconds: the Save must be later than the zip
 label_run q print-label,width:1,50,save,patience:10,print-label
-[ "$(labels)" = "q · New · Packed/q · New · Valid/" ] || fail "label over Save: $(labels)"
+[ "$(labels)" = "q · New · Delivered/q · New · Ready/" ] || fail "label over Save: $(labels)"
 mkdir -p "$work/q/studio" && printf 'origin=clone\nbase=CY1\n' >"$work/q/studio/origin.ini"
 label_run q print-label
 case $(labels) in "q · Clone · "*) ;; *) fail "a clone's label: $(labels)" ;; esac

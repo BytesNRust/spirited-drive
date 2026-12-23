@@ -52,6 +52,9 @@ static void workspace_row(App *a)
 static LibraryRow g_library[LIBRARY_MAX];
 static int g_library_n = 0, g_library_pick = -1, g_library_filter = 0, g_library_origin = 0, g_library_seen = -1000;
 static char g_library_search[64], g_library_for[APP_PATH];
+static bool g_library_continue = false;   // the first row is the project opened last
+static bool g_library_list = false;   // the table, not the cards
+static ImVec4 g_accent;   // the theme's button color: on this screen only Open wears it, the rest are grey
 static char g_library_why[200], g_library_copy[APP_PATH];   // why the chosen row was not duplicated; the copy to choose after the next scan
 
 static LibraryJob *g_library_job;
@@ -65,6 +68,7 @@ static void library_take(App *a)
     const char *recent[RECENT_MAX];
     for (int i = 0; i < a->recent.count; ++i) recent[i] = a->recent.dir[i];
     library_sort_recent(g_library, g_library_n, recent, a->recent.count);
+    g_library_continue = g_library_n > 0 && a->recent.count > 0 && library_row_is(&g_library[0], recent[0]);
     g_library_pick = -1;
     for (int i = 0; i < g_library_n; ++i)
         if (strcmp(g_library[i].dir, g_library_copy) == 0) g_library_pick = i;
@@ -153,10 +157,44 @@ static void library_delete_popup(App *a, const LibraryRow &r)
     ImGui::EndPopup();
 }
 
-// the four ways to start a project (design §3): Retouch, Clone and New open the one wizard (wizard_popup.cpp); Import has its own (import_popup.cpp)
-static void origin_buttons(App *a)
+// one of the doors of the left column: a drawn icon, the action's name and what it is for
+static bool door(const char *id, const char *name, const char *line, int icon)
 {
-    if (ImGui::Button("Retouch an original...")) {
+    const ImVec2 p = ImGui::GetCursorScreenPos(), s(ImGui::GetContentRegionAvail().x, 56);
+    const bool hit = ImGui::Button(id, s);
+    ImDrawList *d = ImGui::GetWindowDrawList();
+    const ImU32 ink = ImGui::GetColorU32(ImGuiCol_Text), accent = ImGui::GetColorU32(ImGuiCol_CheckMark), dim = ImGui::GetColorU32(ImGuiCol_Text, 0.62f);
+    const float x = p.x + 24, y = p.y + 28;
+    if (icon == 0) {   // new: a plus
+        d->AddLine(ImVec2(x - 9, y), ImVec2(x + 9, y), accent, 3);
+        d->AddLine(ImVec2(x, y - 9), ImVec2(x, y + 9), accent, 3);
+    } else if (icon == 1) {   // retouch: a pencil
+        d->AddLine(ImVec2(x - 5, y + 5), ImVec2(x + 9, y - 9), accent, 5);
+        d->AddTriangleFilled(ImVec2(x - 11, y + 11), ImVec2(x - 8, y + 2), ImVec2(x - 2, y + 8), accent);
+    } else if (icon == 2) {   // clone: two sheets
+        d->AddRect(ImVec2(x - 9, y - 9), ImVec2(x + 3, y + 3), accent, 2.0f, 0, 2.0f);
+        d->AddRect(ImVec2(x - 3, y - 3), ImVec2(x + 9, y + 9), accent, 2.0f, 0, 2.0f);
+    } else {   // import: an arrow into a tray
+        d->AddLine(ImVec2(x, y - 10), ImVec2(x, y + 3), accent, 3);
+        d->AddTriangleFilled(ImVec2(x - 6, y), ImVec2(x + 6, y), ImVec2(x, y + 7), accent);
+        d->AddLine(ImVec2(x - 9, y + 11), ImVec2(x + 9, y + 11), accent, 3);
+    }
+    d->AddText(ImVec2(p.x + 46, p.y + 10), ink, name);
+    d->AddText(ImVec2(p.x + 46, p.y + 32), dim, line);
+    return hit;
+}
+
+// the four ways to start a project (design §3): Retouch, Clone and New open the one wizard (wizard_popup.cpp); Import has its own (import_popup.cpp)
+static void left_column(App *a)
+{
+    ImGui::SetWindowFontScale(1.6f);
+    ImGui::TextUnformatted("Spirited Drive");
+    ImGui::SetWindowFontScale(1.0f);
+    ImGui::TextColored(ImGui::GetStyleColorVec4(ImGuiCol_CheckMark), "Studio");
+    ImGui::Dummy(ImVec2(0, 12));
+    if (door("##new", "New", "A car or a track", 0)) app_wizard_open(a, WIZARD_NEW, WIZARD_TRACK, 0);
+    ui_probe("origin_new");
+    if (door("##retouch", "Retouch an original", "Change a CD car or track", 1)) {
         a->tweak_list = 1;
         a->tweak_pick = -1;
         a->wizard.open = 0;
@@ -164,20 +202,143 @@ static void origin_buttons(App *a)
     }
     ui_probe("door_tweak");
     if (ImGui::IsItemHovered()) ImGui::SetTooltip("Change one of the game's own cars or tracks: its masks, its colors, its light. It replaces the original and never changes the race. Nothing goes into the game until you apply it to the game repo");
-    ImGui::SameLine();
-    if (ImGui::Button("Clone...")) app_wizard_open(a, WIZARD_CLONE, WIZARD_CAR, 0);
+    if (door("##clone", "Clone", "Start from an existing one", 2)) app_wizard_open(a, WIZARD_CLONE, WIZARD_CAR, 0);
     ui_probe("origin_clone");
     if (ImGui::IsItemHovered()) ImGui::SetTooltip("A copy of one of the game's cars or tracks, or of one of your own, that appears beside it");
-    ImGui::SameLine();
-    if (ImGui::Button("New...")) app_wizard_open(a, WIZARD_NEW, WIZARD_TRACK, 0);
-    ui_probe("origin_new");
-    ImGui::SameLine();
-    if (ImGui::Button("Import...")) a->import_tracks = 1;
+    if (door("##import", "Import", "From other games", 3)) a->import_tracks = 1;
     ui_probe("origin_import");
     if (ImGui::IsItemHovered()) ImGui::SetTooltip("Tracks from your own copy of Action Ware 6, cars and tracks from your own Need for Speed III or II SE disc, or cars from Over Drivin' Skyline (Settings > Sources)");
-    ImGui::SameLine(ImGui::GetContentRegionAvail().x - ImGui::CalcTextSize("Settings").x);
-    if (ImGui::SmallButton("Settings")) a->settings_dialog = 1;
+    const float foot = ImGui::GetWindowHeight() - ImGui::GetFrameHeight() - ImGui::GetStyle().WindowPadding.y;
+    if (foot > ImGui::GetCursorPosY()) ImGui::SetCursorPosY(foot);
+    if (ImGui::Button("Settings", ImVec2(ImGui::GetContentRegionAvail().x, 0))) a->settings_dialog = 1;
     ui_probe("library_settings");
+}
+
+static ImVec4 state_colour(int state)
+{
+    if (state == LIBRARY_STATE_DRAFT) return ImVec4(0.84f, 0.64f, 0.27f, 1.0f);
+    if (state == LIBRARY_STATE_PACKED) return ImVec4(0.41f, 0.63f, 0.84f, 1.0f);
+    return ImVec4(0.41f, 0.70f, 0.47f, 1.0f);
+}
+
+// a project with no card picture: a car's side, or a track's plan
+static void placeholder(ImDrawList *d, ImVec2 p, ImVec2 s, int kind)
+{
+    const ImU32 line = IM_COL32(120, 120, 126, 255);
+    const float x = p.x + s.x / 2, y = p.y + s.y / 2, u = s.y / 100.0f;
+    if (kind == LIBRARY_KIND_CAR) {
+        const ImVec2 body[] = { { -68, 14 }, { -66, -2 }, { -38, -6 }, { -16, -24 }, { 18, -24 }, { 42, -5 }, { 66, 0 }, { 68, 14 } };
+        ImVec2 at[8];
+        for (int i = 0; i < 8; ++i) at[i] = ImVec2(x + body[i].x * u, y + body[i].y * u);
+        d->AddPolyline(at, 8, line, ImDrawFlags_Closed, 2.0f);
+        for (int side = -1; side <= 1; side += 2) {
+            const float wx = 40.0f * (float)side;
+            d->AddCircleFilled(ImVec2(x + wx * u, y + 15 * u), 11 * u, IM_COL32(32, 32, 36, 255));
+            d->AddCircle(ImVec2(x + wx * u, y + 15 * u), 11 * u, line, 0, 2.0f);
+        }
+    } else {
+        d->AddBezierCubic(ImVec2(x - 55 * u, y + 20 * u), ImVec2(x - 70 * u, y - 45 * u), ImVec2(x - 5 * u, y - 30 * u), ImVec2(x, y - 5 * u), line, 3.0f);
+        d->AddBezierCubic(ImVec2(x, y - 5 * u), ImVec2(x + 10 * u, y + 30 * u), ImVec2(x + 70 * u, y - 55 * u), ImVec2(x + 58 * u, y + 12 * u), line, 3.0f);
+        d->AddBezierCubic(ImVec2(x + 58 * u, y + 12 * u), ImVec2(x + 45 * u, y + 45 * u), ImVec2(x - 45 * u, y + 45 * u), ImVec2(x - 55 * u, y + 20 * u), line, 3.0f);
+    }
+}
+
+// the project's card picture in the box `s` at `p`, or the placeholder; `probe` it as the row's thumbnail when there is one
+static void picture(SDL_Renderer *ren, int row, const LibraryRow &r, ImVec2 p, ImVec2 s, const char *probe)
+{
+    ImDrawList *d = ImGui::GetWindowDrawList();
+    d->AddRectFilled(p, ImVec2(p.x + s.x, p.y + s.y), IM_COL32(32, 32, 36, 255), 4.0f);
+    const ImTextureID card = library_thumb(ren, row, r.dir);
+    if (!card) {
+        placeholder(d, p, s, r.kind);
+        return;
+    }
+    ImGui::SetCursorScreenPos(p);
+    ImGui::Image(card, s);
+    if (probe != nullptr) ui_probe(probe);
+}
+
+static void state_line(const LibraryRow &r)
+{
+    ImGui::TextColored(state_colour(r.state), "%s", library_state_name(r.state));
+    ImGui::SameLine();
+    ImGui::TextDisabled("%s  %s", library_kind_name(r.kind), library_origin_name(r.origin));
+}
+
+static void choose(App *a, int i)
+{
+    g_library_pick = i;
+    g_library_why[0] = '\0';
+    if (ImGui::IsMouseDoubleClicked(0)) library_open(a, g_library[i]);
+}
+
+// the project opened last, offered to go on with
+static void continue_card(App *a, SDL_Renderer *ren)
+{
+    if (!g_library_continue || g_library_n == 0) return;
+    const int at = 0;
+    const LibraryRow &r = g_library[at];
+    ImGui::TextDisabled("CONTINUE");
+    ImGui::PushStyleColor(ImGuiCol_ChildBg, ImVec4(0.11f, 0.11f, 0.125f, 1.0f));
+    if (ImGui::BeginChild("continue", ImVec2(0, 80), 0, ImGuiWindowFlags_NoScrollbar)) {
+        const ImVec2 p = ImGui::GetCursorScreenPos(), s(119, 64);
+        picture(ren, at, r, ImVec2(p.x + 8, p.y + 8), s, nullptr);
+        ImGui::SetCursorPos(ImVec2(s.x + 24, 20));
+        ImGui::BeginGroup();
+        ImGui::TextUnformatted(r.name);
+        state_line(r);
+        ImGui::EndGroup();
+        ImGui::SetCursorPos(ImVec2(ImGui::GetWindowWidth() - 112, 24));
+        ImGui::PushStyleColor(ImGuiCol_Button, g_accent);
+        if (ImGui::Button("Open", ImVec2(96, 32))) library_open(a, r);
+        ImGui::PopStyleColor();
+        ui_probe("library_continue");
+    }
+    ImGui::EndChild();
+    ImGui::PopStyleColor();
+    ImGui::Dummy(ImVec2(0, 4));
+}
+
+static void library_cards(App *a, SDL_Renderer *ren, float height)
+{
+    if (ImGui::BeginChild("cards", ImVec2(0, height))) {
+        const float gap = 16.0f, room = ImGui::GetContentRegionAvail().x;
+        const int columns = room + gap >= 192 + gap ? (int)((room + gap) / (192 + gap)) : 1;
+        const float w = (room - gap * (columns - 1)) / columns, h = w * 166 / 309;   // the card's 309 x 166
+        const float tall = h + 4 + 2 * ImGui::GetTextLineHeightWithSpacing();
+        const ImVec2 origin = ImGui::GetCursorPos();
+        int n = 0;
+        for (int i = 0; i < g_library_n; ++i) {
+            const LibraryRow &r = g_library[i];
+            if (!library_shown(r)) continue;
+            const ImVec2 at(origin.x + (n % columns) * (w + gap), origin.y + (n / columns) * (tall + gap));
+            ++n;
+            ImGui::SetCursorPos(at);
+            if (!ImGui::IsRectVisible(ImVec2(w, tall))) {   // a card out of view reads no picture
+                ImGui::Dummy(ImVec2(w, tall));
+                continue;
+            }
+            const ImVec2 p = ImGui::GetCursorScreenPos();
+            char probe[160];
+            ImGui::PushID(i);
+            ImGui::SetNextItemAllowOverlap();
+            if (ImGui::InvisibleButton("card", ImVec2(w, tall))) choose(a, i);
+            const bool over = ImGui::IsItemHovered();
+            snprintf(probe, sizeof probe, "library_row_%s", r.id);
+            ui_probe(probe);
+            snprintf(probe, sizeof probe, "library_thumb_%s", r.id);
+            picture(ren, i, r, p, ImVec2(w, h), probe);
+            if (over || g_library_pick == i) ImGui::GetWindowDrawList()->AddRect(p, ImVec2(p.x + w, p.y + h), ImGui::GetColorU32(ImGuiCol_CheckMark), 4.0f, 0, 2.0f);
+            ImGui::PushClipRect(p, ImVec2(p.x + w, p.y + tall), true);
+            ImGui::SetCursorPos(ImVec2(at.x, at.y + h + 4));
+            ImGui::TextUnformatted(r.name);
+            ImGui::SetCursorPos(ImVec2(at.x, at.y + h + 4 + ImGui::GetTextLineHeightWithSpacing()));
+            state_line(r);
+            ImGui::PopClipRect();
+            ImGui::PopID();
+        }
+    }
+    ImGui::EndChild();
 }
 
 // the Origin filter's list: All origins, then the Library's own names of them
@@ -197,11 +358,8 @@ static void origin_filter()
     ImGui::EndCombo();
 }
 
-static void library_view(App *a, SDL_Renderer *ren, float total)
+static void library_view(App *a, SDL_Renderer *ren)
 {
-    if (ImGui::GetFrameCount() - g_library_seen > 1 || strcmp(g_library_for, a->workspace) != 0 || a->library_stale) library_refresh(a), a->library_stale = 0;   // the screen was away (a project was open) or the workspace changed
-    library_take(a);
-    g_library_seen = ImGui::GetFrameCount();
     ImGui::SeparatorText("My projects");
     if (a->workspace[0] == '\0') {
         muted_wrapped("No workspace: choose one above.");
@@ -216,6 +374,9 @@ static void library_view(App *a, SDL_Renderer *ren, float total)
     ImGui::SetNextItemWidth(200.0f);
     ImGui::InputTextWithHint("##search", "search", g_library_search, sizeof g_library_search);
     ui_probe("library_search");
+    ImGui::SameLine();
+    if (ImGui::Button(g_library_list ? "Cards" : "List")) g_library_list = !g_library_list;
+    ui_probe("library_view_list");
     if (g_library_reading) {
         muted_wrapped("Reading the workspace...");
         ui_probe("library_reading");
@@ -224,8 +385,14 @@ static void library_view(App *a, SDL_Renderer *ren, float total)
         if (!g_library_reading) muted_wrapped("No projects yet.");
         return;
     }
-    const float height = ImGui::GetContentRegionAvail().y > 260.0f ? 220.0f : 140.0f;
-    if (ImGui::BeginTable("library", 5, ImGuiTableFlags_RowBg | ImGuiTableFlags_BordersInnerH | ImGuiTableFlags_ScrollY, ImVec2(total, height))) {
+    // what is left, less the chosen project's buttons and lines
+    float below = g_library_pick >= 0 ? 3 * ImGui::GetFrameHeightWithSpacing() : 0;
+    if (a->status[0] != '\0')   // the status line under the library (start_screen): the page itself must not scroll
+        below += 10 + ImGui::CalcTextSize(a->status, nullptr, false, ImGui::GetContentRegionAvail().x).y + 2 * ImGui::GetStyle().ItemSpacing.y;
+    float height = ImGui::GetContentRegionAvail().y - below;
+    if (height < 140.0f) height = 140.0f;
+    if (!g_library_list) library_cards(a, ren, height);
+    else if (ImGui::BeginTable("library", 5, ImGuiTableFlags_RowBg | ImGuiTableFlags_BordersInnerH | ImGuiTableFlags_ScrollY, ImVec2(0, height))) {
         ImGui::TableSetupScrollFreeze(0, 1);
         const ImVec2 thumb(56.0f, 30.0f);   // the card's 309 x 166
         ImGui::TableSetupColumn("##card", ImGuiTableColumnFlags_WidthFixed, thumb.x);
@@ -273,7 +440,9 @@ static void library_view(App *a, SDL_Renderer *ren, float total)
     if (g_library_pick >= 0 && g_library_pick < g_library_n && !library_shown(g_library[g_library_pick])) g_library_pick = -1;   // the filters hide the chosen row: its buttons go with it
     if (g_library_pick >= 0 && g_library_pick < g_library_n) {
         const LibraryRow &r = g_library[g_library_pick];
+        ImGui::PushStyleColor(ImGuiCol_Button, g_accent);
         if (ImGui::Button("Open")) library_open(a, r);
+        ImGui::PopStyleColor();
         ui_probe("library_open");
         ImGui::SameLine();
         if (r.origin != LIBRARY_ORIGIN_RETOUCH) {   // a Retouch's files are its car's or track's: there is nothing of its own to copy
@@ -349,36 +518,47 @@ void start_screen(App *a, SDL_Renderer *ren)
     ImGui::SetNextWindowSize(vp->WorkSize);
     const ImGuiWindowFlags flags = ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoSavedSettings | ImGuiWindowFlags_NoDocking |
                                    ImGuiWindowFlags_NoBringToFrontOnFocus;
-    if (ImGui::Begin("Start", nullptr, flags)) {
-        const float width = ImGui::GetContentRegionAvail().x, total = width < 800.0f ? width : 800.0f;
-        ImGui::SetCursorPosX((width - total) / 2 + ImGui::GetStyle().WindowPadding.x);
-        ImGui::BeginGroup();
-        ImGui::Dummy(ImVec2(0, 18));
-        ImGui::SetWindowFontScale(1.6f);
-        ImGui::TextUnformatted("Spirited Drive Studio");
-        ImGui::SetWindowFontScale(1.0f);
-        muted_wrapped("Make cars and tracks for Spirited Drive.");
-        if (a->tweak_list == 0) first_run_row(a);   // the first start: where the CD's files are, before the doors (with the Retouch window up it is that window's)
-        workspace_row(a);
-        ImGui::Dummy(ImVec2(0, 10));
-        origin_buttons(a);
-        library_view(a, ren, total);
-        if (recent_wanted(a)) {   // a chosen workspace's table above holds what was opened
-            const float half = total / 2 - 16;
-            ImGui::SeparatorText("Recent");
-            if (ImGui::BeginTable("recent", 2, ImGuiTableFlags_SizingStretchSame, ImVec2(total, 0))) {
-                ImGui::TableNextColumn();
-                recent_list(a, RECENT_CAR, half);
-                ImGui::TableNextColumn();
-                recent_list(a, RECENT_TRACK, half);
-                ImGui::EndTable();
+    ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(0, 0));
+    const bool open = ImGui::Begin("Start", nullptr, flags);
+    ImGui::PopStyleVar();
+    if (open) {
+        g_accent = ImGui::GetStyleColorVec4(ImGuiCol_Button);
+        ImGui::PushStyleColor(ImGuiCol_Button, ImVec4(0.22f, 0.22f, 0.25f, 1.0f));
+        ImGui::PushStyleColor(ImGuiCol_ButtonHovered, ImVec4(0.29f, 0.29f, 0.33f, 1.0f));
+        ImGui::PushStyleColor(ImGuiCol_ButtonActive, ImVec4(0.34f, 0.34f, 0.39f, 1.0f));
+        ImGui::PushStyleColor(ImGuiCol_ChildBg, ImVec4(0.10f, 0.10f, 0.115f, 1.0f));
+        ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(16, 16));
+        if (ImGui::BeginChild("left", ImVec2(264, 0), ImGuiChildFlags_AlwaysUseWindowPadding)) left_column(a);
+        ImGui::EndChild();
+        ImGui::PopStyleColor();
+        ImGui::SameLine(0, 0);
+        if (ImGui::BeginChild("right", ImVec2(0, 0), ImGuiChildFlags_AlwaysUseWindowPadding)) {
+            if (a->tweak_list == 0) first_run_row(a);   // the first start: where the CD's files are (with the Retouch window up it is that window's)
+            if (a->workspace[0] == '\0') workspace_row(a);
+            if (ImGui::GetFrameCount() - g_library_seen > 1 || strcmp(g_library_for, a->workspace) != 0 || a->library_stale) library_refresh(a), a->library_stale = 0;   // the screen was away (a project was open) or the workspace changed
+            library_take(a);
+            g_library_seen = ImGui::GetFrameCount();
+            continue_card(a, ren);
+            library_view(a, ren);
+            if (recent_wanted(a)) {   // a chosen workspace's projects above hold what was opened
+                const float half = ImGui::GetContentRegionAvail().x / 2 - 16;
+                ImGui::SeparatorText("Recent");
+                if (ImGui::BeginTable("recent", 2, ImGuiTableFlags_SizingStretchSame)) {
+                    ImGui::TableNextColumn();
+                    recent_list(a, RECENT_CAR, half);
+                    ImGui::TableNextColumn();
+                    recent_list(a, RECENT_TRACK, half);
+                    ImGui::EndTable();
+                }
+            }
+            if (a->status[0] != '\0') {
+                ImGui::Dummy(ImVec2(0, 10));
+                muted_wrapped("%s", a->status);
             }
         }
-        if (a->status[0] != '\0') {
-            ImGui::Dummy(ImVec2(0, 10));
-            muted_wrapped("%s", a->status);
-        }
-        ImGui::EndGroup();
+        ImGui::EndChild();
+        ImGui::PopStyleVar();
+        ImGui::PopStyleColor(3);
     }
     ImGui::End();
 }

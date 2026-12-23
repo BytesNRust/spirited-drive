@@ -41,6 +41,9 @@ int library_row(const char *dir, LibraryRow *r);
 unsigned library_changes(void);
 void library_changed(void);
 
+/* 1 when `dir` is the folder of the row, or of its working copy, however it is spelled. Looks at the disk. */
+int library_row_is(const LibraryRow *r, const char *dir);
+
 /* Puts the rows of the recently opened projects first, in the order of `recent` (their folders, the last opened first); the others keep theirs. */
 void library_sort_recent(LibraryRow *rows, int n, const char *const *recent, int count);
 
@@ -57,7 +60,7 @@ int library_origin_save_clone(const char *dir, const char *base);
 /* The state of the project in `dir` (see above); a project never checked or changed since its Check is Draft. */
 int library_state(const char *dir);
 
-/* "Car", "Track"; "New", "Retouch", "Clone", "Imported"; "Draft", "Valid", "Tested" */
+/* "Car", "Track"; "New", "Retouch", "Clone", "Imported"; "Draft", "Ready" (checked, or driven), "Delivered" (the zip to share is made) */
 const char *library_kind_name(int kind);
 const char *library_origin_name(int origin);
 const char *library_state_name(int state);

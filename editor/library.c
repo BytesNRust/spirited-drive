@@ -184,7 +184,7 @@ const char *library_origin_name(int origin)
 
 const char *library_state_name(int state)
 {
-    return state == LIBRARY_STATE_PACKED ? "Packed" : state == LIBRARY_STATE_TESTED ? "Tested" : state == LIBRARY_STATE_VALID ? "Valid" : "Draft";
+    return state == LIBRARY_STATE_PACKED ? "Delivered" : state == LIBRARY_STATE_DRAFT ? "Draft" : "Ready";
 }
 
 void library_detail(const LibraryRow *r, char *out, size_t cap)
@@ -207,16 +207,20 @@ static int by_order(const void *a, const void *b)
     return c != 0 ? c : strcmp(x->id, y->id);
 }
 
+int library_row_is(const LibraryRow *r, const char *dir)
+{
+    struct stat want, have;
+    if (stat(dir, &want) != 0) return 0;
+    if (stat(r->dir, &have) == 0 && have.st_dev == want.st_dev && have.st_ino == want.st_ino) return 1;
+    return r->edits[0] != '\0' && stat(r->edits, &have) == 0 && have.st_dev == want.st_dev && have.st_ino == want.st_ino;
+}
+
 void library_sort_recent(LibraryRow *rows, int n, const char *const *recent, int count)
 {
     int placed = 0;
     for (int i = 0; i < count && placed < n; ++i) {
-        struct stat want, have;
-        if (stat(recent[i], &want) != 0) continue;
         for (int j = placed; j < n; ++j) {
-            const int own = stat(rows[j].dir, &have) == 0 && have.st_dev == want.st_dev && have.st_ino == want.st_ino;   /* the same folder, however it is spelled */
-            const int its_copy = rows[j].edits[0] != '\0' && stat(rows[j].edits, &have) == 0 && have.st_dev == want.st_dev && have.st_ino == want.st_ino;
-            if (!own && !its_copy) continue;
+            if (!library_row_is(&rows[j], recent[i])) continue;
             const LibraryRow row = rows[j];
             memmove(&rows[placed + 1], &rows[placed], (size_t)(j - placed) * sizeof *rows);
             rows[placed++] = row;
