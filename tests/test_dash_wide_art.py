@@ -228,5 +228,11 @@ for name in masks:
 _, _, art = tool.png_read(os.path.join(shipped, "P911.png"), alpha=True)
 check("the 911's door mirrors", sum(art[y][4 * x + 3] > 0 and art[y][4 * x + 1] > art[y][4 * x] + 20
                                     for y in range(374, 440) for x0, x1 in ((318, 390), (1326, 1344)) for x in range(x0, x1)), 0)
+# a right door mirror is glass, and the pillar and the sill round it stay: no square cut out of the dash
+for stem, solid, glass in (("TRAFFC", [(1270, 350), (1262, 420), (1300, 420), (1335, 430)], [(1310, 375), (1340, 345)]),
+                           ("ANSX", [(1320, 400), (1322, 434), (1340, 436)], [(1338, 400), (1340, 355)])):
+    _, _, art = tool.png_read(os.path.join(shipped, stem + ".png"), alpha=True)
+    check(stem + ": pillar and sill", [art[y][4 * x + 3] for x, y in solid], [255] * len(solid))
+    check(stem + ": the mirror is glass", [art[y][4 * x + 3] for x, y in glass], [0] * len(glass))
 
 sys.exit(1 if failures else 0)
