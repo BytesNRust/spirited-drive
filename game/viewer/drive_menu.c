@@ -66,6 +66,7 @@ static int32_t ticks_since(uint32_t *since)
 static void poll(DriveMenu *m)
 {
     if (platform_poll_events()) return;
+    input_run_close_hook();
     drive_menu_close(m);
     drive_audio_close();
     platform_shutdown();

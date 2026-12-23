@@ -50,6 +50,15 @@ static void (*on_close)(void);
 
 void input_on_close(void (*hook)(void)) { on_close = hook; }
 
+/* port: the hook runs once: its own waits may see the close again */
+void input_run_close_hook(void)
+{
+    static int ran;
+    if (ran) return;
+    ran = 1;
+    if (on_close != NULL) on_close();
+}
+
 static int (*close_ask)(void);
 void input_on_close_ask(int (*ask)(void))
 {
@@ -88,7 +97,7 @@ void input_pump(void)
          * ends the process the way a fatal error (00477a40) would, after
          * input_on_close's hook. */
         closing = 1;
-        if (on_close != NULL) on_close();
+        input_run_close_hook();
         video_shutdown();
         platform_shutdown();
         exit(EXIT_SUCCESS);
