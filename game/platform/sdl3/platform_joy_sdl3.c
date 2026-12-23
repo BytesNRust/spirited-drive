@@ -440,7 +440,9 @@ bool platform_joy_caps(int device, char *name, size_t name_size, int *buttons, u
     const bool pad = pads[device] != NULL;
     if (buttons != NULL) *buttons = pad ? PAD_BUTTONS : SDL_GetNumJoystickButtons(j);
     if (axes != NULL) {
-        const int n = pad ? AXES : SDL_GetNumJoystickAxes(j);
+        int n = pad ? AXES : SDL_GetNumJoystickAxes(j);
+        /* port: bound pedals are the virtual pad's third and fourth axes: a wheel of three axes brakes too */
+        if (!pad && control_map_pedals_bound(bindings(), n, SDL_GetNumJoystickButtons(j), SDL_GetNumJoystickHats(j))) n = AXES;
         *axes = 0;
         for (int k = 0; k < AXES && k < n; k++) *axes |= 1u << k;
     }

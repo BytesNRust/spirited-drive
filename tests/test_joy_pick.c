@@ -434,6 +434,50 @@ static void test_a_saved_rotation_reaches_the_drivers_range_with_no_restart(void
     CHECK(range != NULL && strcmp(range, "540") == 0);
 }
 
+/* a wheel of three axes (steer, gas, brake) with its pedals bound: the brake alone brakes. The start takes the axes the device says it has, and a pad of three
+ * had no brake's axis (#549). Bindings made after the start (the wizard) count without a restart. */
+static void test_a_three_axis_wheel_brakes_with_its_bound_pedal(void)
+{
+    static const char CFG[] = "gas=axis1@32767\nbrake=axis2@32767\n";
+    enum { RELEASED = 32767, FLOORED = -32768, FULL_PEDAL = 30 };
+    const PortControls before = platform_controls_get();
+    for (int late = 0; late < 2; late++) {   /* 0: controls.cfg read at the start; 1: bound while the game runs */
+        PortControls c = port_controls_parse(CFG, strlen(CFG));
+        c.custom = 1;
+        platform_controls_set(late ? &before : &c);
+        SDL_VirtualJoystickDesc d;
+        SDL_INIT_INTERFACE(&d);
+        d.type = (Uint16)SDL_JOYSTICK_TYPE_WHEEL;
+        d.naxes = 3, d.nbuttons = 14, d.nhats = 1;
+        d.name = "Test Wheel Three Axes";
+        d.vendor_id = 0x1234, d.product_id = 0x0298;
+        unsigned generation = platform_joy_generation();
+        const SDL_JoystickID wheel = SDL_AttachVirtualJoystick(&d);
+        CHECK(wheel != 0);
+        settle(generation);
+        SDL_Joystick *const h = SDL_OpenJoystick(wheel);
+        CHECK(SDL_SetJoystickVirtualAxis(h, 1, RELEASED));
+        CHECK(SDL_SetJoystickVirtualAxis(h, 2, RELEASED));
+        int16_t controls[13] = { 1, 1, 1 };
+        drive_joy_start(controls, 0);
+        InputPad in = { 0, 0, 0 };
+        drive_joy_pad_read(&in);
+        if (late) platform_controls_set(&c);
+        const int gas[] = { RELEASED, RELEASED, FLOORED }, brake[] = { RELEASED, FLOORED, RELEASED }, want[] = { 0, FULL_PEDAL, -FULL_PEDAL };
+        for (int k = 0; k < 3; k++) {
+            CHECK(SDL_SetJoystickVirtualAxis(h, 1, (Sint16)gas[k]));
+            CHECK(SDL_SetJoystickVirtualAxis(h, 2, (Sint16)brake[k]));
+            for (int frame = 0; frame < 3; frame++) SDL_UpdateJoysticks(), drive_joy_pad_read(&in);
+            CHECK_EQ_INT(in.y, want[k]);
+        }
+        SDL_CloseJoystick(h);
+        generation = platform_joy_generation();
+        SDL_DetachVirtualJoystick(wheel);
+        settle(generation);
+    }
+    platform_controls_set(&before);
+}
+
 int main(void)
 {
     setenv("SDL_VIDEO_DRIVER", "dummy", 1);
@@ -451,6 +495,7 @@ int main(void)
     test_the_feedback_test_leaves_the_forces_as_the_game_had_them();
     test_road_and_impacts_scale_their_own_effects();
     test_a_wheels_resting_pedal_is_not_a_held_menu_direction();
+    test_a_three_axis_wheel_brakes_with_its_bound_pedal();
     test_the_device_type_drives_what_the_device_is();
     test_a_wheel_base_in_compatibility_mode_is_a_wheel();
     SDL_Quit();

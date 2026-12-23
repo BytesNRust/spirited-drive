@@ -87,6 +87,9 @@ const char *control_map_action_name(PortAction act);
 /* port: a force the game asks for, in percent (-100..100, or 0..100 for a rumble), scaled to `strength` percent (0..100,
  * clamped): 100 leaves it, 0 is nothing, 50 halves it; cut toward zero, never past 100 either way. */
 int control_map_force(int percent_game, int strength);
+/* 1 when a gas or brake pedal is bound to something this device (not a gamepad) has: the virtual pad then has its two pedal axes, however few the
+ * device's own are. */
+int control_map_pedals_bound(const PortControls *c, int axes, int buttons, int hats);
 /* ffb_invert for this device: a wheel's forces run the other way unless the player said so. The x of a force vector, and a kick's polar degrees, as sent. */
 int control_map_ffb_inverted(const PortControls *c, int wheel);
 int control_map_ffb_x(const PortControls *c, int wheel, int x);
