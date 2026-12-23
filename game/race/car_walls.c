@@ -207,5 +207,6 @@ void car_walls(Car *car, RaceState *race)
         car->surface = race->default_surface;
     }
     (void)edges;
+    if (car->index >= 0 && car->index < RACE_CARS) race->port_scrape[car->index] = side != 0 && kind == 0 ? (side > 0 ? 1 : -1) : 0;   /* port (sparks): metal or stone only, soft walls throw none */
     if (side != 0) bounce(car, race, heading, across, depth, side, kind);
 }

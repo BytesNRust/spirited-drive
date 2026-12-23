@@ -454,6 +454,7 @@ typedef struct {
     int32_t port_fine_on[RACE_PLAYERS];      /* port (wheel fine steering): per player, 1 while a wheel's turn reaches the car in port_fine_steer; 0 the word's steering (keys, pad, exe) */
     int32_t port_fine_steer[RACE_PLAYERS];   /* port (wheel fine steering): the wheel's turn, -32767 (full left) .. 32767 (full right) of the full lock; read only while port_fine_on */
     int32_t port_analog_pad;        /* port: 1 a pad's axis words steer and work the pedals in proportion (analog_pad.h); 0 the exe's key paths unless config.dat asks for the pad */
+    int32_t port_scrape[RACE_CARS];   /* port (sparks): per car (index), the side (-1 left, 1 right) it is against a hard wall in its last driven tick, else 0 (car_walls.c); written, never read by the physics; the sparks read it */
     int32_t port_hb_lamp[RACE_CARS];   /* port (handbrake_lamps): per car (index), 1 while its brake is the handbrake's alone (car_physics.c: the arcade handbrake is a full brake); written, never read by the physics; the lamps read it */
     int32_t port_front_lateral[RACE_CARS];   /* port (wheel_forces): per car (index), the front axle's sideways force of its last driven tick (car_physics.c); written, never read by the physics; a wheel's torque reads it */
     int32_t port_torque_smooth, port_torque_sent, port_centring_sent;   /* port (wheel_forces): the followed car's torque smoothed over the ticks, and the torque and centring last sent (race_camera.c) */
