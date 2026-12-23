@@ -334,7 +334,7 @@ void central_opponent_art(CentralRun *r)
         st->was[WAS_OPPONENT] = *st->opponent;
     }
     r->ops->blit(r->ops->ctx, shape(r, ART_OPPONENT, "0000"));
-    if (central_cups_on(st)) {   /* port: the tournament card names its entry at its head (its foot has the original's label) */
+    if (central_cups_on(st) && st->cups->ops->cup(st->cups)) {   /* port: a tournament with no picture of its own is named at the card's head */
         cup_name(r);
     }
 }

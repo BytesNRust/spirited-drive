@@ -35,12 +35,13 @@ static const uint8_t *shape(void *ctx, int32_t bank, const char *tag)
 }
 static char card_asked[64];
 static char card_name[64];
+static int no_picture;   /* a tournament of the player's own has none */
 static int32_t load_cup_card(void *ctx, const char *id, const char *name, const uint8_t palette[768])
 {
     (void)ctx, (void)palette;
     snprintf(card_asked, sizeof card_asked, "%s", id);
     snprintf(card_name, sizeof card_name, "%s", name);
-    return ++art_ids;
+    return no_picture ? 0 : ++art_ids;
 }
 static void blit(void *ctx, const uint8_t *s) { (void)ctx, (void)s; }
 static void free_bank(void *ctx, int32_t bank) { (void)ctx, (void)bank; }
@@ -119,15 +120,14 @@ static void test_a_cup(void)
     CHECK_EQ_INT(track, 7);
 }
 
-/* the card: the entry's name at its head; none on the original's screen */
+/* the card: the original's classes and our pictured tournaments carry their names in the art; only one with no picture has its name painted */
 static void test_the_card(void)
 {
     start(1, 0);
     drawn[0] = 0;
     central_opponent_art(&r);
-    CHECK(strcmp(drawn, "Class B") == 0);
+    CHECK(drawn[0] == 0);        /* the CD's card says which class at its foot */
     CHECK(card_asked[0] == 0);   /* a class of the original's keeps the CD's card */
-    CHECK(drawn_y < 130);   /* at the card's head: its foot has the original's "Tournament / Opponent" */
     central_opponent_up(&r, 0);
     central_opponent_up(&r, 0);
     drawn[0] = 0;
@@ -135,6 +135,12 @@ static void test_the_card(void)
     CHECK(strcmp(card_asked, "circuit-masters") == 0);   /* ours have a picture of their own */
     CHECK(strcmp(card_name, "Circuit Masters") == 0);    /* with the name in it, where the CD's cards carry theirs */
     CHECK(drawn[0] == 0);                                /* so nothing is painted at its head */
+    no_picture = 1, drawn[0] = 0;
+    central_opponent_up(&r, 0);
+    central_opponent_art(&r);
+    CHECK(strcmp(drawn, tournament_cards_name(&cards)) == 0);
+    CHECK(drawn_y < 130);   /* at the card's head: its foot has the original's label */
+    no_picture = 0;
     restomod = 0, race_type = 1, opponent = 0, drawn[0] = 0;
     central_opponent_art(&r);
     CHECK(drawn[0] == 0);
