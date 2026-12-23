@@ -12,6 +12,8 @@
 
 #include "drive_state.h"
 #include "library.h"
+#include "library_job.h"
+#include <fcntl.h>
 
 static int g_fail;
 #define CHECK(c, ...) do { if (!(c)) { ++g_fail; fprintf(stderr, "FAIL line %d: ", __LINE__); fprintf(stderr, __VA_ARGS__); fputc('\n', stderr); } } while (0)
@@ -47,6 +49,34 @@ static const LibraryRow *find(const LibraryRow *rows, int n, const char *id)
         if (strcmp(rows[i].id, id) == 0) return &rows[i];
     return NULL;
 }
+
+#ifndef _WIN32   /* named pipes by mkfifo */
+/* a second start while a scan is held by the disk (a mod.ini that is a named pipe): only the second workspace's rows are handed out */
+static void job_reads_the_last_asked(void)
+{
+    make("held"), make("held/cars"), make("held/cars/stuck");
+    make("next"), make("next/cars"), make("next/cars/here"), write_file("next/cars/here/mod.ini", "name=Here\n");
+    char held[512], next[512], pipe[512];
+    snprintf(held, sizeof held, "%s/held", g_root);
+    snprintf(next, sizeof next, "%s/next", g_root);
+    snprintf(pipe, sizeof pipe, "%s/held/cars/stuck/mod.ini", g_root);
+    CHECK(mkfifo(pipe, 0600) == 0, "no pipe");
+    static LibraryRow got[LIBRARY_MAX];
+    int n = -1;
+    LibraryJob *job = library_job_new();
+    library_job_start(job, held);
+    CHECK(!library_job_wait(job, 100), "a held scan ended");
+    library_job_start(job, next);
+    CHECK(!library_job_poll(job, got, LIBRARY_MAX, &n), "rows of a scan still held");
+    const int fd = open(pipe, O_WRONLY);   /* waits for the scan to read it, and answers */
+    CHECK(fd >= 0 && write(fd, "name=Stuck\n", 11) == 11, "pipe not written");
+    if (fd >= 0) close(fd);
+    CHECK(library_job_wait(job, 20000), "the scans did not end");
+    CHECK(library_job_poll(job, got, LIBRARY_MAX, &n) && n == 1 && strcmp(got[0].id, "here") == 0, "not the last asked workspace: %d rows", n);
+    CHECK(!library_job_poll(job, got, LIBRARY_MAX, &n), "rows handed out twice");
+    library_job_free(job);
+}
+#endif
 
 int main(void)
 {
@@ -178,6 +208,9 @@ int main(void)
     CHECK(strncmp(line, "from F512TR ", 12) == 0, "a working copy names its original: %s", line);
 
     char cmd[300];
+#ifndef _WIN32
+    job_reads_the_last_asked();
+#endif
     snprintf(cmd, sizeof cmd, "rm -rf %s", g_root);
     if (system(cmd) != 0) fprintf(stderr, "cleanup failed\n");
     if (g_fail == 0) puts("test_editor_library: ok");

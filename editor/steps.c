@@ -469,6 +469,7 @@ static int by_frames(Steps *s, App *a, SDL_Window *win, const char *name, const 
     if (strncmp(name, "ui-rect:", 8) == 0) {   /* ui-rect:W prints where the widget W is drawn, in window pixels: `ui rect: W x y w h` (a test of the layout: a picture that fits the panel) */
         float rx, ry, rw, rh;
         if (!ui_probe_find(name + 8, &rx, &ry, &rw, &rh)) {
+            if (library_window_reading()) return s->phase = 0, 1;
             if (p == 0) fprintf(stderr, "--steps %s: no such widget drawn\n", name);
             return s->failed = 1, 0;
         }
@@ -477,7 +478,9 @@ static int by_frames(Steps *s, App *a, SDL_Window *win, const char *name, const 
     }
     if (strncmp(name, "ui-absent:", 10) == 0) {   /* ui-absent:W fails when the widget W is drawn: a test that a row is not there, in the same run as the ones that are */
         float rx, ry, rw, rh;
-        if (ui_probe_find(name + 10, &rx, &ry, &rw, &rh)) {
+        const int found = ui_probe_find(name + 10, &rx, &ry, &rw, &rh);
+        if (!found && library_window_reading()) return s->phase = 0, 1;   // not absent yet: it may be a row still being read
+        if (found) {
             if (p == 0) fprintf(stderr, "--steps %s: the widget is drawn\n", name);
             return s->failed = 1, 0;
         }
@@ -570,6 +573,7 @@ static int by_frames(Steps *s, App *a, SDL_Window *win, const char *name, const 
 void steps_frame(Steps *s, App *a, SDL_Window *win)
 {
     s->frames++;
+    if (library_window_reading()) s->ui_wait = 0;   // a widget that is not there yet may be a row of the workspace still being read
     while (steps_running(s)) {
         const char *name = s->name[s->at];
         const double *arg = s->arg[s->at];

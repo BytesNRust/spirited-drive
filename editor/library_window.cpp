@@ -4,12 +4,14 @@
 #include "library_thumbs.h"
 #include "path_elide.h"
 #include "ui_probe.h"
+#include "ui.h"
 
 #include "imgui.h"
 
 extern "C" {
 #include "duplicate.h"
 #include "library.h"
+#include "library_job.h"
 #include "trash.h"
 }
 
@@ -52,19 +54,41 @@ static int g_library_n = 0, g_library_pick = -1, g_library_filter = 0, g_library
 static char g_library_search[64], g_library_for[APP_PATH];
 static char g_library_why[200], g_library_copy[APP_PATH];   // why the chosen row was not duplicated; the copy to choose after the next scan
 
-static void library_refresh(App *a)
+static LibraryJob *g_library_job;
+static int g_library_reading = 0;   // a scan was started and its rows are not here yet
+
+// the rows of a scan that ended: the recent ones first, the copy just made chosen
+static void library_take(App *a)
 {
-    g_library_n = a->workspace[0] != '\0' ? library_scan(a->workspace, g_library, LIBRARY_MAX) : 0;
+    if (!g_library_reading || !library_job_poll(g_library_job, g_library, LIBRARY_MAX, &g_library_n)) return;
+    g_library_reading = 0;
     const char *recent[RECENT_MAX];
     for (int i = 0; i < a->recent.count; ++i) recent[i] = a->recent.dir[i];
     library_sort_recent(g_library, g_library_n, recent, a->recent.count);
-    snprintf(g_library_for, sizeof g_library_for, "%s", a->workspace);
     g_library_pick = -1;
     for (int i = 0; i < g_library_n; ++i)
         if (strcmp(g_library[i].dir, g_library_copy) == 0) g_library_pick = i;
     g_library_copy[0] = g_library_why[0] = '\0';
     library_thumbs_clear();
 }
+
+// The workspace is read in a thread (library_job.h). The same workspace keeps its rows while it is read again; another one's go at once
+static void library_refresh(App *a)
+{
+    if (strcmp(g_library_for, a->workspace) != 0) g_library_n = 0, g_library_pick = -1, library_thumbs_clear();
+    snprintf(g_library_for, sizeof g_library_for, "%s", a->workspace);
+    if (g_library_job == NULL) g_library_job = library_job_new();
+    if (a->workspace[0] == '\0' || g_library_job == NULL) {
+        g_library_n = 0, g_library_pick = -1, g_library_reading = 0;
+        return;
+    }
+    library_job_start(g_library_job, a->workspace);
+    g_library_reading = 1;
+    library_job_wait(g_library_job, 100);   // most workspaces are there at once: no "reading" for one frame
+}
+
+// until its rows are taken, and only while the screen that takes them is up (a project opened meanwhile leaves the scan to end by itself)
+int library_window_reading(void) { return g_library_reading && ImGui::GetFrameCount() - g_library_seen <= 1; }
 
 static bool library_shown(const LibraryRow &r)
 {
@@ -176,6 +200,7 @@ static void origin_filter()
 static void library_view(App *a, SDL_Renderer *ren, float total)
 {
     if (ImGui::GetFrameCount() - g_library_seen > 1 || strcmp(g_library_for, a->workspace) != 0 || a->library_stale) library_refresh(a), a->library_stale = 0;   // the screen was away (a project was open) or the workspace changed
+    library_take(a);
     g_library_seen = ImGui::GetFrameCount();
     ImGui::SeparatorText("My projects");
     if (a->workspace[0] == '\0') {
@@ -191,8 +216,12 @@ static void library_view(App *a, SDL_Renderer *ren, float total)
     ImGui::SetNextItemWidth(200.0f);
     ImGui::InputTextWithHint("##search", "search", g_library_search, sizeof g_library_search);
     ui_probe("library_search");
+    if (g_library_reading) {
+        muted_wrapped("Reading the workspace...");
+        ui_probe("library_reading");
+    }
     if (g_library_n == 0) {
-        muted_wrapped("No projects yet.");
+        if (!g_library_reading) muted_wrapped("No projects yet.");
         return;
     }
     const float height = ImGui::GetContentRegionAvail().y > 260.0f ? 220.0f : 140.0f;

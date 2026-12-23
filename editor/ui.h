@@ -75,6 +75,9 @@ void ui_event(const SDL_Event *ev);
 /* One frame: the dock space and its panels (the top view, the project), and the shortcuts; drawn over the cleared window, before
  * SDL_RenderPresent. The panels change `a`: the points, the view, the selection. */
 void ui_frame(SDL_Renderer *ren, App *a);
+
+/* 1 while the start screen's workspace is being read (library_job.h): the window keeps drawing, and the steps do not count the frames they wait */
+int library_window_reading(void);
 /* 0: the frames that follow are laid out and checked as ever but not drawn (a headless sweep of the mouse: drawing is nearly all a frame costs without a display) */
 void ui_set_drawing(int on);
 
