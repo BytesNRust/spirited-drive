@@ -31,6 +31,10 @@ lib "ui-click:library_view_list,ui-rect:library_row_fresh,ui-rect:library_row_ot
 # a card chosen has the project's buttons
 lib "ui-click:library_row_fresh,ui-rect:library_open,ui-rect:library_duplicate,ui-rect:library_delete,ui-rect:library_detail" || fail "a chosen card: $(tail -3 "$work/log")"
 
+# the two faces the Manager has: Atkinson Hyperlegible to read, Copperplate for the name on the start screen
+lib "print-font" || fail "print-font: $(tail -3 "$work/log")"
+grep -q "^font: body Atkinson Hyperlegible" "$work/log" || fail "the start screen is not in Atkinson: $(grep '^font' "$work/log")"
+
 # what was opened last is offered first, above the rest
 "$editor" --user "$work/u" --workspace "$ws" --frames 6 --steps new-track:9 >"$work/log" 2>&1 || fail "make a track: $(tail -3 "$work/log")"
 "$editor" "$ws/tracks/road-9" --user "$work/u" --workspace "$ws" --frames 4 --steps title >"$work/log" 2>&1 || fail "open the track: $(tail -3 "$work/log")"

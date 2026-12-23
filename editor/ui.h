@@ -3,6 +3,7 @@
 #ifndef TNFS_TRACK_EDITOR_UI_H
 #define TNFS_TRACK_EDITOR_UI_H
 
+#include <stdio.h>
 #include <SDL3/SDL.h>
 
 #ifdef __cplusplus
@@ -14,6 +15,7 @@ extern "C" {
 /* Starts ImGui on the window and its renderer, with docking on. `ini` is where the layout is kept (NULL: not kept). 1, or 0 with `why`. */
 /* a --steps run (slow under a sanitizer): two clicks are a double-click however far apart in time, as the steps send them frame by frame */
 void ui_double_click_by_frames(void);
+void ui_font_print(FILE *out);   /* "font: body Atkinson Hyperlegible 15, titles Copperplate CC 24" */
 /* the Model window's «Use as card photo» (the step card-photo), without the question about a card.png that is there: 1 when card.png was made */
 int ui_card_photo(App *a);
 /* the Model's camera (the step camera): moved as a hand would, and where it is (1/16 degrees, model units) */

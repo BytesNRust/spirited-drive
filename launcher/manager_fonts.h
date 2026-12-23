@@ -12,6 +12,7 @@ enum { UI_FONT_BODY = 15, UI_FONT_MENU = 17, UI_FONT_TITLE = 24, UI_FONT_PLAY = 
 
 /* adds the two faces to the current ImGui context and makes Atkinson the default; 1, or 0 when one did not load */
 int manager_fonts_load(void);
+ImFont *manager_font_body(void);      /* Atkinson, for a window whose default is another face */
 ImFont *manager_font_display(void);   /* Copperplate: ImGui::PushFont(manager_font_display(), UI_FONT_TITLE) */
 /* the line the tests read: "font: body Atkinson Hyperlegible 15, titles Copperplate CC 24" */
 void manager_fonts_report(char *out, size_t cap);
