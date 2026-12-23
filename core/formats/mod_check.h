@@ -7,7 +7,7 @@
  *  - The zip of a folder: when the root has no mod.ini but one folder holds everything and its own mod.ini, that folder is the root.
  *  - What a mod may carry, and nothing else (mod_file_kind): the game's files, in a folder the CD has and with an extension that folder
  *    holds there (SIMDATA/, FRONTEND/: docs/modding/inventory.md; never GAMEDATA/, the player's own), the port's (track_light/ and track/ text, car_masks/
- *    dash_masks/ track_masks/ PNG, sounds/ WAV, car_envmap.png), its card (mod.ini, required), its picture (preview.png, up to
+ *    dash_masks/ track_masks/ PNG, dash_wide/ PNG (1344 x 576) and text, sounds/ WAV, car_envmap.png), its card (mod.ini, required), its picture (preview.png, up to
  *    MOD_PREVIEW_W x MOD_PREVIEW_H) and a README or LICENSE (.txt, .md or none). What macOS and Windows add on their own (__MACOSX/,
  *    .DS_Store, ._*, Thumbs.db, desktop.ini) is left out, not refused, and never installed.
  *  - What its kind of piece may carry (mod_file_rule), from its card, read first: a tweak's file that changes the race, a car's file that
@@ -29,6 +29,7 @@ enum {
     MOD_PREVIEW_W = 512,
     MOD_PREVIEW_H = 256,
     MOD_PNG_MAX_SIDE = 1024,           /* any other picture, a side (the largest the port reads are 640 x 480) */
+    MOD_WIDE_DASH_W = 1344, MOD_WIDE_DASH_H = 576,   /* a wide dash's pictures, exactly (game/viewer/dash_wide.h) */
     MOD_PNG_MAX_PIXELS = 32u << 20,    /* every picture of the mod together */
     MOD_TEXT_MAX = 1u << 20,
     MOD_DOC_MAX = 64u << 10
@@ -57,7 +58,7 @@ typedef enum {
 } ModFileRule;
 /* whether a piece of `type` (MOD_TYPE_*) whose stem is `stem` ("" for a tweak) may carry the file at `rel` (a cleaned path from its root,
  * any case). A tweak: anything mod_file_kind takes but what changes the race. A car: its card, preview and README / LICENSE, its three
- * files (car_piece_paths) and car_masks/<STEM>/, dash_masks/<STEM>/. A track: its card, preview and README / LICENSE and the files track_piece_owns names. */
+ * files (car_piece_paths) car_masks/<STEM>/, dash_masks/<STEM>/ and its dash_wide/<STEM> files. A track: its card, preview and README / LICENSE and the files track_piece_owns names. */
 ModFileRule mod_file_rule(int type, const char *stem, const char *rel);
 
 /* 1 when `rel` is a file named by the stem of a piece of `type` (MOD_TYPE_CAR or MOD_TYPE_TRACK) with that `stem`: its three car files, masks and skins, a track's stage files, light, track and mask files (track_piece_owns); never a
