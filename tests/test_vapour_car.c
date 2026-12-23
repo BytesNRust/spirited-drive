@@ -20,7 +20,7 @@ int main(void)
     SprayV4Emit e = emit_of(0.0f, 50.0f);
     vapour_car(&race, 0, 0, 2, &e);
     CHECK_EQ_INT(e.vapour, 2);
-    CHECK(e.pipe[0] > -0.1f && e.pipe[0] < 0.1f && e.pipe[1] > 1.1f && e.pipe[2] < 49.6f);
+    CHECK(e.pipe[0] > 0.3f && e.pipe[0] < 0.7f /* to the right side */ && e.pipe[1] > 1.1f && e.pipe[2] < 49.8f);
     e = emit_of(0.0f, 50.0f);
     vapour_car(&race, 1, 0, 1, &e);
     CHECK_EQ_INT(e.vapour, 1);

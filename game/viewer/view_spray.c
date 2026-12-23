@@ -108,7 +108,7 @@ static void spray_v4_frame(const TrackArt *art)
         rgb[SPRAY_V4_GRAVEL][k] = (uint8_t)((night ? fog[k] * 6 / 10 : fog[k]) * 30 / 100);
         rgb[SPRAY_V4_EARTH][k] = (uint8_t)(earth > 255 ? 255 : earth);
         rgb[SPRAY_V4_SNOW][k] = rgb[SPRAY_V4_CLUMP][k] = (uint8_t)snow;
-        rgb[SPRAY_V4_VAPOUR][k] = (uint8_t)(night ? fog[k] * 4 / 10 + 70 : (fog[k] * 40 + PALE[k] * 60) / 100);
+        rgb[SPRAY_V4_VAPOUR][k] = (uint8_t)(night ? fog[k] * 4 / 10 + 100 : (fog[k] * 20 + 255 * 80) / 100);
     }
     memcpy(frame_rgb, rgb, sizeof frame_rgb), frame_rgb_made = 1;
     const SprayV4Host host = { object_pixels.target, object_pixels.palette, &model_view, shadow_race, world_screen, rain_open_at, 0 };
