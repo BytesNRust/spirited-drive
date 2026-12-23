@@ -181,6 +181,32 @@ static void test_a_dark_paints_lifted_tones_are_wanted(void)
     CHECK(near);
 }
 
+/* the cars' palettes reach the fit with the time of day's tint on them (their loader, 004473d8): a colour it places in the shared block is written as it is,
+ * not tinted again (#1262) */
+static void test_the_shared_block_takes_the_cars_colours_as_they_come(void)
+{
+    screen_setup(0x48, 0x48);
+    race_setup(2);
+    race.race_type = 3;
+    race_palette_set_tint(&pal, 0x80, 0x100, 0x100, 0, 0x10000);   /* red halved */
+    uint8_t palette6[256 * 3] = { 0 };
+    const uint8_t already_tinted[3] = { 40, 20, 20 };
+    memcpy(palette6 + 3 * 1, already_tinted, 3);
+    RaceCarArt art[RACE_CARS];
+    memset(art, 0, sizeof art);
+    const uint8_t one[1] = { 1 };
+    art[1].palette = palette6;
+    art[1].bank = make_bank(one, 1, 16, 16);
+    CarFitReport report;
+    car_colours_fit(&pal, &race, art, 1, NULL, &report);
+    int exact = 0;
+    for (int e = 0x48; e < 0x90; e++) {
+        const uint8_t *c = pal.screen_rgbx + 4 * e;
+        exact |= (c[0] >> 2) == 40 && (c[1] >> 2) == 20 && (c[2] >> 2) == 20;
+    }
+    CHECK(exact);
+}
+
 static void test_a_block_that_does_well_is_left(void)
 {
     screen_setup(0x30, 0x17);
@@ -319,6 +345,7 @@ int main(void)
     test_other_entries_are_not_touched();
     test_kept_entries_stay();
     test_bank_entries();
+    test_the_shared_block_takes_the_cars_colours_as_they_come();
     const char *root = getenv("TNFS_DATA");
     char fallback[512] = "";
 #ifdef TNFS_SOURCE_DIR

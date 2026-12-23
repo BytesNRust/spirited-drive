@@ -83,8 +83,6 @@ int drive_field_init(RaceField *field, const char *name, int racers, int race_ty
 int drive_field_entries(RaceField *field, const char *data_root, int model, int racers, const uint8_t *entries)
 {
     drive_cars.data_root = data_root;
-    drive_cars.tint.tint = (RacePaletteTint){ 0x10000, 0x100, 0, 0x100, 0x100 };
-    drive_cars.tint.tint_ready = 1;
     for (int i = 0, next = 0; i < racers; i++) {
         if (i > 0 && next == model) next++;
         const int m = i == 0 ? model : next++;  /* the others: the 8 race models in order */

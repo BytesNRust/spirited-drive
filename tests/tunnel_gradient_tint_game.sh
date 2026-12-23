@@ -13,7 +13,7 @@ mkdir -p "$work/user"
 printf 'profile=restomod\npsx_dir=\n' > "$work/user/port.cfg"
 grep -q '^tunnel 1596 1843' tests/fixtures/track_light/CY3.txt || { echo "FAIL: CY3's tunnel is not 1596 1843 in tests/fixtures"; exit 1; }
 for n in 1593 1594 1595 1596 1597 1598 1599 1601; do
-  TNFS_LIGHT_TIME=1 TNFS_WEATHER=clear TNFS_AUTOPILOT=1 TNFS_VIEW=1 TNFS_NO_HUD=1 TNFS_START_NODE=$n SDL_VIDEO_DRIVER=dummy SDL_AUDIO_DRIVER=dummy TNFS_PREF_DIR="$work/pref" \
+  TNFS_LIGHT_TIME=1 TNFS_WEATHER=clear TNFS_AUTOPILOT=1 TNFS_VIEW=1 TNFS_NO_HUD=1 TNFS_START_NODE=$n SDL_VIDEO_DRIVER=dummy SDL_AUDIO_DRIVER=dummy TNFS_PREF_DIR="$work/pref" TNFS_MIDDAY=1 \
     timeout -k 5 300 "$bin" --data "$original" --user "$work/user" --mods tests/fixtures --drive CY3 --car 3 --type 0 --node 3 --screenshot "$work/g$n.ppm" > /dev/null 2>&1
 done
 python3 -I - "$work" << 'PY'

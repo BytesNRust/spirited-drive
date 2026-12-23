@@ -10,7 +10,7 @@ original=$2
 work=$(mktemp -d "${TMPDIR:-/tmp}/tnfs_tunmouth.XXXXXX")
 mkdir -p "$work/user"
 printf 'profile=restomod\npsx_dir=\n' > "$work/user/port.cfg"
-TNFS_WEATHER=clear TNFS_AUTOPILOT=1 TNFS_FRAMES=1 SDL_VIDEO_DRIVER=dummy SDL_AUDIO_DRIVER=dummy TNFS_PREF_DIR="$work/pref" \
+TNFS_WEATHER=clear TNFS_AUTOPILOT=1 TNFS_FRAMES=1 SDL_VIDEO_DRIVER=dummy SDL_AUDIO_DRIVER=dummy TNFS_PREF_DIR="$work/pref" TNFS_MIDDAY=1 \
   timeout -k 5 300 "$bin" --data "$original" --user "$work/user" --drive TR3 --car 3 --node 470 --screenshot "$work/s.ppm" > /dev/null 2>&1
 rgb=$(python3 -I - "$work/s.ppm" << 'PY'
 import sys

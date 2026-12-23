@@ -270,8 +270,8 @@ int race_palette_blocks(const RaceState *race, int have_carpal, RacePaletteBlock
     if (race->race_type >= RACING_TYPE) {
         if (!have_carpal || (uint32_t)race->player >= RACE_PLAYERS)
             return 0;
-        out[n++] = (RacePaletteBlock){ FOLLOWED_FIRST, FOLLOWED_COUNT - 1, race->player, 0 };   /* 0x47 is the model's light */
-        out[n++] = (RacePaletteBlock){ CARPAL_FIRST, CARPAL_COUNT, -1, 1 };
+        out[n++] = (RacePaletteBlock){ FOLLOWED_FIRST, FOLLOWED_COUNT - 1, race->player };   /* 0x47 is the model's light */
+        out[n++] = (RacePaletteBlock){ CARPAL_FIRST, CARPAL_COUNT, -1 };
         return n;
     }
     for (int32_t i = 0; i < race->car_count && i < RACE_CARS && i < SLOT_TABLE; i++) {
@@ -280,7 +280,7 @@ int race_palette_blocks(const RaceState *race, int have_carpal, RacePaletteBlock
             continue;
         if (race->race_type == PLAYBACK_RACE_TYPE && race->playback != 0 && i == PLAYBACK_SKIPPED_SLOT)
             continue;
-        out[n++] = (RacePaletteBlock){ SLOT_FIRST[i], SLOT_COUNT[i], i, 0 };
+        out[n++] = (RacePaletteBlock){ SLOT_FIRST[i], SLOT_COUNT[i], i };
     }
     return n;
 }

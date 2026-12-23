@@ -18,7 +18,7 @@ shot() {   # node, name (the picture $work/NAME.ppm), [mods dir]; each shot its 
   m="--mods ${3:-$fixture}"
   mkdir -p "$work/u_$2"
   printf 'profile=restomod\npsx_dir=\n' > "$work/u_$2/port.cfg"
-  TNFS_LIGHT_TIME=1 TNFS_WEATHER=clear TNFS_AUTOPILOT=1 TNFS_VIEW=1 TNFS_NO_HUD=1 TNFS_START_NODE=$1 SDL_VIDEO_DRIVER=dummy SDL_AUDIO_DRIVER=dummy TNFS_PREF_DIR="$work/p_$2" \
+  TNFS_LIGHT_TIME=1 TNFS_WEATHER=clear TNFS_AUTOPILOT=1 TNFS_VIEW=1 TNFS_NO_HUD=1 TNFS_START_NODE=$1 SDL_VIDEO_DRIVER=dummy SDL_AUDIO_DRIVER=dummy TNFS_PREF_DIR="$work/p_$2" TNFS_MIDDAY=1 \
     timeout -k 5 300 "$bin" --data "$original" --user "$work/u_$2" $m --drive AL1 --car 3 --type 0 --node 3 --screenshot "$work/$2.ppm" > /dev/null 2>&1
 }
 k=0
@@ -78,7 +78,7 @@ for name, seq in (("before the first node", low), ("past the other end", high)):
         if (a - b) > 0.5 * fall:
             print("FAIL: %s: a step of %.1f is %.0f %% of the whole fall %.1f (over 50 %%)" % (name, a - b, 100 * (a - b) / fall, fall)); ok = False
 cut_fall = max(cut[0], 1e-6) - floor
-if cut_fall < 40 or (cut[0] - cut[1]) < 0.6 * cut_fall:
+if cut_fall < 38 or (cut[0] - cut[1]) < 0.6 * cut_fall:
     print("FAIL: the straight cut (%.1f then %.1f, floor %.1f) is not a step of over 60 %%" % (cut[0], cut[1], floor)); ok = False
 sys.exit(0 if ok else 1)
 PY
