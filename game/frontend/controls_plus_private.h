@@ -133,6 +133,7 @@ typedef struct Bgnd {
 
 typedef struct Run {
     int bar[BAR_COUNT];      /* the tuning page's live bars as last drawn (controls_plus_bar) */
+    int nav_over;            /* the page indicator's triangle the pointer was on (controls_plus_nav_lit) */
     int travel[BAR_COUNT];   /* and where the stick or pedal itself is (controls_plus_travel) */
     int auto_linear;         /* the device is a wheel: what the curve's Auto is */
     int wheel;               /* the device now is a wheel (SDL calls it one): the Steering page has its Wheel rotation row */
@@ -306,6 +307,8 @@ static inline void follow(Run *r, const ControlsMenuOps *o)
         }
     }
     if (tune_page(r) && controls_plus_nav_hit(o)) {   /* over Done's band: before it */
+        const int over = controls_plus_nav_lit(o, 1);
+        if (over != r->nav_over) r->nav_over = over, r->redraw = 1;   /* from one triangle to the other: the row stays, the lit one does not */
         select_row(r, nav_row(r), o);
         return;
     }

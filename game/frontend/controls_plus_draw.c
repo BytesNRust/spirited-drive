@@ -128,14 +128,14 @@ static void draw_bars(const Run *r, const ControlsMenuState *st, const ControlsM
     const int32_t top = r->page == PEDALS_PAGE ? PEDAL_TOP : BAR_TOP;   /* two pedals start higher */
     if (o->plus_header != NULL) o->plus_header(o->ctx, title, LABEL_X, top - BAR_HEADER_UP, VALUE_RIGHT - LABEL_X);
     else words(o, STYLE_RED, title, LABEL_X, top - BAR_HEADER_UP);
-    if (!r->bgnd->ready || !r->test_have || o->plus_panel == NULL) return;
+    if (!r->bgnd->ready || o->plus_panel == NULL) return;   /* with no pad to read: the same sliders, empty (poll_bars reads 0) */
     const PortControls *const c = st->plus->port;
     const uint8_t *const rgb = r->bgnd->palette;
     const int32_t mid = (BAR_X0 + BAR_X1) / 2, half = (BAR_X1 - BAR_X0) / 2, wide = BAR_X1 - BAR_X0;
     const int first = r->page == PEDALS_PAGE ? BAR_GAS : BAR_STEER, last = r->page == PEDALS_PAGE ? BAR_BRAKE : BAR_STEER;
     for (int b = first; b <= last; b++) {
         const int32_t y = top + (b - first) * (r->page == PEDALS_PAGE ? PEDAL_BAR_PITCH : BAR_PITCH), bottom = y + BAR_H;
-        const int lit = r->selected == bar_row(r) + (b - first);
+        const int lit = r->test_have && r->selected == bar_row(r) + (b - first);
         words(o, lit ? STYLE_YELLOW : STYLE_CREAM, BAR_LABEL[b], LABEL_X, y - 1);
         o->plus_panel(o->ctx, rgb, BAR_X0 - BAR_OUT, y - BAR_OUT, BAR_X1 + BAR_OUT, bottom + BAR_OUT, lit ? PANEL_FOCUS : PANEL_OUTLINE);
         o->plus_panel(o->ctx, rgb, BAR_X0, y, BAR_X1, bottom, PANEL_SLIDER);

@@ -68,6 +68,9 @@ typedef struct Fake {
     int track_pointer;       /* the pointer is where the screen last moved it (pointer_move_to), or where px, py say with fixed_pointer: pointer_in_rect asks it (else it is nowhere) */
     int fixed_pointer;       /* the screen's pointer_move_to leaves px, py alone: a mouse that stays where it is */
     int32_t px, py;
+    int move_at;             /* from this key on the mouse is at px_then (never when 0) */
+    int32_t px_then;
+    int arrow_lit[2];        /* the left and right triangle as last drawn: lit or not */
     int done_lit;            /* the last Done art asked for was the lit one (Donl) */
     int defaults_lit;        /* the last "Defaults" word was drawn lit (yellow) */
     int forces_none;         /* the device has no force feedback and no rumble */
@@ -87,6 +90,7 @@ static int32_t f_key(void *ctx)
         f->quit = 1;
         return 0;
     }
+    if (f->move_at != 0 && f->key_next >= f->move_at) f->px = f->px_then;
     const int k = f->key_next < f->key_count ? f->keys[f->key_next++] : ESCAPE;
     if (k > 0xffff) {
         f->held = k == RELEASE ? 0 : k >> 16;
@@ -199,7 +203,8 @@ static int32_t f_arrow_size(void *ctx, int32_t right, int32_t *w, int32_t *h)
 static void f_arrow(void *ctx, int32_t right, int32_t lit, int32_t x, int32_t y)
 {
     Fake *f = ctx;
-    (void)right, (void)lit, (void)x;
+    (void)x;
+    f->arrow_lit[right != 0] = lit;
     if (f->arrows < 16) f->arrow_y[f->arrows] = y, f->arrow_h[f->arrows++] = 16;
 }
 static int32_t f_text_width(void *ctx, const char *text) { (void)ctx; return (int32_t)strlen(text) * char_width; }
@@ -731,10 +736,6 @@ static void test_no_panel_and_no_key_hint(void)
     run(&r, KEYS(ESCAPE), PADS(idle()));
     CHECK_EQ_INT(r.fake.panels, 0);
     CHECK(!shown(&r.fake, "Enter: set   Insert: add   Delete: clear"));
-    Run t = { .port = port_controls_defaults() };
-    t.finish = 1;
-    run(&t, KEYS(OPEN_TUNING, RIGHT, 0), NULL, 0);
-    CHECK_EQ_INT(t.fake.panels, 0);   /* the tuning page's bars need a pad */
 }
 
 static int panels_of(const Fake *f, int style)
@@ -742,6 +743,32 @@ static int panels_of(const Fake *f, int style)
     int n = 0;
     for (int i = 0; i < f->panels && i < 64; i++) n += f->panel[i].style == style;
     return n;
+}
+
+/* with no pad to read, the bars are drawn as they are with one at rest: empty, no red fill, no focus frame */
+static void test_the_bars_are_drawn_empty_without_a_pad(void)
+{
+    for (int pedals = 0; pedals < 2; pedals++) {
+        Run with = { .port = port_controls_defaults(), .fake = { .last_frame = 1 } };
+        Run without = { .port = port_controls_defaults(), .fake = { .last_frame = 1 } };
+        with.finish = without.finish = 1;
+        if (pedals) {
+            run(&with, KEYS(OPEN_PEDALS, 0), PADS(idle()));
+            run(&without, KEYS(OPEN_TUNING_BARS, UP, 0, RIGHT, 0, ENTER, 0), NULL, 0);
+            CHECK(shown(&without.fake, "Throttle"));
+            CHECK(shown(&without.fake, "Brake"));
+        } else {
+            run(&with, KEYS(OPEN_TUNING, 0), PADS(idle()));
+            run(&without, KEYS(OPEN_TUNING, 0), NULL, 0);
+            CHECK(shown(&without.fake, "Steering"));
+        }
+        CHECK_EQ_INT(panels_of(&without.fake, PANEL_SLIDER), 1 + pedals);
+        CHECK_EQ_INT(panels_of(&without.fake, PANEL_SLIDER), panels_of(&with.fake, PANEL_SLIDER));
+        CHECK_EQ_INT(panels_of(&without.fake, PANEL_OUTLINE), 1 + pedals);
+        CHECK_EQ_INT(panels_of(&without.fake, PANEL_MARK), panels_of(&with.fake, PANEL_MARK));
+        CHECK_EQ_INT(panels_of(&without.fake, PANEL_FILL), 0);
+        CHECK_EQ_INT(panels_of(&without.fake, PANEL_FOCUS), 0);
+    }
 }
 
 /* the tuning page shows a slider for each bar (as tall as the Audio screen's), with its ends, steering's centre marked, and a solid fill over it where the pad is
@@ -883,6 +910,20 @@ static void test_the_page_indicator_advances(void)
         m.finish = 1;
         run(&m, KEYS(OPEN_TUNING_BARS, ENTER, 0, 0), PADS(idle()));
         CHECK(shown(&m.fake, side ? "Gas dead zone" : "Force feedback"));
+    }
+}
+
+/* the mouse going from one triangle of the page indicator to the other lights the one it is on: the row stays, the picture does not */
+static void test_each_page_triangle_lights_under_the_mouse(void)
+{
+    const int walked = (int)(sizeof((const int[]){ OPEN_TUNING_BARS }) / sizeof(int));
+    for (int from = 0; from < 2; from++) {
+        Run m = { .port = port_controls_defaults(), .fake = { .track_pointer = 1, .fixed_pointer = 1, .rest_from = walked, .px = from ? 345 : 290, .py = 450,
+                                                             .move_at = walked + 2, .px_then = from ? 290 : 345 } };
+        m.finish = 1;
+        run(&m, KEYS(OPEN_TUNING_BARS, 0, 0, 0, 0, 0), PADS(idle()));
+        CHECK_EQ_INT(m.fake.arrow_lit[from ? 0 : 1], 1);
+        CHECK_EQ_INT(m.fake.arrow_lit[from ? 1 : 0], 0);
     }
 }
 
@@ -2548,6 +2589,8 @@ int main(void)
     test_the_screen_stays_after_the_feedback_test();
     test_the_screen_stays_after_a_capture_timed_out();
     test_the_page_indicator_advances();
+    test_each_page_triangle_lights_under_the_mouse();
+    test_the_bars_are_drawn_empty_without_a_pad();
     test_the_end_stop_stays_above_the_dead_zone();
     test_the_pedal_sliders_do_not_touch();
     test_each_pedal_slider_has_its_own_focus();
