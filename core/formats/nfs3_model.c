@@ -459,14 +459,70 @@ static void paints_of(const Nfs3Car *car, char *out, size_t cap)
 }
 
 /* the car mask of the picture: transparent where it is paint, white (left as it is) elsewhere; a PNG (png_free), NULL without memory */
-static uint8_t *mask_of(const Nfs3Car *car, const uint8_t *rgba, int width, int height, size_t *len)
+/* the FCE's light point's lamp: HF.. a headlight, TR.. a tail light (braking); 0 for the others (sirens) */
+static int lamp_of(const Nfs3Dummy *d)
+{
+    return d->name[0] == 'H' ? CAR_MASK_HEADLIGHT : d->name[0] == 'T' ? CAR_MASK_BRAKE : 0;
+}
+
+/* the class of the lamp whose point is within reach of `at` (car coordinates), 0 for none */
+static int lamp_at(const Nfs3Car *car, const float at[3])
+{
+    static const float REACH[3] = { 0.15f, 0.09f, 0.25f };   /* half sizes, metres: wide, low and deep, as a lamp is */
+    for (int i = 0; i < car->n_dummies; i++) {
+        float far = 0;
+        for (int k = 0; k < 3; k++) { const float d = (at[k] - car->dummies[i].at[k]) / REACH[k]; far += d * d; }
+        if (far <= 1.0f && lamp_of(&car->dummies[i]) != 0) return lamp_of(&car->dummies[i]);
+    }
+    return 0;
+}
+
+/* each texel of the body's triangles that lies at a light point gets its lamp's grey in `mask` (RGBA, the texture's size) */
+static void lamps_on(const Nfs3Car *car, const Level *l, uint8_t *mask, int width, int height)
+{
+    for (int n = 0; n < l->n_body; n++)
+        for (int i = 0; i < l->body[n]->triangles; i++) {
+            const Nfs3Part *p = l->body[n];
+            const Nfs3Triangle *tri = &car->triangles[p->first_triangle + i];
+            float u[3], v[3], lo_u = 1, hi_u = 0, lo_v = 1, hi_v = 0;
+            for (int k = 0; k < 3; k++) {
+                u[k] = tri->u[k], v[k] = 1 - tri->t[k];   /* the picture's rows go down */
+                lo_u = u[k] < lo_u ? u[k] : lo_u, hi_u = u[k] > hi_u ? u[k] : hi_u;
+                lo_v = v[k] < lo_v ? v[k] : lo_v, hi_v = v[k] > hi_v ? v[k] : hi_v;
+            }
+            const float area = (u[1] - u[0]) * (v[2] - v[0]) - (u[2] - u[0]) * (v[1] - v[0]);
+            if (area == 0) continue;
+            const int x0 = lo_u < 0 ? 0 : (int)(lo_u * (float)width), y0 = lo_v < 0 ? 0 : (int)(lo_v * (float)height);
+            const int x1 = hi_u >= 1 ? width - 1 : (int)(hi_u * (float)width), y1 = hi_v >= 1 ? height - 1 : (int)(hi_v * (float)height);
+            for (int y = y0; y <= y1; y++)
+                for (int x = x0; x <= x1; x++) {
+                    const float pu = ((float)x + 0.5f) / (float)width, pv = ((float)y + 0.5f) / (float)height;
+                    const float a = ((u[1] - pu) * (v[2] - pv) - (u[2] - pu) * (v[1] - pv)) / area;
+                    const float b = ((u[2] - pu) * (v[0] - pv) - (u[0] - pu) * (v[2] - pv)) / area, c = 1 - a - b;
+                    if (a < -1e-4f || b < -1e-4f || c < -1e-4f) continue;
+                    float at[3];
+                    for (int k = 0; k < 3; k++)
+                        at[k] = p->centre[k] + a * car->vertices[p->first_vertex + tri->v[0]][k] + b * car->vertices[p->first_vertex + tri->v[1]][k] +
+                                c * car->vertices[p->first_vertex + tri->v[2]][k];
+                    const int lamp = lamp_at(car, at);
+                    if (lamp != 0) memset(mask + 4 * ((size_t)y * (size_t)width + (size_t)x), lamp, 3);
+                }
+        }
+}
+
+/* the body texture's mask: with colours to choose, black is paint and white is kept; with the car's lamps, their greys over it (the
+ * rest of a car of one colour shines as body) */
+static uint8_t *mask_of(const Nfs3Car *car, const Level *near, const uint8_t *rgba, int width, int height, int paints, size_t *len)
 {
     const size_t n = (size_t)width * height;
     uint8_t *mask = malloc(n * 4), *png = NULL;
     if (mask == NULL) return NULL;
-    memset(mask, 255, n * 4);
-    for (size_t i = 0; i < n; i++)
-        if (is_paint(car, rgba[4 * i + 3])) memset(mask + 4 * i, 0, 4);
+    memset(mask, paints ? CAR_MASK_MATTE : CAR_MASK_BODY, n * 4);
+    for (size_t i = 0; i < n; i++) {
+        mask[4 * i + 3] = 255;
+        if (paints && is_paint(car, rgba[4 * i + 3])) memset(mask + 4 * i, 0, 4);
+    }
+    lamps_on(car, near, mask, width, height);
     if (png_write_rgba(mask, (uint32_t)width, (uint32_t)height, &png, len) != PNG_OK) png = NULL;
     free(mask);
     return png;
@@ -498,8 +554,10 @@ int nfs3_model_make(const Nfs3Car *car, const uint8_t *tga, size_t tga_len, doub
     double colour[3] = { 128, 128, 128 };
     if (car->n_colours > 0) rgb_of(&car->primary[0], colour);
     paints_of(car, out->paints, sizeof out->paints);
-    const int masked = out->paints[0] != '\0';
-    if (masked) out->mask = mask_of(car, rgba, width, height, &out->mask_len);
+    int lamps = 0;
+    for (int i = 0; i < car->n_dummies; i++) lamps |= lamp_of(&car->dummies[i]);
+    const int paints = out->paints[0] != '\0', masked = paints || lamps != 0;
+    if (masked) out->mask = mask_of(car, &near, rgba, width, height, paints, &out->mask_len);
     uint8_t *window = windows_of(car, discard, rgba, width, height);   /* before the paint: the glass is found by the disc's black */
     int glazed = discard;
     for (int i = 0; window != NULL && i < car->n_triangles; i++) glazed |= window[i];
