@@ -16,6 +16,7 @@
  *   engine.wav, engine_off.wav   the car's own engine loops (optional); the build puts them in the piece
  *   shift.wav                    its own gear change click (optional), likewise
  *   photos/                  the showcase's pictures, <name>.png, named by mod.ini's photos= and photo_small=; the build puts them in the piece
+ *   skins/                   the car's skins, skins/<name>/<texture>.png (optional); the build puts them in the piece
  *   build/                   disposable: build/piece/ (the mod as the game installs it: mod.ini, card.png, SIMDATA/, car_masks/<STEM>/,
  *                            dash_masks/<STEM>/, the photos) and build/<id>.zip */
 #ifndef TNFS_CAR_KIT_PATHS_H
@@ -41,6 +42,7 @@ typedef enum {
     CAR_KIT_GEN_DASH_MASKS, /* art-generated/dash_masks: flat, dash_mask.png and dash_color.png */
     CAR_KIT_GEN_MANIFEST,   /* art-generated/.generated.tsv: name and sha256 of each generated PNG; never copied to build/piece */
     CAR_KIT_PHOTOS,
+    CAR_KIT_SKINS,          /* skins/<name>/<texture>.png, as a piece has them */
     CAR_KIT_BUILD,
     CAR_KIT_BUILD_PIECE,
     CAR_KIT_README,

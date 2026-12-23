@@ -76,6 +76,17 @@ cp "$b/SIMDATA/CARFAMS/KITCAR.CFM" "$work/first.CFM"
 "$studio" car build "$k" >"$work/log" 2>&1 || fail "car build again: $(cat "$work/log")"
 cmp -s "$work/first.CFM" "$b/SIMDATA/CARFAMS/KITCAR.CFM" || fail "a second build gives other bytes"
 
+# 2b. the piece's skins (skins/<name>/<texture>.png) go into the kit and back into the build
+tex=$(cd "$k/model/near/bank" && ls *.png | head -1)
+bank=$tex
+tex=${tex#*_}   # the bank's NNNN_ order is not part of a texture's name
+mkdir -p "$p/skins/red" && cp "$k/model/near/bank/$bank" "$p/skins/red/$tex"
+"$studio" car kit "$p" "$work/skinned" >"$work/log" 2>&1 || fail "car kit of a skinned piece: $(cat "$work/log")"
+cmp -s "$p/skins/red/$tex" "$work/skinned/skins/red/$tex" || fail "the kit has not the piece's skin"
+"$studio" car build "$work/skinned" >"$work/log" 2>&1 || fail "car build of a skinned kit: $(cat "$work/log")"
+cmp -s "$p/skins/red/$tex" "$work/skinned/build/piece/skins/red/$tex" || fail "the build has not the kit's skin"
+rm -r "${p:?}/skins"
+
 # 3. refusals
 "$studio" car kit "$p" "$k" >"$work/log" 2>&1 && fail "car kit into a folder with files went on"
 [ "$(sources "$k")" = "$before" ] || fail "a refused car kit wrote into the kit"

@@ -36,6 +36,7 @@ static const char *const PATHS[CAR_KIT_PATHS] = {
     [CAR_KIT_GEN_DASH_MASKS] = "art-generated/dash_masks",
     [CAR_KIT_GEN_MANIFEST] = "art-generated/.generated.tsv",
     [CAR_KIT_PHOTOS] = "photos",
+    [CAR_KIT_SKINS] = "skins",
     [CAR_KIT_BUILD] = "build",
     [CAR_KIT_BUILD_PIECE] = "build/piece",
     [CAR_KIT_README] = "README.txt",
@@ -73,6 +74,7 @@ const char *car_kit_readme(void)
            "  photos/                 your showcase pictures, NAME.png, listed in mod.ini's photos= (and photo_small=)\n"
            "  engine.wav, engine_off.wav   optional: the car's own engine, under load and off the throttle (looped, pitched by revs)\n"
            "  shift.wav                    optional: the car's own gear change click, heard from the driver's seat (played once)\n"
+           "  skins/                  optional: skins, skins/<name>/<texture>.png, each the size of the texture it repaints\n"
            "  build/                  disposable: what a build makes (the game's files and the zip). Never edit it; delete it any time.\n"
            "\n"
            "Colours. The body textures are fitted to the donor car's palette: a colour painted into them becomes the nearest the palette has.\n"
