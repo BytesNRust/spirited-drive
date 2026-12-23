@@ -32,6 +32,14 @@ void race_wall_jolt(const RaceState *race, int32_t hit, int right)
     race->sounds.tone(race->sounds.user, WALL_STRENGTH[step], right ? FROM_RIGHT : FROM_LEFT, WALL_TIME[step]);
 }
 
+/* port (wheel_forces) */
+void race_bounce_jolt(const RaceState *race)
+{
+    enum { BOUNCE_MS = 150 };
+    if (race->effects == 0 || race->sounds.tone == NULL || race->sounds.wheel == NULL || race->sounds.wheel(race->sounds.user) == 0) return;
+    race->sounds.tone(race->sounds.user, BUFFETING, FROM_FRONT, BOUNCE_MS);
+}
+
 /* 0043d120 */
 void race_buffet(RaceState *race, int32_t on)
 {
@@ -39,7 +47,8 @@ void race_buffet(RaceState *race, int32_t on)
     if (race->force_off == 0 && on != 0) {
         race_forces_clear(race);
         race->force_off = 1;
-        if (race->sounds.buffeting != NULL) race->sounds.buffeting(race->sounds.user, BUFFETING);
+        if (race->sounds.wheel != NULL && race->sounds.wheel(race->sounds.user) != 0) race_bounce_jolt(race);   /* port: a jolt, not a shake without end */
+        else if (race->sounds.buffeting != NULL) race->sounds.buffeting(race->sounds.user, BUFFETING);
     }
 }
 

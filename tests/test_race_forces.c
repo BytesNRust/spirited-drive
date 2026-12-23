@@ -134,8 +134,41 @@ static void test_a_wall_hit_is_felt_by_its_size(void)
     CHECK_EQ_INT(tones, 2);
 }
 
+static int buffets, on_wheel;
+static void buffeting(void *user, int32_t level) { (void)user, (void)level, buffets++; }
+static int32_t wheel(void *user) { (void)user; return on_wheel; }
+
+/* a crash's buffeting never ends by itself: a wheel gets one jolt instead, and one a bounce; a stick or a pad keeps the original's buffeting */
+static void test_a_wheel_is_jolted_in_a_crash_and_never_buffeted(void)
+{
+    RaceState race;
+    memset(&race, 0, sizeof race);
+    race.effects = 1;
+    race.sounds = sounds_with_tone();
+    race.sounds.buffeting = buffeting;
+    race.sounds.wheel = wheel;
+    tones = buffets = 0, on_wheel = 1;
+    race_buffet(&race, 1);
+    CHECK_EQ_INT(buffets, 0);
+    CHECK_EQ_INT(tones, 1);
+    CHECK_EQ_INT(race.force_off, 1);   /* the slip and the torque still stay out of the crash */
+    race_bounce_jolt(&race);
+    CHECK_EQ_INT(tones, 2);
+    race_buffet(&race, 0);
+    race.effects = 0;
+    race_bounce_jolt(&race);
+    CHECK_EQ_INT(tones, 2);
+    race.effects = 1;
+    tones = buffets = 0, on_wheel = 0;
+    race_buffet(&race, 1);
+    race_bounce_jolt(&race);
+    CHECK_EQ_INT(buffets, 1);
+    CHECK_EQ_INT(tones, 0);
+}
+
 int main(void)
 {
+    test_a_wheel_is_jolted_in_a_crash_and_never_buffeted();
     test_a_wall_hit_is_felt_by_its_size();
     test_a_jolt_past_the_window_goes_through();
     test_jolts_go_through_without_the_cheat();
