@@ -1,10 +1,10 @@
 # usage: cmake -DTNFS=<exe> -DREPO=<repository> -DWORK=<scratch dir> [-DLAPS_FILE=1] -P tournament_cup_race.cmake
 # A race of a tournament of our own from the menus, in Restomod: Control Central's race type on to Tournament, the tournament card's
-# arrow from Class B (the starting track's) and C on to Circuit Cup, its first race (Rusty Springs, one lap by TNFS_LAPS, the autopilot driving), its
+# arrow from Class B (the starting track's) and C on to Circuit Masters, its first race (Rusty Springs, one lap by TNFS_LAPS, the autopilot driving), its
 # results screens and Control Central again. The cup's progress file holds the race, and no other tournament's has been made. With
-# LAPS_FILE the cup raced is a player's own file with laps=13, after Storm Cup: the player's lap setting is as it was afterwards.
+# LAPS_FILE the cup raced is a player's own file with laps=13, after Midnight Cup: the player's lap setting is as it was afterwards.
 include("${CMAKE_CURRENT_LIST_DIR}/unique_work.cmake")
-set(cup circuit-cup)
+set(cup circuit-masters)
 set(arrow ",300:CLICK:615:156,300:CLICK:615:156")
 if(LAPS_FILE)
     set(cup long-cup)

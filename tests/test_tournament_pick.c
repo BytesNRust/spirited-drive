@@ -36,7 +36,7 @@ static void test_the_entries(void)
     int n = tournament_pick_entries(e, TOURNAMENT_ENTRIES, 1, NULL);
     CHECK_EQ_INT(n, 6);
     CHECK(e[0].original && e[0].cls == 0 && e[1].original && e[1].cls == 1 && e[2].original && e[2].cls == 2);
-    CHECK(!e[3].original && strcmp(e[3].id, "circuit-cup") == 0 && strcmp(e[5].id, "storm-cup") == 0);
+    CHECK(!e[3].original && strcmp(e[3].id, "circuit-masters") == 0 && strcmp(e[5].id, "midnight-cup") == 0);
     n = tournament_pick_entries(e, TOURNAMENT_ENTRIES, 0, NULL);
     CHECK_EQ_INT(n, 3);
     CHECK(!e[0].original);
@@ -121,21 +121,22 @@ static void test_the_cards(void)
     tournament_cards_step(&c, 1);
     tournament_cards_step(&c, 1);   /* the first tournament of ours */
     CHECK(tournament_cards_cup(&c));
-    CHECK(strcmp(tournament_cards_name(&c), "Circuit Cup") == 0);
-    CHECK_EQ_INT(tournament_cards_tracks(&c, 0, got), 5);
+    CHECK(strcmp(tournament_cards_name(&c), "Circuit Masters") == 0);
+    CHECK_EQ_INT(tournament_cards_tracks(&c, 0, got), 1);   /* its order is fixed: the next race only */
     CHECK(tournament_cards_race(&c, 3) != NULL && strcmp(tournament_cards_race(&c, 3)->track, "rusty") == 0);
     CHECK(tournament_cards_race(&c, 0) == NULL);
     tournament_cards_open(&c, NULL, 1);   /* the same entry stays */
-    CHECK(strcmp(tournament_cards_name(&c), "Circuit Cup") == 0);
+    CHECK(strcmp(tournament_cards_name(&c), "Circuit Masters") == 0);
 
     int16_t points[TOURNAMENT_RACERS] = { 20 };
     TournamentProgress p = c.progress;
     CHECK_EQ_INT(tournament_progress_race(&p, &c.ini, "rusty", 2, points), 0);
-    CHECK(tournament_progress_save("circuit-cup", &p));
+    CHECK(tournament_progress_save("circuit-masters", &p));
     tournament_cards_open(&c, NULL, 0);
     CHECK_EQ_INT(c.progress.done, 1);
     CHECK_EQ_INT(tournament_cards_ran(&c, 3), 1);
-    CHECK_EQ_INT(tournament_cards_tracks(&c, 0, got), 4);
+    CHECK_EQ_INT(tournament_cards_tracks(&c, 0, got), 1);
+    CHECK_EQ_INT(got[0], 4);                     /* autumn, the file's second */
     tournament_cards_step(&c, -1);
     CHECK(strcmp(tournament_cards_name(&c), "Class C") == 0);
 }
