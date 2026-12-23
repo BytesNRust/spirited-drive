@@ -8,7 +8,7 @@
 
 static SparksEmit car_at(uint32_t tick, int landed)
 {
-    SparksEmit e = { 0, tick, 7, landed, 40.0f, { 10.0f, 2.0f, 50.0f }, { 0, 1 }, { 1, 0 } };
+    SparksEmit e = { 0, tick, 7, landed, 40.0f, { 10.0f, 2.0f, 50.0f }, { 0, 1 }, { 1, 0 }, 0 };
     return e;
 }
 
@@ -69,6 +69,47 @@ static void test_a_spark_flies_as_a_streak_falls_and_dies(void)
     CHECK(seen > 0);
 }
 
+/* a car against a hard wall throws a few each tick from that side, thrown back off the wall; not when slow */
+static void test_scraping_a_wall_throws_a_few_from_that_side(void)
+{
+    static Sparks s;
+    for (int side = -1; side <= 1; side += 2) {
+        sparks_clear(&s);
+        SparksEmit e = car_at(100, 0);
+        e.scrape = side;
+        const int made = sparks_emit(&s, &e);
+        CHECK(made >= 2 && made <= 8);
+        for (int i = 0; i < SPARKS_MAX; i++)
+            if (s.p[i].live) {
+                CHECK((s.p[i].x - 10.0f) * (float)side > 0.6f);   /* at that side */
+                CHECK(s.p[i].vx * (float)side <= 0.0f);   /* off the wall */
+                CHECK(s.p[i].y > 2.0f && s.p[i].y < 2.8f);
+            }
+        e.tick = 102;
+        CHECK(sparks_emit(&s, &e) > 0);   /* for as long as it scrapes */
+    }
+    sparks_clear(&s);
+    SparksEmit e = car_at(100, 0);
+    e.scrape = 1, e.speed = 4.0f;
+    CHECK_EQ_INT(sparks_emit(&s, &e), 0);
+}
+
+/* the race's mark reaches the model */
+static void test_the_race_s_scrape_mark_makes_sparks(void)
+{
+    static RaceState race;
+    static Car car;
+    static Sparks s;
+    race.car_count = 1, race.cars[0] = &car, race.tick = 100;
+    car.speed = 30 << 16;
+    sparks_clear(&s);
+    sparks_race_tick(&s, &race);
+    CHECK_EQ_INT(live(&s), 0);
+    race.tick = 102, race.port_scrape[0] = 1;
+    sparks_race_tick(&s, &race);
+    CHECK(live(&s) > 0);
+}
+
 static void test_two_runs_of_the_same_ticks_make_the_same_sparks(void)
 {
     static Sparks a, b;
@@ -115,6 +156,8 @@ int main(void)
     test_a_landing_throws_one_burst_from_under_the_car();
     test_a_slow_car_throws_none();
     test_a_spark_flies_as_a_streak_falls_and_dies();
+    test_scraping_a_wall_throws_a_few_from_that_side();
+    test_the_race_s_scrape_mark_makes_sparks();
     test_two_runs_of_the_same_ticks_make_the_same_sparks();
     test_a_clock_that_goes_back_clears_them();
     test_a_car_sparks_on_landing_on_asphalt();

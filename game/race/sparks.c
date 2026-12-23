@@ -4,6 +4,8 @@
 #include <string.h>
 
 enum { BURST = 28, LIFE_SHORTEST = 12, LIFE_SPREAD = 16 };   /* ticks: a fifth of a second to under half */
+static const float SCRAPE_SLOWEST = 10.0f, SIDE_OUT = 0.9f;   /* a rubbing side: metres a second, metres from the middle */
+enum { SCRAPE_BURST = 4 };
 static const float SLOWEST = 8.0f, GRAVITY = 9.8f, CARRIED = 0.7f, STREAK_SECONDS = 0.02f;
 
 void sparks_clear(Sparks *s)
@@ -27,8 +29,10 @@ int sparks_emit(Sparks *s, const SparksEmit *e)
     if (s->has_tick[e->car] && e->tick < s->last_tick[e->car]) sparks_clear(s);
     else if (s->has_tick[e->car] && e->tick == s->last_tick[e->car]) return 0;
     s->last_tick[e->car] = e->tick, s->has_tick[e->car] = 1;
-    if (!e->landed || e->speed < SLOWEST) return 0;
-    for (int i = 0; i < BURST; i++) {
+    const int scraping = e->scrape != 0 && e->speed >= SCRAPE_SLOWEST;
+    if (!(e->landed && e->speed >= SLOWEST) && !scraping) return 0;
+    const int count = e->landed ? BURST : SCRAPE_BURST;
+    for (int i = 0; i < count; i++) {
         const float across = chance(e->tick, e->car, i, 0) * 2.0f - 1.0f, along = chance(e->tick, e->car, i, 1) * 2.0f - 1.0f;
         const float forward = e->speed * CARRIED * (0.6f + 0.6f * chance(e->tick, e->car, i, 2)), side = across * 3.0f;
         Spark *p = &s->p[s->next];
@@ -39,12 +43,20 @@ int sparks_emit(Sparks *s, const SparksEmit *e)
         p->vx = e->forward[0] * forward + e->right[0] * side;
         p->vz = e->forward[1] * forward + e->right[1] * side;
         p->vy = 0.6f + 2.4f * chance(e->tick, e->car, i, 3);
+        if (!e->landed) {   /* a wall: at that side, along the body, thrown back off it */
+            const float off = (float)e->scrape * SIDE_OUT, out = -(float)e->scrape * 1.5f * chance(e->tick, e->car, i, 5);
+            p->x = e->at[0] + e->right[0] * off + e->forward[0] * along * 1.8f;
+            p->z = e->at[2] + e->right[1] * off + e->forward[1] * along * 1.8f;
+            p->y = e->at[1] + 0.2f + 0.3f * chance(e->tick, e->car, i, 6);
+            p->vx = e->forward[0] * forward * 0.7f + e->right[0] * out;
+            p->vz = e->forward[1] * forward * 0.7f + e->right[1] * out;
+        }
         p->born = e->tick;
         p->node = e->node;
         p->life = (uint8_t)(LIFE_SHORTEST + (int)(chance(e->tick, e->car, i, 4) * (float)LIFE_SPREAD));
         p->live = 1;
     }
-    return BURST;
+    return count;
 }
 
 /* where it is `seconds` after it was born; it does not go under the road */

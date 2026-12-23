@@ -34,7 +34,7 @@ int main(void)
     memcpy(&palette[3], WARM, sizeof WARM);
     memcpy(&palette[255 * 3], WARM[0], 3);   /* the transparent entry holds the best white yellow: not to be picked */
     sparks_clear(&sparks);
-    const SparksEmit e = { 0, 100, 7, 1, 40.0f, { 10.0f, 2.0f, 50.0f }, { 0, 1 }, { 1, 0 } };
+    const SparksEmit e = { 0, 100, 7, 1, 40.0f, { 10.0f, 2.0f, 50.0f }, { 0, 1 }, { 1, 0 }, 0 };
     const int made = sparks_emit(&sparks, &e);
     CHECK(made > 0);
     const QuadTarget target = { pixels, W, 0, 0, W, H };

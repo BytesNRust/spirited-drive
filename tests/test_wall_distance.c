@@ -23,6 +23,8 @@ enum {
     SCAN = METRE / 16           /* the car moves out a sixteenth of a metre at a time */
 };
 
+static int wall_kind;   /* 0 hard, 1 soft */
+
 /* whether the wall pushes a car at node AT, `across` (16.16, negative left) from the centre line, heading along the road, back towards the road */
 static int pushed_back(RaceState *race, int32_t across)
 {
@@ -33,8 +35,10 @@ static int pushed_back(RaceState *race, int32_t across)
     car->half_width = car->half_length = HALF_WIDTH;
     car->x = n.position.x + across, car->y = n.position.y, car->z = n.position.z;   /* heading 0: across the road is along x */
     car->velocity_z = 20 * 0x10000;
+    race->port_scrape[0] = 7;   /* port (sparks): what a tick before left: every call writes it */
     car_walls(car, race);
     const int back = across > 0 ? car->x < n.position.x + across : car->x > n.position.x + across;
+    CHECK_EQ_INT(race->port_scrape[0], back && wall_kind == 0 ? (across > 0 ? 1 : -1) : 0);   /* a hard wall: which side scrapes it; a soft one none */
     free(car);
     return back;
 }
@@ -60,7 +64,7 @@ static void wall_at(double metres, int32_t out[2])
     for (int i = 0; i < COUNT; i++) {
         nodes[i].width = WIDTH;
         nodes[i].position[2] = i * STEP;
-        for (int side = 0; side < 2; ++side) nodes[i].side[side].has = TRACK_GEN_SIDE_BARRIER, nodes[i].side[side].barrier = 8 * metres;
+        for (int side = 0; side < 2; ++side) nodes[i].side[side].has = TRACK_GEN_SIDE_BARRIER | TRACK_GEN_SIDE_WALL, nodes[i].side[side].barrier = 8 * metres, nodes[i].side[side].wall = wall_kind;
     }
     CHECK(tmpl != NULL && track_generate_nodes(nodes, COUNT, tmpl, tsize, &tri_bytes, &len, &err));
     Tri tri;
@@ -83,6 +87,10 @@ static void wall_at(double metres, int32_t out[2])
 
 int main(void)
 {
+    int32_t soft[2];
+    wall_kind = 1;
+    wall_at(8, soft);
+    wall_kind = 0;
     static const double WALLS[] = { 6, 8, 12 };
     int32_t at[3][2];
     for (int w = 0; w < 3; ++w) {

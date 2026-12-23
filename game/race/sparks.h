@@ -33,6 +33,7 @@ typedef struct {
     float speed;        /* metres a second, along `forward` */
     float at[3];        /* the road under the car's middle */
     float forward[2], right[2];   /* unit, x and z */
+    int scrape;         /* -1 the left side rubs a hard wall, 1 the right, 0 none; heights and offsets are from `at` */
 } SparksEmit;
 
 typedef struct {
