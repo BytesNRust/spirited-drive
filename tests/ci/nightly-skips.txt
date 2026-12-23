@@ -4,6 +4,7 @@
 # Studio flows that need the CD's files (editor_*: the sh tests exit 77 without original/):
 linux-checks editor_export_track
 linux-checks editor_files_panel
+linux-checks editor_kit_skins
 linux-checks editor_model_flow_a
 linux-checks editor_model_flow_b
 linux-checks editor_model_flow_c
@@ -28,6 +29,7 @@ linux-checks editor_zip_table
 linux-checks engine_sound
 macos-checks editor_export_track
 macos-checks editor_files_panel
+macos-checks editor_kit_skins
 macos-checks editor_model_flow_a
 macos-checks editor_model_flow_b
 macos-checks editor_model_flow_c
