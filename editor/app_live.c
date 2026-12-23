@@ -173,7 +173,7 @@ int app_live_poll(App *a, double now)
         int heading;
         if (!own && node != a->live_at_asked && live_client_at(&a->live.client, node)) a->live_at_asked = node;
         const int look = a->live_view * 2 + a->live_car_shown;
-        if (look != a->live_look_sent && live_client_look(&a->live.client, a->live_view, a->live_car_shown)) a->live_look_sent = look;
+        if (look != a->live_look_sent && live_client_look(&a->live.client, a->live_view, a->live_car_shown)) a->live_look_sent = look, a->live_chased = a->live.client.frames;
         if (!a->live_free) {
             if (node != a->live_node && live_client_chase(&a->live.client, node, 0)) a->live_node = node, a->live_chased = a->live.client.frames;
         } else if (node_place(a, node, pos, &heading)) {
