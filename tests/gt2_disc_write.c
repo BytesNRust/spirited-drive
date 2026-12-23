@@ -2,6 +2,7 @@
 /* A made-up Gran Turismo 2 disc for studio_gt2.sh (nothing of a real one): `gt2_disc_write DIR` writes DIR/disc/GT2.VOL and DIR/disc.iso with
  * one car that has a model, a-emn, and one that the tables name but has none, a-emr. */
 #include "iso_build.h"
+#include "formats/car_mask_codec.h"
 #include "formats/crc32.h"
 
 #include <stdint.h>
@@ -9,7 +10,7 @@
 #include <string.h>
 #include <sys/stat.h>
 
-enum { SECTOR = 2048, FILES = 4, NAMES = 8, OFFSETS = FILES + 3, T_CHASSIS = 3, T_ENGINE = 6, T_DRIVE = 13, T_GEAR = 17, T_TIRES_F = 22,
+enum { SECTOR = 2048, FILES = 5, NAMES = 9, OFFSETS = FILES + 3, T_CHASSIS = 3, T_ENGINE = 6, T_DRIVE = 13, T_GEAR = 17, T_TIRES_F = 22,
        T_TIRES_R = 23, T_SIZE = 24, T_CAR = 30 };
 
 static void w16(uint8_t *p, unsigned v) { p[0] = (uint8_t)v, p[1] = (uint8_t)(v >> 8); }
@@ -41,8 +42,18 @@ static size_t make_cdp(uint8_t *cdp)
     w16(cdp, 2);
     w16(cdp + 0x20 + 2, 0x001F);           /* paint 0, palette 0, colour 1: red */
     w16(cdp + 0x20 + 0x240 + 2, 0x7C00);   /* paint 1's: blue */
+    w16(cdp + 0x20 + 4, 0x001F), w16(cdp + 0x20 + 0x240 + 4, 0x001F);   /* colour 2, the lamp's: red in both */
     memset(cdp + 0x43A0, 0x11, 128 * 224);
+    memset(cdp + 0x43A0, 0x22, 128 * 10);
     return 0x43A0 + 128 * 224;
+}
+
+/* the night's picture: the same, with palette 0's colour 2 marked as a lamp */
+static size_t make_cnp(uint8_t *cnp)
+{
+    const size_t len = make_cdp(cnp);
+    w16(cnp + 0x220, 1 << 2);
+    return len;
 }
 
 static size_t make_tables(uint8_t *tables)
@@ -119,7 +130,7 @@ static void name(int at, int offset, int flags, const char *n)
 
 static size_t make_vol(void)
 {
-    static size_t (*const MAKE[FILES])(uint8_t *) = { make_cdo, make_cdp, make_tables, make_strings };
+    static size_t (*const MAKE[FILES])(uint8_t *) = { make_cdo, make_cdp, make_tables, make_strings, make_cnp };
     memcpy(vol, "GTFS", 4);
     w16(vol + 8, OFFSETS), w16(vol + 10, NAMES);
     w32(vol + 16 + 4, SECTOR);
@@ -136,15 +147,30 @@ static size_t make_vol(void)
     name(1, 0, 1 | 0x80, "carparam");
     name(2, 0, 1, "..");
     name(3, 2, 0, "a-emn.cdo.gz");
-    name(4, 3, 0x80, "a-emn.cdp.gz");
-    name(5, 0, 1, "..");
-    name(6, 4, 0, "eng_gtmode_data.dat.gz");
-    name(7, 5, 0x80, "eng_unistrdb.dat.gz");
+    name(4, 3, 0, "a-emn.cdp.gz");
+    name(5, 6, 0x80, "a-emn.cnp.gz");
+    name(6, 0, 1, "..");
+    name(7, 4, 0, "eng_gtmode_data.dat.gz");
+    name(8, 5, 0x80, "eng_unistrdb.dat.gz");
     return at;
+}
+
+/* 0 when the mask `path` has a lamp */
+static int has_lamp(const char *path)
+{
+    static uint8_t png[1 << 20], mask[256 * 256];
+    FILE *f = fopen(path, "rb");
+    const size_t len = f != NULL ? fread(png, 1, sizeof png, f) : 0;
+    if (f != NULL) fclose(f);
+    if (!car_mask_parse(png, len, 256, 256, mask)) return 1;
+    for (size_t i = 0; i < sizeof mask; i++)
+        if (mask[i] >= CAR_MASK_BRAKE && mask[i] < CAR_MASK_MATTE) return 0;
+    return 1;
 }
 
 int main(int argc, char **argv)
 {
+    if (argc == 3 && strcmp(argv[1], "--has-lamp") == 0) return has_lamp(argv[2]);
     if (argc != 2) return 2;
     const size_t size = make_vol();
     char dir[1024], path[1100];

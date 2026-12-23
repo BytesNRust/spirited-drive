@@ -2,6 +2,7 @@
 /* See gt2_car_model.h. */
 #include "formats/gt2_car_model.h"
 
+#include "formats/car_mask_codec.h"
 #include "formats/png.h"
 
 #include <math.h>
@@ -223,32 +224,72 @@ static void bake(const Gt2Picture *picture, int paint, const Gt2Lod *near, const
             if (lod->faces[i].textured) bake_face(picture, paint, &lod->faces[i], rgba);
 }
 
-/* The disc's paints as the card's Color choices: what differs from the first paint's picture `first` in any other is paint, and each
- * paint's colour is the commonest one there. Writes out->paints and out->mask and gives the first colour in `rgb`; neither with one
- * colour. 0 without memory. */
-static int paints_of(const Gt2Picture *picture, const Gt2Lod *near, const Gt2Lod *far, const uint8_t *first, uint8_t rgb[3], Nfs3Model *out)
+/* the lamp class of a lit texel of colour `rgba`, on a face at the front or the back */
+static uint8_t lamp_of(const uint8_t *rgba, int in_front)
+{
+    if (in_front) return CAR_MASK_HEADLIGHT;
+    const int r = rgba[0], g = rgba[1], b = rgba[2];
+    if (2 * r > 3 * g && 2 * r > 3 * b) return CAR_MASK_BRAKE;
+    return 2 * r > 3 * b && 2 * g > 2 * b + b / 2 ? CAR_MASK_POSITION : CAR_MASK_REVERSE;
+}
+
+/* the texels of the palettes' marked entries, classed into `lamps` (0 elsewhere) from the picture `rgba`; 1 when there is any */
+static int lamps_of(const Gt2Picture *p, const Gt2Lod *near, const Gt2Lod *far, float front, const uint8_t *rgba, uint8_t *lamps)
+{
+    int any = 0;
+    for (const Gt2Lod *lod = far; lod != NULL; lod = lod == near ? NULL : near)
+        for (int i = 0; i < lod->n_faces; i++) {
+            const Gt2Face *f = &lod->faces[i];
+            if (!f->textured || p->lights[f->palette & 15] == 0) continue;
+            float z = 0;
+            for (int k = 0; k < f->corners; k++) z += lod->vertices[f->v[k]][2];
+            int lo_u = f->u[0], hi_u = f->u[0], lo_t = f->t[0], hi_t = f->t[0];
+            for (int k = 1; k < f->corners; k++) {
+                if (f->u[k] < lo_u) lo_u = f->u[k];
+                if (f->u[k] > hi_u) hi_u = f->u[k];
+                if (f->t[k] < lo_t) lo_t = f->t[k];
+                if (f->t[k] > hi_t) hi_t = f->t[k];
+            }
+            for (int y = lo_t; y <= hi_t && y < GT2_SHEET_H; y++)
+                for (int x = lo_u; x <= hi_u; x++) {
+                    const size_t at = (size_t)y * PICTURE + (size_t)x;
+                    if (!covers(f, x, y, lo_u, hi_u, lo_t, hi_t) || !(p->lights[f->palette & 15] >> (p->sheet[y][x] & 15) & 1) || rgba[4 * at + 3] == 0) continue;
+                    lamps[at] = lamp_of(rgba + 4 * at, z * front > 0);
+                    any = 1;
+                }
+        }
+    return any;
+}
+
+/* The disc's paints as the card's Color choices, and the car's mask. What differs from the first paint's picture `first` in any other
+ * paint is paint, and each paint's colour is the commonest one there (out->paints, "" with one colour; the first in `rgb`). With
+ * choices or lamps, out->mask marks them and keeps the rest, shining as the body. 0 without memory. */
+static int paints_of(const Gt2Picture *picture, const Gt2Lod *near, const Gt2Lod *far, float front, const uint8_t *first, uint8_t rgb[3], Nfs3Model *out)
 {
     const size_t n = (size_t)PICTURE * PICTURE;
-    uint8_t *other = malloc(n * 4), *painted = calloc(n, 1), *mask = malloc(n * 4);
+    uint8_t *other = malloc(n * 4), *painted = calloc(n, 1), *lamps = calloc(n, 1), *mask = malloc(n * 4);
     uint8_t colours[GT2_PAINTS][3];
-    int ok = other != NULL && painted != NULL && mask != NULL;
+    int ok = other != NULL && painted != NULL && lamps != NULL && mask != NULL;
     for (int k = 1; ok && k < picture->n_paints; k++) {
         bake(picture, k, near, far, other);
         for (size_t i = 0; i < n; i++) painted[i] |= first[4 * i + 3] != 0 && memcmp(first + 4 * i, other + 4 * i, 4) != 0;
     }
-    for (int k = 0; ok && k < picture->n_paints; k++) {
+    for (int k = 0; ok && picture->n_paints > 1 && k < picture->n_paints; k++) {
         bake(picture, k, near, far, other);
         commonest(other, painted, colours[k]);
     }
-    if (ok) nfs3_paints_format((const uint8_t (*)[3])colours, NULL, picture->n_paints, out->paints, sizeof out->paints);
-    if (ok && out->paints[0] != '\0') {
-        memcpy(rgb, colours[0], 3);
-        memset(mask, 255, n * 4);
-        for (size_t i = 0; i < n; i++)
-            if (painted[i]) memset(mask + 4 * i, 0, 4);
+    if (ok && picture->n_paints > 1) nfs3_paints_format((const uint8_t (*)[3])colours, NULL, picture->n_paints, out->paints, sizeof out->paints);
+    const int choices = ok && out->paints[0] != '\0';
+    if (choices) memcpy(rgb, colours[0], 3);
+    if (ok && (lamps_of(picture, near, far, front, first, lamps) || choices)) {
+        for (size_t i = 0; i < n; i++) {
+            const uint8_t class = lamps[i] != 0 ? lamps[i] : choices && painted[i] ? CAR_MASK_PAINT : CAR_MASK_BODY;
+            memset(mask + 4 * i, class, 3);
+            mask[4 * i + 3] = class == CAR_MASK_PAINT ? 0 : 255;
+        }
         ok = png_write_rgba(mask, PICTURE, PICTURE, &out->mask, &out->mask_len) == PNG_OK;
     }
-    free(other), free(painted), free(mask);
+    free(other), free(painted), free(lamps), free(mask);
     return ok;
 }
 
@@ -277,14 +318,14 @@ int gt2_car_model_make(const Gt2Mesh *mesh, const Gt2Picture *picture, float rad
     out->scale = UNITS_PER_METRE;
     uint8_t colour[3];
     commonest(rgba, NULL, colour);
-    const int painted = picture->n_paints < 2 || paints_of(picture, near, far, rgba, colour, out);
+    const int masked = paints_of(picture, near, far, front, rgba, colour, out);
     ramp_of(colour, out->ramp);
     if (png_write_rgba(rgba, PICTURE, PICTURE, &out->png, &out->png_len) != PNG_OK) out->png = NULL;
     free(rgba);
     out->wheel = wheel_picture(picture, &out->wheel_len);
     out->high = obj_of(mesh, near, picture, front, ground, size);
     out->low = obj_of(mesh, far, picture, front, ground, size);
-    if (painted && out->png != NULL && out->wheel != NULL && out->high != NULL && out->low != NULL) return 1;
+    if (masked && out->png != NULL && out->wheel != NULL && out->high != NULL && out->low != NULL) return 1;
     nfs3_model_free(out);
     exchange_fail(err, "out of memory");
     return 0;

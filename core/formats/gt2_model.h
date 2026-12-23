@@ -39,6 +39,7 @@ typedef struct {
     int n_paints;
     uint16_t palettes[GT2_PAINTS][GT2_PALETTES][16];   /* 15-bit BGR as the file has it; 0 is clear */
     uint8_t sheet[GT2_SHEET_H][GT2_SHEET_W];          /* 0..15 */
+    uint16_t lights[GT2_PALETTES];                    /* bit k: entry k of the palette is a lamp */
 } Gt2Picture;
 
 /* 1, or 0 with a reason in `err` (and nothing to free) */

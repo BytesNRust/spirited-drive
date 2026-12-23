@@ -1,5 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /* A Gran Turismo 2 car turned into car import's pieces, on a car made up here (nothing of a disc). */
+#include "formats/car_mask_codec.h"
 #include "formats/gt2_car_model.h"
 #include "formats/png.h"
 
@@ -107,11 +108,46 @@ int main(void)
     CHECK(m.mask != NULL && png_read(m.mask, m.mask_len, &mask) == PNG_OK);
     if (mask.pixels != NULL && mask.width == 256 && mask.height == 256) {
         CHECK(mask.pixels[4 * (256 * 4 + 4) + 3] == 0);        /* the panel: paint */
-        CHECK(mask.pixels[4 * (256 * 24 + 2)] == 255 && mask.pixels[4 * (256 * 24 + 2) + 3] == 255);   /* the decal: kept */
+        CHECK(mask.pixels[4 * (256 * 24 + 2)] == 192 && mask.pixels[4 * (256 * 24 + 2) + 3] == 255);   /* the decal: kept, shining as the body */
     } else CHECK(!"a 256 x 256 mask");
     png_free(mask.pixels);
     nfs3_model_free(&m);
     picture.n_paints = 1;
+
+    /* the lamps: the night file's marked entries. In the back red is a brake light, amber a position light and white a reversing light; in
+     * the front any is a headlight. One colour of paint, so no choices */
+    static float lamps[8][3] = { { -0.5f, 0.5f, -2 }, { 0.5f, 0.5f, -2 }, { 0.5f, 0, -2 }, { -0.5f, 0, -2 },
+                                 { -0.5f, 0.5f, 2 }, { 0.5f, 0.5f, 2 }, { 0.5f, 0, 2 }, { -0.5f, 0, 2 } };
+    static Gt2Face lamp[4];
+    for (int f = 0; f < 4; f++) {
+        lamp[f] = (Gt2Face){ .v = { 0, 1, 2, 3 }, .corners = 4, .textured = 1, .palette = 2 };
+        const uint8_t u[4] = { 0, 9, 9, 0 }, t[4] = { 0, 0, 9, 9 };
+        memcpy(lamp[f].u, u, 4);
+        for (int i = 0; i < 4; i++) lamp[f].t[i] = (uint8_t)(t[i] + 40 + 20 * f);
+    }
+    for (int i = 0; i < 4; i++) lamp[3].v[i] = (uint16_t)(4 + i);   /* in the front */
+    picture.palettes[0][2][1] = 0x001F, picture.palettes[0][2][2] = 0x02DF, picture.palettes[0][2][3] = 0x7FFF;   /* red, amber, white */
+    picture.palettes[0][2][4] = 0x4210;                                                                          /* grey, not marked */
+    picture.lights[2] = 1 << 1 | 1 << 2 | 1 << 3;
+    for (int y = 0; y < 10; y++)
+        for (int x = 0; x < 10; x++) {
+            picture.sheet[y + 40][x] = 1, picture.sheet[y + 60][x] = 2, picture.sheet[y + 80][x] = x < 5 ? 3 : 4, picture.sheet[y + 100][x] = 1;
+        }
+    mesh.lods[0].vertices = lamps, mesh.lods[0].n_vertices = 8, mesh.lods[0].faces = lamp, mesh.lods[0].n_faces = 4;
+    CHECK(gt2_car_model_make(&mesh, &picture, 0.25f, &m, &err));
+    PngImage lit = { 0 };
+    CHECK(m.paints[0] == '\0' && m.mask != NULL && png_read(m.mask, m.mask_len, &lit) == PNG_OK);
+    if (lit.pixels != NULL && lit.width == 256 && lit.height == 256) {
+        CHECK(lit.pixels[4 * (256 * 44 + 4)] == CAR_MASK_BRAKE);
+        CHECK(lit.pixels[4 * (256 * 64 + 4)] == CAR_MASK_POSITION);
+        CHECK(lit.pixels[4 * (256 * 84 + 2)] == CAR_MASK_REVERSE);
+        CHECK(lit.pixels[4 * (256 * 84 + 7)] == CAR_MASK_BODY);
+        CHECK(lit.pixels[4 * (256 * 104 + 4)] == CAR_MASK_HEADLIGHT);
+    } else CHECK(!"a 256 x 256 mask of the lamps");
+    png_free(lit.pixels);
+    nfs3_model_free(&m);
+    memset(picture.lights, 0, sizeof picture.lights);
+    mesh.lods[0].vertices = vertices, mesh.lods[0].n_vertices = 4;
 
     mesh.lods[0].faces = &faces[2], mesh.lods[0].n_faces = 1;
     CHECK(!gt2_car_model_make(&mesh, &picture, 0, &m, &err));

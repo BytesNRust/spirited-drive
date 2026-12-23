@@ -5,6 +5,7 @@
 # usage: studio_gt2.sh <tnfs-studio> <gt2_disc_write> <original> <data>
 set -eu
 studio=$1
+writer=$2
 original=$3
 port=$4
 work=$(mktemp -d "${TMPDIR:-/tmp}/tnfs_gt2.XXXXXX")
@@ -42,6 +43,7 @@ for disc in "$work/disc" "$work/disc.iso"; do
     ! cmp -s "$cfm" "$donor" || fail "the CFM is still the donor's"
     grep -qx 'paints=Red:f80000,Blue:0000f8' "$piece/mod.ini" || fail "mod.ini has not the disc's two colours"
     for tex in body body_lo; do [ -f "$piece/car_masks/GAXEMN/${tex}_mask.png" ] || fail "no mask ${tex}"; done
+    "$writer" --has-lamp "$piece/car_masks/GAXEMN/body_mask.png" || fail "the mask has not the night picture's lamps"
     [ ! -e "$piece/disc_source" ] || fail "the converted model was left in the piece"
     "$studio" validate "$piece" > "$work/out" 2>&1 || fail "the piece does not validate"
     "$studio" unpack "$(find "$piece" -name GAXEMN.PBS | head -n 1)" "$piece.specs" > "$work/out" 2>&1 || fail "the piece's PBS does not unpack"
