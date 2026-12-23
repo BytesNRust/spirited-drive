@@ -187,6 +187,8 @@ add_library(tnfs_core STATIC
     core/formats/od1_bank.c
     core/formats/od1_dash.c
     core/formats/od1_cockpit.c
+    core/formats/cockpit_make.c
+    core/formats/nfs3_dash.c
     core/formats/od1_mesh.c
     core/formats/nfs2_geo.c
     core/formats/nfs2_model.c core/formats/nfs2_physics.c core/formats/race_record.c
@@ -1114,7 +1116,7 @@ if(NOT EMSCRIPTEN)
     else()
         set(TNFS_CARD_SHOT studio/car_card_shot.c)
     endif()
-    add_library(tnfs_tools STATIC studio/fsio.c studio/slot.c studio/track_new.c studio/help.c studio/car_new.c studio/car_import.c studio/car_resize.c studio/car_texture.c studio/car_wheel.c studio/car_kit.c studio/track_kit.c studio/track_kit_object.c studio/car_kit_check.c studio/car_view.c studio/car_card.c ${TNFS_CARD_SHOT} studio/car_masks.c studio/mod_validate.c studio/mod_pack.c studio/fam_command.c studio/pack_tree.c studio/gt2.c studio/nfs3.c studio/nfs3_track.c studio/nfs2.c studio/nfs2_track.c studio/nfs2_dress.c studio/od1.c studio/disc_import.c)
+    add_library(tnfs_tools STATIC studio/fsio.c studio/slot.c studio/track_new.c studio/help.c studio/car_new.c studio/car_import.c studio/car_resize.c studio/car_texture.c studio/car_wheel.c studio/car_kit.c studio/track_kit.c studio/track_kit_object.c studio/car_kit_check.c studio/car_view.c studio/car_card.c ${TNFS_CARD_SHOT} studio/car_masks.c studio/mod_validate.c studio/mod_pack.c studio/fam_command.c studio/pack_tree.c studio/gt2.c studio/nfs3.c studio/nfs3_track.c studio/nfs2.c studio/nfs2_track.c studio/nfs2_dress.c studio/od1.c studio/disc_import.c studio/dash_piece.c)
     target_include_directories(tnfs_tools PUBLIC .)
     target_link_libraries(tnfs_tools PUBLIC tnfs_core)
     target_compile_options(tnfs_tools PRIVATE ${TNFS_WARNINGS})
@@ -2138,7 +2140,7 @@ if(NOT EMSCRIPTEN)
     if(NOT WIN32)
         add_test(NAME try_online_local COMMAND ${CMAKE_COMMAND} -DREPO=${CMAKE_SOURCE_DIR} -DWORK=${CMAKE_BINARY_DIR}/try_online_local -P ${CMAKE_SOURCE_DIR}/tests/try_online_local.cmake)
     endif()
-    foreach(name psd_mask live_wire live_frame qfs qfs_encode car_piece track_piece mesh_layout mesh_build shpi_build shpi_flat cfm_build car_import_layout obj_read car_steer car_check_wheels car_texture car_import car_kit_banks car_kit car_resize car_texture_add doc fsh ffn ico chunk mesh pbs pdn car_ai bnk tri tri_write tri_reverse tri_upgrade tsv png fileset shpi_exchange table_exchange tri_exchange wav engine_wav bnk_exchange mesh_exchange mesh_blender resource_exchange validate modpath slots track_gen track_frame psx_bigf psx_vag od1 od1_mesh od1_bank od1_dash od1_cockpit car_bank_walk update_check usage zip patch mod_ini mod_ini_set mod_check mod_expand mod_no_cd mod_install edition_ini tournament_ini stock_content track_turned track_trace track_sides track_trace_sides track_trace_bank track_lanes track_trace_lanes track_trace_height track_trace_profile track_trace_fence track_trace_stretch track_trace_strip track_ring track_scenery track_object track_dress road_reshape nfs3_road nfs2_road nfs2_trk nfs2_art nfs2_objects nfs2_pick nfs2_place nfs3_frd nfs3_objects nfs3_surface fmm)
+    foreach(name psd_mask live_wire live_frame qfs qfs_encode car_piece track_piece mesh_layout mesh_build shpi_build shpi_flat cfm_build car_import_layout obj_read car_steer car_check_wheels car_texture car_import car_kit_banks car_kit car_resize car_texture_add doc fsh ffn ico chunk mesh pbs pdn car_ai bnk tri tri_write tri_reverse tri_upgrade tsv png fileset shpi_exchange table_exchange tri_exchange wav engine_wav bnk_exchange mesh_exchange mesh_blender resource_exchange validate modpath slots track_gen track_frame psx_bigf psx_vag od1 od1_mesh od1_bank od1_dash od1_cockpit nfs3_dash car_bank_walk update_check usage zip patch mod_ini mod_ini_set mod_check mod_expand mod_no_cd mod_install edition_ini tournament_ini stock_content track_turned track_trace track_sides track_trace_sides track_trace_bank track_lanes track_trace_lanes track_trace_height track_trace_profile track_trace_fence track_trace_stretch track_trace_strip track_ring track_scenery track_object track_dress road_reshape nfs3_road nfs2_road nfs2_trk nfs2_art nfs2_objects nfs2_pick nfs2_place nfs3_frd nfs3_objects nfs3_surface fmm)
         add_executable(test_${name} tests/test_${name}.c)
         target_link_libraries(test_${name} PRIVATE tnfs_core)
         target_compile_options(test_${name} PRIVATE ${TNFS_WARNINGS})
@@ -2266,6 +2268,8 @@ foreach(name wheel_forces replay_fine fine_queue fine_steer added_gallery_tints 
     target_link_libraries(test_nfs3 PRIVATE tnfs_core)
     target_compile_options(test_nfs3 PRIVATE ${TNFS_WARNINGS})
     add_test(NAME nfs3 COMMAND test_nfs3)
+    add_test(NAME studio_nfs3_dash COMMAND sh ${CMAKE_SOURCE_DIR}/tests/studio_nfs3_dash.sh $<TARGET_FILE:tnfs-studio> $<TARGET_FILE:test_nfs3> ${CMAKE_SOURCE_DIR}/original ${CMAKE_SOURCE_DIR}/data)
+    set_tests_properties(studio_nfs3_dash PROPERTIES TIMEOUT 120)
     add_executable(test_nfs3_model tests/test_nfs3_model.c)
     target_link_libraries(test_nfs3_model PRIVATE tnfs_core)
     target_compile_options(test_nfs3_model PRIVATE ${TNFS_WARNINGS})

@@ -7,13 +7,11 @@
 #include "formats/od1_bank.h"
 #include "formats/od1_cockpit.h"
 #include "formats/od1_dash.h"
-#include "formats/car_piece.h"
-#include "formats/slots.h"
 #include "formats/od1_mesh.h"
 #include "formats/psx_vag.h"
 #include "iso/iso9660.h"
-#include "studio/car_card.h"
 #include "studio/car_new.h"
+#include "studio/dash_piece.h"
 #include "studio/disc_import.h"
 #include "studio/fsio.h"
 
@@ -378,13 +376,15 @@ static Od1Dash *read_dash(const char *path, const char *code, ExchangeError *err
 }
 
 /* the CD's cockpit bank of the car `stem`, the mph one or the km/h one, malloc'd */
-static uint8_t *donor_bank(const char *data, const char *stem, int kmh, size_t *size, ExchangeError *err)
+typedef struct {
+    const Od1Dash *dash;
+    const Od1Measures *measures;
+} Cockpit;
+
+static int make_cockpit(void *ctx, const uint8_t *donor, size_t size, int kmh, CockpitFiles *out, ExchangeError *err)
 {
-    char dir[1200], file[CAR_PIECE_PATH], found[1400];
-    snprintf(dir, sizeof dir, "%s/SIMDATA/%s", data, kmh ? "GDASH" : "DASH");
-    snprintf(file, sizeof file, "%sDH.FSH", stem);
-    if (!fsio_find_ci(dir, file, found, sizeof found)) return exchange_fail(err, "no %s in %s", file, dir), NULL;
-    return fsio_read_file(found, size, err);
+    const Cockpit *c = ctx;
+    return od1_cockpit(c->dash, c->measures, donor, size, kmh, out, err);
 }
 
 /* `od1 dash`: the piece's own cockpit, the disc's dashboard with what it lacks taken from its dash_from's; all four files or none */
@@ -406,36 +406,10 @@ static int dash_command(int argc, char **argv, ExchangeError *err)
     const Od1Measures *measures = od1_measures(upper);
     if (measures == NULL) return exchange_fail(err, "there are no measures for the dashboard of '%s' yet", upper), 0;
 
-    ModInfo card;
-    if (!car_card_read_info(piece, &card, err)) return 0;
-    const int model = car_piece_model_of_word(card.dash_from);
-    if (card.stem[0] == '\0' || model < 0)
-        return exchange_fail(err, "%s is not a car piece with a stem and a dash_from", piece), 0;
-    const char *donor = slot_stems(SLOT_CAR)[model];
-    char paths[CAR_PIECE_DASH_FILES][CAR_PIECE_PATH];
-    car_piece_dash_paths(card.stem, paths);
-    for (int i = 0; !force && i < CAR_PIECE_DASH_FILES; i++) {
-        char full[1400];
-        snprintf(full, sizeof full, "%s/%s", piece, paths[i]);
-        FILE *f = fopen(full, "rb");
-        if (f != NULL) return fclose(f), exchange_fail(err, "%s is there already (--force overwrites it)", full), 0;
-    }
-
     Od1Dash *dash = read_dash(path, upper, err);
     if (dash == NULL) return 0;
-    Od1Cockpit made[2] = { { 0 } };
-    int ok = 1;
-    for (int kmh = 0; ok && kmh < 2; kmh++) {
-        size_t size = 0;
-        uint8_t *bank = donor_bank(data, donor, kmh, &size, err);
-        ok = bank != NULL && od1_cockpit(dash, measures, bank, size, kmh, &made[kmh], err);
-        free(bank);
-    }
-    for (int i = 0; ok && i < CAR_PIECE_DASH_FILES; i++) {
-        const Od1Cockpit *c = &made[i / 2];
-        ok = put_file(piece, paths[i], i % 2 == 0 ? c->fsh : c->fmm, i % 2 == 0 ? c->fsh_size : c->fmm_size, err);
-    }
-    od1_cockpit_free(&made[0]), od1_cockpit_free(&made[1]);
+    Cockpit made = { dash, measures };
+    const int ok = piece_dash_write(piece, data, force, make_cockpit, &made, NULL, 0, err);
     free(dash);
     return ok;
 }
