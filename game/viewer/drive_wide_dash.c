@@ -6,7 +6,6 @@
 #include "game/platform/platform.h"
 #include "game/sys/data_path.h"
 #include "game/sys/mod_set.h"
-#include "game/sys/palette.h"
 #include "game/sys/port_profile.h"
 #include "game/viewer/dash_wide.h"
 #include "game/race/wiper.h"
@@ -179,8 +178,8 @@ void drive_wide_dash_update(int in_car)
     screen_dash_extend(art_on);
     screen_dash_zoom(art_on ? screen_dash_zoom_for(drive_wide.width, drive_wide.fov_adjust) : 1.0);
     if (!art_on) return;
-    dash_wide_colours(&art, drive_hud.rgb, palette_usable());   /* the frame's palette, there before the first frame */
-    for (int i = 0; i < blade_count; i++) dash_wide_colours(&blades[i], drive_hud.rgb, palette_usable());
+    dash_wide_fit(&art, drive_hud.rgb);   /* the frame's palette, there before the first frame */
+    for (int i = 0; i < blade_count; i++) dash_wide_fit(&blades[i], drive_hud.rgb);
 }
 
 void drive_wide_dash_frame(int in_car, LayerCompose *c)
