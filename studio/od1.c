@@ -261,7 +261,8 @@ static int write_mask(void *ctx, const char name[4], const uint8_t *classes, int
     return ok;
 }
 
-/* the car's own masks: its tail lights, from the marker colour of both banks' pictures (the Restomod lights a brake from the mask alone) */
+/* the car's own masks: its tail lights, from the marker colour of both banks' pictures (the Restomod lights a brake from the mask alone), and the
+ * windows' picture shining as glass */
 static int put_masks(const uint8_t *vsm, size_t size, const char *code, const char *piece, const char *stem, ExchangeError *err)
 {
     static const struct { const char *ext, *suffix; } LEVEL[] = { { ".psh", "" }, { "L.PSH", "_lo" } };
@@ -270,6 +271,8 @@ static int put_masks(const uint8_t *vsm, size_t size, const char *code, const ch
         size_t n;
         Masks m = { piece, stem, LEVEL[i].suffix, err };
         if (!member_of(vsm, size, code, LEVEL[i].ext, &psh, &n, err) || !od1_bank_lamps(psh, n, write_mask, &m, err)) return 0;
+        static const uint8_t SHINE = CAR_MASK_SHINE;
+        if (!write_mask(&m, OD1_GLASS_PICTURE, &SHINE, 1, 1)) return 0;
     }
     return 1;
 }

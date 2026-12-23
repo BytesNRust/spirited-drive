@@ -9,7 +9,7 @@
 #include <stdlib.h>
 #include <string.h>
 
-enum { ENTRIES_MOST = 256, HEAD = 16, ENTRY = 8, IMAGE_4BPP = 0x40, IMAGE_8BPP = 0x41, CLUT = 0x23, CLUT_ENTRIES = 16, COLOURS_MOST = 250, SIDE_MOST = 256,
+enum { ENTRIES_MOST = 256, HEAD = 16, ENTRY = 8, IMAGE_4BPP = 0x40, IMAGE_8BPP = 0x41, CLUT = 0x23, CLUT_ENTRIES = 16, COLOURS_MOST = 250, SIDE_MOST = 256, GLASS_SIDE = 32,
        /* BGR555: pure green marks a tail light's lit area, which the PS1 game recolours in the race; ours is a dark red lamp */
        LAMP_KEY = 0x03E0, LAMP_RED = 18 | 2 << 5 | 3 << 10 };
 
@@ -76,6 +76,36 @@ static uint8_t *picture(const uint8_t *tex, size_t length, Palette *pal, int *w,
     if (lit) *lamps = mask;
     else free(mask);
     return out;
+}
+
+/* the palette index of `v`, or of the nearest colour it has when it is full */
+static int nearest_of(Palette *pal, uint32_t v)
+{
+    const int index = index_of(pal, v);
+    if (index >= 0) return index;
+    int best = 0, least = 1 << 30;
+    for (int i = 0; i < pal->count; i++) {
+        int far = 0;
+        for (int c = 0; c < 3; c++) {
+            const int d = (int)(pal->colour[i] >> (5 * c) & 31) - (int)(v >> (5 * c) & 31);
+            far += d * d;
+        }
+        if (far < least) least = far, best = i;
+    }
+    return best;
+}
+
+/* the windows: silver grey, light at the top and dark at the bottom with a soft streak of light across, as the original cars' glass */
+static void glass(uint8_t out[GLASS_SIDE * GLASS_SIDE], Palette *pal)
+{
+    for (int y = 0; y < GLASS_SIDE; y++)
+        for (int x = 0; x < GLASS_SIDE; x++) {
+            const int down = 108 * y / (GLASS_SIDE - 1);
+            const int off = abs(10 * x + 6 * y - 15 * GLASS_SIDE / 2), wide = 16 * GLASS_SIDE / 10;   /* tenths of a texel */
+            const int light = off < wide ? 50 * (wide - off) / wide : 0;
+            const int r = 176 - down + light, g = 178 - down + light, b = 184 - down + light;
+            out[y * GLASS_SIDE + x] = (uint8_t)nearest_of(pal, (uint32_t)(r >> 3 | g >> 3 << 5 | b >> 3 << 10));
+        }
 }
 
 /* entry `i` of the SHPP's `count` pictures: its bytes and their length up to the next one; 0 when it is past the end */
@@ -189,7 +219,8 @@ int od1_bank(const uint8_t *psh, size_t size, uint8_t **out, size_t *out_size, E
 {
     const uint32_t count = pictures_of(psh, size, err);
     if (count == 0) return 0;
-    ShpiDescEntry entries[ENTRIES_MOST + 2];
+    ShpiDescEntry entries[ENTRIES_MOST + 3];
+    uint8_t glazed[GLASS_SIDE * GLASS_SIDE];
     uint8_t *pixels[ENTRIES_MOST] = { 0 }, palette[SHPI_PALETTE_BYTES] = { 0 }, own[SHPI_PALETTE_BYTES];
     Palette pal = { { 0 }, 0 };
     memset(entries, 0, sizeof entries);
@@ -206,6 +237,11 @@ int od1_bank(const uint8_t *psh, size_t size, uint8_t **out, size_t *out_size, E
         e->block_size = SHPI_BLOCK_AUTO, e->dir_index = i + 2;
     }
     if (ok) {
+        glass(glazed, &pal);
+        ShpiDescEntry *g = &entries[count + 2];
+        memcpy(g->name, OD1_GLASS_PICTURE, 4);
+        g->type = 0x7b, g->width = g->height = GLASS_SIDE, g->data = glazed;
+        g->block_size = SHPI_BLOCK_AUTO, g->dir_index = count + 2;
         for (int i = 0; i < pal.count; i++)
             for (int c = 0; c < 3; c++) palette[3 * i + c] = (uint8_t)(((pal.colour[i] >> (5 * c)) & 31) << 3);
         /* 0xFA..0xFF as the PC's own cars have them: the lights and the see-through index */
@@ -221,7 +257,7 @@ int od1_bank(const uint8_t *psh, size_t size, uint8_t **out, size_t *out_size, E
         entries[1] = entries[0];
         memcpy(entries[1].name, "!xxx", 4);
         entries[1].type = 0x22, entries[1].misc[0] = 0, entries[1].data = own, entries[1].dir_index = 1;
-        ok = shpi_build(entries, count + 2, out, out_size, err);
+        ok = shpi_build(entries, count + 3, out, out_size, err);
     }
     for (uint32_t i = 0; i < count; i++) free(pixels[i]);
     return ok;
