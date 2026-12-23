@@ -327,8 +327,9 @@ static void draw_police(DriveHud *h, RaceState *race, CockpitSurfaces *s)
 {
     const CockpitPoliceOps ops = { s, police_free_bank, police_load, police_palette_read, police_palette_write,
                                    police_palette_bank, cockpit_select, police_movie };
-    const CockpitPoliceInputs in = { 0, race->stop_notice[0], (int16_t)resource_german(), 0, "",
-                                     drive_hud_view_clip_inputs(s->screen.pitch, s->screen.clip_bottom) };
+    HudViewClipInputs view_clip = drive_hud_view_clip_inputs(s->screen.pitch, s->screen.clip_bottom);
+    view_clip.unknown_4c5390 = race->phase;  /* a replay takes the 'R' pictures, fitted to the palette; 'D' writes theirs over the controls' colours (#1236) */
+    const CockpitPoliceInputs in = { 0, race->stop_notice[0], (int16_t)resource_german(), 0, "", view_clip };
     const int had = h->police.screen_bank != NULL;
     if (cockpit_police(&ops, &h->cockpit, &h->police, &h->hud, &in) != 0 && !had)
         port_log("drive_hud: no police screen\n");
