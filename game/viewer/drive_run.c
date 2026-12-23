@@ -390,6 +390,7 @@ static void run_frame(void *ctx, int32_t frame)
     if (drive_pause.paused_ms != 0) {  /* the timer stood still */
         r->base_ms += drive_pause.paused_ms;
         drive_pause.paused_ms = 0;
+        drive_input_read_keys(&drive_input);   /* port: the menu has been read since: the Esc that opened it is up, and the replay it starts must not take it */
     }
     if (drive_pause.quit) r->quit = 1, r->w->running = 0;
     {   /* port (test harness): drive_test_stall_ms, once, the whole loop and its transport held as by a stall of the machine */
