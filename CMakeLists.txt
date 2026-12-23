@@ -189,6 +189,7 @@ add_library(tnfs_core STATIC
     core/formats/od1_cockpit.c
     core/formats/cockpit_make.c
     core/formats/nfs3_dash.c
+    core/formats/nfs2_dash.c
     core/formats/od1_mesh.c
     core/formats/nfs2_geo.c
     core/formats/nfs2_model.c core/formats/nfs2_physics.c core/formats/race_record.c
@@ -2140,7 +2141,7 @@ if(NOT EMSCRIPTEN)
     if(NOT WIN32)
         add_test(NAME try_online_local COMMAND ${CMAKE_COMMAND} -DREPO=${CMAKE_SOURCE_DIR} -DWORK=${CMAKE_BINARY_DIR}/try_online_local -P ${CMAKE_SOURCE_DIR}/tests/try_online_local.cmake)
     endif()
-    foreach(name psd_mask live_wire live_frame qfs qfs_encode car_piece track_piece mesh_layout mesh_build shpi_build shpi_flat cfm_build car_import_layout obj_read car_steer car_check_wheels car_texture car_import car_kit_banks car_kit car_resize car_texture_add doc fsh ffn ico chunk mesh pbs pdn car_ai bnk tri tri_write tri_reverse tri_upgrade tsv png fileset shpi_exchange table_exchange tri_exchange wav engine_wav bnk_exchange mesh_exchange mesh_blender resource_exchange validate modpath slots track_gen track_frame psx_bigf psx_vag od1 od1_mesh od1_bank od1_dash od1_cockpit nfs3_dash car_bank_walk update_check usage zip patch mod_ini mod_ini_set mod_check mod_expand mod_no_cd mod_install edition_ini tournament_ini stock_content track_turned track_trace track_sides track_trace_sides track_trace_bank track_lanes track_trace_lanes track_trace_height track_trace_profile track_trace_fence track_trace_stretch track_trace_strip track_ring track_scenery track_object track_dress road_reshape nfs3_road nfs2_road nfs2_trk nfs2_art nfs2_objects nfs2_pick nfs2_place nfs3_frd nfs3_objects nfs3_surface fmm)
+    foreach(name psd_mask live_wire live_frame qfs qfs_encode car_piece track_piece mesh_layout mesh_build shpi_build shpi_flat cfm_build car_import_layout obj_read car_steer car_check_wheels car_texture car_import car_kit_banks car_kit car_resize car_texture_add doc fsh ffn ico chunk mesh pbs pdn car_ai bnk tri tri_write tri_reverse tri_upgrade tsv png fileset shpi_exchange table_exchange tri_exchange wav engine_wav bnk_exchange mesh_exchange mesh_blender resource_exchange validate modpath slots track_gen track_frame psx_bigf psx_vag od1 od1_mesh od1_bank od1_dash od1_cockpit nfs3_dash nfs2_dash car_bank_walk update_check usage zip patch mod_ini mod_ini_set mod_check mod_expand mod_no_cd mod_install edition_ini tournament_ini stock_content track_turned track_trace track_sides track_trace_sides track_trace_bank track_lanes track_trace_lanes track_trace_height track_trace_profile track_trace_fence track_trace_stretch track_trace_strip track_ring track_scenery track_object track_dress road_reshape nfs3_road nfs2_road nfs2_trk nfs2_art nfs2_objects nfs2_pick nfs2_place nfs3_frd nfs3_objects nfs3_surface fmm)
         add_executable(test_${name} tests/test_${name}.c)
         target_link_libraries(test_${name} PRIVATE tnfs_core)
         target_compile_options(test_${name} PRIVATE ${TNFS_WARNINGS})
@@ -2253,6 +2254,8 @@ foreach(name wheel_forces replay_fine fine_queue fine_steer added_gallery_tints 
     if(NOT WIN32)   # a sh script
         add_test(NAME studio_nfs2 COMMAND sh ${CMAKE_SOURCE_DIR}/tests/studio_nfs2.sh $<TARGET_FILE:tnfs-studio> $<TARGET_FILE:test_nfs2> $<TARGET_FILE:test_nfs2_model>
                  ${CMAKE_SOURCE_DIR}/original ${CMAKE_SOURCE_DIR}/data)
+        add_test(NAME studio_nfs2_dash COMMAND sh ${CMAKE_SOURCE_DIR}/tests/studio_nfs2_dash.sh $<TARGET_FILE:tnfs-studio> $<TARGET_FILE:test_nfs2> ${CMAKE_SOURCE_DIR}/original ${CMAKE_SOURCE_DIR}/data)
+        set_tests_properties(studio_nfs2_dash PROPERTIES TIMEOUT 120)
     endif()
     add_executable(od1_disc tests/od1_disc.c tests/iso_build.c)   # writes the made-up Over Drivin' PS1 disc studio_od1 lists
     target_compile_options(od1_disc PRIVATE ${TNFS_WARNINGS})

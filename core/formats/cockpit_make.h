@@ -18,6 +18,14 @@ typedef struct {
     double zero, per_100, sweep;
 } CockpitDial;
 
+/* A dial whose painted marks are not evenly spaced: turn[i] degrees from its zero at i x `step` hundreds of what it shows (rpm / 10 or
+ * km/h), straight between two, the last one's past them. */
+typedef struct {
+    const double *turn;
+    int count;
+    double step;
+} CockpitMarks;
+
 typedef struct {
     const uint8_t *screen;               /* RGBA, 640 x 480, see-through where the road shows */
     int frame_x, frame_y;                /* the wheel's frames' top left corner on the screen */
@@ -29,6 +37,7 @@ typedef struct {
     CockpitDial speedo, tach;            /* with a patch of the margin round each inside the screen */
     const int *mirror;                   /* left, top, right, bottom; NULL keeps the donor's box */
     int kmh;                             /* 1 a speedometer mark each 20 km/h, 0 each 10 mph */
+    const CockpitMarks *speedo_marks, *tach_marks;   /* NULL: even, per_100 apart */
 } CockpitMake;
 
 typedef struct {

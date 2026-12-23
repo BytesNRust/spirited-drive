@@ -8,6 +8,9 @@
 /* one dial unit's files, with `donor`, the DH bank of the piece's dash_from; `kmh` 1 for GDASH's */
 typedef int (*DashMake)(void *ctx, const uint8_t *donor, size_t donor_size, int kmh, CockpitFiles *out, ExchangeError *err);
 
+/* DIR/<stem>.png of a w x h RGBA picture to paint a wide dashboard on; frees `rgba`, which may be NULL (no memory). 1; 0 with `err`. */
+int dash_art_write(const char *dir, const char *stem, uint8_t *rgba, int w, int h, ExchangeError *err);
+
 /* The piece's four cockpit files, all or none, from the CD's dashboard in `data`; without `force` none when one is there already. `stem`, unless
  * NULL, takes the piece's. 1; 0 with `err`. */
 int piece_dash_write(const char *piece, const char *data, int force, DashMake make, void *ctx, char *stem, size_t stem_cap, ExchangeError *err);

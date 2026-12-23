@@ -91,15 +91,23 @@ static void indices_of(const uint8_t *rgba, size_t n, const uint8_t *pal6, uint8
         out[i] = rgba[4 * i + 3] >= FAM_SEEN_ALPHA ? nearest(pal6, rgba[4 * i], rgba[4 * i + 1], rgba[4 * i + 2]) : FAM_TRANSPARENT;
 }
 
+/* degrees from the zero at `hundreds` of what the dial shows */
+static double turned(const CockpitDial *dial, const CockpitMarks *marks, double hundreds)
+{
+    if (marks == NULL) return fmin(hundreds * dial->per_100, dial->sweep);
+    const double at = hundreds / marks->step;
+    if (at >= marks->count - 1) return marks->turn[marks->count - 1];
+    const int i = (int)at;
+    return marks->turn[i] + (at - i) * (marks->turn[i + 1] - marks->turn[i]);
+}
+
 /* a dial's points, relative to its patch at (x, y): a mark each `step` units (hundredths of what the dial turns by), then the needle's centre */
-static size_t dial_points(uint8_t *rec, const CockpitDial *dial, int marks, double step, int x, int y)
+static size_t dial_points(uint8_t *rec, const CockpitDial *dial, const CockpitMarks *painted, int marks, double step, int x, int y)
 {
     memset(rec, 0, 8);
     rec[0] = POINTS, rec[4] = (uint8_t)(marks + 1);
     for (int i = 0; i <= marks; i++) {
-        double turn = i * step * dial->per_100;
-        if (turn > dial->sweep) turn = dial->sweep;
-        const double angle = (dial->zero + turn) * 3.14159265358979323846 / 180.0;
+        const double angle = (dial->zero + turned(dial, painted, i * step)) * 3.14159265358979323846 / 180.0;
         const long px = i < marks ? lround(dial->x + dial->radius * cos(angle)) : dial->x;
         const long py = i < marks ? lround(dial->y + dial->radius * sin(angle)) : dial->y;
         put32(rec + 8 + 8 * i, (uint32_t)(px - x)), put32(rec + 12 + 8 * i, (uint32_t)(py - y));
@@ -234,7 +242,7 @@ int cockpit_make(const CockpitMake *in, const uint8_t *donor_bytes, size_t donor
         e[n] = shape_of(g == 0 ? "tach" : "sped", side, side, x, y, patch);
         /* 1024 rpm a mark; 20 km/h, or 10 mph, a mark */
         const int marks = g == 0 ? TACH_MARKS : in->kmh ? KMH_MARKS : MPH_MARKS;
-        e[n].tail = dial_rec[g], e[n].tail_len = dial_points(dial_rec[g], dial, marks, g == 0 ? 1.024 : in->kmh ? 0.2 : 0.16093, x, y), n++;
+        e[n].tail = dial_rec[g], e[n].tail_len = dial_points(dial_rec[g], dial, g == 0 ? in->tach_marks : in->speedo_marks, marks, g == 0 ? 1.024 : in->kmh ? 0.2 : 0.16093, x, y), n++;
     }
     for (size_t i = 0; ok && i < sizeof BORROWED / sizeof BORROWED[0]; i++) {
         if (donor_shape(donor, BORROWED[i]) == NULL) continue;

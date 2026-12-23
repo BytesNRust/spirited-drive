@@ -1,6 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 #include "studio/dash_piece.h"
 
+#include "formats/png.h"
 #include "formats/car_piece.h"
 #include "formats/slots.h"
 #include "studio/car_card.h"
@@ -51,5 +52,16 @@ int piece_dash_write(const char *piece, const char *data, int force, DashMake ma
         ok = fsio_write_file(full, i % 2 == 0 ? c->fsh : c->fmm, i % 2 == 0 ? c->fsh_size : c->fmm_size, 1, err);
     }
     cockpit_files_free(&made[0]), cockpit_files_free(&made[1]);
+    return ok;
+}
+
+int dash_art_write(const char *dir, const char *stem, uint8_t *rgba, int w, int h, ExchangeError *err)
+{
+    char path[1400];
+    snprintf(path, sizeof path, "%s/%s.png", dir, stem);
+    uint8_t *png = NULL;
+    size_t n = 0;
+    const int ok = rgba != NULL && png_write_rgba(rgba, w, h, &png, &n) == PNG_OK ? fsio_write_file(path, png, n, 1, err) : (exchange_fail(err, "out of memory"), 0);
+    free(rgba), free(png);
     return ok;
 }
