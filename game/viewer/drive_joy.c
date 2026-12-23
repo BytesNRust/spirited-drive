@@ -278,6 +278,7 @@ static void torque(void *user, int32_t torque, int32_t centring)
     if (!quiet() && platform_forces_wheel()) platform_forces_torque(torque, centring);
 }
 static void release(void *user) { race_buffet(user, 0); }
+static int32_t on_wheel(void *user) { (void)user; return platform_forces_wheel(); }
 
 static void vibration(void *user, int32_t axis, int32_t a, int32_t b, int32_t c)
 {
@@ -341,6 +342,7 @@ void drive_joy_install(RaceState *race)
     race->sounds.slip = slip;
     race->sounds.torque = torque;   /* the device is asked when it sends: a wheel picked later in the race takes it, a stick and a pad ignore it */
     race->sounds.force_release = release;
+    race->sounds.wheel = on_wheel;
     race->sounds.vibration = vibration;
     race->sounds.vibration_clear = vibration_clear;
     race->sounds.forces_enable = enable;

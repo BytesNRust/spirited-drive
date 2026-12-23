@@ -5,6 +5,7 @@
 #include "formats/tri.h"
 #include "game/race/car_crash.h"
 #include "game/race/car_load.h"
+#include "game/race/race_forces.h"
 #include "game/race/race_sim.h"
 
 #include <stdio.h>
@@ -103,6 +104,30 @@ static int speed_lost(const Tri *tri, const char *simdata, int moon, int slot)
     return LAUNCH - car->velocity_y;
 }
 
+static int tones, buffets;
+static void count_tone(void *user, int32_t a, int32_t b, int32_t c) { (void)user, (void)a, (void)b, (void)c, tones++; }
+static void count_buffeting(void *user, int32_t level) { (void)user, (void)level, buffets++; }
+static int32_t on_a_wheel(void *user) { (void)user; return 1; }
+static void kick_felt(void *user, int32_t speed, int32_t kick) { (void)speed, (void)kick, race_buffet(user, 1); }
+
+/* a whole crash on a wheel (the player's car, kicked as a collision kicks it): jolts at the hit and as it comes down, no buffeting */
+static int wheel_crash(const Tri *tri, const char *simdata)
+{
+    if (speed_lost(tri, simdata, 0, 0) <= 0) return 0;   /* leaves the player's car crashing, in the air */
+    RaceState *race = &sim.race;
+    Car *car = race->cars[0];
+    race->effects = 1;
+    race->sounds.tone = count_tone;
+    race->sounds.buffet = kick_felt;
+    race->sounds.buffeting = count_buffeting;
+    race->sounds.wheel = on_a_wheel;
+    tones = buffets = 0;
+    car_crash_kick(car, race);
+    for (int t = 0; t < 2000 && car->physics == PHYSICS_CRASH; t++) race_sim_tick(&sim, 0);
+    printf("a crash on a wheel: %d jolts, %d buffetings\n", tones, buffets);
+    return tones >= 2 && buffets == 0;
+}
+
 static int check(const Tri *tri, const char *simdata, int slot, const char *who)
 {
     const int exe = speed_lost(tri, simdata, 0, slot), moon = speed_lost(tri, simdata, 1, slot);
@@ -149,6 +174,7 @@ int main(int argc, char **argv)
     int ok = 1;
     ok &= check(&tri, argv[1], 0, "the player's car");
     ok &= check(&tri, argv[1], 1, "the computer rival");
+    ok &= wheel_crash(&tri, argv[1]);
     free(file);
     return ok ? 0 : 1;
 }

@@ -10,6 +10,7 @@
 #include "game/race/car_walls.h"
 #include "game/race/crash_trail.h"
 #include "game/race/pursuit.h"
+#include "game/race/race_forces.h"
 #include "game/race/rigid_body.h"
 
 #include "game/sys/fixed_math.h"
@@ -372,6 +373,7 @@ static void crash_sound(Car *car, RaceState *race, const RigidBody *b, const RbC
     const int32_t note = b->matrix[4] > TIPPED ? NOTE_TIPPED : NOTE_LEVEL;
     car->skid_rear = note << 8 | 1;
     if (race->crash_sound_level >= loudest) return;
+    if (race->viewed == car->index) race_bounce_jolt(race);   /* port (wheel_forces): each blow felt on a wheel */
     const int32_t at[3] = { car->x, car->y, car->z };
     int32_t angle, distance;
     race_sound_position(race, at, &angle, &distance);

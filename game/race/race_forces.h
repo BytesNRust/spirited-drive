@@ -32,6 +32,10 @@ void race_wall_jolt(const RaceState *race, int32_t hit, int right);
  * The race's buffet op is it with 1, force_release with 0. */
 void race_buffet(RaceState *race, int32_t on);
 
+/* port (wheel_forces): a wheel has no buffeting in a crash (an endless shake until the car is back on the road): race_buffet gives it one jolt, and this one for each
+ * blow the tumbling car takes. Nothing on a stick or a pad, or when the race has no effects. */
+void race_bounce_jolt(const RaceState *race);
+
 /* port (replay_no_ffb): 1 when the stick stays still: the flag is on and a replay plays: a replay file (race->replay) or the replay of the race's own menu (the race records, unknown_512f78 above -2). The exe shakes it in a replay as in a race. */
 int race_forces_replay_silent(const RaceState *race, int replay_no_ffb);
 /* port (replay_no_ffb): the rising edge of `now` against `*was` (which it updates): 1 the moment the replay begins to be silent, so the effects already running are cleared once. */
