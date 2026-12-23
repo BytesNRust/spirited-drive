@@ -4,7 +4,7 @@
 #include <string.h>
 
 enum { FILE_HEADER = 28, MAX_BLOCKS = 500, BLOCK_HEAD = 12 + 4 * 12, NEIGHBOURS = 0x12C * 4, COUNTS = 8, VERTEX = 12, VERTEX_SHADE = 4,
-       POLYGON = 14, POLYGON_DATA = 8, SURFACE_AT = 1, CHUNKS = 7, FINE_FIRST = 4, FINE_LAST = 5, OBJECT_CHUNKS = 4, OBJECT_PLACED = 4, OBJECT_ANIMATED = 3, KEYFRAME = 20,
+       POLYGON = 14, POLYGON_DATA = 8, SURFACE_AT = 1, CHUNKS = 7, FINE_FIRST = 4, FINE_LAST = 5, LANE_CHUNK = 6, OBJECT_CHUNKS = 4, OBJECT_PLACED = 4, OBJECT_ANIMATED = 3, KEYFRAME = 20,
        TEXTURE = 47 };
 
 /* the file read from front to back; a read past its end sets `bad` and returns NULL (or 0) from then on */
@@ -66,14 +66,14 @@ static void read_block(Cursor *c, Block *block)
 }
 
 /* appends `count` polygons of `block` (`finest`: they have their surfaces); 0 when a corner is not one of its vertices, or out of memory */
-static int add_quads(Nfs3Frd *frd, const Block *block, const uint8_t *polygons, uint32_t count, int finest)
+static int add_quads(Nfs3Quad **list, int *n, const Block *block, const uint8_t *polygons, uint32_t count, int finest)
 {
-    Nfs3Quad *grown = realloc(frd->quads, ((size_t)frd->quad_count + count) * sizeof *grown);
+    Nfs3Quad *grown = realloc(*list, ((size_t)*n + count) * sizeof *grown);
     if (grown == NULL) return 0;
-    frd->quads = grown;
+    *list = grown;
     for (uint32_t i = 0; i < count; ++i) {
         const uint8_t *p = polygons + (size_t)i * POLYGON;
-        Nfs3Quad *q = &frd->quads[frd->quad_count];
+        Nfs3Quad *q = &grown[*n];
         for (int k = 0; k < 4; ++k) {
             const uint32_t v = u16(p + 2 * k);
             if (v >= block->count) return 0;
@@ -83,7 +83,7 @@ static int add_quads(Nfs3Frd *frd, const Block *block, const uint8_t *polygons, 
         q->texture_flags = u16(p + 10);
         q->flags = p[12];
         q->surface = finest && i < block->surface_count ? block->surfaces[(size_t)i * POLYGON_DATA + SURFACE_AT] : 0;
-        ++frd->quad_count;
+        ++*n;
     }
     return 1;
 }
@@ -162,7 +162,8 @@ static int read_polygons(Cursor *c, const Block *block, Nfs3Frd *frd)
         if (next_u32(c) != count) return 0;
         const uint8_t *polygons = take(c, (uint64_t)count * POLYGON);
         if (polygons == NULL) return 0;
-        if (chunk >= FINE_FIRST && chunk <= FINE_LAST && !add_quads(frd, block, polygons, count, chunk == FINE_FIRST)) return 0;
+        if (chunk >= FINE_FIRST && chunk <= FINE_LAST && !add_quads(&frd->quads, &frd->quad_count, block, polygons, count, chunk == FINE_FIRST)) return 0;
+        if (chunk == LANE_CHUNK && !add_quads(&frd->marks, &frd->mark_count, block, polygons, count, 0)) return 0;
     }
     for (int chunk = 0; chunk < OBJECT_CHUNKS; ++chunk) {
         if (next_u32(c) == 0) continue;
@@ -231,6 +232,12 @@ static int read_textures(Cursor *c, Nfs3Frd *frd)
     }
     for (int i = 0; i < frd->quad_count; ++i)
         if (frd->quads[i].texture >= count) return 0;
+    int marks = 0;
+    for (int i = 0; i < frd->mark_count; ++i) {
+        if (frd->marks[i].texture >= count) return 0;
+        if (frd->textures[frd->marks[i].texture].lane) frd->marks[marks++] = frd->marks[i];
+    }
+    frd->mark_count = marks;
     for (int i = 0; i < frd->object_count; ++i)
         for (int p = 0; p < frd->objects[i].polygon_count; ++p)
             if (frd->objects[i].polygons[p].texture >= count) return 0;
@@ -275,6 +282,7 @@ void nfs3_frd_free(Nfs3Frd *frd)
     for (int i = 0; i < frd->object_count; ++i) free(frd->objects[i].vertices), free(frd->objects[i].polygons);
     free(frd->objects);
     free(frd->quads);
+    free(frd->marks);
     free(frd->textures);
     memset(frd, 0, sizeof *frd);
 }

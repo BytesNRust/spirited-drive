@@ -11,6 +11,8 @@
 #include <stddef.h>
 #include <stdint.h>
 
+enum { TRACK_DRESS_ACROSS = 16 };   /* the places across a strip a lane mark can take, from its inner edge */
+
 enum { TRACK_DRESS_LEAST = 6 };   /* two banks of three: the game takes a stage with fewer for a circuit */
 
 typedef struct {
@@ -21,6 +23,10 @@ typedef struct {
     void *context;
     /* 1 when a face stands at (x, z) about near_y: its picture and height in metres; NULL: no fences */
     int (*wall)(void *context, double x, double z, double near_y, unsigned *picture, double *height_m);
+    /* the kind (1..255) of the lane mark painted at (x, z) about near_y, 0 with none; NULL: none */
+    int (*mark)(void *context, double x, double z, double near_y);
+    /* the picture `picture` with the marks of `paint` (a kind or 0 at each place across) laid over it: the same number for the same two */
+    unsigned (*marked)(void *context, unsigned picture, const uint8_t paint[TRACK_DRESS_ACROSS]);
 } TrackDressGround;
 
 enum { TRACK_DRESS_FENCES = 4 };   /* the fence byte's slots 0..3: FAM banks 10 (letter C) and 11 (A, B, C) */

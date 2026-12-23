@@ -60,7 +60,7 @@ static void make(File *f, int texture, int vertex)
         chunk(f, 2, 1);                                                /* chunk 4: finest */
         if (b == 1) put_u32(f, 1), put_u32(f, 1), polygon(f, vertex, 1, 2, 3, texture, 0, 0);
         else chunk(f, 0, 0);
-        chunk(f, 1, 0);                                                /* lanes */
+        chunk(f, 1, b == 0 ? 1 : 0);                                   /* lanes: block 0's wears a lane's picture */
         for (int o = 0; o < 4; ++o) {
             if (b || o) { put_u32(f, 0); continue; }
             put_u32(f, 1), put_u32(f, 2);                               /* one polygon among two objects */
@@ -97,7 +97,7 @@ static int refused(const File *f, size_t size)
     ExchangeError err = {0};
     const int ok = nfs3_frd_read(cut, size, &frd, &err);
     free(cut);
-    const int empty = frd.quads == NULL && frd.textures == NULL && frd.objects == NULL;
+    const int empty = frd.quads == NULL && frd.marks == NULL && frd.textures == NULL && frd.objects == NULL;
     nfs3_frd_free(&frd);
     return !ok && empty && err.message[0] != '\0';
 }
@@ -122,6 +122,8 @@ int main(void)
         CHECK(frd.textures[0].lane == 0 && frd.textures[0].bitmap == 5);
         CHECK(frd.quads[0].surface == 0x41 && q->surface == 0x42 && frd.quads[4].surface == 0);    /* chunk 5 says none */
         CHECK(frd.object_count == 3);
+        /* the lane marks apart: chunk 6's quads with a lane's picture */
+        CHECK(frd.mark_count == 1 && frd.marks[0].texture == 1 && frd.marks[0].corner[0][0] == 0 && frd.marks[0].corner[3][0] == 3);
     }
     if (ok && frd.object_count == 3) {
         /* a block's own: the corners are its vertices, said from the middle of their foot */

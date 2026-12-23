@@ -2,7 +2,7 @@
  * quads and the textures they wear. Coordinates are the .COL's (formats/nfs3_road.h): metres, y up.
  *
  * The file (little endian): 28 bytes, u32 block count - 1; then the blocks' vertex data, then their polygons (7 chunks a block: 4 and 5 are the finest road
- * and terrain, the rest coarser copies and lane marks), then the objects (4 x blocks + 1 lists), then the texture table. */
+ * and terrain, 6 the lane marks, the rest coarser copies), then the objects (4 x blocks + 1 lists), then the texture table. */
 #ifndef TNFS_NFS3_FRD_H
 #define TNFS_NFS3_FRD_H
 
@@ -41,6 +41,8 @@ typedef struct {
 typedef struct {
     Nfs3Quad *quads;
     int quad_count;
+    Nfs3Quad *marks;                /* the lane marks: narrow quads laid over the road, their textures lane ones */
+    int mark_count;
     Nfs3Texture *textures;
     int texture_count;
     Nfs3Object *objects;            /* what stands beside the road: the blocks' own and the ones listed after them */
