@@ -197,12 +197,12 @@ static void test_the_conditions_words(void)
 
 /* the block drawn: right edge on `right`, the second line centred under the first and RECORD_CONDITIONS_GAP rows under its letters at
  * every size, the block's letters centred on the row's capitals; a fake font whose capitals fill rows 4..18 at full size */
-static struct { char text[4][16]; int32_t x[4], y[4], num[4], den[4]; int n; } pen_drawn;
+static struct { char text[4][24]; int32_t x[4], y[4], num[4], den[4]; int n; } pen_drawn;
 static void pen_text(void *ctx, const char *text, int32_t x, int32_t y, int32_t num, int32_t den)
 {
     (void)ctx;
     if (pen_drawn.n >= 4) return;
-    snprintf(pen_drawn.text[pen_drawn.n], 16, "%s", text);
+    snprintf(pen_drawn.text[pen_drawn.n], sizeof pen_drawn.text[0], "%s", text);
     pen_drawn.x[pen_drawn.n] = x, pen_drawn.y[pen_drawn.n] = y, pen_drawn.num[pen_drawn.n] = num, pen_drawn.den[pen_drawn.n] = den;
     pen_drawn.n++;
 }
@@ -327,6 +327,76 @@ static void test_the_cheat_block_before(void)
     CHECK_EQ_INT(pen_drawn.n, 0);
 }
 
+/* port: what the settings changed in the race's field, police over traffic; the marks keep the conditions they had */
+static void field_lines(int police, int traffic, int count, const char *first, const char *second)
+{
+    char a[16], b[16];
+    const RecordMarks plain = race_records_conditions_of(1, 0, 1, 3, 1, 1, 1);
+    const RecordMarks m = race_records_field_noted(plain, police, traffic);
+    CHECK_EQ_INT(record_field_lines(m, a, b, sizeof a), count);
+    CHECK(strcmp(a, first) == 0 && strcmp(b, second) == 0);
+    char c[16], d[16], e[16], f[16];
+    record_conditions_lines(plain, c, d, sizeof c);
+    record_conditions_lines(m, e, f, sizeof e);
+    CHECK(strcmp(c, e) == 0 && strcmp(d, f) == 0);
+}
+
+static void test_the_field_words(void)
+{
+    field_lines(RECORD_POLICE_ORIGINAL, RECORD_TRAFFIC_ORIGINAL, 0, "", "");
+    field_lines(RECORD_POLICE_OFF, RECORD_TRAFFIC_ORIGINAL, 1, "NO COPS", "");
+    field_lines(RECORD_POLICE_PURSUIT, RECORD_TRAFFIC_ORIGINAL, 1, "PURSUIT", "");
+    field_lines(RECORD_POLICE_ORIGINAL, RECORD_TRAFFIC_LESS, 1, "LESS CARS", "");
+    field_lines(RECORD_POLICE_OFF, RECORD_TRAFFIC_NONE, 2, "NO COPS", "NO CARS");
+    RecordMarks unknown = { 0, 0, 0, 0 };
+    char a[16], b[16];
+    CHECK_EQ_INT(record_field_lines(unknown, a, b, sizeof a), 0);
+}
+
+/* Best Times: what one row says, ending on `right` at the row's size, its left edge returned (where the name ends) */
+static int32_t row_tags(int cheats, int police, int traffic, const char *first, const char *second, int num, int den)
+{
+    const ConditionsPen pen = { NULL, pen_text, pen_width, pen_ink };
+    const RecordMarks m = race_records_field_noted(race_records_conditions_of(0, 0, 0, 0, 1, 1, 1), police, traffic);
+    memset(&pen_drawn, 0, sizeof pen_drawn);
+    const int32_t left = record_row_tags_before(cheats, m, 274, ROW, &pen);
+    const int lines = (first[0] != '\0') + (second[0] != '\0');
+    CHECK_EQ_INT(pen_drawn.n, lines);
+    if (lines > 0 && strcmp(pen_drawn.text[0], first) != 0) fprintf(stderr, "first line \"%s\"\n", pen_drawn.text[0]);
+    if (lines > 0) CHECK(strcmp(pen_drawn.text[0], first) == 0 && pen_drawn.num[0] == num && pen_drawn.den[0] == den);
+    if (lines > 1 && strcmp(pen_drawn.text[1], second) != 0) fprintf(stderr, "second line \"%s\"\n", pen_drawn.text[1]);
+    if (lines > 1) CHECK(strcmp(pen_drawn.text[1], second) == 0 && pen_drawn.num[1] == num && pen_drawn.den[1] == den);
+    return left;
+}
+
+/* one block of four places, the police and the traffic before the cheats; with no room for all, the last says how many are left.
+ * It is never wider than the widest block of cheats alone ("NITRO EXPLODE" at 1/2): smaller lettering instead. */
+static void test_the_row_tags(void)
+{
+    const int all = EXTRAS_MARK_NITRO | EXTRAS_MARK_EXPLODE | EXTRAS_MARK_TURBO | EXTRAS_MARK_LUNAR;
+    CHECK_EQ_INT(row_tags(0, RECORD_POLICE_ORIGINAL, RECORD_TRAFFIC_ORIGINAL, "", "", 0, 0), 274);
+    CHECK_EQ_INT(row_tags(all, RECORD_POLICE_ORIGINAL, RECORD_TRAFFIC_ORIGINAL, "NITRO EXPLODE", "TURBO LUNAR", 1, 2), 274 - 104);
+    CHECK_EQ_INT(row_tags(0, RECORD_POLICE_OFF, RECORD_TRAFFIC_NONE, "NO COPS", "NO CARS", 1, 2), 274 - 56);
+    CHECK_EQ_INT(row_tags(EXTRAS_MARK_NITRO, RECORD_POLICE_OFF, RECORD_TRAFFIC_ORIGINAL, "NO COPS NITRO", "", 1, 2), 274 - 104);
+    CHECK_EQ_INT(row_tags(EXTRAS_MARK_NITRO | EXTRAS_MARK_LUNAR, RECORD_POLICE_OFF, RECORD_TRAFFIC_NONE, "NO COPS NO CARS", "NITRO LUNAR", 2, 5), 274 - 96);
+    row_tags(all, RECORD_POLICE_OFF, RECORD_TRAFFIC_ORIGINAL, "NO COPS NITRO", "EXPLODE +2", 1, 2);
+    row_tags(all, RECORD_POLICE_OFF, RECORD_TRAFFIC_NONE, "NO COPS NO CARS", "NITRO +3", 2, 5);
+    row_tags(all, RECORD_POLICE_PURSUIT, RECORD_TRAFFIC_LESS, "PURSUIT LESS CARS", "NITRO +3", 1, 3);
+}
+
+/* a name beside the words is cut to what is left, whole letters, never past it (the exe's text_fit keeps seven and one over) */
+static void test_a_name_beside_the_words_is_cut_to_its_room(void)
+{
+    const ConditionsPen pen = { NULL, pen_text, pen_width, pen_ink };
+    char out[16];
+    record_name_cut("CHRISTOPHER", 176, &pen, out, sizeof out);   /* 16 a letter */
+    CHECK(strcmp(out, "CHRISTOPHER") == 0);
+    record_name_cut("CHRISTOPHER", 100, &pen, out, sizeof out);
+    CHECK(strcmp(out, "CHRIST") == 0);
+    record_name_cut("MAX", 0, &pen, out, sizeof out);
+    CHECK(strcmp(out, "") == 0);
+}
+
 int main(void)
 {
     test_the_conditions_block();
@@ -341,5 +411,8 @@ int main(void)
     test_the_cheat_words();
     test_the_cheat_block();
     test_the_cheat_block_before();
+    test_the_field_words();
+    test_the_row_tags();
+    test_a_name_beside_the_words_is_cut_to_its_room();
     return TEST_REPORT();
 }

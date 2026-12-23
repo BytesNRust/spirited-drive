@@ -104,6 +104,13 @@ RecordMarks race_records_conditions_of(int weather, int snow, int wet, int light
     return m;
 }
 
+RecordMarks race_records_field_noted(RecordMarks m, int police, int traffic)
+{
+    m.weather |= (uint8_t)(police << RECORD_WEATHER_POLICE_SHIFT & RECORD_WEATHER_POLICE);
+    m.time |= (uint8_t)(traffic << RECORD_TIME_TRAFFIC_SHIFT & RECORD_TIME_TRAFFIC);
+    return m;
+}
+
 int race_records_original_time(int time_of_day)
 {
     enum { DAY = 0, DAWN = 1, DUSK = 2 };   /* port_settings.h's LIGHT_TIME_* */

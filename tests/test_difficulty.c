@@ -4,6 +4,7 @@
 #include "game/race/difficulty.h"
 #include "game/race/race_replay_image.h"
 #include "game/race/race_sim.h"
+#include "game/sys/race_records.h"
 #include "test.h"
 
 #include <string.h>
@@ -114,6 +115,35 @@ static void test_field_settings(void)
     CHECK_EQ_INT(race_field_settings(&f, TRAFFIC_AMOUNT_NONE, 1, 0), 0);
 }
 
+/* each row of the records notes what the settings changed (owner 2026-12-23): police off or in pursuit, less or no traffic; nothing for
+ * a count the race does not have, nor on a link */
+static void test_field_changes_are_noted(void)
+{
+    RaceField f = { .race_type = 1 };
+    race_field_counts(&f, 1, 1, 0, 0);
+    race_field_settings(&f, TRAFFIC_AMOUNT_ORIGINAL, 0, 0);
+    CHECK_EQ_INT(f.port_police_note, RECORD_POLICE_ORIGINAL);
+    CHECK_EQ_INT(f.port_traffic_note, RECORD_TRAFFIC_ORIGINAL);
+    race_field_settings(&f, TRAFFIC_AMOUNT_LESS, 1, 0);
+    CHECK_EQ_INT(f.port_police_note, RECORD_POLICE_OFF);
+    CHECK_EQ_INT(f.port_traffic_note, RECORD_TRAFFIC_LESS);
+    race_field_counts(&f, 1, 1, 0, 0);
+    race_field_settings(&f, TRAFFIC_AMOUNT_NONE, 0, 0);
+    CHECK_EQ_INT(f.port_traffic_note, RECORD_TRAFFIC_NONE);
+    race_field_counts(&f, 1, 1, 0, 0);
+    race_field_settings(&f, TRAFFIC_AMOUNT_ORIGINAL, 0, 0);
+    race_field_pursuit(&f, 1, 0);
+    CHECK_EQ_INT(f.port_police_note, RECORD_POLICE_PURSUIT);
+    race_field_counts(&f, 0, 0, 4, 0);
+    race_field_settings(&f, TRAFFIC_AMOUNT_NONE, 1, 0);
+    CHECK_EQ_INT(f.port_police_note, RECORD_POLICE_ORIGINAL);
+    CHECK_EQ_INT(f.port_traffic_note, RECORD_TRAFFIC_ORIGINAL);
+    race_field_counts(&f, 1, 1, 0, 0);
+    race_field_settings(&f, TRAFFIC_AMOUNT_NONE, 1, 1);
+    CHECK_EQ_INT(f.port_police_note, RECORD_POLICE_ORIGINAL);
+    CHECK_EQ_INT(f.port_traffic_note, RECORD_TRAFFIC_ORIGINAL);
+}
+
 /* a race whose field was eased keeps no record, as one that is not Original */
 static void test_eased_field_keeps_no_record(void)
 {
@@ -199,6 +229,7 @@ int main(void)
     test_easy();
     test_hard();
     test_field_settings();
+    test_field_changes_are_noted();
     test_eased_field_keeps_no_record();
     test_forcing();
     test_stamp();

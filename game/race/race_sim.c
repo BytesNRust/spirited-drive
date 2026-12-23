@@ -1,3 +1,4 @@
+#include "game/sys/race_records.h"
 #include "game/race/race_sim.h"
 #include "formats/race_stage.h"
 #include "game/race/track_traits.h"
@@ -129,11 +130,15 @@ void race_field_counts(RaceField *field, int traffic, int police, uint32_t track
 
 int race_field_settings(RaceField *field, int traffic_amount, int no_police, int linked)
 {
+    field->port_police_note = RECORD_POLICE_ORIGINAL;
+    field->port_traffic_note = RECORD_TRAFFIC_ORIGINAL;
     if (linked) return 0;
     const int traffic = field->traffic, cops = field->cops;
     if (traffic_amount == TRAFFIC_AMOUNT_NONE) field->traffic = 0;
     else if (traffic_amount == TRAFFIC_AMOUNT_LESS && field->traffic > TRAFFIC_LESS_CARS) field->traffic = TRAFFIC_LESS_CARS;
     if (no_police) field->cops = 0;
+    if (field->traffic != traffic) field->port_traffic_note = field->traffic == 0 ? RECORD_TRAFFIC_NONE : RECORD_TRAFFIC_LESS;
+    if (field->cops != cops) field->port_police_note = RECORD_POLICE_OFF;
     return field->traffic != traffic || field->cops != cops;
 }
 
@@ -141,6 +146,7 @@ int race_field_pursuit(RaceField *field, int pursuit, int linked)
 {
     if (linked || !pursuit || field->cops != 1) return 0;
     field->cops = RACE_POLICE_MOST;
+    field->port_police_note = RECORD_POLICE_PURSUIT;
     if (field->traffic > RACE_CARS - 2 - RACE_POLICE_MOST) field->traffic = RACE_CARS - 2 - RACE_POLICE_MOST;
     return 1;
 }
