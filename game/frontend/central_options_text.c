@@ -13,7 +13,7 @@
  * first, since the row is redrawn over itself when the selection moves */
 void central_options_plus_text(void *ctx, int32_t style_id, const char *text, int32_t x, int32_t y)
 {
-    enum { MARGIN = 2, SHADOW_ROOM = 6 };
+    enum { MARGIN = 2, SHADOW_ROOM = 12 };
     static int32_t bank;
     static uint32_t bank_mods;   /* port (dep59): the mods' generation the bank was read under (a mod's options.qfs may replace it: mod_set.h) */
     (void)ctx;
@@ -33,5 +33,5 @@ void central_options_plus_text(void *ctx, int32_t style_id, const char *text, in
                          .payload_size = sizeof rgb };
     if (pal != NULL && fsh_palette_rgb(&e, rgb) == FSH_OK) text_build_styles_from(rgb);
     text_select((TextStyle)style_id);
-    text_draw_smooth(text, x, y, 1, 1);
+    text_draw_item(text, x, y, 1, 1);
 }

@@ -76,6 +76,24 @@ static void test_the_header(void)
     CHECK_EQ_INT(text_soft_last_row(m, 8, 8), -1);
 }
 
+/* a menu item's shadow as the CD's art has it: the hard 2 px under the letters and, further down-right, a soft one that
+ * thins out; nothing up-left */
+static void test_the_items_shadow(void)
+{
+    enum { W = 32, H = 32 };
+    uint8_t m[W * H] = { 0 };
+    for (int y = 4; y < 14; y++)
+        for (int x = 4; x < 14; x++) m[y * W + x] = 15;
+    CHECK_EQ_INT(text_soft_item_shadow(m, W, H, 15, 15), TEXT_SOFT_SHADOW_LEVEL);   /* the hard part */
+    const int near = text_soft_item_shadow(m, W, H, 17, 17), far = text_soft_item_shadow(m, W, H, 20, 20);
+    CHECK_EQ_INT(text_soft_shadow(m, W, H, 17, 17), 0);
+    CHECK(near >= 4 && near < TEXT_SOFT_SHADOW_LEVEL);
+    CHECK(far > 0 && far < near);
+    CHECK_EQ_INT(text_soft_item_shadow(m, W, H, 13 + TEXT_SOFT_ITEM_REACH + 1, 13 + TEXT_SOFT_ITEM_REACH + 1), 0);
+    CHECK_EQ_INT(text_soft_item_shadow(m, W, H, 2, 2), 0);
+    CHECK_EQ_INT(text_soft_item_shadow(m, W, H, 17, 2), 0);
+}
+
 /* the grain: about a quarter of the pixels, the same each time */
 static void test_the_grain(void)
 {
@@ -93,6 +111,7 @@ int main(void)
     test_the_shadow_follows_the_coverage();
     test_the_titles_shadow();
     test_the_header();
+    test_the_items_shadow();
     test_the_grain();
     return TEST_REPORT();
 }

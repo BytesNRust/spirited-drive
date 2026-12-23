@@ -28,6 +28,18 @@ int text_soft_shadow(const uint8_t *mask, int w, int h, int x, int y)
     return (coverage * TEXT_SOFT_SHADOW_LEVEL + 7) / 15;
 }
 
+int text_soft_item_shadow(const uint8_t *mask, int w, int h, int x, int y)
+{
+    enum { SIDE = 2 * TEXT_SOFT_ITEM_BLUR + 1 };
+    int sum = 0;
+    for (int j = y - TEXT_SOFT_ITEM_REACH; j <= y - TEXT_SOFT_ITEM_OFFSET + TEXT_SOFT_ITEM_BLUR; j++)
+        for (int i = x - TEXT_SOFT_ITEM_REACH; i <= x - TEXT_SOFT_ITEM_OFFSET + TEXT_SOFT_ITEM_BLUR; i++)
+            if (i >= 0 && j >= 0 && i < w && j < h) sum += mask[j * w + i];
+    const int soft = (sum + SIDE * SIDE / 2) / (SIDE * SIDE), hard = text_soft_shadow(mask, w, h, x, y);
+    const int dark = soft > hard ? soft : hard;
+    return dark < TEXT_SOFT_SHADOW_LEVEL ? dark : TEXT_SOFT_SHADOW_LEVEL;
+}
+
 int text_soft_title_shadow(const uint8_t *mask, int w, int h, int x, int y)
 {
     static const int LEVEL[TEXT_SOFT_SHADOW_DEPTH + 1] = { 0, TEXT_SOFT_TITLE_HARD_LEVEL, TEXT_SOFT_TITLE_SOFT_LEVEL };

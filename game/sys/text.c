@@ -321,22 +321,27 @@ static void draw_soft(const uint8_t *mask, int mw, int mh, int left, int top,
     }
 }
 
-static void smooth(const char *text, int x, int y, int num, int den, int rim_allowed)
+enum { PAD_SMOOTH = 1 + TEXT_SOFT_SHADOW_DEPTH };
+
+/* port: `shadow_of` is how the shadow is cast and `reach` how many pixels past the letters it shows */
+static void smooth(const char *text, int x, int y, int num, int den, int rim_allowed,
+                   int (*shadow_of)(const uint8_t *mask, int w, int h, int x, int y), int reach)
 {
     enum { PAD = 1 + TEXT_SOFT_SHADOW_DEPTH };
     fonts_follow();
     if (font_data == NULL) return;
-    const int mw = text_width_scaled(text, num, den) + 2 * PAD, mh = text_rows(text) * num / den + 2 * PAD;
+    const int mw = text_width_scaled(text, num, den) + PAD + reach, mh = text_rows(text) * num / den + PAD + reach;
     uint8_t *const mask = calloc((size_t)mw * mh, 1);
     if (mask == NULL) return;
     mask_text(text, PAD, PAD, num, den, mask, mw, mh);
-    draw_soft(mask, mw, mh, x - PAD, y - PAD, text_soft_shadow, rim_allowed);
+    draw_soft(mask, mw, mh, x - PAD, y - PAD, shadow_of, rim_allowed);
     free(mask);
 }
 
 /* port: the menu art's item letters (text_soft.h) num/den times the font's size, over what is under them */
-void text_draw_smooth(const char *text, int x, int y, int num, int den) { smooth(text, x, y, num, den, 1); }
-void text_draw_smooth_no_rim(const char *text, int x, int y, int num, int den) { smooth(text, x, y, num, den, 0); }
+void text_draw_smooth(const char *text, int x, int y, int num, int den) { smooth(text, x, y, num, den, 1, text_soft_shadow, PAD_SMOOTH); }
+void text_draw_smooth_no_rim(const char *text, int x, int y, int num, int den) { smooth(text, x, y, num, den, 0, text_soft_shadow, PAD_SMOOTH); }
+void text_draw_item(const char *text, int x, int y, int num, int den) { smooth(text, x, y, num, den, 1, text_soft_item_shadow, TEXT_SOFT_ITEM_REACH + 1); }
 
 int text_ink_x_scaled(const char *text, int num, int den, int *left, int *right)
 {
@@ -382,7 +387,13 @@ void text_draw_mask(const uint8_t *mask, int w, int h, int x, int y)
 
 void text_draw_item_mask(const uint8_t *mask, int w, int h, int x, int y)
 {
-    draw_soft(mask, w, h, x, y, text_soft_shadow, 1);
+    /* the soft shadow shows past the mask's own room */
+    const int pw = w + TEXT_SOFT_ITEM_REACH, ph = h + TEXT_SOFT_ITEM_REACH;
+    uint8_t *const padded = calloc((size_t)pw * ph, 1);
+    if (padded == NULL) return;
+    for (int row = 0; row < h; row++) memcpy(padded + (size_t)row * pw, mask + (size_t)row * w, (size_t)w);
+    draw_soft(padded, pw, ph, x, y, text_soft_item_shadow, 1);
+    free(padded);
 }
 
 static int badge_letter(const uint8_t *mask, int w, int h, int x, int y)
