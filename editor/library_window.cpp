@@ -205,7 +205,9 @@ static void left_column(App *a)
     if (door("##clone", "Clone", "Start from an existing one", 2)) app_wizard_open(a, WIZARD_CLONE, WIZARD_CAR, 0);
     ui_probe("origin_clone");
     if (ImGui::IsItemHovered()) ImGui::SetTooltip("A copy of one of the game's cars or tracks, or of one of your own, that appears beside it");
+    ImGui::BeginDisabled(!a->cd_found);   // what is imported is made over the CD's files: shaded until the CD is there
     if (door("##import", "Import", "From other games", 3)) a->import_tracks = 1;
+    ImGui::EndDisabled();
     ui_probe("origin_import");
     if (ImGui::IsItemHovered()) ImGui::SetTooltip("Tracks from your own copy of Action Ware 6, cars and tracks from your own Need for Speed III or II SE disc, or cars from Over Drivin' Skyline (Settings > Sources)");
     const float foot = ImGui::GetWindowHeight() - ImGui::GetFrameHeight() - ImGui::GetStyle().WindowPadding.y;
@@ -532,6 +534,23 @@ static void recent_list(App *a, int kind, float width)
     else if (ImGui::SmallButton(kind == RECENT_CAR ? "Clear recent cars" : "Clear recent tracks")) app_recent_clear(a, kind);
 }
 
+// one of the two steps of the first start: its number in a blue disc, what it is, and under it the row that does it
+static void step_head(const char *n, const char *title, const char *probe)
+{
+    ImGui::Dummy(ImVec2(0, 8));
+    const ImVec2 p = ImGui::GetCursorScreenPos();
+    const float r = ImGui::GetTextLineHeight() * 0.75f;
+    ImDrawList *d = ImGui::GetWindowDrawList();
+    d->AddCircleFilled(ImVec2(p.x + r, p.y + r), r, ImGui::GetColorU32(ImGuiCol_CheckMark));
+    const ImVec2 t = ImGui::CalcTextSize(n);
+    d->AddText(ImVec2(p.x + r - t.x / 2, p.y + r - t.y / 2), IM_COL32(12, 12, 16, 255), n);
+    ImGui::Dummy(ImVec2(2 * r, 2 * r));
+    ui_probe(probe);
+    ImGui::SameLine();
+    ImGui::SetCursorPosY(ImGui::GetCursorPosY() + r - ImGui::GetTextLineHeight() / 2);
+    ImGui::TextUnformatted(title);
+}
+
 void start_screen(App *a, SDL_Renderer *ren)
 {
     const ImGuiViewport *vp = ImGui::GetMainViewport();
@@ -554,17 +573,24 @@ void start_screen(App *a, SDL_Renderer *ren)
         ImGui::PopStyleColor();
         ImGui::SameLine(0, 0);
         if (ImGui::BeginChild("right", ImVec2(0, 0), ImGuiChildFlags_AlwaysUseWindowPadding)) {
-            if (a->tweak_list == 0) first_run_row(a);   // the first start: where the CD's files are (with the Retouch window up it is that window's)
-            if (a->workspace[0] == '\0') workspace_row(a);
             if (ImGui::GetFrameCount() - g_library_seen > 1 || strcmp(g_library_for, a->workspace) != 0 || a->library_stale) library_refresh(a), a->library_stale = 0;   // the screen was away (a project was open) or the workspace changed
             library_take(a);
             library_thumbs_collect(ren);
             g_library_seen = ImGui::GetFrameCount();
+            // The first start (no project yet), two steps: where the CD's files are (with the Retouch window up it is that window's), then the workspace, there
+            // already or to choose. With projects to show they are not steps: only what is missing is asked
+            const bool offered = app_workspace_offer(a) != 0, first = !g_library_reading && g_library_n == 0;
+            const bool asked = first && a->tweak_list == 0 && !a->cd_found && !a->cd_put_aside;
+            if (asked) step_head("1", "Your Need for Speed SE CD", "first_step_1");
+            if (a->tweak_list == 0) first_run_row(a);
+            if (asked || (first && offered)) step_head("2", "Your workspace", "first_step_2");
+            if (asked || a->workspace[0] == '\0') workspace_row(a);
             continue_card(a, ren);
-            library_view(a, ren);
-            if (recent_wanted(a)) {   // a chosen workspace's projects above hold what was opened
+            if (!offered) library_view(a, ren);   // with the workspace still to choose there is nothing to list
+            if (recent_wanted(a) && (a->workspace[0] != '\0' || a->recent.count > 0)) {   // a chosen workspace's projects above hold what was opened
                 const float half = ImGui::GetContentRegionAvail().x / 2 - 16;
                 ImGui::SeparatorText("Recent");
+                ui_probe("recent_lists");
                 if (ImGui::BeginTable("recent", 2, ImGuiTableFlags_SizingStretchSame)) {
                     ImGui::TableNextColumn();
                     recent_list(a, RECENT_CAR, half);

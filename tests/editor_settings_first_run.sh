@@ -17,6 +17,16 @@ keep() { TNFS_STUDIO_PREFS="$work/prefs" run --game "$work/none" --cd "$work/noc
 keep --steps ui-click:cd_not_now || fail "no CD, own prefs: $(tail -3 "$work/log")"
 keep --steps ui-rect:door_tweak,patience:60,ui-click:cd_not_now && fail "the next session asked again"
 grep -q "cd_not_now: no such widget drawn" "$work/log" || fail "the next session failed for another reason: $(tail -3 "$work/log")"
+# 1b. the first start is two numbered steps, the CD's folder and the workspace, and Import, made over the CD's files, is shaded until they are there
+rm -rf "${work:?}/prefs" && mkdir "$work/prefs"
+first() { TNFS_STUDIO_PREFS="$work/prefs" HOME="$work/home" TNFS_STUDIO_DOCUMENTS="$work/docs" "$editor" --user "$work/u1b" --window 1280x800 --frames 12 --game "$work/none" --cd "$work/nocd" "$@" >"$work/log" 2>&1; }
+first --steps ui-rect:first_step_1,ui-rect:first_step_2 || fail "no steps on the first start: $(tail -3 "$work/log")"
+first --steps ui-absent:recent_lists || fail "an empty Recent on the first start: $(tail -3 "$work/log")"
+first --steps ui-click:origin_import,patience:10,ui-rect:import_close && fail "Import opens without the CD"
+grep -q "ui-rect:import_close: no such widget drawn" "$work/log" || fail "Import without the CD failed for another reason: $(tail -3 "$work/log")"
+first --steps ui-click:cd_not_now,patience:30,ui-rect:first_step_1 && fail "step 1 stays after Not now"
+first --steps ui-rect:first_step_2 && fail "step 2 stays with nothing left to do"
+grep -q "first_step_2: no such widget drawn" "$work/log" || fail "the look for step 2 failed for another reason: $(tail -3 "$work/log")"
 # 2. CD files found: never asked
 run --game "$work/fake_game" --cd "$work/cd" --steps ui-rect:door_tweak,patience:60,ui-click:cd_not_now && fail "the CD is found and it was asked"
 grep -q "cd_not_now: no such widget drawn" "$work/log" || fail "the click on the question not asked failed for another reason: $(tail -3 "$work/log")"
