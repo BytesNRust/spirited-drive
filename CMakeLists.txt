@@ -2043,6 +2043,8 @@ if(NOT EMSCRIPTEN)
         set_tests_properties(editor_model_import_window PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 600)
         add_test(NAME editor_model_textures_window COMMAND sh ${CMAKE_SOURCE_DIR}/tests/editor_model_textures.sh $<TARGET_FILE:tnfs-track-editor> ${CMAKE_SOURCE_DIR})
         set_tests_properties(editor_model_textures_window PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 600)
+        add_test(NAME editor_kit_skins COMMAND sh ${CMAKE_SOURCE_DIR}/tests/editor_kit_skins.sh $<TARGET_FILE:tnfs-track-editor> ${CMAKE_SOURCE_DIR})   # a car kit's skins: new, show, delete
+        set_tests_properties(editor_kit_skins PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 600)
         add_test(NAME editor_catalogue_window COMMAND sh ${CMAKE_SOURCE_DIR}/tests/editor_catalogue.sh $<TARGET_FILE:tnfs-track-editor> ${CMAKE_SOURCE_DIR})
         set_tests_properties(editor_catalogue_window PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 600)
         add_test(NAME editor_car_licence COMMAND sh ${CMAKE_SOURCE_DIR}/tests/editor_car_licence.sh $<TARGET_FILE:tnfs-track-editor> ${CMAKE_SOURCE_DIR})   # the licence picked on a kit car's card reaches mod.ini
