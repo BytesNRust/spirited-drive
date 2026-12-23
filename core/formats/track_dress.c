@@ -7,7 +7,7 @@
 #include <stdlib.h>
 #include <string.h>
 
-enum { STRIPS = 10, SIDE = 5, BARE = -1, SEGMENT_TEXTURES = 0x0e, SEGMENT_FENCE = 0x0d, FENCE_POINT = 1,
+enum { ROAD_USE = 3, STRIPS = 10, SIDE = 5, BARE = -1, SEGMENT_TEXTURES = 0x0e, SEGMENT_FENCE = 0x0d, FENCE_POINT = 1,
        SIDE_HITS_LEAST = 2,     /* a side's fence stands on its second point (track_gen.c) and takes a wall at two of the segment's rows */
        ROW_POINTS = 0x18, ROW_BYTES = 66, POINT_BYTES = 6, WALL_STRIP = FENCE_POINT + 1 };
 
@@ -24,7 +24,7 @@ enum { WALL_GAP_ROWS = 2,    /* a break this short in a tall wall is closed */
 
 typedef struct {
     unsigned picture;
-    int uses;
+    int uses, strips;   /* what ranks it for a slot, and the strips that show it */
 } Used;
 
 typedef struct {
@@ -192,16 +192,18 @@ static int segment_under(const Tri *tri, uint32_t s, const TrackDressGround *gro
     return 1;
 }
 
-/* the pictures under the strips, the most used first (the first seen of equals); their number */
-static size_t count_uses(const long *under, size_t strips, Used *used)
+/* the pictures under the strips, the most used first (the first seen of equals); their number. With `road_first`, `under` is STRIPS a segment and a use on the
+ * road (each side's innermost strip) counts ROAD_USE: it is what the player sees most, so it is the last to give way past the limit */
+static size_t count_uses(const long *under, size_t strips, Used *used, int road_first)
 {
     size_t n = 0;
     for (size_t i = 0; i < strips; ++i) {
         if (under[i] == BARE) continue;
         size_t k = 0;
         while (k < n && used[k].picture != (unsigned)under[i]) ++k;
-        if (k == n) used[n++] = (Used){ (unsigned)under[i], 0 };
-        used[k].uses++;
+        if (k == n) used[n++] = (Used){ (unsigned)under[i], 0, 0 };
+        used[k].uses += road_first && i % SIDE == 0 ? ROAD_USE : 1;
+        used[k].strips++;
     }
     for (size_t i = 1; i < n; ++i)
         for (size_t k = i; k > 0 && used[k].uses > used[k - 1].uses; --k) {
@@ -236,12 +238,15 @@ static int write_slots(uint8_t *terrain, const long *under, uint32_t segments, c
     for (int i = 0; i < kept; ++i) pictures[i] = used[i].picture;
     int total = kept < TRACK_DRESS_LEAST ? TRACK_DRESS_LEAST : (kept + 2) / 3 * 3;
     for (int i = kept; i < total; ++i) pictures[i] = pictures[i % kept];
+    int most_shown = 0;   /* the slot a side with no ground takes: the most shown, road or land */
+    for (int i = 1; i < kept; ++i)
+        if (used[i].strips > used[most_shown].strips) most_shown = i;
     for (uint32_t s = 0; s < segments; ++s) {
         uint8_t *seg = terrain + (size_t)s * TRI_SEGMENT_SIZE;
         seg[SEGMENT_FENCE] = 0;
         for (int k = 0; k < STRIPS; ++k) {
             const long u = under[(size_t)s * STRIPS + k];
-            seg[SEGMENT_TEXTURES + k] = u == BARE ? 0 : slot_of(ground, pictures, kept, (unsigned)u);
+            seg[SEGMENT_TEXTURES + k] = u == BARE ? (uint8_t)most_shown : slot_of(ground, pictures, kept, (unsigned)u);
         }
     }
     *count = total;
@@ -252,7 +257,7 @@ static int write_slots(uint8_t *terrain, const long *under, uint32_t segments, c
 static void write_fences(uint8_t *terrain, const Fence *fence, uint32_t segments, const TrackDressGround *ground, long *scratch, Used *used, TrackDressFences *out)
 {
     for (uint32_t s = 0; s < segments; ++s) scratch[s] = fence[s].picture;
-    const size_t distinct = count_uses(scratch, segments, used);
+    const size_t distinct = count_uses(scratch, segments, used, 0);
     out->count = distinct < TRACK_DRESS_FENCES ? (int)distinct : TRACK_DRESS_FENCES;
     for (int i = 0; i < out->count; ++i) out->picture[i] = used[i].picture;
     for (uint32_t s = 0; s < segments; ++s)
@@ -281,7 +286,7 @@ int track_dress(uint8_t *tri_data, size_t size, const TrackDressGround *ground, 
     for (uint32_t s = 0; ok && s < parts.segment_count; ++s)
         if (!segment_under(&tri, s, ground, under + (size_t)s * STRIPS, &fence[s])) ok = 0, exchange_fail(err, "the generated track cannot be dressed: it is not a usable TRI");
     if (ok) {
-        const size_t distinct = count_uses(under, strips, used);
+        const size_t distinct = count_uses(under, strips, used, 1);
         if (distinct == 0) ok = 0, exchange_fail(err, "the track's ground shows no pictures");
         else ok = write_slots(tri_data + (parts.terrain - tri_data), under, parts.segment_count, used, distinct, ground, max, pictures, count);
         if (ok) raise_walls(tri_data + (parts.terrain - tri_data), fence, parts.segment_count);

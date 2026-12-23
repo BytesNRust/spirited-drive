@@ -30,8 +30,8 @@ typedef struct {
     int count;
 } TrackDressFences;
 
-/* Dresses `tri` in place with at most `max` pictures (a multiple of 3, at least TRACK_DRESS_LEAST), the most used; a strip of another takes the nearest in
- * colour; a side with no ground at all, the most used. pictures[] (room for `max`) gets the slots, *count of them (a multiple of 3, at least TRACK_DRESS_LEAST: the last
+/* Dresses `tri` in place with at most `max` pictures (a multiple of 3, at least TRACK_DRESS_LEAST), the most used (the road's counting for more than the land's);
+ * a strip of another takes the nearest in colour; a side with no ground at all, the most used. pictures[] (room for `max`) gets the slots, *count of them (a multiple of 3, at least TRACK_DRESS_LEAST: the last
  * ones repeat when the ground has fewer). `fences` (may be NULL: none are made) gets the pictures of the
  * fences set. 0 with err when the TRI cannot be read or there is no ground anywhere. */
 int track_dress(uint8_t *tri, size_t size, const TrackDressGround *ground, int max, unsigned *pictures, int *count, TrackDressFences *fences,
