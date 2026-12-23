@@ -42,7 +42,7 @@ enum {
     "usage: tnfs-studio nfs3 list DISC | tnfs-studio nfs3 import DISC COD PIECE [--donor CAR] [--id ID] [--name NAME] " \
     "[--wheel-size PERCENT] [--interior keep|discard] [--glass #RRGGBB|texture] [--glass-png FILE] " \
     "[--data DIR] [--port-data DIR] [--force] | " \
-    "tnfs-studio nfs3 dash DISC COD PIECE [--data DIR] [--art DIR] [--force] | " \
+    "tnfs-studio nfs3 dash DISC COD PIECE [--dials SPEED,RPM] [--data DIR] [--art DIR] [--force] | " \
     "tnfs-studio nfs3 track DISC TRKnnn PIECE [--donor SLOT] [--id ID] [--name NAME] [--data DIR] [--force]"
 
 typedef struct {
@@ -581,24 +581,43 @@ static int make_cockpit(void *ctx, const uint8_t *donor, size_t size, int kmh, C
     return nfs3_cockpit(ctx, donor, size, kmh, out, err);
 }
 
-/* the police cars' dashboards have their radio and radar painted: not placed for the game yet */
+/* NFS III's police dashboards have their radio and radar painted: not placed for the game yet */
 static int police_dash(const char *code) { return strcasecmp(code, "LCOP") == 0 || strcasecmp(code, "PELN") == 0 || strcasecmp(code, "VCOP") == 0; }
 
 /* what High Stakes' painted dials end at, in mph and rpm: the disc only says how far each needle turns */
 static const struct { const char *code; int mph, rpm; } HS_DIALS[] = { { "BMW5", 180, 8000 } };
 
-static int read_cabin(const uint8_t *viv, size_t size, const char *code, const uint8_t *fce, size_t fce_size, Nfs3Dash *out, ExchangeError *err)
+/* what the painted dials end at; speed 0 when not said */
+typedef struct { int speed, kmh, rpm; } Dials;
+
+/* "180,8000" (mph and rpm) or "260kmh,8000" */
+static int dials_of(const char *text, Dials *out)
+{
+    char *end = NULL;
+    const long speed = strtol(text, &end, 10);
+    out->kmh = strncmp(end, "kmh", 3) == 0;
+    if (out->kmh) end += 3;
+    if (speed <= 0 || speed > 1000 || *end != ',') return 0;
+    const long rpm = strtol(end + 1, &end, 10);
+    if (rpm < 1000 || rpm > 30000 || *end != '\0') return 0;
+    out->speed = (int)speed, out->rpm = (int)rpm;
+    return 1;
+}
+
+static int read_cabin(const uint8_t *viv, size_t size, const char *code, const uint8_t *fce, size_t fce_size, Dials dials, Nfs3Dash *out, ExchangeError *err)
 {
     const uint8_t *tga = NULL;
     size_t tga_size = 0;
     if (!psx_bigf_member(viv, size, "dash00.tga", &tga, &tga_size)) return exchange_fail(err, "'%s' has no dash00.tga beside its cabin", code), 0;
-    for (size_t i = 0; i < sizeof HS_DIALS / sizeof HS_DIALS[0]; i++)
-        if (strcasecmp(code, HS_DIALS[i].code) == 0) return hs_dash_read(fce, fce_size, tga, tga_size, HS_DIALS[i].mph, HS_DIALS[i].rpm, out, err);
-    return exchange_fail(err, "'%s': what its painted dials end at is not known yet, so its needles cannot be placed", code), 0;
+    for (size_t i = 0; dials.speed == 0 && i < sizeof HS_DIALS / sizeof HS_DIALS[0]; i++)
+        if (strcasecmp(code, HS_DIALS[i].code) == 0) dials = (Dials){ HS_DIALS[i].mph, 0, HS_DIALS[i].rpm };
+    if (dials.speed == 0)
+        return exchange_fail(err, "'%s': what its painted dials end at is not known; say it with --dials SPEED,RPM (180,8000 or 260kmh,8000)", code), 0;
+    return hs_dash_read(fce, fce_size, tga, tga_size, dials.speed, dials.kmh, dials.rpm, out, err);
 }
 
 /* the car's dashboard out of its car.viv: NFS III's dash.qfs, or High Stakes' cabin in 3D */
-static int read_dash(const char *path, const char *code, Nfs3Dash *out, ExchangeError *err)
+static int read_dash(const char *path, const char *code, Dials dials, Nfs3Dash *out, ExchangeError *err)
 {
     size_t size = 0, n = 0;
     uint8_t *viv = viv_of(path, code, &size, err);
@@ -606,9 +625,9 @@ static int read_dash(const char *path, const char *code, Nfs3Dash *out, Exchange
     const uint8_t *member = NULL;
     int ok = 0;
     if (psx_bigf_member(viv, size, "dash.qfs", &member, &n))
-        ok = nfs3_dash_read(member, n, out, err);
+        ok = police_dash(code) ? exchange_fail(err, "'%s' is a police car: its dashboard is not imported yet", code), 0 : nfs3_dash_read(member, n, out, err);
     else if (psx_bigf_member(viv, size, "dash.fce", &member, &n))
-        ok = read_cabin(viv, size, code, member, n, out, err);
+        ok = read_cabin(viv, size, code, member, n, dials, out, err);
     else
         exchange_fail(err, "'%s' has no dash.qfs and no dash.fce: it has no dashboard of its own", code);
     free(viv);
@@ -620,8 +639,12 @@ static int dash_command(int argc, char **argv, ExchangeError *err)
 {
     const char *path = NULL, *code = NULL, *piece = NULL, *data = "original", *art = NULL;
     int force = 0;
+    Dials dials = { 0 };
     for (int i = 2; i < argc; ++i) {
         if (strcmp(argv[i], "--data") == 0 && i + 1 < argc) data = argv[++i];
+        else if (strcmp(argv[i], "--dials") == 0 && i + 1 < argc) {
+            if (!dials_of(argv[++i], &dials)) return exchange_fail(err, "--dials takes SPEED,RPM, as 180,8000 or 260kmh,8000, not '%s'", argv[i]), 0;
+        }
         else if (strcmp(argv[i], "--art") == 0 && i + 1 < argc) art = argv[++i];
         else if (strcmp(argv[i], "--force") == 0) force = 1;
         else if (argv[i][0] != '-' && path == NULL) path = argv[i];
@@ -630,10 +653,9 @@ static int dash_command(int argc, char **argv, ExchangeError *err)
         else return exchange_fail(err, "unexpected argument '%s'; %s", argv[i], USAGE), 0;
     }
     if (piece == NULL) return exchange_fail(err, USAGE), 0;
-    if (police_dash(code)) return exchange_fail(err, "'%s' is a police car: its dashboard is not imported yet", code), 0;
 
     Nfs3Dash dash = { 0 };
-    if (!read_dash(path, code, &dash, err)) return 0;
+    if (!read_dash(path, code, dials, &dash, err)) return 0;
     char stem[64] = "";
     int ok = piece_dash_write(piece, data, force, make_cockpit, &dash, stem, sizeof stem, err);
     if (ok && art != NULL) ok = dash_art_write(art, stem, nfs3_dash_template(&dash), NFS3_ART_W, NFS3_ART_H, err);

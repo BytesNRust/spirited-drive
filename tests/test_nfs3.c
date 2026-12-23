@@ -543,7 +543,8 @@ static int write_dash_disc(const char *dir)
 /* hsdash/: High Stakes cars with a cabin in 3D: BMW5, and STAK whose dials' ends are not known */
 static int write_cabin_disc(const char *dir)
 {
-    static const char *const FOLDERS[] = { "hsdash", "hsdash/Data", "hsdash/Data/Cars", "hsdash/Data/Cars/BMW5", "hsdash/Data/Cars/STAK" };
+    static const char *const FOLDERS[] = { "hsdash", "hsdash/Data", "hsdash/Data/Cars", "hsdash/Data/Cars/BMW5", "hsdash/Data/Cars/STAK",
+                                           "hsdash/Data/Cars/PELN" };
     static const char *const PARTS[HS_PARTS] = { ":F :L dash", ":F_W wheel", ":F_RPM (0.0 to 0.5)", ":F_MPH (0.0 to 0.75)" };
     char path[1024];
     for (size_t i = 0; i < sizeof FOLDERS / sizeof FOLDERS[0]; i++) {
@@ -558,7 +559,7 @@ static int write_cabin_disc(const char *dir)
     const size_t sizes[] = { mesh_size, picture_size };
     const size_t n = make_archive(viv, sizeof viv, 2, names, data, sizes);
     int ok = n > 0;
-    for (int c = 0; ok && c < 2; c++) {
+    for (int c = 0; ok && c < 3; c++) {
         snprintf(path, sizeof path, "%s/%s/Car.viv", dir, FOLDERS[3 + c]);
         FILE *to = fopen(path, "wb");
         ok = to != NULL && fwrite(viv, 1, n, to) == n;
