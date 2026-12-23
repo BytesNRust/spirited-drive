@@ -358,6 +358,29 @@ static void origin_filter()
     ImGui::EndCombo();
 }
 
+// All / Cars / Tracks as chips, each with how many the workspace holds of it (the origin and the search leave the numbers as they are)
+static void kind_chips()
+{
+    static const char *const name[] = { "All", "Cars", "Tracks" }, *const probe[] = { "all", "cars", "tracks" };
+    int count[3] = { g_library_n, 0, 0 };
+    for (int i = 0; i < g_library_n; ++i) ++count[g_library[i].kind == LIBRARY_KIND_TRACK ? 2 : 1];
+    for (int i = 0; i < 3; ++i) {
+        char label[40], id[48];
+        snprintf(label, sizeof label, "%s %d###kind_%s", name[i], count[i], probe[i]);
+        const bool chosen = g_library_filter == i;
+        if (i > 0) ImGui::SameLine();
+        ImGui::PushStyleVar(ImGuiStyleVar_FrameRounding, 12.0f);
+        if (chosen) ImGui::PushStyleColor(ImGuiCol_Button, ImGui::GetStyleColorVec4(ImGuiCol_ButtonActive));
+        if (ImGui::Button(label)) g_library_filter = i;
+        if (chosen) ImGui::PopStyleColor();
+        ImGui::PopStyleVar();
+        snprintf(id, sizeof id, "library_kind_%s", probe[i]);
+        ui_probe(id);
+        snprintf(id, sizeof id, "library_count_%s_%d", probe[i], count[i]);
+        ui_probe(id);
+    }
+}
+
 static void library_view(App *a, SDL_Renderer *ren)
 {
     ImGui::SeparatorText("My projects");
@@ -365,9 +388,7 @@ static void library_view(App *a, SDL_Renderer *ren)
         muted_wrapped("No workspace: choose one above.");
         return;
     }
-    ImGui::SetNextItemWidth(120.0f);
-    ImGui::Combo("##filter", &g_library_filter, "All\0Cars\0Tracks\0");
-    ui_probe("library_filter");
+    kind_chips();
     ImGui::SameLine();
     origin_filter();
     ImGui::SameLine();

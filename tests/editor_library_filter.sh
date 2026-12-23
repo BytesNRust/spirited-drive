@@ -50,4 +50,15 @@ lib "$choose,ui-rect:library_delete" || fail "a chosen row has no buttons: $(tai
 if lib "$choose,ui-click:library_origin,patience:10,ui-click:library_origin_clone,patience:10,ui-rect:library_delete"; then fail "a hidden row keeps its buttons"; fi
 grep -q "no such widget drawn" "$work/log" || fail "hidden row: $(tail -3 "$work/log")"
 
+# the kind chips say how many the workspace holds of each, and each shows only its kind
+for chip in all_4 cars_3 tracks_1; do
+    lib "ui-rect:library_count_$chip" || fail "the chips do not count $chip: $(tail -3 "$work/log")"
+done
+lib "ui-click:library_kind_tracks,patience:10,ui-rect:library_row_brought" || fail "Tracks does not show the track: $(tail -3 "$work/log")"
+if lib "ui-click:library_kind_tracks,patience:10,ui-rect:library_row_fresh"; then fail "Tracks shows a car"; fi
+grep -q "no such widget drawn" "$work/log" || fail "Tracks chip: $(tail -3 "$work/log")"
+if lib "ui-click:library_kind_cars,patience:10,ui-rect:library_row_brought"; then fail "Cars shows a track"; fi
+grep -q "no such widget drawn" "$work/log" || fail "Cars chip: $(tail -3 "$work/log")"
+lib "ui-click:library_kind_tracks,patience:10,ui-click:library_kind_all,patience:10,ui-rect:library_row_fresh" || fail "All does not bring the cars back: $(tail -3 "$work/log")"
+
 [ "$failures" = 0 ] && echo "editor_library_filter: ok"
