@@ -16,6 +16,8 @@
  * scenery, the police car's steering wish `wish` (three 16.16 words of the
  * manager) leans toward the road's side; close by it marks the player and
  * may start the chase. */
+/* Byte 1 of the track's segment table at a node, as 16.16: the speed past which the police chase. */
+int32_t ai_police_limit(const RaceState *race, uint32_t node);
 void ai_police_stop(Car *cop, RaceState *race, int32_t slot, int32_t wish[3]);
 
 #endif
