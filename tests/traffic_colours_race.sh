@@ -1,5 +1,5 @@
 #!/bin/sh
-# Restored Mod with Car Colours on paints the traffic by its masks: each car its own colour of the list, the same race the same colours; the police, Stock and
+# Restomod with Car Colours on paints the traffic by its masks: each car its own colour of the list, the same race the same colours; the police, Stock and
 # Car Colours off are untouched.
 # usage: traffic_colours_race.sh TNFS ORIGINAL_DIR
 set -u

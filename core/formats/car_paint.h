@@ -64,7 +64,7 @@ void car_paint_recolour(uint8_t *palette, int type, const uint8_t *entries, int 
 /* port: the car (a race model, car_model_names' order) a slot's race model value is (race_models.c: HUMAN_SET 200 + car for the humans, OTHER_SET 100 + car for the opponents), -1 for traffic and the police */
 int car_paint_race_car(int32_t race_model);
 
-/* port (traffic colours, Restored Mod): 1 when a slot's race model is one of the 12 traffic cars (race_models.c: 0..11, neither a racer's set nor the police's). */
+/* port (traffic colours, Restomod): 1 when a slot's race model is one of the 12 traffic cars (race_models.c: 0..11, neither a racer's set nor the police's). */
 int car_paint_is_traffic(int32_t race_model);
 
 /* port (traffic colours): the colour a traffic car takes in this race, NULL for its own: from the race's seed and the slot alone, so a replay and every machine of a
