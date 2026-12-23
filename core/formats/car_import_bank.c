@@ -80,6 +80,39 @@ int ci_bank_png(CarImportBank *bank, const char name[4], const uint8_t *png, siz
     return add(bank, e, err);
 }
 
+/* the palette entry's brightness (components of 6 or 8 bits alike) */
+static int luma(const ShpiDescEntry *pal, uint8_t index)
+{
+    const uint8_t *c = pal->data + 3 * index;
+    return 2 * c[0] + 5 * c[1] + c[2];
+}
+
+int ci_bank_wheel_black(CarImportBank *bank, ExchangeError *err)
+{
+    static const char *const BACKS[2] = { "circ", "shad" };
+    const ShpiDescEntry *pal = ci_bank_find(bank->entry, bank->count, "!PAL"), *tyre = ci_bank_find(bank->entry, bank->count, "tyr1");
+    if (pal == NULL || tyre == NULL) return 1;
+    int black = -1;
+    for (size_t i = 0; i < (size_t)tyre->width * tyre->height; i++)
+        if (tyre->data[i] != 0xFF && (black < 0 || luma(pal, tyre->data[i]) < luma(pal, (uint8_t)black))) black = tyre->data[i];
+    for (int k = 0; black >= 0 && k < 2; k++) {
+        const ShpiDescEntry *found = ci_bank_find(bank->entry, bank->count, BACKS[k]);
+        if (found == NULL) continue;
+        ShpiDescEntry *e = &bank->entry[found - bank->entry];
+        const size_t texels = (size_t)e->width * e->height;
+        uint8_t *px = malloc(texels);
+        if (px == NULL || !ci_grow((void **)&bank->owned, bank->owned_count + 1, sizeof *bank->owned, err)) {
+            free(px);
+            exchange_fail(err, "out of memory");
+            return 0;
+        }
+        for (size_t i = 0; i < texels; i++) px[i] = e->data[i] == 0xFF ? 0xFF : (uint8_t)black;
+        bank->owned[bank->owned_count++] = px;
+        e->data = px;
+    }
+    return 1;
+}
+
 void car_import_bank_free(CarImportBank *bank)
 {
     for (size_t i = 0; i < bank->owned_count; i++) free(bank->owned[i]);
