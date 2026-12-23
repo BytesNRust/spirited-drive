@@ -12,7 +12,9 @@
  *    kept, the cabin, the driver and their head are left out and the windows take an opaque glass of their own picture, as the 1996 cars have
  *    them; the mirrors stay. An open car (no roof over the driver's head) would be left with a hole: it keeps its interior unless it is
  *    asked for. NFS III marks no windows: its cars are not touched;
- *  - with two or more different colours they are the card's Color choices (paints), painted where the mask says. */
+ *  - with two or more different colours they are the card's Color choices (paints), painted where the mask says;
+ *  - the FCE's light points (HF.. headlights, TR.. tail lights) become the mask's headlight and brake lamps at those spots. The disc has
+ *    none for reversing lights. */
 #ifndef TNFS_NFS3_MODEL_H
 #define TNFS_NFS3_MODEL_H
 
@@ -49,7 +51,7 @@ typedef struct {
     uint8_t ramp[NFS3_RAMP * 3];         /* the paint's shades, 6 bits a channel, the brightest first */
     double scale;                        /* mesh units a metre: car import's --scale */
     char paints[MOD_INI_PAINTS_MAX * 40]; /* mod.ini's paints=: the car's primary colours, "" when it has only one */
-    uint8_t *mask;                       /* with paints: the picture's car mask (transparent = paint, white = kept), a PNG; else NULL */
+    uint8_t *mask;                       /* with paints or lamps: the picture's car mask (transparent = paint, greys = kept), a PNG; else NULL */
     size_t mask_len;
     uint8_t *wheel;                      /* the left front wheel seen from outside, a square PNG: car import's --wheel */
     size_t wheel_len;

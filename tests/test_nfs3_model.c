@@ -1,5 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /* A made-up Need for Speed III car turned into what car import takes (formats/nfs3_model.h). */
+#include "formats/car_mask_codec.h"
 #include "formats/nfs3_model.h"
 #include "formats/obj_read.h"
 #include "formats/car_texture.h"
@@ -167,6 +168,37 @@ static void nfs3_windows(const uint8_t *plain, size_t len)
     triangles[1].t[0] = triangles[1].t[1] = triangles[1].t[2] = 0.9f;   /* shiny but not black: chrome, the body's */
     CHECK(nfs3_model_make(&car, tga, len, 1.9, NULL, &m, &err));
     CHECK(m.high != NULL && faces_with(m.high, "glas") == 0 && m.glass == NULL);
+    nfs3_model_free(&m);
+    make_car();
+}
+
+/* the FCE's light points: the headlights (H...) and tail lights (T...) get their mask classes on the body's texture where each point
+ * is; other points (sirens) none */
+static void light_points(const uint8_t *tga, size_t len)
+{
+    make_car();
+    triangles[0].u[0] = 0, triangles[0].t[0] = 0, triangles[0].u[1] = 1, triangles[0].t[1] = 0, triangles[0].u[2] = 0.5f, triangles[0].t[2] = 1;
+    static const struct { const char *name; float x; } POINTS[] = { { "HFLO", -0.75f }, { "TRLN", 0.75f } };
+    for (int i = 0; i < 2; i++) {
+        Nfs3Dummy *d = &car.dummies[car.n_dummies++];
+        snprintf(d->name, sizeof d->name, "%s", POINTS[i].name);
+        d->at[0] = POINTS[i].x, d->at[1] = 0.5625f, d->at[2] = 0.125f;
+    }
+    Nfs3Model m;
+    ExchangeError err = { { 0 } };
+    CHECK(nfs3_model_make(&car, tga, len, 1.9, NULL, &m, &err));
+    PngImage mask;
+    CHECK(m.mask != NULL && png_read(m.mask, m.mask_len, &mask) == PNG_OK);
+    if (m.mask != NULL) {
+        const uint8_t *top = mask.pixels, *bottom = mask.pixels + 3 * 16;
+        CHECK(bottom[0] == CAR_MASK_HEADLIGHT && bottom[3] == 255);
+        CHECK(bottom[12] == CAR_MASK_BRAKE && bottom[15] == 255);
+        CHECK(top[0] == CAR_MASK_BODY && top[3] == 255);   /* one colour: nothing is repainted, the rest shines as body */
+        png_free(mask.pixels);
+    }
+    nfs3_model_free(&m);
+    memcpy(car.dummies[0].name, "SMLN", 5), memcpy(car.dummies[1].name, "SMRN", 5);
+    CHECK(nfs3_model_make(&car, tga, len, 1.9, NULL, &m, &err) && m.mask == NULL);
     nfs3_model_free(&m);
     make_car();
 }
@@ -424,6 +456,7 @@ int main(void)
     car.n_parts = PARTS;
     CHECK(!nfs3_model_make(&car, tga, 40, 0, NULL, &m, &err) && m.png == NULL);
     high_stakes_interior(tga, len);
+    light_points(tga, len);
     nfs3_windows(tga, len);
     printf("%d checks, %d failures\n", checks, failures);
     return failures != 0;
