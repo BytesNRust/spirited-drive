@@ -208,6 +208,37 @@ static void check_nodes_pinned(void)
     free(points), free(nodes);
 }
 
+/* a stadium whose ends turn on 12 m: tighter than the game takes (16.5 degrees a node), so the ends are eased and the straights stay where they are */
+static void check_hairpins_eased(void)
+{
+    enum { SIDE = 40, END = 8, ALL = 2 * (SIDE + END) };
+    static Nfs3RoadPoint p[ALL];
+    const double radius = 12, step = M_PI * radius / END;
+    for (int i = 0; i < ALL; ++i) {
+        const int k = i % (SIDE + END), half = i / (SIDE + END);
+        double x = k < SIDE ? 0 : radius - radius * cos(M_PI * (k - SIDE) / END);
+        double z = k < SIDE ? k * step : SIDE * step + radius * sin(M_PI * (k - SIDE) / END);
+        if (half) x = 2 * radius - x, z = SIDE * step - z;
+        p[i] = (Nfs3RoadPoint){ .position = { x, 0, z }, .forward = { 0, 0, 1 }, .right = { 1, 0, 0 }, .wall_left = 8, .wall_right = 8 };
+    }
+    TrackGenNode *nodes = NULL;
+    int made = 0;
+    ExchangeError err = {0};
+    CHECK(nfs3_road_nodes(p, ALL, nfs3_road_segments(p, ALL), &nodes, &made, &err));
+    if (nodes == NULL) return;
+    double most = 0;
+    for (int i = 1; i < made; ++i) {
+        double turn = fabs(nodes[i].heading - nodes[i - 1].heading) * 360 / 0x4000;
+        if (turn > 180) turn = 360 - turn;
+        if (turn > most) most = turn;
+    }
+    CHECK(most <= 16.5);
+    CHECK(most > 10);
+    /* the middle of the first straight */
+    CHECK(fabs(nodes[made / 8].position[0] / 65536.0) < 0.05);
+    free(nodes);
+}
+
 /* TR02's ground: one flat square 5 m above the road, 200 m wide, round the first point (100, 20, 300), in one block of one finest polygon and a texture whose
  * picture is the .QFS's first */
 static int write_ground(const char *dir)
@@ -317,5 +348,6 @@ int main(int argc, char **argv)
     check_far_walls();
     check_refusals();
     check_nodes_pinned();
+    check_hairpins_eased();
     return TEST_REPORT();
 }

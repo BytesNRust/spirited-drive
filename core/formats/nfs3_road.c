@@ -5,6 +5,8 @@
 #include <string.h>
 
 #define CD_SPACING 6.03   /* m between the road nodes of the CD's tracks */
+#define TURN_MOST 16.0    /* degrees a node: within what the generator takes (TRACK_GEN_TURN_MAX_DEGREES), with room for its rounding */
+#define EASE_PASSES 2000
 #define SEGMENTS_MOST 512
 #define BEND_WINDOW 24.0    /* m: the stretch a bend is measured over (4 of the CD's nodes) */
 #define BEND_AHEAD 145.0    /* m: how far a segment looks for it */
@@ -89,6 +91,24 @@ static Nfs3RoadPoint road_at(const Nfs3RoadPoint *points, const double *from, in
 
 static double barrier(double wall, double half) { return 8 * fmax(0, fmin(TRACK_GEN_SIDE_MAX / 8, fmin(wall, WALL_FAR_MOST) - half)); }
 
+/* A closed line of n points with every turn brought within TURN_MOST: a point where the line turns more moves part of the way to the middle of its two
+ * neighbours, in plan, until none does; the heights stay. A line already within it is left as it was. */
+static void ease_turns(Nfs3RoadPoint *p, int n)
+{
+    for (int pass = 0; pass < EASE_PASSES; ++pass) {
+        int sharp = 0;
+        for (int i = 0; i < n; ++i) {
+            const double *a = p[(i + n - 1) % n].position, *c = p[(i + 1) % n].position;
+            double *b = p[i].position;
+            const double turn = remainder(atan2(c[0] - b[0], c[2] - b[2]) - atan2(b[0] - a[0], b[2] - a[2]), 2 * M_PI);
+            if (fabs(turn) <= TURN_MOST * M_PI / 180) continue;
+            b[0] += ((a[0] + c[0]) / 2 - b[0]) / 2, b[2] += ((a[2] + c[2]) / 2 - b[2]) / 2;
+            ++sharp;
+        }
+        if (sharp == 0) return;
+    }
+}
+
 static void shape_node(TrackGenNode *node, const Nfs3RoadPoint *here, const Nfs3RoadPoint *next, const double start[3])
 {
     const double dx = next->position[0] - here->position[0], dy = next->position[1] - here->position[1], dz = next->position[2] - here->position[2];
@@ -123,11 +143,16 @@ int nfs3_road_nodes(const Nfs3RoadPoint *points, int point_count, int segments, 
         from[i + 1] = from[i] + sqrt((b[0] - a[0]) * (b[0] - a[0]) + (b[1] - a[1]) * (b[1] - a[1]) + (b[2] - a[2]) * (b[2] - a[2]));
     }
     const double length = from[point_count];
-    for (int i = 0; i < n; ++i) {
-        const Nfs3RoadPoint here = road_at(points, from, point_count, length * i / n);
-        const Nfs3RoadPoint next = road_at(points, from, point_count, i + 1 < n ? length * (i + 1) / n : 0);
-        shape_node(&out[i], &here, &next, points[0].position);
+    Nfs3RoadPoint *at = malloc((size_t)n * sizeof *at);
+    if (at == NULL) {
+        free(from), free(out);
+        exchange_fail(err, "out of memory");
+        return 0;
     }
+    for (int i = 0; i < n; ++i) at[i] = road_at(points, from, point_count, length * i / n);
+    ease_turns(at, n);
+    for (int i = 0; i < n; ++i) shape_node(&out[i], &at[i], &at[(i + 1) % n], points[0].position);
+    free(at);
     out[n] = out[0];
     free(from);
     *nodes = out;
