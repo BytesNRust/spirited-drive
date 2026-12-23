@@ -366,7 +366,7 @@ void ai_place_police(RaceState *race)
     const int32_t node = first->node;
     if (node > race->loop_nodes) ai_release_cops(race, 1);
     if (node <= race->police_node) return;
-    Car *cop = race->cars[2];
+    Car *cop = race->cars[race_police_slot(race)];
     if (cop == NULL) return;  /* port guard: a field without the police car (--drive --racers 2) leaves slot 2 empty */
     if (!(cop->flags_51a & ACTIVE)) {
         for (int32_t at = race->police_node + POLICE_AHEAD; at <= node + POLICE_AHEAD - 1; at++) {

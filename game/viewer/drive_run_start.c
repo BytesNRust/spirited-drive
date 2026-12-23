@@ -31,13 +31,13 @@ void place_car(Car *car, RaceState *race, double where)
     }
 }
 
-/* port (dev, env only): TNFS_POLICE_NEAR=N, in a --drive of race type 1 (the open road with its police car, police mode on): the police car (cars[2]) is put N nodes
+/* port (dev, env only): TNFS_POLICE_NEAR=N, in a --drive of race type 1 (the open road with its police car, police mode on): the police car is put N nodes
  * behind the player (6 for "1"; a negative N: that many ahead) and its chase started the exe's own way (ai_police.c: flags_175 bit 2 and the race's chase word 004c5cd8), so the chase view shows
  * it behind and the look back, its lights going */
 static void police_near(RaceState *race, double player_node)
 {
     const char *v = getenv("TNFS_POLICE_NEAR");
-    Car *const cop = race->cars[2];
+    Car *const cop = race->cars[race_police_slot(race)];
     if (v == NULL || cop == NULL || race->unknown_4fbab8 == 0) return;
     const int behind = atoi(v) == 1 || atoi(v) == 0 ? 6 : atoi(v);   /* a negative N puts it ahead, for a picture from the chase view */
     cop->zone = race->cars[0]->zone;
@@ -53,7 +53,7 @@ static void police_near(RaceState *race, double player_node)
 /* port (dev, env only): TNFS_POLICE_NEAR's chase is started once, and the police AI drops it within a few ticks (flags_175 bit 2), which stops its lights; kept each tick the lights keep flashing for the captures */
 void police_keep(RaceState *race)
 {
-    Car *const cop = race->cars[2];
+    Car *const cop = race->cars[race_police_slot(race)];
     if (getenv("TNFS_POLICE_NEAR") == NULL || cop == NULL || race->unknown_4fbab8 == 0) return;
     cop->flags_175 |= 4;
 }

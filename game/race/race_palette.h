@@ -198,7 +198,7 @@ typedef struct {
 /* 004574ec: each of the race's cars (004fb7e8, up to RACE_CARS) has its
  * two banks mapped onto the race palette (004470e0, the slot passed) and,
  * for slots 0 and 1, its mesh's texture colours found again (00490cc0).
- * `police` is 004fbab8. A missing bank or mesh is skipped (the original
+ * `police` is the police car's slot, -1 without the police mode (004fbab8). A missing bank or mesh is skipped (the original
  * faults). */
 void race_palette_remap_cars(RacePalette *p, int32_t car_count, const RaceCarArt art[RACE_CARS], int32_t police);
 

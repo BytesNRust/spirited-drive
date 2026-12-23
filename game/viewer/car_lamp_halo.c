@@ -127,12 +127,12 @@ static void flare_far_police_pair(const QuadTarget *t, const uint8_t palette[768
 void car_lamp_halo_draw(const Object3D *body, const Car *car, int mirror, const RaceState *shadow_race, int police_flash_on, const QuadTarget *t, const uint8_t palette[768])
 {
     if (palette == NULL || body == NULL || body->screen == NULL) return;
-    /* the police car is slot 2, past the two cars of an open road's finish_cars: with police_glow its lights get their halo (lamp_flares) */
+    /* the police car (slot 2 of an open road) is past the two cars of an open road's finish_cars: with police_glow its lights get their halo (lamp_flares) */
     const int cop = port_police_glow() && police_flash_on && police_lights_on(shadow_race, car);
     const int traffic_ok = lamp_flare_traffic_halo(port_traffic_halo(), drive_lamps_low(car->index));   /* port (traffic_halo): the traffic's lit lamps get their halo too, in the light that lights the racers' (dawn, dusk, night, a tunnel), not only at night */
     if (car->index < 0 || car->index >= RACE_CARS || (car->index >= shadow_race->finish_cars && !cop && !traffic_ok)) return;
     /* port (Restomod's cars are always the high model): a car past the exe's distance is far for its lamps whatever model it was drawn with: its lamp texels are a pixel or two, and the halos go by its rectangle as before */
-    const int far = car->far != 0 || car_draw_beyond_far(mirror, car->camera_position[2], car->index == CAR_ALWAYS_NEAR_SLOT);
+    const int far = car->far != 0 || car_draw_beyond_far(mirror, car->camera_position[2], car->index == race_police_slot(shadow_race));
     const int far_police = far && police_flash_on && police_lights_on(shadow_race, car);   /* the low detail model has no light texels: a far police car flashes by its rectangle */
     const int far_traffic = far && !far_police && traffic_ok;   /* port (traffic_halo): the far model has no lamp texels: the pair of headlights by the car's rectangle, faded by distance */
     if (far && !far_police && !far_traffic) return;

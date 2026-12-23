@@ -374,7 +374,7 @@ int hud_map_draw(const HudMapOps *ops, const HudMapInputs *in, int32_t *blink)
     }
     if (in->police_present == 0 || (in->police_flags & 4) == 0 || in->police_chase == 0 || in->race_type != 1)
         return 0;
-    const int16_t police = in->car_node[2];
+    const int16_t police = in->police_node;
     if ((int16_t)abs32((int32_t)at - police) >= 0x140) return 0;
     int32_t x, y;
     map_turn(&m, police, &x, &y);

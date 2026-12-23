@@ -12,7 +12,6 @@ enum {
     MOVING_ON = 0x100000,        /* below this road speed a light hit makes no sound */
     TUMBLING = 0x8000,
     CRASH_TICKS = 300,
-    POLICE_SLOT = 2,             /* 00509e24 */
     NOTE_HIT = 2,                /* 00443fc0's sound and kind for two cars hitting */
     SOUND_KIND = 2,
     SOUND_SCALE = 0x14,
@@ -75,7 +74,7 @@ int car_cars_collide(Car *a, Car *b, RaceState *race)
     const int32_t hard_from = player ? HIT_HARD_PLAYER : HIT_HARD;
     const int hard = hard_from < race->car_impulse;
     const int second = a == race->second_car || b == race->second_car;
-    const int police = a == race->cars[POLICE_SLOT] || b == race->cars[POLICE_SLOT];
+    const int police = a == race->cars[race_police_slot(race)] || b == race->cars[race_police_slot(race)];
     const int index = second * 2 + player * 4 + police;
     if (!hard && !(player_a && a->crashed_hard == 1) && !(player_b && b->crashed_hard == 1)) {
         if (a->physics != PHYSICS_CRASH) car_crash_end(a, race, a->physics);

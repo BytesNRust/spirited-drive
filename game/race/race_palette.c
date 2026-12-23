@@ -17,7 +17,6 @@ enum {
     LIGHTS_FIRST = 0xfa,         /* the police lights, 0xfa..0xfd */
     LIGHTS = 4,
     OWN_COLOUR = 0xfe,
-    POLICE_SLOT = 2,
     MESH_SLOTS = 2,              /* 004574ec: the slots whose mesh colours are found again */
     BANK_COUNT = 8,              /* SHPI: shapes at +8, then name and offset pairs from +0x10 */
     BANK_DIRECTORY = 0x10,
@@ -102,7 +101,7 @@ void race_palette_remap_bank(RacePalette *p, uint8_t *bank, const uint8_t *palet
         p->unknown_50ad2e[LIGHTS] = own;
         p->table[OWN_COLOUR] = own;
     }
-    if (police != 0 && slot == POLICE_SLOT)
+    if (police >= 0 && slot == police)
         for (int k = 0; k < LIGHTS; k++) {
             p->unknown_50ad2e[k] = (uint8_t)(LIGHTS_FIRST + k);
             p->table[LIGHTS_FIRST + k] = (uint8_t)(LIGHTS_FIRST + k);

@@ -17,7 +17,7 @@ enum {
     LANE_CARS_AT = 0x84, TRAFFIC_AT = 0x8c, UNKNOWN_509E10_AT = 0x90, UNKNOWN_4B9624_AT = 0x98,
     UNKNOWN_33C_AT = 0x99, PASSED_AT = 0x9a, RIVAL_PASSED_AT = 0x9e,
     RACING = 1, SEEKING = 2,
-    KIND_SLOT2 = 7, KIND_OTHER = 6, KIND_FOLLOW = 5, AHEAD_AFTER = 0, AHEAD_UPTO = 5, SLOT2 = 2,
+    KIND_SLOT2 = 7, KIND_OTHER = 6, KIND_FOLLOW = 5, AHEAD_AFTER = 0, AHEAD_UPTO = 5,
     PHYSICS_COUNTDOWN = 1, PHYSICS_DRIVING = 2
 };
 
@@ -63,7 +63,7 @@ static void follow(RaceState *race)
 {
     int32_t kind = race->chase.next_kind, slot = race->player;
     if (kind == KIND_SLOT2) {
-        if (race_chase_ahead_of_slot2(race, AHEAD_AFTER, AHEAD_UPTO)) slot = SLOT2;
+        if (race_chase_ahead_of_police(race, AHEAD_AFTER, AHEAD_UPTO)) slot = race_police_slot(race);
         else kind = race->chase.next_kind = KIND_FOLLOW;
     } else if (kind == KIND_OTHER) {
         if (race_chase_ahead_of_other(race, AHEAD_AFTER, AHEAD_UPTO)) slot = race->player == 0;
@@ -186,7 +186,7 @@ enum {
 
 void race_replay_camera(RaceState *race, int32_t word)
 {
-    const int behind2 = race_chase_ahead_of_slot2(race, AHEAD_AFTER, AHEAD_UPTO);
+    const int behind2 = race_chase_ahead_of_police(race, AHEAD_AFTER, AHEAD_UPTO);
     const int behind_other = race_chase_ahead_of_other(race, AHEAD_AFTER, AHEAD_UPTO);
     int32_t kind, slot = race->player;
     if (!behind2 && !behind_other) {
@@ -201,7 +201,7 @@ void race_replay_camera(RaceState *race, int32_t word)
     } else {
         kind = race_rand_below(race, PICK_TENTHS) < PICK_SLOT2_FROM ? KIND_OTHER : KIND_SLOT2;
     }
-    if (kind == KIND_SLOT2) slot = SLOT2;
+    if (kind == KIND_SLOT2) slot = race_police_slot(race);
     else if (kind == KIND_OTHER) slot = race->player == 0;
     race->chase.next_kind = kind;
     if (race->sounds.camera != NULL) race->sounds.camera(race->sounds.user, slot, kind);

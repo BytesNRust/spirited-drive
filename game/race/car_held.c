@@ -10,7 +10,6 @@ enum {
     GEAR_NEUTRAL = -1,
     AUTOMATIC_DRIVE = 2,
     PULLED_OVER = 1,          /* flags_176 */
-    POLICE_SLOT = 2,          /* 00509e24 */
     STEER_MOST = 0x140000,
     HALF_TURN = 0x800000,
     TURN = 0x1000000,
@@ -59,8 +58,8 @@ void car_held_tick(Car *car, RaceState *race)
 void car_pulled_over(Car *car, const RaceState *race)
 {
     if (!(car->flags_176[0] & PULLED_OVER)) return;
-    const Car *police = race->cars[POLICE_SLOT];
-    if (police == NULL) return;  /* port guard: the original reads cars[2] unchecked */
+    const Car *police = race->cars[race_police_slot(race)];   /* 00509e24 */
+    if (police == NULL) return;  /* port guard: the original reads its police car unchecked */
     /* 0042ebbc(dz, dx): the heading to the police car, less the car's own */
     int32_t turn = (int32_t)((uint32_t)((fx_atan2(police->x - car->x, police->z - car->z) << 8) - car->yaw) & 0xffffff);
     if (turn > HALF_TURN) turn -= TURN;

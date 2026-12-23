@@ -7,7 +7,6 @@ enum {
     HUMAN_SET = 200,            /* the humans' car file set */
     OTHER_SET = 100,            /* 004fb787 set: the other humans' and opponents' set */
     POLICE_MODEL = 400,
-    POLICE_SLOT = 2,
     WARRIOR = 11,               /* the port's Warrior-as-a-rival extra */
     CAR_8 = 8,                  /* the car whose opponents are 004c5628's */
     TRAFFIC_MODELS = 12,        /* race_random() * 12 >> 16 */
@@ -88,7 +87,7 @@ static void open_road(RaceState *race, int32_t other)
 {
     if (race->race_type == 1 && race->humans == 1 && race->cops != 0) {
         race->unknown_4fbab8 = race->race_type;
-        set_model(race, POLICE_SLOT, POLICE_MODEL);
+        set_model(race, race_police_slot(race), POLICE_MODEL);
     }
     if (race->humans == 1) set_model(race, other, race->entries[other].car + HUMAN_SET);
     int used[TRAFFIC_MODELS] = { 0 };
