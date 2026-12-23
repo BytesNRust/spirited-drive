@@ -44,7 +44,7 @@ typedef struct {
     int width, height;   /* the last frame's */
 } Live;
 
-enum { LIVE_CAMERA_KIND = 2 };
+enum { LIVE_CAMERA_KIND = 1 };
 
 /* the view drawn as the headless screenshot draws it, into the shared frame */
 static int draw(Live *live)
@@ -239,7 +239,7 @@ int live_run(Track *t, uint8_t *pixels)
     drive_wide_picture_only(LIVE_FRAME_W, LIVE_FRAME_H);   /* the picture is of the track: no HUD over it, the whole frame drawn, at a scale the shared block holds */
     drive_wide_size(port_screen_width(SCREEN_16_9));   /* the picture is 16:9, whatever the player's format */
     start_at_node(&drive_sim.race);
-    /* the camera kind that fills the frame: the first ones leave a flat strip under the road for the car's dash */
+    /* the camera kind that fills the frame down to the road under it, also at the road's first node: others leave a flat strip there, or for the car's dash */
     race_chase_follow(&drive_sim.race, &drive_sim.race.chase, drive_sim.race.cars[0], LIVE_CAMERA_KIND);
     live.follow_camera = drive_sim.race.port_follow_camera, live.follow_ring = drive_sim.race.port_follow_ring;
     live.start = drive_sim.race.chase;
@@ -247,6 +247,8 @@ int live_run(Track *t, uint8_t *pixels)
     printf("live:nodes %u\n", (unsigned)drive_sim.race.tri->node_count);
     fflush(stdout);
     LiveStream stream = { 0 };
+    if (drive_sim.race.cars[0] != NULL) live.node = drive_sim.race.cars[0]->node, live.lane = 0;
+    chase(&live);   /* the first picture is placed as every followed node's: on the road, the camera settled */
     int state = draw(&live) ? 1 : -1;
     uint8_t buf[65536];
     while (state > 0) {

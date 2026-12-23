@@ -19,6 +19,19 @@ extern char **environ;
 
 static double now;
 
+/* the picture is of the road, from a camera with no car round it: no near-black shapes in its lower half (a car seen from inside: wheels, shadow), and textured
+ * road down to the last row (a view that does not fill the frame leaves a flat strip) */
+static void road_to_the_edge(const uint8_t *rgb, int w, int h)
+{
+    size_t black = 0;
+    for (size_t i = (size_t)w * (size_t)(h / 2); i < (size_t)w * (size_t)h; ++i) black += rgb[3 * i] < 40 && rgb[3 * i + 1] < 40 && rgb[3 * i + 2] < 40;
+    CHECK(black < (size_t)w * (size_t)h / 500);   /* the roadside posts make a few */
+    const uint8_t *const last = rgb + (size_t)w * (size_t)(h - 1) * 3;
+    int changes = 0;
+    for (int x = 1; x < w; ++x) changes += memcmp(last + 3 * x, last + 3 * (x - 1), 3) != 0;
+    CHECK(changes > 16);   /* a flat strip changes colour a few times across; road texture, many */
+}
+
 static void step(LiveView *v)
 {
     usleep(5000);
@@ -86,6 +99,24 @@ int main(int argc, char **argv)
     CHECK_EQ_INT(v.state, LIVE_VIEW_RUNNING);
     quiet(&v, other, cap);
     const size_t bytes = (size_t)w * (size_t)h * 3;
+    road_to_the_edge(first, w, h);
+
+    /* the road's first node, where there is no road behind the camera */
+    CHECK(live_client_chase(&v.client, 0, 0));
+    CHECK(next_frame(&v, other, cap, &w, &h));
+    road_to_the_edge(other, w, h);
+    quiet(&v, other, cap);
+    CHECK(live_client_chase(&v.client, 40, 0));
+    CHECK(next_frame(&v, first, cap, &w, &h));
+    road_to_the_edge(first, w, h);
+    quiet(&v, other, cap);
+    /* a free camera just behind and over the followed node, where the player's car stands: the picture is of the track */
+    CHECK(live_client_cam(&v.client, 0, 1 << 16, 39 * (6 << 16) - (2 << 16), 0, 0));
+    CHECK(next_frame(&v, first, cap, &w, &h));
+    road_to_the_edge(first, w, h);
+    CHECK(live_client_chase(&v.client, 40, 0));
+    CHECK(next_frame(&v, first, cap, &w, &h));
+    quiet(&v, other, cap);
 
     /* the time of day: shown at once, and back to day is the picture as it was */
     live_view_time(&v, 2);
