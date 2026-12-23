@@ -35,6 +35,16 @@ if grep -q 'PIECE.DASH' "$work/out"; then fail "the game would refuse the cockpi
 if dash "$disc" F355 "$piece"; then fail "a cockpit was overwritten without --force"; fi
 dash "$disc" F355 "$piece" --force || fail "--force failed"
 
+# High Stakes: the cabin in 3D, drawn from the driver's eyes; its wide picture is the same view, wider
+dash "$work/hsdash" bmw5 "$piece" --force --art "$work/hsart" || fail "no cockpit was made of a High Stakes cabin"
+[ -s "$piece/SIMDATA/GDASH/NDASHDH.FSH" ] || fail "no High Stakes cockpit"
+[ "$(head -c 24 "$work/hsart/NDASH.png" | od -An -tx1 -j16 | tr -d ' \n')" = 0000054000000240 ] || fail "no wide picture of the cabin"
+"$studio" validate "$piece" > "$work/out" 2>&1 || true
+grep -q 'files checked' "$work/out" || fail "validate did not run"
+if grep -q 'PIECE.DASH' "$work/out"; then fail "the game would refuse the High Stakes cockpit"; fi
+if dash "$work/hsdash" STAK "$piece" --force; then fail "a car whose dials' ends are not known got a cockpit"; fi
+grep -q "dials" "$work/out" || fail "it does not say why STAK is refused"
+
 for refused in "MERC:no needles" "NODA:no dash.qfs" "LCOP:police" "NONE:NONE"; do
     if dash "$disc" "${refused%%:*}" "$piece" --force; then fail "${refused%%:*} got a cockpit"; fi
     grep -q "${refused#*:}" "$work/out" || fail "it does not say why ${refused%%:*} is refused"

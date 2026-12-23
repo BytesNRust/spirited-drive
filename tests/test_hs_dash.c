@@ -1,0 +1,132 @@
+/* SPDX-License-Identifier: GPL-3.0-or-later */
+#include "formats/hs_dash.h"
+#include "hs_dash_build.h"
+#include "test.h"
+
+#include <math.h>
+#include <stdlib.h>
+
+static const char *const NAMES[HS_PARTS] = { ":F :L dash", ":F_W wheel", ":F_RPM (0.0 to 0.5)", ":F_MPH (0.0 to 0.75)" };
+
+static int read_cabin(const char *const names[HS_PARTS], Nfs3Dash *d)
+{
+    size_t size = 0, picture_size = 0;
+    uint8_t *mesh = hs_mesh(names, &size), *picture = hs_picture(&picture_size);
+    ExchangeError err = { { 0 } };
+    const int ok = hs_dash_read(mesh, size, picture, picture_size, 180, 8000, d, &err);
+    free(mesh), free(picture);
+    return ok;
+}
+
+static const uint8_t *at(const uint8_t *rgba, int w, int x, int y) { return rgba + 4 * ((size_t)y * w + x); }
+
+static void the_cabin_is_drawn_without_wheel_and_needles(void)
+{
+    Nfs3Dash d;
+    CHECK(read_cabin(NAMES, &d));
+    if (d.board == NULL) return;
+    CHECK_EQ_INT(at(d.board, 640, 320, 100)[3], 0);                /* the windscreen */
+    CHECK_EQ_INT(at(d.board, 640, 320, 276)[3], 0);
+    CHECK_EQ_INT(at(d.board, 640, 320, 284)[3], 255);
+    CHECK_EQ_INT(at(d.board, 640, 320, 400)[0], 200);              /* the dashboard behind the wheel, not the wheel */
+    CHECK_EQ_INT(at(d.board, 640, 320, 400)[1], 0);
+    CHECK_EQ_INT(at(d.board, 640, 240, 330)[1], 0);                /* no needle on it */
+    nfs3_dash_free(&d);
+}
+
+static void the_wheel_is_cut_out_about_its_hub(void)
+{
+    Nfs3Dash d;
+    CHECK(read_cabin(NAMES, &d));
+    if (d.wheel == NULL) return;
+    CHECK_EQ_INT(d.at_x, 320);
+    CHECK_EQ_INT(d.at_y, 400);
+    CHECK(abs(d.wheel_w - 160) <= 2 && abs(d.wheel_h - 160) <= 2);
+    CHECK(abs(d.pivot_x - 80) <= 1 && abs(d.pivot_y - 80) <= 1);
+    CHECK_EQ_INT(at(d.wheel, d.wheel_w, d.pivot_x, d.pivot_y)[1], 220);
+    nfs3_dash_free(&d);
+}
+
+static void the_dials_come_from_the_needles(void)
+{
+    Nfs3Dash d;
+    CHECK(read_cabin(NAMES, &d));
+    if (d.board == NULL) return;
+    CHECK_EQ_INT(d.kmh, 0);
+    CHECK_EQ_INT(d.speedo.x, 250);
+    CHECK_EQ_INT(d.speedo.y, 320);
+    CHECK_EQ_INT(d.speedo.radius, 30);
+    CHECK(fabs(d.speedo.zero - 135) < 0.5);
+    CHECK(fabs(d.speedo.sweep - 270) < 0.5);
+    CHECK(fabs(d.speedo.per_100 - 270.0 / 180 * 100 / 1.609344) < 0.5);   /* degrees per 100 km/h, the dial in mph */
+    CHECK_EQ_INT(d.tach.x, 390);
+    CHECK(fabs(d.tach.zero - 135) < 0.5);
+    CHECK(fabs(d.tach.sweep - 180) < 0.5);
+    CHECK(fabs(d.tach.per_100 - 180.0 / 8) < 0.2);                        /* degrees per 1000 rpm */
+    nfs3_dash_free(&d);
+}
+
+/* the game draws the road no further down than row 320: under it nothing may be see-through, whatever the mesh leaves open */
+static void under_the_road_nothing_is_see_through(void)
+{
+    size_t size = 0, picture_size = 0;
+    uint8_t *mesh = hs_mesh(NAMES, &size), *picture = hs_picture(&picture_size);
+    hs_putf(mesh + HS_HEAD + 12 * 2 + 4, -0.45f), hs_putf(mesh + HS_HEAD + 12 * 3 + 4, -0.45f);   /* the dashboard ends at row 344 */
+    Nfs3Dash d;
+    ExchangeError err = { { 0 } };
+    CHECK_EQ_INT(hs_dash_read(mesh, size, picture, picture_size, 180, 8000, &d, &err), 1);
+    if (d.board != NULL) {
+        CHECK_EQ_INT(at(d.board, 640, 10, 319)[0], 200);        /* the dashboard */
+        CHECK_EQ_INT(at(d.board, 640, 10, 470)[3], 255);
+        CHECK(at(d.board, 640, 10, 470)[0] < 40);
+        CHECK_EQ_INT(at(d.board, 640, 320, 100)[3], 0);
+        CHECK_EQ_INT(at(d.wide, NFS3_ART_W, 10, NFS3_ART_H - 1)[3], 255);
+    }
+    free(mesh), free(picture);
+    nfs3_dash_free(&d);
+}
+
+/* the wide art is the same view, the cabin going on at both sides */
+static void the_wide_art_shows_more_of_the_cabin(void)
+{
+    Nfs3Dash d;
+    CHECK(read_cabin(NAMES, &d));
+    uint8_t *art = d.board != NULL ? nfs3_dash_template(&d) : NULL;
+    CHECK(art != NULL);
+    if (art != NULL) {
+        CHECK_EQ_INT(at(art, NFS3_ART_W, 10, 400)[3], 255);
+        CHECK_EQ_INT(at(art, NFS3_ART_W, NFS3_ART_W - 10, 400)[3], 255);
+        CHECK_EQ_INT(at(art, NFS3_ART_W, NFS3_ART_X + 320, NFS3_ART_Y + 276)[3], 0);
+        CHECK_EQ_INT(at(art, NFS3_ART_W, NFS3_ART_X + 320, NFS3_ART_Y + 284)[3], 255);
+    }
+    free(art);
+    nfs3_dash_free(&d);
+}
+
+static void what_is_not_a_cabin_is_refused(void)
+{
+    Nfs3Dash d;
+    static const char *const no_wheel[HS_PARTS] = { "dash", "roof", ":F_RPM (0.0 to 0.5)", ":F_MPH (0.0 to 0.75)" };
+    static const char *const no_speedo[HS_PARTS] = { "dash", ":F_W wheel", ":F_RPM (0.0 to 0.5)", "roof" };
+    CHECK(!read_cabin(no_wheel, &d));
+    CHECK(d.board == NULL && d.wheel == NULL && d.wide == NULL);
+    CHECK(!read_cabin(no_speedo, &d));
+    size_t size = 0, picture_size = 0;
+    uint8_t *mesh = hs_mesh(NAMES, &size), *picture = hs_picture(&picture_size);
+    ExchangeError err = { { 0 } };
+    CHECK(!hs_dash_read(mesh, size, picture, 10, 180, 8000, &d, &err));
+    hs_put32(mesh + 0x58, 0);                                   /* no eye */
+    CHECK(!hs_dash_read(mesh, size, picture, picture_size, 180, 8000, &d, &err));
+    free(mesh), free(picture);
+}
+
+int main(void)
+{
+    the_cabin_is_drawn_without_wheel_and_needles();
+    the_wheel_is_cut_out_about_its_hub();
+    the_dials_come_from_the_needles();
+    under_the_road_nothing_is_see_through();
+    the_wide_art_shows_more_of_the_cabin();
+    what_is_not_a_cabin_is_refused();
+    return TEST_REPORT();
+}

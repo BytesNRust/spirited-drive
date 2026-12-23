@@ -64,6 +64,8 @@ typedef struct {
     int discarded;                       /* and it was left out */
 } Nfs3Model;
 
+/* an uncompressed true colour TGA's texels as RGBA, the top row first (malloc'd); NULL with `err` */
+uint8_t *nfs3_tga_rgba(const uint8_t *d, size_t len, int *width, int *height, ExchangeError *err);
 /* `tga` is car00.tga (type 2, 24 or 32 bits); `wheelbase` carp.txt's entry 24 in metres, 0 when unknown (the meshes are about 5 % large).
  * `interior` NULL: nfs3_interior_default.
  * 0 with a reason in `err` when the car has no body or not the four wheels, or the picture is not such a TGA, or the modder's glass is no

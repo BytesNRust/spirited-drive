@@ -351,7 +351,7 @@ static int glass_make(const Nfs3Interior *interior, Nfs3Model *out, ExchangeErro
 }
 
 /* the TGA's texels as RGBA, the top row first (malloc'd) */
-static uint8_t *tga_rgba(const uint8_t *d, size_t len, int *width, int *height, ExchangeError *err)
+uint8_t *nfs3_tga_rgba(const uint8_t *d, size_t len, int *width, int *height, ExchangeError *err)
 {
     if (len < 18 || d[1] != 0 || d[2] != 2 || (d[16] != 24 && d[16] != 32)) { exchange_fail(err, "car00.tga is not an uncompressed true colour TGA"); return NULL; }
     const int w = d[12] | d[13] << 8, h = d[14] | d[15] << 8, bytes = d[16] / 8, top = d[17] & 0x20;
@@ -549,7 +549,7 @@ int nfs3_model_make(const Nfs3Car *car, const uint8_t *tga, size_t tga_len, doub
     out->high_stakes = car->high_stakes, out->open_car = open, out->discarded = discard;
     out->scale = UNITS_PER_METRE * (wheelbase > 0 && mesh_base > 0 ? wheelbase / mesh_base : 0.955);
     int width = 0, height = 0;
-    uint8_t *rgba = tga_rgba(tga, tga_len, &width, &height, err);
+    uint8_t *rgba = nfs3_tga_rgba(tga, tga_len, &width, &height, err);
     if (rgba == NULL) { nfs3_model_free(out); return 0; }
     double colour[3] = { 128, 128, 128 };
     if (car->n_colours > 0) rgb_of(&car->primary[0], colour);
