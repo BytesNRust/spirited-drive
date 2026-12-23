@@ -6,7 +6,10 @@
 #include "path_elide.h"
 #include "ui_probe.h"
 
+#include "app_drive_settings.h"
+
 extern "C" {
+#include "car_race.h"
 #include "sources.h"
 }
 
@@ -167,6 +170,38 @@ void first_run_row(App *a)
     if (why.state != SOURCE_WRONG) ImGui::TextWrapped("It has no SIMDATA/CARFAMS folder, so Studio cannot read it.");
 }
 
+// Settings > Drive settings. Whether Studio has settings of its own is looked at when the window opens, after a button and when the game it opened closes, never per frame
+static void drive_settings_rows(App *a, bool appearing)
+{
+    static bool own = false;
+    static int was_open = 0;
+    const int open = app_drive_settings_poll();
+    if (appearing || (was_open && !open)) own = car_race_studio_own() != 0;
+    was_open = open;
+    ImGui::Separator();
+    ImGui::TextUnformatted("Drive settings");
+    ImGui::SameLine();
+    help_marker("The game settings the test drives and the Live view use: graphics, the options, controls and sound. They are Studio's: the installed game is only read.\n"
+                "Until you change something, here or in a drive, they are the installed game's.");
+    ImGui::Text("The drives use %s.", own ? "Studio's own settings" : "the installed game's settings");
+    ImGui::BeginDisabled(open != 0);
+    if (ImGui::SmallButton(open ? "The game is open##drive" : "Change in the game...##drive") && app_drive_settings_open(a)) own = true, was_open = 1;
+    ui_probe("settings_drive_change");
+    ImGui::SameLine();
+    ImGui::BeginDisabled(!own);
+    if (ImGui::SmallButton("Use the installed game's##drive")) app_drive_settings_installed(a), own = car_race_studio_own() != 0;
+    ui_probe("settings_drive_installed");
+    ImGui::EndDisabled();
+    ImGui::TextUnformatted("Copy from the installed game's");
+    static const char *const MODES[] = { "Stock##drive", "Restored##drive", "Restomod##drive" }, *const PROBES[] = { "settings_drive_stock", "settings_drive_restored", "settings_drive_restomod" };
+    for (int i = CAR_RACE_MODE_STOCK; i <= CAR_RACE_MODE_RESTOMOD; ++i) {
+        ImGui::SameLine();
+        if (ImGui::SmallButton(MODES[i])) app_drive_settings_copy(a, i), own = car_race_studio_own() != 0;
+        ui_probe(PROBES[i]);
+    }
+    ImGui::EndDisabled();
+}
+
 void settings_popup(App *a)
 {
     static const char *const NAME = "Settings";
@@ -191,6 +226,7 @@ void settings_popup(App *a)
     ImGui::SameLine();
     help_marker("One folder with your cars/, tracks/ and tweaks/ in it.\nUntil you choose one it is Spirited Drive Studio in your Documents, made with your first project.");
     sources_rows(a, ImGui::IsWindowAppearing());
+    drive_settings_rows(a, ImGui::IsWindowAppearing());
     ImGui::Separator();
     bool developer = app_developer(a) != 0;
     ImGui::BeginDisabled(a->repo_arg[0] != '\0');   // a --port-data on the command line holds it on for the run

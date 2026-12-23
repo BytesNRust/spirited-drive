@@ -163,6 +163,19 @@ int car_race_player_render_scale(void);
 int car_race_player_dir(const char *user, const char *pref, char *out, size_t cap);
 /* Studio's own game settings: a folder of its own ("" or NULL: none), apart from the player's, that the test drives and the Live view start from and that keeps what the game saved in a drive. */
 void car_race_set_studio(const char *dir);
+/* The installed game's modes Studio's settings can be copied from */
+enum { CAR_RACE_MODE_STOCK, CAR_RACE_MODE_RESTORED, CAR_RACE_MODE_RESTOMOD };
+/* 1 when Studio has game settings of its own; else a drive starts from the installed game's (car_race_set_player's folder) */
+int car_race_studio_own(void);
+/* Studio's own settings: the installed game's sound, controls and machine files, and the graphics and options of one of its modes (CAR_RACE_MODE_*) as Studio's, which drives as Restomod. 1, or 0
+ * with `why` (no installed settings found). */
+int car_race_studio_copy(int mode, char *why, size_t why_cap);
+/* Studio's own settings dropped: a drive starts from the installed game's again. 1, or 0 with `why`. */
+int car_race_studio_reset(char *why, size_t why_cap);
+/* Studio's settings folder ("" when there is none) */
+const char *car_race_studio_dir(void);
+/* Studio's folder made to open a game in a window on it: profile=restomod and fullscreen=0, the rest as it is. 1, or 0 with `why`. */
+int car_race_studio_window(char *why, size_t why_cap);
 /* After car_race_user_files, for an INTERACTIVE run and the Live view (photos keep the fixed values: the pictures are compared): the kept settings into the scratch `user`: config.dat, controls.cfg
  * and the other modes' files as they are; in port.cfg and restomod.cfg the graphics keys (screen format, refresh, scaling, field of view, render scale, effects...) are the kept ones in place of
  * the fixed ones, what else the run sets wins, every other key comes along. 1, also with no folder or nothing kept yet; 0 with `why`. */
