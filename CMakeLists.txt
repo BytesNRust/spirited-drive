@@ -170,6 +170,7 @@ add_library(tnfs_core STATIC
     core/formats/mod_check.c
     core/formats/light_points.c
     core/formats/mod_ini.c
+    core/formats/car_pipes.c
     core/formats/mod_expand.c
     core/formats/cd_files.c
     core/formats/edition_ini.c
