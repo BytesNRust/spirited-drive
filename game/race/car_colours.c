@@ -255,26 +255,16 @@ static void fit_layout(const RacePaletteBlock *b, const Pool *pool, int old_n, i
         if (!taken[k] || held[k]) memcpy(layout[k], old6[k], 3);
 }
 
-/* writes the layout into the palette (tinting the new colours when the block is tinted); returns how many colours changed */
+/* writes the layout into the palette; returns how many colours changed. The colours come from the cars' palettes, which already have the time of day's tint (004473d8). */
 static int fit_write(RacePalette *p, const RacePaletteBlock *b, uint8_t layout[RACE_PALETTE_COLOURS][3], uint8_t old6[RACE_PALETTE_COLOURS][3])
 {
     int changed = 0;
-    uint8_t flat[RACE_PALETTE_COLOURS * 3], is_new[RACE_PALETTE_COLOURS];
+    uint8_t flat[RACE_PALETTE_COLOURS * 3];
     for (int k = 0; k < b->count; k++) {
         memcpy(flat + 3 * k, layout[k], 3);
-        is_new[k] = memcmp(layout[k], old6[k], 3) != 0;
-        changed += is_new[k];
+        changed += memcmp(layout[k], old6[k], 3) != 0;
     }
-    if (changed != 0) {
-        if (b->tinted) {   /* the shared palette is tinted by the time of day: only the colours that are new, as the exe tints it */
-            uint8_t t[RACE_PALETTE_COLOURS * 3];
-            memcpy(t, flat, (size_t)b->count * 3);
-            race_palette_tint(p, 0, b->count, t);
-            for (int k = 0; k < b->count; k++)
-                if (is_new[k]) memcpy(flat + 3 * k, t + 3 * k, 3);
-        }
-        race_palette_write(p, b->first, b->count, flat);
-    }
+    if (changed != 0) race_palette_write(p, b->first, b->count, flat);
     return changed;
 }
 

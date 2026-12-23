@@ -206,11 +206,10 @@ void race_palette_remap_cars(RacePalette *p, int32_t car_count, const RaceCarArt
 void race_palette_enabled_mask(const RacePalette *p, const RaceState *race, uint8_t out[RACE_PALETTE_COLOURS]);
 
 /* port (car colours): a run of screen entries that a car's own colours fill (the exe queues them from the car's '!xxx' block, or from the
- * shared car palette in a race): the entries, the slot of the car whose colours they serve (-1: every car), and 1 when the colours
- * the race tints (the shared palette). `have_carpal`: the race has the shared palette (race_palette_cars finds it). */
+ * shared car palette in a race): the entries and the slot of the car whose colours they serve (-1: every car). `have_carpal`: the race has the shared palette (race_palette_cars finds it). */
 enum { RACE_PALETTE_BLOCKS = RACE_PALETTE_SLOTS + 2 };
 typedef struct {
-    int32_t first, count, car, tinted;
+    int32_t first, count, car;
 } RacePaletteBlock;
 int race_palette_blocks(const RaceState *race, int have_carpal, RacePaletteBlock out[RACE_PALETTE_BLOCKS]);
 

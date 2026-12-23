@@ -438,6 +438,7 @@ static int start_drive(Track *t, const char *data_root, const char *name, int mo
     field.slide = drive_menus_on ? drive_slide : NULL;  /* the front end's screen is up only with the menus */
     car_registry_race_set(0);
     if (!drive_field_entries(&field, data_root, model, racers, entries)) return 0;
+    drive_cars.tint.tint = t->tint, drive_cars.tint.tint_ready = 1;   /* 004473d8: the cars' palettes take the time of day's tint as they load */
     if (!drive_field_replay(&field, &arcade, data_root)) return 0;
     car_registry_race_set(car_registry_entries_added(field.entries, field.racers));   /* port (dep59): its records and replay go to files of their own */
     car_registry_race_player_set(own);

@@ -61,6 +61,17 @@ static const uint8_t *palette6(uint8_t *bank, const uint8_t name[4])
 }
 
 /* The banks of a wwww's children (or the chunk itself when it is one). */
+/* A palette as the time of day tints it (004471dc; the exe tints each in place before it queues or maps it): a copy, as the file's colours stay for the next race.
+ * `pool` of MAP_PALETTES holds them: the queued writes read them later. */
+enum { PALETTE_COLOURS = PALETTE_BYTES / 3 };
+static const uint8_t *tinted(RacePalette *p, const uint8_t *palette, uint8_t copy[PALETTE_BYTES])
+{
+    if (palette == NULL) return NULL;
+    memcpy(copy, palette, PALETTE_BYTES);
+    race_palette_tint(p, 0, PALETTE_COLOURS, copy);
+    return copy;
+}
+
 /* (with `used` set nothing is remapped: the entries the banks, as mapped, show are marked) */
 static void map_track_bank(RacePalette *p, uint8_t *bank, const uint8_t *palette, uint8_t *used)
 {
@@ -91,7 +102,8 @@ static void remap_model_banks(RacePalette *p, const Chunk *models, uint8_t *used
         if (chunk_child(models, i, &pair) != CHUNK_OK || pair.kind != CHUNK_KIND_HEADER) continue;
         for (uint32_t k = 0; k < pair.count; k++) {
             if (chunk_child(&pair, k, &bank) != CHUNK_OK || bank.kind != CHUNK_KIND_BITMAP) continue;
-            const uint8_t *own = palette6(bank_of(&bank), MODEL_PAL);
+            uint8_t copy[PALETTE_BYTES];
+            const uint8_t *own = tinted(p, palette6(bank_of(&bank), MODEL_PAL), copy);
             if (own != NULL) map_track_bank(p, bank_of(&bank), own, used);
         }
     }
@@ -129,7 +141,8 @@ static void map_world(RacePalette *p, const Chunk *fam, const Chunk *terrain, co
     remap_track_banks(p, terrain, track, used);
     if (chunk_child(fam, FAM_CHILD_SCENERY, &scenery) == CHUNK_OK) remap_track_banks(p, &scenery, track, used);
     if (chunk_child(fam, FAM_CHILD_HORIZON, &horizon) == CHUNK_OK) {
-        const uint8_t *sky = palette6(bank_of(&horizon), TRACK_PAL);
+        uint8_t copy[PALETTE_BYTES];
+        const uint8_t *sky = tinted(p, palette6(bank_of(&horizon), TRACK_PAL), copy);
         remap_track_banks(p, &horizon, sky != NULL ? sky : track, used);
     }
     if (chunk_child(fam, FAM_CHILD_OBJECTS, &models) == CHUNK_OK) remap_model_banks(p, &models, used);
@@ -476,6 +489,8 @@ int drive_palette_build(const RaceState *race, const Chunk *fam, CarLoad *const 
     for (int i = 0; i < RACE_PALETTE_COLOURS; i++) p.table[i] = (uint8_t)i;
     p.tint = tint != NULL ? *tint : (RacePaletteTint){ 0x10000, 0x100, 0, 0x100, 0x100 };
     p.tint_ready = 1;
+    static uint8_t track_tinted[PALETTE_BYTES];   /* static: the queue reads it at the apply, and the steps below keep reading it */
+    track = tinted(&p, track, track_tinted);      /* 0044c36c: before it queues the track's colours */
     race_palette_queue(&p, TRACK_FIRST, TRACK_COUNT, track);
     palette_base(&p, race, cars, carpal, hud);
     const int fitted = port_car_colours();
