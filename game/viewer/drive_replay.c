@@ -225,6 +225,7 @@ static void begin(void *ctx, int32_t how)
     const RaceReplayJumpTo ops = { r, jump };
     drive_tv_reset();
     race_replay_begin(&r->sim->race, &r->dir, &ops, how);
+    port_log("mark:replay_begin\n");   /* port (test harness) */
 }
 
 static void to_end(void *ctx)
@@ -232,6 +233,7 @@ static void to_end(void *ctx)
     DriveReplay *r = ctx;
     const RaceReplayToEndOps ops = { r, jump, unmute, road_yaw };
     race_replay_to_end(&r->sim->race, &r->dir, &ops);
+    port_log("mark:replay_to_end\n");   /* port (test harness): the race goes on from where it stood */
 }
 
 /* 0044f55c's and 004718c0's calls: the menus' pointer (game/sys/pointer.h), no joystick. 0047723c, the box
