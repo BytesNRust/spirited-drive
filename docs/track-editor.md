@@ -285,7 +285,7 @@ The same word means the same thing on every screen and in every doc.
 | Deliver | the top bar's menu: Zip, Install for testing and, when the game's data folder is known, Game repo... | Pack zip, Build + Install, Apply, Publish |
 | Drive | the top bar's way to try the project in the game | Test drive |
 
-The top bar's **Drive** asks for the track, the car, day or night and the race (**Time trial**, the default, **Head to head** or **Single race**); the choice is kept per project. Track and car can be one of the game's, a project of the workspace or a mod installed in the player's folder (under **Installed**, which is only read: the piece is copied into the run's scratch folder); one of the two has to be of the workspace.
+The top bar's **Drive** drives what is open: a car's project asks for the track, a track's for the car, and both for day or night and the race (**Time trial**, the default, **Head to head** or **Single race**); the choice is kept per project. The piece picked can be one of the game's, a project of the workspace or a mod installed in the player's folder (under **Installed**, which is only read: the piece is copied into the run's scratch folder).
 
 ## Metres and the Point window
 

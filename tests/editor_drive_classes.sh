@@ -22,7 +22,7 @@ car=$work/ws/cars/car-supra
 [ -f "$car/build/car-supra.zip" ] || { fail "the new car's build made no zip: $(cat "$work/log")"; exit "$failures"; }
 
 # an own car on the game's first track: the game takes the piece through the edition (--car <id>), no --mods, and its own line says it took the car
-studio "$track" --game "$tnfs" --frames 2 --steps drive-open,drive-pick:0,0,1,0,drive-start,drive-print,race-log,race-stop || fail "Own car on a game's track: $(cat "$work/log")"
+studio "$car" --game "$tnfs" --frames 2 --steps drive-open,drive-pick:0,0,1,0,drive-start,drive-print,race-log,race-stop || fail "Own car on a game's track: $(cat "$work/log")"
 grep '^drive: ' "$work/log" | grep -q -- "--car car-supra" || fail "the command line takes the own car: $(grep '^drive' "$work/log")"
 grep '^drive: ' "$work/log" | grep -q -- "--mods" && fail "the car is not given by --mods: $(grep '^drive' "$work/log")"
 grep -q '^drive choice: track=.* own=0 car=car-supra own=1' "$work/log" || fail "the choice after the start: $(grep '^drive choice' "$work/log")"

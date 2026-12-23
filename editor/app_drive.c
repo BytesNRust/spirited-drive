@@ -79,6 +79,14 @@ static int last_zip(const char *dir, char *zip, size_t zip_cap, char *id, size_t
     return found;
 }
 
+/* the folder of the own piece `name` of `kind` (WORKSPACE_KIND_*): the open project's own for its side, else the workspace's; 0 when there is none */
+static int own_dir(const App *a, int kind, const char *name, char *dir, size_t cap)
+{
+    const char *const open = project_dir(a);
+    if (open[0] != '\0' && (kind == WORKSPACE_KIND_CAR) == (a->kind == APP_KIND_CAR)) return snprintf(dir, cap, "%s", open) < (int)cap;
+    return a->workspace[0] != '\0' && workspace_path(a->workspace, kind, name, dir, cap);
+}
+
 /* the hash of the zips of the own pieces of the choice (the track's, then the car's): 0 when a piece has none; `none` is 1 when the choice has no own piece */
 static int choice_hash(const App *a, uint32_t *hash)
 {
@@ -89,7 +97,7 @@ static int choice_hash(const App *a, uint32_t *hash)
         const int is_own = (kind == WORKSPACE_KIND_TRACK ? a->drive.track_own : a->drive.car_own) == DRIVE_WORKSPACE;
         const char *name = kind == WORKSPACE_KIND_TRACK ? a->drive.track : a->drive.car;
         if (!is_own) continue;
-        if (a->workspace[0] == '\0' || !workspace_path(a->workspace, kind, name, dir, sizeof dir) || !last_zip(dir, zip, sizeof zip, id, sizeof id) || !drive_file_hash(zip, &one)) return 0;
+        if (!own_dir(a, kind, name, dir, sizeof dir) || !last_zip(dir, zip, sizeof zip, id, sizeof id) || !drive_file_hash(zip, &one)) return 0;
         h = (h ^ one) * 16777619u, ++own;
     }
     *hash = h;
@@ -110,24 +118,22 @@ static const RaceModTrack *installed(const RaceModTrack *list, int n, const char
     return NULL;
 }
 
-/* a project with no kept choice: the open one in its place (when the workspace holds it) and the game's first piece for the other */
-static void pick_open_project(App *a)
+/* The open project is what is being worked on, so it is its side of the choice: the car editor picks only the track, a track editor only the car. Its name is the folder's,
+ * whether the workspace holds it or not (own_dir finds it). The other side keeps what was chosen; with nothing kept, the game's first piece. */
+static void fix_subject(App *a)
 {
-    const int car = a->kind == APP_KIND_CAR;
-    const int count = car ? a->workspace_list.cars : a->workspace_list.tracks;
-    for (int i = 0; i < count; ++i) {
-        const char *name = car ? a->workspace_list.car[i] : a->workspace_list.track[i];
-        char dir[APP_PATH];
-        if (!workspace_path(a->workspace, car ? WORKSPACE_KIND_CAR : WORKSPACE_KIND_TRACK, name, dir, sizeof dir) || !recent_inside(dir, project_dir(a)) || !recent_inside(project_dir(a), dir)) continue;   /* the same folder, whatever link leads to it */
-        snprintf(car ? a->drive.car : a->drive.track, car ? sizeof a->drive.car : sizeof a->drive.track, "%s", name);
-        if (car) {
-            a->drive.car_own = 1;
-            snprintf(a->drive.track, sizeof a->drive.track, "%s", car_race_track(0)->stem);
-        } else {
-            a->drive.track_own = 1;
-            snprintf(a->drive.car, sizeof a->drive.car, "0");
-        }
-        return;
+    const char *dir = project_dir(a);
+    if (dir[0] == '\0') return;
+    char real[APP_PATH];
+    if (realpath(dir, real) == NULL) snprintf(real, sizeof real, "%s", dir);
+    const char *const slash = strrchr(real, '/');
+    const char *const name = slash != NULL ? slash + 1 : real;
+    if (a->kind == APP_KIND_CAR) {
+        snprintf(a->drive.car, sizeof a->drive.car, "%s", name), a->drive.car_own = DRIVE_WORKSPACE;
+        if (a->drive.track[0] == '\0') snprintf(a->drive.track, sizeof a->drive.track, "%s", car_race_track(0)->stem), a->drive.track_own = DRIVE_GAME;
+    } else {
+        snprintf(a->drive.track, sizeof a->drive.track, "%s", name), a->drive.track_own = DRIVE_WORKSPACE;
+        if (a->drive.car[0] == '\0') snprintf(a->drive.car, sizeof a->drive.car, "0"), a->drive.car_own = DRIVE_GAME;
     }
 }
 
@@ -135,7 +141,7 @@ int app_drive_open(App *a)
 {
     if (a->kind != APP_KIND_TRACK && a->kind != APP_KIND_KIT && a->kind != APP_KIND_IMPORT && !(a->kind == APP_KIND_CAR && app_car_is_kit(a))) return snprintf(a->status, sizeof a->status, "drive: open a track or a car of the workspace first"), 0;
     drive_choice_default(&a->drive);
-    if (!drive_choice_load(project_dir(a), &a->drive)) pick_open_project(a);
+    drive_choice_load(project_dir(a), &a->drive);   /* nothing kept: the default stays */
     a->drive_dialog = 1;
     scan_installed(a);
     app_drive_refresh(a);
@@ -146,7 +152,7 @@ int app_drive_open(App *a)
 static int own_zip(App *a, int kind, const char *name, char *zip, size_t zip_cap, char *id, size_t id_cap)
 {
     char dir[APP_PATH];
-    if (a->workspace[0] == '\0' || !workspace_path(a->workspace, kind, name, dir, sizeof dir)) return snprintf(a->status, sizeof a->status, "drive: no workspace holds %s", name), 0;
+    if (!own_dir(a, kind, name, dir, sizeof dir)) return snprintf(a->status, sizeof a->status, "drive: no workspace holds %s", name), 0;
     if (kind == WORKSPACE_KIND_TRACK && a->kind == APP_KIND_TRACK && strcmp(dir, a->dir) == 0) {   /* the open track: as it is now */
         app_recompute(a);
         if (!road_drivable(a) || !app_build(a)) return 0;
@@ -247,6 +253,7 @@ void app_drive_finished(App *a)
 
 void app_drive_refresh(App *a)
 {
+    fix_subject(a);   /* whatever picked (the dialog opening, a combo, a script step), the open project stays on its side */
     const char *dir = project_dir(a);
     uint32_t hash;
     a->drive_tested = dir[0] != '\0' && choice_hash(a, &hash) && drive_tested_is(dir, hash);

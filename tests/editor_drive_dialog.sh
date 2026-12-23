@@ -29,10 +29,15 @@ grep -q '^race end: Stopped.' "$work/log" || fail "Stop did not end the game: $(
 studio "$track" --frames 2 --steps drive-open,drive-print || fail "Drive again: $(cat "$work/log")"
 grep -q '^drive choice: track=loop own=1 car=0 own=0 night=1 tested=1' "$work/log" || fail "the kept choice (and the Tested build) did not come back: $(grep '^drive' "$work/log")"
 
-studio "$track" --frames 2 --steps drive-open,drive-pick:0,0,0,0,drive-print || fail "Drive, other pick: $(cat "$work/log")"
-grep -q 'own=0 car=0 own=0 .*tested=0' "$work/log" || fail "another pick still says Tested: $(grep '^drive choice' "$work/log")"
-studio "$track" --frames 2 --steps drive-open,drive-pick:0,0,0,0,drive-pick:1,0,0,0,drive-print || fail "Drive, pick back: $(cat "$work/log")"
-grep -q '^drive choice: track=loop own=1 car=0 own=0 .*tested=1' "$work/log" || fail "picking the Tested build back lost the flag: $(grep '^drive choice' "$work/log")"
+# the open track is the one driven: picking another track changes nothing, and its build stays Tested
+studio "$track" --frames 2 --steps drive-open,drive-pick:0,0,0,0,drive-print || fail "Drive, another track: $(cat "$work/log")"
+grep -q '^drive choice: track=loop own=1 car=0 own=0 .*tested=1' "$work/log" || fail "the open track was swapped for another: $(grep '^drive choice' "$work/log")"
+
+# a track opened from outside the workspace is driven too, not asked to be picked
+mkdir -p "$work/elsewhere" && cp -R "$track" "$work/elsewhere/away" && rm -rf "${work:?}/elsewhere/away/studio/drive.ini" || exit 1
+studio "$work/elsewhere/away" --game "$tnfs" --cd "$orig" --port-data "$data" --frames 2 --steps drive-open,drive-start,drive-print,race-stop || fail "Drive of a track outside the workspace: $(cat "$work/log")"
+grep '^drive: ' "$work/log" | grep -q -- "--drive loop" || fail "the outside track is not the one driven: $(grep '^drive' "$work/log")"
+grep -q '^drive choice: track=away own=1 ' "$work/log" || fail "the outside track is not the choice: $(grep '^drive choice' "$work/log")"
 
 # the kind of race: a time trial until another is clicked, then kept with the choice and given to the game
 studio "$track" --game "$tnfs" --cd "$orig" --port-data "$data" --frames 2 --steps drive-open,drive-pick:1,0,0,0,ui-click:drive_race_1,drive-start,drive-print,race-stop || fail "Drive, head to head: $(cat "$work/log")"
@@ -43,9 +48,6 @@ grep -q '^drive choice: .*race=1' "$work/log" || fail "the kept race did not com
 
 studio "$track" --game "$work/gone" --cd "$orig" --frames 2 --steps drive-open,drive-pick:1,0,0,0,drive-start || true
 grep -q '^drive: Settings opened' "$work/log" || fail "a Drive with no game did not ask where it is: $(grep '^drive' "$work/log")"
-
-studio "$track" --game "$tnfs" --cd "$orig" --port-data "$data" --frames 2 --steps drive-open,drive-pick:0,0,0,0,drive-start || true
-grep -q '^drive: drive: pick a track or a car of the workspace' "$work/log" || fail "two of the game's pieces were not refused: $(grep '^drive' "$work/log")"
 
 # an installed car of the player's folder: listed, given to the game by its id, the player's folder left as it was
 inst="$work/installed"
