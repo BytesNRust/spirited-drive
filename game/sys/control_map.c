@@ -269,6 +269,20 @@ static VirtualPad pass_through(const PortControls *c, const RawPad *r)
     return v;
 }
 
+int control_map_pedals_bound(const PortControls *c, int axes, int buttons, int hats)
+{
+    static const PortAction PEDAL[] = { ACT_GAS, ACT_BRAKE };
+    if (!c->custom) return 0;
+    for (size_t k = 0; k < sizeof PEDAL / sizeof PEDAL[0]; k++) {
+        for (int n = 0; n < 2; n++) {
+            const ControlSource *const s = &c->bind[PEDAL[k]][n];
+            if (is_axis(s) && s->index < axes) return 1;
+            if ((s->kind == SRC_BUTTON && s->index < buttons) || (s->kind == SRC_HAT && s->index < hats)) return 1;
+        }
+    }
+    return 0;
+}
+
 int control_map_menu(const PortControls *c, const RawPad *raw, MenuInput *out)
 {
     if (raw->gamepad || !raw->wheel) return 0;

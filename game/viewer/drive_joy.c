@@ -108,6 +108,13 @@ static int32_t caps(void *ctx, int32_t device, char *name, int32_t *buttons, uin
 }
 
 static uint32_t picked_id;       /* port: the device the game picked (platform_joy_id), 0 when none */
+static uint32_t picked_axes;     /* port: the axes the picked device had at the pick: pedals bound since give it two more */
+
+static uint32_t axes_now(void)
+{
+    uint32_t axes = 0;
+    return start.found && platform_joy_caps(start.device, NULL, 0, NULL, &axes) ? axes : 0;
+}
 static unsigned seen_generation;   /* port: the platform's list as the pick last saw it */
 
 /* port: what the log says of the pad the game plays with: its name and its kind, no path */
@@ -129,6 +136,7 @@ static void pick(int16_t *controls, int16_t german)
     joy_start(&start, &joy, controls, german, resource_dir(PATH_CONFIG), &save_files_ops, &JOY, &ops);
     start.brake_wins = port_brake_over_gas();   /* port (brake_over_gas) */
     picked_id = start.found ? platform_joy_id(start.device) : 0;
+    picked_axes = axes_now();
     seen_generation = platform_joy_generation();
     log_picked();
 }
@@ -156,6 +164,10 @@ static void pick_now(void);
 
 static void pick_again(void)
 {
+    if (start.found && picked_id != 0 && platform_joy_id(start.device) == picked_id && axes_now() != picked_axes) {
+        pick_now();
+        return;
+    }
     const unsigned now = platform_joy_generation();
     if (now == seen_generation) return;
     seen_generation = now;
