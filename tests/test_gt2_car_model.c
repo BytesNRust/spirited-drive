@@ -97,6 +97,22 @@ int main(void)
     CHECK(m.ramp[0] >= m.ramp[3 * (NFS3_RAMP - 1)] && m.ramp[0] > 0);
     nfs3_model_free(&m);
 
+    /* a second paint turns the panel green and leaves the decal: both are the card's colours, and the mask paints the panel only */
+    picture.n_paints = 2;
+    memcpy(picture.palettes[1], picture.palettes[0], sizeof picture.palettes[0]);
+    picture.palettes[1][0][1] = 0x03E0;
+    CHECK(gt2_car_model_make(&mesh, &picture, 0.25f, &m, &err));
+    CHECK(strcmp(m.paints, "Red:f80000,Green:00f800") == 0);
+    PngImage mask = { 0 };
+    CHECK(m.mask != NULL && png_read(m.mask, m.mask_len, &mask) == PNG_OK);
+    if (mask.pixels != NULL && mask.width == 256 && mask.height == 256) {
+        CHECK(mask.pixels[4 * (256 * 4 + 4) + 3] == 0);        /* the panel: paint */
+        CHECK(mask.pixels[4 * (256 * 24 + 2)] == 255 && mask.pixels[4 * (256 * 24 + 2) + 3] == 255);   /* the decal: kept */
+    } else CHECK(!"a 256 x 256 mask");
+    png_free(mask.pixels);
+    nfs3_model_free(&m);
+    picture.n_paints = 1;
+
     mesh.lods[0].faces = &faces[2], mesh.lods[0].n_faces = 1;
     CHECK(!gt2_car_model_make(&mesh, &picture, 0, &m, &err));
     CHECK(m.high == NULL && m.png == NULL && err.message[0] != '\0');

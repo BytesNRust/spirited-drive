@@ -395,21 +395,18 @@ static void paint(const Nfs3Car *car, uint8_t *rgba, size_t n, const double colo
     }
 }
 
-/* the car's primary colours as mod.ini's paints=, in the file's order, each colour once, named by its hue; "" for one */
-static void paints_of(const Nfs3Car *car, char *out, size_t cap)
+void nfs3_paints_format(const uint8_t rgb[][3], const char *const *names, int n, char *out, size_t cap)
 {
     ModPaint paints[MOD_INI_PAINTS_MAX];
     const char *words[MOD_INI_PAINTS_MAX];
     int count = 0;
-    for (int i = 0; i < car->n_colours && i < NFS3_COLOURS && count < MOD_INI_PAINTS_MAX; i++) {
-        double rgb[3];
-        rgb_of(&car->primary[i], rgb);
+    for (int i = 0; i < n && count < MOD_INI_PAINTS_MAX; i++) {
         ModPaint *p = &paints[count];
-        for (int k = 0; k < 3; k++) p->rgb[k] = (uint8_t)(rgb[k] + 0.5);
+        memcpy(p->rgb, rgb[i], 3);
         int k = 0;
         while (k < count && memcmp(paints[k].rgb, p->rgb, 3) != 0) k++;
         if (k < count) continue;
-        words[count] = car->colour_name[i][0] != '\0' ? car->colour_name[i] : car_paint_rgb_word(p->rgb);   /* the disc's, or its hue */
+        words[count] = names != NULL && names[i][0] != '\0' ? names[i] : car_paint_rgb_word(p->rgb);   /* the disc's, or its hue */
         int same = 1;
         for (k = 0; k < count; k++) same += strcasecmp(words[k], words[count]) == 0;
         if (same > 1) snprintf(p->name, sizeof p->name, "%.*s %d", MOD_INI_PAINT_NAME_MAX - 3, words[count], same);
@@ -419,6 +416,21 @@ static void paints_of(const Nfs3Car *car, char *out, size_t cap)
     char why[160];
     out[0] = '\0';
     if (count > 1 && !mod_ini_paints_format(paints, count, out, cap, why, sizeof why)) out[0] = '\0';
+}
+
+/* the car's primary colours as mod.ini's paints=, in the file's order */
+static void paints_of(const Nfs3Car *car, char *out, size_t cap)
+{
+    uint8_t rgb[NFS3_COLOURS][3];
+    const char *names[NFS3_COLOURS];
+    int n = 0;
+    for (; n < car->n_colours && n < NFS3_COLOURS; n++) {
+        double c[3];
+        rgb_of(&car->primary[n], c);
+        for (int k = 0; k < 3; k++) rgb[n][k] = (uint8_t)(c[k] + 0.5);
+        names[n] = car->colour_name[n];
+    }
+    nfs3_paints_format((const uint8_t (*)[3])rgb, names, n, out, cap);
 }
 
 /* the car mask of the picture: transparent where it is paint, white (left as it is) elsewhere; a PNG (png_free), NULL without memory */

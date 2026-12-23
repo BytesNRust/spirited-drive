@@ -70,4 +70,7 @@ int nfs3_model_make(const Nfs3Car *car, const uint8_t *tga, size_t tga_len, doub
                     ExchangeError *err);
 void nfs3_model_free(Nfs3Model *model);
 
+/* mod.ini's paints= of the colours `rgb`, each colour once, named by `names[i]` (no `names`, or "": its hue); "" for one colour */
+void nfs3_paints_format(const uint8_t rgb[][3], const char *const *names, int n, char *out, size_t cap);
+
 #endif
