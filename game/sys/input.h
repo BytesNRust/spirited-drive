@@ -59,6 +59,8 @@ void input_pump(void);
 
 /* A window closed: `hook` runs before the process ends (the front end's config.dat save); NULL none. */
 void input_on_close(void (*hook)(void));
+/* port: for a loop that reads the window itself and ends the process on its close (the pause menu's): input_on_close's hook, once. */
+void input_run_close_hook(void);
 /* port: the window's close asks first: `ask` (the screen's own question, 1 for yes) is called from input_pump when the window was closed, and
  * only a yes ends the process; a no goes on where the player was. One question at a time: closes while it is open are dropped. NULL: a close ends
  * the process at once. */
