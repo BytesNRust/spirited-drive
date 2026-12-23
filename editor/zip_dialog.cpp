@@ -61,6 +61,7 @@ void zip_dialog(App *a)
     }
     ImGui::EndChild();
     if (a->zip_table.problems > 0) ImGui::TextUnformatted("No zip while a file is not on the CD: point Settings > Sources at a whole copy of the CD.");
+    ImGui::BeginDisabled(writing);
     ImGui::SetNextItemWidth(ImGui::GetFontSize() * 8.0f);
     ImGui::InputText("Version", a->zip_version, sizeof a->zip_version);
     ui_probe("zip_version");
@@ -71,6 +72,7 @@ void zip_dialog(App *a)
     ui_probe("zip_notes");
     ImGui::SameLine();
     help_marker("The release notes of the zip to share, in one line. Leave it empty for none.");
+    ImGui::EndDisabled();
     if (writing) ImGui::Text("Writing the zip... %c", "|/-\\"[static_cast<int>(ImGui::GetTime() * 8.0) & 3]);
     ImGui::BeginDisabled(writing || a->zip_table.problems > 0);
     const bool write = ImGui::Button("Write zip");

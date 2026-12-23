@@ -324,6 +324,8 @@ typedef struct {
     AppJob zip_job;
     int zip_ok;                  /* what zip_job did, with zip_why when not */
     char zip_why[APP_MSG];
+    char zip_job_version[MOD_INI_VERSION_MAX + 1];   /* zip_version and zip_notes as they were at Write zip: zip_job's own */
+    char zip_job_notes[FORMAT2_NOTES_MAX + 1];
     FileSet zip_files;           /* what build/piece holds: the table's rows point into it */
     char zip_version[MOD_INI_VERSION_MAX + 1];      /* asked in the dialog: the card's, or the next one once that version has a zip to share; Write zip saves it in the card */
     char zip_notes[FORMAT2_NOTES_MAX + 1];   /* asked there too: the release notes of the zip to share, one line; "" none */

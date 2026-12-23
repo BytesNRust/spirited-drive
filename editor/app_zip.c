@@ -149,8 +149,8 @@ static int write_shared(App *a, char *why, size_t why_cap)
     uint8_t *zip = NULL;
     size_t size = 0;
     app_job_slow();
-    if (!format2_zip(&a->zip_files, &a->zip_table, a->export_src.cd, a->zip_version, a->zip_notes, &zip, &size, why, why_cap)) return 0;
-    shared_name(a, a->zip_version, a->zip_shared, sizeof a->zip_shared);
+    if (!format2_zip(&a->zip_files, &a->zip_table, a->export_src.cd, a->zip_job_version, a->zip_job_notes, &zip, &size, why, why_cap)) return 0;
+    shared_name(a, a->zip_job_version, a->zip_shared, sizeof a->zip_shared);
     char path[2 * APP_PATH];
     ExchangeError err;
     memset(&err, 0, sizeof err);
@@ -333,6 +333,8 @@ static int write_ready(App *a)
         }
     a->zip_shared[0] = '\0';
     a->zip_why[0] = '\0';
+    snprintf(a->zip_job_version, sizeof a->zip_job_version, "%s", a->zip_version);
+    snprintf(a->zip_job_notes, sizeof a->zip_job_notes, "%s", a->zip_notes);
     return keep_version(a);   /* when not, the table stays up and the status says why */
 }
 
