@@ -84,6 +84,8 @@ struct RaceField {
     uint32_t track_flags;               /* 004fb7d8: 0052b306 as 0042702c copies it (bit 2 No Mercy, bit 3 Turbo) */
     RaceDifficulty port_difficulty;     /* port: RaceState's port_difficulty for this race (difficulty_resolve) */
     int port_field_eased;               /* port: race_field_settings changed the counts */
+    int port_police_note;               /* port: how, for the records (race_records.h): RECORD_POLICE_* */
+    int port_traffic_note;              /* RECORD_TRAFFIC_* */
     const uint8_t *port_open;           /* port (tunnel_dry): RaceState's port_open, per ring node (weather_open_nodes) */
     int port_rain_grip;                 /* port: RaceState's port_rain_grip for this race (port_rain_grip_active) */
     int port_lunar_gravity;             /* port: RaceState's port_lunar_gravity for this race (lunar_gravity_active) */
@@ -109,7 +111,8 @@ void race_field_counts(RaceField *field, int traffic, int police, uint32_t track
 
 /* port (the mode's file's traffic_amount and no_police), after race_field_counts: how much traffic the head-to-head has (Original: the
  * count as it is; Less: TRAFFIC_LESS_CARS at most; None) and whether its police car is there. A link race stays the exe's, both
- * machines counting alike. 1 when the field is no longer the exe's (it keeps no record, difficulty_running_eased). */
+ * machines counting alike. 1 when the field is no longer the exe's (the original's tables keep no record of it, difficulty_running_eased; Restomod's
+ * notes it on the row: port_police_note, port_traffic_note). */
 enum { TRAFFIC_AMOUNT_ORIGINAL = 0, TRAFFIC_AMOUNT_LESS = 1, TRAFFIC_AMOUNT_NONE = 2, TRAFFIC_LESS_CARS = 3 };
 int race_field_settings(RaceField *field, int traffic_amount, int no_police, int linked);
 

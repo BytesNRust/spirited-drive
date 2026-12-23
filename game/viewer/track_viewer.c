@@ -269,9 +269,12 @@ static void drive_start_world(const Track *t, const char *data_root, const char 
     difficulty_running_set(&field->port_difficulty);
     if (field->port_field_eased) difficulty_running_eased();
     /* port (dep55): the conditions the race's records are marked with (race_records.h) */
-    race_records_conditions_set(race_records_conditions_of(port_weather(), drive_snow, field->port_rain_grip, port_light_effects() ? port_light_time() : race_records_original_time(drive_time_of_day),
-                                                           field->port_difficulty.rivals, field->port_difficulty.police, field->port_difficulty.traffic));
+    race_records_conditions_set(race_records_field_noted(race_records_conditions_of(port_weather(), drive_snow, field->port_rain_grip, port_light_effects() ? port_light_time() : race_records_original_time(drive_time_of_day),
+                                                           field->port_difficulty.rivals, field->port_difficulty.police, field->port_difficulty.traffic),
+                                                         field->port_police_note, field->port_traffic_note));
     port_log("race field: %d racers, police %d, traffic %d\n", field->racers, field->cops, field->traffic);
+    port_log("race record notes: police %d, traffic %d\n", (race_records_conditions().weather & RECORD_WEATHER_POLICE) >> RECORD_WEATHER_POLICE_SHIFT,
+             (race_records_conditions().time & RECORD_TIME_TRAFFIC) >> RECORD_TIME_TRAFFIC_SHIFT);
     race_records_lunar_set(field->port_lunar_gravity);   /* port (dep55): the moon's gravity is a cheat for the records */
     race_schedule_port_wrap = free_race;
     free_laps_set(free_race ? laps : 0);

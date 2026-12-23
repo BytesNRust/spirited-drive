@@ -255,12 +255,22 @@ static void record_row(const BestTimesInputs *in, const RecordRow *r, int32_t y,
     char text[TEXT];
     ops->text_select(ops->ctx, 1);   /* the words are measured in the row's font, as the conditions are */
     const ConditionsPen pen = { (void *)ops, cream_scaled, scaled_width, ink };
-    /* port (2026-11-16): its cheats as words in the conditions' style and size, ending CHEAT_GAP before the time; the name fits
-     * what is left of its column, CHEAT_GAP clear of them (the gap after the column is too narrow for the words at a readable size) */
-    const int32_t words = record_cheat_draw_before(r->marks.cheats, TIME_X - CHEAT_GAP, y, 1, 2, &pen);
-    const int32_t name_end = words - CHEAT_GAP < NAME_X + NAME_WIDTH ? words - CHEAT_GAP : NAME_X + NAME_WIDTH;
+    /* port (2026-11-16): its cheats as words in the conditions' style and size (2026-12-23: and what the settings changed in the
+     * field, in the same block), ending CHEAT_GAP before the time; the name fits what is
+     * left of its column, CHEAT_GAP clear of them (the gap after the column is too narrow for the words at a readable size) */
+    const int32_t field = record_row_tags_before(r->marks.cheats, r->marks, TIME_X - CHEAT_GAP, y, &pen);
+    const int32_t name_end = field - CHEAT_GAP < NAME_X + NAME_WIDTH ? field - CHEAT_GAP : NAME_X + NAME_WIDTH;
     ops->text_select(ops->ctx, 1);   /* again: drawing the words selected the cream */
-    ops->text_fit(ops->ctx, (const char *)r->row, NAME_X, y, name_end - NAME_X);
+    char note[2][16];
+    if (record_field_lines(r->marks, note[0], note[1], sizeof note[0]) == 0)
+        ops->text_fit(ops->ctx, (const char *)r->row, NAME_X, y, name_end - NAME_X);   /* cheats alone, or nothing: the exe's */
+    else {
+        char name[RECORD_ROW_NAME_MAX + 1];
+        char whole[RECORD_ROW_NAME_MAX + 1];
+        snprintf(whole, sizeof whole, "%.*s", RECORD_ROW_NAME_MAX, (const char *)r->row);
+        record_name_cut(whole, name_end - NAME_X, &pen, name, sizeof name);
+        ops->text_shadowed(ops->ctx, name, NAME_X, y);
+    }
     if (speed) ops->speed_text(ops->ctx, text, d32(r->row + RECORD_ROW_SPEED));
     else ops->time_text(ops->ctx, text, d32(r->row + RECORD_ROW_TIME));
     ops->text_shadowed(ops->ctx, text, TIME_X, y);

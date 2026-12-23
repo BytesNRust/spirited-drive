@@ -37,4 +37,15 @@ void record_cheat_draw(int cheats, int32_t centre, int32_t room, int32_t row_y, 
  * words) */
 int32_t record_cheat_draw_before(int cheats, int32_t right, int32_t row_y, int32_t num, int32_t den, const ConditionsPen *pen);
 
+/* port (2026-12-23): what the settings changed in a record's race field: the police first ("NO COPS", "PURSUIT"), then the traffic
+ * ("LESS CARS", "NO CARS"), a line each; how many lines */
+int record_field_lines(RecordMarks m, char *first, char *second, int size);
+/* Best Times: a row's one block of four places (two to a line), the field's words before the cheats', "+N" in the last when they are
+ * more; never wider than the widest block of cheats alone. Ends on `right`; its left edge (`right` for nothing to say) */
+int32_t record_row_tags_before(int cheats, RecordMarks m, int32_t right, int32_t row_y, const ConditionsPen *pen);
+/* the results' place for both: the cheats' words and, beside them, the field's, centred and fitted as record_cheat_draw */
+/* `name` cut, a letter at a time, until it is `room` wide at most (measured at the font's size) */
+void record_name_cut(const char *name, int32_t room, const ConditionsPen *pen, char *out, int size);
+void record_tags_draw(int cheats, RecordMarks m, int32_t centre, int32_t room, int32_t row_y, const ConditionsPen *pen);
+
 #endif

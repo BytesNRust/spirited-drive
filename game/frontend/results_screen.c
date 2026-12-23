@@ -81,7 +81,8 @@ void results_mark_slot(const ResultsInputs *in, int slot, int32_t y, const Resul
     if (!results_cheats(in) || slot < 0 || slot >= RECORDS_MARK_SLOTS) return;
     if (in->marks->line != NULL && ops->small_text != NULL) {
         const ConditionsPen pen = { ops->ctx, ops->small_text, ops->small_width, ops->small_ink };
-        record_cheat_draw(in->marks->slots[slot], RESULTS_TAGS_CENTRE, RESULTS_TAGS_ROOM, y, &pen);
+        static const RecordMarks NONE = { 0, 0, 0, 0 };
+        record_tags_draw(in->marks->slots[slot], in->marks->conds != NULL ? in->marks->conds[slot] : NONE, RESULTS_TAGS_CENTRE, RESULTS_TAGS_ROOM, y, &pen);
         return;
     }
     records_mark_text(in->marks->slots[slot], letters);

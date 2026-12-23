@@ -21,18 +21,21 @@ field() {   # NAME PROFILE KEYS EXPECTED
         fail "$1 did not race: $(tail -3 "$work/err")"
     got=$(grep "race field:" "$work/$1/logs/spirited-drive.log" | tail -1)
     case $got in *"$4"*) ;; *) fail "$1: want '$4', got: ${got:-no race field line}" ;; esac
+    # what the race's records will note: police (1 off, 2 pursuit), traffic (1 less, 2 none)
+    got=$(grep "race record notes:" "$work/$1/logs/spirited-drive.log" | tail -1)
+    case $got in *"$5"*) ;; *) fail "$1: want '$5', got: ${got:-no record notes line}" ;; esac
 }
 
-field untouched restomod "" "2 racers, police 1, traffic 6"
-field less restomod 'traffic_amount=1\n' "2 racers, police 1, traffic 3"
-field police_alone restomod 'traffic_amount=2\n' "2 racers, police 1, traffic 0"
-field alone restomod 'traffic_amount=2\nno_police=1\n' "2 racers, police 0, traffic 0"
-field stock stock 'traffic_amount=2\nno_police=1\n' "2 racers, police 1, traffic 6"
-field pursuit restomod 'pursuit=1\n' "2 racers, police 5, traffic 2"
+field untouched restomod "" "2 racers, police 1, traffic 6" "police 0, traffic 0"
+field less restomod 'traffic_amount=1\n' "2 racers, police 1, traffic 3" "police 0, traffic 1"
+field police_alone restomod 'traffic_amount=2\n' "2 racers, police 1, traffic 0" "police 0, traffic 2"
+field alone restomod 'traffic_amount=2\nno_police=1\n' "2 racers, police 0, traffic 0" "police 1, traffic 2"
+field stock stock 'traffic_amount=2\nno_police=1\n' "2 racers, police 1, traffic 6" "police 0, traffic 0"
+field pursuit restomod 'pursuit=1\n' "2 racers, police 5, traffic 2" "police 2, traffic 0"
 grep -q "pursuit: 5 patrols" "$work/pursuit/logs/spirited-drive.log" || fail "pursuit: the patrols were not placed"
-field pursuit_alone restomod 'pursuit=1\ntraffic_amount=2\n' "2 racers, police 5, traffic 0"
-field pursuit_no_police restomod 'pursuit=1\nno_police=1\n' "2 racers, police 0, traffic 6"
-field pursuit_stock stock 'pursuit=1\n' "2 racers, police 1, traffic 6"
+field pursuit_alone restomod 'pursuit=1\ntraffic_amount=2\n' "2 racers, police 5, traffic 0" "police 2, traffic 2"
+field pursuit_no_police restomod 'pursuit=1\nno_police=1\n' "2 racers, police 0, traffic 6" "police 1, traffic 0"
+field pursuit_stock stock 'pursuit=1\n' "2 racers, police 1, traffic 6" "police 0, traffic 0"
 
 [ "$failures" -eq 0 ] && echo "race_field_settings: ok"
 exit $((failures != 0))

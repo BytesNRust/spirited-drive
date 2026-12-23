@@ -29,6 +29,10 @@ enum { LAYOUT_NORMAL = 0, LAYOUT_MIRROR = 1, LAYOUT_REVERSE = 2, LAYOUT_RALLY = 
 enum {
     RECORD_MARK_KNOWN = 0x80, RECORD_WEATHER_KIND = 0x07, RECORD_WEATHER_SNOW = 0x08, RECORD_WEATHER_WET = 0x10, RECORD_TIME_KIND = 0x0f
 };
+/* The settings' changes to a race's field (race_field_settings, race_field_pursuit): the police's in `weather` (RECORD_WEATHER_POLICE),
+ * the traffic's in `time` (RECORD_TIME_TRAFFIC); 0 as the original's, which rows from before them read */
+enum { RECORD_POLICE_ORIGINAL = 0, RECORD_POLICE_OFF = 1, RECORD_POLICE_PURSUIT = 2, RECORD_WEATHER_POLICE = 0x60, RECORD_WEATHER_POLICE_SHIFT = 5 };
+enum { RECORD_TRAFFIC_ORIGINAL = 0, RECORD_TRAFFIC_LESS = 1, RECORD_TRAFFIC_NONE = 2, RECORD_TIME_TRAFFIC = 0x30, RECORD_TIME_TRAFFIC_SHIFT = 4 };
 typedef struct {
     uint8_t cheats, weather, time, difficulty;
 } RecordMarks;
@@ -50,6 +54,8 @@ typedef struct {
 /* The LIGHT_TIME_* of the original's time of day (0 morning, 1 midday, 2 evening): DAWN, DAY, DUSK */
 int race_records_original_time(int time_of_day);
 RecordMarks race_records_conditions_of(int weather, int snow, int wet, int light_time, int rivals, int police, int traffic);
+/* `m` with the field's changes (RECORD_POLICE_*, RECORD_TRAFFIC_*) */
+RecordMarks race_records_field_noted(RecordMarks m, int police, int traffic);
 void race_records_conditions_set(RecordMarks m);
 RecordMarks race_records_conditions(void);
 /* The race now running had the moon's gravity in effect (set at its start): its records take the cheat EXTRAS_MARK_LUNAR */

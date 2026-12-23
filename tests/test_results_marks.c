@@ -739,6 +739,37 @@ static void test_the_cheats_are_words_with_the_line(void)
     CHECK(!any_text("LUNAR"));
 }
 
+/* port (2026-12-23): what the settings changed in the race's field is words in the same place, beside the cheats' when both */
+static void test_the_field_is_words_with_the_line(void)
+{
+    static uint8_t slots[RECORDS_MARK_SLOTS];
+    static RecordMarks noted[RECORDS_MARK_SLOTS];
+    memset(slots, 0, sizeof slots), memset(noted, 0, sizeof noted);
+    const RecordMarks plain = race_records_conditions_of(0, 0, 0, 0, 1, 1, 1);
+    noted[SLOT_SEGMENT + 0] = race_records_field_noted(plain, RECORD_POLICE_PURSUIT, RECORD_TRAFFIC_ORIGINAL);
+    noted[SLOT_SPEED_SEGMENT + 0] = race_records_field_noted(plain, RECORD_POLICE_OFF, RECORD_TRAFFIC_NONE);
+    slots[SLOT_SPEED_SEGMENT + 0] = EXTRAS_MARK_LUNAR;
+    static ResultsMarks marks;
+    marks.slots = slots, marks.choice = 0, marks.line = "NORMAL", marks.conds = noted;
+    static uint8_t game[RESULTS_GAME], image[RESULTS_IMAGE];
+    ResultsInputs in;
+    ResultsState st = { 0, screen_palette, 0 };
+    DialogPointer p;
+    ResultsOps ops = fake_ops();
+    setup_inputs(&in, game, image, &marks);
+    row_set(image, SEG_TIME_AT), row_set(image, SEG_SPEED_AT);
+    memset(&p, 0, sizeof p);
+    reset();
+    results_screen(0, &in, &st, &p, &ops);
+    const int alone = drawn_index("PURSUIT"), lunar = drawn_index("LUNAR"), police = drawn_index("NO COPS"), cars = drawn_index("NO CARS");
+    CHECK(alone >= 0 && lunar >= 0 && police >= 0 && cars >= 0);
+    if (alone < 0 || lunar < 0 || police < 0 || cars < 0) return;
+    CHECK(drawn.x[alone] == RESULTS_TAGS_CENTRE - f_small_width(NULL, "PURSUIT", 1, 2) / 2);
+    CHECK(drawn.x[police] == drawn.x[cars] && drawn.x[police] > drawn.x[lunar]);
+    CHECK(drawn.x[lunar] >= 207 + 4);
+    CHECK(drawn.x[police] + f_small_width(NULL, "NO COPS", 2, 5) <= 305 - 4);
+}
+
 /* an added track (menu number 16..79) has no block in the original's image: every screen draws on an empty one and reads nothing past it */
 static void test_added_track_reads_no_block(void)
 {
@@ -803,6 +834,7 @@ int main(void)
     test_original_rows_are_all_drawn();
     test_the_line_is_in_the_logo_band();
     test_the_cheats_are_words_with_the_line();
+    test_the_field_is_words_with_the_line();
     test_the_table_line();
     test_segment_normal_table_is_unchanged();
     test_segment_cheats_title_and_marks();
