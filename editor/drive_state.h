@@ -3,6 +3,7 @@
 #ifndef TNFS_TRACK_EDITOR_DRIVE_STATE_H
 #define TNFS_TRACK_EDITOR_DRIVE_STATE_H
 
+#include <stddef.h>
 #include <stdint.h>
 
 /* whose a piece of the choice is: the game's, a project of the workspace, a mod installed in the player's folder */
@@ -22,6 +23,9 @@ void drive_choice_default(DriveChoice *c);
 int drive_choice_load(const char *dir, DriveChoice *c);
 /* writes it, making <dir>/studio when needed: 1 when written */
 int drive_choice_save(const char *dir, const DriveChoice *c);
+
+/* the last part of the folder path `dir`, whichever separator it uses (Windows resolves a path with backslashes) and with or without one at its end */
+void drive_folder_name(const char *dir, char *name, size_t cap);
 
 /* the hash of a file's bytes (FNV-1a, 32 bits): 1, or 0 when it cannot be read */
 int drive_file_hash(const char *path, uint32_t *hash);

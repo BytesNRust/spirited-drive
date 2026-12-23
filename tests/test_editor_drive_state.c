@@ -46,6 +46,19 @@ static void choice_refuses_bad_ids(const char *dir)
     CHECK(d.race == 0);   /* a race that is not one of the three is a time trial */
 }
 
+static void folder_names(void)
+{
+    static const char *const PATH[][2] = {
+        { "/w/cars/my-box", "my-box" },        { "/w/cars/my-box/", "my-box" },   { "my-box", "my-box" },
+        { "C:\\w\\tracks\\loop", "loop" },     { "C:\\w\\tracks\\loop\\", "loop" }, { "C:/w\\tracks/loop", "loop" },
+    };
+    for (size_t i = 0; i < sizeof PATH / sizeof PATH[0]; ++i) {
+        char name[64];
+        drive_folder_name(PATH[i][0], name, sizeof name);
+        CHECK(strcmp(name, PATH[i][1]) == 0);
+    }
+}
+
 static void tested_state(const char *dir)
 {
     CHECK(!drive_tested_is(dir, 0x1234u));   /* nothing recorded */
@@ -83,6 +96,7 @@ int main(void)
     mkdir(sub, 0755);
     choice_roundtrip(dir);
     choice_refuses_bad_ids(dir);
+    folder_names();
     tested_state(dir);
     file_hash(dir);
     char cmd[500];
