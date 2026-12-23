@@ -4,6 +4,12 @@
 #include "panels.h"
 #include "ui_probe.h"
 
+extern "C" {
+#include "studio/car_kit.h"
+#include "formats/car_kit_paths.h"
+#include "trash.h"
+}
+
 #include <SDL3/SDL_keyboard.h>
 #include <math.h>
 #include <stdarg.h>
@@ -279,13 +285,95 @@ void texture_windows(App *a)
 
 }   // namespace
 
+// «Skins»: the kit's skins (car_kit.h), each a folder of textures painted over the car's own. Listed again when the section comes back, the kit changes or a skin is made
+// or deleted: not from the disk every frame.
+void skins_section(App *a)
+{
+    static char names[CAR_PIECE_SKINS_MAX][CAR_PIECE_SKIN_NAME_MAX + 1], kit[CAR_PROJECT_PATH], doomed[CAR_PIECE_SKIN_NAME_MAX + 1], name[CAR_PIECE_SKIN_NAME_MAX + 1], why[200];
+    static int count, seen = -1000;
+    bool again = ImGui::GetFrameCount() - seen > 1 || strcmp(kit, a->car.root) != 0;
+    seen = ImGui::GetFrameCount();
+    ImGui::SeparatorText("Skins");
+    ImGui::SameLine();
+    help_marker("A skin is another look of this car: its own copy of the textures to paint over. The player chooses it in the game.\nBuild puts the skins in the car.");
+    if (ImGui::Button("New skin...")) {
+        name[0] = why[0] = '\0';
+        ImGui::OpenPopup("New skin");
+    }
+    ui_probe("skin_new");
+    char probe[64], dir[CAR_PROJECT_PATH + 64];
+    for (int i = 0; i < count; ++i) {
+        ImGui::PushID(i);
+        ImGui::AlignTextToFramePadding();
+        ImGui::TextUnformatted(names[i]);
+        snprintf(probe, sizeof probe, "skin_row_%s", names[i]);
+        ui_probe(probe);
+        ImGui::SameLine(ImGui::GetFontSize() * 12.0f);
+        if (ImGui::SmallButton("Show folder")) snprintf(a->reveal, sizeof a->reveal, "%s/%s/%s", a->car.root, car_kit_path(CAR_KIT_SKINS), names[i]);
+        snprintf(probe, sizeof probe, "skin_folder_%s", names[i]);
+        ui_probe(probe);
+        ImGui::SameLine();
+        const bool ask = ImGui::SmallButton("Delete...");
+        snprintf(probe, sizeof probe, "skin_delete_%s", names[i]);
+        ui_probe(probe);
+        ImGui::PopID();
+        if (ask) {
+            snprintf(doomed, sizeof doomed, "%s", names[i]);
+            why[0] = '\0';
+            ImGui::OpenPopup("Delete skin");
+        }
+    }
+    if (ImGui::BeginPopupModal("New skin", nullptr, ImGuiWindowFlags_AlwaysAutoResize | ImGuiWindowFlags_NoSavedSettings)) {
+        ImGui::SetNextItemWidth(200);
+        ImGui::InputTextWithHint("##skin", "a-z, 0-9 and -", name, sizeof name);
+        ui_probe("skin_name");
+        if (why[0] != '\0') ImGui::TextWrapped("%s", why);
+        ImGui::BeginDisabled(name[0] == '\0');
+        if (ImGui::Button("Make")) {
+            ExchangeError err = {};
+            if (car_kit_skin_new(a->car.root, name, &err)) {
+                again = true;
+                ImGui::CloseCurrentPopup();
+            } else snprintf(why, sizeof why, "%s", err.message);
+        }
+        ui_probe("skin_new_ok");
+        ImGui::EndDisabled();
+        ImGui::SameLine();
+        if (ImGui::Button("Cancel")) ImGui::CloseCurrentPopup();
+        ImGui::EndPopup();
+    }
+    if (ImGui::BeginPopupModal("Delete skin", nullptr, ImGuiWindowFlags_AlwaysAutoResize | ImGuiWindowFlags_NoSavedSettings)) {
+        ImGui::Text("Move the skin \"%s\" to the trash?", doomed);
+        if (why[0] != '\0') ImGui::TextWrapped("%s", why);
+        if (ImGui::Button("Move to trash")) {
+            snprintf(dir, sizeof dir, "%s/%s/%s", a->car.root, car_kit_path(CAR_KIT_SKINS), doomed);
+            if (trash_move(dir, why, sizeof why)) {
+                again = true;
+                ImGui::CloseCurrentPopup();
+            }
+        }
+        ui_probe("skin_delete_yes");
+        ImGui::SameLine();
+        if (ImGui::Button("Cancel") || ImGui::IsKeyPressed(ImGuiKey_Escape, false)) ImGui::CloseCurrentPopup();
+        ui_probe("skin_delete_no");
+        ImGui::EndPopup();
+    }
+    if (again) {
+        snprintf(kit, sizeof kit, "%s", a->car.root);
+        count = car_kit_skins(kit, names, CAR_PIECE_SKINS_MAX);
+    }
+}
+
 // The Masks window's list of masks and, under it, the open mask over its texture. `tex` is the mask over its texture (made by the caller from mask_edit_compose),
 // 0 when no mask is open. Inside the Masks window (masks_panel), which says when it has the keyboard (MaskUi.focus).
 void mask_view_section(App *a, ImTextureID tex)
 {
     MaskUi &m = a->mask;
     mask_list(a);
-    if (app_car_is_kit(a) && !app_car_is_original(a)) texture_windows(a);
+    if (app_car_is_kit(a) && !app_car_is_original(a)) {
+        texture_windows(a);
+        skins_section(a);
+    }
     if (m.tex_count == 0) return;
     if (m.error[0] != '\0') ImGui::TextColored(ImVec4(1.0f, 0.35f, 0.35f, 1.0f), "%s", m.error);
     if (m.sel < 0) {
