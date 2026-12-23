@@ -118,7 +118,7 @@ int32_t cg_load_added_card(void *ctx, int car, int rival, const uint8_t palette[
 }
 
 /* one of our tournaments' picture (data/tournament_cards/<id>.png, the rival card's size); 0 when the port's data has none */
-int32_t cg_load_cup_card(void *ctx, const char *id, const uint8_t palette[768])
+int32_t cg_load_cup_card(void *ctx, const char *id, const char *name, const uint8_t palette[768])
 {
     (void)ctx;
     char relative[64], found[DATA_PATH_CANDIDATES][DATA_PATH_MAX];
@@ -137,10 +137,14 @@ int32_t cg_load_cup_card(void *ctx, const char *id, const uint8_t palette[768])
     uint8_t usable[256];
     memset(usable, 1, sizeof usable);
     usable[POINTER_COLOUR] = usable[SEE_THROUGH] = 0;   /* the screen's own */
-    char why[160];
+    char why[160], text[MOD_INI_NAME_MAX + 4];
     size_t size = 0;
-    uint8_t *const bank = added_card_bank(&img, 1, 0, palette, usable, &size, why, sizeof why);
+    AddedCardName letters;   /* red at the foot, as the CD's cards carry theirs */
+    uint8_t *mask = NULL;
+    const int named = added_card_name_letters(name, 1, &letters, &mask, text, (int)sizeof text);
+    uint8_t *const bank = added_card_bank_named(&img, 1, 0, named ? &letters : NULL, palette, usable, &size, why, sizeof why);
     png_free(img.pixels);
+    free(mask);
     if (bank == NULL) {
         port_log("tournament: %s: %s\n", id, why);
         return 0;

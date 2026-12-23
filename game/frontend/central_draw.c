@@ -288,14 +288,13 @@ static int cup_picture(CentralRun *r)
     if (!central_cups_on(st) || r->ops->load_cup_card == NULL || !st->cups->ops->cup(st->cups)) return 0;
     const int16_t shown = (int16_t)(WAS_CUP + st->cups->at);
     if (st->was[WAS_OPPONENT] != shown) {
-        const int32_t bank = r->ops->load_cup_card(r->ops->ctx, st->cups->ops->id(st->cups), r->palette);
+        const int32_t bank = r->ops->load_cup_card(r->ops->ctx, st->cups->ops->id(st->cups), st->cups->ops->name(st->cups), r->palette);
         if (bank == 0) return 0;
         if (st->art[ART_OPPONENT] != 0) r->ops->free(r->ops->ctx, st->art[ART_OPPONENT]);
         st->art[ART_OPPONENT] = bank;
         st->was[WAS_OPPONENT] = shown;
     }
     r->ops->blit(r->ops->ctx, shape(r, ART_OPPONENT, "0000"));
-    cup_name(r);
     return 1;
 }
 
