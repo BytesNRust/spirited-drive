@@ -44,6 +44,9 @@ for disc in "$work/disc" "$work/disc.iso"; do
     grep -qx 'paints=Red:f80000,Blue:0000f8' "$piece/mod.ini" || fail "mod.ini has not the disc's two colours"
     for tex in body body_lo; do [ -f "$piece/car_masks/GAXEMN/${tex}_mask.png" ] || fail "no mask ${tex}"; done
     "$writer" --has-lamp "$piece/car_masks/GAXEMN/body_mask.png" || fail "the mask has not the night picture's lamps"
+    wav=$(find "$piece" -name engine.wav | head -n 1)
+    [ -n "$wav" ] || fail "no engine.wav"
+    [ "$(od -A n -t u4 -j 24 -N 4 "$wav" | tr -d ' ')" = 22050 ] || fail "engine.wav is not the disc's mid loop"
     [ ! -e "$piece/disc_source" ] || fail "the converted model was left in the piece"
     "$studio" validate "$piece" > "$work/out" 2>&1 || fail "the piece does not validate"
     "$studio" unpack "$(find "$piece" -name GAXEMN.PBS | head -n 1)" "$piece.specs" > "$work/out" 2>&1 || fail "the piece's PBS does not unpack"

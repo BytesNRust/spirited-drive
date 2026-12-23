@@ -26,6 +26,7 @@ typedef struct {
     float rpm[GT2_TORQUE_POINTS], torque_nm[GT2_TORQUE_POINTS];
     float redline_rpm;
     int power_ps;
+    int sound_id;        /* engine/NNNNN_*.es; 0 for none */
     float tire_radius_m; /* of a driven wheel */
 } Gt2Car;
 

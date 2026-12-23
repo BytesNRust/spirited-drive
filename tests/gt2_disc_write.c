@@ -10,7 +10,7 @@
 #include <string.h>
 #include <sys/stat.h>
 
-enum { SECTOR = 2048, FILES = 5, NAMES = 9, OFFSETS = FILES + 3, T_CHASSIS = 3, T_ENGINE = 6, T_DRIVE = 13, T_GEAR = 17, T_TIRES_F = 22,
+enum { SECTOR = 2048, FILES = 7, NAMES = 13, OFFSETS = FILES + 3, T_CHASSIS = 3, T_ENGINE = 6, T_DRIVE = 13, T_GEAR = 17, T_TIRES_F = 22,
        T_TIRES_R = 23, T_SIZE = 24, T_CAR = 30 };
 
 static void w16(uint8_t *p, unsigned v) { p[0] = (uint8_t)v, p[1] = (uint8_t)(v >> 8); }
@@ -83,6 +83,7 @@ static size_t make_tables(uint8_t *tables)
     uint8_t *e = rec[T_ENGINE];
     for (int i = 0; i < 16; i++) w16(e + 0x0C + 2 * i, 0xffff);
     w16(e + 0x0C, 900), w16(e + 0x0E, 1300);
+    w16(e + 0x0A, 1);   /* its sound: engine/00001_*.es */
     e[0x3B] = 10, e[0x3C] = 40, e[0x4B] = 2, e[0x3A] = 70, w16(e + 0x2E, 100);
     uint8_t *g = rec[T_GEAR];
     g[9] = 5;
@@ -119,6 +120,28 @@ static size_t gzip_stored(const uint8_t *data, size_t n, uint8_t *out)
     return (size_t)(p - out);
 }
 
+/* an engine sound of `zones` loops of 2 KB each, the second at 3800 rpm and 22050 Hz */
+static size_t make_es(uint8_t *es, int zones)
+{
+    static const unsigned RPM[3] = { 1000, 3800, 8000 };
+    const size_t data = 2048u * (unsigned)zones;
+    memcpy(es, "ENGN", 4);
+    w32(es + 8, 0x60), w32(es + 0x10, (uint32_t)data), w32(es + 0x18, (uint32_t)zones);
+    for (int k = 0; k < zones; k++) {
+        uint8_t *z = es + 0x30 + 16 * k;
+        w16(z, RPM[k]), w16(z + 4, k + 1 < zones ? RPM[k] : 32767u), w16(z + 8, 2048), w32(z + 12, 2048u * (unsigned)k);
+    }
+    for (size_t at = 0; at < data; at += 16) {
+        es[0x60 + at] = 0x08;
+        for (int i = 2; i < 16; i++) es[0x60 + at + (size_t)i] = i < 9 ? 0x33 : 0xdd;
+    }
+    return 0x60 + data;
+}
+
+/* the sound off the throttle of a car that has none of its own, and the one on it */
+static size_t make_no_sound(uint8_t *es) { return make_es(es, 2); }
+static size_t make_engine(uint8_t *es) { return make_es(es, 3); }
+
 static uint8_t vol[64 * SECTOR], raw[32 * SECTOR], packed[32 * SECTOR];
 
 static void name(int at, int offset, int flags, const char *n)
@@ -130,28 +153,35 @@ static void name(int at, int offset, int flags, const char *n)
 
 static size_t make_vol(void)
 {
-    static size_t (*const MAKE[FILES])(uint8_t *) = { make_cdo, make_cdp, make_tables, make_strings, make_cnp };
+    static size_t (*const MAKE[FILES])(uint8_t *) = { make_cdo, make_cdp, make_tables, make_strings, make_cnp, make_no_sound, make_engine };
     memcpy(vol, "GTFS", 4);
     w16(vol + 8, OFFSETS), w16(vol + 10, NAMES);
     w32(vol + 16 + 4, SECTOR);
     size_t at = 2 * SECTOR;
     for (int i = 0; i < FILES; i++) {
         memset(raw, 0, sizeof raw);
-        const size_t n = gzip_stored(raw, MAKE[i](raw), packed), used = (n + SECTOR - 1) / SECTOR * SECTOR;
-        memcpy(vol + at, packed, n);
+        size_t n = MAKE[i](raw);
+        const uint8_t *bytes = raw;
+        if (i < 5) n = gzip_stored(raw, n, packed), bytes = packed;   /* the engine sounds are not packed */
+        const size_t used = (n + SECTOR - 1) / SECTOR * SECTOR;
+        memcpy(vol + at, bytes, n);
         w32(vol + 16 + 4 * (i + 2), (uint32_t)(at | (used - n)));
         at += used;
     }
     w32(vol + 16 + 4 * (OFFSETS - 1), (uint32_t)at);
     name(0, 0, 1, "carobj");
-    name(1, 0, 1 | 0x80, "carparam");
-    name(2, 0, 1, "..");
-    name(3, 2, 0, "a-emn.cdo.gz");
-    name(4, 3, 0, "a-emn.cdp.gz");
-    name(5, 6, 0x80, "a-emn.cnp.gz");
-    name(6, 0, 1, "..");
-    name(7, 4, 0, "eng_gtmode_data.dat.gz");
-    name(8, 5, 0x80, "eng_unistrdb.dat.gz");
+    name(1, 0, 1, "carparam");
+    name(2, 0, 1 | 0x80, "engine");
+    name(3, 0, 1, "..");
+    name(4, 2, 0, "a-emn.cdo.gz");
+    name(5, 3, 0, "a-emn.cdp.gz");
+    name(6, 6, 0x80, "a-emn.cnp.gz");
+    name(7, 0, 1, "..");
+    name(8, 4, 0, "eng_gtmode_data.dat.gz");
+    name(9, 5, 0x80, "eng_unistrdb.dat.gz");
+    name(10, 0, 1, "..");
+    name(11, 7, 0, "00001_n0.es");
+    name(12, 8, 0x80, "00001_t0.es");
     return at;
 }
 

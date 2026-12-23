@@ -67,6 +67,43 @@ static int mask_write(const char *piece, const char *stem, const char *material,
     return ok;
 }
 
+static int put_bytes(const char *piece, const char *rel, const uint8_t *bytes, size_t size, ExchangeError *err)
+{
+    char path[PATH_MAX];
+    snprintf(path, sizeof path, "%s/%s", piece, rel);
+    return fsio_write_file(path, bytes, size, 1, err);
+}
+
+static void put_le(uint8_t *p, uint32_t v, int bytes)
+{
+    for (int i = 0; i < bytes; i++) p[i] = (uint8_t)(v >> (8 * i));
+}
+
+int disc_put_wav(const char *piece, const char *rel, const PsxVag *v, int loop, ExchangeError *err)
+{
+    enum { HEAD = 44 };
+    const size_t most = v->size / 16 * 28;
+    int16_t *pcm = malloc(most * sizeof *pcm + 1);
+    uint8_t *wav = malloc(HEAD + most * 2 + 1);
+    int ok = 0;
+    if (pcm == NULL || wav == NULL) exchange_fail(err, "out of memory");
+    else {
+        size_t n = psx_vag_decode(v->data, v->size, pcm, most), from = 0;
+        while (loop && from < n && pcm[from] == 0) from++;   /* the silence the samples start with would be heard at every turn of the loop */
+        n -= from;
+        if (loop) n = psx_vag_loop(pcm + from, n);
+        memcpy(wav, "RIFF", 4), put_le(wav + 4, (uint32_t)(HEAD - 8 + n * 2), 4), memcpy(wav + 8, "WAVEfmt ", 8);
+        put_le(wav + 16, 16, 4), put_le(wav + 20, 1, 2), put_le(wav + 22, 1, 2), put_le(wav + 24, (uint32_t)v->rate, 4);
+        put_le(wav + 28, (uint32_t)v->rate * 2, 4), put_le(wav + 32, 2, 2), put_le(wav + 34, 16, 2), memcpy(wav + 36, "data", 4);
+        put_le(wav + 40, (uint32_t)(n * 2), 4);
+        for (size_t i = 0; i < n; i++) put_le(wav + HEAD + 2 * i, (uint16_t)pcm[from + i], 2);
+        ok = put_bytes(piece, rel, wav, HEAD + n * 2, err);
+    }
+    free(pcm);
+    free(wav);
+    return ok;
+}
+
 /* the disc's colours as the card's Color choices: the masks say which texels of the body's one texture they paint, and which are
  * lamps. The body's and a glass of its own are written with or without colours */
 int disc_apply_paints(const char *piece, const char *stem, const Nfs3Model *m, ExchangeError *err)

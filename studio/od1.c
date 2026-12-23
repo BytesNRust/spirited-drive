@@ -14,6 +14,7 @@
 #include "iso/iso9660.h"
 #include "studio/car_card.h"
 #include "studio/car_new.h"
+#include "studio/disc_import.h"
 #include "studio/fsio.h"
 
 #include <ctype.h>
@@ -273,47 +274,16 @@ static int put_masks(const uint8_t *vsm, size_t size, const char *code, const ch
     return 1;
 }
 
-static void put_le(uint8_t *p, uint32_t v, int bytes)
-{
-    for (int i = 0; i < bytes; i++) p[i] = (uint8_t)(v >> (8 * i));
-}
-
-/* a sample of the disc's as the piece's `rel`: a 16-bit mono WAV at its own rate. A `loop` (the engine) is closed so it repeats without a click. */
-static int put_wav(const char *piece, const char *rel, const PsxVag *v, int loop, ExchangeError *err)
-{
-    enum { HEAD = 44 };
-    const size_t most = v->size / 16 * 28;
-    int16_t *pcm = malloc(most * sizeof *pcm + 1);
-    uint8_t *wav = malloc(HEAD + most * 2 + 1);
-    int ok = 0;
-    if (pcm == NULL || wav == NULL) exchange_fail(err, "out of memory");
-    else {
-        size_t n = psx_vag_decode(v->data, v->size, pcm, most), from = 0;
-        while (loop && from < n && pcm[from] == 0) from++;   /* the silence the samples start with would be heard at every turn of the loop */
-        n -= from;
-        if (loop) n = psx_vag_loop(pcm + from, n);
-        memcpy(wav, "RIFF", 4), put_le(wav + 4, (uint32_t)(HEAD - 8 + n * 2), 4), memcpy(wav + 8, "WAVEfmt ", 8);
-        put_le(wav + 16, 16, 4), put_le(wav + 20, 1, 2), put_le(wav + 22, 1, 2), put_le(wav + 24, (uint32_t)v->rate, 4);
-        put_le(wav + 28, (uint32_t)v->rate * 2, 4), put_le(wav + 32, 2, 2), put_le(wav + 34, 16, 2), memcpy(wav + 36, "data", 4);
-        put_le(wav + 40, (uint32_t)(n * 2), 4);
-        for (size_t i = 0; i < n; i++) put_le(wav + HEAD + 2 * i, (uint16_t)pcm[from + i], 2);
-        ok = put_file(piece, rel, wav, HEAD + n * 2, err);
-    }
-    free(pcm);
-    free(wav);
-    return ok;
-}
-
 /* the car's own engine and gear change, from its Z<CODE>.VB: low, middle and high revs, then the gear change ("..._shf"). The game pitches one mid-revs loop,
  * so the engine is the middle one. A car without its bank keeps the donor's sounds. */
 static int put_sounds(const uint8_t *vb, size_t size, const char *piece, ExchangeError *err)
 {
     PsxVag v[8];
     const int n = psx_vag_list(vb, size, v, 8);
-    if (n >= 3 && !put_wav(piece, "engine.wav", &v[1], 1, err)) return 0;
+    if (n >= 3 && !disc_put_wav(piece, "engine.wav", &v[1], 1, err)) return 0;
     for (int i = 0; i < n; i++) {
         const size_t len = strlen(v[i].name);
-        if (len > 3 && strcasecmp(v[i].name + len - 3, "shf") == 0) return put_wav(piece, "shift.wav", &v[i], 0, err);
+        if (len > 3 && strcasecmp(v[i].name + len - 3, "shf") == 0) return disc_put_wav(piece, "shift.wav", &v[i], 0, err);
     }
     return 1;
 }

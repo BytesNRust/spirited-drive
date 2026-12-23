@@ -136,6 +136,7 @@ static int car_read(const uint8_t *r, const Table *t, const String *s, size_t n_
     }
     c->redline_rpm = (float)engine[0x3A] * 100.0f;
     c->power_ps = (int)u16(engine + 0x2E);
+    c->sound_id = (int)u16(engine + 0x0A);
 
     /* the size's index: byte 0x0A of a front tyre, byte 6 of a rear one */
     int front_driven = c->drive == GT2_DRIVE_FF || c->drive == GT2_DRIVE_4WD;
