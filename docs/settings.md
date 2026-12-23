@@ -208,7 +208,7 @@ The test takes only Game Mode of the three (its pictures are goldens, with the f
 
 ## What each profile sets (`TABLES`)
 
-All 64 columns of the table. A column that is not here is not touched by any profile. "group" is the section above the key is in.
+All 65 columns of the table. A column that is not here is not touched by any profile. "group" is the section above the key is in.
 
 | column | group | Stock | Restored | Restomod |
 |---|---|---|---|---|
