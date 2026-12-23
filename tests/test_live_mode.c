@@ -1,4 +1,4 @@
-/* port (live view): `tnfs --live` driven through its pipe as Studio drives it, on a CD track: the first frame is the headless screenshot's 16:9 without the HUD, the camera
+/* port (live view): `tnfs --live` driven through its pipe as Studio drives it, on a CD track: the first frame is a 16:9 picture of the track (no HUD, no car), the camera
  * moves to a node, the aim names the road there, and it leaves when asked. POSIX (fork and pipes); Windows' build only compiles the game. */
 #include "formats/tri.h"
 #include "live/live_frame.h"
@@ -109,7 +109,8 @@ static void frame_of(uint8_t type, const int32_t *v, int n, const uint8_t *data,
     CHECK_EQ_INT(live_frame_read(shm->data, seen, rgb, cap, w, h), 1);
 }
 
-static pid_t start(const char *game, const char *data, const char *user, const char *shm)
+/* mods NULL: the game's own choice */
+static pid_t start(const char *game, const char *data, const char *user, const char *mods, const char *shm)
 {
     int in[2], out[2];
     if (pipe(in) != 0 || pipe(out) != 0) return -1;
@@ -117,7 +118,8 @@ static pid_t start(const char *game, const char *data, const char *user, const c
     if (child == 0) {
         dup2(in[0], 0), dup2(out[1], 1);
         close(in[0]), close(in[1]), close(out[0]), close(out[1]);
-        execl(game, game, "--data", data, "--user", user, "--live", "AL1", shm, (char *)NULL);
+        if (mods != NULL) execl(game, game, "--data", data, "--user", user, "--mods", mods, "--live", "AL1", shm, (char *)NULL);
+        else execl(game, game, "--data", data, "--user", user, "--live", "AL1", shm, (char *)NULL);
         _exit(127);
     }
     close(in[0]), close(out[1]);
@@ -132,21 +134,6 @@ static int drawn(const uint8_t *rgb, size_t bytes)
     for (size_t i = 0; i < bytes; i++)
         if (rgb[i] != 0) return 1;
     return 0;
-}
-
-/* the pixels of a P6 file of w x h; NULL when it is not one */
-static uint8_t *screenshot(const char *path, int w, int h)
-{
-    FILE *const f = fopen(path, "rb");
-    if (f == NULL) return NULL;
-    int fw = 0, fh = 0;
-    uint8_t *data = NULL;
-    if (fscanf(f, "P6 %d %d 255", &fw, &fh) == 2 && fgetc(f) == '\n' && fw == w && fh == h) {
-        data = malloc((size_t)w * h * 3);
-        if (data != NULL && fread(data, 3, (size_t)w * h, f) != (size_t)w * h) free(data), data = NULL;
-    }
-    fclose(f);
-    return data;
 }
 
 /* a player folder work/tag holding `cfg` as its port.cfg and, with `light`, mods/track_light/AL1.txt */
@@ -168,22 +155,33 @@ static void player(char *user, size_t cap, const char *work, const char *tag, co
     }
 }
 
-/* the headless screenshot of such a folder, as the live view frames it */
-static uint8_t *screenshot_with(const char *game, const char *data, const char *work, const char *tag, const char *cfg, const char *light, int w, int h)
-{
-    char user[1100], shot[1100], run[4096];
-    player(user, sizeof user, work, tag, cfg, light);
-    snprintf(shot, sizeof shot, "%s/shot-%s.ppm", work, tag);
-    snprintf(run, sizeof run, "TNFS_NO_HUD=1 TNFS_WIDE_WIDTH=854 TNFS_VIEW=2 '%s' --data '%s' --user '%s' --mods '%s/mods' --drive AL1 --screenshot '%s' > /dev/null", game, data, user, user, shot);
-    CHECK_EQ_INT(system(run), 0);
-    return screenshot(shot, w, h);
-}
-
-/* the rows of a frame the race's window draws too (32..416 of 480): a screenshot and a live frame are compared there */
+/* the rows of a frame the race's window draws too (32..416 of 480): two views of the same road are compared there */
 static int same_window(const uint8_t *a, const uint8_t *b, int w, int h)
 {
     const size_t row = (size_t)w * 3, scale = (size_t)h / 480;
     return memcmp(a + 32 * scale * row, b + 32 * scale * row, (416 - 32) * scale * row) == 0;
+}
+
+/* the first picture of a view started with such a folder; NULL when it gave none */
+static uint8_t *started_with(const char *game, const char *data, const char *work, const char *tag, const char *cfg, const char *light,
+                             const char *name, const LiveShm *shm, size_t cap)
+{
+    char user[1100], mods[1200], line[512] = "";
+    player(user, sizeof user, work, tag, cfg, light);
+    snprintf(mods, sizeof mods, "%s/mods", user);
+    live_frame_init(shm->data);
+    const pid_t child = start(game, data, user, mods, name);
+    uint8_t *rgb = malloc(cap);
+    uint32_t seen = 0;
+    int w = 0, h = 0;
+    if (rgb != NULL && !(reply(line, sizeof line) && strncmp(line, "live:frame ", 11) == 0 && live_frame_read(shm->data, &seen, rgb, cap, &w, &h) == 1))
+        free(rgb), rgb = NULL;
+    command(LIVE_QUIT, NULL, 0);
+    close(to_game);
+    while (reply(line, sizeof line)) {}
+    fclose(from_game);
+    CHECK(waitpid(child, NULL, 0) == child);
+    return rgb;
 }
 
 /* the time of day and the track's light file, told to a running view: each picture is the one a race started so draws. The light effects are on for both */
@@ -198,16 +196,16 @@ static void light_commands(const char *game, const char *data, const char *work,
     char line[512];
     uint32_t seen = 0;
     int w = 0, h = 0;
-    live_frame_init(shm->data);
     CHECK_EQ_INT(setenv("TNFS_LIGHT_EFFECTS", "1", 1), 0);
-    const pid_t child = start(game, data, user, name);
+    uint8_t *const dusk = started_with(game, data, work, "dusk", DUSK, NULL, name, shm, cap);
+    uint8_t *const ruled = started_with(game, data, work, "ruled", CFG, LIGHT, name, shm, cap);
+    live_frame_init(shm->data);
+    const pid_t child = start(game, data, user, NULL, name);
     CHECK(child > 0);
     CHECK(reply(line, sizeof line));
     CHECK(strncmp(line, "live:frame ", 11) == 0);
     CHECK_EQ_INT(live_frame_read(shm->data, &seen, day, cap, &w, &h), 1);
     const size_t bytes = (size_t)w * h * 3;
-    uint8_t *const dusk = screenshot_with(game, data, work, "dusk", DUSK, NULL, w, h);
-    uint8_t *const ruled = screenshot_with(game, data, work, "ruled", CFG, LIGHT, w, h);
     CHECK(dusk != NULL && !same_window(dusk, day, w, h));
     CHECK(ruled != NULL && !same_window(ruled, day, w, h));
     if (dusk != NULL && ruled != NULL) {
@@ -243,7 +241,7 @@ static void big_scale(const char *game, const char *data, const char *user, cons
 {
     live_frame_init(shm->data);
     CHECK_EQ_INT(setenv("TNFS_RENDER_SCALE", "3", 1), 0);
-    const pid_t child = start(game, data, user, name);
+    const pid_t child = start(game, data, user, NULL, name);
     CHECK_EQ_INT(unsetenv("TNFS_RENDER_SCALE"), 0);
     const size_t cap = (size_t)LIVE_FRAME_W * LIVE_FRAME_H * 3;
     uint8_t *const rgb = malloc(cap);
@@ -276,10 +274,9 @@ int main(int argc, char **argv)
         return 77;
     }
     signal(SIGPIPE, SIG_IGN);   /* a game that left early fails the checks, not the test's process */
-    char user[1024], shot[1024], run[4096], name[32], line[512];
+    char user[1024], run[4096], name[32], line[512];
     snprintf(user, sizeof user, "%s/user", work);
-    snprintf(shot, sizeof shot, "%s/shot.ppm", work);
-    snprintf(run, sizeof run, "mkdir -p '%s' && TNFS_NO_HUD=1 TNFS_WIDE_WIDTH=854 TNFS_VIEW=2 '%s' --data '%s' --user '%s' --drive AL1 --screenshot '%s' > /dev/null", user, game, data, user, shot);
+    snprintf(run, sizeof run, "mkdir -p '%s'", user);
     CHECK_EQ_INT(system(run), 0);
     snprintf(name, sizeof name, "tnfs-live-t%d", (int)getpid());
     LiveShm shm;
@@ -290,21 +287,16 @@ int main(int argc, char **argv)
     uint8_t *const rgb = malloc(cap), *const first = malloc(cap);
     uint32_t seen = 0;
     int w = 0, h = 0;
-    const pid_t child = start(game, data, user, name);
+    const pid_t child = start(game, data, user, NULL, name);
 
     CHECK(reply(line, sizeof line));
     CHECK(strncmp(line, "live:frame ", 11) == 0);
     CHECK_EQ_INT(live_frame_read(shm.data, &seen, first, cap, &w, &h), 1);
     CHECK(track_nodes > NODE);
     CHECK_EQ_INT(w * 480, h * 854);   /* 16:9, whatever the player's format says */
-    uint8_t *const want = screenshot(shot, w, h);
-    CHECK(want != NULL);
-    if (want != NULL) {   /* the race's window leaves rows for its HUD (under 32, and from 416): inside it the pictures are the same, and the live one is drawn above and below too */
-        const size_t row = (size_t)w * 3, scale = (size_t)h / 480;
-        CHECK_MEM(first + 32 * scale * row, want + 32 * scale * row, (416 - 32) * scale * row);
-        CHECK(drawn(first, row) && drawn(first + ((size_t)h - 1) * row, row));
-    }
-    free(want);
+    /* the whole frame is drawn: no rows left black for a race's HUD */
+    const size_t row = (size_t)w * 3;
+    CHECK(drawn(first, row) && drawn(first + ((size_t)h - 1) * row, row));
 
     command(LIVE_CHASE, (const int32_t[2]){ NODE, 0 }, 2);
     CHECK(reply(line, sizeof line));
