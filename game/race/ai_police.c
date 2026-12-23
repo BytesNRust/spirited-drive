@@ -4,6 +4,7 @@
 #include "game/race/car_held.h"
 #include "game/race/car_scenery.h"
 #include "game/race/difficulty.h"
+#include "game/race/pursuit.h"
 
 enum {
     CHASING = 0x24,             /* flags_175: bits 2 (chasing) and 5 (gave up) */
@@ -26,12 +27,10 @@ enum {
     LEAN = 0x2e0000,            /* the wish's push to the road's side */
     STOPS_TO_END = 1,           /* the exe's (difficulty.h) */
     END_ARRESTED = 4,
-    TRI_SPEED_TABLE = 0x15b0c,  /* 3 bytes per segment (004c5cd0) */
-    PURSUIT_QUIET_TICKS = 600   /* port (pursuit): nobody is chased in the race's first ten seconds */
+    TRI_SPEED_TABLE = 0x15b0c   /* 3 bytes per segment (004c5cd0) */
 };
 
-/* Byte 1 of the track's segment table at a node, as 16.16. */
-static int32_t chase_speed(const RaceState *race, uint32_t node)
+int32_t ai_police_limit(const RaceState *race, uint32_t node)
 {
     const size_t at = TRI_SPEED_TABLE + 3 * (size_t)(node >> 2) + 1;
     return at < race->tri->size ? (int32_t)((uint32_t)race->tri->data[at] << 16) : 0;  /* port guard */
@@ -99,6 +98,10 @@ static void lean(Car *cop, RaceState *race, int32_t slot, int32_t wish[3])
 
 void ai_police_stop(Car *cop, RaceState *race, int32_t slot, int32_t wish[3])
 {
+    if (race->cops > 1) {
+        pursuit_tick(race, cop, cop->index);   /* slot is the lane across the road */
+        return;
+    }
     Car *player = race->cars[0];
     const int32_t stops = race->ai.params[PARAM_STOPS];
     const uint32_t player_node = (uint32_t)player->node;
@@ -118,7 +121,7 @@ void ai_police_stop(Car *cop, RaceState *race, int32_t slot, int32_t wish[3])
     if (cop->flags_175 & CHASING) player->flags_175 |= MARKED;
     if (gap >= 10 || (cop->flags_175 & OFF_DUTY)) return;
     player->flags_175 |= NEAR;
-    if (gap < 5 && race->unknown_4c5cd8 == 0 && (race->cops <= 1 || race->tick >= PURSUIT_QUIET_TICKS) && chase_speed(race, player_node) < player->ai_speed) {
+    if (gap < 5 && race->unknown_4c5cd8 == 0 && ai_police_limit(race, player_node) < player->ai_speed) {
         race->ai.unknown_364 = 0;
         race->unknown_4c5cd8 = 1;
     }

@@ -9,6 +9,7 @@
 #include "game/race/car_control.h"
 #include "game/race/car_crash.h"
 #include "game/race/difficulty.h"
+#include "game/race/pursuit.h"
 #include "game/sys/rigid_math.h"
 #include "game/sys/fixed_math.h"
 
@@ -611,6 +612,10 @@ static void place_on_road(Car *car, RaceState *race)
 
 static void aim_speed(Car *car, RaceState *race, const Car *first, int32_t leader_progress)
 {
+    if ((car->flags_174 & COP_CAR) && race->cops > 1) {   /* port (pursuit) */
+        car->ai_target_speed = pursuit_speed(race, car, car->index);
+        return;
+    }
     if (car->flags_175 & ONCOMING) {
         car->ai_target_speed = ai_scale_speed(car, -ai_leader_speed(car, race));
         return;

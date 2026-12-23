@@ -107,23 +107,6 @@ static void test_patrol_nodes(void)
     CHECK_EQ_INT(race_patrol_node(0, 0, 5, 0), 0);
 }
 
-/* with several patrols nobody is chased in the race's first ten seconds (600 ticks) */
-static void test_quiet_start(void)
-{
-    static RaceState race;
-    static Car player, cop;
-    static Tri tri;
-    race.tri = &tri, race.cops = 5, race.racers = 2, race.cars[0] = &player, race.cars[2] = &cop;
-    player.node = 100, player.ai_speed = 0x200000, cop.node = 101;
-    int32_t wish[3] = { 0, 0, 0 };
-    race.tick = 599;
-    ai_police_stop(&cop, &race, 0, wish);
-    CHECK_EQ_INT(race.unknown_4c5cd8, 0);
-    race.tick = 600;
-    ai_police_stop(&cop, &race, 0, wish);
-    CHECK_EQ_INT(race.unknown_4c5cd8, 1);
-}
-
 /* a patrol stays where it drives: the head to head's respawn of cars out of the player's sight leaves it */
 static void test_patrols_stay(void)
 {
@@ -163,7 +146,6 @@ int main(void)
     test_several();
     test_models();
     test_patrol_nodes();
-    test_quiet_start();
     test_patrols_stay();
     test_replay_setup();
     return TEST_REPORT();
