@@ -33,11 +33,11 @@ mkdir "$work/empty-ws"
 "$editor" --user "$work/u-lib2" --workspace "$work/empty-ws" --frames 6 --steps ui-rect:origin_new,ui-rect:library_row_road-9 >"$work/log" 2>&1 && fail "a row was drawn in an empty workspace"
 grep -q "ui-rect:library_row_road-9: no such widget drawn" "$work/log" || fail "the empty workspace's run did not end at the missing row: $(tail -3 "$work/log")"
 
-# the last opened is first in the table: with two tracks, opening the second by name puts it above road-9 (seen by the row's height)
+# the last opened is first: with two tracks, opening the second by name puts its card before road-9's (above, or left of it in the same line of cards)
 "$editor" --user "$work/u-lib" --workspace "$ws" --frames 6 --steps new-track:14 >"$work/log" 2>&1 || fail "a second track: $(cat "$work/log")"
 second=$(ls "$ws/tracks" | grep -v '^road-9$')
 "$editor" "$ws/tracks/$second" --user "$work/u-lib" --workspace "$ws" --frames 4 --steps title >"$work/log" 2>&1 || fail "open the second track: $(cat "$work/log")"
-top() { "$editor" --user "$work/u-lib" --workspace "$ws" --frames 6 --steps "ui-rect:library_row_$1" 2>/dev/null | sed -n 's/^ui rect: [^ ]* [^ ]* \([0-9]*\).*/\1/p'; }
+top() { "$editor" --user "$work/u-lib" --workspace "$ws" --frames 6 --steps "ui-rect:library_row_$1" 2>/dev/null | awk '/^ui rect: /{print $5 * 10000 + $4; exit}'; }
 [ "$(top "$second")" -lt "$(top road-9)" ] || fail "the last opened is not first: $second at $(top "$second"), road-9 at $(top road-9)"
 
 # Delete asks first; No keeps the project, Yes moves its folder to the trash (HOME is the test's own here)
