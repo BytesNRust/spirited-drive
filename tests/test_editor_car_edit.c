@@ -450,6 +450,28 @@ static void test_sound_picks_ask_for_wav(void)
     CHECK(!app_act_picks_sound(APP_ACT_REPO_PICK));
 }
 
+/* the exhaust pipes: the card's pipes= line, read, written and checked */
+static void check_pipes(void)
+{
+    char why[200], out[MOD_INI_MAX_SIZE + 1], text[sizeof KIT + 64];
+    size_t n = 0;
+    CarEdit *e = open_card(KIT);
+    CHECK(strcmp(e->now.value[CE_PIPES], "") == 0);
+    CHECK_EQ_INT(car_edit_set(e, CE_PIPES, "0.45,0.20,0.30;-0.45,0.20,0.30"), 1);
+    CHECK_EQ_INT(car_edit_render(e, out, sizeof out, &n, why, sizeof why), 1);
+    out[n] = '\0';
+    CHECK(strstr(out, "\npipes=0.45,0.20,0.30;-0.45,0.20,0.30\n") != NULL);
+    car_edit_free(e);
+    snprintf(text, sizeof text, "%spipes=0.10,0.50,1.00\n", KIT);
+    e = open_card(text);
+    CHECK(strcmp(e->now.value[CE_PIPES], "0.10,0.50,1.00") == 0);
+    CarEditProblem p[CE_PROBLEMS_MAX];
+    CHECK_EQ_INT(problems(e, p), 0);
+    car_edit_set(e, CE_PIPES, "9,9,9");
+    CHECK(has_problem(p, problems(e, p), CE_PIPES));
+    car_edit_free(e);
+}
+
 int main(void)
 {
     const char *tmp = getenv("TMPDIR");
@@ -470,6 +492,7 @@ int main(void)
     check_by_text();
     check_version_next();
     check_photos();
+    check_pipes();
     remove(path);
     rmdir(dir);
     test_sound_picks_ask_for_wav();

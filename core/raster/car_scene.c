@@ -1,4 +1,5 @@
 #include "raster/car_scene.h"
+#include "formats/fixed_math.h"
 
 #include "raster/flat.h"
 #include "raster/object_mappers.h"
@@ -123,15 +124,31 @@ static void flat(void *user, uint32_t rgb, const Object3DCorners *c)
     else if (c->corners == 3 || c->corners == 4) flat_polygon(&s->target, colour, c->corners, c->screen);
 }
 
+/* the field of view across the smaller side, and square pixels: view_project scales both axes by the horizontal focal, so a view of a square of that side, centred in
+ * the whole picture, shows more at the sides of a wide one (or above and below a tall one), never less */
+static void picture_view(View *view, int w, int h)
+{
+    const int side = w < h ? w : h;
+    view_init(view, 0, 0, side, side, FOV, FOV);
+    view->centre_x = w / 2, view->centre_y = h / 2;
+}
+
+int car_scene_project(const Orbit *o, int w, int h, const int32_t model[3], int32_t screen[2])
+{
+    View view;
+    picture_view(&view, w, h);
+    int32_t matrix[9], camera[3];
+    orbit_matrix(o, matrix);
+    mat3_apply(model, matrix, camera);
+    camera[2] += o->dist;
+    return view_project(&view, camera, screen);
+}
+
 static void render(CarScene *s, const Orbit *o, uint8_t *pixels, int w, int h, int flat_colour)
 {
     if (w < 2 || h < 2 || h > QUAD_MAX_ROWS) return;
-    /* the field of view across the smaller side, and square pixels: view_project scales both axes by the horizontal focal, so a view of a
-     * square of that side, centred in the whole picture, shows more at the sides of a wide one (or above and below a tall one), never less */
     View view;
-    const int side = w < h ? w : h;
-    view_init(&view, 0, 0, side, side, FOV, FOV);
-    view.centre_x = w / 2, view.centre_y = h / 2;
+    picture_view(&view, w, h);
     int32_t matrix[9];
     orbit_matrix(o, matrix);
     const int32_t eye[3] = { 0, 0, (int32_t)(0u - (uint32_t)o->dist) };   /* the car `dist` in front: 004591d4's eye is the car's place negated */
