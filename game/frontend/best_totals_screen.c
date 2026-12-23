@@ -59,7 +59,7 @@ static void draw_table(const ResultsInputs *in, int32_t bank, int16_t row, int16
         const int32_t y = ROW_STEP * i + ROW_Y;
         if (!results_row_shown(in, best + BEST_NAME)) continue;
         if (i == row) ops->text_select(ops->ctx, 3);
-        ops->text_fit(ops->ctx, (const char *)best + BEST_NAME, NAME_X, y, results_cheats(in) ? CHEATS_NAME_WIDTH : NAME_WIDTH);
+        ops->text_fit(ops->ctx, (const char *)best + BEST_NAME, NAME_X, y, results_row_tagged(in, records_slot_totals(track, in->marks != NULL ? in->marks->choice : 0, i)) ? CHEATS_NAME_WIDTH : NAME_WIDTH);
         ops->time_text(ops->ctx, text, g32(best + BEST_TOTAL));
         ops->text_at(ops->ctx, text, TIME_X, y);
         ops->text_at(ops->ctx, results_car_name(in, (int)(uint32_t)g32(best + BEST_CAR)), CAR_X, y);
@@ -69,7 +69,7 @@ static void draw_table(const ResultsInputs *in, int32_t bank, int16_t row, int16
     }
     ops->text_select(ops->ctx, top_beaten ? 3 : 1);
     if (!results_row_shown(in, records + TOP_NAME)) return;
-    ops->text_fit(ops->ctx, (const char *)records + TOP_NAME, NAME_X, TOP_Y, results_cheats(in) ? CHEATS_NAME_WIDTH : NAME_WIDTH);
+    ops->text_fit(ops->ctx, (const char *)records + TOP_NAME, NAME_X, TOP_Y, results_row_tagged(in, SLOT_TOP) ? CHEATS_NAME_WIDTH : NAME_WIDTH);
     ops->speed_text(ops->ctx, text, g32(records + TOP_SPEED));
     ops->text_at(ops->ctx, text, TIME_X, TOP_Y);
     ops->text_at(ops->ctx, results_car_name(in, (int)(uint32_t)g32(records + TOP_CAR)), CAR_X, TOP_Y);

@@ -78,20 +78,28 @@ void results_header_marks(const ResultsInputs *in, const ResultsOps *ops)
 void results_mark_slot(const ResultsInputs *in, int slot, int32_t y, const ResultsOps *ops)
 {
     char letters[6];
-    if (!results_cheats(in) || slot < 0 || slot >= RECORDS_MARK_SLOTS) return;
-    if (in->marks->line != NULL && ops->small_text != NULL) {
+    if (slot < 0 || slot >= RECORDS_MARK_SLOTS || in->marks == NULL) return;
+    if (in->marks->line != NULL && ops->small_text != NULL && (in->marks->conds != NULL || results_cheats(in))) {   /* a race without cheats has no slots; its field's words are in the conditions */
         const ConditionsPen pen = { ops->ctx, ops->small_text, ops->small_width, ops->small_ink };
         static const RecordMarks NONE = { 0, 0, 0, 0 };
-        record_tags_draw(in->marks->slots[slot], in->marks->conds != NULL ? in->marks->conds[slot] : NONE, RESULTS_TAGS_CENTRE, RESULTS_TAGS_ROOM, y, &pen);
+        record_tags_draw(results_cheats(in) ? in->marks->slots[slot] : 0, in->marks->conds != NULL ? in->marks->conds[slot] : NONE, RESULTS_TAGS_CENTRE, RESULTS_TAGS_ROOM, y, &pen);
         return;
     }
+    if (!results_cheats(in)) return;
     records_mark_text(in->marks->slots[slot], letters);
     if (letters[0] != '\0') ops->text_at(ops->ctx, letters, RESULTS_MARK_X, y);
 }
 
+int results_row_tagged(const ResultsInputs *in, int slot)
+{
+    char first[16], second[16];
+    if (results_cheats(in)) return 1;
+    return in->marks != NULL && in->marks->conds != NULL && slot >= 0 && slot < RECORDS_MARK_SLOTS && record_field_lines(in->marks->conds[slot], first, second, sizeof first) != 0;
+}
+
 void results_mark_total(const ResultsInputs *in, int row, int32_t y, const ResultsOps *ops)
 {
-    if (!results_cheats(in)) return;
+    if (in->marks == NULL) return;
     results_mark_slot(in, records_slot_totals(g16(in->image + TRACK), in->marks->choice, row), y, ops);
 }
 

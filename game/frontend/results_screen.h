@@ -163,6 +163,8 @@ typedef struct ResultsState {
 /* port: a record row's cheat letters at y (the table with cheats only; nothing for a slot out of the track's), and the
  * row of the track's totals (row 0: the best time) with its laps choice */
 void results_mark_slot(const ResultsInputs *in, int slot, int32_t y, const ResultsOps *ops);
+/* port: the row has words or letters between its name and its time, so the name is fitted shorter: the table with cheats, or a row driven with the field changed */
+int results_row_tagged(const ResultsInputs *in, int slot);
 void results_mark_total(const ResultsInputs *in, int row, int32_t y, const ResultsOps *ops);
 /* port (dep55): a record row of the image (`row` at its name) is drawn: every row in Stock and Restored (the original's file, no
  * table line); in Restomod a row with a record only (its set word, race_records_row_set), as an empty row's longest time, car 0

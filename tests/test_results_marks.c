@@ -822,6 +822,27 @@ static void test_lunar_springs_has_its_own_title(void)
     }
 }
 
+/* a race without cheats: the glue gives no slots (no table with cheats), only the table line and each row's conditions; the field's words are still drawn, and no "(CHEATS)" */
+static void test_field_words_without_cheats(void)
+{
+    static RecordMarks conds[RECORDS_MARK_SLOTS];
+    const int rows[2] = { SEG_TIME_AT, SEG_SPEED_AT };
+    const int total[1] = { BEST_AT };
+    memset(conds, 0, sizeof conds);
+    conds[SLOT_SEGMENT + 0].weather = RECORD_MARK_KNOWN | (RECORD_POLICE_OFF << RECORD_WEATHER_POLICE_SHIFT);
+    row_conds = conds;
+    run_rows(s_segment, 0, LINE, rows, 2, 0);
+    CHECK(any_text("NO COPS"));
+    CHECK(!any_text("(CHEATS)"));
+    /* the track's totals too (results_mark_total) */
+    memset(conds, 0, sizeof conds);
+    conds[records_slot_totals(0, 0, 0)].weather = RECORD_MARK_KNOWN;
+    conds[records_slot_totals(0, 0, 0)].time = RECORD_TRAFFIC_NONE << RECORD_TIME_TRAFFIC_SHIFT;
+    run_rows(s_totals, 0, LINE, total, 1, 0);
+    CHECK(any_text("NO CARS"));
+    row_conds = NULL;
+}
+
 int main(void)
 {
     test_lunar_springs_has_its_own_title();
@@ -840,6 +861,7 @@ int main(void)
     test_segment_cheats_title_and_marks();
     test_segment_no_mark_when_slot_is_clear();
     test_segment_cheats_banner_on_any_cheats_race();
+    test_field_words_without_cheats();
     test_segment_speed_row_marks_come_from_its_own_slot();
     test_best_totals_marks_each_row();
     test_best_totals_normal_table_has_no_marks();
