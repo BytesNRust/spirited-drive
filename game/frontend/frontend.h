@@ -18,4 +18,7 @@ int show_screen(const char *name, int mode, int music);
 
 void frontend_run(void);       /* 004373c4 */
 
+/* port: a --drive that keeps its settings (TNFS_DRIVE_SAVE): the window closed saves config.dat, as closing a game started from the menus does. */
+void frontend_keep_on_close(void);
+
 #endif

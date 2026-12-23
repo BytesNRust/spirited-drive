@@ -26,6 +26,12 @@ grep -q "^drive note: Drive, night" "$work/log" || fail "the drive is not at nig
 grep -q '^race end: Stopped.' "$work/log" || fail "Stop did not end the game: $(grep '^race' "$work/log")"
 [ -f "$track/studio/drive.ini" ] || fail "the choice was not kept in studio/drive.ini"
 
+# Studio keeps the game's settings in a folder of its own: what the game saved in a drive (here, on its window closing: Stop) is there for the next one
+mkdir -p "$work/prefs" || exit 1
+drive() { TNFS_STUDIO_PREFS="$work/prefs" studio "$track" --game "$tnfs" --cd "$orig" --port-data "$data" --frames 2 --steps drive-open,drive-start,poll-wait:30,race-stop,drive-wait:6000; }
+drive || fail "Drive, keeping settings: $(cat "$work/log")"
+[ -s "$work/prefs/game-settings/config.dat" ] || fail "the game's settings were not kept after the drive: $(ls -R "$work/prefs"; tail -20 "$work/log")"
+
 studio "$track" --frames 2 --steps drive-open,drive-print || fail "Drive again: $(cat "$work/log")"
 grep -q '^drive choice: track=loop own=1 car=0 own=0 night=1 tested=1' "$work/log" || fail "the kept choice (and the Tested build) did not come back: $(grep '^drive' "$work/log")"
 

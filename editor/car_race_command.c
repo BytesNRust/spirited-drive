@@ -100,6 +100,7 @@ static int drive_command(const RaceSetup *s, char *const *base, RaceCommand *out
         if (strncmp(*e, "TNFS_", 5) != 0 && !(photo && strncmp(*e, "SDL_", 4) == 0)) ok = car_race_add_inherited(out->envp, &out->envc, RACE_ENVS, *e);
     ok = ok && add_env(out, MIDDAY) && add_weather(out, s->weather) && (s->laps <= 0 || add_env(out, "TNFS_LAPS=%d", s->laps));
     ok = ok && (s->from_stage <= 0 || add_env(out, "TNFS_DRIVE_STAGE=%d", s->from_stage));
+    ok = ok && (photo || add_env(out, "TNFS_DRIVE_SAVE=1"));   /* the music, volumes... a person changes are saved for Studio to keep */
     ok = ok && ((s->from_stage <= 0 && !photo) || add_env(out, "TNFS_START_NODE=%u", s->from_node));
     if (photo)   /* headless, from the bumper (TNFS_VIEW 1, light_photo.c's first view), the car standing */
         ok = ok && add_env(out, "TNFS_AUTOPILOT=1") && add_env(out, "TNFS_FRAMES=1") && add_env(out, "TNFS_NO_HUD=1") && add_env(out, "TNFS_VIEW=1") && add_env(out, "SDL_VIDEO_DRIVER=dummy") &&
@@ -141,6 +142,7 @@ int car_race_command(const RaceSetup *s, char *const *base, RaceCommand *out, ch
         if (strncmp(*e, "TNFS_", 5) == 0 || (s->photo_ticks > 0 && strncmp(*e, "SDL_", 4) == 0)) continue;
         ok = car_race_add_inherited(out->envp, &out->envc, RACE_ENVS, *e);
     }
+    if (s->photo_ticks <= 0) ok = ok && add_env(out, "TNFS_DRIVE_SAVE=1");
     if (!s->tweaked) {   /* a tweak installed in the player folder brings its masks itself */
         ok = ok && add_env(out, "TNFS_CAR_MASKS=%s/car_masks", s->project);
         if (!traffic) ok = ok && add_env(out, "TNFS_DASH_MASKS=%s/dash_masks", s->project);

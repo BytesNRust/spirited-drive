@@ -33,6 +33,8 @@ static void save_on_close(void)
     config_save();
     if (menu_words.link_game != 0) link_close();   /* port: the others are told this machine is gone */
 }
+void frontend_keep_on_close(void) { input_on_close(save_on_close); }
+
 static int32_t glue_config_load(void *ctx)
 {
     (void)ctx;
