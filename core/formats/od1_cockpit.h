@@ -5,14 +5,10 @@
 #ifndef TNFS_OD1_COCKPIT_H
 #define TNFS_OD1_COCKPIT_H
 
+#include "formats/cockpit_make.h"
 #include "formats/od1_dash.h"
 
-/* A dial on the 640 x 480 screen: the needle's centre and length, the angle of its zero (degrees, 0 to the right, clockwise), how far it turns for
- * 100 units of what it shows (km/h, or rpm / 10) and its whole sweep. */
-typedef struct {
-    int x, y, radius;
-    int zero, per_100, sweep;
-} Od1Dial;
+typedef CockpitDial Od1Dial;
 
 typedef struct {
     const char *code;            /* the car, as the disc names it */
@@ -26,10 +22,7 @@ typedef struct {
 /* The measures of car `code`; NULL when it has none yet. */
 const Od1Measures *od1_measures(const char *code);
 
-typedef struct {
-    uint8_t *fsh, *fmm;          /* malloc'd */
-    size_t fsh_size, fmm_size;
-} Od1Cockpit;
+typedef CockpitFiles Od1Cockpit;
 
 /* `kmh` 1 for the GDASH files, whose speedometer counts 20 km/h a mark, 0 for DASH's, 10 mph. `donor` is the CD car's DH bank. 1; 0 with `err`. */
 int od1_cockpit(const Od1Dash *dash, const Od1Measures *m, const uint8_t *donor, size_t donor_size, int kmh, Od1Cockpit *out, ExchangeError *err);

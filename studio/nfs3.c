@@ -5,6 +5,7 @@
 #include "formats/car_texture.h"
 #include "formats/mod_ini.h"
 #include "formats/nfs3.h"
+#include "formats/nfs3_dash.h"
 #include "formats/nfs3_fedata.h"
 #include "formats/nfs3_model.h"
 #include "formats/nfs3_physics.h"
@@ -15,6 +16,7 @@
 #include "studio/car_card.h"
 #include "studio/car_import.h"
 #include "studio/car_new.h"
+#include "studio/dash_piece.h"
 #include "studio/disc_import.h"
 #include "studio/fsio.h"
 
@@ -39,6 +41,7 @@ enum {
     "usage: tnfs-studio nfs3 list DISC | tnfs-studio nfs3 import DISC COD PIECE [--donor CAR] [--id ID] [--name NAME] " \
     "[--wheel-size PERCENT] [--interior keep|discard] [--glass #RRGGBB|texture] [--glass-png FILE] " \
     "[--data DIR] [--port-data DIR] [--force] | " \
+    "tnfs-studio nfs3 dash DISC COD PIECE [--data DIR] [--art DIR] [--force] | " \
     "tnfs-studio nfs3 track DISC TRKnnn PIECE [--donor SLOT] [--id ID] [--name NAME] [--data DIR] [--force]"
 
 typedef struct {
@@ -561,10 +564,76 @@ static int import(int argc, char **argv, ExchangeError *err)
     return ok;
 }
 
+static int make_cockpit(void *ctx, const uint8_t *donor, size_t size, int kmh, CockpitFiles *out, ExchangeError *err)
+{
+    return nfs3_cockpit(ctx, donor, size, kmh, out, err);
+}
+
+/* the police cars' dashboards have their radio and radar painted: not placed for the game yet */
+static int police_dash(const char *code) { return strcasecmp(code, "LCOP") == 0 || strcasecmp(code, "PELN") == 0 || strcasecmp(code, "VCOP") == 0; }
+
+/* the car's dash.qfs out of its car.viv */
+static int read_dash(const char *path, const char *code, Nfs3Dash *out, ExchangeError *err)
+{
+    size_t size = 0, n = 0;
+    uint8_t *viv = viv_of(path, code, &size, err);
+    if (viv == NULL) return 0;
+    const uint8_t *qfs = NULL;
+    int ok = psx_bigf_member(viv, size, "dash.qfs", &qfs, &n);
+    if (!ok)
+        exchange_fail(err, "'%s' has no dash.qfs: it has no dashboard of its own", code);
+    else
+        ok = nfs3_dash_read(qfs, n, out, err);
+    free(viv);
+    return ok;
+}
+
+static int write_template(const char *dir, const char *stem, const Nfs3Dash *dash, ExchangeError *err)
+{
+    char path[1400];
+    snprintf(path, sizeof path, "%s/%s.png", dir, stem);
+    uint8_t *art = nfs3_dash_template(dash), *png = NULL;
+    size_t n = 0;
+    int ok = art != NULL && png_write_rgba(art, NFS3_ART_W, NFS3_ART_H, &png, &n) == PNG_OK;
+    if (!ok)
+        exchange_fail(err, "out of memory");
+    else
+        ok = fsio_write_file(path, png, n, 1, err);
+    free(art), free(png);
+    return ok;
+}
+
+/* `nfs3 dash`: the piece's own cockpit, the car's dashboard with what it lacks taken from the piece's dash_from's */
+static int dash_command(int argc, char **argv, ExchangeError *err)
+{
+    const char *path = NULL, *code = NULL, *piece = NULL, *data = "original", *art = NULL;
+    int force = 0;
+    for (int i = 2; i < argc; ++i) {
+        if (strcmp(argv[i], "--data") == 0 && i + 1 < argc) data = argv[++i];
+        else if (strcmp(argv[i], "--art") == 0 && i + 1 < argc) art = argv[++i];
+        else if (strcmp(argv[i], "--force") == 0) force = 1;
+        else if (argv[i][0] != '-' && path == NULL) path = argv[i];
+        else if (argv[i][0] != '-' && code == NULL) code = argv[i];
+        else if (argv[i][0] != '-' && piece == NULL) piece = argv[i];
+        else return exchange_fail(err, "unexpected argument '%s'; %s", argv[i], USAGE), 0;
+    }
+    if (piece == NULL) return exchange_fail(err, USAGE), 0;
+    if (police_dash(code)) return exchange_fail(err, "'%s' is a police car: its dashboard is not imported yet", code), 0;
+
+    Nfs3Dash dash = { 0 };
+    if (!read_dash(path, code, &dash, err)) return 0;
+    char stem[64] = "";
+    int ok = piece_dash_write(piece, data, force, make_cockpit, &dash, stem, sizeof stem, err);
+    if (ok && art != NULL) ok = write_template(art, stem, &dash, err);
+    nfs3_dash_free(&dash);
+    return ok;
+}
+
 int nfs3_command(int argc, char **argv, ExchangeError *err)
 {
     if (argc == 3 && strcmp(argv[1], "list") == 0) return list(argv[2], err);
     if (argc >= 2 && strcmp(argv[1], "import") == 0) return import(argc, argv, err);
+    if (argc >= 2 && strcmp(argv[1], "dash") == 0) return dash_command(argc, argv, err);
     if (argc >= 2 && strcmp(argv[1], "track") == 0) return nfs3_track_command(argc, argv, err);
     exchange_fail(err, USAGE);
     return 0;

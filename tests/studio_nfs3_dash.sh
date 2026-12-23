@@ -1,0 +1,44 @@
+#!/bin/sh
+# SPDX-License-Identifier: GPL-3.0-or-later
+# tnfs-studio nfs3 dash on a made-up disc (test_nfs3 writes it): a car gets its own cockpit, made of the disc's dashboard and the donor's, and the
+# picture a wide version is painted on. The donor is the CD's, so without original/ it is left out.
+# usage: studio_nfs3_dash.sh <tnfs-studio> <test_nfs3> <original> <data>
+set -eu
+studio=$1
+original=$3
+port=$4
+work=$(mktemp -d "${TMPDIR:-/tmp}/tnfs_nfs3_dash.XXXXXX")
+trap 'rm -rf "${work:?}"' EXIT
+
+fail() { echo "FAIL: $1" >&2; cat "$work/out" >&2; exit 1; }
+dash() { "$studio" nfs3 dash "$@" --data "$original" > "$work/out" 2>&1; }
+
+donor=$(find "$original/" -iname MRX7DH.FSH 2>/dev/null | head -n 1)
+if [ -z "$donor" ]; then echo "ok (no CD: cockpit left out)"; exit 0; fi
+
+"$2" write "$work"
+disc="$work/dash"
+piece="$work/piece"
+"$studio" car new --template rx7 --id nfs3-dash --stem NDASH --out "$piece" --data "$original" --port-data "$port" > "$work/out" 2>&1 || fail "no car was made"
+
+dash "$disc" f355 "$piece" --art "$work/art" || fail "no cockpit was made"
+for f in DASH/NDASHDH.FSH DASH/NDASHDH.FMM GDASH/NDASHDH.FSH GDASH/NDASHDH.FMM; do
+    [ -s "$piece/SIMDATA/$f" ] || fail "no $f"
+done
+[ "$(head -c 4 "$piece/SIMDATA/DASH/NDASHDH.FSH")" = SHPI ] || fail "not a picture bank"
+cmp -s "$piece/SIMDATA/DASH/NDASHDH.FSH" "$piece/SIMDATA/GDASH/NDASHDH.FSH" && fail "the two units' marks are the same"
+[ "$(head -c 24 "$work/art/NDASH.png" | od -An -tx1 -j16 | tr -d ' \n')" = 0000054000000240 ] || fail "no 1344 x 576 picture to paint on"
+"$studio" validate "$piece" > "$work/out" 2>&1 || true
+grep -q 'files checked' "$work/out" || fail "validate did not run"
+if grep -q 'PIECE.DASH' "$work/out"; then fail "the game would refuse the cockpit"; fi
+
+if dash "$disc" F355 "$piece"; then fail "a cockpit was overwritten without --force"; fi
+dash "$disc" F355 "$piece" --force || fail "--force failed"
+
+for refused in "MERC:no needles" "NODA:no dash.qfs" "LCOP:police" "NONE:NONE"; do
+    if dash "$disc" "${refused%%:*}" "$piece" --force; then fail "${refused%%:*} got a cockpit"; fi
+    grep -q "${refused#*:}" "$work/out" || fail "it does not say why ${refused%%:*} is refused"
+done
+"$studio" nfs3 --help > "$work/out" 2>&1 || fail "no help"
+grep -q 'tnfs-studio nfs3 dash DISC COD PIECE' "$work/out" || fail "the help does not show dash"
+echo ok

@@ -26,7 +26,8 @@ for f in DASH/NGOODDH.FSH DASH/NGOODDH.FMM GDASH/NGOODDH.FSH GDASH/NGOODDH.FMM; 
 done
 [ "$(head -c 4 "$piece/SIMDATA/DASH/NGOODDH.FSH")" = SHPI ] || fail "not a picture bank"
 cmp -s "$piece/SIMDATA/DASH/NGOODDH.FSH" "$piece/SIMDATA/GDASH/NGOODDH.FSH" && fail "the two dials are the same"
-"$studio" validate "$piece" --data "$original" > "$work/out" 2>&1 || true
+"$studio" validate "$piece" > "$work/out" 2>&1 || true
+grep -q 'files checked' "$work/out" || fail "validate did not run"
 if grep -q 'PIECE.DASH' "$work/out"; then fail "the game would refuse the cockpit"; fi
 
 if dash "$work/good" BCNR "$piece"; then fail "a cockpit was overwritten without --force"; fi

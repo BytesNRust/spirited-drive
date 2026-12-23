@@ -1,0 +1,32 @@
+/* SPDX-License-Identifier: GPL-3.0-or-later */
+/* port: an NFS III car's dashboard (dash.qfs inside its car.viv, on the player's own disc): a 640 x 480 board with a see-through windscreen
+ * ("0000", with its needles' places after it), and the whole steering wheel ("0001"). Made into the game's cockpit files with a CD car's as
+ * the donor, and into the picture a wide version is painted on. */
+#ifndef TNFS_NFS3_DASH_H
+#define TNFS_NFS3_DASH_H
+
+#include "formats/cockpit_make.h"
+
+enum { NFS3_ART_W = 1344, NFS3_ART_H = 576, NFS3_ART_X = 352, NFS3_ART_Y = 96 };
+
+typedef struct {
+    uint8_t *board;                      /* RGBA, 640 x 480 (malloc'd) */
+    uint8_t *wheel;                      /* RGBA, wheel_w x wheel_h (malloc'd) */
+    int wheel_w, wheel_h;
+    int pivot_x, pivot_y;                /* the wheel's centre within its picture */
+    int at_x, at_y;                      /* and on the screen */
+    CockpitDial speedo, tach;
+    int kmh;                             /* the unit painted on the speedometer */
+} Nfs3Dash;
+
+/* `bytes` is dash.qfs, packed or not. 1; 0 with `err` and `out` empty (the digital dashboards have no needles). */
+int nfs3_dash_read(const uint8_t *bytes, size_t size, Nfs3Dash *out, ExchangeError *err);
+void nfs3_dash_free(Nfs3Dash *d);
+
+/* the game's files. `kmh` 1 for GDASH, 0 for DASH: the art is the same, only the marks' step changes. */
+int nfs3_cockpit(const Nfs3Dash *dash, const uint8_t *donor, size_t donor_size, int kmh, CockpitFiles *out, ExchangeError *err);
+
+/* RGBA, NFS3_ART_W x NFS3_ART_H, the board at (NFS3_ART_X, NFS3_ART_Y) in its true colours (malloc'd); NULL without memory */
+uint8_t *nfs3_dash_template(const Nfs3Dash *dash);
+
+#endif

@@ -1,0 +1,43 @@
+/* SPDX-License-Identifier: GPL-3.0-or-later */
+/* port: the game's cockpit files (<stem>DH.fsh and .fmm, game/race/cockpit_load.c) made of another game's dashboard art and of a CD car's
+ * dashboard, the donor: what the art does not have (the gear gate, the radar's lights, the knob, the lights' places) is the donor's. */
+#ifndef TNFS_COCKPIT_MAKE_H
+#define TNFS_COCKPIT_MAKE_H
+
+#include "formats/exchange.h"
+
+#include <stddef.h>
+#include <stdint.h>
+
+enum { COCKPIT_SCREEN_W = 640, COCKPIT_SCREEN_H = 480, COCKPIT_PATCH_MARGIN = 6 };
+
+/* A dial on the 640 x 480 screen: the needle's centre and length, the angle of its zero (degrees, 0 to the right, clockwise), how far it turns for
+ * 100 units of what it shows (km/h, or rpm / 10) and its whole sweep from the zero. */
+typedef struct {
+    int x, y, radius;
+    double zero, per_100, sweep;
+} CockpitDial;
+
+typedef struct {
+    const uint8_t *screen;               /* RGBA, 640 x 480, see-through where the road shows */
+    int frame_x, frame_y;                /* the wheel's frames' top left corner on the screen */
+    int frame_w, frame_h;                /* and their size */
+    int centre_x, centre_y;              /* the wheel's centre within a frame */
+    /* the wheel, turned `degrees` clockwise about (cx, cy), drawn on a clear RGBA picture of w x h */
+    void (*turn)(const void *ctx, uint8_t *rgba, int w, int h, int cx, int cy, int degrees);
+    const void *ctx;
+    CockpitDial speedo, tach;            /* with a patch of the margin round each inside the screen */
+    const int *mirror;                   /* left, top, right, bottom; NULL keeps the donor's box */
+    int kmh;                             /* 1 a speedometer mark each 20 km/h, 0 each 10 mph */
+} CockpitMake;
+
+typedef struct {
+    uint8_t *fsh, *fmm;                  /* malloc'd */
+    size_t fsh_size, fmm_size;
+} CockpitFiles;
+
+/* `donor` is the CD car's DH bank. 1; 0 with `err`. */
+int cockpit_make(const CockpitMake *in, const uint8_t *donor, size_t donor_size, CockpitFiles *out, ExchangeError *err);
+void cockpit_files_free(CockpitFiles *c);
+
+#endif
