@@ -22,6 +22,7 @@ extern "C" {
 #include "card_central.h"
 #include "card_photo.h"
 #include "formats/png.h"
+#include "app_car.h"
 }
 #include "car_export.h"
 #include "car_race.h"
@@ -419,7 +420,8 @@ void model_panel(App *a, SDL_Renderer *ren)
         const ExportCar *oc = car_race_original_of(&a->car);   // the paints as the Preview window has them: a masks project and the game's traffic have none
         const int count = a->car.masks_only || (oc != nullptr && oc->kind != EXPORT_DRIVABLE) ? 0 : a->edit.now.paint_count;
         const uint8_t *rgb = paint >= 0 && paint < count ? a->edit.now.paints[paint].rgb : nullptr;
-        const bool busy = a->car.cfm[0] == '\0';
+        const char *const wait = app_car_wait(a);
+        const bool busy = a->car.cfm[0] == '\0' || wait != nullptr;
         if (!busy && (strcmp(g.loaded, a->car.cfm) != 0 || g.loaded_serial != a->cdisk.serial)) load(a, rgb);
         else if (!busy && g.scene != nullptr && stale(a, rgb)) {   // a mask changed on disk, another paint: the same camera on the car made again
             const uint32_t now = SDL_GetTicks();
@@ -431,7 +433,9 @@ void model_panel(App *a, SDL_Renderer *ren)
                 if (colour_only) g.colour_at = (now != 0 ? now : 1u), ++g.rebuilds;
             }
         }
-        if (g.scene == nullptr) {
+        if (wait != nullptr) {
+            ImGui::TextDisabled("%s", wait);
+        } else if (g.scene == nullptr) {
             ImGui::TextWrapped("%s", g.why[0] != 0 ? g.why : "No car is open.");
         } else {
             toolbar(a);

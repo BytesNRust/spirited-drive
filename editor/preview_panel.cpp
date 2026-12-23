@@ -12,6 +12,7 @@ extern "C" {
 #include "formats/car_night.h"
 #include "formats/lamp_emissive.h"
 #include "formats/police_flash.h"
+#include "app_car.h"
 }
 
 #include <SDL3/SDL.h>
@@ -368,7 +369,8 @@ void preview_panel(App *a, SDL_Renderer *ren)
         lights_header(a);
         // made again when what it is made from changed
         const uint8_t *rgb = paint >= 0 ? a->edit.now.paints[paint].rgb : nullptr;
-        const bool busy = a->car.cfm[0] == '\0';
+        const char *const wait = app_car_wait(a);
+        const bool busy = a->car.cfm[0] == '\0' || wait != nullptr;
         const bool changed = shown.key_count != 1 || strcmp(shown.key_dir, a->dir) != 0 || shown.key_generation != a->mask.generation
                              || shown.key_paint != paint || (rgb != nullptr && memcmp(shown.key_rgb, rgb, 3) != 0);
         const bool colour_only = changed && rgb != nullptr && shown.key_count == 1 && strcmp(shown.key_dir, a->dir) == 0 && shown.key_generation == a->mask.generation && shown.key_paint == paint;
@@ -388,7 +390,8 @@ void preview_panel(App *a, SDL_Renderer *ren)
         const int phase = a->night.police ? static_cast<int>((SDL_GetTicks() / 500u) & 1u) : 0;   // the flash: a phase every 15 ticks of 30 a second
         if (shown.have && (!shown.uploaded || memcmp(&shown.key_night, &a->night, sizeof a->night) != 0 || shown.key_phase != phase)) upload(ren, a->night, phase);
         if (!shown.have) {
-            if (shown.why[0] != '\0') ImGui::TextColored(ImVec4(1.0f, 0.35f, 0.35f, 1.0f), "%s", shown.why);
+            if (wait != nullptr) ImGui::TextDisabled("%s", wait);
+            else if (shown.why[0] != '\0') ImGui::TextColored(ImVec4(1.0f, 0.35f, 0.35f, 1.0f), "%s", shown.why);
         } else {
             const CarPreview &p = shown.preview;
             char line[160], help[PREVIEW_NOTE + 160];

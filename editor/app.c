@@ -496,6 +496,12 @@ static void build_unbuilt_kit(App *a)
     snprintf(a->status, sizeof a->status, "building the car from the kit...");
 }
 
+const char *app_car_wait(const App *a)
+{
+    if (a->kind != APP_KIND_CAR || a->car.masks_only || a->car.built || !car_build_job_busy(&a->car_build)) return NULL;
+    return "Building the car from the kit...";
+}
+
 int app_car_building(const App *a)
 {
     return car_build_job_busy(&a->car_build);

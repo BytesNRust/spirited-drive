@@ -16,6 +16,7 @@ extern "C" {
 #include "app_points.h"
 #include "app_select.h"
 #include "interact.h"
+#include "app_car.h"
 }
 #include "help_marker.h"
 #include "perf.h"
@@ -190,6 +191,19 @@ void open_error_popup(App *a)
         a->open_error[0] = '\0';
         ImGui::CloseCurrentPopup();
     }
+    ImGui::EndPopup();
+}
+
+// a car kit being built as it opens: the wait is what the person is waiting on, so it is said in the middle of the window, and closes by itself
+void car_wait_popup(App *a)
+{
+    static const char *const NAME = "Opening the car";
+    const char *const wait = app_car_wait(a);
+    if (wait != nullptr && !ImGui::IsPopupOpen(NAME)) ImGui::OpenPopup(NAME);
+    ImGui::SetNextWindowPos(ImGui::GetMainViewport()->GetCenter(), ImGuiCond_Always, ImVec2(0.5f, 0.5f));
+    if (!ImGui::BeginPopupModal(NAME, nullptr, ImGuiWindowFlags_AlwaysAutoResize)) return;
+    if (wait != nullptr) ImGui::Text("%s %c", wait, "|/-\\"[static_cast<int>(ImGui::GetTime() * 8.0) & 3]);
+    else ImGui::CloseCurrentPopup();
     ImGui::EndPopup();
 }
 

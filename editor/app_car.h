@@ -55,6 +55,8 @@ int app_car_build_poll(App *a);
  * the findings when a->car_build.checked. 1 when it started */
 int app_check(App *a);
 int app_car_building(const App *a);
+/* a kit being built as it opens has no car file yet: what the views say in its place; NULL when there is a car to show */
+const char *app_car_wait(const App *a);
 /* Import a model (car_model_import.h) from a->import_* into the open kit, in the build's thread, then the check and the build; app_car_build_poll says its end. 1 when
  * it started. Undo takes it back (app_model_import_undo), and builds again */
 int app_model_import(App *a);
