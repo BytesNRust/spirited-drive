@@ -32,6 +32,7 @@ enum {
     RUMBLE_MAX = 0xffff,
     CENTI_DEGREES = 100,
     BUFFETING_PERIOD_MS = 60,  /* the buffeting's wave: a knock felt about 16 times a second */
+    KNOCK_PERIOD_MS = 80,      /* a hit's back and forth: 12 a second */
     BUFFETING_RUMBLE_MS = 30000,
     VIBRATION_RUMBLE_MS = 30000,
     MS_PER_SECOND = 1000,
@@ -56,7 +57,7 @@ static SDL_HapticEffectID slip_effect = -1;       /* W5b: a wheel's slip vibrati
 static bool slip_running;   /* W5b: it plays now; a change of strength then only updates it (running an effect again restarts its sine, which turns a vibration into a pull) */
 static SDL_HapticEffectID centring_effect = -1;   /* W5: a wheel's spring toward the middle, by speed */
 static SDL_HapticEffectID spring_effect = -1;   /* W4: a wheel's spring past its rotation */
-static SDL_HapticEffectID jolt_effect = -1, buffeting_effect = -1, vector_effect = -1;
+static SDL_HapticEffectID jolt_effect = -1, buffeting_effect = -1, vector_effect = -1, knock_effect = -1;
 static SDL_HapticEffectID vibration_effect[VIBRATIONS] = { -1, -1 };
 static Uint16 rumble_low, rumble_high;  /* what the buffeting and the vibrations rumble with while they run */
 static bool forces_held;               /* the race is paused: no effect is sent until the forces are enabled again (the device may not pause its own) */
@@ -550,7 +551,7 @@ void platform_forces_close(void)
     haptic = NULL;
     rumbler = NULL;
     rumble_off = false;
-    jolt_effect = buffeting_effect = vector_effect = spring_effect = centring_effect = slip_effect = -1;
+    jolt_effect = buffeting_effect = vector_effect = knock_effect = spring_effect = centring_effect = slip_effect = -1;
     slip_running = false;
     stop_spring_on = false;
     centring_sent = -1;
@@ -605,6 +606,26 @@ void platform_forces_jolt(int strength, int direction, int ms)
     }
     const Uint16 kick = rumble_of(strength, bindings()->ffb_impacts);
     rumble(kick, kick, (Uint32)(ms > 0 ? ms : 0));
+}
+
+void platform_forces_knock(int strength, int ms)
+{
+    if (ms <= 0) return;
+    if (haptic != NULL) {
+        SDL_HapticEffect e;
+        SDL_zero(e);
+        e.periodic.type = SDL_HAPTIC_SINE;
+        e.periodic.direction.type = SDL_HAPTIC_CARTESIAN;
+        e.periodic.direction.dir[0] = 1;
+        e.periodic.length = (Uint32)ms;
+        e.periodic.period = KNOCK_PERIOD_MS;
+        e.periodic.magnitude = level_of(strength, bindings()->ffb_impacts);
+        e.periodic.fade_length = (Uint16)ms;   /* it dies away */
+        run_effect(&knock_effect, &e);
+        return;
+    }
+    const Uint16 kick = rumble_of(strength, bindings()->ffb_impacts);
+    rumble(kick, kick, (Uint32)ms);
 }
 
 void platform_forces_buffeting(int level)

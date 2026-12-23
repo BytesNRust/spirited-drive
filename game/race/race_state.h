@@ -156,6 +156,8 @@ typedef struct {
     void (*buffeting)(void *user, int32_t level);
     /* port: non-zero when the forces are on a steering wheel (race_forces.c); NULL for none */
     int32_t (*wheel)(void *user);
+    /* port: a wheel's short back-and-forth shake that dies away (strength 0..100), beside the push of a hit (race_forces.c); NULL for none */
+    void (*knock)(void *user, int32_t strength, int32_t ms);
     /* port (piece 2): the player's and the rival's cars (numbers), their engine banks just loaded and no voice started yet: an added car
      * that brings its own engine loops takes them (drive_audio.c); NULL for none */
     void (*engine_own)(void *user, int32_t car, int32_t rival);

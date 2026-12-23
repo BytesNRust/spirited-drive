@@ -1,6 +1,7 @@
 #include "game/race/car_vertical.h"
 
 #include "game/race/car_road.h"
+#include "game/race/race_forces.h"
 #include "game/race/track_gravity.h"
 #include "game/sys/fixed_math.h"
 
@@ -73,6 +74,7 @@ static void touch_down(Car *car, RaceState *race, int32_t gravity)
         car->pitch = pitch;
         car->roll = roll;
         if (car->player == race->player) race->landing_shake = LANDING_SHAKE;
+        if (car->player == race->viewed) race_landing_jolt(race, race_impact_speed(car));   /* port (wheel_forces) */
         int32_t bounce = car->airborne_ticks - 7;
         if (bounce > 7) bounce = 7;
         car->suspension_x_index = 0x1d;

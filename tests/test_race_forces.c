@@ -117,24 +117,25 @@ static void test_a_wall_hit_is_felt_by_its_size(void)
     race.sounds = sounds_with_tone();
     race.effects = 1;
     tones = 0;
-    race_wall_jolt(&race, 0x40000, 1);   /* a graze */
+    race_wall_jolt(&race, 0x40000, 0x40000, 1);   /* a graze */
     CHECK_EQ_INT(tones, 0);
-    race_wall_jolt(&race, 0x80000, 1);   /* a light hit on the right wall */
+    race_wall_jolt(&race, 0x80000, 0x80000, 1);   /* a light hit on the right wall */
     CHECK_EQ_INT(tones, 1);
     CHECK_EQ_INT(last_strength, 0x50);
     CHECK_EQ_INT(last_from, 0x5a);
     const int light_time = last_time;
-    race_wall_jolt(&race, 0x200000, 0);   /* a hard one on the left wall */
+    race_wall_jolt(&race, 0x200000, 0x200000, 0);   /* a hard one on the left wall */
     CHECK_EQ_INT(tones, 2);
     CHECK_EQ_INT(last_strength, 0x64);
     CHECK_EQ_INT(last_from, 0x10e);
     CHECK(last_time > light_time);
     race.effects = 0;   /* no effects: nothing is sent */
-    race_wall_jolt(&race, 0x200000, 0);
+    race_wall_jolt(&race, 0x200000, 0x200000, 0);
     CHECK_EQ_INT(tones, 2);
 }
 
-static int buffets, on_wheel;
+static int buffets, on_wheel, knocks, knock_strength, knock_ms;
+static void knock(void *user, int32_t strength, int32_t ms) { (void)user; knocks++, knock_strength = strength, knock_ms = ms; }
 static void buffeting(void *user, int32_t level) { (void)user, (void)level, buffets++; }
 static int32_t wheel(void *user) { (void)user; return on_wheel; }
 
@@ -166,8 +167,46 @@ static void test_a_wheel_is_jolted_in_a_crash_and_never_buffeted(void)
     CHECK_EQ_INT(tones, 0);
 }
 
+/* a wheel: a wall hit or a landing is a push and a short back-and-forth shake, by the car's whole speed; a stick or a pad keeps the push alone, and no landing */
+static void test_a_wheel_is_knocked_by_the_whole_speed(void)
+{
+    enum { TOUCH = 0x30000, SLOW = 0x80000, FAST = 0x280000, SHAKE_MS = 300 };
+    RaceState race;
+    memset(&race, 0, sizeof race);
+    race.effects = 1;
+    race.sounds = sounds_with_tone();
+    race.sounds.wheel = wheel;
+    race.sounds.knock = knock;
+    tones = knocks = 0, on_wheel = 1;
+    race_wall_jolt(&race, 0x10000, FAST, 1);   /* sliding along the wall: no hit */
+    CHECK_EQ_INT(tones + knocks, 0);
+    race_wall_jolt(&race, TOUCH, SLOW, 1);
+    CHECK_EQ_INT(tones, 1);
+    CHECK_EQ_INT(knocks, 1);
+    CHECK_EQ_INT(knock_strength, 0x50);
+    CHECK_EQ_INT(knock_ms, SHAKE_MS);
+    race_wall_jolt(&race, TOUCH, FAST, 0);   /* the same angle at speed: the strongest */
+    CHECK_EQ_INT(knock_strength, 0x64);
+    CHECK_EQ_INT(last_strength, 0x64);
+    CHECK_EQ_INT(last_from, 0x10e);
+    race_landing_jolt(&race, FAST);
+    CHECK_EQ_INT(tones, 3);
+    CHECK_EQ_INT(knocks, 3);
+    race_bounce_jolt(&race);   /* a blow of a tumbling car */
+    CHECK_EQ_INT(knocks, 4);
+    race.effects = 0;
+    race_landing_jolt(&race, FAST);
+    CHECK_EQ_INT(knocks, 4);
+    race.effects = 1, on_wheel = 0;
+    tones = knocks = 0;
+    race_wall_jolt(&race, TOUCH, FAST, 1);
+    race_landing_jolt(&race, FAST);
+    CHECK_EQ_INT(tones + knocks, 0);
+}
+
 int main(void)
 {
+    test_a_wheel_is_knocked_by_the_whole_speed();
     test_a_wheel_is_jolted_in_a_crash_and_never_buffeted();
     test_a_wall_hit_is_felt_by_its_size();
     test_a_jolt_past_the_window_goes_through();

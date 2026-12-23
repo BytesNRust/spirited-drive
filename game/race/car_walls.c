@@ -141,7 +141,7 @@ static void bounce(Car *car, RaceState *race, int32_t heading, int32_t across, i
     int32_t into, along;
     fx_rotate(car->velocity_x, car->velocity_z, -heading, &into, &along);
     const int32_t hit = abs32(into);
-    if (race->viewed == car->player) race_wall_jolt(race, hit, side > 0);   /* port (wall_hit_ffb) */
+    if (race->viewed == car->player) race_wall_jolt(race, hit, race_impact_speed(car), side > 0);   /* port (wall_hit_ffb) */
     if (kind == 0 && hit > HARD_HIT) {
         hit_sound(car, race, across, hit);
         if (hit > NOTED_HIT) race_note(race, 0x32);
