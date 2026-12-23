@@ -158,7 +158,7 @@ Mirror, Rally and Lost Vegas have no switch: they come from the Unlock Level, as
 | `warrior_rival` | 0 | 0 | page 1: Warrior Rival Car | | not set |
 | `lunar_springs` | 0 | 0 | page 1: Lunar Springs Track | changes only at Unlock Level 2 (dimmed below it) | not set |
 | `variant_time` | 0 | 0 | none | the time of day offered with Mirror or Rally; set by the mode (Restomod only) | not set |
-| `extra_liveries` (older files: `psx_liveries`) | 0 | 0 | page 1: Car Colours | catalogue paints for every car, the console version second livery with `psx_dir`; the player's pick is `car_paint` | 0 / 0 / 1 |
+| `extra_liveries` (older files: `psx_liveries`) | 0 | 0 | page 1: Car Colours | catalogue paints for every car, the console version second livery with `psx_dir`; the player's pick is `car_paint`. In Restored Mod the CD's traffic cars are repainted too: the race seed and the grid slot choose each one's colour (or its own), no two alike in a race | 0 / 0 / 1 |
 | `paint_shine` | 1 | 1 | page 1: Body shine | 0 Off, 1 Soft, 2 Full: how strong the envmap (`body_shine`) is on the cars' paint; glass and lamps shine the same in the three. Visual only. Restomod only (Off in Stock and Restored, which have no `body_shine`) | 0 / 0 / 1 |
 | `units` | `mph` | `mph` | page 2: Speed units | `mph`, `kmh`; an old `language` reads as `mph` | not set |
 | `no_assists` | 0 | 0 | page 2: No driving assists | | not set |

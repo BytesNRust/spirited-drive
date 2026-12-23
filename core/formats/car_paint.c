@@ -289,6 +289,27 @@ int car_paint_race_car(int32_t race_model)
     return race_model >= 200 && race_model < 400 ? race_model - 200 : race_model >= 100 && race_model < 200 ? race_model - 100 : -1;
 }
 
+int car_paint_is_traffic(int32_t race_model)
+{
+    return race_model >= 0 && race_model < 12;
+}
+
+/* common colours of a mid-1990s road (estimates from the names, not EA data) */
+static const CarPaint TRAFFIC_PAINTS[] = {
+    { "White", { 224, 224, 220 } }, { "Silver", { 166, 170, 176 } }, { "Charcoal", { 70, 72, 76 } }, { "Black", { 20, 20, 22 } },
+    { "Red", { 168, 24, 28 } }, { "Maroon", { 100, 24, 40 } }, { "Dark Blue", { 28, 44, 100 } }, { "Light Blue", { 96, 140, 184 } },
+    { "Dark Green", { 24, 76, 52 } }, { "Beige", { 184, 166, 132 } }, { "Yellow", { 208, 168, 32 } },
+};
+
+const CarPaint *car_paint_traffic(uint32_t seed, int slot)
+{
+    enum { N = (int)(sizeof TRAFFIC_PAINTS / sizeof *TRAFFIC_PAINTS) + 1 };   /* + the car's own colour. 12: coprime with the slot step 5, so no two slots of a race meet */
+    uint32_t h = seed * 2654435761u;
+    h ^= h >> 16;
+    const uint32_t k = (h + (uint32_t)slot * 5u) % (uint32_t)N;
+    return k == 0 ? NULL : &TRAFFIC_PAINTS[k - 1];
+}
+
 int car_paint_replayed(int saved, int car, int second)
 {
     if (saved < 0 || saved == 0xff) return -1;

@@ -39,7 +39,7 @@ typedef struct {
     int dash_rgb_on;
     char psx_dir[PSX_DIR_MAX];  /* port: port.cfg's psx_dir for this race, "" none */
     /* port: what the rivals' colours are drawn from, kept for drive_load: a rival's car is known only when its file is (race_models.c decides it; the field's entries do not say) */
-    struct { int on; uint32_t seed; int player_slot, player_car, player_paint, racers;
+    struct { int on; uint32_t seed, traffic_seed; int player_slot, player_car, player_paint, racers;
              int shared, humans, host_car, host_paint; uint8_t paint[8]; } colours;   /* port (online): shared: the host's paint list rules (session_rules.h), the humans' slots and the rivals' exclusion by the host's car */
     char police_choice[33];   /* port (police_car): the mode's, "" in a replay or a link game */
     char police_track[132];   /* port (police_car): the track's cars, Restomod only and not in a replay or a link game */
