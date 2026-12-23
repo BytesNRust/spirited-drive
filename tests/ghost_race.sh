@@ -38,8 +38,8 @@ through() {
     printf ',0:ELSE:ENTER:5,0:WAIT:mark:screen=after_race:120,300:ENTER,0:ELSE:ENTER:5,0:WAIT:mark:music close:60'
 }
 whole="0:WAIT:mark:ghost_lap=1:200$(through circuit best_totals)"
-# the hotkey twice, then given up from the pause menu once the first lap is done
-give_up="0:WAIT:mark:race_keys:90,300:G,300:G,0:WAIT:mark:ghost_lap=1:200,0:ESC,0:WAIT:mark:race_menu:60,300:UP,300:ENTER,0:WAIT:mark:yes_no:60,300:Y$(through circuit)"
+# the hotkey twice (the second only once the first has shown, and well after it: on a slow frame it would read as the first still held), then given up from the pause menu once the first lap is done
+give_up="0:WAIT:mark:race_keys:90,300:G,0:WAIT:hidden:60,2000:G,0:WAIT:shown:60,0:WAIT:mark:ghost_lap=1:200,0:ESC,0:WAIT:mark:race_menu:60,300:UP,300:ENTER,0:WAIT:mark:yes_no:60,300:Y$(through circuit)"
 
 # 1. given up in lap 2: lap 1 is the ghost, with its replay
 user_in restomod
