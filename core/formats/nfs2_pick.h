@@ -1,6 +1,6 @@
 /* Which of a Need for Speed II track's objects (formats/nfs2_objects.h) a stage shows: a stage's art holds few models and pictures, so shapes that are one
  * shape turned become one kind, the kinds are ranked by how much they are seen (size over distance to the road, summed over their objects) and only the
- * first of each sort are kept. One upright quadrilateral is a billboard; anything else a model. */
+ * first of each sort are kept, and no more kinds in all than the road's file has descriptors. One upright quadrilateral is a billboard; anything else a model. */
 #ifndef TNFS_NFS2_PICK_H
 #define TNFS_NFS2_PICK_H
 

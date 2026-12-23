@@ -21,7 +21,7 @@
 
 enum {
     BANKS_MOST = 8, SLOTS_MOST = BANKS_MOST * FAM_LETTERS,   /* 8 banks of 3 pictures at every size: what FAM.FILE_SIZE holds beside a horizon */
-    MODELS_MOST = 30,   /* FAM.OBJECTS */
+    MODELS_MOST = 64,   /* PIECE.OBJECTS */
     FENCE_BANK = 10, BANKS_FENCED = FENCE_BANK + 2,   /* the fence byte's slots 0..3 are bank 10's C and bank 11's A, B, C */
     BILLBOARDS_MOST = 24, BILLBOARD_SIDE = 64
 };

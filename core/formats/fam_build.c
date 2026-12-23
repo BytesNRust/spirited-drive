@@ -368,7 +368,7 @@ int fam_object_add(const uint8_t *fam, size_t len, const uint8_t *pair, size_t p
         chunk_child(&root, FAM_CHILD_OBJECTS, &objects) != CHUNK_OK || objects.kind != CHUNK_KIND_HEADER)
         return exchange_fail(err, "not a track's art file (FAM)"), 0;
     if (!is_object(pair, pair_len)) return exchange_fail(err, "not a scenery object: a mesh (ORIP) and its bitmaps (SHPI)"), 0;
-    const size_t most = limit_of("FAM.OBJECTS");
+    const size_t most = limit_of("PIECE.OBJECTS");
     if (objects.count >= most || objects.count >= sizeof object / sizeof object[0])
         return exchange_fail(err, "the track already has %u scenery objects: the game holds at most %zu", objects.count, most), 0;
     for (uint32_t i = 0; i < objects.count; i++) {
