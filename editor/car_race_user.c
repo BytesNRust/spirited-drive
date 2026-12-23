@@ -475,9 +475,61 @@ int car_race_studio_copy(int mode, char *why, size_t why_cap)
     return taken > 0 ? 1 : refuse(why, why_cap, "the installed game has no settings yet: %s", player_dir);
 }
 
-int car_race_studio_settings(const char *user, char *why, size_t why_cap)
+/* what the scratch folder held when the last run started, to tell a change made in it from what was put there */
+static char *before[STUDIO_FILES_N];
+static size_t before_size[STUDIO_FILES_N];
+
+static void remember(const char *user)
 {
-    if (studio_dir[0] == '\0') return 1;
+    for (int i = 0; i < STUDIO_FILES_N; ++i) {
+        char path[EXPORT_PATH + 32];
+        free(before[i]);
+        before[i] = NULL, before_size[i] = 0;
+        if (snprintf(path, sizeof path, "%s/%s", user, STUDIO_FILES[i]) < (int)sizeof path) before[i] = slurp(path, &before_size[i]);
+    }
+}
+
+/* `line` is a whole line of one of the settings files the run started with */
+static int was_there(const char *line, size_t len)
+{
+    for (int i = 0; i < STUDIO_FILES_N; ++i) {
+        for (const char *at = before[i]; at != NULL && *at != '\0';) {
+            const size_t n = strcspn(at, "\n");
+            if (n == len && memcmp(at, line, len) == 0) return 1;
+            at += n + (at[n] == '\n');
+        }
+    }
+    return 0;
+}
+
+/* the person changed something in the run: config.dat differs, or a settings line is new. The lines the game writes by itself are no change; nor is a config.dat where
+ * there was none (the game makes it from the CD's). */
+static int changed_in(const char *user)
+{
+    static const char *const BY_ITSELF[] = { "camera_kind=0", "psx_dir=" };
+    int changed = 0;
+    for (int i = 0; i < STUDIO_FILES_N && !changed; ++i) {
+        char path[EXPORT_PATH + 32];
+        size_t size = 0;
+        if (snprintf(path, sizeof path, "%s/%s", user, STUDIO_FILES[i]) >= (int)sizeof path) continue;
+        char *text = slurp(path, &size);
+        if (text == NULL) continue;
+        if (strcmp(STUDIO_FILES[i], "config.dat") == 0) changed = before[i] != NULL && (size != before_size[i] || memcmp(text, before[i], size) != 0);
+        else
+            for (const char *at = text; *at != '\0' && !changed;) {
+                const size_t n = strcspn(at, "\n");
+                int by_itself = n == 0;
+                for (size_t k = 0; k < sizeof BY_ITSELF / sizeof BY_ITSELF[0]; ++k) by_itself |= n == strlen(BY_ITSELF[k]) && memcmp(at, BY_ITSELF[k], n) == 0;
+                changed = !by_itself && !was_there(at, n);
+                at += n + (at[n] == '\n');
+            }
+        free(text);
+    }
+    return changed;
+}
+
+static int settings_in(const char *user, char *why, size_t why_cap)
+{
     const char *const from = car_race_studio_own() ? studio_dir : player_dir;
     if (from[0] == '\0') return 1;
     if (!graphics_from(from, user, why, why_cap)) return 0;
@@ -486,9 +538,17 @@ int car_race_studio_settings(const char *user, char *why, size_t why_cap)
     return 1;
 }
 
-int car_race_studio_keep(const char *user, char *why, size_t why_cap)
+int car_race_studio_settings(const char *user, char *why, size_t why_cap)
 {
     if (studio_dir[0] == '\0') return 1;
+    const int ok = settings_in(user, why, why_cap);
+    remember(user);
+    return ok;
+}
+
+int car_race_studio_keep(const char *user, char *why, size_t why_cap)
+{
+    if (studio_dir[0] == '\0' || !changed_in(user)) return 1;
     for (int i = 0; i < STUDIO_FILES_N; ++i) {
         char from[EXPORT_PATH + 32], to[EXPORT_PATH + 32];
         if (snprintf(from, sizeof from, "%s/%s", user, STUDIO_FILES[i]) >= (int)sizeof from || snprintf(to, sizeof to, "%s/%s", studio_dir, STUDIO_FILES[i]) >= (int)sizeof to)

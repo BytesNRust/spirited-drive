@@ -180,7 +180,8 @@ int car_race_studio_window(char *why, size_t why_cap);
  * and the other modes' files as they are; in port.cfg and restomod.cfg the graphics keys (screen format, refresh, scaling, field of view, render scale, effects...) are the kept ones in place of
  * the fixed ones, what else the run sets wins, every other key comes along. 1, also with no folder or nothing kept yet; 0 with `why`. */
 int car_race_studio_settings(const char *user, char *why, size_t why_cap);
-/* After a drive: the settings files of the scratch `user` into Studio's folder (made if missing). 1, or 0 with `why`. */
+/* After a drive: the settings files of the scratch `user` into Studio's folder (made if missing), only when the person changed something since car_race_studio_settings put them there
+ * (what the game rewrites by itself is no change). 1, or 0 with `why`. */
 int car_race_studio_keep(const char *user, char *why, size_t why_cap);
 /* After car_race_user_files: the Track light drive takes the person's own game, not a picked part of it: their whole setup: config.dat (transmission, units, ...) and controls.cfg (the gamepad's and keyboard's map)
  * copied as they are, port.cfg and restomod.cfg with every key the scratch does not set. It logs the folder it used and what it took (stderr). Read only: the person's files are never written, and the scratch folder, which holds what the drive fixes, is removed after. 1, or 0 with `why`. */
