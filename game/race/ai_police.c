@@ -26,7 +26,8 @@ enum {
     LEAN = 0x2e0000,            /* the wish's push to the road's side */
     STOPS_TO_END = 1,           /* the exe's (difficulty.h) */
     END_ARRESTED = 4,
-    TRI_SPEED_TABLE = 0x15b0c   /* 3 bytes per segment (004c5cd0) */
+    TRI_SPEED_TABLE = 0x15b0c,  /* 3 bytes per segment (004c5cd0) */
+    PURSUIT_QUIET_TICKS = 600   /* port (pursuit): nobody is chased in the race's first ten seconds */
 };
 
 /* Byte 1 of the track's segment table at a node, as 16.16. */
@@ -117,7 +118,7 @@ void ai_police_stop(Car *cop, RaceState *race, int32_t slot, int32_t wish[3])
     if (cop->flags_175 & CHASING) player->flags_175 |= MARKED;
     if (gap >= 10 || (cop->flags_175 & OFF_DUTY)) return;
     player->flags_175 |= NEAR;
-    if (gap < 5 && race->unknown_4c5cd8 == 0 && chase_speed(race, player_node) < player->ai_speed) {
+    if (gap < 5 && race->unknown_4c5cd8 == 0 && (race->cops <= 1 || race->tick >= PURSUIT_QUIET_TICKS) && chase_speed(race, player_node) < player->ai_speed) {
         race->ai.unknown_364 = 0;
         race->unknown_4c5cd8 = 1;
     }

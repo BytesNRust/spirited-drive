@@ -137,6 +137,14 @@ int race_field_settings(RaceField *field, int traffic_amount, int no_police, int
     return field->traffic != traffic || field->cops != cops;
 }
 
+int race_field_pursuit(RaceField *field, int pursuit, int linked)
+{
+    if (linked || !pursuit || field->cops != 1) return 0;
+    field->cops = RACE_POLICE_MOST;
+    if (field->traffic > RACE_CARS - 2 - RACE_POLICE_MOST) field->traffic = RACE_CARS - 2 - RACE_POLICE_MOST;
+    return 1;
+}
+
 /* RaceSounds.push / crash: 0046a654 on the car, from a blown engine
  * (0046b080, a slot) or a wall hit (004302a4, the car +0x88 names). */
 static void sim_push(void *user, int32_t car, int32_t up, int32_t along, int32_t side)

@@ -1,5 +1,7 @@
 /* The police car's slot (race_state.h): after the last racer, 2 in a head to head; what asks for the police car finds it there. */
 #include "game/race/ai_lanes.h"
+#include "game/race/ai_manager.h"
+#include "game/race/ai_police.h"
 #include "game/race/car_held.h"
 #include "game/race/police_lights.h"
 #include "game/race/race_models.h"
@@ -94,6 +96,34 @@ static void test_models(void)
     CHECK(race.models[7] != race.models[2] && race.models[8] != race.models[2]);
 }
 
+/* a patrol each in the track's (patrols + 1) parts, at most an eighth of a part off its place */
+static void test_patrol_nodes(void)
+{
+    for (int i = 0; i < 5; i++) {
+        CHECK_EQ_INT(race_patrol_node(6000, i, 5, 0x8000), 1000 * (i + 1));
+        CHECK_EQ_INT(race_patrol_node(6000, i, 5, 0), 1000 * (i + 1) - 125);
+        CHECK_EQ_INT(race_patrol_node(6000, i, 5, 0xffff), 1000 * (i + 1) + 124);
+    }
+    CHECK_EQ_INT(race_patrol_node(0, 0, 5, 0), 0);
+}
+
+/* with several patrols nobody is chased in the race's first ten seconds (600 ticks) */
+static void test_quiet_start(void)
+{
+    static RaceState race;
+    static Car player, cop;
+    static Tri tri;
+    race.tri = &tri, race.cops = 5, race.racers = 2, race.cars[0] = &player, race.cars[2] = &cop;
+    player.node = 100, player.ai_speed = 0x200000, cop.node = 101;
+    int32_t wish[3] = { 0, 0, 0 };
+    race.tick = 599;
+    ai_police_stop(&cop, &race, 0, wish);
+    CHECK_EQ_INT(race.unknown_4c5cd8, 0);
+    race.tick = 600;
+    ai_police_stop(&cop, &race, 0, wish);
+    CHECK_EQ_INT(race.unknown_4c5cd8, 1);
+}
+
 static void test_replay_setup(void)
 {
     static uint8_t setup[REPLAY_SETUP_SIZE];
@@ -116,6 +146,8 @@ int main(void)
     test_eight_racers();
     test_several();
     test_models();
+    test_patrol_nodes();
+    test_quiet_start();
     test_replay_setup();
     return TEST_REPORT();
 }

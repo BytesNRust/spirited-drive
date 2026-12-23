@@ -28,6 +28,11 @@ field less restomod 'traffic_amount=1\n' "2 racers, police 1, traffic 3"
 field police_alone restomod 'traffic_amount=2\n' "2 racers, police 1, traffic 0"
 field alone restomod 'traffic_amount=2\nno_police=1\n' "2 racers, police 0, traffic 0"
 field stock stock 'traffic_amount=2\nno_police=1\n' "2 racers, police 1, traffic 6"
+field pursuit restomod 'pursuit=1\n' "2 racers, police 5, traffic 2"
+grep -q "pursuit: 5 patrols" "$work/pursuit/logs/spirited-drive.log" || fail "pursuit: the patrols were not placed"
+field pursuit_alone restomod 'pursuit=1\ntraffic_amount=2\n' "2 racers, police 5, traffic 0"
+field pursuit_no_police restomod 'pursuit=1\nno_police=1\n' "2 racers, police 0, traffic 6"
+field pursuit_stock stock 'pursuit=1\n' "2 racers, police 1, traffic 6"
 
 [ "$failures" -eq 0 ] && echo "race_field_settings: ok"
 exit $((failures != 0))

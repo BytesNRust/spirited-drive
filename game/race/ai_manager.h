@@ -61,6 +61,9 @@ void ai_spin_out(Car *car, RaceState *race, int32_t up, int32_t along, int32_t s
  * ends first. Off when ai params[13] is 0 or 004fb7d4 is 1. */
 void ai_place_police(RaceState *race);
 
+/* port (pursuit): the road node of patrol `i` of `patrols`, `draw` (16 bits) its chance offset */
+int32_t race_patrol_node(int32_t loop_nodes, int i, int patrols, uint32_t draw);
+
 /* 0046d580: the car's speed along its road frame's forward row (road_axes
  * 6..8), its velocity's x negated, every term 8.8 by 8.8. */
 int32_t ai_road_speed(const Car *car);
