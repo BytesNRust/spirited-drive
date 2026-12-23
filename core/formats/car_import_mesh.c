@@ -499,6 +499,7 @@ static int bank_pictures(Build *b, const ShpiDescEntry *donor_bank, size_t donor
     if (ok && b->in->own_ramp != NULL) ok = ci_bank_own_palette(b->bank, b->in, b->obj, pngs, &frames, b->err);
     for (size_t i = 0; ok && i < frames.count; i++)
         ok = ci_bank_png(b->bank, frames.file[i].name, frames.file[i].data, frames.file[i].size, b->in, b->err);
+    ok = ok && (!wheels || ci_bank_wheel_black(b->bank, b->err));
     if (ok && wheels) ci_note(b->in, "made the four tyre frames from the wheel picture");
     fileset_free(&frames);
     return ok;

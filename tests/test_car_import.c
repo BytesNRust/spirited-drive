@@ -956,6 +956,52 @@ static void front_wheels(const MeshDesc *m, int k, int32_t *lo, int32_t *hi)
     }
 }
 
+/* the inner disc and the wall across the axle take the black of the car's own tyres: the donor's is lighter than a picture's */
+static void test_wheel_backs_black(const uint8_t *donor, size_t donor_len, const FileSet *pngs)
+{
+    char *text = car_obj(0, 0, 0);
+    ObjModel obj;
+    ExchangeError err = { { 0 } };
+    CHECK(obj_read((const uint8_t *)text, strlen(text), (const uint8_t *)CAR_MTL, strlen(CAR_MTL), &obj, &err));
+    FileSet wheels;
+    fileset_init(&wheels);
+    add_png(&wheels, "wheel.png", 64, 64, 0, 0, 0, 255);
+    const SetFile *picture = fileset_find(&wheels, "wheel.png");
+    CarImportIn in = input(donor, donor_len, &obj, pngs);
+    uint8_t ramp[CAR_IMPORT_RAMP * 3];
+    memset(ramp, 40, sizeof ramp);
+    in.own_ramp = ramp;
+    in.wheel_png = picture->data, in.wheel_png_len = picture->size;
+    Donor d;
+    CHECK(donor_of(donor, donor_len, &d));
+    MeshDesc m;
+    CarImportBank bank;
+    CHECK(car_import_mesh(&in, 0, &d.mesh, d.bank, d.bank_n, &m, &bank, &err));
+    if (err.message[0] == '\0') {
+        static const char *const BACKS[2] = { "circ", "shad" };
+        const ShpiDescEntry *pal = entry_named(bank.entry, bank.count, "!PAL");
+        for (int k = 0; k < 2; k++) {
+            const ShpiDescEntry *f = entry_named(bank.entry, bank.count, BACKS[k]);
+            CHECK(f != NULL);
+            if (f == NULL) continue;
+            int solid = 0, light = 0;
+            for (size_t i = 0; i < (size_t)f->width * f->height; i++) {
+                if (f->data[i] == 0xFF) continue;
+                solid++;
+                light += off(pal, f, i, 0, 0, 0) > 0;
+            }
+            CHECK(solid > 0);
+            CHECK_EQ_INT(light, 0);
+        }
+        mesh_desc_free(&m);
+        car_import_bank_free(&bank);
+    }
+    mesh_desc_free(&d.mesh);
+    fileset_free(&wheels);
+    obj_free(&obj);
+    free(text);
+}
+
 /* one wheel picture (CarImportIn.wheel_png): the car's own four tyre frames, the dark inner disc by each wheel and the dark
  * wall across each axle, as the CD's cars have them */
 static void test_wheel_picture(const uint8_t *donor, size_t donor_len, const FileSet *pngs)
@@ -1094,6 +1140,7 @@ int main(void)
         free(other);
     }
     test_wheel_picture(donor, n, &pngs);
+    test_wheel_backs_black(donor, n, &pngs);
     refused_obj(donor, n, &pngs, 1, 0, "wheel_fl");
     refused_obj(donor, n, &pngs, 0, 1, "wheel_fr");
     test_twins(donor, n, &pngs);
