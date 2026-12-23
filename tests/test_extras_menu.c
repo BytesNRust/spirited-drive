@@ -869,7 +869,7 @@ static void test_traffic_and_police_rows(void)
     CHECK_EQ_INT(wrap.e.traffic_amount, 2);
     CHECK(shown(&wrap.fake, "None"));
 
-    CHECK(shown(&r.fake, "HEAD-TO-HEAD"));                 /* the block's heading */
+    CHECK(strcmp(r.fake.last_header, "Head-to-head") == 0);   /* the block's heading, in the kit's group-header style */
 
     Rig p;                                                 /* one row for the police: Original -> Left is Off */
     int k3[48] = {0};

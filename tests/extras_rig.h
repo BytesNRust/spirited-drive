@@ -76,6 +76,7 @@ typedef struct Fake {
     int lit_y[256], lit_count;   /* where the words drawn lit (yellow) were since the page last changed: a held row's must not be here */
     char first_header[40];   /* the first group header of the last frame: a new one is a new page, and what was lit on the last is forgotten */
     int header_first;
+    char last_header[40];   /* the words the header op drew last */
     int with_arrows;   /* the indicator's triangles drawn as masks (plus_arrow), not as "< 1/3 >" */
     int footer[4];     /* lit at the last draw: Done, the left triangle, the right one, Cancel */
     int frozen;        /* the script's last key was read: what the screen draws after it (the hub it returns to on that Escape) is not the page the test looks at */
@@ -254,6 +255,7 @@ static inline void f_header(void *ctx, const char *text, int32_t x, int32_t y, i
     Fake *f = ctx;
     f->headers++;
     f->header_width = width;
+    snprintf(f->last_header, sizeof f->last_header, "%s", text);
     if (f->header_first) {
         f->header_first = 0;
         if (strcmp(f->first_header, text) != 0) f->lit_count = 0, snprintf(f->first_header, sizeof f->first_header, "%s", text);
@@ -266,6 +268,7 @@ static inline void f_subtitle(void *ctx, const char *text, int32_t x, int32_t y)
     Fake *f = ctx;
     if (strcmp(f->first_header, text) != 0) f->lit_count = 0, snprintf(f->first_header, sizeof f->first_header, "%s", text);
     f->titles++;
+    f->header_first = 0;   /* the subtitle names the page: a group header under it is not a new one */
     f_text(ctx, 2, text, x, y);
 }
 /* the title op: recorded with the words, in red */
