@@ -93,13 +93,15 @@ uint8_t *added_card_bank(const PngImage *img, int rival, int from_card, const ui
 }
 
 /* `rgba` (w x h) dithered into `palette` and made the shape bank whose "0000" sits at (x, y) */
-static uint8_t *bank_of(const uint8_t *rgba, int w, int h, int x, int y, const uint8_t palette[768], const uint8_t usable[256], size_t *size,
-                        char *why, size_t why_cap)
+typedef void (*PaletteMap)(const uint8_t *rgba, int w, int h, const uint8_t palette[768], const uint8_t usable[256], uint8_t *out);
+
+static uint8_t *bank_of(const uint8_t *rgba, int w, int h, int x, int y, PaletteMap map, const uint8_t palette[768], const uint8_t usable[256],
+                        size_t *size, char *why, size_t why_cap)
 {
     uint8_t *pixels = malloc((size_t)w * h);
     uint8_t *bank = NULL;
     if (rgba != NULL && pixels != NULL) {
-        picture_palette_dither(rgba, w, h, palette, usable, pixels);
+        map(rgba, w, h, palette, usable, pixels);
         const ShpiDescEntry e[2] = {
             { .name = { '0', '0', '0', '0' }, .type = BITMAP, .width = (uint16_t)w, .height = (uint16_t)h,
               .misc = { 0, 0, (int16_t)x, (int16_t)y }, .data = pixels, .block_size = SHPI_BLOCK_AUTO, .dir_index = 0 },
@@ -115,8 +117,8 @@ static uint8_t *bank_of(const uint8_t *rgba, int w, int h, int x, int y, const u
     return bank;
 }
 
-uint8_t *added_card_bank_named(const PngImage *img, int rival, int from_card, const AddedCardName *name, const uint8_t palette[768],
-                               const uint8_t usable[256], size_t *size, char *why, size_t why_cap)
+static uint8_t *card_bank(const PngImage *img, int rival, int from_card, const AddedCardName *name, PaletteMap map, const uint8_t palette[768],
+                          const uint8_t usable[256], size_t *size, char *why, size_t why_cap)
 {
     *size = 0;
     const int w = rival ? ADDED_RIVAL_W : ADDED_CARD_W, h = rival ? ADDED_RIVAL_H : ADDED_CARD_H;
@@ -128,9 +130,21 @@ uint8_t *added_card_bank_named(const PngImage *img, int rival, int from_card, co
     }
     uint8_t *rgba = rgba_of(img, (want_w - w) / 2, (want_h - h) / 2, w, h);   /* the middle when it is card.png for the rival */
     if (rgba != NULL) added_card_draw_name(rgba, w, h, name, rival ? ADDED_RIVAL_NAME_BASE : ADDED_CARD_NAME_BASE);
-    uint8_t *bank = bank_of(rgba, w, h, rival ? ADDED_RIVAL_X : ADDED_CARD_X, rival ? ADDED_RIVAL_Y : ADDED_CARD_Y, palette, usable, size, why, why_cap);
+    uint8_t *bank = bank_of(rgba, w, h, rival ? ADDED_RIVAL_X : ADDED_CARD_X, rival ? ADDED_RIVAL_Y : ADDED_CARD_Y, map, palette, usable, size, why, why_cap);
     free(rgba);
     return bank;
+}
+
+uint8_t *added_card_bank_named(const PngImage *img, int rival, int from_card, const AddedCardName *name, const uint8_t palette[768],
+                               const uint8_t usable[256], size_t *size, char *why, size_t why_cap)
+{
+    return card_bank(img, rival, from_card, name, picture_palette_dither, palette, usable, size, why, why_cap);
+}
+
+uint8_t *added_card_bank_flat(const PngImage *img, const AddedCardName *name, const uint8_t palette[768], const uint8_t usable[256],
+                              size_t *size, char *why, size_t why_cap)
+{
+    return card_bank(img, 1, 0, name, picture_palette_flat, palette, usable, size, why, why_cap);
 }
 
 /* the flat card a track without a card.png has: dark grey inside a 2 px lighter frame */
@@ -167,7 +181,7 @@ uint8_t *added_track_card_bank(const PngImage *img, const AddedCardName *name, c
     *size = 0;
     uint8_t *rgba = added_track_card_rgba(img, name, why, why_cap);
     if (rgba == NULL) return NULL;
-    uint8_t *bank = bank_of(rgba, ADDED_TRACK_W, ADDED_TRACK_H, ADDED_TRACK_X, ADDED_TRACK_Y, palette, usable, size, why, why_cap);
+    uint8_t *bank = bank_of(rgba, ADDED_TRACK_W, ADDED_TRACK_H, ADDED_TRACK_X, ADDED_TRACK_Y, picture_palette_dither, palette, usable, size, why, why_cap);
     free(rgba);
     return bank;
 }

@@ -126,6 +126,30 @@ static void test_name_drawn(void)
     CHECK(rgba_px[4 * (ADDED_CARD_NAME_BASE * ADDED_CARD_W + ADDED_CARD_W - 1)] == 238);
 }
 
+/* the cups' cards are not dithered: a tone between two of the palette's is the nearer one everywhere, not a mix of both */
+static void test_flat(void)
+{
+    PngImage img;
+    memset(&img, 0, sizeof img);
+    img.width = ADDED_RIVAL_W, img.height = ADDED_RIVAL_H;
+    img.pixels = malloc((size_t)ADDED_RIVAL_W * ADDED_RIVAL_H * 4);
+    for (int i = 0; i < ADDED_RIVAL_W * ADDED_RIVAL_H; i++)
+        img.pixels[4 * i] = img.pixels[4 * i + 1] = img.pixels[4 * i + 2] = 90, img.pixels[4 * i + 3] = 255;
+    char why[160];
+    size_t size = 0;
+    int w, h, x, y;
+    uint8_t *bank = added_card_bank_flat(&img, NULL, palette, usable, &size, why, sizeof why);
+    const uint8_t *px = card_of(bank, size, &w, &h, &x, &y);
+    CHECK(px != NULL);
+    if (px != NULL) {
+        CHECK(w == ADDED_RIVAL_W && h == ADDED_RIVAL_H && x == ADDED_RIVAL_X && y == ADDED_RIVAL_Y);
+        int others = 0;
+        for (int i = 0; i < w * h; i++) others += px[i] != 51;
+        CHECK_EQ_INT(others, 0);
+    }
+    free(bank), free(img.pixels);
+}
+
 int main(void)
 {
     static const uint8_t COLOURS[4][3] = { { 0, 0, 0 }, { 250, 0, 0 }, { 0, 250, 0 }, { 0, 0, 250 } };
@@ -244,5 +268,6 @@ int main(void)
     free(wrong.pixels), free(track.pixels);
     test_name_fit();
     test_name_drawn();
+    test_flat();
     return TEST_REPORT();
 }
