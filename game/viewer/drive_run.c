@@ -3,6 +3,7 @@
 #include "game/sys/port_log.h"
 #include "game/platform/vsync_plan.h"
 #include "game/platform/frame_stats.h"
+#include "viewer/drive_panel.h"
 #include "viewer/track_viewer_cars.h"
 #include "viewer/drive_autopilot.h"
 #include "viewer/track_viewer.h"
@@ -529,11 +530,15 @@ void present_drive(const Track *t, uint8_t *pixels)
     }
     const uint8_t *mask = drive_light_world_mask(shown, (size_t)width * (size_t)drive_output_height());   /* the overlay is 2D */
     const PlatformOverlay *const backdrop = map_backdrop();
-    if (present_dry) return;
+    if (present_dry) {
+        drive_panel_pointer_off();
+        return;
+    }
     platform_set_present_overlay(backdrop);
     if (mask != NULL) platform_present_split(shown, palette, world, half, mask);
     else platform_present(shown, palette);
     platform_set_present_overlay(NULL);   /* the menus' presents are not the race's */
+    drive_panel_pointer_off();
 }
 
 /* the share of a step one frame should move the pose (TNFS_FRAME_STATS): 500 at 60 frames on 30 steps */

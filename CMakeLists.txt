@@ -4386,6 +4386,9 @@ if(NOT EMSCRIPTEN)
         # port: on a wide screen the pointer of the replay's controls goes over the whole screen and is drawn where the mouse is
         add_test(NAME replay_pointer_wide COMMAND bash ${CMAKE_SOURCE_DIR}/tests/replay_pointer_wide.sh $<TARGET_FILE:tnfs> ${CMAKE_SOURCE_DIR} ${CMAKE_BINARY_DIR}/replay_pointer_wide)
         set_tests_properties(replay_pointer_wide PROPERTIES TIMEOUT 200)
+        # port: the pointer of the Stock replay leaves no trail over the strip above the controls (#1254)
+        add_test(NAME replay_pointer_stock COMMAND bash ${CMAKE_SOURCE_DIR}/tests/replay_pointer_stock.sh $<TARGET_FILE:tnfs> ${CMAKE_SOURCE_DIR} ${CMAKE_BINARY_DIR}/replay_pointer_stock)
+        set_tests_properties(replay_pointer_stock PROPERTIES TIMEOUT 200)
         # port: the pause menu's Replay starts the replay and it stays (the Esc that opened the menu does not close it)
         add_test(NAME pause_replay COMMAND bash ${CMAKE_SOURCE_DIR}/tests/pause_replay.sh $<TARGET_FILE:tnfs> ${CMAKE_SOURCE_DIR} ${CMAKE_BINARY_DIR}/pause_replay)
         set_tests_properties(pause_replay PROPERTIES TIMEOUT 200)
@@ -4562,7 +4565,7 @@ set(TNFS_SKIP_TESTS light_rows_game
     car_import_game car_resize_game car_texture_game car_kit_cli car_export_kits migration_acceptance reference_mod car_mask_psd track_mask_psd track_starter_psds dash_mask_psd
     dash_psd_update dash_color_draft spirited_logo spirited_icon replay_conditions_cd replay_conditions_recorded replay_conditions_extras replay_conditions_extras_old replay_conditions_mode_old
     replay_conditions_mode_recorded replay_conditions_mode_grip replay_window_resizes_stock_to_restomod replay_window_resizes_same_shape
-    replay_bare_game replay_pointer_wide pause_replay pause_menu_sounds two_tracks_reflectors trail_frame_skip wipers)
+    replay_bare_game replay_pointer_wide replay_pointer_stock pause_replay pause_menu_sounds two_tracks_reflectors trail_frame_skip wipers)
 foreach(t IN LISTS TNFS_SKIP_TESTS)
     if(TEST ${t})
         set_tests_properties(${t} PROPERTIES SKIP_RETURN_CODE 77)
