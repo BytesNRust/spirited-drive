@@ -52,7 +52,7 @@ enum { BUTTON_Y = 445, DONE_X = 40, CANCEL_RIGHT = 600, DONE_X1 = 0x141, CANCEL_
 const ExtrasScreen EXTRAS_SCREEN[EXTRAS_SCREENS] = {
     { "Cheats", 5, { ROW_EXPLODE, ROW_NITRO, ROW_TURBO, ROW_WARRIOR, ROW_LUNAR_GRAVITY } },
     { "Unlocks and mods", 5, { ROW_RIVAL, ROW_LUNAR, ROW_UNLOCK, ROW_EXTRA_LIVERY, ROW_BODY_SHINE } },
-    { "Driving", 6, { ROW_UNITS, ROW_ASSISTS, ROW_DIFFICULTY, ROW_FOLLOW_CAMERA, ROW_TRAFFIC, ROW_POLICE } },
+    { "Driving", 7, { ROW_UNITS, ROW_ASSISTS, ROW_DIFFICULTY, ROW_FOLLOW_CAMERA, ROW_TRAFFIC, ROW_POLICE, ROW_PURSUIT } },
     { "Race screen", 7, { ROW_BUMPER_MIRROR, ROW_BUMPER_RADAR, ROW_REPLAY, ROW_MARKERS, ROW_STATS, ROW_DASH_BOX, ROW_TACH } },
     { "Miscellaneous", 6, { ROW_START, ROW_MOVIES, ROW_CARD_BADGES, ROW_PAD_KEYBOARD, ROW_STATISTICS, ROW_USAGE_ID } },
 };
@@ -75,7 +75,7 @@ static const char *const LABEL[EXTRAS_ROWS] = {
     "Warrior Rival Car", "Lunar Springs Track",
     "Unlock Level", "Car Colours", "Body shine",
     "Speed units", "No driving assists", "Bumper view mirror", "Exterior views police radar",
-    "Replay cameras in race mode", "Rival car markers", "3D render stats", "Right panel", "Rev counter", "360 Camera", "Difficulty", "Head-to-head traffic", "Head-to-head police",
+    "Replay cameras in race mode", "Rival car markers", "3D render stats", "Right panel", "Rev counter", "360 Camera", "Difficulty", "Head-to-head traffic", "Head-to-head police", "Pursuit",
     "Start Screen", "Intro video", "Card badges (track, car)", "On-screen keyboard", "Open the log folder", "Star us on GitHub", "Restore profile defaults", "Statistics", "New usage ID"
 };
 
@@ -85,7 +85,7 @@ static const char *const ROW_KEY[EXTRAS_ROWS] = {
     "warrior_rival", "lunar_springs",
     NULL, "extra_liveries", "paint_shine",
     "units", "no_assists", "bumper_mirror", "bumper_radar",
-    "replay_cameras", "car_markers", "stats_overlay", "dash_box", "tach", "follow_camera", "difficulty", "traffic_amount", "no_police",
+    "replay_cameras", "car_markers", "stats_overlay", "dash_box", "tach", "follow_camera", "difficulty", "traffic_amount", "no_police", "pursuit",
     "start", "no_movies", "card_badges", "pad_keyboard", NULL, NULL, NULL, "update_check", NULL
 };
 
@@ -108,6 +108,7 @@ static int *flag_of(PortExtras *e, int row)
     case ROW_STATS: return &e->stats_overlay;
     case ROW_FOLLOW_CAMERA: return &e->follow_camera;
     case ROW_POLICE: return &e->no_police;
+    case ROW_PURSUIT: return &e->pursuit;
     case ROW_MOVIES: return &e->no_movies;
     case ROW_CARD_BADGES: return &e->card_badges;
     case ROW_PAD_KEYBOARD: return &e->pad_keyboard;
@@ -261,6 +262,9 @@ static int y_of(const Page *p, int index)
 }
 static int tall_of(const Page *p) { return p->level == 0 ? HUB_PITCH : ROW_TALL; }
 
+/* port: with the head-to-head's police Off there is nobody to chase */
+static int no_chase(const PortExtras *e, int row) { return row == ROW_PURSUIT && e->no_police; }
+
 /* port: the host, the edition or level, or the mode holds the row */
 static int row_fixed(const ExtrasMenuOps *o, int16_t unlock, int row)
 {
@@ -296,7 +300,7 @@ static int held_row(const Page *p, const ExtrasMenuOps *o, int index)
     const int row = row_of(p, index);
     if (row < 0) return p->level == 0 && index < EXTRAS_SCREENS && screen_held(o, *p->unlock, index);
     const int no_id = row == ROW_USAGE_ID && !(o->usage_id != NULL && o->usage_id(o->ctx, id));
-    return row_fixed(o, *p->unlock, row) || no_id;
+    return row_fixed(o, *p->unlock, row) || no_id || no_chase(p->e, row);
 }
 
 /* the first row of the level that is not held; Done when every one is */
@@ -392,7 +396,7 @@ static void change(Page *p, PortExtras *e, int16_t *unlock, int step, const Extr
     const int row = row_of(p, p->selected);
     int *const flag = flag_of(e, row);
     if (action_row(row)) return;   /* an action: only Return, Space or a click run it (choose) */
-    if (fixed_by_host(o, row) || fixed_by_unlocks(o, *unlock, row) || fixed_by_mode(o, row)) {
+    if (fixed_by_host(o, row) || fixed_by_unlocks(o, *unlock, row) || fixed_by_mode(o, row) || no_chase(e, row)) {
         o->sound(o->ctx, MOVED);   /* the host, the level or the mode holds it: nothing to change */
         return;
     }

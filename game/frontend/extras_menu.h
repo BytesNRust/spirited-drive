@@ -56,6 +56,7 @@ enum {
     ROW_DIFFICULTY,                                /* port: In-race options' last, Easy / Original / Hard (port_extras.h's difficulty, difficulty.h) */
     ROW_TRAFFIC,                                   /* port: the head-to-head's traffic, None / Less / Original (port_extras.h's traffic_amount) */
     ROW_POLICE,                                    /* port: the head-to-head's police car, On / Off (port_extras.h's no_police) */
+    ROW_PURSUIT,                                   /* port: the head-to-head with five police cars, On / Off (port_extras.h's pursuit) */
     ROW_START, ROW_MOVIES,                                                                   /* Miscellaneous */
     ROW_CARD_BADGES,                               /* port (2026-12-06): Miscellaneous' Card badges: the track card's words and the car card's badges in Restomod's Control Central (port_extras.h's card_badges) */
     ROW_PAD_KEYBOARD,                              /* port: Miscellaneous' On-screen keyboard: the pad's keyboard under the name box, the chat and the address boxes (port_extras.h's pad_keyboard) */

@@ -157,7 +157,7 @@ static void test_every_screen_shows_its_rows(void)
     const char *const LABELS[EXTRAS_ROWS] = {
         "Explode mode", "Nitro mode", "Turbo mode", "Warrior Player Car", "Lunar Gravity", "Warrior Rival Car", "Lunar Springs Track",
         "Unlock Level", "Car Colours", "Body shine", "Speed units", "No driving assists", "Bumper view mirror", "Exterior views police radar",
-        "Replay cameras in race mode", "Rival car markers", "3D render stats", "Right panel", "Rev counter", "360 Camera", "Difficulty", "Head-to-head traffic", "Head-to-head police",
+        "Replay cameras in race mode", "Rival car markers", "3D render stats", "Right panel", "Rev counter", "360 Camera", "Difficulty", "Head-to-head traffic", "Head-to-head police", "Pursuit",
         "Start Screen", "Intro video", "Card badges (track, car)", "On-screen keyboard", "Open the log folder", "Star us on GitHub",
         "Restore profile defaults", "Statistics", "New usage ID" };
     int seen[EXTRAS_ROWS] = { 0 };
@@ -701,7 +701,7 @@ static void test_follow_camera_row_toggles_and_saves(void)
     keys[n++] = ENTER;
     n = finish_downs(keys, n, ROW_FOLLOW_CAMERA);
     keys[n++] = ENTER;
-    CHECK_EQ_INT(ROW_FOLLOW_CAMERA, EXTRAS_ROWS - 13);   /* before Difficulty, Traffic and Police, and page 3's nine */
+    CHECK_EQ_INT(ROW_FOLLOW_CAMERA, EXTRAS_ROWS - 14);   /* before Difficulty, Traffic, Police and Pursuit, and page 3's nine */
     setup(&r);
     CHECK_EQ_INT(r.e.follow_camera, 0);
     run(&r, keys, n);
@@ -873,13 +873,25 @@ static void test_traffic_and_police_rows(void)
     int k3[48] = {0};
     int q = keys_to_row(k3, ROW_POLICE);
     k3[q++] = RIGHT;
-    q = finish_downs(k3, q, ROW_POLICE);
+    q = finish_downs(k3, q, ROW_PURSUIT);   /* police Off holds Pursuit: one DOWN from Police is Done */
     k3[q++] = ENTER;
     setup(&p);
     run(&p, k3, q);
     CHECK_EQ_INT(p.e.no_police, 1);
     CHECK_EQ_INT(p.fake.saved.no_police, 1);
     CHECK(shown(&p.fake, "Head-to-head police"));
+
+    Rig chase;                                             /* Pursuit, the row after it: Off to On */
+    int k4[48] = {0};
+    int u = keys_to_row(k4, ROW_PURSUIT);
+    k4[u++] = RIGHT;
+    u = finish_downs(k4, u, ROW_PURSUIT);
+    k4[u++] = ENTER;
+    setup(&chase);
+    run(&chase, k4, u);
+    CHECK_EQ_INT(chase.e.pursuit, 1);
+    CHECK_EQ_INT(chase.fake.saved.pursuit, 1);
+    CHECK(shown(&chase.fake, "Pursuit"));
 }
 
 /* Done writes the on-disk file (saves++ in the rig) */
