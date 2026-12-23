@@ -25,5 +25,11 @@ grep -q "2 tracks imported" "$work/log" || fail "the status bar says what came i
 [ -f "$ws/tracks/pine-run/project.ini" ] || fail "no project of the stage: $(ls "$ws/tracks" 2>&1)"
 [ "$(ls "$ws/tracks" | wc -l | tr -d ' ')" = 2 ] || fail "two projects expected: $(ls "$ws/tracks")"
 
+# a slow disk (each track takes 4 s more): the window goes on drawing while it is imported
+rm -rf "${ws:?}/tracks"
+TNFS_JOB_SLOW_MS=4000 TNFS_STATUS_STALLS=1 run "source:aw6:aw6,ui-click:origin_import,patience:30,ui-click:import_row_0,ui-click:import_go,patience:60,print-messages,ui-click:import_close" || fail "the slow import: $(tail -5 "$work/log")"
+grep -q "1 track imported" "$work/log" || fail "the slow import did not end: $(tail -12 "$work/log")"
+grep -E "stopped( the window)? for ([4-9]|[1-9][0-9])" "$work/log" && fail "the window stopped drawing while the track was imported"
+
 [ "$failures" = 0 ] && echo "editor_import_wizard: ok"
 [ "$failures" = 0 ]

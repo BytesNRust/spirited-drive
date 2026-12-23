@@ -1,5 +1,6 @@
 // See import_nfs_tracks.h.
 #include "import_nfs_tracks.h"
+#include "app_job.h"
 
 extern "C" {
 #include "studio/nfs2.h"
@@ -120,28 +121,64 @@ void nfs_tracks_free()
     g_count = 0;
 }
 
+// the ticked track being imported, in a thread (app_job.h), over its own copy of the row and paths
+struct NfsImport {
+    AppJob job;
+    Row row;
+    char disc[APP_PATH], cd[APP_PATH], tracks[APP_PATH + 16];
+    int donor;
+    bool pending;   // started, its result not taken yet
+};
+static NfsImport g_nfs;
+
+static void nfs_import_work(void *arg)
+{
+    NfsImport &j = *static_cast<NfsImport *>(arg);
+    Row &r = j.row;
+    char why[200];
+    int over = 0;
+    app_job_slow();
+    if (nfs_project_import(r.game, j.disc, r.number, DONORS[j.donor], j.cd, j.tracks, &over, why, sizeof why))
+        snprintf(r.result, sizeof r.result, "imported");
+    else snprintf(r.result, sizeof r.result, "%s", why);
+    r.over = over != 0;
+}
+
+void nfs_tracks_close()
+{
+    app_job_wait(&g_nfs.job);
+    g_nfs.pending = false;
+}
+
 void nfs_tracks_import_one(App *a)
 {
-    char why[200], tracks[APP_PATH + 16];
+    char why[200];
+    if (g_nfs.pending) {
+        if (app_job_running(&g_nfs.job)) return;
+        g_nfs.pending = false;
+        for (int i = 0; i < g_count; ++i)
+            if (g_row[i].game == g_nfs.row.game && g_row[i].number == g_nfs.row.number) g_row[i] = g_nfs.row;
+        app_workspace_refresh(a);
+        a->library_stale = 1;
+    }
     if (!app_workspace_ready(a, why, sizeof why)) {
         snprintf(g_why, sizeof g_why, "%s", why);
         a->import_running = 0;
         return;
     }
     for (int i = 0; i < g_count; ++i) {
-        Row &r = g_row[i];
+        const Row &r = g_row[i];
         if (!r.ticked || r.there || r.result[0] != '\0') continue;
-        snprintf(tracks, sizeof tracks, "%s/tracks", a->workspace);
-        int over = 0;
-        if (nfs_project_import(r.game, a->source[source_of(r.game)], r.number, DONORS[g_donor], a->export_src.cd, tracks, &over, why, sizeof why))
-            snprintf(r.result, sizeof r.result, "imported");
-        else snprintf(r.result, sizeof r.result, "%s", why);
-        r.over = over != 0;
-        app_workspace_refresh(a);
-        a->library_stale = 1;
+        g_nfs.row = r;
+        snprintf(g_nfs.disc, sizeof g_nfs.disc, "%s", a->source[source_of(r.game)]);
+        snprintf(g_nfs.cd, sizeof g_nfs.cd, "%s", a->export_src.cd);
+        snprintf(g_nfs.tracks, sizeof g_nfs.tracks, "%s/tracks", a->workspace);
+        g_nfs.donor = g_donor;
+        g_nfs.pending = app_job_start(&g_nfs.job, nfs_import_work, &g_nfs);
+        if (g_nfs.pending) return;
+        snprintf(g_why, sizeof g_why, "the import could not start");
         break;
     }
-    if (waiting() > 0) return;
     a->import_running = 0;
     int in = 0;
     for (int i = 0; i < g_count; ++i) in += strcmp(g_row[i].result, "imported") == 0;
@@ -171,7 +208,7 @@ void nfs_tracks_tab(App *a)
     ui_probe("nfstrk_donor");
     ImGui::EndDisabled();
     const int n = waiting();
-    if (a->import_running) ImGui::Text("Importing, %d to go...", n);
+    if (a->import_running) ImGui::Text("Importing, %d to go... %c", n, "|/-\\"[static_cast<int>(ImGui::GetTime() * 8.0) & 3]);
     else ImGui::TextUnformatted("Imported tracks are circuits with the disc's road; they appear in My projects.");
     char label[48];
     snprintf(label, sizeof label, "Import %d track%s###go", n, n == 1 ? "" : "s");

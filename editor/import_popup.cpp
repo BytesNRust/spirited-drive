@@ -26,8 +26,21 @@ namespace {
 Aw6List g_list;   // read when the window comes up, freed when it goes
 char g_why[200];  // why there is no list
 
+// the ticked track being imported, in a thread (app_job.h). Its list is that one row over the folder's scan, which is read only; the list is not freed
+// while it runs (read_list waits)
+struct TrackImport {
+    AppJob job;
+    Aw6List list;
+    Aw6Row row;
+    char aw6[APP_PATH], cd[APP_PATH], data[APP_PATH], tracks[APP_PATH + 16];
+    bool pending;   // started, its result not taken yet
+};
+TrackImport g_track;
+
+
 void read_list(App *a)
 {
+    app_job_wait(&g_track.job);
     aw6_list_free(&g_list);
     g_why[0] = '\0';
     if (a->source[SOURCE_AW6][0] == '\0') snprintf(g_why, sizeof g_why, "Choose your Action Ware 6 folder in Settings first: the folder with tracks1 and tracks2.");
@@ -36,21 +49,51 @@ void read_list(App *a)
     else if (!aw6_list_open(a->source[SOURCE_AW6], a->export_src.cd, &g_list, g_why, sizeof g_why)) return;
 }
 
-// one ticked row a frame, so the window says where it is
-void import_one(App *a)
+void track_import_work(void *arg)
 {
-    char why[200], tracks[APP_PATH + 16];
+    TrackImport &j = *static_cast<TrackImport *>(arg);
+    const Aw6From from = { j.aw6, j.cd, j.data };
+    (void)aw6_list_import_next(&j.list, &from, j.tracks);
+}
+
+// the next ticked row started; false when it cannot be
+bool track_import_start(App *a)
+{
+    char why[200];
     if (!app_workspace_ready(a, why, sizeof why)) {
         snprintf(g_why, sizeof g_why, "%s", why);
-        a->import_running = 0;
-        return;
+        return false;
     }
-    snprintf(tracks, sizeof tracks, "%s/tracks", a->workspace);
-    const Aw6From from = { a->source[SOURCE_AW6], a->export_src.cd, a->export_src.data };
-    (void)aw6_list_import_next(&g_list, &from, tracks);
-    app_workspace_refresh(a);
-    a->library_stale = 1;
-    if (aw6_list_waiting(&g_list) > 0) return;
+    int i = 0;
+    while (i < g_list.count && (!g_list.row[i].ticked || g_list.row[i].state[0] != '\0' || g_list.row[i].result[0] != '\0')) ++i;
+    if (i == g_list.count) return false;
+    g_track.row = g_list.row[i];
+    g_track.list = g_list;
+    g_track.list.row = &g_track.row, g_track.list.count = 1;
+    snprintf(g_track.aw6, sizeof g_track.aw6, "%s", a->source[SOURCE_AW6]);
+    snprintf(g_track.cd, sizeof g_track.cd, "%s", a->export_src.cd);
+    snprintf(g_track.data, sizeof g_track.data, "%s", a->export_src.data);
+    snprintf(g_track.tracks, sizeof g_track.tracks, "%s/tracks", a->workspace);
+    g_track.pending = app_job_start(&g_track.job, track_import_work, &g_track);
+    if (!g_track.pending) snprintf(g_why, sizeof g_why, "the import could not start");
+    return g_track.pending;
+}
+
+// every frame while importing: one row at a time
+void import_one(App *a)
+{
+    if (g_track.pending) {
+        if (app_job_running(&g_track.job)) return;
+        g_track.pending = false;
+        for (int i = 0; i < g_list.count; ++i)
+            if (g_list.row[i].entry == g_track.row.entry && g_list.row[i].tri == g_track.row.tri) {
+                snprintf(g_list.row[i].result, sizeof g_list.row[i].result, "%s", g_track.row.result);
+                g_list.row[i].ticked = g_track.row.ticked;
+            }
+        app_workspace_refresh(a);
+        a->library_stale = 1;
+    }
+    if (aw6_list_waiting(&g_list) > 0 && track_import_start(a)) return;
     a->import_running = 0;
     int in = 0;
     for (int i = 0; i < g_list.count; ++i) in += strncmp(g_list.row[i].result, "imported", 8) == 0;
@@ -404,6 +447,9 @@ void import_popup_close()
 {
     app_job_wait(&g_car.job);
     g_car.pending = false;
+    app_job_wait(&g_track.job);
+    g_track.pending = false;
+    nfs_tracks_close();
 }
 
 void import_popup(App *a, SDL_Renderer *ren)
@@ -466,7 +512,7 @@ void import_popup(App *a, SDL_Renderer *ren)
     } else {
         rows(a);
         const int waiting = aw6_list_waiting(&g_list);
-        if (a->import_running) ImGui::Text("Importing, %d to go...", waiting);
+        if (a->import_running) ImGui::Text("Importing, %d to go... %c", waiting, "|/-\\"[static_cast<int>(ImGui::GetTime() * 8.0) & 3]);
         else ImGui::TextUnformatted("Imported tracks appear in My projects. Their road cannot be edited.");
         char label[48];
         snprintf(label, sizeof label, "Import %d track%s###go", waiting, waiting == 1 ? "" : "s");

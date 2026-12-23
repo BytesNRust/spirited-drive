@@ -1,7 +1,15 @@
 /* See app_job.h. */
 #include "app_job.h"
 
+#include <SDL3/SDL_timer.h>
 #include <stddef.h>
+#include <stdlib.h>
+
+void app_job_slow(void)
+{
+    const char *const ms = getenv("TNFS_JOB_SLOW_MS");
+    if (ms != NULL) SDL_Delay((Uint32)atoi(ms));
+}
 
 static void *run(void *p)
 {

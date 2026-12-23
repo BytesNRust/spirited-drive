@@ -1,5 +1,6 @@
 /* See aw6_list.h. */
 #include "aw6_list.h"
+#include "app_job.h"
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -93,6 +94,7 @@ int aw6_list_import_next(Aw6List *list, const Aw6From *from, const char *tracks_
     for (int i = 0; i < list->count; ++i) {
         Aw6Row *r = &list->row[i];
         if (!waits(r)) continue;
+        app_job_slow();
         char dir[PATH_CAP], why[200];
         Aw6Report report;
         if (!aw6_import(from, &list->scan.entry[r->entry], r->tri, tracks_dir, dir, sizeof dir, &report, why, sizeof why)) {
