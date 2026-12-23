@@ -43,7 +43,14 @@ dash "$work/hsdash" bmw5 "$piece" --force --art "$work/hsart" || fail "no cockpi
 grep -q 'files checked' "$work/out" || fail "validate did not run"
 if grep -q 'PIECE.DASH' "$work/out"; then fail "the game would refuse the High Stakes cockpit"; fi
 if dash "$work/hsdash" STAK "$piece" --force; then fail "a car whose dials' ends are not known got a cockpit"; fi
-grep -q "dials" "$work/out" || fail "it does not say why STAK is refused"
+grep -q -- "--dials" "$work/out" || fail "it does not say how to import STAK"
+dash "$work/hsdash" STAK "$piece" --force --dials 260kmh,9000 || fail "--dials did not import STAK"
+for bad in 180 0,8000 180,0 fast,8000 "180mph,8000" "180,8000x"; do
+    if dash "$work/hsdash" STAK "$piece" --force --dials "$bad"; then fail "--dials $bad was taken"; fi
+done
+
+# High Stakes' police El Nino is a cabin like any other: the police rule is about NFS III's painted radio and radar
+dash "$work/hsdash" PELN "$piece" --force --dials 200,8000 || fail "High Stakes' PELN was refused"
 
 for refused in "MERC:no needles" "NODA:no dash.qfs" "LCOP:police" "NONE:NONE"; do
     if dash "$disc" "${refused%%:*}" "$piece" --force; then fail "${refused%%:*} got a cockpit"; fi

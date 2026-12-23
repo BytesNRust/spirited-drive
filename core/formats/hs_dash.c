@@ -38,7 +38,7 @@ typedef enum { PART_CABIN, PART_WHEEL, PART_NEEDLE, PART_LIT } Kind;
 
 static Kind kind_of(const char *name)
 {
-    if (strstr(name, "_W wheel") != NULL) return PART_WHEEL;
+    if (strstr(name, "_W ") != NULL) return PART_WHEEL;
     if (strstr(name, "_RPM") != NULL || strstr(name, "_MPH") != NULL) return PART_NEEDLE;
     return strstr(name, "_LDASH") != NULL ? PART_LIT : PART_CABIN;   /* the lit dials lie over the unlit ones */
 }
@@ -240,15 +240,16 @@ static const char *cut_wheel(const Cabin *c, Nfs3Dash *out)
     return why;
 }
 
-static const char *make(Cabin *c, int mph, int rpm, Nfs3Dash *out)
+static const char *make(Cabin *c, int speed, int kmh, int rpm, Nfs3Dash *out)
 {
     const Nfs3Dummy *eye = NULL;
     for (int i = 0; i < c->car->n_dummies; i++)
-        if (c->car->dummies[i].name[0] == '\0') eye = &c->car->dummies[i];
+        if (c->car->dummies[i].name[0] == '\0' || strcmp(c->car->dummies[i].name, "Omni01") == 0) eye = &c->car->dummies[i];
     if (eye == NULL) return "the cabin does not say where the driver's eyes are";
     for (int k = 0; k < 3; k++) c->eye[k] = eye->at[k];
 
-    if (mph <= 0 || rpm <= 0 || !dial_of(c, "_MPH", 100.0 / 1.609344 / mph, &out->speedo)) return "the cabin has no speedometer needle on the screen";
+    out->kmh = kmh;
+    if (speed <= 0 || rpm <= 0 || !dial_of(c, "_MPH", 100.0 / (kmh ? 1.0 : 1.609344) / speed, &out->speedo)) return "the cabin has no speedometer needle on the screen";
     if (!dial_of(c, "_RPM", 1000.0 / rpm, &out->tach)) return "the cabin has no rev counter needle on the screen";
     const char *why = cut_wheel(c, out);
     if (why != NULL) return why;
@@ -264,7 +265,7 @@ static const char *make(Cabin *c, int mph, int rpm, Nfs3Dash *out)
     return NULL;
 }
 
-int hs_dash_read(const uint8_t *fce, size_t fce_size, const uint8_t *tga, size_t tga_size, int mph, int rpm, Nfs3Dash *out, ExchangeError *err)
+int hs_dash_read(const uint8_t *fce, size_t fce_size, const uint8_t *tga, size_t tga_size, int speed, int kmh, int rpm, Nfs3Dash *out, ExchangeError *err)
 {
     memset(out, 0, sizeof *out);
     Nfs3Car car;
@@ -272,7 +273,7 @@ int hs_dash_read(const uint8_t *fce, size_t fce_size, const uint8_t *tga, size_t
     Cabin c = { .car = &car };
     uint8_t *texels = nfs3_tga_rgba(tga, tga_size, &c.tw, &c.th, err);
     c.texels = texels;
-    const char *why = texels != NULL ? make(&c, mph, rpm, out) : "dash00.tga is not an uncompressed true colour TGA";
+    const char *why = texels != NULL ? make(&c, speed, kmh, rpm, out) : "dash00.tga is not an uncompressed true colour TGA";
     free(texels);
     nfs3_car_free(&car);
     if (why == NULL) return 1;

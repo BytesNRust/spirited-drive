@@ -13,7 +13,7 @@ static int read_cabin(const char *const names[HS_PARTS], Nfs3Dash *d)
     size_t size = 0, picture_size = 0;
     uint8_t *mesh = hs_mesh(names, &size), *picture = hs_picture(&picture_size);
     ExchangeError err = { { 0 } };
-    const int ok = hs_dash_read(mesh, size, picture, picture_size, 180, 8000, d, &err);
+    const int ok = hs_dash_read(mesh, size, picture, picture_size, 180, 0, 8000, d, &err);
     free(mesh), free(picture);
     return ok;
 }
@@ -74,7 +74,7 @@ static void under_the_road_nothing_is_see_through(void)
     hs_putf(mesh + HS_HEAD + 12 * 2 + 4, -0.45f), hs_putf(mesh + HS_HEAD + 12 * 3 + 4, -0.45f);   /* the dashboard ends at row 344 */
     Nfs3Dash d;
     ExchangeError err = { { 0 } };
-    CHECK_EQ_INT(hs_dash_read(mesh, size, picture, picture_size, 180, 8000, &d, &err), 1);
+    CHECK_EQ_INT(hs_dash_read(mesh, size, picture, picture_size, 180, 0, 8000, &d, &err), 1);
     if (d.board != NULL) {
         CHECK_EQ_INT(at(d.board, 640, 10, 319)[0], 200);        /* the dashboard */
         CHECK_EQ_INT(at(d.board, 640, 10, 470)[3], 255);
@@ -114,10 +114,29 @@ static void what_is_not_a_cabin_is_refused(void)
     size_t size = 0, picture_size = 0;
     uint8_t *mesh = hs_mesh(NAMES, &size), *picture = hs_picture(&picture_size);
     ExchangeError err = { { 0 } };
-    CHECK(!hs_dash_read(mesh, size, picture, 10, 180, 8000, &d, &err));
+    CHECK(!hs_dash_read(mesh, size, picture, 10, 180, 0, 8000, &d, &err));
     hs_put32(mesh + 0x58, 0);                                   /* no eye */
-    CHECK(!hs_dash_read(mesh, size, picture, picture_size, 180, 8000, &d, &err));
+    CHECK(!hs_dash_read(mesh, size, picture, picture_size, 180, 0, 8000, &d, &err));
     free(mesh), free(picture);
+}
+
+/* other cars name the eye "Omni01" and the wheel a "steering wheel", and some paint their speedometer in km/h */
+static void the_other_cars_cabins_are_read_too(void)
+{
+    static const char *const steering[HS_PARTS] = { "dash", ":F_W Steering_wheel", ":F_RPM (0.0 to 0.5)", ":F_MPH (0.0 to 0.75)" };
+    size_t size = 0, picture_size = 0;
+    uint8_t *mesh = hs_mesh(steering, &size), *picture = hs_picture(&picture_size);
+    memcpy(mesh + 0xA28, "Omni01", 7);
+    Nfs3Dash d;
+    ExchangeError err = { { 0 } };
+    CHECK_EQ_INT(hs_dash_read(mesh, size, picture, picture_size, 260, 1, 8000, &d, &err), 1);
+    if (d.board != NULL) {
+        CHECK_EQ_INT(d.at_y, 400);
+        CHECK_EQ_INT(d.kmh, 1);
+        CHECK(fabs(d.speedo.per_100 - 270.0 / 260 * 100) < 0.5);
+    }
+    free(mesh), free(picture);
+    nfs3_dash_free(&d);
 }
 
 int main(void)
@@ -128,5 +147,6 @@ int main(void)
     under_the_road_nothing_is_see_through();
     the_wide_art_shows_more_of_the_cabin();
     what_is_not_a_cabin_is_refused();
+    the_other_cars_cabins_are_read_too();
     return TEST_REPORT();
 }
