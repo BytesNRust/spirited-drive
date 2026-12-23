@@ -32,7 +32,7 @@ int app_tweak_make(App *a)
         car_project_dash_dir(&a->car, dash, sizeof dash);
         car_project_edit_dir(&a->car, psd, sizeof psd);
         const int colours = car->kind == EXPORT_DRIVABLE && !a->car.masks_only;
-        if (!app_workspace_ready(a, why, sizeof why) || !tweak_make_car(dir, car, masks, dash, psd, a->edit.now.paints, colours ? a->edit.now.paint_count : 0, why, sizeof why))
+        if (!app_workspace_ready(a, why, sizeof why) || !tweak_make_car(dir, car, masks, dash, psd, a->edit.now.paints, colours ? a->edit.now.paint_count : 0, a->car.masks_only ? "" : a->edit.now.value[CE_PIPES], why, sizeof why))
             return snprintf(a->status, sizeof a->status, "tweak: %s", why), 0;
         return snprintf(a->status, sizeof a->status, "tweak: %s", dir), 1;
     }
@@ -66,8 +66,8 @@ int app_tweak_apply(App *a, const char *id)
     snprintf(dir, sizeof dir, "%s/tweaks/%s", a->workspace, id);
     if (app_repo_data(a)[0] == '\0') return snprintf(a->status, sizeof a->status, "apply to game repo: the game repo's data/ is not set (File > Settings...)"), 0;
     if (!tweak_apply(dir, app_repo_data(a), &done, why, sizeof why)) return snprintf(a->status, sizeof a->status, "apply to game repo: %s", why), 0;
-    return snprintf(a->status, sizeof a->status, "applied to the game repo: %d car mask%s, %d dash file%s, %d light file%s, %d track mask%s%s, colors %s",
-        done.masks, done.masks == 1 ? "" : "s", done.dash, done.dash == 1 ? "" : "s", done.light, done.light == 1 ? "" : "s", done.track_masks, done.track_masks == 1 ? "" : "s", removed_text(done.removed, rm, sizeof rm), done.colors ? "written" : "unchanged"), 1;
+    return snprintf(a->status, sizeof a->status, "applied to the game repo: %d car mask%s, %d dash file%s, %d light file%s, %d track mask%s%s, colors %s%s",
+        done.masks, done.masks == 1 ? "" : "s", done.dash, done.dash == 1 ? "" : "s", done.light, done.light == 1 ? "" : "s", done.track_masks, done.track_masks == 1 ? "" : "s", removed_text(done.removed, rm, sizeof rm), done.colors ? "written" : "unchanged", done.pipes ? ", exhaust pipes written" : ""), 1;
 }
 
 /* ---- step 2: the list, Open, and the Tweak panel's calls ---- */
@@ -268,8 +268,8 @@ static int apply_now(App *a)
     snprintf(dir, sizeof dir, "%s/tweaks/%s", a->workspace, a->tweak_id);
     if (!tweak_apply_skipping(dir, app_repo_data(a), &done, why, sizeof why)) return snprintf(a->status, sizeof a->status, "apply to game repo: %s", why), 0;
     char said[APP_MSG], rm[32];
-    snprintf(said, sizeof said, "applied to the game repo: %d file%s written%s, %d left as the repo has them, colors %s",
-        done.masks + done.dash + done.light + done.track_masks, done.masks + done.dash + done.light + done.track_masks == 1 ? "" : "s", removed_text(done.removed, rm, sizeof rm), done.skipped, done.colors ? "written" : "unchanged");
+    snprintf(said, sizeof said, "applied to the game repo: %d file%s written%s, %d left as the repo has them, colors %s%s",
+        done.masks + done.dash + done.light + done.track_masks, done.masks + done.dash + done.light + done.track_masks == 1 ? "" : "s", removed_text(done.removed, rm, sizeof rm), done.skipped, done.colors ? "written" : "unchanged", done.pipes ? ", exhaust pipes written" : "");
     app_tweak_refresh(a);   /* the list shows what is left */
     snprintf(a->status, sizeof a->status, "%s", said);
     return 1;

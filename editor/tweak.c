@@ -1,5 +1,6 @@
 /* The tweak folder and Apply to the game repo (tweak.h). */
 #include "tweak.h"
+#include "formats/car_pipes.h"
 
 #include "car_table_rewrite.h"
 #include "formats/car_paint.h"
@@ -109,7 +110,7 @@ static int studio_psds(const char *dir, const char *psd_dir, char *why, size_t c
     return folder_of(dir, "studio/psd", to, sizeof to) && copy_files(psd_dir, to, ".psd", why, cap);
 }
 
-int tweak_make_car(const char *dir, const ExportCar *car, const char *masks_dir, const char *dash_dir, const char *psd_dir, const ModPaint *paints, int paint_count, char *why, size_t cap)
+int tweak_make_car(const char *dir, const ExportCar *car, const char *masks_dir, const char *dash_dir, const char *psd_dir, const ModPaint *paints, int paint_count, const char *pipes, char *why, size_t cap)
 {
     char to[PATH], text[LINE], id[64];
     tweak_id(car->folder, id, sizeof id);
@@ -122,6 +123,14 @@ int tweak_make_car(const char *dir, const ExportCar *car, const char *masks_dir,
         if (!copy_files(dash_dir, to, ".png", why, cap)) return 0;
     }
     if (!studio_psds(dir, psd_dir, why, cap)) return 0;
+    char pipes_file[PATH];
+    if (snprintf(pipes_file, sizeof pipes_file, "%s/car_pipes/%s.txt", dir, car->folder) >= (int)sizeof pipes_file) return 0;
+    remove(pipes_file);   /* made again from the card: one the card no longer has goes */
+    if (pipes != NULL && pipes[0] != '\0') {
+        char body[CAR_PIPES_TEXT_MAX + 16];
+        snprintf(body, sizeof body, "pipes=%s\n", pipes);
+        if (!write_text(pipes_file, body)) return say(why, cap, "cannot write %s%s", pipes_file, "");
+    }
     snprintf(text, sizeof text, "kind=car\nfolder=%s\nfile=%s\nmodel=%d\ncolors=%d\n", car->folder, car->file, car->model, car->kind == EXPORT_DRIVABLE ? 1 : 0);
     if (!folder_of(dir, "studio/target.txt", to, sizeof to) || !write_text(to, text)) return say(why, cap, "cannot write %s%s", to, "");
     if (car->model == EXPORT_WARRIOR_MODEL && paint_count == 0) {   /* an empty list is written down: the Warrior's colors may all have been taken off (dep120) */
@@ -306,6 +315,24 @@ static int apply_masks(const char *from, const char *to, int dash, int model, in
     return mask_changes_publish(from, to, &changes, written, why, cap);
 }
 
+int tweak_pipes_read(const char *path, char *out, size_t cap)
+{
+    char *text = read_text(path);
+    CarPipes pipes;
+    const int ok = text != NULL && car_pipes_file(text, strlen(text), &pipes) && car_pipes_format(&pipes, out, cap);
+    free(text);
+    return ok;
+}
+
+/* 1 when both files say the same pipes */
+static int same_pipes(const char *a, const char *b)
+{
+    char x[CAR_PIPES_TEXT_MAX], y[CAR_PIPES_TEXT_MAX];
+    return tweak_pipes_read(a, x, sizeof x) && tweak_pipes_read(b, y, sizeof y) && strcmp(x, y) == 0;
+}
+
+static int copy_one(const char *from, const char *to);
+
 int tweak_apply(const char *dir, const char *repo_data, TweakApplied *out, char *why, size_t cap)
 {
     char path[PATH], target[LINE], kind[16], folder[64], file[64], stem[16], model[8], from[PATH], to[PATH];
@@ -326,6 +353,13 @@ int tweak_apply(const char *dir, const char *repo_data, TweakApplied *out, char 
         snprintf(from, sizeof from, "%s/dash_masks/%s", dir, file);
         snprintf(to, sizeof to, "%s/dash_masks/%s", repo_data, file);
         if (is_dir(from) && !apply_masks(from, to, 1, atoi(model), &out->dash, why, cap)) return 0;
+        snprintf(from, sizeof from, "%s/car_pipes/%s.txt", dir, folder);
+        snprintf(to, sizeof to, "%s/car_pipes/%s.txt", repo_data, folder);
+        struct stat st;
+        if (stat(from, &st) == 0 && !same_pipes(from, to)) {
+            if (!copy_one(from, to)) return say(why, cap, "cannot write %s%s", to, "");
+            out->pipes = 1;
+        }
         return 1;
     }
     if (strcmp(kind, "track") == 0) {
@@ -460,6 +494,14 @@ int tweak_status(const char *dir, const char *base_data, TweakStatus *out, char 
             snprintf(from, sizeof from, "dash_masks/%s", file);
             masks_items(out, from, &changes);
         }
+        snprintf(from, sizeof from, "%s/car_pipes/%s.txt", dir, folder);
+        snprintf(to, sizeof to, "%s/car_pipes/%s.txt", base_data, folder);
+        struct stat st;
+        if (stat(from, &st) == 0) {
+            char file[TWEAK_NAME];
+            snprintf(file, sizeof file, "car_pipes/%s.txt", folder);
+            add_item(out, file, same_pipes(from, to) ? TWEAK_SAME : stat(to, &st) == 0 ? TWEAK_CHANGED : TWEAK_NEW, "");
+        }
         const int colors = colors_same_as_game(dir, atoi(model));
         if (colors >= 0) add_item(out, "colors", colors ? TWEAK_SAME : TWEAK_CHANGED, colors ? "" : "go into core/formats/car_paint.c");
     } else if (strcmp(out->target, "track") == 0) {
@@ -550,6 +592,16 @@ int tweak_check(const char *dir, char *report, size_t cap)
         }
     }
     if (d != NULL) closedir(d);
+    snprintf(path, sizeof path, "%s/car_pipes", dir);
+    d = opendir(path);
+    for (struct dirent *e; d != NULL && (e = readdir(d)) != NULL;) {
+        if (e->d_name[0] != '.' && (!car || strcmp(e->d_name, own_light) != 0)) {
+            snprintf(report, cap, "car_pipes/%s is for another car than the tweak's (%s)", e->d_name, object);
+            closedir(d);
+            return 0;
+        }
+    }
+    if (d != NULL) closedir(d);
     snprintf(report, cap, "ok");
     return 1;
 }
@@ -600,6 +652,7 @@ static void rels_of(const char *dir, Rels *r)
         if (d != NULL) closedir(d);
     }
     rels_files(r, dir, "track_light", ".txt");
+    rels_files(r, dir, "car_pipes", ".txt");
 }
 
 static int fingerprint(const char *path, unsigned long long *out)   /* FNV-1a 64 of the file; 0 when it is not there */

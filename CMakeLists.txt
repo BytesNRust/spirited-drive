@@ -1447,6 +1447,10 @@ if(NOT EMSCRIPTEN AND TNFS_EDITOR)
     target_include_directories(test_editor_tweak_emptied_mask PRIVATE editor tests)
     target_link_libraries(test_editor_tweak_emptied_mask PRIVATE tnfs_editor_core tnfs_game)
     target_compile_options(test_editor_tweak_emptied_mask PRIVATE ${TNFS_WARNINGS})
+    add_executable(test_editor_tweak_pipes tests/test_editor_tweak_pipes.c studio/fsio.c)   # a car tweak's exhaust pipes: car_pipes/<STEM>.txt, listed and applied to the game repo
+    target_include_directories(test_editor_tweak_pipes PRIVATE editor tests)
+    target_link_libraries(test_editor_tweak_pipes PRIVATE tnfs_editor_core tnfs_game)
+    target_compile_options(test_editor_tweak_pipes PRIVATE ${TNFS_WARNINGS})
     add_executable(test_editor_track_masks tests/test_editor_track_masks.c)   # an original track's masks: PSD -> PNG, the states, never overwrite a hand-edited PNG
     target_include_directories(test_editor_track_masks PRIVATE editor tests)
     target_link_libraries(test_editor_track_masks PRIVATE tnfs_editor_core tnfs_game)   # tnfs_core with it
@@ -2008,6 +2012,7 @@ if(NOT EMSCRIPTEN)
         add_test(NAME editor_track_mask_make_psd COMMAND test_editor_track_mask_make_psd)
         add_test(NAME editor_track_masks COMMAND test_editor_track_masks)
         add_test(NAME editor_tweak_emptied_mask COMMAND test_editor_tweak_emptied_mask)
+        add_test(NAME editor_tweak_pipes COMMAND test_editor_tweak_pipes)
         if(EXISTS "${CMAKE_SOURCE_DIR}/original/SIMDATA")
             add_test(NAME editor_track_tex COMMAND test_editor_track_tex ${CMAKE_SOURCE_DIR}/original)   # the textures of a CD track: needs the game files
         endif()

@@ -2,6 +2,8 @@
 
 extern "C" {
 #include "app_car.h"
+#include "car_race.h"
+#include "tweak.h"
 }
 #include "help_marker.h"
 #include "pipes_view.h"
@@ -13,8 +15,26 @@ extern "C" {
 static bool shown;             // the Exhaust pipes box is on
 static int shown_frame = -2;   // the last frame the rows were drawn: the markers are for it
 
-// a kit car's pipes; the game's own cars keep theirs apart, a traffic car has only its masks
-static bool has_pipes(const App *a) { return !a->car.masks_only && !app_car_is_original(a); }
+// a car with a card; a traffic or police car has only its masks
+static bool has_pipes(const App *a) { return !a->car.masks_only; }
+
+// the pipes the game takes for the open car: its card's, else (one of the game's own cars) the game's car_pipes file, else the default. `again`: the file is read anew.
+static CarPipes shown_pipes(const App *a, bool again)
+{
+    static char read[APP_PATH + 64];
+    static CarPipes game;
+    if (a->edit.now.value[CE_PIPES][0] != '\0') return car_edit_pipes(&a->edit);
+    const ExportCar *own = app_car_is_original(a) ? car_race_original_of(&a->car) : nullptr;
+    if (own == nullptr) return car_edit_pipes(&a->edit);
+    char path[APP_PATH + 64], value[CAR_PIPES_TEXT_MAX];
+    snprintf(path, sizeof path, "%s/car_pipes/%s.txt", a->export_src.data, own->folder);
+    if (again || strcmp(path, read) != 0) {
+        snprintf(read, sizeof read, "%s", path);
+        game = car_pipes_default();
+        if (tweak_pipes_read(path, value, sizeof value)) car_pipes_parse(value, &game);
+    }
+    return game;
+}
 
 void pipes_toggle(App *a)
 {
@@ -31,7 +51,7 @@ bool pipes_section(App *a)
     shown_frame = ImGui::GetFrameCount();
     help_marker("Where the vapour of a standing car comes out, in metres: side from the car's centre line (+ right), up from the ground under the rear wheels, back from the rear axle.\n"
                 "Drag a numbered marker on the Model view, or the numbers here. A car takes 1 to 4.");
-    CarPipes pipes = car_edit_pipes(&a->edit);
+    CarPipes pipes = shown_pipes(a, opened);
     static const struct {
         const char *id, *format;
         float low, high;
@@ -83,7 +103,7 @@ void pipes_markers(App *a, const Orbit *o, int w, int h, ImVec2 from, ImVec2 to,
     static int dragged = -1;
     static float start[3];
     if (ImGui::GetFrameCount() - shown_frame > 1 || to.x <= from.x || to.y <= from.y) return;
-    CarPipes pipes = car_edit_pipes(&a->edit);
+    CarPipes pipes = shown_pipes(a, false);
     const ImVec2 back = ImGui::GetCursorScreenPos();
     ImDrawList *draw = ImGui::GetWindowDrawList();
     const float half = ImGui::GetFontSize() * 0.7f;

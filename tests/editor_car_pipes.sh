@@ -29,4 +29,20 @@ esac
 out=$(run "$kit" --steps "$open,ui-click:pipes_default,save") || fail "back to the default: $out"
 [ -z "$(pipes)" ] || fail "Default left the line: '$(pipes)'"
 
+# one of the game's own cars: its pipes are the game's until edited; the tweak carries them, Copy to game repo writes them into data/car_pipes/
+mkdir -p "$work/repo/core/formats" "$work/own"
+cp -R "$repo/data" "$work/repo/data" && cp "$repo/core/formats/car_paint.c" "$work/repo/core/formats/" || { fail "a copy of the repo"; exit "$failures"; }
+data="$work/repo/data"
+orun() { "$editor" --workspace "$ws" --user "$work/u" --cd "$repo/original" --port-data "$data" --window 1440x900 --frames 10 "$@" 2>&1; }
+out=$("$editor" --export-car TSupra --into "$work/own" --cd "$repo/original" --port-data "$data" --frames 1 --user "$work/u" 2>&1) || fail "Export original car: $out"
+own="$work/own/$(ls "$work/own" | head -n 1)"
+out=$(orun "$own" --steps repo-ask,print-publish,status)
+case $out in *car_pipes*) fail "an untouched original lists its pipes: $out" ;; esac
+out=$(orun "$own" --steps "$open,ui-click:pipes_add,save,tweak-make,status,repo-ask,print-publish,repo-copy,status") || fail "the original's pipes: $out"
+want="0.50,0.22,0.55;-0.50,0.22,0.55"
+[ "$(sed -n 's/^pipes=//p' "$own/mod.ini")" = "$want" ] || fail "Add did not mirror the game's own pipe: '$(sed -n 's/^pipes=//p' "$own/mod.ini")' $out"
+grep -qx "pipes=$want" "$ws/tweaks/tsupra-tweak/car_pipes/TSupra.txt" || fail "the tweak has not the pipes: $out"
+case $out in *car_pipes/TSupra.txt*) ;; *) fail "Copy's question does not list the pipes: $out" ;; esac
+grep -qx "pipes=$want" "$data/car_pipes/TSupra.txt" || fail "Copy did not write the pipes: $out"
+
 exit $failures
