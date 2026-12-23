@@ -111,6 +111,24 @@ now: tnfs-studio car new`). What does not change a race (the look: pictures, `tr
 the log says `mods: --mods serves <file> to the light editor: this run keeps no records and no replays`, and the run keeps none. Do not
 play a network game from such a session: the other players do not have your places file.
 
+### Tournament files
+
+A Restomod tournament beside the game's own is a text file, `<player folder>/tournaments/<id>.ini`, the id in lower-case letters,
+digits and `-`, with `key=value` lines as an edition's:
+
+    name=My Cup
+    cars=rx7,viper
+    order=fixed
+    car_change=locked
+    race=rusty laps=4
+    race=city time=night weather=rain
+    race=alpine mirror reverse
+
+* `name` (up to 24 characters) and at least one `race` are required, up to 16 races, a track once.
+* A race is a track's id and its conditions: `time=day|dawn|dusk|night`, `weather=clear|fog|rain|storm`, `laps=1..99`, `mirror`,
+  `reverse` and `rally`. Laps and `reverse` are a circuit's.
+* `cars` limits who may enter (none: every car), `order` is `free` or `fixed`, `car_change` is `free` or `locked`.
+
 ## How a mod replaces a file
 
 Run with `--mods DIR` (or leave the files in `<player folder>/mods/`). When the game asks for a file of the game data, say `SIMDATA/MISC/TR1.TRI`, it looks in the mod first, at the same path (`DIR/SIMDATA/MISC/TR1.TRI`), then its upper-case form, then its lower-case form (`DIR/simdata/misc/tr1.tri`), always in that order, and then in the game data. On Linux, where names differ by case, the mod's files can be named in either case; keep one copy of each file. A file the mod does not have comes from the game data, so a mod holds only what it changes.

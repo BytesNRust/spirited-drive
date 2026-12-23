@@ -69,21 +69,11 @@ Every setting, its range and what each mode sets is in [settings.md](settings.md
 
 ## Tournaments (Restomod)
 
-In Control Central, pick Tournament and step the tournament card: the original's tournament as Class A, B and C, three more (Circuit Cup, Rally Cup, Storm Cup), and your own. The extra ones keep their own progress and leave the original's saved tournament and unlocks as they are.
+In Control Central, pick Tournament and step the tournament card: the original's tournament as Class A, B and C, and three more. The extra ones keep their own progress and leave the original's saved tournament and unlocks as they are.
 
-A tournament of your own is a text file, `tournaments/<id>.ini` in the player folder, the id in lower-case letters, digits and `-`:
-
-```
-name=My Cup
-cars=rx7,viper
-order=fixed
-car_change=locked
-race=rusty laps=4
-race=city time=night weather=rain
-race=alpine mirror reverse
-```
-
-`name` (up to 24 characters) and at least one `race` are required, up to 16 races, a track once. A race takes `time=day|dawn|dusk|night`, `weather=clear|fog|rain|storm`, `laps=1..99`, `mirror`, `reverse` and `rally`. `cars` limits who may enter (none: every car), `order` is `free` or `fixed`, `car_change` is `free` or `locked`.
+* **Circuit Masters**, in this order: Rusty Springs at dusk, Autumn Valley the reverse way round, Burnt Sienna mirrored, Vertigo Ridge in fog and Transtropolis.
+* **Dust Devil Rally**: the rally versions of the same five circuits.
+* **Midnight Cup**: City, Coastal and Transtropolis at night.
 
 ## Files
 

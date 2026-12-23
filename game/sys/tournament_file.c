@@ -14,10 +14,10 @@ enum { CARS = 8, CIRCUIT = 3, VEGAS = 8, HIDDEN = 9, REL_MAX = MOD_INI_ID_MAX + 
 static const struct {
     const char *id, *text;
 } OWN[] = {
-    { "circuit-cup", "name=Circuit Cup\nrace=rusty\nrace=autumn\nrace=burnt\nrace=vertigo\nrace=transtropolis\n" },
-    { "rally-cup", "name=Rally Cup\nrace=rusty rally\nrace=autumn rally\nrace=burnt rally\nrace=vertigo rally\nrace=transtropolis rally\n" },
-    { "storm-cup", "name=Storm Cup\nrace=city weather=rain\nrace=coastal weather=storm\nrace=alpine weather=fog\n"
-                   "race=rusty weather=storm\nrace=vertigo weather=rain\n" },
+    { "circuit-masters", "name=Circuit Masters\norder=fixed\nrace=rusty time=dusk\nrace=autumn reverse\nrace=burnt mirror\n"
+                         "race=vertigo weather=fog\nrace=transtropolis\n" },
+    { "dust-devil-rally", "name=Dust Devil Rally\nrace=rusty rally\nrace=autumn rally\nrace=burnt rally\nrace=vertigo rally\nrace=transtropolis rally\n" },
+    { "midnight-cup", "name=Midnight Cup\nrace=city time=night\nrace=coastal time=night\nrace=transtropolis time=night\n" },
 };
 enum { OWN_COUNT = sizeof OWN / sizeof OWN[0] };
 

@@ -50,7 +50,7 @@ static void test_the_games_own(void)
     char ids[LIST][MOD_INI_ID_MAX + 1];
     const int n = tournament_list(ids, LIST);
     CHECK_EQ_INT(n, 3);
-    CHECK(strcmp(ids[0], "circuit-cup") == 0 && strcmp(ids[1], "rally-cup") == 0 && strcmp(ids[2], "storm-cup") == 0);
+    CHECK(strcmp(ids[0], "circuit-masters") == 0 && strcmp(ids[1], "dust-devil-rally") == 0 && strcmp(ids[2], "midnight-cup") == 0);
     for (int i = 0; i < n; i++) {
         TournamentIni t;
         char why[160] = "";
@@ -60,11 +60,40 @@ static void test_the_games_own(void)
     }
 }
 
+/* the three, as the players read them in docs/playing.md */
+static void test_the_games_own_races(void)
+{
+    static const struct {
+        const char *id, *name;
+        int fixed, races;
+        const char *track[5];
+    } WANT[] = {
+        { "circuit-masters", "Circuit Masters", 1, 5, { "rusty", "autumn", "burnt", "vertigo", "transtropolis" } },
+        { "dust-devil-rally", "Dust Devil Rally", 0, 5, { "rusty", "autumn", "burnt", "vertigo", "transtropolis" } },
+        { "midnight-cup", "Midnight Cup", 0, 3, { "city", "coastal", "transtropolis" } },
+    };
+    TournamentIni t[3];
+    char why[160] = "";
+    for (int i = 0; i < 3; i++) {
+        CHECK(tournament_load(WANT[i].id, &t[i], why, sizeof why));
+        CHECK(strcmp(t[i].name, WANT[i].name) == 0);
+        CHECK_EQ_INT(t[i].order_fixed, WANT[i].fixed);
+        CHECK_EQ_INT(t[i].races, WANT[i].races);
+        for (int k = 0; k < WANT[i].races; k++) CHECK(strcmp(t[i].race[k].track, WANT[i].track[k]) == 0);
+    }
+    CHECK_EQ_INT(t[0].race[0].time, TOURNAMENT_DUSK);
+    CHECK(t[0].race[1].reverse && t[0].race[2].mirror);
+    CHECK_EQ_INT(t[0].race[3].weather, TOURNAMENT_FOG);
+    CHECK(t[0].race[4].time == TOURNAMENT_DAY && t[0].race[4].weather == TOURNAMENT_CLEAR && !t[0].race[4].mirror && !t[0].race[4].reverse);
+    for (int k = 0; k < 5; k++) CHECK(t[1].race[k].rally);
+    for (int k = 0; k < 3; k++) CHECK_EQ_INT(t[2].race[k].time, TOURNAMENT_NIGHT);
+}
+
 static void test_the_players(void)
 {
     write_file("tournaments/zeta.ini", "name=Zeta\nrace=city\n");
     write_file("tournaments/alfa.ini", "name=Alfa\nrace=coastal\n");
-    write_file("tournaments/storm-cup.ini", "name=Mine\nrace=city\n");   /* a name of the game's own */
+    write_file("tournaments/midnight-cup.ini", "name=Mine\nrace=city\n");   /* a name of the game's own */
     write_file("tournaments/broken.ini", "name=Broken\n");
     write_file("tournaments/Bad Name.ini", "name=Bad\nrace=city\n");
     char ids[LIST][MOD_INI_ID_MAX + 1];
@@ -74,7 +103,7 @@ static void test_the_players(void)
     TournamentIni t;
     char why[160] = "";
     CHECK(tournament_load("alfa", &t, why, sizeof why) && strcmp(t.name, "Alfa") == 0);
-    CHECK(tournament_load("storm-cup", &t, why, sizeof why) && strcmp(t.name, "Mine") != 0);
+    CHECK(tournament_load("midnight-cup", &t, why, sizeof why) && strcmp(t.name, "Mine") != 0);
     CHECK(!tournament_load("broken", &t, why, sizeof why) && why[0] != '\0');
     CHECK(!tournament_load("nothing", &t, why, sizeof why) && why[0] != '\0');
     CHECK(!tournament_load("../alfa", &t, why, sizeof why) && why[0] != '\0');
@@ -124,6 +153,7 @@ int main(void)
     mkdir(pref, 0777);
     setenv("TNFS_PREF_DIR", pref, 1);
     test_the_games_own();
+    test_the_games_own_races();
     test_the_players();
     test_what_can_be_raced();
     test_in_an_edition();

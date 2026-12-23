@@ -104,6 +104,9 @@ static void test_a_cup(void)
     central_car_up(&r);
     CHECK(player_car >= 0 && player_car <= 7);
     central_track_step(&r, -1);
+    CHECK_EQ_INT(track, 3);   /* a fixed order: the next race only */
+    central_opponent_up(&r, 0);   /* the next one, in free order */
+    central_track_step(&r, -1);
     CHECK_EQ_INT(track, 7);
 }
 
@@ -118,7 +121,7 @@ static void test_the_card(void)
     central_opponent_up(&r, 0);
     central_opponent_up(&r, 0);
     central_opponent_art(&r);
-    CHECK(strcmp(drawn, "Circuit Cup") == 0);
+    CHECK(strcmp(drawn, "Circuit Masters") == 0);
     restomod = 0, race_type = 1, opponent = 0, drawn[0] = 0;
     central_opponent_art(&r);
     CHECK(drawn[0] == 0);
