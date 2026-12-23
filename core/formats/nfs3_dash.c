@@ -15,8 +15,8 @@ enum { SCREEN_W = COCKPIT_SCREEN_W, SCREEN_H = COCKPIT_SCREEN_H, PICTURE = 0x7d,
 
 void nfs3_dash_free(Nfs3Dash *d)
 {
-    free(d->board), free(d->wheel);
-    d->board = d->wheel = NULL;
+    free(d->board), free(d->wheel), free(d->wide);
+    d->board = d->wheel = d->wide = NULL;
 }
 
 static uint32_t get32(const uint8_t *p) { return p[0] | (uint32_t)p[1] << 8 | (uint32_t)p[2] << 16 | (uint32_t)p[3] << 24; }
@@ -175,6 +175,7 @@ int nfs3_cockpit(const Nfs3Dash *d, const uint8_t *donor, size_t donor_size, int
 uint8_t *nfs3_dash_template(const Nfs3Dash *d)
 {
     uint8_t *out = calloc((size_t)NFS3_ART_W * NFS3_ART_H, 4);
+    if (out != NULL && d->wide != NULL) return memcpy(out, d->wide, 4 * (size_t)NFS3_ART_W * NFS3_ART_H);
     for (int y = 0; out != NULL && y < SCREEN_H; y++)
         memcpy(out + 4 * ((size_t)(y + NFS3_ART_Y) * NFS3_ART_W + NFS3_ART_X), d->board + 4 * (size_t)y * SCREEN_W, 4 * (size_t)SCREEN_W);
     return out;

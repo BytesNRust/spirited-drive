@@ -5,6 +5,7 @@
 #include "formats/car_texture.h"
 #include "formats/mod_ini.h"
 #include "formats/nfs3.h"
+#include "formats/hs_dash.h"
 #include "formats/nfs3_dash.h"
 #include "formats/nfs3_fedata.h"
 #include "formats/nfs3_model.h"
@@ -583,18 +584,33 @@ static int make_cockpit(void *ctx, const uint8_t *donor, size_t size, int kmh, C
 /* the police cars' dashboards have their radio and radar painted: not placed for the game yet */
 static int police_dash(const char *code) { return strcasecmp(code, "LCOP") == 0 || strcasecmp(code, "PELN") == 0 || strcasecmp(code, "VCOP") == 0; }
 
-/* the car's dash.qfs out of its car.viv */
+/* what High Stakes' painted dials end at, in mph and rpm: the disc only says how far each needle turns */
+static const struct { const char *code; int mph, rpm; } HS_DIALS[] = { { "BMW5", 180, 8000 } };
+
+static int read_cabin(const uint8_t *viv, size_t size, const char *code, const uint8_t *fce, size_t fce_size, Nfs3Dash *out, ExchangeError *err)
+{
+    const uint8_t *tga = NULL;
+    size_t tga_size = 0;
+    if (!psx_bigf_member(viv, size, "dash00.tga", &tga, &tga_size)) return exchange_fail(err, "'%s' has no dash00.tga beside its cabin", code), 0;
+    for (size_t i = 0; i < sizeof HS_DIALS / sizeof HS_DIALS[0]; i++)
+        if (strcasecmp(code, HS_DIALS[i].code) == 0) return hs_dash_read(fce, fce_size, tga, tga_size, HS_DIALS[i].mph, HS_DIALS[i].rpm, out, err);
+    return exchange_fail(err, "'%s': what its painted dials end at is not known yet, so its needles cannot be placed", code), 0;
+}
+
+/* the car's dashboard out of its car.viv: NFS III's dash.qfs, or High Stakes' cabin in 3D */
 static int read_dash(const char *path, const char *code, Nfs3Dash *out, ExchangeError *err)
 {
     size_t size = 0, n = 0;
     uint8_t *viv = viv_of(path, code, &size, err);
     if (viv == NULL) return 0;
-    const uint8_t *qfs = NULL;
-    int ok = psx_bigf_member(viv, size, "dash.qfs", &qfs, &n);
-    if (!ok)
-        exchange_fail(err, "'%s' has no dash.qfs: it has no dashboard of its own", code);
+    const uint8_t *member = NULL;
+    int ok = 0;
+    if (psx_bigf_member(viv, size, "dash.qfs", &member, &n))
+        ok = nfs3_dash_read(member, n, out, err);
+    else if (psx_bigf_member(viv, size, "dash.fce", &member, &n))
+        ok = read_cabin(viv, size, code, member, n, out, err);
     else
-        ok = nfs3_dash_read(qfs, n, out, err);
+        exchange_fail(err, "'%s' has no dash.qfs and no dash.fce: it has no dashboard of its own", code);
     free(viv);
     return ok;
 }

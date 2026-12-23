@@ -7,6 +7,7 @@
 #include "formats/psx_bigf.h"
 #include "formats/qfs.h"
 #include "iso_build.h"
+#include "hs_dash_build.h"
 #include "nfs3_dash_build.h"
 #include "nfs3_fedata_build.h"
 #include "test.h"
@@ -539,9 +540,37 @@ static int write_dash_disc(const char *dir)
     return ok;
 }
 
+/* hsdash/: High Stakes cars with a cabin in 3D: BMW5, and STAK whose dials' ends are not known */
+static int write_cabin_disc(const char *dir)
+{
+    static const char *const FOLDERS[] = { "hsdash", "hsdash/Data", "hsdash/Data/Cars", "hsdash/Data/Cars/BMW5", "hsdash/Data/Cars/STAK" };
+    static const char *const PARTS[HS_PARTS] = { ":F :L dash", ":F_W wheel", ":F_RPM (0.0 to 0.5)", ":F_MPH (0.0 to 0.75)" };
+    char path[1024];
+    for (size_t i = 0; i < sizeof FOLDERS / sizeof FOLDERS[0]; i++) {
+        snprintf(path, sizeof path, "%s/%s", dir, FOLDERS[i]);
+        if (make_dir(path) != 0) return 0;
+    }
+    size_t mesh_size = 0, picture_size = 0;
+    uint8_t *mesh = hs_mesh(PARTS, &mesh_size), *picture = hs_picture(&picture_size);
+    static uint8_t viv[0x2038 + 4096];
+    const char *names[] = { "dash.fce", "dash00.tga" };
+    const void *data[] = { mesh, picture };
+    const size_t sizes[] = { mesh_size, picture_size };
+    const size_t n = make_archive(viv, sizeof viv, 2, names, data, sizes);
+    int ok = n > 0;
+    for (int c = 0; ok && c < 2; c++) {
+        snprintf(path, sizeof path, "%s/%s/Car.viv", dir, FOLDERS[3 + c]);
+        FILE *to = fopen(path, "wb");
+        ok = to != NULL && fwrite(viv, 1, n, to) == n;
+        if (to != NULL && fclose(to) != 0) ok = 0;
+    }
+    free(mesh), free(picture);
+    return ok;
+}
+
 static int write_disc(const char *dir)
 {
-    if (!write_dash_disc(dir) || !write_hs_disc(dir)) return 0;
+    if (!write_dash_disc(dir) || !write_hs_disc(dir) || !write_cabin_disc(dir)) return 0;
     uint8_t f[FCE], viv[FCE + 512];
     make_fce(f);
     const size_t n = make_viv(viv, sizeof viv, f, sizeof f);

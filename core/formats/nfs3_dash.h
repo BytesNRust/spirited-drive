@@ -17,6 +17,7 @@ typedef struct {
     int at_x, at_y;                      /* and on the screen */
     CockpitDial speedo, tach;
     int kmh;                             /* the unit painted on the speedometer */
+    uint8_t *wide;                       /* RGBA, NFS3_ART_W x NFS3_ART_H, the same view wider, when the source holds more (malloc'd); or NULL */
 } Nfs3Dash;
 
 /* `bytes` is dash.qfs, packed or not. 1; 0 with `err` and `out` empty (the digital dashboards have no needles). */
