@@ -3383,6 +3383,7 @@ if(NOT EMSCRIPTEN)
         add_test(NAME police_car_race COMMAND sh ${CMAKE_SOURCE_DIR}/tests/police_car_race.sh $<TARGET_FILE:tnfs> ${CMAKE_SOURCE_DIR}/original $<TARGET_FILE:tnfs-studio>)
         set_tests_properties(police_car_race PROPERTIES TIMEOUT 600 SKIP_RETURN_CODE 77)
         add_test(NAME replay_police COMMAND sh ${CMAKE_SOURCE_DIR}/tests/replay_police.sh $<TARGET_FILE:tnfs> ${CMAKE_SOURCE_DIR}/original)
+        add_test(NAME traffic_colours_race COMMAND sh ${CMAKE_SOURCE_DIR}/tests/traffic_colours_race.sh $<TARGET_FILE:tnfs> ${CMAKE_SOURCE_DIR}/original)
         add_test(NAME track_piece_drive_names COMMAND sh ${CMAKE_SOURCE_DIR}/tests/track_piece_drive_names.sh $<TARGET_FILE:tnfs> $<TARGET_FILE:tnfs-studio> ${CMAKE_SOURCE_DIR}/original)
         add_test(NAME pause_map_added COMMAND sh ${CMAKE_SOURCE_DIR}/tests/pause_map_added.sh $<TARGET_FILE:tnfs> $<TARGET_FILE:tnfs-studio> ${CMAKE_SOURCE_DIR}/original)
         add_test(NAME track_kit_cd COMMAND sh ${CMAKE_SOURCE_DIR}/tests/track_kit_cd.sh $<TARGET_FILE:tnfs-studio> $<TARGET_FILE:tnfs> ${CMAKE_SOURCE_DIR}/original ${CMAKE_SOURCE_DIR}/data)
@@ -4601,7 +4602,7 @@ include(fuzz/fuzz.cmake)
 # fails on a script that skips with exit 0, and on a test of such a script missing here
 set(TNFS_SKIP_TESTS light_rows_game
     gate_candidate local_checks editor_new_car editor_ui_io editor_ui_io_light editor_ui_io_paint editor_ui_io_start editor_export_track track_new_generic track_kit mods_overlay car_piece_race_quick car_piece_race_giveup car_piece_race_finish
-    car_piece_race_replay car_piece_race_refusals car_piece_race_stock ghost_race car_card_menus_cards car_card_menus_names car_card_menus_modes_stock car_card_menus_modes_restored car_card_menus_steps car_card_menus_replays showcase_setup_tile
+    car_piece_race_replay car_piece_race_refusals car_piece_race_stock ghost_race car_card_menus_cards car_card_menus_names car_card_menus_modes_stock car_card_menus_modes_restored car_card_menus_steps car_card_menus_replays showcase_setup_tile traffic_colours_race
     stock_screens_golden_stock stock_screens_golden_restored stock_screens_golden_restored-16x9 tweak_race_facts_A tweak_race_facts_B tweak_race_facts_C tweak_race_facts_compare
     lunar_menus_race lunar_menus_pause lunar_menus_best_times edition_menus_menus edition_menus_modes edition_menus_race edition_menus_trackrace track_menus_central track_menus_race track_menus_card track_menus_page track_menus_best_times track_menus_reverse
     track_piece_run car_own_behaviour track_new track_piece_drive track_piece_drive_names race_field_settings replay_police pause_map_added editor_e2e_track_a editor_e2e_track_b editor_e2e_car_a editor_e2e_car_b editor_copy_originals editor_tweak_list

@@ -247,6 +247,28 @@ static void race_cars(void)
     CHECK(car_paint_race_car(7) == -1 && car_paint_race_car(400 + 2) == -1 && car_paint_race_car(-1) == -1);   /* traffic, police */
 }
 
+/* port (traffic colours): the traffic's slots (race models 0..11) take a colour of the list by the race's seed and the slot, or keep their own */
+enum { RACE_SLOTS = 8 };
+static void traffic(void)
+{
+    CHECK(car_paint_is_traffic(0) && car_paint_is_traffic(11));
+    CHECK(!car_paint_is_traffic(12) && !car_paint_is_traffic(-1) && !car_paint_is_traffic(100 + 3) && !car_paint_is_traffic(200) && !car_paint_is_traffic(400 + 2));
+    int own = 0, painted = 0;
+    for (uint32_t seed = 1; seed <= 200; seed++) {
+        const CarPaint *p[RACE_SLOTS];
+        for (int slot = 0; slot < RACE_SLOTS; slot++) {
+            p[slot] = car_paint_traffic(seed, slot);
+            CHECK(p[slot] == car_paint_traffic(seed, slot));   /* the same race, the same colours */
+            if (p[slot] == NULL) own++; else painted++;
+            for (int other = 0; other < slot; other++) CHECK(p[slot] != p[other]);   /* no two cars of a race alike */
+        }
+    }
+    CHECK(own > 0 && painted > own);   /* some keep the factory colour, most do not */
+    int differs = 0;
+    for (int slot = 0; slot < RACE_SLOTS; slot++) differs |= car_paint_traffic(1, slot) != car_paint_traffic(2, slot);
+    CHECK(differs);
+}
+
 /* port (replay colours): a replay's paint comes back as it was where this machine can show it, else the car's own; nothing recorded leaves the pick to the rules */
 static void replayed(void)
 {
@@ -294,6 +316,7 @@ int main(void)
     rgb_words();
     replayed();
     race_cars();
+    traffic();
     test_stage_seed();
     test_the_catalogue_black();
     test_the_added_black();

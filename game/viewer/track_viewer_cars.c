@@ -109,7 +109,7 @@ static const char *skin_masks(int slot)
 }
 
 /* port: the slot's car file as the livery, paint and lamps masks leave it, before the loader reads it. */
-static void drive_load_textures(const RaceState *race, int slot, const char *stem, size_t size)
+static void drive_load_textures(const RaceState *race, int slot, const char *stem, size_t size, const CarPaint *traffic)
 {
     shine_class_drop_slot(slot);
     if (drive_cars.file[slot] != NULL && drive_cars.skin[slot].skin_dir[0] != '\0')   /* port (dep59): an added car's skin, before anything reads its colours */
@@ -143,6 +143,12 @@ static void drive_load_textures(const RaceState *race, int slot, const char *ste
             const int flat = drive_livery_flat_paint(car_registry_stem(drive_cars.model[slot]), drive_cars.file[slot], size, drive_cars.paint[slot]);
             if (flat > 0) port_log_detail("car_paint: slot %d %s: %d flat colour references take the paint\n", slot, stem, flat);
         }
+    }
+    if (drive_cars.file[slot] != NULL && traffic != NULL) {   /* port (traffic colours): a traffic car in its race's colour, the masks' fixed black as on an added car */
+        const uint8_t black[3] = CAR_PAINT_ADDED_BLACK;
+        drive_livery_black(stem, NULL, drive_cars.file[slot], size, black);
+        const int n = drive_livery_paint(stem, drive_cars.file[slot], size, traffic->rgb);
+        port_log_detail("traffic_paint: slot %d %s painted %d,%d,%d (%d body texels)\n", slot, stem, traffic->rgb[0], traffic->rgb[1], traffic->rgb[2], n);
     }
     if (drive_cars.file[slot] != NULL && port_settings_load().profile == PROFILE_RESTOMOD && port_emissive_lamps()) {   /* port (Restomod): a car with masks lights its brake lamps by the masks alone, not by palette entry 0xfe (Stock and Restored keep the exe's) */
         const int n = drive_livery_unlamp(stem, skin_masks(slot), drive_cars.file[slot], size);
@@ -187,6 +193,7 @@ const CarPdn *drive_load(void *user, Car *car, RaceState *race)
     char dir[CAR_LOAD_PATH], path[CAR_LOAD_PATH], stem[16];
     snprintf(dir, sizeof dir, "%s/SIMDATA/CARFAMS/", drive_cars.data_root);
     const int police = car_load_is_police(race, slot);
+    const int is_traffic = car_paint_is_traffic(race->models[slot]);   /* before car_load_path, which leaves the police's model in the traffic's range */
     if (!car_load_path(car, race, dir, path, stem)) return NULL;
     char sound_stem[16];
     snprintf(sound_stem, sizeof sound_stem, "%s", stem);
@@ -206,7 +213,9 @@ const CarPdn *drive_load(void *user, Car *car, RaceState *race)
         const int real = car_paint_race_car(m);
         if (real >= 0 && real < CAR_MODELS) slot_colours(slot, real);
     }
-    drive_load_textures(race, slot, stem, size);
+    const CarPaint *traffic = is_traffic && drive_cars.colours.on && port_settings_load().profile == PROFILE_RESTOMOD
+        ? car_paint_traffic(drive_cars.colours.traffic_seed, slot) : NULL;
+    drive_load_textures(race, slot, stem, size, traffic);
     drive_cars.dressed[slot] = look >= 0;
     const int32_t model = race->models[slot];
     if (look >= 0) race->models[slot] = HUMANS_SET;   /* port (police_car): the added car's tyres are bound as a racer's (the police car's file has its wheels painted on) */
@@ -370,6 +379,7 @@ void rival_liveries(const RaceField *field, int player, const char *track, int r
     int player_paint = player_car >= 0 && player_car < CAR_PAINT_SLOTS ? extras.car_paint[player_car] : PAINT_OWN;
     if ((player_paint == PAINT_SECOND && settings.psx_dir[0] == '\0') || player_paint >= PAINT_CATALOGUE + car_paint_count(player_car))
         player_paint = PAINT_OWN;   /* a choice the files or the table no longer have */
+    drive_cars.colours.traffic_seed = field->seed;   /* the race's own: a replay recorded it, a link race shares it */
     drive_cars.colours.on = 1, drive_cars.colours.seed = paint_seed, drive_cars.colours.player_slot = player;
     drive_cars.colours.player_car = player_car, drive_cars.colours.player_paint = player_paint, drive_cars.colours.racers = field->racers;
     const SessionRules *host = drive_link_on ? session_rules_active() : NULL;
