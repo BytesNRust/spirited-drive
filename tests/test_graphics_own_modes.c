@@ -5,7 +5,7 @@
 /* what each mode holds: dimmed, not changed; Stock leaves only Full Screen, Scaling and the view distance without Ultra */
 static void test_the_mode_holds_its_rows(void)
 {
-    static const int STOCK_HELD[] = { GRAPHICS_OWN_PERSPECTIVE, GRAPHICS_OWN_FILTER, GRAPHICS_OWN_FOG, GRAPHICS_OWN_LIGHT, GRAPHICS_OWN_FOV, GRAPHICS_OWN_FORMAT, GRAPHICS_OWN_REFRESH,
+    static const int STOCK_HELD[] = { GRAPHICS_OWN_PERSPECTIVE, GRAPHICS_OWN_FILTER, GRAPHICS_OWN_FOG, GRAPHICS_OWN_LIGHT, GRAPHICS_OWN_EFFECTS, GRAPHICS_OWN_FOV, GRAPHICS_OWN_FORMAT, GRAPHICS_OWN_REFRESH,
                                       GRAPHICS_OWN_BANDS, GRAPHICS_OWN_SCALE };
     static const int RESTORED_FREE[] = { GRAPHICS_OWN_FORMAT, GRAPHICS_OWN_REFRESH, GRAPHICS_OWN_SCALING, GRAPHICS_OWN_BANDS };
     for (size_t i = 0; i < sizeof STOCK_HELD / sizeof STOCK_HELD[0]; i++) {

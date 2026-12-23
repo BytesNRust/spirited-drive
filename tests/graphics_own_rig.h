@@ -260,10 +260,10 @@ static inline int32_t f_deadline_passed(void *ctx)
  * numbers are the settings' own, so the second page's four are the ones after the first page's eleven, not four more
  * after them. */
 static const char *const LABEL[] = { "Perspective Correction", "Texture Filter", "View Distance", "Distance Fog",
-                                     "Light Effects", "Field Of View", "Screen Format", "Refresh Rate", "Full Screen",
+                                     "Light Effects", "Effects", "Field Of View", "Screen Format", "Refresh Rate", "Full Screen",
                                      "Scaling", "Render Threads", "Render Scale" };
 static const int LABEL_ROW[] = { GRAPHICS_OWN_PERSPECTIVE, GRAPHICS_OWN_FILTER, GRAPHICS_OWN_VIEW, GRAPHICS_OWN_FOG,
-                                 GRAPHICS_OWN_LIGHT, GRAPHICS_OWN_FOV, GRAPHICS_OWN_FORMAT, GRAPHICS_OWN_REFRESH,
+                                 GRAPHICS_OWN_LIGHT, GRAPHICS_OWN_EFFECTS, GRAPHICS_OWN_FOV, GRAPHICS_OWN_FORMAT, GRAPHICS_OWN_REFRESH,
                                  GRAPHICS_OWN_FULLSCREEN, GRAPHICS_OWN_SCALING, GRAPHICS_OWN_BANDS, GRAPHICS_OWN_SCALE };
 static inline int row_of(const char *text)
 {

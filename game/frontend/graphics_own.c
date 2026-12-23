@@ -1,7 +1,7 @@
 /* port: the Graphics screen, the port's own; see graphics_own.h. Its loop is EXTRAS' page logic (extras_menu.c) over the
  * same ops as graphics_menu.c (00423d28): the arrows move, Space / Enter / the left button choose, Escape cancels,
  * the idle deadline and the right button leave. What is new is the background (the clean one, composed once at run
- * time), the title, the rows, which are all text over it: the twelve settings on one page. */
+ * time), the title, the rows, which are all text over it: the thirteen settings on one page. */
 #include "game/frontend/graphics_own.h"
 
 #include "core/formats/fsh.h"
@@ -26,13 +26,14 @@ enum { ROW_IDS = GRAPHICS_OWN_ROWS };
 static const char *const LABEL[ROW_IDS] = {
     [GRAPHICS_OWN_PERSPECTIVE] = "Perspective Correction", [GRAPHICS_OWN_FILTER] = "Texture Filter",
     [GRAPHICS_OWN_VIEW] = "View Distance", [GRAPHICS_OWN_FOG] = "Distance Fog", [GRAPHICS_OWN_LIGHT] = "Light Effects",
+    [GRAPHICS_OWN_EFFECTS] = "Effects",
     [GRAPHICS_OWN_FOV] = "Field Of View", [GRAPHICS_OWN_FORMAT] = "Screen Format", [GRAPHICS_OWN_REFRESH] = "Refresh Rate",
     [GRAPHICS_OWN_FULLSCREEN] = "Full Screen", [GRAPHICS_OWN_SCALING] = "Scaling", [GRAPHICS_OWN_BANDS] = "Render Threads",
     [GRAPHICS_OWN_SCALE] = "Render Scale",
 };
 /* the file key that says whether a row is free in the mode (port_profile_key_free); the view distance is config.dat's, free in every mode (Ultra is view_ultra's) */
 static const char *const ROW_KEY[GRAPHICS_OWN_SETTINGS] = {
-    [GRAPHICS_OWN_PERSPECTIVE] = "perspective", [GRAPHICS_OWN_FILTER] = "texture_filter", [GRAPHICS_OWN_VIEW] = NULL, [GRAPHICS_OWN_FOG] = "fog", [GRAPHICS_OWN_LIGHT] = "light_effects",
+    [GRAPHICS_OWN_PERSPECTIVE] = "perspective", [GRAPHICS_OWN_FILTER] = "texture_filter", [GRAPHICS_OWN_VIEW] = NULL, [GRAPHICS_OWN_FOG] = "fog", [GRAPHICS_OWN_LIGHT] = "light_effects", [GRAPHICS_OWN_EFFECTS] = "sparks",
     [GRAPHICS_OWN_FOV] = "fov_adjust", [GRAPHICS_OWN_FORMAT] = "format", [GRAPHICS_OWN_REFRESH] = "refresh_hz", [GRAPHICS_OWN_FULLSCREEN] = "fullscreen", [GRAPHICS_OWN_SCALING] = "scale",
     [GRAPHICS_OWN_BANDS] = "render_bands", [GRAPHICS_OWN_SCALE] = "render_scale",
 };
@@ -41,20 +42,20 @@ static const char *const FORMAT_TEXT[SCREEN_FORMATS] = { "4:3", "16:9", "21:9", 
 static const int REFRESH[5] = { 30, 60, 120, 144, PORT_REFRESH_AUTO };   /* 30: the exe's own 30 steps a second, drawn once each; Auto: the display's rate */
 
 /* The rows' place. The exe's own bands (00423c10 / 00423c20 and graphics_menu.c's copies of them) are about 53 apart,
- * with Done and Cancel in 0x1a4..0x1e0. Twelve settings do not fit at that pitch -- 0x1e0 is the bottom of the screen
- * -- so all twelve share the space between the title and Done's band at one pitch, 26 pixels: the first label at
- * y 115 and the last at 401, whose band ends at 0x1a3, one pixel above the buttons' band. The x's are the exe's: the
+ * with Done and Cancel in 0x1a4..0x1e0. Thirteen settings do not fit at that pitch -- 0x1e0 is the bottom of the screen
+ * -- so all thirteen share the space between the title and Done's band at one pitch, 24 pixels: the first label at
+ * y 113 and the last at 401, whose band ends at 0x1a3, one pixel above the buttons' band. The x's are the exe's: the
  * wide 0x280 for the settings, and its 0x140 / 0x145 corners for the two buttons, which are the background's own
  * words (config_bgnd.c's CORNERS). */
 enum { WIDE = 0x280 };
-static const int16_t POINTER_X[ROW_IDS] = { 230, 230, 230, 230, 230, 230, 230, 230, 230, 230, 230, 230, 60, 565 };
-static const int16_t POINTER_Y[ROW_IDS] = { 125, 151, 177, 203, 229, 255, 281, 307, 333, 359, 385, 411, 445, 445 };
-static const int16_t BAND_LEFT[ROW_IDS] = { 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0x145 };
-static const int16_t BAND_RIGHT[ROW_IDS] = { WIDE, WIDE, WIDE, WIDE, WIDE, WIDE, WIDE, WIDE, WIDE, WIDE, WIDE, WIDE, 0x140, WIDE };
-static const int16_t BAND_TOP[ROW_IDS] = { 0x0, 0x83, 0x9d, 0xb7, 0xd1, 0xeb, 0x105, 0x11f, 0x139, 0x153, 0x16d, 0x187, 0x1a4, 0x1a4 };
-static const int16_t BAND_BOTTOM[ROW_IDS] = { 0x83, 0x9d, 0xb7, 0xd1, 0xeb, 0x105, 0x11f, 0x139, 0x153, 0x16d, 0x187, 0x1a3, 0x1e0, 0x1df };
+static const int16_t POINTER_X[ROW_IDS] = { 230, 230, 230, 230, 230, 230, 230, 230, 230, 230, 230, 230, 230, 60, 565 };
+static const int16_t POINTER_Y[ROW_IDS] = { 123, 147, 171, 195, 219, 243, 267, 291, 315, 339, 363, 387, 411, 445, 445 };
+static const int16_t BAND_LEFT[ROW_IDS] = { 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0x145 };
+static const int16_t BAND_RIGHT[ROW_IDS] = { WIDE, WIDE, WIDE, WIDE, WIDE, WIDE, WIDE, WIDE, WIDE, WIDE, WIDE, WIDE, WIDE, 0x140, WIDE };
+static const int16_t BAND_TOP[ROW_IDS] = { 0x0, 0x7f, 0x97, 0xaf, 0xc7, 0xdf, 0xf7, 0x10f, 0x127, 0x13f, 0x157, 0x16f, 0x187, 0x1a4, 0x1a4 };
+static const int16_t BAND_BOTTOM[ROW_IDS] = { 0x7f, 0x97, 0xaf, 0xc7, 0xdf, 0xf7, 0x10f, 0x127, 0x13f, 0x157, 0x16f, 0x187, 0x1a3, 0x1e0, 0x1df };
 /* the labels' y: ten below each band's top, and ten below every label the pointer, the bands' own pitch apart */
-static const int16_t TEXT_Y[ROW_IDS] = { 115, 141, 167, 193, 219, 245, 271, 297, 323, 349, 375, 401, 438, 438 };
+static const int16_t TEXT_Y[ROW_IDS] = { 113, 137, 161, 185, 209, 233, 257, 281, 305, 329, 353, 377, 401, 438, 438 };
 
 static int wrap(int value, int direction, int count)
 {
@@ -123,6 +124,7 @@ int graphics_own_live_in_race(int setting, int16_t view, int ultra)
     case GRAPHICS_OWN_VIEW:
         return !(ultra && view == 0);
     case GRAPHICS_OWN_LIGHT:   /* the light effects is read when the race starts (port_light_effects, port_car_soft_shadow) */
+    case GRAPHICS_OWN_EFFECTS:   /* and so are the sparks and the vapour (their tick hook is set then) */
         return 0;
     default:
         return 1;
@@ -161,6 +163,13 @@ static void step_light(PortSettings *s)
     s->light_effects = s->car_soft_shadow = on;
 }
 
+/* sparks and exhaust_vapour together, the same way */
+static void step_effects(PortSettings *s)
+{
+    const int on = !(s->sparks && s->exhaust_vapour);
+    s->sparks = s->exhaust_vapour = on;
+}
+
 void graphics_own_step(PortSettings *s, int setting, int direction, ScreenFormat fullscreen_format)
 {
     switch (setting) {
@@ -197,6 +206,9 @@ void graphics_own_step(PortSettings *s, int setting, int direction, ScreenFormat
     case GRAPHICS_OWN_SCALE:
         step_scale(s, direction);
         break;
+    case GRAPHICS_OWN_EFFECTS:
+        step_effects(s);
+        break;
     case GRAPHICS_OWN_LIGHT:
         step_light(s);
         break;
@@ -209,6 +221,7 @@ void graphics_own_step(PortSettings *s, int setting, int direction, ScreenFormat
 void graphics_own_value(const PortSettings *s, int setting, char out[16])
 {
     switch (setting) {
+    case GRAPHICS_OWN_EFFECTS: snprintf(out, 16, "%s", s->sparks && s->exhaust_vapour ? "On" : "Off"); break;
     case GRAPHICS_OWN_LIGHT: snprintf(out, 16, "%s", s->light_effects && s->car_soft_shadow ? "On" : "Off"); break;
     case GRAPHICS_OWN_PERSPECTIVE: snprintf(out, 16, "%s", s->perspective ? "On" : "Off"); break;
     case GRAPHICS_OWN_FILTER: snprintf(out, 16, "%s", s->texture_filter ? "On" : "Off"); break;
