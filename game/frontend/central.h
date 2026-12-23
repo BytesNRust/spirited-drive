@@ -149,6 +149,9 @@ typedef struct ControlCentralOps {
     /* port (online): an internet race's invitation (central_invite.h). `show` 0: 1 when this machine hosts one (the INVITE... button is
      * drawn); 1: its box shown again, the invitation on the clipboard again. NULL: no button. */
     int32_t (*invite)(void *ctx, int32_t show);
+    /* port: the picture of one of the port's tournaments for the tournament card (the rival card's place), as load_added_card's bank; 0 when
+     * it has none, and the CD's card is drawn. NULL: the CD's card. */
+    int32_t (*load_cup_card)(void *ctx, const char *id, const uint8_t palette[768]);
 } ControlCentralOps;
 
 /* The globals 00432ff4 reads and writes; a pointer is written, a value only read. */

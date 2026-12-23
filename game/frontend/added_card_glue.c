@@ -9,6 +9,7 @@
 #include "game/frontend/ea_lib.h"
 #include "game/platform/platform.h"
 #include "game/race/car_registry.h"
+#include "game/sys/data_path.h"
 #include "game/sys/resource.h"
 #include "game/sys/track_registry.h"
 #include "game/sys/port_log.h"
@@ -114,6 +115,37 @@ int32_t cg_load_added_card(void *ctx, int car, int rival, const uint8_t palette[
         return 0;
     }
     return ea_bank_put(bank, size, rival ? "an added car's rival card" : "an added car's card");
+}
+
+/* one of our tournaments' picture (data/tournament_cards/<id>.png, the rival card's size); 0 when the port's data has none */
+int32_t cg_load_cup_card(void *ctx, const char *id, const uint8_t palette[768])
+{
+    (void)ctx;
+    char relative[64], found[DATA_PATH_CANDIDATES][DATA_PATH_MAX];
+    snprintf(relative, sizeof relative, "tournament_cards/%s.png", id);
+    (void)data_path_candidates(relative, found);
+    PngImage img;
+    int have = 0;
+    for (int i = 0; i < DATA_PATH_CANDIDATES && !have; i++) {
+        if (found[i][0] == '\0' || !data_path_exists(found[i])) continue;
+        size_t size = 0;
+        uint8_t *data = platform_read_file(found[i], &size);
+        have = data != NULL && png_read(data, size, &img) == PNG_OK;
+        platform_free_file(data);
+    }
+    if (!have) return 0;
+    uint8_t usable[256];
+    memset(usable, 1, sizeof usable);
+    usable[POINTER_COLOUR] = usable[SEE_THROUGH] = 0;   /* the screen's own */
+    char why[160];
+    size_t size = 0;
+    uint8_t *const bank = added_card_bank(&img, 1, 0, palette, usable, &size, why, sizeof why);
+    png_free(img.pixels);
+    if (bank == NULL) {
+        port_log("tournament: %s: %s\n", id, why);
+        return 0;
+    }
+    return ea_bank_put(bank, size, "a tournament's card");
 }
 
 /* an added track's card: its folder's card.png (ADDED_TRACK_W x ADDED_TRACK_H), or the flat card, its name over it unless card_name=off */
