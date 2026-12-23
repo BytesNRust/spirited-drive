@@ -6,6 +6,9 @@
 #include "formats/car_paint.h"
 #include "car_race.h"
 #include "mask_changes.h"
+#include "tweak.h"
+#include "formats/car_pipes.h"
+#include "studio/fsio.h"
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -117,6 +120,17 @@ static int colors_state(const App *a, Plan *p, char **out, char *before, char *a
     return COLORS_CHANGED;
 }
 
+/* the card's exhaust pipes against the repo's car_pipes/<folder>.txt: 1 with the value in `value` and the file in `path` when the card has pipes the repo has not (colors_state has refused an unsaved card) */
+static int pipes_state(const App *a, const Plan *p, char *value, size_t cap, char *path, size_t path_cap)
+{
+    if (a->car.masks_only || a->edit.now.value[CE_PIPES][0] == '\0') return 0;
+    CarPipes card;
+    char had[CAR_PIPES_TEXT_MAX] = "";
+    if (!car_pipes_parse(a->edit.now.value[CE_PIPES], &card) || !car_pipes_format(&card, value, cap)) return 0;
+    snprintf(path, path_cap, "%s/car_pipes/%s.txt", app_repo_data(a), p->car->folder);
+    return !tweak_pipes_read(path, had, sizeof had) || strcmp(had, value) != 0;
+}
+
 /* the car's and the dash's changed and new files; 0 with the reason */
 static int compare_all(const Plan *p, MaskChanges *changes, MaskChanges *dash, char *why, size_t why_cap)
 {
@@ -144,7 +158,9 @@ int app_car_copy_ask(App *a)
     free(table);
     if (state < 0) return snprintf(a->status, sizeof a->status, "copy to game repo: %s", why), 0;
     skipped_note(&p, note, sizeof note);
-    if (changes.changed + changes.added + dash.changed + dash.added == 0 && state == COLORS_SAME) return snprintf(a->status, sizeof a->status, "copy to game repo: every mask%s is the game repo's own, nothing to copy%s", p.stem != NULL && p.colours_skipped == 0 ? " and color" : "", note), 0;
+    char pipes[CAR_PIPES_TEXT_MAX], pipes_path[APP_PATH + 64];
+    const int pipes_new = pipes_state(a, &p, pipes, sizeof pipes, pipes_path, sizeof pipes_path);
+    if (changes.changed + changes.added + dash.changed + dash.added == 0 && state == COLORS_SAME && !pipes_new) return snprintf(a->status, sizeof a->status, "copy to game repo: every mask%s is the game repo's own, nothing to copy%s", p.stem != NULL && p.colours_skipped == 0 ? " and color" : "", note), 0;
     a->publish_text[0] = '\0';
     if (changes.changed + changes.added > 0) mask_changes_text(&changes, p.car->folder, a->publish_text, sizeof a->publish_text);
     if (dash.changed + dash.added > 0) {
@@ -161,6 +177,10 @@ int app_car_copy_ask(App *a)
         char diff[1024];
         colour_row_diff(before, after, diff, sizeof diff);
         snprintf(a->publish_text + used, sizeof a->publish_text - used, "%score/formats/car_paint.c, the row of %s:\n%s  was: %s\n  now: %s\n", used > 0 ? "\n" : "", p.stem, diff, before, after);
+    }
+    if (pipes_new) {
+        const size_t used = strlen(a->publish_text);
+        snprintf(a->publish_text + used, sizeof a->publish_text - used, "%scar_pipes/%s.txt:\n  pipes=%s\n", used > 0 ? "\n" : "", p.car->folder, pipes);
     }
     a->publish_car = 1;
     a->publish_dialog = 1;
@@ -194,12 +214,24 @@ int app_car_copy(App *a)
         colours = 1;
     }
     free(table);
+    char pipes[CAR_PIPES_TEXT_MAX], pipes_path[APP_PATH + 64];
+    const int pipes_new = pipes_state(a, &p, pipes, sizeof pipes, pipes_path, sizeof pipes_path);
+    if (pipes_new) {
+        char body[CAR_PIPES_TEXT_MAX + 16];
+        ExchangeError err;
+        const int n = snprintf(body, sizeof body, "pipes=%s\n", pipes);
+        if (!fsio_write_file(pipes_path, (const uint8_t *)body, (size_t)n, 1, &err)) return snprintf(a->status, sizeof a->status, "copy to game repo: cannot write %s", pipes_path), 0;
+    }
     char where[APP_PATH + 64] = "";
     if (colours) snprintf(where, sizeof where, ", and the colors into %s", path);
     char dash_where[APP_PATH + 64] = "";
     if (dash_written > 0) snprintf(dash_where, sizeof dash_where, ", %d dash file%s into %s", dash_written, dash_written == 1 ? "" : "s", p.dash_repo);
     if (written > 0 || p.project[0] != '\0') snprintf(a->status, sizeof a->status, "copied to the game repo: %d mask%s written into %s%s%s", written, written == 1 ? "" : "s", p.repo, dash_where, where);
     else if (dash_written > 0) snprintf(a->status, sizeof a->status, "copied to the game repo: %d dash file%s written into %s%s", dash_written, dash_written == 1 ? "" : "s", p.dash_repo, where);
-    else snprintf(a->status, sizeof a->status, "copied to the game repo: the colors written into %s", path);
+    else if (colours) snprintf(a->status, sizeof a->status, "copied to the game repo: the colors written into %s", path);
+    if (pipes_new) {
+        const size_t used = written > 0 || dash_written > 0 || colours || p.project[0] != '\0' ? strlen(a->status) : 0;
+        snprintf(a->status + used, sizeof a->status - used, "%sthe exhaust pipes into %s", used > 0 ? ", and " : "copied to the game repo: ", pipes_path);
+    }
     return 1;
 }
