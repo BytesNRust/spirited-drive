@@ -30,7 +30,8 @@ grep -q '^race end: Stopped.' "$work/log" || fail "Stop did not end the game: $(
 mkdir -p "$work/prefs" || exit 1
 drive() { TNFS_STUDIO_PREFS="$work/prefs" studio "$track" --game "$tnfs" --cd "$orig" --port-data "$data" --frames 2 --steps drive-open,drive-start,poll-wait:30,race-stop,drive-wait:6000; }
 drive || fail "Drive, keeping settings: $(cat "$work/log")"
-[ -s "$work/prefs/game-settings/config.dat" ] || fail "the game's settings were not kept after the drive: $(ls -R "$work/prefs"; tail -20 "$work/log")"
+# nothing changed in that drive: Studio gets no settings of its own (the game's own rewrites are no change)
+[ ! -e "$work/prefs/game-settings/config.dat" ] && [ ! -e "$work/prefs/game-settings/restomod.cfg" ] || fail "an unchanged drive left Studio with settings of its own: $(ls -R "$work/prefs"; cat "$work/prefs/game-settings/restomod.cfg")"
 
 studio "$track" --frames 2 --steps drive-open,drive-print || fail "Drive again: $(cat "$work/log")"
 grep -q '^drive choice: track=loop own=1 car=0 own=0 night=1 tested=1' "$work/log" || fail "the kept choice (and the Tested build) did not come back: $(grep '^drive' "$work/log")"
