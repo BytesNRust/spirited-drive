@@ -32,5 +32,15 @@ TNFS_JOB_SLOW_MS=4000 TNFS_STATUS_STALLS=1 run "source:od1:good,ui-click:origin_
 grep -q "1 car imported from Over Drivin'" "$work/log" || fail "the slow import did not end: $(tail -12 "$work/log")"
 grep -E "stopped( the window)? for ([4-9]|[1-9][0-9])" "$work/log" && fail "the window stopped drawing while the car was imported"
 
+# a car whose dashboard the disc has comes in with its own cockpit, and the slow one above (no measures) keeps the donor's
+[ -z "$(find "$work/ws/cars/od1-good" -name '*DH.FSH')" ] || fail "a car with no measures got a cockpit"
+run "source:od1:cab,ui-click:origin_import,patience:30,ui-click:import_tab_od1,patience:30,ui-click:od1_row_0,ui-click:od1_go,patience:600,status,ui-click:import_close" || fail "the import with a cockpit: $(tail -5 "$work/log")"
+kit="$work/ws/cars/od1-bcnr"
+for d in DASH GDASH; do
+    for e in FSH FMM; do
+        [ -n "$(find "$kit/SIMDATA/$d" -name "*DH.$e" 2>/dev/null)" ] || fail "no $d cockpit .$e in the project: $(ls -R "$kit" 2>&1 | head -20; tail -3 "$work/log")"
+    done
+done
+
 [ "$failures" = 0 ] && echo "editor_import_od1: ok"
 [ "$failures" = 0 ]
