@@ -1,5 +1,5 @@
 #!/bin/sh
-# The Live view of a whole track: a copy of a CD track and an imported one have the window too. Started, the game's picture in it, the camera moved along the road, the files
+# The Live view of a whole track: a copy of a CD track and an imported one have the window too. Started, the game's picture in it, the camera moved along the road, turned and wheeled with the mouse, the files
 # changed and shown again with Show changes, stopped, nothing left. The copy needs the player's game files (original/): skipped without them.
 # usage: editor_live_view_kit.sh EDITOR GAME TEST_IMPORT REPO
 . "$(dirname "$0")/editor_headless_common.sh"
@@ -16,6 +16,19 @@ run --steps "ui-click:origin_clone,patience:10,ui-click:wizard_track,patience:5,
 [ -f "$ws/tracks/my-copy/mod.ini" ] || fail "no copy made"
 
 look="ui-focus:Live view,patience:5,ui-click:live_start,live-wait,patience:10,live-wait,live-print"
+# the mouse moves the camera here as on a track drawn in Studio: a drag turns it (no click), it stays free along the road, and Follow the point goes back
+run "$ws/tracks/my-copy" --steps "$look,ui-span:live_picture,0.3,0.45,live-wait,patience:10,live-wait,live-print,ui-at:live_along,0.5,patience:5,live-wait,patience:10,live-wait,live-print,ui-wheel:live_picture,2,live-wait,patience:10,live-wait,live-print,ui-click:live_follow,live-wait,patience:10,live-wait,live-print,ui-click:live_stop,patience:5" ||
+    fail "Camera on a copy: $(tail -5 "$work/log")"
+sed -n 's/^live: //p' "$work/log" >"$work/live"
+{ read -r _; read -r turned; read -r moved; read -r closer; read -r followed; } <"$work/live"
+case $turned in *" cam=free picks=0 "*) ;; *) fail "a drag turns the camera: $turned" ;; esac
+case $moved in *" cam=free "*) ;; *) fail "the camera stays free along the road: $moved" ;; esac
+[ "${moved##* frames=}" != "${turned##* frames=}" ] || fail "moving the free camera along drew no new picture: $moved"
+case $closer in *" cam=free "*) ;; *) fail "the wheel: $closer" ;; esac
+[ "${closer##* frames=}" != "${moved##* frames=}" ] || fail "the wheel drew no new picture: $closer"
+case $followed in *" cam=follow "*) ;; *) fail "back to the road: $followed" ;; esac
+[ "${followed##* frames=}" != "${closer##* frames=}" ] || fail "Follow drew no new picture: $followed"
+
 run "$ws/tracks/my-copy" --steps "$look,ui-at:live_along,0.5,patience:5,live-wait,live-print,ui-click:live_reload,patience:5,live-wait,patience:10,live-wait,live-print,ui-click:live_stop,patience:5,live-print" ||
     fail "Live view of a copy: $(tail -5 "$work/log")"
 sed -n 's/^live: //p' "$work/log" >"$work/live"

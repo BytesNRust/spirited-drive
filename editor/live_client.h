@@ -30,6 +30,9 @@ typedef struct {
     int pick_kind, pick_node, pick_column, pick_object;   /* game/race/view_pick_id.h: ViewPickId's fields */
     unsigned refused;      /* tracks the game could not read */
     int nodes;             /* the road's nodes, told once the track is loaded; 0 until then */
+    int at_node;           /* the last node asked about with live_client_at and answered, -1 none yet; then where it is (16.16 metres) and the road's heading there */
+    int32_t at_pos[3];
+    int at_heading;
 } LiveClient;
 
 /* `c` all zero or stopped. `base` is the environment it starts from (NULL terminated, NULL for none): its TNFS_* and SDL_* are dropped. 1, or 0 with `why`. */
@@ -40,6 +43,7 @@ int live_client_poll(LiveClient *c);
 int live_client_frame(LiveClient *c, uint8_t *rgb, size_t cap, int *w, int *h);
 /* the commands: 0 when the game takes no more. Positions are 16.16 metres, angles 0x1000000 a turn, the lane offset right positive. */
 int live_client_chase(LiveClient *c, int32_t node, int32_t lane);
+int live_client_at(LiveClient *c, int32_t node);   /* where the node is, in at_* */
 int live_client_cam(LiveClient *c, int32_t x, int32_t y, int32_t z, int32_t yaw, int32_t pitch);
 int live_client_tri(LiveClient *c, const void *tri, size_t size);   /* the whole TRI */
 int live_client_settle(LiveClient *c);                              /* make the light again */

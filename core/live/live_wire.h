@@ -16,6 +16,7 @@ typedef enum {
     LIVE_LIGHT,     /* data: the track_light text */
     LIVE_TOD,       /* v: the time of day */
     LIVE_PICK,      /* v: x, y in the frame's pixels */
+    LIVE_AT,        /* v: node; answered "live:at <node> <x> <y> <z> <heading>" (16.16 metres, the road's 0x4000 a turn), nothing drawn */
     LIVE_QUIT
 } LiveType;
 

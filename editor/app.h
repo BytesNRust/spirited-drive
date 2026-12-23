@@ -290,6 +290,7 @@ typedef struct {
     char live_dir[APP_PATH];     /* the project it was started on */
     unsigned long long live_road;   /* the trace it was last told, hashed */
     int live_node;               /* the node its camera follows, -1 none told yet */
+    int live_at_asked;           /* of a whole or imported track: the node the game was last asked where it is */
     unsigned live_frames;        /* the game's frames seen */
     unsigned live_asked, live_picked;   /* clicks on the picture sent to the game, answers taken */
     int live_free;               /* the Live view shows the orbit's camera, not the one behind the selected node */

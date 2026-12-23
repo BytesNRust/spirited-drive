@@ -30,7 +30,7 @@ static void numbers(uint8_t type, const int32_t *v, int n)
 
 static void whole_commands(void)
 {
-    static const int32_t cam[6] = { 1, -2, 3, 4, -5, 70 }, chase[2] = { 56, -1 }, pick[2] = { 640, 360 }, tod[1] = { 2 };
+    static const int32_t cam[6] = { 1, -2, 3, 4, -5, 70 }, chase[2] = { 56, -1 }, pick[2] = { 640, 360 }, tod[1] = { 2 }, at[1] = { 1039 };
     used = 0;
     numbers(LIVE_CAM, cam, 6);
     numbers(LIVE_CHASE, chase, 2);
@@ -38,6 +38,7 @@ static void whole_commands(void)
     frame(LIVE_LIGHT, "sun=1\n", 6);
     numbers(LIVE_TOD, tod, 1);
     numbers(LIVE_PICK, pick, 2);
+    numbers(LIVE_AT, at, 1);
     frame(LIVE_QUIT, NULL, 0);
     LiveStream s = { 0 };
     LiveCommand c;
@@ -61,6 +62,9 @@ static void whole_commands(void)
     CHECK_EQ_INT(live_stream_next(&s, &c), 1);
     CHECK_EQ_INT(c.type, LIVE_PICK);
     CHECK_EQ_INT(c.v[1], 360);
+    CHECK_EQ_INT(live_stream_next(&s, &c), 1);
+    CHECK_EQ_INT(c.type, LIVE_AT);
+    CHECK_EQ_INT(c.v[0], 1039);
     CHECK_EQ_INT(live_stream_next(&s, &c), 1);
     CHECK_EQ_INT(c.type, LIVE_QUIT);
     CHECK_EQ_INT(live_stream_next(&s, &c), 0);

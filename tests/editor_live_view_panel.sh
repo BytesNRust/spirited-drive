@@ -26,6 +26,7 @@ case $aimed in *" picks=2 kind=0 "*) fail "the turned camera does not look at th
 case $closer in *" cam=free "*) ;; *) fail "the wheel: $closer" ;; esac
 [ "${closer##* frames=}" != "${aimed##* frames=}" ] || fail "the wheel drew no new picture: $closer"
 case $followed in *" cam=follow "*) ;; *) fail "back to the point: $followed" ;; esac
+[ "${followed##* frames=}" != "${closer##* frames=}" ] || fail "Follow the point drew no new picture: $followed"
 case $stopped in "off "*) ;; *) fail "stopped: $stopped" ;; esac
 [ -z "$(find "$work/tmp" -maxdepth 1 -name 'studio-race-*')" ] || fail "the scratch folder is left behind"
 
