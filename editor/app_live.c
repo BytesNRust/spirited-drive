@@ -166,6 +166,7 @@ int app_live_poll(App *a, double now)
             if ((node != a->live_node || memcmp(cam, a->live_cam, sizeof cam) != 0) && live_client_cam(&a->live.client, cam[0], cam[1], cam[2], cam[3], cam[4])) {
                 a->live_node = node;
                 memcpy(a->live_cam, cam, sizeof cam);
+                a->live_chased = a->live.client.frames;   /* live-wait: the picture of this camera is a later one */
             }
         }
     }
