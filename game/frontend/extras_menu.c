@@ -52,7 +52,7 @@ enum { BUTTON_Y = 445, DONE_X = 40, CANCEL_RIGHT = 600, DONE_X1 = 0x141, CANCEL_
 const ExtrasScreen EXTRAS_SCREEN[EXTRAS_SCREENS] = {
     { "Cheats", 5, { ROW_EXPLODE, ROW_NITRO, ROW_TURBO, ROW_WARRIOR, ROW_LUNAR_GRAVITY } },
     { "Unlocks and mods", 5, { ROW_RIVAL, ROW_LUNAR, ROW_UNLOCK, ROW_EXTRA_LIVERY, ROW_BODY_SHINE } },
-    { "Driving", 7, { ROW_UNITS, ROW_ASSISTS, ROW_DIFFICULTY, ROW_FOLLOW_CAMERA, ROW_TRAFFIC, ROW_POLICE, ROW_PURSUIT } },
+    { "Driving", 6, { ROW_UNITS, ROW_ASSISTS, ROW_DIFFICULTY, ROW_FOLLOW_CAMERA, ROW_TRAFFIC, ROW_POLICE } },
     { "Race screen", 7, { ROW_BUMPER_MIRROR, ROW_BUMPER_RADAR, ROW_REPLAY, ROW_MARKERS, ROW_STATS, ROW_DASH_BOX, ROW_TACH } },
     { "Miscellaneous", 6, { ROW_START, ROW_MOVIES, ROW_CARD_BADGES, ROW_PAD_KEYBOARD, ROW_STATISTICS, ROW_USAGE_ID } },
 };
@@ -75,7 +75,7 @@ static const char *const LABEL[EXTRAS_ROWS] = {
     "Warrior Rival Car", "Lunar Springs Track",
     "Unlock Level", "Car Colours", "Body shine",
     "Speed units", "No driving assists", "Bumper view mirror", "Exterior views police radar",
-    "Replay cameras in race mode", "Rival car markers", "3D render stats", "Right panel", "Rev counter", "360 Camera", "Difficulty", "Head-to-head traffic", "Head-to-head police", "Pursuit",
+    "Replay cameras in race mode", "Rival car markers", "3D render stats", "Right panel", "Rev counter", "360 Camera", "Difficulty", "Traffic", "Police",
     "Start Screen", "Intro video", "Card badges (track, car)", "On-screen keyboard", "Open the log folder", "Star us on GitHub", "Restore profile defaults", "Statistics", "New usage ID"
 };
 
@@ -85,7 +85,7 @@ static const char *const ROW_KEY[EXTRAS_ROWS] = {
     "warrior_rival", "lunar_springs",
     NULL, "extra_liveries", "paint_shine",
     "units", "no_assists", "bumper_mirror", "bumper_radar",
-    "replay_cameras", "car_markers", "stats_overlay", "dash_box", "tach", "follow_camera", "difficulty", "traffic_amount", "no_police", "pursuit",
+    "replay_cameras", "car_markers", "stats_overlay", "dash_box", "tach", "follow_camera", "difficulty", "traffic_amount", "no_police",
     "start", "no_movies", "card_badges", "pad_keyboard", NULL, NULL, NULL, "update_check", NULL
 };
 
@@ -107,12 +107,10 @@ static int *flag_of(PortExtras *e, int row)
     case ROW_MARKERS: return &e->car_markers;
     case ROW_STATS: return &e->stats_overlay;
     case ROW_FOLLOW_CAMERA: return &e->follow_camera;
-    case ROW_POLICE: return &e->no_police;
-    case ROW_PURSUIT: return &e->pursuit;
     case ROW_MOVIES: return &e->no_movies;
     case ROW_CARD_BADGES: return &e->card_badges;
     case ROW_PAD_KEYBOARD: return &e->pad_keyboard;
-    default: return NULL;   /* Lunar Gravity, Unlock Level, Speed units, Dash box, Difficulty, Traffic, Start Screen, Statistics: more values; the rest are actions */
+    default: return NULL;   /* Lunar Gravity, Unlock Level, Speed units, Dash box, Difficulty, Traffic, Police, Start Screen, Statistics: more values; the rest are actions */
     }
 }
 
@@ -183,6 +181,9 @@ static StartScreen start_stepped(StartScreen now, int step)
     return START_ORDER[(at + step + 3) % 3];
 }
 
+/* port: the one Police row over two keys: 0 Off (no_police), 1 Original, 2 Pursuit */
+static int police_of(const PortExtras *e) { return e->no_police ? 0 : e->pursuit ? 2 : 1; }
+
 static void value(PortExtras *e, int16_t unlock, int row, char out[16])
 {
     static const char *const START[3] = { "Game Mode", "Multiplayer", "Single player" };   /* by StartScreen; the row's order is START_ORDER */
@@ -190,12 +191,13 @@ static void value(PortExtras *e, int16_t unlock, int row, char out[16])
     static const char *const PAINT_SHINE[3] = { "Off", "Soft", "Full" };   /* PAINT_SHINE_*'s order */
     static const char *const DIFFICULTY[3] = { "Easy", "Original", "Hard" };
     static const char *const TRAFFIC[3] = { "Original", "Less", "None" };   /* TRAFFIC_AMOUNT_*'s order */
+    static const char *const POLICE[3] = { "Off", "Original", "Pursuit" };   /* police_of's order */
     static const char *const GRAVITY[3] = { "Off", "Lunar Springs", "All Tracks" };   /* LunarGravity's order */
     static const char *const SHARING[3] = { "Off", "Only updates", "Usage data" };
     const int *const flag = flag_of(e, row);
     /* port: the movies switch reads the other way round, "Intro video" On while the mode's file's no_movies is 0, so the
      * file keeps its meaning */
-    const int on = flag != NULL && (flag == &e->no_movies || flag == &e->no_police ? !*flag : *flag);
+    const int on = flag != NULL && (flag == &e->no_movies ? !*flag : *flag);
     if (warrior_by_level(unlock, row)) snprintf(out, 16, "On (level)");
     else if (lunar_below_level(unlock, row)) snprintf(out, 16, "Off (level 2)");
     else if (flag != NULL) snprintf(out, 16, "%s", on ? "On" : "Off");
@@ -206,6 +208,7 @@ static void value(PortExtras *e, int16_t unlock, int row, char out[16])
     else if (row == ROW_DASH_BOX) snprintf(out, 16, "%s", DASH_BOX[(unsigned)e->dash_box % 4]);
     else if (row == ROW_DIFFICULTY) snprintf(out, 16, "%s", DIFFICULTY[(unsigned)e->difficulty % 3]);
     else if (row == ROW_TRAFFIC) snprintf(out, 16, "%s", TRAFFIC[(unsigned)e->traffic_amount % 3]);
+    else if (row == ROW_POLICE) snprintf(out, 16, "%s", POLICE[police_of(e)]);
     else if (row == ROW_BODY_SHINE) snprintf(out, 16, "%s", PAINT_SHINE[(unsigned)e->paint_shine % 3]);
     else if (action_row(row)) out[0] = '\0';
     else if (row == ROW_STATISTICS) snprintf(out, 16, "%s", SHARING[sharing_of(e)]);
@@ -215,7 +218,7 @@ static void value(PortExtras *e, int16_t unlock, int row, char out[16])
 /* port (2026-12-09): Miscellaneous has a small line under each of the two rows of Updates and statistics (the one under Statistics, the one
  * under New usage ID: the ID, or a warning), and (2026-12-12) a blank line under On-screen keyboard parts the two groups. Each is a line of
  * the pitch left blank: only room on the screen, never a row: Up / Down step over them and the pointer finds no band there. */
-static int blank_after(int row) { return row == ROW_STATISTICS || row == ROW_PAD_KEYBOARD; }
+static int blank_after(int row) { return row == ROW_STATISTICS || row == ROW_PAD_KEYBOARD || row == ROW_FOLLOW_CAMERA; }   /* the last: the head-to-head's heading */
 
 enum { NONE = -1 };   /* port: no row selected */
 
@@ -262,9 +265,6 @@ static int y_of(const Page *p, int index)
 }
 static int tall_of(const Page *p) { return p->level == 0 ? HUB_PITCH : ROW_TALL; }
 
-/* port: with the head-to-head's police Off there is nobody to chase */
-static int no_chase(const PortExtras *e, int row) { return row == ROW_PURSUIT && e->no_police; }
-
 /* port: the host, the edition or level, or the mode holds the row */
 static int row_fixed(const ExtrasMenuOps *o, int16_t unlock, int row)
 {
@@ -300,7 +300,7 @@ static int held_row(const Page *p, const ExtrasMenuOps *o, int index)
     const int row = row_of(p, index);
     if (row < 0) return p->level == 0 && index < EXTRAS_SCREENS && screen_held(o, *p->unlock, index);
     const int no_id = row == ROW_USAGE_ID && !(o->usage_id != NULL && o->usage_id(o->ctx, id));
-    return row_fixed(o, *p->unlock, row) || no_id || no_chase(p->e, row);
+    return row_fixed(o, *p->unlock, row) || no_id;
 }
 
 /* the first row of the level that is not held; Done when every one is */
@@ -396,7 +396,7 @@ static void change(Page *p, PortExtras *e, int16_t *unlock, int step, const Extr
     const int row = row_of(p, p->selected);
     int *const flag = flag_of(e, row);
     if (action_row(row)) return;   /* an action: only Return, Space or a click run it (choose) */
-    if (fixed_by_host(o, row) || fixed_by_unlocks(o, *unlock, row) || fixed_by_mode(o, row) || no_chase(e, row)) {
+    if (fixed_by_host(o, row) || fixed_by_unlocks(o, *unlock, row) || fixed_by_mode(o, row)) {
         o->sound(o->ctx, MOVED);   /* the host, the level or the mode holds it: nothing to change */
         return;
     }
@@ -407,6 +407,10 @@ static void change(Page *p, PortExtras *e, int16_t *unlock, int step, const Extr
     else if (row == ROW_TACH) e->tach = e->tach == TACH_HIDDEN ? TACH_DIAL : TACH_HIDDEN;
     else if (row == ROW_DIFFICULTY) e->difficulty = (e->difficulty + step + 3) % 3;
     else if (row == ROW_TRAFFIC) e->traffic_amount = (e->traffic_amount - step + 3) % 3;   /* rightwards: more of it */
+    else if (row == ROW_POLICE) {
+        const int to = (police_of(e) + step + 3) % 3;
+        e->no_police = to == 0, e->pursuit = to == 2;
+    }
     else if (row == ROW_BODY_SHINE) e->paint_shine = (e->paint_shine + step + 3) % 3;
     else if (row == ROW_UNITS) e->units = shows_kmh(e) ? UNITS_MPH : UNITS_KMH;
     else if (row == ROW_STATISTICS) {
@@ -579,6 +583,7 @@ static void draw_rows(Page *p, PortExtras *e, int16_t unlock, const ExtrasMenuOp
         const int row = row_of(p, index);
         const int lit = p->selected == index;
         const int y = y_of(p, index);
+        if (row == ROW_TRAFFIC) text(o, STYLE_RED, "HEAD-TO-HEAD", LABEL_X, y - ROW_PITCH);   /* port: the block's heading, in the blank line */
         if (row < 0 && held_row(p, o, index)) {   /* a sub-screen with nothing to change: its reason, no triangle */
             const char *const why = held_reason(o, index);
             text(o, STYLE_DIM, EXTRAS_SCREEN[index].name, LABEL_X, y);
