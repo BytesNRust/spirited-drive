@@ -1,0 +1,31 @@
+/* One long step run off the window's thread, so the window goes on drawing (a slow or network disk must never freeze it): start it, ask every frame,
+ * and use what it made once it has ended. What the step reads and writes is its own until then. No window. */
+#ifndef TNFS_TRACK_EDITOR_APP_JOB_H
+#define TNFS_TRACK_EDITOR_APP_JOB_H
+
+#include <pthread.h>
+
+#ifdef __cplusplus
+extern "C" {
+#endif
+
+typedef struct {
+    pthread_t thread;
+    int started;   /* the thread was made and not joined yet */
+    int running;   /* cleared by the thread's end: read with app_job_running */
+    void (*work)(void *arg);
+    void *arg;
+    pthread_mutex_t lock;
+} AppJob;
+
+/* runs work(arg) in a thread; 0 when one is running already or the thread could not start. `job` starts zeroed */
+int app_job_start(AppJob *job, void (*work)(void *arg), void *arg);
+/* every frame: 1 while it runs; 0 once it has ended (joined then), or when none was started */
+int app_job_running(AppJob *job);
+/* waits for a running one to end */
+void app_job_wait(AppJob *job);
+
+#ifdef __cplusplus
+}
+#endif
+#endif

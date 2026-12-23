@@ -269,6 +269,7 @@ void ui_settings_to(App *a)
 
 void ui_close(void)
 {
+    import_popup_close();
     ImGui_ImplSDLRenderer3_Shutdown();
     ImGui_ImplSDL3_Shutdown();
     ImGui::DestroyContext();
