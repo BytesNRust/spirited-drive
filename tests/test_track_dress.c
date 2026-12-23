@@ -263,6 +263,35 @@ static void test_past_the_limit(void)
     CHECK(memcmp(shown, WANT, sizeof WANT) == 0);
 }
 
+/* the two segments' grounds in turn: a segment asks for its 4 rows of 10 strips */
+static int picture_by_segment(void *context, double x, double z, double near_y, unsigned *out)
+{
+    static int asked;
+    const unsigned (*under)[10] = context;
+    return picture((void *)under[asked++ / 40 % SEGS], x, z, near_y, out);
+}
+
+/* past the limit the road keeps its own pictures: the land beside it, shown by more strips, gives way first */
+static void test_past_the_limit_the_road_first(void)
+{
+    static const unsigned UNDER[SEGS][10] = { { 200, 10, 11, 12, 13, 200, 14, 15, 16, 17 }, { 90, 10, 11, 12, 13, 90, 14, 15, 16, 17 } };
+    size_t size = 0;
+    uint8_t *file = made_tri(&size);
+    unsigned pictures[24] = { 0 };
+    int count = 0;
+    ExchangeError err;
+    const TrackDressGround ground = { picture_by_segment, colour, (void *)UNDER, NULL };
+    CHECK(track_dress(file, size, &ground, 6, pictures, &count, NULL, &err));
+    Tri tri;
+    TriSegment seg;
+    for (int s = 0; s < SEGS; ++s) {
+        CHECK(tri_open(&tri, file, size) == TRI_OK && tri_segment(&tri, (uint32_t)s, &seg) == TRI_OK);
+        CHECK(seg.texture[0] < count && pictures[seg.texture[0]] == UNDER[s][0]);
+        CHECK(seg.texture[5] < count && pictures[seg.texture[5]] == UNDER[s][5]);
+    }
+    free(file);
+}
+
 static void test_no_ground(void)
 {
     static const unsigned UNDER[10] = { NONE, NONE, NONE, NONE, NONE, NONE, NONE, NONE, NONE, NONE };
@@ -276,6 +305,7 @@ int main(void)
     test_under_each_strip();
     test_past_the_ground();
     test_past_the_limit();
+    test_past_the_limit_the_road_first();
     test_no_ground();
     test_fences();
     test_tall_walls();
