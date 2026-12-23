@@ -13,7 +13,7 @@ apt-get install -y -qq gcc-8 git ninja-build pkg-config curl ca-certificates pyt
     libdbus-1-dev libudev-dev >/dev/null
 
 # the project needs a newer CMake than the system's: Kitware's own build (glibc 2.17), at a pinned version and checksum
-curl -fsSL --retry 5 --retry-all-errors -o /tmp/cmake.tar.gz https://github.com/Kitware/CMake/releases/download/v3.31.6/cmake-3.31.6-linux-aarch64.tar.gz
+curl -fsSL --retry 5 -o /tmp/cmake.tar.gz https://github.com/Kitware/CMake/releases/download/v3.31.6/cmake-3.31.6-linux-aarch64.tar.gz
 echo "b4cc788d63112b2749b40627e719eb5d3b8ed8f00c36d77189f4019cfe64bc9e  /tmp/cmake.tar.gz" | sha256sum -c - >/dev/null
 mkdir /tmp/cmake && tar -xzf /tmp/cmake.tar.gz -C /tmp/cmake --strip-components=1
 PATH=/tmp/cmake/bin:$PATH
