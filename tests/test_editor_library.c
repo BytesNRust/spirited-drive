@@ -165,6 +165,7 @@ int main(void)
     library_sort_recent(rows, n, recent, 3);
     CHECK(strcmp(rows[0].id, "ring") == 0 && strcmp(rows[1].id, "hills") == 0 && strcmp(rows[2].id, "coastal") == 0 && strcmp(rows[3].id, "dia-tweak") == 0 && strcmp(rows[4].id, "lap-tweak") == 0,
           "recent first: %s %s %s %s %s", rows[0].id, rows[1].id, rows[2].id, rows[3].id, rows[4].id);
+    CHECK(library_row_is(&rows[1], hills) && !library_row_is(&rows[0], hills), "a row is its own folder and no other");
     /* one project's row, as the Library shows it: the project bar's label */
     LibraryRow one;
     char at[600];

@@ -43,9 +43,19 @@ static int game_there(const App *a)
     return 1;
 }
 
+/* asked while drawing (the start screen's status bar, the settings): looked up when the path changes and at most once a second, never every frame (the game may be on a network folder) */
 int app_game_found(const App *a)
 {
-    return game_there(a);
+    static char path[sizeof a->game];
+    static time_t looked;
+    static int found;
+    const time_t now = time(NULL);
+    if (now != looked || strcmp(path, a->game) != 0) {
+        snprintf(path, sizeof path, "%s", a->game);
+        looked = now;
+        found = game_there(a);
+    }
+    return found;
 }
 
 /* the folder the memo files are in ("Spirited Drive Studio" in Documents) does not exist on a clean machine: made before the first write, or neither the located game nor the answer is kept and the question comes back at every start */

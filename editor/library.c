@@ -10,6 +10,7 @@
 
 #include "drive_state.h"
 
+#include <ctype.h>
 #include <dirent.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -207,12 +208,29 @@ static int by_order(const void *a, const void *b)
     return c != 0 ? c : strcmp(x->id, y->id);
 }
 
+/* 1 when `dir` is the folder `want` describes, spelled `spelled` */
+static int same_folder(const struct stat *want, const char *spelled, const char *dir)
+{
+    struct stat have;
+    if (stat(dir, &have) != 0 || have.st_dev != want->st_dev || have.st_ino != want->st_ino) return 0;
+#ifdef _WIN32
+    /* no file numbers there (st_ino is 0): the paths say, in either slash and any case */
+    for (; *spelled != '\0' && *dir != '\0'; ++spelled, ++dir) {
+        const int a = *spelled == '\\' ? '/' : tolower((unsigned char)*spelled), b = *dir == '\\' ? '/' : tolower((unsigned char)*dir);
+        if (a != b) return 0;
+    }
+    return *spelled == *dir;
+#else
+    (void)spelled;
+    return 1;
+#endif
+}
+
 int library_row_is(const LibraryRow *r, const char *dir)
 {
-    struct stat want, have;
+    struct stat want;
     if (stat(dir, &want) != 0) return 0;
-    if (stat(r->dir, &have) == 0 && have.st_dev == want.st_dev && have.st_ino == want.st_ino) return 1;
-    return r->edits[0] != '\0' && stat(r->edits, &have) == 0 && have.st_dev == want.st_dev && have.st_ino == want.st_ino;
+    return same_folder(&want, dir, r->dir) || (r->edits[0] != '\0' && same_folder(&want, dir, r->edits));
 }
 
 void library_sort_recent(LibraryRow *rows, int n, const char *const *recent, int count)
