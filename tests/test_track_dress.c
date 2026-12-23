@@ -101,6 +101,48 @@ static void test_fences(void)
     }
 }
 
+/* where point `k` of a row's side stands from the road's middle, metres (each is a step from the one before) */
+static void stands(const TriPoint *points, int k, double out[3])
+{
+    out[0] = out[1] = out[2] = 0;
+    for (int i = 0; i <= k; ++i) out[0] += points[i].x / 128.0, out[1] += points[i].y / 128.0, out[2] += points[i].z / 128.0;
+}
+
+/* a wall taller than a fence: the ground past the side's second point stands up as the wall, showing its picture */
+static void test_tall_walls(void)
+{
+    static const unsigned UNDER[10] = { 10, 10, 10, 10, 11, 12, 12, 12, 12, 12 };
+    static const struct { int side; double height, top; } CASES[] = { { 1, 6, 6 }, { -1, 6, 6 }, { 1, 40, 12 } };
+    for (size_t c = 0; c < sizeof CASES / sizeof CASES[0]; ++c) {
+        size_t size = 0;
+        uint8_t *file = made_tri(&size);
+        unsigned pictures[24] = { 0 };
+        int count = 0;
+        TrackDressFences fences = { { 0 }, 0 };
+        ExchangeError err;
+        const int side = CASES[c].side;
+        walls = (Walls){ side, 77, CASES[c].height };
+        const TrackDressGround ground = { picture, colour, (void *)UNDER, wall };
+        CHECK(track_dress(file, size, &ground, 24, pictures, &count, &fences, &err));
+        Tri tri;
+        TriSegment seg;
+        CHECK(tri_open(&tri, file, size) == TRI_OK && tri_segment(&tri, 1, &seg) == TRI_OK);
+        CHECK(seg.fence == 0 && fences.count == 0);   /* the wall is the ground: no fence before it */
+        CHECK(pictures[seg.texture[(side > 0 ? 0 : 5) + 2] % 24] == 77);
+        for (int row = 0; row < 4; ++row) {
+            const TriPoint *raised = side > 0 ? seg.rows[row].right : seg.rows[row].left;
+            const TriPoint *other = side > 0 ? seg.rows[row].left : seg.rows[row].right;
+            double foot[3], top[3], far[3], flat[3];
+            stands(raised, 1, foot), stands(raised, 2, top), stands(raised, 4, far), stands(other, 4, flat);
+            CHECK(fabs(foot[0] - side * 10) < 0.01 && fabs(foot[1]) < 0.01);
+            CHECK(fabs(top[1] - CASES[c].top) < 0.01 && fabs(top[0] - foot[0]) < 0.5);
+            CHECK(fabs(far[0] - side * 25) < 0.02 && fabs(far[1] - CASES[c].top) < 0.01);
+            CHECK(fabs(flat[0] + side * 25) < 0.02 && fabs(flat[1]) < 0.01);
+        }
+        free(file);
+    }
+}
+
 /* dresses a made TRI over `under`; `shown` gets what each strip of the first segment now shows */
 static int dress(const unsigned under[10], int max, unsigned shown[10], int *count)
 {
@@ -177,5 +219,6 @@ int main(void)
     test_past_the_limit();
     test_no_ground();
     test_fences();
+    test_tall_walls();
     return TEST_REPORT();
 }
