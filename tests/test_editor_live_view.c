@@ -78,7 +78,7 @@ int main(int argc, char **argv)
     live_view_stop(&v);   /* one that never ran: nothing of the program's is closed */
     CHECK(fcntl(0, F_GETFD) != -1);
     int w = 0, h = 0;
-    CHECK(live_view_start(&v, game, data, zip, p.id, environ, why, sizeof why));
+    CHECK(live_view_start(&v, game, data, zip, p.id, 0, environ, why, sizeof why));
     CHECK_EQ_INT(v.state, LIVE_VIEW_INSTALLING);
     char temp[1024];
     snprintf(temp, sizeof temp, "%s", v.temp);
@@ -134,7 +134,7 @@ int main(int argc, char **argv)
     CHECK(access(temp, F_OK) != 0);
 
     /* told while it installs: sent once the game runs */
-    CHECK(live_view_start(&v, game, data, zip, p.id, environ, why, sizeof why));
+    CHECK(live_view_start(&v, game, data, zip, p.id, 0, environ, why, sizeof why));
     CHECK(build_road_tri(&t, NULL, 0, &road, &len, why, sizeof why));
     live_view_road(&v, road, len, now);
     CHECK_EQ_INT(v.waiting, 1);
@@ -146,7 +146,7 @@ int main(int argc, char **argv)
     live_view_stop(&v);
 
     /* a zip that is not there: it says so */
-    CHECK(live_view_start(&v, game, data, "no-such.zip", p.id, environ, why, sizeof why));
+    CHECK(live_view_start(&v, game, data, "no-such.zip", p.id, 0, environ, why, sizeof why));
     CHECK(build_road_tri(&t, NULL, 0, &road, &len, why, sizeof why));
     live_view_road(&v, road, len, now);   /* told while installing: pending */
     for (int i = 0; i < 12000 && v.state == LIVE_VIEW_INSTALLING; ++i) step(&v);

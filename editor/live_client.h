@@ -15,6 +15,7 @@ typedef struct {
     const char *user;   /* a player folder of its own */
     const char *mods;   /* NULL for none */
     const char *stem;   /* the track: "AL1" */
+    int stage;          /* of a track of its own with several roads, from 1; 0 for the first */
 } LiveClientSetup;
 
 typedef struct {
@@ -28,6 +29,7 @@ typedef struct {
     unsigned picks;        /* picks answered so far; the last one's: */
     int pick_kind, pick_node, pick_column, pick_object;   /* game/race/view_pick_id.h: ViewPickId's fields */
     unsigned refused;      /* tracks the game could not read */
+    int nodes;             /* the road's nodes, told once the track is loaded; 0 until then */
 } LiveClient;
 
 /* `c` all zero or stopped. `base` is the environment it starts from (NULL terminated, NULL for none): its TNFS_* and SDL_* are dropped. 1, or 0 with `why`. */

@@ -993,7 +993,7 @@ static int by_frames(Steps *s, App *a, SDL_Window *win, const char *name, const 
         return fflush(stdout), 0;
     }
     if (strcmp(name, "live-wait") == 0) {   /* live-wait: ends when the Live view has a picture and nothing on its way, or failed; 60 s at most, then the run fails */
-        const int done = a->live.state == LIVE_VIEW_FAILED || (p >= 2 && a->live_picture && !a->live.waiting && !a->live.stale && a->live_asked == a->live_picked);
+        const int done = a->live.state == LIVE_VIEW_FAILED || (p >= 2 && a->live_picture && !a->live.waiting && !a->live.stale && a->live_asked == a->live_picked && a->live.client.frames > a->live_chased);
         if (!done && p < 12000) return SDL_Delay(5), 1;
         if (!done) fprintf(stdout, "live-wait: not done: %s\n", a->live.why), s->failed = 1;
         return fflush(stdout), 0;
