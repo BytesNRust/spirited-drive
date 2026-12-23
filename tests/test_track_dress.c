@@ -62,6 +62,8 @@ typedef struct {
     int side;
     unsigned picture;
     double height;
+    double rows[SEGS * 4];   /* with by_row, the height at each of the track's rows in turn, 0 for none */
+    int by_row, row;
 } Walls;
 
 static Walls walls;
@@ -71,8 +73,8 @@ static int wall(void *context, double x, double z, double near_y, unsigned *out,
     (void)context, (void)z, (void)near_y;
     if (walls.side == 0 || (x > 0) != (walls.side > 0)) return 0;
     CHECK(fabs(fabs(x) - 10) < 0.01);   /* where the game stands a fence: the side's second point */
-    *out = walls.picture, *height = walls.height;
-    return 1;
+    *out = walls.picture, *height = walls.by_row ? walls.rows[walls.row++] : walls.height;
+    return *height > 0;
 }
 
 static void test_fences(void)
@@ -88,7 +90,7 @@ static void test_fences(void)
         int count = 0;
         TrackDressFences fences = { { 0 }, 0 };
         ExchangeError err;
-        walls = (Walls){ CASES[c].side, 77, CASES[c].height };
+        walls = (Walls){ CASES[c].side, 77, CASES[c].height, { 0 }, 0, 0 };
         const TrackDressGround ground = { picture, colour, (void *)UNDER, wall };
         CHECK(track_dress(file, size, &ground, 24, pictures, &count, &fences, &err));
         Tri tri;
@@ -121,7 +123,7 @@ static void test_tall_walls(void)
         TrackDressFences fences = { { 0 }, 0 };
         ExchangeError err;
         const int side = CASES[c].side;
-        walls = (Walls){ side, 77, CASES[c].height };
+        walls = (Walls){ side, 77, CASES[c].height, { 0 }, 0, 0 };
         const TrackDressGround ground = { picture, colour, (void *)UNDER, wall };
         CHECK(track_dress(file, size, &ground, 24, pictures, &count, &fences, &err));
         Tri tri;
@@ -141,6 +143,63 @@ static void test_tall_walls(void)
         }
         free(file);
     }
+}
+
+/* what the sides' third point stands up to on each of the track's rows, for a right-side wall of these heights */
+static void raised_to(const double heights[SEGS * 4], double out[SEGS * 4], int *fence_bits, unsigned *last_shows)
+{
+    static const unsigned UNDER[10] = { 10, 10, 10, 10, 11, 12, 12, 12, 12, 12 };
+    size_t size = 0;
+    uint8_t *file = made_tri(&size);
+    unsigned pictures[24] = { 0 };
+    int count = 0;
+    TrackDressFences fences = { { 0 }, 0 };
+    ExchangeError err;
+    walls = (Walls){ 1, 77, 0, { 0 }, 1, 0 };
+    memcpy(walls.rows, heights, sizeof walls.rows);
+    const TrackDressGround ground = { picture, colour, (void *)UNDER, wall };
+    CHECK(track_dress(file, size, &ground, 24, pictures, &count, &fences, &err));
+    Tri tri;
+    TriSegment seg;
+    CHECK(tri_open(&tri, file, size) == TRI_OK);
+    *fence_bits = 0;
+    for (int s = 0; s < SEGS; ++s) {
+        CHECK(tri_segment(&tri, (uint32_t)s, &seg) == TRI_OK);
+        *fence_bits |= seg.fence;
+        for (int row = 0; row < 4; ++row) {
+            double top[3];
+            stands(seg.rows[row].right, 2, top);
+            out[s * 4 + row] = top[1];
+        }
+    }
+    *last_shows = pictures[seg.texture[2] % 24];
+    free(file);
+}
+
+/* only a wall that runs on stands up: a short one stays a fence, a short gap is closed and the top does not saw up and down */
+static void test_tall_walls_run_on(void)
+{
+    double top[SEGS * 4];
+    int bits = 0;
+    unsigned shows = 0;
+    const double short_one[SEGS * 4] = { 0, 6, 6, 6, 0, 0, 0, 0 };
+    raised_to(short_one, top, &bits, &shows);
+    for (int i = 0; i < SEGS * 4; ++i) CHECK(fabs(top[i]) < 0.01);
+    CHECK(bits == TRI_FENCE_RIGHT);
+
+    const double gapped[SEGS * 4] = { 6, 6, 6, 0, 0, 6, 6, 6 };
+    raised_to(gapped, top, &bits, &shows);
+    for (int i = 0; i < SEGS * 4; ++i) CHECK(fabs(top[i] - 6) < 0.01);
+
+    /* a closed break shows the wall's picture too */
+    const double holed[SEGS * 4] = { 6, 6, 6, 6, 0, 0, 6, 6 };
+    raised_to(holed, top, &bits, &shows);
+    for (int i = 0; i < SEGS * 4; ++i) CHECK(fabs(top[i] - 6) < 0.01);
+    CHECK(shows == 77);
+
+    const double toothed[SEGS * 4] = { 4, 10, 4, 10, 4, 10, 4, 10 };
+    raised_to(toothed, top, &bits, &shows);
+    for (int i = 1; i < SEGS * 4; ++i) CHECK(fabs(top[i] - top[i - 1]) <= 1.5);
 }
 
 /* dresses a made TRI over `under`; `shown` gets what each strip of the first segment now shows */
@@ -220,5 +279,6 @@ int main(void)
     test_no_ground();
     test_fences();
     test_tall_walls();
+    test_tall_walls_run_on();
     return TEST_REPORT();
 }
