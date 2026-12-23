@@ -114,6 +114,15 @@ void installed_items(const RaceModTrack *list, int n, char *id, size_t cap, int 
     }
 }
 
+// the open project's side of the choice: its name, not a list (app_drive.c keeps it the open one)
+void fixed_piece(const char *label, const char *name, const char *probe)
+{
+    ImGui::TextUnformatted(label);
+    ImGui::SameLine(80.0f);
+    ImGui::TextUnformatted(name);
+    ui_probe(probe);
+}
+
 void dialog_track_combo(App *a)
 {
     DriveChoice &c = a->drive;
@@ -178,8 +187,13 @@ void drive_dialog(App *a)
     const bool busy = car_race_busy(&a->race) || app_install_busy(a);
     ImGui::BeginDisabled(busy);
     const DriveChoice before = a->drive;
-    dialog_track_combo(a);
-    dialog_car_combo(a);
+    if (a->kind == APP_KIND_CAR) {   // editing a car: it is the one driven, on the track picked; editing a track, the other way round
+        dialog_track_combo(a);
+        fixed_piece("Car", a->drive.car, "drive_fixed_car");
+    } else {
+        fixed_piece("Track", a->drive.track, "drive_fixed_track");
+        dialog_car_combo(a);
+    }
     if (memcmp(&before, &a->drive, sizeof before) != 0) app_drive_refresh(a);   // another track or car: Tested is about that choice
     ImGui::TextUnformatted("Time");
     ImGui::SameLine(80.0f);
