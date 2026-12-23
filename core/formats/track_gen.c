@@ -6,6 +6,7 @@
 #include "formats/tri.h"
 
 #include <math.h>
+#include <stdbool.h>
 #include <stdlib.h>
 #include <string.h>
 
@@ -33,6 +34,9 @@ enum {
 };
 
 #define POINT_UNITS 128.0   /* a row point's step per unit of the node positions */
+#define GROUND_STEP 4.0     /* draping: how often the ground is looked for between two points */
+#define GROUND_MISSES 2     /* this many misses in a row and the ground has ended on that side */
+#define GAP_RISE 8.0        /* m over the road's edge: the most a point past such a gap stands */
 #define MAX_GRADE_PERCENT TRACK_GEN_GRADE_MAX_PERCENT
 #define MAX_BANK_DEGREES TRACK_GEN_LAYOUT_BANK_MAX_DEGREES
 #define MAX_TURN_DEGREES_PER_NODE TRACK_GEN_LAYOUT_TURN_MAX_DEGREES
@@ -409,6 +413,21 @@ static void write_strip_turned(uint8_t *seg, const uint8_t *model, const TrackGe
     lane_slots(seg, &shapes[0]);
 }
 
+/* Is the ground still there on the way from (x, z) by (dx, dz)? Looked for every GROUND_STEP; `missed` counts the
+ * misses in a row, carried from one lateral step to the next. Past GROUND_MISSES of them it has ended: what lies
+ * beyond the gap is another stretch of road's, and reaching for it stretches the strip into a blade across the sky.
+ * The points past it run level, but no higher than GAP_RISE: far out and high up they would be a blade too. */
+static bool ground_goes_on(const TrackGenGround *ground, double x, double z, double dx, double dz, double near_y, int *missed)
+{
+    const int steps = (int)ceil(hypot(dx, dz) / GROUND_STEP);
+    for (int k = 1; k <= steps && *missed < GROUND_MISSES; ++k) {
+        double y;
+        if (ground->height(ground->context, x + dx * k / steps, z + dz * k / steps, near_y, &y)) *missed = 0, near_y = y;
+        else ++*missed;
+    }
+    return *missed < GROUND_MISSES;
+}
+
 /* a turned strip's side points beyond the road's edge, moved up or down to stand on the ground where they are; without ground they stay level */
 static void drape_strip(uint8_t *seg, const TrackGenNode *shapes, const TrackGenGround *ground)
 {
@@ -418,13 +437,20 @@ static void drape_strip(uint8_t *seg, const TrackGenNode *shapes, const TrackGen
         for (int side = 0; side < 2; ++side) {
             double at[3];
             for (int k = 0; k < 3; ++k) at[k] = node[k] / 65536.0 + get_i16(r + 2 * k) / POINT_UNITS;
+            int missed = 0;
+            bool stood = false;   /* a point of this side has stood on the ground */
+            const double edge = at[1] + get_i16(r + 6 * (1 + SIDE_POINTS * side) + 2) / POINT_UNITS;
             for (int i = 0; i < SIDE_POINTS; ++i) {
                 uint8_t *point = r + 6 * (1 + SIDE_POINTS * side + i);
-                at[0] += get_i16(point) / POINT_UNITS, at[2] += get_i16(point + 4) / POINT_UNITS;
+                const double dx = get_i16(point) / POINT_UNITS, dz = get_i16(point + 4) / POINT_UNITS;
+                const bool reached = i == 0 || ground_goes_on(ground, at[0], at[2], dx, dz, at[1], &missed);
+                at[0] += dx, at[2] += dz;
                 if (i > 0) {   /* the first is the road's edge */
                     double y;
-                    const int found = ground->height(ground->context, at[0], at[2], at[1], &y);
-                    put_i16(point + 2, found ? (int)lround(fmax(INT16_MIN, fmin(INT16_MAX, (y - at[1]) * POINT_UNITS))) : 0);
+                    const int found = reached && ground->height(ground->context, at[0], at[2], at[1], &y);
+                    stood |= found;
+                    if (!found) y = !reached && stood ? fmin(at[1], edge + GAP_RISE) : at[1];
+                    put_i16(point + 2, (int)lround(fmax(INT16_MIN, fmin(INT16_MAX, (y - at[1]) * POINT_UNITS))));
                 }
                 at[1] += get_i16(point + 2) / POINT_UNITS;
             }
