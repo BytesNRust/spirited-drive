@@ -67,13 +67,14 @@ static unsigned generation;   /* counts the lists made again after a change (pla
 static bool start_haptic(void);
 
 /* W4: SDL's Logitech driver (SDL_hidapi_lg4ff.c) sets the wheel's own range from SDL_HIDAPI_LG4FF_RANGE on the device's first report, once for as long as SDL keeps the device
- * (opening it again does not read the variable): so it is set before SDL starts, from the player's rotation, and a change in the menu is the software stop's until the next start.
- * An own value of the variable is the player's own range and stays. */
+ * (opening it again does not read the variable): so it is set before SDL starts, from the player's rotation, and a change saved in the menu has the driver let the wheel go and
+ * take it again (platform_joy_wheel_range_apply). An own value of the variable is the player's own range and stays. */
 static int lg_range_applied;   /* 0: none was set */
+static bool lg_range_ours;     /* the variable's value is one set here, not the player's */
 
 static void set_wheel_range(int rotation)
 {
-    const char *own = SDL_getenv("SDL_HIDAPI_LG4FF_RANGE");
+    const char *own = lg_range_ours ? NULL : SDL_getenv("SDL_HIDAPI_LG4FF_RANGE");
     int range = own != NULL ? SDL_atoi(own) : rotation;
     if (range < 40) range = 40;
     if (range > 900) range = 900;
@@ -81,6 +82,7 @@ static void set_wheel_range(int rotation)
         char text[16];
         SDL_snprintf(text, sizeof text, "%d", range);
         SDL_setenv_unsafe("SDL_HIDAPI_LG4FF_RANGE", text, 1);
+        lg_range_ours = true;
     }
     lg_range_applied = range;
 }
@@ -353,6 +355,25 @@ void platform_controls_set(const PortControls *c)
 }
 
 PortControls platform_controls_get(void) { return *bindings(); }
+
+/* SDL has no call for the range: switched off and on again, its Logitech driver takes the wheel afresh and sends it. The device comes back as a new one, as one plugged in
+ * again: the list is made again (and with it the pick and the forces). */
+void platform_joy_wheel_range_apply(void)
+{
+    if (!started || start_failed || bindings()->device_type == DEVICE_GAMEPAD) return;
+    const int before = lg_range_applied;
+    set_wheel_range(control_map_wheel_rotation(bindings()));
+    if (lg_range_applied == before) return;
+    bool driven = false;
+    for (int d = 0; d < devices; d++) driven = driven || lg_driver_of_id(ids[d]);
+    if (!driven) return;
+    SDL_SetHint(SDL_HINT_JOYSTICK_HIDAPI_LG4FF, "0");
+    SDL_UpdateJoysticks();
+    SDL_ResetHint(SDL_HINT_JOYSTICK_HIDAPI_LG4FF);
+    SDL_UpdateJoysticks();
+    SDL_memset(axis_reported_of, 0, sizeof axis_reported_of);   /* the new device's axes are silent until it reports, and the slots are not run out */
+    follow_devices();
+}
 
 bool platform_joy_raw(int device, RawPad *out)
 {

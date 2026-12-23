@@ -412,6 +412,26 @@ static void test_a_wheel_base_in_compatibility_mode_is_a_wheel(void)
     settle(after);
 }
 
+/* the wheel's rotation saved on the controls page is the range SDL's Logitech driver is given at once, not at the next start; a push of the settings alone (Test
+ * feedback) gives it nothing */
+static void test_a_saved_rotation_reaches_the_drivers_range_with_no_restart(void)
+{
+    CHECK(platform_joy_count() >= 0);
+    PortControls c = port_controls_defaults();
+    c.wheel_rotation = 270;
+    platform_controls_set(&c);
+    platform_joy_wheel_range_apply();
+    const char *range = SDL_getenv("SDL_HIDAPI_LG4FF_RANGE");
+    CHECK(range != NULL && strcmp(range, "270") == 0);
+    c.wheel_rotation = 540;
+    platform_controls_set(&c);
+    range = SDL_getenv("SDL_HIDAPI_LG4FF_RANGE");
+    CHECK(range != NULL && strcmp(range, "270") == 0);
+    platform_joy_wheel_range_apply();
+    range = SDL_getenv("SDL_HIDAPI_LG4FF_RANGE");
+    CHECK(range != NULL && strcmp(range, "540") == 0);
+}
+
 int main(void)
 {
     setenv("SDL_VIDEO_DRIVER", "dummy", 1);
@@ -432,5 +452,6 @@ int main(void)
     test_the_device_type_drives_what_the_device_is();
     test_a_wheel_base_in_compatibility_mode_is_a_wheel();
     SDL_Quit();
+    test_a_saved_rotation_reaches_the_drivers_range_with_no_restart();
     return TEST_REPORT();
 }

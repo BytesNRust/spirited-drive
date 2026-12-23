@@ -63,6 +63,7 @@ static void controls_plus_save(void *ctx, const PortControls *cg_controls)
     PortControls saved = *cg_controls;   /* its `custom` as the pages left it: Defaults makes a wheel pass straight through */
     if (!port_controls_save(&saved)) port_log("controls: controls.cfg could not be saved\n");
     platform_controls_set(&saved);
+    platform_joy_wheel_range_apply();
 }
 /* Test aid, not for play: TNFS_FAKE_PAD=<source> (button4, axis5+, axis0, hat0.8) is a gamepad that presses that
  * source a moment after each time it is asked afresh (a gap of 10 ticks), so that a script can capture a binding
