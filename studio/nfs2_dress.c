@@ -290,7 +290,7 @@ static int dress_fam(void *context, const uint8_t *donor, size_t donor_size, uin
     }
     FamPicture boards[BILLBOARDS_MOST];
     for (int i = 0; i < d->billboard_count; ++i) boards[i] = d->billboards[i].picture;
-    FamSource src = { .scenery = boards, .scenery_count = (size_t)d->billboard_count, .terrain = terrain, .terrain_count = (size_t)d->slot_count / FAM_LETTERS, .horizon = &horizon, .per_letter = 1 };
+    FamSource src = { .scenery = boards, .scenery_count = (size_t)d->billboard_count, .terrain = terrain, .terrain_count = (size_t)d->slot_count / FAM_LETTERS, .horizon = &horizon, .per_letter = 1, .small_terrain = 1 };
     memcpy(src.horizon_place, place, sizeof src.horizon_place);
     const int ok = fam_build(&src, out, out_size, err);
     free(sky);
