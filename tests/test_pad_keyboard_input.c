@@ -1,3 +1,4 @@
+#include <stdio.h>
 /* The pad keyboard's controller (pad_keyboard_input.h): the pad's buttons as a mask in, one keyboard event out per poll; a button held when the
  * keyboard opened counts only after it was let go; the D-pad moves and repeats. */
 #include "game/frontend/pad_keyboard_input.h"
@@ -185,8 +186,61 @@ static void test_the_legend_names_the_bound_buttons(void)
     CHECK(strcmp(t, "Y Type   - Delete") == 0);
 }
 
+/* a wheel is no gamepad: its hat moves the cursor, Menu accept and the right paddle type, Menu back and the left one delete (as in the menus) */
+static RawPad wheel_with(int button, int hat)
+{
+    RawPad r = { 0 };
+    r.wheel = 1, r.buttons = 14, r.axes = 3, r.hats = 1, r.hat[0] = (uint8_t)hat;
+    if (button >= 0) r.button[button] = 1;
+    return r;
+}
+
+static void test_a_wheel_drives_the_keyboard(void)
+{
+    PortControls c = port_controls_defaults();
+    static const struct { int hat; uint32_t bit; } WAY[] = { { 1, PADKB_PAD_UP }, { 2, PADKB_PAD_RIGHT }, { 4, PADKB_PAD_DOWN }, { 8, PADKB_PAD_LEFT } };
+    for (size_t i = 0; i < sizeof WAY / sizeof WAY[0]; i++) {
+        const RawPad h = wheel_with(-1, WAY[i].hat);
+        CHECK_EQ_INT((int)padkb_mask_bound(&c, &h), (int)WAY[i].bit);
+    }
+    RawPad r = wheel_with(0, 0);
+    CHECK_EQ_INT((int)padkb_mask_bound(&c, &r), (int)PADKB_PAD_A);   /* none bound: the first button accepts */
+    r = wheel_with(1, 0);
+    CHECK_EQ_INT((int)padkb_mask_bound(&c, &r), (int)PADKB_PAD_X);
+    /* bound: accept on button 1, back on button 0, the paddles on 13 and 12 */
+    c.bind[ACT_MENU_ACCEPT][0] = (ControlSource){ SRC_BUTTON, 1, 0, 0 };
+    c.bind[ACT_MENU_BACK][0] = (ControlSource){ SRC_BUTTON, 0, 0, 0 };
+    c.bind[ACT_GEAR_UP][0] = (ControlSource){ SRC_BUTTON, 13, 0, 0 };
+    c.bind[ACT_GEAR_DOWN][0] = (ControlSource){ SRC_BUTTON, 12, 0, 0 };
+    r = wheel_with(1, 0);
+    CHECK_EQ_INT((int)padkb_mask_bound(&c, &r), (int)PADKB_PAD_A);
+    r = wheel_with(13, 0);
+    CHECK_EQ_INT((int)padkb_mask_bound(&c, &r), (int)PADKB_PAD_A);
+    r = wheel_with(0, 0);
+    CHECK_EQ_INT((int)padkb_mask_bound(&c, &r), (int)PADKB_PAD_X);
+    r = wheel_with(12, 0);
+    CHECK_EQ_INT((int)padkb_mask_bound(&c, &r), (int)PADKB_PAD_X);
+    r = wheel_with(5, 0);
+    CHECK_EQ_INT((int)padkb_mask_bound(&c, &r), 0);
+    r = wheel_with(-1, 0);
+    CHECK_EQ_INT((int)padkb_mask_bound(&c, &r), 0);
+    r = wheel_with(-1, 0);
+    r.wheel = 0;
+    r.button[1] = 1;
+    CHECK_EQ_INT((int)padkb_mask_bound(&c, &r), 0);   /* a stick that is no wheel drives no menu either */
+    /* the legend names what a wheel types and deletes with: its menu buttons */
+    char text[64];
+    padkb_legend(&c, 0, text, sizeof text);
+    char accept[40], back[40], want[96];
+    control_map_source_name(&c.bind[ACT_MENU_ACCEPT][0], 0, accept, sizeof accept);
+    control_map_source_name(&c.bind[ACT_MENU_BACK][0], 0, back, sizeof back);
+    snprintf(want, sizeof want, "%s Type   %s Delete", accept, back);
+    CHECK(strcmp(text, want) == 0);
+}
+
 int main(void)
 {
+    test_a_wheel_drives_the_keyboard();
     test_a_button_held_at_opening_is_ignored_until_let_go();
     test_a_press_gives_one_event_and_a_hold_gives_none_more();
     test_two_buttons_pressed_together_come_one_per_poll();
