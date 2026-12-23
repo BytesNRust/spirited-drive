@@ -88,7 +88,14 @@ int main(int argc, char **argv)
     }
     text[0] = '#';
 
-    /* until our pair is made, the game accepts no signature at all */
+    /* the compiled keys are our active one and the spare, as published; a signature by any other key is refused */
+    static const char *const OURS[CATALOGUE_KEYS] = { "d0aba577e4cadb3a987703a21dd0f170ff95eca497ba6c58e6edf18d0b213bf8",
+                                                      "40103806b593c702bd5fc92baddc6a689cd71b24c64c062a2a5574606dbe3e34" };
+    for (int i = 0; i < CATALOGUE_KEYS; i++) {
+        char hex[2 * CATALOGUE_KEY_SIZE + 1];
+        for (int j = 0; j < CATALOGUE_KEY_SIZE; j++) snprintf(hex + 2 * j, 3, "%02x", catalogue_public_keys[i][j]);
+        CHECK(strcmp(hex, OURS[i]) == 0);
+    }
     CHECK(!catalogue_verify(text, text_size, sig, sig_size, catalogue_public_keys, CATALOGUE_KEYS));
     return TEST_REPORT();
 }
