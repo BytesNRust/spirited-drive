@@ -35,7 +35,7 @@ enum { LABEL_X = 16, VALUE_RIGHT = 600 };
 /* port: a sub-screen's rows go at the hub's pitch (24), from SCREEN_TOP: the title's band ends at 95 and the background's own
  * DONE/CANCEL (its CORNERS) start at 430. ROW_TALL, the selection and hit height, is no taller than the pitch, so a selected row's band
  * never reaches the next row. The fallback panel runs that band, 96..422. */
-enum { SCREEN_TOP = 112, ROW_PITCH = 24, ROW_TALL = 24 };
+enum { SCREEN_TOP = 112, ROW_PITCH = 24, ROW_TALL = 24, HEADING_GAP = 8, HEADING_UP = 22 };   /* a block's heading: room above it, and its rows this far under it, as Controls Setup's */
 enum { PANEL_X0 = 4, PANEL_Y0 = 96, PANEL_X1 = 635, PANEL_Y1 = 422 };
 /* the hub's rows at the Controls hub's pitch: the five sub-screens, then a gap, then the three actions. The triangle sits a little right of
  * the values' edge (VALUE_RIGHT) as the Controls hub's does */
@@ -259,9 +259,12 @@ static int y_of(const Page *p, int index)
         return HUB_ACTIONS_TOP + (index - EXTRAS_SCREENS + (HUB_ACTION[index - EXTRAS_SCREENS] == ROW_RESET)) * HUB_PITCH;
     }
     if (p->level == 0) return HUB_TOP + index * HUB_PITCH;
-    int line = index;
-    for (int i = 0; i < index; i++) line += blank_after(EXTRAS_SCREEN[p->screen].rows[i]);
-    return SCREEN_TOP + line * ROW_PITCH;
+    int line = index, gap = 0;
+    for (int i = 0; i < index; i++) {
+        line += blank_after(EXTRAS_SCREEN[p->screen].rows[i]);
+        gap += EXTRAS_SCREEN[p->screen].rows[i] == ROW_FOLLOW_CAMERA ? HEADING_GAP : 0;
+    }
+    return SCREEN_TOP + line * ROW_PITCH + gap;
 }
 static int tall_of(const Page *p) { return p->level == 0 ? HUB_PITCH : ROW_TALL; }
 
@@ -590,7 +593,7 @@ static void draw_rows(Page *p, PortExtras *e, int16_t unlock, const ExtrasMenuOp
         const int row = row_of(p, index);
         const int lit = p->selected == index;
         const int y = y_of(p, index);
-        if (row == ROW_TRAFFIC) block_heading(o, "Head-to-head", y - ROW_PITCH);   /* port: in the blank line */
+        if (row == ROW_TRAFFIC) block_heading(o, "Head-to-head", y - HEADING_UP);   /* port: in the blank line */
         if (row < 0 && held_row(p, o, index)) {   /* a sub-screen with nothing to change: its reason, no triangle */
             const char *const why = held_reason(o, index);
             text(o, STYLE_DIM, EXTRAS_SCREEN[index].name, LABEL_X, y);

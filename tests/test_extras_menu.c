@@ -842,6 +842,14 @@ static void test_difficulty_row_cycles_saves_and_escapes(void)
     CHECK_EQ_INT(esc.fake.saves, 0);
 }
 
+/* where the last word `text` of the run was drawn */
+static int y_drawn(const Fake *f, const char *text)
+{
+    for (int i = f->drawn_count - 1; i >= 0; i--)
+        if (strcmp(f->drawn[i], text) == 0) return f->y_of[i];
+    return -1000;
+}
+
 /* Traffic goes None, Less, Original rightwards (Original -> Left is Less) and Police goes Off, Original, Pursuit; Done saves both */
 static void test_traffic_and_police_rows(void)
 {
@@ -870,6 +878,9 @@ static void test_traffic_and_police_rows(void)
     CHECK(shown(&wrap.fake, "None"));
 
     CHECK(strcmp(r.fake.last_header, "Head-to-head") == 0);   /* the block's heading, in the kit's group-header style */
+    /* room around the separator: the heading stands off the row above, and its rows as far under it as Controls Setup's */
+    CHECK_EQ_INT(y_drawn(&r.fake, "Traffic") - r.fake.last_header_y, 22);
+    CHECK_EQ_INT(r.fake.last_header_y - y_drawn(&r.fake, "360 Camera"), 34);
 
     Rig p;                                                 /* one row for the police: Original -> Left is Off */
     int k3[48] = {0};

@@ -25,10 +25,10 @@ enum { TUNE_PAGES = 3, STEER_ROWS = TUNE_COUNT, PEDAL_ROWS = 6, FEEDBACK_ROWS = 
  * the three pages (each with its summary and a triangle). Then Restore all defaults.
  * Test can have the focus: a controller's accept and cancel buttons then do nothing but show on its line, so every button can be tried */
 enum { HUB_KEYBOARD, HUB_HELP, HUB_DEVICE, HUB_TYPE, HUB_TEST, HUB_BUTTONS, HUB_TUNING, HUB_HOTKEYS, HUB_RESTORE, HUB_ROWS };   /* HUB_HELP is the keyboard hotkeys' row: read only, it opens the help page */
-static const int HUB_Y[HUB_ROWS] = { 116, 140, 200, 224, 248, 282, 306, 330, 372 };   /* the pages apart from Test; Restore all defaults a blank row below the pages */
+static const int HUB_Y[HUB_ROWS] = { 121, 145, 210, 234, 258, 292, 316, 340, 382 };   /* the pages apart from Test; Restore all defaults a blank row below the pages */
 /* the page each of the hub's page rows opens (0: not a page row) */
 static const int HUB_ROW_PAGE[HUB_ROWS] = { KEYBOARD_PAGE, HELP_PAGE, 0, 0, 0, ACTION_PAGE, TUNE_PAGE, HOTKEY_PAGE, 0 };
-enum { HUB_TEST_Y = 248, HUB_HEADER_KEYBOARD_Y = 100, HUB_HEADER_CONTROLLER_Y = 184, HUB_PITCH = 24, HUB_ARROW_GAP = 4 };
+enum { HUB_TEST_Y = 258, HUB_HEADER_KEYBOARD_Y = 100, HUB_HEADER_CONTROLLER_Y = 189, HUB_PITCH = 24, HUB_ARROW_GAP = 4 };
 /* the device each page is for, under the title */
 enum { SUBTITLE_RIGHT = 600, SUBTITLE_Y = 64 };   /* on the title's line, to its right: the rows' right edge; 64 puts the small capitals' body (y 72..81) at the title's (69..83) */
 static const char *const SUBTITLE[SETUP_PAGES] = { "Keyboard", "Game controller", "Game controller", "Game controller", "Game controller", "Game controller" };
