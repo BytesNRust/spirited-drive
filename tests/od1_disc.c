@@ -112,5 +112,18 @@ int main(int argc, char **argv)
     write_file(iso, board, build_dashboard(board));
     snprintf(iso, sizeof iso, "%s/ZBAD.VSM", path);
     write_file(iso, broken, broken_n);   /* a car the Import list shows and cannot take */
+
+    /* cab/: a car that has a dashboard of its own on the disc (BCNR is measured, so an import gives it a cockpit) */
+    static uint8_t cab[8192];
+    const char *const names4[] = { "BCNR.por", "BCNR.psh", "BCNRL.POR", "BCNRL.PSH", "BCNR.PDN", "BCNR.PBS" };
+    const size_t cab_n = od1_build_sized(cab, names4, data3, sizes3, 6);
+    snprintf(path, sizeof path, "%s/cab", argv[1]);
+    if (mkdir(path, 0777) != 0) return 2;
+    snprintf(iso, sizeof iso, "%s/ZBCNR.VSM", path);
+    write_file(iso, cab, cab_n);
+    snprintf(iso, sizeof iso, "%s/ZBCNR.VB", path);
+    write_file(iso, vb, od1_build_vb(vb, vags, rates, values, 100, 4));
+    snprintf(iso, sizeof iso, "%s/ZDBCNR.PSH", path);
+    write_file(iso, board, build_dashboard(board));
     return 0;
 }
