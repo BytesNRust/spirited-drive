@@ -4,6 +4,7 @@
 #include "project_bar.h"
 #include "step_nav.h"
 #include "ui.h"
+#include "manager_fonts.h"
 #include "track_undo.h"
 
 #include "imgui.h"
@@ -203,6 +204,13 @@ void ui_fault(void)
     ImGui::EndDisabled();   // none was begun: ImGui's "Calling EndDisabled() too many times!"
 }
 
+void ui_font_print(FILE *out)
+{
+    char line[128];
+    manager_fonts_report(line, sizeof line);
+    fprintf(out, "%s\n", line);
+}
+
 void ui_double_click_by_frames(void)
 {
     ImGui::GetIO().MouseDoubleClickTime = 30.0f;
@@ -239,6 +247,13 @@ int ui_open(SDL_Window *win, SDL_Renderer *ren, const char *ini, char *why, size
     }
     if (ini != nullptr && g_had_layout) ImGui::LoadIniSettingsFromDisk(g_ini);   // now, not at the first frame: the settings are the app's before it runs anything
     ui_theme_apply();
+    // the Manager's two faces, for the start screen (without them ImGui's own draws there, and print-font says so); the panels keep ImGui's own, which their
+    // sizes were set with
+    ImFont *const plain = io.Fonts->AddFontDefault();
+    const float plain_size = ImGui::GetStyle().FontSizeBase;
+    manager_fonts_load();
+    io.FontDefault = plain;
+    ImGui::GetStyle().FontSizeBase = plain_size;
     ImGui::GetStyle().WindowMinSize = ImVec2(PANE_LEAST_PX, PANE_LEAST_PX);   // a splitter stops here: the Viewport and the Distance strip (and every dock) keep this much
     if (!ImGui_ImplSDL3_InitForSDLRenderer(win, ren)) {
         snprintf(why, why_cap, "ImGui: the SDL backend did not start");

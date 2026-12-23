@@ -35,6 +35,8 @@ int manager_fonts_load(void)
     return 1;
 }
 
+ImFont *manager_font_body(void) { return g_body; }
+
 ImFont *manager_font_display(void) { return g_display; }
 
 void manager_fonts_report(char *out, size_t cap)

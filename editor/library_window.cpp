@@ -1,5 +1,6 @@
 // The start screen (panels.h): what Studio shows with nothing open. The Library's table of the workspace's projects (library.h), the doors that start one, and the recent lists.
 #include "panels.h"
+#include "manager_fonts.h"
 #include "help_marker.h"
 #include "library_thumbs.h"
 #include "path_elide.h"
@@ -187,9 +188,9 @@ static bool door(const char *id, const char *name, const char *line, int icon)
 // the four ways to start a project (design §3): Retouch, Clone and New open the one wizard (wizard_popup.cpp); Import has its own (import_popup.cpp)
 static void left_column(App *a)
 {
-    ImGui::SetWindowFontScale(1.6f);
+    ImGui::PushFont(manager_font_display(), (float)UI_FONT_TITLE);
     ImGui::TextUnformatted("Spirited Drive");
-    ImGui::SetWindowFontScale(1.0f);
+    ImGui::PopFont();
     ImGui::TextColored(ImGui::GetStyleColorVec4(ImGuiCol_CheckMark), "Studio");
     ImGui::Dummy(ImVec2(0, 12));
     if (door("##new", "New", "A car or a track", 0)) app_wizard_open(a, WIZARD_NEW, WIZARD_TRACK, 0);
@@ -558,6 +559,7 @@ void start_screen(App *a, SDL_Renderer *ren)
     ImGui::SetNextWindowSize(vp->WorkSize);
     const ImGuiWindowFlags flags = ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoSavedSettings | ImGuiWindowFlags_NoDocking |
                                    ImGuiWindowFlags_NoBringToFrontOnFocus;
+    ImGui::PushFont(manager_font_body(), (float)UI_FONT_BODY);
     ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(0, 0));
     const bool open = ImGui::Begin("Start", nullptr, flags);
     ImGui::PopStyleVar();
@@ -609,4 +611,5 @@ void start_screen(App *a, SDL_Renderer *ren)
         ImGui::PopStyleColor(3);
     }
     ImGui::End();
+    ImGui::PopFont();
 }
