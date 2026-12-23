@@ -4,6 +4,7 @@
 #define TNFS_TRACK_EDITOR_APP_H
 
 #include "car_handling.h"
+#include "app_job.h"
 #include "car_build_job.h"
 #include "car_edit.h"
 #include "catalogue/catalogue_index.h"
@@ -48,7 +49,7 @@ enum {
     APP_MSG = 320,
     APP_NEW_STEP = 40        /* units between a point and the one added after it */
 };
-enum { APP_ZIP_NONE = 0, APP_ZIP_BUILDING, APP_ZIP_ASKING };
+enum { APP_ZIP_NONE = 0, APP_ZIP_BUILDING, APP_ZIP_ASKING, APP_ZIP_WRITING };
 
 /* what the window has open: nothing (the start screen), a track project, a car project or the Track light window (a light folder, no project). Exactly one; the fields of the other kinds are not read. */
 /* The cockpit photos of the open car (app_dash.h): cell night * 2 + wide */
@@ -319,7 +320,10 @@ typedef struct {
     int drive_dialog;            /* the Drive dialog is up */
     RaceModTrack drive_tracks[RACE_MOD_TRACKS], drive_cars[RACE_MOD_TRACKS];   /* the player's installed tracks and cars, read when the dialog opens or a drive starts */
     int drive_track_n, drive_car_n;
-    int zip_ask;                 /* Deliver > Zip of a kit: APP_ZIP_NONE, APP_ZIP_BUILDING (build/piece is being made) or APP_ZIP_ASKING (the table is up) */
+    int zip_ask;                 /* Deliver > Zip of a kit: APP_ZIP_NONE, APP_ZIP_BUILDING (build/piece is being made), APP_ZIP_ASKING (the table is up) or APP_ZIP_WRITING (the zip is being made, in zip_job) */
+    AppJob zip_job;
+    int zip_ok;                  /* what zip_job did, with zip_why when not */
+    char zip_why[APP_MSG];
     FileSet zip_files;           /* what build/piece holds: the table's rows point into it */
     char zip_version[MOD_INI_VERSION_MAX + 1];      /* asked in the dialog: the card's, or the next one once that version has a zip to share; Write zip saves it in the card */
     char zip_notes[FORMAT2_NOTES_MAX + 1];   /* asked there too: the release notes of the zip to share, one line; "" none */

@@ -137,5 +137,12 @@ awk '/^\[/{skip=($0=="[Window][Changes]")} !skip' "$work/old/track-editor.ini" >
 out=$("$editor" --workspace "$ws" --user "$work/old" --cd "$repo/original" --port-data "$repo/data" --window 1280x800 --frames 10 "$whole" --steps print-panels,ui-absent:changes_compare 2>&1) || fail "a saved layout without Changes, or Changes came up over Problems: $out"
 echo "$out" | grep -qE '^panel [0-9]+: Changes: open, .*, docked$' || fail "Changes is loose over a saved layout: $(echo "$out" | grep '^panel')"
 
+rm -f "$kit/build/"*.zip
+# a slow disk (writing takes 4 s more): the dialog's Write zip leaves the window drawing while the zip is made
+out=$(TNFS_JOB_SLOW_MS=4000 TNFS_STATUS_STALLS=1 run --frames 10 "$kit" --steps zip-ask,ui-click:zip_write,patience:120,print-messages 2>&1) || fail "Zip written over a slow disk: $out"
+ls "$kit/build/"car-supra-*.zip >/dev/null 2>&1 || fail "no zip to share was written: $out"
+echo "$out" | grep -qE "stopped( the window)? for ([4-9]|[1-9][0-9])" && fail "the window stopped drawing while the zip was written: $out"
+rm -f "$kit/build/"*.zip
+
 [ "$failures" = 0 ] || exit 1
 echo "ok: the zip's table, Write zip and a CD that lacks a file"

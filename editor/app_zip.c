@@ -2,6 +2,7 @@
  * (provenance.h) and the table is shown; the zips are written only from there: build/<id>-<version>.zip to share (format2.h) and build/<id>.zip for Install and Drive,
  * and none while the CD lacks one of those files. The CD's hashes are kept in <kit>/studio/cd_hashes.ini. */
 #include "app.h"
+#include "app_job.h"
 #include "library.h"
 #include "aw6_import.h"
 
@@ -147,6 +148,7 @@ static int write_shared(App *a, char *why, size_t why_cap)
 {
     uint8_t *zip = NULL;
     size_t size = 0;
+    app_job_slow();
     if (!format2_zip(&a->zip_files, &a->zip_table, a->export_src.cd, a->zip_version, a->zip_notes, &zip, &size, why, why_cap)) return 0;
     shared_name(a, a->zip_version, a->zip_shared, sizeof a->zip_shared);
     char path[2 * APP_PATH];
@@ -168,6 +170,7 @@ int app_zip_to_show(const App *a, char *out, size_t cap)
 
 void app_zip_close(App *a)
 {
+    app_job_wait(&a->zip_job);   /* it reads what is freed here */
     a->zip_ask = APP_ZIP_NONE;
     a->zip_compare = 0;
     provenance_free(&a->zip_table);
@@ -310,7 +313,14 @@ void app_zip_files_built(App *a)
     ask_table(a, base, from != NULL ? provenance_car_bases(a->car.info.stem, from, base) : 0);
 }
 
-int app_zip_write(App *a)
+static void write_work(void *arg)
+{
+    App *a = (App *)arg;
+    a->zip_ok = write_shared(a, a->zip_why, sizeof a->zip_why);
+}
+
+/* 1 when the table allows it and the card has the version: what is left is the zip itself */
+static int write_ready(App *a)
 {
     if (a->zip_ask != APP_ZIP_ASKING) {
         snprintf(a->status, sizeof a->status, "zip: ask for it first (Deliver > Zip)");
@@ -321,13 +331,42 @@ int app_zip_write(App *a)
             snprintf(a->status, sizeof a->status, "zip: %s is not on the CD (%d of the files it starts from are missing): no zip", a->zip_table.row[i].cd_path, a->zip_table.problems);
             return 0;
         }
-    char why[APP_MSG];
     a->zip_shared[0] = '\0';
-    if (!keep_version(a)) return 0;   /* the table stays up, the status says why */
-    const int ok = write_shared(a, why, sizeof why);
+    a->zip_why[0] = '\0';
+    return keep_version(a);   /* when not, the table stays up and the status says why */
+}
+
+/* the zip is made (or not): the table goes, the library hears of it */
+static int write_done(App *a)
+{
+    const int ok = a->zip_ok;
+    a->zip_ask = APP_ZIP_ASKING;   /* app_zip_close waits for a job that is running, and this one has ended */
     app_zip_close(a);
-    if (!ok) return snprintf(a->status, sizeof a->status, "zip: %s", why), 0;
+    if (!ok) return snprintf(a->status, sizeof a->status, "zip: %s", a->zip_why), 0;
     snprintf(a->zip_written, sizeof a->zip_written, "%s", a->zip_shared);
     library_packed_save(kit_root(a), a->zip_shared, (long)time(NULL));
     return app_build(a);   /* build/<id>.zip too: what Install and Drive take */
+}
+
+int app_zip_write(App *a)
+{
+    if (!write_ready(a)) return 0;
+    write_work(a);
+    return write_done(a);
+}
+
+int app_zip_write_start(App *a)
+{
+    if (!write_ready(a)) return 0;
+    if (!app_job_start(&a->zip_job, write_work, a)) return snprintf(a->status, sizeof a->status, "zip: it could not be started"), 0;
+    a->zip_ask = APP_ZIP_WRITING;
+    return 1;
+}
+
+int app_zip_poll(App *a)
+{
+    if (a->zip_ask != APP_ZIP_WRITING) return 0;
+    if (app_job_running(&a->zip_job)) return 1;
+    (void)write_done(a);
+    return 0;
 }
