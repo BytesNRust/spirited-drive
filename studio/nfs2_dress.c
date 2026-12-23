@@ -22,10 +22,12 @@
 enum {
     BANKS_MOST = 8, SLOTS_MOST = BANKS_MOST * FAM_LETTERS,   /* 8 banks of 3 pictures at every size: what FAM.FILE_SIZE holds beside a horizon */
     MODELS_MOST = 30,   /* FAM.OBJECTS */
+    FENCE_BANK = 10, BANKS_FENCED = FENCE_BANK + 2,   /* the fence byte's slots 0..3 are bank 10's C and bank 11's A, B, C */
     BILLBOARDS_MOST = 24, BILLBOARD_SIDE = 64
 };
 
 #define PI 3.14159265358979323846
+#define WALL_REACH_M 2.5   /* how near the fence's place a face of the disc stands to be it */
 
 typedef struct {
     uint8_t *pair;
@@ -55,6 +57,7 @@ struct Nfs2Dress {
     Picture *pictures;   /* by the table's index */
     unsigned slots[SLOTS_MOST];   /* table indices */
     int slot_count;
+    TrackDressFences fences;
     Nfs2Objects objects;
     Nfs2Pick pick;
     Model models[MODELS_MOST];
@@ -89,13 +92,9 @@ static Picture *picture_of(Nfs2Dress *d, unsigned index)
     return p;
 }
 
-/* the table index the ground shows; two entries of one picture are one */
-static int ground_picture(void *context, double x, double z, double near_y, unsigned *out)
+/* the table index a quad shows; two entries of one picture are one */
+static int quad_picture(Nfs2Dress *d, int quad, unsigned *out)
 {
-    Nfs2Dress *d = context;
-    int quad;
-    double y;
-    if (!nfs3_surface_at(d->surface, x + d->start[0], z + d->start[2], near_y + d->start[1], &y, &quad)) return 0;
     unsigned index = d->quads->quads[quad].texture;
     if (index >= (unsigned)d->number_count) return 0;
     for (unsigned i = 0; i < index; ++i)
@@ -103,6 +102,23 @@ static int ground_picture(void *context, double x, double z, double near_y, unsi
     if (picture_of(d, index)->rgba == NULL) return 0;
     *out = index;
     return 1;
+}
+
+static int ground_picture(void *context, double x, double z, double near_y, unsigned *out)
+{
+    Nfs2Dress *d = context;
+    int quad;
+    double y;
+    if (!nfs3_surface_at(d->surface, x + d->start[0], z + d->start[2], near_y + d->start[1], &y, &quad)) return 0;
+    return quad_picture(d, quad, out);
+}
+
+static int wall_picture(void *context, double x, double z, double near_y, unsigned *out, double *height)
+{
+    Nfs2Dress *d = context;
+    int quad;
+    if (!nfs3_surface_wall(d->surface, x + d->start[0], z + d->start[2], near_y + d->start[1], WALL_REACH_M, height, &quad)) return 0;
+    return quad_picture(d, quad, out);
 }
 
 static void ground_colour(void *context, unsigned index, int rgb[3])
@@ -248,8 +264,8 @@ static int place_objects(void *context, uint8_t *tri, size_t size, ExchangeError
 static int dress_tri(void *context, uint8_t *tri, size_t size, ExchangeError *err)
 {
     Nfs2Dress *d = context;
-    const TrackDressGround ground = { ground_picture, ground_colour, d };
-    return track_dress(tri, size, &ground, SLOTS_MOST, d->slots, &d->slot_count, err) && choose_objects(d, tri, size, err);
+    const TrackDressGround ground = { ground_picture, ground_colour, d, wall_picture };
+    return track_dress(tri, size, &ground, SLOTS_MOST, d->slots, &d->slot_count, &d->fences, err) && choose_objects(d, tri, size, err);
 }
 
 /* the donor's sky ("horz" under its "!pal") as RGBA (malloc'd) */
@@ -280,7 +296,8 @@ static int donor_horizon(const uint8_t *fam, size_t size, FamPicture *out, int16
 static int dress_fam(void *context, const uint8_t *donor, size_t donor_size, uint8_t **out, size_t *out_size, ExchangeError *err)
 {
     Nfs2Dress *d = context;
-    FamPicture terrain[SLOTS_MOST], horizon;
+    FamPicture terrain[BANKS_FENCED * FAM_LETTERS], horizon;
+    unsigned char fence_bank[BANKS_FENCED] = { 0 };
     uint8_t *sky = NULL;
     int16_t place[4];
     if (!donor_horizon(donor, donor_size, &horizon, place, &sky)) return exchange_fail(err, "the donor's FAM has no horizon to keep"), 0;
@@ -288,9 +305,19 @@ static int dress_fam(void *context, const uint8_t *donor, size_t donor_size, uin
         const Picture *p = picture_of(d, d->slots[i]);
         terrain[i] = (FamPicture){ p->width, p->height, p->rgba };
     }
+    size_t banks = (size_t)d->slot_count / FAM_LETTERS;
+    if (d->fences.count > 0) {   /* the fences' banks stand at 10 and 11: what is before them and no ground's is small (a fence's sizes) and unused */
+        for (size_t b = banks; b < BANKS_FENCED; ++b) fence_bank[b] = 1;
+        for (int i = d->slot_count; i < BANKS_FENCED * FAM_LETTERS; ++i) terrain[i] = terrain[0];
+        for (int k = 0; k < TRACK_DRESS_FENCES; ++k) {
+            const Picture *p = picture_of(d, d->fences.picture[k < d->fences.count ? k : 0]);
+            terrain[FENCE_BANK * FAM_LETTERS + FAM_LETTERS - 1 + k] = (FamPicture){ p->width, p->height, p->rgba };
+        }
+        banks = BANKS_FENCED;
+    }
     FamPicture boards[BILLBOARDS_MOST];
     for (int i = 0; i < d->billboard_count; ++i) boards[i] = d->billboards[i].picture;
-    FamSource src = { .scenery = boards, .scenery_count = (size_t)d->billboard_count, .terrain = terrain, .terrain_count = (size_t)d->slot_count / FAM_LETTERS, .horizon = &horizon, .per_letter = 1, .small_terrain = 1 };
+    FamSource src = { .scenery = boards, .scenery_count = (size_t)d->billboard_count, .terrain = terrain, .terrain_count = banks, .terrain_fence = fence_bank, .horizon = &horizon, .per_letter = 1, .small_terrain = 1 };
     memcpy(src.horizon_place, place, sizeof src.horizon_place);
     const int ok = fam_build(&src, out, out_size, err);
     free(sky);

@@ -11,8 +11,32 @@ static Nfs3Quad square(float x, float z, float side, float y_near, float y_far)
     return q;
 }
 
+/* a face standing by a point: found within the reach, with its height; not a flat quad, a kerb, a bridge's side high above or one too far */
+static void test_wall(void)
+{
+    Nfs3Quad q[4];
+    q[0] = square(0, 0, 10, 0, 0);                                      /* flat */
+    q[1] = (Nfs3Quad){ { {10, 0, 0}, {10, 0, 10}, {10, 3, 10}, {10, 3, 0} }, 0, 0, 0, 0 };     /* a 3 m wall along z at x = 10 */
+    q[2] = (Nfs3Quad){ { {30, 0, 0}, {30, 0, 10}, {30, 0.3f, 10}, {30, 0.3f, 0} }, 0, 0, 0, 0 };   /* a kerb */
+    q[3] = (Nfs3Quad){ { {50, 9, 0}, {50, 9, 10}, {50, 12, 10}, {50, 12, 0} }, 0, 0, 0, 0 };   /* high above */
+    Nfs3Frd frd = { q, 4, NULL, 0, NULL, 0 };
+    Nfs3Surface *surface = nfs3_surface_new(&frd);
+    CHECK(surface != NULL);
+    double height = 0;
+    int quad = -1;
+    CHECK(nfs3_surface_wall(surface, 8.5, 5, 0, 2.5, &height, &quad) && quad == 1 && fabs(height - 3) < 1e-6);
+    CHECK(nfs3_surface_wall(surface, 11.5, 5, 0.5, 2.5, &height, &quad) && quad == 1);
+    CHECK(!nfs3_surface_wall(surface, 5, 5, 0, 2.5, &height, &quad));
+    CHECK(!nfs3_surface_wall(surface, 10, 14, 0, 2.5, &height, &quad));      /* past its end */
+    CHECK(!nfs3_surface_wall(surface, 30, 5, 0, 2.5, &height, &quad));
+    CHECK(!nfs3_surface_wall(surface, 50, 5, 0, 2.5, &height, &quad));
+    CHECK(!nfs3_surface_wall(surface, 1e12, 0, 0, 2.5, &height, &quad));
+    nfs3_surface_free(surface);
+}
+
 int main(void)
 {
+    test_wall();
     Nfs3Quad quads[5];
     quads[0] = square(0, 0, 10, 0, 0);                  /* flat */
     quads[1] = square(10, 0, 10, 0, 5);                 /* rises along x */
