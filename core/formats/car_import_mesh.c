@@ -232,15 +232,35 @@ static int has_clear(const ShpiDescEntry *e)
     return memchr(e->data, 0xFF, (size_t)e->width * e->height) != NULL;
 }
 
-/* a uv of the texture `t` (w x h): 0..1 from the bottom to texels from the top, kept to 0..w x 0..h */
-static uint32_t add_uv(Build *b, const ShpiDescEntry *t, ObjVec2 uv, uint32_t *clamped)
+/* a corner's texel: one between two goes to the side of its polygon's middle `mid`, or a converted car's seam takes the
+ * neighbouring island's texel and shows a line; a near whole one is that one, and so is an island under a texel wide */
+static int32_t texel(double at, double mid, double span)
+{
+    if (fabs(at - floor(at + 0.5)) < 0.05 || span < 1) return (int32_t)lround(at);
+    return (int32_t)(at > mid ? floor(at) : ceil(at));
+}
+
+/* the uvs of the `n` corners `c` of `face` on the texture `t` (w x h): 0..1 from the bottom to texels from the top, kept to 0..w x 0..h */
+static void add_uvs(Build *b, const ShpiDescEntry *t, const ObjFace *face, const uint32_t *c, int n, uint32_t *uv, uint32_t *clamped)
 {
     MeshDesc *m = b->out;
-    double u = uv.u * t->width, v = (1 - uv.v) * t->height;
-    if (u < 0 || v < 0 || u > t->width || v > t->height) (*clamped)++;
-    u = u < 0 ? 0 : u > t->width ? t->width : u, v = v < 0 ? 0 : v > t->height ? t->height : v;
-    m->uvs[m->uv_count] = (MeshUv){ (int32_t)lround(u), (int32_t)lround(v) };
-    return m->uv_count++;
+    double at[4][2], mid[2] = { 0, 0 }, low[2] = { 0, 0 }, high[2] = { 0, 0 };
+    for (int k = 0; k < n; k++) {
+        const ObjVec2 o = b->obj->uvs[b->obj->corner_uv[face->first + c[k]]];
+        const double size[2] = { t->width, t->height };
+        at[k][0] = o.u * size[0], at[k][1] = (1 - o.v) * size[1];
+        if (at[k][0] < 0 || at[k][1] < 0 || at[k][0] > size[0] || at[k][1] > size[1]) (*clamped)++;
+        for (int a = 0; a < 2; a++) {
+            at[k][a] = at[k][a] < 0 ? 0 : at[k][a] > size[a] ? size[a] : at[k][a];
+            mid[a] += at[k][a] / n;
+            low[a] = k == 0 || at[k][a] < low[a] ? at[k][a] : low[a];
+            high[a] = k == 0 || at[k][a] > high[a] ? at[k][a] : high[a];
+        }
+    }
+    for (int k = 0; k < n; k++) {
+        m->uvs[m->uv_count] = (MeshUv){ texel(at[k][0], mid[0], high[0] - low[0]), texel(at[k][1], mid[1], high[1] - low[1]) };
+        uv[k] = m->uv_count++;
+    }
 }
 
 /* one polygon of face `f` on its corners `c` (3 or 4 of the face's) */
@@ -264,10 +284,8 @@ static int add_polygon(Build *b, uint32_t f, const uint32_t *c, int n, uint32_t 
         !ci_grow((void **)&b->polygon_group, m->polygon_count + 1, 1, b->err))
         return 0;
     memset(p.vertex, 0, sizeof p.vertex), memset(p.uv, 0, sizeof p.uv);
-    for (int k = 0; k < n; k++) {
-        p.vertex[k] = obj->corner_vertex[face->first + c[k]];
-        if (t != NULL) p.uv[k] = add_uv(b, t, obj->uvs[obj->corner_uv[face->first + c[k]]], clamped);
-    }
+    for (int k = 0; k < n; k++) p.vertex[k] = obj->corner_vertex[face->first + c[k]];
+    if (t != NULL) add_uvs(b, t, face, c, n, p.uv, clamped);
     b->polygon_group[m->polygon_count] = (uint8_t)group_of_kind(b->kind[face->object]);
     m->polygons[m->polygon_count++] = p;
     return 1;
