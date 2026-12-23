@@ -8,7 +8,8 @@
 #include <stdint.h>
 
 /* The ORIP made of `orix`, malloc'd, its length in `out_size`; NULL when the bytes are not an ORIX or a table runs out of them. The PS1 keeps its
- * small pictures (J000..) in a table of its own (a polygon, a name): each becomes a texture reference the polygon points at. */
+ * small pictures (J000..) in a table of its own (a polygon, a name): each becomes a texture reference the polygon points at. The windows
+ * have none: their references take OD1_GLASS_PICTURE (formats/od1_bank.h) and their polygons are textured with it, the highest corners first. */
 uint8_t *od1_mesh_to_orip(const uint8_t *orix, size_t size, size_t *out_size);
 
 #endif

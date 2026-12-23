@@ -9,7 +9,11 @@
 #include <stddef.h>
 #include <stdint.h>
 
-/* The bank, malloc'd, its length in `out_size`: "!PAL" (type 0x24, 8 bits a channel) then each picture under its own name; a pixel of the PS1's
+/* the picture od1_bank adds for the windows, which the PS1 draws with none (formats/od1_mesh.h names them after it) */
+#define OD1_GLASS_PICTURE "glas"
+
+/* The bank, malloc'd, its length in `out_size`: "!PAL" (type 0x24, 8 bits a channel) then each picture under its own name and OD1_GLASS_PICTURE, silver grey,
+ * light at the top; a pixel of the PS1's
  * see-through colour 0 is 0xFF. 0 with `err` when the bytes are not a SHPP of 4bpp pictures or they use more than the 250 colours a bank has free. */
 int od1_bank(const uint8_t *psh, size_t size, uint8_t **out, size_t *out_size, ExchangeError *err);
 

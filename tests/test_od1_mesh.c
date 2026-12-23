@@ -48,6 +48,40 @@ static void converts_the_tables(void)
 }
 
 /* a PS1 header includes the decal table's offset at +70: a file that ends before it is refused without reading past it */
+/* The disc draws the windows with no picture (flat black): they get the glass one, lying level whichever corner their record starts at. */
+static void the_windows_are_glazed(void)
+{
+    static const struct { int y[4]; uint32_t corner[4]; } QUAD[] = {
+        { { 10, 0, 0, 10 }, { 3, 0, 1, 2 } },   /* a side window: corners 3 and 0 are its top */
+        { { 10, 10, 0, 0 }, { 0, 1, 2, 3 } },   /* the windscreen: level as it is */
+    };
+    for (size_t q = 0; q < sizeof QUAD / sizeof QUAD[0]; q++) {
+        uint8_t f[END];
+        od1_build_orix(f);
+        memset(f + TEX_AT, 0, 12);
+        memcpy(f + TEX_AT, "window", 6);
+        f[POLY_AT] = 0x04;   /* a quad with no picture */
+        for (uint32_t i = 0; i < 4; i++) od1_put32(f + MAP_AT + 4 * i, i), od1_put32(f + VERT_AT + 12 * i + 4, (uint32_t)QUAD[q].y[i]);
+        size_t n = 0;
+        uint8_t *out = od1_mesh_to_orip(f, END, &n);
+        CHECK(out != NULL);
+        if (out == NULL) return;
+        Mesh m;
+        MeshPolygon p;
+        MeshTexture t;
+        uint32_t v[4], uv[4];
+        const Chunk c = { CHUNK_KIND_MESH, out, n, 0 };
+        CHECK_EQ_INT(mesh_open(&m, &c), MESH_OK);
+        CHECK_EQ_INT(mesh_texture(&m, 0, &t), MESH_OK);
+        CHECK(memcmp(t.name, "glas", 4) == 0);
+        CHECK_EQ_INT(mesh_polygon(&m, 0, &p), MESH_OK);
+        CHECK_EQ_INT(p.flags, 0x84);
+        CHECK_EQ_INT(mesh_polygon_corners(&m, &p, v, uv), MESH_OK);
+        for (int i = 0; i < 4; i++) CHECK_EQ_INT(v[i], QUAD[q].corner[i]);
+        free(out);
+    }
+}
+
 static void refuses_a_header_without_the_decal_offset(void)
 {
     uint8_t *f = calloc(1, 0x70);   /* exactly: a sanitizer sees a read past it */
@@ -84,6 +118,7 @@ static void refuses_what_is_not_an_orix(void)
 int main(void)
 {
     converts_the_tables();
+    the_windows_are_glazed();
     refuses_what_is_not_an_orix();
     refuses_a_header_without_the_decal_offset();
     return TEST_REPORT();

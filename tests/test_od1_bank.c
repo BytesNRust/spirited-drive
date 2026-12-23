@@ -20,7 +20,7 @@ static void converts_the_pictures(void)
     ShpiDescEntry e[8];
     size_t count = 0;
     CHECK_EQ_INT(shpi_describe(bank, n, e, 8, &count, &err), 1);
-    CHECK_EQ_INT(count, 4);
+    CHECK_EQ_INT(count, 5);
     CHECK(memcmp(e[0].name, "!PAL", 4) == 0);
     CHECK_EQ_INT(e[0].type, 0x24);
     CHECK(memcmp(e[1].name, "!xxx", 4) == 0);   /* the car loader needs it: the same colours, 6 bits */
@@ -38,6 +38,32 @@ static void converts_the_pictures(void)
     CHECK_EQ_INT(e[0].data[0], 248);
     CHECK_EQ_INT(e[0].data[4], 184);
     CHECK_EQ_INT(e[0].data[8], 248);
+    free(bank);
+}
+
+/* the windows' picture, which the disc has none of: silver grey, light at the top and dark at the bottom, opaque */
+static void the_bank_has_the_glass(void)
+{
+    uint8_t f[512], *bank = NULL;
+    size_t n = 0;
+    ExchangeError err = { { 0 } };
+    const size_t size = od1_build_psh(f);
+    CHECK_EQ_INT(od1_bank(f, size, &bank, &n, &err), 1);
+    if (bank == NULL) return;
+    ShpiDescEntry e[8];
+    size_t count = 0;
+    CHECK_EQ_INT(shpi_describe(bank, n, e, 8, &count, &err), 1);
+    const ShpiDescEntry *g = &e[count - 1];
+    CHECK(memcmp(g->name, "glas", 4) == 0);
+    CHECK_EQ_INT(g->width, 32);
+    CHECK_EQ_INT(g->height, 32);
+    if (g->width == 32 && g->height == 32) {
+        const uint8_t *top = e[0].data + 3 * g->data[0], *bottom = e[0].data + 3 * g->data[31 * 32];
+        CHECK(top[1] >= 160);
+        CHECK(bottom[1] <= 80);
+        CHECK(top[2] >= top[0]);
+        for (int i = 0; i < 32 * 32; i++) CHECK(g->data[i] < 0xFA);
+    }
     free(bank);
 }
 
@@ -62,7 +88,7 @@ static void an_empty_picture_is_see_through(void)
     ShpiDescEntry e[8];
     size_t count = 0;
     CHECK_EQ_INT(shpi_describe(bank, n, e, 8, &count, &err), 1);
-    CHECK_EQ_INT(count, 5);
+    CHECK_EQ_INT(count, 6);
     CHECK(memcmp(e[3].name, "J018", 4) == 0);
     CHECK_EQ_INT(e[3].width, 1);
     CHECK_EQ_INT(e[3].height, 1);
@@ -170,6 +196,7 @@ int main(void)
 {
     reads_a_bank_of_130_pictures();
     converts_the_pictures();
+    the_bank_has_the_glass();
     the_lamp_key_is_a_red_lamp();
     an_empty_picture_is_see_through();
     the_lamp_key_marks_brake_lights();
