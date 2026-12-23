@@ -86,7 +86,7 @@ for disc in "$work/hs" "$work/hs.iso"; do
 done
 # High Stakes' windows: by default the interior is left out and they take a dark glass, its own texture with the glass's shine
 hs="$work/piece-hs"
-for line in interior=discard "glass=#202834"; do grep -qx "$line" "$hs/mod.ini" || fail "mod.ini has no $line"; done
+for line in interior=discard glass=texture; do grep -qx "$line" "$hs/mod.ini" || fail "mod.ini has no $line"; done
 for mask in glas_mask.png glas_lo_mask.png; do [ -s "$hs/car_masks/NSTAK/$mask" ] || fail "no $mask: the glass would not shine"; done
 ! grep -q '^interior=' "$work/piece-disc/mod.ini" || fail "an NFS III car says what became of its interior"
 hs_import() { piece="$work/$1"; shift; "$studio" nfs3 import "$work/hs" STAK "$piece" --data "$original" --port-data "$port" "$@" > "$work/out" 2>&1; }

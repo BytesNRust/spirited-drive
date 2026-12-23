@@ -310,6 +310,7 @@ static int interior_of(const char *interior_word, const char *glass, const char 
         for (int k = 0; glass[0] == '#' && strlen(glass) == 7 && k < 3; k++) rgb[k] = hex_byte(glass + 1 + 2 * k);
         if (rgb[0] < 0 || rgb[1] < 0 || rgb[2] < 0) return exchange_fail(err, "--glass '%s' is not #RRGGBB or texture", glass), 0;
         for (int k = 0; k < 3; k++) out->colour[k] = (uint8_t)rgb[k];
+        out->texture = 0;
     }
     if (glass_png == NULL) return 1;
     *png = fsio_read_file(glass_png, &out->png_len, err);

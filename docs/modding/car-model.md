@@ -210,9 +210,9 @@ A High Stakes car keeps its cabin apart from its body, so the import chooses wha
 
 - `--interior discard`, or nothing: the cabin, the driver and the driver's head are left out (the mirrors stay) and the windows are painted, as the game's own cars have them; they take the glass's shine. An open car keeps its cabin unless you say `discard`.
 - `--interior keep`: the cabin shows through clear glass.
-- `--glass #RRGGBB` or `--glass texture`: the painted glass in one colour (a dark tint by default) or with the glass picture Studio brings; `--glass-png FILE` uses yours (at most 256 x 256, not indexed).
+- `--glass #RRGGBB` or `--glass texture`: the painted glass in one colour, or with the glass picture Studio brings (a silver grey gradient, the default); `--glass-png FILE` uses yours (at most 256 x 256, not indexed).
 
-The card's `interior=` and `glass=` lines say what was chosen. Need for Speed III cars have the cabin inside the body: the choice does nothing to them.
+The card's `interior=` and `glass=` lines say what was chosen. Need for Speed III cars have the cabin inside the body: the choice does nothing to them, and their windows always take the silver grey glass picture.
 
 `tnfs-studio nfs3 import DISC COD PIECE` makes a car mod of one of them (`COD` as `list` names it):
 

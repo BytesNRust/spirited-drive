@@ -131,8 +131,8 @@ bool matches(const DiscCar &car, const char *text)
     return text[0] == '\0' || ImStristr(car.name, nullptr, text, nullptr) != nullptr || ImStristr(car.code, nullptr, text, nullptr) != nullptr;
 }
 int g_keep_interior;                             // High Stakes: the choice, and the glass of a car whose cabin is left out
-int g_glass = CAR_GLASS_COLOUR;
-float g_glass_rgb[3] = { 32 / 255.0f, 40 / 255.0f, 52 / 255.0f };   // nfs3_interior_default
+int g_glass = CAR_GLASS_TEXTURE;
+float g_glass_rgb[3] = { 128 / 255.0f, 130 / 255.0f, 136 / 255.0f };   // nfs3_interior_default
 
 CarInterior chosen_interior(const App *a)
 {
