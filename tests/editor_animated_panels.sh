@@ -6,7 +6,8 @@
 set -u
 repo=$1
 # status_bar.cpp: its spinner turns only while a job runs, and the main loop already holds the frame rate for every one of them
-known="model_panel.cpp preview_panel.cpp status_bar.cpp"
+# main_menu.cpp: the same spinner, in the window that waits for a car to be built
+known="model_panel.cpp preview_panel.cpp status_bar.cpp main_menu.cpp"
 found=""
 for f in "$repo"/editor/*.cpp; do
     b=$(basename "$f")
