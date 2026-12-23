@@ -5,6 +5,8 @@
 # the `studio` input adds Spirited Drive Studio.app for our internal test apps. Spirited Drive Manager is packed here only, for now: the release does not have it.
 # The `linux`, `macos` and `windows` inputs (all on, so the Gate's call and a plain run build all three) pick the platforms of a run: only the jobs of the ones on run, and a run with none on fails at once.
 # The `linux_arm` input (off unless asked for; the Nightly's checks ask) runs the Linux job on GitHub's ARM runner too: a 64-bit ARM AppImage and .deb, and a test zip for a Raspberry Pi or a handheld (tools/package_linux_handheld.sh), with arm64 in the artifacts' names.
+# catalogue: the Manager in the package has the Catalogue, Editions and Mods pages (TNFS_CATALOGUE, TNFS_CONTENT_PAGES), turned on after the tests, which
+# test the Manager as it ships. For our own tests of the catalogue; the artifact is named CATALOGUE-TEST. No release and no Gate ever sets it.
 # CACHES: SDL's build on macOS (keyed by SDL_COMMIT) and ccache on Windows (the universal macOS build has several -arch per compile, which ccache cannot keep), so a test build is quick. A run is never cancelled by a newer one (no concurrency group): a build we
 # we asked for is never cut. The release restores one thing only, the pinned downloads saved here (appimagetool, its runtime, SDL's sources: tools/fetch_pinned.sh
 # checks each against its pin before use), and builds everything clean.
@@ -17,6 +19,9 @@ on:
   workflow_call:   # the full Gate's packages (gate.yml): the same build with every option off
     inputs:
       studio:
+        type: boolean
+        default: false
+      catalogue:
         type: boolean
         default: false
       update_test:
@@ -41,6 +46,10 @@ on:
     inputs:
       studio:
         description: "Also build and package Spirited Drive Studio (for internal test apps; the downloads are the game only)"
+        type: boolean
+        default: false
+      catalogue:
+        description: "Manager with the Catalogue, Editions and Mods pages on (internal tests of the catalogue; not for players)"
         type: boolean
         default: false
       update_test:
@@ -165,6 +174,12 @@ jobs:
           python3 tests/update_check_e2e.py live build/rel/tnfs
           python3 tests/update_check_e2e.py local build/rel/tnfs
 
+      - name: The Catalogue page on (test package)
+        if: inputs.catalogue
+        run: |
+          cmake -S . -B build/rel -DTNFS_CATALOGUE=ON -DTNFS_CONTENT_PAGES=ON
+          cmake --build build/rel --target tnfs-launcher
+
       - name: Package
         env:
           STUDIO: ${{ inputs.studio && '1' || '0' }}
@@ -188,7 +203,7 @@ jobs:
 
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02   # v4
         with:
-          name: spirited-drive-macos-${{ inputs.update_test && 'UPDATE-TEST-' || '' }}${{ github.sha }}
+          name: spirited-drive-macos-${{ inputs.update_test && 'UPDATE-TEST-' || '' }}${{ inputs.catalogue && 'CATALOGUE-TEST-' || '' }}${{ github.sha }}
           path: |
             dist/*.dmg
             dist/SHA256SUMS.txt
@@ -257,6 +272,12 @@ jobs:
           python tests/update_check_e2e.py live build/rel/tnfs.exe
           python tests/update_check_e2e.py local build/rel/tnfs.exe
 
+      - name: The Catalogue page on (test package)
+        if: inputs.catalogue
+        run: |
+          cmake -S . -B build/rel -DTNFS_CATALOGUE=ON -DTNFS_CONTENT_PAGES=ON
+          cmake --build build/rel --target tnfs-launcher
+
       - name: Package
         run: |
           tools/package_windows.sh build/rel dist
@@ -318,7 +339,7 @@ jobs:
 
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02   # v4
         with:
-          name: spirited-drive-windows-${{ inputs.update_test && 'UPDATE-TEST-' || '' }}${{ github.sha }}
+          name: spirited-drive-windows-${{ inputs.update_test && 'UPDATE-TEST-' || '' }}${{ inputs.catalogue && 'CATALOGUE-TEST-' || '' }}${{ github.sha }}
           path: |
             dist/*.zip
             dist/*-setup.exe
@@ -424,6 +445,12 @@ jobs:
           path: ${{ runner.temp }}/appimage-tools
           key: pinned-appimage-${{ hashFiles('tools/fetch_pinned.sh') }}
 
+      - name: The Catalogue page on (test package)
+        if: inputs.catalogue
+        run: |
+          cmake -S . -B build/rel -DTNFS_CATALOGUE=ON -DTNFS_CONTENT_PAGES=ON
+          cmake --build build/rel --target tnfs-launcher
+
       - name: Package (appimagetool and its runtime at fixed versions, their SHA256 checked)
         run: |
           tools/fetch_pinned.sh appimage "$RUNNER_TEMP/appimage-tools"
@@ -468,7 +495,7 @@ jobs:
 
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02   # v4
         with:
-          name: spirited-drive-linux-${{ matrix.art }}${{ inputs.update_test && 'UPDATE-TEST-' || '' }}${{ github.sha }}
+          name: spirited-drive-linux-${{ matrix.art }}${{ inputs.update_test && 'UPDATE-TEST-' || '' }}${{ inputs.catalogue && 'CATALOGUE-TEST-' || '' }}${{ github.sha }}
           path: |
             dist/*.AppImage
             dist/*.deb
