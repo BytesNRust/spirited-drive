@@ -4416,6 +4416,9 @@ set_tests_properties(package_studio_windows PROPERTIES TIMEOUT 120 SKIP_RETURN_C
 # signing keychain with made-up Apple tools (no account, no network; plutil: the notarize part is skipped where there is none)
 add_test(NAME macos_signing COMMAND sh ${CMAKE_SOURCE_DIR}/tests/macos_signing.sh ${CMAKE_SOURCE_DIR})
 set_tests_properties(macos_signing PROPERTIES TIMEOUT 60)
+# Build Test's catalogue option: the Manager with its hidden pages on, in a test package only
+add_test(NAME build_test_catalogue COMMAND sh ${CMAKE_SOURCE_DIR}/tests/build_test_catalogue.sh ${CMAKE_SOURCE_DIR})
+set_tests_properties(build_test_catalogue PROPERTIES TIMEOUT 60)
 # a release tag names the version the source says (tools/check_tag_version.sh, the first step after the checkout of both release workflows)
 add_test(NAME check_tag_version COMMAND sh ${CMAKE_SOURCE_DIR}/tests/check_tag_version.sh ${CMAKE_SOURCE_DIR})
 set_tests_properties(check_tag_version PROPERTIES TIMEOUT 60)
