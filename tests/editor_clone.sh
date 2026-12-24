@@ -3,6 +3,10 @@
 # name typed, and opens it; New > Car (the empty car) is editor_empty_car.sh's; a whole track is a kit of all its stages. Needs the player's game files (original/): skipped without them.
 # usage: editor_clone.sh EDITOR REPO
 . "$(dirname "$0")/editor_headless_common.sh"
+# a failure also says which check it was, in a GATE-LOG line (tools/ci_gate_notes.sh prints it in the Gate's public log): our own words up to the first colon, never the output after it
+fail() { echo "FAIL: $*" >&2; failures=$((failures + 1)); gate_msg="$*"; echo "GATE-LOG: editor_clone: ${gate_msg%%:*}"; }
+# and what held the window, for how long: Studio's own words (status_log.c), no name of a file in them
+gate_stalls() { grep -oE "[A-Za-z ]*stopped( the window)? for [0-9.]+ s" "$work/log" | head -5 | sed 's/^/GATE-LOG: editor_clone: stall: /'; }
 repo=$2
 [ -f "$repo/original/SIMDATA/CARFAMS/DVIPER.CFM" ] || { echo "skip: no original/"; exit 77; }
 ws="$work/ws"
@@ -102,7 +106,7 @@ TNFS_JOB_SLOW_MS=4000 TNFS_STATUS_STALLS=1 "$editor" "$ws/tracks/alps" --user "$
     --steps "ui-click:deliver,patience:120,ui-click:track_build,ui-hover:zip_preparing,0.5,ui-click:zip_cancel,print-messages" >"$work/log" 2>&1 || fail "Zip of a whole track over a slow disk: $(tail -5 "$work/log")"
 grep -q '^message [0-9]*: zip: [0-9]* files' "$work/log" || fail "no table after Deliver > Zip of a whole track over a slow disk: $(tail -5 "$work/log")"
 # newest first: what is above "preparing the zip..." came while the table was made (the project's opening is below it)
-sed -n '/preparing the zip/q;p' "$work/log" | grep -qE "stopped( the window)? for ([4-9]|[1-9][0-9])" && fail "the window stopped drawing while the whole track's table was made: $(grep stopped "$work/log")"
+sed -n '/preparing the zip/q;p' "$work/log" | grep -qE "stopped( the window)? for ([4-9]|[1-9][0-9])" && { fail "the window stopped drawing while the whole track's table was made: $(grep stopped "$work/log")"; gate_stalls; }
 
 # a card written by hand ("version = 0.1") gets the version too; a kit that no longer says which of the game's tracks it was made from gets no zip to share (every file would count as its own, the CD's whole)
 mkdir "$work/ws2"
@@ -130,6 +134,6 @@ grep -q "ui-rect:wizard_base: no such widget drawn" "$work/log" || fail "New car
 # a slow disk (the car takes 4 s more): the window goes on drawing while it is made, then opens it
 TNFS_JOB_SLOW_MS=4000 TNFS_STATUS_STALLS=1 run "ui-click:origin_clone,patience:10,$(typed 'Slow one'),print-messages" || fail "Clone over a slow disk: $(tail -5 "$work/log")"
 grep -q '^title: .*slow-one' "$work/log" || fail "the car cloned over a slow disk is not open: $(tail -5 "$work/log")"
-grep -E "stopped( the window)? for ([4-9]|[1-9][0-9])" "$work/log" && fail "the window stopped drawing while the car was cloned"
+grep -E "stopped( the window)? for ([4-9]|[1-9][0-9])" "$work/log" && { fail "the window stopped drawing while the car was cloned"; gate_stalls; }
 
 exit $failures
