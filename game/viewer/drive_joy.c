@@ -322,6 +322,7 @@ int32_t drive_joy_forces_test(const PortControls *c, int32_t step)
     enum { FULL = 100, RIGHT_DEGREES = 90, LEFT_DEGREES = 270, PUSH_MS = 400,
            TEST_CENTRING = 3, TEST_SLIP = 4, TEST_ROAD = 5, TEST_IMPACT = 6, TEST_SLIP_STRENGTH = 60, TEST_SLIP_HZ = 20, TEST_ROAD_STRENGTH = 20, TEST_ROAD_HZ = 44 };
     if (step == 2) {
+        platform_forces_vibration_clear(0);   /* a pad's road shake lasts until it is told to stop */
         if (forces_open) forces_open = platform_forces_open(start.device);   /* the race takes them as open: nothing else opens them again */
         else platform_forces_close();
         return 1;
@@ -338,6 +339,11 @@ int32_t drive_joy_forces_test(const PortControls *c, int32_t step)
         else if (step == TEST_SLIP) platform_forces_slip(TEST_SLIP_STRENGTH, TEST_SLIP_HZ, 0);
         else if (step == TEST_ROAD) platform_forces_slip(TEST_ROAD_STRENGTH, TEST_ROAD_HZ, 1);
         else if (step == TEST_IMPACT) platform_forces_jolt(FULL, RIGHT_DEGREES, PUSH_MS);
+        platform_controls_set(&saved);
+        return 1;
+    }
+    if (step == TEST_ROAD) {   /* the road's shake as the race sends it, at the Road effects row's value */
+        platform_forces_vibration(0, TEST_ROAD_STRENGTH, TEST_ROAD_STRENGTH, TEST_ROAD_HZ);
         platform_controls_set(&saved);
         return 1;
     }
