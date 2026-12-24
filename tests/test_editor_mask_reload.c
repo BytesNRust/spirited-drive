@@ -8,6 +8,8 @@
 #include "formats/mesh_build.h"
 #include "formats/png.h"
 #include "formats/shpi_build.h"
+#include <SDL3/SDL_stdinc.h>
+#include <SDL3/SDL_timer.h>
 #include "test.h"
 
 #include <stdio.h>
@@ -175,6 +177,26 @@ static void test_the_open_mask_removed(void)
     free(a);
 }
 
+/* a slow disk (TNFS_JOB_SLOW_MS): the look goes on apart, the window's thread does not wait for it, and the change is taken once it ends */
+static void test_a_look_over_a_slow_disk(void)
+{
+    App *a = open_car();
+    CHECK(a != NULL);
+    if (a == NULL) return;
+    CHECK_EQ_INT(app_mask_watch(a, 1.0), 0);
+    CHECK(unlink(mask_path) == 0);
+    CHECK(SDL_setenv_unsafe("TNFS_JOB_SLOW_MS", "1000", 1) == 0);
+    const Uint64 before = SDL_GetTicks();
+    CHECK_EQ_INT(app_mask_watch(a, 2.1), 0);
+    CHECK(SDL_GetTicks() - before < 500);
+    SDL_Delay(1500);
+    CHECK_EQ_INT(app_mask_watch(a, 2.2), 1);
+    CHECK(!a->mask.has_mask[0]);
+    CHECK(SDL_unsetenv_unsafe("TNFS_JOB_SLOW_MS") == 0);
+    app_free(a);
+    free(a);
+}
+
 /* the state a texture's mask shows in the Masks list: from the PSD times when there are PSDs to compare with, else the PNG is the source */
 static void test_the_state_of_a_mask(void)
 {
@@ -213,6 +235,7 @@ int main(void)
     }
     test_a_mask_changed_on_disk();
     test_the_open_mask_removed();
+    test_a_look_over_a_slow_disk();
     test_the_state_of_a_mask();
     char p[600];
     unlink(mask_path);

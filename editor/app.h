@@ -179,6 +179,8 @@ typedef struct {
     double disk_looked;               /* when app_mask_watch last looked at the files (its clock); 0: never */
 } MaskUi;
 
+struct MaskLook;   /* app_mask.c: the look at the mask files that goes on off the window's thread */
+
 /* a row of the Edit tweak list: one of the game's cars or tracks, its tweak when it has one, and what that changes (app_tweak_list_refresh) */
 typedef struct {
     char name[64], kind[12], id[64], summary[160], why[160];
@@ -206,6 +208,7 @@ typedef struct App {
     int light_step;              /* an own track's Light step is the one on screen (ui.cpp): Undo and Redo are its light file's, not the road's */
     char light_dir[APP_PATH];    /* the light folder the Track light window tunes: its track_light/ and track/ (--light-dir, else the source tree's data/); "" for none */
     MaskUi mask;                 /* the masks window's state (editor/mask_edit.h), when kind is APP_KIND_CAR */
+    struct MaskLook *mask_look;  /* NULL until the first look (app_mask_watch) */
     char repo_arg[APP_PATH];     /* --port-data DIR: the game repo's data/ for this run; wins over the kept setting */
     char repo_cfg[APP_PATH];     /* the kept setting ("repo data" in workspace.txt beside the recent list); "" for none */
     int developer;               /* developer mode (the kept setting "developer" in workspace.txt; on at first load when a repo path is already kept): the game repo's row and Deliver > Game repo are shown only then; see app_developer */
@@ -638,6 +641,7 @@ int app_reveal_masks(App *a);
  * has_mask; the open mask is read again (closed when its file went). 1 when something changed. */
 MaskStamp app_file_stamp(const char *path);   /* a file's time and size now; zeros when there is none */
 int app_mask_watch(App *a, double now);
+void app_mask_look_free(App *a);   /* waits for a look still going on (app_free) */
 /* The same for the card and the car's files (W4, app_card_watch.c). mod.ini changed by another program: read again when the card has no unsaved
  * edits; else the edits stay, cdisk.card_changed says «Changed on disk», Save refuses until app_card_reload (the file's card over the edits) or
  * app_card_keep_mine (the next Save writes the edits over the file). The car file or a texture of modelo/c1 or c3 changed: the lists are read again; the car file

@@ -226,6 +226,7 @@ int app_open_any(App *a, const char *dir, const char *game, const char *user, co
 void app_free(App *a)
 {
     app_live_stop(a);
+    app_mask_look_free(a);
     app_job_wait(&a->create.job);
     app_job_wait(&a->opening.job);
     if (a->opening.next != NULL) {
