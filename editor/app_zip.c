@@ -170,7 +170,7 @@ int app_zip_to_show(const App *a, char *out, size_t cap)
 
 int app_zip_busy(const App *a)
 {
-    return a->zip_ask == APP_ZIP_BUILDING || a->zip_ask == APP_ZIP_WRITING;
+    return a->zip_ask == APP_ZIP_BUILDING || a->zip_ask == APP_ZIP_WRITING || a->zip_ask == APP_ZIP_PACKING;
 }
 
 void app_zip_close(App *a)
@@ -458,8 +458,9 @@ int app_zip_write_start(App *a)
 
 int app_zip_poll(App *a)
 {
-    if (a->zip_ask != APP_ZIP_WRITING && !a->zip_tabling) return 0;
+    if (a->zip_ask != APP_ZIP_WRITING && a->zip_ask != APP_ZIP_PACKING && !a->zip_tabling) return 0;
     if (app_job_running(&a->zip_job)) return 1;
+    if (a->zip_ask == APP_ZIP_PACKING) return a->zip_ask = APP_ZIP_NONE, 0;
     if (a->zip_tabling) (void)ask_done(a);
     else (void)write_done(a);
     return 0;

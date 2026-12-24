@@ -61,7 +61,7 @@ typedef struct {
     char why[APP_MSG];
 } AppCreate;
 
-enum { APP_ZIP_NONE = 0, APP_ZIP_BUILDING, APP_ZIP_ASKING, APP_ZIP_WRITING };
+enum { APP_ZIP_NONE = 0, APP_ZIP_BUILDING, APP_ZIP_ASKING, APP_ZIP_WRITING, APP_ZIP_PACKING };
 
 /* what the window has open: nothing (the start screen), a track project, a car project or the Track light window (a light folder, no project). Exactly one; the fields of the other kinds are not read. */
 /* The cockpit photos of the open car (app_dash.h): cell night * 2 + wide */
@@ -334,7 +334,7 @@ typedef struct App {
     int drive_dialog;            /* the Drive dialog is up */
     RaceModTrack drive_tracks[RACE_MOD_TRACKS], drive_cars[RACE_MOD_TRACKS];   /* the player's installed tracks and cars, read when the dialog opens or a drive starts */
     int drive_track_n, drive_car_n;
-    int zip_ask;                 /* Deliver > Zip of a kit: APP_ZIP_NONE, APP_ZIP_BUILDING (build/piece and the table are being made), APP_ZIP_ASKING (the table is up) or APP_ZIP_WRITING (the zip is being made, in zip_job) */
+    int zip_ask;                 /* Deliver > Zip of a kit: APP_ZIP_NONE, APP_ZIP_BUILDING (build/piece and the table are being made), APP_ZIP_ASKING (the table is up) APP_ZIP_WRITING (the zip is being made, in zip_job) or APP_ZIP_PACKING (a tweak's zip, in zip_job) */
     AppCreate create;
     AppJob zip_job;
     int zip_tabling;             /* zip_job makes the table (and builds a whole track first), from zip_base */

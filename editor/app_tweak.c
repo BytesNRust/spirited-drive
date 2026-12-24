@@ -212,6 +212,20 @@ int app_tweak_zip(App *a)
     return 1;
 }
 
+static void zip_work(void *arg)
+{
+    app_job_slow();
+    (void)app_tweak_zip((App *)arg);   /* the status says how it went */
+}
+
+int app_tweak_zip_start(App *a)
+{
+    if (app_zip_busy(a)) return 0;
+    if (!app_job_start(&a->zip_job, zip_work, a)) return snprintf(a->status, sizeof a->status, "pack zip: it could not be started"), 0;
+    a->zip_ask = APP_ZIP_PACKING;
+    return 1;
+}
+
 static int cannot_open(App *a, const char *what, const char *why)
 {
     snprintf(a->open_error, sizeof a->open_error, "Could not open %s: %s", what, why);

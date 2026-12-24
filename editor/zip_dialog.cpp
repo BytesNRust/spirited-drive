@@ -30,12 +30,12 @@ static void from_cell(const ProvenanceRow &r)
 void zip_dialog(App *a)
 {
     static const char *const TITLE = "What the zip holds";
-    const bool writing = a->zip_ask == APP_ZIP_WRITING, preparing = a->zip_ask == APP_ZIP_BUILDING;
+    const bool writing = a->zip_ask == APP_ZIP_WRITING, preparing = a->zip_ask == APP_ZIP_BUILDING || a->zip_ask == APP_ZIP_PACKING;
     if ((a->zip_ask == APP_ZIP_ASKING || writing || preparing) && !ImGui::IsPopupOpen(TITLE)) ImGui::OpenPopup(TITLE);
     ImGui::SetNextWindowPos(ImGui::GetMainViewport()->GetCenter(), ImGuiCond_Always, ImVec2(0.5f, 0.5f));   // a long list would push Write zip off the screen
     if (!ImGui::BeginPopupModal(TITLE, nullptr, ImGuiWindowFlags_AlwaysAutoResize | ImGuiWindowFlags_NoSavedSettings)) return;
     if (preparing) {   // the build and the table: nothing to answer yet
-        ImGui::Text("%s %c", a->zip_compare ? "Comparing with the CD..." : "Preparing the zip...", "|/-\\"[static_cast<int>(ImGui::GetTime() * 8.0) & 3]);
+        ImGui::Text("%s %c", a->zip_ask == APP_ZIP_PACKING ? "Making the zip of the tweak..." : a->zip_compare ? "Comparing with the CD..." : "Preparing the zip...", "|/-\\"[static_cast<int>(ImGui::GetTime() * 8.0) & 3]);
         ui_probe("zip_preparing");
         ImGui::EndPopup();
         return;
