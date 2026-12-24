@@ -8,7 +8,7 @@
 #include <stddef.h>
 #include <stdint.h>
 
-typedef enum { LAMP_BRAKE, LAMP_POSITION, LAMP_HEADLIGHT, LAMP_REVERSE } LampKind;
+typedef enum { LAMP_BRAKE, LAMP_POSITION, LAMP_HEADLIGHT, LAMP_REVERSE, LAMP_POLICE_LEFT, LAMP_POLICE_RIGHT, LAMP_KINDS } LampKind;
 
 typedef struct {
     uint32_t offset;   /* into the car's file */
@@ -26,9 +26,9 @@ typedef struct {
     uint8_t brake_lit, position, headlight, reverse;
 } LampEntries;
 
-/* what a car's lamp texels show: LAMP_DAY, LAMP_LOW or LAMP_BRAKING (the brake, low light), and with LAMP_REVERSING or'd in the reversing light's texels lit: they glow in any light,
+/* what a car's lamp texels show: LAMP_DAY, LAMP_LOW or LAMP_BRAKING (the brake, low light), and with LAMP_REVERSING or'd in the reversing light's texels lit and with LAMP_SIREN the police lamps' (on the flash's entries): they glow in any light,
  * the day's too, while the car is in reverse gear */
-typedef enum { LAMP_DAY = 0, LAMP_LOW = 1, LAMP_BRAKING = 2, LAMP_REVERSING = 4 } LampState;
+typedef enum { LAMP_DAY = 0, LAMP_LOW = 1, LAMP_BRAKING = 2, LAMP_REVERSING = 4, LAMP_SIREN = 8 } LampState;
 
 /* Appends the texels of `mask` (count classes of car_mask.h) that are lamps, at file offsets base + i. Returns the number added, -1 on no memory. */
 int lamp_texels_collect(LampTexels *l, uint32_t base, const uint8_t *mask, size_t count);

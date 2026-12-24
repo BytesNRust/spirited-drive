@@ -160,6 +160,35 @@ static void test_the_emissive_classes(void)
     png_free(png);
 }
 
+/* the police car's two lamps: greys 160..167 (left) and 168..175 (right), and in a mask layer violet 8000ff and pink ff0080 */
+static void test_the_police_classes(void)
+{
+    static const uint8_t GREYS[5] = { 160, 167, 168, 175, 128 };
+    static const uint8_t WANT[5] = { CAR_MASK_POLICE_LEFT, CAR_MASK_POLICE_LEFT, CAR_MASK_POLICE_RIGHT, CAR_MASK_POLICE_RIGHT, CAR_MASK_SHINE };
+    uint8_t rgba[5 * 4];
+    for (int i = 0; i < 5; i++) rgba[i * 4] = rgba[i * 4 + 1] = rgba[i * 4 + 2] = GREYS[i], rgba[i * 4 + 3] = 255;
+    uint8_t *png = NULL;
+    size_t len = 0;
+    CHECK_EQ_INT(png_write_rgba(rgba, 5, 1, &png, &len), PNG_OK);
+    uint8_t out[5];
+    CHECK(car_mask_parse(png, len, 5, 1, out));
+    CHECK_MEM(out, WANT, sizeof WANT);
+    png_free(png);
+    uint8_t mask[3] = { CAR_MASK_POLICE_LEFT, CAR_MASK_POLICE_RIGHT, CAR_MASK_SHINE }, back[3];
+    CHECK(car_mask_write(mask, 3, 1, &png, &len));
+    CHECK(car_mask_parse(png, len, 3, 1, back));
+    CHECK_MEM(back, mask, sizeof mask);
+    png_free(png);
+    CHECK(car_mask_write_grey(mask, 3, 1, &png, &len));
+    CHECK(car_mask_parse(png, len, 3, 1, back));
+    CHECK_MEM(back, mask, sizeof mask);
+    png_free(png);
+    CHECK_EQ_INT(car_mask_class_rgba(128, 0, 255, 255), CAR_MASK_POLICE_LEFT);
+    CHECK_EQ_INT(car_mask_class_rgba(255, 0, 128, 255), CAR_MASK_POLICE_RIGHT);
+    CHECK_EQ_INT(car_mask_class_rgba(0, 0, 255, 255), CAR_MASK_SHINE);
+    CHECK_EQ_INT(car_mask_class_rgba(255, 0, 255, 255), CAR_MASK_BLACK);
+}
+
 /* the low detail bank's texture is smaller: nearest neighbour */
 static void test_scaled(void)
 {
@@ -335,6 +364,7 @@ int main(void)
     test_the_body_class();
     test_the_fixed_black_class();
     test_the_emissive_classes();
+    test_the_police_classes();
     test_scaled();
     test_refused();
     test_lookup_by_level();

@@ -34,7 +34,7 @@ void car_night_palette(const uint8_t palette8[768], const CarNightState *s, uint
 
 /* The RGBA of a texture (`w` x `h`, 8-bit palette indices `index`) in state `s`. `mask` (w x h of CAR_MASK_* classes; NULL: none) says its lamp texels; they take the fixed
  * lamp colours when lit, else the palette's colour of their index (in the race an unlit brake texel shows the position light's colour while the lights are on). With
- * s->police the texels 0xfa..0xfd take the flash's entries of the palette (red and blue, untinted). Entry 0xff is transparent (alpha 0), the others opaque.
+ * s->police the masks' police lamps and the texels 0xfa..0xfd take the flash's entries of the palette (red and blue, untinted). Entry 0xff is transparent (alpha 0), the others opaque.
  * Returns 0 when a buffer is NULL or the size is 0. */
 int car_night_texture(const uint8_t *index, const uint8_t *mask, int w, int h, const uint8_t palette8[768], const CarNightState *s, uint8_t *rgba);
 

@@ -6,7 +6,7 @@
 #include <stdlib.h>
 #include <string.h>
 
-enum { MAX_SIDE = 4096, MATTE_FROM = 192, BODY_UNTIL = 224, BLACK_UNTIL = 240, LIGHT_UNTIL = 255, GREY_SPREAD = 16, MAGENTA_FROM = 128, MAGENTA_APART = 32 };
+enum { POLICE_UNTIL = 176, MAX_SIDE = 4096, MATTE_FROM = 192, BODY_UNTIL = 224, BLACK_UNTIL = 240, LIGHT_UNTIL = 255, GREY_SPREAD = 16, MAGENTA_FROM = 128, MAGENTA_APART = 32 };
 
 /* the class of a mask colour */
 static int class_of(const uint8_t c[3])
@@ -22,6 +22,8 @@ static int class_of(const uint8_t c[3])
     if (top >= BODY_UNTIL && top < BLACK_UNTIL && top - low <= GREY_SPREAD) return CAR_MASK_BLACK;   /* the grey 224 */
     if (top >= BLACK_UNTIL && top < LIGHT_UNTIL && top - low <= GREY_SPREAD)   /* the greys of the lamps */
         return top < CAR_MASK_POSITION ? CAR_MASK_BRAKE : top < CAR_MASK_HEADLIGHT ? CAR_MASK_POSITION : top < CAR_MASK_REVERSE ? CAR_MASK_HEADLIGHT : CAR_MASK_REVERSE;
+    if (top >= CAR_MASK_POLICE_LEFT && top < POLICE_UNTIL && top - low <= GREY_SPREAD)   /* the greys of the police lamps */
+        return top < CAR_MASK_POLICE_RIGHT ? CAR_MASK_POLICE_LEFT : CAR_MASK_POLICE_RIGHT;
     return top >= MATTE_FROM ? CAR_MASK_MATTE : CAR_MASK_SHINE;
 }
 
@@ -48,7 +50,7 @@ int car_mask_write(const uint8_t *mask, int width, int height, uint8_t **out, si
     const size_t count = (size_t)width * (size_t)height;
     uint8_t *indices = malloc(count);
     if (indices == NULL) return 0;
-    for (size_t i = 0; i < count; i++) indices[i] = mask[i] == 0 ? 0 : mask[i] == CAR_MASK_SHINE ? 1 : mask[i] == CAR_MASK_BODY ? 3 : mask[i] == CAR_MASK_BLACK ? 4 : mask[i] == CAR_MASK_BRAKE ? 5 : mask[i] == CAR_MASK_POSITION ? 6 : mask[i] == CAR_MASK_HEADLIGHT ? 7 : mask[i] == CAR_MASK_REVERSE ? 8 : 2;
+    for (size_t i = 0; i < count; i++) indices[i] = mask[i] == 0 ? 0 : mask[i] == CAR_MASK_SHINE ? 1 : mask[i] == CAR_MASK_BODY ? 3 : mask[i] == CAR_MASK_BLACK ? 4 : mask[i] == CAR_MASK_BRAKE ? 5 : mask[i] == CAR_MASK_POSITION ? 6 : mask[i] == CAR_MASK_HEADLIGHT ? 7 : mask[i] == CAR_MASK_REVERSE ? 8 : mask[i] == CAR_MASK_POLICE_LEFT ? 9 : mask[i] == CAR_MASK_POLICE_RIGHT ? 10 : 2;
     uint8_t palette[768] = { 0 };
     palette[3] = palette[4] = palette[5] = CAR_MASK_SHINE;
     palette[6] = palette[7] = palette[8] = CAR_MASK_MATTE;
@@ -58,6 +60,8 @@ int car_mask_write(const uint8_t *mask, int width, int height, uint8_t **out, si
     palette[18] = palette[19] = palette[20] = CAR_MASK_POSITION;
     palette[21] = palette[22] = palette[23] = CAR_MASK_HEADLIGHT;
     palette[24] = palette[25] = palette[26] = CAR_MASK_REVERSE;
+    palette[27] = palette[28] = palette[29] = CAR_MASK_POLICE_LEFT;
+    palette[30] = palette[31] = palette[32] = CAR_MASK_POLICE_RIGHT;
     const PngResult r = png_write_indexed(indices, (uint32_t)width, (uint32_t)height, palette, out, len);
     free(indices);
     return r == PNG_OK;
@@ -72,7 +76,8 @@ int car_mask_write_grey(const uint8_t *mask, int width, int height, uint8_t **ou
     for (size_t i = 0; i < count; i++) {
         const uint8_t m = mask[i];
         grey[i] = m == CAR_MASK_PAINT || m == CAR_MASK_SHINE || m == CAR_MASK_BODY || m == CAR_MASK_BLACK || m == CAR_MASK_BRAKE || m == CAR_MASK_POSITION ||
-                  m == CAR_MASK_HEADLIGHT || m == CAR_MASK_REVERSE ? m : CAR_MASK_MATTE;
+                  m == CAR_MASK_HEADLIGHT || m == CAR_MASK_REVERSE ||
+                  m == CAR_MASK_POLICE_LEFT || m == CAR_MASK_POLICE_RIGHT ? m : CAR_MASK_MATTE;
     }
     const PngResult r = png_write_grey(grey, (uint32_t)width, (uint32_t)height, out, len);
     free(grey);
@@ -85,6 +90,8 @@ enum { LAMP_FROM = 192, LAMP_OFF = 64, ORANGE_FROM = 96, ORANGE_TO = 176, DARK_U
 static int lamp_class(int r, int g, int b)
 {
     if (r <= LAMP_OFF && g >= LAMP_FROM && b >= LAMP_FROM) return CAR_MASK_REVERSE;
+    if (g <= LAMP_OFF && b >= LAMP_FROM && r >= ORANGE_FROM && r <= ORANGE_TO) return CAR_MASK_POLICE_LEFT;    /* violet 8000ff */
+    if (g <= LAMP_OFF && r >= LAMP_FROM && b >= ORANGE_FROM && b <= ORANGE_TO) return CAR_MASK_POLICE_RIGHT;   /* pink ff0080 */
     if (r < LAMP_FROM || b > LAMP_OFF) return 0;
     if (g <= LAMP_OFF) return CAR_MASK_BRAKE;
     if (g >= ORANGE_FROM && g <= ORANGE_TO) return CAR_MASK_POSITION;

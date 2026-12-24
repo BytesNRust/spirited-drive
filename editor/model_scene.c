@@ -5,6 +5,7 @@
 #include <string.h>
 
 #include "formats/car_brake_lamp.h"
+#include "formats/car_mask_codec.h"
 #include "formats/car_repaint.h"
 #include "formats/police_flash.h"
 #include "raster/car_envmap.h"
@@ -219,7 +220,7 @@ static uint8_t lamp_value(LampLayer *l, const uint8_t *rgb)
 }
 
 /* One texture's lamp layer: car_night_texture with a black palette and no tint, light or flash leaves every texel black but the lit lamps, in their own colours */
-static uint8_t *lamp_texels(LampLayer *l, const PreviewTex *t, const CarNightState *lamps_only, int *lit)
+static uint8_t *lamp_texels(LampLayer *l, const PreviewTex *t, const CarNightState *lamps_only, const uint8_t palette[768], int *lit)
 {
     static const uint8_t BLACK[768];
     const size_t n = (size_t)t->info.width * (size_t)t->info.height;
@@ -237,6 +238,15 @@ static uint8_t *lamp_texels(LampLayer *l, const PreviewTex *t, const CarNightSta
         if (t->index[i] == CAR_SCENE_CLEAR) out[i] = CAR_SCENE_CLEAR;
         else if ((px[0] == 0 && px[1] == 0 && px[2] == 0) || (t->index[i] == CAR_BRAKE_LAMP_ENTRY && memcmp(px, entry, 3) == 0)) out[i] = NO_LAMP;
         else out[i] = lamp_value(l, px), *lit += out[i] != NO_LAMP;
+    }
+    if (lamps_only->police) {   /* the marked police lamps: the flash's colour is an entry of the car's palette, which the black pass does not have */
+        uint8_t flash[256];
+        police_lights_table(NULL, palette, lamps_only->police_tick, flash);
+        for (size_t i = 0; i < n; i++) {
+            const int side = t->mask[i] == CAR_MASK_POLICE_LEFT ? 0 : t->mask[i] == CAR_MASK_POLICE_RIGHT ? 1 : -1;
+            if (side < 0 || t->index[i] == CAR_SCENE_CLEAR) continue;
+            out[i] = lamp_value(l, palette + 3 * flash[POLICE_LIGHT_FIRST + 1 + 2 * side]), *lit += out[i] != NO_LAMP;
+        }
     }
     free(rgba);
     return out;
@@ -256,7 +266,7 @@ static uint8_t *dark_texels(const PreviewTex *t, const FshEntry *e)
  * brake lit by day with the state still LAMP_DAY) cannot leave the layer stale */
 static int lamp_key(const CarNightState *s)
 {
-    return (s->night != 0) | (s->lights != 0) << 1 | (s->brake != 0) << 2 | (s->reverse != 0) << 3;
+    return (s->night != 0) | (s->lights != 0) << 1 | (s->brake != 0) << 2 | (s->reverse != 0) << 3 | (s->police != 0) << 4 | (s->police ? police_lights_phase(s->police_tick) : 0) << 5;
 }
 
 /* the layer for the lamps of `night`, made again only when they change */
@@ -278,12 +288,13 @@ static void lamp_layer(ModelScene *m, const CarNightState *night)
     CarNightState lamps_only = { 0 };
     lamps_only.night = night->night, lamps_only.lights = night->lights, lamps_only.brake = night->brake, lamps_only.reverse = night->reverse;
     lamps_only.lamp_row = night->lamp_row;
+    lamps_only.police = night->police, lamps_only.police_tick = night->police_tick;
     for (uint32_t s = 0; s < n; s++) {   /* every texture its layer, a dark one where no lamp is: a slot left out draws its own indices, read as lamps (W1) */
         const FshEntry *e = m->scene.obj.textures[s].texture;
         if (e == NULL) continue;
         const PreviewTex *t = preview_of(m, e);
         int lit = 0;
-        l->texels[s] = t != NULL && t->index != NULL && t->mask != NULL ? lamp_texels(l, t, &lamps_only, &lit) : NULL;
+        l->texels[s] = t != NULL && t->index != NULL && t->mask != NULL ? lamp_texels(l, t, &lamps_only, m->preview.palette[0], &lit) : NULL;
         if (lit == 0) free(l->texels[s]), l->texels[s] = dark_texels(t, e);
         if (l->texels[s] == NULL) continue;
         l->lit += lit;

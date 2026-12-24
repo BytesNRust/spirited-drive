@@ -149,6 +149,30 @@ static void test_tint_and_police(void)
     CHECK(!car_night_texture(NULL, MASK, 8, 1, palette, &s, rgba) && !car_night_texture(INDEX, MASK, 0, 1, palette, &s, rgba));
 }
 
+/* a mod's police lamps, marked in its masks on any texels: with the police lights on they take the flash's colours, a side each; off, their own */
+static void test_marked_police_lamps_flash(void)
+{
+    static const uint8_t index[3] = { 40, 41, 40 };
+    static const uint8_t mask[3] = { CAR_MASK_POLICE_LEFT, CAR_MASK_POLICE_RIGHT, CAR_MASK_PAINT };
+    CarNightState s;
+    memset(&s, 0, sizeof s);
+    uint8_t off[12], on[12], flash[256];
+    CHECK(car_night_texture(index, mask, 3, 1, palette, &s, off));
+    s.police = 1;
+    for (int tick = 0; tick <= POLICE_FLASH_TICKS; tick += POLICE_FLASH_TICKS) {
+        s.police_tick = tick;
+        CHECK(car_night_texture(index, mask, 3, 1, palette, &s, on));
+        police_lights_table(NULL, palette, tick, flash);
+        for (int side = 0; side < 2; side++) {
+            const uint8_t *want = palette + 3 * flash[POLICE_LIGHT_FIRST + 1 + 2 * side];
+            uint8_t px[3];
+            rgb_of(on, side, px);
+            CHECK(same(px, want[0], want[1], want[2]));
+        }
+        CHECK(memcmp(on + 8, off + 8, 4) == 0);   /* the paint beside them does not flash */
+    }
+}
+
 int main(void)
 {
     for (int i = 0; i < 256; i++) palette[3 * i] = (uint8_t)(i * 7), palette[3 * i + 1] = (uint8_t)(255 - i), palette[3 * i + 2] = (uint8_t)(i * 3);
@@ -157,6 +181,7 @@ int main(void)
     test_lamps_at_night();
     test_reverse_by_day();
     test_brake_by_day();
+    test_marked_police_lamps_flash();
     test_light_at_car();
     test_tint_and_police();
     return TEST_REPORT();

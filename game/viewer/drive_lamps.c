@@ -12,6 +12,7 @@ typedef struct {
     size_t size;
     int armed;
     LampState state;
+    int siren;
     LampLight light;
     int no_halo;
 } Slot;
@@ -84,7 +85,7 @@ void drive_lamps_arm(void)
         Slot *s = &slots[i];
         if (s->texels.count == 0 || s->file == NULL) continue;
         lamp_texels_read(&s->texels, s->file, s->size);
-        s->armed = 1, s->state = LAMP_DAY, s->light = (LampLight){ 0 };
+        s->armed = 1, s->state = LAMP_DAY, s->siren = 0, s->light = (LampLight){ 0 };
     }
 }
 
@@ -118,14 +119,28 @@ int drive_lamps_low(int slot)
     return valid(slot) && slots[slot].armed && (slots[slot].state & (LAMP_LOW | LAMP_BRAKING)) != 0;
 }
 
+/* the texels for `state` with the siren's bit as the slot has it */
+static void show(Slot *s, LampState state)
+{
+    state = (LampState)((state & ~LAMP_SIREN) | (s->siren ? LAMP_SIREN : 0));
+    if (state == s->state) return;
+    lamp_texels_write(&s->texels, s->file, s->size, state, &entries);
+    s->state = state;
+}
+
+void drive_lamps_siren(int slot, int on)
+{
+    if (!valid(slot) || !slots[slot].armed) return;
+    slots[slot].siren = on != 0;
+    show(&slots[slot], slots[slot].state);
+}
+
 void drive_lamps_frame(int slot, int low, int braking, int reversing)
 {
     if (!valid(slot) || !slots[slot].armed) return;
     Slot *s = &slots[slot];
     const LampState state = (LampState)((!low ? LAMP_DAY : braking ? LAMP_BRAKING : LAMP_LOW) | (reversing ? LAMP_REVERSING : 0));
-    if (state == s->state) return;
-    lamp_texels_write(&s->texels, s->file, s->size, state, &entries);
-    s->state = state;
+    show(s, state);
 }
 
 void drive_lamps_light(int slot, int node, const float tint[3], const float ratio[3], int braking, int reversing)
