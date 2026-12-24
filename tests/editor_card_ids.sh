@@ -21,11 +21,11 @@ open(sys.argv[1], 'wb').write(b'\\x89PNG\\r\\n\\x1a\\n' + chunk(b'IHDR', struct.
 done
 
 # sweep STEPS_BEFORE: the run's output in $work/log, its code the editor's
-sweep() { "$editor" "$work/kit" --window 960x900 --frames 3 --steps "${1}scan:40,12,ui-rect:photo1_remove,ui-rect:colour1_remove" >"$work/log" 2>&1; }
+sweep() { "$editor" "$work/kit" --window 960x1000 --frames 3 --steps "${1}scan:40,12,ui-rect:photo1_remove,ui-rect:colour1_remove" >"$work/log" 2>&1; }
 swept() {   # both lists' last Remove drawn inside the part of the window the scan goes over
     for button in photo1_remove colour1_remove; do
-        awk -v w="$button" '$1 == "ui" && $2 == "rect:" && $3 == w { found = 1; if ($4 >= 480 || $5 + $7 > 890) bad = 1 } END { exit !(found && !bad) }' "$work/log" \
-            || fail "$button is not inside what the scan sweeps (960x900, left half): $(grep '^ui rect' "$work/log")"
+        awk -v w="$button" '$1 == "ui" && $2 == "rect:" && $3 == w { found = 1; if ($4 >= 480 || $5 + $7 > 990) bad = 1 } END { exit !(found && !bad) }' "$work/log" \
+            || fail "$button is not inside what the scan sweeps (960x1000, left half): $(grep '^ui rect' "$work/log")"
     done
 }
 

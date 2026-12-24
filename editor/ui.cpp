@@ -1,5 +1,6 @@
 // The editor's interface layer (ui.h): Dear ImGui with docking over the SDL renderer: the dock space, the shortcuts and the panels (panels.cpp);
 // the top view is viewport.cpp's.
+#include "photo_thumbs.h"
 #include "status_bar.h"
 #include "project_bar.h"
 #include "step_nav.h"
@@ -490,6 +491,7 @@ void ui_set_drawing(int on) { drawing = on; }
 
 void ui_frame(SDL_Renderer *ren, App *a)
 {
+    photo_thumbs_collect(ren);
     static bool track_laid_out = false, car_laid_out[4] = { false, false, false, false }, light_laid_out[2] = { false, false };   // by the dock: [masks * 2 + tweak]
     ImGui_ImplSDLRenderer3_NewFrame();
     ImGui_ImplSDL3_NewFrame();

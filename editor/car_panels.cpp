@@ -18,6 +18,7 @@ extern "C" {
 #include "step_nav.h"
 #include "app_sheet.h"
 #include "car_photos.h"
+#include "photo_thumbs.h"
 #include "formats/car_piece.h"
 #include "formats/car_paint.h"
 }
@@ -176,31 +177,51 @@ void photos_section(App *a, const CarEditProblem *problems, int count)
         ImGui::SameLine();
         help_marker("With no showcase photos the game's Car Showcase shows only the card photo.");
     }
+    photo_thumbs_begin(photos_dir, a->photos_changes);
+    bool shown_listed = false;
     for (int i = 0; i < n; ++i) {
-        uint32_t w = 0, h = 0;
-        const bool there = car_photos_size(photos_dir, names[i], &w, &h) != 0;
+        const PhotoThumb t = photo_thumb(names[i]);
+        char probe[24];
         ImGui::PushID(ui_probe_row_id(0, i));
-        ImGui::AlignTextToFramePadding();
-        ImGui::TextUnformatted(names[i]);
+        const float wide = 80.0f * ImGui::GetFontSize() / 13.0f;
+        if (t.tex != 0) {   // the picture in its proportions, no taller than it is wide
+            const float scale = t.w >= t.h ? wide / static_cast<float>(t.w) : wide / static_cast<float>(t.h);
+            ImGui::Image(t.tex, ImVec2(static_cast<float>(t.w) * scale, static_cast<float>(t.h) * scale));
+            snprintf(probe, sizeof probe, "photo%d_thumb", i);
+            ui_probe(probe);
+            if (ImGui::IsItemHovered()) ImGui::SetTooltip("Click for a large view");
+            if (ImGui::IsItemClicked()) snprintf(a->photo_shown, sizeof a->photo_shown, "%s", names[i]);
+        } else ImGui::Dummy(ImVec2(wide, wide * 0.5625f));
         ImGui::SameLine();
-        if (there) ImGui::TextDisabled("%ux%u", (unsigned)w, (unsigned)h);
-        else {
+        ImGui::BeginGroup();
+        ImGui::TextUnformatted(names[i]);
+        if (t.tex != 0) {
+            ImGui::SameLine();
+            ImGui::TextDisabled("%dx%d", t.w, t.h);
+        } else if (t.missing) {
+            ImGui::SameLine();
             ImGui::TextColored(BAD_TEXT, "missing");
             if (ImGui::IsItemHovered()) ImGui::SetTooltip("The car's folder has no PNG of this name");
         }
-        ImGui::SameLine();
         ImGui::BeginDisabled(i == 0);
         if (ImGui::SmallButton("Up")) app_photo_move(a, i, -1);
         ImGui::EndDisabled();
         ImGui::SameLine();
         ImGui::BeginDisabled(i == n - 1);
         if (ImGui::SmallButton("Down")) app_photo_move(a, i, 1);
+        snprintf(probe, sizeof probe, "photo%d_down", i);
+        ui_probe(probe);
         ImGui::EndDisabled();
         ImGui::SameLine();
         if (ImGui::SmallButton("Remove")) app_photo_remove(a, i);
-        { char name[24]; snprintf(name, sizeof name, "photo%d_remove", i); ui_probe(name); }
+        snprintf(probe, sizeof probe, "photo%d_remove", i);
+        ui_probe(probe);
+        ImGui::EndGroup();
         ImGui::PopID();
+        if (strcmp(a->photo_shown, names[i]) == 0) shown_listed = true;
     }
+    if (!shown_listed) a->photo_shown[0] = '\0';   // taken off the list, or another car
+    if (a->photo_shown[0] != '\0') showcase_photo_window(a, photo_thumb(a->photo_shown));
     const CarEditProblem *bad = problem_for(problems, count, CE_PHOTOS);
     if (bad != nullptr) problem_text(bad->text);
     const bool full = n >= MOD_INI_PHOTOS_MAX;

@@ -319,6 +319,8 @@ typedef struct App {
     int race_track;              /* the track chosen (car_race_track's index) */
     char race_mod[64];           /* "": the track is race_track's; else the id of an installed track chosen in the Track picker (race_mods_scan over the player's folder) */
     int photo_view_open;         /* the In-game photo's large window (photo_view_panel) is asked for */
+    unsigned photos_changes;     /* bumped when a showcase photo's file is written or removed: the pictures read of them are read again */
+    char photo_shown[MOD_INI_PHOTO_NAME_MAX + 1];   /* the showcase photo open large, "" for none */
     RaceLook race_look;          /* the Race window's look switches (T6): the session's, never written to the car's project; all on by default */
     PsdJob psd;                  /* Convert PSD: our PSDs of this car turned into its masks, in the background (psd_job.h, app_psd.c) */
     char psd_root[APP_PATH];     /* the folder of our PSDs, one folder a car ("" for none): --psd-root, TNFS_PSD_ROOT, else art/tnfs-masks in the workspace */

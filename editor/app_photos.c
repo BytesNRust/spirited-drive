@@ -64,6 +64,7 @@ int app_add_photo(App *a, const char *source)
     if (mkdir(dir, 0777) != 0 && errno != EEXIST) return say(a, "the car's photos folder cannot be made: %s", strerror(errno)), 0;   // a kit's photos/ appears with its first photo
     if (!car_photos_import(source, dir, stage, why, sizeof why)) return say(a, "%s", why), 0;
     memcpy(a->photos_made[a->photos_made_n++], name, NAME);
+    a->photos_changes++;
     memcpy(names[n++], name, NAME);
     set_list(a, names, n);
     say(a, "added %s to the showcase photos: Save to keep it", name);
@@ -117,6 +118,7 @@ void app_photos_swept(App *a)
     named_by_card(a, listed, sizeof listed);
     if (car_photos_commit(dir, a->edit.now.value[CE_PHOTOS]) < 0) return;
     car_photos_sweep(dir, a->photos_made, &a->photos_made_n, listed);
+    a->photos_changes++;
 }
 
 int app_photos_missing(const App *a, char *why, size_t cap)

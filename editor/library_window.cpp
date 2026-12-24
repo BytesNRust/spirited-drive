@@ -3,6 +3,7 @@
 #include "manager_fonts.h"
 #include "help_marker.h"
 #include "library_thumbs.h"
+#include "photo_thumbs.h"
 #include "path_elide.h"
 #include "ui_probe.h"
 #include "ui.h"
@@ -93,7 +94,7 @@ static void library_refresh(App *a)
 }
 
 // until its rows are taken, and only while the screen that takes them is up (a project opened meanwhile leaves the scan to end by itself)
-int library_window_reading(void) { return (g_library_reading || library_thumbs_pending()) && ImGui::GetFrameCount() - g_library_seen <= 1; }
+int library_window_reading(void) { return ((g_library_reading || library_thumbs_pending()) && ImGui::GetFrameCount() - g_library_seen <= 1) || photo_thumbs_pending(); }
 
 static bool library_shown(const LibraryRow &r)
 {
