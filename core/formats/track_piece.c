@@ -112,6 +112,21 @@ static void lines_of(const ModInfo *card, TrackPieceSpec *out, Report *r)
     else memcpy(out->keys.splits, splits, sizeof splits);
 }
 
+/* police_car=: 1..MOD_INI_POLICE_CARS mod ids after commas; whether each is installed and a police car is the race's to say */
+int track_police_list_ok(const char *list)
+{
+    int count = 0;
+    for (const char *at = list;; at++) {
+        const size_t n = strcspn(at, ",");
+        char id[MOD_INI_ID_MAX + 1];
+        if (++count > MOD_INI_POLICE_CARS || n > MOD_INI_ID_MAX) return 0;
+        memcpy(id, at, n), id[n] = '\0';
+        if (!mod_ini_id_ok(id)) return 0;
+        at += n;
+        if (*at == '\0') return 1;
+    }
+}
+
 /* port (studio P2): the traits keys. A circuit races without traffic or police, as the CD's do. */
 static void keys_of(const ModInfo *card, TrackPieceSpec *out, Report *r)
 {
@@ -135,6 +150,7 @@ static void keys_of(const ModInfo *card, TrackPieceSpec *out, Report *r)
     if (out->kind == TRACK_KIND_CIRCUIT) {
         if (card->traffic[0] != '\0') report_add(r, "PIECE.KEYS", 0, "mod.ini: traffic=%s: a circuit takes no traffic", card->traffic);
         if (card->police[0] != '\0') report_add(r, "PIECE.KEYS", 0, "mod.ini: police=%s: a circuit takes no police", card->police);
+        if (card->police_car[0] != '\0') report_add(r, "PIECE.KEYS", 0, "mod.ini: police_car=%s: a circuit takes no police_car", card->police_car);
     }
 }
 
@@ -178,6 +194,10 @@ int track_piece_spec(const ModInfo *card, TrackPieceSpec *out, Report *r)
     if (card->times[0] != '\0' && !times_of(card->times, &out->times))
         report_add(r, "PIECE.TIMES", 0, "mod.ini: times=%s is not some of dawn, day, dusk and night, each once", card->times);
     keys_of(card, out, r);
+    if (card->police_car[0] != '\0' && out->kind != TRACK_KIND_CIRCUIT) {
+        if (track_police_list_ok(card->police_car)) snprintf(out->police_car, sizeof out->police_car, "%s", card->police_car);
+        else report_add(r, "PIECE.KEYS", 0, "mod.ini: police_car=%s is not the ids of 1 to %d cars, after commas", card->police_car, MOD_INI_POLICE_CARS);
+    }
     lines_of(card, out, r);
     uint8_t tint[3];
     if (card->showcase_tint[0] != '\0' && !showcase_tint_parse(card->showcase_tint, tint))

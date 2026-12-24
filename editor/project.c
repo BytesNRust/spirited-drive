@@ -164,6 +164,7 @@ static int gameplay_ok(const char *key, const char *value, char *why, size_t why
     else if (strcmp(key, "laps") == 0) takes = value[0] == '\0' || strcmp(value, "short") == 0 || strcmp(value, "long") == 0 ? NULL : "short or long";
     else if (strcmp(key, "traffic") == 0 || strcmp(key, "police") == 0 || strcmp(key, "sound_gravel") == 0 || strcmp(key, "sound_water") == 0 || strcmp(key, "rally_dust") == 0)
         takes = value[0] == '\0' || strcmp(value, "yes") == 0 || strcmp(value, "no") == 0 ? NULL : "yes or no";
+    else if (strcmp(key, "police_car") == 0) takes = value[0] == '\0' || track_police_list_ok(value) ? NULL : "the ids of 1 to 4 cars, after commas";
     else if (strcmp(key, "ground") == 0)
         takes = value[0] == '\0' || strcmp(value, "verge") == 0 || strcmp(value, "dirt") == 0 || strcmp(value, "sand") == 0 || strcmp(value, "grass") == 0 ? NULL : "verge, dirt, sand or grass";
     else if (strcmp(key, "start") == 0) takes = value[0] == '\0' || number_in(value, RACE_GRID_FRONT, TRACK_PIECE_POINT_MAX) ? NULL : "a point from 32 to 2000";
@@ -180,7 +181,7 @@ static int gameplay_ok(const char *key, const char *value, char *why, size_t why
 /* the key's value into `out` (`cap` bytes), `fallback` when the line is not there; 0 with `why` when the piece would refuse it */
 static int parse_gameplay(const char *text, const char *key, const char *fallback, char *out, size_t cap, char *why, size_t why_cap)
 {
-    char value[PROJECT_TEXT_MAX];
+    char value[MOD_INI_POLICE_MAX + 1 > PROJECT_TEXT_MAX ? MOD_INI_POLICE_MAX + 1 : PROJECT_TEXT_MAX];   /* the longest is police_car's */
     snprintf(value, sizeof value, "%s", fallback);
     ini_value(text, key, value, sizeof value);
     if (!gameplay_ok(key, value, why, why_cap)) return 0;
@@ -219,6 +220,7 @@ int project_parse_ini(const char *text, Project *p, char *why, size_t why_cap)
            parse_gameplay(text, "laps", "", p->laps, sizeof p->laps, why, why_cap) &&
            parse_gameplay(text, "traffic", "", p->traffic, sizeof p->traffic, why, why_cap) &&
            parse_gameplay(text, "police", "", p->police, sizeof p->police, why, why_cap) &&
+           parse_gameplay(text, "police_car", "", p->police_car, sizeof p->police_car, why, why_cap) &&
            parse_gameplay(text, "ground", "", p->ground, sizeof p->ground, why, why_cap) &&
            parse_gameplay(text, "sound_gravel", "", p->sound_gravel, sizeof p->sound_gravel, why, why_cap) &&
            parse_gameplay(text, "sound_water", "", p->sound_water, sizeof p->sound_water, why, why_cap) &&

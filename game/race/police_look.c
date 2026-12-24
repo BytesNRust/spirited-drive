@@ -13,16 +13,30 @@ static uint32_t mix(uint32_t seed, int slot)
     return h ^ (h >> 16);
 }
 
-int police_look_car(const char *choice, uint32_t seed, int slot)
+/* whether `id` is one of `list`'s, ids after commas */
+static int named(const char *list, const char *id)
 {
-    if (strcmp(choice, POLICE_LOOK_RANDOM) != 0) {
-        const int car = choice[0] != '\0' ? car_registry_find(choice) : -1;
+    const size_t length = strlen(id);
+    for (const char *at = list; *at != '\0';) {
+        const size_t n = strcspn(at, ",");
+        if (n == length && memcmp(at, id, n) == 0) return 1;
+        at += n;
+        if (*at == ',') at++;
+    }
+    return 0;
+}
+
+int police_look_car(const char *choice, const char *track, uint32_t seed, int slot)
+{
+    const int random = strcmp(choice, POLICE_LOOK_RANDOM) == 0;
+    if (!random && choice[0] != '\0') {
+        const int car = car_registry_find(choice);
         return car >= 0 && car_registry_police(car) ? car : -1;
     }
     int16_t cars[POLICE_LOOK_MAX];
     const int count = car_registry_cars(cars, POLICE_LOOK_MAX);
     int police = 0;
     for (int i = 0; i < count; i++)
-        if (car_registry_police(cars[i])) cars[police++] = cars[i];
+        if (car_registry_police(cars[i]) && (random || named(track, car_registry_piece(cars[i])->id))) cars[police++] = cars[i];
     return police > 0 ? cars[mix(seed, slot) % (uint32_t)police] : -1;
 }

@@ -379,6 +379,36 @@ static void test_fingerprint(void)
     fileset_free(&other);
 }
 
+/* police_car=: the added cars the police of a track look like, ids after commas; kept as written, not in the print */
+static void test_the_police_cars(void)
+{
+    static const char HEAD[] = "id=a\nname=A\nversion=1\ntype=track\nstem=TURINI\n";
+    static const struct { const char *line, *kept, *finding; } CASES[] = {
+        { "police_car=cop-a\n", "cop-a", NULL },
+        { "police_car=cop-a,cop-b,c,d\n", "cop-a,cop-b,c,d", NULL },
+        { "", "", NULL },
+        { "police_car=cop-a,\n", "", "police_car=cop-a, is not" },
+        { "police_car=a,,b\n", "", "police_car=a,,b is not" },
+        { "police_car=Cop\n", "", "police_car=Cop is not" },
+        { "police_car=a,b,c,d,e\n", "", "police_car=a,b,c,d,e is not" },
+        { "police_car=abcdefghijklmnopqrstuvwxyz0123456\n", "", "is not" },
+        { "kind=circuit\npolice_car=cop-a\n", "", "a circuit takes no police_car" },
+    };
+    for (size_t i = 0; i < sizeof CASES / sizeof CASES[0]; i++) {
+        ModInfo m;
+        TrackPieceSpec s;
+        Report r;
+        char text[320], why[160];
+        snprintf(text, sizeof text, "%s%s", HEAD, CASES[i].line);
+        CHECK_EQ_INT(mod_ini_parse((const uint8_t *)text, strlen(text), &m, why, sizeof why), 1);
+        report_init(&r);
+        CHECK_EQ_INT(track_piece_spec(&m, &s, &r), CASES[i].finding == NULL);
+        if (CASES[i].finding == NULL) CHECK(strcmp(s.police_car, CASES[i].kept) == 0);
+        else CHECK(has(&r, "PIECE.KEYS", CASES[i].finding));
+        report_free(&r);
+    }
+}
+
 /* P2: the traits keys of an added track's card: yes/no words and the ground's; none given, none set */
 static void test_the_traits_keys(void)
 {
@@ -620,6 +650,7 @@ int main(void)
 {
     test_a_bad_tint_is_refused();
     test_the_traits_keys();
+    test_the_police_cars();
     test_the_keys_in_the_print();
     test_the_line_keys();
     test_the_lines_fit_the_road();

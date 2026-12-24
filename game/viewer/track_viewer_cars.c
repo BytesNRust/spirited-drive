@@ -158,7 +158,7 @@ static char race_police[RACE_CARS][REPLAY_CARS_ID];   /* port (police_car): the 
 static int police_slot_look(int slot)
 {
     const int car = replay_of != NULL ? (replay_of->police[slot][0] != '\0' ? car_registry_find(replay_of->police[slot]) : -1)
-                                      : police_look_car(drive_cars.police_choice, drive_cars.police_seed, slot);
+                                      : police_look_car(drive_cars.police_choice, drive_cars.police_track, drive_cars.police_seed, slot);
     const CarPiece *const piece = car >= 0 ? car_registry_piece(car) : NULL;
     if (piece == NULL) return -1;
     snprintf(race_police[slot], sizeof race_police[slot], "%s", piece->id);
@@ -358,6 +358,8 @@ void rival_liveries(const RaceField *field, int player, const char *track, int r
     drive_replay_set_paints(race_paint);   /* none until a slot's colours are decided (the colours off: none) */
     drive_cars.dash_rgb_on = 0;
     snprintf(drive_cars.police_choice, sizeof drive_cars.police_choice, "%s", replay || drive_link_on ? "" : extras.police_car);
+    snprintf(drive_cars.police_track, sizeof drive_cars.police_track, "%s",
+             replay || drive_link_on || settings.profile != PROFILE_RESTOMOD ? "" : track_police_of(track));
     drive_cars.police_seed = paint_seed;
     memset(race_police, 0, sizeof race_police);
     drive_replay_set_police(race_police);

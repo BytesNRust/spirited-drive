@@ -42,6 +42,7 @@ typedef struct {
     struct { int on; uint32_t seed; int player_slot, player_car, player_paint, racers;
              int shared, humans, host_car, host_paint; uint8_t paint[8]; } colours;   /* port (online): shared: the host's paint list rules (session_rules.h), the humans' slots and the rivals' exclusion by the host's car */
     char police_choice[33];   /* port (police_car): the mode's, "" in a replay or a link game */
+    char police_track[132];   /* port (police_car): the track's cars, Restomod only and not in a replay or a link game */
     uint32_t police_seed;     /* the race's seed for "random" (police_look.h) */
 } DriveCars;
 

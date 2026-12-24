@@ -146,10 +146,11 @@ int build_card(const Project *p, double length_m, int circuit, uint8_t *text, si
     /* port (studio P2): the track's own traits keys, as project.ini has them; a circuit races without traffic or police */
     const struct {
         const char *key, *value;
-    } own[] = { { "traffic", circuit ? "" : p->traffic }, { "police", circuit ? "" : p->police }, { "ground", p->ground },
+    } own[] = { { "traffic", circuit ? "" : p->traffic }, { "police", circuit ? "" : p->police }, { "police_car", circuit ? "" : p->police_car },
+                { "ground", p->ground },
                 { "sound_gravel", p->sound_gravel }, { "sound_water", p->sound_water }, { "rally_dust", p->rally_dust },
                 { "start", circuit ? "" : p->start }, { "run_off", circuit ? "" : p->run_off }, { "splits", p->splits } };
-    char keys[256] = "";
+    char keys[512] = "";
     for (size_t i = 0, at = 0; i < sizeof own / sizeof own[0]; ++i)
         if (own[i].value[0] != '\0') at += (size_t)snprintf(keys + at, sizeof keys - at, "%s=%s\n", own[i].key, own[i].value);
     const int head_len = snprintf(head, sizeof head, "id=%s\nname=%s\nversion=0.1\ntype=track\nstem=%s\nkind=%s\nsegments=1\nroad=%s\nedge=%s\n%s%s%s%s%s%s%s%s%s%s%s%s%s",

@@ -806,6 +806,14 @@ static void check_app_flow(void)
     CHECK(!project_set_key(one, "traffic", "maybe", refused, sizeof refused) && strstr(refused, "yes or no") != NULL);
     CHECK(!project_set_key(one, "ground", "snow", refused, sizeof refused) && strstr(refused, "verge, dirt, sand or grass") != NULL);
 
+    /* port (police_car): the track's police cars: unsaved until Save, kept by a reopened project; four long ids fit, and they are not of the records */
+    static const char FOUR[] = "police-car-with-a-long-name-0001,police-car-with-a-long-name-0002,police-car-with-a-long-name-0003,police-car-with-a-long-name-0004";
+    snprintf(a->project.police_car, sizeof a->project.police_car, "%s", FOUR);
+    CHECK(app_modified(a) && !app_records_change(a));
+    CHECK(app_save(a) && !app_modified(a));
+    CHECK(app_open_project(a, one) && strcmp(a->project.police_car, FOUR) == 0);
+    CHECK(!project_set_key(one, "police_car", "Cop", refused, sizeof refused) && strstr(refused, "ids") != NULL);
+
     /* port (P12): where the stage starts and finishes and its split points: unsaved until Save, part of the records' print, kept by a reopened project */
     struct {
         char *value;

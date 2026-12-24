@@ -87,7 +87,8 @@ static int app_save_inner(App *a)
     } keys[] = { { "road", a->project.road, a->saved_project.road }, { "traits_from", a->project.traits_from, a->saved_project.traits_from },
                  { "times", a->project.times, a->saved_project.times }, { "length", a->project.length, a->saved_project.length },
                  { "laps", a->project.laps, a->saved_project.laps }, { "traffic", a->project.traffic, a->saved_project.traffic },
-                 { "police", a->project.police, a->saved_project.police }, { "ground", a->project.ground, a->saved_project.ground },
+                 { "police", a->project.police, a->saved_project.police }, { "police_car", a->project.police_car, a->saved_project.police_car },
+                 { "ground", a->project.ground, a->saved_project.ground },
                  { "sound_gravel", a->project.sound_gravel, a->saved_project.sound_gravel }, { "sound_water", a->project.sound_water, a->saved_project.sound_water },
                  { "rally_dust", a->project.rally_dust, a->saved_project.rally_dust }, { "start", a->project.start, a->saved_project.start },
                  { "run_off", a->project.run_off, a->saved_project.run_off }, { "splits", a->project.splits, a->saved_project.splits } };

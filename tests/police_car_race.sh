@@ -42,6 +42,25 @@ user_in restomod ""; race default; looks default CopMust
 user_in restomod gone; race gone; looks gone CopMust
 user_in stock cop-car; race stock; looks stock CopMust
 
+# a track's own police cars (mod.ini police_car): Default wears one of them (no added track is raced outside Restomod)
+# (--mods takes one piece, so both are installed and an edition names them)
+road=$work/road
+printf 'section 24\nsection 40 turn=90 grade=3 bank=6 width=50\nsection 30 turn=-120 grade=-3 bank=-6\nsection 30 bank=0 grade=0 width=40\n' > "$work/loop.trk"
+"$studio" track new "$work/loop.trk" --template AL1 --piece --id cop-road --stem COPRD --out "$road" --data "$orig" >"$work/new.log" 2>&1 ||
+    { echo "FAIL: track new: $(cat "$work/new.log")" >&2; exit 1; }
+printf 'police=yes\npolice_car=gone,cop-car\n' >> "$road/mod.ini"
+"$studio" mod pack "$piece" "$work/cop-car.zip" >"$work/pack.log" 2>&1 && "$studio" mod pack "$road" "$work/cop-road.zip" >>"$work/pack.log" 2>&1 ||
+    { echo "FAIL: mod pack: $(cat "$work/pack.log")" >&2; exit 1; }
+user_in restomod ""
+for zip in cop-car cop-road; do "$tnfs" --data "$orig" --user "$work/user" --install "$work/$zip.zip" >"$work/err" 2>&1 || fail "--install $zip: $(cat "$work/err")"; done
+mkdir -p "$work/user/editions"
+printf 'name=Police\ncars=cop-car,viper\ntracks=cop-road\n' > "$work/user/editions/police.ini"
+echo "edition=police" >> "$work/user/restomod.cfg"
+TNFS_VERBOSE=1 timeout -k 5 120 "$tnfs" --data "$orig" --user "$work/user" --drive cop-road --car 0 --racers 2 --type 1 --node 60 \
+    --screenshot "$work/track.ppm" >/dev/null 2>"$work/err" || fail "track: did not race: $(tail -5 "$work/err")"
+cp "$work/user/logs/spirited-drive.log" "$work/track.log"
+looks track COPCAR
+
 # the replay: a head to head given up from the pause menu, played back with the setting at Default
 user_in restomod cop-car
 given_up='0:WAIT:mark:spray_v4=1:120,0:WAIT:mark:race_keys:90,0:ESC,0:WAIT:mark:race_menu:60,300:UP,300:ENTER,0:WAIT:mark:yes_no:60,300:Y,0:WAIT:mark:results=segment:120,300:ENTER,300:ENTER,0:ELSE:ENTER:5,0:WAIT:mark:screen=after_race:120,300:ENTER,0:ELSE:ENTER:5,0:WAIT:mark:music close:60'

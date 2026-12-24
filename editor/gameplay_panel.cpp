@@ -11,6 +11,8 @@
 
 extern "C" {
 #include "formats/mod_ini.h"
+#include "library.h"
+#include "police_cars.h"
 }
 
 // a row of the Gameplay step: its name, the "(?)" after it, the widget on the line under it
@@ -90,11 +92,55 @@ static void own_combo(const char *id, const char *probe, const char *yes_probe, 
     gameplay_combo(id, probe, value, cap, WORDS, NAMES, probes, 3);
 }
 
+// port (police_car): the added police cars a track's police look like, one box each: the workspace's police=yes cars, then what the card names that is
+// none of them. True when a box changed `list`.
+static bool police_cars_boxes(App *a, char *list, size_t cap)
+{
+    enum { ROWS = 64 };
+    static PoliceCarRow rows[ROWS];
+    static int count = 0;
+    static unsigned seen = 0;
+    static char of[APP_PATH] = "";
+    if (ImGui::IsWindowAppearing() || seen != library_changes() || strcmp(of, a->workspace) != 0) {   // read when it may have changed, not every frame
+        count = police_cars_scan(a->workspace, rows, ROWS);
+        seen = library_changes();
+        snprintf(of, sizeof of, "%s", a->workspace);
+    }
+    gameplay_label("Police cars", "gp_police_car_help",
+                   "The added police cars this track's police look like in a head-to-head, when the game's Police car setting is Default; several are shared out "
+                   "between them. None ticked: the original. Listed: the cars of My projects marked as police. A player needs the car installed.");
+    bool changed = false;
+    int at = 0;
+    const auto box = [&](const char *id, const char *name) {
+        char label[160], probe[32];
+        bool on = police_list_has(list, id) != 0;
+        snprintf(label, sizeof label, "%s##police_car_%s", name, id);
+        snprintf(probe, sizeof probe, "gp_police_car_%d", at++);
+        ImGui::BeginDisabled(!on && police_list_count(list) >= MOD_INI_POLICE_CARS);
+        if (ImGui::Checkbox(label, &on)) changed = police_list_set(list, cap, id, on) != 0 || changed;
+        ui_probe(probe);
+        ImGui::EndDisabled();
+    };
+    for (int i = 0; i < count; ++i) box(rows[i].id, rows[i].name);
+    char named[MOD_INI_POLICE_MAX + 1];
+    snprintf(named, sizeof named, "%s", list);
+    for (char *id = strtok(named, ","); id != nullptr; id = strtok(nullptr, ",")) {
+        bool listed = false;
+        for (int i = 0; i < count; ++i) listed = listed || strcmp(rows[i].id, id) == 0;
+        if (listed) continue;
+        char name[96];
+        snprintf(name, sizeof name, "%s (not in My projects)", id);
+        box(id, name);
+    }
+    if (at == 0) ImGui::TextDisabled("No police car in My projects.");
+    return changed;
+}
+
 // the track's own traffic, police, verge, sounds and dust, over what the off-road ground and "races as" give; closed until one is set
 static void own_traits(App *a)
 {
     Project *p = &a->project;
-    const bool set = p->traffic[0] != '\0' || p->police[0] != '\0' || p->ground[0] != '\0' || p->sound_gravel[0] != '\0' || p->sound_water[0] != '\0' || p->rally_dust[0] != '\0';
+    const bool set = p->traffic[0] != '\0' || p->police[0] != '\0' || p->police_car[0] != '\0' || p->ground[0] != '\0' || p->sound_gravel[0] != '\0' || p->sound_water[0] != '\0' || p->rally_dust[0] != '\0';
     ImGui::Spacing();
     ImGui::SetNextItemOpen(set, ImGuiCond_Appearing);
     const bool open = ImGui::CollapsingHeader(a->trace.closed ? "Verge, sounds and dust" : "Traffic, verge, sounds and dust");
@@ -105,6 +151,7 @@ static void own_traits(App *a)
         own_combo("##traffic", "gp_traffic", "gp_traffic_yes", "gp_traffic_no", p->traffic, sizeof p->traffic);
         gameplay_label("Police", "gp_police_help", "The police car in a head-to-head. As above: what \"Races as\" gives (none without it).");
         own_combo("##police", "gp_police", "gp_police_yes", "gp_police_no", p->police, sizeof p->police);
+        police_cars_boxes(a, p->police_car, sizeof p->police_car);
     }
     static const char *const GROUNDS[] = { "", "verge", "dirt", "sand", "grass" }, *const GROUND_NAMES[] = { "As above", "Verge", "Dirt", "Sand", "Grass" },
                              *const GROUND_PROBES[] = { "gp_ground_as_above", "gp_ground_verge", "gp_ground_dirt", "gp_ground_sand", "gp_ground_grass" };
@@ -266,6 +313,11 @@ static void kit_gameplay(App *a)
         if (kit_line_box("##kit_start", "kit_gp_start", "32", lines.start, sizeof lines.start)) key = "start", snprintf(value, sizeof value, "%s", lines.start);
         run_off_label("kit_gp_run_off_help");
         if (kit_line_box("##kit_run_off", "kit_gp_run_off", "181", lines.run_off, sizeof lines.run_off)) key = "run_off", snprintf(value, sizeof value, "%s", lines.run_off);
+    }
+    if (!circuit) {
+        char cars[MOD_INI_POLICE_MAX + 1];
+        snprintf(cars, sizeof cars, "%s", a->kit_info.police_car);
+        if (police_cars_boxes(a, cars, sizeof cars) && !app_kit_card_set(a, "police_car", cars, lines.why, sizeof lines.why)) { /* said below */ }
     }
     splits_label("kit_gp_splits_help");
     static const char *const IDS[4] = { "##kit_split1", "##kit_split2", "##kit_split3", "##kit_split4" },
