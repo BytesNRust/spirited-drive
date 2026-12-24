@@ -1,4 +1,5 @@
 /* See car_piece.h. */
+#include "formats/car_mask_codec.h"
 #include "formats/car_piece.h"
 #include "formats/cockpit_bank.h"
 #include "formats/fmm.h"
@@ -544,6 +545,19 @@ int car_piece_assist(const char *key, const uint8_t *pbs, size_t size, size_t of
     return word > 0;
 }
 
+/* police=yes: a lamp marked (violet left, pink right) in one of the piece's own masks, car_masks/<STEM>/ (the police look wears those, not a skin's) */
+static void police_lamps_ok(const ModInfo *card, const FileSet *files, Report *r)
+{
+    if (strcmp(card->police, "yes") != 0) return;
+    char prefix[64];
+    const size_t n = (size_t)snprintf(prefix, sizeof prefix, "car_masks/%s/", card->stem);
+    for (size_t i = 0; i < files->count; i++) {
+        const SetFile *f = &files->file[i];
+        if (strncasecmp(f->name, prefix, n) == 0 && car_mask_has_police_lamp(f->data, f->size)) return;
+    }
+    report_add(r, "PIECE.POLICE_LAMPS", 0, "police=yes, but no mask in %s marks a police lamp (violet left, pink right): none will flash", prefix);
+}
+
 int car_piece_check(const ModInfo *card, const FileSet *files, Report *r)
 {
     const size_t fatal_before = report_fatal_count(r);
@@ -584,5 +598,6 @@ int car_piece_check(const ModInfo *card, const FileSet *files, Report *r)
     sounds_ok(files, r);
     cockpit_ok(card, files, r);
     skins_ok(files, found[0] ? find_any_case(files, paths[0]) : NULL, r);
+    police_lamps_ok(card, files, r);
     return report_fatal_count(r) == fatal_before;
 }

@@ -2,7 +2,9 @@
  * the stems an added car may take, the paths of its three files. The model's checks (tools stage A): the names the race looks up
  * (PIECE.MODEL_NAME and the race car's CFM.REQUIRED_NAME), the indexes the polygons hold (PIECE.MODEL_INDEX), the polygons no group
  * draws (PIECE.MODEL_GROUPS, a warning) and a PDN body that does not match the model (PIECE.BODY_SIZE, a warning). */
+#include "formats/car_mask_codec.h"
 #include "formats/car_piece.h"
+#include "formats/limits.h"
 #include "formats/wav.h"
 #include "formats/chunk.h"
 #include "formats/mesh.h"
@@ -641,12 +643,54 @@ static void test_the_pictures(void)
     CHECK(!car_piece_picture("preview.png") && !car_piece_picture("car_masks/TESTCAR/topv_mask.png"));
 }
 
+/* police=yes with no police lamp in the piece's own masks: a warning, never a refusal */
+static void add_mask(FileSet *set, const char *name, uint8_t cls)
+{
+    const uint8_t mask[4] = { 0, cls, 0, 0 };
+    uint8_t *png = NULL;
+    size_t len = 0;
+    if (!car_mask_write_grey(mask, 2, 2, &png, &len)) return;
+    CHECK(fileset_add(set, name, png, len));
+    png_free(png);
+}
+
+static int lamps_warned(const char *police, const char *mask_name, uint8_t cls)
+{
+    char text[256];
+    snprintf(text, sizeof text, "%s%s", GOOD, police);
+    const ModInfo m = card(text);
+    FileSet set;
+    fileset_init(&set);
+    if (mask_name != NULL) add_mask(&set, mask_name, cls);
+    Report r;
+    report_init(&r);
+    car_piece_check(&m, &set, &r);
+    const int warned = has(&r, "PIECE.POLICE_LAMPS", NULL);
+    CHECK(!warned || !limit_find("PIECE.POLICE_LAMPS")->fatal);
+    report_free(&r);
+    fileset_free(&set);
+    return warned;
+}
+
+static void test_police_lamps(void)
+{
+    const char *const mask = "car_masks/TESTCAR/topv_mask.png";
+    CHECK(lamps_warned("police=yes\n", NULL, 0));
+    CHECK(lamps_warned("police=yes\n", mask, CAR_MASK_BRAKE));
+    CHECK(lamps_warned("police=yes\n", "car_masks/OTHER/topv_mask.png", CAR_MASK_POLICE_LEFT));   /* not this car's */
+    CHECK(!lamps_warned("police=yes\n", mask, CAR_MASK_POLICE_LEFT));
+    CHECK(!lamps_warned("police=yes\n", "car_masks/TESTCAR/side_lo_mask.png", CAR_MASK_POLICE_RIGHT));
+    CHECK(!lamps_warned("police=no\n", NULL, 0));
+    CHECK(!lamps_warned("", NULL, 0));
+}
+
 int main(void)
 {
     test_words();
     test_stems();
     test_paths();
     test_the_check();
+    test_police_lamps();
     test_the_cockpit();
     test_engine_wavs();
     test_the_model();

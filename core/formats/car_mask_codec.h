@@ -22,6 +22,9 @@ enum { CAR_MASK_PAINT = 0, CAR_MASK_SHINE = 128, CAR_MASK_POLICE_LEFT = 160, CAR
  * of 192) shines as glass; a green one (green above red and blue) or a grey of 192 to 223 shines as the body; a magenta one (red and blue well above green) or a grey of 224 to 239 is the fixed black; a grey of 160 to 175 is a police lamp (left, then right); a grey of 240 to 251 is a brake, position or head light (four values each), one of 252 to 254 a reversing light; any other is matte. Returns 0 for data that is not a readable PNG or a zero size. */
 int car_mask_parse(const uint8_t *png, size_t len, int width, int height, uint8_t *out);
 
+/* 1 when the mask PNG, has a texel of a police lamp */
+int car_mask_has_police_lamp(const uint8_t *png, size_t len);
+
 /* Writes `mask` (width x height of CAR_MASK_*; any other non-zero value is matte) as the mask's PNG: indexed, black, grey 128, grey 192, grey 224, the light greys and white.
  * `*out` is freed with png_free. Returns 0 when it cannot. */
 int car_mask_write(const uint8_t *mask, int width, int height, uint8_t **out, size_t *len);

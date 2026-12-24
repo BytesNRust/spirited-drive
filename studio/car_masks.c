@@ -95,6 +95,37 @@ static int stem_of(const char *kit, const char *given, char *out, size_t cap, Ex
     return ok;
 }
 
+/* a police=yes card and no police lamp in any mask of the kit's piece: said (the kit check's PIECE.POLICE_LAMPS), nothing refused */
+static void police_lamps_said(const char *kit, const char *stem, FILE *log)
+{
+    char path[PATH_MAX];
+    snprintf(path, sizeof path, "%s/coche/mod.ini", kit);
+    size_t size = 0;
+    ExchangeError ignored;
+    uint8_t *text = fsio_read_file(path, &size, &ignored);
+    if (text == NULL) return;
+    ModInfo *info = calloc(1, sizeof *info);
+    char why[200];
+    const int police = info != NULL && mod_ini_parse(text, size, info, why, sizeof why) && strcmp(info->police, "yes") == 0;
+    free(info);
+    free(text);
+    if (!police) return;
+    snprintf(path, sizeof path, "%s/coche/car_masks/%s", kit, stem);
+    DIR *d = opendir(path);
+    int found = 0;
+    for (struct dirent *e; d != NULL && !found && (e = readdir(d)) != NULL;) {
+        char file[PATH_MAX];
+        if (snprintf(file, sizeof file, "%s/%s", path, e->d_name) >= (int)sizeof file) continue;
+        const size_t len = strlen(file);
+        if (len < 9 || strcasecmp(file + len - 9, "_mask.png") != 0) continue;
+        uint8_t *png = fsio_read_file(file, &size, &ignored);
+        found = png != NULL && car_mask_has_police_lamp(png, size);
+        free(png);
+    }
+    if (d != NULL) closedir(d);
+    if (!found) fprintf(log, "warning: police=yes, but no mask marks a police lamp (violet left, pink right): none will flash\n");
+}
+
 int car_masks_make(const char *kit, const char *stem_given, int force, FILE *log, ExchangeError *err)
 {
     char stem[64], dir[PATH_MAX];
@@ -140,6 +171,7 @@ int car_masks_make(const char *kit, const char *stem_given, int force, FILE *log
         }
     }
     made_free(made, n);
+    if (ok && log != NULL) police_lamps_said(kit, stem, log);
     return ok ? written : -1;
 }
 

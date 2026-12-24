@@ -65,6 +65,20 @@ static void check_classes(const char *rel)
     free(png);
 }
 
+/* car_masks_make with force, what it prints in `out` */
+static int made_saying(char *out, size_t cap)
+{
+    out[0] = '\0';
+    FILE *log = tmpfile();
+    if (log == NULL) return -1;
+    ExchangeError err;
+    const int n = car_masks_make(kit, NULL, 1, log, &err);
+    rewind(log);
+    out[fread(out, 1, cap - 1, log)] = '\0';
+    fclose(log);
+    return n;
+}
+
 int main(void)
 {
     snprintf(kit, sizeof kit, "%s/tnfs_car_masks_%d", getenv("TMPDIR") != NULL ? getenv("TMPDIR") : "/tmp", (int)getpid());
@@ -85,6 +99,20 @@ int main(void)
     CHECK(car_masks_make(kit, NULL, 0, NULL, &err) < 0);   /* it exists: not overwritten */
     CHECK(strstr(err.message, "--force") != NULL);
     CHECK(car_masks_make(kit, NULL, 1, NULL, &err) == 2);
+    /* a police car with no police lamp in its masks: said, nothing refused; with one, not said */
+    static const char COP[] = "id=maskkit\nname=Mask kit\nversion=0.1\ntype=car\nstem=COP\npolice=yes\n";
+    put("coche/mod.ini", COP, strlen(COP));
+    char said[2000];
+    CHECK(made_saying(said, sizeof said) == 2);
+    CHECK(strstr(said, "police lamp") != NULL);
+    static const uint8_t violet[4] = { 128, 0, 255, 255 };
+    uint8_t *png = NULL;
+    size_t n = 0;
+    CHECK(png_write_rgba(violet, 1, 1, &png, &n) == PNG_OK);
+    put("mascaras/rear.png", png, n);
+    png_free(png);
+    CHECK(made_saying(said, sizeof said) == 3);
+    CHECK(strstr(said, "police lamp") == NULL);
     put("mascaras/bad name.png", "x", 1);   /* a name that is not a texture's */
     CHECK(car_masks_make(kit, NULL, 1, NULL, &err) < 0);
     return TEST_REPORT();
