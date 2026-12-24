@@ -5,6 +5,7 @@
 #include "live_client.h"
 #include "test.h"
 
+#include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -65,6 +66,49 @@ static void raise_ground(uint8_t *tri_bytes, size_t size)
                 const int16_t raised = (int16_t)((int16_t)(y[0] | y[1] << 8) + 0x400);
                 y[0] = (uint8_t)raised, y[1] = (uint8_t)(raised >> 8);
             }
+}
+
+/* the car stands on the middle of the carriageway (the nodes' own line is its left edge in CY1), `lane` metres off it, turned when told */
+static void car_in_the_middle(const char *game, const char *data, const char *user)
+{
+    char path[1024], why[256] = "";
+    snprintf(path, sizeof path, "%s/SIMDATA/MISC/CY1.TRI", data);
+    size_t size = 0;
+    uint8_t *const bytes = read_all(path, &size);
+    Tri tri;
+    TriNode at;
+    CHECK(bytes != NULL);
+    if (bytes == NULL) return;
+    CHECK_EQ_INT(tri_open(&tri, bytes, size), TRI_OK);
+    CHECK_EQ_INT(tri_node(&tri, NODE, &at), TRI_OK);
+    CHECK(at.right_verge - at.left_verge >= 40);   /* off the line by 2.5 m or more, or it tests nothing */
+    const LiveClientSetup setup = { .game = game, .data = data, .user = user, .stem = "CY1" };
+    LiveClient c = { 0 };
+    CHECK(live_client_start(&c, &setup, environ, why, sizeof why));
+    CHECK(until(&c, &c.frames, 1));
+    unsigned told = c.cars;
+    CHECK(live_client_car(&c, NODE, 0, 0));
+    CHECK(until(&c, &c.cars, told + 1));
+    const double heading = at.orientation * 6.28318530717958647692 / 16384.0, right_x = cos(heading), right_z = -sin(heading);
+    double across[3];
+    const int32_t straight = c.car_heading;
+    for (int i = 0; i < 3; i++) {   /* the middle, 2 m to the right, the middle and a quarter turned */
+        if (i > 0) {
+            told = c.cars;
+            CHECK(live_client_car(&c, NODE, i == 1 ? 2 << 16 : 0, i == 2 ? 0x400000 : 0));
+            CHECK(until(&c, &c.cars, told + 1));
+        }
+        across[i] = (c.car_at[0] - (double)at.position.x) / 65536.0 * right_x + (c.car_at[1] - (double)at.position.z) / 65536.0 * right_z;
+    }
+    const double middle = (at.right_verge - at.left_verge) / 16.0;
+    fprintf(stderr, "across: %.2f %.2f %.2f, the middle at %.2f\n", across[0], across[1], across[2], middle);
+    CHECK(fabs(across[0] - middle) < 1.1);   /* the placing jitters it by up to a metre along z */
+    CHECK(fabs(across[1] - across[0] - 2.0) < 0.1);
+    CHECK(fabs(across[2] - across[0]) < 0.1);
+    const int32_t turned = (c.car_heading - straight) & 0xffffff;
+    CHECK(abs(turned - 0x400000) < 0x20000);
+    live_client_stop(&c);
+    free(bytes);
 }
 
 int main(int argc, char **argv)
@@ -148,6 +192,8 @@ int main(int argc, char **argv)
     CHECK_EQ_INT(c.run.finished, 1);
     CHECK(c.run.exit_code != 0);
     live_client_stop(&c);
+
+    car_in_the_middle(game, data, user);
 
     free(first), free(rgb), free(other), free(tri_bytes);
     return TEST_REPORT();

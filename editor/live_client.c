@@ -53,6 +53,7 @@ int live_client_start(LiveClient *c, const LiveClientSetup *s, char *const *base
     c->nodes = 0;
     c->at_node = -1;
     c->car_model = -1;
+    c->cars = 0;
     char car[16];
     snprintf(car, sizeof car, "%d", s->car);
     char *argv[14];
@@ -82,7 +83,7 @@ int live_client_start(LiveClient *c, const LiveClientSetup *s, char *const *base
 static void reply(LiveClient *c, const char *line)
 {
     unsigned frame;
-    int k, node, column, object, heading, car;
+    int k, node, column, object, heading, car, x, z;
     if (sscanf(line, "live:frame %u", &frame) == 1) {
         c->frames = frame;
     } else if (sscanf(line, "live:pick %d %d %d %d", &k, &node, &column, &object) == 4) {
@@ -90,8 +91,9 @@ static void reply(LiveClient *c, const char *line)
         ++c->picks;
     } else if (sscanf(line, "live:at %d %d %d %d %d", &node, &k, &column, &object, &heading) == 5) {
         c->at_node = node, c->at_pos[0] = k, c->at_pos[1] = column, c->at_pos[2] = object, c->at_heading = heading;
-    } else if (sscanf(line, "live:car %d", &car) == 1) {
-        c->car_model = car;
+    } else if (sscanf(line, "live:car %d %d %d %d", &car, &x, &z, &heading) == 4) {
+        c->car_model = car, c->car_at[0] = x, c->car_at[1] = z, c->car_heading = heading;
+        ++c->cars;
     } else if (sscanf(line, "live:nodes %d", &node) == 1) {
         c->nodes = node;
     } else if (strcmp(line, "live:error tri") == 0) {
@@ -154,6 +156,8 @@ int live_client_chase(LiveClient *c, int32_t node, int32_t lane)
 }
 
 int live_client_at(LiveClient *c, int32_t node) { return send_numbers(c, LIVE_AT, (const int32_t[1]){ node }, 1); }
+
+int live_client_car(LiveClient *c, int32_t node, int32_t lane, int32_t turn) { return send_numbers(c, LIVE_CAR, (const int32_t[3]){ node, lane, turn }, 3); }
 
 int live_client_look(LiveClient *c, int view, int car_shown) { return send_numbers(c, LIVE_LOOK, (const int32_t[2]){ view, car_shown }, 2); }
 

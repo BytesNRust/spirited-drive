@@ -49,6 +49,23 @@ void take_frame(App *a, SDL_Renderer *ren)
     if (texture != nullptr && SDL_UpdateTexture(texture, nullptr, rgb, w * 3)) a->live_picture = 1;
 }
 
+// where the car stands on the road, at the selected point
+void car_place(App *a)
+{
+    ImGui::BeginDisabled(!a->live_car_shown);
+    ImGui::SetNextItemWidth(180.0f);
+    ImGui::SliderFloat("##live_across", &a->live_across, -10.0f, 10.0f, "across the road: %.1f m", ImGuiSliderFlags_AlwaysClamp);
+    ui_probe("live_across");
+    ImGui::SameLine();
+    ImGui::SetNextItemWidth(180.0f);
+    ImGui::SliderFloat("##live_turn", &a->live_turn, -180.0f, 180.0f, "turned: %.0f degrees", ImGuiSliderFlags_AlwaysClamp);
+    ui_probe("live_turn");
+    ImGui::SameLine();
+    if (ImGui::Button("Straighten")) a->live_across = a->live_turn = 0.0f;
+    ui_probe("live_straighten");
+    ImGui::EndDisabled();
+}
+
 // the camera, and the car in the picture (none unless asked for)
 void camera_and_car(App *a)
 {
@@ -101,7 +118,7 @@ void live_view_panel(App *a, SDL_Renderer *ren)
         ImGui::SameLine();
         help_marker(own ? "The game draws the open track here, from behind the selected point. A click on the picture selects that part of the road. Drag it to look around the selected point, right drag to move, the wheel to come closer; Follow the point goes back behind it. Changes show as you make them; the light is made again when you let go."
                         : "The game draws this track here, as it is built. Move along the road with the slider or click a part of it in the picture. Drag the picture to look around, right drag to move, the wheel to come closer; Follow the road goes back to the view along the road. Show changes builds the track again with what you edited since.");
-        if (up) camera_and_car(a);
+        if (up) camera_and_car(a), car_place(a);
         if (!own && a->live.state == LIVE_VIEW_RUNNING && a->live.client.nodes > 1) {
             ImGui::SetNextItemWidth(-1.0f);
             ImGui::SliderInt("##live_along", &a->live_along, 0, a->live.client.nodes - 1, "along the road: %d");

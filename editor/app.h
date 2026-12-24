@@ -320,6 +320,8 @@ typedef struct App {
     int live_free;               /* the Live view shows the orbit's camera, not the one behind the selected node */
     int live_view, live_car_shown;   /* the Live view's camera (0 the race's own) and whether its car is drawn */
     int live_car;                /* its car: the game's car menu's number, as drive_pick */
+    float live_across, live_turn;    /* where its car stands: metres right of the road's middle, degrees from its heading */
+    int32_t live_car_sent[3];        /* LIVE_CAR's node, lane and turn as the game was last told */
     int live_look_sent;          /* the two above as the game was last told (view * 2 + shown) */
     LiveOrbit live_orbit;
     int32_t live_cam[5];         /* the last sent */
