@@ -131,6 +131,11 @@ static void plus_bank(void *ctx, PortControls *io)
     memcpy(of_device.pad_name, io->pad_name, sizeof of_device.pad_name);
     *io = of_device;
 }
+static void plus_open_folder(void *ctx)
+{
+    (void)ctx;
+    if (!platform_open_controls_dir()) port_log("controls: the controls folder could not be opened\n");
+}
 static void plus_choose(void *ctx, const char *guid) { (void)ctx; drive_joy_choose(guid); }
 /* the reading of the index-th device plus_devices lists (the places whose id is not 0, in order) */
 static int32_t plus_device_raw(void *ctx, int32_t index, RawPad *out)
@@ -183,7 +188,7 @@ void cg_controls(void *ctx, int32_t mode)
         /* port: the page indicator's count at the CD buttons' size */
         { glue_plus_text_scaled, own_plus_text_scaled, glue_plus_text_width_scaled },
         /* port: Test feedback */
-        plus_forces, plus_apply, plus_bank };
+        plus_forces, plus_apply, plus_bank, plus_open_folder };
     controls_menu(&st, mode, &ops);
     platform_controls_drop();   /* what Done saved is in the files; a Cancel's changes, on any device, are forgotten */
     controls_in();

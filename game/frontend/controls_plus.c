@@ -350,6 +350,9 @@ static void choose(Run *r, const ControlsMenuState *st, const ControlsMenuOps *o
             const int id = r->selected;
             if (id == HUB_TEST) {}   /* only a line to read */
             else if (id == HUB_RESTORE) restore_all(r, st);
+            else if (id == HUB_FOLDER) {
+                if (o->plus_open_folder != NULL) o->plus_open_folder(o->ctx);
+            }
             else if (id == HUB_DEVICE) step_device(r, 1, st, o);
             else if (id == HUB_TYPE) step_type(r, 1, st);
             else enter_page(r, HUB_ROW_PAGE[id], st, o);

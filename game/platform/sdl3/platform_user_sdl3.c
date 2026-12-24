@@ -115,6 +115,16 @@ int platform_open_log_dir(void)
     return file_url_from_path(dir, url, sizeof url) != 0 && SDL_OpenURL(url) ? 1 : 0;
 }
 
+int platform_open_controls_dir(void)
+{
+    char dir[1300], url[3700];
+    if (sdl3_user_dir(dir, sizeof dir) == NULL) return 0;
+    const size_t n = strlen(dir);
+    snprintf(dir + n, sizeof dir - n, "controls/");
+    (void)SDL_CreateDirectory(dir);
+    return file_url_from_path(dir, url, sizeof url) != 0 && SDL_OpenURL(url) ? 1 : 0;
+}
+
 int platform_open_repo_page(void)
 {
     return SDL_OpenURL(GAME_REPO_URL) ? 1 : 0;

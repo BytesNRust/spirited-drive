@@ -285,7 +285,8 @@ static int32_t f_forces(void *ctx, const PortControls *c, int32_t step)
 }
 static void f_save(void *ctx, const PortControls *c) { (void)ctx, (void)c; }
 static PortControls f_applied;
-static int f_applies;
+static int f_applies, f_folders;
+static void f_folder(void *ctx) { (void)ctx; f_folders++; }
 static void f_apply(void *ctx, const PortControls *c) { (void)ctx; f_applied = *c, f_applies++; }
 
 static int shown(const Fake *f, const char *text)
@@ -323,7 +324,7 @@ static ControlsMenuOps make_ops(Fake *f)
         .plus_bgnd = f_bgnd, .plus_bgnd_shape = f_bgnd_shape, .plus_text_smooth = f_smooth, .plus_title = f_title,
         .plus_header = f_header, .plus_key_down = f_key_down, .plus_key_name = f_key_name,
         .plus_subtitle = f_subtitle, .plus_note = f_note, .plus_devices = f_devices, .plus_choose = f_choose, .plus_device_raw = f_device_raw,
-        .plus_arrow_size = f_arrow_size, .plus_arrow = f_arrow, .plus_forces = f_forces, .plus_apply = f_apply, .plus_bank = f_bank };
+        .plus_arrow_size = f_arrow_size, .plus_arrow = f_arrow, .plus_forces = f_forces, .plus_apply = f_apply, .plus_bank = f_bank, .plus_open_folder = f_folder };
     return o;
 }
 
@@ -380,14 +381,15 @@ static void run(Run *r, const int *keys, int key_count, const RawPad *pads, int 
 #define DONE_ROW UP, 0, ENTER, 0   /* from the first row, Up wraps to Done */
 #define CANCEL_ROW UP, 0, RIGHT, 0, ENTER, 0   /* Done, then Right is Cancel */
 /* back at the hub the selection is on the row that opened the page: the keyboard's Assignments is the first row, Controller tuning the sixth; Done is after Restore, the last row */
-#define HUB_DONE_FROM_KEYBOARD DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, ENTER, 0
-#define HUB_DONE_FROM_TUNING DOWN, 0, DOWN, 0, DOWN, 0, ENTER, 0
+#define HUB_DONE_FROM_KEYBOARD DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, ENTER, 0
+#define HUB_DONE_FROM_TUNING DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, ENTER, 0
+#define TUNE_PAGE_LEAVE DOWN, 0, DOWN, 0, DOWN, 0, ENTER, 0   /* still on a tuning page, near its foot: down to its own Done */
 /* Controller tuning's three pages open on the bars; Down is Done, Right the page number between Done and Cancel: Enter there is the next page, and Down from it the first row */
 #define NEXT_PAGE DOWN, 0, RIGHT, 0, ENTER, 0
 #define OPEN_PEDALS OPEN_TUNING_BARS, NEXT_PAGE, DOWN, 0
 #define OPEN_FEEDBACK OPEN_TUNING_BARS, NEXT_PAGE, ENTER, 0, DOWN, 0
 #define OPEN_HOTKEYS DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, ENTER, 0
-#define HUB_DONE_FROM_HOTKEYS DOWN, 0, DOWN, 0, ENTER, 0
+#define HUB_DONE_FROM_HOTKEYS DOWN, 0, DOWN, 0, DOWN, 0, ENTER, 0
 
 
 /* the live bars: what the game would read from the pad now, as percentages */
@@ -588,7 +590,7 @@ static void test_a_wheels_curve_row_is_linear_soft_very_soft(void)
 static void test_a_pad_steps_the_rotation(void)
 {
     Run p = { .port = port_controls_defaults() };
-    run(&p, KEYS(OPEN_TUNING, DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, RIGHT, 0, RIGHT, 0, HUB_DONE_FROM_TUNING), PADS(idle()));
+    run(&p, KEYS(OPEN_TUNING, DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, RIGHT, 0, RIGHT, 0, TUNE_PAGE_LEAVE), PADS(idle()));
     CHECK_EQ_INT(p.port.wheel_rotation, 380);
 }
 
@@ -844,7 +846,7 @@ static void test_the_tuning_has_three_pages(void)
 static void test_the_three_tuning_pages_are_one_visit(void)
 {
     Run a = { .port = port_controls_defaults() };
-    run(&a, KEYS(OPEN_PEDALS, RIGHT, 0, UP, 0, RIGHT, 0, ENTER, 0, DOWN, 0, LEFT, 0, DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, ENTER, 0, HUB_DONE_FROM_TUNING), PADS(idle()));
+    run(&a, KEYS(OPEN_PEDALS, RIGHT, 0, UP, 0, RIGHT, 0, ENTER, 0, DOWN, 0, LEFT, 0, DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, ENTER, 0, TUNE_PAGE_LEAVE), PADS(idle()));
     CHECK_EQ_INT(a.port.pedal[PEDAL_GAS].deadzone, 5);
     CHECK_EQ_INT(a.port.ffb_strength, 25);
     Run b = { .port = port_controls_defaults() };
@@ -1882,6 +1884,16 @@ static void test_left_and_right_step_through_auto_and_the_devices(void)
     CHECK_EQ_INT(none.fake.chose_calls, 0);
 }
 
+/* the hub's last row opens the folder the devices' files are in, and leaves the screen as it was */
+static void test_the_last_row_opens_the_controls_folder(void)
+{
+    Run r = { .port = port_controls_defaults(), .three = 1, .finish = 1 };
+    f_folders = 0;
+    run(&r, KEYS(DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, ENTER, 0), PADS(idle()));
+    CHECK_EQ_INT(f_folders, 1);
+    CHECK(shown(&r.fake, "Open the controls folder"));
+}
+
 static void test_the_device_row_shows_that_device_s_own_controls(void)
 {
     Run r = { .port = port_controls_defaults(), .three = 1, .finish = 1 };
@@ -1996,7 +2008,7 @@ static void test_the_feedback_page_inverts_a_wheels_forces(void)
     run(&b, KEYS(OPEN_FEEDBACK, 0), PADS(wheel));
     CHECK(shown(&b.fake, "On"));
     Run c = { .port = port_controls_defaults(), .three = 1, .finish = 1 };
-    run(&c, KEYS(OPEN_FEEDBACK, DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, ENTER, 0, HUB_DONE_FROM_TUNING), PADS(wheel));   /* a wheel's Invert FFB is two rows lower... */
+    run(&c, KEYS(OPEN_FEEDBACK, DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, ENTER, 0, TUNE_PAGE_LEAVE), PADS(wheel));   /* a wheel's Invert FFB is two rows lower... */
     CHECK_EQ_INT(c.port.ffb_invert, 0);
     /* a wheel SDL does not handle as a gamepad, with no bindings of its own, is read as before: its pedals stay on their axes */
     CHECK_EQ_INT(c.port.custom, 0);
@@ -2585,6 +2597,7 @@ int main(void)
     test_the_device_row_in_each_state();
     test_a_capture_takes_the_device_that_moves();
     test_left_and_right_step_through_auto_and_the_devices();
+    test_the_last_row_opens_the_controls_folder();
     test_the_device_row_shows_that_device_s_own_controls();
     test_cancel_puts_the_device_back_and_done_keeps_it();
     test_the_defaults_keep_the_device();

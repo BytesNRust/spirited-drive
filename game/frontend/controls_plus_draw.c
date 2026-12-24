@@ -11,7 +11,7 @@ static int hub_arrow_room(const ControlsMenuOps *o)
 
 static void draw_hub(Run *r, const ControlsMenuState *st, const ControlsMenuOps *o)
 {
-    static const char *const LABEL[HUB_ROWS] = { "Assignments", "Hotkeys", "Device", "Device type", "Test", "Assignments", "Tuning", "Hotkeys", "Restore all defaults" };
+    static const char *const LABEL[HUB_ROWS] = { "Assignments", "Hotkeys", "Device", "Device type", "Test", "Assignments", "Tuning", "Hotkeys", "Restore all defaults", "Open the controls folder" };
     char value[64];
     if (o->plus_header != NULL) {
         o->plus_header(o->ctx, "Keyboard", LABEL_X, HUB_HEADER_KEYBOARD_Y, VALUE_RIGHT - LABEL_X);
@@ -42,7 +42,7 @@ static void draw_hub(Run *r, const ControlsMenuState *st, const ControlsMenuOps 
         } else if (row == HUB_HELP) {
             text_right(o, lit, "Default", VALUE_RIGHT - hub_arrow_room(o) + 12, y);   /* always Default: the race's keys are fixed */
             row_arrow(o, lit, y);   /* it opens the help page */
-        } else if (row != HUB_RESTORE) {
+        } else if (row != HUB_RESTORE && row != HUB_FOLDER) {
             const char *const summary = hub_changed(st->plus->port, row) ? "Changed" : "Default";
             text_right(o, lit, summary, VALUE_RIGHT - hub_arrow_room(o) + 12, y);
             row_arrow(o, lit, y);
