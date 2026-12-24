@@ -29,6 +29,18 @@ case $closer in *" cam=free "*) ;; *) fail "the wheel: $closer" ;; esac
 case $followed in *" cam=follow "*) ;; *) fail "back to the road: $followed" ;; esac
 [ "${followed##* frames=}" != "${closer##* frames=}" ] || fail "Follow drew no new picture: $followed"
 
+# The panel's size: the line under it is dragged (the bottom row's top edge, y=628 in a 1440x900 window) and the size stays through the other steps; Reset layout gives it back
+size="ui-rect:live_picture"
+back="ui-focus:Live view,patience:30,live-wait,$size"
+run "$ws/tracks/my-copy" --steps "$look,$size,win-drag:700,628,700,750,patience:10,live-wait,$size,ui-click:step_Scenery,patience:10,$back,ui-click:step_Card,patience:10,$back,reset-layout,layout-settled:600,patience:10,$back,ui-click:live_stop,patience:5" ||
+    fail "The panel's size: $(tail -5 "$work/log")"
+sed -n 's/^ui rect: live_picture [0-9]* [0-9]* //p' "$work/log" >"$work/sizes"
+{ read -r as_made; read -r dragged; read -r scenery; read -r card; read -r reset; } <"$work/sizes"
+[ "${dragged#* }" -gt "${as_made#* }" ] || fail "dragging the line down did not make the picture bigger: $as_made -> $dragged"
+[ "${scenery#* }" -gt "${as_made#* }" ] || fail "the size was lost on another step (its side column takes width): $dragged -> $scenery"
+[ "$card" = "$dragged" ] || fail "the size was lost coming back: $dragged -> $card"
+[ "$reset" = "$as_made" ] || fail "Reset layout did not give the size back: $as_made -> $reset"
+
 run "$ws/tracks/my-copy" --steps "$look,ui-at:live_along,0.5,patience:5,live-wait,live-print,ui-click:live_reload,patience:5,live-wait,patience:10,live-wait,live-print,ui-click:live_stop,patience:5,live-print" ||
     fail "Live view of a copy: $(tail -5 "$work/log")"
 sed -n 's/^live: //p' "$work/log" >"$work/live"
