@@ -36,7 +36,13 @@ static void keep_the_player_s(PortControls *to, const PortControls *from)
 static void names_of(const ControlsModel *m, char id[FILE_SIZE], char file[FILE_SIZE])
 {
     char name[64];
-    snprintf(name, sizeof name, "%s", m->name != NULL && m->name[0] != '\0' ? m->name : "Controller");
+    const char *const full = m->name != NULL && m->name[0] != '\0' ? m->name : "Controller";
+    size_t cut = strlen(full);
+    if (cut >= sizeof name) {
+        cut = sizeof name - 1;
+        while (cut > 0 && ((unsigned char)full[cut] & 0xC0) == 0x80) cut--;   /* between UTF-8 characters: macOS refuses half of one */
+    }
+    snprintf(name, sizeof name, "%.*s", (int)cut, full);
     for (char *p = name; *p != '\0'; p++)
         if ((unsigned char)*p < 32 || strchr("/\\:*?\"<>|", *p) != NULL) *p = '_';
     snprintf(file, FILE_SIZE, "%s (%04x-%04x)" BANK_EXT, name, (unsigned)m->vendor, (unsigned)m->product);
@@ -69,16 +75,27 @@ static bool made_with(const PortControls *old, const ControlsModel *m)
     return m->wheel == 0;
 }
 
+static bool write_bank(const Bank *bank)
+{
+    PortControls only = bank->c;   /* nothing of the player's: the file is shared as it is */
+    const PortControls none = port_controls_defaults();
+    keep_the_player_s(&only, &none);
+    char text[2048];
+    const size_t n = port_controls_format(&only, text, sizeof text);
+    return n > 0 && platform_write_user_file(bank->file, (const uint8_t *)text, n);
+}
+
 static Bank *bank_of(const ControlsModel *m)
 {
     char id[FILE_SIZE], file[FILE_SIZE];
     names_of(m, id, file);
-    Bank *slot = NULL;
+    Bank *empty = NULL, *clean = NULL;
     for (int i = 0; i < BANKS; i++) {
         if (strcmp(banks[i].id, id) == 0) return &banks[i];
-        if (slot == NULL && (banks[i].id[0] == '\0' || !banks[i].dirty)) slot = &banks[i];
+        if (empty == NULL && banks[i].id[0] == '\0') empty = &banks[i];
+        if (clean == NULL && !banks[i].dirty) clean = &banks[i];
     }
-    if (slot == NULL) slot = &banks[0];
+    Bank *const slot = empty != NULL ? empty : clean != NULL ? clean : &banks[0];
     snprintf(slot->id, sizeof slot->id, "%s", id);
     slot->dirty = false;
     const bool found = file_ending(id, file);
@@ -87,8 +104,7 @@ static Bank *bank_of(const ControlsModel *m)
     const PortControls *const old = the_player_s();
     if (!file_ending(BANK_EXT, NULL) && platform_user_file_exists(CONTROLS_CFG_NAME) && made_with(old, m)) {
         slot->c = *old;   /* taken once: from here there is a file of a device */
-        slot->dirty = true;
-        control_banks_save();
+        slot->dirty = !write_bank(slot);   /* that file only: what else is unsaved can still be cancelled */
     } else slot->c = port_controls_defaults();
     return slot;
 }
@@ -115,16 +131,6 @@ void control_banks_set(const ControlsModel *model, const PortControls *c)
     if (memcmp(&before, mine, sizeof before) != 0) *mine = before, shared_dirty = true;
     bank->c = *c;
     bank->dirty = true;
-}
-
-static bool write_bank(const Bank *bank)
-{
-    PortControls only = bank->c;   /* nothing of the player's: the file is shared as it is */
-    const PortControls none = port_controls_defaults();
-    keep_the_player_s(&only, &none);
-    char text[2048];
-    const size_t n = port_controls_format(&only, text, sizeof text);
-    return n > 0 && platform_write_user_file(bank->file, (const uint8_t *)text, n);
 }
 
 bool control_banks_save(void)

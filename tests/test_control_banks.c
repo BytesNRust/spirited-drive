@@ -10,7 +10,7 @@
 
 /* the player's folder in memory */
 static struct { char name[128]; uint8_t data[4096]; size_t size; } files[8];
-static int file_count;
+static int file_count, disk_reads;   /* reads and listings */
 
 static int find(const char *name)
 {
@@ -21,6 +21,7 @@ static int find(const char *name)
 
 uint8_t *platform_read_user_file(const char *name, size_t *size)
 {
+    disk_reads++;
     const int i = find(name);
     if (i < 0) return NULL;
     uint8_t *copy = malloc(files[i].size + 1);
@@ -46,6 +47,7 @@ bool platform_user_file_exists(const char *name) { return find(name) >= 0; }
 /* the one pattern the banks ask for: "*" and then the end of the name */
 char **platform_list_user_files(const char *pattern, int *count)
 {
+    disk_reads++;
     char **names = calloc(9, sizeof *names);
     const size_t tail = strlen(pattern + 1);
     *count = 0;
@@ -195,6 +197,47 @@ static void test_a_name_that_is_no_file_name_is_made_one(void)
     CHECK_EQ_INT(control_banks_get(&twin).deadzone, port_controls_defaults().deadzone);   /* unknown models are told apart by name */
 }
 
+/* the game asks for every connected device's controls on each poll: two models must not push each other out */
+static void test_two_connected_models_are_read_once(void)
+{
+    fresh();
+    put("Racing Wheel (046d-c24f).controls", "gear_up=button7\n");
+    put("Game Pad (054c-0ce6).controls", "gear_up=button5\n");
+    (void)control_banks_get(&WHEEL), (void)control_banks_get(&PAD);
+    const int before = disk_reads;
+    for (int poll = 0; poll < 10; poll++) {
+        CHECK_EQ_INT(control_banks_get(&WHEEL).bind[ACT_GEAR_UP][0].index, 7);
+        CHECK_EQ_INT(control_banks_get(&PAD).bind[ACT_GEAR_UP][0].index, 5);
+    }
+    CHECK_EQ_INT(disk_reads, before);
+}
+
+/* taking the old file writes that device's file only: what else is unsaved can still be cancelled */
+static void test_taking_the_old_file_saves_nothing_else(void)
+{
+    fresh();
+    put("controls.cfg", "gear_up=button5\npad_device=030000004c050000e60c000000000000\n");
+    PortControls w = control_banks_get(&WHEEL);
+    w.deadzone = 9, w.keys_custom = 1, w.key[PKEY_NITRO] = 30;
+    snprintf(w.pad_guid, sizeof w.pad_guid, "%s", PAD.guid);
+    control_banks_set(&WHEEL, &w);
+    CHECK_EQ_INT(control_banks_get(&PAD).bind[ACT_GEAR_UP][0].index, 5);
+    CHECK(find("Game Pad (054c-0ce6).controls") >= 0);
+    CHECK(find("Racing Wheel (046d-c24f).controls") < 0);
+    CHECK(strstr(text_of("controls.cfg"), "key_") == NULL);
+}
+
+/* a long name is cut between characters: a file name with half of one is refused by macOS */
+static void test_a_long_name_is_cut_between_characters(void)
+{
+    fresh();
+    const ControlsModel long_name = { 0x1234, 0x5678, "123456789012345678901234567890123456789012345678901234567890xx\xc3\xa9 tail", "", 0 };
+    PortControls c = control_banks_get(&long_name);
+    control_banks_set(&long_name, &c);
+    CHECK(control_banks_save());
+    CHECK(find("123456789012345678901234567890123456789012345678901234567890xx (1234-5678).controls") >= 0);
+}
+
 int main(void)
 {
     test_a_wheel_s_bindings_are_not_a_gamepad_s();
@@ -206,5 +249,8 @@ int main(void)
     test_with_no_choice_the_file_of_before_goes_to_the_kind_its_bindings_tell();
     test_the_file_of_before_is_taken_once();
     test_a_name_that_is_no_file_name_is_made_one();
+    test_two_connected_models_are_read_once();
+    test_taking_the_old_file_saves_nothing_else();
+    test_a_long_name_is_cut_between_characters();
     return TEST_REPORT();
 }
