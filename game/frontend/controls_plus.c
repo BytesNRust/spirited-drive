@@ -305,7 +305,7 @@ static void force_wait(const ControlsMenuOps *o)
 static void try_row(Run *r, int row, const ControlsMenuState *st, const ControlsMenuOps *o)
 {
     static const int WHEEL[][TRY_STEPS] = { { 0, 1 }, { 0, 1 }, { FORCE_STEP_CENTRING, -1 }, { FORCE_STEP_CENTRING + 1, -1 }, { FORCE_STEP_CENTRING + 2, -1 }, { FORCE_STEP_IMPACT, -1 }, { -1, -1 } };
-    static const int PAD[][TRY_STEPS] = { { 0, 1 }, { -1, -1 }, { -1, -1 }, { -1, -1 }, { -1, -1 }, { FORCE_STEP_IMPACT, -1 }, { 0, 1 } };
+    static const int PAD[][TRY_STEPS] = { { 0, 1 }, { -1, -1 }, { -1, -1 }, { -1, -1 }, { FORCE_STEP_CENTRING + 2, -1 }, { FORCE_STEP_IMPACT, -1 }, { 0, 1 } };
     const int *const steps = (r->wheel ? WHEEL : PAD)[row];
     r->test_note_row = row;
     r->test_note = steps[0] < 0 ? (r->wheel ? "Gamepad only" : "Wheel only") : NULL;

@@ -898,7 +898,7 @@ static void test_each_feedback_row_tries_its_own_effect(void)
     wheel.wheel = 1;
     /* the steps (drive_joy_forces_test's), ending with 2: Force and Steering push both ways; -1: nothing to try on that device */
     static const int WHEEL[7][3] = { { 0, 1, 2 }, { 0, 1, 2 }, { 3, 2, -1 }, { 4, 2, -1 }, { 5, 2, -1 }, { 6, 2, -1 }, { -1, -1, -1 } };
-    static const int PAD[7][3] = { { 0, 1, 2 }, { -1, -1, -1 }, { -1, -1, -1 }, { -1, -1, -1 }, { -1, -1, -1 }, { 6, 2, -1 }, { 0, 1, 2 } };
+    static const int PAD[7][3] = { { 0, 1, 2 }, { -1, -1, -1 }, { -1, -1, -1 }, { -1, -1, -1 }, { 5, 2, -1 }, { 6, 2, -1 }, { 0, 1, 2 } };   /* Road effects shakes a pad too */
     for (int dev = 0; dev < 2; dev++)
         for (int row = 0; row < 7; row++) {
             const int (*want)[3] = dev == 0 ? WHEEL : PAD;
