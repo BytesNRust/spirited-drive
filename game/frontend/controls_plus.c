@@ -304,8 +304,8 @@ static void force_wait(const ControlsMenuOps *o)
  * force push one way and the other; -1: nothing to try on that device */
 static void try_row(Run *r, int row, const ControlsMenuState *st, const ControlsMenuOps *o)
 {
-    static const int WHEEL[][TRY_STEPS] = { { 0, 1 }, { 0, 1 }, { FORCE_STEP_CENTRING, -1 }, { FORCE_STEP_CENTRING + 1, -1 }, { FORCE_STEP_CENTRING + 2, -1 }, { FORCE_STEP_IMPACT, -1 }, { -1, -1 } };
-    static const int PAD[][TRY_STEPS] = { { 0, 1 }, { -1, -1 }, { -1, -1 }, { -1, -1 }, { FORCE_STEP_CENTRING + 2, -1 }, { FORCE_STEP_IMPACT, -1 }, { 0, 1 } };
+    static const int WHEEL[][TRY_STEPS] = { { 0, 1 }, { 0, 1 }, { FORCE_STEP_CENTRING, -1 }, { FORCE_STEP_CENTRING + 1, -1 }, { FORCE_STEP_CENTRING + 2, -1 }, { FORCE_STEP_IMPACT, -1 }, { -1, -1 }, { FORCE_STEP_IMPACT + 1, -1 } };
+    static const int PAD[][TRY_STEPS] = { { 0, 1 }, { -1, -1 }, { -1, -1 }, { -1, -1 }, { FORCE_STEP_CENTRING + 2, -1 }, { FORCE_STEP_IMPACT, -1 }, { 0, 1 }, { -1, -1 } };
     const int *const steps = (r->wheel ? WHEEL : PAD)[row];
     r->test_note_row = row;
     r->test_note = steps[0] < 0 ? (r->wheel ? "Gamepad only" : "Wheel only") : NULL;
@@ -333,7 +333,7 @@ static void page_defaults(Run *r, const ControlsMenuState *st)
     if (r->page == TUNE_PAGE) c->deadzone = d.deadzone, c->sensitivity = d.sensitivity, c->endstop = d.endstop, c->curve = d.curve, c->speedsteer = d.speedsteer;
     else if (r->page == PEDALS_PAGE) memcpy(c->pedal, d.pedal, sizeof c->pedal);
     else c->ffb_strength = d.ffb_strength, c->rumble_strength = d.rumble_strength, c->ffb_road = d.ffb_road, c->ffb_impacts = d.ffb_impacts, c->ffb_invert = d.ffb_invert,
-         c->ffb_steer = d.ffb_steer, c->ffb_centring = d.ffb_centring, c->ffb_slip = d.ffb_slip;
+         c->ffb_steer = d.ffb_steer, c->ffb_centring = d.ffb_centring, c->ffb_slip = d.ffb_slip, c->ffb_weight = d.ffb_weight, c->ffb_min = d.ffb_min;
     if (!tuning_changed(c) && !pedals_changed(c) && !force_changed(c) && !buttons_changed(c) && !hotkeys_changed(c)) c->custom = 0;   /* nothing of the player's left: as without a controls.cfg */
     r->redraw = 1;
 }

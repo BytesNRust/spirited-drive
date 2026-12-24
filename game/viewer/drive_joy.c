@@ -297,6 +297,11 @@ static void torque(void *user, int32_t torque, int32_t centring)
     (void)user;
     if (!quiet() && platform_forces_wheel()) platform_forces_torque(torque, centring);
 }
+static void weight(void *user, int32_t damper, int32_t friction)
+{
+    (void)user;
+    if (!quiet() && platform_forces_wheel()) platform_forces_weight(damper, friction);
+}
 static void release(void *user) { race_buffet(user, 0); }
 static int32_t on_wheel(void *user) { (void)user; return platform_forces_wheel(); }
 
@@ -320,7 +325,7 @@ static void buffeting(void *user, int32_t level)
 int32_t drive_joy_forces_test(const PortControls *c, int32_t step)
 {
     enum { FULL = 100, RIGHT_DEGREES = 90, LEFT_DEGREES = 270, PUSH_MS = 400,
-           TEST_CENTRING = 3, TEST_SLIP = 4, TEST_ROAD = 5, TEST_IMPACT = 6, TEST_SLIP_STRENGTH = 60, TEST_SLIP_HZ = 20, TEST_ROAD_STRENGTH = 20, TEST_ROAD_HZ = 44 };
+           TEST_CENTRING = 3, TEST_SLIP = 4, TEST_ROAD = 5, TEST_IMPACT = 6, TEST_WEIGHT = 7, TEST_SLIP_STRENGTH = 60, TEST_SLIP_HZ = 20, TEST_ROAD_STRENGTH = 20, TEST_ROAD_HZ = 44 };
     if (step == 2) {
         platform_forces_vibration_clear(0);   /* a pad's road shake lasts until it is told to stop */
         if (forces_open) forces_open = platform_forces_open(start.device);   /* the race takes them as open: nothing else opens them again */
@@ -334,11 +339,13 @@ int32_t drive_joy_forces_test(const PortControls *c, int32_t step)
     if (platform_forces_wheel()) {   /* a wheel: each effect apart, at the screen's strengths (the impact at the Impacts row's): steps 0 and 1 the steering force each way, 3 the centring, 4 a slip, 5 the road's texture, 6 an impact */
         platform_forces_torque(0, 0);
         platform_forces_slip(0, 0, 0);
+        platform_forces_weight(0, 0);
         if (step == 0 || step == 1) platform_forces_torque(step == 0 ? FULL : -FULL, 0);
         else if (step == TEST_CENTRING) platform_forces_torque(0, FULL);
         else if (step == TEST_SLIP) platform_forces_slip(TEST_SLIP_STRENGTH, TEST_SLIP_HZ, 0);
         else if (step == TEST_ROAD) platform_forces_slip(TEST_ROAD_STRENGTH, TEST_ROAD_HZ, 1);
         else if (step == TEST_IMPACT) platform_forces_jolt(FULL, RIGHT_DEGREES, PUSH_MS);
+        else if (step == TEST_WEIGHT) platform_forces_weight(FULL, FULL);
         platform_controls_set(&saved);
         return 1;
     }
@@ -366,6 +373,7 @@ void drive_joy_install(RaceState *race)
     race->sounds.jolt = jolt;
     race->sounds.force = vector;
     race->sounds.slip = slip;
+    race->sounds.weight = weight;
     race->sounds.torque = torque;   /* the device is asked when it sends: a wheel picked later in the race takes it, a stick and a pad ignore it */
     race->sounds.force_release = release;
     race->sounds.wheel = on_wheel;

@@ -69,6 +69,7 @@ static void check_same(const PortControls *a, const PortControls *b)
     CHECK_EQ_INT(a->ffb_impacts, b->ffb_impacts);
     CHECK_EQ_INT(a->ffb_steer, b->ffb_steer);
     CHECK_EQ_INT(a->ffb_centring, b->ffb_centring);
+    CHECK_EQ_INT(a->ffb_weight, b->ffb_weight);
     CHECK_EQ_INT(a->ffb_slip, b->ffb_slip);
     CHECK_EQ_INT(a->ffb_min, b->ffb_min);
     CHECK_EQ_INT(a->wheel_rotation, b->wheel_rotation);
@@ -124,7 +125,7 @@ static void test_round_trip(void)
     c.bind[ACT_GEAR_UP][0] = (ControlSource){ SRC_NONE, 0, 0, 0 };                    /* cleared */
     c.deadzone = 25, c.sensitivity = 150, c.endstop = 70, c.curve = CURVE_SOFT, c.speedsteer = 30, c.ffb_strength = 40, c.rumble_strength = 70;
     c.ffb_road = 60, c.ffb_impacts = 20, c.wheel_rotation = 540;
-    c.ffb_steer = 180, c.ffb_centring = 35, c.ffb_slip = 0, c.ffb_min = 12;
+    c.ffb_steer = 180, c.ffb_weight = 45, c.ffb_centring = 35, c.ffb_slip = 0, c.ffb_min = 12;
     c.pedal[PEDAL_GAS] = (PedalTune){ 8, 90, 150, 0 };
     c.pedal[PEDAL_BRAKE] = (PedalTune){ 0, 75, 100, 1 };
     char text[2048];
@@ -140,6 +141,7 @@ static void test_the_wheel_force_rows_in_the_file(void)
     const PortControls d = port_controls_defaults();
     CHECK_EQ_INT(d.ffb_steer, 100);
     CHECK_EQ_INT(d.ffb_centring, 100);
+    CHECK_EQ_INT(d.ffb_weight, 100);
     CHECK_EQ_INT(d.ffb_slip, 100);
     const char *none = "ffb_road=40\n";
     PortControls c = port_controls_parse(none, strlen(none));
@@ -152,9 +154,9 @@ static void test_the_wheel_force_rows_in_the_file(void)
     CHECK_EQ_INT(c.ffb_centring, 0);
     CHECK_EQ_INT(c.ffb_slip, 20);
     const char *wild = "ffb_steer=300\nffb_centring=-5\nffb_slip=201\n";
-    const char *high = "ffb_steer=200\nffb_centring=150\nffb_slip=101\nrumble_strength=200\nffb_road=120\nffb_impacts=180\nffb_min=20\n";   /* every effect goes to 200 %, the minimum force to 20 */
+    const char *high = "ffb_steer=200\nffb_weight=170\nffb_centring=150\nffb_slip=101\nrumble_strength=200\nffb_road=120\nffb_impacts=180\nffb_min=20\n";   /* every effect goes to 200 %, the minimum force to 20 */
     c = port_controls_parse(high, strlen(high));
-    CHECK(c.ffb_steer == 200 && c.ffb_centring == 150 && c.ffb_slip == 101 && c.rumble_strength == 200 && c.ffb_road == 120 && c.ffb_impacts == 180 && c.ffb_min == 20);
+    CHECK(c.ffb_steer == 200 && c.ffb_centring == 150 && c.ffb_slip == 101 && c.rumble_strength == 200 && c.ffb_road == 120 && c.ffb_impacts == 180 && c.ffb_min == 20 && c.ffb_weight == 170);
     CHECK_EQ_INT(d.ffb_min, 0);
     const char *over = "ffb_min=21\n";
     CHECK_EQ_INT(port_controls_parse(over, strlen(over)).ffb_min, 0);

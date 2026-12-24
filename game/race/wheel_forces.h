@@ -11,6 +11,10 @@
 int32_t wheel_torque(int32_t front_lateral, int32_t speed, int32_t skid_front);
 /* 0..100: the spring's strength; 0 at standstill */
 int32_t wheel_centring(int32_t speed);
+/* the weight when slow: the wheel's own damper and friction, 0..100 each. Full at a standstill; the friction is gone and a little damping is left at speed (against the wobble
+ * of a wheel let go on a straight) */
+typedef struct WheelWeight { int32_t damper, friction; } WheelWeight;
+WheelWeight wheel_weight(int32_t speed);
 /* one tick's step of *state toward target (half the way, so it arrives; no overshoot); returns the new *state */
 int32_t wheel_smooth(int32_t *state, int32_t target);
 

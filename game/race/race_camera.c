@@ -83,6 +83,14 @@ void race_send_force(const Car *car, RaceState *race)
             race->port_centring_sent = centring;
             race->sounds.torque(race->sounds.user, torque, centring);
         }
+        if (race->sounds.weight != NULL) {
+            const WheelWeight w = wheel_weight(car->speed);
+            if (w.damper != race->port_damper_sent || w.friction != race->port_friction_sent) {
+                race->port_damper_sent = w.damper;
+                race->port_friction_sent = w.friction;
+                race->sounds.weight(race->sounds.user, w.damper, w.friction);
+            }
+        }
     }
     if (x == race->force_x && y == race->force_y) return;
     race->force_x = x;
@@ -206,6 +214,7 @@ void race_forces_disable(RaceState *race)
 void race_forces_resend(RaceState *race)
 {
     race->port_torque_sent = race->port_centring_sent = FORCE_UNSENT;
+    race->port_damper_sent = race->port_friction_sent = FORCE_UNSENT;
     race->port_slip_strength = race->port_slip_hz = race->port_slip_road = FORCE_UNSENT;
 }
 

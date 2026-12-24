@@ -438,10 +438,10 @@ static void test_tuning_stays_in_range(void)
     CHECK_EQ_INT(c.ffb_strength, 200);                         /* the wheel's gain goes past 100 %, to 200 */
     for (int i = 0; i < 40; i++) controls_plus_tune(&c, TUNE_RUMBLE, 1);
     CHECK_EQ_INT(c.rumble_strength, 200);                      /* and every effect with it */
-    const int effects[] = { TUNE_STEER, TUNE_CENTRING, TUNE_SLIP, TUNE_ROAD, TUNE_IMPACTS };
-    for (int e = 0; e < 5; e++)
+    const int effects[] = { TUNE_STEER, TUNE_CENTRING, TUNE_SLIP, TUNE_ROAD, TUNE_IMPACTS, TUNE_WEIGHT };
+    for (int e = 0; e < 6; e++)
         for (int i = 0; i < 40; i++) controls_plus_tune(&c, effects[e], 1);
-    CHECK(c.ffb_steer == 200 && c.ffb_centring == 200 && c.ffb_slip == 200 && c.ffb_road == 200 && c.ffb_impacts == 200);
+    CHECK(c.ffb_steer == 200 && c.ffb_centring == 200 && c.ffb_slip == 200 && c.ffb_road == 200 && c.ffb_impacts == 200 && c.ffb_weight == 200);
     CHECK_EQ_INT(c.ffb_min, 0);                                /* the minimum force: 0 to 20 %, a step of 1 */
     controls_plus_tune(&c, TUNE_MIN_FORCE, 1); CHECK_EQ_INT(c.ffb_min, 1);
     for (int i = 0; i < 40; i++) controls_plus_tune(&c, TUNE_MIN_FORCE, 1);
@@ -864,7 +864,7 @@ static void test_the_tuning_has_three_pages(void)
 static void test_the_three_tuning_pages_are_one_visit(void)
 {
     Run a = { .port = port_controls_defaults() };
-    run(&a, KEYS(OPEN_PEDALS, RIGHT, 0, UP, 0, RIGHT, 0, ENTER, 0, DOWN, 0, LEFT, 0, DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, ENTER, 0, DOWN, 0, DOWN, 0, ENTER, 0), PADS(idle()));
+    run(&a, KEYS(OPEN_PEDALS, RIGHT, 0, UP, 0, RIGHT, 0, ENTER, 0, DOWN, 0, LEFT, 0, DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, ENTER, 0, DOWN, 0, DOWN, 0, ENTER, 0), PADS(idle()));
     CHECK_EQ_INT(a.port.pedal[PEDAL_GAS].deadzone, 5);
     CHECK_EQ_INT(a.port.ffb_strength, 25);
     Run b = { .port = port_controls_defaults() };
@@ -897,12 +897,12 @@ static void test_each_feedback_row_tries_its_own_effect(void)
     RawPad wheel = idle();
     wheel.wheel = 1;
     /* the steps (drive_joy_forces_test's), ending with 2: Force and Steering push both ways; -1: nothing to try on that device */
-    static const int WHEEL[7][3] = { { 0, 1, 2 }, { 0, 1, 2 }, { 3, 2, -1 }, { 4, 2, -1 }, { 5, 2, -1 }, { 6, 2, -1 }, { -1, -1, -1 } };
-    static const int PAD[7][3] = { { 0, 1, 2 }, { -1, -1, -1 }, { -1, -1, -1 }, { -1, -1, -1 }, { 5, 2, -1 }, { 6, 2, -1 }, { 0, 1, 2 } };   /* Road effects shakes a pad too */
+    static const int WHEEL[8][3] = { { 0, 1, 2 }, { 0, 1, 2 }, { 3, 2, -1 }, { 4, 2, -1 }, { 5, 2, -1 }, { 6, 2, -1 }, { -1, -1, -1 }, { 7, 2, -1 } };
+    static const int PAD[8][3] = { { 0, 1, 2 }, { -1, -1, -1 }, { -1, -1, -1 }, { -1, -1, -1 }, { 5, 2, -1 }, { 6, 2, -1 }, { 0, 1, 2 }, { -1, -1, -1 } };   /* Road effects shakes a pad too */
     for (int dev = 0; dev < 2; dev++)
-        for (int row = 0; row < 7; row++) {
+        for (int row = 0; row < 8; row++) {
             const int (*want)[3] = dev == 0 ? WHEEL : PAD;
-            Run a = { .port = port_controls_defaults(), .three = 1 };
+            Run a = { .port = port_controls_defaults(), .three = 1, .fake = { .last_frame = 1 } };   /* drawn[] is short for a long script */
             try_row(&a, row, dev == 0 ? wheel : idle());
             int count = 0;
             while (count < 3 && want[row][count] >= 0) count++;
@@ -1023,7 +1023,8 @@ static void test_the_test_word_follows_the_values(void)
             if (t->y == a.fake.drawn[i].y && strchr(t->text, '%') != NULL) CHECK(t->x + (int32_t)strlen(t->text) * 10 < a.fake.drawn[i].x);
         }
     }
-    CHECK_EQ_INT(words, 7);
+    CHECK_EQ_INT(words, 8);
+    CHECK(shown(&a.fake, "Weight when slow"));
     CHECK(shown(&a.fake, "Minimum force"));
 }
 
@@ -2123,19 +2124,21 @@ static void test_the_feedback_page_has_force_and_rumble(void)
 {
     Run r = { .port = port_controls_defaults(), .three = 1, .finish = 1 };
     r.port.ffb_strength = 40, r.port.rumble_strength = 60;
-    run(&r, KEYS(OPEN_FEEDBACK, RIGHT, 0, DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, LEFT, 0, LEFT, 0, DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, ENTER, 0, HUB_DONE_FROM_TUNING), PADS(idle()));   /* Force 40 -> 45, Rumble 60 -> 50, Done */
+    run(&r, KEYS(OPEN_FEEDBACK, RIGHT, 0, DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, LEFT, 0, LEFT, 0, DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, ENTER, 0, HUB_DONE_FROM_TUNING), PADS(idle()));   /* Force 40 -> 45, Rumble 60 -> 50, Done */
     CHECK_EQ_INT(r.port.ffb_strength, 45);
     CHECK_EQ_INT(r.port.rumble_strength, 50);
     CHECK_EQ_INT(r.result, CONTROLS_PAGE_DONE);
     Run c = { .port = port_controls_defaults(), .three = 1, .finish = 1 };
-    run(&c, KEYS(OPEN_FEEDBACK, RIGHT, 0, DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, LEFT, 0, DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, RIGHT, 0, RIGHT, 0, ENTER, 0, HUB_DONE_FROM_TUNING), PADS(idle()));   /* Done, the page number, Cancel */
+    run(&c, KEYS(OPEN_FEEDBACK, RIGHT, 0, DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, LEFT, 0, DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, RIGHT, 0, RIGHT, 0, ENTER, 0, HUB_DONE_FROM_TUNING), PADS(idle()));   /* Done, the page number, Cancel */
     CHECK_EQ_INT(c.port.ffb_strength, 30);                     /* Cancel puts both back */
     CHECK_EQ_INT(c.port.rumble_strength, 100);
     Run d = { .port = port_controls_defaults(), .three = 1, .finish = 1 };
-    d.port.ffb_strength = 70, d.port.rumble_strength = 20, d.port.deadzone = 15, d.port.custom = 1;
+    d.port.ffb_strength = 70, d.port.rumble_strength = 20, d.port.deadzone = 15, d.port.custom = 1, d.port.ffb_weight = 40, d.port.ffb_min = 7;
     run(&d, KEYS(OPEN_FEEDBACK, DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, ENTER, 0, DOWN, 0, ENTER, 0, HUB_DONE_FROM_TUNING), PADS(idle()));   /* the page's own Defaults: only its own values */
     CHECK_EQ_INT(d.port.ffb_strength, 30);
     CHECK_EQ_INT(d.port.rumble_strength, 100);
+    CHECK_EQ_INT(d.port.ffb_weight, 100);
+    CHECK_EQ_INT(d.port.ffb_min, 0);
     CHECK_EQ_INT(d.port.deadzone, 15);
     Run t = { .port = port_controls_defaults(), .three = 1, .finish = 1 };
     t.port.ffb_strength = 70, t.port.rumble_strength = 20, t.port.deadzone = 15, t.port.custom = 1;
@@ -2162,7 +2165,7 @@ static void test_the_feedback_page_warns_of_forces_past_the_top(void)
 static void test_the_feedback_page_has_road_and_impacts(void)
 {
     Run r = { .port = port_controls_defaults(), .three = 1, .finish = 1 };
-    run(&r, KEYS(OPEN_FEEDBACK, DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, LEFT, 0, DOWN, 0, LEFT, 0, LEFT, 0, DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, ENTER, 0, HUB_DONE_FROM_TUNING), PADS(idle()));
+    run(&r, KEYS(OPEN_FEEDBACK, DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, LEFT, 0, DOWN, 0, LEFT, 0, LEFT, 0, DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, ENTER, 0, HUB_DONE_FROM_TUNING), PADS(idle()));
     CHECK(shown(&r.fake, "Road effects"));
     CHECK(shown(&r.fake, "Impacts"));
     CHECK_EQ_INT(r.port.ffb_road, 95);
@@ -2170,7 +2173,7 @@ static void test_the_feedback_page_has_road_and_impacts(void)
     CHECK_EQ_INT(r.result, CONTROLS_PAGE_DONE);
     Run d = { .port = port_controls_defaults(), .three = 1, .finish = 1 };
     d.port.ffb_road = 30, d.port.ffb_impacts = 0, d.port.custom = 1;
-    run(&d, KEYS(OPEN_FEEDBACK, DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, ENTER, 0, HUB_DONE_FROM_TUNING), PADS(idle()));
+    run(&d, KEYS(OPEN_FEEDBACK, DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, ENTER, 0, HUB_DONE_FROM_TUNING), PADS(idle()));
     CHECK_EQ_INT(d.port.ffb_road, 100);
     CHECK_EQ_INT(d.port.ffb_impacts, 100);
 }
@@ -2190,7 +2193,7 @@ static void test_the_feedback_page_inverts_a_wheels_forces(void)
     run(&b, KEYS(OPEN_FEEDBACK, 0), PADS(wheel));
     CHECK(shown(&b.fake, "On"));
     Run c = { .port = port_controls_defaults(), .three = 1, .finish = 1 };
-    run(&c, KEYS(OPEN_FEEDBACK, DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, ENTER, 0, DOWN, 0, DOWN, 0, ENTER, 0), PADS(wheel));   /* a wheel's Invert FFB is two rows lower... */
+    run(&c, KEYS(OPEN_FEEDBACK, DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, ENTER, 0, DOWN, 0, DOWN, 0, ENTER, 0), PADS(wheel));   /* a wheel's Invert FFB is two rows lower... */
     CHECK_EQ_INT(c.port.ffb_invert, 0);
     /* a wheel SDL does not handle as a gamepad, with no bindings of its own, is read as before: its pedals stay on their axes */
     CHECK_EQ_INT(c.port.custom, 0);
@@ -2200,11 +2203,11 @@ static void test_the_feedback_page_inverts_a_wheels_forces(void)
     const VirtualPad was = control_map_apply(&untouched, &pedals), is = control_map_apply(&c.port, &pedals);
     CHECK(memcmp(was.axis, is.axis, sizeof was.axis) == 0);
     Run e = { .port = port_controls_defaults(), .three = 1, .finish = 1 };
-    run(&e, KEYS(OPEN_FEEDBACK, DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, LEFT, 0, HUB_DONE_FROM_TUNING), PADS(idle()));
+    run(&e, KEYS(OPEN_FEEDBACK, DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, LEFT, 0, HUB_DONE_FROM_TUNING), PADS(idle()));
     CHECK_EQ_INT(e.port.ffb_invert, 1);
     Run d = { .port = port_controls_defaults(), .three = 1, .finish = 1 };
     d.port.ffb_invert = 1, d.port.custom = 1;
-    run(&d, KEYS(OPEN_FEEDBACK, DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, ENTER, 0, HUB_DONE_FROM_TUNING), PADS(wheel));   /* ...and so is its Defaults (the Rumble row is a pad's) */
+    run(&d, KEYS(OPEN_FEEDBACK, DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, ENTER, 0, HUB_DONE_FROM_TUNING), PADS(wheel));   /* ...and so is its Defaults (the Rumble row is a pad's) */
     CHECK_EQ_INT(d.port.ffb_invert, -1);
 }
 
