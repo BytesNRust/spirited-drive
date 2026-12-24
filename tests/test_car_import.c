@@ -1114,6 +1114,53 @@ static void test_own_palette_wild_donor(const uint8_t *donor, size_t donor_len, 
     free(wild);
 }
 
+/* an object "popup" is a pop-up headlight lid, drawn as it stands raised: a part "popup" whose vertices rest folded on its hinge (its rearmost edge) and
+ * whose offsets raise them to where the OBJ has them */
+static void test_popup(const uint8_t *donor, size_t donor_len, const FileSet *pngs)
+{
+    static const char LID[] = "o popup\nusemtl paint\nv -80 100 -200\nv -40 100 -200\nv -40 90 -150\nv -80 90 -150\nf -4/1 -3/2 -2/3 -1/4\n";
+    char *box = car_obj(0, 0, 0);
+    const size_t cap = strlen(box) + sizeof LID;
+    char *text = malloc(cap);
+    snprintf(text, cap, "%s%s", box, LID);
+    ObjModel obj;
+    ExchangeError err = { { 0 } };
+    CHECK(obj_read((const uint8_t *)text, strlen(text), (const uint8_t *)CAR_MTL, strlen(CAR_MTL), &obj, &err));
+    CarImportIn in = input(donor, donor_len, &obj, pngs);
+    Donor d;
+    CHECK(donor_of(donor, donor_len, &d));
+    MeshDesc m;
+    CarImportBank bank;
+    CHECK(car_import_mesh(&in, 0, &d.mesh, d.bank, d.bank_n, &m, &bank, &err));
+    if (err.message[0]) fprintf(stderr, "car_import: %s\n", err.message);
+    if (err.message[0] == '\0') {
+        CHECK_EQ_INT((int)m.part_count, 3);
+        CHECK_EQ_INT((int)m.vertex_count, (int)m.real_vertices + 32 + 4);
+        const MeshDescPart *lid = m.part_count == 3 ? &m.parts[2] : NULL;
+        CHECK(lid != NULL && strncmp(lid->name, "popup", 8) == 0 && lid->count == 4);
+        if (lid != NULL && lid->count == 4) {
+            MeshVertex down[4], up[4];
+            int front = 0, hinge = 0;
+            for (uint32_t k = 0; k < 4; k++) {
+                const MeshVertex o = m.vertices[lid->first_offset_vertex + k];
+                down[k] = m.vertices[lid->vertices[k]];
+                up[k] = (MeshVertex){ down[k].x + o.x, down[k].y + o.y, down[k].z + o.z };
+                CHECK_EQ_INT(o.x, 0);
+                if (up[k].z > up[front].z) front = (int)k;
+                if (up[k].z < up[hinge].z) hinge = (int)k;
+            }
+            CHECK_EQ_INT(up[front].z - up[hinge].z, 50);   /* raised: as the OBJ has it */
+            CHECK_EQ_INT(up[front].y - up[hinge].y, 10);
+            for (uint32_t k = 0; k < 4; k++) CHECK(down[k].y == up[hinge].y && down[k].z == up[hinge].z);   /* down: on the hinge */
+        }
+        mesh_desc_free(&m);
+        car_import_bank_free(&bank);
+    }
+    mesh_desc_free(&d.mesh);
+    obj_free(&obj);
+    free(text), free(box);
+}
+
 int main(void)
 {
     size_t n = 0;
@@ -1128,6 +1175,7 @@ int main(void)
     add_png(&pngs, "seat.png", 8, 8, 60, 60, 60, 0);   /* one clear texel */
     test_obj(donor, n, &pngs);
     test_uvs_inside(donor, n, &pngs);
+    test_popup(donor, n, &pngs);
     test_own_palette(donor, n, &pngs);
     test_own_palette_wild_donor(donor, n, &pngs);
     /* donors whose !xxx is typed as a bitmap: 256x3 (P911) and 256x1 (WARRIOR) */

@@ -10,7 +10,7 @@
 #include <string.h>
 
 enum { WHEELS = 4, POINTS = 9, LIGHTS = 4, GROUPS = 3, TYRE_REFS = 6, REVERSED = 0x02 };
-typedef enum { KIND_SURFACE, KIND_INSIDE, KIND_OUTSIDE, KIND_WHEEL, KIND_POINT, KIND_LIGHT } Kind;
+typedef enum { KIND_SURFACE, KIND_INSIDE, KIND_OUTSIDE, KIND_WHEEL, KIND_POINT, KIND_LIGHT, KIND_POPUP } Kind;
 
 static const char *const WHEEL_NAMES[WHEELS] = { "wheel_fl", "wheel_fr", "wheel_rl", "wheel_rr" };
 static const char *const POINT_NAMES[POINTS] = { "smok", "fl0", "fl1", "fr0", "fr1", "rl0", "rl1", "rr0", "rr1" };
@@ -34,6 +34,7 @@ typedef struct {
     MeshDesc *out;
     CarImportBank *bank;
     ExchangeError *err;
+    int popup;                        /* the pop-up headlights' object, or -1 */
 } Build;
 
 /* `name` is `want`, or `want` then '.' and Blender's number, case aside */
@@ -62,6 +63,7 @@ static int classify_one(Build *b, uint32_t o)
     if (b->level != 0) return 1;
     for (int w = 0; w < WHEELS; w++)
         if (named(name, WHEEL_NAMES[w], 1)) return b->kind[o] = KIND_WHEEL, claim(b, &b->wheel[w], o, WHEEL_NAMES[w]);
+    if (named(name, "popup", 1)) return b->kind[o] = KIND_POPUP, claim(b, &b->popup, o, "popup");
     for (int p = 0; p < POINTS && b->obj->objects[o].face_count == 0; p++)
         if (named(name, POINT_NAMES[p], 0)) return b->kind[o] = KIND_POINT, claim(b, &b->point[p], o, POINT_NAMES[p]);
     for (int l = 0; l < LIGHTS; l++)
@@ -72,6 +74,7 @@ static int classify_one(Build *b, uint32_t o)
 static int classify(Build *b)
 {
     for (int k = 0; k < WHEELS; k++) b->wheel[k] = -1;
+    b->popup = -1;
     for (int k = 0; k < POINTS; k++) b->point[k] = -1;
     for (int k = 0; k < LIGHTS; k++) b->light[k] = -1;
     for (uint32_t o = 0; o < b->obj->object_count; o++)
@@ -479,6 +482,38 @@ static int parts(Build *b)
     return 1;
 }
 
+/* popup, a pop-up headlight's lids, given raised: their vertices rest folded on the hinge (the rearmost, the highest of those) and after the model's own come
+ * the offsets that raise them. A folded lid's faces have no area, so nothing is drawn of it. */
+static int popup_part(Build *b)
+{
+    MeshDesc *m = b->out;
+    if (b->popup < 0) return 1;
+    const ObjObject *o = &b->obj->objects[b->popup];
+    if (o->vertex_count == 0) { exchange_fail(b->err, "popup has no vertex"); return 0; }
+    if (!ci_grow((void **)&m->parts, m->part_count + 1, sizeof *m->parts, b->err) ||
+        !ci_grow((void **)&m->vertices, m->vertex_count + o->vertex_count, sizeof *m->vertices, b->err))
+        return 0;
+    MeshDescPart *p = &m->parts[m->part_count++];
+    memset(p, 0, sizeof *p);
+    memcpy(p->name, "popup", sizeof "popup");
+    p->vertices = malloc(o->vertex_count * sizeof *p->vertices);
+    if (p->vertices == NULL) { exchange_fail(b->err, "out of memory"); return 0; }
+    p->count = o->vertex_count, p->first_offset_vertex = m->vertex_count;
+    MeshVertex hinge = m->vertices[o->first_vertex];
+    for (uint32_t k = 1; k < o->vertex_count; k++) {
+        const MeshVertex v = m->vertices[o->first_vertex + k];
+        if (v.z < hinge.z || (v.z == hinge.z && v.y > hinge.y)) hinge = v;
+    }
+    for (uint32_t k = 0; k < o->vertex_count; k++) {
+        MeshVertex *v = &m->vertices[o->first_vertex + k];
+        p->vertices[k] = o->first_vertex + k;
+        m->vertices[m->vertex_count + k] = (MeshVertex){ 0, v->y - hinge.y, v->z - hinge.z };
+        v->y = hinge.y, v->z = hinge.z;
+    }
+    m->vertex_count += o->vertex_count;
+    return 1;
+}
+
 /* the bank's palette and, with a wheel picture, the car's tyre frames and the donor's dark wheel parts */
 static int bank_pictures(Build *b, const ShpiDescEntry *donor_bank, size_t donor_count)
 {
@@ -530,7 +565,7 @@ static int build(Build *b, const ShpiDescEntry *donor_bank, size_t donor_count)
     b->body_polygons = m->polygon_count;
     if (!wheel_backs(b) || !groups(b)) return 0;
     if (b->level != 0) { m->real_vertices = m->vertex_count; return 1; }
-    return points(b) && lights(b) && parts(b);
+    return points(b) && lights(b) && parts(b) && popup_part(b);
 }
 
 int ci_obj_mesh(const CarImportIn *in, int level, const MeshDesc *donor, const ShpiDescEntry *donor_bank, size_t donor_count,
@@ -546,7 +581,7 @@ int ci_obj_mesh(const CarImportIn *in, int level, const MeshDesc *donor, const S
     if (obj->face_count == 0) { exchange_fail(err, "the OBJ has no face"); return 0; }
     Build b = { in, obj, donor, level, calloc(obj->object_count, sizeof(Kind)), { 0 }, { 0 }, { 0 },
                 malloc(obj->material_count * sizeof(int32_t) + 1), calloc(obj->face_count, sizeof(uint32_t)), NULL, donor_groups(donor),
-                0, out, bank, err };
+                0, out, bank, err, -1 };
     int ok = b.kind != NULL && b.material_ref != NULL && b.face_polygon != NULL && b.donor_group != NULL;
     if (!ok) exchange_fail(err, "out of memory");
     for (uint32_t i = 0; ok && i < obj->material_count; i++) b.material_ref[i] = -1;
