@@ -19,7 +19,9 @@ int drive_tv_press(const RaceState *race);
 /* the camera button's word while the television's choice stands; NULL for the original's camera, which has its own */
 const char *drive_tv_label(const RaceState *race);
 int drive_tv_camera(const RaceState *race, PortedCamera *cam);
-/* the smoke's own draws in such a replay: what is seen then draws nothing of the race's generator */
+/* the smoke's own draws in such a replay: what is seen then draws nothing of the race's generator. drive_tv_frame
+ * starts a frame's draws from its tick, so the frames of one tick (a paused replay's) are alike */
+void drive_tv_frame(int32_t tick);
 int32_t drive_tv_rand(int32_t n);
 
 #endif
