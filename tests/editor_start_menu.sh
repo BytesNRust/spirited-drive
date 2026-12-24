@@ -101,6 +101,22 @@ for car in plain broken; do
     grep -q "ui-rect:library_thumb_$car: no such widget drawn" "$work/log" || fail "$car: the run did not end at the missing picture: $(tail -3 "$work/log")"
 done
 
+# an imported track's picture is the one its importer left in piece/, in its own shape (208 x 127, not stretched to the card's 309 x 166)
+mkdir -p "$thumbs/tracks/imported/piece"
+printf 'id=imported\nname=Imported\ntype=track\n' >"$thumbs/tracks/imported/project.ini"
+python3 -I - "$thumbs/tracks/imported/piece/card.png" <<'PY'
+import struct, sys, zlib
+def chunk(t, d): return struct.pack(">I", len(d)) + t + d + struct.pack(">I", zlib.crc32(t + d))
+w, h = 208, 127
+rows = b"".join(b"\0" + bytes((40, 160, 40, 255)) * w for _ in range(h))
+open(sys.argv[1], "wb").write(b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", w, h, 8, 6, 0, 0, 0)) + chunk(b"IDAT", zlib.compress(rows)) + chunk(b"IEND", b""))
+PY
+shape() { awk -v t="$1" '/^ui rect:/ { w = $(NF-1); h = $NF; d = w / h - t; if (d < 0) d = -d; ok = d < 0.05 } END { exit !ok }' "$work/log"; }
+thumb library_thumb_imported || fail "no picture in the row of an imported track: $(tail -3 "$work/log")"
+shape 1.638 || fail "the imported track's picture is stretched: $(grep '^ui rect' "$work/log")"
+thumb library_thumb_painted || fail "the car's card: $(tail -3 "$work/log")"
+shape 1.861 || fail "the car's card lost its shape: $(grep '^ui rect' "$work/log")"
+
 # Duplicate copies a track or a car kit beside itself and the copy has its row; a Retouch has no Duplicate; what cannot be copied says why
 dup() { "$editor" --user "$work/u-lib" --workspace "$ws" --frames 6 --steps "$1" >"$work/log" 2>&1; }
 dup "ui-click:library_row_$second,patience:10,ui-click:library_duplicate,patience:10,ui-rect:library_row_$second-copy" || fail "Duplicate of a track made no row: $(tail -3 "$work/log")"
