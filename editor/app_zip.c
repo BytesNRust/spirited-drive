@@ -168,9 +168,14 @@ int app_zip_to_show(const App *a, char *out, size_t cap)
     return a->zip_written[0] != '\0' && snprintf(out, cap, "%s/build/%s", kit_root(a), a->zip_written) < (int)cap;
 }
 
+static int tweak_working(const App *a)
+{
+    return a->zip_ask == APP_ZIP_PACKING || a->zip_ask == APP_ZIP_CHECKING || a->zip_ask == APP_ZIP_APPLYING;
+}
+
 int app_zip_busy(const App *a)
 {
-    return a->zip_ask == APP_ZIP_BUILDING || a->zip_ask == APP_ZIP_WRITING || a->zip_ask == APP_ZIP_PACKING;
+    return a->zip_ask == APP_ZIP_BUILDING || a->zip_ask == APP_ZIP_WRITING || tweak_working(a);
 }
 
 void app_zip_close(App *a)
@@ -458,9 +463,9 @@ int app_zip_write_start(App *a)
 
 int app_zip_poll(App *a)
 {
-    if (a->zip_ask != APP_ZIP_WRITING && a->zip_ask != APP_ZIP_PACKING && !a->zip_tabling) return 0;
+    if (a->zip_ask != APP_ZIP_WRITING && !tweak_working(a) && !a->zip_tabling) return 0;
     if (app_job_running(&a->zip_job)) return 1;
-    if (a->zip_ask == APP_ZIP_PACKING) return a->zip_ask = APP_ZIP_NONE, 0;
+    if (tweak_working(a)) return a->zip_ask = APP_ZIP_NONE, 0;
     if (a->zip_tabling) (void)ask_done(a);
     else (void)write_done(a);
     return 0;

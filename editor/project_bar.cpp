@@ -58,7 +58,7 @@ void tweak_items(App *a)
         deliver_item("Game repo...", "tweak_apply", true, nullptr,
                      app_repo_data(a)[0] == '\0' ? "Asks for the game repo's folder, once"
                                                  : "Write the changed files into the game repo's data/ (and the colors into core/formats/car_paint.c); nothing is committed"))
-        app_tweak_apply_open(a);
+        app_tweak_apply_open_start(a);
 }
 
 // what the open project's check says now: a track's problems are live; for a car or a track tweak, the findings of its last check plus one when its tweak's check failed; -1 when nothing was checked yet
@@ -182,8 +182,8 @@ void project_bar_draw(App *a)
                 ImGui::PushStyleColor(ImGuiCol_Text, colour);
                 if (ImGui::SmallButton(label)) {
                     if (car_check) {
-                        if (app_tweak_active(a)) app_tweak_check(a);
-                        if (app_car_is_kit(a)) app_check(a);
+                        if (app_car_is_kit(a)) app_check(a);   // first: it says so in the status, which the tweak's thread keeps as it finds it
+                        if (app_tweak_active(a)) app_tweak_check_start(a);
                     }
                     ImGui::SetWindowFocus(PANEL_PROBLEMS);
                 }
