@@ -1,5 +1,6 @@
 #include "game/race/pursuit.h"
 
+#include "game/race/ai_lanes.h"
 #include "game/race/ai_police.h"
 #include "game/race/car_held.h"
 #include "game/race/car_registry.h"
@@ -39,6 +40,15 @@ enum {
     READY_NODES = 60,           /* a called patrol ahead gets up to speed when the racer is this near */
     COME_NODES = 150,           /* called from further ahead than this it comes towards the racer ... */
     FACE_NODES = 120,           /* ... and turns the race's way this near: some 700 m, where nobody sees it done at once */
+    BLOCK_SECONDS = 30,         /* a called patrol may set a roadblock up when the racer is this far off ... */
+    NODE_METRES = 6,
+    BLOCK_LANES = 4,            /* ... on a road of fewer lanes */
+    BLOCK_APART = 4,            /* the nodes between its two cars */
+    BLOCK_STEPS = 17,           /* how far across they stand, in the half turn's steps: 64 degrees and up to seven steps more */
+    BLOCK_SPREAD = 8,
+    BLOCK_PASSED = 2,           /* past it by this many nodes the racer is chased by both */
+    PHYSICS_CRASHED = 4,
+    PHYSICS_CRASHED_B = 5,
     CRUISE_PERCENT = 119,       /* on patrol, of the limit */
     ESCAPE_SCORE = 3,
     HUMAN_SCORE = 10,
@@ -52,6 +62,8 @@ enum {
     HELD_PHYSICS = 1,
     END_ARRESTED = 4
 };
+
+enum { BLOCK_UNDRAWN, BLOCK_NOT, BLOCK_ACROSS };   /* pursuit.block, of a called patrol */
 
 /* Nodes from the patrol to the car, forward positive; on a circuit, the shorter way round. */
 static int32_t nodes_ahead(const RaceState *race, const Car *cop, const Car *car)
@@ -218,14 +230,62 @@ static void call_patrols(RaceState *race, int32_t racer)
     const int32_t slot = free_patrol(race, race->cars[racer]);
     if (slot < 0) return;
     race->pursuit.sent[slot] = (int8_t)(racer + 1);
+    race->pursuit.block[slot] = BLOCK_UNDRAWN;
     race->cars[slot]->flags_176[0] &= (uint8_t)~WAITING;
     port_log("pursuit: slot %d called to car %d\n", slot, racer);
+}
+
+/* A called patrol that stands across the road in a roadblock. */
+static int blocks(const RaceState *race, int32_t slot)
+{
+    return race->pursuit.sent[slot] != 0 && race->pursuit.block[slot] == BLOCK_ACROSS;
 }
 
 static int players_far(const RaceState *race, const Car *cop)
 {
     for (int32_t i = 0; i < race->humans && i < RACE_CARS; i++)
         if (race->cars[i] != NULL && abs(nodes_ahead(race, cop, race->cars[i])) < ESCAPE_NODES) return 0;
+    return 1;
+}
+
+/* A patrol put across the road at the node, `quarters` of its width from the left edge, where no player sees it done. */
+static void stand_across(RaceState *race, int32_t slot, int32_t node, int32_t quarters)
+{
+    Car *cop = race->cars[slot];
+    const TriNode at = race_node(race, node);
+    const int32_t left = at.flags[0] >> 4, right = at.flags[0] & 0xf;
+    const int32_t width = ai_lane_width(race, right, at.right_verge) << 8;
+    ai_respawn(cop, race, node, 1, (left + right) * width / 4 * quarters - left * width, 0);
+    cop->flags_51a |= ACTIVE;
+    cop->flags_176[0] &= (uint8_t)~WAITING;
+    cop->ai_speed = cop->ai_target_speed = 0;
+    race->pursuit.block[slot] = BLOCK_ACROSS;
+    race->pursuit.swing[slot] = (uint8_t)(BLOCK_STEPS + race_random(race) % BLOCK_SPREAD);
+}
+
+static int narrow(const RaceState *race, int32_t node)
+{
+    const TriNode at = race_node(race, node);
+    const int32_t lanes = (at.flags[0] >> 4) + (at.flags[0] & 0xf);
+    return lanes > 1 && lanes < BLOCK_LANES;
+}
+
+/* Half a minute before the racer comes, a patrol called ahead of it sets a roadblock up one time in two, with the free one it fetches; 1 when it does. */
+static int set_block(RaceState *race, Car *cop, int32_t slot, int32_t racer, int32_t ahead)
+{
+    const Car *car = race->cars[racer];
+    if (race->pursuit.block[slot] != BLOCK_UNDRAWN || ahead <= 0) return 0;
+    if ((int64_t)ahead * NODE_METRES > (int64_t)(car->ai_speed >> 16) * BLOCK_SECONDS) return 0;
+    const int32_t node = cop->node, second = node + BLOCK_APART;
+    if (!players_far(race, cop) || !narrow(race, node) || !narrow(race, second) || second >= race->loop_nodes) return 0;
+    const int32_t other = free_patrol(race, car);
+    if (other < 0 || !players_far(race, race->cars[other])) return 0;
+    race->pursuit.block[slot] = BLOCK_NOT;
+    if (race_random(race) & 0x80) return 0;   /* the word's top bits stay 0 with a small seed */
+    race->pursuit.sent[other] = (int8_t)(racer + 1);
+    stand_across(race, slot, node, 3);
+    stand_across(race, other, second, 1);
+    port_log("pursuit: slots %d and %d block the road at node %d\n", slot, other, node);
     return 1;
 }
 
@@ -246,9 +306,11 @@ static void meet(RaceState *race, Car *cop, int32_t slot)
     const int32_t gap = chaseable(race, racer) ? nodes_ahead(race, cop, race->cars[racer]) : 0;
     if (!chaseable(race, racer) || race->pursuit.stopped[racer] != 0 || !followed(race, (int8_t)(racer + 1)) || gap > ESCAPE_NODES)
         race->pursuit.sent[slot] = 0;
+    else if (blocks(race, slot) && gap < BLOCK_PASSED)
+        return;
     else if (abs(gap) < SEEN_NODES)
         take_up(race, cop, slot, racer);
-    else
+    else if (!set_block(race, cop, slot, racer, -gap))
         head_for(race, cop, -gap);
 }
 
@@ -295,8 +357,11 @@ static void stop_racer(RaceState *race, int32_t racer, int32_t stayer)
 
 void pursuit_step(RaceState *race)
 {
-    for (int32_t i = 0; i < RACE_CARS; i++)
-        if (race->pursuit.swing[i] != 0) race->pursuit.swing[i]--;
+    for (int32_t i = 0; i < RACE_CARS; i++) {
+        const Car *cop = race->cars[i];
+        if (cop != NULL && blocks(race, i) && (cop->physics == PHYSICS_CRASHED || cop->physics == PHYSICS_CRASHED_B)) race->pursuit.sent[i] = 0;   /* hit */
+        if (race->pursuit.swing[i] != 0 && !blocks(race, i)) race->pursuit.swing[i]--;
+    }
     for (int32_t r = 0; r <= RACE_PLAYERS; r++) {
         uint16_t *const stopped = &race->pursuit.stopped[r];
         if (*stopped != 0) {
