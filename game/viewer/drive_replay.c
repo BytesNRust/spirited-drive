@@ -392,10 +392,15 @@ static void button(void *ctx, int32_t which, int32_t held)
     race_replay_button(&r->sim->race, &r->dir, &ops, which, held);
 }
 
+static int shows_wound(void *ctx)
+{
+    return drive_tv_active(&((DriveReplay *)ctx)->sim->race);
+}
+
 static void keys(void *ctx)
 {
     DriveReplay *r = ctx;
-    const RaceReplayKeysOps ops = { r, load, begin, to_end, panel_draw, panel_input, scrub, button, cycle_view, view_own };
+    const RaceReplayKeysOps ops = { r, load, begin, to_end, panel_draw, panel_input, scrub, button, cycle_view, view_own, shows_wound };
     race_replay_keys(&r->sim->race, &r->dir, &ops);
 }
 
