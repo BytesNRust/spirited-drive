@@ -35,7 +35,7 @@
 enum { CARS = 128, CODE = 64, VIV_MOST = 16 << 20 /* the disc's largest is under 1 MB */, TAG_MASS = 2, TAG_GEARS = 3, TAG_RATIOS = 8, TAG_WHEELBASE = 24 };
 enum {
     SLIDES_MOST = 99, SLIDE_BYTES_MOST = 4 << 20 /* the disc's largest is under 1 MB */,
-    PHOTO_W = 320 /* the showroom page draws the big one 221 wide */, PHOTO_MIN_H = CAR_PIECE_PHOTO_MIN_H
+    
 };
 
 #define USAGE                                                                                                  \
@@ -388,21 +388,6 @@ uint8_t *nfs3_disc_read(const char *disc, const char *rel, size_t *size, Exchang
     return data;
 }
 
-/* `rgb` filling w x h, as a PNG added to `set` under `name` */
-static int add_picture(FileSet *set, const char *name, const uint8_t *rgb, int rgb_w, int rgb_h, int w, int h)
-{
-    uint8_t *cover = malloc((size_t)w * h * 3), *rgba = malloc((size_t)w * h * 4), *png = NULL;
-    size_t len = 0;
-    int ok = cover != NULL && rgba != NULL;
-    if (ok) {
-        nfs3_picture_cover(rgb, rgb_w, rgb_h, cover, w, h);
-        for (size_t i = 0; i < (size_t)w * h; i++) memcpy(rgba + 4 * i, cover + 3 * i, 3), rgba[4 * i + 3] = 255;
-        ok = png_write_rgba(rgba, (uint32_t)w, (uint32_t)h, &png, &len) == PNG_OK && fileset_add(set, name, png, len);
-    }
-    free(cover), free(rgba), png_free(png);
-    return ok;
-}
-
 /* the showroom's slide `i` (from 1) of the car, malloc'd; NULL when the disc has none */
 static uint8_t *read_slide(const char *path, IsoImage *iso, const char *code, int i, size_t *size)
 {
@@ -436,12 +421,10 @@ static int apply_photos(const char *path, const char *code, const char *piece, E
     if (d != NULL) closedir(d);
     else if ((iso = iso_open(path, why, sizeof why)) == NULL) return exchange_fail(err, "%s: %s", path, why), 0;
 
-    FileSet set;
-    fileset_init(&set);
-    char list[MOD_INI_PHOTOS_MAX * (MOD_INI_PHOTO_NAME_MAX + 1)] = "";
-    int count = 0, ok = 1;
-    size_t listed = 0;
-    for (int i = 1; ok && i <= SLIDES_MOST && count < MOD_INI_PHOTOS_MAX; i++) {
+    DiscPhotos photos = { .count = 0 };
+    fileset_init(&photos.set);
+    int ok = 1;
+    for (int i = 1; ok && i <= SLIDES_MOST && photos.count < MOD_INI_PHOTOS_MAX; i++) {
         size_t size = 0;
         uint8_t *slide = read_slide(path, iso, code, i, &size);
         if (slide == NULL) break;
@@ -449,19 +432,12 @@ static int apply_photos(const char *path, const char *code, const char *piece, E
         uint8_t *rgb = nfs3_slide_rgb(slide, size, &w, &h);
         free(slide);
         if (rgb == NULL) continue;
-        const int photo_h = (h * PHOTO_W + w / 2) / w;
-        char name[32];
-        snprintf(name, sizeof name, "photo%d.png", ++count);
-        listed += (size_t)snprintf(list + listed, sizeof list - listed, "%s%s", count > 1 ? "," : "", name);
-        ok = add_picture(&set, name, rgb, w, h, PHOTO_W, photo_h < PHOTO_MIN_H ? PHOTO_MIN_H : photo_h) &&
-             (count > 1 || add_picture(&set, "card.png", rgb, w, h, CAR_CARD_W, CAR_CARD_H));
+        ok = disc_photo_add(&photos, rgb, w, h, err) &&
+             (photos.count > 1 || disc_picture_add(&photos.set, "card.png", rgb, w, h, CAR_CARD_W, CAR_CARD_H) || (exchange_fail(err, "out of memory"), 0));
         free(rgb);
     }
     if (iso != NULL) iso_close(iso);
-    if (!ok) exchange_fail(err, "out of memory");
-    ok = ok && (count == 0 || (fsio_write_tree(piece, &set, 1, err) && disc_card_set(piece, "photos", list, err)));
-    fileset_free(&set);
-    return ok;
+    return disc_photos_write(&photos, piece, ok, err);
 }
 
 /* the car's own engine and gear change over the donor's: from car.bnk, or a High Stakes car's from ocareng.bnk (the one loop the game
@@ -565,11 +541,14 @@ static int import(int argc, char **argv, ExchangeError *err)
                          "--name", name != NULL ? (char *)name : disc_name[0] != '\0' ? disc_name : own_name, "--out", (char *)piece, "--data", (char *)data,
                          "--port-data", (char *)port, "--force" };
     const int new_argc = (int)(sizeof new_argv / sizeof new_argv[0]) - (force ? 0 : 1);
-    const int ok = car_command(new_argc, new_argv, err) && disc_import_model(piece, donor, data, wheel_size, &model, err) &&
+    size_t kept_n = 0;
+    uint8_t *kept = disc_card_keep(piece, &kept_n);
+    int ok = car_command(new_argc, new_argv, err) && disc_import_model(piece, donor, data, wheel_size, &model, err) &&
                    disc_apply_paints(piece, stem, &model, err) && apply_photos(disc, code, piece, err) &&
                    apply_sounds(disc, piece, code, err) &&
                    card_interior(piece, &model, &interior, err) && apply_physics(piece, stem, carp, carp_len, err) &&
                    mark_police(piece, code, err);
+    ok = disc_card_restore(piece, kept, kept_n, err) && ok;
     free(carp);
     free(picture);
     nfs3_model_free(&model);

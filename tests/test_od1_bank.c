@@ -192,8 +192,30 @@ static void reads_a_bank_of_130_pictures(void)
     free(p.pixels);
 }
 
+/* the loading screen's photo: its clean part only, each line twice */
+static void the_loading_photo_is_cut_clean(void)
+{
+    static uint8_t f[OD1_LOAD_SIZE];
+    const size_t size = od1_build_load(f);
+    int w = 0, h = 0;
+    ExchangeError err = { { 0 } };
+    uint8_t *rgb = od1_photo_rgb(f, size, &w, &h, &err);
+    CHECK(rgb != NULL);
+    if (rgb == NULL) return;
+    CHECK_EQ_INT(w, 478);
+    CHECK_EQ_INT(h, 274);
+    int red = 0;
+    for (int i = 0; w == 478 && h == 274 && i < w * h; i++) red += rgb[3 * i] >= 248 && rgb[3 * i + 1] == 0 && rgb[3 * i + 2] == 0;
+    CHECK_EQ_INT(red, 478 * 274);
+    free(rgb);
+    CHECK(od1_photo_rgb(f, size - 2, &w, &h, &err) == NULL);   /* cut short */
+    od1_put16(f + 32 + 6, 100);
+    CHECK(od1_photo_rgb(f, size, &w, &h, &err) == NULL);       /* too small to hold the photo */
+}
+
 int main(void)
 {
+    the_loading_photo_is_cut_clean();
     reads_a_bank_of_130_pictures();
     converts_the_pictures();
     the_bank_has_the_glass();
