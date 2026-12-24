@@ -69,8 +69,9 @@ static void glance(Car *car, RaceState *race, int32_t heading, int32_t hit, int3
         size = 0x1000000 - off;
     }
     if (off > 0x1000000) off -= 0x1000000;
-    const int crash = race->arcade == 0 ? hit >= 0x180000 && car->speed > 0x230000
-                                        : hit >= 0x220000 && car->speed > 0x2d0000;
+    const int grounded = race->port_no_tumble && car->index >= 0 && car->index < race->humans;   /* port: the "no tumble" cheat */
+    const int crash = !grounded && (race->arcade == 0 ? hit >= 0x180000 && car->speed > 0x230000
+                                                      : hit >= 0x220000 && car->speed > 0x2d0000);
     if (crash) {
         hit -= 0x60000;
         off = off < 0x800000 ? off / 8 : 0x1000000 - (0x1000000 - off) / 8;

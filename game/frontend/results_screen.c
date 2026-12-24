@@ -77,7 +77,7 @@ void results_header_marks(const ResultsInputs *in, const ResultsOps *ops)
  * (Restomod) its words in the conditions' style instead, centred in the gap between the name and the time */
 void results_mark_slot(const ResultsInputs *in, int slot, int32_t y, const ResultsOps *ops)
 {
-    char letters[6];
+    char letters[7];
     if (slot < 0 || slot >= RECORDS_MARK_SLOTS || in->marks == NULL) return;
     if (in->marks->line != NULL && ops->small_text != NULL && (in->marks->conds != NULL || results_cheats(in))) {   /* a race without cheats has no slots; its field's words are in the conditions */
         const ConditionsPen pen = { ops->ctx, ops->small_text, ops->small_width, ops->small_ink };

@@ -79,6 +79,7 @@ typedef struct {
     int followed;                      /* 004fbacc: the car the camera follows */
     uint32_t track_flags;              /* 004fb7d8 */
     int arcade;                        /* 004fbadc (the field holds 004fbad8) */
+    int no_tumble;                     /* port: the "no tumble" cheat, stamped as bit 0x200 of the stamp's mark */
     int nitro;                         /* port: 004faa50, the NITRO cheat, stamped beside it: the start the recording holds launches */
     uint8_t paint[RACE_PLAYERS];       /* port (replay colours): each slot's paint as the race wore it, REPLAY_PAINT_NONE where the file has none */
     ReplayConditions conditions;       /* port (replay conditions): the time of day, weather and direction it was recorded with; day, clear, forward without the record */

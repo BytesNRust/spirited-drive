@@ -22,7 +22,7 @@ static const char *const SWITCH_KEYS[] = { "warrior", "explode", "nitro",
                                             "turbo", "replay_cameras", "warrior_rival", "no_movies", "no_assists",
                                             "bumper_mirror",
                                             "bumper_radar", "variant_time", "stats_overlay", "car_markers",
-                                            "lunar_springs", "movies_wide", "follow_camera", "extra_liveries", "reverse", "rally_gravel", "update_check", "card_badges", "pad_keyboard", "no_police", "pursuit", "no_radar_beep" };
+                                            "lunar_springs", "movies_wide", "follow_camera", "extra_liveries", "reverse", "rally_gravel", "update_check", "card_badges", "pad_keyboard", "no_police", "pursuit", "no_radar_beep", "no_tumble" };
 enum { SWITCH_COUNT = (int)(sizeof SWITCH_KEYS / sizeof SWITCH_KEYS[0]) };
 
 /* Each switch as one row, so the parse, the format and the checks agree on the order. */
@@ -31,7 +31,7 @@ static void switch_read(const PortExtras *e, int rows[SWITCH_COUNT])
     const int all[] = { e->warrior, e->explode, e->nitro,
                         e->turbo, e->replay_cameras, e->warrior_rival, e->no_movies, e->no_assists,
                         e->bumper_mirror, e->bumper_radar, e->variant_time,
-                        e->stats_overlay, e->car_markers, e->lunar_springs, e->movies_wide, e->follow_camera, e->extra_liveries, e->reverse, e->rally_gravel, e->update_check, e->card_badges, e->pad_keyboard, e->no_police, e->pursuit, e->no_radar_beep };
+                        e->stats_overlay, e->car_markers, e->lunar_springs, e->movies_wide, e->follow_camera, e->extra_liveries, e->reverse, e->rally_gravel, e->update_check, e->card_badges, e->pad_keyboard, e->no_police, e->pursuit, e->no_radar_beep, e->no_tumble };
     memcpy(rows, all, sizeof all);
 }
 
@@ -41,7 +41,7 @@ static void switch_write(PortExtras *e, const int rows[SWITCH_COUNT])
                          &e->turbo, &e->replay_cameras, &e->warrior_rival, &e->no_movies, &e->no_assists,
                          &e->bumper_mirror, &e->bumper_radar,
                          &e->variant_time, &e->stats_overlay, &e->car_markers, &e->lunar_springs, &e->movies_wide,
-                         &e->follow_camera, &e->extra_liveries, &e->reverse, &e->rally_gravel, &e->update_check, &e->card_badges, &e->pad_keyboard, &e->no_police, &e->pursuit, &e->no_radar_beep };
+                         &e->follow_camera, &e->extra_liveries, &e->reverse, &e->rally_gravel, &e->update_check, &e->card_badges, &e->pad_keyboard, &e->no_police, &e->pursuit, &e->no_radar_beep, &e->no_tumble };
     for (int i = 0; i < SWITCH_COUNT; i++)
         *all[i] = rows[i];
 }
@@ -262,7 +262,8 @@ int speed_units_kmh(SpeedUnits units)
 
 uint32_t port_extras_cheat_marks(const PortExtras *e)
 {
-    return (e->nitro ? EXTRAS_MARK_NITRO : 0) | (e->explode ? EXTRAS_MARK_EXPLODE : 0) | (e->turbo ? EXTRAS_MARK_TURBO : 0);
+    return (e->nitro ? EXTRAS_MARK_NITRO : 0) | (e->explode ? EXTRAS_MARK_EXPLODE : 0) | (e->turbo ? EXTRAS_MARK_TURBO : 0) |
+           (e->no_tumble ? EXTRAS_MARK_NO_TUMBLE : 0);
 }
 
 int port_extras_car_paint(int car)

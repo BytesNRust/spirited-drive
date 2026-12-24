@@ -61,7 +61,19 @@ static void synthetic(void)
     setup[0x3d] = 0;                                                                   /* an unmarked word is not one */
     CHECK(race_replay_image_race(setup, &r) && !r.explode);
     race.unknown_4c5cd4 = 0;
+    race.port_no_tumble = 1;                                                           /* "no tumble" alone: stamped, the difficulty Original */
     race_replay_image_setup(&race, 0x31c3f86a, setup);
+    CHECK(race_replay_image_race(setup, &r) && r.no_tumble && !r.explode && !r.nitro);
+    RaceState *played = calloc(1, sizeof *played);
+    CHECK(played != NULL);
+    if (played != NULL) {
+        race_replay_apply_cheats(played, &r);
+        CHECK(played->port_no_tumble);
+    }
+    free(played);
+    race.port_no_tumble = 0;
+    race_replay_image_setup(&race, 0x31c3f86a, setup);
+    CHECK(race_replay_image_race(setup, &r) && !r.no_tumble);
 
     uint8_t bad[REPLAY_SETUP_SIZE];
     memcpy(bad, setup, sizeof bad), bad[0xa] = 0;                                      /* no stem */

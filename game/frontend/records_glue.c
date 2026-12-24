@@ -11,6 +11,7 @@
 #include "game/sys/port_log.h"
 #include "game/sys/piece_print.h"
 #include "game/sys/port_settings.h"
+#include "game/sys/port_extras.h"
 #include "game/sys/race_records.h"
 #include "game/sys/race_records_added.h"
 #include "game/sys/race_records_tracks.h"
@@ -83,8 +84,10 @@ RaceKind records_glue_kind(RouteOp op)
     RaceKind kind = current;
     if (reverse_track_running()) kind.layout |= LAYOUT_REVERSE;
     if (race_records_lunar()) kind.marks |= EXTRAS_MARK_LUNAR;   /* known once the race started: the tournament's first race keeps it too */
-    if (tournament_first && race_records_lunar() && port_records_unified() && !(race_records_tournament() & EXTRAS_MARK_LUNAR)) {
-        race_records_set_tournament(race_records_tournament() | EXTRAS_MARK_LUNAR);
+    if (race_records_no_tumble()) kind.marks |= EXTRAS_MARK_NO_TUMBLE;
+    const int at_start = (race_records_lunar() ? EXTRAS_MARK_LUNAR : 0) | (race_records_no_tumble() ? EXTRAS_MARK_NO_TUMBLE : 0);
+    if (tournament_first && at_start != 0 && port_records_unified() && (race_records_tournament() & at_start) != at_start) {
+        race_records_set_tournament(race_records_tournament() | at_start);
         if (!race_records_save()) port_log("records: race_records.dat could not be saved\n");
     }
     if (op == ROUTE_TOTALS && in_tournament && port_records_unified()) kind.marks = race_records_tournament();
@@ -129,7 +132,8 @@ BestTimesPlus *records_glue_best_plus(const uint8_t *image, int variant_m, int v
     static BestTimesPlus plus;
     if (!port_records_unified()) return NULL;
     records_glue_load(image);
-    const RaceKind kind = records_kind_with_car(records_race_kind(variant_m, variant_r, reverse_track_wanted(), explode, nitro, turbo), car);
+    RaceKind kind = records_kind_with_car(records_race_kind(variant_m, variant_r, reverse_track_wanted(), explode, nitro, turbo), car);
+    if (port_extras_load().no_tumble) kind.marks |= EXTRAS_MARK_NO_TUMBLE;
     const int track = (int16_t)(image[TRACK_WORD] | image[TRACK_WORD + 1] << 8);
     best_times_pages_open(&plus, track, kind.layout, records_has_cheats(kind), port_laps(), (int16_t)(image[DIFFICULTY_WORD] | image[DIFFICULTY_WORD + 1] << 8));
     return &plus;

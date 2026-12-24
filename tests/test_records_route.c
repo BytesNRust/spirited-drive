@@ -588,9 +588,30 @@ static void test_the_warrior_and_the_moon_are_cheats(void)
     CHECK_EQ_INT(records_glue_route(ROUTE_TOTALS, r.image, r.game, 0, TIMES), 0);
     t = race_records_find(TR1, 0, 1, 8);
     CHECK(t != NULL && t->totals[0].marks.cheats == EXTRAS_MARK_LUNAR);
-    char letters[6];
+    char letters[7];
     records_mark_text(EXTRAS_MARK_NITRO | EXTRAS_MARK_WARRIOR | EXTRAS_MARK_LUNAR, letters);
     CHECK(strcmp(letters, "NWL") == 0);
+    records_mark_text(EXTRAS_MARK_NITRO | EXTRAS_MARK_EXPLODE | EXTRAS_MARK_TURBO | EXTRAS_MARK_WARRIOR | EXTRAS_MARK_LUNAR | EXTRAS_MARK_NO_TUMBLE, letters);
+    CHECK(strcmp(letters, "NETWLG") == 0);
+}
+
+/* "no tumble" (set at the race's start, as the moon's gravity is): the run is filed apart, and a tournament keeps it */
+static void test_no_tumble_is_filed_apart(void)
+{
+    unified(1);
+    static Race r;
+    race(&r, TR1, 0, 1, 99999, 200);
+    const uint8_t first[18] = { 0 };
+    records_glue_begin(r.image, 1, first, 0, 0, 0, 0, 0);
+    race_records_no_tumble_set(1);
+    CHECK_EQ_INT(records_glue_kind(ROUTE_LAP).marks, EXTRAS_MARK_NO_TUMBLE);
+    race_records_no_tumble_set(0);
+    CHECK_EQ_INT(records_glue_kind(ROUTE_LAP).marks, 0);
+    records_glue_begin(r.image, RECORDS_TOURNAMENT, first, 0, 0, 0, 0, 0);
+    race_records_no_tumble_set(1);
+    CHECK_EQ_INT(records_glue_kind(ROUTE_TOTALS).marks, EXTRAS_MARK_NO_TUMBLE);
+    race_records_no_tumble_set(0);
+    CHECK_EQ_INT(records_glue_kind(ROUTE_TOTALS).marks, EXTRAS_MARK_NO_TUMBLE);
 }
 
 /* A tournament's totals take the cheats it began with, the moon's gravity of its first race among them */
@@ -782,6 +803,7 @@ int main(void)
     test_rows_keep_their_marks();
     test_the_warrior_and_the_moon_are_cheats();
     test_a_tournament_keeps_its_cheats();
+    test_no_tumble_is_filed_apart();
     test_the_layout_comes_from_the_flags_and_the_race();
     test_the_best_lap_is_shared_by_every_lap_count();
     test_a_stage_keeps_its_segments();

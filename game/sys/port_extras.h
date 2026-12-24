@@ -77,7 +77,9 @@ typedef struct {
     int pursuit;        /* 0/1: the head-to-head with five police cars (race_field_pursuit). Restomod's own. */
     int traffic_amount; /* TRAFFIC_AMOUNT_*: the head-to-head's traffic, Original (the default), Less or None. Restomod's own. */
     char police_car[33];   /* MOD_INI_ID_MAX + 1 bytes: the added car the police look like: "" Default (the original's), "random", or its id (police_look.h). Restomod's own. Last. */
-    int no_radar_beep;  /* 0/1: the radar detector's beep left out, its lights as before; 0 the exe's. Restomod's own. Last, after police_car. */
+    int no_radar_beep;  /* 0/1: the radar detector's beep left out, its lights as before; 0 the exe's. Restomod's own. After police_car. */
+    int no_tumble;      /* 0/1: a cheat, the player's car takes every hit as a soft one and never tumbles (car_walls.c, car_collide.c); free in every
+                         * mode, off in a network race. Last. */
     int particles;      /* 0/1: Customize Spirited Drive's Particle effects as the screen holds it while open (Original / Improved); NOT this file's: it is
                          * port.cfg's sparks and exhaust_vapour together, which the screen's glue reads and writes. */
 } PortExtras;

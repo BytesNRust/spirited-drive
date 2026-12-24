@@ -61,6 +61,9 @@ RecordMarks race_records_conditions(void);
 /* The race now running had the moon's gravity in effect (set at its start): its records take the cheat EXTRAS_MARK_LUNAR */
 void race_records_lunar_set(int on);
 int race_records_lunar(void);
+/* The same for the "no tumble" cheat in effect (a network race has none): EXTRAS_MARK_NO_TUMBLE */
+void race_records_no_tumble_set(int on);
+int race_records_no_tumble(void);
 
 /* An empty row, and whether a row holds a record */
 void race_records_row_empty(RecordRow *r);

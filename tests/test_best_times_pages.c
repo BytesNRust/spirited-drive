@@ -259,7 +259,7 @@ static void test_the_conditions_block(void)
 /* port (2026-11-16): a record's cheats as words, the Warrior never, two to a line */
 static void cheat_lines(int cheats, int words, const char *first, const char *second)
 {
-    char a[16], b[16];
+    char a[24], b[24];
     CHECK_EQ_INT(record_cheat_lines(cheats, a, b, sizeof a), words);
     if (strcmp(a, first) != 0 || strcmp(b, second) != 0) fprintf(stderr, "cheats %d: \"%s\" / \"%s\"\n", cheats, a, b);
     CHECK(strcmp(a, first) == 0 && strcmp(b, second) == 0);
@@ -277,6 +277,9 @@ static void test_the_cheat_words(void)
     cheat_lines(EXTRAS_MARK_LUNAR | EXTRAS_MARK_TURBO | EXTRAS_MARK_NITRO, 3, "NITRO TURBO", "LUNAR");
     cheat_lines(EXTRAS_MARK_NITRO | EXTRAS_MARK_EXPLODE | EXTRAS_MARK_TURBO | EXTRAS_MARK_LUNAR | EXTRAS_MARK_WARRIOR, 4, "NITRO EXPLODE",
                 "TURBO LUNAR");
+    cheat_lines(EXTRAS_MARK_NO_TUMBLE, 1, "GROUND", "");
+    cheat_lines(EXTRAS_MARK_NITRO | EXTRAS_MARK_EXPLODE | EXTRAS_MARK_TURBO | EXTRAS_MARK_LUNAR | EXTRAS_MARK_NO_TUMBLE, 5, "NITRO EXPLODE",
+                "TURBO LUNAR GROUND");
 }
 
 /* the words' block: centred on `centre`, its lines on each other, at the largest of 1/2, 2/5 and 1/3 that fits the room, on the row's

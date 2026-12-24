@@ -416,7 +416,7 @@ void records_table_line(int layout, int cheats, int laps, char *out, int size)
     else snprintf(out, (size_t)size, "%s - %s", words, cheats ? "CHEATS" : "NO CHEATS");
 }
 
-void records_mark_text(int marks, char out[6])
+void records_mark_text(int marks, char out[7])
 {
     int n = 0;
     if (marks & EXTRAS_MARK_NITRO) out[n++] = 'N';
@@ -424,5 +424,6 @@ void records_mark_text(int marks, char out[6])
     if (marks & EXTRAS_MARK_TURBO) out[n++] = 'T';
     if (marks & EXTRAS_MARK_WARRIOR) out[n++] = 'W';
     if (marks & EXTRAS_MARK_LUNAR) out[n++] = 'L';
+    if (marks & EXTRAS_MARK_NO_TUMBLE) out[n++] = 'G';
     out[n] = '\0';
 }
