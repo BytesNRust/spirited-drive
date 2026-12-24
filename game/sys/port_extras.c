@@ -5,6 +5,8 @@
 #include "game/sys/port_settings.h"
 #include "game/platform/platform.h"
 
+#include "formats/mod_ini.h"
+
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -105,6 +107,10 @@ static void apply(PortExtras *e, const char *key, const char *value)
             e->traffic_amount = (int)n;
         return;
     }
+    if (strcmp(key, "police_car") == 0) {   /* "" and "random" too: an id's letters, or nothing */
+        if (value[0] == '\0' || mod_ini_id_ok(value)) snprintf(e->police_car, sizeof e->police_car, "%s", value);
+        return;
+    }
     if (strcmp(key, "paint_shine") == 0) {
         if (parse_int(value, &n) && n >= PAINT_SHINE_OFF && n <= PAINT_SHINE_FULL)
             e->paint_shine = (int)n;
@@ -174,8 +180,8 @@ size_t port_extras_format(const PortExtras *e, char *out, size_t size)
     char paint[CAR_PAINT_SLOTS + 1];
     for (int c = 0; c < CAR_PAINT_SLOTS; c++) paint[c] = "0123456789abcdef"[e->car_paint[c] & 15];
     paint[CAR_PAINT_SLOTS] = '\0';
-    const int w = snprintf(out + n, size - (size_t)n, "car_paint=%s\ndifficulty=%d\nunlock_level=%d\nlunar_gravity=%d\npaint_shine=%d\ntraffic_amount=%d\n", paint,
-                           e->difficulty, e->unlock_level, e->lunar_gravity, e->paint_shine, e->traffic_amount);
+    const int w = snprintf(out + n, size - (size_t)n, "car_paint=%s\ndifficulty=%d\nunlock_level=%d\nlunar_gravity=%d\npaint_shine=%d\ntraffic_amount=%d\npolice_car=%s\n", paint,
+                           e->difficulty, e->unlock_level, e->lunar_gravity, e->paint_shine, e->traffic_amount, e->police_car);
     if (w < 0 || (size_t)w >= size - (size_t)n)
         return 0;
     return (size_t)(n + w);

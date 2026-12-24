@@ -1,0 +1,61 @@
+#!/bin/sh
+# police_car (Restomod): a head to head whose police car looks like an added police car (mod.ini police=yes: the Viper's files under the
+# stem COPCAR); the original without the setting and in Stock. The replay of the race keeps the look and plays it whatever is picked now.
+# usage: police_car_race.sh TNFS ORIGINAL_DIR STUDIO. Exit 77 (skipped) without the CD's data.
+set -u
+tnfs=$1
+orig=$2
+studio=$3
+[ -f "$orig/SIMDATA/CARSPECS/DVIPER.PBS" ] || { echo "skip: no CD in $orig"; exit 77; }
+work=$(mktemp -d)
+trap 'find "$work" -delete' EXIT
+failures=0
+fail() { echo "FAIL: $*" >&2; failures=$((failures + 1)); }
+export SDL_VIDEO_DRIVER=dummy SDL_RENDER_DRIVER=software SDL_AUDIO_DRIVER=dummy SDL_AUDIODRIVER=dummy ASAN_OPTIONS=detect_leaks=0 TNFS_NO_SEND=1
+
+piece=$work/piece
+mkdir -p "$piece/SIMDATA/CARFAMS" "$piece/SIMDATA/CARSPECS"
+printf 'id=cop-car\nname=Cop Car\nversion=1\ntype=car\nstem=COPCAR\nshort_name=COP\nsound_from=viper\ndash_from=viper\npolice=yes\n' > "$piece/mod.ini"
+cp "$orig/SIMDATA/CARFAMS/DVIPER.CFM" "$piece/SIMDATA/CARFAMS/COPCAR.CFM"
+cp "$orig/SIMDATA/CARFAMS/DVIPER.PDN" "$piece/SIMDATA/CARFAMS/COPCAR.PDN"
+cp "$orig/SIMDATA/CARSPECS/DVIPER.PBS" "$piece/SIMDATA/CARSPECS/COPCAR.PBS"
+"$studio" car card "$piece" --generic >/dev/null || { echo "FAIL: no card.png for the piece" >&2; exit 1; }
+
+# a player folder in mode $1 with police_car=$2 in the mode's file, fresh
+user_in() {
+    [ -d "$work/user" ] && find "$work/user" -delete
+    mkdir -p "$work/user" && echo "profile=$1" > "$work/user/port.cfg"
+    printf 'police_car=%s\n' "$2" > "$work/user/$1.cfg"
+}
+# a head to head ($1 names the run); its log in $work/$1.log
+race() {
+    TNFS_VERBOSE=1 timeout -k 5 120 "$tnfs" --data "$orig" --user "$work/user" --mods "$piece" --drive CY1 --car 0 --racers 2 --type 1 --node 60 \
+        --screenshot "$work/$1.ppm" >/dev/null 2>"$work/err" || fail "$1: did not race: $(cat "$work/err")"
+    cp "$work/user/logs/spirited-drive.log" "$work/$1.log"
+}
+looks() { grep -q "race car: slot 2 is $2\$" "$work/$1.log" || fail "$1: the police car is not $2: $(grep 'race car:' "$work/$1.log")"; }
+
+user_in restomod cop-car; race one; looks one COPCAR
+grep -q "race car: slot 2 wheels turn$" "$work/one.log" || fail "one: the police car has no wheels: $(grep 'race car:' "$work/one.log")"
+user_in restomod random; race random; looks random COPCAR
+user_in restomod ""; race default; looks default CopMust
+user_in restomod gone; race gone; looks gone CopMust
+user_in stock cop-car; race stock; looks stock CopMust
+
+# the replay: a head to head given up from the pause menu, played back with the setting at Default
+user_in restomod cop-car
+given_up='0:WAIT:mark:spray_v4=1:120,0:WAIT:mark:race_keys:90,0:ESC,0:WAIT:mark:race_menu:60,300:UP,300:ENTER,0:WAIT:mark:yes_no:60,300:Y,0:WAIT:mark:results=segment:120,300:ENTER,300:ENTER,0:ELSE:ENTER:5,0:WAIT:mark:screen=after_race:120,300:ENTER,0:ELSE:ENTER:5,0:WAIT:mark:music close:60'
+TNFS_BANDS=0 TNFS_VERBOSE=1 TNFS_INPUT_SETTLE=300 TNFS_INPUT_SCRIPT=$given_up \
+    timeout -k 5 300 "$tnfs" --data "$orig" --mods "$piece" --user "$work/user" --drive CY1 --car 0 --racers 2 --type 1 >/dev/null 2>"$work/err" ||
+    fail "the race for the replay: $(tail -3 "$work/err")"
+[ -s "$work/user/replays/Replay.rpl" ] || fail "no Replay.rpl: $(ls "$work/user/replays" 2>&1)"
+echo "police_car=" > "$work/user/restomod.cfg"
+rm -f "$work/user/logs/spirited-drive.log"
+TNFS_CLOCK_RATE=8 TNFS_REPLAY_EXIT=1 TNFS_BANDS=0 TNFS_VERBOSE=1 TNFS_TRACE_PLAYER=30 TNFS_INPUT_SETTLE=300 \
+    TNFS_INPUT_SCRIPT='0:WAIT:mark:spray_v4=1:120,0:WAIT:mark:trace=300:120,300:ESC' \
+    timeout -k 5 120 "$tnfs" --data "$orig" --user "$work/user" --mods "$piece" --replay "$work/user/replays/Replay.rpl" >/dev/null 2>"$work/err" ||
+    fail "the replay did not play: $(tail -3 "$work/err")"
+cp "$work/user/logs/spirited-drive.log" "$work/replay.log"
+looks replay COPCAR
+
+exit $((failures > 0))

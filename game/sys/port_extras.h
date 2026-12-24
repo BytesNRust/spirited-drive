@@ -75,7 +75,8 @@ typedef struct {
                          * Restomod's own, Off in the other modes. Full. Last, after pad_keyboard. */
     int no_police;      /* 0/1: the head-to-head without its police car (race_field_settings). Restomod's own. Last, after paint_shine. */
     int pursuit;        /* 0/1: the head-to-head with five police cars (race_field_pursuit). Restomod's own. */
-    int traffic_amount; /* TRAFFIC_AMOUNT_*: the head-to-head's traffic, Original (the default), Less or None. Restomod's own. Last. */
+    int traffic_amount; /* TRAFFIC_AMOUNT_*: the head-to-head's traffic, Original (the default), Less or None. Restomod's own. */
+    char police_car[33];   /* MOD_INI_ID_MAX + 1 bytes: the added car the police look like: "" Default (the original's), "random", or its id (police_look.h). Restomod's own. Last. */
 } PortExtras;
 
 /* the player's paint choice for `car` as the mode's file has it (PAINT_OWN for a car without a slot), and its write back: false

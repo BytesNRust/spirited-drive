@@ -11,6 +11,7 @@
 #include "viewer/track_viewer_internal.h"
 #include "viewer/shine_class.h"
 #include "game/race/car_registry.h"
+#include "game/race/race_replay_police.h"
 #include "game/sys/car_pieces.h"
 #include "game/race/car_load.h"
 #include "game/race/single_rival.h"
@@ -745,6 +746,7 @@ static int play_replay(const char *data_root, const uint8_t *file, size_t size, 
     }
     race.snow_known = race_replay_snow_get(file, size, &race.snow);   /* port (snow_weather): whether it ran on snow; a CD's or older file: no */
     race.paint_known = race_replay_paint_get(file, size, race.paint);   /* port (replay colours): the paints the race wore; a CD's or older file has none */
+    race_replay_police_get(file, size, race.police);   /* port (police_car): the police cars' looks; a CD's or older file: the originals */
     race.conditions_known = race_replay_conditions_get(file, size, &race.conditions);   /* port (replay conditions): a CD's or older file plays as the original: day, clear, forward */
     port_conditions_force(1, race.conditions.light_time, race.conditions.weather);
     reverse_track_force(1, race.conditions.reverse);

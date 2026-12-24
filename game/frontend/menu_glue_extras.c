@@ -1,4 +1,5 @@
 /* The EXTRAS screen's glue (the Game Mode MODEM slot's) and Game Mode's text over the live art (menu_glue.h; split from menu_glue.c by responsibility). */
+#include "game/sys/car_pieces.h"
 #include "game/frontend/menu_glue_private.h"
 #include "game/race/lobby_rules.h"
 #include "game/sys/mod_set.h"
@@ -252,6 +253,7 @@ int32_t glue_extras_screen(int16_t unlock)
      * afterwards. The Options menu loaded its bank before calling here too, but a separate load keeps each side
      * independent. */
     const int32_t options_bank = load_art(NULL, "option/options.qfs");
+    car_pieces_follow();   /* port: the Police car row lists the installed police cars of the mods in effect now */
     ExtrasMenuOps ops = extras_menu_ops();
     static Edition edition;   /* port (dep59 step 4): read as the screen opens, nothing kept across */
     ops.edition = edition_in_use(&edition);

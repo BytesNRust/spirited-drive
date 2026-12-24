@@ -22,6 +22,7 @@ typedef struct {
     uint8_t *file[RACE_CARS];   /* each slot's CFM as read: the loader works in it */
     CarLoad load[RACE_CARS];    /* 00457d40's results */
     int loaded[RACE_CARS];
+    int dressed[RACE_CARS];   /* port (police_car): the police car here wears an added car, whose wheels turn */
     RacePalette tint;           /* the tint the loader applies (0050b774): neutral */
     uint8_t *carpal;            /* CARFAMS/CARPAL.FSH */
     CarPdn pdns[RACE_CARS];
@@ -40,6 +41,8 @@ typedef struct {
     /* port: what the rivals' colours are drawn from, kept for drive_load: a rival's car is known only when its file is (race_models.c decides it; the field's entries do not say) */
     struct { int on; uint32_t seed; int player_slot, player_car, player_paint, racers;
              int shared, humans, host_car, host_paint; uint8_t paint[8]; } colours;   /* port (online): shared: the host's paint list rules (session_rules.h), the humans' slots and the rivals' exclusion by the host's car */
+    char police_choice[33];   /* port (police_car): the mode's, "" in a replay or a link game */
+    uint32_t police_seed;     /* the race's seed for "random" (police_look.h) */
 } DriveCars;
 
 /* port: the wide screen (port.cfg's format; TNFS_SCREEN=4:3 / 16:9 / 21:9 overrides it for the checks). The race

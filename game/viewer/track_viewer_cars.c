@@ -2,6 +2,10 @@
 #include "viewer/track_viewer.h"
 #include "viewer/drive_session.h"
 #include "viewer/shine_class.h"
+#include "game/viewer/drive_replay.h"
+#include "game/race/race_replay_police.h"
+#include "game/race/police_look.h"
+#include "game/race/car_model.h"
 #include "game/race/car_registry.h"
 #include "game/race/car_load.h"
 #include "game/race/single_rival.h"
@@ -148,6 +152,33 @@ static void drive_load_textures(const RaceState *race, int slot, const char *ste
     if (drive_cars.file[slot] != NULL) drive_lamps_find_masks(slot, stem, skin_masks(slot), drive_cars.file[slot], size);
 }
 
+static char race_police[RACE_CARS][REPLAY_CARS_ID];   /* port (police_car): the added car each police car wears, written with its replay */
+
+/* port (police_car): the added car the police car in `slot` looks like, -1 the original: a replay's as it recorded, else the mode's choice */
+static int police_slot_look(int slot)
+{
+    const int car = replay_of != NULL ? (replay_of->police[slot][0] != '\0' ? car_registry_find(replay_of->police[slot]) : -1)
+                                      : police_look_car(drive_cars.police_choice, drive_cars.police_seed, slot);
+    const CarPiece *const piece = car >= 0 ? car_registry_piece(car) : NULL;
+    if (piece == NULL) return -1;
+    snprintf(race_police[slot], sizeof race_police[slot], "%s", piece->id);
+    drive_replay_set_police(race_police);
+    return car;
+}
+
+/* port (police_car): the police car's own size, from its file (`path`), which the look it wears must not change */
+static void police_box(Car *car, RaceState *race, int slot, const char *path, size_t dir_length, int32_t box[3])
+{
+    size_t size = 0;
+    uint8_t *file = read_named(path, dir_length, &size);
+    if (file != NULL && car_load_setup(car, race, &drive_cars.tint, NULL, &drive_cars.load[slot], file, size) == CAR_LOAD_OK)
+        box[0] = car->model_width, box[1] = car->model_height, box[2] = car->model_length;
+    car_load_free(&drive_cars.load[slot]);
+    platform_free_file(file);
+}
+
+enum { HUMANS_SET = 200 };   /* race_models.c's: the models from here on have tyres to bind (car_model.c) */
+
 const CarPdn *drive_load(void *user, Car *car, RaceState *race)
 {
     (void)user;
@@ -155,7 +186,18 @@ const CarPdn *drive_load(void *user, Car *car, RaceState *race)
     if (slot < 0 || slot >= RACE_CARS) return NULL;
     char dir[CAR_LOAD_PATH], path[CAR_LOAD_PATH], stem[16];
     snprintf(dir, sizeof dir, "%s/SIMDATA/CARFAMS/", drive_cars.data_root);
+    const int police = car_load_is_police(race, slot);
     if (!car_load_path(car, race, dir, path, stem)) return NULL;
+    char sound_stem[16];
+    snprintf(sound_stem, sizeof sound_stem, "%s", stem);
+    int32_t box[3] = { 0, 0, 0 };
+    const int look = police ? police_slot_look(slot) : -1;
+    if (look >= 0) {   /* port (police_car): an added car's model and colours over the police car's size and sound */
+        police_box(car, race, slot, path, strlen(dir), box);
+        snprintf(stem, sizeof stem, "%s", car_registry_stem(look));
+        snprintf(path, sizeof path, "%s%s.cfm", dir, stem);
+        car->front_tyres = -1;
+    }
     port_log("race car: slot %d is %s\n", slot, stem);   /* port: which car is in which slot (Studio's Test in race follows a slot to photograph a model) */
     size_t size = 0;
     drive_cars.file[slot] = read_named(path, strlen(dir), &size);
@@ -165,16 +207,24 @@ const CarPdn *drive_load(void *user, Car *car, RaceState *race)
         if (real >= 0 && real < CAR_MODELS) slot_colours(slot, real);
     }
     drive_load_textures(race, slot, stem, size);
+    drive_cars.dressed[slot] = look >= 0;
+    const int32_t model = race->models[slot];
+    if (look >= 0) race->models[slot] = HUMANS_SET;   /* port (police_car): the added car's tyres are bound as a racer's (the police car's file has its wheels painted on) */
     const CarLoadResult r = drive_cars.file[slot] == NULL ? CAR_LOAD_FILE
         : car_load_setup(car, race, &drive_cars.tint, NULL, &drive_cars.load[slot], drive_cars.file[slot], size);
+    race->models[slot] = model;
     drive_cars.loaded[slot] = r == CAR_LOAD_OK;
     if (!drive_cars.loaded[slot]) {
         port_log("track_viewer: car %s not loaded (%d)\n", path, (int)r);
         return NULL;
     }
+    if (look >= 0) {
+        car->model_width = box[0], car->model_height = box[1], car->model_length = box[2];
+        port_log_detail("race car: slot %d wheels %s\n", slot, car->front_tyres >= 0 ? "turn" : "none");
+    }
     car->body_object = (uint32_t)slot;  /* bind_wheels' token for the slot's object */
     ported_view_set_car_objects(slot, &drive_cars.load[slot].object[0], &drive_cars.load[slot].object[1]);
-    car_load_pdn_path(dir, stem, path);
+    car_load_pdn_path(dir, sound_stem, path);
     return load_pdn(path, strlen(dir), &drive_cars.pdns[slot]) ? &drive_cars.pdns[slot] : NULL;
 }
 
@@ -307,6 +357,10 @@ void rival_liveries(const RaceField *field, int player, const char *track, int r
     memset(race_paint, REPLAY_PAINT_NONE, sizeof race_paint);
     drive_replay_set_paints(race_paint);   /* none until a slot's colours are decided (the colours off: none) */
     drive_cars.dash_rgb_on = 0;
+    snprintf(drive_cars.police_choice, sizeof drive_cars.police_choice, "%s", replay || drive_link_on ? "" : extras.police_car);
+    drive_cars.police_seed = paint_seed;
+    memset(race_police, 0, sizeof race_police);
+    drive_replay_set_police(race_police);
     snprintf(drive_cars.psx_dir, sizeof drive_cars.psx_dir, "%s", settings.psx_dir);
     port_log_detail("car colours: flag %d, psx_dir \"%s\"\n", extras.extra_liveries, settings.psx_dir);
     if (!extras.extra_liveries) return;

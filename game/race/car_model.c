@@ -46,6 +46,8 @@ void car_model_size(Car *car, const int32_t (*points)[3], int32_t count)
     car->model_length = (int32_t)(((uint32_t)most[2] - (uint32_t)least[2]) << SIZE_SHIFT);
 }
 
+int car_load_is_police(const RaceState *race, int slot) { return race->models[slot] >= POLICE_SET; }
+
 int car_load_path(Car *car, RaceState *race, const char *dir, char path[CAR_LOAD_PATH], char stem[16])
 {
     const int32_t slot = race_slot(car->index);

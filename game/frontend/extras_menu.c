@@ -20,6 +20,8 @@
 #include "game/sys/port_log.h"
 #include "game/sys/close_ask.h"
 #include "game/sys/port_profile.h"
+#include "game/race/car_registry.h"
+#include "game/race/police_look.h"
 
 #include <stdio.h>
 
@@ -52,7 +54,7 @@ enum { BUTTON_Y = 445, DONE_X = 40, CANCEL_RIGHT = 600, DONE_X1 = 0x141, CANCEL_
 const ExtrasScreen EXTRAS_SCREEN[EXTRAS_SCREENS] = {
     { "Cheats", 5, { ROW_EXPLODE, ROW_NITRO, ROW_TURBO, ROW_WARRIOR, ROW_LUNAR_GRAVITY } },
     { "Unlocks and mods", 5, { ROW_RIVAL, ROW_LUNAR, ROW_UNLOCK, ROW_EXTRA_LIVERY, ROW_BODY_SHINE } },
-    { "Driving", 6, { ROW_UNITS, ROW_ASSISTS, ROW_DIFFICULTY, ROW_FOLLOW_CAMERA, ROW_TRAFFIC, ROW_POLICE } },
+    { "Driving", 7, { ROW_UNITS, ROW_ASSISTS, ROW_DIFFICULTY, ROW_FOLLOW_CAMERA, ROW_TRAFFIC, ROW_POLICE, ROW_POLICE_CAR } },
     { "Race screen", 7, { ROW_BUMPER_MIRROR, ROW_BUMPER_RADAR, ROW_REPLAY, ROW_MARKERS, ROW_STATS, ROW_DASH_BOX, ROW_TACH } },
     { "Miscellaneous", 6, { ROW_START, ROW_MOVIES, ROW_CARD_BADGES, ROW_PAD_KEYBOARD, ROW_STATISTICS, ROW_USAGE_ID } },
 };
@@ -75,7 +77,7 @@ static const char *const LABEL[EXTRAS_ROWS] = {
     "Warrior Rival Car", "Lunar Springs Track",
     "Unlock Level", "Car Colours", "Body shine",
     "Speed units", "No driving assists", "Bumper view mirror", "Exterior views police radar",
-    "Replay cameras in race mode", "Rival car markers", "3D render stats", "Right panel", "Rev counter", "360 Camera", "Difficulty", "Traffic", "Police",
+    "Replay cameras in race mode", "Rival car markers", "3D render stats", "Right panel", "Rev counter", "360 Camera", "Difficulty", "Traffic", "Police", "Police car",
     "Start Screen", "Intro video", "Card badges (track, car)", "On-screen keyboard", "Open the log folder", "Star us on GitHub", "Restore profile defaults", "Statistics", "New usage ID"
 };
 
@@ -85,7 +87,7 @@ static const char *const ROW_KEY[EXTRAS_ROWS] = {
     "warrior_rival", "lunar_springs",
     NULL, "extra_liveries", "paint_shine",
     "units", "no_assists", "bumper_mirror", "bumper_radar",
-    "replay_cameras", "car_markers", "stats_overlay", "dash_box", "tach", "follow_camera", "difficulty", "traffic_amount", "no_police",
+    "replay_cameras", "car_markers", "stats_overlay", "dash_box", "tach", "follow_camera", "difficulty", "traffic_amount", "no_police", "police_car",
     "start", "no_movies", "card_badges", "pad_keyboard", NULL, NULL, NULL, "update_check", NULL
 };
 
@@ -184,6 +186,43 @@ static StartScreen start_stepped(StartScreen now, int step)
 /* port: the one Police row over two keys: 0 Off (no_police), 1 Original, 2 Pursuit */
 static int police_of(const PortExtras *e) { return e->no_police ? 0 : e->pursuit ? 2 : 1; }
 
+/* port: the installed police cars' numbers, lowest first; how many there are */
+static int police_cars(int16_t out[CAR_ADDED_MAX])
+{
+    const int count = car_registry_cars(out, CAR_ADDED_MAX);
+    int police = 0;
+    for (int i = 0; i < count; i++)
+        if (car_registry_police(out[i])) out[police++] = out[i];
+    return police;
+}
+
+/* port: the Police car row has nothing to choose with no police car installed: held, Default */
+static int fixed_by_cars(int row)
+{
+    int16_t cars[CAR_ADDED_MAX];
+    return row == ROW_POLICE_CAR && police_cars(cars) == 0;
+}
+
+/* port: the Police car row's word: an installed car's short name, "Random", else "Default" (also for a car no longer installed, as the race reads it) */
+static const char *police_car_word(const char *choice)
+{
+    if (strcmp(choice, POLICE_LOOK_RANDOM) == 0) return "Random";
+    const int car = choice[0] != '\0' ? car_registry_find(choice) : -1;
+    return car >= 0 && car_registry_police(car) ? car_registry_piece(car)->short_name : "Default";
+}
+
+/* port: Default, Random, then each installed police car, and round again */
+static void police_car_stepped(PortExtras *e, int step)
+{
+    int16_t cars[CAR_ADDED_MAX];
+    const int count = police_cars(cars), values = count + 2;
+    int at = strcmp(e->police_car, POLICE_LOOK_RANDOM) == 0;
+    for (int i = 0; i < count; i++)
+        if (strcmp(e->police_car, car_registry_piece(cars[i])->id) == 0) at = i + 2;
+    at = (at + step + values) % values;
+    snprintf(e->police_car, sizeof e->police_car, "%s", at == 0 ? "" : at == 1 ? POLICE_LOOK_RANDOM : car_registry_piece(cars[at - 2])->id);
+}
+
 static void value(PortExtras *e, int16_t unlock, int row, char out[16])
 {
     static const char *const START[3] = { "Game Mode", "Multiplayer", "Single player" };   /* by StartScreen; the row's order is START_ORDER */
@@ -209,6 +248,7 @@ static void value(PortExtras *e, int16_t unlock, int row, char out[16])
     else if (row == ROW_DIFFICULTY) snprintf(out, 16, "%s", DIFFICULTY[(unsigned)e->difficulty % 3]);
     else if (row == ROW_TRAFFIC) snprintf(out, 16, "%s", TRAFFIC[(unsigned)e->traffic_amount % 3]);
     else if (row == ROW_POLICE) snprintf(out, 16, "%s", POLICE[police_of(e)]);
+    else if (row == ROW_POLICE_CAR) snprintf(out, 16, "%s", police_car_word(e->police_car));
     else if (row == ROW_BODY_SHINE) snprintf(out, 16, "%s", PAINT_SHINE[(unsigned)e->paint_shine % 3]);
     else if (action_row(row)) out[0] = '\0';
     else if (row == ROW_STATISTICS) snprintf(out, 16, "%s", SHARING[sharing_of(e)]);
@@ -271,7 +311,7 @@ static int tall_of(const Page *p) { return p->level == 0 ? HUB_PITCH : ROW_TALL;
 /* port: the host, the edition or level, or the mode holds the row */
 static int row_fixed(const ExtrasMenuOps *o, int16_t unlock, int row)
 {
-    return fixed_by_host(o, row) || fixed_by_unlocks(o, unlock, row) || fixed_by_mode(o, row);
+    return fixed_by_host(o, row) || fixed_by_unlocks(o, unlock, row) || fixed_by_mode(o, row) || fixed_by_cars(row);
 }
 
 /* port (2026-12-12): a sub-screen with every row held is held on the hub: it does not open */
@@ -399,7 +439,7 @@ static void change(Page *p, PortExtras *e, int16_t *unlock, int step, const Extr
     const int row = row_of(p, p->selected);
     int *const flag = flag_of(e, row);
     if (action_row(row)) return;   /* an action: only Return, Space or a click run it (choose) */
-    if (fixed_by_host(o, row) || fixed_by_unlocks(o, *unlock, row) || fixed_by_mode(o, row)) {
+    if (fixed_by_host(o, row) || fixed_by_unlocks(o, *unlock, row) || fixed_by_mode(o, row) || fixed_by_cars(row)) {
         o->sound(o->ctx, MOVED);   /* the host, the level or the mode holds it: nothing to change */
         return;
     }
@@ -414,6 +454,7 @@ static void change(Page *p, PortExtras *e, int16_t *unlock, int step, const Extr
         const int to = (police_of(e) + step + 3) % 3;
         e->no_police = to == 0, e->pursuit = to == 2;
     }
+    else if (row == ROW_POLICE_CAR) police_car_stepped(e, step);
     else if (row == ROW_BODY_SHINE) e->paint_shine = (e->paint_shine + step + 3) % 3;
     else if (row == ROW_UNITS) e->units = shows_kmh(e) ? UNITS_MPH : UNITS_KMH;
     else if (row == ROW_STATISTICS) {
