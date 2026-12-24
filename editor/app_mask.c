@@ -13,6 +13,8 @@
 #include <sys/stat.h>
 #include <unistd.h>
 
+#include <SDL3/SDL_timer.h>
+
 static void masks_path(const App *a, const char *file, char *out, size_t cap)
 {
     char dir[APP_PATH];
@@ -38,13 +40,6 @@ static MaskStamp stamp_of(const char *path)
 MaskStamp app_file_stamp(const char *path)
 {
     return stamp_of(path);
-}
-
-static MaskStamp stamp_at(const App *a, int index)
-{
-    char p[ME_PATH];
-    masks_path(a, a->mask.tex[index].file, p, sizeof p);
-    return stamp_of(p);
 }
 
 static int same(MaskStamp x, MaskStamp y)
@@ -156,14 +151,32 @@ static int open_changed(App *a, MaskStamp now)
     return 1;
 }
 
-int app_mask_watch(App *a, double now)
+/* One look at the mask files, off the window's thread: the job reads only its own copy of the paths. */
+struct MaskLook {
+    AppJob job;
+    unsigned generation, opened;   /* what the car's masks were when it started: a look over another car, or over a mask opened since, is thrown away */
+    int n;                         /* 0: nothing to take */
+    char path[MASK_TEX_LIST][ME_PATH];
+    MaskStamp found[MASK_TEX_LIST];
+};
+
+static void look_work(void *arg)
+{
+    struct MaskLook *l = arg;
+    app_job_slow();
+    for (int i = 0; i < l->n; i++) l->found[i] = stamp_of(l->path[i]);
+}
+
+static int look_take(App *a)
 {
     MaskUi *m = &a->mask;
-    if (a->kind != APP_KIND_CAR || (m->disk_looked > 0 && now - m->disk_looked < 1.0)) return 0;
-    m->disk_looked = now;
+    struct MaskLook *l = a->mask_look;
+    const int n = l->n;
+    l->n = 0;
+    if (a->kind != APP_KIND_CAR || l->generation != m->generation || l->opened != a->opened || n != m->tex_count) return 0;
     int changed = 0;
-    for (int i = 0; i < m->tex_count; i++) {
-        const MaskStamp s = stamp_at(a, i);
+    for (int i = 0; i < n; i++) {
+        const MaskStamp s = l->found[i];
         if (same(s, m->disk[i])) continue;
         if (i == m->sel) {
             if (!open_changed(a, s)) continue;   /* not readable yet */
@@ -177,6 +190,33 @@ int app_mask_watch(App *a, double now)
     }
     if (changed) m->generation++;
     return changed;
+}
+
+void app_mask_look_free(App *a)
+{
+    if (a->mask_look == NULL) return;
+    app_job_wait(&a->mask_look->job);
+    free(a->mask_look);
+    a->mask_look = NULL;
+}
+
+int app_mask_watch(App *a, double now)
+{
+    MaskUi *m = &a->mask;
+    struct MaskLook *l = a->mask_look;
+    if (l != NULL && l->n > 0) return app_job_running(&l->job) ? 0 : look_take(a);
+    if (a->kind != APP_KIND_CAR || (m->disk_looked > 0 && now - m->disk_looked < 1.0)) return 0;
+    m->disk_looked = now;
+    if (m->tex_count <= 0) return 0;
+    if (l == NULL && (l = a->mask_look = calloc(1, sizeof *l)) == NULL) return 0;
+    l->generation = m->generation;
+    l->opened = a->opened;
+    l->n = m->tex_count;
+    for (int i = 0; i < l->n; i++) masks_path(a, m->tex[i].file, l->path[i], sizeof l->path[i]);
+    if (!app_job_start(&l->job, look_work, l)) look_work(l);
+    /* a quick disk answers before the frame is drawn */
+    for (int ms = 0; ms < 100 && app_job_running(&l->job); ms += 2) SDL_Delay(2);
+    return app_job_running(&l->job) ? 0 : look_take(a);
 }
 
 /* a car's history is the card's steps (edit_seq.h): Undo and Redo walk them */
