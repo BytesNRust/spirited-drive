@@ -39,7 +39,7 @@ struct Shown {
     int key_phase = -1;             // and the police flash's phase
     bool uploaded = false;
     bool has_police = false;        // a texel names a police light entry (0xfa-0xfd)
-    int lamp_texels[4] = {};        // the mask's lamp texels of each kind (LampKind), all textures
+    int lamp_texels[LAMP_KINDS] = {};        // the mask's lamp texels of each kind (LampKind), all textures
 };
 
 Shown shown;
@@ -111,6 +111,7 @@ void upload(SDL_Renderer *ren, const NightSettings &night, int phase)
             LampTexels l = { nullptr, 0, 0 };
             if (lamp_texels_collect(&l, 0, t.mask, count) >= 0)
                 for (int k = 0; k < l.count; ++k) shown.lamp_texels[l.texel[k].kind]++;
+            if (shown.lamp_texels[LAMP_POLICE_LEFT] + shown.lamp_texels[LAMP_POLICE_RIGHT] > 0) shown.has_police = true;   // police lamps marked in the masks flash too
             lamp_texels_free(&l);
         }
         const uint8_t *rgba = t.rgba;
@@ -200,9 +201,10 @@ void lights_header(App *a)
     }
     if (shown.have) {
         ImGui::SameLine();
-        char texels[160];
-        snprintf(texels, sizeof texels, "Lamp texels in the masks: headlight %d, position %d, brake %d, reversing %d", shown.lamp_texels[LAMP_HEADLIGHT],
-                 shown.lamp_texels[LAMP_POSITION], shown.lamp_texels[LAMP_BRAKE], shown.lamp_texels[LAMP_REVERSE]);
+        char texels[192];
+        snprintf(texels, sizeof texels, "Lamp texels in the masks: headlight %d, position %d, brake %d, reversing %d, police %d", shown.lamp_texels[LAMP_HEADLIGHT],
+                 shown.lamp_texels[LAMP_POSITION], shown.lamp_texels[LAMP_BRAKE], shown.lamp_texels[LAMP_REVERSE],
+                 shown.lamp_texels[LAMP_POLICE_LEFT] + shown.lamp_texels[LAMP_POLICE_RIGHT]);
         help_marker(texels);
     }
 }

@@ -20,7 +20,7 @@ except ImportError as error:
     sys.exit(77)
 
 header = open(os.path.join(here, "..", "core", "formats", "car_mask_codec.h")).read()
-classes = dict((name, int(value)) for name, value in re.findall(r"CAR_MASK_(BRAKE|POSITION|HEADLIGHT|REVERSE) = (\d+)", header))
+classes = dict((name, int(value)) for name, value in re.findall(r"CAR_MASK_(BRAKE|POSITION|HEADLIGHT|REVERSE|POLICE_LEFT|POLICE_RIGHT) = (\d+)", header))
 failures = 0
 
 
@@ -42,13 +42,17 @@ check("pure blue stays glass", tool.lamp_class(0, 0, 255), 0)
 check("pure green stays body", tool.lamp_class(0, 255, 0), 0)
 check("a pale cyan is not the light", tool.lamp_class(150, 255, 255), 0)
 check("a dull cyan is not the light", tool.lamp_class(0, 150, 150), 0)
+check("violet is the left police lamp", tool.lamp_class(128, 0, 255), classes["POLICE_LEFT"])
+check("pink is the right police lamp", tool.lamp_class(255, 0, 128), classes["POLICE_RIGHT"])
+check("magenta stays the black", tool.lamp_class(255, 0, 255), 0)
 check("white is not a lamp", tool.lamp_class(255, 255, 255), 0)
 
 # the writer (tools/car_mask_psd.py): a class's colour is the one the reader decodes to the same class, and the lamps' greys keep their class
-classes = dict((name, int(value)) for name, value in re.findall(r"CAR_MASK_(BRAKE|POSITION|HEADLIGHT|REVERSE) = (\d+)", header))
-for value in (classes["BRAKE"], classes["POSITION"], classes["HEADLIGHT"], classes["REVERSE"]):
+classes = dict((name, int(value)) for name, value in re.findall(r"CAR_MASK_(BRAKE|POSITION|HEADLIGHT|REVERSE|POLICE_LEFT|POLICE_RIGHT) = (\d+)", header))
+for value in (classes["BRAKE"], classes["POSITION"], classes["HEADLIGHT"], classes["REVERSE"], classes["POLICE_LEFT"], classes["POLICE_RIGHT"]):
     check("writer colour of lamp %d is read back" % value, tool.lamp_class(*writer.CLASS_COLOUR[value]), value)
 check("class_of: paint, shine, body, black", [writer.class_of(v) for v in (0, 100, 128, 192, 223, 224, 239)], [0, 128, 128, 192, 192, 224, 224])
+check("class_of: the police lamps", [writer.class_of(v) for v in (160, 167, 168, 175, 176)], [160, 160, 168, 168, 128])
 check("class_of: the lamps' fours", [writer.class_of(v) for v in (240, 243, 244, 247, 248, 251, 252, 254, 255)], [240, 240, 244, 244, 248, 248, 252, 252, 255])
 alpha, red, green, blue = writer.mask_planes(bytes([0, 128, 240, 248, 255]))
 check("mask_planes alpha", alpha, bytes([0, 255, 255, 255, 255]))

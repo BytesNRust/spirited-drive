@@ -183,6 +183,8 @@ The masks are made from layered PSDs: `tools/car_mask_psd.py` writes a PSD per t
 | orange `ff8000` | position (tail) light, dimmer red |
 | yellow `ffff00` | headlight, warm white in low light |
 | cyan `00ffff` | reversing light, lit only in reverse gear, in any light |
+| violet `8000ff` | police car: left lamp. It flashes in the Studio's Preview with *Police lights* on; in a race only on a police car that chases, and added cars do not chase yet |
+| pink `ff0080` | police car: right lamp, the other phase |
 | white (anything else) | keeps its colour, no shine: plastics, trim, plate, badges, vents |
 
 The fixed black, the lamps and the shine of an added car are read from one folder of masks: the worn skin's own folder when a skin is chosen (a skin without masks has none, so it has no black, lamps or shine from masks), else the piece's `car_masks`. A chosen skin's masks replace the piece's, they are not merged. The black is applied only to a texture that is a body: one of the body textures by name, or an added texture whose mask has at least one paint texel; a texture whose mask is magenta only and has no paint texel stays as it is.

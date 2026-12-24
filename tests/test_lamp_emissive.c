@@ -37,6 +37,30 @@ static void test_collect_and_toggle(void)
     lamp_texels_free(&l);
 }
 
+/* a police car's two lamps: while it chases (LAMP_SIREN) their texels take the flash's entries (0xfb left, 0xfd right, which the car's table turns red and blue),
+ * in any light; otherwise the day's */
+static void test_police_lamps_show_the_flash_entries_while_chasing(void)
+{
+    const uint8_t mask[4] = { CAR_MASK_POLICE_LEFT, CAR_MASK_PAINT, CAR_MASK_POLICE_RIGHT, CAR_MASK_BRAKE };
+    uint8_t file[5] = { 50, 51, 52, 53, 54 };
+    LampTexels l = { 0 };
+    CHECK_EQ_INT(lamp_texels_collect(&l, 1, mask, 4), 3);
+    lamp_texels_read(&l, file, sizeof file);
+    const LampEntries e = { 0xfe, 0xf0, 0xf1, 0xf2 };
+    uint8_t before[5];
+    memcpy(before, file, sizeof file);
+    CHECK_EQ_INT(lamp_texels_write(&l, file, sizeof file, LAMP_DAY, &e), 0);
+    CHECK_EQ_INT(lamp_texels_write(&l, file, sizeof file, LAMP_DAY | LAMP_SIREN, &e), 2);
+    CHECK_EQ_INT(file[1], 0xfb);
+    CHECK_EQ_INT(file[3], 0xfd);
+    CHECK_EQ_INT(file[4], 54);
+    CHECK_EQ_INT(lamp_texels_write(&l, file, sizeof file, LAMP_LOW | LAMP_SIREN, &e), 1);   /* low light: the brake's texel lights too */
+    CHECK_EQ_INT(file[1], 0xfb);
+    CHECK_EQ_INT(lamp_texels_write(&l, file, sizeof file, LAMP_DAY, &e), 3);
+    CHECK_MEM(file, before, sizeof file);
+    lamp_texels_free(&l);
+}
+
 /* the reversing light (class 252): lit with LAMP_REVERSING in any light, the day's too, and the day's index otherwise; the other kinds do not react to it */
 static void test_reversing_light_lit_only_in_reverse(void)
 {
@@ -217,6 +241,7 @@ int main(void)
 {
     test_day_shade_lights_nothing();
     test_collect_and_toggle();
+    test_police_lamps_show_the_flash_entries_while_chasing();
     test_reversing_light_lit_only_in_reverse();
     test_four_entries();
     test_offsets_past_the_file_are_dropped();

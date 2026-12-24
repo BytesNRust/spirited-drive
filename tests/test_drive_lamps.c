@@ -184,6 +184,20 @@ static void run(const char *root)
     }
 
     drive_lamps_clear(0);
+
+    /* a police car's lamps: lit while it chases, whatever the light; back to the day's texels when the chase ends */
+    png_free(masks[0].png);
+    make_mask(0, "rsid", &rsid, CAR_MASK_POLICE_LEFT);
+    CHECK_EQ_INT(drive_lamps_find(0, "P911", cfm, size), 20);
+    drive_lamps_arm();
+    drive_lamps_siren(0, 1);
+    for (int i = 10; i < 20; i++) CHECK_EQ_INT(rsid_texels[i], 0xfb);
+    drive_lamps_frame(0, 1, 1, 0);   /* the chase goes on through a change of light */
+    for (int i = 10; i < 20; i++) CHECK_EQ_INT(rsid_texels[i], 0xfb);
+    drive_lamps_frame(0, 0, 0, 0);
+    drive_lamps_siren(0, 0);
+    CHECK_MEM(cfm, original, size);
+    drive_lamps_clear(0);
     CHECK_EQ_INT(drive_lamps_find(0, "TSupra", cfm, size), 0);   /* no mask for that car: no lamps, nothing written */
     drive_lamps_arm();
     drive_lamps_frame(0, 1, 1, 0);

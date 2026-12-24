@@ -9,7 +9,7 @@
 #include <stddef.h>
 #include <stdint.h>
 
-enum { ME_PATH = 4096, ME_UNDO_MAX = 256, ME_BRUSH_MIN = 1, ME_BRUSH_MAX = 8, ME_CLASSES = 9 };
+enum { ME_PATH = 4096, ME_UNDO_MAX = 256, ME_BRUSH_MIN = 1, ME_BRUSH_MAX = 8, ME_CLASSES = 11 };
 
 typedef enum { ME_FILL_CLASS = 0, ME_FILL_TEXTURE } MaskFillMode;
 
@@ -42,7 +42,7 @@ typedef struct {
     unsigned version;           /* counts every change of `now` (an edit, an undo, a redo): what a picture made from the mask compares with */
 } MaskEdit;
 
-/* the nine classes of the legend, in the order the window lists them; ME_CLASSES of them */
+/* the eleven classes of the legend, in the order the window lists them; ME_CLASSES of them */
 const MaskClass *mask_edit_class(int index);
 /* the index into the legend of a texel value; the unknown non-zero values are matte, as the game reads them */
 int mask_edit_class_index(uint8_t value);

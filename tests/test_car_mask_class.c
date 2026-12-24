@@ -12,6 +12,8 @@ static int class_of_letter(char c)
     switch (c) {
     case '.': return CAR_MASK_PAINT;
     case 'S': return CAR_MASK_SHINE;
+    case 'L': return CAR_MASK_POLICE_LEFT;
+    case 'G': return CAR_MASK_POLICE_RIGHT;
     case 'B': return CAR_MASK_BODY;
     case 'K': return CAR_MASK_BLACK;
     case 'R': return CAR_MASK_BRAKE;

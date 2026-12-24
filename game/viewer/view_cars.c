@@ -2,6 +2,7 @@
  * ported_view.c sets the cars up and calls row_prepare, row_draw and draw_cars; what this file takes of the view is in view_shared.h. */
 
 #include "game/sys/port_log.h"
+#include "game/race/police_lights.h"
 #include "game/race/car_body_draw.h"
 #include "game/race/light_tint.h"
 #include "game/race/car_render.h"
@@ -193,6 +194,7 @@ void ported_view_set_flares(int on) { view_lamps_set_flares(on); }
 
 static void lamp_state(const Car *car)
 {
+    drive_lamps_siren(car->index, police_flash_on && police_lights_on(shadow_race, car));   /* port: the lamps the car's masks mark as police lights */
     float ratio[3] = { 1, 1, 1 }, tint[3] = { 1, 1, 1 };
     ratio_of_car(car, ratio);
     drive_light_tint(tint);

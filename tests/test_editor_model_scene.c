@@ -723,6 +723,37 @@ static void test_unmarked_lamp_texels_stay_dark(void)
     model_scene_close(m);
 }
 
+/* a mod's police lamps, marked in its masks: with the police lights on the model's picture flashes them, and they go out with the switch */
+static void test_marked_police_lamps_flash(void)
+{
+    char masks[400], path[500];
+    const int nm = snprintf(masks, sizeof masks, "%s/masks_police", base);
+    CHECK(nm > 0 && (size_t)nm < sizeof masks);
+    mkdir(masks, 0777);
+    uint8_t mask[SIDE * SIDE], *png = NULL;
+    size_t n = 0;
+    for (int i = 0; i < SIDE * SIDE; i++) mask[i] = i < 2 * SIDE ? CAR_MASK_POLICE_LEFT : i >= (SIDE - 2) * SIDE ? CAR_MASK_POLICE_RIGHT : CAR_MASK_PAINT;
+    CHECK(car_mask_write(mask, SIDE, SIDE, &png, &n));
+    snprintf(path, sizeof path, "%s/side_mask.png", masks);
+    CHECK(write_file(path, png, n));
+    png_free(png);
+    ModelScene *m = open_cfm("POLICE", 0, masks);
+    CHECK(m != NULL);
+    if (m == NULL) return;
+    Orbit o;
+    orbit_init(&o, model_scene_radius(m));
+    orbit_set(&o, 60 * 16, 30 * 16);
+    CarNightState off, on;
+    memset(&off, 0, sizeof off);
+    on = off, on.police = 1;
+    int lamps = 0;
+    CHECK(changed_pixels(m, &o, &off, &on, &lamps) > 0);
+    CHECK(lamps > 0);
+    CHECK(changed_pixels(m, &o, &on, &off, &lamps) > 0);
+    CHECK_EQ_INT(lamps, 0);
+    model_scene_close(m);
+}
+
 /* the same on every car of the CD (skipped without original/): each 0xfe texel, in the Preview's picture and at night with the lights off, is the race's unlit lamp of
  * that model; with the brake a red, never the file's colour */
 static int check_cd_car(const char *dir, const char *file)
@@ -973,6 +1004,7 @@ int main(void)
     test_the_cds_corvette_shines();
     test_a_texture_with_no_mask_keeps_its_colours();
     test_the_brake_lamp_is_the_races();
+    test_marked_police_lamps_flash();
     test_unmarked_lamp_texels_stay_dark();
     test_the_cds_brake_lamps();
     test_the_car_is_framed();
