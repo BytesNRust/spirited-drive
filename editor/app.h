@@ -375,6 +375,7 @@ typedef struct App {
     RaceSheet sheet;             /* the Race window's Sheet: the cells and their photos (app_sheet.h) */
     int sheet_active, sheet_cur, sheet_stop, sheet_serial;   /* it runs; the cell being photographed (-1 none); it is being stopped; changes when a cell does */
     char sheet_saved[APP_PATH];  /* the PNG the last Save sheet wrote */
+    int to_front;                /* a quit was asked for: the window is brought up, so the question is seen (main.c does it and clears this) */
     char reveal[APP_PATH];       /* a folder the window is asked to show in the Finder, or a file to show selected in its folder (main.c does it and clears this) */
     Project project;
     int scenery_sel;                   /* the chosen object beside the road, -1 none */

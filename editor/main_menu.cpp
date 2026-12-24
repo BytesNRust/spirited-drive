@@ -207,6 +207,20 @@ void car_wait_popup(App *a)
     ImGui::EndPopup();
 }
 
+// the question's buttons: the size of the main screen's Open, only the answer Enter gives in the button colour
+static bool answer_button(const char *label, const char *probe, bool primary)
+{
+    if (!primary) {
+        ImGui::PushStyleColor(ImGuiCol_Button, ImVec4(0.22f, 0.22f, 0.25f, 1.0f));
+        ImGui::PushStyleColor(ImGuiCol_ButtonHovered, ImVec4(0.29f, 0.29f, 0.33f, 1.0f));
+        ImGui::PushStyleColor(ImGuiCol_ButtonActive, ImVec4(0.34f, 0.34f, 0.39f, 1.0f));
+    }
+    const bool pressed = ImGui::Button(label, ImVec2(96, 32));
+    ui_probe(probe);
+    if (!primary) ImGui::PopStyleColor(3);
+    return pressed;
+}
+
 // "Save changes to <project> before ...?": Save, Discard, Cancel (Escape, in main.c, is Cancel; Enter is Save, once the question has been on screen a
 // frame, so the Enter that chose a menu item cannot answer it)
 void confirm_popup(App *a)
@@ -224,18 +238,27 @@ void confirm_popup(App *a)
         ImGui::OpenPopup(NAME);
         shown = NAME;
     }
-    if (shown == nullptr || !ImGui::BeginPopupModal(shown, nullptr, ImGuiWindowFlags_AlwaysAutoResize)) return;   // the name it was opened with, also while it is closed by an answer
+    ImGui::SetNextWindowSizeConstraints(ImVec2(360, 0), ImVec2(FLT_MAX, FLT_MAX));
+    ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(24, 20));
+    const bool up = shown != nullptr && ImGui::BeginPopupModal(shown, nullptr, ImGuiWindowFlags_AlwaysAutoResize);   // the name it was opened with, also while it is closed by an answer
+    ImGui::PopStyleVar();
+    if (!up) return;
+    {
+        const ImVec2 at = ImGui::GetWindowPos(), size = ImGui::GetWindowSize();
+        ui_probe_rect("confirm_modal", at.x, at.y, size.x, size.y);
+    }
     if (a->confirm == APP_ACT_NONE) {   // answered elsewhere (Escape)
         ImGui::CloseCurrentPopup();
     } else if (plain_quit) {
         ++age;
-        ImGui::TextUnformatted("Quit Studio?");
-        ImGui::Spacing();
+        ImGui::TextUnformatted("Your changes are saved.");
+        ui_probe("confirm_saved");
+        ImGui::Dummy(ImVec2(0, 8));
         int answer = -1;
-        if (ImGui::Button("Quit")) answer = APP_ANSWER_DISCARD;   // nothing to save: it goes on
+        if (answer_button("Quit", "confirm_quit", true)) answer = APP_ANSWER_DISCARD;   // nothing to save: it goes on
         ImGui::SetItemDefaultFocus();
         ImGui::SameLine();
-        if (ImGui::Button("Cancel")) answer = APP_ANSWER_CANCEL;
+        if (answer_button("Cancel", "confirm_cancel", false)) answer = APP_ANSWER_CANCEL;
         if (age > 1 && ImGui::IsKeyPressed(ImGuiKey_Enter, false)) answer = APP_ANSWER_DISCARD;
         if (answer >= 0) {
             app_answer(a, answer);
@@ -250,14 +273,14 @@ void confirm_popup(App *a)
                                                                                                                                                                : a->confirm == APP_ACT_MAIN ? "going to the main menu"
                                                                                                                                                                : "opening another project";
         ImGui::Text("Save the changes to \"%s\" before %s?", a->kind == APP_KIND_CAR ? a->car.info.id : a->kind == APP_KIND_LIGHT || a->kind == APP_KIND_KIT ? "the light file" : a->project.id, then);
-        ImGui::Spacing();
+        ImGui::Dummy(ImVec2(0, 8));
         int answer = -1;
-        if (ImGui::Button("Save")) answer = APP_ANSWER_SAVE;
+        if (answer_button("Save", "confirm_save", true)) answer = APP_ANSWER_SAVE;
         ImGui::SetItemDefaultFocus();
         ImGui::SameLine();
-        if (ImGui::Button("Discard")) answer = APP_ANSWER_DISCARD;
+        if (answer_button("Discard", "confirm_discard", false)) answer = APP_ANSWER_DISCARD;
         ImGui::SameLine();
-        if (ImGui::Button("Cancel")) answer = APP_ANSWER_CANCEL;
+        if (answer_button("Cancel", "confirm_cancel", false)) answer = APP_ANSWER_CANCEL;
         if (age > 1 && ImGui::IsKeyPressed(ImGuiKey_Enter, false)) answer = APP_ANSWER_SAVE;
         if (answer >= 0) {
             app_answer(a, answer);

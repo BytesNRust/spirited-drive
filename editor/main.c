@@ -71,6 +71,7 @@ static void window_event(App *a, const SDL_Event *ev)
 {
     if (ev->type == SDL_EVENT_QUIT) {
         app_ask(a, APP_ACT_QUIT, "");
+        a->to_front = 1;   /* asked from the Dock or the task bar with the window behind or minimized, or again with the question up */
     } else if (ev->type == SDL_EVENT_WINDOW_FOCUS_GAINED && a->kind == APP_KIND_NONE) {
         app_workspace_refresh(a);   /* back from the Finder: what was copied into the workspace meanwhile is listed */
     } else if (ev->type == SDL_EVENT_KEY_DOWN && ev->key.key == SDLK_ESCAPE && !ev->key.repeat) {
@@ -483,6 +484,15 @@ static int run(App *a, const Options *o)
             if (!headless) editor_reveal(a);
             else fprintf(stdout, "reveal: %s\n", a->reveal);   /* what the button asked for, for the tests */
             a->reveal[0] = '\0';
+        }
+        if (a->to_front) {
+            a->to_front = 0;
+            if (headless) fprintf(stdout, "front: asked\n");
+            else {
+                if (SDL_GetWindowFlags(win) & SDL_WINDOW_MINIMIZED) SDL_RestoreWindow(win);
+                SDL_RaiseWindow(win);
+                SDL_FlashWindow(win, SDL_FLASH_BRIEFLY);   /* where the system does not let a window take the front by itself */
+            }
         }
         if (a->go != APP_ACT_NONE) {
             if (headless && a->go != APP_ACT_MAIN) a->go = APP_ACT_NONE;   /* a headless run ends by its frames: no dialog, no quit of its own (back to the Library is neither) */
