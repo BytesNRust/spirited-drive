@@ -2,6 +2,7 @@
  * cheat marks a race is filed under. */
 #include "game/sys/port_extras.h"
 #include "game/sys/port_profile.h"
+#include "game/sys/port_settings.h"
 #include "test.h"
 
 #include "game/platform/platform.h"
@@ -385,6 +386,27 @@ static void test_clear_map_and_tach(void)
     CHECK_EQ_INT(port_extras_parse(OTHER, sizeof OTHER - 1).tach, TACH_DIAL);
 }
 
+/* Particle effects is one switch over port.cfg's four picture keys (sparks, exhaust vapour, the wheels' spray, the rally's): on only with all four; setting it sets all four and no
+ * other: rain_tyre_roll is a sound and stays */
+static void test_particle_effects_keys(void)
+{
+    PortSettings s;
+    memset(&s, 0, sizeof s);
+    s.rain_tyre_roll = 1;
+    port_particles_set(&s, 1);
+    CHECK_EQ_INT(s.sparks + s.exhaust_vapour + s.spray_v4 + s.rally_spray, 4);
+    CHECK_EQ_INT(port_particles_on(&s), 1);
+    int *const keys[] = { &s.sparks, &s.exhaust_vapour, &s.spray_v4, &s.rally_spray };
+    for (size_t k = 0; k < sizeof keys / sizeof keys[0]; k++) {
+        *keys[k] = 0;
+        CHECK_EQ_INT(port_particles_on(&s), 0);
+        *keys[k] = 1;
+    }
+    port_particles_set(&s, 0);
+    CHECK_EQ_INT(s.sparks + s.exhaust_vapour + s.spray_v4 + s.rally_spray, 0);
+    CHECK_EQ_INT(s.rain_tyre_roll, 1);
+}
+
 int main(void)
 {
     test_clear_map_and_tach();
@@ -408,5 +430,6 @@ int main(void)
     test_fullest_file_saves();
     test_race_switch_keys_parse();
     test_race_switches_are_saved();
+    test_particle_effects_keys();
     return TEST_REPORT();
 }

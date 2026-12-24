@@ -20,7 +20,7 @@ enum { LIGHT_TIME_DAY = 0, LIGHT_TIME_DAWN = 1, LIGHT_TIME_DUSK = 2, LIGHT_TIME_
 
 enum { PORT_REFRESH_AUTO = -1 };   /* platform.h's PLATFORM_REFRESH_AUTO: the config takes the setting as it is */
 
-typedef struct {
+typedef struct PortSettings {
     ScreenFormat format;     /* SCREEN_4_3 */
     int refresh_hz;          /* 30, 60, 120, 144 or PORT_REFRESH_AUTO (the display's own); 60 */
     int scale_integer;       /* 0 fill, 1 whole multiples only; 0 */

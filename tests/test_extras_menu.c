@@ -238,7 +238,7 @@ static void test_body_shine_row_cycles_and_saves(void)
     }
 }
 
-/* port: Particle effects, the row after Body shine: Original / Improved (port.cfg's sparks and exhaust_vapour, carried by the glue) */
+/* port: Particle effects, the row after Body shine: Original / Improved (port.cfg's picture keys, port_particles_set, carried by the glue) */
 static void test_particle_effects_row_toggles_and_saves(void)
 {
     static const struct { int from, saved; const char *word; } CASES[] = { { 0, 1, "Improved" }, { 1, 0, "Original" } };

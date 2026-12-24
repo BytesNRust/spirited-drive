@@ -115,6 +115,11 @@ TachStyle port_extras_tach(void);
 int port_extras_race_on(RaceSwitch which);                      /* 0/1 as the mode's file has it */
 bool port_extras_set_race_switch(RaceSwitch which, int on);     /* the file as it is, that switch set */
 /* 1 when the speeds, distances and the cockpit's dial are in km/h: the player's choice. */
+/* Particle effects: the screen's one switch over port.cfg's picture keys (sparks, exhaust_vapour, spray_v4, rally_spray). On only with all of them; set writes all of them. */
+struct PortSettings;
+int port_particles_on(const struct PortSettings *s);
+void port_particles_set(struct PortSettings *s, int on);
+
 int speed_units_kmh(SpeedUnits units);
 
 #endif
