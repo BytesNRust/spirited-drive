@@ -95,6 +95,7 @@ void track_sky_load(TrackInfo *info, RacePaletteTint *tint, const char *data_roo
     const TrackInfoInputs in = { stem, "", 1, time_of_day, 1, edit == SKY_OWN_FILE };
     memset(info, 0, sizeof *info);
     track_info_load(&ops, &in, info);
+    if (tint->brightness == 0) *tint = (RacePaletteTint){ 0x10000, 0x100, 0, 0x100, 0x100 };   /* port: an added track with no built-in row leaves the words 0: no tint, not black */
     if (edit == SKY_EDITS_OVER_STOCK && time_of_day == 1) {   /* the other times of day read the file whole */
         const int32_t sky_flag = info->sky_flag;   /* port guard: derived from the time of day, not one of the file's values */
         take_edits(info, &own, &start);
