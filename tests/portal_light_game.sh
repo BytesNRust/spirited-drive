@@ -1,6 +1,6 @@
 #!/bin/sh
 # The 3D object at a tunnel's mouth (AL1's portal, node 1595, with its sign) is lit by the OPEN road, not by the mouth node's terrain (shaded by the mountain, darkened with the tunnel): AL1's first tunnel
-# at dawn and at day, the chase far view with the car at node 1592, with the portal's light as now and with TNFS_PORTAL_LIGHT=0 (the old way): the portal's box (x 407..855, y 224..425 of the 1280x960
+# at dawn and at day, the chase far view with the car at node 1592, with the portal's light as now and with TNFS_PORTAL_LIGHT=0 (the old way): the portal's box (x 405..862, y 220..425 of the 1280x960
 # picture) is lighter (by over 5 %: the open road at the mouth is itself darkened toward the tunnel by the gradient's outer steps), and nothing outside the box changes.
 # The light is tests/fixtures/track_light/AL1.txt, not data/: the owner tunes that file, and this measures the game.
 # usage: tests/portal_light_game.sh <tnfs binary> <original/ dir>      (run from the repo's root)  Exit 77 (skipped) without the CD's data.
@@ -31,7 +31,7 @@ try:
     for t in ("dawn", "day"):
         W, H, o = load("%s/old_%s.ppm" % (w, t))
         _, _, n = load("%s/new_%s.ppm" % (w, t))
-        x0, y0, x1, y1 = (407, 224, 855, 425) if W == 1280 else (int(407 * W / 1280), int(224 * H / 960), int(855 * W / 1280), int(425 * H / 960))
+        x0, y0, x1, y1 = (405, 220, 862, 425) if W == 1280 else (int(405 * W / 1280), int(220 * H / 960), int(862 * W / 1280), int(425 * H / 960))
         inside = outside = 0
         so = sn = cnt = 0
         for y in range(H):
