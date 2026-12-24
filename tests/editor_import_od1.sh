@@ -42,5 +42,11 @@ for d in DASH GDASH; do
     done
 done
 
+# a disc without that car's dashboard file: the car still comes in, with the donor's cockpit and nothing half made
+rm -rf "${work:?}/ws/cars"
+run "source:od1:nodash,ui-click:origin_import,patience:30,ui-click:import_tab_od1,patience:30,ui-click:od1_row_0,ui-click:od1_go,patience:600,status,ui-click:import_close" || fail "the import without a dashboard: $(tail -5 "$work/log")"
+grep -q "1 car imported from Over Drivin'" "$work/log" || fail "a disc without the dashboard refused the car: $(tail -12 "$work/log")"
+[ -z "$(find "$work/ws/cars/od1-bcnr" -name '*DH.*')" ] || fail "half a cockpit was left"
+
 [ "$failures" = 0 ] && echo "editor_import_od1: ok"
 [ "$failures" = 0 ]
