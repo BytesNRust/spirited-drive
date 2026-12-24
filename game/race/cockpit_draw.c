@@ -53,7 +53,7 @@ static void radar_box(const QuadTarget *t, const Cockpit *c)
 {
     int left, top, right, bottom;
     cockpit_lights_bounds(c, &left, &top, &right, &bottom);
-    left -= COCKPIT_RADAR_MARGIN, top -= COCKPIT_RADAR_MARGIN, right += COCKPIT_RADAR_MARGIN, bottom += COCKPIT_RADAR_MARGIN;
+    left -= RADAR_MARGIN, top -= RADAR_MARGIN, right += RADAR_MARGIN, bottom += RADAR_MARGIN;
     for (int y = top > t->clip_top ? top : t->clip_top; y < bottom && y < t->clip_bottom; y++)
         for (int x = left > t->clip_left ? left : t->clip_left; x < right && x < t->clip_right; x++)
             t->pixels[y * t->pitch + x] = x == left || x == right - 1 || y == top || y == bottom - 1 ? c->radar_edge : c->radar_fill;

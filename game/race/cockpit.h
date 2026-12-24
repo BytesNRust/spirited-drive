@@ -227,8 +227,7 @@ void cockpit_colours(RacePalette *p, const RaceState *race, const Cockpit *c, co
                      CockpitColours *out);
 
 
-/* port (radar_box.h): the box round the six lights (dash points 2..7), and the margin of the box drawn round moved ones */
-enum { COCKPIT_RADAR_MARGIN = 4 };
+/* port (radar_box.h): the box round the six lights (dash points 2..7) */
 void cockpit_lights_bounds(const Cockpit *c, int *left, int *top, int *right, int *bottom);
 
 /* 004212d4 (watcall (), from 0042270c), lights the count 004b92d4 sets:

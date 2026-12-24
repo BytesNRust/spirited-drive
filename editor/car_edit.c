@@ -1,5 +1,6 @@
 #include "car_edit.h"
 #include "formats/car_pipes.h"
+#include "formats/radar_box.h"
 #include "edit_seq.h"
 
 #include "formats/car_piece.h"
@@ -35,6 +36,7 @@ static const FieldInfo FIELDS[CE_FIELDS] = {
     { "sound_from", "Sound from", 0 },
     { "photos", "Showcase photos", MOD_INI_PHOTOS_MAX * (MOD_INI_PHOTO_NAME_MAX + 1) },
     { "pipes", "Exhaust pipes", CAR_PIPES_TEXT_MAX - 1 },
+    { "radar_detector", "Radar detector", RADAR_TEXT_MAX - 1 },
 };
 
 int car_edit_sound_words(const char **out, int cap)
@@ -114,6 +116,7 @@ static void fill_state(CarEditState *s, const ModInfo *m)
     snprintf(s->value[CE_TRACTION], CE_VALUE_MAX, "%s", m->assist_traction);
     snprintf(s->value[CE_POLICE], CE_VALUE_MAX, "%s", m->police);
     snprintf(s->value[CE_SOUND_FROM], CE_VALUE_MAX, "%s", m->sound_from);
+    snprintf(s->value[CE_RADAR], CE_VALUE_MAX, "%s", m->radar_detector);
     char photos[MOD_INI_PHOTOS_MAX][MOD_INI_PHOTO_NAME_MAX + 1];
     memcpy(photos, m->photo, sizeof photos);
     car_photos_join(photos, m->photo_count, s->value[CE_PHOTOS], CE_VALUE_MAX);
@@ -378,6 +381,11 @@ static int field_problem(const CarEdit *e, int f, char *text)
     CarPipes pipes;
     if (f == CE_PIPES && v[0] != '\0' && !car_pipes_parse(v, &pipes)) {
         snprintf(text, CE_PROBLEM_TEXT, "%s: 1 to %d pipes, each inside the car's limits. Save is blocked until they are.", fi->label, CAR_PIPES_MAX);
+        return 1;
+    }
+    RadarBox radar;
+    if (f == CE_RADAR && v[0] != '\0' && !radar_box_parse(v, &radar)) {
+        snprintf(text, CE_PROBLEM_TEXT, "%s: off, or X,Y on the 640 x 480 dash. Save is blocked until it is.", fi->label);
         return 1;
     }
     if (f == CE_VERSION && v[0] == '\0') {

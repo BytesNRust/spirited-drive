@@ -19,6 +19,17 @@ static uint8_t *donor_bank(const char *data, const char *stem, int kmh, size_t *
     return fsio_read_file(found, size, err);
 }
 
+uint8_t *piece_dash_bank(const char *piece, const char *data, const char *stem, const char *dash_from, size_t *size, ExchangeError *err)
+{
+    char dir[1200], file[CAR_PIECE_PATH], found[1400];
+    snprintf(dir, sizeof dir, "%s/SIMDATA/DASH", piece);
+    snprintf(file, sizeof file, "%sDH.FSH", stem);
+    if (stem[0] != '\0' && fsio_find_ci(dir, file, found, sizeof found)) return fsio_read_file(found, size, err);
+    const int model = car_piece_model_of_word(dash_from);
+    if (model < 0) return exchange_fail(err, "the car names no dashboard (dash_from)"), NULL;
+    return donor_bank(data, slot_stems(SLOT_CAR)[model], 0, size, err);
+}
+
 int piece_dash_write(const char *piece, const char *data, int force, DashMake make, void *ctx, char *stem, size_t stem_cap, ExchangeError *err)
 {
     ModInfo card;

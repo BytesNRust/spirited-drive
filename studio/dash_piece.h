@@ -8,6 +8,10 @@
 /* one dial unit's files, with `donor`, the DH bank of the piece's dash_from; `kmh` 1 for GDASH's */
 typedef int (*DashMake)(void *ctx, const uint8_t *donor, size_t donor_size, int kmh, CockpitFiles *out, ExchangeError *err);
 
+/* The DH bank a piece's cockpit is loaded from: its own SIMDATA/DASH/<stem>DH.FSH, else its dash_from's on the CD data in `data`; NULL with `err`.
+ * free() it. */
+uint8_t *piece_dash_bank(const char *piece, const char *data, const char *stem, const char *dash_from, size_t *size, ExchangeError *err);
+
 /* DIR/<stem>.png of a w x h RGBA picture to paint a wide dashboard on; frees `rgba`, which may be NULL (no memory). 1; 0 with `err`. */
 int dash_art_write(const char *dir, const char *stem, uint8_t *rgba, int w, int h, ExchangeError *err);
 
