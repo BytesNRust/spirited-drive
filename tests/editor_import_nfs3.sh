@@ -15,7 +15,8 @@ mkdir -p "$work/prefs" "$work/art" "$work/ws" "$work/ws2" "$work/hs1" "$work/hs2
 cd "$work" || exit 1   # a step holds 47 characters: the folder is named from here
 run() { w=$1; shift; HOME="$work/home" "$editor" --workspace "$work/$w" --game "$work/no-game" --user "$work/u" --cd "$original" --port-data "$port" --art-dir "$work/art" --frames 6 --steps "$1" >"$work/log" 2>&1; }
 
-run ws "ui-click:origin_import,patience:10,ui-click:import_tab_nfs3,patience:10,ui-rect:import_why,ui-click:import_close" || fail "without a folder the tab says so: $(tail -3 "$work/log")"
+run ws "ui-click:origin_import,patience:10,ui-click:import_tab_nfs3,patience:10,ui-rect:import_why,ui-rect:import_window,ui-click:import_close" || fail "without a folder the tab says so: $(tail -3 "$work/log")"
+awk '$1 == "ui" && $2 == "rect:" && $3 == "import_window" { found = 1; h = $7 } END { exit !(found && h >= 200) }' "$work/log" || fail "a tab without its folder leaves the window a strip: $(grep '^ui rect' "$work/log")"
 
 # rows in the disc's order: BAD (cannot be read), FULL, TEST (no wheels)
 run ws "source:nfs3:disc,ui-click:origin_import,patience:30,ui-click:import_tab_nfs3,patience:30,ui-click:nfs3_row_1,ui-click:nfs3_go,patience:120,status,ui-click:import_close" || fail "the import: $(tail -5 "$work/log")"
