@@ -29,6 +29,16 @@ grep -qx "photos=photo1.png,photo2.png" "$piece/mod.ini" || fail "mod.ini lists 
 png_size() { od -A n -t u1 -j 16 -N 8 "$1" | awk 'NF { print $3 * 256 + $4, $7 * 256 + $8 }'; }
 for photo in photo1.png photo2.png; do [ "$(png_size "$piece/$photo")" = "320 183" ] || fail "$photo is not the clean photo, 320 wide"; done
 cmp -s "$piece/card.png" "$port/../editor/art/empty_car/card.png" || fail "the card is not New car's"
+# the disc's second colour is a skin: the textures that differ, with the car's tail lights' and glass's masks
+skin="$piece/skins/second-colour"
+[ "$(find "$skin" -type f 2>/dev/null | LC_ALL=C sort | sed 's|.*/||' | tr '\n' ' ')" = "Shad.png Shad_lo.png Shad_lo_mask.png Shad_mask.png glas_lo_mask.png glas_mask.png " ] ||
+    fail "the second colour's skin is not there: $(find "$piece/skins" 2>/dev/null)"
+[ "$(png_size "$skin/Shad.png")" = "4 1" ] || fail "the skin's texture is not the car's size"
+[ "$(od -A n -t u1 -j 25 -N 1 "$skin/Shad.png" | tr -d ' ')" = 3 ] || fail "the skin's texture does not keep the palette's indexes"
+# (the made-up mesh is no car's, so only the skin's findings count)
+"$studio" validate "$piece" > "$work/out" 2>&1 || true
+grep -q 'PIECE\.' "$work/out" || fail "the car was not checked"
+if grep -q 'PIECE\.SKIN' "$work/out"; then fail "the skin is not a valid one"; fi
 # a second import keeps a card of one's own, and replaces a generic one
 cp "$piece/photo1.png" "$piece/card.png"
 import "$work/good" good "$piece" --force || fail "the car was not imported again"

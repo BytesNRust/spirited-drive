@@ -121,6 +121,45 @@ static void the_lamp_key_is_a_red_lamp(void)
 typedef struct {
     int calls;
     char name[5];
+    uint8_t texel[3];
+} Second;
+
+static int keep_second(void *ctx, const char name[4], const uint8_t *indexes, int w, int h, const uint8_t palette[768])
+{
+    Second *s = ctx;
+    s->calls++;
+    memcpy(s->name, name, 4);
+    if (w * h == 4) memcpy(s->texel, palette + 3 * indexes[1], 3);
+    return 1;
+}
+
+/* the same car in a second colour: the palette takes its colours too, and the pictures that differ are handed out; none when a size differs */
+static void a_second_colour_shares_the_palette(void)
+{
+    uint8_t f[512], other[512], *bank = NULL;
+    size_t n = 0;
+    ExchangeError err = { { 0 } };
+    const size_t size = od1_build_psh(f);
+    od1_build_psh(other);
+    od1_put16(other + 68, 0x7FFF);   /* "Shad"'s red is white */
+    Second s = { 0 };
+    CHECK_EQ_INT(od1_bank_pair(f, size, other, size, keep_second, &s, &bank, &n, &err), 1);
+    CHECK_EQ_INT(s.calls, 1);
+    CHECK(strcmp(s.name, "Shad") == 0);
+    CHECK_EQ_INT(s.texel[0], 248);
+    CHECK_EQ_INT(s.texel[1], 248);
+    free(bank), bank = NULL;
+    od1_put16(other + 32 + 6, 2);   /* "Shad" two lines high: not the car's size */
+    s.calls = 0;
+    CHECK_EQ_INT(od1_bank_pair(f, size, other, size, keep_second, &s, &bank, &n, &err), 2);
+    CHECK_EQ_INT(s.calls, 0);
+    CHECK(bank != NULL);
+    free(bank);
+}
+
+typedef struct {
+    int calls;
+    char name[5];
     int w, h;
     uint8_t classes[16];
 } Lamps;
@@ -215,6 +254,7 @@ static void the_loading_photo_is_cut_clean(void)
 
 int main(void)
 {
+    a_second_colour_shares_the_palette();
     the_loading_photo_is_cut_clean();
     reads_a_bank_of_130_pictures();
     converts_the_pictures();

@@ -35,8 +35,25 @@ static int index_of(Palette *pal, uint32_t v)
     return pal->count++;
 }
 
+/* the palette index of `v`, or of the nearest colour it has when it is full */
+static int nearest_of(Palette *pal, uint32_t v)
+{
+    const int index = index_of(pal, v);
+    if (index >= 0) return index;
+    int best = 0, least = 1 << 30;
+    for (int i = 0; i < pal->count; i++) {
+        int far = 0;
+        for (int c = 0; c < 3; c++) {
+            const int d = (int)(pal->colour[i] >> (5 * c) & 31) - (int)(v >> (5 * c) & 31);
+            far += d * d;
+        }
+        if (far < least) least = far, best = i;
+    }
+    return best;
+}
+
 /* picture `tex` (of `length` bytes) as 8-bit indexes, malloc'd; with `lamps`, the mask of its marker-colour texels too, NULL when it has none */
-static uint8_t *picture(const uint8_t *tex, size_t length, Palette *pal, int *w, int *h, uint8_t **lamps, ExchangeError *err)
+static uint8_t *picture(const uint8_t *tex, size_t length, Palette *pal, int near, int *w, int *h, uint8_t **lamps, ExchangeError *err)
 {
     if (lamps != NULL) *lamps = NULL;
     if (length < HEAD || tex[0] != IMAGE_4BPP) return exchange_fail(err, "a picture that is not 4bpp"), NULL;
@@ -65,7 +82,7 @@ static uint8_t *picture(const uint8_t *tex, size_t length, Palette *pal, int *w,
         for (int x = 0; x < *w; x++) {
             const uint8_t byte = tex[HEAD + (size_t)y * stride + (size_t)x / 2];
             const uint32_t colour = le16(colours + 2 * ((x & 1) ? byte >> 4 : byte & 15));
-            const int index = index_of(pal, colour);
+            const int index = near ? nearest_of(pal, colour) : index_of(pal, colour);
             if (index < 0) return free(out), free(mask), exchange_fail(err, "more than %d colours", COLOURS_MOST), NULL;
             out[y * *w + x] = (uint8_t)index;
             if (mask != NULL) {
@@ -76,23 +93,6 @@ static uint8_t *picture(const uint8_t *tex, size_t length, Palette *pal, int *w,
     if (lit) *lamps = mask;
     else free(mask);
     return out;
-}
-
-/* the palette index of `v`, or of the nearest colour it has when it is full */
-static int nearest_of(Palette *pal, uint32_t v)
-{
-    const int index = index_of(pal, v);
-    if (index >= 0) return index;
-    int best = 0, least = 1 << 30;
-    for (int i = 0; i < pal->count; i++) {
-        int far = 0;
-        for (int c = 0; c < 3; c++) {
-            const int d = (int)(pal->colour[i] >> (5 * c) & 31) - (int)(v >> (5 * c) & 31);
-            far += d * d;
-        }
-        if (far < least) least = far, best = i;
-    }
-    return best;
 }
 
 /* the windows: silver grey, light at the top and dark at the bottom with a soft streak of light across, as the original cars' glass */
@@ -134,7 +134,7 @@ static uint32_t pictures_of(const uint8_t *psh, size_t size, ExchangeError *err)
 static int colours_of_4bpp(const uint8_t *tex, size_t length, Od1Picture *out, ExchangeError *err)
 {
     Palette pal = { { 0 }, 0 };
-    uint8_t *indexes = picture(tex, length, &pal, &out->w, &out->h, NULL, err);
+    uint8_t *indexes = picture(tex, length, &pal, 0, &out->w, &out->h, NULL, err);
     if (indexes == NULL) return 0;
     const size_t n = (size_t)out->w * (size_t)out->h;
     out->pixels = malloc(n * sizeof *out->pixels);
@@ -201,7 +201,7 @@ int od1_bank_lamps(const uint8_t *psh, size_t size, Od1LampFn fn, void *ctx, Exc
         size_t length;
         if (!entry_of(psh, size, count, i, &tex, &length)) return exchange_fail(err, "a picture past the end"), 0;
         int w = 0, h = 0;
-        uint8_t *lamps, *pixels = picture(tex, length, &pal, &w, &h, &lamps, err);
+        uint8_t *lamps, *pixels = picture(tex, length, &pal, 0, &w, &h, &lamps, err);
         if (pixels == NULL) return 0;
         free(pixels);
         if (lamps == NULL) continue;
@@ -215,22 +215,53 @@ int od1_bank_lamps(const uint8_t *psh, size_t size, Od1LampFn fn, void *ctx, Exc
     return 1;
 }
 
-int od1_bank(const uint8_t *psh, size_t size, uint8_t **out, size_t *out_size, ExchangeError *err)
+/* a picture of the second bank, beside the first's of its name */
+typedef struct {
+    uint8_t *pixels;
+    int w, h, first;
+    char name[4];
+} Second;
+
+/* the pictures of `other` that the first bank has by name, as indexes; -1 when one is of another size or cannot be read */
+static int second_pictures(const uint8_t *other, size_t size, const ShpiDescEntry *first, uint32_t first_n, Palette *pal, Second out[ENTRIES_MOST])
+{
+    ExchangeError ignored = { { 0 } };
+    const uint32_t count = pictures_of(other, size, &ignored);
+    if (count == 0) return -1;
+    int n = 0;
+    for (uint32_t i = 0; i < count; i++) {
+        const uint8_t *entry = other + HEAD + ENTRY * i, *tex;
+        size_t length;
+        uint32_t k = 0;
+        while (k < first_n && memcmp(first[k].name, entry, 4) != 0) k++;
+        if (k == first_n) continue;
+        Second *s = &out[n];
+        if (!entry_of(other, size, count, i, &tex, &length) || (s->pixels = picture(tex, length, pal, 1, &s->w, &s->h, NULL, &ignored)) == NULL) return -1;
+        n++;
+        s->first = (int)k, memcpy(s->name, entry, 4);
+        if (s->w != first[k].width || s->h != first[k].height) return -1;
+    }
+    return n;
+}
+
+int od1_bank_pair(const uint8_t *psh, size_t size, const uint8_t *other, size_t other_size, Od1SkinFn fn, void *ctx, uint8_t **out, size_t *out_size,
+                  ExchangeError *err)
 {
     const uint32_t count = pictures_of(psh, size, err);
     if (count == 0) return 0;
     ShpiDescEntry entries[ENTRIES_MOST + 3];
     uint8_t glazed[GLASS_SIDE * GLASS_SIDE];
     uint8_t *pixels[ENTRIES_MOST] = { 0 }, palette[SHPI_PALETTE_BYTES] = { 0 }, own[SHPI_PALETTE_BYTES];
+    Second second[ENTRIES_MOST] = { { 0 } };
     Palette pal = { { 0 }, 0 };
     memset(entries, 0, sizeof entries);
-    int ok = 1;
+    int ok = 1, second_n = 0;
     for (uint32_t i = 0; i < count && ok; i++) {
         const uint8_t *entry = psh + HEAD + ENTRY * i, *tex;
         size_t length;
         int w = 0, h = 0;
         if (!entry_of(psh, size, count, i, &tex, &length)) ok = (exchange_fail(err, "a picture past the end"), 0);
-        else ok = (pixels[i] = picture(tex, length, &pal, &w, &h, NULL, err)) != NULL;
+        else ok = (pixels[i] = picture(tex, length, &pal, 0, &w, &h, NULL, err)) != NULL;
         ShpiDescEntry *e = &entries[i + 2];
         memcpy(e->name, entry, 4);
         e->type = 0x7b, e->width = (uint16_t)w, e->height = (uint16_t)h, e->data = pixels[i];
@@ -242,6 +273,8 @@ int od1_bank(const uint8_t *psh, size_t size, uint8_t **out, size_t *out_size, E
         memcpy(g->name, OD1_GLASS_PICTURE, 4);
         g->type = 0x7b, g->width = g->height = GLASS_SIDE, g->data = glazed;
         g->block_size = SHPI_BLOCK_AUTO, g->dir_index = count + 2;
+        /* after the car's own colours and the glass, so that the car is the same with a second bank or without */
+        if (other != NULL) second_n = second_pictures(other, other_size, entries + 2, count, &pal, second);
         for (int i = 0; i < pal.count; i++)
             for (int c = 0; c < 3; c++) palette[3 * i + c] = (uint8_t)(((pal.colour[i] >> (5 * c)) & 31) << 3);
         /* 0xFA..0xFF as the PC's own cars have them: the lights and the see-through index */
@@ -259,8 +292,19 @@ int od1_bank(const uint8_t *psh, size_t size, uint8_t **out, size_t *out_size, E
         entries[1].type = 0x22, entries[1].misc[0] = 0, entries[1].data = own, entries[1].dir_index = 1;
         ok = shpi_build(entries, count + 3, out, out_size, err);
     }
+    for (int i = 0; ok && fn != NULL && i < second_n; i++) {
+        const Second *s = &second[i];
+        if (memcmp(s->pixels, pixels[s->first], (size_t)s->w * (size_t)s->h) != 0) ok = fn(ctx, s->name, s->pixels, s->w, s->h, palette);
+        if (!ok) free(*out), *out = NULL;
+    }
+    for (int i = 0; i < ENTRIES_MOST; i++) free(second[i].pixels);
     for (uint32_t i = 0; i < count; i++) free(pixels[i]);
-    return ok;
+    return !ok ? 0 : second_n < 0 ? 2 : 1;
+}
+
+int od1_bank(const uint8_t *psh, size_t size, uint8_t **out, size_t *out_size, ExchangeError *err)
+{
+    return od1_bank_pair(psh, size, NULL, 0, NULL, NULL, out, out_size, err) != 0;
 }
 
 /* the loading screens: 640 x 240, drawn with each line twice; "LOADING..." is painted from line 183 down, in the bottom right */
