@@ -15,7 +15,13 @@ typedef enum {
     TV_SHOT_FIXED,        /* a post that holds its frame and lets the car drive through it */
     TV_SHOT_HELI_SIDE,
     TV_SHOT_HELI_FRONT,
-    TV_SHOTS,
+    TV_SHOTS,             /* the television's own; after them the original's five views, which only auto takes */
+    TV_SHOT_BUMPER = TV_SHOTS,
+    TV_SHOT_TAIL,
+    TV_SHOT_HELI,
+    TV_SHOT_SKY,
+    TV_SHOT_CHASE,
+    TV_SHOTS_ALL,
 } TvShot;
 
 /* what the replay's camera button chooses, in the order it goes round */
@@ -53,6 +59,9 @@ typedef struct {
 } TvButton;
 
 enum { TV_CLASSIC_VIEWS = 5 };   /* the replay panel's five camera views */
+
+/* the button's word for a choice; NULL for the original's cameras, which have their own */
+const char *tv_choice_label(TvChoice choice);
 
 /* 1 when the press was the television's own; 0 when the original's button is to do its work (the next classic camera) */
 int tv_button_press(TvButton *b);

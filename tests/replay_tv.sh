@@ -46,11 +46,14 @@ watch "$WORK/restomod.rpl" "$press$press$press$press$press" "$WORK/classic"
 for name in pan fixed heli-side heli-front classic; do
     grep -aq "replay: camera $name" "$WORK/classic.out" || fail "the camera button never reached $name: $(grep -a 'replay: camera' "$WORK/classic.out")"
 done
+for label in AUTO "TV PAN" "TV FIXED" "HELI SIDE" "HELI FRONT"; do
+    grep -aq "replay: button $label\$" "$WORK/classic.out" || fail "the camera button never read $label: $(grep -a 'replay: button' "$WORK/classic.out")"
+done
 for watched in tv classic; do
     cmp -s "$WORK/restomod.rpl.trace" "$WORK/$watched" || fail "the race watched with the $watched cameras is not the recorded one: $(diff "$WORK/restomod.rpl.trace" "$WORK/$watched" | head -3)"
 done
 
 record stock "$WORK/stock.rpl"
 watch "$WORK/stock.rpl" "$press" "$WORK/stock"
-grep -aq "replay: tv \|replay: camera " "$WORK/stock.out" && fail "a Stock replay shows the television cameras"
+grep -aq "replay: tv \|replay: camera \|replay: button " "$WORK/stock.out" && fail "a Stock replay shows the television cameras"
 echo OK

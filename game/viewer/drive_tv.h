@@ -16,6 +16,8 @@ void drive_tv_reset(void);
 /* the camera button: 1 when the press was the television's own, 0 when the original's camera is to take it */
 int drive_tv_press(const RaceState *race);
 /* the frame's camera over `cam` and its lens in degrees; 0 and `cam` as it was when the original's cameras are watched */
+/* the camera button's word while the television's choice stands; NULL for the original's camera, which has its own */
+const char *drive_tv_label(const RaceState *race);
 int drive_tv_camera(const RaceState *race, PortedCamera *cam);
 /* the smoke's own draws in such a replay: what is seen then draws nothing of the race's generator */
 int32_t drive_tv_rand(int32_t n);

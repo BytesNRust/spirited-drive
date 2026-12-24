@@ -1,6 +1,7 @@
 #include "game/race/tv_camera.h"
 
 #include <math.h>
+#include <stddef.h>
 
 #define METRE 65536.0
 #define TURN 6.28318530717958647692
@@ -8,6 +9,10 @@
 /* A post's stretch is POST_EVERY nodes (some 240 m); the car comes into it POST_LEAD nodes before the post. */
 enum { POST_EVERY = 40, POST_LEAD = 25 };
 enum { TUNNEL_PROPERTY = 4 | 16 };      /* TriNode.property: a tunnel, a roofed hall (light_synth.h) */
+/* The original's five views (its chase rows 1..5, race_chase.c): the eye's height over the car and its distance behind. */
+static const struct { double up, back; } CLASSIC[TV_SHOTS_ALL - TV_SHOTS] = { { 0.9, 0 }, { 1.7, 4 }, { 2.8, 6.2 }, { 4, 16 }, { 3.8, 8 } };
+/* auto gives one stretch in CLASSIC_EVERY to one of them */
+enum { CLASSIC_EVERY = 5 };
 enum { CURVE_REACH = 8, CURVE_TURN = 200 };   /* the heading's change (14-bit) over 2 * CURVE_REACH nodes that makes a curve */
 
 static int32_t post_index(int32_t node)
@@ -62,6 +67,11 @@ TvCamera tv_camera_at(TvNodeAt at, const void *road, TvShot shot, TvTarget car, 
     const Point target = { car.x / METRE, car.y / METRE + 0.6, car.z / METRE };
     const int32_t index = post_index(car.node), post = index * POST_EVERY;
     const int tunnel = (at(road, car.node).property & TUNNEL_PROPERTY) != 0;
+    if (shot >= TV_SHOTS) {   /* one of the original's: behind the car, level, down the road, in a tunnel as outside */
+        const double h = heading_of(at(road, car.node)), back = CLASSIC[shot - TV_SHOTS].back;
+        const Point eye = { car.x / METRE - sin(h) * back, car.y / METRE + CLASSIC[shot - TV_SHOTS].up, car.z / METRE - cos(h) * back };
+        return looking(eye, (Point){ eye.x + sin(h), eye.y, eye.z + cos(h) }, car.node, 0);
+    }
     if (tunnel) {   /* no room for a helicopter or a post outside: low, inside the walls, turning after the car */
         const Point eye = beside(at(road, post), 2.5, 2.5);
         return looking(eye, target, post, zoom_on(eye, target));
@@ -87,7 +97,18 @@ TvShot tv_camera_auto(int circuit, int32_t node)
 {
     static const TvShot on_circuit[8] = { TV_SHOT_PAN, TV_SHOT_PAN, TV_SHOT_PAN, TV_SHOT_HELI_SIDE, TV_SHOT_PAN, TV_SHOT_FIXED, TV_SHOT_PAN, TV_SHOT_HELI_FRONT };
     static const TvShot on_stage[8] = { TV_SHOT_HELI_SIDE, TV_SHOT_HELI_FRONT, TV_SHOT_HELI_SIDE, TV_SHOT_PAN, TV_SHOT_HELI_SIDE, TV_SHOT_FIXED, TV_SHOT_HELI_FRONT, TV_SHOT_HELI_SIDE };
-    return (circuit ? on_circuit : on_stage)[(uint32_t)post_index(node) & 7u];
+    /* one of every CLASSIC_EVERY stretches is the original's, never the first of its block, so never two running; the
+     * views take their turns block by block */
+    const uint32_t stretch = (uint32_t)post_index(node), block = stretch / CLASSIC_EVERY;
+    if (stretch % CLASSIC_EVERY == 1 + ((block * 2654435761u) >> 16) % (CLASSIC_EVERY - 1))
+        return (TvShot)(TV_SHOTS + block % (TV_SHOTS_ALL - TV_SHOTS));
+    return (circuit ? on_circuit : on_stage)[stretch & 7u];
+}
+
+const char *tv_choice_label(TvChoice choice)
+{
+    static const char *const LABELS[TV_CHOICE_CLASSIC] = { "AUTO", "TV PAN", "TV FIXED", "HELI SIDE", "HELI FRONT" };
+    return choice >= 0 && choice < TV_CHOICE_CLASSIC ? LABELS[choice] : NULL;
 }
 
 int tv_button_press(TvButton *b)

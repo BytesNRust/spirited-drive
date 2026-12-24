@@ -8,8 +8,11 @@
 #include "game/gfx/flat.h"
 #include "game/race/dash_controls.h"
 #include "game/race/race_pointer.h"
+#include "game/race/tv_label.h"
 #include "game/sys/pointer.h"
+#include "game/sys/port_log.h"
 #include "game/sys/resource.h"
+#include "game/viewer/drive_tv.h"
 
 #include <string.h>
 
@@ -34,6 +37,24 @@ static void blit(void *ctx, const uint8_t *shape, int32_t x, int32_t y)
 static void blit_own(void *ctx, const uint8_t *shape)
 {
     if (shape != NULL) blit_shape_placed(&((PanelCalls *)ctx)->t, shape);  /* 004737ec */
+}
+
+/* port (tv_cameras): while the television's choice stands, the camera button reads its name: the shapes of the word at
+ * rest and lit are swapped for ours, made from the shortest of the original's words (view 2, TAIL). 0 leaves them. */
+enum { LABEL_TEMPLATE = 2, LABEL_BYTES = 16 + 128 * 32 };
+
+static int tv_words(const RaceState *race, const uint8_t *word, const uint8_t *word_lit, uint8_t **view, uint8_t **view_lit)
+{
+    static uint8_t drawn[2][LABEL_BYTES];
+    static const char *logged;
+    const char *const label = drive_tv_label(race);
+    if (label != logged) {
+        if (label != NULL) port_log("replay: button %s\n", label);
+        logged = label;
+    }
+    if (label == NULL || tv_label_shape(drawn[0], LABEL_BYTES, word, label) != 0 || tv_label_shape(drawn[1], LABEL_BYTES, word_lit, label) != 0) return 0;
+    *view = drawn[0], *view_lit = drawn[1];
+    return 1;
 }
 
 static void clip(void *ctx, int32_t left, int32_t right, int32_t top, int32_t bottom)
@@ -113,7 +134,10 @@ static void dash_buttons(void *ctx)
 {
     PanelCalls *c = ctx;
     const ReplayPanelDrawOps ops = draw_ops(c);
-    dash_controls_buttons(c->d->dash, HIGH_RES, (int16_t)resource_german(), &ops, inside);
+    DashArt art = *c->d->dash;
+    const int view = art.unknown_513888[DASH_VIEW];
+    (void)tv_words(c->d->race, art.view[LABEL_TEMPLATE], art.view_lit[LABEL_TEMPLATE], &art.view[view], &art.view_lit[view]);
+    dash_controls_buttons(&art, HIGH_RES, (int16_t)resource_german(), &ops, inside);
 }
 
 static void dash_time(void *ctx, int32_t ticks, int32_t x, int32_t y, int32_t step, int32_t space)
@@ -163,7 +187,9 @@ static void replay_draw(void *ctx)
     PanelCalls *c = ctx;
     const ReplayPanelParts parts = { c, replay_marks, replay_name };
     const ReplayPanelDrawOps ops = draw_ops(c);
-    replay_panel_buttons(&c->p->panel, c->d->replay, c->d->race->viewed, &ops, &parts);
+    ReplayArt art = *c->d->replay;
+    (void)tv_words(c->d->race, art.view[LABEL_TEMPLATE], art.view_lit[LABEL_TEMPLATE], &art.view[art.camera], &art.view_lit[art.camera]);
+    replay_panel_buttons(&c->p->panel, &art, c->d->race->viewed, &ops, &parts);
 }
 
 void drive_panel_replay(DrivePanel *p, const DrivePanelDraw *d)

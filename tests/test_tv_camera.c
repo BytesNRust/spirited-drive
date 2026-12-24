@@ -133,12 +133,12 @@ static void test_in_a_tunnel_every_shot_is_a_low_post_inside(void)
 
 static void test_auto_prefers_posts_on_circuits_and_the_helicopter_on_stages(void)
 {
-    int circuit[TV_SHOTS + 1] = { 0 }, stage[TV_SHOTS + 1] = { 0 };
+    int circuit[TV_SHOTS_ALL + 1] = { 0 }, stage[TV_SHOTS_ALL + 1] = { 0 };
     for (int32_t n = 0; n < 4000; n++) circuit[tv_camera_auto(1, n)]++, stage[tv_camera_auto(0, n)]++;
-    CHECK_EQ_INT(circuit[TV_SHOTS] + stage[TV_SHOTS], 0);
-    CHECK(circuit[TV_SHOT_PAN] + circuit[TV_SHOT_FIXED] > 2400);
-    CHECK(stage[TV_SHOT_HELI_SIDE] + stage[TV_SHOT_HELI_FRONT] > 2400);
-    for (int s = 0; s < TV_SHOTS; s++) CHECK(circuit[s] + stage[s] > 0);
+    CHECK_EQ_INT(circuit[TV_SHOTS_ALL] + stage[TV_SHOTS_ALL], 0);
+    CHECK(circuit[TV_SHOT_PAN] + circuit[TV_SHOT_FIXED] > 2000);
+    CHECK(stage[TV_SHOT_HELI_SIDE] + stage[TV_SHOT_HELI_FRONT] > 2000);
+    for (int s = 0; s < TV_SHOTS_ALL; s++) CHECK(circuit[s] + stage[s] > 0);
     /* a shot lasts the whole stretch of its post: a cut only where the post changes */
     const Road straight = { 0, 0 };
     TvShot shot = tv_camera_auto(1, 0);
@@ -147,6 +147,42 @@ static void test_auto_prefers_posts_on_circuits_and_the_helicopter_on_stages(voi
         const int32_t p = shot_of(&straight, TV_SHOT_PAN, n, 0).node;
         if (p == post) CHECK_EQ_INT(tv_camera_auto(1, n), shot);
         post = p, shot = tv_camera_auto(1, n);
+    }
+}
+
+/* about one stretch in five is one of the original's views, never two stretches running, and each view has its turn */
+static void test_auto_mixes_in_the_originals_views(void)
+{
+    enum { STRETCH = 40, STRETCHES = 500 };
+    for (int circuit = 0; circuit <= 1; circuit++) {
+        int classic = 0, was = 0, seen[TV_SHOTS_ALL] = { 0 };
+        for (int k = 0; k < STRETCHES; k++) {
+            const TvShot s = tv_camera_auto(circuit, k * STRETCH + 20);
+            const int is = s >= TV_SHOTS;
+            CHECK(!(is && was));
+            classic += is, was = is, seen[s]++;
+        }
+        CHECK(classic > STRETCHES * 17 / 100 && classic < STRETCHES * 23 / 100);
+        for (int s = TV_SHOTS; s < TV_SHOTS_ALL; s++) CHECK(seen[s] > 0);
+    }
+}
+
+/* the original's views ride behind the car at their own height and distance, looking down the road, in a tunnel too */
+static void test_the_originals_views_ride_behind_the_car(void)
+{
+    static const struct { TvShot shot; double up, back; } VIEWS[] = {
+        { TV_SHOT_BUMPER, 0.9, 0 }, { TV_SHOT_TAIL, 1.7, 4 }, { TV_SHOT_HELI, 2.8, 6.2 }, { TV_SHOT_SKY, 4, 16 }, { TV_SHOT_CHASE, 3.8, 8 },
+    };
+    for (int tunnel = 0; tunnel <= 1; tunnel++) {
+        const Road r = { 0, tunnel };
+        for (size_t i = 0; i < sizeof VIEWS / sizeof VIEWS[0]; i++) {
+            const TvCamera c = shot_of(&r, VIEWS[i].shot, 50, 0);
+            double side, ahead, up;
+            seen_from(&r, &c, 50, &side, &ahead, &up);
+            CHECK(fabs(side) < 0.05 && fabs(ahead + VIEWS[i].back) < 0.05 && fabs(up - VIEWS[i].up) < 0.05);
+            CHECK_EQ_INT(c.yaw, 0);
+            CHECK_EQ_INT(c.pitch, 0);
+        }
     }
 }
 
@@ -236,6 +272,8 @@ int main(void)
     test_helicopter_goes_with_the_car();
     test_in_a_tunnel_every_shot_is_a_low_post_inside();
     test_auto_prefers_posts_on_circuits_and_the_helicopter_on_stages();
+    test_auto_mixes_in_the_originals_views();
+    test_the_originals_views_ride_behind_the_car();
     test_the_button_goes_round();
     test_the_button_takes_a_rival();
     test_the_keys_reach_the_button_with_a_rival();
