@@ -564,6 +564,11 @@ void race_replay_keys(RaceState *race, RaceReplayDirector *w, const RaceReplayKe
     ops->panel_input(ops->ctx);
     if (w->button == 0) {
         w->held = 0;
+        /* port (tv_cameras): the original brings the wound moment's cars only with a play button; here the release
+         * does, as the pause button would */
+        if (race->phase == STOPPED && w->last_button >= REPLAY_TO_START && w->last_button <= REPLAY_FORWARD &&
+            ops->shows_wound != NULL && ops->shows_wound(ops->ctx))
+            ops->button(ops->ctx, REPLAY_PAUSE, 0);
     } else {
         if (w->button == w->last_button) {
             w->held++;
