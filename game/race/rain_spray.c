@@ -27,12 +27,12 @@ void rain_spray_heading(int use_matrix, int32_t yaw, int32_t matrix6, int32_t ma
 
 void rain_spray_wheels(const int32_t at[3], const int32_t forward[2], int32_t wheel[2][3], int32_t right[2])
 {
-    const int32_t behind = 0x16000, across = 0xd000;   /* a rear wheel: 1.4 m behind the centre, 0.8 m out */
+    const int32_t behind = RAIN_SPRAY_REAR, across = 0xd000;   /* a rear wheel: 1.4 m behind the centre, 0.8 m out */
     right[0] = forward[1], right[1] = -forward[0];
     for (int w = 0; w < 2; w++) {
         const int32_t a = w == 0 ? -across : across;
         wheel[w][0] = at[0] - (int32_t)(((int64_t)forward[0] * behind) >> 16) + (int32_t)(((int64_t)forward[1] * a) >> 16);
-        wheel[w][1] = at[1] - 0x5000;
+        wheel[w][1] = at[1] - RAIN_SPRAY_DROP;
         wheel[w][2] = at[2] - (int32_t)(((int64_t)forward[1] * behind) >> 16) - (int32_t)(((int64_t)forward[0] * a) >> 16);
     }
 }

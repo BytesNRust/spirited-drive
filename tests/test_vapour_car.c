@@ -1,5 +1,7 @@
 /* A racer standing near the followed car breathes at its pipe, behind the rear wheels; a moving car, a far one and the police or traffic do not. */
 #include "game/race/vapour_car.h"
+#include "game/race/car_render.h"
+#include "game/race/rain_spray.h"
 #include "tests/test.h"
 
 #include <math.h>
@@ -7,6 +9,48 @@
 static SprayV4Emit emit_of(float speed, float z)
 {
     return (SprayV4Emit){ .speed = speed, .wheel = { { -0.7f, 1.0f, z }, { 0.7f, 1.0f, z } }, .forward = { 0, 1 }, .right = { 1, 0 } };
+}
+
+/* The pipe of a standing car keeps its place on the body: the same offsets in the car's own axes (rows right, up, forward of the matrix it is drawn with) on any slope. */
+static void on_the_body(const Car *body)
+{
+    static RaceState race;
+    static Car car;
+    car = *body;
+    race.car_count = 1, race.racers = 1, race.cars[0] = &car;
+    int32_t m[9], at[3] = { car.x, car.y, car.z }, forward[2], wheel[2][3], right[2];
+    car_race_matrix(&car, m);
+    rain_spray_heading(car.use_matrix, car.yaw, car.matrix[6], car.matrix[8], forward);
+    rain_spray_wheels(at, forward, wheel, right);
+    SprayV4Emit e = { 0 };
+    for (int w = 0; w < 2; w++)
+        for (int k = 0; k < 3; k++) e.wheel[w][k] = (float)wheel[w][k] / 65536.0f;
+    e.right[0] = (float)right[0] / 65536.0f, e.right[1] = (float)right[1] / 65536.0f;
+    e.forward[0] = -e.right[1], e.forward[1] = e.right[0];
+    const CarPipes own = { 1, { { 0.5f, 0.3f, 0.6f } } };
+    vapour_car(&race, 0, 0, 1, &own, &e);
+    const float want[3] = { 0.5f, 0.3f - 0.3125f, -(1.375f + 0.6f) };   /* from the centre: the wheels are 1.375 m back and 0.3125 m down */
+    for (int row = 0; row < 3; row++) {
+        float got = 0.0f;
+        for (int k = 0; k < 3; k++) got += (e.pipe[0][k] - (float)at[k] / 65536.0f) * ((float)m[row * 3 + k] / 65536.0f);
+        CHECK(fabsf(got - want[row]) < 0.02f);
+    }
+}
+
+static void slopes(void)
+{
+    const int32_t c = 64237, s = 13020;   /* about 20 % */
+    Car car = { .x = 3 << 16, .y = 2 << 16, .z = 8 << 16, .use_matrix = 1 };
+    const int32_t rising[9] = { 0x10000, 0, 0, 0, c, -s, 0, s, c }, falling[9] = { 0x10000, 0, 0, 0, c, s, 0, -s, c },
+                  banked[9] = { c, s, 0, -s, c, 0, 0, 0, 0x10000 };
+    for (int i = 0; i < 9; i++) car.matrix[i] = rising[i];
+    on_the_body(&car);
+    for (int i = 0; i < 9; i++) car.matrix[i] = falling[i];
+    on_the_body(&car);
+    for (int i = 0; i < 9; i++) car.matrix[i] = banked[i];
+    on_the_body(&car);
+    Car own = { .x = 3 << 16, .y = 2 << 16, .z = 8 << 16, .pitch = 32 << 14, .roll = 16 << 14 };   /* the player's car: no matrix, its pitch and roll */
+    on_the_body(&own);
 }
 
 int main(void)
@@ -43,5 +87,6 @@ int main(void)
     CHECK_EQ_INT(e.pipes, 2);
     CHECK(fabsf(e.pipe[0][0] - 0.5f) < 1e-4f && fabsf(e.pipe[0][1] - 1.3f) < 1e-4f && fabsf(e.pipe[0][2] - 49.1f) < 1e-4f);
     CHECK(fabsf(e.pipe[1][0] + 0.5f) < 1e-4f && fabsf(e.pipe[1][2] - 49.1f) < 1e-4f);
+    slopes();
     return TEST_REPORT();
 }

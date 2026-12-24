@@ -15,6 +15,8 @@ int32_t rain_spray_speed(int32_t speed, int32_t vx, int32_t vz);
 
 /* Where a car's rear wheels are and which way is its right: `at` (x, y, z, 16.16 m) the car's centre, `forward` its heading (rain_spray_heading). wheel[0] the left, wheel[1] the right
  * (1.4 m behind the centre, 0.8 m out, 0.3 m down); `right` the car's right (x, z; 16.16 unit). */
+#define RAIN_SPRAY_REAR 0x16000   /* the rear wheels from the car's centre: back along the level heading and down, 16.16 m */
+#define RAIN_SPRAY_DROP 0x5000
 void rain_spray_wheels(const int32_t at[3], const int32_t forward[2], int32_t wheel[2][3], int32_t right[2]);
 
 #endif
