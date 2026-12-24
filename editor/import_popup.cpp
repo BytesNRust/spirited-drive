@@ -461,7 +461,10 @@ void import_popup(App *a, SDL_Renderer *ren)
     if (want && !ImGui::IsPopupOpen(NAME)) ImGui::OpenPopup(NAME);
     // centred every frame: it grows when a list comes in, and must not grow past the bottom of the screen
     ImGui::SetNextWindowPos(ImGui::GetMainViewport()->GetCenter(), ImGuiCond_Always, ImVec2(0.5f, 0.5f));
+    // a tab with no folder chosen has three lines: not a strip
+    ImGui::SetNextWindowSizeConstraints(ImVec2(0.0f, 200.0f * ImGui::GetFontSize() / 13.0f), ImVec2(FLT_MAX, FLT_MAX));
     if (!ImGui::BeginPopupModal(NAME, nullptr, ImGuiWindowFlags_AlwaysAutoResize)) return;
+    ui_probe_rect("import_window", ImGui::GetWindowPos().x, ImGui::GetWindowPos().y, ImGui::GetWindowSize().x, ImGui::GetWindowSize().y);
     if (!want) {
         ImGui::CloseCurrentPopup();
         ImGui::EndPopup();
