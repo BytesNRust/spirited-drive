@@ -325,7 +325,8 @@ static void render_slot(ViewCar *vc, Car *car, int pass, const ModelView *mv, co
     BodyCtx b = { vc, car, sink, mv, target, { 0, 0, 0 }, 0 };
     const RaceState *race = shadow_race;
     const CarRenderOps ops = { &b, render_body, render_near, render_vertex, render_point, render_trail, render_tag };
-    const CarRenderInputs in = { mv->camera_matrix, race->player, race->replay, race->race_type, race->racers, SKID_HIGH_RES,
+    const Car *followed = followed_car();   /* port: a replay's camera may watch a rival; its bumper shot's eye is inside that car */
+    const CarRenderInputs in = { mv->camera_matrix, followed != NULL ? followed->index : race->player, race->replay, race->race_type, race->racers, SKID_HIGH_RES,
                                  mv->port_all_sides ? car_reach(vc->model.body) : 0 };
     car_render(&ops, &in, car, pass, car_world);
 }
