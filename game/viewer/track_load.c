@@ -88,6 +88,7 @@ static uint8_t *read_fam(const char *data_root, const char *name, const TrackFam
         port_log("track_viewer: no %s, the rally's own FAM\n", moon);
     }
     uint8_t *data = read_fam_named(data_root, name, look, size);
+    if (data == NULL && (look->variant_m || look->variant_r)) data = read_fam_variant(data_root, name, look, 0, 0, size);   /* port: an added track with no art of its own for the variant (one drawn in Studio) runs on its midday art */
     if (data != NULL) return data;
     static const char *const FAM_SUFFIX[] = { "_T01.FAM", "_M01.FAM", "_R01.FAM", NULL };
     return track_viewer_read_any(data_root, "NTRACKFM", name, FAM_SUFFIX, size);

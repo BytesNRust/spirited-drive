@@ -9,6 +9,7 @@
 #   page         the added track's page (tools/menu_walk.sh added-page) saves a picture
 #   best_times   the card's click opens the track's page, a key turns Mirror on, its BEST TIMES opens the records by id, Escape comes back to the page and
 #                again to Control Central, whose card says MIRROR
+#   mirror       Mirror turned on in the page of a piece with no mirror art of its own (Studio's have none): the race runs mirrored to its results
 # usage: track_menus.sh TNFS STUDIO ORIGINAL_DIR [PART...]   (no PART: central race card). KEEP=1 keeps the scratch folder.
 set -u
 abs() { case $1 in /* | [A-Za-z]:/*) echo "$1" ;; *) echo "$PWD/$1" ;; esac; }   # the walks run the game from the scratch folder
@@ -156,6 +157,17 @@ part_reverse() {
     grep -q "ring-loop" "$work/user/race_records_tracks2.dat" 2>/dev/null || fail "reverse: the record is not kept under ring-loop"
 }
 
+# a piece made in Studio holds one art, no mirror's (_M01.FAM): the page offers Mirror all the same, and the race takes the art there is
+part_mirror() {
+    user_in
+    find "$work/user/mods/dune-run/SIMDATA/NTRACKFM" -delete   # --template's: a track drawn in Studio has the midday art alone
+    section page;    add "$to_game_mode,$single,$(wait_for card=16),$(click 400 320),$(wait_for screen=track_page)"
+    section mirror;  add "300:RIGHT,$(wait_for 'tpage=0 1000'),$(click 65 457),$(wait_for 'card=16 MIRROR'),$(click 56 453)"
+    section results; add "0:WAIT:mark:race_over:300,0:ELSE:ESC:3,$(wait_for results=segment)"
+    extra="TNFS_AUTOPILOT=1 TNFS_LAPS=1 TNFS_CLOCK_RATE=8" walk || { fail "mirror: the piece did not race mirrored: $(log | grep "could not start\|track_viewer: " | head -3)"; return; }
+    log | grep -q "^finish: 0=" || fail "mirror: the race did not finish"
+}
+
 part_best_times() {
     user_in
     # the card's click opens the track's page, its BEST TIMES (the footer's right) the records by id
@@ -171,7 +183,7 @@ part_best_times() {
 
 for part in $parts; do
     case $part in
-    central|race|card|page|best_times|reverse) "part_$part" ;;
+    central|race|card|page|best_times|reverse|mirror) "part_$part" ;;
     *) echo "FAIL: no part $part" >&2; exit 2 ;;
     esac
 done
