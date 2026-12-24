@@ -32,7 +32,7 @@ typedef struct {
     char track[MOD_INI_ID_MAX + 1];
     TournamentTime time;
     TournamentWeather weather;
-    int laps;   /* 0: the track's own */
+    int laps;   /* 0: the original tournament's for the track */
     int mirror, reverse, rally;
 } TournamentRace;
 

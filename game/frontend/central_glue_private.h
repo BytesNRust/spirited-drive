@@ -193,6 +193,7 @@ extern TournamentCards cg_cards;
 void cg_cards_open(void);
 int cg_cup(void);             /* 1 when the card shows a tournament of the port's */
 void cg_cup_variants(void);   /* its race's mirror, rally and reverse on the track */
+const TrackSelectCup *cg_cup_screen(void);   /* the track screen's fixed conditions; NULL outside one */
 void cg_cup_standings(void *ctx, int32_t segment);
 int cg_cup_begin(void);       /* before a race: 1 when it is one of the port's tournaments' */
 void cg_cup_scored(void);     /* the race was scored */

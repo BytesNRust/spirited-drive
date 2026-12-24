@@ -8,16 +8,17 @@
 #include <stdlib.h>
 #include <string.h>
 
-enum { CARS = 8, CIRCUIT = 3, VEGAS = 8, HIDDEN = 9, REL_MAX = MOD_INI_ID_MAX + 32 };
+enum { CARS = 8, CIRCUIT = 3, VEGAS = 8, HIDDEN = 9, SHORT_FIRST = 4, SHORT_LAPS = 6, LONG_LAPS = 8, REL_MAX = MOD_INI_ID_MAX + 32 };
 
 /* the game's own, written as a player's file is */
 static const struct {
     const char *id, *text;
 } OWN[] = {
-    { "circuit-masters", "name=Circuit Masters\norder=fixed\nrace=rusty time=dusk\nrace=autumn reverse\nrace=burnt mirror\n"
-                         "race=vertigo weather=fog\nrace=transtropolis\n" },
-    { "dust-devil-rally", "name=Dust Devil Rally\nrace=rusty rally\nrace=autumn rally\nrace=burnt rally\nrace=vertigo rally\nrace=transtropolis rally\n" },
-    { "midnight-cup", "name=Midnight Cup\nrace=city time=night\nrace=coastal time=night\nrace=transtropolis time=night\n" },
+    { "circuit-masters", "name=Circuit Masters\norder=fixed\nrace=rusty time=dusk laps=8\nrace=autumn reverse laps=6\nrace=burnt mirror laps=6\n"
+                         "race=vertigo weather=fog laps=6\nrace=transtropolis laps=6\n" },
+    { "dust-devil-rally", "name=Dust Devil Rally\nrace=rusty rally laps=8\nrace=autumn rally laps=6\nrace=burnt rally laps=6\n"
+                          "race=vertigo rally laps=6\nrace=transtropolis rally laps=6\n" },
+    { "midnight-cup", "name=Midnight Cup\nrace=city time=night\nrace=coastal time=night\nrace=transtropolis time=night laps=6\n" },
 };
 enum { OWN_COUNT = sizeof OWN / sizeof OWN[0] };
 
@@ -77,6 +78,14 @@ static int listed(const char (*list)[MOD_INI_ID_MAX + 1], int n, const char *id)
     for (int i = 0; i < n; i++)
         if (strcmp(list[i], id) == 0) return 1;
     return 0;
+}
+
+int tournament_race_laps(const TournamentRace *r)
+{
+    const int track = stock_track_of_id(r->track);
+    if (track < CIRCUIT) return 0;
+    if (r->laps != 0) return r->laps;
+    return track >= SHORT_FIRST && track < VEGAS ? SHORT_LAPS : LONG_LAPS;   /* race_settings.c's middle race, the original tournament's */
 }
 
 int tournament_car_eligible(const TournamentIni *t, int car)

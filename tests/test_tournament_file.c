@@ -145,8 +145,37 @@ static void test_the_cars_that_may_enter(void)
     CHECK(!tournament_car_eligible(&two, 1));
 }
 
+/* a circuit's laps are the tournament's: its file's, else the original tournament's (6 on the short circuits, 8 on the rest), never the player's */
+static void test_a_race_has_its_laps(void)
+{
+    static const struct {
+        const char *text;
+        int laps;
+    } CASES[] = { { "name=A\nrace=rusty laps=3\n", 3 }, { "name=A\nrace=rusty\n", 8 }, { "name=A\nrace=autumn\n", 6 }, { "name=A\nrace=transtropolis\n", 6 },
+                  { "name=A\nrace=vegas\n", 8 }, { "name=A\nrace=city\n", 0 } };
+    for (int i = 0; i < 6; i++) {
+        const TournamentIni t = of(CASES[i].text);
+        CHECK_EQ_INT(tournament_race_laps(&t.race[0]), CASES[i].laps);
+    }
+}
+
+/* the game's own tournaments say their laps on every circuit */
+static void test_our_tournaments_write_their_laps(void)
+{
+    static const char *const OURS[] = { "circuit-masters", "dust-devil-rally", "midnight-cup" };
+    for (int i = 0; i < 3; i++) {
+        TournamentIni t;
+        char why[96];
+        CHECK(tournament_load(OURS[i], &t, why, sizeof why));
+        for (int r = 0; r < t.races; r++)
+            CHECK((t.race[r].laps != 0) == (stock_track_of_id(t.race[r].track) >= 3));
+    }
+}
+
 int main(void)
 {
+    test_a_race_has_its_laps();
+    test_our_tournaments_write_their_laps();
     snprintf(base, sizeof base, "%s/tnfs_tournament_file_test_%d", getenv("TMPDIR") ? getenv("TMPDIR") : "/tmp", (int)getpid());
     snprintf(pref, sizeof pref, "%s/pref", base);
     mkdir(base, 0777);

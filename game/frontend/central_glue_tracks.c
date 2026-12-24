@@ -61,7 +61,7 @@ void cg_track_select(void *ctx)
                              extras.variant_time,   /* port: variants as entries */
                              port_settings_profile() == PROFILE_RESTOMOD, &weather, port_light_effects() ? &light_time : NULL, reverse_offered ? &reverse : NULL,
                              port_records_unified() ? &laps : NULL, variant_switches_on(), cg_cup() || (tournament && tournament_variants_locked(cg_g.races)),
-                             choice.variant_mirror, choice.variant_rally, NULL, cg_lunar_list_of() };
+                             choice.variant_mirror, choice.variant_rally, NULL, cg_lunar_list_of(), cg_cup_screen() };
     int lunar = track_pick_lunar();   /* port (dep59 Lunar L5): the screen's entry, Lunar among them */
     plus.lunar = plus.lunar_list != TRACK_LIST_LUNAR_NEVER ? &lunar : NULL;
     const int was_weather = weather, was_light_time = light_time;

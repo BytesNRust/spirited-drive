@@ -84,6 +84,20 @@ typedef struct TrackSelectInputs {
                               * standard edition, the original's 0..7 and Lost Vegas when it is on */
 } TrackSelectInputs;
 
+/* port: the race of a Restomod tournament run on a track: its number (from 1) of `races`, and its conditions (weather a WEATHER_*, light_time a
+ * LIGHT_TIME_*, laps 0 on a stage) */
+typedef struct {
+    int number, races, laps, weather, light_time, mirror, rally, reverse;
+} TrackSelectRace;
+
+/* port: a Restomod tournament's fixed conditions: the screen shows the race's, shaded; none turns, lights or is walked, and the caller's
+ * weather, light_time and laps are left as they are (variant_m, variant_r and reverse are set to the race's) */
+typedef struct {
+    const char *name;                                                  /* the tournament's, in capitals */
+    int (*race)(void *ctx, int track, TrackSelectRace *out);           /* 0: not a track of the tournament's */
+    void *ctx;
+} TrackSelectCup;
+
 /* port: a track's variants as entries of their own, right after it: Prev and Next step through the track, its mirror
  * (when `unlock_m`) and its rally (when `unlock_r`), setting the flags the race reads. Not in a tournament, and not
  * on Lost Vegas. */
@@ -122,6 +136,7 @@ typedef struct TrackSelectPlus {
      * the rally, by day and clear. lunar_list is the list's (track_list.h's TRACK_LIST_LUNAR_*) the arrows walk with it. */
     int *lunar;
     int lunar_list;
+    const TrackSelectCup *cup;   /* port: non-NULL in one of our tournaments */
 } TrackSelectPlus;
 
 /* port (dep59 Lunar L5): the track screen's bank for Lunar Springs, "tracksel/<this>.qfs": no file, the moon's made art (lunar_art.h)
