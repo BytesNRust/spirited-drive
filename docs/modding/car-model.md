@@ -196,6 +196,10 @@ What an importer has to turn a model into, measured by `tests/test_car_import_la
 
   `car import --raw` keeps a bank that is the donor's entries with bitmaps of its own after them.
 
+## Pop-up headlights
+
+An object named `popup` in the model (`o popup` in an OBJ) is the lid of pop-up headlights, modelled raised: `car import` folds it on its hinge (its rearmost vertex) into the car and keeps the raise as offsets, as Section A keeps the wheels' turn. The race raises it in half a second when the head lights come on and lowers it 5 seconds after they go off, so by day it is down except in a tunnel; it changes the look only. Its lamps are the mask's *Pop-up headlight* class (`docs/modding.md`): they light only with the lids up. A car with a `popup` object and no such lamps keeps its lids down. In the Studio's Preview, **Headlights up** (`--lights up`) shows them raised.
+
 ## Wheels from one picture
 
 `tnfs-studio car import ... --wheel FILE.png [--wheel-size PERCENT]` takes one picture of a wheel, filling it (the tyre's edge at the picture's edges), and makes the rest of the car's wheels from it, as the CD's cars have them: the four tyre frames `tyr1..tyr4` the race picks by speed (still; swirled; the swirl turned on a little; swirled into rings), the dark disc on the inner side of each wheel (`circ`) and the dark wall across each axle that is the tyre seen from behind (`shad`), both copied from the donor and laid on the model's wheels. `--wheel-size` (50 to 150) makes the wheels bigger or smaller, still on the ground. Without `--wheel` the donor's wheels' pictures stay.
@@ -222,6 +226,7 @@ The card's `interior=` and `glass=` lines say what was chosen. Need for Speed II
 - its name, from the disc's `fedata.eng` (`--name` overrides it);
 - its pictures: up to eight of the disc's showroom photos (`FEDATA/ART/SHOWCASE`) as `photos=`, the first also as `card.png`; a car the disc has none of keeps a plain card;
 - double-sided surfaces such as rear wings are drawn after the body;
+- the pop-up headlights of a car that has them (its "high headlights" parts), as a `popup` object with their lamps marked ("Pop-up headlights", above);
 - its physics from `carp.txt`: mass, torque curve, redline, gear ratios and shift points, drive and brake shares, ABS, wheelbase and top speed;
 - its engine (under load and off the throttle) and its gear change, from its `car.bnk`, as `engine.wav`, `engine_off.wav` and `shift.wav`; a car with no bank, or one that cannot be read, sounds like the donor;
 - its grip, steering, brakes' strength, horn and dashboard are the donor's (`--donor`, default the Viper), and so is the way a computer driver takes it.
