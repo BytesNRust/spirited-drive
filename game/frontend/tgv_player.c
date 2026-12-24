@@ -21,7 +21,6 @@ enum {
     CHUNK_HEADER = 8,
     SCREEN_W = 320, SCREEN_H = 200,  /* 004423d4's clip (0047383c 0, 0x140, 0, 0xc8) */
     PER_SECOND = 15,                 /* 00441f18: the 100 Hz clock x 15 / 100 */
-    SLACK = 8,                       /* the decoder reads a dword past a frame's codes */
     EACS_HEADER = 0x20, EACS_TYPE = 0xb, EACS_SAMPLES = 0xc, NO_TYPE = 0xff
 };
 
@@ -175,13 +174,13 @@ int tgv_player_play(const char *path)
         port_log("tgv_player: no movie %s\n", path);
         return 0;
     }
-    uint8_t *file = malloc(size + SLACK);
+    uint8_t *file = malloc(size + TGV_SLACK);
     TgvState *s = tgv_open();
     uint8_t *sound = NULL;
     size_t sound_size = 0;
     int skipped = 0;
     if (file != NULL && s != NULL) {
-        memcpy(file, data, size), memset(file + size, 0, SLACK);
+        memcpy(file, data, size), memset(file + size, 0, TGV_SLACK);
         if (walk(file, size, &sound, &sound_size)) {
             if (sound != NULL) menu_audio_movie_sound(sound, sound_size);
             port_log("mark:movie=%s\n", path);   /* port: a headless walk can tell the order of what the game shows */

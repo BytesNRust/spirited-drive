@@ -127,7 +127,7 @@ static int frame_decode(TgvState *s, const uint8_t *frame, size_t size)
     const int32_t w = s->width, h = s->height;
     s->moves = (int32_t)u16_at(frame + AT_A), s->copies = (int32_t)u16_at(frame + AT_B);
     s->twos = (int32_t)u16_at(frame + AT_C), s->code_bits = (int32_t)u16_at(frame + AT_D);
-    if (!frame_work(s)) return 0;
+    if (s->code_bits > TGV_MOST_CODE_BITS || !frame_work(s)) return 0;
     const uint32_t move_bytes = (((uint32_t)s->moves * 2 * MOVE_BITS + 31) & ~31u) >> 3;
     const int32_t blocks = (int32_t)((uint32_t)w * (uint32_t)h) >> 4;
     const uint32_t code_bytes = (((uint32_t)s->code_bits * (uint32_t)blocks + 31) & ~31u) >> 3;

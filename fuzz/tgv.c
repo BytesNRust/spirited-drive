@@ -3,6 +3,7 @@
 #include "fuzz/fuzz.h"
 #include "game/frontend/tgv_frame.h"
 
+#include <stdlib.h>
 #include <string.h>
 
 enum { FRAMES = 32 };
@@ -23,7 +24,11 @@ int LLVMFuzzerTestOneInput(const uint8_t *data, size_t size)
         size_t end = at + 4;
         while (end < size && !tag_at(data + end, size - end)) end++;
         if (end > size) end = size;
-        (void)tgv_decode(s, data + at, end - at);
+        uint8_t *const frame = calloc(1, end - at + TGV_SLACK);   /* the slack the player keeps past a frame */
+        if (frame == NULL) break;
+        memcpy(frame, data + at, end - at);
+        (void)tgv_decode(s, frame, end - at);
+        free(frame);
         at = end;
     }
     tgv_close(s);
