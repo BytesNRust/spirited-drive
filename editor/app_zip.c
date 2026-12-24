@@ -170,7 +170,7 @@ int app_zip_to_show(const App *a, char *out, size_t cap)
 
 static int tweak_working(const App *a)
 {
-    return a->zip_ask == APP_ZIP_PACKING || a->zip_ask == APP_ZIP_CHECKING || a->zip_ask == APP_ZIP_APPLYING;
+    return a->zip_ask == APP_ZIP_PACKING || a->zip_ask == APP_ZIP_CHECKING || a->zip_ask == APP_ZIP_APPLYING || a->zip_ask == APP_ZIP_REFRESHING;
 }
 
 int app_zip_busy(const App *a)

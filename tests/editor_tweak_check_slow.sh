@@ -15,6 +15,10 @@ stopped() { grep -E "stopped( the window)? for ([4-9]|[1-9][0-9])" "$work/log"; 
 
 run "ui-click:door_tweak,ui-click:tweak_tab_track,ui-click:tweak_row_CY1,ui-click:tweak_open,sun:120,30,70,save" || fail "no tweak to check: $(tail -5 "$work/log")"
 
+# the panel's own making of the tweak (as it first shows) is off the window's thread too
+TNFS_JOB_SLOW_MS=4000 TNFS_STATUS_STALLS=1 run "tweak-open-row:CY1,ui-hover:zip_preparing,0.5,patience:600,status" || fail "the Tweak panel over a slow disk: $(tail -5 "$work/log")"
+stopped && fail "the window stopped drawing while the Tweak panel made the tweak"
+
 TNFS_JOB_SLOW_MS=4000 TNFS_STATUS_STALLS=1 run "tweak-open-row:CY1,ui-click:tweak_check,ui-hover:zip_preparing,0.5,patience:60,print-check" || fail "Check over a slow disk: $(tail -5 "$work/log")"
 grep -q '^check: No problems | green$' "$work/log" || fail "the bar does not say the tweak passed: $(grep check: "$work/log")"
 stopped && fail "the window stopped drawing while the tweak was checked"

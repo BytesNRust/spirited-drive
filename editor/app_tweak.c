@@ -6,6 +6,8 @@
 #include "tweak.h"
 #include "library.h"
 
+#include <SDL3/SDL_timer.h>
+
 #include <stdio.h>
 #include <string.h>
 #include <time.h>
@@ -347,6 +349,24 @@ int app_tweak_apply_answer(App *a, int replace)
     snprintf(base, sizeof base, "%s/tweaks/%s/studio/base.txt", a->workspace, a->tweak_id);
     remove(base);
     return apply_now(a);
+}
+
+static void refresh_work(void *arg)
+{
+    app_job_slow();
+    (void)app_tweak_refresh((App *)arg);   /* tweak_why says what went wrong */
+}
+
+/* a quick disk answers before the frame is drawn: no dialog then */
+void app_tweak_refresh_start(App *a)
+{
+    if (!app_job_start(&a->zip_job, refresh_work, a)) {
+        (void)app_tweak_refresh(a);
+        return;
+    }
+    a->zip_ask = APP_ZIP_REFRESHING;
+    for (int ms = 0; ms < 100 && app_job_running(&a->zip_job); ms += 2) SDL_Delay(2);
+    if (!app_job_running(&a->zip_job)) a->zip_ask = APP_ZIP_NONE;
 }
 
 static void check_work(void *arg)
