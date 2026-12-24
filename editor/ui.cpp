@@ -561,7 +561,7 @@ void ui_frame(SDL_Renderer *ren, App *a)
             light_panel(a);
         }
         app_track_masks_load(a);   // the masks of an own track: scanned and made from the PSDs once per open, and again when a PSD is saved
-        app_track_masks_poll(a);
+        if (!app_zip_busy(a)) app_track_masks_poll(a);
         if (panel_open(PANEL_TRACK_MASKS)) track_masks_panel(a, track_mask_texture(ren, a));
         if (track_edit_done()) app_track_commit(a);
     } else if (a->kind == APP_KIND_CAR) {   // a car has a dock space of its own: each kind keeps its layout
@@ -623,7 +623,7 @@ void ui_frame(SDL_Renderer *ren, App *a)
             if (panel_open(PANEL_KIT_SKY)) kit_sky_panel(a);
             if (panel_open(PANEL_GAMEPLAY)) gameplay_panel(a);
             app_track_masks_load(a);   // the masks of the stage on show: scanned and made from the PSDs once, and again when a PSD is saved
-            app_track_masks_poll(a);
+            if (!app_zip_busy(a)) app_track_masks_poll(a);
             if (panel_open(PANEL_TRACK_MASKS)) track_masks_panel(a, track_mask_texture(ren, a));
             a->light_step = strcmp(step_nav_active(a), "Light") == 0;
             if (a->light_step && panel_open(PANEL_LIGHT)) {   // the Light step only: opening it is what makes a stage's light file
@@ -647,7 +647,7 @@ void ui_frame(SDL_Renderer *ren, App *a)
         }
         if (a->original_dir[0] != '\0') {   // before any photo of this frame starts: they show the PNGs these two leave
             app_track_masks_load(a);   // the masks of an original track: scanned and made from the PSDs once per open
-            app_track_masks_poll(a);   // and again when a PSD is saved
+            if (!app_zip_busy(a)) app_track_masks_poll(a);   // and again when a PSD is saved
         }
         if (a->confirm == APP_ACT_NONE) light_shortcuts(a);
         if (panel_open(PANEL_LIGHT)) light_panel(a);

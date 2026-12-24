@@ -46,6 +46,7 @@ int app_zip_write(App *a);   /* refused while a file of the table is not on the 
 int app_zip_write_start(App *a);
 int app_zip_poll(App *a);
 void app_zip_close(App *a);
+int app_zip_busy(const App *a);   /* 1 while the zip's thread reads or writes the project: nothing else may change or build it */
 /* Changes > Compare of a kit car, a whole track or an import (app_zip.c): built as Deliver > Zip builds it, then the table's files that are not the CD's unchanged are kept in App::compare. No window, no zip. */
 int app_zip_compare(App *a);
 void app_compare_clear(App *a);
