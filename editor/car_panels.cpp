@@ -107,7 +107,7 @@ void police_row(App *a, const CarEditProblem *problems, int count)
     ui_probe("police_car");
     if (bad) ImGui::PopStyleColor();
     ImGui::SameLine();
-    help_marker("In the game the police leave a player who drives a police car alone. In a Pursuit race they still chase the rival.");
+    help_marker("In the game the police leave a player who drives a police car alone.");
 }
 
 void word_row(App *a, int field, const char *none, const char *const *words, int word_count, const CarEditProblem *problems, int count)

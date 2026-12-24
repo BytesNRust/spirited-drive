@@ -183,8 +183,8 @@ static StartScreen start_stepped(StartScreen now, int step)
     return START_ORDER[(at + step + 3) % 3];
 }
 
-/* port: the one Police row over two keys: 0 Off (no_police), 1 Original, 2 Pursuit */
-static int police_of(const PortExtras *e) { return e->no_police ? 0 : e->pursuit ? 2 : 1; }
+/* port: the Police row: 0 Off (no_police), 1 Original */
+static int police_of(const PortExtras *e) { return e->no_police ? 0 : 1; }
 
 /* port: the installed police cars' numbers, lowest first; how many there are */
 static int police_cars(int16_t out[CAR_ADDED_MAX])
@@ -230,7 +230,7 @@ static void value(PortExtras *e, int16_t unlock, int row, char out[16])
     static const char *const PAINT_SHINE[3] = { "Off", "Soft", "Full" };   /* PAINT_SHINE_*'s order */
     static const char *const DIFFICULTY[3] = { "Easy", "Original", "Hard" };
     static const char *const TRAFFIC[3] = { "Original", "Less", "None" };   /* TRAFFIC_AMOUNT_*'s order */
-    static const char *const POLICE[3] = { "Off", "Original", "Pursuit" };   /* police_of's order */
+    static const char *const POLICE[2] = { "Off", "Original" };   /* police_of's order */
     static const char *const GRAVITY[3] = { "Off", "Lunar Springs", "All Tracks" };   /* LunarGravity's order */
     static const char *const SHARING[3] = { "Off", "Only updates", "Usage data" };
     const int *const flag = flag_of(e, row);
@@ -451,8 +451,7 @@ static void change(Page *p, PortExtras *e, int16_t *unlock, int step, const Extr
     else if (row == ROW_DIFFICULTY) e->difficulty = (e->difficulty + step + 3) % 3;
     else if (row == ROW_TRAFFIC) e->traffic_amount = (e->traffic_amount - step + 3) % 3;   /* rightwards: more of it */
     else if (row == ROW_POLICE) {
-        const int to = (police_of(e) + step + 3) % 3;
-        e->no_police = to == 0, e->pursuit = to == 2;
+        e->no_police = (police_of(e) + step + 2) % 2 == 0;
     }
     else if (row == ROW_POLICE_CAR) police_car_stepped(e, step);
     else if (row == ROW_BODY_SHINE) e->paint_shine = (e->paint_shine + step + 3) % 3;

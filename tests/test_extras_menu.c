@@ -851,7 +851,7 @@ static int y_drawn(const Fake *f, const char *text)
     return -1000;
 }
 
-/* Traffic goes None, Less, Original rightwards (Original -> Left is Less) and Police goes Off, Original, Pursuit; Done saves both */
+/* Traffic goes None, Less, Original rightwards (Original -> Left is Less) and Police goes Off, Original; Done saves both */
 static void test_traffic_and_police_rows(void)
 {
     Rig r;
@@ -896,23 +896,21 @@ static void test_traffic_and_police_rows(void)
     CHECK_EQ_INT(p.fake.saved.no_police, 1);
     CHECK(shown(&p.fake, "Police"));
 
-    Rig chase;                                             /* and Right is the pursuit */
+    Rig two;                                               /* Right from Original is Off too: there is no third value */
     int k4[48] = {0};
     int u = keys_to_row(k4, ROW_POLICE);
     k4[u++] = RIGHT;
     u = finish_downs(k4, u, ROW_POLICE);
     k4[u++] = ENTER;
-    setup(&chase);
-    run(&chase, k4, u);
-    CHECK_EQ_INT(chase.e.no_police, 0);
-    CHECK_EQ_INT(chase.e.pursuit, 1);
-    CHECK_EQ_INT(chase.fake.saved.pursuit, 1);
-    CHECK(shown(&chase.fake, "Pursuit"));
+    setup(&two);
+    run(&two, k4, u);
+    CHECK_EQ_INT(two.e.no_police, 1);
+    CHECK_EQ_INT(two.e.pursuit, 0);
+    CHECK(!shown(&two.fake, "Pursuit"));
 
-    Rig round;                                             /* three steps come back to the original's */
+    Rig round;                                             /* two steps come back to the original's */
     int k5[48] = {0};
     int w = keys_to_row(k5, ROW_POLICE);
-    k5[w++] = RIGHT;
     k5[w++] = RIGHT;
     k5[w++] = RIGHT;
     w = finish_downs(k5, w, ROW_POLICE);
