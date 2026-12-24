@@ -82,6 +82,7 @@ static void make_mask(int which, const char *name, const FshEntry *e, int class_
     memset(mask, CAR_MASK_MATTE, (size_t)w * h);
     for (int i = 10; i < 20 && i < w * h; i++) mask[i] = (uint8_t)class_at_ten;   /* ten texels in the first row */
     snprintf(masks[which].name, sizeof masks[which].name, "%s", name);
+    png_free(masks[which].png);   /* the class's mask before this one */
     CHECK(car_mask_write(mask, w, h, &masks[which].png, &masks[which].len));
     free(mask);
 }
@@ -209,7 +210,6 @@ static void run(const char *root)
     drive_lamps_clear(0);
 
     /* a police car's lamps: lit while it chases, whatever the light; back to the day's texels when the chase ends */
-    png_free(masks[0].png);
     make_mask(0, "rsid", &rsid, CAR_MASK_POLICE_LEFT);
     CHECK_EQ_INT(drive_lamps_find(0, "P911", cfm, size), 20);
     drive_lamps_arm();
