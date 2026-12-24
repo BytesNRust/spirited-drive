@@ -175,7 +175,7 @@ static int tweak_working(const App *a)
 
 int app_zip_busy(const App *a)
 {
-    return a->zip_ask == APP_ZIP_BUILDING || a->zip_ask == APP_ZIP_WRITING || tweak_working(a);
+    return a->zip_ask == APP_ZIP_BUILDING || a->zip_ask == APP_ZIP_WRITING || tweak_working(a) || a->build_again != NULL;
 }
 
 void app_zip_close(App *a)

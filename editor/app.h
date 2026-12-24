@@ -352,6 +352,13 @@ typedef struct App {
     int tweak_job;               /* APP_TWEAK_* */
     AppCreate create;
     AppOpening opening;
+    AppJob build_job;            /* app_build_async: the build of a whole or imported track, off the window's thread */
+    void (*build_again)(struct App *a);   /* what goes on once build_job has ended; NULL: no such build */
+    int build_fresh;             /* set while build_again runs: what it asks to be built is */
+    int build_ok, build_masks;   /* what build_job did, with build_why when not */
+    char build_why[APP_MSG];
+    int drive_from_stage;        /* Drive's choice of start while its build runs */
+    unsigned drive_from_node;
     AppJob zip_job;
     int zip_tabling;             /* zip_job makes the table (and builds a whole track first), from zip_base */
     ProvenanceBase *zip_base;    /* the CD files the table is set against */

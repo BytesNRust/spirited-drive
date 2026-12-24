@@ -482,7 +482,10 @@ int steps_at_once(App *a, const char *name, const double *arg)
         if (kind < 0 || kind > 2 || !light_track_remove(&a->light.session.file, a->light.time, KIND[kind], 0, why, sizeof why)) return fprintf(stderr, "light-remove: %s\n", kind < 0 || kind > 2 ? "no such kind" : why), 0;
         return app_light_touch(a), 1;
     }
-    if (strcmp(name, "light-drive") == 0) return app_light_drive(a);   /* the Track light window's Test drive button */
+    if (strcmp(name, "light-drive") == 0) {
+        const int ok = app_light_drive(a);
+        return ok && a->build_again != NULL ? app_build_wait(a) && app_light_drive_running(a) : ok;
+    }   /* the Track light window's Test drive button */
     if (strcmp(name, "drive-stop") == 0) return app_light_drive_stop(a), 1;
     if (strncmp(name, "light-weather:", 14) == 0) return app_light_set_weather(a, (int)arg[0]), 1;   /* light-weather:N: the test drive's weather (0 clear, 1 fog, 2 rain, 3 storm) */
     if (strcmp(name, "print-drive") == 0) {   /* the test drive: its state, track, time, node, weather, the scratch folder's copy of the light file, the status */
@@ -627,7 +630,9 @@ int steps_at_once(App *a, const char *name, const double *arg)
     }
     if (strncmp(name, "drive-night:", 12) == 0) return a->drive.night = arg[0] != 0, 1;   /* drive-night:N the dialog's Day / Night */
     if (strcmp(name, "drive-start") == 0) {   /* the dialog's Test drive: the game's command line printed once the pieces are installed */
-        if (!app_drive_start(a)) return fprintf(stdout, "drive: %s\n%s", a->status, a->settings_dialog ? "drive: Settings opened\n" : ""), 0;
+        int ok = app_drive_start(a);
+        if (ok && a->build_again != NULL) ok = app_build_wait(a) && car_race_busy(&a->race);
+        if (!ok) return fprintf(stdout, "drive: %s\n%s", a->status, a->settings_dialog ? "drive: Settings opened\n" : ""), 0;
         for (int i = 0; car_race_installing(&a->race) && i < 4000 && app_race_poll(a); ++i) usleep(5000);
         fprintf(stdout, "drive:");
         for (int i = 0; i < a->race.command.argc; ++i) fprintf(stdout, " %s", a->race.command.argv[i]);

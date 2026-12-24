@@ -268,6 +268,42 @@ static void zip_it(App *a, const char *dir)
     free(text), free(kept);
 }
 
+/* Install and Drive build the open imported track first: in a thread, so the window goes on drawing, and they go on once it has ended */
+static void build_off_the_thread(const char *dir)
+{
+    static App a;
+    char game[700], built[900];
+    snprintf(game, sizeof game, "%s", at("fake-tnfs"));
+    puts_to("fake-tnfs", "#!/bin/sh\nexit 0\n");
+    chmod(game, 0755);
+    app_begin(&a, game, at("player"), NULL);
+    CHECK(app_open_project(&a, dir), "opened: %s", a.status);
+    snprintf(a.export_src.cd, sizeof a.export_src.cd, "%s", at("cd"));
+    snprintf(built, sizeof built, "%s/build/pine-run.zip", dir);
+
+    remove(built);
+    CHECK(app_install(&a) && a.build_again != NULL && !app_install_busy(&a) && strstr(a.status, "building") != NULL, "Install builds first, off the window's thread: %s", a.status);
+    CHECK(app_zip_busy(&a), "no edit reaches the project while it is read");
+    CHECK(!app_install(&a) && strstr(a.status, "being built") != NULL, "one build at a time: %s", a.status);
+    app_job_wait(&a.build_job);
+    CHECK(access(built, F_OK) == 0, "the zip is made by the thread");
+    app_build_poll(&a);
+    CHECK(a.build_again == NULL && app_install_busy(&a), "then installed: %s", a.status);
+    while (app_install_poll(&a)) usleep(5000);
+
+    CHECK(app_drive_open(&a), "Drive opens: %s", a.status);
+    snprintf(a.drive.track, sizeof a.drive.track, "%s", strrchr(dir, '/') + 1);
+    a.drive.track_own = DRIVE_WORKSPACE;
+    remove(built);
+    CHECK(app_drive_start(&a) && a.build_again != NULL && !car_race_busy(&a.race), "Drive builds first: %s", a.status);
+    app_job_wait(&a.build_job);
+    app_build_poll(&a);
+    CHECK(a.build_again == NULL && car_race_busy(&a.race), "then the game runs: %s", a.status);
+    car_race_stop(&a.race);
+    car_race_free(&a.race);
+    app_free(&a);
+}
+
 /* what the player does in Studio with the imported project: open it, look at its card and limits, build it; it has no road to edit */
 static void in_studio(const char *dir)
 {
@@ -373,6 +409,7 @@ static void check_stage(const Aw6Scan *s, const char *cd)
     fileset_free(&set);
 
     in_studio(dir);
+    build_off_the_thread(dir);
 
     char again[700];
     CHECK(import(entry(s, "tracks1/t01"), cd, again, sizeof again, why, sizeof why), "a second import: %s", why);

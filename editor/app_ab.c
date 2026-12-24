@@ -39,6 +39,8 @@ int app_ab_start(App *a)
     return 1;
 }
 
+static void ab_again(App *a) { (void)app_track_ab_start(a); }
+
 /* the track's clone or retouch at the Card step's picked node, then the CD's stage it came from at the same node (the two look the same until the road was changed) */
 int app_track_ab_start(App *a)
 {
@@ -61,7 +63,8 @@ int app_track_ab_start(App *a)
     const unsigned from = (unsigned)(a->kit_from < 0 ? 0 : a->kit_from), run_off = (unsigned)atoi(a->kit_info.run_off);
     const unsigned node = kit_reshape_built_node(list, from, (unsigned)plan->nodes, &built);
     free(list);
-    if (!app_build(a)) return 0;
+    const int b = app_build_async(a, ab_again);
+    if (b != APP_BUILT) return b == APP_BUILD_STARTED;
     app_ab_close(a);
     drive_choice_default(&a->drive);
     drive_choice_load(a->dir, &a->drive);   /* the Drive dialog's time of day */

@@ -184,7 +184,8 @@ void drive_dialog(App *a)
         ImGui::EndPopup();
         return;
     }
-    const bool busy = car_race_busy(&a->race) || app_install_busy(a);
+    const bool building = a->build_again != nullptr;   // said here: a second popup over this one would close it
+    const bool busy = car_race_busy(&a->race) || app_install_busy(a) || building;
     ImGui::BeginDisabled(busy);
     const DriveChoice before = a->drive;
     if (a->kind == APP_KIND_CAR) {   // editing a car: it is the one driven, on the track picked; editing a track, the other way round
@@ -213,11 +214,12 @@ void drive_dialog(App *a)
     ImGui::EndDisabled();
     if (app_drive_tested(a)) ImGui::TextColored(ImVec4(0.45f, 0.85f, 0.45f, 1.0f), "Tested: this build was driven to its end");
     state_line(a, "");
+    if (building) ImGui::Text("Building the track... %c", "|/-\\"[static_cast<int>(ImGui::GetTime() * 8.0) & 3]);
     ImGui::BeginDisabled(busy);
     if (ImGui::Button("Drive")) app_drive_start(a);
     ImGui::EndDisabled();
     ImGui::SameLine();
-    ImGui::BeginDisabled(!busy);
+    ImGui::BeginDisabled(!busy || building);
     if (ImGui::Button("Stop")) app_race_stop(a);
     ImGui::EndDisabled();
     ImGui::SameLine();
