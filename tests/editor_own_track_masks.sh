@@ -65,4 +65,10 @@ out=$(run --frames 20 "$dir" --steps "mask-select:$j,ui-focus:Track masks,ui-cli
 [ "$(head -c 4 "$dir/art-source/masks/$name2.psd" 2>/dev/null)" = 8BPS ] || fail "the clicked Create PSD did not make $name2.psd: $out"
 echo "$out" | grep -q "$name2.psd made in art-source/masks" || fail "the clicked Create PSD says nothing: $out"
 
+# a row with no PNG to lay over (a PSD with nothing painted, or one that cannot be read) still shows the game's texture, as a row with no mask does
+out=$(run --frames 20 "$dir" --steps "mask-select:$j,ui-focus:Track masks,ui-rect:tmask_picture" 2>&1) || fail "a not-painted PSD's row shows no picture: $out"
+printf 'not a psd' > "$dir/art-source/masks/$name2.psd"
+out=$(run --frames 20 "$dir" --steps "masks-print,mask-select:$j,ui-focus:Track masks,ui-rect:tmask_picture" 2>&1) || fail "an unreadable PSD's row shows no picture: $out"
+echo "$out" | grep -q "^mask $name2: .*unreadable" || fail "the junk PSD's row is not the unreadable state: $(echo "$out" | grep "^mask $name2:")"
+
 [ "$failures" = 0 ] || exit 1
