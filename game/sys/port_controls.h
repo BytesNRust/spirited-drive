@@ -87,12 +87,13 @@ typedef struct {
     int wheel_rotation;                  /* 180..900 degrees: the turn from lock to lock that is the full steer (0 counts as 360); 360. On a stick, under 360 is that share of its travel */
     int device_type;                     /* DeviceType: what the device in use is taken to be; DEVICE_AUTO, what SDL says */
     int ffb_strength;                    /* 0..200 %; 30: a wheel's force (past 100 lifts a weak wheel, softly pressed at the top: control_map_force) */
-    int rumble_strength;                 /* 0..100 %; 100: a pad's rumble (a file without it takes ffb_strength's, as before the two were apart) */
-    int ffb_road;                        /* 0..100 %: the road's surface shake, on top of the strength; 100 */
-    int ffb_impacts;                     /* 0..100 %: the kicks (cars, walls, knocked scenery, a crash's shake, the gear's thump), on top of the strength; 100 */
-    int ffb_steer;                       /* 0..100 %: a wheel's steering force (the aligning torque), on top of the strength; 100 */
-    int ffb_centring;                    /* 0..100 %: a wheel's centring spring, on top of the strength; 100 */
-    int ffb_slip;                        /* 0..100 %: a wheel's tyre slip vibration (lock, ABS, wheelspin, sliding), on top of the strength; 100 */
+    int ffb_min;                         /* 0..20 %: the least a wheel's force is, when it is not nothing (a gear wheel does not move under less); 0 */
+    int rumble_strength;                 /* 0..200 %; 100: a pad's rumble (a file without it takes ffb_strength's, as before the two were apart) */
+    int ffb_road;                        /* 0..200 %: the road's surface shake, on top of the strength; 100 */
+    int ffb_impacts;                     /* 0..200 %: the kicks (cars, walls, knocked scenery, a crash's shake, the gear's thump), on top of the strength; 100 */
+    int ffb_steer;                       /* 0..200 %: a wheel's steering force (the aligning torque), on top of the strength; 100 */
+    int ffb_centring;                    /* 0..200 %: a wheel's centring spring, on top of the strength; 100 */
+    int ffb_slip;                        /* 0..200 %: a wheel's tyre slip vibration (lock, ABS, wheelspin, sliding), on top of the strength; 100 */
     int ffb_invert;                      /* the directional forces mirrored left-right: -1 auto (a wheel only), 0 never, 1 always; -1 */
     PedalTune pedal[PEDAL_COUNT];        /* gas and brake: the axis sources' travel (a button or a hat stays all or nothing) */
     int custom;                          /* set by port_controls_load when a controls.cfg was read */
@@ -107,7 +108,7 @@ typedef struct {
  * is 0 (the original's pad has none) so that a pad without a controls.cfg behaves exactly as it did. */
 PortControls port_controls_defaults(void);
 /* "key=value" a line, keys steer, steer_left, steer_right, gas, brake, gear_up, gear_down, camera, handbrake, horn,
- * pause, view, deadzone, sensitivity, endstop, curve, speedsteer, ffb_strength, rumble_strength, ffb_road, ffb_impacts, ffb_steer, ffb_centring, ffb_slip, wheel_rotation, ffb_invert (0 or 1; absent is auto), gas_ and brake_ deadzone, endstop, linearity, invert; a source is button5, axis0 (a whole axis), axis5+ / axis2- (a
+ * pause, view, deadzone, sensitivity, endstop, curve, speedsteer, ffb_strength, rumble_strength, ffb_road, ffb_impacts, ffb_steer, ffb_centring, ffb_slip, ffb_min, wheel_rotation, ffb_invert (0 or 1; absent is auto), gas_ and brake_ deadzone, endstop, linearity, invert; a source is button5, axis0 (a whole axis), axis5+ / axis2- (a
  * half), hat0.8 (a hat's direction), with @rest after an axis and ~ before to invert, two separated by a comma.
  * Unknown keys and values out of range or malformed are ignored (the default stays); an empty value clears. */
 PortControls port_controls_parse(const char *text, size_t size);

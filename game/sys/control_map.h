@@ -87,6 +87,9 @@ const char *control_map_action_name(PortAction act);
 /* port: a force the game asks for, in percent (-100..100, or 0..100 for a rumble), scaled to `strength` percent (0..100,
  * clamped): 100 leaves it, 0 is nothing, 50 halves it; cut toward zero, never past 100 either way. */
 int control_map_force(int percent_game, int strength);
+/* port: a wheel's force level (-full..full) with the minimum force: a level of 0 stays 0, any other is lifted to `min_percent` of full at least, the rest of the range squeezed
+ * above it, so the top stays the top. */
+int control_map_min_force(int level, int min_percent, int full);
 /* 1 when a gas or brake pedal is bound to something this device (not a gamepad) has: the virtual pad then has its two pedal axes, however few the
  * device's own are. */
 int control_map_pedals_bound(const PortControls *c, int axes, int buttons, int hats);

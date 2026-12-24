@@ -1013,6 +1013,19 @@ static void test_binding_text_joins_the_sources(void)
     CHECK(strcmp(control_map_action_name(ACT_STEER), "Analog steering") == 0);
 }
 
+/* a gear wheel does not move under a small force: the minimum force lifts every non-zero level to it, the rest keeps its order up to the full level */
+static void test_the_minimum_force_lifts_the_weak_levels(void)
+{
+    CHECK_EQ_INT(control_map_min_force(0, 20, 1000), 0);        /* nothing stays nothing */
+    CHECK_EQ_INT(control_map_min_force(1, 0, 1000), 1);         /* no minimum: as it is */
+    CHECK_EQ_INT(control_map_min_force(-500, 0, 1000), -500);
+    CHECK_EQ_INT(control_map_min_force(1, 20, 1000), 200);
+    CHECK_EQ_INT(control_map_min_force(-1, 20, 1000), -200);    /* the side stays */
+    CHECK_EQ_INT(control_map_min_force(500, 20, 1000), 600);
+    CHECK_EQ_INT(control_map_min_force(1000, 20, 1000), 1000);  /* the top stays the top */
+    CHECK_EQ_INT(control_map_min_force(-1000, 20, 1000), -1000);
+}
+
 static void test_force_strength_scales_the_games_level(void)
 {
     CHECK_EQ_INT(control_map_force(80, 100), 80);     /* 100 % leaves the level as it is */
@@ -1183,6 +1196,7 @@ static void test_known_wheels_by_id(void)
 
 int main(void)
 {
+    test_the_minimum_force_lifts_the_weak_levels();
     test_force_strength_scales_the_games_level();
     test_source_names();
     test_binding_text_joins_the_sources();

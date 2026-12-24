@@ -70,6 +70,7 @@ static void check_same(const PortControls *a, const PortControls *b)
     CHECK_EQ_INT(a->ffb_steer, b->ffb_steer);
     CHECK_EQ_INT(a->ffb_centring, b->ffb_centring);
     CHECK_EQ_INT(a->ffb_slip, b->ffb_slip);
+    CHECK_EQ_INT(a->ffb_min, b->ffb_min);
     CHECK_EQ_INT(a->wheel_rotation, b->wheel_rotation);
 }
 
@@ -123,7 +124,7 @@ static void test_round_trip(void)
     c.bind[ACT_GEAR_UP][0] = (ControlSource){ SRC_NONE, 0, 0, 0 };                    /* cleared */
     c.deadzone = 25, c.sensitivity = 150, c.endstop = 70, c.curve = CURVE_SOFT, c.speedsteer = 30, c.ffb_strength = 40, c.rumble_strength = 70;
     c.ffb_road = 60, c.ffb_impacts = 20, c.wheel_rotation = 540;
-    c.ffb_steer = 80, c.ffb_centring = 35, c.ffb_slip = 0;
+    c.ffb_steer = 180, c.ffb_centring = 35, c.ffb_slip = 0, c.ffb_min = 12;
     c.pedal[PEDAL_GAS] = (PedalTune){ 8, 90, 150, 0 };
     c.pedal[PEDAL_BRAKE] = (PedalTune){ 0, 75, 100, 1 };
     char text[2048];
@@ -150,7 +151,13 @@ static void test_the_wheel_force_rows_in_the_file(void)
     CHECK_EQ_INT(c.ffb_steer, 55);
     CHECK_EQ_INT(c.ffb_centring, 0);
     CHECK_EQ_INT(c.ffb_slip, 20);
-    const char *wild = "ffb_steer=300\nffb_centring=-5\nffb_slip=101\n";
+    const char *wild = "ffb_steer=300\nffb_centring=-5\nffb_slip=201\n";
+    const char *high = "ffb_steer=200\nffb_centring=150\nffb_slip=101\nrumble_strength=200\nffb_road=120\nffb_impacts=180\nffb_min=20\n";   /* every effect goes to 200 %, the minimum force to 20 */
+    c = port_controls_parse(high, strlen(high));
+    CHECK(c.ffb_steer == 200 && c.ffb_centring == 150 && c.ffb_slip == 101 && c.rumble_strength == 200 && c.ffb_road == 120 && c.ffb_impacts == 180 && c.ffb_min == 20);
+    CHECK_EQ_INT(d.ffb_min, 0);
+    const char *over = "ffb_min=21\n";
+    CHECK_EQ_INT(port_controls_parse(over, strlen(over)).ffb_min, 0);
     c = port_controls_parse(wild, strlen(wild));
     CHECK_EQ_INT(c.ffb_steer, 100);
     CHECK_EQ_INT(c.ffb_centring, 100);   /* a negative one is no number to take: the default stays */
@@ -199,7 +206,7 @@ static void test_rumble_strength_in_the_file(void)
     CHECK_EQ_INT(c.rumble_strength, 100);
     CHECK_EQ_INT(c.ffb_road, 100);   /* a file from before the two effect groups: both in full */
     CHECK_EQ_INT(c.ffb_impacts, 100);
-    const char *groups = "ffb_road=101\nffb_impacts=0\n";
+    const char *groups = "ffb_road=201\nffb_impacts=0\n";
     c = port_controls_parse(groups, strlen(groups));
     CHECK_EQ_INT(c.ffb_road, 100);
     CHECK_EQ_INT(c.ffb_impacts, 0);

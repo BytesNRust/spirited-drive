@@ -2524,6 +2524,7 @@ foreach(name wheel_forces replay_fine fine_queue fine_steer added_gallery_tints 
     target_compile_definitions(test_car_kit_banks PRIVATE TNFS_SOURCE_DIR="${CMAKE_SOURCE_DIR}")
     target_compile_definitions(test_car_paint_cfm PRIVATE TNFS_SOURCE_DIR="${CMAKE_SOURCE_DIR}")
     target_compile_definitions(test_car_black_paint PRIVATE TNFS_SOURCE_DIR="${CMAKE_SOURCE_DIR}")
+    target_compile_options(test_controls_plus PRIVATE -fno-inline)   # its many tests' Runs, inlined into main, overflow the stack under a sanitizer
     target_compile_definitions(test_car_flat_paint PRIVATE TNFS_SOURCE_DIR="${CMAKE_SOURCE_DIR}")
     target_compile_definitions(test_car_livery_unlamp PRIVATE TNFS_SOURCE_DIR="${CMAKE_SOURCE_DIR}")
     target_compile_definitions(test_car_mask_class PRIVATE TNFS_SOURCE_DIR="${CMAKE_SOURCE_DIR}")

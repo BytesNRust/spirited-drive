@@ -326,7 +326,7 @@ int32_t drive_joy_forces_test(const PortControls *c, int32_t step)
         else platform_forces_close();
         return 1;
     }
-    if (step == 0 && !platform_forces_open(start.found ? start.device : 0)) return 0;
+    if (!platform_forces_open(start.found ? start.device : 0)) return 0;   /* every step: a row's try may begin at any of them */
     const PortControls saved = platform_controls_get();
     PortControls push = *c;
     platform_controls_set(&push);   /* the page's Device type decides whether this is a wheel (#549) */
@@ -341,7 +341,7 @@ int32_t drive_joy_forces_test(const PortControls *c, int32_t step)
         platform_controls_set(&saved);
         return 1;
     }
-    push.ffb_impacts = FULL;   /* the push tries the strength, whatever the kicks are set to */
+    if (step != TEST_IMPACT) push.ffb_impacts = FULL;   /* the push tries the strength, whatever the kicks are set to; the Impacts row tries the kicks */
     platform_controls_set(&push);
     platform_forces_jolt(FULL, step == 0 ? RIGHT_DEGREES : LEFT_DEGREES, PUSH_MS);
     platform_controls_set(&saved);

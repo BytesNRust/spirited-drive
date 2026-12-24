@@ -539,3 +539,10 @@ int control_map_ffb_degrees(const PortControls *c, int wheel, int degrees)
 {
     return control_map_ffb_inverted(c, wheel) ? (360 - degrees % 360) % 360 : degrees;
 }
+
+int control_map_min_force(int level, int min_percent, int full)
+{
+    if (level == 0 || min_percent <= 0) return level;
+    const int least = full * min_percent / 100, over = least + (full - least) * abs(level) / full;
+    return level < 0 ? -over : over;
+}
