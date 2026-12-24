@@ -55,7 +55,7 @@ const ExtrasScreen EXTRAS_SCREEN[EXTRAS_SCREENS] = {
     { "Cheats", 5, { ROW_EXPLODE, ROW_NITRO, ROW_TURBO, ROW_WARRIOR, ROW_LUNAR_GRAVITY } },
     { "Unlocks and mods", 5, { ROW_RIVAL, ROW_LUNAR, ROW_UNLOCK, ROW_EXTRA_LIVERY, ROW_BODY_SHINE } },
     { "Driving", 7, { ROW_UNITS, ROW_ASSISTS, ROW_DIFFICULTY, ROW_FOLLOW_CAMERA, ROW_TRAFFIC, ROW_POLICE, ROW_POLICE_CAR } },
-    { "Race screen", 7, { ROW_BUMPER_MIRROR, ROW_BUMPER_RADAR, ROW_REPLAY, ROW_MARKERS, ROW_STATS, ROW_DASH_BOX, ROW_TACH } },
+    { "Race screen", 8, { ROW_BUMPER_MIRROR, ROW_BUMPER_RADAR, ROW_RADAR_BEEP, ROW_REPLAY, ROW_MARKERS, ROW_STATS, ROW_DASH_BOX, ROW_TACH } },
     { "Miscellaneous", 6, { ROW_START, ROW_MOVIES, ROW_CARD_BADGES, ROW_PAD_KEYBOARD, ROW_STATISTICS, ROW_USAGE_ID } },
 };
 /* the hub's rows past the sub-screens: the actions, by their rows */
@@ -76,7 +76,7 @@ static const char *const LABEL[EXTRAS_ROWS] = {
     "Explode mode", "Nitro mode", "Turbo mode", "Warrior Player Car", "Lunar Gravity",
     "Warrior Rival Car", "Lunar Springs Track",
     "Unlock Level", "Car Colours", "Body shine",
-    "Speed units", "No driving assists", "Bumper view mirror", "Exterior views police radar",
+    "Speed units", "No driving assists", "Bumper view mirror", "Exterior views police radar", "Police radar beep",
     "Replay cameras in race mode", "Rival car markers", "3D render stats", "Right panel", "Rev counter", "360 Camera", "Difficulty", "Traffic", "Police", "Police car",
     "Start Screen", "Intro video", "Card badges (track, car)", "On-screen keyboard", "Open the log folder", "Star us on GitHub", "Restore profile defaults", "Statistics", "New usage ID"
 };
@@ -86,7 +86,7 @@ static const char *const ROW_KEY[EXTRAS_ROWS] = {
     "explode", "nitro", "turbo", "warrior", "lunar_gravity",
     "warrior_rival", "lunar_springs",
     NULL, "extra_liveries", "paint_shine",
-    "units", "no_assists", "bumper_mirror", "bumper_radar",
+    "units", "no_assists", "bumper_mirror", "bumper_radar", "no_radar_beep",
     "replay_cameras", "car_markers", "stats_overlay", "dash_box", "tach", "follow_camera", "difficulty", "traffic_amount", "no_police", "police_car",
     "start", "no_movies", "card_badges", "pad_keyboard", NULL, NULL, NULL, "update_check", NULL
 };
@@ -105,6 +105,7 @@ static int *flag_of(PortExtras *e, int row)
     case ROW_ASSISTS: return &e->no_assists;
     case ROW_BUMPER_MIRROR: return &e->bumper_mirror;
     case ROW_BUMPER_RADAR: return &e->bumper_radar;
+    case ROW_RADAR_BEEP: return &e->no_radar_beep;
     case ROW_REPLAY: return &e->replay_cameras;
     case ROW_MARKERS: return &e->car_markers;
     case ROW_STATS: return &e->stats_overlay;
@@ -234,9 +235,9 @@ static void value(PortExtras *e, int16_t unlock, int row, char out[16])
     static const char *const GRAVITY[3] = { "Off", "Lunar Springs", "All Tracks" };   /* LunarGravity's order */
     static const char *const SHARING[3] = { "Off", "Only updates", "Usage data" };
     const int *const flag = flag_of(e, row);
-    /* port: the movies switch reads the other way round, "Intro video" On while the mode's file's no_movies is 0, so the
-     * file keeps its meaning */
-    const int on = flag != NULL && (flag == &e->no_movies ? !*flag : *flag);
+    /* port: the movies and radar beep switches read the other way round ("Intro video" and "Police radar beep" On while
+     * the mode's file's no_movies / no_radar_beep is 0), so the files keep their meaning */
+    const int on = flag != NULL && (flag == &e->no_movies || flag == &e->no_radar_beep ? !*flag : *flag);
     if (warrior_by_level(unlock, row)) snprintf(out, 16, "On (level)");
     else if (lunar_below_level(unlock, row)) snprintf(out, 16, "Off (level 2)");
     else if (flag != NULL) snprintf(out, 16, "%s", on ? "On" : "Off");
@@ -605,7 +606,7 @@ static void summary(PortExtras *e, int16_t unlock, int screen, char out[24])
     int on = 0, flags = 0;
     for (int i = 0; i < sc->count; i++) {
         const int row = sc->rows[i];
-        if (flag_of(e, row) != NULL && !action_row(row)) flags++, on += row == ROW_WARRIOR && warrior_by_level(unlock, row) ? 1 : *flag_of(e, row) != 0;
+        if (flag_of(e, row) != NULL && !action_row(row)) flags++, on += row == ROW_WARRIOR && warrior_by_level(unlock, row) ? 1 : row == ROW_RADAR_BEEP ? *flag_of(e, row) == 0 : *flag_of(e, row) != 0;   /* the beep reads On while muted is 0 */
     }
     if (screen == SCREEN_CHEATS) {
         on += e->lunar_gravity != 0;

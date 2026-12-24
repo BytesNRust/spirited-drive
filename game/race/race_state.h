@@ -483,6 +483,7 @@ typedef struct {
                                      * launch) and its clock is the sim's own tick, not start_clock (the timer: a slow replay or a rewind
                                      * re-simulation would count it differently), live and in playback alike; 0 the exe's: a replay never
                                      * launches, the launch goes by start_clock */
+    int32_t port_no_radar_beep;     /* port (no_radar_beep): 1 the detector's pulse (race_sound_pulse) plays at volume 0 */
     int32_t port_stop_replaced;     /* port: 1 a channel's looping voice (a horn 0x3f..0x41, a skid 0x2a) is cut when another sound takes
                                      * the channel over, 0 the exe's: the voice is left looping, its record lost (race_sound.c) */
     int32_t port_pad_and_keys;      /* port: 1 the followed player's keys and pad are both live (input_read.c), the device words

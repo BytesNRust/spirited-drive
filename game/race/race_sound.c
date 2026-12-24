@@ -77,7 +77,8 @@ void race_sound_pulse(RaceState *race)
         p->pulse_count = (int32_t)((uint32_t)p->pulse_count - 1u);
         return;
     }
-    const int32_t volume = race->sound_silent == 0 ? (uint8_t)race->entries[race->player].sound_volume : 0;
+    /* port (no_radar_beep): muted, the pulse still runs and lights its steps, at volume 0 */
+    const int32_t volume = race->sound_silent == 0 && race->port_no_radar_beep == 0 ? (uint8_t)race->entries[race->player].sound_volume : 0;
     voice_start(race, PULSE_SOUND, PULSE_PAN, volume, PULSE_PITCH);
     p->pulse_armed = 0;
 }

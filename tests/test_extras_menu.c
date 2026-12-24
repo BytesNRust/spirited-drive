@@ -157,7 +157,7 @@ static void test_every_screen_shows_its_rows(void)
 {
     const char *const LABELS[EXTRAS_ROWS] = {
         "Explode mode", "Nitro mode", "Turbo mode", "Warrior Player Car", "Lunar Gravity", "Warrior Rival Car", "Lunar Springs Track",
-        "Unlock Level", "Car Colours", "Body shine", "Speed units", "No driving assists", "Bumper view mirror", "Exterior views police radar",
+        "Unlock Level", "Car Colours", "Body shine", "Speed units", "No driving assists", "Bumper view mirror", "Exterior views police radar", "Police radar beep",
         "Replay cameras in race mode", "Rival car markers", "3D render stats", "Right panel", "Rev counter", "360 Camera", "Difficulty", "Traffic", "Police", "Police car",
         "Start Screen", "Intro video", "Card badges (track, car)", "On-screen keyboard", "Open the log folder", "Star us on GitHub",
         "Restore profile defaults", "Statistics", "New usage ID" };
@@ -852,6 +852,22 @@ static int y_drawn(const Fake *f, const char *text)
 }
 
 /* Traffic goes None, Less, Original rightwards (Original -> Left is Less) and Police goes Off, Original; Done saves both */
+/* "Police radar beep" reads the other way round from its key: On (the original) is no_radar_beep 0 */
+static void test_radar_beep_row(void)
+{
+    Rig r;
+    int keys[48] = {0};
+    int n = keys_to_row(keys, ROW_RADAR_BEEP);
+    keys[n++] = RIGHT;
+    n = finish_downs(keys, n, ROW_RADAR_BEEP);
+    keys[n++] = ENTER;
+    setup(&r);
+    run(&r, keys, n);
+    CHECK_EQ_INT(r.fake.saved.no_radar_beep, 1);
+    CHECK_EQ_INT(r.fake.saved.bumper_radar, 0);   /* the detector's own row is left as it was */
+    CHECK(shown(&r.fake, "Police radar beep"));
+}
+
 static void test_traffic_and_police_rows(void)
 {
     Rig r;
@@ -1140,7 +1156,7 @@ static void test_the_hub_rows_have_summaries(void)
     CHECK(shown(&r.fake, "No cheats on"));
     CHECK(shown(&r.fake, "Level 0"));
     CHECK(shown(&r.fake, "mph, Original"));
-    CHECK(shown(&r.fake, "1 of 5 on"));   /* the rival markers are on from the start */
+    CHECK(shown(&r.fake, "2 of 6 on"));   /* the rival markers and the radar's beep are on from the start */
     CHECK(!shown(&r.fake, "Updates"));   /* Miscellaneous says nothing: its triangle alone */
     Rig off;
     setup(&off);
@@ -1163,7 +1179,7 @@ static void test_the_hub_rows_have_summaries(void)
     CHECK(shown(&on.fake, "3 cheats on"));   /* the Warrior is the level's from 1 */
     CHECK(shown(&on.fake, "Level 2"));
     CHECK(shown(&on.fake, "km/h, Hard"));
-    CHECK(shown(&on.fake, "2 of 5 on"));
+    CHECK(shown(&on.fake, "3 of 6 on"));
     CHECK(!shown(&on.fake, "Usage data"));
 
     Rig one;
@@ -1285,6 +1301,7 @@ int main(void)
     test_card_badges_row_toggles_saves_and_escapes();
     test_on_screen_keyboard_row_toggles_saves_and_escapes();
     test_difficulty_row_cycles_saves_and_escapes();
+    test_radar_beep_row();
     test_traffic_and_police_rows();
     test_police_car_row();
     test_police_car_row_without_police_cars();
