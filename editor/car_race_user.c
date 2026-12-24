@@ -4,6 +4,7 @@
 #include "formats/car_paint.h"
 #include "studio/fsio.h"
 
+#include <dirent.h>
 #include <errno.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -248,10 +249,13 @@ static int text_has_key(const char *text, size_t size, const char *line, size_t 
     return 0;
 }
 
+/* the controllers' files: at most this many, each "controls/<model>.controls" under BANK_NAME */
+enum { BANKS_MAX = 32, BANK_NAME = 300 };
+
 /* a copy of `dir`'s `name` file into `user`, as it is (not there: nothing) */
 static int copy_file_from(const char *dir, const char *user, const char *name, char *why, size_t why_cap)
 {
-    char path[EXPORT_PATH + 32];
+    char path[EXPORT_PATH + BANK_NAME];
     size_t size = 0;
     if (dir[0] == '\0' || snprintf(path, sizeof path, "%s/%s", dir, name) >= (int)sizeof path) return 1;
     char *text = slurp(path, &size);
@@ -301,6 +305,41 @@ static int merge_file_from(const char *dir, const char *user, const char *name, 
     return ok ? 1 : refuse(why, why_cap, "cannot write %s: %s", path, strerror(errno));
 }
 
+/* port: each controller model's own file (game/sys/control_banks.h), in a settings folder's controls/: they go wherever controls.cfg goes */
+/* `dir`'s files, as "controls/<model>.controls"; returns how many, 0 with no folder */
+static int banks_of(const char *dir, char (*names)[BANK_NAME])
+{
+    static const char EXT[] = ".controls";
+    char path[EXPORT_PATH + 32];
+    if (dir[0] == '\0' || snprintf(path, sizeof path, "%s/controls", dir) >= (int)sizeof path) return 0;
+    DIR *d = opendir(path);
+    int n = 0;
+    for (struct dirent *e = d != NULL ? readdir(d) : NULL; e != NULL && n < BANKS_MAX; e = readdir(d)) {
+        const size_t len = strlen(e->d_name);
+        if (len > sizeof EXT - 1 && len + 10 < BANK_NAME && strcmp(e->d_name + len - (sizeof EXT - 1), EXT) == 0)
+            snprintf(names[n++], BANK_NAME, "controls/%s", e->d_name);
+    }
+    if (d != NULL) closedir(d);
+    return n;
+}
+
+/* `dir`'s controls/, made if missing (its parent is there) */
+static void banks_folder(const char *dir)
+{
+    char path[EXPORT_PATH + 32];
+    if (snprintf(path, sizeof path, "%s/controls", dir) < (int)sizeof path) mkdir(path, 0777);
+}
+
+static int copy_banks(const char *from, const char *user, char *why, size_t why_cap)
+{
+    char names[BANKS_MAX][BANK_NAME];
+    const int n = banks_of(from, names);
+    if (n > 0) banks_folder(user);
+    for (int i = 0; i < n; ++i)
+        if (!copy_file_from(from, user, names[i], why, why_cap)) return 0;
+    return 1;
+}
+
 int car_race_player_whole(const char *user, char *why, size_t why_cap)
 {
     static const char *const COPIED[] = { "config.dat", "controls.cfg" };   /* as they are: the exe's transmission and units, the pad's and keyboard's map */
@@ -319,7 +358,7 @@ int car_race_player_whole(const char *user, char *why, size_t why_cap)
         if (!merge_file_from(player_dir, user, MERGED[i], why, why_cap)) return 0;
         fprintf(stderr, "drive: player folder %s: %s merged\n", player_dir, MERGED[i]);
     }
-    return 1;
+    return copy_banks(player_dir, user, why, why_cap);
 }
 
 /* the keys the Track light drive fixes, each at the value it is shown at; its render scale is the player's (car_race_player_render_scale), written in front of these */
@@ -446,7 +485,8 @@ int car_race_studio_own(void)
     char path[EXPORT_PATH + 32];
     for (int i = 0; i < STUDIO_FILES_N && studio_dir[0] != '\0'; ++i)
         if (snprintf(path, sizeof path, "%s/%s", studio_dir, STUDIO_FILES[i]) < (int)sizeof path && access(path, F_OK) == 0) return 1;
-    return 0;
+    char names[BANKS_MAX][BANK_NAME];
+    return banks_of(studio_dir, names) > 0;
 }
 
 int car_race_studio_reset(char *why, size_t why_cap)
@@ -455,13 +495,17 @@ int car_race_studio_reset(char *why, size_t why_cap)
     for (int i = 0; i < STUDIO_FILES_N && studio_dir[0] != '\0'; ++i)
         if (snprintf(path, sizeof path, "%s/%s", studio_dir, STUDIO_FILES[i]) < (int)sizeof path && remove(path) != 0 && errno != ENOENT)
             return refuse(why, why_cap, "cannot remove %s: %s", path, strerror(errno));
+    char names[BANKS_MAX][BANK_NAME], bank[EXPORT_PATH + BANK_NAME];
+    for (int i = 0, n = banks_of(studio_dir, names); i < n; ++i)
+        if (snprintf(bank, sizeof bank, "%s/%s", studio_dir, names[i]) < (int)sizeof bank && remove(bank) != 0 && errno != ENOENT)
+            return refuse(why, why_cap, "cannot remove %s: %s", bank, strerror(errno));
     return 1;
 }
 
 /* <from dir>/<name> kept as Studio's <as>; not there: nothing */
 static int studio_take(const char *dir, const char *name, const char *as, int *taken, char *why, size_t why_cap)
 {
-    char from[EXPORT_PATH + 32], to[EXPORT_PATH + 32];
+    char from[EXPORT_PATH + BANK_NAME], to[EXPORT_PATH + BANK_NAME];
     if (snprintf(from, sizeof from, "%s/%s", dir, name) >= (int)sizeof from || snprintf(to, sizeof to, "%s/%s", studio_dir, as) >= (int)sizeof to) return refuse(why, why_cap, "the path is too long: %s", dir);
     size_t size = 0;
     char *text = slurp(from, &size);
@@ -485,6 +529,11 @@ int car_race_studio_copy(int mode, char *why, size_t why_cap)
     for (size_t i = 0; i < sizeof AS_THEY_ARE / sizeof AS_THEY_ARE[0]; ++i)
         if (!studio_take(player_dir, AS_THEY_ARE[i], AS_THEY_ARE[i], &taken, why, why_cap)) return 0;
     if (!studio_take(player_dir, MODE_FILES[mode], "restomod.cfg", &taken, why, why_cap)) return 0;
+    char names[BANKS_MAX][BANK_NAME];
+    const int banks = banks_of(player_dir, names);
+    if (banks > 0) banks_folder(studio_dir);
+    for (int i = 0; i < banks; ++i)
+        if (!studio_take(player_dir, names[i], names[i], &taken, why, why_cap)) return 0;
     return taken > 0 ? 1 : refuse(why, why_cap, "the installed game has no settings yet: %s", player_dir);
 }
 
@@ -519,6 +568,9 @@ static int copy_as(const char *from, const char *to, char *why, size_t why_cap)
 /* what the scratch folder held when the last run started, to tell a change made in it from what was put there */
 static char *before[STUDIO_FILES_N];
 static size_t before_size[STUDIO_FILES_N];
+static char before_bank_name[BANKS_MAX][BANK_NAME];
+static char *before_bank[BANKS_MAX];
+static int before_banks;
 
 static void remember(const char *user)
 {
@@ -527,6 +579,13 @@ static void remember(const char *user)
         free(before[i]);
         before[i] = NULL, before_size[i] = 0;
         if (snprintf(path, sizeof path, "%s/%s", user, STUDIO_FILES[i]) < (int)sizeof path) before[i] = slurp(path, &before_size[i]);
+    }
+    for (int i = 0; i < before_banks; ++i) free(before_bank[i]), before_bank[i] = NULL;
+    before_banks = banks_of(user, before_bank_name);
+    for (int i = 0; i < before_banks; ++i) {
+        char path[EXPORT_PATH + BANK_NAME];
+        size_t size = 0;
+        if (snprintf(path, sizeof path, "%s/%s", user, before_bank_name[i]) < (int)sizeof path) before_bank[i] = slurp(path, &size);
     }
 }
 
@@ -541,6 +600,31 @@ static int was_there(const char *line, size_t len)
         }
     }
     return 0;
+}
+
+/* a controller's file the run made (the game moving an old controls.cfg into it: all its lines were there) or changed */
+static int bank_changed(const char *user)
+{
+    char names[BANKS_MAX][BANK_NAME];
+    int changed = 0;
+    for (int i = 0, n = banks_of(user, names); i < n && !changed; ++i) {
+        char path[EXPORT_PATH + BANK_NAME];
+        size_t size = 0;
+        if (snprintf(path, sizeof path, "%s/%s", user, names[i]) >= (int)sizeof path) continue;
+        char *text = slurp(path, &size);
+        if (text == NULL) continue;
+        int b = 0;
+        while (b < before_banks && strcmp(before_bank_name[b], names[i]) != 0) ++b;
+        if (b < before_banks) changed = before_bank[b] == NULL || strcmp(text, before_bank[b]) != 0;
+        else
+            for (const char *at = text; *at != '\0' && !changed;) {
+                const size_t len = strcspn(at, "\n");
+                changed = len > 0 && !was_there(at, len);
+                at += len + (at[len] == '\n');
+            }
+        free(text);
+    }
+    return changed;
 }
 
 /* the person changed something in the run: config.dat differs, or a settings line is new. The lines the game writes by itself are no change; nor is a config.dat where
@@ -576,7 +660,7 @@ static int settings_in(const char *user, char *why, size_t why_cap)
     if (!graphics_from(from, user, why, why_cap)) return 0;
     for (int i = 0; i < STUDIO_FILES_N; ++i)
         if (!(i < COPIED_N ? copy_file_from : merge_file_from)(from, user, STUDIO_FILES[i], why, why_cap)) return 0;
-    return 1;
+    return copy_banks(from, user, why, why_cap);
 }
 
 int car_race_studio_settings(const char *user, char *why, size_t why_cap)
@@ -600,7 +684,7 @@ int car_race_studio_keep(const char *user, char *why, size_t why_cap)
             !copy_as(made, base, why, why_cap))
             return 0;
     }
-    if (!changed_in(user)) return 1;
+    if (!changed_in(user) && !bank_changed(user)) return 1;
     for (int i = 0; i < STUDIO_FILES_N; ++i) {
         char from[EXPORT_PATH + 32], to[EXPORT_PATH + 32];
         if (snprintf(from, sizeof from, "%s/%s", user, STUDIO_FILES[i]) >= (int)sizeof from || snprintf(to, sizeof to, "%s/%s", studio_dir, STUDIO_FILES[i]) >= (int)sizeof to)
@@ -616,6 +700,13 @@ int car_race_studio_keep(const char *user, char *why, size_t why_cap)
         const int ok = fsio_write_atomic(to, (const uint8_t *)text, size, &err);
         free(text);
         if (!ok) return refuse(why, why_cap, "cannot keep %s in %s", STUDIO_FILES[i], studio_dir);
+    }
+    char names[BANKS_MAX][BANK_NAME];
+    const int banks = banks_of(user, names);
+    if (banks > 0) banks_folder(studio_dir);
+    for (int i = 0; i < banks; ++i) {
+        int taken = 0;
+        if (!studio_take(user, names[i], names[i], &taken, why, why_cap)) return 0;
     }
     return 1;
 }
