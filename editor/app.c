@@ -564,6 +564,7 @@ int app_car_build_poll(App *a)
 static int open_read(App *next, const App *a, const char *dir, AppKind kind)
 {
     const char *const generic = a->generic[0] != '\0' ? a->generic : NULL;
+    if (kind == APP_KIND_LIGHT) return app_original_read(next, a, dir);   /* an original track's folder: its Track light window */
     if (kind == APP_KIND_CAR) {
         app_begin(next, a->game, a->user, generic);
         return car_into(next, dir);
@@ -588,6 +589,10 @@ static int open_take(App *a, App *next, int opened)
         app_free(next);
         free(next);
         return 0;
+    }
+    if (next->kind == APP_KIND_LIGHT) {
+        app_original_take(a, next);
+        return 1;
     }
     app_carry_window(next, a);
     app_free(a);
@@ -675,7 +680,7 @@ int app_open_project(App *a, const char *dir)
         snprintf(a->open_error, sizeof a->open_error, "%s", a->status);
         return 0;
     }
-    if (original_track_present(dir)) return app_open_original(a, dir);
+    if (original_track_present(dir)) return open_in(a, dir, APP_KIND_LIGHT);
     if (!recent_is_project(dir) && !track_kit_present(dir)) {
         set_status(a, "that folder holds no project (no project.ini): use New to start one there");
         snprintf(a->open_error, sizeof a->open_error, "%s", a->status);

@@ -71,24 +71,43 @@ int app_original_add_all(App *a)
     return 1;
 }
 
-int app_open_original(App *a, const char *dir)
+int app_original_read(App *next, const App *a, const char *dir)
 {
-    char stem[16], light[APP_PATH], keep[APP_PATH];
+    char stem[16], light[APP_PATH];
     if (!original_track_stem_of(dir, stem, sizeof stem) || !original_track_light_dir(dir, light, sizeof light)) {
-        snprintf(a->open_error, sizeof a->open_error, "%s is not an original track's folder", dir);
-        snprintf(a->status, sizeof a->status, "%s", a->open_error);
+        snprintf(next->status, sizeof next->status, "%s is not an original track's folder", dir);
         return 0;
     }
     int track = 0;
     while (light_ui_track(track) != NULL && strcmp(light_ui_track(track), stem) != 0) ++track;
-    snprintf(keep, sizeof keep, "%s", a->light_dir);
-    snprintf(a->light_dir, sizeof a->light_dir, "%s", light);
-    if (!app_open_light_on(a, track)) {   // nothing changed: the old folder comes back
-        snprintf(a->light_dir, sizeof a->light_dir, "%s", keep);
+    if (!app_light_read(next, a, light, track)) return 0;
+    snprintf(next->original_dir, sizeof next->original_dir, "%s", dir);
+    return 1;
+}
+
+void app_original_take(App *a, App *next)
+{
+    char stem[16] = "";
+    original_track_stem_of(next->original_dir, stem, sizeof stem);
+    app_light_take(a, next);
+    snprintf(a->status, sizeof a->status, "Original track %s: %s", stem, a->original_dir);
+}
+
+int app_open_original(App *a, const char *dir)
+{
+    App *next = calloc(1, sizeof *next);
+    if (next == NULL) {
+        snprintf(a->open_error, sizeof a->open_error, "out of memory");
         return 0;
     }
-    snprintf(a->original_dir, sizeof a->original_dir, "%s", dir);
-    snprintf(a->status, sizeof a->status, "Original track %s: %s", stem, dir);
+    if (!app_original_read(next, a, dir)) {   /* nothing changed */
+        snprintf(a->open_error, sizeof a->open_error, "%s", next->status);
+        snprintf(a->status, sizeof a->status, "%s", next->status);
+        app_free(next);
+        free(next);
+        return 0;
+    }
+    app_original_take(a, next);
     return 1;
 }
 

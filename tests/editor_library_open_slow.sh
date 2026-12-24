@@ -1,7 +1,7 @@
 #!/bin/sh
 # Open on a project's row of My projects opens it off the window's thread: on a slow disk the window goes on drawing, the middle of it says so, and the
 # project is open once it ends.
-# usage: editor_library_open_slow.sh EDITOR
+# usage: editor_library_open_slow.sh EDITOR MAKE_FAKE_TRI
 . "$(dirname "$0")/editor_headless_common.sh"
 
 export TNFS_STUDIO_PREFS="$work/prefs"
@@ -25,5 +25,17 @@ mkdir -p "$ws/cars/fresh/SIMDATA/CARFAMS" && : >"$ws/cars/fresh/SIMDATA/CARFAMS/
 TNFS_JOB_SLOW_MS=4000 TNFS_STATUS_STALLS=1 run "ui-click:library_row_fresh,patience:10,ui-click:library_open,ui-hover:opening_project,0.5,patience:60,title,status,print-messages" || fail "a car over a slow disk: $(tail -5 "$work/log")"
 grep -qi "^title:.*fresh" "$work/log" || fail "the car did not open over a slow disk: $(tail -5 "$work/log")"
 grep -E "stopped( the window)? for ([4-9]|[1-9][0-9])" "$work/log" && fail "the window stopped drawing while the car was opened"
+
+# an original track's the same (its light folder and the CD's road are read): the Track light window is open once it ends
+mkdir -p "$work/data/track_light" "$work/cd/SIMDATA/MISC"
+for t in AL1 AL2 AL3 CL1 CL2 CL3 CY1 CY2 CY3 TR1 TR2 TR3 TR4 TR5 TR6 TR7; do
+    printf '# tnfs track light 2\ntrack %s\n' "$t" >"$work/data/track_light/$t.txt"
+    "$2" "$work/cd/SIMDATA/MISC/$t.TRI" 200 || fail "no fake TRI for $t"
+done
+orig() { HOME="$work/home" "$editor" --user "$work/u" --workspace "$ws" --cd "$work/cd" --port-data "$work/data" --frames 6 --steps "$1" >"$work/log" 2>&1; }
+orig "add-originals" || fail "add-originals: $(tail -3 "$work/log")"
+TNFS_JOB_SLOW_MS=4000 TNFS_STATUS_STALLS=1 orig "ui-click:library_row_CL1,patience:10,ui-click:library_open,ui-hover:opening_project,0.5,patience:60,title,status,print-messages" || fail "an original track over a slow disk: $(tail -5 "$work/log")"
+grep -qi "Original track CL1" "$work/log" || fail "the original track did not open over a slow disk: $(tail -5 "$work/log")"
+grep -E "stopped( the window)? for ([4-9]|[1-9][0-9])" "$work/log" && fail "the window stopped drawing while the original track was opened"
 
 [ "$failures" = 0 ] && echo "editor_library_open_slow: ok"

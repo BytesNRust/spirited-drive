@@ -19,6 +19,8 @@ void app_set_repo_arg(App *a, const char *dir);
 int app_repo_data_set(App *a, const char *dir_or_empty);   /* keeps it; 1 when written */
 int app_original_add_all(App *a);
 int app_original_count(const App *a);   /* how many of the sixteen are in the workspace */
+int app_original_read(App *next, const App *a, const char *dir);   /* the folder into `next` (only `next` is written: it can run in a thread); 1, or 0 with next->status */
+void app_original_take(App *a, App *next);                       /* `next` takes `a`'s place and is freed */
 int app_open_original(App *a, const char *dir);
 int app_original_can_copy(const App *a);
 int app_original_copy_ask(App *a);
