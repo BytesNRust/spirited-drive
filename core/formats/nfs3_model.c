@@ -498,6 +498,7 @@ static void lamps_on(const Nfs3Car *car, const Level *l, uint8_t *mask, int widt
     for (int n = 0; n < l->n_body + (l->popup != NULL); n++)
         for (int i = 0; i < (n < l->n_body ? l->body[n] : l->popup)->triangles; i++) {
             const Nfs3Part *p = n < l->n_body ? l->body[n] : l->popup;
+            const int lid = n >= l->n_body;   /* a headlight on the pop-up lid glows only with the lid up */
             const Nfs3Triangle *tri = &car->triangles[p->first_triangle + i];
             float u[3], v[3], lo_u = 1, hi_u = 0, lo_v = 1, hi_v = 0;
             for (int k = 0; k < 3; k++) {
@@ -520,7 +521,7 @@ static void lamps_on(const Nfs3Car *car, const Level *l, uint8_t *mask, int widt
                         at[k] = p->centre[k] + a * car->vertices[p->first_vertex + tri->v[0]][k] + b * car->vertices[p->first_vertex + tri->v[1]][k] +
                                 c * car->vertices[p->first_vertex + tri->v[2]][k];
                     const int lamp = lamp_at(car, at);
-                    if (lamp != 0) memset(mask + 4 * ((size_t)y * (size_t)width + (size_t)x), lamp, 3);
+                    if (lamp != 0) memset(mask + 4 * ((size_t)y * (size_t)width + (size_t)x), lid && lamp == CAR_MASK_HEADLIGHT ? CAR_MASK_POPUP : lamp, 3);
                 }
         }
 }

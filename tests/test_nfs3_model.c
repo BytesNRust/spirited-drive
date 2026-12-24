@@ -305,6 +305,22 @@ static void popup_headlights(const uint8_t *tga, size_t len)
         obj_free(&low);
     }
     nfs3_model_free(&m);
+    /* a light point on the lid: its texels are the pop-up headlight's class, which glows only with the lid up */
+    Nfs3Dummy *d = &car.dummies[car.n_dummies++];
+    memcpy(d->name, "HFLO", 5);
+    Nfs3Triangle *first = &triangles[car.parts[car.n_parts - 1].first_triangle];   /* a face with an area in the picture */
+    first->u[0] = 0, first->t[0] = 0, first->u[1] = 1, first->t[1] = 0, first->u[2] = 0.5f, first->t[2] = 1;
+    d->at[0] = 0.6f, d->at[1] = 0.5f, d->at[2] = 1;
+    CHECK(nfs3_model_make(&car, tga, len, 1.9, NULL, &m, &err));
+    PngImage mask;
+    int popup = 0, headlight = 0;
+    CHECK(m.mask != NULL && png_read(m.mask, m.mask_len, &mask) == PNG_OK);
+    if (m.mask != NULL) {
+        for (size_t i = 0; i < (size_t)mask.width * mask.height; i++) popup += mask.pixels[4 * i] == CAR_MASK_POPUP, headlight += mask.pixels[4 * i] == CAR_MASK_HEADLIGHT;
+        CHECK(popup > 0 && headlight == 0);
+        png_free(mask.pixels);
+    }
+    nfs3_model_free(&m);
     make_car();
 }
 

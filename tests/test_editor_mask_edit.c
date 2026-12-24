@@ -47,14 +47,14 @@ static uint8_t *slurp(const char *path, size_t *len)
 
 static void check_classes(void)
 {
-    CHECK_EQ_INT(ME_CLASSES, 11);
-    const uint8_t v[ME_CLASSES] = { 0, 128, 192, 224, 240, 244, 248, 252, 160, 168, 255 };
+    CHECK_EQ_INT(ME_CLASSES, 12);
+    const uint8_t v[ME_CLASSES] = { 0, 128, 192, 224, 240, 244, 248, 176, 252, 160, 168, 255 };
     for (int i = 0; i < ME_CLASSES; i++) {
         CHECK_EQ_INT(mask_edit_class(i)->value, v[i]);
         CHECK_EQ_INT(mask_edit_class_index(v[i]), i);
         CHECK(mask_edit_class(i)->name[0] != 0);
     }
-    CHECK_EQ_INT(mask_edit_class_index(37), 10);   /* an unknown non-zero value is matte, as the game reads it */
+    CHECK_EQ_INT(mask_edit_class_index(37), 11);   /* an unknown non-zero value is matte, as the game reads it */
     CHECK(mask_edit_class(-1) == NULL && mask_edit_class(ME_CLASSES) == NULL);
 }
 
@@ -76,7 +76,7 @@ static void check_model(void)
     CHECK_EQ_INT(e.height, 6);
     CHECK_EQ_INT(mask_edit_class_at(&e, 0, 0), 0);
     CHECK_EQ_INT(mask_edit_class_at(&e, 1, 2), 1);     /* the eyedropper reads the class */
-    CHECK_EQ_INT(mask_edit_class_at(&e, 7, 5), 10);
+    CHECK_EQ_INT(mask_edit_class_at(&e, 7, 5), 11);
     CHECK_EQ_INT(mask_edit_class_at(&e, 8, 0), -1);
     CHECK_EQ_INT(mask_edit_class_at(&e, -1, 0), -1);
     CHECK(!mask_edit_modified(&e));
@@ -99,9 +99,9 @@ static void check_model(void)
     CHECK_EQ_INT(e.undo_count, 1);
     /* pencil of 3 centred: 9 texels, the edge ones clipped */
     CHECK_EQ_INT(mask_edit_pencil(&e, 7, 0, 3, 252), 4);
-    CHECK_EQ_INT(mask_edit_class_at(&e, 6, 0), 7);
-    CHECK_EQ_INT(mask_edit_class_at(&e, 7, 1), 7);
-    CHECK_EQ_INT(mask_edit_class_at(&e, 5, 0), 10);
+    CHECK_EQ_INT(mask_edit_class_at(&e, 6, 0), 8);
+    CHECK_EQ_INT(mask_edit_class_at(&e, 7, 1), 8);
+    CHECK_EQ_INT(mask_edit_class_at(&e, 5, 0), 11);
     /* a value that is no class of the legend is written as matte, as the game reads it */
     mask_edit_pencil(&e, 0, 5, 1, 241);
     CHECK_EQ_INT(e.now[5 * 8], 255);
@@ -159,7 +159,7 @@ static void check_model(void)
     const int n = mask_edit_fill(&e, 0, 0, 192, ME_FILL_CLASS);
     CHECK_EQ_INT(n, 4 * 6 - 1);
     CHECK_EQ_INT(mask_edit_class_at(&e, 1, 2), 1);     /* the glass stayed */
-    CHECK_EQ_INT(mask_edit_class_at(&e, 4, 0), 10);     /* the matte half too */
+    CHECK_EQ_INT(mask_edit_class_at(&e, 4, 0), 11);     /* the matte half too */
     CHECK_EQ_INT(mask_edit_fill(&e, 0, 0, 192, ME_FILL_CLASS), 0);   /* nothing to change */
     CHECK_EQ_INT(e.undo_count, 1);
     CHECK(mask_edit_undo(&e));
@@ -236,7 +236,7 @@ static void check_compose(void)
     CHECK(rgba[0] == 100 && rgba[8] == 100);
     mask_edit_compose(&e, on, 1, 1.0f, rgba);   /* full: the legend's colour */
     CHECK(rgba[4] == mask_edit_class(1)->rgb[0] && rgba[5] == mask_edit_class(1)->rgb[1] && rgba[6] == mask_edit_class(1)->rgb[2]);
-    CHECK(rgba[12] == mask_edit_class(7)->rgb[0]);
+    CHECK(rgba[12] == mask_edit_class(8)->rgb[0]);
     on[1] = 0;   /* a class switched off shows the texture */
     mask_edit_compose(&e, on, 1, 1.0f, rgba);
     CHECK(rgba[4] == 100 && rgba[0] == mask_edit_class(0)->rgb[0]);

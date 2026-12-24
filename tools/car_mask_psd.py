@@ -28,17 +28,19 @@ LOCK_ALL = 0x80000000   # 'lspf' protection flags: everything locked
 MASK_OPACITY = 128      # 50 %
 SHINE = 128             # the class of a kept texel that shines (car_mask.h CAR_MASK_SHINE)
 # car_mask.h's classes and the colour each has in the mask layer (car_mask_from_psd.py reads them back); any other non-zero class is matte
-CLASS_COLOUR = {128: (0, 0, 255), 160: (128, 0, 255), 168: (255, 0, 128), 192: (0, 255, 0), 224: (255, 0, 255), 240: (255, 0, 0), 244: (255, 128, 0), 248: (255, 255, 0), 252: (0, 255, 255)}
+CLASS_COLOUR = {128: (0, 0, 255), 160: (128, 0, 255), 168: (255, 0, 128), 176: (176, 128, 0), 192: (0, 255, 0), 224: (255, 0, 255), 240: (255, 0, 0), 244: (255, 128, 0), 248: (255, 255, 0), 252: (0, 255, 255)}
 MATTE = (255, 255, 255)
 
 
 def class_of(value):
     """A draft or mask PNG's grey as the class it stands for: the lamps' greys come in fours (240..243 brake, 244..247 position, 248..251 headlight, 252..254
-    reversing, 160..175 the police lamps), the old two-tone drafts' values below 192 shine."""
+    reversing, 160..175 the police lamps, 176..183 a pop-up headlight), the old two-tone drafts' values below 192 shine."""
     if value == 0:
         return 0
     if 160 <= value < 176:
         return 160 if value < 168 else 168   # the police lamps: left, right
+    if 176 <= value < 184:
+        return 176   # a pop-up headlight
     if value < 192:
         return SHINE
     if value < 224:

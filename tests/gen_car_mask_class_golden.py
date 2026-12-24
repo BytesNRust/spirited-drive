@@ -16,8 +16,8 @@ spec = importlib.util.spec_from_file_location("car_mask_from_psd", os.path.join(
 tool = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(tool)
 
-LETTER = {0: ".", 128: "S", 160: "L", 168: "G", 192: "B", 224: "K", 240: "R", 244: "P", 248: "H", 252: "V", 255: "M"}
-EDGES = [0, 1, 31, 32, 63, 64, 65, 95, 96, 97, 127, 128, 129, 159, 160, 175, 176, 177, 191, 192, 193, 223, 224, 254, 255]
+LETTER = {0: ".", 128: "S", 160: "L", 168: "G", 176: "U", 192: "B", 224: "K", 240: "R", 244: "P", 248: "H", 252: "V", 255: "M"}
+EDGES = [0, 1, 31, 32, 63, 64, 65, 95, 96, 97, 127, 128, 129, 143, 144, 159, 160, 175, 176, 177, 191, 192, 193, 223, 224, 254, 255]
 GRID = sorted(set(range(0, 256, 17)) | set(EDGES))
 
 
