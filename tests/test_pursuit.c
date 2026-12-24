@@ -1,9 +1,12 @@
 /* The pursuit with several police cars (pursuit.h): whom a patrol takes, how fast it goes, and escaping it. */
 #include "game/race/ai_lanes.h"
+#include "game/race/ai_manager.h"
 #include "game/race/ai_police.h"
+#include "game/race/car_collide.h"
 #include "game/race/car_held.h"
 #include "game/race/car_registry.h"
 #include "game/race/pursuit.h"
+#include "game/race/race_sound.h"
 #include "test.h"
 
 #include <string.h>
@@ -115,7 +118,15 @@ static void test_speed(void)
     rival.node = 95;
     CHECK_EQ_INT(pursuit_speed(&race, &cop, 2), MPS(12));               /* ahead: braking in its way */
     rival.speed = rival.ai_speed = MPS(11);
-    CHECK_EQ_INT(pursuit_speed(&race, &cop, 2), 0);                     /* and waiting for one that all but stopped */
+    CHECK_EQ_INT(pursuit_speed(&race, &cop, 2), -0x9cccd);              /* backing up, 9.8 m/s, to one that all but stopped */
+    rival.node = 90;
+    CHECK_EQ_INT(pursuit_speed(&race, &cop, 2), -0x9cccd);              /* from further ahead too */
+    rival.node = 98;
+    CHECK_EQ_INT(pursuit_speed(&race, &cop, 2), 0);                     /* and waiting beside it */
+    rival.speed = rival.ai_speed = 0, rival.node = 103;
+    CHECK_EQ_INT(pursuit_speed(&race, &cop, 2), MPS(8));                /* from behind it comes up to one that stopped */
+    rival.node = 102;
+    CHECK_EQ_INT(pursuit_speed(&race, &cop, 2), MPS(1));                /* slowing down beside it */
 }
 
 /* the computer cars' tick asks the police stop: with several police cars the patrol takes the rival */
@@ -258,6 +269,97 @@ static void test_police_car(void)
     car_registry_clear();
 }
 
+/* the sim's own step, thirty a second: the three seconds are three seconds, not three of the computer cars' manager, which runs every fourth */
+static void test_stop_in_seconds(void)
+{
+    reset();
+    race.manager_countdown = 1;
+    race.unknown_4c5cdc = 0;
+    race.track_flags = 0;
+    human.ai_speed = MPS(40), human.throttle = 1;
+    pursuit_tick(&race, &cop, 2);
+    human.speed = 0;
+    race.leader = &human;
+    race.police_node = INT32_MAX;                          /* the patrols are out already */
+    for (int i = 0; i < 89; i++) race_cars_contacts(&race);
+    CHECK_EQ_INT(race.pursuit.tickets[0], 0);
+    race_cars_contacts(&race);
+    CHECK_EQ_INT(race.pursuit.tickets[0], 1);
+    CHECK_EQ_INT(pursuit_held(&race, 0), 1);
+    for (int i = 0; i < 180; i++) race_cars_contacts(&race);
+    CHECK_EQ_INT(pursuit_held(&race, 0), 0);               /* the player drives off when the original's hold ends, and so does the patrol */
+}
+
+/* the backing patrol through the computer cars' tick: their floor for a target (a crawl backwards) is not for it */
+static void test_backs_up(void)
+{
+    reset();
+    tri.node_count = tri.ring_nodes = 256;
+    for (int32_t i = 0; i < 256; i++) {
+        uint8_t *const node = track_data + 0x98c + 36 * i;
+        const int32_t z = i * MPS(6);
+        node[0] = node[1] = 80, node[2] = node[3] = 160;   /* the verges and the barriers, 10 and 20 m out */
+        node[4] = 0x22;                                    /* two lanes each way */
+        for (int k = 0; k < 4; k++) node[16 + k] = (uint8_t)((uint32_t)z >> (8 * k));
+    }
+    for (size_t i = 0; i < sizeof race.ai.lane_width / sizeof race.ai.lane_width[0]; i++) race.ai.lane_width[i] = 0x400;
+    race.police_node = INT32_MAX, race.leader = &human, race.segments = 64;
+    race.car_count = 1, race.by_node[0] = 2;
+    cop.flags_174 = 8;                                     /* the police */
+    human.ai_speed = MPS(40);
+    pursuit_tick(&race, &cop, 2);
+    human.ai_speed = human.speed = 0;
+    human.node = 90;
+    ai_manager_tick(&race);
+    CHECK_EQ_INT(cop.ai_target_speed, -0x9cccd);
+}
+
+static int32_t race_sound_lights;
+
+static int siren_heard(void)
+{
+    race_sound_lights = 0;
+    for (int i = 0; i < 3; i++) race_sound_others(&race, &race_sound_lights);
+    return race.siren_on;
+}
+
+/* the siren: a patrol after somebody has it on, one on patrol or with its stop made has not */
+static void test_siren(void)
+{
+    reset();
+    race.unknown_4fbab8 = 1;
+    for (int i = 0; i < RACE_PLAYERS; i++) race.entries[i].sound_volume = 100;
+    human.node = 101;
+    CHECK_EQ_INT(siren_heard(), 0);                        /* on patrol */
+    human.ai_speed = MPS(40), human.throttle = 1;
+    pursuit_tick(&race, &cop, 2);
+    CHECK_EQ_INT(race.pursuit.target[2], 1);
+    CHECK_EQ_INT(siren_heard(), 1);
+    second.node = 101, cop.node = 98;                      /* one on patrol is nearer: the chaser is heard all the same */
+    CHECK_EQ_INT(siren_heard(), 1);
+    human.speed = 0;
+    steps(90);
+    CHECK_EQ_INT(race.pursuit.tickets[0], 1);
+    CHECK_EQ_INT(siren_heard(), 0);                        /* stopped: off, as the original's */
+
+    reset();
+    race.unknown_4fbab8 = 1;
+    race.entries[0].sound_volume = 100;
+    rival.ai_speed = MPS(40);
+    pursuit_tick(&race, &cop, 2);
+    CHECK_EQ_INT(siren_heard(), 1);                        /* after the rival, near the player */
+    rival.node = 179;
+    pursuit_tick(&race, &cop, 2);                          /* escaped */
+    CHECK_EQ_INT(siren_heard(), 0);
+
+    rival.node = 110;
+    pursuit_tick(&race, &cop, 2);
+    CHECK_EQ_INT(siren_heard(), 1);
+    ai_release_cops(&race, 0);
+    pursuit_tick(&race, &cop, 2);                          /* called off */
+    CHECK_EQ_INT(siren_heard(), 0);
+}
+
 int main(void)
 {
     test_pick();
@@ -271,5 +373,8 @@ int main(void)
     test_arrest();
     test_rival_arrested();
     test_rolled();
+    test_stop_in_seconds();
+    test_siren();
+    test_backs_up();
     return TEST_REPORT();
 }

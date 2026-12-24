@@ -64,10 +64,23 @@ static void apart3(const RaceState *race, const Car *car, int32_t d[3])
     d[2] = magnitude(x_sub(car->z, race->chase.position[2]));
 }
 
+/* port (pursuit): with several police cars, the nearest one with its siren on (a quiet patrol may be nearer); none, or one police car: race_police_nearest's */
+static const Car *siren_police(const RaceState *race, int32_t node)
+{
+    const Car *best = NULL;
+    for (int32_t i = race_police_slot(race); race->cops > 1 && i < RACE_CARS && race_is_police(race, i); i++) {
+        const Car *car = race->cars[i];
+        if (car == NULL || (car->flags_51a & ACTIVE) == 0 || (car->flags_176[0] & SIREN_FLAGS) == 0) continue;
+        if (best == NULL || magnitude(x_sub(car->node, node)) < magnitude(x_sub(best->node, node))) best = car;
+    }
+    return best != NULL ? best : race->cars[race_police_nearest(race, node)];
+}
+
 /* 00472666..0047272c: the police car near the heard car: 004b92d4 from how
  * many nodes apart (unless either crashed), halved when it is not ahead;
- * with a siren flag (+0x176 & 0xc) within 0x400000 it is heard. */
-static int siren_near(RaceState *race, const Car *heard, const Car *cop, const Car **siren, int32_t *siren_distance)
+ * `sounding` (port (pursuit): the same car, or siren_police's) with a siren
+ * flag (+0x176 & 0xc) within 0x400000 is heard. */
+static int siren_near(RaceState *race, const Car *heard, const Car *cop, const Car *sounding, const Car **siren, int32_t *siren_distance)
 {
     int near = 0;
     if (heard->physics != PHYSICS_CRASH_MODEL && cop->physics != PHYSICS_CRASH_MODEL) {
@@ -76,11 +89,11 @@ static int siren_near(RaceState *race, const Car *heard, const Car *cop, const C
         near = 1;
     }
     if (race->unknown_4b92d4 != 0 && cop->node <= heard->node) race->unknown_4b92d4 /= 2;
-    if ((cop->flags_176[0] & SIREN_FLAGS) == 0) return near;
+    if ((sounding->flags_176[0] & SIREN_FLAGS) == 0) return near;
     int32_t d[3];
-    apart3(race, cop, d);
+    apart3(race, sounding, d);
     const int32_t distance = estimate(estimate(d[0], d[2]), d[1]);
-    if (distance < SIREN_RANGE) *siren = cop, *siren_distance = distance;
+    if (distance < SIREN_RANGE) *siren = sounding, *siren_distance = distance;
     return near;
 }
 
@@ -138,7 +151,7 @@ static void siren(RaceState *race, const Car *heard, const Car *cop, int32_t dis
     const int32_t factor = race_sound_doppler((Car *)cop, &race->chase);
     if (factor != 0 && magnitude(x_sub(race->siren_node, cop->node)) < 2) {
         pitch = x_mul(factor, SIREN_PITCH) / 256;
-        const Car *police = race->cars[race_police_nearest(race, heard->node)];
+        const Car *police = siren_police(race, heard->node);
         if (police != NULL && police->physics == PHYSICS_HELD_MODEL) {  /* port guard: NULL */
             race->siren_pitch = pitch;
         } else {
@@ -198,9 +211,10 @@ void race_sound_others(RaceState *race, int32_t *police_lights)
     int32_t cop_distance = 0;
     int near = 0;
     const Car *police = race->cars[race_police_nearest(race, heard->node)];
+    const Car *sounding = siren_police(race, heard->node);
     if (race->unknown_4fbab8 != 0 && police != NULL && (police->flags_51a & ACTIVE) != 0 &&
         magnitude(x_sub(police->node, heard->node)) < SIREN_NODES)
-        near = siren_near(race, heard, police, &cop, &cop_distance);
+        near = siren_near(race, heard, police, sounding, &cop, &cop_distance);
     Heard loud = { NULL, 0 }, second = { NULL, 0 };
     loudest(race, heard, &loud, &second);
     if (race->unknown_4fbab8 != 0) {
@@ -213,7 +227,7 @@ void race_sound_others(RaceState *race, int32_t *police_lights)
     }
     if (player_entry(race)->sound_volume == 0) return;
     siren(race, heard, cop, cop_distance);
-    if (race->unknown_4fbab8 != 0 && police != NULL) race->siren_node = police->node;  /* port guard: NULL */
+    if (race->unknown_4fbab8 != 0 && sounding != NULL) race->siren_node = sounding->node;  /* port guard: NULL */
     if (loud.car == race->sound_second || second.car == race->sound_loud) {
         const Heard t = loud;
         loud = second, second = t;

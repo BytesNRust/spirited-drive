@@ -11,6 +11,7 @@ enum {
     CHASE = 4,                  /* flags_175 */
     ONCOMING = 0x10,
     WAITING = 2,                /* flags_176[0] */
+    SIREN = 8,                  /* the same byte: the original's police car behind the player has it on (ai_police.c LOST) */
     SEEN_NODES = 26,            /* a speeding racer this near is noticed */
     NEAR_NODES = 13,
     ESCAPE_NODES = 78,
@@ -18,6 +19,9 @@ enum {
     FAR_MARGIN = 0xa0000,       /* far: 10 m/s over the racer's speed or the limit */
     GAP_MARGIN = 0x8000,        /* near: half a m/s more for each node behind */
     BLOCK_SPEED = 0xc0000,      /* ahead of the racer: 12 m/s */
+    BESIDE_NODES = 2,           /* a node is some 6 m; a racer that all but stopped this near is within the stop's reach */
+    BACK_SPEED = 0x9cccd,       /* past it: 9.8 m/s backwards ... */
+    CLOSE_SPEED = 0x80000,      /* ... and behind it: at least 8 m/s more than the racer */
     CRUISE_PERCENT = 119,       /* on patrol, of the limit */
     ESCAPE_SCORE = 3,
     HUMAN_SCORE = 10,
@@ -91,7 +95,9 @@ int pursuit_rolled(RaceState *race, int32_t slot)
 static void let_go(RaceState *race, int32_t slot)
 {
     race->pursuit.target[slot] = 0;
-    if (race->cars[slot] != NULL) race->cars[slot]->flags_175 &= (uint8_t)~CHASE;
+    if (race->cars[slot] == NULL) return;
+    race->cars[slot]->flags_175 &= (uint8_t)~CHASE;
+    race->cars[slot]->flags_176[0] &= (uint8_t)~SIREN;
 }
 
 /* The nearest patrol after the racer within the stop's reach, -1 for none. */
@@ -114,6 +120,7 @@ static void stop_racer(RaceState *race, int32_t racer, int32_t stayer)
 {
     for (int32_t i = 0; i < RACE_CARS; i++)
         if (i != stayer && race->pursuit.target[i] == racer + 1) let_go(race, i);
+    race->cars[stayer]->flags_176[0] &= (uint8_t)~SIREN;   /* its lights stay on, as the original's */
     if (race->pursuit.tickets[racer] < UINT8_MAX) race->pursuit.tickets[racer]++;
     const int arrest = race->pursuit.tickets[racer] > race->laps_setting;
     race->pursuit.stopped[racer] = arrest ? ARRESTED : HELD_TICKS + ALONE_TICKS;
@@ -163,10 +170,9 @@ void pursuit_tick(RaceState *race, Car *cop, int32_t slot)
     if (target != 0) {
         const int32_t racer = target - 1;
         if (!(cop->flags_175 & CHASE)) {           /* called off (ai_release_cops) */
-            race->pursuit.target[slot] = 0;
+            let_go(race, slot);
         } else if (!chaseable(race, racer) || abs(nodes_ahead(race, cop, race->cars[racer])) > ESCAPE_NODES) {
-            race->pursuit.target[slot] = 0;
-            cop->flags_175 &= (uint8_t)~CHASE;
+            let_go(race, slot);
             if (!followed(race, target)) {
                 if (race->pursuit.escapes[racer] < UINT8_MAX) race->pursuit.escapes[racer]++;
                 port_log("pursuit: car %d escaped\n", racer);
@@ -179,7 +185,7 @@ void pursuit_tick(RaceState *race, Car *cop, int32_t slot)
     if (racer < 0) return;
     race->pursuit.target[slot] = (int8_t)(racer + 1);
     cop->flags_175 = (uint8_t)((cop->flags_175 & ~ONCOMING) | CHASE);
-    cop->flags_176[0] &= (uint8_t)~WAITING;
+    cop->flags_176[0] = (uint8_t)((cop->flags_176[0] & ~WAITING) | SIREN);
     port_log("pursuit: slot %d chases car %d\n", slot, racer);
 }
 
@@ -193,7 +199,9 @@ int32_t pursuit_speed(const RaceState *race, const Car *cop, int32_t slot)
     }
     if (pursuit_held(race, target - 1)) return 0;   /* stays by the car it stopped */
     const int32_t gap = nodes_ahead(race, cop, car);
-    if (gap < 0) return abs(car->speed) < STOP_SPEED ? 0 : BLOCK_SPEED;
+    const int slow = abs(car->speed) < STOP_SPEED;
+    if (gap < 0) return !slow ? BLOCK_SPEED : gap < -BESIDE_NODES ? -BACK_SPEED : 0;
+    if (slow && gap > BESIDE_NODES) return car->ai_speed + (gap * GAP_MARGIN > CLOSE_SPEED ? gap * GAP_MARGIN : CLOSE_SPEED);
     if (gap <= NEAR_NODES) return car->ai_speed + gap * GAP_MARGIN;
     const int32_t limit = ai_police_limit(race, (uint32_t)cop->node);
     return (car->ai_speed > limit ? car->ai_speed : limit) + FAR_MARGIN;
