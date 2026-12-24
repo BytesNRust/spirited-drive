@@ -31,9 +31,10 @@ field less restomod 'traffic_amount=1\n' "2 racers, police 1, traffic 3" "police
 field police_alone restomod 'traffic_amount=2\n' "2 racers, police 1, traffic 0" "police 0, traffic 2"
 field alone restomod 'traffic_amount=2\nno_police=1\n' "2 racers, police 0, traffic 0" "police 1, traffic 2"
 field stock stock 'traffic_amount=2\nno_police=1\n' "2 racers, police 1, traffic 6" "police 0, traffic 0"
-field pursuit restomod 'pursuit=1\n' "2 racers, police 5, traffic 2" "police 2, traffic 0"
-grep -q "pursuit: 5 patrols" "$work/pursuit/logs/spirited-drive.log" || fail "pursuit: the patrols were not placed"
-field pursuit_alone restomod 'pursuit=1\ntraffic_amount=2\n' "2 racers, police 5, traffic 0" "police 2, traffic 2"
+# Pursuit waits for a later release: a saved key reads as the original's police
+field pursuit restomod 'pursuit=1\n' "2 racers, police 1, traffic 6" "police 0, traffic 0"
+grep -q "pursuit: [0-9]* patrols" "$work/pursuit/logs/spirited-drive.log" && fail "pursuit: patrols were placed"
+field pursuit_alone restomod 'pursuit=1\ntraffic_amount=2\n' "2 racers, police 1, traffic 0" "police 0, traffic 2"
 field pursuit_no_police restomod 'pursuit=1\nno_police=1\n' "2 racers, police 0, traffic 6" "police 1, traffic 0"
 field pursuit_stock stock 'pursuit=1\n' "2 racers, police 1, traffic 6" "police 0, traffic 0"
 
