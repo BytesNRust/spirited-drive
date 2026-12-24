@@ -447,6 +447,46 @@ static void test_studio_settings(void)
     CHECK(car_race_temp_remove(temp2));
 }
 
+/* each controller model's own file (controls/, control_banks.h) goes where controls.cfg goes: the player's to a drive, what a drive changed to Studio's folder and back */
+#define BANK "controls/A Wheel (046d-c24f).controls"
+static void test_studio_controls_files(void)
+{
+    char temp[1024], user[1100], mine[1100], player[1100], why[300], path[1300];
+    CHECK(car_race_temp(temp, sizeof temp, user, sizeof user, why, sizeof why));
+    snprintf(player, sizeof player, "%s/player", temp);
+    snprintf(path, sizeof path, "%s/controls", player);
+    CHECK(mkdir(player, 0777) == 0 && mkdir(path, 0777) == 0);
+    put(player, BANK, "deadzone=7\n");
+    car_race_set_player(player);
+    CHECK(car_race_player_whole(user, why, sizeof why));   /* Track light's drive: the player's own */
+    CHECK(file_has(user, BANK, "deadzone=7"));
+
+    snprintf(mine, sizeof mine, "%s/prefs/game-settings", temp);
+    car_race_set_studio(mine);
+    CHECK(!car_race_studio_own());
+    CHECK(car_race_studio_settings(user, why, sizeof why));
+    CHECK(car_race_studio_keep(user, why, sizeof why));
+    CHECK(!car_race_studio_own());   /* nothing changed: nothing kept */
+    put(user, BANK, "deadzone=9\n");   /* set up again in the drive */
+    CHECK(car_race_studio_keep(user, why, sizeof why));
+    CHECK(car_race_studio_own() && file_has(mine, BANK, "deadzone=9"));
+
+    char temp2[1024], user2[1100];
+    CHECK(car_race_temp(temp2, sizeof temp2, user2, sizeof user2, why, sizeof why));
+    CHECK(car_race_studio_settings(user2, why, sizeof why));
+    CHECK(file_has(user2, BANK, "deadzone=9"));
+    CHECK(car_race_studio_copy(CAR_RACE_MODE_RESTOMOD, why, sizeof why));   /* "use the installed game's" */
+    CHECK(file_has(mine, BANK, "deadzone=7"));
+    CHECK(car_race_studio_reset(why, sizeof why));
+    snprintf(path, sizeof path, "%s/" BANK, mine);
+    CHECK(access(path, F_OK) != 0 && !car_race_studio_own());
+
+    car_race_set_studio("");
+    car_race_set_player("");
+    CHECK(car_race_temp_remove(temp2));
+    CHECK(car_race_temp_remove(temp));
+}
+
 /* a drive nobody changed anything in gives Studio no settings of its own, whatever the game rewrites by itself (port.cfg moved into the mode's file, camera_kind, config.dat from the CD) */
 static void test_studio_unchanged(void)
 {
@@ -1302,6 +1342,7 @@ int main(int argc, char **argv)
         test_player_options();
         test_studio_settings();
     test_studio_unchanged();
+    test_studio_controls_files();
     test_studio_from_installed();
         test_log();
         test_ppm();
