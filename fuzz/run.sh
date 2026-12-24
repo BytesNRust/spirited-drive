@@ -41,6 +41,7 @@ patterns() {
         zip|mod_check) echo "*.zip" ;;
         mod_ini|edition_ini) echo "*.ini" ;;
         catalogue_index) echo "index.txt" ;;
+        car_pipes) echo "*.txt" ;;
         *) echo "" ;;
     esac
 }
