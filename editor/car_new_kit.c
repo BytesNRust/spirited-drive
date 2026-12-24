@@ -239,7 +239,8 @@ static void card_from_model(const char *piece)
 }
 
 /* <cars_dir>/<id> from a car of a disc: `tnfs-studio <maker> import` into a piece (`command`, its own arguments after DISC COD PIECE), then `car kit` */
-/* port: an Over Drivin' car whose dashboard has measures gets the disc's own cockpit (`od1 dash`); 1 with nothing done for any other */
+/* port: an Over Drivin' car whose dashboard has measures gets the disc's own cockpit (`od1 dash`); 1 with nothing done for any other,
+ * 0 when the disc's cannot be made (nothing written) */
 static int own_cockpit(const char *command, char *disc, char *code, char *piece, char *cd, ExchangeError *err)
 {
     char upper[8] = "";
@@ -283,7 +284,9 @@ static int disc_car_kit(int (*maker)(int, char **, ExchangeError *), const char 
     if (ok) card_from_model(piece);
     ok = ok && car_kit_from_piece(piece, tmp, &err);
     ok = ok && car_kit_save_base(tmp, slot_stems(SLOT_CAR)[car_template_model(template_word)], &err);
-    ok = ok && own_cockpit(command, p, c, tmp, d, &err);   /* on the kit: the piece's folder does not carry it over */
+    /* on the kit: the piece's folder does not carry it over. A dashboard that cannot be made (all its files or none) leaves the donor's */
+    ExchangeError cockpit_err = { { 0 } };
+    if (ok && !own_cockpit(command, p, c, tmp, d, &cockpit_err)) fprintf(stderr, "studio: %s keeps the donor's cockpit: %s\n", id, cockpit_err.message);
     if (!ok) refuse(why, why_cap, "not imported", err.message);
     if (ok && rename(tmp, kit) != 0) ok = refuse(why, why_cap, "cannot make the project", strerror(errno));
     fsio_remove_tree(piece);

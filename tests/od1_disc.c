@@ -125,5 +125,13 @@ int main(int argc, char **argv)
     write_file(iso, vb, od1_build_vb(vb, vags, rates, values, 100, 4));
     snprintf(iso, sizeof iso, "%s/ZDBCNR.PSH", path);
     write_file(iso, board, build_dashboard(board));
+
+    /* nodash/: the same car without its dashboard file (ZDBCNR.PSH) */
+    snprintf(path, sizeof path, "%s/nodash", argv[1]);
+    if (mkdir(path, 0777) != 0) return 2;
+    snprintf(iso, sizeof iso, "%s/ZBCNR.VSM", path);
+    write_file(iso, cab, cab_n);
+    snprintf(iso, sizeof iso, "%s/ZBCNR.VB", path);
+    write_file(iso, vb, od1_build_vb(vb, vags, rates, values, 100, 4));
     return 0;
 }
