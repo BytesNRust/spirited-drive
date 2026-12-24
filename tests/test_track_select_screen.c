@@ -2,6 +2,7 @@
  * Up from Done reaches the weather, Enter cycles it, Escape puts it back, Done keeps it. */
 #include "game/frontend/track_select.h"
 #include "game/sys/palette.h"
+#include "game/sys/text.h"
 #include "game/sys/track_registry.h"
 #include "test.h"
 
@@ -58,12 +59,24 @@ static void blit_masked(void *ctx, const uint8_t *s)
     evening_blits++;
 }
 static void blit_word(void *ctx, int32_t s) { (void)ctx, (void)s; }
-static void style(void *ctx, int32_t s) { (void)ctx, (void)s; }
+static int32_t style_now;
+static void style(void *ctx, int32_t s) { (void)ctx, style_now = s; }
+static struct { char text[40]; int32_t style; } drawn[96];   /* the words written, the latest of each kept */
+static int drawn_count;
+static const char *drawn_as(const char *word, int32_t s)
+{
+    for (int i = 0; i < drawn_count; i++)
+        if (strcmp(drawn[i].text, word) == 0 && drawn[i].style == s) return drawn[i].text;
+    return NULL;
+}
 static int night_words;   /* the times the word Night was written */
 static int variant_words;   /* the times Mirror or Rally was written */
 static void text(void *ctx, const char *t, int32_t x, int32_t y)
 {
     (void)ctx, (void)x, (void)y;
+    int at = 0;
+    while (at < drawn_count && !(strcmp(drawn[at].text, t) == 0 && drawn[at].style == style_now)) at++;
+    if (at == drawn_count && drawn_count < 96) snprintf(drawn[at].text, sizeof drawn[at].text, "%s", t), drawn[at].style = style_now, drawn_count++;
     if (strcmp(t, "Night") == 0) night_words++;
     if (strcmp(t, "Mirror") == 0 || strcmp(t, "Rally") == 0) variant_words++;
 }
@@ -96,6 +109,7 @@ static int32_t variant_m_in, variant_r_in, variant_m_out, variant_r_out;
 static int kept_m_in, kept_r_in, kept_m_out, kept_r_out;   /* dep65: the choice kept through Lost Vegas (TrackSelectPlus.kept_m) */
 static int track_out;
 static int *lunar_in, lunar_list_in;   /* dep59 Lunar L5: TrackSelectPlus.lunar and lunar_list; NULL, none */
+static const TrackSelectCup *cup_in;   /* TrackSelectPlus.cup; NULL, no tournament of ours */
 static const Edition *edition_in;   /* port (dep59 step 4): the edition the screen walks, NULL the standard one */
 
 /* the screen on track 3 (not a tournament), the keys, and what the weather and the console version time are afterwards */
@@ -107,7 +121,7 @@ static void run_on(const uint16_t *keys, int count, int *weather, int *light_tim
     config[TRACK_SELECT_LAPS] = 8;
     const TrackSelectInputs in = { "", 0, 0, 0, 1, 1, 1, edition_in };   /* Lost Vegas on (the standard edition's; an edition lists its own) */
     TrackSelectPlus plus = { switches || entries_unlocked, switches || entries_unlocked, &variant_m, &variant_r, 0, 1, weather, use_light_time ? light_time : NULL, reverse, custom_laps,
-                             switches, locked, kept_m_in, kept_r_in, lunar_in, lunar_list_in };
+                             switches, locked, kept_m_in, kept_r_in, lunar_in, lunar_list_in, cup_in };
     TrackSelectState st = { config, time_of_day, 0, palette, &plus };
     DialogPointer p = { 0, 0, 0, 0, 0, 0 };
     Script script = { keys, 0, count };
@@ -228,7 +242,7 @@ static void test_without_the_row_up_is_the_originals(void)
     uint8_t config[TRACK_SELECT_CONFIG] = { 0 }, palette[0x300] = { 0 };
     int32_t time_of_day[9] = { 1, 1, 1, 1, 1, 1, 1, 1, 1 }, vm = 0, vr = 0;
     config[TRACK_SELECT_TRACK] = 3;
-    TrackSelectPlus plus = { 0, 0, &vm, &vr, 0, 0, &weather, NULL, NULL, NULL, 0, 0, 0, 0, NULL, 0 };   /* port_track_weather 0 */
+    TrackSelectPlus plus = { 0, 0, &vm, &vr, 0, 0, &weather, NULL, NULL, NULL, 0, 0, 0, 0, NULL, 0, NULL };   /* port_track_weather 0 */
     TrackSelectState st = { config, time_of_day, 0, palette, &plus };
     (void)light_time;
     const TrackSelectInputs in = { "", 0, 0, 0, 0, 1, 1, NULL };
@@ -266,7 +280,7 @@ static void test_night_label_is_text(void)
     palette_usable_set(after_a_race);
     for (int night = 0; night < 2; night++) {
         int light_time = night ? 3 : 2;
-        TrackSelectPlus plus = { 0, 0, &vm, &vr, 0, 1, &weather, &light_time, NULL, NULL, 0, 0, 0, 0, NULL, 0 };
+        TrackSelectPlus plus = { 0, 0, &vm, &vr, 0, 1, &weather, &light_time, NULL, NULL, 0, 0, 0, 0, NULL, 0, NULL };
         TrackSelectState st = { config, time_of_day, 0, palette, &plus };
         const TrackSelectInputs in = { "", 0, 0, 0, 0, 1, 1, NULL };
         DialogPointer p = { 0, 0, 0, 0, 0, 0 };
@@ -527,7 +541,7 @@ static void test_which_rows(void)
 {
     int reverse = 0, rows[3];
     int32_t vm = 0, vr = 0;
-    TrackSelectPlus plus = { 1, 1, &vm, &vr, 0, 1, NULL, NULL, &reverse, NULL, 1, 0, 0, 0, NULL, 0 };
+    TrackSelectPlus plus = { 1, 1, &vm, &vr, 0, 1, NULL, NULL, &reverse, NULL, 1, 0, 0, 0, NULL, 0, NULL };
     CHECK_EQ_INT(track_select_switch_rows(&plus, 3, rows), 3);
     CHECK(rows[0] == TRACK_SELECT_MIRROR && rows[1] == TRACK_SELECT_INVERSE && rows[2] == TRACK_SELECT_RALLY);
     CHECK_EQ_INT(track_select_switch_rows(&plus, 1, rows), 2);   /* a stage */
@@ -549,6 +563,49 @@ static void test_which_rows(void)
     CHECK_EQ_INT(track_select_switch_rows(&plus, 3, rows), 2);
     CHECK(rows[0] == TRACK_SELECT_MIRROR && rows[1] == TRACK_SELECT_INVERSE);
     CHECK_EQ_INT(track_select_switch_rows(&plus, 1, rows), 2);   /* the pick holds on Rusty alone */
+}
+
+/* one of our tournaments: Rusty (3) rainy at night over 8 laps, mirrored; Autumn (4) clear over 6, rally. Its conditions show shaded under the
+ * tournament's line, and no key turns them */
+static int cup_race(void *ctx, int track, TrackSelectRace *out)
+{
+    (void)ctx;
+    if (track == 3) *out = (TrackSelectRace){ 2, 5, 8, 2, 3, 1, 0, 0 };
+    else if (track == 4) *out = (TrackSelectRace){ 3, 5, 6, 0, 0, 0, 1, 0 };
+    else return 0;
+    return 1;
+}
+static const TrackSelectCup CUP = { "CIRCUIT MASTERS", cup_race, NULL };
+
+static void test_a_tournament_fixes_the_conditions(void)
+{
+    static const uint16_t STAY[] = { UP, ENTER, UP, ENTER, UP, ENTER, UP, ENTER, UP, ENTER, UP, ENTER, DOWN, ENTER, LEFT, RIGHT, ENTER };
+    int weather = 0, light_time = 0, laps = 3, reverse = 0;
+    switches = locked = 1, cup_in = &CUP, custom_laps = &laps, drawn_count = 0;
+    run_on(STAY, 3, &weather, &light_time, 1, &reverse, 3);
+    CHECK(drawn_as("CIRCUIT MASTERS: RACE 2 OF 5", 1) != NULL);
+    CHECK(drawn_as("Rain", TEXT_DIM) != NULL);
+    CHECK(drawn_as("8", TEXT_DIM) != NULL);
+    CHECK(drawn_as("Clear", 0) == NULL);   /* not the player's weather */
+    CHECK_EQ_INT(variant_m_out, 1);
+    CHECK_EQ_INT(variant_r_out, 0);
+    for (int n = 2; n <= (int)(sizeof STAY / sizeof STAY[0]); n++) {
+        trail_count = 0;
+        run_on(STAY, n, &weather, &light_time, 1, &reverse, 3);
+        CHECK_EQ_INT(weather, 0);
+        CHECK_EQ_INT(light_time, 0);
+        CHECK_EQ_INT(laps, 3);
+        CHECK_EQ_INT(variant_m_out, 1);
+        CHECK_EQ_INT(reverse, 0);
+        for (int i = 0; i < trail_count; i++) CHECK(!(trail[i][0] < 0x140 && trail[i][1] >= 0x100 && trail[i][1] < 0x1b3));   /* never on a condition's row */
+    }
+    /* Next goes on to Autumn: its own way round shows, not Rusty's */
+    static const uint16_t NEXT_TRACK[] = { RIGHT, RIGHT, ENTER, LEFT, LEFT, ENTER };   /* Next, then Done (Escape would put the track back) */
+    run_on(NEXT_TRACK, 6, &weather, &light_time, 1, &reverse, 3);
+    CHECK_EQ_INT(track_out, 4);
+    CHECK_EQ_INT(variant_m_out, 0);
+    CHECK_EQ_INT(variant_r_out, 1);
+    switches = locked = 0, cup_in = NULL, custom_laps = NULL;
 }
 
 /* a tournament past its first race: the rows show its variants, and neither Enter, Left nor Right turns them */
@@ -606,6 +663,7 @@ int main(void)
     test_the_arrows_hand_off_to_added_tracks();
     test_lunar_is_an_entry();
     test_locked_rows_do_not_turn();
+    test_a_tournament_fixes_the_conditions();
     test_which_rows();
     test_weather_row();
     test_reverse_row();

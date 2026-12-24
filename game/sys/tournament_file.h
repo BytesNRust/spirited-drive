@@ -21,4 +21,7 @@ int tournament_playable(const TournamentIni *t, const Edition *edition, char *wh
 /* 1 when the CD's car `car` (its number in the menus) may enter `t` */
 int tournament_car_eligible(const TournamentIni *t, int car);
 
+/* the laps of the race `r`: the file's, else on a circuit the original tournament's (6 on the short ones, 8 on the rest); 0 on a stage */
+int tournament_race_laps(const TournamentRace *r);
+
 #endif

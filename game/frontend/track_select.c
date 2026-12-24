@@ -7,6 +7,7 @@
 #include "game/race/psx_lgs.h"
 #include "game/race/weather.h"
 #include "game/sys/port_settings.h"
+#include "game/sys/text.h"
 #include "game/sys/track_registry.h"
 
 #include <stdio.h>
@@ -19,7 +20,7 @@ enum {
     TIME_OF_DAY = 9, LOST_VEGAS = 8, TOURNAMENT = 3, OPPONENT_TOURNAMENT = 10, SOUND_MOVE = 0x47,
     SOUND_SELECT = 0x48, WAIT = 0x2ee0, KEY_SPACE = 0x20, KEY_ENTER = 0xd, KEY_ESCAPE = 0x1b, KEY_UP = TRACK_SELECT_KEY_UP,
     KEY_LEFT = TRACK_SELECT_KEY_LEFT, KEY_RIGHT = TRACK_SELECT_KEY_RIGHT, KEY_DOWN = TRACK_SELECT_KEY_DOWN, PATH = 0x100, TEXT = 0x28, VARIANT_X = 0xc8,
-    VARIANT_Y = 0x13c, WEATHER_X = 6, WEATHER_VALUE_X = 0xc3, WEATHER_Y = 0x19c,
+    VARIANT_Y = 0x13c, CUP_X = 6, CUP_Y = 0x40, WEATHER_X = 6, WEATHER_VALUE_X = 0xc3, WEATHER_Y = 0x19c,
     REVERSE_X = 0x150, REVERSE_VALUE_X = 0x1f0, CIRCUIT = 3,
     /* port (dep56): the switch rows, in the column over the track's length (the map takes the right half): Rally where the
      * variant's name was, Inverse and Mirror a row above each; the value left of the stages' segment boxes (213) */
@@ -113,9 +114,12 @@ static void set_laps(TrackSelectState *st, int choice)
                                        : choice == 1 ? (short_track ? 6 : 8) : (short_track ? 0xc : 0x10));
 }
 
+static void cup_variants(TrackSelectState *st);
+
 static int32_t load_track(const TrackSelectInputs *in, TrackSelectState *st, uint8_t *pal, int feed,
                           const TrackSelectOps *ops)
 {
+    cup_variants(st);
     char path[PATH];
     const char *file = TRACK_FILE[track_of(st)];
     snprintf(path, sizeof path, "%stracksel/%s.qfs", in->paths, lunar_on(st) ? LUNAR_SELECT_FILE : file);   /* the moon's: Rusty's map */
@@ -143,10 +147,35 @@ static int variant_of(const TrackSelectState *st)
     return !st->plus ? 0 : *st->plus->variant_r ? 2 : *st->plus->variant_m ? 1 : 0;
 }
 
+/* port: one of our tournaments' race on the shown track; 0 outside one (or off its tracks) */
+static int cup_race(const TrackSelectState *st, TrackSelectRace *out)
+{
+    const TrackSelectCup *const cup = st->plus ? st->plus->cup : NULL;
+    return cup != NULL && cup->race(cup->ctx, track_of(st), out);
+}
+
+static int is_switch(int item);
+
+/* port: a row of the race's conditions: fixed in one of our tournaments */
+static int fixed_row(const TrackSelectState *st, int item)
+{
+    return st->plus && st->plus->cup &&
+           (item == LAPS || item == TIME_OF_DAY || item == TRACK_SELECT_WEATHER || item == TRACK_SELECT_REVERSE || is_switch(item));
+}
+
+/* port: the race's way round on the flags the screen draws and Central reads */
+static void cup_variants(TrackSelectState *st)
+{
+    TrackSelectRace r;
+    if (!cup_race(st, &r)) return;
+    *st->plus->variant_m = r.mirror, *st->plus->variant_r = r.rally;
+    if (st->plus->reverse) *st->plus->reverse = r.reverse;
+}
+
 static int no_time_of_day(const TrackSelectInputs *in, const TrackSelectState *st, int track)
 {
     if (lunar_on(st)) return 1;   /* port (dep59 Lunar L5): the moon by day */
-    if (st->plus && st->plus->light_time) return track == LOST_VEGAS;   /* port: the console version time follows a variant too */
+    if (st->plus && (st->plus->light_time || st->plus->cup)) return track == LOST_VEGAS;   /* port: the console version time follows a variant too */
     if (st->plus)
         return !track_fam_time_offered(track, *st->plus->variant_m, *st->plus->variant_r, st->plus->variant_time);
     return track == LOST_VEGAS || in->variant_m || in->variant_r;
@@ -155,6 +184,8 @@ static int no_time_of_day(const TrackSelectInputs *in, const TrackSelectState *s
 /* the time-of-day art lit: the console version time's (the art itself stays midday), else the exe's per-track value */
 static int time_art(const TrackSelectState *st, int track)
 {
+    TrackSelectRace r;
+    if (cup_race(st, &r)) return track_select_light_time_art(r.light_time);
     return st->plus && st->plus->light_time ? track_select_light_time_art(*st->plus->light_time) : st->time_of_day[track];
 }
 
@@ -299,7 +330,7 @@ static int has_variant(const TrackSelectPlus *plus, int track, int variant)
 void track_select_entry(int track, int variant, int direction, const TrackList *tracks, int unlock_m, int unlock_r,
                         int *to_track, int *to_variant)
 {
-    const TrackSelectPlus plus = { unlock_m, unlock_r, NULL, NULL, 0, 0, NULL, NULL, NULL, NULL, 0, 0, 0, 0, NULL, 0 };
+    const TrackSelectPlus plus = { unlock_m, unlock_r, NULL, NULL, 0, 0, NULL, NULL, NULL, NULL, 0, 0, 0, 0, NULL, 0, NULL };
     for (int v = variant + direction; v >= 0 && v <= 2; v += direction)
         if (has_variant(&plus, track, v)) {
             *to_track = track, *to_variant = v;
@@ -341,6 +372,8 @@ static int laps_on(const TrackSelectState *st)
 /* the laps row's value: the custom count when one is set, else the choice's */
 static int laps_shown(const TrackSelectState *st)
 {
+    TrackSelectRace r;
+    if (cup_race(st, &r)) return r.laps;
     return laps_on(st) && *st->plus->laps > 0 ? *st->plus->laps : g16(st->config, TRACK_SELECT_LAPS);
 }
 
@@ -349,6 +382,12 @@ static void row_select(void *ctx, int style)
 {
     const TrackSelectOps *const o = ctx;
     o->text_select(o->ctx, style);
+}
+static void row_shaded(void *ctx, int style)
+{
+    const TrackSelectOps *const o = ctx;
+    (void)style;
+    o->text_select(o->ctx, TEXT_DIM);
 }
 static void row_text(void *ctx, const char *text, int x, int y)
 {
@@ -365,8 +404,10 @@ static void draw_texts(const TrackSelectInputs *in, const TrackSelectState *st, 
     if (track > 2) {
         ops->text_shadowed(ops->ctx, (in->kmh ? KM : MILES)[track - 3], 0xc8, 0x153);
         if (item == LAPS) ops->text_select(ops->ctx, 1);
+        if (st->plus && st->plus->cup) ops->text_select(ops->ctx, TEXT_DIM);
         snprintf(text, sizeof text, "%d", laps_shown(st));
         ops->text_shadowed(ops->ctx, text, 0xdc, 0x16b);
+        if (st->plus && st->plus->cup) ops->text_select(ops->ctx, 0);
     } else {
         const char *const *lengths = in->kmh ? KM_SEGMENTED : MILES_SEGMENTED;
         ops->text_shadowed(ops->ctx, lengths[4 * track + segment], 0xc8, 0x153);
@@ -374,9 +415,18 @@ static void draw_texts(const TrackSelectInputs *in, const TrackSelectState *st, 
     }
     if (st->plus && variant_of(st) != 0 && !switches_on(st))   /* port: the variant's name, with the game's text routine */
         ops->text_shadowed(ops->ctx, variant_of(st) == 1 ? "Mirror" : "Rally", VARIANT_X, VARIANT_Y);
-    const UiRowOps row = { (void *)ops, row_select, row_text };
+    TrackSelectRace race;
+    const int in_cup = cup_race(st, &race);
+    if (in_cup) {   /* port: why the rows below are fixed */
+        char line[64];
+        snprintf(line, sizeof line, "%s: RACE %d OF %d", st->plus->cup->name, race.number, race.races);
+        ops->text_select(ops->ctx, 1);
+        ops->text_shadowed(ops->ctx, line, CUP_X, CUP_Y);
+        ops->text_select(ops->ctx, 0);
+    }
+    const UiRowOps row = { (void *)ops, st->plus && st->plus->cup ? row_shaded : row_select, row_text };
     if (weather_on(st)) {   /* port: the weather row, in the game's text like the laps */
-        ui_label_value_row(&row, "Weather", weather_text(*st->plus->weather), WEATHER_X, WEATHER_VALUE_X, WEATHER_Y, item == TRACK_SELECT_WEATHER);
+        ui_label_value_row(&row, "Weather", weather_text(in_cup ? race.weather : *st->plus->weather), WEATHER_X, WEATHER_VALUE_X, WEATHER_Y, item == TRACK_SELECT_WEATHER);
     }
     int rows[3];
     const int switches = switch_rows(st, rows);
@@ -447,7 +497,7 @@ static void draw_change(const TrackSelectInputs *in, const TrackSelectState *st,
 }
 
 /* the item under the pointer */
-static int pointed(const TrackSelectInputs *in, const TrackSelectState *st, const TrackSelectOps *ops)
+static int under_pointer(const TrackSelectInputs *in, const TrackSelectState *st, const TrackSelectOps *ops)
 {
     const int track = track_of(st);
     if (ops->pointer_in_rect(ops->ctx, 0, 0x82, 0x1b3, 0x1e0)) return DONE;
@@ -467,6 +517,12 @@ static int pointed(const TrackSelectInputs *in, const TrackSelectState *st, cons
         if (switch_shown(st, item) && ops->pointer_in_rect(ops->ctx, 0, SWITCH_HIT_X1, switch_y(st, item) - 2, switch_y(st, item) + SWITCH_PITCH - 3))
             return item;
     return NOTHING;
+}
+
+static int pointed(const TrackSelectInputs *in, const TrackSelectState *st, const TrackSelectOps *ops)
+{
+    const int item = under_pointer(in, st, ops);
+    return fixed_row(st, item) ? NOTHING : item;
 }
 
 /* a new track: a tournament's car, the laps for the choice, the screen loaded again */
@@ -607,7 +663,7 @@ static int arrow_items(const TrackSelectInputs *in, const TrackSelectState *st, 
 
 /* port (dep56): the switch rows sit over the column's first item: Down from Done goes to the first of them and on to the
  * exe's first, Up from that back through them to Done. Left and Right on a row turn it (the key loop), not here. */
-static int arrow(const TrackSelectInputs *in, const TrackSelectState *st, int key, int item)
+static int arrow_any(const TrackSelectInputs *in, const TrackSelectState *st, int key, int item)
 {
     int rows[3];
     const int n = switch_rows(st, rows);
@@ -632,6 +688,14 @@ static int arrow(const TrackSelectInputs *in, const TrackSelectState *st, int ke
     if (key == KEY_DOWN && item == DONE) return rows[0];
     if (key == KEY_UP && item == below && arrow_items(in, st, KEY_UP, item) == DONE) return rows[n - 1];
     return arrow_items(in, st, key, item);
+}
+
+/* port: the keys walk over a tournament's fixed rows */
+static int arrow(const TrackSelectInputs *in, const TrackSelectState *st, int key, int item)
+{
+    int to = arrow_any(in, st, key, item);
+    for (int steps = 0; fixed_row(st, to) && steps < 16; steps++) to = arrow_any(in, st, key, to);
+    return fixed_row(st, to) ? item : to;
 }
 
 /* an arrow: the item it leads to (9, the time of day, skipped where there is none) */

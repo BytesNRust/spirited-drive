@@ -44,7 +44,7 @@ and the rest is greyed out. Each addition below says which modes have it:
 - **Track variants**: in Stock and Restored the mirror and rally versions are entries of their own on the track
   screen. In Restomod they are switches on the track screen (Mirror, Reverse, Rally, over the track length), Control
   Central's arrows step the tracks alone, and the track card shows the layout letters, weather, time of day and laps.
-  A Restomod tournament takes its variants from the same switches before its first race; from then on every race
+  The original's tournament as played in Restomod takes its variants from the same switches before its first race; from then on every race
   runs them (Lost Vegas without mirror and rally) and the switches show them without turning. A saved tournament
   keeps them in `NAME.VAR` beside `NAME.SAV`; a save without one loads with the plain track. Stock and Restored
   tournaments are the original's, with no variants.
@@ -69,7 +69,7 @@ Every setting, its range and what each mode sets is in [settings.md](settings.md
 
 ## Tournaments (Restomod)
 
-In Control Central, pick Tournament and step the tournament card: the original's tournament as Class A, B and C, and three more. The extra ones keep their own progress and leave the original's saved tournament and unlocks as they are.
+In Control Central, pick Tournament and step the tournament card: the original's tournament as Class A, B and C, and three more. The extra ones keep their own progress and leave the original's saved tournament and unlocks as they are. In these, each race's weather, time of day, laps and layout are set by the tournament: the track screen shows them shaded with the race you are on, and you cannot change them.
 
 * **Circuit Masters**, in this order: Rusty Springs at dusk, Autumn Valley the reverse way round, Burnt Sienna mirrored, Vertigo Ridge in fog and Transtropolis.
 * **Dust Devil Rally**: the rally versions of the same five circuits.
