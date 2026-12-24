@@ -990,7 +990,7 @@ static void test_the_tuning_pages_name_the_device_under_the_title(void)
     Run c = { .port = port_controls_defaults(), .three = 1, .fake = { .last_frame = 1 } };
     c.fake.ndevs = 1;
     c.fake.devs[0].in_use = 1;
-    snprintf(c.fake.devs[0].name, sizeof c.fake.devs[0].name, "A wheel whose maker put far too many words into the name of the device here and then carried on well past the edge of it");
+    snprintf(c.fake.devs[0].name, sizeof c.fake.devs[0].name, "A wheel whose maker put far too many words into the name of the device here");
     c.finish = 1;
     char_width = 14;
     run(&c, KEYS(OPEN_FEEDBACK, 0), PADS(idle()));
