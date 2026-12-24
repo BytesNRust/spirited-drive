@@ -51,6 +51,7 @@ done
 
 # High Stakes' police El Nino is a cabin like any other: the police rule is about NFS III's painted radio and radar
 dash "$work/hsdash" PELN "$piece" --force --dials 200,8000 || fail "High Stakes' PELN was refused"
+grep -q '^radar_detector=visor' "$piece/mod.ini" || fail "High Stakes' cabin has no painted radar: its radar is not on the visor"
 
 # NFS III's police cabins: radio and radar are painted. PELN's game lights go on the painted radar; LCOP's and VCOP's is where they cannot be
 # seen, so theirs is our own radar on the sun visor (and a place left by an earlier dashboard goes)

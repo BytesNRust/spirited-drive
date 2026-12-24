@@ -592,15 +592,11 @@ static int read_cabin(const uint8_t *viv, size_t size, const char *code, const u
     return hs_dash_read(fce, fce_size, tga, tga_size, dials.speed, dials.kmh, dials.rpm, out, err);
 }
 
-/* NFS III's police dashboards have their radio and radar painted: the game's lights go on PELN's painted radar. LCOP's and VCOP's is under the
- * right panel, so theirs is our own radar on the sun visor; every other dashboard keeps the donor's place */
-static const char *radar_place(const char *code)
-{
-    if (strcasecmp(code, "PELN") == 0) return "92,371";
-    return strcasecmp(code, "LCOP") == 0 || strcasecmp(code, "VCOP") == 0 ? "visor" : "";
-}
+/* NFS III's police dashboards have their radio and radar painted: the game's lights go on PELN's painted radar. NULL for every other dashboard,
+ * LCOP's and VCOP's too (theirs is under the right panel): they keep the visor piece_dash_write gives */
+static const char *radar_place(const char *code) { return strcasecmp(code, "PELN") == 0 ? "92,371" : NULL; }
 
-/* the car's dashboard out of its car.viv: NFS III's dash.qfs, or High Stakes' cabin in 3D; `radar` is the card's radar_detector, "" for none */
+/* the car's dashboard out of its car.viv: NFS III's dash.qfs, or High Stakes' cabin in 3D; `radar` is the card's radar_detector when it has a place of its own, else NULL */
 static int read_dash(const char *path, const char *code, Dials dials, Nfs3Dash *out, const char **radar, ExchangeError *err)
 {
     size_t size = 0, n = 0;
@@ -639,11 +635,11 @@ static int dash_command(int argc, char **argv, ExchangeError *err)
     if (piece == NULL) return exchange_fail(err, USAGE), 0;
 
     Nfs3Dash dash = { 0 };
-    const char *radar = "";
+    const char *radar = NULL;
     if (!read_dash(path, code, dials, &dash, &radar, err)) return 0;
     char stem[64] = "";
     int ok = piece_dash_write(piece, data, force, make_cockpit, &dash, stem, sizeof stem, err);
-    ok = ok && disc_card_set(piece, "radar_detector", radar, err);
+    ok = ok && (radar == NULL || disc_card_set(piece, "radar_detector", radar, err));
     if (ok && art != NULL) ok = dash_art_write(art, stem, nfs3_dash_template(&dash), NFS3_ART_W, NFS3_ART_H, err);
     nfs3_dash_free(&dash);
     return ok;
