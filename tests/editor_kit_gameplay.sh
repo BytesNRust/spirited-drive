@@ -27,6 +27,14 @@ for l in start=40 run_off=90 splits=10,30,50,90; do
     grep -q "^$l\$" "$kit/build/piece/mod.ini" || fail "the piece's mod.ini lacks $l"
 done
 
+# the police cars of a stage: a police=yes car of the workspace ticked is kept in the card and built into the piece
+mkdir -p "$work/ws/cars/cop-car"
+printf 'id=cop-car\nname=Cop Car\nversion=1\ntype=car\nstem=COPCAR\npolice=yes\n' > "$work/ws/cars/cop-car/mod.ini"
+run "patience:5,ui-click:step_Gameplay,ui-click:gp_police_car_0,ui-rect:gp_police_car_0,patience:5,build" || fail "ticking a police car: $(tail -8 "$work/log")"
+grep -q '^build: built ' "$work/log" || fail "the kit with a police car does not build: $(tail -5 "$work/log")"
+grep -q '^police_car=cop-car$' "$kit/mod.ini" || fail "the kit's mod.ini lacks the police car: $(cat "$kit/mod.ini")"
+grep -q '^police_car=cop-car$' "$kit/build/piece/mod.ini" || fail "the piece's mod.ini lacks the police car"
+
 # opened again the boxes show what the card says: emptied, the key leaves the card; a start before the CD's front row is said and not kept
 run "patience:5,ui-click:step_Gameplay,ui-click:kit_gp_run_off,key:Backspace,key:Backspace,key:Return,ui-click:kit_gp_start,key:Backspace,key:Backspace,ui-text:10,key:Return,patience:5,ui-rect:kit_gp_refused" ||
     fail "a refused start is not said: $(tail -8 "$work/log")"

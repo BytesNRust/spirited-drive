@@ -49,7 +49,7 @@ static int project_same(const Project *a, const Project *b)
            && strcmp(a->licence, b->licence) == 0 && strcmp(a->description, b->description) == 0 && strcmp(a->art, b->art) == 0 && strcmp(a->edge, b->edge) == 0
            && strcmp(a->road, b->road) == 0 && strcmp(a->traits_from, b->traits_from) == 0 && strcmp(a->times, b->times) == 0 && strcmp(a->length, b->length) == 0
            && strcmp(a->laps, b->laps) == 0 && strcmp(a->traffic, b->traffic) == 0 && strcmp(a->police, b->police) == 0 && strcmp(a->ground, b->ground) == 0
-           && strcmp(a->sound_gravel, b->sound_gravel) == 0 && strcmp(a->sound_water, b->sound_water) == 0 && strcmp(a->rally_dust, b->rally_dust) == 0
+           && strcmp(a->sound_gravel, b->sound_gravel) == 0 && strcmp(a->sound_water, b->sound_water) == 0 && strcmp(a->rally_dust, b->rally_dust) == 0 && strcmp(a->police_car, b->police_car) == 0
            && strcmp(a->start, b->start) == 0 && strcmp(a->run_off, b->run_off) == 0 && strcmp(a->splits, b->splits) == 0;
 }
 

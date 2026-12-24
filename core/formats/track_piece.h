@@ -56,6 +56,7 @@ typedef struct {
     TrackBase traits_from;
     TrackLaps laps;   /* a circuit's; long for a stage */
     char looks_like[4];   /* looks_like=, upper case: "AL", "CL" or "CY" (a stage), "TR1".."TR7" (a circuit), "" when not given. Looks only: not in the print */
+    char police_car[MOD_INI_POLICE_MAX + 1];   /* police_car=, checked: the added cars the police look like, "" none. Looks only: not in the print */
     TrackPieceKeys keys;
     uint8_t rally_road;   /* set by track_piece_check, not by the card: 1 when a circuit carries a rally road, stage 2's files */
 } TrackPieceSpec;
@@ -68,6 +69,9 @@ int track_piece_stem_ok(const char *stem);
 /* the card's keys into `out`; 1 when all are good. Findings go to `r` (PIECE.TYPE, PIECE.KIND, PIECE.SEGMENTS, PIECE.ROAD, PIECE.EDGE,
  * PIECE.TIMES, PIECE.LAPS, PIECE.LOOKS_LIKE, PIECE.STEM, PIECE.KEYS). A circuit has segments=1, laps=short or long (long when not given) and no traits_from. */
 int track_piece_spec(const ModInfo *card, TrackPieceSpec *out, Report *r);
+
+/* 1 when `list` is what police_car= takes: 1..MOD_INI_POLICE_CARS mod ids after commas */
+int track_police_list_ok(const char *list);
 
 /* the files of stage `stage` (1..3) of the piece `stem`, as paths below the piece's root */
 void track_piece_paths(const char *stem, int stage, char paths[TRACK_PIECE_FILES][TRACK_PIECE_PATH]);

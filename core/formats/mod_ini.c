@@ -77,6 +77,7 @@ static const Field FIELDS[] = {
     { "looks_like", offsetof(ModInfo, looks_like), sizeof ((ModInfo *)0)->looks_like, KIND_WORD },
     { "traffic", offsetof(ModInfo, traffic), sizeof ((ModInfo *)0)->traffic, KIND_WORD },
     { "police", offsetof(ModInfo, police), sizeof ((ModInfo *)0)->police, KIND_WORD },
+    { "police_car", offsetof(ModInfo, police_car), sizeof ((ModInfo *)0)->police_car, KIND_TEXT },
     { "ground", offsetof(ModInfo, ground), sizeof ((ModInfo *)0)->ground, KIND_WORD },
     { "sound_gravel", offsetof(ModInfo, sound_gravel), sizeof ((ModInfo *)0)->sound_gravel, KIND_WORD },
     { "sound_water", offsetof(ModInfo, sound_water), sizeof ((ModInfo *)0)->sound_water, KIND_WORD },

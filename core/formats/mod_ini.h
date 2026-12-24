@@ -16,7 +16,7 @@
  * port (dep59 step 5): a track's keys, read as written and judged by track_piece_check (notes/dep59-step5-tracks-design.md): stem (as a car's),
  * kind, segments, road and edge (a word, a-z 0-9, up to 8), length (text up to 16: "14.2 km"), laps ("4,8,16") and times ("dawn,day,dusk,night",
  * up to 32), traits_from (a word, as kind), looks_like (a word, as kind), and traffic, police, ground, sound_gravel, sound_water and rally_dust (words),
- * start, run_off and splits (text).
+ * start, run_off, splits and police_car (text: the ids of up to MOD_INI_POLICE_CARS added cars, after commas).
  * port (dep59 showcase, 2026-11-17): a car's category (text up to 16, shown as written: "B"), photos, the big pictures of its showcase
  * page in order (up to MOD_INI_PHOTOS_MAX file names, a-z 0-9 '-' '_' '.', ending ".png", up to MOD_INI_PHOTO_NAME_MAX, none of the names the game
  * gives its own pictures: card, rival, gallery) and photo_small, the one small picture. The files are the car piece's to judge. */
@@ -31,6 +31,8 @@
 
 enum {
     MOD_INI_MAX_SIZE = 4096,
+    MOD_INI_POLICE_CARS = 4,   /* a track's police_car=: ids after commas */
+    MOD_INI_POLICE_MAX = MOD_INI_POLICE_CARS * 33 - 1,
     MOD_INI_ID_MAX = 32,
     MOD_INI_NAME_MAX = 48,
     MOD_INI_VERSION_MAX = 16,
@@ -91,6 +93,7 @@ typedef struct {
     char category[MOD_INI_CATEGORY_MAX + 1];   /* "" when not given */
     char make[MOD_INI_MAKE_MAX + 1], model[MOD_INI_MAKE_MAX + 1], country[MOD_INI_MAKE_MAX + 1];   /* a car's make, model and country as written (2026-11-18: kept, not shown yet); "" when not given */
     char showcase_tint[MOD_INI_TINT_MAX + 1];   /* a track's showcase_tint=#RRGGBB as written (showcase_tint.h); "" when not given */
+    char police_car[MOD_INI_POLICE_MAX + 1];   /* a track's police_car= as written: the added cars its police look like (track_piece.h) */
     char photo[MOD_INI_PHOTOS_MAX][MOD_INI_PHOTO_NAME_MAX + 1];   /* photos=, in order */
     int photo_count;
     char photo_small[MOD_INI_PHOTO_NAME_MAX + 1];   /* "" when not given */

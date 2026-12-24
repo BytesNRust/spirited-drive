@@ -53,6 +53,7 @@ typedef struct {
     TrackBase base;
     char looks_like[4];   /* TrackPieceSpec's looks_like */
     TrackPieceKeys keys;
+    char police_car[132];   /* TrackPieceSpec's police_car (MOD_INI_POLICE_MAX + 1) */
 } TrackPieceFields;
 
 /* a piece's card as the race takes it */
@@ -84,6 +85,9 @@ int track_traits_race_added(const char *stem);
 /* the root the look is picked by (light, lamps, sky: what the port and the exe key by a track's name): for the race's added
  * track with a looks_like, the CD's (a stage's with STEM's digit); else STEM itself. Valid until the next call of track_traits_race_set. */
 const char *track_look_of(const char *stem);
+
+/* the added cars the police of the race's added track look like (its police_car), "" for any other `stem` (NULL too). Valid as track_look_of's answer. */
+const char *track_police_of(const char *stem);
 /* what the race's sites read: the race's added track's traits for its pick, else a factory number's (track_traits_stock) */
 TrackTraits track_traits_of(int track, int variant);
 /* the same by the stem: the race's added track's, else the factory track's the stem names (race_sim_track_index and

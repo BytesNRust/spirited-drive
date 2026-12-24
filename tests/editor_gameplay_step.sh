@@ -35,6 +35,14 @@ for l in traffic=no police=yes ground=sand sound_gravel=yes sound_water=no rally
 done
 out=$(run ui-click:step_Gameplay,ui-rect:gp_police) || fail "the section of a track with a key set is not open: $out"
 
+# the police cars the track names: the workspace's police=yes cars, ticked in the same section
+mkdir -p "$work/ws/cars/cop-car"
+printf 'id=cop-car\nname=Cop Car\nversion=1\ntype=car\nstem=COPCAR\npolice=yes\n' > "$work/ws/cars/cop-car/mod.ini"
+out=$("$editor" "$work/loop" --user "$work/u" --workspace "$work/ws" --game no-game --window 1440x1300 --frames 4 --steps ui-click:step_Gameplay,ui-click:gp_police_car_0,ui-rect:gp_police_car_0,save,build 2>&1)
+echo "$out" | grep -q '^build: built ' || fail "a police car ticked does not build: $out"
+grep -q '^police_car=cop-car$' "$work/loop/project.ini" || fail "project.ini lacks the police car: $(cat "$work/loop/project.ini")"
+unzip -p "$work"/loop/build/loop.zip mod.ini | grep -q '^police_car=cop-car$' || fail "the piece's mod.ini lacks the police car: $(unzip -p "$work"/loop/build/loop.zip mod.ini)"
+
 # where the stage starts and finishes and its split points (P12), in their section: a taller window, the boxes are under the fold
 tall() { "$editor" "$work/loop" --user "$work/u" --game no-game --window 1440x1300 --frames 4 --steps "$1" 2>&1; }
 out=$(tall ui-click:step_Gameplay,ui-click:gp_lines,ui-click:gp_start,ui-text:40,key:Return,ui-click:gp_run_off,ui-text:90,key:Return,ui-click:gp_split_1,ui-text:10,ui-click:gp_split_2,ui-text:30,ui-click:gp_split_3,ui-text:50,ui-click:gp_split_4,ui-text:90,key:Return,ui-rect:gp_records_note,save,build)
