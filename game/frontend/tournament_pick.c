@@ -2,6 +2,7 @@
 #include "game/frontend/tournament_pick.h"
 
 #include "formats/stock_content.h"
+#include "game/sys/port_log.h"
 
 #include <stdio.h>
 #include <string.h>
@@ -125,7 +126,50 @@ void tournament_cards_open(TournamentCards *c, const Edition *edition, int track
     show(c, at);
 }
 
-void tournament_cards_step(TournamentCards *c, int direction) { show(c, tournament_pick_step(c->n, c->at, direction)); }
+void tournament_cards_step(TournamentCards *c, int direction)
+{
+    c->entered[0] = '\0';
+    show(c, tournament_pick_step(c->n, c->at, direction));
+}
+
+static int in_progress(const TournamentCards *c) { return c->progress.done > 0 && c->progress.done < c->ini.races; }
+
+static void race_words(const TournamentCards *c, char out[TOURNAMENT_MARK_MAX])
+{
+    snprintf(out, TOURNAMENT_MARK_MAX, "Race %d of %d", c->progress.done + 1, c->ini.races);
+}
+
+void tournament_cards_marks(const TournamentCards *c, char best[TOURNAMENT_MARK_MAX], char race[TOURNAMENT_MARK_MAX])
+{
+    static const char *const ENDS[3] = { "st", "nd", "rd" };
+    best[0] = race[0] = '\0';
+    if (!tournament_cards_cup(c)) return;
+    const int place = c->progress.best;
+    if (place > 0) snprintf(best, TOURNAMENT_MARK_MAX, "Best: %d%s", place, place <= 3 ? ENDS[place - 1] : "th");
+    if (in_progress(c)) race_words(c, race);
+}
+
+int tournament_cards_enter(TournamentCards *c, TournamentCardsAsk ask, void *ctx)
+{
+    if (!tournament_cards_cup(c)) return 1;
+    const char *const id = c->entry[c->at].id;
+    int restart = 0;
+    if (c->progress.done >= c->ini.races) {
+        if (ask(ctx, "Tournament finished\nStart it again ?", "Yes", "No", 1) != 0) return 0;
+        restart = 1;
+    } else if (in_progress(c) && strcmp(c->entered, id) != 0) {
+        char race[TOURNAMENT_MARK_MAX];
+        race_words(c, race);
+        const int answer = ask(ctx, race, "Continue", "Restart", 0);
+        if (answer < 0) return 0;
+        restart = answer == 1;
+    }
+    snprintf(c->entered, sizeof c->entered, "%s", id);
+    if (!restart) return 1;
+    tournament_progress_restart(&c->progress);
+    if (!tournament_progress_save(id, &c->progress)) port_log("tournament: the progress was not saved\n");
+    return 0;
+}
 
 int tournament_cards_cup(const TournamentCards *c) { return c->n > 0 && !c->entry[c->at].original; }
 
@@ -153,6 +197,22 @@ const TournamentRace *tournament_cards_race(const TournamentCards *c, int track)
     for (int i = 0; tournament_cards_cup(c) && i < c->ini.races; i++)
         if (stock_track_of_id(c->ini.race[i].track) == track) return &c->ini.race[i];
     return NULL;
+}
+
+int tournament_cards_conditions(const TournamentCards *c, int track, int *time, int *weather)
+{
+    const TournamentRace *const r = tournament_cards_race(c, track);
+    if (r == NULL) return 0;
+    const int own = c->ini.conditions_free && c->chosen.set && c->chosen.track == track && strcmp(c->chosen.id, tournament_cards_id(c)) == 0;
+    *time = own ? c->chosen.time : (int)r->time, *weather = own ? c->chosen.weather : (int)r->weather;
+    return 1;
+}
+
+void tournament_cards_choose(TournamentCards *c, int track, int time, int weather)
+{
+    if (tournament_cards_race(c, track) == NULL) return;
+    snprintf(c->chosen.id, sizeof c->chosen.id, "%s", tournament_cards_id(c));
+    c->chosen.set = 1, c->chosen.track = track, c->chosen.time = time, c->chosen.weather = weather;
 }
 
 int tournament_cards_ran(const TournamentCards *c, int track)

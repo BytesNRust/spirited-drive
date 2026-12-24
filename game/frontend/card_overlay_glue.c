@@ -1,5 +1,5 @@
 /* port (2026-12-06): Control Central's card_overlay op (central.h, card_overlay.h): the gradient strip painted into the screen's picture over
- * the player's or the track's card just drawn, as high as the badge lines the card shows. The card's own title is not touched. */
+ * the player's, the track's or a tournament's card just drawn, as high as the badge lines the card shows. The card's own title is not touched. */
 #include "game/frontend/card_overlay.h"
 #include "game/frontend/central.h"
 #include "game/frontend/central_glue_private.h"
@@ -14,13 +14,14 @@
 enum { STOCK_LAST_CAR = 11 };
 
 /* the title the CD's picture carries: a stock car's or track's (an added piece's name is drawn where the stock ones stand) */
-static int baked(int32_t kind, int32_t id) { return id >= 0 && (kind == CARD_OF_TRACK ? !track_registry_is_added(id) : id <= STOCK_LAST_CAR); }
+static int baked(int32_t kind, int32_t id) { return kind != CARD_OF_CUP && id >= 0 && (kind == CARD_OF_TRACK ? !track_registry_is_added(id) : id <= STOCK_LAST_CAR); }
 
 void cg_card_sides(int32_t kind, int32_t id, int *left, int *right)
 {
     *left = *right = 0;
     if (kind == CARD_OF_CAR) cg_car_card_sides(id, left, right);
     else if (kind == CARD_OF_TRACK) cg_track_card_sides(left, right);
+    else if (kind == CARD_OF_CUP) cg_cup_card_sides(left, right);
 }
 
 const uint8_t *cg_card_palette(uint8_t scratch[768])

@@ -6,8 +6,8 @@
 #include <stdio.h>
 #include <string.h>
 
-enum { KEY_NAME, KEY_CARS, KEY_ORDER, KEY_CAR_CHANGE, KEY_RACE, KEY_COUNT };
-static const char *const KEYS[KEY_COUNT] = { "name", "cars", "order", "car_change", "race" };
+enum { KEY_NAME, KEY_CARS, KEY_ORDER, KEY_CAR_CHANGE, KEY_CONDITIONS, KEY_RACE, KEY_COUNT };
+static const char *const KEYS[KEY_COUNT] = { "name", "cars", "order", "car_change", "conditions", "race" };
 
 static int refuse(char *why, size_t cap, const char *format, ...) __attribute__((format(printf, 3, 4)));
 static int refuse(char *why, size_t cap, const char *format, ...)
@@ -144,6 +144,7 @@ static int take_line(const char *line, const char *end, TournamentIni *out, int 
     seen[key] = 1;
     static const char *const ORDERS[] = { "free", "fixed" };
     static const char *const CHANGES[] = { "free", "locked" };
+    static const char *const CONDITIONS[] = { "fixed", "free" };
     switch (key) {
     case KEY_NAME: return take_name(vs, ve, out, why, cap);
     case KEY_CARS: return take_cars(vs, ve, out, why, cap);
@@ -151,6 +152,8 @@ static int take_line(const char *line, const char *end, TournamentIni *out, int 
         return take_word(vs, ve, ORDERS, 2, &out->order_fixed) ? 1 : refuse(why, cap, "tournament: order is free or fixed");
     case KEY_CAR_CHANGE:
         return take_word(vs, ve, CHANGES, 2, &out->car_locked) ? 1 : refuse(why, cap, "tournament: car_change is free or locked");
+    case KEY_CONDITIONS:
+        return take_word(vs, ve, CONDITIONS, 2, &out->conditions_free) ? 1 : refuse(why, cap, "tournament: conditions is fixed or free");
     default: return take_race(vs, ve, out, why, cap);
     }
 }

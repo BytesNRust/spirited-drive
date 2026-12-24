@@ -81,7 +81,7 @@ void cg_track_select(void *ctx)
     track_select_screen(&in, &st, &p, &ops);
     track_screen_reverse = NULL, track_screen_lunar = NULL;
     if (reverse_offered) reverse_track_pick(reverse);
-    if (weather != was_weather || light_time != was_light_time || laps != was_laps) {
+    if (!plus.cup && (weather != was_weather || light_time != was_light_time || laps != was_laps)) {   /* a tournament's are its own, never the player's settings */
         PortSettings saved = port_settings_load();
         if (weather != was_weather) saved.weather = weather;
         if (light_time != was_light_time) saved.light_time = light_time;
@@ -93,6 +93,7 @@ void cg_track_select(void *ctx)
         after.variant_m = cg_g.variant_m, after.variant_r = cg_g.variant_r;   /* port: as the screen left them (get_race zeroes them) */
         cg_settings_put(&after);
     }
+    if (plus.cup) cg_cup_choose(weather, plus.light_time);
     track_pick_lunar_put(lunar);
     cg_lunar_settle();
     cg_variant_choice_keep(plus.kept_m, plus.kept_r, reverse_offered ? &reverse : NULL);   /* port (dep65): Restomod keeps them */

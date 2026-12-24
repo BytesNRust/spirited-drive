@@ -18,7 +18,7 @@ enum {
 };
 
 /* The calls 00432ff4 makes (watcall unless marked cdecl). */
-enum { CARD_OF_CAR = 0, CARD_OF_TRACK = 2 };   /* port (2026-12-06): the cards that have the badges' gradient: the player's and the track's */
+enum { CARD_OF_CAR = 0, CARD_OF_TRACK = 2, CARD_OF_CUP = 3 };   /* port (2026-12-06): the cards that have the badges' gradient: the player's, the track's and a tournament's of the port's */
 typedef struct ControlCentralOps {
     void (*wait)(void *ctx, int32_t v);                        /* 00475c14 (cdecl), always 0 */
     void (*palette_clear)(void *ctx, uint8_t *rgb);            /* 00463df0: eax (edx 0xd6, unused) */
@@ -152,6 +152,11 @@ typedef struct ControlCentralOps {
     /* port: the picture of one of the port's tournaments for the tournament card (the rival card's place), as load_added_card's bank; 0 when
      * it has none, and the CD's card is drawn. NULL: the CD's card. */
     int32_t (*load_cup_card)(void *ctx, const char *id, const char *name, const uint8_t palette[768]);
+    /* port: the words at the foot of the tournament card for one of the port's: the best place at `left`, the race it is at at `right`, on the
+     * row `bottom`. NULL: none. */
+    void (*cup_marks)(void *ctx, int32_t left, int32_t right, int32_t bottom);
+    /* port: RACE on one of the port's tournaments: 1 it is raced, 0 the player stays here (tournament_cards_enter). NULL: always raced. */
+    int32_t (*cup_enter)(void *ctx);
 } ControlCentralOps;
 
 /* The globals 00432ff4 reads and writes; a pointer is written, a value only read. */

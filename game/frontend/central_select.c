@@ -541,6 +541,11 @@ static int race_item(CentralRun *r)
         r->redraw = 1;
         return 0;
     }
+    if (cup && o->cup_enter != NULL && !o->cup_enter(o->ctx)) {
+        central_cups_fit(r);   /* started again: its first race, and any car it takes */
+        r->redraw = 1;
+        return 0;
+    }
     o->pre_race(o->ctx);
     if (!cup) *st->tournament = 1;   /* ours is left and entered as any race: nothing to quit */
     if (*st->race_type == 3) {

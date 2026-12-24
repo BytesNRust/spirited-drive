@@ -99,9 +99,9 @@ static void asking_service(void *ctx)
     if (menu_words.link_game != 0) link_service();
 }
 
-int32_t menu_glue_yes_no(void *ctx, const char *text)
+/* `label` NULL: Yes and No */
+static int32_t asked(const char *text, const char *const *label, int start)
 {
-    (void)ctx;
     video_get_palette(banner_palette);
     const MessageBannerInputs in = { ea_screen(), banner_palette };
     int x, y;
@@ -109,9 +109,18 @@ int32_t menu_glue_yes_no(void *ctx, const char *text)
     DialogPointer p = { pointer_active(), 0, x, y, x, y };
     const YesNoOps ops = { &BANNER, shadowed, boxed, nothing, dialog_poll, dialog_show, dialog_buttons, click, move_to,
                            dialog_mark, key, asking_service, sound, drain, &p };
-    const int32_t yes = yes_no_box(text, resource_german(), &p, &in, &ops);
+    const int32_t answer = label == NULL ? yes_no_box(text, resource_german(), &p, &in, &ops) : choice_box(text, label, start, &p, &in, &ops);
     *pointer_active_word() = (int16_t)p.active;  /* 00465f4c sets and clears the one word itself */
-    return yes;
+    return answer;
+}
+
+int32_t menu_glue_yes_no(void *ctx, const char *text) { return (void)ctx, asked(text, NULL, 0); }
+
+int glue_two_choice(void *ctx, const char *title, const char *left, const char *right, int start)
+{
+    (void)ctx;
+    const char *const label[2] = { left, right };
+    return asked(title, label, start);
 }
 
 /* port: the window closed: the game's own "Exit to system ?" (game_mode.c's ask_exit), on the screen the player is on */

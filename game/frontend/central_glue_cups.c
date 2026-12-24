@@ -4,9 +4,12 @@
 #include "game/frontend/tournament_cup.h"
 #include "game/sys/port_settings.h"
 #include "formats/stock_content.h"
+#include "game/sys/text.h"
 #include "game/sys/tournament_file.h"
 
 #include <ctype.h>
+#include <stdio.h>
+#include <string.h>
 
 TournamentCards cg_cards;
 
@@ -35,19 +38,28 @@ static int cup_screen_race(void *ctx, int track, TrackSelectRace *out)
     const TournamentRace *const r = tournament_cards_race(&cg_cards, track);
     if (r == NULL) return 0;
     const int races = cg_cards.ini.races, done = cg_cards.progress.done;
-    *out = (TrackSelectRace){ done < races ? done + 1 : 1, races, tournament_race_laps(r), (int)r->weather, (int)r->time, r->mirror, r->rally, r->reverse };
+    int time = 0, weather = 0;
+    tournament_cards_conditions(&cg_cards, track, &time, &weather);
+    *out = (TrackSelectRace){ done < races ? done + 1 : 1, races, tournament_race_laps(r), weather, time, r->mirror, r->rally, r->reverse };
     return 1;
 }
 
 const TrackSelectCup *cg_cup_screen(void)
 {
     static char name[TOURNAMENT_NAME_MAX + 1];
-    static const TrackSelectCup cup = { name, cup_screen_race, NULL };
+    static TrackSelectCup cup = { name, cup_screen_race, NULL, 0 };
     if (!cg_cup()) return NULL;
     size_t i = 0;
     for (; cg_cards.ini.name[i] != '\0' && i < TOURNAMENT_NAME_MAX; i++) name[i] = (char)toupper((unsigned char)cg_cards.ini.name[i]);
     name[i] = '\0';
+    cup.free = cg_cards.ini.conditions_free;
     return &cup;
+}
+
+void cg_cup_choose(int weather, const int *light_time)
+{
+    int time = 0, was = 0;
+    if (cg_cup() && tournament_cards_conditions(&cg_cards, cg_g.track, &time, &was)) tournament_cards_choose(&cg_cards, cg_g.track, light_time != NULL ? *light_time : time, weather);
 }
 
 void cg_cup_standings(void *ctx, int32_t segment)
@@ -72,8 +84,10 @@ int cg_cup_begin(void)
     cg_cup_variants();
     port_log("mark:cup_laps before=%d\n", cg_g.laps);
     if (tournament_race_laps(r) != 0) cg_g.laps = (int16_t)tournament_race_laps(r);
-    port_conditions_force(1, (int)r->time, (int)r->weather);   /* the file's words are in the settings' order */
-    port_log("mark:cup_round=%s %s\n", cg_cards.entry[cg_cards.at].id, r->track);
+    int time = 0, weather = 0;
+    tournament_cards_conditions(&cg_cards, cg_g.track, &time, &weather);
+    port_conditions_force(1, time, weather);   /* the file's words are in the settings' order */
+    port_log("mark:cup_round=%s %s time=%d weather=%d\n", cg_cards.entry[cg_cards.at].id, r->track, time, weather);
     return 1;
 }
 
@@ -87,8 +101,36 @@ void cg_cup_end(void)
     cg_g.laps = laps_kept;
     tournament_cup_leave(cg_game_state, kept);
     if (!scored) return;   /* a race given up is not run */
+    cg_cards.chosen.set = 0;
     const TournamentRace *const r = tournament_cards_race(&cg_cards, raced_track);
     tournament_progress_race(&cg_cards.progress, &cg_cards.ini, r->track, raced_car, cg_car_points);
     if (!tournament_progress_save(cg_cards.entry[cg_cards.at].id, &cg_cards.progress)) port_log("tournament: the progress was not saved\n");
     else port_log("mark:cup_scored=%s\n", cg_cards.entry[cg_cards.at].id);
 }
+
+void cg_cup_card_sides(int *left, int *right)
+{
+    char best[TOURNAMENT_MARK_MAX], race[TOURNAMENT_MARK_MAX];
+    tournament_cards_marks(&cg_cards, best, race);
+    *left = best[0] != '\0', *right = race[0] != '\0';
+}
+
+void cg_cup_marks(void *ctx, int32_t left, int32_t right, int32_t bottom)
+{
+    (void)ctx;
+    static char logged[MOD_INI_ID_MAX + 2 * TOURNAMENT_MARK_MAX + 4];
+    char best[TOURNAMENT_MARK_MAX], race[TOURNAMENT_MARK_MAX], now[sizeof logged];
+    tournament_cards_marks(&cg_cards, best, race);
+    snprintf(now, sizeof now, "%s %s|%s", tournament_cards_id(&cg_cards), best, race);
+    if (strcmp(now, logged) != 0) {   /* for the walks */
+        snprintf(logged, sizeof logged, "%s", now);
+        port_log("mark:cup_card=%s\n", now);
+    }
+    uint8_t scratch[768];
+    (void)cg_card_palette(scratch);
+    text_select(TEXT_CREAM);
+    if (best[0] != '\0') text_draw_smooth(best, cg_mark_x_left(best, left), cg_mark_line_y(bottom, 0), 1, 2);
+    if (race[0] != '\0') text_draw_smooth(race, cg_mark_x_right(race, right), cg_mark_line_y(bottom, 0), 1, 2);
+}
+
+int32_t cg_cup_enter(void *ctx) { return tournament_cards_enter(&cg_cards, glue_two_choice, ctx); }

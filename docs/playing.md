@@ -69,7 +69,7 @@ Every setting, its range and what each mode sets is in [settings.md](settings.md
 
 ## Tournaments (Restomod)
 
-In Control Central, pick Tournament and step the tournament card: the original's tournament as Class A, B and C, and three more. The extra ones keep their own progress and leave the original's saved tournament and unlocks as they are. In these, each race's weather, time of day, laps and layout are set by the tournament: the track screen shows them shaded with the race you are on, and you cannot change them.
+In Control Central, pick Tournament and step the tournament card: the original's tournament as Class A, B and C, and three more. The extra ones keep their own progress and leave the original's saved tournament and unlocks as they are. In these, each race's weather, time of day, laps and layout are set by the tournament: the track screen shows them shaded with the race you are on, and you cannot change them. A tournament file of your own can leave the time of day and the weather to the player ([modding.md](modding.md), `conditions=free`). The card shows your best place in the tournament and, with one in progress, the race you are on. RACE then asks whether to continue or to restart it; on a finished one it asks whether to start it again. Your best place is kept.
 
 * **Circuit Masters**, in this order: Rusty Springs at dusk, Autumn Valley the reverse way round, Burnt Sienna mirrored, Vertigo Ridge in fog and Transtropolis.
 * **Dust Devil Rally**: the rally versions of the same five circuits.

@@ -4,6 +4,7 @@
  *   cars        the ids of the cars that may enter, between commas; no line or an empty one: any car
  *   order       free (the default) or fixed: the races run in the file's order
  *   car_change  free (the default) or locked: the car of the first race is the car of them all
+ *   conditions  fixed (the default): the time and weather of a race are the file's; free: the file's are where the player's choice starts
  *   race        one line per race, 1..TOURNAMENT_RACES_MAX of them, a track once: the track's id, then its conditions, spaces between:
  *               time=day|dawn|dusk|night, weather=clear|fog|rain|storm, laps=1..99, mirror, reverse, rally
  * A key the game does not know is left for a later version; a condition it does not know is refused, as the race would be run without it.
@@ -39,7 +40,7 @@ typedef struct {
 typedef struct {
     char name[TOURNAMENT_NAME_MAX + 1];
     int cars, races;
-    int order_fixed, car_locked;
+    int order_fixed, car_locked, conditions_free;
     char car[TOURNAMENT_CARS_MAX][MOD_INI_ID_MAX + 1];
     TournamentRace race[TOURNAMENT_RACES_MAX];
 } TournamentIni;

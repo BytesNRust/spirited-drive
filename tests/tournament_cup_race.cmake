@@ -3,6 +3,7 @@
 # arrow from Class B (the starting track's) and C on to Circuit Masters, its first race (Rusty Springs, one lap by TNFS_LAPS, the autopilot driving), its
 # results screens and Control Central again. The cup's progress file holds the race, and no other tournament's has been made. With
 # LAPS_FILE the cup raced is a player's own file with laps=13, after Midnight Cup: the player's lap setting is as it was afterwards.
+# That file leaves the conditions free: the track screen's weather, turned once from the file's fog, is the race's rain, and the player's settings do not get it.
 include("${CMAKE_CURRENT_LIST_DIR}/unique_work.cmake")
 set(cup circuit-masters)
 set(arrow ",300:CLICK:615:156,300:CLICK:615:156")
@@ -14,6 +15,9 @@ set(script "0:ELSE:LEFT:1,0:WAIT:mark:movie=:60,300:ESC,0:WAIT:mark:screen=title
 string(APPEND script ",300:CLICK:310:215,0:WAIT:mark:screen=name_box:60,300:TEXT:R,300:ENTER,0:WAIT:mark:screen=central:60")
 # head to head, single race, tournament; then the card's arrow two on
 string(APPEND script ",300:CLICK:317:352,300:CLICK:317:352${arrow},0:WAIT:mark:cup=${cup}:60,1000:SHOT:card")
+if(LAPS_FILE)
+    string(APPEND script ",300:CLICK:400:320,0:WAIT:mark:screen=track_select:60,1000:CLICK:100:425,1000:SHOT:track,300:CLICK:40:455,1000:SHOT:back")
+endif()
 # RACE, then the results screens back to Control Central
 string(APPEND script ",300:CLICK:56:453,0:WAIT:mark:race_over:300,0:ELSE:ESC:3,0:WAIT:mark:results=circuit:300,300:ENTER,0:ELSE:ENTER:5")
 string(APPEND script ",0:WAIT:mark:results=best_totals:60,300:ENTER,0:ELSE:ENTER:5,0:WAIT:mark:results=standings:60,1000:SHOT:standings,300:ENTER,0:ELSE:ENTER:5")
@@ -23,7 +27,7 @@ file(REMOVE_RECURSE "${WORK}")
 file(MAKE_DIRECTORY "${WORK}/user" "${WORK}/pref" "${WORK}/mods")
 file(WRITE "${WORK}/user/port.cfg" "profile=restomod\n")
 if(LAPS_FILE)
-    file(WRITE "${WORK}/user/tournaments/long-cup.ini" "name=Long Cup\nrace=rusty laps=13\n")
+    file(WRITE "${WORK}/user/tournaments/long-cup.ini" "name=Long Cup\nconditions=free\nrace=rusty laps=13 weather=fog\n")
 endif()
 execute_process(COMMAND ${CMAKE_COMMAND} -E env TNFS_PREF_DIR=${WORK}/pref SDL_VIDEO_DRIVER=dummy SDL_AUDIO_DRIVER=dummy ASAN_OPTIONS=detect_leaks=0
                         TNFS_INPUT_SETTLE=500 TNFS_AUTOPILOT=1 TNFS_LAPS=1 TNFS_CLOCK_RATE=8 TNFS_VERBOSE=1 TNFS_SHOT_DIR=${WORK} "TNFS_INPUT_SCRIPT=${script}"
@@ -45,6 +49,22 @@ set(before "${CMAKE_MATCH_1}")
 string(REGEX MATCH "mark:cup_laps after=([0-9]+)" _ "${log}")
 if(before STREQUAL "" OR NOT before STREQUAL "${CMAKE_MATCH_1}")
     message(FATAL_ERROR "the player's lap setting was ${before} before the cup race and ${CMAKE_MATCH_1} after it")
+endif()
+if(LAPS_FILE)
+    set(settings "")
+    foreach(file port.cfg restomod.cfg)
+        if(EXISTS "${WORK}/user/${file}")
+            file(READ "${WORK}/user/${file}" text)
+            string(APPEND settings "\n${text}")
+        endif()
+    endforeach()
+    if(NOT log MATCHES "mark:cup_round=long-cup rusty time=0 weather=2")
+        string(REGEX MATCH "mark:cup_round=[^\n]*" round "${log}")
+        message(FATAL_ERROR "the race should be run in the rain turned to on the track screen: ${round}")
+    endif()
+    if(settings MATCHES "(^|\n)weather=(fog|rain|storm)")
+        message(FATAL_ERROR "the tournament's weather was saved as the player's")
+    endif()
 endif()
 if(NOT progress MATCHES "/${cup}\\.ini$")
     message(FATAL_ERROR "${cup}'s progress should be the only one written: '${progress}'")
