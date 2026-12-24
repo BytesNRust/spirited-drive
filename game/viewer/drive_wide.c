@@ -628,7 +628,8 @@ static void compose_classes(const LayerCompose *c, const uint8_t *frame, int in_
         if (k->dash_points[i].x > lights_right) lights_right = k->dash_points[i].x;
     }
     lights_left -= LIGHTS_PAD_LEFT, lights_top -= LIGHTS_PAD_TOP;
-    const int lights_w = lights_right - lights_left + LIGHTS_PAD_RIGHT, lights_h = LIGHTS_PAD_TOP + LIGHTS_PAD_BOTTOM;
+    const int detector = k->radar.kind != RADAR_OFF;   /* port: hidden, there are no lights to keep untinted */
+    const int lights_w = detector ? lights_right - lights_left + LIGHTS_PAD_RIGHT : 0, lights_h = detector ? LIGHTS_PAD_TOP + LIGHTS_PAD_BOTTOM : 0;
     const int lit_keyed = in_car && drive_light_gauges_lit() && port_gauge_light() > 0;   /* port (gauge_light) */
     const uint8_t *const dash_mask = lit_keyed ? dash_mask_now() : NULL;
     const DashColour *const colour = lit_keyed && port_gauge_light() == 5 ? dash_colour_now() : NULL;

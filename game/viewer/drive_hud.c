@@ -2,6 +2,7 @@
 #include "viewer/drive_hud.h"
 #include "viewer/drive_hud_mask.h"
 #include "viewer/drive_hud_internal.h"
+#include "viewer/drive_bumper.h"
 #include "viewer/dash_box.h"
 #include "viewer/drive_replay.h"
 #include "viewer/drive_session.h"
@@ -11,6 +12,7 @@
 #include "game/gfx/clip.h"
 #include "game/gfx/flat.h"
 #include "game/sys/key_codes.h"
+#include "game/sys/palette.h"
 #include "game/sys/port_extras.h"
 #include "game/sys/port_log.h"
 #include "game/sys/shape_bank.h"
@@ -501,10 +503,22 @@ static void frame_gate(void *ctx)
     cockpit_gate(&ops, &h->hud, &h->cockpit, f->car, &in, &h->gate_state);
 }
 
+/* port (radar_box.h): the box round a car's moved detector, the race palette's nearest greys */
+static void radar_greys(DriveHud *h)
+{
+    if (h->cockpit.radar.kind != RADAR_AT || h->rgb == NULL) return;
+    const uint8_t *usable = palette_usable();
+    h->cockpit.radar_fill = (uint8_t)palette_nearest(h->rgb, usable, DRIVE_BUMPER_RADAR_DARK_GREY, DRIVE_BUMPER_RADAR_DARK_GREY,
+                                                     DRIVE_BUMPER_RADAR_DARK_GREY);
+    h->cockpit.radar_edge = (uint8_t)palette_nearest(h->rgb, usable, DRIVE_BUMPER_RADAR_FACE_GREY, DRIVE_BUMPER_RADAR_FACE_GREY,
+                                                     DRIVE_BUMPER_RADAR_FACE_GREY);
+}
+
 static void frame_lights(void *ctx)
 {
     FrameCalls *f = ctx;
     DriveHud *h = f->s->h;
+    radar_greys(h);
     if (frame_shapes(f))
         cockpit_lights(&f->screen, &h->cockpit, f->s->race->unknown_4b92d4, h->cockpit_world.unknown_4f9b48,
                        &h->hud.unknown_4f9a80[2]);

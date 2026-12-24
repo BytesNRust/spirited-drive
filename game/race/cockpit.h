@@ -3,6 +3,7 @@
 #ifndef TNFS_COCKPIT_H
 #define TNFS_COCKPIT_H
 
+#include "formats/radar_box.h"
 #include "game/gfx/needle.h"
 #include "game/race/hud.h"
 #include "game/race/hud_mask.h"
@@ -54,6 +55,8 @@ typedef struct {
     const uint8_t *fmm;                         /* 004f9a04 */
     int32_t last_left, last_right;              /* 004f9ad0, 004f9ad4: the last steering frames found (high) */
     char name[COCKPIT_NAME];                    /* 004f9ad8 */
+    RadarBox radar;                             /* port: the car's radar detector place (radar_box.h), set before the load */
+    uint8_t radar_fill, radar_edge;             /* port: the race palette's greys of the box behind moved lights (RADAR_AT) */
 } Cockpit;
 
 /* The words 0041f9a0 also sets outside the cockpit's. */
@@ -223,6 +226,10 @@ typedef struct {
 void cockpit_colours(RacePalette *p, const RaceState *race, const Cockpit *c, const CockpitWorld *w, HudState *hud,
                      CockpitColours *out);
 
+
+/* port (radar_box.h): the box round the six lights (dash points 2..7), and the margin of the box drawn round moved ones */
+enum { COCKPIT_RADAR_MARGIN = 4 };
+void cockpit_lights_bounds(const Cockpit *c, int *left, int *top, int *right, int *bottom);
 
 /* 004212d4 (watcall (), from 0042270c), lights the count 004b92d4 sets:
  * while it is not 0, 'bglt' (004f9b48 set) or 'bgdk' opaque (00473764) at

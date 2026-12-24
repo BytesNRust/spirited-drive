@@ -24,11 +24,52 @@ static void small(const QuadTarget *t, const Cockpit *c, const uint8_t *shape, i
     if (FIRST_SMALL + i >= 0) put(t, shape, c->dash_points[FIRST_SMALL + i]);
 }
 
+static int32_t shape_size(const uint8_t *shape, int at)
+{
+    return (int16_t)(shape[at] | shape[at + 1] << 8);
+}
+
+static int32_t half(const uint8_t *shape, int at)
+{
+    return shape_size(shape, at) / 2;
+}
+
+void cockpit_lights_bounds(const Cockpit *c, int *left, int *top, int *right, int *bottom)
+{
+    *left = *top = 0x7fffffff, *right = *bottom = 0;
+    for (int k = BIG_LIGHT; k < FIRST_SMALL + SMALL_LIGHTS; k++) {
+        const uint8_t *shape = k == BIG_LIGHT ? c->big_lit : c->small_lit;
+        const CockpitPoint p = c->dash_points[k];
+        const int w = shape != NULL ? shape_size(shape, SHAPE_W) : 0, h = shape != NULL ? shape_size(shape, SHAPE_H) : 0;
+        if (p.x < *left) *left = p.x;
+        if (p.y < *top) *top = p.y;
+        if (p.x + w > *right) *right = p.x + w;
+        if (p.y + h > *bottom) *bottom = p.y + h;
+    }
+}
+
+/* port (radar_box.h): the box behind moved lights, drawn with them: the dash art is not shown over the windshield */
+static void radar_box(const QuadTarget *t, const Cockpit *c)
+{
+    int left, top, right, bottom;
+    cockpit_lights_bounds(c, &left, &top, &right, &bottom);
+    left -= COCKPIT_RADAR_MARGIN, top -= COCKPIT_RADAR_MARGIN, right += COCKPIT_RADAR_MARGIN, bottom += COCKPIT_RADAR_MARGIN;
+    for (int y = top > t->clip_top ? top : t->clip_top; y < bottom && y < t->clip_bottom; y++)
+        for (int x = left > t->clip_left ? left : t->clip_left; x < right && x < t->clip_right; x++)
+            t->pixels[y * t->pitch + x] = x == left || x == right - 1 || y == top || y == bottom - 1 ? c->radar_edge : c->radar_fill;
+}
+
 void cockpit_lights(const QuadTarget *t, const Cockpit *c, int32_t count, int32_t big_lit, int32_t *shown)
 {
+    if (c->radar.kind == RADAR_OFF) {   /* port: a car with its detector hidden (radar_box.h) */
+        *shown = count;
+        return;
+    }
     const int32_t lit = count > SMALL_LIGHTS ? SMALL_LIGHTS : count;
+    const int moved = c->radar.kind == RADAR_AT;   /* port: the box covers the lights, so all of them every frame */
+    if (moved) radar_box(t, c);
     if (count != 0) put(t, big_lit != 0 ? c->big_lit : c->big_dark, c->dash_points[BIG_LIGHT]);
-    if (count != *shown) {
+    if (count != *shown || moved) {
         if (count == 0) {
             put(t, c->big_dark, c->dash_points[BIG_LIGHT]);
             for (int32_t i = 0; i < SMALL_LIGHTS; i++) small(t, c, c->small_dark, i);
@@ -43,11 +84,6 @@ void cockpit_lights(const QuadTarget *t, const Cockpit *c, int32_t count, int32_
 static CockpitPoint gate_point(const Cockpit *c, int32_t i)
 {
     return i >= 0 && i < COCKPIT_GATE_POINTS ? c->gate_points[i] : (CockpitPoint){ 0, 0 };
-}
-
-static int32_t half(const uint8_t *shape, int at)
-{
-    return (int16_t)(shape[at] | shape[at + 1] << 8) / 2;
 }
 
 /* The light centred at (x, y) with 0xff skipped (00473a98). */

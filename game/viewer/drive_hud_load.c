@@ -13,6 +13,7 @@
 #include "game/gfx/flat.h"
 #include "game/sys/key_codes.h"
 #include "game/sys/port_extras.h"
+#include "game/sys/car_radar_of.h"
 #include "game/sys/port_log.h"
 #include "game/sys/shape_bank.h"
 #include "game/sys/resource.h"
@@ -84,6 +85,8 @@ int drive_hud_cockpit(DriveHud *h, RaceState *race, const char *data_root, const
     h->dash_serial = next_dash_serial();
     if (h->dash_bank != NULL && h->dash_paint != NULL) h->dash_paint(h, h->dash_bank, bank_size);
     h->dash_fmm = read_sized(h->root, files.fmm, (size_t)n, &fmm_size);
+    const Car *const driver = race->cars[race_slot(race->player)];
+    h->cockpit.radar = car_radar_of(driver != NULL ? driver->model : -1);   /* port: an added car's own place for the detector */
     h->cockpit_ready = h->dash_bank != NULL && h->dash_fmm != NULL && fmm_check(h->dash_fmm, fmm_size, DRIVE_VIEW_W, DRIVE_VIEW_H) == 0 &&
                        cockpit_load(&h->cockpit, &h->cockpit_world, &h->hud, race, &h->keys.dash_camera, h->dash_bank,
                                     bank_size, h->dash_fmm, stem, HIGH_RES, 1) == 0;
