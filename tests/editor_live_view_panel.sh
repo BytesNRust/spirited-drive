@@ -42,6 +42,20 @@ case $other in "running picture=1 "*" view=1 car=1 shown=1 drawn=6 "*) ;; *) fai
 [ "${camera##* frames=}" != "${first##* frames=}" ] || fail "the camera drew no new picture: $camera"
 [ "${shown##* frames=}" != "${camera##* frames=}" ] || fail "the car drew no new picture: $shown"
 
+# with the camera turned, the car goes to the point selected; its sliders move it across the road and turn it; Straighten puts it back
+run "$ws/tracks/loop" --steps 'ui-focus:Live view,patience:5,ui-click:live_start,live-wait,ui-click:live_show_car,live-wait,ui-span:live_picture,0.3,0.45,live-wait,live-print,row:8,live-wait,patience:20,live-print,ui-at:live_across,0.9,patience:20,live-wait,live-print,ui-at:live_turn,0.75,patience:20,live-wait,live-print,ui-click:live_straighten,patience:20,live-wait,live-print,ui-click:live_stop,patience:5' \
+    || fail "Live view's car placed: $(tail -5 "$work/log")"
+sed -n 's/^live: //p' "$work/log" > "$work/place"
+{ read -r here; read -r there; read -r across; read -r turned; read -r back; } < "$work/place"
+stands() { echo "$1" | sed -n 's/.* stands=\([^ ]*\) .*/\1/p'; }
+heading() { echo "$1" | sed -n 's/.* heading=\([^ ]*\) .*/\1/p'; }
+case $there in *" cam=free "*) ;; *) fail "the camera stays the turned one: $there" ;; esac
+[ "$(stands "$here")" != "$(stands "$there")" ] || fail "the car stayed at the point before: $there"
+[ "$(stands "$across")" != "$(stands "$there")" ] || fail "the car did not move across the road: $across"
+[ "$(stands "$turned")" = "$(stands "$across")" ] || fail "turning moved the car: $turned"
+[ "$(heading "$turned")" != "$(heading "$across")" ] || fail "the car did not turn: $turned"
+[ "$(stands "$back") $(heading "$back")" = "$(stands "$there") $(heading "$there")" ] || fail "Straighten: $back, before: $there"
+
 # the time of day chosen in the Track light window (the Light step) is the live view's
 run "$ws/tracks/loop" --steps 'ui-click:step_Light,patience:5,ui-click:time_C,patience:5,ui-click:step_Layout,patience:5,ui-focus:Live view,patience:5,ui-click:live_start,live-wait,patience:5,live-wait,live-print' \
     || fail "Live view at dusk: $(tail -5 "$work/log")"

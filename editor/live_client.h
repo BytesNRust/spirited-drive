@@ -31,7 +31,10 @@ typedef struct {
     int pick_kind, pick_node, pick_column, pick_object;   /* game/race/view_pick_id.h: ViewPickId's fields */
     unsigned refused;      /* tracks the game could not read */
     int nodes;             /* the road's nodes, told once the track is loaded; 0 until then */
-    int car_model;         /* the car the game has on the road, -1 not told yet */
+    int car_model;         /* the car the game has on the road, -1 not told yet; then where it stands (x, z, 16.16 metres) and its heading (24-bit angle) */
+    int32_t car_at[2];
+    int car_heading;
+    unsigned cars;         /* times it was told */
     int at_node;           /* the last node asked about with live_client_at and answered, -1 none yet; then where it is (16.16 metres) and the road's heading there */
     int32_t at_pos[3];
     int at_heading;
@@ -46,6 +49,8 @@ int live_client_frame(LiveClient *c, uint8_t *rgb, size_t cap, int *w, int *h);
 /* the commands: 0 when the game takes no more. Positions are 16.16 metres, angles 0x1000000 a turn, the lane offset right positive. */
 int live_client_chase(LiveClient *c, int32_t node, int32_t lane);
 int live_client_at(LiveClient *c, int32_t node);   /* where the node is, in at_* */
+/* LIVE_CAR: where the car stands (the turn from the road's heading), whatever the camera */
+int live_client_car(LiveClient *c, int32_t node, int32_t lane, int32_t turn);
 /* LIVE_LOOK: the view (0..LIVE_VIEWS-1) and whether the car shows */
 int live_client_look(LiveClient *c, int view, int car_shown);
 int live_client_cam(LiveClient *c, int32_t x, int32_t y, int32_t z, int32_t yaw, int32_t pitch);

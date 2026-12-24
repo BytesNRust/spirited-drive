@@ -6,6 +6,7 @@
 #include "game/race/view_pick_id.h"
 #include "game/sys/port_settings.h"
 
+#include <math.h>
 #include <stdio.h>
 #include <string.h>
 
@@ -58,6 +59,7 @@ int app_live_start(App *a)
     const ExportCar *const car = car_race_menu_car(a->live_car);
     a->live.car = car != NULL ? car->model : 0;   /* --live takes the car's model, not the menu's number */
     a->live_look_sent = 0;
+    memset(a->live_car_sent, 0, sizeof a->live_car_sent);
     return 1;
 }
 
@@ -175,9 +177,17 @@ int app_live_poll(App *a, double now)
         if (!own && node != a->live_at_asked && live_client_at(&a->live.client, node)) a->live_at_asked = node;
         const int look = a->live_view * 2 + a->live_car_shown;
         if (look != a->live_look_sent && live_client_look(&a->live.client, a->live_view, a->live_car_shown)) a->live_look_sent = look, a->live_chased = a->live.client.frames;
-        if (!a->live_free) {
-            if (node != a->live_node && live_client_chase(&a->live.client, node, 0)) a->live_node = node, a->live_chased = a->live.client.frames;
-        } else if (node_place(a, node, pos, &heading)) {
+        /* the car stands at the selected point whatever the camera: a chase takes it there too, but not its turn */
+        const int32_t car[3] = { node, (int32_t)lround(a->live_across * 65536.0), (int32_t)lround(a->live_turn * (0x1000000 / 360.0)) };
+        if (!a->live_free && node != a->live_node && live_client_chase(&a->live.client, node, car[1])) {
+            a->live_node = node, a->live_chased = a->live.client.frames;
+            a->live_car_sent[0] = car[0], a->live_car_sent[1] = car[1];
+        }
+        if (memcmp(car, a->live_car_sent, sizeof car) != 0 && live_client_car(&a->live.client, car[0], car[1], car[2])) {
+            memcpy(a->live_car_sent, car, sizeof car);
+            a->live_chased = a->live.client.frames;
+        }
+        if (a->live_free && node_place(a, node, pos, &heading)) {
             if (node != a->live_node) a->live_orbit.shift_x = a->live_orbit.shift_z = 0;   /* another point selected: it is what the camera looks at */
             int32_t cam[5];
             live_orbit_camera(&a->live_orbit, pos, cam);

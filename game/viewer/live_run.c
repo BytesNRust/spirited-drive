@@ -4,6 +4,8 @@
 #include "game/race/car_load.h"
 #include "game/race/race_chase.h"
 #include "game/race/race_sound.h"
+#include "game/sys/fixed_math.h"
+#include "game/sys/rigid_math.h"
 #include "live/live_frame.h"
 #include "live/live_shm.h"
 #include "live/live_wire.h"
@@ -38,7 +40,7 @@ typedef struct {
     Track *t;
     uint8_t *pixels;
     uint8_t *tri_bytes;   /* the last LIVE_TRI's, which t->tri reads */
-    int32_t node, lane;   /* the node followed (LIVE_CHASE), < 0 none yet */
+    int32_t node, lane, turn;   /* where the car stands (LIVE_CHASE, LIVE_CAR), the node < 0 none yet: the node followed */
     int free_camera;      /* LIVE_CAM's `cam` shows, not the followed node */
     int32_t cam[5];       /* x, y, z, yaw, pitch */
     int follow_camera, follow_ring;   /* the race's own, which a free camera sets */
@@ -50,7 +52,7 @@ typedef struct {
     int view, car_shown; /* LIVE_LOOK's */
 } Live;
 
-enum { LIVE_CAMERA_KIND = 1, VIEW_SETTLE_TICKS = 128 };
+enum { LIVE_CAMERA_KIND = 1, VIEW_SETTLE_TICKS = 128, HALF_VERGE = 0x1000 };   /* a verge is in 1/8 metres: half of one in 16.16 */
 /* LIVE_LOOK's views: the race's own first, then the game's other camera kinds */
 static const int32_t VIEW_KINDS[LIVE_VIEWS] = { LIVE_CAMERA_KIND, 2, 3, 4, 5, 0 };
 
@@ -111,11 +113,50 @@ static void list_car(const Live *live)
     ported_view_frame_rows(behind);
 }
 
+/* the car on its node of the road, `lane` (16.16 metres, right positive) off the middle of the carriageway: the nodes' own line can be its edge (CY's), so the verges tell the middle */
+static int seat_car(Live *live)
+{
+    RaceState *const race = &drive_sim.race;
+    Car *const car = race->cars[0];
+    if (live->node < 0 || car == NULL || race->tri == NULL || race->tri->node_count == 0) return 0;
+    const int32_t node = live->node < (int32_t)race->tri->node_count ? live->node : (int32_t)race->tri->node_count - 1;
+    const uint32_t seed = race->random_seed, last = race->random_last, mul = race->random_mul;
+    race_random_seed(race, 1);   /* the placing jitters the car by the race's random: the same draw every time, so a node is always the same picture */
+    place_car(car, race, (double)node);
+    const TriNode at = race_node(race, node);
+    car->ai_target_lateral = live->lane + ((int32_t)at.right_verge - (int32_t)at.left_verge) * HALF_VERGE;
+    race_random_seed(race, 1);
+    ai_snap_to_road(car, race);
+    race->random_seed = seed, race->random_last = last, race->random_mul = mul;
+    return 1;
+}
+
+/* the car turned where it stands, once the camera that follows it is placed: the camera keeps to the road */
+static void turn_car(const Live *live)
+{
+    Car *const car = drive_sim.race.cars[0];
+    if (car == NULL || live->turn == 0) return;
+    int32_t turn[9];
+    rm_turn_y(turn, live->turn);
+    rm_mul(car->matrix, turn, car->matrix);
+    car->yaw = (int32_t)((uint32_t)fx_atan2(car->matrix[6], car->matrix[8]) << 8);   /* as place_car */
+}
+
+/* where the car stands, told to Studio */
+static void tell_car(void)
+{
+    const Car *const car = drive_sim.race.cars[0];
+    if (car == NULL) return;
+    printf("live:car %d %d %d %d\n", (int)car->model, (int)car->x, (int)car->z, (int)(((uint32_t)fx_atan2(car->matrix[6], car->matrix[8]) << 8) & 0xffffff));
+    fflush(stdout);
+}
+
 /* LIVE_CAM's camera, where Studio put it */
 static void place_camera(Live *live)
 {
     RaceState *const race = &drive_sim.race;
     look_anywhere(live, 1);
+    if (seat_car(live)) turn_car(live);   /* each time: a road sent since can have moved under it */
     for (int i = 0; i < 3; i++) race->chase.position[i] = live->cam[i];
     race->chase.angles[1] = (int32_t)((uint32_t)live->cam[3] & 0xffffff);
     race->chase.angles[0] = (int32_t)((uint32_t)live->cam[4] & 0xffffff);
@@ -125,26 +166,20 @@ static void place_camera(Live *live)
     list_car(live);
 }
 
-/* the car and its camera at the followed node of the road, `lane` (16.16 metres, right positive) off its middle */
+/* the car and its camera at the followed node of the road */
 static void chase(Live *live)
 {
     RaceState *const race = &drive_sim.race;
-    if (live->node < 0 || race->cars[0] == NULL || race->tri == NULL || race->tri->node_count == 0) return;
+    if (!seat_car(live)) return;
     Car *const car = race->cars[0];
     look_anywhere(live, 0);
-    const uint32_t seed = race->random_seed, last = race->random_last, mul = race->random_mul;
-    race_random_seed(race, 1);   /* the placing jitters the car by the race's random: the same draw every time, so a node is always the same picture */
-    place_car(car, race, (double)(live->node < (int32_t)race->tri->node_count ? live->node : (int32_t)race->tri->node_count - 1));
-    car->ai_target_lateral = live->lane;
-    race_random_seed(race, 1);
-    ai_snap_to_road(car, race);
-    race->random_seed = seed, race->random_last = last, race->random_mul = mul;
     race->chase = live->start;
     memcpy(race->chase_kinds, live->rows, sizeof race->chase_kinds);
     race->chase.car = NULL;
     race_chase_follow(race, &race->chase, car, VIEW_KINDS[live->view]);
     if (live->view != 0)   /* the outside views glide to their place: the picture is where they end */
         for (int i = 0; i < VIEW_SETTLE_TICKS; i++) race_chase_tick(race, &race->chase);
+    turn_car(live);
     ported_view_stream(&live->t->tri, &live->t->art, chase_camera(&race->chase, live->t->tri.ring_nodes).node);
     list_car(live);
 }
@@ -200,7 +235,13 @@ static int commands(Live *live, LiveStream *stream)
         switch (c.type) {
         case LIVE_CHASE:
             live->node = c.v[0] > 0 ? c.v[0] : 0, live->lane = c.v[1];
-            chase(live), moved = 1;
+            chase(live), tell_car(), moved = 1;
+            break;
+        case LIVE_CAR:
+            live->node = c.v[0] > 0 ? c.v[0] : 0, live->lane = c.v[1], live->turn = c.v[2];
+            if (live->free_camera) place_camera(live);
+            else chase(live);
+            tell_car(), moved = 1;
             break;
         case LIVE_LOOK:
             live->view = (int)((uint32_t)c.v[0] % LIVE_VIEWS);
@@ -288,11 +329,11 @@ int live_run(Track *t, uint8_t *pixels)
     live.start = drive_sim.race.chase;
     memcpy(live.rows, drive_sim.race.chase_kinds, sizeof live.rows);
     printf("live:nodes %u\n", (unsigned)drive_sim.race.tri->node_count);
-    if (drive_sim.race.cars[0] != NULL) printf("live:car %d\n", (int)drive_sim.race.cars[0]->model);   /* the car on the road, for Studio's tests */
     fflush(stdout);
     LiveStream stream = { 0 };
     if (drive_sim.race.cars[0] != NULL) live.node = drive_sim.race.cars[0]->node, live.lane = 0;
     chase(&live);   /* the first picture is placed as every followed node's: on the road, the camera settled */
+    tell_car();
     int state = draw(&live) ? 1 : -1;
     uint8_t buf[65536];
     while (state > 0) {
