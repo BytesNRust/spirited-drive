@@ -8,7 +8,8 @@ repo=$1
 # status_bar.cpp: its spinner turns only while a job runs, and the main loop already holds the frame rate for every one of them
 # main_menu.cpp: the same spinner, in the window that waits for a car to be built
 # import_popup.cpp, import_nfs_tracks.cpp, zip_dialog.cpp, wizard_popup.cpp: the spinner of an import, a zip or a new project being written in a thread; the main loop holds the frame rate while one is (busy)
-known="model_panel.cpp preview_panel.cpp status_bar.cpp main_menu.cpp import_popup.cpp import_nfs_tracks.cpp zip_dialog.cpp wizard_popup.cpp"
+# library_window.cpp: the spinner of the workspace read, which the main loop holds the frame rate for (library_window_reading)
+known="model_panel.cpp preview_panel.cpp status_bar.cpp main_menu.cpp import_popup.cpp import_nfs_tracks.cpp zip_dialog.cpp wizard_popup.cpp library_window.cpp"
 found=""
 for f in "$repo"/editor/*.cpp; do
     b=$(basename "$f")
