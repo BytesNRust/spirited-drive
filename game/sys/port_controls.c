@@ -8,7 +8,6 @@
 #include <stdlib.h>
 #include <string.h>
 
-#define CONTROLS_CFG_NAME "controls.cfg"
 
 enum {
     MAX_BUTTON = 63, MAX_AXIS = 15, MAX_HAT = 7, MAX_HAT_MASK = 15,
@@ -460,16 +459,22 @@ int port_controls_nitro_key(const PortControls *c)
     return c->keys_custom ? c->key[PKEY_NITRO] : SCANCODE_N;
 }
 
-PortControls port_controls_load(void)
+bool port_controls_read(const char *name, PortControls *out)
 {
     size_t size = 0;
-    uint8_t *data = platform_read_user_file(CONTROLS_CFG_NAME, &size);
-    if (data == NULL) return port_controls_defaults();
+    uint8_t *data = platform_read_user_file(name, &size);
+    if (data == NULL) return false;
     int plain = 0;
-    PortControls c = parse((const char *)data, size, &plain);
+    *out = parse((const char *)data, size, &plain);
     platform_free_file(data);
-    c.custom = !plain;
-    return c;
+    out->custom = !plain;
+    return true;
+}
+
+PortControls port_controls_load(void)
+{
+    PortControls c;
+    return port_controls_read(CONTROLS_CFG_NAME, &c) ? c : port_controls_defaults();
 }
 
 bool port_controls_save(const PortControls *c)

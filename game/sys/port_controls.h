@@ -140,6 +140,8 @@ int port_controls_look_back_key(const PortControls *c);
 /* the NITRO start's key's scancode: the player's with keys_custom, else N (config.dat has no word for it) */
 int port_controls_nitro_key(const PortControls *c);
 
+#define CONTROLS_CFG_NAME "controls.cfg"
+bool port_controls_read(const char *name, PortControls *out);   /* a file of the player's in controls.cfg's form; false: none */
 PortControls port_controls_load(void);   /* user file "controls.cfg"; the defaults (custom 0) when it does not exist */
 bool port_controls_save(const PortControls *c);
 
