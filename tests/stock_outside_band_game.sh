@@ -1,6 +1,7 @@
 #!/bin/sh
 # Stock keeps the original's black strip under the outside (chase) view (0041e3f4 clips the 3D view above it); Restored and Restomod draw the road down to the bottom of the screen: Alpine's chase view at a start
 # node, the frame's lines 418..421 (the middle columns 200..400, clear of the tach and the map: the black line under the view's bottom edge, the strip's top) read black in Stock and are the road in Restomod and Restored.
+# The black is the palette's nearest to black, which the time of day tints: a few levels, not always 0 (the road reads 12 or more).
 # usage: tests/stock_outside_band_game.sh <tnfs binary> <original/ dir>      (run from the repo's root)  Exit 77 (skipped) without the CD's data.
 set -u
 bin=$1
@@ -34,7 +35,7 @@ except Exception as e:
     print("FAIL: no screenshots", e); sys.exit(1)
 print("strip's top lines, mean: " + ", ".join("%s %.1f" % kv for kv in v.items()))
 ok = True
-if v["stock"] > 3:
+if v["stock"] > 6:
     print("FAIL: Stock's lines under the view are not black (%.1f): the strip is gone" % v["stock"]); ok = False
 for p in ("restored", "restomod"):
     if v[p] < 12:
