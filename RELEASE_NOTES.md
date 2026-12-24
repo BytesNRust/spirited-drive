@@ -17,11 +17,13 @@ On the first start, Spirited Drive Manager asks for your CD (a folder with its f
 
 ## New in 0.20.0
 
-Restomod gets new things to race: tournaments of its own, a head-to-head you can set up, and police that give chase. Replays get television cameras.
+Restomod gets new things to race: tournaments of its own and a head-to-head you can set up. Replays get television cameras.
+
+Car and track mods get more options: a car places its radar detector and a track names its police cars ([modding guide](https://github.com/BytesNRust/spirited-drive/blob/main/docs/modding.md)).
 
 ### Three new tournaments
 
-In Restomod, the Tournament card on Control Central now steps through Class A, B and C and three new ones, each with its own painted card. They keep their own standings and progress, unlock nothing, and leave your saved 1996 tournament as it is.
+In Restomod, the Tournament card on Control Central now steps through Class A, B and C and three new ones, each with its own painted card. They keep their own standings and progress, unlock nothing, and leave your saved 1996 tournament as it is. Each of the three new ones sets the weather, time of day, laps and track variant of its races, and the track screen shows them.
 
 - **Circuit Masters.** The five circuits, each with its own conditions: Rusty Springs at dusk, Autumn Valley the reverse way round, Burnt Sienna mirrored, Vertigo Ridge in fog and Transtropolis.
 - **Dust Devil Rally.** The rally versions of the same five.
@@ -32,14 +34,14 @@ In Restomod, the Tournament card on Control Central now steps through Class A, B
 Customize Spirited Drive, Driving now has a Head-to-head block, in Restomod.
 
 - **Traffic:** None, Less or Original.
-- **Police:** Off, Original or Pursuit.
-- **Pursuit** is a different race. Five police cars are spread over the track, some waiting at the roadside, and they chase whoever speeds past, your rival too. A chaser stays on your tail or brakes ahead of you. Get far enough away and you escape; get pinned down and you are stopped and ticketed, and too many tickets mean arrest. It is off until you choose it.
+- **Police:** Off or Original.
+- **Police car:** the police can look like your installed police car mods.
 
-Records set with less traffic, no police or in pursuit say so in their row. These settings do not apply to network races.
+Records set with less traffic or no police say so in their row. These settings do not apply to network races.
 
 ### Television cameras in replays
 
-In Restomod, a replay is now shown like a broadcast: cameras beside the road that turn and zoom after the car, a fixed one and two helicopter shots, picked for you as the race goes. The camera button goes round them and the race's own views, and you can follow your rivals.
+In Restomod, a replay is now shown like a broadcast: cameras beside the road that turn and zoom after the car, a fixed one and two helicopter shots, picked for you as the race goes. The camera button names the television cameras and goes round them and the race's own views, AUTO mixes them in, and you can follow your rivals.
 
 ### Sparks and exhaust vapour
 
@@ -52,11 +54,15 @@ In Restomod, cars throw sparks from the side that rubs a wall or fence, and from
 ### Wheels
 
 - Walls, landings and crashes now knock the wheel back and forth, and a crash is a jolt instead of a long buffeting.
+- The vibration when the front tyres slide is now light and comes later, so the steering going light is what you feel first.
+- Each controller model keeps its own buttons and settings, so a wheel's setup no longer reaches a gamepad. A new row in Controls Setup opens the folder with the controller files.
 - A wheel with three axes reads its brake pedal.
 - Wheel rotation takes effect at once, and a wheel can drive the on-screen keyboard.
 
 ### Fixed
 
+- The front wheels of your car roll on every stretch of road.
+- Added cars keep their body shine when car colours are off.
 - The pause menu has its sounds again.
 - Replay from the pause menu starts the replay.
 - The replay controls no longer break up when the police give you a ticket.
