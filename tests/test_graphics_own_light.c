@@ -140,33 +140,6 @@ static void test_light_effects_write_only_the_light_keys(void)
     CHECK_EQ_INT(r.f.saves, 1);
 }
 
-/* ---- Effects: the sparks and the exhaust's vapour, one row ---- */
-
-/* one switch over both keys, as Light effects: mixed shows Off and a step turns both on; read at the race's start */
-static void test_effects_row(void)
-{
-    PortSettings s = port_settings_defaults();
-    char out[16];
-    s.sparks = 1, s.exhaust_vapour = 0;
-    graphics_own_value(&s, GRAPHICS_OWN_EFFECTS, out);
-    CHECK(strcmp(out, "Off") == 0);
-    graphics_own_step(&s, GRAPHICS_OWN_EFFECTS, 1, SCREEN_4_3);
-    CHECK_EQ_INT(s.sparks, 1);
-    CHECK_EQ_INT(s.exhaust_vapour, 1);
-    graphics_own_value(&s, GRAPHICS_OWN_EFFECTS, out);
-    CHECK(strcmp(out, "On") == 0);
-    CHECK_EQ_INT(graphics_own_live_in_race(GRAPHICS_OWN_EFFECTS, 0, 0), 0);
-
-    Rig r;
-    rig_init(&r);
-    r.port.sparks = 0, r.port.exhaust_vapour = 0, r.port.light_effects = 0;
-    run_script(&r, script_walk(GRAPHICS_OWN_EFFECTS, RIGHT, 1, GRAPHICS_OWN_DONE));
-    CHECK_EQ_INT(r.port.sparks, 1);
-    CHECK_EQ_INT(r.port.exhaust_vapour, 1);
-    CHECK_EQ_INT(r.port.light_effects, 0);
-    CHECK_EQ_INT(r.f.saves, 1);
-}
-
 int main(void)
 {
     test_no_clean_background_runs_over_the_originals();
@@ -176,6 +149,5 @@ int main(void)
     test_light_effects_value_and_step();
     test_light_effects_live_in_race();
     test_light_effects_write_only_the_light_keys();
-    test_effects_row();
     return TEST_REPORT();
 }

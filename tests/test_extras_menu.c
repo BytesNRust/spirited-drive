@@ -157,7 +157,7 @@ static void test_every_screen_shows_its_rows(void)
 {
     const char *const LABELS[EXTRAS_ROWS] = {
         "Explode mode", "Nitro mode", "Turbo mode", "Warrior Player Car", "Lunar Gravity", "Warrior Rival Car", "Lunar Springs Track",
-        "Unlock Level", "Car Colours", "Body shine", "Speed units", "No driving assists", "Bumper view mirror", "Exterior views police radar", "Police radar beep",
+        "Unlock Level", "Car Colours", "Body shine", "Particle effects", "Speed units", "No driving assists", "Bumper view mirror", "Exterior views police radar", "Police radar beep",
         "Replay cameras in race mode", "Rival car markers", "3D render stats", "Right panel", "Rev counter", "360 Camera", "Difficulty", "Traffic", "Police", "Police car",
         "Start Screen", "Intro video", "Card badges (track, car)", "On-screen keyboard", "Open the log folder", "Star us on GitHub",
         "Restore profile defaults", "Statistics", "New usage ID" };
@@ -234,6 +234,26 @@ static void test_body_shine_row_cycles_and_saves(void)
         run(&r, keys, n);
         CHECK_EQ_INT(r.fake.saved.paint_shine, CASES[c].saved);
         CHECK(shown(&r.fake, "Body shine"));
+        CHECK(shown(&r.fake, CASES[c].word));
+    }
+}
+
+/* port: Particle effects, the row after Body shine: Original / Improved (port.cfg's sparks and exhaust_vapour, carried by the glue) */
+static void test_particle_effects_row_toggles_and_saves(void)
+{
+    static const struct { int from, saved; const char *word; } CASES[] = { { 0, 1, "Improved" }, { 1, 0, "Original" } };
+    for (int c = 0; c < 2; c++) {
+        Rig r;
+        int keys[48] = {0};
+        int n = keys_to_row(keys, ROW_PARTICLES);
+        keys[n++] = RIGHT;
+        n = finish_downs(keys, n, ROW_PARTICLES);
+        keys[n++] = ENTER;
+        setup(&r);
+        r.e.particles = CASES[c].from;
+        run(&r, keys, n);
+        CHECK_EQ_INT(r.fake.saved.particles, CASES[c].saved);
+        CHECK(shown(&r.fake, "Particle effects"));
         CHECK(shown(&r.fake, CASES[c].word));
     }
 }
@@ -1307,6 +1327,7 @@ int main(void)
     test_police_car_row_without_police_cars();
     test_right_panel_and_rev_counter_rows();
     test_body_shine_row_cycles_and_saves();
+    test_particle_effects_row_toggles_and_saves();
     test_speed_units_row_reads_mph_in_english();
     test_speed_units_toggle_saves_kmh();
     test_intro_video_reads_the_other_way();

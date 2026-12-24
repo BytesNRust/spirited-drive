@@ -53,7 +53,7 @@ enum { BUTTON_Y = 445, DONE_X = 40, CANCEL_RIGHT = 600, DONE_X1 = 0x141, CANCEL_
  * here once, but the three actions (Open the log folder, Star us on GitHub, Restore profile defaults), which are the hub's own */
 const ExtrasScreen EXTRAS_SCREEN[EXTRAS_SCREENS] = {
     { "Cheats", 5, { ROW_EXPLODE, ROW_NITRO, ROW_TURBO, ROW_WARRIOR, ROW_LUNAR_GRAVITY } },
-    { "Unlocks and mods", 5, { ROW_RIVAL, ROW_LUNAR, ROW_UNLOCK, ROW_EXTRA_LIVERY, ROW_BODY_SHINE } },
+    { "Unlocks and mods", 6, { ROW_RIVAL, ROW_LUNAR, ROW_UNLOCK, ROW_EXTRA_LIVERY, ROW_BODY_SHINE, ROW_PARTICLES } },
     { "Driving", 7, { ROW_UNITS, ROW_ASSISTS, ROW_DIFFICULTY, ROW_FOLLOW_CAMERA, ROW_TRAFFIC, ROW_POLICE, ROW_POLICE_CAR } },
     { "Race screen", 8, { ROW_BUMPER_MIRROR, ROW_BUMPER_RADAR, ROW_RADAR_BEEP, ROW_REPLAY, ROW_MARKERS, ROW_STATS, ROW_DASH_BOX, ROW_TACH } },
     { "Miscellaneous", 6, { ROW_START, ROW_MOVIES, ROW_CARD_BADGES, ROW_PAD_KEYBOARD, ROW_STATISTICS, ROW_USAGE_ID } },
@@ -75,7 +75,7 @@ static int shows_kmh(const PortExtras *e) { return e->units == UNITS_KMH; }
 static const char *const LABEL[EXTRAS_ROWS] = {
     "Explode mode", "Nitro mode", "Turbo mode", "Warrior Player Car", "Lunar Gravity",
     "Warrior Rival Car", "Lunar Springs Track",
-    "Unlock Level", "Car Colours", "Body shine",
+    "Unlock Level", "Car Colours", "Body shine", "Particle effects",
     "Speed units", "No driving assists", "Bumper view mirror", "Exterior views police radar", "Police radar beep",
     "Replay cameras in race mode", "Rival car markers", "3D render stats", "Right panel", "Rev counter", "360 Camera", "Difficulty", "Traffic", "Police", "Police car",
     "Start Screen", "Intro video", "Card badges (track, car)", "On-screen keyboard", "Open the log folder", "Star us on GitHub", "Restore profile defaults", "Statistics", "New usage ID"
@@ -85,7 +85,7 @@ static const char *const LABEL[EXTRAS_ROWS] = {
 static const char *const ROW_KEY[EXTRAS_ROWS] = {
     "explode", "nitro", "turbo", "warrior", "lunar_gravity",
     "warrior_rival", "lunar_springs",
-    NULL, "extra_liveries", "paint_shine",
+    NULL, "extra_liveries", "paint_shine", "sparks",
     "units", "no_assists", "bumper_mirror", "bumper_radar", "no_radar_beep",
     "replay_cameras", "car_markers", "stats_overlay", "dash_box", "tach", "follow_camera", "difficulty", "traffic_amount", "no_police", "police_car",
     "start", "no_movies", "card_badges", "pad_keyboard", NULL, NULL, NULL, "update_check", NULL
@@ -102,6 +102,7 @@ static int *flag_of(PortExtras *e, int row)
     case ROW_RIVAL: return &e->warrior_rival;
     case ROW_LUNAR: return &e->lunar_springs;
     case ROW_EXTRA_LIVERY: return &e->extra_liveries;
+    case ROW_PARTICLES: return &e->particles;
     case ROW_ASSISTS: return &e->no_assists;
     case ROW_BUMPER_MIRROR: return &e->bumper_mirror;
     case ROW_BUMPER_RADAR: return &e->bumper_radar;
@@ -240,6 +241,7 @@ static void value(PortExtras *e, int16_t unlock, int row, char out[16])
     const int on = flag != NULL && (flag == &e->no_movies || flag == &e->no_radar_beep ? !*flag : *flag);
     if (warrior_by_level(unlock, row)) snprintf(out, 16, "On (level)");
     else if (lunar_below_level(unlock, row)) snprintf(out, 16, "Off (level 2)");
+    else if (row == ROW_PARTICLES) snprintf(out, 16, "%s", on ? "Improved" : "Original");
     else if (flag != NULL) snprintf(out, 16, "%s", on ? "On" : "Off");
     else if (row == ROW_UNITS) snprintf(out, 16, "%s", shows_kmh(e) ? "km/h" : "mph");
     else if (row == ROW_UNLOCK) snprintf(out, 16, "%d", unlock);
