@@ -54,6 +54,6 @@ void records_table_line(int layout, int cheats, int laps, char *out, int size);
 void records_layout_text(int layout, char *out, int size);
 
 /* the letters of a row's cheats, "N" nitro, "E" explode, "T" turbo, "W" Warrior, "L" lunar gravity ("" for none) */
-void records_mark_text(int marks, char out[6]);
+void records_mark_text(int marks, char out[7]);
 
 #endif

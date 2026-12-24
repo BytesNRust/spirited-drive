@@ -299,6 +299,7 @@ static void drive_start_race_words(const char *name, int laps)
         drive_sim.race.start_input = drive_link_on && session_rules_active() != NULL ? cheats.nitro : drive_menus.start_boost;
         drive_sim.race.port_replay_cameras = drive_menus.replay_cameras;
     }
+    drive_sim.race.port_no_tumble = !drive_link_on && port_extras_load().no_tumble;   /* port: the "no tumble" cheat, off in a network race */
     if (replay_of != NULL) race_replay_apply_cheats(&drive_sim.race, replay_of);  /* port: the recording's cheat, or the horn's spin-outs are missing */
     port_log("mark:race_start\n");   /* port: the test harness */
     drive_sim.race.port_replay_launch = 1;  /* port: and the NITRO start is recorded in the replay and played back */
@@ -470,6 +471,7 @@ static int start_drive(Track *t, const char *data_root, const char *name, int mo
     race_sim_start_field(&drive_sim, track_cars_tri(t), name, &specs, &field, laps, arcade);
     drive_start_world(t, data_root, name, &field, laps, exe_laps, free_race);
     drive_start_race_words(name, laps);
+    race_records_no_tumble_set(drive_sim.race.port_no_tumble);
     drive_sim.race.port_no_cockpit = dash < 0;   /* port (dep59 3b): the chase never takes view 0 for it */
     drive_start_input();
     drive_start_views(field.seed);
@@ -477,7 +479,7 @@ static int start_drive(Track *t, const char *data_root, const char *name, int mo
         const PortExtras e = race_extras();
         const RaceKind kind = records_kind_with_car(records_race_kind(0, 0, 0, e.explode, e.nitro, e.turbo), own);
         const DriveGhostStart g = { data_root, name, field.mirrored, arcade, t->reversed, drive_moon(),
-                                    records_has_cheats(kind) || field.port_lunar_gravity || field.port_rally_gravel == RALLY_GRAVEL_SNOW };
+                                    records_has_cheats(kind) || drive_sim.race.port_no_tumble || field.port_lunar_gravity || field.port_rally_gravel == RALLY_GRAVEL_SNOW };
         drive_ghost_start(&g);
     }
     drive_start_hud(t, data_root, stem);

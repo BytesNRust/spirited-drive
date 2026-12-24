@@ -120,8 +120,11 @@ int race_records_original_time(int time_of_day)
 void race_records_conditions_set(RecordMarks m) { running = m, running.cheats = 0; }
 
 static int lunar;
+static int no_tumble;
 void race_records_lunar_set(int on) { lunar = on != 0; }
 int race_records_lunar(void) { return lunar; }
+void race_records_no_tumble_set(int on) { no_tumble = on != 0; }
+int race_records_no_tumble(void) { return no_tumble; }
 RecordMarks race_records_conditions(void) { return running; }
 
 void race_records_row_empty(RecordRow *r)
@@ -192,7 +195,7 @@ RecordRow *race_records_lap_make(int track, int layout, int cheats)
     return &e->u.lap;
 }
 
-static const int TOURNAMENT_MARKS = EXTRAS_MARK_NITRO | EXTRAS_MARK_EXPLODE | EXTRAS_MARK_TURBO | EXTRAS_MARK_LUNAR;
+static const int TOURNAMENT_MARKS = EXTRAS_MARK_NITRO | EXTRAS_MARK_EXPLODE | EXTRAS_MARK_TURBO | EXTRAS_MARK_LUNAR | EXTRAS_MARK_NO_TUMBLE;
 
 int race_records_tournament(void) { return tournament; }
 void race_records_set_tournament(int marks) { tournament = (uint8_t)(marks & TOURNAMENT_MARKS); }

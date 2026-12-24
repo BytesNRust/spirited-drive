@@ -128,7 +128,7 @@ static void usage_race_told(int seconds)
                        .car = car_registry_is_added(cg_g.player_car) ? -1 : cg_g.player_car,
                        .mode = port_profile_key((Profile)port_settings_profile()), .race_type = cg_g.race_type, .over = d->over,
                        .end_request = d->end_request, .place = d->player_place, .seconds = seconds, .racers = d->racers,
-                       .mirror = cg_g.variant_m, .rally = cg_g.variant_r, .cheats = cg_g.explode || cg_g.nitro || (menu_cheats.keys_506 & 8) != 0,
+                       .mirror = cg_g.variant_m, .rally = cg_g.variant_r, .cheats = cg_g.explode || cg_g.nitro || (menu_cheats.keys_506 & 8) != 0 || port_extras_load().no_tumble,
                        .automatic = cg_image_short(0x97) == 0, .told = told,
                        .has_progress = told.has_progress, .progress = told.progress };
     r.first = port_usage_enabled() && port_stats_first_race_end();   /* the install's first race: only a race that is told counts */

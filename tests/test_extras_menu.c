@@ -156,7 +156,7 @@ static void test_the_graphics_settings_are_gone(void)
 static void test_every_screen_shows_its_rows(void)
 {
     const char *const LABELS[EXTRAS_ROWS] = {
-        "Explode mode", "Nitro mode", "Turbo mode", "Warrior Player Car", "Lunar Gravity", "Warrior Rival Car", "Lunar Springs Track",
+        "Explode mode", "Nitro mode", "Turbo mode", "No tumble", "Warrior Player Car", "Lunar Gravity", "Warrior Rival Car", "Lunar Springs Track",
         "Unlock Level", "Car Colours", "Body shine", "Particle effects", "Speed units", "No driving assists", "Bumper view mirror", "Exterior views police radar", "Police radar beep",
         "Replay cameras in race mode", "Rival car markers", "3D render stats", "Right panel", "Rev counter", "360 Camera", "Difficulty", "Traffic", "Police", "Police car",
         "Start Screen", "Intro video", "Card badges (track, car)", "On-screen keyboard", "Open the log folder", "Star us on GitHub",
@@ -332,7 +332,7 @@ static void change_then_done(Rig *r, int row, int profile)
 }
 
 /* what the host's rules carry: the keys go past it, and past the Cheats screen, which is all of it */
-static const int HOST_HOLDS[] = { ROW_EXPLODE, ROW_NITRO, ROW_TURBO, ROW_WARRIOR, ROW_LUNAR_GRAVITY, ROW_EXTRA_LIVERY, ROW_DIFFICULTY, ROW_UNLOCK, ROW_LUNAR, ROW_RESET };
+static const int HOST_HOLDS[] = { ROW_EXPLODE, ROW_NITRO, ROW_TURBO, ROW_NO_TUMBLE, ROW_WARRIOR, ROW_LUNAR_GRAVITY, ROW_EXTRA_LIVERY, ROW_DIFFICULTY, ROW_UNLOCK, ROW_LUNAR, ROW_RESET };
 
 /* port (online): a guest in a host's game: the rows the host's rules carry are dimmed, show the host's value and do not change, whatever the mode; the rest stay the player's */
 static void check_host_holds(const SessionRules *host, int row, const char *shows)
@@ -404,7 +404,7 @@ static void test_the_mode_holds_its_rows(void)
 {
     static const int *const HELD_IN_STOCK = STOCK_HELD_ROWS;
     enum { HELD_IN_STOCK_COUNT = sizeof STOCK_HELD_ROWS / sizeof STOCK_HELD_ROWS[0] };
-    static const int FREE_IN_STOCK[] = { ROW_EXPLODE, ROW_NITRO, ROW_TURBO, ROW_UNITS, ROW_STATISTICS };
+    static const int FREE_IN_STOCK[] = { ROW_EXPLODE, ROW_NITRO, ROW_TURBO, ROW_NO_TUMBLE, ROW_UNITS, ROW_STATISTICS };
     for (int page = 0; page < EXTRAS_SCREENS; page++) {   /* the held rows of every screen: dimmed, and no key stops on one */
         Rig r;
         hold_stock(2, 0);

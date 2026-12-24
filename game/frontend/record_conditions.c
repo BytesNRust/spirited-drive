@@ -55,26 +55,26 @@ void record_conditions_draw(RecordMarks m, int32_t right, int32_t row_y, int32_t
 }
 
 static const int32_t SIZES[][2] = { { 1, 2 }, { 2, 5 }, { 1, 3 } };
-enum { SIZE_COUNT = sizeof SIZES / sizeof SIZES[0], TAGS_GAP = 6 };
+enum { SIZE_COUNT = sizeof SIZES / sizeof SIZES[0], TAGS_GAP = 6, WORDS = 24 };
 
 static const struct {
     int mark;
     const char *word;
-} CHEAT_WORDS[] = { { EXTRAS_MARK_NITRO, "NITRO" }, { EXTRAS_MARK_EXPLODE, "EXPLODE" }, { EXTRAS_MARK_TURBO, "TURBO" }, { EXTRAS_MARK_LUNAR, "LUNAR" } };
+} CHEAT_WORDS[] = { { EXTRAS_MARK_NITRO, "NITRO" }, { EXTRAS_MARK_EXPLODE, "EXPLODE" }, { EXTRAS_MARK_TURBO, "TURBO" }, { EXTRAS_MARK_LUNAR, "LUNAR" }, { EXTRAS_MARK_NO_TUMBLE, "GROUND" } };
 
 int record_cheat_lines(int cheats, char *first, char *second, int size)
 {
-    const char *on[4];
+    const char *on[5];
     int n = 0;
     for (size_t i = 0; i < sizeof CHEAT_WORDS / sizeof CHEAT_WORDS[0]; i++)
         if (cheats & CHEAT_WORDS[i].mark) on[n++] = CHEAT_WORDS[i].word;
     snprintf(first, (size_t)size, "%s%s%s", n > 0 ? on[0] : "", n > 1 ? " " : "", n > 1 ? on[1] : "");
-    snprintf(second, (size_t)size, "%s%s%s", n > 2 ? on[2] : "", n > 3 ? " " : "", n > 3 ? on[3] : "");
+    snprintf(second, (size_t)size, "%s%s%s%s%s", n > 2 ? on[2] : "", n > 3 ? " " : "", n > 3 ? on[3] : "", n > 4 ? " " : "", n > 4 ? on[4] : "");
     return n;
 }
 
 /* one or two blocks side by side (the second's lines "" for one block), centred on `centre`, at the largest size that fits `room` */
-static void tags_fit(char one[2][16], char two[2][16], int32_t centre, int32_t room, int32_t row_y, const ConditionsPen *pen)
+static void tags_fit(char one[2][WORDS], char two[2][WORDS], int32_t centre, int32_t room, int32_t row_y, const ConditionsPen *pen)
 {
     const int beside = two[0][0] != '\0';
     int s = 0;
@@ -92,14 +92,14 @@ static void tags_fit(char one[2][16], char two[2][16], int32_t centre, int32_t r
 
 void record_cheat_draw(int cheats, int32_t centre, int32_t room, int32_t row_y, const ConditionsPen *pen)
 {
-    char words[2][16], none[2][16] = { "", "" };
+    char words[2][WORDS], none[2][WORDS] = { "", "" };
     if (record_cheat_lines(cheats, words[0], words[1], sizeof words[0]) == 0) return;
     tags_fit(words, none, centre, room, row_y, pen);
 }
 
 void record_tags_draw(int cheats, RecordMarks m, int32_t centre, int32_t room, int32_t row_y, const ConditionsPen *pen)
 {
-    char words[2][16], field[2][16], none[2][16] = { "", "" };
+    char words[2][WORDS], field[2][WORDS], none[2][WORDS] = { "", "" };
     const int cheated = record_cheat_lines(cheats, words[0], words[1], sizeof words[0]);
     if (record_field_lines(m, field[0], field[1], sizeof field[0]) == 0) record_cheat_draw(cheats, centre, room, row_y, pen);
     else if (cheated == 0) tags_fit(field, none, centre, room, row_y, pen);
@@ -108,7 +108,7 @@ void record_tags_draw(int cheats, RecordMarks m, int32_t centre, int32_t room, i
 
 int32_t record_cheat_draw_before(int cheats, int32_t right, int32_t row_y, int32_t num, int32_t den, const ConditionsPen *pen)
 {
-    char first[16], second[16];
+    char first[WORDS], second[WORDS];
     if (record_cheat_lines(cheats, first, second, sizeof first) == 0) return right;
     const int32_t left = right - block_width(first, second, num, den, pen);
     block_draw(first, second, left, row_y, num, den, pen);
@@ -129,8 +129,8 @@ int record_field_lines(RecordMarks m, char *first, char *second, int size)
 
 int32_t record_row_tags_before(int cheats, RecordMarks m, int32_t right, int32_t row_y, const ConditionsPen *pen)
 {
-    enum { PLACES = 4, ITEMS = 6, LINE = 24 };
-    char field[2][16], words[2][16];
+    enum { PLACES = 4, ITEMS = 7, LINE = 24 };
+    char field[2][WORDS], words[2][WORDS];
     const int noted = record_field_lines(m, field[0], field[1], sizeof field[0]);
     const int cheated = record_cheat_lines(cheats, words[0], words[1], sizeof words[0]);
     if (noted == 0) return record_cheat_draw_before(cheats, right, row_y, 1, 2, pen);

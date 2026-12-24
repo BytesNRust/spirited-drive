@@ -52,7 +52,7 @@ enum { BUTTON_Y = 445, DONE_X = 40, CANCEL_RIGHT = 600, DONE_X1 = 0x141, CANCEL_
 /* port: the row-to-screen table: which switch is on which sub-screen, in the order a screen shows them. Every row of extras_menu.h's list is
  * here once, but the three actions (Open the log folder, Star us on GitHub, Restore profile defaults), which are the hub's own */
 const ExtrasScreen EXTRAS_SCREEN[EXTRAS_SCREENS] = {
-    { "Cheats", 5, { ROW_EXPLODE, ROW_NITRO, ROW_TURBO, ROW_WARRIOR, ROW_LUNAR_GRAVITY } },
+    { "Cheats", 6, { ROW_EXPLODE, ROW_NITRO, ROW_TURBO, ROW_NO_TUMBLE, ROW_WARRIOR, ROW_LUNAR_GRAVITY } },
     { "Unlocks and mods", 6, { ROW_RIVAL, ROW_LUNAR, ROW_UNLOCK, ROW_EXTRA_LIVERY, ROW_BODY_SHINE, ROW_PARTICLES } },
     { "Driving", 7, { ROW_UNITS, ROW_ASSISTS, ROW_DIFFICULTY, ROW_FOLLOW_CAMERA, ROW_TRAFFIC, ROW_POLICE, ROW_POLICE_CAR } },
     { "Race screen", 8, { ROW_BUMPER_MIRROR, ROW_BUMPER_RADAR, ROW_RADAR_BEEP, ROW_REPLAY, ROW_MARKERS, ROW_STATS, ROW_DASH_BOX, ROW_TACH } },
@@ -73,7 +73,7 @@ static int shows_kmh(const PortExtras *e) { return e->units == UNITS_KMH; }
 
 /* port: the switches' words, in extras_menu.h's order */
 static const char *const LABEL[EXTRAS_ROWS] = {
-    "Explode mode", "Nitro mode", "Turbo mode", "Warrior Player Car", "Lunar Gravity",
+    "Explode mode", "Nitro mode", "Turbo mode", "No tumble", "Warrior Player Car", "Lunar Gravity",
     "Warrior Rival Car", "Lunar Springs Track",
     "Unlock Level", "Car Colours", "Body shine", "Particle effects",
     "Speed units", "No driving assists", "Bumper view mirror", "Exterior views police radar", "Police radar beep",
@@ -83,7 +83,7 @@ static const char *const LABEL[EXTRAS_ROWS] = {
 
 /* the file key that says whether a row is free in the mode (port_profile_key_free); NULL: in every mode. Unlock Level is config.dat's, shared */
 static const char *const ROW_KEY[EXTRAS_ROWS] = {
-    "explode", "nitro", "turbo", "warrior", "lunar_gravity",
+    "explode", "nitro", "turbo", "no_tumble", "warrior", "lunar_gravity",
     "warrior_rival", "lunar_springs",
     NULL, "extra_liveries", "paint_shine", "sparks",
     "units", "no_assists", "bumper_mirror", "bumper_radar", "no_radar_beep",
@@ -98,6 +98,7 @@ static int *flag_of(PortExtras *e, int row)
     case ROW_EXPLODE: return &e->explode;
     case ROW_NITRO: return &e->nitro;
     case ROW_TURBO: return &e->turbo;
+    case ROW_NO_TUMBLE: return &e->no_tumble;
     case ROW_WARRIOR: return &e->warrior;
     case ROW_RIVAL: return &e->warrior_rival;
     case ROW_LUNAR: return &e->lunar_springs;
@@ -160,6 +161,7 @@ static int fixed_by_host(const ExtrasMenuOps *o, int row)
     if (!o->host_game) return 0;
     if (row == ROW_UNLOCK) return port_session_holds_key("unlock_level");
     if (row == ROW_RESET) return 1;   /* it would empty the player's own saved file of the host's mode */
+    if (row == ROW_NO_TUMBLE) return 1;   /* off in network races */
     return ROW_KEY[row] != NULL && port_session_holds_key(ROW_KEY[row]);
 }
 

@@ -18,7 +18,7 @@ enum { EXTRAS_BGND_W = 640, EXTRAS_BGND_H = 480 };
 
 /* port: the switches' list, by their old pages and the groups we named (EXTRAS_SCREEN below says where each is now):
  *
- *   page 1  Cheats             Explode mode, Nitro mode, Turbo mode, Warrior Player Car,
+ *   page 1  Cheats             Explode mode, Nitro mode, Turbo mode, No tumble, Warrior Player Car,
  *                               Lunar Gravity (Lunar Springs / All Tracks / Off)
  *            Unlocks & mods     Warrior Rival Car, Lunar Springs Track, Unlock Level, Car Colours, Body shine (Off / Soft / Full)
  *   page 2  In-race options    Speed units, No driving assists, Bumper view mirror, Exterior views police radar,
@@ -44,7 +44,7 @@ enum { EXTRAS_BGND_W = 640, EXTRAS_BGND_H = 480 };
  * Modern 3D, Texture Filter and Fog are not here at all: they are on the port's own Graphics screen (graphics_own.c)
  * and edited in port.cfg from there. */
 enum {
-    ROW_EXPLODE = 0, ROW_NITRO, ROW_TURBO, ROW_WARRIOR, ROW_LUNAR_GRAVITY,                   /* Cheats */
+    ROW_EXPLODE = 0, ROW_NITRO, ROW_TURBO, ROW_NO_TUMBLE, ROW_WARRIOR, ROW_LUNAR_GRAVITY,                   /* Cheats */
     ROW_RIVAL, ROW_LUNAR, ROW_UNLOCK,                                                        /* Unlocks & mods */
     ROW_EXTRA_LIVERY,                                /* port: Unlocks & mods, the car colours: the console version liveries and the catalogue paints (port_extras.h) */
     ROW_BODY_SHINE,                                  /* port: Unlocks & mods, Off / Soft / Full (port_extras.h's paint_shine) */

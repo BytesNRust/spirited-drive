@@ -282,6 +282,12 @@ static void test_cheat_marks(void)
     CHECK_EQ_INT(port_extras_cheat_marks(&e), 7);
     e.nitro = e.turbo = 0;             /* the switches without an announced effect are not marks */
     CHECK_EQ_INT(port_extras_cheat_marks(&e), EXTRAS_MARK_EXPLODE);
+    e.explode = 0, e.no_tumble = 1;
+    CHECK_EQ_INT(port_extras_cheat_marks(&e), EXTRAS_MARK_NO_TUMBLE);
+    CHECK_EQ_INT(port_extras_defaults().no_tumble, 0);
+    CHECK_EQ_INT(port_extras_parse("no_tumble=1\n", 12).no_tumble, 1);
+    char text[4096];
+    CHECK(port_extras_format(&e, text, sizeof text) > 0 && strstr(text, "no_tumble=1\n") != NULL);
 }
 
 static void test_load_save(void)

@@ -12,7 +12,7 @@ An older `port.cfg` that still carries settings moves once at startup to the mod
 ## How the pieces fit
 
 - **`TNFS_*` variable.** Where a key has one, the variable wins over the file when it is set (`0`/`1` unless noted). Most are for A/B comparisons.
-- **Modes** (`profile=stock|restored|restomod`). A mode starts from its `TABLES` row for the keys in the table below. Its file's value counts only for a key that is free in the mode. Free in all three: `fullscreen`, `explode`, `nitro`, `turbo`, `warrior`, `mirror`, `rally`, `vegas`, `units`, `update_check`, `scale`. Restored adds `format`, `refresh_hz`, `render_bands` (the F12 stats overlay, `stats_overlay`, is Restomod's). Restomod leaves every key free but `profile` and `psx_dir`.
+- **Modes** (`profile=stock|restored|restomod`). A mode starts from its `TABLES` row for the keys in the table below. Its file's value counts only for a key that is free in the mode. Free in all three: `fullscreen`, `explode`, `nitro`, `turbo`, `no_tumble`, `warrior`, `mirror`, `rally`, `vegas`, `units`, `update_check`, `scale`. Restored adds `format`, `refresh_hz`, `render_bands` (the F12 stats overlay, `stats_overlay`, is Restomod's). Restomod leaves every key free but `profile` and `psx_dir`.
 - **"Exe"** is the value that gives the original game's behaviour (the `Stock` profile, where the key is in it). Where the default is not the exe's, the column says so.
 - Many look keys do nothing without another: the ones marked "needs" are inert unless that key is on.
 
@@ -154,6 +154,7 @@ Mirror, Rally and Lost Vegas have no switch: they come from the Unlock Level, as
 |---|---|---|---|---|---|
 | `explode`, `nitro`, `turbo` | 0 | 0 | page 1 Cheats: Explode / Nitro / Turbo mode | a race run with them is filed apart from the normal records | not set |
 | `warrior` | 0 | 0 | page 1: Warrior Player Car | forced on by Unlock Level 1 or more, as the exe does | not set |
+| `no_tumble` | 0 | 0 | page 1 Cheats: No tumble | the player's car takes a hard hit, on a wall or another car, as a soft one and never tumbles; a race run with it is filed apart; off in a network race | not set |
 | `lunar_gravity` | 0 | 0 | page 1 Cheats: Lunar Gravity | a third of the pull, two thirds of the grip: 0 Off, 1 Lunar Springs (the moon's race alone; an older file's 1), 2 All Tracks; a race run with it is filed apart | not set (Off in every mode) |
 | `warrior_rival` | 0 | 0 | page 1: Warrior Rival Car | | not set |
 | `lunar_springs` | 0 | 0 | page 1: Lunar Springs Track | changes only at Unlock Level 2 (dimmed below it) | not set |

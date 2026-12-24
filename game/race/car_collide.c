@@ -72,16 +72,21 @@ int car_cars_collide(Car *a, Car *b, RaceState *race)
     const int player_a = player_car(a, race), player_b = player_car(b, race);
     const int player = player_a || player_b;
     const int32_t hard_from = player ? HIT_HARD_PLAYER : HIT_HARD;
-    const int hard = hard_from < race->car_impulse;
+    const int grounded = player && race->port_no_tumble;   /* port: the "no tumble" cheat: every hit with a player's car is soft */
+    const int hard = !grounded && hard_from < race->car_impulse;
     const int second = a == race->second_car || b == race->second_car;
     const int police = race_is_police(race, a->index) || race_is_police(race, b->index);
     const int index = second * 2 + player * 4 + police;
     if (!hard && !(player_a && a->crashed_hard == 1) && !(player_b && b->crashed_hard == 1)) {
         if (a->physics != PHYSICS_CRASH) car_crash_end(a, race, a->physics);
         /* the original tests a's model again here */
-        if (a->physics != PHYSICS_CRASH) car_crash_end(b, race, b->physics);
+        if ((grounded ? b : a)->physics != PHYSICS_CRASH) car_crash_end(b, race, b->physics);
         a->ai_speed = car_body_road_speed(a);
         b->ai_speed = car_body_road_speed(b);
+        if (grounded) {   /* port: and nothing lifts the player's car off the road */
+            if (player_a && a->velocity_y > 0) a->velocity_y = 0;
+            if (player_b && b->velocity_y > 0) b->velocity_y = 0;
+        }
         if (magnitude(a->ai_speed) <= MOVING_ON || magnitude(b->ai_speed) <= MOVING_ON) return 1;
         race_note(race, HIT_NOTES[index]);
         return 1;
