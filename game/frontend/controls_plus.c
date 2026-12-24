@@ -447,6 +447,13 @@ static void step(Run *r, uint16_t k, const ControlsMenuState *st, const Controls
     r->rest = 0;
 }
 
+static void apply_changes(const ControlsMenuState *st, const ControlsMenuOps *o, PortControls *applied)
+{
+    if (o->plus_apply == NULL || memcmp(applied, st->plus->port, sizeof *applied) == 0) return;
+    memcpy(applied, st->plus->port, sizeof *applied);
+    o->plus_apply(o->ctx, applied);
+}
+
 ControlsPageResult controls_plus_run(const ControlsMenuState *st, const ControlsMenuOps *o, int32_t bank)
 {
     static Bgnd bgnd;   /* 300 KB: not on the stack */
@@ -464,7 +471,10 @@ ControlsPageResult controls_plus_run(const ControlsMenuState *st, const Controls
     wheel_buttons_page = r.menu_wheel;
     if (st->controls != NULL && st->german != NULL) port_controls_key_defaults(st->controls, *st->german, r.key_defaults);
     move_to(&r, r.selected, o);
+    PortControls applied;   /* what the game plays with: a change on a page is given to it at once, not when the screen is left */
+    memcpy(&applied, st->plus->port, sizeof applied);
     do {
+        apply_changes(st, o, &applied);
         follow(&r, o);
         if (r.redraw) cp_draw(&r, st, o);
         if (!r.armed) {
@@ -498,6 +508,7 @@ ControlsPageResult controls_plus_run(const ControlsMenuState *st, const Controls
             r.result = CONTROLS_PAGE_DONE;
         }
     } while (r.result < 0);
+    apply_changes(st, o, &applied);
     if (options != 0) o->free(o->ctx, options);
     return (ControlsPageResult)r.result;
 }
