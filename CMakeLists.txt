@@ -3380,7 +3380,7 @@ if(NOT EMSCRIPTEN)
                  ${CMAKE_SOURCE_DIR}/original trackrace $<TARGET_FILE:tnfs-studio>)
         set_tests_properties(edition_menus_trackrace PROPERTIES TIMEOUT 600)
         # dep59 step 5 (T8): two installed track pieces in an edition of them alone, the menus' walk of them, one test per game session
-        foreach(part central race card page best_times reverse)
+        foreach(part central race card page best_times reverse mirror)
             add_test(NAME track_menus_${part} COMMAND sh ${CMAKE_SOURCE_DIR}/tests/track_menus.sh $<TARGET_FILE:tnfs> $<TARGET_FILE:tnfs-studio>
                      ${CMAKE_SOURCE_DIR}/original ${part})
             set_tests_properties(track_menus_${part} PROPERTIES TIMEOUT 600)
@@ -4624,7 +4624,7 @@ set(TNFS_SKIP_TESTS light_rows_game
     gate_candidate local_checks editor_new_car editor_ui_io editor_ui_io_light editor_ui_io_paint editor_ui_io_start editor_export_track track_new_generic track_kit mods_overlay car_piece_race_quick car_piece_race_giveup car_piece_race_finish
     car_piece_race_replay car_piece_race_refusals car_piece_race_stock ghost_race car_card_menus_cards car_card_menus_names car_card_menus_modes_stock car_card_menus_modes_restored car_card_menus_steps car_card_menus_replays showcase_setup_tile
     stock_screens_golden_stock stock_screens_golden_restored stock_screens_golden_restored-16x9 tweak_race_facts_A tweak_race_facts_B tweak_race_facts_C tweak_race_facts_compare
-    lunar_menus_race lunar_menus_pause lunar_menus_best_times edition_menus_menus edition_menus_modes edition_menus_race edition_menus_trackrace track_menus_central track_menus_race track_menus_card track_menus_page track_menus_best_times track_menus_reverse
+    lunar_menus_race lunar_menus_pause lunar_menus_best_times edition_menus_menus edition_menus_modes edition_menus_race edition_menus_trackrace track_menus_central track_menus_race track_menus_card track_menus_page track_menus_best_times track_menus_reverse track_menus_mirror
     track_piece_run car_own_behaviour popup_headlights_game track_new track_piece_drive track_piece_drive_names race_field_settings replay_police pause_map_added editor_e2e_track_a editor_e2e_track_b editor_e2e_car_a editor_e2e_car_b editor_copy_originals editor_tweak_list
     editor_tweak_pack editor_tweak_flows_a editor_tweak_flows_b editor_first_start_flow editor_tweak_game_data editor_original_psd_newer editor_e2e_diablo editor_traffic_car_panel_axxess editor_traffic_car_panel_copmust editor_real_workspace
     editor_e2e_cockpit editor_e2e_kit editor_import_race car_new car_card model_build mod_install_game_cars mod_install_game_tweak mod_install_game_before mod_install_game_tri mod_install_game_stock
@@ -4743,6 +4743,7 @@ set(TNFS_E2E_TESTS
     edition_menus_trackrace
     track_menus_race
     track_menus_reverse
+    track_menus_mirror
     lunar_menus_race
     track_piece_run
     editor_e2e_track_a editor_e2e_track_b
