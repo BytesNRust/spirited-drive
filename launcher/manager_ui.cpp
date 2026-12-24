@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "highlight_sound.h"
 #include "manager_ui.h"
+#include "manager_words.h"
 
 #include "catalogue_page.h"
 #include "editions_page.h"
@@ -116,6 +117,7 @@ void page_title(Manager *m, float scale)
     char title[32];
     SDL_strlcpy(title, NAMES[m->page], sizeof title);
     for (char *c = title; *c != '\0'; ++c) *c = static_cast<char>(SDL_toupper(*c));
+    if (m->page == PAGE_CATALOGUE) SDL_strlcpy(title, MANAGER_TITLE_CATALOGUE, sizeof title);
     ImDrawList *const d = ImGui::GetWindowDrawList();
     ImFont *const font = manager_font_display();
     const float size = PLAY_HEADING * title_scale(scale), shadow = shadow_of(size / scale) * scale;

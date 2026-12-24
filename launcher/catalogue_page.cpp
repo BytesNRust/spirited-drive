@@ -3,6 +3,7 @@
 
 #include "imgui.h"
 #include "text_elided.h"
+#include "manager_words.h"
 #include "ui_probe.h"
 
 #include <SDL3/SDL.h>
@@ -138,6 +139,7 @@ void replace_dialog(Manager *m)
 void catalogue_page(Manager *m)
 {
     CatalogueRun *const r = m->catalogue;
+    ImGui::TextDisabled("%s", MANAGER_CATALOGUE_NOTE);
     if (r->fetch != nullptr) {
         ImGui::TextDisabled("Reading the catalogue...");
         return;

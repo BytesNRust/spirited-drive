@@ -24,6 +24,8 @@
 #define MANAGER_TITLE_USAGE "UPDATES AND STATISTICS"
 #define MANAGER_TITLE_USE "USE THIS FOLDER"
 #define MANAGER_TITLE_MOVE "MOVE PLAYER DATA"
+#define MANAGER_TITLE_CATALOGUE "CATALOGUE (BETA)"
+#define MANAGER_CATALOGUE_NOTE "Beta: new and still changing."
 
 // the detail under the question: the game's text after its own first sentence
 static inline const char *manager_usage_detail(void)

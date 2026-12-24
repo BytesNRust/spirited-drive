@@ -152,6 +152,8 @@ def main(manager, sign):
 
         out = run()
         check(lines(out, "catalogue: ") == ["2026-12-13|ok"], "the catalogue line", out)
+        check(lines(out, "page title: ")[-1:] == ["CATALOGUE (BETA)"] and lines(out, "catalogue note: ") == ["Beta: new and still changing."],
+              "the page says it is a beta: %r %r" % (lines(out, "page title: "), lines(out, "catalogue note: ")), out)
         check(lines(out, "entry: ") == ["cd-car|needs-cd|", "future|needs-newer|", "my-tweak|install|thumb"], "the entries", out)
         check(Server.seen[:1] == ["/api/catalogue"], "the address is asked first, with nothing about the player: %s" % Server.seen, out)
         os.remove(os.path.join(serve, "api", "catalogue"))
