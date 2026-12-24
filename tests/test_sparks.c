@@ -8,7 +8,7 @@
 
 static SparksEmit car_at(uint32_t tick, int landed)
 {
-    SparksEmit e = { 0, tick, 7, landed, 40.0f, { 10.0f, 2.0f, 50.0f }, { 0, 1 }, { 1, 0 }, 0 };
+    SparksEmit e = { 0, tick, 7, landed, 40.0f, { 10.0f, 2.0f, 50.0f }, { 0, 1 }, { 1, 0 }, 0, 1.1f };
     return e;
 }
 
@@ -69,7 +69,7 @@ static void test_a_spark_flies_as_a_streak_falls_and_dies(void)
     CHECK(seen > 0);
 }
 
-/* a car against a hard wall throws a few each tick from that side, thrown back off the wall; not when slow */
+/* a car against a hard wall throws a few each tick from between its body and the wall on that side, along the wall: never into the car; not when slow */
 static void test_scraping_a_wall_throws_a_few_from_that_side(void)
 {
     static Sparks s;
@@ -81,8 +81,10 @@ static void test_scraping_a_wall_throws_a_few_from_that_side(void)
         CHECK(made >= 2 && made <= 8);
         for (int i = 0; i < SPARKS_MAX; i++)
             if (s.p[i].live) {
-                CHECK((s.p[i].x - 10.0f) * (float)side > 0.6f);   /* at that side */
-                CHECK(s.p[i].vx * (float)side <= 0.0f);   /* off the wall */
+                const float out = (s.p[i].x - 10.0f) * (float)side;
+                CHECK(out > 1.1f && out < 1.25f);   /* just past the body, at that side */
+                CHECK(s.p[i].vx * (float)side >= 0.0f && s.p[i].vx * (float)side < 0.4f);   /* all but straight back, never into the car */
+                CHECK(s.p[i].vz > 0.0f && s.p[i].vz < e.speed);   /* slower than the car: they fall behind */
                 CHECK(s.p[i].y > 2.0f && s.p[i].y < 2.8f);
             }
         e.tick = 102;
@@ -94,7 +96,7 @@ static void test_scraping_a_wall_throws_a_few_from_that_side(void)
     CHECK_EQ_INT(sparks_emit(&s, &e), 0);
 }
 
-/* the race's mark reaches the model */
+/* the race's mark reaches the model, with the car's own width, on its side of the road */
 static void test_the_race_s_scrape_mark_makes_sparks(void)
 {
     static RaceState race;
@@ -109,8 +111,12 @@ static void test_the_race_s_scrape_mark_makes_sparks(void)
     sparks_race_tick(&s, &race);
     CHECK_EQ_INT(live(&s), 0);
     race.tick = 104, car.physics = 2;   /* driving */
+    car.half_width = 2 << 16;   /* the whole width, as the walls read it */
+    car.matrix[8] = 1 << 16;    /* heading +z: its right is +x */
     sparks_race_tick(&s, &race);
     CHECK(live(&s) > 0);
+    for (int i = 0; i < SPARKS_MAX; i++)
+        if (s.p[i].live) CHECK(s.p[i].x > 1.0f && s.p[i].x < 1.15f);
 }
 
 static void test_two_runs_of_the_same_ticks_make_the_same_sparks(void)
