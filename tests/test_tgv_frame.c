@@ -146,8 +146,25 @@ static void huge_key_frame(void)
     tgv_close(s);
 }
 
+/* a mod's movie: a frame's codes are at most 18 bits (moves, copies and twos are u16s); a wider one is refused, not
+ * unpacked: 16385 bits for the blocks of a 2048 x 2048 picture wrapped the count of the codes' bytes to 32 KB */
+static void wide_codes(void)
+{
+    static uint8_t f[0x200];
+    static uint8_t m[0x14 + 16 + 0x8000 + 8];   /* one raw block, the codes, the slack */
+    TgvState *s = tgv_open();
+    CHECK(s != NULL);
+    if (s == NULL) return;
+    header(f, "kVGT", 2048, 2048, 0, 0, 1);
+    CHECK(tgv_key_frame(s, f, sizeof f));
+    header(m, "fVGT", 0, 1, 0, 16385, 0);
+    CHECK_EQ_INT(tgv_frame(s, m, sizeof m), 0);
+    tgv_close(s);
+}
+
 int main(void)
 {
+    wide_codes();
     a_refused_frame_keeps_the_last_good_picture();
     huge_key_frame();
     key_frames();
