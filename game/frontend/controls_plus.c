@@ -300,25 +300,29 @@ static void force_wait(const ControlsMenuOps *o)
     while (!o->deadline_passed(o->ctx)) o->music(o->ctx);
 }
 
-/* Test feedback: a push one way, then the other, at the page's strengths */
-static void test_forces(Run *r, const ControlsMenuState *st, const ControlsMenuOps *o)
+/* a feedback row's Test: that effect alone, at the page's strengths (drive_joy_forces_test's steps; then 2, which lets the device go). The strength and a wheel's steering
+ * force push one way and the other; -1: nothing to try on that device */
+static void try_row(Run *r, int row, const ControlsMenuState *st, const ControlsMenuOps *o)
 {
-    const int some = o->plus_forces != NULL && o->plus_forces(o->ctx, st->plus->port, 0) != 0;
-    r->notice = some ? NULL : "Not supported";
-    if (some) {
-        force_wait(o);
-        o->plus_forces(o->ctx, st->plus->port, 1);
-        force_wait(o);
-        if (r->wheel)   /* a wheel's other effects, each apart: the centring, the slip, the road's texture, an impact */
-            for (int step = FORCE_STEP_CENTRING; step <= FORCE_STEP_IMPACT; step++) {
-                o->plus_forces(o->ctx, st->plus->port, step);
-                force_wait(o);
-            }
-        o->plus_forces(o->ctx, st->plus->port, 2);
-        drain(o);
-        o->deadline_set(o->ctx, WAIT);   /* the screen's idle wait again: the push's ran out */
-    }
+    static const int WHEEL[][TRY_STEPS] = { { 0, 1 }, { 0, 1 }, { FORCE_STEP_CENTRING, -1 }, { FORCE_STEP_CENTRING + 1, -1 }, { FORCE_STEP_CENTRING + 2, -1 }, { FORCE_STEP_IMPACT, -1 }, { -1, -1 } };
+    static const int PAD[][TRY_STEPS] = { { 0, 1 }, { -1, -1 }, { -1, -1 }, { -1, -1 }, { -1, -1 }, { FORCE_STEP_IMPACT, -1 }, { 0, 1 } };
+    const int *const steps = (r->wheel ? WHEEL : PAD)[row];
+    r->test_note_row = row;
+    r->test_note = steps[0] < 0 ? (r->wheel ? "Gamepad only" : "Wheel only") : NULL;
     r->redraw = 1;
+    if (steps[0] < 0) return;
+    if (o->plus_forces == NULL || o->plus_forces(o->ctx, st->plus->port, steps[0]) == 0) {
+        r->test_note = "Not supported";
+        return;
+    }
+    force_wait(o);
+    for (int i = 1; i < TRY_STEPS && steps[i] >= 0; i++) {
+        o->plus_forces(o->ctx, st->plus->port, steps[i]);
+        force_wait(o);
+    }
+    o->plus_forces(o->ctx, st->plus->port, 2);
+    drain(o);
+    o->deadline_set(o->ctx, WAIT);   /* the screen's idle wait again: the push's ran out */
 }
 
 /* a tuning page's Defaults: its own values only */
@@ -334,8 +338,15 @@ static void page_defaults(Run *r, const ControlsMenuState *st)
     r->redraw = 1;
 }
 
+/* the mouse is on the selected row's "Test" word */
+static int on_try_word(const Run *r, const ControlsMenuOps *o)
+{
+    const int top = row_y(r, r->selected) - 2;
+    return o->pointer_in_rect(o->ctx, TRY_X - TRY_OUT, TRY_X + o->plus_text_width(o->ctx, "Test") + TRY_OUT, top, top + ROW_TALL + 2);
+}
+
 /* Space, Enter or the left button */
-static void choose(Run *r, const ControlsMenuState *st, const ControlsMenuOps *o)
+static void choose(Run *r, const ControlsMenuState *st, const ControlsMenuOps *o, int by_mouse)
 {
     o->pointer_click(o->ctx);
     if (r->armed) {
@@ -371,8 +382,8 @@ static void choose(Run *r, const ControlsMenuState *st, const ControlsMenuOps *o
         else if (r->selected == tune_rows(r)) {
             page_defaults(r, st);
         } else if (on_bars(r, r->selected)) {   /* the test area: nothing to choose */
-        } else if (is_test_row(r, r->selected)) {
-            test_forces(r, st, o);
+        } else if (is_effect_row(r, r->selected) && (!by_mouse || on_try_word(r, o))) {
+            try_row(r, r->selected, st, o);
         } else if (is_invert_row(r, r->selected)) {
             toggle_invert(r, st, o);
         } else {   /* a tuning row: one step up, from the top back to the bottom */
@@ -434,7 +445,7 @@ static void step(Run *r, uint16_t k, const ControlsMenuState *st, const Controls
     } else if (is_invert_row(r, r->selected) && (k == LEFT || k == RIGHT)) {
         toggle_invert(r, st, o);
         o->sound(o->ctx, CHOSEN);
-    } else if (tune_page(r) && r->selected < tune_rows(r) && !is_test_row(r, r->selected) && (k == LEFT || k == RIGHT)) {
+    } else if (tune_page(r) && r->selected < tune_rows(r) && (k == LEFT || k == RIGHT)) {
         controls_plus_tune_on(st->plus->port, tune_id(r, r->selected), k == RIGHT ? 1 : -1, r->wheel);
         o->sound(o->ctx, CHOSEN);
         r->redraw = 1;
@@ -494,7 +505,7 @@ ControlsPageResult controls_plus_run(const ControlsMenuState *st, const Controls
         if (r.page == HUB_PAGE && r.selected == HUB_TEST && r.pad_down && (k == SPACE || k == ENTER || k == ESCAPE)) {
             r.armed = 1;
         } else if (k == SPACE || k == ENTER || (*st->buttons == LEFT_BUTTON && r.released)) {
-            choose(&r, st, o);
+            choose(&r, st, o, k != SPACE && k != ENTER);
         } else if (k == 0) {
             r.armed = 1;
         } else if (r.armed) {

@@ -95,18 +95,19 @@ static void draw_row(Run *r, const ControlsMenuState *st, const ControlsMenuOps 
         text_right(o, lit, value, VALUE_RIGHT, y);
     } else if (on_bars(r, row)) {
         return;   /* draw_bars' */
-    } else if (is_test_row(r, row)) {
-        words(o, lit ? STYLE_YELLOW : STYLE_CREAM, "Test feedback", LABEL_X, y);
-        if (r->notice != NULL) words(o, STYLE_RED, r->notice, VALUE_RIGHT - o->plus_text_width(o->ctx, r->notice), y);
     } else if (is_invert_row(r, row)) {
         words(o, lit ? STYLE_YELLOW : STYLE_CREAM, "Invert FFB", LABEL_X, y);
-        text_right(o, lit, control_map_ffb_inverted(st->plus->port, wheel_now(st, o)) ? "On" : "Off", VALUE_RIGHT, y);
+        text_right(o, lit, control_map_ffb_inverted(st->plus->port, wheel_now(st, o)) ? "On" : "Off", PERCENT_RIGHT, y);
     } else if (row < tune_rows(r)) {
         words(o, lit ? STYLE_YELLOW : STYLE_CREAM, TUNE_LABEL[tune_id(r, row)], LABEL_X, y);
         controls_plus_tune_text_on(st->plus->port, tune_id(r, row), r->wheel, value);
         if (tune_id(r, row) == TUNE_CURVE && !r->wheel && tune_value(st->plus->port, TUNE_CURVE) == CURVE_AUTO && r->test_have)
             snprintf(value, sizeof value, "Auto (%s)", r->auto_linear ? "Linear" : "Original");
-        text_right(o, lit, value, VALUE_RIGHT, y);
+        text_right(o, lit, value, r->page == FORCE_PAGE ? PERCENT_RIGHT : VALUE_RIGHT, y);
+        if (is_effect_row(r, row)) {
+            if (r->test_note != NULL && r->test_note_row == row) words(o, STYLE_RED, r->test_note, TRY_X, y);
+            else words(o, lit ? STYLE_YELLOW : STYLE_DIM, "Test", TRY_X, y);
+        }
     } else {
         words(o, lit ? STYLE_YELLOW : STYLE_CREAM, "Defaults", LABEL_X, y);
     }
@@ -195,9 +196,17 @@ void cp_draw(Run *r, const ControlsMenuState *st, const ControlsMenuOps *o)
     else words(o, STYLE_CREAM, TITLE, TITLE_X, TITLE_Y);
     if (r->page != HUB_PAGE && r->page != HELP_PAGE) {
         const char *const device = SUBTITLE[r->page - KEYBOARD_PAGE];
-        const int device_x = SUBTITLE_RIGHT - o->plus_text_width(o->ctx, device);
-        if (o->plus_subtitle != NULL) o->plus_subtitle(o->ctx, device, device_x, SUBTITLE_Y);
-        else words(o, STYLE_YELLOW, device, device_x, SUBTITLE_Y);
+        char name[80], line[100];
+        if (tune_page(r) && device_name(o, name)) {   /* the label goes with the name, in small letters under the title */
+            snprintf(line, sizeof line, "%s: %s", device, name);
+            const char *const own = fitted(o, line, (VALUE_RIGHT - TITLE_X) * UI_NOTE_DEN / UI_NOTE_NUM);
+            if (o->plus_note != NULL) o->plus_note(o->ctx, own, TITLE_X, DEVICE_NAME_Y);
+            else words(o, STYLE_DIM, own, TITLE_X, DEVICE_NAME_Y);
+        } else {
+            const int device_x = SUBTITLE_RIGHT - o->plus_text_width(o->ctx, device);
+            if (o->plus_subtitle != NULL) o->plus_subtitle(o->ctx, device, device_x, SUBTITLE_Y);
+            else words(o, STYLE_YELLOW, device, device_x, SUBTITLE_Y);
+        }
     }
     if (tune_page(r)) {
         const PageNavOps nav = nav_ops(o, clean);

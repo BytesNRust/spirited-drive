@@ -735,7 +735,8 @@ void platform_forces_vector(int x, int y)
         e.constant.direction.dir[1] = f.dir_y;
     }
     e.constant.length = SDL_HAPTIC_INFINITY;
-    e.constant.level = level_of(f.percent, PERCENT);   /* the steering force: the strength alone */
+    const int level = level_of(f.percent, PERCENT);   /* the steering force: the strength alone */
+    e.constant.level = (Sint16)(forces_on_wheel() ? control_map_min_force(level, bindings()->ffb_min, LEVEL_MAX) : level);
     run_effect(&vector_effect, &e);
 }
 

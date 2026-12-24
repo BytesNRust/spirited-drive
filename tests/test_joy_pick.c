@@ -338,6 +338,11 @@ static void test_road_and_impacts_scale_their_own_effects(void)
     platform_forces_vibration(0, 100, 100, 10);
     CHECK_EQ_INT(motor_high, FULL);
     platform_forces_close();
+    c.ffb_impacts = 50;
+    platform_controls_set(&c);
+    CHECK_EQ_INT(drive_joy_forces_test(&c, 6), 1);        /* the Impacts row's try on a pad: a kick at that row's value */
+    CHECK_EQ_INT(motor_low, HALF);
+    platform_forces_close();
     c.ffb_impacts = 0;
     rumbles = 0;
     CHECK_EQ_INT(drive_joy_forces_test(&c, 0), 1);
