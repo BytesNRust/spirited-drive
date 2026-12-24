@@ -39,21 +39,29 @@ const char *drive_tv_label(const RaceState *race)
 
 static TriNode node_at(const void *race, int32_t node) { return race_node(race, node); }
 
-int drive_tv_camera(const RaceState *race, PortedCamera *cam)
+int drive_tv_camera(const RaceState *race, PortedCamera *cam, DriveTvFrame *frame)
 {
+    static RaceChase view;
     if (!drive_tv_active(race) || button.choice == TV_CHOICE_CLASSIC) return 0;
     if (race->viewed < 0 || race->viewed >= RACE_CARS || race->tri == NULL) return 0;
-    const Car *car = race->cars[race->viewed];
+    Car *car = race->cars[race->viewed];
     if (car == NULL) return 0;
-    const TvShot shot = button.choice == TV_CHOICE_AUTO ? tv_camera_auto(race->circuit, car->draw_node) : (TvShot)(button.choice - TV_CHOICE_PAN);
-    const TvCamera c = tv_camera_at(node_at, race, shot, (TvTarget){ car->x, car->y, car->z, car->draw_node }, race->tick);
+    /* the car's road node, not the one it is drawn at: the drawing moves that one after the camera is placed */
+    const TvShot shot = button.choice == TV_CHOICE_AUTO ? tv_camera_auto(race->circuit, car->node) : (TvShot)(button.choice - TV_CHOICE_PAN);
     if (shot != shown) {
         shown = shot;
         port_log("replay: tv shot %s\n", SHOT_NAMES[shot]);
     }
+    if (shot >= TV_SHOTS) {
+        race_chase_settled(race, car, shot - TV_SHOT_BUMPER + 1, &view);   /* the original's chase rows 1..5 */
+        *frame = (DriveTvFrame){ 0, &view };
+        return 1;
+    }
+    const TvCamera c = tv_camera_at(node_at, race, shot, (TvTarget){ car->x, car->y, car->z, car->node }, race->tick);
     *cam = (PortedCamera){ { c.position[0], c.position[1], c.position[2] }, c.yaw, c.pitch,
                            (int32_t)((uint32_t)c.node & (race->tri->ring_nodes - 1u)), 0 };
-    return c.fov != 0 ? c.fov : race->chase.camera->fov;   /* the original's views keep their own lens */
+    *frame = (DriveTvFrame){ c.fov, NULL };
+    return 1;
 }
 
 void drive_tv_frame(int32_t tick) { smoke_seed = (uint32_t)tick * 2654435761u + 1u; }

@@ -19,6 +19,10 @@ void race_chase_init(RaceState *race);
  * is a new one; then 00405b00). */
 void race_chase_follow(RaceState *race, RaceChase *chase, Car *car, int32_t kind);
 
+/* port (tv_cameras): the chase `kind` settles on for `car`, its glides over, without the player's follow camera. Worked
+ * out on a copy: the race is only read. `out->camera` points into that copy, good until the next call. */
+void race_chase_settled(const RaceState *race, Car *car, int32_t kind, RaceChase *out);
+
 /* 0040594c (eax = the record, 004f801c), the view key: next_kind becomes
  * the kind's cycle entry: racing (phase 1), CYCLE_OWN when there is no
  * replay, the player's car is viewed and 00513e6c is 0, else CYCLE_RACING;
