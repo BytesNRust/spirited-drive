@@ -92,7 +92,11 @@ def leak(path, marks):
     encoded = [m.encode() for m in marks] + [m.replace("\\", "/").encode() for m in marks if "\\" in m]
     try:
         with zipfile.ZipFile(path) as z:
+            if any(m in z.comment for m in encoded):
+                return "the zip's comment"
             for info in z.infolist():
+                if any(m in info.comment or m in info.extra for m in encoded):
+                    return info.filename
                 if any(m.encode() in info.filename.encode() for m in marks):
                     return info.filename
                 data = z.read(info)
@@ -126,7 +130,10 @@ class Tools:
         """Studio's Deliver > Zip with no window; "" when it ran"""
         env = dict(os.environ, SDL_VIDEO_DRIVER="dummy", SDL_AUDIO_DRIVER="dummy", TNFS_NO_SEND="1")
         args = [self.studio, piece, "--user", self.player, "--port-data", os.path.join(REPOSITORY, "data"), "--frames", "6", "--steps", ZIP_STEPS] + (["--cd", self.cd] if self.cd else [])
-        p = subprocess.run(args, capture_output=True, text=True, errors="replace", env=env, timeout=600)
+        try:
+            p = subprocess.run(args, capture_output=True, text=True, errors="replace", env=env, timeout=600)
+        except subprocess.TimeoutExpired:
+            return "Studio took more than 600 s"
         said = [l for l in (p.stdout + p.stderr).splitlines() if l.startswith("zip")]
         return "" if p.returncode == 0 else (said[-1] if said else last_line(p.stderr))
 
@@ -192,7 +199,22 @@ def collect(workspace, tools, work):
     return zips
 
 
+def not_ours(out):
+    """What FOLDER/zips holds that no index of ours lists: it is replaced whole, so nothing else may be in it"""
+    kept = os.path.join(out, "zips")
+    if not os.path.exists(kept):
+        return []
+    try:
+        with open(os.path.join(out, "index.txt"), encoding="utf-8") as f:
+            listed = {l.strip().rsplit("/", 1)[1] for l in f if l.startswith("url=" + PREFIX)}
+    except OSError:
+        listed = set()
+    return sorted(set(os.listdir(kept)) - listed - {".DS_Store"}) if os.path.isdir(kept) else ["zips"]
+
+
 def prepare(a, out, work):
+    if not_ours(out):
+        raise Refused("%s holds %s, which this tool did not put there: give another folder" % (os.path.join(out, "zips"), ", ".join(not_ours(out)[:3])))
     tools = Tools(a, work)
     last = os.path.join(out, "index.txt")
     previous = last if os.path.exists(last) else None

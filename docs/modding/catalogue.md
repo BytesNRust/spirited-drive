@@ -81,7 +81,7 @@ Each entry's fields come from the zip's `mod.ini`, its `size` and `sha256` from 
 tools/catalogue_collect.py WORKSPACE --out FOLDER [--zip --cd CDFOLDER]
 ```
 
-From each car, track and tweak it takes the newest zip made to share (`<id>-<version>.zip` in the piece's `build`), asks the game whether it would install it (`--check-mod --no-cd`) and writes `FOLDER/index.txt`, with the zips it lists in `FOLDER/zips` and the next `serial`. A piece that is not ready is named with the reason and the rest go on; a zip that holds a path of this computer is left out. `--zip` makes the missing zips with Studio and no window. `FOLDER` cannot be inside the game's repository, and nothing is signed or uploaded.
+From each car, track and tweak it takes the newest zip made to share (`<id>-<version>.zip` in the piece's `build`), asks the game whether it would install it (`--check-mod --no-cd`) and writes `FOLDER/index.txt`, with the zips it lists in `FOLDER/zips` and the next `serial`. A piece that is not ready is named with the reason and the rest go on; a zip that holds a path of this computer is left out. `--zip` makes the missing zips with Studio and no window. `FOLDER` cannot be inside the game's repository, and nothing is signed or uploaded. This index lists only what was ready this time: it is for trying things, not the one to publish.
 
 ## How the Manager reads it
 

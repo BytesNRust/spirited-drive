@@ -54,6 +54,9 @@ def main(tnfs, index_tool):
         piece(workspace, "tweaks", "leaks-home", "leaks-home-1.0.zip", files={"readme.txt": "made in %s/art\n" % os.path.expanduser("~")})
         piece(workspace, "tweaks", "leaks-ws", "leaks-ws-1.0.zip", files={"notes.ini": "from=%s\n" % workspace})
         piece(workspace, "tweaks", "leaks-win", "leaks-win-1.0.zip", files={"readme.txt": "C:\\Users\\someone\\art\n"})
+        piece(workspace, "tweaks", "leaks-note", "leaks-note-1.0.zip")
+        with zipfile.ZipFile(os.path.join(workspace, "tweaks", "leaks-note", "build", "leaks-note-1.0.zip"), "a") as z:
+            z.comment = ("packed in %s" % os.path.expanduser("~")).encode()
 
         def run(*extra, folder=workspace, to=out):
             p = subprocess.run([sys.executable, "-B", TOOL, folder, "--out", to, "--tnfs", tnfs, "--index-tool", index_tool] + list(extra),
@@ -67,12 +70,12 @@ def main(tnfs, index_tool):
         check(code == 0, "it ended with %d" % code, text)
         check(sorted(said(text, "listed: ")) == ["good 1.0", "packed 1.0", "two-words 2.0"], "the pieces listed", text)
         left = dict(l.split(": ", 1) for l in said(text, "not ready: "))
-        check(sorted(left) == ["cars/anon", "cars/local-only", "tracks/empty", "tracks/unlicensed", "tweaks/leaks-home", "tweaks/leaks-win",
+        check(sorted(left) == ["cars/anon", "cars/local-only", "tracks/empty", "tracks/unlicensed", "tweaks/leaks-home", "tweaks/leaks-note", "tweaks/leaks-win",
                                "tweaks/leaks-ws", "tweaks/original"], "the pieces left out", text)
         check(left.get("cars/anon") == "no author" and left.get("tracks/unlicensed") == "no licence", "author and licence", text)
         check(left.get("cars/local-only") == "no zip" and left.get("tracks/empty") == "no zip", "no zip", text)
         check(left.get("tweaks/original", "") not in ("", "no zip"), "the game's own check gives its reason", text)
-        for name in ("leaks-home", "leaks-win", "leaks-ws"):
+        for name in ("leaks-home", "leaks-note", "leaks-win", "leaks-ws"):
             check("path" in left.get("tweaks/" + name, ""), "%s: a zip with a local path" % name, text)
         check(sorted(os.listdir(os.path.join(out, "zips"))) == ["good-1.0.zip", "packed.zip", "two-words-2.0.zip"], "the zips kept", text)
         with open(os.path.join(out, "index.txt")) as f:
@@ -99,6 +102,19 @@ def main(tnfs, index_tool):
         os.chmod(studio, 0o755)
         code, text = run("--zip", "--studio", studio)
         check(code == 0 and "empty 1.0" in said(text, "listed: "), "a missing zip is made", text)
+
+        # a folder "zips" that is not the tool's is not emptied
+        foreign = os.path.join(root, "foreign")
+        os.makedirs(os.path.join(foreign, "zips"))
+        with open(os.path.join(foreign, "zips", "holiday.jpg"), "w") as f:
+            f.write("mine")
+        code, text = run(to=foreign)
+        check(code != 0 and os.path.exists(os.path.join(foreign, "zips", "holiday.jpg")), "another's zips folder is left alone", text)
+        with open(os.path.join(out, "zips", "notes.txt"), "w") as f:
+            f.write("mine")
+        code, text = run()
+        check(code != 0 and os.path.exists(os.path.join(out, "zips", "notes.txt")), "a file added to zips is left alone", text)
+        os.remove(os.path.join(out, "zips", "notes.txt"))
 
         # nothing is written inside the game's repository
         inside = os.path.join(REPOSITORY, "build", "catalogue-collect-must-not-exist")
