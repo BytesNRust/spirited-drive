@@ -74,6 +74,10 @@ cmp -s "$(find "$work/piece-disc" -name NFULL.CFM)" "$(find "$work/piece-disc.is
 if "$studio" nfs3 import "$work/disc" FULL "$work/piece-disc" --data "$original" --port-data "$port" > "$work/out" 2>&1; then fail "a piece was overwritten without --force"; fi
 "$studio" nfs3 import "$work/disc" FULL "$work/piece-disc" --data "$original" --port-data "$port" --force --name "Full car" > "$work/out" 2>&1 || fail "--force failed"
 grep -qx "name=Full car" "$work/piece-disc/mod.ini" || fail "--name is not the card's"
+# a card of one's own stays through a second import
+cp "$work/piece-disc/photo1.png" "$work/piece-disc/card.png"
+"$studio" nfs3 import "$work/disc" FULL "$work/piece-disc" --data "$original" --port-data "$port" --force > "$work/out" 2>&1 || fail "the second import failed"
+cmp -s "$work/piece-disc/card.png" "$work/piece-disc/photo1.png" || fail "a second import lost the card"
 # High Stakes' car: its name, its colours and the paint its alpha marks
 for disc in "$work/hs" "$work/hs.iso"; do
     piece="$work/piece-$(basename "$disc")"

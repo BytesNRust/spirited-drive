@@ -71,4 +71,20 @@ static inline size_t od1_build_psh(uint8_t *f)
     return at;
 }
 
+/* a loading screen: "load", 640 x 240 at 16 bits; red where the photo is clean (x 81-558, lines 46-182), green around it (where "LOADING..." is) */
+enum { OD1_LOAD_SIZE = 32 + 16 + 640 * 240 * 2 };
+static inline size_t od1_build_load(uint8_t *f)
+{
+    memset(f, 0, 32 + 16);
+    memcpy(f, "SHPP", 4), od1_put32(f + 4, OD1_LOAD_SIZE), od1_put32(f + 8, 1);
+    memcpy(f + 16, "load", 4), od1_put32(f + 20, 32);
+    uint8_t *at = f + 32;
+    at[0] = 0x42;
+    od1_put16(at + 4, 640), od1_put16(at + 6, 240);
+    for (int y = 0; y < 240; y++)
+        for (int x = 0; x < 640; x++)
+            od1_put16(at + 16 + 2 * (y * 640 + x), x >= 81 && x < 559 && y >= 46 && y < 183 ? 0x001F : 0x02E0);
+    return OD1_LOAD_SIZE;
+}
+
 #endif

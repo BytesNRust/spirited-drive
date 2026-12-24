@@ -24,6 +24,15 @@ import "$work/good" good "$piece" || fail "the car was not imported"
 grep -a -q ORIP "$piece/SIMDATA/CARFAMS/NGOOD.CFM" || fail "the mesh was not converted"
 [ "$(find "$piece/car_masks" -type f | LC_ALL=C sort | sed 's|.*/car_masks/||' | tr '\n' ' ')" = "NGOOD/Shad_lo_mask.png NGOOD/Shad_mask.png NGOOD/glas_lo_mask.png NGOOD/glas_mask.png " ] ||
     fail "the masks are not the tail lights' and the glass's: $(find "$piece/car_masks" -type f)"
+# the two loading screens are the Car Showcase's photos; the card stays New car's (Studio draws it)
+grep -qx "photos=photo1.png,photo2.png" "$piece/mod.ini" || fail "mod.ini lists no photos"
+png_size() { od -A n -t u1 -j 16 -N 8 "$1" | awk 'NF { print $3 * 256 + $4, $7 * 256 + $8 }'; }
+for photo in photo1.png photo2.png; do [ "$(png_size "$piece/$photo")" = "320 183" ] || fail "$photo is not the clean photo, 320 wide"; done
+cmp -s "$piece/card.png" "$port/../editor/art/empty_car/card.png" || fail "the card is not New car's"
+# a second import keeps a card of one's own, and replaces a generic one
+cp "$piece/photo1.png" "$piece/card.png"
+import "$work/good" good "$piece" --force || fail "the car was not imported again"
+cmp -s "$piece/card.png" "$piece/photo1.png" || fail "a second import lost the card"
 # the disc's engine (its middle sample) and gear change, as 16-bit mono WAVs at the sample's own rate
 rate_of() { od -A n -t u4 -j 24 -N 4 "$1" | tr -d ' '; }
 [ "$(rate_of "$piece/engine.wav")" = 44085 ] || fail "the engine is not the middle sample"

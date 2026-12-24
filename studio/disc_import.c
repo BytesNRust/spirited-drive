@@ -5,7 +5,10 @@
 #include "formats/car_piece.h"
 #include "formats/car_texture.h"
 #include "formats/mod_ini.h"
+#include "formats/nfs3_fedata.h"
+#include "formats/png.h"
 #include "formats/qfs.h"
+#include "studio/car_card.h"
 #include "studio/car_import.h"
 #include "studio/fsio.h"
 
@@ -150,5 +153,56 @@ int disc_import_model(const char *piece, const char *donor, const char *data, co
         if (fsio_exists(path)) fsio_remove(path);
     }
     fsio_prune_empty(dir, piece);
+    return ok;
+}
+
+enum { PHOTO_W = 320 /* the showroom page draws the big one 221 wide */, PHOTO_MIN_H = CAR_PIECE_PHOTO_MIN_H };
+
+int disc_picture_add(FileSet *set, const char *name, const uint8_t *rgb, int rgb_w, int rgb_h, int w, int h)
+{
+    uint8_t *cover = malloc((size_t)w * h * 3), *rgba = malloc((size_t)w * h * 4), *png = NULL;
+    size_t len = 0;
+    int ok = cover != NULL && rgba != NULL;
+    if (ok) {
+        nfs3_picture_cover(rgb, rgb_w, rgb_h, cover, w, h);
+        for (size_t i = 0; i < (size_t)w * h; i++) memcpy(rgba + 4 * i, cover + 3 * i, 3), rgba[4 * i + 3] = 255;
+        ok = png_write_rgba(rgba, (uint32_t)w, (uint32_t)h, &png, &len) == PNG_OK && fileset_add(set, name, png, len);
+    }
+    free(cover), free(rgba), png_free(png);
+    return ok;
+}
+
+int disc_photo_add(DiscPhotos *p, const uint8_t *rgb, int w, int h, ExchangeError *err)
+{
+    const int photo_h = (h * PHOTO_W + w / 2) / w;
+    char name[32];
+    snprintf(name, sizeof name, "photo%d.png", p->count + 1);
+    if (!disc_picture_add(&p->set, name, rgb, w, h, PHOTO_W, photo_h < PHOTO_MIN_H ? PHOTO_MIN_H : photo_h)) return exchange_fail(err, "out of memory"), 0;
+    const size_t listed = strlen(p->list);
+    snprintf(p->list + listed, sizeof p->list - listed, "%s%s", p->count++ > 0 ? "," : "", name);
+    return 1;
+}
+
+int disc_photos_write(DiscPhotos *p, const char *piece, int ok, ExchangeError *err)
+{
+    ok = ok && (p->count == 0 || (fsio_write_tree(piece, &p->set, 1, err) && disc_card_set(piece, "photos", p->list, err)));
+    fileset_free(&p->set);
+    return ok;
+}
+
+uint8_t *disc_card_keep(const char *piece, size_t *size)
+{
+    char path[PATH_MAX];
+    snprintf(path, sizeof path, "%s/card.png", piece);
+    ExchangeError none = { { 0 } };
+    return car_card_is_generic(path) ? NULL : fsio_read_file(path, size, &none);
+}
+
+int disc_card_restore(const char *piece, uint8_t *kept, size_t size, ExchangeError *err)
+{
+    char path[PATH_MAX];
+    snprintf(path, sizeof path, "%s/card.png", piece);
+    const int ok = kept == NULL || fsio_write_atomic(path, kept, size, err);
+    free(kept);
     return ok;
 }

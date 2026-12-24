@@ -102,6 +102,11 @@ int main(int argc, char **argv)
     static uint8_t vb[8192];
     snprintf(iso, sizeof iso, "%s/ZGOOD.VB", path);
     write_file(iso, vb, od1_build_vb(vb, vags, rates, values, 100, 4));
+    static uint8_t load[OD1_LOAD_SIZE];
+    for (int i = 0; i < 2; i++) {
+        snprintf(iso, sizeof iso, "%s/ZGOODS%d.PSH", path, i);
+        write_file(iso, load, od1_build_load(load));
+    }
     uint8_t board[512];
     snprintf(iso, sizeof iso, "%s/ZDBCNR.PSH", path);
     write_file(iso, board, build_dashboard(board));

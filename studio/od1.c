@@ -289,6 +289,31 @@ static int put_sounds(const uint8_t *vb, size_t size, const char *piece, Exchang
     return 1;
 }
 
+/* the car's two loading screens as the Car Showcase's photos; a disc without them gives none */
+static int put_photos(const char *path, const char *code, const char *piece, ExchangeError *err)
+{
+    static char codes[CARS][NAME];
+    Disc disc = { 0 };
+    if (car_codes(&disc, path, codes, err) < 0) return 0;
+    DiscPhotos photos = { .count = 0 };
+    fileset_init(&photos.set);
+    int ok = 1;
+    for (int i = 0; ok && i < 2; i++) {
+        char name[CODE + 12];
+        snprintf(name, sizeof name, "Z%sS%d.PSH", code, i);
+        size_t size = 0;
+        ExchangeError none = { { 0 } };
+        uint8_t *screen = read_disc_file(&disc, name, &size, &none);
+        int w = 0, h = 0;
+        uint8_t *rgb = screen != NULL ? od1_photo_rgb(screen, size, &w, &h, &none) : NULL;
+        free(screen);
+        if (rgb != NULL) ok = disc_photo_add(&photos, rgb, w, h, err);
+        free(rgb);
+    }
+    if (disc.iso != NULL) iso_close(disc.iso);
+    return disc_photos_write(&photos, piece, ok, err);
+}
+
 static int import(int argc, char **argv, ExchangeError *err)
 {
     const char *path = NULL, *code = NULL, *piece = NULL, *donor = "viper", *id = NULL, *name = NULL, *data = "original", *port = "data";
@@ -346,10 +371,13 @@ static int import(int argc, char **argv, ExchangeError *err)
     snprintf(rel[0], sizeof rel[0], "SIMDATA/CARFAMS/%s.CFM", stem);
     snprintf(rel[1], sizeof rel[1], "SIMDATA/CARFAMS/%s.PDN", stem);
     snprintf(rel[2], sizeof rel[2], "SIMDATA/CARSPECS/%s.PBS", stem);
+    size_t kept_n = 0;
+    uint8_t *kept = ok ? disc_card_keep(piece, &kept_n) : NULL;
     ok = ok && car_command(new_argc, new_argv, err) && put_file(piece, rel[0], cfm, cfm_n, err) && put_file(piece, rel[1], pdn, pdn_n, err) &&
          put_file(piece, rel[2], pbs, pbs_n, err);
     if (ok) drop_masks(piece, stem);
-    ok = ok && put_masks(vsm, size, upper, piece, stem, err) && (vb == NULL || put_sounds(vb, vb_n, piece, err));
+    ok = ok && put_masks(vsm, size, upper, piece, stem, err) && (vb == NULL || put_sounds(vb, vb_n, piece, err)) && put_photos(path, upper, piece, err);
+    ok = disc_card_restore(piece, kept, kept_n, err) && ok;
     free(vb);
     free(cfm);
     free(vsm);

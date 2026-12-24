@@ -33,4 +33,8 @@ typedef int (*Od1LampFn)(void *ctx, const char name[4], const uint8_t *classes, 
  * when `fn` returns 0. */
 int od1_bank_lamps(const uint8_t *psh, size_t size, Od1LampFn fn, void *ctx, ExchangeError *err);
 
+/* The photo of a loading screen (its "load" picture, 640 x 240 at 16 bits, each line shown twice), malloc'd RGB, w x h: the part clear of the screen's
+ * "LOADING...". NULL with `err` when the bytes hold no such picture. */
+uint8_t *od1_photo_rgb(const uint8_t *psh, size_t size, int *w, int *h, ExchangeError *err);
+
 #endif

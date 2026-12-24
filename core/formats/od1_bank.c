@@ -262,3 +262,34 @@ int od1_bank(const uint8_t *psh, size_t size, uint8_t **out, size_t *out_size, E
     for (uint32_t i = 0; i < count; i++) free(pixels[i]);
     return ok;
 }
+
+/* the loading screens: 640 x 240, drawn with each line twice; "LOADING..." is painted from line 183 down, in the bottom right */
+enum { IMAGE_16BPP = 0x42, LOAD_W = 640, PHOTO_X = 81, PHOTO_W = 478, PHOTO_Y = 46, PHOTO_LINES = 137 };
+
+uint8_t *od1_photo_rgb(const uint8_t *psh, size_t size, int *w, int *h, ExchangeError *err)
+{
+    const uint32_t count = pictures_of(psh, size, err);
+    if (count == 0) return NULL;
+    for (uint32_t i = 0; i < count; i++) {
+        if (memcmp(psh + HEAD + ENTRY * i, "load", 4) != 0) continue;
+        const uint8_t *tex;
+        size_t length;
+        if (!entry_of(psh, size, count, i, &tex, &length) || length < HEAD || tex[0] != IMAGE_16BPP || le16(tex + 4) != LOAD_W ||
+            le16(tex + 6) < PHOTO_Y + PHOTO_LINES || length < HEAD + (size_t)2 * LOAD_W * le16(tex + 6))
+            return exchange_fail(err, "not a loading screen"), NULL;
+        uint8_t *rgb = malloc((size_t)PHOTO_W * PHOTO_LINES * 2 * 3);
+        if (rgb == NULL) return exchange_fail(err, "out of memory"), NULL;
+        for (int y = 0; y < PHOTO_LINES * 2; y++)
+            for (int x = 0; x < PHOTO_W; x++) {
+                const uint32_t v = le16(tex + HEAD + 2 * ((size_t)(PHOTO_Y + y / 2) * LOAD_W + PHOTO_X + x));
+                uint8_t *out = rgb + 3 * ((size_t)y * PHOTO_W + x);
+                for (int c = 0; c < 3; c++) {
+                    const uint32_t five = v >> (5 * c) & 31;
+                    out[c] = (uint8_t)(five << 3 | five >> 2);
+                }
+            }
+        *w = PHOTO_W, *h = PHOTO_LINES * 2;
+        return rgb;
+    }
+    return exchange_fail(err, "no loading screen"), NULL;
+}
