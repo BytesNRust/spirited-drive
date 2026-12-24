@@ -414,7 +414,10 @@ void render_drive(const Track *t, uint8_t *pixels)
     ported_view_set_wheels(drive_wheel_frames, drive_steer, NULL);
     const int ticked = drive_cars.ticked;
     drive_cars.ticked = 0;
-    draw_rands_frame(&draw_rands, ticked);
+    static int32_t drawn_tick = -1;   /* a paused replay steps the sim without moving its tick: the last tick's draws again, so its smoke is still */
+    draw_rands_frame(&draw_rands, ticked && race->tick != drawn_tick);
+    drawn_tick = race->tick;
+    drive_tv_frame(race->tick);
     /* port: the open models of the scenery are drawn from behind too in a reversed or 360 camera race; both are fixed for the race (the mode's file is read at its start, the pause menu cannot change them), and the models are made once per track */
     ported_view_set_scenery_map(t->tri_plain_file != NULL ? t->scenery_map : NULL);   /* port (portal_both): the picture's list has the portals' second faces, the race's has not */
     ported_view_set_models(t->models, t->model_ok, race->mirrored, port_two_sided_scenery(race->port_reverse != 0 || race->port_follow_camera != 0 || drive_tv_active(race)), port_close_houses());

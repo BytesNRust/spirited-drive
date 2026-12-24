@@ -20,7 +20,6 @@ int drive_tv_active(const RaceState *race)
 void drive_tv_reset(void)
 {
     button = (TvButton){ TV_CHOICE_AUTO, 0 };
-    smoke_seed = 1;
     shown = TV_SHOTS_ALL;
 }
 
@@ -56,6 +55,8 @@ int drive_tv_camera(const RaceState *race, PortedCamera *cam)
                            (int32_t)((uint32_t)c.node & (race->tri->ring_nodes - 1u)), 0 };
     return c.fov != 0 ? c.fov : race->chase.camera->fov;   /* the original's views keep their own lens */
 }
+
+void drive_tv_frame(int32_t tick) { smoke_seed = (uint32_t)tick * 2654435761u + 1u; }
 
 int32_t drive_tv_rand(int32_t n)
 {
