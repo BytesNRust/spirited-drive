@@ -92,10 +92,10 @@ def entry(ident, name, kind, version, data, url, fmt=1, cd="no", thumb=None):
     return text
 
 
-def publish(serve, sign, serial, entries, spoil=False):
+def publish(serve, sign, serial, entries, spoil=False, date="2026-12-13"):
     index = os.path.join(serve, "index", "index.txt")
     with open(index, "w") as f:
-        f.write("format=1\nserial=%d\ndate=2026-12-13\n" % serial + "".join(entries))
+        f.write("format=1\nserial=%d\ndate=%s\n" % (serial, date) + "".join(entries))
     key = subprocess.run([sign, index, index[:-3] + "sig"], check=True, capture_output=True, text=True).stdout.strip()
     if spoil:
         with open(index, "a") as f:
@@ -224,7 +224,18 @@ def main(manager, sign):
         check(lines(out, "catalogue: ") == ["2026-12-13|offline"], "offline shows the cached one", out)
         check(len(lines(out, "entry: ")) == 3, "offline entries", out)
 
-        publish(serve, sign, 8, first, spoil=True)
+        # an index past 60 days is said to be perhaps out of date; a fresh one is not
+        today = time.strftime("%Y-%m-%d", time.gmtime())
+        publish(serve, sign, 8, third, date=today)
+        out = run()
+        check(lines(out, "catalogue: ") == [today + "|ok"] and "catalogue: old" not in out and lines(out, "age: ") == [], "a fresh index is not old", out)
+        publish(serve, sign, 9, third, date="2000-01-01")
+        out = run()
+        check(lines(out, "catalogue: ") == ["2000-01-01|ok"] and lines(out, "age: ") == ["may be out of date"], "an old index is said", out)
+        publish(serve, sign, 10, third)
+        out = run()
+
+        publish(serve, sign, 11, first, spoil=True)
         out = run(fails=True)
         check(lines(out, "catalogue: ") == ["2026-12-13|offline"] and "could not be checked" in out, "a bad signature keeps the cached one", out)
         os.remove(os.path.join(player, "catalogue.cache"))

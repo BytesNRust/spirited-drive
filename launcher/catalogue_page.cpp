@@ -142,7 +142,7 @@ void catalogue_page(Manager *m)
         ImGui::TextDisabled("Reading the catalogue...");
         return;
     }
-    if (r->catalogue.date[0] != '\0') ImGui::Text("Catalogue of %s", r->catalogue.date);
+    if (r->catalogue.date[0] != '\0') ImGui::Text("Catalogue of %s%s", r->catalogue.date, catalogue_model_old_today(r->catalogue.date) ? " (may be out of date)" : "");
     if (r->message[0] != '\0') ImGui::TextWrapped("%s", r->message);
     if (r->installed_message[0] != '\0') ImGui::TextWrapped("%s", r->installed_message);
     if (r->install != nullptr) ImGui::TextDisabled("Installing...");

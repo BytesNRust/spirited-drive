@@ -62,6 +62,17 @@ static void list_checks(void)
     CHECK_EQ_INT(catalogue_model_block(&e[0], 0), CATALOGUE_NEEDS_NEWER_GAME);   /* said first: a CD would not help */
 }
 
+static void old_checks(void)
+{
+    const long long new_year_2027 = 1798761600, march_2028 = 1835481600;
+    CHECK(!catalogue_model_old("2026-12-31", new_year_2027));
+    CHECK(!catalogue_model_old("2026-11-02", new_year_2027 + 86399));   /* 60 days */
+    CHECK(catalogue_model_old("2026-11-01", new_year_2027));            /* 61 */
+    CHECK(!catalogue_model_old("2028-01-01", march_2028));              /* 60, with the leap day */
+    CHECK(catalogue_model_old("2028-01-01", march_2028 + 86400));
+    CHECK(!catalogue_model_old("", new_year_2027));                     /* no catalogue read */
+}
+
 static void status_checks(void)
 {
     static CatalogueEntry e[1];
@@ -180,6 +191,7 @@ int main(int argc, char **argv)
     SDL_snprintf(address, sizeof address, "%s/catalogue.address", player);   /* as the fetch of an index keeps it */
     CHECK(SDL_SaveFile(address, ADDRESS, strlen(ADDRESS)));
     list_checks();
+    old_checks();
     status_checks();
     install_checks();
     return TEST_REPORT();
