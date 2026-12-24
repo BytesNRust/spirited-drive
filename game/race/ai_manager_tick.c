@@ -4,6 +4,7 @@
 #include "game/race/ai_lanes.h"
 #include "game/race/ai_police.h"
 #include "game/race/ai_zones.h"
+#include "game/race/pursuit.h"
 #include "game/sys/fixed_math.h"
 
 enum {
@@ -189,6 +190,15 @@ static void edge_wish(const Car *car, const TriNode *node, int32_t slot, int32_t
     if (beyond(node, slot + 1)) wish[2] -= OFF_ROAD;
 }
 
+/* port (pursuit): a chasing patrol's pull toward the racer's lane or the one beside it */
+static void chase_wish(const Car *cop, const RaceState *race, const TriNode *node, int32_t slot, int32_t wish[3])
+{
+    const Car *car = pursuit_chased(race, cop);
+    if (car == NULL) return;
+    const TriNode at = race_node(race, car->node);
+    pursuit_lanes(race, cop, slot, (int32_t)slot_of(car->road_lateral, slot_width(race, &at)), 3 - (node->flags[0] >> 4), (node->flags[0] & 0xf) + 4, wish);
+}
+
 /* The lane the wish picks, and the distance from the road's centre to
  * steer for: its middle, within the barriers less the car's half width,
  * plus the car's own bias. */
@@ -244,6 +254,7 @@ static void drive_car(Car *car, RaceState *race, const uint32_t covered[RACE_CAR
     }
     merge_wish(car, race, &node, (int32_t)slot, wish);
     edge_wish(car, &node, (int32_t)slot, wish);
+    if (race->cops > 1 && (car->flags_174 & POLICE_CAR)) chase_wish(car, race, &node, (int32_t)slot, wish);   /* port (pursuit) */
     int32_t first[3], second[3];
     for (int32_t k = 0; k < 3; k++) first[k] = second[k] = car->ai_target_speed;
     ai_cars_ahead(car, race, covered, (int32_t)slot, &found, first, second, ahead);

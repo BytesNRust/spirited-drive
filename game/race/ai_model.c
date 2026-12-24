@@ -4,6 +4,7 @@
 #include "game/race/ai_lanes.h"
 #include "game/race/car_crash.h"
 #include "game/race/car_progress.h"
+#include "game/race/pursuit.h"
 #include "game/race/track_gravity.h"
 
 #include "game/sys/fixed_math.h"
@@ -47,21 +48,26 @@ static int32_t magnitude(int32_t v)
 }
 
 /* The matrix from the road's axes (rows 0 and 2 turned round for oncoming
- * traffic), turned by the steer. */
-static void face_road(Car *car)
+ * traffic), turned by `angle`. */
+static void face(Car *car, int32_t angle)
 {
     for (int i = 0; i < 9; i++) car->matrix[i] = car->road_axes[i];
     if (car->flags_175 & ONCOMING) {
         static const int flip[6] = { 0, 1, 2, 6, 7, 8 };
         for (int i = 0; i < 6; i++) car->matrix[flip[i]] = -car->road_axes[flip[i]];
     }
-    if (car->steer != 0) {
+    if (angle != 0) {
         int32_t m[9], turn[9];
         for (int i = 0; i < 9; i++) m[i] = car->matrix[i];
-        rm_turn_y(turn, car->steer);
+        rm_turn_y(turn, angle);
         rm_mul(m, turn, m);
         for (int i = 0; i < 9; i++) car->matrix[i] = m[i];
     }
+}
+
+static void face_road(Car *car)
+{
+    face(car, car->steer);
     car->ai_countdown = 0;
 }
 
@@ -182,6 +188,8 @@ void ai_model_tick(Car *car, RaceState *race)
         ai_road_frame(car, race);
         face_road(car);
     }
+    if (race->cops > 1 && !racer && car->index >= 0 && car->index < RACE_CARS && race->pursuit.swing[car->index] != 0)
+        face(car, car->steer + pursuit_swing(race, car));   /* port (pursuit): a patrol turning round, a step at a time */
     if (car->steer == 0) {
         car->skid_rear = 0;
         car->skid_front = 0;

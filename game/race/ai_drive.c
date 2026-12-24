@@ -1,6 +1,7 @@
 #include "game/race/ai_drive.h"
 
 #include "game/race/ai_lanes.h"
+#include "game/race/pursuit.h"
 
 #include "game/sys/fixed_math.h"
 #include "game/sys/rigid_math.h"
@@ -235,6 +236,7 @@ void ai_drive(Car *car, RaceState *race, int32_t countdown)
         accel = fx_mul_round(accel, scale);
         previous = fx_mul_round(previous, scale);
     }
+    if ((car->flags_174 & CAR_COP) && race->cops > 1) accel = pursuit_accel(race, car, accel);   /* port (pursuit) */
     int32_t brake_step = racer ? race->ai.racer_decel : 0xb333;
     if (car->on_ground == 0) {
         accel = 0;

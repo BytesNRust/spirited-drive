@@ -370,6 +370,7 @@ typedef struct {
         int8_t target[RACE_CARS];   /* each patrol's racer as slot + 1 */
         uint8_t escapes[RACE_CARS], tickets[RACE_CARS];                 /* each racer's */
         uint16_t near_ticks[RACE_CARS], stopped[RACE_CARS], rolled[RACE_CARS];  /* a racer slow by its patrol, a stop's run; a patrol tumbling */
+        uint8_t turning[RACE_CARS], swing[RACE_CARS];                   /* a patrol that came the other way waits to turn round; the steps left of its half turn */
     } pursuit;
     int32_t police_node;            /* 004c5d40: the first car's node the police placement last looked from (0046b950) */
     int32_t unknown_4fb7d4;         /* 004fb7d4: 0052b312 != 0 at the start; 1 keeps the police car from being placed (0046b950) */

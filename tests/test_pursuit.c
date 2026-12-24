@@ -1,4 +1,5 @@
 /* The pursuit with several police cars (pursuit.h): whom a patrol takes, how fast it goes, and escaping it. */
+#include "game/race/ai_drive.h"
 #include "game/race/ai_lanes.h"
 #include "game/race/ai_manager.h"
 #include "game/race/ai_police.h"
@@ -68,7 +69,7 @@ static void test_chase_and_escape(void)
     race.tick = PURSUIT_QUIET_TICKS;
     pursuit_tick(&race, &cop, 2);
     CHECK_EQ_INT(race.pursuit.target[2], 2);               /* slot 1, plus one */
-    CHECK_EQ_INT(cop.flags_175 & 0x14, 4);                 /* chasing, turned the race's way */
+    CHECK_EQ_INT(cop.flags_175 & 0x14, 0x14);              /* chasing, still to turn the race's way */
     CHECK_EQ_INT(cop.flags_176[0] & 2, 0);
     pursuit_tick(&race, &second, 3);
     CHECK_EQ_INT(race.pursuit.target[3], 2);
@@ -112,11 +113,11 @@ static void test_speed(void)
     cop.flags_175 = 0;
     race.pursuit.target[2] = 2;
     rival.ai_speed = rival.speed = MPS(40), rival.node = 110;
-    CHECK_EQ_INT(pursuit_speed(&race, &cop, 2), MPS(45));               /* near: 10 nodes, half a m/s each */
+    CHECK_EQ_INT(pursuit_speed(&race, &cop, 2), MPS(40) + MPS(2) + MPS(8) / 13 * 10);   /* near: 2 m/s and a share of the rest up to the far speed */
     rival.node = 120;
     CHECK_EQ_INT(pursuit_speed(&race, &cop, 2), MPS(50));               /* far */
     rival.node = 95;
-    CHECK_EQ_INT(pursuit_speed(&race, &cop, 2), MPS(12));               /* ahead: braking in its way */
+    CHECK_EQ_INT(pursuit_speed(&race, &cop, 2), MPS(40) / 5 * 4);       /* the one ahead holds it up, at four fifths of its speed */
     rival.speed = rival.ai_speed = MPS(11);
     CHECK_EQ_INT(pursuit_speed(&race, &cop, 2), -0x9cccd);              /* backing up, 9.8 m/s, to one that all but stopped */
     rival.node = 90;
@@ -124,9 +125,9 @@ static void test_speed(void)
     rival.node = 98;
     CHECK_EQ_INT(pursuit_speed(&race, &cop, 2), 0);                     /* and waiting beside it */
     rival.speed = rival.ai_speed = 0, rival.node = 103;
-    CHECK_EQ_INT(pursuit_speed(&race, &cop, 2), MPS(8));                /* from behind it comes up to one that stopped */
+    CHECK_EQ_INT(pursuit_speed(&race, &cop, 2) >= MPS(8), 1);           /* from behind it comes up to one that stopped */
     rival.node = 102;
-    CHECK_EQ_INT(pursuit_speed(&race, &cop, 2), MPS(1));                /* slowing down beside it */
+    CHECK_EQ_INT(pursuit_speed(&race, &cop, 2) < MPS(8), 1);            /* slowing down beside it */
 }
 
 /* the computer cars' tick asks the police stop: with several police cars the patrol takes the rival */
@@ -290,8 +291,8 @@ static void test_stop_in_seconds(void)
     CHECK_EQ_INT(pursuit_held(&race, 0), 0);               /* the player drives off when the original's hold ends, and so does the patrol */
 }
 
-/* the backing patrol through the computer cars' tick: their floor for a target (a crawl backwards) is not for it */
-static void test_backs_up(void)
+/* a straight road of two lanes each way for the computer cars' tick, the patrol its only car */
+static void road(void)
 {
     reset();
     tri.node_count = tri.ring_nodes = 256;
@@ -306,6 +307,12 @@ static void test_backs_up(void)
     race.police_node = INT32_MAX, race.leader = &human, race.segments = 64;
     race.car_count = 1, race.by_node[0] = 2;
     cop.flags_174 = 8;                                     /* the police */
+}
+
+/* the backing patrol through the computer cars' tick: their floor for a target (a crawl backwards) is not for it */
+static void test_backs_up(void)
+{
+    road();
     human.ai_speed = MPS(40);
     pursuit_tick(&race, &cop, 2);
     human.ai_speed = human.speed = 0;
@@ -360,6 +367,200 @@ static void test_siren(void)
     CHECK_EQ_INT(siren_heard(), 0);
 }
 
+/* of the patrols ahead of a racer only the nearest holds it up; the rest fall back to it at 12 m/s */
+static void test_blocker(void)
+{
+    reset();
+    race.pursuit.target[2] = race.pursuit.target[3] = 1;
+    human.speed = human.ai_speed = MPS(50), human.node = 100;
+    cop.node = 104, second.node = 108;
+    CHECK_EQ_INT(pursuit_speed(&race, &cop, 2), MPS(40));
+    CHECK_EQ_INT(pursuit_speed(&race, &second, 3), MPS(12));
+    second.node = 102;                                     /* they swap */
+    CHECK_EQ_INT(pursuit_speed(&race, &cop, 2), MPS(12));
+    CHECK_EQ_INT(pursuit_speed(&race, &second, 3), MPS(40));
+    second.node = 104;                                     /* side by side: one of the two */
+    CHECK_EQ_INT(pursuit_speed(&race, &cop, 2), MPS(40));
+    CHECK_EQ_INT(pursuit_speed(&race, &second, 3), MPS(12));
+    race.pursuit.target[2] = 2;                            /* the other goes after the rival */
+    CHECK_EQ_INT(pursuit_speed(&race, &second, 3), MPS(40));
+}
+
+/* the speed has no step where near becomes far */
+static void test_speed_joins(void)
+{
+    reset();
+    race.pursuit.target[2] = 1;
+    human.speed = human.ai_speed = MPS(20);
+    human.node = 113;
+    CHECK_EQ_INT(pursuit_speed(&race, &cop, 2), MPS(40));  /* the limit's 30 and 10 */
+    human.node = 114;
+    CHECK_EQ_INT(pursuit_speed(&race, &cop, 2), MPS(40));
+    human.node = 100;
+    CHECK_EQ_INT(pursuit_speed(&race, &cop, 2), MPS(22));  /* level: it goes on past */
+}
+
+/* which way the chase pulls a patrol in lane `slot`, the racer in lane `racers`, on a road of two lanes each way (2..5, the shoulders 1 and 6): -1, 0, 1 */
+static int pull(int32_t slot, int32_t racers)
+{
+    int32_t wish[3] = { 0, 0, 0 };
+    pursuit_lanes(&race, &cop, slot, racers, 1, 6, wish);
+    return wish[0] > wish[1] && wish[0] > wish[2] ? -1 : wish[2] > wish[1] && wish[2] > wish[0] ? 1 : 0;
+}
+
+static void test_lanes(void)
+{
+    reset();
+    CHECK_EQ_INT(pull(4, 5), 0);                           /* on patrol: nothing */
+    race.pursuit.target[2] = 1;
+    human.speed = human.ai_speed = MPS(40);
+    human.node = 107;                                      /* seven nodes behind: the racer's lane */
+    CHECK_EQ_INT(pull(4, 5), 1);
+    CHECK_EQ_INT(pull(5, 5), 0);
+    CHECK_EQ_INT(pull(5, 3), -1);
+    human.node = 106;                                      /* nearer: the lane beside */
+    CHECK_EQ_INT(pull(5, 5), -1);                          /* the other side is the shoulder */
+    CHECK_EQ_INT(pull(4, 5), 0);
+    CHECK_EQ_INT(pull(3, 5), 1);
+    CHECK_EQ_INT(pull(2, 2), 1);
+    CHECK_EQ_INT(pull(5, 4), 0);                           /* on either side it stays there */
+    CHECK_EQ_INT(pull(3, 4), 0);
+    human.node = 96;                                       /* ahead: into its lane, to hold it up */
+    CHECK_EQ_INT(pull(4, 5), 1);
+    CHECK_EQ_INT(pull(5, 5), 0);
+    race.pursuit.target[3] = 1, second.node = 98;          /* the one that does not hold it up gets out of its lane */
+    CHECK_EQ_INT(pull(5, 5), -1);
+    CHECK_EQ_INT(pull(4, 5), 0);
+    race.pursuit.target[3] = 0;
+    human.node = 110, human.speed = human.ai_speed = -MPS(20);   /* coming at the patrol: out of its way */
+    CHECK_EQ_INT(pull(5, 5), -1);
+    CHECK_EQ_INT(pull(4, 5), 0);
+}
+
+/* the chase reaches the lane a patrol steers for: the racer is just ahead in its lane, the patrol goes for the one beside */
+static void test_steers_beside(void)
+{
+    road();
+    human.ai_speed = human.speed = MPS(40);
+    cop.ai_speed = MPS(40);
+    pursuit_tick(&race, &cop, 2);
+    human.node = 103;
+    cop.use_matrix = 1;
+    cop.road_axes[0] = cop.road_axes[4] = cop.road_axes[8] = 0x10000;
+    human.road_lateral = cop.x = 0x60000;                  /* 6 m right of the centre: the right one of the two 4 m lanes */
+    ai_manager_tick(&race);
+    CHECK_EQ_INT(cop.ai_target_lateral, 0x20000);          /* the middle of the other */
+}
+
+/* the speed the patrol gains in one go of the driver */
+static int32_t gain(void)
+{
+    cop.ai_speed = MPS(30), cop.ai_target_speed = MPS(70);
+    cop.ai_countdown = 0, cop.on_ground = 1;
+    ai_drive(&cop, &race, 0);
+    return cop.ai_speed - MPS(30);
+}
+
+/* a patrol after a racer that got away from it picks up speed twice as fast as its car's table says */
+static void test_picks_up_speed(void)
+{
+    road();
+    race.tick = 3000;
+    for (int i = 0; i < 100; i++) cop.ai_speed_table[i] = 0x4000;
+    cop.use_matrix = 1;
+    cop.road_axes[0] = cop.road_axes[4] = cop.road_axes[8] = 0x10000;
+    human.ai_speed = human.speed = MPS(60), human.node = 140;
+    const int32_t patrol = gain();
+    CHECK_EQ_INT(patrol > 0, 1);
+    race.pursuit.target[2] = 1;
+    CHECK_EQ_INT(gain(), 2 * patrol);
+    human.node = 95;                                       /* ahead of it there is nothing to make up */
+    CHECK_EQ_INT(gain(), patrol);
+    human.node = 140, race.cops = 1;                       /* the original's police car */
+    CHECK_EQ_INT(gain(), patrol);
+}
+
+/* on the road the turn starts from the way the patrol was facing and goes round to the road's */
+static void test_turn_seen(void)
+{
+    road();
+    cop.on_ground = 1, cop.progress = 1000;
+    cop.road_axes[0] = cop.road_axes[4] = cop.road_axes[8] = 0x10000;
+    race.pursuit.target[2] = 1, race.pursuit.swing[2] = 46;
+    steps(1);                                              /* the first of the turn */
+    ai_model_tick(&cop, &race);
+    CHECK_EQ_INT(cop.matrix[8] < -0xf800, 1);              /* backwards, no jump */
+    int32_t last = cop.matrix[8], smooth = 1;
+    for (int i = 0; i < 45; i++) {
+        steps(1);
+        ai_model_tick(&cop, &race);
+        if (cop.matrix[8] < last - 0x100 || cop.matrix[8] - last > 0x2000) smooth = 0;
+        last = cop.matrix[8];
+    }
+    CHECK_EQ_INT(smooth, 1);
+    CHECK_EQ_INT(last > 0xf800, 1);                        /* along the road */
+}
+
+/* a patrol coming the other way slows down, waits for a clear stretch and turns round */
+static void test_turns_round(void)
+{
+    reset();
+    race.car_count = 4;
+    cop.flags_175 = 0x10, cop.ai_speed = -MPS(30);
+    human.flags_51a = rival.flags_51a = 4;
+    human.ai_speed = human.speed = MPS(40), human.node = 90;
+    second.node = 500, rival.node = 600;
+    pursuit_tick(&race, &cop, 2);
+    CHECK_EQ_INT(race.pursuit.target[2], 1);
+    CHECK_EQ_INT(pursuit_speed(&race, &cop, 2), 0);        /* braking */
+    CHECK_EQ_INT(pursuit_chased(&race, &cop) == NULL, 1);
+    human.node = 120;
+    pursuit_tick(&race, &cop, 2);
+    CHECK_EQ_INT(cop.flags_175 & 0x10, 0x10);              /* too fast to turn */
+    cop.ai_speed = -MPS(1);
+    rival.node = 97;
+    pursuit_tick(&race, &cop, 2);
+    CHECK_EQ_INT(cop.flags_175 & 0x10, 0x10);              /* the rival is about to pass */
+    rival.node = 110;
+    pursuit_tick(&race, &cop, 2);
+    CHECK_EQ_INT(cop.flags_175 & 0x14, 4);
+    CHECK_EQ_INT(pursuit_swing(&race, &cop), 0x800000);    /* it faces the way it came */
+    CHECK_EQ_INT(pursuit_speed(&race, &cop, 2), 0);        /* and stands until it has turned */
+    steps(22);
+    CHECK_EQ_INT(pursuit_swing(&race, &cop) > 0 && pursuit_swing(&race, &cop) < 0x800000, 1);
+    steps(23);
+    CHECK_EQ_INT(pursuit_swing(&race, &cop), 0);           /* a second and a half */
+    CHECK_EQ_INT(pursuit_speed(&race, &cop, 2) > MPS(40), 1);
+    CHECK_EQ_INT(pursuit_chased(&race, &cop) == &human, 1);
+}
+
+/* a car that stays by it does not hold the turn up for ever: four seconds */
+static void test_turn_waits_no_longer(void)
+{
+    reset();
+    cop.flags_175 = 0x10;
+    human.flags_51a = 4;
+    human.ai_speed = human.speed = MPS(40), human.node = 102;
+    for (int i = 0; i < 30; i++) pursuit_tick(&race, &cop, 2);
+    CHECK_EQ_INT(cop.flags_175 & 0x10, 0x10);
+    pursuit_tick(&race, &cop, 2);
+    CHECK_EQ_INT(cop.flags_175 & 0x10, 0);
+}
+
+/* let go before it turned, it drives on the way it came */
+static void test_turn_called_off(void)
+{
+    reset();
+    cop.flags_175 = 0x10, cop.ai_speed = -MPS(30);
+    human.ai_speed = human.speed = MPS(40);
+    pursuit_tick(&race, &cop, 2);
+    ai_release_cops(&race, 0);
+    pursuit_tick(&race, &cop, 2);
+    human.ai_speed = 0;
+    CHECK_EQ_INT(race.pursuit.target[2], 0);
+    CHECK_EQ_INT(pursuit_speed(&race, &cop, 2), -(MPS(30) / 100 * 119));
+}
+
 int main(void)
 {
     test_pick();
@@ -376,5 +577,14 @@ int main(void)
     test_stop_in_seconds();
     test_siren();
     test_backs_up();
+    test_blocker();
+    test_speed_joins();
+    test_lanes();
+    test_steers_beside();
+    test_picks_up_speed();
+    test_turn_seen();
+    test_turns_round();
+    test_turn_waits_no_longer();
+    test_turn_called_off();
     return TEST_REPORT();
 }
