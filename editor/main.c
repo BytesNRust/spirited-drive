@@ -193,7 +193,7 @@ static int run_requested(App *a, const Options *o)
         else if (strcmp(o->view, "day") != 0) fprintf(stderr, "--view %s: day or night\n", o->view);
     }
     if (o->lights != NULL) {   /* the lamps named are on, the others off */
-        a->night.lights = a->night.brake = a->night.reverse = a->night.police = 0;
+        a->night.lights = a->night.brake = a->night.reverse = a->night.police = a->night.raised = 0;
         char list[160];
         snprintf(list, sizeof list, "%s", o->lights);
         for (char *w = strtok(list, ","); w != NULL; w = strtok(NULL, ",")) {
@@ -201,7 +201,8 @@ static int run_requested(App *a, const Options *o)
             else if (strcmp(w, "brake") == 0) a->night.brake = 1;
             else if (strcmp(w, "reverse") == 0) a->night.reverse = 1;
             else if (strcmp(w, "police") == 0) a->night.police = 1;
-            else if (strcmp(w, "none") != 0) fprintf(stderr, "--lights %s: head, side, brake, reverse, police or none\n", w);
+            else if (strcmp(w, "up") == 0) a->night.raised = 1;
+            else if (strcmp(w, "none") != 0) fprintf(stderr, "--lights %s: head, side, brake, reverse, police, up or none\n", w);
         }
     }
     if (o->preview_tex != NULL) snprintf(a->preview_focus, sizeof a->preview_focus, "%.4s", o->preview_tex);
