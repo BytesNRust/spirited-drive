@@ -19,7 +19,7 @@ namespace {
 struct Read {
     SDL_AtomicInt state;   // READING, DONE or DROPPED
     char dir[LIBRARY_PATH];
-    uint8_t *file;   // card.png's bytes, null when there is none to show
+    uint8_t *file;   // the picture's bytes, null when there is none to show
     size_t size;
 };
 enum { READING, DONE, DROPPED };
@@ -65,9 +65,13 @@ void drop(Read *r)
 
 void read_card(Read *r)
 {
-    char path[LIBRARY_PATH + 16];
+    char path[LIBRARY_PATH + 24];
     snprintf(path, sizeof path, "%s/card.png", r->dir);
     FILE *f = fopen(path, "rb");
+    if (f == nullptr) {   // an imported track's: the track seen from above, where its importer left it
+        snprintf(path, sizeof path, "%s/piece/card.png", r->dir);
+        f = fopen(path, "rb");
+    }
     if (f == nullptr) return;
     // read in one go to the end, not sized by a seek first: a pipe and some network files have no size to ask
     uint8_t *file = static_cast<uint8_t *>(malloc(CARD_FILE_MAX + 1));

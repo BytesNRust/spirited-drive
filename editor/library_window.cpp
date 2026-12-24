@@ -247,6 +247,18 @@ static void placeholder(ImDrawList *d, ImVec2 p, ImVec2 s, int kind)
     }
 }
 
+// `card` centred in the box `s` at `p`, in its own shape (a track's picture is not as wide as a car's card)
+static void fitted(ImTextureID card, ImVec2 p, ImVec2 s, const char *probe)
+{
+    float w = s.x, h = s.y;
+    SDL_GetTextureSize(reinterpret_cast<SDL_Texture *>(card), &w, &h);
+    const float k = w * s.y > h * s.x ? s.x / w : s.y / h;
+    const ImVec2 size(w * k, h * k);
+    ImGui::SetCursorScreenPos(ImVec2(p.x + (s.x - size.x) * 0.5f, p.y + (s.y - size.y) * 0.5f));
+    ImGui::Image(card, size);
+    if (probe != nullptr) ui_probe(probe);
+}
+
 // the project's card picture in the box `s` at `p`, or the placeholder; `probe` it as the row's thumbnail when there is one
 static void picture(SDL_Renderer *ren, int row, const LibraryRow &r, ImVec2 p, ImVec2 s, const char *probe)
 {
@@ -257,9 +269,7 @@ static void picture(SDL_Renderer *ren, int row, const LibraryRow &r, ImVec2 p, I
         placeholder(d, p, s, r.kind);
         return;
     }
-    ImGui::SetCursorScreenPos(p);
-    ImGui::Image(card, s);
-    if (probe != nullptr) ui_probe(probe);
+    fitted(card, p, s, probe);
 }
 
 static void state_line(const LibraryRow &r)
@@ -433,9 +443,11 @@ static void library_view(App *a, SDL_Renderer *ren)
             ImGui::TableNextColumn();
             char probe[160];
             if (const ImTextureID card = library_thumb(ren, i, r.dir)) {
-                ImGui::Image(card, thumb);
+                const ImVec2 at = ImGui::GetCursorScreenPos();
                 snprintf(probe, sizeof probe, "library_thumb_%s", r.id);
-                ui_probe(probe);
+                fitted(card, at, thumb, probe);
+                ImGui::SetCursorScreenPos(at);
+                ImGui::Dummy(thumb);
             }
             ImGui::TableNextColumn();
             ImGui::PushID(i);
