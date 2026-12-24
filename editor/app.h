@@ -72,7 +72,7 @@ typedef struct {
     char dir[APP_PATH];
 } AppOpening;
 
-enum { APP_ZIP_NONE = 0, APP_ZIP_BUILDING, APP_ZIP_ASKING, APP_ZIP_WRITING, APP_ZIP_PACKING, APP_ZIP_CHECKING, APP_ZIP_APPLYING };
+enum { APP_ZIP_NONE = 0, APP_ZIP_BUILDING, APP_ZIP_ASKING, APP_ZIP_WRITING, APP_ZIP_PACKING, APP_ZIP_CHECKING, APP_ZIP_APPLYING, APP_ZIP_REFRESHING };
 enum { APP_TWEAK_LIST = 0, APP_TWEAK_CONFIRMED, APP_TWEAK_REPLACE, APP_TWEAK_SKIP };   /* what zip_job does with APP_ZIP_APPLYING */
 
 /* what the window has open: nothing (the start screen), a track project, a car project or the Track light window (a light folder, no project). Exactly one; the fields of the other kinds are not read. */
@@ -350,7 +350,7 @@ typedef struct App {
     int drive_dialog;            /* the Drive dialog is up */
     RaceModTrack drive_tracks[RACE_MOD_TRACKS], drive_cars[RACE_MOD_TRACKS];   /* the player's installed tracks and cars, read when the dialog opens or a drive starts */
     int drive_track_n, drive_car_n;
-    int zip_ask;                 /* Deliver > Zip of a kit: APP_ZIP_NONE, APP_ZIP_BUILDING (build/piece and the table are being made), APP_ZIP_ASKING (the table is up) APP_ZIP_WRITING (the zip is being made, in zip_job) APP_ZIP_PACKING (a tweak's zip), APP_ZIP_CHECKING (its Check) or APP_ZIP_APPLYING (its Game repo..., tweak_job), all in zip_job */
+    int zip_ask;                 /* Deliver > Zip of a kit: APP_ZIP_NONE, APP_ZIP_BUILDING (build/piece and the table are being made), APP_ZIP_ASKING (the table is up) APP_ZIP_WRITING (the zip is being made, in zip_job) APP_ZIP_PACKING (a tweak's zip), APP_ZIP_CHECKING (its Check), APP_ZIP_APPLYING (its Game repo..., tweak_job) or APP_ZIP_REFRESHING (the panel making it again), all in zip_job */
     int tweak_job;               /* APP_TWEAK_* */
     AppCreate create;
     AppOpening opening;

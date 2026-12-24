@@ -182,7 +182,12 @@ void tweak_panel(App *a)
                 seen = stamp;
                 a->tweak_stale = 0;
                 snprintf(seen_dir, sizeof seen_dir, "%s", a->dir);
-                app_tweak_refresh(a);
+                app_tweak_refresh_start(a);
+            }
+            if (a->zip_ask == APP_ZIP_REFRESHING) {   // the thread is writing what is drawn below
+                ImGui::TextDisabled("Reading the tweak...");
+                ImGui::End();
+                return;
             }
             ImGui::SetWindowFontScale(1.25f);
             ImGui::Text("Tweak: %s", a->tweak_id);

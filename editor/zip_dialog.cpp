@@ -51,7 +51,7 @@ void zip_dialog(App *a)
     if (!ImGui::BeginPopupModal(TITLE, nullptr, ImGuiWindowFlags_AlwaysAutoResize | ImGuiWindowFlags_NoSavedSettings)) return;
     if (preparing) {   // the build and the table: nothing to answer yet
         ImGui::Text("%s %c", a->zip_ask == APP_ZIP_PACKING ? "Making the zip of the tweak..." : a->zip_ask == APP_ZIP_CHECKING ? "Checking the tweak..."
-                             : a->zip_ask == APP_ZIP_APPLYING ? (a->tweak_job == APP_TWEAK_LIST ? "Reading what the tweak changes..." : "Writing into the game repo...") : a->zip_compare ? "Comparing with the CD..." : "Preparing the zip...", "|/-\\"[static_cast<int>(ImGui::GetTime() * 8.0) & 3]);
+                             : a->zip_ask == APP_ZIP_APPLYING ? (a->tweak_job == APP_TWEAK_LIST ? "Reading what the tweak changes..." : "Writing into the game repo...") : a->zip_ask == APP_ZIP_REFRESHING ? "Reading the tweak..." : a->zip_compare ? "Comparing with the CD..." : "Preparing the zip...", "|/-\\"[static_cast<int>(ImGui::GetTime() * 8.0) & 3]);
         ui_probe("zip_preparing");
         ImGui::EndPopup();
         return;

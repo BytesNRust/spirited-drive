@@ -50,6 +50,7 @@ int app_tweak_refresh(App *a);                    /* the tweak made again from t
 int app_tweak_zip_start(App *a);                  /* the same off the window's thread (zip_ask APP_ZIP_PACKING, app_zip_poll ends it); 1 when started */
 /* Check, Game repo..., its list's Apply and the Replace / Skip answer off the window's thread (zip_ask APP_ZIP_CHECKING or APP_ZIP_APPLYING, app_zip_poll ends it):
  * each does what the call without _start does; 1 when started */
+void app_tweak_refresh_start(App *a);   /* the panel making it again, off the UI thread (APP_ZIP_REFRESHING while it runs) */
 int app_tweak_check_start(App *a);
 int app_tweak_apply_open_start(App *a);
 int app_tweak_apply_confirmed_start(App *a);
