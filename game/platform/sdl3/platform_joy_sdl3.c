@@ -15,6 +15,7 @@
 #include "game/platform/joy_slots.h"
 #include "game/race/wheel_forces.h"
 #include "game/sys/control_map.h"
+#include "game/sys/control_banks.h"
 #include "game/sys/port_controls.h"
 #include "game/sys/port_log.h"
 
@@ -223,6 +224,8 @@ static void virtual_refresh(void);
  * starts, through its events: the watch is on before any is pumped, so one of those is found as a pad plugged in later
  * is (the list made again, drive_joy picks it at its next read), and the first look does not wait for it */
 static const PortControls *bindings(void);
+static const PortControls *bindings_of(int device);
+static const PortControls *bindings_of_id(SDL_JoystickID id);
 
 static bool start(void)
 {
@@ -236,6 +239,7 @@ static bool start(void)
     SDL_AddEventWatch(watch_devices, NULL);
     enumerate();
     platform_joy_virtual_refresher(virtual_refresh);   /* from the start, so a pad plugged in later is seen with no other pad open */
+    platform_joy_wheel_range_apply();   /* the listed wheel's own rotation, known only now */
     return true;
 }
 
@@ -275,7 +279,7 @@ static SDL_Gamepad *pad_of(int device) { return device_of(device) != NULL ? pads
 static int set_wheel_type(SDL_Joystick *j, RawPad *out)
 {
     const int detected = wheel_of_id(SDL_GetJoystickID(j));
-    out->wheel = control_map_is_wheel(bindings(), detected);
+    out->wheel = control_map_is_wheel(bindings_of_id(SDL_GetJoystickID(j)), detected);
     out->overridden = out->wheel != detected;
     if (out->wheel) out->wheel_turn = wheel_turn_of_id(SDL_GetJoystickID(j));
     return detected;
@@ -335,27 +339,64 @@ static void raw_of_joystick(SDL_Joystick *j, RawPad *out)
     for (int k = 0; k < out->hats; k++) out->hat[k] = SDL_GetJoystickHat(j, k);
 }
 
-/* the bindings: controls.cfg, read at the first need */
-static PortControls controls;
-static bool controls_known;
-static const PortControls *bindings(void)
+/* the bindings: each device model's own (control_banks.h), by the device's place; the last slot is no device's */
+static SDL_JoystickID in_use_id;   /* platform_controls_use's; 0 the first listed */
+
+/* what tells the device's model; `guid` keeps the text the model points at */
+static ControlsModel model_of(SDL_JoystickID id, char guid[33])
 {
-    if (!controls_known) controls = port_controls_load(), controls_known = true;
-    return &controls;
+    SDL_GUIDToString(SDL_GetJoystickGUIDForID(id), guid, 33);
+    return (ControlsModel){ SDL_GetJoystickVendorForID(id), SDL_GetJoystickProductForID(id), SDL_GetJoystickNameForID(id), guid, wheel_of_id(id) };
 }
+
+static const PortControls *bindings_of_id(SDL_JoystickID id)
+{
+    static PortControls slot[MAX_DEVICES + 1];
+    int place = 0;
+    while (place < devices && ids[place] != id) place++;
+    if (place == devices) return slot[MAX_DEVICES] = control_banks_get(NULL), &slot[MAX_DEVICES];
+    char guid[33];
+    const ControlsModel model = model_of(id, guid);
+    return slot[place] = control_banks_get(&model), &slot[place];
+}
+
+static const PortControls *bindings_of(int device) { return bindings_of_id(device >= 0 && device < devices ? ids[device] : 0); }
+
+static int in_use_place(void)
+{
+    for (int d = 0; d < devices; d++)
+        if (ids[d] == in_use_id) return d;
+    return devices > 0 ? 0 : -1;
+}
+
+static const PortControls *bindings(void) { return bindings_of(in_use_place()); }
 
 static bool forces_on_wheel(void) { return control_map_is_wheel(bindings(), forces_detected_wheel); }
 
 static void update_wheel_spring(void);
 
+void platform_controls_use(int device)
+{
+    in_use_id = device >= 0 && device < devices ? ids[device] : 0;
+    platform_joy_wheel_range_apply();
+}
+
 void platform_controls_set(const PortControls *c)
 {
-    controls = *c;
-    controls_known = true;
+    const int place = in_use_place();
+    if (place < 0) {
+        control_banks_set(NULL, c);
+    } else {
+        char guid[33];
+        const ControlsModel model = model_of(ids[place], guid);
+        control_banks_set(&model, c);
+    }
     update_wheel_spring();
 }
 
 PortControls platform_controls_get(void) { return *bindings(); }
+bool platform_controls_save(void) { return control_banks_save(); }
+void platform_controls_drop(void) { control_banks_reset(); }
 
 /* SDL has no call for the range: switched off and on again, its Logitech driver takes the wheel afresh and sends it. The device comes back as a new one, as one plugged in
  * again: the list is made again (and with it the pick and the forces). */
@@ -442,7 +483,7 @@ bool platform_joy_caps(int device, char *name, size_t name_size, int *buttons, u
     if (axes != NULL) {
         int n = pad ? AXES : SDL_GetNumJoystickAxes(j);
         /* port: bound pedals are the virtual pad's third and fourth axes: a wheel of three axes brakes too */
-        if (!pad && control_map_pedals_bound(bindings(), n, SDL_GetNumJoystickButtons(j), SDL_GetNumJoystickHats(j))) n = AXES;
+        if (!pad && control_map_pedals_bound(bindings_of(device), n, SDL_GetNumJoystickButtons(j), SDL_GetNumJoystickHats(j))) n = AXES;
         *axes = 0;
         for (int k = 0; k < AXES && k < n; k++) *axes |= 1u << k;
     }
@@ -456,7 +497,7 @@ static void virtual_refresh(void)
     for (int d = 0; d < devices; d++) {
         RawPad raw;
         if (opened[d] == NULL || !platform_joy_raw(d, &raw)) continue;
-        platform_joy_virtual_set(d, control_map_apply(bindings(), &raw).keys);
+        platform_joy_virtual_set(d, control_map_apply(bindings_of(d), &raw).keys);
     }
 }
 
@@ -470,7 +511,7 @@ bool platform_joy_read(int device, uint32_t *buttons, int32_t axis[4])
     RawPad raw;
     last_fine = VIRTUAL_NO_FINE;
     if (!platform_joy_raw(device, &raw)) return false;
-    const VirtualPad v = control_map_apply(bindings(), &raw);
+    const VirtualPad v = control_map_apply(bindings_of(device), &raw);
     last_fine = v.fine, last_fine_device = device;
     *buttons = v.buttons;
     for (int k = 0; k < 4; k++) axis[k] = v.axis[k];
@@ -482,7 +523,7 @@ int platform_joy_menu(int device, uint32_t *buttons, int *dx, int *dy)
 {
     RawPad raw;
     MenuInput m;
-    if (!platform_joy_raw(device, &raw) || !control_map_menu(bindings(), &raw, &m)) return 0;
+    if (!platform_joy_raw(device, &raw) || !control_map_menu(bindings_of(device), &raw, &m)) return 0;
     *buttons = (m.accept ? 1u : 0u) | (m.back ? 2u : 0u);
     *dx = m.dx, *dy = m.dy;
     return 1;
