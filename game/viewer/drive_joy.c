@@ -136,6 +136,7 @@ static void pick(int16_t *controls, int16_t german)
     joy_start(&start, &joy, controls, german, resource_dir(PATH_CONFIG), &save_files_ops, &JOY, &ops);
     start.brake_wins = port_brake_over_gas();   /* port (brake_over_gas) */
     picked_id = start.found ? platform_joy_id(start.device) : 0;
+    platform_controls_use(start.found ? start.device : -1);   /* port: its own bindings and settings are the ones shown and changed */
     picked_axes = axes_now();
     seen_generation = platform_joy_generation();
     log_picked();

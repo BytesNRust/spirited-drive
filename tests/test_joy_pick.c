@@ -6,10 +6,12 @@
 #include "platform/platform.h"
 
 #include "test.h"
+#include "test_tmp.h"
 
 #include <SDL3/SDL.h>
 #include <stdlib.h>
 #include <string.h>
+#include <unistd.h>
 
 enum { SETTLE_MS = 20, SETTLE_TRIES = 50 };
 
@@ -235,6 +237,14 @@ static void test_the_chosen_device_is_used_and_auto_goes_back(void)
     char two[sizeof list[1].guid];
     strcpy(two, list[1].guid);
     drive_joy_choose(two);                                      /* the second one, at once */
+    PortControls mine = platform_controls_get();                /* the chosen device's controls are the ones shown and changed */
+    mine.deadzone = 9;
+    platform_controls_set(&mine);
+    drive_joy_choose("");
+    CHECK_EQ_INT(platform_controls_get().deadzone, port_controls_defaults().deadzone);
+    drive_joy_choose(two);
+    CHECK_EQ_INT(platform_controls_get().deadzone, 9);
+    platform_controls_drop();
     CHECK(strcmp(drive_joy_chosen(), two) == 0);
     CHECK_EQ_INT(drive_joy_in_use(&now), 1);
     CHECK(strcmp(now.name, "Pad Two") == 0);
@@ -370,6 +380,47 @@ static void test_a_wheels_resting_pedal_is_not_a_held_menu_direction(void)
     settle(attached);
 }
 
+/* A device model has its own controls: what is assigned on a wheel is not what a gamepad does, and each comes back with its device */
+static void test_a_wheels_assignments_are_not_the_gamepads(void)
+{
+    unsigned generation = platform_joy_generation();
+    const SDL_JoystickID wheel = attach(SDL_JOYSTICK_TYPE_WHEEL, "Bank Wheel", 3, 12);
+    const SDL_JoystickID pad = attach(SDL_JOYSTICK_TYPE_GAMEPAD, "Bank Pad", SDL_GAMEPAD_AXIS_COUNT, SDL_GAMEPAD_BUTTON_COUNT);
+    CHECK(wheel != 0 && pad != 0);
+    settle(generation);
+    CHECK_EQ_INT(platform_joy_count(), 2);
+    platform_controls_use(0);   /* the wheel, listed first */
+    PortControls c = platform_controls_get();
+    c.custom = 1;
+    c.bind[ACT_GEAR_UP][0] = (ControlSource){ .kind = SRC_NONE };
+    c.bind[ACT_GEAR_DOWN][0] = (ControlSource){ .kind = SRC_BUTTON, .index = 0 };
+    platform_controls_set(&c);
+    SDL_Joystick *const handle = SDL_OpenJoystick(pad);
+    CHECK(SDL_SetJoystickVirtualButton(handle, SDL_GAMEPAD_BUTTON_SOUTH, true));
+    uint32_t buttons = 0;
+    int32_t axis[4] = { 0 };
+    CHECK(platform_joy_read(1, &buttons, axis));
+    CHECK_EQ_INT(buttons & 3, 1);   /* the pad's own default: gear up */
+    platform_controls_use(1);
+    CHECK_EQ_INT(platform_controls_get().custom, 0);
+    platform_controls_use(0);
+    CHECK_EQ_INT(platform_controls_get().bind[ACT_GEAR_DOWN][0].index, 0);
+    CHECK_EQ_INT(platform_controls_get().custom, 1);
+    CHECK(platform_controls_save());
+    platform_controls_drop();
+    CHECK_EQ_INT(platform_controls_get().custom, 1);   /* from its file */
+    c.bind[ACT_GEAR_DOWN][0].index = 5;
+    platform_controls_set(&c);
+    platform_controls_drop();   /* not saved: forgotten */
+    CHECK_EQ_INT(platform_controls_get().bind[ACT_GEAR_DOWN][0].index, 0);
+    SDL_CloseJoystick(handle);
+    platform_controls_use(-1);
+    generation = platform_joy_generation();
+    SDL_DetachVirtualJoystick(wheel);
+    SDL_DetachVirtualJoystick(pad);
+    settle(generation);
+}
+
 /* #549: the Device type is what the game reads the device as: a plain joystick forced to Wheel, a wheel forced to Gamepad */
 static void test_the_device_type_drives_what_the_device_is(void)
 {
@@ -441,10 +492,10 @@ static void test_a_three_axis_wheel_brakes_with_its_bound_pedal(void)
     static const char CFG[] = "gas=axis1@32767\nbrake=axis2@32767\n";
     enum { RELEASED = 32767, FLOORED = -32768, FULL_PEDAL = 30 };
     const PortControls before = platform_controls_get();
-    for (int late = 0; late < 2; late++) {   /* 0: controls.cfg read at the start; 1: bound while the game runs */
+    for (int late = 0; late < 2; late++) {   /* 0: the wheel already bound; 1: bound while the game runs */
         PortControls c = port_controls_parse(CFG, strlen(CFG));
         c.custom = 1;
-        platform_controls_set(late ? &before : &c);
+        platform_controls_drop();   /* this wheel model's bindings start over */
         SDL_VirtualJoystickDesc d;
         SDL_INIT_INTERFACE(&d);
         d.type = (Uint16)SDL_JOYSTICK_TYPE_WHEEL;
@@ -455,6 +506,7 @@ static void test_a_three_axis_wheel_brakes_with_its_bound_pedal(void)
         const SDL_JoystickID wheel = SDL_AttachVirtualJoystick(&d);
         CHECK(wheel != 0);
         settle(generation);
+        if (!late) platform_controls_set(&c);   /* bound before the game looks at the wheel: they are the wheel's, so set with it there */
         SDL_Joystick *const h = SDL_OpenJoystick(wheel);
         CHECK(SDL_SetJoystickVirtualAxis(h, 1, RELEASED));
         CHECK(SDL_SetJoystickVirtualAxis(h, 2, RELEASED));
@@ -484,6 +536,10 @@ int main(void)
     setenv("SDL_AUDIO_DRIVER", "dummy", 1);
     SDL_SetHint(SDL_HINT_JOYSTICK_ALLOW_BACKGROUND_EVENTS, "1");
     CHECK(SDL_Init(SDL_INIT_JOYSTICK | SDL_INIT_GAMEPAD));
+    static char dir[1024];   /* the player's folder: controls.cfg and the devices' files are written there, never in the real one */
+    test_tmp_template(dir, sizeof dir, "tnfs_joy_XXXXXX");
+    CHECK(mkdtemp(dir) != NULL);
+    setenv("TNFS_PREF_DIR", dir, 1);
     test_a_start_with_no_pad_answers_at_once_and_a_late_pad_is_still_found();
     test_a_gamepad_is_picked_ahead_of_a_joystick_listed_first();
     test_a_pad_plugged_in_after_the_start_is_found_and_one_unplugged_is_let_go();
@@ -496,6 +552,7 @@ int main(void)
     test_road_and_impacts_scale_their_own_effects();
     test_a_wheels_resting_pedal_is_not_a_held_menu_direction();
     test_a_three_axis_wheel_brakes_with_its_bound_pedal();
+    test_a_wheels_assignments_are_not_the_gamepads();
     test_the_device_type_drives_what_the_device_is();
     test_a_wheel_base_in_compatibility_mode_is_a_wheel();
     SDL_Quit();

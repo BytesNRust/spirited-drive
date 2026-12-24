@@ -329,11 +329,13 @@ void platform_joy_guid(int device, char *out, size_t size);
 /* the device's name, read without opening it ("" when there is none) */
 void platform_joy_name(int device, char *out, size_t size);
 
-/* port: the bindings platform_joy_read reads a pad or wheel through (control_map.h), from user/controls.cfg until
- * one is set; and the keys they press. */
+/* port: each device model is read through its own bindings and settings (control_map.h over control_banks.h): its file in the player's controls
+ * folder, the keyboard and the device chosen from controls.cfg. get and set are of the device in use: platform_controls_use's, else the first listed. */
+void platform_controls_use(int device);          /* -1: the first listed */
 void platform_controls_set(const PortControls *controls);
-/* The bindings as they are now (user/controls.cfg read at the first need, or what platform_controls_set left). */
 PortControls platform_controls_get(void);
+bool platform_controls_save(void);               /* writes what was set; false when a file could not be */
+void platform_controls_drop(void);               /* what was set and not saved is forgotten */
 /* The device as it is now, whole: every button, axis and hat (what a binding is captured from). */
 bool platform_joy_raw(int device, RawPad *out);
 /* port (#549): the device as the menus read it when it is a wheel (control_map_menu): 1, with bit 0 of *buttons accept, bit 1 back and *dx, *dy the hat. 0 for a pad, a stick or a
