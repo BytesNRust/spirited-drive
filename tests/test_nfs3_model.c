@@ -311,6 +311,12 @@ static void popup_headlights(const uint8_t *tga, size_t len)
     Nfs3Triangle *first = &triangles[car.parts[car.n_parts - 1].first_triangle];   /* a face with an area in the picture */
     first->u[0] = 0, first->t[0] = 0, first->u[1] = 1, first->t[1] = 0, first->u[2] = 0.5f, first->t[2] = 1;
     d->at[0] = 0.6f, d->at[1] = 0.5f, d->at[2] = 1;
+    /* a point over the body under the closed lid: with pop-ups the body keeps no headlight texels, they would glow with the lids down */
+    d = &car.dummies[car.n_dummies++];
+    memcpy(d->name, "HFRE", 5);
+    d->at[0] = -0.25f, d->at[1] = 0.625f, d->at[2] = 0.25f;   /* at the hood's texel (0,0), which the lid's face does not cover */
+    Nfs3Triangle *hood = &triangles[car.parts[0].first_triangle];
+    hood->u[0] = 0, hood->t[0] = 1, hood->u[1] = 0.5f, hood->t[1] = 1, hood->u[2] = 0, hood->t[2] = 0.5f;
     CHECK(nfs3_model_make(&car, tga, len, 1.9, NULL, &m, &err));
     PngImage mask;
     int popup = 0, headlight = 0;

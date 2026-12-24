@@ -521,6 +521,7 @@ static void lamps_on(const Nfs3Car *car, const Level *l, uint8_t *mask, int widt
                         at[k] = p->centre[k] + a * car->vertices[p->first_vertex + tri->v[0]][k] + b * car->vertices[p->first_vertex + tri->v[1]][k] +
                                 c * car->vertices[p->first_vertex + tri->v[2]][k];
                     const int lamp = lamp_at(car, at);
+                    if (lamp == CAR_MASK_HEADLIGHT && !lid && l->popup != NULL) continue;   /* pop-ups: the body's would glow with the lids down */
                     if (lamp != 0) memset(mask + 4 * ((size_t)y * (size_t)width + (size_t)x), lid && lamp == CAR_MASK_HEADLIGHT ? CAR_MASK_POPUP : lamp, 3);
                 }
         }
