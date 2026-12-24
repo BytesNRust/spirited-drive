@@ -560,9 +560,6 @@ static int make_cockpit(void *ctx, const uint8_t *donor, size_t size, int kmh, C
     return nfs3_cockpit(ctx, donor, size, kmh, out, err);
 }
 
-/* NFS III's police dashboards have their radio and radar painted: not placed for the game yet */
-static int police_dash(const char *code) { return strcasecmp(code, "LCOP") == 0 || strcasecmp(code, "PELN") == 0 || strcasecmp(code, "VCOP") == 0; }
-
 /* what High Stakes' painted dials end at, in mph and rpm: the disc only says how far each needle turns */
 static const struct { const char *code; int mph, rpm; } HS_DIALS[] = { { "BMW5", 180, 8000 } };
 
@@ -595,8 +592,16 @@ static int read_cabin(const uint8_t *viv, size_t size, const char *code, const u
     return hs_dash_read(fce, fce_size, tga, tga_size, dials.speed, dials.kmh, dials.rpm, out, err);
 }
 
-/* the car's dashboard out of its car.viv: NFS III's dash.qfs, or High Stakes' cabin in 3D */
-static int read_dash(const char *path, const char *code, Dials dials, Nfs3Dash *out, ExchangeError *err)
+/* NFS III's police dashboards have their radio and radar painted: the game's lights go on PELN's painted radar. LCOP's and VCOP's is under the
+ * right panel, so theirs is our own radar on the sun visor; every other dashboard keeps the donor's place */
+static const char *radar_place(const char *code)
+{
+    if (strcasecmp(code, "PELN") == 0) return "92,371";
+    return strcasecmp(code, "LCOP") == 0 || strcasecmp(code, "VCOP") == 0 ? "visor" : "";
+}
+
+/* the car's dashboard out of its car.viv: NFS III's dash.qfs, or High Stakes' cabin in 3D; `radar` is the card's radar_detector, "" for none */
+static int read_dash(const char *path, const char *code, Dials dials, Nfs3Dash *out, const char **radar, ExchangeError *err)
 {
     size_t size = 0, n = 0;
     uint8_t *viv = viv_of(path, code, &size, err);
@@ -604,7 +609,7 @@ static int read_dash(const char *path, const char *code, Dials dials, Nfs3Dash *
     const uint8_t *member = NULL;
     int ok = 0;
     if (psx_bigf_member(viv, size, "dash.qfs", &member, &n))
-        ok = police_dash(code) ? exchange_fail(err, "'%s' is a police car: its dashboard is not imported yet", code), 0 : nfs3_dash_read(member, n, out, err);
+        ok = nfs3_dash_read(member, n, out, err), *radar = radar_place(code);
     else if (psx_bigf_member(viv, size, "dash.fce", &member, &n))
         ok = read_cabin(viv, size, code, member, n, dials, out, err);
     else
@@ -634,9 +639,11 @@ static int dash_command(int argc, char **argv, ExchangeError *err)
     if (piece == NULL) return exchange_fail(err, USAGE), 0;
 
     Nfs3Dash dash = { 0 };
-    if (!read_dash(path, code, dials, &dash, err)) return 0;
+    const char *radar = "";
+    if (!read_dash(path, code, dials, &dash, &radar, err)) return 0;
     char stem[64] = "";
     int ok = piece_dash_write(piece, data, force, make_cockpit, &dash, stem, sizeof stem, err);
+    ok = ok && disc_card_set(piece, "radar_detector", radar, err);
     if (ok && art != NULL) ok = dash_art_write(art, stem, nfs3_dash_template(&dash), NFS3_ART_W, NFS3_ART_H, err);
     nfs3_dash_free(&dash);
     return ok;

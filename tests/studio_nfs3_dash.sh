@@ -52,7 +52,14 @@ done
 # High Stakes' police El Nino is a cabin like any other: the police rule is about NFS III's painted radio and radar
 dash "$work/hsdash" PELN "$piece" --force --dials 200,8000 || fail "High Stakes' PELN was refused"
 
-for refused in "MERC:no needles" "NODA:no dash.qfs" "LCOP:police" "NONE:NONE"; do
+# NFS III's police cabins: radio and radar are painted. PELN's game lights go on the painted radar; LCOP's and VCOP's is where they cannot be
+# seen, so theirs is our own radar on the sun visor (and a place left by an earlier dashboard goes)
+dash "$disc" PELN "$piece" --force || fail "PELN was refused"
+grep -q '^radar_detector=92,371' "$piece/mod.ini" || fail "PELN's lights are not on its painted radar"
+dash "$disc" LCOP "$piece" --force || fail "LCOP was refused"
+grep -q '^radar_detector=visor' "$piece/mod.ini" || fail "LCOP's radar is not on the visor"
+
+for refused in "MERC:no needles" "NODA:no dash.qfs" "NONE:NONE"; do
     if dash "$disc" "${refused%%:*}" "$piece" --force; then fail "${refused%%:*} got a cockpit"; fi
     grep -q "${refused#*:}" "$work/out" || fail "it does not say why ${refused%%:*} is refused"
 done

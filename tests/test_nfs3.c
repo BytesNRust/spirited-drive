@@ -506,21 +506,22 @@ static int write_hs_disc(const char *dir)
     return iso_build(path, files, (int)(sizeof files / sizeof files[0]));
 }
 
-/* dash/: a disc of cars for `nfs3 dash`: F355 with a dashboard (packed, as the disc keeps it), MERC with a digital one, NODA with none, and LCOP,
- * a police car */
+/* dash/: a disc of cars for `nfs3 dash`: F355 with a dashboard (packed, as the disc keeps it), MERC with a digital one, NODA with none, and LCOP
+ * and PELN, police cars */
 static int write_dash_disc(const char *dir)
 {
     static const char *const FOLDERS[] = { "dash", "dash/GameData", "dash/GameData/CarModel", "dash/GameData/CarModel/F355", "dash/GameData/CarModel/MERC",
-                                           "dash/GameData/CarModel/NODA", "dash/GameData/CarModel/LCOP" };
+                                           "dash/GameData/CarModel/NODA", "dash/GameData/CarModel/LCOP",
+                                           "dash/GameData/CarModel/PELN" };
     char path[1024];
     for (size_t i = 0; i < sizeof FOLDERS / sizeof FOLDERS[0]; i++) {
         snprintf(path, sizeof path, "%s/%s", dir, FOLDERS[i]);
         if (make_dir(path) != 0) return 0;
     }
     static const int32_t none[12][2];
-    static const char *const CARS[] = { "F355", "MERC", "NODA", "LCOP" };
+    static const char *const CARS[] = { "F355", "MERC", "NODA", "LCOP", "PELN" };
     int ok = 1;
-    for (int c = 0; ok && c < 4; c++) {
+    for (int c = 0; ok && c < 5; c++) {
         size_t size = 0, packed_size = 0, n = 0;
         uint8_t *bank = dash_bank(c == 1 ? none : DASH_PAIRS, &size), *packed = malloc(qfs_compress_bound(size)), *viv = NULL;
         ok = bank != NULL && packed != NULL && qfs_compress(bank, size, packed, qfs_compress_bound(size), &packed_size) == QFS_OK &&

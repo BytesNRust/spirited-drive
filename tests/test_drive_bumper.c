@@ -46,6 +46,19 @@ static void test_radar_views(void)
     CHECK(!drive_bumper_view(5));        /* and the mirror stays the bumper view's */
 }
 
+/* port (radar_box.h's `visor`): that car's radar is our own panel in the dash view too, whatever EXTRAS' Radar says; elsewhere as ever */
+static void test_radar_on_the_visor(void)
+{
+    CHECK(drive_radar_panel(DRIVE_DASH_KIND, 0, 0, 1));
+    CHECK(drive_radar_panel(DRIVE_DASH_KIND, 1, 1, 1));
+    CHECK(!drive_radar_panel(DRIVE_DASH_KIND, 1, 1, 0));
+    CHECK(!drive_radar_panel(DRIVE_DASH_FLY_IN_KIND, 0, 0, 1));
+    CHECK(!drive_radar_panel(DRIVE_BUMPER_KIND, 0, 0, 1));
+    CHECK(drive_radar_panel(DRIVE_BUMPER_KIND, 1, 0, 1));
+    CHECK(!drive_radar_panel(5, 1, 0, 0));
+    CHECK(drive_radar_panel(5, 1, 1, 0));
+}
+
 /* the mirror against the right edge under the scoreboard, the frame's margin inside the screen */
 static void test_mirror_place(void)
 {
@@ -182,6 +195,7 @@ int main(void)
     test_keys_turn_over_on_a_press();
     test_only_the_bumper_view();
     test_radar_views();
+    test_radar_on_the_visor();
     test_mirror_place();
     test_blit();
     return TEST_REPORT();

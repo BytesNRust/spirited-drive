@@ -16,6 +16,10 @@ int radar_box_parse(const char *value, RadarBox *out)
         *out = (RadarBox){ RADAR_OFF, 0, 0 };
         return 1;
     }
+    if (strcmp(value, "visor") == 0) {
+        *out = (RadarBox){ RADAR_VISOR, 0, 0 };
+        return 1;
+    }
     const int x = number(&value, RADAR_SCREEN_W);
     if (x < 0 || *value != ',') return 0;
     value++;

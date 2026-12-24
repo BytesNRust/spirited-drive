@@ -71,17 +71,22 @@ void radar_view(App *a, SDL_Renderer *ren)
 
     const char *value = a->edit.now.value[CE_RADAR];
     bool hidden = strcmp(value, "off") == 0;
+    bool visor = strcmp(value, "visor") == 0;
     ImGui::AlignTextToFramePadding();
     ImGui::TextUnformatted("Radar detector");
     ImGui::SameLine(0.0f, 24.0f);
     if (ImGui::Checkbox("Hidden", &hidden)) car_edit_set(&a->edit, CE_RADAR, hidden ? "off" : "");
     ui_probe("radar_hidden");
     ImGui::SameLine();
+    if (ImGui::Checkbox("On the visor", &visor)) car_edit_set(&a->edit, CE_RADAR, visor ? "visor" : "");
+    ui_probe("radar_visor");
+    ImGui::SameLine();
     if (ImGui::Button("Default##radar")) car_edit_set(&a->edit, CE_RADAR, "");
     ui_probe("radar_default");
     ImGui::SameLine();
     help_marker("Click or drag on the dashboard to place this car's radar detector: its lights go there, in a box of their own.\n"
-                "Default leaves them where the dashboard has them; Hidden shows none.");
+                "Default leaves them where the dashboard has them; Hidden shows none.\n"
+                "On the visor shows the outside view's radar above the windshield instead, for a dashboard with no room for them.");
     ImGui::Separator();
 
     if (!picture(ren, a->edit.now.value[CE_RADAR])) {

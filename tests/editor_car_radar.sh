@@ -25,6 +25,9 @@ esac
 out=$(run "$kit" --steps "$open,ui-click:radar_hidden,save") || fail "hiding it: $out"
 [ "$(radar)" = "off" ] || fail "Hidden did not write off: '$(radar)' $out"
 
+out=$(run "$kit" --steps "$open,ui-click:radar_visor,save") || fail "on the visor: $out"
+[ "$(radar)" = "visor" ] || fail "On the visor did not write visor: '$(radar)' $out"
+
 out=$(run "$kit" --steps "$open,ui-click:radar_default,save") || fail "back to the dash's own: $out"
 [ -z "$(radar)" ] || fail "Default left the line: '$(radar)'"
 

@@ -385,7 +385,7 @@ static int field_problem(const CarEdit *e, int f, char *text)
     }
     RadarBox radar;
     if (f == CE_RADAR && v[0] != '\0' && !radar_box_parse(v, &radar)) {
-        snprintf(text, CE_PROBLEM_TEXT, "%s: off, or X,Y on the 640 x 480 dash. Save is blocked until it is.", fi->label);
+        snprintf(text, CE_PROBLEM_TEXT, "%s: off, visor, or X,Y on the 640 x 480 dash. Save is blocked until it is.", fi->label);
         return 1;
     }
     if (f == CE_VERSION && v[0] == '\0') {

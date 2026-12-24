@@ -46,7 +46,8 @@ void drive_bumper_draw(const RaceState *race, uint8_t *pixels, int mirror)
     /* port (Restomod's F7, hud_cycle.h): in an external view the police radar goes with the rev counter, in the same step */
     const int in_car = race->chase.camera != NULL && race->chase.camera->layout == 0;
     const int radar_hidden = !in_car && drive_hud_radar_hidden(&drive_hud);
-    if (drive_bumper.radar && !radar_hidden && drive_radar_view(race->chase.kind, port_radar_all_views()) && drive_hud.police.screen == NULL && drive_hud.cockpit_ready) {
+    const int visor = drive_hud.cockpit_ready && drive_hud.cockpit.radar.kind == RADAR_VISOR;
+    if (drive_radar_panel(race->chase.kind, drive_bumper.radar, port_radar_all_views(), visor) && !radar_hidden && drive_hud.police.screen == NULL && drive_hud.cockpit_ready) {
         const Cockpit *c = &drive_hud.cockpit;
         DriveBumperRadarArt art = { c->big_lit, c->big_dark, c->small_lit, c->small_dark, 0, 0, 0 };
         if (drive_hud.rgb != NULL) {  /* the case's greys: the race palette's nearest */
