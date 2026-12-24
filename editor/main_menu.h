@@ -10,6 +10,7 @@ void main_menu(App *a);
 void window_menu(const App *a);   // defined in ui.cpp (it reads the closed panels)
 void open_error_popup(App *a);
 void car_wait_popup(App *a);
+void open_wait_popup(App *a);
 void confirm_popup(App *a);
 const char *main_menu_edit_text(void);   // the Edit menu's Undo and Redo as last drawn ("" while the menu is closed)
 

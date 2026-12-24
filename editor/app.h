@@ -61,6 +61,17 @@ typedef struct {
     char why[APP_MSG];
 } AppCreate;
 
+/* Open from the window: the project is read into `next` off the window's thread (app_job.h), and takes `a`'s place once it has ended (app_open_poll) */
+typedef struct {
+    AppJob job;
+    struct App *next;            /* NULL while none is being opened */
+    int async;                   /* set by the window around an open it asked for; unset (a script, another step) opens here and now */
+    int busy;
+    int kind;                    /* AppKind asked for */
+    int ok;                      /* what the job made of the folder */
+    char dir[APP_PATH];
+} AppOpening;
+
 enum { APP_ZIP_NONE = 0, APP_ZIP_BUILDING, APP_ZIP_ASKING, APP_ZIP_WRITING, APP_ZIP_PACKING };
 
 /* what the window has open: nothing (the start screen), a track project, a car project or the Track light window (a light folder, no project). Exactly one; the fields of the other kinds are not read. */
@@ -336,6 +347,7 @@ typedef struct App {
     int drive_track_n, drive_car_n;
     int zip_ask;                 /* Deliver > Zip of a kit: APP_ZIP_NONE, APP_ZIP_BUILDING (build/piece and the table are being made), APP_ZIP_ASKING (the table is up) APP_ZIP_WRITING (the zip is being made, in zip_job) or APP_ZIP_PACKING (a tweak's zip, in zip_job) */
     AppCreate create;
+    AppOpening opening;
     AppJob zip_job;
     int zip_tabling;             /* zip_job makes the table (and builds a whole track first), from zip_base */
     ProvenanceBase *zip_base;    /* the CD files the table is set against */
@@ -661,6 +673,10 @@ int app_new_project(App *a, const char *dir);
 /* Opens the car in `dir` (a kit's folder: car_project_detect); on a failure the status says what was looked at and what is missing, and the open
  * project stays as it was. */
 int app_open_car(App *a, const char *dir);
+/* every frame: 1 while an open (opening.async) is being read; once it has ended the project is in `a`, or open_error says why not */
+int app_open_poll(App *a);
+/* what the window says in its middle while a project is being opened; NULL for nothing */
+const char *app_open_wait(const App *a);
 /* Opens a recent folder as the kind it was kept as. */
 int app_open_recent(App *a, const char *dir);
 
