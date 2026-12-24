@@ -10,6 +10,7 @@
 #include "game/race/car_crash.h"
 #include "game/race/difficulty.h"
 #include "game/race/pursuit.h"
+#include "game/race/spikes.h"
 #include "game/sys/rigid_math.h"
 #include "game/sys/fixed_math.h"
 
@@ -646,6 +647,7 @@ static void aim_speed(Car *car, RaceState *race, const Car *first, int32_t leade
     }
     const int32_t pace = ai_target_pace(car, race);
     if (pace < car->ai_target_speed || (car->flags_174 & RACER)) car->ai_target_speed = pace;
+    if ((car->flags_174 & RACER) && race->cops > 1) car->ai_target_speed = spikes_speed(race, car, car->ai_target_speed);   /* port (pursuit): flat tyres */
 }
 
 void ai_car_update(Car *car, RaceState *race)

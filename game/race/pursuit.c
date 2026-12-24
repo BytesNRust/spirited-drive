@@ -6,6 +6,7 @@
 #include "game/race/car_registry.h"
 #include "game/race/helicopter.h"
 #include "game/race/roadblock.h"
+#include "game/race/spikes.h"
 #include "game/sys/port_log.h"
 
 #include <stdlib.h>
@@ -49,6 +50,8 @@ enum {
     BLOCK_STEPS = 17,           /* how far across they stand, in the half turn's steps: 64 degrees and up to seven steps more */
     BLOCK_SPREAD = 8,
     BLOCK_PASSED = 2,           /* past it by this many nodes the racer is chased by both */
+    SPIKES_SECONDS = 10,        /* with no roadblock it may leave spikes when the racer is this far off, one time in three */
+    SPIKES_CHANCE = 3,
     PHYSICS_CRASHED = 4,
     PHYSICS_CRASHED_B = 5,
     CRUISE_PERCENT = 119,       /* on patrol, of the limit */
@@ -238,6 +241,7 @@ static void call_patrols(RaceState *race, int32_t racer)
     if (slot < 0) return;
     race->pursuit.sent[slot] = (int8_t)(racer + 1);
     race->pursuit.block[slot] = BLOCK_UNDRAWN;
+    race->pursuit.spiked[slot] = 0;
     race->cars[slot]->flags_176[0] &= (uint8_t)~WAITING;
     helicopter_call(race, racer);
     port_log("pursuit: slot %d called to car %d\n", slot, racer);
@@ -296,12 +300,17 @@ static int narrow(const RaceState *race, int32_t node)
     return lanes > 1 && lanes < BLOCK_LANES;
 }
 
+static int within_seconds(const Car *car, int32_t nodes, int32_t seconds)
+{
+    return (int64_t)nodes * NODE_METRES <= (int64_t)(car->ai_speed >> 16) * seconds;
+}
+
 /* Half a minute before the racer comes, a patrol called ahead of it sets a roadblock up one time in two, with the free one it fetches; 1 when it does. */
 static int set_block(RaceState *race, Car *cop, int32_t slot, int32_t racer, int32_t ahead)
 {
     const Car *car = race->cars[racer];
     if (race->pursuit.block[slot] != BLOCK_UNDRAWN || ahead <= 0 || !roadblock_room(race)) return 0;
-    if ((int64_t)ahead * NODE_METRES > (int64_t)(car->ai_speed >> 16) * BLOCK_SECONDS) return 0;
+    if (!within_seconds(car, ahead, BLOCK_SECONDS)) return 0;
     const int32_t node = cop->node, second = node + BLOCK_APART;
     if (!players_far(race, cop) || !narrow(race, node) || !narrow(race, second) || second >= race->loop_nodes) return 0;
     const int32_t other = free_patrol(race, car);
@@ -315,6 +324,16 @@ static int set_block(RaceState *race, Car *cop, int32_t slot, int32_t racer, int
     roadblock_lay(race, node, cop->ai_target_lateral, half / 3);
     port_log("pursuit: slots %d and %d block the road at node %d\n", slot, other, node);
     return 1;
+}
+
+/* Ten seconds before the racer comes, a patrol called ahead of it that is in no roadblock leaves spikes in its lane one time in three. */
+static void draw_spikes(RaceState *race, const Car *cop, int32_t slot, int32_t racer, int32_t ahead)
+{
+    if (race->pursuit.spiked[slot] || ahead <= 0 || (cop->flags_175 & ONCOMING) || !within_seconds(race->cars[racer], ahead, SPIKES_SECONDS)) return;
+    race->pursuit.spiked[slot] = 1;
+    if ((race_random(race) >> 4) % SPIKES_CHANCE != 0) return;
+    const TriNode at = race_node(race, cop->node);
+    spikes_lay(race, slot, ai_lane_width(race, at.flags[0] & 0xf, at.right_verge) << 8);
 }
 
 /* A called patrol `ahead` nodes in front of the racer: towards it while far, on a road with lanes that way, then the race's way; it faces round at once and from a stand. */
@@ -338,8 +357,10 @@ static void meet(RaceState *race, Car *cop, int32_t slot)
         return;
     else if (abs(gap) < SEEN_NODES)
         take_up(race, cop, slot, racer);
-    else if (!set_block(race, cop, slot, racer, -gap))
+    else if (!set_block(race, cop, slot, racer, -gap)) {
         head_for(race, cop, -gap);
+        draw_spikes(race, cop, slot, racer, -gap);
+    }
 }
 
 /* The nearest patrol after the racer within the stop's reach, -1 for none. */
@@ -391,6 +412,7 @@ void pursuit_step(RaceState *race)
         if (race->pursuit.swing[i] != 0 && !blocks(race, i)) race->pursuit.swing[i]--;
     }
     step_pieces(race);
+    spikes_step(race);
     helicopter_step(race);
     for (int32_t r = 0; r <= RACE_PLAYERS; r++) {
         uint16_t *const stopped = &race->pursuit.stopped[r];
