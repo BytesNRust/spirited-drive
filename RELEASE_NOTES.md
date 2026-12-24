@@ -21,6 +21,8 @@ Restomod gets new things to race: tournaments of its own and a head-to-head you 
 
 Car and track mods get more options: a car places its radar detector and a track names its police cars ([modding guide](https://github.com/BytesNRust/spirited-drive/blob/main/docs/modding.md)).
 
+Imported cars with pop-up headlights raise them when their lights come on (import the car again to get them).
+
 ### Three new tournaments
 
 In Restomod, the Tournament card on Control Central now steps through Class A, B and C and three new ones, each with its own painted card. They keep their own standings and progress, unlock nothing, and leave your saved 1996 tournament as it is. Each of the three new ones sets the weather, time of day, laps and track variant of its races, and the track screen shows them.
