@@ -14,6 +14,7 @@ All are 16-bit mono WAVs at the mixer's rate (22050 Hz) in `data/sounds/`, read 
 | Tyre spray | `rain_spray.wav`, 12 s loop | in rain, a storm or snow falling, every car moving on asphalt (under the gravel roll on a rally), where the car is | the same | `## rain_spray.wav` (the port author's recording, CC0; `tools/rain_spray_from_passes.py`) |
 | Puddle splashes | `rain_puddle_1.wav` .. `rain_puddle_7.wav`, 0.4-1.2 s | the same cars, on asphalt, at random, more the faster | the same | `## rain_puddle_1.wav` .. `## rain_puddle_7.wav` (freesound.org, CC0) |
 | Roll on snow | `snow_roll.wav`, 5.3 s loop | on the snowy rally (Alpine 3) only, the followed car moving on the ground | `snow_weather` (`TNFS_SNOW_WEATHER`); no flag of its own | `## snow_roll.wav` (kyles, freesound.org, CC0) |
+| Police helicopter | `helicopter.wav`, 2 s loop | in a Pursuit race, while the helicopter flies, from where it is: whole within 40 m, half at 80 m, none from 400 m on, 6 dB lower in the dash view | `pursuit` | `## helicopter.wav` (made by `tools/helicopter_sound.py`, CC0) |
 
 ## Thunder
 

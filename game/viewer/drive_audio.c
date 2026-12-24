@@ -50,6 +50,8 @@ static Splash puddles;                                     /* port (rain_tyre_ro
 static int puddles_tried;
 static WetRoll snow_roll;                                  /* port (snow): the roll on snow, the same voice with another sample */
 static int snow_roll_tried;
+static WetRoll helicopter;                                 /* port (pursuit): the police helicopter, the same voice; the weather's hush holds for it too */
+static int helicopter_tried;
 static uint32_t weather_sounds_mods;   /* port (dep59): the mods' generation the samples above were read under (mod_set.h); 0 none yet */
 static int weather_muted;                                  /* port: F5 has the race's sound off (RaceState.sound_silent): the weather's sounds take no part in the mix (set by drive_audio_weather_wake) */
 static Hush hush;                                          /* port (rain_tyre_roll): the thunder, the rain and the roll on snow hushed by the pause and the in-race menu (hush.h) */
@@ -132,7 +134,7 @@ static void weather_quiet(void)
     wet_roll_quiet(&rain_out), wet_roll_quiet(&rain_in), wet_roll_quiet(&rain_bed), wet_roll_quiet(&rain_move_in);
     for (int i = 0; i < RAIN_CARS_VOICES; i++) wet_roll_quiet(&spray[i]);
     splash_quiet(&puddles);
-    wet_roll_quiet(&snow_roll);
+    wet_roll_quiet(&snow_roll), wet_roll_quiet(&helicopter);
 }
 
 /* port (rain_tyre_roll): the rain's voices over the mix, through their own bus (rain_bus.h): the rain round a stopped car as it is, the moving rain at the bus' gain, at the hush's gains */
@@ -163,6 +165,7 @@ static void weather_mix(int16_t *frames, uint32_t n)
     if (!still) thunder_mix_gained(&thunder, frames, n, gain);
     rain_mix(frames, n, gain);
     wet_roll_mix_gained(&snow_roll, frames, n, gain);
+    wet_roll_mix_gained(&helicopter, frames, n, gain);
     if (hush_silent(&hush)) weather_quiet();
 }
 
@@ -239,11 +242,11 @@ static void weather_sounds_follow(void)
     if (weather_sounds_mods == now) return;
     if (weather_sounds_mods != 0) {
         thunder_free(&thunder);
-        wet_roll_free(&rain_out), wet_roll_free(&rain_in), wet_roll_free(&rain_bed), wet_roll_free(&rain_move_in), wet_roll_free(&snow_roll);
+        wet_roll_free(&rain_out), wet_roll_free(&rain_in), wet_roll_free(&rain_bed), wet_roll_free(&rain_move_in), wet_roll_free(&snow_roll), wet_roll_free(&helicopter);
         for (int i = 0; i < RAIN_CARS_VOICES; i++) wet_roll_free(&spray[i]);
         wet_roll_free(&spray_source);
         splash_free(&puddles);
-        thunder_tried = rain_out_tried = rain_in_tried = rain_bed_tried = rain_move_in_tried = spray_tried = puddles_tried = snow_roll_tried = 0;
+        thunder_tried = rain_out_tried = rain_in_tried = rain_bed_tried = rain_move_in_tried = spray_tried = puddles_tried = snow_roll_tried = helicopter_tried = 0;
         port_log("sounds: the mods changed: the weather's samples are read again\n");
     }
     weather_sounds_mods = now;
@@ -383,6 +386,16 @@ void drive_audio_snow_roll(int volume_percent, int pitch_permille)
     lock();
     if (volume_percent > 0) roll_read(&snow_roll, &snow_roll_tried, "snow_roll.wav");
     wet_roll_set(&snow_roll, volume_percent, pitch_permille);
+    unlock();
+}
+
+void drive_audio_helicopter(int volume_percent, int pan)
+{
+    if (!open_) return;
+    lock();
+    if (volume_percent > 0) roll_read(&helicopter, &helicopter_tried, "helicopter.wav");
+    wet_roll_set(&helicopter, volume_percent, 1000);
+    wet_roll_pan(&helicopter, pan);
     unlock();
 }
 
