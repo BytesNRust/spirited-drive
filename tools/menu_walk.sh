@@ -148,9 +148,10 @@ to_controls="$to_options,$(click 80 285)"
 if grep -aq controls_hub "$bin"; then
     c_main="$to_controls,$(wait_for controls_hub),$(park)"; c_main_final=controls_hub
     c_p1_final=controls_keyboard
-    # four hubs: today's in two groups (rows Assignments, Tuning, Hotkeys: probed by the old row's name being gone), the same with a Calibrate row above them (its page's mark), the one
+    # five hubs: today's with the controls folder row, today's in two groups (rows Assignments, Tuning, Hotkeys: probed by the old row's name being gone), the same with a Calibrate row above them (its page's mark), the one
     # before those ("Controller hotkeys" named) and an older one; the older two have their y inside the row both with the Calibrate wheel row above and without it
-    if ! grep -aq "Controller assignments" "$bin"; then y_p1=125 y_p2=267 y_p3=291 y_p4=315 y_help=149
+    if grep -aq "Open the controls folder" "$bin"; then y_p1=125 y_p2=285 y_p3=307 y_p4=329 y_help=147   # the rows closer, the folder row under Restore
+    elif ! grep -aq "Controller assignments" "$bin"; then y_p1=125 y_p2=267 y_p3=291 y_p4=315 y_help=149
         if grep -aq controls_calibrate "$bin" || grep -aq "Device type" "$bin"; then y_p2=291 y_p3=315 y_p4=339; fi   # a row more above them: Calibrate wheel then, Device type now
     elif grep -aq "Controller hotkeys" "$bin"; then y_p1=208 y_p2=265 y_p3=293 y_p4=321 y_help=238; else y_p1=208 y_p2=228 y_p3=256 y_p4=284 y_help=380; fi
     c_p1="$to_controls,$(wait_for controls_hub),$(click 100 $y_p1),$(wait_for controls_keyboard),$(park)"
