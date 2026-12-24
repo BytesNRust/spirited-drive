@@ -283,7 +283,7 @@ static void choose(App *a, int i)
 {
     g_library_pick = i;
     g_library_why[0] = '\0';
-    if (ImGui::IsMouseDoubleClicked(0)) library_open(a, g_library[i]);
+    if (ImGui::GetIO().MouseClickedLastCount[0] == 2) library_open(a, g_library[i]);   // the card answers on the release, when the click is no longer "double clicked"
 }
 
 // the project opened last, offered to go on with
@@ -307,8 +307,10 @@ static void continue_card(App *a, SDL_Renderer *ren)
         if (ImGui::Button("Open", ImVec2(96, 32))) library_open(a, r);
         ImGui::PopStyleColor();
         ui_probe("library_continue");
+        if (ImGui::IsWindowHovered() && ImGui::IsMouseDoubleClicked(0)) library_open(a, r);
     }
     ImGui::EndChild();
+    ui_probe("library_continue_card");
     ImGui::PopStyleColor();
     ImGui::Dummy(ImVec2(0, 4));
 }
@@ -395,6 +397,16 @@ static void kind_chips()
     }
 }
 
+// the same turning bar as the other waits, in a slot as wide as the widest of its four
+static void reading_note()
+{
+    const float x = ImGui::GetCursorPosX(), wide = ImGui::CalcTextSize("Reading the workspace... \\").x;
+    ImGui::TextDisabled("Reading the workspace... %c", "|/-\\"[static_cast<int>(ImGui::GetTime() * 8.0) & 3]);
+    ui_probe("library_reading");
+    ImGui::SameLine(x + wide);
+    ImGui::NewLine();
+}
+
 static void library_view(App *a, SDL_Renderer *ren)
 {
     ImGui::SeparatorText("My projects");
@@ -412,12 +424,18 @@ static void library_view(App *a, SDL_Renderer *ren)
     ImGui::SameLine();
     if (ImGui::Button(g_library_list ? "Cards" : "List")) g_library_list = !g_library_list;
     ui_probe("library_view_list");
-    if (g_library_reading) {
-        muted_wrapped("Reading the workspace...");
-        ui_probe("library_reading");
+    if (g_library_reading && g_library_n > 0) {   // read again: beside the filters, so the cards stay where they are
+        ImGui::SameLine();
+        reading_note();
     }
     if (g_library_n == 0) {
-        if (!g_library_reading) muted_wrapped("No projects yet.");
+        if (!g_library_reading) {
+            muted_wrapped("No projects yet.");
+            return;
+        }
+        const ImVec2 room = ImGui::GetContentRegionAvail(), text = ImGui::CalcTextSize("Reading the workspace... |");
+        ImGui::SetCursorPos(ImVec2(ImGui::GetCursorPosX() + (room.x - text.x) / 2, ImGui::GetCursorPosY() + (room.y - text.y) / 2));
+        reading_note();
         return;
     }
     // what is left, less the chosen project's buttons and lines
