@@ -164,6 +164,7 @@ Mirror, Rally and Lost Vegas have no switch: they come from the Unlock Level, as
 | `no_assists` | 0 | 0 | page 2: No driving assists | | not set |
 | `bumper_mirror` | 0 | 0 | page 2: Bumper view mirror | rear-view mirror in the bumper view; F1 in a race; `TNFS_BUMPER_MIRROR` | 0 / 0 / 1 |
 | `bumper_radar` | 0 | 0 | page 2: Bumper view police radar ("Police radar" with `radar_all_views`) | radar detector; F2 in a race; `TNFS_BUMPER_RADAR` | 0 / 0 / 1 |
+| `no_radar_beep` | 0 | 0 | page 2: Police radar beep (On) | 1: the radar detector does not beep; its lights stay. Restomod only | not set |
 | `replay_cameras` | 0 | 0 | page 2: Replay cameras in race mode | | not set |
 | `car_markers` | 1 | 1 | page 2: Rival car markers | F6 in a race writes it back | not set |
 | `stats_overlay` | 0 | 0 | page 2: 3D render stats | F12 in a race writes it back; only Restomod keeps it (not free in Stock and Restored) | not set |
@@ -233,6 +234,7 @@ All 65 columns of the table. A column that is not here is not touched by any pro
 | `rally_gravel` | switches | 0 | 0 | 1 |
 | `bumper_mirror` | switches | 0 | 0 | 1 |
 | `bumper_radar` | switches | 0 | 0 | 1 |
+| `no_radar_beep` | switches | 0 | 0 | 0 |
 | `follow_camera` | switches | 0 | 0 | 1 |
 | `scale_integer` (`scale=integer`) | settings | 0 | 0 | 0 |
 | `last_camera` | settings | 0 | 0 | 1 |

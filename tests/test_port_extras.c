@@ -110,6 +110,22 @@ static void test_traffic_and_police_keys(void)
     CHECK_EQ_INT(port_extras_parse(text, strlen(text)).traffic_amount, 0);
 }
 
+/* no_radar_beep 0 (the default, the original's beep) or 1: written and read back */
+static void test_radar_beep_key(void)
+{
+    CHECK_EQ_INT(port_extras_defaults().no_radar_beep, 0);
+    const char *text = "no_radar_beep=1\n";
+    const PortExtras e = port_extras_parse(text, strlen(text));
+    CHECK_EQ_INT(e.no_radar_beep, 1);
+    char out[2048];
+    const size_t n = port_extras_format(&e, out, sizeof out);
+    CHECK(strstr(out, "no_radar_beep=1\n") != NULL);
+    CHECK_EQ_INT(port_extras_parse(out, n).no_radar_beep, 1);
+    CHECK(!port_profile_key_free(PROFILE_STOCK, "no_radar_beep"));
+    CHECK(!port_profile_key_free(PROFILE_RESTORED, "no_radar_beep"));
+    CHECK(port_profile_key_free(PROFILE_RESTOMOD, "no_radar_beep"));
+}
+
 /* difficulty: 0 Easy, 1 Original (the default), 2 Hard; written and read back; another value keeps the default */
 static void test_difficulty_key(void)
 {
@@ -378,6 +394,7 @@ int main(void)
     test_movies_wide();
     test_difficulty_key();
     test_traffic_and_police_keys();
+    test_radar_beep_key();
     test_police_car_key();
     test_units_default_to_mph();
     test_units_parse();
