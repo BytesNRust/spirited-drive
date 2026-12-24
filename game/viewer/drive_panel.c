@@ -40,10 +40,10 @@ static void blit_own(void *ctx, const uint8_t *shape)
 }
 
 /* port (tv_cameras): while the television's choice stands, the camera button reads its name: the shapes of the word at
- * rest and lit are swapped for ours, made from the shortest of the original's words (view 2, TAIL). 0 leaves them. */
-enum { LABEL_TEMPLATE = 2, LABEL_BYTES = 16 + 128 * 32 };
+ * rest and lit are swapped for ours, spelled with the letters of the original's words. 0 leaves them. */
+enum { LABEL_BYTES = 16 + 128 * 32 };
 
-static int tv_words(const RaceState *race, const uint8_t *word, const uint8_t *word_lit, uint8_t **view, uint8_t **view_lit)
+static int tv_words(const RaceState *race, uint8_t *const *words, uint8_t *const *words_lit, uint8_t **view, uint8_t **view_lit)
 {
     static uint8_t drawn[2][LABEL_BYTES];
     static const char *logged;
@@ -52,7 +52,7 @@ static int tv_words(const RaceState *race, const uint8_t *word, const uint8_t *w
         if (label != NULL) port_log("replay: button %s\n", label);
         logged = label;
     }
-    if (label == NULL || tv_label_shape(drawn[0], LABEL_BYTES, word, label) != 0 || tv_label_shape(drawn[1], LABEL_BYTES, word_lit, label) != 0) return 0;
+    if (label == NULL || tv_label_shape(drawn[0], LABEL_BYTES, (const uint8_t *const *)words, label) != 0 || tv_label_shape(drawn[1], LABEL_BYTES, (const uint8_t *const *)words_lit, label) != 0) return 0;
     *view = drawn[0], *view_lit = drawn[1];
     return 1;
 }
@@ -136,7 +136,7 @@ static void dash_buttons(void *ctx)
     const ReplayPanelDrawOps ops = draw_ops(c);
     DashArt art = *c->d->dash;
     const int view = art.unknown_513888[DASH_VIEW];
-    (void)tv_words(c->d->race, art.view[LABEL_TEMPLATE], art.view_lit[LABEL_TEMPLATE], &art.view[view], &art.view_lit[view]);
+    (void)tv_words(c->d->race, c->d->dash->view, c->d->dash->view_lit, &art.view[view], &art.view_lit[view]);
     dash_controls_buttons(&art, HIGH_RES, (int16_t)resource_german(), &ops, inside);
 }
 
@@ -188,7 +188,7 @@ static void replay_draw(void *ctx)
     const ReplayPanelParts parts = { c, replay_marks, replay_name };
     const ReplayPanelDrawOps ops = draw_ops(c);
     ReplayArt art = *c->d->replay;
-    (void)tv_words(c->d->race, art.view[LABEL_TEMPLATE], art.view_lit[LABEL_TEMPLATE], &art.view[art.camera], &art.view_lit[art.camera]);
+    (void)tv_words(c->d->race, c->d->replay->view, c->d->replay->view_lit, &art.view[art.camera], &art.view_lit[art.camera]);
     replay_panel_buttons(&c->p->panel, &art, c->d->race->viewed, &ops, &parts);
 }
 
