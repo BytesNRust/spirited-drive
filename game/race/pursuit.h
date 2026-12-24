@@ -5,6 +5,8 @@
 
 #include "game/race/race_state.h"
 
+enum { BLOCK_UNDRAWN, BLOCK_NOT, BLOCK_ACROSS };   /* pursuit.block, of a called patrol */
+
 enum { PURSUIT_QUIET_TICKS = 600 };   /* nobody is chased in the race's first ten seconds */
 
 /* 1 for a player in a police car (mod.ini police=yes): the police, one car or several, never go after them. */
