@@ -278,6 +278,9 @@ static int32_t f_forces(void *ctx, const PortControls *c, int32_t step)
     return !f->forces_none;
 }
 static void f_save(void *ctx, const PortControls *c) { (void)ctx, (void)c; }
+static PortControls f_applied;
+static int f_applies;
+static void f_apply(void *ctx, const PortControls *c) { (void)ctx; f_applied = *c, f_applies++; }
 
 static int shown(const Fake *f, const char *text)
 {
@@ -314,7 +317,7 @@ static ControlsMenuOps make_ops(Fake *f)
         .plus_bgnd = f_bgnd, .plus_bgnd_shape = f_bgnd_shape, .plus_text_smooth = f_smooth, .plus_title = f_title,
         .plus_header = f_header, .plus_key_down = f_key_down, .plus_key_name = f_key_name,
         .plus_subtitle = f_subtitle, .plus_note = f_note, .plus_devices = f_devices, .plus_choose = f_choose, .plus_device_raw = f_device_raw,
-        .plus_arrow_size = f_arrow_size, .plus_arrow = f_arrow, .plus_forces = f_forces };
+        .plus_arrow_size = f_arrow_size, .plus_arrow = f_arrow, .plus_forces = f_forces, .plus_apply = f_apply };
     return o;
 }
 
@@ -1390,6 +1393,33 @@ static void test_a_wheel_captures_menu_accept(void)
     CHECK_EQ_INT(r.port.bind[ACT_MENU_ACCEPT][0].index, 5);
     CHECK_EQ_INT(r.port.bind[ACT_MENU_BACK][0].kind, SRC_NONE);   /* Menu back is still the default */
     CHECK_EQ_INT(r.port.bind[ACT_GEAR_UP][0].index, 0);           /* the driving buttons are as they were */
+}
+
+/* what the pages change is what the menus play with at once, not only once the screen is left (the menus read the pad through the applied bindings) */
+static void test_a_rebind_is_played_with_at_once(void)
+{
+    RawPad pressed = a_wheel();
+    pressed.button[5] = 1;
+    Run r = { .port = port_controls_defaults() };
+    r.finish = 1, f_applies = 0;
+    run(&r, KEYS(OPEN_BUTTONS, DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, ENTER, 0, 0),
+        PADS(a_wheel(), a_wheel(), pressed));
+    CHECK(f_applies > 0);
+    CHECK_EQ_INT(f_applied.bind[ACT_MENU_ACCEPT][0].index, 5);
+}
+
+/* Cancel on the page undoes the rebind: the game is given the old bindings again at once */
+static void test_a_cancelled_rebind_is_taken_back_at_once(void)
+{
+    RawPad pressed = a_wheel();
+    pressed.button[5] = 1;
+    Run r = { .port = port_controls_defaults() };
+    const int before = r.port.bind[ACT_MENU_ACCEPT][0].index;
+    r.finish = 1, f_applies = 0;
+    run(&r, KEYS(OPEN_BUTTONS, DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, ENTER, 0, 0, ESCAPE, 0),
+        PADS(a_wheel(), a_wheel(), pressed, a_wheel()));
+    CHECK(f_applies > 1);
+    CHECK_EQ_INT(f_applied.bind[ACT_MENU_ACCEPT][0].index, before);
 }
 
 /* a mode with no 360 camera: no Look back on either page; Nitro stays, with its note, and Defaults stands right after it */
@@ -2558,6 +2588,8 @@ int main(void)
     test_the_mode_hides_look_back();
     test_a_wheel_has_the_menu_rows();
     test_a_gamepad_mapped_wheel_has_no_menu_rows();
+    test_a_rebind_is_played_with_at_once();
+    test_a_cancelled_rebind_is_taken_back_at_once();
     test_a_wheel_captures_menu_accept();
     test_the_end_stop_row_steps_between_50_and_100();
     test_the_curve_row_cycles_the_named_curves();

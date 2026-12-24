@@ -440,7 +440,10 @@ static void put_back(Menu *m, const ControlsMenuState *st)
 static void second_page(Menu *m, const ControlsMenuState *st, const ControlsMenuOps *o)
 {
     const ControlsPageResult r = controls_plus_run(st, o, m->bank);
-    if (r == CONTROLS_PAGE_CANCEL) put_back(m, st);
+    if (r == CONTROLS_PAGE_CANCEL) {
+        put_back(m, st);
+        if (o->plus_apply != NULL) o->plus_apply(o->ctx, &m->kept_port);
+    }
     else if (r == CONTROLS_PAGE_DONE) m->leave = 1;
     /* back to page 1: its palette fades in again, since the pages put the clean background's on the display */
     if (r == CONTROLS_PAGE_BACK) m->fade = 1;

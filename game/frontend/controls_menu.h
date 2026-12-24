@@ -112,6 +112,8 @@ typedef struct ControlsMenuOps {
     PageNavText plus_nav_text;
     /* Test feedback: step 0 opens the device's forces and pushes one way, 1 the other way, 2 lets the device go; at `c`'s strengths. 0 when the device has none */
     int32_t (*plus_forces)(void *ctx, const PortControls *c, int32_t step);
+    /* port: the bindings as the pages have them now, for the menus to read the device through at once (nothing is saved). NULL: they apply when the screen is left */
+    void (*plus_apply)(void *ctx, const PortControls *c);
 } ControlsMenuOps;
 
 /* port: the bindings the added pages edit */

@@ -120,6 +120,7 @@ static int32_t plus_devices(void *ctx, ControlsDevice *out, int32_t max)
     return n;
 }
 static int32_t plus_forces(void *ctx, const PortControls *c, int32_t step) { (void)ctx; return drive_joy_forces_test(c, step); }
+static void plus_apply(void *ctx, const PortControls *c) { (void)ctx; platform_controls_set(c); }
 static void plus_choose(void *ctx, const char *guid) { (void)ctx; drive_joy_choose(guid); }
 /* the reading of the index-th device plus_devices lists (the places whose id is not 0, in order) */
 static int32_t plus_device_raw(void *ctx, int32_t index, RawPad *out)
@@ -172,7 +173,7 @@ void cg_controls(void *ctx, int32_t mode)
         /* port: the page indicator's count at the CD buttons' size */
         { glue_plus_text_scaled, own_plus_text_scaled, glue_plus_text_width_scaled },
         /* port: Test feedback */
-        plus_forces };
+        plus_forces, plus_apply };
     controls_menu(&st, mode, &ops);
     controls_in();
 }
