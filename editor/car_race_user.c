@@ -338,6 +338,18 @@ static int forced_key(const char *forced, const char *line, size_t len)
     return 0;
 }
 
+/* the lines of `forced` the game reads from port.cfg alone (its mode: in a mode file it is not read, and without it the game opens in Stock); into `out`, their length */
+static size_t machine_lines(const char *forced, char *out)
+{
+    size_t at = 0;
+    for (const char *line = forced; *line != '\0'; line = strchr(line, '\n') + 1)
+        if (strncmp(line, "profile=", 8) == 0) {
+            const size_t len = (size_t)(strchr(line, '\n') + 1 - line);
+            memcpy(out + at, line, len), at += len;
+        }
+    return at;
+}
+
 int car_race_force_max_look(const char *user, char *why, size_t why_cap)
 {
     char lines[sizeof MAX_LOOK + 32];
@@ -374,6 +386,7 @@ int car_race_force_lines(const char *user, const char *forced, char *why, size_t
             out[at++] = '\n';
         }
         if (i == 1) memcpy(out + at, forced, strlen(forced)), at += strlen(forced);
+        else at += machine_lines(forced, out + at);
         FILE *f = fopen(path, "wb");
         const int ok = f != NULL && fwrite(out, 1, at, f) == at;
         const int closed = f == NULL || fclose(f) == 0;
