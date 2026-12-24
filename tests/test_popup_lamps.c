@@ -78,5 +78,5 @@ int main(void)
     test_lowers_five_seconds_after_dark();
     test_same_tick_twice_does_not_move();
     test_clock_going_back_starts_again();
-    TEST_REPORT();
+    return TEST_REPORT();
 }
