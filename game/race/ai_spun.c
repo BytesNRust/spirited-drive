@@ -17,7 +17,7 @@ enum {
 
 void ai_spun_tick(Car *car, RaceState *race)
 {
-    if (car->flags_174 & COP) ai_release_cops(race, 1);
+    if (car->flags_174 & COP) ai_release_cop(race, car, 1);
     const int32_t ease = (car->flags_174 & RACER) ? EASE_RACER : EASE;
     if (car->yaw_rate > 0) {
         car->yaw_rate -= ease;

@@ -100,7 +100,7 @@ static void skid(Car *car, RaceState *race)
     car_crash_slide(car, race);
     if (!(car->flags_174 & AI_COP)) return;
     if (ai_view_zone(race, car->node)) race_note(race, NOTE_COP_SLIDES);
-    ai_release_cops(race, 0);
+    ai_release_cop(race, car, 0);
 }
 
 static void yaw_turn(Car *car)

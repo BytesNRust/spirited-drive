@@ -336,7 +336,7 @@ void car_push_spin(Car *car, RaceState *race, int32_t up, int32_t along, int32_t
     for (int i = 0; i < 3; i++) car->body_spin[i] = x_add(car->body_spin[i], gain[i]);
     for (int i = 0; i < 3; i++) car->body_spin[i] = x_add(car->body_spin[i], turn[i]);
     for (int i = 0; i < 3; i++) car->body_spin[i] = x_sub(car->body_spin[i], loss[i]);
-    if (car->flags_174 & RACER) ai_release_cops(race, 0);
+    if ((car->flags_174 & RACER) && race->cops <= 1) ai_release_cops(race, 0);   /* port (pursuit): the patrols keep after a racer hit into a spin */
 }
 
 void ai_spin_out(Car *car, RaceState *race, int32_t up, int32_t along, int32_t side)
