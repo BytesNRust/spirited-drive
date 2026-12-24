@@ -647,6 +647,7 @@ int main(int argc, char **argv)
                 printf("page title: %s\n", m.assist_step == 1 ? MANAGER_TITLE_STEP_CD : MANAGER_TITLE_STEP_DATA);
             if (m.page == PAGE_SETUP && m.setup.installed && (m.relocate == RELOCATE_ASK_USE || m.relocate == RELOCATE_ASK_MOVE))
                 printf("page title: %s\n", m.relocate == RELOCATE_ASK_USE ? MANAGER_TITLE_USE : MANAGER_TITLE_MOVE);
+            if (m.page == PAGE_CATALOGUE) printf("page title: %s\ncatalogue note: %s\n", MANAGER_TITLE_CATALOGUE, MANAGER_CATALOGUE_NOTE);
             if (m.page == PAGE_INSTALLED) printf("mods note: %s\n", MANAGER_MODS_NOTE);
             if (m.page == PAGE_PLAY) printf("about: %s\n", manager_profile_about(&m));
             if (m.page == PAGE_PLAY || m.page == PAGE_SETUP) {   // the two pages with the status block
