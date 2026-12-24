@@ -666,6 +666,10 @@ int steps_at_once(App *a, const char *name, const double *arg)
         return 1;
     }
     if (strcmp(name, "lights-open") == 0) return a->lights_open = 1, 1;   /* the car Preview's Lights header unfolded by the next frame */
+    if (strcmp(name, "quit-event") == 0) {   /* what the window's close, Cmd+Q and SIGTERM send */
+        SDL_Event quit = { .type = SDL_EVENT_QUIT };
+        return SDL_PushEvent(&quit), 1;
+    }
     if (strcmp(name, "print-confirm") == 0)   /* what is waiting for an answer ("confirm: quit"), what is to run ("go: quit") or "confirm: none" / "go: none"; Escape and a clean quit are checked with it */
         return fprintf(stdout, "confirm: %s\ngo: %s\n", a->confirm == APP_ACT_QUIT ? "quit" : a->confirm == APP_ACT_NONE ? "none" : "other", a->go == APP_ACT_QUIT ? "quit" : a->go == APP_ACT_NONE ? "none" : "other"), 1;
     if (strcmp(name, "print-night") == 0) return fprintf(stdout, "night: light=%d tint=%.3f,%.3f,%.3f\n", a->night.light, a->night.tint[0], a->night.tint[1], a->night.tint[2]), 1;

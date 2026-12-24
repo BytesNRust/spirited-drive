@@ -1973,6 +1973,7 @@ if(NOT EMSCRIPTEN)
         add_test(NAME editor_status_bar COMMAND sh ${CMAKE_SOURCE_DIR}/tests/editor_status_bar.sh $<TARGET_FILE:tnfs-track-editor>)   # the status bar in the user's flows: messages, a job running, a stall
         add_test(NAME editor_library_retouch_ui COMMAND sh ${CMAKE_SOURCE_DIR}/tests/editor_library_retouch.sh $<TARGET_FILE:tnfs-track-editor>)   # one row for a Retouch and its working copy
         add_test(NAME editor_library_filter COMMAND sh ${CMAKE_SOURCE_DIR}/tests/editor_library_filter.sh $<TARGET_FILE:tnfs-track-editor>)   # the Library's Origin filter
+        add_test(NAME editor_quit_question COMMAND sh ${CMAKE_SOURCE_DIR}/tests/editor_quit_question.sh $<TARGET_FILE:tnfs-track-editor>)   # asking to quit: to the front, and the question's size
         add_test(NAME editor_library_slow COMMAND sh ${CMAKE_SOURCE_DIR}/tests/editor_library_slow.sh $<TARGET_FILE:tnfs-track-editor>)   # the start screen draws while the workspace is still being read
         add_test(NAME editor_main_screen COMMAND sh ${CMAKE_SOURCE_DIR}/tests/editor_main_screen.sh $<TARGET_FILE:tnfs-track-editor>)   # the start screen: left column, cards or list, Continue
         add_test(NAME editor_start_menu COMMAND sh ${CMAKE_SOURCE_DIR}/tests/editor_start_menu.sh $<TARGET_FILE:tnfs-track-editor>)   # a start with no project shows the main menu, never the last project
