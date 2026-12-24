@@ -135,8 +135,8 @@ int shpi_build_head(const ShpiHead *head, const ShpiDescEntry *e, size_t n, uint
     if (total > UINT32_MAX) { exchange_fail(err, "the bank would pass 4 GB"); return 0; }
     uint8_t *b = calloc((size_t)total, 1);
     if (b == NULL) { exchange_fail(err, "out of memory"); return 0; }
-    memcpy(b, "SHPI", 4), put32(b + 4, head != NULL && head->keep_size_word ? head->size_word : (uint32_t)total), put32(b + 8, (uint32_t)n), memcpy(b + 12, head != NULL ? head->tag : "WRAP", 4);
-    size_t at = HEADER + (size_t)DIR_ENTRY * n;
+    memcpy(b, "SHPI", 4), put32(b + 8, (uint32_t)n), memcpy(b + 12, head != NULL ? head->tag : "WRAP", 4);
+    size_t at = HEADER + (size_t)DIR_ENTRY * n, pictures_end = 0;
     for (size_t i = 0; i < n; i++) {
         const ShpiDescEntry *x = &e[i];
         const size_t data = data_size(x->type, x->width, x->height);
@@ -152,7 +152,11 @@ int shpi_build_head(const ShpiHead *head, const ShpiDescEntry *e, size_t n, uint
         memcpy(h + ENTRY_HEADER, x->data, data);
         if (x->tail_len > 0) memcpy(h + ENTRY_HEADER + data, x->tail, x->tail_len);
         at += ENTRY_HEADER + data + x->tail_len;
+        pictures_end = at - x->tail_len;
     }
+    /* a kept number stands only while every entry is inside it: a picture resized or added leaves it stale */
+    const int stands = head != NULL && head->keep_size_word && head->size_word >= pictures_end && head->size_word <= total;
+    put32(b + 4, stands ? head->size_word : (uint32_t)total);
     *out = b, *out_len = (size_t)total;
     return 1;
 }

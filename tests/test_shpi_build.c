@@ -123,6 +123,32 @@ static void test_new_bank(const uint8_t *viper_pal)
     free(built);
 }
 
+/* A bank that keeps its size word (some of the CD's stop short of the bytes their CFM holds after them): the number stays while every
+ * picture is inside it, and gives way to the length when a picture resized or added would be cut off, or when it reaches past the bank */
+static void test_kept_size_word(const uint8_t *pal)
+{
+    static uint8_t px[64 * 64], tail[3];
+    ShpiDescEntry e[3] = { entry("!PAL", 0x24, 256, 1, pal, 0), entry("topv", 0x7b, 16, 16, px, 1), entry("side", 0x7b, 16, 16, px, 2) };
+    e[2].tail = tail, e[2].tail_len = sizeof tail;
+    uint8_t *built = NULL;
+    size_t len = 0;
+    ExchangeError err = { { 0 } };
+    CHECK(shpi_build(e, 3, &built, &len, &err));
+    free(built), built = NULL;
+    const uint32_t was = (uint32_t)(len - sizeof tail);
+    const ShpiHead head = { { 'W', 'R', 'A', 'P' }, 1, was };
+    const struct { uint16_t side; int kept; } want[] = { { 16, 1 }, { 32, 0 }, { 17, 0 }, { 8, 0 } };
+    for (int i = 0; i < 4; i++) {
+        e[1].width = e[1].height = want[i].side;
+        CHECK(shpi_build_head(&head, e, 3, &built, &len, &err));
+        if (built != NULL) {
+            const uint32_t word = (uint32_t)built[4] | (uint32_t)built[5] << 8 | (uint32_t)built[6] << 16 | (uint32_t)built[7] << 24;
+            CHECK_EQ_INT((int)word, (int)(want[i].kept ? was : (uint32_t)len));
+        }
+        free(built), built = NULL;
+    }
+}
+
 static void refused(const ShpiDescEntry *e, size_t n, const char *word, const char *what)
 {
     uint8_t *built = NULL;
@@ -174,6 +200,7 @@ int main(void)
     static uint8_t grey[768];
     for (int i = 0; i < 768; i++) grey[i] = (uint8_t)(i / 3 / 4);
     test_refusals(grey);
+    test_kept_size_word(grey);
     if (viper == NULL) {
         fprintf(stderr, "shpi_build: no CD in original/, the CD's tests are skipped\n");
         test_new_bank(grey);

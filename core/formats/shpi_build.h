@@ -32,7 +32,8 @@ typedef struct {
  * from its flat files (dep85), never made up for one that has them. */
 typedef struct {
     char tag[4];
-    int keep_size_word;   /* 1: bytes 4..7 are `size_word`, as stored (a CD bank followed in its CFM by bytes of its own: 4 of the 78); 0: the length */
+    int keep_size_word;   /* 1: bytes 4..7 are `size_word`, as stored (a CD bank followed in its CFM by bytes of its own: 4 of the 78); 0: the length. A number that
+                           an entry reaches past, or past the bank, is stale (a resized picture): the length then */
     uint32_t size_word;
 } ShpiHead;
 
