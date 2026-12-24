@@ -101,6 +101,7 @@ const char *state_word(const TweakFile &f)
 void own_popup(App *a)
 {
     static const char *const NAME = "The game repo has changes of its own";
+    if (app_zip_busy(a)) return;   // the thread has the flag and the list: they are read once it ends
     if (a->tweak_own_dialog && !ImGui::IsPopupOpen(NAME)) ImGui::OpenPopup(NAME);
     if (!ImGui::BeginPopupModal(NAME, nullptr, ImGuiWindowFlags_AlwaysAutoResize)) return;
     if (!a->tweak_own_dialog) {
@@ -116,11 +117,11 @@ void own_popup(App *a)
             if (a->tweak_st.item[i].own) ImGui::TextUnformatted(a->tweak_st.item[i].file);
     }
     ImGui::EndChild();
-    if (ImGui::Button("Replace")) app_tweak_apply_answer(a, 1);
+    if (ImGui::Button("Replace")) app_tweak_apply_answer_start(a, 1);
     ui_probe("tweak_replace");
     if (ImGui::IsItemHovered()) ImGui::SetTooltip("Write the tweak's over them");
     ImGui::SameLine();
-    if (ImGui::Button("Skip")) app_tweak_apply_answer(a, 0);
+    if (ImGui::Button("Skip")) app_tweak_apply_answer_start(a, 0);
     ui_probe("tweak_skip");
     if (ImGui::IsItemHovered()) ImGui::SetTooltip("Leave them and apply the rest");
     ImGui::SameLine();
@@ -134,6 +135,7 @@ void own_popup(App *a)
 void confirm_popup(App *a)
 {
     static const char *const NAME = "Deliver > Game repo";
+    if (app_zip_busy(a)) return;   // the thread has the flag and the list: they are read once it ends
     if (a->tweak_confirm_dialog && !ImGui::IsPopupOpen(NAME)) ImGui::OpenPopup(NAME);
     if (!ImGui::BeginPopupModal(NAME, nullptr, ImGuiWindowFlags_AlwaysAutoResize)) return;
     if (!a->tweak_confirm_dialog) {
@@ -153,7 +155,7 @@ void confirm_popup(App *a)
         if (shown == 0) ImGui::TextDisabled("Nothing to write: the repo has all of it.");
     }
     ImGui::EndChild();
-    if (ImGui::Button("Apply")) app_tweak_apply_confirmed(a);
+    if (ImGui::Button("Apply")) app_tweak_apply_confirmed_start(a);
     ui_probe("tweak_confirm");
     ImGui::SameLine();
     if (ImGui::Button("Cancel") || ImGui::IsKeyPressed(ImGuiKey_Escape, false)) a->tweak_confirm_dialog = 0;

@@ -349,6 +349,50 @@ int app_tweak_apply_answer(App *a, int replace)
     return apply_now(a);
 }
 
+static void check_work(void *arg)
+{
+    app_job_slow();
+    (void)app_tweak_check((App *)arg);   /* tweak_report says how it went */
+}
+
+int app_tweak_check_start(App *a)
+{
+    if (app_zip_busy(a)) return 0;
+    if (!app_job_start(&a->zip_job, check_work, a)) return snprintf(a->status, sizeof a->status, "check: it could not be started"), 0;
+    a->zip_ask = APP_ZIP_CHECKING;
+    return 1;
+}
+
+/* the dialogs these set are only drawn once the job has ended (tweak_panel.cpp) */
+static void apply_work(void *arg)
+{
+    App *const a = (App *)arg;
+    app_job_slow();
+    if (a->tweak_job == APP_TWEAK_LIST) (void)app_tweak_apply_open(a);
+    else if (a->tweak_job == APP_TWEAK_CONFIRMED) (void)app_tweak_apply_confirmed(a);
+    else (void)app_tweak_apply_answer(a, a->tweak_job == APP_TWEAK_REPLACE);
+}
+
+static int apply_start(App *a, int job)
+{
+    if (app_zip_busy(a)) return 0;
+    a->tweak_job = job;
+    a->tweak_confirm_dialog = a->tweak_own_dialog = 0;   /* answered: the question is down while its answer is carried out */
+    if (!app_job_start(&a->zip_job, apply_work, a)) return snprintf(a->status, sizeof a->status, "apply to game repo: it could not be started"), 0;
+    a->zip_ask = APP_ZIP_APPLYING;
+    return 1;
+}
+
+int app_tweak_apply_open_start(App *a)
+{
+    if (app_repo_data(a)[0] == '\0') return app_tweak_apply_open(a);   /* asks for the folder: the system's dialog is the window's thread's */
+    return apply_start(a, APP_TWEAK_LIST);
+}
+
+int app_tweak_apply_confirmed_start(App *a) { return apply_start(a, APP_TWEAK_CONFIRMED); }
+
+int app_tweak_apply_answer_start(App *a, int replace) { return apply_start(a, replace ? APP_TWEAK_REPLACE : APP_TWEAK_SKIP); }
+
 int app_race_drive(App *a)
 {
     char why[APP_MSG], zip[APP_PATH + 80];
