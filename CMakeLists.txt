@@ -1157,6 +1157,10 @@ if(NOT EMSCRIPTEN)
     target_link_libraries(catalogue_index PRIVATE tnfs_tools tnfs_core)
     target_compile_options(catalogue_index PRIVATE ${TNFS_WARNINGS})
     add_test(NAME catalogue_index_tool COMMAND sh ${CMAKE_SOURCE_DIR}/tests/catalogue_index_tool.sh $<TARGET_FILE:catalogue_index> ${CMAKE_COMMAND})
+    find_package(Python3 COMPONENTS Interpreter)
+    if(Python3_FOUND AND NOT WIN32)   # tools/catalogue_collect.py: the next index from a Studio workspace
+        add_test(NAME catalogue_collect COMMAND ${Python3_EXECUTABLE} -B ${CMAKE_SOURCE_DIR}/tests/catalogue_collect.py $<TARGET_FILE:tnfs> $<TARGET_FILE:catalogue_index>)
+    endif()
     # dep100 item 6: the originals as kits (editor/car_export_kit.c), run by tools/migrate_originals.py; not shipped
     add_executable(car_export_kits tools/car_export_kits.c tools/car_migrate_art.c editor/car_export_kit.c editor/car_export.c editor/psd_manifest.c editor/track_mask_make_psd.c)
     target_include_directories(car_export_kits PRIVATE editor ${CMAKE_SOURCE_DIR})

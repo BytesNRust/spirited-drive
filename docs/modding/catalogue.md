@@ -73,6 +73,16 @@ catalogue_index FOLDER https://github.com/<owner>/<repository>/releases/download
 
 Each entry's fields come from the zip's `mod.ini`, its `size` and `sha256` from the file, and its `url` is `<address><id>-<version>/<file name>`: publish each zip in the release of that tag. `--previous` gives the next `serial` and keeps the `[withdrawn]` sections (leave it out for the first index; add a new withdrawal by hand, before signing). A zip with no `author=` or no licence the catalogue takes, or one the game would refuse, is named and nothing is written. No thumbnail keys are written.
 
+### From a Studio workspace
+
+`tools/catalogue_collect.py` makes the next index from the pieces of a workspace, without moving zips by hand:
+
+```
+tools/catalogue_collect.py WORKSPACE --out FOLDER [--zip --cd CDFOLDER]
+```
+
+From each car, track and tweak it takes the newest zip made to share (`<id>-<version>.zip` in the piece's `build`), asks the game whether it would install it (`--check-mod --no-cd`) and writes `FOLDER/index.txt`, with the zips it lists in `FOLDER/zips` and the next `serial`. A piece that is not ready is named with the reason and the rest go on; a zip that holds a path of this computer is left out. `--zip` makes the missing zips with Studio and no window. `FOLDER` cannot be inside the game's repository, and nothing is signed or uploaded.
+
 ## How the Manager reads it
 
 The index and its signature are the files `index.txt` and `index.sig` of the catalogue's release `index`. The Manager downloads them with the
