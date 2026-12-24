@@ -101,6 +101,8 @@ int app_check_game(App *a)
     return game_there(a) || game_missing_status(a, "");
 }
 
+static void install_again(App *a) { (void)app_install(a); }
+
 int app_install(App *a)
 {
     struct stat st;
@@ -114,7 +116,10 @@ int app_install(App *a)
             return set_status(a, "Zip first (Deliver > Zip): install takes that zip"), 0;
         }
     }
-    if (a->kind == APP_KIND_IMPORT && !app_build(a)) return 0;   /* Install needs no Zip first */
+    if (a->kind == APP_KIND_IMPORT) {   /* Install needs no Zip first */
+        const int b = app_build_async(a, install_again);
+        if (b != APP_BUILT) return b == APP_BUILD_STARTED;
+    }
     if (a->zip[0] == '\0') {
         set_status(a, "Zip first (Deliver > Zip, or B): install takes that zip");
         return 0;

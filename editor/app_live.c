@@ -31,6 +31,8 @@ static unsigned long long trace_hash(const Trace *t)
     return mix(h, t->scenery, (size_t)t->scenery_count * sizeof *t->scenery);
 }
 
+static void live_again(App *a) { (void)app_live_start(a); }
+
 int app_live_start(App *a)
 {
     char why[APP_MSG];
@@ -41,7 +43,8 @@ int app_live_start(App *a)
     if (!app_check_game(a)) return a->settings_dialog = 1, 0;
     if (!car_race_piece_id_ok(id)) return snprintf(a->status, sizeof a->status, "live view: the id %s has more than letters, digits, - and _", id), 0;
     if (a->export_src.cd[0] == '\0') return snprintf(a->status, sizeof a->status, "live view: the game's files were not found (start the editor with --cd DIR)"), 0;
-    if (!app_build(a)) return 0;
+    const int b = app_build_async(a, live_again);
+    if (b != APP_BUILT) return b == APP_BUILD_STARTED;
     if (own) {
         a->live_art_count = build_scenery_pictures(&a->project, a->dir, a->live_art, TRACK_SCENERY_PICTURES_MAX, why, sizeof why);
         if (a->live_art_count < 0) a->live_art_count = 0;

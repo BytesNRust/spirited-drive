@@ -1,0 +1,61 @@
+/* The build that Install, Drive, Live view and the A/B pair need of a whole or an imported track (app.h): made in a thread, so the window goes on drawing, and what asked for it goes on
+ * once it has ended. A car has its own job (car_build_job.h); an own track builds as before. */
+#include "app.h"
+
+#include "aw6_import.h"
+
+#include <stdio.h>
+#include <unistd.h>
+
+static void build_work(void *arg)
+{
+    App *const a = arg;
+    char zip[APP_PATH];
+    app_job_slow();
+    a->build_why[0] = '\0';
+    a->build_masks = 0;
+    a->build_ok = a->kind == APP_KIND_KIT ? app_kit_make(a->dir, &a->build_masks, a->build_why, sizeof a->build_why)
+                                          : aw6_project_build(a->dir, zip, sizeof zip, a->build_why, sizeof a->build_why);
+}
+
+int app_build_async(App *a, void (*again)(App *a))
+{
+    if (a->kind != APP_KIND_KIT && a->kind != APP_KIND_IMPORT) return app_build(a) ? APP_BUILT : APP_BUILD_FAILED;
+    if (a->build_fresh) return APP_BUILT;
+    if (!app_build_ready(a)) return APP_BUILD_FAILED;
+    if (a->kind == APP_KIND_IMPORT && a->aw6_edited && !app_import_save(a)) return APP_BUILD_FAILED;   /* the package holds the card as the panel shows it */
+    a->build_again = again;
+    if (!app_job_start(&a->build_job, build_work, a)) {
+        a->build_again = NULL;
+        snprintf(a->status, sizeof a->status, "build: the build could not start");
+        return APP_BUILD_FAILED;
+    }
+    snprintf(a->status, sizeof a->status, "building the track...");
+    return APP_BUILD_STARTED;
+}
+
+int app_build_poll(App *a)
+{
+    if (a->build_again == NULL) return 0;
+    if (app_job_running(&a->build_job)) return 1;
+    void (*const again)(App *) = a->build_again;
+    a->build_again = NULL;
+    if (!a->build_ok) {
+        snprintf(a->status, sizeof a->status, "build refused: %s", a->build_why);
+        return 0;
+    }
+    if (a->kind == APP_KIND_KIT) {
+        if (a->build_masks > 0) a->tmasks_loaded = 0;   /* the panel reads the masks again */
+        app_kit_built(a);
+    } else app_import_built(a);
+    a->build_fresh = 1;
+    again(a);
+    a->build_fresh = 0;
+    return a->build_again != NULL;
+}
+
+int app_build_wait(App *a)
+{
+    while (app_build_poll(a)) usleep(5000);
+    return a->build_ok;
+}

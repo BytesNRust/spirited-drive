@@ -233,6 +233,8 @@ void app_free(App *a)
         free(a->opening.next);
         a->opening.next = NULL;
     }
+    app_job_wait(&a->build_job);
+    a->build_again = NULL;
     app_zip_close(a);
     app_compare_clear(a);
     app_light_free(a);
@@ -796,6 +798,7 @@ int app_build_files(App *a)
 
 int app_build_ready(App *a)
 {
+    if (a->build_again != NULL) return set_status(a, "build: the track is being built: wait for it to end"), 0;
     if (app_install_busy(a) || car_race_installing(&a->race)) return set_status(a, "build: the game is installing the package: wait for it to end"), 0;   /* it reads the zip */
     if (app_light_here(a) && light_track_session_dirty(&a->light.session) && !app_light_save(a)) return set_status(a, a->light.error), 0;   /* the piece holds the light as the panel shows it */
     return 1;

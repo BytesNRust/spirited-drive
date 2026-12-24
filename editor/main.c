@@ -127,6 +127,7 @@ static void set_title(SDL_Window *win, const App *a)
 static int install_waited(App *a)
 {
     int made = app_install(a);
+    if (made && a->build_again != NULL) made = app_build_wait(a) && app_install_busy(a);
     while (made && app_install_poll(a)) SDL_Delay(20);
     if (made && a->install.run.log != NULL) fputs(a->install.run.log, stdout);
     return made && a->install.ok;
@@ -506,6 +507,7 @@ static int run(App *a, const Options *o)
         app_car_build_poll(a);
         app_drive_settings_poll();   /* the settings game: its output is taken, its end noticed */
         app_zip_poll(a);
+        app_build_poll(a);
         app_create_poll(a);
         app_open_poll(a);
         sound_listen_poll(a);

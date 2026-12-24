@@ -27,8 +27,23 @@ static void from_cell(const ProvenanceRow &r)
     else ImGui::TextColored(ImVec4(1.0f, 0.4f, 0.35f, 1.0f), "%s is not on the CD", r.cd_path);
 }
 
+/* a whole or imported track is being built for Install, Drive or Live view (app_build_async): nothing to answer */
+static void build_wait_popup(const App *a)
+{
+    static const char *const TITLE = "Building the track";
+    const bool building = a->build_again != nullptr && !a->drive_dialog;   // the Drive dialog says it itself
+    if (building && !ImGui::IsPopupOpen(TITLE)) ImGui::OpenPopup(TITLE);
+    ImGui::SetNextWindowPos(ImGui::GetMainViewport()->GetCenter(), ImGuiCond_Always, ImVec2(0.5f, 0.5f));
+    if (!ImGui::BeginPopupModal(TITLE, nullptr, ImGuiWindowFlags_AlwaysAutoResize | ImGuiWindowFlags_NoSavedSettings)) return;
+    if (!building) ImGui::CloseCurrentPopup();
+    ImGui::Text("Building... %c", "|/-\\"[static_cast<int>(ImGui::GetTime() * 8.0) & 3]);
+    ui_probe("build_waiting");
+    ImGui::EndPopup();
+}
+
 void zip_dialog(App *a)
 {
+    build_wait_popup(a);
     static const char *const TITLE = "What the zip holds";
     const bool writing = a->zip_ask == APP_ZIP_WRITING, preparing = a->zip_ask == APP_ZIP_BUILDING || a->zip_ask >= APP_ZIP_PACKING;
     if ((a->zip_ask == APP_ZIP_ASKING || writing || preparing) && !ImGui::IsPopupOpen(TITLE)) ImGui::OpenPopup(TITLE);

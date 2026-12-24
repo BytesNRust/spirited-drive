@@ -45,6 +45,14 @@ int app_zip_write(App *a);   /* refused while a file of the table is not on the 
 /* The dialog's Write zip: the same, the zip made off the window's thread (app_job.h); 0 when refused. app_zip_poll every frame finishes it: 1 while it is being made */
 int app_zip_write_start(App *a);
 int app_zip_poll(App *a);
+enum { APP_BUILD_FAILED, APP_BUILT, APP_BUILD_STARTED };
+/* app_build (app_car.h) for what goes on with its zip: a whole or imported track builds in a thread (APP_BUILD_STARTED; app_zip_busy meanwhile) and app_build_poll runs `again`
+ * when it has ended well, where the same call answers APP_BUILT; anything else is built here */
+int app_build_async(App *a, void (*again)(App *a));
+/* every frame: 1 while such a build runs */
+int app_build_poll(App *a);
+/* a headless run: waited for, `again` run too; 0 when the build was refused */
+int app_build_wait(App *a);
 void app_zip_close(App *a);
 int app_zip_busy(const App *a);   /* 1 while the zip's thread reads or writes the project: nothing else may change or build it */
 /* Changes > Compare of a kit car, a whole track or an import (app_zip.c): built as Deliver > Zip builds it, then the table's files that are not the CD's unchanged are kept in App::compare. No window, no zip. */

@@ -147,6 +147,8 @@ int app_drive_open(App *a)
     return 1;
 }
 
+static void drive_again(App *a);
+
 /* the zip and the id of the workspace project `name` of `kind` (WORKSPACE_KIND_*): the open one is built now when it is a track, a car (or another project) goes by its last build */
 static int own_zip(App *a, int kind, const char *name, char *zip, size_t zip_cap, char *id, size_t id_cap)
 {
@@ -159,7 +161,8 @@ static int own_zip(App *a, int kind, const char *name, char *zip, size_t zip_cap
         return car_race_piece_id_ok(id) ? 1 : (snprintf(a->status, sizeof a->status, "drive: the id %s has more than letters, digits, - and _", id), 0);
     }
     if (kind == WORKSPACE_KIND_TRACK && (a->kind == APP_KIND_KIT || a->kind == APP_KIND_IMPORT) && strcmp(dir, a->dir) == 0) {   /* the open whole track: built as its files are now */
-        if (!app_build(a)) return 0;
+        const int b = app_build_async(a, drive_again);
+        if (b != APP_BUILT) return b == APP_BUILD_STARTED ? -1 : 0;   /* -1: then the drive */
         snprintf(zip, zip_cap, "%s", a->zip), snprintf(id, id_cap, "%s", a->kit_info.id);
         return 1;
     }
@@ -182,12 +185,15 @@ static int pieces_start(App *a, int from_stage, unsigned from_node)
     if (!app_check_game(a)) return a->settings_dialog = 1, 0;   /* the first Drive is when Studio asks where the game is: Settings, with why in the status */
     if (a->export_src.cd[0] == '\0') return snprintf(a->status, sizeof a->status, "drive: the game's files were not found (start the editor with --cd DIR)"), 0;
     scan_installed(a);
+    a->drive_from_stage = from_stage, a->drive_from_node = from_node;   /* kept for drive_again */
     if (from_stage > 0) {
-        if (!app_build(a)) return 0;
+        const int b = app_build_async(a, drive_again);
+        if (b != APP_BUILT) return b == APP_BUILD_STARTED;
         snprintf(track_zip, sizeof track_zip, "%s", a->zip), snprintf(track_id, sizeof track_id, "%s", a->kit_info.id);
         p.track_zip = track_zip, p.track_id = track_id, p.from_stage = from_stage, p.from_node = from_node;
     } else if (a->drive.track_own == DRIVE_WORKSPACE) {
-        if (!own_zip(a, WORKSPACE_KIND_TRACK, a->drive.track, track_zip, sizeof track_zip, track_id, sizeof track_id)) return 0;
+        const int got = own_zip(a, WORKSPACE_KIND_TRACK, a->drive.track, track_zip, sizeof track_zip, track_id, sizeof track_id);
+        if (got != 1) return got < 0;
         p.track_zip = track_zip, p.track_id = track_id;
     } else if (a->drive.track_own == DRIVE_INSTALLED) {
         const RaceModTrack *const m = installed(a->drive_tracks, a->drive_track_n, a->drive.track);
@@ -213,6 +219,8 @@ static int pieces_start(App *a, int from_stage, unsigned from_node)
     snprintf(a->status, sizeof a->status, "drive: installing, then the game runs: close its window or Stop to end it");
     return 1;
 }
+
+static void drive_again(App *a) { (void)pieces_start(a, a->drive_from_stage, a->drive_from_node); }
 
 int app_drive_start(App *a)
 {

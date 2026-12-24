@@ -327,6 +327,8 @@ static unsigned drive_node(const App *a)
     return light_drive_node(ui->session.track, ui->session.file.nodes, (unsigned)(ui->node < 0 ? 0 : ui->node));
 }
 
+static void light_drive_again(App *a) { (void)app_light_drive(a); }
+
 int app_light_drive(App *a)
 {
     LightUi *ui = &a->light;
@@ -336,7 +338,9 @@ int app_light_drive(App *a)
     if (ui->photo.state == LIGHT_PHOTO_RUNNING) light_photo_stop(&ui->photo);   /* one game at a time: the photo is made again after the drive */
     const int kit = a->kind == APP_KIND_KIT;
     /* a whole track is driven as the installed piece, built when the drive starts (the light is saved into it); a restart of a running drive keeps the piece */
-    if (kit && !app_light_drive_running(a) && !app_build(a)) {
+    const int ready = kit && !app_light_drive_running(a) ? app_build_async(a, light_drive_again) : APP_BUILT;
+    if (ready == APP_BUILD_STARTED) return 1;
+    if (ready == APP_BUILD_FAILED) {
         char said[APP_MSG];
         snprintf(said, sizeof said, "%s", a->status);
         return set_error(a, said), 0;
