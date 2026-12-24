@@ -90,6 +90,9 @@ const char *control_map_action_name(PortAction act);
 /* port: a force the game asks for, in percent (-100..100, or 0..100 for a rumble), scaled to `strength` percent (0..100,
  * clamped): 100 leaves it, 0 is nothing, 50 halves it; cut toward zero, never past 100 either way. */
 int control_map_force(int percent_game, int strength);
+/* port: 1 when these settings let the steering force and a vibration together pass the wheel's top: the wheel adds them up, so the
+ * stronger one hides the other (the Feedback page says so) */
+int control_map_forces_clip(const PortControls *c);
 /* port: a wheel's force level (-full..full) with the minimum force: a level of 0 stays 0, any other is lifted to `min_percent` of full at least, the rest of the range squeezed
  * above it, so the top stays the top. */
 int control_map_min_force(int level, int min_percent, int full);

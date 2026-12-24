@@ -56,6 +56,7 @@ static const int GROUP_ROWS[SETUP_PAGES][2] = { { 6, 6 }, { 6, 6 }, { STEER_ROWS
 static const char *const GROUP_HEADER[SETUP_PAGES][2] = { { "Driving", "Other" }, { "Driving", "Other" },
                                                           { "Steering", NULL }, { "Pedals", NULL }, { "Feedback", NULL }, { "In-race hotkeys", NULL } };
 /* Done and Cancel as the original's (00413aa0, 00463f80's calls) */
+enum { CLIP_NOTE_Y = 418 };   /* the Feedback page's warning, between Defaults and Done */
 enum { DONE_X = 50, CANCEL_X = 565, ITEMS_Y = 450 };
 
 /* the small notes beside two rows' labels: these controls do nothing without their switch. Lower than the label, so the two share a baseline at their sizes */

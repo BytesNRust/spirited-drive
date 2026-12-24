@@ -186,6 +186,7 @@ void cp_draw(Run *r, const ControlsMenuState *st, const ControlsMenuOps *o)
     } else {
         for (int group = 0; group < 2; group++)
             if (GROUP_HEADER[page][group] != NULL) header(r, o, GROUP_HEADER[page][group], page, group);
+        if (r->page == FORCE_PAGE && control_map_forces_clip(st->plus->port)) words(o, STYLE_RED, "Strong forces hide each other", LABEL_X, CLIP_NOTE_Y);
         for (int row = 0; row < rows(r); row++) draw_row(r, st, o, row);
         if (has_bars(r)) draw_bars(r, st, o);
     }
