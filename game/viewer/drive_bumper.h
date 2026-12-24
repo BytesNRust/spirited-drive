@@ -30,6 +30,8 @@ int drive_bumper_view(int32_t chase_kind);
 /* port (radar_all_views): the views that show the radar. Without the flag the bumper view's only; with it every view outside the car: not the dash (kind 0),
  * which has the radar of its own, nor its fly-in (kind 10). The mirror stays the bumper view's (drive_bumper_view). */
 int drive_radar_view(int32_t chase_kind, int all_views);
+/* 1 when the panel is drawn: EXTRAS' Radar (`on`) in drive_radar_view's views, and in the dash view of a car with `visor` (radar_box.h) */
+int drive_radar_panel(int32_t chase_kind, int on, int all_views, int visor);
 /* Where a mirror picture `mirror_w` wide goes on a `width` screen: its right side DRIVE_BUMPER_MARGIN in from the edge,
  * its top as far under the scoreboard. */
 ScreenPoint drive_bumper_mirror_at(int width, int mirror_w);

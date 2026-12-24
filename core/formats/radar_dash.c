@@ -82,7 +82,7 @@ int radar_dash_picture(const uint8_t *bank, size_t size, RadarBox at, uint8_t *r
     static const uint8_t outside[3] = { 70, 82, 96 };   /* the file's key colour there is loud magenta or green */
     for (int i = 0; i < RADAR_SCREEN_W * RADAR_SCREEN_H; i++)
         if (dash.pixels[i] == SEE_THROUGH) pixel(rgba, i % RADAR_SCREEN_W, i / RADAR_SCREEN_W, outside);
-    if (at.kind == RADAR_OFF) return 1;
+    if (at.kind == RADAR_OFF || at.kind == RADAR_VISOR) return 1;
     int dx = 0, dy = 0;
     if (at.kind == RADAR_AT) {
         radar_box_move(at, left, top, right - left, bottom - top, &dx, &dy);

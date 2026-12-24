@@ -104,7 +104,8 @@ static void test_the_value(void)
     CHECK(radar_box_parse("off", &r) && r.kind == RADAR_OFF);
     CHECK(radar_box_parse("500,400", &r) && r.kind == RADAR_AT && r.x == 500 && r.y == 400);
     CHECK(radar_box_parse("0,479", &r) && r.x == 0 && r.y == 479);
-    static const char *const bad[] = { "", "on", "500", "500,", ",400", "640,10", "10,480", "-1,5", "5,5,5", "5, 5", "99999999999,1" };
+    CHECK(radar_box_parse("visor", &r) && r.kind == RADAR_VISOR);
+    static const char *const bad[] = { "", "on", "Visor", "500", "500,", ",400", "640,10", "10,480", "-1,5", "5,5,5", "5, 5", "99999999999,1" };
     for (size_t i = 0; i < sizeof bad / sizeof bad[0]; i++) {
         r = (RadarBox){ RADAR_OFF, 3, 4 };
         CHECK(!radar_box_parse(bad[i], &r) && r.kind == RADAR_OFF && r.x == 3 && r.y == 4);
@@ -188,6 +189,11 @@ static void test_off(void)
     CHECK_EQ_INT(load_as((RadarBox){ RADAR_DASH, 0, 0 }), 0);
     CHECK(lights_drawn(3) > 0);
     CHECK_EQ_INT(load_as((RadarBox){ RADAR_OFF, 0, 0 }), 0);
+    CHECK_EQ_INT(lights_drawn(3), 0);
+    CHECK_EQ_INT(lights_drawn(0), 0);
+    CHECK(art_untouched());
+    /* on the visor: our own radar is drawn there (drive_bumper.c), nothing on the dash */
+    CHECK_EQ_INT(load_as((RadarBox){ RADAR_VISOR, 0, 0 }), 0);
     CHECK_EQ_INT(lights_drawn(3), 0);
     CHECK_EQ_INT(lights_drawn(0), 0);
     CHECK(art_untouched());

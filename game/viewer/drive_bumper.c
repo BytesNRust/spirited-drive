@@ -26,6 +26,12 @@ int drive_radar_view(int32_t chase_kind, int all_views)
     return chase_kind != DRIVE_DASH_KIND && chase_kind != DRIVE_DASH_FLY_IN_KIND;
 }
 
+int drive_radar_panel(int32_t chase_kind, int on, int all_views, int visor)
+{
+    if (visor && chase_kind == DRIVE_DASH_KIND) return 1;
+    return on && drive_radar_view(chase_kind, all_views);
+}
+
 ScreenPoint drive_bumper_mirror_at(int width, int mirror_w)
 {
     return (ScreenPoint){ width - mirror_w - DRIVE_BUMPER_MARGIN, HUD_BAR_HEIGHT + DRIVE_BUMPER_MARGIN };

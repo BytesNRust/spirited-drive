@@ -61,7 +61,7 @@ static void radar_box(const QuadTarget *t, const Cockpit *c)
 
 void cockpit_lights(const QuadTarget *t, const Cockpit *c, int32_t count, int32_t big_lit, int32_t *shown)
 {
-    if (c->radar.kind == RADAR_OFF) {   /* port: a car with its detector hidden (radar_box.h) */
+    if (c->radar.kind == RADAR_OFF || c->radar.kind == RADAR_VISOR) {   /* port: a car with its detector hidden or on the visor (radar_box.h) */
         *shown = count;
         return;
     }
