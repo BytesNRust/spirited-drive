@@ -439,6 +439,11 @@ static void test_studio_settings(void)
     CHECK(file_has(user2, "port.cfg", "refresh_hz=144\n") && file_has(user2, "port.cfg", "profile=restomod\n") && !file_has(user2, "port.cfg", "profile=stock") && !file_has(user2, "port.cfg", "fullscreen=1"));
     car_race_set_studio("");
     CHECK(car_race_studio_keep(user2, why, sizeof why) && car_race_studio_settings(user2, why, sizeof why));   /* no folder: nothing to do */
+    car_race_set_studio(mine);
+    CHECK(car_race_studio_window(why, sizeof why));   /* "Change in the game...": the game reads its mode from port.cfg alone, else it opens in Stock */
+    CHECK(file_has(mine, "port.cfg", "profile=restomod\n") && !file_has(mine, "port.cfg", "profile=stock") && file_has(mine, "port.cfg", "refresh_hz=144\n") && !file_has(mine, "port.cfg", "fullscreen="));
+    CHECK(file_has(mine, "restomod.cfg", "fullscreen=0\n"));
+    car_race_set_studio("");
     CHECK(car_race_temp_remove(temp2));
 }
 
