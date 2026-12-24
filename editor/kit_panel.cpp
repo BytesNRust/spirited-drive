@@ -431,7 +431,7 @@ void plan_view(App *a)
     if (!objects) stretch_rows(a, *p);
     const ImVec2 origin = ImGui::GetCursorScreenPos();
     ImVec2 size = ImGui::GetContentRegionAvail();
-    if (size.x < 1 || size.y < 1) return;
+    if (size.x < 1) return;   // no height left is a scroll, not no plan
     size.y = std::max(size.y, ImGui::GetFontSize() * 16);   // with the sections open the window scrolls; the plan stays usable
     View &v = a->kit_view;
     ImGui::InvisibleButton("kit_plan", size);
