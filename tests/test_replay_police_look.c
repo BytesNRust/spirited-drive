@@ -37,7 +37,7 @@ int main(void)
     race_replay_police_put(ids, file + head + REPLAY_FINE_BLOCK);
     memset(file + size - REPLAY_CARS_ID, 'Z', REPLAY_CARS_ID);    /* a damaged name is no name */
     CHECK(race_replay_police_get(file, size, got));
-    CHECK(got[RACE_CARS - 1][0] == '\0');
+    CHECK(got[RACE_FIELD - 1][0] == '\0');
     free(file);
     return TEST_REPORT();
 }

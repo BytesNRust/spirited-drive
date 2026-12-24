@@ -33,7 +33,7 @@ static int32_t raw32(const uint8_t *b)
 
 static void restore_state(RaceState *race, const uint8_t *m)
 {
-    for (int32_t i = 0; i < race->car_count && i < RACE_CARS; i++) {  /* port guard: RACE_CARS */
+    for (int32_t i = 0; i < race->car_count && i < RACE_FIELD; i++) {  /* port guard: the block holds RACE_FIELD */
         race->by_node[i] = raw32(m + BY_NODE_AT + 4 * i);
         race->by_progress[i] = raw32(m + BY_PROGRESS_AT + 4 * i);
     }
@@ -125,7 +125,7 @@ void race_replay_seek(RaceState *race, const RaceReplaySeekOps *ops, int32_t clo
 
 static void keep_state(const RaceState *race, uint8_t *m)
 {
-    for (int32_t i = 0; i < race->car_count && i < RACE_CARS; i++) {  /* port guard: RACE_CARS */
+    for (int32_t i = 0; i < race->car_count && i < RACE_FIELD; i++) {  /* port guard: the block holds RACE_FIELD */
         put32(m + BY_NODE_AT + 4 * i, race->by_node[i]);
         put32(m + BY_PROGRESS_AT + 4 * i, race->by_progress[i]);
     }

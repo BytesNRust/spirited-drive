@@ -20,7 +20,8 @@ enum {
     RACE_NOTES = 0x7080 / 0x3c,   /* 00512f94: one per second of a 30 minute clock */
     RACE_TRACK_NAME = 16,
     RACE_PLAYERS = 8,
-    RACE_CARS = 9,                /* 00509e1c, 00509e44, 00509e68: racers, police and traffic (00439c98) */
+    RACE_CARS = 16,               /* port: the slots of the car list; the original's tables (00509e1c, 00509e44, 00509e68) have RACE_FIELD */
+    RACE_FIELD = 9,               /* racers, police and traffic together (00439c98): what a race is filled with, and what a replay keeps */
     RACE_LAP_MARKS = 109,         /* what fits in a 0x1d2-byte player record before the police stop counts */
     RACE_SURFACES = 3,
     RACE_VOICES = 16,             /* 0050a4cc: 8 bytes each, up to the banks at 0050a54c */

@@ -9,7 +9,7 @@
 #include <stddef.h>
 #include <stdint.h>
 
-enum { REPLAY_POLICE_MAGIC = 8, REPLAY_POLICE_BLOCK = REPLAY_POLICE_MAGIC + RACE_CARS * REPLAY_CARS_ID };
+enum { REPLAY_POLICE_MAGIC = 8, REPLAY_POLICE_BLOCK = REPLAY_POLICE_MAGIC + RACE_FIELD * REPLAY_CARS_ID };
 
 /* 1 when any slot has a car's id */
 int race_replay_police_any(const char ids[RACE_CARS][REPLAY_CARS_ID]);
