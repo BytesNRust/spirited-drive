@@ -481,6 +481,13 @@ static inline int device_text(const ControlsMenuState *st, const ControlsMenuOps
 }
 
 /* Left, Right or Enter on Device: the next of Auto and the devices that are there (round), at once */
+/* the device the port's controls now name is the one played with, and its own bindings and settings are the ones on the pages */
+static inline void take_device(const ControlsMenuState *st, const ControlsMenuOps *o)
+{
+    if (o->plus_choose != NULL) o->plus_choose(o->ctx, st->plus->port->pad_guid);
+    if (o->plus_bank != NULL) o->plus_bank(o->ctx, st->plus->port);
+}
+
 static inline void step_device(Run *r, int direction, const ControlsMenuState *st, const ControlsMenuOps *o)
 {
     ControlsDevice list[DEVICES_MAX];
@@ -493,7 +500,7 @@ static inline void step_device(Run *r, int direction, const ControlsMenuState *s
     const int next = (at + direction + n + 1) % (n + 1);
     if (next == 0) c->pad_guid[0] = c->pad_name[0] = '\0';
     else snprintf(c->pad_guid, sizeof c->pad_guid, "%s", list[next - 1].guid), snprintf(c->pad_name, sizeof c->pad_name, "%s", list[next - 1].name);
-    if (o->plus_choose != NULL) o->plus_choose(o->ctx, c->pad_guid);
+    take_device(st, o);
     o->sound(o->ctx, CHOSEN);
     r->redraw = 1;
 }

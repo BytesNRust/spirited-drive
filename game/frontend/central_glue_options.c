@@ -61,8 +61,8 @@ static void controls_plus_save(void *ctx, const PortControls *cg_controls)
 {
     (void)ctx;
     PortControls saved = *cg_controls;   /* its `custom` as the pages left it: Defaults makes a wheel pass straight through */
-    if (!port_controls_save(&saved)) port_log("controls: controls.cfg could not be saved\n");
     platform_controls_set(&saved);
+    if (!platform_controls_save()) port_log("controls: the controls could not be saved\n");
     platform_joy_wheel_range_apply();
 }
 /* Test aid, not for play: TNFS_FAKE_PAD=<source> (button4, axis5+, axis0, hat0.8) is a gamepad that presses that
@@ -121,6 +121,16 @@ static int32_t plus_devices(void *ctx, ControlsDevice *out, int32_t max)
 }
 static int32_t plus_forces(void *ctx, const PortControls *c, int32_t step) { (void)ctx; return drive_joy_forces_test(c, step); }
 static void plus_apply(void *ctx, const PortControls *c) { (void)ctx; platform_controls_set(c); }
+static void plus_bank(void *ctx, PortControls *io)
+{
+    (void)ctx;
+    PortControls of_device = platform_controls_get();
+    of_device.keys_custom = io->keys_custom;
+    memcpy(of_device.key, io->key, sizeof of_device.key);
+    memcpy(of_device.pad_guid, io->pad_guid, sizeof of_device.pad_guid);
+    memcpy(of_device.pad_name, io->pad_name, sizeof of_device.pad_name);
+    *io = of_device;
+}
 static void plus_choose(void *ctx, const char *guid) { (void)ctx; drive_joy_choose(guid); }
 /* the reading of the index-th device plus_devices lists (the places whose id is not 0, in order) */
 static int32_t plus_device_raw(void *ctx, int32_t index, RawPad *out)
@@ -151,7 +161,7 @@ void cg_controls(void *ctx, int32_t mode)
     static const int32_t no_calibration = 0;  /* 0043bc00 dropped: no Calibrate item */
     const int16_t german = (int16_t)resource_german();
     int32_t *const screen = ea_screen_slot();
-    PortControls port = port_controls_load();
+    PortControls port = platform_controls_get();   /* the device in use's own */
     ControlsPlus plus = { &port, 1, port_settings_profile() != PROFILE_RESTOMOD, port_settings_profile() == PROFILE_RESTOMOD };   /* port: the three pages, the exe's left out (input_read.c reads the keys and the pad together) */
     controls_out();
     const ControlsMenuState st = { controls_kept, &german, &drive_joy_state()->present, &no_joystick_b, &no_calibration,
@@ -173,8 +183,9 @@ void cg_controls(void *ctx, int32_t mode)
         /* port: the page indicator's count at the CD buttons' size */
         { glue_plus_text_scaled, own_plus_text_scaled, glue_plus_text_width_scaled },
         /* port: Test feedback */
-        plus_forces, plus_apply };
+        plus_forces, plus_apply, plus_bank };
     controls_menu(&st, mode, &ops);
+    platform_controls_drop();   /* what Done saved is in the files; a Cancel's changes, on any device, are forgotten */
     controls_in();
 }
 

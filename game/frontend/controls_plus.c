@@ -156,7 +156,7 @@ static void capture(Run *r, int act, int add, const ControlsMenuState *st, const
             if (list[i].in_use && strcmp(list[i].guid, list[winner].guid) == 0) same_as_used = 1;
         if (winner >= 0 && !same_as_used && strcmp(list[winner].guid, c->pad_guid) != 0) {   /* another device moved: it is the one the game plays with from now */
             snprintf(c->pad_guid, sizeof c->pad_guid, "%s", list[winner].guid), snprintf(c->pad_name, sizeof c->pad_name, "%s", list[winner].name);
-            if (o->plus_choose != NULL) o->plus_choose(o->ctx, c->pad_guid);
+            take_device(st, o);
         }
         PortControls base = *c;
         int slot = 0;
@@ -255,8 +255,8 @@ static void leave_page(Run *r, int keep, const ControlsMenuState *st, const Cont
         if (HUB_ROW_PAGE[i] == opened) row = i;
     if (!keep) {
         const int moved = strcmp(st->plus->port->pad_guid, r->entry.pad_guid) != 0;   /* a capture another device won chose it */
-        *st->plus->port = r->entry;
         if (moved && o->plus_choose != NULL) o->plus_choose(o->ctx, r->entry.pad_guid);
+        *st->plus->port = r->entry;   /* after the choice: the page's controls are the entry device's */
     }
     r->page = HUB_PAGE;
     mark_page(HUB_PAGE);
