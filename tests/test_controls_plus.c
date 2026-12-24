@@ -269,6 +269,12 @@ static void f_choose(void *ctx, const char *guid)
     snprintf(f->chose_last, sizeof f->chose_last, "%s", guid);
     f->chose_calls++;
 }
+/* each device's own controls: told apart by the dead zone, 11 for AA's and 12 for BB's */
+static void f_bank(void *ctx, PortControls *io)
+{
+    const Fake *f = ctx;
+    io->deadzone = f->chose_last[0] == 'A' ? 11 : f->chose_last[0] == 'B' ? 12 : 0;
+}
 static int32_t f_forces(void *ctx, const PortControls *c, int32_t step)
 {
     Fake *f = ctx;
@@ -317,7 +323,7 @@ static ControlsMenuOps make_ops(Fake *f)
         .plus_bgnd = f_bgnd, .plus_bgnd_shape = f_bgnd_shape, .plus_text_smooth = f_smooth, .plus_title = f_title,
         .plus_header = f_header, .plus_key_down = f_key_down, .plus_key_name = f_key_name,
         .plus_subtitle = f_subtitle, .plus_note = f_note, .plus_devices = f_devices, .plus_choose = f_choose, .plus_device_raw = f_device_raw,
-        .plus_arrow_size = f_arrow_size, .plus_arrow = f_arrow, .plus_forces = f_forces, .plus_apply = f_apply };
+        .plus_arrow_size = f_arrow_size, .plus_arrow = f_arrow, .plus_forces = f_forces, .plus_apply = f_apply, .plus_bank = f_bank };
     return o;
 }
 
@@ -1876,6 +1882,17 @@ static void test_left_and_right_step_through_auto_and_the_devices(void)
     CHECK_EQ_INT(none.fake.chose_calls, 0);
 }
 
+static void test_the_device_row_shows_that_device_s_own_controls(void)
+{
+    Run r = { .port = port_controls_defaults(), .three = 1, .finish = 1 };
+    add_device(&r, "AA", "Xbox Wireless Controller", 1), add_device(&r, "BB", "DualSense Wireless Controller", 0);
+    f_applies = 0;
+    run(&r, KEYS(DOWN, 0, DOWN, 0, RIGHT, 0, RIGHT, 0), PADS(idle()));
+    CHECK(strcmp(r.port.pad_guid, "BB") == 0 && strcmp(r.port.pad_name, "DualSense Wireless Controller") == 0);
+    CHECK_EQ_INT(r.port.deadzone, 12);
+    CHECK_EQ_INT(f_applied.deadzone, 12);   /* and it is what the game plays with: not the last device's written over it */
+}
+
 static void test_cancel_puts_the_device_back_and_done_keeps_it(void)
 {
     Run r = { .port = port_controls_defaults(), .three = 1 };
@@ -2568,6 +2585,7 @@ int main(void)
     test_the_device_row_in_each_state();
     test_a_capture_takes_the_device_that_moves();
     test_left_and_right_step_through_auto_and_the_devices();
+    test_the_device_row_shows_that_device_s_own_controls();
     test_cancel_puts_the_device_back_and_done_keeps_it();
     test_the_defaults_keep_the_device();
     test_the_hub_says_default_or_changed();

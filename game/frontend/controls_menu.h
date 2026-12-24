@@ -114,6 +114,9 @@ typedef struct ControlsMenuOps {
     int32_t (*plus_forces)(void *ctx, const PortControls *c, int32_t step);
     /* port: the bindings as the pages have them now, for the menus to read the device through at once (nothing is saved). NULL: they apply when the screen is left */
     void (*plus_apply)(void *ctx, const PortControls *c);
+    /* after plus_choose: the bindings and settings of the device now chosen put into `io` (each model has its own); the keyboard and the choice stay.
+     * NULL: every device is read through the same ones. */
+    void (*plus_bank)(void *ctx, PortControls *io);
 } ControlsMenuOps;
 
 /* port: the bindings the added pages edit */
