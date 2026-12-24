@@ -127,3 +127,10 @@ Only CC0 or public domain samples go here, each with its source, author and lice
 - Author: kyles (https://freesound.org/people/kyles/), uploaded 2018-12-06
 - Licence: Creative Commons 0 (public domain dedication), http://creativecommons.org/publicdomain/zero/1.0/ . No attribution is required; it is given here anyway.
 - Checked on the page on 2026-11-13: the licence listed is Creative Commons 0.
+
+## helicopter.wav
+
+- What: the police helicopter of the Pursuit race, a seamless loop, mono, 16-bit, 22050 Hz, 2.0 s. Its level and side follow where the helicopter is; 6 dB lower in the cockpit.
+- Made from: nothing recorded. `tools/helicopter_sound.py` computes it (sums of sines and noise from a fixed seed); running it again gives the same file.
+- Author: the Spirited Drive project.
+- Licence: Creative Commons 0 (CC0 1.0 Universal, public domain dedication), https://creativecommons.org/publicdomain/zero/1.0/ .

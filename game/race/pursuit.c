@@ -4,6 +4,7 @@
 #include "game/race/ai_police.h"
 #include "game/race/car_held.h"
 #include "game/race/car_registry.h"
+#include "game/race/helicopter.h"
 #include "game/race/roadblock.h"
 #include "game/sys/port_log.h"
 
@@ -76,6 +77,11 @@ static int32_t nodes_ahead(const RaceState *race, const Car *cop, const Car *car
         else if (gap < -lap / 2) gap += lap;
     }
     return gap;
+}
+
+int32_t pursuit_nodes_ahead(const RaceState *race, const Car *from, const Car *to)
+{
+    return nodes_ahead(race, from, to);
 }
 
 static int chaseable(const RaceState *race, int32_t slot)
@@ -233,6 +239,7 @@ static void call_patrols(RaceState *race, int32_t racer)
     race->pursuit.sent[slot] = (int8_t)(racer + 1);
     race->pursuit.block[slot] = BLOCK_UNDRAWN;
     race->cars[slot]->flags_176[0] &= (uint8_t)~WAITING;
+    helicopter_call(race, racer);
     port_log("pursuit: slot %d called to car %d\n", slot, racer);
 }
 
@@ -384,6 +391,7 @@ void pursuit_step(RaceState *race)
         if (race->pursuit.swing[i] != 0 && !blocks(race, i)) race->pursuit.swing[i]--;
     }
     step_pieces(race);
+    helicopter_step(race);
     for (int32_t r = 0; r <= RACE_PLAYERS; r++) {
         uint16_t *const stopped = &race->pursuit.stopped[r];
         if (*stopped != 0) {

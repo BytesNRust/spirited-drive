@@ -29,5 +29,7 @@ const Car *pursuit_chased(const RaceState *race, const Car *cop);
 void pursuit_lanes(const RaceState *race, const Car *cop, int32_t slot, int32_t racers, int32_t inner, int32_t outer, int32_t wish[3]);
 /* How far the car still is from the way it turns to, a 24-bit angle; 0 when it is not turning round. */
 int32_t pursuit_swing(const RaceState *race, const Car *cop);
+/* The nodes from one car to another, the short way round a loop; below 0 behind it. */
+int32_t pursuit_nodes_ahead(const RaceState *race, const Car *from, const Car *to);
 
 #endif
