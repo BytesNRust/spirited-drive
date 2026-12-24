@@ -236,6 +236,12 @@ static void test_a_wheel_drives_the_keyboard(void)
     control_map_source_name(&c.bind[ACT_MENU_BACK][0], 0, back, sizeof back);
     snprintf(want, sizeof want, "%s Type   %s Delete", accept, back);
     CHECK(strcmp(text, want) == 0);
+    /* Menu back on the gear up paddle: the paddle types no more, so the legend names the plain button for it */
+    PortControls d = port_controls_defaults();
+    d.bind[ACT_GEAR_UP][0] = (ControlSource){ SRC_BUTTON, 9, 0, 0 };
+    d.bind[ACT_MENU_BACK][0] = d.bind[ACT_GEAR_UP][0];
+    padkb_legend(&d, 0, text, sizeof text);
+    CHECK(strcmp(text, "Button 0 Type   Button 9 Delete") == 0);
 }
 
 int main(void)

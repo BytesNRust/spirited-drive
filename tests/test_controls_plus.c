@@ -1545,6 +1545,33 @@ static void test_a_wheel_captures_menu_accept(void)
     CHECK_EQ_INT(r.port.bind[ACT_GEAR_UP][0].index, 0);           /* the driving buttons are as they were */
 }
 
+/* the button gear up has in the race (0) can be Menu accept too: gear up keeps it */
+static void test_a_wheel_gives_menu_accept_a_race_button(void)
+{
+    RawPad pressed = a_wheel();
+    pressed.button[0] = 1;
+    Run r = { .port = port_controls_defaults() };
+    r.finish = 1;
+    run(&r, KEYS(OPEN_BUTTONS, DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, DOWN, 0, ENTER, 0, 0),
+        PADS(a_wheel(), a_wheel(), pressed));
+    CHECK_EQ_INT(r.port.bind[ACT_MENU_ACCEPT][0].kind, SRC_BUTTON);
+    CHECK_EQ_INT(r.port.bind[ACT_MENU_ACCEPT][0].index, 0);
+    CHECK_EQ_INT(r.port.bind[ACT_GEAR_UP][0].kind, SRC_BUTTON);
+    CHECK_EQ_INT(r.port.bind[ACT_GEAR_UP][0].index, 0);
+}
+
+/* a default the other menu action took for itself is not listed: Menu back on button 0 leaves Menu accept its paddle */
+static void test_a_menu_default_taken_by_the_other_is_not_listed(void)
+{
+    Run r = { .port = port_controls_defaults() };
+    r.port.bind[ACT_GEAR_UP][0] = (ControlSource){ SRC_BUTTON, 5, 0, 0 };
+    r.port.bind[ACT_MENU_BACK][0] = (ControlSource){ SRC_BUTTON, 0, 0, 0 };
+    r.finish = 1;
+    run(&r, KEYS(OPEN_BUTTONS), PADS(a_wheel()));
+    CHECK(shown(&r.fake, "Button 5"));
+    CHECK(!shown(&r.fake, "Button 0, Button 5"));
+}
+
 /* what the pages change is what the menus play with at once, not only once the screen is left (the menus read the pad through the applied bindings) */
 static void test_a_rebind_is_played_with_at_once(void)
 {
@@ -2764,6 +2791,8 @@ int main(void)
     test_a_rebind_is_played_with_at_once();
     test_a_cancelled_rebind_is_taken_back_at_once();
     test_a_wheel_captures_menu_accept();
+    test_a_wheel_gives_menu_accept_a_race_button();
+    test_a_menu_default_taken_by_the_other_is_not_listed();
     test_the_end_stop_row_steps_between_50_and_100();
     test_the_curve_row_cycles_the_named_curves();
     test_the_speed_sensitivity_row_steps_between_0_and_100();

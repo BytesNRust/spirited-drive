@@ -80,15 +80,12 @@ static void draw_row(Run *r, const ControlsMenuState *st, const ControlsMenuOps 
                                                PROMPT_GAP > VALUE_RIGHT - LABEL_X ? PROMPT_SHORT : PROMPT_LONG;
             snprintf(value, sizeof value, "%s", r->have_pad ? prompt : "No controller found");
         } else if ((act == ACT_MENU_ACCEPT || act == ACT_MENU_BACK) && st->plus->port->bind[act][0].kind == SRC_NONE && st->plus->port->bind[act][1].kind == SRC_NONE)
-        {   /* none of its own: the wheel's first two buttons and the gear paddle (control_map_menu), shown as the defaults they are */
-            char paddle[40];
-            control_map_source_name(&st->plus->port->bind[act == ACT_MENU_ACCEPT ? ACT_GEAR_UP : ACT_GEAR_DOWN][0], r->gamepad, paddle, sizeof paddle);
-            char first[16];
-            snprintf(first, sizeof first, "Button %d", act == ACT_MENU_ACCEPT ? 0 : 1);
-            if (st->plus->port->bind[act == ACT_MENU_ACCEPT ? ACT_GEAR_UP : ACT_GEAR_DOWN][0].kind == SRC_NONE || strcmp(first, paddle) == 0)
-                snprintf(value, sizeof value, "%s", first);
-            else
-                snprintf(value, sizeof value, "%s, %s", first, paddle);
+        {   /* none of its own: what presses it then (control_map_menu_sources), shown as the defaults they are */
+            ControlSource src[3];
+            const int n = control_map_menu_sources(st->plus->port, act, src);
+            char name[2][40] = { "-", "" };
+            for (int k = 0; k < n; k++) control_map_source_name(&src[k], r->gamepad, name[k], sizeof name[k]);
+            snprintf(value, sizeof value, "%s%s%s", name[0], n > 1 ? ", " : "", name[1]);
         }
         else
             control_map_binding_text(st->plus->port, act, r->gamepad, value, sizeof value);
