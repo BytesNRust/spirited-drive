@@ -269,6 +269,7 @@ static void catalogue_print(const Manager *m)
     static int at[CATALOGUE_ENTRIES_MAX];
     if (!r->opened) return;
     printf("catalogue: %s|%s\n", r->catalogue.date, r->status);
+    if (catalogue_model_old_today(r->catalogue.date)) printf("age: may be out of date\n");
     if (r->message[0] != '\0') printf("why: %s\n", r->message);
     if (r->installed_message[0] != '\0') printf("catalogue install: %s\n", r->installed_message);
     const int count = catalogue_model_list(&r->catalogue, &r->filter, at, CATALOGUE_ENTRIES_MAX);

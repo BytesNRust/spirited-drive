@@ -77,6 +77,20 @@ static char *records_read(const char *player)
     return text;
 }
 
+int catalogue_model_old(const char *date, long long now)
+{
+    SDL_DateTime d = { 0 };
+    SDL_Time then = 0;
+    if (SDL_sscanf(date, "%d-%d-%d", &d.year, &d.month, &d.day) != 3 || !SDL_DateTimeToTime(&d, &then)) return 0;
+    return now / 86400 - SDL_NS_TO_SECONDS(then) / 86400 > CATALOGUE_OLD_DAYS;
+}
+
+int catalogue_model_old_today(const char *date)
+{
+    SDL_Time now = 0;
+    return SDL_GetCurrentTime(&now) && catalogue_model_old(date, SDL_NS_TO_SECONDS(now));
+}
+
 int catalogue_model_record(const char *player, const char *id, CatalogueRecord *out)
 {
     char *const text = records_read(player);

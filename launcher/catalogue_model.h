@@ -23,6 +23,13 @@ int catalogue_model_list(const Catalogue *c, const CatalogueFilter *f, int *out,
 /* the licences the entries have, each once, sorted (the filter's choices); at most `cap`; how many. The strings are the catalogue's. */
 int catalogue_model_licences(const Catalogue *c, const char **out, int cap);
 
+enum { CATALOGUE_OLD_DAYS = 60 };
+/* 1 when an index dated `date` (YYYY-MM-DD, as the index reader keeps it; "": none) is more than CATALOGUE_OLD_DAYS old at `now` (seconds
+ * since 1970, UTC): the page says it may be out of date */
+int catalogue_model_old(const char *date, long long now);
+/* the same against the computer's clock; 0 when it cannot be read */
+int catalogue_model_old_today(const char *date);
+
 typedef enum { CATALOGUE_CAN_INSTALL, CATALOGUE_NEEDS_NEWER_GAME, CATALOGUE_NEEDS_CD } CatalogueBlock;
 /* why the entry cannot be installed here, said before any download */
 CatalogueBlock catalogue_model_block(const CatalogueEntry *e, int cd_set);
