@@ -21,5 +21,13 @@ int pursuit_held(const RaceState *race, int32_t racer);
 int pursuit_rolled(RaceState *race, int32_t slot);
 /* The speed the patrol in slot aims at. */
 int32_t pursuit_speed(const RaceState *race, const Car *cop, int32_t slot);
+/* What the patrol's car gains in speed, `accel` by its table: more while it is behind the racer it goes after. */
+int32_t pursuit_accel(const RaceState *race, const Car *cop, int32_t accel);
+/* The racer the car goes after, NULL for none (and for a patrol that still has to turn round). */
+const Car *pursuit_chased(const RaceState *race, const Car *cop);
+/* Adds the chase to the wish over the patrol's lane slot and the two beside it: the racer is in `racers`; the road's shoulders are the slots inner and outer. */
+void pursuit_lanes(const RaceState *race, const Car *cop, int32_t slot, int32_t racers, int32_t inner, int32_t outer, int32_t wish[3]);
+/* How far the car still is from the way it turns to, a 24-bit angle; 0 when it is not turning round. */
+int32_t pursuit_swing(const RaceState *race, const Car *cop);
 
 #endif
