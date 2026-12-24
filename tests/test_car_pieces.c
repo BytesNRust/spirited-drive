@@ -9,6 +9,7 @@
 #include "formats/png.h"
 #include "game/race/car_registry.h"
 #include "game/sys/car_pieces.h"
+#include "game/sys/car_radar_of.h"
 #include "game/sys/mod_set.h"
 #include "game/sys/port_profile.h"
 #include "game/sys/piece_print.h"
@@ -399,6 +400,30 @@ static void test_the_card(void)
     car_registry_clear();
 }
 
+/* port: an added car's mod.ini places its radar detector (car_radar_of.h); an original, or a car that says nothing readable, keeps the dash's */
+static void test_the_radar(void)
+{
+    static const struct { const char *folder, *line; RadarKind kind; int x, y; } cars[] = {
+        { "radar-at", "radar_detector=500,400\n", RADAR_AT, 500, 400 },
+        { "radar-off", "radar_detector=off\n", RADAR_OFF, 0, 0 },
+        { "radar-none", "", RADAR_DASH, 0, 0 },
+        { "radar-bad", "radar_detector=top\n", RADAR_DASH, 0, 0 },
+    };
+    for (size_t i = 0; i < sizeof cars / sizeof cars[0]; i++) {
+        char d[400], extra[128];
+        snprintf(extra, sizeof extra, "sound_from=viper\n%s", cars[i].line);
+        CHECK(piece(cars[i].folder, cars[i].folder, "RADARCAR", extra, "", d));
+        car_registry_clear();
+        CHECK_EQ_INT(load1(d, 1), 1);
+        const RadarBox r = car_radar_of(16);
+        CHECK_EQ_INT(r.kind, cars[i].kind);
+        CHECK_EQ_INT(r.x, cars[i].x);
+        CHECK_EQ_INT(r.y, cars[i].y);
+    }
+    CHECK_EQ_INT(car_radar_of(0).kind, RADAR_DASH);
+    car_registry_clear();
+}
+
 /* dep59 step 3 (Task 4): a piece without its card, with a skin of a bad name or a texture of another size, is refused when the game
  * loads it, as at its installation (car_piece_check) */
 static void test_pictures_at_load(void)
@@ -538,6 +563,7 @@ int main(void)
     test_the_fingerprint();
     test_the_assists();
     test_the_card();
+    test_the_radar();
     test_pictures_at_load();
     test_photos_at_load();
     test_engine_at_load();

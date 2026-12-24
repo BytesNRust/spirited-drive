@@ -171,6 +171,7 @@ add_library(tnfs_core STATIC
     core/formats/light_points.c
     core/formats/mod_ini.c
     core/formats/car_pipes.c
+    core/formats/radar_box.c
     core/formats/mod_expand.c
     core/formats/cd_files.c
     core/formats/edition_ini.c
@@ -512,6 +513,7 @@ add_library(tnfs_game_logic STATIC
     game/race/car_registry.c
     game/sys/car_pieces.c
     game/sys/car_pipes_of.c
+    game/sys/car_radar_of.c
     game/sys/track_registry.c
     game/sys/track_pieces.c
     game/sys/race_records_added.c
@@ -3024,6 +3026,11 @@ foreach(name wheel_forces replay_fine fine_queue fine_steer added_gallery_tints 
     target_link_libraries(test_cockpit_points PRIVATE tnfs_game)
     target_compile_options(test_cockpit_points PRIVATE ${TNFS_WARNINGS})
     add_test(NAME cockpit_points COMMAND test_cockpit_points)
+    add_executable(test_cockpit_radar tests/test_cockpit_radar.c)
+    target_include_directories(test_cockpit_radar PRIVATE game .)
+    target_link_libraries(test_cockpit_radar PRIVATE tnfs_game)
+    target_compile_options(test_cockpit_radar PRIVATE ${TNFS_WARNINGS})
+    add_test(NAME cockpit_radar COMMAND test_cockpit_radar)
     add_executable(test_drive_interp tests/test_drive_interp.c game/viewer/drive_interp.c)
     target_include_directories(test_drive_interp PRIVATE game)
     target_link_libraries(test_drive_interp PRIVATE tnfs_game)

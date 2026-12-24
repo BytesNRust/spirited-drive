@@ -191,6 +191,22 @@ static void gauge_boxes(Cockpit *c)
     c->sped_w = s16(c->sped + 4), c->sped_h = s16(c->sped + 6);
 }
 
+static int clamped(int v, int lo, int hi)
+{
+    return v > hi ? hi < lo ? lo : hi : v < lo ? lo : v;
+}
+
+/* port (radar_box.h), once, at the dashboard's load: the lights' middle to the car's X, Y, with room for the box round them */
+static void radar_move(Cockpit *c)
+{
+    int left, top, right, bottom;
+    cockpit_lights_bounds(c, &left, &top, &right, &bottom);
+    const int w = right - left, h = bottom - top;
+    const int dx = clamped(c->radar.x - w / 2, COCKPIT_RADAR_MARGIN, RADAR_SCREEN_W - COCKPIT_RADAR_MARGIN - w) - left;
+    const int dy = clamped(c->radar.y - h / 2, COCKPIT_RADAR_MARGIN, RADAR_SCREEN_H - COCKPIT_RADAR_MARGIN - h) - top;
+    for (int k = 2; k < 8; k++) c->dash_points[k].x += dx, c->dash_points[k].y += dy;
+}
+
 static void start(CockpitWorld *w, HudState *hud, RaceState *race, int32_t *dash_camera, int32_t full)
 {
     race->unknown_4b91c0 = 0;
@@ -234,6 +250,7 @@ int cockpit_load(Cockpit *c, CockpitWorld *w, HudState *hud, RaceState *race, in
         if (read_points(c, bank, bank_size) != 0 || fmm == NULL) return -1;
         c->fmm = fmm;
         for (int i = 0; i < COCKPIT_FMM_WORDS; i++) c->fmm_words[i] = le32(fmm + FMM_WORDS_AT + 4 * i);
+        if (c->radar.kind == RADAR_AT) radar_move(c);
     }
     start(w, hud, race, dash_camera, full);
     return 0;
