@@ -126,8 +126,8 @@ static void test_name_drawn(void)
     CHECK(rgba_px[4 * (ADDED_CARD_NAME_BASE * ADDED_CARD_W + ADDED_CARD_W - 1)] == 238);
 }
 
-/* the cups' cards are not dithered: a tone between two of the palette's is the nearer one everywhere, not a mix of both */
-static void test_flat(void)
+/* the cups' cards are dithered: a tone the palette lacks comes out as a mix of the ones it has, not as one of them everywhere */
+static void test_cup_card_dithered(void)
 {
     PngImage img;
     memset(&img, 0, sizeof img);
@@ -138,14 +138,14 @@ static void test_flat(void)
     char why[160];
     size_t size = 0;
     int w, h, x, y;
-    uint8_t *bank = added_card_bank_flat(&img, NULL, palette, usable, &size, why, sizeof why);
+    uint8_t *bank = added_cup_card_bank(&img, NULL, palette, usable, &size, why, sizeof why);
     const uint8_t *px = card_of(bank, size, &w, &h, &x, &y);
     CHECK(px != NULL);
     if (px != NULL) {
         CHECK(w == ADDED_RIVAL_W && h == ADDED_RIVAL_H && x == ADDED_RIVAL_X && y == ADDED_RIVAL_Y);
         int others = 0;
         for (int i = 0; i < w * h; i++) others += px[i] != 51;
-        CHECK_EQ_INT(others, 0);
+        CHECK(others > 0);
     }
     free(bank), free(img.pixels);
 }
@@ -268,6 +268,6 @@ int main(void)
     free(wrong.pixels), free(track.pixels);
     test_name_fit();
     test_name_drawn();
-    test_flat();
+    test_cup_card_dithered();
     return TEST_REPORT();
 }

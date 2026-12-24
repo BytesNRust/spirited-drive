@@ -141,10 +141,10 @@ uint8_t *added_card_bank_named(const PngImage *img, int rival, int from_card, co
     return card_bank(img, rival, from_card, name, picture_palette_dither, palette, usable, size, why, why_cap);
 }
 
-uint8_t *added_card_bank_flat(const PngImage *img, const AddedCardName *name, const uint8_t palette[768], const uint8_t usable[256],
+uint8_t *added_cup_card_bank(const PngImage *img, const AddedCardName *name, const uint8_t palette[768], const uint8_t usable[256],
                               size_t *size, char *why, size_t why_cap)
 {
-    return card_bank(img, 1, 0, name, picture_palette_flat, palette, usable, size, why, why_cap);
+    return card_bank(img, 1, 0, name, picture_palette_dither, palette, usable, size, why, why_cap);
 }
 
 /* the flat card a track without a card.png has: dark grey inside a 2 px lighter frame */
