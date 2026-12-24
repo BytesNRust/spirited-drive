@@ -269,6 +269,30 @@ void new_project_popup(App *a)
     ImGui::EndPopup();
 }
 
+bool opening_original(const App *a)
+{
+    return a->create.busy != 0 && (a->create.kind == APP_CREATE_TWEAK_CAR || a->create.kind == APP_CREATE_TWEAK_TRACK);
+}
+
+void opening_line()
+{
+    ImGui::Text("Opening the original... %c", "|/-\\"[static_cast<int>(ImGui::GetTime() * 8.0) & 3]);
+    ui_probe("tweak_opening");
+}
+
+// an original opened from a Library card: its first opening copies it from the game's files, and the middle of the window says so (the Retouch window, when up, says it itself)
+void tweak_opening_popup(App *a)
+{
+    static const char *const NAME = "Opening the original";
+    const bool want = opening_original(a) && a->tweak_list == 0;
+    if (want && !ImGui::IsPopupOpen(NAME)) ImGui::OpenPopup(NAME);
+    ImGui::SetNextWindowPos(ImGui::GetMainViewport()->GetCenter(), ImGuiCond_Always, ImVec2(0.5f, 0.5f));
+    if (!ImGui::BeginPopupModal(NAME, nullptr, ImGuiWindowFlags_AlwaysAutoResize)) return;
+    if (want) opening_line();
+    else ImGui::CloseCurrentPopup();
+    ImGui::EndPopup();
+}
+
 // Retouch: Edit tweak's list, as it is, in the wizard's window
 void retouch_popup(App *a)
 {
@@ -284,7 +308,10 @@ void retouch_popup(App *a)
         return;
     }
     if (!a->data_dir_ok) first_run_row(a);   // the list needs the game's files
+    if (opening_original(a)) opening_line();
+    ImGui::BeginDisabled(opening_original(a));
     tweak_list_view(a, ImGui::GetContentRegionAvail().x);
+    ImGui::EndDisabled();
     if (a->status[0] != '\0') {
         ImGui::Dummy(ImVec2(0, 10));
         ImGui::TextWrapped("%s", a->status);
@@ -300,4 +327,5 @@ void wizard_popup(App *a)
 {
     new_project_popup(a);
     retouch_popup(a);
+    tweak_opening_popup(a);
 }

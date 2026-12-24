@@ -236,7 +236,8 @@ static int step_waits(const Steps *s, const App *a)
 {
     const char *name = s->name[s->at];   /* the table is being made: the steps that look at that dialog, or press keys over it, go on */
     if (a->zip_ask == APP_ZIP_BUILDING) return s->phase == 0 && strncmp(name, "ui-hover:zip_preparing", 22) != 0 && strncmp(name, "key:", 4) != 0 && strncmp(name, "ui-absent:", 10) != 0;
-    return a->import_running || a->zip_ask == APP_ZIP_WRITING || a->create.busy;
+    if (a->create.busy) return s->phase == 0 && strncmp(name, "ui-hover:tweak_opening", 22) != 0;
+    return a->import_running || a->zip_ask == APP_ZIP_WRITING;
 }
 
 static int by_frames(Steps *s, App *a, SDL_Window *win, const char *name, const double *arg)

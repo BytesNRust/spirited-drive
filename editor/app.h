@@ -56,6 +56,8 @@ typedef struct {
     int kind, car, async, busy, ok;   /* APP_CREATE_*; car: the thing made is one; async: the next one runs in a thread; busy: one is running */
     char cd[APP_PATH], port[APP_PATH], into[APP_PATH], source[APP_PATH], made[APP_PATH];
     char name[64], id[40], word[32];
+    int index;                        /* Retouch: which of the game's cars or tracks */
+    int (*finish)(struct App *a);     /* Retouch: what follows its files (app_tweak.c) */
     char why[APP_MSG];
 } AppCreate;
 

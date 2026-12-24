@@ -63,7 +63,7 @@ void tweak_list_view(App *a, float total)
             ImGui::BeginDisabled(!r.usable);
             if (ImGui::Selectable(r.name, a->tweak_pick == i, ImGuiSelectableFlags_SpanAllColumns | ImGuiSelectableFlags_AllowDoubleClick)) {
                 a->tweak_pick = i;
-                if (ImGui::IsMouseDoubleClicked(0)) app_tweak_open_row(a, i);
+                if (ImGui::IsMouseDoubleClicked(0)) app_tweak_open_row_window(a, i);
             }
             char probe[96];
             snprintf(probe, sizeof probe, "tweak_row_%s", r.name);
@@ -83,7 +83,7 @@ void tweak_list_view(App *a, float total)
     }
     const bool picked = a->tweak_pick >= first && a->tweak_pick < last && a->tweak_row[a->tweak_pick].usable && a->workspace[0] != '\0';
     ImGui::BeginDisabled(!picked);
-    if (ImGui::Button("Open")) app_tweak_open_row(a, a->tweak_pick);
+    if (ImGui::Button("Open")) app_tweak_open_row_window(a, a->tweak_pick);
     ui_probe("tweak_open");
     ImGui::EndDisabled();
     if (ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled))

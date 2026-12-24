@@ -212,6 +212,34 @@ int app_tweak_zip(App *a)
     return 1;
 }
 
+static int cannot_open(App *a, const char *what, const char *why)
+{
+    snprintf(a->open_error, sizeof a->open_error, "Could not open %s: %s", what, why);
+    snprintf(a->status, sizeof a->status, "%s", a->open_error);
+    return 0;
+}
+
+/* the project is there: opened, and its tweak made (`said`: what the status says of it) */
+static int open_made(App *a, int car, const char *dir, const char *said)
+{
+    char what[96];   /* opening starts the App's state again */
+    snprintf(what, sizeof what, "%s", said);
+    if (!(car ? app_open_car(a, dir) : app_open_original(a, dir))) return 0;
+    app_workspace_refresh(a);
+    if (!app_tweak_refresh(a)) return snprintf(a->status, sizeof a->status, "opened %s, but its tweak was not made: %s", what, a->tweak_why), 0;
+    return snprintf(a->status, sizeof a->status, "tweak %s: %s/tweaks/%s", what, a->workspace, a->tweak_id), 1;
+}
+
+static int tweak_created(App *a)
+{
+    const int car = a->create.kind == APP_CREATE_TWEAK_CAR;
+    const char *const what = car ? car_export_car(a->create.index)->label : original_track_stem(a->create.index);
+    if (!a->create.ok) return cannot_open(a, what, a->create.why);
+    char dir[APP_PATH];
+    snprintf(dir, sizeof dir, "%s", a->create.made);
+    return open_made(a, car, dir, what);
+}
+
 int app_tweak_open_car(App *a, int index)
 {
     a->photo_zip = photo_zip_of;
@@ -221,14 +249,11 @@ int app_tweak_open_car(App *a, int index)
     car_export_kit_folder(index, kit, sizeof kit);
     if (!app_workspace_ready(a, why, sizeof why)) return snprintf(a->status, sizeof a->status, "%s", why), 0;
     if (a->workspace[0] == '\0' || !workspace_path(a->workspace, WORKSPACE_KIND_CAR, kit, dir, sizeof dir)) return snprintf(a->status, sizeof a->status, "choose a workspace first (File > Workspace)"), 0;
-    if (!exists(dir) && !car_export_kit(&a->export_src, index, dir, why, sizeof why)) {   /* the project the tweak is made from, as the old Export original car made it */
-        snprintf(a->open_error, sizeof a->open_error, "Could not open %s: %s", car->label, why);
-        return snprintf(a->status, sizeof a->status, "%s", a->open_error), 0;
-    }
-    if (!app_open_car(a, dir)) return 0;
-    app_workspace_refresh(a);
-    if (!app_tweak_refresh(a)) return snprintf(a->status, sizeof a->status, "opened %s, but its tweak was not made: %s", car->label, a->tweak_why), 0;
-    return snprintf(a->status, sizeof a->status, "tweak %s: %s/tweaks/%s", car->label, a->workspace, a->tweak_id), 1;
+    if (exists(dir)) return open_made(a, 1, dir, car->label);
+    a->create.finish = tweak_created;
+    a->create.index = index;   /* the project the tweak is made from, as the old Export original car made it */
+    snprintf(a->create.made, sizeof a->create.made, "%s", dir);
+    return app_create_run(a, APP_CREATE_TWEAK_CAR);
 }
 
 int app_tweak_open_track(App *a, int index)
@@ -239,26 +264,31 @@ int app_tweak_open_track(App *a, int index)
     if (stem == NULL) return 0;
     if (!app_workspace_ready(a, why, sizeof why)) return snprintf(a->status, sizeof a->status, "%s", why), 0;
     if (a->workspace[0] == '\0' || !original_track_dir(a->workspace, stem, dir, sizeof dir)) return snprintf(a->status, sizeof a->status, "choose a workspace first (File > Workspace)"), 0;
-    if (a->data_dir_ok) {   /* the track is made from the game's files when the workspace has none, and an older workspace's folder is brought up to date (what was edited is never touched) */
-        OriginalAdd add = { 0 };
-        if (!original_track_add(a->workspace, stem, a->data_dir, a->art_dir[0] != '\0' ? a->art_dir : NULL, &add, why, sizeof why) && !original_track_present(dir)) {
-            snprintf(a->open_error, sizeof a->open_error, "Could not open %s: %s", stem, why);
-            return snprintf(a->status, sizeof a->status, "%s", a->open_error), 0;
-        }
-    } else if (!original_track_present(dir)) {
-        snprintf(a->open_error, sizeof a->open_error, "Could not open %s: the game's data/ is not found (File > Settings...)", stem);
-        return snprintf(a->status, sizeof a->status, "%s", a->open_error), 0;
-    }
-    if (!app_open_original(a, dir)) return 0;
-    app_workspace_refresh(a);
-    if (!app_tweak_refresh(a)) return snprintf(a->status, sizeof a->status, "opened %s, but its tweak was not made: %s", stem, a->tweak_why), 0;
-    return snprintf(a->status, sizeof a->status, "tweak %s: %s/tweaks/%s", stem, a->workspace, a->tweak_id), 1;
+    if (!a->data_dir_ok) return original_track_present(dir) ? open_made(a, 0, dir, stem) : cannot_open(a, stem, "the game's data/ is not found (File > Settings...)");
+    AppCreate *const c = &a->create;   /* the track is made from the game's files; what was edited is never touched */
+    c->finish = tweak_created;
+    c->index = index;
+    snprintf(c->made, sizeof c->made, "%s", dir);
+    snprintf(c->into, sizeof c->into, "%s", a->workspace);
+    snprintf(c->word, sizeof c->word, "%s", stem);
+    snprintf(c->port, sizeof c->port, "%s", a->data_dir);
+    snprintf(c->source, sizeof c->source, "%s", a->art_dir);
+    return app_create_run(a, APP_CREATE_TWEAK_TRACK);
 }
 
 int app_tweak_open_row(App *a, int row)
 {
-    if (row < 0 || row >= a->tweak_rows || !a->tweak_row[row].usable) return 0;
+    if (a->create.busy || row < 0 || row >= a->tweak_rows || !a->tweak_row[row].usable) return 0;
     return row < EXPORT_CARS ? app_tweak_open_car(a, row) : app_tweak_open_track(a, row - EXPORT_CARS);
+}
+
+int app_tweak_open_row_window(App *a, int row)
+{
+    if (a->create.busy) return 0;
+    a->create.async = 1;
+    const int done = app_tweak_open_row(a, row);
+    a->create.async = 0;
+    return done;
 }
 
 static int apply_now(App *a)
