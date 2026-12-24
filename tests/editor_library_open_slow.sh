@@ -38,4 +38,7 @@ TNFS_JOB_SLOW_MS=4000 TNFS_STATUS_STALLS=1 orig "ui-click:library_row_CL1,patien
 grep -qi "Original track CL1" "$work/log" || fail "the original track did not open over a slow disk: $(tail -5 "$work/log")"
 grep -E "stopped( the window)? for ([4-9]|[1-9][0-9])" "$work/log" && fail "the window stopped drawing while the original track was opened"
 
+# the project bar's "name · origin · state" is read off the window's thread too: on a slow disk the bar is drawn without it first
+TNFS_JOB_SLOW_MS=4000 TNFS_STATUS_STALLS=1 HOME="$work/home" "$editor" "$ws/tracks/alps" --user "$work/u" --workspace "$ws" --frames 6 --steps "ui-absent:project_label,patience:600,ui-hover:project_label,0.1" >"$work/log" 2>&1 || fail "the project bar over a slow disk: $(tail -5 "$work/log")"
+
 [ "$failures" = 0 ] && echo "editor_library_open_slow: ok"

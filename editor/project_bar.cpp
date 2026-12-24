@@ -8,9 +8,12 @@
 extern "C" {
 #include "library.h"
 }
+#include "app_job.h"
 
 #include "imgui.h"
 #include "imgui_internal.h"   // BeginViewportSideBar
+
+#include <SDL3/SDL_timer.h>
 
 #include <stdio.h>
 #include <string.h>
@@ -84,20 +87,45 @@ bool car_checkable(const App *a) { return app_tweak_active(a) || (a->kind == APP
 // Drive is for a track and a kit car of the workspace (the Drive dialog says the rest)
 bool can_drive(const App *a) { return a->kind == APP_KIND_TRACK || a->kind == APP_KIND_KIT || a->kind == APP_KIND_IMPORT || (a->kind == APP_KIND_CAR && app_car_is_kit(a)); }
 
-// the Library's row of the open project, read again only when the project or the count of changes moves (no disk read per frame)
+// the Library's row of the open project, read again only when the project or the count of changes moves (no disk read per frame), and off the window's thread
+struct RowRead {
+    AppJob job;
+    char dir[APP_PATH];
+    unsigned seen;
+    bool pending, found;
+    LibraryRow row;
+};
+
+void row_work(void *arg)
+{
+    RowRead *const w = static_cast<RowRead *>(arg);
+    app_job_slow();
+    w->found = library_row(w->dir, &w->row) != 0;
+}
+
 const LibraryRow *open_row(const App *a)
 {
+    static RowRead read;
     static LibraryRow row;
     static char of[APP_PATH];
-    static unsigned seen;
     static bool found;
     const char *dir = a->dir[0] != '\0' ? a->dir : a->original_dir;
-    if (strcmp(of, dir) != 0 || seen != library_changes()) {
-        snprintf(of, sizeof of, "%s", dir);
-        seen = library_changes();
-        found = library_row(dir, &row) != 0;
+    bool running = app_job_running(&read.job) != 0;
+    if (!running && !read.pending && (strcmp(read.dir, dir) != 0 || read.seen != library_changes())) {
+        snprintf(read.dir, sizeof read.dir, "%s", dir);
+        read.seen = library_changes();
+        read.pending = true;
+        running = app_job_start(&read.job, row_work, &read) != 0;
+        if (!running) row_work(&read);   // no thread: here and now
+        for (int ms = 0; running && ms < 100; ms += 2) SDL_Delay(2), running = app_job_running(&read.job) != 0;   // a local disk answers in the same frame
     }
-    return found ? &row : nullptr;
+    if (!running && read.pending) {
+        read.pending = false;
+        snprintf(of, sizeof of, "%s", read.dir);
+        found = read.found;
+        row = read.row;
+    }
+    return found && strcmp(of, dir) == 0 ? &row : nullptr;   // the same project's last row stays up while it is read again
 }
 
 // "name · origin · state", the name cut with "..." so that what follows the label (`rest` wide) stays in the window
