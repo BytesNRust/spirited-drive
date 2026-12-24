@@ -44,22 +44,24 @@ Spirited Drive is a new, open-source engine for the 1996 PC classic. Nothing of 
 
 <p align="center">
   <img src="https://bytesnrust.com/assets/screens/readme/restomod-16x9-city-night-viper.png" width="49%" alt="Restomod '26 in 16:9: a Viper at night in the city, headlights and street lamps on." />
-  <img src="https://bytesnrust.com/assets/screens/readme/restomod-16x9-alpine-911-rain.png" width="49%" alt="Restomod '26 in 16:9: the same Porsche 911, now light blue, on the same Alpine road in the rain." />
-  <br /><em>Restomod '26: the same tracks and cars, with night, weather and new colours, on a wide screen.</em>
+  <img src="https://bytesnrust.com/assets/screens/readme/restomod-16x9-alpine-911-rain.png" width="49%" alt="Restomod '26 in 16:9: a light blue Porsche 911 on the Alpine road in the rain." />
+  <br /><em>Restomod '26: night, weather and new colours, on a wide screen.</em>
 </p>
 
 <p align="center">
-  <img src="https://bytesnrust.com/assets/screens/readme/stock-4x3-vertigo-ridge-tunnel.png" width="32%" alt="Stock '96 in 4:3: Vertigo Ridge by day, the same tunnel as the picture at the top." />
+  <img src="https://bytesnrust.com/assets/screens/readme/stock-4x3-vertigo-ridge-tunnel.png" width="32%" alt="Stock '96 in 4:3: Vertigo Ridge by day, the same tunnel as the Restomod picture under World." />
   <img src="https://bytesnrust.com/assets/screens/readme/stock-4x3-alpine-911.png" width="32%" alt="Stock '96 in 4:3: a Porsche 911 in its standard colour on the Alpine road, with the original dashboard." />
   <img src="https://bytesnrust.com/assets/screens/readme/stock-4x3-car-showcase-diablo.png" width="32%" alt="Stock '96 in 4:3: the original Car Showcase of the Lamborghini Diablo VT." />
-  <br /><em>Stock '96: the game as it shipped, in 4:3.</em>
+  <br /><em>Stock '96: the same road and the same 911 as the game shipped, in 4:3.</em>
 </p>
 
 All three play with keyboard, gamepad or wheel, and all three race over your LAN. You can switch modes at any time from Game Mode, and each mode keeps its own settings.
 
 ## What Restomod adds
 
-The game it could have been with a few more years of development, all drawn the way a game of its time would have drawn it. Every frame is 256-colour art: light recolours the palette, glows and shine are dithered, and the patina stays.
+The game it could have been with a few more years of development, all drawn the way a game of its time would have drawn it.
+
+**All of it in 8-bit colour.** Every frame is 256-colour art. Dusk, tunnels and street lamps recolour the palette, they never leave it; glows and shine are dithered, and the patina stays.
 
 <!-- PICTURE: close-up where the dithering shows -->
 
@@ -69,7 +71,7 @@ The game it could have been with a few more years of development, all drawn the 
   <img src="https://bytesnrust.com/assets/screens/readme/restomod-21x9-vertigo-ridge-dawn-rain.png" width="100%" alt="Restomod '26 on an ultrawide screen: a yellow car races towards the lit tunnel of Vertigo Ridge at dawn, in the rain, a rival throwing up spray ahead of it." />
 </p>
 
-Rain, storms with lightning and thunder, fog, and snow in the mountains. Four times of day, each with its own light and the sun's shadows across the road. At night, headlight beams, halos on street lamps, lit tunnels and reflectors that catch your beams.
+Rain, storms with lightning and thunder, fog, and snow in the mountains. Four times of day, each with its own light and the sun's shadows across the road. At night, headlight beams, halos on street lamps, lit tunnels and reflectors that catch your beams. A sharper picture too: 2x or 3x render scale, correct perspective and view distance up to Ultra.
 
 ### Car
 
@@ -81,7 +83,7 @@ Bodywork that reflects and more colours for every car, gauges lit at night, wipe
 
 <!-- PICTURE: tournament card -->
 
-Three new tournaments, Circuit Masters, Dust Devil Rally and Midnight Cup, beside the 1996 one. Head-to-head with the original traffic, less of it or none, with or without police. A ghost of your best lap in time trial. Every track mirrored and as a rally stage, the circuits in reverse, with a record table per track, layout and lap count.
+Three new tournaments, Circuit Masters, Dust Devil Rally and Midnight Cup, beside the 1996 one. Head-to-head with the original traffic, less of it or none, with or without police. A ghost of your best lap in time trial. Every track mirrored and as a rally stage, the circuits in reverse, with a record table per track, layout and lap count. Difficulty is yours to pick: Easy, Original or Hard for rivals, police and traffic.
 
 And **Lunar Springs**, a track on the moon. It was among the PC game's files, but the team ran out of time and the PC version shipped without it; PlayStation players did get to drive it. Argento found it among the PC files; we finished the job in this engine, and now you can drive it too, with the moon's gravity if you like.
 
@@ -89,7 +91,7 @@ And **Lunar Springs**, a track on the moon. It was among the PC game's files, bu
 
 <!-- PICTURE: TV camera shot -->
 
-In 1996 the road behind you was never drawn. Now the camera follows the car through the full 360 degrees, with a **Look back** button, and the bumper view has a mirror too. Replays can be shown like a television broadcast, and the police radar is there in every view.
+**Turn around: the world is all there.** In 1996 the camera never followed the car all the way round, and the only way to see behind you was the mirror of the cockpit view. Now it turns through the full 360 degrees, with a **Look back** button. **A mirror where you need it:** the bumper view has one too. Replays can be shown like a television broadcast, and the police radar is there in every view. The replay cameras can film you while you race, too.
 
 ## Controls
 
@@ -101,16 +103,15 @@ A recompilation or a compatibility patch still runs the 1996 program. Spirited D
 
 ## Customize Spirited Drive: the garage door is open
 
-One screen, in every mode, for what the original hid behind typed codes and for what we added: the original cheats as switches, the extras the 1996 game kept for tournament winners, and in Restomod a switch for each new thing. Open it from Game Mode or Options; every row is in [Settings](docs/settings.md).
+One screen, in every mode, for what the original hid behind typed codes and for what we added: the original cheats as switches, the extras the 1996 game kept for tournament winners (Lost Vegas, and the Warrior as your car or your rival), and in Restomod a switch for each new thing. Open it from Game Mode or Options; every row is in [Settings](docs/settings.md).
 
 ## Network races
 
-Race over your **local network (LAN)** or over the internet, in all three modes, on macOS, Windows and Linux. LAN games appear in a list; over the internet the host sends you an invitation and the race is encrypted (LAN races are not). [How to play](docs/online.md).
+Race over your **local network (LAN)** or over the internet, in all three modes, on macOS, Windows and Linux. LAN games appear in a list. The Multiplayer screen has three tiles: host, join or watch a race. Over the internet the host sends you an invitation and the race is encrypted (LAN races are not). [How to play](docs/online.md).
 
 ## Status
 
-- **A public beta:** the whole game is here to play, and we are still polishing it.
-- **Restomod is always in the workshop.** Car shine and colours, track lighting and the replay cameras are tuned track by track and car by car: expect some things that look off. Stock and Restored are not affected.
+- **Always in the workshop.** Restomod's car shine and colours, track lighting and the replay cameras are tuned track by track and car by car: expect some things that look off. Stock and Restored are not affected.
 - **Known issues:** each release lists them in its [release notes](https://github.com/BytesNRust/spirited-drive/releases/latest).
 - **Wheels differ:** tell us how yours feels.
 - **Mods:** the game loads them, but there is no catalogue and no editor to download yet.
@@ -139,7 +140,7 @@ Spirited Drive contains no EA content. You need your own copy of ***The Need for
 ## Questions
 
 - **Can I play it like the original?** Yes: pick **Stock '96**.
-- **Does it send anything?** An update check and a few anonymous counters, which you can turn off; usage data only if you say yes. Both are in **Customize Spirited Drive**, **Miscellaneous**, **Statistics**. What is sent and how to ask for deletion: [privacy](https://bytesnrust.com/spirited-drive/privacy/).
+- **Does it send anything?** An update check and a few anonymous counters, which you can turn off; usage data only if you say yes. Both are in **Customize Spirited Drive**, **Miscellaneous**, **Statistics**. What the game sends and how to ask for deletion: [privacy](https://bytesnrust.com/spirited-drive/privacy/).
 
 ## Help and feedback
 
