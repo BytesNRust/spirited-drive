@@ -264,7 +264,7 @@ static void picture(SDL_Renderer *ren, int row, const LibraryRow &r, ImVec2 p, I
 {
     ImDrawList *d = ImGui::GetWindowDrawList();
     d->AddRectFilled(p, ImVec2(p.x + s.x, p.y + s.y), IM_COL32(32, 32, 36, 255), 4.0f);
-    const ImTextureID card = library_thumb(ren, row, r.dir);
+    const ImTextureID card = library_thumb(ren, row, r);
     if (!card) {
         placeholder(d, p, s, r.kind);
         return;
@@ -442,7 +442,7 @@ static void library_view(App *a, SDL_Renderer *ren)
             ImGui::TableNextRow();
             ImGui::TableNextColumn();
             char probe[160];
-            if (const ImTextureID card = library_thumb(ren, i, r.dir)) {
+            if (const ImTextureID card = library_thumb(ren, i, r)) {
                 const ImVec2 at = ImGui::GetCursorScreenPos();
                 snprintf(probe, sizeof probe, "library_thumb_%s", r.id);
                 fitted(card, at, thumb, probe);
@@ -590,6 +590,7 @@ void start_screen(App *a, SDL_Renderer *ren)
         if (ImGui::BeginChild("right", ImVec2(0, 0), ImGuiChildFlags_AlwaysUseWindowPadding)) {
             if (ImGui::GetFrameCount() - g_library_seen > 1 || strcmp(g_library_for, a->workspace) != 0 || a->library_stale) library_refresh(a), a->library_stale = 0;   // the screen was away (a project was open) or the workspace changed
             library_take(a);
+            library_thumbs_cd(a->export_src.cd);
             library_thumbs_collect(ren);
             g_library_seen = ImGui::GetFrameCount();
             // The first start (no project yet), two steps: where the CD's files are (with the Retouch window up it is that window's), then the workspace, there
