@@ -117,6 +117,7 @@ typedef struct ControlsMenuOps {
     /* after plus_choose: the bindings and settings of the device now chosen put into `io` (each model has its own); the keyboard and the choice stay.
      * NULL: every device is read through the same ones. */
     void (*plus_bank)(void *ctx, PortControls *io);
+    void (*plus_open_folder)(void *ctx);   /* the hub's last row: the folder of the devices' files, in the file browser */
 } ControlsMenuOps;
 
 /* port: the bindings the added pages edit */

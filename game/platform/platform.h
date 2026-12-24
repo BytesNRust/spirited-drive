@@ -201,6 +201,8 @@ void platform_data_folder_says(const char *title, PlatformDataFolder why, const 
 int platform_open_user_dir(void);
 /* the file browser on the folder the logs are in (the user folder's "logs"): Customize Spirited Drive's Open the log folder. 1 when it was asked to open */
 int platform_open_log_dir(void);
+/* the same on the devices' control files (the user folder's "controls"), made when not there yet: Controls setup's last row */
+int platform_open_controls_dir(void);
 /* Opens the project's page (game_name.h's GAME_REPO_URL) in the player's browser. 1 when the OS took the request, 0 when it could not. */
 int platform_open_repo_page(void);
 /* Moves what `from` holds into `to` once: an item `to` lacks is moved (a folder item by item), one it has stays, and the old copy with it. Returns the items moved
