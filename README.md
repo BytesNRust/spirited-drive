@@ -14,7 +14,7 @@
 </p>
 
 <p align="center">
-  <img src="https://bytesnrust.com/assets/screens/readme/restomod-21x9-vertigo-ridge-dawn-rain.png" width="100%" alt="Restomod '26 on an ultrawide screen: a yellow car races towards the lit tunnel of Vertigo Ridge at dawn, in the rain, a rival throwing up spray ahead of it." />
+  <img src="https://bytesnrust.com/assets/screens/readme/restomod-21x9-autumn-valley-viper-dash.jpg" width="100%" alt="The Viper's dashboard drawn out to an ultrawide screen: a straight on Autumn Valley between blue grandstands, a rival alongside." />
 </p>
 
 <p align="center">
@@ -42,6 +42,10 @@ Spirited Drive is a new, open-source engine for the 1996 PC classic. Nothing of 
   <img src="https://bytesnrust.com/assets/screens/readme/stock-4x3-alpine-911.png" width="32%" alt="Stock '96 in 4:3: a Porsche 911 in its standard colour on the Alpine road, with the original dashboard." />
   <img src="https://bytesnrust.com/assets/screens/readme/stock-4x3-car-showcase-diablo.png" width="32%" alt="Stock '96 in 4:3: the original Car Showcase of the Lamborghini Diablo VT." />
   <br /><em>Stock '96: the game as it shipped, in 4:3.</em>
+</p>
+
+<p align="center">
+  <img src="https://bytesnrust.com/assets/screens/readme/restomod-21x9-vertigo-ridge-dawn-rain.png" width="100%" alt="Restomod '26 on an ultrawide screen: a yellow car races towards the lit tunnel of Vertigo Ridge at dawn, in the rain, a rival throwing up spray ahead of it." />
 </p>
 
 <p align="center">
