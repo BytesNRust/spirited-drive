@@ -128,7 +128,7 @@ const char *sdl3_user_path(const char *name, char *out, size_t out_size)
     return out;
 }
 
-/* Saved games, replays and ghosts have their own folders in the player's folder, by the name's extension (platform.h, platform_migrate_user_subfolders). */
+/* Saved games, replays, ghosts and the devices' controls have their own folders in the player's folder, by the name's extension (platform.h, platform_migrate_user_subfolders). */
 static const char *user_subfolder(const char *name)
 {
     const char *dot = strrchr(name, '.');
@@ -136,6 +136,7 @@ static const char *user_subfolder(const char *name)
     if (SDL_strcasecmp(dot, ".SAV") == 0 || SDL_strcasecmp(dot, ".VAR") == 0) return "saves";
     if (SDL_strcasecmp(dot, ".RPL") == 0 || SDL_strcasecmp(dot, ".RPX") == 0) return "replays";
     if (SDL_strcasecmp(dot, ".GHO") == 0 || SDL_strcasecmp(dot, ".GHR") == 0) return "ghosts";
+    if (SDL_strcasecmp(dot, ".controls") == 0) return "controls";   /* one file per device model (control_banks.h) */
     return NULL;
 }
 
@@ -385,7 +386,7 @@ char **platform_list_user_files(const char *pattern, int *count)
     if (sdl3_user_dir(dir, sizeof dir) == NULL) return NULL;
     int n = 0;
     char **names = platform_list_files(dir, pattern, &n);
-    static const char *const folders[] = { "saves", "replays" };
+    static const char *const folders[] = { "saves", "replays", "controls" };
     for (size_t i = 0; i < SDL_arraysize(folders); i++) {   /* a name in its folder wins over the same name at the root */
         char sub[1300];
         int m = 0;

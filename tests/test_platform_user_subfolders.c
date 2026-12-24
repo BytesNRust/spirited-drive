@@ -73,6 +73,15 @@ static void test_routing(void)
     CHECK(reads_as("TR1.GHO", "g"));
 }
 
+/* a device model's controls have their folder too, and are found by the end of the name (control_banks.h) */
+static void test_controls_folder(void)
+{
+    put("Game Pad (054c-0ce6).controls", "d");
+    CHECK(there("controls/Game Pad (054c-0ce6).controls") && !there("Game Pad (054c-0ce6).controls"));
+    CHECK(reads_as("Game Pad (054c-0ce6).controls", "d"));
+    CHECK(listed("*(054c-0ce6).controls", "Game Pad (054c-0ce6).controls") == 1);
+}
+
 static void test_root_still_read(void)   /* an older version's file, not moved yet */
 {
     poke("OLD.SAV", "old"), poke("OLD.rpl", "oldr");
@@ -103,6 +112,7 @@ int main(void)
     CHECK(mkdtemp(dir) != NULL);
     setenv("TNFS_PREF_DIR", dir, 1);
     test_routing();
+    test_controls_folder();
     test_root_still_read();
     test_migration();
 
