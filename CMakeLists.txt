@@ -504,6 +504,7 @@ add_library(tnfs_game_logic STATIC
     game/race/ai_lanes.c
     game/race/ai_police.c
     game/race/pursuit.c
+    game/race/roadblock.c
     game/race/ai_manager.c
     game/race/ai_manager_tick.c
     game/race/car_progress.c
@@ -1010,6 +1011,8 @@ add_executable(tnfs
     game/race/sparks.c
     game/race/sparks_race.c
     game/viewer/sparks_draw.c
+    game/viewer/roadblock_draw.c
+    game/viewer/view_roadblock.c
     game/viewer/horizon_smooth.c
     game/viewer/sky_art_draw.c
     game/viewer/sky_smooth.c
@@ -2687,6 +2690,11 @@ foreach(name wheel_forces replay_fine fine_queue fine_steer added_gallery_tints 
     target_link_libraries(test_sparks PRIVATE tnfs_game)
     target_compile_options(test_sparks PRIVATE ${TNFS_WARNINGS})
     add_test(NAME sparks COMMAND test_sparks)
+    add_executable(test_roadblock_draw tests/test_roadblock_draw.c game/viewer/roadblock_draw.c)
+    target_include_directories(test_roadblock_draw PRIVATE game)
+    target_link_libraries(test_roadblock_draw PRIVATE tnfs_game)
+    target_compile_options(test_roadblock_draw PRIVATE ${TNFS_WARNINGS})
+    add_test(NAME roadblock_draw COMMAND test_roadblock_draw)
     add_executable(test_sparks_draw tests/test_sparks_draw.c game/viewer/sparks_draw.c game/race/sparks.c)
     target_include_directories(test_sparks_draw PRIVATE game)
     target_link_libraries(test_sparks_draw PRIVATE tnfs_game)

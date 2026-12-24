@@ -4,6 +4,7 @@
 #include "game/race/ai_police.h"
 #include "game/race/car_held.h"
 #include "game/race/car_registry.h"
+#include "game/race/roadblock.h"
 #include "game/sys/port_log.h"
 
 #include <stdlib.h>
@@ -248,6 +249,24 @@ static int players_far(const RaceState *race, const Car *cop)
     return 1;
 }
 
+/* Half the width of the road's lanes at the node. */
+static int32_t half_road(const RaceState *race, int32_t node)
+{
+    const TriNode at = race_node(race, node);
+    const int32_t right = at.flags[0] & 0xf;
+    return ((at.flags[0] >> 4) + right) * (ai_lane_width(race, right, at.right_verge) << 8) / 2;
+}
+
+/* The roadblocks' pieces: lit while a patrol of theirs stands there. */
+static void step_pieces(RaceState *race)
+{
+    uint32_t held = 0;
+    for (int k = 0; k < ROADBLOCKS; k++)
+        for (int32_t i = 0; i < RACE_CARS; i++)
+            if (blocks(race, i) && race->cars[i] != NULL && abs(race->cars[i]->node - race->pursuit.sites[k].node) <= BLOCK_APART) held |= 1u << k;
+    roadblock_step(race, held);
+}
+
 /* A patrol put across the road at the node, `quarters` of its width from the left edge, where no player sees it done. */
 static void stand_across(RaceState *race, int32_t slot, int32_t node, int32_t quarters)
 {
@@ -274,7 +293,7 @@ static int narrow(const RaceState *race, int32_t node)
 static int set_block(RaceState *race, Car *cop, int32_t slot, int32_t racer, int32_t ahead)
 {
     const Car *car = race->cars[racer];
-    if (race->pursuit.block[slot] != BLOCK_UNDRAWN || ahead <= 0) return 0;
+    if (race->pursuit.block[slot] != BLOCK_UNDRAWN || ahead <= 0 || !roadblock_room(race)) return 0;
     if ((int64_t)ahead * NODE_METRES > (int64_t)(car->ai_speed >> 16) * BLOCK_SECONDS) return 0;
     const int32_t node = cop->node, second = node + BLOCK_APART;
     if (!players_far(race, cop) || !narrow(race, node) || !narrow(race, second) || second >= race->loop_nodes) return 0;
@@ -285,6 +304,8 @@ static int set_block(RaceState *race, Car *cop, int32_t slot, int32_t racer, int
     race->pursuit.sent[other] = (int8_t)(racer + 1);
     stand_across(race, slot, node, 3);
     stand_across(race, other, second, 1);
+    const int32_t half = half_road(race, node);
+    roadblock_lay(race, node, cop->ai_target_lateral, half / 3);
     port_log("pursuit: slots %d and %d block the road at node %d\n", slot, other, node);
     return 1;
 }
@@ -362,6 +383,7 @@ void pursuit_step(RaceState *race)
         if (cop != NULL && blocks(race, i) && (cop->physics == PHYSICS_CRASHED || cop->physics == PHYSICS_CRASHED_B)) race->pursuit.sent[i] = 0;   /* hit */
         if (race->pursuit.swing[i] != 0 && !blocks(race, i)) race->pursuit.swing[i]--;
     }
+    step_pieces(race);
     for (int32_t r = 0; r <= RACE_PLAYERS; r++) {
         uint16_t *const stopped = &race->pursuit.stopped[r];
         if (*stopped != 0) {

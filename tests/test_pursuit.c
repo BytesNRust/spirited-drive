@@ -8,6 +8,7 @@
 #include "game/race/car_registry.h"
 #include "game/race/pursuit.h"
 #include "game/race/race_sound.h"
+#include "game/race/roadblock.h"
 #include "test.h"
 
 #include <string.h>
@@ -760,6 +761,45 @@ static void test_roadblock_ends(void)
     CHECK_EQ_INT(crossed(4), 1);
 }
 
+/* three cones and three flares lie before the roadblock, on the side of its first car; they outlast it by five to thirty five seconds */
+static void test_roadblock_pieces(void)
+{
+    blocking_seed();
+    const Roadblock *const site = &race.pursuit.sites[0];
+    CHECK_EQ_INT(site->node, second.node);
+    CHECK_EQ_INT(site->standing, 7);
+    CHECK_EQ_INT(site->burn >= 150 && site->burn <= 1050, 1);
+    const int burn = site->burn;
+    int32_t cone[3], flare[3];
+    CHECK_EQ_INT(roadblock_piece(&race, site, ROADBLOCK_CONE, 1, cone), 1);
+    CHECK_EQ_INT(roadblock_piece(&race, site, ROADBLOCK_FLARE, 1, flare), 1);
+    CHECK_EQ_INT(flare[2] < cone[2] && cone[2] < second.z, 1);   /* the road runs along z */
+    steps(200);
+    CHECK_EQ_INT(site->burn, burn);                        /* lit as long as it stands */
+    race.pursuit.sent[3] = race.pursuit.sent[4] = 0;
+    steps(burn - 1);
+    CHECK_EQ_INT(site->burn, 1);
+    steps(1);
+    CHECK_EQ_INT(site->burn, 0);
+    CHECK_EQ_INT(roadblock_piece(&race, site, ROADBLOCK_CONE, 1, cone), 0);
+}
+
+/* a car driving over a cone knocks it down; the ones beside it stand */
+static void test_roadblock_cones(void)
+{
+    blocking_seed();
+    const Roadblock *const site = &race.pursuit.sites[0];
+    human.flags_51a = 4;
+    human.node = site->node - ROADBLOCK_CONE_NODES, human.speed = MPS(20);
+    human.body_extent_a = 0x8000;
+    human.road_lateral = roadblock_lateral(site, 0);
+    steps(1);
+    CHECK_EQ_INT(site->standing, 6);
+    human.road_lateral = -MPS(3);                          /* the open half of the road */
+    steps(1);
+    CHECK_EQ_INT(site->standing, 6);
+}
+
 /* behind the racer the nearest patrol leads beside it, the second takes the other side, the rest hold places further back */
 static void test_group(void)
 {
@@ -940,6 +980,8 @@ int main(void)
     test_roadblock_draw();
     test_no_roadblock();
     test_roadblock_ends();
+    test_roadblock_pieces();
+    test_roadblock_cones();
     test_group();
     test_steers_beside();
     test_picks_up_speed();
