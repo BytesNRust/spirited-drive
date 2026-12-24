@@ -146,6 +146,13 @@ int app_import_save(App *a)
     return 1;
 }
 
+void app_import_built(App *a)
+{
+    snprintf(a->zip, sizeof a->zip, "%s/build/%s.zip", a->dir, a->kit_info.id);
+    snprintf(a->status, sizeof a->status, "built %s.zip", a->kit_info.id);
+    app_drive_refresh(a);
+}
+
 int app_import_build(App *a)
 {
     char why[APP_MSG] = "", zip[APP_PATH];
@@ -154,26 +161,24 @@ int app_import_build(App *a)
         snprintf(a->status, sizeof a->status, "build refused: %s", why);
         return 0;
     }
-    snprintf(a->zip, sizeof a->zip, "%s", zip);
-    snprintf(a->status, sizeof a->status, "built %s.zip", a->kit_info.id);
-    app_drive_refresh(a);
+    app_import_built(a);
     return 1;
 }
 
-/* The PNGs of every stage's PSDs, also of the stages the panel is not showing; a PNG edited by hand stays. 0 with why in the status. */
-static int stage_masks(App *a)
+/* The PNGs of every stage's PSDs, also of the stages the panel is not showing; a PNG edited by hand stays. 0 with `why`; *written how many it wrote. */
+static int stage_masks(const char *kit, int *written_all, char *why, size_t why_cap)
 {
-    static TrackMasks m;   // big: not on the stack
-    for (int i = 1; i <= kit_art_stages(a->dir); ++i) {
-        char dir[APP_PATH], why[APP_MSG] = "";
+    static TrackMasks m;   // big: not on the stack; one build at a time
+    for (int i = 1; i <= kit_art_stages(kit); ++i) {
+        char dir[APP_PATH], step[APP_MSG] = "";
         int written = 0;
-        if (snprintf(dir, sizeof dir, "%s/stage%d", a->dir, i) >= (int)sizeof dir) continue;
-        if (!track_masks_scan(dir, NULL, 0, &m, why, sizeof why)) continue;   // the stage has no masks
-        if (!track_masks_generate(dir, &m, &written, why, sizeof why)) {
-            snprintf(a->status, sizeof a->status, "build refused: stage %d masks: %s", i, why);
+        if (snprintf(dir, sizeof dir, "%s/stage%d", kit, i) >= (int)sizeof dir) continue;
+        if (!track_masks_scan(dir, NULL, 0, &m, step, sizeof step)) continue;   // the stage has no masks
+        if (!track_masks_generate(dir, &m, &written, step, sizeof step)) {
+            snprintf(why, why_cap, "stage %d masks: %s", i, step);
             return 0;
         }
-        if (written > 0) a->tmasks_loaded = 0;   // the panel reads its folder again
+        *written_all += written;
     }
     return 1;
 }
@@ -395,20 +400,36 @@ int app_kit_scenery_set(App *a, int i, int descriptor, int orientation, double h
     return scenery_done(a, kit_scenery_set(s, i, descriptor, orientation, height_m, why, sizeof why), i, why);
 }
 
-int app_kit_build(App *a)
+int app_kit_make(const char *dir, int *masks_written, char *why, size_t why_cap)
 {
     ExchangeError err = { { 0 } };
-    if (!stage_masks(a)) return 0;
-    if (!track_kit_build_dir(a->dir, &err)) {
-        snprintf(a->status, sizeof a->status, "build refused: %s", err.message);
+    *masks_written = 0;
+    if (!stage_masks(dir, masks_written, why, why_cap)) return 0;
+    if (!track_kit_build_dir(dir, &err)) {
+        snprintf(why, why_cap, "%s", err.message);
         return 0;
     }
+    return 1;
+}
+
+int app_kit_built(App *a)
+{
     plan_reread(a);   /* the road's tables may have been changed outside */
     if (!read_card(a, a->dir)) return 0;   /* the card the build took, should it have been edited outside since the open */
     snprintf(a->zip, sizeof a->zip, "%s/build/%s.zip", a->dir, a->kit_info.id);
     snprintf(a->status, sizeof a->status, "built %s.zip", a->kit_info.id);
     app_drive_refresh(a);
     return 1;
+}
+
+int app_kit_build(App *a)
+{
+    char why[APP_MSG] = "";
+    int written = 0;
+    const int ok = app_kit_make(a->dir, &written, why, sizeof why);
+    if (written > 0) a->tmasks_loaded = 0;   // the panel reads its folder again
+    if (!ok) return snprintf(a->status, sizeof a->status, "build refused: %s", why), 0;
+    return app_kit_built(a);
 }
 
 int app_kit_plan_show(App *a, int stage)

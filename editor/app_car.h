@@ -26,6 +26,8 @@ int app_photos_missing(const App *a, char *why, size_t cap);
 void app_photos_dir(const App *a, char *out, size_t cap);
 /* 1 when the car's folder has a file called `name` */
 int app_photo_file_ok(const App *a, const char *name);
+/* before a build: not while the game installs, and the light saved; 0 with why in the status */
+int app_build_ready(App *a);
 int app_build(App *a);
 int app_track_zip(App *a);                        /* Deliver > Zip of a track: app_build, and the Library records the zip (Packed) */
 /* a kit's build/piece made again in the build's thread, without the zip (app_car_build_poll tells its end) */

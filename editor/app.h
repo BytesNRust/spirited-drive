@@ -330,9 +330,13 @@ typedef struct App {
     int drive_dialog;            /* the Drive dialog is up */
     RaceModTrack drive_tracks[RACE_MOD_TRACKS], drive_cars[RACE_MOD_TRACKS];   /* the player's installed tracks and cars, read when the dialog opens or a drive starts */
     int drive_track_n, drive_car_n;
-    int zip_ask;                 /* Deliver > Zip of a kit: APP_ZIP_NONE, APP_ZIP_BUILDING (build/piece is being made), APP_ZIP_ASKING (the table is up) or APP_ZIP_WRITING (the zip is being made, in zip_job) */
+    int zip_ask;                 /* Deliver > Zip of a kit: APP_ZIP_NONE, APP_ZIP_BUILDING (build/piece and the table are being made), APP_ZIP_ASKING (the table is up) or APP_ZIP_WRITING (the zip is being made, in zip_job) */
     AppCreate create;
     AppJob zip_job;
+    int zip_tabling;             /* zip_job makes the table (and builds a whole track first), from zip_base */
+    ProvenanceBase *zip_base;    /* the CD files the table is set against */
+    int zip_bases;
+    int zip_built, zip_masks_written, zip_swapped;   /* what that job did */
     int zip_ok;                  /* what zip_job did, with zip_why when not */
     char zip_why[APP_MSG];
     char zip_job_version[MOD_INI_VERSION_MAX + 1];   /* zip_version and zip_notes as they were at Write zip: zip_job's own */
@@ -703,8 +707,13 @@ int app_kit_card_set(App *a, const char *key, const char *value, char *why, size
 int app_import_into(App *a, const char *dir);
 int app_import_build(App *a);
 int app_import_save(App *a);   /* the card and times as the panel shows them, into project.ini */
-/* builds the open kit's package */
+/* builds the open kit's package: app_kit_make, then app_kit_built. They are apart for Deliver > Zip, which makes it off the window's thread:
+ * app_kit_make touches only the files of `dir` (the stages' masks, then the build; 0 with `why`; how many masks it wrote), app_kit_built what the window shows of it (0 when the card cannot be read).
+ * app_import_built is the latter for an import */
 int app_kit_build(App *a);
+int app_kit_make(const char *dir, int *masks_written, char *why, size_t why_cap);
+int app_kit_built(App *a);
+void app_import_built(App *a);
 /* Physics from (dep102; app_physics.c): the physics of `word`'s car (car_physics_words) copied into the open car kit's specs/specs.tsv and specs/pdn.tsv, as car_physics_from does. Refused
  * in the status, and nothing written, when the open car is not a kit in the current layout, is one of the game's own, or the files are not there. 1 when copied (the status says how many rows). Build makes the car with them. */
 int app_physics_from(App *a, const char *word);

@@ -85,9 +85,9 @@ int steps_at_once(App *a, const char *name, const double *arg)
     if (strcmp(name, "zip-ask") == 0 || strcmp(name, "zip-wait") == 0 || strcmp(name, "zip-write") == 0) {   /* Deliver > Zip, Write zip, each build waited for */
         if (strcmp(name, "zip-ask") == 0 && !app_zip_ask(a)) return fprintf(stdout, "zip-ask: %s\n", a->status), 0;
         if (strcmp(name, "zip-write") == 0) app_zip_write(a);
-        while (app_car_build_poll(a)) usleep(5000);
+        while (app_car_build_poll(a) | app_zip_poll(a)) usleep(5000);
         fprintf(stdout, "%s: %s\n", name, a->status);
-        return 1;
+        return strcmp(name, "zip-ask") != 0 || a->zip_ask == APP_ZIP_ASKING;
     }
     if (strcmp(name, "build-wait") == 0) {   /* the car's build or import waited for, and what the status then says */
         while (app_car_build_poll(a)) usleep(5000);

@@ -520,7 +520,7 @@ static int run(App *a, const Options *o)
         const double clock = SDL_GetTicks() / 1000.0;
         const int live_busy = app_live_poll(a, clock);   /* the Live view: the road as it is now sent to the game, its frames noticed */
         const int busy = live_busy || light_busy || app_race_busy(a) || app_sheet_busy(a) || a->dash.active || app_car_building(a) || app_install_busy(a) || app_psd_busy(a) || app_light_drive_running(a) ||
-                         a->confirm != APP_ACT_NONE || app_animating(a) || library_window_reading() || a->import_running || a->zip_ask == APP_ZIP_WRITING || a->create.busy;
+                         a->confirm != APP_ACT_NONE || app_animating(a) || library_window_reading() || a->import_running || a->zip_ask == APP_ZIP_WRITING || a->zip_ask == APP_ZIP_BUILDING || a->create.busy;
         if (!headless && !idle_draw(&idle, clock, events, busy)) {   // at rest: nothing is drawn or presented (the polls above went on); wait for an event
             SDL_Event ev;
             status_bar_turn(a, stalls ? (double)(SDL_GetTicksNS() - turn_from) / 1e9 : 0.0);   /* at rest too: the watches above read files, which can be slow */

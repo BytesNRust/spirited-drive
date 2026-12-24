@@ -172,7 +172,9 @@ void app_zip_close(App *a)
 {
     app_job_wait(&a->zip_job);   /* it reads what is freed here */
     a->zip_ask = APP_ZIP_NONE;
-    a->zip_compare = 0;
+    a->zip_compare = a->zip_tabling = 0;
+    free(a->zip_base);
+    a->zip_base = NULL;
     provenance_free(&a->zip_table);
     fileset_free(&a->zip_files);
 }
@@ -234,8 +236,8 @@ static int keep_compare(App *a)
     return 1;
 }
 
-/* the table of a->zip_files (read from build/piece when it is empty) against the CD files `base` names, then the dialog's question */
-static int ask_table(App *a, const ProvenanceBase *base, int bases)
+/* the table of a->zip_files (read from build/piece when it is empty) against the CD files of a->zip_base; 0 with a->zip_why. The job's own thread. */
+static int make_table(App *a)
 {
     char piece[APP_PATH], studio[APP_PATH], cache[APP_PATH], why[APP_MSG];
     ExchangeError err;
@@ -245,10 +247,65 @@ static int ask_table(App *a, const ProvenanceBase *base, int bases)
     snprintf(studio, sizeof studio, "%s/studio", kit_root(a));
     snprintf(cache, sizeof cache, "%s/studio/cd_hashes.ini", kit_root(a));
     mkdir(studio, 0755);   /* there already for most projects */
-    int swapped = 0;
-    if (a->zip_files.count == 0 && fsio_read_tree(piece, &a->zip_files, &err)) swapped = share_no_cd_card(&a->zip_files);
-    if (a->zip_files.count == 0 || !provenance_table(&a->zip_files, base, bases, a->export_src.cd, cache, &a->zip_table, why, sizeof why)) {
-        snprintf(a->status, sizeof a->status, "zip: %s", err.message[0] != '\0' ? err.message : why);
+    a->zip_swapped = 0;
+    if (a->zip_files.count == 0 && fsio_read_tree(piece, &a->zip_files, &err)) a->zip_swapped = share_no_cd_card(&a->zip_files);
+    if (a->zip_files.count == 0 || !provenance_table(&a->zip_files, a->zip_base, a->zip_bases, a->export_src.cd, cache, &a->zip_table, why, sizeof why)) {
+        snprintf(a->zip_why, sizeof a->zip_why, "zip: %s", err.message[0] != '\0' ? err.message : why);
+        return 0;
+    }
+    return 1;
+}
+
+/* an import's files and the CD track they are set against */
+static int import_files(App *a)
+{
+    char why[APP_MSG], track[8];
+    fileset_init(&a->zip_files);
+    if (!aw6_project_files(a->dir, &a->zip_files, track, sizeof track, why, sizeof why)) {
+        fileset_free(&a->zip_files);
+        return snprintf(a->zip_why, sizeof a->zip_why, "zip: %s", why), 0;
+    }
+    if (track[0] == '\0') {   /* every file would count as the player's own and the CD's would go in whole */
+        fileset_free(&a->zip_files);
+        return snprintf(a->zip_why, sizeof a->zip_why, "zip: this project does not say which of the game's tracks it was made over: import it again (no zip to share)"), 0;
+    }
+    a->zip_bases = provenance_track_bases(a->kit_info.stem, track, TRACK_PIECE_SEGMENTS_MAX, a->zip_base);
+    return 1;
+}
+
+/* what the ask does off the window's thread: a whole track's or an import's build, then the table */
+static void ask_work(void *arg)
+{
+    App *a = (App *)arg;
+    char why[APP_MSG] = "";
+    a->zip_built = a->zip_masks_written = 0;
+    a->zip_why[0] = '\0';
+    app_job_slow();
+    a->zip_ok = 0;
+    if (a->kind == APP_KIND_KIT) {
+        if (!(a->zip_built = app_kit_make(a->dir, &a->zip_masks_written, why, sizeof why))) {
+            snprintf(a->zip_why, sizeof a->zip_why, "build refused: %s", why);
+            return;
+        }
+    } else if (a->kind == APP_KIND_IMPORT) {
+        char zip[APP_PATH];
+        if (!(a->zip_built = aw6_project_build(a->dir, zip, sizeof zip, why, sizeof why))) {
+            snprintf(a->zip_why, sizeof a->zip_why, "build refused: %s", why);
+            return;
+        }
+        if (!import_files(a)) return;
+    }
+    a->zip_ok = make_table(a);
+}
+
+/* the job ended: what a build changes in the window, then the dialog's question */
+static int ask_done(App *a)
+{
+    a->zip_tabling = 0;
+    if (a->kind == APP_KIND_KIT && a->zip_masks_written > 0) a->tmasks_loaded = 0;   /* the panel reads its folder again */
+    const int built = !a->zip_built || (a->kind == APP_KIND_KIT ? app_kit_built(a) : (app_import_built(a), 1));
+    if (!built || !a->zip_ok) {
+        if (built) snprintf(a->status, sizeof a->status, "%s", a->zip_why);
         app_zip_close(a);
         return 0;
     }
@@ -257,7 +314,20 @@ static int ask_table(App *a, const ProvenanceBase *base, int bases)
     a->zip_notes[0] = '\0';
     offered_version(a);
     snprintf(a->status, sizeof a->status, "zip: %zu files, %d not on the CD%s", a->zip_table.count, a->zip_table.problems,
-             swapped ? "; card.png is the CD's photo: the zip to share gets the generic card" : "");
+             a->zip_swapped ? "; card.png is the CD's photo: the zip to share gets the generic card" : "");
+    return 1;
+}
+
+static int ask_start(App *a)
+{
+    if (!app_job_start(&a->zip_job, ask_work, a)) {
+        snprintf(a->status, sizeof a->status, "zip: it could not be started");
+        app_zip_close(a);
+        return 0;
+    }
+    a->zip_ask = APP_ZIP_BUILDING;
+    a->zip_tabling = 1;
+    snprintf(a->status, sizeof a->status, "preparing the zip...");
     return 1;
 }
 
@@ -267,33 +337,28 @@ static int zip_start(App *a, int compare)
     a->zip_compare = compare;
     if (compare) app_compare_clear(a);
     else a->zip_written[0] = '\0';
-    if (a->kind == APP_KIND_IMPORT) {
-        if (!app_build(a)) return 0;   /* saves the card too */
-        char why[APP_MSG], track[8];
-        fileset_init(&a->zip_files);
-        if (!aw6_project_files(a->dir, &a->zip_files, track, sizeof track, why, sizeof why)) {
-            fileset_free(&a->zip_files);
-            return snprintf(a->status, sizeof a->status, "zip: %s", why), 0;
-        }
-        if (track[0] == '\0') {   /* every file would count as the player's own and the CD's would go in whole */
-            fileset_free(&a->zip_files);
-            return snprintf(a->status, sizeof a->status, "zip: this project does not say which of the game's tracks it was made over: import it again (no zip to share)"), 0;
-        }
-        ProvenanceBase base[PROVENANCE_TRACK_BASES_MAX];
-        return ask_table(a, base, provenance_track_bases(a->kit_info.stem, track, TRACK_PIECE_SEGMENTS_MAX, base));
-    }
-    if (a->kind != APP_KIND_KIT) {
+    if (a->kind != APP_KIND_KIT && a->kind != APP_KIND_IMPORT) {
         if (!app_build_files(a)) return 0;
         a->zip_ask = APP_ZIP_BUILDING;
         return 1;
     }
-    if (!app_build(a)) return 0;   /* a whole track is built here and now */
-    /* without the track it was made from, every file would count as its own and the CD's would go in whole: no zip to share. Every stage a track can have gets its base, whatever the card's segments= says */
-    char from[MOD_INI_STEM_MAX + 1];
-    if (!car_kit_base(a->dir, from, sizeof from))
-        return snprintf(a->status, sizeof a->status, "zip: cannot tell which of the game's tracks this was made from (studio/origin.ini): no zip to share"), 0;
-    ProvenanceBase base[PROVENANCE_TRACK_BASES_MAX];
-    return ask_table(a, base, provenance_track_bases(a->kit_info.stem, from, TRACK_PIECE_SEGMENTS_MAX, base));
+    a->zip_base = (ProvenanceBase *)calloc(PROVENANCE_TRACK_BASES_MAX, sizeof *a->zip_base);
+    if (a->zip_base == NULL) return snprintf(a->status, sizeof a->status, "zip: out of memory"), 0;
+    a->zip_bases = 0;
+    if (a->kind == APP_KIND_KIT) {
+        /* without the track it was made from, every file would count as its own and the CD's would go in whole: no zip to share. Every stage a track can have gets its base, whatever the card's segments= says */
+        char from[MOD_INI_STEM_MAX + 1];
+        if (!car_kit_base(a->dir, from, sizeof from)) {
+            app_zip_close(a);
+            return snprintf(a->status, sizeof a->status, "zip: cannot tell which of the game's tracks this was made from (studio/origin.ini): no zip to share"), 0;
+        }
+        a->zip_bases = provenance_track_bases(a->kit_info.stem, from, TRACK_PIECE_SEGMENTS_MAX, a->zip_base);
+    }
+    if (!app_build_ready(a) || (a->kind == APP_KIND_IMPORT && a->aw6_edited && !app_import_save(a))) {   /* the package holds the card as the panel shows it */
+        app_zip_close(a);
+        return 0;
+    }
+    return ask_start(a);
 }
 
 int app_zip_ask(App *a) { return zip_start(a, 0); }
@@ -307,10 +372,16 @@ void app_zip_files_built(App *a)
         app_zip_close(a);
         return;
     }
-    ProvenanceBase base[CAR_PIECE_FILES];
+    a->zip_base = (ProvenanceBase *)calloc(CAR_PIECE_FILES, sizeof *a->zip_base);
+    if (a->zip_base == NULL) {
+        snprintf(a->status, sizeof a->status, "zip: out of memory");
+        app_zip_close(a);
+        return;
+    }
     char kept[MOD_INI_STEM_MAX + 1];
     const char *from = base_stem(a, kept, sizeof kept);
-    ask_table(a, base, from != NULL ? provenance_car_bases(a->car.info.stem, from, base) : 0);
+    a->zip_bases = from != NULL ? provenance_car_bases(a->car.info.stem, from, a->zip_base) : 0;
+    ask_start(a);
 }
 
 static void write_work(void *arg)
@@ -367,8 +438,9 @@ int app_zip_write_start(App *a)
 
 int app_zip_poll(App *a)
 {
-    if (a->zip_ask != APP_ZIP_WRITING) return 0;
+    if (a->zip_ask != APP_ZIP_WRITING && !a->zip_tabling) return 0;
     if (app_job_running(&a->zip_job)) return 1;
-    (void)write_done(a);
+    if (a->zip_tabling) (void)ask_done(a);
+    else (void)write_done(a);
     return 0;
 }

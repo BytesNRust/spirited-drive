@@ -181,11 +181,19 @@ static const ProvenanceRow *zip_row(const App *a, const char *path)
     return NULL;
 }
 
+/* Deliver > Zip asked and waited for, as the window's frames do: the build and the table are made off its thread. 1 when the table is up */
+static int ask_zip(App *a)
+{
+    if (!app_track_zip(a)) return 0;
+    while (app_zip_poll(a)) usleep(5000);
+    return a->zip_ask == APP_ZIP_ASKING;
+}
+
 /* Deliver > Zip of it: what is the CD's goes as a line or a patch, and installing the zip over that CD gives the project's files back */
 static void zip_it(App *a, const char *dir)
 {
     snprintf(a->export_src.cd, sizeof a->export_src.cd, "%s", at("cd"));
-    CHECK(app_track_zip(a) && a->zip_ask == APP_ZIP_ASKING && a->zip_table.problems == 0, "the table: %s", a->status);
+    CHECK(ask_zip(a) && a->zip_table.problems == 0, "the table: %s", a->status);
     if (a->zip_ask != APP_ZIP_ASKING) return;
     static const struct { const char *path; int kind; } WANT[] = {
         { "SIMDATA/MISC/AW0011.TRI", PROVENANCE_PATCHED }, { "SIMDATA/MISC/AW0013.TRI", PROVENANCE_CD }, { "SIMDATA/MISC/AW0011INFO", PROVENANCE_CD },
@@ -200,7 +208,7 @@ static void zip_it(App *a, const char *dir)
     snprintf(a->zip_version, sizeof a->zip_version, "7.7");
     while (app_zip_poll(a)) usleep(5000);
     CHECK(strcmp(a->zip_written, "pine-run-0.9.zip") == 0, "named by the version it was asked with: %s (%s)", a->zip_written, a->status);
-    CHECK(app_track_zip(a) && a->zip_ask == APP_ZIP_ASKING, "asked again: %s", a->status);
+    CHECK(ask_zip(a), "asked again: %s", a->status);
     snprintf(a->zip_version, sizeof a->zip_version, "1.0");
     CHECK(app_zip_write(a), "written: %s", a->status);
     CHECK(strcmp(ini(dir, "version"), "1.0") == 0 && strcmp(a->kit_info.version, "1.0") == 0, "the version is kept: '%s' '%s'", ini(dir, "version"), a->kit_info.version);
@@ -246,10 +254,10 @@ static void zip_it(App *a, const char *dir)
     if ((line = strstr(text, "\nbase=")) != NULL) memmove(line + 1, strchr(line + 1, '\n') + 1, strlen(strchr(line + 1, '\n') + 1) + 1);
     CHECK(line != NULL, "the project records its CD track: %s", text);
     fsio_write_atomic(path, (const uint8_t *)text, strlen(text), &err);
-    CHECK(!app_track_zip(a) && a->zip_ask == APP_ZIP_NONE && strstr(a->status, "import it again") != NULL, "no base: %s", a->status);
+    CHECK(!ask_zip(a) && a->zip_ask == APP_ZIP_NONE && strstr(a->status, "import it again") != NULL, "no base: %s", a->status);
     fsio_write_atomic(path, kept, n, &err);
     snprintf(a->export_src.cd, sizeof a->export_src.cd, "%s", at("nothing"));
-    CHECK(app_track_zip(a) && a->zip_table.problems > 0 && !app_zip_write(a) && strstr(a->status, "not on the CD") != NULL, "no CD: %s", a->status);
+    CHECK(ask_zip(a) && a->zip_table.problems > 0 && !app_zip_write(a) && strstr(a->status, "not on the CD") != NULL, "no CD: %s", a->status);
     app_zip_close(a);
     free(text), free(kept);
 }

@@ -231,6 +231,13 @@ static int race_frames(Steps *s, App *a, const char *name, int p)
 }
 
 /* the next frame's events of an input step; 1 while it has more, 0 when it is done (its last event taken and a frame drawn since) */
+/* a long step runs in a thread (an import, the zip, a new project): the steps after it take up once it ends. ui-hover:zip_preparing looks at the dialog that says so meanwhile */
+static int step_waits(const Steps *s, const App *a)
+{
+    if (a->zip_ask == APP_ZIP_BUILDING) return s->phase == 0 && strncmp(s->name[s->at], "ui-hover:zip_preparing", 22) != 0;
+    return a->import_running || a->zip_ask == APP_ZIP_WRITING || a->create.busy;
+}
+
 static int by_frames(Steps *s, App *a, SDL_Window *win, const char *name, const double *arg)
 {
     const int p = s->phase++;
@@ -583,8 +590,8 @@ void steps_frame(Steps *s, App *a, SDL_Window *win)
 {
     s->frames++;
     if (library_window_reading()) s->ui_wait = 0;   // a widget that is not there yet may be a row of the workspace still being read
-    if (a->import_running || a->zip_ask == APP_ZIP_WRITING || a->create.busy) return;   // a long step runs in a thread (an import, the zip, a new project): the steps after it take up once it ends
     while (steps_running(s)) {
+        if (step_waits(s, a)) return;
         const char *name = s->name[s->at];
         const double *arg = s->arg[s->at];
         const int done = steps_at_once(a, name, arg);
