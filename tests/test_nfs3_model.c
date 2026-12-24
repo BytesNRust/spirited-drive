@@ -282,6 +282,32 @@ static void high_stakes_interior(const uint8_t *tga, size_t len)
     nfs3_model_free(&m);
 }
 
+/* the pop-up headlights a car keeps apart, raised ("high headlights"): the near model's object "popup", which car import folds down */
+static void popup_headlights(const uint8_t *tga, size_t len)
+{
+    static const float square[4][3] = { { 0, -0.1f, -0.1f }, { 0, 0.1f, -0.1f }, { 0, 0.1f, 0.1f }, { 0, -0.1f, 0.1f } };
+    make_car();
+    part("high headlights", 0.6f, 0.5f, 1, square, 4, 2, 0);
+    car.n_vertices = nv, car.n_triangles = nt;
+    Nfs3Model m;
+    ExchangeError err = { { 0 } };
+    CHECK(nfs3_model_make(&car, tga, len, 1.9, NULL, &m, &err));
+    ObjModel high, low;
+    if (m.high != NULL && obj_read((const uint8_t *)m.high, strlen(m.high), (const uint8_t *)NFS3_MODEL_MTL, strlen(NFS3_MODEL_MTL), &high, &err)) {
+        CHECK(object_named(&high, "popup") >= 0 && faces_of(&high, object_named(&high, "popup")) == 2);
+        CHECK(faces_of(&high, object_named(&high, "body")) == 1);
+        obj_free(&high);
+    } else {
+        CHECK(!"the near model reads");
+    }
+    if (m.low != NULL && obj_read((const uint8_t *)m.low, strlen(m.low), (const uint8_t *)NFS3_MODEL_MTL, strlen(NFS3_MODEL_MTL), &low, &err)) {
+        CHECK(object_named(&low, "popup") < 0);
+        obj_free(&low);
+    }
+    nfs3_model_free(&m);
+    make_car();
+}
+
 int main(void)
 {
     make_car();
@@ -458,6 +484,7 @@ int main(void)
     high_stakes_interior(tga, len);
     light_points(tga, len);
     nfs3_windows(tga, len);
+    popup_headlights(tga, len);
     printf("%d checks, %d failures\n", checks, failures);
     return failures != 0;
 }

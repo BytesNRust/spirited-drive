@@ -54,6 +54,7 @@ enum { PIECES = sizeof HS_PIECES / sizeof HS_PIECES[0] };
 typedef struct {
     const Nfs3Part *body[1 + PIECES], *wheel[WHEELS];   /* the body part first, then the near model's High Stakes pieces */
     int n_body;
+    const Nfs3Part *popup;   /* near only: the pop-up headlights, raised ("high headlights"), or NULL */
 } Level;
 
 /* 1 when nothing of the body is over the driver's head (:OH): a roofless car */
@@ -113,6 +114,8 @@ static int level_parts(const Nfs3Car *car, int far, int discard, Level *out, Exc
     }
     if (body == NULL) { exchange_fail(err, "the car has no body part"); return 0; }
     out->body[out->n_body++] = body;
+    for (int i = 0; !far && i < car->n_parts && out->popup == NULL; i++)
+        if (strcmp(car->parts[i].name, "high headlights") == 0) out->popup = &car->parts[i];
     for (int k = discard ? INTERIOR_PIECES : 0; !far && car->high_stakes && k < PIECES; k++)
         for (int i = 0; i < car->n_parts; i++)
             if (strcmp(car->parts[i].name, HS_PIECES[k]) == 0) { out->body[out->n_body++] = &car->parts[i]; break; }
@@ -293,6 +296,18 @@ static char *obj_of(const Nfs3Car *car, const Level *l, double ground, const uin
     if (two_windows) {
         put(&t, "usemtl " NFS3_GLASS_MATERIAL "\n");
         triangles_of(&t, car, l, first, 1, &panes, window, 1);
+    }
+    if (l->popup != NULL) {
+        put(&t, "o popup\nusemtl " NFS3_MODEL_MATERIAL "\n");
+        const int start = t.v;
+        for (int i = 0; i < l->popup->vertices; i++) vertex(&t, l->popup, car->vertices[l->popup->first_vertex + i], ground);
+        for (int i = 0; i < l->popup->triangles; i++) {
+            const Nfs3Triangle *tri = &car->triangles[l->popup->first_triangle + i];
+            float u[3], v[3];
+            for (int k = 0; k < 3; k++) u[k] = tri->u[k], v[k] = tri->t[k];
+            triangle(&t, tri, start, 0, u, v);
+            if (tri->flags & TWO_SIDED) triangle(&t, tri, start, 1, u, v);
+        }
     }
     for (int w = 0; w < WHEELS; w++) {
         wheel(&t, car, l->wheel[w], w, ground);
@@ -480,9 +495,9 @@ static int lamp_at(const Nfs3Car *car, const float at[3])
 /* each texel of the body's triangles that lies at a light point gets its lamp's grey in `mask` (RGBA, the texture's size) */
 static void lamps_on(const Nfs3Car *car, const Level *l, uint8_t *mask, int width, int height)
 {
-    for (int n = 0; n < l->n_body; n++)
-        for (int i = 0; i < l->body[n]->triangles; i++) {
-            const Nfs3Part *p = l->body[n];
+    for (int n = 0; n < l->n_body + (l->popup != NULL); n++)
+        for (int i = 0; i < (n < l->n_body ? l->body[n] : l->popup)->triangles; i++) {
+            const Nfs3Part *p = n < l->n_body ? l->body[n] : l->popup;
             const Nfs3Triangle *tri = &car->triangles[p->first_triangle + i];
             float u[3], v[3], lo_u = 1, hi_u = 0, lo_v = 1, hi_v = 0;
             for (int k = 0; k < 3; k++) {
