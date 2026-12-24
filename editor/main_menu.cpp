@@ -194,6 +194,21 @@ void open_error_popup(App *a)
     ImGui::EndPopup();
 }
 
+// a project being read as it opens: said in the middle of the window, which takes nothing else meanwhile, and closes by itself
+void open_wait_popup(App *a)
+{
+    static const char *const NAME = "Opening";
+    const char *const wait = app_open_wait(a);
+    if (wait != nullptr && !ImGui::IsPopupOpen(NAME)) ImGui::OpenPopup(NAME);
+    ImGui::SetNextWindowPos(ImGui::GetMainViewport()->GetCenter(), ImGuiCond_Always, ImVec2(0.5f, 0.5f));
+    if (!ImGui::BeginPopupModal(NAME, nullptr, ImGuiWindowFlags_AlwaysAutoResize)) return;
+    if (wait != nullptr) {
+        ImGui::Text("%s %c", wait, "|/-\\"[static_cast<int>(ImGui::GetTime() * 8.0) & 3]);
+        ui_probe("opening_project");
+    } else ImGui::CloseCurrentPopup();
+    ImGui::EndPopup();
+}
+
 // a car kit being built as it opens: the wait is what the person is waiting on, so it is said in the middle of the window, and closes by itself
 void car_wait_popup(App *a)
 {

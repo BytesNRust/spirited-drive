@@ -227,6 +227,12 @@ void app_free(App *a)
 {
     app_live_stop(a);
     app_job_wait(&a->create.job);
+    app_job_wait(&a->opening.job);
+    if (a->opening.next != NULL) {
+        app_free(a->opening.next);
+        free(a->opening.next);
+        a->opening.next = NULL;
+    }
     app_zip_close(a);
     app_compare_clear(a);
     app_light_free(a);
@@ -554,32 +560,28 @@ int app_car_build_poll(App *a)
     return 0;
 }
 
-static int open_in(App *a, const char *dir, AppKind kind)
+/* the project at `dir` into `next`, which is all this writes: it runs in the open's thread too */
+static int open_read(App *next, const App *a, const char *dir, AppKind kind)
 {
-    char mod[MOD_INI_ID_MAX + 1];
-    if (installed_mod_of(dir, a->workspace, mod, sizeof mod)) {
-        snprintf(a->status, sizeof a->status, INSTALLED_MOD_REFUSAL, mod);
-        snprintf(a->open_error, sizeof a->open_error, "%s", a->status);
-        return 0;
-    }
-    App *next = calloc(1, sizeof *next);
-    if (next == NULL) {
-        set_status(a, "out of memory");
-        return 0;
-    }
-    int opened;
+    const char *const generic = a->generic[0] != '\0' ? a->generic : NULL;
     if (kind == APP_KIND_CAR) {
-        app_begin(next, a->game, a->user, a->generic[0] != '\0' ? a->generic : NULL);
-        opened = car_into(next, dir);
-    } else if (aw6_project_present(dir)) {
-        app_begin(next, a->game, a->user, a->generic[0] != '\0' ? a->generic : NULL);
-        opened = app_import_into(next, dir);
-    } else if (track_kit_present(dir)) {
-        app_begin(next, a->game, a->user, a->generic[0] != '\0' ? a->generic : NULL);
-        opened = app_kit_into(next, dir);
-    } else {
-        opened = app_open(next, dir, a->game, a->user, a->generic[0] != '\0' ? a->generic : NULL);
+        app_begin(next, a->game, a->user, generic);
+        return car_into(next, dir);
     }
+    if (aw6_project_present(dir)) {
+        app_begin(next, a->game, a->user, generic);
+        return app_import_into(next, dir);
+    }
+    if (track_kit_present(dir)) {
+        app_begin(next, a->game, a->user, generic);
+        return app_kit_into(next, dir);
+    }
+    return app_open(next, dir, a->game, a->user, generic);
+}
+
+/* what open_read made takes `a`'s place, or `a` says why it could not; `next` is freed */
+static int open_take(App *a, App *next, int opened)
+{
     if (!opened) {
         set_status(a, next->status);
         snprintf(a->open_error, sizeof a->open_error, "%s", next->status);
@@ -595,6 +597,53 @@ static int open_in(App *a, const char *dir, AppKind kind)
     remember(a);
     build_unbuilt_kit(a);
     return 1;
+}
+
+static void open_work(void *arg)
+{
+    App *a = arg;
+    app_job_slow();
+    a->opening.ok = open_read(a->opening.next, a, a->opening.dir, (AppKind)a->opening.kind);
+}
+
+static int open_in(App *a, const char *dir, AppKind kind)
+{
+    char mod[MOD_INI_ID_MAX + 1];
+    if (installed_mod_of(dir, a->workspace, mod, sizeof mod)) {
+        snprintf(a->status, sizeof a->status, INSTALLED_MOD_REFUSAL, mod);
+        snprintf(a->open_error, sizeof a->open_error, "%s", a->status);
+        return 0;
+    }
+    if (a->opening.busy) return 0;
+    App *next = calloc(1, sizeof *next);
+    if (next == NULL) {
+        set_status(a, "out of memory");
+        return 0;
+    }
+    if (a->opening.async) {
+        snprintf(a->opening.dir, sizeof a->opening.dir, "%s", dir);
+        a->opening.kind = (int)kind;
+        a->opening.next = next;
+        if (app_job_start(&a->opening.job, open_work, a)) return a->opening.busy = 1;
+        a->opening.next = NULL;   /* no thread: here and now */
+    }
+    return open_take(a, next, open_read(next, a, dir, kind));
+}
+
+int app_open_poll(App *a)
+{
+    if (!a->opening.busy) return 0;
+    if (app_job_running(&a->opening.job)) return 1;
+    App *const next = a->opening.next;
+    a->opening.next = NULL;   /* open_take frees `a` as it was, and this with it */
+    a->opening.busy = 0;
+    open_take(a, next, a->opening.ok);
+    return 0;
+}
+
+const char *app_open_wait(const App *a)
+{
+    return a->opening.busy ? "Opening..." : NULL;
 }
 
 AppRoom app_room(const App *a)

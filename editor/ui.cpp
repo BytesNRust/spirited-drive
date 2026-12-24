@@ -691,6 +691,7 @@ void ui_frame(SDL_Renderer *ren, App *a)
     physics_popup(a);
     settings_popup(a);
     open_error_popup(a);
+    open_wait_popup(a);
     car_wait_popup(a);
     if (ImGui::GetCurrentContext()->DebugDrawIdConflictsId != 0) imgui_error(nullptr, nullptr, "two items share an ID (ImGui's red box): a row of a list needs its own PushID");   // only for the item under the mouse: the scan step moves it over the window
     ImGui::Render();

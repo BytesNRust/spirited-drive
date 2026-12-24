@@ -93,9 +93,13 @@ static int run_go(SDL_Window *win, App *a)
     else if (act == APP_ACT_EXPORT_TRACK) app_wizard_open(a, WIZARD_CLONE, WIZARD_TRACK, 0);
     else if (act == APP_ACT_NEW_CAR) app_wizard_open(a, WIZARD_CLONE, WIZARD_CAR, 0);
     else if (act == APP_ACT_NEW || act == APP_ACT_OPEN || act == APP_ACT_OPEN_CAR || act == APP_ACT_LIGHT_PICK || act == APP_ACT_WORKSPACE_PICK || act == APP_ACT_REPO_PICK) editor_dialog_start(win, a, act);
-    else if (act == APP_ACT_RECENT) app_open_recent(a, path);
-    else if (act == APP_ACT_OPEN_AT) app_open_project(a, path);
-    else if (act == APP_ACT_OPEN_CAR_AT) app_open_car(a, path);
+    else if (act == APP_ACT_RECENT || act == APP_ACT_OPEN_AT || act == APP_ACT_OPEN_CAR_AT) {   /* off the window's thread: it says it is opening */
+        a->opening.async = 1;
+        if (act == APP_ACT_RECENT) app_open_recent(a, path);
+        else if (act == APP_ACT_OPEN_AT) app_open_project(a, path);
+        else app_open_car(a, path);
+        a->opening.async = 0;
+    }
     else if (act == APP_ACT_OPEN_LIGHT) app_open_light(a);
     else if (act == APP_ACT_LIGHT_AT) app_light_revert(a), app_light_set_folder(a, path);   /* asked about unsaved changes first: what is left is to be dropped */
     else if (act == APP_ACT_NEW_AT) app_new_project(a, path);
@@ -438,7 +442,7 @@ static int run(App *a, const Options *o)
     while (!quit) {
         int events = 0;
         for (SDL_Event ev; SDL_PollEvent(&ev);) {
-            if (!(ev.type == SDL_EVENT_KEY_DOWN && ev.key.key != SDLK_ESCAPE && app_zip_busy(a))) ui_event(&ev);   /* the zip's thread has the project: no shortcut reaches it */
+            if (!(ev.type == SDL_EVENT_KEY_DOWN && ev.key.key != SDLK_ESCAPE && (app_zip_busy(a) || a->opening.busy))) ui_event(&ev);   /* the zip's thread has the project, or another is on its way: no shortcut reaches it */
             window_event(a, &ev);
             events = 1;
         }
@@ -495,7 +499,7 @@ static int run(App *a, const Options *o)
             }
         }
         if (a->go != APP_ACT_NONE) {
-            if (headless && a->go != APP_ACT_MAIN && a->go != APP_ACT_OPEN_AT && a->go != APP_ACT_OPEN_CAR_AT) a->go = APP_ACT_NONE;   /* a headless run ends by its frames: no dialog, no quit of its own (back to the Library and a row's own folder are neither) */
+            if (headless && a->go != APP_ACT_MAIN && a->go != APP_ACT_RECENT && a->go != APP_ACT_OPEN_AT && a->go != APP_ACT_OPEN_CAR_AT) a->go = APP_ACT_NONE;   /* a headless run ends by its frames: no dialog, no quit of its own (back to the Library and an open by path are neither) */
             else if (run_go(win, a)) quit = 1;
         }
         uint64_t t = perf_begin();
@@ -503,6 +507,7 @@ static int run(App *a, const Options *o)
         app_drive_settings_poll();   /* the settings game: its output is taken, its end noticed */
         app_zip_poll(a);
         app_create_poll(a);
+        app_open_poll(a);
         sound_listen_poll(a);
         app_install_poll(a);
         app_psd_poll(a);
@@ -531,7 +536,7 @@ static int run(App *a, const Options *o)
         const double clock = SDL_GetTicks() / 1000.0;
         const int live_busy = app_live_poll(a, clock);   /* the Live view: the road as it is now sent to the game, its frames noticed */
         const int busy = live_busy || light_busy || app_race_busy(a) || app_sheet_busy(a) || a->dash.active || app_car_building(a) || app_install_busy(a) || app_psd_busy(a) || app_light_drive_running(a) ||
-                         a->confirm != APP_ACT_NONE || app_animating(a) || library_window_reading() || a->import_running || app_zip_busy(a) || a->create.busy;
+                         a->confirm != APP_ACT_NONE || app_animating(a) || library_window_reading() || a->import_running || app_zip_busy(a) || a->create.busy || a->opening.busy;
         if (!headless && !idle_draw(&idle, clock, events, busy)) {   // at rest: nothing is drawn or presented (the polls above went on); wait for an event
             SDL_Event ev;
             status_bar_turn(a, stalls ? (double)(SDL_GetTicksNS() - turn_from) / 1e9 : 0.0);   /* at rest too: the watches above read files, which can be slow */
@@ -556,7 +561,7 @@ static int run(App *a, const Options *o)
         /* a headless run waits for its steps, and for the Track light pictures in the making (bounded: a game that never ends cannot hold it); one that takes a picture also for the photo still to be started */
         const int light_waits = light_busy || (o->shot != NULL && app_light_photo_due(a));
         if (o->steps != NULL && !steps_running(&steps)) after_steps++;
-        if (headless && frame >= o->frames && !steps_running(&steps) && (o->steps == NULL || steps.failed || after_steps > STEPS_AFTER) &&
+        if (headless && frame >= o->frames && !steps_running(&steps) && !a->opening.busy && (o->steps == NULL || steps.failed || after_steps > STEPS_AFTER) &&
             !(light_waits && frame < o->frames + LIGHT_WAIT_FRAMES)) {
             if (o->model_shot != NULL && !ui_model_save_picture(o->model_shot)) {
                 fprintf(stderr, "--model-shot: the Model has no picture to write\n");
