@@ -226,6 +226,9 @@ int ui_open(SDL_Window *win, SDL_Renderer *ren, const char *ini, char *why, size
     }
     ImGuiIO &io = ImGui::GetIO();
     io.ConfigFlags |= ImGuiConfigFlags_NavEnableKeyboard | ImGuiConfigFlags_DockingEnable;
+    ImGuiStyle &style = ImGui::GetStyle();   // the lines between docked panels: wide and lit enough to be seen and taken (dragging one resizes its panels)
+    style.DockingSeparatorSize = 6.0f;
+    style.Colors[ImGuiCol_Separator] = ImVec4(0.30f, 0.34f, 0.43f, 1.0f);
     ImGui::GetCurrentContext()->ErrorCallback = imgui_error;   // the context's own hook for the recoverable errors (imgui_internal.h)
     io.ConfigErrorRecoveryEnableAssert = false;                // the callback reports the error; an assert after it would abort the sanitizer builds before the run can say it failed
     g_win = win;

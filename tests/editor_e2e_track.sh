@@ -180,9 +180,9 @@ second=$(grep '^strip: ' "$work/log" | tail -1 | cut -d' ' -f2)
 awk '/^strip: /{ n++; h[n] = $2 } END { exit !(n == 2 && h[1] >= 89 && h[1] <= 95 && h[2] > 300 && h[2] < 600) }' "$work/log" || fail "the strip was dragged under 90 px or so tall that the Viewport vanished: $(grep '^strip' "$work/log")"
 
 # 2d. A point dragged too near the next (17 m before it, on a new project): the nodes bunch up with no red node; Problems says so in red in
-# Build's words before Build, and Build refuses with those words   (960x628: the project bar takes 28 px of the 600, and the drag is in pixels)
+# Build's words before Build, and Build refuses with those words   (960x638: the project bar takes 28 px of the 600, the dock's lines 10 more, and the drag is in pixels)
 "$editor" "$work/near" --user "$player" --frames 2 --save >"$work/log" 2>&1 || fail "New project (near): $(cat "$work/log")"
-"$editor" "$work/near" --user "$work/near-user" --window 960x628 --frames 2 --steps problems,drag-near:2,3,17,problems,build >"$work/log" 2>&1 \
+"$editor" "$work/near" --user "$work/near-user" --window 960x638 --frames 2 --steps problems,drag-near:2,3,17,problems,build >"$work/log" 2>&1 \
     || fail "the drag near the next point: $(cat "$work/log")"
 [ "$(grep '^problems' "$work/log" | head -1)" = "problems: none" ] || fail "Problems was not clear before the drag: $(grep '^problems' "$work/log")"
 refusal=$(sed -n 's/^problems: refusal //p' "$work/log")
