@@ -14,7 +14,7 @@ typedef void (*CarBindTexture)(void *user, uint32_t object, int32_t slot, uint32
 /* 00458614: frames 0 (still or sliding), 1 and 2 (turning, alternating each
  * tick below 0xa0000, by the tick parity above), 3 (fast, or driven past
  * grip); the front wheels of models other than 1 and 10 count as still
- * when the car moved under 0x1999 since the last call. A frame that
+ * when the car moved under 0x1999 over the ground since the last call. A frame that
  * changed is bound. */
 void car_wheel_frames(Car *car, RaceState *race, CarBindTexture bind, void *user);
 
