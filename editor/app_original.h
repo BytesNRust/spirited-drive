@@ -45,6 +45,7 @@ int app_tweak_open_car(App *a, int index);
 int app_tweak_open_track(App *a, int index);
 int app_tweak_active(const App *a);               /* what is open is one of the game's own cars or tracks: the Tweak panel is for it */
 int app_tweak_refresh(App *a);                    /* the tweak made again from the project, its fingerprints kept, its status read: 1 when a->tweak_st is it */
+int app_tweak_zip_start(App *a);                  /* the same off the window's thread (zip_ask APP_ZIP_PACKING, app_zip_poll ends it); 1 when started */
 int app_tweak_zip(App *a);                        /* Deliver > Zip of the tweak: app_tweak_pack, and the Library records the zip (Packed) */
 int app_tweak_pack(App *a);                       /* the zip of what differs from the game, <tweak>/build/<id>.zip; the status says what went in or why not */
 /* Test drive (not the In-game photo): the open original car with its tweak packed and installed into the scratch player folder, so the game takes it as a player's game would; any other run is app_race(a, 0) */

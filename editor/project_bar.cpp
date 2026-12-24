@@ -53,7 +53,7 @@ void tweak_items(App *a)
 {
     if (deliver_item("Zip of the tweak", "tweak_pack", true, nullptr,
                      "Check, then zip what differs from the game into the tweak's build/ folder, to share. Body colors and a track's tunnel and snow facts go to the game repo only"))
-        app_tweak_zip(a);
+        app_tweak_zip_start(a);
     if (app_developer(a) &&   // developer mode only (Settings)
         deliver_item("Game repo...", "tweak_apply", true, nullptr,
                      app_repo_data(a)[0] == '\0' ? "Asks for the game repo's folder, once"
