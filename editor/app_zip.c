@@ -392,7 +392,15 @@ void app_zip_files_built(App *a)
 static void write_work(void *arg)
 {
     App *a = (App *)arg;
+    a->zip_built = a->zip_masks_written = 0;
     a->zip_ok = write_shared(a, a->zip_why, sizeof a->zip_why);
+    if (!a->zip_ok) return;
+    /* build/<id>.zip too, what Install and Drive take: a whole track's or an import's is made here, off the window's thread */
+    char why[APP_MSG] = "", zip[APP_PATH];
+    if (a->kind == APP_KIND_KIT) a->zip_built = app_kit_make(a->dir, &a->zip_masks_written, why, sizeof why);
+    else if (a->kind == APP_KIND_IMPORT) a->zip_built = aw6_project_build(a->dir, zip, sizeof zip, why, sizeof why);
+    else return;   /* a car's is app_build's, a thread of its own */
+    if (!a->zip_built) snprintf(a->zip_why, sizeof a->zip_why, "build refused: %s", why);
 }
 
 /* 1 when the table allows it and the card has the version: what is left is the zip itself */
@@ -411,6 +419,8 @@ static int write_ready(App *a)
     a->zip_why[0] = '\0';
     snprintf(a->zip_job_version, sizeof a->zip_job_version, "%s", a->zip_version);
     snprintf(a->zip_job_notes, sizeof a->zip_job_notes, "%s", a->zip_notes);
+    /* what a build takes from the window, before the thread: the light and an import's card as the panel shows them */
+    if ((a->kind == APP_KIND_KIT || a->kind == APP_KIND_IMPORT) && (!app_build_ready(a) || (a->kind == APP_KIND_IMPORT && a->aw6_edited && !app_import_save(a)))) return 0;
     return keep_version(a);   /* when not, the table stays up and the status says why */
 }
 
@@ -423,7 +433,12 @@ static int write_done(App *a)
     if (!ok) return snprintf(a->status, sizeof a->status, "zip: %s", a->zip_why), 0;
     snprintf(a->zip_written, sizeof a->zip_written, "%s", a->zip_shared);
     library_packed_save(kit_root(a), a->zip_shared, (long)time(NULL));
-    return app_build(a);   /* build/<id>.zip too: what Install and Drive take */
+    if (a->kind != APP_KIND_KIT && a->kind != APP_KIND_IMPORT) return app_build(a);   /* build/<id>.zip too: what Install and Drive take */
+    if (a->zip_masks_written > 0) a->tmasks_loaded = 0;   /* the panel reads its folder again */
+    if (!a->zip_built) return snprintf(a->status, sizeof a->status, "%s", a->zip_why), 0;
+    if (a->kind == APP_KIND_KIT) return app_kit_built(a);
+    app_import_built(a);
+    return 1;
 }
 
 int app_zip_write(App *a)

@@ -204,8 +204,14 @@ static void zip_it(App *a, const char *dir)
     }
     /* the dialog's Write zip makes the zip in a thread: what the fields say afterwards is not what it is made with */
     snprintf(a->zip_version, sizeof a->zip_version, "0.9");
+    char built[900];
+    snprintf(built, sizeof built, "%s/build/pine-run.zip", dir);
+    remove(built);
     CHECK(app_zip_write_start(a), "started: %s", a->status);
     snprintf(a->zip_version, sizeof a->zip_version, "7.7");
+    /* build/<id>.zip, what Install and Drive take, is made with the zip, not by the window's frame that hears of it */
+    app_job_wait(&a->zip_job);
+    CHECK(access(built, F_OK) == 0, "built off the window's thread: %s", a->status);
     while (app_zip_poll(a)) usleep(5000);
     CHECK(strcmp(a->zip_written, "pine-run-0.9.zip") == 0, "named by the version it was asked with: %s (%s)", a->zip_written, a->status);
     CHECK(ask_zip(a), "asked again: %s", a->status);
