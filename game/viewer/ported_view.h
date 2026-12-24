@@ -22,7 +22,7 @@
 
 #include <stdint.h>
 
-enum { PORTED_VIEW_MODELS = 64, PORTED_VIEW_CARS = 9 };
+enum { PORTED_VIEW_MODELS = 64, PORTED_VIEW_CARS = 16 };
 
 /* The FAM 3D objects, drawn through the renderer's model callback. */
 void ported_view_set_scenery_map(const uint16_t *map);   /* port (portal_both): the plain index of each record of the picture's scenery list (portal_faces.h), NULL when it is the race's own */

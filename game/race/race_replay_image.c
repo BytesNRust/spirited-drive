@@ -73,8 +73,8 @@ int race_replay_image_race(const uint8_t setup[REPLAY_SETUP_SIZE], ReplayRace *o
     out->no_tumble = marked && (cheats & CHEATS_NO_TUMBLE) != 0;
     f->port_difficulty = marked ? difficulty_unstamp(cheats & 0xff) : difficulty_unstamp(0);   /* port: the race's difficulty, Original in the CD's */
     f->mirrored = get32(setup, AT_MIRRORED) != 0, out->arcade = get32(setup, AT_ARCADE) != 0;
-    if (out->stem[0] == 0 || f->racers < 1 || f->racers > RACE_PLAYERS || f->cops < 0 || f->cops > RACE_POLICE_MOST || (f->cops > 1 && f->racers + f->cops > RACE_CARS)) return 0;
-    if (f->traffic < 0 || f->racers + f->cops + f->traffic > RACE_CARS + 6) return 0;
+    if (out->stem[0] == 0 || f->racers < 1 || f->racers > RACE_PLAYERS || f->cops < 0 || f->cops > RACE_POLICE_MOST || (f->cops > 1 && f->racers + f->cops > RACE_FIELD)) return 0;
+    if (f->traffic < 0 || f->racers + f->cops + f->traffic > RACE_FIELD + 6) return 0;
     if (f->humans < 1) f->humans = 1;  /* a setup that wrote none races its one human */
     if (f->humans > f->racers) return 0;
     if (f->race_type < 0 || f->race_type > 3 || out->laps < 1 || out->followed < 0 || out->followed >= f->racers) return 0;
@@ -304,7 +304,7 @@ void race_replay_image_setup(const RaceState *race, uint32_t seed, uint8_t setup
     memcpy(setup + AT_ENTRIES, race->entries, sizeof race->entries);
     put_words(setup, AT_GRID, race->grid, RACE_PLAYERS);  /* over the last entry's last 2 bytes, as in memory */
     put_words(setup, AT_LETTERS, race->driver_letters, RACE_PLAYERS);
-    put_words(setup, AT_MODELS, race->models, RACE_CARS);
+    put_words(setup, AT_MODELS, race->models, RACE_FIELD);
     put32(setup, AT_CATCH_UP, race->catch_up), put32(setup, AT_LAPS, race->laps_setting);
     put32(setup, AT_FOLLOWED, race->player), put32(setup, AT_4FBAD0, race->unknown_4fbad0);
     put32(setup, AT_RECORD_SLOT, race->record_slot), put32(setup, AT_MIRRORED, race->mirrored);

@@ -13,7 +13,7 @@ enum {
     CAR_DRAW_FAR_STEPS = 3,     /* 005175a8..005175b0 */
     CAR_DRAW_MODELS = 30,       /* 005150f0's records (0x138 bytes) whose first word is cleared */
     CAR_DRAW_BUFFER = 0x7d0,    /* 0051c770's allocation */
-    CAR_DRAW_PDNS = 9           /* 00517580: a PDN a car (RACE_CARS) */
+    CAR_DRAW_PDNS = 16          /* 00517580: a PDN a car (RACE_CARS; the original has 9) */
 };
 
 typedef struct {

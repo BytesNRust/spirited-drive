@@ -147,7 +147,7 @@ int race_field_pursuit(RaceField *field, int pursuit, int linked)
     if (linked || !pursuit || field->cops != 1) return 0;
     field->cops = RACE_POLICE_MOST;
     field->port_police_note = RECORD_POLICE_PURSUIT;
-    if (field->traffic > RACE_CARS - 2 - RACE_POLICE_MOST) field->traffic = RACE_CARS - 2 - RACE_POLICE_MOST;
+    if (field->traffic > RACE_FIELD - 2 - RACE_POLICE_MOST) field->traffic = RACE_FIELD - 2 - RACE_POLICE_MOST;
     return 1;
 }
 
@@ -196,7 +196,7 @@ static Car *enter_alloc(void *ctx, int32_t size)
     (void)size;
     RaceSim *sim = ((EnterCtx *)ctx)->sim;
     int32_t i = 0;
-    while (i < RACE_CARS - 1 && sim->race.cars[i] != NULL) i++;  /* made in slot order */
+    while (i < RACE_FIELD - 1 && sim->race.cars[i] != NULL) i++;  /* made in slot order */
     return &sim->slots[i].car;
 }
 
@@ -319,7 +319,7 @@ void race_sim_start_field(RaceSim *sim, const Tri *tri, const char *stem, const 
     race->cops = field->cops < 0 ? 0 : field->cops;
     race->traffic_setting = field->traffic < 0 ? 0 : difficulty_traffic_count(&race->port_difficulty, field->traffic);
     race->car_count = race->racers + race->cops + race->traffic_setting;  /* 00439c98 */
-    if (race->car_count > RACE_CARS) race->car_count = RACE_CARS;     /* port guard: 9 slots */
+    if (race->car_count > RACE_FIELD) race->car_count = RACE_FIELD;   /* port guard: the nine the original has */
     race->humans = field->humans > 1 ? (field->humans < race->racers ? field->humans : race->racers) : 1;
     race->phase = 1;
     race->circuit = tri_is_circuit(tri);

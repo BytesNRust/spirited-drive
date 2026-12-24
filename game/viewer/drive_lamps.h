@@ -11,7 +11,7 @@
 #include <stddef.h>
 #include <stdint.h>
 
-enum { DRIVE_LAMP_SLOTS = 10 };
+enum { DRIVE_LAMP_SLOTS = 16 };
 
 /* Forgets the slot's texels (a car is loaded into it). */
 void drive_lamps_clear(int slot);

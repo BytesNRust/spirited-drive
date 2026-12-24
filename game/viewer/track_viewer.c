@@ -201,7 +201,7 @@ static void replay_begin(void)
     race->replay = 1;
     race_replay_end_clear(&drive_replay.dir);
     race_replay_request(&drive_replay.dir, replay_request);
-    for (int i = 0; i < RACE_CARS; i++) {
+    for (int i = 0; i < RACE_FIELD; i++) {
         const uint8_t *m = replay_file + MODELS_AT + 4 * i;
         const int32_t model = (int32_t)(m[0] | m[1] << 8 | m[2] << 16 | (uint32_t)m[3] << 24);
         if (race->models[i] != model)
