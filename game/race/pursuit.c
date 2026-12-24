@@ -33,6 +33,12 @@ enum {
     BACK_SPEED = 0x9cccd,       /* past it: 9.8 m/s backwards ... */
     CLOSE_SPEED = 0x80000,      /* ... and behind it: at least 8 m/s more than the racer */
     CHASE_ACCEL = 2,            /* behind the racer it picks up speed this many times as fast as the car's table says */
+    PLACE_NODES = 3,            /* the third patrol behind a racer keeps this far off, the fourth twice */
+    FIRST_CALL = 300,           /* one patrol after a racer calls another in ten seconds ... */
+    NEXT_CALL = 600,            /* ... and more than one in twenty */
+    READY_NODES = 60,           /* a called patrol ahead gets up to speed when the racer is this near */
+    COME_NODES = 150,           /* called from further ahead than this it comes towards the racer ... */
+    FACE_NODES = 120,           /* ... and turns the race's way this near: some 700 m, where nobody sees it done at once */
     CRUISE_PERCENT = 119,       /* on patrol, of the limit */
     ESCAPE_SCORE = 3,
     HUMAN_SCORE = 10,
@@ -69,6 +75,12 @@ int pursuit_ignores(const RaceState *race, int32_t racer)
     return racer >= 0 && racer < race->humans && racer < RACE_PLAYERS && car_registry_police(race->entries[racer].car);
 }
 
+/* How much the car is over the limit where it is. */
+static int32_t excess_of(const RaceState *race, const Car *car)
+{
+    return car->ai_speed - ai_police_limit(race, (uint32_t)car->node);
+}
+
 int pursuit_pick(const RaceState *race, const Car *cop)
 {
     int best = -1, best_score = 0;
@@ -76,7 +88,7 @@ int pursuit_pick(const RaceState *race, const Car *cop)
         if (!chaseable(race, i) || race->pursuit.stopped[i] != 0 || pursuit_ignores(race, i)) continue;
         const Car *car = race->cars[i];
         if (abs(nodes_ahead(race, cop, car)) >= SEEN_NODES) continue;
-        const int32_t excess = car->ai_speed - ai_police_limit(race, (uint32_t)car->node);
+        const int32_t excess = excess_of(race, car);
         if (excess <= SPEED_GRACE) continue;
         const int score = (excess >> 16) + ESCAPE_SCORE * race->pursuit.escapes[i] + (i < race->humans ? HUMAN_SCORE : 0);
         if (best < 0 || score > best_score) best = i, best_score = score;
@@ -121,6 +133,21 @@ static int32_t blocker(const RaceState *race, int32_t target)
     return best;
 }
 
+/* The patrol's place in the line behind its racer: 0 for the nearest, the lower slot of two first; -1 when it is ahead. */
+static int32_t place_behind(const RaceState *race, int32_t slot)
+{
+    const int8_t target = race->pursuit.target[slot];
+    const int32_t gap = nodes_ahead(race, race->cars[slot], race->cars[target - 1]);
+    if (gap < 0) return -1;
+    int32_t place = 0;
+    for (int32_t i = 0; i < RACE_CARS; i++) {
+        if (i == slot || race->pursuit.target[i] != target || race->cars[i] == NULL || turns(race, i)) continue;
+        const int32_t other = nodes_ahead(race, race->cars[i], race->cars[target - 1]);
+        if (other >= 0 && (other < gap || (other == gap && i < slot))) place++;
+    }
+    return place;
+}
+
 static int road_clear(const RaceState *race, const Car *cop)
 {
     for (int32_t i = 0; i < RACE_CARS; i++) {
@@ -147,6 +174,82 @@ static void let_go(RaceState *race, int32_t slot)
     if (race->cars[slot] == NULL) return;
     race->cars[slot]->flags_175 &= (uint8_t)~CHASE;
     race->cars[slot]->flags_176[0] &= (uint8_t)~SIREN;
+}
+
+static void take_up(RaceState *race, Car *cop, int32_t slot, int32_t racer)
+{
+    race->pursuit.sent[slot] = 0;
+    race->pursuit.target[slot] = (int8_t)(racer + 1);
+    race->pursuit.turning[slot] = (cop->flags_175 & ONCOMING) != 0;
+    cop->flags_175 |= CHASE;
+    cop->flags_176[0] = (uint8_t)((cop->flags_176[0] & ~WAITING) | SIREN);
+    port_log("pursuit: slot %d chases car %d\n", slot, racer);
+}
+
+/* The free patrol to call to a racer: the nearest one ahead, else the nearest behind that has not lost it; -1 for none. */
+static int32_t free_patrol(const RaceState *race, const Car *car)
+{
+    int32_t best = -1, best_ahead = 0;
+    for (int32_t i = 0; i < RACE_CARS; i++) {
+        const Car *cop = race->cars[i];
+        if (cop == NULL || !race_is_police(race, i) || !(cop->flags_51a & ACTIVE)) continue;
+        if (race->pursuit.target[i] != 0 || race->pursuit.sent[i] != 0 || race->pursuit.swing[i] != 0) continue;
+        const int32_t ahead = -nodes_ahead(race, cop, car);
+        if (ahead <= 0 && ((cop->flags_175 & ONCOMING) || ahead < -ESCAPE_NODES)) continue;
+        const int better = best < 0 || (ahead > 0 ? best_ahead <= 0 || ahead < best_ahead : best_ahead <= 0 && ahead > best_ahead);
+        if (better) best = i, best_ahead = ahead;
+    }
+    return best;
+}
+
+/* The chase's clock of a racer: at speed with patrols after it, another is called now and then. */
+static void call_patrols(RaceState *race, int32_t racer)
+{
+    int32_t after = 0, coming = 0;
+    for (int32_t i = 0; i < RACE_CARS; i++) {
+        after += race->pursuit.target[i] == racer + 1;
+        coming += race->pursuit.sent[i] == racer + 1;
+    }
+    uint16_t *const called = &race->pursuit.called[racer];
+    if (after == 0) *called = 0;
+    if (after == 0 || excess_of(race, race->cars[racer]) <= SPEED_GRACE) return;
+    if (++*called < (after + coming == 1 ? FIRST_CALL : NEXT_CALL)) return;
+    *called = 0;
+    const int32_t slot = free_patrol(race, race->cars[racer]);
+    if (slot < 0) return;
+    race->pursuit.sent[slot] = (int8_t)(racer + 1);
+    race->cars[slot]->flags_176[0] &= (uint8_t)~WAITING;
+    port_log("pursuit: slot %d called to car %d\n", slot, racer);
+}
+
+static int players_far(const RaceState *race, const Car *cop)
+{
+    for (int32_t i = 0; i < race->humans && i < RACE_CARS; i++)
+        if (race->cars[i] != NULL && abs(nodes_ahead(race, cop, race->cars[i])) < ESCAPE_NODES) return 0;
+    return 1;
+}
+
+/* A called patrol `ahead` nodes in front of the racer: towards it while far, on a road with lanes that way, then the race's way; it faces round at once and from a stand. */
+static void head_for(const RaceState *race, Car *cop, int32_t ahead)
+{
+    const uint8_t was = cop->flags_175;
+    if (!players_far(race, cop)) return;
+    if (ahead > COME_NODES && race_node(race, cop->node).flags[0] >> 4 != 0) cop->flags_175 |= ONCOMING;
+    else if (ahead > 0 && ahead <= FACE_NODES) cop->flags_175 &= (uint8_t)~ONCOMING;
+    if (cop->flags_175 != was) cop->ai_speed = 0;
+}
+
+/* A called patrol: called off when the chase is over, in it once the racer is in sight. */
+static void meet(RaceState *race, Car *cop, int32_t slot)
+{
+    const int32_t racer = race->pursuit.sent[slot] - 1;
+    const int32_t gap = chaseable(race, racer) ? nodes_ahead(race, cop, race->cars[racer]) : 0;
+    if (!chaseable(race, racer) || race->pursuit.stopped[racer] != 0 || !followed(race, (int8_t)(racer + 1)) || gap > ESCAPE_NODES)
+        race->pursuit.sent[slot] = 0;
+    else if (abs(gap) < SEEN_NODES)
+        take_up(race, cop, slot, racer);
+    else
+        head_for(race, cop, -gap);
 }
 
 /* The nearest patrol after the racer within the stop's reach, -1 for none. */
@@ -202,6 +305,7 @@ void pursuit_step(RaceState *race)
                     if (race->pursuit.target[i] == r + 1) let_go(race, i);
             continue;
         }
+        if (chaseable(race, r)) call_patrols(race, r);
         const int32_t stayer = chaseable(race, r) ? patrol_at(race, r) : -1;
         if (stayer < 0 || abs(race->cars[r]->speed) >= STOP_SPEED) {
             race->pursuit.near_ticks[r] = 0;
@@ -233,14 +337,19 @@ void pursuit_tick(RaceState *race, Car *cop, int32_t slot)
         }
         return;
     }
+    if (race->pursuit.sent[slot] != 0) {
+        meet(race, cop, slot);
+        return;
+    }
     if (race->tick < PURSUIT_QUIET_TICKS) return;
     const int racer = pursuit_pick(race, cop);
-    if (racer < 0) return;
-    race->pursuit.target[slot] = (int8_t)(racer + 1);
-    race->pursuit.turning[slot] = (cop->flags_175 & ONCOMING) != 0;
-    cop->flags_175 |= CHASE;
-    cop->flags_176[0] = (uint8_t)((cop->flags_176[0] & ~WAITING) | SIREN);
-    port_log("pursuit: slot %d chases car %d\n", slot, racer);
+    if (racer >= 0) take_up(race, cop, slot, racer);
+}
+
+static int32_t far_speed(const RaceState *race, const Car *cop, const Car *car)
+{
+    const int32_t limit = ai_police_limit(race, (uint32_t)cop->node);
+    return (car->ai_speed > limit ? car->ai_speed : limit) + FAR_MARGIN;
 }
 
 int32_t pursuit_speed(const RaceState *race, const Car *cop, int32_t slot)
@@ -249,6 +358,14 @@ int32_t pursuit_speed(const RaceState *race, const Car *cop, int32_t slot)
     const Car *car = target != 0 ? race->cars[target - 1] : NULL;
     if (target != 0 && race->pursuit.turning[slot] != 0) return 0;
     if (slot >= 0 && slot < RACE_CARS && race->pursuit.swing[slot] > 1) return 0;
+    const Car *to = car == NULL && slot >= 0 && slot < RACE_CARS && race->pursuit.sent[slot] != 0 ? race->cars[race->pursuit.sent[slot] - 1] : NULL;
+    if (to != NULL && !(cop->flags_175 & ONCOMING)) {   /* called: to meet the racer from ahead, or after it */
+        const int32_t behind = nodes_ahead(race, cop, to);
+        if (behind >= 0) return far_speed(race, cop, to);
+        if (behind < -FACE_NODES) return 0;   /* on a road with no lanes to come by it waits */
+        const int32_t block = to->ai_speed / 5 * BLOCK_FIFTHS;
+        return behind < -READY_NODES || block < FALL_BACK_SPEED ? FALL_BACK_SPEED : block;
+    }
     if (car == NULL) {   /* on patrol, either way: a chase turns the patrol the race's way (turn_round) */
         const int32_t cruise = ai_police_limit(race, (uint32_t)cop->node) / 100 * CRUISE_PERCENT;
         return cop->flags_175 & ONCOMING ? -cruise : cruise;
@@ -258,11 +375,15 @@ int32_t pursuit_speed(const RaceState *race, const Car *cop, int32_t slot)
     const int slow = abs(car->speed) < STOP_SPEED;
     if (gap < 0 && slow) return gap < -BESIDE_NODES ? -BACK_SPEED : 0;
     if (gap < 0) return blocker(race, target) == slot ? car->ai_speed / 5 * BLOCK_FIFTHS : FALL_BACK_SPEED;
-    const int32_t limit = ai_police_limit(race, (uint32_t)cop->node);
-    const int32_t far = (car->ai_speed > limit ? car->ai_speed : limit) + FAR_MARGIN;
-    if (gap >= NEAR_NODES) return far;
+    const int32_t far = far_speed(race, cop, car), place = place_behind(race, slot);
+    const int32_t off = place > 1 ? gap - (place - 1) * PLACE_NODES : gap;   /* the first two go beside the racer */
+    if (off >= NEAR_NODES) return far;
+    if (place > 1 && off <= 0) {
+        const int32_t back = off < 0 ? car->ai_speed - NEAR_MARGIN : car->ai_speed;
+        return back > 0 ? back : 0;
+    }
     if (slow && gap <= BESIDE_NODES) return car->ai_speed + gap * SLOW_MARGIN;
-    const int32_t near = car->ai_speed + NEAR_MARGIN + (far - car->ai_speed - NEAR_MARGIN) / NEAR_NODES * gap;
+    const int32_t near = car->ai_speed + NEAR_MARGIN + (far - car->ai_speed - NEAR_MARGIN) / NEAR_NODES * off;
     return slow && near < car->ai_speed + CLOSE_SPEED ? car->ai_speed + CLOSE_SPEED : near;
 }
 
@@ -276,6 +397,8 @@ const Car *pursuit_chased(const RaceState *race, const Car *cop)
 int32_t pursuit_accel(const RaceState *race, const Car *cop, int32_t accel)
 {
     const Car *car = pursuit_chased(race, cop);
+    if (car == NULL && cop->index >= 0 && cop->index < RACE_CARS && race->pursuit.sent[cop->index] != 0)
+        car = race->cars[race->pursuit.sent[cop->index] - 1];
     return car != NULL && nodes_ahead(race, cop, car) > 0 ? CHASE_ACCEL * accel : accel;
 }
 
@@ -289,6 +412,17 @@ static int32_t lane_beside(int32_t slot, int32_t racers, int32_t inner, int32_t 
     return racers > 3 ? (left ? racers - 1 : right ? racers + 1 : racers) : (right ? racers + 1 : left ? racers - 1 : racers);
 }
 
+/* The lane on the racer's other side from the patrol that leads, or the one beside as alone when that is no lane. */
+static int32_t lane_other_side(const RaceState *race, const Car *cop, const Car *car, int32_t slot, int32_t racers, int32_t inner, int32_t outer)
+{
+    for (int32_t i = 0; i < RACE_CARS; i++) {
+        if (race->pursuit.target[i] != race->pursuit.target[cop->index] || race->cars[i] == NULL || turns(race, i) || place_behind(race, i) != 0) continue;
+        const int32_t to = race->cars[i]->road_lateral < car->road_lateral ? racers + 1 : racers - 1;
+        if (to > inner && to < outer) return to;
+    }
+    return lane_beside(slot, racers, inner, outer);
+}
+
 void pursuit_lanes(const RaceState *race, const Car *cop, int32_t slot, int32_t racers, int32_t inner, int32_t outer, int32_t wish[3])
 {
     const Car *car = pursuit_chased(race, cop);
@@ -297,8 +431,10 @@ void pursuit_lanes(const RaceState *race, const Car *cop, int32_t slot, int32_t 
     int32_t to;
     if (car->ai_speed < 0 || (gap < 0 && blocker(race, race->pursuit.target[cop->index]) != cop->index))
         to = slot == racers ? lane_beside(slot, racers, inner, outer) : slot;   /* out of its way */
-    else if (gap >= 0 && gap < BESIDE_LANE_NODES)
+    else if (gap >= 0 && gap < BESIDE_LANE_NODES && place_behind(race, cop->index) == 0)
         to = lane_beside(slot, racers, inner, outer);
+    else if (gap >= 0 && gap < BESIDE_LANE_NODES && place_behind(race, cop->index) == 1)
+        to = lane_other_side(race, cop, car, slot, racers, inner, outer);
     else
         to = racers;
     wish[to < slot ? 0 : to > slot ? 2 : 1] += LANE_PULL;

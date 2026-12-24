@@ -318,13 +318,6 @@ static int player_crash(Car *car, RaceState *race, RigidBody *b, const CrashRoad
     return 0;
 }
 
-/* port (pursuit): with several patrols a tumbling one gives up its own chase alone */
-static void call_off(Car *car, RaceState *race)
-{
-    if (race->cops > 1) car->flags_175 &= (uint8_t)~4;
-    else ai_release_cops(race, 0);
-}
-
 /* A computer car (or a player's car in a light crash): handed to model 5
  * once upright or out of the players' sight (returns 1), else the count
  * starts again while it tumbles. */
@@ -335,7 +328,7 @@ static int computer_crash(Car *car, RaceState *race, RigidBody *b, const CrashRo
     if (rolled || (b->countdown == 0 && (up > UPRIGHT || !ai_human_near(race, car)))) {
         rm_set_up(b->matrix, r->up);
         if (race->cops > 1 && (car->flags_174 & AI_COP) && car->index >= 0 && car->index < RACE_CARS) race->pursuit.rolled[car->index] = 0;
-        if (car->flags_174 & AI_COP) call_off(car, race);
+        if (car->flags_174 & AI_COP) ai_release_cop(race, car, 0);
         car_set_body(car, b);
         car_crash_end(car, race, PHYSICS_MODEL_5);
         car_get_body(car, b);
@@ -345,7 +338,7 @@ static int computer_crash(Car *car, RaceState *race, RigidBody *b, const CrashRo
         b->countdown -= 1;
         if (!all_still(b) || !lying(up)) {
             b->countdown = (b->countdown & 3) + RETRY_TICKS;
-            if (car->flags_174 & AI_COP) call_off(car, race);
+            if (car->flags_174 & AI_COP) ai_release_cop(race, car, 0);
         }
     }
     if (b->extents[2] > LONG_BODY && car->crashed_hard == 0) {

@@ -174,6 +174,12 @@ void ai_release_cops(RaceState *race, int32_t clear_flag)
     race->unknown_4c5cd8 = 0;
 }
 
+void ai_release_cop(RaceState *race, Car *cop, int32_t clear_flag)
+{
+    if (race->cops > 1) cop->flags_175 &= (uint8_t)~4;
+    else ai_release_cops(race, clear_flag);
+}
+
 /* 0046aab0: how fast a car placed behind the zone's car goes, by that
  * car's own speed. */
 int32_t ai_leader_speed(const Car *car, const RaceState *race)

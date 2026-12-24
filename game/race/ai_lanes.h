@@ -32,6 +32,9 @@ int ai_view_zone(const RaceState *race, int32_t node);
 /* 0046a5fc: ends the police chase; `clear_flag` also clears the police
  * car's flag in +0x176 bit 3. */
 void ai_release_cops(RaceState *race, int32_t clear_flag);
+/* port (pursuit): the same for what befell the police car `cop`; with
+ * several patrols it gives up its own chase alone. */
+void ai_release_cop(RaceState *race, Car *cop, int32_t clear_flag);
 
 /* 0046e480: every computer car out of the player's view, crashed or the
  * police car is placed again (traffic), or settled on the road (racers). */
