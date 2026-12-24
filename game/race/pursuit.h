@@ -13,7 +13,7 @@ int pursuit_ignores(const RaceState *race, int32_t racer);
 int pursuit_pick(const RaceState *race, const Car *cop);
 /* The patrol in slot takes a racer up, or loses the one it follows. */
 void pursuit_tick(RaceState *race, Car *cop, int32_t slot);
-/* Once a tick: who is slow next to its patrol gets stopped and ticketed, the holds run down, the ticket past the laps' count arrests. */
+/* Once a simulation step, thirty a second: who is slow next to its patrol gets stopped and ticketed, the holds run down, the ticket past the laps' count arrests. */
 void pursuit_step(RaceState *race);
 /* 1 while the racer is stopped by a patrol, or arrested. */
 int pursuit_held(const RaceState *race, int32_t racer);

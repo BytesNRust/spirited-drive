@@ -4,7 +4,6 @@
 #include "game/race/ai_lanes.h"
 #include "game/race/ai_police.h"
 #include "game/race/ai_zones.h"
-#include "game/race/pursuit.h"
 #include "game/sys/fixed_math.h"
 
 enum {
@@ -253,6 +252,7 @@ static void drive_car(Car *car, RaceState *race, const uint32_t covered[RACE_CAR
         if (gap < 0) gap = -gap;
         if (race->cars[0]->horn == 1 && gap < SPIN_GAP) ai_spin_out(car, race, SPIN_KICK, SPIN_KICK, SPIN_KICK);
     }
+    const int32_t backing = race->cops > 1 && (car->flags_174 & POLICE_CAR) && !(car->flags_175 & ONCOMING) && car->ai_target_speed < 0 ? car->ai_target_speed : 0;
     ai_weigh_lanes(car, first, second, wish);
     if ((car->flags_175 & ONCOMING) && ahead[1] != NULL && BEHIND_FAST < ahead[1]->ai_speed) wish[2] -= BEHIND_PULL;
     if (((car->flags_174 | car->flags_175 << 8) & KEEPS_GAP) == 0 && !(car->flags_174 & POLICE_CAR) &&
@@ -263,6 +263,7 @@ static void drive_car(Car *car, RaceState *race, const uint32_t covered[RACE_CAR
     const uint32_t to = steer_for(car, race, &node, slot, wish);
     if (race->ai.unknown_358 != 0 && to != slot)
         ai_hold_lane_speed(car, race, ahead[1], (int32_t)slot, (int32_t)to, first);
+    if (backing != 0) car->ai_target_speed = backing;   /* port (pursuit): a patrol backing up to the racer it stops goes below the floor of the two calls above */
     if ((car->flags_174 & RACER) && car->progress < EARLY_PROGRESS)
         car->ai_target_speed = fx_mul_round(car->ai_target_speed, (EARLY_PROGRESS - car->progress) * EARLY_RATE + 0x10000);
 }
@@ -282,7 +283,6 @@ void ai_manager_tick(RaceState *race)
         }
     }
     if (!(race->track_flags & MANAGER_OFF)) ai_place_police(race);
-    if (race->cops > 1) pursuit_step(race);   /* port (pursuit) */
     int32_t counts[SLOTS + 1] = { 0 };          /* [8]: the original's counts reach one past, into a row it resets */
     uint32_t covered[RACE_CARS] = { 0 };     /* port guard: the original leaves gone cars' words unset; never read */
     cover_slots(race, covered, counts);

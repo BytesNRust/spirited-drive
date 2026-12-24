@@ -5,6 +5,7 @@
 #include "game/race/ai_manager.h"
 #include "game/race/car_held.h"
 #include "game/race/car_scenery.h"
+#include "game/race/pursuit.h"
 
 enum {
     SOUND_FLOOR = 0x6666,   /* the crash sound's level once its ticks run out */
@@ -64,6 +65,7 @@ void race_cars_contacts(RaceState *race)
         ai_manager_tick(race);
         race->manager_countdown = MANAGER_TICKS;
     }
+    if (race->cops > 1) pursuit_step(race);   /* port (pursuit): every step, the manager only every fourth */
     for (int32_t place = 0; place < race->car_count; place++) {
         Car *car = race->cars[race->by_node[place]];
         const int32_t end = race->segments * 4;
