@@ -123,6 +123,23 @@ def publishing(root, workspace, run):
     code, text = go("--withdraw", "dashed", "a test")
     check(code == 0 and not [n for n in held() if n.startswith("dashed")], "and it can be withdrawn", text)
 
+    # the card as the game reads it, spaces round the "="; and what Finder leaves in a folder that was opened
+    spaced = os.path.join(workspace, "tweaks", "spaced", "build")
+    os.makedirs(spaced)
+    with zipfile.ZipFile(os.path.join(spaced, "spaced-1.0.zip"), "w") as z:
+        z.writestr("mod.ini", "id = spaced\nname = Spaced\nversion = 1.0\nauthor = Ann\nlicence = CC0-1.0\n")
+    with open(os.path.join(ready, "published", ".DS_Store"), "w") as f:
+        f.write("finder")
+    code, text = go("--for-publishing", "spaced")
+    check(code == 0 and "spaced-1.0.zip" in held() and ".DS_Store" not in held(), "a card with spaces, and a .DS_Store in published", text)
+    with open(os.path.join(ready, "published", ".DS_Store"), "w") as f:
+        f.write("finder")
+    code, text = go("--withdraw", "spaced", "a test")
+    with open(os.path.join(ready, "publish.txt")) as f:
+        sheet = f.read()
+    check(code == 0 and "spaced-1.0.zip" not in held(), "it can be withdrawn", text)
+    check(".DS_S" not in sheet, "no release is asked for what is not a piece", sheet)
+
     ssl = openssl()
     if not ssl:
         print("no openssl with Ed25519: signing not tested")

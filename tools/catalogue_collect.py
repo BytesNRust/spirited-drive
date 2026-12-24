@@ -253,21 +253,20 @@ def releases(out):
         return {}
 
 
-def zip_id(path):
-    """The id the zip's own mod.ini gives (a file name does not say where the id ends and the version starts); "" with none"""
-    try:
-        with zipfile.ZipFile(path) as z:
-            cards = sorted((n for n in z.namelist() if n.lower().rsplit("/", 1)[-1] == "mod.ini"), key=len)
-            text = z.read(cards[0]).decode("utf-8", "replace") if cards else ""
-    except (OSError, zipfile.BadZipFile, RuntimeError):
-        return ""
-    return next((l[3:].strip() for l in text.splitlines() if l.startswith("id=")), "")
-
-
-def published(out):
-    """{file name in published/: the id it holds}"""
-    kept = os.path.join(out, "published")
-    return {n: zip_id(os.path.join(kept, n)) for n in sorted(os.listdir(kept))} if os.path.isdir(kept) else {}
+def published(tools, out, work):
+    """{file name in published/: the id it holds}, as the game reads each zip (catalogue_index on the folder): one reader, not two"""
+    kept, listing = os.path.join(out, "published"), os.path.join(work, "published.txt")
+    if not os.path.isdir(kept):
+        return {}
+    p = tools.index(kept, listing)
+    if p.returncode != 0:
+        raise Refused("published/ cannot be read: " + last_line(p.stderr))
+    held = {}
+    with open(listing, encoding="utf-8") as f:
+        for block in f.read().split("[entry]\n")[1:]:
+            entry = dict(line.split("=", 1) for line in block.splitlines() if "=" in line)
+            held[entry["url"].rsplit("/", 1)[1]] = entry["id"]
+    return held
 
 
 def next_index(tools, out, work, staged, withdrawn=None):
@@ -301,11 +300,11 @@ def next_index(tools, out, work, staged, withdrawn=None):
     write_sheet(out)
 
 
-def stage(out, work, without=()):
+def stage(tools, out, work, without=()):
     """A copy of what is published, less the releases of the ids in `without`"""
     staged, kept = os.path.join(work, "staged"), os.path.join(out, "published")
     os.makedirs(staged)
-    for name, ident in published(out).items():
+    for name, ident in published(tools, out, work).items():
         if ident not in without:
             shutil.copy2(os.path.join(kept, name), staged)
     return staged
@@ -323,7 +322,7 @@ def publish(a, out, work):
             gone = [l[7:] for block in f.read().split("[withdrawn]\n")[1:] for l in block.split("[entry]")[0].splitlines() if l.startswith("sha256=")]
     except OSError:
         gone = []
-    staged = stage(out, work, a.for_publishing)
+    staged = stage(tools, out, work, a.for_publishing)
     for ident in a.for_publishing:
         source, version = ready[ident]
         release = "%s-%s" % (ident, version)
@@ -347,11 +346,11 @@ def withdraw(a, out, work):
     if not reason or any(ord(c) < 32 for c in reason) or len(reason.encode()) > 200:
         raise Refused("--withdraw: the reason is one line of up to 200 bytes")
     kept = os.path.join(out, "published")
-    listed = [n for n, held in published(out).items() if held == ident]
+    tools = Tools(a, work)
+    listed = [n for n, held in published(tools, out, work).items() if held == ident]
     if not listed:
         raise Refused("--withdraw: %s is not published" % ident)
-    tools = Tools(a, work)
-    next_index(tools, out, work, stage(out, work, [ident]), (ident, digest(os.path.join(kept, listed[0])), reason))
+    next_index(tools, out, work, stage(tools, out, work, [ident]), (ident, digest(os.path.join(kept, listed[0])), reason))
 
 
 def write_sheet(out):
@@ -361,7 +360,7 @@ def write_sheet(out):
     lines = ["# 1. Sign (KEY is the catalogue's private key file; it stays on your computer):",
              "sh %s/catalogue_sign.sh KEY %s" % (shlex.quote(here), shlex.quote(out)), "",
              "# 2. One release for each piece, with the catalogue's account (one already there is left as it is):", "cd %s" % shlex.quote(out)]
-    for name in sorted(os.listdir(os.path.join(out, "published"))):
+    for name in sorted(n for n in os.listdir(os.path.join(out, "published")) if n.endswith(".zip") and not n.startswith(".")):
         tag = shlex.quote(name[:-4])
         lines.append("gh release view %s -R %s >/dev/null 2>&1 || gh release create %s published/%s -R %s --title %s --notes ''"
                      % (tag, repository, tag, shlex.quote(name), repository, tag))
