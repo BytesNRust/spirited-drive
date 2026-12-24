@@ -30,10 +30,16 @@ static void from_cell(const ProvenanceRow &r)
 void zip_dialog(App *a)
 {
     static const char *const TITLE = "What the zip holds";
-    const bool writing = a->zip_ask == APP_ZIP_WRITING;
-    if ((a->zip_ask == APP_ZIP_ASKING || writing) && !ImGui::IsPopupOpen(TITLE)) ImGui::OpenPopup(TITLE);
+    const bool writing = a->zip_ask == APP_ZIP_WRITING, preparing = a->zip_ask == APP_ZIP_BUILDING;
+    if ((a->zip_ask == APP_ZIP_ASKING || writing || preparing) && !ImGui::IsPopupOpen(TITLE)) ImGui::OpenPopup(TITLE);
     ImGui::SetNextWindowPos(ImGui::GetMainViewport()->GetCenter(), ImGuiCond_Always, ImVec2(0.5f, 0.5f));   // a long list would push Write zip off the screen
     if (!ImGui::BeginPopupModal(TITLE, nullptr, ImGuiWindowFlags_AlwaysAutoResize | ImGuiWindowFlags_NoSavedSettings)) return;
+    if (preparing) {   // the build and the table: nothing to answer yet
+        ImGui::Text("%s %c", a->zip_compare ? "Comparing with the CD..." : "Preparing the zip...", "|/-\\"[static_cast<int>(ImGui::GetTime() * 8.0) & 3]);
+        ui_probe("zip_preparing");
+        ImGui::EndPopup();
+        return;
+    }
     if (a->zip_ask != APP_ZIP_ASKING && !writing) ImGui::CloseCurrentPopup();
     // a whole track has more files than the screen has rows: the list scrolls, and Write zip stays in view
     ImGui::SetNextWindowSizeConstraints(ImVec2(0, 0), ImVec2(FLT_MAX, ImGui::GetMainViewport()->Size.y * 0.55f));

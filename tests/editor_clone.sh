@@ -97,6 +97,13 @@ done
 grep -qx "version=0.1.1" "$ws/tracks/alps/mod.ini" || fail "the kit's card did not keep the version"
 [ -f "$ws/tracks/alps/build/alps.zip" ] || fail "no build/alps.zip for Install and Drive"
 
+# a whole track on a slow disk: Deliver > Zip builds it and makes the table with the window drawing
+TNFS_JOB_SLOW_MS=4000 TNFS_STATUS_STALLS=1 "$editor" "$ws/tracks/alps" --user "$work/u" --cd "$repo/original" --port-data "$repo/data" --frames 6 \
+    --steps "ui-click:deliver,patience:120,ui-click:track_build,ui-hover:zip_preparing,0.5,ui-click:zip_cancel,print-messages" >"$work/log" 2>&1 || fail "Zip of a whole track over a slow disk: $(tail -5 "$work/log")"
+grep -q '^message [0-9]*: zip: [0-9]* files' "$work/log" || fail "no table after Deliver > Zip of a whole track over a slow disk: $(tail -5 "$work/log")"
+# newest first: what is above "preparing the zip..." came while the table was made (the project's opening is below it)
+sed -n '/preparing the zip/q;p' "$work/log" | grep -qE "stopped( the window)? for ([4-9]|[1-9][0-9])" && fail "the window stopped drawing while the whole track's table was made: $(grep stopped "$work/log")"
+
 # a card written by hand ("version = 0.1") gets the version too; a kit that no longer says which of the game's tracks it was made from gets no zip to share (every file would count as its own, the CD's whole)
 mkdir "$work/ws2"
 kit="$work/ws2/tracks/alps"

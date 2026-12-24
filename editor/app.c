@@ -745,13 +745,19 @@ int app_build_files(App *a)
     return car_kit_open(a) && app_build_car(a, 1);
 }
 
+int app_build_ready(App *a)
+{
+    if (app_install_busy(a) || car_race_installing(&a->race)) return set_status(a, "build: the game is installing the package: wait for it to end"), 0;   /* it reads the zip */
+    if (app_light_here(a) && light_track_session_dirty(&a->light.session) && !app_light_save(a)) return set_status(a, a->light.error), 0;   /* the piece holds the light as the panel shows it */
+    return 1;
+}
+
 int app_build(App *a)
 {
     char why[APP_MSG], zip[APP_PATH];
     if (car_kit_open(a)) return app_build_car(a, 0);
     if (a->kind != APP_KIND_KIT && a->kind != APP_KIND_IMPORT && !app_track_open(a)) return 0;
-    if (app_install_busy(a) || car_race_installing(&a->race)) return set_status(a, "build: the game is installing the package: wait for it to end"), 0;   /* it reads the zip */
-    if (app_light_here(a) && light_track_session_dirty(&a->light.session) && !app_light_save(a)) return set_status(a, a->light.error), 0;   /* the piece holds the light as the panel shows it */
+    if (!app_build_ready(a)) return 0;
     if (a->kind == APP_KIND_KIT) return app_kit_build(a);
     if (a->kind == APP_KIND_IMPORT) return app_import_build(a);
     if (!build_project(a->dir, &a->project, &a->trace, zip, sizeof zip, why, sizeof why)) {

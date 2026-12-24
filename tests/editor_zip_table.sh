@@ -70,6 +70,12 @@ echo "$out" | grep -q '^reveal: .*/build/car-supra-[0-9.]*\.zip$' || fail "Show 
 grep -q '^packed=car-supra-.*\.zip$' "$kit/studio/check.ini" || fail "Write zip is not recorded for the Library: $(cat "$kit/studio/check.ini" 2>&1)"
 grep -q '^problems=' "$kit/studio/check.ini" || fail "the check of the build after Write zip is not recorded: $(cat "$kit/studio/check.ini" 2>&1)"
 
+# a slow disk (4 s more to make the table): Deliver > Zip leaves the window drawing, its dialog saying so, until the table is up
+rm -f "$kit/build/"*.zip
+out=$(TNFS_JOB_SLOW_MS=4000 TNFS_STATUS_STALLS=1 run --window 1280x800 --frames 10 "$kit" --steps ui-click:deliver,ui-click:build,ui-hover:zip_preparing,0.5,ui-click:zip_write,print-messages 2>&1) || fail "Deliver > Zip over a slow disk: $out"
+ls "$kit/build/"car-supra-*.zip >/dev/null 2>&1 || fail "no zip after Deliver > Zip over a slow disk: $out"
+echo "$out" | grep -qE "stopped( the window)? for ([4-9]|[1-9][0-9])" && fail "the window stopped drawing while the zip's table was made: $(echo "$out" | grep stopped)"
+
 # each kind of "From" has its own "(?)", which says what the zip does with such a file
 out=$(run --window 1280x800 --frames 10 "$kit" --steps zip-ask,print-zip,ui-tip:zip_from_own,ui-tip:zip_from_cd,ui-tip:zip_from_patched 2>&1) || fail "the \"(?)\" of the table: $out"
 echo "$out" | grep -q '^ui tip: zip_from_own: Your own file' || fail "no help on a file of your own: $(echo "$out" | grep '^ui tip')"
@@ -138,11 +144,5 @@ out=$("$editor" --workspace "$ws" --user "$work/old" --cd "$repo/original" --por
 echo "$out" | grep -qE '^panel [0-9]+: Changes: open, .*, docked$' || fail "Changes is loose over a saved layout: $(echo "$out" | grep '^panel')"
 
 rm -f "$kit/build/"*.zip
-# a slow disk (writing takes 4 s more): the dialog's Write zip leaves the window drawing while the zip is made
-out=$(TNFS_JOB_SLOW_MS=4000 TNFS_STATUS_STALLS=1 run --frames 10 "$kit" --steps zip-ask,ui-click:zip_write,patience:120,print-messages 2>&1) || fail "Zip written over a slow disk: $out"
-ls "$kit/build/"car-supra-*.zip >/dev/null 2>&1 || fail "no zip to share was written: $out"
-echo "$out" | grep -qE "stopped( the window)? for ([4-9]|[1-9][0-9])" && fail "the window stopped drawing while the zip was written: $out"
-rm -f "$kit/build/"*.zip
-
 [ "$failures" = 0 ] || exit 1
 echo "ok: the zip's table, Write zip and a CD that lacks a file"
