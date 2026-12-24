@@ -8,7 +8,7 @@ enum {
     TURNING = 0x1999,           /* +0x68 from which the wheels turn */
     ALTERNATE = 0xa0000,        /* below it frames 1 and 2 alternate each call */
     FAST = 0x1e0000,            /* above it frame 3 */
-    MOVED = 0x1998,             /* |dx| + |dy| above it: the car moved */
+    MOVED = 0x1998,             /* |dx| + |dz| above it: the car moved (the original adds the height, not z: on a level road along z its front wheels stood still) */
     SLIDING = 1,                /* tyre flags (0042fb88) */
     PAST_GRIP = 2,
     FRAME_STILL = 0,
@@ -63,19 +63,19 @@ void car_wheel_frames(Car *car, RaceState *race, CarBindTexture bind, void *user
     const int32_t speed = magnitude(car->local_velocity_z);
     const int32_t frame = speed <= FAST ? turning_frame(race, speed) : FRAME_BLUR;
     const int32_t dx = (int32_t)((uint32_t)race->wheel_last_x - (uint32_t)car->x);
-    const int32_t dy = (int32_t)((uint32_t)race->wheel_last_y - (uint32_t)car->y);
+    const int32_t dz = (int32_t)((uint32_t)race->wheel_last_z - (uint32_t)car->z);
     int32_t front = frame;
     if (car->model == 1 || car->model == 10) {
         front = sliding_frame(car->tyre_flags_front, frame);
     } else if (!(car->tyre_flags_front & SLIDING) &&
-               (int32_t)((uint32_t)magnitude(dy) + (uint32_t)magnitude(dx)) > MOVED) {
+               (int32_t)((uint32_t)magnitude(dz) + (uint32_t)magnitude(dx)) > MOVED) {
         if (car->tyre_flags_front & PAST_GRIP) front = FRAME_BLUR;
     } else {
         front = FRAME_STILL;
     }
     const int32_t rear = sliding_frame(car->tyre_flags_rear, frame);
     race->wheel_last_x = car->x;
-    race->wheel_last_y = car->y;
+    race->wheel_last_z = car->z;
     if (front != car->front_frame) {
         bind(user, car->body_object, car->front_tyres, frame_word(car, front));
         car->front_frame = front;
