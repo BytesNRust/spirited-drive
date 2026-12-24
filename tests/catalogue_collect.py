@@ -36,6 +36,118 @@ def piece(workspace, kind, ident, name=None, card="author=Ann\nlicence=CC0-1.0\n
             z.writestr(path, data)
 
 
+def openssl():
+    """An openssl that signs with Ed25519 (macOS's own does not); "" with none"""
+    for name in (os.environ.get("OPENSSL"), "openssl", "/usr/local/bin/openssl", "/opt/homebrew/bin/openssl"):
+        if not name:
+            continue
+        try:
+            p = subprocess.run([name, "genpkey", "-algorithm", "ed25519"], capture_output=True)
+        except OSError:
+            continue
+        if p.returncode == 0:
+            return name
+    return ""
+
+
+def publishing(root, workspace, run):
+    """--for-publishing: what was published stays in the index, a changed piece needs a new version, a withdrawn one leaves; then the owner's
+    signing step, with a key made here"""
+    ready = os.path.join(root, "publish")
+
+    def go(*extra):
+        return run(*extra, to=ready)
+
+    def index():
+        with open(os.path.join(ready, "index.txt")) as f:
+            return f.read()
+
+    def held():
+        return sorted(os.listdir(os.path.join(ready, "published")))
+
+    piece(workspace, "tweaks", "first", "first-1.0.zip")
+    piece(workspace, "tweaks", "second", "second.zip")
+    os.makedirs(os.path.join(workspace, "tweaks", "second", "studio"))
+    with open(os.path.join(workspace, "tweaks", "second", "studio", "check.ini"), "w") as f:
+        f.write("packed=second.zip\n")
+    code, text = go("--for-publishing", "first")
+    check(code == 0 and held() == ["first-1.0.zip"], "only the piece asked for is published", text)
+    check("id=first\n" in index() and "id=good\n" not in index() and "serial=1\n" in index(), "its index", index())
+    code, text = go("--for-publishing", "second")
+    check(code == 0 and held() == ["first-1.0.zip", "second-1.0.zip"], "the release's name, and the first one kept", text)
+    check("id=first\n" in index() and "id=second\n" in index() and "serial=2\n" in index(), "publishing twice keeps the first piece", index())
+    with open(os.path.join(ready, "publish.txt")) as f:
+        sheet = f.read()
+    for wanted in ("catalogue_sign.sh", "first-1.0", "second-1.0", "index.sig", "spirited-drive-garage/spirited-drive-catalogue"):
+        check(wanted in sheet, "the sheet of steps: %s" % wanted, sheet)
+
+    before = index()
+    piece(workspace, "tweaks", "first", "first-1.0.zip", files={"readme.txt": "changed\n"})
+    code, text = go("--for-publishing", "first")
+    check(code != 0 and "version" in text and index() == before, "other content under the same version", text)
+    code, text = go("--for-publishing", "anon")
+    check(code != 0 and "anon" in text and index() == before, "a piece that is not ready is not published", text)
+    code, text = go()
+    check(code != 0 and index() == before, "a plain run does not overwrite what is published", text)
+
+    with open(os.path.join(ready, "index.sig"), "w") as f:
+        f.write("old")
+    code, text = go("--withdraw", "first", "asked by its author")
+    check(code == 0 and held() == ["second-1.0.zip"], "the withdrawn piece leaves", text)
+    check("id=first\nsha256=" in index().split("[withdrawn]\n")[-1] and "reason=asked by its author\n" in index() and "serial=3\n" in index(),
+          "it is named as withdrawn", index())
+    check(not os.path.exists(os.path.join(ready, "index.sig")), "the old signature does not stay beside a new index", text)
+    code, text = go("--for-publishing", "first")
+    check(code != 0 and "version" in text, "a release already made is not made again with other content", text)
+    os.remove(os.path.join(workspace, "tweaks", "first", "build", "first-1.0.zip"))
+    piece(workspace, "tweaks", "first", "first-1.1.zip", version="1.1")
+    code, text = go("--for-publishing", "first")
+    check(code == 0 and "[withdrawn]" in index() and "version=1.1\n" in index() and "serial=4\n" in index(), "a new version after a withdrawal", text)
+
+    # a run cut before it wrote releases.txt: the zip still published says what the release holds
+    os.remove(os.path.join(ready, "releases.txt"))
+    before = index()
+    piece(workspace, "tweaks", "second", "second.zip", files={"readme.txt": "other\n"})
+    code, text = go("--for-publishing", "second")
+    check(code != 0 and "version" in text and index() == before, "other content than the published zip's, with no record", text)
+
+    # a version with a dash: updated and withdrawn like any other
+    piece(workspace, "tweaks", "dashed", "dashed-1.0-beta.zip", version="1.0-beta")
+    code, text = go("--for-publishing", "dashed")
+    check(code == 0 and "dashed-1.0-beta.zip" in held(), "a version with a dash", text)
+    newer = os.path.join(workspace, "tweaks", "dashed", "build", "dashed-1.0-beta.zip")
+    os.remove(newer)
+    piece(workspace, "tweaks", "dashed", "dashed-1.1-beta.zip", version="1.1-beta")
+    code, text = go("--for-publishing", "dashed")
+    check(code == 0 and "dashed-1.1-beta.zip" in held() and "dashed-1.0-beta.zip" not in held(), "its update takes the old one's place", text)
+    code, text = go("--withdraw", "dashed", "a test")
+    check(code == 0 and not [n for n in held() if n.startswith("dashed")], "and it can be withdrawn", text)
+
+    ssl = openssl()
+    if not ssl:
+        print("no openssl with Ed25519: signing not tested")
+        return
+    key, public = os.path.join(root, "key.pem"), os.path.join(root, "public.pem")
+    subprocess.run([ssl, "genpkey", "-algorithm", "ed25519", "-out", key], check=True, capture_output=True)
+    subprocess.run([ssl, "pkey", "-in", key, "-pubout", "-out", public], check=True, capture_output=True)
+    sign = ["sh", os.path.join(REPOSITORY, "tools", "catalogue_sign.sh"), key, ready]
+    p = subprocess.run(sign, capture_output=True, text=True, env=dict(os.environ, OPENSSL=ssl))
+    check(p.returncode != 0 and "key" in p.stderr and not os.path.exists(os.path.join(ready, "index.sig")),
+          "a key the game does not have is refused", p.stdout + p.stderr)
+    p = subprocess.run(sign, capture_output=True, text=True, env=dict(os.environ, OPENSSL=ssl, CATALOGUE_ANY_KEY="1"))
+    check(p.returncode == 0, "the signing step", p.stdout + p.stderr)
+    if p.returncode == 0:
+        with open(os.path.join(ready, "index.sig"), "rb") as f:
+            signature = f.read()
+        check(len(signature) == 76 and signature[:4] == b"SDS1", "the signature's form")
+        raw = os.path.join(root, "raw.sig")
+        with open(raw, "wb") as f:
+            f.write(signature[12:])
+        v = subprocess.run([ssl, "pkeyutl", "-verify", "-rawin", "-pubin", "-inkey", public, "-sigfile", raw, "-in", os.path.join(ready, "index.txt")],
+                           capture_output=True)
+        check(v.returncode == 0, "it signs the index's exact bytes")
+
+
 def main(tnfs, index_tool):
     with tempfile.TemporaryDirectory() as root:
         root = os.path.realpath(root)
@@ -115,6 +227,8 @@ def main(tnfs, index_tool):
         code, text = run()
         check(code != 0 and os.path.exists(os.path.join(out, "zips", "notes.txt")), "a file added to zips is left alone", text)
         os.remove(os.path.join(out, "zips", "notes.txt"))
+
+        publishing(root, workspace, run)
 
         # nothing is written inside the game's repository
         inside = os.path.join(REPOSITORY, "build", "catalogue-collect-must-not-exist")
