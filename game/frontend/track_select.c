@@ -20,7 +20,7 @@ enum {
     TIME_OF_DAY = 9, LOST_VEGAS = 8, TOURNAMENT = 3, OPPONENT_TOURNAMENT = 10, SOUND_MOVE = 0x47,
     SOUND_SELECT = 0x48, WAIT = 0x2ee0, KEY_SPACE = 0x20, KEY_ENTER = 0xd, KEY_ESCAPE = 0x1b, KEY_UP = TRACK_SELECT_KEY_UP,
     KEY_LEFT = TRACK_SELECT_KEY_LEFT, KEY_RIGHT = TRACK_SELECT_KEY_RIGHT, KEY_DOWN = TRACK_SELECT_KEY_DOWN, PATH = 0x100, TEXT = 0x28, VARIANT_X = 0xc8,
-    VARIANT_Y = 0x13c, CUP_NAME_ROOM = 18, CUP_X = 6, CUP_Y = 0x40, WEATHER_X = 6, WEATHER_VALUE_X = 0xc3, WEATHER_Y = 0x19c,
+    VARIANT_Y = 0x13c, CUP_NAME_ROOM = 18, CUP_X = 6, CUP_Y = 0x3e, WEATHER_X = 6, WEATHER_VALUE_X = 0xc3, WEATHER_Y = 0x19c,
     REVERSE_X = 0x150, REVERSE_VALUE_X = 0x1f0, CIRCUIT = 3,
     /* port (dep56): the switch rows, in the column over the track's length (the map takes the right half): Rally where the
      * variant's name was, Inverse and Mirror a row above each; the value left of the stages' segment boxes (213) */
