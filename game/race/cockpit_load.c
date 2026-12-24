@@ -191,19 +191,13 @@ static void gauge_boxes(Cockpit *c)
     c->sped_w = s16(c->sped + 4), c->sped_h = s16(c->sped + 6);
 }
 
-static int clamped(int v, int lo, int hi)
-{
-    return v > hi ? hi < lo ? lo : hi : v < lo ? lo : v;
-}
-
 /* port (radar_box.h), once, at the dashboard's load: the lights' middle to the car's X, Y, with room for the box round them */
 static void radar_move(Cockpit *c)
 {
     int left, top, right, bottom;
     cockpit_lights_bounds(c, &left, &top, &right, &bottom);
-    const int w = right - left, h = bottom - top;
-    const int dx = clamped(c->radar.x - w / 2, COCKPIT_RADAR_MARGIN, RADAR_SCREEN_W - COCKPIT_RADAR_MARGIN - w) - left;
-    const int dy = clamped(c->radar.y - h / 2, COCKPIT_RADAR_MARGIN, RADAR_SCREEN_H - COCKPIT_RADAR_MARGIN - h) - top;
+    int dx, dy;
+    radar_box_move(c->radar, left, top, right - left, bottom - top, &dx, &dy);
     for (int k = 2; k < 8; k++) c->dash_points[k].x += dx, c->dash_points[k].y += dy;
 }
 

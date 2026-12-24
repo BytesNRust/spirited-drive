@@ -24,3 +24,11 @@ int radar_box_parse(const char *value, RadarBox *out)
     *out = (RadarBox){ RADAR_AT, x, y };
     return 1;
 }
+
+static int held(int v, int lo, int hi) { return v > hi ? (hi < lo ? lo : hi) : v < lo ? lo : v; }
+
+void radar_box_move(RadarBox at, int left, int top, int w, int h, int *dx, int *dy)
+{
+    *dx = held(at.x - w / 2, RADAR_MARGIN, RADAR_SCREEN_W - RADAR_MARGIN - w) - left;
+    *dy = held(at.y - h / 2, RADAR_MARGIN, RADAR_SCREEN_H - RADAR_MARGIN - h) - top;
+}

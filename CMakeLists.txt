@@ -172,6 +172,7 @@ add_library(tnfs_core STATIC
     core/formats/mod_ini.c
     core/formats/car_pipes.c
     core/formats/radar_box.c
+    core/formats/radar_dash.c
     core/formats/mod_expand.c
     core/formats/cd_files.c
     core/formats/edition_ini.c
@@ -1289,7 +1290,7 @@ if(NOT EMSCRIPTEN AND TNFS_EDITOR)
     target_compile_definitions(tnfs_editor_core PUBLIC TNFS_RENAME_REPLACES)   # core/win_posix.h; its tests and Studio get it too
     target_link_libraries(tnfs_editor_core PUBLIC tnfs_tools tnfs_ui_kit Threads::Threads)   # tnfs_core comes with tnfs_tools
     target_compile_options(tnfs_editor_core PRIVATE ${TNFS_WARNINGS})
-    add_executable(tnfs-track-editor editor/app_new_car.c editor/wizard_popup.cpp editor/import_popup.cpp editor/import_nfs_tracks.cpp editor/nfs_import.c editor/app_physics.c editor/physics_popup.cpp editor/handling_panel.cpp editor/main.c editor/main_dialog.c editor/main_game.c editor/main_args.c editor/perf.c editor/status_bar.cpp editor/project_bar.cpp editor/step_nav.cpp editor/log_panel.cpp editor/steps.c editor/steps_at_once.c editor/edit_clipboard.cpp editor/race_look_ui.cpp editor/drive_panel.cpp editor/live_view_panel.cpp editor/zip_dialog.cpp editor/strip_panel.cpp editor/light_panel.cpp editor/light_band_panel.cpp editor/light_compare_panel.cpp editor/light_track_panel.cpp editor/light_lines_panel.cpp editor/light_rows_panel.cpp editor/light_strip_bar.cpp editor/library_thumbs.cpp editor/library_window.cpp editor/command_keys.cpp editor/art.c editor/capture.c editor/interact.c editor/app_sheet.c editor/ui.cpp editor/dock_layouts.cpp editor/main_menu.cpp editor/track_shortcuts.cpp editor/viewport.cpp editor/panels.cpp editor/gameplay_panel.cpp editor/road_key_panel.cpp editor/car_panels.cpp editor/mask_panel.cpp editor/changes_panel.cpp editor/files_panel.cpp editor/preview_panel.cpp editor/photo_view.cpp editor/model_panel.cpp editor/pipes_panel.cpp editor/model_toolbar.cpp editor/app_colour.c editor/app_points.c editor/slope_panel.cpp editor/curve_panel.cpp editor/sheet_ui.cpp editor/app_export_track.c editor/kit_panel.cpp editor/kit_scenery_panel.cpp editor/kit_art_panel.cpp editor/kit_sky_panel.cpp editor/app_track_masks.c editor/app_car_copy.c editor/track_masks_panel.cpp editor/app_tweak.c editor/app_catalogue.c launcher/catalogue_get.c editor/catalogue_panel.cpp editor/sound_listen.c editor/scenery_panel.cpp editor/tweak_pack.c editor/tweak_panel.cpp editor/settings_popup.cpp game/platform/sdl3/data_folder.c)
+    add_executable(tnfs-track-editor editor/app_new_car.c editor/wizard_popup.cpp editor/import_popup.cpp editor/import_nfs_tracks.cpp editor/nfs_import.c editor/app_physics.c editor/physics_popup.cpp editor/handling_panel.cpp editor/main.c editor/main_dialog.c editor/main_game.c editor/main_args.c editor/perf.c editor/status_bar.cpp editor/project_bar.cpp editor/step_nav.cpp editor/log_panel.cpp editor/steps.c editor/steps_at_once.c editor/edit_clipboard.cpp editor/race_look_ui.cpp editor/drive_panel.cpp editor/live_view_panel.cpp editor/zip_dialog.cpp editor/strip_panel.cpp editor/light_panel.cpp editor/light_band_panel.cpp editor/light_compare_panel.cpp editor/light_track_panel.cpp editor/light_lines_panel.cpp editor/light_rows_panel.cpp editor/light_strip_bar.cpp editor/library_thumbs.cpp editor/library_window.cpp editor/command_keys.cpp editor/art.c editor/capture.c editor/interact.c editor/app_sheet.c editor/ui.cpp editor/dock_layouts.cpp editor/main_menu.cpp editor/track_shortcuts.cpp editor/viewport.cpp editor/panels.cpp editor/gameplay_panel.cpp editor/road_key_panel.cpp editor/car_panels.cpp editor/mask_panel.cpp editor/changes_panel.cpp editor/files_panel.cpp editor/preview_panel.cpp editor/photo_view.cpp editor/model_panel.cpp editor/pipes_panel.cpp editor/radar_panel.cpp editor/model_toolbar.cpp editor/app_colour.c editor/app_points.c editor/slope_panel.cpp editor/curve_panel.cpp editor/sheet_ui.cpp editor/app_export_track.c editor/kit_panel.cpp editor/kit_scenery_panel.cpp editor/kit_art_panel.cpp editor/kit_sky_panel.cpp editor/app_track_masks.c editor/app_car_copy.c editor/track_masks_panel.cpp editor/app_tweak.c editor/app_catalogue.c launcher/catalogue_get.c editor/catalogue_panel.cpp editor/sound_listen.c editor/scenery_panel.cpp editor/tweak_pack.c editor/tweak_panel.cpp editor/settings_popup.cpp game/platform/sdl3/data_folder.c)
     target_sources(tnfs-track-editor PRIVATE editor/ui_textures.cpp)
     target_include_directories(tnfs-track-editor PRIVATE ${CMAKE_SOURCE_DIR})
     target_link_libraries(tnfs-track-editor PRIVATE tnfs_editor_core tnfs_ui_kit SDL3::SDL3 imgui Threads::Threads)
@@ -2089,6 +2090,8 @@ if(NOT EMSCRIPTEN)
         set_tests_properties(editor_catalogue_window PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 600)
         add_test(NAME editor_car_pipes COMMAND sh ${CMAKE_SOURCE_DIR}/tests/editor_car_pipes.sh $<TARGET_FILE:tnfs-track-editor> ${CMAKE_SOURCE_DIR})   # a kit car's exhaust pipes placed and written to mod.ini
         set_tests_properties(editor_car_pipes PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 300)
+        add_test(NAME editor_car_radar COMMAND sh ${CMAKE_SOURCE_DIR}/tests/editor_car_radar.sh $<TARGET_FILE:tnfs-track-editor> ${CMAKE_SOURCE_DIR})   # a kit car's radar detector placed on the dash and written to mod.ini
+        set_tests_properties(editor_car_radar PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 300)
         add_test(NAME editor_car_licence COMMAND sh ${CMAKE_SOURCE_DIR}/tests/editor_car_licence.sh $<TARGET_FILE:tnfs-track-editor> ${CMAKE_SOURCE_DIR})   # the licence picked on a kit car's card reaches mod.ini
         set_tests_properties(editor_car_licence PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 300)
         add_test(NAME editor_files_panel COMMAND sh ${CMAKE_SOURCE_DIR}/tests/editor_files_panel.sh $<TARGET_FILE:tnfs-track-editor> ${CMAKE_SOURCE_DIR})
@@ -3033,6 +3036,11 @@ foreach(name wheel_forces replay_fine fine_queue fine_steer added_gallery_tints 
     target_link_libraries(test_cockpit_radar PRIVATE tnfs_game)
     target_compile_options(test_cockpit_radar PRIVATE ${TNFS_WARNINGS})
     add_test(NAME cockpit_radar COMMAND test_cockpit_radar)
+    add_executable(test_radar_dash tests/test_radar_dash.c)
+    target_include_directories(test_radar_dash PRIVATE game .)
+    target_link_libraries(test_radar_dash PRIVATE tnfs_game)
+    target_compile_options(test_radar_dash PRIVATE ${TNFS_WARNINGS})
+    add_test(NAME radar_dash COMMAND test_radar_dash)
     add_executable(test_drive_interp tests/test_drive_interp.c game/viewer/drive_interp.c)
     target_include_directories(test_drive_interp PRIVATE game)
     target_link_libraries(test_drive_interp PRIVATE tnfs_game)

@@ -3,7 +3,7 @@
 #ifndef TNFS_RADAR_BOX_H
 #define TNFS_RADAR_BOX_H
 
-enum { RADAR_TEXT_MAX = 16, RADAR_SCREEN_W = 640, RADAR_SCREEN_H = 480 };
+enum { RADAR_TEXT_MAX = 16, RADAR_SCREEN_W = 640, RADAR_SCREEN_H = 480, RADAR_MARGIN = 4 };   /* the margin: the box round moved lights */
 typedef enum { RADAR_DASH, RADAR_OFF, RADAR_AT } RadarKind;
 
 typedef struct {
@@ -13,5 +13,7 @@ typedef struct {
 
 /* 1 and *out when `value` is a value; 0 and *out untouched when not */
 int radar_box_parse(const char *value, RadarBox *out);
+/* how far lights of w x h at left, top move so that their middle is at `at`'s X,Y, the box round them kept on the screen */
+void radar_box_move(RadarBox at, int left, int top, int w, int h, int *dx, int *dy);
 
 #endif

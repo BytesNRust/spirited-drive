@@ -173,6 +173,30 @@ static void check_what_the_author_wrote_stays(void)
     car_edit_free(e);
 }
 
+/* port: the card's radar_detector (formats/radar_box.h): read, written, taken off; one that is no value blocks Save */
+static void check_radar(void)
+{
+    CarEdit *e = open_card(KIT);
+    CarEditProblem p[CE_PROBLEMS_MAX];
+    char why[200];
+    CHECK_EQ_INT(car_edit_set(e, CE_RADAR, "300,200"), 1);
+    CHECK_EQ_INT(problems(e, p), 0);
+    CHECK_EQ_INT(car_edit_save(e, why, sizeof why), 1);
+    CarEdit again;
+    memset(&again, 0, sizeof again);
+    CHECK_EQ_INT(car_edit_open(&again, path, why, sizeof why), 1);
+    CHECK(strcmp(again.now.value[CE_RADAR], "300,200") == 0);
+    car_edit_free(&again);
+    CHECK_EQ_INT(car_edit_set(e, CE_RADAR, "700,1"), 1);
+    CHECK(has_problem(p, problems(e, p), CE_RADAR));
+    CHECK_EQ_INT(car_edit_set(e, CE_RADAR, ""), 1);
+    CHECK_EQ_INT(car_edit_save(e, why, sizeof why), 1);
+    CHECK_EQ_INT(car_edit_open(&again, path, why, sizeof why), 1);
+    CHECK(again.now.value[CE_RADAR][0] == '\0');
+    car_edit_free(&again);
+    car_edit_free(e);
+}
+
 static void check_undo_and_redo(void)
 {
     CarEdit *e = open_card(KIT);
@@ -495,6 +519,7 @@ int main(void)
     check_save_changes_only_what_changed();
     check_police_box();
     check_what_the_author_wrote_stays();
+    check_radar();
     check_undo_and_redo();
     check_colors();
     check_problems();

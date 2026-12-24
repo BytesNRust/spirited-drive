@@ -3,6 +3,7 @@
 #include "status_bar.h"
 #include "panels.h"
 #include "help_marker.h"
+#include "radar_panel.h"
 #include "ui_probe.h"
 
 extern "C" {
@@ -330,15 +331,17 @@ void preview_panel(App *a, SDL_Renderer *ren)
     if (ImGui::Begin(PANEL_PREVIEW)) {
         const ExportCar *own = car_race_original_of(&a->car);
         const bool drivable = !a->car.masks_only && own != nullptr && own->kind == EXPORT_DRIVABLE;   // a car with a cockpit
-        if (drivable) {
+        const bool added = !a->car.masks_only && a->car.info.dash_from[0] != '\0' && !app_car_is_original(a);   // the game reads an added car's own radar detector
+        if (drivable || added) {
             if (ImGui::RadioButton("Textures", !a->preview_dash)) a->preview_dash = 0;
             ui_probe("preview_textures");
             ImGui::SameLine();
             if (ImGui::RadioButton("Dash", a->preview_dash != 0)) a->preview_dash = 1;
             ui_probe("preview_dash");
         }
-        if (drivable && a->preview_dash) {
-            dash_view(a, ren);
+        if ((drivable || added) && a->preview_dash) {
+            if (added) radar_view(a, ren);
+            else dash_view(a, ren);
             ImGui::End();
             return;
         }
