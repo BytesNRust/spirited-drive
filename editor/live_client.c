@@ -19,19 +19,27 @@ static void nap(int ms) { usleep((useconds_t)ms * 1000); }
 enum { STOP_WAIT_MS = 2000 };
 
 /* the game's environment: the caller's without TNFS_* and SDL_* (a variable of the person's cannot change the view), with no window and no sound */
-static char **environment(char *const *base, char *stage)
+static char **environment(char *const *base, char *stage, const LiveConditions *conditions)
 {
-    static char *const own[] = { "SDL_VIDEO_DRIVER=dummy", "SDL_AUDIO_DRIVER=dummy", "SDL_AUDIODRIVER=dummy" };
+    /* always said: without them the game takes the person's own time and weather, and the morning art */
+    static char *const times[] = { "TNFS_LIGHT_TIME=day", "TNFS_LIGHT_TIME=dawn", "TNFS_LIGHT_TIME=dusk", "TNFS_LIGHT_TIME=night" };
+    static char *const weathers[] = { "TNFS_WEATHER=clear", "TNFS_WEATHER=fog", "TNFS_WEATHER=rain", "TNFS_WEATHER=storm" };
+    static char *const rally[] = { "TNFS_RALLY=1", "TNFS_RALLY_ART=1" };
+    static char *const own[] = { "TNFS_MIDDAY=1", "SDL_VIDEO_DRIVER=dummy", "SDL_AUDIO_DRIVER=dummy", "SDL_AUDIODRIVER=dummy" };
     const size_t owned = sizeof own / sizeof *own;
     size_t n = 0;
     while (base != NULL && base[n] != NULL) ++n;
-    char **const envp = malloc((n + owned + 2) * sizeof *envp);
+    char **const envp = malloc((n + owned + 7) * sizeof *envp);
     if (envp == NULL) return NULL;
     size_t kept = 0;
     for (size_t i = 0; i < n; ++i)
         if (strncmp(base[i], "TNFS_", 5) != 0 && strncmp(base[i], "SDL_", 4) != 0) envp[kept++] = base[i];
     for (size_t i = 0; i < owned; ++i) envp[kept++] = own[i];
     if (stage != NULL) envp[kept++] = stage;
+    envp[kept++] = times[conditions->time & 3];
+    envp[kept++] = weathers[conditions->weather & 3];
+    if (conditions->mirror) envp[kept++] = "TNFS_MIRROR=1";
+    if (conditions->rally) envp[kept++] = rally[0], envp[kept++] = rally[1];
     envp[kept] = NULL;
     return envp;
 }
@@ -71,7 +79,7 @@ int live_client_start(LiveClient *c, const LiveClientSetup *s, char *const *base
     argv[n] = NULL;
     char stage[32];
     snprintf(stage, sizeof stage, "TNFS_DRIVE_STAGE=%d", s->stage);
-    char **const envp = environment(base, s->stage > 0 ? stage : NULL);
+    char **const envp = environment(base, s->stage > 0 ? stage : NULL, &s->conditions);
     int started = 0;
     if (envp == NULL) snprintf(why, why_cap, "out of memory");
     else started = proc_start_input(&c->run, argv, envp, NULL, why, why_cap);

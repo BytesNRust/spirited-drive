@@ -4,6 +4,7 @@
 #include "car_race.h"
 #include "drive_session.h"
 
+#include <dirent.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -38,6 +39,22 @@ static void failed(LiveView *v, const char *why)
     snprintf(v->why, sizeof v->why, "%s", why);
 }
 
+/* 1 when the piece installed has rally art (NTRACKFM/<STEM>n_R01.FAM), as the game's track page asks before it offers Rally */
+static int has_rally_art(const LiveView *v)
+{
+    static const char END[] = "_R01.FAM";
+    char dir[sizeof v->user + sizeof v->id + 32];
+    snprintf(dir, sizeof dir, "%s/mods/%s/SIMDATA/NTRACKFM", v->user, v->id);
+    DIR *d = opendir(dir);
+    int found = 0;
+    for (const struct dirent *e; !found && d != NULL && (e = readdir(d)) != NULL;) {
+        const size_t len = strlen(e->d_name);
+        found = len >= sizeof END && strcmp(e->d_name + len - (sizeof END - 1), END) == 0;
+    }
+    if (d != NULL) closedir(d);
+    return found;
+}
+
 static void installing(LiveView *v)
 {
     if (install_job_poll(&v->install)) return;
@@ -45,7 +62,10 @@ static void installing(LiveView *v)
         failed(v, v->install.why);
         return;
     }
-    const LiveClientSetup setup = { v->game, v->data, v->user, NULL, v->id, v->stage, v->car };
+    v->rally_art = has_rally_art(v);
+    if (!v->rally_art) v->conditions.rally = 0;
+    const LiveClientSetup setup = { v->game, v->data, v->user, NULL, v->id, v->stage, v->car, v->conditions };
+    v->sent_time = v->conditions.time;
     char why[sizeof v->why] = "";
     DriveSession session;   /* the edition that names the piece: without it the game has no track of that id */
     memset(&session, 0, sizeof session);

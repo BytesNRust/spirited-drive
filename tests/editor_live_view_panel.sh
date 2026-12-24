@@ -62,4 +62,20 @@ run "$ws/tracks/loop" --steps 'ui-click:step_Light,patience:5,ui-click:time_C,pa
 dusk=$(sed -n 's/^live: //p' "$work/log")
 case $dusk in "running picture=1 "*" time=2 "*) ;; *) fail "dusk chosen in Track light: $dusk" ;; esac
 
+# the time, the weather and the mirror of the window itself (Rally is shaded, the track has no art for it): the point selected stays through each new start; mirrored, a drag to the right turns the camera the other way on the road
+run "$ws/tracks/loop" --steps 'ui-focus:Live view,patience:5,ui-click:live_start,live-wait,row:8,live-wait,ui-span:live_picture,0.3,0.45,live-wait,live-print,ui-click:live_mirror,patience:5,live-wait,ui-span:live_picture,0.3,0.45,live-wait,live-print,ui-click:live_weather,patience:5,ui-click:live_weather_2,patience:5,live-wait,live-print,ui-click:live_rally,patience:5,live-wait,live-print,ui-click:live_time,patience:5,ui-click:live_time_3,patience:5,live-wait,live-print' \
+    || fail "Live view's conditions: $(tail -5 "$work/log")"
+sed -n 's/^live: //p' "$work/log" > "$work/conditions"
+{ read -r plain; read -r mirrored; read -r rain; read -r rally; read -r night; } < "$work/conditions"
+node=$(echo "$plain" | sed -n 's/.* \(node=[^ ]*\) .*/\1/p')
+[ "$node" != node=0 ] || fail "the point selected: $plain"
+case $plain in "running picture=1 "*" time=0 "*" weather=0 mirror=0 rally=0 "*) ;; *) fail "it starts at day, clear: $plain" ;; esac
+case $mirrored in "running picture=1 "*" $node "*" weather=0 mirror=1 rally=0 "*) ;; *) fail "mirrored: $mirrored" ;; esac
+case $rain in "running picture=1 "*" $node "*" weather=2 mirror=1 rally=0 "*) ;; *) fail "rain: $rain" ;; esac
+case $rally in "running picture=1 "*" $node "*" weather=2 mirror=1 rally=0 "*) ;; *) fail "a track with no rally art has no Rally: $rally" ;; esac
+case $night in "running picture=1 "*" $node time=3 "*" weather=2 mirror=1 rally=0 "*) ;; *) fail "night: $night" ;; esac
+off_road() { yaw=$(echo "$1" | sed -n 's/.* yaw=\([^ ]*\) .*/\1/p'); echo $(( (yaw - $(heading "$1") + 720) % 360 )); }
+[ "$(off_road "$plain")" -gt 2 ] && [ "$(off_road "$plain")" -lt 180 ] || fail "a drag to the right: $plain"
+[ "$(off_road "$mirrored")" -gt 180 ] && [ "$(off_road "$mirrored")" -lt 358 ] || fail "a drag to the right, mirrored: $mirrored"
+
 exit $failures

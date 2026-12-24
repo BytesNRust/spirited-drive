@@ -75,7 +75,7 @@ int drive_field_init(RaceField *field, const char *name, int racers, int race_ty
     }
     field->seed = seed;
     field->track_flags = flags;
-    field->mirrored = drive_menus_on ? drive_menus.variant_m != 0 : 0;  /* 004fbad8 / 004fbadc: the cheats' and track select's */
+    field->mirrored = drive_menus_on ? drive_menus.variant_m != 0 : getenv("TNFS_MIRROR") != NULL;  /* 004fbad8 / 004fbadc: the cheats' and track select's */
     return racers;
 }
 

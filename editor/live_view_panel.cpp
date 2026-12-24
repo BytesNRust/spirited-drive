@@ -66,6 +66,48 @@ void car_place(App *a)
     ImGui::EndDisabled();
 }
 
+// what the track is shown in: the time changes at once, the others start the view again at the same point
+void conditions(App *a)
+{
+    static const char *const TIMES[] = { "Day", "Dawn", "Dusk", "Night" };   // LIGHT_TIME_*'s order
+    static const int SHOWN[] = { 1, 0, 2, 3 };                               // the list's: dawn first
+    static const char *const WEATHERS[] = { "Clear", "Fog", "Rain", "Storm" };
+    LiveConditions c = a->live_conditions;
+    char probe[24];
+    bool changed = false;
+    ImGui::SetNextItemWidth(110.0f);
+    const bool times = ImGui::BeginCombo("##live_time", TIMES[c.time & 3]);
+    if (!times) ui_probe("live_time");
+    for (int i = 0; times && i < 4; ++i) {
+        if (ImGui::Selectable(TIMES[SHOWN[i]], SHOWN[i] == c.time)) c.time = SHOWN[i], changed = true;
+        snprintf(probe, sizeof probe, "live_time_%d", SHOWN[i]);
+        ui_probe(probe);
+    }
+    if (times) ImGui::EndCombo();
+    ImGui::SameLine();
+    ImGui::SetNextItemWidth(110.0f);
+    const bool weathers = ImGui::BeginCombo("##live_weather", WEATHERS[c.weather & 3]);
+    if (!weathers) ui_probe("live_weather");
+    for (int i = 0; weathers && i < 4; ++i) {
+        if (ImGui::Selectable(WEATHERS[i], i == c.weather)) c.weather = i, changed = true;
+        snprintf(probe, sizeof probe, "live_weather_%d", i);
+        ui_probe(probe);
+    }
+    if (weathers) ImGui::EndCombo();
+    ImGui::SameLine();
+    bool mirror = c.mirror != 0, rally = c.rally != 0;
+    if (ImGui::Checkbox("Mirror", &mirror)) c.mirror = mirror, changed = true;
+    ui_probe("live_mirror");
+    ImGui::SameLine();
+    const bool no_rally = a->kind == APP_KIND_TRACK || (a->live.state == LIVE_VIEW_RUNNING && !a->live.rally_art);   // no rally art: the game does not offer it either
+    if (no_rally) rally = false;
+    ImGui::BeginDisabled(no_rally);
+    if (ImGui::Checkbox("Rally", &rally)) c.rally = rally, changed = true;
+    ui_probe("live_rally");
+    ImGui::EndDisabled();
+    if (changed) app_live_conditions(a, &c);
+}
+
 // the camera, and the car in the picture (none unless asked for)
 void camera_and_car(App *a)
 {
@@ -118,7 +160,7 @@ void live_view_panel(App *a, SDL_Renderer *ren)
         ImGui::SameLine();
         help_marker(own ? "The game draws the open track here, from behind the selected point. A click on the picture selects that part of the road. Drag it to look around the selected point, right drag to move, the wheel to come closer; Follow the point goes back behind it. Changes show as you make them; the light is made again when you let go."
                         : "The game draws this track here, as it is built. Move along the road with the slider or click a part of it in the picture. Drag the picture to look around, right drag to move, the wheel to come closer; Follow the road goes back to the view along the road. Show changes builds the track again with what you edited since.");
-        if (up) camera_and_car(a), car_place(a);
+        if (up) conditions(a), camera_and_car(a), car_place(a);
         if (!own && a->live.state == LIVE_VIEW_RUNNING && a->live.client.nodes > 1) {
             ImGui::SetNextItemWidth(-1.0f);
             ImGui::SliderInt("##live_along", &a->live_along, 0, a->live.client.nodes - 1, "along the road: %d");
