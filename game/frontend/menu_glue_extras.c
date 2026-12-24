@@ -38,10 +38,18 @@ static int pad_last_glue(void *ctx) { (void)ctx; return platform_last_input_pad(
 
 /* what Done saves besides the consent: the settings file and the machine's update switch, which port_usage_done has run before it asks for the session */
 typedef struct ExtrasDone { const PortExtras *e; int updates_changed; } ExtrasDone;
+/* Particle effects is port.cfg's two keys, held by the screen as one switch */
+static int particles_on(const PortSettings *s) { return s->sparks && s->exhaust_vapour; }
+
 static void extras_save_files(void *ctx)
 {
     const ExtrasDone *const d = ctx;
     port_extras_save(d->e);
+    PortSettings s = port_settings_load();
+    if (particles_on(&s) != d->e->particles) {   /* untouched, a mixed pair stays as the file has it */
+        s.sparks = s.exhaust_vapour = d->e->particles;
+        if (!port_settings_save(&s)) port_log("extras: the particle effects were not saved\n");
+    }
     if (d->updates_changed) port_updates_set_all(d->e->update_check);   /* the control is the machine's: every mode's file says the same */
 }
 
@@ -180,6 +188,8 @@ static void extras_reset_glue(void *ctx, PortExtras *e)
     const int share = e->usage_data, updates = e->update_check;   /* "Updates and statistics" is the machine's: Restore leaves it, saved and pending */
     if (!port_profile_reset_keeping_updates(was.profile)) port_log("profile: %s could not be emptied\n", port_profile_file((Profile)was.profile));
     *e = port_extras_load();
+    const PortSettings now = port_settings_load();
+    e->particles = particles_on(&now);
     e->usage_data = share;
     e->update_check = updates;   /* Done saves it, Cancel does not */
     resource_set_units(e->units);
@@ -249,6 +259,8 @@ int32_t glue_extras_screen(int16_t unlock)
 {
     PortExtras e = port_extras_load();
     e.usage_data = port_usage_enabled();   /* port: usage.cfg's, not a mode's file's */
+    const PortSettings settings = port_settings_load();
+    e.particles = particles_on(&settings);
     /* the Done/Cancel art (donl/canl/dond/cand) lives in the Options bank; load it before draw_page blits and free it
      * afterwards. The Options menu loaded its bank before calling here too, but a separate load keeps each side
      * independent. */

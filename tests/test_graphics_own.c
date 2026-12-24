@@ -20,9 +20,9 @@ static void test_rows_in_order(void)
     run_script(&r, 1);
 
     static const char *const want[] = { "Perspective Correction", "Texture Filter", "View Distance", "Distance Fog",
-                                        "Light Effects", "Effects", "Field Of View", "Screen Format", "Refresh Rate",
+                                        "Light Effects", "Field Of View", "Screen Format", "Refresh Rate",
                                         "Full Screen", "Scaling", "Render Threads", "Render Scale" };
-    CHECK_EQ_INT(GRAPHICS_OWN_SETTINGS, 13);
+    CHECK_EQ_INT(GRAPHICS_OWN_SETTINGS, 12);
     for (int row = 0; row < GRAPHICS_OWN_SETTINGS; row++) {
         CHECK(drew(&r.f, want[row]));
         /* each label drawn at the same left edge: the labels are a column */
@@ -543,7 +543,7 @@ static void test_render_threads_row_on_the_page(void)
      * Done/Cancel band, which starts at 0x1a4 (420) -- a row's band must not run into it, or that row and the
      * buttons would share their rows. */
     CHECK(r.f.band_best >= GRAPHICS_OWN_SETTINGS);
-    CHECK_EQ_INT(r.f.band_best_tops[GRAPHICS_OWN_BANDS], 367);
+    CHECK_EQ_INT(r.f.band_best_tops[GRAPHICS_OWN_BANDS], 343);
     CHECK(r.f.band_best_bottoms[GRAPHICS_OWN_BANDS] <= 0x1a4);
 }
 
@@ -572,7 +572,7 @@ static void test_render_scale_row_on_the_page(void)
      * eleventh row's, and it ends above the Done/Cancel band, which starts at 0x1a4 (420) -- the rows' band must not
      * run into it, or the last row and the buttons would share their rows. */
     CHECK(r.f.band_best >= GRAPHICS_OWN_SETTINGS);
-    CHECK_EQ_INT(r.f.band_best_tops[GRAPHICS_OWN_SCALE], 391);
+    CHECK_EQ_INT(r.f.band_best_tops[GRAPHICS_OWN_SCALE], 367);
     CHECK(r.f.band_best_bottoms[GRAPHICS_OWN_SCALE] <= 0x1a4);
 }
 
@@ -605,7 +605,7 @@ static void test_reorganised_screen(void)
     script[0] = ESCAPE;
     run_script(&r, 1);
     static const char *const order[] = { "Perspective Correction", "Texture Filter", "View Distance", "Distance Fog",
-                                         "Light Effects", "Effects", "Field Of View", "Screen Format", "Refresh Rate",
+                                         "Light Effects", "Field Of View", "Screen Format", "Refresh Rate",
                                          "Full Screen", "Scaling", "Render Threads", "Render Scale" };
     int last_y = -1;
     for (size_t i = 0; i < sizeof order / sizeof *order; i++) {
@@ -631,7 +631,7 @@ static void test_rows_are_evenly_spaced(void)
     script[0] = ESCAPE;
     run_script(&r, 1);
     static const char *const order[] = { "Perspective Correction", "Texture Filter", "View Distance", "Distance Fog",
-                                         "Light Effects", "Effects", "Field Of View", "Screen Format", "Refresh Rate",
+                                         "Light Effects", "Field Of View", "Screen Format", "Refresh Rate",
                                          "Full Screen", "Scaling", "Render Threads", "Render Scale" };
     int last_y = -1, pitch = -1;
     for (size_t i = 0; i < sizeof order / sizeof *order; i++) {
