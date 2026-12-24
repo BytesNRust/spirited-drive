@@ -17,7 +17,7 @@
 extern char **environ;
 #endif
 
-static double now;
+static double now, tick = 0.005;   /* the editor's clock, and how far a step moves it */
 
 /* the picture is of the road, from a camera with no car round it: no near-black shapes in its lower half (a car seen from inside: wheels, shadow), and textured
  * road down to the last row (a view that does not fill the frame leaves a flat strip) */
@@ -35,7 +35,7 @@ static void road_to_the_edge(const uint8_t *rgb, int w, int h)
 static void step(LiveView *v)
 {
     usleep(5000);
-    now += 0.005;
+    now += tick;
     live_view_poll(v, now);
 }
 
@@ -147,7 +147,9 @@ int main(int argc, char **argv)
     live_view_hold(&v, 1);
     live_view_road(&v, road, len, now);
     CHECK_EQ_INT(v.stale, 1);
+    tick = 0;   /* the clock stands until the picture is here: on a loaded computer it takes over 0.3 s, and the road held still that long has its light made again */
     CHECK(next_frame(&v, moved, cap, &w, &h));
+    tick = 0.005;
     CHECK(memcmp(moved, first, bytes) != 0);
     CHECK_EQ_INT(v.stale, 1);
     /* released: the light is made again, at once */
