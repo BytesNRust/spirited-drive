@@ -6,11 +6,11 @@ import sys
 NEVER = ("the original 256 colours", "the original 256 colors", "keeps the original palette", "not one extra colour", "nothing is smoothed over", "no filtering",
          "no smoothing of textures", "256-colour palette",
          "no look back", "no look-back", "no lookback", "never had a look back", "without a look back", "had no way to look back")   # the exe has a look-back: say what Restomod adds, not that the original lacked it
-MUST = ("Factory spec, recalls done.", "Original paint, new bearings.", "Original block, modern running gear.", "Every frame is 256-colour art", "the patina stays",
-        "very beta", "on macOS, Windows and Linux", "ran out of time", "Restomod is always in the workshop.", "not available to download yet", "the camera follows the car through the full 360 degrees", "Look back", "the bumper view has a mirror too",
-        "In 1996 the road behind you was never drawn.",
-        "local network (LAN)", "LAN games appear in a list",
-        "What is sent and how to ask for deletion: [privacy](https://bytesnrust.com/spirited-drive/privacy/).")   # network play as players are told it (2026-11-30); the privacy page (2026-12-02)
+MUST = ("Factory spec, recalls done.", "Original paint, new bearings.", "Original block, modern running gear.", "All of it in 8-bit colour.", "they never leave it",
+        "very beta", "on macOS, Windows and Linux", "ran out of time", "Always in the workshop.", "not available to download yet", "Turn around: the world is all there.", "Look back", "A mirror where you need it",
+        "the only way to see behind you was the mirror of the cockpit view",
+        "local network (LAN)", "The Multiplayer screen has three tiles: host, join or watch a race.",
+        "What the game sends and how to ask for deletion: [privacy](https://bytesnrust.com/spirited-drive/privacy/).")   # network play as players are told it (2026-11-30); the privacy page (2026-12-02)
 
 
 NOTES_MUST = ("very beta", "Always in the workshop", "on macOS, Windows and Linux", "local network (LAN)")   # the release's notes: no DRAFT mark, the release guard refuses one
