@@ -55,7 +55,8 @@ int app_live_start(App *a)
     a->live_road = own ? trace_hash(&a->trace) : 0;
     a->live_node = -1;
     a->live_at_asked = -1;
-    a->live.car = a->live_car;
+    const ExportCar *const car = car_race_menu_car(a->live_car);
+    a->live.car = car != NULL ? car->model : 0;   /* --live takes the car's model, not the menu's number */
     a->live_look_sent = 0;
     return 1;
 }
