@@ -10,6 +10,7 @@
 #include "imgui_internal.h"
 
 #include <initializer_list>
+#include <map>
 #include <stdio.h>
 #include <string.h>
 
@@ -113,6 +114,7 @@ struct Kept {
 };
 Kept kept[KINDS];
 int kept_n;
+bool forget_sizes;   // Reset layout: the next rebuild takes the default sizes, not the ones dragged
 bool layout_due;   // a step was chosen (or Window > Reset layout kept one): the next frame rebuilds the dock for it
 const char *front_panel;   // the step's front tab, chosen front_in frames after its dock is built (a new node has no tabs until then)
 int front_in;
@@ -189,6 +191,7 @@ void step_nav_print(const App *a)
 
 void step_nav_reapply(const App *a)
 {
+    forget_sizes = true;
     char active[STEP_NAME_MAX];
     snprintf(active, sizeof active, "%s", step_nav_active(a));   // a copy: the name is the kept one's own storage, and keep() writes it (snprintf on its own buffer is undefined: glibc empties it)
     if (active[0] != '\0') step_nav_select(a, active);
@@ -245,6 +248,25 @@ void step_nav_items(const App *a)
     }
 }
 
+// The sizes the player dragged, in pixels (a docked row keeps its pixels when the window's size is set): the bottom row's height and the side column's
+// width, read from the dock as it stands before the step rebuilds it (a step with no side column keeps the last one). A dock split another way (a first
+// run's, the library's) has none to read.
+struct Sizes { float bottom = 0.0f, side = 0.0f; };   // 0: the default share
+Sizes sizes_of(ImGuiID dock)
+{
+    static std::map<ImGuiID, Sizes> kept_sizes;
+    if (forget_sizes) kept_sizes.erase(dock);
+    Sizes &s = kept_sizes[dock];
+    const ImGuiDockNode *root = ImGui::DockBuilderGetNode(dock);
+    if (!forget_sizes && root != nullptr && root->SplitAxis == ImGuiAxis_Y && root->ChildNodes[1] != nullptr) {
+        const ImGuiDockNode *top = root->ChildNodes[0];
+        s.bottom = root->ChildNodes[1]->Size.y;
+        if (top->SplitAxis == ImGuiAxis_X && top->ChildNodes[1] != nullptr) s.side = top->ChildNodes[1]->Size.x;
+    }
+    forget_sizes = false;
+    return s;
+}
+
 // the dock of the active step: its main panels in the middle, the side ones stacked to the right, the bottom row (and the step's other panels) under them
 void step_nav_layout(const App *a, unsigned int dock)
 {
@@ -257,12 +279,13 @@ void step_nav_layout(const App *a, unsigned int dock)
     if (st == nullptr) return;
     front_panel = st->front;
     front_in = front_panel != nullptr ? 3 : 0;
+    const Sizes sizes = sizes_of(dock);
     ImGui::DockBuilderRemoveNode(dock);
     ImGui::DockBuilderAddNode(dock, ImGuiDockNodeFlags_DockSpace);
     ImGui::DockBuilderSetNodeSize(dock, ImGui::GetMainViewport()->Size);
     ImGuiID middle = dock, bottom = dock, side = 0;
-    if (st->main_n > 0) bottom = ImGui::DockBuilderSplitNode(middle, ImGuiDir_Down, 0.28f, nullptr, &middle);
-    if (st->side_n > 0) side = ImGui::DockBuilderSplitNode(middle, ImGuiDir_Right, 0.35f, nullptr, &middle);
+    if (st->main_n > 0) bottom = ImGui::DockBuilderSplitNode(middle, ImGuiDir_Down, sizes.bottom > 0.0f ? sizes.bottom / ImGui::GetMainViewport()->Size.y : 0.28f, nullptr, &middle);
+    if (st->side_n > 0) side = ImGui::DockBuilderSplitNode(middle, ImGuiDir_Right, sizes.side > 0.0f ? sizes.side / ImGui::GetMainViewport()->Size.x : 0.35f, nullptr, &middle);
     for (int i = 0; i < st->main_n; ++i) ImGui::DockBuilderDockWindow(st->panels[i], middle);
     for (int i = 0; i < st->side_n; ++i) {   // a column: each takes an equal part of what is left, from the top
         const ImGuiID part = i < st->side_n - 1 ? ImGui::DockBuilderSplitNode(side, ImGuiDir_Up, 1.0f / static_cast<float>(st->side_n - i), nullptr, &side) : side;
