@@ -74,7 +74,7 @@ void add_model(App *a)
     ui_probe("kit_obj");
     ImGui::SameLine();
     if (ImGui::Button("Choose...")) a->import_dialog = 5;
-    ImGui::SameLine();
+    // on a line of its own: beside the field it ran out of a narrow panel, where it could not be clicked
     ImGui::BeginDisabled(a->kit_obj[0] == '\0');
     if (ImGui::Button("Add the model")) app_kit_scenery_add_model(a);
     ui_probe("kit_add_model");
