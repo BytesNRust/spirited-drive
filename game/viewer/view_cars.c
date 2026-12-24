@@ -3,6 +3,7 @@
 
 #include "game/sys/port_log.h"
 #include "game/race/police_lights.h"
+#include "game/race/popup_lamps.h"
 #include "game/race/car_body_draw.h"
 #include "game/race/light_tint.h"
 #include "game/race/car_render.h"
@@ -192,6 +193,19 @@ static int brake_lamp(const Car *car)
 /* port (emissive lamps): the car's lamp texels as the light at the car is (the day's, or glowing, lit by its brake), before it is drawn */
 void ported_view_set_flares(int on) { view_lamps_set_flares(on); }
 
+static Popup popups[RACE_CARS];   /* port (popup_headlights): each car's lids */
+
+/* port (popup_headlights): the lids follow the headlights the car's lamps were just given; their lamps glow once they are fully up */
+static void popup_follow(const Car *car)
+{
+    if (car->index < 0 || car->index >= RACE_CARS) return;
+    Popup *const p = &popups[car->index];
+    const int was_up = p->weight == 0x10000;
+    const int up = popup_step(p, drive_lamps_low(car->index), shadow_race->tick) == 0x10000;
+    drive_lamps_raised(car->index, up);
+    if (up != was_up) port_log("popup: slot %d %s at tick %d\n", car->index, up ? "up" : "down", (int)shadow_race->tick);
+}
+
 static void lamp_state(const Car *car)
 {
     drive_lamps_siren(car->index, police_flash_on && police_lights_on(shadow_race, car));   /* port: the lamps the car's masks mark as police lights */
@@ -207,6 +221,7 @@ static void lamp_state(const Car *car)
     else   /* port (rain_lamps): and in rain, day included: by day or dusk only the texels (force 2), no halo; at night as the light says */
         drive_lamps_light_forced(car->index, car->node, tint, ratio, brake_lamp(car), car->gear == LAMP_REVERSE_GEAR,
                                  drive_light_night() && port_light_effects() ? 3 : weather_wet(weather) && port_rain_lamps() ? (drive_light_night() ? 1 : 2) : 0);   /* port (lamps at night): with the light effects a night keeps the lamps on */
+    popup_follow(car);
 }
 
 static const Car *lamps_stepped;   /* port: the car whose lamps player_lamps_update stepped this frame */
@@ -240,6 +255,11 @@ static void render_body(void *ctx, Car *car, const int32_t matrix[9], const int3
                                 &flash_tick, &flash, race_police_slots(race) };
     if (car != lamps_stepped) lamp_state(car);   /* a car's lamps step once a frame: the player's already have (player_lamps_update) */
     body_draws++;
+    if (car->index >= 0 && car->index < RACE_CARS && b->vc->model.body != NULL) {   /* port (popup_headlights): this car's lids as they stand (a model may be two cars') */
+        Object3D *const body = b->vc->model.body;
+        const int32_t lids = object3d_part_named(body, "popup");
+        if (lids >= 0) object3d_morph_part(body, lids, popups[car->index].weight);
+    }
     if (car->index >= 0 && car->index < RACE_CARS) body_drawn_tick[car->index] = race->tick + 1;   /* port (headlight_beams): this car was drawn: its pool may light the road */
     b->part = 0;
     car_body_draw(&ops, &in, car, followed_car(), matrix, position);
