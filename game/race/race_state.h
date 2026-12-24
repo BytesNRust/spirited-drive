@@ -11,6 +11,7 @@
 #include "game/race/crash_trail.h"
 #include "game/race/difficulty.h"
 #include "game/race/race_splits.h"
+#include "game/race/roadblock_struct.h"
 
 #include <stddef.h>
 #include <stdint.h>
@@ -375,6 +376,7 @@ typedef struct {
         uint16_t called[RACE_CARS];                                     /* each racer's: the steps it has been chased at speed since the last patrol was called */
         int8_t sent[RACE_CARS];                                         /* a patrol called to a racer it is not chasing yet, as slot + 1 */
         uint8_t block[RACE_CARS];                                       /* the called patrol's roadblock: yet to draw, none, standing across the road */
+        Roadblock sites[ROADBLOCKS];                                    /* what lies before the roadblocks (roadblock.h) */
     } pursuit;
     int32_t police_node;            /* 004c5d40: the first car's node the police placement last looked from (0046b950) */
     int32_t unknown_4fb7d4;         /* 004fb7d4: 0052b312 != 0 at the start; 1 keeps the police car from being placed (0046b950) */
