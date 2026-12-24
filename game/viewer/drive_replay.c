@@ -1,5 +1,7 @@
 /* --drive's replay (drive_replay.h): the ported replay functions on the
  * sim's race, each op the port's function for the call the original makes. */
+#include "game/sys/port_profile.h"
+#include "game/sys/port_settings.h"
 #include "game/viewer/drive_tv.h"
 #include "viewer/drive_replay.h"
 
@@ -394,7 +396,8 @@ static void button(void *ctx, int32_t which, int32_t held)
 
 static int shows_wound(void *ctx)
 {
-    return drive_tv_active(&((DriveReplay *)ctx)->sim->race);
+    (void)ctx;
+    return port_settings_profile() == PROFILE_RESTOMOD;
 }
 
 static void keys(void *ctx)

@@ -1,9 +1,10 @@
 #include "game/viewer/draw_rands.h"
 
-void draw_rands_frame(DrawRands *d, int ticked)
+void draw_rands_frame(DrawRands *d, int ticked, int32_t tick)
 {
-    if (ticked) d->count = 0;
-    d->logging = ticked;
+    const int fresh = ticked && (!d->any || tick != d->tick);
+    if (fresh) d->count = 0, d->tick = tick, d->any = 1;
+    d->logging = fresh;
     d->at = 0;
 }
 

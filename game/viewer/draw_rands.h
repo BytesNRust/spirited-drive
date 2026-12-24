@@ -14,10 +14,13 @@ typedef struct {
     int32_t n[DRAW_RANDS];
     int count, at;
     int logging;
+    int32_t tick;   /* the logged tick, when count or logging say there was one */
+    int any;
 } DrawRands;
 
-/* a frame starts: `ticked` when a tick ran since the last frame drawn (a new log) */
-void draw_rands_frame(DrawRands *d, int ticked);
+/* a frame starts: `ticked` when a tick ran since the last frame drawn, `tick` the race's: a new log when both say so (a
+ * paused replay steps the sim without moving its tick) */
+void draw_rands_frame(DrawRands *d, int ticked, int32_t tick);
 /* a value in [0, n): logged from `take` on the logging frame, replayed on the others */
 int32_t draw_rands_take(DrawRands *d, int32_t n, int32_t (*take)(void *user, int32_t n), void *user);
 
