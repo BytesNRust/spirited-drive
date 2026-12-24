@@ -1,13 +1,14 @@
 #!/bin/sh
 # Pop-up headlights in a race: a car imported with a "popup" object raises its lids when its headlights are on. The box car with a lid added:
 # at night in Restomod the game says the lids of slot 0 are up; by day on the same road it never does.
-# usage: tests/popup_headlights_game.sh TNFS STUDIO FIXTURE_DIR ORIGINAL_DIR DATA_DIR
+# usage: tests/popup_headlights_game.sh TNFS STUDIO FIXTURE_DIR ORIGINAL_DIR DATA_DIR [EDITOR]
 set -u
 tnfs=$1
 studio=$2
 fixture=$3
 orig=$4
 port=$5
+editor=${6:-}
 [ -f "$orig/SIMDATA/CARFAMS/DVIPER.CFM" ] || { echo "skip: no CD in $orig"; exit 77; }
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
@@ -55,6 +56,18 @@ race night
 grep -q "popup: slot 0 up" "$work/user/logs/spirited-drive.log" || fail "at night the lids did not come up: $(grep -E "popup|lamps: |car_lamps" "$work/user/logs/spirited-drive.log" | head -5)"
 race day
 grep -q "popup: slot 0 up" "$work/user/logs/spirited-drive.log" && fail "by day the lids came up"
+
+# Studio's Preview: "Headlights up" raises the same lid
+if [ -n "$editor" ]; then
+    preview() {   # lights shot
+        timeout -k 5 120 "$editor" "$work/piece" --view night --lights "$1" --frames 14 --model-shot "$2" --user "$work/studio-$1" --cd "$orig" --port-data "$port" >"$work/log" 2>&1 ||
+            fail "Preview with --lights $1: $(tail -3 "$work/log")"
+    }
+    preview head "$work/down.png"
+    preview head,up "$work/up.png"
+    grep -q -- "--lights head,up" "$work/log" && fail "--lights up is not a word Studio knows: $(cat "$work/log")"
+    python3 -I "$(dirname "$0")/../tools/png_diff.py" "$work/down.png" "$work/up.png" "$work/diff.png" >/dev/null 2>&1 && fail "Headlights up changed nothing in the Preview"
+fi
 
 [ "$failures" -eq 0 ] && echo "popup_headlights_game: ok"
 exit $((failures > 0))

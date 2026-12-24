@@ -16,6 +16,7 @@ typedef struct {
     float tint[3];   /* the colour the car is lit with at night, each channel 0..1 (NIGHT_TINT_DEFAULT grey by default) */
     int lights;      /* head and side lights (they go together at night, as in the race) */
     int brake, reverse, police;
+    int raised;      /* "Headlights up": the pop-up headlight lids raised, day or night */
 } NightSettings;
 
 /* The defaults: Day, the light at 100 %, the neutral tint, the lights on (they show once Night is chosen), the others off. When the editor's ini (or the user) has set a light and

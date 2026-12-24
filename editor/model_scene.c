@@ -266,7 +266,7 @@ static uint8_t *dark_texels(const PreviewTex *t, const FshEntry *e)
  * brake lit by day with the state still LAMP_DAY) cannot leave the layer stale */
 static int lamp_key(const CarNightState *s)
 {
-    return (s->night != 0) | (s->lights != 0) << 1 | (s->brake != 0) << 2 | (s->reverse != 0) << 3 | (s->police != 0) << 4 | (s->police ? police_lights_phase(s->police_tick) : 0) << 5;
+    return (s->night != 0) | (s->lights != 0) << 1 | (s->brake != 0) << 2 | (s->reverse != 0) << 3 | (s->police != 0) << 4 | (s->raised != 0) << 5 | (s->police ? police_lights_phase(s->police_tick) : 0) << 6;
 }
 
 /* the layer for the lamps of `night`, made again only when they change */
@@ -287,6 +287,7 @@ static void lamp_layer(ModelScene *m, const CarNightState *night)
     l->count = n;
     CarNightState lamps_only = { 0 };
     lamps_only.night = night->night, lamps_only.lights = night->lights, lamps_only.brake = night->brake, lamps_only.reverse = night->reverse;
+    lamps_only.raised = night->raised;
     lamps_only.lamp_row = night->lamp_row;
     lamps_only.police = night->police, lamps_only.police_tick = night->police_tick;
     for (uint32_t s = 0; s < n; s++) {   /* every texture its layer, a dark one where no lamp is: a slot left out draws its own indices, read as lamps (W1) */
@@ -471,6 +472,8 @@ int model_scene_render(ModelScene *m, const Orbit *o, int w, int h, const CarNig
     const CarNightState *s = &state;
     uint8_t pal[768];
     shown_palette(m, s, pal);
+    const int32_t lids = object3d_part_named(&m->scene.obj, "popup");
+    if (lids >= 0) object3d_morph_part(&m->scene.obj, lids, s->raised ? 0x10000 : 0);   /* the pop-up headlights ("Headlights up") */
     memset(m->pixels, CAR_SCENE_CLEAR, n);
     car_scene_shine(&m->scene, shine_for(m, pal));
     car_scene_render(&m->scene, o, m->pixels, w, h);

@@ -61,5 +61,13 @@ int main(void)
     const float grey[3] = { NIGHT_TINT_DEFAULT, NIGHT_TINT_DEFAULT, NIGHT_TINT_DEFAULT };
     night_pref_set(1, grey);
     CHECK(night_pref_get(&light, tint) && light == NIGHT_LIGHT_MIN);
+    /* Headlights up: the pop-up lids are raised, day or night, and the picture is no longer the Preview's own */
+    s = night_settings_default();
+    s.raised = 1;
+    st = night_settings_state(&s, 0);
+    CHECK(car_night_lamp_state(&st) == (LAMP_DAY | LAMP_RAISED) && !night_settings_plain(&s));
+    s.night = 1;
+    st = night_settings_state(&s, 0);
+    CHECK(car_night_lamp_state(&st) == (LAMP_LOW | LAMP_RAISED));
     return TEST_REPORT();
 }

@@ -3386,7 +3386,7 @@ if(NOT EMSCRIPTEN)
         set_tests_properties(track_piece_run PROPERTIES TIMEOUT 900)
         add_test(NAME car_own_behaviour COMMAND sh ${CMAKE_SOURCE_DIR}/tests/car_own_behaviour.sh $<TARGET_FILE:tnfs> $<TARGET_FILE:tnfs-studio> ${CMAKE_SOURCE_DIR}/original)
         set_tests_properties(car_own_behaviour PROPERTIES TIMEOUT 600)
-        add_test(NAME popup_headlights_game COMMAND sh ${CMAKE_SOURCE_DIR}/tests/popup_headlights_game.sh $<TARGET_FILE:tnfs> $<TARGET_FILE:tnfs-studio> ${CMAKE_SOURCE_DIR}/tests/car_import ${CMAKE_SOURCE_DIR}/original ${CMAKE_SOURCE_DIR}/data)
+        add_test(NAME popup_headlights_game COMMAND sh ${CMAKE_SOURCE_DIR}/tests/popup_headlights_game.sh $<TARGET_FILE:tnfs> $<TARGET_FILE:tnfs-studio> ${CMAKE_SOURCE_DIR}/tests/car_import ${CMAKE_SOURCE_DIR}/original ${CMAKE_SOURCE_DIR}/data "$<$<TARGET_EXISTS:tnfs-track-editor>:$<TARGET_FILE:tnfs-track-editor>>")
         set_tests_properties(popup_headlights_game PROPERTIES TIMEOUT 600)
         add_test(NAME track_new COMMAND sh ${CMAKE_SOURCE_DIR}/tests/track_new.sh $<TARGET_FILE:tnfs> $<TARGET_FILE:tnfs-studio> ${CMAKE_SOURCE_DIR}/original)
         set_tests_properties(track_new PROPERTIES PROCESSORS 2)   # its shots run two at a time

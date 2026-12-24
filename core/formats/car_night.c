@@ -20,6 +20,7 @@ int car_night_lamp_state(const CarNightState *s)
     int state = LAMP_DAY;
     if (s->night) state = s->brake ? LAMP_BRAKING : s->lights ? LAMP_LOW : LAMP_DAY;
     if (s->reverse) state |= LAMP_REVERSING;
+    if (s->raised) state |= LAMP_RAISED;
     return state;
 }
 

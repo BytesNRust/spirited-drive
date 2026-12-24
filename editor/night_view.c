@@ -60,12 +60,12 @@ CarNightState night_settings_state(const NightSettings *s, int32_t police_tick)
         st.lit = 1;
         for (int i = 0; i < 3; i++) st.light[i] = clamp_channel(s->tint[i]) * percent;
     }   /* Day: the palette as the Preview shows it (the exe's midday tint is not applied there either) */
-    st.night = s->night, st.lights = s->lights, st.brake = s->brake, st.reverse = s->reverse;
+    st.night = s->night, st.lights = s->lights, st.brake = s->brake, st.reverse = s->reverse, st.raised = s->raised;
     st.police = s->police, st.police_tick = police_tick;
     return st;
 }
 
 int night_settings_plain(const NightSettings *s)
 {
-    return !s->night && !s->brake && !s->reverse && !s->police;   /* by day the brake and the reversing lights glow (as in the race) */
+    return !s->night && !s->brake && !s->reverse && !s->police && !s->raised;   /* by day the brake and the reversing lights glow (as in the race) */
 }

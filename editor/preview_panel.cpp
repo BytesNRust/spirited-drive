@@ -151,12 +151,13 @@ void day_night_row(App *a)
 // the Lights header's title: the lamps on and, at night, the light, so a closed header hides no state ("###lights" keeps it one header)
 void lights_title(const NightSettings &n, char *out, size_t cap)
 {
-    const char *on[4];
+    const char *on[5];
     int count = 0;
     if (n.night && n.lights) on[count++] = "headlights";
     if (n.brake) on[count++] = "brake";
     if (n.reverse) on[count++] = "reverse";
     if (shown.has_police && n.police) on[count++] = "police";
+    if (shown.lamp_texels[LAMP_POPUP] > 0 && n.raised) on[count++] = "headlights up";
     int at = snprintf(out, cap, "Lights: %s", count == 0 ? "off" : on[0]);
     for (int i = 1; i < count && at > 0 && (size_t)at < cap; ++i) at += snprintf(out + at, cap - (size_t)at, ", %s", on[i]);
     if (n.night && at > 0 && (size_t)at < cap) at += snprintf(out + at, cap - (size_t)at, "  |  Night, %d %%", n.light);
@@ -200,12 +201,17 @@ void lights_header(App *a)
         ImGui::SameLine();
         ImGui::Checkbox("Police lights", reinterpret_cast<bool *>(&n.police));
     }
+    if (shown.lamp_texels[LAMP_POPUP] > 0) {   /* the masks mark pop-up headlights */
+        ImGui::SameLine();
+        ImGui::Checkbox("Headlights up", reinterpret_cast<bool *>(&n.raised));
+        ui_probe("headlights_up");
+    }
     if (shown.have) {
         ImGui::SameLine();
         char texels[192];
-        snprintf(texels, sizeof texels, "Lamp texels in the masks: headlight %d, position %d, brake %d, reversing %d, police %d", shown.lamp_texels[LAMP_HEADLIGHT],
+        snprintf(texels, sizeof texels, "Lamp texels in the masks: headlight %d, position %d, brake %d, reversing %d, police %d, pop-up %d", shown.lamp_texels[LAMP_HEADLIGHT],
                  shown.lamp_texels[LAMP_POSITION], shown.lamp_texels[LAMP_BRAKE], shown.lamp_texels[LAMP_REVERSE],
-                 shown.lamp_texels[LAMP_POLICE_LEFT] + shown.lamp_texels[LAMP_POLICE_RIGHT]);
+                 shown.lamp_texels[LAMP_POLICE_LEFT] + shown.lamp_texels[LAMP_POLICE_RIGHT], shown.lamp_texels[LAMP_POPUP]);
         help_marker(texels);
     }
 }

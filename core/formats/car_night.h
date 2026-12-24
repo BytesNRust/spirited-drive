@@ -19,6 +19,7 @@ typedef struct {
     int lights;              /* at night: the head and position lights (in the race they go together) */
     int brake;               /* the brake lights, in any light: by day the race writes the car's lamp entry with the lit colour (game/race/car_lights.c) */
     int reverse;             /* the reversing lights, in any light */
+    int raised;              /* the pop-up headlight lids are up (LAMP_RAISED): their texels light with the head lights */
     int police;              /* the police lights (texels 0xfa..0xfd) flash */
     int32_t police_tick;     /* the tick of the flash: police_lights_phase */
     int lamp_row;            /* the car's brake lamp colours (formats/car_brake_lamp.h car_brake_lamp_row): 0, the standard red, for an added car */
