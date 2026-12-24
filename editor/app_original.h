@@ -39,6 +39,8 @@ int app_tweak_apply(App *a, const char *id);   /* id: the folder name in <worksp
 const char *app_tweak_base(const App *a);
 void app_tweak_list_refresh(App *a);
 int app_tweak_open_row(App *a, int row);
+/* the same from a click in the window: a first opening's copy of the original is made in a thread (app_create.h) */
+int app_tweak_open_row_window(App *a, int row);
 int app_tweak_open_car(App *a, int index);
 int app_tweak_open_track(App *a, int index);
 int app_tweak_active(const App *a);               /* what is open is one of the game's own cars or tracks: the Tweak panel is for it */

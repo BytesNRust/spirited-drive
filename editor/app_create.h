@@ -10,7 +10,7 @@ extern "C" {
 
 struct App;
 
-enum { APP_CREATE_CAR, APP_CREATE_CLONE, APP_CREATE_KIT, APP_CREATE_EXPORT };
+enum { APP_CREATE_CAR, APP_CREATE_CLONE, APP_CREATE_KIT, APP_CREATE_EXPORT, APP_CREATE_TWEAK_CAR, APP_CREATE_TWEAK_TRACK };
 
 /* makes what App::create says: with App::create.async set, in a thread (1 when started; app_create_poll ends it), else here and now (1 when made and open) */
 int app_create_run(struct App *a, int kind);
