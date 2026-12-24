@@ -68,7 +68,6 @@ enum {
     END_ARRESTED = 4
 };
 
-enum { BLOCK_UNDRAWN, BLOCK_NOT, BLOCK_ACROSS };   /* pursuit.block, of a called patrol */
 
 /* Nodes from the patrol to the car, forward positive; on a circuit, the shorter way round. */
 static int32_t nodes_ahead(const RaceState *race, const Car *cop, const Car *car)
