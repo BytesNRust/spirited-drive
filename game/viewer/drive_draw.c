@@ -373,7 +373,7 @@ static int render_ticked;
 static int has_wheels(const Car *car)
 {
     const int32_t slot = car->index;
-    return slot >= 0 && slot < RACE_CARS && drive_cars.loaded[slot] && drive_sim.race.models[slot] >= 200;
+    return slot >= 0 && slot < RACE_CARS && drive_cars.loaded[slot] && (drive_sim.race.models[slot] >= 200 || drive_cars.dressed[slot]);
 }
 
 static void drive_wheel_frames(void *ctx, Car *car)

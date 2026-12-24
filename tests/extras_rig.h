@@ -4,6 +4,7 @@
 #define TNFS_EXTRAS_RIG_H
 
 #include "game/frontend/extras_menu.h"
+#include "game/race/car_registry.h"
 #include "game/sys/port_extras.h"
 #include "game/sys/port_profile.h"
 #include "test.h"
@@ -425,7 +426,15 @@ static inline int rows_on(int row) { return page_of(row) < 0 ? EXTRAS_HUB_ROWS :
  * with another scenario (a mode, a host, an edition) names its rows with hold_rows() before it builds its keys. */
 enum { HELD_MAX = 64 };
 static int rig_held[HELD_MAX];
-static inline void hold_none(void) { memset(rig_held, 0, sizeof rig_held), rig_held_named = 1; }
+/* the Police car row is held while no police car is installed, whatever else is */
+static inline void hold_none(void)
+{
+    int16_t cars[CAR_ADDED_MAX];
+    memset(rig_held, 0, sizeof rig_held), rig_held_named = 1;
+    rig_held[ROW_POLICE_CAR] = 1;
+    for (int i = car_registry_cars(cars, CAR_ADDED_MAX); i-- > 0;)
+        if (car_registry_police(cars[i])) rig_held[ROW_POLICE_CAR] = 0;
+}
 static inline void hold_level(int unlock)
 {
     hold_none();
@@ -444,7 +453,7 @@ static inline void hold_default(void)
 /* the rows the Stock mode holds (dimmed): the keys go past them. The level's (the Warrior Player Car at 1 and up) and New usage ID without an ID are
  * held on their own account: hold_stock(unlock, no_id) names all of them */
 static const int STOCK_HELD_ROWS[] = { ROW_RIVAL, ROW_LUNAR, ROW_LUNAR_GRAVITY, ROW_EXTRA_LIVERY, ROW_ASSISTS, ROW_BUMPER_MIRROR, ROW_BUMPER_RADAR, ROW_REPLAY,
-                                       ROW_MARKERS, ROW_STATS, ROW_DASH_BOX, ROW_TACH, ROW_FOLLOW_CAMERA, ROW_DIFFICULTY, ROW_START, ROW_MOVIES, ROW_CARD_BADGES, ROW_BODY_SHINE };
+                                       ROW_MARKERS, ROW_STATS, ROW_DASH_BOX, ROW_TACH, ROW_FOLLOW_CAMERA, ROW_DIFFICULTY, ROW_START, ROW_MOVIES, ROW_CARD_BADGES, ROW_BODY_SHINE, ROW_POLICE_CAR };
 static inline void hold_stock(int unlock, int no_id)
 {
     hold_none();

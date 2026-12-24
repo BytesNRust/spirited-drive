@@ -54,6 +54,8 @@ void car_model_size(Car *car, const int32_t (*points)[3], int32_t count);
  * model - 200), 400 and up "CopMust" whatever the model, which loses 400
  * in models[]; then ".cfm". `stem` gets the name alone (the PDN's). Returns
  * 0 for a model past the tables (the original reads on into other tables). */
+/* 1 while `slot`'s model is the police car's, which car_load_path turns into its file */
+int car_load_is_police(const RaceState *race, int slot);
 int car_load_path(Car *car, RaceState *race, const char *dir, char path[CAR_LOAD_PATH], char stem[16]);
 
 /* The rest of 00457d40 on the CFM read into `file` (its palettes are

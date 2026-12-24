@@ -1,5 +1,6 @@
 /* The wheel's fine steering beside the replay's words (race_replay_fine.h). */
 #include "game/race/race_replay_fine.h"
+#include "game/race/race_replay_police.h"
 
 #include <string.h>
 
@@ -55,6 +56,7 @@ void race_replay_fine_put(const int16_t values[REPLAY_FINE_VALUES], uint8_t out[
 
 size_t race_replay_fine_body(const uint8_t *file, size_t size)
 {
+    size = race_replay_police_body(file, size);   /* port: the police cars' looks are after this block */
     if (file == NULL || size <= REPLAY_FINE_BLOCK || memcmp(file + size - REPLAY_FINE_BLOCK, MAGIC, sizeof MAGIC) != 0) return size;
     return size - REPLAY_FINE_BLOCK;
 }
@@ -62,6 +64,7 @@ size_t race_replay_fine_body(const uint8_t *file, size_t size)
 int race_replay_fine_get(const uint8_t *file, size_t size, int16_t values[REPLAY_FINE_VALUES])
 {
     race_replay_fine_clear(values);
+    size = race_replay_police_body(file, size);
     if (race_replay_fine_body(file, size) == size) return 0;
     const uint8_t *const at = file + size - REPLAY_FINE_BLOCK + REPLAY_FINE_MAGIC;
     for (int i = 0; i < REPLAY_FINE_VALUES; i++) values[i] = (int16_t)((uint16_t)at[2 * i] | (uint16_t)at[2 * i + 1] << 8);

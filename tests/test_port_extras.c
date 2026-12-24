@@ -286,11 +286,31 @@ static void test_fullest_file_saves(void)
                            &e.extra_liveries, &e.reverse, &e.lunar_gravity };
     for (size_t i = 0; i < sizeof flags / sizeof flags[0]; i++) *flags[i] = 1;
     for (int c = 0; c < CAR_PAINT_SLOTS; c++) e.car_paint[c] = 15;
+    memset(e.police_car, 'a', sizeof e.police_car - 1);
     char out[1024];
     const size_t n = port_extras_format(&e, out, sizeof out);
-    CHECK(n > 0 && n < 512);   /* it fits the old 512-byte buffer today: the test warns when a key more would not */
+    CHECK(n > 0 && n < PORT_EXTRAS_TEXT_MAX - 256);   /* the buffer is 1024: the test warns long before a key more would not fit */
     CHECK(port_extras_save(&e));
     check_same(port_extras_load(), port_extras_parse(out, n));
+}
+
+/* police_car: "" the track's (the default), "random", or an added car's id; anything that is no id keeps the default */
+static void test_police_car_key(void)
+{
+    CHECK(strcmp(port_extras_defaults().police_car, "") == 0);
+    const char *text = "police_car=cop-viper\n";
+    const PortExtras e = port_extras_parse(text, strlen(text));
+    CHECK(strcmp(e.police_car, "cop-viper") == 0);
+    char out[1024];
+    const size_t n = port_extras_format(&e, out, sizeof out);
+    CHECK(strstr(out, "police_car=cop-viper\n") != NULL);
+    CHECK(strcmp(port_extras_parse(out, n).police_car, "cop-viper") == 0);
+    text = "police_car=random\n";
+    CHECK(strcmp(port_extras_parse(text, strlen(text)).police_car, "random") == 0);
+    text = "police_car=Not An Id\n";
+    CHECK(strcmp(port_extras_parse(text, strlen(text)).police_car, "") == 0);
+    text = "police_car=abcdefghijklmnopqrstuvwxyz0123456789\n";
+    CHECK(strcmp(port_extras_parse(text, strlen(text)).police_car, "") == 0);
 }
 
 /* The CD's files are not read by this test (the tables start as the built-in defaults). */
@@ -355,6 +375,7 @@ int main(void)
     test_movies_wide();
     test_difficulty_key();
     test_traffic_and_police_keys();
+    test_police_car_key();
     test_units_default_to_mph();
     test_units_parse();
     test_units_round_trip();

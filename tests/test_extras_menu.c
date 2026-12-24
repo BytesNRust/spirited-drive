@@ -1,6 +1,7 @@
 /* The EXTRAS screen (extras_menu.c): two pages of switches driven from config.cfg and to it on Done. The plan's steps
  * are exercised with fake ops and a key script, the same shape as test_graphics_plus.c. */
 #include "extras_rig.h"
+#include "game/race/car_registry.h"
 
 #include <stdio.h>
 #include <string.h>
@@ -157,7 +158,7 @@ static void test_every_screen_shows_its_rows(void)
     const char *const LABELS[EXTRAS_ROWS] = {
         "Explode mode", "Nitro mode", "Turbo mode", "Warrior Player Car", "Lunar Gravity", "Warrior Rival Car", "Lunar Springs Track",
         "Unlock Level", "Car Colours", "Body shine", "Speed units", "No driving assists", "Bumper view mirror", "Exterior views police radar",
-        "Replay cameras in race mode", "Rival car markers", "3D render stats", "Right panel", "Rev counter", "360 Camera", "Difficulty", "Traffic", "Police",
+        "Replay cameras in race mode", "Rival car markers", "3D render stats", "Right panel", "Rev counter", "360 Camera", "Difficulty", "Traffic", "Police", "Police car",
         "Start Screen", "Intro video", "Card badges (track, car)", "On-screen keyboard", "Open the log folder", "Star us on GitHub",
         "Restore profile defaults", "Statistics", "New usage ID" };
     int seen[EXTRAS_ROWS] = { 0 };
@@ -701,7 +702,7 @@ static void test_follow_camera_row_toggles_and_saves(void)
     keys[n++] = ENTER;
     n = finish_downs(keys, n, ROW_FOLLOW_CAMERA);
     keys[n++] = ENTER;
-    CHECK_EQ_INT(ROW_FOLLOW_CAMERA, EXTRAS_ROWS - 13);   /* before Difficulty, Traffic and Police, and page 3's nine */
+    CHECK_EQ_INT(ROW_FOLLOW_CAMERA, EXTRAS_ROWS - 14);   /* before Difficulty, Traffic, Police and Police car, and page 3's nine */
     setup(&r);
     CHECK_EQ_INT(r.e.follow_camera, 0);
     run(&r, keys, n);
@@ -920,6 +921,62 @@ static void test_traffic_and_police_rows(void)
     run(&round, k5, w);
     CHECK_EQ_INT(round.e.no_police, 0);
     CHECK_EQ_INT(round.e.pursuit, 0);
+}
+
+static void add_car(const char *id, const char *name, int police)
+{
+    CarPiece p;
+    memset(&p, 0, sizeof p);
+    snprintf(p.id, sizeof p.id, "%s", id);
+    snprintf(p.stem, sizeof p.stem, "%s", name);
+    snprintf(p.short_name, sizeof p.short_name, "%s", name);
+    p.police = police;
+    char why[160];
+    CHECK(car_registry_add(&p, why, sizeof why) >= 0);
+}
+
+/* the Police car row goes Default, Random, then each installed police car by its short name, and saves the car's id */
+static void test_police_car_row(void)
+{
+    car_registry_clear();
+    add_car("plain", "PLAIN", 0);
+    add_car("cop-a", "COPA", 1);
+    add_car("cop-b", "COPB", 1);
+    static const struct { int key, times; const char *id, *word; } STEP[] = {
+        { RIGHT, 1, "random", "Random" }, { RIGHT, 2, "cop-a", "COPA" }, { RIGHT, 3, "cop-b", "COPB" },
+        { RIGHT, 4, "", "Default" }, { LEFT, 1, "cop-b", "COPB" } };
+    for (size_t i = 0; i < sizeof STEP / sizeof STEP[0]; i++) {
+        Rig r;
+        int keys[48] = {0};
+        int n = keys_to_row(keys, ROW_POLICE_CAR);
+        for (int k = 0; k < STEP[i].times; k++) keys[n++] = STEP[i].key;
+        n = finish_downs(keys, n, ROW_POLICE_CAR);
+        keys[n++] = ENTER;
+        setup(&r);
+        run(&r, keys, n);
+        CHECK(strcmp(r.fake.saved.police_car, STEP[i].id) == 0);
+        CHECK(shown(&r.fake, "Police car"));
+        CHECK(shown(&r.fake, STEP[i].word));
+    }
+    car_registry_clear();
+}
+
+/* with no police car installed there is nothing to choose: the row stays Default */
+static void test_police_car_row_without_police_cars(void)
+{
+    car_registry_clear();
+    add_car("plain", "PLAIN", 0);
+    Rig r;
+    int keys[48] = {0};
+    int n = keys_to_row(keys, ROW_POLICE_CAR);
+    keys[n++] = RIGHT;
+    n = finish_downs(keys, n, ROW_POLICE_CAR);
+    keys[n++] = ENTER;
+    setup(&r);
+    run(&r, keys, n);
+    CHECK(r.fake.saved.police_car[0] == '\0');
+    CHECK(shown(&r.fake, "Default"));
+    car_registry_clear();
 }
 
 /* Done writes the on-disk file (saves++ in the rig) */
@@ -1231,6 +1288,8 @@ int main(void)
     test_on_screen_keyboard_row_toggles_saves_and_escapes();
     test_difficulty_row_cycles_saves_and_escapes();
     test_traffic_and_police_rows();
+    test_police_car_row();
+    test_police_car_row_without_police_cars();
     test_right_panel_and_rev_counter_rows();
     test_body_shine_row_cycles_and_saves();
     test_speed_units_row_reads_mph_in_english();

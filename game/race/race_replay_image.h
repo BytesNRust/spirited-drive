@@ -90,6 +90,8 @@ typedef struct {
     int added_track;                   /* port (dep59 step 5, T5): today's number of the added track it ran on (TNFSTRK1), 0 a CD's */
     int explode;                       /* port: 004c5cd4, the race's EXPLODE cheat, stamped in the setup's two bytes at
                                         * +0x3c (0 in the CD's replays and the exe's own); the horn then spins out cars */
+    char police[RACE_CARS][33];        /* port (police_car): the added car (id, REPLAY_CARS_ID bytes) each police car looked like,
+                                        * "" the original (race_replay_police_get) */
 } ReplayRace;
 
 /* The setup's race; 0 when the setup does not hold one (no stem, counts out of range, a slot's car not a car) */
