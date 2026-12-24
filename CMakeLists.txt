@@ -704,6 +704,7 @@ add_library(tnfs_game_logic STATIC
     game/race/row_cars.c
     game/race/tyre_smoke.c
     game/race/tv_camera.c
+    game/race/tv_label.c
     game/race/puffs.c
     game/race/track_step.c
     game/gfx/shape_flip.c
@@ -2978,6 +2979,11 @@ foreach(name wheel_forces replay_fine fine_queue fine_steer added_gallery_tints 
     target_link_libraries(test_tv_camera PRIVATE tnfs_game)
     target_compile_options(test_tv_camera PRIVATE ${TNFS_WARNINGS})
     add_test(NAME tv_camera COMMAND test_tv_camera)
+    add_executable(test_tv_label tests/test_tv_label.c)
+    target_include_directories(test_tv_label PRIVATE game .)
+    target_link_libraries(test_tv_label PRIVATE tnfs_game)
+    target_compile_options(test_tv_label PRIVATE ${TNFS_WARNINGS})
+    add_test(NAME tv_label COMMAND test_tv_label)
     add_executable(test_race_detail tests/test_race_detail.c)
     target_include_directories(test_race_detail PRIVATE game .)
     target_link_libraries(test_race_detail PRIVATE tnfs_game)

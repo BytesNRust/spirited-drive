@@ -7,10 +7,10 @@
 
 static TvButton button;
 static uint32_t smoke_seed;
-static TvShot shown = TV_SHOTS;
+static TvShot shown = TV_SHOTS_ALL;
 
 static const char *const CHOICE_NAMES[] = { "auto", "pan", "fixed", "heli-side", "heli-front", "classic" };
-static const char *const SHOT_NAMES[TV_SHOTS] = { "pan", "fixed", "heli-side", "heli-front" };
+static const char *const SHOT_NAMES[TV_SHOTS_ALL] = { "pan", "fixed", "heli-side", "heli-front", "bumper", "tail", "heli", "sky", "chase" };
 
 int drive_tv_active(const RaceState *race)
 {
@@ -21,16 +21,21 @@ void drive_tv_reset(void)
 {
     button = (TvButton){ TV_CHOICE_AUTO, 0 };
     smoke_seed = 1;
-    shown = TV_SHOTS;
+    shown = TV_SHOTS_ALL;
 }
 
 int drive_tv_press(const RaceState *race)
 {
     if (!drive_tv_active(race)) return 0;
     const int own = tv_button_press(&button);
-    shown = TV_SHOTS;
+    shown = TV_SHOTS_ALL;
     port_log("replay: camera %s\n", CHOICE_NAMES[button.choice]);
     return own;
+}
+
+const char *drive_tv_label(const RaceState *race)
+{
+    return drive_tv_active(race) ? tv_choice_label(button.choice) : NULL;
 }
 
 static TriNode node_at(const void *race, int32_t node) { return race_node(race, node); }
@@ -49,7 +54,7 @@ int drive_tv_camera(const RaceState *race, PortedCamera *cam)
     }
     *cam = (PortedCamera){ { c.position[0], c.position[1], c.position[2] }, c.yaw, c.pitch,
                            (int32_t)((uint32_t)c.node & (race->tri->ring_nodes - 1u)), 0 };
-    return c.fov;
+    return c.fov != 0 ? c.fov : race->chase.camera->fov;   /* the original's views keep their own lens */
 }
 
 int32_t drive_tv_rand(int32_t n)
