@@ -11,6 +11,8 @@ mkdir "$work/disc"
 dir=$(tr -d '\r' <"$work/dir")   # text stdout on Windows ends its lines with CR
 id=$(basename "$dir")
 author=$(grep '^author=' "$dir/project.ini")
+licence=licence=LicenseRef-third-party
+echo "$licence" >>"$dir/project.ini"
 run() { "$editor" "$dir" --user "$work/u" --game no-game --window 1440x900 --frames 4 --steps "$1" 2>&1; }
 line() { grep -qx "$1" "$dir/project.ini" || fail "project.ini lacks '$1': $(cat "$dir/project.ini") -- $out"; }
 
@@ -32,7 +34,7 @@ line "times=dusk"
 line "$author"
 echo "$out" | grep -q '^build: built ' || fail "the edits do not build: $out"
 card=$(unzip -p "$dir/build/$id.zip" mod.ini)
-for l in "name=My import" "description=Seen from the sea" "times=dusk"; do
+for l in "name=My import" "description=Seen from the sea" "times=dusk" "$licence"; do
     echo "$card" | grep -qx "$l" || fail "the piece's mod.ini lacks '$l': $card"
 done
 
@@ -48,6 +50,7 @@ unzip -p "$dir/build/$id-0.1.zip" files.ini | grep -q '= patch ' || fail "the co
 
 # the zip to share keeps the credits: the author on the card, and the README with the contact
 unzip -p "$dir/build/$id-0.1.zip" mod.ini | grep -qx "$author" || fail "the zip's card lacks '$author'"
+unzip -p "$dir/build/$id-0.1.zip" mod.ini | grep -qx "$licence" || fail "the zip's card lacks '$licence', without which the catalogue takes no zip"
 unzip -p "$dir/build/$id-0.1.zip" README.txt | grep -q . || fail "the zip has no README.txt"
 
 exit $failures

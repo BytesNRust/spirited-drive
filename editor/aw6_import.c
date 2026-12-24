@@ -378,7 +378,7 @@ static int make_card(const char *ini, const FileSet *piece, char *card, size_t c
 {
     static const char *const KEYS[] = { "id", "name", "stem", "kind", "segments", "laps", "traits_from", "times" };
     size_t n = 0;
-    char value[MOD_INI_DESCRIPTION_MAX + 1], stem[TRACK_PIECE_STEM_MAX + 1], segments[8], author[MOD_INI_AUTHOR_MAX + 1], description[MOD_INI_DESCRIPTION_MAX + 1], texts[MOD_INI_MAX_SIZE];
+    char value[MOD_INI_DESCRIPTION_MAX + 1], stem[TRACK_PIECE_STEM_MAX + 1], segments[8], author[MOD_INI_AUTHOR_MAX + 1], description[MOD_INI_DESCRIPTION_MAX + 1], licence[MOD_INI_LICENCE_MAX + 1], texts[MOD_INI_MAX_SIZE];
     for (size_t k = 0; k < sizeof KEYS / sizeof KEYS[0]; ++k) {
         ini_get(ini, KEYS[k], value, sizeof value);
         if (value[0] == '\0') continue;
@@ -390,11 +390,13 @@ static int make_card(const char *ini, const FileSet *piece, char *card, size_t c
     ini_get(ini, "segments", segments, sizeof segments);
     ini_get(ini, "author", author, sizeof author);
     ini_get(ini, "description", description, sizeof description);
+    ini_get(ini, "licence", licence, sizeof licence);
     const double metres = road_metres(piece, stem, atoi(segments));
     if (!mod_ini_text_keys(author, description, texts, sizeof texts)) return refuse(why, why_cap, "the card does not fit mod.ini", "");
     char version[MOD_INI_VERSION_MAX + 1];
     ini_get(ini, "version", version, sizeof version);
-    const int m = snprintf(card + n, cap - n, "version=%s\ntype=track\nroad=asphalt\nedge=grass\nlength=%.1f km\n%s", version[0] != '\0' ? version : "0.1", metres / 1000, texts);
+    const int m = snprintf(card + n, cap - n, "version=%s\ntype=track\nroad=asphalt\nedge=grass\nlength=%.1f km\n%s%s%s%s", version[0] != '\0' ? version : "0.1", metres / 1000, texts,
+                           licence[0] != '\0' ? "licence=" : "", licence, licence[0] != '\0' ? "\n" : "");
     if (m < 0 || (size_t)m >= cap - n) return refuse(why, why_cap, "the card does not fit mod.ini", "");
     return mod_ini_parse((const uint8_t *)card, strlen(card), info, why, why_cap);
 }
