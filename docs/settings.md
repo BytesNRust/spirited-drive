@@ -234,7 +234,6 @@ All 65 columns of the table. A column that is not here is not touched by any pro
 | `rally_gravel` | switches | 0 | 0 | 1 |
 | `bumper_mirror` | switches | 0 | 0 | 1 |
 | `bumper_radar` | switches | 0 | 0 | 1 |
-| `no_radar_beep` | switches | 0 | 0 | 0 |
 | `follow_camera` | switches | 0 | 0 | 1 |
 | `scale_integer` (`scale=integer`) | settings | 0 | 0 | 0 |
 | `last_camera` | settings | 0 | 0 | 1 |
