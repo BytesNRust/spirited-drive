@@ -44,6 +44,18 @@ int car_mask_parse(const uint8_t *png, size_t len, int width, int height, uint8_
     return 1;
 }
 
+int car_mask_has_police_lamp(const uint8_t *png, size_t len)
+{
+    uint32_t w = 0, h = 0;
+    if (png == NULL || png_size(png, len, &w, &h) != PNG_OK || w == 0 || h == 0 || w > MAX_SIDE || h > MAX_SIDE) return 0;
+    uint8_t *mask = malloc((size_t)w * h);
+    int found = 0;
+    if (mask != NULL && car_mask_parse(png, len, (int)w, (int)h, mask))
+        for (size_t i = 0; !found && i < (size_t)w * h; i++) found = mask[i] == CAR_MASK_POLICE_LEFT || mask[i] == CAR_MASK_POLICE_RIGHT;
+    free(mask);
+    return found;
+}
+
 int car_mask_write(const uint8_t *mask, int width, int height, uint8_t **out, size_t *len)
 {
     if (mask == NULL || width <= 0 || height <= 0 || width > MAX_SIDE || height > MAX_SIDE) return 0;
