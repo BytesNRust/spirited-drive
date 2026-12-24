@@ -49,11 +49,11 @@ static void command_data(uint8_t type, const uint8_t *data, size_t size)
 /* the track's node count, as the view says it before its first picture */
 static unsigned track_nodes;
 
-/* the next reply line (the game's log goes to the same pipe: passed over, and the node count kept); 0 at its end */
+/* the next reply line (the game's log goes to the same pipe: passed over, as the car on the road is, and the node count kept); 0 at its end */
 static int reply(char *line, int cap)
 {
     while (fgets(line, cap, from_game) != NULL)
-        if (strncmp(line, "live:", 5) == 0 && sscanf(line, "live:nodes %u", &track_nodes) != 1) return 1;
+        if (strncmp(line, "live:", 5) == 0 && strncmp(line, "live:car ", 9) != 0 && sscanf(line, "live:nodes %u", &track_nodes) != 1) return 1;
     return 0;
 }
 
