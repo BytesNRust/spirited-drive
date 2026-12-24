@@ -8,6 +8,7 @@
 #include "formats/od1_cockpit.h"
 #include "formats/od1_dash.h"
 #include "formats/od1_mesh.h"
+#include "formats/png.h"
 #include "formats/psx_vag.h"
 #include "iso/iso9660.h"
 #include "studio/car_new.h"
@@ -193,26 +194,59 @@ static int list(const char *path, ExchangeError *err)
     return read > 0;
 }
 
-/* the CFM's two halves of the car: the mesh and bank of `mesh_name` and `bank_name`; 0 with `err` */
-static int half(const uint8_t *vsm, size_t size, const char *code, const char *mesh_ext, const char *bank_ext, uint8_t **mesh, size_t *mesh_n,
-                uint8_t **bank, size_t *bank_n, ExchangeError *err)
+/* the disc's second colour of a car (Z<CODE>.WSM) as the car's skin: the textures that differ, gathered while the CFM is made */
+#define SECOND_SKIN "skins/second-colour"
+
+typedef struct {
+    const uint8_t *wsm;      /* NULL: the disc has none */
+    size_t size;
+    FileSet textures;
+    const char *suffix;      /* of the level being made */
+    int other_sizes;         /* a level's pictures are not of the car's sizes: no skin */
+    ExchangeError *err;
+} Skin;
+
+static int write_texture(void *ctx, const char name[4], const uint8_t *indexes, int w, int h, const uint8_t palette[768])
 {
-    const uint8_t *por, *psh;
-    size_t por_n, psh_n;
+    Skin *skin = ctx;
+    for (int i = 0; i < 4; i++)
+        if (!isalnum((unsigned char)name[i])) return 1;   /* cannot name a file */
+    uint8_t *png = NULL;
+    size_t n = 0;
+    char rel[64];
+    snprintf(rel, sizeof rel, SECOND_SKIN "/%.4s%s.png", name, skin->suffix);
+    /* indexed, so that the race takes the palette's own indexes: the see-through one and the lamp's stay */
+    const int ok = png_write_indexed(indexes, (uint32_t)w, (uint32_t)h, palette, &png, &n) == PNG_OK && fileset_add(&skin->textures, rel, png, n);
+    if (!ok) exchange_fail(skin->err, "out of memory");
+    png_free(png);
+    return ok;
+}
+
+/* the CFM's two halves of the car: the mesh and bank of `mesh_name` and `bank_name`; 0 with `err` */
+static int half(const uint8_t *vsm, size_t size, const char *code, const char *mesh_ext, const char *bank_ext, Skin *skin, uint8_t **mesh,
+                size_t *mesh_n, uint8_t **bank, size_t *bank_n, ExchangeError *err)
+{
+    const uint8_t *por, *psh, *other = NULL;
+    size_t por_n, psh_n, other_n = 0;
     if (!member_of(vsm, size, code, mesh_ext, &por, &por_n, err) || !member_of(vsm, size, code, bank_ext, &psh, &psh_n, err)) return 0;
     if ((*mesh = od1_mesh_to_orip(por, por_n, mesh_n)) == NULL) return exchange_fail(err, "%s%s is not a mesh", code, mesh_ext), 0;
-    return od1_bank(psh, psh_n, bank, bank_n, err);
+    ExchangeError none = { { 0 } };
+    if (skin->wsm != NULL && !member_of(skin->wsm, skin->size, code, bank_ext, &other, &other_n, &none)) other = NULL;
+    const int made = od1_bank_pair(psh, psh_n, other, other_n, write_texture, skin, bank, bank_n, err);
+    skin->other_sizes |= made == 2;
+    return made != 0;
 }
 
 /* the car's CFM, from its archive */
-static uint8_t *build_cfm(const uint8_t *vsm, size_t size, const char *code, size_t *out_size, ExchangeError *err)
+static uint8_t *build_cfm(const uint8_t *vsm, size_t size, const char *code, Skin *skin, size_t *out_size, ExchangeError *err)
 {
     uint8_t *child[CFM_CHILDREN] = { 0 }, *out = NULL;
     size_t len[CFM_CHILDREN] = { 0 };
-    if (half(vsm, size, code, ".por", ".psh", &child[0], &len[0], &child[1], &len[1], err) &&
-        half(vsm, size, code, "L.POR", "L.PSH", &child[2], &len[2], &child[3], &len[3], err) &&
-        !cfm_build((const uint8_t *const *)child, len, &out, out_size, err))
-        out = NULL;
+    skin->suffix = "";
+    int ok = half(vsm, size, code, ".por", ".psh", skin, &child[0], &len[0], &child[1], &len[1], err);
+    skin->suffix = "_lo";
+    ok = ok && half(vsm, size, code, "L.POR", "L.PSH", skin, &child[2], &len[2], &child[3], &len[3], err);
+    if (ok && !cfm_build((const uint8_t *const *)child, len, &out, out_size, err)) out = NULL;
     for (int i = 0; i < CFM_CHILDREN; i++) free(child[i]);
     return out;
 }
@@ -242,7 +276,7 @@ static void drop_masks(const char *piece, const char *stem)
 }
 
 typedef struct {
-    const char *piece, *stem, *suffix;
+    const char *piece, *folder, *suffix;
     ExchangeError *err;
 } Masks;
 
@@ -253,7 +287,7 @@ static int write_mask(void *ctx, const char name[4], const uint8_t *classes, int
     size_t n = 0;
     if (!car_mask_write_grey(classes, w, h, &png, &n)) return exchange_fail(m->err, "out of memory"), 0;
     char rel[96];
-    snprintf(rel, sizeof rel, "car_masks/%s/%.4s%s_mask.png", m->stem, name, m->suffix);
+    snprintf(rel, sizeof rel, "%s/%.4s%s_mask.png", m->folder, name, m->suffix);
     const int ok = put_file(m->piece, rel, png, n, m->err);
     free(png);
     return ok;
@@ -261,13 +295,13 @@ static int write_mask(void *ctx, const char name[4], const uint8_t *classes, int
 
 /* the car's own masks: its tail lights, from the marker colour of both banks' pictures (the Restomod lights a brake from the mask alone), and the
  * windows' picture shining as glass */
-static int put_masks(const uint8_t *vsm, size_t size, const char *code, const char *piece, const char *stem, ExchangeError *err)
+static int put_masks(const uint8_t *vsm, size_t size, const char *code, const char *piece, const char *folder, ExchangeError *err)
 {
     static const struct { const char *ext, *suffix; } LEVEL[] = { { ".psh", "" }, { "L.PSH", "_lo" } };
     for (int i = 0; i < 2; i++) {
         const uint8_t *psh;
         size_t n;
-        Masks m = { piece, stem, LEVEL[i].suffix, err };
+        Masks m = { piece, folder, LEVEL[i].suffix, err };
         if (!member_of(vsm, size, code, LEVEL[i].ext, &psh, &n, err) || !od1_bank_lamps(psh, n, write_mask, &m, err)) return 0;
         static const uint8_t SHINE = CAR_MASK_SHINE;
         if (!write_mask(&m, OD1_GLASS_PICTURE, &SHINE, 1, 1)) return 0;
@@ -287,6 +321,14 @@ static int put_sounds(const uint8_t *vb, size_t size, const char *piece, Exchang
         if (len > 3 && strcasecmp(v[i].name + len - 3, "shf") == 0) return disc_put_wav(piece, "shift.wav", &v[i], 0, err);
     }
     return 1;
+}
+
+static int put_skin(const Skin *skin, const char *code, const char *piece, ExchangeError *err)
+{
+    if (skin->textures.count == 0 || skin->other_sizes) return 1;
+    for (size_t i = 0; i < skin->textures.count; i++)
+        if (!put_file(piece, skin->textures.file[i].name, skin->textures.file[i].data, skin->textures.file[i].size, err)) return 0;
+    return put_masks(skin->wsm, skin->size, code, piece, SECOND_SKIN, err);
 }
 
 /* the car's two loading screens as the Car Showcase's photos; a disc without them gives none */
@@ -351,6 +393,12 @@ static int import(int argc, char **argv, ExchangeError *err)
     size_t vb_n = 0;
     ExchangeError no_sounds = { { 0 } };
     uint8_t *vb = vsm != NULL ? read_disc_file(&disc, vb_name, &vb_n, &no_sounds) : NULL;
+    char wsm_name[CODE + 8];
+    snprintf(wsm_name, sizeof wsm_name, "Z%s.WSM", upper);
+    Skin skin = { .err = err };
+    fileset_init(&skin.textures);
+    uint8_t *wsm = vsm != NULL ? read_disc_file(&disc, wsm_name, &skin.size, &no_sounds) : NULL;
+    skin.wsm = wsm;
     if (disc.iso != NULL) iso_close(disc.iso);
     if (vsm == NULL) return 0;
 
@@ -359,7 +407,7 @@ static int import(int argc, char **argv, ExchangeError *err)
     size_t pdn_n = 0, pbs_n = 0, cfm_n = 0;
     uint8_t *cfm = NULL;
     int ok = member_of(vsm, size, upper, ".PDN", &pdn, &pdn_n, err) && member_of(vsm, size, upper, ".PBS", &pbs, &pbs_n, err) &&
-             (cfm = build_cfm(vsm, size, upper, &cfm_n, err)) != NULL;
+             (cfm = build_cfm(vsm, size, upper, &skin, &cfm_n, err)) != NULL;
 
     char own_name[CODE + 16];
     snprintf(own_name, sizeof own_name, "Skyline %s", upper);
@@ -376,8 +424,13 @@ static int import(int argc, char **argv, ExchangeError *err)
     ok = ok && car_command(new_argc, new_argv, err) && put_file(piece, rel[0], cfm, cfm_n, err) && put_file(piece, rel[1], pdn, pdn_n, err) &&
          put_file(piece, rel[2], pbs, pbs_n, err);
     if (ok) drop_masks(piece, stem);
-    ok = ok && put_masks(vsm, size, upper, piece, stem, err) && (vb == NULL || put_sounds(vb, vb_n, piece, err)) && put_photos(path, upper, piece, err);
+    char masks[64];
+    snprintf(masks, sizeof masks, "car_masks/%s", stem);
+    ok = ok && put_masks(vsm, size, upper, piece, masks, err) && put_skin(&skin, upper, piece, err) && (vb == NULL || put_sounds(vb, vb_n, piece, err)) &&
+         put_photos(path, upper, piece, err);
     ok = disc_card_restore(piece, kept, kept_n, err) && ok;
+    fileset_free(&skin.textures);
+    free(wsm);
     free(vb);
     free(cfm);
     free(vsm);

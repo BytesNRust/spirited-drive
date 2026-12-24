@@ -97,6 +97,13 @@ int main(int argc, char **argv)
     if (mkdir(path, 0777) != 0) return 2;
     snprintf(iso, sizeof iso, "%s/ZGOOD.VSM", path);
     write_file(iso, good, good_n);
+    /* the same car in its second colour: "Shad"'s red is blue */
+    static uint8_t other[512], second[8192];
+    memcpy(other, psh, psh_n);
+    od1_put16(other + 68, 0x7C00);
+    const void *const data4[] = { orix, other, orix, other, pdn, pbs };
+    snprintf(iso, sizeof iso, "%s/ZGOOD.WSM", path);
+    write_file(iso, second, od1_build_sized(second, names3, data4, sizes3, 6));
     const char *const vags[] = { "R_low2", "R_MT1", "R_HI3", "R_shf" };
     const int rates[] = { 44070, 44085, 44077, 22050 }, values[] = { 1, 2, 3, 4 };
     static uint8_t vb[8192];

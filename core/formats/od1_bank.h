@@ -17,6 +17,16 @@
  * see-through colour 0 is 0xFF. 0 with `err` when the bytes are not a SHPP of 4bpp pictures or they use more than the 250 colours a bank has free. */
 int od1_bank(const uint8_t *psh, size_t size, uint8_t **out, size_t *out_size, ExchangeError *err);
 
+/* A picture of the second bank that differs from the first's of its name: `indexes` (w x h) into `palette` (RGB, 8 bits a channel), the made bank's. 0 to
+ * stop. */
+typedef int (*Od1SkinFn)(void *ctx, const char name[4], const uint8_t *indexes, int w, int h, const uint8_t palette[768]);
+
+/* od1_bank of `psh`, whose palette also takes the colours of `other`, the same car's bank in a second colour (those past the 250 become the nearest); `fn`
+ * for each picture of `other` that differs. 1; 2 when the two banks' pictures are not of the same sizes or `other` cannot be read (the bank is made, `fn`
+ * is not called); 0 with `err` as od1_bank, or when `fn` returns 0. */
+int od1_bank_pair(const uint8_t *psh, size_t size, const uint8_t *other, size_t other_size, Od1SkinFn fn, void *ctx, uint8_t **out, size_t *out_size,
+                  ExchangeError *err);
+
 /* The picture `name`, opened on its own: `pixels` (malloc'd, w x h) are BGR555 with bit 15 set, 0 see-through, and x, y the place its header gives.
  * 1; 0 with `err` when the bank has no such picture or it cannot be read. */
 typedef struct {
