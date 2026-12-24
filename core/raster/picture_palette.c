@@ -47,12 +47,3 @@ void picture_palette_dither(const uint8_t *rgba, int w, int h, const uint8_t pal
     }
     free(err);
 }
-
-void picture_palette_flat(const uint8_t *rgba, int w, int h, const uint8_t palette[768], const uint8_t usable[256], uint8_t *out)
-{
-    for (size_t p = 0; w > 0 && h > 0 && p < (size_t)w * (size_t)h; p++) {
-        const int c[3] = { rgba[4 * p], rgba[4 * p + 1], rgba[4 * p + 2] };
-        const int i = usable_nearest(palette, usable, c);
-        out[p] = (uint8_t)(i < 0 ? 0 : i);
-    }
-}

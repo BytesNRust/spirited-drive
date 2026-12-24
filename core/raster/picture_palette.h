@@ -10,7 +10,4 @@
  * screen's palette lacks comes out as a mix of the ones it has; entry 0 everywhere when none is marked */
 void picture_palette_dither(const uint8_t *rgba, int w, int h, const uint8_t palette[768], const uint8_t usable[256], uint8_t *out);
 
-/* the same without the diffusion: each pixel the nearest usable entry to its own colour, so flat tones stay flat */
-void picture_palette_flat(const uint8_t *rgba, int w, int h, const uint8_t palette[768], const uint8_t usable[256], uint8_t *out);
-
 #endif

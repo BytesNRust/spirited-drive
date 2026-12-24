@@ -142,7 +142,7 @@ int32_t cg_load_cup_card(void *ctx, const char *id, const char *name, const uint
     AddedCardName letters;   /* red at the foot, as the CD's cards carry theirs */
     uint8_t *mask = NULL;
     const int named = added_card_name_letters(name, 1, &letters, &mask, text, (int)sizeof text);
-    uint8_t *const bank = added_card_bank_flat(&img, named ? &letters : NULL, palette, usable, &size, why, sizeof why);
+    uint8_t *const bank = added_cup_card_bank(&img, named ? &letters : NULL, palette, usable, &size, why, sizeof why);
     png_free(img.pixels);
     free(mask);
     if (bank == NULL) {
