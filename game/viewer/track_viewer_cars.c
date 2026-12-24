@@ -108,10 +108,21 @@ static const char *skin_masks(int slot)
     return drive_cars.skin[slot].mask_dir[0] != '\0' ? drive_cars.skin[slot].mask_dir : NULL;
 }
 
+/* port (body shine): an added car's own masks (car_masks/<STEM> in its piece) are its body's whatever the liveries: with them off no skin or paint was chosen for the slot
+ * (slot_colours), and the masks, which the shine and the lamps read, are the ones it comes with. */
+static void added_masks(int slot, const char *stem)
+{
+    int16_t cars[CAR_ADDED_MAX];
+    const int n = car_registry_cars(cars, CAR_ADDED_MAX);
+    for (int i = 0; i < n && drive_cars.skin[slot].mask_dir[0] == '\0'; i++)
+        if (strcmp(car_registry_stem(cars[i]), stem) == 0) drive_skin_look(cars[i], 0, NULL, &drive_cars.skin[slot]);
+}
+
 /* port: the slot's car file as the livery, paint and lamps masks leave it, before the loader reads it. */
 static void drive_load_textures(const RaceState *race, int slot, const char *stem, size_t size)
 {
     shine_class_drop_slot(slot);
+    added_masks(slot, stem);
     if (drive_cars.file[slot] != NULL && drive_cars.skin[slot].skin_dir[0] != '\0')   /* port (dep59): an added car's skin, before anything reads its colours */
         drive_skin_apply(drive_cars.skin[slot].skin_dir, drive_cars.file[slot], size);
     if (drive_cars.file[slot] != NULL && port_body_shine()) {   /* port (body shine): the paint texels, from the colours as the file has them */

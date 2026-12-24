@@ -45,6 +45,17 @@ TNFS_VIEW=0 shot "" 5 "$work/viper0.ppm"
 cmp -s "$work/a0.ppm" "$work/a1.ppm" || fail "the piece without dash_from drew a cockpit view of its own"
 cmp -s "$work/a0.ppm" "$work/viper0.ppm" && fail "the piece without dash_from drew the Viper's cockpit"
 
+# an added car's own masks are its body's with the mode's liveries off too (user_in's extra_liveries=0, as Studio's Drive writes it): a
+# texture of a name the race does not paint (an imported car's, here the sides renamed "zzsd") shines where its own mask paints it
+c=$work/c && cp -r "$a" "$c" && mkdir -p "$c/car_masks/TESTA"
+python3 -I -c 'import sys; p=sys.argv[1]; d=open(p,"rb").read(); assert b"rsid" in d; open(p,"wb").write(d.replace(b"rsid",b"zzsd"))' \
+    "$c/SIMDATA/CARFAMS/TESTA.CFM" || fail "no rsid to rename"
+TNFS_BODY_SHINE=4 TNFS_VIEW=2 shot "$c" test-a "$work/nomask.ppm"
+cp "$repo/data/car_masks/DVIPER/rsid_mask.png" "$c/car_masks/TESTA/zzsd_mask.png" || fail "no data/car_masks/DVIPER"
+TNFS_BODY_SHINE=4 TNFS_VIEW=2 shot "$c" test-a "$work/mask.ppm"
+unset TNFS_BODY_SHINE TNFS_VIEW   # (an assignment before a function call stays set in sh)
+cmp -s "$work/nomask.ppm" "$work/mask.ppm" && fail "an added car's own masks were not read with the liveries off"
+
 # 2. the same piece with sound_from=512tr: the same frames, lamps off and braking
 b=$work/b
 cp -R "$a" "$b"
