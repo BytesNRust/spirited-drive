@@ -3766,6 +3766,13 @@ if(NOT EMSCRIPTEN)
     target_compile_options(test_central_tournament PRIVATE ${TNFS_WARNINGS})
     target_compile_definitions(test_central_tournament PRIVATE TNFS_SOURCE_DIR="${CMAKE_SOURCE_DIR}")
     add_test(NAME central_tournament COMMAND test_central_tournament)
+    add_executable(test_choice_box tests/test_choice_box.c ${TNFS_SDL3_PLATFORM} game/platform/sdl3/pad_keys.c game/platform/sdl3/input_script.c)
+    target_link_libraries(test_choice_box PRIVATE tnfs_game SDL3::SDL3)
+    if(UNIX AND NOT APPLE)
+        target_link_libraries(test_choice_box PRIVATE m)
+    endif()
+    target_compile_options(test_choice_box PRIVATE ${TNFS_WARNINGS})
+    add_test(NAME choice_box COMMAND test_choice_box)
     add_executable(test_tournament_cup tests/test_tournament_cup.c ${TNFS_SDL3_PLATFORM} game/platform/sdl3/pad_keys.c game/platform/sdl3/input_script.c)
     target_link_libraries(test_tournament_cup PRIVATE tnfs_game SDL3::SDL3)
     if(UNIX AND NOT APPLE)
@@ -4422,6 +4429,9 @@ if(NOT EMSCRIPTEN)
         # a race of a tournament of our own from the menus, its conditions, its results screens and its progress file
         add_test(NAME tournament_cup_race COMMAND ${CMAKE_COMMAND} -DTNFS=$<TARGET_FILE:tnfs> -DREPO=${CMAKE_SOURCE_DIR} -DWORK=${CMAKE_BINARY_DIR}/tournament_cup_race -P ${CMAKE_SOURCE_DIR}/tests/tournament_cup_race.cmake)
         add_test(NAME tournament_cup_laps COMMAND ${CMAKE_COMMAND} -DTNFS=$<TARGET_FILE:tnfs> -DREPO=${CMAKE_SOURCE_DIR} -DWORK=${CMAKE_BINARY_DIR}/tournament_cup_laps -DLAPS_FILE=1 -P ${CMAKE_SOURCE_DIR}/tests/tournament_cup_race.cmake)
+        # one in progress and one over: what the card says, and the question before it starts again
+        add_test(NAME tournament_restart COMMAND ${CMAKE_COMMAND} -DTNFS=$<TARGET_FILE:tnfs> -DREPO=${CMAKE_SOURCE_DIR} -DWORK=${CMAKE_BINARY_DIR}/tournament_restart -P ${CMAKE_SOURCE_DIR}/tests/tournament_restart.cmake)
+        add_test(NAME tournament_again COMMAND ${CMAKE_COMMAND} -DTNFS=$<TARGET_FILE:tnfs> -DREPO=${CMAKE_SOURCE_DIR} -DWORK=${CMAKE_BINARY_DIR}/tournament_again -DFINISHED=1 -P ${CMAKE_SOURCE_DIR}/tests/tournament_restart.cmake)
         add_test(NAME variant_choice_kept COMMAND ${CMAKE_COMMAND} -DTNFS=$<TARGET_FILE:tnfs> -DREPO=${CMAKE_SOURCE_DIR} -DWORK=${CMAKE_BINARY_DIR}/variant_choice_kept -P ${CMAKE_SOURCE_DIR}/tests/variant_choice_kept.cmake)
         # the soft shadow with the light off: a car row drawn with no light loaded (car_soft_shadow is its own switch)
         add_test(NAME shadow_without_light COMMAND ${CMAKE_COMMAND} -DTNFS=$<TARGET_FILE:tnfs> -DREPO=${CMAKE_SOURCE_DIR} -DWORK=${CMAKE_BINARY_DIR}/shadow_without_light -P ${CMAKE_SOURCE_DIR}/tests/shadow_without_light.cmake)
@@ -4719,7 +4729,7 @@ if(CMAKE_C_FLAGS MATCHES "-fsanitize")
     set(TNFS_GAME_TEST_TIMEOUT 300)
 endif()
 foreach(name mods_overlay track_new track_piece_drive track_piece_drive_names pause_map_added car_new model_build reference_mod two_tracks_reflectors trail_frame_skip rain_lamps_masked old_files_startup dev_data_default
-             rain_night_headlights hud_lights_view_change hud_lights_strip menu_music_kept audio_slider_pointer audio_slider_focus audio_slider_stall audio_slider_taps variant_choice_kept tournament_cup_race tournament_cup_laps shadow_without_light day_plain_present_a day_plain_present_b day_plain_present_c light_edit_reload light_edit_places light_no_tunnel_lines wipers)
+             rain_night_headlights hud_lights_view_change hud_lights_strip menu_music_kept audio_slider_pointer audio_slider_focus audio_slider_stall audio_slider_taps variant_choice_kept tournament_cup_race tournament_cup_laps tournament_restart tournament_again shadow_without_light day_plain_present_a day_plain_present_b day_plain_present_c light_edit_reload light_edit_places light_no_tunnel_lines wipers)
     if(TEST ${name})
         set_tests_properties(${name} PROPERTIES TIMEOUT ${TNFS_GAME_TEST_TIMEOUT})
     endif()
@@ -4807,7 +4817,7 @@ set(TNFS_E2E_TESTS
     audio_slider_focus
     audio_slider_stall
     audio_slider_taps
-    variant_choice_kept tournament_cup_race tournament_cup_laps
+    variant_choice_kept tournament_cup_race tournament_cup_laps tournament_restart tournament_again
     live_mode_switch_race fullscreen_race drive_keeps_settings
     mods_live_switch_race
     boot_skip_chain_key boot_skip_chain_click)

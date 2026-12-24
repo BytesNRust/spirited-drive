@@ -90,12 +90,14 @@ typedef struct {
     int number, races, laps, weather, light_time, mirror, rally, reverse;
 } TrackSelectRace;
 
-/* port: a Restomod tournament's fixed conditions: the screen shows the race's, shaded; none turns, lights or is walked, and the caller's
- * weather, light_time and laps are left as they are (variant_m, variant_r and reverse are set to the race's) */
+/* port: a Restomod tournament's conditions: the screen shows the race's, shaded; none turns, lights or is walked, and the caller's
+ * weather, light_time and laps are left as they are (variant_m, variant_r and reverse are set to the race's). With `free` the weather and
+ * the light_time turn as outside a tournament: the caller's are set to the race's when its track is shown, and left as the player turned them */
 typedef struct {
     const char *name;                                                  /* the tournament's, in capitals */
     int (*race)(void *ctx, int track, TrackSelectRace *out);           /* 0: not a track of the tournament's */
     void *ctx;
+    int free;
 } TrackSelectCup;
 
 /* port: a track's variants as entries of their own, right after it: Prev and Next step through the track, its mirror

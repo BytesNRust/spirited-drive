@@ -141,6 +141,147 @@ static void test_the_cards(void)
     CHECK(strcmp(tournament_cards_name(&c), "Class C") == 0);
 }
 
+/* the question's last title and labels, and the answer it gets: 0 the left, 1 the right, -1 left alone */
+static struct { int asked, answer, start; char title[96], left[16], right[16]; } question;
+static int ask(void *ctx, const char *title, const char *left, const char *right, int start)
+{
+    (void)ctx;
+    question.asked++, question.start = start;
+    snprintf(question.title, sizeof question.title, "%s", title);
+    snprintf(question.left, sizeof question.left, "%s", left);
+    snprintf(question.right, sizeof question.right, "%s", right);
+    return question.answer;
+}
+
+static void saved(int done, int best)
+{
+    static const char *const TRACKS[] = { "rusty", "autumn" };
+    TournamentProgress p = { .done = done, .car = done > 0 ? 2 : -1, .best = best };
+    for (int i = 0; i < done && i < 2; i++) snprintf(p.track[i], sizeof p.track[i], "%s", TRACKS[i]);
+    CHECK(tournament_progress_save("circuit-masters", &p));
+}
+
+/* a fresh game's cards on Circuit Masters */
+static void fresh_cards(TournamentCards *c)
+{
+    memset(c, 0, sizeof *c);
+    tournament_cards_open(c, NULL, 2);   /* a class A track */
+    for (int i = 0; i < 3; i++) tournament_cards_step(c, 1);
+    CHECK(strcmp(tournament_cards_id(c), "circuit-masters") == 0);
+}
+
+/* the card's foot: the best place ever, and the race a tournament in progress is at */
+static void test_the_marks(void)
+{
+    static TournamentCards c;
+    char best[TOURNAMENT_MARK_MAX], race[TOURNAMENT_MARK_MAX], want[TOURNAMENT_MARK_MAX];
+    saved(0, 0);
+    fresh_cards(&c);
+    tournament_cards_marks(&c, best, race);
+    CHECK(best[0] == '\0' && race[0] == '\0');   /* never entered: nothing */
+    saved(2, 0);
+    fresh_cards(&c);
+    tournament_cards_marks(&c, best, race);
+    snprintf(want, sizeof want, "Race 3 of %d", c.ini.races);
+    CHECK(best[0] == '\0' && strcmp(race, want) == 0);
+    static const char *const PLACES[] = { "Best: 1st", "Best: 2nd", "Best: 3rd", "Best: 4th", "Best: 8th" };
+    static const int BEST[] = { 1, 2, 3, 4, 8 };
+    for (int i = 0; i < 5; i++) {
+        c.progress.best = BEST[i];
+        tournament_cards_marks(&c, best, race);
+        CHECK(strcmp(best, PLACES[i]) == 0);
+    }
+    c.progress.done = c.ini.races;
+    tournament_cards_marks(&c, best, race);
+    CHECK(strcmp(best, "Best: 8th") == 0 && race[0] == '\0');   /* over: its best alone */
+    tournament_cards_step(&c, -1);
+    tournament_cards_marks(&c, best, race);
+    CHECK(best[0] == '\0' && race[0] == '\0');   /* a class of the original's */
+}
+
+/* RACE on a tournament: one in progress asks once whether it goes on or starts again; one over asks before it starts again */
+static void test_entering(void)
+{
+    static TournamentCards c;
+    memset(&question, 0, sizeof question);
+    saved(0, 0);
+    fresh_cards(&c);
+    CHECK_EQ_INT(tournament_cards_enter(&c, ask, NULL), 1);
+    CHECK_EQ_INT(question.asked, 0);   /* its first race asks nothing */
+    c.progress.done = 1;
+    CHECK_EQ_INT(tournament_cards_enter(&c, ask, NULL), 1);
+    CHECK_EQ_INT(question.asked, 0);   /* nor its next, in the same visit */
+
+    saved(2, 3);
+    fresh_cards(&c);
+    question.answer = -1;
+    CHECK_EQ_INT(tournament_cards_enter(&c, ask, NULL), 0);   /* left alone: no race, nothing lost */
+    CHECK_EQ_INT(question.asked, 1);
+    CHECK(strncmp(question.title, "Race 3 of ", 10) == 0 && strcmp(question.left, "Continue") == 0 && strcmp(question.right, "Restart") == 0);
+    CHECK_EQ_INT(question.start, 0);
+    CHECK_EQ_INT(c.progress.done, 2);
+    question.answer = 0;
+    CHECK_EQ_INT(tournament_cards_enter(&c, ask, NULL), 1);
+    CHECK_EQ_INT(question.asked, 2);   /* a question left alone is asked again */
+    CHECK_EQ_INT(c.progress.done, 2);
+    CHECK_EQ_INT(tournament_cards_enter(&c, ask, NULL), 1);
+    CHECK_EQ_INT(question.asked, 2);   /* an answer lasts the visit */
+    tournament_cards_step(&c, 1);
+    tournament_cards_step(&c, -1);
+    question.answer = 1;
+    CHECK_EQ_INT(tournament_cards_enter(&c, ask, NULL), 0);   /* started again: back on the card, its first race and the cars to choose from */
+    CHECK_EQ_INT(question.asked, 3);   /* the card come back to asks again */
+    CHECK_EQ_INT(c.progress.done, 0);
+    CHECK_EQ_INT(c.progress.best, 3);
+    CHECK_EQ_INT(tournament_progress_load("circuit-masters").done, 0);   /* saved at once */
+    CHECK_EQ_INT(tournament_progress_load("circuit-masters").best, 3);
+
+    fresh_cards(&c);
+    c.progress.done = c.ini.races;
+    question.answer = 1;   /* No */
+    CHECK_EQ_INT(tournament_cards_enter(&c, ask, NULL), 0);
+    CHECK_EQ_INT(question.asked, 4);
+    CHECK(strcmp(question.left, "Yes") == 0 && strcmp(question.right, "No") == 0);
+    CHECK_EQ_INT(question.start, 1);
+    CHECK_EQ_INT(c.progress.done, c.ini.races);
+    question.answer = -1;
+    CHECK_EQ_INT(tournament_cards_enter(&c, ask, NULL), 0);
+    CHECK_EQ_INT(c.progress.done, c.ini.races);
+    question.answer = 0;
+    CHECK_EQ_INT(tournament_cards_enter(&c, ask, NULL), 0);
+    CHECK_EQ_INT(question.asked, 6);
+    CHECK_EQ_INT(c.progress.done, 0);
+    CHECK_EQ_INT(tournament_cards_enter(&c, ask, NULL), 1);   /* its first race asks nothing */
+    CHECK_EQ_INT(question.asked, 6);
+
+    while (tournament_cards_cup(&c)) tournament_cards_step(&c, -1);
+    CHECK_EQ_INT(tournament_cards_enter(&c, ask, NULL), 1);   /* a class of the original's asks nothing here */
+    CHECK_EQ_INT(question.asked, 6);
+    saved(0, 0);
+}
+
+/* the time and weather of a race: the file's; the player's choice, for that race alone, when the file leaves them free */
+static void test_the_conditions(void)
+{
+    static TournamentCards c;
+    int time = -1, weather = -1;
+    tournament_cards_open(&c, NULL, 2);
+    for (int i = 0; i < 3; i++) tournament_cards_step(&c, 1);   /* class A, then the first tournament of ours: Rusty at dusk */
+    CHECK(strcmp(tournament_cards_name(&c), "Circuit Masters") == 0);
+    CHECK_EQ_INT(tournament_cards_conditions(&c, 0, &time, &weather), 0);
+    CHECK_EQ_INT(tournament_cards_conditions(&c, 3, &time, &weather), 1);
+    CHECK(time == TOURNAMENT_DUSK && weather == TOURNAMENT_CLEAR);
+    tournament_cards_choose(&c, 3, TOURNAMENT_NIGHT, TOURNAMENT_STORM);   /* fixed: nothing */
+    CHECK_EQ_INT(tournament_cards_conditions(&c, 3, &time, &weather), 1);
+    CHECK(time == TOURNAMENT_DUSK && weather == TOURNAMENT_CLEAR);
+    c.ini.conditions_free = 1;
+    tournament_cards_choose(&c, 3, TOURNAMENT_NIGHT, TOURNAMENT_STORM);
+    CHECK_EQ_INT(tournament_cards_conditions(&c, 3, &time, &weather), 1);
+    CHECK(time == TOURNAMENT_NIGHT && weather == TOURNAMENT_STORM);
+    CHECK_EQ_INT(tournament_cards_conditions(&c, 4, &time, &weather), 1);   /* Autumn keeps its own */
+    CHECK(time == TOURNAMENT_DAY && weather == TOURNAMENT_CLEAR);
+}
+
 int main(void)
 {
     char base[256], cmd[400];
@@ -150,6 +291,9 @@ int main(void)
     test_the_classes();
     test_the_entries();
     test_the_tracks();
+    test_the_conditions();
+    test_the_marks();
+    test_entering();
     test_the_cars();
     test_the_cards();
     snprintf(cmd, sizeof cmd, "rm -rf '%s'", base);

@@ -193,7 +193,8 @@ extern TournamentCards cg_cards;
 void cg_cards_open(void);
 int cg_cup(void);             /* 1 when the card shows a tournament of the port's */
 void cg_cup_variants(void);   /* its race's mirror, rally and reverse on the track */
-const TrackSelectCup *cg_cup_screen(void);   /* the track screen's fixed conditions; NULL outside one */
+const TrackSelectCup *cg_cup_screen(void);   /* the track screen's conditions; NULL outside one */
+void cg_cup_choose(int weather, const int *light_time);   /* what the track screen left them at, for its next race (light_time NULL: not offered); nothing when fixed */
 void cg_cup_standings(void *ctx, int32_t segment);
 int cg_cup_begin(void);       /* before a race: 1 when it is one of the port's tournaments' */
 void cg_cup_scored(void);     /* the race was scored */
@@ -218,6 +219,9 @@ const uint8_t *cg_card_palette(uint8_t scratch[768]);
 int cg_mark_line_y(int floor_row, int lines_below);   /* the badge lines' rows, equal margins (car_card_marks.c) */
 void cg_car_card_sides(int car, int *left, int *right);   /* how many badge lines the player's card shows now on each side (car_card_marks.c) */
 void cg_track_card_sides(int *left, int *right);    /* and the track's (central_glue.c) */
+void cg_cup_card_sides(int *left, int *right);      /* and a tournament's (central_glue_cups.c) */
+void cg_cup_marks(void *ctx, int32_t left, int32_t right, int32_t bottom);
+int32_t cg_cup_enter(void *ctx);
 void cg_card_sides(int32_t kind, int32_t id, int *left, int *right);   /* either, 0 and 0 for any other card (card_overlay_glue.c) */
 int cg_mark_x_left(const char *word, int left);
 int cg_mark_x_right(const char *word, int right);

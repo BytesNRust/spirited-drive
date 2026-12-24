@@ -42,6 +42,8 @@ void glue_settings_to_config(void);    /* a window closed: Control Central's rac
 
 /* the boxes as ops (ctx unused) for the other screens' glue */
 int32_t glue_yes_no(void *ctx, const char *text);  /* 00465f4c */
+/* port: the same box with its own two words, `start` (0 left, 1 right) selected: 0, 1, or -1 left alone (choice_box) */
+int glue_two_choice(void *ctx, const char *title, const char *left, const char *right, int start);
 int menu_glue_ask_exit(void);  /* port: the window closed: "Exit to system ?" over the screen in use; 1 yes */
 /* port (dep59 step 4b): 004626d0's field centred on x for up to `max` characters, free text: 1 taken with Enter, 0 left with Escape */
 int32_t glue_text_field(char *text, int32_t max, int32_t x, int32_t y);

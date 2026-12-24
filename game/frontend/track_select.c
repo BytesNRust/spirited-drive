@@ -115,6 +115,7 @@ static void set_laps(TrackSelectState *st, int choice)
 }
 
 static void cup_variants(TrackSelectState *st);
+static void cup_conditions(TrackSelectState *st);
 
 static int32_t load_track(const TrackSelectInputs *in, TrackSelectState *st, uint8_t *pal, int feed,
                           const TrackSelectOps *ops)
@@ -156,9 +157,13 @@ static int cup_race(const TrackSelectState *st, TrackSelectRace *out)
 
 static int is_switch(int item);
 
-/* port: a row of the race's conditions: fixed in one of our tournaments */
+/* port: the tournament leaves the weather and the time to the player */
+static int cup_free(const TrackSelectState *st) { return st->plus && st->plus->cup && st->plus->cup->free; }
+
+/* port: a row of the race's conditions: fixed in one of our tournaments, but the weather and the time of one with free conditions */
 static int fixed_row(const TrackSelectState *st, int item)
 {
+    if (cup_free(st) && (item == TRACK_SELECT_WEATHER || (item == TIME_OF_DAY && st->plus->light_time))) return 0;
     return st->plus && st->plus->cup &&
            (item == LAPS || item == TIME_OF_DAY || item == TRACK_SELECT_WEATHER || item == TRACK_SELECT_REVERSE || is_switch(item));
 }
@@ -170,6 +175,23 @@ static void cup_variants(TrackSelectState *st)
     if (!cup_race(st, &r)) return;
     *st->plus->variant_m = r.mirror, *st->plus->variant_r = r.rally;
     if (st->plus->reverse) *st->plus->reverse = r.reverse;
+}
+
+/* port: a tournament's free conditions start at the race's */
+static void cup_conditions(TrackSelectState *st)
+{
+    TrackSelectRace r;
+    if (!cup_free(st) || !cup_race(st, &r)) return;
+    if (st->plus->weather) *st->plus->weather = r.weather;
+    if (st->plus->light_time) *st->plus->light_time = r.light_time;
+}
+
+/* port: the console version time shown, a LIGHT_TIME_*: a tournament's race's, else the player's; -1 without the light effects */
+static int light_time_shown(const TrackSelectState *st)
+{
+    TrackSelectRace r;
+    if (!(cup_free(st) && st->plus->light_time) && cup_race(st, &r)) return r.light_time;
+    return st->plus && st->plus->light_time ? *st->plus->light_time : -1;
 }
 
 static int no_time_of_day(const TrackSelectInputs *in, const TrackSelectState *st, int track)
@@ -184,9 +206,8 @@ static int no_time_of_day(const TrackSelectInputs *in, const TrackSelectState *s
 /* the time-of-day art lit: the console version time's (the art itself stays midday), else the exe's per-track value */
 static int time_art(const TrackSelectState *st, int track)
 {
-    TrackSelectRace r;
-    if (cup_race(st, &r)) return track_select_light_time_art(r.light_time);
-    return st->plus && st->plus->light_time ? track_select_light_time_art(*st->plus->light_time) : st->time_of_day[track];
+    const int shown = light_time_shown(st);
+    return shown >= 0 ? track_select_light_time_art(shown) : st->time_of_day[track];
 }
 
 static void masked(int32_t bank, const char *tag, const TrackSelectOps *ops);
@@ -233,11 +254,11 @@ static void time_masked(int32_t bank, const char *const tags[3], const TrackSele
     const int art = time_art(st, track);
     const char *const tag = tags[art];
     TrackSelectRace race;
-    if (cup_race(st, &race)) {   /* port: held: the art's word wiped and written shaded */
+    if (!(cup_free(st) && st->plus->light_time) && cup_race(st, &race)) {   /* port: held: the art's word wiped and written shaded */
         word_label(ops->shape(ops->ctx, bank, tag), race.light_time == LIGHT_TIME_NIGHT ? NIGHT_LABEL : WORD[art], TEXT_DIM, st, ops);
         return;
     }
-    if (!st->plus || !st->plus->light_time || *st->plus->light_time != LIGHT_TIME_NIGHT) {
+    if (light_time_shown(st) != LIGHT_TIME_NIGHT) {
         masked(bank, tag, ops);
         return;
     }
@@ -428,7 +449,7 @@ static void draw_texts(const TrackSelectInputs *in, const TrackSelectState *st, 
     }
     const UiRowOps row = { (void *)ops, row_select, row_text };
     if (weather_on(st)) {   /* port: the weather row, in the game's text like the laps */
-        if (in_cup) ui_label_value_held_row(&row, "Weather", weather_text(race.weather), WEATHER_X, WEATHER_VALUE_X, WEATHER_Y);
+        if (in_cup && !cup_free(st)) ui_label_value_held_row(&row, "Weather", weather_text(race.weather), WEATHER_X, WEATHER_VALUE_X, WEATHER_Y);
         else ui_label_value_row(&row, "Weather", weather_text(*st->plus->weather), WEATHER_X, WEATHER_VALUE_X, WEATHER_Y, item == TRACK_SELECT_WEATHER);
     }
     int rows[3];
@@ -534,6 +555,7 @@ static int32_t change_track(const TrackSelectInputs *in, TrackSelectState *st, i
                             uint8_t *pal, const TrackSelectOps *ops)
 {
     p16(st->config, TRACK_SELECT_TRACK, track);
+    cup_conditions(st);
     if (g16(st->config, TRACK_SELECT_RACE_TYPE) == TOURNAMENT) {
         p16(st->config, TRACK_SELECT_OPPONENT, OPPONENT_TOURNAMENT);
         p16(st->config, TRACK_SELECT_CAR, TOURNAMENT_CAR_OF(TOURNAMENT_CAR, track_of(st)));
@@ -726,6 +748,7 @@ int track_select_screen(const TrackSelectInputs *in, TrackSelectState *st, Dialo
     uint8_t saved[TRACK_SELECT_CONFIG], pal[PALETTE_PUT_BYTES], black[PALETTE_PUT_BYTES];
     memcpy(saved, st->config, sizeof saved);
     const int32_t saved_m = st->plus ? *st->plus->variant_m : 0, saved_r = st->plus ? *st->plus->variant_r : 0;
+    cup_conditions(st);
     const int saved_weather = weather_on(st) ? *st->plus->weather : 0;
     const int saved_reverse = st->plus && st->plus->reverse ? *st->plus->reverse : 0;
     const int saved_light_time = st->plus && st->plus->light_time ? *st->plus->light_time : 0;

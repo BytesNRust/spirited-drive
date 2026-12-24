@@ -7,6 +7,7 @@
 #include "game/sys/tournament_file.h"
 #include "game/sys/tournament_progress.h"
 
+enum { TOURNAMENT_MARK_MAX = 24 };   /* a word of the card's foot */
 enum { TOURNAMENT_ENTRIES = 64, TOURNAMENT_ENTRY_TRACKS = TOURNAMENT_RACES_MAX };
 
 typedef struct {
@@ -61,10 +62,22 @@ struct TournamentCards {
     int n, at;
     TournamentIni ini;
     TournamentProgress progress;
+    struct {
+        char id[MOD_INI_ID_MAX + 1];
+        int set, track, time, weather;
+    } chosen;   /* tournament_cards_choose's, for one race of one tournament; kept while the game runs */
+    char entered[MOD_INI_ID_MAX + 1];   /* the tournament whose race was entered since its card was come to: it asks nothing more */
 };
 
 /* the cards read again (a zeroed struct the first time): the entry shown before stays when it is still there, else the class of `track` */
 void tournament_cards_open(TournamentCards *c, const Edition *edition, int track);
+/* a question with two answers, `start` (0 left, 1 right) the one lit first: 0 the left one, 1 the right one, -1 left alone (Escape) */
+typedef int (*TournamentCardsAsk)(void *ctx, const char *title, const char *left, const char *right, int start);
+/* RACE on the card: 1 the race goes on, 0 the player stays on the card. A tournament of the port's in progress asks, once each time its card is
+ * come to, whether to continue or to restart; one that is over asks before it starts again. Started again, it is saved (its best place kept) */
+int tournament_cards_enter(TournamentCards *c, TournamentCardsAsk ask, void *ctx);
+/* the card's foot: "Best: 1st", the best final place ever, and "Race 3 of 5" for one in progress; "" where there is nothing to say */
+void tournament_cards_marks(const TournamentCards *c, char best[TOURNAMENT_MARK_MAX], char race[TOURNAMENT_MARK_MAX]);
 /* the entry one `direction` on */
 void tournament_cards_step(TournamentCards *c, int direction);
 /* 1 when the entry shown is a tournament of the port's, not a class of the original's */
@@ -80,5 +93,9 @@ int tournament_cards_car(const TournamentCards *c, const Edition *edition, int c
 int tournament_cards_ran(const TournamentCards *c, int track);
 /* the race of the tournament shown on `track` with its conditions; NULL: none */
 const TournamentRace *tournament_cards_race(const TournamentCards *c, int track);
+/* the time and weather (TOURNAMENT_*) that race is run in: the file's, or in a tournament with free conditions the player's choice for it; 0: no race */
+int tournament_cards_conditions(const TournamentCards *c, int track, int *time, int *weather);
+/* the player's choice for the race on `track`; nothing in a tournament with fixed conditions. Forgotten once a choice is made for another race */
+void tournament_cards_choose(TournamentCards *c, int track, int time, int weather);
 
 #endif

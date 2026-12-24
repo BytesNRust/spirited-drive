@@ -120,6 +120,7 @@ digits and `-`, with `key=value` lines as an edition's:
     cars=rx7,viper
     order=fixed
     car_change=locked
+    conditions=fixed
     race=rusty laps=4
     race=city time=night weather=rain
     race=alpine mirror reverse
@@ -128,6 +129,9 @@ digits and `-`, with `key=value` lines as an edition's:
 * A race is a track's id and its conditions: `time=day|dawn|dusk|night`, `weather=clear|fog|rain|storm`, `laps=1..99`, `mirror`,
   `reverse` and `rally`. Laps and `reverse` are a circuit's. A circuit race without `laps=` runs the original tournament's laps for it (6 or 8).
 * `cars` limits who may enter (none: every car), `order` is `free` or `fixed`, `car_change` is `free` or `locked`.
+* `conditions` is `fixed` (as without the line: the track screen shows each race's time and weather and they do not turn) or `free`: the
+  player turns the time and the weather there, starting from the race's `time=` and `weather=`. Laps, `mirror`, `reverse` and `rally`
+  are always the file's.
 
 ## How a mod replaces a file
 

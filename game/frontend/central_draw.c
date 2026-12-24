@@ -280,6 +280,14 @@ static void cup_name(CentralRun *r)
     r->ops->text_shadowed(r->ops->ctx, name, OPP_X + OPP_W / 2 - r->ops->text_width(r->ops->ctx, name) / 2, OPP_Y + 8);
 }
 
+/* port: a tournament's best place and the race it is at, on a strip at the card's foot (tournament_cards_marks) */
+static void cup_marks(CentralRun *r)
+{
+    const int floor_row = overlay(r, OPP_X, OPP_Y, OPP_W, OPP_H, CARD_OF_CUP, r->st->cups->at);
+    if (restomod_card(r) && badges_on(r) && r->ops->cup_marks != NULL)
+        r->ops->cup_marks(r->ops->ctx, OPP_X + CARD_MARK_GAP, OPP_X + OPP_W - 1 - CARD_MARK_GAP, floor_row);
+}
+
 /* port: one of our tournaments' own picture in the card's place; 0 for a class of the original's or with no picture, the CD's card then */
 static int cup_picture(CentralRun *r)
 {
@@ -295,6 +303,7 @@ static int cup_picture(CentralRun *r)
         st->was[WAS_OPPONENT] = shown;
     }
     r->ops->blit(r->ops->ctx, shape(r, ART_OPPONENT, "0000"));
+    cup_marks(r);
     return 1;
 }
 
@@ -336,6 +345,7 @@ void central_opponent_art(CentralRun *r)
     r->ops->blit(r->ops->ctx, shape(r, ART_OPPONENT, "0000"));
     if (central_cups_on(st) && st->cups->ops->cup(st->cups)) {   /* port: a tournament with no picture of its own is named at the card's head */
         cup_name(r);
+        cup_marks(r);
     }
 }
 

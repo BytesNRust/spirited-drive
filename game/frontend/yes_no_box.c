@@ -11,16 +11,19 @@ enum {
     KEY_LEFT = 0x4b00, KEY_RIGHT = 0x4d00
 };
 
-static const int16_t POINTER_X[2] = { 225, 420 };  /* 00461f4c */
 static const int16_t POINTER_Y[2] = { 260, 260 };  /* 00461f50 */
-static const int32_t LABEL_X[2] = { 0x3c, 0xfa };    /* in the box */
-static const int32_t OPTION_X[2] = { 0xd2, 0x190 };  /* on the screen */
 
-static const char *label(int german, int option)
-{
-    if (option == YES) return german ? "Ja" : "Yes";    /* 004b1818 / 004b181c */
-    return german ? "Nein" : "No";                       /* 004b1820 / 004b1828 */
-}
+static const char *const ENGLISH[2] = { "Yes", "No" };   /* 004b181c / 004b1828 */
+static const char *const GERMAN[2] = { "Ja", "Nein" };   /* 004b1818 / 004b1820 */
+
+/* what a box asks: its two words, the keys of the letters that answer them (0: none), the option selected first, and where the
+ * options stand on the screen: the words' left, the pointer sent to them and the sides the pointer is over them between */
+typedef struct {
+    const char *const *label;
+    uint16_t letter[2];
+    int start;
+    int32_t x[2], pointer[2], left[2], right[2];
+} Choice;
 
 /* the pointer over an option: x in [x0, x1], y in [0xf5, 0x118] */
 static int over(const DialogPointer *p, int32_t x0, int32_t x1)
@@ -28,10 +31,10 @@ static int over(const DialogPointer *p, int32_t x0, int32_t x1)
     return p->x >= x0 && p->x <= x1 && p->y >= 0xf5 && p->y <= 0x118;
 }
 
-static void pointer_to(DialogPointer *p, int option, const YesNoOps *ops)
+static void pointer_to(DialogPointer *p, const Choice *c, int option, const YesNoOps *ops)
 {
-    ops->pointer_warp(ops->ctx, POINTER_X[option], POINTER_Y[option]);
-    p->x = POINTER_X[option], p->y = POINTER_Y[option];
+    ops->pointer_warp(ops->ctx, c->pointer[option], POINTER_Y[option]);
+    p->x = c->pointer[option], p->y = POINTER_Y[option];
     ops->pointer_mark(ops->ctx, p);
 }
 
@@ -48,7 +51,7 @@ static void show(const MessageBannerInputs *in, int32_t picture, const YesNoOps 
     ops->pointer_show(ops->ctx);
 }
 
-static void draw_box(const char *title, int german, const MessageBannerInputs *in, int32_t box, uint8_t *shade,
+static void draw_box(const char *title, const Choice *c, const MessageBannerInputs *in, int32_t box, uint8_t *shade,
                      const YesNoOps *ops)
 {
     const MessageBannerOps *d = ops->draw;
@@ -71,29 +74,29 @@ static void draw_box(const char *title, int german, const MessageBannerInputs *i
     }
     for (int option = YES; option <= NO; option++) {
         d->text_select(d->ctx, option == NO);
-        ops->text_shadowed(ops->ctx, label(german, option), LABEL_X[option], LABEL_Y);
+        ops->text_shadowed(ops->ctx, c->label[option], c->x[option] - BOX_X, LABEL_Y);
     }
     show(in, box, ops);
 }
 
 /* style 1 is the selection */
-static void draw_options(int german, int selected, const YesNoOps *ops)
+static void draw_options(const Choice *c, int selected, const YesNoOps *ops)
 {
     const MessageBannerOps *d = ops->draw;
     ops->sound(ops->ctx, SOUND_MOVE);
     ops->pointer_hide(ops->ctx);
     for (int option = YES; option <= NO; option++) {
         d->text_select(d->ctx, option == selected);
-        ops->text_boxed(ops->ctx, label(german, option), OPTION_X[option], OPTION_Y);
+        ops->text_boxed(ops->ctx, c->label[option], c->x[option], OPTION_Y);
     }
     ops->pointer_show(ops->ctx);
 }
 
-/* 00465f4c */
-int yes_no_box(const char *title, int german, DialogPointer *p, const MessageBannerInputs *in, const YesNoOps *ops)
+/* 00465f4c: the option answered, -1 for Escape and the right button */
+static int choose(const char *title, const Choice *c, DialogPointer *p, const MessageBannerInputs *in, const YesNoOps *ops)
 {
     const MessageBannerOps *d = ops->draw;
-    int selected = NO, redraw = 1, keys_armed = 0, buttons_armed = 0, result = 0, done = 0;
+    int selected = c->start, redraw = 1, keys_armed = 0, buttons_armed = 0, result = -1, done = 0;
     const int32_t saved = d->picture_new(d->ctx, BOX_W, BOX_H, 0);
     const int32_t box = d->picture_new(d->ctx, BOX_W, BOX_H, 0);
     uint8_t shade[MESSAGE_BANNER_SHADE];
@@ -103,8 +106,8 @@ int yes_no_box(const char *title, int german, DialogPointer *p, const MessageBan
     d->grab(d->ctx, d->picture_shape(d->ctx, saved), BOX_X, BOX_Y);
     d->grab(d->ctx, d->picture_shape(d->ctx, box), BOX_X, BOX_Y);
     if (p->active) ops->pointer_buttons(ops->ctx, p);  /* its answer dropped */
-    else pointer_to(p, NO, ops);
-    draw_box(title, german, in, box, shade, ops);
+    else pointer_to(p, c, c->start, ops);
+    draw_box(title, c, in, box, shade, ops);
     while (ops->key(ops->ctx) != 0) {
         ops->music_service(ops->ctx);
         ops->pointer_buttons(ops->ctx, p);
@@ -112,13 +115,13 @@ int yes_no_box(const char *title, int german, DialogPointer *p, const MessageBan
     ops->drain(ops->ctx);
     port_log("mark:yes_no\n");   /* port (test harness): the box reads keys from here (one sent before is drained) */
     do {
-        if (over(p, 0xbe, 0x104)) {
+        if (over(p, c->left[YES], c->right[YES])) {
             if (selected != YES) redraw = 1, selected = YES;
-        } else if (over(p, 0x17c, 0x1cc) && selected != NO) {
+        } else if (over(p, c->left[NO], c->right[NO]) && selected != NO) {
             selected = NO, redraw = 1;
         }
         if (redraw) {
-            draw_options(german, selected, ops);
+            draw_options(c, selected, ops);
             redraw = 0;
         }
         if (p->active) p->buttons = (int16_t)ops->pointer_buttons(ops->ctx, p);
@@ -130,15 +133,13 @@ int yes_no_box(const char *title, int german, DialogPointer *p, const MessageBan
             ops->pointer_click(ops->ctx);
             if (keys_armed) {
                 ops->sound(ops->ctx, SOUND_SELECT);
-                if (p->buttons != BUTTON_RIGHT && selected == YES) result = 1;
+                if (p->buttons != BUTTON_RIGHT) result = selected;
                 done = 1;
             }
         } else if (key != 0 && keys_armed) {
-            if ((key == KEY_Y && !german) || (key == KEY_J && german)) {
+            if (key == c->letter[YES] || key == c->letter[NO] || key == KEY_ESCAPE) {
                 ops->sound(ops->ctx, SOUND_SELECT);
-                result = 1, done = 1;
-            } else if (key == KEY_N || key == KEY_ESCAPE) {
-                ops->sound(ops->ctx, SOUND_SELECT);
+                if (key != KEY_ESCAPE) result = key == c->letter[YES] ? YES : NO;
                 done = 1;
             } else if (key == KEY_LEFT || key == KEY_RIGHT) {
                 if (p->active) {
@@ -147,7 +148,7 @@ int yes_no_box(const char *title, int german, DialogPointer *p, const MessageBan
                     p->active = 0;
                 }
                 selected ^= 1;
-                pointer_to(p, selected, ops);
+                pointer_to(p, c, selected, ops);
                 redraw = 1;
             }
             keys_armed = 0;
@@ -159,4 +160,27 @@ int yes_no_box(const char *title, int german, DialogPointer *p, const MessageBan
     d->picture_free(d->ctx, saved);
     d->picture_free(d->ctx, box);
     return result;
+}
+
+int yes_no_box(const char *title, int german, DialogPointer *p, const MessageBannerInputs *in, const YesNoOps *ops)
+{
+    const Choice c = { german ? GERMAN : ENGLISH, { german ? KEY_J : KEY_Y, KEY_N }, NO,
+                       { 0xd2, 0x190 }, { 225, 420 } /* 00461f4c */, { 0xbe, 0x17c }, { 0x104, 0x1cc } };
+    return choose(title, &c, p, in, ops) == YES;
+}
+
+int choice_box(const char *title, const char *const label[2], int start, DialogPointer *p, const MessageBannerInputs *in, const YesNoOps *ops)
+{
+    enum { MARGIN = 30, AROUND = 15 };   /* of the box's sides to the words; of the words to the pointer's sides */
+    const MessageBannerOps *d = ops->draw;
+    int32_t w[2];
+    d->text_styles(d->ctx);
+    for (int option = YES; option <= NO; option++) {
+        d->text_select(d->ctx, option == NO);
+        w[option] = d->text_width(d->ctx, label[option]);
+    }
+    const int32_t x0 = BOX_X + MARGIN, x1 = BOX_X + BOX_W - MARGIN - w[NO];
+    const Choice c = { label, { 0, 0 }, start, { x0, x1 }, { x0 + w[YES] / 2, x1 + w[NO] / 2 }, { x0 - AROUND, x1 - AROUND },
+                       { x0 + w[YES] + AROUND, x1 + w[NO] + AROUND } };
+    return choose(title, &c, p, in, ops);
 }

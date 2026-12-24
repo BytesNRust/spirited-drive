@@ -591,7 +591,7 @@ static int cup_race(void *ctx, int track, TrackSelectRace *out)
     else return 0;
     return 1;
 }
-static const TrackSelectCup CUP = { "CIRCUIT MASTERS", cup_race, NULL };
+static const TrackSelectCup CUP = { "CIRCUIT MASTERS", cup_race, NULL, 0 }, FREE_CUP = { "CIRCUIT MASTERS", cup_race, NULL, 1 };
 
 static void test_a_tournament_fixes_the_conditions(void)
 {
@@ -637,10 +637,50 @@ static void test_a_tournament_fixes_the_conditions(void)
         click_left = 0;
     }
     /* a file's longest name: the line stays on the screen, without the word before it */
-    static const TrackSelectCup LONG = { "ABCDEFGHIJKLMNOPQRSTUVWX", cup_race, NULL };
+    static const TrackSelectCup LONG = { "ABCDEFGHIJKLMNOPQRSTUVWX", cup_race, NULL, 0 };
     cup_in = &LONG, drawn_count = 0;
     run_on(STAY, 3, &weather, &light_time, 1, &reverse, 3);
     CHECK(drawn_as("ABCDEFGHIJKLMNOPQRSTUVWX: RACE 2 OF 5", 1) != NULL);
+    switches = locked = 0, cup_in = NULL, custom_laps = NULL;
+}
+
+/* one with free conditions: the weather and the time start at the race's and turn; the laps and the way round do not */
+static void test_a_tournament_leaves_the_conditions(void)
+{
+    static const uint16_t WALK[] = { UP, UP, UP, UP, UP, UP, UP, UP };
+    int turned_weather = 0, turned_time = 0;
+    switches = locked = 1, cup_in = &FREE_CUP;
+    for (int n = 0; n <= 8; n++) {   /* n rows up from Done, Enter there, then back down to Done */
+        uint16_t keys[20];
+        int count = 0, weather = 0, light_time = 0, laps = 3, reverse = 0;
+        for (int i = 0; i < n; i++) keys[count++] = WALK[i];
+        if (n > 0) keys[count++] = ENTER;
+        for (int i = 0; i < n; i++) keys[count++] = DOWN;
+        keys[count++] = ENTER;
+        custom_laps = &laps, drawn_count = 0;
+        run_on(keys, count, &weather, &light_time, 1, &reverse, 3);
+        if (n == 0) {
+            CHECK_EQ_INT(weather, 2);
+            CHECK_EQ_INT(light_time, 3);
+            CHECK(drawn_as("Rain", 0) != NULL);
+            CHECK(drawn_as("Rain", TEXT_DIM) == NULL);
+            CHECK(drawn_as("8", TEXT_DIM) != NULL);
+        }
+        turned_weather |= weather != 2, turned_time |= light_time != 3;
+        CHECK_EQ_INT(laps, 3);
+        CHECK_EQ_INT(reverse, 0);
+        CHECK_EQ_INT(variant_m_out, track_out == 3);
+    }
+    CHECK(turned_weather);
+    CHECK(turned_time);
+    /* on to Autumn: its own, not Rusty's */
+    static const uint16_t NEXT_TRACK[] = { RIGHT, RIGHT, ENTER, LEFT, LEFT, ENTER };
+    int weather = 1, light_time = 1, laps = 3, reverse = 0;
+    custom_laps = &laps;
+    run_on(NEXT_TRACK, 6, &weather, &light_time, 1, &reverse, 3);
+    CHECK_EQ_INT(track_out, 4);
+    CHECK_EQ_INT(weather, 0);
+    CHECK_EQ_INT(light_time, 0);
     switches = locked = 0, cup_in = NULL, custom_laps = NULL;
 }
 
@@ -700,6 +740,7 @@ int main(void)
     test_lunar_is_an_entry();
     test_locked_rows_do_not_turn();
     test_a_tournament_fixes_the_conditions();
+    test_a_tournament_leaves_the_conditions();
     test_which_rows();
     test_weather_row();
     test_reverse_row();

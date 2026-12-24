@@ -46,4 +46,8 @@ typedef struct YesNoOps {
  * under the box is put back. Returns 1 for Yes. */
 int yes_no_box(const char *title, int german, DialogPointer *p, const MessageBannerInputs *in, const YesNoOps *ops);
 
+/* port: the same box with the words of `label` and `start` (0 or 1) selected: 0 or 1, the one answered; -1 left alone (Escape, the right button).
+ * No letter answers it */
+int choice_box(const char *title, const char *const label[2], int start, DialogPointer *p, const MessageBannerInputs *in, const YesNoOps *ops);
+
 #endif

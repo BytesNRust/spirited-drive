@@ -42,6 +42,11 @@ static void test_defaults(void)
     CHECK_EQ_INT(t.cars, 0);   /* any car */
     CHECK_EQ_INT(t.order_fixed, 0);
     CHECK_EQ_INT(t.car_locked, 0);
+    CHECK_EQ_INT(t.conditions_free, 0);
+    CHECK_EQ_INT(parse("name=A\nconditions=free\nrace=city\n", &t), 1);
+    CHECK_EQ_INT(t.conditions_free, 1);
+    CHECK_EQ_INT(parse("name=A\nconditions=fixed\nrace=city\n", &t), 1);
+    CHECK_EQ_INT(t.conditions_free, 0);
     CHECK_EQ_INT(t.race[0].laps, 0);   /* the track's own */
     CHECK_EQ_INT(t.race[0].time, TOURNAMENT_DAY);
     CHECK_EQ_INT(t.race[0].weather, TOURNAMENT_CLEAR);
@@ -71,6 +76,7 @@ static void test_refuses(void)
         "name=A\ncars=RX7\nrace=city\n",
         "name=A\norder=random\nrace=city\n",
         "name=A\ncar_change=no\nrace=city\n",
+        "name=A\nconditions=open\nrace=city\n",
         "name=A\nrace city\n",
     };
     for (size_t i = 0; i < sizeof bad / sizeof bad[0]; i++) {
