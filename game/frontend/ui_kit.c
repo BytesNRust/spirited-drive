@@ -1,5 +1,6 @@
 /* port: see ui_kit.h. */
 #include "game/frontend/ui_kit.h"
+#include "game/sys/text.h"
 
 #include "game/frontend/added_card.h"
 
@@ -179,6 +180,14 @@ void ui_label_value_row(const UiRowOps *o, const char *label, const char *value,
 {
     o->select(o->ctx, lit ? 1 : 0);
     o->text(o->ctx, label, label_x, y);
+    o->text(o->ctx, value, value_x, y);
+}
+
+void ui_label_value_held_row(const UiRowOps *o, const char *label, const char *value, int label_x, int value_x, int y)
+{
+    o->select(o->ctx, 0);
+    o->text(o->ctx, label, label_x, y);
+    o->select(o->ctx, TEXT_DIM);
     o->text(o->ctx, value, value_x, y);
 }
 

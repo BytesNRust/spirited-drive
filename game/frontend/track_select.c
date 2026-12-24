@@ -20,7 +20,7 @@ enum {
     TIME_OF_DAY = 9, LOST_VEGAS = 8, TOURNAMENT = 3, OPPONENT_TOURNAMENT = 10, SOUND_MOVE = 0x47,
     SOUND_SELECT = 0x48, WAIT = 0x2ee0, KEY_SPACE = 0x20, KEY_ENTER = 0xd, KEY_ESCAPE = 0x1b, KEY_UP = TRACK_SELECT_KEY_UP,
     KEY_LEFT = TRACK_SELECT_KEY_LEFT, KEY_RIGHT = TRACK_SELECT_KEY_RIGHT, KEY_DOWN = TRACK_SELECT_KEY_DOWN, PATH = 0x100, TEXT = 0x28, VARIANT_X = 0xc8,
-    VARIANT_Y = 0x13c, CUP_X = 6, CUP_Y = 0x40, WEATHER_X = 6, WEATHER_VALUE_X = 0xc3, WEATHER_Y = 0x19c,
+    VARIANT_Y = 0x13c, CUP_NAME_ROOM = 18, CUP_X = 6, CUP_Y = 0x40, WEATHER_X = 6, WEATHER_VALUE_X = 0xc3, WEATHER_Y = 0x19c,
     REVERSE_X = 0x150, REVERSE_VALUE_X = 0x1f0, CIRCUIT = 3,
     /* port (dep56): the switch rows, in the column over the track's length (the map takes the right half): Rally where the
      * variant's name was, Inverse and Mirror a row above each; the value left of the stages' segment boxes (213) */
@@ -194,7 +194,7 @@ static void masked(int32_t bank, const char *tag, const TrackSelectOps *ops);
 /* port: the night's label. It has no art of its own: the evening's strip is blitted with its word wiped (the strip is opaque and also covers the midday the
  * screen's background carries), then "Night" is written over it in the text font, lit or dim. The word is the strip's bright texels (on the screen's palette) and
  * a margin for its shadow; they take the strip's own texels from its left end, where there is no word, so the grain goes on. */
-static void night_label(const uint8_t *shape, int lit, const TrackSelectState *st, const TrackSelectOps *ops)
+static void word_label(const uint8_t *shape, const char *word, int style, const TrackSelectState *st, const TrackSelectOps *ops)
 {
     if (shape == NULL) return;   /* the strip missing from the bank (a mod's) */
     const int width = shape[4] | shape[5] << 8, height = shape[6] | shape[7] << 8;
@@ -222,19 +222,26 @@ static void night_label(const uint8_t *shape, int lit, const TrackSelectState *s
         ops->blit_masked(ops->ctx, copy);
         free(copy);
     }
-    ops->text_select(ops->ctx, lit);
-    ops->text_shadowed(ops->ctx, NIGHT_LABEL, NIGHT_LABEL_X, NIGHT_LABEL_Y);
+    ops->text_select(ops->ctx, style);
+    ops->text_shadowed(ops->ctx, word, NIGHT_LABEL_X, NIGHT_LABEL_Y);
 }
 
 /* port: the time-of-day item's art for the state's time: the exe's, or at the night the label above */
 static void time_masked(int32_t bank, const char *const tags[3], const TrackSelectState *st, int track, const TrackSelectOps *ops)
 {
-    const char *tag = tags[time_art(st, track)];
+    static const char *const WORD[3] = { "Morning", "Midday", "Evening" };   /* the art's, by time_art */
+    const int art = time_art(st, track);
+    const char *const tag = tags[art];
+    TrackSelectRace race;
+    if (cup_race(st, &race)) {   /* port: held: the art's word wiped and written shaded */
+        word_label(ops->shape(ops->ctx, bank, tag), race.light_time == LIGHT_TIME_NIGHT ? NIGHT_LABEL : WORD[art], TEXT_DIM, st, ops);
+        return;
+    }
     if (!st->plus || !st->plus->light_time || *st->plus->light_time != LIGHT_TIME_NIGHT) {
         masked(bank, tag, ops);
         return;
     }
-    night_label(ops->shape(ops->ctx, bank, tag), tags == TIME_LIT, st, ops);
+    word_label(ops->shape(ops->ctx, bank, tag), NIGHT_LABEL, tags == TIME_LIT, st, ops);
 }
 
 static int weather_on(const TrackSelectState *st)
@@ -383,12 +390,6 @@ static void row_select(void *ctx, int style)
     const TrackSelectOps *const o = ctx;
     o->text_select(o->ctx, style);
 }
-static void row_shaded(void *ctx, int style)
-{
-    const TrackSelectOps *const o = ctx;
-    (void)style;
-    o->text_select(o->ctx, TEXT_DIM);
-}
 static void row_text(void *ctx, const char *text, int x, int y)
 {
     const TrackSelectOps *const o = ctx;
@@ -419,21 +420,24 @@ static void draw_texts(const TrackSelectInputs *in, const TrackSelectState *st, 
     const int in_cup = cup_race(st, &race);
     if (in_cup) {   /* port: why the rows below are fixed */
         char line[64];
-        snprintf(line, sizeof line, "%s: RACE %d OF %d", st->plus->cup->name, race.number, race.races);
+        const char *const before = strlen(st->plus->cup->name) <= CUP_NAME_ROOM ? "TOURNAMENT - " : "";   /* a long name has no room for both */
+        snprintf(line, sizeof line, "%s%s: RACE %d OF %d", before, st->plus->cup->name, race.number, race.races);
         ops->text_select(ops->ctx, 1);
         ops->text_shadowed(ops->ctx, line, CUP_X, CUP_Y);
         ops->text_select(ops->ctx, 0);
     }
-    const UiRowOps row = { (void *)ops, st->plus && st->plus->cup ? row_shaded : row_select, row_text };
+    const UiRowOps row = { (void *)ops, row_select, row_text };
     if (weather_on(st)) {   /* port: the weather row, in the game's text like the laps */
-        ui_label_value_row(&row, "Weather", weather_text(in_cup ? race.weather : *st->plus->weather), WEATHER_X, WEATHER_VALUE_X, WEATHER_Y, item == TRACK_SELECT_WEATHER);
+        if (in_cup) ui_label_value_held_row(&row, "Weather", weather_text(race.weather), WEATHER_X, WEATHER_VALUE_X, WEATHER_Y);
+        else ui_label_value_row(&row, "Weather", weather_text(*st->plus->weather), WEATHER_X, WEATHER_VALUE_X, WEATHER_Y, item == TRACK_SELECT_WEATHER);
     }
     int rows[3];
     const int switches = switch_rows(st, rows);
     static const char *const SWITCH_NAME[3] = { "Mirror", "Reverse", "Rally" };
     for (int i = 0; i < switches; i++) {   /* port (dep56): the variants as switches, in the game's text like the weather */
-        ui_label_value_row(&row, SWITCH_NAME[rows[i] - TRACK_SELECT_MIRROR], switch_value(st, rows[i]) ? "On" : "Off", SWITCH_X, SWITCH_VALUE_X,
-                           switch_y(st, rows[i]), item == rows[i] && !st->plus->variants_locked);   /* fixed: never lit */
+        const char *const name = SWITCH_NAME[rows[i] - TRACK_SELECT_MIRROR], *const value = switch_value(st, rows[i]) ? "On" : "Off";
+        if (in_cup) ui_label_value_held_row(&row, name, value, SWITCH_X, SWITCH_VALUE_X, switch_y(st, rows[i]));
+        else ui_label_value_row(&row, name, value, SWITCH_X, SWITCH_VALUE_X, switch_y(st, rows[i]), item == rows[i] && !st->plus->variants_locked);   /* fixed: never lit */
     }
     if (reverse_row(st)) {   /* port: the way round, in the game's text like the weather */
         ui_label_value_row(&row, "Reverse", *st->plus->reverse ? "On" : "Off", REVERSE_X, REVERSE_VALUE_X, WEATHER_Y, item == TRACK_SELECT_REVERSE);

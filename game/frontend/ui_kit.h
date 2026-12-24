@@ -70,6 +70,8 @@ typedef struct {
     void (*text)(void *ctx, const char *text, int x, int y);
 } UiRowOps;
 void ui_label_value_row(const UiRowOps *o, const char *label, const char *value, int label_x, int value_x, int y, int lit);
+/* a row the player cannot change: its label as any other's, only its value shaded */
+void ui_label_value_held_row(const UiRowOps *o, const char *label, const char *value, int label_x, int value_x, int y);
 
 /* the pager "< label >" of E4: a triangle on each side that has somewhere to go, the `lit` one yellow (page_nav_lit's answer: 1 the
  * left, 2 the right). Without triangles from the screen, the text "< label >". */
