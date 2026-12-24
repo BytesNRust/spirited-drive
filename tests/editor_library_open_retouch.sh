@@ -35,4 +35,10 @@ rm -rf "${ws:?}/cars/dviper"
 TNFS_JOB_SLOW_MS=4000 TNFS_STATUS_STALLS=1 run "ui-click:library_row_dviper-tweak,patience:10,ui-click:library_open,ui-hover:tweak_opening,0.5,patience:60,tweak-status,print-messages" || fail "a card over a slow disk: $(tail -5 "$work/log")"
 grep -q "^tweak dviper-tweak:" "$work/log" || fail "the card opened over a slow disk is not open: $(tail -5 "$work/log")"
 
+# a script whose last step is the Open itself (editor_first_start_flow's) on a slow disk: the run ends only once the copy has been made
+ws="$work/slow-last"
+mkdir -p "$ws"
+TNFS_JOB_SLOW_MS=4000 run "ui-click:door_tweak,patience:10,ui-click:tweak_tab_car,ui-click:tweak_row_Dodge Viper RT/10,ui-click:tweak_open" || fail "Open as the last step: $(tail -3 "$work/log")"
+[ -f "$ws/tweaks/dviper-tweak/mod.ini" ] || fail "the run ended before the copy was made: $(ls "$ws" "$ws/tweaks" 2>&1 | head -5)"
+
 [ "$failures" = 0 ] && echo "editor_library_open_retouch: ok"
