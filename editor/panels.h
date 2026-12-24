@@ -3,6 +3,7 @@
 #ifndef TNFS_TRACK_EDITOR_PANELS_H
 #define TNFS_TRACK_EDITOR_PANELS_H
 
+#include "photo_thumbs.h"
 #include "imgui.h"
 
 #include <SDL3/SDL.h>
@@ -71,6 +72,7 @@ void kit_panel(App *a);   // the Card of a whole track
 void car_shortcuts(App *a);   // Cmd+S, Cmd+Z, Cmd+Shift+Z / Cmd+Y on a Mac; Ctrl elsewhere (command_keys.h)
 void masks_panel(App *a, ImTextureID picture);   // Masks: the changes, Convert PSD, a row for each texture with its mask's state, and the picked mask over its texture (a texture of mask_edit_compose, 0 for none)
 void race_panel(App *a, ImTextureID photo, ImTextureID sheet);   // Test in race and Race photo, the picture (a texture, 0 for none) and the game's log
+void showcase_photo_window(App *a, const PhotoThumb &photo);   // the showcase photo a->photo_shown, large (photo_view.cpp)
 void photo_view_panel(App *a, ImTextureID photo);   // the photo in a large window of its own (a->photo_view_open)
 void model_panel(App *a, SDL_Renderer *ren);   // the open car in 3D: drag to turn, wheel to zoom, F S R T Home
 void model_panel_preset(double yaw, double pitch, int dist);

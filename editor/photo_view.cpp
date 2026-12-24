@@ -28,6 +28,32 @@ void photo_view_panel(App *a, ImTextureID photo)
     if (!open) a->photo_view_open = 0;
 }
 
+// a showcase photo, as large as the person makes the window: first at its own size, or 80% of the screen
+void showcase_photo_window(App *a, const PhotoThumb &photo)
+{
+    if (photo.tex == 0) return;
+    const float pw = static_cast<float>(photo.w), ph = static_cast<float>(photo.h);
+    const ImVec2 screen = ImGui::GetMainViewport()->WorkSize;
+    float w0 = pw < screen.x * 0.8f ? pw : screen.x * 0.8f;
+    if (w0 * ph / pw > screen.y * 0.8f - 40.0f) w0 = (screen.y * 0.8f - 40.0f) * pw / ph;
+    ImGui::SetNextWindowSize(ImVec2(w0 + 20.0f, w0 * ph / pw + 40.0f), ImGuiCond_Appearing);
+    ImGui::SetNextWindowPos(ImGui::GetMainViewport()->GetWorkCenter(), ImGuiCond_Appearing, ImVec2(0.5f, 0.5f));
+    bool open = true;
+    char title[96];
+    snprintf(title, sizeof title, "%s###ShowcasePhoto", a->photo_shown);
+    if (ImGui::Begin(title, &open, ImGuiWindowFlags_NoDocking | ImGuiWindowFlags_NoSavedSettings)) {
+        const ImVec2 room = ImGui::GetContentRegionAvail();
+        float w = room.x;
+        if (w * ph / pw > room.y) w = room.y * pw / ph;
+        if (w > 1.0f) {
+            ImGui::Image(photo.tex, ImVec2(w, w * ph / pw));
+            ui_probe("showcase_photo");
+        }
+    }
+    ImGui::End();
+    if (!open) a->photo_shown[0] = '\0';
+}
+
 // "A/B with the original": the two photos of the pair in one window, one at a time, so that what differs jumps out
 void ab_window(App *a, ImTextureID photo)
 {
