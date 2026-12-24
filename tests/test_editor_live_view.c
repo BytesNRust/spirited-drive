@@ -179,8 +179,9 @@ int main(int argc, char **argv)
     CHECK_EQ_INT(v.state, LIVE_VIEW_OFF);
     CHECK(access(temp, F_OK) != 0);
 
-    /* told while it installs: sent once the game runs */
+    /* told while it installs: sent once the game runs; a Rally asked for is dropped, the track has no rally art */
     CHECK(live_view_start(&v, game, data, zip, p.id, 0, environ, why, sizeof why));
+    v.conditions.rally = 1;
     CHECK(build_road_tri(&t, NULL, 0, &road, &len, why, sizeof why));
     live_view_road(&v, road, len, now);
     CHECK_EQ_INT(v.waiting, 1);
@@ -188,6 +189,8 @@ int main(int argc, char **argv)
     CHECK_EQ_INT(v.state, LIVE_VIEW_RUNNING);
     CHECK_EQ_INT(v.waiting, 0);
     CHECK_EQ_INT(v.stale, 0);
+    CHECK_EQ_INT(v.rally_art, 0);
+    CHECK_EQ_INT(v.conditions.rally, 0);
     CHECK(next_frame(&v, other, cap, &w, &h));
     live_view_stop(&v);
 

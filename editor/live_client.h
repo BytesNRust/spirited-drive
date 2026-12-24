@@ -9,6 +9,13 @@
 #include <stddef.h>
 #include <stdint.h>
 
+/* what the track is shown in; the time can be changed while the game runs (live_client_tod), the rest takes a start */
+typedef struct {
+    int time;           /* LIGHT_TIME_* (game/sys/port_settings.h), 0 day */
+    int weather;        /* 0 clear, 1 fog, 2 rain, 3 storm */
+    int mirror, rally;
+} LiveConditions;
+
 typedef struct {
     const char *game;   /* the game's program */
     const char *data;   /* the game's files (--data), only read */
@@ -17,6 +24,7 @@ typedef struct {
     const char *stem;   /* the track: "AL1" */
     int stage;          /* of a track of its own with several roads, from 1; 0 for the first */
     int car;            /* the game's --car; 0 its first */
+    LiveConditions conditions;
 } LiveClientSetup;
 
 typedef struct {

@@ -655,9 +655,11 @@ static void drive_look_fill(TrackFamInputs *look, const char *data_root, const c
         look->time_of_day = 1;   /* port (dev, env only): TNFS_MIDDAY=1 takes the midday art as the menus' race does under the light effects */
     }
     look->port_snow = snow_race_wanted(replay_of != NULL, replay_of != NULL && replay_of->snow, port_snow_weather());   /* port (snow_weather) */
-    if (replay_file == NULL && !drive_menus_on && getenv("TNFS_RALLY_ART") != NULL) {   /* port (dev, env only): the headless --drive with the rally's art, as the menus' rally has it (with TNFS_RALLY for the rally's physics) */
-        look->variant_r = 1;
-        look->time_of_day = track_fam_time_of(look->track, 0, 1, port_extras_load().variant_time, 1);
+    const int rally_art = getenv("TNFS_RALLY_ART") != NULL, mirror = getenv("TNFS_MIRROR") != NULL;   /* port (dev, env only): TNFS_MIRROR=1 mirrors the headless --drive, as the menus' mirror (track_viewer_field.c); Studio's Live view sends both */
+    if (replay_file == NULL && !drive_menus_on && (rally_art || mirror)) {   /* port (dev, env only): the headless --drive with the rally's art, as the menus' rally has it (with TNFS_RALLY for the rally's physics) */
+        look->variant_m = mirror, look->variant_r = rally_art;
+        look->port_both_variants = mirror && rally_art;
+        look->time_of_day = track_fam_time_of(look->track, mirror, rally_art, port_extras_load().variant_time, 1);
     }
 }
 

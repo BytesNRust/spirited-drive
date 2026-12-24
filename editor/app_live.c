@@ -58,6 +58,7 @@ int app_live_start(App *a)
     a->live_at_asked = -1;
     const ExportCar *const car = car_race_menu_car(a->live_car);
     a->live.car = car != NULL ? car->model : 0;   /* --live takes the car's model, not the menu's number */
+    a->live.conditions = a->live_conditions;
     a->live_look_sent = 0;
     memset(a->live_car_sent, 0, sizeof a->live_car_sent);
     return 1;
@@ -111,14 +112,17 @@ static int free_camera(App *a)
     return 1;
 }
 
+/* a mirrored picture has the road's right on its left: what goes sideways on the screen goes the other way on the road */
+static int sideways(const App *a) { return a->live.conditions.mirror ? -1 : 1; }
+
 void app_live_turn(App *a, double dx, double dy)
 {
-    if (free_camera(a)) live_orbit_turn(&a->live_orbit, dx, dy);
+    if (free_camera(a)) live_orbit_turn(&a->live_orbit, sideways(a) * dx, dy);
 }
 
 void app_live_pan(App *a, double dx, double dy)
 {
-    if (free_camera(a)) live_orbit_pan(&a->live_orbit, dx, dy);
+    if (free_camera(a)) live_orbit_pan(&a->live_orbit, sideways(a) * dx, dy);
 }
 
 void app_live_zoom(App *a, double notches)
@@ -136,6 +140,13 @@ void app_live_car(App *a, int car)
 {
     a->live_car = car;
     app_live_start(a);
+}
+
+void app_live_conditions(App *a, const LiveConditions *c)
+{
+    const LiveConditions was = a->live_conditions;
+    a->live_conditions = *c;
+    if (a->live.state != LIVE_VIEW_OFF && (c->weather != was.weather || c->mirror != was.mirror || c->rally != was.rally)) app_live_start(a);
 }
 
 void app_live_follow(App *a)
@@ -157,9 +168,13 @@ int app_live_poll(App *a, double now)
         a->live_road = road;
         if (build_road_tri(&a->trace, a->live_art, a->live_art_count, &tri, &len, why, sizeof why)) live_view_road(&a->live, tri, len, now);
     }
-    /* the time of day the Track light window has (the Light step of this track); day before it was opened */
+    /* the window's own time; another chosen in the Track light window (the Light step of this track) is taken here too */
     static const int GAME_TIME[LIGHT_UI_TIMES] = { LIGHT_TIME_DAWN, LIGHT_TIME_DAY, LIGHT_TIME_DUSK, LIGHT_TIME_NIGHT };
-    live_view_time(&a->live, a->light.open && a->light.time >= 0 && a->light.time < LIGHT_UI_TIMES ? GAME_TIME[a->light.time] : LIGHT_TIME_DAY);
+    if (a->light.open && a->light.time >= 0 && a->light.time < LIGHT_UI_TIMES && a->light.time + 1 != a->live_light_time) {
+        a->live_light_time = a->light.time + 1;
+        a->live_conditions.time = GAME_TIME[a->light.time];
+    }
+    live_view_time(&a->live, a->live_conditions.time);
     const unsigned frames = a->live.client.frames;
     live_view_poll(&a->live, now);
     if (a->live.state == LIVE_VIEW_RUNNING) {
@@ -178,7 +193,7 @@ int app_live_poll(App *a, double now)
         const int look = a->live_view * 2 + a->live_car_shown;
         if (look != a->live_look_sent && live_client_look(&a->live.client, a->live_view, a->live_car_shown)) a->live_look_sent = look, a->live_chased = a->live.client.frames;
         /* the car stands at the selected point whatever the camera: a chase takes it there too, but not its turn */
-        const int32_t car[3] = { node, (int32_t)lround(a->live_across * 65536.0), (int32_t)lround(a->live_turn * (0x1000000 / 360.0)) };
+        const int32_t car[3] = { node, (int32_t)lround(sideways(a) * a->live_across * 65536.0), (int32_t)lround(sideways(a) * a->live_turn * (0x1000000 / 360.0)) };
         if (!a->live_free && node != a->live_node && live_client_chase(&a->live.client, node, car[1])) {
             a->live_node = node, a->live_chased = a->live.client.frames;
             a->live_car_sent[0] = car[0], a->live_car_sent[1] = car[1];

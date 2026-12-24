@@ -29,6 +29,15 @@ case $closer in *" cam=free "*) ;; *) fail "the wheel: $closer" ;; esac
 case $followed in *" cam=follow "*) ;; *) fail "back to the road: $followed" ;; esac
 [ "${followed##* frames=}" != "${closer##* frames=}" ] || fail "Follow drew no new picture: $followed"
 
+# Rally: the copy has the CD's rally art, so the view starts again in it, at the same place of the road
+run "$ws/tracks/my-copy" --steps "$look,ui-at:live_along,0.5,patience:5,live-wait,patience:10,live-wait,live-print,ui-click:live_rally,patience:10,live-wait,patience:10,live-wait,live-print" ||
+    fail "Rally on a copy: $(tail -5 "$work/log")"
+sed -n 's/^live: //p' "$work/log" >"$work/live"
+{ read -r _; read -r day; read -r rally; } <"$work/live"
+node=$(echo "$day" | sed -n 's/.* \(node=[^ ]*\) .*/\1/p')
+case $day in "running picture=1 "*" rally=0 "*) ;; *) fail "before Rally: $day" ;; esac
+case $rally in "running picture=1 "*" $node "*" rally=1 "*) ;; *) fail "Rally: $rally, before: $day" ;; esac
+
 # The panel's size: the line under it is dragged (the bottom row's top edge, y=628 in a 1440x900 window) and the size stays through the other steps; Reset layout gives it back
 size="ui-rect:live_picture"
 back="ui-focus:Live view,patience:30,live-wait,$size"

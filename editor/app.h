@@ -320,6 +320,8 @@ typedef struct App {
     int live_free;               /* the Live view shows the orbit's camera, not the one behind the selected node */
     int live_view, live_car_shown;   /* the Live view's camera (0 the race's own) and whether its car is drawn */
     int live_car;                /* its car: the game's car menu's number, as drive_pick */
+    LiveConditions live_conditions;  /* the time, weather, mirror and rally chosen in its window */
+    int live_light_time;             /* the Track light window's time last seen, from 1, 0 none: a change of it is the Live view's too */
     float live_across, live_turn;    /* where its car stands: metres right of the road's middle, degrees from its heading */
     int32_t live_car_sent[3];        /* LIVE_CAR's node, lane and turn as the game was last told */
     int live_look_sent;          /* the two above as the game was last told (view * 2 + shown) */
@@ -572,6 +574,7 @@ void app_live_turn(App *a, double dx, double dy);
 void app_live_pan(App *a, double dx, double dy);
 void app_live_zoom(App *a, double notches);
 void app_live_camera(App *a);        /* the next of the Live view's cameras, behind the selected point */
+void app_live_conditions(App *a, const LiveConditions *c);   /* the time is shown at once; the rest starts the view again, at the same point */
 void app_live_car(App *a, int car);  /* another car: the view starts again with it */
 void app_live_follow(App *a);
 /* The Card step's Drive from here: a time trial on the open whole track, the stage of the plan, from the picked stretch's first node (brought inside the race on a stage),

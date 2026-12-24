@@ -22,13 +22,15 @@ typedef struct {
     char *const *base;
     char game[1024], data[1024], temp[1024], user[1024], id[64];
     int stage;              /* LiveClientSetup's */
-    int car;                /* LiveClientSetup's: set after the start, before the game runs */
+    int car;                /* LiveClientSetup's: set after the start, before the game runs, as the next */
+    LiveConditions conditions;   /* its rally is dropped when the track has no rally art */
+    int rally_art;          /* RUNNING: the installed track has rally art (_R01.FAM) */
     uint8_t *road;          /* the newest road told, `road_len` bytes */
     size_t road_len;
     int waiting;            /* it has not been sent */
     int held, released;
     double sent_at, edited_at;
-    int time, sent_time;    /* live_view_time's; the one the game has (it starts at day, 0) */
+    int time, sent_time;    /* live_view_time's; the one the game has (it starts at `conditions.time`) */
 } LiveView;
 
 /* Installs `zip` (the piece `id`'s build) into a scratch player folder, then runs the game on it. `v` all zero or stopped; `base` is the environment
