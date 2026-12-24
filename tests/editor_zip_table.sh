@@ -76,6 +76,9 @@ out=$(TNFS_JOB_SLOW_MS=4000 TNFS_STATUS_STALLS=1 run --window 1280x800 --frames 
 ls "$kit/build/"car-supra-*.zip >/dev/null 2>&1 || fail "no zip after Deliver > Zip over a slow disk: $out"
 echo "$out" | grep -qE "stopped( the window)? for ([4-9]|[1-9][0-9])" && fail "the window stopped drawing while the zip's table was made: $(echo "$out" | grep stopped)"
 
+# while the table is made the keys do nothing: Cmd+R would open Drive, whose build writes the same folder
+out=$(TNFS_JOB_SLOW_MS=4000 run --window 1280x800 --frames 10 "$kit" --steps ui-click:deliver,ui-click:build,ui-hover:zip_preparing,0.5,key:Cmd+R,ui-absent:drive_close,ui-click:zip_cancel 2>&1) || fail "Cmd+R while the zip is prepared: $out"
+
 # each kind of "From" has its own "(?)", which says what the zip does with such a file
 out=$(run --window 1280x800 --frames 10 "$kit" --steps zip-ask,print-zip,ui-tip:zip_from_own,ui-tip:zip_from_cd,ui-tip:zip_from_patched 2>&1) || fail "the \"(?)\" of the table: $out"
 echo "$out" | grep -q '^ui tip: zip_from_own: Your own file' || fail "no help on a file of your own: $(echo "$out" | grep '^ui tip')"

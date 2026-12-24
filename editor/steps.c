@@ -234,7 +234,8 @@ static int race_frames(Steps *s, App *a, const char *name, int p)
 /* a long step runs in a thread (an import, the zip, a new project): the steps after it take up once it ends. ui-hover:zip_preparing looks at the dialog that says so meanwhile */
 static int step_waits(const Steps *s, const App *a)
 {
-    if (a->zip_ask == APP_ZIP_BUILDING) return s->phase == 0 && strncmp(s->name[s->at], "ui-hover:zip_preparing", 22) != 0;
+    const char *name = s->name[s->at];   /* the table is being made: the steps that look at that dialog, or press keys over it, go on */
+    if (a->zip_ask == APP_ZIP_BUILDING) return s->phase == 0 && strncmp(name, "ui-hover:zip_preparing", 22) != 0 && strncmp(name, "key:", 4) != 0 && strncmp(name, "ui-absent:", 10) != 0;
     return a->import_running || a->zip_ask == APP_ZIP_WRITING || a->create.busy;
 }
 

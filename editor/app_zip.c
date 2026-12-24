@@ -168,6 +168,11 @@ int app_zip_to_show(const App *a, char *out, size_t cap)
     return a->zip_written[0] != '\0' && snprintf(out, cap, "%s/build/%s", kit_root(a), a->zip_written) < (int)cap;
 }
 
+int app_zip_busy(const App *a)
+{
+    return a->zip_ask == APP_ZIP_BUILDING || a->zip_ask == APP_ZIP_WRITING;
+}
+
 void app_zip_close(App *a)
 {
     app_job_wait(&a->zip_job);   /* it reads what is freed here */
