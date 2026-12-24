@@ -61,7 +61,7 @@ static void blit_masked(void *ctx, const uint8_t *s)
 static void blit_word(void *ctx, int32_t s) { (void)ctx, (void)s; }
 static int32_t style_now;
 static void style(void *ctx, int32_t s) { (void)ctx, style_now = s; }
-static struct { char text[40]; int32_t style; } drawn[96];   /* the words written, the latest of each kept */
+static struct { char text[64]; int32_t style; } drawn[96];   /* the words written, the latest of each kept */
 static int drawn_count;
 static const char *drawn_as(const char *word, int32_t s)
 {
@@ -80,7 +80,23 @@ static void text(void *ctx, const char *t, int32_t x, int32_t y)
     if (strcmp(t, "Night") == 0) night_words++;
     if (strcmp(t, "Mirror") == 0 || strcmp(t, "Rally") == 0) variant_words++;
 }
-static void mark(void *ctx, DialogPointer *p) { (void)ctx, (void)p; }
+static int click_x, click_y, click_left;   /* a click there, then one on Done (the screen's exit, which keeps the changes); 0 none */
+static void mark(void *ctx, DialogPointer *p) { (void)ctx, p->active = (int16_t)(click_left > 0 || p->active); }
+static void activate(void *ctx)
+{
+    (void)ctx;
+    if (click_left == 2) pointer_x = click_x, pointer_y = click_y;
+    else if (click_left == 1) pointer_x = 0x40, pointer_y = 0x1c0;
+}
+static int down;   /* the button held: every other poll, so the screen sees it released */
+static int32_t buttons(void *ctx)
+{
+    (void)ctx;
+    if (click_left <= 0) return 0;
+    down = !down;
+    if (down && (pointer_x == (click_left == 2 ? click_x : 0x40))) return click_left--, 1;
+    return 0;
+}
 static int32_t zero(void *ctx) { (void)ctx; return 0; }
 static void music_start(void *ctx, const char *name) { (void)ctx, snprintf(music_name, sizeof music_name, "%s", name); }
 static void fade_in(void *ctx, int32_t first, int32_t count, const uint8_t *rgb)
@@ -131,9 +147,9 @@ static void run_on(const uint16_t *keys, int count, int *weather, int *light_tim
         .text_styles = nothing, .pointer_poll = nothing, .pointer_hide = nothing, .pointer_in_rect = in_rect,
         .select = select_picture, .select_default = nothing, .blit = blit, .blit_masked = blit_masked, .blit_word = blit_word,
         .text_select = style, .text_shadowed = text, .lock = nothing, .unlock = nothing, .flip = nothing,
-        .pointer_show = nothing, .pointer_mark = mark, .pointer_buttons = zero, .music_start = music_start,
+        .pointer_show = nothing, .pointer_mark = mark, .pointer_buttons = buttons, .music_start = music_start,
         .fade_in = fade_in, .music_play = nothing, .delay = delay, .sound = sound, .ticks = ticks,
-        .pointer_activate_if_moved = nothing, .key = key, .pointer_click = nothing, .music_stop = nothing,
+        .pointer_activate_if_moved = activate, .key = key, .pointer_click = nothing, .music_stop = nothing,
         .music_free = nothing, .fade_out = fade_out, .free = free_bank, .free_inverse = nothing, .best_times = zero,
         .car_flags = nothing, .pointer_off = nothing, .music_service = nothing, .deadline_passed = zero,
         .music_fade_out = nothing, .music_end = nothing, .ctx = &script };
@@ -583,10 +599,15 @@ static void test_a_tournament_fixes_the_conditions(void)
     int weather = 0, light_time = 0, laps = 3, reverse = 0;
     switches = locked = 1, cup_in = &CUP, custom_laps = &laps, drawn_count = 0;
     run_on(STAY, 3, &weather, &light_time, 1, &reverse, 3);
-    CHECK(drawn_as("CIRCUIT MASTERS: RACE 2 OF 5", 1) != NULL);
+    CHECK(drawn_as("TOURNAMENT - CIRCUIT MASTERS: RACE 2 OF 5", 1) != NULL);
     CHECK(drawn_as("Rain", TEXT_DIM) != NULL);
     CHECK(drawn_as("8", TEXT_DIM) != NULL);
     CHECK(drawn_as("Clear", 0) == NULL);   /* not the player's weather */
+    /* only the value is shaded, its label stays as every other: the night's word too */
+    CHECK(drawn_as("Weather", TEXT_CREAM) != NULL && drawn_as("Mirror", TEXT_CREAM) != NULL);
+    CHECK(drawn_as("On", TEXT_DIM) != NULL);
+    CHECK(drawn_as("Night", TEXT_DIM) != NULL);
+    CHECK(drawn_as("Weather", TEXT_DIM) == NULL && drawn_as("Night", TEXT_CREAM) == NULL);
     CHECK_EQ_INT(variant_m_out, 1);
     CHECK_EQ_INT(variant_r_out, 0);
     for (int n = 2; n <= (int)(sizeof STAY / sizeof STAY[0]); n++) {
@@ -605,6 +626,21 @@ static void test_a_tournament_fixes_the_conditions(void)
     CHECK_EQ_INT(track_out, 4);
     CHECK_EQ_INT(variant_m_out, 0);
     CHECK_EQ_INT(variant_r_out, 1);
+    CHECK(drawn_as("Midday", TEXT_DIM) != NULL);   /* Autumn's time, dim, as the word of its art */
+    /* a click on the time of day turns nothing in a tournament, and does outside one */
+    for (int cup = 0; cup < 2; cup++) {
+        static const uint16_t NONE[10] = { 0 };
+        cup_in = cup ? &CUP : NULL, light_time = 0;
+        click_x = 0x80, click_y = 0x190, click_left = 2, down = 0;
+        run_on(NONE, 10, &weather, &light_time, 1, &reverse, 3);
+        CHECK_EQ_INT(light_time, cup ? 0 : 1);
+        click_left = 0;
+    }
+    /* a file's longest name: the line stays on the screen, without the word before it */
+    static const TrackSelectCup LONG = { "ABCDEFGHIJKLMNOPQRSTUVWX", cup_race, NULL };
+    cup_in = &LONG, drawn_count = 0;
+    run_on(STAY, 3, &weather, &light_time, 1, &reverse, 3);
+    CHECK(drawn_as("ABCDEFGHIJKLMNOPQRSTUVWX: RACE 2 OF 5", 1) != NULL);
     switches = locked = 0, cup_in = NULL, custom_laps = NULL;
 }
 
