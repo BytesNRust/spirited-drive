@@ -83,6 +83,16 @@ tools/catalogue_collect.py WORKSPACE --out FOLDER [--zip --cd CDFOLDER]
 
 From each car, track and tweak it takes the newest zip made to share (`<id>-<version>.zip` in the piece's `build`), asks the game whether it would install it (`--check-mod --no-cd`) and writes `FOLDER/index.txt`, with the zips it lists in `FOLDER/zips` and the next `serial`. A piece that is not ready is named with the reason and the rest go on; a zip that holds a path of this computer is left out. `--zip` makes the missing zips with Studio and no window. `FOLDER` cannot be inside the game's repository, and nothing is signed or uploaded. This index lists only what was ready this time: it is for trying things, not the one to publish.
 
+### Publishing
+
+```
+tools/catalogue_collect.py WORKSPACE --out FOLDER --for-publishing ID...
+tools/catalogue_collect.py --out FOLDER --withdraw ID "reason"
+sh tools/catalogue_sign.sh KEY.pem FOLDER
+```
+
+With these, `FOLDER` keeps what is published, and it has to be the same one every time: `published/` (the zips, named `<id>-<version>.zip`), `releases.txt` (every release asked for) and `index.txt`. Every index lists everything in `published/`, not only the pieces named this time. A piece with the same id and version as a release and other content is refused: raise its version. `--withdraw` takes a piece out and adds its `[withdrawn]` section. `publish.txt` has the steps: sign, one release for each zip, and the `index` release last. `catalogue_sign.sh` runs the three signing commands below, only with a key the game has built in, and checks the result; it needs an OpenSSL with Ed25519 (macOS's own has none: set `OPENSSL` to another).
+
 ## How the Manager reads it
 
 The index and its signature are the files `index.txt` and `index.sig` of the catalogue's release `index`. The Manager downloads them with the

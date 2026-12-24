@@ -7,13 +7,21 @@ From every piece of the workspace it takes the newest zip made to share (Deliver
 FOLDER/index.txt with the next serial, its zips copied into FOLDER/zips. Pieces that are not ready are listed with the reason and do not stop
 the rest. A zip that holds a path of this computer is left out. Nothing is signed or uploaded.
 
+    tools/catalogue_collect.py WORKSPACE --out FOLDER --for-publishing ID...
+    tools/catalogue_collect.py --out FOLDER --withdraw ID "reason"
+
+FOLDER then keeps what is published: published/ (the zips, by their release's name), releases.txt (every release ever made), index.txt
+(unsigned) and publish.txt (the steps to sign and upload). Every index lists all of published/, not only the pieces named this time.
+
     --zip          a piece with no zip to share gets one from Studio first, with no window
     --build DIR    where tnfs, catalogue_index and tnfs-track-editor are (default: build/release here)
     --cd DIR       the CD's files, which Studio needs to make a zip (default: Studio's own setting)
 
 Standard library only; macOS and Linux."""
 import argparse
+import hashlib
 import os
+import shlex
 import shutil
 import subprocess
 import sys
@@ -161,11 +169,12 @@ class Tools:
 
 
 def collect(workspace, tools, work):
-    """The zips that can be listed, copied into work/zips; every piece is said, listed or not"""
+    """The zips that can be listed, copied into work/zips, and {id: (file, version)}; every piece is said, listed or not"""
     zips = os.path.join(work, "zips")
     os.makedirs(zips)
     marks = local_marks(workspace)
     taken = {}
+    ready = {}
     left = []
     for number, (label, piece) in enumerate(pieces(workspace)):
         source = newest_zip(piece)
@@ -191,12 +200,13 @@ def collect(workspace, tools, work):
             left.append((label, why))
         else:
             taken[found["id"]] = label
+            ready[found["id"]] = (os.path.join(zips, name), found["version"])
             os.replace(copy, os.path.join(zips, name))
             print("listed: %s %s" % (found["id"], found["version"]))
         shutil.rmtree(alone)
     for label, why in left:
         print("not ready: %s: %s" % (label, why))
-    return zips
+    return zips, ready
 
 
 def not_ours(out):
@@ -218,7 +228,7 @@ def prepare(a, out, work):
     tools = Tools(a, work)
     last = os.path.join(out, "index.txt")
     previous = last if os.path.exists(last) else None
-    zips = collect(a.workspace, tools, work)
+    zips = collect(a.workspace, tools, work)[0]
     index = os.path.join(work, "index.txt")
     p = tools.index(zips, index, previous)
     if p.returncode != 0:
@@ -229,10 +239,145 @@ def prepare(a, out, work):
     os.replace(index, last)   # last: a run cut short leaves the old index, and its serial
 
 
+def digest(path):
+    with open(path, "rb") as f:
+        return hashlib.sha256(f.read()).hexdigest()
+
+
+def releases(out):
+    """{release's name: sha256 of its zip} of every release ever asked for: a release is never made twice with other content"""
+    try:
+        with open(os.path.join(out, "releases.txt"), encoding="utf-8") as f:
+            return dict(line.split() for line in f if line.strip())
+    except OSError:
+        return {}
+
+
+def zip_id(path):
+    """The id the zip's own mod.ini gives (a file name does not say where the id ends and the version starts); "" with none"""
+    try:
+        with zipfile.ZipFile(path) as z:
+            cards = sorted((n for n in z.namelist() if n.lower().rsplit("/", 1)[-1] == "mod.ini"), key=len)
+            text = z.read(cards[0]).decode("utf-8", "replace") if cards else ""
+    except (OSError, zipfile.BadZipFile, RuntimeError):
+        return ""
+    return next((l[3:].strip() for l in text.splitlines() if l.startswith("id=")), "")
+
+
+def published(out):
+    """{file name in published/: the id it holds}"""
+    kept = os.path.join(out, "published")
+    return {n: zip_id(os.path.join(kept, n)) for n in sorted(os.listdir(kept))} if os.path.isdir(kept) else {}
+
+
+def next_index(tools, out, work, staged, withdrawn=None):
+    """The index of the staged zips, with the last one's serial and withdrawals; then the folder takes them both"""
+    last = os.path.join(out, "index.txt")
+    previous = None
+    if os.path.exists(last):
+        previous = os.path.join(work, "previous.txt")
+        shutil.copyfile(last, previous)
+        if withdrawn:
+            with open(previous, "a", encoding="utf-8") as f:
+                f.write("\n[withdrawn]\nid=%s\nsha256=%s\nreason=%s\n" % withdrawn)
+    index = os.path.join(work, "index.txt")
+    p = tools.index(staged, index, previous)
+    if p.returncode != 0:
+        raise Refused("the index could not be made: " + last_line(p.stderr))
+    kept, was = os.path.join(out, "published"), os.path.join(work, "was")
+    if os.path.isdir(kept):
+        os.replace(kept, was)
+    try:
+        os.replace(staged, kept)
+        signature = os.path.join(out, "index.sig")
+        if os.path.exists(signature):
+            os.remove(signature)   # it signs the index that is going
+        os.replace(index, last)
+    except OSError:
+        if os.path.isdir(was):   # the published set is not lost with the work folder
+            shutil.rmtree(kept, ignore_errors=True)
+            os.replace(was, kept)
+        raise
+    write_sheet(out)
+
+
+def stage(out, work, without=()):
+    """A copy of what is published, less the releases of the ids in `without`"""
+    staged, kept = os.path.join(work, "staged"), os.path.join(out, "published")
+    os.makedirs(staged)
+    for name, ident in published(out).items():
+        if ident not in without:
+            shutil.copy2(os.path.join(kept, name), staged)
+    return staged
+
+
+def publish(a, out, work):
+    tools = Tools(a, work)
+    zips, ready = collect(a.workspace, tools, work)
+    missing = [ident for ident in a.for_publishing if ident not in ready]
+    if missing:
+        raise Refused("not ready to publish: %s (see the reasons above; an id is mod.ini's)" % ", ".join(missing))
+    made = releases(out)
+    try:
+        with open(os.path.join(out, "index.txt"), encoding="utf-8") as f:
+            gone = [l[7:] for block in f.read().split("[withdrawn]\n")[1:] for l in block.split("[entry]")[0].splitlines() if l.startswith("sha256=")]
+    except OSError:
+        gone = []
+    staged = stage(out, work, a.for_publishing)
+    for ident in a.for_publishing:
+        source, version = ready[ident]
+        release = "%s-%s" % (ident, version)
+        sha = digest(source)
+        there = os.path.join(out, "published", release + ".zip")
+        if made.get(release, sha) != sha or (os.path.exists(there) and digest(there) != sha):
+            raise Refused("%s: there is a release %s with other content: raise the piece's version" % (ident, release))
+        if sha in gone:
+            raise Refused("%s: that zip was withdrawn: raise the piece's version" % ident)
+        made[release] = sha
+        shutil.copy2(source, os.path.join(staged, release + ".zip"))
+    record = os.path.join(work, "releases.txt")
+    with open(record, "w", encoding="utf-8") as f:
+        f.writelines("%s %s\n" % item for item in sorted(made.items()))
+    os.replace(record, os.path.join(out, "releases.txt"))   # first: a run cut short must not leave a release with no record
+    next_index(tools, out, work, staged)
+
+
+def withdraw(a, out, work):
+    ident, reason = a.withdraw[0], a.withdraw[1].strip()
+    if not reason or any(ord(c) < 32 for c in reason) or len(reason.encode()) > 200:
+        raise Refused("--withdraw: the reason is one line of up to 200 bytes")
+    kept = os.path.join(out, "published")
+    listed = [n for n, held in published(out).items() if held == ident]
+    if not listed:
+        raise Refused("--withdraw: %s is not published" % ident)
+    tools = Tools(a, work)
+    next_index(tools, out, work, stage(out, work, [ident]), (ident, digest(os.path.join(kept, listed[0])), reason))
+
+
+def write_sheet(out):
+    """publish.txt: what the owner of the key runs, in order; uploading again skips what is already there"""
+    repository = PREFIX.split("github.com/")[1].split("/releases")[0]
+    here = os.path.dirname(os.path.realpath(__file__))
+    lines = ["# 1. Sign (KEY is the catalogue's private key file; it stays on your computer):",
+             "sh %s/catalogue_sign.sh KEY %s" % (shlex.quote(here), shlex.quote(out)), "",
+             "# 2. One release for each piece, with the catalogue's account (one already there is left as it is):", "cd %s" % shlex.quote(out)]
+    for name in sorted(os.listdir(os.path.join(out, "published"))):
+        tag = shlex.quote(name[:-4])
+        lines.append("gh release view %s -R %s >/dev/null 2>&1 || gh release create %s published/%s -R %s --title %s --notes ''"
+                     % (tag, repository, tag, shlex.quote(name), repository, tag))
+    lines += ["", "# 3. Last, the index:",
+              "gh release view index -R %s >/dev/null 2>&1 || gh release create index -R %s --title index --notes ''" % (repository, repository),
+              "gh release upload index index.txt index.sig --clobber -R %s" % repository, ""]
+    with open(os.path.join(out, "publish.txt"), "w", encoding="utf-8") as f:
+        f.write("\n".join(lines))
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("workspace")
+    parser.add_argument("workspace", nargs="?")
     parser.add_argument("--out", required=True)
+    parser.add_argument("--for-publishing", nargs="+", metavar="ID")
+    parser.add_argument("--withdraw", nargs=2, metavar=("ID", "REASON"))
     parser.add_argument("--zip", action="store_true")
     parser.add_argument("--build", default=os.path.join(REPOSITORY, "build", "release"))
     parser.add_argument("--cd")
@@ -241,18 +386,22 @@ def main():
     a = parser.parse_args()
     sys.stdout.reconfigure(line_buffering=True, errors="replace")
     try:
-        if not any(os.path.isdir(os.path.join(a.workspace, k)) for k in KINDS):
+        if not a.withdraw and not (a.workspace and any(os.path.isdir(os.path.join(a.workspace, k)) for k in KINDS)):
             raise Refused("%s: not a Studio workspace (no cars, tracks or tweaks folder)" % a.workspace)
         out = os.path.realpath(a.out)
         if in_game_repository(out):
             raise Refused("%s is inside the game's repository: the catalogue's zips never go there" % out)
+        if not (a.for_publishing or a.withdraw) and os.path.isdir(os.path.join(out, "published")):
+            raise Refused("%s holds what is published: add to it with --for-publishing, or give another folder" % out)
         os.makedirs(out, exist_ok=True)
         with tempfile.TemporaryDirectory(dir=out, prefix="work-") as work:
-            prepare(a, out, work)
+            (withdraw if a.withdraw else publish if a.for_publishing else prepare)(a, out, work)
     except (Refused, OSError, subprocess.SubprocessError) as e:
         print("catalogue_collect: %s" % e, file=sys.stderr)
         return 1
     print("index: %s (not signed)" % os.path.join(out, "index.txt"))
+    if a.for_publishing or a.withdraw:
+        print("steps: %s" % os.path.join(out, "publish.txt"))
     return 0
 
 
