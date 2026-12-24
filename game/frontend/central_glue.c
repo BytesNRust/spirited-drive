@@ -662,6 +662,14 @@ static int32_t cg_invite(void *ctx, int32_t show)
     return 1;
 }
 
+/* port: TNFS_OPEN_SETTINGS=1 (Studio's "Change in the game..."; an older game ignores it): Control Central opens Options once */
+static int settings_opened;
+int glue_settings_asked(void)
+{
+    const char *const asked = getenv("TNFS_OPEN_SETTINGS");
+    return !settings_opened && asked != NULL && strcmp(asked, "1") == 0;
+}
+
 int32_t glue_central(void)
 {
     static const ControlCentralOps OPS = {
@@ -683,7 +691,7 @@ int32_t glue_central(void)
         cg_g.was, cg_g.art, &cg_g.variant_m, &cg_g.variant_r, menu_words.single, menu_words.intro_seen, &cg_g.nomercy, &cg_g.warrior,
         &cg_g.explode, menu_audio_silent(), &cg_g.inverse, &cg_g.nitro, &cg_g.net_hover, &cg_g.net_self, &cg_g.net_second, &cg_g.letter_held,
         panel_players(), link_names(), pointer_active_word(), &cg_g.buttons, ea_screen_slot(), "", keys, &warrior_rival_flag, &warrior_keep_flag, &cg_edition,
-        &restomod_flag, &central_left, &warrior_host_flag, &cg_cards };
+        &restomod_flag, &central_left, &warrior_host_flag, &cg_cards, 0 };
     const LinkMenu link_menu = { &cg_g.race_type, &cg_g.track, &cg_g.laps, &cg_g.difficulty, &cg_g.net_car, &cg_g.nomercy, &cg_g.tournament,
                                  &cg_g.player_car, cg_g.other_car, &cg_g.variant_m, &cg_g.variant_r };
     link_central_bind(&link_menu);
@@ -694,6 +702,8 @@ int32_t glue_central(void)
     cg_central_up = 1, central_state = &st;
     cg_volumes_sync();
     central_left = 0;
+    st.open_options = glue_settings_asked();
+    settings_opened = 1;
     const int32_t result = control_central(&st, &OPS);
     if (central_left != 0) net_return_left();   /* port: Multiplayer next, not Game Mode (net_return.h) */
     cg_volumes_sync();

@@ -12,6 +12,7 @@ linux-checks editor_model_flow_d
 linux-checks editor_new_car
 linux-checks editor_car_licence
 linux-checks editor_car_pipes
+linux-checks start_settings
 linux-checks editor_catalogue_window
 linux-checks editor_changes_base
 linux-checks editor_clone
@@ -39,6 +40,7 @@ macos-checks editor_model_flow_d
 macos-checks editor_new_car
 macos-checks editor_car_licence
 macos-checks editor_car_pipes
+macos-checks start_settings
 macos-checks editor_catalogue_window
 macos-checks editor_changes_base
 macos-checks editor_clone

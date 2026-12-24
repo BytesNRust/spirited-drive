@@ -74,7 +74,8 @@ static int32_t glue_main_menu(void *ctx)
     join_glue_forget();   /* port: out of the network's screens, the Join screen's key wiped */
     if (!started) {
         started = 1;
-        const int32_t state = glue_start_screen(port_extras_load().start);
+        /* port: Studio's "Change in the game..." starts at Control Central, which opens Options (glue_central) */
+        const int32_t state = glue_start_screen(glue_settings_asked() ? START_CENTRAL : port_extras_load().start);
         if (state >= 0) return state;
     }
     return glue_game_mode();

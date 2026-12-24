@@ -216,6 +216,12 @@ int32_t control_central(ControlCentralState *st, const ControlCentralOps *ops)
     r.st = st, r.ops = ops;
     r.first = 1, r.redraw = 1, r.panel = 1, r.item = 1, r.keys_armed = 1, r.buttons_armed = 1;
     start(&r);
+    if (st->open_options) {   /* port: as if Options were chosen */
+        r.item = CC_OPTIONS;
+        central_select(&r);
+        r.keys_armed = 0;
+        r.buttons_armed = 0;
+    }
     while ((int16_t)r.done == 0)
         if (turn(&r)) return r.result;
     ops->sound_free(ops->ctx);
