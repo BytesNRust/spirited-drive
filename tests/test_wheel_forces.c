@@ -70,18 +70,19 @@ static void test_the_slip_is_none_at_standstill_and_in_normal_work(void)
     CHECK_EQ_INT(wheel_slip(FAST, 0x30000, 0x30000, 0, 0, 0).strength, 0);   /* the tyres' normal work is smooth */
 }
 
-static void test_the_front_slip_grows_with_the_skid_and_is_stronger_than_the_rear(void)
+/* understeer is felt as the wheel going light (wheel_torque); the vibration on top is a light brush, once the slide is clear */
+static void test_the_front_slip_is_a_light_touch_that_comes_late(void)
 {
+    CHECK_EQ_INT(wheel_slip(FAST, 0x1c0000, 0, 0, 0, 0).strength, 0);
+    CHECK(wheel_slip(FAST, 0, 0x1c0000, 0, 0, 0).strength > 0);   /* the rear is felt from a smaller slide */
     int32_t was = 0;
-    for (int32_t skid = 0x100000; skid <= GRIP_LOST; skid += 0x100000) {
+    for (int32_t skid = 0x200000; skid <= GRIP_LOST; skid += 0x40000) {
         const WheelSlip now = wheel_slip(FAST, skid, 0, 0, 0, 0);
-        CHECK(now.strength >= was && now.hz > 0);
+        CHECK(now.strength >= was && now.strength <= 20);
         was = now.strength;
     }
-    CHECK(was > 0 && was <= 100 && was % 10 == 0);   /* steps of 10 */
-    CHECK(wheel_slip(FAST, GRIP_LOST, 0, 0, 0, 0).strength > wheel_slip(FAST, 0, GRIP_LOST, 0, 0, 0).strength);
-    CHECK(wheel_slip(FAST, 0, GRIP_LOST, 0, 0, 0).strength > 0);
-    CHECK(wheel_slip(FAST, GRIP_LOST, 0, 0, 0, 0).hz > wheel_slip(FAST, 0, GRIP_LOST, 0, 0, 0).hz);
+    CHECK_EQ_INT(was, 20);
+    CHECK_EQ_INT(wheel_slip(FAST, 0, GRIP_LOST, 0, 0, 0).strength, 30);
 }
 
 static void test_lock_abs_and_wheelspin_pulse_at_their_own_rate(void)
@@ -187,7 +188,7 @@ static void test_the_race_sends_the_slip_of_the_followed_car(void)
     CHECK(slips == 1 && last_road == 1 && last_slip > 0 && last_slip <= 20);   /* driving straight: only the road's light texture */
     car.skid_front = GRIP_LOST;
     race_send_force(&car, &race);
-    CHECK(slips == 2 && last_slip > 20 && last_road == 0);
+    CHECK(slips == 2 && last_slip == 20 && last_road == 0);   /* the front slide: a light touch */
     race_send_force(&car, &race);
     CHECK_EQ_INT(slips, 2);                     /* the same slide is not sent again */
     car.skid_front = 0;
@@ -345,7 +346,7 @@ int main(void)
     test_the_slip_is_none_at_standstill_and_in_normal_work();
     test_the_road_texture_is_light_and_follows_the_speed();
     test_the_shoulder_rumbles_stronger_than_the_road();
-    test_the_front_slip_grows_with_the_skid_and_is_stronger_than_the_rear();
+    test_the_front_slip_is_a_light_touch_that_comes_late();
     test_lock_abs_and_wheelspin_pulse_at_their_own_rate();
     test_the_spring_yields_only_on_one_slot_devices();
     test_the_race_sends_the_followed_cars_torque();

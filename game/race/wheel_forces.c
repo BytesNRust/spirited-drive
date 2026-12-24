@@ -45,16 +45,18 @@ int32_t wheel_spring_coeff(int32_t centring, int stop_spring_on, int single_slot
 enum {
     SLIP_START = 0x40000,     /* a skid under this is the tyres' normal work: smooth */
     SLIP_FULL = 0x400000,
+    FRONT_START = 0x1c0000,   /* understeer is felt as the wheel going light (wheel_torque): its vibration is a brush, */
+    FRONT_TOP = 20,           /* once the slide is clear */
     SLIP_STEP = 10,           /* the strength goes to the device in steps of this */
     SLIP_STILL = 0x10000,     /* under this speed nothing vibrates */
     HZ_SPEED_STEP = 0x80000, HZ_SPEED_MAX = 16
 };
 
-static int32_t slip_of(int32_t skid, int32_t top)
+static int32_t slip_of(int32_t skid, int32_t start, int32_t top)
 {
-    if (skid <= SLIP_START) return 0;
-    const int64_t span = skid >= SLIP_FULL ? SLIP_FULL - SLIP_START : skid - SLIP_START;
-    return (int32_t)(top * span / (SLIP_FULL - SLIP_START));
+    if (skid <= start) return 0;
+    const int64_t span = skid >= SLIP_FULL ? SLIP_FULL - start : skid - start;
+    return (int32_t)(top * span / (SLIP_FULL - start));
 }
 
 WheelSlip wheel_slip(int32_t speed, int32_t skid_front, int32_t skid_rear, int wheelspin, int lock, int abs)
@@ -67,8 +69,8 @@ WheelSlip wheel_slip(int32_t speed, int32_t skid_front, int32_t skid_rear, int w
         { lock ? 70 : 0, 12 },
         { abs ? 35 : 0, 16 },
         { wheelspin ? 40 : 0, 28 },
-        { slip_of(skid_front, 60), 20 + by_speed / 2 },
-        { slip_of(skid_rear, 30), 12 + by_speed / 2 },
+        { slip_of(skid_front, FRONT_START, FRONT_TOP), 20 + by_speed / 2 },
+        { slip_of(skid_rear, SLIP_START, 30), 12 + by_speed / 2 },
     };
     for (unsigned i = 0; i < sizeof cues / sizeof cues[0]; i++) {
         const int32_t step = (cues[i].strength + SLIP_STEP / 2) / SLIP_STEP * SLIP_STEP;   /* steps of 10: fewer messages to the device */
