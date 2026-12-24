@@ -8,6 +8,8 @@
  * caller asked first: app_ask APP_ACT_OPEN_LIGHT) and opens the window on that folder, at the first track's day; 0, with open_error, when the folder is no light folder. */
 void app_set_light_dir(App *a, const char *dir);
 int app_open_light(App *a);
+int app_light_read(App *next, const App *a, const char *dir, int track);   /* the light folder `dir` into `next`, which is all this writes (it can run in a thread); 1, or 0 with next->status */
+void app_light_take(App *a, App *next);                                     /* `next` takes `a`'s place and is freed */
 int app_open_light_on(App *a, int track);   /* the same on the light folder a->light_dir, at that track (light_ui_track's index) */
 /* The game's own light folder: <program's folder>/../Resources/data (a packaged app) or <program's folder>/data, the first that holds a track_light/ folder; 1 and its
  * path in `out`, else 0. A packaged Studio has no source tree to tune, so this is what it offers until a folder is chosen. */

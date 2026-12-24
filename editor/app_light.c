@@ -136,6 +136,36 @@ int app_light_set_folder(App *a, const char *dir)
 
 static const char *const NO_FOLDER = "Choose a light folder: none is set (pick a folder that holds track_light/ and is not inside an app)";
 
+int app_light_read(App *next, const App *a, const char *dir, int track)
+{
+    app_begin(next, a->game, a->user, a->generic[0] != '\0' ? a->generic : NULL);
+    next->kind = APP_KIND_LIGHT;
+    snprintf(next->light_dir, sizeof next->light_dir, "%s", dir);
+    char why[APP_MSG];
+    why[0] = '\0';
+    if (dir[0] == '\0') {   /* no folder: the window opens to ask for one (Choose...) */
+        snprintf(next->light.error, sizeof next->light.error, "%s", NO_FOLDER);
+    } else if (!open_session(&next->light, dir, a->export_src.cd, track, 1, why, sizeof why)) {
+        snprintf(next->status, sizeof next->status, "%s", why);
+        return 0;
+    }
+    return 1;
+}
+
+void app_light_take(App *a, App *next)
+{
+    char dir[APP_PATH];
+    snprintf(dir, sizeof dir, "%s", next->light_dir);
+    app_carry_window(next, a);
+    snprintf(next->light_dir, sizeof next->light_dir, "%s", dir);
+    app_free(a);
+    *a = *next;   /* the new state's session belongs to `a` now */
+    free(next);
+    light_compare_init(&a->light.compare);   /* after the move: its jobs start only now */
+    snprintf(a->status, sizeof a->status, "Track light: %s", a->light_dir[0] != '\0' ? a->light_dir : "no folder set");
+    changed(a);
+}
+
 int app_open_light_on(App *a, int track)
 {
     App *next = calloc(1, sizeof *next);
@@ -143,27 +173,15 @@ int app_open_light_on(App *a, int track)
         snprintf(a->open_error, sizeof a->open_error, "out of memory");
         return 0;
     }
-    app_begin(next, a->game, a->user, a->generic[0] != '\0' ? a->generic : NULL);
-    char why[APP_MSG];
-    why[0] = '\0';
     if (a->light_dir[0] == '\0') app_light_default_dir(a->game, a->light_dir, sizeof a->light_dir);   /* the game's own light files, when it has them */
-    if (a->light_dir[0] == '\0') {   /* no folder: the window opens to ask for one (Choose...) */
-        snprintf(next->light.error, sizeof next->light.error, "%s", NO_FOLDER);
-    } else if (!open_session(&next->light, a->light_dir, a->export_src.cd, track, 1, why, sizeof why)) {
-        snprintf(a->open_error, sizeof a->open_error, "%s", why);
-        snprintf(a->status, sizeof a->status, "%s", why);
+    if (!app_light_read(next, a, a->light_dir, track)) {
+        snprintf(a->open_error, sizeof a->open_error, "%s", next->status);
+        snprintf(a->status, sizeof a->status, "%s", next->status);
         app_free(next);
         free(next);
         return 0;
     }
-    next->kind = APP_KIND_LIGHT;
-    app_carry_window(next, a);
-    app_free(a);
-    *a = *next;   /* the new state's session belongs to `a` now */
-    free(next);
-    light_compare_init(&a->light.compare);   /* after the move: its jobs start only now */
-    snprintf(a->status, sizeof a->status, "Track light: %s", a->light_dir[0] != '\0' ? a->light_dir : "no folder set");
-    changed(a);
+    app_light_take(a, next);
     return 1;
 }
 
