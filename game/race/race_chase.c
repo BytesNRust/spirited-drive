@@ -228,6 +228,24 @@ void race_chase_follow(RaceState *race, RaceChase *chase, Car *car, int32_t kind
     take_view(race, chase, kind, 0);   /* port (last_camera): the race's own setup, not the player's choice */
 }
 
+enum { SETTLE_TICKS = 32 };
+
+void race_chase_settled(const RaceState *race, Car *car, int32_t kind, RaceChase *out)
+{
+    static RaceState copy;
+    copy = *race;
+    copy.port_follow_camera = 0, copy.port_no_cockpit = 0, copy.port_last_camera = 0;
+    copy.camera_hold = 1;       /* no view's sweep in from its other place */
+    copy.select_view = NULL;    /* no layout of the race's changes */
+    copy.chase.car = NULL;      /* the heading starts at the road's */
+    race_chase_follow(&copy, &copy.chase, car, kind);
+    /* the eye at its place and heading, not gliding in from the view before */
+    memcpy(copy.chase.target, copy.chase_kinds[copy.chase.kind].target, sizeof copy.chase.target);
+    copy.chase.yaw = car->yaw;
+    for (int i = 0; i < SETTLE_TICKS; i++) race_chase_tick(&copy, &copy.chase);
+    *out = copy.chase;
+}
+
 enum {
     KIND_OTHER = 6, KIND_POLICE = 7, KIND_ATTACHED = 5, KIND_LAST_OUTSIDE = 3, KIND_NEAR_A = 10, KIND_NEAR_B = 11,
     AHEAD_POLICE = -1, AHEAD_OTHER = -10, AHEAD_UPTO = 12, RACING = 1

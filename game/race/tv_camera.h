@@ -15,7 +15,7 @@ typedef enum {
     TV_SHOT_FIXED,        /* a post that holds its frame and lets the car drive through it */
     TV_SHOT_HELI_SIDE,
     TV_SHOT_HELI_FRONT,
-    TV_SHOTS,             /* the television's own; after them the original's five views, which only auto takes */
+    TV_SHOTS,             /* the television's own; after them the original's five views, which only auto takes: race_chase_settled */
     TV_SHOT_BUMPER = TV_SHOTS,
     TV_SHOT_TAIL,
     TV_SHOT_HELI,
@@ -48,6 +48,7 @@ typedef struct {
     int32_t fov;          /* degrees */
 } TvCamera;
 
+/* one of the television's own shots (shot < TV_SHOTS) */
 TvCamera tv_camera_at(TvNodeAt at, const void *road, TvShot shot, TvTarget car, int32_t tick);
 /* the automatic director: the shot for a car at `node`, the same for the whole stretch of one post */
 TvShot tv_camera_auto(int circuit, int32_t node);

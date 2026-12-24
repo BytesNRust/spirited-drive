@@ -167,23 +167,11 @@ static void test_auto_mixes_in_the_originals_views(void)
     }
 }
 
-/* the original's views ride behind the car at their own height and distance, looking down the road, in a tunnel too */
-static void test_the_originals_views_ride_behind_the_car(void)
+/* the replay opens on the helicopter ahead: the start's stretch is neither one of the original's nor a post's */
+static void test_auto_opens_with_the_helicopter_ahead(void)
 {
-    static const struct { TvShot shot; double up, back; } VIEWS[] = {
-        { TV_SHOT_BUMPER, 0.9, 0 }, { TV_SHOT_TAIL, 1.7, 4 }, { TV_SHOT_HELI, 2.8, 6.2 }, { TV_SHOT_SKY, 4, 16 }, { TV_SHOT_CHASE, 3.8, 8 },
-    };
-    for (int tunnel = 0; tunnel <= 1; tunnel++) {
-        const Road r = { 0, tunnel };
-        for (size_t i = 0; i < sizeof VIEWS / sizeof VIEWS[0]; i++) {
-            const TvCamera c = shot_of(&r, VIEWS[i].shot, 50, 0);
-            double side, ahead, up;
-            seen_from(&r, &c, 50, &side, &ahead, &up);
-            CHECK(fabs(side) < 0.05 && fabs(ahead + VIEWS[i].back) < 0.05 && fabs(up - VIEWS[i].up) < 0.05);
-            CHECK_EQ_INT(c.yaw, 0);
-            CHECK_EQ_INT(c.pitch, 0);
-        }
-    }
+    for (int circuit = 0; circuit <= 1; circuit++)
+        for (int32_t n = 0; n < 55; n++) CHECK_EQ_INT(tv_camera_auto(circuit, n), TV_SHOT_HELI_FRONT);
 }
 
 static void test_the_button_goes_round(void)
@@ -273,7 +261,7 @@ int main(void)
     test_in_a_tunnel_every_shot_is_a_low_post_inside();
     test_auto_prefers_posts_on_circuits_and_the_helicopter_on_stages();
     test_auto_mixes_in_the_originals_views();
-    test_the_originals_views_ride_behind_the_car();
+    test_auto_opens_with_the_helicopter_ahead();
     test_the_button_goes_round();
     test_the_button_takes_a_rival();
     test_the_keys_reach_the_button_with_a_rival();
