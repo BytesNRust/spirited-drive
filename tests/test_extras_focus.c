@@ -6,7 +6,7 @@
 
 /* the places in the screen's 640x480: the hub's rows sit 24 apart from y 108 (Cheats), a sub-screen's 24 apart from y 112 (Explode), the buttons
  * share the band at the bottom, and the title band above the rows is on nothing */
-enum { ROW_X = 56, EXPLODE_Y = 124, NITRO_Y = 148, WARRIOR_Y = 196, HUB_CHEATS_Y = 118, HUB_DRIVING_Y = 166, BUTTONS_Y = 454, DONE_X = 60,
+enum { ROW_X = 56, EXPLODE_Y = 124, NITRO_Y = 148, WARRIOR_Y = 220, HUB_CHEATS_Y = 118, HUB_DRIVING_Y = 166, BUTTONS_Y = 454, DONE_X = 60,
        CANCEL_X = 560, NOWHERE_X = 600, NOWHERE_Y = 30 };
 
 /* the words drawn lit in the last frame */
@@ -258,22 +258,22 @@ static void test_escape_on_a_screen_goes_back_and_undoes_it(void)
 }
 
 /* a held row (dimmed, with its reason) is not a place the focus can be: at unlock level 2 the Warrior Player Car is the level's, so Down goes
- * from Turbo mode to Lunar Gravity past it, and Up comes back past it; the row stays dimmed throughout */
+ * from No tumble to Lunar Gravity past it, and Up comes back past it; the row stays dimmed throughout */
 static void test_the_keys_go_past_a_held_row(void)
 {
     Rig r;
-    const int down[] = { DOWN, ENTER, DOWN, DOWN, DOWN, ESCAPE };   /* Explode, Nitro, Turbo, then past the Warrior Player Car */
+    const int down[] = { DOWN, ENTER, DOWN, DOWN, DOWN, DOWN, ESCAPE };   /* Explode, Nitro, Turbo, No tumble, then past the Warrior Player Car */
     setup(&r);
     r.unlock = 2;
-    run(&r, down, 6);
+    run(&r, down, 7);
     CHECK_EQ_INT(style_in(&r.fake, "Lunar Gravity"), STYLE_YELLOW);
     CHECK_EQ_INT(style_in(&r.fake, "Warrior Player Car"), STYLE_DIM);
-    const int up[] = { DOWN, ENTER, DOWN, DOWN, DOWN, UP, ESCAPE };
+    const int up[] = { DOWN, ENTER, DOWN, DOWN, DOWN, DOWN, UP, ESCAPE };
     Rig back;
     setup(&back);
     back.unlock = 2;
-    run(&back, up, 7);
-    CHECK_EQ_INT(style_in(&back.fake, "Turbo mode"), STYLE_YELLOW);
+    run(&back, up, 8);
+    CHECK_EQ_INT(style_in(&back.fake, "No tumble"), STYLE_YELLOW);
     CHECK(!held_was_lit(&back.fake));
 }
 
