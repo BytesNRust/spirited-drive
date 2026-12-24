@@ -9,6 +9,7 @@
 #include "game/race/pursuit.h"
 #include "game/race/race_sound.h"
 #include "game/race/roadblock.h"
+#include "game/race/spikes.h"
 #include "test.h"
 
 #include <string.h>
@@ -784,6 +785,63 @@ static void test_roadblock_pieces(void)
     CHECK_EQ_INT(roadblock_piece(&race, site, ROADBLOCK_CONE, 1, cone), 0);
 }
 
+/* the same call with no roadblock: ten seconds before the racer comes one patrol in three leaves a spike strip in its lane */
+static void spikes_scene(uint32_t seed)
+{
+    roadblock_scene(seed);
+    race.pursuit.block[3] = 1;                             /* drawn: none */
+    human.node = 100;                                      /* 70 nodes at 50 m/s: 8.4 s */
+    second.flags_175 = 0;
+    second.road_lateral = MPS(2);
+}
+
+static void test_spikes_draw(void)
+{
+    int laid = 0;
+    for (uint32_t seed = 1; seed <= 600; seed++) {
+        spikes_scene(seed);
+        for (int i = 0; i < 10; i++) pursuit_tick(&race, &second, 3);
+        laid += race.pursuit.strips[3].laid;
+        if (!race.pursuit.strips[3].laid) continue;
+        CHECK_EQ_INT(race.pursuit.strips[3].node, 170);
+        CHECK_EQ_INT(race.pursuit.strips[3].lateral, MPS(2));
+    }
+    CHECK_EQ_INT(laid > 160, 1);
+    CHECK_EQ_INT(laid < 240, 1);
+}
+
+/* not further off than ten seconds, not by a patrol standing in a roadblock, not by one that comes towards the racer */
+static void test_no_spikes(void)
+{
+    int laid = 0;
+    for (uint32_t seed = 1; seed <= 60; seed++) {
+        spikes_scene(seed);
+        human.node = 80;                                   /* 10.8 s */
+        pursuit_tick(&race, &second, 3);
+        laid += race.pursuit.strips[3].laid;
+        spikes_scene(seed);
+        race.pursuit.block[3] = 2;
+        pursuit_tick(&race, &second, 3);
+        laid += race.pursuit.strips[3].laid;
+        spikes_scene(seed);
+        race.humans = 2, rival.node = 150, second.flags_175 = 0x10;   /* another player by it: it does not face round */
+        pursuit_tick(&race, &second, 3);
+        laid += race.pursuit.strips[3].laid;
+    }
+    CHECK_EQ_INT(laid, 0);
+}
+
+/* the steps run the strips: a racer that drives over one has flat tyres */
+static void test_spikes_run(void)
+{
+    spikes_scene(1);
+    spikes_lay(&race, 3, MPS(3));
+    steps(SPIKES_ARMING);
+    rival.flags_51a = 4, rival.speed = MPS(30), rival.node = 170, rival.road_lateral = MPS(2), rival.body_extent_a = 0xe000;
+    steps(1);
+    CHECK_EQ_INT(spikes_flat(&race, 1), SPIKES_LEFT | SPIKES_RIGHT);
+}
+
 /* a car driving over a cone knocks it down; the ones beside it stand */
 static void test_roadblock_cones(void)
 {
@@ -982,6 +1040,9 @@ int main(void)
     test_roadblock_ends();
     test_roadblock_pieces();
     test_roadblock_cones();
+    test_spikes_draw();
+    test_no_spikes();
+    test_spikes_run();
     test_group();
     test_steers_beside();
     test_picks_up_speed();

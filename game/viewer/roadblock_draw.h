@@ -19,4 +19,7 @@ void roadblock_draw_cone(const int32_t place[3], int standing);
 /* A burning flare; the tick makes it flicker. */
 void roadblock_draw_flare(const int32_t place[3], uint32_t tick);
 
+/* A spike strip between its two ends. */
+void roadblock_draw_spikes(const int32_t left[3], const int32_t right[3]);
+
 #endif

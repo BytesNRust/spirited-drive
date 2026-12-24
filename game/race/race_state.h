@@ -13,6 +13,7 @@
 #include "game/race/race_splits.h"
 #include "game/race/helicopter_struct.h"
 #include "game/race/roadblock_struct.h"
+#include "game/race/spikes_struct.h"
 
 #include <stddef.h>
 #include <stdint.h>
@@ -381,6 +382,10 @@ typedef struct {
         uint8_t block[RACE_CARS];                                       /* the called patrol's roadblock: yet to draw, none, standing across the road */
         Roadblock sites[ROADBLOCKS];                                    /* what lies before the roadblocks (roadblock.h) */
         Helicopter helicopter;                                          /* helicopter.h */
+        uint8_t spiked[RACE_CARS];                                      /* the called patrol's spikes are drawn, once a call */
+        SpikeStrip strips[RACE_CARS];                                   /* each patrol's (spikes.h) */
+        uint8_t flat[RACE_CARS];                                        /* each racer's sides with flat tyres, and for how long still */
+        uint16_t flat_steps[RACE_CARS];
     } pursuit;
     int32_t police_node;            /* 004c5d40: the first car's node the police placement last looked from (0046b950) */
     int32_t unknown_4fb7d4;         /* 004fb7d4: 0052b312 != 0 at the start; 1 keeps the police car from being placed (0046b950) */

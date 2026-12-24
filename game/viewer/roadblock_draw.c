@@ -3,9 +3,10 @@
 #include "game/gfx/sprite_scaled.h"
 
 #include <stddef.h>
+#include <stdlib.h>
 
 enum {
-    ORANGE, WHITE, RED, HOT, COLOURS,
+    ORANGE, WHITE, RED, HOT, DARK, COLOURS,
     PIXEL_AT = 0x10, SHAPE_BYTES = PIXEL_AT + 1,
     GLOW = 64, GLOW_BYTES = PIXEL_AT + GLOW * GLOW,   /* the flare's halo, a dithered disc */
     CLEAR = 255,             /* the sprites' transparent entry */
@@ -14,10 +15,12 @@ enum {
     CONE_HALF_PERCENT = 28,  /* half its foot, of its height */
     LYING_PERCENT = 45,      /* a lying cone's height */
     BANDS = 7,               /* the cone's slices, foot to tip */
+    SPIKES = 24,             /* a strip's, and the pieces it is drawn in */
+    SPIKE_PERCENT = 17,      /* their height, of a cone's: 12 cm */
     MAX_HEIGHT = 400
 };
 
-static const uint8_t RGB[COLOURS][3] = { { 240, 100, 20 }, { 235, 235, 225 }, { 230, 30, 15 }, { 255, 225, 190 } };
+static const uint8_t RGB[COLOURS][3] = { { 240, 100, 20 }, { 235, 235, 225 }, { 230, 30, 15 }, { 255, 225, 190 }, { 35, 35, 40 } };
 static const uint8_t SLICE[BANDS] = { ORANGE, ORANGE, ORANGE, WHITE, WHITE, ORANGE, ORANGE };
 
 static uint8_t shapes[COLOURS][SHAPE_BYTES], glow[GLOW_BYTES];   /* they outlive the frame (the recorder replays them) */
@@ -104,4 +107,20 @@ void roadblock_draw_flare(const int32_t place[3], uint32_t tick)
     if (tall == 0) return;
     const int32_t reach = tall * (6 + (int32_t)(tick / 3 % 3)) / 14 + 2;   /* 30 to 40 cm */
     (void)sprite_scaled(host.target, glow, 2 * reach, 2 * reach, at[0] - reach, at[1] - reach);
+}
+
+void roadblock_draw_spikes(const int32_t left[3], const int32_t right[3])
+{
+    int32_t from[2];
+    if (seen(left, from) == 0) return;
+    for (int k = 1; k <= SPIKES; k++) {
+        int32_t place[3], to[2];
+        for (int c = 0; c < 3; c++) place[c] = left[c] + (right[c] - left[c]) / SPIKES * k;
+        const int32_t tall = seen(place, to);
+        if (tall == 0) return;
+        const int32_t high = tall * SPIKE_PERCENT / 100 + 1, x = to[0] < from[0] ? to[0] : from[0], wide = abs(to[0] - from[0]) + 1;
+        block(DARK, x, to[1] - (high + 1) / 2, wide, (high + 1) / 2);
+        block(WHITE, x, to[1] - high, wide / 2, high - (high + 1) / 2);   /* the tip */
+        from[0] = to[0];
+    }
 }

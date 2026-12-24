@@ -10,6 +10,7 @@
 #include "game/race/car_tyres.h"
 #include "game/race/car_vertical.h"
 #include "game/race/car_walls.h"
+#include "game/race/spikes.h"
 #include "game/sys/fixed_math.h"
 
 #include <string.h>
@@ -283,6 +284,8 @@ static void axle_loads(Car *car, const RaceState *race, int32_t along)
     car->axle_load_b = (car->unknown_455 - moved) * grip / 256;
     car->axle_load_a = (car->unknown_451 + moved) * grip / 256;
     car_axle_loads(car, race);
+    car->axle_load_b = spikes_grip(race, car, car->axle_load_b);   /* port (pursuit): flat tyres */
+    car->axle_load_a = spikes_grip(race, car, car->axle_load_a);
 }
 
 static void accelerate(Car *car, const Forces *f, int32_t lateral, int32_t along)
@@ -409,7 +412,7 @@ static void turn(Car *car, RaceState *race, const Forces *f)
     car->yaw_rate += fx_mul_round(accel, car->tick_scale);
     if (abs32(car->yaw_rate) > MAX_YAW_RATE) car->yaw_rate = car->yaw_rate < 0 ? -MAX_YAW_RATE : MAX_YAW_RATE;
     const int32_t step = fx_mul_round(car->yaw_rate, car->tick_scale);
-    int32_t yaw = car->yaw + step + step / 4;
+    int32_t yaw = car->yaw + step + step / 4 + fx_mul_round(spikes_drift(race, car), car->tick_scale);   /* port (pursuit): flat tyres pull */
     if (abs32(car->roll) > ROLL_BANKING) yaw -= banking(car, race);
     if (yaw < 0) yaw += 0x1000000;
     car->yaw = yaw & 0xffffff;
@@ -532,6 +535,7 @@ void car_driving_physics(Car *car, const CarSpecs *specs, RaceState *race)
     pedal_aids(car, &f);
     gear_display(car, race);
     drag(car, specs, race, &f);
+    f.drag_z += spikes_drag(race, car);   /* port (pursuit): flat tyres */
     tyres(car, specs, race, &f);
     int32_t lateral = f.front_lateral + f.rear_lateral, along = f.front_along + f.rear_along;
     limit_forces(car, specs, race, &lateral, &along);
