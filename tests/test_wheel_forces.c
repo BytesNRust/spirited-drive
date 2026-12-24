@@ -335,6 +335,48 @@ static void test_without_the_torque_op_the_vector_goes_alone(void)
     CHECK_EQ_INT(race.port_torque_smooth, 0);
 }
 
+/* weight when slow (the wheel's own damper and friction): full at a standstill, the friction gone at speed, a little damping left there against the straight line's wobble */
+static void test_the_weight_falls_with_the_speed(void)
+{
+    const WheelWeight parked = wheel_weight(0), slow = wheel_weight(FAST / 8), fast = wheel_weight(FAST * 4);
+    CHECK(parked.damper == 100 && parked.friction == 100);
+    CHECK(slow.damper < parked.damper && slow.damper > fast.damper);
+    CHECK(slow.friction < parked.friction && slow.friction > 0);
+    CHECK(fast.damper == 20 && fast.friction == 0);
+    CHECK_EQ_INT(wheel_weight(-5).friction, 100);
+}
+
+static int weights, last_damper, last_friction;
+static void weight_op(void *user, int32_t damper, int32_t friction)
+{
+    (void)user;
+    weights++, last_damper = damper, last_friction = friction;
+}
+
+/* the flow: a parked car sends its weight once, moving changes it, a clear sends it again */
+static void test_the_race_sends_the_weight(void)
+{
+    static RaceState race;
+    static Car car;
+    memset(&race, 0, sizeof race);
+    memset(&car, 0, sizeof car);
+    race.sounds.torque = torque_op;
+    race.sounds.weight = weight_op;
+    race.sounds.forces_clear = clear_op;
+    race.effects = 1;
+    weights = 0;
+    race_send_force(&car, &race);
+    CHECK(weights == 1 && last_damper == 100 && last_friction == 100);
+    race_send_force(&car, &race);
+    CHECK_EQ_INT(weights, 1);
+    car.speed = FAST * 4;
+    race_send_force(&car, &race);
+    CHECK(weights == 2 && last_damper == 20 && last_friction == 0);
+    race_forces_clear(&race);
+    race_send_force(&car, &race);
+    CHECK_EQ_INT(weights, 3);
+}
+
 int main(void)
 {
     test_the_torque_follows_the_side_of_the_force();
@@ -355,5 +397,7 @@ int main(void)
     test_no_slip_in_the_air_and_no_stale_wheelspin();
     test_without_the_torque_op_the_vector_goes_alone();
     test_a_clear_sends_the_same_torque_and_centring_again();
+    test_the_weight_falls_with_the_speed();
+    test_the_race_sends_the_weight();
     return TEST_REPORT();
 }

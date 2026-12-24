@@ -6,7 +6,8 @@ enum {
     SPEED_FULL = 0x200000,   /* the torque is whole from this speed */
     CENTRING_FULL = 0x400000,
     SKID_SPAN = 0x400000,    /* the skid that takes the torque down to its floor */
-    SKID_FLOOR = 30          /* percent kept when the front tyres have let go: light, not gone */
+    SKID_FLOOR = 30,         /* percent kept when the front tyres have let go: light, not gone */
+    DAMPER_FLOOR = 20        /* the damping kept at speed */
 };
 
 int32_t wheel_torque(int32_t front_lateral, int32_t speed, int32_t skid_front)
@@ -27,6 +28,14 @@ int32_t wheel_centring(int32_t speed)
 {
     if (speed <= 0) return 0;
     return speed >= CENTRING_FULL ? 100 : (int32_t)((int64_t)speed * 100 / CENTRING_FULL);
+}
+
+WheelWeight wheel_weight(int32_t speed)
+{
+    const int32_t v = speed <= 0 ? 0 : speed >= SPEED_FULL ? SPEED_FULL : speed;
+    const int32_t left = (int32_t)((int64_t)(SPEED_FULL - v) * 100 / SPEED_FULL);
+    /* steps of 5: fewer messages to the device */
+    return (WheelWeight){ (DAMPER_FLOOR + left * (100 - DAMPER_FLOOR) / 100) / 5 * 5, left / 5 * 5 };
 }
 
 int32_t wheel_smooth(int32_t *state, int32_t target)

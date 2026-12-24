@@ -161,6 +161,7 @@ typedef struct {
     /* port (piece 2): the player's and the rival's cars (numbers), their engine banks just loaded and no voice started yet: an added car
      * that brings its own engine loops takes them (drive_audio.c); NULL for none */
     void (*engine_own)(void *user, int32_t car, int32_t rival);
+    void (*weight)(void *user, int32_t damper, int32_t friction);   /* port (wheel_forces): a wheel's weight when slow, sent on change */
 } RaceSounds;
 
 /* 0050a4cc + 8 * channel: the voice a sound channel plays and its sound. */
@@ -470,6 +471,7 @@ typedef struct {
     int32_t port_scrape[RACE_CARS];   /* port (sparks): per car (index), the side (-1 left, 1 right) it is against a hard wall in its last driven tick, else 0 (car_walls.c); written, never read by the physics; the sparks read it */
     int32_t port_hb_lamp[RACE_CARS];   /* port (handbrake_lamps): per car (index), 1 while its brake is the handbrake's alone (car_physics.c: the arcade handbrake is a full brake); written, never read by the physics; the lamps read it */
     int32_t port_front_lateral[RACE_CARS];   /* port (wheel_forces): per car (index), the front axle's sideways force of its last driven tick (car_physics.c); written, never read by the physics; a wheel's torque reads it */
+    int32_t port_damper_sent, port_friction_sent;   /* port (wheel_forces): the weight last sent */
     int32_t port_torque_smooth, port_torque_sent, port_centring_sent;   /* port (wheel_forces): the followed car's torque smoothed over the ticks, and the torque and centring last sent (race_camera.c) */
     int32_t port_wheelspin[RACE_CARS];   /* port (wheel_forces): per car (index), tick + 1 of its last driven tick in which the drive broke traction (race->wheelspin is the last car's), 0 for none; written, never read by the physics */
     int32_t port_slip_strength, port_slip_hz, port_slip_road;   /* port (wheel_forces): the slip vibration last sent (race_camera.c) */

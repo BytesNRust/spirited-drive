@@ -57,6 +57,8 @@ static bool stop_spring_on;      /* W4: the end-stop spring is what the device p
 static SDL_HapticEffectID slip_effect = -1;       /* W5b: a wheel's slip vibration */
 static bool slip_running;   /* W5b: it plays now; a change of strength then only updates it (running an effect again restarts its sine, which turns a vibration into a pull) */
 static SDL_HapticEffectID centring_effect = -1;   /* W5: a wheel's spring toward the middle, by speed */
+static SDL_HapticEffectID damper_effect = -1, friction_effect = -1;   /* a wheel's weight when slow */
+static int damper_sent, friction_sent;   /* their coefficients on the device, 0 none */
 static SDL_HapticEffectID spring_effect = -1;   /* W4: a wheel's spring past its rotation */
 static SDL_HapticEffectID jolt_effect = -1, buffeting_effect = -1, vector_effect = -1, knock_effect = -1;
 static SDL_HapticEffectID vibration_effect[VIBRATIONS] = { -1, -1 };
@@ -595,6 +597,8 @@ void platform_forces_close(void)
     rumbler = NULL;
     rumble_off = false;
     jolt_effect = buffeting_effect = vector_effect = knock_effect = spring_effect = centring_effect = slip_effect = -1;
+    damper_effect = friction_effect = -1;
+    damper_sent = friction_sent = 0;
     slip_running = false;
     stop_spring_on = false;
     centring_sent = -1;
@@ -786,6 +790,35 @@ void platform_forces_torque(int torque, int centring)
     run_effect(&centring_effect, &e);
 }
 
+/* one condition effect on the steering axis at coeff (0 stops it), sent only on a change */
+static void run_condition(SDL_HapticEffectID *effect, int *sent, Uint16 type, Uint32 feature, int coeff)
+{
+    if (coeff <= 0 || (SDL_GetHapticFeatures(haptic) & feature) == 0) {
+        if (*sent != 0) stop_effect(*effect);
+        *sent = 0;
+        return;
+    }
+    if (coeff == *sent) return;
+    *sent = coeff;
+    SDL_HapticEffect e;
+    SDL_zero(e);
+    e.condition.type = type;
+    e.condition.direction.type = SDL_HAPTIC_STEERING_AXIS;
+    e.condition.length = SDL_HAPTIC_INFINITY;
+    e.condition.right_sat[0] = e.condition.left_sat[0] = 0xa000;
+    e.condition.right_coeff[0] = e.condition.left_coeff[0] = (Sint16)coeff;
+    run_effect(effect, &e);
+}
+
+void platform_forces_weight(int damper, int friction)
+{
+    enum { DAMPER_FULL = 0x3000, FRICTION_FULL = 0x2000 };
+    if (haptic == NULL || !forces_on_wheel()) return;
+    const int row = bindings()->ffb_weight, strength = bindings()->ffb_strength;
+    run_condition(&damper_effect, &damper_sent, SDL_HAPTIC_DAMPER, SDL_HAPTIC_DAMPER, control_map_force(control_map_force(damper, row), strength) * DAMPER_FULL / 100);
+    run_condition(&friction_effect, &friction_sent, SDL_HAPTIC_FRICTION, SDL_HAPTIC_FRICTION, control_map_force(control_map_force(friction, row), strength) * FRICTION_FULL / 100);
+}
+
 void platform_forces_enable(bool on)
 {
     if (rumbler != NULL) {  /* the rumble stopped while disabled, the buffeting and vibrations felt again after */
@@ -803,6 +836,7 @@ void platform_forces_enable(bool on)
     }
     if (!on) {   /* no pause in the driver: everything stops, and what the race sends is held back until now */
         centring_sent = -1;
+        damper_sent = friction_sent = 0;
         slip_running = false;
         SDL_StopHapticEffects(haptic);
         stop_spring_on = false;
@@ -815,6 +849,7 @@ void platform_forces_clear(void)
 {
     forces_held = false;   /* a new start of the forces: a pause that ended some other way does not hold them back */
     centring_sent = -1;
+    damper_sent = friction_sent = 0;
     slip_running = false;
     if (haptic != NULL) SDL_StopHapticEffects(haptic);
     stop_spring_on = false;   /* it stopped with the rest: the wheel's end stop starts again, and with it this flag */
