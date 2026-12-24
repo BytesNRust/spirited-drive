@@ -3179,6 +3179,8 @@ if(NOT EMSCRIPTEN)
         endforeach()
         add_test(NAME central_warrior_single COMMAND sh ${CMAKE_SOURCE_DIR}/tests/central_warrior_single.sh $<TARGET_FILE:tnfs> ${CMAKE_SOURCE_DIR}/original)
         set_tests_properties(central_warrior_single PROPERTIES TIMEOUT 600 SKIP_RETURN_CODE 77)
+        add_test(NAME start_settings COMMAND sh ${CMAKE_SOURCE_DIR}/tests/start_settings.sh $<TARGET_FILE:tnfs> ${CMAKE_SOURCE_DIR}/original)   # Studio's "Change in the game..."
+        set_tests_properties(start_settings PROPERTIES TIMEOUT 600 SKIP_RETURN_CODE 77)
         set_tests_properties(car_card_menus_names PROPERTIES PROCESSORS 3)   # its three walks side by side
         # decided 2026-11-23: the showcase's SETUP tile is the player's car's: on its page, not on a rival's (Stock and Restomod)
         foreach(profile restomod stock restored)   # a test each, side by side: two walks to the showcase apiece

@@ -24,6 +24,7 @@ studio settings-open,ui-click:settings_drive_change,poll-wait:30 || fail "Change
 grep -q -- "--user $kept" "$work/game-args" 2>/dev/null || fail "the game was not opened on Studio's folder: $(cat "$work/game-args" "$work/log" 2>&1)"
 grep -q -- "--drive" "$work/game-args" && fail "the game is not opened on its menus: $(cat "$work/game-args")"
 grep -q '^TNFS_NO_SEND=1' "$work/game-args" || fail "a game opened by Studio must not send usage: $(cat "$work/game-args")"
+grep -qx 'TNFS_OPEN_SETTINGS=1' "$work/game-args" || fail "the game is not asked to open its settings: $(cat "$work/game-args")"
 grep -q '^hud_units=metric' "$kept/restomod.cfg" 2>/dev/null || fail "the game does not start from the installed game's settings: $(cat "$kept/restomod.cfg" 2>&1)"
 grep -qx 'fullscreen=0' "$kept/restomod.cfg" || fail "the settings game would cover Studio: $(cat "$kept/restomod.cfg")"
 [ "$(cat "$player/restomod.cfg")" = "$(printf 'render_scale=3\nhud_units=metric')" ] || fail "the installed game's file was written"

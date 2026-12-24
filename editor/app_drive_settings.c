@@ -39,6 +39,7 @@ int app_drive_settings_open(App *a)
 {
     static char *envp[1024];
     static char no_send[] = "TNFS_NO_SEND=1";   /* Studio's game is no player's: it sends nothing */
+    static char on_settings[] = "TNFS_OPEN_SETTINGS=1";   /* it opens on its Options; an older game ignores it */
     const char *const user = car_race_studio_dir();
     char why[APP_MSG];
     if (app_drive_settings_poll()) return 1;
@@ -53,9 +54,10 @@ int app_drive_settings_open(App *a)
     }
     char *argv[] = { a->game, (char *)"--data", a->export_src.cd, (char *)"--user", (char *)user, NULL };
     int n = 0;
-    for (char *const *e = environ; *e != NULL && n + 2 < (int)(sizeof envp / sizeof envp[0]); ++e)
+    for (char *const *e = environ; *e != NULL && n + 3 < (int)(sizeof envp / sizeof envp[0]); ++e)
         if (strncmp(*e, "TNFS_", 5) != 0) envp[n++] = *e;
     envp[n++] = no_send;
+    envp[n++] = on_settings;
     envp[n] = NULL;
     proc_free(&game);
     if (!proc_start(&game, argv, envp, NULL, why, sizeof why)) {

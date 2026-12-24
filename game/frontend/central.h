@@ -220,6 +220,7 @@ typedef struct ControlCentralState {
                                     * mode and file do not change; -1 or NULL the host did not say or no link game: the own */
     TournamentCards *cups;         /* port: Restomod's tournament card, which takes the rival card's place under Tournament outside a link game
                                     * (central_cups_on); NULL: the original's */
+    int open_options;   /* port: Options opens as soon as the screen is up (TNFS_OPEN_SETTINGS) */
 } ControlCentralState;
 
 /* 00432ff4: Control Central. The pointer, the arrows, Enter / space / the left button pick and change the

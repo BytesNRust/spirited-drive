@@ -29,6 +29,7 @@ extern MenuCheats menu_cheats;
 void glue_title_screen(int32_t state);  /* 004372e4 */
 int32_t glue_game_mode(void);           /* 004376ac: 0 race, 1 leave, 2 the intro again */
 int32_t glue_central(void);             /* 00432ff4 (central_glue.c): 2 the timer, else 0 */
+int glue_settings_asked(void);          /* port: 1 when TNFS_OPEN_SETTINGS=1 started the game and Options has not opened yet (central_glue.c) */
 void glue_game_reset(void);            /* 00466ae4 (central_glue.c) */
 int32_t glue_back_to_network(void);       /* port: a guest back from a link game: the Multiplayer screen, no name asked again; 0 to race, -1 Game Mode (menu_glue.c) */
 int32_t glue_start_screen(int start);   /* port: the mode's file's start screen: 0 to race, -1 Game Mode as usual (menu_glue.c) */
