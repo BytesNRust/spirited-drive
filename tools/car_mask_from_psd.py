@@ -38,16 +38,19 @@ FIXED_BLACK = 224   # car_mask.h CAR_MASK_BLACK; its colour in the PSD is magent
 
 LAMP_BRAKE, LAMP_POSITION, LAMP_HEAD, LAMP_REVERSE = 240, 244, 248, 252   # car_mask.h's lamp classes
 POLICE_LEFT, POLICE_RIGHT = 160, 168   # the police car's two lamps: violet 8000ff and pink ff0080
+LAMP_POPUP = 176   # a pop-up headlight's lamp: dark gold b08000
 
 
 def lamp_class(r, g, b):
-    """The lamp class of a mask texel's colour: red brake, orange position, yellow headlight, cyan reversing light, violet and pink the police lamps; 0 when it is none of them."""
+    """The lamp class of a mask texel's colour: red brake, orange position, yellow headlight, cyan reversing light, violet and pink the police lamps, dark gold a pop-up headlight; 0 when it is none of them."""
     if r <= 64 and g >= 192 and b >= 192:   # cyan first: it has b == g, so the blue and green rules would not see it as a lamp
         return LAMP_REVERSE
     if g <= 64 and b >= 192 and 96 <= r <= 176:
         return POLICE_LEFT
     if g <= 64 and r >= 192 and 96 <= b <= 176:
         return POLICE_RIGHT
+    if b <= 64 and 144 <= r < 192 and 96 <= g <= 159:
+        return LAMP_POPUP
     if r < 192 or b > 64:
         return 0
     if g <= 64:

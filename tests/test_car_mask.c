@@ -189,6 +189,34 @@ static void test_the_police_classes(void)
     CHECK_EQ_INT(car_mask_class_rgba(255, 0, 255, 255), CAR_MASK_BLACK);
 }
 
+/* a pop-up headlight's lamp: greys 176..183, and in a mask layer dark gold */
+static void test_the_popup_class(void)
+{
+    static const uint8_t GREYS[4] = { 175, 176, 183, 184 };
+    static const uint8_t WANT[4] = { CAR_MASK_POLICE_RIGHT, CAR_MASK_POPUP, CAR_MASK_POPUP, CAR_MASK_SHINE };
+    uint8_t rgba[4 * 4];
+    for (int i = 0; i < 4; i++) rgba[i * 4] = rgba[i * 4 + 1] = rgba[i * 4 + 2] = GREYS[i], rgba[i * 4 + 3] = 255;
+    uint8_t *png = NULL;
+    size_t len = 0;
+    CHECK_EQ_INT(png_write_rgba(rgba, 4, 1, &png, &len), PNG_OK);
+    uint8_t out[4];
+    CHECK(car_mask_parse(png, len, 4, 1, out));
+    CHECK_MEM(out, WANT, sizeof WANT);
+    png_free(png);
+    const uint8_t mask[2] = { CAR_MASK_POPUP, CAR_MASK_HEADLIGHT };
+    uint8_t back[2];
+    CHECK(car_mask_write(mask, 2, 1, &png, &len));
+    CHECK(car_mask_parse(png, len, 2, 1, back));
+    CHECK_MEM(back, mask, sizeof mask);
+    png_free(png);
+    CHECK(car_mask_write_grey(mask, 2, 1, &png, &len));
+    CHECK(car_mask_parse(png, len, 2, 1, back));
+    CHECK_MEM(back, mask, sizeof mask);
+    png_free(png);
+    CHECK_EQ_INT(car_mask_class_rgba(176, 128, 0, 255), CAR_MASK_POPUP);
+    CHECK_EQ_INT(car_mask_class_rgba(255, 128, 0, 255), CAR_MASK_POSITION);
+}
+
 /* the low detail bank's texture is smaller: nearest neighbour */
 static void test_scaled(void)
 {
@@ -365,6 +393,7 @@ int main(void)
     test_the_fixed_black_class();
     test_the_emissive_classes();
     test_the_police_classes();
+    test_the_popup_class();
     test_scaled();
     test_refused();
     test_lookup_by_level();

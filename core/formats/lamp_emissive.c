@@ -8,7 +8,7 @@
 static int kind_of(uint8_t cls)
 {
     return cls == CAR_MASK_BRAKE ? LAMP_BRAKE : cls == CAR_MASK_POSITION ? LAMP_POSITION : cls == CAR_MASK_HEADLIGHT ? LAMP_HEADLIGHT : cls == CAR_MASK_REVERSE ? LAMP_REVERSE
-           : cls == CAR_MASK_POLICE_LEFT ? LAMP_POLICE_LEFT : cls == CAR_MASK_POLICE_RIGHT ? LAMP_POLICE_RIGHT : -1;
+           : cls == CAR_MASK_POLICE_LEFT ? LAMP_POLICE_LEFT : cls == CAR_MASK_POLICE_RIGHT ? LAMP_POLICE_RIGHT : cls == CAR_MASK_POPUP ? LAMP_POPUP : -1;
 }
 
 int lamp_texels_collect(LampTexels *l, uint32_t base, const uint8_t *mask, size_t count)
@@ -59,7 +59,7 @@ int lamp_texels_write(const LampTexels *l, uint8_t *file, size_t size, LampState
         if (t->kind == LAMP_REVERSE) entry = (state & LAMP_REVERSING) != 0 ? e->reverse : 0;   /* lit in any light, only in reverse gear */
         else if (t->kind == LAMP_POLICE_LEFT || t->kind == LAMP_POLICE_RIGHT)   /* the flash's own texels (police_flash.h): the car's table turns their entry red or blue */
             entry = (state & LAMP_SIREN) == 0 ? 0 : (uint8_t)(POLICE_LIGHT_FIRST + (t->kind == LAMP_POLICE_LEFT ? 1 : 3));
-        else if (low) entry = t->kind == LAMP_BRAKE ? (braking ? e->brake_lit : e->position) : t->kind == LAMP_POSITION ? e->position : e->headlight;
+        else if (low && (t->kind != LAMP_POPUP || (state & LAMP_RAISED) != 0)) entry = t->kind == LAMP_BRAKE ? (braking ? e->brake_lit : e->position) : t->kind == LAMP_POSITION ? e->position : e->headlight;
         const uint8_t want = entry == 0 ? t->day : entry;
         if (file[t->offset] != want) file[t->offset] = want, changed++;
     }

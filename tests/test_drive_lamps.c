@@ -164,6 +164,29 @@ static void run(const char *root)
         CHECK_MEM(cfm, original, size);
     }
 
+    /* a pop-up headlight's texels are the headlight's once the lid is up, in low light */
+    {
+        drive_lamps_arm();
+        drive_lamps_frame(0, 0, 0, 0);
+        memcpy(cfm, original, size);
+        drive_lamps_clear(0);
+        make_mask(0, "rsid", &rsid, CAR_MASK_POPUP);
+        CHECK(drive_lamps_find(0, "P911", cfm, size) > 0);
+        CHECK(drive_lamps_has(0, LAMP_HEADLIGHT));
+        drive_lamps_arm();
+        drive_lamps_frame(0, 1, 0, 0);
+        CHECK_EQ_INT(drive_lamps_lit_entry(0, LAMP_HEADLIGHT), 0);
+        CHECK_EQ_INT(rsid_texels[10], original[(size_t)(rsid_texels - cfm) + 10]);
+        drive_lamps_raised(0, 1);
+        CHECK_EQ_INT(drive_lamps_lit_entry(0, LAMP_HEADLIGHT), 0xa3);
+        CHECK_EQ_INT(rsid_texels[10], 0xa3);
+        drive_lamps_frame(0, 0, 0, 0);
+        CHECK_EQ_INT(rsid_texels[10], original[(size_t)(rsid_texels - cfm) + 10]);
+        drive_lamps_clear(0);
+        make_mask(0, "rsid", &rsid, CAR_MASK_BRAKE);
+        CHECK_EQ_INT(drive_lamps_find(0, "P911", cfm, size), 20);
+    }
+
     /* rain_lamps: forced on by day (force 2) the texels are lit but there is no halo; at low light (a tunnel) forced 1 keeps its halo */
     {
         const float sun[3] = { 1, 1, 1 }, tunnel[3] = { 0.5f, 0.5f, 0.5f };

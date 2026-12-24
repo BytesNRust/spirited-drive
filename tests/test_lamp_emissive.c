@@ -61,6 +61,26 @@ static void test_police_lamps_show_the_flash_entries_while_chasing(void)
     lamp_texels_free(&l);
 }
 
+/* a pop-up headlight's texels are a headlight's only with the lid up (LAMP_RAISED) */
+static void test_popup_lamps_wait_for_the_lid(void)
+{
+    const uint8_t mask[2] = { CAR_MASK_POPUP, CAR_MASK_HEADLIGHT };
+    uint8_t file[2] = { 50, 51 };
+    LampTexels l = { 0 };
+    CHECK_EQ_INT(lamp_texels_collect(&l, 0, mask, 2), 2);
+    lamp_texels_read(&l, file, sizeof file);
+    const LampEntries e = { 0xfe, 0xf0, 0xf1, 0xf2 };
+    lamp_texels_write(&l, file, sizeof file, LAMP_LOW, &e);
+    CHECK_EQ_INT(file[0], 50);
+    CHECK_EQ_INT(file[1], 0xf1);
+    lamp_texels_write(&l, file, sizeof file, (LampState)(LAMP_LOW | LAMP_RAISED), &e);
+    CHECK_EQ_INT(file[0], 0xf1);
+    lamp_texels_write(&l, file, sizeof file, LAMP_RAISED, &e);   /* up, but by day (the lid still lowering) */
+    CHECK_EQ_INT(file[0], 50);
+    CHECK_EQ_INT(file[1], 51);
+    lamp_texels_free(&l);
+}
+
 /* the reversing light (class 252): lit with LAMP_REVERSING in any light, the day's too, and the day's index otherwise; the other kinds do not react to it */
 static void test_reversing_light_lit_only_in_reverse(void)
 {
@@ -243,6 +263,7 @@ int main(void)
     test_collect_and_toggle();
     test_police_lamps_show_the_flash_entries_while_chasing();
     test_reversing_light_lit_only_in_reverse();
+    test_popup_lamps_wait_for_the_lid();
     test_four_entries();
     test_offsets_past_the_file_are_dropped();
     test_no_lamps_no_change();

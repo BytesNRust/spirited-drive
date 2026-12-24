@@ -13,6 +13,7 @@ typedef struct {
     int armed;
     LampState state;
     int siren;
+    int raised;
     LampLight light;
     int no_halo;
 } Slot;
@@ -49,11 +50,20 @@ int drive_lamps_find_masks(int slot, const char *stem, const char *mask_dir, uin
     return n;
 }
 
+static int has_fixed_headlight(const Slot *s)
+{
+    for (int i = 0; i < s->texels.count; i++)
+        if (s->texels.texel[i].kind == LAMP_HEADLIGHT) return 1;
+    return 0;
+}
+
 int drive_lamps_has(int slot, int kind)
 {
     if (!valid(slot)) return 0;
-    for (int i = 0; i < slots[slot].texels.count; i++)
-        if (slots[slot].texels.texel[i].kind == kind) return 1;
+    for (int i = 0; i < slots[slot].texels.count; i++) {
+        const int k = slots[slot].texels.texel[i].kind;
+        if (k == kind || (kind == LAMP_HEADLIGHT && k == LAMP_POPUP)) return 1;
+    }
     return 0;
 }
 
@@ -85,7 +95,7 @@ void drive_lamps_arm(void)
         Slot *s = &slots[i];
         if (s->texels.count == 0 || s->file == NULL) continue;
         lamp_texels_read(&s->texels, s->file, s->size);
-        s->armed = 1, s->state = LAMP_DAY, s->siren = 0, s->light = (LampLight){ 0 };
+        s->armed = 1, s->state = LAMP_DAY, s->siren = 0, s->raised = 0, s->light = (LampLight){ 0 };
     }
 }
 
@@ -106,10 +116,11 @@ int drive_lamps_lit_entry(int slot, int kind)
 {
     if (!valid(slot) || !slots[slot].armed || !drive_lamps_has(slot, kind)) return 0;
     const LampState state = slots[slot].state;
+    if (kind == LAMP_HEADLIGHT && !(state & LAMP_RAISED) && !has_fixed_headlight(&slots[slot])) return 0;   /* only lids, still down */
     switch (kind) {
     case LAMP_BRAKE: return state & LAMP_BRAKING ? entries.brake_lit : 0;
     case LAMP_REVERSE: return state & LAMP_REVERSING ? entries.reverse : 0;
-    case LAMP_HEADLIGHT: return state & (LAMP_LOW | LAMP_BRAKING) ? entries.headlight : 0;
+    case LAMP_HEADLIGHT: return state & (LAMP_LOW | LAMP_BRAKING) ? entries.headlight : 0;   /* the pop-up's texels hold it only when up, so the halo finds none before */
     default: return 0;
     }
 }
@@ -122,7 +133,7 @@ int drive_lamps_low(int slot)
 /* the texels for `state` with the siren's bit as the slot has it */
 static void show(Slot *s, LampState state)
 {
-    state = (LampState)((state & ~LAMP_SIREN) | (s->siren ? LAMP_SIREN : 0));
+    state = (LampState)((state & ~(LAMP_SIREN | LAMP_RAISED)) | (s->siren ? LAMP_SIREN : 0) | (s->raised ? LAMP_RAISED : 0));
     if (state == s->state) return;
     lamp_texels_write(&s->texels, s->file, s->size, state, &entries);
     s->state = state;
@@ -132,6 +143,13 @@ void drive_lamps_siren(int slot, int on)
 {
     if (!valid(slot) || !slots[slot].armed) return;
     slots[slot].siren = on != 0;
+    show(&slots[slot], slots[slot].state);
+}
+
+void drive_lamps_raised(int slot, int on)
+{
+    if (!valid(slot) || !slots[slot].armed) return;
+    slots[slot].raised = on != 0;
     show(&slots[slot], slots[slot].state);
 }
 

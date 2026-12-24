@@ -17,6 +17,7 @@ static const MaskClass CLASSES[ME_CLASSES] = {
     { CAR_MASK_BRAKE, "Brake light", "brake", { 255, 40, 40 } },
     { CAR_MASK_POSITION, "Side light", "side light", { 255, 150, 30 } },
     { CAR_MASK_HEADLIGHT, "Headlight", "headlight", { 255, 235, 40 } },
+    { CAR_MASK_POPUP, "Pop-up headlight", "pop-up headlight", { 176, 128, 0 } },
     { CAR_MASK_REVERSE, "Reverse light", "reverse", { 40, 230, 230 } },
     { CAR_MASK_POLICE_LEFT, "Police light, left", "police left", { 128, 0, 255 } },
     { CAR_MASK_POLICE_RIGHT, "Police light, right", "police right", { 255, 0, 128 } },
