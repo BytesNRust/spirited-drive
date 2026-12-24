@@ -5,6 +5,7 @@
 #include "formats/car_piece.h"
 #include "formats/slots.h"
 #include "studio/car_card.h"
+#include "studio/disc_import.h"
 #include "studio/fsio.h"
 
 #include <stdio.h>
@@ -63,7 +64,8 @@ int piece_dash_write(const char *piece, const char *data, int force, DashMake ma
         ok = fsio_write_file(full, i % 2 == 0 ? c->fsh : c->fmm, i % 2 == 0 ? c->fsh_size : c->fmm_size, 1, err);
     }
     cockpit_files_free(&made[0]), cockpit_files_free(&made[1]);
-    return ok;
+    /* a disc's dashboard has no detector of ours painted on it: our own radar on the sun visor (radar_box.h), not the donor's lights anywhere */
+    return ok && disc_card_set(piece, "radar_detector", "visor", err);
 }
 
 int dash_art_write(const char *dir, const char *stem, uint8_t *rgba, int w, int h, ExchangeError *err)

@@ -21,6 +21,7 @@ piece="$work/piece"
 "$studio" od1 import "$work/good" GOOD "$piece" --donor rx7 --data "$original" --port-data "$port" > "$work/out" 2>&1 || fail "the car was not imported"
 
 dash "$work/good" BCNR "$piece" || fail "no cockpit was made"
+grep -q '^radar_detector=visor' "$piece/mod.ini" || fail "its radar is not on the visor"   # no radar painted on the disc's dashboard
 for f in DASH/NGOODDH.FSH DASH/NGOODDH.FMM GDASH/NGOODDH.FSH GDASH/NGOODDH.FMM; do
     [ -s "$piece/SIMDATA/$f" ] || fail "no $f"
 done
@@ -43,6 +44,7 @@ piece="$work/kit-from"
 "$studio" car new --template rx7 --id od1-kit --stem NKIT --out "$piece" --data "$original" --port-data "$port" > "$work/out" 2>&1 || fail "no car was made"
 "$studio" car kit "$piece" "$kit" > "$work/out" 2>&1 || fail "no kit was made"
 dash "$work/good" BCNR "$kit" || fail "no cockpit was made for the kit"
+grep -q '^radar_detector=visor' "$kit/mod.ini" || fail "the kit's radar is not on the visor"
 "$studio" car build "$kit" > "$work/out" 2>&1 || fail "the kit was not built"
 for f in DASH/NKITDH.FSH DASH/NKITDH.FMM GDASH/NKITDH.FSH GDASH/NKITDH.FMM; do
     cmp -s "$kit/SIMDATA/$f" "$kit/build/piece/SIMDATA/$f" || fail "the built piece has no $f"

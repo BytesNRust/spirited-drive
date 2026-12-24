@@ -22,6 +22,7 @@ piece="$work/piece"
 "$studio" car new --template rx7 --id nfs2-dash --stem SF355 --out "$piece" --data "$original" --port-data "$port" > "$work/out" 2>&1 || fail "no car was made"
 
 dash "$disc" f355 "$piece" --art "$work/art" || fail "no cockpit was made"
+grep -q '^radar_detector=visor' "$piece/mod.ini" || fail "its radar is not on the visor"
 for f in DASH/SF355DH.FSH DASH/SF355DH.FMM GDASH/SF355DH.FSH GDASH/SF355DH.FMM; do
     [ -s "$piece/SIMDATA/$f" ] || fail "no $f"
 done
