@@ -25,6 +25,7 @@ linux-checks editor_track_ab
 linux-checks editor_retouch_ab
 linux-checks editor_kit_folders
 linux-checks editor_live_client
+linux-checks editor_live_conditions
 linux-checks editor_live_view
 linux-checks editor_live_view_kit
 linux-checks editor_live_view_panel
@@ -56,6 +57,7 @@ macos-checks editor_track_ab
 macos-checks editor_retouch_ab
 macos-checks editor_kit_folders
 macos-checks editor_live_client
+macos-checks editor_live_conditions
 macos-checks editor_live_view
 macos-checks editor_live_view_kit
 macos-checks editor_live_view_panel
