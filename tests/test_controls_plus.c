@@ -2146,6 +2146,19 @@ static void test_the_feedback_page_has_force_and_rumble(void)
 }
 
 /* Road and Impacts: two rows of their own, 5 % a step, reset by the page's Defaults */
+static void test_the_feedback_page_warns_of_forces_past_the_top(void)
+{
+    Run a = { .port = port_controls_defaults(), .fake = { .last_frame = 1 } };
+    a.finish = 1;
+    run(&a, KEYS(OPEN_FEEDBACK, 0), PADS(idle()));
+    CHECK(!shown(&a.fake, "Strong forces hide each other"));
+    Run b = { .port = port_controls_defaults(), .fake = { .last_frame = 1 } };
+    b.port.ffb_strength = 100;
+    b.finish = 1;
+    run(&b, KEYS(OPEN_FEEDBACK, 0), PADS(idle()));
+    CHECK(shown(&b.fake, "Strong forces hide each other"));
+}
+
 static void test_the_feedback_page_has_road_and_impacts(void)
 {
     Run r = { .port = port_controls_defaults(), .three = 1, .finish = 1 };
@@ -2744,6 +2757,7 @@ int main(void)
     test_the_hub_is_two_groups();
     test_the_hub_has_keyboard_hotkeys_after_keyboard_keys_and_a_fixed_line();
     test_the_feedback_page_has_force_and_rumble();
+    test_the_feedback_page_warns_of_forces_past_the_top();
     test_the_feedback_page_has_road_and_impacts();
     test_the_feedback_page_inverts_a_wheels_forces();
     test_a_wheels_feedback_page_has_the_force_rows();

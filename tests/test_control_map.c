@@ -1067,6 +1067,21 @@ static void test_the_minimum_force_lifts_the_weak_levels(void)
     CHECK_EQ_INT(control_map_min_force(-1000, 20, 1000), -1000);
 }
 
+/* the wheel adds its forces up: the screen warns when the steering force and a vibration together pass the wheel's top */
+static void test_strong_forces_hide_each_other(void)
+{
+    PortControls c = port_controls_defaults();
+    CHECK(!control_map_forces_clip(&c));
+    c.ffb_strength = 60;
+    CHECK(!control_map_forces_clip(&c));              /* 60 steering + 30 shoulder */
+    c.ffb_strength = 100;
+    CHECK(control_map_forces_clip(&c));
+    c.ffb_slip = c.ffb_road = 0;
+    CHECK(!control_map_forces_clip(&c));              /* the steering alone never passes the top */
+    c.ffb_slip = 100;
+    CHECK(control_map_forces_clip(&c));
+}
+
 static void test_force_strength_scales_the_games_level(void)
 {
     CHECK_EQ_INT(control_map_force(80, 100), 80);     /* 100 % leaves the level as it is */
@@ -1238,6 +1253,7 @@ static void test_known_wheels_by_id(void)
 int main(void)
 {
     test_the_minimum_force_lifts_the_weak_levels();
+    test_strong_forces_hide_each_other();
     test_force_strength_scales_the_games_level();
     test_source_names();
     test_binding_text_joins_the_sources();

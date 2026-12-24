@@ -518,6 +518,15 @@ int control_map_force(int percent_game, int strength)
     return p < 0 ? -o : o;
 }
 
+int control_map_forces_clip(const PortControls *c)
+{
+    enum { FULL = 100, REAR_SLIDE = 30, SHOULDER = 50 };   /* wheel_forces' whole torque, a rear tyres' slide and the shoulder's rumble */
+    const int torque = control_map_force(control_map_force(FULL, c->ffb_steer), c->ffb_strength);
+    const int slip = control_map_force(control_map_force(REAR_SLIDE, c->ffb_strength), c->ffb_slip);
+    const int road = control_map_force(control_map_force(SHOULDER, c->ffb_strength), c->ffb_road);
+    return torque + (slip > road ? slip : road) > FULL;
+}
+
 int control_map_wheel_rotation(const PortControls *c)
 {
     return c->wheel_rotation >= WHEEL_ROTATION_MIN && c->wheel_rotation <= WHEEL_ROTATION_MAX ? c->wheel_rotation : WHEEL_ROTATION_DEFAULT;
