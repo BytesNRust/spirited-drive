@@ -31,6 +31,7 @@ typedef struct {
     int pick_kind, pick_node, pick_column, pick_object;   /* game/race/view_pick_id.h: ViewPickId's fields */
     unsigned refused;      /* tracks the game could not read */
     int nodes;             /* the road's nodes, told once the track is loaded; 0 until then */
+    int car_model;         /* the car the game has on the road, -1 not told yet */
     int at_node;           /* the last node asked about with live_client_at and answered, -1 none yet; then where it is (16.16 metres) and the road's heading there */
     int32_t at_pos[3];
     int at_heading;

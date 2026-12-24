@@ -288,6 +288,7 @@ int live_run(Track *t, uint8_t *pixels)
     live.start = drive_sim.race.chase;
     memcpy(live.rows, drive_sim.race.chase_kinds, sizeof live.rows);
     printf("live:nodes %u\n", (unsigned)drive_sim.race.tri->node_count);
+    if (drive_sim.race.cars[0] != NULL) printf("live:car %d\n", (int)drive_sim.race.cars[0]->model);   /* the car on the road, for Studio's tests */
     fflush(stdout);
     LiveStream stream = { 0 };
     if (drive_sim.race.cars[0] != NULL) live.node = drive_sim.race.cars[0]->node, live.lane = 0;

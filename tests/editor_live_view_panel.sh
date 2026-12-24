@@ -35,10 +35,10 @@ run "$ws/tracks/loop" --steps 'ui-focus:Live view,patience:5,ui-click:live_start
     || fail "Live view's camera and car: $(tail -5 "$work/log")"
 sed -n 's/^live: //p' "$work/log" > "$work/look"
 { read -r first; read -r camera; read -r shown; read -r other; } < "$work/look"
-case $first in "running picture=1 "*" view=0 car=0 shown=0 "*) ;; *) fail "as it starts: $first" ;; esac
+case $first in "running picture=1 "*" view=0 car=0 shown=0 drawn=7 "*) ;; *) fail "as it starts: $first" ;; esac
 case $camera in "running picture=1 "*" view=1 car=0 shown=0 "*) ;; *) fail "the next camera: $camera" ;; esac
 case $shown in "running picture=1 "*" view=1 car=0 shown=1 "*) ;; *) fail "the car shown: $shown" ;; esac
-case $other in "running picture=1 "*" view=1 car=1 shown=1 "*) ;; *) fail "another car: $other" ;; esac
+case $other in "running picture=1 "*" view=1 car=1 shown=1 drawn=6 "*) ;; *) fail "another car: $other" ;; esac
 [ "${camera##* frames=}" != "${first##* frames=}" ] || fail "the camera drew no new picture: $camera"
 [ "${shown##* frames=}" != "${camera##* frames=}" ] || fail "the car drew no new picture: $shown"
 

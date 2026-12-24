@@ -308,7 +308,7 @@ typedef struct App {
     unsigned live_asked, live_picked;   /* clicks on the picture sent to the game, answers taken */
     int live_free;               /* the Live view shows the orbit's camera, not the one behind the selected node */
     int live_view, live_car_shown;   /* the Live view's camera (0 the race's own) and whether its car is drawn */
-    int live_car;                /* its car, the game's --car */
+    int live_car;                /* its car: the game's car menu's number, as drive_pick */
     int live_look_sent;          /* the two above as the game was last told (view * 2 + shown) */
     LiveOrbit live_orbit;
     int32_t live_cam[5];         /* the last sent */
