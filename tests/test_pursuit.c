@@ -639,6 +639,127 @@ static void test_sent_from_far(void)
     CHECK_EQ_INT(second.flags_175 & 0x10, 0x10);
 }
 
+/* a racer on a two lane road, one patrol after it, one called 160 nodes ahead and another free further on */
+static void roadblock_scene(uint32_t seed)
+{
+    road();
+    more_patrols();
+    tri.node_count = 1024, race.car_count = 6;
+    for (int32_t i = 0; i < 256; i++) lanes(i, 0x11);
+    race_random_seed(&race, seed);
+    for (int i = 0; i < 16; i++) race_random(&race);       /* as well into a race: the first ones of small seeds are alike */
+    third.flags_174 = fourth.flags_174 = 8;
+    second.physics = third.physics = fourth.physics = 3;
+    human.speed = human.ai_speed = MPS(50), human.node = 10, rival.node = 10;
+    race.pursuit.target[2] = 1, cop.flags_175 = 4, cop.node = 5;
+    race.pursuit.sent[3] = 1;
+    second.node = 170, third.node = 220, fourth.node = 700;
+    second.ai_speed = MPS(12), third.ai_speed = -MPS(30), third.flags_175 = 0x10;
+}
+
+static int crossed(int32_t slot)
+{
+    const int32_t angle = pursuit_swing(&race, race.cars[slot]);
+    return angle > 0x800000 / 180 * 61 && angle < 0x800000 / 180 * 96;
+}
+
+/* the first seed whose draw sets a roadblock up */
+static uint32_t blocking_seed(void)
+{
+    for (uint32_t seed = 1; seed < 100; seed++) {
+        roadblock_scene(seed);
+        pursuit_tick(&race, &second, 3);
+        if (crossed(3)) return seed;
+    }
+    return 0;
+}
+
+/* half of the patrols called ahead stand across the road with another, four nodes on, before the racer comes in sight */
+static void test_roadblock(void)
+{
+    const uint32_t seed = blocking_seed();
+    CHECK_EQ_INT(seed != 0, 1);
+    CHECK_EQ_INT(crossed(4), 1);                           /* the free one is fetched */
+    CHECK_EQ_INT(race.pursuit.sent[4], 1);
+    CHECK_EQ_INT(crossed(5), 0);
+    CHECK_EQ_INT(third.node - second.node, 4);
+    CHECK_EQ_INT(second.ai_target_lateral > 0 && third.ai_target_lateral < 0, 1);   /* a half of the road each */
+    CHECK_EQ_INT(second.flags_51a & third.flags_51a & 4, 4);
+    CHECK_EQ_INT((second.flags_175 | third.flags_175) & 0x10, 0);
+    CHECK_EQ_INT(second.ai_speed | third.ai_speed, 0);
+    human.node = 155;                                      /* in sight: they stay */
+    steps(100);
+    pursuit_tick(&race, &second, 3);
+    pursuit_tick(&race, &third, 4);
+    CHECK_EQ_INT(crossed(3) && crossed(4), 1);
+    CHECK_EQ_INT(race.pursuit.target[3] | race.pursuit.target[4], 0);
+    CHECK_EQ_INT(pursuit_speed(&race, &second, 3), 0);
+    human.node = 180;                                      /* past: both turn along the road and chase */
+    pursuit_tick(&race, &second, 3);
+    pursuit_tick(&race, &third, 4);
+    CHECK_EQ_INT(race.pursuit.target[3], 1);
+    CHECK_EQ_INT(race.pursuit.target[4], 1);
+    steps(30);
+    CHECK_EQ_INT(pursuit_swing(&race, &second) | pursuit_swing(&race, &third), 0);
+    CHECK_EQ_INT(pursuit_speed(&race, &second, 3) > MPS(40), 1);
+}
+
+/* the draw is once for each call, and one in two */
+static void test_roadblock_draw(void)
+{
+    int set = 0;
+    for (uint32_t seed = 1; seed <= 400; seed++) {
+        roadblock_scene(seed);
+        for (int i = 0; i < 10; i++) pursuit_tick(&race, &second, 3);
+        set += crossed(3);
+    }
+    CHECK_EQ_INT(set > 150, 1);
+    CHECK_EQ_INT(set < 250, 1);
+}
+
+/* not on a wide road, not where a player sees it done, not half a minute and more ahead, not with nobody to help */
+static void test_no_roadblock(void)
+{
+    const uint32_t seed = blocking_seed();
+    roadblock_scene(seed);
+    for (int32_t i = 0; i < 256; i++) lanes(i, 0x22);
+    pursuit_tick(&race, &second, 3);
+    CHECK_EQ_INT(crossed(3), 0);
+    for (int32_t i = 0; i < 256; i++) lanes(i, 0x11);      /* where the road narrows it is still to draw */
+    pursuit_tick(&race, &second, 3);
+    CHECK_EQ_INT(crossed(3), 1);
+    roadblock_scene(seed);
+    human.node = 100;
+    pursuit_tick(&race, &second, 3);
+    CHECK_EQ_INT(crossed(3), 0);
+    roadblock_scene(seed);
+    human.speed = human.ai_speed = MPS(31);
+    pursuit_tick(&race, &second, 3);
+    CHECK_EQ_INT(crossed(3), 0);
+    roadblock_scene(seed);
+    race.humans = 2, rival.node = 225;                     /* the other player is by the one to fetch */
+    third.flags_51a = 0, fourth.node = 230;
+    pursuit_tick(&race, &second, 3);
+    CHECK_EQ_INT(crossed(3), 0);
+}
+
+/* with the chase over, or one of them hit, it goes back on patrol */
+static void test_roadblock_ends(void)
+{
+    blocking_seed();
+    race.pursuit.target[2] = 0;
+    pursuit_tick(&race, &second, 3);
+    pursuit_tick(&race, &third, 4);
+    CHECK_EQ_INT(race.pursuit.sent[3] | race.pursuit.sent[4], 0);
+    steps(30);
+    CHECK_EQ_INT(pursuit_swing(&race, &second) | pursuit_swing(&race, &third), 0);
+    blocking_seed();
+    second.physics = 4;
+    steps(30);
+    CHECK_EQ_INT(pursuit_swing(&race, &second), 0);
+    CHECK_EQ_INT(crossed(4), 1);
+}
+
 /* behind the racer the nearest patrol leads beside it, the second takes the other side, the rest hold places further back */
 static void test_group(void)
 {
@@ -815,6 +936,10 @@ int main(void)
     test_sent_joins();
     test_sent_called_off();
     test_sent_from_far();
+    test_roadblock();
+    test_roadblock_draw();
+    test_no_roadblock();
+    test_roadblock_ends();
     test_group();
     test_steers_beside();
     test_picks_up_speed();
