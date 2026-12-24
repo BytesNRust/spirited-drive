@@ -24,7 +24,7 @@ grep -qx "base=TSUPRA" "$ws/cars/red-one/studio/origin.ini" 2>/dev/null || fail 
 
 # its card is the donor's photo, which is the CD's: the zip to share carries the generic card in its place, and says so
 cp "$ws/cars/red-one/card.png" "$work/donor-card.png"
-run "ui-click:origin_clone,patience:10,$(typed 'Red zip'),zip-ask,zip-write,patience:10" || fail "Zip of a cloned car: $(tail -5 "$work/log")"
+run "ui-click:origin_clone,patience:10,$(typed 'Red zip'),build-wait,zip-ask,zip-write,patience:10" || fail "Zip of a cloned car: $(tail -5 "$work/log")"
 shared=$(/bin/ls "$ws"/cars/red-zip/build/red-zip-*.zip 2>/dev/null | head -1)
 [ -n "$shared" ] || fail "no zip to share: $(tail -5 "$work/log")"
 unzip -p "$shared" card.png >"$work/shared-card.png" || fail "the zip to share has no card.png"
