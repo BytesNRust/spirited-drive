@@ -283,17 +283,43 @@ int control_map_pedals_bound(const PortControls *c, int axes, int buttons, int h
     return 0;
 }
 
+static int same_source(const ControlSource *a, const ControlSource *b)
+{
+    return a->kind == b->kind && a->index == b->index && (a->kind != SRC_HAT || a->rest == b->rest);
+}
+
+int control_map_menu_sources(const PortControls *c, PortAction act, ControlSource out[3])
+{
+    const int accept = act == ACT_MENU_ACCEPT;
+    int n = 0;
+    for (int k = 0; k < 2; k++)
+        if (c->bind[act][k].kind != SRC_NONE) out[n++] = c->bind[act][k];
+    const ControlSource defaults[2] = { { SRC_BUTTON, accept ? 0 : 1, 0, 0 }, c->bind[accept ? ACT_GEAR_UP : ACT_GEAR_DOWN][0] };
+    const ControlSource *const other = c->bind[accept ? ACT_MENU_BACK : ACT_MENU_ACCEPT];
+    for (int k = n > 0 ? 1 : 0; k < 2; k++)   /* the paddle always, the button only when there is none of its own */
+        if (defaults[k].kind != SRC_NONE && !same_source(&defaults[k], &other[0]) && !same_source(&defaults[k], &other[1]) &&
+            (n == 0 || !same_source(&defaults[k], &out[0])))
+            out[n++] = defaults[k];
+    return n;
+}
+
+static int menu_pressed(const PortControls *c, PortAction act, const RawPad *raw)
+{
+    ControlSource s[3];
+    const int n = control_map_menu_sources(c, act, s);
+    for (int k = 0; k < n; k++)
+        if (pressed(&s[k], raw)) return 1;
+    return 0;
+}
+
 int control_map_menu(const PortControls *c, const RawPad *raw, MenuInput *out)
 {
     if (raw->gamepad || !raw->wheel) return 0;
     const int hat = raw->hats > 0 ? raw->hat[0] : 0;
     out->dx = hat & HAT_RIGHT ? 1 : hat & HAT_LEFT ? -1 : 0;
     out->dy = hat & HAT_DOWN ? 1 : hat & HAT_UP ? -1 : 0;
-    /* with no source of its own (the default: none, so a button is not taken from the gears by it) Menu accept is the first button and Menu back the second */
-    const int own_accept = c->bind[ACT_MENU_ACCEPT][0].kind != SRC_NONE || c->bind[ACT_MENU_ACCEPT][1].kind != SRC_NONE;
-    const int own_back = c->bind[ACT_MENU_BACK][0].kind != SRC_NONE || c->bind[ACT_MENU_BACK][1].kind != SRC_NONE;
-    out->accept = (own_accept ? action_pressed(c, ACT_MENU_ACCEPT, raw) : button_down(raw, 0)) || action_pressed(c, ACT_GEAR_UP, raw);
-    out->back = (own_back ? action_pressed(c, ACT_MENU_BACK, raw) : button_down(raw, 1)) || action_pressed(c, ACT_GEAR_DOWN, raw);
+    out->accept = menu_pressed(c, ACT_MENU_ACCEPT, raw);
+    out->back = menu_pressed(c, ACT_MENU_BACK, raw);
     return 1;
 }
 
@@ -364,9 +390,10 @@ ControlSource control_map_detect(const RawPad *rest, const RawPad *now, bool wan
     return s;
 }
 
-static int same_source(const ControlSource *a, const ControlSource *b)
+/* a wheel's Menu accept and Menu back are read only in the menus, every other action only outside them: a source is one action's within its own group */
+static int is_menu_action(int act)
 {
-    return a->kind == b->kind && a->index == b->index && (a->kind != SRC_HAT || a->rest == b->rest);
+    return act == ACT_MENU_ACCEPT || act == ACT_MENU_BACK;
 }
 
 PortControls control_map_assign(const PortControls *c, PortAction act, int slot, ControlSource src)
@@ -375,7 +402,7 @@ PortControls control_map_assign(const PortControls *c, PortAction act, int slot,
     if (src.kind != SRC_NONE)
         for (int a = 0; a < ACT_COUNT; a++)
             for (int k = 0; k < 2; k++)
-                if (same_source(&out.bind[a][k], &src)) out.bind[a][k] = (ControlSource){ SRC_NONE, 0, 0, 0 };
+                if (is_menu_action(a) == is_menu_action(act) && same_source(&out.bind[a][k], &src)) out.bind[a][k] = (ControlSource){ SRC_NONE, 0, 0, 0 };
     out.bind[act][slot != 0 ? 1 : 0] = src;
     for (int a = 0; a < ACT_COUNT; a++)   /* the slots compact to the first */
         if (out.bind[a][0].kind == SRC_NONE) out.bind[a][0] = out.bind[a][1], out.bind[a][1] = (ControlSource){ SRC_NONE, 0, 0, 0 };
@@ -387,7 +414,7 @@ PortControls control_map_swap(const PortControls *c, PortAction act, int slot, C
     PortControls out = control_map_assign(c, act, slot, src);
     if (src.kind == SRC_NONE || old.kind == SRC_NONE) return out;
     for (int a = 0; a < ACT_COUNT; a++) {
-        if ((PortAction)a == act) continue;
+        if ((PortAction)a == act || is_menu_action(a) != is_menu_action(act)) continue;
         int had = 0, has = 0;
         for (int k = 0; k < 2; k++) {
             if (same_source(&c->bind[a][k], &src)) had = 1;

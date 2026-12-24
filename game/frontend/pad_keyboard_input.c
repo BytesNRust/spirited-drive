@@ -119,10 +119,18 @@ uint32_t padkb_mask_bound(const PortControls *c, const RawPad *raw)
 void padkb_legend(const PortControls *c, int gamepad, char *out, size_t size)
 {
     char accept[40], cancel[40];
-    /* a wheel's own menu buttons when it has them, else the paddles */
-    const int own_accept = !gamepad && c->bind[ACT_MENU_ACCEPT][0].kind != SRC_NONE;
-    const int own_back = !gamepad && c->bind[ACT_MENU_BACK][0].kind != SRC_NONE;
-    control_map_source_name(&c->bind[own_accept ? ACT_MENU_ACCEPT : ACT_GEAR_UP][0], gamepad, accept, sizeof accept);
-    control_map_source_name(&c->bind[own_back ? ACT_MENU_BACK : ACT_GEAR_DOWN][0], gamepad, cancel, sizeof cancel);
+    char *const text[2] = { accept, cancel };
+    /* a wheel's own menu buttons when it has them, else the paddles (the plain button when the other one took the paddle) */
+    for (int k = 0; k < 2; k++) {
+        const PortAction act = k == 0 ? ACT_MENU_ACCEPT : ACT_MENU_BACK;
+        ControlSource src[3] = { c->bind[k == 0 ? ACT_GEAR_UP : ACT_GEAR_DOWN][0] };
+        int shown = 0;
+        if (!gamepad) {
+            const int n = control_map_menu_sources(c, act, src);
+            if (n > 1 && c->bind[act][0].kind == SRC_NONE) shown = n - 1;
+            if (n == 0) src[0] = (ControlSource){ SRC_NONE, 0, 0, 0 };
+        }
+        control_map_source_name(&src[shown], gamepad, text[k], sizeof accept);
+    }
     snprintf(out, size, "%s Type   %s Delete", accept, cancel);
 }

@@ -943,6 +943,47 @@ static void test_assign_takes_the_source_from_the_other_action(void)
     CHECK_EQ_INT(c.bind[ACT_GEAR_UP][0].kind, SRC_BUTTON);            /* and the input is not changed */
 }
 
+/* Menu accept and Menu back are a wheel's menus only: they share their buttons with the race, never with each other */
+static void test_a_menu_button_may_be_a_race_button_too(void)
+{
+    PortControls c = port_controls_defaults();
+    const ControlSource a = { SRC_BUTTON, SOUTH, 0, 0 };              /* gear up's today */
+    PortControls d = control_map_assign(&c, ACT_MENU_ACCEPT, 0, a);
+    CHECK_EQ_INT(d.bind[ACT_GEAR_UP][0].index, SOUTH);
+    CHECK_EQ_INT(d.bind[ACT_MENU_ACCEPT][0].index, SOUTH);
+    d = control_map_assign(&d, ACT_HORN, 0, a);                       /* a race action takes it from the race only */
+    CHECK_EQ_INT(d.bind[ACT_GEAR_UP][0].kind, SRC_NONE);
+    CHECK_EQ_INT(d.bind[ACT_MENU_ACCEPT][0].index, SOUTH);
+    d = control_map_assign(&d, ACT_MENU_BACK, 0, a);                  /* the two menu actions never share one */
+    CHECK_EQ_INT(d.bind[ACT_MENU_ACCEPT][0].kind, SRC_NONE);
+    CHECK_EQ_INT(d.bind[ACT_HORN][0].index, SOUTH);
+    /* and no swap across the two: gear up is not given what Menu accept gave up */
+    const ControlSource b = { SRC_BUTTON, 9, 0, 0 };
+    d = control_map_swap(&c, ACT_MENU_ACCEPT, 0, a, b);
+    CHECK_EQ_INT(d.bind[ACT_GEAR_UP][0].index, SOUTH);
+}
+
+/* a button given to one menu action means only that in the menus, whatever the other one's default or gear paddle says */
+static void test_a_menu_button_of_its_own_wins_over_the_other_default(void)
+{
+    PortControls c = port_controls_defaults();
+    c.custom = 1;
+    c.bind[ACT_GEAR_UP][0] = (ControlSource){ SRC_BUTTON, 13, 0, 0 };
+    c.bind[ACT_GEAR_DOWN][0] = (ControlSource){ SRC_BUTTON, 12, 0, 0 };
+    RawPad r = wheel(14, 3);
+    r.wheel = 1;
+    MenuInput m;
+    const int taken[4] = { 1, 12, 0, 13 };
+    for (int k = 0; k < 4; k++) {
+        const int accepts = k < 2;
+        PortControls d = control_map_assign(&c, accepts ? ACT_MENU_ACCEPT : ACT_MENU_BACK, 0, (ControlSource){ SRC_BUTTON, taken[k], 0, 0 });
+        memset(r.button, 0, sizeof r.button), r.button[taken[k]] = 1;
+        CHECK_EQ_INT(control_map_menu(&d, &r, &m), 1);
+        CHECK_EQ_INT(m.accept, accepts);
+        CHECK_EQ_INT(m.back, !accepts);
+    }
+}
+
 static void test_assign_slots_compact_and_keep_two(void)
 {
     PortControls c = port_controls_defaults();
@@ -1205,6 +1246,8 @@ int main(void)
     test_detect_ignores_drift_and_needs_a_press();
     test_detect_a_hat_and_the_most_moved_axis();
     test_assign_takes_the_source_from_the_other_action();
+    test_a_menu_button_may_be_a_race_button_too();
+    test_a_menu_button_of_its_own_wins_over_the_other_default();
     test_assign_slots_compact_and_keep_two();
     test_assign_hats_differ_by_direction();
     test_swap_gives_the_taker_what_the_action_gave_up();

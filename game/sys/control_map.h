@@ -54,6 +54,9 @@ int control_map_wheel_sets_range(unsigned vendor, unsigned product);
  * those are read as they were. */
 typedef struct { int accept, back, dx, dy; } MenuInput;
 int control_map_menu(const PortControls *c, const RawPad *raw, MenuInput *out);
+/* port: what presses Menu accept or Menu back (`act`) on a wheel: the action's own sources (else the first or second button), and the gear up or down paddle,
+ * less what the other menu action has as its own. The count, 0..3; the paddle is last. */
+int control_map_menu_sources(const PortControls *c, PortAction act, ControlSource out[3]);
 
 /* Capture a binding by pressing it. rest: the device's photo when the capture began; now: the one now. The first
  * source that has moved enough, else SRC_NONE: a button newly pressed (not with want_axis), a hat direction newly
@@ -63,7 +66,7 @@ int control_map_menu(const PortControls *c, const RawPad *raw, MenuInput *out);
  * trigger); its `rest` is the photo's value. */
 ControlSource control_map_detect(const RawPad *rest, const RawPad *now, bool want_axis);
 
-/* `src` as source `slot` (0 or 1) of `act`, taken from whatever other action (or slot) had it; the slots compact to
+/* `src` as source `slot` (0 or 1) of `act`, taken from whatever other action (or slot) of its group had it (Menu accept and Menu back are one group, every other action the other); the slots compact to
  * the first. A source is the same by kind and index (and a hat's direction). */
 PortControls control_map_assign(const PortControls *c, PortAction act, int slot, ControlSource src);
 
