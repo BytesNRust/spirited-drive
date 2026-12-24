@@ -277,3 +277,7 @@ bool port_extras_set_car_paint(int car, int paint)
     e.car_paint[car] = (uint8_t)paint;
     return port_extras_save(&e);
 }
+
+int port_particles_on(const struct PortSettings *s) { return s->sparks && s->exhaust_vapour && s->spray_v4 && s->rally_spray; }
+
+void port_particles_set(struct PortSettings *s, int on) { s->sparks = s->exhaust_vapour = s->spray_v4 = s->rally_spray = on; }
