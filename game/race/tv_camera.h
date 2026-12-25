@@ -10,6 +10,7 @@
 
 #include "core/formats/tri.h"
 #include "game/race/car_struct.h"
+#include "game/race/race_state.h"
 #include "game/race/tv_sight.h"
 
 typedef enum {
@@ -42,10 +43,13 @@ typedef struct {
     int32_t x, y, z;      /* 16.16 */
     int32_t node;         /* the road node it is drawn at */
     int32_t company;      /* 16.16 metres to the nearest other car; 0 none */
+    int32_t patrol;       /* and to the nearest patrol in a chase; 0 none */
 } TvTarget;
 
 /* TvTarget.company: over the ground to the nearest of `cars` (NULLs and `self` passed over); 0 none */
 int32_t tv_company_of(const Car *const *cars, int count, const Car *self);
+/* the distance from `self` to the nearest police car with its lights on, near enough for AUTO to tell the chase (150 m); 0 none */
+int32_t tv_patrol_of(const RaceState *race, const Car *self);
 
 typedef struct {
     int32_t position[3];  /* 16.16 */
@@ -64,8 +68,8 @@ void tv_camera_forget(void);
 /* the automatic director: the shot for a car at `node`, the same for the whole stretch of one post */
 TvShot tv_camera_auto(int circuit, int32_t node);
 /* that shot over the ground: one of the television's own that would not see the car over most of its stretch gives way
- * (tv_camera_instead). The original's views follow the road: kept. */
-TvShot tv_camera_director(TvNodeAt at, const void *road, const TvGround *ground, int circuit, int32_t node);
+ * (tv_camera_instead). The original's views follow the road: kept. `chased`: a patrol is after the watched car, and some stretches show it. */
+TvShot tv_camera_director(TvNodeAt at, const void *road, const TvGround *ground, int circuit, int32_t node, int chased);
 /* `shot` when it sees the car at `seen` of the stretch's TV_SAMPLES places; else the helicopter ahead (which sees it at
  * `heli_seen`) or the chase view; `before` and `after` are the stretches around */
 enum { TV_SAMPLES = 10 };

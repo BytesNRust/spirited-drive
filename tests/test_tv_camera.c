@@ -65,7 +65,7 @@ static int ground_segment(const void *ctx, int32_t index, TrackSegment *out)
 static TvTarget car_on(const Road *r, int32_t node)
 {
     const TriNode t = road_node(r, node);
-    return (TvTarget){ t.position.x, t.position.y, t.position.z, node, 0 };
+    return (TvTarget){ t.position.x, t.position.y, t.position.z, node, 0, 0 };
 }
 
 static TvCamera shot_of(const Road *r, TvShot shot, int32_t node, int32_t tick)
@@ -315,6 +315,47 @@ static void test_auto_does_not_repeat_a_helicopter(void)
         }
 }
 
+/* a patrol in the chase is kept in the helicopter's frame even with another racer closer than it */
+static void test_the_lens_opens_for_the_patrol_too(void)
+{
+    const Road straight = { 0, 0 };
+    for (int k = 1; k < 20; k++) {
+        TvTarget car = car_on(&straight, k * 40);
+        car.company = (int32_t)(18 * M);
+        const TvCamera racer = tv_camera_at(road_node, &straight, NULL, TV_SHOT_HELI_SIDE, car, 0);
+        car.company = (int32_t)(2 * M), car.patrol = (int32_t)(18 * M);
+        const TvCamera both = tv_camera_at(road_node, &straight, NULL, TV_SHOT_HELI_SIDE, car, 0);
+        CHECK_EQ_INT(both.fov, racer.fov);
+    }
+}
+
+/* while a patrol chases, AUTO shows it: every other stretch looks back from ahead at the car and what follows it */
+static void test_auto_shows_the_chase(void)
+{
+    enum { STRETCH = 40 };
+    const Road straight = { 0, 0 };
+    const Ground flat = { &straight, 0, 0 };
+    const TvGround open = { ground_segment, &flat };
+    int shown = 0;
+    for (int circuit = 0; circuit <= 1; circuit++) {
+        TvShot was = TV_SHOTS_ALL;
+        for (int k = 3; k < 135; k++) {      /* the made-up road's metres still fit 16.16 */
+            const int32_t n = k * STRETCH + 20;
+            const TvShot planned = tv_camera_auto(circuit, n);
+            tv_camera_forget();
+            const TvShot is = tv_camera_director(road_node, &straight, &open, circuit, n, 1);
+            if (is != planned) {
+                CHECK_EQ_INT(is, TV_SHOT_HELI_FRONT);
+                CHECK(planned < TV_SHOTS);
+                shown++;
+            }
+            CHECK(!(is == was && is == TV_SHOT_HELI_FRONT));
+            was = is;
+        }
+    }
+    CHECK(shown > 60);
+}
+
 /* a canyon 3 m each side of the middle, 30 m deep: nothing outside it sees into it */
 static int canyon_segment(const void *ctx, int32_t index, TrackSegment *out)
 {
@@ -334,9 +375,9 @@ static void test_the_director_leaves_a_hidden_shot(void)
         for (int32_t n = 100; n < 900; n += 40) {
             const TvShot planned = tv_camera_auto(circuit, n);
             tv_camera_forget();
-            CHECK_EQ_INT(tv_camera_director(road_node, &straight, &open, circuit, n), planned);
+            CHECK_EQ_INT(tv_camera_director(road_node, &straight, &open, circuit, n, 0), planned);
             tv_camera_forget();
-            const TvShot instead = tv_camera_director(road_node, &straight, &shut, circuit, n);
+            const TvShot instead = tv_camera_director(road_node, &straight, &shut, circuit, n, 0);
             if (planned >= TV_SHOTS) CHECK_EQ_INT(instead, planned);   /* the original's views follow the road: kept */
             else {
                 CHECK_EQ_INT(instead, TV_SHOT_CHASE);
@@ -566,6 +607,26 @@ static void test_the_button_leaves_the_race_alone(void)
     }
 }
 
+/* the patrol after a chase: only a police car with its lights on counts, and only near enough to be part of the picture */
+static void test_the_patrol_of_a_chase(void)
+{
+    static RaceState race;
+    static Car player, rival, cop, far_cop;
+    player.index = 0, rival.index = 1, cop.index = 2, far_cop.index = 3;
+    cop.flags_51a = far_cop.flags_51a = 4, cop.flags_175 = far_cop.flags_175 = 4;
+    rival.x = 5 * 65536, cop.x = 30 * 65536, far_cop.x = 20 * 65536, far_cop.flags_175 = 0;
+    race.unknown_4fbab8 = 1;
+    race.cars[0] = &player, race.cars[1] = &rival, race.cars[2] = &cop, race.cars[3] = &far_cop;
+    CHECK_EQ_INT(tv_patrol_of(&race, &player), 30 * 65536);   /* the lit one, not the nearer cars */
+    cop.x = 140 * 65536;
+    CHECK_EQ_INT(tv_patrol_of(&race, &player), 140 * 65536);
+    cop.x = 200 * 65536;
+    CHECK_EQ_INT(tv_patrol_of(&race, &player), 0);            /* out of the picture: no chase to show */
+    cop.x = 30 * 65536, cop.flags_175 = 0;
+    CHECK_EQ_INT(tv_patrol_of(&race, &player), 0);            /* lights off */
+    CHECK_EQ_INT(tv_patrol_of(&race, &cop), 0);
+}
+
 int main(void)
 {
     test_post_stands_outside_the_curve();
@@ -575,6 +636,9 @@ int main(void)
     test_each_stretch_has_its_own_helicopter_distance();
     test_the_helicopter_moves_like_a_news_one();
     test_the_lens_opens_for_company();
+    test_the_lens_opens_for_the_patrol_too();
+    test_auto_shows_the_chase();
+    test_the_patrol_of_a_chase();
     test_company_is_the_nearest_other_racer();
     test_in_a_tunnel_every_shot_is_a_low_post_inside();
     test_auto_prefers_posts_on_circuits_and_the_helicopter_on_stages();
