@@ -2053,6 +2053,8 @@ if(NOT EMSCRIPTEN)
         set_tests_properties(editor_kit_plan PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 600)
         add_test(NAME editor_kit_gameplay COMMAND sh ${CMAKE_SOURCE_DIR}/tests/editor_kit_gameplay.sh $<TARGET_FILE:tnfs-track-editor> $<TARGET_FILE:tnfs-studio>)
         set_tests_properties(editor_kit_gameplay PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 600)
+        add_test(NAME editor_kit_card COMMAND sh ${CMAKE_SOURCE_DIR}/tests/editor_kit_card.sh $<TARGET_FILE:tnfs-track-editor> $<TARGET_FILE:tnfs-studio>)   # a whole track's card typed in the window
+        set_tests_properties(editor_kit_card PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 600)
         add_test(NAME editor_kit_scenery COMMAND sh ${CMAKE_SOURCE_DIR}/tests/editor_kit_scenery.sh $<TARGET_FILE:tnfs-track-editor> $<TARGET_FILE:tnfs-studio>)
         set_tests_properties(editor_kit_scenery PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 600)
         add_test(NAME track_kit_object COMMAND sh ${CMAKE_SOURCE_DIR}/tests/track_kit_object.sh $<TARGET_FILE:tnfs-studio> $<TARGET_FILE:test_track_kit_object>)

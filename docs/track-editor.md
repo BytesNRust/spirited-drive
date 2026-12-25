@@ -434,6 +434,8 @@ trial. **Stop**, or closing the game's window, ends it; the scratch folder goes 
 Headless: `--test-drive` does the same and waits (60 s at most) for the game's line on the piece, prints it, then stops the game. `--race-off` and
 `--race-scale` set the look, as for `--race-photo`; `--cd DIR` names the game's files.
 
+The **Card** step of a **Whole track** edits its name, author, description and licence. Each box is kept as soon as you leave it, in the project and the built track, so there is no Save to press; a name the menus cannot show is not kept, and the line under the boxes says why.
+
 **A/B with the original** (the **Card** step of a **Whole track** cloned from the CD): the game's photo of your track at the picked node, then of the
 CD stage or circuit it was cloned from at the same node, with the Drive window's time of day; one window flips between them (**Space**). Both are taken
 from the bumper with the same car and without the HUD, so an untouched clone gives two identical pictures. Headless: the steps `ui-click:kit_road_ab,ab`,

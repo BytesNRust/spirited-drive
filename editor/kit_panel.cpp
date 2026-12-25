@@ -508,6 +508,92 @@ void plan_view(App *a)
     list->PopClipRect();
 }
 
+// the clone's card, typed as an own track's (panels.cpp card_fields); each is written into mod.ini when the box is left, as the Gameplay step's are
+struct CardLines {
+    char dir[sizeof App::dir] = "";
+    ModInfo seen = {};   // the card as the boxes were last read from it
+    char name[MOD_INI_NAME_MAX + 1] = "", author[MOD_INI_AUTHOR_MAX + 1] = "", description[sizeof ModInfo::description] = "";
+    char why[APP_MSG] = "";
+    bool stale = true;   // a refused value: the box shows the card's again
+
+    void follow(const App *a)
+    {
+        const ModInfo &m = a->kit_info;
+        if (!stale && std::strcmp(dir, a->dir) == 0 && std::strcmp(seen.name, m.name) == 0 && std::strcmp(seen.author, m.author) == 0 && std::strcmp(seen.description, m.description) == 0) return;
+        if (std::strcmp(dir, a->dir) != 0) why[0] = '\0';
+        std::snprintf(dir, sizeof dir, "%s", a->dir);
+        std::snprintf(name, sizeof name, "%s", m.name);
+        std::snprintf(author, sizeof author, "%s", m.author);
+        std::snprintf(description, sizeof description, "%s", m.description);
+        seen = m;
+        stale = false;
+    }
+};
+
+// mod.ini's name= is printable ASCII: nothing else gets into the box
+int plain_name_only(ImGuiInputTextCallbackData *data)
+{
+    return data->EventChar < 0x20 || data->EventChar > 0x7e;
+}
+
+void card_keep(App *a, CardLines &l, const char *key, const char *value)
+{
+    if (app_kit_card_set(a, key, value, l.why, sizeof l.why)) l.why[0] = '\0';
+    else l.stale = true;   // the reason stays
+}
+
+void card_boxes(App *a)
+{
+    static CardLines l;
+    l.follow(a);
+    if (!ImGui::BeginTable("##card", 4)) return;   // one row: the plan below keeps its height
+    ImGui::TableNextColumn();
+    gameplay_label("Name", "card_name_help", "The name players see in the menus: plain letters, digits and signs (no accents).");
+    ImGui::SetNextItemWidth(-FLT_MIN);
+    ImGui::InputText("##card_name", l.name, sizeof l.name, ImGuiInputTextFlags_AutoSelectAll | ImGuiInputTextFlags_CallbackCharFilter, plain_name_only);
+    const bool name_done = ImGui::IsItemDeactivatedAfterEdit();
+    ui_probe("card_name");
+    if (name_done) card_keep(a, l, "name", l.name);
+    ImGui::TableNextColumn();
+    gameplay_label("Author", "card_author_help", "Your name or nickname, shown with the track.");
+    ImGui::SetNextItemWidth(-FLT_MIN);
+    ImGui::InputText("##card_author", l.author, sizeof l.author);
+    const bool author_done = ImGui::IsItemDeactivatedAfterEdit();
+    ui_probe("card_author");
+    if (author_done) card_keep(a, l, "author", l.author);
+    ImGui::TableNextColumn();
+    gameplay_label("Description", "card_description_help", "A line or two about the track, shown with it in the catalogue.");
+    ImGui::SetNextItemWidth(-FLT_MIN);
+    ImGui::InputText("##card_description", l.description, sizeof l.description);
+    const bool description_done = ImGui::IsItemDeactivatedAfterEdit();
+    ui_probe("card_description");
+    if (description_done) card_keep(a, l, "description", l.description);
+    ImGui::TableNextColumn();
+    gameplay_label("Licence", "card_licence_help", "What others may do with your track. Left out, the card says nothing; sending to the catalogue asks for one.");
+    const char *licence = a->kit_info.licence;
+    ImGui::SetNextItemWidth(-FLT_MIN);
+    const bool open = ImGui::BeginCombo("##card_licence", licence[0] != '\0' ? mod_ini_licence_label(licence) : "Not given");
+    ui_probe("card_licence");
+    if (open) {
+        if (ImGui::Selectable("Not given", licence[0] == '\0')) card_keep(a, l, "licence", "");
+        ui_probe("card_lic_none");
+        for (int i = 0; mod_ini_licence(i) != nullptr; ++i) {
+            char probe[24];
+            std::snprintf(probe, sizeof probe, "card_lic_%d", i);
+            if (ImGui::Selectable(mod_ini_licence_label(mod_ini_licence(i)), std::strcmp(licence, mod_ini_licence(i)) == 0)) card_keep(a, l, "licence", mod_ini_licence(i));
+            ui_probe(probe);
+        }
+        ImGui::EndCombo();
+    }
+    ImGui::EndTable();
+    if (l.why[0] != '\0') {
+        ImGui::PushTextWrapPos(0.0f);
+        ImGui::TextColored(ImVec4(1.0f, 0.4f, 0.4f, 1.0f), "Not kept: %s", l.why);
+        ImGui::PopTextWrapPos();
+        ui_probe("kit_card_refused");
+    }
+}
+
 }   // namespace
 
 void kit_panel(App *a)
@@ -520,11 +606,8 @@ void kit_panel(App *a)
         }
         const ModInfo &m = a->kit_info;
         if (std::strcmp(step_nav_active(a), "Scenery") != 0) {   // on the Scenery step the plan takes the window
-            ImGui::Text("%s", m.name);
-            ImGui::Text("Id  %s", m.id);
-            ImGui::Text("Stem  %s", m.stem);
-            ImGui::Text("Made from  %s", a->kit_made_from != nullptr ? a->kit_made_from : base_name(m.traits_from));
-            ImGui::Text("Stages  %s", m.segments);
+            card_boxes(a);
+            ImGui::Text("Id  %s    Stem  %s    Made from  %s    Stages  %s", m.id, m.stem, a->kit_made_from != nullptr ? a->kit_made_from : base_name(m.traits_from), m.segments);
             ImGui::SameLine();
             help_marker("A whole copy of the track: every stage with its road, scenery, pictures, light and masks. They are files in the stage folders of the project; change them with your own "
                         "programs, then Drive or Deliver > Zip.");
