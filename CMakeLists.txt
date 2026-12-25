@@ -633,6 +633,7 @@ add_library(tnfs_game_logic STATIC
     game/sys/catalogue_used.c
     game/sys/edition_file.c
     game/sys/tournament_file.c
+    game/sys/tournament_store.c
     game/sys/tournament_progress.c
     game/sys/edition.c
     game/sys/edition_store.c
@@ -3869,6 +3870,13 @@ if(NOT EMSCRIPTEN)
     endif()
     target_compile_options(test_edition_store PRIVATE ${TNFS_WARNINGS})
     add_test(NAME edition_store COMMAND test_edition_store)
+    add_executable(test_tournament_store tests/test_tournament_store.c ${TNFS_SDL3_PLATFORM} game/platform/sdl3/pad_keys.c game/platform/sdl3/input_script.c)
+    target_link_libraries(test_tournament_store PRIVATE tnfs_game SDL3::SDL3)
+    if(UNIX AND NOT APPLE)
+        target_link_libraries(test_tournament_store PRIVATE m)
+    endif()
+    target_compile_options(test_tournament_store PRIVATE ${TNFS_WARNINGS})
+    add_test(NAME tournament_store COMMAND test_tournament_store)
     if(TNFS_LAUNCHER)
         add_executable(test_editions_model tests/test_editions_model.c launcher/editions_model.c ${TNFS_SDL3_PLATFORM} game/platform/sdl3/pad_keys.c game/platform/sdl3/input_script.c)
         target_include_directories(test_editions_model PRIVATE ${CMAKE_SOURCE_DIR})

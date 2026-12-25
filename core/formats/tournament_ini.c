@@ -21,6 +21,12 @@ static int refuse(char *why, size_t cap, const char *format, ...)
     return 0;
 }
 
+static const char *const ORDERS[] = { "free", "fixed" };
+static const char *const CHANGES[] = { "free", "locked" };
+static const char *const CONDITIONS[] = { "fixed", "free" };
+static const char *const TIMES[] = { "day", "dawn", "dusk", "night" };
+static const char *const WEATHERS[] = { "clear", "fog", "rain", "storm" };
+
 /* `s` .. `e` without the spaces round it */
 static void trim(const char **s, const char **e)
 {
@@ -73,8 +79,6 @@ static int take_cars(const char *s, const char *e, TournamentIni *out, char *why
 /* one condition of a race, the word `s` .. `e` */
 static int take_condition(const char *s, const char *e, TournamentRace *r)
 {
-    static const char *const TIMES[] = { "day", "dawn", "dusk", "night" };
-    static const char *const WEATHERS[] = { "clear", "fog", "rain", "storm" };
     if (is(s, e, "mirror")) return r->mirror = 1, 1;
     if (is(s, e, "reverse")) return r->reverse = 1, 1;
     if (is(s, e, "rally")) return r->rally = 1, 1;
@@ -142,9 +146,6 @@ static int take_line(const char *line, const char *end, TournamentIni *out, int 
     if (!take_word(ks, ke, KEYS, KEY_COUNT, &key)) return 1;   /* a key of a later version */
     if (key != KEY_RACE && seen[key]) return refuse(why, cap, "tournament: %s is given twice", KEYS[key]);
     seen[key] = 1;
-    static const char *const ORDERS[] = { "free", "fixed" };
-    static const char *const CHANGES[] = { "free", "locked" };
-    static const char *const CONDITIONS[] = { "fixed", "free" };
     switch (key) {
     case KEY_NAME: return take_name(vs, ve, out, why, cap);
     case KEY_CARS: return take_cars(vs, ve, out, why, cap);
@@ -181,4 +182,41 @@ int tournament_ini_parse(const uint8_t *text, size_t size, TournamentIni *out, c
         return refuse(why, why_cap, "tournament: the file has no %s", !seen[KEY_NAME] ? "name" : "race");
     }
     return 1;
+}
+
+/* printf onto `out` at `*at`; 0 when it does not fit */
+static int add(char *out, size_t cap, size_t *at, const char *format, ...) __attribute__((format(printf, 4, 5)));
+static int add(char *out, size_t cap, size_t *at, const char *format, ...)
+{
+    va_list ap;
+    va_start(ap, format);
+    const int n = vsnprintf(out + *at, cap - *at, format, ap);
+    va_end(ap);
+    if (n < 0 || (size_t)n >= cap - *at) return 0;
+    *at += (size_t)n;
+    return 1;
+}
+
+static int add_race(char *out, size_t cap, size_t *at, const TournamentRace *r)
+{
+    int ok = add(out, cap, at, "race=%s", r->track);
+    if (r->time != TOURNAMENT_DAY) ok = ok && add(out, cap, at, " time=%s", TIMES[r->time]);
+    if (r->weather != TOURNAMENT_CLEAR) ok = ok && add(out, cap, at, " weather=%s", WEATHERS[r->weather]);
+    if (r->laps != 0) ok = ok && add(out, cap, at, " laps=%d", r->laps);
+    return ok && add(out, cap, at, "%s%s%s\n", r->mirror ? " mirror" : "", r->reverse ? " reverse" : "", r->rally ? " rally" : "");
+}
+
+int tournament_ini_format(const TournamentIni *t, char *out, size_t cap)
+{
+    if (cap == 0) return 0;
+    size_t at = 0;
+    int ok = add(out, cap, &at, "name=%s\n", t->name);
+    for (int i = 0; ok && i < t->cars; i++)
+        ok = add(out, cap, &at, "%s%s%s", i == 0 ? "cars=" : ",", t->car[i], i == t->cars - 1 ? "\n" : "");
+    if (t->order_fixed) ok = ok && add(out, cap, &at, "order=%s\n", ORDERS[1]);
+    if (t->car_locked) ok = ok && add(out, cap, &at, "car_change=%s\n", CHANGES[1]);
+    if (t->conditions_free) ok = ok && add(out, cap, &at, "conditions=%s\n", CONDITIONS[1]);
+    for (int i = 0; ok && i < t->races; i++) ok = add_race(out, cap, &at, &t->race[i]);
+    if (!ok) return out[0] = '\0', 0;
+    return (int)at;
 }

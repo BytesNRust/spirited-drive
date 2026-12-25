@@ -29,6 +29,8 @@ static int own_of(const char *id)
     return -1;
 }
 
+int tournament_is_ours(const char *id) { return own_of(id) >= 0; }
+
 int tournament_load(const char *id, TournamentIni *out, char *why, size_t why_cap)
 {
     memset(out, 0, sizeof *out);

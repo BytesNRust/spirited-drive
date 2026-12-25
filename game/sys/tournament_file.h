@@ -8,6 +8,9 @@
 
 #include <stddef.h>
 
+/* 1 when `id` is one of the game's own */
+int tournament_is_ours(const char *id);
+
 /* the tournament `id` into `out`: 1; 0 with the reason in `why` (no such file, or tournament_ini_parse's) */
 int tournament_load(const char *id, TournamentIni *out, char *why, size_t why_cap);
 
