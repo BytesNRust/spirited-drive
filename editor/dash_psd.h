@@ -11,7 +11,7 @@
  * free() the result; NULL with `why` in words. */
 uint8_t *dash_psd_bytes(const uint8_t *fsh, size_t fsh_len, const uint8_t *mask_png, size_t mask_len, size_t *psd_len, char *why, size_t why_cap);
 
-/* Writes <kit>/art-source/masks/dash.psd, never over a file that is there. The kit's art-generated/dash_masks/dash_mask.png, when there is one, is the mask's start and is
+/* Writes <kit>/art-source/masks/dash.psd, never over a file that is there. The kit's art-generated/dash_masks/dash_mask.png, when it can be read, is the mask's start and is
  * written down in `manifest` as the Studio's own, so that converting the painted PSD replaces it without asking. 1 when written; 0 with `why`. */
 int dash_psd_create(const char *kit, const uint8_t *fsh, size_t fsh_len, const char *manifest, char *why, size_t why_cap);
 
