@@ -227,7 +227,7 @@ const char *node_read(const char *p, ImGuiID node)
         if (front != 0) ImGui::DockBuilderGetNode(node)->SelectedTabId = front;
         return p;
     }
-    if (strchr("XYxyCR", *p) == nullptr) return p;
+    if (*p == '\0' || strchr("XYxyCR", *p) == nullptr) return p;   // strchr finds the end of the string too
     const char kind = *p;
     const bool x = kind == 'X' || kind == 'x' || kind == 'C';
     char *end = nullptr;

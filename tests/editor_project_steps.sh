@@ -103,6 +103,12 @@ out=$("$editor" "$work/p" --user "$work/um2" --window 1440x900 --frames 14 --ste
 echo "$out" | grep -q '^panel [0-9]*: Track: open, drawn, docked' || fail "an opened project does not show the Card step: $out"
 echo "$out" | grep -q '^panel [0-9]*: Points: closed' || fail "an opened project shows a panel of another step: $(echo "$out" | grep Points)"
 
+# a step's line emptied or cut short in the ini (a disk that filled up) splits nothing: the reader stops at the end of the line
+grep -q '^View=track-[0-9A-F]*:Card=' "$work/um2/track-editor.ini" || fail "no View line for Card: $(cat "$work/um2/track-editor.ini")"
+sed -i.bak 's/^\(View=track-[0-9A-F]*:Card\)=.*/\1=/' "$work/um2/track-editor.ini"
+"$editor" "$work/p" --user "$work/um2" --window 1440x900 --frames 14 >"$work/log" 2>&1 || fail "an emptied View line: $(cat "$work/log")"
+grep '^DockSpace' "$work/um2/track-editor.ini" | grep -q 'Split=' && fail "an emptied View line split the dock: $(grep -A4 '^DockSpace' "$work/um2/track-editor.ini")"
+
 # an own car: Card, Model, Look, Handling and Sound; with the player's game files only
 repo=${2:-}
 if [ -f "$repo/original/SIMDATA/CARFAMS/DVIPER.CFM" ]; then
