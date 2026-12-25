@@ -1,6 +1,7 @@
 /* The objects beside an own track's road, as the window edits them (M9). */
 #include "app.h"
 
+#include "project_art.h"
 #include "scenery_ops.h"
 #include "track_tex.h"
 
@@ -75,7 +76,10 @@ const struct TrackTexSet *app_scenery_art(App *a)
     if (strcmp(path, a->scenery_art_path) == 0) return a->scenery_art;   /* read once, a failure too */
     snprintf(a->scenery_art_path, sizeof a->scenery_art_path, "%s", path);
     track_tex_close(a->scenery_art);
-    a->scenery_art = track_tex_open_fam(path, NULL, 0);
+    size_t size = 0;
+    char why[1];
+    uint8_t *fam = project_art_fam(a->dir, path, &size, why, sizeof why);   /* the project's own pictures, when it has changed some */
+    a->scenery_art = fam != NULL ? track_tex_open_bytes(fam, size, NULL, 0) : NULL;
     a->scenery_picture_count = 0;
     for (int i = 0; a->scenery_art != NULL && i < track_tex_count(a->scenery_art); ++i) {
         int n;

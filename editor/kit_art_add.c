@@ -27,6 +27,13 @@ static void road_free(Road *r)
     free(r->descriptors), free(r->objects);
 }
 
+static int kit_art_has_road(const char *kit, int stage)
+{
+    char path[1024];
+    struct stat st;
+    return kit_art_fits(snprintf(path, sizeof path, "%s/stage%d/road", kit, stage), sizeof path) && stat(path, &st) == 0 && S_ISDIR(st.st_mode);
+}
+
 static int road_read(const char *kit, int stage, Road *r, ExchangeError *err)
 {
     char objects[1024];
@@ -309,8 +316,9 @@ int kit_art_add(const char *kit, int stage, const char *png, int w, int h, int *
         if (ok) bank_ids(text, size, used);
         free(text);
     }
-    ok = ok && road_read(kit, stage, &road, &err);
-    if (ok && single) road_ids(&road, used);
+    const int tables = ok && kit_art_has_road(kit, stage);   /* a track made from scratch has the pictures alone: no kinds to write */
+    ok = ok && (!tables || road_read(kit, stage, &road, &err));
+    if (ok && tables && single) road_ids(&road, used);
     int texture = count;
     if (ok && single)
         for (texture = 0; texture < KIT_ART_TEXTURES && used[texture]; ++texture) { }
@@ -324,7 +332,7 @@ int kit_art_add(const char *kit, int stage, const char *png, int w, int h, int *
     size_t i = 0, n = 0;
     const char *row;
     int copied = 0;
-    while (ok && (row = kit_art_next_row(road.descriptors, road.descriptors_n, &i, &n)) != NULL) {
+    while (ok && tables && (row = kit_art_next_row(road.descriptors, road.descriptors_n, &i, &n)) != NULL) {
         const int number_ = kit_art_number(row, n, 0), type = kit_art_number(row, n, 2), texture_of = kit_art_number(row, n, 3) / 4;
         if (type == 4 && !copied) {
             static const int FROM[5] = { 5, 7, 8, 9, 10 };
@@ -334,13 +342,13 @@ int kit_art_add(const char *kit, int stage, const char *png, int w, int h, int *
         if (descriptor < 0 && !placed(&road, number_) && !(type == 4 && texture_of >= 0 && texture_of < KIT_ART_TEXTURES && mine[texture_of]))
             descriptor = number_;
     }
-    if (ok && descriptor < 0) exchange_fail(&err, "every kind of the road is used by an object: remove one kind's objects first"), ok = 0;
+    if (ok && tables && descriptor < 0) exchange_fail(&err, "every kind of the road is used by an object: remove one kind's objects first"), ok = 0;
 
     int from[KIT_ART_BANKS] = { 0 };
     for (int b = 0; ok && !single && b < banks; ++b) from[b] = model_bank(kit, stage, parts[b]);
     for (int b = 0; ok && b < banks; ++b) ok = plan_added(kit, stage, parts[b], single, from[b], texture, source, source_n, w, h, &added[b], &err);
     for (int b = 0; ok && b < banks; ++b) ok = write_added(kit, stage, parts[b], single, from[b], &added[b], &err);
-    if (ok) {
+    if (ok && tables) {
         char line[256];
         const int height = atoi(template[4]) > 0 ? atoi(template[4]) : 3;
         const int width = (height * w + h / 2) / h;
@@ -392,11 +400,13 @@ int kit_art_remove_added(const char *kit, int stage, const FileSet *made, const 
     if (later) { exchange_fail(err, "take the pictures added later out first"); return 0; }
 
     Road road;
-    if (!road_read(kit, stage, &road, err)) { road_free(&road); return 0; }
+    memset(&road, 0, sizeof road);
+    const int has_road = kit_art_has_road(kit, stage);
+    if (has_road && !road_read(kit, stage, &road, err)) { road_free(&road); return 0; }
     size_t i = 0, n = 0;
     const char *row;
     int mine_kind[KIT_ART_TEXTURES], kinds = 0, ok = 1;
-    while (ok && (row = kit_art_next_row(road.descriptors, road.descriptors_n, &i, &n)) != NULL) {
+    while (ok && has_road && (row = kit_art_next_row(road.descriptors, road.descriptors_n, &i, &n)) != NULL) {
         if (kit_art_number(row, n, 2) != 4 || kit_art_number(row, n, 3) / 4 != id || kinds == KIT_ART_TEXTURES) continue;
         mine_kind[kinds] = kit_art_number(row, n, 0);
         if (placed(&road, mine_kind[kinds++])) exchange_fail(err, "an object is of kind %d, which shows it: remove it first", mine_kind[kinds - 1]), ok = 0;
@@ -407,10 +417,10 @@ int kit_art_remove_added(const char *kit, int stage, const FileSet *made, const 
     char path[1024];
     size_t size = 0;
     uint8_t *tri = NULL;
-    ok = ok && kit_art_fits(snprintf(path, sizeof path, "%s/base/%d/%s", kit, stage, TRACK_KIT_PARTS[0].base), sizeof path)
-         && (tri = fsio_read_file(path, &size, err)) != NULL && resource_export(tri, size, TRACK_KIT_PARTS[0].base, NULL, &tables, err);
-    const SetFile *was = ok ? fileset_find(&tables, "descriptors.tsv") : NULL;
-    if (ok && was == NULL) exchange_fail(err, "the base road has no descriptors"), ok = 0;
+    ok = ok && (!has_road || (kit_art_fits(snprintf(path, sizeof path, "%s/base/%d/%s", kit, stage, TRACK_KIT_PARTS[0].base), sizeof path)
+         && (tri = fsio_read_file(path, &size, err)) != NULL && resource_export(tri, size, TRACK_KIT_PARTS[0].base, NULL, &tables, err)));
+    const SetFile *was = ok && has_road ? fileset_find(&tables, "descriptors.tsv") : NULL;
+    if (ok && has_road && was == NULL) exchange_fail(err, "the base road has no descriptors"), ok = 0;
     for (int k = 0; ok && k < kinds; ++k) {
         i = 0;
         while ((row = kit_art_next_row((const char *)was->data, was->size, &i, &n)) != NULL && kit_art_number(row, n, 0) != mine_kind[k]) { }

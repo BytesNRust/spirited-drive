@@ -10,7 +10,11 @@ editor's own generic one, and the stage's art is a FAM of your choice (`art=` in
 
 The art can also be unpacked inside the project, the way a track kit keeps a stage's day art (`stage1/art/day-english/` tables and PNGs over
 `base/1/day-english.fam`, editor/project_art.h). While that folder is untouched the build takes the `art=` file, so a newer `GENERIC.FAM` still arrives; with a
-picture changed the build packs the folder, and a picture that does not read stops the build. Studio has no button that unpacks it yet.
+picture changed the build packs the folder, and a picture that does not read stops the build.
+
+The Look step's Pictures tab unpacks the folder the first time it is shown. Open, Resize and Revert work there as in a track kit; Add puts a PNG in as a new
+roadside picture that the objects of the Edges and scenery step can show, and Revert takes an added one out only while no object shows it. Add road texture stays
+shaded: a track made from scratch has no road tables that could name one.
 
 ## Run
 

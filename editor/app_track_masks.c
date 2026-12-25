@@ -8,6 +8,7 @@
 
 #include "formats/psd_mask.h"
 #include "track_mask_make_psd.h"
+#include "project_art.h"
 #include "track_tex.h"
 #include "library.h"
 
@@ -72,11 +73,20 @@ static TrackTexSet *textures(const App *a, const char *stem, int fresh)
     ArtSource src;
     char key[APP_PATH + 40];
     const int fam = art_source(a, &src) && src.fam[0] != '\0';
-    snprintf(key, sizeof key, "%s|%s", fam ? src.fam : a->export_src.cd, fam ? "" : stem);
+    char serial[16] = "";
+    if (fam && a->kind == APP_KIND_TRACK) snprintf(serial, sizeof serial, "%d", a->scenery_art_serial);   /* its pictures may have been written */
+    snprintf(key, sizeof key, "%s|%s", fam ? src.fam : a->export_src.cd, fam ? serial : stem);
     if (tex_have && !fresh && strcmp(key, tex_key) == 0) return tex_set;
     track_tex_close(tex_set);
     ++tex_opens;
-    tex_set = fam ? track_tex_open_fam(src.fam, NULL, 0) : a->export_src.cd[0] != '\0' ? track_tex_open(a->export_src.cd, stem, NULL, 0) : NULL;
+    if (fam && a->kind == APP_KIND_TRACK) {   /* the project's own pictures, when it has changed some */
+        size_t size = 0;
+        char why[1];
+        uint8_t *bytes = project_art_fam(a->dir, src.fam, &size, why, sizeof why);
+        tex_set = bytes != NULL ? track_tex_open_bytes(bytes, size, NULL, 0) : NULL;
+    } else {
+        tex_set = fam ? track_tex_open_fam(src.fam, NULL, 0) : a->export_src.cd[0] != '\0' ? track_tex_open(a->export_src.cd, stem, NULL, 0) : NULL;
+    }
     snprintf(tex_key, sizeof tex_key, "%s", key);
     tex_have = 1;
     return tex_set;

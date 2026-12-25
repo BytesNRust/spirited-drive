@@ -25,10 +25,12 @@ struct Thumb {
 };
 Thumb g_thumb[TRACK_SCENERY_PICTURES_MAX];
 char g_thumbs_of[APP_PATH];   // the art they are of
+int g_thumbs_serial;
 
 void thumbs_of(const App *a)
 {
-    if (strcmp(g_thumbs_of, a->scenery_art_path) == 0) return;
+    if (strcmp(g_thumbs_of, a->scenery_art_path) == 0 && g_thumbs_serial == a->scenery_art_serial) return;
+    g_thumbs_serial = a->scenery_art_serial;
     for (Thumb &t : g_thumb) {
         SDL_DestroyTexture(t.tex);
         t = Thumb{};
@@ -74,12 +76,15 @@ bool picture_combo(SDL_Renderer *ren, App *a, const char *id, int *picture)
     char label[24];
     snprintf(label, sizeof label, "%d", *picture + 1);
     bool changed = false;
-    if (ImGui::BeginCombo(id, label)) {
+    if (ImGui::BeginCombo(id, label, ImGuiComboFlags_HeightLargest)) {   // every picture in sight
         for (int i = 0; i < count && i < TRACK_SCENERY_PICTURES_MAX; ++i) {
             ImGui::PushID(i);
             snprintf(label, sizeof label, "%d", i + 1);
             const float row = 2 * ImGui::GetTextLineHeight();
             if (ImGui::Selectable(label, i == *picture, 0, ImVec2(0, row))) *picture = i, changed = true;
+            char probe[32];
+            snprintf(probe, sizeof probe, "scenery_picture_%d", i);
+            ui_probe(probe);
             ImGui::SameLine(3 * ImGui::GetFontSize());
             image(thumb(ren, app_scenery_art(a), i), row);
             ImGui::PopID();
