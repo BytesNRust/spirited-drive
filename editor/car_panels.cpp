@@ -12,6 +12,7 @@
 #include "imgui.h"
 
 extern "C" {
+#include "app_wide_dash.h"
 #include "car_export.h"
 #include "command_keys.h"
 #include "car_race.h"
@@ -339,6 +340,35 @@ void colors_section(App *a, const CarEditProblem *problems, int count)
 
 }   // namespace
 
+void wide_dash_section(App *a)
+{
+    app_wide_dash_refresh(a);
+    ImGui::PushID("wide_dash");
+    ImGui::AlignTextToFramePadding();
+    ImGui::TextUnformatted("Wide dashboard");
+    ImGui::SameLine();
+    help_marker("Optional. In a wide view the game draws this picture around the car's own dashboard. Write template puts the car's screen on a 1344 x 576 "
+                "picture to start from (art-source/dash_wide). Choose picture... takes the finished one, a PNG of that size: flat green becomes glass and "
+                "the screen's own place is left to the car. It needs a car with a dashboard of its own.");
+    ImGui::Separator();
+    ImGui::BeginDisabled(!a->wide_own);
+    ImGui::AlignTextToFramePadding();
+    ImGui::TextDisabled("%s", a->wide_has ? "Picture applied" : "No picture");
+    ImGui::SameLine();
+    if (ImGui::SmallButton("Write template")) app_wide_dash_template(a);
+    ui_probe("wide_template");
+    ImGui::SameLine();
+    if (ImGui::SmallButton("Choose picture...")) a->wide_dialog = 1;
+    ui_probe("wide_choose");
+    if (a->wide_has) {
+        ImGui::SameLine();
+        if (ImGui::SmallButton("Remove")) app_wide_dash_remove(a);
+        ui_probe("wide_remove");
+    }
+    ImGui::EndDisabled();
+    ImGui::PopID();
+}
+
 void car_shortcuts(App *a)
 {
     const CommandKey key = command_key(ImGui::GetIO().WantTextInput);   // a text box has its own Cmd+Z while it has the keyboard
@@ -496,6 +526,7 @@ void car_panel(App *a)
             photos_section(a, problems, count);
             ImGui::EndDisabled();
         }
+        if (card_rows && !own_card && app_car_is_kit(a)) wide_dash_section(a);
         if (handling_rows && !own_card && app_car_is_kit(a)) handling_section(a);
     }
     ImGui::End();

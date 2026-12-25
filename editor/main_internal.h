@@ -18,6 +18,7 @@ typedef struct {
     int test_drive;           /* --test-drive: Test drive as the Drive window runs it, until the game's log says whether it took the track; then the game is stopped */
     const char *set[8];      /* --set key=value, a car's field set before the first frame (a headless picture of a problem, a save of a change) */
     int set_count;
+    const char *wide_dash;      /* --wide-dash FILE.png: the open car's wide dashboard picture, as Choose picture... applies it */
     const char *add_photo[8];   /* --add-photo FILE.png (up to 8): a showcase photo added to the open car before the first frame, as Add photo... does */
     int add_photo_count;
     const char *sound_wav[APP_SOUNDS];   /* --engine-wav, --engine-off-wav, --shift-wav FILE.wav: the car's own sounds, as Choose... does */

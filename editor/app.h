@@ -121,6 +121,7 @@ typedef enum {
     APP_ACT_NEW_CAR,    /* the New project window on a car is asked for, after the question about unsaved changes */
     APP_ACT_PHOTO_PICK, /* main.c's file dialog is on screen for a showcase photo (a->photo_dialog asks for it): the picture is copied into the car's folder when it comes back, so no question */
     APP_ACT_ENGINE_PICK, APP_ACT_ENGINE_OFF_PICK, APP_ACT_SHIFT_PICK, /* the same for the car's own sounds, in APP_SOUND_* order (a->engine_dialog asks: that + 1) */
+    APP_ACT_WIDE_PICK,  /* the same for the wide dashboard picture (a->wide_dialog asks for it) */
     APP_ACT_REPO_PICK,  /* the game repo folder is asked for (main.c's dialog); what it gives goes through app_repo_data_choose at once, no question about unsaved changes */
     APP_ACT_BACKDROP_PICK, /* main.c's file dialog is on screen for the card photo's backdrop picture (a->backdrop_dialog asks for it): nothing in the project changes, so no question */
     APP_ACT_IMPORT_OBJ_PICK, /* main.c's picker is on screen for Import a model (a->import_dialog asks for it): the path goes into its field, nothing changes yet */
@@ -280,6 +281,9 @@ typedef struct App {
     int photos_made_n;
     int photo_dialog;            /* the Car window's Add photo... asks main.c for a PNG file dialog; main.c takes it back to 0 */
     int engine_dialog;           /* the Sound step's Choose... asks main.c for a WAV file dialog (APP_SOUND_* + 1); main.c takes it back to 0 */
+    int wide_dialog;             /* the car page's wide dashboard Choose picture... asks main.c for a PNG file dialog; main.c takes it back to 0 */
+    int wide_own, wide_has, wide_ticks;   /* app_wide_dash_refresh: a dashboard of its own, a wide picture over it */
+    char wide_dir[APP_PATH];
     int backdrop_dialog;         /* the Model window's Choose... asks main.c for a PNG file dialog (the card photo's backdrop); main.c takes it back to 0 */
     int settings_dialog;         /* File > Settings is up */
     int import_tracks;           /* My projects > Import... is up (import_popup.cpp) */
