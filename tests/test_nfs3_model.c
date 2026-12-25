@@ -16,7 +16,7 @@ static int checks, failures;
 #define CHECK(c) do { checks++; if (!(c)) { failures++; printf("FAIL %s:%d: %s\n", __FILE__, __LINE__, #c); } } while (0)
 
 /* a body of two triangles (one of them double-sided), a medium body of one, four wheels of a square each; wheelbase 2 m in the mesh */
-enum { PARTS = 6, EXTRA = 3, VERTS = 3 + 3 + 4 * 4 + 3 * EXTRA + 8, TRIS = 2 + 1 + 4 * 2 + EXTRA + 8 };   /* the 8 more: the High Stakes car's */
+enum { PARTS = 6, EXTRA = 3, VERTS = 3 + 3 + 4 * 4 + 3 * EXTRA + 12, TRIS = 2 + 1 + 4 * 2 + EXTRA + 10 };   /* the rest: the High Stakes car's, with its ":OL" */
 static float vertices[VERTS][3];
 static Nfs3Triangle triangles[TRIS];
 static Nfs3Car car;
@@ -330,6 +330,30 @@ static void popup_headlights(const uint8_t *tga, size_t len)
     make_car();
 }
 
+/* High Stakes names them ":OL", one part with both raised lamps; only its cars' ":OL" is that */
+static void high_stakes_popup_headlights(const uint8_t *tga, size_t len)
+{
+    static const float square[4][3] = { { 0, -0.1f, -0.1f }, { 0, 0.1f, -0.1f }, { 0, 0.1f, 0.1f }, { 0, -0.1f, 0.1f } };
+    for (int hs = 1; hs >= 0; hs--) {
+        if (hs) make_hs_car(); else make_car();
+        part(":OL", 0.6f, 0.5f, 1, square, 4, 2, 0);
+        car.n_vertices = nv, car.n_triangles = nt;
+        Nfs3Model m;
+        ExchangeError err = { { 0 } };
+        CHECK(nfs3_model_make(&car, tga, len, 1.9, NULL, &m, &err));
+        ObjModel high;
+        if (m.high != NULL && obj_read((const uint8_t *)m.high, strlen(m.high), (const uint8_t *)NFS3_MODEL_MTL, strlen(NFS3_MODEL_MTL), &high, &err)) {
+            const int popup = object_named(&high, "popup");
+            CHECK(hs ? popup >= 0 && faces_of(&high, popup) == 2 : popup < 0);
+            obj_free(&high);
+        } else {
+            CHECK(!"the near model reads");
+        }
+        nfs3_model_free(&m);
+    }
+    make_car();
+}
+
 /* some of the disc's Need for Speed III cars are marked "top row first", yet their rows are stored as every other car's: that game
  * never reads the mark, and their picture must not come out upside down */
 static void nfs3_rows_marked_top_first(const uint8_t *plain, size_t len)
@@ -525,6 +549,7 @@ int main(void)
     light_points(tga, len);
     nfs3_windows(tga, len);
     popup_headlights(tga, len);
+    high_stakes_popup_headlights(tga, len);
     nfs3_rows_marked_top_first(tga, len);
     printf("%d checks, %d failures\n", checks, failures);
     return failures != 0;

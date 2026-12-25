@@ -54,7 +54,7 @@ enum { PIECES = sizeof HS_PIECES / sizeof HS_PIECES[0] };
 typedef struct {
     const Nfs3Part *body[1 + PIECES], *wheel[WHEELS];   /* the body part first, then the near model's High Stakes pieces */
     int n_body;
-    const Nfs3Part *popup;   /* near only: the pop-up headlights, raised ("high headlights"), or NULL */
+    const Nfs3Part *popup;   /* near only: the pop-up headlights, raised ("high headlights", in High Stakes ":OL"), or NULL */
 } Level;
 
 /* 1 when nothing of the body is over the driver's head (:OH): a roofless car */
@@ -115,7 +115,7 @@ static int level_parts(const Nfs3Car *car, int far, int discard, Level *out, Exc
     if (body == NULL) { exchange_fail(err, "the car has no body part"); return 0; }
     out->body[out->n_body++] = body;
     for (int i = 0; !far && i < car->n_parts && out->popup == NULL; i++)
-        if (strcmp(car->parts[i].name, "high headlights") == 0) out->popup = &car->parts[i];
+        if (strcmp(car->parts[i].name, car->high_stakes ? ":OL" : "high headlights") == 0) out->popup = &car->parts[i];
     for (int k = discard ? INTERIOR_PIECES : 0; !far && car->high_stakes && k < PIECES; k++)
         for (int i = 0; i < car->n_parts; i++)
             if (strcmp(car->parts[i].name, HS_PIECES[k]) == 0) { out->body[out->n_body++] = &car->parts[i]; break; }

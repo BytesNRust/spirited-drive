@@ -226,7 +226,7 @@ The card's `interior=` and `glass=` lines say what was chosen. Need for Speed II
 - its name, from the disc's `fedata.eng` (`--name` overrides it);
 - its pictures: up to eight of the disc's showroom photos (`FEDATA/ART/SHOWCASE`) as `photos=`, the first also as `card.png`; a car the disc has none of keeps a plain card;
 - double-sided surfaces such as rear wings are drawn after the body;
-- the pop-up headlights of a car that has them (its "high headlights" parts), as a `popup` object with their lamps marked ("Pop-up headlights", above);
+- the pop-up headlights of a car that has them (its "high headlights" parts; in High Stakes `:OL`), as a `popup` object with their lamps marked ("Pop-up headlights", above);
 - its physics from `carp.txt`: mass, torque curve, redline, gear ratios and shift points, drive and brake shares, ABS, wheelbase and top speed;
 - its engine (under load and off the throttle) and its gear change, from its `car.bnk`, as `engine.wav`, `engine_off.wav` and `shift.wav`; a car with no bank, or one that cannot be read, sounds like the donor;
 - its grip, steering, brakes' strength, horn and dashboard are the donor's (`--donor`, default the Viper), and so is the way a computer driver takes it.
