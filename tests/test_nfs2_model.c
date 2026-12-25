@@ -245,6 +245,14 @@ static void test_traffic(void)
     CHECK(object_x(m.high, "o wheel_fr\n") > 0.5 && object_x(m.high, "o wheel_rr\n") > 0.5);
     CHECK_EQ_INT(count(m.high, "f "), 1 * 2 + 4);   /* the body's quad, and a face a wheel */
     CHECK_EQ_INT(count(m.low, "f "), 1 * 2 + 4);
+    /* its wheels are painted on its sides, the disc's wheel part is only a black backing: the wheel drawn over them is clear */
+    PngImage wheel = { 0 };
+    CHECK(m.wheel != NULL && png_read(m.wheel, m.wheel_len, &wheel) == PNG_OK);
+    int solid = 0;
+    for (size_t i = 0; wheel.pixels != NULL && i < (size_t)wheel.width * wheel.height; i++) solid += wheel.pixels[4 * i + 3] != 0;
+    CHECK(wheel.pixels != NULL);
+    CHECK_EQ_INT(solid, 0);
+    png_free(wheel.pixels);
     nfs3_model_free(&m);
 }
 
