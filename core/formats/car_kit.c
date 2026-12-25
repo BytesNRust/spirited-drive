@@ -43,6 +43,8 @@ static const char *const PATHS[CAR_KIT_PATHS] = {
     [CAR_KIT_MESH_OBJ] = "mesh.blender.obj",
     [CAR_KIT_SRC_MESH_TO_KIT] = "../..",
     [CAR_KIT_GEN_IMPORTED] = "art-generated/model/imported.txt",
+    [CAR_KIT_SRC_DASH_WIDE] = "art-source/dash_wide",
+    [CAR_KIT_GEN_DASH_WIDE] = "art-generated/dash_wide",
 };
 
 const char *car_kit_path(CarKitPath which)
@@ -71,6 +73,7 @@ const char *car_kit_readme(void)
            "  art-generated/car_masks/   the colour masks, grey: frnt_mask.png goes over the texture model/near/bank/NNNN_frnt.png (same\n"
            "                          size); a _lo mask over model/far/bank\n"
            "  art-generated/dash_masks/  dash_mask.png (and dash_color.png), the same way\n"
+           "  art-generated/dash_wide/   the wide dashboard picture: apply or remove it in Studio (or `tnfs-studio car wide-dash`)\n"
            "  photos/                 your showcase pictures, NAME.png, listed in mod.ini's photos= (and photo_small=)\n"
            "  engine.wav, engine_off.wav   optional: the car's own engine, under load and off the throttle (looped, pitched by revs)\n"
            "  shift.wav                    optional: the car's own gear change click, heard from the driver's seat (played once)\n"

@@ -1,0 +1,68 @@
+#!/bin/sh
+# SPDX-License-Identifier: GPL-3.0-or-later
+# tnfs-studio car wide-dash: a kit's template is written, the finished picture is applied, replaced and removed; and, with the CD,
+# the built car carries it in its folder and its zip, and a kit made from that car has it again.
+# usage: studio_wide_dash.sh <tnfs-studio> <test_wide_dash> <test_nfs3> <original> <data>
+set -eu
+studio=$1
+original=$4
+port=$5
+work=$(mktemp -d "${TMPDIR:-/tmp}/tnfs_wide_dash.XXXXXX")
+trap 'rm -rf "${work:?}"' EXIT
+
+fail() { echo "FAIL: $1" >&2; cat "$work/out" >&2; exit 1; }
+wide() { "$studio" car wide-dash "$@" > "$work/out" 2>&1; }
+size_of() { head -c 24 "$1" | od -An -tx1 -j16 | tr -d ' \n'; }
+
+: > "$work/out"
+"$2" write "$work"
+kit="$work/bare"
+mkdir -p "$kit/SIMDATA/DASH"
+if wide "$kit" template; then fail "a car with no dashboard of its own got a template"; fi
+grep -q "no dashboard of its own" "$work/out" || fail "it does not say why"
+cp "$work/bank.FSH" "$kit/SIMDATA/DASH/NTESTDH.FSH"
+wide "$kit" template || fail "no template"
+[ "$(size_of "$kit/art-source/dash_wide/NTEST_template.png")" = 0000054000000240 ] || fail "the template is not 1344 x 576"
+
+wide "$kit" apply "$work/picture.png" || fail "the picture was not applied"
+[ -s "$kit/art-generated/dash_wide/NTEST.png" ] || fail "no applied picture"
+grep -q '^mirror=960 100 180' "$kit/art-generated/dash_wide/NTEST.txt" || fail "no mirror line"
+if wide "$kit" apply "$work/small.png"; then fail "a 4 x 3 picture was taken"; fi
+grep -q "4 x 3.*1344 x 576" "$work/out" || fail "it does not say the sizes"
+[ -s "$kit/art-generated/dash_wide/NTEST.png" ] || fail "a refused picture took the earlier one away"
+
+# replaced by one with its own .txt and body picture beside it: they come along, and the earlier ones go
+cp "$work/picture.png" "$work/own.png"
+cp "$work/picture.png" "$work/own_body.png"
+echo "hide=1 1 2 1 2 2" > "$work/own.txt"
+wide "$kit" apply "$work/own.png" || fail "not replaced"
+grep -q '^hide=' "$kit/art-generated/dash_wide/NTEST.txt" || fail "the picture's own .txt was not taken"
+[ -s "$kit/art-generated/dash_wide/NTEST_body.png" ] || fail "the body picture was not taken"
+wide "$kit" apply "$work/picture.png" || fail "not replaced again"
+[ ! -e "$kit/art-generated/dash_wide/NTEST_body.png" ] || fail "the earlier body picture stayed"
+
+wide "$kit" remove || fail "not removed"
+[ ! -e "$kit/art-generated/dash_wide/NTEST.png" ] || fail "the picture is still there"
+[ ! -e "$kit/art-generated/dash_wide/NTEST.txt" ] || fail "the .txt is still there"
+[ -s "$kit/art-source/dash_wide/NTEST_template.png" ] || fail "remove took the template"
+
+"$studio" car --help > "$work/out" 2>&1 || true
+grep -q 'car wide-dash KIT' "$work/out" || fail "the help does not show wide-dash"
+
+donor=$(find "$original/" -iname MRX7DH.FSH 2>/dev/null | head -n 1)
+if [ -z "$donor" ]; then echo "ok (no CD: the built car left out)"; exit 0; fi
+
+"$3" write "$work"
+piece="$work/piece"
+"$studio" car new --template rx7 --id nfs3-dash --stem NDASH --out "$piece" --data "$original" --port-data "$port" > "$work/out" 2>&1 || fail "no car was made"
+"$studio" nfs3 dash "$work/dash" f355 "$piece" --data "$original" > "$work/out" 2>&1 || fail "no cockpit was made"
+"$studio" car kit "$piece" "$work/kit" > "$work/out" 2>&1 || fail "no kit"
+wide "$work/kit" apply "$work/picture.png" || fail "the picture was not applied to a real kit"
+"$studio" car build "$work/kit" > "$work/out" 2>&1 || fail "the car did not build"
+built="$work/kit/build/piece"
+[ -s "$built/dash_wide/NDASH.png" ] && [ -s "$built/dash_wide/NDASH.txt" ] || fail "the built car has no wide picture"
+unzip -l "$work/kit/build/nfs3-dash.zip" > "$work/out" 2>&1 || fail "no zip"
+grep -q 'dash_wide/NDASH.png' "$work/out" || fail "the zip has no wide picture"
+"$studio" car kit "$built" "$work/kit2" > "$work/out" 2>&1 || fail "no kit from the built car"
+[ -s "$work/kit2/art-generated/dash_wide/NDASH.png" ] || fail "the kit of the built car lost the wide picture"
+echo ok
