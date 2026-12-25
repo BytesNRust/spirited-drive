@@ -366,10 +366,11 @@ static int glass_make(const Nfs3Interior *interior, Nfs3Model *out, ExchangeErro
 }
 
 /* the TGA's texels as RGBA, the top row first (malloc'd) */
-uint8_t *nfs3_tga_rgba(const uint8_t *d, size_t len, int *width, int *height, ExchangeError *err)
+/* `marked`: the header's "top row first" bit says the rows' order; else they are the bottom one first whatever it says */
+static uint8_t *tga_rgba(const uint8_t *d, size_t len, int marked, int *width, int *height, ExchangeError *err)
 {
     if (len < 18 || d[1] != 0 || d[2] != 2 || (d[16] != 24 && d[16] != 32)) { exchange_fail(err, "car00.tga is not an uncompressed true colour TGA"); return NULL; }
-    const int w = d[12] | d[13] << 8, h = d[14] | d[15] << 8, bytes = d[16] / 8, top = d[17] & 0x20;
+    const int w = d[12] | d[13] << 8, h = d[14] | d[15] << 8, bytes = d[16] / 8, top = marked && (d[17] & 0x20);
     const size_t at = 18 + (size_t)d[0];
     if (w < 1 || h < 1 || w > 1024 || h > 1024 || len < at + (size_t)w * h * bytes) { exchange_fail(err, "car00.tga is short or its size %d x %d is not a car's", w, h); return NULL; }
     uint8_t *out = malloc((size_t)w * h * 4);
@@ -382,6 +383,11 @@ uint8_t *nfs3_tga_rgba(const uint8_t *d, size_t len, int *width, int *height, Ex
         }
     *width = w, *height = h;
     return out;
+}
+
+uint8_t *nfs3_tga_rgba(const uint8_t *d, size_t len, int *width, int *height, ExchangeError *err)
+{
+    return tga_rgba(d, len, 1, width, height, err);
 }
 
 /* a colour of the file (hue, saturation, brightness 0..255) as RGB 0..255 */
@@ -566,7 +572,8 @@ int nfs3_model_make(const Nfs3Car *car, const uint8_t *tga, size_t tga_len, doub
     out->high_stakes = car->high_stakes, out->open_car = open, out->discarded = discard;
     out->scale = UNITS_PER_METRE * (wheelbase > 0 && mesh_base > 0 ? wheelbase / mesh_base : 0.955);
     int width = 0, height = 0;
-    uint8_t *rgba = nfs3_tga_rgba(tga, tga_len, &width, &height, err);
+    /* NFS III never reads the bit, and marks some cars whose rows are stored as every other's */
+    uint8_t *rgba = tga_rgba(tga, tga_len, car->high_stakes, &width, &height, err);
     if (rgba == NULL) { nfs3_model_free(out); return 0; }
     double colour[3] = { 128, 128, 128 };
     if (car->n_colours > 0) rgb_of(&car->primary[0], colour);
