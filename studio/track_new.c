@@ -95,16 +95,17 @@ static int stem_ok(const char *stem)
 }
 
 /* Adds `real` (a path in the data root) to the set as `SIMDATA/<dir>/<new_name>`. */
-static int add_copy(FileSet *set, const char *real, const char *dir, const char *new_name, const TrackNewDress *dress, ExchangeError *err)
+static int add_copy(FileSet *set, const char *real, const char *dir, const char *new_name,
+                    int (*change)(void *, const uint8_t *, size_t, uint8_t **, size_t *, ExchangeError *), void *context, ExchangeError *err)
 {
     size_t size = 0;
     uint8_t *data = fsio_read_file(real, &size, err);
     if (data == NULL) return 0;
-    if (dress != NULL) {   /* the donor's art replaced */
+    if (change != NULL) {   /* the donor's art replaced */
         uint8_t *donor = data;
         const size_t donor_size = size;
         data = NULL;
-        const int made = dress->fam(dress->context, donor, donor_size, &data, &size, err);
+        const int made = change(context, donor, donor_size, &data, &size, err);
         free(donor);
         if (!made) return 0;
     }
@@ -141,7 +142,7 @@ static int add_fams(FileSet *set, const char *data, const char *stem, const char
                 snprintf(rel_name, sizeof rel_name, "SIMDATA/%s/%s", dirs[d], renamed);
                 if (!track_piece_owns(piece, rel_name)) continue;
             }
-            if (!add_copy(set, real, dirs[d], renamed, dress, err)) { closedir(handle); return 0; }
+            if (!add_copy(set, real, dirs[d], renamed, dress != NULL ? dress->fam : NULL, dress != NULL ? dress->context : NULL, err)) { closedir(handle); return 0; }
         }
         closedir(handle);
     }
@@ -266,7 +267,7 @@ static int track_new_generic(const Args *a, ExchangeError *err)
     static const char *const dirs[] = { "ETRACKFM", "GTRACKFM" };   /* the day art, the English and the German folder, the same file */
     for (size_t d = 0; d < 2; ++d) {
         snprintf(name, sizeof name, "%s_001.FAM", new_stem);
-        if (!add_copy(&set, a->fam, dirs[d], name, NULL, err)) goto done;
+        if (!add_copy(&set, a->fam, dirs[d], name, NULL, NULL, err)) goto done;
     }
     if (!add_card(&set, a, piece_stem, &kept, err) || !fsio_write_tree(a->out, &set, a->force, err)) goto done;
     printf("track piece %s (stem %s): %d segments from our own template and %s; %zu files in %s; pack it with: tnfs-studio mod pack %s OUT.zip, or install the folder\n",
@@ -329,7 +330,8 @@ static int track_new(const Args *a, ExchangeError *err)
     snprintf(rel, sizeof rel, "SIMDATA/MISC/%sINFO", stem);
     if (fsio_find_ci(a->data, rel, real, sizeof real)) {
         snprintf(name, sizeof name, "%sINFO", new_stem);
-        if (!add_copy(&set, real, "MISC", name, NULL, err)) goto done;
+        const TrackNewDress *const sky = a->nodes != NULL ? a->dress : NULL;
+        if (!add_copy(&set, real, "MISC", name, sky != NULL ? sky->info : NULL, sky != NULL ? sky->context : NULL, err)) goto done;
     }
     if (!add_fams(&set, a->data, stem, new_stem, a->piece ? piece_stem : NULL, a->dress, err)) goto done;
     if (a->nodes != NULL && a->dress != NULL && a->dress->place != NULL && !a->dress->place(a->dress->context, made, made_size, err)) goto done;

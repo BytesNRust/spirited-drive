@@ -337,18 +337,35 @@ static int write_ground(const char *dir)
     return fclose(f) == 0 && ok;
 }
 
-/* TR02's pictures: one, 64 x 64, all of the palette's one colour; the ground's polygon wears it through the .COL's texture table (record 0, number 0) */
-enum { PIXELS = 64 * 64, PAL_AT = 16 + 2 * 8, PIC_AT = PAL_AT + 16 + 3, PICTURES = PIC_AT + 16 + PIXELS };
+/* a colour each for the horizon's pieces */
+static const uint8_t HORIZON_RGB[8][3] = { { 252, 0, 0 }, { 0, 252, 0 }, { 0, 0, 252 }, { 252, 252, 0 }, { 0, 252, 252 }, { 252, 252, 252 }, { 128, 128, 128 }, { 128, 64, 0 } };
+
+/* TR02's pictures: the eight 128 x 256 pieces of its horizon, one colour each (HORIZON_RGB), then the ground's 64 x 64 of GROUND_RGB; the ground's polygon
+ * wears it through the .COL's texture table (record 0, number GROUND_PLACE) */
+enum { PIECES = 8, GROUND_PLACE = PIECES, ENTRIES = PIECES + 2, PIECE = 16 + 128 * 256, PIXELS = 64 * 64, PAL_AT = 16 + ENTRIES * 8,
+       PIC_AT = PAL_AT + 16 + 3 * (PIECES + 1), GROUND_AT = PIC_AT + PIECES * PIECE, PICTURES = GROUND_AT + 16 + PIXELS };
+
+static void put_picture(uint8_t *d, int place, const char *name, uint32_t at, unsigned width, unsigned height, int colour)
+{
+    memcpy(d + 16 + 8 * place, name, 4), put_u32(d + 20 + 8 * place, at);
+    d[at] = FSH_TYPE_BITMAP, d[at + 4] = (uint8_t)width, d[at + 5] = (uint8_t)(width >> 8), d[at + 6] = (uint8_t)height, d[at + 7] = (uint8_t)(height >> 8);
+    memset(d + at + 16, colour, (size_t)width * height);
+}
 
 static int write_pictures(const char *dir)
 {
     static uint8_t d[PICTURES] = { 'S', 'H', 'P', 'I' };
-    put_u32(d + 4, PICTURES), put_u32(d + 8, 2);
-    memcpy(d + 16, "0007", 4), put_u32(d + 20, PIC_AT);   /* the table names it by its place, 0, not its name */
-    memcpy(d + 24, "!pal", 4), put_u32(d + 28, PAL_AT);
-    d[PAL_AT] = FSH_TYPE_PALETTE_8BIT, d[PAL_AT + 4] = 1, d[PAL_AT + 6] = 1;
-    memcpy(d + PAL_AT + 16, GROUND_RGB, 3);
-    d[PIC_AT] = FSH_TYPE_BITMAP, d[PIC_AT + 4] = 64, d[PIC_AT + 6] = 64;
+    put_u32(d + 4, PICTURES), put_u32(d + 8, ENTRIES);
+    for (int k = 0; k < PIECES; ++k) {
+        char name[8];
+        snprintf(name, sizeof name, "%04d", k);
+        put_picture(d, k, name, (uint32_t)(PIC_AT + k * PIECE), 128, 256, k);
+        memcpy(d + PAL_AT + 16 + 3 * k, HORIZON_RGB[k], 3);
+    }
+    put_picture(d, GROUND_PLACE, "0007", GROUND_AT, 64, 64, PIECES);   /* the table names it by its place, not its name */
+    memcpy(d + 16 + 8 * (PIECES + 1), "!pal", 4), put_u32(d + 20 + 8 * (PIECES + 1), PAL_AT);
+    d[PAL_AT] = FSH_TYPE_PALETTE_8BIT, d[PAL_AT + 4] = PIECES + 1, d[PAL_AT + 6] = 1;
+    memcpy(d + PAL_AT + 16 + 3 * PIECES, GROUND_RGB, 3);
     char path[1024];
     snprintf(path, sizeof path, "%s/GAMEDATA/TRACKS/PC/TR020.QFS", dir);
     FILE *f = fopen(path, "wb");
@@ -368,6 +385,7 @@ static int write_col(const char *path, const uint8_t road[SIZE])
     memcpy(d + 24, road + TABLE, VROAD);
     put_u32(d + 24 + VROAD, 8 + 10);
     d[24 + VROAD + 4] = 2, d[24 + VROAD + 6] = 1;
+    d[24 + VROAD + 8] = 8;   /* the ground's place in the .QFS */
     FILE *f = fopen(path, "wb");
     if (f == NULL) return 0;
     const int ok = fwrite(d, 1, BOTH, f) == BOTH;
@@ -402,6 +420,32 @@ static int check_placed(const char *tri_path, const char *fam_path)
     return flat == 1 && model == 1;
 }
 
+/* whether the FAM's horizon is the disc's eight pieces side by side */
+static int check_sky(const char *path)
+{
+    static uint8_t art[1 << 22];
+    FILE *f = fopen(path, "rb");
+    if (f == NULL) return 0;
+    const size_t size = fread(art, 1, sizeof art, f);
+    fclose(f);
+    Chunk root, horizon;
+    Fsh fsh;
+    FshEntry pal, pic;
+    uint32_t i;
+    uint8_t rgb[768];
+    if (chunk_open(&root, art, size) != CHUNK_OK || chunk_child(&root, FAM_CHILD_HORIZON, &horizon) != CHUNK_OK || chunk_bitmaps(&horizon, &fsh) != FSH_OK
+        || fsh_find(&fsh, "!pal", &i) != FSH_OK || fsh_entry(&fsh, i, &pal) != FSH_OK || fsh_palette_rgb(&pal, rgb) != FSH_OK
+        || fsh_find(&fsh, "horz", &i) != FSH_OK || fsh_entry(&fsh, i, &pic) != FSH_OK || pic.width != 1024 || pic.height != 256)
+        return 0;
+    for (int k = 0; k < 8; ++k)
+        for (int c = 0; c < 3; ++c)
+            if (abs(rgb[3 * pic.payload[128 * 1024 + 128 * k + 64] + c] - HORIZON_RGB[k][c]) > 8) return 0;
+    /* one colour along the top, the one the game fills the rest of the sky with */
+    for (int x = 1; x < 1024; ++x)
+        if (pic.payload[x] != pic.payload[0]) return 0;
+    return 1;
+}
+
 static int write_disc(const char *dir)
 {
     static const int TRACKS[] = { 2, 3, 4 };
@@ -419,6 +463,7 @@ int main(int argc, char **argv)
     if (argc == 3 && strcmp(argv[1], "--disc") == 0) return write_disc(argv[2]) ? 0 : 1;
     if (argc == 3 && strcmp(argv[1], "--raised") == 0) return check_raised(argv[2]) ? 0 : 1;
     if (argc == 3 && strcmp(argv[1], "--dressed") == 0) return check_dressed(argv[2]) ? 0 : 1;
+    if (argc == 3 && strcmp(argv[1], "--sky") == 0) return check_sky(argv[2]) ? 0 : 1;
     if (argc == 4 && strcmp(argv[1], "--placed") == 0) return check_placed(argv[2], argv[3]) ? 0 : 1;
     check_grades();
     check_crossing();

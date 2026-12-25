@@ -41,6 +41,10 @@ static void info_tint(void *ctx, int32_t red, int32_t green, int32_t blue, int32
     *((InfoFile *)ctx)->tint = scratch.tint;
 }
 
+/* port (studio): ring type 2 is a track's own panorama (an imported NFS II one): a ring whose file says where it stands, its second half turn mirrored
+ * at every time of day */
+enum { SKY_RING_OWN = 2 };
+
 typedef enum { SKY_UNEDITED, SKY_OWN_FILE, SKY_EDITS_OVER_STOCK } SkyEdit;
 
 /* port (studio): an added track's INFO is edited once its values differ from where it started: the INFO of the CD track it looks like, or
@@ -102,6 +106,10 @@ void track_sky_load(TrackInfo *info, RacePaletteTint *tint, const char *data_roo
         info->sky_flag = sky_flag;
         info_tint(&f, info->time_of_day[0][time_of_day], info->time_of_day[1][time_of_day], info->time_of_day[2][time_of_day],
                   info->time_of_day[3][time_of_day], info->time_of_day[4][time_of_day]);
+    }
+    if (edit != SKY_UNEDITED && own.ring == SKY_RING_OWN) {
+        info->ring = own.ring, info->ring_y_offset = own.ring_y_offset, info->ring_height = own.ring_height;
+        info->sky_flag = 1;
     }
     platform_free_file(text);
 }
