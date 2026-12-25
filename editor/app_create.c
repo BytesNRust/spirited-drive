@@ -67,6 +67,8 @@ int app_create_poll(App *a)
 {
     if (!a->create.busy) return 0;
     if (app_job_running(&a->create.job)) return 1;
+    a->opening.async = 1;   /* the window's: what was made is read off its thread too */
     (void)create_finish(a);
+    a->opening.async = 0;
     return 0;
 }
