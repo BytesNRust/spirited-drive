@@ -12,6 +12,11 @@
 #define CROSS_WITHIN 0.2      /* of a plane's width: how far its middle may stand from the trunk */
 #define HEIGHTS_WITHIN 1.6    /* trees of one picture up to this ratio of heights are one kind */
 #define MODEL_NEAR_M 5.0      /* a model nearer than this weighs as if at it */
+#define OVER_TOP_M 4.0        /* what covers the road this high is over it (a bridge, a roof, a banner) */
+#define BESIDE_M 15.0         /* ... and what stands this near it */
+#define BESIDE_TOP_M 3.0      /* and this high belongs to it (its posts and walls) */
+#define THIN_M 1.0            /* ... unless it shows less than this much area for each metre it is long: a wire */
+#define LANDMARK 1e4          /* ... so they are all seen before anything else */
 
 static int same_pictures(const Nfs2Shape *a, const Nfs2Shape *b)
 {
@@ -145,6 +150,61 @@ static int nearest(const double (*road)[3], int count, const double *at, double 
     return best;
 }
 
+/* the area of the shape's polygons, in m2 */
+static double area_of(const Nfs2Shape *s)
+{
+    double area = 0;
+    for (int i = 0; i < s->polygon_count; ++i) {
+        const uint16_t *q = s->polygons[i].vertex;
+        double u[3], w[3];
+        for (int k = 0; k < 3; ++k) {   /* the diagonals, as upright() */
+            u[k] = (double)s->vertices[q[2]][k] - s->vertices[q[0]][k];
+            w[k] = (double)s->vertices[q[3]][k] - s->vertices[q[1]][k];
+        }
+        const double n[3] = { u[1] * w[2] - u[2] * w[1], u[2] * w[0] - u[0] * w[2], u[0] * w[1] - u[1] * w[0] };
+        area += sqrt(n[0] * n[0] + n[1] * n[1] + n[2] * n[2]) / 2;
+    }
+    return area;
+}
+
+/* the middle of an object on the ground, how far it reaches from there, and how high its top is over the road nearest to it */
+typedef struct { double x, z, reach, top, off; } Stand;
+
+static Stand stands(const Nfs2Shape *s, const double *position, const double (*road)[3], int count)
+{
+    double low[3] = { 0, 0, 0 }, high[3] = { 0, 0, 0 };
+    for (int v = 0; v < s->vertex_count; ++v)
+        for (int k = 0; k < 3; ++k) {
+            if (v == 0 || s->vertices[v][k] < low[k]) low[k] = s->vertices[v][k];
+            if (v == 0 || s->vertices[v][k] > high[k]) high[k] = s->vertices[v][k];
+        }
+    Stand at = { position[0] + (low[0] + high[0]) / 2, position[2] + (low[2] + high[2]) / 2, fmax(high[0] - low[0], high[2] - low[2]) / 2, 0, 0 };
+    const double middle[3] = { at.x, 0, at.z };
+    const int node = nearest(road, count, middle, &at.off);
+    at.top = position[1] + high[1] - road[node][1];
+    return at;
+}
+
+/* 1 for every object that stands over the road, or beside one that does: a bridge, a gateway, the houses under a banner. A tree's leaves are not it.
+ * NULL: out of memory */
+static uint8_t *landmarks(const Nfs2Objects *objects, const double (*road)[3], int count)
+{
+    const int n = objects->placement_count;
+    uint8_t *is = calloc((size_t)n + 1, 1);
+    Stand *at = malloc(((size_t)n + 1) * sizeof *at);
+    if (is == NULL || at == NULL) return free(is), free(at), NULL;
+    for (int i = 0; i < n; ++i) {
+        const Nfs2Shape *s = &objects->shapes[objects->placements[i].shape];
+        at[i] = stands(s, objects->placements[i].position, road, count);
+        is[i] = at[i].off <= at[i].reach && at[i].top >= OVER_TOP_M && area_of(s) >= THIN_M * size_of(s) && !(s->polygon_count > 1 && nfs2_is_billboard(s));
+    }
+    for (int i = 0; i < n; ++i)
+        for (int k = 0; is[i] == 1 && k < n; ++k)
+            if (!is[k] && at[k].top >= BESIDE_TOP_M && hypot(at[k].x - at[i].x, at[k].z - at[i].z) <= BESIDE_M) is[k] = 2;
+    free(at);
+    return is;
+}
+
 typedef struct {
     Nfs2Kind kind;
     int found;   /* its place among the kinds as met: the tie's order */
@@ -166,8 +226,9 @@ int nfs2_pick(const Nfs2Objects *objects, const double (*road)[3], int road_coun
     Nfs2Chosen *chosen = malloc(n * sizeof *chosen);
     int *place = malloc(n * sizeof *place);   /* a met kind's place among the kept, -1 dropped */
     out->kinds = malloc(n * sizeof *out->kinds);
-    if (met == NULL || chosen == NULL || place == NULL || out->kinds == NULL) {
-        free(met), free(chosen), free(place);
+    uint8_t *landmark = landmarks(objects, road, road_count);
+    if (met == NULL || chosen == NULL || place == NULL || out->kinds == NULL || landmark == NULL) {
+        free(met), free(chosen), free(place), free(landmark);
         nfs2_pick_free(out);
         return exchange_fail(err, "out of memory"), 0;
     }
@@ -186,8 +247,9 @@ int nfs2_pick(const Nfs2Objects *objects, const double (*road)[3], int road_coun
         double distance;
         const int node = nearest(road, road_count, at->position, &distance);
         const double size = size_of(shape);
-        /* a model by the area it shows, so a landmark seen once outranks a small thing repeated */
-        met[k].kind.weight += met[k].kind.billboard ? size / (distance > 1 ? distance : 1) : size * size / (distance > MODEL_NEAR_M ? distance : MODEL_NEAR_M);
+        /* a model by the area it shows, so a big thing seen once outranks a small thing repeated, and a long thin one does not count for its length */
+        met[k].kind.weight += (landmark[i] ? LANDMARK : 1)
+                              * (met[k].kind.billboard ? size / (distance > 1 ? distance : 1) : area_of(shape) / (distance > MODEL_NEAR_M ? distance : MODEL_NEAR_M));
         if (shape->polygon_count > 1 && met[k].kind.billboard) angle = 0;
         chosen[count++] = (Nfs2Chosen){ i, k, node, (int)lround(angle / (2 * PI) * 256) & 255 };
     }
@@ -206,7 +268,7 @@ int nfs2_pick(const Nfs2Objects *objects, const double (*road)[3], int road_coun
             chosen[out->chosen_count++].kind = place[chosen[i].kind];
         }
     out->chosen = chosen;
-    free(met), free(place);
+    free(met), free(place), free(landmark);
     return 1;
 }
 
