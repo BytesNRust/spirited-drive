@@ -363,7 +363,8 @@ static int write_pictures(const char *dir)
         memcpy(d + PAL_AT + 16 + 3 * k, HORIZON_RGB[k], 3);
     }
     put_picture(d, GROUND_PLACE, "0007", GROUND_AT, 64, 64, PIECES);   /* the table names it by its place, not its name */
-    for (int y = 0; y < 64; ++y) memset(d + GROUND_AT + 16 + 64 * y + STRIPE_FROM, 0, STRIPE_TO - STRIPE_FROM);   /* the palette's red */
+    /* drawn across the picture: the texture table's record says it lies turned a quarter (write_col) */
+    memset(d + GROUND_AT + 16 + 64 * STRIPE_FROM, 0, 64 * (STRIPE_TO - STRIPE_FROM));   /* the palette's red */
     memcpy(d + 16 + 8 * (PIECES + 1), "!pal", 4), put_u32(d + 20 + 8 * (PIECES + 1), PAL_AT);
     d[PAL_AT] = FSH_TYPE_PALETTE_8BIT, d[PAL_AT + 4] = PIECES + 1, d[PAL_AT + 6] = 1;
     memcpy(d + PAL_AT + 16 + 3 * PIECES, GROUND_RGB, 3);
@@ -387,6 +388,7 @@ static int write_col(const char *path, const uint8_t road[SIZE])
     put_u32(d + 24 + VROAD, 8 + 10);
     d[24 + VROAD + 4] = 2, d[24 + VROAD + 6] = 1;
     d[24 + VROAD + 8] = 8;   /* the ground's place in the .QFS */
+    d[24 + VROAD + 11] = 3;  /* laid with its rows along the polygon's first side */
     FILE *f = fopen(path, "wb");
     if (f == NULL) return 0;
     const int ok = fwrite(d, 1, BOTH, f) == BOTH;

@@ -27,16 +27,36 @@ static int find_table(const uint8_t *data, size_t size, const uint8_t **records)
     return -1;
 }
 
-int nfs2_col_textures(const uint8_t *col, size_t size, uint16_t **numbers, int *count, ExchangeError *err)
+int nfs2_col_textures(const uint8_t *col, size_t size, uint16_t **numbers, uint8_t **turns, int *count, ExchangeError *err)
 {
     const uint8_t *records = NULL;
     const int n = find_table(col, size, &records);
-    *numbers = NULL, *count = 0;
+    *numbers = NULL, *turns = NULL, *count = 0;
     if (n <= 0) return exchange_fail(err, "not the .COL of a Need for Speed II track: it has no texture table"), 0;
-    if ((*numbers = malloc((size_t)n * sizeof **numbers)) == NULL) return exchange_fail(err, "out of memory"), 0;
-    for (int i = 0; i < n; ++i) (*numbers)[i] = (uint16_t)u16(records + (size_t)i * RECORD);
+    *numbers = malloc((size_t)n * sizeof **numbers), *turns = malloc((size_t)n);
+    if (*numbers == NULL || *turns == NULL) {
+        free(*numbers), free(*turns);
+        *numbers = NULL, *turns = NULL;
+        return exchange_fail(err, "out of memory"), 0;
+    }
+    for (int i = 0; i < n; ++i) {
+        const uint8_t *r = records + (size_t)i * RECORD;
+        (*numbers)[i] = (uint16_t)u16(r);
+        (*turns)[i] = r[3];
+    }
     *count = n;
     return 1;
+}
+
+const float *nfs2_turn_uv(uint8_t turn)
+{
+    static const float UV[4][8] = {
+        { 0, 0, 1, 0, 1, 1, 0, 1 },   /* as drawn */
+        { 1, 0, 0, 0, 0, 1, 1, 1 },   /* mirrored side to side */
+        { 0, 0, 0, 1, 1, 1, 1, 0 },   /* a quarter turn, mirrored */
+        { 1, 1, 1, 0, 0, 0, 0, 1 },   /* the other quarter */
+    };
+    return UV[turn & 2 ? 2 : turn & 8 ? 3 : turn == 1 ? 1 : 0];
 }
 
 int nfs2_pictures_open(Nfs2Pictures *p, const uint8_t *qfs, size_t size, ExchangeError *err)

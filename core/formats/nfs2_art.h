@@ -16,8 +16,12 @@ typedef struct {
     Fsh fsh;
 } Nfs2Pictures;
 
-/* 1 and the picture's place of each record of the table in *numbers (malloc'd, free with free()); 0 with err, and *numbers NULL, otherwise. */
-int nfs2_col_textures(const uint8_t *col, size_t size, uint16_t **numbers, int *count, ExchangeError *err);
+/* 1 and the picture's place of each record of the table in *numbers, and how it lies on its polygons in *turns (both malloc'd, free with free()); 0 with err,
+ * and both NULL, otherwise. */
+int nfs2_col_textures(const uint8_t *col, size_t size, uint16_t **numbers, uint8_t **turns, int *count, ExchangeError *err);
+
+/* the picture's u, v at a polygon's four corners, for a record's `turn` (read off the discs: neighbouring polygons' pictures meet at their shared sides) */
+const float *nfs2_turn_uv(uint8_t turn);
 
 /* 1 and *p holds the pictures of a .QFS (packed or not; free with nfs2_pictures_free); 0 with err otherwise. */
 int nfs2_pictures_open(Nfs2Pictures *p, const uint8_t *qfs, size_t size, ExchangeError *err);
