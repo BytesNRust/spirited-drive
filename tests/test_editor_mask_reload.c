@@ -243,5 +243,5 @@ int main(void)
     snprintf(p, sizeof p, "%s/car_masks", root), rmdir(p);
     snprintf(p, sizeof p, "%s/BOX.CFM", root), unlink(p);
     rmdir(root);
-    return TEST_REPORT();
+    return TEST_REPORT_GATE("editor_mask_reload");   /* its car and masks are made here: no CD data in what a check says */
 }

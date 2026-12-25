@@ -41,6 +41,14 @@ int app_job_start(AppJob *job, void (*work)(void *arg), void *arg)
     return 1;
 }
 
+int app_job_running_after(AppJob *job, int ms)
+{
+    const Uint64 until = SDL_GetTicks() + (Uint64)ms;
+    int running = app_job_running(job);
+    while (running && SDL_GetTicks() < until) SDL_Delay(2), running = app_job_running(job);
+    return running;
+}
+
 void app_job_wait(AppJob *job)
 {
     if (!job->started) return;

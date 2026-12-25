@@ -2,7 +2,6 @@
 
 #include "app_job.h"
 
-#include <SDL3/SDL_timer.h>
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -80,8 +79,7 @@ int preview_warm(PreviewWarm *w, PreviewFiles *files, const char *stamp, const P
         w->reading[0] = '\0';
         return 1;   /* no thread: read as the picture is made */
     }
-    for (int ms = 0; ms < 100 && app_job_running(&w->job); ms += 2) SDL_Delay(2);
-    if (app_job_running(&w->job)) return 0;
+    if (app_job_running_after(&w->job, 100)) return 0;
     memcpy(w->held, w->reading, sizeof w->held);
     w->reading[0] = '\0';
     return 1;
