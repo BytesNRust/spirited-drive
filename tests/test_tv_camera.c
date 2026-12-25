@@ -65,7 +65,7 @@ static int ground_segment(const void *ctx, int32_t index, TrackSegment *out)
 static TvTarget car_on(const Road *r, int32_t node)
 {
     const TriNode t = road_node(r, node);
-    return (TvTarget){ t.position.x, t.position.y, t.position.z, node };
+    return (TvTarget){ t.position.x, t.position.y, t.position.z, node, 0 };
 }
 
 static TvCamera shot_of(const Road *r, TvShot shot, int32_t node, int32_t tick)
@@ -138,13 +138,116 @@ static void test_helicopter_goes_with_the_car(void)
     TvCamera c = shot_of(&straight, TV_SHOT_HELI_SIDE, 50, 0);
     seen_from(&straight, &c, 50, &side, &ahead, &up);
     CHECK(fabs(side) > 12 && fabs(ahead) < 6 && up > 5);
-    CHECK(aimed(&straight, &c, 50) > 0.999);
+    CHECK(aimed(&straight, &c, 50) > 0.995);
     const TvCamera later = shot_of(&straight, TV_SHOT_HELI_SIDE, 51, 0);
     CHECK(fabs((later.position[2] - c.position[2]) / M - 6) < 0.01);
     c = shot_of(&straight, TV_SHOT_HELI_FRONT, 50, 0);
     seen_from(&straight, &c, 50, &side, &ahead, &up);
     CHECK(ahead > 10 && up > 4);
-    CHECK(aimed(&straight, &c, 50) > 0.999);
+    CHECK(aimed(&straight, &c, 50) > 0.995);
+}
+
+/* how far off over the ground, how high, and which way round from the road's heading (radians) the helicopter is */
+static void heli_at(const Road *r, TvShot shot, int32_t node, int32_t tick, double *away, double *up, double *round, int *fov)
+{
+    double side, ahead;
+    const TvCamera c = shot_of(r, shot, node, tick);
+    seen_from(r, &c, node, &side, &ahead, up);
+    *away = sqrt(side * side + ahead * ahead);
+    *round = atan2(side, ahead);
+    *fov = c.fov;
+}
+
+/* each stretch has its own distance, the same all along it; far off the lens closes in and the helicopter is higher */
+static void test_each_stretch_has_its_own_helicopter_distance(void)
+{
+    const Road straight = { 0, 0 };
+    for (int front = 0; front <= 1; front++) {
+        const TvShot shot = front ? TV_SHOT_HELI_FRONT : TV_SHOT_HELI_SIDE;
+        const double least = front ? 17 : 15, most = front ? 35 : 26;
+        double low = 1000, high = 0;
+        int low_fov = 0, high_fov = 0;
+        for (int k = 1; k < 100; k++) {
+            const int32_t node = k * 40;   /* the post */
+            double away, up, round, again, up2, round2;
+            int fov, fov2;
+            heli_at(&straight, shot, node, 0, &away, &up, &round, &fov);
+            heli_at(&straight, shot, node + 9, 0, &again, &up2, &round2, &fov2);
+            CHECK(fabs(away - again) < 0.05 && fov == fov2);
+            CHECK(away > least - 0.05 && away < most + 0.05);
+            CHECK(fabs((up - 0.6) / away - (front ? 6.5 / 17 : 8.0 / 15)) < 0.03);
+            if (away < low) low = away, low_fov = fov;
+            if (away > high) high = away, high_fov = fov;
+        }
+        CHECK(high - low > (most - least) * 0.8);
+        CHECK(low_fov - high_fov >= 12);
+        CHECK(low_fov <= 60 && high_fov >= 28);
+    }
+}
+
+/* a news helicopter: it works its way round the car, breathes its zoom and is never quite steady, all of it gently */
+static void test_the_helicopter_moves_like_a_news_one(void)
+{
+    const Road straight = { 0, 0 };
+    for (int front = 0; front <= 1; front++) {
+        const TvShot shot = front ? TV_SHOT_HELI_FRONT : TV_SHOT_HELI_SIDE;
+        double least = 100, most = -100, last_round = 0, wobble = 0;
+        int low_fov = 100, high_fov = 0, last_fov = 0, last_yaw = 0;
+        for (int32_t tick = 0; tick < 64 * 120; tick++) {
+            double away, up, round;
+            int fov;
+            heli_at(&straight, shot, 80, tick, &away, &up, &round, &fov);
+            const TvCamera c = shot_of(&straight, shot, 80, tick);
+            const int yaw = c.yaw;
+            const int step = (int)(((uint32_t)(yaw - last_yaw) + 0x800000u) & 0xffffffu) - 0x800000;   /* round the circle */
+            if (tick > 0) {
+                CHECK(fabs(round - last_round) < 0.02);
+                CHECK(abs(fov - last_fov) <= 1);
+                CHECK(abs(step) < 46603);   /* under a degree a tick */
+                const double turned = fabs(step / 46603.0);
+                if (turned > wobble) wobble = turned;
+            }
+            last_round = round, last_fov = fov, last_yaw = yaw;
+            if (round < least) least = round;
+            if (round > most) most = round;
+            if (fov < low_fov) low_fov = fov;
+            if (fov > high_fov) high_fov = fov;
+            CHECK(aimed(&straight, &c, 80) > 0.995);
+        }
+        CHECK(most - least > 0.6);
+        CHECK(high_fov - low_fov >= 4);
+        CHECK(wobble > 0.02);
+    }
+}
+
+/* a car near the watched one opens the lens to take it in; one far off changes nothing */
+static void test_the_lens_opens_for_company(void)
+{
+    const Road straight = { 0, 0 };
+    for (int k = 1; k < 20; k++) {
+        TvTarget car = car_on(&straight, k * 40);
+        const TvCamera alone = tv_camera_at(road_node, &straight, NULL, TV_SHOT_HELI_SIDE, car, 0);
+        car.company = (int32_t)(18 * M);
+        const TvCamera two = tv_camera_at(road_node, &straight, NULL, TV_SHOT_HELI_SIDE, car, 0);
+        car.company = (int32_t)(200 * M);
+        const TvCamera far = tv_camera_at(road_node, &straight, NULL, TV_SHOT_HELI_SIDE, car, 0);
+        CHECK(two.fov >= alone.fov && two.fov <= 60);
+        CHECK(two.fov >= 55 || two.fov > alone.fov);
+        CHECK_EQ_INT(far.fov, alone.fov);
+    }
+}
+
+/* the company the lens opens for: the nearest of the other racers over the ground */
+static void test_company_is_the_nearest_other_racer(void)
+{
+    static Car self, near, far;
+    self.x = (int32_t)(100 * M), self.z = (int32_t)(100 * M);
+    near.x = self.x + (int32_t)(3 * M), near.z = self.z + (int32_t)(4 * M), near.y = (int32_t)(50 * M);
+    far.x = self.x + (int32_t)(30 * M), far.z = self.z;
+    const Car *const cars[] = { &far, &self, NULL, &near };
+    CHECK(llabs(tv_company_of(cars, 4, &self) - (int64_t)(5 * M)) < 4);
+    CHECK(llabs(tv_company_of(cars, 1, &self) - (int64_t)(30 * M)) < 4);
+    CHECK_EQ_INT(tv_company_of(cars + 1, 2, &self), 0);
 }
 
 static void test_in_a_tunnel_every_shot_is_a_low_post_inside(void)
@@ -373,10 +476,10 @@ static void test_the_helicopter_goes_farther_and_picks_its_side(void)
     double side, ahead, up;
     TvCamera c = shot_over(&flat, TV_SHOT_HELI_SIDE, 50);
     seen_from(&straight, &c, 50, &side, &ahead, &up);
-    CHECK(sqrt(side * side + ahead * ahead) > 25);
-    c = shot_over(&flat, TV_SHOT_HELI_FRONT, 50);
-    seen_from(&straight, &c, 50, &side, &ahead, &up);
-    CHECK(sqrt(side * side + ahead * ahead) > 31);
+    const double flat_side = sqrt(side * side + ahead * ahead);
+    const TvCamera open = shot_of(&straight, TV_SHOT_HELI_SIDE, 50, 0);   /* no ground to hide anything */
+    seen_from(&straight, &open, 50, &side, &ahead, &up);
+    CHECK(fabs(flat_side - sqrt(side * side + ahead * ahead)) < 0.1);   /* flat ground keeps the stretch's own distance */
     c = shot_over(&right, TV_SHOT_HELI_SIDE, 50);
     seen_from(&straight, &c, 50, &side, &ahead, &up);
     CHECK(side < 0);
@@ -469,6 +572,10 @@ int main(void)
     test_post_turns_and_zooms_after_the_car();
     test_fixed_post_holds_its_frame();
     test_helicopter_goes_with_the_car();
+    test_each_stretch_has_its_own_helicopter_distance();
+    test_the_helicopter_moves_like_a_news_one();
+    test_the_lens_opens_for_company();
+    test_company_is_the_nearest_other_racer();
     test_in_a_tunnel_every_shot_is_a_low_post_inside();
     test_auto_prefers_posts_on_circuits_and_the_helicopter_on_stages();
     test_auto_mixes_in_the_originals_views();

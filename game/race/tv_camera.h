@@ -9,6 +9,7 @@
 #include <stdint.h>
 
 #include "core/formats/tri.h"
+#include "game/race/car_struct.h"
 #include "game/race/tv_sight.h"
 
 typedef enum {
@@ -40,7 +41,11 @@ typedef TriNode (*TvNodeAt)(const void *road, int32_t node);   /* node: any valu
 typedef struct {
     int32_t x, y, z;      /* 16.16 */
     int32_t node;         /* the road node it is drawn at */
+    int32_t company;      /* 16.16 metres to the nearest other car; 0 none */
 } TvTarget;
+
+/* TvTarget.company: over the ground to the nearest of `cars` (NULLs and `self` passed over); 0 none */
+int32_t tv_company_of(const Car *const *cars, int count, const Car *self);
 
 typedef struct {
     int32_t position[3];  /* 16.16 */

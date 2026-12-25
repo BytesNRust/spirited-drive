@@ -67,7 +67,8 @@ int drive_tv_camera(const RaceState *race, PortedCamera *cam, DriveTvFrame *fram
         *frame = (DriveTvFrame){ 0, &view };
         return 1;
     }
-    const TvCamera c = tv_camera_at(node_at, race, &ground, shot, (TvTarget){ car->x, car->y, car->z, car->node }, race->tick);
+    const TvCamera c = tv_camera_at(node_at, race, &ground, shot, (TvTarget){ car->x, car->y, car->z, car->node,
+                                                                       tv_company_of((const Car *const *)race->cars, race->racers < RACE_CARS ? race->racers : RACE_CARS, car) }, race->tick);
     *cam = (PortedCamera){ { c.position[0], c.position[1], c.position[2] }, c.yaw, c.pitch,
                            (int32_t)((uint32_t)c.node & (race->tri->ring_nodes - 1u)), 0 };
     *frame = (DriveTvFrame){ automatic ? tv_camera_auto_lens(shot, &c) : c.fov, NULL };
