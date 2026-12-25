@@ -257,10 +257,19 @@ static void test_what_takes_a_hidden_shots_place(void)
 /* from the far end of its stretch the fixed post's car is small: the director's choice of it takes a longer lens */
 static void test_the_directors_fixed_post_has_a_longer_lens(void)
 {
-    const int lens = tv_camera_auto_lens(TV_SHOT_FIXED, 55);
+    const TvCamera outside = { .fov = 55 }, inside = { .fov = 58, .walls = 1 };
+    const int lens = tv_camera_auto_lens(TV_SHOT_FIXED, &outside);
     CHECK(lens >= 35 && lens <= 40);
-    CHECK_EQ_INT(tv_camera_auto_lens(TV_SHOT_PAN, 30), 30);
-    CHECK_EQ_INT(tv_camera_auto_lens(TV_SHOT_HELI_SIDE, 55), 55);
+    CHECK_EQ_INT(tv_camera_auto_lens(TV_SHOT_PAN, &outside), 55);
+    CHECK_EQ_INT(tv_camera_auto_lens(TV_SHOT_HELI_SIDE, &outside), 55);
+    /* a tunnel's stretch planned as the fixed post is seen from inside the walls, close to the car */
+    CHECK_EQ_INT(tv_camera_auto_lens(TV_SHOT_FIXED, &inside), 58);
+    static const Road tunnel = { .tunnel = 1 };
+    tv_camera_forget();
+    CHECK(tv_camera_at(road_node, &tunnel, NULL, TV_SHOT_FIXED, car_on(&tunnel, 200), 0).walls);
+    static const Road open_road = { 0 };
+    tv_camera_forget();
+    CHECK(!tv_camera_at(road_node, &open_road, NULL, TV_SHOT_FIXED, car_on(&open_road, 200), 0).walls);
 }
 
 /* a camera over the ground `g`, and what it sees of the car's whole stretch */

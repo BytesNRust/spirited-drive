@@ -40,6 +40,7 @@ static TvCamera looking(Point eye, Point at, int32_t node, double fov)
     c.pitch = (int32_t)((int64_t)llround(-atan2(dy, sqrt(dx * dx + dz * dz)) / TURN * 16777216.0) & 0xffffff);
     c.node = node;
     c.fov = (int32_t)lround(fov);
+    c.walls = 0;
     return c;
 }
 
@@ -169,7 +170,9 @@ TvCamera tv_camera_at(TvNodeAt at, const void *road, const TvGround *ground, TvS
     const int32_t index = post_index(car.node), post = index * POST_EVERY;
     if ((at(road, car.node).property & TUNNEL_PROPERTY) != 0) {   /* no room for a helicopter or a post outside: low, inside the walls, turning after the car */
         const Point eye = beside(at(road, post), 2.5, 2.5);
-        return looking(eye, target, post, zoom_on(eye, target));
+        TvCamera c = looking(eye, target, post, zoom_on(eye, target));
+        c.walls = 1;
+        return c;
     }
     const Place place = place_of(at, road, ground, shot, index);
     if (shot == TV_SHOT_HELI_SIDE || shot == TV_SHOT_HELI_FRONT) {
@@ -228,7 +231,10 @@ TvShot tv_camera_director(TvNodeAt at, const void *road, const TvGround *ground,
                              tv_camera_auto(circuit, node + POST_EVERY));
 }
 
-int tv_camera_auto_lens(TvShot shot, int lens) { return shot == TV_SHOT_FIXED ? AUTO_FIXED_LENS : lens; }
+int tv_camera_auto_lens(TvShot shot, const TvCamera *camera)
+{
+    return shot == TV_SHOT_FIXED && !camera->walls ? AUTO_FIXED_LENS : camera->fov;
+}
 
 const char *tv_choice_label(TvChoice choice)
 {

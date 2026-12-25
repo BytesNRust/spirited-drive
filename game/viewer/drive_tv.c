@@ -70,7 +70,7 @@ int drive_tv_camera(const RaceState *race, PortedCamera *cam, DriveTvFrame *fram
     const TvCamera c = tv_camera_at(node_at, race, &ground, shot, (TvTarget){ car->x, car->y, car->z, car->node }, race->tick);
     *cam = (PortedCamera){ { c.position[0], c.position[1], c.position[2] }, c.yaw, c.pitch,
                            (int32_t)((uint32_t)c.node & (race->tri->ring_nodes - 1u)), 0 };
-    *frame = (DriveTvFrame){ automatic ? tv_camera_auto_lens(shot, c.fov) : c.fov, NULL };
+    *frame = (DriveTvFrame){ automatic ? tv_camera_auto_lens(shot, &c) : c.fov, NULL };
     return 1;
 }
 
