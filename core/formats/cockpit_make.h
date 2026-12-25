@@ -39,6 +39,7 @@ typedef struct {
     int kmh;                             /* 1 a speedometer mark each 20 km/h, 0 each 10 mph */
     const CockpitMarks *speedo_marks, *tach_marks;   /* NULL: even, per_100 apart */
     int donor_lever;                     /* 1 the donor's gear lever over this dashboard, 0 none */
+    int mirror_frame;                    /* 1 a dark housing drawn round the mirror box: the cabin has none of its own */
 } CockpitMake;
 
 typedef struct {

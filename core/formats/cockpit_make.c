@@ -33,6 +33,8 @@ static const ShpiDescEntry *donor_shape(const Donor *d, const char *name)
 }
 
 /* the points record among the blocks that follow a shape's pixels, its length in `len`; NULL without one */
+enum { MIRROR_HOUSING = 5 };
+
 static const uint8_t *points_of(const ShpiDescEntry *e, size_t *len)
 {
     for (size_t at = 0; e->tail != NULL && e->tail_len - at >= 8;) {
@@ -150,6 +152,23 @@ static void mirror_box(uint8_t *record, const int box[4])
     for (int i = 0; i < 4; i++) put32(record + 8 + 4 * i, (uint32_t)box[i]);
 }
 
+/* a dark housing MIRROR_HOUSING thick round the mirror box (the dash record's points 0 and 1), for a cabin drawn with none, and a line of road
+ * round it, where the game's growth of the mirror's piece stops: a roof behind would go along with the mirror and leave holes */
+static void mirror_housing(uint8_t *screen, const uint8_t *record, uint8_t colour)
+{
+    if (record[4] < 2) return;
+    int box[4];
+    for (int i = 0; i < 4; i++)
+        box[i] = (int)((uint32_t)record[8 + 4 * i] | (uint32_t)record[9 + 4 * i] << 8 | (uint32_t)record[10 + 4 * i] << 16 | (uint32_t)record[11 + 4 * i] << 24);
+    const int out = MIRROR_HOUSING + 1;
+    for (int y = box[1] - out; y < box[3] + out; y++)
+        for (int x = box[0] - out; x < box[2] + out; x++) {
+            if (x < 0 || y < 0 || x >= SCREEN_W || y >= SCREEN_H || (x >= box[0] && x < box[2] && y >= box[1] && y < box[3])) continue;
+            const int ring = x < box[0] - MIRROR_HOUSING || x >= box[2] + MIRROR_HOUSING || y < box[1] - MIRROR_HOUSING || y >= box[3] + MIRROR_HOUSING;
+            screen[y * SCREEN_W + x] = ring ? FAM_TRANSPARENT : colour;
+        }
+}
+
 /* the mask: the see-through pixels copied from the view, one list for the four the game may ask for */
 static uint8_t *mask_of(const uint8_t *dash, size_t *size)
 {
@@ -252,6 +271,7 @@ int cockpit_make(const CockpitMake *in, const uint8_t *donor_bytes, size_t donor
         const uint8_t *points = points_of(donor_shape(donor, "dash"), &e[n].tail_len);
         memcpy(dash_rec, points, e[n].tail_len);
         if (in->mirror != NULL) mirror_box(dash_rec, in->mirror);
+        if (in->mirror_frame) mirror_housing(screen, dash_rec, nearest(palette, 16, 16, 20));
         e[n].tail = dash_rec, n++;
     }
     uint8_t dial_rec[2][8 + 8 * POINTS_MOST];

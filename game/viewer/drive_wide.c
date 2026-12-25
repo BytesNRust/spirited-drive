@@ -298,30 +298,6 @@ void drive_wide_map_grab(uint8_t *back)
     drive_wide_dash_grab(back + DRIVE_VIEW_HEADER, at.x + GRAB_X - DRIVE_MAP_X, at.y + GRAB_Y - DRIVE_MAP_Y, DRIVE_BACK_W, DRIVE_BACK_H);
 }
 
-static int line_drawn(const uint8_t *frame, int x0, int y0, int x1, int y1)
-{
-    if (x0 < 0 || y0 < 0 || x1 > SCREEN_W || y1 > SCREEN_H) return 0;
-    for (int y = y0; y < y1; y++)
-        for (int x = x0; x < x1; x++)
-            if (frame[y * SCREEN_W + x] != LAYER_KEY) return 1;
-    return 0;
-}
-
-/* port: a piece over the windshield with the dash's art round it (the mirror's frame and stalk, the detector's
- * housing): `r` grown, at most `most` lines a side, while the line past each side still holds something drawn */
-static LayerRect grow_piece(const uint8_t *frame, LayerRect r, int most)
-{
-    int grown[4] = { 0 }, changed = 1;
-    while (changed) {
-        changed = 0;
-        if (grown[0] < most && line_drawn(frame, r.left - 1, r.top, r.left, r.bottom)) r.left--, grown[0]++, changed = 1;
-        if (grown[1] < most && line_drawn(frame, r.left, r.top - 1, r.right, r.top)) r.top--, grown[1]++, changed = 1;
-        if (grown[2] < most && line_drawn(frame, r.right, r.top, r.right + 1, r.bottom)) r.right++, grown[2]++, changed = 1;
-        if (grown[3] < most && line_drawn(frame, r.left, r.bottom, r.right, r.bottom + 1)) r.bottom++, grown[3]++, changed = 1;
-    }
-    return r;
-}
-
 /* port: the widened mirror over its frame's two halves (drive_wide_compose): the frame's middle column drawn across the
  * gap between them, then the whole picture, enlarged as the frame */
 static void wide_mirror(const uint8_t *frame, const DriveMirror *m, const LayerRect *r, ScreenPoint at,
@@ -722,7 +698,7 @@ static WideFrame wide_frame_start(const RaceState *race, const uint8_t *frame)
     w.mirror_on = w.in_car && m->picture != NULL && m->state != 0 && !m->on_dash;  /* on the dash: with it */
     const LayerRect picture = { drive_hud.mirror_x, drive_hud.mirror_y, drive_hud.mirror_x + m->width - m->extra,
                                 drive_hud.mirror_y + m->height };  /* as the frame holds it: a widened one's middle */
-    w.mirror = w.mirror_on ? grow_piece(frame, picture, MIRROR_FRAME) : picture;
+    w.mirror = w.mirror_on ? layer_grow_piece(frame, picture, MIRROR_FRAME, HUD_BAR_HEIGHT) : picture;
     w.mirror_scale = screen_mirror_scale(drive_wide.width);
     if (w.mirror_on) w.mirror_scale = drive_wide_dash_mirror_scale(m->width, w.mirror_scale);
     w.body_top = w.mirror.top;

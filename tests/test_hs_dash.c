@@ -55,6 +55,7 @@ static void the_dials_come_from_the_needles(void)
     CHECK(read_cabin(NAMES, &d));
     if (d.board == NULL) return;
     CHECK_EQ_INT(d.kmh, 0);
+    CHECK_EQ_INT(d.mirror_frame, 1);   /* High Stakes' cabins are drawn with no mirror */
     CHECK_EQ_INT(d.speedo.x, 250);
     CHECK_EQ_INT(d.speedo.y, 320);
     CHECK_EQ_INT(d.speedo.radius, 30);

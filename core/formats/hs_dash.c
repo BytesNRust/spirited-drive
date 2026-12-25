@@ -253,7 +253,7 @@ static const char *make(Cabin *c, HsDials dials, Nfs3Dash *out)
     if (eye == NULL) return "the cabin does not say where the driver's eyes are";
     for (int k = 0; k < 3; k++) c->eye[k] = eye->at[k];
 
-    out->kmh = dials.kmh;
+    out->kmh = dials.kmh, out->mirror_frame = 1;
     const double speed_hundred = dials.kmh ? 100.0 : 100.0 / 1.609344;     /* 100 km/h in the painted unit */
     if (dials.speed.end <= dials.speed.rest || !dial_of(c, "_MPH", dials.speed, speed_hundred, &out->speedo))
         return "the cabin has no speedometer needle on the screen";
