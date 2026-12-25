@@ -44,7 +44,7 @@ enum {
     "[--wheel-size PERCENT] [--interior keep|discard] [--glass #RRGGBB|texture] [--glass-png FILE] " \
     "[--data DIR] [--port-data DIR] [--force] | " \
     "tnfs-studio nfs3 dash DISC COD PIECE [--dials SPEED,RPM] [--data DIR] [--art DIR] [--force] | " \
-    "tnfs-studio nfs3 track DISC TRKnnn PIECE [--donor SLOT] [--id ID] [--name NAME] [--data DIR] [--force]"
+    "tnfs-studio nfs3 track DISC TRKnnn|NAME PIECE [--donor SLOT] [--id ID] [--name NAME] [--data DIR] [--force]"
 
 typedef struct {
     IsoImage *iso;      /* NULL: a folder */

@@ -755,6 +755,36 @@ static uint8_t *nfs3_own_sky(const Nfs2Pictures *art, const char *disc, int numb
     return sky;
 }
 
+Nfs2Dress *hs_dress_new(const char *disc, const char *track, const Nfs3Frd *quads, const Nfs3Surface *surface, const double *start, int *absent, ExchangeError *err)
+{
+    *absent = 0;
+    char rel[64];
+    snprintf(rel, sizeof rel, "DATA/TRACKS/%s/TR0.QFS", track);
+    size_t size = 0;
+    ExchangeError missing = {{0}};
+    uint8_t *qfs = nfs3_disc_read(disc, rel, &size, &missing);
+    if (qfs == NULL) return *absent = 1, NULL;
+    int most = 0;
+    for (int i = 0; i < quads->quad_count; ++i)
+        if (quads->quads[i].texture >= most) most = quads->quads[i].texture + 1;
+    Nfs2Dress *d = calloc(1, sizeof *d);
+    int ok = d != NULL;
+    if (!ok) exchange_fail(err, "out of memory");
+    if (ok) {
+        d->quads = quads, d->surface = surface, d->start = start, d->load = nfs2_picture_at;
+        d->number_count = most;
+        d->numbers = malloc(((size_t)most + 1) * sizeof *d->numbers);
+        d->pictures = calloc((size_t)most + 1, sizeof *d->pictures);
+        d->painted = calloc(PAINTED_MOST, sizeof *d->painted);
+        if (d->numbers == NULL || d->pictures == NULL || d->painted == NULL) ok = 0, exchange_fail(err, "out of memory");
+    }
+    ok = ok && nfs2_pictures_open(&d->art, qfs, size, err);
+    if (ok) hs_picture_places(&d->art, d->numbers, most);
+    free(qfs);
+    if (!ok) nfs2_dress_free(d), d = NULL;
+    return d;
+}
+
 Nfs2Dress *nfs3_dress_new(const char *disc, int number, const Nfs3Frd *quads, const Nfs3Surface *surface, const double *start, int *absent, ExchangeError *err)
 {
     *absent = 0;

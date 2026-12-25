@@ -56,6 +56,8 @@ int hs_track_import(const char *disc, const char *track, const char *donor, cons
     int point_count = 0, count = 0;
     double start[3] = { 0, 0, 0 };
     DiscLand land = { .start = start };
+    Nfs2Dress *dress = NULL;
+    int no_pictures = 0;
     int ok = hs_road_read(frd, size, &points, &point_count, err);
     if (ok) memcpy(start, points[0].position, sizeof start);
     ok = ok && hs_terrain_read(frd, size, &land.quads, err);
@@ -71,8 +73,15 @@ int hs_track_import(const char *disc, const char *track, const char *donor, cons
     if (ok) {
         nfs3_road_speeds(nodes, count, speeds);
         const TrackGenGround ground = {disc_land_height, &land};
-        ok = track_new_ring(nodes, count, speeds, land.surface != NULL ? &ground : NULL, NULL, donor, data, stem, id != NULL ? id : own_id, name != NULL ? name : own_name, piece, force, err);
+        TrackNewDress art;
+        if (land.surface != NULL) {
+            dress = hs_dress_new(disc, TRACKS[index], &land.quads, land.surface, start, &no_pictures, err);
+            ok = dress != NULL || no_pictures;
+            if (dress != NULL) art = nfs2_dress_callbacks(dress);
+        }
+        ok = ok && track_new_ring(nodes, count, speeds, land.surface != NULL ? &ground : NULL, dress != NULL ? &art : NULL, donor, data, stem, id != NULL ? id : own_id, name != NULL ? name : own_name, piece, force, err);
     }
+    nfs2_dress_free(dress);
     nfs3_surface_free(land.surface);
     nfs3_frd_free(&land.quads);
     free(frd);

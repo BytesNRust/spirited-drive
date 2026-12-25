@@ -48,7 +48,9 @@ static int vertices_at(const uint8_t *p, int count, const double *road)
     return 1;
 }
 
-/* 1 when the polygons at p are polygons of a block of `vertices`: every corner one of its vertices, at least three of them different */
+/* 1 when the polygons at p are polygons of a block of `vertices`: every corner one of its vertices, at least three of them different, and the three flag
+ * bytes as the disc's are (the first a multiple of 4, the second 0, 1, 128 or 129). Without the flags, the list before the polygons, which ends in
+ * zeros, reads as polygons two bytes early: every first corner vertex 0, every texture a corner's number. */
 static int polygons_at(const uint8_t *p, int count, int vertices)
 {
     for (int i = 0; i < count; ++i, p += POLYGON) {
@@ -63,7 +65,7 @@ static int polygons_at(const uint8_t *p, int count, int vertices)
                     break;
                 }
         }
-        if (same > 1) return 0;
+        if (same > 1 || (p[10] & 0x03) != 0 || (p[11] & 0x7e) != 0) return 0;
     }
     return 1;
 }

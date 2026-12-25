@@ -27,8 +27,13 @@ const float *nfs2_turn_uv(uint8_t turn);
 int nfs2_pictures_open(Nfs2Pictures *p, const uint8_t *qfs, size_t size, ExchangeError *err);
 void nfs2_pictures_free(Nfs2Pictures *p);
 
-/* the same for the picture at place `index` of the file, as an NFS III .FRD names them */
+/* the same for the picture at place `index` of the file: an NFS III .FRD names them so, and High Stakes' pictures, 8-bit with a palette of their own after
+ * each, are read the same way */
 int nfs2_picture_at(const Nfs2Pictures *p, unsigned index, uint32_t *width, uint32_t *height, uint8_t **rgba, ExchangeError *err);
+
+/* High Stakes' polygons number the pictures of the track as driven, not those of its mirrored twin (a comment "<mirrored>" after the palette):
+ * places[n] is the place of picture n in the file, UINT16_MAX past the last. */
+void hs_picture_places(const Nfs2Pictures *p, uint16_t *places, int count);
 
 /* 1 and picture `number` of an NFS II .COL's table as RGBA (malloc'd, width x height x 4); 0 with err, and *rgba NULL, otherwise. The number is the
  * picture's place in the file, not its name: a name can come twice, and from there on the names run behind the places. */

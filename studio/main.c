@@ -80,7 +80,7 @@ static void usage(FILE *to)
           "  tnfs-studio nfs2 track DISC TRnn PIECE   (one of its tracks as a circuit mod)\n"
           "  tnfs-studio nfs3 list DISC   (the cars of a Need for Speed III or High Stakes disc: its folder or .iso)\n"
           "  tnfs-studio nfs3 import DISC COD PIECE   (one of them as a car mod)\n"
-          "  tnfs-studio nfs3 track DISC TRKnnn PIECE   (one of its tracks as a circuit mod)\n"
+          "  tnfs-studio nfs3 track DISC TRKnnn|NAME PIECE   (one of its tracks as a circuit mod)\n"
           "  tnfs-studio od1 list DISC   (the cars of an Over Drivin' Skyline Memorial disc: its folder, .iso or raw .bin)\n"
           "  tnfs-studio od1 import DISC COD PIECE   (one of them as a car mod)\n"
           "  (export = unpack, import = pack)\n"
