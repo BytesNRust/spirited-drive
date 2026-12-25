@@ -10,6 +10,7 @@
 #include "formats/nfs2_place.h"
 #include "formats/nfs3_marks.h"
 #include "formats/nfs3_objects.h"
+#include "formats/nfs3_sky.h"
 #include "formats/track_dress.h"
 #include "formats/track_frame.h"
 #include "formats/track_scenery.h"
@@ -648,6 +649,25 @@ Nfs2Dress *nfs2_dress_new(const char *disc, int number, const Nfs3Frd *quads, co
     return d;
 }
 
+/* NFS III's sky (formats/nfs3_sky.h): its .QFS's first pictures over its .HRZ's colours; NULL when the disc lacks either: the donor's sky stays */
+static uint8_t *nfs3_own_sky(const Nfs2Pictures *art, const char *disc, int number)
+{
+    char rel[64];
+    snprintf(rel, sizeof rel, "GAMEDATA/TRACKS/TRK%03d/3TR%02d.HRZ", number, number);
+    size_t size = 0;
+    ExchangeError none = {{0}};
+    uint8_t *hrz = nfs3_disc_read(disc, rel, &size, &none), *pieces[NFS3_SKY_PIECES] = { 0 }, top[3], base[3], *sky = NULL;
+    int ok = hrz != NULL && nfs3_hrz_sky((const char *)hrz, size, top, base);
+    for (unsigned k = 0; ok && k < NFS3_SKY_PIECES; ++k) {
+        uint32_t width = 0, height = 0;
+        ok = nfs2_picture_at(art, k, &width, &height, &pieces[k], &none) && width == NFS3_SKY_SIDE && height == NFS3_SKY_SIDE;
+    }
+    if (ok) sky = nfs3_sky((const uint8_t *const *)pieces, top, base);
+    for (int k = 0; k < NFS3_SKY_PIECES; ++k) free(pieces[k]);
+    free(hrz);
+    return sky;
+}
+
 Nfs2Dress *nfs3_dress_new(const char *disc, int number, const Nfs3Frd *quads, const Nfs3Surface *surface, const double *start, int *absent, ExchangeError *err)
 {
     *absent = 0;
@@ -682,6 +702,7 @@ Nfs2Dress *nfs3_dress_new(const char *disc, int number, const Nfs3Frd *quads, co
         }
         if (d->painted == NULL) ok = 0, exchange_fail(err, "out of memory");
     }
+    if (ok) d->sky = nfs3_own_sky(&d->art, disc, number);
     if (!ok) nfs2_dress_free(d), d = NULL;
     return d;
 }

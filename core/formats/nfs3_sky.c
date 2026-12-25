@@ -1,0 +1,79 @@
+#include "formats/nfs3_sky.h"
+
+#include <ctype.h>
+#include <stdlib.h>
+#include <string.h>
+
+enum { PIECE_WIDTH = NFS3_SKY_WIDTH / NFS3_SKY_PIECES, LAND_ROWS = NFS3_SKY_LAND_END - NFS3_SKY_LAND_TOP };
+
+/* `count` numbers from `at`, past the spaces, commas and comments between them; NULL when the text holds no more */
+static const char *numbers(const char *at, const char *end, int *out, int count)
+{
+    for (int i = 0; i < count;) {
+        if (at >= end) return NULL;
+        if (end - at >= 2 && at[0] == '/' && at[1] == '*') {
+            for (at += 2; end - at >= 2 && !(at[0] == '*' && at[1] == '/'); ++at) { }
+            if (end - at < 2) return NULL;
+            at += 2;
+        } else if (isdigit((unsigned char)*at)) {
+            int v = 0;
+            for (; at < end && isdigit((unsigned char)*at); ++at) v = v > 255 ? v : v * 10 + (*at - '0');
+            out[i++] = v > 255 ? 255 : v;
+        } else {
+            ++at;
+        }
+    }
+    return at;
+}
+
+/* past the comment that holds `words`; NULL when there is none */
+static const char *after(const char *text, const char *end, const char *words)
+{
+    const size_t n = strlen(words);
+    for (const char *at = text; (size_t)(end - at) >= n; ++at) {
+        if (memcmp(at, words, n) != 0) continue;
+        for (at += n; end - at >= 2; ++at)
+            if (at[0] == '*' && at[1] == '/') return at + 2;
+        break;
+    }
+    return NULL;
+}
+
+int nfs3_hrz_sky(const char *text, size_t size, uint8_t top[3], uint8_t base[3])
+{
+    const char *const end = text + size;
+    const char *at = after(text, end, "top of Gourad shaded SKY");
+    int high[3], sides[6];
+    if (at == NULL || numbers(at, end, high, 3) == NULL) return 0;
+    at = after(text, end, "base of Gourad shaded SKY");
+    if (at == NULL || numbers(at, end, sides, 6) == NULL) return 0;
+    for (int c = 0; c < 3; ++c) top[c] = (uint8_t)high[c], base[c] = (uint8_t)((sides[c] + sides[c + 3]) / 2);
+    return 1;
+}
+
+uint8_t *nfs3_sky(const uint8_t *const *pieces, const uint8_t top[3], const uint8_t base[3])
+{
+    uint8_t *sky = malloc((size_t)4 * NFS3_SKY_WIDTH * NFS3_SKY_HEIGHT);
+    for (int y = 0; sky != NULL && y < NFS3_SKY_HEIGHT; ++y) {
+        uint8_t *const row = sky + (size_t)4 * NFS3_SKY_WIDTH * (size_t)y;
+        if (y >= NFS3_SKY_LAND_END) {
+            memcpy(row, row - 4 * NFS3_SKY_WIDTH, (size_t)4 * NFS3_SKY_WIDTH);
+            continue;
+        }
+        const int to_base = y < NFS3_SKY_EYE ? y : NFS3_SKY_EYE;
+        uint8_t shade[4] = { 0, 0, 0, 255 };
+        for (int c = 0; c < 3; ++c) shade[c] = (uint8_t)((top[c] * (NFS3_SKY_EYE - to_base) + base[c] * to_base) / NFS3_SKY_EYE);
+        for (int x = 0; x < NFS3_SKY_WIDTH; ++x) {
+            const uint8_t *colour = shade;
+            if (y >= NFS3_SKY_LAND_TOP) {
+                const int px = x % PIECE_WIDTH * NFS3_SKY_SIDE / PIECE_WIDTH, py = (y - NFS3_SKY_LAND_TOP) * NFS3_SKY_SIDE / LAND_ROWS;
+                /* the picture's last row, which the rows below repeat */
+                const int last = y == NFS3_SKY_LAND_END - 1 ? NFS3_SKY_SIDE - 1 : py;
+                const uint8_t *const p = pieces[x / PIECE_WIDTH] + 4 * (size_t)(last * NFS3_SKY_SIDE + px);
+                if (p[3] != 0) colour = p;
+            }
+            memcpy(row + 4 * x, colour, 4);
+        }
+    }
+    return sky;
+}

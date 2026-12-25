@@ -81,6 +81,14 @@ static int read_land(const char *disc, int number, const double *start, DiscLand
     return ok;
 }
 
+void nfs3_track_name(int number, char *out, size_t cap)
+{
+    static const char *const NAMES[] = { "Hometown", "Redrock Ridge", "Atlantica", "Rocky Pass", "Country Woods", "Lost Canyons", "Aquatica", "Summit",
+                                         "Empire City" };
+    if (number >= 0 && number < (int)(sizeof NAMES / sizeof NAMES[0])) snprintf(out, cap, "NFS III %s", NAMES[number]);
+    else snprintf(out, cap, "NFS III TRK%03d", number);
+}
+
 int nfs3_track_import(const char *disc, int number, const char *donor, const char *data, const char *id, const char *name, const char *piece, int force,
                       ExchangeError *err)
 {
@@ -88,7 +96,7 @@ int nfs3_track_import(const char *disc, int number, const char *donor, const cha
     road_file(number, rel, sizeof rel);
     snprintf(stem, sizeof stem, "N%03d", number);   /* a piece's stem must not begin like the CD's, and "TRK" does */
     snprintf(own_id, sizeof own_id, "nfs3-trk%03d", number);
-    snprintf(own_name, sizeof own_name, "NFS III TRK%03d", number);
+    nfs3_track_name(number, own_name, sizeof own_name);
 
     size_t size = 0;
     uint8_t *col = nfs3_disc_read(disc, rel, &size, err);

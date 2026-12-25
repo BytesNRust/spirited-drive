@@ -322,6 +322,7 @@ static int write_ground(const char *dir, int shapes)
     p = next_u32(p, 2);                          /* the textures: 64 x 64, the four corners; the ground's picture 0 and a lane mark's "lin0" */
     for (int t = 0; t < 2; ++t) {
         p[0] = 64, p[2] = 64;
+        p[45] = t == 0 ? 8 : 0;                  /* the ground's picture stands after the sky's eight */
         static const float CORNERS[8] = { 0, 0, 1, 0, 1, 1, 0, 1 };
         memcpy(p + 8, CORNERS, sizeof CORNERS);  /* the whole picture */
         p[8 + 32 + 4] = (uint8_t)t;              /* a lane mark */
@@ -330,18 +331,46 @@ static int write_ground(const char *dir, int shapes)
     return write_file(dir, "TR02.FRD", d, (size_t)(p - d));
 }
 
-/* its pictures: one of 16-bit pixels, all of GROUND_RGB */
+/* its pictures, 16 bits: the eight of far land the sky starts with (black above, of one colour below), then the ground's, all of GROUND_RGB */
 static int write_pictures(const char *dir)
 {
-    enum { AT = 16 + 8, SIDE = 64, SIZE = AT + 16 + 2 * SIDE * SIDE };
+    enum { PICTURES = 9, SIDE = 64, HEAD = 16 + 8 * PICTURES, ONE = 16 + 2 * SIDE * SIDE, SIZE = HEAD + PICTURES * ONE };
     static uint8_t d[SIZE] = { 'S', 'H', 'P', 'I' };
-    put_u32(d + 4, SIZE), put_u32(d + 8, 1), memcpy(d + 16, "GRND", 4), put_u32(d + 20, AT);
-    d[AT] = 0x7e, d[AT + 4] = SIDE, d[AT + 6] = SIDE;
-    for (int i = 0; i < SIDE * SIDE; ++i) {
-        const int stripe = i % SIDE >= STRIPE_FROM && i % SIDE < STRIPE_TO;
-        d[AT + 16 + 2 * i] = stripe ? 0x00 : 0x1f, d[AT + 17 + 2 * i] = 0xfc;
+    put_u32(d + 4, SIZE), put_u32(d + 8, PICTURES);
+    for (int k = 0; k < PICTURES; ++k) {
+        const int at = HEAD + k * ONE;
+        memcpy(d + 16 + 8 * k, "GRND", 4), put_u32(d + 20 + 8 * k, (uint32_t)at);
+        d[at] = 0x7e, d[at + 4] = SIDE, d[at + 6] = SIDE;
+        for (int i = 0; i < SIDE * SIDE; ++i) {
+            const int stripe = i % SIDE >= STRIPE_FROM && i % SIDE < STRIPE_TO, land = i / SIDE >= SIDE / 2;
+            const unsigned pixel = k == PICTURES - 1 ? (stripe ? 0xfc00u : 0xfc1fu) : (land ? 0x8300u : 0);
+            d[at + 16 + 2 * i] = (uint8_t)pixel, d[at + 17 + 2 * i] = (uint8_t)(pixel >> 8);
+        }
     }
-    return write_file(dir, "TR020.QFS", d, SIZE);
+    static const char HRZ[] = "/* r,g,b value at top of Gourad shaded SKY area */\n120,182,239,\n"
+                              "/* r,g,b values for base of Gourad shaded SKY area */\n223,210,151,\n120,171,204,\n";
+    return write_file(dir, "TR020.QFS", d, SIZE) && write_file(dir, "3TR02.HRZ", (const uint8_t *)HRZ, sizeof HRZ - 1);
+}
+
+/* whether the FAM's horizon is the disc's sky: its colour at the top, its far land under the eye */
+static int check_sky(const char *path)
+{
+    FILE *f = fopen(path, "rb");
+    if (f == NULL) return 0;
+    static uint8_t file[1 << 22];
+    const size_t size = fread(file, 1, sizeof file, f);
+    fclose(f);
+    Chunk root, child;
+    Fsh fsh;
+    FshEntry pal, pic;
+    uint32_t n;
+    uint8_t rgb[768];
+    if (chunk_open(&root, file, size) != CHUNK_OK || chunk_child(&root, FAM_CHILD_HORIZON, &child) != CHUNK_OK || chunk_bitmaps(&child, &fsh) != FSH_OK
+        || fsh_find(&fsh, "!pal", &n) != FSH_OK || fsh_entry(&fsh, n, &pal) != FSH_OK || fsh_palette_rgb(&pal, rgb) != FSH_OK
+        || fsh_find(&fsh, "horz", &n) != FSH_OK || fsh_entry(&fsh, n, &pic) != FSH_OK || pic.width != 1024 || pic.height != 256)
+        return 0;
+    const uint8_t *const top = rgb + 3 * pic.payload[0], *const land = rgb + 3 * pic.payload[(size_t)157 * pic.width + 64];
+    return abs(top[0] - 120) <= 16 && abs(top[1] - 182) <= 16 && abs(top[2] - 239) <= 16 && land[0] <= 16 && abs(land[1] - 192) <= 16 && land[2] <= 16;
 }
 
 static const uint8_t LINE_RGB[3] = { 0, 255, 0 };   /* a lane mark's */
@@ -486,6 +515,7 @@ int main(int argc, char **argv)
     if (argc == 3 && strcmp(argv[1], "--disc") == 0) return write_disc(argv[2], 0);
     if (argc == 3 && strcmp(argv[1], "--town") == 0) return write_disc(argv[2], TOWN_SHAPES);
     if (argc == 3 && strcmp(argv[1], "--hide-high") == 0) return hide_high_models(argv[2]) ? 0 : 1;
+    if (argc == 3 && strcmp(argv[1], "--sky") == 0) return check_sky(argv[2]) ? 0 : 1;
     if (argc == 4 && strcmp(argv[1], "--many") == 0) return check_many(argv[2], argv[3]) ? 0 : 1;
     if (argc == 3 && strcmp(argv[1], "--raised") == 0) return check_raised(argv[2]) ? 0 : 1;
     if (argc == 3 && strcmp(argv[1], "--dressed") == 0) return check_dressed(argv[2]) ? 0 : 1;

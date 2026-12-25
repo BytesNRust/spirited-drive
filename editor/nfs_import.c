@@ -37,7 +37,7 @@ static int lay_out(int game, const char *raw, int number, const char *donor, Fil
     nfs_project_id(game, number, id, sizeof id);
     snprintf(stem, sizeof stem, "%c%03d", game == NFS_II ? 'S' : 'N', number);   /* the pieces' stems (studio/nfs2_track.c, nfs3_track.c) */
     if (game == NFS_II) snprintf(label, sizeof label, "NFS II TR%02d", number);
-    else snprintf(label, sizeof label, "NFS III TRK%03d", number);
+    else nfs3_track_name(number, label, sizeof label);
     Tri tri;
     int ok = fsio_read_tree(raw, &piece, &err) || refuse(why, why_cap, err.message, "");
     if (ok) {

@@ -22,7 +22,7 @@ run "source:nfs3:disc,$tab,ui-click:nfstrk_row_0,ui-click:nfstrk_go,patience:120
 grep -q "1 track imported" "$work/log" || fail "the status bar says what came in: $(tail -5 "$work/log")"
 project="$work/ws/tracks/nfs3-trk002"
 ini="$project/project.ini"
-grep -qx "name=NFS III TRK002" "$ini" 2>/dev/null || fail "no project of the track: $(ls -R "$work/ws" 2>&1 | head)"
+grep -qx "name=NFS III Atlantica" "$ini" 2>/dev/null || fail "no project of the track: $(ls -R "$work/ws" 2>&1 | head)"
 grep -qx "kind=circuit" "$ini" && grep -qx "base=AL" "$ini" || fail "a circuit over the donor: $(cat "$ini" 2>&1)"
 [ -f "$project/piece/SIMDATA/MISC/N0021.TRI" ] && [ -f "$project/piece/card.png" ] || fail "the road and the card picture: $(ls -R "$project" 2>&1 | head -20)"
 ls "$work/ws/tracks" | grep -q "making\|raw" && fail "a temporary folder was left"
