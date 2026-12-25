@@ -121,6 +121,14 @@ for y in (5, 20, 42, 60, 78):
         sys.exit(f"row {y} of the stretched header varies by {spread}")
 EOF
 
+# the page's big name ends before the page's panel, which is drawn over it: EDITIONS is wider than the menu at the full size
+for size in 960x640 640x480 1800x700; do
+    "$content" --data "$work" --user "$work/player" --frames 3 --click "size:$size" --click page_editions > "$work/out" 2>&1 || fail "the Manager did not run"
+    ends=$(sed -n 's/^heading ends: //p' "$work/out" | tail -1)
+    starts=$(sed -n 's/^panel starts: //p' "$work/out" | tail -1)
+    [ -n "$ends" ] && [ -n "$starts" ] && [ "$ends" -le "$starts" ] || fail "at $size the page's name ends at $ends, under the panel that starts at $starts"
+done
+
 # the Mods page says where mods are used
 "$content" --data "$work" --user "$work/player" --frames 3 --click page_installed > "$work/out" 2>&1 || fail "the Manager did not run"
 has "mods note: Mods are used in Restomod's editions; Stock and Restored load none."

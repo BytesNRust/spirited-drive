@@ -28,13 +28,14 @@ static void arg_checks(void)
     CatalogueSource s = { "p", (const uint8_t (*)[CATALOGUE_KEY_SIZE])pub, 1, "http://127.0.0.1:1/", 0, NULL };
     static CatalogueCurl c;
     CHECK(catalogue_get_args(&s, ADDRESS, ADDRESS "t/f.zip", 100, 7, &c));
-    int proto = 0, redir = 0, q_first = 0, size = 0, time = 0, last = 0;
+    int proto = 0, redir = 0, q_first = 0, size = 0, time = 0, http1 = 0, last = 0;
     for (int i = 0; c.argv[i] != NULL; i++) {
         if (strcmp(c.argv[i], "--proto") == 0) proto = strcmp(c.argv[i + 1], "=https") == 0;
         if (strcmp(c.argv[i], "--proto-redir") == 0) redir = strcmp(c.argv[i + 1], "=https") == 0;
         if (i == 1) q_first = strcmp(c.argv[i], "-q") == 0;
         if (strcmp(c.argv[i], "--max-filesize") == 0) size = strcmp(c.argv[i + 1], "100") == 0;
         if (strcmp(c.argv[i], "--max-time") == 0) time = strcmp(c.argv[i + 1], "7") == 0;
+        if (strcmp(c.argv[i], "--http1.1") == 0) http1 = 1;
         last = i;
     }
 #ifdef TNFS_CATALOGUE_TEST
@@ -45,6 +46,7 @@ static void arg_checks(void)
     CHECK(strcmp(c.argv[last], ADDRESS "t/f.zip") == 0);
 #endif
     CHECK(q_first && size && time);
+    CHECK(http1);   /* over HTTP/2 macOS's curl ends a 404 with 56, not 22, and the page would not say it is the server's answer */
     CHECK(!catalogue_get_args(&s, ADDRESS, "https://example.com/f.zip", 100, 7, &c));   /* not the catalogue's */
     CHECK(!catalogue_get_args(&s, ADDRESS, "file:///etc/passwd", 100, 7, &c));
     CHECK(!catalogue_get_args(&s, ADDRESS, MOVED "t/f.zip", 100, 7, &c));

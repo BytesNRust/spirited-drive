@@ -625,6 +625,8 @@ int main(int argc, char **argv)
             {
                 float x, y, w, h;
                 if (ui_probe_find("play", &x, &y, &w, &h)) printf("play button: %.0f|%.0f|%.0f|%.0f\n", x, y, w, h);
+                if (ui_probe_find("heading", &x, &y, &w, &h)) printf("heading ends: %.0f\n", x + w);
+                if (ui_probe_find("body", &x, &y, &w, &h)) printf("panel starts: %.0f\n", x);
                 if (ui_probe_find("report_link", &x, &y, &w, &h)) printf("report link: %.0f|%.0f|%.0f|%.0f\n", x, y, w, h);
             }
             if (m.message[0] != '\0') printf("message: %s\n", m.message);
