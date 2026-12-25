@@ -118,7 +118,7 @@ int32_t record_cheat_draw_before(int cheats, int32_t right, int32_t row_y, int32
 int record_field_lines(RecordMarks m, char *first, char *second, int size)
 {
     static const char *const POLICE[4] = { NULL, "NO COPS", "PURSUIT", NULL };
-    static const char *const TRAFFIC[4] = { NULL, "LESS CARS", "NO CARS", NULL };
+    static const char *const TRAFFIC[4] = { NULL, "LESS CARS", "NO CARS", "MORE CARS" };
     const int known = (m.weather & RECORD_MARK_KNOWN) != 0;
     const char *police = known ? POLICE[(m.weather & RECORD_WEATHER_POLICE) >> RECORD_WEATHER_POLICE_SHIFT] : NULL;
     const char *traffic = known ? TRAFFIC[(m.time & RECORD_TIME_TRAFFIC) >> RECORD_TIME_TRAFFIC_SHIFT] : NULL;

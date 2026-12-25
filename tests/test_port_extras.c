@@ -88,7 +88,7 @@ static void test_defaults(void)
     CHECK_EQ_INT(d.movies_wide, 1);     /* the movies fill a wide screen */
 }
 
-/* traffic_amount 0 Original (the default), 1 Less, 2 None; no_police 0 (the default) or 1: written and read back; another value keeps the default */
+/* traffic_amount 0 Original (the default), 1 Less, 2 None, 3 More; no_police 0 (the default) or 1: written and read back; another value keeps the default */
 static void test_traffic_and_police_keys(void)
 {
     CHECK_EQ_INT(port_extras_defaults().traffic_amount, 0);
@@ -107,7 +107,9 @@ static void test_traffic_and_police_keys(void)
     text = "pursuit=1\n";   /* 0.20.0 ships without Pursuit: a file that chose it races the original's police */
     CHECK_EQ_INT(port_extras_parse(text, strlen(text)).pursuit, 0);
     CHECK_EQ_INT(port_extras_parse(text, strlen(text)).no_police, 0);
-    text = "traffic_amount=3\n";
+    text = "traffic_amount=3\n";   /* More */
+    CHECK_EQ_INT(port_extras_parse(text, strlen(text)).traffic_amount, 3);
+    text = "traffic_amount=4\n";
     CHECK_EQ_INT(port_extras_parse(text, strlen(text)).traffic_amount, 0);
 }
 
