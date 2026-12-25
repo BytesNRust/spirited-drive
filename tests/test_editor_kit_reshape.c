@@ -93,6 +93,12 @@ int main(int argc, char **argv)
     CHECK(strstr(list_text(kit), "cut\t") == NULL);
     kit_road_history_free(&history);
 
+    /* where the road nears what a reshape refuses: three nodes 5 m apart on a straight, on a curve of 30 m, on one of 22 m; nodes over 9.8 m apart */
+    CHECK(kit_road_limit(0, 0, 0, 5, 0, 10) == KIT_ROAD_EASY);
+    CHECK(kit_road_limit(30, 0, 30 * cos(1.0 / 6), 30 * sin(1.0 / 6), 30 * cos(2.0 / 6), 30 * sin(2.0 / 6)) == KIT_ROAD_TIGHT);
+    CHECK(kit_road_limit(22, 0, 22 * cos(5.0 / 22), 22 * sin(5.0 / 22), 22 * cos(10.0 / 22), 22 * sin(10.0 / 22)) == KIT_ROAD_LIMIT);
+    CHECK(kit_road_limit(0, 0, 0, 9.9, 0, 19.8) == KIT_ROAD_LIMIT);
+
     /* the road's points (kit_points.h): handles on its nodes, one every 16 and one on the last; a point dragged reshapes between its neighbours */
     KitPoints points;
     CHECK(kit_points_load(kit, 1, &points, why, sizeof why));

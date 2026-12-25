@@ -30,6 +30,11 @@ int kit_points_move(const char *kit, int stage, int i, double dx, double dz, Kit
 int kit_points_insert(const char *kit, int stage, int i, KitRoadHistory *history, char *why, size_t cap);
 int kit_points_remove(const char *kit, int stage, int i, KitRoadHistory *history, char *why, size_t cap);
 
+/* How near the road through three neighbouring nodes is to what a reshape refuses (road_reshape.h): LIMIT at about the tightest curve or the node
+ * spacing's ends, TIGHT on a curve under 43 m of radius. */
+enum { KIT_ROAD_EASY, KIT_ROAD_TIGHT, KIT_ROAD_LIMIT };
+int kit_road_limit(double ax, double az, double bx, double bz, double cx, double cz);
+
 #ifdef __cplusplus
 }
 #endif
