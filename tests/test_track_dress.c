@@ -421,6 +421,20 @@ static void test_lay(void)
     CHECK(out[4 * ((H - 1) * W) + 1] == 0 && out[1] == SH - 1);
 }
 
+/* a disc's picture smaller than the game's is drawn out smoothly, not by doubling its texels into blocks */
+static void test_lay_smooth(void)
+{
+    enum { SW = 2, SH = 2, W = 16, H = 16 };
+    static const uint8_t src[4 * SW * SH] = { 0, 0, 0, 255, 200, 0, 0, 255,
+                                              0, 100, 0, 255, 200, 100, 0, 255 };
+    uint8_t out[4 * W * H];
+    track_dress_lay(src, SW, SH, NULL, 1, 0, out, W, H);
+    CHECK(out[4 * ((H - 1) * W)] == 0 && out[0] == 200);   /* the edges keep the disc's own values */
+    for (int y = 1; y < H; ++y) CHECK(out[4 * ((y - 1) * W)] >= out[4 * (y * W)] && out[4 * ((y - 1) * W)] - out[4 * (y * W)] <= 30);
+    for (int x = 1; x < W; ++x) CHECK(abs(out[4 * x + 1] - out[4 * (x - 1) + 1]) <= 15);
+    CHECK(out[3] == 255);
+}
+
 /* a line a few centimetres over is the same paint: its picture is made once */
 static void test_alike(void)
 {
@@ -447,6 +461,7 @@ int main(void)
     test_leave_fences();
     test_lane_marks();
     test_lay();
+    test_lay_smooth();
     test_alike();
     test_fences();
     test_tall_walls();

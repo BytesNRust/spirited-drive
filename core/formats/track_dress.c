@@ -178,6 +178,19 @@ static int covered(const uint8_t a[TRACK_DRESS_ACROSS], const uint8_t b[TRACK_DR
 
 int track_dress_alike(const uint8_t a[TRACK_DRESS_ACROSS], const uint8_t b[TRACK_DRESS_ACROSS]) { return covered(a, b) && covered(b, a); }
 
+/* the picture at (x, y), texels from the first one's middle, between the four around it: a disc's small picture drawn out without blocks */
+static void sample(const uint8_t *src, int sw, int sh, double x, double y, uint8_t out[4])
+{
+    const double cx = x <= 0 ? 0 : x >= sw - 1 ? sw - 1 : x, cy = y <= 0 ? 0 : y >= sh - 1 ? sh - 1 : y;
+    const int x0 = (int)cx, y0 = (int)cy, x1 = x0 < sw - 1 ? x0 + 1 : x0, y1 = y0 < sh - 1 ? y0 + 1 : y0;
+    const double fx = cx - x0, fy = cy - y0;
+    for (int k = 0; k < 4; ++k) {
+        const double top = (1 - fx) * src[4 * ((size_t)y0 * sw + x0) + k] + fx * src[4 * ((size_t)y0 * sw + x1) + k];
+        const double low = (1 - fx) * src[4 * ((size_t)y1 * sw + x0) + k] + fx * src[4 * ((size_t)y1 * sw + x1) + k];
+        out[k] = (uint8_t)((1 - fy) * top + fy * low + 0.5);
+    }
+}
+
 void track_dress_lay(const uint8_t *src, int sw, int sh, const float uv[8], int repeats, int inward, uint8_t *out, int w, int h)
 {
     static const float WHOLE[8] = { 0, 0, 1, 0, 1, 1, 0, 1 };
@@ -190,9 +203,7 @@ void track_dress_lay(const uint8_t *src, int sw, int sh, const float uv[8], int 
             double at[2];
             for (int k = 0; k < 2; ++k)
                 at[k] = (1 - v) * ((1 - s) * uv[k] + s * uv[2 + k]) + v * ((1 - s) * uv[6 + k] + s * uv[4 + k]);
-            const int sx = at[0] <= 0 ? 0 : at[0] * sw >= sw - 1 ? sw - 1 : (int)(at[0] * sw);
-            const int sy = at[1] <= 0 ? 0 : at[1] * sh >= sh - 1 ? sh - 1 : (int)(at[1] * sh);
-            memcpy(out + 4 * ((size_t)y * w + x), src + 4 * ((size_t)sy * sw + sx), 4);
+            sample(src, sw, sh, at[0] * sw - 0.5, at[1] * sh - 0.5, out + 4 * ((size_t)y * w + x));
         }
     }
 }
