@@ -181,16 +181,14 @@ void own_plus_text(void *ctx, int32_t style_id, const char *text, int32_t x, int
 void own_plus_text_scaled(void *ctx, int32_t style_id, const char *text, int32_t x, int32_t y, int32_t num, int32_t den)
 {
     (void)ctx;
-    text_build_styles_from(own_palette);
-    text_select((TextStyle)style_id);
-    text_draw_smooth(text, x, y, num, den);
+    own_row_text_draw(own_palette, style_id, text, x, y, num, den);
 }
 
 /* port: a small note over the Graphics-style background, at the kit's note size (ui_note) */
 static void own_note_draw(void *ctx, uint32_t colour, const char *text, int x, int y, int num, int den)
 {
     (void)colour;
-    glue_plus_text_scaled(ctx, 0, text, x, y, num, den);
+    own_plus_text_scaled(ctx, 0, text, x, y, num, den);
 }
 
 void cg_own_note_text(void *ctx, const char *text, int32_t x, int32_t y)
@@ -244,9 +242,7 @@ void own_title_text(void *ctx, const char *text, int32_t x, int32_t y)
 void cg_own_subtitle_text(void *ctx, const char *text, int32_t x, int32_t y)
 {
     (void)ctx;
-    text_build_styles_from(own_palette);
-    text_select(TEXT_RED);
-    text_draw_smooth(text, x, y, 1, 1);
+    own_row_text_draw(own_palette, TEXT_RED, text, x, y, 1, 1);
 }
 
 /* a group's header as the credits draw theirs ("EA Seattle"), at their size: about 2/3 of the game's text */
@@ -262,16 +258,14 @@ void own_panel_text(void *ctx, int32_t style_id, const char *text, int32_t x, in
     (void)ctx;
     /* the styles from the background that is showing: they are a ramp matched to it, and the last ones were built
      * for another screen's palette */
-    own_row_text_draw(own_palette, style_id, text, x, y);
+    own_row_text_draw(own_palette, style_id, text, x, y, 1, 1);
 }
 
 /* the same at three quarters: the EXTRAS screen's lines that explain and warn under a row */
 void own_panel_small_text(void *ctx, int32_t style_id, const char *text, int32_t x, int32_t y)
 {
     (void)ctx;
-    text_build_styles_from(own_palette);
-    text_select((TextStyle)style_id);
-    text_draw_smooth(text, x, y + 2, 3, 4);
+    own_row_text_draw(own_palette, style_id, text, x, y + 2, 3, 4);
 }
 
 /* the triangle as own_panel_text draws a word: in the styles of the background that is showing */

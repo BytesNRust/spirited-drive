@@ -30,7 +30,8 @@ element). **Status (reviewed 2026-12-03):** E1 (CONTENT title with the CD's lett
 | styles | cream `E8D3B7`, yellow `FFCE06`, red `FF0606`, white, dim `8C8273`; on screen (256-colour palette) they come out **cream (220,204,180)**, **yellow (252,204,0)** | `game/sys/text.h:11-17`; measured on `uikit-src-*` |
 | burnt-in title red | (238,0,0) body, (222,0,0) inner shadow | measured (`cd-options`, `ours-customize`: 238,8,8) |
 | table header red | (220,0,0) | measured (`cd-best-times` and `ours-best-times`, identical) |
-| text shadow | black at +2,+2 | `game/sys/text.h:30` (`text_draw_shadowed`) |
+| text shadow | the CD's rows, values and small print: soft, down-right, reach 8 px plus a hard edge | `text_draw_item` (`game/sys/text.c`, `text_soft_item_shadow` in `text_soft.h`); our pages draw through `own_row_text_draw` |
+| header shadow | hard black, 1 px down-right (the CD's credits headers have no soft shadow) | `text_draw_header` (`game/sys/text.c`) |
 | the CD's titles | **are a drawing burnt into the background**, not font; ours are cropped from that drawing (`title_art`) and painted with `text_draw_mask` | `title_art.h:1-8` |
 
 ## 2. Catalogue (reference = the CD; our screens in parentheses)

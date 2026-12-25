@@ -56,16 +56,23 @@ int main(void)
     make_palette();
 
     memset(canvas, BACK, sizeof canvas);
-    own_row_text_draw(pal, TEXT_CREAM, "HORN", X, Y);
+    own_row_text_draw(pal, TEXT_CREAM, "HORN", X, Y, 1, 1);
     int deep = 0;
     for (int y = Y + INK_BOTTOM + 4; y < H; y++) deep += touched(y);
     CHECK(deep > 10);   /* the soft shadow reaches past the hard edge's two pixels */
     static uint8_t alone[W * H];
     memcpy(alone, canvas, sizeof canvas);
 
-    own_row_text_draw(pal, TEXT_CREAM, "CAMERA", X, Y + PITCH);
+    own_row_text_draw(pal, TEXT_CREAM, "CAMERA", X, Y + PITCH, 1, 1);
     int lost = 0;
     for (size_t i = 0; i < sizeof canvas; i++) lost += alone[i] != BACK && canvas[i] == BACK;
     CHECK_EQ_INT(lost, 0);   /* the row below puts no background back over this one */
+
+    /* a small explanatory line, at three quarters: the CD's small print casts the soft shadow too */
+    memset(canvas, BACK, sizeof canvas);
+    own_row_text_draw(pal, TEXT_CREAM, "HORN", X, Y, 3, 4);
+    deep = 0;
+    for (int y = Y + INK_BOTTOM * 3 / 4 + 4; y < H; y++) deep += touched(y);
+    CHECK(deep > 10);
     return TEST_REPORT();
 }
