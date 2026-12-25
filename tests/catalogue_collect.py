@@ -42,10 +42,14 @@ def openssl():
     for name in (os.environ.get("OPENSSL"), "openssl", "/usr/local/bin/openssl", "/opt/homebrew/bin/openssl"):
         if not name:
             continue
-        try:
-            p = subprocess.run([name, "genpkey", "-algorithm", "ed25519"], capture_output=True)
-        except OSError:
-            continue
+        with tempfile.TemporaryDirectory() as temp:   # it signs, as the script does: 1.1.1 makes the key and has no -rawin
+            key = os.path.join(temp, "key.pem")
+            try:
+                p = subprocess.run([name, "genpkey", "-algorithm", "ed25519", "-out", key], capture_output=True)
+                if p.returncode == 0:
+                    p = subprocess.run([name, "pkeyutl", "-sign", "-rawin", "-inkey", key, "-in", key], capture_output=True)
+            except OSError:
+                continue
         if p.returncode == 0:
             return name
     return ""
@@ -114,6 +118,16 @@ def publishing(root, workspace, run):
     code, text = go("--for-publishing", "first")
     check(code == 0 and "[withdrawn]" in index() and "version=1.1\n" in index() and "serial=4\n" in index(), "a new version after a withdrawal", text)
 
+    # the emergency index cannot be made (a file in its folder's place): the folder stays as it was
+    spare, before, kept = os.path.join(ready, "emergency"), index(), held()
+    os.rename(spare, spare + ".aside")
+    with open(spare, "w") as f:
+        f.write("in the way")
+    code, text = go("--withdraw", "second", "a test")
+    check(code != 0 and index() == before and held() == kept, "a failed emergency index leaves the index and the published zips", text + index())
+    os.remove(spare)
+    os.rename(spare + ".aside", spare)
+
     # a run cut before it wrote releases.txt: the zip still published says what the release holds
     os.remove(os.path.join(ready, "releases.txt"))
     before = index()
@@ -173,16 +187,21 @@ def publishing(root, workspace, run):
         v = subprocess.run([ssl, "pkeyutl", "-verify", "-rawin", "-pubin", "-inkey", public, "-sigfile", raw, "-in", os.path.join(ready, "index.txt")],
                            capture_output=True)
         check(v.returncode == 0, "it signs the index's exact bytes")
-    # one command: no OPENSSL said, and the PATH's first openssl cannot sign; both indexes are signed
+    # one command: no OPENSSL said, and the PATH's first openssls cannot sign; both indexes are signed
     weak = os.path.join(root, "weak")
     os.makedirs(weak)
     with open(os.path.join(weak, "openssl"), "w") as f:
         f.write("#!/bin/sh\nexit 1\n")
     os.chmod(os.path.join(weak, "openssl"), 0o755)
+    old_ssl = os.path.join(root, "no-rawin")   # as 1.1.1: makes Ed25519 keys and has no pkeyutl -rawin
+    os.makedirs(old_ssl)
+    with open(os.path.join(old_ssl, "openssl"), "w") as f:
+        f.write('#!/bin/sh\ncase " $* " in *" -rawin "*) echo "Option unknown option -rawin" >&2; exit 1;; esac\nexec "%s" "$@"\n' % shutil.which(ssl))
+    os.chmod(os.path.join(old_ssl, "openssl"), 0o755)
     for old in ("index.sig", os.path.join("emergency", "index.sig")):
         if os.path.exists(os.path.join(ready, old)):
             os.remove(os.path.join(ready, old))
-    env = dict(os.environ, CATALOGUE_ANY_KEY="1", PATH=os.pathsep.join((weak, os.path.dirname(shutil.which(ssl)), "/usr/bin", "/bin")))
+    env = dict(os.environ, CATALOGUE_ANY_KEY="1", PATH=os.pathsep.join((weak, old_ssl, os.path.dirname(shutil.which(ssl)), "/usr/bin", "/bin")))
     env.pop("OPENSSL", None)
     p = subprocess.run(sign, capture_output=True, text=True, env=env)
     signatures = [os.path.join(ready, "index.sig"), os.path.join(ready, "emergency", "index.sig")]
