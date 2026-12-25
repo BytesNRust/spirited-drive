@@ -649,6 +649,26 @@ Nfs2Dress *nfs2_dress_new(const char *disc, int number, const Nfs3Frd *quads, co
     return d;
 }
 
+/* the day's cloud noise of the track's SKY.FSH (RGBA, malloc'd), NULL when it has none: a clear sky */
+static uint8_t *nfs3_own_clouds(const char *disc, int number)
+{
+    char rel[64];
+    snprintf(rel, sizeof rel, "GAMEDATA/TRACKS/TRK%03d/SKY.FSH", number);
+    size_t size = 0;
+    ExchangeError none = {{0}};
+    uint8_t *file = nfs3_disc_read(disc, rel, &size, &none), *clouds = NULL;
+    Fsh fsh;
+    FshEntry e;
+    uint32_t n = 0;
+    if (file != NULL && fsh_open(&fsh, file, size) == FSH_OK && fsh_find(&fsh, "CLDD", &n) == FSH_OK && fsh_entry(&fsh, n, &e) == FSH_OK &&
+        e.type == LINE_PICTURE && e.width == NFS3_SKY_SIDE && e.height == NFS3_SKY_SIDE && e.payload_size >= (size_t)4 * NFS3_SKY_SIDE * NFS3_SKY_SIDE &&
+        (clouds = malloc((size_t)4 * NFS3_SKY_SIDE * NFS3_SKY_SIDE)) != NULL)
+        for (size_t p = 0; p < (size_t)NFS3_SKY_SIDE * NFS3_SKY_SIDE; ++p)
+            for (int c = 0; c < 4; ++c) clouds[4 * p + (size_t)c] = e.payload[4 * p + (size_t)(c < 3 ? 2 - c : 3)];
+    free(file);
+    return clouds;
+}
+
 /* NFS III's sky (formats/nfs3_sky.h): its .QFS's first pictures over its .HRZ's colours; NULL when the disc lacks either: the donor's sky stays */
 static uint8_t *nfs3_own_sky(const Nfs2Pictures *art, const char *disc, int number)
 {
@@ -662,7 +682,11 @@ static uint8_t *nfs3_own_sky(const Nfs2Pictures *art, const char *disc, int numb
         uint32_t width = 0, height = 0;
         ok = nfs2_picture_at(art, k, &width, &height, &pieces[k], &none) && width == NFS3_SKY_SIDE && height == NFS3_SKY_SIDE;
     }
-    if (ok) sky = nfs3_sky((const uint8_t *const *)pieces, top, base);
+    if (ok) {
+        uint8_t *clouds = nfs3_own_clouds(disc, number);
+        sky = nfs3_sky((const uint8_t *const *)pieces, top, base, clouds);
+        free(clouds);
+    }
     for (int k = 0; k < NFS3_SKY_PIECES; ++k) free(pieces[k]);
     free(hrz);
     return sky;

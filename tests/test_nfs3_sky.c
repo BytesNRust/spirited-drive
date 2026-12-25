@@ -35,7 +35,7 @@ static void test_picture(void)
         pieces[k] = art[k];
     }
     static const uint8_t top[3] = { 10, 20, 200 }, base[3] = { 250, 240, 100 };
-    uint8_t *sky = nfs3_sky(pieces, top, base);
+    uint8_t *sky = nfs3_sky(pieces, top, base, NULL);
     CHECK(sky != NULL);
     if (sky == NULL) return;
     CHECK(at(sky, 0, 0)[0] == 10 && at(sky, 0, 0)[2] == 200 && at(sky, 0, 0)[3] == 255);
@@ -47,8 +47,27 @@ static void test_picture(void)
     free(sky);
 }
 
+/* the disc's cloud noise, over the sky only: nothing where it is dark, towards white where it is bright, gone by the eye's level */
+static void test_clouds(void)
+{
+    static uint8_t art[4 * NFS3_SKY_SIDE * NFS3_SKY_SIDE], dark[4 * NFS3_SKY_SIDE * NFS3_SKY_SIDE], bright[4 * NFS3_SKY_SIDE * NFS3_SKY_SIDE];
+    const uint8_t *pieces[NFS3_SKY_PIECES];
+    for (int k = 0; k < NFS3_SKY_PIECES; ++k) pieces[k] = art;   /* see-through: no land */
+    memset(bright, 255, sizeof bright);
+    static const uint8_t top[3] = { 10, 20, 200 }, base[3] = { 100, 120, 140 };
+    uint8_t *clear = nfs3_sky(pieces, top, base, NULL), *none = nfs3_sky(pieces, top, base, dark), *full = nfs3_sky(pieces, top, base, bright);
+    CHECK(clear != NULL && none != NULL && full != NULL);
+    if (clear != NULL && none != NULL && full != NULL) {
+        CHECK(memcmp(clear, none, (size_t)4 * NFS3_SKY_WIDTH * NFS3_SKY_HEIGHT) == 0);
+        CHECK(at(full, 300, 20)[0] > 200 && at(full, 300, 20)[2] > 200);
+        CHECK_EQ_INT(at(full, 300, NFS3_SKY_EYE)[0], at(clear, 300, NFS3_SKY_EYE)[0]);
+    }
+    free(clear), free(none), free(full);
+}
+
 int main(void)
 {
+    test_clouds();
     test_colours();
     test_picture();
     return TEST_REPORT();

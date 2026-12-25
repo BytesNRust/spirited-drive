@@ -352,6 +352,17 @@ static int write_pictures(const char *dir)
     return write_file(dir, "TR020.QFS", d, SIZE) && write_file(dir, "3TR02.HRZ", (const uint8_t *)HRZ, sizeof HRZ - 1);
 }
 
+/* its cloud noise, "CLDD" of SKY.FSH: 64 x 64 of 32 bits, the upper half white and the lower black */
+static int write_clouds(const char *dir)
+{
+    enum { AT = 16 + 8, SIDE = 64, SIZE = AT + 16 + 4 * SIDE * SIDE };
+    static uint8_t d[SIZE] = { 'S', 'H', 'P', 'I' };
+    put_u32(d + 4, SIZE), put_u32(d + 8, 1), memcpy(d + 16, "CLDD", 4), put_u32(d + 20, AT);
+    d[AT] = 0x7d, d[AT + 4] = SIDE, d[AT + 6] = SIDE;
+    for (int i = 0; i < SIDE * SIDE; ++i) memset(d + AT + 16 + 4 * i, i < SIDE * SIDE / 2 ? 255 : 0, 3), d[AT + 16 + 4 * i + 3] = 255;
+    return write_file(dir, "SKY.FSH", d, SIZE);
+}
+
 /* whether the FAM's horizon is the disc's sky: its colour at the top, its far land under the eye */
 static int check_sky(const char *path)
 {
@@ -369,8 +380,14 @@ static int check_sky(const char *path)
         || fsh_find(&fsh, "!pal", &n) != FSH_OK || fsh_entry(&fsh, n, &pal) != FSH_OK || fsh_palette_rgb(&pal, rgb) != FSH_OK
         || fsh_find(&fsh, "horz", &n) != FSH_OK || fsh_entry(&fsh, n, &pic) != FSH_OK || pic.width != 1024 || pic.height != 256)
         return 0;
-    const uint8_t *const top = rgb + 3 * pic.payload[0], *const land = rgb + 3 * pic.payload[(size_t)157 * pic.width + 64];
-    return abs(top[0] - 120) <= 16 && abs(top[1] - 182) <= 16 && abs(top[2] - 239) <= 16 && land[0] <= 16 && abs(land[1] - 192) <= 16 && land[2] <= 16;
+    const uint8_t *const land = rgb + 3 * pic.payload[(size_t)157 * pic.width + 64];
+    int clear = 0, cloud = 0;   /* along a row high in the sky: the colour of its top, and white clouds */
+    for (int x = 0; x < 1024; ++x) {
+        const uint8_t *const c = rgb + 3 * pic.payload[(size_t)20 * pic.width + x];
+        clear += c[0] <= 160;
+        cloud += c[0] >= 200;
+    }
+    return clear > 0 && cloud > 0 && land[0] <= 16 && abs(land[1] - 192) <= 16 && land[2] <= 16;
 }
 
 static const uint8_t LINE_RGB[3] = { 0, 255, 0 };   /* a lane mark's */
@@ -505,7 +522,7 @@ static int write_disc(const char *dir, int shapes)
 {
     size_t size = 0;
     uint8_t *d = circle(0, &size);
-    const int ok = write_file(dir, "TR02.COL", d, size) && write_ground(dir, shapes) && write_pictures(dir) && write_lines(dir);
+    const int ok = write_file(dir, "TR02.COL", d, size) && write_ground(dir, shapes) && write_pictures(dir) && write_clouds(dir) && write_lines(dir);
     free(d);
     return ok ? 0 : 1;
 }

@@ -16,7 +16,8 @@ enum {
 /* 1 with the colour at the top of the sky and the colour at eye level (the middle of the sun's side and the far one) of a .HRZ; 0 when it has none */
 int nfs3_hrz_sky(const char *text, size_t size, uint8_t top[3], uint8_t base[3]);
 
-/* NFS3_SKY_WIDTH x NFS3_SKY_HEIGHT RGBA (malloc'd), NULL when out of memory. `pieces`: NFS3_SKY_PIECES pictures, NFS3_SKY_SIDE square RGBA */
-uint8_t *nfs3_sky(const uint8_t *const *pieces, const uint8_t top[3], const uint8_t base[3]);
+/* NFS3_SKY_WIDTH x NFS3_SKY_HEIGHT RGBA (malloc'd), NULL when out of memory. `pieces`: NFS3_SKY_PIECES pictures, NFS3_SKY_SIDE square RGBA; `clouds`: one more, the
+ * disc's cloud noise (grey), or NULL for a clear sky */
+uint8_t *nfs3_sky(const uint8_t *const *pieces, const uint8_t top[3], const uint8_t base[3], const uint8_t *clouds);
 
 #endif
