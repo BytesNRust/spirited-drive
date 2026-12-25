@@ -17,6 +17,9 @@ void key_latch_pump(uint32_t now_ms);
 bool key_latch_down(int key);
 /* a sim step has read the keys: every latch has one step less */
 void key_latch_step(void);
+/* a menu has read a key: the taps latched now let go at the next pump, and from there a key is down only while it is held (a menu repeats a key still down after a slow
+ * frame, and one tap was up to KEY_LATCH_PUMPS keys to it). Until that pump they stay down for a second reader of the same poll (the typed cheats). The take below stays */
+void key_latch_read(void);
 /* a reader that looks only when its frame is drawn (the HUD) asks whether the key was pressed since it last asked: the latch above is spent by the sim's steps, a slow
  * frame runs several before the draw, and a tap shorter than that is up again by the time it looks. The press waits for its reader for KEY_LATCH_TAKE_MS (by the
  * time of the pumps, not their count: the race loop pumps about every millisecond while idle); asking takes it. The expiry only bounds how late a press is found. What keeps a

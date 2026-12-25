@@ -89,6 +89,21 @@ static void test_a_press_outlasts_many_pumps(void)
     CHECK(key_latch_take(80));
 }
 
+/* a menu has read the tap: still down for the poll's other readers, up from the next pump; the late reader's take stays, and a new press latches again */
+static void test_a_menus_read_spends_the_tap(void)
+{
+    key_latch_clear();
+    key_latch_pump(20000);   /* its own clock: the take below is by time */
+    key_latch_press(80);
+    key_latch_read();
+    CHECK(key_latch_down(80));
+    key_latch_pump(20001);
+    CHECK(!key_latch_down(80));
+    CHECK(key_latch_take(80));
+    key_latch_press(80);
+    CHECK(key_latch_down(80));
+}
+
 int main(void)
 {
     test_tap_lasts_two_steps();
@@ -98,5 +113,6 @@ int main(void)
     test_take_finds_a_spent_tap_once();
     test_an_untaken_press_expires();
     test_a_press_outlasts_many_pumps();
+    test_a_menus_read_spends_the_tap();
     return TEST_REPORT();
 }

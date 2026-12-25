@@ -1,6 +1,7 @@
 #include "game/sys/input.h"
 
 #include "game/sys/hot_key.h"
+#include "game/sys/key_latch.h"
 #include "game/sys/page_keys.h"
 #include "game/sys/port_settings.h"
 #include "game/sys/pointer.h"
@@ -136,6 +137,7 @@ static int swallowed_key;  /* a key a screen ended on: read as nothing until it 
 int input_get_key(void)
 {
     const int key = read_key();
+    if (key != 0) key_latch_read();   /* port: a tap is one key to a menu, however slow its frames */
     if (swallowed_key != 0) {
         if (key == swallowed_key) return 0;
         swallowed_key = 0;
