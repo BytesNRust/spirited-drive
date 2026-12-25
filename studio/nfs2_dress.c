@@ -26,7 +26,10 @@ enum {
     FENCE_BANK = 10, BANKS_FENCED = FENCE_BANK + 2,   /* the fence byte's slots 0..3 are bank 10's C and bank 11's A, B, C */
     BILLBOARDS_MOST = 24, BILLBOARD_SIDE = 64,
     LINES = 10, PAINTED_MOST = 512,   /* NFS III's lane marks "lin0".."lin9"; the ground's pictures made with them */
-    LINE_PICTURE = 0x7d   /* 32 bits a pixel: blue, green, red, alpha */
+    LINE_PICTURE = 0x7d,   /* 32 bits a pixel: blue, green, red, alpha */
+    /* the sky: the .QFS's first pictures are the horizon, half a turn from left to right */
+    SKY_PIECES = 8, SKY_PIECE_WIDTH = 128, SKY_WIDTH = SKY_PIECES * SKY_PIECE_WIDTH, SKY_HEIGHT = 256,
+    SKY_FADE = 32   /* its top rows run into one colour: the game fills the sky above with the first pixel's */
 };
 
 #define PI 3.14159265358979323846
@@ -69,6 +72,7 @@ struct Nfs2Dress {
     uint16_t *numbers;   /* the .COL's texture table */
     int number_count;
     Nfs2Pictures art;
+    uint8_t *sky;   /* the track's own horizon, SKY_WIDTH x SKY_HEIGHT RGBA; NULL: the donor's sky stays */
     int (*load)(const Nfs2Pictures *, unsigned, uint32_t *, uint32_t *, uint8_t **, ExchangeError *);   /* a table number's picture */
     Picture *pictures;   /* by the table's index */
     Painted *painted;    /* their numbers follow the table's */
@@ -402,6 +406,72 @@ static int donor_horizon(const uint8_t *fam, size_t size, FamPicture *out, int16
     return 1;
 }
 
+/* the top rows run from the first row's mean colour into the picture */
+static void fade_top(uint8_t *sky)
+{
+    unsigned mean[3] = { 0 };
+    for (size_t x = 0; x < SKY_WIDTH; ++x)
+        for (int c = 0; c < 3; ++c) mean[c] += sky[4 * x + c];
+    for (unsigned y = 0; y < SKY_FADE; ++y)
+        for (size_t x = 0; x < SKY_WIDTH; ++x)
+            for (int c = 0; c < 3; ++c) {
+                uint8_t *const p = sky + 4 * ((size_t)y * SKY_WIDTH + x) + c;
+                *p = (uint8_t)((mean[c] / SKY_WIDTH * (SKY_FADE - y) + *p * y) / SKY_FADE);
+            }
+}
+
+/* NFS II's horizon pictures side by side; NULL when the .QFS does not start with them (NFS III's): the donor's sky stays */
+static uint8_t *own_sky(const Nfs2Pictures *art)
+{
+    uint8_t *sky = malloc((size_t)4 * SKY_WIDTH * SKY_HEIGHT);
+    for (unsigned k = 0; sky != NULL && k < SKY_PIECES; ++k) {
+        uint32_t width = 0, height = 0;
+        uint8_t *piece = NULL;
+        ExchangeError none = {{0}};
+        if (nfs2_picture(art, k, &width, &height, &piece, &none) && width == SKY_PIECE_WIDTH && height == SKY_HEIGHT) {
+            for (uint32_t y = 0; y < height; ++y)
+                memcpy(sky + 4 * ((size_t)y * SKY_WIDTH + k * SKY_PIECE_WIDTH), piece + 4 * (size_t)y * width, 4 * (size_t)width);
+        } else {
+            free(sky), sky = NULL;
+        }
+        free(piece);
+    }
+    if (sky != NULL) fade_top(sky);
+    return sky;
+}
+
+/* the donor's <stem>INFO with the ring the track's own horizon needs (track_sky.h): ring type 2, where it stands and no final flag. The file is read by
+ * position: its values are the lines that are not comments or empty, the ring type the 11th of them, the final flag the 29th. */
+static int dress_info(void *context, const uint8_t *donor, size_t donor_size, uint8_t **out, size_t *out_size, ExchangeError *err)
+{
+    static const struct { int value; const char *text; } SET[] = { { 11, "2" }, { 12, "-16" }, { 13, "112" }, { 29, "0" } };
+    const Nfs2Dress *d = context;
+    uint8_t *made = malloc(donor_size + sizeof SET);
+    if (made == NULL) return exchange_fail(err, "out of memory"), 0;
+    size_t n = 0;
+    int value = 0;
+    for (size_t at = 0, end; at < donor_size; at = end) {
+        for (end = at; end < donor_size && donor[end] != '\n'; ++end) { }
+        if (end < donor_size) ++end;
+        size_t text = at;
+        while (text < end && donor[text] != '\r' && donor[text] != '\n') ++text;
+        const char *to = NULL;
+        if (text > at && donor[at] != '#') {
+            ++value;
+            for (size_t k = 0; d->sky != NULL && k < sizeof SET / sizeof *SET; ++k)
+                if (SET[k].value == value) to = SET[k].text;
+        }
+        if (to != NULL) {   /* at most 3 bytes longer than the line it replaces, which holds one at least */
+            memcpy(made + n, to, strlen(to)), n += strlen(to);
+            memcpy(made + n, donor + text, end - text), n += end - text;
+        } else {
+            memcpy(made + n, donor + at, end - at), n += end - at;
+        }
+    }
+    *out = made, *out_size = n;
+    return 1;
+}
+
 static int dress_fam(void *context, const uint8_t *donor, size_t donor_size, uint8_t **out, size_t *out_size, ExchangeError *err)
 {
     Nfs2Dress *d = context;
@@ -409,7 +479,12 @@ static int dress_fam(void *context, const uint8_t *donor, size_t donor_size, uin
     unsigned char fence_bank[BANKS_FENCED] = { 0 };
     uint8_t *sky = NULL;
     int16_t place[4];
-    if (!donor_horizon(donor, donor_size, &horizon, place, &sky)) return exchange_fail(err, "the donor's FAM has no horizon to keep"), 0;
+    if (d->sky != NULL) {
+        horizon = (FamPicture){ SKY_WIDTH, SKY_HEIGHT, d->sky };
+        memcpy(place, (const int16_t[4]){ 0, 147, 0, 0 }, sizeof place);   /* the CD's skies say the same kind of place */
+    } else if (!donor_horizon(donor, donor_size, &horizon, place, &sky)) {
+        return exchange_fail(err, "the donor's FAM has no horizon to keep"), 0;
+    }
     for (int i = 0; i < d->slot_count; ++i) {
         const Picture *p = picture_of(d, d->slots[i]);
         terrain[i] = (FamPicture){ p->width, p->height, p->rgba };
@@ -442,7 +517,7 @@ static int dress_fam(void *context, const uint8_t *donor, size_t donor_size, uin
     return ok;
 }
 
-TrackNewDress nfs2_dress_callbacks(Nfs2Dress *d) { return (TrackNewDress){ dress_tri, dress_fam, place_objects, d }; }
+TrackNewDress nfs2_dress_callbacks(Nfs2Dress *d) { return (TrackNewDress){ dress_tri, dress_fam, place_objects, d, dress_info }; }
 
 void nfs2_dress_free(Nfs2Dress *d)
 {
@@ -460,6 +535,7 @@ void nfs2_dress_free(Nfs2Dress *d)
     nfs2_objects_free(&d->objects);
     free(d->numbers);
     nfs2_pictures_free(&d->art);
+    free(d->sky);
     free(d);
 }
 
@@ -491,6 +567,7 @@ Nfs2Dress *nfs2_dress_new(const char *disc, int number, const Nfs3Frd *quads, co
     }
     free(col);
     free(qfs);
+    if (ok) d->sky = own_sky(&d->art);
     if (!ok) nfs2_dress_free(d), d = NULL;
     return d;
 }

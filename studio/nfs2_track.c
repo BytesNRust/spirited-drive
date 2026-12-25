@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /* tnfs-studio nfs2 track: the road of a track of the player's own Need for Speed II SE disc (formats/nfs2_road.h) as a circuit piece. The disc is only read.
- * The road, the height of the land beside it and the ground's pictures come from the disc; the sky and what stands
- * beside the road are the donor's. */
+ * The road, the height of the land beside it, the ground's pictures, what stands beside the road and the sky's
+ * horizon come from the disc; the rest is the donor's. */
 #include "studio/nfs2.h"
 
 #include "formats/nfs2_road.h"

@@ -145,6 +145,16 @@ static void test_a_clone(void)
     CHECK(on.ring == 1 && on.final_flag == 1 && on.sky_flag == stock.sky_flag);
     CHECK(write_file("MISC/TURINI1INFO", edited, size));
 
+    /* ring type 2, a track's own panorama: the file's ring as it is, its second half mirrored, at midday too */
+    char panorama[INFO_MAX];
+    size_t n3 = with_value((const char *)al1_info, al1_info_size, "#ring type", "2", panorama);
+    n3 = with_value(panorama, n3, "#ring y offset", "-16", panorama);
+    n3 = with_value(panorama, n3, "#ring height", "112", panorama);
+    CHECK(n3 > 0 && write_file("MISC/TURINI1INFO", panorama, n3));
+    const TrackInfo whole = sky_of("TURINI1", "AL");
+    CHECK(whole.ring == 2 && whole.sky_flag == 1 && whole.ring_y_offset == -16 && whole.ring_height == 112);
+    CHECK(write_file("MISC/TURINI1INFO", edited, size));
+
     /* the CD's own track still takes its built-in row at midday, whatever its file says */
     CHECK(write_file("MISC/AL1INFO", edited, size));
     const TrackInfo cd = sky_of("AL1", NULL);

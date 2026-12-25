@@ -34,6 +34,12 @@ for fam in "$piece"/SIMDATA/*TRACKFM/S0021_001.FAM; do
     art=$((art + 1))
 done
 [ "$art" -gt 0 ] || fail "the piece has no FAM"
+# the track's own sky: its eight pictures side by side as the horizon, on a ring mirrored for the second half turn (ring type 2)
+ring_type() { tr -d '\r' <"$1" | awk '/^#ring type/ { f = 1; next } f && !/^#/ && NF { print; exit }'; }
+for fam in "$piece"/SIMDATA/*TRACKFM/S0021_001.FAM; do
+    "$maker" --sky "$fam" || fail "the horizon is not the disc's in $fam"
+done
+[ "$(ring_type "$piece/SIMDATA/MISC/S0021INFO")" = 2 ] || fail "the piece's ring type is '$(ring_type "$piece/SIMDATA/MISC/S0021INFO")'"
 "$studio" validate "$piece" >"$work/log" 2>&1 || fail "it does not validate: $(cat "$work/log")"
 grep -q '^error' "$work/log" && fail "validate reported errors: $(cat "$work/log")"
 "$studio" nfs2 track "$disc" TR02 "$piece" --data "$orig" >/dev/null 2>"$work/log" && fail "a second run overwrote the piece"
@@ -60,6 +66,7 @@ mv "$disc/GAMEDATA/TRACKS/PC/TR020.QFS" "$work/TR020.QFS"
 for fam in "$work/plain"/SIMDATA/*TRACKFM/S0021_001.FAM; do
     "$maker" --dressed "$fam" && fail "pictures the disc lacks in $fam"
 done
+[ "$(ring_type "$work/plain/SIMDATA/MISC/S0021INFO")" != 2 ] || fail "without the disc's pictures the sky is not the donor's"
 echo junk > "$disc/GAMEDATA/TRACKS/PC/TR020.QFS"
 "$studio" nfs2 track "$disc" TR02 "$work/none" --data "$orig" >/dev/null 2>"$work/log" && fail "damaged pictures were accepted"
 grep -q picture "$work/log" || fail "the refusal does not name the pictures: $(cat "$work/log")"

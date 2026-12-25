@@ -22,6 +22,8 @@ typedef struct {
     int (*fam)(void *context, const uint8_t *donor, size_t donor_size, uint8_t **out, size_t *out_size, ExchangeError *err);
     int (*place)(void *context, uint8_t *tri, size_t size, ExchangeError *err);
     void *context;
+    /* NULL: the donor's sky; else the donor's <stem>INFO file as `fam` does a FAM */
+    int (*info)(void *context, const uint8_t *donor, size_t donor_size, uint8_t **out, size_t *out_size, ExchangeError *err);
 } TrackNewDress;
 
 /* A circuit piece from nodes (formats/track_gen.h's ring) over the track SLOT of the data root: `track new --piece` without a layout.
