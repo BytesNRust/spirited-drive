@@ -77,6 +77,12 @@ grep -q '^error' "$work/log" && fail "validate reported errors on the town: $(ca
     fail "the game does not drive the town: $(tail -3 "$work/log")"
 [ -s "$work/town.ppm" ] || fail "no picture of the town"
 cmp -s "$work/0.ppm" "$work/town.ppm" && fail "the town's shapes are not drawn"
+# the race draws the models past the 64th too: without them the picture is another
+"$maker" --hide-high "$work/town/SIMDATA/MISC/N0021.TRI" || fail "the town holds no model past the 64th"
+"$tnfs" --data "$orig" --user "$work/user" --mods "$work/town" --drive my-town --car 5 --racers 1 --node 0 --screenshot "$work/fewer.ppm" </dev/null >"$work/log" 2>&1 ||
+    fail "the game does not drive the town again: $(tail -3 "$work/log")"
+[ -s "$work/fewer.ppm" ] || fail "no second picture of the town"
+cmp -s "$work/town.ppm" "$work/fewer.ppm" && fail "the race does not draw the models past the 64th"
 
 "$studio" nfs3 track "$disc" TRK009 "$work/none" --data "$orig" >/dev/null 2>"$work/log" && fail "a track the disc lacks was accepted"
 grep -q TRK009 "$work/log" || fail "the refusal does not name the track: $(cat "$work/log")"
