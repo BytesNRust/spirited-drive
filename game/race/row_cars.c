@@ -176,3 +176,5 @@ void cars_by_eye_end(const RowCarsOps *ops, RowCarsByEye *by)
         if (by->list[i]->physics != PHYSICS_SKIPPED && (by->reached[i] || by->list[i] == by->watched)) left |= 1u << i;
     paint_by_eye(ops, by, left);
 }
+
+int cars_after_track(int follow_camera, int tv, int ahead) { return tv ? ahead : follow_camera; }
