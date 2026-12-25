@@ -85,6 +85,19 @@ out=$(step "ui-click:step_Layout,print-panels,ui-click:step_Card,print-panels")
 out=$("$editor" "$work/p" --user "$work/um" --window 1440x900 --reset-layout --frames 14 --steps layout-settled:30,print-panels 2>&1)
 echo "$out" | grep -q '^panel [0-9]*: Track: open, drawn, docked' || fail "Reset layout did not give Card its default: $out"
 
+# going back and forth between steps leaves each one's sizes as they were
+round="ui-click:step_Layout,ui-click:step_Card"
+once=$(step "$round,layout-settled:30,print-panels")
+more=$(step "$round,$round,$round,$round,layout-settled:30,print-panels")
+[ "$(echo "$once" | grep '^size: ')" = "$(echo "$more" | grep '^size: ')" ] || fail "the sizes drift between steps: $(echo "$once" | grep '^size: ') then $(echo "$more" | grep '^size: ')"
+
+# a view brought back keeps the Viewport as the part that grows with the window, not a side or bottom panel
+step "ui-click:step_Layout,ui-click:step_Card" >/dev/null || fail "choosing the steps"
+small=$(step "ui-click:step_Layout,ui-click:step_Card,layout-settled:30,print-panels")
+big=$("$editor" "$work/p" --user "$work/um" --window 2000x1200 --frames 14 --steps layout-settled:30,print-panels 2>&1)
+width() { echo "$1" | sed -n "s/^size: $2: \([0-9]*\) x .*/\1/p" | tail -1; }
+[ $(($(width "$big" Viewport) - $(width "$small" Viewport))) -ge 400 ] 2>/dev/null || fail "the Viewport did not grow with the window: $(width "$small" Viewport) to $(width "$big" Viewport), Track $(width "$small" Track) to $(width "$big" Track)"
+
 # an own car: Card, Model, Look, Handling and Sound; with the player's game files only
 repo=${2:-}
 if [ -f "$repo/original/SIMDATA/CARFAMS/DVIPER.CFM" ]; then
