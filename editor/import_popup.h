@@ -16,6 +16,14 @@ extern "C" {
 
 void import_popup(App *a, SDL_Renderer *ren);
 // waits for a car still being converted (Studio is closing): its files are written whole
-void import_popup_close();
+void import_popup_close(void);
+/* 1 while the window says a disc or folder is still being read (it keeps drawing meanwhile) */
+#ifdef __cplusplus
+extern "C" {
+#endif
+int import_popup_reading(void);
+#ifdef __cplusplus
+}
+#endif
 
 #endif

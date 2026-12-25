@@ -14,7 +14,7 @@ mkdir -p "$work/prefs" "$work/art" "$work/ws"
 "$maker" "$work" || { echo "FAIL: no synthetic disc" >&2; exit 1; }
 cd "$work" || exit 1   # a step holds 47 characters: the folder is named from here
 run() { HOME="$work/home" "$editor" --workspace "$work/ws" --game "$work/no-game" --user "$work/u" --cd "$original" --port-data "$port" --art-dir "$work/art" --frames 6 --steps "$1" >"$work/log" 2>&1; }
-tab="ui-click:origin_import,patience:10,ui-click:import_tab_gt2,patience:30"
+tab="ui-click:origin_import,patience:10,ui-click:import_tab_gt2,patience:2000"
 
 run "$tab,ui-rect:import_why,ui-click:import_close" || fail "without a folder the tab says so: $(tail -3 "$work/log")"
 run "source:gt2:disc,$tab,ui-rect:gt2_row_0,ui-click:gt2_find,ui-text:zzz,ui-absent:gt2_row_0,ui-click:import_close" || fail "a search that matches nothing hides the row: $(tail -5 "$work/log")"
