@@ -248,7 +248,9 @@ static uint8_t *wheel_picture(const Nfs3Car *car, const Nfs3Part *p, int w, cons
     return png;
 }
 
-/* the body's triangles of one kind: `two` the double-sided ones (both ways), `windows` the glass's ones or the rest */
+/* the body's triangles of one kind: `two` the double-sided ones (both ways), `windows` the glass's ones or the rest. A double-sided window stays
+ * with the double-sided ones, drawn over the body, but only its front: the glass is opaque, and the far one's back was drawn through the near
+ * door (there is no depth buffer) */
 static void triangles_of(Text *t, const Nfs3Car *car, const Level *l, const int *first, int two, const Panes *panes, const uint8_t *window, int windows)
 {
     for (int n = 0; n < l->n_body; n++)
@@ -263,7 +265,7 @@ static void triangles_of(Text *t, const Nfs3Car *car, const Level *l, const int 
                 else if (windows) glass_uv(panes, b, car->vertices[b->first_vertex + tri->v[k]], &u[k], &v[k]);
             }
             triangle(t, tri, first[n], 0, u, v);
-            if (two) triangle(t, tri, first[n], 1, u, v);
+            if (two && !windows) triangle(t, tri, first[n], 1, u, v);
         }
 }
 

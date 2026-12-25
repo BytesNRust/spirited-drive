@@ -125,6 +125,26 @@ static int faces_with(const char *obj, const char *name)
     return n;
 }
 
+/* 1 when the OBJ's one glass face is in an object drawn over the body ("outside..."), its corners `b` and `c` vertices after its first one:
+ * the order says which side of it is seen */
+static int glass_over_body(const char *obj, int b, int c)
+{
+    ObjModel m;
+    ExchangeError err = { { 0 } };
+    static const char MTL[] = NFS3_MODEL_MTL NFS3_MODEL_GLASS_MTL;
+    if (obj == NULL || !obj_read((const uint8_t *)obj, strlen(obj), (const uint8_t *)MTL, strlen(MTL), &m, &err)) return 0;
+    int ok = 0;
+    for (uint32_t i = 0; i < m.face_count; i++) {
+        const ObjFace *f = &m.faces[i];
+        if (f->material < 0 || strcmp(m.materials[f->material].name, "glas") != 0) continue;
+        const int32_t first = m.corner_vertex[f->first];
+        ok = strncmp(m.objects[f->object].name, "outside", 7) == 0 && f->corners == 3 && (int)(m.corner_vertex[f->first + 1] - first) == b &&
+             (int)(m.corner_vertex[f->first + 2] - first) == c;
+    }
+    obj_free(&m);
+    return ok;
+}
+
 /* the picture's first texel; `solid` 1 when every texel is that one, opaque */
 static void glass_of(const uint8_t *png, size_t len, uint8_t first[3], int *solid, int *opaque)
 {
@@ -196,6 +216,12 @@ static void nfs3_windows(const uint8_t *plain, size_t len)
     glass_of(m.glass, m.glass_len, c, &solid, &opaque);
     CHECK(baked(m.high, m.glass, m.glass_len) && m.glass_mask != NULL);
     nfs3_model_free(&m);
+
+    triangles[1].flags = 0x6;   /* double-sided on the disc: the glass is still drawn once */
+    CHECK(nfs3_model_make(&car, tga, len, 1.9, NULL, &m, &err));
+    CHECK(m.high != NULL && faces_with(m.high, "glas") == 1 && glass_over_body(m.high, 2, 1));
+    nfs3_model_free(&m);
+    triangles[1].flags = 0x2;
 
     triangles[1].t[0] = triangles[1].t[1] = triangles[1].t[2] = 0.9f;   /* shiny but not black: chrome, the body's */
     CHECK(nfs3_model_make(&car, tga, len, 1.9, NULL, &m, &err));
@@ -339,6 +365,15 @@ static void high_stakes_interior(const uint8_t *tga, size_t len)
         png_free(mask.pixels);
     }
     nfs3_model_free(&m);
+
+    /* a window the disc has double-sided is drawn once: the glass is opaque, and its back face showed through the near door (the car is drawn
+     * far to near, no depth buffer) */
+    make_hs_car();
+    triangles[1].flags |= 0x4;
+    CHECK(nfs3_model_make(&car, tga, len, 1.9, NULL, &m, &err));
+    CHECK(m.high != NULL && faces_with(m.high, "glas") == 1 && glass_over_body(m.high, 2, 3));
+    nfs3_model_free(&m);
+    make_hs_car();
 
     /* kept: everything as the disc has it */
     Nfs3Interior interior;
