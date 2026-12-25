@@ -34,7 +34,7 @@ grep -q '^issue create -R o/r --title flaky: hud_cycle_walk ' "$work/asked" && g
 grep -q '^issue comment 55 -R o/r --body Passed on the second try again on 2026-12-08. Run: https://example.invalid/run/42$' "$work/asked" || fail "no comment on port_log's open issue: $(cat "$work/asked")"
 [ "$(grep -c '^issue create' "$work/asked")" -eq 1 ] || fail "an issue was opened for a test with an open one: $(cat "$work/asked")"
 grep -qF 'check-runs/8/annotations' "$work/asked" || fail "the second job's warnings were not read"
-grep -qF 'tests/ci/flaky.txt' "$work/asked" && grep -qF 'owner: the maintainers assign' "$work/asked" || fail "the issue does not say what comes next: $(cat "$work/asked")"
+grep -qF 'tests/ci/flaky.txt' "$work/asked" && grep -qF 'we assign someone to it' "$work/asked" || fail "the issue does not say what comes next: $(cat "$work/asked")"
 grep -q '@' "$work/asked" && fail "the issue mentions someone with @"
 # no flaky warning: nothing opened
 set +e
