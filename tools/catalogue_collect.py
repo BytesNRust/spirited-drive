@@ -269,6 +269,20 @@ def published(tools, out, work):
     return held
 
 
+def emergency_index(tools, out, work):
+    """emergency/index.txt: the index with no piece, one serial ahead and with the withdrawals, to sign now and keep; publishing it empties the
+    catalogue"""
+    folder, none = os.path.join(out, "emergency"), os.path.join(work, "none")
+    os.makedirs(folder, exist_ok=True)
+    os.makedirs(none, exist_ok=True)
+    signature = os.path.join(folder, "index.sig")
+    if os.path.exists(signature):
+        os.remove(signature)
+    p = tools.index(none, os.path.join(folder, "index.txt"), os.path.join(out, "index.txt"))
+    if p.returncode != 0:
+        raise Refused("the emergency index could not be made: " + last_line(p.stderr))
+
+
 def next_index(tools, out, work, staged, withdrawn=None):
     """The index of the staged zips, with the last one's serial and withdrawals; then the folder takes them both"""
     last = os.path.join(out, "index.txt")
@@ -292,6 +306,7 @@ def next_index(tools, out, work, staged, withdrawn=None):
         if os.path.exists(signature):
             os.remove(signature)   # it signs the index that is going
         os.replace(index, last)
+        emergency_index(tools, out, work)
     except OSError:
         if os.path.isdir(was):   # the published set is not lost with the work folder
             shutil.rmtree(kept, ignore_errors=True)
@@ -357,7 +372,8 @@ def write_sheet(out):
     """publish.txt: what the owner of the key runs, in order; uploading again skips what is already there"""
     repository = PREFIX.split("github.com/")[1].split("/releases")[0]
     here = os.path.dirname(os.path.realpath(__file__))
-    lines = ["# 1. Sign (KEY is the catalogue's private key file; it stays on your computer):",
+    lines = ["# 1. Sign (KEY is the catalogue's private key file; it stays on your computer). It signs emergency/index.txt too: keep that pair, and",
+             "#    upload it to the index release only to empty the catalogue at once.",
              "sh %s/catalogue_sign.sh KEY %s" % (shlex.quote(here), shlex.quote(out)), "",
              "# 2. One release for each piece, with the catalogue's account (one already there is left as it is):", "cd %s" % shlex.quote(out)]
     for name in sorted(n for n in os.listdir(os.path.join(out, "published")) if n.endswith(".zip") and not n.startswith(".")):
