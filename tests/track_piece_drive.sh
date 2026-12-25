@@ -42,6 +42,12 @@ cp -R "$work/piece" "$work/lines"
 printf 'start=300\nrun_off=90\nsplits=10,30,50,90\n' >> "$work/lines/mod.ini"
 run restomod --mods "$work/lines" --drive demo-stage --car 5 --racers 1 --node 200 --screenshot "$work/g.ppm" || fail "the piece with start=300 did not race: $(tail -3 "$work/err")"
 [ -s "$work/g.ppm" ] && [ "$(cksum < "$work/a.ppm")" != "$(cksum < "$work/g.ppm")" ] || fail "start=300 did not move the race"
+# the dawn art is optional (an added track often has none): the race takes the midday art and says nothing of a missing file
+cp -R "$work/piece" "$work/nodawn"
+rm "$work/nodawn/SIMDATA/NTRACKFM/DEMOST1_T01.FAM"
+run restomod --mods "$work/nodawn" --drive demo-stage --car 5 --racers 1 --node 200 --screenshot "$work/h.ppm" || fail "the piece without _T01 did not race: $(tail -3 "$work/err")"
+[ -s "$work/h.ppm" ] || fail "no frame from the piece without _T01"
+if grep -i "_T01\.fam" "$work/user_restomod/logs/spirited-drive.log" >"$work/t01"; then fail "a missing optional _T01 is logged: $(head -3 "$work/t01")"; fi
 for profile in stock restored; do
     run "$profile" --mods "$work/piece" --drive demo-stage --car 5 --racers 1 --node 200 --screenshot "$work/d.ppm" && fail "$profile raced an added track"
 done

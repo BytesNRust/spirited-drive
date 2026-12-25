@@ -228,6 +228,8 @@ const char *platform_mods_error(void);
 uint8_t *platform_read_file(const char *path, size_t *size);
 /* The same without the mods in effect: the file as it is on disk, for what needs the player's CD itself. */
 uint8_t *platform_read_data_file(const char *path, size_t *size);
+/* platform_read_file for art a track or a car may well not have: a file that is not there is not logged. */
+uint8_t *platform_read_optional_file(const char *path, size_t *size);
 void platform_free_file(uint8_t *data);
 
 /* Per-user writable storage for what the game saves (config.dat). The CD
