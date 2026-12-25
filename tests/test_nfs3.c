@@ -486,24 +486,45 @@ static size_t make_hs_viv(uint8_t *v, size_t cap)
     return make_archive(v, cap, 6, names, data, sizes);
 }
 
-/* hs/ and hs.iso: a High Stakes disc with one car and its traffic folder */
+/* a High Stakes traffic car: no fedata (the disc gives it no name) and no sounds */
+static size_t make_hs_traffic_viv(uint8_t *v, size_t cap)
+{
+    static uint8_t fce[0x2038 + FULL_FCE], tga[TGA];
+    const size_t fce_size = make_full_fce4(fce);
+    make_tga(tga);
+    for (int i = 0; i < 16 * 8; i++) tga[18 + 4 * i + 3] = 223;
+    const char *names[] = { "car.fce", "carp.txt", "car00.tga" };
+    const void *data[] = { fce, FULL_CARP, tga };
+    const size_t sizes[] = { fce_size, sizeof FULL_CARP - 1, sizeof tga };
+    return make_archive(v, cap, 3, names, data, sizes);
+}
+
+/* hs/ and hs.iso: a High Stakes disc with three cars (P911, which is not a numbered police car, and the Pursuit PCAM), a traffic car, a police car and
+ * the helicopter's folder, which holds no car */
 static int write_hs_disc(const char *dir)
 {
-    static const char *const FOLDERS[] = { "hs", "hs/Data", "hs/Data/Cars", "hs/Data/Cars/STAK", "hs/Data/Cars/TRAFFIC" };
+    static const char *const FOLDERS[] = { "hs", "hs/Data", "hs/Data/Cars", "hs/Data/Cars/STAK", "hs/Data/Cars/P911", "hs/Data/Cars/PCAM", "hs/Data/Cars/TRAFFIC",
+                                           "hs/Data/Cars/TRAFFIC/PICKUP", "hs/Data/Cars/TRAFFIC/CHOPPERS", "hs/Data/Cars/TRAFFIC/CHOPPERS/0000",
+                                           "hs/Data/Cars/TRAFFIC/Pursuit", "hs/Data/Cars/TRAFFIC/Pursuit/SUV" };
     char path[1024];
     for (size_t i = 0; i < sizeof FOLDERS / sizeof FOLDERS[0]; i++) {
         snprintf(path, sizeof path, "%s/%s", dir, FOLDERS[i]);
         if (make_dir(path) != 0) return 0;
     }
-    static uint8_t viv[FULL_FCE + TGA + 2 * BANK + 8192];
-    const size_t n = make_hs_viv(viv, sizeof viv);
-    if (n == 0) return 0;
-    snprintf(path, sizeof path, "%s/hs/Data/Cars/STAK/Car.viv", dir);
-    FILE *to = fopen(path, "wb");
-    if (to == NULL) return 0;
-    const int ok = fwrite(viv, 1, n, to) == n;
-    if (fclose(to) != 0 || !ok) return 0;
-    const IsoBuildFile files[] = { { "DATA/CARS/STAK/CAR.VIV", viv, n }, { "DATA/CARS/TRAFFIC/README", "no car of its own", 17 } };
+    static uint8_t viv[FULL_FCE + TGA + 2 * BANK + 8192], other[FULL_FCE + TGA + 8192];
+    const size_t n = make_hs_viv(viv, sizeof viv), other_n = make_hs_traffic_viv(other, sizeof other);
+    if (n == 0 || other_n == 0) return 0;
+    static const char *const CARS[] = { "STAK", "P911", "PCAM", "TRAFFIC/PICKUP", "TRAFFIC/Pursuit/SUV" };
+    for (int i = 0; i < 5; i++) {
+        snprintf(path, sizeof path, "%s/hs/Data/Cars/%s/Car.viv", dir, CARS[i]);
+        FILE *to = fopen(path, "wb");
+        if (to == NULL) return 0;
+        const int ok = fwrite(i < 3 ? viv : other, 1, i < 3 ? n : other_n, to) == (i < 3 ? n : other_n);
+        if (fclose(to) != 0 || !ok) return 0;
+    }
+    const IsoBuildFile files[] = { { "DATA/CARS/STAK/CAR.VIV", viv, n }, { "DATA/CARS/P911/CAR.VIV", viv, n }, { "DATA/CARS/PCAM/CAR.VIV", viv, n },
+                                   { "DATA/CARS/TRAFFIC/CHOPPERS/0000/CAR.VIV", other, other_n }, { "DATA/CARS/TRAFFIC/PICKUP/CAR.VIV", other, other_n },
+                                   { "DATA/CARS/TRAFFIC/PURSUIT/SUV/CAR.VIV", other, other_n } };
     snprintf(path, sizeof path, "%s/hs.iso", dir);
     return iso_build(path, files, (int)(sizeof files / sizeof files[0]));
 }
