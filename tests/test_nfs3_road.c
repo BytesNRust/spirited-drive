@@ -451,6 +451,26 @@ static int check_many(const char *tri_path, const char *fam_path)
     return 1;
 }
 
+/* the road file's models from the 65th on shown as one the art does not hold, so none of them is drawn: a picture that changes shows they were */
+static int hide_high_models(const char *tri_path)
+{
+    static uint8_t road[1 << 22];
+    FILE *f = fopen(tri_path, "rb");
+    if (f == NULL) return 0;
+    const size_t size = fread(road, 1, sizeof road, f);
+    fclose(f);
+    Tri tri;
+    if (tri_open(&tri, road, size) != TRI_OK) return 0;
+    int hidden = 0;
+    for (uint32_t d = 0; d < tri.descriptor_count; ++d) {
+        uint8_t *const r = road + tri.descriptors_offset + (size_t)d * TRI_DESCRIPTOR_SIZE;
+        if (r[1] == 1 && r[2] >= 64 && r[2] != 255) r[2] = r[3] = 255, ++hidden;
+    }
+    if (hidden == 0 || (f = fopen(tri_path, "wb")) == NULL) return 0;
+    const int ok = fwrite(road, 1, size, f) == size;
+    return fclose(f) == 0 && ok;
+}
+
 /* a made-up disc: the folder DIR with one track, a level circle, for tests/studio_nfs3_track.sh */
 static int write_disc(const char *dir, int shapes)
 {
@@ -465,6 +485,7 @@ int main(int argc, char **argv)
 {
     if (argc == 3 && strcmp(argv[1], "--disc") == 0) return write_disc(argv[2], 0);
     if (argc == 3 && strcmp(argv[1], "--town") == 0) return write_disc(argv[2], TOWN_SHAPES);
+    if (argc == 3 && strcmp(argv[1], "--hide-high") == 0) return hide_high_models(argv[2]) ? 0 : 1;
     if (argc == 4 && strcmp(argv[1], "--many") == 0) return check_many(argv[2], argv[3]) ? 0 : 1;
     if (argc == 3 && strcmp(argv[1], "--raised") == 0) return check_raised(argv[2]) ? 0 : 1;
     if (argc == 3 && strcmp(argv[1], "--dressed") == 0) return check_dressed(argv[2]) ? 0 : 1;
