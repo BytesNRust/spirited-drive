@@ -262,7 +262,9 @@ static const char *make(Cabin *c, HsDials dials, Nfs3Dash *out)
 
     out->kmh = dials.kmh, out->mirror_frame = 1;
     const double speed_hundred = dials.kmh ? 100.0 : 100.0 / 1.609344;     /* 100 km/h in the painted unit */
-    if (dials.speed.end <= dials.speed.rest || !dial_of(c, "_MPH", dials.speed, speed_hundred, &out->speedo))
+    if (dials.figures.w > 0)
+        nfs3_dash_set_figures(out, &dials.figures);
+    else if (dials.speed.end <= dials.speed.rest || !dial_of(c, "_MPH", dials.speed, speed_hundred, &out->speedo))
         return "the cabin has no speedometer needle on the screen";
     if (dials.rpm.end <= dials.rpm.rest || !dial_of(c, "_RPM", dials.rpm, 1000.0, &out->tach)) return "the cabin has no rev counter needle on the screen";
     const char *why = cut_wheel(c, out);

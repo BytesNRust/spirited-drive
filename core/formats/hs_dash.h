@@ -15,10 +15,11 @@
  * angle of the painted 0, clockwise from the right, and the degrees from there to `end`); radius 0 = from the needle. */
 typedef struct { int x, y, radius, zero, sweep; } HsHub;
 typedef struct { int rest, end, max; HsHub hub; } HsScale;
-typedef struct { HsScale speed, rpm; int kmh; } HsDials;    /* speed in km/h when `kmh`, else mph */
+/* speed in km/h when `kmh`, else mph; `figures.w` > 0: a digital speedometer, `speed` unused */
+typedef struct { HsScale speed, rpm; int kmh; DashFigures figures; } HsDials;
 
 /* 1; 0 with `err` and `out`
- * empty (no eye, no wheel, a digital speedometer). `paint` (NULL for none) is the car's colour, for the parts of its body seen from inside. */
+ * empty (no eye, no wheel, a digital speedometer with no figures given). `paint` (NULL for none) is the car's colour, for the parts of its body seen from inside. */
 int hs_dash_read(const uint8_t *fce, size_t fce_size, const uint8_t *tga, size_t tga_size, HsDials dials, const Nfs3Colour *paint, Nfs3Dash *out, ExchangeError *err);
 
 #endif
