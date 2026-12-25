@@ -97,6 +97,8 @@ int editor_parse_args(int argc, char **argv, Options *o)
         else if (strcmp(argv[i], "--engine-wav") == 0 && has_value) o->sound_wav[APP_SOUND_ENGINE] = argv[++i];
         else if (strcmp(argv[i], "--engine-off-wav") == 0 && has_value) o->sound_wav[APP_SOUND_ENGINE_OFF] = argv[++i];
         else if (strcmp(argv[i], "--shift-wav") == 0 && has_value) o->sound_wav[APP_SOUND_SHIFT] = argv[++i];
+        else if (strcmp(argv[i], "--own-dash") == 0 && has_value) o->own_picture[0] = argv[++i];
+        else if (strcmp(argv[i], "--own-wheel") == 0 && has_value) o->own_picture[1] = argv[++i];
         else if (strcmp(argv[i], "--wide-dash") == 0 && has_value) o->wide_dash = argv[++i];
         else if (strcmp(argv[i], "--add-photo") == 0 && has_value && o->add_photo_count < 8) o->add_photo[o->add_photo_count++] = argv[++i];
         else if (strcmp(argv[i], "--card-backdrop") == 0 && has_value) o->card_backdrop = argv[++i];
