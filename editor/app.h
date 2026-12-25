@@ -649,6 +649,10 @@ int app_can_redo(const App *a);
  * (a->stale, a->stale_ok), else "PNG only" (the PNG is the source) or "no mask". Never NULL. */
 const char *app_mask_state(const App *a, int index);
 /* the state of the dash's mask against its dash.psd, as app_mask_state words it; NULL when the car has no dash.psd to show (the Masks window's read-only row) */
+/* The dash's mask of any car (dash_psd.h): missing is 1 while this car kit has no art-source/masks/dash.psd; create writes it from the car's cockpit (its own or its
+ * donor's), 0 with the status line saying why. */
+int app_dash_psd_missing(const App *a);
+int app_dash_psd_create(App *a);
 const char *app_mask_dash_state(const App *a);
 /* «Reveal masks folder»: asks the window to show the folder the masks are edited in (car_project_edit_dir: a kit's art-source/masks, not the generated PNGs); 0, with the status saying why, when it is not there */
 int app_reveal_masks(App *a);

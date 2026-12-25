@@ -664,6 +664,13 @@ void masks_panel(App *a, ImTextureID tex)
                 ImGui::SameLine();
                 if (ImGui::Button("Stop")) app_psd_stop(a);
             }
+            if (!a->car.masks_only && app_dash_psd_missing(a)) {   // any car's dashboard can be painted for the night: its own cockpit, or its donor's
+                if (ImGui::Button("Create dash PSD")) app_dash_psd_create(a);
+                ui_probe("dash_psd");
+                if (ImGui::IsItemHovered())
+                    ImGui::SetTooltip("Writes art-source/masks/dash.psd: the car's dashboard with a \"mask\" layer to paint how it is lit at night.\n"
+                                      "Blue: the dashboard. Green: a dial (its bright marks light up). Yellow: always lit. Red: a wiper. Cyan: the nose.");
+            }
             ImGui::Spacing();
         }
         const bool kit = app_car_is_kit(a);   // a kit's masks are made from its PSDs: art-source/masks is edited, art-generated/car_masks is Studio's

@@ -1307,7 +1307,7 @@ if(NOT EMSCRIPTEN AND TNFS_EDITOR)
         editor/original_track_trace.c editor/path_expand.c editor/pipes_view.c editor/point_ops.c editor/police_cars.c editor/proc_run.c editor/project_trace.c editor/project.c editor/provenance.c editor/format2.c
         editor/psd_convert.c editor/psd_job.c editor/psd_manifest.c editor/psd_stale.c editor/race_sheet.c editor/selection.c editor/session.c
         editor/shortcut_keys.c editor/slope_block.c editor/sources.c editor/status_log.c editor/texture_file.c editor/track_help.c
-        editor/track_mask_make_psd.c editor/track_masks.c editor/track_tex.c editor/track_undo.c editor/trash.c editor/tweak.c editor/value_help.c
+        editor/dash_psd.c editor/track_mask_make_psd.c editor/track_masks.c editor/track_tex.c editor/track_undo.c editor/trash.c editor/tweak.c editor/value_help.c
         editor/view.c editor/window_fit.c editor/wizard.c editor/workspace.c game/sys/data_check.c game/sys/data_manifest.c game/sys/exe_builds.c
        )
     target_include_directories(tnfs_editor_core PRIVATE editor ${CMAKE_SOURCE_DIR})
@@ -1480,6 +1480,10 @@ if(NOT EMSCRIPTEN AND TNFS_EDITOR)
     target_include_directories(test_editor_track_mask_make_psd PRIVATE editor tests)
     target_link_libraries(test_editor_track_mask_make_psd PRIVATE tnfs_editor_core)
     target_compile_options(test_editor_track_mask_make_psd PRIVATE ${TNFS_WARNINGS})
+    add_executable(test_editor_dash_psd tests/test_editor_dash_psd.c)   # a car kit's dash.psd: the screen under a mask that starts as today's night picture
+    target_include_directories(test_editor_dash_psd PRIVATE editor tests)
+    target_link_libraries(test_editor_dash_psd PRIVATE tnfs_editor_core)
+    target_compile_options(test_editor_dash_psd PRIVATE ${TNFS_WARNINGS})
     add_executable(test_editor_tweak_emptied_mask tests/test_editor_tweak_emptied_mask.c studio/fsio.c)   # Deliver > Game repo: a PSD emptied on purpose takes the repo's generated PNG away, a PSD that marks something leaves it
     target_include_directories(test_editor_tweak_emptied_mask PRIVATE editor tests)
     target_link_libraries(test_editor_tweak_emptied_mask PRIVATE tnfs_editor_core tnfs_game)
@@ -2065,6 +2069,7 @@ if(NOT EMSCRIPTEN)
         set_tests_properties(editor_kit_reshape PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 600)
         add_test(NAME editor_original_track COMMAND test_editor_original_track)
         add_test(NAME editor_track_mask_make_psd COMMAND test_editor_track_mask_make_psd)
+        add_test(NAME editor_dash_psd COMMAND test_editor_dash_psd)
         add_test(NAME editor_track_masks COMMAND test_editor_track_masks)
         add_test(NAME editor_tweak_emptied_mask COMMAND test_editor_tweak_emptied_mask)
         add_test(NAME editor_tweak_pipes COMMAND test_editor_tweak_pipes)
@@ -3537,6 +3542,8 @@ if(NOT EMSCRIPTEN)
             set_tests_properties(editor_tweak_game_data PROPERTIES TIMEOUT 600)
             add_test(NAME editor_original_psd_newer COMMAND sh ${CMAKE_SOURCE_DIR}/tests/editor_original_psd_newer.sh $<TARGET_FILE:tnfs-track-editor> ${CMAKE_SOURCE_DIR}/original ${CMAKE_SOURCE_DIR}/data $<TARGET_FILE:make_test_psd>)   # our ANSX: the game's own PNG with no manifest gives way to a newer PSD, an edited one is kept, Regenerate from PSD is enabled
             set_tests_properties(editor_original_psd_newer PROPERTIES TIMEOUT 600)
+            add_test(NAME editor_car_dash_psd COMMAND sh ${CMAKE_SOURCE_DIR}/tests/editor_car_dash_psd.sh $<TARGET_FILE:tnfs-track-editor> ${CMAKE_SOURCE_DIR}/original ${CMAKE_SOURCE_DIR}/data)   # Masks > Create dash PSD, converted by itself, the night mask unchanged
+            set_tests_properties(editor_car_dash_psd PROPERTIES TIMEOUT 600)
             add_test(NAME editor_e2e_diablo COMMAND sh ${CMAKE_SOURCE_DIR}/tests/editor_e2e_diablo.sh $<TARGET_FILE:tnfs-track-editor> $<TARGET_FILE:tnfs> ${CMAKE_SOURCE_DIR}/original ${CMAKE_SOURCE_DIR}/data)   # the Diablo from the game files with the panels clicked
             set_tests_properties(editor_e2e_diablo PROPERTIES TIMEOUT 300)
             foreach(part axxess copmust)
@@ -4753,7 +4760,7 @@ set(TNFS_SKIP_TESTS light_rows_game
     stock_screens_golden_stock stock_screens_golden_restored stock_screens_golden_restored-16x9 tweak_race_facts_A tweak_race_facts_B tweak_race_facts_C tweak_race_facts_compare
     lunar_menus_race lunar_menus_pause lunar_menus_best_times edition_menus_menus edition_menus_modes edition_menus_race edition_menus_trackrace track_menus_central track_menus_race track_menus_card track_menus_page track_menus_best_times track_menus_reverse track_menus_mirror
     track_piece_run car_own_behaviour popup_headlights_game track_new track_piece_drive track_piece_drive_names race_field_settings replay_police pause_map_added editor_e2e_track_a editor_e2e_track_b editor_e2e_car_a editor_e2e_car_b editor_copy_originals editor_tweak_list
-    editor_tweak_pack editor_tweak_flows_a editor_tweak_flows_b editor_first_start_flow editor_tweak_game_data editor_original_psd_newer editor_e2e_diablo editor_traffic_car_panel_axxess editor_traffic_car_panel_copmust editor_real_workspace
+    editor_tweak_pack editor_tweak_flows_a editor_tweak_flows_b editor_first_start_flow editor_tweak_game_data editor_original_psd_newer editor_car_dash_psd editor_e2e_diablo editor_traffic_car_panel_axxess editor_traffic_car_panel_copmust editor_real_workspace
     editor_e2e_cockpit editor_e2e_kit manager_catalogue_drive editor_import_race car_new car_card model_build mod_install_game_cars mod_install_game_tweak mod_install_game_before mod_install_game_tri mod_install_game_stock
     car_import_game car_resize_game car_texture_game car_kit_cli car_export_kits migration_acceptance reference_mod car_mask_psd track_mask_psd track_starter_psds dash_mask_psd
     dash_psd_update dash_color_draft spirited_logo spirited_icon replay_conditions_cd replay_conditions_recorded replay_conditions_extras replay_conditions_extras_old replay_conditions_mode_old

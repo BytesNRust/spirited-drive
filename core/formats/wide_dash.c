@@ -20,33 +20,55 @@ static int entry_of(const Fsh *fsh, const char *name, FshEntry *out)
     return fsh_find(fsh, name, &at) == FSH_OK && fsh_entry(fsh, at, out) == FSH_OK;
 }
 
-int wide_dash_template(const uint8_t *fsh, size_t len, uint8_t **png, size_t *png_len, ExchangeError *err)
+/* the screen's palette: "!pal", or, where the bank names none (most of the game's), the entry after the screen's block */
+static int palette_of(const Fsh *fsh, FshEntry *out)
+{
+    FshEntry screen;
+    if (entry_of(fsh, "!pal", out)) return 1;
+    if (!entry_of(fsh, "dash", &screen)) return 0;
+    const size_t next = screen.block_size;   /* from the screen's header to the entry after it */
+    if (next < 16 || next - 16 > screen.payload_size || screen.payload_size - (next - 16) < 16) return 0;
+    const uint8_t *h = screen.payload - 16 + next;
+    memset(out, 0, sizeof *out);
+    out->type = h[0];
+    out->payload = h + 16;
+    out->payload_size = screen.payload_size - (next - 16) - 16;
+    return 1;
+}
+
+int wide_dash_screen(const uint8_t *fsh, size_t len, uint8_t *rgba, ExchangeError *err)
 {
     Fsh bank;
     FshEntry screen, colours;
     uint8_t palette[768];
-    if (fsh_open(&bank, fsh, len) != FSH_OK || !entry_of(&bank, "dash", &screen) || !entry_of(&bank, "!pal", &colours)
+    if (fsh_open(&bank, fsh, len) != FSH_OK || !entry_of(&bank, "dash", &screen) || !palette_of(&bank, &colours)
         || fsh_palette_rgb(&colours, palette) != FSH_OK || screen.type != FSH_TYPE_BITMAP || screen.width != SCREEN_W
         || screen.height != SCREEN_H || screen.payload_size < (size_t)SCREEN_W * SCREEN_H) {
         exchange_fail(err, "the car's dashboard bank has no 640 x 480 screen");
         return 0;
     }
-    uint8_t *rgba = calloc((size_t)WIDE_DASH_W * WIDE_DASH_H, 4);
-    if (rgba == NULL) {
-        exchange_fail(err, "out of memory");
-        return 0;
+    memset(rgba, 0, (size_t)SCREEN_W * SCREEN_H * 4);
+    for (int i = 0; i < SCREEN_W * SCREEN_H; i++) {
+        const uint8_t colour = screen.payload[i];
+        if (colour == SEE_THROUGH) continue;
+        memcpy(rgba + 4 * i, palette + 3 * colour, 3);
+        rgba[4 * i + 3] = 255;
     }
-    for (int y = 0; y < SCREEN_H; y++)
-        for (int x = 0; x < SCREEN_W; x++) {
-            const uint8_t colour = screen.payload[y * SCREEN_W + x];
-            if (colour == SEE_THROUGH) continue;
-            uint8_t *to = rgba + 4 * ((size_t)(y + WIDE_DASH_Y) * WIDE_DASH_W + (size_t)(x + WIDE_DASH_X));
-            memcpy(to, palette + 3 * colour, 3);
-            to[3] = 255;
-        }
-    const int done = png_write_rgba(rgba, WIDE_DASH_W, WIDE_DASH_H, png, png_len) == PNG_OK;
-    free(rgba);
-    if (!done) exchange_fail(err, "out of memory");
+    return 1;
+}
+
+int wide_dash_template(const uint8_t *fsh, size_t len, uint8_t **png, size_t *png_len, ExchangeError *err)
+{
+    uint8_t *screen = malloc((size_t)SCREEN_W * SCREEN_H * 4), *rgba = calloc((size_t)WIDE_DASH_W * WIDE_DASH_H, 4);
+    int done = 0;
+    if (screen == NULL || rgba == NULL) exchange_fail(err, "out of memory");
+    else if (wide_dash_screen(fsh, len, screen, err)) {
+        for (int y = 0; y < SCREEN_H; y++)
+            memcpy(rgba + 4 * ((size_t)(y + WIDE_DASH_Y) * WIDE_DASH_W + WIDE_DASH_X), screen + 4 * (size_t)y * SCREEN_W, (size_t)SCREEN_W * 4);
+        done = png_write_rgba(rgba, WIDE_DASH_W, WIDE_DASH_H, png, png_len) == PNG_OK;
+        if (!done) exchange_fail(err, "out of memory");
+    }
+    free(screen), free(rgba);
     return done;
 }
 

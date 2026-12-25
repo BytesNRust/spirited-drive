@@ -11,6 +11,9 @@
 /* The picture and where the original's 640 x 480 frame sits in it (game/viewer/dash_wide.h) */
 enum { WIDE_DASH_W = 1344, WIDE_DASH_H = 576, WIDE_DASH_X = 352, WIDE_DASH_Y = 96 };
 
+/* The car's own dashboard screen of the bank `fsh` in its palette: 640 x 480 RGBA into `rgba`, see-through pixels 0. 1 when the bank has one; 0 with `err`. */
+int wide_dash_screen(const uint8_t *fsh, size_t len, uint8_t *rgba, ExchangeError *err);
+
 /* The template of the dashboard bank `fsh` (its `dash` screen, coloured by its `!pal`): a PNG (malloc'd) of the screen in the
  * frame's place, clear where the screen is see-through and all around it. 0 with the reason in `err`. */
 int wide_dash_template(const uint8_t *fsh, size_t len, uint8_t **png, size_t *png_len, ExchangeError *err);
