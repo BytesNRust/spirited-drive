@@ -40,6 +40,10 @@ dash "$disc" F355 "$piece" --force || fail "--force failed"
 dash "$disc" mach "$piece" --force --art "$work/one" --paint 2040C0 || fail "no cockpit for the Mach III"
 dash "$disc" mach "$piece" --force --art "$work/two" --paint C0C000 || fail "no cockpit for the Mach III in yellow"
 cmp -s "$work/one/SF355.png" "$work/two/SF355.png" && fail "--paint did not paint the Mach III"
+# with no --paint the bodywork takes the car's own first colour
+printf 'paints=blue:2040c0,yellow:c0c000\n' >> "$piece/mod.ini"
+dash "$disc" mach "$piece" --force --art "$work/own" || fail "no cockpit for the Mach III with colours of its own"
+cmp -s "$work/own/SF355.png" "$work/one/SF355.png" || fail "the car's first colour was not taken"
 if dash "$disc" mach "$piece" --force --paint blue; then fail "a colour that is none was taken"; fi
 
 for refused in "idgo:no needles" "cala:no dashboard" "strd:no dashboard" "NONE:NONE"; do

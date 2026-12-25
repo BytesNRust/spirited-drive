@@ -7,6 +7,7 @@
 #include "formats/nfs2_physics.h"
 #include "formats/qfs.h"
 #include "iso/iso9660.h"
+#include "studio/car_card.h"
 #include "studio/car_import.h"
 #include "studio/car_new.h"
 #include "studio/dash_piece.h"
@@ -266,7 +267,7 @@ static int paint_of(const char *text, uint8_t rgb[3])
 /* `nfs2 dash`: the piece's own cockpit, the car's dashboard with what it lacks taken from the piece's dash_from's */
 static int dash_command(int argc, char **argv, ExchangeError *err)
 {
-    const char *path = NULL, *code = NULL, *piece = NULL, *data = "original", *art = NULL, *paint = "A01818";
+    const char *path = NULL, *code = NULL, *piece = NULL, *data = "original", *art = NULL, *paint = NULL;
     int force = 0;
     for (int i = 2; i < argc; ++i) {
         const int has_value = i + 1 < argc;
@@ -280,8 +281,11 @@ static int dash_command(int argc, char **argv, ExchangeError *err)
         else return exchange_fail(err, "unexpected argument '%s'; %s", argv[i], USAGE), 0;
     }
     if (piece == NULL) return exchange_fail(err, USAGE), 0;
-    uint8_t rgb[3];
-    if (!paint_of(paint, rgb)) return exchange_fail(err, "--paint '%s' is not a colour as RRGGBB", paint), 0;
+    uint8_t rgb[3] = { 0xA0, 0x18, 0x18 };
+    if (paint != NULL && !paint_of(paint, rgb)) return exchange_fail(err, "--paint '%s' is not a colour as RRGGBB", paint), 0;
+    ModInfo card;
+    ExchangeError unread = { { 0 } };   /* a card that cannot be read is told by piece_dash_write */
+    if (paint == NULL && car_card_read_info(piece, &card, &unread) && card.paint_count > 0) memcpy(rgb, card.paints[0].rgb, sizeof rgb);
     Nfs2Dash dash;
     if (!read_dash(path, code, &dash, err)) return 0;
     if (strcasecmp(code, "mach") == 0) nfs2_dash_paint(&dash, rgb);   /* its bodywork alone is drawn in green */
