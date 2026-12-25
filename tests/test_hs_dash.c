@@ -89,6 +89,29 @@ static void a_painted_scale_of_its_own_moves_the_zero_and_the_end(void)
     nfs3_dash_free(&d);
 }
 
+/* a needle that is only a pointer at its dial's rim says nothing of the hub: the painted dial does */
+static void a_painted_hub_takes_the_needles_place(void)
+{
+    size_t size = 0, picture_size = 0;
+    uint8_t *mesh = hs_mesh(NAMES, &size), *picture = hs_picture(&picture_size);
+    const HsDials own = { .speed = { .end = 200, .max = 220, .hub = { .x = 263, .y = 325, .radius = 43, .zero = 180, .sweep = 160 } },
+                          .rpm = { .end = 8000 } };
+    Nfs3Dash d;
+    ExchangeError err = { { 0 } };
+    CHECK_EQ_INT(hs_dash_read(mesh, size, picture, picture_size, own, NULL, &d, &err), 1);
+    if (d.board != NULL) {
+        CHECK_EQ_INT(d.speedo.x, 263);
+        CHECK_EQ_INT(d.speedo.y, 325);
+        CHECK_EQ_INT(d.speedo.radius, 43);
+        CHECK(fabs(d.speedo.zero - 180) < 0.01);
+        CHECK(fabs(d.speedo.per_100 - 160.0 / 200 * 100 / 1.609344) < 0.01);
+        CHECK(fabs(d.speedo.sweep - 176) < 0.01);                /* on to the painted 220 */
+        CHECK_EQ_INT(d.tach.x, 390);                             /* the other dial still from its needle */
+    }
+    free(mesh), free(picture);
+    nfs3_dash_free(&d);
+}
+
 /* the game draws the road no further down than row 320: under it nothing may be see-through, whatever the mesh leaves open */
 static void under_the_road_nothing_is_see_through(void)
 {
@@ -205,6 +228,7 @@ int main(void)
     the_wheel_is_cut_out_about_its_hub();
     the_dials_come_from_the_needles();
     a_painted_scale_of_its_own_moves_the_zero_and_the_end();
+    a_painted_hub_takes_the_needles_place();
     under_the_road_nothing_is_see_through();
     the_wide_art_shows_more_of_the_cabin();
     what_is_not_a_cabin_is_refused();

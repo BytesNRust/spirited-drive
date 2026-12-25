@@ -162,6 +162,13 @@ static int dial_of(const Cabin *c, const char *which, HsScale scale, double hund
     const char *range = part != NULL ? strchr(part->name, '(') : NULL;
     if (range == NULL || sscanf(range, "(%lf to %lf", &from, &to) != 2 || !(to > from) || to - from > 1.0) return 0;
 
+    if (scale.hub.radius > 0) {
+        const double each = (double)scale.hub.sweep / scale.end;   /* degrees per painted unit */
+        *out = (CockpitDial){ .x = scale.hub.x, .y = scale.hub.y, .radius = scale.hub.radius, .zero = scale.hub.zero, .per_100 = each * hundred,
+                              .sweep = (scale.max > 0 ? scale.max : scale.end) * each };
+        return 1;
+    }
+
     Corner corner[3];
     for (int j = 0; j < 3; j++) corner_of(c, part, &c->car->triangles[part->first_triangle], j, &corner[j]);
     int tip = 0;
