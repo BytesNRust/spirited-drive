@@ -313,6 +313,10 @@ The distance between points is not the same on every road: the editor spaces the
 each) to its length, so it is about 6.03 m on a long road and can be a few per cent more or less on a short one (the CD's is about 6.0 m).
 The Point window does not show the height; the road's heights are the control points' and are set with the slope tool (grade or rise over a run of points). The bank is per road key (see Road keys: the bank).
 
+## Layout of a copy of a CD track: points on its road
+
+A copy of a CD track has the **Layout** step too: the plan of the stage on show (stage buttons above it), the **Points** list and the **Point** window. A handle sits on one road node every 16 and on the last one. Drag a handle and the road between its two neighbours follows; **Undo** takes it back, and a move past the road's limits is refused, with the reason in the status bar. The two ends stay where they are. **Insert (I)** puts a handle halfway to the next one and **Remove (Del)** takes one away: neither changes the road, only where it can be taken hold of. **Add (N)**, **Circuit**, **Mirror** and **Reverse** are for tracks made from scratch and are shaded here. The handles are kept in the stage's `points.tsv`.
+
 ## Road width: the Track window
 
 The Track window (above Project in the first layout; a tab beside Project in a layout kept from before it) has the road's width in metres, tarmac edge to edge: 2 to 30 m, one pixel of drag is 0.25 m, 10 m by default. Past

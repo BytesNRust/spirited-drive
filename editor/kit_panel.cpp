@@ -409,6 +409,67 @@ bool reshape_handle(App *a, const KitPlan &p, const View &v, ImVec2 origin, ImDr
     return held;
 }
 
+// the Layout step's handles: a press picks the point under the mouse, a drag moves it and the road between its neighbours follows (drawn meanwhile).
+// 1 while one is held, so that the drag does not move the view
+bool point_handles(App *a, const KitPlan &p, const View &v, ImVec2 origin, ImDrawList *list)
+{
+    static int held = -1;
+    static double from_x, from_z;
+    const KitPoints *points = a->kit_points;
+    if (points == NULL) return held = -1, false;
+    const ImGuiIO &io = ImGui::GetIO();
+    const auto screen = [&](double x, double z) {
+        double sx, sy;
+        view_to_screen(&v, x, z, &sx, &sy);
+        return ImVec2(origin.x + (float)sx, origin.y + (float)sy);
+    };
+    double x, z;
+    view_to_world(&v, io.MousePos.x - origin.x, io.MousePos.y - origin.y, &x, &z);
+    if (ImGui::IsItemActivated()) {
+        held = -1;
+        float reach = 8.0f * 8.0f;
+        for (int i = 0; i < points->count; ++i) {
+            const int node = points->node[i];
+            if (node >= p.nodes) continue;
+            const ImVec2 at = screen(p.centre[node].x, p.centre[node].z);
+            const float dx = at.x - io.MousePos.x, dy = at.y - io.MousePos.y, d = dx * dx + dy * dy;
+            if (d <= reach) held = i, reach = d;
+        }
+        if (held >= 0) a->kit_point_sel = held, from_x = x, from_z = z;
+    }
+    const bool holding = held >= 0;
+    const bool movable = holding && kit_points_movable(points, held);
+    const bool dragged = movable && io.MouseDragMaxDistanceSqr[0] >= 16;
+    if (holding && ImGui::IsItemDeactivated()) {
+        const int i = held;
+        held = -1;
+        if (dragged) app_kit_point_move(a, i, x - from_x, z - from_z);
+        return true;
+    }
+    if (dragged) {
+        const RoadReshape shown = { points->node[held - 1], points->node[held], points->node[held + 1], x - from_x, z - from_z };
+        ImVec2 before;
+        for (int i = shown.first; i <= shown.last && i < p.nodes; ++i) {
+            const double w = road_reshape_weight(&shown, i);
+            const ImVec2 now = screen(p.centre[i].x + w * shown.dx, p.centre[i].z + w * shown.dz);
+            if (i > shown.first) list->AddLine(before, now, PLAN_PICKED, 2.0f);
+            before = now;
+        }
+    }
+    for (int i = 0; i < points->count; ++i) {
+        const int node = points->node[i];
+        if (node >= p.nodes) continue;
+        const ImVec2 at = screen(p.centre[node].x, p.centre[node].z);
+        if (i != a->kit_point_sel) {
+            list->AddCircleFilled(at, 3.5f, PLAN_ROAD);
+            continue;
+        }
+        list->AddCircleFilled(dragged ? io.MousePos : at, 5, PLAN_PICKED);
+        if (kit_points_movable(points, i)) ui_probe_rect("kit_point_handle", at.x - 4, at.y - 4, 8, 8);
+    }
+    return holding;
+}
+
 // the stage's road from its nodes, the terrain's outline and the scenery: drag to move, wheel to zoom
 void plan_view(App *a)
 {
@@ -428,7 +489,9 @@ void plan_view(App *a)
         return;
     }
     const bool objects = std::strcmp(step_nav_active(a), "Edges and scenery") == 0;
-    if (!objects) stretch_rows(a, *p);
+    const bool layout = std::strcmp(step_nav_active(a), "Layout") == 0;
+    const bool stretch = !objects && !layout;
+    if (stretch) stretch_rows(a, *p);
     const ImVec2 origin = ImGui::GetCursorScreenPos();
     ImVec2 size = ImGui::GetContentRegionAvail();
     if (size.x < 1) return;   // no height left is a scroll, not no plan
@@ -445,9 +508,9 @@ void plan_view(App *a)
     list->PushClipRect(origin, end, true);
     list->AddRectFilled(origin, end, PLAN_BACKGROUND);
     const bool holding = objects && scenery_mouse(a, *p, v, origin);
-    static bool reshaping = false;
+    static bool reshaping = false, pointing = false;
     if (ImGui::IsItemActivated()) reshaping = false;
-    if (ImGui::IsItemActive() && !holding && !reshaping && (io.MouseDelta.x != 0 || io.MouseDelta.y != 0))
+    if (ImGui::IsItemActive() && !holding && !reshaping && !pointing && (io.MouseDelta.x != 0 || io.MouseDelta.y != 0))
         {
         double x0, z0, x1, z1;   // the world under the mouse stays under it
         view_to_world(&v, 0, 0, &x0, &z0);
@@ -457,7 +520,7 @@ void plan_view(App *a)
     ImGui::SetItemKeyOwner(ImGuiKey_MouseWheelY);   // over the plan the wheel zooms; the window under it does not scroll
     if (ImGui::IsItemHovered() && io.MouseWheel != 0)   // about the middle of the view
         a->kit_view_moved = 1, v.scale = std::min(std::max(v.scale * std::pow(VIEW_ZOOM_STEP, (double)io.MouseWheel), (double)KIT_PLAN_SCALE_MIN), (double)VIEW_SCALE_MAX);
-    if (!objects && !reshaping && ImGui::IsItemDeactivated() && io.MouseDragMaxDistanceSqr[0] < 16) pick_node(a, *p, v, origin, io.MousePos, io.KeyShift);
+    if (stretch && !reshaping && ImGui::IsItemDeactivated() && io.MouseDragMaxDistanceSqr[0] < 16) pick_node(a, *p, v, origin, io.MousePos, io.KeyShift);
     const float half = std::min(std::max((float)v.scale * 1.5f, 1.0f), 3.0f);   // a mark is small when the whole stage is in view: the road stays readable
     for (int i = 0; i < p->marks; ++i) {
         double x, y;
@@ -483,7 +546,7 @@ void plan_view(App *a)
         plan_line(list, v, origin, p->centre + from, std::min(count + 1, p->nodes - from), false, c.nodes < 0 ? PLAN_CUT : PLAN_REPEATED, 4);
     }
     for (int i = 0; i < p->nodes; ++i) {   // the edited stretches, then the picked one over them
-        const bool picked = !objects && i >= a->kit_from && i <= a->kit_to;
+        const bool picked = stretch && i >= a->kit_from && i <= a->kit_to;
         if (!picked && !p->changed[i]) continue;
         double x0, y0, x1, y1;
         const int next = i + 1 < p->nodes ? i + 1 : (p->circuit ? 0 : i);
@@ -501,7 +564,8 @@ void plan_view(App *a)
         ui_probe_rect("kit_mark", at.x - 8, at.y - 8, 16, 16);
         if (holding && ImGui::IsMouseDragging(ImGuiMouseButton_Left)) list->AddCircleFilled(io.MousePos, 4, PLAN_PICKED);
     }
-    if (!objects) reshaping = reshape_handle(a, *p, v, origin, list) || (reshaping && ImGui::IsItemDeactivated());
+    if (stretch) reshaping = reshape_handle(a, *p, v, origin, list) || (reshaping && ImGui::IsItemDeactivated());
+    if (layout) pointing = point_handles(a, *p, v, origin, list);
     char text[128];
     std::snprintf(text, sizeof text, "%d nodes, %d scenery objects. Drag to move, wheel to zoom.%s", p->nodes, p->marks, v.turned ? " North is to the right." : "");
     list->AddText(ImVec2(origin.x + 8, origin.y + 8), PLAN_EDGE, text);
@@ -618,4 +682,100 @@ void kit_panel(App *a)
         plan_view(a);
     }
     ImGui::End();
+}
+
+namespace {
+
+// Insert and Remove of the Layout step, shaded where they cannot act
+void point_buttons(App *a)
+{
+    const KitPoints *points = a->kit_points;
+    const int sel = a->kit_point_sel, n = points != NULL ? points->count : 0;
+    ImGui::BeginDisabled(sel < 0 || sel >= n - 1);
+    if (ImGui::Button("Insert (I)")) app_kit_point_insert(a);
+    ui_probe("kit_point_insert");
+    ImGui::EndDisabled();
+    ImGui::SameLine();
+    ImGui::BeginDisabled(sel <= 0 || sel >= n - 1);
+    if (ImGui::Button("Remove (Del)")) app_kit_point_remove(a);
+    ui_probe("kit_point_remove");
+    ImGui::EndDisabled();
+}
+
+void point_keys(App *a)
+{
+    if (!ImGui::IsWindowFocused() || ImGui::GetIO().WantTextInput) return;
+    const KitPoints *points = a->kit_points;
+    const int sel = a->kit_point_sel;
+    if (points == NULL || sel < 0 || sel >= points->count - 1) return;
+    if (ImGui::IsKeyPressed(ImGuiKey_I, false)) app_kit_point_insert(a);
+    else if (sel > 0 && ImGui::IsKeyPressed(ImGuiKey_Delete, false)) app_kit_point_remove(a);
+}
+
+}   // namespace
+
+// the Layout step of a whole copy: the plan as the Viewport, the points' list and the picked one, as a track made from scratch has them
+void kit_layout_panels(App *a, bool view, bool list, bool point)
+{
+    if (view) {
+        if (ImGui::Begin("Viewport")) {
+            plan_view(a);
+            point_keys(a);
+        }
+        ImGui::End();
+    }
+    if (list) {
+        if (ImGui::Begin(PANEL_POINTS)) {
+            const KitPoints *points = a->kit_points;
+            const int n = points != NULL ? points->count : 0;
+            const bool circuit_now = app_kit_circuit(a) != 0;
+            ImGui::BeginDisabled();   // what only a track made from scratch can do
+            ImGui::Button("Add (N)");
+            bool circuit = circuit_now;
+            ImGui::SameLine();
+            ImGui::Checkbox("Circuit", &circuit);
+            ImGui::Button("Mirror L/R");
+            ImGui::SameLine();
+            ImGui::Button("Mirror F/B");
+            ImGui::SameLine();
+            ImGui::Button("Reverse");
+            ImGui::EndDisabled();
+            point_buttons(a);
+            ImGui::TextDisabled("%d points", n);
+            if (n > 0 && ImGui::BeginTable("##kit_points", 2, ImGuiTableFlags_Borders | ImGuiTableFlags_ScrollY)) {
+                ImGui::TableSetupScrollFreeze(0, 1);
+                ImGui::TableSetupColumn("Point");
+                ImGui::TableSetupColumn("Node");
+                ImGui::TableHeadersRow();
+                for (int i = 0; i < n; ++i) {
+                    char label[24], probe[32];
+                    std::snprintf(label, sizeof label, "%d", i);
+                    std::snprintf(probe, sizeof probe, "kit_point_%d", i);
+                    ImGui::TableNextRow();
+                    ImGui::TableNextColumn();
+                    if (ImGui::Selectable(label, i == a->kit_point_sel, ImGuiSelectableFlags_SpanAllColumns)) a->kit_point_sel = i;
+                    ui_probe(probe);
+                    ImGui::TableNextColumn();
+                    ImGui::Text("%d", points->node[i]);
+                }
+                ImGui::EndTable();
+            }
+            point_keys(a);
+        }
+        ImGui::End();
+    }
+    if (point) {
+        if (ImGui::Begin(PANEL_NODE)) {
+            const KitPoints *points = a->kit_points;
+            const int sel = a->kit_point_sel;
+            if (points == NULL || sel < 0 || sel >= points->count) ImGui::TextDisabled("Pick a point in the Viewport or in the list.");
+            else {
+                ImGui::Text("Point %d, road node %d", sel, points->node[sel]);
+                if (!kit_points_movable(points, sel)) ImGui::TextDisabled("The road's ends stay where they are.");
+                point_buttons(a);
+            }
+            point_keys(a);
+        }
+        ImGui::End();
+    }
 }

@@ -69,6 +69,7 @@ void tweak_panel(App *a);   // the Tweak window of an original car or track: its
 void car_panel(App *a);
 void kit_scenery_panel(App *a);   // the Edges and scenery step of a whole track (kit_scenery_panel.cpp)
 void kit_panel(App *a);   // the Card of a whole track
+void kit_layout_panels(App *a, bool view, bool list, bool point);   // its Layout step: the plan as the Viewport, the Points list and the Point window
 void car_shortcuts(App *a);   // Cmd+S, Cmd+Z, Cmd+Shift+Z / Cmd+Y on a Mac; Ctrl elsewhere (command_keys.h)
 void masks_panel(App *a, ImTextureID picture);   // Masks: the changes, Convert PSD, a row for each texture with its mask's state, and the picked mask over its texture (a texture of mask_edit_compose, 0 for none)
 void race_panel(App *a, ImTextureID photo, ImTextureID sheet);   // Test in race and Race photo, the picture (a texture, 0 for none) and the game's log

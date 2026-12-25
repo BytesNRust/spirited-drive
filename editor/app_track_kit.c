@@ -86,6 +86,8 @@ int app_kit_into(App *a, const char *dir)
     a->kit_checked = 0, a->kit_check_why[0] = '\0';
     memset(&a->ksky, 0, sizeof a->ksky);
     free(a->kit_plan);
+    free(a->kit_points);
+    a->kit_points = NULL;
     a->kit_plan = NULL;
     if (a->kit_road != NULL) kit_road_history_free(a->kit_road);
     a->kit_from = a->kit_to = 0;
@@ -188,12 +190,24 @@ static int stage_masks(const char *kit, int *written_all, char *why, size_t why_
 }
 
 /* the plan on show read again, the view as it was */
+// the points of the plan's stage, again: after the plan is read, so that no frame reads the disk
+static void points_read(App *a)
+{
+    char why[APP_MSG] = "";
+    if (a->kit_points == NULL && (a->kit_points = calloc(1, sizeof *a->kit_points)) == NULL) return;
+    if (a->kit_plan == NULL || a->kit_plan->nodes == 0 || a->kind != APP_KIND_KIT || !kit_points_load(a->dir, a->kit_plan->stage, a->kit_points, why, sizeof why))
+        a->kit_points->count = 0;
+    if (why[0] != '\0') snprintf(a->status, sizeof a->status, "points: %s", why);
+    if (a->kit_point_sel >= a->kit_points->count) a->kit_point_sel = -1;
+}
+
 static void plan_reread(App *a)
 {
     char why[APP_MSG] = "";
     a->kit_scenery_stage = 0;
     library_changed();   // every road or object write ends here
     if (a->kit_plan != NULL && a->kit_plan->nodes > 0) kit_plan_load(a->dir, a->kit_plan->stage, a->kit_plan, why, sizeof why);
+    points_read(a);
 }
 
 int app_kit_road_set(App *a, KitRoadField field, int value)
@@ -231,6 +245,57 @@ int app_kit_reshape_drag(App *a, int first, int at, int last, double dx, double 
         return 0;
     }
     snprintf(a->status, sizeof a->status, "nodes %d to %d reshaped, node %d moved %.1f m; a changed road starts its records anew", first, last, at, hypot(dx, dz));
+    plan_reread(a);
+    return 1;
+}
+
+// the history, made with the first edit; NULL with no road on show or no memory
+static KitRoadHistory *road_history(App *a)
+{
+    if (a->kit_plan == NULL || a->kit_plan->nodes == 0 || a->kit_points == NULL) return NULL;
+    if (a->kit_road == NULL) a->kit_road = calloc(1, sizeof *a->kit_road);
+    return a->kit_road;
+}
+
+int app_kit_point_move(App *a, int i, double dx, double dz)
+{
+    char why[APP_MSG] = "";
+    if (road_history(a) == NULL) return 0;
+    if (!kit_points_move(a->dir, a->kit_plan->stage, i, dx, dz, a->kit_road, why, sizeof why)) {
+        snprintf(a->status, sizeof a->status, "road: %s", why);
+        return 0;
+    }
+    snprintf(a->status, sizeof a->status, "point %d moved %.1f m; a changed road starts its records anew", i, hypot(dx, dz));
+    plan_reread(a);
+    return 1;
+}
+
+int app_kit_point_insert(App *a)
+{
+    char why[APP_MSG] = "";
+    const int i = a->kit_point_sel;
+    if (i < 0 || road_history(a) == NULL) return 0;
+    if (!kit_points_insert(a->dir, a->kit_plan->stage, i, a->kit_road, why, sizeof why)) {
+        snprintf(a->status, sizeof a->status, "points: %s", why);
+        return 0;
+    }
+    snprintf(a->status, sizeof a->status, "a point put after point %d", i);
+    a->kit_point_sel = i + 1;
+    plan_reread(a);
+    return 1;
+}
+
+int app_kit_point_remove(App *a)
+{
+    char why[APP_MSG] = "";
+    const int i = a->kit_point_sel;
+    if (i < 0 || road_history(a) == NULL) return 0;
+    if (!kit_points_remove(a->dir, a->kit_plan->stage, i, a->kit_road, why, sizeof why)) {
+        snprintf(a->status, sizeof a->status, "points: %s", why);
+        return 0;
+    }
+    snprintf(a->status, sizeof a->status, "point %d removed", i);
+    a->kit_point_sel = -1;
     plan_reread(a);
     return 1;
 }
@@ -457,6 +522,8 @@ int app_kit_plan_show(App *a, int stage)
     a->kit_view.scale = 0;   /* the window fits it when it draws */
     a->kit_view_moved = 0;
     if (!ok) snprintf(a->status, sizeof a->status, "plan: %s", why);
+    a->kit_point_sel = -1;
+    points_read(a);
     return ok;
 }
 
