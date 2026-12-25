@@ -96,6 +96,7 @@ static int run_go(SDL_Window *win, App *a)
     if (act == APP_ACT_NEW && a->workspace[0] != '\0') app_wizard_open(a, WIZARD_NEW, WIZARD_TRACK, 0);   /* a workspace: only a name is asked for */
     else if (act == APP_ACT_EXPORT_TRACK) app_wizard_open(a, WIZARD_CLONE, WIZARD_TRACK, 0);
     else if (act == APP_ACT_NEW_CAR) app_wizard_open(a, WIZARD_CLONE, WIZARD_CAR, 0);
+    else if (act == APP_ACT_NEW_EMPTY_CAR) app_wizard_open(a, WIZARD_NEW, WIZARD_CAR, 0);
     else if (act == APP_ACT_NEW || act == APP_ACT_OPEN || act == APP_ACT_OPEN_CAR || act == APP_ACT_LIGHT_PICK || act == APP_ACT_WORKSPACE_PICK || act == APP_ACT_REPO_PICK) editor_dialog_start(win, a, act);
     else if (act == APP_ACT_RECENT || act == APP_ACT_OPEN_AT || act == APP_ACT_OPEN_CAR_AT || act == APP_ACT_NEW_AT) {   /* off the window's thread: it says it is opening */
         a->opening.async = 1;
@@ -531,7 +532,7 @@ static int run(App *a, const Options *o)
             }
         }
         if (a->go != APP_ACT_NONE) {
-            if (headless && a->go != APP_ACT_MAIN && a->go != APP_ACT_RECENT && a->go != APP_ACT_OPEN_AT && a->go != APP_ACT_OPEN_CAR_AT) a->go = APP_ACT_NONE;   /* a headless run ends by its frames: no dialog, no quit of its own (back to the Library and an open by path are neither) */
+            if (headless && a->go != APP_ACT_MAIN && a->go != APP_ACT_RECENT && a->go != APP_ACT_OPEN_AT && a->go != APP_ACT_OPEN_CAR_AT && a->go != APP_ACT_NEW_EMPTY_CAR) a->go = APP_ACT_NONE;   /* a headless run ends by its frames: no dialog, no quit of its own (back to the Library, an open by path and File > New car's window are neither) */
             else if (run_go(win, a)) quit = 1;
         }
         uint64_t t = perf_begin();

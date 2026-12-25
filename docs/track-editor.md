@@ -158,7 +158,7 @@ Each kind keeps its own docked layout
 in the layout file.
 
 Inside a room, the **File** menu holds that room's actions only, New before Open: in Tracks New track..., Open track..., Clone a track..., Open recent (tracks);
-in Cars Clone a car..., Open car..., Open recent (cars); **Settings...** in both (the game, the workspace, the sources and the game repo's folder); in both Save, **Main menu** (Cmd+W on a Mac, Ctrl+W elsewhere) and Quit. Main menu
+in Cars New car..., Clone a car..., Open car..., Open recent (cars); **Settings...** in both (the game, the workspace, the sources and the game repo's folder); in both Save, **Main menu** (Cmd+W on a Mac, Ctrl+W elsewhere) and Quit. Main menu
 closes the project and goes back to the hub, asking once about unsaved changes; the recent list and the workspace stay. The workspace is chosen on the hub only (its File menu and the row at the top, which shows the whole path, cut in the middle when it is long, with all of it on hover). **Window** lists the room's panels, each a
 toggle: ticked when the panel is open, a click closes it or opens it again where it was (kept between runs; Reset this view opens them all). Each step keeps its own arrangement (where the panels are, their sizes,
 the tab in front and which are closed) and finds it again when you come back to it, also in the next run. **Reset this view** (Cmd+Shift+L) gives the step in sight its default; **Reset all views** every step. A project opens on the step used last (the first step when there is none). A panel of another step opened from **Window** comes docked as a tab of the side column, and the step keeps it; a panel this kind of project has not got is shaded there, with the reason.

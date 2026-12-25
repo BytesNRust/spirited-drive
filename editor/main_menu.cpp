@@ -35,12 +35,13 @@ extern "C" {
 
 
 // The File menu holds the actions of the room on screen only (Cars, Tracks, the main menu), New before Open: a car's room has no New track, a track's no Open car.
-enum FileItem { FILE_NEW_CAR, FILE_NEW_TRACK, FILE_OPEN_TRACK, FILE_EXPORT_TRACK, FILE_SETTINGS, FILE_OPEN_CAR, FILE_RECENT, FILE_WORKSPACE, FILE_SEPARATOR, FILE_SAVE, FILE_MAIN, FILE_QUIT };
+enum FileItem { FILE_NEW_CAR, FILE_CLONE_CAR, FILE_NEW_TRACK, FILE_OPEN_TRACK, FILE_EXPORT_TRACK, FILE_SETTINGS, FILE_OPEN_CAR, FILE_RECENT, FILE_WORKSPACE, FILE_SEPARATOR, FILE_SAVE, FILE_MAIN, FILE_QUIT };
 
 static const char *file_label(FileItem item)
 {
     switch (item) {
-    case FILE_NEW_CAR: return "Clone a car...";
+    case FILE_NEW_CAR: return "New car...";
+    case FILE_CLONE_CAR: return "Clone a car...";
     case FILE_NEW_TRACK: return "New track...";
     case FILE_OPEN_TRACK: return "Open track...";
     case FILE_EXPORT_TRACK: return "Clone a track...";
@@ -61,7 +62,7 @@ static int file_items(const App *a, FileItem out[12])
     int n = 0;
     const AppRoom room = app_room(a);
     if (room == APP_ROOM_TRACKS) out[n++] = FILE_NEW_TRACK, out[n++] = FILE_OPEN_TRACK, out[n++] = FILE_EXPORT_TRACK, out[n++] = FILE_RECENT;
-    if (room == APP_ROOM_CARS) out[n++] = FILE_NEW_CAR, out[n++] = FILE_OPEN_CAR, out[n++] = FILE_RECENT;
+    if (room == APP_ROOM_CARS) out[n++] = FILE_NEW_CAR, out[n++] = FILE_CLONE_CAR, out[n++] = FILE_OPEN_CAR, out[n++] = FILE_RECENT;
     if (room == APP_ROOM_HUB) out[n++] = FILE_WORKSPACE, out[n++] = FILE_OPEN_CAR, out[n++] = FILE_OPEN_TRACK;   // a project anywhere on disk, the workspace's or not   // the workspace is for both rooms: its menu is the main menu's, not a room's
     out[n++] = FILE_SETTINGS;   // the game, the workspace and the game repo's folder: asked once, changed here
     if (room == APP_ROOM_HUB) out[n++] = FILE_SEPARATOR;
@@ -108,7 +109,9 @@ void main_menu(App *a)
     edit_clipboard_frame();   // before the menu bar can return: the text field the user was in, and an Edit item under way
     g_edit_menu[0] = '\0';   // set again when the Edit menu is open this frame (print-edit)
     if (!ImGui::BeginMainMenuBar()) return;
-    if (ImGui::BeginMenu("File")) {
+    const bool file_open = ImGui::BeginMenu("File");
+    if (!file_open) ui_probe("menu_file");   // open, the last item is the menu's own
+    if (file_open) {
         FileItem items[12];
         const int n = file_items(a, items);
         for (int i = 0; i < n; ++i) {
@@ -124,8 +127,12 @@ void main_menu(App *a)
                 char keys[16];
                 shortcut_label(keys, sizeof keys, SHORTCUT_MAC, "W");
                 if (ImGui::MenuItem("Main menu", keys)) app_ask(a, APP_ACT_MAIN, "");
-            } else if (ImGui::MenuItem(file_label(item))) {
-                if (item == FILE_NEW_CAR) app_ask(a, APP_ACT_NEW_CAR, "");
+            } else {
+                const bool picked = ImGui::MenuItem(file_label(item));
+                if (item == FILE_NEW_CAR) ui_probe("menu_new_car");
+                if (!picked) continue;
+                if (item == FILE_NEW_CAR) app_ask(a, APP_ACT_NEW_EMPTY_CAR, "");
+                else if (item == FILE_CLONE_CAR) app_ask(a, APP_ACT_NEW_CAR, "");
                 else if (item == FILE_NEW_TRACK) app_ask(a, APP_ACT_NEW, "");
                 else if (item == FILE_OPEN_TRACK) app_ask(a, APP_ACT_OPEN, "");
                 else if (item == FILE_EXPORT_TRACK) app_ask(a, APP_ACT_EXPORT_TRACK, "");
@@ -283,6 +290,7 @@ void confirm_popup(App *a)
         ++age;
         const char *then = a->confirm == APP_ACT_QUIT ? "quitting" : a->confirm == APP_ACT_NEW || a->confirm == APP_ACT_NEW_AT ? "starting a new track"
                                                                                                                               : a->confirm == APP_ACT_NEW_CAR ? "cloning a car"
+                                                                                                                              : a->confirm == APP_ACT_NEW_EMPTY_CAR ? "making a new car"
                                                                                                                               : a->confirm == APP_ACT_EXPORT_TRACK ? "cloning a track"
                                                                                                                               : a->confirm == APP_ACT_LIGHT_AT ? "choosing another light folder"
                                                                                                                                                                : a->confirm == APP_ACT_MAIN ? "going to the main menu"

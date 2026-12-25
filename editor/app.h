@@ -123,6 +123,7 @@ typedef enum {
     APP_ACT_WORKSPACE_PICK, /* a workspace folder is asked for (main.c's dialog); the folder that dialog gives is the workspace at once (app_workspace_set), with no question about unsaved changes */
     APP_ACT_EXPORT_TRACK,   /* the New project window on a track that takes an original's road is asked for, after the question about unsaved changes */
     APP_ACT_NEW_CAR,    /* the New project window on a car is asked for, after the question about unsaved changes */
+    APP_ACT_NEW_EMPTY_CAR, /* the same for New on the empty car */
     APP_ACT_PHOTO_PICK, /* main.c's file dialog is on screen for a showcase photo (a->photo_dialog asks for it): the picture is copied into the car's folder when it comes back, so no question */
     APP_ACT_ENGINE_PICK, APP_ACT_ENGINE_OFF_PICK, APP_ACT_SHIFT_PICK, /* the same for the car's own sounds, in APP_SOUND_* order (a->engine_dialog asks: that + 1) */
     APP_ACT_WIDE_PICK,  /* the same for the wide dashboard picture (a->wide_dialog asks for it) */
