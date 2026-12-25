@@ -2,7 +2,9 @@
 #include "app.h"
 
 #include "formats/car_kit_paths.h"
+#include "dash_psd.h"
 #include "library.h"
+#include "../studio/dash_piece.h"
 
 #include <dirent.h>
 #include <stdio.h>
@@ -69,9 +71,47 @@ static double now_seconds(void)
     return (double)ts.tv_sec + (double)ts.tv_nsec / 1e9;
 }
 
+/* asked for every frame by the button: looked at once a second, per car */
+static struct {
+    char path[APP_PATH];
+    int there, valid;
+    double at;
+} dash_cache;
+
+int app_dash_psd_missing(const App *a)
+{
+    char path[APP_PATH];
+    if (a->kind != APP_KIND_CAR || !app_car_is_kit(a)
+        || snprintf(path, sizeof path, "%s/%s/dash.psd", a->car.root, car_kit_path(CAR_KIT_SRC_MASKS)) >= (int)sizeof path) return 0;
+    const double now = now_seconds();
+    if (!dash_cache.valid || strcmp(path, dash_cache.path) != 0 || now - dash_cache.at >= 1.0) {
+        dash_cache.there = access(path, F_OK) == 0;
+        snprintf(dash_cache.path, sizeof dash_cache.path, "%s", path);
+        dash_cache.at = now, dash_cache.valid = 1;
+    }
+    return !dash_cache.there;
+}
+
+int app_dash_psd_create(App *a)
+{
+    ExchangeError err = { { 0 } };
+    char manifest[APP_PATH], why[APP_PATH];
+    size_t size = 0;
+    uint8_t *bank = piece_dash_bank(a->dir, a->export_src.cd, a->car.info.stem, a->car.info.dash_from, &size, &err);
+    if (bank == NULL) return snprintf(a->status, sizeof a->status, "No dashboard to make a PSD from: %s", err.message), 0;
+    car_project_manifest(&a->car, manifest, sizeof manifest);
+    const int ok = dash_psd_create(a->car.root, bank, size, manifest, why, sizeof why);
+    free(bank);
+    app_psd_forget_dir();
+    if (!ok) return snprintf(a->status, sizeof a->status, "%s", why), 0;
+    snprintf(a->status, sizeof a->status, "dash.psd is in art-source/masks: paint its mask layer");
+    return 1;
+}
+
 void app_psd_forget_dir(void)
 {
     dir_cache.valid = 0;
+    dash_cache.valid = 0;
 }
 
 int app_psd_psd_dir(const App *a, char *out, size_t cap)
