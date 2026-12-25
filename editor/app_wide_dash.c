@@ -1,9 +1,12 @@
 /* See app_wide_dash.h. */
 #include "app_wide_dash.h"
 
+#include "dash_psd.h"
+#include "studio/dash_piece.h"
 #include "studio/wide_dash_kit.h"
 
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 
 enum { LOOK_EVERY = 150 };   /* frames between looks at the files (about 2.5 s) */
@@ -17,6 +20,10 @@ void app_wide_dash_refresh(App *a)
     ExchangeError err = { { 0 } };
     a->wide_own = wide_dash_kit_stem(a->dir, stem, sizeof stem, &err);
     a->wide_has = a->wide_own && wide_dash_kit_picture(a->dir, path, sizeof path);
+    char why[200] = "";
+    const int made = a->wide_has ? dash_psd_wide_convert(a->dir, stem, why, sizeof why) : 0;   /* the mask PSD painted and saved */
+    if (made > 0) snprintf(a->status, sizeof a->status, "Wide dashboard: the mask was made from %s.psd", stem);
+    else if (made < 0) snprintf(a->status, sizeof a->status, "%s", why);
 }
 
 /* a step's end: what it did, or why not; the page looks again */
@@ -48,4 +55,16 @@ void app_wide_dash_remove(App *a)
     ExchangeError err = { { 0 } };
     const int ok = wide_dash_kit_remove(a->dir, &err);
     told(a, ok, "Wide dashboard: picture removed", &err);
+}
+
+void app_wide_dash_mask_psd(App *a)
+{
+    ExchangeError err = { { 0 } };
+    char stem[16], why[200] = "";
+    size_t size = 0;
+    uint8_t *bank = wide_dash_kit_stem(a->dir, stem, sizeof stem, &err) ? piece_dash_bank(a->dir, a->export_src.cd, a->car.info.stem, a->car.info.dash_from, &size, &err) : NULL;
+    const int ok = bank != NULL && dash_psd_wide_create(a->dir, stem, bank, size, why, sizeof why);
+    free(bank);
+    if (bank != NULL) snprintf(err.message, sizeof err.message, "%s", why);
+    told(a, ok, "Wide dashboard: the PSD is in art-source/dash_wide: paint its mask layer", &err);
 }

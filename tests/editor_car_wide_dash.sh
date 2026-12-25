@@ -30,7 +30,13 @@ out=$(run "$kit" --wide-dash "$work/small.png") && fail "a 4 x 3 picture was tak
 case "$out" in *"4 x 3"*"1344 x 576"*) ;; *) fail "it does not say the sizes: $out" ;; esac
 [ -s "$kit/art-generated/dash_wide/$stem.png" ] || fail "a refused picture took the earlier one away"
 
+# the mask PSD: made once, and its mask follows it while there is a picture
+out=$(run "$kit" --steps ui-click:wide_psd) || fail "Create mask PSD: $out"
+[ -s "$kit/art-source/dash_wide/$stem.psd" ] || fail "no mask PSD: $out"
+[ -s "$kit/art-generated/dash_wide/${stem}_mask.png" ] || fail "the PSD's mask was not made: $out"
+
 out=$(run "$kit" --steps ui-click:wide_remove) || fail "Remove: $out"
 [ ! -e "$kit/art-generated/dash_wide/$stem.png" ] || fail "Remove left the picture: $out"
+[ ! -e "$kit/art-generated/dash_wide/${stem}_mask.png" ] || fail "Remove left the mask: $out"
 
 exit $failures

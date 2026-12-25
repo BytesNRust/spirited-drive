@@ -407,7 +407,7 @@ void drive_wide_set_palette(const uint8_t *palette) { lit_palette = palette; }
 
 /* a gauge's lit part: brighter than this (of 255, the channels' mean) */
 enum { LIT_FROM = 96 };
-static int lit_pixel(uint8_t v)
+int drive_wide_lit_pixel(uint8_t v)
 {
     return lit_palette != NULL && (lit_palette[3 * v] + lit_palette[3 * v + 1] + lit_palette[3 * v + 2]) / 3 >= LIT_FROM;
 }
@@ -540,10 +540,10 @@ static void class_row(const ClassJob *j, int y, uint8_t *out)
                 if (dash_mask != NULL) {   /* a hand-made mask decides alone: the automatic marks are off */
                     const uint8_t m = dash_mask[y * SCREEN_W + x];
                     if (m == DASH_MASK_DASH) class = LIGHT_CLASS_DASH;
-                    else if (m == DASH_MASK_LIT || (m == DASH_MASK_DIAL && lit_pixel(v))) class = LIGHT_CLASS_LIT;
+                    else if (m == DASH_MASK_LIT || (m == DASH_MASK_DIAL && drive_wide_lit_pixel(v))) class = LIGHT_CLASS_LIT;
                 } else if (class == LIGHT_CLASS_HUD && gauge) {
                     if (!(dials[y * SCREEN_W + x] & GAUGE_DIAL)) class = LIGHT_CLASS_DASH;   /* the ellipse's rim holds the dash's art (the speedo's arc): the dash's, not the dial's */
-                    else if (lit_pixel(v)) class = LIGHT_CLASS_LIT;
+                    else if (drive_wide_lit_pixel(v)) class = LIGHT_CLASS_LIT;
                 }
             }
             if (class == LIGHT_CLASS_LIT && colour != NULL && colour->slot[y * SCREEN_W + x] != 0)

@@ -2,6 +2,7 @@
  * the reader the Studio converts it with (psd_dash_mask_bytes). */
 #include "dash_psd.h"
 #include "formats/dash_png.h"
+#include "formats/png.h"
 #include "formats/psd_mask.h"
 #include "formats/psd_read.h"
 #include "formats/shpi_build.h"
@@ -12,7 +13,9 @@
 #include <stdlib.h>
 #include <string.h>
 #include <sys/stat.h>
+#include <time.h>
 #include <unistd.h>
+#include <utime.h>
 
 enum { W = 640, H = 480 };
 /* the dials' boxes: left, top, width, height */
@@ -226,8 +229,61 @@ static void test_mask_of_another_size(void)
     create_over((const uint8_t *)"not a picture", 13, 0);
 }
 
+/* the wide dash's PSD (art-source/dash_wide): its mask starts as the car's screen's in the frame's place, and converting it makes <STEM>_mask.png */
+static void test_wide(void)
+{
+    enum { WW = 1344, WH = 576, X = 352, Y = 96 };
+    char root[] = "/tmp/dash_psd_XXXXXX";
+    CHECK(mkdtemp(root) != NULL);
+    char psd[300], png[300], sub[300];
+    snprintf(psd, sizeof psd, "%s/art-source/dash_wide/SUPRA.psd", root);
+    snprintf(png, sizeof png, "%s/art-generated/dash_wide/SUPRA_mask.png", root);
+    size_t bank_len = 0;
+    uint8_t *bank = bank_of(&bank_len);
+    char why[200] = "";
+    CHECK_EQ_INT(dash_psd_wide_convert(root, "SUPRA", why, sizeof why), 0);   /* no PSD: nothing to do */
+    CHECK_EQ_INT(dash_psd_wide_create(root, "SUPRA", bank, bank_len, why, sizeof why), 1);
+    CHECK_EQ_INT(access(psd, F_OK), 0);
+    CHECK_EQ_INT(dash_psd_wide_create(root, "SUPRA", bank, bank_len, why, sizeof why), 0);
+    CHECK(strstr(why, "already") != NULL);
+    CHECK_EQ_INT(dash_psd_wide_convert(root, "SUPRA", why, sizeof why), 1);
+    static uint8_t file[2 * 1024 * 1024];
+    FILE *f = fopen(png, "rb");
+    const size_t n = f != NULL ? fread(file, 1, sizeof file, f) : 0;
+    if (f != NULL) fclose(f);
+    PngImage img = { 0 };
+    CHECK_EQ_INT(png_read(file, n, &img), PNG_OK);
+    CHECK_EQ_INT(img.width, WW);
+    CHECK_EQ_INT(img.height, WH);
+    if (img.pixels != NULL && img.indexed && img.width == WW && img.height == WH) {
+        const uint8_t *const inside = img.palette + 3 * img.pixels[(size_t)(Y + TACH_Y + TACH_H / 2) * WW + X + TACH_X + TACH_W / 2];
+        CHECK(inside[1] > 192 && inside[0] < 64 && inside[2] < 64);   /* the dial, where the car's screen is: green */
+        const uint8_t *const side = img.palette + 3 * img.pixels[(size_t)300 * WW + 100];
+        CHECK_EQ_INT(side[0] + side[1] + side[2], 0);   /* the sides: unmarked */
+    }
+    png_free(img.pixels);
+    CHECK_EQ_INT(dash_psd_wide_convert(root, "SUPRA", why, sizeof why), 0);   /* up to date: a hand-edited PNG stays */
+    struct utimbuf later = { time(NULL) + 100, time(NULL) + 100 };
+    CHECK_EQ_INT(utime(psd, &later), 0);   /* the PSD painted and saved */
+    CHECK_EQ_INT(dash_psd_wide_convert(root, "SUPRA", why, sizeof why), 1);
+    f = fopen(psd, "wb");
+    CHECK(f != NULL && fputs("broken", f) >= 0 && fclose(f) == 0);
+    later.actime = later.modtime = time(NULL) + 200;
+    utime(psd, &later);
+    CHECK_EQ_INT(dash_psd_wide_convert(root, "SUPRA", why, sizeof why), -1);
+    CHECK(why[0] != '\0');
+    free(bank);
+    unlink(psd), unlink(png);
+    snprintf(sub, sizeof sub, "%s/art-generated/dash_wide", root), rmdir(sub);
+    snprintf(sub, sizeof sub, "%s/art-generated", root), rmdir(sub);
+    snprintf(sub, sizeof sub, "%s/art-source/dash_wide", root), rmdir(sub);
+    snprintf(sub, sizeof sub, "%s/art-source", root), rmdir(sub);
+    rmdir(root);
+}
+
 int main(void)
 {
+    test_wide();
     test_mask_of_another_size();
     test_dials();
     test_mask_kept();

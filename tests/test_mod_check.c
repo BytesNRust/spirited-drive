@@ -273,7 +273,7 @@ static void test_pictures_are_measured_before_they_are_read(void)
 static void test_wide_dash_art(void)
 {
     static const char *const OK[] = { "dash_wide/F40.png", "DASH_WIDE/f40_body.png", "dash_wide/F40_wiper.png", "dash_wide/F40_wiper4.png",
-                                      "dash_wide/F40.txt" };
+                                      "dash_wide/F40.txt", "dash_wide/F40_mask.png" };
     for (size_t i = 0; i < sizeof OK / sizeof OK[0]; i++) {
         CHECK_EQ_INT(mod_file_rule(MOD_TYPE_CAR, "F40", OK[i]), MOD_FILE_OK);
         CHECK(mod_file_of_piece(MOD_TYPE_CAR, "F40", OK[i]));

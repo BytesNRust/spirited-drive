@@ -173,7 +173,7 @@ static int changes_the_race(const char *rel, const Parts *p)
 /* whether `rel` is one of the wide dash's files of the car `stem`, any case: the names the game reads */
 static int wide_dash_file(const char *stem, const char *rel)
 {
-    static const char *const AFTER[] = { ".png", ".txt", "_body.png", "_wiper.png", "_wiper1.png", "_wiper2.png", "_wiper3.png", "_wiper4.png" };
+    static const char *const AFTER[] = { ".png", ".txt", "_body.png", "_wiper.png", "_wiper1.png", "_wiper2.png", "_wiper3.png", "_wiper4.png", "_mask.png" };
     const size_t dir = strlen("dash_wide/"), n = strlen(stem);
     if (strlen(rel) < dir + n || strncasecmp(rel, "dash_wide/", dir) != 0 || strncasecmp(rel + dir, stem, n) != 0) return 0;
     for (size_t i = 0; i < sizeof AFTER / sizeof AFTER[0]; i++)
