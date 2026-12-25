@@ -113,7 +113,7 @@ void race_field_counts(RaceField *field, int traffic, int police, uint32_t track
  * count as it is; Less: TRAFFIC_LESS_CARS at most; None) and whether its police car is there. A link race stays the exe's, both
  * machines counting alike. 1 when the field is no longer the exe's (the original's tables keep no record of it, difficulty_running_eased; Restomod's
  * notes it on the row: port_police_note, port_traffic_note). */
-enum { TRAFFIC_AMOUNT_ORIGINAL = 0, TRAFFIC_AMOUNT_LESS = 1, TRAFFIC_AMOUNT_NONE = 2, TRAFFIC_LESS_CARS = 3 };
+enum { TRAFFIC_AMOUNT_ORIGINAL = 0, TRAFFIC_AMOUNT_LESS = 1, TRAFFIC_AMOUNT_NONE = 2, TRAFFIC_AMOUNT_MORE = 3, TRAFFIC_LESS_CARS = 3, TRAFFIC_ORIGINAL_CARS = 6, TRAFFIC_MORE_CARS = 10 };
 int race_field_settings(RaceField *field, int traffic_amount, int no_police, int linked);
 
 /* port (the mode's file's pursuit), after race_field_settings: a head to head with its police car has RACE_POLICE_MOST of them and at most two of traffic; 1 if so */
