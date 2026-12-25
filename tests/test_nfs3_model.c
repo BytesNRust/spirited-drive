@@ -203,6 +203,54 @@ static void light_points(const uint8_t *tga, size_t len)
     make_car();
 }
 
+/* a white lens: at a tail light it is the reverse lamp's (NFS III has no point for it); a car with reverse points (R..., High
+ * Stakes and the Corvettes) has it only there. Red and amber lenses stay the tail light's */
+static void reverse_lamps(void)
+{
+    static const struct { uint8_t r, g, b; int want; } LENS[] = { { 220, 220, 225, CAR_MASK_REVERSE }, { 222, 193, 151, CAR_MASK_REVERSE },
+        { 170, 20, 20, CAR_MASK_BRAKE }, { 230, 140, 30, CAR_MASK_BRAKE }, { 60, 60, 60, CAR_MASK_BRAKE } };
+    uint8_t tga[18 + 64];
+    ExchangeError err = { { 0 } };
+    Nfs3Model m;
+    PngImage mask;
+    for (int c = 0; c < (int)(sizeof LENS / sizeof *LENS) + 1; c++) {
+        const int pointed = c == (int)(sizeof LENS / sizeof *LENS);   /* the last: a car with its own reverse point */
+        const int lens = pointed ? 0 : c;
+        make_tga(tga);
+        for (int i = 0; i < 16; i++) {
+            uint8_t *p = tga + 18 + i * 4;
+            p[0] = LENS[lens].b, p[1] = LENS[lens].g, p[2] = LENS[lens].r, p[3] = 255;
+        }
+        make_car();
+        triangles[0].u[0] = 0, triangles[0].t[0] = 0, triangles[0].u[1] = 1, triangles[0].t[1] = 0, triangles[0].u[2] = 0.5f, triangles[0].t[2] = 1;
+        for (int i = 0; i < 1 + pointed; i++) {
+            Nfs3Dummy *d = &car.dummies[car.n_dummies++];
+            snprintf(d->name, sizeof d->name, "%s", i == 0 ? "TRLN" : "RWYN");
+            d->at[0] = i == 0 ? 0.75f : -0.75f, d->at[1] = 0.5625f, d->at[2] = 0.125f;
+        }
+        CHECK(nfs3_model_make(&car, tga, sizeof tga, 1.9, NULL, &m, &err));
+        CHECK(m.mask != NULL && png_read(m.mask, m.mask_len, &mask) == PNG_OK);
+        if (m.mask != NULL) {
+            const uint8_t *bottom = mask.pixels + 3 * 16;
+            CHECK(bottom[12] == (pointed ? CAR_MASK_BRAKE : LENS[c].want));
+            if (pointed) CHECK(bottom[0] == CAR_MASK_REVERSE);
+            png_free(mask.pixels);
+        }
+        nfs3_model_free(&m);
+    }
+    /* the Corvettes' lamps are beside the plate, away from the tail lights: the import gives them their points */
+    static const struct { const char *code; int added; } CARS[] = { { "CORV", 2 }, { "VCOP", 2 }, { "F355", 0 } };
+    for (int i = 0; i < 3; i++) {
+        make_car();
+        nfs3_reverse_points(&car, CARS[i].code);
+        CHECK(car.n_dummies == CARS[i].added);
+        if (CARS[i].added) CHECK(car.dummies[0].name[0] == 'R' && car.dummies[0].at[0] < 0 && car.dummies[1].at[0] > 0 && car.dummies[1].at[2] < -2);
+        nfs3_reverse_points(&car, CARS[i].code);
+        CHECK(car.n_dummies == CARS[i].added);   /* a car that has them keeps its own */
+    }
+    make_car();
+}
+
 static void high_stakes_interior(const uint8_t *tga, size_t len)
 {
     make_hs_car();
@@ -546,6 +594,8 @@ int main(void)
     car.n_parts = PARTS;
     CHECK(!nfs3_model_make(&car, tga, 40, 0, NULL, &m, &err) && m.png == NULL);
     high_stakes_interior(tga, len);
+    reverse_lamps();
+    make_tga(tga);   /* an earlier test rewrote its alphas */
     light_points(tga, len);
     nfs3_windows(tga, len);
     popup_headlights(tga, len);

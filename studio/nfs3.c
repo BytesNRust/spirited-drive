@@ -282,6 +282,7 @@ static int read_model(const char *path, const char *code, const Nfs3Interior *in
     const uint8_t *eng = NULL;
     size_t eng_size = 0;
     if (ok && psx_bigf_member(viv, size, "fedata.eng", &eng, &eng_size)) nfs3_fedata_read(eng, eng_size, name, name_cap, &car);
+    if (ok) nfs3_reverse_points(&car, code);
     ok = ok && nfs3_model_make(&car, tga, tga_size, wheelbase, interior, model, err);
     nfs3_car_free(&car);
     free(viv);
