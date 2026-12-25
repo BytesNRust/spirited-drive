@@ -22,4 +22,5 @@ void ui_theme_apply_brand(void)
     ImVec4 *const colors = ImGui::GetStyle().Colors;
     colors[ImGuiCol_Button].w = 0.75f;
     colors[ImGuiCol_Header].w = 0.65f;
+    colors[ImGuiCol_TabSelected] = ImVec4(0.90f, 0.16f, 0.12f, 1.0f);
 }
