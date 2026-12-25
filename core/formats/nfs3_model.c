@@ -572,8 +572,7 @@ int nfs3_model_make(const Nfs3Car *car, const uint8_t *tga, size_t tga_len, doub
     out->high_stakes = car->high_stakes, out->open_car = open, out->discarded = discard;
     out->scale = UNITS_PER_METRE * (wheelbase > 0 && mesh_base > 0 ? wheelbase / mesh_base : 0.955);
     int width = 0, height = 0;
-    /* NFS III never reads the bit, and marks some cars whose rows are stored as every other's */
-    uint8_t *rgba = tga_rgba(tga, tga_len, car->high_stakes, &width, &height, err);
+    uint8_t *rgba = tga_rgba(tga, tga_len, !car->tga_mark_wrong, &width, &height, err);
     if (rgba == NULL) { nfs3_model_free(out); return 0; }
     double colour[3] = { 128, 128, 128 };
     if (car->n_colours > 0) rgb_of(&car->primary[0], colour);

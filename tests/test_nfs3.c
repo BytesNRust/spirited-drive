@@ -297,6 +297,7 @@ static void test_mesh(void)
     CHECK_EQ_INT(car.n_triangles, TRIANGLES);
     CHECK_EQ_INT(car.n_parts, 2);
     CHECK(!car.high_stakes);
+    CHECK(car.tga_mark_wrong);
     CHECK_EQ_INT(car.n_dummies, 1);
     CHECK_EQ_INT(car.n_colours, 1);
     if (car.n_parts == 2 && car.vertices != NULL && car.triangles != NULL) {
@@ -385,6 +386,7 @@ static void test_mesh4(void)
     CHECK_EQ_INT(car.n_triangles, TRIANGLES);
     CHECK_EQ_INT(car.n_parts, PARTS4);
     CHECK(car.high_stakes);
+    CHECK(!car.tga_mark_wrong);
     CHECK_EQ_INT(car.n_dummies, 1);
     CHECK_EQ_INT(car.n_colours, 1);
     if (car.n_parts == PARTS4 && car.vertices != NULL && car.triangles != NULL) {
