@@ -118,6 +118,14 @@ static void model_heights(RaceViews *views, const int32_t (*model_y)[VIEW_MODELS
     views->layouts[mode][2].unknown_24 = v / 2;
 }
 
+void race_view_floor(RaceViews *views, int32_t rows)
+{
+    ViewLayout *v = views->layouts[views->mode];
+    for (int i = 0; i < 2; i++)
+        if (v[i].unknown_24 < rows) v[i].unknown_24 = rows;
+    if (v[2].unknown_24 < rows / 2) v[2].unknown_24 = rows / 2;
+}
+
 static void drop_layouts(RaceViews *views, int mode, int32_t drop, int32_t divide)
 {
     for (int k = 0; k < VIEW_SIZES; k++) {

@@ -63,6 +63,10 @@ typedef struct {
  * ways). */
 void race_view_layout(RaceViews *views, RaceCamera *camera, int32_t layout);
 
+/* port: an added car's dashboard can see the road lower than the box of the car it is set up as (004055d0's height): the cockpit's three
+ * layouts (0 and 1 whole, 2 half) grow to `rows` of the screen, never shrink; the rows below would keep an older frame. */
+void race_view_floor(RaceViews *views, int32_t rows);
+
 /* 00405210: `camera` takes view row `view` and that row's layout for
  * window size `size` (00405154); views->changed is set. */
 void race_view_select(RaceViews *views, RaceCamera *camera, int32_t view, int32_t size);

@@ -121,6 +121,7 @@ static void ds_views(void *ctx)
     const RaceViewStartInputs in = { 0, specs->eye_height, specs->dash_drop, car->model, race_view_model_y };
     RaceViewStartOut out = { 0, { 0, 0 } };
     race_view_start(&ops, &drive_views, race->cameras, &in, &out);
+    race_view_floor(&drive_views, drive_hud.view_floor);  /* port */
     race->chase_kinds[10].target[1] = out.eye[0];
     race->chase_kinds[0].target[1] = out.eye[1];
 }

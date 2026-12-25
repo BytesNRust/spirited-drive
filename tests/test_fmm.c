@@ -68,5 +68,21 @@ int main(void)
     CHECK_EQ_INT(mmb_check(d, 8 + 4 * 12 - 1, W, H), -1);      /* shorter than its twelve words */
     put32(d + 8 + 4 * 11, SIZE);
     CHECK_EQ_INT(mmb_check(d, sizeof d, W, H), -1);            /* the last list past the end */
+
+    /* how far down the view must be drawn: one past the last row any run writes */
+    make(d, 90 * W, 90 * W, 80, 1, 0x10000);
+    CHECK_EQ_INT(fmm_view_floor(d, sizeof d, W, H), 91);
+    make(d, 100 * W + 600, 100 * W + 600, 100, 1, 0x10000);
+    CHECK_EQ_INT(fmm_view_floor(d, sizeof d, W, H), 102);      /* a run that goes on in the next row */
+    make(d, 0, 0, 0, 1, 0x10000);
+    CHECK_EQ_INT(fmm_view_floor(d, sizeof d, W, H), 0);        /* nothing written */
+    make(d, W * H, 0, 4, 1, 0x10000);
+    CHECK_EQ_INT(fmm_view_floor(d, sizeof d, W, H), 0);        /* a mask the check refuses */
+    make(d, 0, 0, 0, 4, 0x10000);                              /* row 335 is in the fourth block of 64 KiB */
+    put16(d + LIST + 0x14, 0);
+    uint8_t *const fourth = d + LIST + 0x14 + 3 * 2;
+    put16(fourth, 1);
+    put32(fourth + 2, 335 * W), put16(fourth + 6, (335 * W) & 0xffff), put16(fourth + 8, 80);
+    CHECK_EQ_INT(fmm_view_floor(d, sizeof d, W, H), 336);
     return TEST_REPORT();
 }
