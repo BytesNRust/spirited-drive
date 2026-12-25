@@ -8,6 +8,8 @@
 
 void row_prepare(void *ctx, Car *car, int pass);   /* a row's car, before it is drawn */
 void row_draw(void *ctx, Car *car, int pass);
+void tv_cars_begin(const int32_t eye[3]);   /* port (tv_cameras): until tv_cars_end, draw_cars paints by distance from `eye` (row_cars.h, RowCarsByEye) */
+void tv_cars_end(void);   /* what waited for a row never called, and the watched car if none drew it */
 void draw_cars_beside_eye(void);   /* port: the cars on the rows just behind the camera's node, after the pass ahead (a wide field still sees them) */
 void draw_cars(void *user, int32_t node);   /* the cars on a node, the parked car's way */
 void player_lamps_update(void);   /* the player's car's lamps as the light at it is, each frame, drawn or not */
