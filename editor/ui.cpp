@@ -363,7 +363,7 @@ void ui_event(const SDL_Event *ev)
 
 namespace {
 
-const char *const TRACK_PANELS[] = { "Viewport", PANEL_TRACK, PANEL_PROJECT, PANEL_POINTS, PANEL_NODE, PANEL_ROAD_KEY, PANEL_PROBLEMS, PANEL_LOG, PANEL_CHANGES, PANEL_STRIP, PANEL_DRIVE, PANEL_TRACK_MASKS, PANEL_GAMEPLAY, PANEL_LIGHT, PANEL_SCENERY, PANEL_LIVE, PANEL_KIT_ART };
+const char *const TRACK_PANELS[] = { "Viewport", PANEL_TRACK, PANEL_PROJECT, PANEL_POINTS, PANEL_NODE, PANEL_ROAD_KEY, PANEL_PROBLEMS, PANEL_LOG, PANEL_CHANGES, PANEL_STRIP, PANEL_DRIVE, PANEL_TRACK_MASKS, PANEL_GAMEPLAY, PANEL_LIGHT, PANEL_SCENERY, PANEL_LIVE, PANEL_KIT_ART, PANEL_KIT_SKY };
 
 // the panels of the mode on screen, as the Window menu lists them
 int mode_panels(const App *a, const char *out[], int cap)
@@ -635,6 +635,7 @@ void ui_frame(SDL_Renderer *ren, App *a)
         if (panel_open(PANEL_TRACK_MASKS)) track_masks_panel(a, track_mask_texture(ren, a));
         // showing it is what unpacks the project's art: on the Look step, or once the Window menu asked for it
         if (panel_open(PANEL_KIT_ART) && (strcmp(step_nav_active(a), "Look") == 0 || strcmp(g_pictures_asked, a->dir) == 0)) kit_art_panel(a, kit_art_texture(ren, a));
+        if (panel_open(PANEL_KIT_SKY) && strcmp(step_nav_active(a), "Look") == 0) kit_sky_panel(a);   // the Look step only: showing it writes the project's file
         if (track_edit_done()) app_track_commit(a);
     } else if (a->kind == APP_KIND_CAR) {   // a car has a dock space of its own: each kind keeps its layout
         const bool masks = a->car.masks_only;   // a masks project keeps a layout of its own: it shows fewer windows

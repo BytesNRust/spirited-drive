@@ -451,6 +451,11 @@ int app_kit_sky_show(App *a, int stage)
     char why[200] = "";
     if (a->ksky.scanned && a->ksky.stage == stage) return a->ksky.ok;
     a->ksky.stage = stage, a->ksky.scanned = 1;   /* scanned even when it fails: not again at each frame */
+    a->ksky.ok = 0;
+    if (a->kind == APP_KIND_TRACK && !project_sky_make(a->dir, why, sizeof why)) {   /* a track made from scratch: its info.txt in the project first */
+        snprintf(a->status, sizeof a->status, "sky: %s", why);
+        return 0;
+    }
     a->ksky.ok = kit_sky_read(a->dir, stage, &a->ksky.sky, why, sizeof why);
     if (!a->ksky.ok) {
         snprintf(a->status, sizeof a->status, "sky: %s", why);

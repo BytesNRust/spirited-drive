@@ -25,15 +25,8 @@
 
 enum {
     PATH_LEN = 4096,
-    INFO_LINES = 29,          /* the INFO file's data lines (validate_misc.c); lines 9 and 10 are the sky colours, three values each */
-    INFO_SKY_TOP = 9,
-    INFO_SKY_BOTTOM = 10,
-    INFO_TEXT_MAX = 512
+    INFO_TEXT_MAX = 4096
 };
-
-/* The INFO text of a generic piece: 29 data lines, the sky colours a b c (0..31, packed by the game) and the rest zero. The values are
- * not the CD's: the sky is a plain blue until a track sets its own (docs/track-editor.md). */
-static const char *const SKY_TOP = "12 20 31", *const SKY_BOTTOM = "20 28 31";
 
 static uint8_t *read_file(const char *path, size_t *size)
 {
@@ -323,12 +316,8 @@ static int piece_files(const Project *p, const char *dir, const uint8_t *tri, si
     free(fam);
     if (!ok) snprintf(why, why_cap, "cannot add the piece's files");
     if (ok) {
-        int n = 0;
-        for (int i = 0; i < INFO_LINES; ++i) {
-            const char *line = i == INFO_SKY_TOP - 1 ? SKY_TOP : i == INFO_SKY_BOTTOM - 1 ? SKY_BOTTOM : "0";
-            n += snprintf(info_text + n, sizeof info_text - (size_t)n, "%s\n", line);
-        }
-        ok = fileset_add(set, paths[1], (const uint8_t *)info_text, (size_t)n);
+        const size_t n = project_sky_info(dir, info_text, sizeof info_text);
+        ok = fileset_add(set, paths[1], (const uint8_t *)info_text, n);
         if (!ok) snprintf(why, why_cap, "cannot add %s", paths[1]);
     }
     return ok;
