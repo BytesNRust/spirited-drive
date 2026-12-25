@@ -159,7 +159,7 @@ class Case:
     def clean(self, what, out):
         """no mod, no download left"""
         mods = os.path.join(self.player, "mods")
-        held = [k for k in (tree(mods) if os.path.isdir(mods) else {}) if k not in (".downloads", ".staging")]
+        held = [k for k in (tree(mods) if os.path.isdir(mods) else {}) if k.split(os.sep)[0] != ".staging" and k != ".downloads"]
         check(held == [], "%s: mods holds %s" % (what, held), out)
 
 
@@ -219,7 +219,7 @@ def index_cases(new, serve):
     index_case(new, "an endless index", "larger than", how={index: "endless"})
     index_case(new, "an endless signature", "larger than", how={"/index/index.sig": "endless"})
     index_case(new, "a cut index", "before the end", how={index: "cut"})
-    index_case(new, "a slow index", "too long", how={index: "slow"}, seconds=2)
+    index_case(new, "a slow index", "timed out", how={index: "slow"}, seconds=2)
     index_case(new, "another server's index", "could not be checked", how={index: "to:OTHERevil.txt"})
     index_case(new, "a redirect without end", "without end", how={index: "to:" + index})
     index_case(new, "a redirect to a file", "not allowed", how={index: "to:file:///etc/hosts"})
@@ -235,7 +235,7 @@ def zip_cases(new):
     zip_case(new, "a longer file", "larger than", served=good + b"x")
     zip_case(new, "an endless file", "larger than", how={path: "endless"})
     zip_case(new, "a cut file", "before the end", how={path: "cut"})
-    zip_case(new, "a slow file", "too long", how={path: "slow"}, seconds=2)
+    zip_case(new, "a slow file", "timed out", how={path: "slow"}, seconds=2)
     zip_case(new, "another server's file", listed, how={path: "to:OTHERevil.zip"})
     zip_case(new, "a redirect to a file", "not allowed", how={path: "to:file:///etc/hosts"})
     # the listed file itself is hostile: the publisher's key was used for it
@@ -308,7 +308,7 @@ def two_managers(new):
     check(["Installed My tweak 1.0."] in said, "two Managers: %s" % said, "".join(outs))
     out = c.run()
     check(lines(out, "entry: ") == ["my-tweak|installed|"], "after two Managers", out)
-    held = sorted(k for k in tree(os.path.join(c.player, "mods")) if k not in (".downloads", ".staging"))
+    held = sorted(k for k in tree(os.path.join(c.player, "mods")) if k.split(os.sep)[0] != ".staging" and k != ".downloads")   # .staging keeps the lock's file
     check(held == ["my-tweak", os.path.join("my-tweak", "mod.ini"), os.path.join("my-tweak", "readme.txt")], "two Managers left %s" % held, out)
 
 
