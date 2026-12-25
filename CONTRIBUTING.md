@@ -71,15 +71,15 @@ With Nix: `nix develop -c sh -c '…the same…'`. The game reads its data from 
 3. Behaviour changes go behind a setting whose default `0` means "as the original executable".
 4. Add or update tests. `ctest` must pass and the build must have no compiler warnings. The rest of the house rules are in [docs/development.md](docs/development.md).
 5. Open the pull request with the template: what changed, why, and how you tested it.
-6. **Your first pull request waits for a maintainer** to let its CI run: GitHub asks that for every first-time contributor, it says nothing about your change. The checks then build and test it on Linux, macOS and Windows, without the CD's data: the tests that need it skip themselves.
+6. **Your first pull request waits for one of us** to let its CI run: GitHub asks that for every first-time contributor, it says nothing about your change. The checks then build and test it on Linux, macOS and Windows, without the CD's data: the tests that need it skip themselves.
 7. **Review** happens in the pull request's comments. Expect questions and a round or two of changes; that is normal here, not a no.
-8. When it is approved, a maintainer puts it in the **merge queue**. There the full test suite runs again, this time with the CD's data and with sanitizers. If something fails, we say so in the pull request.
+8. When it is approved, we put it in the **merge queue**. There the full test suite runs again, this time with the CD's data and with sanitizers. If something fails, we say so in the pull request.
 
 The history of `main` is linear: rebase on `main` when asked, no merge commits.
 
 ### Using AI assistants
 
-Much of this project is written with AI coding agents, directed, reviewed and tested by the maintainers. You may use them too, on the same terms: you have read and understood every line you submit, and the pull request says how it was tested, and on what (your own machine and CD, automated runs only, or not run at all).
+Much of this project is written with AI coding agents, which we direct, review and test. You may use them too, on the same terms: you have read and understood every line you submit, and the pull request says how it was tested, and on what (your own machine and CD, automated runs only, or not run at all).
 
 ## Licence of contributions
 

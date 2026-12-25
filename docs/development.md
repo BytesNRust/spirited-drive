@@ -52,7 +52,7 @@ The fullest tests need the original game's files. They can't be in a public repo
 
 That makes two moments in the life of a pull request from outside the team:
 
-1. **Its own CI** (the run a maintainer approves for a first-time contributor) has no key. Whatever the code does, it cannot reach the CD's data. Approving it is safe.
+1. **Its own CI** (the run we approve for a first-time contributor) has no key. Whatever the code does, it cannot reach the CD's data. Approving it is safe.
 2. **The merge queue** runs the Gate, which has the key: it decrypts the data and runs every test, including the ones the pull request adds.
 
 So a "test" like this one would pass review if only the game code were read, and run with the key in the queue:

@@ -69,7 +69,7 @@ fi
 [ -n "$jobs" ] || jobs="(the failed jobs could not be listed: see the run)"
 hold="A red night does not hold the queue; it has to be understood before the next release."
 [ "$kind" != signal ] || hold="A red signal run holds neither the queue nor a release; a test that is red night after night is looked at."
-body=$(printf "%s failed on main at %s.\n\nRun: %s\n\nFailed jobs (names only; a cancelled one, usually a Mac that was never given a runner, says so; the log shows test names and results, no test output):\n%s\n\n%s\n\n%s\n\n%s owner: the maintainers assign\n" "$what" "$short" "$url" "$jobs" "$since" "$between" "$hold")
+body=$(printf "%s failed on main at %s.\n\nRun: %s\n\nFailed jobs (names only; a cancelled one, usually a Mac that was never given a runner, says so; the log shows test names and results, no test output):\n%s\n\n%s\n\n%s\n\n%s we assign someone to it\n" "$what" "$short" "$url" "$jobs" "$since" "$between" "$hold")
 open=$($gh issue list $repo_args --state open --search "$prefix in:title" --json number,title -q "[.[] | select(.title | startswith(\"$prefix\"))][0].number // empty" 2> /dev/null)
 case $open in '' | *[!0-9]*) open= ;; esac
 if [ -n "$open" ]; then

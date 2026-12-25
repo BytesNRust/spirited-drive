@@ -11,5 +11,5 @@ requests or anywhere we gather — is expected to:
 Not acceptable: harassment, insults, discrimination, sexual content, doxxing, spam, or pressure to give anyone
 copies of the game.
 
-Maintainers may edit or remove content and block people who do not follow this. To report a problem privately,
-use GitHub's "Report content" on the post, or contact the maintainers through the Bytes & Rust organisation page.
+We may edit or remove content and block people who do not follow this. To report a problem privately,
+use GitHub's "Report content" on the post, or contact us through the Bytes & Rust organisation page.
