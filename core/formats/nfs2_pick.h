@@ -34,6 +34,10 @@ int nfs2_trunk(const Nfs2Shape *shape);
  * one picture that cross at their middles. */
 int nfs2_is_billboard(const Nfs2Shape *shape);
 
+/* A building of the disc is often several pieces, each a shape placed once, and a stage has few models: neighbouring pieces become one shape, at the
+ * first one's place, within what one model holds (formats/track_object.h). Shapes placed more than once, billboards and wires stay. 0 with err. */
+int nfs2_join(Nfs2Objects *objects, ExchangeError *err);
+
 /* 1 and *out (free with nfs2_pick_free) over the `road_count` points of the road (metres, the objects' coordinates); 0 with err, and *out empty, otherwise. */
 int nfs2_pick(const Nfs2Objects *objects, const double (*road)[3], int road_count, int max_models, int max_billboards, Nfs2Pick *out, ExchangeError *err);
 void nfs2_pick_free(Nfs2Pick *p);

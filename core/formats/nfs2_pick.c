@@ -1,4 +1,5 @@
 #include "formats/nfs2_pick.h"
+#include "formats/track_object.h"
 #include "formats/track_scenery.h"
 
 #include <math.h>
@@ -17,6 +18,7 @@
 #define BESIDE_TOP_M 3.0      /* and this high belongs to it (its posts and walls) */
 #define THIN_M 1.0            /* ... unless it shows less than this much area for each metre it is long: a wire */
 #define LANDMARK 1e4          /* ... so they are all seen before anything else */
+#define JOIN_M 25.0           /* pieces whose middles are this near on the ground are one building's */
 
 static int same_pictures(const Nfs2Shape *a, const Nfs2Shape *b)
 {
@@ -270,6 +272,102 @@ int nfs2_pick(const Nfs2Objects *objects, const double (*road)[3], int road_coun
     out->chosen = chosen;
     free(met), free(place), free(landmark);
     return 1;
+}
+
+/* a piece that may be part of a bigger model: where its middle stands, what it shows, and whether it is taken */
+typedef struct {
+    double x, z, area;
+    int placement, polygons, vertices, taken;
+} Piece;
+
+static int bigger(const void *a, const void *b)
+{
+    const Piece *x = a, *y = b;
+    if (x->area != y->area) return x->area < y->area ? 1 : -1;
+    return x->placement - y->placement;
+}
+
+/* the placements that may join: a model, no other of its kind, and no wire */
+static int pieces_of(const Nfs2Objects *o, Piece *out)
+{
+    int count = 0;
+    for (int i = 0; i < o->placement_count; ++i) {
+        const Nfs2Shape *s = &o->shapes[o->placements[i].shape];
+        const double area = area_of(s);
+        if (s->polygon_count == 0 || nfs2_is_billboard(s) || area < THIN_M * size_of(s)) continue;
+        int again = 0;
+        double angle;
+        for (int k = 0; !again && k < o->placement_count; ++k) again = k != i && turned(&o->shapes[o->placements[k].shape], s, &angle);
+        if (again) continue;
+        double low[3] = { 0, 0, 0 }, high[3] = { 0, 0, 0 };
+        for (int v = 0; v < s->vertex_count; ++v)
+            for (int k = 0; k < 3; ++k) {
+                if (v == 0 || s->vertices[v][k] < low[k]) low[k] = s->vertices[v][k];
+                if (v == 0 || s->vertices[v][k] > high[k]) high[k] = s->vertices[v][k];
+            }
+        out[count++] = (Piece){ o->placements[i].position[0] + (low[0] + high[0]) / 2, o->placements[i].position[2] + (low[2] + high[2]) / 2, area,
+                                i, s->polygon_count, s->vertex_count, 0 };
+    }
+    return count;
+}
+
+/* the shape of placement `add` put at the end of `to`, which stands at `origin` */
+static void append(Nfs2Shape *to, const double *origin, const Nfs2Objects *o, int add)
+{
+    const Nfs2Placement *at = &o->placements[add];
+    const Nfs2Shape *s = &o->shapes[at->shape];
+    for (int v = 0; v < s->vertex_count; ++v)
+        for (int k = 0; k < 3; ++k) to->vertices[to->vertex_count + v][k] = (float)(at->position[k] - origin[k] + s->vertices[v][k]);
+    for (int i = 0; i < s->polygon_count; ++i) {
+        Nfs2Polygon p = s->polygons[i];
+        for (int k = 0; k < 4; ++k) p.vertex[k] = (uint16_t)(p.vertex[k] + to->vertex_count);
+        to->polygons[to->polygon_count++] = p;
+    }
+    to->vertex_count += s->vertex_count;
+}
+
+int nfs2_join(Nfs2Objects *objects, ExchangeError *err)
+{
+    const size_t n = (size_t)objects->placement_count + 1;
+    Piece *piece = malloc(n * sizeof *piece);
+    int *with = malloc(n * sizeof *with);
+    uint8_t *gone = calloc(n, 1);
+    Nfs2Shape *shapes = realloc(objects->shapes, ((size_t)objects->shape_count + n) * sizeof *shapes);
+    if (shapes != NULL) objects->shapes = shapes;
+    int ok = piece != NULL && with != NULL && gone != NULL && shapes != NULL;
+    const int count = ok ? pieces_of(objects, piece) : 0;
+    if (ok) qsort(piece, (size_t)count, sizeof *piece, bigger);
+    for (int i = 0; ok && i < count; ++i) {
+        if (piece[i].taken) continue;
+        int taken = 0, polygons = piece[i].polygons, vertices = piece[i].vertices;
+        for (int k = i + 1; k < count; ++k) {
+            if (piece[k].taken || polygons + piece[k].polygons > TRACK_OBJECT_MAX_POLYGONS || vertices + piece[k].vertices > UINT16_MAX
+                || hypot(piece[k].x - piece[i].x, piece[k].z - piece[i].z) > JOIN_M)
+                continue;
+            piece[k].taken = 1;
+            polygons += piece[k].polygons, vertices += piece[k].vertices;
+            with[taken++] = piece[k].placement;
+        }
+        if (taken == 0) continue;
+        Nfs2Shape joined = { malloc((size_t)vertices * sizeof *joined.vertices), malloc((size_t)polygons * sizeof *joined.polygons), 0, 0 };
+        if (joined.vertices == NULL || joined.polygons == NULL) {
+            free(joined.vertices), free(joined.polygons);
+            ok = 0;
+            break;
+        }
+        const double *origin = objects->placements[piece[i].placement].position;
+        append(&joined, origin, objects, piece[i].placement);
+        for (int k = 0; k < taken; ++k) append(&joined, origin, objects, with[k]), gone[with[k]] = 1;
+        objects->shapes[objects->shape_count] = joined;
+        objects->placements[piece[i].placement].shape = objects->shape_count++;
+    }
+    int kept = 0;
+    for (int i = 0; ok && i < objects->placement_count; ++i)
+        if (!gone[i]) objects->placements[kept++] = objects->placements[i];
+    if (ok) objects->placement_count = kept;
+    free(piece), free(with), free(gone);
+    if (!ok) exchange_fail(err, "out of memory");
+    return ok;
 }
 
 void nfs2_pick_free(Nfs2Pick *p)
