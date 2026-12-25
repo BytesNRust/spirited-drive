@@ -123,7 +123,7 @@ void race_field_counts(RaceField *field, int traffic, int police, uint32_t track
         field->racers = 2;
         if (!(track_flags & 4)) {
             field->cops = police && flag_52b312 == 0;
-            field->traffic = traffic ? 6 : 0;
+            field->traffic = traffic ? TRAFFIC_ORIGINAL_CARS : 0;
         }
     }
 }
@@ -136,8 +136,9 @@ int race_field_settings(RaceField *field, int traffic_amount, int no_police, int
     const int traffic = field->traffic, cops = field->cops;
     if (traffic_amount == TRAFFIC_AMOUNT_NONE) field->traffic = 0;
     else if (traffic_amount == TRAFFIC_AMOUNT_LESS && field->traffic > TRAFFIC_LESS_CARS) field->traffic = TRAFFIC_LESS_CARS;
+    else if (traffic_amount == TRAFFIC_AMOUNT_MORE && field->traffic > 0) field->traffic = TRAFFIC_MORE_CARS;
     if (no_police) field->cops = 0;
-    if (field->traffic != traffic) field->port_traffic_note = field->traffic == 0 ? RECORD_TRAFFIC_NONE : RECORD_TRAFFIC_LESS;
+    if (field->traffic != traffic) field->port_traffic_note = field->traffic == 0 ? RECORD_TRAFFIC_NONE : field->traffic < traffic ? RECORD_TRAFFIC_LESS : RECORD_TRAFFIC_MORE;
     if (field->cops != cops) field->port_police_note = RECORD_POLICE_OFF;
     return field->traffic != traffic || field->cops != cops;
 }
@@ -196,7 +197,7 @@ static Car *enter_alloc(void *ctx, int32_t size)
     (void)size;
     RaceSim *sim = ((EnterCtx *)ctx)->sim;
     int32_t i = 0;
-    while (i < RACE_FIELD - 1 && sim->race.cars[i] != NULL) i++;  /* made in slot order */
+    while (i < RACE_CARS - 1 && sim->race.cars[i] != NULL) i++;  /* made in slot order */
     return &sim->slots[i].car;
 }
 
@@ -317,9 +318,11 @@ void race_sim_start_field(RaceSim *sim, const Tri *tri, const char *stem, const 
     race->race_type = field->race_type;
     race->racers = field->racers < 1 ? 1 : field->racers > RACE_PLAYERS ? RACE_PLAYERS : field->racers;
     race->cops = field->cops < 0 ? 0 : field->cops;
-    race->traffic_setting = field->traffic < 0 ? 0 : difficulty_traffic_count(&race->port_difficulty, field->traffic);
+    const int more = field->traffic > TRAFFIC_ORIGINAL_CARS;   /* port: More is the player's own choice, above the difficulty's and the nine */
+    race->traffic_setting = field->traffic < 0 ? 0 : more ? field->traffic : difficulty_traffic_count(&race->port_difficulty, field->traffic);
     race->car_count = race->racers + race->cops + race->traffic_setting;  /* 00439c98 */
-    if (race->car_count > RACE_FIELD) race->car_count = RACE_FIELD;   /* port guard: the nine the original has */
+    const int32_t most = more ? RACE_CARS : RACE_FIELD;
+    if (race->car_count > most) race->car_count = most;   /* port guard: the nine the original has, the list's slots with More */
     race->humans = field->humans > 1 ? (field->humans < race->racers ? field->humans : race->racers) : 1;
     race->phase = 1;
     race->circuit = tri_is_circuit(tri);

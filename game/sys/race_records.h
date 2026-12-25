@@ -32,7 +32,7 @@ enum {
 /* The settings' changes to a race's field (race_field_settings, race_field_pursuit): the police's in `weather` (RECORD_WEATHER_POLICE),
  * the traffic's in `time` (RECORD_TIME_TRAFFIC); 0 as the original's, which rows from before them read */
 enum { RECORD_POLICE_ORIGINAL = 0, RECORD_POLICE_OFF = 1, RECORD_POLICE_PURSUIT = 2, RECORD_WEATHER_POLICE = 0x60, RECORD_WEATHER_POLICE_SHIFT = 5 };
-enum { RECORD_TRAFFIC_ORIGINAL = 0, RECORD_TRAFFIC_LESS = 1, RECORD_TRAFFIC_NONE = 2, RECORD_TIME_TRAFFIC = 0x30, RECORD_TIME_TRAFFIC_SHIFT = 4 };
+enum { RECORD_TRAFFIC_ORIGINAL = 0, RECORD_TRAFFIC_LESS = 1, RECORD_TRAFFIC_NONE = 2, RECORD_TRAFFIC_MORE = 3, RECORD_TIME_TRAFFIC = 0x30, RECORD_TIME_TRAFFIC_SHIFT = 4 };
 typedef struct {
     uint8_t cheats, weather, time, difficulty;
 } RecordMarks;

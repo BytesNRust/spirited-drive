@@ -115,6 +115,23 @@ static void test_field_settings(void)
     CHECK_EQ_INT(race_field_settings(&f, TRAFFIC_AMOUNT_NONE, 1, 0), 0);
 }
 
+/* port (more cars): More fills the head-to-head with ten traffic cars, a track with no traffic stays without, a link race keeps the exe's */
+static void test_more_traffic(void)
+{
+    RaceField f = { .race_type = 1 };
+    race_field_counts(&f, 1, 1, 0, 0);
+    CHECK_EQ_INT(race_field_settings(&f, TRAFFIC_AMOUNT_MORE, 0, 0), 1);
+    CHECK_EQ_INT(f.traffic, 10);
+    CHECK_EQ_INT(f.cops, 1);
+    CHECK_EQ_INT(f.port_traffic_note, RECORD_TRAFFIC_MORE);
+    race_field_counts(&f, 0, 1, 0, 0);
+    CHECK_EQ_INT(race_field_settings(&f, TRAFFIC_AMOUNT_MORE, 0, 0), 0);
+    CHECK_EQ_INT(f.traffic, 0);
+    race_field_counts(&f, 1, 1, 0, 0);
+    CHECK_EQ_INT(race_field_settings(&f, TRAFFIC_AMOUNT_MORE, 0, 1), 0);
+    CHECK_EQ_INT(f.traffic, 6);
+}
+
 /* each row of the records notes what the settings changed (owner 2026-12-23): police off or in pursuit, less or no traffic; nothing for
  * a count the race does not have, nor on a link */
 static void test_field_changes_are_noted(void)
@@ -229,6 +246,7 @@ int main(void)
     test_easy();
     test_hard();
     test_field_settings();
+    test_more_traffic();
     test_field_changes_are_noted();
     test_eased_field_keeps_no_record();
     test_forcing();
