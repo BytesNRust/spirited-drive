@@ -21,6 +21,7 @@ enum { ANGLE_TURN = 0x4000 };
 #define POINT_UNITS 128.0    /* a row's raw units in a metre */
 #define VERGE_PER_METRE 4.0  /* verge bytes a side for a metre of the road's width (track_trace.h) */
 enum { VERGE_MIN = 8, VERGE_MAX = 120, VERGE_UNITS = 16 };   /* the generator's narrowest and widest, and a row's raw units in a verge unit */
+enum { OBJECT_VERGE_UNITS = 32 };   /* and an object's offset's, which are 1/256 m (track_scenery.c) */
 static const char HEADER[] = "first\tat\tlast\tdx\tdz";
 
 static int get_i16(const uint8_t *p) { return (int16_t)(p[0] | p[1] << 8); }
@@ -292,8 +293,8 @@ static void place_beside(uint8_t *s, const Node *node, const uint8_t *was)
     double x = get_i16(s + 10), z = get_i16(s + 14);
     double across = x * c - z * sn;
     const double along = x * sn + z * c;
-    if (node->wider != 0 && fabs(across) > VERGE_UNITS * was[across > 0]) {   /* the left verge byte, the right one */
-        across += (across > 0 ? 1 : -1) * VERGE_UNITS * node->wider;
+    if (node->wider != 0 && fabs(across) > OBJECT_VERGE_UNITS * was[across > 0]) {   /* the left verge byte, the right one */
+        across += (across > 0 ? 1 : -1) * OBJECT_VERGE_UNITS * node->wider;
         put_i16(s + 10, (int)lround(across * c + along * sn));
         put_i16(s + 14, (int)lround(along * c - across * sn));
     }

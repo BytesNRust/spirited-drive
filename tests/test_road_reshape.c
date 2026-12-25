@@ -327,8 +327,11 @@ static void test_height_bank_width(void)
     uint8_t *base = road(SPACING, &size), *tri = base != NULL ? malloc(size) : NULL;
     CHECK(tri != NULL);
     if (tri == NULL) { free(base); return; }
-    uint8_t *s = scenery_of(base, size, 0);   /* one object 20 m to the right of node 60 */
-    put_u32(s, 60), put_i16(s + 10, 2560), put_i16(s + 12, 100), put_i16(s + 14, 0);
+    /* objects' offsets are 1/256 m: one 20 m to the right of node 60, one 4 m to the right, on the road (5 m a side) */
+    uint8_t *s = scenery_of(base, size, 0);
+    put_u32(s, 60), put_i16(s + 10, 5120), put_i16(s + 12, 100), put_i16(s + 14, 0);
+    s = scenery_of(base, size, 1);
+    put_u32(s, 60), put_i16(s + 10, 1024), put_i16(s + 12, 0), put_i16(s + 14, 0);
     memcpy(tri, base, size);
     RoadReshapeReport report;
     ExchangeError err;
@@ -366,9 +369,11 @@ static void test_height_bank_width(void)
     CHECK(fabs(get_i16(row + 6 * 6 + 2) - (left_up * cos(tilt) - left * sin(tilt))) <= 2);
     /* the object goes out with the edge and stays on the tilted ground; it rises with its node */
     s = scenery_of(tri, size, 0);
-    CHECK(abs(get_i16(s + 10) - (2560 + 128)) <= 1);
-    CHECK(fabs(get_i16(s + 12) - (100 - (2560 + 128) * sin(tilt))) <= 2);
+    CHECK(abs(get_i16(s + 10) - (5120 + 256)) <= 1);
+    CHECK(fabs(get_i16(s + 12) - (100 - (5120 + 256) * sin(tilt))) <= 2);
     CHECK_EQ_INT(get_i16(s + 14), 0);
+    s = scenery_of(tri, size, 1);
+    CHECK_EQ_INT(get_i16(s + 10), 1024);   /* on the road: stays where it is across */
     free(tri);
     free(base);
 }
