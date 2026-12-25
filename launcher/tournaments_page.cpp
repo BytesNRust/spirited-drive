@@ -177,12 +177,28 @@ void races(TournamentsModel *m)
     ImGui::EndTable();
 }
 
+/* the car's facts beside its box, ours (stock_car_facts): an invented car has none */
 void cars(TournamentsModel *m)
 {
+    if (!ImGui::BeginTable("cars", 4, ImGuiTableFlags_RowBg | ImGuiTableFlags_SizingFixedFit)) return;
+    static const char *const COLUMNS[] = { "Car", "Year", "Country", "Category" };
+    for (const char *column : COLUMNS) ImGui::TableSetupColumn(column);
+    ImGui::TableHeadersRow();
     for (int i = 0; i <= CD_CARS; ++i) {
         const int car = i < CD_CARS ? i : STOCK_CAR_WARRIOR;
+        ImGui::TableNextRow();
+        ImGui::TableNextColumn();
         if (check(stock_car_name(car), "car", car, tournaments_model_car_on(m, car) != 0)) tournaments_model_car(m, car);
+        const StockCarFacts *f = stock_car_facts(car);
+        if (f == nullptr) continue;
+        ImGui::TableNextColumn();
+        ImGui::Text("%d", f->year);
+        ImGui::TableNextColumn();
+        ImGui::TextUnformatted(f->country);
+        ImGui::TableNextColumn();
+        ImGui::Text("%c%s", f->category[0] - 'a' + 'A', f->category + 1);
     }
+    ImGui::EndTable();
 }
 
 void rule(TournamentsModel *m, TournamentsRule which, const char *name, const char *value)

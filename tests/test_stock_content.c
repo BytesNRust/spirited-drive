@@ -68,8 +68,28 @@ static void test_names(void)
     CHECK(stock_track_name(-1) == NULL && stock_track_name(11) == NULL);
 }
 
+/* BYTES-486: what each race car is, for the tournaments' conditions: the year that version went on sale, the maker's country, the category */
+static void test_car_facts(void)
+{
+    static const struct { int year; const char *country; } FACTS[] = {
+        { 1992, "Japan" }, { 1990, "Japan" }, { 1993, "Japan" }, { 1994, "Germany" },
+        { 1990, "USA" }, { 1992, "USA" }, { 1991, "Italy" }, { 1993, "Italy" },
+    };
+    for (int car = 0; car < 8; car++) {
+        const StockCarFacts *f = stock_car_facts(car);
+        CHECK(f != NULL);
+        if (f == NULL) continue;
+        CHECK_EQ_INT(f->year, FACTS[car].year);
+        CHECK(strcmp(f->country, FACTS[car].country) == 0);
+        CHECK(strcmp(f->category, "sport") == 0);
+    }
+    CHECK(stock_car_facts(STOCK_CAR_WARRIOR) == NULL);   /* an invented car: no facts */
+    CHECK(stock_car_facts(-1) == NULL && stock_car_facts(8) == NULL && stock_car_facts(12) == NULL);
+}
+
 int main(void)
 {
+    test_car_facts();
     test_cars();
     test_tracks();
     test_ids_fit_an_edition();
