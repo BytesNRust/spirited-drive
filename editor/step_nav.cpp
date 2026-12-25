@@ -117,6 +117,7 @@ struct Kept {
 Kept kept[KINDS];
 int kept_n;
 bool forget_sizes;   // Reset layout: the next rebuild takes the default sizes, not the ones dragged
+int selects;   // steps applied so far
 bool layout_due;   // a step was chosen (or Window > Reset layout kept one): the next frame rebuilds the dock for it
 const char *front_panel;   // the step's front tab, chosen front_in frames after its dock is built (a new node has no tabs until then)
 int front_in;
@@ -141,8 +142,9 @@ void keep(const char *kind, const char *name)
 }
 
 // Each step remembers its own arrangement: the dock's splits, tabs and front tabs and which panels are open, written as text and kept in the ini, one a kind, dock and step.
-// A node is [name|*name] (tabs, * the one in front) or X<n>(left)(right) / Y<n>(top)(bottom), n the first side's share in 1/100000; floating open panels follow as ~[name|name].
-// A small x or y says the dock's central node (the part that takes a window's new size) is on the left or top side.
+// A node is [name|*name] (tabs, * the one in front) or X<n>(left)(right) / Y<n>(top)(bottom); floating open panels follow as ~[name|name].
+// n is the pixels of the side away from the dock's central node (the part that takes a window's new size, so the others keep their pixels): the left or top one; a small
+// x or y when the central node is there and n the right or bottom one. C<n> / R<n> are columns / rows with no central node in them, n the first's share in 1/100000.
 std::map<std::string, std::string> views;
 std::string shown_key;   // the view the dock shows now: what is in it at the end of a frame is what that step remembers
 ImGuiID shown_dock;
@@ -168,10 +170,11 @@ std::string node_text(const ImGuiDockNode *node, const char *const *panels, int 
         const std::string a = node_text(node->ChildNodes[0], panels, n, placed), b = node_text(node->ChildNodes[1], panels, n, placed);
         if (a.empty() || b.empty()) return a + b;   // a side with nothing open takes no room
         const float first = node->ChildNodes[0]->Size[node->SplitAxis], second = node->ChildNodes[1]->Size[node->SplitAxis];
+        const bool x = node->SplitAxis == ImGuiAxis_X, in_first = has_central(node->ChildNodes[0]), in_second = has_central(node->ChildNodes[1]);
         char head[16];
-        const bool central = has_central(node->ChildNodes[0]);
-        const char letter = node->SplitAxis == ImGuiAxis_X ? (central ? 'x' : 'X') : (central ? 'y' : 'Y');
-        snprintf(head, sizeof head, "%c%d", letter, first + second > 0 ? static_cast<int>((first + 0.5f) * 100000.0f / (first + second)) : 50000);   // half a pixel over: imgui cuts the fraction off
+        if (in_first) snprintf(head, sizeof head, "%c%d", x ? 'x' : 'y', static_cast<int>(second));   // beside the central node: the other side's pixels
+        else if (in_second) snprintf(head, sizeof head, "%c%d", x ? 'X' : 'Y', static_cast<int>(first));
+        else snprintf(head, sizeof head, "%c%d", x ? 'C' : 'R', first + second > 0 ? static_cast<int>((first + 0.5f) * 100000.0f / (first + second)) : 50000);   // columns or rows away from it: the first one's share, in 1/100000
         return head + ("(" + a + ")(" + b + ")");
     }
     std::string out;
@@ -224,15 +227,20 @@ const char *node_read(const char *p, ImGuiID node)
         if (front != 0) ImGui::DockBuilderGetNode(node)->SelectedTabId = front;
         return p;
     }
-    if (*p != 'X' && *p != 'Y' && *p != 'x' && *p != 'y') return p;
-    // imgui gives the split node's central flag to the side away from the split's direction, so the direction is chosen to keep it where it was
-    const bool keeps_first = *p == 'x' || *p == 'y';
-    const ImGuiDir dir = *p == 'X' ? ImGuiDir_Left : *p == 'x' ? ImGuiDir_Right : *p == 'Y' ? ImGuiDir_Up : ImGuiDir_Down;
+    if (strchr("XYxyCR", *p) == nullptr) return p;
+    const char kind = *p;
+    const bool x = kind == 'X' || kind == 'x' || kind == 'C';
     char *end = nullptr;
-    const long parts = strtol(p + 1, &end, 10);
+    const long number = strtol(p + 1, &end, 10);
+    // imgui gives the split node's central flag to the side away from the split's direction, so the direction is chosen to keep it where it was
+    const bool keeps_first = kind == 'x' || kind == 'y';
+    const ImGuiDir dir = x ? (keeps_first ? ImGuiDir_Right : ImGuiDir_Left) : (keeps_first ? ImGuiDir_Down : ImGuiDir_Up);
+    const float room = ImGui::DockBuilderGetNode(node)->Size[x ? ImGuiAxis_X : ImGuiAxis_Y] - ImGui::GetStyle().DockingSeparatorSize;
+    float share;   // of the side at the split's direction
+    if (kind == 'C' || kind == 'R') share = static_cast<float>(number) / 100000.0f;
+    else share = (static_cast<float>(number) + (keeps_first ? -0.5f : 0.5f)) / ImMax(room, 1.0f);   // imgui cuts the fraction off
     ImGuiID first = 0, second = 0;
-    const float share = ImClamp(static_cast<float>(parts) / 100000.0f, 0.05f, 0.95f);   // of the left or top side
-    ImGui::DockBuilderSplitNode(node, dir, keeps_first ? 1.0f - share : share, keeps_first ? &second : &first, keeps_first ? &first : &second);
+    ImGui::DockBuilderSplitNode(node, dir, ImClamp(share, 0.05f, 0.95f), keeps_first ? &second : &first, keeps_first ? &first : &second);
     p = end;
     if (*p == '(') p = node_read(p + 1, first);
     if (*p == ')') ++p;
@@ -289,6 +297,7 @@ int step_nav_select(const App *a, const char *name)
         }
         keep(steps.kind, name);
         layout_due = true;
+        ++selects;
         return 1;
     }
     return 0;
@@ -306,13 +315,23 @@ void step_nav_print(const App *a)
     fflush(stdout);
 }
 
+void step_nav_show(const App *a)
+{
+    Steps steps;
+    steps_of(a, &steps);
+    char active[STEP_NAME_MAX];
+    snprintf(active, sizeof active, "%s", active_of(steps));   // a copy: the name may be the kept one's own storage, and keep() writes it (snprintf on its own buffer is undefined: glibc empties it)
+    if (active[0] == '\0' && steps.count > 0) snprintf(active, sizeof active, "%s", steps.step[0].name);   // nothing remembered: the first step
+    if (active[0] != '\0') step_nav_select(a, active);
+}
+
 void step_nav_reapply(const App *a)
 {
     forget_sizes = true;
-    char active[STEP_NAME_MAX];
-    snprintf(active, sizeof active, "%s", step_nav_active(a));   // a copy: the name is the kept one's own storage, and keep() writes it (snprintf on its own buffer is undefined: glibc empties it)
-    if (active[0] != '\0') step_nav_select(a, active);
+    step_nav_show(a);
 }
+
+int step_nav_selects(void) { return selects; }
 
 int step_nav_layout_due(void)
 {
@@ -423,8 +442,9 @@ void step_nav_layout(const App *a, unsigned int dock)
     ImGui::DockBuilderAddNode(dock, ImGuiDockNodeFlags_DockSpace);
     ImGui::DockBuilderSetNodeSize(dock, ImGui::GetMainViewport()->Size);
     ImGuiID middle = dock, bottom = dock, side = 0;
-    if (st->main_n > 0) bottom = ImGui::DockBuilderSplitNode(middle, ImGuiDir_Down, sizes.bottom > 0.0f ? sizes.bottom / ImGui::GetMainViewport()->Size.y : 0.28f, nullptr, &middle);
-    if (st->side_n > 0) side = ImGui::DockBuilderSplitNode(middle, ImGuiDir_Right, sizes.side > 0.0f ? sizes.side / ImGui::GetMainViewport()->Size.x : 0.35f, nullptr, &middle);
+    const float sep = ImGui::GetStyle().DockingSeparatorSize;   // a split gives the right or bottom side what the truncated other side leaves of the size less this: the half pixel keeps a carried size from gaining or losing one
+    if (st->main_n > 0) bottom = ImGui::DockBuilderSplitNode(middle, ImGuiDir_Down, sizes.bottom > 0.0f ? (sizes.bottom - 0.5f) / (ImGui::GetMainViewport()->Size.y - sep) : 0.28f, nullptr, &middle);
+    if (st->side_n > 0) side = ImGui::DockBuilderSplitNode(middle, ImGuiDir_Right, sizes.side > 0.0f ? (sizes.side - 0.5f) / (ImGui::GetMainViewport()->Size.x - sep) : 0.35f, nullptr, &middle);
     for (int i = 0; i < st->main_n; ++i) ImGui::DockBuilderDockWindow(st->panels[i], middle);
     for (int i = 0; i < st->side_n; ++i) {   // a column: each takes an equal part of what is left, from the top
         const ImGuiID part = i < st->side_n - 1 ? ImGui::DockBuilderSplitNode(side, ImGuiDir_Up, 1.0f / static_cast<float>(st->side_n - i), nullptr, &side) : side;

@@ -150,7 +150,7 @@ Inside a room, the **File** menu holds that room's actions only, New before Open
 in Cars Clone a car..., Open car..., Open recent (cars); **Settings...** in both (the game, the workspace, the sources and the game repo's folder); in both Save, **Main menu** (Cmd+W on a Mac, Ctrl+W elsewhere) and Quit. Main menu
 closes the project and goes back to the hub, asking once about unsaved changes; the recent list and the workspace stay. The workspace is chosen on the hub only (its File menu and the row at the top, which shows the whole path, cut in the middle when it is long, with all of it on hover). **Window** lists the room's panels, each a
 toggle: ticked when the panel is open, a click closes it or opens it again where it was (kept between runs; Reset layout opens them all). Each step keeps its own arrangement (where the panels are, their sizes,
-the tab in front and which are closed) and finds it again when you come back to it, also in the next run.
+the tab in front and which are closed) and finds it again when you come back to it, also in the next run. A project opens on the step used last (the first step when there is none).
 
 **Sources** (Settings) are the folders Studio reads from: **TNFS CD** (required to retouch or copy an original), **AW6**, **NFS3** and **Over Drivin'** (optional). The TNFS CD is
 judged by the game's own CD check and the message names a missing or different file; an AW6 folder is judged by the tracks under its `tracks1` and `tracks2`, the

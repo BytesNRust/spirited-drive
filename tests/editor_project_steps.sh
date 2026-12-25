@@ -98,6 +98,11 @@ big=$("$editor" "$work/p" --user "$work/um" --window 2000x1200 --frames 14 --ste
 width() { echo "$1" | sed -n "s/^size: $2: \([0-9]*\) x .*/\1/p" | tail -1; }
 [ $(($(width "$big" Viewport) - $(width "$small" Viewport))) -ge 400 ] 2>/dev/null || fail "the Viewport did not grow with the window: $(width "$small" Viewport) to $(width "$big" Viewport), Track $(width "$small" Track) to $(width "$big" Track)"
 
+# opening a project applies a step, so the lit button and the screen agree: with nothing remembered it is Card, not every panel at once
+out=$("$editor" "$work/p" --user "$work/um2" --window 1440x900 --frames 14 --steps layout-settled:30,print-panels 2>&1)
+echo "$out" | grep -q '^panel [0-9]*: Track: open, drawn, docked' || fail "an opened project does not show the Card step: $out"
+echo "$out" | grep -q '^panel [0-9]*: Points: closed' || fail "an opened project shows a panel of another step: $(echo "$out" | grep Points)"
+
 # an own car: Card, Model, Look, Handling and Sound; with the player's game files only
 repo=${2:-}
 if [ -f "$repo/original/SIMDATA/CARFAMS/DVIPER.CFM" ]; then
