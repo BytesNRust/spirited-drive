@@ -62,7 +62,8 @@ static double post_side(TvNodeAt at, const void *road, int32_t node, int32_t ind
 }
 
 /* a stretch's car is looked for at every SAMPLE_EVERY nodes of it; a place that sees it at CLEAR_ENOUGH of them will do */
-enum { SAMPLE_EVERY = 4, SAMPLES = POST_EVERY / SAMPLE_EVERY, CLEAR_ENOUGH = SAMPLES * 9 / 10 };
+enum { SAMPLE_EVERY = 4, SAMPLES = TV_SAMPLES, CLEAR_ENOUGH = SAMPLES * 9 / 10 };   /* SAMPLES * SAMPLE_EVERY == POST_EVERY */
+#define AUTO_FIXED_LENS 38   /* from the far end of its stretch the car is small at the usual lens */
 #define OVER_GROUND 1.0   /* the eye's least height over the ground, metres */
 
 static double middle_up(TriNode n) { return n.position.y / METRE + 0.6; }
@@ -82,7 +83,7 @@ static Point heli_eye(Point target, double heading, int front, int side, double 
     return (Point){ target.x + sin(round) * away, target.y + up, target.z + cos(round) * away };
 }
 
-typedef struct { int8_t side; uint8_t away, up; } Place;
+typedef struct { int8_t side; uint8_t away, up, seen; } Place;
 
 /* the places a shot may take, the usual first */
 static const double FAR_SIDE[] = { 26, 22, 18, 15 }, FAR_FRONT[] = { 32, 24, 17 };
@@ -118,7 +119,7 @@ static int seen_from_heli(TvNodeAt at, const void *road, const TvGround *ground,
 static Place choose(TvNodeAt at, const void *road, const TvGround *ground, TvShot shot, int32_t index)
 {
     const int32_t post = index * POST_EVERY;
-    Place best = { 1, 0, 0 };
+    Place best = { 1, 0, 0, 0 };
     int most = -1;
     if (shot == TV_SHOT_HELI_SIDE || shot == TV_SHOT_HELI_FRONT) {
         const int front = shot == TV_SHOT_HELI_FRONT;
@@ -126,7 +127,7 @@ static Place choose(TvNodeAt at, const void *road, const TvGround *ground, TvSho
         for (int d = 0; d < fars; d++)
             for (int side = 1; side >= -1; side -= 2) {
                 const int seen = seen_from_heli(at, road, ground, front, side, (front ? FAR_FRONT : FAR_SIDE)[d], post);
-                if (seen > most) most = seen, best = (Place){ (int8_t)side, (uint8_t)d, 0 };
+                if (seen > most) most = seen, best = (Place){ (int8_t)side, (uint8_t)d, 0, (uint8_t)seen };
                 if (most >= CLEAR_ENOUGH) return best;
             }
         return best;
@@ -140,7 +141,7 @@ static Place choose(TvNodeAt at, const void *road, const TvGround *ground, TvSho
                 const int s = side ? -usual : usual;
                 const Point eye = over_ground(ground, beside(at(road, node), s * (fixed ? FIXED_OUT : PAN_OUT)[out], POST_UP[up]), node);
                 const int seen = seen_from_post(at, road, ground, eye, node, post);
-                if (seen > most) most = seen, best = (Place){ (int8_t)s, (uint8_t)out, (uint8_t)up };
+                if (seen > most) most = seen, best = (Place){ (int8_t)s, (uint8_t)out, (uint8_t)up, (uint8_t)seen };
                 if (most >= CLEAR_ENOUGH) return best;
             }
     return best;
@@ -190,7 +191,7 @@ TvCamera tv_camera_at(TvNodeAt at, const void *road, const TvGround *ground, TvS
 TvShot tv_camera_auto(int circuit, int32_t node)
 {
     static const TvShot on_circuit[8] = { TV_SHOT_PAN, TV_SHOT_PAN, TV_SHOT_PAN, TV_SHOT_HELI_SIDE, TV_SHOT_PAN, TV_SHOT_FIXED, TV_SHOT_PAN, TV_SHOT_HELI_FRONT };
-    static const TvShot on_stage[8] = { TV_SHOT_HELI_SIDE, TV_SHOT_HELI_FRONT, TV_SHOT_HELI_SIDE, TV_SHOT_PAN, TV_SHOT_HELI_SIDE, TV_SHOT_FIXED, TV_SHOT_HELI_FRONT, TV_SHOT_HELI_SIDE };
+    static const TvShot on_stage[8] = { TV_SHOT_HELI_SIDE, TV_SHOT_HELI_FRONT, TV_SHOT_HELI_SIDE, TV_SHOT_PAN, TV_SHOT_HELI_SIDE, TV_SHOT_FIXED, TV_SHOT_HELI_SIDE, TV_SHOT_HELI_FRONT };
     /* one of every CLASSIC_EVERY stretches is the original's, never the first of its block, so never two running; the
      * views take their turns block by block */
     const uint32_t stretch = (uint32_t)post_index(node), block = stretch / CLASSIC_EVERY;
@@ -199,6 +200,35 @@ TvShot tv_camera_auto(int circuit, int32_t node)
         return (TvShot)(TV_SHOTS + block % (TV_SHOTS_ALL - TV_SHOTS));
     return (circuit ? on_circuit : on_stage)[stretch & 7u];
 }
+
+/* a shot hidden for more than a quarter of its stretch is not taken */
+static int hides(int seen) { return seen * 4 < TV_SAMPLES * 3; }
+
+/* how many of its stretch's places one of the television's own shots sees the car at; a tunnel's is inside the walls */
+static int seen_of(TvNodeAt at, const void *road, const TvGround *ground, TvShot shot, int32_t node)
+{
+    if ((at(road, node).property & TUNNEL_PROPERTY) != 0) return TV_SAMPLES;
+    return place_of(at, road, ground, shot, post_index(node)).seen;
+}
+
+TvShot tv_camera_instead(TvShot shot, int seen, int heli_seen, TvShot before, TvShot after)
+{
+    if (!hides(seen)) return shot;
+    if (hides(heli_seen) || before == TV_SHOT_HELI_FRONT || after == TV_SHOT_HELI_FRONT) return TV_SHOT_CHASE;
+    return TV_SHOT_HELI_FRONT;
+}
+
+TvShot tv_camera_director(TvNodeAt at, const void *road, const TvGround *ground, int circuit, int32_t node)
+{
+    const TvShot planned = tv_camera_auto(circuit, node);
+    if (planned >= TV_SHOTS) return planned;
+    const int seen = seen_of(at, road, ground, planned, node);
+    if (!hides(seen)) return planned;
+    return tv_camera_instead(planned, seen, seen_of(at, road, ground, TV_SHOT_HELI_FRONT, node), tv_camera_auto(circuit, node - POST_EVERY),
+                             tv_camera_auto(circuit, node + POST_EVERY));
+}
+
+int tv_camera_auto_lens(TvShot shot, int lens) { return shot == TV_SHOT_FIXED ? AUTO_FIXED_LENS : lens; }
 
 const char *tv_choice_label(TvChoice choice)
 {

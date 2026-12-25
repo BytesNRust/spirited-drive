@@ -201,6 +201,68 @@ static void test_auto_opens_with_the_helicopter_ahead(void)
         for (int32_t n = 0; n < 55; n++) CHECK_EQ_INT(tv_camera_auto(circuit, n), TV_SHOT_HELI_FRONT);
 }
 
+/* no helicopter shot twice running, the start's apart */
+static void test_auto_does_not_repeat_a_helicopter(void)
+{
+    enum { STRETCH = 40 };
+    for (int circuit = 0; circuit <= 1; circuit++)
+        for (int k = 3; k < 500; k++) {
+            const TvShot was = tv_camera_auto(circuit, (k - 1) * STRETCH + 20), is = tv_camera_auto(circuit, k * STRETCH + 20);
+            CHECK(!(is == was && (is == TV_SHOT_HELI_SIDE || is == TV_SHOT_HELI_FRONT)));
+        }
+}
+
+/* a canyon 3 m each side of the middle, 30 m deep: nothing outside it sees into it */
+static int canyon_segment(const void *ctx, int32_t index, TrackSegment *out)
+{
+    ground_segment(ctx, index, out);
+    for (int row = 0; row < TRACK_SEGMENT_ROWS; row++)
+        for (int i = 1; i < TRACK_ROW_POINTS; i++) out->rows[row][i].y += 30 * M;
+    return 1;
+}
+
+static void test_the_director_leaves_a_hidden_shot(void)
+{
+    const Road straight = { 0, 0 };
+    const Ground flat = { &straight, 0, 0 };
+    const TvGround open = { ground_segment, &flat }, shut = { canyon_segment, &flat };
+    int chased = 0;
+    for (int circuit = 0; circuit <= 1; circuit++)
+        for (int32_t n = 100; n < 900; n += 40) {
+            const TvShot planned = tv_camera_auto(circuit, n);
+            tv_camera_forget();
+            CHECK_EQ_INT(tv_camera_director(road_node, &straight, &open, circuit, n), planned);
+            tv_camera_forget();
+            const TvShot instead = tv_camera_director(road_node, &straight, &shut, circuit, n);
+            if (planned >= TV_SHOTS) CHECK_EQ_INT(instead, planned);   /* the original's views follow the road: kept */
+            else {
+                CHECK_EQ_INT(instead, TV_SHOT_CHASE);
+                chased++;
+            }
+        }
+    CHECK(chased > 20);
+}
+
+/* a shot that is hidden gives way to the helicopter ahead when that one sees, to the chase view when it does not or when
+ * the helicopter ahead is the shot just before or after */
+static void test_what_takes_a_hidden_shots_place(void)
+{
+    CHECK_EQ_INT(tv_camera_instead(TV_SHOT_PAN, 8, 10, TV_SHOT_PAN, TV_SHOT_PAN), TV_SHOT_PAN);
+    CHECK_EQ_INT(tv_camera_instead(TV_SHOT_PAN, 7, 8, TV_SHOT_PAN, TV_SHOT_PAN), TV_SHOT_HELI_FRONT);
+    CHECK_EQ_INT(tv_camera_instead(TV_SHOT_PAN, 7, 7, TV_SHOT_PAN, TV_SHOT_PAN), TV_SHOT_CHASE);
+    CHECK_EQ_INT(tv_camera_instead(TV_SHOT_PAN, 0, 10, TV_SHOT_HELI_FRONT, TV_SHOT_PAN), TV_SHOT_CHASE);
+    CHECK_EQ_INT(tv_camera_instead(TV_SHOT_PAN, 0, 10, TV_SHOT_PAN, TV_SHOT_HELI_FRONT), TV_SHOT_CHASE);
+}
+
+/* from the far end of its stretch the fixed post's car is small: the director's choice of it takes a longer lens */
+static void test_the_directors_fixed_post_has_a_longer_lens(void)
+{
+    const int lens = tv_camera_auto_lens(TV_SHOT_FIXED, 55);
+    CHECK(lens >= 35 && lens <= 40);
+    CHECK_EQ_INT(tv_camera_auto_lens(TV_SHOT_PAN, 30), 30);
+    CHECK_EQ_INT(tv_camera_auto_lens(TV_SHOT_HELI_SIDE, 55), 55);
+}
+
 /* a camera over the ground `g`, and what it sees of the car's whole stretch */
 static TvCamera shot_over(const Ground *g, TvShot shot, int32_t node)
 {
@@ -402,6 +464,10 @@ int main(void)
     test_auto_prefers_posts_on_circuits_and_the_helicopter_on_stages();
     test_auto_mixes_in_the_originals_views();
     test_auto_opens_with_the_helicopter_ahead();
+    test_auto_does_not_repeat_a_helicopter();
+    test_the_director_leaves_a_hidden_shot();
+    test_what_takes_a_hidden_shots_place();
+    test_the_directors_fixed_post_has_a_longer_lens();
     test_the_terrain_hides_what_is_behind_a_wall();
     test_the_terrain_counts_at_a_stages_start();
     test_a_post_stays_where_it_sees_the_car();

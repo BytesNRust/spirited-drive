@@ -55,7 +55,9 @@ int drive_tv_camera(const RaceState *race, PortedCamera *cam, DriveTvFrame *fram
     Car *car = race->cars[race->viewed];
     if (car == NULL) return 0;
     /* the car's road node, not the one it is drawn at: the drawing moves that one after the camera is placed */
-    const TvShot shot = button.choice == TV_CHOICE_AUTO ? tv_camera_auto(race->circuit, car->node) : (TvShot)(button.choice - TV_CHOICE_PAN);
+    const TvGround ground = { segment_at, race->tri };
+    const int automatic = button.choice == TV_CHOICE_AUTO;
+    const TvShot shot = automatic ? tv_camera_director(node_at, race, &ground, race->circuit, car->node) : (TvShot)(button.choice - TV_CHOICE_PAN);
     if (shot != shown) {
         shown = shot;
         port_log("replay: tv shot %s\n", SHOT_NAMES[shot]);
@@ -65,11 +67,10 @@ int drive_tv_camera(const RaceState *race, PortedCamera *cam, DriveTvFrame *fram
         *frame = (DriveTvFrame){ 0, &view };
         return 1;
     }
-    const TvGround ground = { segment_at, race->tri };
     const TvCamera c = tv_camera_at(node_at, race, &ground, shot, (TvTarget){ car->x, car->y, car->z, car->node }, race->tick);
     *cam = (PortedCamera){ { c.position[0], c.position[1], c.position[2] }, c.yaw, c.pitch,
                            (int32_t)((uint32_t)c.node & (race->tri->ring_nodes - 1u)), 0 };
-    *frame = (DriveTvFrame){ c.fov, NULL };
+    *frame = (DriveTvFrame){ automatic ? tv_camera_auto_lens(shot, c.fov) : c.fov, NULL };
     return 1;
 }
 

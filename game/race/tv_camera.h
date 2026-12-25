@@ -57,6 +57,15 @@ TvCamera tv_camera_at(TvNodeAt at, const void *road, const TvGround *ground, TvS
 void tv_camera_forget(void);
 /* the automatic director: the shot for a car at `node`, the same for the whole stretch of one post */
 TvShot tv_camera_auto(int circuit, int32_t node);
+/* that shot over the ground: one of the television's own that would not see the car over most of its stretch gives way
+ * (tv_camera_instead). The original's views follow the road: kept. */
+TvShot tv_camera_director(TvNodeAt at, const void *road, const TvGround *ground, int circuit, int32_t node);
+/* `shot` when it sees the car at `seen` of the stretch's TV_SAMPLES places; else the helicopter ahead (which sees it at
+ * `heli_seen`) or the chase view; `before` and `after` are the stretches around */
+enum { TV_SAMPLES = 10 };
+TvShot tv_camera_instead(TvShot shot, int seen, int heli_seen, TvShot before, TvShot after);
+/* the lens of a shot the director chose */
+int tv_camera_auto_lens(TvShot shot, int lens);
 
 /* the replay's camera button: auto, the four shots, then the original's cameras and auto again */
 typedef struct {
