@@ -314,7 +314,7 @@ static int file_of(const FamSource *src, Terrain *t, uint8_t **out, size_t *out_
     memset(child, 0, sizeof child);
     int ok = root_children(src, t, child, err);
     Blob root = { NULL, 0 };
-    ok = ok && table_build(child, FAM_CHILDREN, &root, err) && check_size(root.len, "FAM.FILE_SIZE", err);
+    ok = ok && table_build(child, FAM_CHILDREN, &root, err) && check_size(root.len, src->added ? "PIECE.FILE_SIZE" : "FAM.FILE_SIZE", err);
     for (int i = 0; i < FAM_CHILDREN; i++) blob_free(&child[i]);
     if (ok) *out = root.data, *out_len = root.len;
     else blob_free(&root);
