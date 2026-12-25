@@ -84,10 +84,25 @@ static Point heli_eye(Point target, double heading, int front, int side, double 
     return (Point){ target.x + sin(round) * away, target.y + up, target.z + cos(round) * away };
 }
 
+/* away: the helicopter's metres, a post's place in its list */
 typedef struct { int8_t side; uint8_t away, up, seen; } Place;
 
 /* the places a shot may take, the usual first */
-static const double FAR_SIDE[] = { 26, 22, 18, 15 }, FAR_FRONT[] = { 32, 24, 17 };
+/* A television news helicopter after a chase: each stretch has its own distance, the lens closing in the farther off it
+ * is; it works slowly round the car, its zoom breathes with a pull now and then, the car is never held dead centre (less
+ * so in a curve) and the picture trembles a little, more with the long lens. A near car opens the lens to take it in.
+ * All of it from the stretch and the clock: seek back and it is the same shot. */
+static const struct { double least, most, near_fov, far_fov; } HELI[2] = {
+    { 15, 26, 55, 36 },     /* side */
+    { 17, 35, 55, 32 },     /* front: along the road the scenery bears more */
+};
+/* where the terrain hides the stretch's own distance, these nearer ones are tried */
+static const double NEARER_SIDE[] = { 22, 18, 15 }, NEARER_FRONT[] = { 24, 17 };
+enum { TUG_EVERY = 768, TUG_LASTS = 256 };
+#define TUG 4.0                /* degrees */
+#define FOV_WIDE 55.0
+#define COMPANY_NEAR 20.0      /* metres: the whole of it in the frame; none past COMPANY_FAR */
+#define COMPANY_FAR 40.0
 static const double PAN_OUT[] = { 9, 6 }, FIXED_OUT[] = { 6, 9 }, POST_UP[] = { 3, 6 };
 
 static int seen_from_post(TvNodeAt at, const void *road, const TvGround *ground, Point eye, int32_t node, int32_t post)
@@ -124,13 +139,18 @@ static Place choose(TvNodeAt at, const void *road, const TvGround *ground, TvSho
     int most = -1;
     if (shot == TV_SHOT_HELI_SIDE || shot == TV_SHOT_HELI_FRONT) {
         const int front = shot == TV_SHOT_HELI_FRONT;
-        const int fars = front ? (int)(sizeof FAR_FRONT / sizeof *FAR_FRONT) : (int)(sizeof FAR_SIDE / sizeof *FAR_SIDE);
-        for (int d = 0; d < fars; d++)
+        const int nearer = front ? (int)(sizeof NEARER_FRONT / sizeof *NEARER_FRONT) : (int)(sizeof NEARER_SIDE / sizeof *NEARER_SIDE);
+        const uint32_t hash = ((uint32_t)index * 2654435761u) >> 16;
+        const double own = HELI[front].least + (hash & 1023) / 1023.0 * (HELI[front].most - HELI[front].least);
+        for (int d = -1; d < nearer; d++) {
+            const double away = d < 0 ? floor(own + 0.5) : (front ? NEARER_FRONT : NEARER_SIDE)[d];
+            if (d >= 0 && away >= own) continue;
             for (int side = 1; side >= -1; side -= 2) {
-                const int seen = seen_from_heli(at, road, ground, front, side, (front ? FAR_FRONT : FAR_SIDE)[d], post);
-                if (seen > most) most = seen, best = (Place){ (int8_t)side, (uint8_t)d, 0, (uint8_t)seen };
+                const int seen = seen_from_heli(at, road, ground, front, side, away, post);
+                if (seen > most) most = seen, best = (Place){ (int8_t)side, (uint8_t)away, 0, (uint8_t)seen };
                 if (most >= CLEAR_ENOUGH) return best;
             }
+        }
         return best;
     }
     const int fixed = shot == TV_SHOT_FIXED;
@@ -164,6 +184,42 @@ static Place place_of(TvNodeAt at, const void *road, const TvGround *ground, TvS
     return memory[shot][slot].place;
 }
 
+static TvCamera helicopter(TvNodeAt at, const void *road, const TvGround *ground, int front, Place place, TvTarget car, int32_t tick)
+{
+    const double away = place.away, far = (away - HELI[front].least) / (HELI[front].most - HELI[front].least);
+    const double road_heading = heading_of(at(road, car.node));
+    const double orbit = 0.4 * sin(tick / 600.0) + 0.2 * sin(tick / 230.0);
+    const Point centre = { car.x / METRE, car.y / METRE + 0.6, car.z / METRE };
+    const Point eye = over_ground(ground, heli_eye(centre, road_heading, front, place.side, away, orbit), car.node);
+
+    /* the operator trails the car: outward in a curve, and a slow drift of the hand */
+    const double bend = (int16_t)(uint16_t)((uint16_t)(at(road, car.node + 4).orientation - at(road, car.node - 4).orientation) << 2) / 65536.0 * TURN;
+    const double lag = bend > 0.5 ? -1.2 : bend < -0.5 ? 1.2 : -2.4 * bend;
+    const Point aim = { centre.x + cos(road_heading) * lag + 0.6 * sin(tick / 170.0), centre.y,
+                        centre.z - sin(road_heading) * lag + 0.6 * sin(tick / 290.0) };
+
+    double fov = HELI[front].near_fov + far * (HELI[front].far_fov - HELI[front].near_fov) + 2 * sin(tick / 200.0);
+    const int32_t tug = tick % TUG_EVERY;
+    if (tug >= 0 && tug < TUG_LASTS) {
+        const double half = sin(tug * TURN / 2 / TUG_LASTS);
+        fov -= TUG * half * half;
+    }
+    if (car.company > 0) {
+        const double gap = car.company / METRE;
+        const double weight = gap <= COMPANY_NEAR ? 1 : gap >= COMPANY_FAR ? 0 : (COMPANY_FAR - gap) / (COMPANY_FAR - COMPANY_NEAR);
+        const double dx = eye.x - centre.x, dy = eye.y - centre.y, dz = eye.z - centre.z;
+        const double need = fmin(2 * atan((gap + 3) / sqrt(dx * dx + dy * dy + dz * dz)) * 360 / TURN, FOV_WIDE);
+        if (need > fov) fov += weight * (need - fov);
+    }
+
+    const double ahead = front ? cos(0.55 * place.side + orbit) * away / 6 : 0;   /* the track is drawn from under the eye */
+    TvCamera c = looking(eye, aim, car.node + (int32_t)lround(ahead), fov);
+    const double units = 16777216.0 / 360 * FOV_WIDE / fov;   /* a degree of tremble, seen through the lens */
+    c.yaw = (int32_t)((uint32_t)(c.yaw + (int32_t)lround((0.15 * sin(tick / 7.0) + 0.1 * sin(tick / 4.3)) * units)) & 0xffffffu);
+    c.pitch = (int32_t)((uint32_t)(c.pitch + (int32_t)lround((0.1 * sin(tick / 5.7) + 0.08 * sin(tick / 9.1)) * units)) & 0xffffffu);
+    return c;
+}
+
 TvCamera tv_camera_at(TvNodeAt at, const void *road, const TvGround *ground, TvShot shot, TvTarget car, int32_t tick)
 {
     const Point target = { car.x / METRE, car.y / METRE + 0.6, car.z / METRE };
@@ -175,13 +231,8 @@ TvCamera tv_camera_at(TvNodeAt at, const void *road, const TvGround *ground, TvS
         return c;
     }
     const Place place = place_of(at, road, ground, shot, index);
-    if (shot == TV_SHOT_HELI_SIDE || shot == TV_SHOT_HELI_FRONT) {
-        const int front = shot == TV_SHOT_HELI_FRONT;
-        const double away = (front ? FAR_FRONT : FAR_SIDE)[place.away];
-        const Point eye = over_ground(ground, heli_eye(target, heading_of(at(road, car.node)), front, place.side, away, sin(tick / 250.0) * 0.25),
-                                      car.node);
-        return looking(eye, target, car.node + (front ? 2 : 0), 55);
-    }
+    if (shot == TV_SHOT_HELI_SIDE || shot == TV_SHOT_HELI_FRONT)
+        return helicopter(at, road, ground, shot == TV_SHOT_HELI_FRONT, place, car, tick);
     if (shot == TV_SHOT_FIXED) {   /* at the far end of its stretch, looking back down it */
         const int32_t here = post + POST_EVERY - POST_LEAD - 1;
         const Point eye = over_ground(ground, beside(at(road, here), place.side * FIXED_OUT[place.away], POST_UP[place.up]), here);
@@ -189,6 +240,19 @@ TvCamera tv_camera_at(TvNodeAt at, const void *road, const TvGround *ground, TvS
     }
     const Point eye = over_ground(ground, beside(at(road, post), place.side * PAN_OUT[place.away], POST_UP[place.up]), post);
     return looking(eye, target, post, zoom_on(eye, target));
+}
+
+int32_t tv_company_of(const Car *const *cars, int count, const Car *self)
+{
+    double best = 0;
+    for (int i = 0; i < count; i++) {
+        const Car *other = cars[i];
+        if (other == NULL || other == self) continue;
+        const double dx = (double)other->x - self->x, dz = (double)other->z - self->z;
+        const double gap = sqrt(dx * dx + dz * dz);
+        if (best == 0 || gap < best) best = gap;
+    }
+    return best > INT32_MAX ? 0 : (int32_t)best;
 }
 
 TvShot tv_camera_auto(int circuit, int32_t node)
