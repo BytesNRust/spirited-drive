@@ -25,7 +25,7 @@ enum {
     BANKS_MOST = 8, SLOTS_MOST = BANKS_MOST * FAM_LETTERS,   /* 8 banks of 3 pictures at every size: what FAM.FILE_SIZE holds beside a horizon */
     MODELS_MOST = 64,   /* PIECE.OBJECTS */
     FENCE_BANK = 10, BANKS_FENCED = FENCE_BANK + 2,   /* the fence byte's slots 0..3 are bank 10's C and bank 11's A, B, C */
-    BILLBOARDS_MOST = 24, BILLBOARD_SIDE = 64,
+    BILLBOARDS_MOST = 24, BILLBOARD_SIDE = 64, TREE_SIDE = 128,
     LINES = 10, PAINTED_MOST = 512, LAID_WIDTH = 64, LAID_HEIGHT = 128, REPEATS_MOST = 8, SAME_TONE = 24,   /* NFS III's lane marks "lin0".."lin9"; the ground's pictures made with them */
     LINE_PICTURE = 0x7d,   /* 32 bits a pixel: blue, green, red, alpha */
     /* the sky: the .QFS's first pictures are the horizon, half a turn from left to right */
@@ -321,7 +321,21 @@ static int build_kind(Nfs2Dress *d, const Nfs2Kind *kind)
     }
     Billboard *b = &d->billboards[d->billboard_count];
     board_size(s, &b->width_px, &b->height_px);
-    if (b->width_px <= 0 || b->height_px <= 0 || !object_texture(d, s->polygons[0].texture, &b->picture) || !nfs2_shrink(&b->picture, BILLBOARD_SIDE, &b->owned)) return INT16_MIN;
+    if (b->width_px <= 0 || b->height_px <= 0 || !object_texture(d, s->polygons[0].texture, &b->picture)) return INT16_MIN;
+    const int trunk = nfs2_trunk(s);
+    if (trunk >= 0) {   /* a plane holds half the tree, the trunk at the edge its trunk's vertex takes */
+        const Nfs2Polygon *p = &s->polygons[0];
+        static const int FRONT[4] = { 1, 0, 3, 2 };
+        int right = 0;
+        for (int i = 0; i < 4; ++i)
+            if (p->vertex[i] == trunk) {
+                const int corner = p->corners != 0 ? (p->corners >> 2 * i) & 3 : FRONT[i];
+                right = corner == 1 || corner == 2;
+            }
+        b->width_px *= 2;
+        if (!nfs2_twin(&b->picture, right, &b->owned)) return INT16_MIN;
+    }
+    if (!nfs2_shrink(&b->picture, trunk >= 0 ? TREE_SIDE : BILLBOARD_SIDE, &b->owned)) return INT16_MIN;
     return d->billboard_count++;
 }
 
@@ -377,10 +391,13 @@ static int item_of(const Nfs2Dress *d, const Tri *t, const Nfs2Chosen *c, int pi
             x += s->vertices[q[i]][0] / 4, z += s->vertices[q[i]][2] / 4;
             if (s->vertices[q[i]][1] < low) low = s->vertices[q[i]][1];
         }
+        const int trunk = nfs2_trunk(s);
+        if (trunk >= 0) x = s->vertices[trunk][0], z = s->vertices[trunk][2];
         at[0] += x, at[1] += low, at[2] += z;
         const double ax = (double)s->vertices[q[1]][0] - s->vertices[q[0]][0], az = (double)s->vertices[q[1]][2] - s->vertices[q[0]][2];
         turn = remainder(atan2(-az, ax) * 180 / PI - heading, 360.0);
         if (fabs(turn) > 90) turn += 180;   /* it faces the drivers */
+        if (s->polygon_count > 1) turn = 0;   /* a tree's planes have no front */
     }
     TrackFrame frame;
     track_frame_of_node(&n, &frame);

@@ -267,9 +267,9 @@ static int write_ground(const char *dir)
         p += 14;
     }
     for (int list = 0; list < 4 + 4; ++list) p = next_u32(p, 0);
-    p = next_u32(p, 2);                          /* what stands beside the road: a flat picture right of it, a corner of walls left of it */
+    p = next_u32(p, 3);                          /* what stands beside the road: a flat picture right of it, a corner of walls left of it, a tree */
     static const float FLAT[4][3] = { { -1, 0, 0 }, { 1, 0, 0 }, { 1, 2, 0 }, { -1, 2, 0 } };
-    static const float SIDE_ON[4][3] = { { 0, 0, -1 }, { 0, 0, 1 }, { 0, 2, 1 }, { 0, 2, -1 } };
+    static const float SIDE_ON[4][3] = { { 1, 0, -1 }, { 1, 0, 1 }, { 1, 2, 1 }, { 1, 2, -1 } };
     for (int walls = 1; walls <= 2; ++walls) {
         p = next_u32(p, 4) + 8;                  /* placed */
         p = next_float(next_float(next_float(p, walls == 1 ? 115 : 85), 20), 300) + 4;
@@ -283,6 +283,20 @@ static int write_ground(const char *dir)
             for (int k = 0; k < 4; ++k) p[2 * k] = (uint8_t)(4 * w + k);
             p += 14;                             /* texture 0 */
         }
+    }
+    /* the tree as the discs make one: three planes of half a tree standing out from the trunk, 2 m each and 6 m high, 12 m right of the road */
+    static const float TREE[8][3] = { { 0, 0, 0 }, { 0, 6, 0 }, { 2, 6, 0 }, { 2, 0, 0 }, { -1, 6, 1.7f }, { -1, 0, 1.7f }, { -1, 6, -1.7f }, { -1, 0, -1.7f } };
+    static const uint8_t HALVES[3][4] = { { 2, 1, 0, 3 }, { 1, 4, 5, 0 }, { 6, 1, 0, 7 } };
+    p = next_u32(p, 4) + 8;
+    p = next_float(next_float(next_float(p, 112), 20), 300) + 4;
+    p = next_u32(p, 8);
+    for (int k = 0; k < 8; ++k)
+        for (int axis = 0; axis < 3; ++axis) p = next_float(p, TREE[k][axis]);
+    p += 4 * 8;
+    p = next_u32(p, 3);
+    for (int w = 0; w < 3; ++w) {
+        for (int k = 0; k < 4; ++k) p[2 * k] = HALVES[w][k];
+        p += 14;
     }
     p = next_u32(p, 2);                          /* the textures: 64 x 64, the four corners; the ground's picture 0 and a lane mark's "lin0" */
     for (int t = 0; t < 2; ++t) {
@@ -340,18 +354,20 @@ static int check_placed(const char *tri_path, const char *fam_path)
     Tri tri;
     Chunk root, scenery, objects;
     if (tri_open(&tri, road, road_size) != TRI_OK || chunk_open(&root, art, art_size) != CHUNK_OK || chunk_child(&root, FAM_CHILD_SCENERY, &scenery) != CHUNK_OK
-        || chunk_child(&root, FAM_CHILD_OBJECTS, &objects) != CHUNK_OK || scenery.count != 1 || objects.count != 1 || tri.scenery_count != 2)
+        || chunk_child(&root, FAM_CHILD_OBJECTS, &objects) != CHUNK_OK || scenery.count != 2 || objects.count != 1 || tri.scenery_count != 3)
         return fprintf(stderr, "%u placements\n", (unsigned)tri.scenery_count), 0;
-    int flat = 0, model = 0;
-    for (uint32_t i = 0; i < 2; ++i) {
+    int flat = 0, model = 0, tree = 0;
+    for (uint32_t i = 0; i < 3; ++i) {
         TriScenery s;
         TriDescriptor d;
         if (tri_scenery(&tri, i, &s) != TRI_OK || tri_descriptor(&tri, s.descriptor, &d) != TRI_OK) return 0;
         /* 15 m to the right or the left of the road, on it */
-        if (d.type == 4) flat += s.x > 14 * 256 && s.x < 16 * 256 && d.resource_id == 0 && abs(s.y) < 256;
+        if (d.type == 4) flat += s.x > 14 * 256 && s.x < 16 * 256 && abs(s.y) < 256;
         if (d.type == 1) model += s.x < -13 * 256 && s.x > -17 * 256 && d.resource_id == 0;
+        /* the tree, 12 m to the right: a flat picture of both halves, 4 x 6 m (a descriptor's size is in metres) */
+        if (d.type == 4) tree += s.x > 11 * 256 && s.x < 13 * 256 && d.width == 4 && d.height == 6;
     }
-    return flat == 1 && model == 1;
+    return flat == 1 && model == 1 && tree == 1;
 }
 
 /* whether a terrain picture of the FAM's first bank has a lane mark of LINE_RGB along it */

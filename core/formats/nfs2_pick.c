@@ -8,6 +8,10 @@
 #define PI 3.14159265358979323846
 #define SAME_WITHIN_M 1.0     /* two shapes are one kind when every vertex is this near after turning */
 #define UPRIGHT 0.3           /* a normal's height under this share of its length stands up */
+#define PLANES_MOST 3         /* a tree's */
+#define CROSS_WITHIN 0.2      /* of a plane's width: how far its middle may stand from the trunk */
+#define HEIGHTS_WITHIN 1.6    /* trees of one picture up to this ratio of heights are one kind */
+#define MODEL_NEAR_M 5.0      /* a model nearer than this weighs as if at it */
 
 static int same_pictures(const Nfs2Shape *a, const Nfs2Shape *b)
 {
@@ -39,10 +43,10 @@ static int turned(const Nfs2Shape *a, const Nfs2Shape *b, double *angle)
     return 1;
 }
 
-static int is_billboard(const Nfs2Shape *s)
+/* 1 when the polygon stands up; its middle and width on the ground */
+static int upright(const Nfs2Shape *s, const Nfs2Polygon *p, double middle[2], double *width)
 {
-    if (s->polygon_count != 1) return 0;
-    const uint16_t *q = s->polygons[0].vertex;
+    const uint16_t *q = p->vertex;
     double u[3], w[3];
     for (int k = 0; k < 3; ++k) {   /* the diagonals: the normal of a quadrilateral, or of a triangle said as one */
         u[k] = (double)s->vertices[q[2]][k] - s->vertices[q[0]][k];
@@ -50,7 +54,68 @@ static int is_billboard(const Nfs2Shape *s)
     }
     const double n[3] = { u[1] * w[2] - u[2] * w[1], u[2] * w[0] - u[0] * w[2], u[0] * w[1] - u[1] * w[0] };
     const double length = sqrt(n[0] * n[0] + n[1] * n[1] + n[2] * n[2]);
+    middle[0] = middle[1] = *width = 0;
+    for (int i = 0; i < 4; ++i) {
+        middle[0] += s->vertices[q[i]][0] / 4.0, middle[1] += s->vertices[q[i]][2] / 4.0;
+        for (int k = i + 1; k < 4; ++k) {
+            const double across = hypot(s->vertices[q[i]][0] - s->vertices[q[k]][0], s->vertices[q[i]][2] - s->vertices[q[k]][2]);
+            if (across > *width) *width = across;
+        }
+    }
     return length > 0 && fabs(n[1]) < UPRIGHT * length;
+}
+
+int nfs2_trunk(const Nfs2Shape *s)
+{
+    if (s->polygon_count != PLANES_MOST) return -1;
+    double middle[2], width;
+    for (int i = 0; i < PLANES_MOST; ++i)
+        if (!upright(s, &s->polygons[i], middle, &width) || s->polygons[i].texture != s->polygons[0].texture) return -1;
+    int shared[4], count = 0;   /* the first plane's vertices the others have too */
+    for (int k = 0; k < 4; ++k) {
+        const uint16_t v = s->polygons[0].vertex[k];
+        int all = 1;
+        for (int i = 1; i < PLANES_MOST; ++i) {
+            const uint16_t *q = s->polygons[i].vertex;
+            all &= q[0] == v || q[1] == v || q[2] == v || q[3] == v;
+        }
+        if (all) shared[count++] = v;
+    }
+    for (int i = 1; i < count; ++i)   /* an edge that stands up, not a corner said twice */
+        if (fabs((double)s->vertices[shared[i]][1] - s->vertices[shared[0]][1]) > 0.5) return shared[0];
+    return -1;
+}
+
+int nfs2_is_billboard(const Nfs2Shape *s)
+{
+    if (nfs2_trunk(s) >= 0) return 1;
+    if (s->polygon_count < 1 || s->polygon_count > PLANES_MOST) return 0;
+    double middle[PLANES_MOST][2], width[PLANES_MOST], centre[2] = { 0, 0 };
+    for (int i = 0; i < s->polygon_count; ++i) {
+        if (!upright(s, &s->polygons[i], middle[i], &width[i]) || s->polygons[i].texture != s->polygons[0].texture) return 0;
+        centre[0] += middle[i][0] / s->polygon_count, centre[1] += middle[i][1] / s->polygon_count;
+    }
+    for (int i = 0; i < s->polygon_count; ++i)   /* planes that cross, not walls that meet at their edges */
+        if (hypot(middle[i][0] - centre[0], middle[i][1] - centre[1]) > CROSS_WITHIN * width[i]) return 0;
+    return 1;
+}
+
+static double height_of(const Nfs2Shape *s)
+{
+    double low = 0, high = 0;
+    for (int v = 0; v < s->vertex_count; ++v) {
+        if (v == 0 || s->vertices[v][1] < low) low = s->vertices[v][1];
+        if (v == 0 || s->vertices[v][1] > high) high = s->vertices[v][1];
+    }
+    return high - low;
+}
+
+/* 1 when both are trees of one picture, near enough in height to be drawn as one */
+static int same_tree(const Nfs2Shape *a, const Nfs2Shape *b)
+{
+    if (a->polygon_count < 2 || b->polygon_count < 2 || !nfs2_is_billboard(a) || !nfs2_is_billboard(b) || a->polygons[0].texture != b->polygons[0].texture) return 0;
+    const double x = height_of(a), y = height_of(b);
+    return x <= HEIGHTS_WITHIN * y && y <= HEIGHTS_WITHIN * x;
 }
 
 /* the largest of the shape's three extents */
@@ -113,24 +178,28 @@ int nfs2_pick(const Nfs2Objects *objects, const double (*road)[3], int road_coun
         if (shape->polygon_count == 0) continue;
         int k = 0;
         double angle = 0;
-        while (k < kinds && !turned(&objects->shapes[met[k].kind.shape], shape, &angle)) ++k;
+        while (k < kinds && !turned(&objects->shapes[met[k].kind.shape], shape, &angle) && !same_tree(&objects->shapes[met[k].kind.shape], shape)) ++k;
         if (k == kinds) {
-            met[kinds] = (Met){ { at->shape, is_billboard(shape), 0 }, kinds };
+            met[kinds] = (Met){ { at->shape, nfs2_is_billboard(shape), 0 }, kinds };
             ++kinds, angle = 0;
         }
         double distance;
         const int node = nearest(road, road_count, at->position, &distance);
-        met[k].kind.weight += size_of(shape) / (distance > 1 ? distance : 1);
+        const double size = size_of(shape);
+        /* a model by the area it shows, so a landmark seen once outranks a small thing repeated */
+        met[k].kind.weight += met[k].kind.billboard ? size / (distance > 1 ? distance : 1) : size * size / (distance > MODEL_NEAR_M ? distance : MODEL_NEAR_M);
+        if (shape->polygon_count > 1 && met[k].kind.billboard) angle = 0;
         chosen[count++] = (Nfs2Chosen){ i, k, node, (int)lround(angle / (2 * PI) * 256) & 255 };
     }
     qsort(met, (size_t)kinds, sizeof *met, more_seen);
-    int models = 0, billboards = 0;
-    for (int i = 0; i < kinds; ++i) {
-        int *taken = met[i].kind.billboard ? &billboards : &models;
-        const int keep = out->kind_count < TRACK_SCENERY_PICTURES_MAX && *taken < (met[i].kind.billboard ? max_billboards : max_models);
-        place[met[i].found] = keep ? out->kind_count : -1;
-        if (keep) out->kinds[out->kind_count++] = met[i].kind, ++*taken;
-    }
+    int billboards = 0, models = 0;
+    for (int i = 0; i < kinds; ++i) place[i] = -1;
+    for (int i = 0; i < kinds; ++i)   /* the flat pictures first: cheap, and there are many of them */
+        if (met[i].kind.billboard && billboards < max_billboards && billboards < TRACK_SCENERY_PICTURES_MAX) place[met[i].found] = 0, ++billboards;
+    for (int i = 0; i < kinds; ++i)
+        if (!met[i].kind.billboard && models < max_models && billboards + models < TRACK_SCENERY_PICTURES_MAX) place[met[i].found] = 0, ++models;
+    for (int i = 0; i < kinds; ++i)
+        if (place[met[i].found] == 0) place[met[i].found] = out->kind_count, out->kinds[out->kind_count++] = met[i].kind;
     for (int i = 0; i < count; ++i)
         if (place[chosen[i].kind] >= 0) {
             chosen[out->chosen_count] = chosen[i];

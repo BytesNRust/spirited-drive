@@ -75,8 +75,63 @@ static void test_no_more_kinds_than_the_road_holds(void)
     nfs2_pick_free(&p);
 }
 
+/* a tree as the discs make one: three upright planes crossing at the trunk, 4 m wide and 6 m high; and the same a little and much taller */
+#define TREE(h) { { -2, 0, 0 }, { 2, 0, 0 }, { 2, h, 0 }, { -2, h, 0 }, \
+                  { -1, 0, -1.7f }, { 1, 0, 1.7f }, { 1, h, 1.7f }, { -1, h, -1.7f }, \
+                  { 1, 0, -1.7f }, { -1, 0, 1.7f }, { -1, h, 1.7f }, { 1, h, -1.7f } }
+static float tree[12][3] = TREE(6), taller[12][3] = TREE(7), giant[12][3] = TREE(18);
+static Nfs2Polygon leaves[3] = { { 9, NFS2_NO_BACK, { 0, 1, 2, 3 }, 0 }, { 9, NFS2_NO_BACK, { 4, 5, 6, 7 }, 0 }, { 9, NFS2_NO_BACK, { 8, 9, 10, 11 }, 0 } };
+
+static void test_crossed_trees_are_billboards_by_picture_and_height(void)
+{
+    static Nfs2Shape wood[4] = { { tree, leaves, 12, 3 }, { taller, leaves, 12, 3 }, { giant, leaves, 12, 3 }, { corner_a, two, 5, 2 } };
+    Nfs2Placement at[] = { { { 5, 0, 0 }, 0 }, { { 5, 0, 10 }, 1 }, { { 5, 0, 19 }, 2 }, { { 8, 0, 10 }, 3 } };
+    const Nfs2Objects o = { wood, at, 4, 4 };
+    Nfs2Pick p;
+    ExchangeError err = {{0}};
+    CHECK(nfs2_pick(&o, road, 3, 30, 30, &p, &err));
+    CHECK_EQ_INT(p.kind_count, 3);   /* the two near in height, the giant, the walls */
+    CHECK_EQ_INT(p.chosen_count, 4);
+    int boards = 0;
+    for (int k = 0; k < p.kind_count; ++k) boards += p.kinds[k].billboard;
+    CHECK_EQ_INT(boards, 2);
+    CHECK(nfs2_is_billboard(&wood[0]) && !nfs2_is_billboard(&wood[3]));   /* walls that only touch are a building's */
+    nfs2_pick_free(&p);
+}
+
+/* Need for Speed III's: three planes standing out from the trunk at (1, z 0), a third of a turn apart, each one half of the tree */
+static void test_a_star_of_half_planes_is_a_tree(void)
+{
+    static float star[8][3] = { { 1, 0, 0 }, { 1, 9, 0 }, { 5, 9, 0 }, { 5, 0, 0 }, { -1, 9, 3.5f }, { -1, 0, 3.5f }, { -1, 9, -3.5f }, { -1, 0, -3.5f } };
+    static Nfs2Polygon halves[3] = { { 9, NFS2_NO_BACK, { 2, 1, 0, 3 }, 0 }, { 9, NFS2_NO_BACK, { 1, 4, 5, 0 }, 0 }, { 9, NFS2_NO_BACK, { 6, 1, 0, 7 }, 0 } };
+    static Nfs2Polygon walls[3] = { { 9, NFS2_NO_BACK, { 2, 1, 0, 3 }, 0 }, { 9, NFS2_NO_BACK, { 1, 4, 5, 0 }, 0 }, { 9, NFS2_NO_BACK, { 4, 6, 7, 5 }, 0 } };
+    const Nfs2Shape tree_star = { star, halves, 8, 3 }, shed = { star, walls, 8, 3 };
+    const int trunk = nfs2_trunk(&tree_star);
+    CHECK(trunk == 0 || trunk == 1);
+    CHECK(nfs2_is_billboard(&tree_star));
+    CHECK(nfs2_trunk(&shed) == -1 && !nfs2_is_billboard(&shed));   /* walls round a corner share no one edge */
+}
+
+/* a landmark seen once outranks a small thing repeated beside the road */
+static void test_a_landmark_beats_repeated_small_things(void)
+{
+    static float hall[4][3] = { { 0, 0, 0 }, { 30, 0, 0 }, { 30, 0, 30 }, { 0, 0, 30 } };
+    static Nfs2Polygon roof[1] = { { 11, NFS2_NO_BACK, { 0, 1, 2, 3 }, 0 } };
+    static Nfs2Shape town[2] = { { ground, one, 4, 1 }, { hall, roof, 4, 1 } };
+    Nfs2Placement at[] = { { { 5, 0, 0 }, 0 }, { { 5, 0, 5 }, 0 }, { { 5, 0, 10 }, 0 }, { { 5, 0, 15 }, 0 }, { { 5, 0, 20 }, 0 }, { { 60, 0, 10 }, 1 } };
+    const Nfs2Objects o = { town, at, 2, 6 };
+    Nfs2Pick p;
+    ExchangeError err = {{0}};
+    CHECK(nfs2_pick(&o, road, 3, 1, 0, &p, &err));
+    CHECK(p.kind_count == 1 && p.kinds[0].shape == 1);
+    nfs2_pick_free(&p);
+}
+
 int main(void)
 {
+    test_crossed_trees_are_billboards_by_picture_and_height();
+    test_a_star_of_half_planes_is_a_tree();
+    test_a_landmark_beats_repeated_small_things();
     test_turned_shapes_are_one_kind();
     test_billboards_and_limits();
     test_no_more_kinds_than_the_road_holds();

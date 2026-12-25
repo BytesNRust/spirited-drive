@@ -84,6 +84,34 @@ static void test_a_shape_is_a_pair(void)
     CHECK(pair == NULL);
 }
 
+/* a tree's leaves hang over the road; only its trunk stands on the ground */
+static void test_a_tree_is_on_the_road_only_by_its_trunk(void)
+{
+    Nfs2Node road[20];
+    for (int i = 0; i < 20; ++i) road[i] = (Nfs2Node){ { 0, 0, 10 * i }, { 1, 0 }, 7, 7 };
+    static float crown[8][3] = { { -6, 0, 0 }, { 6, 0, 0 }, { 6, 9, 0 }, { -6, 9, 0 }, { 0, 0, -6 }, { 0, 0, 6 }, { 0, 9, 6 }, { 0, 9, -6 } };
+    static Nfs2Polygon leaves[2] = { { 1, NFS2_NO_BACK, { 0, 1, 2, 3 }, 0 }, { 1, NFS2_NO_BACK, { 4, 5, 6, 7 }, 0 } };
+    const Nfs2Shape tree = { crown, leaves, 8, 2 };
+    const double beside[3] = { 10, 0, 50 }, middle[3] = { 2, 0, 50 };
+    CHECK_EQ_INT(nfs2_on_road(&tree, beside, road, 20), 0);
+    CHECK_EQ_INT(nfs2_on_road(&tree, middle, road, 20), 1);
+}
+
+/* half a tree and its mirror make the tree, the trunk in the middle */
+static void test_a_half_tree_is_doubled(void)
+{
+    static const uint8_t half[2 * 4] = { 10, 0, 0, 255, 20, 0, 0, 255 };
+    FamPicture p = { 2, 1, half };
+    uint8_t *owned = NULL;
+    CHECK(nfs2_twin(&p, 1, &owned));   /* the trunk at its right edge */
+    CHECK(p.width == 4 && p.height == 1 && p.rgba == owned);
+    if (p.width == 4) CHECK(p.rgba[0] == 10 && p.rgba[4] == 20 && p.rgba[8] == 20 && p.rgba[12] == 10);
+    CHECK(nfs2_twin(&p, 0, &owned));   /* at its left edge: the mirror goes first */
+    CHECK(p.width == 8);
+    if (p.width == 8) CHECK(p.rgba[0] == 10 && p.rgba[4] == 20 && p.rgba[12] == 10 && p.rgba[16] == 10 && p.rgba[20] == 20);
+    free(owned);
+}
+
 static void test_the_road_is_left_clear(void)
 {
     /* a road along z, 7 m each side */
@@ -106,6 +134,8 @@ int main(void)
 {
     for (size_t i = 0; i < SIDE * SIDE; ++i) pixels[4 * i] = 200, pixels[4 * i + 3] = 255;
     test_a_shape_is_a_pair();
+    test_a_tree_is_on_the_road_only_by_its_trunk();
+    test_a_half_tree_is_doubled();
     test_the_road_is_left_clear();
     return TEST_REPORT();
 }
