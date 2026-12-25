@@ -1,5 +1,6 @@
 /* The race's recording for the replay (race_replay.h). */
 #include "game/race/race_replay.h"
+#include "game/race/race_replay_more.h"
 
 #include <string.h>
 
@@ -137,12 +138,21 @@ static void restore_human(RaceState *race, Car *car, const uint8_t *r)
     race->unknown_4c5f9c = NONE;
 }
 
+/* a car not human, its minute: the original's eight a minute; port (More traffic): those past them after the recording, for its sixteen minutes */
+static int64_t other_at(int32_t minute, int32_t index)
+{
+    if (minute < 0 || minute >= REPLAY_MINUTES) return -1;
+    if (index < REPLAY_OTHERS_KEPT) return REPLAY_OTHERS_AT + (int64_t)minute * REPLAY_OTHER_MINUTE + (int64_t)index * REPLAY_OTHER;
+    if (index - REPLAY_OTHERS_KEPT >= REPLAY_MORE_OTHERS) return -1;
+    return REPLAY_RECORDING_SIZE + ((int64_t)minute * REPLAY_MORE_OTHERS + index - REPLAY_OTHERS_KEPT) * REPLAY_OTHER;
+}
+
 void race_replay_restore_car(RaceState *race, int32_t human, int32_t minute, int32_t index,
                              const uint8_t *recording, size_t size)
 {
     const int64_t at = human != 0
         ? REPLAY_HUMANS_AT + (int64_t)index * REPLAY_HUMAN + (int64_t)minute * REPLAY_HUMAN_MINUTE
-        : REPLAY_OTHERS_AT + (int64_t)minute * REPLAY_OTHER_MINUTE + (int64_t)index * REPLAY_OTHER;
+        : other_at(minute, index);
     const int64_t length = human != 0 ? REPLAY_HUMAN_MINUTE : REPLAY_OTHER;
     if (at < 0 || (uint64_t)(at + length) > size) return;  /* port guard: the original reads unchecked */
     const uint8_t *r = recording + at;
@@ -190,7 +200,7 @@ void race_replay_save_minute(const RaceState *race, const Car *car, int32_t inde
     const int human = slot < race->humans;
     const int64_t at = human
         ? REPLAY_HUMANS_AT + (int64_t)slot * REPLAY_HUMAN + (int64_t)minute * REPLAY_HUMAN_MINUTE
-        : REPLAY_OTHERS_AT + (int64_t)minute * REPLAY_OTHER_MINUTE + (int64_t)index * REPLAY_OTHER;
+        : other_at(minute, index);
     const int64_t length = human ? REPLAY_HUMAN_MINUTE : REPLAY_OTHER;
     if (at < 0 || (uint64_t)(at + length) > size) return;  /* port guard: the original writes unchecked */
     uint8_t *r = recording + at;

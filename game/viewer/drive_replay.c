@@ -14,6 +14,7 @@
 #include "game/race/race_chase.h"
 #include "game/race/race_replay.h"
 #include "game/race/race_replay_fine.h"
+#include "game/race/race_replay_more.h"
 #include "game/race/race_replay_police.h"
 #include "game/race/race_replay_image.h"
 #include "game/sys/reverse_track.h"
@@ -83,7 +84,7 @@ static void jump(void *ctx, int32_t clock, int32_t until)
 static void restore_car(void *ctx, int32_t human, int32_t minute, int32_t index)
 {
     DriveReplay *r = ctx;
-    race_replay_restore_car(&r->sim->race, human, minute, index, r->recording, REPLAY_RECORDING_SIZE);
+    race_replay_restore_car(&r->sim->race, human, minute, index, r->recording, REPLAY_MORE_ROOM);
 }
 
 static void seek(void *ctx, int32_t clock, int32_t mark)
@@ -165,7 +166,7 @@ static void save_car(void *ctx, int32_t slot, int32_t index)
     DriveReplay *r = ctx;
     RaceState *race = &r->sim->race;
     if (slot >= 0 && slot < RACE_CARS && race->cars[slot] != NULL)
-        race_replay_save_minute(race, race->cars[slot], index, r->recording, REPLAY_RECORDING_SIZE);
+        race_replay_save_minute(race, race->cars[slot], index, r->recording, REPLAY_MORE_ROOM);
 }
 
 static void record(void *ctx)
@@ -220,6 +221,7 @@ static void load(void *ctx)
     race_replay_load(&in, &ops);
     race_replay_image_get(race, &r->dir, cuts, seek, records);
     if (r->fine != NULL) race_replay_fine_get(r->file, r->file_size, r->fine);   /* port: the wheel's steering it kept, when it kept any */
+    if (r->recording != NULL) race_replay_more_get(r->file, r->file_size, race, r->recording);   /* port (More traffic): the cars past the ninth */
 }
 
 static void begin(void *ctx, int32_t how)
@@ -426,7 +428,7 @@ static void update(void *user)
 static uint8_t *allocate(void *ctx, int32_t size)
 {
     DriveReplay *r = ctx;
-    r->recording = calloc(1, (size_t)size);
+    r->recording = calloc(1, (size_t)size + REPLAY_MORE_BYTES);   /* port (More traffic): the added cars' minutes after it */
     r->fine = r->recording != NULL ? malloc(sizeof *r->fine * REPLAY_FINE_VALUES) : NULL;   /* port: without it the race goes on with the words alone */
     if (r->fine != NULL) race_replay_fine_clear(r->fine);
     return r->recording;
@@ -484,6 +486,7 @@ void drive_replay_press(DriveReplay *r, int which)
     else button(r, which, 0);
 }
 
+static int race_more_on;   /* port (More traffic): more cars than the original's nine: Replay.rpx, with their block last */
 static int race_cars_on;   /* port (dep59 1b): this race has an added car: its replay is Replay.rpx, with the cars' block last */
 static uint8_t race_cars[REPLAY_CARS_BLOCK];
 static uint8_t race_prints[REPLAY_PRINTS_BLOCK];   /* port (dep59 records by print, step 4): and their prints, last */
@@ -492,6 +495,7 @@ int drive_replay_kept_added(void) { return kept_added; }
 void drive_replay_set_cars(const RaceField *field)
 {
     race_cars_on = car_registry_entries_added(field->entries, field->racers);
+    race_more_on = field->traffic > TRAFFIC_ORIGINAL_CARS;
     race_replay_cars_write(race_cars, field);
     race_replay_prints_put_cars(race_prints, field);
 }
@@ -511,15 +515,17 @@ static size_t out_size;
 static char out_name[REPLAY_PATH_SIZE];
 
 static const int16_t *fine_kept;   /* the race's wheel steering, for out_close (set by save) */
+static const RaceState *more_race;  /* and the race and its recording, for the cars past the ninth */
+static const uint8_t *more_recording;
 
 static void *out_open(void *ctx, const char *name, const char *mode)
 {
     (void)ctx, (void)mode;
     free(out);
-    out = malloc(REPLAY_CARS_AT + REPLAY_CARS_BLOCK + REPLAY_LOOKS_BLOCK + REPLAY_TRACK_BLOCK + REPLAY_PRINTS_BLOCK + REPLAY_FINE_BLOCK + REPLAY_POLICE_BLOCK), out_size = 0;
+    out = malloc(REPLAY_CARS_AT + REPLAY_CARS_BLOCK + REPLAY_LOOKS_BLOCK + REPLAY_TRACK_BLOCK + REPLAY_PRINTS_BLOCK + REPLAY_FINE_BLOCK + REPLAY_POLICE_BLOCK + REPLAY_MORE_BLOCK), out_size = 0;
     snprintf(out_name, sizeof out_name, "%s", name);
     const size_t n = strlen(out_name);
-    if ((race_cars_on || race_track_on) && n >= 4 && out_name[n - 4] == '.') memcpy(out_name + n - 3, "rpx", 3);   /* port (dep59 1b): Replay.rpl stays the original's */
+    if ((race_cars_on || race_track_on || race_more_on) && n >= 4 && out_name[n - 4] == '.') memcpy(out_name + n - 3, "rpx", 3);   /* port (dep59 1b): Replay.rpl stays the original's */
     return out;
 }
 
@@ -577,18 +583,19 @@ static int32_t out_close(void *ctx, void *file)
         out_size += REPLAY_SNOW_TRAILER_SIZE;
         race_replay_conditions_put(&race_conditions, out + out_size);   /* and the conditions it ran in */
         out_size += REPLAY_CONDITIONS_TRAILER_SIZE;
-        if (race_cars_on || race_track_on) {   /* the added cars it ran with, and the skins and paints they wore */
+        if (race_cars_on || race_track_on || race_more_on) {   /* the added cars it ran with, and the skins and paints they wore */
             memcpy(out + out_size, race_cars, REPLAY_CARS_BLOCK), out_size += REPLAY_CARS_BLOCK;
             race_replay_looks_put(race_looks, out + out_size), out_size += REPLAY_LOOKS_BLOCK;
         }
         if (race_track_on) memcpy(out + out_size, race_track, REPLAY_TRACK_BLOCK), out_size += REPLAY_TRACK_BLOCK;   /* T5: and the added track */
-        if (race_cars_on || race_track_on) memcpy(out + out_size, race_prints, REPLAY_PRINTS_BLOCK), out_size += REPLAY_PRINTS_BLOCK;   /* and their prints */
+        if (race_cars_on || race_track_on || race_more_on) memcpy(out + out_size, race_prints, REPLAY_PRINTS_BLOCK), out_size += REPLAY_PRINTS_BLOCK;   /* and their prints */
         if (fine_kept != NULL && race_replay_fine_any(fine_kept)) race_replay_fine_put(fine_kept, out + out_size), out_size += REPLAY_FINE_BLOCK;   /* port: last, the wheel's steering */
         if (race_replay_police_any(race_police_ids)) race_replay_police_put(race_police_ids, out + out_size), out_size += REPLAY_POLICE_BLOCK;   /* port: and the police cars' looks */
+        if (race_more_on && more_race != NULL) race_replay_more_put(more_race, more_recording, out + out_size), out_size += REPLAY_MORE_BLOCK;   /* port: and last, the cars past the ninth */
     }
     const int ok = file != NULL && platform_write_user_file(out_name, out, out_size);
     if (file != NULL && !ok) port_log("drive_replay: %s not written\n", out_name);
-    if (file != NULL) kept_added = ok && (race_cars_on || race_track_on);
+    if (file != NULL) kept_added = ok && (race_cars_on || race_track_on || race_more_on);
     if (ok) snprintf(written, sizeof written, "%s", out_name);
     free(out);
     out = NULL;
@@ -605,6 +612,7 @@ static void save(void *ctx)
     if (r->recording == NULL || reverse_track_running()) return;   /* port: a reversed race's file would play on the track's own way round */
     if (mod_set_places_served()) return;   /* port (dep59 step 5): a places file of --mods served to the light editor may change the grip: no replay of it */
     fine_kept = r->fine;
+    more_race = race, more_recording = r->recording;
     race_replay_image_setup(race, r->seed, setup);
     race_replay_image_put(race, &r->dir, cuts, seek, records);
     const RaceReplaySave in = { race->unknown_4fbb0c, race->playback, "", setup, race->player, cuts, r->recording,

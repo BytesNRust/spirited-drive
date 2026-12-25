@@ -4,6 +4,7 @@
 #include "game/race/car_scenery.h"
 #include "game/race/race_chase.h"
 #include "game/race/race_replay_cuts.h"
+#include "game/race/race_replay_more.h"
 #include "game/race/race_sound.h"
 #include "game/gfx/x86_int.h"
 
@@ -31,11 +32,15 @@ static int32_t raw32(const uint8_t *b)
     return (int32_t)((uint32_t)b[0] | (uint32_t)b[1] << 8 | (uint32_t)b[2] << 16 | (uint32_t)b[3] << 24);
 }
 
-static void restore_state(RaceState *race, const uint8_t *m)
+static void restore_state(RaceState *race, const uint8_t *m, const uint8_t *more)
 {
     for (int32_t i = 0; i < race->car_count && i < RACE_FIELD; i++) {  /* port guard: the block holds RACE_FIELD */
         race->by_node[i] = raw32(m + BY_NODE_AT + 4 * i);
         race->by_progress[i] = raw32(m + BY_PROGRESS_AT + 4 * i);
+    }
+    for (int32_t i = RACE_FIELD; i < race->car_count && i < RACE_CARS; i++) {  /* port (More traffic) */
+        race->by_node[i] = raw32(more + 4 * (i - RACE_FIELD));
+        race->by_progress[i] = raw32(more + 4 * (REPLAY_MORE_MARK_CARS + i - RACE_FIELD));
     }
     race->random_seed = (uint32_t)raw32(m + SEED_AT);
     race->ai.unknown_364 = raw32(m + POLICE_STOPS_AT);
@@ -105,7 +110,7 @@ void race_replay_seek(RaceState *race, const RaceReplaySeekOps *ops, int32_t clo
     /* 0045aab0 (here and below) is a bare ret */
     const uint8_t *m = race->replay_marks + minute * REPLAY_MARK;
     const int32_t others = raw32(m + OTHERS_AT);
-    restore_state(race, m);
+    restore_state(race, m, race->port_marks_more[minute]);
     for (int32_t i = 0; i < race->humans; i++) {
         if (mark >= 0) race->unknown_51372c = 1;
         ops->restore_car(ops->ctx, 1, minute, i);
@@ -123,11 +128,15 @@ void race_replay_seek(RaceState *race, const RaceReplaySeekOps *ops, int32_t clo
     restart_sounds(race);
 }
 
-static void keep_state(const RaceState *race, uint8_t *m)
+static void keep_state(const RaceState *race, uint8_t *m, uint8_t *more)
 {
     for (int32_t i = 0; i < race->car_count && i < RACE_FIELD; i++) {  /* port guard: the block holds RACE_FIELD */
         put32(m + BY_NODE_AT + 4 * i, race->by_node[i]);
         put32(m + BY_PROGRESS_AT + 4 * i, race->by_progress[i]);
+    }
+    for (int32_t i = RACE_FIELD; i < race->car_count && i < RACE_CARS; i++) {  /* port (More traffic) */
+        put32(more + 4 * (i - RACE_FIELD), race->by_node[i]);
+        put32(more + 4 * (REPLAY_MORE_MARK_CARS + i - RACE_FIELD), race->by_progress[i]);
     }
     put32(m + COUNTDOWN_AT, race->manager_countdown);
     put32(m + SEED_AT, (int32_t)race->random_seed);
@@ -152,7 +161,7 @@ static void mark(RaceState *race, const RaceReplayTickOps *ops, int32_t minute)
     race_scenery_keep(race);
     race->replay_mark_countdown = REPLAY_MARK_EVERY;
     uint8_t *m = race->replay_marks + minute * REPLAY_MARK;
-    keep_state(race, m);
+    keep_state(race, m, race->port_marks_more[minute]);
     ops->record(ops->ctx);
     int32_t others = 0;
     for (int32_t i = 0; i < race->car_count; i++) {
