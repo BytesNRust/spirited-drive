@@ -424,6 +424,25 @@ static void row_unseen(void *ctx, Car *car)
     car_skid_unseen(&ops, car);
 }
 
+/* port (tv_cameras): the television's pass the two ways (ported_view.c): its rows' cars by distance from the eye */
+static RowCarsByEye by_eye;
+static int by_eye_on;
+
+void tv_cars_begin(const int32_t eye[3])
+{
+    if (shadow_race == NULL || shadow_remap == NULL) return;
+    cars_by_eye_begin(&by_eye, shadow_race->drawn, shadow_race->drawn_count, shadow_race->segments, eye, followed_car());
+    by_eye_on = 1;
+}
+
+void tv_cars_end(void)
+{
+    if (!by_eye_on) return;
+    const RowCarsOps ops = { NULL, row_prepare, row_draw, row_unseen };
+    cars_by_eye_end(&ops, &by_eye);
+    by_eye_on = 0;
+}
+
 void draw_cars_beside_eye(void)
 {
     if (shadow_race == NULL || shadow_remap == NULL) return;
@@ -443,9 +462,10 @@ void draw_cars(void *user, int32_t node)
         const RowCarsInputs in = { view_eye()->node, race->segments, view_eye()->ahead, race->drawn, race->drawn_count, followed_car(),
                                    view_eye()->chase_kind, 0 };
         view_spray_row(node, 1);   /* the spray and the dust farther off than their car, first */
-        cars_on_row(&ops, &in, node);
+        if (by_eye_on) cars_by_eye_row(&ops, &by_eye, node);
+        else cars_on_row(&ops, &in, node);
         draw_ghost(node);
-        if (arm_drawing) {   /* port: the rows behind the camera's node, which the exe's pass reads as the end of the ring */
+        if (arm_drawing && !by_eye_on) {   /* port: the rows behind the camera's node, which the exe's pass reads as the end of the ring */
             const RowCarsBehindInputs back = { view_eye()->node, race->segments, view_eye()->behind, race->drawn, race->drawn_count, followed_car() };
             cars_on_row_behind(&ops, &back, node);
         }

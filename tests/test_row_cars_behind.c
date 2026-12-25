@@ -141,8 +141,114 @@ static void test_seen_from_another_node(void)
     CHECK_EQ_INT(cars[0].draw_node, 95);   /* car_rows_ahead would have moved it a lane back */
 }
 
+/* port (tv_cameras): the television's pass the two ways paints the watched car in its row with the others, and the nearer
+ * of two cars on the same or on adjoining rows last. */
+static int order[16], painted;
+
+static void note(void *ctx, Car *car, int pass)
+{
+    (void)ctx, (void)pass;
+    if (painted < 16) order[painted++] = (int)(car - cars);
+}
+
+static const RowCarsOps SEEN = { NULL, prepare, note, unseen };
+enum { M = 0x10000 };
+
+/* the cars 0 (watched) and 1 on their nodes, x the metres across; the others out of the race */
+static void pair(int32_t n0, int32_t n1, int32_t x0, int32_t x1)
+{
+    setup(n0, n1, 0, 0, 0);
+    painted = 0;
+    for (int i = 2; i < CARS; i++) cars[i].physics = PHYSICS_SKIPPED;
+    cars[0].x = x0 * M, cars[0].z = n0 * 6 * M;
+    cars[1].x = x1 * M, cars[1].z = n1 * 6 * M;
+}
+
+/* the rows as the pass calls them, then its end */
+static void paint(int32_t eye_x, int32_t eye_z, const int32_t *rows, int count)
+{
+    const int32_t eye[3] = { eye_x * M, 3 * M, eye_z * M };
+    RowCarsByEye by;
+    cars_by_eye_begin(&by, list, CARS, 64, eye, &cars[0]);
+    for (int i = 0; i < count; i++) cars_by_eye_row(&SEEN, &by, rows[i]);
+    cars_by_eye_end(&SEEN, &by);
+}
+
+#define CHECK_ORDER(a, b)          \
+    do {                           \
+        CHECK_EQ_INT(painted, 2);  \
+        CHECK_EQ_INT(order[0], a); \
+        CHECK_EQ_INT(order[1], b); \
+    } while (0)
+
+static void test_the_watched_car_in_its_row(void)
+{
+    /* a camera ahead looking back: the far rows first */
+    pair(100, 102, 0, 0);
+    paint(0, 130 * 6, (const int32_t[]){ 100, 101, 102 }, 3);
+    CHECK_ORDER(0, 1);
+    pair(100, 98, 0, 0);
+    paint(0, 130 * 6, (const int32_t[]){ 98, 99, 100 }, 3);
+    CHECK_ORDER(1, 0);
+}
+
+static void test_one_row(void)
+{
+    pair(100, 100, 0, 0);
+    cars[1].z += 4 * M;   /* the rival a length up the road */
+    paint(0, 130 * 6, (const int32_t[]){ 100 }, 1);
+    CHECK_ORDER(0, 1);
+    pair(100, 100, 0, 0);
+    cars[1].z += 4 * M;
+    paint(0, 70 * 6, (const int32_t[]){ 100 }, 1);
+    CHECK_ORDER(1, 0);
+}
+
+static void test_side_by_side_on_adjoining_rows(void)
+{
+    for (int upward = 0; upward < 2; upward++) {   /* whichever of the two rows the pass calls last */
+        const int32_t rows[] = { upward ? 100 : 101, upward ? 101 : 100 };
+        pair(100, 101, -3, 3);
+        paint(20, 100 * 6 + 3, rows, 2);
+        CHECK_ORDER(0, 1);   /* the rival on the camera's side */
+        pair(100, 101, -3, 3);
+        paint(-20, 100 * 6 + 3, rows, 2);
+        CHECK_ORDER(1, 0);
+    }
+}
+
+static void test_round_the_ring(void)
+{
+    pair(255, 0, -3, 3);
+    cars[1].z = cars[0].z;
+    paint(20, 255 * 6, (const int32_t[]){ 255, 0 }, 2);
+    CHECK_ORDER(0, 1);
+}
+
+static void test_each_car_once_whatever_is_called(void)
+{
+    /* no row of the watched car's called (the window short of it): at the end */
+    pair(100, 120, 0, 0);
+    paint(0, 130 * 6, (const int32_t[]){ 120 }, 1);
+    CHECK_ORDER(1, 0);
+    /* a rival whose row is never called is not drawn; the watched car beside it still is */
+    pair(100, 101, 0, 0);
+    paint(0, 130 * 6, (const int32_t[]){ 100 }, 1);
+    CHECK_EQ_INT(painted, 1);
+    CHECK_EQ_INT(order[0], 0);
+    /* a row called twice */
+    pair(100, 120, 0, 0);
+    paint(0, 130 * 6, (const int32_t[]){ 100, 100, 120, 120, 100 }, 5);
+    CHECK_ORDER(0, 1);
+}
+
 int main(void)
 {
+    test_the_watched_car_in_its_row();
+    test_one_row();
+    test_side_by_side_on_adjoining_rows();
+    test_round_the_ring();
+    test_each_car_once_whatever_is_called();
     test_seen_from_another_node();
     test_flags();
     test_a_row_behind();

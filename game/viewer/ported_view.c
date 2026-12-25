@@ -308,9 +308,11 @@ static int draw_track(const Tri *tri, const PortedCamera *pc, TrackCamera *cam, 
         ahead = follow_off_road(pc) <= FOLLOW_EXE_BELOW;
         if (!ahead) {
             const FollowArm arm = { &render, cam, ctx, tri_is_circuit(tri), anim_tick, view_mirrored(), 0 };
+            if (tv_on) tv_cars_begin(pc->position);
             arm_drawing = 1;
             follow_behind_draw(&arm, follow_arm_segments(), render.draw_segments - 2);
             arm_drawing = 0;
+            if (tv_on) tv_cars_end();
         }
     }
     view_lamps_frame_start();
@@ -371,7 +373,7 @@ void ported_view_render_cars(const Tri *tri, const TrackArt *art, const TrackInf
     track_light_hook = NULL;
     lit_active = 0;
     if (ahead) draw_cars_beside_eye();   /* port: the rows just behind the camera's node, still in a wide field */
-    if (shadow_race != NULL && (shadow_race->port_follow_camera || tv_on)) draw_followed_car(pc, ahead);
+    if (shadow_race != NULL && (shadow_race->port_follow_camera || (tv_on && ahead))) draw_followed_car(pc, ahead);   /* a television pass the two ways has painted it in its row */
     if (raster_active == &recorder) raster_record_end(&recorder);
     view_lamps_draw(&quad, art->palette);
     street_halo_draw(&quad, art->palette, drive_light_night());

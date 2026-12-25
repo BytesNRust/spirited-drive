@@ -105,3 +105,74 @@ void cars_beside_eye(const RowCarsOps *ops, const RowCarsBehindInputs *in)
         cars_on_row_behind(ops, in, row);
     }
 }
+
+void cars_by_eye_begin(RowCarsByEye *by, Car *const *list, int32_t count, int32_t segments, const int32_t eye[3], const Car *watched)
+{
+    memset(by, 0, sizeof *by);
+    by->list = list;
+    by->count = count < ROW_CARS_BY_EYE ? count : ROW_CARS_BY_EYE;
+    by->ring = x_shl(segments, 2);
+    memcpy(by->eye, eye, sizeof by->eye);
+    by->watched = watched;
+}
+
+static int adjoining(const Car *a, const Car *b, int32_t ring)
+{
+    const int32_t d = x_sub(a->draw_node, b->draw_node);
+    return (d >= -1 && d <= 1) || d == ring - 1 || d == 1 - ring;
+}
+
+static double from_eye(const RowCarsByEye *by, const Car *car)
+{
+    const double x = (double)car->x - by->eye[0], y = (double)car->y - by->eye[1], z = (double)car->z - by->eye[2];
+    return x * x + y * y + z * z;
+}
+
+/* the cars painted with car i: it, and every car on its row or an adjoining one, or adjoining one of those */
+static uint32_t together(const RowCarsByEye *by, int32_t i)
+{
+    uint32_t group = 1u << i, seen = 0;
+    while (group != seen) {
+        seen = group;
+        for (int32_t a = 0; a < by->count; a++)
+            for (int32_t b = 0; b < by->count; b++)
+                if ((group >> a & 1) && by->list[b]->physics != PHYSICS_SKIPPED && adjoining(by->list[a], by->list[b], by->ring)) group |= 1u << b;
+    }
+    return group;
+}
+
+/* the cars of `which` not drawn yet, the farthest first */
+static void paint_by_eye(const RowCarsOps *ops, RowCarsByEye *by, uint32_t which)
+{
+    for (;;) {
+        int32_t next = -1;
+        for (int32_t i = 0; i < by->count; i++)
+            if ((which >> i & 1) && !by->drawn[i] && (next < 0 || from_eye(by, by->list[i]) > from_eye(by, by->list[next]))) next = i;
+        if (next < 0) return;
+        by->drawn[next] = 1;
+        ops->prepare(ops->ctx, by->list[next], 0);
+        ops->draw(ops->ctx, by->list[next], 0);
+    }
+}
+
+void cars_by_eye_row(const RowCarsOps *ops, RowCarsByEye *by, int32_t row)
+{
+    for (int32_t i = 0; i < by->count; i++)
+        if (by->list[i]->physics != PHYSICS_SKIPPED && by->list[i]->draw_node == row) by->reached[i] = 1;
+    for (int32_t i = 0; i < by->count; i++) {
+        if (by->drawn[i] || by->list[i]->physics == PHYSICS_SKIPPED || by->list[i]->draw_node != row) continue;
+        const uint32_t group = together(by, i);
+        int all = 1;
+        for (int32_t k = 0; k < by->count; k++)
+            if ((group >> k & 1) && !by->reached[k]) all = 0;
+        if (all) paint_by_eye(ops, by, group);
+    }
+}
+
+void cars_by_eye_end(const RowCarsOps *ops, RowCarsByEye *by)
+{
+    uint32_t left = 0;
+    for (int32_t i = 0; i < by->count; i++)
+        if (by->list[i]->physics != PHYSICS_SKIPPED && (by->reached[i] || by->list[i] == by->watched)) left |= 1u << i;
+    paint_by_eye(ops, by, left);
+}
