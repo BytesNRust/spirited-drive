@@ -37,16 +37,55 @@ struct TrackImport {
 };
 TrackImport g_track;
 
+// the folder's scan for the list, in a thread: it reads and judges every track
+struct Aw6Read {
+    AppJob job;
+    Aw6List list;
+    char aw6[APP_PATH], cd[APP_PATH], why[200];
+    bool wanted, pending;   // the list is still to come; a scan was started and not taken yet
+};
+Aw6Read g_scan;
+
+void scan_work(void *arg)
+{
+    Aw6Read &j = *static_cast<Aw6Read *>(arg);
+    app_job_slow();
+    if (aw6_list_open(j.aw6, j.cd, &j.list, j.why, sizeof j.why)) j.why[0] = '\0';
+}
+
+// every frame while the list is wanted
+void scan_poll(App *a)
+{
+    bool fresh = false;
+    if (!g_scan.pending) {
+        snprintf(g_scan.aw6, sizeof g_scan.aw6, "%s", a->source[SOURCE_AW6]);
+        snprintf(g_scan.cd, sizeof g_scan.cd, "%s", a->export_src.cd);
+        g_scan.pending = fresh = true;
+        if (!app_job_start(&g_scan.job, scan_work, &g_scan)) scan_work(&g_scan);
+    }
+    if (fresh ? app_job_running_after(&g_scan.job, 200) : app_job_running(&g_scan.job)) return;   // a quick disk answers in the same frame
+    g_scan.pending = false;
+    if (strcmp(g_scan.aw6, a->source[SOURCE_AW6]) != 0 || strcmp(g_scan.cd, a->export_src.cd) != 0) {
+        aw6_list_free(&g_scan.list);   // the folders changed meanwhile: scanned again at the next frame
+        return;
+    }
+    g_scan.wanted = false;
+    g_list = g_scan.list;
+    g_scan.list = {};
+    snprintf(g_why, sizeof g_why, "%s", g_scan.why);
+}
+
 
 void read_list(App *a)
 {
     app_job_wait(&g_track.job);
     aw6_list_free(&g_list);
     g_why[0] = '\0';
+    g_scan.wanted = false;
     if (a->source[SOURCE_AW6][0] == '\0') snprintf(g_why, sizeof g_why, "Choose your Action Ware 6 folder in Settings first: the folder with tracks1 and tracks2.");
     else if (a->workspace[0] == '\0') snprintf(g_why, sizeof g_why, "Choose a workspace first.");
     else if (!a->cd_found) snprintf(g_why, sizeof g_why, "Imported tracks are made over the game's own: choose your CD's folder in Settings first.");
-    else if (!aw6_list_open(a->source[SOURCE_AW6], a->export_src.cd, &g_list, g_why, sizeof g_why)) return;
+    else g_scan.wanted = true;
 }
 
 void track_import_work(void *arg)
@@ -246,37 +285,103 @@ void cars_free()
     }
 }
 
+bool g_reading;   // the window said it is reading in this frame
+
+void reading(const char *what)
+{
+    g_reading = true;
+    ImGui::Text("%s %c", what, "|/-\\"[static_cast<int>(ImGui::GetTime() * 8.0) & 3]);
+    ui_probe("import_reading");
+}
+
 // a picture of at most 144 x 90, its pixels averaged down from the slide
-SDL_Texture *thumbnail(SDL_Renderer *ren, const char *disc, const char *code)
+struct Pic {
+    uint8_t *rgb;
+    int w, h;
+};
+
+Pic thumbnail(const char *disc, const char *code)
 {
     int w = 0, h = 0;
     uint8_t *rgb = nfs3_disc_photo(disc, code, &w, &h);
-    if (rgb == nullptr) return nullptr;
+    if (rgb == nullptr) return {};
     const int tw = 144, th = h * tw / w > 90 ? 90 : h * tw / w > 0 ? h * tw / w : 1;
     uint8_t *small = (uint8_t *)malloc((size_t)tw * th * 3);
-    SDL_Texture *tex = nullptr;
-    if (small != nullptr) {
-        nfs3_picture_cover(rgb, w, h, small, tw, th);
-        tex = SDL_CreateTexture(ren, SDL_PIXELFORMAT_RGB24, SDL_TEXTUREACCESS_STATIC, tw, th);
-        if (tex != nullptr) SDL_UpdateTexture(tex, nullptr, small, tw * 3);
-    }
-    free(small), free(rgb);
-    return tex;
+    if (small != nullptr) nfs3_picture_cover(rgb, w, h, small, tw, th);
+    free(rgb);
+    return { small, tw, th };
 }
 
+// a disc's cars and their pictures, read in a thread: every car of the disc is opened. One at a time (disc_list_open); the textures are made by the window
+struct DiscRead {
+    AppJob job;
+    DiscList list;
+    Pic *pics;
+    int kind;
+    char disc[APP_PATH], why[200];
+    bool pending;   // started, not taken yet
+};
+DiscRead g_disc_read;
+
+void disc_read_work(void *arg)
+{
+    DiscRead &j = *static_cast<DiscRead *>(arg);
+    app_job_slow();
+    if (!disc_list_open(j.kind, j.disc, &j.list, j.why, sizeof j.why)) return;
+    j.why[0] = '\0';
+    if (j.kind != DISC_NFS3) return;
+    j.pics = (Pic *)calloc((size_t)j.list.count, sizeof *j.pics);
+    for (int i = 0; j.pics != nullptr && i < j.list.count; ++i) j.pics[i] = thumbnail(j.disc, j.list.row[i].car.code);
+}
+
+// what the thread made moved into the tab, or dropped with `c` null
+void disc_read_take(CarSource *c, SDL_Renderer *ren)
+{
+    DiscRead &j = g_disc_read;
+    if (c != nullptr) {
+        c->list = j.list;
+        snprintf(c->why, sizeof c->why, "%s", j.why);
+        c->read = 1;
+        if (j.pics != nullptr) c->pics = (SDL_Texture **)calloc((size_t)j.list.count, sizeof *c->pics);
+    }
+    for (int i = 0; j.pics != nullptr && i < j.list.count; ++i) {
+        const Pic &p = j.pics[i];
+        if (c != nullptr && c->pics != nullptr && p.rgb != nullptr) {
+            c->pics[i] = SDL_CreateTexture(ren, SDL_PIXELFORMAT_RGB24, SDL_TEXTUREACCESS_STATIC, p.w, p.h);
+            if (c->pics[i] != nullptr) SDL_UpdateTexture(c->pics[i], nullptr, p.rgb, p.w * 3);
+        }
+        free(p.rgb);
+    }
+    free(j.pics);
+    j.pics = nullptr;
+    if (c == nullptr) disc_list_free(&j.list);
+    j.list = {};
+    j.pending = false;
+}
+
+// every frame until the tab has been read
 void cars_read(App *a, SDL_Renderer *ren, int kind)
 {
     CarSource &c = g_disc[kind];
     const char *const disc = a->source[c.source];
-    c.read = 1;
     c.why[0] = '\0';
     if (disc[0] == '\0') snprintf(c.why, sizeof c.why, "%s", c.choose);
     else if (a->workspace[0] == '\0') snprintf(c.why, sizeof c.why, "Choose a workspace first.");
     else if (!a->cd_found) snprintf(c.why, sizeof c.why, "Imported cars are made over the game's own: choose your CD's folder in Settings first.");
-    else if (disc_list_open(kind, disc, &c.list, c.why, sizeof c.why) && kind == DISC_NFS3) {
-        c.pics = (SDL_Texture **)calloc((size_t)c.list.count, sizeof *c.pics);
-        for (int i = 0; c.pics != nullptr && i < c.list.count; ++i) c.pics[i] = thumbnail(ren, disc, c.list.row[i].car.code);
+    if (c.why[0] != '\0') {
+        c.read = 1;
+        return;
     }
+    DiscRead &j = g_disc_read;
+    bool fresh = false;
+    if (!j.pending) {
+        j.kind = kind;
+        snprintf(j.disc, sizeof j.disc, "%s", disc);
+        j.pending = fresh = true;
+        if (!app_job_start(&j.job, disc_read_work, &j)) disc_read_work(&j);
+    }
+    if (fresh ? app_job_running_after(&j.job, 200) : app_job_running(&j.job)) return;   // a quick disk answers in the same frame
+    disc_read_take(j.kind == kind && strcmp(j.disc, disc) == 0 ? &c : nullptr, ren);
 }
 
 // the ticked row being converted, in a thread (app_job.h): a car takes seconds, more on a slow disk. All it reads is its own copy, so the popup and its
@@ -452,8 +557,14 @@ void import_popup_close()
     nfs_tracks_close();
 }
 
+int import_popup_reading(void)
+{
+    return g_reading;
+}
+
 void import_popup(App *a, SDL_Renderer *ren)
 {
+    g_reading = false;
     static const char *const NAME = "Import";
     static int tab;   // 0 Action Ware 6, then 1 + DISC_*, then the NFS tracks: the one whose import runs
     const int tracks_tab = 1 + DISC_KINDS;
@@ -505,7 +616,10 @@ void import_popup(App *a, SDL_Renderer *ren)
         nfs_tracks_tab(a);
     } else if (tab > 0) {
         if (!g_disc[tab - 1].read) cars_read(a, ren, tab - 1);
-        cars_tab(a, tab - 1);
+        if (g_disc[tab - 1].read) cars_tab(a, tab - 1);
+        else reading("Reading the disc...");
+    } else if (g_scan.wanted && (scan_poll(a), g_scan.wanted)) {
+        reading("Reading the folder...");
     } else if (g_why[0] != '\0') {
         ImGui::TextUnformatted(g_why);
         ui_probe("import_why");

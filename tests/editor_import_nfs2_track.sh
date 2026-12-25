@@ -15,7 +15,7 @@ echo junk >"$work/disc/GAMEDATA/TRACKS/SE/TR05.COL"
 cd "$work" || exit 1   # a step holds 47 characters: the folder is named from here
 run() { HOME="$work/home" "$editor" --workspace "$work/ws" --game "$work/no-game" --user "$work/u" --cd "$original" --port-data "$port" --art-dir "$work/art" --frames 6 --steps "$1" >"$work/log" 2>&1; }
 
-tab="ui-click:origin_import,patience:30,ui-click:import_tab_nfstrk,patience:60"
+tab="ui-click:origin_import,patience:2000,ui-click:import_tab_nfstrk,patience:2000"
 # the refused row alone cannot be ticked: nothing to import
 run "source:nfs2:disc,$tab,ui-click:nfstrk_row_3,ui-click:nfstrk_go,patience:60,status,ui-click:import_close" || fail "the refused row: $(tail -5 "$work/log")"
 grep -q "imported from" "$work/log" && fail "the unreadable track could be ticked: $(tail -5 "$work/log")"
