@@ -437,7 +437,7 @@ static int check_placed(const char *tri_path, const char *fam_path)
     return flat == 1 && model == 1 && tree == 1;
 }
 
-/* whether a terrain picture of the FAM's first bank has a lane mark of LINE_RGB along it */
+/* whether a terrain picture of the FAM's first bank has a lane mark of LINE_RGB along it, and its largest is the CD's size */
 static int check_marked(const char *path)
 {
     FILE *f = fopen(path, "rb");
@@ -454,8 +454,11 @@ static int check_marked(const char *path)
         || chunk_bitmaps(&bank, &fsh) != FSH_OK || fsh_find(&fsh, "!pal", &n) != FSH_OK || fsh_entry(&fsh, n, &pal) != FSH_OK
         || fsh_palette_rgb(&pal, rgb) != FSH_OK)
         return 0;
+    int biggest = 0;
     for (uint32_t i = 0; i < fsh.count; ++i) {
         if (fsh_entry(&fsh, i, &pic) != FSH_OK || pic.type != FSH_TYPE_BITMAP) continue;
+        if (biggest == 0) biggest = pic.width == 128 && pic.height == 256 ? 1 : -1;
+        if (biggest < 0) return fprintf(stderr, "the ground's picture is %u x %u, not the CD's 128 x 256\n", (unsigned)pic.width, (unsigned)pic.height), 0;
         /* the line runs along the road: the picture's width, so a whole row of it; on the road's middle, the picture's lower half (its inner edge) */
         for (uint32_t y = pic.height / 2; y < pic.height; ++y) {
             uint32_t of_line = 0;

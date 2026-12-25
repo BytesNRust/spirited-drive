@@ -7,6 +7,7 @@
 #include <stdlib.h>
 #include <string.h>
 
+#define OTHER_MARKS (1L << 24)   /* more than any two colours are apart */
 enum { ROAD_USE = 3, STRIPS = 10, SIDE = 5, BARE = -1, SEGMENT_TEXTURES = 0x0e, SEGMENT_FENCE = 0x0d, FENCE_POINT = 1,
        SIDE_HITS_LEAST = 2,     /* a side's fence stands on its second point (track_gen.c) and takes a wall at two of the segment's rows */
        ROW_POINTS = 0x18, ROW_BYTES = 66, POINT_BYTES = 6, WALL_STRIP = FENCE_POINT + 1 };
@@ -265,7 +266,7 @@ static size_t count_uses(const long *under, size_t strips, Used *used, int road_
     return n;
 }
 
-/* the slot of `picture` among the first `kept`: its own, else the nearest in colour */
+/* the slot of `picture` among the first `kept`: its own, else the nearest in colour of those with its lane marks (of all, with none such) */
 static uint8_t slot_of(const TrackDressGround *ground, const unsigned *pictures, int kept, unsigned picture)
 {
     for (int i = 0; i < kept; ++i)
@@ -278,6 +279,7 @@ static uint8_t slot_of(const TrackDressGround *ground, const unsigned *pictures,
         ground->colour(ground->context, pictures[i], have);
         long distance = 0;
         for (int c = 0; c < 3; ++c) distance += (long)(want[c] - have[c]) * (want[c] - have[c]);
+        if (ground->same_marks != NULL && !ground->same_marks(ground->context, picture, pictures[i])) distance += OTHER_MARKS;
         if (distance < best_distance) best = i, best_distance = distance;
     }
     return (uint8_t)best;
@@ -348,4 +350,19 @@ int track_dress(uint8_t *tri_data, size_t size, const TrackDressGround *ground, 
     free(under);
     free(used);
     return ok;
+}
+
+enum { FENCE_SLOTS_FROM = 30, FENCE_SLOTS = 6 };   /* FAM banks 10 and 11 */
+
+void track_dress_leave_fences(uint8_t *tri_data, size_t size)
+{
+    Tri tri;
+    TriParts parts;
+    if (tri_open(&tri, tri_data, size) != TRI_OK || tri_parts(&tri, &parts) != TRI_OK) return;
+    uint8_t *terrain = tri_data + (parts.terrain - tri_data);
+    for (uint32_t s = 0; s < parts.segment_count; ++s)
+        for (int k = 0; k < STRIPS; ++k) {
+            uint8_t *slot = terrain + (size_t)s * TRI_SEGMENT_SIZE + SEGMENT_TEXTURES + k;
+            if (*slot >= FENCE_SLOTS_FROM) *slot = (uint8_t)(*slot + FENCE_SLOTS);
+        }
 }

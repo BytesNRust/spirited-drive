@@ -28,6 +28,8 @@ typedef struct {
     int (*mark)(void *context, double x, double z, double near_y);
     /* the picture `picture` with the marks of `paint` (a kind or 0 at each place across) laid over it: the same number for the same two */
     unsigned (*marked)(void *context, unsigned picture, const uint8_t paint[TRACK_DRESS_ACROSS]);
+    /* 1 when the two pictures show the same lane marks: a picture left out takes one of those first; NULL: colour alone */
+    int (*same_marks)(void *context, unsigned a, unsigned b);
 } TrackDressGround;
 
 /* whether two paints are near enough to share a picture: each painted place of one has the other's same line within two places */
@@ -46,10 +48,13 @@ typedef struct {
 } TrackDressFences;
 
 /* Dresses `tri` in place with at most `max` pictures (a multiple of 3, at least TRACK_DRESS_LEAST), the most used (the road's counting for more than the land's);
- * a strip of another takes the nearest in colour; a side with no ground at all, the most used. pictures[] (room for `max`) gets the slots, *count of them (a multiple of 3, at least TRACK_DRESS_LEAST: the last
+ * a strip of another takes the nearest in colour, of those with its lane marks when some are; a side with no ground at all, the most used. pictures[] (room for `max`) gets the slots, *count of them (a multiple of 3, at least TRACK_DRESS_LEAST: the last
  * ones repeat when the ground has fewer). `fences` (may be NULL: none are made) gets the pictures of the
  * fences set. 0 with err when the TRI cannot be read or there is no ground anywhere. */
 int track_dress(uint8_t *tri, size_t size, const TrackDressGround *ground, int max, unsigned *pictures, int *count, TrackDressFences *fences,
                 ExchangeError *err);
+
+/* for a track with fences and more ground than 30 slots: the ground's slots 30 on move past the fences' (30..35) */
+void track_dress_leave_fences(uint8_t *tri, size_t size);
 
 #endif

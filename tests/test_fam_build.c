@@ -1,6 +1,7 @@
 /* The track art file built from pictures (formats/fam_build.h): the tree the chunk reader walks, the banks the SHPI reader opens, the
  * variant sizes, no transparent pixel from opaque pictures and see-through ones from a picture with gaps (a fence's), the validator's limits, and the refusals. With the path to the CD's AL1 track file as an
  * argument, the terrain's variants have the CD's sizes. */
+#include "formats/limits.h"
 #include "formats/chunk.h"
 #include "formats/fam_build.h"
 #include "formats/fam_image.h"
@@ -155,7 +156,7 @@ static void test_refusals(const Stage *s)
         { TEXTURES, 0, 0, "a stage needs a horizon" },
     };
     for (size_t i = 0; i < sizeof cases / sizeof cases[0]; i++) {
-        const FamSource src = { many, cases[i].terrain, s->scenery_pic, cases[i].scenery, cases[i].horizon ? &s->horizon_pic : NULL, NULL, NULL, NULL, 0, 0, { 0 }, 0 };
+        const FamSource src = { many, cases[i].terrain, s->scenery_pic, cases[i].scenery, cases[i].horizon ? &s->horizon_pic : NULL, NULL, NULL, NULL, 0, 0, { 0 }, 0, 0 };
         uint8_t *out = NULL;
         size_t len = 0;
         char msg[256];
@@ -171,12 +172,19 @@ static void test_file_limit(const Stage *s)
 {
     static FamPicture many[LIMIT_TERRAIN];
     for (int i = 0; i < LIMIT_TERRAIN; i++) many[i] = s->terrain_pic[i % TEXTURES];
-    const FamSource src = { many, LIMIT_TERRAIN, NULL, 0, &s->horizon_pic, NULL, NULL, NULL, 0, 0, { 0 }, 0 };
+    const FamSource src = { many, LIMIT_TERRAIN, NULL, 0, &s->horizon_pic, NULL, NULL, NULL, 0, 0, { 0 }, 0, 0 };
     uint8_t *out = NULL;
     size_t len = 0;
     char msg[256];
     CHECK(!build(&src, &out, &len, msg, sizeof msg));
     CHECK(strstr(msg, "the FAM would be") != NULL);
+    free(out);
+    /* an added track's art may be the longer file the port reads */
+    FamSource added = src;
+    added.added = 1;
+    out = NULL;
+    CHECK(build(&added, &out, &len, msg, sizeof msg));
+    CHECK(len > (size_t)limit_find("FAM.FILE_SIZE")->max);
     free(out);
 }
 
@@ -340,7 +348,7 @@ static void test_letters(const Stage *stage, size_t all_len)
     for (int i = 0; i < TEXTURES; i++) letters[i] = FAM_LETTERS_ALL;
     letters[0] = FAM_LETTER_A;
     letters[1] = FAM_LETTER_B | FAM_LETTER_C;
-    const FamSource src = { stage->terrain_pic, TEXTURES, stage->scenery_pic, 1, &stage->horizon_pic, letters, NULL, NULL, 0, 0, { 0 }, 0 };
+    const FamSource src = { stage->terrain_pic, TEXTURES, stage->scenery_pic, 1, &stage->horizon_pic, letters, NULL, NULL, 0, 0, { 0 }, 0, 0 };
     uint8_t *file = NULL;
     size_t len = 0;
     char msg[256];
@@ -463,8 +471,8 @@ static void test_generic_check(const Stage *s)
     static unsigned letters[TRACK_GENERIC_BANKS];
     for (int i = 0; i < TRACK_GENERIC_BANKS; i++) many[i] = s->terrain_pic[i % TEXTURES], letters[i] = FAM_LETTER_A;
     letters[TRACK_GENERIC_BANKS - 1] = FAM_LETTER_C;
-    const FamSource good = { many, TRACK_GENERIC_BANKS, NULL, 0, &s->horizon_pic, letters, NULL, NULL, 0, 0, { 0 }, 0 };
-    const FamSource few = { many, TRACK_GENERIC_BANKS - 1, NULL, 0, &s->horizon_pic, letters, NULL, NULL, 0, 0, { 0 }, 0 };
+    const FamSource good = { many, TRACK_GENERIC_BANKS, NULL, 0, &s->horizon_pic, letters, NULL, NULL, 0, 0, { 0 }, 0, 0 };
+    const FamSource few = { many, TRACK_GENERIC_BANKS - 1, NULL, 0, &s->horizon_pic, letters, NULL, NULL, 0, 0, { 0 }, 0, 0 };
     uint8_t *file = NULL;
     size_t len = 0;
     char msg[256];
@@ -508,7 +516,7 @@ static void test_see_through_bank(const Stage *stage)
     for (int y = 0; y < SIDE; y++)
         for (int x = 0; x < SIDE / 2; x++) gaps[4 * (y * SIDE + x) + 3] = 0;
     const FamPicture terrain[TEXTURES] = { stage->terrain_pic[0], { SIDE, SIDE, gaps } };
-    const FamSource src = { terrain, TEXTURES, NULL, 0, &stage->horizon_pic, NULL, NULL, NULL, 0, 0, { 0 }, 0 };
+    const FamSource src = { terrain, TEXTURES, NULL, 0, &stage->horizon_pic, NULL, NULL, NULL, 0, 0, { 0 }, 0, 0 };
     uint8_t *file = NULL;
     size_t len = 0;
     char msg[256];
@@ -545,7 +553,7 @@ static void test_fence_bank(const Stage *stage)
 {
     const unsigned letters[TEXTURES] = { FAM_LETTERS_ALL, FAM_LETTER_A | FAM_LETTER_C };
     const unsigned char fence[TEXTURES] = { 0, 1 };
-    const FamSource src = { stage->terrain_pic, TEXTURES, NULL, 0, &stage->horizon_pic, letters, fence, NULL, 0, 0, { 0 }, 0 };
+    const FamSource src = { stage->terrain_pic, TEXTURES, NULL, 0, &stage->horizon_pic, letters, fence, NULL, 0, 0, { 0 }, 0, 0 };
     uint8_t *file = NULL;
     size_t len = 0;
     char msg[256];
@@ -576,7 +584,7 @@ static void test_filler_bank(const Stage *stage)
 {
     const unsigned letters[TEXTURES] = { FAM_LETTERS_ALL, FAM_LETTERS_ALL };
     const unsigned char filler[TEXTURES] = { 0, FAM_BANK_FILLER };
-    const FamSource src = { stage->terrain_pic, TEXTURES, NULL, 0, &stage->horizon_pic, letters, filler, NULL, 0, 0, { 0 }, 0 };
+    const FamSource src = { stage->terrain_pic, TEXTURES, NULL, 0, &stage->horizon_pic, letters, filler, NULL, 0, 0, { 0 }, 0, 0 };
     uint8_t *file = NULL;
     size_t len = 0;
     char msg[256];
@@ -617,7 +625,7 @@ static void test_fence_slots(const Stage *s)
     uint8_t *seg2 = tri + (parts.terrain - tri) + 2 * TRI_SEGMENT_SIZE + 0xd;   /* the template's own bytes, changed here */
     char msg[256];
     for (int n = TRACK_GENERIC_BANKS; n <= BANKS; n += 2) {   /* the 11-bank art, then the 13-bank one */
-        const FamSource src = { many, (size_t)n, NULL, 0, &s->horizon_pic, letters, fence, NULL, 0, 0, { 0 }, 0 };
+        const FamSource src = { many, (size_t)n, NULL, 0, &s->horizon_pic, letters, fence, NULL, 0, 0, { 0 }, 0, 0 };
         uint8_t *file = NULL;
         size_t len = 0;
         CHECK(build(&src, &file, &len, msg, sizeof msg));
@@ -639,7 +647,7 @@ int main(int argc, char **argv)
 {
     static Stage stage;
     stage_init(&stage);
-    const FamSource src = { stage.terrain_pic, TEXTURES, stage.scenery_pic, 1, &stage.horizon_pic, NULL, NULL, NULL, 0, 0, { 0 }, 0 };
+    const FamSource src = { stage.terrain_pic, TEXTURES, stage.scenery_pic, 1, &stage.horizon_pic, NULL, NULL, NULL, 0, 0, { 0 }, 0, 0 };
     uint8_t *file = NULL;
     size_t len = 0;
     char msg[256];

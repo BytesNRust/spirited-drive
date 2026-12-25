@@ -35,6 +35,7 @@ typedef struct {
                                     horizon line (game/race/horizon.h) */
     int small_terrain;           /* 1: a terrain picture no wider than 64 (a disc's own small texture) keeps its near variant 000 at 64 x 128 and has no
                                     001 (the game takes 000 for it): the upscaled 128 x 256 is 32 KB a letter of the file's room */
+    int added;                   /* 1: an added track's art, read by the port whole: up to PIECE.FILE_SIZE, not the CD's FAM.FILE_SIZE */
 } FamSource;
 
 /* The FAM bytes (malloc'd, free with free()). 0 with the reason in `err`: no horizon, fewer than 2 terrain textures, more than the
