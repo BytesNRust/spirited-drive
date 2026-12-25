@@ -259,9 +259,9 @@ void new_project_popup(App *a)
     ui_probe("wizard_cancel");
     ImGui::EndDisabled();
     if (create) {   // a creator that writes files runs in a thread: the window stays, saying so, and app_create_poll closes it
-        a->create.async = 1;
+        a->create.async = a->opening.async = 1;
         const bool done = create_project(a, c) != 0;
-        a->create.async = 0;
+        a->create.async = a->opening.async = 0;
         if (done && !a->create.busy) a->wizard.open = 0;
     }
     if (cancel) a->wizard.open = 0;

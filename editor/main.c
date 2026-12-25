@@ -95,16 +95,16 @@ static int run_go(SDL_Window *win, App *a)
     else if (act == APP_ACT_EXPORT_TRACK) app_wizard_open(a, WIZARD_CLONE, WIZARD_TRACK, 0);
     else if (act == APP_ACT_NEW_CAR) app_wizard_open(a, WIZARD_CLONE, WIZARD_CAR, 0);
     else if (act == APP_ACT_NEW || act == APP_ACT_OPEN || act == APP_ACT_OPEN_CAR || act == APP_ACT_LIGHT_PICK || act == APP_ACT_WORKSPACE_PICK || act == APP_ACT_REPO_PICK) editor_dialog_start(win, a, act);
-    else if (act == APP_ACT_RECENT || act == APP_ACT_OPEN_AT || act == APP_ACT_OPEN_CAR_AT) {   /* off the window's thread: it says it is opening */
+    else if (act == APP_ACT_RECENT || act == APP_ACT_OPEN_AT || act == APP_ACT_OPEN_CAR_AT || act == APP_ACT_NEW_AT) {   /* off the window's thread: it says it is opening */
         a->opening.async = 1;
         if (act == APP_ACT_RECENT) app_open_recent(a, path);
         else if (act == APP_ACT_OPEN_AT) app_open_project(a, path);
+        else if (act == APP_ACT_NEW_AT) app_new_project(a, path);
         else app_open_car(a, path);
         a->opening.async = 0;
     }
     else if (act == APP_ACT_OPEN_LIGHT) app_open_light(a);
     else if (act == APP_ACT_LIGHT_AT) app_light_revert(a), app_light_set_folder(a, path);   /* asked about unsaved changes first: what is left is to be dropped */
-    else if (act == APP_ACT_NEW_AT) app_new_project(a, path);
     else if (act == APP_ACT_MAIN) app_close_project(a);
     return 0;
 }

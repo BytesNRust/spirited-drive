@@ -228,6 +228,21 @@ void app_wizard_open(App *a, int mode, int type, int base)
     a->tweak_list = 0, a->tweak_pick = -1;
 }
 
+/* the new track is open: its title is what was typed (the folder and id are the id's) */
+static int name_made(App *a, const char *name)
+{
+    char why[APP_MSG];
+    if (project_set_name(a->dir, name, why, sizeof why)) {
+        snprintf(a->project.name, sizeof a->project.name, "%s", name);
+        track_undo_free(&a->track_undo);   /* the name is in the file now: the saved state and the first step are the project as it is, so the new track is not "modified" */
+        if (!track_undo_open(&a->track_undo, &a->project, &a->trace)) snprintf(a->status, sizeof a->status, "out of memory: the track's undo steps are off");
+    } else {
+        snprintf(a->status, sizeof a->status, "the track was made, its name was not kept: %s", why);
+    }
+    app_workspace_refresh(a);
+    return 1;
+}
+
 int app_new_track_named(App *a, const char *name, const char *id)
 {
     char made[MOD_INI_ID_MAX + 1], path[APP_PATH], text[APP_MSG];
@@ -250,15 +265,9 @@ int app_new_track_named(App *a, const char *name, const char *id)
         return 0;
     }
     if (!app_new_project(a, path)) return 0;
-    char why[APP_MSG];   /* the project's title is what was typed; the folder and id are the id's */
-    if (project_set_name(a->dir, name, why, sizeof why)) {
-        snprintf(a->project.name, sizeof a->project.name, "%s", name);
-        track_undo_free(&a->track_undo);   /* the name is in the file now: the saved state and the first step are the project as it is, so the new track is not "modified" */
-        if (!track_undo_open(&a->track_undo, &a->project, &a->trace)) snprintf(a->status, sizeof a->status, "out of memory: the track's undo steps are off");
-    } else {
-        snprintf(a->status, sizeof a->status, "the track was made, its name was not kept: %s", why);
-    }
     a->new_track_error[0] = '\0';
-    app_workspace_refresh(a);
+    if (!a->opening.busy) return name_made(a, name);
+    a->opening.then = name_made;   /* still being read: once it is in */
+    snprintf(a->opening.said, sizeof a->opening.said, "%s", name);
     return 1;
 }
