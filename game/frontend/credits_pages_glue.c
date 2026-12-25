@@ -3,6 +3,7 @@
  * each page faded in, held as the original pages are (CREDITS_OURS_PAGE_TICKS on the timer, or a press of its own: credits_pages_sources), faded out.
  * Over black when the relief cannot be composed. */
 #include "game/frontend/credits_pages.h"
+#include "game/frontend/credits_pages_draw.h"
 #include "game/sys/mod_set.h"
 
 #include "formats/fsh.h"
@@ -106,19 +107,6 @@ static void black_palette(uint8_t rgb[768])
     }
 }
 
-static void draw_item(const CreditsItem *it)
-{
-    static const struct { int num, den; } SIZE[] = {
-        [CREDITS_BIG] = { 2, 1 }, [CREDITS_TITLE] = { 1, 1 }, [CREDITS_LINE] = { 5, 4 }, [CREDITS_NAME] = { 4, 5 }, [CREDITS_HEADER] = { 2, 3 }, [CREDITS_NOTE] = { 3, 5 } };
-    const int num = SIZE[it->kind].num, den = SIZE[it->kind].den;
-    if (it->kind == CREDITS_HEADER) {
-        text_draw_header_column(it->text, it->cx - CREDITS_COLUMN_W / 2, CREDITS_COLUMN_W, it->y, num, den);
-        return;
-    }
-    text_select(it->colour == CREDITS_YELLOW ? TEXT_YELLOW : TEXT_CREAM);
-    text_draw_smooth(it->text, it->cx - text_width_scaled(it->text, num, den) / 2, it->y, num, den);
-}
-
 /* held CREDITS_OURS_PAGE_TICKS or until a press of its own moves it on; HOLD_NEXT or HOLD_LEAVE */
 static HoldStep hold(int page, void (*tick)(void))
 {
@@ -155,7 +143,7 @@ static HoldStep show_page(int page, const CreditsItem *items, int n, void (*tick
         for (int y = 0; y < SCREEN_H && y < h; y++) memcpy(&to[y * w], &relief[y * SCREEN_W], (size_t)(w < SCREEN_W ? w : SCREEN_W));
     }
     text_build_styles_from(rgb);
-    for (int i = 0; i < n; i++) draw_item(&items[i]);
+    for (int i = 0; i < n; i++) credits_pages_draw_item(&items[i]);
     video_flip();
     video_fade_in(0, PALETTE_COLOURS, rgb);
     const HoldStep step = hold(page, tick);

@@ -408,6 +408,7 @@ add_library(tnfs_game_logic STATIC
     game/frontend/boot_quant.c
     game/frontend/credits_pages.c
     game/frontend/credits_pages_glue.c
+    game/frontend/credits_pages_draw.c
     game/frontend/credits_relief.c
     game/frontend/version_footer.c
     game/frontend/central_follow.c
@@ -3714,6 +3715,14 @@ if(NOT EMSCRIPTEN)
     target_compile_options(test_own_row_text PRIVATE ${TNFS_WARNINGS})
     target_compile_definitions(test_own_row_text PRIVATE TNFS_SOURCE_DIR="${CMAKE_SOURCE_DIR}")
     add_test(NAME own_row_text COMMAND test_own_row_text)
+    # our credits pages' lines cast the CD's soft shadow (credits_pages_draw.c), on a canvas of the test's own
+    add_executable(test_credits_soft tests/input_swallow_stub.c tests/test_credits_soft.c game/frontend/credits_pages_draw.c game/sys/text.c ${TNFS_SDL3_PLATFORM}
+                   game/platform/sdl3/pad_keys.c game/platform/sdl3/input_script.c)
+    target_include_directories(test_credits_soft PRIVATE game .)
+    target_link_libraries(test_credits_soft PRIVATE tnfs_game SDL3::SDL3)
+    target_compile_options(test_credits_soft PRIVATE ${TNFS_WARNINGS})
+    target_compile_definitions(test_credits_soft PRIVATE TNFS_SOURCE_DIR="${CMAKE_SOURCE_DIR}")
+    add_test(NAME credits_soft COMMAND test_credits_soft)
     # whether the text styles were built from a palette (a card drawn before its fade builds them from its own)
     add_executable(test_text_styles_match tests/input_swallow_stub.c tests/test_text_styles_match.c game/sys/text.c ${TNFS_SDL3_PLATFORM}
                    game/platform/sdl3/pad_keys.c game/platform/sdl3/input_script.c)
