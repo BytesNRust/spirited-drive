@@ -80,6 +80,14 @@ static int add_weather(RaceCommand *out, int weather)
     return add_env(out, "TNFS_WEATHER=%s", WEATHER_WORDS[weather]) && (weather < RACE_WEATHER_RAIN || add_env(out, "TNFS_WIPERS=1"));
 }
 
+/* a window run from the dash and in a window shape of its own (RaceLook dash_start, screen) */
+static int add_dash(RaceCommand *out, const RaceSetup *s)
+{
+    static const char *const SCREENS[] = { "4:3", "16:10", "16:9", "21:9" };
+    if (s->photo_ticks > 0) return 1;
+    return (!s->dash_start || add_env(out, "TNFS_VIEW=0")) && (s->screen < 1 || s->screen > 4 || add_env(out, "TNFS_SCREEN=%s", SCREENS[s->screen - 1]));
+}
+
 static int drive_command(const RaceSetup *s, char *const *base, RaceCommand *out, char *why, size_t why_cap)
 {
     if (s->weather < 0 || s->weather >= RACE_WEATHERS) return refuse(why, why_cap, "the weather is 0 to %d", RACE_WEATHERS - 1);
@@ -98,7 +106,7 @@ static int drive_command(const RaceSetup *s, char *const *base, RaceCommand *out
         ok = ok && (s->car_piece != NULL ? add_arg(out, "%s", s->car_piece) : add_arg(out, "%d", car_race_menu_pick(s->car->model))) && add_arg(out, "--type") && add_arg(out, "%d", s->from_stage > 0 || s->race < 0 || s->race > 2 ? 0 : s->race);
     for (char *const *e = base; ok && e != NULL && *e != NULL; ++e)
         if (strncmp(*e, "TNFS_", 5) != 0 && !(photo && strncmp(*e, "SDL_", 4) == 0)) ok = car_race_add_inherited(out->envp, &out->envc, RACE_ENVS, *e);
-    ok = ok && add_env(out, MIDDAY) && add_weather(out, s->weather) && (s->laps <= 0 || add_env(out, "TNFS_LAPS=%d", s->laps));
+    ok = ok && add_env(out, MIDDAY) && add_weather(out, s->weather) && add_dash(out, s) && (s->laps <= 0 || add_env(out, "TNFS_LAPS=%d", s->laps));
     ok = ok && (s->from_stage <= 0 || add_env(out, "TNFS_DRIVE_STAGE=%d", s->from_stage));
     ok = ok && (photo || add_env(out, "TNFS_DRIVE_SAVE=1"));   /* the music, volumes... a person changes are saved for Studio to keep */
     ok = ok && ((s->from_stage <= 0 && !photo) || add_env(out, "TNFS_START_NODE=%u", s->from_node));
@@ -155,7 +163,7 @@ int car_race_command(const RaceSetup *s, char *const *base, RaceCommand *out, ch
     if (s->slot > 0) ok = ok && add_env(out, "TNFS_FOLLOW_CAR=%d", s->slot);
     if (s->slot > 0 && s->photo_ticks > 0 && s->car->kind == EXPORT_TRAFFIC) ok = ok && add_env(out, "TNFS_FOLLOW_SETTLE=%d", RACE_FOLLOW_SETTLE);   /* parked until the player nears */
     if (s->seed != 0) ok = ok && add_env(out, "TNFS_DRIVE_SEED=%u", (unsigned)s->seed);
-    ok = ok && add_env(out, MIDDAY) && add_weather(out, s->weather);
+    ok = ok && add_env(out, MIDDAY) && add_weather(out, s->weather) && add_dash(out, s);
     if (ok) return 1;
     car_race_command_free(out);
     return refuse(why, why_cap, "the command is too long");

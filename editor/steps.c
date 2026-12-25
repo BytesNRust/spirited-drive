@@ -283,7 +283,7 @@ static int by_frames(Steps *s, App *a, SDL_Window *win, const char *name, const 
         return fflush(stdout), 0;
     }
     if (strncmp(name, "drive-wait:", 10) == 0) {   /* drive-wait:N: ends when the Test drive's run (install and game) is over, at most N frames; "drive-wait: ended after F frames: <status>", or "drive-wait: not ended after N frames" and the run fails */
-        const int done = p >= 1 && a->build_again == NULL && !car_race_busy(&a->race);   /* a track's Drive builds it first */
+        const int done = p >= 1 && a->build_again == NULL && !a->dash_drive_pending && !car_race_busy(&a->race);   /* a track's Drive builds it first, and the dash view's a car of the workspace */
         if (!done && p + 1 < (int)arg[0]) return SDL_Delay(5), 1;
         if (done) fprintf(stdout, "drive-wait: ended after %d frames: %s\n", p, a->status);
         else fprintf(stdout, "drive-wait: not ended after %d frames\n", p + 1), s->failed = 1;

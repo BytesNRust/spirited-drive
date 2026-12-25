@@ -363,6 +363,9 @@ typedef struct App {
     AppAb ab;                    /* "A/B with the original": the pair of photos */
     DriveChoice drive;           /* the Drive dialog's choice (track and car) for the open project: <project>/studio/drive.ini, read by app_drive_open, written by a Test drive */
     int drive_dialog;            /* the Drive dialog is up */
+    DashDriveChoice dash_choice; /* the car page's dash view shortcuts (app_dash_drive.h): the choice of the project in dash_choice_dir */
+    char dash_choice_dir[APP_PATH], dash_drive_dir[APP_PATH];   /* dash_drive_dir: the project whose build the shortcut waits for */
+    int dash_drive_pending;
     RaceModTrack drive_tracks[RACE_MOD_TRACKS], drive_cars[RACE_MOD_TRACKS];   /* the player's installed tracks and cars, read when the dialog opens or a drive starts */
     int drive_track_n, drive_car_n;
     int zip_ask;                 /* Deliver > Zip of a kit: APP_ZIP_NONE, APP_ZIP_BUILDING (build/piece and the table are being made), APP_ZIP_ASKING (the table is up) APP_ZIP_WRITING (the zip is being made, in zip_job) APP_ZIP_PACKING (a tweak's zip), APP_ZIP_CHECKING (its Check), APP_ZIP_APPLYING (its Game repo..., tweak_job) or APP_ZIP_REFRESHING (the panel making it again), all in zip_job */

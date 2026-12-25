@@ -46,6 +46,27 @@ static void choice_refuses_bad_ids(const char *dir)
     CHECK(d.race == 0);   /* a race that is not one of the three is a time trial */
 }
 
+/* the car page's dash view shortcuts keep their own last choice (studio/dash_drive.ini) */
+static void dash_choice_roundtrip(const char *dir)
+{
+    DashDriveChoice c, d;
+    dash_drive_choice_default(&c);
+    CHECK(!c.night && !c.rain && c.screen == 3);   /* by day, dry, 16:9 */
+    c.night = 1, c.rain = 1, c.screen = 2;
+    CHECK(dash_drive_choice_save(dir, &c));
+    dash_drive_choice_default(&d);
+    CHECK(dash_drive_choice_load(dir, &d) && d.night == 1 && d.rain == 1 && d.screen == 2);
+    char path[400];
+    snprintf(path, sizeof path, "%s/studio/dash_drive.ini", dir);
+    FILE *f = fopen(path, "w");
+    CHECK(f != NULL);
+    if (f == NULL) return;
+    fputs("night=9\nrain=x\nscreen=7\n", f);
+    fclose(f);
+    dash_drive_choice_default(&d);
+    CHECK(dash_drive_choice_load(dir, &d) && !d.night && !d.rain && d.screen == 3);   /* a value that is not valid is the default */
+}
+
 static void folder_names(void)
 {
     static const char *const PATH[][2] = {
@@ -95,6 +116,7 @@ int main(void)
     snprintf(sub, sizeof sub, "%s/studio", dir);
     mkdir(sub, 0755);
     choice_roundtrip(dir);
+    dash_choice_roundtrip(dir);
     choice_refuses_bad_ids(dir);
     folder_names();
     tested_state(dir);

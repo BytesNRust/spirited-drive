@@ -101,6 +101,7 @@ typedef struct {
     int from_stage;          /* a piece's drive: > 0 starts it on that stage (TNFS_DRIVE_STAGE, 1 is the first) at node from_node of its built road (TNFS_START_NODE) */
     unsigned from_node;
     int stage_photo;            /* the photo of a track at a chosen node, built like a drive (DrivePieces.photo): the game's car, no project and no masks */
+    int dash_start, screen;   /* RaceLook's, for a window run */
 } RaceSetup;
 
 typedef struct {
@@ -133,6 +134,8 @@ typedef struct {
     int paint;            /* the game's car_paint digit: 0 the project's own colours (nothing written), 2 + k the catalogue's paint k (Preview's colour) */
     int format;           /* the screen's shape (Preview's dash photos): 0 the profile's own, 1 16:9, 2 21:9 */
     int weather;          /* 0 clear (the default), 1 fog, 2 rain, 3 storm: rain and storm turn the wipers on (the dash's blades, 2026-12-01) */
+    int dash_start;       /* a window run that starts at the dash (view kind 0): the car page's shortcuts */
+    int screen;           /* a window run's shape, TNFS_SCREEN: 0 the player's own, 1 4:3, 2 16:10, 3 16:9, 4 21:9 */
 } RaceLook;
 enum { RACE_WEATHERS = 4 };
 /* the look's weather as the Studio shows it ("Clear", "Fog", "Rain", "Storm"); NULL out of range */

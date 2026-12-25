@@ -86,3 +86,6 @@ macos-checks studio_nfs3_track
 # the originals' dashboard boxes are read from the CD's banks: dash_box_originals exits 77 without original/
 linux-checks dash_box_originals
 macos-checks dash_box_originals
+# the car page's dash view shortcuts drive the game with the CD's files: editor_dash_drive exits 77 without original/
+linux-checks editor_dash_drive
+macos-checks editor_dash_drive

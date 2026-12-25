@@ -205,6 +205,7 @@ static int start_common(RaceJob *j, const char *game, const char *cd, const char
     snprintf(j->mods, sizeof j->mods, "%s", mods != NULL ? mods : "");
     j->setup.cockpit = look != NULL && look->cockpit, j->setup.gauge_set = look != NULL && look->gauge_set, j->setup.gauge_light = look != NULL ? look->gauge_light : 0;
     j->setup.weather = look != NULL ? look->weather : 0;
+    j->setup.dash_start = look != NULL && look->dash_start, j->setup.screen = look != NULL ? look->screen : 0;
     j->setup.car = car, j->setup.night = night, j->setup.photo_ticks = state == RACE_JOB_RACE ? 0 : state == RACE_JOB_PROBE ? 1 : car_race_photo_ticks(car);
     j->state = state;
     if ((project != NULL && !stage_kit_masks(j, car, project, why, why_cap)) || !car_race_user_files(user, night, &j->look, why, why_cap) || (state == RACE_JOB_RACE && !studio_play(j, user, why, why_cap)) || !launch(j, why, why_cap)) return job_abandon(j);
@@ -308,6 +309,7 @@ int car_race_start_pieces(RaceJob *job, const char *game, const char *cd, const 
     }
     job->setup.from_stage = p->from_stage, job->setup.from_node = p->from_node;
     job->setup.car = p->car, job->setup.night = p->night != 0, job->setup.race = p->race, job->setup.weather = look != NULL ? look->weather : 0;
+    job->setup.dash_start = look != NULL && look->dash_start, job->setup.screen = look != NULL ? look->screen : 0;
     job->setup.laps = p->track_id != NULL && (p->track_dir != NULL ? race_mod_is_circuit(p->track_dir) : zip_is_circuit(p->track_zip)) ? RACE_CIRCUIT_LAPS : 0;
     job->state = RACE_JOB_INSTALL;
     if (!car_race_user_files(job->own[3], p->night != 0, &job->look, why, why_cap) || (!p->photo && !studio_play(job, job->own[3], why, why_cap)) ||
@@ -334,6 +336,7 @@ static int start_tweaked(RaceJob *job, const char *game, const char *cd, const E
     snprintf(job->track, sizeof job->track, "%s", track);
     job->setup.car = car, job->setup.night = night, job->setup.tweaked = 1, job->setup.weather = look != NULL ? look->weather : 0;
     job->setup.photo_ticks = state == RACE_JOB_RACE ? 0 : car_race_photo_ticks(car);
+    job->setup.dash_start = look != NULL && look->dash_start, job->setup.screen = look != NULL ? look->screen : 0;
     job->setup.cockpit = look != NULL && look->cockpit, job->setup.gauge_set = look != NULL && look->gauge_set, job->setup.gauge_light = look != NULL ? look->gauge_light : 0;
     job->state = RACE_JOB_INSTALL;
     if (!car_race_user_files(job->own[3], night, &job->look, why, why_cap) || (state == RACE_JOB_RACE && !studio_play(job, job->own[3], why, why_cap)) ||

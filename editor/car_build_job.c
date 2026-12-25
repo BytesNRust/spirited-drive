@@ -1,5 +1,6 @@
 #include "car_build_job.h"
 
+#include "app_job.h"
 #include "formats/exchange.h"
 #include "studio/car_kit.h"
 #include "studio/car_kit_check.h"
@@ -18,6 +19,7 @@ static void *build_thread(void *arg)
     ExchangeError err;
     memset(&err, 0, sizeof err);
     char why[sizeof job->why] = "";
+    app_job_slow();   /* TNFS_JOB_SLOW_MS: a test that must act while the car is being built */
     if (job->import) job->imported = job->wheels ? car_model_wheels(job->kit, job->png, job->wheel_percent, why, sizeof why) : job->texture ? car_model_texture(job->kit, &job->change, why, sizeof why) : car_model_import(job->kit, job->cd, &job->in, why, sizeof why);
     const int checked = car_kit_check(job->kit, &job->list);   /* a build checks first: its findings do not stop it (a model that does not build says so, and the build then says why) */
     const int ok = job->import && !job->imported ? (exchange_fail(&err, "%s", why), 0) : job->check ? checked || (exchange_fail(&err, "out of memory"), 0) :
