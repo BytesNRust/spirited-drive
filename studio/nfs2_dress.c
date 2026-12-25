@@ -92,6 +92,7 @@ struct Nfs2Dress {
     int slot_count;
     TrackDressFences fences;
     Nfs2Objects objects;
+    uint8_t *walled;   /* NFS III: one a quad, those the ground's walls and fences show */
     Nfs2Pick pick;
     Model models[MODELS_MOST];
     Billboard billboards[BILLBOARDS_MOST];
@@ -174,6 +175,7 @@ static int wall_picture(void *context, double x, double z, double near_y, unsign
     Nfs2Dress *d = context;
     int quad;
     if (!nfs3_surface_wall(d->surface, x + d->start[0], z + d->start[2], near_y + d->start[1], WALL_REACH_M, height, &quad)) return 0;
+    if (d->walled != NULL) d->walled[quad] = 1;   /* an NFS II track has walls and no faces to add */
     return quad_picture(d, quad, out);
 }
 
@@ -376,6 +378,13 @@ static int choose_objects(Nfs2Dress *d, const uint8_t *tri, size_t size, Exchang
         road[i] = (Nfs2Node){ { n.position.x / 65536.0, n.position.y / 65536.0, n.position.z / 65536.0 }, { cos(heading), -sin(heading) },
                               n.left_verge / 8.0, n.right_verge / 8.0 };
         memcpy(middle[i], road[i].at, sizeof middle[i]);
+    }
+    if (ok && d->walled != NULL) {   /* NFS III: the roofs and the far low rows, which the ground does not show */
+        for (int i = 0; i < count; ++i)
+            for (int k = 0; k < 3; ++k) middle[i][k] += d->start[k];
+        ok = nfs3_objects_faces(d->quads, d->walled, (const double (*)[3])middle, count, &d->objects, err);
+        for (int i = 0; i < count; ++i)
+            for (int k = 0; k < 3; ++k) middle[i][k] -= d->start[k];
     }
     if (ok) {
         int kept = 0;
@@ -628,6 +637,7 @@ void nfs2_dress_free(Nfs2Dress *d)
     for (int i = 0; d->pictures != NULL && i < d->number_count; ++i) free(d->pictures[i].rgba);
     free(d->pictures);
     free(d->painted);
+    free(d->walled);
     nfs3_marks_free(d->marks);
     nfs2_pictures_free(&d->line_art);
     for (int i = 0; i < d->model_count; ++i) free(d->models[i].pair);
@@ -744,6 +754,9 @@ Nfs2Dress *nfs3_dress_new(const char *disc, int number, const Nfs3Frd *quads, co
     if (ok) {
         read_lines(d, disc);
         d->painted = calloc(PAINTED_MOST, sizeof *d->painted);
+        d->walled = calloc((size_t)quads->quad_count + 1, 1);
+        ok = d->walled != NULL;
+        if (!ok) exchange_fail(err, "out of memory");
         d->marks = d->painted != NULL && quads->mark_count > 0 ? nfs3_marks_new(quads) : NULL;
         for (int i = 0; i < quads->mark_count; ++i) {   /* a mark's longer side */
             const float (*c)[3] = quads->marks[i].corner;

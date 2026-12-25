@@ -86,6 +86,15 @@ cmp -s "$work/0.ppm" "$work/town.ppm" && fail "the town's shapes are not drawn"
 [ -s "$work/fewer.ppm" ] || fail "no second picture of the town"
 cmp -s "$work/town.ppm" "$work/fewer.ppm" && fail "the race does not draw the models past the 64th"
 
+# a roof over the road, as a covered bridge's: it is not part of the ground, and the piece places it up there
+roofed="$work/roof-disc"
+mkdir -p "$roofed/GAMEDATA/TRACKS/TRK002" "$roofed/GAMEDATA/RENDER/PC"
+"$maker" --roof-disc "$roofed" || { echo "FAIL: the made-up roof"; exit 1; }
+mv "$roofed/GAMEDATA/TRACKS/TRK002/SFX.FSH" "$roofed/GAMEDATA/RENDER/PC/SFX.FSH" || { echo "FAIL: the roofed disc's lane marks"; exit 1; }
+"$studio" nfs3 track "$roofed" TRK002 "$work/roofed" --data "$orig" --id my-roof >"$work/log" 2>&1 || fail "the roofed track: $(cat "$work/log")"
+"$maker" --roofed "$work/roofed/SIMDATA/MISC/N0021.TRI" || fail "the roof is not over the road"
+"$studio" validate "$work/roofed" >"$work/log" 2>&1 || fail "the roofed track does not validate: $(cat "$work/log")"
+
 "$studio" nfs3 track "$disc" TRK009 "$work/none" --data "$orig" >/dev/null 2>"$work/log" && fail "a track the disc lacks was accepted"
 grep -q TRK009 "$work/log" || fail "the refusal does not name the track: $(cat "$work/log")"
 "$studio" nfs3 track "$disc" viper "$work/none" --data "$orig" >/dev/null 2>"$work/log" && fail "a word that is no track was accepted"

@@ -243,31 +243,37 @@ static void check_hairpins_eased(void)
  * picture is the .QFS's first */
 enum { TOWN_SHAPES = 90 };
 
-/* `shapes`: that many more corners of walls, each of its own size and placed twice (so none is joined into another) */
-static int write_ground(const char *dir, int shapes)
+/* `shapes`: that many more corners of walls, each of its own size and placed twice (so none is joined into another).
+ * `roof`: two polygons of the road's chunk that lie 6 m over it, as a covered bridge's roof does */
+static int write_ground(const char *dir, int shapes, int roof)
 {
     static uint8_t d[1 << 16];
     uint8_t *p = d + 28;
     p = next_u32(p, 0);                          /* one block */
     p += 12 + 4 * 12;
-    p = next_u32(p, 8);                          /* its vertices: the square's four and a lane mark's */
+    p = next_u32(p, roof ? 16 : 8);              /* its vertices: the square's four, a lane mark's and the roof's */
     p += 5 * 4;
     static const int CORNER[4][2] = { { -100, -100 }, { -100, 100 }, { 100, 100 }, { 100, -100 } };
     for (int k = 0; k < 4; ++k) p = next_float(p, 100 + (float)CORNER[k][0]), p = next_float(p, 25), p = next_float(p, 300 + (float)CORNER[k][1]);
     /* the mark: on the road, 40 m along it and 0.6 m wide, its middle at the first point */
     static const float MARK[4][2] = { { -0.3f, -20 }, { 0.3f, -20 }, { 0.3f, 20 }, { -0.3f, 20 } };
     for (int k = 0; k < 4; ++k) p = next_float(p, 100 + MARK[k][0]), p = next_float(p, 20), p = next_float(p, 300 + MARK[k][1]);
-    p += 8 * 4 + 0x12C * 4;
+    for (int k = 0; roof && k < 8; ++k)         /* 8 m wide, from 30 to 38 m past the first point */
+        p = next_float(p, k % 4 < 2 ? 96 : 104), p = next_float(p, 26), p = next_float(p, 330 + (float)(4 * (k / 4) + (k % 4 == 1 || k % 4 == 2 ? 4 : 0)));
+    p += (roof ? 16 : 8) * 4 + 0x12C * 4;
     static const uint32_t COUNTS[8] = { 0, 0, 1, 1, 1, 1, 1, 1 };   /* start, positions, polygons, road, xobj, polyobj, sound, light */
-    for (int i = 0; i < 8; ++i) p = next_u32(p, COUNTS[i]);
+    for (int i = 0; i < 8; ++i) p = next_u32(p, i == 2 && roof ? 3 : COUNTS[i]);
     p[1] = 1;                                    /* the polygon is road */
-    p += 8 + 12 + 20 + 20 + 16 + 16;
+    p += (roof ? 3 : 1) * 8 + 12 + 20 + 20 + 16 + 16;
     for (int c = 0; c < 7; ++c) {
         if (c != 4 && c != 6) { p = next_u32(p, 0); continue; }
-        p = next_u32(next_u32(p, 1), 1);
-        for (int k = 0; k < 4; ++k) p[2 * k] = (uint8_t)(c == 4 ? k : 4 + k);
-        if (c == 6) p[8] = 1;                    /* the mark's texture is 1, the ground's 0 */
-        p += 14;
+        const uint32_t count = c == 4 && roof ? 3 : 1;
+        p = next_u32(next_u32(p, count), count);
+        for (uint32_t q = 0; q < count; ++q) {
+            for (int k = 0; k < 4; ++k) p[2 * k] = (uint8_t)(c == 6 ? 4 + k : q == 0 ? k : 4 * (q + 1) + k);
+            if (c == 6) p[8] = 1;                /* the mark's texture is 1, the ground's 0 */
+            p += 14;
+        }
     }
     for (int list = 0; list < 4 + 4; ++list) p = next_u32(p, 0);
     p = next_u32(p, (uint32_t)(3 + 2 * shapes));   /* what stands beside the road: a flat picture right of it, a corner of walls left of it, a tree */
@@ -437,6 +443,25 @@ static int check_placed(const char *tri_path, const char *fam_path)
     return flat == 1 && model == 1 && tree == 1;
 }
 
+/* whether the road file places a model high over the road: the roof */
+static int check_roofed(const char *tri_path)
+{
+    static uint8_t road[1 << 22];
+    FILE *f = fopen(tri_path, "rb");
+    if (f == NULL) return 0;
+    const size_t size = fread(road, 1, sizeof road, f);
+    fclose(f);
+    Tri tri;
+    if (tri_open(&tri, road, size) != TRI_OK) return 0;
+    for (uint32_t i = 0; i < tri.scenery_count; ++i) {
+        TriScenery s;
+        TriDescriptor d;
+        if (tri_scenery(&tri, i, &s) != TRI_OK || tri_descriptor(&tri, s.descriptor, &d) != TRI_OK) return 0;
+        if (d.type == 1 && s.y > 3 * 256) return 1;
+    }
+    return fprintf(stderr, "nothing over the road in %u placements\n", (unsigned)tri.scenery_count), 0;
+}
+
 /* whether a terrain picture of the FAM's first bank has a lane mark of LINE_RGB along it, and its largest is the CD's size */
 static int check_marked(const char *path)
 {
@@ -557,19 +582,21 @@ static int hide_high_models(const char *tri_path)
 }
 
 /* a made-up disc: the folder DIR with one track, a level circle, for tests/studio_nfs3_track.sh */
-static int write_disc(const char *dir, int shapes)
+static int write_disc(const char *dir, int shapes, int roof)
 {
     size_t size = 0;
     uint8_t *d = circle(0, &size);
-    const int ok = write_file(dir, "TR02.COL", d, size) && write_ground(dir, shapes) && write_pictures(dir) && write_clouds(dir) && write_lines(dir);
+    const int ok = write_file(dir, "TR02.COL", d, size) && write_ground(dir, shapes, roof) && write_pictures(dir) && write_clouds(dir) && write_lines(dir);
     free(d);
     return ok ? 0 : 1;
 }
 
 int main(int argc, char **argv)
 {
-    if (argc == 3 && strcmp(argv[1], "--disc") == 0) return write_disc(argv[2], 0);
-    if (argc == 3 && strcmp(argv[1], "--town") == 0) return write_disc(argv[2], TOWN_SHAPES);
+    if (argc == 3 && strcmp(argv[1], "--disc") == 0) return write_disc(argv[2], 0, 0);
+    if (argc == 3 && strcmp(argv[1], "--roof-disc") == 0) return write_disc(argv[2], 0, 1);
+    if (argc == 3 && strcmp(argv[1], "--roofed") == 0) return check_roofed(argv[2]) ? 0 : 1;
+    if (argc == 3 && strcmp(argv[1], "--town") == 0) return write_disc(argv[2], TOWN_SHAPES, 0);
     if (argc == 3 && strcmp(argv[1], "--hide-high") == 0) return hide_high_models(argv[2]) ? 0 : 1;
     if (argc == 3 && strcmp(argv[1], "--sky") == 0) return check_sky(argv[2]) ? 0 : 1;
     if (argc == 4 && strcmp(argv[1], "--many") == 0) return check_many(argv[2], argv[3]) ? 0 : 1;
