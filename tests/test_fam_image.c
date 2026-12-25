@@ -173,8 +173,46 @@ static void test_a_cut_of_fewer_colours(void)
     CHECK_EQ_INT(past, 0);
 }
 
+/* the race loads a stage's first 96 entries and matches every other onto them (game/viewer/drive_palette.c): a small yellow sign and red bunting among
+ * the many greens and browns of a town keep their colours there, and no pixel is given an entry past them */
+static void test_small_bright_things_keep_their_colour(void)
+{
+    enum { W = 256, H = 256, LOADED = 96 };
+    static uint8_t rgba[W * H * 4];
+    for (int y = 0; y < H; y++)
+        for (int x = 0; x < W; x++) {
+            uint8_t *px = rgba + 4 * (y * W + x);
+            px[0] = (uint8_t)(40 + (x % 32) * 3), px[1] = (uint8_t)(40 + (y % 32) * 3), px[2] = (uint8_t)(30 + ((x / 32 + y / 32) % 8) * 9), px[3] = 255;
+            if (x < 6 && y < 6) px[0] = 232, px[1] = 192, px[2] = 0;
+            if (x >= W - 6 && y < 6) px[0] = 200, px[1] = 16, px[2] = 16;
+        }
+    FamPicture p = { W, H, rgba };
+    uint8_t pal[FAM_PALETTE_BYTES];
+    CHECK(fam_palette_make_stage(&p, 1, pal));
+    static const int WANT[2][3] = { { 232, 192, 0 }, { 200, 16, 16 } };
+    for (int w = 0; w < 2; w++) {
+        const uint8_t i = fam_palette_index(pal, (uint8_t)WANT[w][0], (uint8_t)WANT[w][1], (uint8_t)WANT[w][2]);
+        CHECK(i < LOADED);
+        for (int c = 0; c < 3; c++) CHECK(abs((pal[3 * i + c] << 2) - WANT[w][c]) <= 16);
+    }
+    uint8_t *idx = fam_indices(&p, pal);
+    CHECK(idx != NULL);
+    int past = 0;
+    for (int i = 0; idx != NULL && i < W * H; i++) past += idx[i] >= LOADED;
+    CHECK_EQ_INT(past, 0);
+    free(idx);
+    /* a bank of its own (an object's) is loaded whole: it has all the entries */
+    CHECK(fam_palette_make(&p, 1, pal));
+    idx = fam_indices(&p, pal);
+    CHECK(idx != NULL);
+    for (int i = 0; idx != NULL && i < W * H; i++) past += idx[i] >= LOADED;
+    CHECK(past > 0);
+    free(idx);
+}
+
 int main(void)
 {
+    test_small_bright_things_keep_their_colour();
     test_resample_colour_by_alpha();
     test_see_through_pixels();
     test_resample_average();
