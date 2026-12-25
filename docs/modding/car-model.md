@@ -266,6 +266,24 @@ Studio's import does this by itself for the eight Skylines. `tnfs-studio od1 das
 
 In the Studio: give the disc in **Settings > Sources**, then **Import...** and the **Over Drivin' cars** tab. Tick the cars and press **Import**: each becomes a car project under **My projects**.
 
+## A dashboard from your own art
+
+`tnfs-studio car dash-new PIECE DIR` gives a car piece its own cockpit from pictures you paint. `DIR` holds:
+
+- `dash.png`, 640 x 480, saved as RGBA: the dashboard, see-through where the road shows. The game's cockpit holds 48 colours for it and the wheel together, so smooth shades band.
+- `wheel.png`, RGBA, see-through round the wheel: it turns about its middle.
+- `dash.ini`, one `key = values` a line (`#` starts a comment), positions in pixels of the 640 x 480 picture:
+
+| Line | What it says |
+|---|---|
+| `speedo = X Y ZX ZY MX MY VALUE mph\|kmh` | the needle's centre, the painted 0, the painted `VALUE`, clockwise from the 0; the needle is as long as the centre to the 0 |
+| `tach = X Y ZX ZY MX MY RPM` | the same for the rev counter |
+| `wheel = X Y` | where the wheel's middle stands |
+| `mirror = LEFT TOP RIGHT BOTTOM` | the mirror's glass on your picture; without it the donor's box, with a dark housing round it |
+| `lever = none\|donor` | `donor` draws the gear lever of the car's `dash_from` over your picture; `none` (the default) draws none |
+
+The warning lights come from the cockpit of the piece's `dash_from` car in `--data`, and the radar is shown on the sun visor. A dashboard already there is kept unless `--force`.
+
 ## A wide dashboard picture
 
 A car with a dashboard of its own can carry the picture the game draws around it in a wide view: `dash_wide/<STEM>.png`, 1344 x 576, with the original's 640 x 480 screen at (352, 96) (the format, the `.txt` lines and the body and wiper pictures are under "Wide dash art" in `docs/settings.md`). Studio does both ends, on the car's page ("Wide dashboard") or with `tnfs-studio car wide-dash KIT`:
