@@ -1,4 +1,4 @@
-/* A wheel's modern forces (port; owner 12-19: a wheel feels like a modern game, the classic driving untouched): read-only
+/* A wheel's modern forces (port; 12-19: a wheel feels like a modern game, the classic driving untouched): read-only
  * functions of values the physics already has, so replays, netplay and the handling are not touched. The torque is the
  * steering force: the front axle's sideways force, in the legacy vector's sign (Invert FFB turns it), gone at standstill
  * and lighter as the front tyres let go. The centring is the wheel's own spring, by speed. */

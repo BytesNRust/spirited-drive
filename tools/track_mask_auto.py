@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""A first guess at a track texture's reflective mask, for the `draft` layer of the PSDs (tools/track_mask_psd.py): the owner copies it into the `mask` layer or touches it up.
+"""A first guess at a track texture's reflective mask, for the `draft` layer of the PSDs (tools/track_mask_psd.py): copy it into the `mask` layer or touch it up.
 Never read by the game: only the `mask` layer counts (tools/track_mask_from_psd.py).
 
 `auto_mask(name, rgba)` takes the texture's name (slot_NN for a road texture, scenery_NN for a board) and its RGBA Image and returns an 'L' Image the size of the texture: 255 where it

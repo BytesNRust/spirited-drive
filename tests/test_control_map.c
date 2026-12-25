@@ -145,7 +145,7 @@ static void test_a_pedal_axis_not_yet_reported_is_released(void)
 {
     PortControls c = port_controls_defaults();
     c.custom = 1;
-    c.bind[ACT_GAS][0] = (ControlSource){ SRC_AXIS_FULL, 1, 32767, 0 };    /* the owner's wheel: both pedals rest at +32767 */
+    c.bind[ACT_GAS][0] = (ControlSource){ SRC_AXIS_FULL, 1, 32767, 0 };    /* a wheel whose pedals both rest at +32767 */
     c.bind[ACT_BRAKE][0] = (ControlSource){ SRC_AXIS_FULL, 2, 32767, 0 };
     RawPad r = wheel(12, 3);
     r.axis[1] = 32767, r.axis[2] = 0;   /* the throttle let go, the brake axis not reported yet: its 0 is no push */
@@ -204,7 +204,7 @@ static void test_a_wheel_in_the_menus(void)
     for (int k = 0; k < 16; k++) everything.button[k] = 1;
     CHECK_EQ_INT(control_map_apply(&c, &everything).buttons, control_map_apply(&bound, &everything).buttons);
     CHECK_EQ_INT(control_map_apply(&c, &everything).keys, control_map_apply(&bound, &everything).keys);
-    c.custom = 1;                                           /* the owner's wheel: the paddles are its gear buttons 13 (up) and 12 (down) */
+    c.custom = 1;                                           /* a wheel whose paddles are its gear buttons 13 (up) and 12 (down) */
     c.bind[ACT_GEAR_UP][0] = (ControlSource){ SRC_BUTTON, 13, 0, 0 };
     c.bind[ACT_GEAR_DOWN][0] = (ControlSource){ SRC_BUTTON, 12, 0, 0 };
     memset(r.button, 0, sizeof r.button), r.button[13] = 1;

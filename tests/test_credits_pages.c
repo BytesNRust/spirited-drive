@@ -15,7 +15,7 @@ static const CreditsItem *find(const CreditsItem *items, int n, const char *text
     return NULL;
 }
 
-static void the_homage_is_the_owners_words(void)
+static void the_homage_is_the_approved_words(void)
 {
     CreditsItem it[CREDITS_ITEMS_MAX];
     const int n = credits_page(0, "0.9.0", it);
@@ -133,7 +133,7 @@ static void our_pages_stay_and_move_on_as_the_originals(void)
 int main(void)
 {
     our_pages_stay_and_move_on_as_the_originals();
-    the_homage_is_the_owners_words();
+    the_homage_is_the_approved_words();
     ours_is_set_in_two_columns();
     ours_asks_for_a_star();
     the_version_line_is_optional();

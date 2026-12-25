@@ -56,7 +56,7 @@ def openssl():
 
 
 def publishing(root, workspace, run):
-    """--for-publishing: what was published stays in the index, a changed piece needs a new version, a withdrawn one leaves; then the owner's
+    """--for-publishing: what was published stays in the index, a changed piece needs a new version, a withdrawn one leaves; then the
     signing step, with a key made here"""
     ready = os.path.join(root, "publish")
 

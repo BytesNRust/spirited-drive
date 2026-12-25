@@ -203,7 +203,7 @@ static void test_tables(void)
     CHECK_EQ_INT(s.city_lift, 1);   /* the new City night is Restomod's default */
     CHECK_EQ_INT(s.rain_lamps, 1);   /* the lamps lit in rain, day included (we had it on and missed it on a fresh install, 2026-11-11) */
     CHECK_EQ_INT(s.gauge_exterior, 1);   /* the gauges lit with the exterior lights (our own setting, 2026-11-11) */
-    CHECK_EQ_INT(s.sign_glow, 1);   /* the owner OKs the lit matrix sign */
+    CHECK_EQ_INT(s.sign_glow, 1);   /* the lit matrix sign is approved */
     PortExtras e = port_profile_extras(PROFILE_STOCK, port_extras_defaults());
     CHECK_EQ_INT(e.movies_wide, 0);
     CHECK_EQ_INT(port_profile_extras(PROFILE_RESTORED, port_extras_defaults()).movies_wide, 1);   /* Restored's movies fill a wide screen, Stock's keep the 4:3 frame (2026-11-26) */
@@ -214,7 +214,7 @@ static void test_tables(void)
     CHECK_EQ_INT(e.paint_shine, PAINT_SHINE_OFF);   /* no body shine to set in Stock and Restored */
     CHECK_EQ_INT(port_profile_extras(PROFILE_RESTORED, port_extras_defaults()).paint_shine, PAINT_SHINE_OFF);
     e = port_profile_extras(PROFILE_RESTOMOD, e);
-    CHECK_EQ_INT(e.paint_shine, PAINT_SHINE_SOFT);   /* a new Restomod profile starts on Soft (owner, 0.16.5 feedback) */
+    CHECK_EQ_INT(e.paint_shine, PAINT_SHINE_SOFT);   /* a new Restomod profile starts on Soft (0.16.5 feedback) */
     CHECK_EQ_INT(e.extra_liveries, 1);
     CHECK_EQ_INT(e.rally_gravel, 1);
     CHECK_EQ_INT(e.bumper_mirror + e.bumper_radar + e.follow_camera, 3);

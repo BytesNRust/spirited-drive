@@ -388,7 +388,7 @@ static int repaint_draft_texel(const RepaintBank *bank, int floor, const Repaint
     if (tex->mask != NULL ? tex->mask[i] == 0 || tex->mask[i] == CAR_MASK_BLACK : !kept(tex, i) && !(guard_t != NULL && guard_t[i]) && to >= 0) {
         draft_t[i] = REPAINT_DRAFT_PAINT;
         return 1;
-    } else if (tex->mask != NULL) {   /* the mask's class: glass and the brake, position and reversing lamps (emissive in low light) shine as glass; a body texel and a headlight's lens (248..251: it shone like glass even with Soft, owner 12-19) as the body; the rest is matte */
+    } else if (tex->mask != NULL) {   /* the mask's class: glass and the brake, position and reversing lamps (emissive in low light) shine as glass; a body texel and a headlight's lens (248..251: it shone like glass even with Soft, 12-19) as the body; the rest is matte */
         const uint8_t m = tex->mask[i];
         const int headlight = (m >= CAR_MASK_HEADLIGHT && m < CAR_MASK_REVERSE) || m == CAR_MASK_POPUP;
         draft_t[i] = headlight || m == CAR_MASK_BODY ? REPAINT_DRAFT_BODY

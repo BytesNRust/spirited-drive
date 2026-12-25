@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
-"""What is left of the original cars' masks and dashboards: one row per car, from the owner's PSD folder and the port's data folder.
+"""What is left of the original cars' masks and dashboards: one row per car, from the PSD folder and the port's data folder.
 Read only. Stdlib only.
 
   masks_status.py [--art DIR] [--data DIR] [--todo]
 
---art   the owner's PSDs, <CAR>/<tex>.psd and <CAR>/dash.psd (default ~/workspace/bytes-n-rust/art/tnfs-masks)
+--art   the painted PSDs, <CAR>/<tex>.psd and <CAR>/dash.psd (default ~/workspace/bytes-n-rust/art/tnfs-masks)
 --data  the port's data folder: car_masks/<CAR>/<tex>_mask.png and dash_masks/<CAR>/dash_mask.png, dash_color.png (default: data/ of this repository)
 --todo  only the cars that are not done
 

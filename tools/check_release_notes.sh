@@ -28,7 +28,7 @@ for marker in 'DRAFT' '[X.Y.Z]' '[WIN]' '[NOCHE'; do
     lines=$(grep -n -F -- "$marker" "$notes" | head -n 3 || true)
     if [ -n "$lines" ]; then
         found=1
-        echo "::error file=$notes::$notes still contains the placeholder $marker; the owner writes the real text before a tag is pushed:" >&2
+        echo "::error file=$notes::$notes still contains the placeholder $marker; the real text is written before a tag is pushed:" >&2
         echo "$lines" | sed 's/^/  line /' >&2
     fi
 done

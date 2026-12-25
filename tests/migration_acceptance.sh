@@ -30,7 +30,7 @@ for car in P911 Wagon COPMUST; do
     else
         n=$(find "$work/$kit" -type f ! -path '*/build/*' ! -path '*/studio/check.ini' | wc -l | tr -d ' ')
         echo "ok: $car: $n files, equal to its migrated kit (art-source/masks aside)"
-        lines="$lines- $car: $n files, byte for byte the migrated kit's; the only difference is art-source/masks (the owner's PSDs)\n"
+        lines="$lines- $car: $n files, byte for byte the migrated kit's; the only difference is art-source/masks (the painted PSDs)\n"
     fi
 done
 if [ -n "$report" ] && [ "$failures" -eq 0 ]; then

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""The dash masks from the owner's PSDs: reads each PSD's "mask" layer and writes data/dash_masks/<CAR>/dash_mask.png (game/race/dash_mask.h); with an optional "color" layer, also
+"""The dash masks from the painted PSDs: reads each PSD's "mask" layer and writes data/dash_masks/<CAR>/dash_mask.png (game/race/dash_mask.h); with an optional "color" layer, also
 data/dash_masks/<CAR>/dash_color.png (game/race/dash_color.h), the colours of the lit parts for gauge_light = 5 ("Del coche").
 
 The PSD is a dash's 640 x 480 2D layer (tools/dash_mask_psd.py makes the drafts) with a layer named "mask" painted over it. A pixel of the mask layer is classed by its alpha and colour:

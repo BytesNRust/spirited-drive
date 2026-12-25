@@ -1,7 +1,7 @@
 #define _POSIX_C_SOURCE 200809L
 #define _DARWIN_C_SOURCE
 #define _DEFAULT_SOURCE
-/* The Library and a Retouch (owner 2026-12-13): the working copy a Retouch opens (cars/<kit>, tracks/<STEM>) is part of the Retouch's row, not a row of its own,
+/* The Library and a Retouch (2026-12-13): the working copy a Retouch opens (cars/<kit>, tracks/<STEM>) is part of the Retouch's row, not a row of its own,
  * while the tweak is there; without it, the copy shows as the Retouch it is, so that no edit is out of sight. A car with no origin is New. */
 #include <stdio.h>
 #include <stdlib.h>

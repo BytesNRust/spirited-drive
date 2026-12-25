@@ -75,7 +75,7 @@ static int stroke_pixels(int scale, int32_t depth, int runs[4])
     return drawn_in_row(&target, y);
 }
 
-/* a stroke's width, the owner's 10 % off: trimmed from the OUTER edge, so the inner edge (the one toward the car) stays where it was */
+/* a stroke's width, 10 % off: trimmed from the OUTER edge, so the inner edge (the one toward the car) stays where it was */
 static int trimmed(int w) { return w - (w + 5) / 10; }
 
 /* `w1`: the stroke's width at scale 1 before the trim (the exe's, capped and floored); `inner` the inner edges (the left stroke's last pixel, the right's first)

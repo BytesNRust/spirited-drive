@@ -38,9 +38,9 @@ with tempfile.TemporaryDirectory() as ws:
     counts = {t: len([f for f in os.listdir(os.path.join(ws, t, "art-source", "masks")) if f.endswith(".psd")]) for t in ("TR2", "TR5", "TR7")}
     check("73 + 43 + 83 PSDs", counts == {"TR2": 73, "TR5": 43, "TR7": 83})
     keep = os.path.join(ws, "TR2", "art-source", "masks", "slot_00.psd")
-    open(keep, "wb").write(b"owner's")
+    open(keep, "wb").write(b"painted")
     r = run(ws)
     check("second run writes nothing", "starter PSDs: 0 written, 199 kept" in r.stdout)
-    check("a PSD already there stays", open(keep, "rb").read() == b"owner's")
+    check("a PSD already there stays", open(keep, "rb").read() == b"painted")
 print("test_track_starter_psds: %s" % ("ok" if failures == 0 else "%d failures" % failures))
 sys.exit(1 if failures else 0)

@@ -2,7 +2,7 @@
 # The 3D object at a tunnel's mouth (AL1's portal, node 1595, with its sign) is lit by the OPEN road, not by the mouth node's terrain (shaded by the mountain, darkened with the tunnel): AL1's first tunnel
 # at dawn and at day, the chase far view with the car at node 1592, with the portal's light as now and with TNFS_PORTAL_LIGHT=0 (the old way): the portal's box (x 405..862, y 220..425 of the 1280x960
 # picture) is lighter (by over 5 %: the open road at the mouth is itself darkened toward the tunnel by the gradient's outer steps), and nothing outside the box changes.
-# The light is tests/fixtures/track_light/AL1.txt, not data/: the owner tunes that file, and this measures the game.
+# The light is tests/fixtures/track_light/AL1.txt, not data/: that file is tuned by hand, and this measures the game.
 # usage: tests/portal_light_game.sh <tnfs binary> <original/ dir>      (run from the repo's root)  Exit 77 (skipped) without the CD's data.
 set -u
 bin=$1

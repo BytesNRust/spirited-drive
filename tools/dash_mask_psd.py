@@ -20,9 +20,9 @@ usage: dash_mask_psd.py <dump dir> <output dir>
 and the steering frames the dash is rebuilt from (<STEM>.art.pgm, <STEM>.w<row>_<frame>.pgm, <STEM>.dials.pgm, <STEM>.pal).
 Writes <output dir>/<CAR>/dash.psd: <CAR> is the output dir's own folder for that stem when there is one (any case), else the stem. A file already there is never touched:
 the draft is written as dash_draft.psd, dash_draft_2.psd, ... instead. Needs Pillow; writes the PSD by hand (car_mask_psd.py's writer).
---update: for each stem, reads <PSD dir>/<CAR>/dash.psd (the owner's, with the "mask" and "color" layers he has painted) and writes <output dir>/<CAR>/dash.psd with only
+--update: for each stem, reads <PSD dir>/<CAR>/dash.psd (with the painted "mask" and "color" layers) and writes <output dir>/<CAR>/dash.psd with only
 its "dash" and "volante" layers rewritten ("nunca visible" is added or rewritten): every other layer is copied byte for byte (tools/psd_edit.py). The output dir must not be
-the PSD dir: the owner's files are never written.
+the PSD dir: the painted files are never written.
 """
 import importlib.util
 import os
@@ -81,7 +81,7 @@ def classes_of_png(path):
 
 
 def free_name(folder):
-    """dash.psd, or the first of dash_draft.psd, dash_draft_2.psd, ... that does not exist: a file there is the owner's."""
+    """dash.psd, or the first of dash_draft.psd, dash_draft_2.psd, ... that does not exist: a file there may be painted."""
     path = os.path.join(folder, "dash.psd")
     n = 1
     while os.path.exists(path):
@@ -152,7 +152,7 @@ def new_layer(name, opacity, planes, hidden=False):
 
 
 def update_psd(source, target, dash_img, guide, never_a):
-    """Writes `target` from the owner's PSD `source`: its "dash", "volante" and "nunca visible" layers replaced, every other layer as it was."""
+    """Writes `target` from the painted PSD `source`: its "dash", "volante" and "nunca visible" layers replaced, every other layer as it was."""
     psd = psd_edit.read_psd(source)
     if (psd.width, psd.height) != (WIDTH, HEIGHT):
         raise ValueError("%s is %d x %d, not %d x %d" % (source, psd.width, psd.height, WIDTH, HEIGHT))
@@ -186,9 +186,9 @@ def update_psd(source, target, dash_img, guide, never_a):
 
 
 def update(dump, psd_dir, out_dir):
-    """--update: the owner's PSDs in psd_dir rewritten (dash and guide layers only) into out_dir."""
+    """--update: the painted PSDs in psd_dir rewritten (dash and guide layers only) into out_dir."""
     if os.path.realpath(psd_dir) == os.path.realpath(out_dir):
-        print("the output dir must not be the PSD dir: the owner's files are never written")
+        print("the output dir must not be the PSD dir: the painted files are never written")
         return 2
     count = 0
     for name in sorted(os.listdir(dump)):

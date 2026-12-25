@@ -39,7 +39,7 @@ rendered() { grep -ac "^render: scale [1-3]x, threads .*(setting auto, [0-9]* lo
 own=$(race own user_own)
 none=$(race none user_none)
 [ "$(rendered user_own)" = 1 ] || fail "the race's log has not one render line with the threads' setting: $(grep -a '^render:' "$work/user_own/logs/spirited-drive.log")"
-echo "owner's setup: $own"
+echo "own setup:     $own"
 echo "no setup:      $none"
 case "$own" in *"gearbox manual"*"km/h"*) ;; *) fail "the drive did not take manual and km/h from the player's folder" ;; esac
 case "$none" in *"gearbox automatic"*"mph"*) ;; *) fail "a player folder with no setup did not drive automatic in mph" ;; esac

@@ -84,9 +84,9 @@ car_psd.write_psd.__globals__["mask_planes"] = dash_psd.mask_planes
 keep = Image.new("L", size, 0)
 keep.putpixel((100, 100), dash_psd.LIT)
 with tempfile.TemporaryDirectory() as tmp:
-    owner = os.path.join(tmp, "owner", "CAR")
-    os.makedirs(owner)
-    source = os.path.join(owner, "dash.psd")
+    painted = os.path.join(tmp, "painted", "CAR")
+    os.makedirs(painted)
+    source = os.path.join(painted, "dash.psd")
     car_psd.write_psd(source, dash_rgb, keep, "dash", ("volante (guía)", guide_rgb, guide_a))
     psd = psd_edit.read_psd(source)
     # a fourth layer, "color", painted by us: put it on top of the mask
@@ -96,7 +96,7 @@ with tempfile.TemporaryDirectory() as tmp:
     psd.layers = psd.layers + [colour]
     psd_edit.write_psd(source, psd)
     before = psd_edit.read_psd(source)
-    check("the owner's file has dash, volante, mask and color", [l.name for l in before.layers], ["dash", "volante (guía)", "mask", "color"])
+    check("the painted file has dash, volante, mask and color", [l.name for l in before.layers], ["dash", "volante (guía)", "mask", "color"])
     # a round trip changes nothing
     again = os.path.join(tmp, "again.psd")
     psd_edit.write_psd(again, before)
@@ -114,13 +114,13 @@ with tempfile.TemporaryDirectory() as tmp:
     check("update keeps the layers and adds nunca visible", names, ["dash", "volante (guía)", "nunca visible", "mask", "color"])
     by = {l.name: l for l in after.layers}
     old = {l.name: l for l in before.layers}
-    check("the mask layer is byte for byte the owner's", (by["mask"].record(), by["mask"].data), (old["mask"].record(), old["mask"].data))
-    check("the color layer is byte for byte the owner's", (by["color"].record(), by["color"].data), (old["color"].record(), old["color"].data))
+    check("the mask layer is byte for byte the painted one", (by["mask"].record(), by["mask"].data), (old["mask"].record(), old["mask"].data))
+    check("the color layer is byte for byte the painted one", (by["color"].record(), by["color"].data), (old["color"].record(), old["color"].data))
     check("the dash layer has the new pixels", by["dash"].plane(0, 640, 480)[:3], bytes([200, 200, 200]))
     check("the guide stays hidden", by["volante (guía)"].hidden, True)
     check("nunca visible shows on the never pixels only", (by["nunca visible"].plane(-1, 640, 480)[5 * 640 + 5], by["nunca visible"].plane(-1, 640, 480)[0]), (255, 0))
     # the output dir may not be ours
-    check("the owner's dir is refused as the output", dash_psd.update(tmp, os.path.join(tmp, "owner"), os.path.join(tmp, "owner")), 2)
+    check("the PSD dir is refused as the output", dash_psd.update(tmp, os.path.join(tmp, "painted"), os.path.join(tmp, "painted")), 2)
 
 # ---- PackBits (what Photoshop writes): a row of 5 equal bytes and 3 literals
 rle = struct.pack(">H", 1) + struct.pack(">H", 5) + bytes([256 - 4, 7, 2, 1, 2, 3])

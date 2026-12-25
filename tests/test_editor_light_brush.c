@@ -26,7 +26,7 @@ static int off(const LightStroke *s, unsigned node, int point)
     return v[point];
 }
 
-static void flatten_one_column(void)   /* the owner's case: point 8 from 0 to 255 over dozens of nodes, one drag */
+static void flatten_one_column(void)   /* the case seen: point 8 from 0 to 255 over dozens of nodes, one drag */
 {
     LightTrack f;
     parse(&f, "track CY1\ntime B\n");
