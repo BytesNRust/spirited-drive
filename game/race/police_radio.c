@@ -2,20 +2,20 @@
 
 #include "game/race/pursuit.h"
 
+#include <stdio.h>
 #include <string.h>
 
 enum { ARRESTED = UINT16_MAX };   /* pursuit.stopped of a racer taken away */
 
 void police_radio_reset(PoliceRadio *radio)
 {
-    *radio = (PoliceRadio){ .tick = -1, .racer = -1 };
-    memset(radio->heard, 0xff, sizeof radio->heard);
+    *radio = (PoliceRadio){ 0 };
 }
 
 /* the race as it is, of the racer's: the patrols by bits */
 static PoliceRadio watched(const RaceState *race, int32_t racer)
 {
-    PoliceRadio now = { .tick = race->tick, .racer = racer };
+    PoliceRadio now = { .tick = race->tick, .racer = racer + 1 };
     for (int i = 0; i < RACE_CARS; i++) {
         const uint16_t bit = (uint16_t)(1u << i);
         if (race->pursuit.target[i] == racer + 1) now.chased |= bit;
@@ -63,10 +63,11 @@ RadioLine police_radio_step(PoliceRadio *radio, const RaceState *race, int32_t r
     }
     const PoliceRadio was = *radio;
     *radio = watched(race, racer);
-    if (was.racer != racer || race->tick < was.tick) {
+    memcpy(radio->take, was.take, sizeof radio->take);
+    if (was.racer != racer + 1 || race->tick < was.tick) {
         forget(radio);
         radio->said = race->tick;
-        if (was.racer != racer) radio->said -= RADIO_GAP_TICKS;   /* the first notice need not wait */
+        if (was.racer != racer + 1) radio->said -= RADIO_GAP_TICKS;   /* the first notice need not wait */
         return RADIO_NOTHING;
     }
     radio->said = was.said;
@@ -80,4 +81,31 @@ RadioLine police_radio_step(PoliceRadio *radio, const RaceState *race, int32_t r
         if (radio->heard[i] >= 0) return say(radio, (RadioLine)i);
     const int comment = radio->chased && !radio->arrested && race->pursuit.stopped[racer] == 0 && race->tick - radio->said >= RADIO_COMMENT_TICKS;
     return comment ? say(radio, RADIO_COMMENT) : RADIO_NOTHING;
+}
+
+static const struct { const char *name; int takes; } lines[RADIO_LINES] = {
+    [RADIO_COMMENT] = { "comment", 6 }, [RADIO_CHASE] = { "chase", 3 }, [RADIO_BACKUP] = { "backup", 3 }, [RADIO_HELICOPTER] = { "helicopter", 2 },
+    [RADIO_ROADBLOCK] = { "roadblock", 2 }, [RADIO_SPIKES] = { "spikes", 2 }, [RADIO_FLAT] = { "flat", 2 }, [RADIO_LOST] = { "lost", 2 },
+    [RADIO_TICKET] = { "ticket", 2 }, [RADIO_ARREST] = { "arrest", 2 }
+};
+
+int police_radio_takes(RadioLine line)
+{
+    return line > RADIO_NOTHING && line < RADIO_LINES ? lines[line].takes : 0;
+}
+
+int police_radio_take(PoliceRadio *radio, RadioLine line)
+{
+    const int n = police_radio_takes(line);
+    if (n == 0) return 0;
+    const int before = radio->take[line] != 0 ? radio->take[line] : radio->tick > 0 ? radio->tick / 2 % n : 0;
+    return radio->take[line] = (uint8_t)(before % n + 1);
+}
+
+int police_radio_file(RadioLine line, int take, char path[RADIO_FILE_MAX])
+{
+    path[0] = '\0';
+    if (take < 1 || take > police_radio_takes(line)) return 0;
+    snprintf(path, RADIO_FILE_MAX, "sounds/radio_%s_%d.wav", lines[line].name, take);
+    return 1;
 }

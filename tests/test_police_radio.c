@@ -3,6 +3,8 @@
 #include "game/race/pursuit.h"
 #include "test.h"
 
+#include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 
 enum { ARRESTED = UINT16_MAX };
@@ -159,8 +161,92 @@ static void test_afresh(void)
     CHECK_EQ_INT(seconds(30), RADIO_NOTHING);              /* the original's police have no radio */
 }
 
+/* a radio of zeros is one just reset: it watches first and says nothing of what it never saw */
+static void test_zeros(void)
+{
+    start();
+    memset(&radio, 0, sizeof radio);
+    race.tick = 2;
+    CHECK_EQ_INT(seconds(30), RADIO_NOTHING);
+    chase();
+}
+
+/* every way of a line comes in turn, never the same twice running, also once the race has moved on */
+static void test_takes(void)
+{
+    start();
+    for (int line = RADIO_COMMENT; line < RADIO_LINES; line++) {
+        const int n = police_radio_takes((RadioLine)line);
+        CHECK(n >= 2 && n <= RADIO_TAKES);
+        int last = 0, seen = 0;
+        for (int i = 0; i < n; i++) {
+            const int take = police_radio_take(&radio, (RadioLine)line);
+            CHECK(take >= 1 && take <= n && take != last);
+            seen |= 1 << take, last = take;
+            race.tick += 2;
+            (void)police_radio_step(&radio, &race, 0);
+        }
+        CHECK_EQ_INT(seen, (2 << n) - 2);
+    }
+    CHECK_EQ_INT(police_radio_takes(RADIO_NOTHING), 0);
+    CHECK_EQ_INT(police_radio_takes(RADIO_LINES), 0);
+}
+
+static unsigned le(const unsigned char *p, int n)
+{
+    unsigned v = 0;
+    for (int i = n - 1; i >= 0; i--) v = v << 8 | p[i];
+    return v;
+}
+
+/* each take's file: 16-bit mono at the mixer's rate, over before the next line may start, not silent, not clipped */
+static void test_files(void)
+{
+    for (int line = RADIO_COMMENT; line < RADIO_LINES; line++) {
+        for (int take = 1; take <= police_radio_takes((RadioLine)line); take++) {
+            char name[RADIO_FILE_MAX], path[1024];
+            CHECK_EQ_INT(police_radio_file((RadioLine)line, take, name), 1);
+            snprintf(path, sizeof path, "%s/data/%s", TNFS_SOURCE_DIR, name);
+            FILE *const f = fopen(path, "rb");
+            CHECK(f != NULL);
+            if (f == NULL) continue;
+            static unsigned char wav[44 + 2 * 22050 * 5];
+            const size_t n = fread(wav, 1, sizeof wav, f);
+            fclose(f);
+            CHECK(n > 44 && memcmp(wav, "RIFF", 4) == 0 && memcmp(wav + 36, "data", 4) == 0);
+            if (n <= 44) continue;
+            CHECK_EQ_INT(le(wav + 22, 2), 1);
+            CHECK_EQ_INT(le(wav + 24, 4), 22050);
+            CHECK_EQ_INT(le(wav + 34, 2), 16);
+            CHECK((n - 44) / 2 < 22050 * RADIO_GAP_TICKS / 60);
+            int top = 0;
+            for (size_t i = 44; i + 1 < n; i += 2) {
+                const int v = abs((int16_t)le(wav + i, 2));
+                top = v > top ? v : top;
+            }
+            CHECK(top > 8000 && top < 32000);
+        }
+    }
+    char name[RADIO_FILE_MAX] = "x";
+    CHECK_EQ_INT(police_radio_file(RADIO_CHASE, 0, name), 0);
+    CHECK_EQ_INT(name[0], 0);
+    CHECK_EQ_INT(police_radio_file(RADIO_CHASE, police_radio_takes(RADIO_CHASE) + 1, name), 0);
+
+    static char text[65536];
+    FILE *const f = fopen(TNFS_SOURCE_DIR "/data/sounds/LICENSES.md", "rb");
+    CHECK(f != NULL);
+    if (f == NULL) return;
+    text[fread(text, 1, sizeof text - 1, f)] = 0;
+    fclose(f);
+    const char *const entry = strstr(text, "## radio_");
+    CHECK(entry != NULL && strstr(entry, "norman") != NULL && strstr(entry, "public domain") != NULL);
+}
+
 int main(void)
 {
+    test_zeros();
+    test_takes();
+    test_files();
     test_quiet();
     test_comments();
     test_events();

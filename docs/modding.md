@@ -297,6 +297,7 @@ With `body_shine` 4 the cars' paint and glass take their light from an environme
 | `rain_puddle_1.wav` .. | puddle splashes, played once each | the same cars at random, more the faster; `rain_puddle_<n>.wav` from 1 up to the first missing (at most 8), so a mod can add more |
 | `snow_roll.wav` | the roll on snow, a loop | the snowy rally (Alpine 3, `snow_weather`) only, the followed car moving |
 | `helicopter.wav` | the police helicopter, a loop | in a Pursuit race, while it flies |
+| `radio_<line>_<take>.wav` | the police radio, played once each | in a Pursuit race, about the followed car's chase; the lines and how many takes each has are in [sounds.md](sounds.md#police-radio) |
 
 A mod's `<mod>/sounds/<file>` is used instead of the one in `data/`, under the same name. The WAV must be 16-bit mono PCM at 22050 Hz; a file that is not (another rate, stereo, 8 or 24 bit) is skipped, `spirited-drive.log` says so once (`wet_roll: <path>: not a 16-bit mono WAV at the mixer's rate`, `thunder: ...` for the thunder) and the next candidate is tried, then the sound stays silent (`wet_roll: no sounds/<file>: the roll is silent`). Nothing else breaks. The rolls loop, so make the file's end meet its start (a click at the seam is heard every few seconds). The sounds play only in Restomod: Stock and Restored keep the exe's.
 

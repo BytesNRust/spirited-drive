@@ -27,6 +27,7 @@
 #include "viewer/view_weather.h"
 #include "viewer/view_spray_mirror.h"
 #include "game/viewer/view_helicopter.h"
+#include "game/viewer/view_police_radio.h"
 #include "game/viewer/view_roadblock.h"
 
 static DustTrail dust_trails[RACE_CARS];   /* port (rally_spray): one a car, so a rival's dust is its own; the followed car's is the car's slot too */
@@ -247,6 +248,7 @@ void view_spray_frame(const TrackArt *art)
     view_sparks_frame();
     view_roadblock_frame();
     view_helicopter_frame();
+    view_police_radio_frame();
 }
 
 void view_spray_v4_hook(void)
