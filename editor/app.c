@@ -1,6 +1,7 @@
 #include "app.h"
 #include "app_drive_settings.h"
 #include "app_internal.h"
+#include "duplicate.h"
 #include "aw6_import.h"
 #include "track_tex.h"
 #include "edit_seq.h"
@@ -638,10 +639,31 @@ static int open_in(App *a, const char *dir, AppKind kind)
     return open_take(a, next, open_read(next, a, dir, kind));
 }
 
+static void duplicate_work(void *arg)
+{
+    App *a = arg;
+    app_job_slow();
+    a->opening.ok = project_duplicate(a->opening.dir, a->opening.copy, sizeof a->opening.copy, a->opening.copy_why, sizeof a->opening.copy_why);
+}
+
+void app_duplicate_start(App *a, const char *dir)
+{
+    if (a->opening.busy) return;
+    snprintf(a->opening.dir, sizeof a->opening.dir, "%s", dir);
+    a->opening.copying = a->opening.busy = 1;
+    if (app_job_start(&a->opening.job, duplicate_work, a)) return;
+    duplicate_work(a);   /* no thread: here and now */
+}
+
 int app_open_poll(App *a)
 {
     if (!a->opening.busy) return 0;
     if (app_job_running(&a->opening.job)) return 1;
+    if (a->opening.copying) {
+        a->opening.copying = a->opening.busy = 0;
+        a->opening.copied = 1;
+        return 0;
+    }
     App *const next = a->opening.next;
     a->opening.next = NULL;   /* open_take frees `a` as it was, and this with it */
     a->opening.busy = 0;
@@ -651,7 +673,7 @@ int app_open_poll(App *a)
 
 const char *app_open_wait(const App *a)
 {
-    return a->opening.busy ? "Opening..." : NULL;
+    return !a->opening.busy ? NULL : a->opening.copying ? "Duplicating..." : "Opening...";
 }
 
 AppRoom app_room(const App *a)
