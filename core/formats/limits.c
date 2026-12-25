@@ -71,7 +71,7 @@ const Limit limit_table[] = {
     /* port (dep59 step 5): a track piece (track_piece.h); PIECE.TYPE, PIECE.STEM and PIECE.FILE_MISSING are used for a track too, with the item saying which */
     { "PIECE.KIND", "a track piece's kind is stage (A to B) or circuit", 0, "port (dep59 step 5): track_piece_check", 1, 0 },
     { "PIECE.OBJECTS", "an added track's art holds up to 256 scenery objects (a track of the CD: FAM.OBJECTS)", 256, "port: track_load.h TRACK_MODELS", 1, 0 },
-    { "PIECE.FILE_SIZE", "an added track's FAM, read whole by the port (a track of the CD: FAM.FILE_SIZE)", 16 << 20, "port: track_load.c", 1, 0 },
+    { "PIECE.FILE_SIZE", "an added track's FAM, read whole by the port (a track of the CD and a kit's build: FAM.FILE_SIZE)", 16 << 20, "port: track_load.c", 1, 0 },
     { "PIECE.SEGMENTS", "a track piece's segments is 1 to 3 (a stage's files are its stem and the number: TURINI1..TURINI3)", 3, "port (dep59 step 5): track_piece_check", 1, 0 },
     { "PIECE.ROAD", "a track piece's road is asphalt or dirt", 0, "port (dep59 step 5): track_piece_check, race_state.c", 1, 0 },
     { "PIECE.EDGE", "a track piece's edge is grass, gravel, sand, snow, dirt or water", 0, "port (dep59 step 5): track_piece_check, race_state.c", 1, 0 },

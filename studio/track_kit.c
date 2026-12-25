@@ -8,6 +8,7 @@
 #include "formats/tri.h"
 #include "formats/track_kit_paths.h"
 #include "formats/track_piece.h"
+#include "formats/limits.h"
 #include "formats/validate.h"
 #include "studio/car_kit.h"
 #include "studio/fsio.h"
@@ -364,6 +365,21 @@ int track_kit_road(const char *kit, int stage, uint8_t **tri, size_t *size, Exch
     return ok;
 }
 
+/* A kit's track keeps the game's own art file size (FAM.FILE_SIZE, the 1.4 MB its picture editor counts to): the longer file an added track may carry
+ * (PIECE.FILE_SIZE) is for what an import converts. */
+static int kit_banks_fit(const FileSet *out, ExchangeError *err)
+{
+    const size_t most = (size_t)limit_find("FAM.FILE_SIZE")->max;
+    for (size_t i = 0; i < out->count; ++i) {
+        const char *name = out->file[i].name, *dot = strrchr(name, '.');
+        if (dot != NULL && strcasecmp(dot, ".fam") == 0 && out->file[i].size > most) {
+            exchange_fail(err, "%s is %zu bytes, over the %zu the game reads of a FAM: make its pictures smaller", name, out->file[i].size, most);
+            return 0;
+        }
+    }
+    return 1;
+}
+
 int track_kit_build_dir(const char *kit, ExchangeError *err)
 {
     ModInfo info;
@@ -378,6 +394,7 @@ int track_kit_build_dir(const char *kit, ExchangeError *err)
         for (int p = 0; ok && p < TRACK_KIT_PART_COUNT; ++p) ok = build_part(kit, &TRACK_KIT_PARTS[p], info.stem, n, &out, err);
         ok = ok && reshape_road(kit, info.stem, n, &out, err);
     }
+    ok = ok && kit_banks_fit(&out, err);
     char dir[PATH_MAX], zip[PATH_MAX];
     snprintf(dir, sizeof dir, "%s/%s", kit, TRACK_KIT_BUILD_PIECE);
     snprintf(zip, sizeof zip, "%s/%s/%s.zip", kit, TRACK_KIT_BUILD, ok ? info.id : "");
