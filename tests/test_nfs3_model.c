@@ -173,7 +173,7 @@ static void nfs3_windows(const uint8_t *plain, size_t len)
 }
 
 /* the FCE's light points: the headlights (H...) and tail lights (T...) get their mask classes on the body's texture where each point
- * is; other points (sirens) none */
+ * is (the sirens: police_lamps) */
 static void light_points(const uint8_t *tga, size_t len)
 {
     make_car();
@@ -197,9 +197,43 @@ static void light_points(const uint8_t *tga, size_t len)
         png_free(mask.pixels);
     }
     nfs3_model_free(&m);
-    memcpy(car.dummies[0].name, "SMLN", 5), memcpy(car.dummies[1].name, "SMRN", 5);
-    CHECK(nfs3_model_make(&car, tga, len, 1.9, NULL, &m, &err) && m.mask == NULL);
-    nfs3_model_free(&m);
+    make_car();
+}
+
+/* a police car's light bar: the coloured lenses at its siren points (S...; on one NFS III car points without a name, up on the roof)
+ * flash, the left ones as the left lamp and the right ones as the right; the white, black and painted texels there do not */
+static void police_lamps(void)
+{
+    static const struct { uint8_t r, g, b, a; const char *left, *right; int lit; } BARS[] = {
+        { 200, 20, 20, 255, "SMLN", "SMRN", 1 }, { 30, 40, 210, 255, "SBNN", "SRNN", 1 }, { 200, 20, 20, 255, "", "", 1 },
+        { 230, 230, 235, 255, "SMLN", "SMRN", 0 }, { 25, 25, 30, 255, "SMLN", "SMRN", 0 }, { 200, 20, 20, 117, "SMLN", "SMRN", 0 } };
+    for (int c = 0; c < (int)(sizeof BARS / sizeof *BARS); c++) {
+        uint8_t tga[18 + 64];
+        ExchangeError err = { { 0 } };
+        Nfs3Model m;
+        PngImage mask;
+        make_tga(tga);
+        for (int i = 0; i < 16; i++) {
+            uint8_t *p = tga + 18 + i * 4;
+            p[0] = BARS[c].b, p[1] = BARS[c].g, p[2] = BARS[c].r, p[3] = BARS[c].a;
+        }
+        make_car();
+        triangles[0].u[0] = 0, triangles[0].t[0] = 0, triangles[0].u[1] = 1, triangles[0].t[1] = 0, triangles[0].u[2] = 0.5f, triangles[0].t[2] = 1;
+        for (int i = 0; i < 2; i++) {
+            Nfs3Dummy *d = &car.dummies[car.n_dummies++];
+            snprintf(d->name, sizeof d->name, "%s", i == 0 ? BARS[c].left : BARS[c].right);
+            d->at[0] = i == 0 ? -0.75f : 0.75f, d->at[1] = 0.5625f, d->at[2] = 0.125f;
+        }
+        CHECK(nfs3_model_make(&car, tga, sizeof tga, 1.9, NULL, &m, &err));
+        CHECK(m.mask != NULL && png_read(m.mask, m.mask_len, &mask) == PNG_OK);
+        if (m.mask != NULL) {
+            const uint8_t *bottom = mask.pixels + 3 * 16;
+            CHECK((bottom[0] == CAR_MASK_POLICE_LEFT) == BARS[c].lit);
+            CHECK((bottom[12] == CAR_MASK_POLICE_RIGHT) == BARS[c].lit);
+            png_free(mask.pixels);
+        }
+        nfs3_model_free(&m);
+    }
     make_car();
 }
 
@@ -594,6 +628,7 @@ int main(void)
     car.n_parts = PARTS;
     CHECK(!nfs3_model_make(&car, tga, 40, 0, NULL, &m, &err) && m.png == NULL);
     high_stakes_interior(tga, len);
+    police_lamps();
     reverse_lamps();
     make_tga(tga);   /* an earlier test rewrote its alphas */
     light_points(tga, len);

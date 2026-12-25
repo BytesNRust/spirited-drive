@@ -505,7 +505,7 @@ static void paints_of(const Nfs3Car *car, char *out, size_t cap)
 }
 
 /* the car mask of the picture: transparent where it is paint, white (left as it is) elsewhere; a PNG (png_free), NULL without memory */
-/* the FCE's light point's lamp: HF.. a headlight, TR.. a tail light (braking), R... reverse (High Stakes); 0 for the others (sirens) */
+/* the FCE's light point's lamp: HF.. a headlight, TR.. a tail light (braking), R... reverse (High Stakes); 0 for the others (sirens, below) */
 static int lamp_of(const Nfs3Dummy *d)
 {
     return d->name[0] == 'H' ? CAR_MASK_HEADLIGHT : d->name[0] == 'T' ? CAR_MASK_BRAKE : d->name[0] == 'R' ? CAR_MASK_REVERSE : 0;
@@ -530,6 +530,32 @@ static int white_lens(const Nfs3Car *car, const uint8_t *p)
     const int hi = p[0] > p[1] ? (p[0] > p[2] ? p[0] : p[2]) : (p[1] > p[2] ? p[1] : p[2]);
     const int lo = p[0] < p[1] ? (p[0] < p[2] ? p[0] : p[2]) : (p[1] < p[2] ? p[1] : p[2]);
     return !is_paint(car, p[3]) && hi >= 110 && (hi - lo) * 100 <= hi * 35;
+}
+
+/* a police car's light bar has points S... (NFS III SM.., High Stakes SB.., SR.., SW..); on one NFS III police car they have no name and
+ * are the points up on the roof */
+static int siren(const Nfs3Dummy *d)
+{
+    return d->name[0] == 'S' || (d->name[0] == '\0' && d->at[1] > 0.4f && fabsf(d->at[0]) > 0.15f);
+}
+
+static int siren_at(const Nfs3Car *car, const float at[3])
+{
+    static const float REACH[3] = { 0.25f, 0.12f, 0.2f };   /* half sizes, metres: a bar is wider than a lamp */
+    for (int i = 0; i < car->n_dummies; i++) {
+        float far = 0;
+        for (int k = 0; k < 3; k++) { const float d = (at[k] - car->dummies[i].at[k]) / REACH[k]; far += d * d; }
+        if (far <= 1.0f && siren(&car->dummies[i])) return 1;
+    }
+    return 0;
+}
+
+/* a coloured lens (red, blue, amber), not the paint: the clear segments, the roof under the bar and the black frame do not flash */
+static int coloured_lens(const Nfs3Car *car, const uint8_t *p)
+{
+    const int hi = p[0] > p[1] ? (p[0] > p[2] ? p[0] : p[2]) : (p[1] > p[2] ? p[1] : p[2]);
+    const int lo = p[0] < p[1] ? (p[0] < p[2] ? p[0] : p[2]) : (p[1] < p[2] ? p[1] : p[2]);
+    return !is_paint(car, p[3]) && hi >= 80 && (hi - lo) * 100 >= hi * 50;
 }
 
 /* each texel of the body's triangles that lies at a light point gets its lamp's grey in `mask` (RGBA, the texture's size). The reverse
@@ -569,6 +595,8 @@ static void lamps_on(const Nfs3Car *car, const Level *l, const uint8_t *rgba, ui
                         (pointed ? lamp_at(car, at, CAR_MASK_REVERSE) != 0 : lamp == CAR_MASK_BRAKE))
                         lamp = CAR_MASK_REVERSE;
                     if (lamp == CAR_MASK_HEADLIGHT && !lid && l->popup != NULL) continue;   /* pop-ups: the body's would glow with the lids down */
+                    if (lamp == 0 && coloured_lens(car, rgba + 4 * texel) && siren_at(car, at))
+                        lamp = at[0] < 0 ? CAR_MASK_POLICE_LEFT : CAR_MASK_POLICE_RIGHT;
                     if (lamp != 0) memset(mask + 4 * ((size_t)y * (size_t)width + (size_t)x), lid && lamp == CAR_MASK_HEADLIGHT ? CAR_MASK_POPUP : lamp, 3);
                 }
         }
@@ -631,7 +659,7 @@ int nfs3_model_make(const Nfs3Car *car, const uint8_t *tga, size_t tga_len, doub
     if (car->n_colours > 0) rgb_of(&car->primary[0], colour);
     paints_of(car, out->paints, sizeof out->paints);
     int lamps = 0;
-    for (int i = 0; i < car->n_dummies; i++) lamps |= lamp_of(&car->dummies[i]);
+    for (int i = 0; i < car->n_dummies; i++) lamps |= lamp_of(&car->dummies[i]) | siren(&car->dummies[i]);
     const int paints = out->paints[0] != '\0', masked = paints || lamps != 0;
     if (masked) out->mask = mask_of(car, &near, rgba, width, height, paints, &out->mask_len);
     uint8_t *window = windows_of(car, discard, rgba, width, height);   /* before the paint: the glass is found by the disc's black */
