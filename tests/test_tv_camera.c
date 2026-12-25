@@ -9,6 +9,7 @@
 #include "game/sys/menu_key.h"
 #include "game/race/replay_panel.h"
 #include "game/race/tv_camera.h"
+#include "game/race/tv_sight.h"
 #include "test.h"
 
 #define M 65536.0
@@ -35,6 +36,32 @@ static TriNode road_node(const void *road, int32_t n)
     return t;
 }
 
+/* the terrain of the made-up road: its rows' points at these metres from the middle (chain 1 to the right, 2 to the left), flat but for a wall */
+static const double ACROSS[5] = { 3, 7, 8, 12, 40 };
+
+typedef struct {
+    const Road *road;
+    double wall_right, wall_left;   /* the height of the ground from 8 m out, each side */
+} Ground;
+
+static int ground_segment(const void *ctx, int32_t index, TrackSegment *out)
+{
+    const Ground *g = ctx;
+    memset(out, 0, sizeof *out);
+    for (int row = 0; row < TRACK_SEGMENT_ROWS; row++) {
+        const TriNode t = road_node(g->road, index * TRACK_SEGMENT_ROWS + row);
+        const double h = t.orientation / 16384.0 * TURN;
+        for (int i = 0; i < TRACK_ROW_POINTS; i++) {
+            const int right = i >= 1 && i <= 5;
+            const double out_to = i == 0 ? 0 : ACROSS[(i - 1) % 5], side = right ? out_to : -out_to;
+            const double up = out_to >= 8 ? (right ? g->wall_right : g->wall_left) : 0;
+            out->rows[row][i] = (TrackPoint){ t.position.x + (int32_t)(cos(h) * side * M), (int32_t)(up * M),
+                                              t.position.z - (int32_t)(sin(h) * side * M) };
+        }
+    }
+    return 1;
+}
+
 static TvTarget car_on(const Road *r, int32_t node)
 {
     const TriNode t = road_node(r, node);
@@ -43,7 +70,7 @@ static TvTarget car_on(const Road *r, int32_t node)
 
 static TvCamera shot_of(const Road *r, TvShot shot, int32_t node, int32_t tick)
 {
-    return tv_camera_at(road_node, r, shot, car_on(r, node), tick);
+    return tv_camera_at(road_node, r, NULL, shot, car_on(r, node), tick);
 }
 
 /* the camera in metres from road node `node`: `side` to the right, `ahead` along it, `up` */
@@ -174,6 +201,103 @@ static void test_auto_opens_with_the_helicopter_ahead(void)
         for (int32_t n = 0; n < 55; n++) CHECK_EQ_INT(tv_camera_auto(circuit, n), TV_SHOT_HELI_FRONT);
 }
 
+/* a camera over the ground `g`, and what it sees of the car's whole stretch */
+static TvCamera shot_over(const Ground *g, TvShot shot, int32_t node)
+{
+    const TvGround ground = { ground_segment, g };
+    tv_camera_forget();
+    return tv_camera_at(road_node, g->road, &ground, shot, car_on(g->road, node), 0);
+}
+
+static int samples_seen(const Ground *g, const TvCamera *c, int32_t from, int32_t to)
+{
+    const TvGround ground = { ground_segment, g };
+    int seen = 0;
+    for (int32_t n = from; n < to; n += 4) {
+        const TvTarget car = car_on(g->road, n);
+        const double eye[3] = { c->position[0] / M, c->position[1] / M, c->position[2] / M };
+        const double at[3] = { car.x / M, car.y / M + 0.6, car.z / M };
+        seen += tv_sight_clear(&ground, eye, c->node, at, n);
+    }
+    return seen;
+}
+
+static void test_the_terrain_hides_what_is_behind_a_wall(void)
+{
+    const Road straight = { 0, 0 };
+    const Ground flat = { &straight, 0, 0 }, wall = { &straight, 6, 6 };
+    const TvGround open = { ground_segment, &flat }, shut = { ground_segment, &wall };
+    const double eye[3] = { 9, 3, 90 }, car[3] = { 0, 0.6, 30 };
+    CHECK_EQ_INT(tv_sight_clear(&open, eye, 15, car, 5), 1);
+    CHECK_EQ_INT(tv_sight_clear(&shut, eye, 15, car, 5), 0);
+    CHECK(fabs(tv_sight_ground(&shut, 9, 90, 15) - 6) < 0.01);
+    CHECK(fabs(tv_sight_ground(&shut, 5, 90, 15)) < 0.01);
+}
+
+static void test_a_post_stays_where_it_sees_the_car(void)
+{
+    const Road straight = { 0, 0 };
+    const Ground flat = { &straight, 0, 0 };
+    for (int s = TV_SHOT_PAN; s <= TV_SHOT_FIXED; s++) {
+        const TvCamera before = shot_of(&straight, (TvShot)s, 50, 0), over = shot_over(&flat, (TvShot)s, 50);
+        CHECK_EQ_INT(memcmp(before.position, over.position, sizeof before.position), 0);
+    }
+}
+
+static void test_a_post_moves_to_where_it_sees_the_car(void)
+{
+    const Road straight = { 0, 0 };
+    /* a wall 8 m out on both sides: from 9 m the posts see nothing of the road behind it, from 6 m all of it */
+    const Ground walled = { &straight, 30, 30 };
+    const TvCamera c = shot_over(&walled, TV_SHOT_PAN, 50);
+    double side, ahead, up;
+    seen_from(&straight, &c, c.node, &side, &ahead, &up);
+    CHECK(fabs(side) > 5 && fabs(side) < 7);
+    CHECK(samples_seen(&walled, &c, 40 - 25, 40 + 15) >= 9);
+}
+
+static void test_a_post_changes_sides(void)
+{
+    const Road straight = { 0, 0 };
+    /* the post of the stretch at node 40 stands on the left (index 1, straight road): wall it off */
+    const Ground left = { &straight, 0, 30 };
+    const TvCamera c = shot_over(&left, TV_SHOT_PAN, 50);
+    double side, ahead, up;
+    seen_from(&straight, &c, c.node, &side, &ahead, &up);
+    CHECK(side > -7);
+    CHECK(samples_seen(&left, &c, 40 - 25, 40 + 15) >= 9);
+}
+
+static void test_no_eye_is_under_the_ground(void)
+{
+    const Road straight = { 0, 0 };
+    const Ground hills = { &straight, 12, 12 };
+    const TvGround ground = { ground_segment, &hills };
+    for (int s = 0; s < TV_SHOTS; s++) {
+        const TvCamera c = shot_over(&hills, (TvShot)s, 50);
+        CHECK(c.position[1] / M >= tv_sight_ground(&ground, c.position[0] / M, c.position[2] / M, c.node) + 0.999);
+    }
+}
+
+static void test_the_helicopter_goes_farther_and_picks_its_side(void)
+{
+    const Road straight = { 0, 0 };
+    const Ground flat = { &straight, 0, 0 }, right = { &straight, 40, 0 }, left = { &straight, 0, 40 };
+    double side, ahead, up;
+    TvCamera c = shot_over(&flat, TV_SHOT_HELI_SIDE, 50);
+    seen_from(&straight, &c, 50, &side, &ahead, &up);
+    CHECK(sqrt(side * side + ahead * ahead) > 25);
+    c = shot_over(&flat, TV_SHOT_HELI_FRONT, 50);
+    seen_from(&straight, &c, 50, &side, &ahead, &up);
+    CHECK(sqrt(side * side + ahead * ahead) > 31);
+    c = shot_over(&right, TV_SHOT_HELI_SIDE, 50);
+    seen_from(&straight, &c, 50, &side, &ahead, &up);
+    CHECK(side < 0);
+    c = shot_over(&left, TV_SHOT_HELI_SIDE, 50);
+    seen_from(&straight, &c, 50, &side, &ahead, &up);
+    CHECK(side > 0);
+}
+
 static void test_the_button_goes_round(void)
 {
     TvButton b = { 0 };
@@ -262,6 +386,12 @@ int main(void)
     test_auto_prefers_posts_on_circuits_and_the_helicopter_on_stages();
     test_auto_mixes_in_the_originals_views();
     test_auto_opens_with_the_helicopter_ahead();
+    test_the_terrain_hides_what_is_behind_a_wall();
+    test_a_post_stays_where_it_sees_the_car();
+    test_a_post_moves_to_where_it_sees_the_car();
+    test_a_post_changes_sides();
+    test_no_eye_is_under_the_ground();
+    test_the_helicopter_goes_farther_and_picks_its_side();
     test_the_button_goes_round();
     test_the_button_takes_a_rival();
     test_the_keys_reach_the_button_with_a_rival();

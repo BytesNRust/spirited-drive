@@ -19,6 +19,7 @@ int drive_tv_active(const RaceState *race)
 
 void drive_tv_reset(void)
 {
+    tv_camera_forget();
     button = (TvButton){ TV_CHOICE_AUTO, 0 };
     shown = TV_SHOTS_ALL;
 }
@@ -39,6 +40,13 @@ const char *drive_tv_label(const RaceState *race)
 
 static TriNode node_at(const void *race, int32_t node) { return race_node(race, node); }
 
+static int segment_at(const void *tri, int32_t index, TrackSegment *out)
+{
+    const Tri *t = tri;
+    const int32_t n = (int32_t)t->ring_segments;
+    return n > 0 && track_decode_segment(t, (uint32_t)(((index % n) + n) % n), out) == TRI_OK;
+}
+
 int drive_tv_camera(const RaceState *race, PortedCamera *cam, DriveTvFrame *frame)
 {
     static RaceChase view;
@@ -57,7 +65,8 @@ int drive_tv_camera(const RaceState *race, PortedCamera *cam, DriveTvFrame *fram
         *frame = (DriveTvFrame){ 0, &view };
         return 1;
     }
-    const TvCamera c = tv_camera_at(node_at, race, shot, (TvTarget){ car->x, car->y, car->z, car->node }, race->tick);
+    const TvGround ground = { segment_at, race->tri };
+    const TvCamera c = tv_camera_at(node_at, race, &ground, shot, (TvTarget){ car->x, car->y, car->z, car->node }, race->tick);
     *cam = (PortedCamera){ { c.position[0], c.position[1], c.position[2] }, c.yaw, c.pitch,
                            (int32_t)((uint32_t)c.node & (race->tri->ring_nodes - 1u)), 0 };
     *frame = (DriveTvFrame){ c.fov, NULL };

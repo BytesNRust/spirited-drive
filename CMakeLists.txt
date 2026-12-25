@@ -705,6 +705,7 @@ add_library(tnfs_game_logic STATIC
     game/race/row_cars.c
     game/race/tyre_smoke.c
     game/race/tv_camera.c
+    game/race/tv_sight.c
     game/race/tv_label.c
     game/race/puffs.c
     game/race/track_step.c
