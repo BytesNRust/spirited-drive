@@ -8,6 +8,7 @@
 #include "formats/od1_cockpit.h"
 #include "formats/od1_dash.h"
 #include "formats/od1_mesh.h"
+#include "formats/glass_bake.h"
 #include "formats/png.h"
 #include "formats/psx_vag.h"
 #include "iso/iso9660.h"
@@ -229,10 +230,11 @@ static int half(const uint8_t *vsm, size_t size, const char *code, const char *m
     const uint8_t *por, *psh, *other = NULL;
     size_t por_n, psh_n, other_n = 0;
     if (!member_of(vsm, size, code, mesh_ext, &por, &por_n, err) || !member_of(vsm, size, code, bank_ext, &psh, &psh_n, err)) return 0;
-    if ((*mesh = od1_mesh_to_orip(por, por_n, mesh_n)) == NULL) return exchange_fail(err, "%s%s is not a mesh", code, mesh_ext), 0;
+    uint8_t glass[GLASS_BAKE_SIDE * GLASS_BAKE_SIDE * 3];
+    if ((*mesh = od1_mesh_to_orip(por, por_n, mesh_n, glass)) == NULL) return exchange_fail(err, "%s%s is not a mesh", code, mesh_ext), 0;
     ExchangeError none = { { 0 } };
     if (skin->wsm != NULL && !member_of(skin->wsm, skin->size, code, bank_ext, &other, &other_n, &none)) other = NULL;
-    const int made = od1_bank_pair(psh, psh_n, other, other_n, write_texture, skin, bank, bank_n, err);
+    const int made = od1_bank_pair(psh, psh_n, other, other_n, write_texture, skin, glass, bank, bank_n, err);
     skin->other_sizes |= made == 2;
     return made != 0;
 }

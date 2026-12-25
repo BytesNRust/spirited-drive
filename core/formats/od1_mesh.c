@@ -2,6 +2,7 @@
 /* port: see od1_mesh.h. */
 #include "formats/od1_mesh.h"
 #include "formats/od1_bank.h"
+#include "formats/glass_bake.h"
 
 #include <stdlib.h>
 #include <string.h>
@@ -59,41 +60,77 @@ static int read_decals(const uint8_t *orix, size_t length, Decals *d)
     return 1;
 }
 
-/* The windows' references (labelled "window", no picture) take the glass one, and their polygons are textured with the whole of it: each quad's corners
- * are turned so that its two highest come first, the picture's top. */
-static void glaze(uint8_t *orip, size_t size)
+/* The windows' references (labelled "window", no picture) take the glass one, and their polygons are mapped onto their own piece of it: the glass baked
+ * into `glass` (formats/glass_bake.h; NULL: not asked for). The uv table and the vertex map are written again at the end, longer by a run of 4 a window
+ * polygon. The mesh (malloc'd, `size` in and out), or NULL without memory, `orip` then freed. */
+static uint8_t *glaze(uint8_t *orip, size_t *size, uint8_t *glass)
 {
-    const size_t map = le32(orip + 0x50), slots = (size - map) / 4;
-    const uint32_t refs = le32(orip + 0x38), polygons = le32(orip + 0x28), vertices = le32(orip + 0x18), vertex_count = le32(orip + 0x10);
+    const size_t map = le32(orip + 0x50), slots = (*size - map) / 4;
+    const uint32_t refs = le32(orip + 0x38), polygons = le32(orip + 0x28), count = le32(orip + 0x24);
+    const uint32_t vertices = le32(orip + 0x18), vertex_count = le32(orip + 0x10), uvs = le32(orip + 0x20), uv_count = le32(orip + 0x1C);
     uint8_t window[TEX_MOST + 1] = { 0 };
     for (uint32_t i = 0; i < refs && i <= TEX_MOST; i++) {
         uint8_t *ref = orip + le32(orip + 0x3C) + (size_t)TEX_OUT * i;
         window[i] = memcmp(ref, "window", 7) == 0 && le32(ref + 8) == 0;
         if (window[i]) memcpy(ref + 8, OD1_GLASS_PICTURE, 4);
     }
-    for (uint32_t i = 0; i < le32(orip + 0x24); i++) {
+    if (glass != NULL) memset(glass, 0, (size_t)GLASS_BAKE_SIDE * GLASS_BAKE_SIDE * 3);
+
+    GlassFace *faces = calloc(count > 0 ? count : 1, sizeof *faces);
+    uint32_t *which = malloc((count > 0 ? count : 1) * sizeof *which);
+    uint8_t *picture = malloc((size_t)GLASS_BAKE_SIDE * GLASS_BAKE_SIDE * 3), *out = NULL;
+    int n = 0, ok = faces != NULL && which != NULL && picture != NULL;
+    for (uint32_t i = 0; ok && i < count; i++) {
         uint8_t *p = orip + polygons + (size_t)POLY_OUT * i;
         if (!window[p[2]]) continue;
         p[0] |= TEXTURED, p[1] &= (uint8_t)~OWN_UVS;
+        const int corners = p[0] & 7;
         const uint32_t first = le32(p + 4);
-        if ((p[0] & 7) != 4 || first > slots || slots - first < 4) continue;
-        uint32_t corner[4];
-        int32_t y[4];
+        if ((corners != 3 && corners != 4) || first > slots || slots - first < (uint32_t)corners) continue;
         int inside = 1;
-        for (int k = 0; k < 4; k++) {
-            corner[k] = le32(orip + map + 4 * ((size_t)first + (size_t)k));
-            inside &= corner[k] < vertex_count;
-            y[k] = inside ? (int32_t)le32(orip + vertices + 12 * (size_t)corner[k] + 4) : 0;
+        for (int k = 0; k < corners; k++) {
+            const uint32_t at = le32(orip + map + 4 * ((size_t)first + (size_t)k));
+            inside &= at < vertex_count;
+            for (int c = 0; inside && c < 3; c++) faces[n].pos[k][c] = (float)(int32_t)le32(orip + vertices + 12 * (size_t)at + 4 * (size_t)c);
         }
         if (!inside) continue;
-        int top = 0;
-        for (int k = 1; k < 4; k++)
-            if ((int64_t)y[k] + y[(k + 1) % 4] > (int64_t)y[top] + y[(top + 1) % 4]) top = k;
-        for (int k = 0; k < 4; k++) put32(orip + map + 4 * ((size_t)first + (size_t)k), corner[(top + k) % 4]);
+        faces[n].corners = corners, which[n++] = i;
     }
+    ok = ok && glass_bake(faces, n, NULL, 0, picture);
+    if (ok && n == 0) out = orip, orip = NULL;
+    else if (ok) {
+        const size_t added = 4 * (size_t)n, table = *size, moved = table + 8 * ((size_t)uv_count + added), need = moved + 4 * (slots + added);
+        out = calloc(1, need);
+        if (out != NULL) {
+            memcpy(out, orip, *size);
+            memcpy(out + table, orip + uvs, 8 * (size_t)uv_count);
+            memcpy(out + moved, orip + map, 4 * slots);
+            for (int f = 0; f < n; f++) {
+                uint8_t *p = out + polygons + (size_t)POLY_OUT * which[f];
+                p[1] |= OWN_UVS;
+                put32(p + 8, (uint32_t)(slots + 4 * (size_t)f));
+                for (int k = 0; k < 4; k++) {
+                    const size_t uv = (size_t)uv_count + 4 * (size_t)f + (size_t)k;
+                    put32(out + moved + 4 * (slots + 4 * (size_t)f + (size_t)k), (uint32_t)uv);
+                    for (int c = 0; k < faces[f].corners && c < 2; c++) {
+                        const int texel = (int)faces[f].uv[k][c];
+                        put32(out + table + 8 * uv + 4 * (size_t)c, (uint32_t)(texel < 0 ? 0 : texel >= GLASS_BAKE_SIDE ? GLASS_BAKE_SIDE - 1 : texel));
+                    }
+                }
+            }
+            put32(out + 4, (uint32_t)need);
+            put32(out + 0x1C, uv_count + (uint32_t)added);
+            put32(out + 0x20, (uint32_t)table);
+            put32(out + 0x50, (uint32_t)moved);
+            if (glass != NULL) memcpy(glass, picture, (size_t)GLASS_BAKE_SIDE * GLASS_BAKE_SIDE * 3);
+            *size = need;
+        }
+    }
+    free(faces), free(which), free(picture), free(orip);
+    return out;
 }
 
-uint8_t *od1_mesh_to_orip(const uint8_t *orix, size_t size, size_t *out_size)
+uint8_t *od1_mesh_to_orip(const uint8_t *orix, size_t size, size_t *out_size, uint8_t *glass)
 {
     if (orix == NULL || size < ORIX_HEADER || memcmp(orix, "ORIX", 4) != 0 || le32(orix + 8) != ORIX_VERSION) return NULL;
     const size_t length = le32(orix + 4);
@@ -145,7 +182,7 @@ uint8_t *od1_mesh_to_orip(const uint8_t *orix, size_t size, size_t *out_size)
     put32(out + 0x50, (uint32_t)pos);
     put32(out + 0x68, le32(out + 0x28));   /* the PC's field names the polygons too */
     memcpy(out + pos, orix + map, length - map);
-    glaze(out, need);
-    *out_size = need;
+    out = glaze(out, &need, glass);
+    if (out != NULL) *out_size = need;
     return out;
 }

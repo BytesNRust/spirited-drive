@@ -2,6 +2,7 @@
 /* The Over Drivin' PS1 pictures made into a car's bank (core/formats/od1_bank.c), on bytes the test builds. */
 #include "formats/car_mask_codec.h"
 #include "formats/od1_bank.h"
+#include "formats/glass_bake.h"
 #include "formats/shpi_build.h"
 #include "od1_fixtures.h"
 #include "test.h"
@@ -41,29 +42,63 @@ static void converts_the_pictures(void)
     free(bank);
 }
 
-/* the windows' picture, which the disc has none of: silver grey, light at the top and dark at the bottom, opaque */
+/* the windows' picture, which the disc has none of: the car's baked glass in the bank's colours, opaque */
 static void the_bank_has_the_glass(void)
 {
     uint8_t f[512], *bank = NULL;
     size_t n = 0;
     ExchangeError err = { { 0 } };
     const size_t size = od1_build_psh(f);
-    CHECK_EQ_INT(od1_bank(f, size, &bank, &n, &err), 1);
+    static uint8_t baked[GLASS_BAKE_SIDE * GLASS_BAKE_SIDE * 3];
+    for (int i = 0; i < GLASS_BAKE_SIDE * GLASS_BAKE_SIDE; i++)
+        memset(baked + 3 * i, i / GLASS_BAKE_SIDE < GLASS_BAKE_SIDE / 2 ? 96 : 48, 3);
+    memset(baked, 0, 3);
+    CHECK_EQ_INT(od1_bank_pair(f, size, NULL, 0, NULL, NULL, baked, &bank, &n, &err), 1);
     if (bank == NULL) return;
     ShpiDescEntry e[8];
     size_t count = 0;
     CHECK_EQ_INT(shpi_describe(bank, n, e, 8, &count, &err), 1);
     const ShpiDescEntry *g = &e[count - 1];
     CHECK(memcmp(g->name, "glas", 4) == 0);
-    CHECK_EQ_INT(g->width, 32);
-    CHECK_EQ_INT(g->height, 32);
-    if (g->width == 32 && g->height == 32) {
-        const uint8_t *top = e[0].data + 3 * g->data[0], *bottom = e[0].data + 3 * g->data[31 * 32];
-        CHECK(top[1] >= 160);
-        CHECK(bottom[1] <= 80);
-        CHECK(top[2] >= top[0]);
-        for (int i = 0; i < 32 * 32; i++) CHECK(g->data[i] < 0xFA);
+    CHECK_EQ_INT(g->width, GLASS_BAKE_SIDE);
+    CHECK_EQ_INT(g->height, GLASS_BAKE_SIDE);
+    if (g->width == GLASS_BAKE_SIDE && g->height == GLASS_BAKE_SIDE) {
+        const uint8_t *black = e[0].data + 3 * g->data[0], *top = e[0].data + 3 * g->data[1];
+        const uint8_t *bottom = e[0].data + 3 * g->data[(GLASS_BAKE_SIDE - 1) * GLASS_BAKE_SIDE];
+        CHECK(black[1] <= 16);   /* a dark texel, not the see-through index that pure black would be */
+        CHECK_EQ_INT(top[1], 96);
+        CHECK_EQ_INT(bottom[1], 48);
+        for (int i = 0; i < GLASS_BAKE_SIDE * GLASS_BAKE_SIDE; i++) CHECK(g->data[i] < 0xFA);
     }
+    free(bank);
+}
+
+/* one car's middle pillar is a picture one texel wide in shades of pure blue: a blue stripe down the side window of a red car. It is painted dark
+ * grey, keeping its shading; a wider picture keeps its blue */
+static void a_blue_pillar_is_black(void)
+{
+    uint8_t f[512] = { 0 }, *bank = NULL;
+    size_t n = 0;
+    ExchangeError err = { { 0 } };
+    memcpy(f, "SHPP", 4), od1_put32(f + 8, 2);
+    memcpy(f + 16, "J003", 4), memcpy(f + 24, "J004", 4);
+    const uint16_t clut[16] = { 0, 9 << 10, 18 << 10 };   /* see-through, two blues */
+    const uint8_t pillar[] = { 0x01, 0, 0x02, 0, 0x01, 0 }, wide[] = { 0x21, 0x21 };   /* rows of two bytes, low nibble first */
+    size_t at = 32;
+    od1_put32(f + 20, (uint32_t)at), at += od1_build_picture(f + at, 1, 3, pillar, clut);
+    od1_put32(f + 28, (uint32_t)at), at += od1_build_picture(f + at, 4, 1, wide, clut);
+    od1_put32(f + 4, (uint32_t)at);
+    CHECK_EQ_INT(od1_bank(f, at, &bank, &n, &err), 1);
+    if (bank == NULL) return;
+    ShpiDescEntry e[8];
+    size_t count = 0;
+    CHECK_EQ_INT(shpi_describe(bank, n, e, 8, &count, &err), 1);
+    const uint8_t *low = e[0].data + 3 * e[2].data[0], *high = e[0].data + 3 * e[2].data[1];
+    CHECK(low[0] == low[1] && low[1] == low[2] && low[2] <= 40);
+    CHECK(high[0] == high[2] && high[2] <= 56 && high[2] > low[2]);
+    CHECK_EQ_INT(e[3].data[0] == e[2].data[0], 0);
+    CHECK(e[0].data[3 * e[3].data[0] + 2] > 60);   /* still blue */
+    CHECK_EQ_INT(e[0].data[3 * e[3].data[0]], 0);
     free(bank);
 }
 
@@ -143,7 +178,7 @@ static void a_second_colour_shares_the_palette(void)
     od1_build_psh(other);
     od1_put16(other + 68, 0x7FFF);   /* "Shad"'s red is white */
     Second s = { 0 };
-    CHECK_EQ_INT(od1_bank_pair(f, size, other, size, keep_second, &s, &bank, &n, &err), 1);
+    CHECK_EQ_INT(od1_bank_pair(f, size, other, size, keep_second, &s, NULL, &bank, &n, &err), 1);
     CHECK_EQ_INT(s.calls, 1);
     CHECK(strcmp(s.name, "Shad") == 0);
     CHECK_EQ_INT(s.texel[0], 248);
@@ -151,7 +186,7 @@ static void a_second_colour_shares_the_palette(void)
     free(bank), bank = NULL;
     od1_put16(other + 32 + 6, 2);   /* "Shad" two lines high: not the car's size */
     s.calls = 0;
-    CHECK_EQ_INT(od1_bank_pair(f, size, other, size, keep_second, &s, &bank, &n, &err), 2);
+    CHECK_EQ_INT(od1_bank_pair(f, size, other, size, keep_second, &s, NULL, &bank, &n, &err), 2);
     CHECK_EQ_INT(s.calls, 0);
     CHECK(bank != NULL);
     free(bank);
@@ -259,6 +294,7 @@ int main(void)
     reads_a_bank_of_130_pictures();
     converts_the_pictures();
     the_bank_has_the_glass();
+    a_blue_pillar_is_black();
     the_lamp_key_is_a_red_lamp();
     an_empty_picture_is_see_through();
     the_lamp_key_marks_brake_lights();
