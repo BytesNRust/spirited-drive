@@ -411,6 +411,7 @@ typedef struct {
      * 00513728 (1 after a seek to a mark) and 00513734 (the voices start
      * again at the next seek) */
     uint8_t replay_marks[0x14 * 0xa2];
+    uint8_t port_marks_more[0x14][0x38];  /* port (race_replay_more.h): each mark's words of the cars past the ninth */
     int32_t replay_mark_ticks[4];
     int32_t unknown_4c5fa0, unknown_509e10, unknown_4b9624;
     int32_t unknown_51372c, unknown_513728, unknown_513734;

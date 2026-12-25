@@ -1,6 +1,7 @@
 #include "game/race/race_replay_police.h"
 
 #include "formats/mod_ini.h"
+#include "game/race/race_replay_more.h"
 
 #include <string.h>
 
@@ -23,6 +24,7 @@ void race_replay_police_put(const char ids[RACE_CARS][REPLAY_CARS_ID], uint8_t o
 
 size_t race_replay_police_body(const uint8_t *file, size_t size)
 {
+    size = race_replay_more_body(file, size);   /* port (More traffic): the cars past the ninth are after this block */
     if (file == NULL || size <= REPLAY_POLICE_BLOCK || memcmp(file + size - REPLAY_POLICE_BLOCK, MAGIC, sizeof MAGIC) != 0) return size;
     return size - REPLAY_POLICE_BLOCK;
 }
@@ -30,6 +32,7 @@ size_t race_replay_police_body(const uint8_t *file, size_t size)
 int race_replay_police_get(const uint8_t *file, size_t size, char ids[RACE_CARS][REPLAY_CARS_ID])
 {
     memset(ids, 0, RACE_CARS * (size_t)REPLAY_CARS_ID);
+    size = race_replay_more_body(file, size);
     if (race_replay_police_body(file, size) == size) return 0;
     const uint8_t *const at = file + size - REPLAY_POLICE_BLOCK + REPLAY_POLICE_MAGIC;
     for (int i = 0; i < RACE_FIELD; i++) {
