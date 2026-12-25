@@ -47,6 +47,7 @@ typedef struct {
     int32_t yaw, pitch;   /* 24-bit angles, as PortedCamera's */
     int32_t node;         /* the road node the track is drawn from; not wrapped */
     int32_t fov;          /* degrees */
+    int walls;            /* a tunnel's low camera, inside the walls, whatever the shot asked for */
 } TvCamera;
 
 /* one of the television's own shots (shot < TV_SHOTS). Over `ground` each stretch's camera stands where it sees the car:
@@ -65,7 +66,7 @@ TvShot tv_camera_director(TvNodeAt at, const void *road, const TvGround *ground,
 enum { TV_SAMPLES = 10 };
 TvShot tv_camera_instead(TvShot shot, int seen, int heli_seen, TvShot before, TvShot after);
 /* the lens of a shot the director chose */
-int tv_camera_auto_lens(TvShot shot, int lens);
+int tv_camera_auto_lens(TvShot shot, const TvCamera *camera);
 
 /* the replay's camera button: auto, the four shots, then the original's cameras and auto again */
 typedef struct {
