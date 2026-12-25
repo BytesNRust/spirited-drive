@@ -376,7 +376,7 @@ static void high_stakes_interior(const uint8_t *tga, size_t len)
     make_hs_car();
 
     /* with the glass opaque nothing sees the inside of the car's flanks: a double-sided triangle there is drawn from its front only (the far
-     * flank's back was drawn through the near door); one that faces up, or a fin behind the rear axle, keeps both */
+     * flank's back was drawn through the near door); however it slants; one in the middle, or a fin behind the rear wheels, keeps both */
     make_hs_car();
     triangles[0].flags = 0x4;
     CHECK(nfs3_model_make(&car, tga, len, 1.9, NULL, &m, &err));
@@ -388,9 +388,14 @@ static void high_stakes_interior(const uint8_t *tga, size_t len)
     CHECK(nfs3_model_make(&car, tga, len, 1.9, &discard, &m, &err));
     CHECK(m.high != NULL && m.glass != NULL && faces_with(m.high, "body") == 4);
     nfs3_model_free(&m);
-    for (int k = 0; k < 3; k++) vertices[k][2] -= 1.5f;   /* behind the rear axle: a spoiler's fin, seen from both sides */
+    for (int k = 0; k < 3; k++) vertices[k][2] -= 1.7f;   /* wholly behind the rear wheels: a spoiler's fin, seen from both sides */
     CHECK(nfs3_model_make(&car, tga, len, 1.9, &discard, &m, &err));
     CHECK(m.high != NULL && faces_with(m.high, "body") == 5);
+    nfs3_model_free(&m);
+    static const float STALK[3][3] = { { -0.8f, 0, -1.2f }, { -0.6f, 0.05f, -1.2f }, { -0.8f, 0, -0.9f } };   /* slanting, over the rear wheel */
+    memcpy(vertices[0], STALK, sizeof STALK);
+    CHECK(nfs3_model_make(&car, tga, len, 1.9, &discard, &m, &err));
+    CHECK(m.high != NULL && faces_with(m.high, "body") == 4);
     nfs3_model_free(&m);
     make_hs_car();
 
