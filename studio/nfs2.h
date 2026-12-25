@@ -10,7 +10,7 @@
  * that cannot be read says why on its line. 0 with `err` when the disc has no car at all.
  * `nfs2 import DISC COD PIECE`: car new (from --donor, default the Viper) with that car of the disc put into it by car import: mesh, wheels, scale,
  * picture, paint shades and colour choices; gearbox, torque, shift points and top speed from its .dat (formats/nfs2_physics.h). The mass, sounds
- * and photos stay the donor's. PIECE is left alone when the car cannot be read. */
+ * and photos stay the donor's. A traffic vehicle (no .dat) keeps all of the donor's physics. PIECE is left alone when the car cannot be read. */
 int nfs2_command(int argc, char **argv, ExchangeError *err);
 
 /* The disc's cars, in the archive's order, at most `cap`; 0 with `err` when there is none. */

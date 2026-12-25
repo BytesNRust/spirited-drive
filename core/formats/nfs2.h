@@ -10,15 +10,16 @@
 #include <stddef.h>
 #include <stdint.h>
 
-enum { NFS2_CARS = 32, NFS2_CODE = 8, NFS2_DAT_BYTES = 524 };
+enum { NFS2_CARS = 40, NFS2_CODE = 8, NFS2_DAT_BYTES = 524 };
 
+/* The disc's traffic (the list after "TRAF" in the game's program) has a mesh and textures and no physics: listed with dat NULL. It has no police. */
 typedef struct {
     char code[NFS2_CODE];        /* the member's name without its extension, in lower case: "f355" */
     const uint8_t *geo, *dat;    /* into the archive; geo is NULL when the archive has no mesh for it */
     size_t geo_size, dat_size;
 } Nfs2Car;
 
-/* The playable cars of CARDATA.VIV (a .dat of NFS2_DAT_BYTES), by code, up to `cap`: how many. 0 with `err` when it is not such an archive or holds none.
+/* The playable cars of CARDATA.VIV (a .dat of NFS2_DAT_BYTES) and its traffic vehicles (a .geo alone), by code, up to `cap`: how many. 0 with `err` when it is not such an archive or holds none.
  * The archive repeats its cars' .dat members; the first of each is the one taken. The member names are matched without regard to case. */
 int nfs2_viv_cars(const uint8_t *viv, size_t size, Nfs2Car *out, int cap, ExchangeError *err);
 

@@ -11,6 +11,8 @@
 enum { TEXTURES = 256, ATLAS_WIDEST = 1024, PALETTE_BGRA = 0x2A, PALETTE_BYTES = 1024, GREEN_LEAST = 64, PAINT_PURITY = 2 };
 enum { PAINT_ALPHA = 128, SOLID_ALPHA = 255, TGA_HEADER = 18, MIRRORED = 4, TRIANGLE = 1 };
 enum { NEAR_PARTS = 12, FAR_PART = 21, WHEEL_PART = 12, WHEELS = 4 };
+/* a traffic vehicle's mesh has no near parts: its body is from TRAFFIC_BODY to FAR_PART + 1 (the floor), its four wheels are all in TRAFFIC_WHEELS */
+enum { TRAFFIC_BODY = 20, TRAFFIC_WHEELS = 23 };
 
 typedef struct {
     char name[NFS2_GEO_TEXTURE];
@@ -136,6 +138,43 @@ static void centre_part(Nfs3Car *car, Nfs3Part *part)
     }
 }
 
+static void vertex_of(const Nfs2GeoPart *in, uint32_t i, float out[3])
+{
+    int16_t xyz[3];
+    nfs2_geo_vertex(in, i, xyz);
+    for (int k = 0; k < 3; k++) out[k] = (float)xyz[k] / 256.0f + (float)in->pos[k] / 65536.0f;
+}
+
+/* the polygon's triangles, its corners at the vertices `at` of the part being filled */
+static void add_polygon(Nfs3Car *car, const Atlas *a, const Nfs2GeoPolygon *poly, const int at[4])
+{
+    const Texture *t = texture_of(a, poly->texture);
+    const float left = ((float)t->x + 0.5f) / (float)a->width, right = ((float)(t->x + t->w) - 0.5f) / (float)a->width;
+    const float top = 1 - ((float)t->y + 0.5f) / (float)a->height, bottom = 1 - ((float)(t->y + t->h) - 0.5f) / (float)a->height;
+    const float u[4] = { left, right, right, left }, v[4] = { bottom, bottom, top, top };   /* the disc lists a wall's low corners first */
+    /* listed clockwise seen from outside, unless mirrored */
+    static const int QUAD[2][2][3] = { { { 0, 2, 1 }, { 0, 3, 2 } }, { { 0, 1, 2 }, { 0, 2, 3 } } };
+    for (int n = 0; n < (poly->flags & TRIANGLE ? 1 : 2); n++) {
+        Nfs3Triangle *tri = &car->triangles[car->n_triangles++];
+        for (int k = 0; k < 3; k++) {
+            const int corner = QUAD[(poly->flags & MIRRORED) != 0][n][k];
+            tri->v[k] = at[corner], tri->u[k] = u[corner], tri->t[k] = v[corner];
+        }
+    }
+}
+
+/* the corner (front first, left first: +z is the front, -x the left) a polygon of the traffic's wheels stands at */
+static int corner_of(const Nfs2GeoPart *in, const Nfs2GeoPolygon *poly)
+{
+    float x = 0, z = 0;
+    for (int k = 0; k < 4; k++) {
+        float v[3];
+        vertex_of(in, poly->v[k], v);
+        x += v[0], z += v[2];
+    }
+    return (z > 0 ? 0 : 2) + (x > 0);
+}
+
 /* one more Nfs3Part named `name` of the GEO parts `first` to `last` */
 static void add_part(Nfs3Car *car, const char *name, const Nfs2Geo *geo, const Atlas *a, int first, int last)
 {
@@ -145,27 +184,12 @@ static void add_part(Nfs3Car *car, const char *name, const Nfs2Geo *geo, const A
     for (int p = first; p <= last; p++) {
         const Nfs2GeoPart *in = &geo->part[p];
         const int base = car->n_vertices - out->first_vertex;
-        for (uint32_t i = 0; i < in->vertices; i++, car->n_vertices++) {
-            int16_t xyz[3];
-            nfs2_geo_vertex(in, i, xyz);
-            for (int k = 0; k < 3; k++) car->vertices[car->n_vertices][k] = (float)xyz[k] / 256.0f + (float)in->pos[k] / 65536.0f;
-        }
+        for (uint32_t i = 0; i < in->vertices; i++) vertex_of(in, i, car->vertices[car->n_vertices++]);
         for (uint32_t i = 0; i < in->polygons; i++) {
             Nfs2GeoPolygon poly;
             nfs2_geo_polygon(in, i, &poly);
-            const Texture *t = texture_of(a, poly.texture);
-            const float left = ((float)t->x + 0.5f) / (float)a->width, right = ((float)(t->x + t->w) - 0.5f) / (float)a->width;
-            const float top = 1 - ((float)t->y + 0.5f) / (float)a->height, bottom = 1 - ((float)(t->y + t->h) - 0.5f) / (float)a->height;
-            const float u[4] = { left, right, right, left }, v[4] = { top, top, bottom, bottom };
-            /* listed clockwise seen from outside, unless mirrored */
-            static const int QUAD[2][2][3] = { { { 0, 2, 1 }, { 0, 3, 2 } }, { { 0, 1, 2 }, { 0, 2, 3 } } };
-            for (int n = 0; n < (poly.flags & TRIANGLE ? 1 : 2); n++) {
-                Nfs3Triangle *tri = &car->triangles[car->n_triangles++];
-                for (int k = 0; k < 3; k++) {
-                    const int corner = QUAD[(poly.flags & MIRRORED) != 0][n][k];
-                    tri->v[k] = base + poly.v[corner], tri->u[k] = u[corner], tri->t[k] = v[corner];
-                }
-            }
+            const int at[4] = { base + poly.v[0], base + poly.v[1], base + poly.v[2], base + poly.v[3] };
+            add_polygon(car, a, &poly, at);
         }
     }
     out->vertices = car->n_vertices - out->first_vertex;
@@ -173,9 +197,36 @@ static void add_part(Nfs3Car *car, const char *name, const Nfs2Geo *geo, const A
     centre_part(car, out);
 }
 
-/* the four wheels, two parts a corner, named by where they stand */
-static void add_wheels(Nfs3Car *car, const Nfs2Geo *geo, const Atlas *a)
+/* the wheel at `corner` out of the traffic's part with all four, with vertices of its own; none when the part has none there */
+static void add_traffic_wheel(Nfs3Car *car, const Nfs2Geo *geo, const Atlas *a, int corner)
 {
+    const Nfs2GeoPart *in = &geo->part[TRAFFIC_WHEELS];
+    Nfs3Part *out = &car->parts[car->n_parts];
+    snprintf(out->name, sizeof out->name, "wheel");
+    out->first_vertex = car->n_vertices, out->first_triangle = car->n_triangles;
+    for (uint32_t i = 0; i < in->polygons; i++) {
+        Nfs2GeoPolygon poly;
+        nfs2_geo_polygon(in, i, &poly);
+        if (corner_of(in, &poly) != corner) continue;
+        int at[4];
+        for (int k = 0; k < 4; k++) {
+            at[k] = car->n_vertices - out->first_vertex;
+            vertex_of(in, poly.v[k], car->vertices[car->n_vertices++]);
+        }
+        add_polygon(car, a, &poly, at);
+    }
+    out->vertices = car->n_vertices - out->first_vertex;
+    out->triangles = car->n_triangles - out->first_triangle;
+    if (out->vertices == 0) return;
+    car->n_parts++;
+    centre_part(car, out);
+}
+
+/* the four wheels, two parts a corner, named by where they stand */
+static void add_wheels(Nfs3Car *car, const Nfs2Geo *geo, const Atlas *a, int traffic)
+{
+    for (int corner = 0; corner < WHEELS && traffic; corner++) add_traffic_wheel(car, geo, a, corner);
+    if (traffic) return;
     for (int corner = 0; corner < WHEELS; corner++) {
         const int first = WHEEL_PART + 2 * corner;
         if (geo->part[first].vertices != 0) add_part(car, "wheel", geo, a, first, first + 1);
@@ -200,6 +251,10 @@ int nfs2_model_make(const Nfs2Geo *geo, const uint8_t *qfs, size_t qfs_len, Nfs3
     Atlas *a = calloc(1, sizeof *a);
     size_t vertices = 0, triangles = 0, len = 0;
     for (int p = 0; p < NFS2_GEO_PARTS; p++) vertices += geo->part[p].vertices, triangles += 2 * (size_t)geo->part[p].polygons;
+    int traffic = 1;
+    for (int p = 0; p < NEAR_PARTS + 2 * WHEELS; p++) traffic &= geo->part[p].vertices == 0;
+    /* the traffic's body is in both its levels, and each polygon of its wheels has its own vertices */
+    if (traffic) vertices = 2 * vertices + 4 * (size_t)geo->part[TRAFFIC_WHEELS].polygons, triangles *= 2;
     Nfs3Car *car = calloc(1, sizeof *car);
     uint8_t *tga = NULL;
     int ok = a != NULL && car != NULL;
@@ -212,9 +267,9 @@ int nfs2_model_make(const Nfs2Geo *geo, const uint8_t *qfs, size_t qfs_len, Nfs3
     ok = ok && read_textures(geo, qfs, qfs_len, a, err) && place(a, err);
     if (ok && (tga = picture(a, &len)) == NULL) { exchange_fail(err, "out of memory"); ok = 0; }
     if (ok) {
-        add_part(car, "high body", geo, a, 0, NEAR_PARTS - 1);
-        add_part(car, "med body", geo, a, FAR_PART, FAR_PART);
-        add_wheels(car, geo, a);
+        add_part(car, "high body", geo, a, traffic ? TRAFFIC_BODY : 0, traffic ? FAR_PART + 1 : NEAR_PARTS - 1);
+        add_part(car, "med body", geo, a, traffic ? TRAFFIC_BODY : FAR_PART, traffic ? FAR_PART + 1 : FAR_PART);
+        add_wheels(car, geo, a, traffic);
         colours(car);
         ok = nfs3_model_make(car, tga, len, 0, NULL, out, err);
     }

@@ -2,6 +2,7 @@
 #include "formats/nfs2.h"
 
 #include <ctype.h>
+#include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include <strings.h>
@@ -13,6 +14,21 @@ static uint32_t le32(const uint8_t *p) { return (uint32_t)p[3] << 24 | (uint32_t
 
 /* the car menu's names are the file's strings from TEXT_FIRST_CAR on, in the order of these codes; the other cars' places are not known */
 static const char *const MENU[] = { "mcf1", "ff50", "f355", "gt90", "idgo", "mach", "jagr", "lgt1", "espr", "nazc", "cala", "isde" };
+
+/* the disc's traffic vehicles, by the names its program knows them; the disc names none in words, so these are ours */
+static const struct { const char *code, *name; } TRAFFIC[] = {
+    { "army", "NFS II Army Truck" }, { "bmw5", "NFS II BMW 5" }, { "bug", "NFS II Beetle" }, { "citr", "NFS II Citroen 2CV" },
+    { "comc", "NFS II Pickup" }, { "land", "NFS II Land Cruiser" }, { "merc", "NFS II Mercedes" }, { "miat", "NFS II Miata" },
+    { "quat", "NFS II Quattro" }, { "sbus", "NFS II School Bus" }, { "semi", "NFS II Semi Truck" }, { "snow", "NFS II Snow Truck" },
+    { "vana", "NFS II Vanagon" }, { "volw", "NFS II Volvo Wagon" }, { "vwfb", "NFS II VW Fastback" }, { "yj", "NFS II Jeep" },
+};
+
+static const char *traffic_name(const char *code)
+{
+    for (size_t i = 0; i < sizeof TRAFFIC / sizeof TRAFFIC[0]; i++)
+        if (strcasecmp(TRAFFIC[i].code, code) == 0) return TRAFFIC[i].name;
+    return NULL;
+}
 
 /* Latin-1's 0xC0 to 0xFF as plain letters */
 static const char FOLD[] = "AAAAAAACEEEEIIIIDNOOOOOxOUUUUYTsaaaaaaaceeeeiiiidnooooo/ouuuuyty";
@@ -64,9 +80,16 @@ int nfs2_viv_cars(const uint8_t *viv, size_t size, Nfs2Car *out, int cap, Exchan
         while (end < size && viv[end] != '\0') end++;
         if (end >= size) break;
         char code[NFS2_CODE];
-        if (member_of((const char *)viv + at, end - at, "geo", code) && offset <= size && span <= size - offset)
+        if (member_of((const char *)viv + at, end - at, "geo", code) && offset <= size && span <= size - offset) {
+            int known = 0;
+            for (int k = 0; k < n; k++) known |= strcmp(out[k].code, code) == 0;
+            if (!known && n < cap && traffic_name(code) != NULL) {
+                memset(&out[n], 0, sizeof out[n]);
+                memcpy(out[n++].code, code, strlen(code) + 1);
+            }
             for (int k = 0; k < n; k++)
                 if (strcmp(out[k].code, code) == 0 && out[k].geo == NULL) out[k].geo = viv + offset, out[k].geo_size = span;
+        }
         at = end + 1;
     }
     if (n == 0) { exchange_fail(err, "no car in the archive"); return 0; }
@@ -85,6 +108,8 @@ int nfs2_car_name(const uint8_t *text, size_t len, const char *code, char *name,
 {
     if (cap == 0) return 0;
     name[0] = '\0';
+    const char *own = traffic_name(code);
+    if (own != NULL) return snprintf(name, cap, "%s", own) > 0;
     const int place = nfs2_menu_place(code);
     if (place < 0 || len < TEXT_ENTRY) return 0;
     const uint32_t first = le32(text + TEXT_OFFSET);   /* the first string: where the index ends */

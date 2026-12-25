@@ -20,10 +20,10 @@ run() { w=$1; shift; HOME="$work/home" "$editor" --workspace "$work/$w" --game "
 tab="ui-click:origin_import,patience:2000,ui-click:import_tab_nfs2,patience:2000"
 run ws "ui-click:origin_import,patience:10,ui-click:import_tab_nfs2,patience:10,ui-rect:import_why,ui-click:import_close" || fail "without a folder the tab says so: $(tail -3 "$work/log")"
 
-# rows in the disc's order: f355, strd (no mesh). The refused one alone cannot be ticked
-run ws "source:nfs2:disc,$tab,ui-click:nfs2_row_1,ui-click:nfs2_go,patience:60,status,ui-click:import_close" || fail "the refused row: $(tail -5 "$work/log")"
+# rows by code: f355, sbus (traffic), strd (no mesh). The refused one alone cannot be ticked
+run ws "source:nfs2:disc,$tab,ui-click:nfs2_row_2,ui-click:nfs2_go,patience:60,status,ui-click:import_close" || fail "the refused row: $(tail -5 "$work/log")"
 grep -q "imported from" "$work/log" && fail "the car with no mesh could be ticked: $(tail -5 "$work/log")"
-run ws "source:nfs2:disc,$tab,ui-click:nfs2_row_1,ui-click:nfs2_row_0,ui-click:nfs2_go,patience:120,status,ui-click:import_close" || fail "the import: $(tail -5 "$work/log")"
+run ws "source:nfs2:disc,$tab,ui-click:nfs2_row_2,ui-click:nfs2_row_0,ui-click:nfs2_go,patience:120,status,ui-click:import_close" || fail "the import: $(tail -5 "$work/log")"
 grep -q "1 car imported from Need for Speed II SE" "$work/log" || fail "the status bar says what came in: $(tail -5 "$work/log")"
 ini=$(find "$work/ws/cars/nfs2-f355" -name mod.ini | head -n 1)
 [ -n "$ini" ] || fail "no project of the car: $(ls -R "$work/ws" 2>&1 | head)"
@@ -46,6 +46,10 @@ rm -rf "${work:?}/ws/cars" "${work:?}/disc/GameData/DashHud/PC/DSH02.QFS"
 run ws "source:nfs2:disc,$tab,ui-click:nfs2_row_0,ui-click:nfs2_go,patience:600,status,ui-click:import_close" || fail "the import without a dashboard: $(tail -5 "$work/log")"
 grep -q "1 car imported from Need for Speed II SE" "$work/log" || fail "a disc without the dashboard refused the car: $(tail -12 "$work/log")"
 [ -z "$(find "$work/ws/cars/nfs2-f355" -name '*DH.*')" ] || fail "half a cockpit was left"
+
+# a traffic vehicle comes in as a car of its own
+run ws "source:nfs2:disc,$tab,ui-click:nfs2_row_1,ui-click:nfs2_go,patience:600,status,ui-click:import_close" || fail "the traffic vehicle: $(tail -5 "$work/log")"
+grep -qx "name=NFS II School Bus" "$work/ws/cars/nfs2-sbus/mod.ini" 2>/dev/null || fail "no school bus: $(tail -12 "$work/log")"
 
 [ "$failures" = 0 ] && echo "editor_import_nfs2: ok"
 [ "$failures" = 0 ]

@@ -112,7 +112,7 @@ int nfs2_disc_cars(const char *path, DiscCar *out, int cap, ExchangeError *err)
     const int count = n < cap ? n : cap;
     for (int i = 0; i < count; i++) {
         snprintf(out[i].code, sizeof out[i].code, "%s", cars[i].code);
-        if (text == NULL || !nfs2_car_name(text, text_size, cars[i].code, out[i].name, sizeof out[i].name)) snprintf(out[i].name, sizeof out[i].name, "%s", cars[i].code);
+        if (!nfs2_car_name(text, text == NULL ? 0 : text_size, cars[i].code, out[i].name, sizeof out[i].name)) snprintf(out[i].name, sizeof out[i].name, "%s", cars[i].code);
         car_why(&disc, &cars[i], out[i].why, sizeof out[i].why);
     }
     free(viv);
@@ -132,9 +132,10 @@ static int list(const char *path, ExchangeError *err)
     if (viv == NULL) exchange_fail(err, "%s: no " CARDATA " (give the disc's folder or its .iso)", path);
     for (int i = 0; i < n; i++) {
         char name[48], why[160];
-        if (text == NULL || !nfs2_car_name(text, text_size, cars[i].code, name, sizeof name)) snprintf(name, sizeof name, "%s", cars[i].code);
+        if (!nfs2_car_name(text, text == NULL ? 0 : text_size, cars[i].code, name, sizeof name)) snprintf(name, sizeof name, "%s", cars[i].code);
         car_why(&disc, &cars[i], why, sizeof why);
         if (why[0] != '\0') printf("%-4s  cannot be read: %s\n", cars[i].code, why);
+        else if (cars[i].dat == NULL) printf("%-4s  %s  mesh %zu bytes, traffic\n", cars[i].code, name, cars[i].geo_size);
         else printf("%-4s  %s  mesh %zu bytes, physics %zu bytes\n", cars[i].code, name, cars[i].geo_size, cars[i].dat_size);
     }
     free(viv);
@@ -149,7 +150,7 @@ static int apply_dat(const void *dat, uint8_t pbs[PBS_SIZE], uint8_t pdn[PDN_SIZ
 }
 
 /* the disc's car `code` as car import's model, its .dat and its menu name ("" when it has none) */
-static int read_car(const char *path, const char *code, Nfs3Model *model, uint8_t dat[NFS2_DAT_BYTES], char *name, size_t cap, ExchangeError *err)
+static int read_car(const char *path, const char *code, Nfs3Model *model, uint8_t dat[NFS2_DAT_BYTES], int *physics, char *name, size_t cap, ExchangeError *err)
 {
     Disc disc;
     if (!disc_open(path, &disc, err)) return 0;
@@ -174,10 +175,11 @@ static int read_car(const char *path, const char *code, Nfs3Model *model, uint8_
         exchange_fail(err, "%s: %s cannot be unpacked", code, rel);
         ok = 0;
     }
-    if (ok) memcpy(dat, car->dat, NFS2_DAT_BYTES);   /* every car listed has one of that size */
+    *physics = ok && car->dat != NULL;   /* traffic has none */
+    if (*physics) memcpy(dat, car->dat, NFS2_DAT_BYTES);
     Nfs2Geo geo;
     ok = ok && nfs2_geo_read(car->geo, car->geo_size, &geo, err) && nfs2_model_make(&geo, bank, bank_size, model, err);
-    if (ok && (text == NULL || !nfs2_car_name(text, text_size, car->code, name, cap))) name[0] = '\0';
+    if (ok && !nfs2_car_name(text, text == NULL ? 0 : text_size, car->code, name, cap)) name[0] = '\0';
     free(viv), free(text), free(qfs), free(bank);
     if (disc.iso != NULL) iso_close(disc.iso);
     return ok;
@@ -221,7 +223,8 @@ static int import(int argc, char **argv, ExchangeError *err)
     memset(&model, 0, sizeof model);
     char disc_name[48] = "";
     uint8_t dat[NFS2_DAT_BYTES];
-    if (!read_car(disc, code, &model, dat, disc_name, sizeof disc_name, err)) return 0;
+    int physics = 0;
+    if (!read_car(disc, code, &model, dat, &physics, disc_name, sizeof disc_name, err)) return 0;
     char *new_argv[] = { "car", "new", "--template", (char *)donor, "--id", id != NULL ? (char *)id : own_id, "--stem", stem,
                          "--name", name != NULL ? (char *)name : disc_name[0] != '\0' ? disc_name : own_name, "--out", (char *)piece, "--data", (char *)data,
                          "--port-data", (char *)port, "--force" };
@@ -230,7 +233,7 @@ static int import(int argc, char **argv, ExchangeError *err)
                    disc_apply_paints(piece, stem, &model, err);
     nfs3_model_free(&model);
     ExchangeError why = { { 0 } };   /* a .dat that cannot be read leaves the car drivable */
-    if (ok && !disc_physics(piece, stem, apply_dat, dat, &why)) fprintf(stderr, "%s; the car keeps the donor's physics\n", why.message);
+    if (ok && physics && !disc_physics(piece, stem, apply_dat, dat, &why)) fprintf(stderr, "%s; the car keeps the donor's physics\n", why.message);
     return ok;
 }
 
