@@ -22,5 +22,10 @@ run "$sky,ui-click:kit_sky_brightness,key:Cmd+A,ui-text:200,key:Tab,patience:5" 
 build "$work/edited.zip"
 info "$work/edited.zip" | grep -q ',256,256,256,0,200,' || fail "the INFO has no edited midday tint: $(info "$work/edited.zip")"
 
+# Window > Sky (its 18th item) shows the tab on any step, not only on Look
+"$editor" "$work/p2" --user "$work/u2" --frames 2 --save >"$work/log" 2>&1 || fail "New project: $(cat "$work/log")"
+p="$work/p2"
+run "ui-click:step_Edges and scenery,layout-settled:30,panel:17,patience:10,ui-rect:kit_sky_brightness" || fail "Window > Sky on another step: $(tail -5 "$work/log")"
+
 [ "$failures" = 0 ] || exit 1
 echo ok
