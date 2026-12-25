@@ -414,8 +414,8 @@ int off_panels(const App *a, const char *out[], const char **why)
     return n;
 }
 
-// the project whose Pictures the author opened from the Window menu
-char g_pictures_asked[APP_PATH];
+// the project whose Pictures or Sky the author opened from the Window menu: off the Look step they are drawn only then, since showing one writes into the project
+char g_pictures_asked[APP_PATH], g_sky_asked[APP_PATH];
 
 // a click on a panel's item in the Window menu
 void panel_from_menu(const App *a, const char *name)
@@ -424,6 +424,7 @@ void panel_from_menu(const App *a, const char *name)
     panel_set_open(name, open);
     if (open) step_nav_dock(a, name);
     if (open && strcmp(name, PANEL_KIT_ART) == 0) snprintf(g_pictures_asked, sizeof g_pictures_asked, "%s", a->dir);
+    if (open && strcmp(name, PANEL_KIT_SKY) == 0) snprintf(g_sky_asked, sizeof g_sky_asked, "%s", a->dir);
 }
 
 }   // namespace
@@ -635,7 +636,7 @@ void ui_frame(SDL_Renderer *ren, App *a)
         if (panel_open(PANEL_TRACK_MASKS)) track_masks_panel(a, track_mask_texture(ren, a));
         // showing it is what unpacks the project's art: on the Look step, or once the Window menu asked for it
         if (panel_open(PANEL_KIT_ART) && (strcmp(step_nav_active(a), "Look") == 0 || strcmp(g_pictures_asked, a->dir) == 0)) kit_art_panel(a, kit_art_texture(ren, a));
-        if (panel_open(PANEL_KIT_SKY) && strcmp(step_nav_active(a), "Look") == 0) kit_sky_panel(a);   // the Look step only: showing it writes the project's file
+        if (panel_open(PANEL_KIT_SKY) && (strcmp(step_nav_active(a), "Look") == 0 || strcmp(g_sky_asked, a->dir) == 0)) kit_sky_panel(a);
         if (track_edit_done()) app_track_commit(a);
     } else if (a->kind == APP_KIND_CAR) {   // a car has a dock space of its own: each kind keeps its layout
         const bool masks = a->car.masks_only;   // a masks project keeps a layout of its own: it shows fewer windows
