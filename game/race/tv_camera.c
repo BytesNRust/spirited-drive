@@ -1,4 +1,5 @@
 #include "game/race/tv_camera.h"
+#include "game/race/police_lights.h"
 
 #include <math.h>
 #include <stddef.h>
@@ -103,6 +104,7 @@ enum { TUG_EVERY = 768, TUG_LASTS = 256 };
 #define FOV_WIDE 55.0
 #define COMPANY_NEAR 20.0      /* metres: the whole of it in the frame; none past COMPANY_FAR */
 #define COMPANY_FAR 40.0
+#define CHASE_REACH 150.0    /* metres: a patrol farther behind is not yet part of the picture */
 static const double PAN_OUT[] = { 9, 6 }, FIXED_OUT[] = { 6, 9 }, POST_UP[] = { 3, 6 };
 
 static int seen_from_post(TvNodeAt at, const void *road, const TvGround *ground, Point eye, int32_t node, int32_t post)
@@ -204,13 +206,17 @@ static TvCamera helicopter(TvNodeAt at, const void *road, const TvGround *ground
         const double half = sin(tug * TURN / 2 / TUG_LASTS);
         fov -= TUG * half * half;
     }
-    if (car.company > 0) {
-        const double gap = car.company / METRE;
+    const int32_t with[2] = { car.company, car.patrol };   /* the nearest car and the patrol after it: the wider opening wins */
+    double open = fov;
+    for (int i = 0; i < 2; i++) {
+        if (with[i] <= 0) continue;
+        const double gap = with[i] / METRE;
         const double weight = gap <= COMPANY_NEAR ? 1 : gap >= COMPANY_FAR ? 0 : (COMPANY_FAR - gap) / (COMPANY_FAR - COMPANY_NEAR);
         const double dx = eye.x - centre.x, dy = eye.y - centre.y, dz = eye.z - centre.z;
         const double need = fmin(2 * atan((gap + 3) / sqrt(dx * dx + dy * dy + dz * dz)) * 360 / TURN, FOV_WIDE);
-        if (need > fov) fov += weight * (need - fov);
+        if (need > fov) open = fmax(open, fov + weight * (need - fov));
     }
+    fov = open;
 
     const double ahead = front ? cos(0.55 * place.side + orbit) * away / 6 : 0;   /* the track is drawn from under the eye */
     TvCamera c = looking(eye, aim, car.node + (int32_t)lround(ahead), fov);
@@ -255,6 +261,16 @@ int32_t tv_company_of(const Car *const *cars, int count, const Car *self)
     return best > INT32_MAX ? 0 : (int32_t)best;
 }
 
+int32_t tv_patrol_of(const RaceState *race, const Car *self)
+{
+    const Car *lit[RACE_CARS];
+    int count = 0;
+    for (int i = 0; i < RACE_CARS; i++)
+        if (race->cars[i] != self && police_lights_on(race, race->cars[i])) lit[count++] = race->cars[i];
+    const int32_t gap = tv_company_of(lit, count, self);
+    return gap <= (int32_t)(CHASE_REACH * METRE) ? gap : 0;
+}
+
 TvShot tv_camera_auto(int circuit, int32_t node)
 {
     static const TvShot on_circuit[8] = { TV_SHOT_PAN, TV_SHOT_PAN, TV_SHOT_PAN, TV_SHOT_HELI_SIDE, TV_SHOT_PAN, TV_SHOT_FIXED, TV_SHOT_PAN, TV_SHOT_HELI_FRONT };
@@ -285,9 +301,18 @@ TvShot tv_camera_instead(TvShot shot, int seen, int heli_seen, TvShot before, Tv
     return TV_SHOT_HELI_FRONT;
 }
 
-TvShot tv_camera_director(TvNodeAt at, const void *road, const TvGround *ground, int circuit, int32_t node)
+/* every other stretch of a chase looks back from ahead, past the car to what follows it; never beside a stretch that does so anyway, and the
+ * original's views keep their turns */
+static int shows_the_chase(TvShot planned, int circuit, int32_t node)
 {
-    const TvShot planned = tv_camera_auto(circuit, node);
+    return planned < TV_SHOTS && (post_index(node) & 1) != 0 && post_index(node) > START_STRETCH &&
+           tv_camera_auto(circuit, node - POST_EVERY) != TV_SHOT_HELI_FRONT && tv_camera_auto(circuit, node + POST_EVERY) != TV_SHOT_HELI_FRONT;
+}
+
+TvShot tv_camera_director(TvNodeAt at, const void *road, const TvGround *ground, int circuit, int32_t node, int chased)
+{
+    TvShot planned = tv_camera_auto(circuit, node);
+    if (chased && shows_the_chase(planned, circuit, node)) planned = TV_SHOT_HELI_FRONT;
     if (planned >= TV_SHOTS) return planned;
     const int seen = seen_of(at, road, ground, planned, node);
     if (!hides(seen)) return planned;
