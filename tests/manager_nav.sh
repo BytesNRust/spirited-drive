@@ -85,7 +85,7 @@ at setup_usage page_setup pad:right pad:down pad:right pad:down
 at star_link page_setup pad:right pad:up
 at page_setup page_setup pad:right pad:down pad:left
 # the menu ends in EXIT
-at page_exit page_setup pad:down pad:down pad:down
+at page_exit page_setup pad:down pad:down pad:down pad:down
 # the edition is offered only when there is one besides Standard: without it the middle column ends at the profiles
 rm -r "$work/player/editions"
 at mode_restomod pad:left pad:down pad:down

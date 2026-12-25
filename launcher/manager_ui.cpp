@@ -5,6 +5,7 @@
 
 #include "catalogue_page.h"
 #include "editions_page.h"
+#include "tournaments_page.h"
 #include "help_marker.h"
 #include "imgui.h"
 #include "manager_draw.h"
@@ -21,8 +22,8 @@
 
 namespace {
 
-const char *const NAMES[PAGE_COUNT] = { "Drive", "Setup", "Editions", "Mods", "Catalogue" };
-const char *const PROBES[PAGE_COUNT] = { "page_play", "page_setup", "page_editions", "page_installed", "page_catalogue" };
+const char *const NAMES[PAGE_COUNT] = { "Drive", "Setup", "Editions", "Tournaments", "Mods", "Catalogue" };
+const char *const PROBES[PAGE_COUNT] = { "page_play", "page_setup", "page_editions", "page_tournaments", "page_installed", "page_catalogue" };
 
 // the art is 960 x 640 points: the window the program opens
 const float ART_W = 960.0f, ART_H = 640.0f;
@@ -47,11 +48,11 @@ static float title_scale(float scale)
 // where the menu (and the pages' content) starts: under the header, the gap to it shrinks with the window as the title does
 static float content_top(float scale) { return HEADER_H * scale + (MENU_Y - HEADER_H) * title_scale(scale); }
 
-// the pages the menu has: Editions and Mods stay hidden until they ship, the Catalogue until it is published
+// the pages the menu has: Editions, Tournaments and Mods stay hidden until they ship, the Catalogue until it is published
 bool page_shown(int page)
 {
 #ifndef TNFS_CONTENT_PAGES
-    if (page == PAGE_EDITIONS || page == PAGE_INSTALLED) return false;
+    if (page == PAGE_EDITIONS || page == PAGE_TOURNAMENTS || page == PAGE_INSTALLED) return false;
 #endif
 #ifndef TNFS_CATALOGUE_PAGE
     if (page == PAGE_CATALOGUE) return false;
@@ -343,6 +344,7 @@ void installed_page(Manager *m)
 void page(Manager *m)
 {
     if (m->page == PAGE_EDITIONS && m->shown != PAGE_EDITIONS) editions_model_load(m->model);
+    if (m->page == PAGE_TOURNAMENTS && m->shown != PAGE_TOURNAMENTS) tournaments_model_load(m->tournaments);
     m->shown = m->page;
     ImGui::BeginChild("page", ImVec2(0, 0));
     ImGui::PushFont(manager_font_display(), UI_FONT_TITLE);
@@ -353,6 +355,8 @@ void page(Manager *m)
         editions_page(m->model, m->picked, m->detail.id, detail_width());
         ImGui::SameLine();
         detail_panel(&m->detail);
+    } else if (m->page == PAGE_TOURNAMENTS) {
+        tournaments_page(m->tournaments);
     } else if (m->page == PAGE_INSTALLED) {
         installed_page(m);
     } else if (m->page == PAGE_CATALOGUE) {
