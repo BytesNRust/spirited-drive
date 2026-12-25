@@ -13,6 +13,7 @@
  * run. */
 #include "app_wide_dash.h"
 #include "path_expand.h"
+#include "app_dash_drive.h"
 #include "app.h"
 #include "app_drive_settings.h"
 #include "main_internal.h"
@@ -520,6 +521,7 @@ static int run(App *a, const Options *o)
         }
         uint64_t t = perf_begin();
         app_car_build_poll(a);
+        app_dash_drive_poll(a);
         app_drive_settings_poll();   /* the settings game: its output is taken, its end noticed */
         app_zip_poll(a);
         app_build_poll(a);

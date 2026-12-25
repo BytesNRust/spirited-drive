@@ -21,7 +21,7 @@ const char RACE_LOOK_ON[] = "body_shine=4\ncar_colours=1\ncar_soft_shadow=1\ntex
 
 RaceLook car_race_look_default(void)
 {
-    const RaceLook look = { 1, 1, 1, 1, 2, 0, 0, 0, 0, 0, 0, 0 };
+    const RaceLook look = { 1, 1, 1, 1, 2, 0, 0, 0, 0, 0, 0, 0, 0, 0 };
     return look;
 }
 

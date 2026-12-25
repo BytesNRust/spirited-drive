@@ -18,6 +18,7 @@ extern "C" {
 #include "car_race.h"
 #include "step_nav.h"
 #include "app_sheet.h"
+#include "app_dash_drive.h"
 #include "car_photos.h"
 #include "photo_thumbs.h"
 #include "formats/car_piece.h"
@@ -430,6 +431,59 @@ static CarView field_view(int field)
     return field == CE_ABS || field == CE_TRACTION ? VIEW_HANDLING : field == CE_SOUND_FROM ? VIEW_SOUND : VIEW_CARD;
 }
 
+/* the car's dash view shortcuts (app_dash_drive.h), on the line of the page's (?) so they take no height: one button that drives with the last choice, and the choice behind the button that names it */
+static void dash_drive_row(App *a, bool busy)
+{
+    if (!app_dash_drive_possible(a)) return;
+    app_dash_drive_choice(a);
+    DashDriveChoice &c = a->dash_choice;
+    static const struct { const char *label, *probe; int screen; } SHAPES[] = {
+        { "4:3", "dash_screen_4_3", 1 }, { "16:10", "dash_screen_16_10", 2 }, { "16:9", "dash_screen_16_9", 3 }, { "21:9", "dash_screen_21_9", 4 } };
+    char chosen[64];
+    const char *shape = "";
+    for (int i = 0; i < 4; ++i)
+        if (SHAPES[i].screen == c.screen) shape = SHAPES[i].label;
+    snprintf(chosen, sizeof chosen, "%s%s, %s###dash_options", c.night ? "Night" : "Day", c.rain ? ", rain" : "", shape);
+    ImGui::SameLine();
+    ImGui::BeginDisabled(busy);
+    const bool go = ImGui::SmallButton("Drive in the dash");
+    ui_probe("dash_drive");
+    ImGui::SameLine();
+    if (ImGui::SmallButton(chosen)) ImGui::OpenPopup("dash_choice");
+    ui_probe("dash_options");
+    ImGui::EndDisabled();
+    if (busy) {
+        ImGui::SameLine();
+        if (ImGui::SmallButton("Stop##dash")) app_race_stop(a);
+        ui_probe("dash_stop");
+    }
+    if (go) app_dash_drive(a);
+    if (!ImGui::BeginPopup("dash_choice")) return;
+    if (ImGui::RadioButton("Day##dash", c.night == 0)) c.night = 0;
+    ui_probe("dash_day");
+    ImGui::SameLine();
+    if (ImGui::RadioButton("Night##dash", c.night == 1)) c.night = 1;
+    ui_probe("dash_night");
+    bool rain = c.rain != 0;
+    if (ImGui::Checkbox("Rain (wipers)##dash", &rain)) c.rain = rain;
+    ui_probe("dash_rain");
+    for (int i = 0; i < 4; ++i) {
+        if (i > 0) ImGui::SameLine();
+        if (ImGui::RadioButton(SHAPES[i].label, c.screen == SHAPES[i].screen)) c.screen = SHAPES[i].screen;
+        ui_probe(SHAPES[i].probe);
+    }
+    ImGui::Separator();
+    const bool drive = ImGui::Button("Drive");
+    ui_probe("dash_go");
+    ImGui::SameLine();
+    help_marker("The game starts straight in the car's dash view, in a window of that shape, on the track picked for Drive. A car of your own is built first, so it shows its files as they are now.");
+    if (drive) {
+        app_dash_drive(a);
+        ImGui::CloseCurrentPopup();
+    }
+    ImGui::EndPopup();
+}
+
 void car_panel(App *a)
 {
     if (ImGui::Begin(PANEL_CAR)) {
@@ -454,6 +508,7 @@ void car_panel(App *a)
         if (traffic) help_marker("A traffic or police car has no card, specs, colors or showcase photos in the game: it only wears its masks. Retouch them in Masks (Update masks from PSD) and apply them to the game repo from the Tweak panel; "
                                  "there is nothing to Save here. Drive and In-game photo (Drive) run it as traffic in the City, Coastal or Alpine stages only.");
         else help_marker("File > Save (Cmd+S) writes only mod.ini, and only the lines you changed.\nEvery other line and every other file stays as it is; the showcase photos you add are copied into the folder, and Save removes the copies you took off the list.");
+        dash_drive_row(a, app_race_busy(a) || app_sheet_busy(a) || a->dash_drive_pending != 0);
         if (a->cdisk.card_changed) {   // another program wrote mod.ini while the card has unsaved changes here
             ImGui::TextColored(ImVec4(0.95f, 0.78f, 0.35f, 1.0f), "Changed on disk");
             ImGui::SameLine();

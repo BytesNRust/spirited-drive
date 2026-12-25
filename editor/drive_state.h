@@ -24,6 +24,16 @@ int drive_choice_load(const char *dir, DriveChoice *c);
 /* writes it, making <dir>/studio when needed: 1 when written */
 int drive_choice_save(const char *dir, const DriveChoice *c);
 
+/* the car page's dash view shortcuts (app_dash_drive.h) keep their own last choice, <dir>/studio/dash_drive.ini */
+typedef struct {
+    int night, rain;   /* 1: by night, in the rain */
+    int screen;        /* 1 4:3, 2 16:10, 3 16:9, 4 21:9 (RaceLook screen) */
+} DashDriveChoice;
+
+void dash_drive_choice_default(DashDriveChoice *c);
+int dash_drive_choice_load(const char *dir, DashDriveChoice *c);
+int dash_drive_choice_save(const char *dir, const DashDriveChoice *c);
+
 /* the last part of the folder path `dir`, whichever separator it uses (Windows resolves a path with backslashes) and with or without one at its end */
 void drive_folder_name(const char *dir, char *name, size_t cap);
 

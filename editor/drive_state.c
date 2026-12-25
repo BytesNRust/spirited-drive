@@ -76,6 +76,41 @@ int drive_choice_save(const char *dir, const DriveChoice *c)
     return fclose(f) == 0;
 }
 
+void dash_drive_choice_default(DashDriveChoice *c)
+{
+    memset(c, 0, sizeof *c);
+    c->screen = 3;
+}
+
+int dash_drive_choice_load(const char *dir, DashDriveChoice *c)
+{
+    char path[1100], line[100];
+    if (!path_of(dir, "dash_drive.ini", path, sizeof path)) return 0;
+    FILE *f = fopen(path, "r");
+    if (f == NULL) return 0;
+    while (fgets(line, sizeof line, f) != NULL) {
+        line[strcspn(line, "\r\n")] = '\0';
+        if (strcmp(line, "night=1") == 0) c->night = 1;
+        else if (strcmp(line, "rain=1") == 0) c->rain = 1;
+        else if (strncmp(line, "screen=", 7) == 0 && line[7] >= '1' && line[7] <= '4' && line[8] == '\0') c->screen = line[7] - '0';
+    }
+    fclose(f);
+    return 1;
+}
+
+int dash_drive_choice_save(const char *dir, const DashDriveChoice *c)
+{
+    char path[1100];
+    if (!path_of(dir, "", path, sizeof path)) return 0;
+    path[strlen(path) - 1] = '\0';
+    mkdir(path, 0755);
+    if (!path_of(dir, "dash_drive.ini", path, sizeof path)) return 0;
+    FILE *f = fopen(path, "w");
+    if (f == NULL) return 0;
+    fprintf(f, "night=%d\nrain=%d\nscreen=%d\n", c->night, c->rain, c->screen);
+    return fclose(f) == 0;
+}
+
 int drive_file_hash(const char *path, uint32_t *hash)
 {
     FILE *f = fopen(path, "rb");

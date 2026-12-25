@@ -88,6 +88,7 @@ int app_race_poll(App *a)
 void app_race_stop(App *a)
 {
     if (a->dash.active) a->dash.stop = 1;   /* the window's Stop ends the dash photos too, not only the one in progress */
+    a->dash_drive_pending = 0;   /* a car still being built is not driven when it ends */
     if (app_ab_busy(a)) app_ab_close(a);   /* no half pair */
     car_race_stop(&a->race);
 }

@@ -92,6 +92,31 @@ static void test_long_inherited_word(void)
     car_race_command_free(&c);
 }
 
+/* the car page's dash view shortcuts: a window run that starts at the dash (view kind 0) in the window shape picked, at night and in the rain together when asked */
+static void test_dash_start(void)
+{
+    char *base_env[] = { "HOME=/h", "TNFS_VIEW=1", "TNFS_SCREEN=21:9", "PATH=/bin", NULL };
+    static const char *const SCREENS[] = { "TNFS_SCREEN=4:3", "TNFS_SCREEN=16:10", "TNFS_SCREEN=16:9", "TNFS_SCREEN=21:9" };
+    RaceCommand c;
+    char why[256];
+    for (int i = 0; i < 4; ++i) {
+        RaceSetup s = setup_of("P911", "TR5", 1, 0);
+        s.dash_start = 1, s.screen = i + 1, s.weather = 2;   /* rain */
+        CHECK(car_race_command(&s, base_env, &c, why, sizeof why));
+        CHECK(has_env(&c, "TNFS_VIEW=0") && has_env(&c, SCREENS[i]) && has_env(&c, "TNFS_WEATHER=rain") && has_env(&c, "TNFS_WIPERS=1"));
+        car_race_command_free(&c);
+    }
+    RaceSetup plain = setup_of("P911", "TR5", 0, 0);
+    CHECK(car_race_command(&plain, base_env, &c, why, sizeof why));
+    CHECK(!has_env_key(&c, "TNFS_VIEW") && !has_env_key(&c, "TNFS_SCREEN"));   /* the Drive button's race is as before */
+    car_race_command_free(&c);
+    RaceSetup own = setup_of("P911", "TR5", 0, 0);   /* a car of the workspace, installed as a piece */
+    own.car = NULL, own.project = NULL, own.car_piece = "mycar", own.dash_start = 1, own.screen = 2;
+    CHECK(car_race_command(&own, base_env, &c, why, sizeof why));
+    CHECK(has_env(&c, "TNFS_VIEW=0") && has_env(&c, "TNFS_SCREEN=16:10"));
+    car_race_command_free(&c);
+}
+
 static void test_command(void)
 {
     char *base_env[] = { "HOME=/h", "TNFS_CAR_MASKS=/elsewhere", "TNFS_VIEW=1", "SDL_VIDEO_DRIVER=cocoa", "PATH=/bin", NULL };
@@ -613,7 +638,7 @@ static void test_files_and_temp(void)
     look.scale = 1;   /* the scale alone */
     car_race_look_off(&look, off, sizeof off);
     CHECK(strcmp(off, "640x480") == 0);
-    look = (RaceLook){ 0, 0, 0, 0, 2, 0, 0, 0, 0, 0, 0, 0 };   /* every switch off: each key at 0, none read into another */
+    look = (RaceLook){ 0, 0, 0, 0, 2, 0, 0, 0, 0, 0, 0, 0, 0, 0 };   /* every switch off: each key at 0, none read into another */
     CHECK(car_race_user_files(user, 0, &look, why, sizeof why));
     read_all(path, text, sizeof text);
     CHECK(strstr(text, "body_shine=0\n") != NULL && strstr(text, "car_colours=0\n") != NULL && strstr(text, "car_soft_shadow=0\n") != NULL);
@@ -1334,6 +1359,7 @@ int main(int argc, char **argv)
         test_command();
         test_weather_command();
         test_long_inherited_word();
+        test_dash_start();
         test_installed_track_command();
         test_installed_tracks_scan();
         test_tracks();
