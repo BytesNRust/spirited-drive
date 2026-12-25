@@ -4,6 +4,8 @@
 
 #include "formats/fsh.h"
 
+#include "formats/png.h"
+
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -245,6 +247,20 @@ static void colours(Nfs3Car *car)
     }
 }
 
+/* the traffic's wheels are painted whole on its sides and the disc's wheel part is a black backing, so the wheel drawn over them is clear */
+static int clear_wheel(Nfs3Model *model)
+{
+    PngImage wheel = { 0 };
+    if (png_read(model->wheel, model->wheel_len, &wheel) != PNG_OK) return 0;
+    memset(wheel.pixels, 0, 4 * (size_t)wheel.width * wheel.height);
+    uint8_t *clear = NULL;
+    size_t len = 0;
+    const int ok = png_write_rgba(wheel.pixels, wheel.width, wheel.height, &clear, &len) == PNG_OK;
+    png_free(wheel.pixels);
+    if (ok) png_free(model->wheel), model->wheel = clear, model->wheel_len = len;
+    return ok;
+}
+
 int nfs2_model_make(const Nfs2Geo *geo, const uint8_t *qfs, size_t qfs_len, Nfs3Model *out, ExchangeError *err)
 {
     memset(out, 0, sizeof *out);
@@ -272,6 +288,7 @@ int nfs2_model_make(const Nfs2Geo *geo, const uint8_t *qfs, size_t qfs_len, Nfs3
         add_wheels(car, geo, a, traffic);
         colours(car);
         ok = nfs3_model_make(car, tga, len, 0, NULL, out, err);
+        if (ok && traffic && !clear_wheel(out)) { exchange_fail(err, "out of memory"); nfs3_model_free(out); ok = 0; }
     }
     if (car != NULL) free(car->vertices), free(car->triangles);
     free(car), free(a), free(tga);
