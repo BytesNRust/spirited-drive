@@ -32,9 +32,9 @@ static int road_drivable(App *a)
 
 static void test_drive_again(App *a) { (void)app_test_drive(a); }   // a whole track is built in a thread first
 
-int app_test_drive(App *a)
+/* what every drive of the open track asks before the build */
+static int drive_checks(App *a)
 {
-    char why[APP_MSG];
     const int whole = a->kind == APP_KIND_KIT;
     if (a->kind != APP_KIND_TRACK && !whole) return snprintf(a->status, sizeof a->status, "drive: open a track first"), 0;
     if (car_race_busy(&a->race)) return snprintf(a->status, sizeof a->status, "drive: the game is running already"), 0;
@@ -44,20 +44,45 @@ int app_test_drive(App *a)
         if (!road_drivable(a)) return 0;
     }
     if (!app_check_game(a)) return a->settings_dialog = 1, 0;   /* the first Drive is when Studio asks where the game is: Settings, with why in the status */
-    const ExportCar *car = car_race_menu_car(a->drive_pick);
-    if (car == NULL) return snprintf(a->status, sizeof a->status, "drive: pick a car"), 0;
+    if (car_race_menu_car(a->drive_pick) == NULL) return snprintf(a->status, sizeof a->status, "drive: pick a car"), 0;
     const char *const id = whole ? a->kit_info.id : a->project.id;
     if (!car_race_piece_id_ok(id)) return snprintf(a->status, sizeof a->status, "drive: the id %s has more than letters, digits, - and _", id), 0;
     if (a->export_src.cd[0] == '\0') return snprintf(a->status, sizeof a->status, "drive: the game's files were not found (start the editor with --cd DIR)"), 0;
+    return 1;
+}
+
+int app_test_drive(App *a)
+{
+    char why[APP_MSG];
+    if (!drive_checks(a)) return 0;
+    const int whole = a->kind == APP_KIND_KIT;
+    const char *const id = whole ? a->kit_info.id : a->project.id;
     if (whole) {
         const int b = app_build_async(a, test_drive_again);
         if (b != APP_BUILT) return b == APP_BUILD_STARTED;
     } else if (!app_build(a)) return 0;
-    if (!car_race_start_drive(&a->race, a->game, a->export_src.cd, a->zip, id, car, &a->race_look, why, sizeof why)) {
+    if (!car_race_start_drive(&a->race, a->game, a->export_src.cd, a->zip, id, car_race_menu_car(a->drive_pick), &a->race_look, why, sizeof why)) {
         snprintf(a->status, sizeof a->status, "drive: %s", why);
         return 0;
     }
     snprintf(a->status, sizeof a->status, "drive: installing %s, then the game runs on it: close its window or Stop to end it", id);
+    return 1;
+}
+
+int app_track_drive_here(App *a)
+{
+    char why[APP_MSG];
+    if (a->kind != APP_KIND_TRACK) return snprintf(a->status, sizeof a->status, "drive: open a track first"), 0;
+    if (!drive_checks(a) || !app_build(a)) return 0;
+    app_sync_selection(a);
+    if (a->node < 0) return snprintf(a->status, sizeof a->status, "drive: select a point of the road first"), 0;
+    DrivePieces p = { 0 };
+    p.track_zip = a->zip, p.track_id = a->project.id, p.car = car_race_menu_car(a->drive_pick);
+    p.from_stage = 1, p.from_node = light_drive_kit_node(a->trace.closed, (unsigned)a->node_count, (unsigned)a->node, (unsigned)atoi(a->project.run_off));
+    a->drive_state_dir[0] = '\0';   /* a part of the road: no test of the build */
+    snprintf(a->drive_run_dir, sizeof a->drive_run_dir, "%s", a->dir);
+    if (!car_race_start_pieces(&a->race, a->game, a->export_src.cd, &p, &a->race_look, why, sizeof why)) return snprintf(a->status, sizeof a->status, "drive: %s", why), 0;
+    snprintf(a->status, sizeof a->status, "drive: from node %u: installing, then the game runs: close its window or Stop to end it", p.from_node);
     return 1;
 }
 

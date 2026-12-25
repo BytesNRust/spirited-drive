@@ -2077,6 +2077,8 @@ if(NOT EMSCRIPTEN)
         set_tests_properties(editor_kit_card PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 600)
         add_test(NAME editor_kit_catalogue COMMAND sh ${CMAKE_SOURCE_DIR}/tests/editor_kit_catalogue.sh $<TARGET_FILE:tnfs-track-editor> $<TARGET_FILE:tnfs-studio>)   # Deliver > Catalogue on a clone
         set_tests_properties(editor_kit_catalogue PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 600)
+        add_test(NAME editor_own_drive_here COMMAND sh ${CMAKE_SOURCE_DIR}/tests/editor_own_drive_here.sh $<TARGET_FILE:tnfs-track-editor> $<TARGET_FILE:tnfs-studio>)   # Drive from here on a from-scratch track
+        set_tests_properties(editor_own_drive_here PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 600)
         add_test(NAME editor_kit_scenery COMMAND sh ${CMAKE_SOURCE_DIR}/tests/editor_kit_scenery.sh $<TARGET_FILE:tnfs-track-editor> $<TARGET_FILE:tnfs-studio>)
         set_tests_properties(editor_kit_scenery PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 600)
         add_test(NAME editor_kit_check COMMAND sh ${CMAKE_SOURCE_DIR}/tests/editor_kit_check.sh $<TARGET_FILE:tnfs-track-editor> $<TARGET_FILE:tnfs-studio>)
