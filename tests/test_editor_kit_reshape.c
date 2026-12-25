@@ -2,6 +2,7 @@
 // a place on it maps back to the base road's, a second drag of the same stretch adds to that line, a refused one writes nothing, Undo takes it back.
 // usage: test_editor_kit_reshape KIT
 #include "kit_plan.h"
+#include "kit_points.h"
 #include "kit_reshape.h"
 #include "test.h"
 #include <stdio.h>
@@ -90,6 +91,35 @@ int main(int argc, char **argv)
     CHECK(!kit_reshape_splice(kit, 1, 0, 3, -1, &history, why, sizeof why));   /* the first segment stays */
     CHECK(kit_road_step(&history, 0, why, sizeof why));
     CHECK(strstr(list_text(kit), "cut\t") == NULL);
+    kit_road_history_free(&history);
+
+    /* the road's points (kit_points.h): handles on its nodes, one every 16 and one on the last; a point dragged reshapes between its neighbours */
+    KitPoints points;
+    CHECK(kit_points_load(kit, 1, &points, why, sizeof why));
+    CHECK(points.count > 3 && points.node[0] == 0 && points.node[1] == 16 && points.node[2] == 32 && points.node[points.count - 1] == nodes - 1);
+    for (int i = 1; i < points.count; ++i) CHECK(points.node[i] - points.node[i - 1] >= 2);
+    CHECK(!kit_points_movable(&points, 0) && kit_points_movable(&points, 1) && !kit_points_movable(&points, points.count - 1));
+    CHECK(kit_plan_load(kit, 1, &base, why, sizeof why));
+    CHECK(kit_points_move(kit, 1, 2, 3.0, 0.0, &history, why, sizeof why));
+    CHECK(strstr(list_text(kit), "16\t32\t48\t3\t0\n") != NULL);
+    CHECK(kit_plan_load(kit, 1, &moved, why, sizeof why));
+    CHECK(fabs(moved.centre[32].x - base.centre[32].x - 3.0) < 0.01 && fabs(moved.centre[16].x - base.centre[16].x) < 0.01);
+    CHECK(!kit_points_move(kit, 1, 0, 1.0, 0.0, &history, why, sizeof why) && why[0] != '\0');
+
+    const int count = points.count;
+    CHECK(kit_points_insert(kit, 1, 1, &history, why, sizeof why));   /* a point halfway to the next: the road stays */
+    CHECK(kit_points_load(kit, 1, &points, why, sizeof why));
+    CHECK(points.count == count + 1 && points.node[2] == 24 && points.node[3] == 32);
+    CHECK(kit_plan_load(kit, 1, &moved, why, sizeof why) && fabs(moved.centre[32].x - base.centre[32].x - 3.0) < 0.01);
+    CHECK(kit_points_remove(kit, 1, 2, &history, why, sizeof why));
+    CHECK(kit_points_load(kit, 1, &points, why, sizeof why) && points.count == count && points.node[2] == 32);
+    CHECK(!kit_points_remove(kit, 1, 0, &history, why, sizeof why));
+    CHECK(kit_road_step(&history, 0, why, sizeof why));   /* Undo: the removed point is back */
+    CHECK(kit_points_load(kit, 1, &points, why, sizeof why) && points.count == count + 1);
+    CHECK(kit_road_step(&history, 0, why, sizeof why));
+    CHECK(kit_road_step(&history, 0, why, sizeof why));
+    CHECK(kit_points_load(kit, 1, &points, why, sizeof why) && points.count == count);
+    CHECK(strstr(list_text(kit), "16\t32\t48") == NULL);
     kit_road_history_free(&history);
 
     /* where a node of the tables is on the road the game builds: nodes 100..199 are cut and the 20 before node 60 repeated */
