@@ -60,6 +60,7 @@ void default_layout(ImGuiID dock)
     ImGui::DockBuilderDockWindow(PANEL_PROBLEMS, bottom);
     ImGui::DockBuilderDockWindow(PANEL_LOG, bottom);
     ImGui::DockBuilderDockWindow(PANEL_CHANGES, bottom);   // and Changes: the masks against the game's
+    ImGui::DockBuilderDockWindow(PANEL_FILES, bottom);
     const ImGuiID profile = ImGui::DockBuilderSplitNode(bottom, ImGuiDir_Right, profile_part, nullptr, &bottom);   // the Road profile beside them: Node stays in sight
     ImGui::DockBuilderDockWindow(PANEL_ROAD_KEY, profile);
     ImGui::DockBuilderDockWindow(PANEL_DRIVE, bottom);   // and Test drive's

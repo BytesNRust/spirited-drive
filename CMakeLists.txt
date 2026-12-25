@@ -2183,6 +2183,8 @@ if(NOT EMSCRIPTEN)
         set_tests_properties(editor_car_licence PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 300)
         add_test(NAME editor_files_panel COMMAND sh ${CMAKE_SOURCE_DIR}/tests/editor_files_panel.sh $<TARGET_FILE:tnfs-track-editor> ${CMAKE_SOURCE_DIR})
         set_tests_properties(editor_files_panel PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 600)
+        add_test(NAME editor_own_files COMMAND sh ${CMAKE_SOURCE_DIR}/tests/editor_own_files.sh $<TARGET_FILE:tnfs-track-editor>)   # the Files panel of a from-scratch track
+        set_tests_properties(editor_own_files PROPERTIES TIMEOUT 600)
         add_test(NAME editor_zip_table COMMAND sh ${CMAKE_SOURCE_DIR}/tests/editor_zip_table.sh $<TARGET_FILE:tnfs-track-editor> ${CMAKE_SOURCE_DIR} $<TARGET_FILE:tnfs>)
         set_tests_properties(editor_zip_table PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 600)
         foreach(part a b c d)   # the Model window's flows in four parts side by side: enlarge and the switches, the pictures, the layouts and auto-rotate, the side view and colour changes
