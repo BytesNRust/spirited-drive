@@ -524,6 +524,16 @@ void node_panel(App *a)
             }
             ImGui::Text("shoulder surface: left %s, right %s", a->nodes[n].side[TRACK_GEN_LEFT].tarmac ? "asphalt" : "off-road",
                         a->nodes[n].side[TRACK_GEN_RIGHT].tarmac ? "asphalt" : "off-road");
+            if (car_race_busy(&a->race)) {
+                if (ImGui::Button("Stop drive")) app_race_stop(a);
+                ui_probe("node_drive_stop");
+            } else {
+                ImGui::BeginDisabled(app_install_busy(a) != 0);
+                if (ImGui::Button("Drive from here")) app_track_drive_here(a);
+                ui_probe("node_drive_here");
+                ImGui::EndDisabled();
+                if (ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled)) ImGui::SetTooltip("Run a time trial from this point, with the car of the Drive window");
+            }
             ImGui::Text("to the previous point: %.2f m", track_trace_step(a->nodes, n));
             if (n + 1 < a->node_count) ImGui::Text("to the next point: %.2f m", track_trace_step(a->nodes, n + 1));
             else ImGui::TextDisabled("to the next point: -");
