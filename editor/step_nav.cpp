@@ -88,7 +88,7 @@ void steps_of(const App *a, Steps *out)
         out->add_off("Layout", "The road of an imported track stays as in its file. Its name, description and times of day are changed on the Card step.");
     } else if (a->kind == APP_KIND_KIT) {
         out->kind = "kit";
-        out->add("Card", 2, 0, { PANEL_KIT, PANEL_LIVE });
+        out->add("Card", 2, 0, { PANEL_KIT, PANEL_LIVE, PANEL_DRIVE });
         out->step[out->count - 1].front = PANEL_KIT;
         out->add_off("Layout", "A whole copy's road is reshaped and its walls and shoulders edited on the Card step, its objects on the Scenery step.");
         out->add("Scenery", 2, 1, { PANEL_KIT, PANEL_LIVE, PANEL_SCENERY });

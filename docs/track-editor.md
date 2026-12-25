@@ -420,7 +420,7 @@ builds the track, installs it into a scratch player folder and drives the stage 
 
 ## Drive: the Drive window
 
-The **Drive** window (a tab beside Problems) runs the game on the open track. **Drive** builds the piece (as Build does), installs it into a
+The **Drive** window (a tab beside Problems; on a whole cloned track, on its Card step) runs the game on the open track. **Drive** builds the piece (as Build does), installs it into a
 scratch player folder of its own (never yours: your player folder and its `mods/` are not touched), and starts the game in its window on the piece as a time
 trial. **Stop**, or closing the game's window, ends it; the scratch folder goes with it.
 
