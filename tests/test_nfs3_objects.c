@@ -2,8 +2,10 @@
 /* A Need for Speed III track's objects as the shapes and placements a stage is dressed with (formats/nfs3_objects.h). */
 #include "formats/nfs3_objects.h"
 
+#include "formats/nfs2_pick.h"
 #include "test.h"
 
+#include <math.h>
 #include <string.h>
 
 /* a quad across x (a wall along the road: dx 0) or lying flat (dy 0) */
@@ -18,7 +20,7 @@ static void quad(Nfs3Quad *q, float x, float y, float z, float dx, float dy, flo
 static void test_faces(void)
 {
     Nfs3Texture texture = { .bitmap = 3, .uv = { 0, 0, 1, 0, 1, 1, 0, 1 } };
-    Nfs3Quad quads[9] = {0};
+    Nfs3Quad quads[11] = {0};
     quad(&quads[0], -4, 0, 0, 8, 0, 8);      /* the road */
     quad(&quads[1], -4, 6, 0, 8, 0, 8);      /* a roof, two faces */
     quad(&quads[2], -4, 6, 8, 8, 0, 8);
@@ -27,25 +29,42 @@ static void test_faces(void)
     quad(&quads[5], 24, 0, 0, 0, 18, 8);     /* a forest's wall */
     quad(&quads[6], 5, 0, 0, 0, 3, 8);       /* by the verge: the fence's or the ground's business */
     quad(&quads[7], 20, 0, 16, 0, 5, 8);     /* the dressing took it */
-    quad(&quads[8], 20, 0, 96, 0, 5, 8);     /* alone: a flat picture would turn to face the road */
-    static const uint8_t TAKEN[9] = { [7] = 1 };
-    static const double ROAD[5][3] = { { 0, 0, 0 }, { 0, 0, 6 }, { 0, 0, 12 }, { 0, 0, 18 }, { 0, 0, 24 } };
-    const Nfs3Frd frd = { .quads = quads, .quad_count = 9, .textures = &texture, .texture_count = 1 };
+    quad(&quads[8], 20, 0, 600, 0, 5, 8);    /* alone: a flat picture would turn to face the road */
+    quad(&quads[9], 20, 0, 300, 0, 5, 8);    /* a second field, far up the road */
+    quad(&quads[10], 20, 0, 340, 0, 5, 8);
+    static const uint8_t TAKEN[11] = { [7] = 1 };
+    static double road[120][3];
+    for (int i = 0; i < 120; ++i) road[i][2] = 6.0 * i;
+    const Nfs3Frd frd = { .quads = quads, .quad_count = 11, .textures = &texture, .texture_count = 1 };
 
     Nfs2Objects o = {0};
     ExchangeError err = {{0}};
-    CHECK(nfs3_objects_faces(&frd, TAKEN, ROAD, 5, &o, &err));
-    CHECK(o.shape_count == 2 && o.placement_count == 2);
-    int roofs = 0, rows = 0;
-    for (int i = 0; i < o.placement_count; ++i) {
-        const Nfs2Placement *at = &o.placements[i];
-        const Nfs2Shape *s = &o.shapes[at->shape];
-        CHECK(s->polygon_count == 2 && s->vertex_count == 8 && s->polygons[0].back == s->polygons[0].texture);
-        const double x = at->position[0] + s->vertices[0][0], y = at->position[1] + s->vertices[0][1];
-        roofs += y == 6;
-        rows += x == 20;
+    CHECK(nfs3_objects_faces(&frd, TAKEN, (const double (*)[3])road, 120, &o, &err));
+    /* one shape for a stretch of road, its roof and its rows together: the kinds a track may hold are few */
+    CHECK_EQ_INT(o.shape_count, 2);
+    CHECK_EQ_INT(o.placement_count, 2);
+    if (o.placement_count != 2) { nfs2_objects_free(&o); return; }
+    const Nfs2Shape *near = &o.shapes[o.placements[0].shape], *far = &o.shapes[o.placements[1].shape];
+    CHECK(near->polygon_count == 4 && near->vertex_count == 16 && near->polygons[0].back == near->polygons[0].texture);
+    CHECK_EQ_INT(far->polygon_count, 2);
+    int roof = 0, row = 0;
+    for (int v = 0; v < near->vertex_count; v += 4) {
+        roof += o.placements[0].position[1] + near->vertices[v][1] == 6;
+        row += o.placements[0].position[0] + near->vertices[v][0] == 20;
     }
-    CHECK(roofs == 1 && rows == 1);
+    CHECK(roof == 2 && row == 2);
+    /* a shape is drawn from its node on: the last one its faces reach, or it would vanish while half of it is ahead */
+    CHECK_EQ_INT(o.placements[0].anchor, 1 + 2);
+    CHECK_EQ_INT(o.placements[1].anchor, 1 + 57);
+    /* and it stands at that end: the race drops a whole model whose own place is behind the car */
+    for (int i = 0; i < 2; ++i) CHECK(fabs(o.placements[i].position[2] - road[o.placements[i].anchor - 1][2]) <= 6);
+    Nfs2Pick pick = {0};
+    CHECK(nfs2_join(&o, &err));
+    CHECK_EQ_INT(o.placement_count, 2);
+    CHECK(nfs2_pick(&o, (const double (*)[3])road, 120, 8, 8, &pick, &err));
+    CHECK_EQ_INT(pick.chosen_count, 2);
+    for (int i = 0; i < pick.chosen_count; ++i) CHECK_EQ_INT(pick.chosen[i].node, o.placements[pick.chosen[i].placement].anchor - 1);
+    nfs2_pick_free(&pick);
     nfs2_objects_free(&o);
 }
 

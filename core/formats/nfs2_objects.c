@@ -104,6 +104,7 @@ static int add_placement(Nfs2Objects *o, const uint8_t *position, int shape)
     if (p == NULL) return 0;
     for (int k = 0; k < 3; ++k) p->position[k] = (int32_t)u32(position + 4 * k) / 65536.0;
     p->shape = shape;
+    p->anchor = 0;
     ++o->placement_count;
     return 1;
 }
