@@ -17,6 +17,7 @@
 #include "ui_probe.h"
 
 #include <SDL3/SDL.h>
+#include <cfloat>
 
 namespace {
 
@@ -34,7 +35,7 @@ const float PANEL_GAP = 16.0f, PANEL_SHADE = 0.72f;
 const float MENU_W = 216.0f, MENU_Y = 168.0f, MENU_ROW = 40.0f, MENU_STEP = 50.0f, LEFT = 16.0f, MENU_IN = 8.0f;
 const ImU32 BAR = IM_COL32(0xF8, 0xC8, 0x00, 255), ON_BAR = IM_COL32(0x50, 0, 0, 255);
 const ImU32 LINE = IM_COL32(0x70, 0x30, 0x28, 255);
-const float PLAY_HEADING = 64.0f, MENU_PT = 27.0f;   // every page's title is the same size
+const float PLAY_HEADING = 64.0f, MENU_PT = 27.0f;   // every page's title is the same size, but a name wider than the menu (page_title)
 
 // the title keeps its size relative to the page: it shrinks with the window as the pages' own text does
 static float title_scale(float scale)
@@ -119,10 +120,14 @@ void page_title(Manager *m, float scale)
     for (char *c = title; *c != '\0'; ++c) *c = static_cast<char>(SDL_toupper(*c));
     ImDrawList *const d = ImGui::GetWindowDrawList();
     ImFont *const font = manager_font_display();
-    const float size = PLAY_HEADING * title_scale(scale), shadow = shadow_of(size / scale) * scale;
-    const ImVec2 view = ImGui::GetMainViewport()->WorkPos, at(view.x + (LEFT - 3) * scale, view.y + (HEADER_H + 3) * scale);
+    const float full = PLAY_HEADING * title_scale(scale), left = (LEFT - 3) * scale;
+    // a name wider than the menu's column shrinks to it: the page's panel would cover its end. It stands on the same line as the others.
+    const float room = MENU_W * menu_factor() * scale - left - shadow_of(full / scale) * scale;
+    const float size = SDL_min(full, SDL_floorf(full * room / font->CalcTextSizeA(full, FLT_MAX, 0.0f, title).x)), shadow = shadow_of(size / scale) * scale;
+    const ImVec2 view = ImGui::GetMainViewport()->WorkPos, at(view.x + left, view.y + (HEADER_H + 3) * scale + full - size);
     d->AddText(font, size, ImVec2(at.x + shadow, at.y + shadow), SHADOW, title);
     d->AddText(font, size, at, CREAM, title);
+    ui_probe_rect("heading", at.x, at.y, font->CalcTextSizeA(size, FLT_MAX, 0.0f, title).x + shadow, size);
 }
 
 const float DETAIL_CHARS = 32.0f;
@@ -494,6 +499,7 @@ void manager_ui_frame(Manager *m)
         ImGui::PopStyleColor();
         page(m);
         ImGui::EndChild();
+        ui_probe("body");
     }
     nav_end();
     ImGui::End();

@@ -46,8 +46,9 @@ static int command(uint32_t max, int seconds, CatalogueCurl *out)
 #endif
     SDL_snprintf(out->size, sizeof out->size, "%u", (unsigned)max);
     SDL_snprintf(out->time, sizeof out->time, "%d", seconds);
+    /* HTTP/1.1: over HTTP/2 macOS's curl 8.7.1 ends a 404 under -f with 56 (a receive error), not 22 (an HTTP error), and the reason shown is wrong. */
     /* -q first: no .curlrc of the player's. A release asset answers with a redirect, followed over the same protocol only. */
-    const char *const argv[] = { out->curl, "-q", "-s", "-f", "-L", "--max-redirs", "5", "--proto", PROTOCOL, "--proto-redir", PROTOCOL,
+    const char *const argv[] = { out->curl, "-q", "-s", "-f", "--http1.1", "-L", "--max-redirs", "5", "--proto", PROTOCOL, "--proto-redir", PROTOCOL,
 #ifdef TNFS_CATALOGUE_TEST
                                  "--noproxy", "*",
 #endif

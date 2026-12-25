@@ -3516,6 +3516,11 @@ if(NOT EMSCRIPTEN)
             set_tests_properties(editor_import_race PROPERTIES TIMEOUT 300)
             add_test(NAME editor_e2e_kit COMMAND sh ${CMAKE_SOURCE_DIR}/tests/editor_e2e_kit.sh $<TARGET_FILE:tnfs-track-editor> $<TARGET_FILE:tnfs> ${CMAKE_SOURCE_DIR}/original ${CMAKE_SOURCE_DIR}/data $<TARGET_FILE:tnfs-studio>)
             set_tests_properties(editor_e2e_kit PROPERTIES TIMEOUT 300)
+            if(TARGET tnfs-launcher-catalogue AND Python3_FOUND)   # a car from the Studio through the catalogue to the race: installed, updated, withdrawn
+                add_test(NAME manager_catalogue_drive COMMAND ${Python3_EXECUTABLE} -B ${CMAKE_SOURCE_DIR}/tests/manager_catalogue_drive.py $<TARGET_FILE:tnfs-launcher-catalogue>
+                    $<TARGET_FILE:catalogue_sign> $<TARGET_FILE:catalogue_index> $<TARGET_FILE:tnfs> $<TARGET_FILE:tnfs-track-editor> ${CMAKE_SOURCE_DIR})
+                set_tests_properties(manager_catalogue_drive PROPERTIES TIMEOUT 600 SKIP_RETURN_CODE 77)
+            endif()
             add_test(NAME editor_kit_drive COMMAND sh ${CMAKE_SOURCE_DIR}/tests/editor_kit_drive.sh $<TARGET_FILE:tnfs-track-editor> $<TARGET_FILE:tnfs> ${CMAKE_SOURCE_DIR}/original ${CMAKE_SOURCE_DIR}/data $<TARGET_FILE:tnfs-studio>)   # Drive from a kit's Light step: the stage shown, raced by the real game
             set_tests_properties(editor_kit_drive PROPERTIES TIMEOUT 600 SKIP_RETURN_CODE 77)
             add_test(NAME editor_track_ab COMMAND sh ${CMAKE_SOURCE_DIR}/tests/editor_track_ab.sh $<TARGET_FILE:tnfs-track-editor> $<TARGET_FILE:tnfs> ${CMAKE_SOURCE_DIR}/original ${CMAKE_SOURCE_DIR}/data $<TARGET_FILE:tnfs-studio>)   # a whole track's A/B with the original: both photos at the picked node, real game
@@ -4704,7 +4709,7 @@ set(TNFS_SKIP_TESTS light_rows_game
     lunar_menus_race lunar_menus_pause lunar_menus_best_times edition_menus_menus edition_menus_modes edition_menus_race edition_menus_trackrace track_menus_central track_menus_race track_menus_card track_menus_page track_menus_best_times track_menus_reverse track_menus_mirror
     track_piece_run car_own_behaviour popup_headlights_game track_new track_piece_drive track_piece_drive_names race_field_settings replay_police pause_map_added editor_e2e_track_a editor_e2e_track_b editor_e2e_car_a editor_e2e_car_b editor_copy_originals editor_tweak_list
     editor_tweak_pack editor_tweak_flows_a editor_tweak_flows_b editor_first_start_flow editor_tweak_game_data editor_original_psd_newer editor_e2e_diablo editor_traffic_car_panel_axxess editor_traffic_car_panel_copmust editor_real_workspace
-    editor_e2e_cockpit editor_e2e_kit editor_import_race car_new car_card model_build mod_install_game_cars mod_install_game_tweak mod_install_game_before mod_install_game_tri mod_install_game_stock
+    editor_e2e_cockpit editor_e2e_kit manager_catalogue_drive editor_import_race car_new car_card model_build mod_install_game_cars mod_install_game_tweak mod_install_game_before mod_install_game_tri mod_install_game_stock
     car_import_game car_resize_game car_texture_game car_kit_cli car_export_kits migration_acceptance reference_mod car_mask_psd track_mask_psd track_starter_psds dash_mask_psd
     dash_psd_update dash_color_draft spirited_logo spirited_icon replay_conditions_cd replay_conditions_recorded replay_conditions_extras replay_conditions_extras_old replay_conditions_mode_old
     replay_conditions_mode_recorded replay_conditions_mode_grip replay_window_resizes_stock_to_restomod replay_window_resizes_same_shape
