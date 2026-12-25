@@ -590,7 +590,8 @@ void drive_end(void)
      * which the menus' race puts back over the image (00427ae0) */
     if (drive_menus_on && drive_menus.game_state != NULL) track_viewer_options_to_settings(drive_menus.game_state + GAME_KEPT_OPTIONS);
     port_out("race over (%d):", drive_sim.race.end_request);
-    for (int i = 0, place = 0; i < drive_sim.count; i++) {  /* the racers only, not the traffic or police */
+    const int order_slots = (int)(sizeof drive_sim.race.results_order / sizeof drive_sim.race.results_order[0]);
+    for (int i = 0, place = 0; i < drive_sim.count && i < order_slots; i++) {  /* the racers only, not the traffic or police */
         const int slot = drive_sim.race.results_order[i];
         if (slot >= drive_sim.race.racers) continue;
         const Car *c = slot >= 0 ? drive_sim.race.cars[slot] : NULL;
