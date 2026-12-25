@@ -76,6 +76,7 @@ typedef struct {
     void (*results_45aa34)(void *ctx);                              /* 0045aa34 */
     void (*end_443be0)(void *ctx);                                  /* 00443be0 */
     void (*phase)(void *ctx, const char *name);                     /* port (TNFS_FRAME_STATS): a phase of the setup is done; NULL: no stats */
+    void (*events)(void *ctx);                                      /* port: the window's messages while a replay seeks; NULL: none */
 } RaceRunOps;
 
 typedef struct {

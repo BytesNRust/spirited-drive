@@ -222,6 +222,15 @@ static void run_service(void *ctx)
     else platform_sleep_ms(DRIVE_IDLE_MS);
 }
 
+/* port: the window's messages alone, without run_service's clock and frames: the seek is not to be paced */
+static void run_events(void *ctx)
+{
+    DriveRun *r = ctx;
+    if (r->headless_ticks > 0) return;
+    if (!platform_poll_events()) r->quit = 1, r->w->running = 0;
+    else if (platform_close_asked()) close_asked(r);
+}
+
 static void run_screen_mode(void *ctx, int32_t w, int32_t h, int32_t bits) { (void)ctx, (void)w, (void)h, (void)bits; }
 static int32_t run_net_wait(void *ctx, int32_t kind) { (void)ctx; return drive_link_on ? drive_link.wait(kind) : 1; }
 static void run_clip(void *ctx, int32_t l, int32_t r, int32_t t, int32_t b) { (void)ctx, (void)l, (void)r, (void)t, (void)b; }
@@ -769,7 +778,7 @@ static const RaceRunOps *drive_run_ops(void)
         run_none,
         run_none, run_wait_screen, run_laps, run_tick, run_none, run_stand_in_start, run_frame, run_draw, run_forces_off, run_none, run_none,
         run_none, run_none, run_none, run_none, run_none, run_none, run_none, run_none, run_none, run_sound_end,
-        NULL };
+        NULL, run_events };
     return &ops;
 }
 

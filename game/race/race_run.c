@@ -245,7 +245,12 @@ static void pass(const RaceRunOps *ops, RaceState *race, RaceRunWords *w)
             held_slow(ops, race, w);
     } else if (race->phase == PHASE_OVER) {
         if (behind <= BEHIND) w->unknown_4fcdac = 0;
-        while (race->phase == PHASE_OVER) ops->frame(ops->ctx, 0);
+        while (race->phase == PHASE_OVER) {
+            /* port: the original's window thread runs beside this loop; without the messages a mouse button let go while the replay
+             * seeks reads down for ever, and «Done» held starts the seek again each time (#1229) */
+            if (ops->events != NULL) ops->events(ops->ctx);
+            ops->frame(ops->ctx, 0);
+        }
     } else {
         racing(ops, race, w);
     }
