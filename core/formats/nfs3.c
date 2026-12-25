@@ -91,6 +91,7 @@ static int parse(const uint8_t *data, size_t size, Nfs3Car *car, ExchangeError *
     if (v == NULL || n == NULL || t == NULL) { exchange_fail(err, "car.fce: cut short, a table runs past its end"); return 0; }
     car->n_vertices = (int)vertices, car->n_triangles = (int)triangles, car->n_parts = (int)parts, car->n_dummies = (int)dummies, car->n_colours = (int)primary;
     car->high_stakes = high_stakes;
+    car->tga_mark_wrong = !high_stakes;   /* NFS III never reads the mark, and some of its cars carry it over rows stored bottom first */
     car->vertices = malloc(vertices * sizeof *car->vertices);
     car->normals = malloc(vertices * sizeof *car->normals);
     car->triangles = malloc(triangles * sizeof *car->triangles);

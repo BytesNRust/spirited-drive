@@ -337,6 +337,7 @@ static void nfs3_rows_marked_top_first(const uint8_t *plain, size_t len)
     uint8_t tga[18 + 64];
     memcpy(tga, plain, len);
     make_car();
+    car.tga_mark_wrong = 1;   /* as nfs3_fce_read sets for an FCE3 */
     Nfs3Model as_marked, unmarked;
     ExchangeError err = { { 0 } };
     CHECK(nfs3_model_make(&car, tga, len, 1.9, NULL, &unmarked, &err));

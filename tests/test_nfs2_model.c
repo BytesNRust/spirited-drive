@@ -138,6 +138,14 @@ static void test_model(void)
     PngImage picture = { 0 };
     CHECK(png_read(m.png, m.png_len, &picture) == PNG_OK);
     CHECK(picture.width >= 4 && picture.width <= 512 && picture.height >= 2 && picture.height <= 512);
+    /* the right way up: a001's clear corner is its top left one, with red to its right and below it */
+    int upright = 0;
+    for (size_t y = 0; y + 1 < picture.height; y++)
+        for (size_t x = 0; x + 1 < picture.width; x++) {
+            const uint8_t *at = picture.pixels + 4 * (y * picture.width + x), *right = at + 4, *below = at + 4 * picture.width;
+            upright += at[3] == 0 && right[3] != 0 && right[0] == 0xA0 && below[3] != 0 && below[0] == 0xA0;
+        }
+    CHECK(upright > 0);
     png_free(picture.pixels);
     CHECK(m.paints[0] != '\0');   /* colours to choose */
     CHECK(m.mask != NULL && m.wheel != NULL);
