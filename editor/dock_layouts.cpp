@@ -169,6 +169,7 @@ void kit_layout(ImGuiID dock)
     ImGui::DockBuilderDockWindow(PANEL_GAMEPLAY, top);
     ImGui::DockBuilderDockWindow(PANEL_PROBLEMS, below);
     ImGui::DockBuilderDockWindow(PANEL_LOG, below);
+    ImGui::DockBuilderDockWindow(PANEL_DRIVE, below);
     ImGui::DockBuilderDockWindow(PANEL_CHANGES, below);
     ImGui::DockBuilderDockWindow(PANEL_FILES, below);
     ImGui::DockBuilderFinish(dock);

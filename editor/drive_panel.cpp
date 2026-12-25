@@ -79,6 +79,7 @@ void drive_panel(App *a)
             if (!app_test_drive(a)) snprintf(refused, sizeof refused, "%s", a->status);
             snprintf(refused_dir, sizeof refused_dir, "%s", a->dir);
         }
+        ui_probe("drive_panel_go");
         ImGui::EndDisabled();
         ImGui::SameLine();
         ImGui::BeginDisabled(!busy);
