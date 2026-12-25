@@ -28,21 +28,19 @@ static int dial_of(const int p[6], int value, double hundred, CockpitDial *out)
     return 1;
 }
 
-static int speedo_of(const char *text, DashSpec *out)
+static int speedo_of(const char *text, DashPoints *out)
 {
-    int p[6], value, end = 0;
+    int *p = out->speedo, end = 0;
     char unit[4];
-    if (sscanf(text, "%d %d %d %d %d %d %d %3s %n", &p[0], &p[1], &p[2], &p[3], &p[4], &p[5], &value, unit, &end) != 8 || text[end] != '\0') return 0;
-    const int mph = strcmp(unit, "mph") == 0;
-    if (!mph && strcmp(unit, "kmh") != 0) return 0;
-    return dial_of(p, value, mph ? 100.0 / 1.609344 : 100.0, &out->speedo);
+    if (sscanf(text, "%d %d %d %d %d %d %d %3s %n", &p[0], &p[1], &p[2], &p[3], &p[4], &p[5], &out->speed, unit, &end) != 8 || text[end] != '\0') return 0;
+    out->kmh = strcmp(unit, "kmh") == 0;
+    return out->kmh || strcmp(unit, "mph") == 0;
 }
 
-static int tach_of(const char *text, DashSpec *out)
+static int tach_of(const char *text, DashPoints *out)
 {
-    int p[6], value, end = 0;
-    if (sscanf(text, "%d %d %d %d %d %d %d %n", &p[0], &p[1], &p[2], &p[3], &p[4], &p[5], &value, &end) != 7 || text[end] != '\0') return 0;
-    return dial_of(p, value, 1000.0, &out->tach);
+    int *p = out->tach, end = 0;
+    return sscanf(text, "%d %d %d %d %d %d %d %n", &p[0], &p[1], &p[2], &p[3], &p[4], &p[5], &out->rpm, &end) == 7 && text[end] == '\0';
 }
 
 static int numbers_of(const char *text, int count, int *out)
@@ -52,17 +50,16 @@ static int numbers_of(const char *text, int count, int *out)
     return *text == '\0';
 }
 
+static double hundred_of(int kmh) { return kmh ? 100.0 : 100.0 / 1.609344; }
+
 /* 1 the line's key took its value */
-static int take(const char *key, const char *value, DashSpec *out, int *seen)
+static int take(const char *key, const char *value, DashPoints *out, int *seen)
 {
-    if (strcmp(key, "speedo") == 0) return *seen |= SPEEDO, speedo_of(value, out);
-    if (strcmp(key, "tach") == 0) return *seen |= TACH, tach_of(value, out);
-    if (strcmp(key, "wheel") == 0) {
-        int at[2];
-        if (!numbers_of(value, 2, at)) return 0;
-        out->wheel_x = at[0], out->wheel_y = at[1];
-        return *seen |= WHEEL, 1;
-    }
+    DashSpec made;
+    if (strcmp(key, "speedo") == 0)
+        return *seen |= SPEEDO, speedo_of(value, out) && dial_of(out->speedo, out->speed, hundred_of(out->kmh), &made.speedo);
+    if (strcmp(key, "tach") == 0) return *seen |= TACH, tach_of(value, out) && dial_of(out->tach, out->rpm, 1000.0, &made.tach);
+    if (strcmp(key, "wheel") == 0) return *seen |= WHEEL, numbers_of(value, 2, out->wheel);
     if (strcmp(key, "mirror") == 0) return out->has_mirror = 1, numbers_of(value, 4, out->mirror);
     if (strcmp(key, "lever") == 0) {
         out->donor_lever = strcmp(value, "donor") == 0;
@@ -71,7 +68,25 @@ static int take(const char *key, const char *value, DashSpec *out, int *seen)
     return 0;
 }
 
-int dash_spec_read(const char *text, size_t len, DashSpec *out, ExchangeError *err)
+void dash_points_default(DashPoints *out)
+{
+    *out = (DashPoints){ .speedo = { 200, 330, 150, 330, 250, 330 }, .speed = 200,
+                         .tach = { 440, 330, 405, 365, 475, 365 }, .rpm = 8000,
+                         .wheel = { 320, 420 }, .has_mirror = 1, .mirror = { 260, 24, 380, 64 } };
+}
+
+size_t dash_points_write(const DashPoints *p, char *out, size_t cap)
+{
+    char mirror[64] = "";
+    if (p->has_mirror) snprintf(mirror, sizeof mirror, "mirror = %d %d %d %d\n", p->mirror[0], p->mirror[1], p->mirror[2], p->mirror[3]);
+    const int *s = p->speedo, *t = p->tach;
+    const int n = snprintf(out, cap, "speedo = %d %d %d %d %d %d %d %s\ntach = %d %d %d %d %d %d %d\nwheel = %d %d\n%slever = %s\n",
+                           s[0], s[1], s[2], s[3], s[4], s[5], p->speed, p->kmh ? "kmh" : "mph", t[0], t[1], t[2], t[3], t[4], t[5], p->rpm,
+                           p->wheel[0], p->wheel[1], mirror, p->donor_lever ? "donor" : "none");
+    return n > 0 && (size_t)n < cap ? (size_t)n : 0;
+}
+
+int dash_points_read(const char *text, size_t len, DashPoints *out, ExchangeError *err)
 {
     memset(out, 0, sizeof *out);
     int seen = 0;
@@ -93,5 +108,16 @@ int dash_spec_read(const char *text, size_t len, DashSpec *out, ExchangeError *e
     if (!(seen & SPEEDO)) return exchange_fail(err, "no speedo line"), 0;
     if (!(seen & TACH)) return exchange_fail(err, "no tach line"), 0;
     if (!(seen & WHEEL)) return exchange_fail(err, "no wheel line"), 0;
+    return 1;
+}
+
+int dash_spec_read(const char *text, size_t len, DashSpec *out, ExchangeError *err)
+{
+    DashPoints p;
+    if (!dash_points_read(text, len, &p, err)) return 0;
+    *out = (DashSpec){ .wheel_x = p.wheel[0], .wheel_y = p.wheel[1], .has_mirror = p.has_mirror,
+                       .mirror = { p.mirror[0], p.mirror[1], p.mirror[2], p.mirror[3] }, .donor_lever = p.donor_lever };
+    dial_of(p.speedo, p.speed, hundred_of(p.kmh), &out->speedo);
+    dial_of(p.tach, p.rpm, 1000.0, &out->tach);
     return 1;
 }

@@ -75,6 +75,43 @@ static void what_cannot_be_built_is_refused_with_its_line(void)
     }
 }
 
+static void the_points_are_written_as_they_are_read(void)
+{
+    DashPoints p, again;
+    ExchangeError err;
+    char text[512];
+    dash_points_default(&p);
+    size_t n = dash_points_write(&p, text, sizeof text);
+    CHECK(n > 0 && n < sizeof text);
+    CHECK_EQ_INT(dash_points_read(text, n, &again, &err), 1);
+    CHECK(memcmp(&p, &again, sizeof p) == 0);
+    p.kmh = 1, p.speed = 260, p.rpm = 9000, p.has_mirror = 0, p.donor_lever = 1, p.speedo[2] = 7;
+    n = dash_points_write(&p, text, sizeof text);
+    CHECK_EQ_INT(dash_points_read(text, n, &again, &err), 1);
+    CHECK_EQ_INT(again.speedo[2], 7);
+    CHECK_EQ_INT(again.speed, 260);
+    CHECK_EQ_INT(again.kmh, 1);
+    CHECK_EQ_INT(again.rpm, 9000);
+    CHECK_EQ_INT(again.has_mirror, 0);
+    CHECK_EQ_INT(again.donor_lever, 1);
+    CHECK_EQ_INT((int)dash_points_write(&p, text, 8), 0);   /* it does not fit */
+}
+
+/* what the window starts from builds: inside the picture, with a mirror */
+static void the_start_is_a_dashboard(void)
+{
+    DashPoints p;
+    DashSpec s;
+    ExchangeError err;
+    char text[512];
+    dash_points_default(&p);
+    const size_t n = dash_points_write(&p, text, sizeof text);
+    CHECK_EQ_INT(dash_spec_read(text, n, &s, &err), 1);
+    CHECK_EQ_INT(s.has_mirror, 1);
+    CHECK(s.speedo.radius > 0 && s.speedo.x - s.speedo.radius > 0 && s.speedo.y + s.speedo.radius < 480);
+    CHECK(s.tach.radius > 0 && s.tach.x + s.tach.radius < 640);
+}
+
 static int file_write(const char *dir, const char *name, const void *bytes, size_t len)
 {
     char path[1400];
@@ -119,5 +156,7 @@ int main(int argc, char **argv)
     the_dials_are_read_from_their_painted_points();
     the_mirror_the_lever_and_kmh_are_taken();
     what_cannot_be_built_is_refused_with_its_line();
+    the_points_are_written_as_they_are_read();
+    the_start_is_a_dashboard();
     return TEST_REPORT();
 }
