@@ -249,17 +249,13 @@ static uint8_t *wheel_picture(const Nfs3Car *car, const Nfs3Part *p, int w, cons
     return png;
 }
 
-/* 1 when the triangle faces sideways at a flank of the car, not wholly behind the rear axle (`axle`, where the spoilers' fins are): with the
- * glass opaque only its outside is ever seen, and the back the disc also asks for would be drawn through the near flank (there is no depth
- * buffer) */
-static int flank(const Nfs3Car *car, const Nfs3Part *b, const Nfs3Triangle *tri, float axle)
+/* 1 when the triangle is out at a flank of the car, not wholly behind the rear wheels (`tail`, where the spoilers' fins are): with the glass
+ * opaque only its outside is ever seen, and the back the disc also asks for would be drawn through the near flank (there is no depth buffer) */
+static int flank(const Nfs3Car *car, const Nfs3Part *b, const Nfs3Triangle *tri, float tail)
 {
     const float *p = car->vertices[b->first_vertex + tri->v[0]], *q = car->vertices[b->first_vertex + tri->v[1]], *r = car->vertices[b->first_vertex + tri->v[2]];
-    const float a[3] = { q[0] - p[0], q[1] - p[1], q[2] - p[2] }, c[3] = { r[0] - p[0], r[1] - p[1], r[2] - p[2] };
-    const float n[3] = { a[1] * c[2] - a[2] * c[1], a[2] * c[0] - a[0] * c[2], a[0] * c[1] - a[1] * c[0] };
     const float x = (p[0] + q[0] + r[0]) / 3 + b->centre[0];
-    const float front = fmaxf(p[2], fmaxf(q[2], r[2])) + b->centre[2];
-    return front > axle && n[0] * n[0] > n[1] * n[1] && n[0] * n[0] > n[2] * n[2] && (x > 0.4f || x < -0.4f);
+    return fmaxf(p[2], fmaxf(q[2], r[2])) + b->centre[2] > tail && (x > 0.4f || x < -0.4f);
 }
 
 /* the body's triangles of one kind: `two` the double-sided ones (both ways), `windows` the glass's ones or the rest. A double-sided window stays
@@ -279,7 +275,7 @@ static void triangles_of(Text *t, const Nfs3Car *car, const Level *l, const int 
                 else if (windows) glass_uv(panes, b, car->vertices[b->first_vertex + tri->v[k]], &u[k], &v[k]);
             }
             triangle(t, tri, first[n], 0, u, v);
-            if (two && !windows && !(panes->glazed && n == 0 && flank(car, b, tri, l->wheel[2]->centre[2]))) triangle(t, tri, first[n], 1, u, v);
+            if (two && !windows && !(panes->glazed && n == 0 && flank(car, b, tri, l->wheel[2]->centre[2] - 0.15f))) triangle(t, tri, first[n], 1, u, v);
         }
 }
 
