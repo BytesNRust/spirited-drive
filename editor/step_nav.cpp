@@ -169,7 +169,9 @@ std::string node_text(const ImGuiDockNode *node, const char *const *panels, int 
         if (a.empty() || b.empty()) return a + b;   // a side with nothing open takes no room
         const float first = node->ChildNodes[0]->Size[node->SplitAxis], second = node->ChildNodes[1]->Size[node->SplitAxis];
         char head[16];
-        snprintf(head, sizeof head, "%c%d", (node->SplitAxis == ImGuiAxis_X ? "Xx" : "Yy")[has_central(node->ChildNodes[0]) ? 1 : 0], first + second > 0 ? static_cast<int>((first + 0.5f) * 100000.0f / (first + second)) : 50000);   // half a pixel over: imgui cuts the fraction off
+        const bool central = has_central(node->ChildNodes[0]);
+        const char letter = node->SplitAxis == ImGuiAxis_X ? (central ? 'x' : 'X') : (central ? 'y' : 'Y');
+        snprintf(head, sizeof head, "%c%d", letter, first + second > 0 ? static_cast<int>((first + 0.5f) * 100000.0f / (first + second)) : 50000);   // half a pixel over: imgui cuts the fraction off
         return head + ("(" + a + ")(" + b + ")");
     }
     std::string out;
