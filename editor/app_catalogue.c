@@ -16,10 +16,10 @@ int app_catalogue_shown(void)
     return on != NULL && strcmp(on, "1") == 0;
 }
 
-/* a kit car or a track is sent as its package; an original that is open is sent as its tweak */
+/* a kit car, a track or a cloned whole track is sent as its package; an original that is open is sent as its tweak */
 static int is_package(const App *a)
 {
-    return a->kind == APP_KIND_TRACK || (a->kind == APP_KIND_CAR && app_car_is_kit(a) && !app_car_is_original(a));
+    return a->kind == APP_KIND_TRACK || a->kind == APP_KIND_KIT || (a->kind == APP_KIND_CAR && app_car_is_kit(a) && !app_car_is_original(a));
 }
 
 /* the mod.ini of what is open (not a track: its card is made from project.ini at each build) */
@@ -48,7 +48,8 @@ int app_catalogue_ask(App *a)
     if (a->kind == APP_KIND_TRACK && is_package(a)) {
         snprintf(info.licence, sizeof info.licence, "%s", a->project.licence);
         snprintf(info.description, sizeof info.description, "%s", a->project.description);
-    } else if (!card_info(a, &info)) return snprintf(a->status, sizeof a->status, "catalogue: mod.ini cannot be read"), 0;
+    } else if (a->kind == APP_KIND_KIT) info = a->kit_info;
+    else if (!card_info(a, &info)) return snprintf(a->status, sizeof a->status, "catalogue: mod.ini cannot be read"), 0;
     CatalogueUi *c = &a->catalogue;
     c->licence = -1;   /* the author's to choose: none is given for them */
     for (int i = 0; mod_ini_licence(i) != NULL; i++)
@@ -99,6 +100,16 @@ static int finish(App *a, const char *zip, const ModInfo *info, const char *type
     return 1;
 }
 
+static int ask_zip(App *a)
+{
+    CatalogueUi *c = &a->catalogue;
+    if (!app_zip_ask(a)) return snprintf(c->note, sizeof c->note, "%s", a->status), 0;
+    c->pending = 1;
+    c->errors = 0;
+    c->open = 0;
+    return 1;
+}
+
 int app_catalogue_send(App *a)
 {
     CatalogueUi *c = &a->catalogue;
@@ -124,6 +135,10 @@ int app_catalogue_send(App *a)
         snprintf(info.version, sizeof info.version, "0.1");   /* build.c's card */
         return finish(a, a->zip, &info, "track");
     }
+    if (a->kind == APP_KIND_KIT) {   /* the clone's card, then Deliver > Zip's own table: app_catalogue_poll goes on */
+        if (!app_kit_card_set(a, "licence", licence, why, sizeof why) || !app_kit_card_set(a, "description", c->description, why, sizeof why)) return failed(a, why);
+        return ask_zip(a);
+    }
     if (!card_path_of(a, path, sizeof path) || !catalogue_card_set(path, licence, c->description, why, sizeof why)) return failed(a, why);
     if (is_package(a)) {   /* a kit car: Deliver > Zip's own table and version, then app_catalogue_poll goes on */
         CarEdit next;   /* the card changed under the editor: read again */
@@ -131,11 +146,7 @@ int app_catalogue_send(App *a)
         car_edit_free(&a->edit);
         a->edit = next;
         app_card_arm(a);
-        if (!app_zip_ask(a)) return snprintf(c->note, sizeof c->note, "%s", a->status), 0;
-        c->pending = 1;
-        c->errors = 0;
-        c->open = 0;
-        return 1;
+        return ask_zip(a);
     }
     if (!app_tweak_check(a)) return failed(a, a->tweak_report);
     if (!app_tweak_zip(a)) return snprintf(c->note, sizeof c->note, "%s", a->status), 0;
@@ -149,18 +160,24 @@ void app_catalogue_poll(App *a)
     CatalogueUi *c = &a->catalogue;
     if (!c->pending) return;
     if (a->zip_ask != APP_ZIP_NONE) {
-        if (a->zip_ask == APP_ZIP_ASKING) c->errors = (int)car_check_count(&a->car_build.list, CAR_CHECK_ERROR);
+        if (a->zip_ask == APP_ZIP_ASKING && a->kind == APP_KIND_CAR) c->errors = (int)car_check_count(&a->car_build.list, CAR_CHECK_ERROR);
         return;
     }
     if (app_car_building(a)) return;   /* Write zip builds the car too: its status comes first, or it would cover the line below */
     c->pending = 0;
+    char path[APP_PATH + 160];
+    if (a->kind == APP_KIND_KIT) {
+        if (a->zip_written[0] == '\0' || !a->zip_built) return;   /* cancelled, or the build was refused: the status says why */
+        snprintf(path, sizeof path, "%s/build/%s", a->dir, a->zip_written);
+        finish(a, path, &a->kit_info, "track");
+        return;
+    }
     if (a->zip_written[0] == '\0') return;   /* cancelled, or no zip: the status says why */
     if (!a->car_build.ok) return;   /* the build failed: the status keeps the reason */
     if (c->errors > 0) {
         snprintf(a->status, sizeof a->status, "catalogue: Check found %d errors (see Problems): fix them before sending", c->errors);
         return;
     }
-    char path[APP_PATH + 160];
     ModInfo info;
     memset(&info, 0, sizeof info);
     if (!card_info(a, &info)) {
