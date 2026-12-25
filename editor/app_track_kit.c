@@ -22,6 +22,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <time.h>
 
 int app_new_track_kit(App *a, const char *from, const char *name, const char *id)
 {
@@ -82,6 +83,7 @@ int app_kit_into(App *a, const char *dir)
     if (!read_card(a, dir)) return 0;
     snprintf(a->dir, sizeof a->dir, "%s", dir);
     a->kind = APP_KIND_KIT;
+    a->kit_checked = 0, a->kit_check_why[0] = '\0';
     memset(&a->ksky, 0, sizeof a->ksky);
     free(a->kit_plan);
     a->kit_plan = NULL;
@@ -424,12 +426,24 @@ int app_kit_built(App *a)
     return 1;
 }
 
+void app_kit_checked(App *a, const char *why)
+{
+    a->kit_checked = 1;
+    snprintf(a->kit_check_why, sizeof a->kit_check_why, "%s", why);
+    library_check_save(a->dir, why[0] != '\0', (long)time(NULL));
+}
+
+static void checked_only(App *a) { (void)a; }   // a Check wants the build and nothing after it
+
+void app_kit_check(App *a) { (void)app_build_async(a, checked_only); }
+
 int app_kit_build(App *a)
 {
     char why[APP_MSG] = "";
     int written = 0;
     const int ok = app_kit_make(a->dir, &written, why, sizeof why);
     if (written > 0) a->tmasks_loaded = 0;   // the panel reads its folder again
+    app_kit_checked(a, ok ? "" : why);
     if (!ok) return snprintf(a->status, sizeof a->status, "build refused: %s", why), 0;
     return app_kit_built(a);
 }

@@ -68,6 +68,13 @@ int problem_total(App *a, int *red)
 {
     *red = 0;
     if (a->kind == APP_KIND_TRACK) return track_problem_total(a, red);
+    if (a->kind == APP_KIND_KIT) {
+        if (!a->kit_checked) return -1;
+        int notes = 0;
+        (void)app_kit_size_notes(a, &notes);
+        *red = a->kit_check_why[0] != '\0';
+        return *red + notes;
+    }
     const bool kit_checked = a->kind == APP_KIND_CAR && app_car_is_kit(a) && a->car_build.checked;
     const bool tweak_checked = app_tweak_active(a) && a->tweak_report[0] != '\0';
     if (!kit_checked && !tweak_checked) return -1;
@@ -195,13 +202,14 @@ void project_bar_draw(App *a)
             int red = 0;
             const int total = problem_total(a, &red);
             const bool car_check = car_checkable(a);
-            if (total >= 0 || car_check) {   // the one Check: its label is the traffic light (the count, red when one is a must-fix, amber for the rest, "Check" before anything was checked); a track's is live, a car's runs the checks
+            const bool track_kit = a->kind == APP_KIND_KIT;
+            if (total >= 0 || car_check || track_kit) {   // the one Check: its label is the traffic light (the count, red when one is a must-fix, amber for the rest, "Check" before anything was checked); a track's is live, a car's runs the checks
                 const ImVec4 colour = total < 0 ? ImGui::GetStyleColorVec4(ImGuiCol_Text) : red > 0 ? ImVec4(1.0f, 0.4f, 0.4f, 1.0f) : total > 0 ? ImVec4(1.0f, 0.75f, 0.3f, 1.0f) : ImVec4(0.45f, 0.85f, 0.45f, 1.0f);
                 char label[40];
                 if (total < 0) snprintf(label, sizeof label, "Check");
                 else if (total == 0) snprintf(label, sizeof label, "No problems");
                 else snprintf(label, sizeof label, "%d problem%s", total, total == 1 ? "" : "s");
-                const bool busy = car_check && (app_car_building(a) || app_install_busy(a));
+                const bool busy = (car_check && (app_car_building(a) || app_install_busy(a))) || (track_kit && app_job_running(&a->build_job));
                 ImGui::BeginDisabled(busy);
                 char seen[64];
                 snprintf(seen, sizeof seen, "%s | %s", label, total < 0 ? "plain" : red > 0 ? "red" : total > 0 ? "amber" : "green");
@@ -212,6 +220,7 @@ void project_bar_draw(App *a)
                         if (app_car_is_kit(a)) app_check(a);   // first: it says so in the status, which the tweak's thread keeps as it finds it
                         if (app_tweak_active(a)) app_tweak_check_start(a);
                     }
+                    if (track_kit) app_kit_check(a);
                     ImGui::SetWindowFocus(PANEL_PROBLEMS);
                 }
                 ImGui::PopStyleColor();
@@ -219,7 +228,8 @@ void project_bar_draw(App *a)
                 if (car_check) { if (a->kind == APP_KIND_CAR) ui_probe("check"); if (app_tweak_active(a)) ui_probe("tweak_check"); }
                 ImGui::EndDisabled();
                 if (ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled)) {
-                    if (!car_check) ImGui::SetTooltip("What Check found: click to see it in Problems");
+                    if (track_kit) ImGui::SetTooltip(busy ? "The track is being built" : "Check this track: build it and see that the game takes it; the findings are in Problems. Click to check again");
+                    else if (!car_check) ImGui::SetTooltip("What Check found: click to see it in Problems");
                     else if (busy) ImGui::SetTooltip("The car is being built or checked");
                     else if (app_car_is_kit(a) && app_tweak_active(a)) ImGui::SetTooltip("Check this project (model, wheels, masks) and its tweak (make it again and look for what is wrong, no game needed); the findings are in Problems. Click to check again");
                     else if (app_tweak_active(a)) ImGui::SetTooltip("Check the tweak: make it again and look for what is wrong (no game needed); the findings are in Problems. Click to check again");
