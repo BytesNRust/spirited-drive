@@ -19,6 +19,7 @@ const char *const TIMES[] = { "Day", "Dawn", "Dusk", "Night" };
 const char *const WEATHERS[] = { "Clear", "Fog", "Rain", "Storm" };
 
 char g_name[TOURNAMENT_NAME_MAX + 1];
+bool g_locked;   /* ours: its values and controls are shaded, its labels stay as ever */
 
 bool button(const char *label, const char *probe, bool enabled = true)
 {
@@ -33,8 +34,14 @@ bool check(const char *label, const char *probe, int n, bool on)
 {
     char name[24];
     snprintf(name, sizeof name, "%s%d", probe, n);
-    const bool pressed = ImGui::Checkbox(label, &on);
+    ImGui::BeginDisabled(g_locked);
+    const bool pressed = ImGui::Checkbox(g_locked ? "##locked" : label, &on);
     ui_probe(name);
+    ImGui::EndDisabled();
+    if (g_locked) {
+        ImGui::SameLine(0.0f, ImGui::GetStyle().ItemInnerSpacing.x);
+        ImGui::TextUnformatted(label);
+    }
     return pressed;
 }
 
@@ -42,8 +49,10 @@ bool small(const char *label, const char *probe, int n)
 {
     char name[24];
     snprintf(name, sizeof name, "%s%d", probe, n);
+    ImGui::BeginDisabled(g_locked);
     const bool pressed = ImGui::Button(label);
     ui_probe(name);
+    ImGui::EndDisabled();
     return pressed;
 }
 
@@ -125,7 +134,9 @@ void race_row(TournamentsModel *m, int track, int race)
     if (laps > 0) {
         if (small("-", "laps_down", race)) tournaments_model_laps(m, race, -1);
         ImGui::SameLine();
+        ImGui::BeginDisabled(g_locked);
         ImGui::Text("%d laps", laps);
+        ImGui::EndDisabled();
         ImGui::SameLine();
         if (small("+", "laps_up", race)) tournaments_model_laps(m, race, 1);
     }
@@ -136,6 +147,7 @@ void race_row(TournamentsModel *m, int track, int race)
     ImGui::SameLine();
     if (check("Rally", "rally", race, r.rally != 0)) tournaments_model_variant(m, race, TOURNAMENTS_RALLY);
     ImGui::TableNextColumn();
+    ImGui::BeginDisabled(g_locked);
     char probe[24];
     snprintf(probe, sizeof probe, "race_up%d", race);
     if (ImGui::ArrowButton("up", ImGuiDir_Up)) tournaments_model_move(m, race, -1);
@@ -144,6 +156,7 @@ void race_row(TournamentsModel *m, int track, int race)
     snprintf(probe, sizeof probe, "race_down%d", race);
     if (ImGui::ArrowButton("down", ImGuiDir_Down)) tournaments_model_move(m, race, 1);
     ui_probe(probe);
+    ImGui::EndDisabled();
     ImGui::PopID();
 }
 
@@ -199,9 +212,8 @@ void content(TournamentsModel *m)
             const bool open = ImGui::BeginTabItem(tab.name);
             ui_probe(tab.probe);
             if (!open) continue;
-            ImGui::BeginDisabled(m->list[m->selected].ours || m->tournament.races == 0);
+            g_locked = m->list[m->selected].ours || m->tournament.races == 0;
             tab.draw(m);
-            ImGui::EndDisabled();
             ImGui::EndTabItem();
         }
         ImGui::EndTabBar();
