@@ -1,0 +1,39 @@
+#!/bin/sh
+# A track of a High Stakes disc becomes a circuit piece (tnfs-studio nfs3 track DISC NAME): it validates and the game drives it. A made-up disc
+# (test_hs_road writes it) over the game's CD.
+# usage: studio_hs_track.sh TNFS STUDIO MAKER ORIGINAL_DIR
+set -u
+tnfs=$1
+studio=$2
+maker=$3
+orig=$4
+work=$(mktemp -d)
+trap 'rm -rf "${work:?}"' EXIT
+export TNFS_PREF_DIR="$work/pref"
+export SDL_VIDEO_DRIVER=dummy SDL_RENDER_DRIVER=software
+failures=0
+fail() { echo "FAIL: $*" >&2; failures=$((failures + 1)); }
+
+[ -f "$orig/SIMDATA/MISC/AL1.TRI" ] || { echo "skip: no AL1.TRI"; exit 77; }
+
+disc="$work/disc"
+mkdir -p "$disc/DATA/TRACKS/PARK"
+"$maker" --disc "$disc" || { echo "FAIL: the made-up disc"; exit 1; }
+piece="$work/piece"
+"$studio" nfs3 track "$disc" park "$piece" --data "$orig" >"$work/log" 2>&1 || fail "nfs3 track: $(cat "$work/log")"
+for line in id=hs-park kind=circuit "name=High Stakes Park"; do
+    grep -qx "$line" "$piece/mod.ini" 2>/dev/null || fail "mod.ini lacks $line: $(cat "$piece/mod.ini" 2>/dev/null)"
+done
+"$studio" validate "$piece" >"$work/log" 2>&1 || fail "it does not validate: $(cat "$work/log")"
+grep -q '^error' "$work/log" && fail "validate reported errors: $(cat "$work/log")"
+mkdir -p "$work/user" && echo "profile=restomod" > "$work/user/port.cfg"
+for node in 0 400; do
+    "$tnfs" --data "$orig" --user "$work/user" --mods "$piece" --drive hs-park --car 5 --racers 1 --node "$node" --screenshot "$work/$node.ppm" </dev/null >"$work/log" 2>&1 ||
+        fail "the game does not drive it at node $node: $(tail -3 "$work/log")"
+    [ -s "$work/$node.ppm" ] || fail "no picture at node $node"
+done
+"$studio" nfs3 track "$disc" SNOWY "$work/none" --data "$orig" >/dev/null 2>"$work/log" && fail "a track the disc lacks was accepted"
+grep -q SNOWY "$work/log" || fail "the refusal does not name the track: $(cat "$work/log")"
+[ -e "$work/none" ] && fail "a refused run left files"
+[ "$failures" -eq 0 ] || exit 1
+echo "studio_hs_track: ok"

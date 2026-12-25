@@ -1,0 +1,69 @@
+#include "studio/hs_track.h"
+
+#include "formats/hs_road.h"
+#include "studio/nfs3.h"
+#include "studio/track_new.h"
+
+#include <ctype.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <strings.h>
+
+/* the disc's folders; a track's place here gives its piece's stem, so only append */
+static const char *const TRACKS[] = { "AQUATICA", "ATLANTIC", "COASTAL", "COUNTRY", "EMPIRE", "FRANCE", "GERMANY", "GT1", "GT2", "GT3", "HILLS", "HOMETOWN",
+                                      "LOSTCANY", "PARK", "REDROCK", "ROCKYPAS", "SNOWY", "SUMMIT", "UK" };
+enum { TRACK_COUNT = sizeof TRACKS / sizeof TRACKS[0] };
+
+static int track_index(const char *track)
+{
+    for (int i = 0; i < TRACK_COUNT; ++i)
+        if (strcasecmp(track, TRACKS[i]) == 0) return i;
+    return -1;
+}
+
+int hs_track_known(const char *track) { return track_index(track) >= 0; }
+
+int hs_track_import(const char *disc, const char *track, const char *donor, const char *data, const char *id, const char *name, const char *piece, int force,
+                    ExchangeError *err)
+{
+    const int index = track_index(track);
+    if (index < 0) {
+        exchange_fail(err, "'%s' is not a High Stakes track", track);
+        return 0;
+    }
+    char rel[64], stem[8], lower[12], own_id[16], own_name[32];
+    size_t i = 0;
+    for (; TRACKS[index][i] != '\0' && i + 1 < sizeof lower; ++i) lower[i] = (char)tolower((unsigned char)TRACKS[index][i]);
+    lower[i] = '\0';
+    snprintf(rel, sizeof rel, "DATA/TRACKS/%s/TR.FRD", TRACKS[index]);
+    snprintf(stem, sizeof stem, "H%03d", index);
+    snprintf(own_id, sizeof own_id, "hs-%s", lower);
+    lower[0] = (char)toupper((unsigned char)lower[0]);
+    snprintf(own_name, sizeof own_name, "High Stakes %s", lower);
+
+    size_t size = 0;
+    uint8_t *frd = nfs3_disc_read(disc, rel, &size, err);
+    if (frd == NULL) {
+        if (err->message[0] == '\0') exchange_fail(err, "%s: the disc has no %s", disc, rel);
+        return 0;
+    }
+    Nfs3RoadPoint *points = NULL;
+    TrackGenNode *nodes = NULL;
+    uint8_t *speeds = NULL;
+    int point_count = 0, count = 0;
+    int ok = hs_road_read(frd, size, &points, &point_count, err);
+    ok = ok && nfs3_road_nodes(points, point_count, nfs3_road_segments(points, point_count), &nodes, &count, err);
+    if (ok && (speeds = malloc(3 * (size_t)((count - 1) / 4))) == NULL) {
+        ok = 0;
+        exchange_fail(err, "out of memory");
+    }
+    if (ok) {
+        nfs3_road_speeds(nodes, count, speeds);
+        ok = track_new_ring(nodes, count, speeds, NULL, NULL, donor, data, stem, id != NULL ? id : own_id, name != NULL ? name : own_name, piece, force, err);
+    }
+    free(frd);
+    free(points);
+    free(nodes);
+    free(speeds);
+    return ok;
+}
