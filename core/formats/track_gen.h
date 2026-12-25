@@ -133,8 +133,8 @@ typedef struct {
     void *context;
 } TrackGenGround;
 
-/* track_generate_ring_turned, its rows laid over `ground` (NULL: not at all): each point beyond the road's edge takes the ground's height where it stands, and stays level with
- * the point before it where there is no ground. Across the road, the road and its edges, the bytes are track_generate_ring_turned's. */
+/* track_generate_ring_turned, its rows laid over `ground` (NULL: not at all): where a side's points do not follow the shape of the ground's section they move across to
+ * where it bends; each point beyond the road's edge takes the ground's height where it stands, and stays level with the point before it where there is no ground. Across the road, the road and its edges, the bytes are track_generate_ring_turned's. */
 int track_generate_ring_ground(const TrackGenNode *nodes, int count, const uint8_t *template_tri, size_t template_size, const TrackGenGround *ground,
                                uint8_t **out, size_t *out_len, ExchangeError *err);
 

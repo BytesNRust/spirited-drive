@@ -22,6 +22,10 @@ static void put_u32(uint8_t *p, uint32_t v) { for (int i = 0; i < 4; ++i) p[i] =
 static void put_i16(uint8_t *p, int v) { p[0] = (uint8_t)v; p[1] = (uint8_t)(v >> 8); }
 
 /* a synthetic template (no CD files needed): a circuit header, one model node and TSEGS terrain strips */
+/* each side's steps across after the road's edge, 1/128 m: 5 m each, or as uneven as the CD's (5, 5, 52, 10 m) */
+static const int EVEN_STEPS[4] = { 640, 640, 640, 640 }, CD_STEPS[4] = { 640, 640, 6656, 1280 };
+static const int *steps = EVEN_STEPS;
+
 static uint8_t *template_tri(size_t *size)
 {
     uint8_t *header = calloc(1, TRI_HEADER_SIZE);
@@ -46,7 +50,7 @@ static uint8_t *template_tri(size_t *size)
         memset(seg + 0x0e, 0x21, 10);
         for (int row = 0; row < 4; ++row)
             for (int k = 0; k < 5; ++k) {                /* the road's edge, then four points further out on each side */
-                const int across = k == 0 ? WIDTH * 16 : 640;
+                const int across = k == 0 ? WIDTH * 16 : steps[k - 1];
                 put_i16(seg + 0x18 + 66 * row + 6 * (1 + k), across);
                 put_i16(seg + 0x18 + 66 * row + 6 * (6 + k), -across);
             }
@@ -291,8 +295,100 @@ static void test_laid_over_ground(void)
     free(plain), free(draped), free(bare), free(template), free(nodes);
 }
 
-/* ground near the road at height 12, then none, then another road's hill at 40; `context`: the ring's nodes */
 typedef struct { const TrackGenNode *nodes; int count; } Road;
+
+/* a cutting: level to 14 m from the road's centre, a bank up to 6 m high at 20 m, level to where the ground ends at 35 m */
+static double cutting_height(double d) { return d < 14 ? 0 : d < 20 ? d - 14 : 6; }
+static double from_the_road(const Road *road, double x, double z)
+{
+    double nearest = 1e9;
+    for (int i = 0; i + 1 < road->count; ++i) {   /* the distance to the centre line, not to its nodes alone */
+        const double ax = unit(road->nodes[i].position[0]), az = unit(road->nodes[i].position[2]);
+        const double bx = unit(road->nodes[i + 1].position[0]) - ax, bz = unit(road->nodes[i + 1].position[2]) - az;
+        const double t = fmin(1, fmax(0, ((x - ax) * bx + (z - az) * bz) / (bx * bx + bz * bz)));
+        nearest = fmin(nearest, hypot(x - ax - t * bx, z - az - t * bz));
+    }
+    return nearest;
+}
+static int cutting(void *context, double x, double z, double near_y, double *y)
+{
+    const double d = from_the_road(context, x, z);
+    (void)near_y;
+    *y = cutting_height(d);
+    return d <= 35;
+}
+
+/* the most a side's drawn line, from its point `first_k` on, is off `shape` up to `to` m from the road's centre; the template's points stand `spacing` apart */
+static double off_the_shape(const int *spacing, TrackGenGround ground, double (*shape)(double), int first_k, int to)
+{
+    static TracePoint p[64];
+    const int n = oval(300, 200, 24, 0, p);
+    TrackGenNode *nodes = NULL;
+    int count = 0;
+    ExchangeError err;
+    CHECK(ring(p, n, NULL, 0, &nodes, &count, &err));
+    size_t size, len = 0;
+    steps = spacing;
+    uint8_t *template = template_tri(&size), *draped = NULL;
+    steps = EVEN_STEPS;
+    Road road = {nodes, count};
+    ground.context = &road;
+    CHECK(track_generate_ring_ground(nodes, count, template, size, &ground, &draped, &len, &err));
+    Tri tri;
+    const int opened = draped != NULL && tri_open(&tri, draped, len) == TRI_OK;
+    CHECK(opened);
+    double worst = 0;
+    for (uint32_t s = 0; opened && s < tri.segment_count; ++s) {
+        TriSegment segment;
+        tri_segment(&tri, s, &segment);
+        for (int row = 0; row < 4; ++row)
+            for (int side = 0; side < 2; ++side) {
+                const TriPoint *points = side ? segment.rows[row].left : segment.rows[row].right;
+                const int32_t *at = nodes[4 * s + row].position;
+                double across = 0, y = segment.rows[row].middle.y / 128.0, x = unit(at[0]), z = unit(at[2]);
+                for (int k = 0; k < 5; ++k) {
+                    const double from = across, up = y;
+                    x += points[k].x / 128.0, z += points[k].z / 128.0;
+                    across = hypot(x - unit(at[0]), z - unit(at[2])), y += points[k].y / 128.0;
+                    if (k < first_k) continue;
+                    for (int d = 1; d < to; ++d)
+                        if (d > from && d <= across) {
+                            const double drawn = up + (y - up) * (d - from) / (across - from);
+                            worst = fmax(worst, fabs(drawn - shape(d)));
+                        }
+                }
+            }
+    }
+    free(draped), free(template), free(nodes);
+    return worst;
+}
+
+/* the points of a side stand where the ground's shape needs them, not where the template's did: between the road's edge and the ground's end the strip follows the bank */
+static void test_points_follow_the_grounds_shape(void)
+{
+    const double worst = off_the_shape(CD_STEPS, (TrackGenGround){cutting, NULL}, cutting_height, 2, 35);
+    CHECK(worst > 0 && worst < 1.2);
+}
+
+/* a ledge: level to 7 m from the road's centre, up to 10 m high at 17 m, where the ground ends */
+static double ledge_height(double d) { return d < 7 ? 0 : d < 17 ? d - 7 : 10; }
+static int ledge(void *context, double x, double z, double near_y, double *y)
+{
+    const double d = from_the_road(context, x, z);
+    (void)near_y;
+    *y = ledge_height(d);
+    return d <= 18;
+}
+
+/* ground that ends before the template's shoulder stands (25 m): the shoulder moves in too */
+static void test_the_shoulder_moves_in_where_the_ground_ends(void)
+{
+    static const int far_shoulder[4] = {640, 2560, 6656, 1280};
+    const double worst = off_the_shape(far_shoulder, (TrackGenGround){ledge, NULL}, ledge_height, 1, 17);
+    CHECK(worst > 0 && worst < 1.2);
+}
+
+/* ground near the road at height 12, then none, then another road's hill at 40; `context`: the ring's nodes */
 static int far_hill(void *context, double x, double z, double near_y, double *y)
 {
     const Road *road = context;
@@ -347,6 +443,8 @@ int main(void)
 {
     test_ground_ends_at_a_gap();
     test_laid_over_ground();
+    test_points_follow_the_grounds_shape();
+    test_the_shoulder_moves_in_where_the_ground_ends();
     test_square_and_oval_close();
     test_heights_meet();
     test_keys_go_round();
