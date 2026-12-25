@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-"""A first dash_color.png for each dash, drafted from the dash's own art (dep98 item 2, the owner's dashboards).
+"""A first dash_color.png for each dash, drafted from the dash's own art (dep98 item 2, the hand-painted dashboards).
 
 The colour layer of a dash (game/race/dash_color.h) is a few flat colours painted over the lit parts: the speedo can glow another colour than the tach. This writes a draft
-per car so the owner corrects it instead of painting it from nothing:
+per car so it is corrected by hand instead of painting it from nothing:
 
   1. the lit parts are the pixels of the car's data/dash_masks/<CAR>/dash_mask.png that are green (a dial) or white / yellow (always lit); the lit pixels that are near each
      other (10 pixels) are one gauge;
@@ -53,7 +53,7 @@ def load_tool(name):
 
 
 def refuse_place(path):
-    """None when `path` may be written, else why not: art/ and data/ are the owner's and the game's."""
+    """None when `path` may be written, else why not: art/ and data/ hold the painted originals and the game's files."""
     real = os.path.realpath(path)
     parts = real.split(os.sep)
     if "art" in parts or "data" in parts:

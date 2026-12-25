@@ -28,7 +28,7 @@ bool platform_write_user_file(const char *name, const uint8_t *data, size_t size
 }
 void platform_free_file(uint8_t *data) { (void)data; }
 
-/* the owner's wheel profile, as its controls.cfg has it (the pedals at their defaults) */
+/* a real wheel's profile, as its controls.cfg has it (the pedals at their defaults) */
 static const char CFG[] = "steer_left=axis0-@300\nsteer_right=axis0+@300\ngas=axis1@32767\nbrake=axis2@32767\nhandbrake=button2\n"
                           "gas_deadzone=0\ngas_endstop=100\ngas_linearity=100\ngas_invert=0\nbrake_deadzone=0\nbrake_endstop=100\nbrake_linearity=100\nbrake_invert=0\n";
 

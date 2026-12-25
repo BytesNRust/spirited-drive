@@ -2,7 +2,7 @@
 # The tunnel's colour comes in over the gradient's outside step as well (CY3's first tunnel, nodes 1596..1843, by day, the car's own view with no car): the camera node by node from the open road to the tunnel, the road's
 # left strip (rows 80..95 %, columns 15..35 %) goes from the open road's grey to the tunnel's amber with no step over 45 % of the whole rise of its chroma up to the first node in, (R - B) / (R + G + B), and never back (a jump of hue at the first tunnel node
 # was a pale shoulder untinted by the half-open piece), and the first node in already carries a quarter of it (not a pale slab before the amber).
-# The light is tests/fixtures/track_light/CY3.txt, not data/: the owner tunes that file, and this measures the game.
+# The light is tests/fixtures/track_light/CY3.txt, not data/: that file is tuned by hand, and this measures the game.
 # usage: tests/tunnel_gradient_tint_game.sh <tnfs binary> <original/ dir>      (run from the repo's root)  Exit 77 (skipped) without the CD's data.
 set -u
 bin=$1

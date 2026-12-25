@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """One-time migration (dep103): starting mask PSDs for the original tracks that have none (TR2, TR5, TR7 by default), one per texture of the track (road slots and scenery boards).
-Each PSD has the texture on a locked layer, an empty `mask` layer and a hidden `draft` guess (tools/track_mask_psd.py --all); Studio reads them as "no mask painted" until the owner paints.
+Each PSD has the texture on a locked layer, an empty `mask` layer and a hidden `draft` guess (tools/track_mask_psd.py --all); Studio reads them as "no mask painted" until someone paints.
 A PSD already in the workspace is never overwritten.
 
 usage: track_starter_psds.py <track_mask_draft> <data dir with SIMDATA/ETRACKFM> <workspace tracks dir> [TRACK ...]

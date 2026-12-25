@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Coastal 1's road textures slot_04 (and slot_24) have no reflective texel: the owner's corrected PSDs have none, and a PNG of data/track_masks that kept
+"""Coastal 1's road textures slot_04 (and slot_24) have no reflective texel: the corrected PSDs have none, and a PNG of data/track_masks that kept
 the old draft's 7 marks made bright artifacts on the shoulder at night. A mask that is not there is not reflective, so a missing file passes.
 Skipped (exit 77) when Pillow is not installed."""
 import os

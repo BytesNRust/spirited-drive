@@ -1,5 +1,5 @@
 #!/bin/sh
-# The Library on screen with a Retouch (owner 2026-12-13): one row for the tweak and its working copy; once the tweak is deleted the copy shows as a row of its own, and
+# The Library on screen with a Retouch (2026-12-13): one row for the tweak and its working copy; once the tweak is deleted the copy shows as a row of its own, and
 # deleting that one says nothing about edits that stay elsewhere. Headless, with a workspace and settings of the test's own.
 # Then the pictures of a retouched original, which has no card.png: a track's is its road from above and a car's its Control Central photo, both made from the game's files and never written in the
 # project. The car's needs the CD in REPO/original and is left out without it.

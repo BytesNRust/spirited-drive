@@ -326,7 +326,7 @@ done
 cand=$repo/.github/workflows/$(name candidate_workflow)
 awk '/^on:$/ { on = 1; next } /^[a-z]/ { on = 0 } on && /^  schedule:$/ { s = 1 } on && /^    - cron: .17 \*\/4 \* \* \*./ { c = 1 } on && /^  workflow_dispatch:/ { d = 1 } END { exit !(s && c && d) }' "$cand" ||
     fail "candidate.yml does not run every 4 hours and by hand"
-grep -vE '^ *#' "$cand" | grep -qE '^  (push|pull_request|pull_request_target|merge_group|workflow_run):' && fail "candidate.yml runs on an event other than its schedule or by hand (the owner chose no push trigger)"
+grep -vE '^ *#' "$cand" | grep -qE '^  (push|pull_request|pull_request_target|merge_group|workflow_run):' && fail "candidate.yml runs on an event other than its schedule or by hand (no push trigger, by choice)"
 # its plan (tools/candidate_plan.sh, tests/candidate_plan.sh): a scheduled run with nothing to do (main has not moved, the Macs are busy) cancels itself, and fails if the cancel does not come:
 # a skipped Candidate would be green, and a release counts a green one. Both calls wait for the plan
 awk '/^  plan:$/ { on = 1; next } /^  [a-z][a-z0-9-]*:$/ { on = 0 } on && /run: sh tools\/candidate_plan.sh >> "\$\{GITHUB_OUTPUT:\?\}"/ { p = 1 } on && /if: steps.plan.outputs.run != .true./ { i = 1 } on && /gh run cancel "\$RUN_ID"/ { c = 1 } c && on && /^ +exit 1$/ { e = 1 } END { exit !(p && i && c && e) }' "$cand" ||

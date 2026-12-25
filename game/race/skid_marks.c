@@ -75,7 +75,7 @@ static int32_t stroke_width(const SkidView *v, int32_t z, int32_t halve)
     return v->scale > 1 ? w * v->scale : w;
 }
 
-/* port (owner 12-18): the marks are 10 % narrower, trimmed from the OUTER edge: the stroke gets `trim` pixels thinner and its line moves half of them toward the
+/* port (12-18): the marks are 10 % narrower, trimmed from the OUTER edge: the stroke gets `trim` pixels thinner and its line moves half of them toward the
  * car (side: which side of the mark's centre the tyre is on, in the camera's x), so the inner edge stays; the same share at every render scale */
 static int32_t narrowed(int32_t w) { return w - (w + 5) / 10; }
 

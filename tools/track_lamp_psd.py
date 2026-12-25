@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Layered PSDs of track masks that already exist as PNGs, the lamp masks above all (the tunnel lamps' yellow, tools/track_lamp_marks), for the owner to edit as the others.
+"""Layered PSDs of track masks that already exist as PNGs, the lamp masks above all (the tunnel lamps' yellow, tools/track_lamp_marks), to edit by hand as the others.
 
 Each mask becomes one PSD at the texture's size, 8-bit RGB, with two layers, as tools/track_mask_psd.py writes them:
   texture  the track's texture (locked)

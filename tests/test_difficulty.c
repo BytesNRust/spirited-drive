@@ -132,7 +132,7 @@ static void test_more_traffic(void)
     CHECK_EQ_INT(f.traffic, 6);
 }
 
-/* each row of the records notes what the settings changed (owner 2026-12-23): police off or in pursuit, less or no traffic; nothing for
+/* each row of the records notes what the settings changed (2026-12-23): police off or in pursuit, less or no traffic; nothing for
  * a count the race does not have, nor on a link */
 static void test_field_changes_are_noted(void)
 {

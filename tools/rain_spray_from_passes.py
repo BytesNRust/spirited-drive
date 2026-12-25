@@ -3,7 +3,7 @@
 
     rain_spray_from_passes.py RECORDING OUT.wav [--report]
 
-RECORDING is any file ffmpeg reads (the owner's mp3 of cars passing a standing microphone). Needs ffmpeg on the PATH; the
+RECORDING is any file ffmpeg reads (an mp3 of cars passing a standing microphone). Needs ffmpeg on the PATH; the
 rest is the standard library, and the run is the same every time (fixed dice).
 
 1. Decoded to mono at 22050 Hz.
@@ -151,7 +151,7 @@ def shift_between(a, b, reach=12):
 def straighten_doppler(core):
     """The core resampled against its Doppler fall; returns it and the fall straightened (0 when none was).
 
-    The spray is broadband: a window-by-window pitch track is noise that wanders either way (measured on the owner's
+    The spray is broadband: a window-by-window pitch track is noise that wanders either way (measured on the
     recording: up and down by 10-20 % with no Doppler shape), so only the whole pass is measured, the first third's average
     log spectrum against the last third's. A fall of DOPPLER_MIN to DOPPLER_MAX (a car going away is heard lower) is taken
     off as a straight ramp through the pass, its middle (the closest point) left where it is; anything else is not a

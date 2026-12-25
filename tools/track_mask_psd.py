@@ -3,7 +3,7 @@
 
 Each texture becomes one PSD at its native size, 8-bit RGB, with three layers:
   texture  the original texture (locked)
-  mask     empty, at layer opacity 50%: paint over what is reflective (road signs, posts, the cat's eyes on the asphalt) in any colour but black. This one is the owner's.
+  mask     empty, at layer opacity 50%: paint over what is reflective (road signs, posts, the cat's eyes on the asphalt) in any colour but black. This one is painted by hand.
   draft    hidden, over the mask: a first guess (tools/track_mask_auto.py), white where it thinks the texture is reflective. Copy it into `mask` or touch it up; it is never read.
 tools/track_mask_from_psd.py reads the mask layer back into data/track_masks/<TRACK>/<name>.png (and nothing else).
 

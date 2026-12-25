@@ -41,7 +41,7 @@ def problems(text, must=MUST, draft=True):
     out = [f"never write: {p}" for p in NEVER if p in low]
     out += [f"missing: {m}" for m in must if m.replace("*", "") not in flat]
     if draft and "DRAFT" not in text:
-        out.append("no DRAFT mark: the announcement text waits for the owner's approval")
+        out.append("no DRAFT mark: the announcement text waits for approval")
     return out
 
 

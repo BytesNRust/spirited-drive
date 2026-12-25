@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Rewrite some layers of an existing 8-bit RGB PSD and leave every other layer as it is (byte for byte), for tools/dash_mask_psd.py --update.
 
-The owner paints the "mask" (and "color") layers of a dash PSD; when the dash layer under them changes, those layers must survive. read_psd() splits a PSD
+The "mask" (and "color") layers of a dash PSD are painted by hand; when the dash layer under them changes, those layers must survive. read_psd() splits a PSD
 (version 1, any layer compression the game's own writer and Photoshop use: raw or PackBits RLE) into its layers; Layer.replace() puts new pixels into one of them;
 write_psd() writes the file again, the untouched layers' records and channel data copied verbatim, and the merged image recomposed (normal blending, opacity,
 hidden layers left out). Needs Pillow only for the merged image's final assembly. No other dependency.

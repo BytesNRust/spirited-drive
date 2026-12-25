@@ -1,14 +1,14 @@
 #!/usr/bin/env python3
-"""dep100 item 6: the owner's 20 original cars as kits in the current layout (formats/car_kit_paths.h), in a NEW folder; the art folder is only read.
+"""dep100 item 6: the 20 original cars as kits in the current layout (formats/car_kit_paths.h), in a NEW folder; the art folder is only read.
 
 For each car Export original knows (the 8 you drive, 11 traffic cars, the police car; "probe" has no masks):
   1. car_export_kits (build/car_export_kits) makes the kit from the game's files: the model (art-source/mesh, art-generated/model, model/<near|far>/bank), specs,
      the masks as the game's data/ has them in art-generated/car_masks and art-generated/dash_masks. A traffic or police car has no PBS and no card: a minimal card.
-  2. the owner's PSDs (ART/<CAR>/*.psd) whose name has no extra dot (frnt.psd, frnt_lo.psd, dash.psd) are copied into art-source/masks/. A backup such as
+  2. the painted PSDs (ART/<CAR>/*.psd) whose name has no extra dot (frnt.psd, frnt_lo.psd, dash.psd) are copied into art-source/masks/. A backup such as
      dash.before-wipers.psd is NOT copied; the report lists each one skipped. A texture with a mask in data/ and no PSD has that PNG copied to art-source/masks/<tex>_mask.png
      as its source.
   3. the PSDs are turned into masks with tools/car_mask_from_psd.py and tools/dash_mask_from_psd.py (psd-tools and Pillow needed) and each is compared, byte for byte,
-     with the game's data/ file. Equal: fine. One of CHANGED_ON_PURPOSE (the owner's PSD is newer than data/, owner OK): the PSD's mask goes in art-generated and the report
+     with the game's data/ file. Equal: fine. One of CHANGED_ON_PURPOSE (the painted PSD is newer than data/, approved): the PSD's mask goes in art-generated and the report
      says "changed on purpose". Any other difference, or a PSD with no data/ file, is a FAILURE (exit 1; nothing is deleted anywhere).
   4. the exporter builds each kit's CFM from its flat sources (the code car build uses, with no card needed: a traffic car has no PBS, so car build would refuse it) and
      compares it with the game's CFM: byte for byte, or it is a FAILURE.
@@ -25,7 +25,7 @@ import subprocess
 import sys
 import tempfile
 
-# (stem, file): the PSDs the owner changed after data/ was made; the PSD wins (owner OK 2026-11-21)
+# (stem, file): the PSDs changed after data/ was made; the PSD wins (approved 2026-11-21)
 CHANGED_ON_PURPOSE = {
     ("AXXESS", "frnt_mask.png"), ("AXXESS", "frnt_lo_mask.png"), ("AXXESS", "side_mask.png"), ("AXXESS", "side_lo_mask.png"),
     ("ANSX", "dash_mask.png"),
@@ -170,7 +170,7 @@ def main():
     text = ["# Migration of the original cars (dep100 item 6)", "",
             "%d kits in %s. The art folder was only read." % (len(kits), out), "", "## Kits", ""] + ["- " + l for l in report]
     text += ["", "## Masks from the PSDs", "", "- byte for byte the game's data/ file: %d" % same,
-             "- changed on purpose (the PSD is newer than data/; the owner said the PSD wins): %d" % len(changed)] + ["  - " + c for c in changed]
+             "- changed on purpose (the PSD is newer than data/; the PSD wins): %d" % len(changed)] + ["  - " + c for c in changed]
     text += ["- the same picture as data/'s, other bytes: %d (the PNG's palette has the NOSE colour dash_mask_from_psd.py writes now; data/'s older files have 5 palette "
              "entries, not 6; the kit keeps data/'s bytes, so nothing changes for the game; regenerating them would change those files)" % len(palette_only)] + ["  - " + c for c in palette_only]
     text += ["", "## PSDs skipped (a backup: a name with an extra dot)", ""] + (["- " + s for s in skipped_backups] or ["- none"])

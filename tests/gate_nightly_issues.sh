@@ -6,7 +6,7 @@
 set -u
 repo=${1:?usage: gate_nightly_issues.sh REPO}
 . "$repo/tests/gate_nightly_lib.sh"
-# the night's issue (red_issue.sh, KIND=night, the only kind: main.yml opens none, tools/macos_main_issue.sh is gone; from gate.yml's job night-report): the date in the title, the failed jobs, the commits since the last green full Gate, the owner line, nobody @-mentioned;
+# the night's issue (red_issue.sh, KIND=night, the only kind: main.yml opens none, tools/macos_main_issue.sh is gone; from gate.yml's job night-report): the date in the title, the failed jobs, the commits since the last green full Gate, the line that says who takes it, nobody @-mentioned;
 # a comment on the open one when a night is red again; no issue for a date or a commit that is not one
 gate=$repo/.github/workflows/${wf_gate}
 night() {   # night ENV...: red_issue.sh KIND=night on $sha; its status in $rc, its output in $out
@@ -16,7 +16,7 @@ night() {   # night ENV...: red_issue.sh KIND=night on $sha; its status in $rc, 
 }
 night FAKE_JOBS='- linux · sanitizers + CD · 4/12'
 [ $rc -eq 0 ] && grep -qF -e '--label tech-debt' "$work/asked" && grep -q '^issue create ' "$work/asked" && grep -qF -e "--title The night's full Gate is red on 2026-12-05" "$work/asked" || fail "a red night did not open an issue (status $rc): $out $(cat "$work/asked")"
-grep -qF -e '- linux · sanitizers + CD · 4/12' "$work/asked" && grep -qF -e 'We assign someone to it.' "$work/asked" || fail "the night's issue does not name the failed job and the owner: $(cat "$work/asked")"
+grep -qF -e '- linux · sanitizers + CD · 4/12' "$work/asked" && grep -qF -e 'We assign someone to it.' "$work/asked" || fail "the night's issue does not name the failed job and who takes it: $(cat "$work/asked")"
 grep -q '@' "$work/asked" && fail "the night's issue mentions someone with @: $(grep '@' "$work/asked")"
 grep -qF -e ''"${wf_gate}"'' "$work/asked" && grep -qF -e 'run view 4242' "$work/asked" || fail "the night's issue did not look for the last green full Gate and the run's jobs: $(cat "$work/asked")"
 if command -v jq > /dev/null 2>&1; then   # the filter itself: a failed job, a cancelled one marked, a passed one left out
@@ -38,7 +38,7 @@ night KIND=nightly FAKE_JOBS='- validate / macOS tests (cancelled)'
 [ $rc -eq 0 ] && grep -qF -e '--label tech-debt' "$work/asked" && grep -q '^issue create ' "$work/asked" && grep -qF -e "--title The nightly is red on 2026-12-05" "$work/asked" || fail "a red nightly did not open its issue (status $rc): $out $(cat "$work/asked")"
 grep -qF -e 'run list' "$work/asked" && grep -qF -e '-w nightly.yml' "$work/asked" && ! grep -qF -e '-w '"${wf_gate}"'' "$work/asked" || fail "the nightly's last green run is not looked up in nightly.yml: $(cat "$work/asked")"
 grep -qF -e '- validate / macOS tests (cancelled)' "$work/asked" && grep -qF -e 'The nightly (' "$work/asked" || fail "the nightly's issue does not name its failed job or say what failed: $(cat "$work/asked")"
-grep -qF -e 'We assign someone to it.' "$work/asked" || fail "the nightly's issue has no owner line"
+grep -qF -e 'We assign someone to it.' "$work/asked" || fail "the nightly's issue does not say who takes it"
 grep -q '@' "$work/asked" && fail "the nightly's issue mentions someone with @: $(grep '@' "$work/asked")"
 night KIND=nightly FAKE_OPEN=11
 [ $rc -eq 0 ] && grep -q '^issue comment 11 ' "$work/asked" && ! grep -q '^issue create' "$work/asked" || fail "a second red nightly did not add to the open issue (status $rc): $out"
@@ -50,7 +50,7 @@ night KIND=nightly DATE=5-12-2026
 # the signal job's own issue (KIND=signal, from nightly.yml's job signal-issue): its own title, the job named, no last green run looked up (the job's red leaves its run green), says it holds nothing
 night KIND=signal
 [ $rc -eq 0 ] && grep -qF -e '--label tech-debt' "$work/asked" && grep -q '^issue create ' "$work/asked" && grep -qF -e "--title The signal tests are red on 2026-12-05" "$work/asked" || fail "a red signal job did not open its issue (status $rc): $out $(cat "$work/asked")"
-grep -qF -e '- nightly · signal · linux' "$work/asked" && grep -qF -e 'holds neither the queue nor a release' "$work/asked" && grep -qF -e 'We assign someone to it.' "$work/asked" || fail "the signal issue does not name its job, say it holds nothing or name the owner: $(cat "$work/asked")"
+grep -qF -e '- nightly · signal · linux' "$work/asked" && grep -qF -e 'holds neither the queue nor a release' "$work/asked" && grep -qF -e 'We assign someone to it.' "$work/asked" || fail "the signal issue does not name its job, say it holds nothing or say who takes it: $(cat "$work/asked")"
 grep -qF -e 'run list' "$work/asked" && fail "the signal issue looked up a last green run: $(cat "$work/asked")"
 night KIND=signal FAKE_OPEN=12
 [ $rc -eq 0 ] && grep -q '^issue comment 12 ' "$work/asked" && grep -qF -e 'The signal tests are red in:title' "$work/asked" || fail "a second red signal job did not add to its open issue (status $rc): $out"

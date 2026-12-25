@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""The reflective masks from the owner's PSDs (tools/track_mask_psd.py): reads each PSD's "mask" layer and writes data/track_masks/<TRACK>/<name>.png, the file track_mask_load reads
+"""The reflective masks from the painted PSDs (tools/track_mask_psd.py): reads each PSD's "mask" layer and writes data/track_masks/<TRACK>/<name>.png, the file track_mask_load reads
 (a mod puts its own in <mod>/track_masks/<TRACK>/).
 
 A texel of the mask layer is reflective when it is painted: opaque enough (alpha 128 or more) and not black (its brightest channel 64 or more). A yellow texel (red and green 192

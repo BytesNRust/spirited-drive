@@ -1,7 +1,7 @@
 #!/bin/sh
 # The portal does not outshine the rock beside it: Alpine's second stage (AL3, day, clear), the outside camera at node 1077 with the tunnel that starts at 1080 ahead: the portal's lintel is at most 1.25 times
 # as bright as the mean of the two rock walls beside it (the road's light at the mouth is ramped down by the gradient's outer steps; without them the lintel was 1.6 to 2.3 times the walls).
-# The light is tests/fixtures/track_light/AL3.txt, not data/: the owner tunes that file, and this measures the game.
+# The light is tests/fixtures/track_light/AL3.txt, not data/: that file is tuned by hand, and this measures the game.
 # usage: tests/portal_wall_game.sh <tnfs binary> <original/ dir>      (run from the repo's root)  Exit 77 (skipped) without the CD's data.
 set -u
 bin=$1

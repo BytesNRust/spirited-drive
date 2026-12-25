@@ -331,7 +331,7 @@ static void test_a_black_glass_beside_a_lamp_is_matte(void)
     for (int i = 21; i < 50; i++) CHECK_EQ_INT(keep0[i], REPAINT_DRAFT_SHINE);   /* a black patch of its own: a window */
 }
 
-/* the brake (240), position (244) and reversing (252) lamp classes shine by day exactly as the glass, class 128: a lamp texel is kept and drafted REPAINT_DRAFT_SHINE; the headlight (248) shines as the body (owner 12-19: it shone like glass even with Soft) */
+/* the brake (240), position (244) and reversing (252) lamp classes shine by day exactly as the glass, class 128: a lamp texel is kept and drafted REPAINT_DRAFT_SHINE; the headlight (248) shines as the body (12-19: it shone like glass even with Soft) */
 static void test_lamp_classes_shine_as_glass(void)
 {
     Fixture f;
@@ -367,7 +367,7 @@ static void test_a_body_class_texel_is_kept_and_drafted_as_body(void)
         if (mask[i] == 192) CHECK_EQ_INT(f.body[i], body_before[i]);
 }
 
-/* a headlight's lens (mask 248, the greys 248..251) shines as the body does (the owner found it shone like glass even with Soft): it is drafted as REPAINT_DRAFT_BODY and keeps its colour;
+/* a headlight's lens (mask 248, the greys 248..251) shines as the body does (it was seen to shine like glass even with Soft): it is drafted as REPAINT_DRAFT_BODY and keeps its colour;
  * the brake, position and reversing lamps and the glass (128) are drafted as before, as shine */
 static void test_a_headlight_texel_is_drafted_as_body_the_other_lamps_as_shine(void)
 {

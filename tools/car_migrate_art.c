@@ -14,7 +14,7 @@
 #include <string.h>
 #include <strings.h>
 
-/* our changes since data/ was made: the PSD wins (owner OK 2026-11-21) */
+/* our changes since data/ was made: the PSD wins (approved 2026-11-21) */
 static int on_purpose(const char *stem, const char *name)
 {
     static const char *const AXXESS[] = { "frnt_mask.png", "frnt_lo_mask.png", "side_mask.png", "side_lo_mask.png" };
@@ -187,7 +187,7 @@ void migrate_art(const char *kit, const char *stem, const char *art_root, Migrat
 
 void migrate_report_print(const MigrateReport *r, FILE *out)
 {
-    fprintf(out, "## Masks from the PSDs (the C reader)\n\n- byte for byte the game's data/ file: %d\n- changed on purpose (the PSD is newer than data/; the owner said the PSD wins): %d\n",
+    fprintf(out, "## Masks from the PSDs (the C reader)\n\n- byte for byte the game's data/ file: %d\n- changed on purpose (the PSD is newer than data/; the PSD wins): %d\n",
             r->same, r->changed_count);
     for (int i = 0; i < r->changed_count && i < 16; ++i) fprintf(out, "  - %s\n", r->changed[i]);
     fprintf(out, "- the same picture as data/'s, in other PNG bytes: %d (every texel is the same; the C writer packs the PNG differently from the python files, and the older dash PNGs have 5 palette entries "

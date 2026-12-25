@@ -316,7 +316,7 @@ def photo_dashboard(style):
 
 
 def photo_relief(path, style):
-    """The owner's own red embossed picture, cover-scaled to the art (3:2, centred), softened (blur) or made coarse (pixel: low
+    """A supplied red embossed picture, cover-scaled to the art (3:2, centred), softened (blur) or made coarse (pixel: low
     resolution scaled up), and veiled from the header down to the bottom so the lists and buttons on it keep their contrast."""
     src = Image.open(path).convert("RGB")
     size = (W * K, H * K)
@@ -353,7 +353,7 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--slab", required=True, help="Arvo-Bold.ttf")
     ap.add_argument("--out", type=Path, default=ROOT / "launcher/art", help="the folder the PNGs go to")
-    ap.add_argument("--photo", type=Path, help="the owner's picture: makes background.png from it, and dashboard.png softened the same way (without the picture)")
+    ap.add_argument("--photo", type=Path, help="a picture of your own: makes background.png from it, and dashboard.png softened the same way (without the picture)")
     ap.add_argument("--style", choices=("blur", "pixel"), default="blur", help="with --photo: slightly blurred, or low resolution scaled up")
     a = ap.parse_args()
     SLAB = a.slab
