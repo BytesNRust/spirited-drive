@@ -37,17 +37,17 @@ file="$kit/stage1/art/day-english/$picture"
 cp "$file" "$work/made.png"
 cp "$file" "$work/made1.png"
 
-run "ui-click:step_Look,patience:10,ui-click:kit_art_picture_0,patience:5,ui-click:kit_art_open,patience:5,ui-rect:kit_art_preview" || fail "the Look step: $(tail -5 "$work/log")"
+run "ui-click:step_Look,patience:10,ui-focus:Pictures,patience:5,ui-click:kit_art_picture_0,patience:5,ui-click:kit_art_open,patience:5,ui-rect:kit_art_preview" || fail "the Look step: $(tail -5 "$work/log")"
 grep -q "^open file: .*/stage1/art/day-english/$picture\$" "$work/log" || fail "Open asked for no file: $(grep -i open "$work/log")"
 
 echo painted >>"$file"
-run "ui-click:step_Look,patience:10,ui-click:kit_art_picture_0,patience:5,ui-rect:kit_art_changed,ui-click:kit_art_revert,patience:10" || fail "Revert: $(tail -5 "$work/log")"
+run "ui-click:step_Look,patience:10,ui-focus:Pictures,patience:5,ui-click:kit_art_picture_0,patience:5,ui-rect:kit_art_changed,ui-click:kit_art_revert,patience:10" || fail "Revert: $(tail -5 "$work/log")"
 cmp -s "$file" "$work/made.png" || fail "Revert did not put the picture back"
 
 # Read again keeps the place: the stage, the bank and the picture picked (the second picture of stage 2, then the file is asked for again)
 second=$(cd "$kit/stage2/art/day-english" && find . -name '*.png' | sed 's|^\./||' | LC_ALL=C sort | sed -n 2p)
 [ -n "$second" ] || fail "the fixture kit has one picture only"
-run "ui-click:step_Look,patience:10,ui-click:kit_art_stage,patience:5,ui-click:kit_art_stage_2,patience:5,ui-click:kit_art_picture_1,patience:5,ui-click:kit_art_reload,patience:10,ui-click:kit_art_open,patience:5,ui-rect:kit_art_preview" || fail "Read again: $(tail -5 "$work/log")"
+run "ui-click:step_Look,patience:10,ui-focus:Pictures,patience:5,ui-click:kit_art_stage,patience:5,ui-click:kit_art_stage_2,patience:5,ui-click:kit_art_picture_1,patience:5,ui-click:kit_art_reload,patience:10,ui-click:kit_art_open,patience:5,ui-rect:kit_art_preview" || fail "Read again: $(tail -5 "$work/log")"
 grep -q "^open file: .*/stage2/art/day-english/$second\$" "$work/log" || fail "Read again lost the place: $(grep -i 'open file' "$work/log")"
 
 # the Look step's masks: the stage's own folder, listed over the kit's art; Create PSD writes beside them, not into the built folder
@@ -74,29 +74,29 @@ run "build" || fail "the build with a PSD of stage 2: $(tail -5 "$work/log")"
 # a resized picture reaches the built track, and a bank too big for the game's buffer is refused at the build
 "$unit" "$kit" "$work/red.png" >/dev/null || fail "the kit after the runs"
 first=$(cd "$kit/stage1/art/day-english" && find . -name '*.png' | sed 's|^\./||' | LC_ALL=C sort | head -1)
-run "ui-click:step_Look,patience:10,ui-click:kit_art_picture_0,patience:5,ui-click:kit_art_size_w,key:Cmd+A,ui-text:64,key:Tab,ui-click:kit_art_size_h,key:Cmd+A,ui-text:48,key:Tab,ui-click:kit_art_resize,patience:10,ui-rect:kit_art_size_note" || fail "Resize in the window, then Problems names the picture: $(tail -5 "$work/log")"
+run "ui-click:step_Look,patience:10,ui-focus:Pictures,patience:5,ui-click:kit_art_picture_0,patience:5,ui-click:kit_art_size_w,key:Cmd+A,ui-text:64,key:Tab,ui-click:kit_art_size_h,key:Cmd+A,ui-text:48,key:Tab,ui-click:kit_art_resize,patience:10,ui-rect:kit_art_size_note" || fail "Resize in the window, then Problems names the picture: $(tail -5 "$work/log")"
 grep -q "^ui rect: kit_art_size_note " "$work/log" || fail "no size warning in Problems: $(grep -i 'ui rect' "$work/log" | tail -2)"
 rm -rf "$kit/build"
 "$studio" track build "$kit" >"$work/log" 2>&1 || fail "build with a resized picture: $(cat "$work/log")"
 built=$("$unit" --size "$kit/build/piece/SIMDATA/ETRACKFM/MYROAD1_001.FAM" "$first")
 [ "$built" = 64x48 ] || fail "the built track's picture is $built, not 64x48"
-run "ui-click:step_Look,patience:10,ui-click:kit_art_picture_0,patience:5,ui-click:kit_art_revert,patience:10" || fail "Revert after Resize: $(tail -5 "$work/log")"
+run "ui-click:step_Look,patience:10,ui-focus:Pictures,patience:5,ui-click:kit_art_picture_0,patience:5,ui-click:kit_art_revert,patience:10" || fail "Revert after Resize: $(tail -5 "$work/log")"
 # from $work: a step holds 47 characters, too few for the whole path
-(cd "$work" && run "ui-click:step_Look,patience:10,ui-click:kit_art_picture_0,patience:5,ui-click:kit_art_replace_png,ui-text:red.png,ui-click:kit_art_replace,patience:10") || fail "Replace in the window: $(tail -5 "$work/log")"
+(cd "$work" && run "ui-click:step_Look,patience:10,ui-focus:Pictures,patience:5,ui-click:kit_art_picture_0,patience:5,ui-click:kit_art_replace_png,ui-text:red.png,ui-click:kit_art_replace,patience:10") || fail "Replace in the window: $(tail -5 "$work/log")"
 cmp -s "$kit/stage1/art/day-english/$first" "$work/made1.png" && fail "Replace changed nothing"
 
 # Replace with "In every bank" ticked reaches the same picture of the other banks of the stage; Revert is still one bank at a time
 for bank in day-german dusk; do cp "$kit/stage1/art/$bank/$first" "$work/before-$bank.png"; done
-(cd "$work" && run "ui-click:step_Look,patience:10,ui-click:kit_art_picture_0,patience:5,ui-click:kit_art_all_banks,ui-click:kit_art_replace_png,ui-text:red.png,ui-click:kit_art_replace,patience:10") || fail "Replace in every bank: $(tail -5 "$work/log")"
+(cd "$work" && run "ui-click:step_Look,patience:10,ui-focus:Pictures,patience:5,ui-click:kit_art_picture_0,patience:5,ui-click:kit_art_all_banks,ui-click:kit_art_replace_png,ui-text:red.png,ui-click:kit_art_replace,patience:10") || fail "Replace in every bank: $(tail -5 "$work/log")"
 for bank in day-german dusk; do
     [ -f "$kit/stage1/art/$bank/$first" ] || fail "the other bank $bank has no $first"
     cmp -s "$kit/stage1/art/$bank/$first" "$work/before-$bank.png" && fail "In every bank left $bank's $first as it was"
 done
 # Add picks the new picture, so Revert takes it out at once
-(cd "$work" && run "ui-click:step_Look,patience:10,ui-click:kit_art_replace_png,ui-text:red.png,ui-click:kit_art_add,patience:10,ui-click:kit_art_revert,patience:10") || fail "Add then Revert: $(tail -5 "$work/log")"
+(cd "$work" && run "ui-click:step_Look,patience:10,ui-focus:Pictures,patience:5,ui-click:kit_art_replace_png,ui-text:red.png,ui-click:kit_art_add,patience:10,ui-click:kit_art_revert,patience:10") || fail "Add then Revert: $(tail -5 "$work/log")"
 [ ! -f "$kit/stage1/art/day-english/c1/c2/entries.tsv" ] || fail "the added picture was not the picked one: $(grep -i 'picture\|texture\|revert' "$work/log" | tail -3)"
 # Add in the window, from $work: the picture becomes texture 2 at its own size, and the built track has it
-(cd "$work" && run "ui-click:step_Look,patience:10,ui-click:kit_art_replace_png,ui-text:red.png,ui-click:kit_art_add,patience:10") || fail "Add in the window: $(tail -5 "$work/log")"
+(cd "$work" && run "ui-click:step_Look,patience:10,ui-focus:Pictures,patience:5,ui-click:kit_art_replace_png,ui-text:red.png,ui-click:kit_art_add,patience:10") || fail "Add in the window: $(tail -5 "$work/log")"
 [ -f "$kit/stage1/art/day-english/c1/c2/entries.tsv" ] || fail "Add made no bank: $(grep -i 'picture\|texture' "$work/log" | tail -3)"
 rm -rf "$kit/build"
 "$studio" track build "$kit" >"$work/log" 2>&1 || fail "build with an added picture: $(cat "$work/log")"
@@ -105,9 +105,9 @@ built=$("$unit" --size "$kit/build/piece/SIMDATA/ETRACKFM/MYROAD1_001.FAM" "$add
 [ "$built" = 32x32 ] || fail "the built track's added picture is $built, not 32x32"
 
 # Add road texture in the window: picture 0 is a road picture; the new group is picked, so Revert takes it out again
-(cd "$work" && run "ui-click:step_Look,patience:10,ui-click:kit_art_picture_0,patience:5,ui-click:kit_art_replace_png,ui-text:red.png,ui-click:kit_art_add_road,patience:10,ui-click:kit_art_revert,patience:10") || fail "Add road texture then Revert: $(tail -5 "$work/log")"
+(cd "$work" && run "ui-click:step_Look,patience:10,ui-focus:Pictures,patience:5,ui-click:kit_art_picture_0,patience:5,ui-click:kit_art_replace_png,ui-text:red.png,ui-click:kit_art_add_road,patience:10,ui-click:kit_art_revert,patience:10") || fail "Add road texture then Revert: $(tail -5 "$work/log")"
 [ ! -f "$kit/stage1/art/day-english/c0/c11/entries.tsv" ] || fail "the added road texture was not the picked one: $(grep -i 'picture\|texture\|revert' "$work/log" | tail -3)"
-(cd "$work" && run "ui-click:step_Look,patience:10,ui-click:kit_art_picture_0,patience:5,ui-click:kit_art_replace_png,ui-text:red.png,ui-click:kit_art_add_road,patience:10") || fail "Add road texture in the window: $(tail -5 "$work/log")"
+(cd "$work" && run "ui-click:step_Look,patience:10,ui-focus:Pictures,patience:5,ui-click:kit_art_picture_0,patience:5,ui-click:kit_art_replace_png,ui-text:red.png,ui-click:kit_art_add_road,patience:10") || fail "Add road texture in the window: $(tail -5 "$work/log")"
 [ -f "$kit/stage1/art/day-english/c0/c11/entries.tsv" ] || fail "Add road texture made no bank: $(grep -i 'picture\|texture' "$work/log" | tail -3)"
 
 # a stage with one scenery bank, as a circuit's: the new picture is one more entry of it

@@ -116,8 +116,8 @@ static void settings_write(ImGuiContext *, ImGuiSettingsHandler *handler, ImGuiT
     if (pick >= 0) out->appendf("DriveCar=%d\n", pick);
     for (int i = 0; i < g_closed_n; ++i) out->appendf("Closed=%s\n", g_closed[i]);
     for (int i = 0; i < step_nav_ini_count(); ++i) {
-        char step[48];
-        out->appendf("Step=%s\n", step_nav_ini_at(i, step, sizeof step));
+        char line[1024];
+        out->appendf("%s\n", step_nav_ini_at(i, line, sizeof line));
     }
     if (night) out->appendf("NightLight=%d\nNightTint=%.3f,%.3f,%.3f\n", light, tint[0], tint[1], tint[2]);
     if (view != LIGHT_VIEW_DEFAULT) out->appendf("LightView=%d\n", view);
@@ -432,6 +432,7 @@ void front_tabs(const App *a)
 int ui_mode_panels(const App *a, const char *out[], int cap) { return mode_panels(a, out, cap); }
 
 void ui_panel_set_open(const char *name, int open) { panel_set_open(name, open != 0); }
+int ui_panel_is_open(const char *name) { return panel_open(name) ? 1 : 0; }
 
 int ui_panel_toggle(const App *a, int index)
 {
@@ -677,7 +678,7 @@ void ui_frame(SDL_Renderer *ren, App *a)
         if (g_save_in == SAVE_AFTER_FRAMES) front_tabs(a);
         if (--g_save_in == 0 && g_ini[0] != '\0') ImGui::SaveIniSettingsToDisk(g_ini);
     }
-    step_nav_front();
+    step_nav_front(a);
     if (g_ini[0] != '\0' && ImGui::GetCurrentContext()->SettingsDirtyTimer > 0.0f &&
         (ImGui::IsMouseReleased(ImGuiMouseButton_Left) || ImGui::IsMouseReleased(ImGuiMouseButton_Right)))
         ImGui::SaveIniSettingsToDisk(g_ini);   // something in the layout changed (a drag of a panel, of a table's column border): written now that the mouse is let go, never every frame
