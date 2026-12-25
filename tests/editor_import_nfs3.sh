@@ -29,6 +29,12 @@ ini=$(find "$work/ws/cars/nfs3-full" -name mod.ini | head -n 1)
 [ -n "$ini" ] || fail "no project of the car: $(ls -R "$work/ws" 2>&1 | head)"
 grep -qx "name=Made Up Car" "$ini" 2>/dev/null || fail "the project is not named by the disc: $(cat "$ini" 2>&1)"
 [ ! -e "$work/ws/cars/nfs3-full.piece" ] && [ ! -e "$work/ws/cars/nfs3-full.making" ] || fail "work folders were left"
+# a car whose dashboard the disc has comes in with its own cockpit
+for d in DASH GDASH; do
+    for e in FSH FMM; do
+        [ -n "$(find "$work/ws/cars/nfs3-full/SIMDATA/$d" -name "*DH.$e" 2>/dev/null)" ] || fail "no $d cockpit .$e in the project"
+    done
+done
 
 run ws2 "source:nfs3:disc,ui-click:origin_import,patience:2000,ui-click:import_tab_nfs3,patience:2000,ui-click:nfs3_row_1,ui-at:nfs3_wheel_size,0.05,ui-click:nfs3_go,patience:120,ui-click:import_close" || fail "a smaller wheel: $(tail -5 "$work/log")"
 [ -d "$work/ws2/cars/nfs3-full" ] || fail "no project with the smaller wheel"
@@ -42,6 +48,8 @@ line() { grep -qx "$2" "$work/$1"/cars/nfs3-*/mod.ini 2>/dev/null || fail "$1: n
 run hs1 "source:nfs3:hs,$tab,$go" || fail "High Stakes, as it comes: $(tail -5 "$work/log")"
 line hs1 interior=discard
 line hs1 glass=texture
+# a car the disc has no dashboard of comes in with the donor's cockpit
+[ -z "$(find "$work"/hs1/cars/nfs3-* -name '*DH.*')" ] || fail "half a cockpit was left"
 run hs2 "source:nfs3:hs,$tab,ui-click:nfs3_interior,ui-click:nfs3_interior_keep,$go" || fail "Keep: $(tail -5 "$work/log")"
 line hs2 interior=keep
 run hs3 "source:nfs3:hs,$tab,ui-click:nfs3_glass,ui-click:nfs3_glass_colour,$go" || fail "a glass colour: $(tail -5 "$work/log")"

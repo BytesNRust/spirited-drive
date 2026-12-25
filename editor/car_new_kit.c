@@ -239,13 +239,13 @@ static void card_from_model(const char *piece)
 }
 
 /* <cars_dir>/<id> from a car of a disc: `tnfs-studio <maker> import` into a piece (`command`, its own arguments after DISC COD PIECE), then `car kit` */
-/* port: a car of a disc that keeps dashboards gets its own cockpit (`od1 dash`, when we have its measures; `nfs2 dash`); 1 with nothing
- * done for any other, 0 when the disc's cannot be made (nothing written) */
+/* port: a car of a disc that keeps dashboards gets its own cockpit (`od1 dash`, when we have its measures; `nfs2 dash`; `nfs3 dash`, NFS III
+ * and High Stakes); 1 with nothing done for any other, 0 when the disc's cannot be made (nothing written) */
 static int own_cockpit(int (*maker)(int, char **, ExchangeError *), char *command, char *disc, char *code, char *piece, char *cd, ExchangeError *err)
 {
     char upper[8] = "";
     for (size_t i = 0; i + 1 < sizeof upper && code[i] != '\0'; ++i) upper[i] = (char)toupper((unsigned char)code[i]);
-    if (strcmp(command, "nfs2") != 0 && (strcmp(command, "od1") != 0 || od1_measures(upper) == NULL)) return 1;
+    if (strcmp(command, "nfs2") != 0 && strcmp(command, "nfs3") != 0 && (strcmp(command, "od1") != 0 || od1_measures(upper) == NULL)) return 1;
     char dash[] = "dash", data[] = "--data", force[] = "--force";
     char *argv[] = { command, dash, disc, code, piece, data, cd, force };
     return maker((int)(sizeof argv / sizeof argv[0]), argv, err);

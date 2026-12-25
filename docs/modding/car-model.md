@@ -233,7 +233,7 @@ The card's `interior=` and `glass=` lines say what was chosen. Need for Speed II
 
 `--wheel-size` is as for `car import`. `--id`, `--name`, `--data`, `--port-data` and `--force` are as in `car new`. Lights keep the places `car import` gives them, and the far model is the disc's medium one. The piece is a car mod like any other: tweak it as you would a cloned car and share it as a zip (`tnfs-studio mod pack`).
 
-In the Studio: give the disc's folder in **Settings > Sources**, then **Import...** and the **NFS III cars** tab. Tick the cars, pick the car whose grips and horn they take and the wheels' size, and press **Import**: each becomes a car project under **My projects**.
+In the Studio: give the disc's folder in **Settings > Sources**, then **Import...** and the **NFS III cars** tab. Tick the cars, pick the car whose grips and horn they take and the wheels' size, and press **Import**: each becomes a car project under **My projects**. A car whose dashboard the disc has also comes in with its own cockpit (`nfs3 dash`, below); a High Stakes car whose dials' ends are not known keeps the donor's.
 
 ## Cars of a Gran Turismo 2 disc
 
