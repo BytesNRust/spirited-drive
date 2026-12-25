@@ -119,7 +119,10 @@ bool platform_user_mkdirs(const char *rel)
         if (path[i] != '/' && path[i] != '\0') continue;
         const char keep = path[i];
         path[i] = '\0';
-        const bool ok = path_is_dir(path) || (!path_exists(path) && SDL_CreateDirectory(path) && path_is_dir(path));
+        /* made or found: another program may make it between a look and the making, so the folder is asked for again after (a file or a link
+         * in its place is none) */
+        if (!path_is_dir(path) && !path_exists(path)) SDL_CreateDirectory(path);
+        const bool ok = path_is_dir(path);
         if (!ok) port_log("platform: cannot make the folder %s\n", path);
         path[i] = keep;
         if (!ok) return false;
