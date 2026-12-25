@@ -318,6 +318,12 @@ add_library(tnfs_core STATIC
     core/formats/qfs_refpack.c
 )
 target_include_directories(tnfs_core PUBLIC core)
+# the race cars' facts (stock_content.c) are data: the text file goes into the program as bytes, a value changes in that file alone
+file(READ "${CMAKE_SOURCE_DIR}/data/car_facts.txt" TNFS_CAR_FACTS_HEX HEX)
+string(REGEX REPLACE "([0-9a-f][0-9a-f])" "0x\\1," TNFS_CAR_FACTS_BYTES "${TNFS_CAR_FACTS_HEX}")
+file(WRITE "${CMAKE_BINARY_DIR}/generated/car_facts.inc" "${TNFS_CAR_FACTS_BYTES}0x00\n")
+set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${CMAKE_SOURCE_DIR}/data/car_facts.txt")
+target_include_directories(tnfs_core PRIVATE ${CMAKE_BINARY_DIR}/generated)
 target_link_libraries(tnfs_core PUBLIC monocypher)
 if(UNIX)
     target_link_libraries(tnfs_core PUBLIC m)   # track_gen
@@ -2602,6 +2608,7 @@ foreach(name wheel_forces spikes replay_fine fine_queue fine_steer added_gallery
     target_compile_definitions(test_gallery_setup PRIVATE TNFS_SOURCE_DIR="${CMAKE_SOURCE_DIR}")
     target_compile_definitions(test_lunar_speech PRIVATE TNFS_SOURCE_DIR="${CMAKE_SOURCE_DIR}")
     target_compile_definitions(test_lunar_art PRIVATE TNFS_SOURCE_DIR="${CMAKE_SOURCE_DIR}")
+    target_compile_definitions(test_stock_content PRIVATE TNFS_SOURCE_DIR="${CMAKE_SOURCE_DIR}")
     target_compile_definitions(test_lunar_card PRIVATE TNFS_SOURCE_DIR="${CMAKE_SOURCE_DIR}")
     target_compile_definitions(test_hud_map_scale PRIVATE TNFS_SOURCE_DIR="${CMAKE_SOURCE_DIR}")
     target_compile_definitions(test_car_piece PRIVATE TNFS_SOURCE_DIR="${CMAKE_SOURCE_DIR}")

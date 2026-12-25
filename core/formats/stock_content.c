@@ -1,6 +1,7 @@
 /* port (dep59 step 4): see stock_content.h. */
 #include "formats/stock_content.h"
 
+#include <stdio.h>
 #include <string.h>
 
 static const char *const CARS[STOCK_CAR_WARRIOR + 1] = {
@@ -60,11 +61,30 @@ const char *stock_track_name(int track)
     return track >= 0 && track < STOCK_TRACK_COUNT ? TRACK_NAMES[track] : NULL;
 }
 
+/* data/car_facts.txt as bytes, made by CMake */
+static const unsigned char CAR_FACTS_TEXT[] = {
+#include "car_facts.inc"
+};
+
 const StockCarFacts *stock_car_facts(int car)
 {
-    static const StockCarFacts FACTS[] = {
-        { 1992, "Japan", "sport" }, { 1990, "Japan", "sport" }, { 1993, "Japan", "sport" }, { 1994, "Germany", "sport" },
-        { 1990, "USA", "sport" },   { 1992, "USA", "sport" },   { 1991, "Italy", "sport" }, { 1993, "Italy", "sport" },
-    };
-    return car >= 0 && car < 8 ? &FACTS[car] : NULL;
+    static struct {
+        StockCarFacts facts;
+        char country[16], category[16];
+    } table[STOCK_CAR_WARRIOR + 1];
+    static int read;
+    if (!read) {
+        read = 1;
+        for (const char *at = (const char *)CAR_FACTS_TEXT; at != NULL; at = strchr(at, '\n'), at = at == NULL ? NULL : at + 1) {
+            char id[16], country[16], category[16];
+            int year;
+            if (sscanf(at, "%15s %d %15s %15s", id, &year, country, category) != 4) continue;   /* a comment, an empty line */
+            const int n = stock_car_of_id(id);
+            if (n < 0) continue;
+            snprintf(table[n].country, sizeof table[n].country, "%s", country);
+            snprintf(table[n].category, sizeof table[n].category, "%s", category);
+            table[n].facts = (StockCarFacts){ year, table[n].country, table[n].category };
+        }
+    }
+    return car >= 0 && car <= STOCK_CAR_WARRIOR && table[car].facts.year != 0 ? &table[car].facts : NULL;
 }
