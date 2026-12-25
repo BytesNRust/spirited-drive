@@ -6,6 +6,7 @@ written inside the game's repository.
 usage: catalogue_collect.py TNFS CATALOGUE_INDEX
 Standard library only. Exit 0 when every case holds."""
 import os
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -78,6 +79,9 @@ def publishing(root, workspace, run):
     check("id=first\n" in index() and "id=second\n" in index() and "serial=2\n" in index(), "publishing twice keeps the first piece", index())
     with open(os.path.join(ready, "publish.txt")) as f:
         sheet = f.read()
+    emergency = os.path.join(ready, "emergency", "index.txt")
+    text_of = open(emergency).read() if os.path.exists(emergency) else ""
+    check("serial=3\n" in text_of and "[entry]" not in text_of, "the empty index for an emergency, one serial ahead", text_of)
     for wanted in ("catalogue_sign.sh", "first-1.0", "second-1.0", "index.sig", "spirited-drive-garage/spirited-drive-catalogue"):
         check(wanted in sheet, "the sheet of steps: %s" % wanted, sheet)
 
@@ -92,11 +96,17 @@ def publishing(root, workspace, run):
 
     with open(os.path.join(ready, "index.sig"), "w") as f:
         f.write("old")
+    with open(os.path.join(ready, "emergency", "index.sig"), "w") as f:
+        f.write("old")
     code, text = go("--withdraw", "first", "asked by its author")
     check(code == 0 and held() == ["second-1.0.zip"], "the withdrawn piece leaves", text)
     check("id=first\nsha256=" in index().split("[withdrawn]\n")[-1] and "reason=asked by its author\n" in index() and "serial=3\n" in index(),
           "it is named as withdrawn", index())
     check(not os.path.exists(os.path.join(ready, "index.sig")), "the old signature does not stay beside a new index", text)
+    with open(emergency) as f:
+        text_of = f.read()
+    check(not os.path.exists(os.path.join(ready, "emergency", "index.sig")) and "serial=4\n" in text_of and "id=first\n" in text_of and "[entry]" not in text_of,
+          "the emergency index is made again: the withdrawals, no piece, no old signature", text_of)
     code, text = go("--for-publishing", "first")
     check(code != 0 and "version" in text, "a release already made is not made again with other content", text)
     os.remove(os.path.join(workspace, "tweaks", "first", "build", "first-1.0.zip"))
@@ -163,6 +173,20 @@ def publishing(root, workspace, run):
         v = subprocess.run([ssl, "pkeyutl", "-verify", "-rawin", "-pubin", "-inkey", public, "-sigfile", raw, "-in", os.path.join(ready, "index.txt")],
                            capture_output=True)
         check(v.returncode == 0, "it signs the index's exact bytes")
+    # one command: no OPENSSL said, and the PATH's first openssl cannot sign; both indexes are signed
+    weak = os.path.join(root, "weak")
+    os.makedirs(weak)
+    with open(os.path.join(weak, "openssl"), "w") as f:
+        f.write("#!/bin/sh\nexit 1\n")
+    os.chmod(os.path.join(weak, "openssl"), 0o755)
+    for old in ("index.sig", os.path.join("emergency", "index.sig")):
+        if os.path.exists(os.path.join(ready, old)):
+            os.remove(os.path.join(ready, old))
+    env = dict(os.environ, CATALOGUE_ANY_KEY="1", PATH=os.pathsep.join((weak, os.path.dirname(shutil.which(ssl)), "/usr/bin", "/bin")))
+    env.pop("OPENSSL", None)
+    p = subprocess.run(sign, capture_output=True, text=True, env=env)
+    signatures = [os.path.join(ready, "index.sig"), os.path.join(ready, "emergency", "index.sig")]
+    check(p.returncode == 0 and all(os.path.exists(x) and os.path.getsize(x) == 76 for x in signatures), "one command signs both", p.stdout + p.stderr)
 
 
 def main(tnfs, index_tool):

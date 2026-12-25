@@ -1,10 +1,19 @@
 #!/bin/sh
-# Signs the catalogue's FOLDER/index.txt into FOLDER/index.sig (docs/modding/catalogue.md). Run by whoever holds the key, on their computer.
-# usage: catalogue_sign.sh KEY.pem [FOLDER]     OPENSSL=/path/to/openssl for another one than the PATH's
+# Signs the catalogue's FOLDER/index.txt into FOLDER/index.sig, and FOLDER/emergency/index.txt when there is one (docs/modding/catalogue.md). Run by
+# whoever holds the key, on their computer. It looks for an OpenSSL with Ed25519 itself (macOS's own has none).
+# usage: catalogue_sign.sh KEY.pem [FOLDER]     OPENSSL=/path/to/openssl to say which one
 set -eu
 key=${1:?usage: catalogue_sign.sh KEY.pem [FOLDER]}
 folder=${2:-.}
-ssl=${OPENSSL:-openssl}
+ssl=${OPENSSL:-}
+if [ -z "$ssl" ]; then   # every openssl on the PATH, then Homebrew's two places: the first that makes an Ed25519 key
+    IFS=:
+    for dir in $PATH /usr/local/bin /opt/homebrew/bin; do
+        if [ -x "$dir/openssl" ] && "$dir/openssl" genpkey -algorithm ed25519 >/dev/null 2>&1; then ssl=$dir/openssl; break; fi
+    done
+    unset IFS
+fi
+[ -n "$ssl" ] || { echo "catalogue_sign: no openssl with Ed25519 found (macOS's own has none): install one, or set OPENSSL to it" >&2; exit 1; }
 work=$(mktemp -d)
 trap 'rm -rf "${work:?}"' EXIT
 "$ssl" pkey -in "$key" -pubout -outform DER >"$work/key.der" || { echo "catalogue_sign: $ssl cannot read the key: macOS's openssl has no Ed25519, set OPENSSL" >&2; exit 1; }
@@ -16,9 +25,13 @@ if [ "${CATALOGUE_ANY_KEY:-0}" != 1 ] && [ "$(echo "$known" | cut -c1-64)" != "$
     echo "catalogue_sign: this is not one of the catalogue's keys (CATALOGUE_ANY_KEY=1 signs with it all the same, for tests)" >&2
     exit 1
 fi
-"$ssl" pkeyutl -sign -rawin -inkey "$key" -in "$folder/index.txt" -out "$work/raw.sig"
 "$ssl" pkey -in "$key" -pubout -out "$work/public.pem"
-"$ssl" pkeyutl -verify -rawin -pubin -inkey "$work/public.pem" -sigfile "$work/raw.sig" -in "$folder/index.txt" >/dev/null
-{ printf SDS1; "$ssl" dgst -sha256 -binary "$work/key.pub" | head -c 8; cat "$work/raw.sig"; } >"$work/index.sig"
-mv "$work/index.sig" "$folder/index.sig"
-echo "signed: $folder/index.sig, key id $("$ssl" dgst -sha256 -r "$work/key.pub" | cut -c1-16)"
+sign() {   # sign FOLDER: its index.txt into its index.sig, checked
+    "$ssl" pkeyutl -sign -rawin -inkey "$key" -in "$1/index.txt" -out "$work/raw.sig"
+    "$ssl" pkeyutl -verify -rawin -pubin -inkey "$work/public.pem" -sigfile "$work/raw.sig" -in "$1/index.txt" >/dev/null
+    { printf SDS1; "$ssl" dgst -sha256 -binary "$work/key.pub" | head -c 8; cat "$work/raw.sig"; } >"$work/index.sig"
+    mv "$work/index.sig" "$1/index.sig"
+    echo "signed: $1/index.sig, key id $("$ssl" dgst -sha256 -r "$work/key.pub" | cut -c1-16)"
+}
+sign "$folder"
+[ ! -f "$folder/emergency/index.txt" ] || sign "$folder/emergency"
