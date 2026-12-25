@@ -588,6 +588,7 @@ void app_kit_art_reread(App *a)
     a->kart.sizes_read = 0;
     char name[KIT_ART_NAME] = "";
     if (!a->kart.scanned) return;
+    if (a->kind == APP_KIND_TRACK) pictures_changed(a);   /* painted outside: what shows them elsewhere reads them again too */
     if (a->kart.sel >= 0 && a->kart.sel < a->kart.art.count) snprintf(name, sizeof name, "%s", a->kart.art.item[a->kart.sel].name);
     a->kart.scanned = 0;
     app_kit_art_show(a, a->kart.stage, a->kart.part);

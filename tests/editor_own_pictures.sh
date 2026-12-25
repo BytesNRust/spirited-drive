@@ -46,5 +46,17 @@ grep -qi "object" "$work/log" || fail "the refusal does not say why: $(tail -5 "
 (cd "$work" && run "$pictures,ui-click:kit_art_replace_png,ui-text:new.png,ui-click:kit_art_add,patience:10,ui-click:kit_art_revert,patience:10") || fail "Revert: $(tail -5 "$work/log")"
 [ "$(banks)" = $((had + 2)) ] || fail "Revert did not take the added picture out: $(tail -5 "$work/log")"
 
+# Window > Pictures (its 17th item) shows the tab on any step, not only on Look
+(cd "$work" && run "$objects,panel:16,patience:10,ui-rect:kit_art_picture_0") || fail "Window > Pictures on another step: $(tail -5 "$work/log")"
+
+# painted outside, then Read again: the Scenery step's pictures are read again too (a picture that reads no more shows it)
+png="$art/$(cd "$art" && find . -name '*.png' | sed 's|^\./||' | LC_ALL=C sort | grep '^c1/' | head -1)"
+run "$objects,ui-rect:scenery_picture,$pictures,print-step,stall:8000,ui-click:kit_art_reload,patience:5,$objects,ui-absent:scenery_picture" &
+editor_pid=$!
+n=0
+while ! grep -q 'Look \*' "$work/log" 2>/dev/null && [ "$n" -lt 600 ]; do sleep 0.1; n=$((n + 1)); done
+echo "no picture" >"$png"
+wait "$editor_pid" || fail "Read again left the Scenery step's old pictures: $(tail -5 "$work/log")"
+
 [ "$failures" = 0 ] || exit 1
 echo ok
