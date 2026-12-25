@@ -2,6 +2,7 @@
  * TNFS_HANDHELD=0 keeps a window. SDL's dummy video driver: no window is shown. */
 #include "platform/platform.h"
 #include "platform/sdl3/platform_sdl3_private.h"
+#include "sys/port_profile.h"
 #include "test.h"
 
 #include <SDL3/SDL.h>
@@ -17,6 +18,14 @@ static int opens_full_screen(const char *forced, int asked_full_screen)
     return full;
 }
 
+/* the first-run render scale Restomod starts with, after a start with TNFS_HANDHELD as given */
+static int first_run_scale(const char *forced)
+{
+    if (opens_full_screen(forced, 0) < 0) return -1;
+    const PortSettings none = { 0 };
+    return port_profile_settings(PROFILE_RESTOMOD, none).render_scale;
+}
+
 int main(void)
 {
     setenv("SDL_VIDEO_DRIVER", "dummy", 1);
@@ -28,5 +37,7 @@ int main(void)
     setenv("SteamDeck", "1", 1);
     CHECK_EQ_INT(opens_full_screen(NULL, 0), 1);   /* Steam says it is a Deck */
     unsetenv("SteamDeck");
+    CHECK_EQ_INT(first_run_scale("1"), 1);   /* said to be a handheld (the ARM zip's script): a slow processor, the 3D picture at 1x */
+    if (SDL_GetNumLogicalCPUCores() > 2) CHECK_EQ_INT(first_run_scale("0"), 2);
     return TEST_REPORT();
 }

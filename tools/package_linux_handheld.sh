@@ -58,7 +58,8 @@ A test build, not a release. It needs a 64-bit system (uname -m says aarch64) wi
 2. Copy your own CD's files into spiriteddrive/gamedata. The zip has no game data.
 3. Run "Spirited Drive.sh".
 
-The log is spiriteddrive/log.txt. Your settings and records are in spiriteddrive/user. On a slow machine, set the 3D scale to 1x in Graphics Detail.
+The log is spiriteddrive/log.txt: it also notes how evenly the frames come in a race (send it with a report about speed). Your settings and records are in
+spiriteddrive/user. The first start uses the 3D scale 1x; Graphics Detail changes it.
 EOF
 cat > "$STAGE/Spirited Drive.sh" <<'EOF'
 #!/bin/sh
@@ -68,7 +69,7 @@ if [ ! -d gamedata/SIMDATA ]; then
     echo "gamedata has no SIMDATA folder: copy the files of your CD into $here/gamedata" | tee log.txt >&2
     exit 1
 fi
-TNFS_HANDHELD=1 exec ./tnfs --data gamedata --user "$here/user" "$@" >log.txt 2>&1
+TNFS_HANDHELD=1 TNFS_FRAME_STATS=1 exec ./tnfs --data gamedata --user "$here/user" "$@" >log.txt 2>&1
 EOF
 chmod 755 "$STAGE/Spirited Drive.sh" "$APP/tnfs"
 

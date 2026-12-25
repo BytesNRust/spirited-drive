@@ -60,6 +60,9 @@ void sdl3_open_log(void)
 {
     static int opened;   /* once a run: another window's init must not rotate this run's log away */
     char path[1024];
+    const char *const handheld = SDL_getenv("TNFS_HANDHELD");   /* "1": the ARM zip's script. A Deck is found by itself and keeps its cores */
+    /* the first-run render scale: 1x with two cores or fewer, and where a handheld is said to be one (four slow cores) */
+    port_profile_set_cpus(handheld != NULL && strcmp(handheld, "1") == 0 ? 1 : SDL_GetNumLogicalCPUCores());
     if (opened) return;
     opened = 1;
     char user_dir[1200];
@@ -77,7 +80,6 @@ void sdl3_open_log(void)
     char when[32] = "unknown";
     if (local != NULL) strftime(when, sizeof when, "%Y-%m-%d %H:%M:%S", local);
     port_log("started: %s (local time)\n", when);
-    port_profile_set_cpus(SDL_GetNumLogicalCPUCores());   /* the first-run render scale: 1x with two cores or fewer */
     port_log("system: %s %s, %s build, SDL %d.%d.%d, %d logical cpus, %d MB of memory\n", SDL_GetPlatform(), os, os_info_build_arch(), SDL_VERSIONNUM_MAJOR(SDL_GetVersion()),
              SDL_VERSIONNUM_MINOR(SDL_GetVersion()), SDL_VERSIONNUM_MICRO(SDL_GetVersion()), SDL_GetNumLogicalCPUCores(), SDL_GetSystemRAM());
     char user[1200] = "", shown[1300];

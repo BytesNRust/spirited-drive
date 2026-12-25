@@ -15,7 +15,7 @@ echo 'const char tnfs_version[] = "9.8.7-dev+abc";' > "$T/build/generated/tnfs_v
 # the stand-in program writes what it was started with
 cat > "$T/build/tnfs" <<'EOF'
 #!/bin/sh
-echo "handheld=${TNFS_HANDHELD:-} args=$*"
+echo "handheld=${TNFS_HANDHELD:-} frame_stats=${TNFS_FRAME_STATS:-} args=$*"
 EOF
 chmod +x "$T/build/tnfs"
 echo licence > "$T/SDL-LICENSE.txt"
@@ -50,7 +50,7 @@ grep -q gamedata "$D/log.txt" || { echo "the log does not say what is missing" >
 # with them
 mkdir "$D/gamedata/SIMDATA"
 (cd / && sh "$S" --verbose)
-grep -q "handheld=1 args=--data gamedata --user $(cd "$D" && pwd -P)/user --verbose" "$D/log.txt" || { cat "$D/log.txt" >&2; exit 1; }
+grep -q "handheld=1 frame_stats=1 args=--data gamedata --user $(cd "$D" && pwd -P)/user --verbose" "$D/log.txt" || { cat "$D/log.txt" >&2; exit 1; }
 
 W="$SRC/.github/workflows/build-test.yml"
 grep -q 'tools/build_linux_old.sh' "$W" || { echo "Build Test does not build the program on the old system" >&2; exit 1; }
