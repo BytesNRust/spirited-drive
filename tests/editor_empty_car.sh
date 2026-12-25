@@ -24,6 +24,12 @@ done
 grep -qx 'stem=XEMPTY' "$kit/mod.ini" && fail "the car keeps the placeholder stem"
 [ -e "$kit.making" ] && fail "New car left its scratch folder"
 
+# File > New car in Cars opens the New window on the empty car: the same car, two steps less
+"$editor" "$kit" --workspace "$ws" --user "$work/u" --cd "$work/nocd" --port-data "$repo/data" --frames 10 \
+    --steps "ui-click:menu_file,patience:5,ui-click:menu_new_car,patience:10,ui-click:wizard_name,patience:5,ui-text:Menu box,patience:5,ui-click:wizard_create,patience:30,title" >"$work/log" 2>&1 || fail "File > New car: $(tail -3 "$work/log")"
+grep -q '^title: .*menu-box' "$work/log" || fail "File > New car did not make and open the car: $(tail -3 "$work/log")"
+grep -qx sound_from=supra "$ws/cars/menu-box/mod.ini" 2>/dev/null || fail "File > New car made something else than the empty car"
+
 # the same name again: refused, the first untouched
 before=$(cksum < "$kit/mod.ini")
 run "ui-click:origin_new,patience:10,ui-click:wizard_car,patience:5,ui-click:wizard_name,patience:5,ui-text:My box,patience:5,ui-click:wizard_create,patience:10,ui-rect:wizard_create" || fail "a taken id: the window did not stay: $(tail -3 "$work/log")"
