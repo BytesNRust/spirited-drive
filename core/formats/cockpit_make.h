@@ -40,6 +40,8 @@ typedef struct {
     const CockpitMarks *speedo_marks, *tach_marks;   /* NULL: even, per_100 apart */
     int donor_lever;                     /* 1 the donor's gear lever over this dashboard, 0 none */
     int mirror_frame;                    /* 1 a dark housing drawn round the mirror box: the cabin has none of its own */
+    int figure_w, figure_h;              /* the size of the speed's figures (speed_digits.h) for a digital dashboard; 0 none */
+    uint8_t figure_lit[3], figure_dark[3];   /* their colours, RGB */
 } CockpitMake;
 
 /* a wheel picture of its own (RGBA) turning about its (pivot_x, pivot_y) */

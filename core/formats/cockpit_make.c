@@ -12,7 +12,8 @@
 #define PI 3.14159265358979323846
 
 enum { SCREEN_W = COCKPIT_SCREEN_W, SCREEN_H = COCKPIT_SCREEN_H, COLOURS = 48, FRAMES = 11, SHAPES_MOST = 64, DONOR_MOST = 128, POINTS = 0x7c,
-       POINTS_MOST = 30, PAL_AT = 16, MASK_BLOCKS = 5, LIST_AT = 24, LIST_HEAD = 20, RUN_SIZE = 8, MARKS = POINTS_MOST - 1, PATCH_MARGIN = COCKPIT_PATCH_MARGIN };
+       POINTS_MOST = 30, PAL_AT = 16, MASK_BLOCKS = 5, LIST_AT = 24, LIST_HEAD = 20, RUN_SIZE = 8, MARKS = POINTS_MOST - 1, PATCH_MARGIN = COCKPIT_PATCH_MARGIN,
+       SWATCH = 64 };
 
 void cockpit_files_free(CockpitFiles *c)
 {
@@ -289,6 +290,18 @@ static int mirror_on_screen(const int box[4])
     return box[0] >= 0 && box[1] >= 0 && box[0] < box[2] && box[1] < box[3] && box[2] <= SCREEN_W && box[3] <= SCREEN_H;
 }
 
+/* a figure's seven segments on a w x h picture of indices: top, upper left, upper right, middle, lower left, lower right, bottom */
+static void figure_of(const char *segments, int w, int h, uint8_t lit, uint8_t dark, uint8_t *out)
+{
+    const int t = w >= 10 ? w / 5 : 1, mid = h / 2 - t / 2;
+    const int box[7][4] = { { t, 0, w - t, t },     { 0, t, t, h / 2 },     { w - t, t, w, h / 2 },     { t, mid, w - t, mid + t },
+                            { 0, h / 2, t, h - t }, { w - t, h / 2, w, h - t }, { t, h - t, w - t, h } };   /* left, top, right, bottom */
+    memset(out, dark, (size_t)w * (size_t)h);
+    for (int i = 0; i < 7; i++)
+        for (int y = box[i][1]; segments[i] == '1' && y < box[i][3]; y++)
+            for (int x = box[i][0]; x < box[i][2]; x++) out[y * w + x] = lit;
+}
+
 int cockpit_make(const CockpitMake *in, const uint8_t *donor_bytes, size_t donor_size, CockpitFiles *out, ExchangeError *err)
 {
     static const char *const FRAME_NAMES[FRAMES] = { "wstr", "wl06", "wl14", "wl22", "wl32", "wl45", "wr06", "wr14", "wr22", "wr32", "wr45" };
@@ -312,8 +325,11 @@ int cockpit_make(const CockpitMake *in, const uint8_t *donor_bytes, size_t donor
     int ok = wheel_rgba != NULL && screen != NULL && wh > 0;
     if (ok) {
         in->turn(in->ctx, wheel_rgba, ww, wh, in->centre_x, in->centre_y, 0);
-        const FamPicture pics[2] = { { SCREEN_W, SCREEN_H, (uint8_t *)in->screen }, { (uint32_t)ww, (uint32_t)wh, wheel_rgba } };
-        ok = fam_palette_cut(pics, 2, COLOURS, ours);
+        /* the figures' two colours in enough pixels to keep a place of their own among the 48 */
+        uint8_t swatch[4 * SWATCH * 2];
+        for (int i = 0; i < SWATCH * 2; i++) memcpy(swatch + 4 * i, i < SWATCH ? in->figure_lit : in->figure_dark, 3), swatch[4 * i + 3] = 255;
+        const FamPicture pics[3] = { { SCREEN_W, SCREEN_H, (uint8_t *)in->screen }, { (uint32_t)ww, (uint32_t)wh, wheel_rgba }, { SWATCH, 2, swatch } };
+        ok = fam_palette_cut(pics, in->figure_w > 0 ? 3 : 2, COLOURS, ours);
     }
     if (ok) {
         memcpy(palette, donor->palette, sizeof palette);
@@ -370,6 +386,16 @@ int cockpit_make(const CockpitMake *in, const uint8_t *donor_bytes, size_t donor
             snprintf(name, 5, "%c%s", g == 0 ? 't' : 's', FRAME_NAMES[i] + 1);
             e[n++] = shape_of(name, dial->width, dial->height, dial->misc[2], dial->misc[3], cover);
         }
+    }
+    static const char *const FIGURES[11] = { "num0", "num1", "num2", "num3", "num4", "num5", "num6", "num7", "num8", "num9", "numb" };
+    static const char *const SEGMENTS[11] = { "1110111", "0010010", "1011101", "1011011", "0111010", "1101011", "1101111", "1010010",
+                                              "1111111", "1111011", "0000000" };
+    for (int i = 0; ok && in->figure_w > 0 && i < 11; i++) {
+        uint8_t *pixels = owned[held++] = malloc((size_t)in->figure_w * (size_t)in->figure_h);
+        if ((ok = pixels != NULL) == 0) break;
+        figure_of(SEGMENTS[i], in->figure_w, in->figure_h, nearest(palette, in->figure_lit[0], in->figure_lit[1], in->figure_lit[2]),
+                  nearest(palette, in->figure_dark[0], in->figure_dark[1], in->figure_dark[2]), pixels);
+        e[n++] = shape_of(FIGURES[i], in->figure_w, in->figure_h, 0, 0, pixels);
     }
     if (ok) {
         for (size_t i = 0; i < n; i++) e[i].dir_index = (uint32_t)i;

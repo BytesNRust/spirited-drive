@@ -138,6 +138,35 @@ static void a_housing_round_the_mirror_when_asked(void)
     }
 }
 
+/* a digital dashboard: the figures the game draws the speed with, ours, seven segments of the lit colour on the dark one */
+static void figures_when_asked(void)
+{
+    CockpitMake in = made_up();
+    Made m;
+    CHECK_EQ_INT(make(&in, &m), 1);
+    CHECK(named(m.e, m.n, "num0") == NULL);
+    cockpit_files_free(&m.files);
+    in.figure_w = 10, in.figure_h = 18;
+    in.figure_lit[0] = in.figure_lit[1] = in.figure_lit[2] = 240;
+    CHECK_EQ_INT(make(&in, &m), 1);
+    /* segments lit, by their middles: top, upper left, upper right, middle, lower left, lower right, bottom */
+    static const int AT[7][2] = { { 5, 1 }, { 1, 5 }, { 8, 5 }, { 5, 9 }, { 1, 13 }, { 8, 13 }, { 5, 16 } };
+    static const char *const SEGMENTS[11] = { "1110111", "0010010", "1011101", "1011011", "0111010", "1101011", "1101111", "1010010",
+                                              "1111111", "1111011", "0000000" };
+    static const char *const NAMES[11] = { "num0", "num1", "num2", "num3", "num4", "num5", "num6", "num7", "num8", "num9", "numb" };
+    const ShpiDescEntry *blank = named(m.e, m.n, "numb"), *eight = named(m.e, m.n, "num8");
+    CHECK(blank != NULL && eight != NULL && blank->data[0] != eight->data[1 * 10 + 5]);
+    for (int i = 0; blank != NULL && eight != NULL && i < 11; i++) {
+        const ShpiDescEntry *f = named(m.e, m.n, NAMES[i]);
+        CHECK(f != NULL);
+        if (f == NULL) continue;
+        CHECK(f->width == 10 && f->height == 18);
+        for (int seg = 0; seg < 7; seg++)
+            CHECK_EQ_INT(f->data[AT[seg][1] * 10 + AT[seg][0]] != blank->data[0], SEGMENTS[i][seg] == '1');
+    }
+    cockpit_files_free(&m.files);
+}
+
 static void a_dial_off_the_screen_is_refused(void)
 {
     static const int AT[4][2] = { { 45, 200 }, { 595, 200 }, { 200, 45 }, { 200, 435 } };
@@ -171,6 +200,7 @@ int main(void)
     the_donors_lever_when_asked_on_the_own_dashboard();
     the_needle_stays_at_the_end_past_it();
     a_dial_off_the_screen_is_refused();
+    figures_when_asked();
     a_housing_round_the_mirror_when_asked();
     return TEST_REPORT();
 }

@@ -78,7 +78,15 @@ static int dial_of(const int32_t (*p)[2], const int32_t *centre, double units, C
     return 1;
 }
 
-static const char *read_bank(const uint8_t *b, size_t size, Nfs3Dash *out)
+void nfs3_dash_set_figures(Nfs3Dash *d, const DashFigures *figures)
+{
+    d->figures = *figures;
+    d->speedo = (CockpitDial){ .x = figures->x + (2 * figures->step + figures->w) / 2, .y = figures->y + figures->h / 2, .radius = 4, .zero = 180.0,
+                               .per_100 = 1.0, .sweep = 90.0 };
+}
+
+/* `digital`: the board has no needles to read */
+static const char *read_bank(const uint8_t *b, size_t size, int digital, Nfs3Dash *out)
 {
     if (size < HEAD || memcmp(b, "SHPI", 4) != 0) return "not a bank of pictures";
     if (get32(b + 4) > size) return "the dashboard's bank is cut short";
@@ -94,6 +102,7 @@ static const char *read_bank(const uint8_t *b, size_t size, Nfs3Dash *out)
     /* the centre may lie under the screen (the F355's, at 482), with the wheel's upper part in sight */
     if (out->at_x <= 0 || out->at_x >= SCREEN_W || out->at_y <= 0 || out->at_y - out->pivot_y >= SCREEN_H) return "the wheel is off the screen";
 
+    if (digital) return NULL;
     const size_t at = board.at + (get32(b + board.at) >> 8);                /* the block after the board's pixels */
     if (at > size || size - at < 8 + 8 * PAIRS || b[at] != POINTS || get32(b + at + 4) < PAIRS) return "the board has no needles";
     int32_t p[PAIRS][2];
@@ -106,7 +115,7 @@ static const char *read_bank(const uint8_t *b, size_t size, Nfs3Dash *out)
     return NULL;
 }
 
-int nfs3_dash_read(const uint8_t *bytes, size_t size, Nfs3Dash *out, ExchangeError *err)
+static int read_dash(const uint8_t *bytes, size_t size, int digital, Nfs3Dash *out, ExchangeError *err)
 {
     memset(out, 0, sizeof *out);
     uint8_t *plain = NULL;
@@ -118,11 +127,21 @@ int nfs3_dash_read(const uint8_t *bytes, size_t size, Nfs3Dash *out, ExchangeErr
             why = "the dashboard's bank does not unpack";
         bytes = plain, size = n;
     }
-    if (why == NULL) why = read_bank(bytes, size, out);
+    if (why == NULL) why = read_bank(bytes, size, digital, out);
     free(plain);
     if (why == NULL) return 1;
     nfs3_dash_free(out);
     return exchange_fail(err, "%s", why), 0;
+}
+
+int nfs3_dash_read(const uint8_t *bytes, size_t size, Nfs3Dash *out, ExchangeError *err) { return read_dash(bytes, size, 0, out, err); }
+
+int nfs3_dash_read_digital(const uint8_t *bytes, size_t size, const DashFigures *figures, const CockpitDial *tach, Nfs3Dash *out, ExchangeError *err)
+{
+    if (!read_dash(bytes, size, 1, out, err)) return 0;
+    nfs3_dash_set_figures(out, figures);
+    out->tach = *tach;
+    return 1;
 }
 
 int nfs3_cockpit(const Nfs3Dash *d, const uint8_t *donor, size_t donor_size, int kmh, CockpitFiles *out, ExchangeError *err)
@@ -130,6 +149,9 @@ int nfs3_cockpit(const Nfs3Dash *d, const uint8_t *donor, size_t donor_size, int
     const CockpitWheel wheel = { .rgba = d->wheel, .w = d->wheel_w, .h = d->wheel_h, .pivot_x = d->pivot_x, .pivot_y = d->pivot_y };
     CockpitMake make = { .screen = d->board, .speedo = d->speedo, .tach = d->tach, .kmh = kmh, .mirror_frame = d->mirror_frame };
     cockpit_wheel_set(&make, &wheel, d->at_x, d->at_y);
+    make.figure_w = d->figures.w, make.figure_h = d->figures.h;
+    memcpy(make.figure_lit, d->figures.lit, sizeof make.figure_lit);
+    memcpy(make.figure_dark, d->figures.dark, sizeof make.figure_dark);
     return cockpit_make(&make, donor, donor_size, out, err);
 }
 

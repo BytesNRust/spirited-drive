@@ -112,6 +112,26 @@ static void a_painted_hub_takes_the_needles_place(void)
     nfs3_dash_free(&d);
 }
 
+/* a digital speedometer: no needle in the cabin, the figures are said by the caller; the rev counter is still its needle */
+static void a_digital_speedometer_takes_figures(void)
+{
+    static const char *const names[HS_PARTS] = { ":F :L dash", ":F_W wheel", ":F_RPM (0.0 to 0.5)", ":F plate" };
+    size_t size = 0, picture_size = 0;
+    uint8_t *mesh = hs_mesh(names, &size), *picture = hs_picture(&picture_size);
+    const HsDials own = { .rpm = { .end = 8000 }, .figures = { .x = 236, .y = 360, .step = 13, .w = 12, .h = 18 } };
+    Nfs3Dash d;
+    ExchangeError err = { { 0 } };
+    CHECK_EQ_INT(hs_dash_read(mesh, size, picture, picture_size, own, NULL, &d, &err), 1);
+    if (d.board != NULL) {
+        CHECK_EQ_INT(d.figures.x, 236);
+        CHECK_EQ_INT(d.figures.w, 12);
+        CHECK_EQ_INT(d.tach.x, 390);
+        CHECK(d.speedo.radius > 0);                                  /* the donor's needle shape still has a place */
+    }
+    free(mesh), free(picture);
+    nfs3_dash_free(&d);
+}
+
 /* the game draws the road no further down than row 320: under it nothing may be see-through, whatever the mesh leaves open */
 static void under_the_road_nothing_is_see_through(void)
 {
@@ -222,6 +242,7 @@ static void the_body_seen_from_inside_takes_the_cars_colour(void)
 
 int main(void)
 {
+    a_digital_speedometer_takes_figures();
     the_cabin_is_drawn_without_wheel_and_needles();
     a_shine_over_a_mirror_is_not_painted();
     the_body_seen_from_inside_takes_the_cars_colour();

@@ -121,6 +121,38 @@ static void the_needle_lands_on_the_painted_number_in_both_units(void)
     free(donor);
 }
 
+/* a digital dashboard has no needles on its board: the figures and the rev counter are said by the caller */
+static void a_digital_board_takes_figures_and_a_tach_given(void)
+{
+    int32_t pairs[12][2];
+    memset(pairs, 0, sizeof pairs);
+    size_t donor_size = 0, size = 0;
+    uint8_t *donor = donor_bank(&donor_size), *bank = dash_bank(pairs, &size);
+    const DashFigures figures = { .x = 300, .y = 370, .step = 13, .w = 12, .h = 18, .lit = { 20, 40, 20 }, .dark = { 120, 200, 120 } };
+    const CockpitDial tach = { .x = 380, .y = 404, .radius = 28, .zero = 180, .per_100 = 22.5, .sweep = 180 };
+    Nfs3Dash d = { 0 };
+    ExchangeError err = { { 0 } };
+    CHECK_EQ_INT(nfs3_dash_read_digital(bank, size, &figures, &tach, &d, &err), 1);
+    CHECK_EQ_INT(d.figures.x, 300);
+    CHECK_EQ_INT(d.figures.step, 13);
+    CHECK_EQ_INT(d.tach.x, 380);
+    CockpitFiles c = { 0 };
+    char why[96] = "";
+    if (d.board != NULL && nfs3_cockpit(&d, donor, donor_size, 0, &c, &err)) {
+        CHECK_EQ_INT(cockpit_bank_check(c.fsh, c.fsh_size, 1, why, sizeof why), 1);
+        ShpiDescEntry e[64];
+        size_t n = 0;
+        CHECK_EQ_INT(shpi_describe(c.fsh, c.fsh_size, e, 64, &n, &err), 1);
+        const ShpiDescEntry *eight = named(e, n, "num8");
+        CHECK(eight != NULL && eight->width == 12 && eight->height == 18);
+    } else
+        CHECK(0);
+    cockpit_files_free(&c);
+    nfs3_dash_free(&d);
+    free(bank);
+    free(donor);
+}
+
 /* the picture to paint a wide version on: the board alone, in true colour, in the middle of 1344 x 576 */
 static void the_wide_template_holds_the_board_at_its_place(void)
 {
@@ -147,5 +179,6 @@ int main(void)
     a_bank_it_cannot_use_is_refused();
     the_needle_lands_on_the_painted_number_in_both_units();
     the_wide_template_holds_the_board_at_its_place();
+    a_digital_board_takes_figures_and_a_tach_given();
     return TEST_REPORT();
 }
