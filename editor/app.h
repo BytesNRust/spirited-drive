@@ -132,7 +132,7 @@ typedef enum {
     APP_ACT_IMPORT_OBJ_PICK, /* main.c's picker is on screen for Import a model (a->import_dialog asks for it): the path goes into its field, nothing changes yet */
     APP_ACT_IMPORT_LOW_PICK,
     APP_ACT_IMPORT_TEXTURES_PICK,
-    APP_ACT_KIT_OBJ_PICK,    /* and the OBJ of the Scenery step's «Add the model» */
+    APP_ACT_KIT_OBJ_PICK,    /* and the OBJ of the Edges and scenery step's «Add the model» */
     APP_ACT_IMPORT_WHEEL_PICK, /* and the picture of «Wheels...» */
     APP_ACT_IMPORT_GLASS_PICK, /* and the glass picture of a High Stakes car (Import, NFS III cars) */
     APP_ACT_IMPORT_PNG_PICK, /* and the PNG of «Add texture…» and «Resize…» */
@@ -250,9 +250,9 @@ typedef struct App {
     KitRoadHistory *kit_road;    /* the road edits to take back, made with the first one (kit_road.h) */
     int kit_from, kit_to;        /* the picked stretch of the plan's road, nodes from and to */
     int kit_point;               /* the terrain point picked in the cross section (kit_road.h), 0 until one is */
-    KitScenery *kit_scenery;     /* the objects of the plan's stage (kit_scenery.h), made with the Scenery step; kit_scenery_stage 0 until read */
+    KitScenery *kit_scenery;     /* the objects of the plan's stage (kit_scenery.h), made with the Edges and scenery step; kit_scenery_stage 0 until read */
     int kit_scenery_stage, kit_sel, kit_place, kit_kind;   /* kit_sel the picked object (-1 none); a click places a new one of kit_kind */
-    char kit_obj[APP_PATH];       /* the Scenery step's model file */
+    char kit_obj[APP_PATH];       /* the Edges and scenery step's model file */
     char open_file[4096];        /* a file main.c opens with the system's program for it and clears */
     TrackMasks tmasks;           /* the masks of the original track on screen (track_masks.h), scanned when it opens and after Regenerate; tmasks_loaded 0 until then */
     int tmasks_loaded;
@@ -304,7 +304,7 @@ typedef struct App {
     int import_keep_size;        /* ...and Keep size: the PDN keeps the body's size */
     CatalogueUi catalogue;       /* Deliver > Catalogue (app_catalogue.c) */
     char open_url[4096];         /* an address main.c opens in the browser and clears */
-    int import_dialog;           /* its Choose... buttons ask main.c for a picker: 1 the OBJ, 2 the far OBJ, 3 the textures folder, 4 a texture's PNG, 5 the Scenery step's OBJ, 6 a wheel's picture, 7 a car's glass picture; main.c takes it back to 0 */
+    int import_dialog;           /* its Choose... buttons ask main.c for a picker: 1 the OBJ, 2 the far OBJ, 3 the textures folder, 4 a texture's PNG, 5 the Edges and scenery step's OBJ, 6 a wheel's picture, 7 a car's glass picture; main.c takes it back to 0 */
     char glass_png[APP_PATH];    /* the glass picture for High Stakes imports (import_popup.cpp) */
     char wheel_png[APP_PATH];     /* the Model window's Wheels...: the picture of a wheel ("": the pictures stay) */
     int wheel_percent;           /* ...and the size, percent of the present one (0: 100) */

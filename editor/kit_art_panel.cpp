@@ -164,7 +164,7 @@ void kit_art_panel(App *a, ImTextureID picture)
         ImGui::Text("%d changed", a->kart.art.changed);
         ImGui::SameLine();
         help_marker(a->kind == APP_KIND_TRACK ? "The pictures of the track, PNG files in the project (stage1/art). Keep their colours; change a size with Resize, not by painting. Add puts your PNG in as a new roadside picture "
-                    "that the Scenery step's objects can show; Revert takes it out. Drive and Deliver > Zip put them in the track." : "The pictures are PNG files in the project's stage folders, one bank for each time of day and variant. Keep their colours; change a size with Resize, not by painting: "
+                    "that the Edges and scenery step's objects can show; Revert takes it out. Drive and Deliver > Zip put them in the track." : "The pictures are PNG files in the project's stage folders, one bank for each time of day and variant. Keep their colours; change a size with Resize, not by painting: "
                     "Drive and Deliver > Zip put them in the track.");
         list(a);
         ImGui::SameLine();

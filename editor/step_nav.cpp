@@ -90,8 +90,8 @@ void steps_of(const App *a, Steps *out)
         out->kind = "kit";
         out->add("Card", 2, 0, { PANEL_KIT, PANEL_LIVE });
         out->step[out->count - 1].front = PANEL_KIT;
-        out->add_off("Layout", "A whole copy's road is reshaped and its walls and shoulders edited on the Card step, its objects on the Scenery step.");
-        out->add("Scenery", 2, 1, { PANEL_KIT, PANEL_LIVE, PANEL_SCENERY });
+        out->add_off("Layout", "A whole copy's road is reshaped and its walls and shoulders edited on the Card step, its objects on the Edges and scenery step.");
+        out->add("Edges and scenery", 2, 1, { PANEL_KIT, PANEL_LIVE, PANEL_SCENERY });
         out->step[out->count - 1].front = PANEL_KIT;
         out->add("Look", 3, 0, { PANEL_KIT_ART, PANEL_TRACK_MASKS, PANEL_KIT_SKY });
         out->add("Light", 1, 0, { PANEL_LIGHT });
