@@ -15,7 +15,7 @@
 #include <strings.h>
 
 /* what the game reads of a car's wide dash, after its stem (mod_check.c); the first is the picture */
-static const char *const PARTS[] = { ".png", ".txt", "_body.png", "_wiper.png", "_wiper1.png", "_wiper2.png", "_wiper3.png", "_wiper4.png" };
+static const char *const PARTS[] = { ".png", ".txt", "_body.png", "_wiper.png", "_wiper1.png", "_wiper2.png", "_wiper3.png", "_wiper4.png", "_mask.png" };
 enum { PART_COUNT = sizeof PARTS / sizeof PARTS[0], PART_TXT = 1 };
 
 /* <kit>/SIMDATA/DASH/<STEM>DH.FSH into `path`, the stem into `stem` */

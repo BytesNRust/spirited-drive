@@ -15,6 +15,7 @@ typedef struct {
     uint8_t palette[768];           /* the palette `index` and `cube` were made for */
     uint8_t cube[32 * 32 * 32];     /* RGB, 5 bits a channel, to the palette's nearest usable colour */
     int made;                       /* 1: `index`, `cube` and `palette` are filled */
+    uint8_t *mask;                  /* DASH_WIDE_W x DASH_WIDE_H of the dash mask's classes (dash_mask.h), NULL: none */
 } DashWide;
 
 /* The body the art shows, towards the paint `rgb` (car_paint.h's shading): the pixels `mask` (1344 x 576 RGBA) covers with half its alpha or more; a grey below white
@@ -23,6 +24,8 @@ void dash_wide_paint(uint8_t *rgba, const uint8_t *mask, const uint8_t rgb[3]);
 /* Takes a copy of a 1344 x 576 RGBA picture; 0 when out of memory. */
 int dash_wide_take(DashWide *d, const uint8_t *rgba);
 void dash_wide_free(DashWide *d);
+/* Takes a copy of DASH_WIDE_W x DASH_WIDE_H mask classes for the art taken before; 0 when out of memory. */
+int dash_wide_take_mask(DashWide *d, const uint8_t *classes);
 /* The art in the colours of `palette` (8 bits a channel), remade only when it changed; `usable` marks the entries it may use. */
 void dash_wide_colours(DashWide *d, const uint8_t palette[768], const uint8_t usable[256]);
 /* The same in the race's own colours: not the entries given to the cars (palette_world_usable). */
@@ -31,8 +34,9 @@ void dash_wide_fit(DashWide *d, const uint8_t palette[768]);
  * A see-through pixel of the frame (`key`) is not blended: the art covers it from half its alpha up. Thread safe for
  * disjoint rows. */
 void dash_wide_rows(const DashWide *d, uint8_t *canvas, int width, int drop, uint8_t key, int top, int bottom);
-/* The same places of a plane of classes: `cls` where the art covers half a pixel or more. */
-void dash_wide_class_rows(const DashWide *d, uint8_t *classes, int width, int drop, uint8_t cls, int top, int bottom);
+/* The same places of a plane of classes: `cls` where the art covers half a pixel or more. With `lit` >= 0 (the gauges are lit: night) a mask's pixel takes it when marked LIT, or DIAL
+ * with a colour `bright` says is a lit mark. */
+void dash_wide_class_rows(const DashWide *d, uint8_t *classes, int width, int drop, uint8_t cls, int lit, int (*bright)(uint8_t entry), int top, int bottom);
 /* The art over a copy of a box of that frame: `out` is `w` x `h`, its first pixel the frame's (x, y). */
 void dash_wide_grab(const DashWide *d, uint8_t *out, int x, int y, int w, int h, int width, int drop);
 /* The car's rear view mirror on its art, <user folder>/dash_wide/<car>.txt: a line "mirror=X Y [W]", the mirror's centre x and

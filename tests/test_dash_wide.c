@@ -1,4 +1,5 @@
 /* The wide dash art over the wide frame: where each pixel lands, its alpha and the palette. */
+#include "game/race/dash_mask.h"
 #include "game/sys/palette.h"
 #include "game/viewer/dash_wide.h"
 #include "game/viewer/screen_layout.h"
@@ -165,7 +166,7 @@ static void zoomed(const uint8_t *palette, const uint8_t *usable)
     dash_wide_grab(&d, box, 660, 380, 1, 1, width, drop);
     CHECK_EQ_INT(box[0], WHITE);
     memset(frame, 0, (size_t)width * 480);
-    dash_wide_class_rows(&d, frame, width, drop, 7, 0, 480);
+    dash_wide_class_rows(&d, frame, width, drop, 7, -1, NULL, 0, 480);
     CHECK_EQ_INT(frame[(size_t)380 * width + 660], 7);
     const DashBladePose pose = { 700, 500, 0, 1 };
     memset(frame, GREY, (size_t)width * 480);
@@ -215,6 +216,40 @@ static void fit_keeps_off_the_cars_entries(void)
     free(rgba);
 }
 
+static int bright(uint8_t entry) { return entry == WHITE; }
+
+/* <car>_mask.png: the classes the art's pixels take at night, the dash mask's (dash_mask.h) */
+static void class_mask(const uint8_t *palette, const uint8_t *usable)
+{
+    enum { DASH = 7, LIT = 9 };
+    const int width = 1120, drop = 25;   /* frame (x, y) shows art (x + 112, y + 71) */
+    uint8_t *rgba = calloc((size_t)DASH_WIDE_W * DASH_WIDE_H, 4), *mask = calloc((size_t)DASH_WIDE_W * DASH_WIDE_H, 1), *frame = malloc((size_t)width * 480);
+    if (rgba == NULL || mask == NULL || frame == NULL) return;
+    for (int x = 0; x < 6; x++) put(rgba, 112 + x, 71, 255, 255, 255, 255);
+    put(rgba, 112 + 4, 71, 128, 128, 128, 255);   /* a dial's dark face */
+    put(rgba, 112 + 6, 71, 255, 255, 255, 60);    /* under half: not the art's */
+    mask[71 * DASH_WIDE_W + 112 + 0] = DASH_MASK_AUTO;
+    mask[71 * DASH_WIDE_W + 112 + 1] = DASH_MASK_DASH;
+    mask[71 * DASH_WIDE_W + 112 + 2] = DASH_MASK_LIT;
+    mask[71 * DASH_WIDE_W + 112 + 3] = DASH_MASK_DIAL;
+    mask[71 * DASH_WIDE_W + 112 + 4] = DASH_MASK_DIAL;
+    mask[71 * DASH_WIDE_W + 112 + 5] = DASH_MASK_BLADE;
+    mask[71 * DASH_WIDE_W + 112 + 6] = DASH_MASK_LIT;
+    DashWide d = { 0 };
+    CHECK(dash_wide_take(&d, rgba));
+    CHECK(dash_wide_take_mask(&d, mask));
+    dash_wide_colours(&d, palette, usable);
+    memset(frame, 0, (size_t)width * 480);
+    dash_wide_class_rows(&d, frame, width, drop, DASH, LIT, bright, 0, 480);
+    const int want[7] = { DASH, DASH, LIT, LIT, DASH, DASH, 0 };
+    for (int x = 0; x < 7; x++) CHECK_EQ_INT(frame[x], want[x]);
+    memset(frame, 0, (size_t)width * 480);
+    dash_wide_class_rows(&d, frame, width, drop, DASH, -1, NULL, 0, 480);   /* by day, or the gauges not lit: the mask changes nothing */
+    for (int x = 0; x < 6; x++) CHECK_EQ_INT(frame[x], DASH);
+    dash_wide_free(&d);
+    free(rgba), free(mask), free(frame);
+}
+
 int main(void)
 {
     uint8_t palette[768] = { 0, 0, 0, 255, 255, 255, 128, 128, 128, 255, 0, 0 };
@@ -255,7 +290,7 @@ int main(void)
     CHECK_EQ_INT(frame[(size_t)479 * width], BLACK);
 
     memset(frame, 0, (size_t)width * 480);
-    dash_wide_class_rows(&art, frame, width, drop, 7, 0, 480);
+    dash_wide_class_rows(&art, frame, width, drop, 7, -1, NULL, 0, 480);
     CHECK_EQ_INT(frame[0], 7);
     CHECK_EQ_INT(frame[2], 7);
     CHECK_EQ_INT(frame[4], 0);
@@ -298,6 +333,7 @@ int main(void)
 
     hide();
     paint();
+    class_mask(palette, usable);
     blade(palette, usable);
 
     dash_wide_free(&art);

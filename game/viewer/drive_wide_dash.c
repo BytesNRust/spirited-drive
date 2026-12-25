@@ -8,6 +8,7 @@
 #include "game/sys/mod_set.h"
 #include "game/sys/port_profile.h"
 #include "game/viewer/dash_wide.h"
+#include "game/race/dash_mask.h"
 #include "game/race/wiper.h"
 #include "viewer/ported_view.h"
 #include "viewer/track_viewer_cars.h"
@@ -108,6 +109,23 @@ static void paint_body(const char *folder, const char *stem, const uint8_t rgb[3
     dash_wide_free(&mask);
 }
 
+/* <car>_mask.png beside the art: what is lit at night on the sides and the join, the dash mask's colours (dash_mask.h). Without it all of the art is the dash's. */
+static void load_mask(const char *folder, const char *stem)
+{
+    char path[1100];
+    if (snprintf(path, sizeof path, "%s%s_mask.png", folder, stem) >= (int)sizeof path) return;
+    size_t size = 0;
+    uint8_t *const data = platform_read_data_file(path, &size);
+    if (data == NULL) return;
+    uint32_t w = 0, h = 0;
+    uint8_t *const classes = malloc((size_t)DASH_WIDE_W * DASH_WIDE_H);
+    if (classes != NULL && png_size(data, size, &w, &h) == PNG_OK && w == DASH_WIDE_W && h == DASH_WIDE_H && dash_mask_parse(data, size, DASH_WIDE_W, DASH_WIDE_H, classes))
+        dash_wide_take_mask(&art, classes);
+    else fprintf(stderr, "wide dash: %s%s_mask.png is not a %d x %d mask\n", folder, stem, DASH_WIDE_W, DASH_WIDE_H);
+    free(classes);
+    platform_free_file(data);
+}
+
 static void load(const char *stem)
 {
     snprintf(art_stem, sizeof art_stem, "%s", stem);
@@ -121,6 +139,7 @@ static void load(const char *stem)
     const int stem_end = (int)strlen(path) - (int)strlen(".png");
     uint8_t rgb[3];
     if (drive_cars_dash_paint(rgb)) paint_body(folder, stem, rgb);
+    load_mask(folder, stem);
     snprintf(path + stem_end, sizeof path - (size_t)stem_end, ".txt");
     size_t size = 0;
     uint8_t *const text = platform_read_data_file(path, &size);
@@ -159,7 +178,8 @@ static void under_classes(const void *user, uint8_t *classes, int top, int botto
 static void over_classes(const void *user, uint8_t *classes, int top, int bottom)
 {
     (void)user;
-    dash_wide_class_rows(&art, classes, drive_wide.width, DASH_DROP, LIGHT_CLASS_DASH, top, bottom);
+    const int lit = drive_light_gauges_lit() && port_gauge_light() > 0 ? LIGHT_CLASS_LIT : -1;   /* port (gauge_light), as the CD's dash (drive_wide.c) */
+    dash_wide_class_rows(&art, classes, drive_wide.width, DASH_DROP, LIGHT_CLASS_DASH, lit, drive_wide_lit_pixel, top, bottom);
     if (blade_count > 0 && blade_shown == 0)
         dash_wide_blade_rows(&blades[0], classes, drive_wide.width, DASH_DROP, &blade_pose, -1, LIGHT_CLASS_DASH, top, bottom);
 }

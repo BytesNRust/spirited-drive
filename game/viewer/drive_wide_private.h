@@ -15,6 +15,7 @@ const uint8_t *blades_hidden(const uint8_t *frame, int nose);   /* `nose`: it to
 const uint8_t *nose_classed(const uint8_t *shown);
 const uint8_t *dash_art_layer(const Cockpit *k);
 const uint8_t *dash_mask_now(void);
+int drive_wide_lit_pixel(uint8_t v);   /* drive_wide.c: a colour bright enough to be a lit dial mark */
 /* drive_wide_dash.c: before the frame's compose `c`: the wide dash art for it when there is one (screen_dash_extend), and its hook */
 void drive_wide_dash_update(int in_car);
 void drive_wide_dash_grab(uint8_t *out, int x, int y, int w, int h);   /* the art over a box of the frame (the map's back) */

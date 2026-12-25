@@ -29,6 +29,9 @@ def bar(name, *rects):   # white bars (x0, x1, y0, y1) on a clear picture: a wip
     rows = b"".join(b"\0" + row(y) for y in range(H))
     open(sys.argv[1].replace("car.png", name), "wb").write(b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", W, H, 8, 6, 0, 0, 0))
         + chunk(b"IDAT", zlib.compress(rows)) + chunk(b"IEND", b""))
+yellow = b"\xff\xff\0\xff"   # <car>_mask.png: the left side's block is a lit gauge
+open(sys.argv[1].replace("car.png", "car_mask.png"), "wb").write(b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", W, H, 8, 6, 0, 0, 0))
+    + chunk(b"IDAT", zlib.compress(b"".join(b"\0" + (clear * 112 + yellow * 200 + clear * (W - 312) if 400 <= y < 500 else clear * W) for y in range(H)))) + chunk(b"IEND", b""))
 bar("parked.png", (720, 860, 296, 305), (810, 815, 423, 428))   # to the right of the pivot (672, 300), and a speck over the CD's dash
 bar("key.png", (668, 677, 160, 401))      # over it, its root down behind the dash
 bar("car_body.png", (112, 212, 400, 500))  # the left half of the left side's block is the car's paint
@@ -46,12 +49,13 @@ run() {
       [ -z "${6:-}" ] || printf 'mirror=%s\n' "$6" > "$work/$1/dash_wide/$s.txt"
       [ -z "${9:-}" ] || printf 'hide=%s\n' "$9" >> "$work/$1/dash_wide/$s.txt"
       [ -z "${paint:-}" ] || cp "$work/art/dash_wide/car_body.png" "$work/$1/dash_wide/${s}_body.png"
+      [ -z "${mask:-}" ] || cp "$work/art/dash_wide/car_mask.png" "$work/$1/dash_wide/${s}_mask.png"
       [ -z "${8:-}" ] || { printf 'wiper=672 300\n' >> "$work/$1/dash_wide/$s.txt"
                            cp "$work/art/dash_wide/parked.png" "$work/$1/dash_wide/${s}_wiper.png"
                            cp "$work/art/dash_wide/key.png" "$work/$1/dash_wide/${s}_wiper1.png"; }
     done
   fi
-  TNFS_SCREEN=$3 TNFS_LIGHT_TIME=day TNFS_WEATHER=${weather:-clear} TNFS_WIPER_FRACTION=${fraction:-} TNFS_VIEW=0 TNFS_AUTOPILOT=1 TNFS_FRAMES=1 TNFS_DASH_WIDE=${shipped-$work/none} SDL_VIDEO_DRIVER=dummy SDL_AUDIO_DRIVER=dummy \
+  TNFS_SCREEN=$3 TNFS_LIGHT_TIME=${light:-day} TNFS_WEATHER=${weather:-clear} TNFS_WIPER_FRACTION=${fraction:-} TNFS_VIEW=0 TNFS_AUTOPILOT=1 TNFS_FRAMES=1 TNFS_DASH_WIDE=${shipped-$work/none} SDL_VIDEO_DRIVER=dummy SDL_AUDIO_DRIVER=dummy \
     "$bin" --data "$original" --user "$work/$1" ${mods:+--mods "$mods"} --drive CL1 --car ${10:-3} --node 30 --screenshot "$work/$1.ppm" > "$work/$1.log" 2>&1 || { echo "FAIL: $1 did not run"; tail -5 "$work/$1.log"; exit 1; }
 }
 run wide       restomod 21:9 0 1
@@ -88,6 +92,10 @@ fraction=1;   run bladetop  restomod 21:9 0 1 '' car 1
 fraction=0.5; run bladehalf restomod 21:9 0 1 '' car 1
 fraction=;    run rainart  restomod 21:9 0 1 '' car
 weather=
+light=night; run night restomod 21:9 0 1
+mask=1; run nightlit restomod 21:9 0 1; mask=
+light=
+mask=1; run daymask restomod 21:9 0 1; mask=
 python3 -I - "$work" << 'PY' || exit 1
 import sys
 w = sys.argv[1]
@@ -179,6 +187,12 @@ check(box("fovmirror", 370, 130, 470, 180) != box("fov", 370, 130, 470, 180), "f
 # one the art does not place stays at the right edge
 for n in ("fov", "fovlow"):
     check(box(n, 1119, 80, 1120, 125) == box("wide", 1119, 80, 1120, 125), "%s: the mirror moved" % n)
+# <car>_mask.png: at night what it marks lit keeps its own light, the rest of the art takes the night's; by day it changes nothing
+check(max(box("night", 10, 340, 190, 420)) < 200, "the art's block is not tinted at night")
+lit = box("nightlit", 10, 340, 190, 420)
+check(min(lit[0::3]) > 200 and min(lit[1::3]) > 150, "the mask's lit block does not glow at night")   # the gauges' own light
+check(box("nightlit", 960, 410, 1100, 440) == box("night", 960, 410, 1100, 440), "the mask changed the art it does not mark")
+check(ppm("daymask") == ppm("wide"), "the mask changed the picture by day")
 for a, b, what in (("narrow", "narrowbare", "4:3"), ("stock", "stockbare", "Stock")):
     check(ppm(a) == ppm(b), "the art changed the picture at " + what)
 sys.exit(bad)

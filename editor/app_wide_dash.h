@@ -15,6 +15,8 @@ void app_wide_dash_template(App *a);
 /* 0 with the reason in a->status */
 int app_wide_dash_apply(App *a, const char *png);
 void app_wide_dash_remove(App *a);
+/* art-source/dash_wide/<STEM>.psd, to paint what is lit at night on the wide sides (dash_psd.h); its mask is made again when it is saved */
+void app_wide_dash_mask_psd(App *a);
 
 #ifdef __cplusplus
 }

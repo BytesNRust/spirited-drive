@@ -1,4 +1,6 @@
 #include "game/viewer/dash_wide.h"
+
+#include "game/race/dash_mask.h"
 #include "game/viewer/screen_layout.h"
 
 #include "formats/car_paint.h"
@@ -66,8 +68,18 @@ void dash_wide_free(DashWide *d)
 {
     free(d->rgba);
     free(d->index);
-    d->rgba = d->index = NULL;
+    free(d->mask);
+    d->rgba = d->index = d->mask = NULL;
     d->made = 0;
+}
+
+int dash_wide_take_mask(DashWide *d, const uint8_t *classes)
+{
+    free(d->mask);
+    d->mask = malloc((size_t)DASH_WIDE_W * DASH_WIDE_H);
+    if (d->mask == NULL) return 0;
+    memcpy(d->mask, classes, (size_t)DASH_WIDE_W * DASH_WIDE_H);
+    return 1;
 }
 
 static int cube_at(int r, int g, int b) { return ((r >> 3) << 10) | ((g >> 3) << 5) | (b >> 3); }
@@ -136,14 +148,17 @@ void dash_wide_grab(const DashWide *d, uint8_t *out, int x, int y, int w, int h,
         }
 }
 
-void dash_wide_class_rows(const DashWide *d, uint8_t *classes, int width, int drop, uint8_t cls, int top, int bottom)
+void dash_wide_class_rows(const DashWide *d, uint8_t *classes, int width, int drop, uint8_t cls, int lit, int (*bright)(uint8_t entry), int top, int bottom)
 {
+    const int marked = lit >= 0 && d->mask != NULL;
     if (d->rgba == NULL) return;
     const int *const column = screen_dash_rest_columns(width);
     for (int y = top; y < bottom; y++)
         for (int x = 0; x < width; x++) {
             const int at = under(column[x], screen_dash_rest_row(y), width, drop);
-            if (at >= 0 && d->rgba[(size_t)at * 4 + 3] >= 128) classes[(size_t)y * (size_t)width + x] = cls;
+            if (at < 0 || d->rgba[(size_t)at * 4 + 3] < 128) continue;
+            const int lamp = marked && (d->mask[at] == DASH_MASK_LIT || (d->mask[at] == DASH_MASK_DIAL && bright(d->index[at])));
+            classes[(size_t)y * (size_t)width + x] = lamp ? (uint8_t)lit : cls;
         }
 }
 

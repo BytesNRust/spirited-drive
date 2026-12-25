@@ -350,7 +350,8 @@ void wide_dash_section(App *a)
     ImGui::SameLine();
     help_marker("Optional. In a wide view the game draws this picture around the car's own dashboard. Write template puts the car's screen on a 1344 x 576 "
                 "picture to start from (art-source/dash_wide). Choose picture... takes the finished one, a PNG of that size: flat green becomes glass and "
-                "the screen's own place is left to the car. It needs a car with a dashboard of its own.");
+                "the screen's own place is left to the car. Create mask PSD makes art-source/dash_wide/<CAR>.psd: paint on its mask layer what is lit at night, "
+                "in the dash mask's colors; the car's own gauges start painted. It needs a car with a dashboard of its own.");
     ImGui::Separator();
     ImGui::BeginDisabled(!a->wide_own);
     ImGui::AlignTextToFramePadding();
@@ -361,6 +362,9 @@ void wide_dash_section(App *a)
     ImGui::SameLine();
     if (ImGui::SmallButton("Choose picture...")) a->wide_dialog = 1;
     ui_probe("wide_choose");
+    ImGui::SameLine();
+    if (ImGui::SmallButton("Create mask PSD")) app_wide_dash_mask_psd(a);
+    ui_probe("wide_psd");
     if (a->wide_has) {
         ImGui::SameLine();
         if (ImGui::SmallButton("Remove")) app_wide_dash_remove(a);
