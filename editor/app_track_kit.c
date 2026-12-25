@@ -530,7 +530,7 @@ static void pictures_changed(App *a)
     a->scenery_art_path[0] = '\0';
     a->scenery_art_serial++;
     char why[200] = "";
-    a->live_art_count = build_scenery_pictures(&a->project, a->dir, a->live_art, TRACK_SCENERY_PICTURES_MAX, why, sizeof why);
+    a->live_art_count = build_scenery_pictures(&a->project, a->dir, a->live_art, TRACK_SCENERY_BITMAPS_MAX, why, sizeof why);
     if (a->live_art_count < 0) a->live_art_count = 0;
 }
 

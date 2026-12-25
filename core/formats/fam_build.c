@@ -247,10 +247,10 @@ static int terrain_index(Terrain *t, const uint8_t palette6[FAM_PALETTE_BYTES], 
 
 /* ---- the file */
 
-static int check_size(size_t len, ExchangeError *err)
+static int check_size(size_t len, const char *limit, ExchangeError *err)
 {
-    if (len <= limit_of("FAM.FILE_SIZE")) return 1;
-    exchange_fail(err, "the FAM would be %zu bytes: the game reads at most %zu", len, limit_of("FAM.FILE_SIZE"));
+    if (len <= limit_of(limit)) return 1;
+    exchange_fail(err, "the FAM would be %zu bytes: the game reads at most %zu", len, limit_of(limit));
     return 0;
 }
 
@@ -314,7 +314,7 @@ static int file_of(const FamSource *src, Terrain *t, uint8_t **out, size_t *out_
     memset(child, 0, sizeof child);
     int ok = root_children(src, t, child, err);
     Blob root = { NULL, 0 };
-    ok = ok && table_build(child, FAM_CHILDREN, &root, err) && check_size(root.len, err);
+    ok = ok && table_build(child, FAM_CHILDREN, &root, err) && check_size(root.len, "FAM.FILE_SIZE", err);
     for (int i = 0; i < FAM_CHILDREN; i++) blob_free(&child[i]);
     if (ok) *out = root.data, *out_len = root.len;
     else blob_free(&root);
@@ -423,7 +423,7 @@ int fam_object_add(const uint8_t *fam, size_t len, const uint8_t *pair, size_t p
 {
     *out = NULL, *out_len = 0;
     Chunk root, objects, one;
-    Blob child[FAM_CHILDREN], object[64];
+    Blob child[FAM_CHILDREN], object[256];   /* PIECE.OBJECTS */
     if (chunk_open(&root, fam, len) != CHUNK_OK || root.kind != CHUNK_KIND_HEADER || root.count != FAM_CHILDREN ||
         chunk_child(&root, FAM_CHILD_OBJECTS, &objects) != CHUNK_OK || objects.kind != CHUNK_KIND_HEADER)
         return exchange_fail(err, "not a track's art file (FAM)"), 0;
@@ -454,7 +454,7 @@ int fam_object_add(const uint8_t *fam, size_t len, const uint8_t *pair, size_t p
     blob_free(&told);
     if (!tabled) return 0;
     child[FAM_CHILD_OBJECTS] = table;
-    const int ok = table_build(child, FAM_CHILDREN, &made, err) && check_size(made.len, err);
+    const int ok = table_build(child, FAM_CHILDREN, &made, err) && check_size(made.len, "PIECE.FILE_SIZE", err);
     blob_free(&table);
     if (ok) *out = made.data, *out_len = made.len;
     else blob_free(&made);

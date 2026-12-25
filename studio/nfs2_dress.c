@@ -23,7 +23,7 @@
 
 enum {
     BANKS_MOST = 8, SLOTS_MOST = BANKS_MOST * FAM_LETTERS,   /* 8 banks of 3 pictures at every size: what FAM.FILE_SIZE holds beside a horizon */
-    MODELS_MOST = 64,   /* PIECE.OBJECTS */
+    MODELS_MOST = 256,   /* PIECE.OBJECTS */
     FENCE_BANK = 10, BANKS_FENCED = FENCE_BANK + 2,   /* the fence byte's slots 0..3 are bank 10's C and bank 11's A, B, C */
     BILLBOARDS_MOST = 24, BILLBOARD_SIDE = 64, TREE_SIDE = 128,
     LINES = 10, PAINTED_MOST = 512, LAID_WIDTH = 64, LAID_HEIGHT = 128, REPEATS_MOST = 8, SAME_TONE = 24,   /* NFS III's lane marks "lin0".."lin9"; the ground's pictures made with them */
@@ -410,7 +410,7 @@ static int item_of(const Nfs2Dress *d, const Tri *t, const Nfs2Chosen *c, int pi
     return fabs(out->side_m) <= TRACK_SCENERY_SIDE_MAX_M && fabs(out->height_m) <= TRACK_SCENERY_HEIGHT_MAX_M && fabs(out->along_m) <= TRACK_SCENERY_SIDE_MAX_M;
 }
 
-static int place_objects(void *context, uint8_t *tri, size_t size, ExchangeError *err)
+static int place_objects(void *context, uint8_t **tri, size_t *size, ExchangeError *err)
 {
     Nfs2Dress *d = context;
     TrackSceneryPicture pictures[BILLBOARDS_MOST + MODELS_MOST];
@@ -418,9 +418,10 @@ static int place_objects(void *context, uint8_t *tri, size_t size, ExchangeError
     for (int i = 0; i < d->models_fit; ++i) pictures[d->billboard_count + i] = (TrackSceneryPicture){ 0, 0, i + 1 };
     Tri t;
     TrackSceneryItem *items = malloc(TRI_SCENERY_MAX * sizeof *items);
-    if (items == NULL || tri_open(&t, tri, size) != TRI_OK) {
+    if (items == NULL || !track_scenery_room(tri, size, d->billboard_count + d->models_fit, err) || tri_open(&t, *tri, *size) != TRI_OK) {
+        if (items == NULL) exchange_fail(err, "out of memory");
         free(items);
-        return exchange_fail(err, "out of memory"), 0;
+        return 0;
     }
     int count = 0;
     for (int i = 0; i < d->pick.chosen_count && count < TRI_SCENERY_MAX; ++i) {
@@ -430,7 +431,7 @@ static int place_objects(void *context, uint8_t *tri, size_t size, ExchangeError
         const int picture = kind >= 0 ? kind : d->billboard_count - 1 - kind;
         if (item_of(d, &t, c, picture, kind >= 0, &items[count])) ++count;
     }
-    const int ok = track_scenery_place(tri, size, items, count, pictures, d->billboard_count + d->models_fit, err);
+    const int ok = track_scenery_place(*tri, *size, items, count, pictures, d->billboard_count + d->models_fit, err);
     free(items);
     return ok;
 }

@@ -43,7 +43,7 @@ int fam_build(const FamSource *src, uint8_t **out, size_t *out_len, ExchangeErro
 /* The FAM `fam` with the scenery object `pair` (a "wwww" of an ORIP and its SHPI) after the ones it has: the new object's number is the old
  * count, its pictures told in the stage's palette (the game paints a model with it,
  * whatever the model's bank says). The terrain, scenery and horizon are the same bytes. 0 with why in `err`: not a FAM or an object, more objects than an added track's art
- * holds (PIECE.OBJECTS; both callers make one), or a file over FAM.FILE_SIZE. *out is malloc'd. */
+ * holds (PIECE.OBJECTS; both callers make one), or a file over PIECE.FILE_SIZE. *out is malloc'd. */
 int fam_object_add(const uint8_t *fam, size_t len, const uint8_t *pair, size_t pair_len, uint8_t **out, size_t *out_len, ExchangeError *err);
 
 #endif

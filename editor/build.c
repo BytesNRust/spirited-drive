@@ -348,10 +348,10 @@ static int piece_light(const Project *p, const char *dir, unsigned nodes, FileSe
 
 int build_project(const char *dir, const Project *p, const Trace *t, char *zip, size_t zip_cap, char *why, size_t why_cap)
 {
-    TrackSceneryPicture pictures[TRACK_SCENERY_PICTURES_MAX];
+    TrackSceneryPicture pictures[TRACK_SCENERY_BITMAPS_MAX];
     int picture_count = 0;
     if (t->scenery_count > 0) {
-        picture_count = build_scenery_pictures(p, dir, pictures, TRACK_SCENERY_PICTURES_MAX, why, why_cap);
+        picture_count = build_scenery_pictures(p, dir, pictures, TRACK_SCENERY_BITMAPS_MAX, why, why_cap);
         if (picture_count < 0) return 0;
     }
     uint8_t *tri = NULL;

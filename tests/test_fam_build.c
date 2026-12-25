@@ -234,12 +234,12 @@ static void test_objects(const Stage *s, const uint8_t *plain, size_t plain_len)
     const uint8_t *now = plain;
     size_t now_len = plain_len;
     uint8_t *full = NULL;
-    for (int i = 0; i < 64; i++) {   /* a piece's art: what the port holds (PIECE.OBJECTS) */
+    for (int i = 0; i < 256; i++) {   /* a piece's art: what the port holds (PIECE.OBJECTS) */
         CHECK_EQ_INT(fam_object_add(now, now_len, second, PAIR, &more, &more_len, &err), 1);
         free(full), full = more, now = full, now_len = more_len, more = NULL;
     }
     CHECK_EQ_INT(fam_object_add(now, now_len, second, PAIR, &more, &more_len, &err), 0);
-    CHECK(strstr(err.message, "64") != NULL && more == NULL);
+    CHECK(strstr(err.message, "256") != NULL && more == NULL);
     free(full), free(with);
 }
 

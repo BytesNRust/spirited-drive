@@ -334,7 +334,7 @@ static int track_new(const Args *a, ExchangeError *err)
         if (!add_copy(&set, real, "MISC", name, sky != NULL ? sky->info : NULL, sky != NULL ? sky->context : NULL, err)) goto done;
     }
     if (!add_fams(&set, a->data, stem, new_stem, a->piece ? piece_stem : NULL, a->dress, err)) goto done;
-    if (a->nodes != NULL && a->dress != NULL && a->dress->place != NULL && !a->dress->place(a->dress->context, made, made_size, err)) goto done;
+    if (a->nodes != NULL && a->dress != NULL && a->dress->place != NULL && !a->dress->place(a->dress->context, &made, &made_size, err)) goto done;
     snprintf(name, sizeof name, "SIMDATA/MISC/%s.TRI", new_stem);
     if (!fileset_add(&set, name, made, made_size)) { exchange_fail(err, "cannot add %s", name); goto done; }
     if (a->piece && !add_card(&set, a, piece_stem, &kept, err)) goto done;

@@ -10,7 +10,7 @@
 #include <string.h>
 #include <strings.h>
 
-enum { SEGMENT_FIELD = 6, CIRCUIT_FIELD = 4, FAM_BUFFER = 0x162400, SCENERY_AREA = TRI_SCENERY_MAX * TRI_SCENERY_SIZE, REPORT_LIMIT = 3 };
+enum { SEGMENT_FIELD = 6, CIRCUIT_FIELD = 4, SCENERY_AREA = TRI_SCENERY_MAX * TRI_SCENERY_SIZE, REPORT_LIMIT = 3 };
 
 /* ------------------------------------------------------------------ TRI */
 
@@ -131,7 +131,8 @@ static int cd_track_file(const char *name)
 
 void validate_track_fam(const uint8_t *d, size_t n, const char *name, Report *r)
 {
-    if (n > FAM_BUFFER) report_add(r, "FAM.FILE_SIZE", (int64_t)n, "%s: %zu bytes", name, n);
+    const char *size_limit = cd_track_file(name) ? "FAM.FILE_SIZE" : "PIECE.FILE_SIZE";
+    if (n > (size_t)limit_find(size_limit)->max) report_add(r, size_limit, (int64_t)n, "%s: %zu bytes", name, n);
     Chunk root;
     ChunkResult cr = chunk_open(&root, d, n);
     ChunkTotals totals;

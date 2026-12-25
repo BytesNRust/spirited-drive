@@ -449,8 +449,8 @@ static int parse_scenery(const char *text, Trace *t, char *why, size_t why_cap)
             snprintf(why, why_cap, "trace.json: scenery object %d needs a node, a whole number from 0", t->scenery_count);
             return 0;
         }
-        if (!object_number(obj, "picture", &picture) || !(picture >= 0 && picture < TRACK_SCENERY_PICTURES_MAX) || picture != floor(picture)) {
-            snprintf(why, why_cap, "trace.json: scenery object %d needs a picture, 0..%d", t->scenery_count, TRACK_SCENERY_PICTURES_MAX - 1);
+        if (!object_number(obj, "picture", &picture) || !(picture >= 0 && picture < TRACK_SCENERY_BITMAPS_MAX) || picture != floor(picture)) {
+            snprintf(why, why_cap, "trace.json: scenery object %d needs a picture, 0..%d", t->scenery_count, TRACK_SCENERY_BITMAPS_MAX - 1);
             return 0;
         }
         for (int i = 0; i < 3; ++i) {

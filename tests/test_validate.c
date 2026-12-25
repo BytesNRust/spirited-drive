@@ -14,7 +14,7 @@
 #include <stdlib.h>
 #include <string.h>
 
-static int hit[64];
+static int hit[128];
 
 static void put_u32(uint8_t *p, uint32_t v) { for (int i = 0; i < 4; ++i) p[i] = (uint8_t)(v >> (8 * i)); }
 
@@ -391,8 +391,8 @@ static void test_fam(void)
     f = make_fam(1, 1, 30, 0, 4); expect_clean(&f, "TR1_001.FAM"); free(f.data);
     f = make_fam(1, 1, 31, 0, 4); expect("FAM.OBJECTS", &f, "TR1_001.FAM", 31); free(f.data);
     /* an added track's art (a stem that does not begin like the CD's) holds what the port holds */
-    f = make_fam(1, 1, 64, 0, 4); expect_clean(&f, "SIMDATA/ETRACKFM/TURINI1_001.FAM"); free(f.data);
-    f = make_fam(1, 1, 65, 0, 4); expect("PIECE.OBJECTS", &f, "SIMDATA/ETRACKFM/TURINI1_001.FAM", 65); free(f.data);
+    f = make_fam(1, 1, 256, 0, 4); expect_clean(&f, "SIMDATA/ETRACKFM/TURINI1_001.FAM"); free(f.data);
+    f = make_fam(1, 1, 257, 0, 4); expect("PIECE.OBJECTS", &f, "SIMDATA/ETRACKFM/TURINI1_001.FAM", 257); free(f.data);
     f = make_fam(1, 1, 31, 0, 4); expect("FAM.OBJECTS", &f, "SIMDATA/ETRACKFM/AL1_001.FAM", 31); free(f.data);
 
     f = make_fam(48, 1, 1, 0, 4); expect_clean(&f, "TR1_001.FAM"); free(f.data);
@@ -412,6 +412,13 @@ static void test_fam(void)
     free(f.data);
     f = make_fam(1, 1, 1, 0x162400 - 700 + (0x162400 - base) + 1, 4);
     expect("FAM.FILE_SIZE", &f, "TR1_001.FAM", 0x162401);
+    free(f.data);
+    /* an added track's art is read whole by the port: its own, larger limit */
+    f = make_fam(1, 1, 1, 0x162400 - 700 + (0x162400 - base) + 1, 4);
+    expect_clean(&f, "SIMDATA/ETRACKFM/TURINI1_001.FAM");
+    free(f.data);
+    f = make_fam(1, 1, 1, 16u << 20, 4);
+    expect("PIECE.FILE_SIZE", &f, "SIMDATA/ETRACKFM/TURINI1_001.FAM", (long)f.size);
     free(f.data);
 
     Blob cut = { make_fam(1, 1, 1, 0, 4).data, 20 };
