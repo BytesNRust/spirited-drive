@@ -189,7 +189,7 @@ static const char *const HELP_NFS3 =
     "       tnfs-studio nfs3 import DISC COD PIECE [--donor CAR] [--id ID] [--name NAME]\n"
     "                                  [--wheel-size PERCENT] [--data DIR] [--port-data DIR] [--force]\n"
     "       tnfs-studio nfs3 dash DISC COD PIECE [--dials SPEED,RPM] [--data DIR] [--art DIR] [--force]\n"
-    "       tnfs-studio nfs3 track DISC TRKnnn PIECE [--donor SLOT] [--id ID] [--name NAME] [--data DIR] [--force]\n"
+    "       tnfs-studio nfs3 track DISC TRKnnn|NAME PIECE [--donor SLOT] [--id ID] [--name NAME] [--data DIR] [--force]\n"
     "DISC             your own Need for Speed III or High Stakes disc: the folder that holds GAMEDATA (III) or DATA (High Stakes),\n"
     "                 or its .iso. Read only; list prints one line a car\n"
     "COD              the car's folder under GAMEDATA/CARMODEL (High Stakes: DATA/CARS), as list names it\n"
@@ -206,7 +206,9 @@ static const char *const HELP_NFS3 =
     "                 gear stick and warning lights of the cockpit of the piece's dash_from car in --data\n"
     "--art DIR        dash: also write DIR/<stem>.png, the dashboard in true colour on a 1344 x 576 canvas, to paint a wide one on\n"
     "TRKnnn           nfs3 track: a folder under GAMEDATA/TRACKS. The piece is a circuit with that road (bends, climbs, banking); its ground\n"
-    "                 and roadside art are those of --donor SLOT, a track of your CD (default AL1). The id defaults to nfs3-trknnn\n";
+    "                 and roadside art are those of --donor SLOT, a track of your CD (default AL1). The id defaults to nfs3-trknnn\n"
+    "NAME             nfs3 track: a folder of a High Stakes disc under DATA/TRACKS (PARK, AQUATICA...). The piece also takes the disc's land\n"
+    "                 and its ground's pictures; the id defaults to hs-name\n";
 
 static const char *const HELP_NFS2 =
     "usage: tnfs-studio nfs2 list DISC\n"

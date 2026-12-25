@@ -81,7 +81,13 @@ void nfs2_pictures_free(Nfs2Pictures *p)
     memset(p, 0, sizeof *p);
 }
 
-enum { TYPE_1555 = 0x7e };    /* NFS III's pictures: 16 bits, the top one opaque */
+enum {
+    TYPE_1555 = 0x7e,      /* NFS III's pictures: 16 bits, the top one opaque */
+    TYPE_PALETTE_1555 = 0x2d,   /* High Stakes': 256 colours as NFS III's pixels, after the 8-bit picture they colour */
+    TYPE_COMMENT = 0x6f,
+    ENTRY_HEADER = 16,
+    COLOURS = 256
+};
 
 /* `e` is of `type` with at least `bytes` per pixel of width x height */
 static int is_picture(const FshEntry *e, uint8_t type, size_t bytes)
@@ -89,23 +95,44 @@ static int is_picture(const FshEntry *e, uint8_t type, size_t bytes)
     return e->type == type && e->width > 0 && e->height > 0 && e->payload_size / e->width / bytes >= e->height;
 }
 
+static void rgb_of_1555(unsigned c, uint8_t *rgba)
+{
+    if (!(c & 0x8000)) return;
+    for (int k = 0; k < 3; ++k) {
+        const unsigned five = c >> (10 - 5 * k) & 31;
+        rgba[k] = (uint8_t)(five << 3 | five >> 2);
+    }
+    rgba[3] = 255;
+}
+
+/* 1 and *pal the palette that follows `pic`, when one of TYPE_PALETTE_1555 does, whole */
+static int own_palette(const FshEntry *pic, FshEntry *pal)
+{
+    if (pic->block_size < ENTRY_HEADER + (size_t)pic->width * pic->height) return 0;
+    const size_t at = pic->block_size - ENTRY_HEADER;   /* from the payload */
+    if (at > pic->payload_size || pic->payload_size - at < ENTRY_HEADER + 2 * COLOURS) return 0;
+    const uint8_t *head = pic->payload + at;
+    if (head[0] != TYPE_PALETTE_1555 || u16(head + 4) != COLOURS) return 0;
+    *pal = (FshEntry){ .type = TYPE_PALETTE_1555, .width = COLOURS, .payload = head + ENTRY_HEADER };
+    return 1;
+}
+
 /* the RGBA of `pic`: 16-bit, or 8-bit under `pal` */
 static int pixels_of(const FshEntry *pic, const FshEntry *pal, uint32_t *width, uint32_t *height, uint8_t **rgba, ExchangeError *err)
 {
     const size_t pixels = (size_t)pic->width * pic->height;
     if ((*rgba = calloc(pixels, 4)) == NULL) return exchange_fail(err, "out of memory"), 0;
-    for (size_t i = 0; pic->type == TYPE_1555 && i < pixels; ++i) {
-        const unsigned c = pic->payload[2 * i] | (unsigned)pic->payload[2 * i + 1] << 8;
-        if (!(c & 0x8000)) continue;
-        for (int k = 0; k < 3; ++k) {
-            const unsigned five = c >> (10 - 5 * k) & 31;
-            (*rgba)[4 * i + k] = (uint8_t)(five << 3 | five >> 2);
+    for (size_t i = 0; i < pixels; ++i) {
+        if (pic->type == TYPE_1555) {
+            rgb_of_1555(u16(pic->payload + 2 * i), *rgba + 4 * i);
+            continue;
         }
-        (*rgba)[4 * i + 3] = 255;
-    }
-    for (size_t i = 0; pic->type != TYPE_1555 && i < pixels; ++i) {
         const unsigned c = pic->payload[i];
         if (c >= pal->width) continue;
+        if (pal->type == TYPE_PALETTE_1555) {
+            rgb_of_1555(u16(pal->payload + 2 * c), *rgba + 4 * i);
+            continue;
+        }
         memcpy(*rgba + 4 * i, pal->payload + 3 * c, 3);
         (*rgba)[4 * i + 3] = 255;
     }
@@ -123,9 +150,36 @@ static int entry_of(const Nfs2Pictures *p, const char name[4], FshEntry *e)
 int nfs2_picture_at(const Nfs2Pictures *p, unsigned index, uint32_t *width, uint32_t *height, uint8_t **rgba, ExchangeError *err)
 {
     *rgba = NULL;
-    FshEntry pic;
-    if (fsh_entry(&p->fsh, index, &pic) != FSH_OK || !is_picture(&pic, TYPE_1555, 2)) return exchange_fail(err, "the track has no picture %u", index), 0;
-    return pixels_of(&pic, NULL, width, height, rgba, err);
+    FshEntry pic, pal;
+    if (fsh_entry(&p->fsh, index, &pic) == FSH_OK) {
+        if (is_picture(&pic, TYPE_1555, 2)) return pixels_of(&pic, NULL, width, height, rgba, err);
+        if (is_picture(&pic, FSH_TYPE_BITMAP, 1) && own_palette(&pic, &pal)) return pixels_of(&pic, &pal, width, height, rgba, err);
+    }
+    return exchange_fail(err, "the track has no picture %u", index), 0;
+}
+
+/* 1 when a comment after the picture at `at` (a chain of blocks, each the offset of the next) says it is the mirrored track's */
+static int mirrored(const uint8_t *data, size_t size, size_t at)
+{
+    static const char MARK[] = "<mirrored>";
+    while (at <= size && size - at >= 8 + sizeof MARK) {
+        if (data[at] == TYPE_COMMENT) return memcmp(data + at + 8, MARK, sizeof MARK) == 0;
+        const size_t next = data[at + 1] | (size_t)data[at + 2] << 8 | (size_t)data[at + 3] << 16;
+        if (next == 0) break;
+        at += next;
+    }
+    return 0;
+}
+
+void hs_picture_places(const Nfs2Pictures *p, uint16_t *places, int count)
+{
+    int n = 0;
+    for (uint32_t i = 0; n < count && i < p->fsh.count && i < UINT16_MAX; ++i) {
+        FshEntry e;
+        if (fsh_entry(&p->fsh, i, &e) == FSH_OK && !mirrored(p->fsh.data, p->fsh.size, (size_t)(e.payload - p->fsh.data) - ENTRY_HEADER))
+            places[n++] = (uint16_t)i;
+    }
+    while (n < count) places[n++] = UINT16_MAX;
 }
 
 int nfs2_picture(const Nfs2Pictures *p, unsigned number, uint32_t *width, uint32_t *height, uint8_t **rgba, ExchangeError *err)

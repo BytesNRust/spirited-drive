@@ -84,6 +84,66 @@ static void test_turns(void)
     CHECK(memcmp(nfs2_turn_uv(0), AS_DRAWN, sizeof AS_DRAWN) == 0);
 }
 
+/* High Stakes': 8-bit pictures, each followed by its own palette of 256 16-bit colours (type 0x2d), the top bit for opaque */
+static void test_own_palette(void)
+{
+    enum { AT = DIR + 8, PIC = 16 + 8, SIZE = AT + PIC + 16 + 512 };
+    uint8_t d[SIZE] = { 0 };
+    memcpy(d, "SHPI", 4), put_u32(d + 4, SIZE), put_u32(d + 8, 1), memcpy(d + 12, "GIMX", 4);
+    memcpy(d + DIR, "0009", 4), put_u32(d + DIR + 4, AT);
+    d[AT] = FSH_TYPE_BITMAP, d[AT + 1] = PIC, put_u16(d + AT + 4, 2), put_u16(d + AT + 6, 2);
+    static const uint8_t PIXELS[4] = { 0, 1, 2, 255 };
+    memcpy(d + AT + 16, PIXELS, 4);
+    uint8_t *pal = d + AT + PIC;
+    pal[0] = 0x2d, put_u16(pal + 4, 256), put_u16(pal + 6, 1);
+    put_u16(pal + 16, 0xfc00), put_u16(pal + 18, 0x83e0), put_u16(pal + 20, 0x801f), put_u16(pal + 16 + 2 * 255, 0x7c1f);
+    Nfs2Pictures p;
+    ExchangeError err;
+    uint32_t width = 0, height = 0;
+    uint8_t *rgba = NULL;
+    CHECK(nfs2_pictures_open(&p, d, sizeof d, &err));
+    CHECK(nfs2_picture_at(&p, 0, &width, &height, &rgba, &err));
+    static const uint8_t WANT[16] = { 255, 0, 0, 255, 0, 255, 0, 255, 0, 0, 255, 255, 0, 0, 0, 0 };
+    CHECK(width == 2 && height == 2 && rgba != NULL && memcmp(rgba, WANT, sizeof WANT) == 0);
+    free(rgba);
+    nfs2_pictures_free(&p);
+    CHECK(nfs2_pictures_open(&p, d, sizeof d - 1, &err));    /* the palette cut short */
+    CHECK(!nfs2_picture_at(&p, 0, &width, &height, &rgba, &err) && rgba == NULL);
+    nfs2_pictures_free(&p);
+    pal[0] = 0x2e;                                           /* not a palette */
+    CHECK(nfs2_pictures_open(&p, d, sizeof d, &err));
+    CHECK(!nfs2_picture_at(&p, 0, &width, &height, &rgba, &err) && rgba == NULL);
+    nfs2_pictures_free(&p);
+}
+
+/* High Stakes numbers its pictures past those of the mirrored track: a comment (type 0x6f) after the palette says "<mirrored>" */
+static void test_mirrored_apart(void)
+{
+    enum { COUNT = 3, AT = 16 + 8 * COUNT, PIC = 16 + 8, PAL = 16 + 512, NOTE = 8 + 16, ONE = PIC + PAL + NOTE, SIZE = AT + COUNT * ONE };
+    static uint8_t d[SIZE];
+    static const char *const NOTES[COUNT] = { "<nonmirrored>", "<mirrored>", "<nonmirrored>" };
+    memcpy(d, "SHPI", 4), put_u32(d + 4, SIZE), put_u32(d + 8, COUNT), memcpy(d + 12, "GIMX", 4);
+    for (int i = 0; i < COUNT; ++i) {
+        uint8_t *pic = d + AT + i * ONE, *pal = pic + PIC, *note = pal + PAL;
+        memcpy(d + 16 + 8 * i, "0007", 4), put_u32(d + 16 + 8 * i + 4, AT + i * ONE);
+        pic[0] = FSH_TYPE_BITMAP, pic[1] = PIC, put_u16(pic + 4, 2), put_u16(pic + 6, 2);
+        pal[0] = 0x2d, pal[1] = PAL & 0xff, pal[2] = PAL >> 8, put_u16(pal + 4, 256), put_u16(pal + 6, 1);
+        note[0] = 0x6f, memcpy(note + 8, NOTES[i], strlen(NOTES[i]));
+    }
+    Nfs2Pictures p;
+    ExchangeError err;
+    uint16_t places[4] = { 9, 9, 9, 9 };
+    CHECK(nfs2_pictures_open(&p, d, sizeof d, &err));
+    hs_picture_places(&p, places, 4);
+    CHECK(places[0] == 0 && places[1] == 2 && places[2] == UINT16_MAX && places[3] == UINT16_MAX);
+    nfs2_pictures_free(&p);
+    d[AT + PIC + 1] = 0xff, d[AT + PIC + 2] = 0xff, d[AT + PIC + 3] = 0xff;    /* a palette that says it ends past the file */
+    CHECK(nfs2_pictures_open(&p, d, sizeof d, &err));
+    hs_picture_places(&p, places, 2);
+    CHECK(places[0] == 0 && places[1] == 2);
+    nfs2_pictures_free(&p);
+}
+
 static void test_table(void)
 {
     uint8_t d[COL_SIZE];
@@ -137,5 +197,7 @@ int main(void)
     test_turns();
     test_pictures();
     test_sixteen_bits();
+    test_own_palette();
+    test_mirrored_apart();
     return TEST_REPORT();
 }
