@@ -220,6 +220,31 @@ static void test_two_programs_take_turns(void)
     CHECK(!exists("mods/.staging/twk"));
     CHECK(mod_store_uninstall("twk", why, sizeof why));
 }
+
+/* programs that make the same folders at once all get them: one that found none and then found another's just made is not refused (it
+ * would go on without the mods' lock) */
+static void test_two_programs_make_the_same_folders(void)
+{
+    enum { PROGRAMS = 4, ROUNDS = 400 };
+    fresh();
+    pid_t child[PROGRAMS];
+    for (int i = 0; i < PROGRAMS; i++) {
+        child[i] = fork();
+        if (child[i] != 0) continue;
+        int broken = 0;
+        for (int r = 0; r < ROUNDS; r++) {
+            char rel[64];
+            snprintf(rel, sizeof rel, "mods/race/%d/a/b/c/d", r);
+            if (!platform_user_mkdirs(rel)) broken++;
+        }
+        _exit(broken > 100 ? 100 : broken);
+    }
+    for (int i = 0; i < PROGRAMS; i++) {
+        int status = -1;
+        CHECK(child[i] > 0 && waitpid(child[i], &status, 0) == child[i]);
+        CHECK_EQ_INT(status, 0);
+    }
+}
 #endif
 
 /* one that does not end in a while is not waited for: nothing is changed, and the player is told */
@@ -603,6 +628,7 @@ int main(int argc, char **argv)
     test_the_same_version_again_says_so();
     test_a_stopped_install_is_cleaned();
 #ifndef _WIN32
+    test_two_programs_make_the_same_folders();
     test_two_programs_take_turns();
 #endif
     test_a_busy_store_is_said();
