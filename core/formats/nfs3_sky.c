@@ -1,10 +1,31 @@
 #include "formats/nfs3_sky.h"
 
 #include <ctype.h>
+#include <math.h>
 #include <stdlib.h>
 #include <string.h>
 
-enum { PIECE_WIDTH = NFS3_SKY_WIDTH / NFS3_SKY_PIECES, LAND_ROWS = NFS3_SKY_LAND_END - NFS3_SKY_LAND_TOP };
+/* how much cloud hides the sky at (x, y), 0..1: the disc's noise laid on a flat ceiling, seen as far ahead as the picture's width says (half a turn), and
+ * thinning out towards the eye's level, where its texels would be smaller than the picture's */
+static float cloud(const uint8_t *noise, int x, int y)
+{
+    enum { TEXELS = 20, CLEAR = 80, WHOLE = 200, FROM = 12, FULL = 52 };
+    const float high = (float)(NFS3_SKY_EYE - y);
+    if (noise == NULL || high <= FROM) return 0;
+    const float round = 6.28318531f * (float)x / NFS3_SKY_WIDTH, away = (float)NFS3_SKY_WIDTH / 3.14159265f / high * TEXELS;
+    const float u = away * cosf(round), v = away * sinf(round), fu = u - floorf(u), fv = v - floorf(v);
+    const unsigned iu = (unsigned)(int)floorf(u), iv = (unsigned)(int)floorf(v);
+    float shade = 0;
+    for (int k = 0; k < 4; ++k) {
+        const unsigned at = ((iv + (unsigned)(k >> 1)) % NFS3_SKY_SIDE) * NFS3_SKY_SIDE + (iu + (unsigned)(k & 1)) % NFS3_SKY_SIDE;
+        shade += (float)noise[4 * at] * (k & 1 ? fu : 1 - fu) * (k >> 1 ? fv : 1 - fv);
+    }
+    const float a = (shade - CLEAR) / (WHOLE - CLEAR), thin = (high - FROM) / (FULL - FROM);
+    return (a < 0 ? 0 : a > 1 ? 1 : a) * (thin > 1 ? 1 : thin);
+}
+
+enum { CLOUD_WHITE = 235,   /* the .HRZ's "Cloud bright" */
+       PIECE_WIDTH = NFS3_SKY_WIDTH / NFS3_SKY_PIECES, LAND_ROWS = NFS3_SKY_LAND_END - NFS3_SKY_LAND_TOP };
 
 /* `count` numbers from `at`, past the spaces, commas and comments between them; NULL when the text holds no more */
 static const char *numbers(const char *at, const char *end, int *out, int count)
@@ -51,7 +72,7 @@ int nfs3_hrz_sky(const char *text, size_t size, uint8_t top[3], uint8_t base[3])
     return 1;
 }
 
-uint8_t *nfs3_sky(const uint8_t *const *pieces, const uint8_t top[3], const uint8_t base[3])
+uint8_t *nfs3_sky(const uint8_t *const *pieces, const uint8_t top[3], const uint8_t base[3], const uint8_t *clouds)
 {
     uint8_t *sky = malloc((size_t)4 * NFS3_SKY_WIDTH * NFS3_SKY_HEIGHT);
     for (int y = 0; sky != NULL && y < NFS3_SKY_HEIGHT; ++y) {
@@ -73,6 +94,8 @@ uint8_t *nfs3_sky(const uint8_t *const *pieces, const uint8_t top[3], const uint
                 if (p[3] != 0) colour = p;
             }
             memcpy(row + 4 * x, colour, 4);
+            const float a = colour == shade ? cloud(clouds, x, y) : 0;
+            for (int c = 0; a > 0 && c < 3; ++c) row[4 * x + c] = (uint8_t)((float)shade[c] + a * (float)(CLOUD_WHITE - shade[c] > 0 ? CLOUD_WHITE - shade[c] : 0));
         }
     }
     return sky;
