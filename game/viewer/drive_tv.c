@@ -5,6 +5,8 @@
 #include "game/sys/port_profile.h"
 #include "game/sys/port_settings.h"
 
+#include <string.h>
+
 static TvButton button;
 static uint32_t smoke_seed;
 static TvShot shown = TV_SHOTS_ALL;
@@ -55,33 +57,72 @@ static int object_at(const void *tri, uint32_t index, TrackObject *out)
     return 1;
 }
 
-int drive_tv_camera(const RaceState *race, PortedCamera *cam, DriveTvFrame *frame)
+/* what a replay is watched with just now: the car followed, the shot, and either an original view (`view`) or the
+ * television's own camera (`own`); 0 when the race's own camera is watched */
+typedef struct {
+    Car *car;
+    TvShot shot;
+    int automatic;
+    RaceChase view;
+    TvCamera own;
+} Watched;
+
+static int watched(const RaceState *race, Watched *w)
 {
-    static RaceChase view;
     if (!drive_tv_active(race) || button.choice == TV_CHOICE_CLASSIC) return 0;
     if (race->viewed < 0 || race->viewed >= RACE_CARS || race->tri == NULL) return 0;
     Car *car = race->cars[race->viewed];
     if (car == NULL) return 0;
+    w->car = car;
     /* the car's road node, not the one it is drawn at: the drawing moves that one after the camera is placed */
     const TvGround ground = { segment_at, race->tri, object_at };
-    const int automatic = button.choice == TV_CHOICE_AUTO;
+    w->automatic = button.choice == TV_CHOICE_AUTO;
     const int32_t patrol = tv_patrol_of(race, car);
-    const TvShot shot = automatic ? tv_camera_director(node_at, race, &ground, race->circuit, car->node, patrol > 0) : (TvShot)(button.choice - TV_CHOICE_PAN);
-    if (shot != shown) {
-        shown = shot;
-        port_log("replay: tv shot %s\n", SHOT_NAMES[shot]);
+    w->shot = w->automatic ? tv_camera_director(node_at, race, &ground, race->circuit, car->node, patrol > 0) : (TvShot)(button.choice - TV_CHOICE_PAN);
+    if (w->shot >= TV_SHOTS)
+        race_chase_settled(race, car, w->shot - TV_SHOT_BUMPER + 1, &w->view);   /* the original's chase rows 1..5 */
+    else
+        w->own = tv_camera_at(node_at, race, &ground, w->shot,
+                              (TvTarget){ car->x, car->y, car->z, car->node,
+                                          tv_company_of((const Car *const *)race->cars, race->racers < RACE_CARS ? race->racers : RACE_CARS, car), patrol },
+                              race->tick);
+    return 1;
+}
+
+int drive_tv_camera(const RaceState *race, PortedCamera *cam, DriveTvFrame *frame)
+{
+    static Watched w;   /* the frame points at its view */
+    if (!watched(race, &w)) return 0;
+    if (w.shot != shown) {
+        shown = w.shot;
+        port_log("replay: tv shot %s\n", SHOT_NAMES[w.shot]);
     }
-    if (shot >= TV_SHOTS) {
-        race_chase_settled(race, car, shot - TV_SHOT_BUMPER + 1, &view);   /* the original's chase rows 1..5 */
-        *frame = (DriveTvFrame){ 0, &view };
+    if (w.shot >= TV_SHOTS) {
+        *frame = (DriveTvFrame){ 0, &w.view };
         return 1;
     }
-    const TvCamera c = tv_camera_at(node_at, race, &ground, shot, (TvTarget){ car->x, car->y, car->z, car->node,
-                                                                       tv_company_of((const Car *const *)race->cars, race->racers < RACE_CARS ? race->racers : RACE_CARS, car), patrol }, race->tick);
+    const TvCamera c = w.own;
     *cam = (PortedCamera){ { c.position[0], c.position[1], c.position[2] }, c.yaw, c.pitch,
                            (int32_t)((uint32_t)c.node & (race->tri->ring_nodes - 1u)), 0 };
-    *frame = (DriveTvFrame){ automatic ? tv_camera_auto_lens(shot, &c) : c.fov, NULL };
+    *frame = (DriveTvFrame){ w.automatic ? tv_camera_auto_lens(w.shot, &c) : c.fov, NULL };
     return 1;
+}
+
+void drive_tv_listen(RaceState *race)
+{
+    RaceListener *ear = &race->port_listener;
+    Watched w;
+    ear->on = 0, ear->tv = 0;
+    if (!watched(race, &w)) return;
+    ear->on = 1;
+    if (w.shot >= TV_SHOTS) {   /* an original view: the original's rules, from the point it sees from */
+        memcpy(ear->position, w.view.position, sizeof ear->position);
+        ear->heading = w.view.angles[1], ear->node = w.view.node, ear->kind = w.view.kind;
+        return;
+    }
+    ear->tv = 1;
+    memcpy(ear->position, w.own.position, sizeof ear->position);
+    ear->heading = w.own.yaw, ear->node = (int32_t)((uint32_t)w.own.node & (race->tri->ring_nodes - 1u)), ear->kind = 2;
 }
 
 void drive_tv_frame(int32_t tick) { smoke_seed = (uint32_t)tick * 2654435761u + 1u; }

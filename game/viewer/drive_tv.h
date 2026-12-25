@@ -1,8 +1,8 @@
 #ifndef TNFS_GAME_DRIVE_TV_H
 #define TNFS_GAME_DRIVE_TV_H
 
-/* port (tv_cameras): the television cameras over a Restomod replay (tv_camera.h). Only the picture is theirs: the race's
- * own camera and director run on as they would, and nothing here is written into the race. */
+/* port (tv_cameras): the television cameras over a Restomod replay (tv_camera.h). The picture and the listener are theirs
+ * (race_listener.h): the race's own camera and director run on as they would, and nothing else is written into the race. */
 
 #include <stdint.h>
 
@@ -26,6 +26,8 @@ typedef struct {
 
 /* 1 and the frame when this one is the television's (`cam` set for its own shots); 0 when the original's cameras are watched */
 int drive_tv_camera(const RaceState *race, PortedCamera *cam, DriveTvFrame *frame);
+/* before each tick: the race is heard from the camera drive_tv_camera shows, or from the race's own when that one is watched */
+void drive_tv_listen(RaceState *race);
 /* the smoke's own draws in such a replay: what is seen then draws nothing of the race's generator. drive_tv_frame
  * starts a frame's draws from its tick, so the frames of one tick (a paused replay's) are alike */
 void drive_tv_frame(int32_t tick);

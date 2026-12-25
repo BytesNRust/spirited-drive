@@ -696,6 +696,7 @@ add_library(tnfs_game_logic STATIC
     game/race/race_grid.c
     game/race/race_models.c
     game/race/single_rival.c
+    game/race/race_listener.c
     game/race/race_sound.c
     game/race/race_sound_engine.c
     game/race/race_sound_tyres.c
@@ -4383,6 +4384,10 @@ if(NOT EMSCRIPTEN)
         target_link_libraries(test_wheel_brake_lamps PRIVATE tnfs_game)
         target_compile_options(test_wheel_brake_lamps PRIVATE ${TNFS_WARNINGS})
         add_test(NAME wheel_brake_lamps COMMAND test_wheel_brake_lamps "${CMAKE_SOURCE_DIR}/original/SIMDATA")
+        add_executable(test_tv_listener tests/test_tv_listener.c)
+        target_link_libraries(test_tv_listener PRIVATE tnfs_game)
+        target_compile_options(test_tv_listener PRIVATE ${TNFS_WARNINGS})
+        add_test(NAME tv_listener COMMAND test_tv_listener)
         add_executable(test_race_tyre_sound tests/test_race_tyre_sound.c)
         target_link_libraries(test_race_tyre_sound PRIVATE tnfs_game)
         target_compile_options(test_race_tyre_sound PRIVATE ${TNFS_WARNINGS})

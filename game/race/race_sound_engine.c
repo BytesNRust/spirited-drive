@@ -10,7 +10,13 @@ static const int32_t RUMBLE_LEVELS[7] = { 0x19, 0x1e, 0x1e, 0x28, 0x32, 0x41, 0x
 
 /* The node sound on channel 0xb: up by 5 to 0x7e while the car is on a
  * +0x4ca node (pan 0) or a +0x4ce one (pan 0x7f), else down by 5. */
-static void node_sound(RaceState *race, const Car *car)
+/* port (race_listener.h): a volume as a television shot hears the followed car (`ear` 0..LEVEL_MAX; LEVEL_MAX, the volume itself) */
+static int32_t heard(int32_t volume, int32_t ear)
+{
+    return volume * ear / LEVEL_MAX;
+}
+
+static void node_sound(RaceState *race, const Car *car, int32_t ear)
 {
     RaceEngineSound *e = &race->engine_sound;
     if (car->node_flag_4ca != 0 || car->node_flag_4ce != 0) {
@@ -18,7 +24,7 @@ static void node_sound(RaceState *race, const Car *car)
         if (e->node_volume < NODE_TOP)
             e->node_volume += NODE_STEP;
         if (car->node_flag_4ca != 0 && track_traits_of(race->track, race->track_variant).sound_water) {
-            race_sound_channel(race, NODE_CHANNEL, NODE_SOUND_TRACK7, 0, e->node_volume, e->node_pan);
+            race_sound_channel(race, NODE_CHANNEL, NODE_SOUND_TRACK7, 0, heard(e->node_volume, ear), e->node_pan);
             return;
         }
     } else if (e->node_volume >= NODE_STEP) {
@@ -26,11 +32,11 @@ static void node_sound(RaceState *race, const Car *car)
     } else {
         return;
     }
-    race_sound_channel(race, NODE_CHANNEL, NODE_SOUND, PAN_CENTRE, e->node_volume, e->node_pan);
+    race_sound_channel(race, NODE_CHANNEL, NODE_SOUND, PAN_CENTRE, heard(e->node_volume, ear), e->node_pan);
 }
 
 /* port: the level of the road noise on the rally's rolling gravel (the car is on the road, on the ground), and its crunch strikes; sets the pitch */
-static int32_t gravel_roll_noise(RaceState *race, const Car *car, int32_t level)
+static int32_t gravel_roll_noise(RaceState *race, const Car *car, int32_t level, int32_t ear)
 {
     RaceEngineSound *e = &race->engine_sound;
     /* port (rally_gravel.h): the rally rolls on gravel: the road noise as the shoulder's own (the off-road branch below: its level plus
@@ -46,22 +52,22 @@ static int32_t gravel_roll_noise(RaceState *race, const Car *car, int32_t level)
     const int32_t crunch = rally_gravel_crunch(race->port_rally_gravel, car->speed, race_rand(race) & 0xffffu);
     if (crunch > 0) {
         const int32_t pan = (int16_t)(((race_rand(race) & 0xffffu) * LEVEL_MAX) >> 16);
-        race_sound_channel(race, GRAVEL_CHANNEL, GRAVEL_SOUND, PAN_CENTRE, crunch, pan);
+        race_sound_channel(race, GRAVEL_CHANNEL, GRAVEL_SOUND, PAN_CENTRE, heard(crunch, ear), pan);
         /* the sample is the bank's quietest (0.09 of full scale against the engine's 0.3): a second strike, lower and from the other side, doubles it and thickens it */
-        race_sound_channel(race, GRAVEL_CHANNEL, GRAVEL_SOUND, GRAVEL_LOW_PITCH, crunch, LEVEL_MAX - pan);
+        race_sound_channel(race, GRAVEL_CHANNEL, GRAVEL_SOUND, GRAVEL_LOW_PITCH, heard(crunch, ear), LEVEL_MAX - pan);
     }
     return level;
 }
 
 /* The road noise's level (0..0x7f) from the car's speed, and its pitch;
  * gravel and rumble on track 5. */
-static int32_t road_noise(RaceState *race, const Car *car)
+static int32_t road_noise(RaceState *race, const Car *car, int32_t ear)
 {
     RaceEngineSound *e = &race->engine_sound;
     int32_t level = car->speed >> 16;
     level = (int32_t)((level > 0 ? (uint32_t)level : 0u - (uint32_t)level) * 2u);
     if (race->port_rally_gravel != 0 && car->node_flag_4aa == 0 && car->node_flag_4c6 == 0 && car->airborne_ticks == 0) {
-        level = gravel_roll_noise(race, car, level);
+        level = gravel_roll_noise(race, car, level, ear);
     } else if (car->node_flag_4aa != 0) {
         level = (int32_t)((uint32_t)level + 0x14u);
         level = rally_gravel_shoulder_level(race->port_rally_gravel, level, car->speed);   /* port: heard at a crawl in the rally */
@@ -70,12 +76,12 @@ static int32_t road_noise(RaceState *race, const Car *car)
             const int32_t volume = (int16_t)(((race_rand(race) & 0xffffu) * LEVEL_MAX) >> 16);
             const int32_t pan = (int16_t)(((race_rand(race) & 0xffffu) * LEVEL_MAX) >> 16);
             if ((int16_t)(((race_rand(race) & 0xffffu) * 0x1eu) >> 16) == 0)
-                race_sound_channel(race, GRAVEL_CHANNEL, GRAVEL_SOUND, PAN_CENTRE, volume, pan);
+                race_sound_channel(race, GRAVEL_CHANNEL, GRAVEL_SOUND, PAN_CENTRE, heard(volume, ear), pan);
         }
     } else if (car->node_flag_4c6 != 0) {
         if (track_traits_of(race->track, race->track_variant).sound_gravel) {
             const uint32_t step = (uint32_t)(level / 10 - 2);
-            race_sound_channel(race, RUMBLE_CHANNEL, RUMBLE_SOUND, PAN_CENTRE, step <= 6 ? RUMBLE_LEVELS[step] : level,
+            race_sound_channel(race, RUMBLE_CHANNEL, RUMBLE_SOUND, PAN_CENTRE, heard(step <= 6 ? RUMBLE_LEVELS[step] : level, ear),
                                PAN_CENTRE);
         } else {
             const uint32_t swing = (uint32_t)(car->speed >> 17);
@@ -150,10 +156,22 @@ void race_sound_engine(RaceState *race, const Car *car, int32_t angle, int32_t d
     if (race->unknown_4b92d4 != 0)
         race_sound_pulse(race);
     RaceEngineSound *e = &race->engine_sound;
-    node_sound(race, car);
-    int32_t level = road_noise(race, car);
-    if (distance > 2 && car->node_flag_4c6 == 0 && car->node_flag_4aa == 0)
-        level = level * 6 / 10;
+    const int tv = race_listener(race).tv;
+    const int32_t ear = tv ? race_sound_loudness(distance) : LEVEL_MAX;
+    node_sound(race, car, ear);
+    int32_t level = road_noise(race, car, ear);
+    if (tv) {
+        level = heard(level, ear);
+        voice_pan(race, race->voices[ROAD_VOICE].voice, race_sound_pan(entry->sound_mode == 2 ? 0 : angle));
+        race->port_listener.road_panned = 1;
+    } else {
+        if (distance > 2 && car->node_flag_4c6 == 0 && car->node_flag_4aa == 0)
+            level = level * 6 / 10;
+        if (race->port_listener.road_panned != 0) {   /* the original never pans it */
+            voice_pan(race, race->voices[ROAD_VOICE].voice, START_PAN);
+            race->port_listener.road_panned = 0;
+        }
+    }
     voice_volume(race, race->voices[ROAD_VOICE].voice, scaled(race, level, volume));
     voice_pitch(race, race->voices[ROAD_VOICE].voice, e->pitch);
     const Car *viewed = (uint32_t)race->viewed < RACE_CARS ? race->cars[race->viewed] : NULL;
@@ -218,7 +236,7 @@ void race_sound_follow(RaceState *race, const CarSpecs *specs)
         return;
     const Car *car = race->cars[race->viewed];
     int32_t angle = 0, distance = 1;
-    if (race->chase.kind > 1) {
+    if (race_listener(race).kind > 1) {
         const int32_t at[3] = { car->x, car->y, car->z };
         race_sound_position(race, at, &angle, &distance);
     }

@@ -22,7 +22,7 @@ void race_sound_tyres(RaceState *race)
     Car *car = race->cars[race_slot(race->viewed)];  /* 0052b316 / 004fbb08 / 00513e6c pick the same car */
     if (car == NULL) return;  /* port guard */
     int32_t distance = -1, angle, rear_distance, rear_angle;
-    if (race->chase.kind <= IN_CAR_KINDS) {
+    if (race_listener(race).kind <= IN_CAR_KINDS) {
         angle = x_mul(x_sub(0, car->lateral_force), TYRE_LATERAL_SCALE);
         if (angle < 0) angle = x_add(angle, TYRE_TURN);
         rear_angle = TYRE_REAR_ANGLE;
@@ -83,10 +83,11 @@ enum { ANGLE_TURN = 0x1000000, ANGLE_FINE = 8 };
 
 void race_sound_angle(RaceState *race, const Car *car, int32_t *angle)
 {
-    const int32_t dx = x_sar(x_sub(car->x, race->chase.position[0]), ANGLE_FINE);
-    const int32_t dz = x_sar(x_sub(car->z, race->chase.position[2]), ANGLE_FINE);
-    if (race->chase.angles[1] < 0) race->chase.angles[1] = x_add(race->chase.angles[1], ANGLE_TURN);
-    *angle = x_sub(race->chase.angles[1], x_shl(fx_atan2(dx, dz), ANGLE_FINE));
+    if (!race->port_listener.on && race->chase.angles[1] < 0) race->chase.angles[1] = x_add(race->chase.angles[1], ANGLE_TURN);
+    const RaceListener ear = race_listener(race);
+    const int32_t dx = x_sar(x_sub(car->x, ear.position[0]), ANGLE_FINE);
+    const int32_t dz = x_sar(x_sub(car->z, ear.position[2]), ANGLE_FINE);
+    *angle = x_sub(ear.heading, x_shl(fx_atan2(dx, dz), ANGLE_FINE));
     if (*angle < 0) *angle = x_add(*angle, ANGLE_TURN);
     if (*angle > ANGLE_TURN) *angle = x_sub(*angle, ANGLE_TURN);
 }
