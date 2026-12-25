@@ -10,6 +10,7 @@
 #include "game/race/chase_struct.h"
 #include "game/race/crash_trail.h"
 #include "game/race/difficulty.h"
+#include "game/race/race_listener.h"
 #include "game/race/race_splits.h"
 #include "game/race/helicopter_struct.h"
 #include "game/race/roadblock_struct.h"
@@ -209,7 +210,7 @@ typedef struct {
 #pragma pack(pop)
 typedef char driver_profile_size_check[sizeof(DriverProfile) == 0x8d ? 1 : -1];
 
-typedef struct {
+typedef struct RaceState {
     const Tri *tri;                 /* 00505038 nodes, 00504208 mask (ring_nodes - 1) */
     char track_name[RACE_TRACK_NAME];  /* 004fb7c6, "tr6" */
     int32_t track;                  /* 004fb7c2 (00524e85): 0..8 (race_sim_track_index) */
@@ -502,6 +503,7 @@ typedef struct {
                                      * launch) and its clock is the sim's own tick, not start_clock (the timer: a slow replay or a rewind
                                      * re-simulation would count it differently), live and in playback alike; 0 the exe's: a replay never
                                      * launches, the launch goes by start_clock */
+    RaceListener port_listener;     /* port (race_listener.h): who hears the race, when it is not the camera */
     int32_t port_no_radar_beep;     /* port (no_radar_beep): 1 the detector's pulse (race_sound_pulse) plays at volume 0 */
     int32_t port_stop_replaced;     /* port: 1 a channel's looping voice (a horn 0x3f..0x41, a skid 0x2a) is cut when another sound takes
                                      * the channel over, 0 the exe's: the voice is left looping, its record lost (race_sound.c) */

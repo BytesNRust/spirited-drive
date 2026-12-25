@@ -57,11 +57,11 @@ static int32_t engine_pitch(int32_t slot)
 }
 
 /* x, y, z of `car` from the listener as magnitudes */
-static void apart3(const RaceState *race, const Car *car, int32_t d[3])
+static void apart3(const RaceListener *ear, const Car *car, int32_t d[3])
 {
-    d[0] = magnitude(x_sub(car->x, race->chase.position[0]));
-    d[1] = magnitude(x_sub(car->y, race->chase.position[1]));
-    d[2] = magnitude(x_sub(car->z, race->chase.position[2]));
+    d[0] = magnitude(x_sub(car->x, ear->position[0]));
+    d[1] = magnitude(x_sub(car->y, ear->position[1]));
+    d[2] = magnitude(x_sub(car->z, ear->position[2]));
 }
 
 /* port (pursuit): with several police cars, the nearest one with its siren on (a quiet patrol may be nearer); none, or one police car: race_police_nearest's */
@@ -91,8 +91,9 @@ static int siren_near(RaceState *race, const Car *heard, const Car *cop, const C
     if (race->unknown_4b92d4 != 0 && cop->node <= heard->node) race->unknown_4b92d4 /= 2;
     if ((sounding->flags_176[0] & SIREN_FLAGS) == 0) return near;
     int32_t d[3];
-    apart3(race, sounding, d);
-    const int32_t distance = estimate(estimate(d[0], d[2]), d[1]);
+    const RaceListener ear = race_listener(race);
+    apart3(&ear, sounding, d);
+    const int32_t distance = race_listener_distance(&ear, estimate(estimate(d[0], d[2]), d[1]), SIREN_RANGE);
     if (distance < SIREN_RANGE) *siren = sounding, *siren_distance = distance;
     return near;
 }
@@ -100,6 +101,7 @@ static int siren_near(RaceState *race, const Car *heard, const Car *cop, const C
 typedef struct {
     const Car *car;
     int32_t level;
+    int32_t distance;
 } Heard;
 
 /* 0047272c..00472896: every other active car (not the police car while the
@@ -107,15 +109,16 @@ typedef struct {
  * the loudest two kept. */
 static void loudest(const RaceState *race, const Car *heard, Heard *loud, Heard *second)
 {
+    const RaceListener ear = race_listener(race);
     for (int32_t i = 0; i < race->car_count; i++) {
         if (race->unknown_4fbab8 != 0 && race_is_police(race, i)) continue;
         const Car *car = race->cars[race_slot(i)];
         if (car == NULL || car == heard || (car->flags_51a & ACTIVE) == 0) continue;  /* port guard: NULL */
         int32_t d[3];
-        apart3(race, car, d);
+        apart3(&ear, car, d);
         const int32_t flat = estimate(d[0], d[2]);
-        if (flat >= OTHER_RANGE) continue;
-        const int32_t distance = estimate(flat, d[1]);
+        if (race_listener_distance(&ear, flat, OTHER_RANGE) >= OTHER_RANGE) continue;
+        const int32_t distance = race_listener_distance(&ear, estimate(flat, d[1]), OTHER_RANGE);
         if (player_entry(race)->sound_volume == 0) continue;
         const int32_t speed = race_sound_speed_level(car, race->chase.car);
         const int32_t volume = distance < OTHER_RANGE
@@ -123,9 +126,9 @@ static void loudest(const RaceState *race, const Car *heard, Heard *loud, Heard 
         const int32_t level = x_mul(volume, speed) / (1 << OTHER_LEVEL_SHIFT);
         if (level > loud->level) {
             *second = *loud;
-            *loud = (Heard){ car, level };
+            *loud = (Heard){ car, level, distance };
         } else if (level > second->level) {
-            *second = (Heard){ car, level };
+            *second = (Heard){ car, level, distance };
         }
     }
 }
@@ -188,10 +191,12 @@ static void other_car(RaceState *race, int32_t channel, const Heard *h, int race
     race_sound_angle(race, car, &angle);
     const int16_t heard = (int16_t)race->viewed;  /* the pick's slot as a short */
     if (car->skid_rear != 0 && race->players[(uint16_t)heard <= RACE_PLAYERS ? heard : 0].finish == 0) {  /* port guard */
+        /* the original hands the engine's level where a distance goes (always full); port: a television shot, the car's distance */
+        const int32_t from = race_listener(race).tv ? h->distance : h->level;
         if (car->index >= race->humans)
-            race_sound_effect_scaled(race, channel, x_sar(car->skid_rear, 8), car->skid_rear, car->skid_front, h->level, angle);
+            race_sound_effect_scaled(race, channel, x_sar(car->skid_rear, 8), car->skid_rear, car->skid_front, from, angle);
         else
-            race_sound_effect_scaled(race, channel, SKID_SOUND, SKID_BYTE, car->skid_front, h->level, angle);
+            race_sound_effect_scaled(race, channel, SKID_SOUND, SKID_BYTE, car->skid_front, from, angle);
         return;
     }
     const int32_t factor = race_sound_doppler(car, &race->chase);
@@ -215,7 +220,7 @@ void race_sound_others(RaceState *race, int32_t *police_lights)
     if (race->unknown_4fbab8 != 0 && police != NULL && (police->flags_51a & ACTIVE) != 0 &&
         magnitude(x_sub(police->node, heard->node)) < SIREN_NODES)
         near = siren_near(race, heard, police, sounding, &cop, &cop_distance);
-    Heard loud = { NULL, 0 }, second = { NULL, 0 };
+    Heard loud = { NULL, 0, 0 }, second = { NULL, 0, 0 };
     loudest(race, heard, &loud, &second);
     if (race->unknown_4fbab8 != 0) {
         if (!near) {

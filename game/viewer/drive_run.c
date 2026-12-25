@@ -22,6 +22,7 @@
 #include "race/input_queue.h"
 #include "game/sys/close_ask.h"
 #include "viewer/drive_interp.h"
+#include "game/viewer/drive_tv.h"
 #include "viewer/drive_ghost.h"
 #include "viewer/race_stats.h"
 #include "game/sys/text.h"
@@ -121,6 +122,7 @@ static void wrong_way_tick(void)
 void drive_tick(uint32_t input)
 {
     start_clock_fill(&drive_sim.race.start_clock, drive_input.ticks);  /* 004bb8e0, the timer: every race, cheat or not */
+    drive_tv_listen(&drive_sim.race);
     race_sim_tick(&drive_sim, input);
     drive_ghost_step();
     wrong_way_tick();
