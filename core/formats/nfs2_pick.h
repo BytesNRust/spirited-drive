@@ -25,6 +25,14 @@ typedef struct {
     int kind_count, chosen_count;
 } Nfs2Pick;
 
+/* For a tree as Need for Speed III makes one, three upright planes standing out from one vertical edge, each showing half of it: a vertex of that edge, the
+ * trunk. -1 for any other shape. */
+int nfs2_trunk(const Nfs2Shape *shape);
+
+/* 1 when the shape is drawn as a flat picture facing the road: one upright quadrilateral, a tree with a trunk (nfs2_trunk), or two or three upright planes of
+ * one picture that cross at their middles. */
+int nfs2_is_billboard(const Nfs2Shape *shape);
+
 /* 1 and *out (free with nfs2_pick_free) over the `road_count` points of the road (metres, the objects' coordinates); 0 with err, and *out empty, otherwise. */
 int nfs2_pick(const Nfs2Objects *objects, const double (*road)[3], int road_count, int max_models, int max_billboards, Nfs2Pick *out, ExchangeError *err);
 void nfs2_pick_free(Nfs2Pick *p);

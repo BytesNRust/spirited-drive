@@ -1,5 +1,6 @@
 #include "formats/nfs2_place.h"
 
+#include "formats/nfs2_pick.h"
 #include "formats/obj_read.h"
 #include "formats/track_object.h"
 
@@ -41,6 +42,22 @@ int nfs2_shrink(FamPicture *p, uint32_t side, uint8_t **owned)
         *owned = smaller;
         *p = (FamPicture){ width, height, smaller };
     }
+    return 1;
+}
+
+int nfs2_twin(FamPicture *p, int right, uint8_t **owned)
+{
+    const uint32_t width = p->width, height = p->height;
+    uint8_t *out = malloc(8u * width * height);
+    if (out == NULL) return 0;
+    for (uint32_t y = 0; y < height; ++y)
+        for (uint32_t x = 0; x < 2 * width; ++x) {
+            const uint32_t half = x < width ? x : 2 * width - 1 - x;
+            memcpy(out + 4u * (y * 2 * width + x), p->rgba + 4u * (y * width + (right ? half : width - 1 - half)), 4);
+        }
+    free(*owned);
+    *owned = out;
+    *p = (FamPicture){ 2 * width, height, out };
     return 1;
 }
 
@@ -141,6 +158,16 @@ static Seen seen_from_road(const Nfs2Node *road, int count, double x, double y, 
 
 int nfs2_on_road(const Nfs2Shape *shape, const double *position, const Nfs2Node *road, int count)
 {
+    if (count > 0 && shape->polygon_count > 1 && nfs2_is_billboard(shape)) {   /* a tree: its leaves may hang over the road */
+        const int trunk = nfs2_trunk(shape);
+        double x = position[0], z = position[2];
+        if (trunk >= 0) x += shape->vertices[trunk][0], z += shape->vertices[trunk][2];
+        else
+            for (int v = 0; v < shape->vertex_count; ++v) x += shape->vertices[v][0] / shape->vertex_count, z += shape->vertices[v][2] / shape->vertex_count;
+        const Nfs2Node *node;
+        const Seen s = seen_from_road(road, count, x, position[1], z, &node);
+        return s.side > -node->left_m && s.side < node->right_m;
+    }
     for (int i = 0; count > 0 && i < shape->polygon_count; ++i) {
         double left = 0, right = 0, low = 0, left_edge = 0, right_edge = 0;
         for (int k = 0; k < 4; ++k) {
