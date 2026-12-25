@@ -373,7 +373,7 @@ void ported_view_render_cars(const Tri *tri, const TrackArt *art, const TrackInf
     track_light_hook = NULL;
     lit_active = 0;
     if (ahead) draw_cars_beside_eye();   /* port: the rows just behind the camera's node, still in a wide field */
-    if (shadow_race != NULL && (shadow_race->port_follow_camera || (tv_on && ahead))) draw_followed_car(pc, ahead);   /* a television pass the two ways has painted it in its row */
+    if (shadow_race != NULL && cars_after_track(shadow_race->port_follow_camera, tv_on, ahead)) draw_followed_car(pc, ahead);
     if (raster_active == &recorder) raster_record_end(&recorder);
     view_lamps_draw(&quad, art->palette);
     street_halo_draw(&quad, art->palette, drive_light_night());

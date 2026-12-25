@@ -225,6 +225,19 @@ static void test_round_the_ring(void)
     CHECK_ORDER(0, 1);
 }
 
+/* the watched car is painted after the track only where no row painted it: never after a television pass the two ways,
+ * Follow camera on or off */
+static void test_when_the_watched_car_goes_after_the_track(void)
+{
+    for (int follow = 0; follow <= 1; follow++) {
+        CHECK_EQ_INT(cars_after_track(follow, 1, 0), 0);
+        CHECK_EQ_INT(cars_after_track(follow, 1, 1), 1);
+    }
+    CHECK_EQ_INT(cars_after_track(1, 0, 0), 1);
+    CHECK_EQ_INT(cars_after_track(1, 0, 1), 1);
+    CHECK_EQ_INT(cars_after_track(0, 0, 1), 0);
+}
+
 static void test_each_car_once_whatever_is_called(void)
 {
     /* no row of the watched car's called (the window short of it): at the end */
@@ -249,6 +262,7 @@ int main(void)
     test_side_by_side_on_adjoining_rows();
     test_round_the_ring();
     test_each_car_once_whatever_is_called();
+    test_when_the_watched_car_goes_after_the_track();
     test_seen_from_another_node();
     test_flags();
     test_a_row_behind();

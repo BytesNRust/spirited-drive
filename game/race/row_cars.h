@@ -97,6 +97,10 @@ void cars_by_eye_row(const RowCarsOps *ops, RowCarsByEye *by, int32_t row);
 /* what waited for a row that was never called, and the watched car if no row of its own was */
 void cars_by_eye_end(const RowCarsOps *ops, RowCarsByEye *by);
 
+/* whether the watched car is to be painted after the track, where no row painted it: with Follow camera; in a television
+ * frame only after the pass ahead, the two ways having painted it in its row */
+int cars_after_track(int follow_camera, int tv, int ahead);
+
 /* The row a car on road node `node` is drawn with, on a road of `ring` nodes. */
 int32_t car_row(const Car *car, int32_t node, int32_t ring);
 
