@@ -337,7 +337,7 @@ void pick_node(App *a, const KitPlan &p, const View &v, ImVec2 origin, ImVec2 mo
     else a->kit_from = a->kit_to = best;
 }
 
-// the Scenery step's mouse in the plan: an object is picked by pressing on it and moves with a drag; a click elsewhere places one, when asked to.
+// the Edges and scenery step's mouse in the plan: an object is picked by pressing on it and moves with a drag; a click elsewhere places one, when asked to.
 // 1 while an object is held, so that the drag does not move the view
 bool scenery_mouse(App *a, const KitPlan &p, const View &v, ImVec2 origin)
 {
@@ -427,7 +427,7 @@ void plan_view(App *a)
         ImGui::TextDisabled("The road of this stage cannot be shown: the status bar says why.");
         return;
     }
-    const bool objects = std::strcmp(step_nav_active(a), "Scenery") == 0;
+    const bool objects = std::strcmp(step_nav_active(a), "Edges and scenery") == 0;
     if (!objects) stretch_rows(a, *p);
     const ImVec2 origin = ImGui::GetCursorScreenPos();
     ImVec2 size = ImGui::GetContentRegionAvail();
@@ -605,7 +605,7 @@ void kit_panel(App *a)
             return;
         }
         const ModInfo &m = a->kit_info;
-        if (std::strcmp(step_nav_active(a), "Scenery") != 0) {   // on the Scenery step the plan takes the window
+        if (std::strcmp(step_nav_active(a), "Edges and scenery") != 0) {   // on the Edges and scenery step the plan takes the window
             card_boxes(a);
             ImGui::Text("Id  %s    Stem  %s    Made from  %s    Stages  %s", m.id, m.stem, a->kit_made_from != nullptr ? a->kit_made_from : base_name(m.traits_from), m.segments);
             ImGui::SameLine();

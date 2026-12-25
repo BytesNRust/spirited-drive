@@ -28,7 +28,7 @@ kit="$work/ws/tracks/my-road"
 mkdir -p "$work/ws/tracks"
 "$studio" track kit --data "$data" --port-data "$port" --from CL --id my-road --stem MYROAD --name "My Road" --out "$kit" >"$work/log" 2>&1 || { fail "track kit: $(cat "$work/log")"; exit 1; }
 
-run() { "$editor" "$kit" --workspace "$work/ws" --user "$work/u" --cd "$data" --port-data "$port" --frames 6 --steps "patience:5,ui-click:step_Scenery,patience:5,$1" >"$work/log" 2>&1; }
+run() { "$editor" "$kit" --workspace "$work/ws" --user "$work/u" --cd "$data" --port-data "$port" --frames 6 --steps "patience:5,ui-click:step_Edges and scenery,patience:5,$1" >"$work/log" 2>&1; }
 line() { grep '^kit scenery:' "$work/log" | sed -n "$1p"; }
 field() { line "$1" | sed -n "s/.* $2 \([^ ]*\).*/\1/p"; }
 

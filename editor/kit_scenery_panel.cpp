@@ -1,4 +1,4 @@
-// The Scenery step of a whole track (kit_scenery.h): the objects of the stage on the plan, the table's caps, and the one picked. The plan itself, where
+// The Edges and scenery step of a whole track (kit_scenery.h): the objects of the stage on the plan, the table's caps, and the one picked. The plan itself, where
 // objects are picked, placed and dragged, is the Whole track window's (kit_panel.cpp).
 #include "panels.h"
 
@@ -88,6 +88,7 @@ void add_model(App *a)
 void kit_scenery_panel(App *a)
 {
     if (ImGui::Begin(PANEL_SCENERY, nullptr, ImGuiWindowFlags_NoFocusOnAppearing)) {
+        ImGui::TextWrapped("Walls, shoulders and fences are edited on the Card step.");
         const KitScenery *s = app_kit_scenery(a);
         if (s == nullptr) {
             ImGui::TextWrapped("The objects of this stage cannot be shown: the status bar says why.");

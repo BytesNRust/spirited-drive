@@ -171,7 +171,7 @@ void editor_take_dialog(App *a)
         snprintf(to, sizeof a->import_obj, "%s", path);
         return;
     }
-    if (kind == APP_ACT_KIT_OBJ_PICK) {   /* the path for the Scenery step's field */
+    if (kind == APP_ACT_KIT_OBJ_PICK) {   /* the path for the Edges and scenery step's field */
         snprintf(a->kit_obj, sizeof a->kit_obj, "%s", path);
         return;
     }

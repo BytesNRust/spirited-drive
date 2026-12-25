@@ -53,7 +53,7 @@ case $rally in "running picture=1 "*" $node "*" rally=1 "*) ;; *) fail "Rally: $
 # The panel's size: the line under it is dragged (the bottom row's top edge, y=628 in a 1440x900 window) and the size stays through the other steps; Reset layout gives it back
 size="ui-rect:live_picture"
 back="ui-focus:Live view,patience:30,live-wait,$size"
-run "$ws/tracks/my-copy" --steps "$look,$size,win-drag:700,628,700,750,patience:10,live-wait,$size,ui-click:step_Scenery,patience:10,$back,ui-click:step_Card,patience:10,$back,reset-layout,layout-settled:600,patience:10,$back,ui-click:live_stop,patience:5" ||
+run "$ws/tracks/my-copy" --steps "$look,$size,win-drag:700,628,700,750,patience:10,live-wait,$size,ui-click:step_Edges and scenery,patience:10,$back,ui-click:step_Card,patience:10,$back,reset-layout,layout-settled:600,patience:10,$back,ui-click:live_stop,patience:5" ||
     fail "The panel's size: $(tail -5 "$work/log")"
 sed -n 's/^ui rect: live_picture [0-9]* [0-9]* //p' "$work/log" >"$work/sizes"
 { read -r as_made; read -r dragged; read -r scenery; read -r card; read -r reset; } <"$work/sizes"
