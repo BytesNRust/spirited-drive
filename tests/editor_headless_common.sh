@@ -9,7 +9,12 @@ trap 'rm -rf "$work"' EXIT
 mkdir "$work/tmp" && export TMPDIR="$work/tmp/"   # the scratch folders the editor makes (studio-race-*) are this run's alone: another session's game cannot fail a check
 export SDL_VIDEO_DRIVER=dummy SDL_AUDIO_DRIVER=dummy SDL_AUDIODRIVER=dummy
 failures=0
-fail() { echo "FAIL: $*" >&2; failures=$((failures + 1)); }
+# a failure also says which check it was, in a GATE-LOG line (tools/ci_gate_notes.sh prints it in the Gate's public log): our own words up to the first colon, never the output after it
+fail() {
+    echo "FAIL: $*" >&2; failures=$((failures + 1))
+    gate_msg="$*"; gate_msg=${gate_msg%%:*}
+    echo "GATE-LOG: $(basename "$0" .sh) ${part:-}: $gate_msg"
+}
 
 cat > "$work/png_check.py" <<'PY'
 import collections, struct, sys, zlib

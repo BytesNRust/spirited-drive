@@ -2083,6 +2083,7 @@ if(NOT EMSCRIPTEN)
             add_test(NAME editor_headless_track_${part} COMMAND sh ${CMAKE_SOURCE_DIR}/tests/editor_headless_track.sh $<TARGET_FILE:tnfs-track-editor> ${part})
             set_tests_properties(editor_headless_track_${part} PROPERTIES TIMEOUT 900)
         endforeach()
+        add_test(NAME editor_headless_gate_log COMMAND sh ${CMAKE_SOURCE_DIR}/tests/editor_headless_gate_log.sh)
         add_test(NAME editor_headless_car_a COMMAND sh ${CMAKE_SOURCE_DIR}/tests/editor_headless_car.sh $<TARGET_FILE:tnfs-track-editor> a)
         add_test(NAME editor_headless_car_b COMMAND sh ${CMAKE_SOURCE_DIR}/tests/editor_headless_car.sh $<TARGET_FILE:tnfs-track-editor> b)
         add_test(NAME editor_headless_car_c COMMAND sh ${CMAKE_SOURCE_DIR}/tests/editor_headless_car.sh $<TARGET_FILE:tnfs-track-editor> c)
@@ -4814,7 +4815,7 @@ endif()
 set(TNFS_STATIC_CHECKS
     readme_wording docs_modding text_binarized_lint car_mask_class_table track_mask_no_marks car_mask_psd masks_status track_mask_psd dash_mask_psd dash_psd_update
     frame_pick free_udp_ports spirited_logo spirited_icon profile_tables profile_tables_sabotage editor_ui_words
-    editor_loose_text track_groups skip_codes ci_shards ci_flaky cd_data_fetch gate_pictures menu_compare_python local_checks gate_candidate last_green test_pass_rate ${TNFS_GATE_NIGHTLY_TESTS} gate_base_runs ctest_retry_once flaky_issue labels_slow_signal candidate_plan release_wait fetch_pinned deb_smoke_offline)
+    editor_loose_text editor_headless_gate_log track_groups skip_codes ci_shards ci_flaky cd_data_fetch gate_pictures menu_compare_python local_checks gate_candidate last_green test_pass_rate ${TNFS_GATE_NIGHTLY_TESTS} gate_base_runs ctest_retry_once flaky_issue labels_slow_signal candidate_plan release_wait fetch_pinned deb_smoke_offline)
 set(TNFS_E2E_TESTS
     car_lamps_by_mask_game    editor_headless_track_a
     editor_headless_track_b editor_headless_track_c editor_headless_track_d editor_headless_track_e
