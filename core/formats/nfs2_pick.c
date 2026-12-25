@@ -277,7 +277,7 @@ int nfs2_pick(const Nfs2Objects *objects, const double (*road)[3], int road_coun
 /* a piece that may be part of a bigger model: where its middle stands, what it shows, and whether it is taken */
 typedef struct {
     double x, z, area;
-    int placement, polygons, vertices, taken;
+    int placement, faces, vertices, taken;
 } Piece;
 
 static int bigger(const void *a, const void *b)
@@ -305,8 +305,10 @@ static int pieces_of(const Nfs2Objects *o, Piece *out)
                 if (v == 0 || s->vertices[v][k] < low[k]) low[k] = s->vertices[v][k];
                 if (v == 0 || s->vertices[v][k] > high[k]) high[k] = s->vertices[v][k];
             }
+        int faces = s->polygon_count;   /* a back is a face of its own in the model */
+        for (int i = 0; i < s->polygon_count; ++i) faces += s->polygons[i].back != NFS2_NO_BACK;
         out[count++] = (Piece){ o->placements[i].position[0] + (low[0] + high[0]) / 2, o->placements[i].position[2] + (low[2] + high[2]) / 2, area,
-                                i, s->polygon_count, s->vertex_count, 0 };
+                                i, faces, s->vertex_count, 0 };
     }
     return count;
 }
@@ -339,17 +341,17 @@ int nfs2_join(Nfs2Objects *objects, ExchangeError *err)
     if (ok) qsort(piece, (size_t)count, sizeof *piece, bigger);
     for (int i = 0; ok && i < count; ++i) {
         if (piece[i].taken) continue;
-        int taken = 0, polygons = piece[i].polygons, vertices = piece[i].vertices;
+        int taken = 0, faces = piece[i].faces, vertices = piece[i].vertices;
         for (int k = i + 1; k < count; ++k) {
-            if (piece[k].taken || polygons + piece[k].polygons > TRACK_OBJECT_MAX_POLYGONS || vertices + piece[k].vertices > UINT16_MAX
+            if (piece[k].taken || faces + piece[k].faces > TRACK_OBJECT_MAX_POLYGONS || vertices + piece[k].vertices > UINT16_MAX
                 || hypot(piece[k].x - piece[i].x, piece[k].z - piece[i].z) > JOIN_M)
                 continue;
             piece[k].taken = 1;
-            polygons += piece[k].polygons, vertices += piece[k].vertices;
+            faces += piece[k].faces, vertices += piece[k].vertices;
             with[taken++] = piece[k].placement;
         }
         if (taken == 0) continue;
-        Nfs2Shape joined = { malloc((size_t)vertices * sizeof *joined.vertices), malloc((size_t)polygons * sizeof *joined.polygons), 0, 0 };
+        Nfs2Shape joined = { malloc((size_t)vertices * sizeof *joined.vertices), malloc((size_t)faces * sizeof *joined.polygons), 0, 0 };
         if (joined.vertices == NULL || joined.polygons == NULL) {
             free(joined.vertices), free(joined.polygons);
             ok = 0;
