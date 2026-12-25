@@ -116,7 +116,7 @@ them are the points themselves, one row each, red first and then by point number
 not look right". A click on a row selects the nearest point and centres the Viewport on that point. A click on a warning about the road as a whole opens the
 step where it is fixed: Layout for a road not made or too short for a stage, Edges and scenery for asphalt shoulders, lanes, the barrier and objects. With none it says "No problems". It is dockable like
 the other windows and its layout is kept.
-In the first layout (and after Window > Reset layout) the right column is as wide as all the Points columns need and the Road profile as wide as its labels and
+In the first layout (and after Window > Reset this view) the right column is as wide as all the Points columns need and the Road profile as wide as its labels and
 both sides' choices need, while the Viewport keeps the larger part (at 960x600 Problems gets the least). The Project window keeps each path on one line: a long one
 shows its start and its end with "..." between, the whole path in its tooltip.
 
@@ -149,8 +149,8 @@ in the layout file.
 Inside a room, the **File** menu holds that room's actions only, New before Open: in Tracks New track..., Open track..., Clone a track..., Open recent (tracks);
 in Cars Clone a car..., Open car..., Open recent (cars); **Settings...** in both (the game, the workspace, the sources and the game repo's folder); in both Save, **Main menu** (Cmd+W on a Mac, Ctrl+W elsewhere) and Quit. Main menu
 closes the project and goes back to the hub, asking once about unsaved changes; the recent list and the workspace stay. The workspace is chosen on the hub only (its File menu and the row at the top, which shows the whole path, cut in the middle when it is long, with all of it on hover). **Window** lists the room's panels, each a
-toggle: ticked when the panel is open, a click closes it or opens it again where it was (kept between runs; Reset layout opens them all). Each step keeps its own arrangement (where the panels are, their sizes,
-the tab in front and which are closed) and finds it again when you come back to it, also in the next run. A project opens on the step used last (the first step when there is none). A panel of another step opened from **Window** comes docked as a tab of the side column, and the step keeps it; a panel this kind of project has not got is shaded there, with the reason.
+toggle: ticked when the panel is open, a click closes it or opens it again where it was (kept between runs; Reset this view opens them all). Each step keeps its own arrangement (where the panels are, their sizes,
+the tab in front and which are closed) and finds it again when you come back to it, also in the next run. **Reset this view** (Cmd+Shift+L) gives the step in sight its default; **Reset all views** every step. A project opens on the step used last (the first step when there is none). A panel of another step opened from **Window** comes docked as a tab of the side column, and the step keeps it; a panel this kind of project has not got is shaded there, with the reason.
 
 **Sources** (Settings) are the folders Studio reads from: **TNFS CD** (required to retouch or copy an original), **AW6**, **NFS3** and **Over Drivin'** (optional). The TNFS CD is
 judged by the game's own CD check and the message names a missing or different file; an AW6 folder is judged by the tracks under its `tracks1` and `tracks2`, the

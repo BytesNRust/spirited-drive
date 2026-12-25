@@ -353,6 +353,12 @@ void step_nav_dock(const App *a, const char *name)
     if (target != 0) ImGui::DockBuilderDockWindow(name, target);
 }
 
+void step_nav_forget_views(void)
+{
+    views.clear();
+    ImGui::MarkIniSettingsDirty();
+}
+
 int step_nav_selects(void) { return selects; }
 
 int step_nav_layout_due(void)

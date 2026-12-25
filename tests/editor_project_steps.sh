@@ -115,6 +115,16 @@ idx=$(step "ui-click:step_Card,print-panels" | sed -n 's/^panel \([0-9]*\): Poin
 out=$(step "ui-click:step_Card,layout-settled:30,panel:$idx,layout-settled:30,print-panels,ui-click:step_Layout,ui-click:step_Card,layout-settled:30,print-panels")
 [ "$(echo "$out" | grep -c '^panel [0-9]*: Points: open, .*docked')" = 2 ] || fail "Points opened on Card from the Window menu is not docked and kept: $(echo "$out" | grep ': Points:')"
 
+# Window > Reset this view gives the step in sight its default and leaves the others; Reset all views gives every step its default
+pidx() { step "print-panels" | sed -n "s/^panel \([0-9]*\): $1: .*/\1/p" | head -1; }
+track=$(pidx Track); points=$(pidx Points)
+state() { echo "$out" | grep "^panel [0-9]*: $1:" | awk -v f="$2" '{ sub(/.*: /, ""); }; NR == f { sub(/,.*/, ""); print }'; }
+mess="ui-click:step_Card,layout-settled:30,panel:$track,poll-wait:0.5,ui-click:step_Layout,layout-settled:30,panel:$points,poll-wait:0.5"
+out=$(step "$mess,reset-layout,layout-settled:30,print-panels,ui-click:step_Card,layout-settled:30,print-panels")
+[ "$(state Points 1) $(state Track 2)" = "open closed" ] || fail "Reset this view did not reset Layout alone: $(echo "$out" | grep -E ': (Track|Points):')"
+out=$(step "$mess,reset-views,layout-settled:30,print-panels,ui-click:step_Card,layout-settled:30,print-panels")
+[ "$(state Points 1) $(state Track 2)" = "open open" ] || fail "Reset all views did not reset every step: $(echo "$out" | grep -E ': (Track|Points):')"
+
 # an own car: Card, Model, Look, Handling and Sound; with the player's game files only
 repo=${2:-}
 if [ -f "$repo/original/SIMDATA/CARFAMS/DVIPER.CFM" ]; then

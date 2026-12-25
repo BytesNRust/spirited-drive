@@ -335,6 +335,12 @@ void ui_reset_layout(void)
     g_reset_in = RESET_AFTER_FRAMES;
 }
 
+void ui_reset_views(void)
+{
+    step_nav_forget_views();
+    ui_reset_layout();   // the one in sight is rebuilt now
+}
+
 int ui_layout_busy(void)
 {
     return g_reset_in > 0 || g_save_in > 0 ? 1 : 0;
@@ -418,13 +424,14 @@ void panel_from_menu(const App *a, const char *name)
 
 }   // namespace
 
-// the Window menu: Reset layout, then the mode's panels, each a toggle: ticked when the panel is open, a click closes it or opens it again (docked where it was)
+// the Window menu: Reset this view, Reset all views, then the mode's panels, each a toggle: ticked when the panel is open, a click closes it or opens it again (docked where it was)
 void window_menu(const App *a)
 {
     if (a->kind == APP_KIND_NONE || !ImGui::BeginMenu("Window")) return;
     char keys[24];
     shortcut_label(keys, sizeof keys, SHORTCUT_MAC, "Shift+L");
-    if (ImGui::MenuItem("Reset layout", keys)) ui_reset_layout();
+    if (ImGui::MenuItem("Reset this view", keys)) ui_reset_layout();
+    if (ImGui::MenuItem("Reset all views")) ui_reset_views();
     ImGui::Separator();
     const char *names[UI_PANELS_MAX];
     const int n = mode_panels(a, names, UI_PANELS_MAX);

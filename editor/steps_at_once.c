@@ -525,6 +525,7 @@ int steps_at_once(App *a, const char *name, const double *arg)
     if (strcmp(name, "print-step") == 0) return step_nav_print(a), 1;   /* the steps of this project, the active one marked */
     if (strcmp(name, "print-panels") == 0) return ui_print_panels(a), 1;   /* the Window menu's panels, open or closed, drawn or not, and the ones drawn that it does not list */
     if (strcmp(name, "reset-layout") == 0) return ui_reset_layout(), 1;   /* Window > Reset layout, as the menu does it (a few frames later the dock is rebuilt) */
+    if (strcmp(name, "reset-views") == 0) return ui_reset_views(), 1;   /* Window > Reset all views */
     if (strcmp(name, "print-font") == 0) return ui_font_print(stdout), 1;   /* the faces the window draws with */
     if (strcmp(name, "print-bar") == 0) return status_bar_print(stdout), 1;   /* the status bar as last drawn: "bar: status=.. | busy=.. | slow=.." */
     if (strcmp(name, "print-messages") == 0) return status_bar_messages_print(stdout), 1;   /* its messages, newest first: "message N: .." */

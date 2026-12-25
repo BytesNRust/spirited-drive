@@ -43,6 +43,7 @@ void ui_window_default(int w, int h);
  * mode's panels go back to its first-run dock (a track's, a car's or a masks project's; the other modes' layouts are kept), uncollapsed, and the layout file
  * is rewritten with it. */
 void ui_keep_layout(void);   /* a run that takes the Model's picture (--model-shot): a project does not open on a step, whose panels may leave the Model out */
+void ui_reset_views(void);    // Window > Reset all views: Reset this view, with every other step's arrangement forgotten too
 void ui_reset_layout(void);
 
 enum { UI_PANELS_MAX = 32 };   /* more windows than one kind of project lists: a list cut short leaves a window the steps cannot hide */
