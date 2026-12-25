@@ -366,29 +366,19 @@ static LayerPiece wide_piece(int left, int top, int w, int h, ScreenPoint at, in
     return (LayerPiece){ { left, top, left + w, top + h }, at.x, at.y, scaled, 0 };
 }
 
-/* port: the gear gate art's real rectangle in the 640: the gate shape is the dash round the lever picture, so its box
- * is the rows and columns where it differs from the dash art under it. Kept for as long as the shape is the same. */
-static LayerRect gate_rect(const uint8_t *g, const uint8_t *art)
+/* port: the gear gate art's rectangle (dash_box_gate_rect), kept for as long as the shape is the same */
+static int gate_rect(const uint8_t *g, const uint8_t *art, LayerRect *r)
 {
     static const uint8_t *seen;
     static LayerRect rect;
-    if (g == seen) return rect;
-    seen = g;
-    const int gw = g[4] | g[5] << 8, gh = g[6] | g[7] << 8, gx = (int16_t)(g[0xc] | g[0xd] << 8),
-              gy = (int16_t)(g[0xe] | g[0xf] << 8);
-    rect = (LayerRect){ DRIVE_MAP_X, DRIVE_MAP_Y, DRIVE_MAP_X + DRIVE_MAP_W, DRIVE_MAP_Y + DRIVE_MAP_H };
-    if (gw <= 0 || gh <= 0 || gx < 0 || gy < 0 || gx + gw > SCREEN_W || gy + gh > SCREEN_H) return rect;
-    LayerRect box = { gx + gw, gy + gh, gx, gy };
-    for (int y = 0; y < gh; y++)
-        for (int x = 0; x < gw; x++) {
-            if (g[0x10 + y * gw + x] == art[(gy + y) * SCREEN_W + gx + x]) continue;
-            if (gx + x < box.left) box.left = gx + x;
-            if (gx + x + 1 > box.right) box.right = gx + x + 1;
-            if (gy + y < box.top) box.top = gy + y;
-            if (gy + y + 1 > box.bottom) box.bottom = gy + y + 1;
-        }
-    if (box.left < box.right && box.top < box.bottom) rect = box;
-    return rect;
+    static int has;
+    if (g != seen) {
+        const LayerRect map = { DRIVE_MAP_X, DRIVE_MAP_Y, DRIVE_MAP_X + DRIVE_MAP_W, DRIVE_MAP_Y + DRIVE_MAP_H };
+        seen = g;
+        has = dash_box_gate_rect(g, art, &map, &rect);
+    }
+    *r = rect;
+    return has;
 }
 
 /* port: the box as a piece at its anchor: the map's whole rectangle with the map; with the gear gate only the lever
@@ -396,7 +386,7 @@ static LayerRect gate_rect(const uint8_t *g, const uint8_t *art)
 static LayerPiece wide_box_piece(int map_on, ScreenPoint map_at)
 {
     LayerRect r = { DRIVE_MAP_X, DRIVE_MAP_Y, DRIVE_MAP_X + DRIVE_MAP_W, DRIVE_MAP_Y + DRIVE_MAP_H };
-    if (!map_on && drive_hud.cockpit.gate != NULL) r = gate_rect(drive_hud.cockpit.gate, dash_art_layer(&drive_hud.cockpit));
+    if (!map_on && drive_hud.cockpit.gate != NULL) gate_rect(drive_hud.cockpit.gate, dash_art_layer(&drive_hud.cockpit), &r);
     return wide_piece(r.left, r.top, r.right - r.left, r.bottom - r.top,
                       (ScreenPoint){ map_at.x + r.left - DRIVE_MAP_X, map_at.y + r.top - DRIVE_MAP_Y }, 0);
 }
@@ -872,6 +862,8 @@ void drive_wide_compose(const RaceState *race, const uint8_t *frame)
      * is a piece at its size and anchor with the map, or with the gate; with neither it is the continuous dash. */
     w.map_on = drive_hud.map_shown != 0;
     w.box_on = dash_box_shown((DashBox)drive_hud.dash_box, drive_hud.map_shown, drive_hud.gate_state, w.in_car);
+    LayerRect lever;   /* a car with no lever (its gate is the dash under it) has no box to lay apart: the dash runs on unbroken */
+    if (w.box_on && !w.map_on && drive_hud.cockpit.gate != NULL && !gate_rect(drive_hud.cockpit.gate, dash_art_layer(&drive_hud.cockpit), &lever)) w.box_on = 0;
     if (drive_wide_no_hud() && w.in_car) {   /* the dash stays (it is the car); its top band (the bar, the start lights) and its map go: the dash's own art where the map was */
         memcpy(empty, frame, sizeof empty);
         memset(empty, LAYER_KEY, (size_t)SCREEN_W * HUD_BAR_HEIGHT);

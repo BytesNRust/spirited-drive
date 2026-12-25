@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /* port: the game's cockpit files (<stem>DH.fsh and .fmm, game/race/cockpit_load.c) made of another game's dashboard art and of a CD car's
- * dashboard, the donor: what the art does not have (the gear gate, the radar's lights, the knob, the lights' places) is the donor's. */
+ * dashboard, the donor: what the art does not have (the radar's lights, the lights' places; the gear lever when asked for) is the donor's. */
 #ifndef TNFS_COCKPIT_MAKE_H
 #define TNFS_COCKPIT_MAKE_H
 
@@ -38,6 +38,7 @@ typedef struct {
     const int *mirror;                   /* left, top, right, bottom; NULL keeps the donor's box */
     int kmh;                             /* 1 a speedometer mark each 20 km/h, 0 each 10 mph */
     const CockpitMarks *speedo_marks, *tach_marks;   /* NULL: even, per_100 apart */
+    int donor_lever;                     /* 1 the donor's gear lever over this dashboard, 0 none */
 } CockpitMake;
 
 typedef struct {

@@ -10,8 +10,7 @@
 #include <string.h>
 
 enum { SCREEN_W = COCKPIT_SCREEN_W, SCREEN_H = COCKPIT_SCREEN_H, COLOURS = 48, FRAMES = 11, SHAPES_MOST = 64, DONOR_MOST = 128, POINTS = 0x7c,
-       POINTS_MOST = 30, PAL_AT = 16, MASK_BLOCKS = 5, LIST_AT = 24, LIST_HEAD = 20, RUN_SIZE = 8, TACH_MARKS = 10, MPH_MARKS = 19, KMH_MARKS = 15,
-       PATCH_MARGIN = COCKPIT_PATCH_MARGIN };
+       POINTS_MOST = 30, PAL_AT = 16, MASK_BLOCKS = 5, LIST_AT = 24, LIST_HEAD = 20, RUN_SIZE = 8, MARKS = POINTS_MOST - 1, PATCH_MARGIN = COCKPIT_PATCH_MARGIN };
 
 void cockpit_files_free(CockpitFiles *c)
 {
@@ -182,6 +181,30 @@ static uint8_t *mask_of(const uint8_t *dash, size_t *size)
     return out;
 }
 
+/* the donor's shape `name` with the dashboard's own pixels at its place, its points kept: what the game pastes to put the dashboard back */
+static int cut(const Donor *d, const char *name, const uint8_t *screen, ShpiDescEntry *out, uint8_t **owned, ExchangeError *err)
+{
+    const ShpiDescEntry *from = donor_shape(d, name);
+    const int x = from->misc[2], y = from->misc[3], w = from->width, h = from->height;
+    if (x < 0 || y < 0 || x + w > SCREEN_W || y + h > SCREEN_H) return exchange_fail(err, "the donor's '%s' lies off the screen", name), 0;
+    uint8_t *pixels = *owned = malloc((size_t)w * (size_t)h + 1);
+    if (pixels == NULL) return exchange_fail(err, "out of memory"), 0;
+    for (int row = 0; row < h; row++) memcpy(pixels + row * w, screen + (y + row) * SCREEN_W + x, (size_t)w);
+    *out = *from;
+    out->data = pixels;
+    out->tail = points_of(from, &out->tail_len);
+    if (out->tail == NULL) out->tail_len = 0;
+    out->block_size = SHPI_BLOCK_AUTO, out->lead = NULL, out->lead_len = 0;
+    return 1;
+}
+
+/* 1 the dial's patch, the needle's reach and the margin round it, lies on the screen */
+static int on_screen(const CockpitDial *d)
+{
+    const int r = d->radius + PATCH_MARGIN;
+    return d->x >= r && d->y >= r && d->x + r <= SCREEN_W && d->y + r <= SCREEN_H;
+}
+
 /* what of the wheel frame (at x, y on the screen) lies on a dial's patch; the game paints it back over the dial */
 static void cover_of(const uint8_t *wheel, int w, int h, int x, int y, const ShpiDescEntry *dial, uint8_t *out)
 {
@@ -197,8 +220,10 @@ int cockpit_make(const CockpitMake *in, const uint8_t *donor_bytes, size_t donor
 {
     static const char *const FRAME_NAMES[FRAMES] = { "wstr", "wl06", "wl14", "wl22", "wl32", "wl45", "wr06", "wr14", "wr22", "wr32", "wr45" };
     static const int FRAME_TURNS[FRAMES] = { 0, -6, -14, -22, -32, -45, 6, 14, 22, 32, 45 };
-    static const char *const BORROWED[] = { "gate", "gbak", "smlt", "smdk", "bglt", "bgdk", "nob1", "lth3", "lth2", "lth1" };
+    static const char *const BORROWED[] = { "smlt", "smdk", "bglt", "bgdk" };
+    static const char *const LEVER[] = { "nob1", "lth3", "lth2", "lth1" };   /* the knob and the arm */
     memset(out, 0, sizeof *out);
+    if (!on_screen(&in->speedo) || !on_screen(&in->tach)) return exchange_fail(err, "a dial does not fit on the 640 x 480 screen"), 0;
     Donor *donor = calloc(1, sizeof *donor);
     if (donor == NULL) return exchange_fail(err, "out of memory"), 0;
     if (!read_donor(donor_bytes, donor_size, donor, err)) return free(donor), 0;
@@ -240,13 +265,18 @@ int cockpit_make(const CockpitMake *in, const uint8_t *donor_bytes, size_t donor
         for (int row = 0; row < side; row++) memcpy(patch + row * side, screen + (y + row) * SCREEN_W + x, (size_t)side);
         dials[g] = n;
         e[n] = shape_of(g == 0 ? "tach" : "sped", side, side, x, y, patch);
-        /* 1024 rpm a mark; 20 km/h, or 10 mph, a mark */
-        const int marks = g == 0 ? TACH_MARKS : in->kmh ? KMH_MARKS : MPH_MARKS;
-        e[n].tail = dial_rec[g], e[n].tail_len = dial_points(dial_rec[g], dial, g == 0 ? in->tach_marks : in->speedo_marks, marks, g == 0 ? 1.024 : in->kmh ? 0.2 : 0.16093, x, y), n++;
+        /* 1024 rpm a mark; 20 km/h, or 10 mph, a mark; as many as the format holds, so the needle past the painted end stays there */
+        e[n].tail = dial_rec[g], e[n].tail_len = dial_points(dial_rec[g], dial, g == 0 ? in->tach_marks : in->speedo_marks, MARKS, g == 0 ? 1.024 : in->kmh ? 0.2 : 0.16093, x, y), n++;
     }
-    for (size_t i = 0; ok && i < sizeof BORROWED / sizeof BORROWED[0]; i++) {
-        if (donor_shape(donor, BORROWED[i]) == NULL) continue;
-        ok = borrow(donor, BORROWED[i], palette, &e[n], &owned[held]);
+    for (int i = 0; ok && i < 2; i++) {          /* 'gate', drawn at a gear change, and 'gbak', drawn after it */
+        const char *name = i == 0 ? "gate" : "gbak";
+        ok = i == 0 && in->donor_lever ? borrow(donor, name, palette, &e[n], &owned[held]) : cut(donor, name, screen, &e[n], &owned[held], err);
+        if (ok) n++, held++;
+    }
+    for (size_t i = 0; ok && i < sizeof BORROWED / sizeof BORROWED[0] + (in->donor_lever ? sizeof LEVER / sizeof LEVER[0] : 0); i++) {
+        const char *name = i < sizeof BORROWED / sizeof BORROWED[0] ? BORROWED[i] : LEVER[i - sizeof BORROWED / sizeof BORROWED[0]];
+        if (donor_shape(donor, name) == NULL) continue;
+        ok = borrow(donor, name, palette, &e[n], &owned[held]);
         if (ok) n++, held++;
     }
     for (int i = 0; ok && i < FRAMES; i++) {
@@ -269,7 +299,7 @@ int cockpit_make(const CockpitMake *in, const uint8_t *donor_bytes, size_t donor
     if (ok) {
         for (size_t i = 0; i < n; i++) e[i].dir_index = (uint32_t)i;
         ok = shpi_build(e, n, &out->fsh, &out->fsh_size, err) && (out->fmm = mask_of(screen, &out->fmm_size)) != NULL;
-    } else
+    } else if (err->message[0] == '\0')
         exchange_fail(err, "out of memory");
     for (size_t i = 0; i < held; i++) free(owned[i]);
     free(wheel_rgba), free(screen), free(donor);

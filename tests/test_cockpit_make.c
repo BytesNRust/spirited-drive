@@ -1,0 +1,132 @@
+/* SPDX-License-Identifier: GPL-3.0-or-later */
+/* The assembler of another game's dashboard into the game's cockpit files (core/formats/cockpit_make.c): the gear lever, the needles' marks and the
+ * dials' places, on a made-up donor. */
+#include "cockpit_donor.h"
+#include "formats/cockpit_make.h"
+
+#include <math.h>
+
+enum { MOST = 64 };
+
+static uint8_t art[4 * SCREEN_W * SCREEN_H];
+
+static void no_wheel(const void *ctx, uint8_t *rgba, int w, int h, int cx, int cy, int degrees)
+{
+    (void)ctx, (void)rgba, (void)w, (void)h, (void)cx, (void)cy, (void)degrees;
+}
+
+/* a dashboard with a light patch where the donor's lever stands, and two dials that end well under what a fast car shows */
+static CockpitMake made_up(void)
+{
+    for (size_t i = 0; i < SCREEN_W * SCREEN_H; i++) art[4 * i] = 10, art[4 * i + 1] = 10, art[4 * i + 2] = 10, art[4 * i + 3] = 255;
+    art[4 * (GATE_Y * SCREEN_W + GATE_X)] = 250;
+    CockpitMake in = { 0 };
+    in.screen = art, in.frame_x = 280, in.frame_y = 300, in.frame_w = 8, in.frame_h = 8, in.centre_x = 4, in.centre_y = 4, in.turn = no_wheel, in.kmh = 1;
+    in.speedo = (CockpitDial){ 200, 200, 40, 135.0, 100.0, 270.0 };   /* 270 km/h at the end */
+    in.tach = (CockpitDial){ 400, 200, 40, 135.0, 30.0, 240.0 };    /* 8000 rpm at the end */
+    return in;
+}
+
+typedef struct {
+    CockpitFiles files;
+    ShpiDescEntry e[MOST];
+    size_t n;
+} Made;
+
+static int make(const CockpitMake *in, Made *m)
+{
+    size_t size = 0;
+    uint8_t *donor = donor_bank(&size);
+    ExchangeError err = { { 0 } };
+    memset(m, 0, sizeof *m);
+    const int ok = cockpit_make(in, donor, size, &m->files, &err) && shpi_describe(m->files.fsh, m->files.fsh_size, m->e, MOST, &m->n, &err);
+    free(donor);
+    return ok;
+}
+
+/* the pixel of `name` at the lever's corner is the dashboard's own there */
+static int own_cut(const Made *m, const char *name)
+{
+    const ShpiDescEntry *s = named(m->e, m->n, name), *dash = named(m->e, m->n, "dash");
+    return s != NULL && dash != NULL && s->misc[2] == GATE_X && s->misc[3] == GATE_Y && s->data[0] == dash->data[GATE_Y * SCREEN_W + GATE_X] &&
+           s->data[1] == dash->data[GATE_Y * SCREEN_W + GATE_X + 1];
+}
+
+static void no_lever_unless_asked(void)
+{
+    const CockpitMake in = made_up();
+    Made m;
+    CHECK_EQ_INT(make(&in, &m), 1);
+    CHECK_EQ_INT(own_cut(&m, "gbak"), 1);
+    CHECK_EQ_INT(own_cut(&m, "gate"), 1);
+    CHECK(named(m.e, m.n, "lth1") == NULL);
+    const ShpiDescEntry *gate = named(m.e, m.n, "gate");
+    CHECK(gate != NULL && gate->tail_len >= 8 + 8 * 9);   /* the game reads the gate's points */
+    cockpit_files_free(&m.files);
+}
+
+static void the_donors_lever_when_asked_on_the_own_dashboard(void)
+{
+    CockpitMake in = made_up();
+    in.donor_lever = 1;
+    Made m;
+    CHECK_EQ_INT(make(&in, &m), 1);
+    CHECK_EQ_INT(own_cut(&m, "gbak"), 1);
+    CHECK_EQ_INT(own_cut(&m, "gate"), 0);
+    CHECK(named(m.e, m.n, "lth1") != NULL);
+    cockpit_files_free(&m.files);
+}
+
+/* mark `i` of a dial's points is at `degrees` */
+static int mark_at(const ShpiDescEntry *s, const CockpitDial *d, int i, double degrees)
+{
+    size_t at = 0;
+    while (s->tail[at] != 0x7c) at += (size_t)s->tail[at + 1];
+    const uint8_t *p = s->tail + at + 8 + 8 * i;
+    const int x = (int32_t)((uint32_t)p[0] | (uint32_t)p[1] << 8 | (uint32_t)p[2] << 16 | (uint32_t)p[3] << 24) + s->misc[2];
+    const int y = (int32_t)((uint32_t)p[4] | (uint32_t)p[5] << 8 | (uint32_t)p[6] << 16 | (uint32_t)p[7] << 24) + s->misc[3];
+    const double a = degrees * 3.14159265358979323846 / 180.0;
+    return labs(x - lround(d->x + d->radius * cos(a))) <= 0 && labs(y - lround(d->y + d->radius * sin(a))) <= 0;
+}
+
+/* the game points the needle between two marks and reads the centre past the last: marks up to the format's 30 points, the needle held at the end */
+static void the_needle_stays_at_the_end_past_it(void)
+{
+    for (int kmh = 0; kmh < 2; kmh++) {
+        CockpitMake in = made_up();
+        in.kmh = kmh;
+        Made m;
+        CHECK_EQ_INT(make(&in, &m), 1);
+        const ShpiDescEntry *sped = named(m.e, m.n, "sped"), *tach = named(m.e, m.n, "tach");
+        CHECK(sped != NULL && tach != NULL);
+        if (sped != NULL && tach != NULL) {
+            CHECK_EQ_INT(sped->tail[4], 30);
+            CHECK_EQ_INT(tach->tail[4], 30);
+            CHECK_EQ_INT(mark_at(sped, &in.speedo, 28, 135.0 + 270.0), 1);
+            CHECK_EQ_INT(mark_at(tach, &in.tach, 28, 135.0 + 240.0), 1);
+        }
+        cockpit_files_free(&m.files);
+    }
+}
+
+static void a_dial_off_the_screen_is_refused(void)
+{
+    static const int AT[4][2] = { { 45, 200 }, { 595, 200 }, { 200, 45 }, { 200, 435 } };
+    for (int i = 0; i < 4; i++) {
+        CockpitMake in = made_up();
+        (i & 1 ? &in.tach : &in.speedo)->x = AT[i][0];
+        (i & 1 ? &in.tach : &in.speedo)->y = AT[i][1];
+        Made m;
+        CHECK_EQ_INT(make(&in, &m), 0);
+        CHECK(m.files.fsh == NULL);
+    }
+}
+
+int main(void)
+{
+    no_lever_unless_asked();
+    the_donors_lever_when_asked_on_the_own_dashboard();
+    the_needle_stays_at_the_end_past_it();
+    a_dial_off_the_screen_is_refused();
+    return TEST_REPORT();
+}
