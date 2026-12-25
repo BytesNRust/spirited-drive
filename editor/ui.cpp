@@ -511,6 +511,8 @@ void ui_frame(SDL_Renderer *ren, App *a)
     const bool reset = g_reset_in > 0 && a->kind != APP_KIND_NONE && --g_reset_in == 0;   // Reset layout's countdown ends: this frame rebuilds the dock (it counts only with a project open, so a reset asked on the start screen is not lost)
     if (reset) step_nav_reapply(a);   // the active step shows its panels again, and its dock is rebuilt below
     {   // a project just opened shows its step's view, so the lit button and the screen agree
+        static const char *const env = getenv("TNFS_STUDIO_OPEN_STEP");   // "off": a test of the panels themselves, with all of them as the room's layout has them
+        static const bool open_step = env == nullptr || strcmp(env, "off") != 0;
         static std::string shown;
         static int in;   // a frame later: the bars above and below the dock space take their room from the second frame a project is up
         static int chosen;   // step_nav_selects() while no project was opening: a step chosen since then is not applied over
@@ -520,7 +522,7 @@ void ui_frame(SDL_Renderer *ren, App *a)
             shown = now;
             in = now.empty() ? 0 : 2;
         }
-        if (in > 0 && --in == 0 && !reset && step_nav_selects() == chosen) step_nav_show(a);
+        if (in > 0 && --in == 0 && !reset && open_step && step_nav_selects() == chosen) step_nav_show(a);
         if (in == 0) chosen = step_nav_selects();
     }
     g_app = a;

@@ -328,7 +328,7 @@ void step_nav_show(const App *a)
 void step_nav_reapply(const App *a)
 {
     forget_sizes = true;
-    step_nav_show(a);
+    if (step_nav_active(a)[0] != '\0') step_nav_show(a);   // none chosen yet: the first run's dock is what Reset gives back
 }
 
 int step_nav_selects(void) { return selects; }
