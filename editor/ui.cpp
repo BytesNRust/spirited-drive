@@ -462,6 +462,7 @@ void ui_print_panels(const App *a)
     for (int i = 0; i < n; ++i) {
         const ImGuiWindow *w = ImGui::FindWindowByName(names[i]);
         printf("panel %d: %s: %s, %s, %s\n", i, names[i], panel_open(names[i]) ? "open" : "closed", w != nullptr && w->Active ? "drawn" : "not drawn", w != nullptr && w->DockId != 0 ? "docked" : "floating");
+        if (w != nullptr && w->Active) printf("size: %s: %.0f x %.0f\n", names[i], static_cast<double>(w->Size.x), static_cast<double>(w->Size.y));
     }
     printf("unlisted:");   // panels drawn this frame that the Window menu does not list
     const ImGuiContext *g = ImGui::GetCurrentContext();

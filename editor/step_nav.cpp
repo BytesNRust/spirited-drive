@@ -141,7 +141,8 @@ void keep(const char *kind, const char *name)
 }
 
 // Each step remembers its own arrangement: the dock's splits, tabs and front tabs and which panels are open, written as text and kept in the ini, one a kind, dock and step.
-// A node is [name|*name] (tabs, * the one in front) or X<permille>(left)(right) / Y<permille>(top)(bottom); floating open panels follow as ~[name|name].
+// A node is [name|*name] (tabs, * the one in front) or X<n>(left)(right) / Y<n>(top)(bottom), n the first side's share in 1/100000; floating open panels follow as ~[name|name].
+// A small x or y says the dock's central node (the part that takes a window's new size) is on the left or top side.
 std::map<std::string, std::string> views;
 std::string shown_key;   // the view the dock shows now: what is in it at the end of a frame is what that step remembers
 ImGuiID shown_dock;
@@ -156,6 +157,11 @@ ImGuiID dock_of(const char *panel)
 
 ImGuiID tab_of(const char *panel) { return ImHashStr("#TAB", 0, ImHashStr(panel)); }
 
+bool has_central(const ImGuiDockNode *node)
+{
+    return node != nullptr && (node->IsCentralNode() || has_central(node->ChildNodes[0]) || has_central(node->ChildNodes[1]));
+}
+
 std::string node_text(const ImGuiDockNode *node, const char *const *panels, int n, bool *placed)
 {
     if (node->ChildNodes[0] != nullptr) {
@@ -163,7 +169,7 @@ std::string node_text(const ImGuiDockNode *node, const char *const *panels, int 
         if (a.empty() || b.empty()) return a + b;   // a side with nothing open takes no room
         const float first = node->ChildNodes[0]->Size[node->SplitAxis], second = node->ChildNodes[1]->Size[node->SplitAxis];
         char head[16];
-        snprintf(head, sizeof head, "%c%d", node->SplitAxis == ImGuiAxis_X ? 'X' : 'Y', first + second > 0 ? static_cast<int>(first * 1000.0f / (first + second) + 0.5f) : 500);
+        snprintf(head, sizeof head, "%c%d", (node->SplitAxis == ImGuiAxis_X ? "Xx" : "Yy")[has_central(node->ChildNodes[0]) ? 1 : 0], first + second > 0 ? static_cast<int>((first + 0.5f) * 100000.0f / (first + second)) : 50000);   // half a pixel over: imgui cuts the fraction off
         return head + ("(" + a + ")(" + b + ")");
     }
     std::string out;
@@ -216,12 +222,15 @@ const char *node_read(const char *p, ImGuiID node)
         if (front != 0) ImGui::DockBuilderGetNode(node)->SelectedTabId = front;
         return p;
     }
-    if (*p != 'X' && *p != 'Y') return p;
-    const ImGuiDir dir = *p == 'X' ? ImGuiDir_Left : ImGuiDir_Up;
+    if (*p != 'X' && *p != 'Y' && *p != 'x' && *p != 'y') return p;
+    // imgui gives the split node's central flag to the side away from the split's direction, so the direction is chosen to keep it where it was
+    const bool keeps_first = *p == 'x' || *p == 'y';
+    const ImGuiDir dir = *p == 'X' ? ImGuiDir_Left : *p == 'x' ? ImGuiDir_Right : *p == 'Y' ? ImGuiDir_Up : ImGuiDir_Down;
     char *end = nullptr;
-    const long permille = strtol(p + 1, &end, 10);
+    const long parts = strtol(p + 1, &end, 10);
     ImGuiID first = 0, second = 0;
-    ImGui::DockBuilderSplitNode(node, dir, ImClamp(static_cast<float>(permille) / 1000.0f, 0.05f, 0.95f), &first, &second);
+    const float share = ImClamp(static_cast<float>(parts) / 100000.0f, 0.05f, 0.95f);   // of the left or top side
+    ImGui::DockBuilderSplitNode(node, dir, keeps_first ? 1.0f - share : share, keeps_first ? &second : &first, keeps_first ? &first : &second);
     p = end;
     if (*p == '(') p = node_read(p + 1, first);
     if (*p == ')') ++p;
@@ -238,7 +247,7 @@ void view_restore(const App *a, ImGuiID dock, const std::string &view)
     for (int i = 0; i < n; ++i) ui_panel_set_open(panels[i], 0);
     ImGui::DockBuilderRemoveNode(dock);
     ImGui::DockBuilderAddNode(dock, ImGuiDockNodeFlags_DockSpace);
-    ImGui::DockBuilderSetNodeSize(dock, ImGui::GetMainViewport()->Size);
+    ImGui::DockBuilderSetNodeSize(dock, ImGui::GetMainViewport()->WorkSize);   // the dock space's own size: with the window's, the sides beside the central node would grow a little at each restore
     const char *p = node_read(view.c_str(), dock);
     if (*p == '~') leaf_read(p + 1, 0, nullptr);
     ImGui::DockBuilderFinish(dock);
