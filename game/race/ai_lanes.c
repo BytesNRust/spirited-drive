@@ -441,13 +441,28 @@ void ai_place_car(Car *car, RaceState *race, int32_t activate)
     ai_respawn(car, race, node, lane, car->ai_target_lateral, activate);
 }
 
+/* port (more cars): whether the car moves round its zones as the traffic does: all of them with two racers, the traffic and the police with more */
+static int respawns(const Car *car, const RaceState *race)
+{
+    return race->racers < 3 || (race_grid_traffic(race) && !(flags_of(car) & AI_RACER));
+}
+
+/* The view a traffic car is placed out of: with more than two racers ai_view_zone holds for every node, so the zones' own spans */
+static int in_sight(const RaceState *race, int32_t node)
+{
+    if (!race_grid_traffic(race)) return ai_view_zone(race, node) != 0;
+    for (int32_t zone = 0; zone < ZONES; zone++)
+        if (ai_in_view_span(race, node & node_mask(race), zone)) return 1;
+    return 0;
+}
+
 void ai_find_spawn(Car *car, RaceState *race)
 {
-    if (race->racers >= 3) return;
+    if (!respawns(car, race)) return;
     if (!(flags_of(car) & AI_COP)) {
         while (car->zone < ZONES) {
             ai_place_car(car, race, 0);
-            if (!ai_view_zone(race, car->node)) break;
+            if (!in_sight(race, car->node)) break;
             car->zone++;
         }
         if (car->zone < ZONES) return;
@@ -478,7 +493,7 @@ int ai_lane_update(Car *car, RaceState *race)
     if (car->progress < 2) {
         if (!(flags_of(car) & AI_RACER)) car->zone = 0;
         ai_place_car(car, race, 1);
-    } else if (race->racers < 3) {
+    } else if (respawns(car, race)) {
         if (ai_keep_zone(race, car->node)) return 1;
         car->zone++;
         ai_find_spawn(car, race);
@@ -514,7 +529,7 @@ void ai_recheck_cars(RaceState *race)
     const int32_t end = race->circuit != 0 ? race->racers : race->car_count;
     for (int32_t slot = race->humans; slot < end; slot++) {
         Car *car = race->cars[slot];
-        const int unseen = ai_view_zone(race, car->node) == 0;
+        const int unseen = flags_of(car) & AI_RACER ? ai_view_zone(race, car->node) == 0 : !in_sight(race, car->node);
         race->unknown_4c5cd8 = 0;
         set_flags(car, flags_of(car) & FLAGS_RECHECK_CLEAR);
         if (patrol(car, race)) continue;
