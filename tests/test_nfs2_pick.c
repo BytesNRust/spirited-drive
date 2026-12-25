@@ -127,8 +127,47 @@ static void test_a_landmark_beats_repeated_small_things(void)
     nfs2_pick_free(&p);
 }
 
+/* a covered bridge is pieces: a roof or beam over the road and the posts beside it. With few places they go before anything off the road, however big */
+static void test_what_stands_over_the_road_goes_first(void)
+{
+    static float beam[4][3] = { { -8, 5, 0 }, { 8, 5, 0 }, { 8, 6, 0 }, { -8, 6, 0 } };
+    static float post[4][3] = { { -0.5f, 0, 0 }, { 0.5f, 0, 0 }, { 0.5f, 5, 0 }, { -0.5f, 5, 0 } };
+    static float shed[5][3] = { { 0, 0, 0 }, { 30, 0, 0 }, { 30, 10, 0 }, { 0, 10, 0 }, { 0, 0, 30 } };
+    static Nfs2Polygon beam_face[2] = { { 20, NFS2_NO_BACK, { 0, 1, 2, 3 }, 0 }, { 22, NFS2_NO_BACK, { 0, 1, 2, 3 }, 0 } };
+    static Nfs2Polygon post_face[2] = { { 21, NFS2_NO_BACK, { 0, 1, 2, 3 }, 0 }, { 23, NFS2_NO_BACK, { 0, 1, 2, 3 }, 0 } };
+    Nfs2Shape shape[3] = { { beam, beam_face, 4, 2 }, { post, post_face, 4, 2 }, { shed, two, 5, 2 } };
+    Nfs2Placement at[] = { { { 0, 0, 10 }, 0 }, { { 9, 0, 10 }, 1 }, { { 25, 0, 0 }, 2 } };
+    const Nfs2Objects o = { shape, at, 3, 3 };
+    Nfs2Pick p;
+    ExchangeError err = {{0}};
+    CHECK(nfs2_pick(&o, road, 3, 2, 0, &p, &err));
+    CHECK_EQ_INT(p.kind_count, 2);
+    if (p.kind_count == 2) CHECK(p.kinds[0].shape != 2 && p.kinds[1].shape != 2);
+    nfs2_pick_free(&p);
+}
+
+/* wires over the road are long and show next to nothing: with one place it is the gateway's, not theirs */
+static void test_a_wire_is_not_a_landmark(void)
+{
+    static float wire[4][3] = { { 0, 8, -40 }, { 0.1f, 8, -40 }, { 0.1f, 8, 40 }, { 0, 8, 40 } };
+    static float gate[4][3] = { { -5, 4, 0 }, { 5, 4, 0 }, { 5, 7, 0 }, { -5, 7, 0 } };
+    static Nfs2Polygon wire_face[2] = { { 30, NFS2_NO_BACK, { 0, 1, 2, 3 }, 0 }, { 31, NFS2_NO_BACK, { 0, 1, 2, 3 }, 0 } };
+    static Nfs2Polygon gate_face[2] = { { 32, NFS2_NO_BACK, { 0, 1, 2, 3 }, 0 }, { 33, NFS2_NO_BACK, { 0, 1, 2, 3 }, 0 } };
+    Nfs2Shape shape[2] = { { wire, wire_face, 4, 2 }, { gate, gate_face, 4, 2 } };
+    Nfs2Placement at[] = { { { 0, 0, 10 }, 0 }, { { 0, 0, 10 }, 1 } };
+    const Nfs2Objects o = { shape, at, 2, 2 };
+    Nfs2Pick p;
+    ExchangeError err = {{0}};
+    CHECK(nfs2_pick(&o, road, 3, 1, 0, &p, &err));
+    CHECK_EQ_INT(p.kind_count, 1);
+    if (p.kind_count == 1) CHECK_EQ_INT(p.kinds[0].shape, 1);
+    nfs2_pick_free(&p);
+}
+
 int main(void)
 {
+    test_a_wire_is_not_a_landmark();
+    test_what_stands_over_the_road_goes_first();
     test_crossed_trees_are_billboards_by_picture_and_height();
     test_a_star_of_half_planes_is_a_tree();
     test_a_landmark_beats_repeated_small_things();
