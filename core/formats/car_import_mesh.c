@@ -87,6 +87,27 @@ static int classify(Build *b)
     return 1;
 }
 
+/* CarImportIn.stretch's factor on axis `a` */
+static double stretched(const CarImportIn *in, int a) { return in->stretch[a] > 0 ? in->stretch[a] : 1; }
+
+/* each wheel stretched as CarImportIn.stretch says: round, about a middle that moves with the body */
+static void stretch_wheels(Build *b)
+{
+    const double up = stretched(b->in, 1), along = stretched(b->in, 2);
+    for (int w = 0; w < WHEELS; w++) {
+        if (b->wheel[w] < 0) continue;
+        const ObjObject *o = &b->obj->objects[b->wheel[w]];
+        const ObjVec3 *from = b->obj->vertices + o->first_vertex;
+        MeshVertex *v = b->out->vertices + o->first_vertex;
+        double back = 0, front = 0;
+        for (uint32_t i = 0; i < o->vertex_count; i++)
+            back = i == 0 || from[i].z < back ? from[i].z : back, front = i == 0 || from[i].z > front ? from[i].z : front;
+        const double mid = (back + front) / 2.0;
+        for (uint32_t i = 0; i < o->vertex_count; i++)
+            v[i].z = (int32_t)lround(-(mid * along + (from[i].z - mid) * up) * b->in->scale);
+    }
+}
+
 /* Blender's frame to the mesh's: z negated, scaled */
 static int vertices(Build *b)
 {
@@ -95,9 +116,11 @@ static int vertices(Build *b)
     for (uint32_t i = 0; i < b->obj->vertex_count; i++) {
         const ObjVec3 v = b->obj->vertices[i];
         const double s = b->in->scale;
-        m->vertices[i] = (MeshVertex){ (int32_t)lround(v.x * s), (int32_t)lround(v.y * s), (int32_t)lround(-v.z * s) };
+        m->vertices[i] = (MeshVertex){ (int32_t)lround(v.x * s * stretched(b->in, 0)), (int32_t)lround(v.y * s * stretched(b->in, 1)),
+                                       (int32_t)lround(-v.z * s * stretched(b->in, 2)) };
     }
     m->vertex_count = b->obj->vertex_count;
+    stretch_wheels(b);
     return 1;
 }
 

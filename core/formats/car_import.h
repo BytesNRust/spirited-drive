@@ -47,6 +47,8 @@ typedef struct {
     size_t bank_len[2];
     int raw;                               /* the OBJ is mesh_export's: the mesh's frame, units and texel uvs */
     double scale;                          /* mesh units per OBJ unit when not raw */
+    double stretch[3];                     /* not raw: more across, up and along (0: 1). A wheel is stretched up and along by the
+                                            * `up` one about its middle, so it stays round, and its middle moves along with the body */
     double steer_degrees;                  /* 0: each front wheel turns as the donor's (car_steer_fit) */
     const uint8_t *own_ramp;               /* NULL: the donor's palettes, the pictures fitted to them. Else CAR_IMPORT_RAMP colours, 6 bits a channel,
                                             * the brightest first: the car gets its own !PAL, made from its pictures and the tyres', and these as the

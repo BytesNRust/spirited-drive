@@ -11,7 +11,7 @@
 #include <stdlib.h>
 #include <string.h>
 
-enum { PICTURE = 256, WHEEL_PICTURE = 96, RIM = 48, UNITS_PER_METRE = 130 };
+enum { PICTURE = 256, WHEEL_PICTURE = 96, RIM = 48, UNITS_PER_METRE = 128 };
 static const float DEFAULT_RADIUS = 0.31f, DECAL_LIFT = 0.015f;
 
 typedef struct {

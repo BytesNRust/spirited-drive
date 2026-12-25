@@ -1,6 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 #include "studio/nfs2.h"
 
+#include "formats/car_real_size.h"
 #include "formats/nfs2.h"
 #include "formats/nfs2_dash.h"
 #include "formats/nfs2_model.h"
@@ -225,6 +226,7 @@ static int import(int argc, char **argv, ExchangeError *err)
     uint8_t dat[NFS2_DAT_BYTES];
     int physics = 0;
     if (!read_car(disc, code, &model, dat, &physics, disc_name, sizeof disc_name, err)) return 0;
+    car_real_size(own_id, model.stretch);
     char *new_argv[] = { "car", "new", "--template", (char *)donor, "--id", id != NULL ? (char *)id : own_id, "--stem", stem,
                          "--name", name != NULL ? (char *)name : disc_name[0] != '\0' ? disc_name : own_name, "--out", (char *)piece, "--data", (char *)data,
                          "--port-data", (char *)port, "--force" };

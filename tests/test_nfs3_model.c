@@ -554,7 +554,7 @@ int main(void)
     ExchangeError err = { { 0 } };
     CHECK(nfs3_model_make(&car, tga, len, 1.9, NULL, &m, &err));
     if (!m.high) { printf("%s\n%d checks, %d failures\n", err.message, checks, failures); return 1; }
-    CHECK(fabs(m.scale - 130.0 * 1.9 / 2.0) < 0.01);
+    CHECK(fabs(m.scale - 128.0 * 1.9 / 2.0) < 0.01);
 
     ObjModel high, low;
     CHECK(obj_read((const uint8_t *)m.high, strlen(m.high), (const uint8_t *)NFS3_MODEL_MTL, strlen(NFS3_MODEL_MTL), &high, &err));

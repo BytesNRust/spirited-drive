@@ -50,6 +50,7 @@ typedef struct {
     size_t png_len;
     uint8_t ramp[NFS3_RAMP * 3];         /* the paint's shades, 6 bits a channel, the brightest first */
     double scale;                        /* mesh units a metre: car import's --scale */
+    double stretch[3];                   /* a listed car's real size (car_real_size.h): car import's --stretch; all 0 without */
     char paints[MOD_INI_PAINTS_MAX * 40]; /* mod.ini's paints=: the car's primary colours, "" when it has only one */
     uint8_t *mask;                       /* with paints or lamps: the picture's car mask (transparent = paint, greys = kept), a PNG; else NULL */
     size_t mask_len;

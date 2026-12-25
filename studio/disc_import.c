@@ -167,9 +167,11 @@ int disc_import_model(const char *piece, const char *stem, const char *donor, co
 
     char wheel[PATH_MAX];
     snprintf(wheel, sizeof wheel, "%s/%s", dir, SOURCE_FILES[WHEEL_FILE]);
+    char stretch[96];
+    snprintf(stretch, sizeof stretch, "%.5f,%.5f,%.5f", m->stretch[0], m->stretch[1], m->stretch[2]);
     char *argv[] = { "car", "import", (char *)piece, "--obj", high, "--low", low, "--wheel", wheel, "--scale", scale, "--donor", (char *)donor,
-                     "--data", (char *)data, "--force", "--wheel-size", (char *)wheel_size };
-    ok = ok && car_import_run((int)(sizeof argv / sizeof argv[0]), argv, m->ramp, err);
+                     "--data", (char *)data, "--force", "--wheel-size", (char *)wheel_size, "--stretch", stretch };
+    ok = ok && car_import_run((int)(sizeof argv / sizeof argv[0]) - (m->stretch[0] > 0 ? 0 : 2), argv, m->ramp, err);
 
     for (int i = 0; i < SOURCE_COUNT; i++) {
         char path[PATH_MAX];
