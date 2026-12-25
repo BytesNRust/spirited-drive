@@ -3,6 +3,10 @@
  * the 1a golden, whose three hashes for it are checked here too) runs on it directly with the same masks; a mask edit not yet saved is
  * used in place of its file; the body's colours are counted and what is said about them. */
 #include "car_preview.h"
+#include "preview_warm.h"
+
+#include <SDL3/SDL_stdinc.h>
+#include <SDL3/SDL_timer.h>
 #include "formats/car_bank_walk.h"
 #include "formats/png.h"
 #include "formats/shpi_build.h"
@@ -460,6 +464,33 @@ int main(void)
         CHECK(car_preview_make(&kept, &second, why, sizeof why));
         CHECK_EQ_INT(preview_files_reads(files), 2 * read_once);
         car_preview_free(&first), car_preview_free(&second), car_preview_free(&direct);
+        preview_files_free(files);
+    }
+
+    /* a slow disk (TNFS_JOB_SLOW_MS): the files are read apart, the window's thread does not wait for them, and the picture made after reads nothing */
+    {
+        PreviewFiles *files = preview_files_new();
+        PreviewWarm *warm = preview_warm_new();
+        CHECK(files != NULL && warm != NULL);
+        PreviewIn kept = IN(cfm_path, STEM, masks, NULL, RED_PAINT, 0);
+        kept.files = files;
+        CHECK(SDL_setenv_unsafe("TNFS_JOB_SLOW_MS", "1000", 1) == 0);
+        const Uint64 before = SDL_GetTicks();
+        CHECK_EQ_INT(preview_warm(warm, files, "one", &kept), 0);
+        CHECK(SDL_GetTicks() - before < 500);
+        SDL_Delay(1500);
+        CHECK_EQ_INT(preview_warm(warm, files, "one", &kept), 1);
+        const unsigned read = preview_files_reads(files);
+        CHECK(read > 1);
+        CarPreview made;
+        CHECK(car_preview_make(&kept, &made, why, sizeof why));
+        CHECK_EQ_INT(preview_files_reads(files), read);
+        car_preview_free(&made);
+        CHECK_EQ_INT(preview_warm(warm, files, "one", &kept), 1);   /* the same stamp: nothing to wait for */
+        CHECK(SDL_unsetenv_unsafe("TNFS_JOB_SLOW_MS") == 0);
+        CHECK_EQ_INT(preview_warm(warm, files, "two", &kept), 1);   /* a quick disk answers at once */
+        CHECK_EQ_INT(preview_files_reads(files), 2 * read);
+        preview_warm_free(warm);
         preview_files_free(files);
     }
 

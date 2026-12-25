@@ -16,6 +16,7 @@
 extern "C" {
 #include "formats/police_flash.h"
 #include "model_scene.h"
+#include "preview_warm.h"
 #include "card_backdrop.h"
 #include "card_central.h"
 #include "card_photo.h"

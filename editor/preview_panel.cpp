@@ -9,6 +9,7 @@
 extern "C" {
 #include "app_dash.h"
 #include "car_preview.h"
+#include "preview_warm.h"
 #include "model_view.h"
 #include "formats/car_night.h"
 #include "formats/lamp_emissive.h"
@@ -60,13 +61,48 @@ int paint_count(const App *a)
 }
 
 // the files the textures are made from, read again only when one has changed: the car opened, its masks' generation and the car file's serial say when
-PreviewFiles *kept_files(const App *a)
+PreviewFiles *panel_files()
 {
     static PreviewFiles *files = preview_files_new();
-    char stamp[APP_PATH + 64];
-    snprintf(stamp, sizeof stamp, "%s|%u|%u|%u", a->dir, a->opened, static_cast<unsigned>(a->mask.generation), static_cast<unsigned>(a->cdisk.serial));
-    preview_files_stamp(files, stamp);
     return files;
+}
+
+void stamp_of(const App *a, char *stamp, size_t cap)
+{
+    snprintf(stamp, cap, "%s|%u|%u|%u", a->dir, a->opened, static_cast<unsigned>(a->mask.generation), static_cast<unsigned>(a->cdisk.serial));
+}
+
+// what the textures are made from
+struct Source {
+    PreviewIn in;
+    char masks[APP_PATH], fallback[APP_PATH];
+};
+
+void source_of(App *a, int paint, Source *s)
+{
+    const ExportCar *oc = car_race_original_of(&a->car);
+    car_project_masks_dir(&a->car, s->masks, sizeof s->masks);
+    s->in = PreviewIn{};
+    s->in.cfm = a->car.cfm;
+    s->in.stem = oc != nullptr ? oc->folder : a->car.folder;
+    s->in.masks_dir = a->car.has_masks_dir ? s->masks : nullptr;
+    // the game's own masks of an original car, for a texture the project has none for
+    snprintf(s->fallback, sizeof s->fallback, "%s/car_masks/%s", a->export_src.data, oc != nullptr ? oc->folder : "");
+    s->in.fallback_dir = oc != nullptr && a->export_src.data[0] != '\0' ? s->fallback : nullptr;
+    s->in.paint = paint >= 0 && paint < paint_count(a) ? a->edit.now.paints[paint].rgb : nullptr;
+    s->in.added = oc == nullptr;
+    s->in.files = panel_files();
+}
+
+// 1 when the files are in: a slow disk is read apart, the panel goes on drawing meanwhile
+bool files_ready(App *a, int paint)
+{
+    static PreviewWarm *warm = preview_warm_new();
+    Source src;
+    source_of(a, paint, &src);
+    char stamp[APP_PATH + 64];
+    stamp_of(a, stamp, sizeof stamp);
+    return preview_warm(warm, panel_files(), stamp, &src.in) != 0;
 }
 
 void make(App *a, int paint)
@@ -75,20 +111,9 @@ void make(App *a, int paint)
     drop(shown.tex);
     shown.have = false;
     shown.why[0] = '\0';
-    const ExportCar *oc = car_race_original_of(&a->car);
-    char masks[APP_PATH];
-    car_project_masks_dir(&a->car, masks, sizeof masks);
-    PreviewIn in = {};
-    in.cfm = a->car.cfm;
-    in.stem = oc != nullptr ? oc->folder : a->car.folder;
-    in.masks_dir = a->car.has_masks_dir ? masks : nullptr;
-    char fallback[APP_PATH];   // the game's own masks of an original car, for a texture the project has none for
-    snprintf(fallback, sizeof fallback, "%s/car_masks/%s", a->export_src.data, oc != nullptr ? oc->folder : "");
-    in.fallback_dir = oc != nullptr && a->export_src.data[0] != '\0' ? fallback : nullptr;
-    in.paint = paint >= 0 && paint < paint_count(a) ? a->edit.now.paints[paint].rgb : nullptr;
-    in.added = oc == nullptr;
-    in.files = kept_files(a);
-    if (!car_preview_make(&in, &shown.preview, shown.why, sizeof shown.why)) return;
+    Source src;
+    source_of(a, paint, &src);
+    if (!car_preview_make(&src.in, &shown.preview, shown.why, sizeof shown.why)) return;
     shown.have = true;
     shown.uploaded = false;
 }
@@ -381,7 +406,9 @@ void preview_panel(App *a, SDL_Renderer *ren)
         // made again when what it is made from changed
         const uint8_t *rgb = paint >= 0 ? a->edit.now.paints[paint].rgb : nullptr;
         const char *const wait = app_car_wait(a);
-        const bool busy = a->car.cfm[0] == '\0' || wait != nullptr;
+        const bool reading = a->car.cfm[0] != '\0' && wait == nullptr && !files_ready(a, paint);
+        if (reading && strcmp(shown.key_dir, a->dir) != 0) shown.have = false;   // another car's picture
+        const bool busy = a->car.cfm[0] == '\0' || wait != nullptr || reading;
         const bool changed = shown.key_count != 1 || strcmp(shown.key_dir, a->dir) != 0 || shown.key_generation != a->mask.generation
                              || shown.key_paint != paint || (rgb != nullptr && memcmp(shown.key_rgb, rgb, 3) != 0);
         const bool colour_only = changed && rgb != nullptr && shown.key_count == 1 && strcmp(shown.key_dir, a->dir) == 0 && shown.key_generation == a->mask.generation && shown.key_paint == paint;
@@ -402,6 +429,7 @@ void preview_panel(App *a, SDL_Renderer *ren)
         if (shown.have && (!shown.uploaded || memcmp(&shown.key_night, &a->night, sizeof a->night) != 0 || shown.key_phase != phase)) upload(ren, a->night, phase);
         if (!shown.have) {
             if (wait != nullptr) ImGui::TextDisabled("%s", wait);
+            else if (reading) ImGui::TextDisabled("Reading the textures...");
             else if (shown.why[0] != '\0') ImGui::TextColored(ImVec4(1.0f, 0.35f, 0.35f, 1.0f), "%s", shown.why);
         } else {
             const CarPreview &p = shown.preview;
