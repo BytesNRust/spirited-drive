@@ -249,6 +249,7 @@ add_library(tnfs_core STATIC
     core/formats/nfs2_objects.c
     core/formats/nfs2_pick.c
     core/formats/nfs2_place.c
+    core/formats/hs_road.c
     core/formats/nfs3_road.c
     core/formats/nfs3_sky.c
     core/formats/nfs3_surface.c
@@ -1156,7 +1157,7 @@ if(NOT EMSCRIPTEN)
     else()
         set(TNFS_CARD_SHOT studio/car_card_shot.c)
     endif()
-    add_library(tnfs_tools STATIC studio/fsio.c studio/slot.c studio/track_new.c studio/help.c studio/car_new.c studio/car_import.c studio/car_resize.c studio/car_texture.c studio/car_wheel.c studio/car_kit.c studio/wide_dash_kit.c studio/track_kit.c studio/track_kit_object.c studio/car_kit_check.c studio/car_view.c studio/car_card.c ${TNFS_CARD_SHOT} studio/car_masks.c studio/mod_validate.c studio/mod_pack.c studio/fam_command.c studio/pack_tree.c studio/gt2.c studio/nfs3.c studio/nfs3_track.c studio/nfs2.c studio/nfs2_track.c studio/nfs2_dress.c studio/od1.c studio/disc_import.c studio/dash_piece.c studio/dash_new.c)
+    add_library(tnfs_tools STATIC studio/fsio.c studio/slot.c studio/track_new.c studio/help.c studio/car_new.c studio/car_import.c studio/car_resize.c studio/car_texture.c studio/car_wheel.c studio/car_kit.c studio/wide_dash_kit.c studio/track_kit.c studio/track_kit_object.c studio/car_kit_check.c studio/car_view.c studio/car_card.c ${TNFS_CARD_SHOT} studio/car_masks.c studio/mod_validate.c studio/mod_pack.c studio/fam_command.c studio/pack_tree.c studio/gt2.c studio/nfs3.c studio/nfs3_track.c studio/hs_track.c studio/nfs2.c studio/nfs2_track.c studio/nfs2_dress.c studio/od1.c studio/disc_import.c studio/dash_piece.c studio/dash_new.c)
     target_include_directories(tnfs_tools PUBLIC .)
     target_link_libraries(tnfs_tools PUBLIC tnfs_core)
     target_compile_options(tnfs_tools PRIVATE ${TNFS_WARNINGS})
@@ -2270,7 +2271,7 @@ if(NOT EMSCRIPTEN)
     if(NOT WIN32)
         add_test(NAME try_online_local COMMAND ${CMAKE_COMMAND} -DREPO=${CMAKE_SOURCE_DIR} -DWORK=${CMAKE_BINARY_DIR}/try_online_local -P ${CMAKE_SOURCE_DIR}/tests/try_online_local.cmake)
     endif()
-    foreach(name psd_mask wide_dash live_wire live_frame qfs qfs_encode car_piece track_piece mesh_layout mesh_build shpi_build shpi_flat cfm_build car_import_layout obj_read car_steer car_check_wheels car_texture car_import car_kit_banks car_kit car_resize car_texture_add doc fsh ffn ico chunk mesh pbs pdn car_ai bnk tri tri_write tri_reverse tri_upgrade tsv png fileset shpi_exchange table_exchange tri_exchange wav engine_wav bnk_exchange mesh_exchange mesh_blender resource_exchange validate modpath slots track_gen track_frame psx_bigf psx_vag od1 od1_mesh od1_bank od1_dash od1_cockpit nfs3_dash nfs2_dash hs_dash cockpit_make dash_spec car_bank_walk update_check usage zip patch mod_ini mod_ini_set mod_check mod_expand mod_no_cd mod_install edition_ini tournament_ini stock_content track_turned track_trace track_sides track_trace_sides track_trace_bank track_lanes track_trace_lanes track_trace_height track_trace_profile track_trace_fence track_trace_stretch track_trace_strip track_ring track_scenery track_object track_dress road_reshape nfs3_road nfs3_sky nfs2_road nfs2_trk nfs2_art nfs2_objects nfs2_pick nfs2_place nfs3_frd nfs3_marks nfs3_objects nfs3_surface fmm)
+    foreach(name psd_mask wide_dash live_wire live_frame qfs qfs_encode car_piece track_piece mesh_layout mesh_build shpi_build shpi_flat cfm_build car_import_layout obj_read car_steer car_check_wheels car_texture car_import car_kit_banks car_kit car_resize car_texture_add doc fsh ffn ico chunk mesh pbs pdn car_ai bnk tri tri_write tri_reverse tri_upgrade tsv png fileset shpi_exchange table_exchange tri_exchange wav engine_wav bnk_exchange mesh_exchange mesh_blender resource_exchange validate modpath slots track_gen track_frame psx_bigf psx_vag od1 od1_mesh od1_bank od1_dash od1_cockpit nfs3_dash nfs2_dash hs_dash cockpit_make dash_spec car_bank_walk update_check usage zip patch mod_ini mod_ini_set mod_check mod_expand mod_no_cd mod_install edition_ini tournament_ini stock_content track_turned track_trace track_sides track_trace_sides track_trace_bank track_lanes track_trace_lanes track_trace_height track_trace_profile track_trace_fence track_trace_stretch track_trace_strip track_ring track_scenery track_object track_dress road_reshape nfs3_road nfs3_sky nfs2_road nfs2_trk nfs2_art nfs2_objects nfs2_pick nfs2_place nfs3_frd nfs3_marks nfs3_objects nfs3_surface hs_road fmm)
         add_executable(test_${name} tests/test_${name}.c)
         target_link_libraries(test_${name} PRIVATE tnfs_core)
         target_compile_options(test_${name} PRIVATE ${TNFS_WARNINGS})
@@ -2474,6 +2475,8 @@ foreach(name wheel_forces spikes replay_fine fine_queue fine_steer added_gallery
         set_tests_properties(studio_nfs2_track PROPERTIES SKIP_RETURN_CODE 77)
         add_test(NAME studio_nfs3_track COMMAND sh ${CMAKE_SOURCE_DIR}/tests/studio_nfs3_track.sh $<TARGET_FILE:tnfs> $<TARGET_FILE:tnfs-studio> $<TARGET_FILE:test_nfs3_road> ${CMAKE_SOURCE_DIR}/original)
         set_tests_properties(studio_nfs3_track PROPERTIES SKIP_RETURN_CODE 77)
+        add_test(NAME studio_hs_track COMMAND sh ${CMAKE_SOURCE_DIR}/tests/studio_hs_track.sh $<TARGET_FILE:tnfs> $<TARGET_FILE:tnfs-studio> $<TARGET_FILE:test_hs_road> ${CMAKE_SOURCE_DIR}/original)
+        set_tests_properties(studio_hs_track PROPERTIES SKIP_RETURN_CODE 77)
     endif()
     add_executable(test_iso9660 tests/test_iso9660.c tests/iso_build.c)
     target_link_libraries(test_iso9660 PRIVATE tnfs_core)

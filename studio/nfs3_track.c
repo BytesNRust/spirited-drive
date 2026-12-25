@@ -2,6 +2,7 @@
 /* tnfs-studio nfs3 track: the road of a track of the player's own Need for Speed III disc (formats/nfs3_road.h) as a circuit piece. The disc is only
  * read. The road, the ground, its pictures and the objects beside the road come from the disc. */
 #include "studio/nfs3.h"
+#include "studio/hs_track.h"
 
 #include "formats/nfs3_road.h"
 #include "studio/nfs2_dress.h"
@@ -13,7 +14,7 @@
 #include <string.h>
 #include <strings.h>
 
-#define TRACK_USAGE "usage: tnfs-studio nfs3 track DISC TRKnnn PIECE [--donor SLOT] [--id ID] [--name NAME] [--data DIR] [--force]"
+#define TRACK_USAGE "usage: tnfs-studio nfs3 track DISC TRKnnn|NAME PIECE [--donor SLOT] [--id ID] [--name NAME] [--data DIR] [--force]"
 
 int nfs3_track_command(int argc, char **argv, ExchangeError *err)
 {
@@ -32,6 +33,7 @@ int nfs3_track_command(int argc, char **argv, ExchangeError *err)
         else { exchange_fail(err, "unexpected argument '%s'; %s", argv[i], TRACK_USAGE); return 0; }
     }
     if (piece == NULL) { exchange_fail(err, TRACK_USAGE); return 0; }
+    if (hs_track_known(track)) return hs_track_import(disc, track, donor, data, id, name, piece, force, err);
     if (strlen(track) != 6 || strncasecmp(track, "TRK", 3) != 0 || !isdigit((unsigned char)track[3]) || !isdigit((unsigned char)track[4]) ||
         !isdigit((unsigned char)track[5])) {
         exchange_fail(err, "'%s' is not a track of the disc: TRK000, TRK001, ...", track);
