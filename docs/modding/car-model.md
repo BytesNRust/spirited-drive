@@ -208,7 +208,7 @@ An object named `popup` in the model (`o popup` in an OBJ) is the lid of pop-up 
 
 `tnfs-studio nfs3 list DISC` reads the cars of your own Need for Speed III disc (the folder that holds `GAMEDATA`, or its `.iso`) and says, one line a car, its mesh's size, its mass and its gears. The disc is only read. After the cars come its traffic cars (`T000`..) and police cars (`P000`..), from `CARMODEL/TRAFFIC` and `TRAFFIC/PURSUIT`: the disc gives them no names, paints or photos, the traffic cars no sounds, and one with no gearing in its `carp.txt` keeps the donor's physics.
 
-A High Stakes disc works the same way (its cars are under `DATA/CARS`; its traffic and police cars are not listed). Its imported cars bring their engine (one loop for both, under load and off the throttle) and their gear change, and have no photos.
+A High Stakes disc works the same way (its cars are under `DATA/CARS`; its traffic and police cars come after them too, as `T100`.. and `P100`.. in the order of their folders' names (`TRAFFIC/PICKUP`, `TRAFFIC/PURSUIT/SUV`), and are named after their folders; the Pursuit cars and the police are marked as police). Its imported cars bring their engine (one loop for both, under load and off the throttle) and their gear change, and have no photos.
 
 A High Stakes car keeps its cabin apart from its body, so the import chooses what to do with it (Studio's **Import** tab, or the options below):
 
