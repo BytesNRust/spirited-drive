@@ -12,8 +12,33 @@
 #include <stdio.h>
 #include <stdlib.h>
 
-/* the made-up disc's one ground picture is of this colour */
+/* the made-up disc's one ground picture is of this colour, with a stripe of STRIPE_RGB running up it from column STRIPE_FROM to before STRIPE_TO of its 64:
+ * along the road, as the disc's quads lie */
 static const uint8_t GROUND_RGB[3] = { 252, 0, 252 };
+static const uint8_t STRIPE_RGB[3] = { 252, 0, 0 };
+enum { STRIPE_FROM = 8, STRIPE_TO = 24 };
+
+static int near_rgb(const uint8_t *got, const uint8_t want[3])
+{
+    for (int c = 0; c < 3; ++c)
+        if (abs(got[c] - want[c]) > 8) return 0;
+    return 1;
+}
+
+/* whether the stripe runs along the picture's rows, as the game lays a picture's width along the road */
+static int check_turned(const FshEntry *pic, const uint8_t rgb[768])
+{
+    int striped = 0;
+    for (int y = 0; y < pic->height; ++y) {
+        const uint8_t *row = pic->payload + (size_t)y * pic->width;
+        const int stripe = near_rgb(rgb + 3 * row[0], STRIPE_RGB);
+        for (int x = 1; x < pic->width; ++x)
+            if (near_rgb(rgb + 3 * row[x], STRIPE_RGB) != stripe) return fprintf(stderr, "row %d of the ground's picture is not one colour\n", y), 0;
+        striped += stripe;
+    }
+    if (striped * 5 < pic->height || striped * 3 > pic->height) fprintf(stderr, "the stripe takes %d rows of %d\n", striped, pic->height);
+    return striped * 5 >= pic->height && striped * 3 <= pic->height;
+}
 
 /* whether the first row's points beyond the road's edges stand 5 m up, on that ground */
 static int check_raised(const char *path)
@@ -55,9 +80,7 @@ static int check_dressed(const char *path)
         || chunk_bitmaps(&bank, &fsh) != FSH_OK || fsh_find(&fsh, "!pal", &i) != FSH_OK || fsh_entry(&fsh, i, &pal) != FSH_OK
         || fsh_palette_rgb(&pal, rgb) != FSH_OK || fsh_find(&fsh, "A000", &i) != FSH_OK || fsh_entry(&fsh, i, &pic) != FSH_OK)
         return 0;
-    const uint8_t *got = rgb + 3 * pic.payload[0];
-    for (int c = 0; c < 3; ++c)
-        if (abs(got[c] - GROUND_RGB[c]) > 8) return 0;
+    if (!near_rgb(rgb + 3 * pic.payload[0], GROUND_RGB) || !check_turned(&pic, rgb)) return 0;
     Chunk horizon;
     if (chunk_child(&root, FAM_CHILD_HORIZON, &horizon) != CHUNK_OK || chunk_bitmaps(&horizon, &fsh) != FSH_OK || fsh_find(&fsh, "horz", &i) != FSH_OK
         || fsh_entry(&fsh, i, &pic) != FSH_OK)

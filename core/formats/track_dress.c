@@ -151,21 +151,34 @@ static void settle_walls(Fence *fence, uint32_t segments)
     }
 }
 
-enum { MARK_SAMPLES = 64, MARK_STRIPS = 2, MARK_ROWS = 2 };   /* marks: the two strips a side by the middle, at this many points across; in this many rows */
+enum { MARK_STRIPS = 2, MARK_ROWS = 2 };   /* marks: the two strips a side by the middle; painted when this many of the rows have them */
 
-/* one row's lane marks across the strip from -> to: a vote and the kind at the middle of each run of marked points */
-static void mark_row(const TrackDressGround *ground, At from, At to, int votes[TRACK_DRESS_ACROSS], uint8_t kinds[TRACK_DRESS_ACROSS])
+/* one row's lane marks across the strip from -> to: the kind at the middle of each place; 1 with any */
+static int mark_row(const TrackDressGround *ground, At from, At to, uint8_t kinds[TRACK_DRESS_ACROSS])
 {
-    int start = -1, kind = 0;
-    for (int j = 0; j <= MARK_SAMPLES; ++j) {
-        const double t = (j + 0.5) / MARK_SAMPLES;
-        const int here = j < MARK_SAMPLES ? ground->mark(ground->context, from.x + (to.x - from.x) * t, from.z + (to.z - from.z) * t, from.y + (to.y - from.y) * t) : 0;
-        if (here != 0 && start < 0) start = j, kind = here;
-        if (here == 0 && start >= 0) {
-            const int column = (start + j) * TRACK_DRESS_ACROSS / (2 * MARK_SAMPLES);
-            ++votes[column];
-            kinds[column] = (uint8_t)kind;
-            start = -1;
+    int any = 0;
+    for (int c = 0; c < TRACK_DRESS_ACROSS; ++c) {
+        const double t = (c + 0.5) / TRACK_DRESS_ACROSS;
+        any |= kinds[c] = (uint8_t)ground->mark(ground->context, from.x + (to.x - from.x) * t, from.z + (to.z - from.z) * t, from.y + (to.y - from.y) * t);
+    }
+    return any != 0;
+}
+
+void track_dress_lay(const uint8_t *src, int sw, int sh, const float uv[8], int repeats, int inward, uint8_t *out, int w, int h)
+{
+    static const float WHOLE[8] = { 0, 0, 1, 0, 1, 1, 0, 1 };
+    if (uv == NULL) uv = WHOLE;
+    for (int x = 0; x < w; ++x) {
+        const double along = (x + 0.5) * repeats / w;
+        const double v = 1 - (along - (int)along);
+        for (int y = 0; y < h; ++y) {
+            const double a = (h - y - 0.5) / h, s = inward ? 1 - a : a;
+            double at[2];
+            for (int k = 0; k < 2; ++k)
+                at[k] = (1 - v) * ((1 - s) * uv[k] + s * uv[2 + k]) + v * ((1 - s) * uv[6 + k] + s * uv[4 + k]);
+            const int sx = at[0] <= 0 ? 0 : at[0] * sw >= sw - 1 ? sw - 1 : (int)(at[0] * sw);
+            const int sy = at[1] <= 0 ? 0 : at[1] * sh >= sh - 1 ? sh - 1 : (int)(at[1] * sh);
+            memcpy(out + 4 * ((size_t)y * w + x), src + 4 * ((size_t)sy * sw + sx), 4);
         }
     }
 }
@@ -177,8 +190,8 @@ static int segment_under(const Tri *tri, uint32_t s, const TrackDressGround *gro
     if (tri_segment(tri, s, &seg) != TRI_OK) return 0;
     long rows[STRIPS][TRI_NODES_PER_SEGMENT], faces[2 * TRI_NODES_PER_SEGMENT];
     int hits[2] = { 0, 0 }, tall = 0;
-    int votes[STRIPS][TRACK_DRESS_ACROSS] = { 0 };
-    uint8_t kinds[STRIPS][TRACK_DRESS_ACROSS] = { 0 };
+    uint8_t kinds[STRIPS][TRI_NODES_PER_SEGMENT][TRACK_DRESS_ACROSS];
+    int marked_rows[STRIPS][TRI_NODES_PER_SEGMENT], marked[STRIPS] = { 0 };
     for (int i = 0; i < 2 * TRI_NODES_PER_SEGMENT; ++i) faces[i] = BARE;
     for (int row = 0; row < TRI_NODES_PER_SEGMENT; ++row) {
         TriNode node;
@@ -190,9 +203,10 @@ static int segment_under(const Tri *tri, uint32_t s, const TrackDressGround *gro
             for (int i = 0; i < SIDE; ++i) {
                 const At to = step(from, points[i]);
                 unsigned picture = 0;
-                const int found = ground->picture(ground->context, (from.x + to.x) / 2, (from.z + to.z) / 2, (from.y + to.y) / 2, &picture);
+                const int found = ground->picture(ground->context, (from.x + to.x) / 2, (from.z + to.z) / 2, (from.y + to.y) / 2, to.x - from.x, to.z - from.z, &picture);
                 rows[side * SIDE + i][row] = found ? (long)picture : BARE;
-                if (ground->mark != NULL && i < MARK_STRIPS) mark_row(ground, from, to, votes[side * SIDE + i], kinds[side * SIDE + i]);
+                const int k = side * SIDE + i;
+                if (ground->mark != NULL && i < MARK_STRIPS && mark_row(ground, from, to, kinds[k][row])) marked_rows[k][marked[k]++] = row;
                 from = to;
             }
             if (fence->wall[side][row] > 0) {
@@ -208,12 +222,9 @@ static int segment_under(const Tri *tri, uint32_t s, const TrackDressGround *gro
         under[k] = most(rows[k], TRI_NODES_PER_SEGMENT);
         if (under[k] == BARE && k % SIDE != 0) under[k] = under[k - 1];   /* past the ground's edge the land goes on as at the edge */
     }
-    for (int k = 0; k < STRIPS; ++k) {
-        uint8_t paint[TRACK_DRESS_ACROSS];
-        int any = 0;
-        for (int c = 0; c < TRACK_DRESS_ACROSS; ++c) any |= paint[c] = votes[k][c] >= MARK_ROWS ? kinds[k][c] : 0;
-        if (any && under[k] != BARE) under[k] = ground->marked(ground->context, (unsigned)under[k], paint);
-    }
+    for (int k = 0; k < STRIPS; ++k)   /* the middle marked row's: a row's own places keep the lines' widths */
+        if (marked[k] >= MARK_ROWS && under[k] != BARE)
+            under[k] = ground->marked(ground->context, (unsigned)under[k], kinds[k][marked_rows[k][marked[k] / 2]]);
     fence->bits = (unsigned char)((hits[0] >= SIDE_HITS_LEAST ? TRI_FENCE_RIGHT : 0) | (hits[1] >= SIDE_HITS_LEAST ? TRI_FENCE_LEFT : 0));
     if (fence->bits != 0 && tall <= 0) fence->bits |= TRI_FENCE_LOW;
     fence->picture = fence->bits != 0 ? most(faces, 2 * TRI_NODES_PER_SEGMENT) : BARE;

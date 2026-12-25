@@ -287,6 +287,8 @@ static int write_ground(const char *dir)
     p = next_u32(p, 2);                          /* the textures: 64 x 64, the four corners; the ground's picture 0 and a lane mark's "lin0" */
     for (int t = 0; t < 2; ++t) {
         p[0] = 64, p[2] = 64;
+        static const float CORNERS[8] = { 0, 0, 1, 0, 1, 1, 0, 1 };
+        memcpy(p + 8, CORNERS, sizeof CORNERS);  /* the whole picture */
         p[8 + 32 + 4] = (uint8_t)t;              /* a lane mark */
         p += 8 + 32 + 4 + 1 + 2;
     }
@@ -300,7 +302,10 @@ static int write_pictures(const char *dir)
     static uint8_t d[SIZE] = { 'S', 'H', 'P', 'I' };
     put_u32(d + 4, SIZE), put_u32(d + 8, 1), memcpy(d + 16, "GRND", 4), put_u32(d + 20, AT);
     d[AT] = 0x7e, d[AT + 4] = SIDE, d[AT + 6] = SIDE;
-    for (int i = 0; i < SIDE * SIDE; ++i) d[AT + 16 + 2 * i] = 0x1f, d[AT + 17 + 2 * i] = 0xfc;
+    for (int i = 0; i < SIDE * SIDE; ++i) {
+        const int stripe = i % SIDE >= STRIPE_FROM && i % SIDE < STRIPE_TO;
+        d[AT + 16 + 2 * i] = stripe ? 0x00 : 0x1f, d[AT + 17 + 2 * i] = 0xfc;
+    }
     return write_file(dir, "TR020.QFS", d, SIZE);
 }
 
