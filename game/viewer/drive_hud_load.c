@@ -7,6 +7,7 @@
 #include "viewer/drive_replay.h"
 #include "viewer/drive_session.h"
 #include "formats/fmm.h"
+#include "game/race/car_registry.h"
 #include "game/platform/platform.h"
 #include "game/gfx/blit.h"
 #include "game/gfx/clip.h"
@@ -90,7 +91,8 @@ int drive_hud_cockpit(DriveHud *h, RaceState *race, const char *data_root, const
     h->cockpit_ready = h->dash_bank != NULL && h->dash_fmm != NULL && fmm_check(h->dash_fmm, fmm_size, DRIVE_VIEW_W, DRIVE_VIEW_H) == 0 &&
                        cockpit_load(&h->cockpit, &h->cockpit_world, &h->hud, race, &h->keys.dash_camera, h->dash_bank,
                                     bank_size, h->dash_fmm, stem, HIGH_RES, 1) == 0;
-    h->view_floor = h->cockpit_ready ? fmm_view_floor(h->dash_fmm, fmm_size, DRIVE_VIEW_W, DRIVE_VIEW_H) : 0;
+    /* port: an added car only: a CD car's view stays the original's */
+    h->view_floor = h->cockpit_ready && driver != NULL && car_registry_is_added(driver->model) ? fmm_view_floor(h->dash_fmm, fmm_size, DRIVE_VIEW_W, DRIVE_VIEW_H) : 0;
     if (!h->cockpit_ready) port_log("drive_hud: no dashboard from %s\n", files.bank);
     else if (!drive_mirror_start(&h->mirror, &h->cockpit)) port_log("drive_hud: no mirror picture\n");  /* 0044bd64 */
     return h->cockpit_ready;
