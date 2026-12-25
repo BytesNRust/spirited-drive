@@ -518,6 +518,12 @@ typedef struct RaceState {
     int32_t port_node_spacing;      /* port: an added track's mean distance between nodes, 16.16 units (race_length.h); 0 the exe's 4.8 m a node */
 } RaceState;
 
+/* port (more cars): traffic in a race of more than two, around the one human: the other racers far from them see none */
+static inline int race_grid_traffic(const RaceState *race)
+{
+    return race->humans == 1 && race->racers > 2 && race->traffic_setting > 0;
+}
+
 /* port: the police car's slot, behind the last racer; 2 with two racers or fewer, or with no police (the original's fixed slot) */
 static inline int32_t race_police_slot(const RaceState *race)
 {

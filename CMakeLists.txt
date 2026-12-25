@@ -4676,6 +4676,8 @@ if(NOT EMSCRIPTEN)
         # a race with More traffic keeps its added cars in its replay (Replay.rpx)
         add_test(NAME replay_more_flow COMMAND bash ${CMAKE_SOURCE_DIR}/tests/replay_more.sh $<TARGET_FILE:tnfs> ${CMAKE_SOURCE_DIR} ${CMAKE_BINARY_DIR}/replay_more)
         set_tests_properties(replay_more_flow PROPERTIES TIMEOUT 600 SKIP_RETURN_CODE 77)
+        add_test(NAME replay_grid_flow COMMAND bash ${CMAKE_SOURCE_DIR}/tests/replay_more.sh $<TARGET_FILE:tnfs> ${CMAKE_SOURCE_DIR} ${CMAKE_BINARY_DIR}/replay_grid "${CMAKE_SOURCE_DIR}/original" grid)
+        set_tests_properties(replay_grid_flow PROPERTIES TIMEOUT 1200 SKIP_RETURN_CODE 77)
         # a Restomod replay plays with the television cameras and the camera button goes round; the race watched is the same one
         add_test(NAME replay_tv_flow COMMAND bash ${CMAKE_SOURCE_DIR}/tests/replay_tv.sh $<TARGET_FILE:tnfs> ${CMAKE_SOURCE_DIR} ${CMAKE_BINARY_DIR}/replay_tv)
         set_tests_properties(replay_tv_flow PROPERTIES TIMEOUT 600 SKIP_RETURN_CODE 77)

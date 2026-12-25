@@ -75,8 +75,10 @@ static void split_crossing(RaceState *race)
 
 void ai_zone_spans(RaceState *race)
 {
-    if (race->racers > 2 || race->racers == 1) return;
-    ai_zones_by_place(race);
+    const int grid = race_grid_traffic(race);   /* port (more cars): both zones are the one human's */
+    if (!grid && (race->racers > 2 || race->racers == 1)) return;
+    if (grid) for (int32_t k = 0; k < ZONES; k++) zone_words(race, k)[Z_SLOT] = 0;
+    else ai_zones_by_place(race);
     for (int32_t k = 0; k < ZONES; k++) {
         int16_t *const z = zone_words(race, k);
         const Car *const car = slot_car(race, z[Z_SLOT]);
@@ -87,7 +89,7 @@ void ai_zone_spans(RaceState *race)
         z[Z_SEEN_END] = (int16_t)(at + SEEN_AHEAD);
         z[Z_SEEN_START] = (int16_t)(at - SEEN_BEHIND);
     }
-    split_crossing(race);
+    if (!grid) split_crossing(race);
     for (int32_t k = 0; k < ZONES; k++) {
         int16_t *const z = zone_words(race, k);
         z[Z_KEEP_END] = (int16_t)(z[Z_SEEN_END] + KEEP_AHEAD);
