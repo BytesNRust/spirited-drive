@@ -187,3 +187,27 @@ void layer_upscale_rows(const uint8_t *layer, int width, int scale, uint8_t *pix
         }
     }
 }
+
+enum { GROW_LAYER_W = ORIGINAL_WIDTH };
+
+static int line_drawn(const uint8_t *layer, int x0, int y0, int x1, int y1)
+{
+    if (x0 < 0 || y0 < 0 || x1 > GROW_LAYER_W || y1 > SCREEN_HEIGHT) return 0;
+    for (int y = y0; y < y1; y++)
+        for (int x = x0; x < x1; x++)
+            if (layer[y * GROW_LAYER_W + x] != LAYER_KEY) return 1;
+    return 0;
+}
+
+LayerRect layer_grow_piece(const uint8_t *layer, LayerRect r, int most, int top)
+{
+    int grown[4] = { 0 }, changed = 1;
+    while (changed) {
+        changed = 0;
+        if (grown[0] < most && line_drawn(layer, r.left - 1, r.top, r.left, r.bottom)) r.left--, grown[0]++, changed = 1;
+        if (grown[1] < most && r.top > top && line_drawn(layer, r.left, r.top - 1, r.right, r.top)) r.top--, grown[1]++, changed = 1;
+        if (grown[2] < most && line_drawn(layer, r.right, r.top, r.right + 1, r.bottom)) r.right++, grown[2]++, changed = 1;
+        if (grown[3] < most && line_drawn(layer, r.left, r.bottom, r.right, r.bottom + 1)) r.bottom++, grown[3]++, changed = 1;
+    }
+    return r;
+}

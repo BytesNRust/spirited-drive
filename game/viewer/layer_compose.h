@@ -35,6 +35,10 @@ typedef struct {
     void (*under)(const void *user, uint8_t *wide, int top, int bottom);
 } LayerCompose;
 
+/* port: a piece over the windshield with the dash's art round it (the mirror's frame and stalk): `r` grown, at most `most` lines a side, while
+ * the line past each side still holds something drawn; never up past `top`, where the top bar is */
+LayerRect layer_grow_piece(const uint8_t *layer, LayerRect r, int most, int top);
+
 void layer_compose(const LayerCompose *c, const uint8_t *layer, uint8_t *wide);
 
 /* port (render bands): the wide frame's rows [top, bottom) of layer_compose, nothing else written: each row is the

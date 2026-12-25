@@ -14,6 +14,20 @@ static void box(int x0, int y0, int x1, int y1, uint8_t c)
     for (int y = y0; y < y1; y++) memset(layer + y * LW + x0, c, (size_t)(x1 - x0));
 }
 
+/* a piece is grown over the art round it, but never into the top bar: a cabin with a roof over the mirror copied the bar's figures beside it */
+static void test_a_grown_piece_stays_under_the_bar(void)
+{
+    memset(layer, LAYER_KEY, sizeof layer);
+    box(0, 0, LW, 120, 7);                                   /* the bar's rows and the roof under them */
+    const LayerRect r = layer_grow_piece(layer, (LayerRect){ 500, 60, 600, 100 }, 40, HUD_BAR_HEIGHT);
+    CHECK_EQ_INT(r.top, HUD_BAR_HEIGHT);
+    CHECK_EQ_INT(r.left, 460);
+    CHECK_EQ_INT(r.right, 640);
+    CHECK_EQ_INT(r.bottom, 120);
+    const LayerRect high = layer_grow_piece(layer, (LayerRect){ 500, 20, 600, 100 }, 40, HUD_BAR_HEIGHT);
+    CHECK_EQ_INT(high.top, 20);                              /* a box already in the bar is not moved */
+}
+
 /* port (render bands): layer_compose_rows over unequal bands, in any order, is the whole compose, byte for byte */
 static void test_bands_make_the_whole(void)
 {
@@ -377,6 +391,7 @@ int main(void)
         }
     CHECK(same_as_frame);
     CHECK(holes > 0);
+    test_a_grown_piece_stays_under_the_bar();
     test_bands_make_the_whole();
     test_mask_rows_follow_the_band();
     test_matches_the_reference();

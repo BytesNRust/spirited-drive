@@ -168,7 +168,7 @@ int nfs3_cockpit(const Nfs3Dash *d, const uint8_t *donor, size_t donor_size, int
     const int right = d->at_x + reach < SCREEN_W ? d->at_x + reach : SCREEN_W, bottom = d->at_y + reach < SCREEN_H ? d->at_y + reach : SCREEN_H;
     const CockpitMake make = { .screen = d->board, .frame_x = left, .frame_y = top, .frame_w = right - left, .frame_h = bottom - top,
                                .centre_x = d->at_x - left, .centre_y = d->at_y - top, .turn = turn_wheel, .ctx = d,
-                               .speedo = d->speedo, .tach = d->tach, .kmh = kmh };
+                               .speedo = d->speedo, .tach = d->tach, .kmh = kmh, .mirror_frame = d->mirror_frame };
     return cockpit_make(&make, donor, donor_size, out, err);
 }
 

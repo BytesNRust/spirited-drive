@@ -17,6 +17,7 @@ typedef struct {
     int at_x, at_y;                      /* and on the screen */
     CockpitDial speedo, tach;
     int kmh;                             /* the unit painted on the speedometer */
+    int mirror_frame;                    /* 1 the cabin has no mirror housing: one is drawn (CockpitMake) */
     uint8_t *wide;                       /* RGBA, NFS3_ART_W x NFS3_ART_H, the same view wider, when the source holds more (malloc'd); or NULL */
 } Nfs3Dash;
 

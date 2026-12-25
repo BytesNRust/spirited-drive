@@ -3,6 +3,7 @@
  * dials' places, on a made-up donor. */
 #include "cockpit_donor.h"
 #include "formats/cockpit_make.h"
+#include "formats/fam_image.h"
 
 #include <math.h>
 
@@ -109,6 +110,34 @@ static void the_needle_stays_at_the_end_past_it(void)
     }
 }
 
+/* a cabin drawn with no mirror housing gets a dark one round the donor's mirror box, and a line of road round it: the game takes for the
+ * mirror's piece what is drawn round the box, and a roof behind it would go along */
+static void a_housing_round_the_mirror_when_asked(void)
+{
+    static const int AT[5][2] = { { 497, 60 }, { 550, 37 }, { 550, 82 }, { 602, 60 }, { 494, 60 } };
+    for (int asked = 0; asked < 2; asked++) {
+        CockpitMake in = made_up();
+        for (int y = 30; y < 90; y++)
+            for (int x = 480; x < 620; x++) art[4 * (y * SCREEN_W + x)] = art[4 * (y * SCREEN_W + x) + 1] = 200;   /* a roof behind */
+        const int box[4] = { 500, 40, 600, 80 };
+        in.mirror = box, in.mirror_frame = asked;
+        Made m;
+        CHECK_EQ_INT(make(&in, &m), 1);
+        const ShpiDescEntry *dash = named(m.e, m.n, "dash");
+        CHECK(dash != NULL);
+        if (dash != NULL) {
+            const uint8_t *p = dash->data, roof = p[60 * SCREEN_W + 485];
+            for (int i = 0; i < 4; i++) {
+                const uint8_t at = p[AT[i][1] * SCREEN_W + AT[i][0]];
+                CHECK_EQ_INT(at != roof && at != FAM_TRANSPARENT, asked);      /* the housing */
+            }
+            CHECK_EQ_INT(p[AT[4][1] * SCREEN_W + AT[4][0]] == FAM_TRANSPARENT, asked);
+            CHECK_EQ_INT(p[60 * SCREEN_W + 493] == roof, 1);                    /* the roof past it */
+        }
+        cockpit_files_free(&m.files);
+    }
+}
+
 static void a_dial_off_the_screen_is_refused(void)
 {
     static const int AT[4][2] = { { 45, 200 }, { 595, 200 }, { 200, 45 }, { 200, 435 } };
@@ -128,5 +157,6 @@ int main(void)
     the_donors_lever_when_asked_on_the_own_dashboard();
     the_needle_stays_at_the_end_past_it();
     a_dial_off_the_screen_is_refused();
+    a_housing_round_the_mirror_when_asked();
     return TEST_REPORT();
 }
