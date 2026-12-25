@@ -230,7 +230,16 @@ void headlights_update(void)
     pool->cone = port_headlight_cone();
     pool->node_xz = pool->cone ? cone_node_xz(shadow_race, light_effects->nodes) : NULL;
     const int32_t n = shadow_race->car_count < RACE_CARS ? shadow_race->car_count : RACE_CARS;
-    for (int32_t i = 0; i < n && pool->count < HEADLIGHT_MAX; i++) {
+    /* port (More traffic): more cars than the original's nine: the player's and the nearest take the pool's places, not the first slots */
+    int8_t order[RACE_CARS];
+    for (int32_t i = 0; i < n; i++) order[i] = (int8_t)i;
+    if (n > RACE_FIELD) {
+        int32_t node[RACE_CARS];
+        for (int32_t i = 0; i < n; i++) node[i] = shadow_race->cars[i] != NULL ? shadow_race->cars[i]->node : 0;
+        headlight_car_order(node, n, race_slot(shadow_race->player), ring, order);
+    }
+    for (int32_t k = 0; k < n && pool->count < HEADLIGHT_MAX; k++) {
+        const int32_t i = order[k];
         const Car *car = shadow_race->cars[i];
         if (car == NULL || !(car->flags_51a & 4)) continue;
         if (i != race_slot(shadow_race->player)) {

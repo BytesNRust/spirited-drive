@@ -16,6 +16,20 @@ static int lift(int ahead)
     return smooth(256 - 256 * (ahead - hold) / (end - hold));
 }
 
+void headlight_car_order(const int32_t *node, int n, int first, int32_t ring, int8_t *order)
+{
+    int32_t away[HEADLIGHT_ORDER_MAX];
+    int at = 0;
+    for (int i = 0; i < n && i < HEADLIGHT_ORDER_MAX; i++) {
+        int32_t d = node[i] - node[first];
+        if (ring > 0) d = d > ring / 2 ? d - ring : d < -ring / 2 ? d + ring : d;
+        const int32_t far = i == first ? -1 : d < 0 ? -d : d;
+        int k = at++;
+        for (; k > 0 && away[k - 1] > far; k--) away[k] = away[k - 1], order[k] = order[k - 1];
+        away[k] = far, order[k] = (int8_t)i;
+    }
+}
+
 /* one car's patch of light at a ground point: a fan ahead along the nose, brightest close to the car, full to CONE_HOLD_M and falling smoothly to nothing at CONE_REACH_M, with a half-width
  * that grows with the distance and fades across (a smoothstep from the axis, no plateau, no edge); and a faint glow round the car and just behind it (a disc of radius CONE_GLOW_M
  * at CONE_GLOW_SHARE of the beam). The best of the two. */

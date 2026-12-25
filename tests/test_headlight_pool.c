@@ -258,6 +258,19 @@ static void test_an_undrawn_car_just_behind_still_lights_the_road(void)
     CHECK_EQ_INT(headlight_car_lights(0, 3, 0), 0);                            /* the cone off: as it was */
 }
 
+/* more cars than light the road (More traffic): the player's first, then the nearest along the road, the ring's wrap counted */
+static void test_more_cars_than_lights_go_nearest_first(void)
+{
+    const int32_t node[5] = { 500, 100, 101, 90, 995 };
+    int8_t order[5];
+    headlight_car_order(node, 5, 1, 1000, order);   /* the second is the player's, at node 100 */
+    CHECK_EQ_INT(order[0], 1);
+    CHECK_EQ_INT(order[1], 2);   /* 1 node */
+    CHECK_EQ_INT(order[2], 3);   /* 10 behind */
+    CHECK_EQ_INT(order[3], 4);   /* 105, round the ring's end */
+    CHECK_EQ_INT(order[4], 0);   /* 400 */
+}
+
 /* a car takes its own patch limited to CONE_OWN_SHARE plus the best of the others', at most 256; the ground keeps the best of the patches */
 static void test_a_car_is_lit_by_a_rivals_lights_more_than_by_its_own(void)
 {
@@ -393,6 +406,7 @@ static void test_car_ratio_start(void)
 
 int main(void)
 {
+    test_more_cars_than_lights_go_nearest_first();
     test_car_ratio_start();
     test_car_night_lift();
     test_the_pool_ahead_of_a_car();

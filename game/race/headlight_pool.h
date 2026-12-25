@@ -11,6 +11,7 @@
 
 enum {
     HEADLIGHT_MAX = 8,       /* cars that light the road */
+    HEADLIGHT_ORDER_MAX = 16, /* cars headlight_car_order takes: a race's */
     HEADLIGHT_AHEAD = 14,    /* nodes the light reaches ahead of a car */
     HEADLIGHT_START = 1,     /* nodes ahead of the car's place where the light begins (the car's own section and what is behind it stay dark) */
     HEADLIGHT_RISE = 2,      /* nodes over which it rises to full */
@@ -94,6 +95,10 @@ enum { CONE_LAMP_FORWARD_CM = 220, CONE_LAMP_LATERAL_CM = 70, CONE_LAMP_HEIGHT_C
  * not there), and without the cone nothing changes. */
 enum { HEADLIGHT_UNDRAWN_NODES = 20 };
 int headlight_car_lights(int drawn_lately, int32_t behind, int cone);
+
+/* port (More traffic): the order the race's `n` cars are offered to the pool's HEADLIGHT_MAX places, when they are more than the original's:
+ * `first` (the player's), then by their distance along the road from it, `ring` the road's nodes (0: no wrap). node[i]: car i's. */
+void headlight_car_order(const int32_t *node, int n, int first, int32_t ring, int8_t *order);
 
 /* The beam's gain at `lift` (0..256) of the beam: floor + (256 - floor) x lift / 256, the gain a node takes at that lift. */
 int headlight_pool_gain_at_lift(int floor, int lift);
