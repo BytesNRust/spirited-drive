@@ -8,12 +8,14 @@
 
 static const char *const NAMES[HS_PARTS] = { ":F :L dash", ":F_W wheel", ":F_RPM (0.0 to 0.5)", ":F_MPH (0.0 to 0.75)" };
 
+static const HsDials MPH_180 = { .speed = { .end = 180 }, .rpm = { .end = 8000 } };
+
 static int read_cabin(const char *const names[HS_PARTS], Nfs3Dash *d)
 {
     size_t size = 0, picture_size = 0;
     uint8_t *mesh = hs_mesh(names, &size), *picture = hs_picture(&picture_size);
     ExchangeError err = { { 0 } };
-    const int ok = hs_dash_read(mesh, size, picture, picture_size, 180, 0, 8000, d, &err);
+    const int ok = hs_dash_read(mesh, size, picture, picture_size, MPH_180, d, &err);
     free(mesh), free(picture);
     return ok;
 }
@@ -66,6 +68,26 @@ static void the_dials_come_from_the_needles(void)
     nfs3_dash_free(&d);
 }
 
+/* a painted scale may not read 0 where the mesh's needle rests, nor stop where its turn does */
+static void a_painted_scale_of_its_own_moves_the_zero_and_the_end(void)
+{
+    size_t size = 0, picture_size = 0;
+    uint8_t *mesh = hs_mesh(NAMES, &size), *picture = hs_picture(&picture_size);
+    const HsDials own = { .speed = { .rest = -20, .end = 160, .max = 200 }, .rpm = { .end = 8000, .max = 6000 } };
+    Nfs3Dash d;
+    ExchangeError err = { { 0 } };
+    CHECK_EQ_INT(hs_dash_read(mesh, size, picture, picture_size, own, &d, &err), 1);
+    if (d.board != NULL) {
+        CHECK(fabs(d.speedo.per_100 - 270.0 / 180 * 100 / 1.609344) < 0.5);
+        CHECK(fabs(d.speedo.zero - 165) < 0.5);                  /* the painted 0 is 20 mph past the rest */
+        CHECK(fabs(d.speedo.sweep - 300) < 0.5);                 /* up to the painted 200 */
+        CHECK(fabs(d.tach.zero - 135) < 0.5);
+        CHECK(fabs(d.tach.sweep - 135) < 0.5);                   /* the scale stops at 6000 */
+    }
+    free(mesh), free(picture);
+    nfs3_dash_free(&d);
+}
+
 /* the game draws the road no further down than row 320: under it nothing may be see-through, whatever the mesh leaves open */
 static void under_the_road_nothing_is_see_through(void)
 {
@@ -74,7 +96,7 @@ static void under_the_road_nothing_is_see_through(void)
     hs_putf(mesh + HS_HEAD + 12 * 2 + 4, -0.45f), hs_putf(mesh + HS_HEAD + 12 * 3 + 4, -0.45f);   /* the dashboard ends at row 344 */
     Nfs3Dash d;
     ExchangeError err = { { 0 } };
-    CHECK_EQ_INT(hs_dash_read(mesh, size, picture, picture_size, 180, 0, 8000, &d, &err), 1);
+    CHECK_EQ_INT(hs_dash_read(mesh, size, picture, picture_size, MPH_180, &d, &err), 1);
     if (d.board != NULL) {
         CHECK_EQ_INT(at(d.board, 640, 10, 319)[0], 200);        /* the dashboard */
         CHECK_EQ_INT(at(d.board, 640, 10, 470)[3], 255);
@@ -114,9 +136,9 @@ static void what_is_not_a_cabin_is_refused(void)
     size_t size = 0, picture_size = 0;
     uint8_t *mesh = hs_mesh(NAMES, &size), *picture = hs_picture(&picture_size);
     ExchangeError err = { { 0 } };
-    CHECK(!hs_dash_read(mesh, size, picture, 10, 180, 0, 8000, &d, &err));
+    CHECK(!hs_dash_read(mesh, size, picture, 10, MPH_180, &d, &err));
     hs_put32(mesh + 0x58, 0);                                   /* no eye */
-    CHECK(!hs_dash_read(mesh, size, picture, picture_size, 180, 0, 8000, &d, &err));
+    CHECK(!hs_dash_read(mesh, size, picture, picture_size, MPH_180, &d, &err));
     free(mesh), free(picture);
 }
 
@@ -129,7 +151,7 @@ static void the_other_cars_cabins_are_read_too(void)
     memcpy(mesh + 0xA28, "Omni01", 7);
     Nfs3Dash d;
     ExchangeError err = { { 0 } };
-    CHECK_EQ_INT(hs_dash_read(mesh, size, picture, picture_size, 260, 1, 8000, &d, &err), 1);
+    CHECK_EQ_INT(hs_dash_read(mesh, size, picture, picture_size, (HsDials){ .speed = { .end = 260 }, .rpm = { .end = 8000 }, .kmh = 1 }, &d, &err), 1);
     if (d.board != NULL) {
         CHECK_EQ_INT(d.at_y, 400);
         CHECK_EQ_INT(d.kmh, 1);
@@ -144,6 +166,7 @@ int main(void)
     the_cabin_is_drawn_without_wheel_and_needles();
     the_wheel_is_cut_out_about_its_hub();
     the_dials_come_from_the_needles();
+    a_painted_scale_of_its_own_moves_the_zero_and_the_end();
     under_the_road_nothing_is_see_through();
     the_wide_art_shows_more_of_the_cabin();
     what_is_not_a_cabin_is_refused();

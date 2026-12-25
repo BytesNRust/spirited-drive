@@ -8,8 +8,13 @@
 
 #include "formats/nfs3_dash.h"
 
-/* `speed` (in km/h when `kmh`, else mph) and `rpm` are what the painted dials end at: the disc's mesh only says how far the needles turn. 1; 0 with `err` and `out`
+/* what a painted dial reads where the mesh's needle rests (`rest`) and where its full turn takes it (`end`): the disc's mesh only says how far the needles turn.
+ * A scale painted past that says where it stops (`max`; 0 = `end`): the needle goes on to there. */
+typedef struct { int rest, end, max; } HsScale;
+typedef struct { HsScale speed, rpm; int kmh; } HsDials;    /* speed in km/h when `kmh`, else mph */
+
+/* 1; 0 with `err` and `out`
  * empty (no eye, no wheel, a digital speedometer). */
-int hs_dash_read(const uint8_t *fce, size_t fce_size, const uint8_t *tga, size_t tga_size, int speed, int kmh, int rpm, Nfs3Dash *out, ExchangeError *err);
+int hs_dash_read(const uint8_t *fce, size_t fce_size, const uint8_t *tga, size_t tga_size, HsDials dials, Nfs3Dash *out, ExchangeError *err);
 
 #endif
