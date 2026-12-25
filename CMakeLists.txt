@@ -677,6 +677,7 @@ add_library(tnfs_game_logic STATIC
     game/race/popup_lamps.c
     game/race/psx_lgs.c
     game/race/psx_lgt.c
+    game/race/light_cache.c
     game/race/light_tint.c
     game/race/psx_sky.c
     game/race/psx_sky_bitmap.c
@@ -2878,7 +2879,7 @@ foreach(name wheel_forces replay_fine fine_queue fine_steer added_gallery_tints 
     target_compile_options(test_boot_screen PRIVATE ${TNFS_WARNINGS})
     add_test(NAME boot_screen COMMAND test_boot_screen)
 
-    foreach(t boot_relief_ops boot_relief boot_quant art_cache screen_hold)
+    foreach(t boot_relief_ops boot_relief boot_quant art_cache screen_hold car_light_cache)
         add_executable(test_${t} tests/test_${t}.c)
         target_include_directories(test_${t} PRIVATE game .)
         target_link_libraries(test_${t} PRIVATE tnfs_game)

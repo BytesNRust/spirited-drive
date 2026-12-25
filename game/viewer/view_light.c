@@ -1,6 +1,7 @@
 /* port (the light effects' light on the cars): the track's light as the cars take it taken out of ported_view.c: the ambient by segment, the road's tunnels and the rain's roofs, the headlights' cars and cone,
  * the light a car is drawn in (car_light, car_table). ported_view.c sets it and asks; what this file takes of the view is in view_shared.h. */
 
+#include "game/race/light_cache.h"
 #include "game/race/lamp_emissive.h"
 #include "game/race/light_tint.h"
 #include "game/race/police_lights.h"
@@ -36,7 +37,7 @@ void ported_view_set_light(const TrackNodeLight *light, const float tint[3])
 
 /* port (the baked light on the cars): the ambient colour by segment (a node is 4 to a segment) over the world's tint is the ratio each car's
  * colours are scaled by, as a table by the nearest palette entry; the ratio is kept to 1/16 and the tables cached by it */
-enum { AMBIENT_TABLES = 8, AMBIENT_STEP = 16 };
+enum { AMBIENT_STEP = 16 };
 static PsxLgs ambient;
 static int ambient_on;
 static int synth_on;   /* the light is one light_synth made: the cars and the dash take its tunnel factor */
@@ -382,9 +383,7 @@ void ported_view_set_police_lights(int on) { police_flash_on = on; }
 const uint8_t *car_light(int32_t node, const double *xz, int car, const uint8_t palette[768])
 {
     if (light_effects == NULL || palette == NULL || !(ambient_on || synth_on || (port_light_effects() && light_effects->car_pool != NULL) || light_effects->lamp_n > 0 || light_effects->car_tone != NULL || car_row_on())) return NULL;   /* port (lamp_car_shade): a made light with no tunnels has the lamps' pools to give its cars too */
-    static struct { int key[8]; uint8_t table[256]; int used; } cache[AMBIENT_TABLES];   /* the ratio and the car's tone (track light file's car_tone) */
-    static uint8_t made_for[768];
-    static int next, valid;
+    static LightCache cache;   /* the ratio and the car's tone (track light file's car_tone) */
     float ratio[3] = { 1.0f, 1.0f, 1.0f };   /* what a light with no ratio for the car leaves in it (found 0 left it unset: read as 0, so the car was black): the car's own light is full */
     ratio_at_xz(node, xz, car, ratio);
     if (getenv("TNFS_CAR_RATIO_DUMP") != NULL) {   /* port (tests): every car draw's ratio, `node r g b` a line (car_lit_all_game.sh: a ratio of 0 is a black car) */
@@ -407,22 +406,16 @@ const uint8_t *car_light(int32_t node, const double *xz, int car, const uint8_t 
         }
     }
     if (neutral) return NULL;
-    if (!valid || memcmp(made_for, palette, sizeof made_for) != 0) {   /* a fade changed the palette */
-        memset(cache, 0, sizeof cache);
-        memcpy(made_for, palette, sizeof made_for), valid = 1, next = 0;
-    }
-    for (int i = 0; i < AMBIENT_TABLES; i++)
-        if (cache[i].used && memcmp(cache[i].key, key, sizeof key) == 0) return cache[i].table;
-    const int slot = next;
-    next = (next + 1) % AMBIENT_TABLES;
-    memcpy(cache[slot].key, key, sizeof key), cache[slot].used = 1;
+    int make;
+    uint8_t *const table = light_cache_table(&cache, palette, key, &make);
+    if (!make) return table;
     static const uint8_t FLOOR[3][3] = { { 0, 0, 0 }, { 8, 9, 12 }, { 16, 18, 24 } };   /* a cool light, as the night's */
-    light_tint_lit_table_floor(palette, ratio, match_bright, floor_level > 0 && floor_level < 3 ? FLOOR[floor_level] : NULL, cache[slot].table);
+    light_tint_lit_table_floor(palette, ratio, match_bright, floor_level > 0 && floor_level < 3 ? FLOOR[floor_level] : NULL, table);
     if (key[6] > 0) {
         const uint8_t rgb[3] = { (uint8_t)key[3], (uint8_t)key[4], (uint8_t)key[5] };
-        light_tint_car_tone_table(palette, cache[slot].table, rgb, key[6], cache[slot].table);   /* in place: each entry reads only its own */
+        light_tint_car_tone_table(palette, table, rgb, key[6], table);   /* in place: each entry reads only its own */
     }
-    return cache[slot].table;
+    return table;
 }
 
 /* the table `car` is drawn through: its ambient's (car_light), and for the police car of a chase on, with its lights going to pure red and blue
