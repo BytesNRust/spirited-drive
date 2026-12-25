@@ -44,13 +44,15 @@ const char *const PANEL_MODEL = "Model";
 namespace model_panel_detail {
 
 // the files the car is made from, read again only when one has changed: the car opened, its masks' generation and the car file's serial say when
-PreviewFiles *kept_files(const App *a)
+PreviewFiles *panel_files()
 {
     static PreviewFiles *files = preview_files_new();
-    char stamp[APP_PATH + 64];
-    snprintf(stamp, sizeof stamp, "%s|%u|%u|%u", a->dir, a->opened, static_cast<unsigned>(a->mask.generation), static_cast<unsigned>(a->cdisk.serial));
-    preview_files_stamp(files, stamp);
     return files;
+}
+
+void stamp_of(const App *a, char *stamp, size_t cap)
+{
+    snprintf(stamp, cap, "%s|%u|%u|%u", a->dir, a->opened, static_cast<unsigned>(a->mask.generation), static_cast<unsigned>(a->cdisk.serial));
 }
 
 void source_of(App *a, const uint8_t *rgb, Source *s)
@@ -64,7 +66,18 @@ void source_of(App *a, const uint8_t *rgb, Source *s)
     s->in.fallback_dir = oc != nullptr && a->export_src.data[0] != '\0' ? s->fallback : nullptr;
     s->in.paint = rgb;
     s->in.added = oc == nullptr;
-    s->in.files = kept_files(a);
+    s->in.files = panel_files();
+}
+
+// 1 when the files are in: a slow disk is read apart, the panel goes on drawing meanwhile
+bool files_ready(App *a, const uint8_t *rgb)
+{
+    static PreviewWarm *warm = preview_warm_new();
+    Source src;
+    source_of(a, rgb, &src);
+    char stamp[APP_PATH + 64];
+    stamp_of(a, stamp, sizeof stamp);
+    return preview_warm(warm, panel_files(), stamp, &src.in) != 0;
 }
 
 // the shine on or off as the box says, with the kit's envmap or the game's own; the masks' draft read the first time it is on
@@ -422,7 +435,8 @@ void model_panel(App *a, SDL_Renderer *ren)
         const int count = a->car.masks_only || (oc != nullptr && oc->kind != EXPORT_DRIVABLE) ? 0 : a->edit.now.paint_count;
         const uint8_t *rgb = paint >= 0 && paint < count ? a->edit.now.paints[paint].rgb : nullptr;
         const char *const wait = app_car_wait(a);
-        const bool busy = a->car.cfm[0] == '\0' || wait != nullptr;
+        const bool reading = a->car.cfm[0] != '\0' && wait == nullptr && !files_ready(a, rgb);
+        const bool busy = a->car.cfm[0] == '\0' || wait != nullptr || reading;
         if (!busy && (strcmp(g.loaded, a->car.cfm) != 0 || g.loaded_serial != a->cdisk.serial)) load(a, rgb);
         else if (!busy && g.scene != nullptr && stale(a, rgb)) {   // a mask changed on disk, another paint: the same camera on the car made again
             const uint32_t now = SDL_GetTicks();
@@ -436,6 +450,8 @@ void model_panel(App *a, SDL_Renderer *ren)
         }
         if (wait != nullptr) {
             ImGui::TextDisabled("%s", wait);
+        } else if (reading && (g.scene == nullptr || strcmp(g.loaded, a->car.cfm) != 0)) {
+            ImGui::TextDisabled("Reading the textures...");
         } else if (g.scene == nullptr) {
             ImGui::TextWrapped("%s", g.why[0] != 0 ? g.why : "No car is open.");
         } else {
