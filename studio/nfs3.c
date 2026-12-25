@@ -605,7 +605,19 @@ static int read_cabin(const uint8_t *viv, size_t size, const char *code, const u
         if (strcasecmp(code, HS_DIALS[i].code) == 0) dials = HS_DIALS[i].dials;
     if (dials.speed.end == 0)
         return exchange_fail(err, "'%s': what its painted dials end at is not known; say it with --dials SPEED,RPM (180,8000 or 260kmh,8000)", code), 0;
-    return hs_dash_read(fce, fce_size, tga, tga_size, dials, out, err);
+    /* the body seen from inside (a mirror's shell) takes the car's first colour */
+    const uint8_t *body = NULL;
+    size_t body_size = 0;
+    ExchangeError none = { { 0 } };
+    Nfs3Car car;
+    Nfs3Colour paint;
+    int painted = 0;
+    if (psx_bigf_member(viv, size, "car.fce", &body, &body_size) && nfs3_fce_read(body, body_size, &car, &none)) {
+        painted = car.n_colours > 0;
+        if (painted) paint = car.primary[0];
+        nfs3_car_free(&car);
+    }
+    return hs_dash_read(fce, fce_size, tga, tga_size, dials, painted ? &paint : NULL, out, err);
 }
 
 /* NFS III's police dashboards have their radio and radar painted: the game's lights go on PELN's painted radar. NULL for every other dashboard,

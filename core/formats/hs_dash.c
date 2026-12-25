@@ -11,7 +11,8 @@
 
 enum { SCREEN_W = COCKPIT_SCREEN_W, SCREEN_H = COCKPIT_SCREEN_H, FOCUS = 320, EYE_X = 320, EYE_Y = 200, FINE = 2,
        WHEEL_CANVAS_H = 720,              /* the wheel goes on under the screen */
-       ROAD_ROWS = 320 };                 /* the game draws the road no further down than this row of the screen */
+       ROAD_ROWS = 320,                   /* the game draws the road no further down than this row of the screen */
+       SHINE = 0x8 };                     /* a triangle's flag: see-through, laid over another */
 
 #define PI 3.14159265358979323846
 #define NEAR 0.05
@@ -117,6 +118,8 @@ static uint8_t *draw(const Cabin *c, Kind kind, int w, int h, double cx, double 
             const Nfs3Part *part = &c->car->parts[i];
             if (kind_of(part->name) != kind) continue;
             for (int k = part->first_triangle; k < part->first_triangle + part->triangles; k++) {
+                /* a shine lies flat on the mirror's glass: drawn too, the two would fight for every pixel */
+                if (c->car->triangles[k].flags & SHINE) continue;
                 Corner corner[3];
                 for (int j = 0; j < 3; j++) corner_of(c, part, &c->car->triangles[k], j, &corner[j]);
                 draw_triangle(c, &to, corner);
@@ -269,7 +272,7 @@ static const char *make(Cabin *c, HsDials dials, Nfs3Dash *out)
     return NULL;
 }
 
-int hs_dash_read(const uint8_t *fce, size_t fce_size, const uint8_t *tga, size_t tga_size, HsDials dials, Nfs3Dash *out, ExchangeError *err)
+int hs_dash_read(const uint8_t *fce, size_t fce_size, const uint8_t *tga, size_t tga_size, HsDials dials, const Nfs3Colour *paint, Nfs3Dash *out, ExchangeError *err)
 {
     memset(out, 0, sizeof *out);
     Nfs3Car car;
@@ -277,6 +280,7 @@ int hs_dash_read(const uint8_t *fce, size_t fce_size, const uint8_t *tga, size_t
     Cabin c = { .car = &car };
     uint8_t *texels = nfs3_tga_rgba(tga, tga_size, &c.tw, &c.th, err);
     c.texels = texels;
+    if (texels != NULL && paint != NULL) nfs3_tint(&car, texels, (size_t)c.tw * c.th, paint);
     const char *why = texels != NULL ? make(&c, dials, out) : "dash00.tga is not an uncompressed true colour TGA";
     free(texels);
     nfs3_car_free(&car);

@@ -15,7 +15,7 @@ static int read_cabin(const char *const names[HS_PARTS], Nfs3Dash *d)
     size_t size = 0, picture_size = 0;
     uint8_t *mesh = hs_mesh(names, &size), *picture = hs_picture(&picture_size);
     ExchangeError err = { { 0 } };
-    const int ok = hs_dash_read(mesh, size, picture, picture_size, MPH_180, d, &err);
+    const int ok = hs_dash_read(mesh, size, picture, picture_size, MPH_180, NULL, d, &err);
     free(mesh), free(picture);
     return ok;
 }
@@ -76,7 +76,7 @@ static void a_painted_scale_of_its_own_moves_the_zero_and_the_end(void)
     const HsDials own = { .speed = { .rest = -20, .end = 160, .max = 200 }, .rpm = { .end = 8000, .max = 6000 } };
     Nfs3Dash d;
     ExchangeError err = { { 0 } };
-    CHECK_EQ_INT(hs_dash_read(mesh, size, picture, picture_size, own, &d, &err), 1);
+    CHECK_EQ_INT(hs_dash_read(mesh, size, picture, picture_size, own, NULL, &d, &err), 1);
     if (d.board != NULL) {
         CHECK(fabs(d.speedo.per_100 - 270.0 / 180 * 100 / 1.609344) < 0.5);
         CHECK(fabs(d.speedo.zero - 165) < 0.5);                  /* the painted 0 is 20 mph past the rest */
@@ -96,7 +96,7 @@ static void under_the_road_nothing_is_see_through(void)
     hs_putf(mesh + HS_HEAD + 12 * 2 + 4, -0.45f), hs_putf(mesh + HS_HEAD + 12 * 3 + 4, -0.45f);   /* the dashboard ends at row 344 */
     Nfs3Dash d;
     ExchangeError err = { { 0 } };
-    CHECK_EQ_INT(hs_dash_read(mesh, size, picture, picture_size, MPH_180, &d, &err), 1);
+    CHECK_EQ_INT(hs_dash_read(mesh, size, picture, picture_size, MPH_180, NULL, &d, &err), 1);
     if (d.board != NULL) {
         CHECK_EQ_INT(at(d.board, 640, 10, 319)[0], 200);        /* the dashboard */
         CHECK_EQ_INT(at(d.board, 640, 10, 470)[3], 255);
@@ -136,9 +136,9 @@ static void what_is_not_a_cabin_is_refused(void)
     size_t size = 0, picture_size = 0;
     uint8_t *mesh = hs_mesh(NAMES, &size), *picture = hs_picture(&picture_size);
     ExchangeError err = { { 0 } };
-    CHECK(!hs_dash_read(mesh, size, picture, 10, MPH_180, &d, &err));
+    CHECK(!hs_dash_read(mesh, size, picture, 10, MPH_180, NULL, &d, &err));
     hs_put32(mesh + 0x58, 0);                                   /* no eye */
-    CHECK(!hs_dash_read(mesh, size, picture, picture_size, MPH_180, &d, &err));
+    CHECK(!hs_dash_read(mesh, size, picture, picture_size, MPH_180, NULL, &d, &err));
     free(mesh), free(picture);
 }
 
@@ -151,7 +151,7 @@ static void the_other_cars_cabins_are_read_too(void)
     memcpy(mesh + 0xA28, "Omni01", 7);
     Nfs3Dash d;
     ExchangeError err = { { 0 } };
-    CHECK_EQ_INT(hs_dash_read(mesh, size, picture, picture_size, (HsDials){ .speed = { .end = 260 }, .rpm = { .end = 8000 }, .kmh = 1 }, &d, &err), 1);
+    CHECK_EQ_INT(hs_dash_read(mesh, size, picture, picture_size, (HsDials){ .speed = { .end = 260 }, .rpm = { .end = 8000 }, .kmh = 1 }, NULL, &d, &err), 1);
     if (d.board != NULL) {
         CHECK_EQ_INT(d.at_y, 400);
         CHECK_EQ_INT(d.kmh, 1);
@@ -161,9 +161,46 @@ static void the_other_cars_cabins_are_read_too(void)
     nfs3_dash_free(&d);
 }
 
+/* the mirrors' shine lies flat on the glass under it: drawn too, the two fight for every pixel, striping the mirror */
+static void a_shine_over_a_mirror_is_not_painted(void)
+{
+    size_t size = 0, picture_size = 0;
+    uint8_t *mesh = hs_mesh(NAMES, &size), *picture = hs_picture(&picture_size);
+    hs_put32(mesh + HS_HEAD + HS_VERTS * 12 + 28, 0xa);            /* the dashboard's upper half is a shine */
+    HsDials dials = { .speed = { .end = 180 }, .rpm = { .end = 8000 } };
+    Nfs3Dash d;
+    ExchangeError err = { { 0 } };
+    CHECK(hs_dash_read(mesh, size, picture, picture_size, dials, NULL, &d, &err));
+    free(mesh), free(picture);
+    if (d.board == NULL) return;
+    CHECK_EQ_INT(at(d.board, 640, 320, 284)[3], 0);
+    nfs3_dash_free(&d);
+}
+
+/* the parts of the car's body seen from inside (a mirror's shell) are paint: grey in the picture, the car's colour on the screen */
+static void the_body_seen_from_inside_takes_the_cars_colour(void)
+{
+    size_t size = 0, picture_size = 0;
+    uint8_t *mesh = hs_mesh(NAMES, &size), *picture = hs_picture(&picture_size);
+    for (int row = 0; row < 4; row++) memcpy(picture + 18 + 16 * row, (const uint8_t[]){ 128, 128, 128, 224 }, 4);
+    const HsDials dials = { .speed = { .end = 180 }, .rpm = { .end = 8000 } };
+    const Nfs3Colour green = { 85, 255, 200, 127 };
+    Nfs3Dash d;
+    ExchangeError err = { { 0 } };
+    CHECK(hs_dash_read(mesh, size, picture, picture_size, dials, &green, &d, &err));
+    free(mesh), free(picture);
+    if (d.board == NULL) return;
+    const uint8_t *body = at(d.board, 640, 320, 400);
+    CHECK(body[0] <= 1 && body[1] == 200 && body[2] <= 1);
+    CHECK_EQ_INT(body[3], 255);
+    nfs3_dash_free(&d);
+}
+
 int main(void)
 {
     the_cabin_is_drawn_without_wheel_and_needles();
+    a_shine_over_a_mirror_is_not_painted();
+    the_body_seen_from_inside_takes_the_cars_colour();
     the_wheel_is_cut_out_about_its_hub();
     the_dials_come_from_the_needles();
     a_painted_scale_of_its_own_moves_the_zero_and_the_end();
