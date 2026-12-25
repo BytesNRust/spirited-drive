@@ -42,6 +42,15 @@ typedef struct {
     int mirror_frame;                    /* 1 a dark housing drawn round the mirror box: the cabin has none of its own */
 } CockpitMake;
 
+/* a wheel picture of its own (RGBA) turning about its (pivot_x, pivot_y) */
+typedef struct {
+    const uint8_t *rgba;
+    int w, h, pivot_x, pivot_y;
+} CockpitWheel;
+
+/* `make`'s frames and turning from `wheel`, its pivot at (at_x, at_y) on the screen; `wheel` outlives the make */
+void cockpit_wheel_set(CockpitMake *make, const CockpitWheel *wheel, int at_x, int at_y);
+
 typedef struct {
     uint8_t *fsh, *fmm;                  /* malloc'd */
     size_t fsh_size, fmm_size;

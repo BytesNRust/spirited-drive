@@ -1,6 +1,7 @@
 #include "studio/car_new.h"
 #include "studio/car_kit.h"
 #include "studio/wide_dash_kit.h"
+#include "studio/dash_new.h"
 #include "studio/car_kit_check.h"
 #include "studio/car_import.h"
 #include "studio/car_masks.h"
@@ -193,6 +194,7 @@ int car_command(int argc, char **argv, ExchangeError *err)
     if (argc >= 2 && strcmp(argv[1], "view") == 0) return car_view_command(argc, argv, err);
     if (argc >= 2 && (strcmp(argv[1], "kit") == 0 || strcmp(argv[1], "skin") == 0)) return car_kit_command(argc, argv, err);
     if (argc >= 2 && strcmp(argv[1], "wide-dash") == 0) return wide_dash_command(argc - 1, argv + 1, err);
+    if (argc >= 2 && strcmp(argv[1], "dash-new") == 0) return dash_new_command(argc - 1, argv + 1, err);
     if (argc >= 2 && strcmp(argv[1], "build") == 0) return car_build_command(argc, argv, err);
     if (argc >= 2 && strcmp(argv[1], "check") == 0) return car_check_command(argc, argv, err);
     if (argc < 2 || strcmp(argv[1], "new") != 0) { exchange_fail(err, USAGE " | tnfs-studio car import PIECE_DIR --obj FILE.obj ... | tnfs-studio car resize PIECE_DIR NAME WxH ... | "
