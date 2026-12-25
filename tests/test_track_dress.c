@@ -42,10 +42,10 @@ static uint8_t *made_tri(size_t *size)
 }
 
 /* what the ground shows under each strip: right 0..4, then left 0..4 */
-static int picture(void *context, double x, double z, double near_y, unsigned *out)
+static int picture(void *context, double x, double z, double near_y, double out_x, double out_z, unsigned *out)
 {
     const unsigned *under = context;
-    (void)z, (void)near_y;
+    (void)z, (void)near_y, (void)out_x, (void)out_z;
     const int k = (int)(fabs(x) / 5);
     *out = under[(x < 0 ? 5 : 0) + (k < 5 ? k : 4)];
     return *out != NONE;
@@ -264,11 +264,11 @@ static void test_past_the_limit(void)
 }
 
 /* the two segments' grounds in turn: a segment asks for its 4 rows of 10 strips */
-static int picture_by_segment(void *context, double x, double z, double near_y, unsigned *out)
+static int picture_by_segment(void *context, double x, double z, double near_y, double out_x, double out_z, unsigned *out)
 {
     static int asked;
     const unsigned (*under)[10] = context;
-    return picture((void *)under[asked++ / 40 % SEGS], x, z, near_y, out);
+    return picture((void *)under[asked++ / 40 % SEGS], x, z, near_y, out_x, out_z, out);
 }
 
 /* past the limit the road keeps its own pictures: the land beside it, shown by more strips, gives way first */
@@ -300,11 +300,12 @@ static void test_no_ground(void)
     CHECK(!dress(UNDER, 24, shown, &count));
 }
 
-/* a lane mark 0.2 m wide along the middle of the right side's first strip (x 0..5), of kind 3 */
+/* NFS III's double line on the right side's first strip (x 0..5): two lines 9 cm wide, 21 cm apart, about x = 2.5, of kind 3 */
 static int mark(void *context, double x, double z, double near_y)
 {
     (void)context, (void)z, (void)near_y;
-    return fabs(x - 2.5) < 0.1 ? 3 : 0;
+    const double off = fabs(x - 2.5);
+    return off > 0.105 && off < 0.195 && x > 0 ? 3 : 0;
 }
 
 static struct { unsigned picture; uint8_t paint[TRACK_DRESS_ACROSS]; int calls; } marked_with;
@@ -335,8 +336,38 @@ static void test_lane_marks(void)
     CHECK(pictures[seg.texture[0]] == 200);
     CHECK(pictures[seg.texture[1]] == 10 && pictures[seg.texture[5]] == 12);
     CHECK(marked_with.calls == SEGS && marked_with.picture == 10);
-    for (int c = 0; c < TRACK_DRESS_ACROSS; ++c) CHECK(marked_with.paint[c] == (c == TRACK_DRESS_ACROSS / 2 ? 3 : 0));
+    for (int c = 0; c < TRACK_DRESS_ACROSS; ++c) {   /* each place says what stands at its middle: both lines and the gap between them */
+        const double x = (c + 0.5) * 5.0 / TRACK_DRESS_ACROSS;
+        if (fabs(x - 2.5) < 0.08 || fabs(x - 2.5) > 0.22) CHECK(marked_with.paint[c] == 0);
+        if (fabs(fabs(x - 2.5) - 0.15) < 0.02) CHECK(marked_with.paint[c] == 3);
+    }
     free(file);
+}
+
+/* a disc's picture lies with its width across the road and its height along it; the game wants its width along the road, the inner edge at the bottom */
+static void test_lay(void)
+{
+    enum { SW = 4, SH = 8, W = 32, H = 16 };
+    uint8_t src[4 * SW * SH], out[4 * W * H];
+    for (int y = 0; y < SH; ++y)
+        for (int x = 0; x < SW; ++x) {
+            uint8_t *p = src + 4 * (y * SW + x);
+            p[0] = (uint8_t)x, p[1] = (uint8_t)y, p[2] = 0, p[3] = 255;
+        }
+    track_dress_lay(src, SW, SH, NULL, 4, 0, out, W, H);
+    for (int x = 0; x < W; ++x) {
+        CHECK(out[4 * ((H - 1) * W + x)] == 0 && out[4 * x] == SW - 1);   /* the picture's left edge on the inner side */
+        CHECK(out[4 * x + 1] == out[4 * ((H - 1) * W + x) + 1]);          /* one row of the disc's runs across */
+        CHECK(out[4 * x + 1] == out[4 * (x % (W / 4)) + 1]);              /* and the picture comes again four times along */
+    }
+    int seen = 0;
+    for (int x = 0; x < W / 4; ++x) seen |= 1 << out[4 * x + 1];
+    CHECK(seen == 0xff);
+    track_dress_lay(src, SW, SH, NULL, 1, 1, out, W, H);
+    CHECK(out[4 * ((H - 1) * W)] == SW - 1 && out[0] == 0);   /* a quad whose corners run towards the road: the other edge is the inner one */
+    static const float TURNED[8] = { 0, 0, 0, 1, 1, 1, 1, 0 };   /* the quad's own corners turn the picture back */
+    track_dress_lay(src, SW, SH, TURNED, 1, 0, out, W, H);
+    CHECK(out[4 * ((H - 1) * W) + 1] == 0 && out[1] == SH - 1);
 }
 
 int main(void)
@@ -347,6 +378,7 @@ int main(void)
     test_past_the_limit_the_road_first();
     test_no_ground();
     test_lane_marks();
+    test_lay();
     test_fences();
     test_tall_walls();
     test_tall_walls_run_on();

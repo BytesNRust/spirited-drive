@@ -11,13 +11,14 @@
 #include <stddef.h>
 #include <stdint.h>
 
-enum { TRACK_DRESS_ACROSS = 16 };   /* the places across a strip a lane mark can take, from its inner edge */
+enum { TRACK_DRESS_ACROSS = 128 };   /* the places across a strip a lane mark can take, from its inner edge */
 
 enum { TRACK_DRESS_LEAST = 6 };   /* two banks of three: the game takes a stage with fewer for a circuit */
 
 typedef struct {
-    /* 1 and the picture the ground at (x, z), the height nearest near_y, shows; 0 when there is no ground there */
-    int (*picture)(void *context, double x, double z, double near_y, unsigned *picture);
+    /* 1 and the picture the ground at (x, z), the height nearest near_y, shows; 0 when there is no ground there. (out_x, out_z) points from the
+     * road outwards along the strip asked for */
+    int (*picture)(void *context, double x, double z, double near_y, double out_x, double out_z, unsigned *picture);
     /* the picture's mean colour, for the ones that are left out */
     void (*colour)(void *context, unsigned picture, int rgb[3]);
     void *context;
@@ -28,6 +29,11 @@ typedef struct {
     /* the picture `picture` with the marks of `paint` (a kind or 0 at each place across) laid over it: the same number for the same two */
     unsigned (*marked)(void *context, unsigned picture, const uint8_t paint[TRACK_DRESS_ACROSS]);
 } TrackDressGround;
+
+/* `src` (sw x sh RGBA), a disc's ground picture, as the game wants it in `out` (w x h): the disc's lies on its quad with u from corner 0 to 1, across the
+ * road, and v from corner 1 to 2; the game's with its width along the road and the strip's inner edge at the bottom. It comes `repeats` times along.
+ * uv: the quad's corners' places in the picture, NULL for the whole picture; `inward`: corner 0 to 1 runs towards the road */
+void track_dress_lay(const uint8_t *src, int sw, int sh, const float uv[8], int repeats, int inward, uint8_t *out, int w, int h);
 
 enum { TRACK_DRESS_FENCES = 4 };   /* the fence byte's slots 0..3: FAM banks 10 (letter C) and 11 (A, B, C) */
 
