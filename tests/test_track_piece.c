@@ -392,7 +392,7 @@ static void test_the_police_cars(void)
         { "police_car=Cop\n", "", "police_car=Cop is not" },
         { "police_car=a,b,c,d,e\n", "", "police_car=a,b,c,d,e is not" },
         { "police_car=abcdefghijklmnopqrstuvwxyz0123456\n", "", "is not" },
-        { "kind=circuit\npolice_car=cop-a\n", "", "a circuit takes no police_car" },
+        { "kind=circuit\npolice_car=cop-a\n", "cop-a", NULL },
     };
     for (size_t i = 0; i < sizeof CASES / sizeof CASES[0]; i++) {
         ModInfo m;
@@ -437,8 +437,6 @@ static void test_the_traits_keys(void)
         { "traffic=maybe\n", "traffic=maybe is not yes or no" },
         { "police=1\n", "police=1 is not yes or no" },
         { "ground=snow\n", "ground=snow is not verge, dirt, sand or grass" },
-        { "kind=circuit\ntraffic=yes\n", "a circuit takes no traffic" },
-        { "kind=circuit\npolice=yes\n", "a circuit takes no police" },
     };
     for (size_t i = 0; i < sizeof BAD / sizeof BAD[0]; i++) {
         snprintf(text, sizeof text, "%s%s", HEAD, BAD[i].lines);
@@ -448,6 +446,14 @@ static void test_the_traits_keys(void)
         CHECK(has(&r, "PIECE.KEYS", BAD[i].says));
         report_free(&r);
     }
+    /* a circuit may ask for traffic and police (the game heeds them in Restomod, off the network) */
+    snprintf(text, sizeof text, "%skind=circuit\ntraffic=yes\npolice=yes\n", HEAD);
+    CHECK_EQ_INT(mod_ini_parse((const uint8_t *)text, strlen(text), &m, why, sizeof why), 1);
+    report_init(&r);
+    CHECK_EQ_INT(track_piece_spec(&m, &s, &r), 1);
+    CHECK_EQ_INT(s.keys.traffic, TRACK_KEY_YES);
+    CHECK_EQ_INT(s.keys.police, TRACK_KEY_YES);
+    report_free(&r);
 }
 
 /* P2: each key set changes the print and feeds a tagged pair; none set, the print is the one it was */

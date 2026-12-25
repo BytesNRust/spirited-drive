@@ -67,7 +67,10 @@ int drive_field_init(RaceField *field, const char *name, int racers, int race_ty
     field->race_type = racers > 1 ? SINGLE_RACE : 0;
     if (race_type >= 0) {
         field->race_type = race_type;
-        race_field_counts(field, track_traits_of_stem(name).traffic, track_traits_of_stem(name).police, flags, drive_link_on);  /* 0052b312: no police in a link game */
+        const TrackTraits traits = track_traits_of_stem(name);
+        int traffic = traits.traffic, police = traits.police;
+        race_field_circuit(traits.kind == TRACK_KIND_CIRCUIT, port_settings_profile() == PROFILE_RESTOMOD, drive_link_on, &traffic, &police);
+        race_field_counts(field, traffic, police, flags, drive_link_on);  /* 0052b312: no police in a link game */
         const PortExtras settings = race_extras();   /* port: the player's traffic and police */
         field->port_field_eased = race_field_settings(field, settings.traffic_amount, settings.no_police, drive_link_on);
         field->port_field_eased |= race_field_pursuit(field, settings.pursuit, drive_link_on);

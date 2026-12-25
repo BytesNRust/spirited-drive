@@ -109,6 +109,9 @@ struct RaceField {
  * flags (0052b306) lack bit 2. */
 void race_field_counts(RaceField *field, int traffic, int police, uint32_t track_flags, int flag_52b312);
 
+/* port: a circuit (only an added one says so) has its traffic and police in Restomod alone and never in a link race; else both are cleared */
+void race_field_circuit(int circuit, int restomod, int linked, int *traffic, int *police);
+
 /* port (the mode's file's traffic_amount and no_police), after race_field_counts: how much traffic the head-to-head has (Original: the
  * count as it is; Less: TRAFFIC_LESS_CARS at most; None) and whether its police car is there. A link race stays the exe's, both
  * machines counting alike. 1 when the field is no longer the exe's (the original's tables keep no record of it, difficulty_running_eased; Restomod's
