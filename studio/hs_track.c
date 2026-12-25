@@ -1,12 +1,15 @@
 #include "studio/hs_track.h"
 
 #include "formats/hs_road.h"
+#include "formats/hs_terrain.h"
+#include "studio/nfs2_dress.h"
 #include "studio/nfs3.h"
 #include "studio/track_new.h"
 
 #include <ctype.h>
 #include <stdio.h>
 #include <stdlib.h>
+#include <string.h>
 #include <strings.h>
 
 /* the disc's folders; a track's place here gives its piece's stem, so only append */
@@ -51,7 +54,15 @@ int hs_track_import(const char *disc, const char *track, const char *donor, cons
     TrackGenNode *nodes = NULL;
     uint8_t *speeds = NULL;
     int point_count = 0, count = 0;
+    double start[3] = { 0, 0, 0 };
+    DiscLand land = { .start = start };
     int ok = hs_road_read(frd, size, &points, &point_count, err);
+    if (ok) memcpy(start, points[0].position, sizeof start);
+    ok = ok && hs_terrain_read(frd, size, &land.quads, err);
+    if (ok && land.quads.quad_count > 0 && (land.surface = nfs3_surface_new(&land.quads)) == NULL) {
+        ok = 0;
+        exchange_fail(err, "%s: the land cannot be laid out (out of memory, or a damaged file)", rel);
+    }
     ok = ok && nfs3_road_nodes(points, point_count, nfs3_road_segments(points, point_count), &nodes, &count, err);
     if (ok && (speeds = malloc(3 * (size_t)((count - 1) / 4))) == NULL) {
         ok = 0;
@@ -59,8 +70,11 @@ int hs_track_import(const char *disc, const char *track, const char *donor, cons
     }
     if (ok) {
         nfs3_road_speeds(nodes, count, speeds);
-        ok = track_new_ring(nodes, count, speeds, NULL, NULL, donor, data, stem, id != NULL ? id : own_id, name != NULL ? name : own_name, piece, force, err);
+        const TrackGenGround ground = {disc_land_height, &land};
+        ok = track_new_ring(nodes, count, speeds, land.surface != NULL ? &ground : NULL, NULL, donor, data, stem, id != NULL ? id : own_id, name != NULL ? name : own_name, piece, force, err);
     }
+    nfs3_surface_free(land.surface);
+    nfs3_frd_free(&land.quads);
     free(frd);
     free(points);
     free(nodes);
