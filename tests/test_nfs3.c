@@ -271,7 +271,7 @@ static void test_sound(void)
 }
 
 /* the whole car; a traffic car (`traffic`) has no names, a traffic car no sounds and no gearing either, a police car (2) its sounds */
-static size_t make_full_viv(uint8_t *v, size_t cap, int traffic)
+static size_t make_full_viv(uint8_t *v, size_t cap, int traffic, const uint8_t *dash, size_t dash_size)
 {
     static uint8_t fce[FULL_FCE], tga[TGA], eng[1024], bank[BANK];
     make_full_fce(fce), make_tga(tga), make_bank(bank, 0);
@@ -280,10 +280,10 @@ static size_t make_full_viv(uint8_t *v, size_t cap, int traffic)
     static char carp[sizeof FULL_CARP];
     memcpy(carp, FULL_CARP, sizeof FULL_CARP);
     if (traffic == 1) memcpy(strstr(carp, "2,0,3,2,1.5,1.125,0.875,0.75"), "0,0,0,0,0.0,0.000,0.000,0.00", 28);
-    const char *names[] = { "car.fce", "carp.txt", "car00.tga", "car.bnk", "fedata.eng" };
-    const void *data[] = { fce, carp, tga, bank, eng };
-    const size_t sizes[] = { sizeof fce, sizeof FULL_CARP - 1, sizeof tga, sizeof bank, eng_size };
-    return make_archive(v, cap, traffic == 0 ? 5 : traffic == 1 ? 3 : 4, names, data, sizes);
+    const char *names[] = { "car.fce", "carp.txt", "car00.tga", "car.bnk", "fedata.eng", "dash.qfs" };
+    const void *data[] = { fce, carp, tga, bank, eng, dash };
+    const size_t sizes[] = { sizeof fce, sizeof FULL_CARP - 1, sizeof tga, sizeof bank, eng_size, dash_size };
+    return make_archive(v, cap, traffic == 0 ? (dash != NULL ? 6 : 5) : traffic == 1 ? 3 : 4, names, data, sizes);
 }
 
 static void test_mesh(void)
@@ -586,10 +586,16 @@ static int write_disc(const char *dir)
         snprintf(path, sizeof path, "%s/%s", dir, FOLDERS[i]);
         if (make_dir(path) != 0) return 0;
     }
-    static uint8_t full[FULL_FCE + TGA + BANK + 2048];
-    const size_t full_n = make_full_viv(full, sizeof full, 0);
+    /* FULL keeps its dashboard too, as the disc's cars do */
+    size_t board_size = 0, dash_size = 0;
+    uint8_t *board = dash_bank(DASH_PAIRS, &board_size), *dash = board != NULL ? malloc(qfs_compress_bound(board_size)) : NULL;
+    const int dashed = dash != NULL && qfs_compress(board, board_size, dash, qfs_compress_bound(board_size), &dash_size) == QFS_OK;
+    static uint8_t full[FULL_FCE + TGA + BANK + 65536];
+    const size_t full_n = dashed ? make_full_viv(full, sizeof full, 0, dash, dash_size) : 0;
+    free(board), free(dash);
     static uint8_t traffic[sizeof full], police[sizeof full];
-    const size_t traffic_n = make_full_viv(traffic, sizeof traffic, 1), police_n = make_full_viv(police, sizeof police, 2);
+    const size_t traffic_n = make_full_viv(traffic, sizeof traffic, 1, NULL, 0),
+                 police_n = make_full_viv(police, sizeof police, 2, NULL, 0);
     if (full_n == 0 || traffic_n == 0 || police_n == 0) return 0;
     const struct { const char *name; const void *data; size_t size; } out[] = { { "TEST", viv, n }, { "BAD", "junk", 4 }, { "FULL", full, full_n },
                                                                         { "TRAFFIC/0003", traffic, traffic_n }, { "TRAFFIC/Pursuit/0001", police, police_n } };
