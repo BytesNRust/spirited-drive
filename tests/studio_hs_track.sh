@@ -32,6 +32,11 @@ for node in 0 400; do
         fail "the game does not drive it at node $node: $(tail -3 "$work/log")"
     [ -s "$work/$node.ppm" ] || fail "no picture at node $node"
 done
+# the disc's land shapes the track: the same road without it gives another one
+mkdir -p "$work/bare/DATA/TRACKS/PARK"
+"$maker" --disc "$work/bare" --road-only
+"$studio" nfs3 track "$work/bare" park "$work/flat" --data "$orig" >"$work/log" 2>&1 || fail "nfs3 track, road only: $(cat "$work/log")"
+diff -r -q "$piece" "$work/flat" >/dev/null && fail "the land of the disc changes nothing"
 "$studio" nfs3 track "$disc" SNOWY "$work/none" --data "$orig" >/dev/null 2>"$work/log" && fail "a track the disc lacks was accepted"
 grep -q SNOWY "$work/log" || fail "the refusal does not name the track: $(cat "$work/log")"
 [ -e "$work/none" ] && fail "a refused run left files"

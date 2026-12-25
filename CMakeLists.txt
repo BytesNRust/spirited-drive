@@ -249,7 +249,7 @@ add_library(tnfs_core STATIC
     core/formats/nfs2_objects.c
     core/formats/nfs2_pick.c
     core/formats/nfs2_place.c
-    core/formats/hs_road.c
+    core/formats/hs_road.c core/formats/hs_terrain.c
     core/formats/nfs3_road.c
     core/formats/nfs3_sky.c
     core/formats/nfs3_surface.c
