@@ -132,6 +132,7 @@ static void vertex(Text *t, const Nfs3Part *p, const float v[3], double ground)
 /* where the windows' corners sit, to spread the glass picture over them: up is v, along and across together u */
 typedef struct {
     float lo_u, hi_u, lo_v, hi_v;
+    int glazed;   /* the car has windows of opaque glass */
     float (*baked)[3][2];   /* the default glass's place for each triangle of the car, in place of the spread; NULL: the spread */
 } Panes;
 
@@ -248,9 +249,22 @@ static uint8_t *wheel_picture(const Nfs3Car *car, const Nfs3Part *p, int w, cons
     return png;
 }
 
+/* 1 when the triangle faces sideways at a flank of the car, not wholly behind the rear axle (`axle`, where the spoilers' fins are): with the
+ * glass opaque only its outside is ever seen, and the back the disc also asks for would be drawn through the near flank (there is no depth
+ * buffer) */
+static int flank(const Nfs3Car *car, const Nfs3Part *b, const Nfs3Triangle *tri, float axle)
+{
+    const float *p = car->vertices[b->first_vertex + tri->v[0]], *q = car->vertices[b->first_vertex + tri->v[1]], *r = car->vertices[b->first_vertex + tri->v[2]];
+    const float a[3] = { q[0] - p[0], q[1] - p[1], q[2] - p[2] }, c[3] = { r[0] - p[0], r[1] - p[1], r[2] - p[2] };
+    const float n[3] = { a[1] * c[2] - a[2] * c[1], a[2] * c[0] - a[0] * c[2], a[0] * c[1] - a[1] * c[0] };
+    const float x = (p[0] + q[0] + r[0]) / 3 + b->centre[0];
+    const float front = fmaxf(p[2], fmaxf(q[2], r[2])) + b->centre[2];
+    return front > axle && n[0] * n[0] > n[1] * n[1] && n[0] * n[0] > n[2] * n[2] && (x > 0.4f || x < -0.4f);
+}
+
 /* the body's triangles of one kind: `two` the double-sided ones (both ways), `windows` the glass's ones or the rest. A double-sided window stays
  * with the double-sided ones, drawn over the body, but only its front: the glass is opaque, and the far one's back was drawn through the near
- * door (there is no depth buffer) */
+ * door (there is no depth buffer). The body's own flanks likewise; its spoilers and High Stakes's mirrors keep both sides */
 static void triangles_of(Text *t, const Nfs3Car *car, const Level *l, const int *first, int two, const Panes *panes, const uint8_t *window, int windows)
 {
     for (int n = 0; n < l->n_body; n++)
@@ -265,7 +279,7 @@ static void triangles_of(Text *t, const Nfs3Car *car, const Level *l, const int 
                 else if (windows) glass_uv(panes, b, car->vertices[b->first_vertex + tri->v[k]], &u[k], &v[k]);
             }
             triangle(t, tri, first[n], 0, u, v);
-            if (two && !windows) triangle(t, tri, first[n], 1, u, v);
+            if (two && !windows && !(panes->glazed && n == 0 && flank(car, b, tri, l->wheel[2]->centre[2]))) triangle(t, tri, first[n], 1, u, v);
         }
 }
 
@@ -275,7 +289,7 @@ static char *obj_of(const Nfs3Car *car, const Level *l, double ground, const uin
     Text t = { 0 };
     put(&t, "mtllib body.mtl\no body\nusemtl " NFS3_MODEL_MATERIAL "\n");
     int first[1 + PIECES], two_sided = 0, windows = 0, two_windows = 0;   /* where each part's vertices start in the file */
-    Panes panes = { 1e9f, -1e9f, 1e9f, -1e9f, baked };
+    Panes panes = { 1e9f, -1e9f, 1e9f, -1e9f, 0, baked };
     for (int n = 0; n < l->n_body; n++) {
         const Nfs3Part *b = l->body[n];
         first[n] = t.v;
@@ -293,6 +307,7 @@ static char *obj_of(const Nfs3Car *car, const Level *l, double ground, const uin
             }
         }
     }
+    panes.glazed = windows;
     triangles_of(&t, car, l, first, 0, &panes, window, 0);
     if (windows) {
         put(&t, "usemtl " NFS3_GLASS_MATERIAL "\n");

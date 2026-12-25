@@ -375,6 +375,25 @@ static void high_stakes_interior(const uint8_t *tga, size_t len)
     nfs3_model_free(&m);
     make_hs_car();
 
+    /* with the glass opaque nothing sees the inside of the car's flanks: a double-sided triangle there is drawn from its front only (the far
+     * flank's back was drawn through the near door); one that faces up, or a fin behind the rear axle, keeps both */
+    make_hs_car();
+    triangles[0].flags = 0x4;
+    CHECK(nfs3_model_make(&car, tga, len, 1.9, NULL, &m, &err));
+    CHECK(m.high != NULL && faces_with(m.high, "body") == 5);
+    nfs3_model_free(&m);
+    static const float FLANK[3][3] = { { -0.8f, 0, 0 }, { -0.8f, 0.3f, 0 }, { -0.8f, 0, 0.3f } };
+    memcpy(vertices[0], FLANK, sizeof FLANK);
+    const Nfs3Interior discard = { .choice = NFS3_INTERIOR_DISCARD };   /* moved, the triangle no longer roofs the driver */
+    CHECK(nfs3_model_make(&car, tga, len, 1.9, &discard, &m, &err));
+    CHECK(m.high != NULL && m.glass != NULL && faces_with(m.high, "body") == 4);
+    nfs3_model_free(&m);
+    for (int k = 0; k < 3; k++) vertices[k][2] -= 1.5f;   /* behind the rear axle: a spoiler's fin, seen from both sides */
+    CHECK(nfs3_model_make(&car, tga, len, 1.9, &discard, &m, &err));
+    CHECK(m.high != NULL && faces_with(m.high, "body") == 5);
+    nfs3_model_free(&m);
+    make_hs_car();
+
     /* kept: everything as the disc has it */
     Nfs3Interior interior;
     nfs3_interior_default(&interior);
