@@ -45,6 +45,8 @@ void drive_audio_weather_wake(int32_t tick, int silent);
 void drive_audio_snow_roll(int volume_percent, int pitch_permille);
 /* port (pursuit): the police helicopter at `volume_percent` (0 silent) and `pan` (WET_ROLL_PAN_*), eased; nothing without a device or without data/sounds/helicopter.wav */
 void drive_audio_helicopter(int volume_percent, int pan);
+/* port (pursuit): the police radio says the sample at `path` under data/ (police_radio_file), over what it was saying; nothing without a device or without the file */
+void drive_audio_police_radio(const char *path);
 
 /* 00473c68 on the driver: the voice stopped */
 void drive_audio_voice_stop(int32_t voice);

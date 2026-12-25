@@ -15,6 +15,7 @@ All are 16-bit mono WAVs at the mixer's rate (22050 Hz) in `data/sounds/`, read 
 | Puddle splashes | `rain_puddle_1.wav` .. `rain_puddle_7.wav`, 0.4-1.2 s | the same cars, on asphalt, at random, more the faster | the same | `## rain_puddle_1.wav` .. `## rain_puddle_7.wav` (freesound.org, CC0) |
 | Roll on snow | `snow_roll.wav`, 5.3 s loop | on the snowy rally (Alpine 3) only, the followed car moving on the ground | `snow_weather` (`TNFS_SNOW_WEATHER`); no flag of its own | `## snow_roll.wav` (kyles, freesound.org, CC0) |
 | Police helicopter | `helicopter.wav`, 2 s loop | in a Pursuit race, while the helicopter flies, from where it is: whole within 40 m, half at 80 m, none from 400 m on, 6 dB lower in the dash view | `pursuit` | `## helicopter.wav` (made by `tools/helicopter_sound.py`, CC0) |
+| Police radio | `radio_<line>_<take>.wav`, 26 of 1 to 2.5 s | in a Pursuit race, about the followed car's chase | `pursuit` | `## radio_comment_1.wav .. radio_arrest_2.wav` (a synthetic voice, made by `tools/police_radio_voice.py`, CC0) |
 
 ## Thunder
 
@@ -41,6 +42,15 @@ All are 16-bit mono WAVs at the mixer's rate (22050 Hz) in `data/sounds/`, read 
 - **When:** the rally on a snowy track only (`RALLY_GRAVEL_SNOW`: Alpine 3's places file says `snow 1`, with `snow_weather`); the followed car on the ground and moving. A drag over snow that sounds like a friction rising with speed: level 0 at 2 m/s to 90 % at 50 m/s, pitch 700 to 1600 permille, steeper than the spray's (`snow_roll.h`). In the dash view it is 6 dB lower; where snow falls too, the openness scales it as it does the rain.
 - **Not when:** standing (under 2 m/s), in the air, inside a closed zone where snow falls, any other rally or track (snow falling there is the rain's spray). On the snow's rally the exe's gravel sample is no longer struck (race_sound.c), so this is the only roll heard there; the rain's layers are not heard on it.
 - **Where in the code:** `snow_roll.[ch]` (the curves), `weather_hooks_snow_roll` (weather_hooks.c, once a frame), `drive_audio_snow_roll` (drive_audio.c, the same looping voice with its own sample).
+
+## Police radio
+
+- **When:** in a Pursuit race, about the car the camera follows. One notice for each event, and a comment after fifteen seconds of chase with nothing said: `comment` (6 takes), `chase` (3: a patrol goes after it), `backup` (3: another is called), `helicopter`, `roadblock`, `spikes`, `flat` (its tyres), `lost` (it got away), `ticket` and `arrest` (2 each).
+- **Order:** four seconds at least from one line to the next. With several waiting the weightiest goes first (the list above, from the end), and a notice eight seconds old is dropped. A ticket, an arrest or an escape drops the ones waiting.
+- **Level:** the rest of the mix gives way while it speaks (10 dB lower, down in 50 ms and back in 300 ms: `game/audio/give_way.[ch]`); without that a siren and an engine cover it.
+- **Takes** come in turn. The radio only reads the race and has no part in it: no `race_rand`, nothing in a replay.
+- **Not when:** one police car (the original's police), no police, or the camera on a car that is not a racer. The pause, the menu and F5 silence it as the weather's sounds.
+- **Where in the code:** `police_radio.[ch]` (which line and when), `view_police_radio.c` (once a frame), `drive_audio_police_radio` (drive_audio.c).
 
 ## Pause and menu
 

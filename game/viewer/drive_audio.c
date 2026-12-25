@@ -4,6 +4,7 @@
 #include "game/viewer/drive_audio_internal.h"
 
 #include "game/audio/music_reader.h"
+#include "game/audio/give_way.h"
 #include "game/audio/hush.h"
 #include "game/audio/rain_bus.h"
 #include "game/audio/sound_bank.h"
@@ -52,6 +53,10 @@ static WetRoll snow_roll;                                  /* port (snow): the r
 static int snow_roll_tried;
 static WetRoll helicopter;                                 /* port (pursuit): the police helicopter, the same voice; the weather's hush holds for it too */
 static int helicopter_tried;
+enum { RADIO_CLIPS = 32, RADIO_PATH = 64 };
+static struct { char path[RADIO_PATH]; Thunder clip; } radio_said[RADIO_CLIPS];   /* port (pursuit): the police radio's samples, each read when first said and kept; one sounds at a time */
+static int radio_clips;
+static GiveWay radio_way;                                  /* the rest of the mix lower while it speaks */
 static uint32_t weather_sounds_mods;   /* port (dep59): the mods' generation the samples above were read under (mod_set.h); 0 none yet */
 static int weather_muted;                                  /* port: F5 has the race's sound off (RaceState.sound_silent): the weather's sounds take no part in the mix (set by drive_audio_weather_wake) */
 static Hush hush;                                          /* port (rain_tyre_roll): the thunder, the rain and the roll on snow hushed by the pause and the in-race menu (hush.h) */
@@ -127,9 +132,15 @@ static void voice_stats(uint32_t count)
     voice_frames = 0;
 }
 
+static void radio_quiet(void)
+{
+    for (int i = 0; i < radio_clips; i++) thunder_quiet(&radio_said[i].clip);
+}
+
 /* port (rain_tyre_roll): the weather's sounds (the thunder's claps sounding, every rain voice, the roll on snow) silent at once, what they held dropped. The caller holds the lock. */
 static void weather_quiet(void)
 {
+    radio_quiet();
     thunder_quiet(&thunder);
     wet_roll_quiet(&rain_out), wet_roll_quiet(&rain_in), wet_roll_quiet(&rain_bed), wet_roll_quiet(&rain_move_in);
     for (int i = 0; i < RAIN_CARS_VOICES; i++) wet_roll_quiet(&spray[i]);
@@ -151,6 +162,15 @@ static void rain_mix(int16_t *frames, uint32_t n, const int32_t *gain)
     rain_bus_meet(frames, still, moving, gain, n);
 }
 
+/* port (pursuit): the police radio over all the rest, which gives way to it; no gains: hushed */
+static void radio_mix(int16_t *frames, uint32_t n, const int32_t *gain)
+{
+    int speaking = 0;
+    for (int i = 0; gain != NULL && i < radio_clips; i++) speaking |= thunder_active(&radio_said[i].clip) != 0;
+    give_way(&radio_way, speaking, frames, n, MIX_RATE);
+    for (int i = 0; speaking && i < radio_clips; i++) thunder_mix_gained(&radio_said[i].clip, frames, n, gain);
+}
+
 /* port (rain_v2, rain_tyre_roll, snow): the weather's sounds over the race's mix, each at the hush's gains; hushed and silent, nothing kept to sound again on the way back but the
  * claps still to come, which wait on the race (their delay is the storm's distance, counted on the race's clock) */
 static void weather_mix(int16_t *frames, uint32_t n)
@@ -166,6 +186,7 @@ static void weather_mix(int16_t *frames, uint32_t n)
     rain_mix(frames, n, gain);
     wet_roll_mix_gained(&snow_roll, frames, n, gain);
     wet_roll_mix_gained(&helicopter, frames, n, gain);
+    radio_mix(frames, n, still ? NULL : gain);
     if (hush_silent(&hush)) weather_quiet();
 }
 
@@ -242,6 +263,7 @@ static void weather_sounds_follow(void)
     if (weather_sounds_mods == now) return;
     if (weather_sounds_mods != 0) {
         thunder_free(&thunder);
+        while (radio_clips > 0) thunder_free(&radio_said[--radio_clips].clip);
         wet_roll_free(&rain_out), wet_roll_free(&rain_in), wet_roll_free(&rain_bed), wet_roll_free(&rain_move_in), wet_roll_free(&snow_roll), wet_roll_free(&helicopter);
         for (int i = 0; i < RAIN_CARS_VOICES; i++) wet_roll_free(&spray[i]);
         wet_roll_free(&spray_source);
@@ -396,6 +418,39 @@ void drive_audio_helicopter(int volume_percent, int pan)
     if (volume_percent > 0) roll_read(&helicopter, &helicopter_tried, "helicopter.wav");
     wet_roll_set(&helicopter, volume_percent, 1000);
     wet_roll_pan(&helicopter, pan);
+    unlock();
+}
+
+/* port (pursuit): the police radio's sample at the path, read the first time; NULL without room for it. The caller holds the lock. */
+static Thunder *radio_read(const char *path)
+{
+    weather_sounds_follow();
+    for (int i = 0; i < radio_clips; i++)
+        if (strcmp(radio_said[i].path, path) == 0) return &radio_said[i].clip;
+    if (radio_clips == RADIO_CLIPS || strlen(path) >= RADIO_PATH) return NULL;
+    Thunder *const clip = &radio_said[radio_clips].clip;
+    memcpy(radio_said[radio_clips++].path, path, strlen(path) + 1);
+    char found[DATA_PATH_CANDIDATES][DATA_PATH_MAX];
+    (void)data_path_candidates(path, found);
+    for (int i = 0; i < DATA_PATH_CANDIDATES && clip->pcm == NULL; i++) {
+        if (found[i][0] == '\0') continue;
+        size_t size = 0;
+        uint8_t *bytes = platform_read_file(found[i], &size);
+        if (bytes == NULL) continue;
+        if (!thunder_load(clip, bytes, size, MIX_RATE)) port_log("police radio: %s: not a 16-bit mono WAV at the mixer's rate\n", found[i]);
+        platform_free_file(bytes);
+    }
+    if (clip->pcm == NULL) port_log("police radio: no %s: the line is silent\n", path);
+    return clip;
+}
+
+void drive_audio_police_radio(const char *path)
+{
+    if (!open_) return;
+    lock();
+    Thunder *const clip = radio_read(path);
+    radio_quiet();
+    thunder_schedule(clip, 0, 100);
     unlock();
 }
 
