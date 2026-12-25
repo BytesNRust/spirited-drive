@@ -237,6 +237,14 @@ static void write_node(uint8_t *dst, const uint8_t *model, const TrackGenNode *s
     }
 }
 
+/* The road band of each side (texture[0] right, texture[5] left) shows the node's road picture, its bank's letter A; 0 leaves the template's */
+static void road_slots(uint8_t *seg, const TrackGenNode *first)
+{
+    enum { STRIP_TEXTURES = 0xe, LEFT_CHAIN = 5 };
+    if (first->road_picture == 0) return;
+    seg[STRIP_TEXTURES] = seg[STRIP_TEXTURES + LEFT_CHAIN] = (uint8_t)(first->road_picture * 3);
+}
+
 /* the fence byte of a segment (+0xd): the template's, but for the sides, the height and the picture its first node gives */
 static void write_fence(uint8_t *seg, const TrackGenNode *first)
 {
@@ -264,6 +272,7 @@ static void write_strip(uint8_t *seg, const uint8_t *model, const TrackGenNode *
         if (left->has & TRACK_GEN_SIDE_SHOULDER) put_i16(r + ROW_LEFT0 + 6, -(int)lround(16 * left->shoulder));
     }
     write_fence(seg, &shapes[0]);
+    road_slots(seg, &shapes[0]);
 }
 
 /* The picture of each side's shoulder band in a segment (texture[1] right, texture[6] left: each chain's band from the road's edge out): the generic art's
@@ -414,6 +423,7 @@ static void write_strip_turned(uint8_t *seg, const uint8_t *model, const TrackGe
         }
     }
     write_fence(seg, &shapes[0]);
+    road_slots(seg, &shapes[0]);
     lane_slots(seg, &shapes[0]);
 }
 

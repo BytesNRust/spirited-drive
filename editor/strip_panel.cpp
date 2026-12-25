@@ -51,7 +51,7 @@ std::vector<Channel> channels()
     static const char *const FIELD[TRACE_SIDE_FIELDS] = { "Shoulder", "Barrier from edge", "Barrier", "Fence" };
     static const char *const SIDE[2] = { " (L)", " (R)" };
     static char names[TRACE_SIDE_FIELDS][2][40];
-    std::vector<Channel> rows = { { "Width", TRACE_KEY_WIDTH }, { "Bank", TRACE_KEY_BANK }, { "Lanes", TRACE_KEY_LANES },
+    std::vector<Channel> rows = { { "Width", TRACE_KEY_WIDTH }, { "Bank", TRACE_KEY_BANK }, { "Lanes", TRACE_KEY_LANES }, { "Road picture", TRACE_KEY_ROAD_PICTURE },
                                   { "Shoulder surface", TRACE_KEY_SHOULDER_SURFACE } };
     for (int field = 0; field < TRACE_SIDE_FIELDS; ++field)
         for (int side = 0; side < 2; ++side) {

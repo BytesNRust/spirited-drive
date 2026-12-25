@@ -698,6 +698,14 @@ int steps_at_once(App *a, const char *name, const double *arg)
         app_track_commit(a);   /* one step to undo, as the window's let go is */
         return 1;
     }
+    if (strncmp(name, "road-picture:", 13) == 0) {   /* road-picture:P,C: the Road picture row's combo on point P, C 0 Default, N the N-th added road texture */
+        const int point = (int)arg[0], choice = (int)arg[1];
+        int first = 0;
+        if (a->kind != APP_KIND_TRACK || point < 0 || point >= a->trace.count || choice < 0 || choice > app_road_pictures(a, &first)) return 0;
+        app_set_point_road_picture(a, point, choice == 0 ? 0 : first + choice - 1);
+        app_track_commit(a);
+        return 1;
+    }
     if (strncmp(name, "extend:", 7) == 0 || strncmp(name, "extend-end:", 11) == 0) {   /* extend:P,F / extend-end:P,F: right-click Extend to next change / to the end; F 0 width, 1 bank, 2 lanes */
         const int point = (int)arg[0], field = (int)arg[1];
         if (a->kind != APP_KIND_TRACK || point < 0 || point >= a->trace.count || field < 0 || field > 2) return 0;
@@ -710,8 +718,8 @@ int steps_at_once(App *a, const char *name, const double *arg)
         KeyState st;
         if (!key_state_make(&a->trace, &st)) return 0;
         for (int i = 0; i < a->trace.count; ++i)
-            fprintf(stdout, "road %d: width %.2f bank %.1f lanes %d shoulder %.2f|%.2f surface %d|%d\n", i, st.width_m[i], st.bank_deg[i], st.lanes[i],
-                    st.side[i][TRACE_SIDE_SHOULDER][TRACK_GEN_LEFT], st.side[i][TRACE_SIDE_SHOULDER][TRACK_GEN_RIGHT], (int)st.surface[0][i], (int)st.surface[1][i]);
+            fprintf(stdout, "road %d: width %.2f bank %.1f lanes %d shoulder %.2f|%.2f surface %d|%d picture %d\n", i, st.width_m[i], st.bank_deg[i], st.lanes[i],
+                    st.side[i][TRACE_SIDE_SHOULDER][TRACK_GEN_LEFT], st.side[i][TRACE_SIDE_SHOULDER][TRACK_GEN_RIGHT], (int)st.surface[0][i], (int)st.surface[1][i], st.road_picture[i]);
         key_state_free(&st);
         return 1;
     }

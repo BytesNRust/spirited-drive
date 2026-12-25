@@ -151,3 +151,70 @@ void track_trace_key_clear_lanes(TraceKey *keys, int *count, int point)
     memmove(&keys[at], &keys[at + 1], sizeof *keys * (size_t)(*count - at - 1));
     --*count;
 }
+
+/* the key on `point`, made when there is none; NULL when out of memory */
+static TraceKey *key_at(TraceKey **keys, int *count, int *cap, int point)
+{
+    int at = track_trace_key_find(*keys, *count, point);
+    if (at >= 0) return &(*keys)[at];
+    if (*count == *cap) {
+        const int grown = *cap == 0 ? 8 : *cap * 2;
+        TraceKey *more = realloc(*keys, sizeof *more * (size_t)grown);
+        if (more == NULL) return NULL;
+        *keys = more;
+        *cap = grown;
+    }
+    for (at = *count; at > 0 && (*keys)[at - 1].point > point; --at) (*keys)[at] = (*keys)[at - 1];
+    memset(&(*keys)[at], 0, sizeof **keys);
+    (*keys)[at].point = point;
+    ++*count;
+    return &(*keys)[at];
+}
+
+int track_trace_key_set_road_picture(TraceKey **keys, int *count, int *cap, int point, int picture)
+{
+    if (picture < 0 || picture > TRACE_ROAD_PICTURE_MAX) return 0;
+    TraceKey *const k = key_at(keys, count, cap, point);
+    if (k == NULL) return 0;
+    k->has |= TRACE_KEY_ROAD_PICTURE;
+    k->road_picture = picture;
+    return 1;
+}
+
+void track_trace_key_clear_road_picture(TraceKey *keys, int *count, int point)
+{
+    const int at = track_trace_key_find(keys, *count, point);
+    if (at < 0) return;
+    keys[at].has &= ~(unsigned)TRACE_KEY_ROAD_PICTURE;
+    keys[at].road_picture = 0;
+    if (keys[at].has != 0) return;
+    memmove(&keys[at], &keys[at + 1], sizeof *keys * (size_t)(*count - at - 1));
+    --*count;
+}
+
+void track_trace_point_road_picture(const TraceKey *keys, int key_count, int point_count, int *picture)
+{
+    int now = 0, k = 0;
+    for (int i = 0; i < point_count; ++i) {
+        while (k < key_count && keys[k].point < i) ++k;
+        if (k < key_count && keys[k].point == i && (keys[k].has & TRACE_KEY_ROAD_PICTURE)) now = keys[k].road_picture;
+        picture[i] = now;
+    }
+}
+
+int trace_road_picture_apply(const double *point_s, int point_count, const TraceKey *keys, int key_count, double step, TrackGenNode *nodes, int node_count)
+{
+    int any = 0;
+    for (int k = 0; k < key_count; ++k) any |= (keys[k].has & TRACE_KEY_ROAD_PICTURE) != 0;
+    if (!any) return 1;
+    int *pictures = malloc(sizeof *pictures * (size_t)(point_count > 0 ? point_count : 1));
+    if (pictures == NULL) return 0;
+    track_trace_point_road_picture(keys, key_count, point_count, pictures);
+    for (int k = 0, point = 0; k < node_count; ++k) {
+        const double at = (k - k % NODES_PER_SEGMENT) * step;   /* the segment's start: its pictures go by segment */
+        while (point + 1 < point_count && point_s[point + 1] <= at + 1e-9) ++point;
+        nodes[k].road_picture = pictures[point];
+    }
+    free(pictures);
+    return 1;
+}

@@ -88,7 +88,7 @@ void change(App *a)
     ui_probe("kit_art_add");
     ImGui::SameLine();
     const bool road = a->kart.sel >= 0 && a->kart.sel < a->kart.art.count && strncmp(a->kart.art.item[a->kart.sel].name, "c0/", 3) == 0;
-    ImGui::BeginDisabled(!road || a->kind == APP_KIND_TRACK);   // a track made from scratch cannot name a new road texture yet
+    ImGui::BeginDisabled(!road);
     if (ImGui::Button("Add road texture")) app_kit_art_add_road(a);
     ui_probe("kit_art_add_road");
     ImGui::EndDisabled();

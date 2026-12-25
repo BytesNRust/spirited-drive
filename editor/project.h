@@ -57,13 +57,14 @@ extern const char *const PROJECT_EDGES[];
 /* one line on what a verge word does in the game (grip, drag, sound, dust; the picture is the art's); NULL for a word that is not in PROJECT_EDGES */
 const char *project_edge_help(const char *edge);
 
-enum { PROJECT_TRACE_VERSION = 7 };   /* trace.json's newest version: 1 had the points and the width; 2 adds the road keys; 3 the keys' values past the width (the
+enum { PROJECT_TRACE_VERSION = 8 };   /* trace.json's newest version: 1 had the points and the width; 2 adds the road keys; 3 the keys' values past the width (the
                                        * shoulder surfaces of step 2b, the road's sides of step 3). A file of a newer version is refused. The writer writes the lowest
                                        * that holds what the trace has (2, or 3 with such a value).
                                        * 4: the fence step's (fence_height, fence_art, barrier_*_custom); a file before it reads its barrier keys as Custom from point 0
                                        * 5: heights, the points as [x, z, h] (dep95); a file with no height is still written as before
                                        * 6: "closed": 1, a circuit (M9); an open trace is written as before
-                                       * 7: "scenery", the objects beside the road (M9); written only with one */
+                                       * 7: "scenery", the objects beside the road (M9); written only with one
+                                       * 8: a key's "road_picture", the art's terrain bank the road shows; written only with one */
 
 typedef struct {
     TracePoint *points;           /* malloc'd, `count` of them */

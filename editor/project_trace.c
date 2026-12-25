@@ -380,7 +380,13 @@ static int parse_keys(const char *text, int version, Trace *t, char *why, size_t
         if (version >= 4 && !parse_key_fence(obj, point, &sides, why, why_cap)) return 0;
         int lanes = 0;
         if (version >= 3 && !parse_lanes(obj, point, &lanes, why, why_cap)) return 0;
-        if (!has_width && !has_surface && sides.has == 0 && lanes == 0) continue;
+        double picture = 0;
+        const int picture_at = version >= 8 ? object_value(obj, "road_picture", &picture) : 0;
+        if (picture_at < 0 || (picture_at == 1 && !(picture >= 0 && picture <= TRACE_ROAD_PICTURE_MAX && picture == floor(picture)))) {
+            snprintf(why, why_cap, "trace.json: the road key on point %.0f has a road_picture that is not a whole number from 0 to %d", point, TRACE_ROAD_PICTURE_MAX);
+            return 0;
+        }
+        if (!has_width && !has_surface && sides.has == 0 && lanes == 0 && picture_at != 1) continue;
         if (point < 0 || point >= t->count) {
             snprintf(why, why_cap, "trace.json: a road key is on point %.0f, and the trace has points 0..%d", point, t->count - 1);
             return 0;
@@ -408,6 +414,7 @@ static int parse_keys(const char *text, int version, Trace *t, char *why, size_t
                     stored = track_trace_key_set_side(&t->keys, &t->key_count, &t->key_cap, (int)point, f, side, sides.side[f][side]);
         if (stored && has_bank) stored = track_trace_key_set_bank(&t->keys, &t->key_count, &t->key_cap, (int)point, bank);
         if (stored && lanes != 0) stored = track_trace_key_set_lanes(&t->keys, &t->key_count, &t->key_cap, (int)point, lanes);
+        if (stored && picture_at == 1) stored = track_trace_key_set_road_picture(&t->keys, &t->key_count, &t->key_cap, (int)point, (int)picture);
         static const unsigned FENCE_BITS[] = { TRACE_KEY_FENCE_HEIGHT, TRACE_KEY_FENCE_ART, TRACE_KEY_BARRIER_CUSTOM(0), TRACE_KEY_BARRIER_CUSTOM(1) };
         for (size_t b = 0; b < sizeof FENCE_BITS / sizeof FENCE_BITS[0]; ++b) {
             const unsigned bit = FENCE_BITS[b];
@@ -559,6 +566,7 @@ static void key_fields(Text *text, const TraceKey *k)
         }
     if (k->has & TRACE_KEY_BANK) text_add(text, ", \"bank_deg\": %.2f", k->bank_deg);
     if (k->has & TRACE_KEY_LANES) text_add(text, ", \"lanes\": \"%d+%d\"", (k->lanes >> 4) & 0xf, k->lanes & 0xf);
+    if (k->has & TRACE_KEY_ROAD_PICTURE) text_add(text, ", \"road_picture\": %d", k->road_picture);
     if (k->has & TRACE_KEY_FENCE_HEIGHT) text_add(text, ", \"fence_height\": \"%s\"", k->fence_tall ? "tall" : "low");
     static const char *const ART[TRACE_FENCE_PICTURES] = { "planks", "rail", "parapet" };
     if ((k->has & TRACE_KEY_FENCE_ART) && k->fence_art >= 0 && k->fence_art < TRACE_FENCE_PICTURES) text_add(text, ", \"fence_art\": \"%s\"", ART[k->fence_art]);
@@ -594,6 +602,8 @@ int project_save_trace(const char *dir, const Trace *trace, char *why, size_t wh
     if (heights) version = 5;
     if (trace->closed) version = 6;
     if (trace->scenery_count > 0) version = 7;
+    for (int i = 0; i < trace->key_count; ++i)
+        if (trace->keys[i].has & TRACE_KEY_ROAD_PICTURE) version = 8;
     text_add(&text, "{\n  \"version\": %d,\n  \"width\": %.1f,\n%s  \"points\": [\n", version, trace->width, trace->closed ? "  \"closed\": 1,\n" : "");
     for (int i = 0; i < trace->count; ++i) {
         const char *comma = i + 1 < trace->count ? "," : "";

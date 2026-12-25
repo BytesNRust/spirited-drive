@@ -157,6 +157,45 @@ int app_point_lanes(const App *a, int point)
     return lanes;
 }
 
+void app_set_point_road_picture(App *a, int point, int picture)
+{
+    if (!lanes_point_ok(a, point) || picture < 0 || picture > TRACE_ROAD_PICTURE_MAX) return;
+    TraceKey v;
+    memset(&v, 0, sizeof v);
+    v.has = TRACE_KEY_ROAD_PICTURE, v.road_picture = picture;
+    app_set_scoped(a, point, &v);
+}
+
+void app_clear_point_road_picture(App *a, int point)
+{
+    if (!lanes_point_ok(a, point)) return;
+    const int at = track_trace_key_find(a->trace.keys, a->trace.key_count, point);
+    if (at < 0 || !(a->trace.keys[at].has & TRACE_KEY_ROAD_PICTURE)) return;   /* nothing to clear */
+    track_trace_key_clear_road_picture(a->trace.keys, &a->trace.key_count, point);
+    a->dirty = 1;
+}
+
+int app_road_pictures(App *a, int *first)
+{
+    enum { TRACK_ART_PART = 2 };   /* formats/track_kit_paths.h: art/day-english */
+    if (a->road_pictures.serial != a->scenery_art_serial + 1u || strcmp(a->road_pictures.dir, a->dir) != 0) {
+        a->road_pictures.serial = a->scenery_art_serial + 1u;
+        snprintf(a->road_pictures.dir, sizeof a->road_pictures.dir, "%s", a->dir);
+        a->road_pictures.count = kit_art_road_added(a->dir, 1, TRACK_ART_PART, &a->road_pictures.first);
+    }
+    *first = a->road_pictures.first;
+    return a->road_pictures.count;
+}
+
+int app_point_road_picture(const App *a, int point)
+{
+    int picture = 0;
+    if (!lanes_point_ok(a, point)) return 0;
+    for (int k = 0; k < a->trace.key_count && a->trace.keys[k].point <= point; ++k)
+        if (a->trace.keys[k].has & TRACE_KEY_ROAD_PICTURE) picture = a->trace.keys[k].road_picture;
+    return picture;
+}
+
 int app_lane_width_note(const App *a, char *text, size_t cap)
 {
     enum { NAMED = 8 };

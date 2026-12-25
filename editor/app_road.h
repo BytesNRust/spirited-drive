@@ -62,6 +62,13 @@ void app_clear_point_bank(App *a, int point);
  * takes the lanes before it again. An unsaved change when it changes anything. */
 void app_set_point_lanes(App *a, int point, int lanes);
 void app_clear_point_lanes(App *a, int point);
+/* the road's picture from `point` on, in a from-scratch track: a terrain bank of its art, 0 the generic road */
+void app_set_point_road_picture(App *a, int point, int picture);
+void app_clear_point_road_picture(App *a, int point);
+int app_point_road_picture(const App *a, int point);
+/* the road textures added to the track (Pictures > Add road texture), which a point's road picture may name: how many, and the first one's number in
+ * `first`. Cached until the pictures change, so a row may ask at each frame */
+int app_road_pictures(App *a, int *first);
 /* the lanes point `point` has as the keys make them (1+1 before any lanes key; 0 for no such point) */
 int app_point_lanes(const App *a, int point);
 /* 1, with the amber line for Problems in `text`, when a width key sits inside a 1+2 or 2+1 stretch: the lanes set the road's width there, the key is ignored */

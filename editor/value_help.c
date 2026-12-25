@@ -7,6 +7,7 @@ const char *road_value_help(unsigned bit)
     if (bit == TRACE_KEY_WIDTH) return "How wide the road is here, edge to edge. It changes smoothly from one set point to the next.";
     if (bit == TRACE_KEY_BANK) return "How much the road tilts across its width here, in degrees. Too much and Build refuses the road.";
     if (bit == TRACE_KEY_LANES) return "How many lanes each way, 5 m each. 1+2 or 2+1 open a third lane and make the road 15 m wide.";
+    if (bit == TRACE_KEY_ROAD_PICTURE) return "The picture the road itself shows from this point: the usual one, or a texture added in Pictures.";
     if (bit == TRACE_KEY_SHOULDER_SURFACE) return "What the strip beside the road is: Asphalt grips like the road, Off-road loses grip (the track's Off-road ground).";
     for (int side = 0; side < 2; ++side) {
         if (bit == TRACE_KEY_SIDE(TRACE_SIDE_SHOULDER, side)) return "How far the shoulder reaches past the road's edge on this side. The fence stands at its end.";

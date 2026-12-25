@@ -438,6 +438,7 @@ typedef struct App {
     struct TrackTexSet *scenery_art;   /* the art's pictures, and whose they are */
     char scenery_art_path[APP_PATH];
     int scenery_art_serial;   /* one more when the art's pictures are written: their thumbnails are made again */
+    struct { unsigned serial; char dir[APP_PATH]; int first, count; } road_pictures;   /* app_road_pictures' cache */
     int scenery_picture_count;
     Trace trace;
     View view;

@@ -325,7 +325,8 @@ static TrackGenNode *build_nodes(const Curve *c, const WidthStop *stops, int sto
     if (point_s == NULL || !trace_sides_apply(point_s, keys, key_count, step, out, count_nodes, err) ||
         !trace_fence_apply(point_s, keys, key_count, step, out, count_nodes) ||   /* after the sides: the barrier follows the shoulder */
         !trace_bank_apply(point_s, keys, key_count, step, out, count_nodes, err) ||
-        !trace_lanes_apply(point_s, c->count, keys, key_count, step, out, count_nodes)) {
+        !trace_lanes_apply(point_s, c->count, keys, key_count, step, out, count_nodes) ||
+        !trace_road_picture_apply(point_s, c->count, keys, key_count, step, out, count_nodes)) {
         if (point_s == NULL || err->message[0] == '\0') exchange_fail(err, "out of memory");
         free(out);
         out = NULL;

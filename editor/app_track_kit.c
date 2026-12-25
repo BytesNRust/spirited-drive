@@ -632,6 +632,14 @@ int app_kit_art_revert(App *a)
                 return 0;
             }
     }
+    if (added && a->kind == APP_KIND_TRACK && strncmp(name, "c0/c", 4) == 0) {   /* an own track's points name a road texture by its bank */
+        const int texture = atoi(name + 4);
+        for (int k = 0; k < a->trace.key_count; ++k)
+            if ((a->trace.keys[k].has & TRACE_KEY_ROAD_PICTURE) && a->trace.keys[k].road_picture == texture) {
+                snprintf(a->status, sizeof a->status, "revert: the road shows this texture from point %d: give it another first", a->trace.keys[k].point + 1);
+                return 0;
+            }
+    }
     if (!kit_art_revert(a->dir, a->kart.stage, a->kart.part, name, why, sizeof why)) {
         snprintf(a->status, sizeof a->status, "revert: %s", why);
         return 0;
@@ -710,6 +718,7 @@ int app_kit_art_add_road(App *a)
         snprintf(a->status, sizeof a->status, "add road texture: %s", why);
         return 0;
     }
+    pictures_changed(a);
     a->kart.scanned = 0;
     app_kit_art_show(a, a->kart.stage, a->kart.part);
     plan_reread(a);
