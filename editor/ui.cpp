@@ -414,12 +414,16 @@ int off_panels(const App *a, const char *out[], const char **why)
     return n;
 }
 
+// the project whose Pictures the author opened from the Window menu
+char g_pictures_asked[APP_PATH];
+
 // a click on a panel's item in the Window menu
 void panel_from_menu(const App *a, const char *name)
 {
     const bool open = !panel_open(name);
     panel_set_open(name, open);
     if (open) step_nav_dock(a, name);
+    if (open && strcmp(name, PANEL_KIT_ART) == 0) snprintf(g_pictures_asked, sizeof g_pictures_asked, "%s", a->dir);
 }
 
 }   // namespace
@@ -629,8 +633,8 @@ void ui_frame(SDL_Renderer *ren, App *a)
         app_track_masks_load(a);   // the masks of an own track: scanned and made from the PSDs once per open, and again when a PSD is saved
         if (!app_zip_busy(a)) app_track_masks_poll(a);
         if (panel_open(PANEL_TRACK_MASKS)) track_masks_panel(a, track_mask_texture(ren, a));
-        // the Look step only: showing it is what unpacks the project's art
-        if (panel_open(PANEL_KIT_ART) && strcmp(step_nav_active(a), "Look") == 0) kit_art_panel(a, kit_art_texture(ren, a));
+        // showing it is what unpacks the project's art: on the Look step, or once the Window menu asked for it
+        if (panel_open(PANEL_KIT_ART) && (strcmp(step_nav_active(a), "Look") == 0 || strcmp(g_pictures_asked, a->dir) == 0)) kit_art_panel(a, kit_art_texture(ren, a));
         if (track_edit_done()) app_track_commit(a);
     } else if (a->kind == APP_KIND_CAR) {   // a car has a dock space of its own: each kind keeps its layout
         const bool masks = a->car.masks_only;   // a masks project keeps a layout of its own: it shows fewer windows
