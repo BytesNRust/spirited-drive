@@ -15,7 +15,12 @@ kit="$ws/cars/my-box"
 for line in id=my-box 'name=My box' sound_from=supra dash_from=supra type=car; do
     grep -qx "$line" "$kit/mod.ini" 2>/dev/null || fail "mod.ini lacks $line"
 done
-grep -q "^# paints=" "$kit/mod.ini" || fail "the empty car's card does not say how colours are added"
+# default colours and masks, as a clone brings its donor's: without the masks a chosen colour, the brake lights and the headlights do nothing
+grep -q "^paints=.*:[0-9a-f]\{6\}," "$kit/mod.ini" || fail "the empty car offers no colours"
+for m in topv frnt rsid bott frnt_lo rear_lo side_lo; do
+    [ -s "$kit/art-generated/car_masks/${m}_mask.png" ] || fail "the empty car has no ${m} mask"
+done
+[ -s "$kit/art-generated/dash_masks/dash_mask.png" ] || fail "the empty car has no dash mask of its donor"
 grep -qx 'stem=XEMPTY' "$kit/mod.ini" && fail "the car keeps the placeholder stem"
 [ -e "$kit.making" ] && fail "New car left its scratch folder"
 
@@ -26,6 +31,7 @@ run "ui-click:origin_new,patience:10,ui-click:wizard_car,patience:5,ui-click:wiz
 
 "$studio" car build "$kit" >"$work/log" 2>&1 || fail "car build: $(tail -5 "$work/log")"
 "$studio" car check "$kit" >"$work/log" 2>&1 || fail "car check: $(tail -5 "$work/log")"
+ls "$kit"/build/piece/car_masks/*/rsid_mask.png >/dev/null 2>&1 || fail "the built car has no masks"
 "$tnfs" --check-mod --no-cd "$kit/build/my-box.zip" >"$work/log" 2>&1
 grep -q '^ok-no-cd' "$work/log" || fail "the zip is not a mod without CD files: $(tail -5 "$work/log")"
 
