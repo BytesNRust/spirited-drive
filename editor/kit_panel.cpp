@@ -93,7 +93,7 @@ void import_card(App *a)
 }
 
 const ImU32 PLAN_BACKGROUND = IM_COL32(18, 20, 24, 255), PLAN_ROAD = IM_COL32(200, 204, 212, 255), PLAN_EDGE = IM_COL32(110, 116, 128, 255), PLAN_SCENERY = IM_COL32(90, 200, 90, 255), PLAN_EDITED = IM_COL32(230, 150, 50, 255),
-            PLAN_PICKED = IM_COL32(80, 170, 255, 255), PLAN_CUT = IM_COL32(235, 80, 70, 255),
+            PLAN_PICKED = IM_COL32(80, 170, 255, 255), PLAN_CUT = IM_COL32(235, 80, 70, 255), PLAN_TIGHT = IM_COL32(240, 210, 60, 255),
             PLAN_REPEATED = IM_COL32(190, 110, 255, 255), PLAN_BUILT = IM_COL32(120, 220, 120, 160), PLAN_TUNNEL = IM_COL32(60, 110, 170, 255),
             PLAN_ROOF = IM_COL32(170, 120, 60, 255),
             PLAN_LAMP = IM_COL32(255, 220, 90, 255);
@@ -252,12 +252,9 @@ void terrain_rows(App *a, const KitPlan &p)
 }
 
 // the picked stretch of the road: its node numbers, and what is typed for all of it
-void stretch_rows(App *a, const KitPlan &p)
+// the picked stretch's ends, typed
+void stretch_ends(App *a, const KitPlan &p, float width)
 {
-    static const char *const LABEL[KIT_ROAD_TEXTURE] = { "Left wall (m)", "Right wall (m)", "Left shoulder (m)", "Right shoulder (m)", "Left lanes", "Right lanes",
-                                                        "Left wall kind", "Right wall kind", "Left ground", "Right ground", "Road property",
-                                                        "Left fence", "Right fence", "Low fence", "Fence picture", "Speed limit (m/s)", "Chase speed (m/s)", "Speed cap (m/s)" };
-    const float width = ImGui::GetFontSize() * 5;
     ImGui::SetNextItemWidth(width);
     ImGui::InputInt("From node", &a->kit_from, 0, 0);
     ui_probe("kit_road_from");
@@ -266,24 +263,12 @@ void stretch_rows(App *a, const KitPlan &p)
     ImGui::SetNextItemWidth(width);
     ImGui::InputInt("to", &a->kit_to, 0, 0);
     ui_probe("kit_road_to");
-    ImGui::SameLine();
-    help_marker("Click the road in the plan to pick a node, Shift+click to stretch the pick to another. A stretch of 5 nodes or more has a round handle in its middle: "
-                "drag it to reshape the road; the stretch's ends stay where they are and no node is added. Repeat puts a second copy of the picked segments after them (press it again for one more) and Cut takes "
-                "them out: the road after them moves to the join. Drive from here runs a time trial from the stretch's first node, with the car of the Drive dialog. The plan keeps the road's own nodes: red is cut, violet repeated, the thin line the road that will be built. What is typed below goes to every node of the stretch. A changed road "
-                "starts the track's records anew.\nWall kind 0 is an open wall in a crash. Ground is what is past the shoulder. Road property: 4 a roof (tunnel), "
-                "5 an open wall, 7, 9, 12 and 13 closed in. The plan marks a road's own roof in brown, a tunnel of the light file in blue.\n"
-                "Fence and speeds are of segments of 4 nodes: a pick changes every segment it touches. A fence is 0 none or 1 there, low or tall for both sides, with one of "
-                "32 pictures. Speeds are the computer drivers'.");
     a->kit_from = std::min(std::max(a->kit_from, 0), p.nodes - 1);
     a->kit_to = std::min(std::max(a->kit_to, a->kit_from), p.nodes - 1);
-    ImGui::BeginDisabled(p.circuit != 0);   // a circuit's ring is a power of two segments
-    if (ImGui::Button("Repeat stretch")) app_kit_reshape_splice(a, 1);
-    ui_probe("kit_road_repeat");
-    ImGui::SameLine();
-    if (ImGui::Button("Cut stretch")) app_kit_reshape_splice(a, -1);
-    ui_probe("kit_road_cut");
-    ImGui::EndDisabled();
-    ImGui::SameLine();
+}
+
+void drive_button(App *a)
+{
     if (car_race_busy(&a->race)) {
         if (ImGui::Button("Stop drive")) app_race_stop(a);
         ui_probe("kit_road_drive_stop");
@@ -293,13 +278,44 @@ void stretch_rows(App *a, const KitPlan &p)
         ui_probe("kit_road_drive");
         ImGui::EndDisabled();
     }
+}
+
+// the Layout step's: Repeat, Cut and taking them away
+void splice_buttons(App *a, const KitPlan &p)
+{
+    ImGui::BeginDisabled(p.circuit != 0);   // a circuit's ring is a power of two segments
+    if (ImGui::Button("Repeat stretch")) app_kit_reshape_splice(a, 1);
+    ui_probe("kit_road_repeat");
+    ImGui::SameLine();
+    if (ImGui::Button("Cut stretch")) app_kit_reshape_splice(a, -1);
+    ui_probe("kit_road_cut");
+    ImGui::EndDisabled();
     bool spliced = false;
     for (int i = 0; i < p.splices; ++i) spliced = spliced || kit_reshape_touches(&p.splice[i], a->kit_from, a->kit_to) != 0;
     if (spliced) {
-        ImGui::SameLine();
         if (ImGui::Button("Take cut or repeat away")) app_kit_reshape_splice(a, 0);
         ui_probe("kit_road_unsplice");
     }
+    if (p.circuit != 0) ImGui::TextDisabled("A circuit's road cannot be cut or lengthened.");
+    if (p.splices > 0) ImGui::Text("Built road  %d nodes (%d before cuts and repeats)", p.built_nodes, p.nodes);
+}
+
+void stretch_rows(App *a, const KitPlan &p)
+{
+    static const char *const LABEL[KIT_ROAD_TEXTURE] = { "Left wall (m)", "Right wall (m)", "Left shoulder (m)", "Right shoulder (m)", "Left lanes", "Right lanes",
+                                                        "Left wall kind", "Right wall kind", "Left ground", "Right ground", "Road property",
+                                                        "Left fence", "Right fence", "Low fence", "Fence picture", "Speed limit (m/s)", "Chase speed (m/s)", "Speed cap (m/s)" };
+    const float width = ImGui::GetFontSize() * 5;
+    stretch_ends(a, p, width);
+    ImGui::SameLine();
+    help_marker("Click the road in the plan to pick a node, Shift+click to stretch the pick to another. Drive from here runs a time trial from the stretch's first node, with the car of the Drive dialog. "
+                "The road's shape is changed on the Layout step, and the plan keeps the road's own nodes: red is cut, violet repeated, the thin line the road that will be built. What is typed below goes to every node of the stretch. A changed road "
+                "starts the track's records anew.\nWall kind 0 is an open wall in a crash. Ground is what is past the shoulder. Road property: 4 a roof (tunnel), "
+                "5 an open wall, 7, 9, 12 and 13 closed in. The plan marks a road's own roof in brown, a tunnel of the light file in blue.\n"
+                "Fence and speeds are of segments of 4 nodes: a pick changes every segment it touches. A fence is 0 none or 1 there, low or tall for both sides, with one of "
+                "32 pictures. Speeds are the computer drivers'.");
+    ImGui::SameLine();
+    drive_button(a);
     if (a->kit_info.looks_like[0] != '\0') {
         ImGui::SameLine();   // on the row above where it fits: a row of its own pushes the plan out of the smallest window
         if (ImGui::GetContentRegionAvail().x < ImGui::CalcTextSize("A/B with the original").x + ImGui::GetStyle().FramePadding.x * 2) ImGui::NewLine();
@@ -309,7 +325,6 @@ void stretch_rows(App *a, const KitPlan &p)
         if (ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled)) ImGui::SetTooltip("The game's photo of this track and of the CD's at this node: Space flips between them.");
         ImGui::EndDisabled();
     }
-    if (p.circuit != 0) ImGui::TextDisabled("A circuit's road cannot be cut or lengthened.");
     if (p.splices > 0) ImGui::Text("Built road  %d nodes (%d before cuts and repeats)", p.built_nodes, p.nodes);
     for (int f = 0; f < KIT_ROAD_TEXTURE; ++f) {
         if (f % 4 != 0) ImGui::SameLine();
@@ -319,6 +334,29 @@ void stretch_rows(App *a, const KitPlan &p)
     }
     texture_rows(a, p, width);
     terrain_rows(a, p);
+}
+
+// Drive from here and the live view start at the picked node
+void follow_pick(App *a, const KitPlan &p)
+{
+    static RoadReshapeList cuts;
+    cuts.splice_count = std::min(p.splices, (int)ROAD_SPLICE_MAX);
+    std::copy(p.splice, p.splice + cuts.splice_count, cuts.splice);
+    unsigned built;
+    a->live_along = (int)kit_reshape_built_node(&cuts, (unsigned)a->kit_from, (unsigned)p.nodes, &built);
+}
+
+// the Layout step: point `i` picked, its node the picked one; with Shift the stretch grows to it
+void select_point(App *a, int i, bool grow)
+{
+    const KitPoints *points = a->kit_points;
+    const KitPlan *p = a->kit_plan;
+    if (points == NULL || p == NULL || i < 0 || i >= points->count) return;
+    const int node = points->node[i];
+    a->kit_point_sel = i;
+    a->kit_to = grow ? std::max(a->kit_to, node) : node;
+    a->kit_from = grow ? std::min(a->kit_from, node) : node;
+    follow_pick(a, *p);
 }
 
 // a click in the plan picks the nearest node within reach; with Shift the pick grows to it
@@ -335,6 +373,8 @@ void pick_node(App *a, const KitPlan &p, const View &v, ImVec2 origin, ImVec2 mo
     if (best < 0) return;
     if (grow) a->kit_from = std::min(a->kit_from, best), a->kit_to = std::max(a->kit_to, best);
     else a->kit_from = a->kit_to = best;
+    a->kit_point_sel = -1;
+    follow_pick(a, p);
 }
 
 // the Edges and scenery step's mouse in the plan: an object is picked by pressing on it and moves with a drag; a click elsewhere places one, when asked to.
@@ -435,7 +475,7 @@ bool point_handles(App *a, const KitPlan &p, const View &v, ImVec2 origin, ImDra
             const float dx = at.x - io.MousePos.x, dy = at.y - io.MousePos.y, d = dx * dx + dy * dy;
             if (d <= reach) held = i, reach = d;
         }
-        if (held >= 0) a->kit_point_sel = held, from_x = x, from_z = z;
+        if (held >= 0) select_point(a, held, io.KeyShift), from_x = x, from_z = z;
     }
     const bool holding = held >= 0;
     const bool movable = holding && kit_points_movable(points, held);
@@ -448,12 +488,14 @@ bool point_handles(App *a, const KitPlan &p, const View &v, ImVec2 origin, ImDra
     }
     if (dragged) {
         const RoadReshape shown = { points->node[held - 1], points->node[held], points->node[held + 1], x - from_x, z - from_z, 0, 0, 0 };
-        ImVec2 before;
+        double bx = 0, bz = 0, cx = 0, cz = 0;
         for (int i = shown.first; i <= shown.last && i < p.nodes; ++i) {
-            const double w = road_reshape_weight(&shown, i);
-            const ImVec2 now = screen(p.centre[i].x + w * shown.dx, p.centre[i].z + w * shown.dz);
-            if (i > shown.first) list->AddLine(before, now, PLAN_PICKED, 2.0f);
-            before = now;
+            const double w = road_reshape_weight(&shown, i), nx = p.centre[i].x + w * shown.dx, nz = p.centre[i].z + w * shown.dz;
+            if (i > shown.first) {
+                const int limit = i > shown.first + 1 ? kit_road_limit(bx, bz, cx, cz, nx, nz) : KIT_ROAD_EASY;
+                list->AddLine(screen(cx, cz), screen(nx, nz), limit == KIT_ROAD_LIMIT ? PLAN_CUT : limit == KIT_ROAD_TIGHT ? PLAN_TIGHT : PLAN_PICKED, 2.0f);
+            }
+            bx = cx, bz = cz, cx = nx, cz = nz;
         }
     }
     for (int i = 0; i < points->count; ++i) {
@@ -490,8 +532,8 @@ void plan_view(App *a)
     }
     const bool objects = std::strcmp(step_nav_active(a), "Edges and scenery") == 0;
     const bool layout = std::strcmp(step_nav_active(a), "Layout") == 0;
-    const bool stretch = !objects && !layout;
-    if (stretch) stretch_rows(a, *p);
+    const bool card = !objects && !layout;
+    if (card) stretch_rows(a, *p);
     const ImVec2 origin = ImGui::GetCursorScreenPos();
     ImVec2 size = ImGui::GetContentRegionAvail();
     if (size.x < 1) return;   // no height left is a scroll, not no plan
@@ -520,7 +562,7 @@ void plan_view(App *a)
     ImGui::SetItemKeyOwner(ImGuiKey_MouseWheelY);   // over the plan the wheel zooms; the window under it does not scroll
     if (ImGui::IsItemHovered() && io.MouseWheel != 0)   // about the middle of the view
         a->kit_view_moved = 1, v.scale = std::min(std::max(v.scale * std::pow(VIEW_ZOOM_STEP, (double)io.MouseWheel), (double)KIT_PLAN_SCALE_MIN), (double)VIEW_SCALE_MAX);
-    if (stretch && !reshaping && ImGui::IsItemDeactivated() && io.MouseDragMaxDistanceSqr[0] < 16) pick_node(a, *p, v, origin, io.MousePos, io.KeyShift);
+    if (!objects && !reshaping && !pointing && ImGui::IsItemDeactivated() && io.MouseDragMaxDistanceSqr[0] < 16) pick_node(a, *p, v, origin, io.MousePos, io.KeyShift);
     const float half = std::min(std::max((float)v.scale * 1.5f, 1.0f), 3.0f);   // a mark is small when the whole stage is in view: the road stays readable
     for (int i = 0; i < p->marks; ++i) {
         double x, y;
@@ -546,7 +588,7 @@ void plan_view(App *a)
         plan_line(list, v, origin, p->centre + from, std::min(count + 1, p->nodes - from), false, c.nodes < 0 ? PLAN_CUT : PLAN_REPEATED, 4);
     }
     for (int i = 0; i < p->nodes; ++i) {   // the edited stretches, then the picked one over them
-        const bool picked = stretch && i >= a->kit_from && i <= a->kit_to;
+        const bool picked = !objects && i >= a->kit_from && i <= a->kit_to;
         if (!picked && !p->changed[i]) continue;
         double x0, y0, x1, y1;
         const int next = i + 1 < p->nodes ? i + 1 : (p->circuit ? 0 : i);
@@ -564,8 +606,14 @@ void plan_view(App *a)
         ui_probe_rect("kit_mark", at.x - 8, at.y - 8, 16, 16);
         if (holding && ImGui::IsMouseDragging(ImGuiMouseButton_Left)) list->AddCircleFilled(io.MousePos, 4, PLAN_PICKED);
     }
-    if (stretch) reshaping = reshape_handle(a, *p, v, origin, list) || (reshaping && ImGui::IsItemDeactivated());
-    if (layout) pointing = point_handles(a, *p, v, origin, list);
+    if (layout) {
+        for (int i = 1; i + 1 < p->nodes; ++i) {   // where the road is near what a move refuses
+            const int limit = kit_road_limit(p->centre[i - 1].x, p->centre[i - 1].z, p->centre[i].x, p->centre[i].z, p->centre[i + 1].x, p->centre[i + 1].z);
+            if (limit != KIT_ROAD_EASY) plan_line(list, v, origin, p->centre + i - 1, 3, false, limit == KIT_ROAD_LIMIT ? PLAN_CUT : PLAN_TIGHT, 2);
+        }
+        pointing = point_handles(a, *p, v, origin, list);
+        if (!pointing) reshaping = reshape_handle(a, *p, v, origin, list) || (reshaping && ImGui::IsItemDeactivated());
+    }
     char text[128];
     std::snprintf(text, sizeof text, "%d nodes, %d scenery objects. Drag to move, wheel to zoom.%s", p->nodes, p->marks, v.turned ? " North is to the right." : "");
     list->AddText(ImVec2(origin.x + 8, origin.y + 8), PLAN_EDGE, text);
@@ -702,6 +750,27 @@ void point_buttons(App *a)
     ImGui::EndDisabled();
 }
 
+// the point's x and z in metres, typed: the road follows as with a drag
+void point_place(App *a, int sel)
+{
+    static double value[2];
+    static bool typing[2];
+    const KitPlan *p = a->kit_plan;
+    const int node = a->kit_points->node[sel];
+    if (p == NULL || node >= p->nodes) return;
+    const double now[2] = { p->centre[node].x, p->centre[node].z };
+    ImGui::BeginDisabled(!kit_points_movable(a->kit_points, sel));
+    for (int k = 0; k < 2; ++k) {
+        if (!typing[k]) value[k] = now[k];
+        ImGui::SetNextItemWidth(ImGui::GetFontSize() * 7);
+        ImGui::InputDouble(k == 0 ? "x (m)" : "z (m)", &value[k], 0, 0, "%.2f", ImGuiInputTextFlags_AutoSelectAll);
+        ui_probe(k == 0 ? "kit_point_x" : "kit_point_z");
+        typing[k] = ImGui::IsItemActive();
+        if (ImGui::IsItemDeactivatedAfterEdit()) app_kit_point_move(a, sel, k == 0 ? value[0] - now[0] : 0, k == 1 ? value[1] - now[1] : 0);
+    }
+    ImGui::EndDisabled();
+}
+
 void point_keys(App *a)
 {
     if (!ImGui::IsWindowFocused() || ImGui::GetIO().WantTextInput) return;
@@ -753,7 +822,7 @@ void kit_layout_panels(App *a, bool view, bool list, bool point)
                     std::snprintf(probe, sizeof probe, "kit_point_%d", i);
                     ImGui::TableNextRow();
                     ImGui::TableNextColumn();
-                    if (ImGui::Selectable(label, i == a->kit_point_sel, ImGuiSelectableFlags_SpanAllColumns)) a->kit_point_sel = i;
+                    if (ImGui::Selectable(label, i == a->kit_point_sel, ImGuiSelectableFlags_SpanAllColumns)) select_point(a, i, ImGui::GetIO().KeyShift);
                     ui_probe(probe);
                     ImGui::TableNextColumn();
                     ImGui::Text("%d", points->node[i]);
@@ -772,7 +841,14 @@ void kit_layout_panels(App *a, bool view, bool list, bool point)
             else {
                 ImGui::Text("Point %d, road node %d", sel, points->node[sel]);
                 if (!kit_points_movable(points, sel)) ImGui::TextDisabled("The road's ends stay where they are.");
+                point_place(a, sel);
                 point_buttons(a);
+            }
+            if (a->kit_plan != NULL && a->kit_plan->nodes > 0) {   // the stretch: the round handle in the plan, Repeat, Cut
+                ImGui::SeparatorText("Stretch");
+                stretch_ends(a, *a->kit_plan, ImGui::GetFontSize() * 4);
+                splice_buttons(a, *a->kit_plan);
+                drive_button(a);
             }
             point_keys(a);
         }

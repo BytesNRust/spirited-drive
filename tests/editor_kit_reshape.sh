@@ -1,5 +1,5 @@
 #!/bin/sh
-# The road of a whole track reshaped in the plan, with no CD (tests/track_kit_fixture.sh): the module (test_editor_kit_reshape), then the Card step's
+# The road of a whole track reshaped in the plan, with no CD (tests/track_kit_fixture.sh): the module (test_editor_kit_reshape), then the Layout step's
 # handle dragged with the mouse, built, and undone.
 # usage: editor_kit_reshape.sh EDITOR STUDIO UNIT_TEST
 set -u
@@ -21,7 +21,7 @@ mkdir -p "$work/ws/tracks"
 rm -f "$kit/stage1/reshape.tsv"
 
 run() { perl -e 'alarm 120; exec @ARGV' "$editor" "$kit" --workspace "$work/ws" --user "$work/u" --cd "$data" --port-data "$port" --window 1280x800 --frames 6 --steps "$1" >"$work/log" 2>&1; }
-pick="ui-click:step_Card,patience:10,ui-at:kit_road_from,0.2,ui-text:4,key:Return,ui-click:kit_road_to,ui-text:44,key:Return"
+pick="ui-click:step_Layout,patience:10,ui-at:kit_road_from,0.2,ui-text:4,key:Return,ui-click:kit_road_to,ui-text:44,key:Return"
 
 run "$pick,ui-span:kit_reshape_handle,0.5,1.75,status" || fail "the drag: $(tail -5 "$work/log")"
 grep -q '^4	24	44	' "$kit/stage1/reshape.tsv" 2>/dev/null || fail "the drag wrote no line: $(cat "$kit/stage1/reshape.tsv" 2>&1) $(tail -3 "$work/log")"
@@ -32,7 +32,7 @@ rm -f "$kit/stage1/reshape.tsv"
 run "$pick,ui-span:kit_reshape_handle,0.5,1.75,undo,status" || fail "drag and Undo: $(tail -5 "$work/log")"
 grep -q '^4	24	44	' "$kit/stage1/reshape.tsv" 2>/dev/null && fail "Undo did not take the drag back: $(cat "$kit/stage1/reshape.tsv")"
 
-short="ui-click:step_Card,patience:10,ui-at:kit_road_from,0.2,ui-text:40,key:Return,ui-click:kit_road_to,ui-text:59,key:Return"
+short="ui-click:step_Layout,patience:10,ui-at:kit_road_from,0.2,ui-text:40,key:Return,ui-click:kit_road_to,ui-text:59,key:Return"
 rm -f "$kit/stage1/reshape.tsv"
 run "$short,patience:5,ui-click:kit_road_repeat,status" || fail "Repeat: $(tail -5 "$work/log")"
 grep -q '^insert	60	20' "$kit/stage1/reshape.tsv" 2>/dev/null || fail "Repeat wrote no line: $(cat "$kit/stage1/reshape.tsv" 2>&1) $(tail -3 "$work/log")"
@@ -65,6 +65,15 @@ rm -f "$kit/stage1/points.tsv"
 run "$layout,ui-click:kit_point_remove,status" || fail "Remove: $(tail -5 "$work/log")"
 grep -qx 48 "$kit/stage1/points.tsv" 2>/dev/null || fail "Remove wrote no points: $(cat "$kit/stage1/points.tsv" 2>&1) $(tail -3 "$work/log")"
 grep -qx 32 "$kit/stage1/points.tsv" && fail "the removed point stayed"
+
+
+# x and z typed in the Point window; a picked point is the node Drive from here and the live view start at; the stretch's tools are on Layout only
+rm -f "$kit/stage1/reshape.tsv" "$kit/stage1/points.tsv"
+run "$layout,ui-click:kit_point_x,ui-text:3,key:Return,patience:5,status" || fail "typed x: $(tail -5 "$work/log")"
+grep -q '^16	32	48	' "$kit/stage1/reshape.tsv" 2>/dev/null || fail "typed x wrote no line: $(cat "$kit/stage1/reshape.tsv" 2>&1) $(tail -3 "$work/log")"
+run "$layout,kit-road" || fail "pick: $(tail -5 "$work/log")"
+grep -q '^kit road: from 32 to 32' "$work/log" || fail "the picked point is not the picked node: $(grep '^kit road' "$work/log")"
+run "ui-click:step_Card,patience:10,ui-click:kit_road_repeat" && fail "Repeat is still on the Card step"
 
 [ "$failures" = 0 ] || exit 1
 echo ok

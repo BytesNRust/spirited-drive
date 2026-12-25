@@ -5,6 +5,7 @@
 #include "studio/fsio.h"
 #include "studio/track_kit.h"
 
+#include <math.h>
 #include <limits.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -135,4 +136,14 @@ int kit_points_remove(const char *kit, int stage, int i, KitRoadHistory *history
     memmove(&after.node[i], &after.node[i + 1], (size_t)(p.count - i - 1) * sizeof after.node[0]);
     --after.count;
     return keep(kit, stage, &p, &after, history, why, cap);
+}
+
+int kit_road_limit(double ax, double az, double bx, double bz, double cx, double cz)
+{
+    const double a = hypot(bx - ax, bz - az), b = hypot(cx - bx, cz - bz), c = hypot(cx - ax, cz - az);
+    if (a < 4.2 || a > 9.8 || b < 4.2 || b > 9.8) return KIT_ROAD_LIMIT;
+    const double twice = fabs((bx - ax) * (cz - az) - (bz - az) * (cx - ax));
+    if (twice < 1e-9) return KIT_ROAD_EASY;
+    const double radius = a * b * c / (2 * twice);
+    return radius < 23 ? KIT_ROAD_LIMIT : radius < 43 ? KIT_ROAD_TIGHT : KIT_ROAD_EASY;
 }

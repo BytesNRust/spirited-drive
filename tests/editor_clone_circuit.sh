@@ -26,7 +26,7 @@ other=$(unzip -Z1 "$shared" 2>/dev/null | grep -vE '^(mod\.ini|files\.ini)$|^(pa
 
 # a circuit's road cannot be cut or lengthened: Repeat and Cut are off, not an error after the press
 for button in kit_road_repeat kit_road_cut; do
-    run "open-ws:1,0,patience:30,ui-click:step_Card,patience:10,ui-at:kit_road_from,0.2,ui-text:40,key:Return,patience:5,ui-click:$button,patience:5,status" || fail "$button on a circuit: $(tail -5 "$work/log")"
+    run "open-ws:1,0,patience:30,ui-click:step_Layout,patience:10,ui-at:kit_road_from,0.2,ui-text:40,key:Return,patience:5,ui-click:$button,patience:5,status" || fail "$button on a circuit: $(tail -5 "$work/log")"
     grep -q '^status.*reshape' "$work/log" && fail "$button on a circuit was on: $(grep '^status' "$work/log")"
 done
 
