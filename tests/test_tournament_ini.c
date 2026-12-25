@@ -100,8 +100,30 @@ static void test_too_many_races(void)
     CHECK_EQ_INT(parse(text, &t), 0);
 }
 
+static void test_writes_what_it_reads(void)
+{
+    static const char *const files[] = {
+        "name=A\nrace=city\n",
+        "name=Night Cup\ncars=rx7,nsx,supra\norder=fixed\ncar_change=locked\nconditions=free\n"
+        "race=rusty time=night weather=rain laps=8 reverse\nrace=city mirror rally\n",
+    };
+    for (int i = 0; i < 2; i++) {
+        TournamentIni t, back;
+        CHECK_EQ_INT(parse(files[i], &t), 1);
+        char text[TOURNAMENT_MAX_SIZE];
+        const int size = tournament_ini_format(&t, text, sizeof text);
+        CHECK_EQ_INT(size, (int)strlen(files[i]));
+        CHECK(strcmp(text, files[i]) == 0);   /* the defaults are left out */
+        CHECK_EQ_INT(parse(text, &back), 1);
+        CHECK(memcmp(&back, &t, sizeof t) == 0);
+        CHECK_EQ_INT(tournament_ini_format(&t, text, (size_t)size), 0);   /* no room for the NUL: nothing */
+        CHECK_EQ_INT(text[0], '\0');
+    }
+}
+
 int main(void)
 {
+    test_writes_what_it_reads();
     test_reads_a_tournament();
     test_defaults();
     test_refuses();

@@ -45,6 +45,10 @@ typedef struct {
     TournamentRace race[TOURNAMENT_RACES_MAX];
 } TournamentIni;
 
+/* `t` as a file's text into `out`, NUL ended, the defaults left out; its size, or 0 and "" when `cap` bytes do not hold it. What it writes
+ * of a tournament tournament_ini_parse read, that reads back as it was */
+int tournament_ini_format(const TournamentIni *t, char *out, size_t cap);
+
 /* 1 and `out` filled when the file is good; 0, `out` cleared, with the reason in `why` (English, for the player) otherwise */
 int tournament_ini_parse(const uint8_t *text, size_t size, TournamentIni *out, char *why, size_t why_cap);
 
