@@ -168,8 +168,67 @@ static void test_create(void)
     rmdir(root);
 }
 
+/* a dash_mask.png of the player's at dir/file, then the PSD made over it */
+static void create_over(const uint8_t *png, size_t png_len, int sampled)
+{
+    char root[] = "/tmp/dash_psd_XXXXXX";
+    CHECK(mkdtemp(root) != NULL);
+    char gen[256], mask[300], manifest[300], psd[300], sub[300];
+    snprintf(sub, sizeof sub, "%s/art-generated", root);
+    mkdir(sub, 0755);
+    snprintf(gen, sizeof gen, "%s/art-generated/dash_masks", root);
+    mkdir(gen, 0755);
+    snprintf(mask, sizeof mask, "%s/dash_mask.png", gen);
+    snprintf(manifest, sizeof manifest, "%s/art-generated/.generated.tsv", root);
+    snprintf(psd, sizeof psd, "%s/art-source/masks/dash.psd", root);
+    FILE *f = fopen(mask, "wb");
+    CHECK(f != NULL && fwrite(png, 1, png_len, f) == png_len && fclose(f) == 0);
+    size_t bank_len = 0, len = 0;
+    uint8_t *bank = bank_of(&bank_len);
+    char why[200] = "";
+    CHECK_EQ_INT(dash_psd_create(root, bank, bank_len, manifest, why, sizeof why), 1);
+    Manifest m;
+    const int loaded = manifest_load(manifest, &m);
+    if (sampled) {
+        CHECK(loaded && manifest_state(&m, gen, "dash_mask.png") == GEN_OK);
+        static uint8_t file[8 * 1024 * 1024];
+        f = fopen(psd, "rb");
+        len = f != NULL ? fread(file, 1, sizeof file, f) : 0;
+        if (f != NULL) fclose(f);
+        uint8_t *c = classes_of(file, len);
+        if (c != NULL) {   /* left half lit, right half the dash's art; no dials over the player's own */
+            CHECK_EQ_INT(c[10 * W + 10], 255);
+            CHECK_EQ_INT(c[10 * W + 630], 64);
+            CHECK_EQ_INT(c[(TACH_Y + TACH_H / 2) * W + TACH_X + TACH_W / 2], 255);
+        }
+        free(c);
+    } else
+        CHECK(!loaded || manifest_state(&m, gen, "dash_mask.png") != GEN_OK);   /* not in the PSD: a conversion must not take it for Studio's own */
+    free(bank);
+    unlink(psd), unlink(mask), unlink(manifest), rmdir(gen);
+    snprintf(sub, sizeof sub, "%s/art-generated", root), rmdir(sub);
+    snprintf(sub, sizeof sub, "%s/art-source/masks", root), rmdir(sub);
+    snprintf(sub, sizeof sub, "%s/art-source", root), rmdir(sub);
+    rmdir(root);
+}
+
+/* the game scales a mask of any size: so does the PSD */
+static void test_mask_of_another_size(void)
+{
+    enum { SW = 64, SH = 48 };
+    static uint8_t small[SW * SH];
+    for (int i = 0; i < SW * SH; i++) small[i] = i % SW < SW / 2 ? 255 : 64;
+    uint8_t *png = NULL;
+    size_t png_len = 0;
+    CHECK_EQ_INT(dash_png_write(small, SW, SH, &png, &png_len), 1);
+    create_over(png, png_len, 1);
+    free(png);
+    create_over((const uint8_t *)"not a picture", 13, 0);
+}
+
 int main(void)
 {
+    test_mask_of_another_size();
     test_dials();
     test_mask_kept();
     test_palette_after_the_screen();
