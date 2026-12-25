@@ -120,5 +120,21 @@ int main(void)
     test_redraw_restarts_the_lever_only_in_gear_lever();
     test_m_toggles_map_and_chosen_mode();
     test_extras_key_round_trip();
+    {   /* a gear gate that is the dash under it (a car with no lever) has no box; one pixel apart and it is that pixel */
+        static uint8_t art[640 * 480], gate[0x10 + 20 * 10];
+        const LayerRect map = { 518, 304, 634, 446 };
+        LayerRect box = { 0, 0, 0, 0 };
+        gate[4] = 20, gate[6] = 10;
+        gate[0xc] = 0x26, gate[0xd] = 2, gate[0xe] = 0x6c, gate[0xf] = 1;   /* at 550, 364 */
+        for (int y = 0; y < 10; y++)
+            for (int x = 0; x < 20; x++) gate[0x10 + y * 20 + x] = art[(364 + y) * 640 + 550 + x] = (uint8_t)(x + y);
+        CHECK_EQ_INT(dash_box_gate_rect(gate, art, &map, &box), 0);
+        gate[0x10 + 3 * 20 + 7] = 200;
+        CHECK_EQ_INT(dash_box_gate_rect(gate, art, &map, &box), 1);
+        CHECK_EQ_INT(box.left, 557);
+        CHECK_EQ_INT(box.top, 367);
+        CHECK_EQ_INT(box.right, 558);
+        CHECK_EQ_INT(box.bottom, 368);
+    }
     return TEST_REPORT();
 }

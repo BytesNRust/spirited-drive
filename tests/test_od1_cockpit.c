@@ -38,13 +38,13 @@ static void makes_files_the_game_takes(void)
         size_t n = 0;
         CHECK_EQ_INT(shpi_describe(c.fsh, c.fsh_size, e, 64, &n, &err), 1);
         const ShpiDescEntry *dash = named(e, n, "dash"), *sped = named(e, n, "sped"), *wheel = named(e, n, "wr45"), *lit = named(e, n, "smlt");
-        CHECK(dash != NULL && sped != NULL && wheel != NULL && lit != NULL && named(e, n, "nob1") == NULL && named(e, n, "lth1") != NULL);
+        CHECK(dash != NULL && sped != NULL && wheel != NULL && lit != NULL && named(e, n, "nob1") == NULL && named(e, n, "lth1") == NULL);   /* the disc has no gear stick: none */
         if (dash == NULL || sped == NULL || wheel == NULL || lit == NULL) break;
         CHECK_EQ_INT(dash->data[100], 0xFF);                                        /* the road shows above */
         CHECK(dash->data[SCREEN_W * SCREEN_H - 1] < 48);                            /* the board's colours are the first 48 */
         CHECK(lit->data[0] < 48);                                                   /* a donor's colour of those is found again */
         CHECK_EQ_INT(lit->data[1], 100);                                            /* and one past them is the donor's still */
-        CHECK_EQ_INT(sped->tail[4], kmh ? 16 : 20);                                 /* the marks, then the centre */
+        CHECK_EQ_INT(sped->tail[4], 30);                                            /* the marks the format holds, then the centre */
         od1_cockpit_free(&c);
     }
     free(d);

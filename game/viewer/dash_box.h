@@ -4,6 +4,7 @@
 #define TNFS_DASH_BOX_H
 
 #include "game/sys/port_extras.h"
+#include "game/viewer/layer_compose.h"
 
 #include <stdint.h>
 
@@ -23,5 +24,10 @@ int dash_box_shown(DashBox mode, int use_parts, int32_t gate_state, int in_car);
  * is drawn only when its state changes, over a dash the redraw has just painted clean, so in Gear lever the state starts
  * again from 0 and the next frame draws the lever. The other modes keep the exe's (the gate there is a moment's). */
 int32_t dash_box_gate_state_after_redraw(DashBox mode, int32_t gate_state);
+
+/* The gear gate's real rectangle in the 640: the gate shape is the dash round the lever picture, so its box is the rows
+ * and columns where it differs from the dash art under it (`art`, the 640 x 480 layer). 0 when nothing differs: a car
+ * with no lever has no box to lay apart. A shape that is not on the screen gives the whole `map` box. */
+int dash_box_gate_rect(const uint8_t *gate, const uint8_t *art, const LayerRect *map, LayerRect *rect);
 
 #endif

@@ -10,7 +10,7 @@
 #include <stdlib.h>
 #include <string.h>
 
-enum { SCREEN_W = 640, SCREEN_H = 480 };
+enum { SCREEN_W = 640, SCREEN_H = 480, GATE_X = 500, GATE_Y = 400 };
 
 /* a points record: its header, the count, then the places */
 static inline size_t points_record(uint8_t *at, int count)
@@ -36,6 +36,7 @@ static inline uint8_t *donor_bank(size_t *size)
     e[0].type = 0x22, e[0].width = 256, e[0].height = 3, e[0].data = pal;
     e[1].width = SCREEN_W, e[1].height = SCREEN_H, e[1].data = screen, e[1].tail = dash_pts, e[1].tail_len = points_record(dash_pts, 10);
     e[2].tail = gate_pts, e[2].tail_len = points_record(gate_pts, 9);
+    for (int i = 2; i <= 3; i++) e[i].misc[2] = GATE_X, e[i].misc[3] = GATE_Y;   /* the lever's place and the patch that puts it back */
     uint8_t *out = NULL;
     ExchangeError err = { { 0 } };
     CHECK_EQ_INT(shpi_build(e, 9, &out, size, &err), 1);
