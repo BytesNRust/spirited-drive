@@ -129,5 +129,5 @@ int main(void)
     the_file_keeps_them();
     the_police_looks_still_read_before_it();
     a_mark_keeps_every_cars_place();
-    TEST_REPORT();
+    return TEST_REPORT();
 }
