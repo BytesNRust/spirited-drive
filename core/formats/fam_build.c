@@ -4,6 +4,7 @@
 #include "formats/fam_spec.h"
 
 #include "formats/chunk.h"
+#include "formats/fsh.h"
 #include "formats/limits.h"
 #include "formats/shpi_build.h"
 
@@ -359,6 +360,65 @@ static Blob view(const Chunk *c)
     return (Blob){ (uint8_t *)c->data, c->kind == CHUNK_KIND_ABSENT ? 0 : c->size };
 }
 
+/* the palette the stage is painted with (its first terrain bank's "!pal", 6-bit); 0 when the file has none */
+static int painted_with(const Chunk *root, uint8_t palette6[FAM_PALETTE_BYTES])
+{
+    Chunk terrain, bank;
+    Fsh fsh;
+    FshEntry pal;
+    uint32_t i;
+    uint8_t rgb[FAM_PALETTE_BYTES];
+    if (chunk_child(root, FAM_CHILD_TERRAIN, &terrain) != CHUNK_OK || chunk_child(&terrain, 0, &bank) != CHUNK_OK || chunk_bitmaps(&bank, &fsh) != FSH_OK
+        || fsh_find(&fsh, "!pal", &i) != FSH_OK || fsh_entry(&fsh, i, &pal) != FSH_OK || fsh_palette_rgb(&pal, rgb) != FSH_OK)
+        return 0;
+    for (int k = 0; k < FAM_PALETTE_BYTES; ++k) palette6[k] = rgb[k] >> 2;
+    return 1;
+}
+
+/* The game paints a model with the stage's palette, whatever its own bank says (a CD object's bank says the stage's): *pair again, its pictures' pixels
+ * and "!PAL" told in `stage6`, malloc'd into *out; *out stays NULL for a bank that cannot be read or says these colours already. 0 with why in `err`. */
+static int in_stage_colours(const Chunk *mesh, const Chunk *bank, const uint8_t stage6[FAM_PALETTE_BYTES], Blob *out, ExchangeError *err)
+{
+    enum { ENTRIES = 65 };
+    ShpiDescEntry e[ENTRIES];
+    uint8_t *made[ENTRIES] = { 0 };
+    size_t n = 0;
+    ShpiHead head;
+    ExchangeError unread = { { 0 } };
+    if (!shpi_describe(bank->data, bank->size, e, ENTRIES, &n, &unread) || !shpi_describe_head(bank->data, bank->size, &head)) return 1;
+    size_t pal = 0;
+    while (pal < n && memcmp(e[pal].name, "!PAL", 4) != 0 && memcmp(e[pal].name, "!pal", 4) != 0) ++pal;
+    if (pal == n) return 1;
+    uint8_t to[FAM_PALETTE_COLOURS];
+    int same = 1;
+    for (int i = 0; i < FAM_PALETTE_COLOURS; ++i) {
+        uint8_t own[3];
+        for (int c = 0; c < 3; ++c) own[c] = (uint8_t)(e[pal].type == PALETTE_TYPE ? e[pal].data[3 * i + c] << 2 : e[pal].data[3 * i + c]);
+        to[i] = i == FAM_TRANSPARENT ? FAM_TRANSPARENT : fam_palette_index(stage6, own[0], own[1], own[2]);
+        for (int c = 0; c < 3; ++c) same &= own[c] >> 2 == stage6[3 * i + c];
+    }
+    if (same) return 1;
+    int ok = 1;
+    for (size_t k = 0; ok && k < n; ++k) {
+        if (k == pal || e[k].type != BITMAP_TYPE) continue;
+        const size_t pixels = (size_t)e[k].width * e[k].height;
+        ok = (made[k] = malloc(pixels)) != NULL;
+        for (size_t i = 0; ok && i < pixels; ++i) made[k][i] = to[e[k].data[i]];
+        if (ok) e[k].data = made[k];
+    }
+    e[pal].data = stage6, e[pal].type = PALETTE_TYPE;
+    Blob banked = { NULL, 0 };
+    if (!ok) exchange_fail(err, "out of memory");
+    ok = ok && shpi_build_head(&head, e, n, &banked.data, &banked.len, err);
+    if (ok) {
+        const Blob parts[2] = { view(mesh), banked };
+        ok = table_build(parts, 2, out, err);
+    }
+    blob_free(&banked);
+    for (size_t k = 0; k < n; ++k) free(made[k]);
+    return ok;
+}
+
 int fam_object_add(const uint8_t *fam, size_t len, const uint8_t *pair, size_t pair_len, uint8_t **out, size_t *out_len, ExchangeError *err)
 {
     *out = NULL, *out_len = 0;
@@ -375,13 +435,24 @@ int fam_object_add(const uint8_t *fam, size_t len, const uint8_t *pair, size_t p
         if (chunk_child(&objects, i, &one) != CHUNK_OK) return exchange_fail(err, "scenery object %u cannot be read", i), 0;
         object[i] = view(&one);
     }
-    object[objects.count] = (Blob){ (uint8_t *)pair, pair_len };
+    uint8_t stage6[FAM_PALETTE_BYTES];
+    Chunk whole, mesh, bank;
+    Blob told = { NULL, 0 };
+    if (painted_with(&root, stage6) && chunk_open(&whole, pair, pair_len) == CHUNK_OK && chunk_child(&whole, 0, &mesh) == CHUNK_OK &&
+        chunk_child(&whole, 1, &bank) == CHUNK_OK && !in_stage_colours(&mesh, &bank, stage6, &told, err))
+        return 0;
+    object[objects.count] = told.data != NULL ? told : (Blob){ (uint8_t *)pair, pair_len };
     for (uint32_t i = 0; i < FAM_CHILD_OBJECTS; i++) {
-        if (chunk_child(&root, i, &one) != CHUNK_OK) return exchange_fail(err, "not a track's art file (FAM)"), 0;
+        if (chunk_child(&root, i, &one) != CHUNK_OK) {
+            blob_free(&told);
+            return exchange_fail(err, "not a track's art file (FAM)"), 0;
+        }
         child[i] = view(&one);
     }
     Blob table = { NULL, 0 }, made = { NULL, 0 };
-    if (!table_build(object, objects.count + 1u, &table, err)) return 0;
+    const int tabled = table_build(object, objects.count + 1u, &table, err);
+    blob_free(&told);
+    if (!tabled) return 0;
     child[FAM_CHILD_OBJECTS] = table;
     const int ok = table_build(child, FAM_CHILDREN, &made, err) && check_size(made.len, err);
     blob_free(&table);

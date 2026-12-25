@@ -3,6 +3,8 @@
  * argument, the terrain's variants have the CD's sizes. */
 #include "formats/chunk.h"
 #include "formats/fam_build.h"
+#include "formats/fam_image.h"
+#include "formats/nfs2_place.h"
 #include "formats/track_template.h"
 #include "formats/tri.h"
 #include "formats/fsh.h"
@@ -239,6 +241,45 @@ static void test_objects(const Stage *s, const uint8_t *plain, size_t plain_len)
     CHECK_EQ_INT(fam_object_add(now, now_len, second, PAIR, &more, &more_len, &err), 0);
     CHECK(strstr(err.message, "64") != NULL && more == NULL);
     free(full), free(with);
+}
+
+static int red_picture(void *context, unsigned index, FamPicture *out)
+{
+    static uint8_t rgba[16 * 16 * 4];
+    (void)context, (void)index;
+    for (int i = 0; i < 16 * 16; ++i) rgba[4 * i] = 240, rgba[4 * i + 1] = 30, rgba[4 * i + 2] = 20, rgba[4 * i + 3] = i ? 255 : 0;
+    *out = (FamPicture){ 16, 16, rgba };
+    return 1;
+}
+
+/* the game paints a model with the stage's palette, not the bank's own: an added object's pictures are told in the stage's colours */
+static void test_an_added_object_takes_the_stage_colours(const uint8_t *plain, size_t plain_len)
+{
+    static float panel[4][3] = { { -2, 5, 0 }, { 2, 5, 0 }, { 2, 3, 0 }, { -2, 3, 0 } };
+    Nfs2Polygon polygon = { 0, NFS2_NO_BACK, { 0, 1, 2, 3 }, 0 };
+    const Nfs2Shape shape = { panel, &polygon, 4, 1 };
+    uint8_t *pair = NULL, *file = NULL;
+    size_t pair_len = 0, len = 0;
+    ExchangeError err = { { 0 } };
+    CHECK(nfs2_object_pair(&shape, red_picture, NULL, &pair, &pair_len, &err));
+    CHECK(pair != NULL && fam_object_add(plain, plain_len, pair, pair_len, &file, &len, &err));
+    Chunk root, objects, one, bank, terrain, first;
+    Fsh mine, stage;
+    FshEntry my_palette, stage_palette, picture;
+    const int ok = file != NULL && chunk_open(&root, file, len) == CHUNK_OK && chunk_child(&root, FAM_CHILD_OBJECTS, &objects) == CHUNK_OK &&
+                   chunk_child(&objects, 0, &one) == CHUNK_OK && chunk_child(&one, 1, &bank) == CHUNK_OK && bank_open(&bank, &mine) &&
+                   chunk_child(&root, FAM_CHILD_TERRAIN, &terrain) == CHUNK_OK && chunk_child(&terrain, 0, &first) == CHUNK_OK && bank_open(&first, &stage) &&
+                   find_entry(&mine, "!PAL", &my_palette) && find_entry(&stage, "!pal", &stage_palette) && fsh_entry(&mine, 1, &picture) == FSH_OK;
+    CHECK(ok);
+    if (ok) {
+        uint8_t rgb[768];
+        CHECK(memcmp(my_palette.payload, stage_palette.payload, 768) == 0 && fsh_palette_rgb(&stage_palette, rgb) == FSH_OK);
+        uint8_t palette6[768];
+        for (int i = 0; i < 768; ++i) palette6[i] = stage_palette.payload[i];
+        const uint8_t red = fam_palette_index(palette6, 240, 30, 20);
+        CHECK(picture.payload[0] == FAM_TRANSPARENT && picture.payload[1] == red && picture.payload[picture.payload_size - 1] == red);
+    }
+    free(pair), free(file);
 }
 
 static uint8_t *read_file(const char *path, size_t *len)
@@ -622,6 +663,7 @@ int main(int argc, char **argv)
     test_filler_bank(&stage);
     test_fence_slots(&stage);
     test_objects(&stage, file, len);
+    test_an_added_object_takes_the_stage_colours(file, len);
     if (argc > 1) test_ladder_matches_cd(file, len, argv[1]);
     free(file);
     return TEST_REPORT();
