@@ -26,7 +26,7 @@ enum {
     MODELS_MOST = 64,   /* PIECE.OBJECTS */
     FENCE_BANK = 10, BANKS_FENCED = FENCE_BANK + 2,   /* the fence byte's slots 0..3 are bank 10's C and bank 11's A, B, C */
     BILLBOARDS_MOST = 24, BILLBOARD_SIDE = 64,
-    LINES = 10, PAINTED_MOST = 512, LAID_WIDTH = 128, LAID_HEIGHT = 256, REPEATS_MOST = 8,   /* NFS III's lane marks "lin0".."lin9"; the ground's pictures made with them */
+    LINES = 10, PAINTED_MOST = 512, LAID_WIDTH = 64, LAID_HEIGHT = 128, REPEATS_MOST = 8, SAME_TONE = 24,   /* NFS III's lane marks "lin0".."lin9"; the ground's pictures made with them */
     LINE_PICTURE = 0x7d,   /* 32 bits a pixel: blue, green, red, alpha */
     /* the sky: the .QFS's first pictures are the horizon, half a turn from left to right */
     SKY_PIECES = 8, SKY_PIECE_WIDTH = 128, SKY_WIDTH = SKY_PIECES * SKY_PIECE_WIDTH, SKY_HEIGHT = 256,
@@ -189,11 +189,15 @@ static int line_row(const Line *l, uint32_t row)
     return 0;
 }
 
+/* whether two asphalts are one to the eye */
+static int near_colour(const int a[3], const int b[3]) { return abs(a[0] - b[0]) <= SAME_TONE && abs(a[1] - b[1]) <= SAME_TONE && abs(a[2] - b[2]) <= SAME_TONE; }
+
 static unsigned ground_marked(void *context, unsigned under, const uint8_t paint[TRACK_DRESS_ACROSS])
 {
     Nfs2Dress *d = context;
+    const int *mean = picture_of(d, under)->mean;
     for (int i = 0; i < d->painted_count; ++i)
-        if (d->painted[i].under == under && memcmp(d->painted[i].paint, paint, TRACK_DRESS_ACROSS) == 0) return (unsigned)(d->number_count + i);
+        if (near_colour(d->painted[i].picture.mean, mean) && track_dress_alike(d->painted[i].paint, paint)) return (unsigned)(d->number_count + i);
     if (d->painted_count >= PAINTED_MOST) return under;
     Painted *made = &d->painted[d->painted_count];
     memcpy(made->picture.mean, picture_of(d, under)->mean, sizeof made->picture.mean);

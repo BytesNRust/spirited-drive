@@ -151,7 +151,7 @@ static void settle_walls(Fence *fence, uint32_t segments)
     }
 }
 
-enum { MARK_STRIPS = 2, MARK_ROWS = 2 };   /* marks: the two strips a side by the middle; painted when this many of the rows have them */
+enum { MARK_STRIPS = 2, MARK_ROWS = 2, MARK_NEAR = 2 };   /* marks: the two strips a side by the middle; painted when this many of the rows have them */
 
 /* one row's lane marks across the strip from -> to: the kind at the middle of each place; 1 with any */
 static int mark_row(const TrackDressGround *ground, At from, At to, uint8_t kinds[TRACK_DRESS_ACROSS])
@@ -163,6 +163,19 @@ static int mark_row(const TrackDressGround *ground, At from, At to, uint8_t kind
     }
     return any != 0;
 }
+
+static int covered(const uint8_t a[TRACK_DRESS_ACROSS], const uint8_t b[TRACK_DRESS_ACROSS])
+{
+    for (int c = 0; c < TRACK_DRESS_ACROSS; ++c) {
+        if (a[c] == 0) continue;
+        int near = 0;
+        for (int k = c - MARK_NEAR; k <= c + MARK_NEAR; ++k) near |= k >= 0 && k < TRACK_DRESS_ACROSS && b[k] == a[c];
+        if (!near) return 0;
+    }
+    return 1;
+}
+
+int track_dress_alike(const uint8_t a[TRACK_DRESS_ACROSS], const uint8_t b[TRACK_DRESS_ACROSS]) { return covered(a, b) && covered(b, a); }
 
 void track_dress_lay(const uint8_t *src, int sw, int sh, const float uv[8], int repeats, int inward, uint8_t *out, int w, int h)
 {
