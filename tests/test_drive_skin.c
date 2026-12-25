@@ -388,8 +388,8 @@ static void test_high_bank_side_and_back_by_their_masks(void)
     const int lit_side = drafted(&log, "side", 0);
     CHECK(lit_side >= 0);
     if (lit_side >= 0) {
-        CHECK_EQ_INT(log.klass[lit_side][2], 4);   /* the two brake and the two glass-shine texels shine */
-        CHECK_EQ_INT(log.klass[lit_side][1], 4);   /* the matte ones stay matte; no texel is paint: its mask has none */
+        CHECK_EQ_INT(log.klass[lit_side][2], 2);   /* the two brake texels shine */
+        CHECK_EQ_INT(log.klass[lit_side][1], 6);   /* the matte ones, and the two class-128 ones: black (this bank is all black) beside a lamp is its surround; no texel is paint: its mask has none */
     }
     free(cfm);
     unsetenv("TNFS_CAR_MASKS");
