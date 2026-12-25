@@ -20,8 +20,8 @@ int shine_draw_get_soft(void);   /* core/raster/shine_draw.h, not included: its 
 int shine_draw_get_render_scale(void);
 
 static const char *const NAMES[] = { "edit", "undo", "redo", "save", "title", "print", "key", "click", "drag", "width", "race", "race-log", "race-stop", "bank", "drag-near", "problems", "build",
-                                     "shift-click", "cmd-click", "box", "row", "shift-row", "cmd-row", "rotate", "print-sel", "print-profile", "status", "copy", "paste", "mirror-lr", "mirror-fb", "reverse", "curve", "straight", "preview", "curve-block", "curve-fold", "colour-by", "dblclick-road", "print-classes", "sheet", "print-sheet", "sheet-save", "height", "strip", "profile-drag", "print-height", "strip-dblclick", "print-view", "profile-fine", "profile-click", "insert-here", "slope", "slope-rise", "slope-preview", "shift-dblclick", "cmd-dblclick", "lanes", "extend", "extend-end", "print-road", "copy-profile", "paste-profile", "side", "print-mixed", "print-workspace", "open-ws", "dialog-dir", "no-workspace", "panel", "print-panels", "print-menu", "main-menu", "new-track", "new-track-open", "strip-split", "strip-grab", "print-strip", "strip-size", "night-light", "night-tint", "night-reset", "print-night", "lights-open", "card-photo", "card-view", "card-backdrop", "card-bd-bottom", "ui-fault", "scan", "add-originals", "open-original", "publish-ask", "publish", "print-original", "masks-print", "masks-changes", "mask-select", "mask-regen", "check-originals", "masks-poll", "repo-ask", "repo-copy", "print-repo", "print-confirm", "poll-wait", "check", "new-car-open", "new-car", "physics-from", "physics-open", "physics-print", "export-open", "export-track", "masks-only", "mask-psd", "print-publish", "light-drive", "drive-stop", "light-weather", "print-drive", "light-bright", "light-tone", "light-lamp", "light-remove", "ui-click", "ui-at", "ui-hover", "ui-span", "ui-text", "ui-focus", "print-tunnels", "tunnel-lamps", "sun", "light-print", "light-node", "light-copy", "light-copy-answer", "light-note", "repo-choose", "camera", "car-buttons", "paint-rgb", "paint-print", "psd-wait", "reset-layout", "reset-views", "ui-rect", "ui-absent", "light-state", "light-rows", "tweak-make", "tweak-apply", "tweak-status", "tweak-check", "tweak-shown", "tweak-pack", "tweak-list", "tweak-open-row", "settings-open", "fit-report", "masks-reads", "patience", "same-ids", "psd-settle", "stall", "print-bar", "print-messages", "dash-view", "dash-photos", "print-dash", "cut", "select-all", "light-idle", "ui-tip", "print-edit", "print-project", "pan", "drive-ready", "layout-settled", "print-step", "drive-open", "drive-pick", "drive-start", "drive-print", "drive-night", "source", "sources", "print-check", "zip-ask", "zip-wait", "print-zip", "zip-write", "print-compare", "build-wait", "listen-wait", "plan-click", "plan-drag", "win-drag", "ui-wheel", "kit-plan", "kit-road", "kit-scenery", "drive-wait", "live-wait", "live-print", "print-label", "ab", "print-ab", "print-ab-diff", "print-font", "ui-dblclick", "library-reread", "quit-event" };
-static const int ARGS[] = { 0, 0, 0, 0, 0, 0, 0, 1, 3, 2, 0, 0, 0, 2, 3, 0, 0, 1, 1, 4, 1, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 4, 2, 1, 0, 1, 1, 2, 0, 0, 0, 0, 2, 0, 2, 1, 1, 0, 2, 2, 0, 4, 4, 1, 2, 2, 2, 2, 2, 0, 0, 0, 4, 0, 0, 2, 1, 0, 1, 0, 0, 0, 1, 0, 1, 2, 0, 1, 1, 3, 1, 0, 0, 0, 2, 4, 3, 0, 2, 0, 1, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 1, 1, 1, 0, 0, 1, 1, 1, 0, 0, 0, 1, 0, 1, 1, 1, 1, 0, 1, 1, 2, 0, 0, 0, 2, 3, 0, 0, 4, 1, 0, 0, 1, 0, 4, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 0, 0, 2, 0, 0, 0, 0, 1, 0, 0, 0, 2, 1, 1, 0, 0, 4, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 2, 4, 4, 1, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 };   /* the numbers each takes (key takes its name after the colon) */
+                                     "shift-click", "cmd-click", "box", "row", "shift-row", "cmd-row", "rotate", "print-sel", "print-profile", "status", "copy", "paste", "mirror-lr", "mirror-fb", "reverse", "curve", "straight", "preview", "curve-block", "curve-fold", "colour-by", "dblclick-road", "print-classes", "sheet", "print-sheet", "sheet-save", "height", "strip", "profile-drag", "print-height", "strip-dblclick", "print-view", "profile-fine", "profile-click", "insert-here", "slope", "slope-rise", "slope-preview", "shift-dblclick", "cmd-dblclick", "lanes", "extend", "extend-end", "print-road", "copy-profile", "paste-profile", "side", "print-mixed", "print-workspace", "open-ws", "dialog-dir", "no-workspace", "panel", "print-panels", "print-menu", "main-menu", "new-track", "new-track-open", "strip-split", "strip-grab", "print-strip", "strip-size", "night-light", "night-tint", "night-reset", "print-night", "lights-open", "card-photo", "card-view", "card-backdrop", "card-bd-bottom", "ui-fault", "scan", "add-originals", "open-original", "publish-ask", "publish", "print-original", "masks-print", "masks-changes", "mask-select", "mask-regen", "check-originals", "masks-poll", "repo-ask", "repo-copy", "print-repo", "print-confirm", "poll-wait", "check", "new-car-open", "new-car", "physics-from", "physics-open", "physics-print", "export-open", "export-track", "masks-only", "mask-psd", "print-publish", "light-drive", "drive-stop", "light-weather", "print-drive", "light-bright", "light-tone", "light-lamp", "light-remove", "ui-click", "ui-at", "ui-hover", "ui-span", "ui-rspan", "ui-mspan", "ui-text", "ui-focus", "print-tunnels", "tunnel-lamps", "sun", "light-print", "light-node", "light-copy", "light-copy-answer", "light-note", "repo-choose", "camera", "car-buttons", "paint-rgb", "paint-print", "psd-wait", "reset-layout", "reset-views", "ui-rect", "ui-absent", "light-state", "light-rows", "tweak-make", "tweak-apply", "tweak-status", "tweak-check", "tweak-shown", "tweak-pack", "tweak-list", "tweak-open-row", "settings-open", "fit-report", "masks-reads", "patience", "same-ids", "psd-settle", "stall", "print-bar", "print-messages", "dash-view", "dash-photos", "print-dash", "cut", "select-all", "light-idle", "ui-tip", "print-edit", "print-project", "pan", "drive-ready", "layout-settled", "print-step", "drive-open", "drive-pick", "drive-start", "drive-print", "drive-night", "source", "sources", "print-check", "zip-ask", "zip-wait", "print-zip", "zip-write", "print-compare", "build-wait", "listen-wait", "plan-click", "plan-drag", "win-drag", "ui-wheel", "kit-plan", "kit-road", "kit-scenery", "drive-wait", "live-wait", "live-print", "print-label", "ab", "print-ab", "print-ab-diff", "print-font", "ui-dblclick", "library-reread", "quit-event" };
+static const int ARGS[] = { 0, 0, 0, 0, 0, 0, 0, 1, 3, 2, 0, 0, 0, 2, 3, 0, 0, 1, 1, 4, 1, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 4, 2, 1, 0, 1, 1, 2, 0, 0, 0, 0, 2, 0, 2, 1, 1, 0, 2, 2, 0, 4, 4, 1, 2, 2, 2, 2, 2, 0, 0, 0, 4, 0, 0, 2, 1, 0, 1, 0, 0, 0, 1, 0, 1, 2, 0, 1, 1, 3, 1, 0, 0, 0, 2, 4, 3, 0, 2, 0, 1, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 1, 1, 1, 0, 0, 1, 1, 1, 0, 0, 0, 1, 0, 1, 1, 1, 1, 0, 1, 1, 2, 2, 2, 0, 0, 0, 2, 3, 0, 0, 4, 1, 0, 0, 1, 0, 4, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 0, 0, 2, 0, 0, 0, 0, 1, 0, 0, 0, 2, 1, 1, 0, 0, 4, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 2, 4, 4, 1, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 };   /* the numbers each takes (key takes its name after the colon) */
 typedef char every_step_has_its_count[sizeof NAMES / sizeof NAMES[0] == sizeof ARGS / sizeof ARGS[0] ? 1 : -1];
 
 static int known(const char *name)
@@ -113,6 +113,8 @@ static int near_point(const App *a, int i, int j, double metres, Steps *s)
     return 1;
 }
 
+static Uint8 pressed = SDL_BUTTON_LEFT;   /* the button mouse_clicks presses: ui-rspan and ui-mspan change it for their drag */
+
 static void mouse_clicks(SDL_Window *win, Uint32 type, float x, float y, int clicks)
 {
     SDL_Event ev;
@@ -123,7 +125,7 @@ static void mouse_clicks(SDL_Window *win, Uint32 type, float x, float y, int cli
         ev.motion.x = x, ev.motion.y = y;
     } else {
         ev.button.windowID = SDL_GetWindowID(win);
-        ev.button.button = SDL_BUTTON_LEFT;
+        ev.button.button = pressed;
         ev.button.down = type == SDL_EVENT_MOUSE_BUTTON_DOWN;
         ev.button.clicks = (Uint8)clicks;
         ev.button.x = x, ev.button.y = y;
@@ -507,7 +509,7 @@ static int by_frames(Steps *s, App *a, SDL_Window *win, const char *name, const 
         }
         return p < 1;
     }
-    if (strncmp(name, "ui-", 3) == 0) {   /* ui-click:W the widget W clicked in its middle; ui-at:W,F a click F (0..1) of its width along (a slider, a bar's cell); ui-hover:W,F the pointer there, no click; ui-span:W,F0,F1 pressed at F0, dragged, let go at F1 */
+    if (strncmp(name, "ui-", 3) == 0) {   /* ui-click:W the widget W clicked in its middle; ui-at:W,F a click F (0..1) of its width along (a slider, a bar's cell); ui-hover:W,F the pointer there, no click; ui-span:W,F0,F1 pressed at F0, dragged, let go at F1 (ui-rspan, ui-mspan: the right, the middle button) */
         const char *colon = strchr(name, ':');
         float wx = 0, wy = 0, ww = 0, wh = 0;
         const int found = colon != NULL && ui_probe_find(colon + 1, &wx, &wy, &ww, &wh);
@@ -538,13 +540,16 @@ static int by_frames(Steps *s, App *a, SDL_Window *win, const char *name, const 
             else if (p < 5) mouse_clicks(win, p % 2 == 1 ? SDL_EVENT_MOUSE_BUTTON_DOWN : SDL_EVENT_MOUSE_BUTTON_UP, x, y, p < 3 ? 1 : 2);
             return p < 5;
         }
-        const int span = strncmp(name, "ui-span", 7) == 0;
+        const int right = strncmp(name, "ui-rspan", 8) == 0, middle = strncmp(name, "ui-mspan", 8) == 0;
+        const int span = right || middle || strncmp(name, "ui-span", 7) == 0;
+        pressed = right ? SDL_BUTTON_RIGHT : middle ? SDL_BUTTON_MIDDLE : SDL_BUTTON_LEFT;
         const double f0 = strncmp(name, "ui-click", 8) == 0 ? 0.5 : arg[0], f1 = span ? arg[1] : f0;
         const float y = wy + wh * 0.5f, x0 = wx + (float)f0 * ww, x1 = wx + (float)f1 * ww;
         if (p == 0) mouse(win, SDL_EVENT_MOUSE_MOTION, x0, y);
         else if (p == 1) mouse(win, SDL_EVENT_MOUSE_BUTTON_DOWN, x0, y);
         else if (span && p <= 1 + DRAG_MOVES) mouse(win, SDL_EVENT_MOUSE_MOTION, x0 + (float)(p - 1) / DRAG_MOVES * (x1 - x0), y);
         else if (p == (span ? 2 + DRAG_MOVES : 2)) mouse(win, SDL_EVENT_MOUSE_BUTTON_UP, x1, y);
+        if (p >= (span ? 2 + DRAG_MOVES : 2)) pressed = SDL_BUTTON_LEFT;
         return p < (span ? 3 + DRAG_MOVES : 3);
     }
     if (strncmp(name, "key:", 4) == 0) return key_frames(s, win, name + 4, p);

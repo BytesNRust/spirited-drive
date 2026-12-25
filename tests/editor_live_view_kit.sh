@@ -29,6 +29,18 @@ case $closer in *" cam=free "*) ;; *) fail "the wheel: $closer" ;; esac
 case $followed in *" cam=follow "*) ;; *) fail "back to the road: $followed" ;; esac
 [ "${followed##* frames=}" != "${closer##* frames=}" ] || fail "Follow drew no new picture: $followed"
 
+# a right drag moves the free camera without turning it; the slider takes the car (shown) to the point with the camera still free
+run "$ws/tracks/my-copy" --steps "$look,ui-click:live_show_car,live-wait,ui-wheel:live_picture,1,live-wait,patience:10,live-wait,live-print,ui-rspan:live_picture,0.3,0.6,live-wait,patience:20,live-wait,live-print,ui-at:live_along,0.5,patience:5,live-wait,patience:20,live-wait,live-print,ui-click:live_stop,patience:5" ||
+    fail "Pan on a copy: $(tail -5 "$work/log")"
+sed -n 's/^live: //p' "$work/log" >"$work/live"
+{ read -r _; read -r free; read -r panned; read -r there; } <"$work/live"
+value() { echo "$2" | sed -n "s/.* $1=\([^ ]*\) .*/\1/p"; }
+case $panned in *" cam=free picks=0 "*) ;; *) fail "a right drag on a copy: $panned" ;; esac
+[ "$(value eye "$panned")" != "$(value eye "$free")" ] || fail "a right drag did not move the camera: $panned"
+[ "$(value yaw "$panned")" = "$(value yaw "$free")" ] || fail "a right drag turned the camera: $panned"
+case $there in *" cam=free "*) ;; *) fail "the camera stays free: $there" ;; esac
+[ "$(value stands "$there")" != "$(value stands "$panned")" ] || fail "the car stayed at the point before: $there"
+
 # Rally: the copy has the CD's rally art, so the view starts again in it, at the same place of the road
 run "$ws/tracks/my-copy" --steps "$look,ui-at:live_along,0.5,patience:5,live-wait,patience:10,live-wait,live-print,ui-click:live_rally,patience:10,live-wait,patience:10,live-wait,live-print" ||
     fail "Rally on a copy: $(tail -5 "$work/log")"
@@ -64,7 +76,11 @@ case $stopped in "off "*) ;; *) fail "stopped: $stopped" ;; esac
 
 mkdir "$work/disc"
 "$import" --make "$work/disc" "$repo" >"$work/dir" 2>"$work/log" || fail "import: $(cat "$work/log")"
-run "$(tr -d '\r' <"$work/dir")" --steps "$look,ui-click:live_stop" || fail "Live view of an import: $(tail -5 "$work/log")"
-grep -q '^live: running picture=1 ' "$work/log" || fail "an imported track: $(grep '^live' "$work/log")"
+run "$(tr -d '\r' <"$work/dir")" --steps "$look,ui-wheel:live_picture,1,live-wait,patience:10,live-wait,live-print,ui-rspan:live_picture,0.3,0.6,live-wait,patience:20,live-wait,live-print,ui-click:live_stop" || fail "Live view of an import: $(tail -5 "$work/log")"
+sed -n 's/^live: //p' "$work/log" >"$work/live"
+{ read -r first; read -r free; read -r panned; } <"$work/live"
+case $first in "running picture=1 "*) ;; *) fail "an imported track: $first" ;; esac
+case $panned in *" cam=free "*) ;; *) fail "a right drag on an import: $panned" ;; esac
+[ "$(value eye "$panned")" != "$(value eye "$free")" ] || fail "a right drag did not move the camera of an import: $panned"
 
 [ "$failures" = 0 ] || exit 1
