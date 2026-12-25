@@ -109,6 +109,12 @@ sed -i.bak 's/^\(View=track-[0-9A-F]*:Card\)=.*/\1=/' "$work/um2/track-editor.in
 "$editor" "$work/p" --user "$work/um2" --window 1440x900 --frames 14 >"$work/log" 2>&1 || fail "an emptied View line: $(cat "$work/log")"
 grep '^DockSpace' "$work/um2/track-editor.ini" | grep -q 'Split=' && fail "an emptied View line split the dock: $(grep -A4 '^DockSpace' "$work/um2/track-editor.ini")"
 
+# a panel of another step opened from the Window menu comes docked, as a tab, never floating, and the step keeps it
+idx=$(step "ui-click:step_Card,print-panels" | sed -n 's/^panel \([0-9]*\): Points: .*/\1/p' | head -1)
+[ -n "$idx" ] || fail "no Points panel listed"
+out=$(step "ui-click:step_Card,layout-settled:30,panel:$idx,layout-settled:30,print-panels,ui-click:step_Layout,ui-click:step_Card,layout-settled:30,print-panels")
+[ "$(echo "$out" | grep -c '^panel [0-9]*: Points: open, .*docked')" = 2 ] || fail "Points opened on Card from the Window menu is not docked and kept: $(echo "$out" | grep ': Points:')"
+
 # an own car: Card, Model, Look, Handling and Sound; with the player's game files only
 repo=${2:-}
 if [ -f "$repo/original/SIMDATA/CARFAMS/DVIPER.CFM" ]; then
@@ -116,6 +122,10 @@ if [ -f "$repo/original/SIMDATA/CARFAMS/DVIPER.CFM" ]; then
     car() { "$editor" --workspace "$work/ws" --user "$work/uc" --cd "$repo/original" --port-data "$repo/data" "$@" 2>&1; }
     out=$(car --frames 10 --steps new-car:0,print-step) || fail "New car: $out"
     for s in Card Model Look Handling Sound; do echo "$out" | grep -q "^step [0-9]: $s\$" || fail "the car has no step $s: $out"; done
+    # the Window menu shades what this kind of project has not got, never hides it: the Tweak panel is a retouch's
+    mkdir -p "$work/ws2"
+    out=$("$editor" --workspace "$work/ws2" --user "$work/uc2" --cd "$repo/original" --port-data "$repo/data" --frames 10 --steps new-car:0,print-panels 2>&1) || fail "New car: $out"
+    echo "$out" | grep -q '^shaded: Tweak (' || fail "an own car's Window menu does not shade Tweak: $out"
 fi
 
 # a traffic car (masks only): the one step Look

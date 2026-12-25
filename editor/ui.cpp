@@ -394,6 +394,28 @@ int mode_panels(const App *a, const char *out[], int cap)
     return n;
 }
 
+// the panels this kind of project has not got: the Window menu shades them, with the reason, and never hides them
+int off_panels(const App *a, const char *out[], const char **why)
+{
+    int n = 0;
+    if (a->kind == APP_KIND_CAR && !app_tweak_active(a)) {
+        out[n++] = PANEL_TWEAK;
+        *why = "Only a retouch of an original car has it";
+    } else if (a->kind == APP_KIND_LIGHT && a->original_dir[0] == '\0') {
+        for (const char *name : { PANEL_TRACK_MASKS, PANEL_TWEAK, PANEL_CHANGES, PANEL_PROBLEMS, PANEL_LOG }) out[n++] = name;
+        *why = "Only the light of an original track has it";
+    }
+    return n;
+}
+
+// a click on a panel's item in the Window menu
+void panel_from_menu(const App *a, const char *name)
+{
+    const bool open = !panel_open(name);
+    panel_set_open(name, open);
+    if (open) step_nav_dock(a, name);
+}
+
 }   // namespace
 
 // the Window menu: Reset layout, then the mode's panels, each a toggle: ticked when the panel is open, a click closes it or opens it again (docked where it was)
@@ -407,7 +429,15 @@ void window_menu(const App *a)
     const char *names[UI_PANELS_MAX];
     const int n = mode_panels(a, names, UI_PANELS_MAX);
     for (int i = 0; i < n; ++i)
-        if (ImGui::MenuItem(names[i], nullptr, panel_open(names[i]))) panel_set_open(names[i], !panel_open(names[i]));
+        if (ImGui::MenuItem(names[i], nullptr, panel_open(names[i]))) panel_from_menu(a, names[i]);
+    const char *why = nullptr;
+    const int off = off_panels(a, names, &why);
+    for (int i = 0; i < off; ++i) {
+        ImGui::BeginDisabled();
+        ImGui::MenuItem(names[i], nullptr, false);
+        ImGui::EndDisabled();
+        help_marker(why);
+    }
     ImGui::EndMenu();
 }
 
@@ -443,7 +473,7 @@ int ui_panel_toggle(const App *a, int index)
     const char *names[UI_PANELS_MAX];
     const int n = mode_panels(a, names, UI_PANELS_MAX);
     if (index < 0 || index >= n) return 0;
-    panel_set_open(names[index], !panel_open(names[index]));
+    panel_from_menu(a, names[index]);
     return 1;
 }
 
@@ -468,6 +498,9 @@ void ui_print_panels(const App *a)
         printf("panel %d: %s: %s, %s, %s\n", i, names[i], panel_open(names[i]) ? "open" : "closed", w != nullptr && w->Active ? "drawn" : "not drawn", w != nullptr && w->DockId != 0 ? "docked" : "floating");
         if (w != nullptr && w->Active) printf("size: %s: %.0f x %.0f\n", names[i], static_cast<double>(w->Size.x), static_cast<double>(w->Size.y));
     }
+    const char *off_names[UI_PANELS_MAX], *why = nullptr;
+    const int off = off_panels(a, off_names, &why);
+    for (int i = 0; i < off; ++i) printf("shaded: %s (%s)\n", off_names[i], why);
     printf("unlisted:");   // panels drawn this frame that the Window menu does not list
     const ImGuiContext *g = ImGui::GetCurrentContext();
     for (const ImGuiWindow *w : g->Windows) {

@@ -19,6 +19,7 @@ void step_nav_print(const App *a);
 /* Window > Reset layout: the active step (if any) is chosen again, so its panels show and its dock is rebuilt */
 void step_nav_show(const App *a);   // the active step's view is applied again, as if chosen: a project just opened
 void step_nav_reapply(const App *a);
+void step_nav_dock(const App *a, const char *name);   // a panel the Window menu opens: docked as a tab of the step's dock when it has no place there, never floating
 int step_nav_selects(void);   // how many times a step has been applied
 /* 1 once after a step was chosen: the dock is to be rebuilt for it (step_nav_layout) */
 int step_nav_layout_due(void);
