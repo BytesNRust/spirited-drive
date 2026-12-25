@@ -79,6 +79,7 @@ static void puddle(void) { drive_audio_rain_puddle(0, 100, 1000, 0); }
 static void thunder(void) { drive_audio_thunder(0, 100); }
 static void snow(void) { drive_audio_snow_roll(100, 1000); }
 static void helicopter(void) { drive_audio_helicopter(100, 0x40); }
+static void radio(void) { drive_audio_police_radio("sounds/radio_chase_1.wav"); }
 
 static void check_sound(const char *what, void (*start)(void), int warm)
 {
@@ -111,5 +112,6 @@ int main(void)
     check_sound("thunder", thunder, 0);
     check_sound("snow roll", snow, 0);
     check_sound("helicopter", helicopter, 0);
+    check_sound("police radio", radio, 0);
     return test_failures != 0;
 }

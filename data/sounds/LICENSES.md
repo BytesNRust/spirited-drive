@@ -134,3 +134,14 @@ Only CC0 or public domain samples go here, each with its source, author and lice
 - Made from: nothing recorded. `tools/helicopter_sound.py` computes it (sums of sines and noise from a fixed seed); running it again gives the same file.
 - Author: the Spirited Drive project.
 - Licence: Creative Commons 0 (CC0 1.0 Universal, public domain dedication), https://creativecommons.org/publicdomain/zero/1.0/ .
+
+## radio_comment_1.wav .. radio_arrest_2.wav (the 26 `radio_*.wav`)
+
+- What: the police radio of the Pursuit race: 26 short lines (`radio_<line>_<take>.wav`), mono, 16-bit, 22050 Hz, 1 to 2.5 s each.
+- Made from: nothing recorded for this and nobody's voice copied from a game. A synthetic voice says each line and `tools/police_radio_voice.py`, which has the texts, puts it through a radio filter (a 350 to 3400 Hz band, a soft limiter, a little hiss, the key's click and the squelch).
+- Voice: "norman" (en_US, medium) for Piper, https://huggingface.co/rhasspy/piper-voices/tree/main/en/en_US/norman/medium (the `.onnx` file's SHA-256 begins b9739443232a80a5), by Bryce Beattie, https://brycebeattie.com/files/tts/ . Trained from scratch on LibriVox recordings, which are in the public domain.
+- Licence of the voice: public domain, as its model card says; its author's page gives the same licence. The model is not in the repository, only what it said.
+- Program: Piper (`piper-tts` 1.9.2, GPL-3.0-or-later), used to make the files; it is not shipped, and its licence does not reach its output.
+- Author of the lines and the filter: the Spirited Drive project.
+- Licence of the files: Creative Commons 0 (CC0 1.0 Universal, public domain dedication), https://creativecommons.org/publicdomain/zero/1.0/ .
+- Checked on the pages on 2026-12-25.
