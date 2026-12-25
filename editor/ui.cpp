@@ -40,6 +40,7 @@ extern "C" {
 #include <algorithm>
 #include <stdlib.h>
 #include <stdio.h>
+#include <string>
 #include <string.h>
 
 static char g_ini[APP_PATH];
@@ -509,6 +510,19 @@ void ui_frame(SDL_Renderer *ren, App *a)
     if (a->kind != APP_KIND_NONE && ImGui::Shortcut(ImGuiMod_Ctrl | ImGuiKey_W, ImGuiInputFlags_RouteGlobal)) app_ask(a, APP_ACT_MAIN, "");   // Cmd+W: the main menu
     const bool reset = g_reset_in > 0 && a->kind != APP_KIND_NONE && --g_reset_in == 0;   // Reset layout's countdown ends: this frame rebuilds the dock (it counts only with a project open, so a reset asked on the start screen is not lost)
     if (reset) step_nav_reapply(a);   // the active step shows its panels again, and its dock is rebuilt below
+    {   // a project just opened shows its step's view, so the lit button and the screen agree
+        static std::string shown;
+        static int in;   // a frame later: the bars above and below the dock space take their room from the second frame a project is up
+        static int chosen;   // step_nav_selects() while no project was opening: a step chosen since then is not applied over
+        std::string now;
+        if (a->kind != APP_KIND_NONE) now = std::to_string(a->kind) + ':' + a->dir + '\n' + a->original_dir;
+        if (now != shown) {
+            shown = now;
+            in = now.empty() ? 0 : 2;
+        }
+        if (in > 0 && --in == 0 && !reset && step_nav_selects() == chosen) step_nav_show(a);
+        if (in == 0) chosen = step_nav_selects();
+    }
     g_app = a;
     a->drive_window[0] = '\0';
     if (g_win != nullptr) {   // the Test drive's game (a window 854 wide) opens beside this one: to its right, or at the display's right edge when there is no room, so this window's left side stays in view
