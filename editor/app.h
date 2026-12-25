@@ -70,6 +70,10 @@ typedef struct {
     int kind;                    /* AppKind asked for */
     int ok;                      /* what the job made of the folder */
     char dir[APP_PATH];
+    /* the same job for the Library's Duplicate (app_duplicate_start): `copying` while it runs, then `copied` until the Library takes `copy` or `copy_why` */
+    int copying, copied;
+    char copy[APP_PATH];
+    char copy_why[200];
 } AppOpening;
 
 enum { APP_ZIP_NONE = 0, APP_ZIP_BUILDING, APP_ZIP_ASKING, APP_ZIP_WRITING, APP_ZIP_PACKING, APP_ZIP_CHECKING, APP_ZIP_APPLYING, APP_ZIP_REFRESHING };
@@ -693,7 +697,9 @@ int app_new_project(App *a, const char *dir);
 int app_open_car(App *a, const char *dir);
 /* every frame: 1 while an open (opening.async) is being read; once it has ended the project is in `a`, or open_error says why not */
 int app_open_poll(App *a);
-/* what the window says in its middle while a project is being opened; NULL for nothing */
+/* Copies the project at `dir` (project_duplicate) off the window's thread; nothing while something is being opened or copied */
+void app_duplicate_start(App *a, const char *dir);
+/* what the window says in its middle while a project is being opened or duplicated; NULL for nothing */
 const char *app_open_wait(const App *a);
 /* Opens a recent folder as the kind it was kept as. */
 int app_open_recent(App *a, const char *dir);

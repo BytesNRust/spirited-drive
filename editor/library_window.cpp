@@ -11,7 +11,6 @@
 #include "imgui.h"
 
 extern "C" {
-#include "duplicate.h"
 #include "library.h"
 #include "library_job.h"
 #include "trash.h"
@@ -502,8 +501,8 @@ static void library_view(App *a, SDL_Renderer *ren)
         ImGui::SameLine();
         if (r.origin != LIBRARY_ORIGIN_RETOUCH) {   // a Retouch's files are its car's or track's: there is nothing of its own to copy
             if (ImGui::Button("Duplicate")) {
-                if (project_duplicate(r.dir, g_library_copy, sizeof g_library_copy, g_library_why, sizeof g_library_why)) g_library_for[0] = '\0';
-                else g_library_copy[0] = '\0';
+                g_library_why[0] = '\0';
+                app_duplicate_start(a, r.dir);
             }
             ui_probe("library_duplicate");
             ImGui::SameLine();
@@ -606,6 +605,11 @@ void start_screen(App *a, SDL_Renderer *ren)
         ImGui::PopStyleColor();
         ImGui::SameLine(0, 0);
         if (ImGui::BeginChild("right", ImVec2(0, 0), ImGuiChildFlags_AlwaysUseWindowPadding)) {
+            if (a->opening.copied) {
+                a->opening.copied = 0;
+                if (a->opening.ok) snprintf(g_library_copy, sizeof g_library_copy, "%s", a->opening.copy), g_library_for[0] = '\0';
+                else snprintf(g_library_why, sizeof g_library_why, "%s", a->opening.copy_why);
+            }
             if (ImGui::GetFrameCount() - g_library_seen > 1 || strcmp(g_library_for, a->workspace) != 0 || a->library_stale) library_refresh(a), a->library_stale = 0;   // the screen was away (a project was open) or the workspace changed
             library_take(a);
             library_thumbs_cd(a->export_src.cd);
