@@ -351,7 +351,7 @@ In Studio, Import... in My projects has a Need for Speed tracks tab (choose your
 
     tnfs-studio nfs3 track DISC TRKnnn DIR [--donor SLOT] [--id ID] [--name NAME] --data original
 
-DISC is your own disc (the folder that holds `GAMEDATA`, or its `.iso`), only read, and `TRKnnn` a folder of its `GAMEDATA/TRACKS`. DIR gets a circuit piece with that track's road: its bends, climbs and banking. The ground beside the road has the disc's heights and pictures, the road has the disc's lane lines painted on it, and the disc's objects stand beside it, chosen and placed as for a Need for Speed II track below. The sky and the horizon are those of `--donor`, a track of your CD (default `AL1`); a piece with the disc's ground draws no walls (they still stop the car). The speeds the computer's cars drive at are set from the bends, as the CD's tracks set theirs.
+DISC is your own disc (the folder that holds `GAMEDATA`, or its `.iso`), only read, and `TRKnnn` a folder of its `GAMEDATA/TRACKS`. DIR gets a circuit piece with that track's road: its bends, climbs and banking. The ground beside the road has the disc's shape (its banks and cliffs), heights and pictures, the road has the disc's lane lines painted on it, and the disc's objects stand beside it, chosen and placed as for a Need for Speed II track below. The sky and the horizon are those of `--donor`, a track of your CD (default `AL1`); a piece with the disc's ground draws no walls (they still stop the car). The speeds the computer's cars drive at are set from the bends, as the CD's tracks set theirs.
 
 ### A track from your Need for Speed II SE disc
 
