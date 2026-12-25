@@ -13,3 +13,12 @@ RadarBox car_radar_of(int car)
         port_log("radar detector: %s: radar_detector=%s is not read\n", card.info.id, card.info.radar_detector);
     return r;
 }
+
+SpeedDigits car_speed_digits_of(int car)
+{
+    SpeedDigits at = { 0, 0, 0 };
+    CarPieceCard card;
+    if (car_registry_is_added(car) && car_pieces_card(car, &card) && card.info.speed_digits[0] != '\0' && !speed_digits_parse(card.info.speed_digits, &at))
+        port_log("speed in figures: %s: speed_digits=%s is not read\n", card.info.id, card.info.speed_digits);
+    return at;
+}

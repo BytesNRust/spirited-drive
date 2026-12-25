@@ -4,6 +4,7 @@
 #define TNFS_COCKPIT_H
 
 #include "formats/radar_box.h"
+#include "formats/speed_digits.h"
 #include "game/gfx/needle.h"
 #include "game/race/hud.h"
 #include "game/race/hud_mask.h"
@@ -56,6 +57,7 @@ typedef struct {
     int32_t last_left, last_right;              /* 004f9ad0, 004f9ad4: the last steering frames found (high) */
     char name[COCKPIT_NAME];                    /* 004f9ad8 */
     RadarBox radar;                             /* port: the car's radar detector place (radar_box.h), set before the load */
+    SpeedDigits speed_digits;                   /* port: the car's own place for the speed in figures (speed_digits.h), set before the load */
     uint8_t radar_fill, radar_edge;             /* port: the race palette's greys of the box behind moved lights (RADAR_AT) */
 } Cockpit;
 

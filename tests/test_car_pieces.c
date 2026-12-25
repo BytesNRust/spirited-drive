@@ -401,6 +401,25 @@ static void test_the_card(void)
 }
 
 /* port: an added car's mod.ini places its radar detector (car_radar_of.h); an original, or a car that says nothing readable, keeps the dash's */
+static void test_the_speed_in_figures(void)
+{
+    static const struct { const char *folder, *line; int x, y, step; } cars[] = {
+        { "digits-at", "speed_digits=305,365,9\n", 305, 365, 9 },
+        { "digits-none", "", 0, 0, 0 },
+        { "digits-bad", "speed_digits=305\n", 0, 0, 0 },
+    };
+    for (size_t i = 0; i < sizeof cars / sizeof cars[0]; i++) {
+        char d[400], extra[128];
+        snprintf(extra, sizeof extra, "sound_from=viper\n%s", cars[i].line);
+        CHECK(piece(cars[i].folder, cars[i].folder, "DIGITCAR", extra, "", d));
+        car_registry_clear();
+        CHECK_EQ_INT(load1(d, 1), 1);
+        const SpeedDigits at = car_speed_digits_of(16);
+        CHECK(at.x == cars[i].x && at.y == cars[i].y && at.step == cars[i].step);
+    }
+    CHECK_EQ_INT(car_speed_digits_of(0).step, 0);
+}
+
 static void test_the_radar(void)
 {
     static const struct { const char *folder, *line; RadarKind kind; int x, y; } cars[] = {
@@ -564,6 +583,7 @@ int main(void)
     test_the_assists();
     test_the_card();
     test_the_radar();
+    test_the_speed_in_figures();
     test_pictures_at_load();
     test_photos_at_load();
     test_engine_at_load();

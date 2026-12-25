@@ -172,6 +172,7 @@ add_library(tnfs_core STATIC
     core/formats/mod_ini.c
     core/formats/car_pipes.c
     core/formats/radar_box.c
+    core/formats/speed_digits.c
     core/formats/radar_dash.c
     core/formats/mod_expand.c
     core/formats/cd_files.c

@@ -25,6 +25,7 @@
 
 #include "formats/car_pipes.h"
 #include "formats/radar_box.h"
+#include "formats/speed_digits.h"
 
 #include <stddef.h>
 #include <stdint.h>
@@ -98,6 +99,7 @@ typedef struct {
     int photo_count;
     char photo_small[MOD_INI_PHOTO_NAME_MAX + 1];   /* "" when not given */
     char pipes[CAR_PIPES_TEXT_MAX];   /* a car's pipes= as written (car_pipes.h judges it); "" when not given */
+    char speed_digits[SPEED_DIGITS_TEXT_MAX];   /* a car's speed_digits= as written (speed_digits.h judges it); "" when not given */
     char radar_detector[RADAR_TEXT_MAX];   /* a car's radar_detector= as written (radar_box.h judges it); "" when not given */
     int card_name_off;   /* card_name=off: the game draws no name over card.png and rival.png (the picture shows its own); on by default */
 } ModInfo;

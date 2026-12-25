@@ -117,8 +117,12 @@ static int find_shapes(Cockpit *c, uint8_t *bank, int32_t high, int32_t model)
         c->light_count = i + 1;
         if ((c->lights[i] = find(bank, light_names[i])) == NULL) break;
     }
-    c->digits_on = model == 3 || model == 0xb;
-    if (c->digits_on)
+    /* port: a car that says where its speed goes in figures brings its own; a bank without all of them leaves the speedometer */
+    int own = c->speed_digits.step != 0;
+    for (int i = 0; own && i < COCKPIT_DIGITS; i++) own = (c->digits[i] = find(bank, digit_names[i])) != NULL;
+    if (!own) c->speed_digits = (SpeedDigits){ 0, 0, 0 };
+    c->digits_on = own || model == 3 || model == 0xb;
+    if (c->digits_on && !own)
         for (int i = 0; i < COCKPIT_DIGITS; i++)
             if ((c->digits[i] = find(bank, digit_names[i])) == NULL) return -1;  /* 004732dd aborts */
     return 0;
