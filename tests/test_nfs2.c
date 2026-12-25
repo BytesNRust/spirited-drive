@@ -49,6 +49,8 @@ static const Member CARS[] = {
     { "strd.dat", 524, 0x31 },                                   /* a car with no mesh */
     { "f355.dat", 524, 0x99 },                                   /* the archive repeats its .dat: the first is taken */
     { "pcar.dat", 356, 0x41 }, { "pcar.geo", 2500, 0x42 },       /* a police car: not a playable one */
+    { "SBUS.geo", 3000, 0x71 }, { "volw.geo", 2800, 0x72 },     /* traffic: a mesh and no physics */
+    { "crat.geo", 500, 0x73 },                                  /* one of the disc's props, no car */
     { "simtune.dat", 232, 0x51 }, { "trafcfg.dat", 452, 0x52 }, { "ab.dat", 524, 0x61 },
 };
 
@@ -84,7 +86,7 @@ static void test_cars(void)
     Nfs2Car cars[NFS2_CARS];
     ExchangeError err = { { 0 } };
     const int n = nfs2_viv_cars(viv, size, cars, NFS2_CARS, &err);
-    CHECK_EQ_INT(n, 4);   /* ab, f355, mcf1, strd: a 524-byte .dat each; the police car and the tuning files are not cars */
+    CHECK_EQ_INT(n, 6);   /* ab, f355, mcf1, strd: a 524-byte .dat each; sbus, volw: traffic; the police car, the prop and the tuning files are not cars */
     CHECK_EQ_INT(strcmp(cars[0].code, "ab"), 0);
     CHECK_EQ_INT(strcmp(cars[1].code, "f355"), 0);   /* by code */
     const Nfs2Car *f355 = find(cars, n, "f355"), *mcf1 = find(cars, n, "mcf1"), *strd = find(cars, n, "strd");
@@ -95,6 +97,9 @@ static void test_cars(void)
     CHECK(f355->geo != NULL && f355->geo_size == 5000 && f355->geo[0] == 0x12);   /* ".geo" in another case */
     CHECK(mcf1->dat != NULL && mcf1->dat[0] == 0x21 && mcf1->geo != NULL && mcf1->geo[0] == 0x22);   /* ".DAT" in another case */
     CHECK(strd->geo == NULL && strd->geo_size == 0);
+    const Nfs2Car *sbus = find(cars, n, "sbus");
+    CHECK(sbus != NULL && sbus->dat == NULL && sbus->dat_size == 0 && sbus->geo != NULL && sbus->geo_size == 3000 && sbus->geo[0] == 0x71);
+    CHECK_EQ_INT(strcmp(cars[3].code, "sbus"), 0);   /* in code order with the others */
     CHECK_EQ_INT(nfs2_viv_cars(viv, size, cars, 2, &err), 2);   /* up to the room it is given */
 }
 
@@ -111,7 +116,10 @@ static void test_broken(void)
     for (size_t cut = 16; cut < size; cut += 97) {   /* a cut archive never reads outside it (ASan) */
         memset(&err, 0, sizeof err);
         const int n = nfs2_viv_cars(viv, cut, cars, NFS2_CARS, &err);
-        for (int i = 0; i < n; i++) CHECK(cars[i].dat + cars[i].dat_size <= viv + cut);
+        for (int i = 0; i < n; i++) {
+            if (cars[i].dat != NULL) CHECK(cars[i].dat + cars[i].dat_size <= viv + cut);
+            if (cars[i].geo != NULL) CHECK(cars[i].geo + cars[i].geo_size <= viv + cut);
+        }
     }
     uint8_t lies[64];
     memset(lies, 0, sizeof lies);
@@ -132,6 +140,8 @@ static void test_names(void)
     CHECK_EQ_INT(strcmp(name, "McLaren F1"), 0);
     CHECK(nfs2_car_name(text, len, "F355", name, sizeof name));   /* any case; no ':' or ',' and no accent */
     CHECK_EQ_INT(strcmp(name, "Ferrari 355? F1? Bere"), 0);
+    CHECK(nfs2_car_name(NULL, 0, "SBUS", name, sizeof name));   /* the disc names no traffic: ours, with or without its text */
+    CHECK_EQ_INT(strcmp(name, "NFS II School Bus"), 0);
     CHECK(!nfs2_car_name(text, len, "strd", name, sizeof name));   /* a car whose place is not known */
     CHECK_EQ_INT(name[0], '\0');
     CHECK(!nfs2_car_name(text, 20, "mcf1", name, sizeof name));   /* a file that is too short */
@@ -192,8 +202,11 @@ static int write_disc(const char *dir)
     if (!write_file(path, "qfs", 3)) return 0;
     snprintf(path, sizeof path, "%s/disc/GameData/CarModel/PC/MCF1.QFS", dir);
     if (!write_file(path, "qfs", 3)) return 0;
+    snprintf(path, sizeof path, "%s/disc/GameData/CarModel/PC/SBUS.QFS", dir);
+    if (!write_file(path, "qfs", 3)) return 0;
     const IsoBuildFile files[] = { { "GAMEDATA/SIM/CARDATA/CARDATA.VIV", viv, viv_n }, { "FEDATA/PC/TEXT/TEXT.ENG", text, text_n },
-                                  { "GAMEDATA/CARMODEL/PC/F355.QFS", "qfs", 3 }, { "GAMEDATA/CARMODEL/PC/MCF1.QFS", "qfs", 3 } };
+                                  { "GAMEDATA/CARMODEL/PC/F355.QFS", "qfs", 3 }, { "GAMEDATA/CARMODEL/PC/MCF1.QFS", "qfs", 3 },
+                                  { "GAMEDATA/CARMODEL/PC/SBUS.QFS", "qfs", 3 } };
     snprintf(path, sizeof path, "%s/disc.iso", dir);
     return iso_build(path, files, (int)(sizeof files / sizeof files[0]));
 }

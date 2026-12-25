@@ -17,9 +17,11 @@ for disc in "$work/disc" "$work/disc.iso"; do
     has "f355  Ferrari 355? F1? Bere  mesh 5000 bytes, physics 524 bytes"
     has "mcf1  McLaren F1  mesh 6000 bytes, physics 524 bytes"
     has "strd  cannot be read: no mesh (strd.geo)"
+    has "sbus  NFS II School Bus  mesh 3000 bytes, traffic"
+    grep -q '^volw  cannot be read: no textures' "$work/out" || fail "traffic with no textures is not said"
     grep -q '^ab    cannot be read: no mesh' "$work/out" || fail "a car with no mesh and no textures is not said"
     ! grep -q pcar "$work/out" || fail "a police car was listed"
-    [ "$(sed -n 's/ .*//p' "$work/out" | tr '\n' ' ')" = "ab f355 mcf1 strd " ] || fail "the cars are not in order"
+    [ "$(sed -n 's/ .*//p' "$work/out" | tr '\n' ' ')" = "ab f355 mcf1 sbus strd volw " ] || fail "the cars are not in order"
 done
 
 # a disc with a mesh but no textures says so
@@ -57,6 +59,10 @@ cfm=$(find "$piece" -name SF355.CFM | head -n 1)
 grep -q '^paints=Red:' "$piece/mod.ini" || fail "the card offers no colours"
 [ -s "$piece/car_masks/SF355/body_mask.png" ] || fail "no mask: the colours would paint nothing"
 ! grep -q "donor's physics" "$work/out" || fail "the .dat was not applied"
+"$studio" nfs2 import "$car" sbus "$work/p-bus" --data "$4" --port-data "$5" > "$work/out" 2>&1 || fail "import of a traffic car failed"
+for line in id=nfs2-sbus "name=NFS II School Bus" stem=SSBUS; do grep -qx "$line" "$work/p-bus/mod.ini" || fail "the bus's mod.ini has no $line"; done
+! grep -q "donor's physics" "$work/out" || fail "a car the disc gives no physics is warned about"
+! grep -q '^police=' "$work/p-bus/mod.ini" || fail "a traffic car is marked police"
 "$studio" car new --template viper --id nfs2-f355 --stem SF355 --out "$work/plain" --data "$4" --port-data "$5" > "$work/out" 2>&1 || fail "car new failed"
 pbs=$(cd "$work/plain" && find . -name SF355.PBS)
 [ -n "$pbs" ] && ! cmp -s "$work/plain/$pbs" "$piece/$pbs" || fail "the performance record is still the donor's"
