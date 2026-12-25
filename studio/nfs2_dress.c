@@ -23,7 +23,7 @@
 #include <string.h>
 
 enum {
-    BANKS_MOST = 40, SLOTS_MOST = BANKS_MOST * FAM_LETTERS,   /* 40 banks of 3 ground pictures: what an added track's FAM holds beside the objects; the game 48 banks */
+    BANKS_MOST = 46, SLOTS_MOST = BANKS_MOST * FAM_LETTERS,   /* banks of 3 ground pictures: with the fences two, the 48 the game reads (TRACK_TEXTURE_IDS) */
     MODELS_MOST = 256,   /* PIECE.OBJECTS */
     FENCE_BANK = 10, BANKS_FENCED = BANKS_MOST + 2,   /* the fence byte's slots 0..3 are bank 10's C and bank 11's A, B, C */
     BILLBOARDS_MOST = 24, BILLBOARD_SIDE = 64, TREE_SIDE = 128,
@@ -53,7 +53,7 @@ typedef struct {
     uint8_t *rgba;   /* NULL: not read yet, or the .QFS lacks it (tried) */
     int tried, mean[3];
     /* how the ground's polygons wear it */
-    int worn, inward;          /* asked for this many times; more when corner 0 to 1 runs towards the road, less when away */
+    int worn, inward;          /* asked for this many times; whether corner 0 to 1 runs towards the road */
     double along;              /* their lengths along the road, summed */
     const float *uv;           /* their corners' places in it; NULL: the whole picture */
 } Picture;
@@ -82,8 +82,8 @@ struct Nfs2Dress {
     double segment_m, mark_m;   /* the game's segment and the disc's lane mark, along the road */
     uint8_t *sky;   /* the track's own horizon, SKY_WIDTH x SKY_HEIGHT RGBA; NULL: the donor's sky stays */
     int (*load)(const Nfs2Pictures *, unsigned, uint32_t *, uint32_t *, uint8_t **, ExchangeError *);   /* a table number's picture */
-    Picture *pictures;   /* by the table's index */
-    Painted *painted;    /* their numbers follow the table's */
+    Picture *pictures;   /* by the table's index, then each again as the outward side wears it (ground_picture) */
+    Painted *painted;    /* their numbers follow the pictures' */
     int painted_count;
     Nfs3Marks *marks;    /* NULL: none to paint */
     Nfs2Pictures line_art;
@@ -121,10 +121,17 @@ static void mean_of(Picture *p)
 
 static Picture *picture_of(Nfs2Dress *d, unsigned index)
 {
-    if (index >= (unsigned)d->number_count) return &d->painted[index - (unsigned)d->number_count].picture;
+    const unsigned count = (unsigned)d->number_count;
+    if (index >= 2 * count) return &d->painted[index - 2 * count].picture;
     Picture *p = &d->pictures[index];
     if (p->tried) return p;
     p->tried = 1;
+    if (index >= count) {   /* the same picture: its rgba is the first's */
+        const Picture *first = picture_of(d, index - count);
+        p->width = first->width, p->height = first->height, p->rgba = first->rgba;
+        memcpy(p->mean, first->mean, sizeof p->mean);
+        return p;
+    }
     ExchangeError why = {{0}};
     if (!d->load(&d->art, d->numbers[index], &p->width, &p->height, &p->rgba, &why)) return p;
     mean_of(p);
@@ -150,9 +157,12 @@ static int ground_picture(void *context, double x, double z, double near_y, doub
     double y;
     if (!nfs3_surface_at(d->surface, x + d->start[0], z + d->start[2], near_y + d->start[1], &y, &quad) || !quad_picture(d, quad, out)) return 0;
     const Nfs3Quad *q = &d->quads->quads[quad];
-    Picture *p = &d->pictures[*out];
+    /* a strip is laid from its inner edge: a picture the quad turns the other way from the road's middle is another, or that side would show it mirrored */
+    const int inward = (q->corner[1][0] - q->corner[0][0]) * out_x + (q->corner[1][2] - q->corner[0][2]) * out_z < 0;
+    if (!inward) *out += (unsigned)d->number_count;
+    Picture *p = picture_of(d, *out);
     ++p->worn;
-    p->inward += (q->corner[1][0] - q->corner[0][0]) * out_x + (q->corner[1][2] - q->corner[0][2]) * out_z < 0 ? 1 : -1;
+    p->inward = inward;
     p->along += hypot((double)q->corner[2][0] - q->corner[1][0], (double)q->corner[2][2] - q->corner[1][2]);
     if (p->uv == NULL && d->quads->textures != NULL && q->texture < d->quads->texture_count) p->uv = d->quads->textures[q->texture].uv;
     if (p->uv == NULL && d->turns != NULL) p->uv = nfs2_turn_uv(d->turns[q->texture]);
@@ -200,21 +210,21 @@ static unsigned ground_marked(void *context, unsigned under, const uint8_t paint
     Nfs2Dress *d = context;
     const int *mean = picture_of(d, under)->mean;
     for (int i = 0; i < d->painted_count; ++i)
-        if (near_colour(d->painted[i].picture.mean, mean) && track_dress_alike(d->painted[i].paint, paint)) return (unsigned)(d->number_count + i);
+        if (near_colour(d->painted[i].picture.mean, mean) && track_dress_alike(d->painted[i].paint, paint)) return (unsigned)(2 * d->number_count + i);
     if (d->painted_count >= PAINTED_MOST) return under;
     Painted *made = &d->painted[d->painted_count];
     memcpy(made->picture.mean, picture_of(d, under)->mean, sizeof made->picture.mean);
     made->picture.tried = 1;
     made->under = under;
     memcpy(made->paint, paint, TRACK_DRESS_ACROSS);
-    return (unsigned)(d->number_count + d->painted_count++);
+    return (unsigned)(2 * d->number_count + d->painted_count++);
 }
 
 /* whether two of the ground's pictures show the same lane marks: both none, or both alike */
 static int same_marks(void *context, unsigned a, unsigned b)
 {
     const Nfs2Dress *d = context;
-    const unsigned first = (unsigned)d->number_count;
+    const unsigned first = 2 * (unsigned)d->number_count;
     if (a < first || b < first) return a < first && b < first;
     return track_dress_alike(d->painted[a - first].paint, d->painted[b - first].paint);
 }
@@ -245,8 +255,8 @@ static void paint_lines(const Nfs2Dress *d, const uint8_t paint[TRACK_DRESS_ACRO
 static uint8_t *laid_of(Nfs2Dress *d, unsigned index, FamPicture *out)
 {
     const uint8_t *paint = NULL;
-    if (index >= (unsigned)d->number_count) {
-        const Painted *made = &d->painted[index - (unsigned)d->number_count];
+    if (index >= 2 * (unsigned)d->number_count) {
+        const Painted *made = &d->painted[index - 2 * (unsigned)d->number_count];
         paint = made->paint, index = made->under;
     }
     const Picture *p = picture_of(d, index);
@@ -651,7 +661,7 @@ Nfs2Dress *nfs2_dress_new(const char *disc, int number, const Nfs3Frd *quads, co
         d->quads = quads, d->surface = surface, d->start = start, d->load = nfs2_picture;
         ok = nfs2_col_textures(col, col_size, &d->numbers, &d->turns, &d->number_count, err) && nfs2_pictures_open(&d->art, qfs, qfs_size, err);
     }
-    if (ok && (d->pictures = calloc((size_t)d->number_count, sizeof *d->pictures)) == NULL) ok = 0, exchange_fail(err, "out of memory");
+    if (ok && (d->pictures = calloc(2 * (size_t)d->number_count, sizeof *d->pictures)) == NULL) ok = 0, exchange_fail(err, "out of memory");
     if (ok) {
         size_t trk_size = 0;
         uint8_t *trk = nfs3_disc_read(disc, trk_rel, &trk_size, err);
@@ -724,7 +734,7 @@ Nfs2Dress *nfs3_dress_new(const char *disc, int number, const Nfs3Frd *quads, co
         d->quads = quads, d->surface = surface, d->start = start, d->load = nfs2_picture_at;
         d->number_count = quads->texture_count;
         d->numbers = malloc(((size_t)d->number_count + 1) * sizeof *d->numbers);
-        d->pictures = calloc((size_t)d->number_count + 1, sizeof *d->pictures);
+        d->pictures = calloc(2 * (size_t)d->number_count + 1, sizeof *d->pictures);
         if (d->numbers == NULL || d->pictures == NULL) ok = 0, exchange_fail(err, "out of memory");
     }
     /* a lane mark's picture is in another file: a number no .QFS has */

@@ -472,6 +472,42 @@ static int check_marked(const char *path)
     return 0;
 }
 
+/* whether the ground's picture, worn by the two sides of the road, is laid both ways: its red stripe (off the middle) on the inner half in one and the outer
+ * half in another, so that neither side is mirrored */
+static int check_mirrored(const char *path)
+{
+    FILE *f = fopen(path, "rb");
+    if (f == NULL) return 0;
+    static uint8_t file[1 << 22];
+    const size_t size = fread(file, 1, sizeof file, f);
+    fclose(f);
+    Chunk root, terrain, bank;
+    Fsh fsh;
+    FshEntry pal, pic;
+    uint32_t n;
+    uint8_t rgb[768];
+    int inner = 0, outer = 0;
+    if (chunk_open(&root, file, size) != CHUNK_OK || chunk_child(&root, FAM_CHILD_TERRAIN, &terrain) != CHUNK_OK) return 0;
+    for (uint32_t b = 0; b < terrain.count; ++b) {
+        if (chunk_child(&terrain, b, &bank) != CHUNK_OK || chunk_bitmaps(&bank, &fsh) != FSH_OK || fsh_find(&fsh, "!pal", &n) != FSH_OK
+            || fsh_entry(&fsh, n, &pal) != FSH_OK || fsh_palette_rgb(&pal, rgb) != FSH_OK)
+            continue;
+        for (uint32_t i = 0; i < fsh.count; ++i) {
+            if (fsh_entry(&fsh, i, &pic) != FSH_OK || pic.type != FSH_TYPE_BITMAP) continue;
+            for (uint32_t y = 0; y < pic.height; ++y) {
+                uint32_t red = 0;
+                for (uint32_t x = 0; x < pic.width; ++x) {
+                    const uint8_t *c = rgb + 3 * pic.payload[(size_t)y * pic.width + x];
+                    red += c[0] >= 228 && c[1] <= 24 && c[2] <= 24;
+                }
+                if (red == pic.width) *(y >= pic.height / 2 ? &inner : &outer) = 1;
+            }
+        }
+    }
+    if (!inner || !outer) fprintf(stderr, "the stripe is on the %s half only\n", inner ? "inner" : outer ? "outer" : "neither");
+    return inner && outer;
+}
+
 /* whether the road file shows every one of the town's shapes: more than the 64 descriptors of a track of the CD, each with its model in the art */
 static int check_many(const char *tri_path, const char *fam_path)
 {
@@ -540,6 +576,7 @@ int main(int argc, char **argv)
     if (argc == 3 && strcmp(argv[1], "--raised") == 0) return check_raised(argv[2]) ? 0 : 1;
     if (argc == 3 && strcmp(argv[1], "--dressed") == 0) return check_dressed(argv[2]) ? 0 : 1;
     if (argc == 3 && strcmp(argv[1], "--marked") == 0) return check_marked(argv[2]) ? 0 : 1;
+    if (argc == 3 && strcmp(argv[1], "--mirrored") == 0) return check_mirrored(argv[2]) ? 0 : 1;
     if (argc == 4 && strcmp(argv[1], "--placed") == 0) return check_placed(argv[2], argv[3]) ? 0 : 1;
     check_segments();
     check_speeds();
