@@ -120,6 +120,15 @@ static void test_traffic_and_police_keys(void)
     CHECK_EQ_INT(port_extras_parse(text, strlen(text)).traffic_amount, 3);
     text = "traffic_amount=4\n";
     CHECK_EQ_INT(port_extras_parse(text, strlen(text)).traffic_amount, 0);
+    /* the single race's traffic, its own switch: off by default, written and read back */
+    CHECK_EQ_INT(port_extras_defaults().single_race_traffic, 0);
+    text = "single_race_traffic=1\n";
+    const PortExtras single = port_extras_parse(text, strlen(text));
+    CHECK_EQ_INT(single.single_race_traffic, 1);
+    CHECK_EQ_INT(single.traffic_amount, 0);
+    const size_t len = port_extras_format(&single, out, sizeof out);
+    CHECK(len > 0 && strstr(out, "single_race_traffic=1\n") != NULL);
+    CHECK_EQ_INT(port_extras_parse(out, len).single_race_traffic, 1);
 }
 
 /* no_radar_beep 0 (the default, the original's beep) or 1: written and read back */

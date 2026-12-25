@@ -157,14 +157,14 @@ int race_field_pursuit(RaceField *field, int pursuit, int linked)
     return 1;
 }
 
-int race_field_grid(RaceField *field, int traffic, int police, uint32_t track_flags, int traffic_amount, int no_police, int linked)
+int race_field_grid(RaceField *field, int traffic, int police, uint32_t track_flags, int on, int linked)
 {
-    if (linked || (field->race_type != 2 && field->race_type != 3) || traffic_amount != TRAFFIC_AMOUNT_MORE || !traffic || (track_flags & 4))
+    if (linked || field->race_type != 2 || !on || !traffic || (track_flags & 4))
         return 0;
     field->traffic = TRAFFIC_GRID_CARS;
-    field->cops = police && !no_police;
+    field->cops = police != 0;
     field->port_traffic_note = RECORD_TRAFFIC_MORE;
-    field->port_police_note = police && no_police ? RECORD_POLICE_OFF : RECORD_POLICE_ORIGINAL;
+    field->port_police_note = RECORD_POLICE_ORIGINAL;
     return 1;
 }
 
