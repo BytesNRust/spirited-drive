@@ -59,3 +59,12 @@ const char *stock_track_name(int track)
 {
     return track >= 0 && track < STOCK_TRACK_COUNT ? TRACK_NAMES[track] : NULL;
 }
+
+const StockCarFacts *stock_car_facts(int car)
+{
+    static const StockCarFacts FACTS[] = {
+        { 1992, "Japan", "sport" }, { 1990, "Japan", "sport" }, { 1993, "Japan", "sport" }, { 1994, "Germany", "sport" },
+        { 1990, "USA", "sport" },   { 1992, "USA", "sport" },   { 1991, "Italy", "sport" }, { 1993, "Italy", "sport" },
+    };
+    return car >= 0 && car < 8 ? &FACTS[car] : NULL;
+}

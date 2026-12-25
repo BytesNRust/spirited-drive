@@ -28,4 +28,13 @@ int stock_track_of_id(const char *id);
 const char *stock_car_name(int car);
 const char *stock_track_name(int track);
 
+/* port (BYTES-486): facts about a race car the CD holds in no usable form: the year that version went on sale, the maker's country and the
+ * category (street, sport, race, rally). NULL for anything else, Warrior included. */
+typedef struct {
+    int year;
+    const char *country, *category;
+} StockCarFacts;
+
+const StockCarFacts *stock_car_facts(int car);
+
 #endif
