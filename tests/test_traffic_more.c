@@ -4,6 +4,7 @@
 #include "formats/tri.h"
 #include "game/race/car_load.h"
 #include "game/race/difficulty.h"
+#include "game/race/race_palette.h"
 #include "game/race/race_sim.h"
 #include "test.h"
 
@@ -11,7 +12,7 @@
 #include <stdlib.h>
 #include <string.h>
 
-enum { SECONDS = 60 };
+enum { SECONDS = 60, COMMON_COLOURS = 0x48 };
 
 static RaceSim sim;
 static CarPdn pdns[RACE_CARS];
@@ -41,6 +42,14 @@ static int load_pdn(CarPdn *pdn, const char *simdata, int model)
     const int ok = file != NULL && car_pdn_read(pdn, file, size);
     free(file);
     return ok;
+}
+
+/* the screen palette's colours for this race's cars: 1 when every car shares the common block of the 8-car race */
+static int shares_colours(void)
+{
+    RacePaletteBlock block[RACE_PALETTE_BLOCKS];
+    const int n = race_palette_blocks(&sim.race, 1, block);
+    return n == 2 && block[1].first == COMMON_COLOURS && block[1].count == COMMON_COLOURS && block[1].car == -1;
 }
 
 /* the race's cars with `traffic` in the field; -1 without the data */
@@ -89,8 +98,10 @@ int main(int argc, char **argv)
         return 77;
     }
     CHECK_EQ_INT(nine, 9);
+    CHECK(!shares_colours());   /* the nine keep the exe's colours, one block a slot */
     CHECK_EQ_INT(start(&tri, argv[1], 6, 1), 7);   /* Easy: four of traffic */
     CHECK_EQ_INT(start(&tri, argv[1], TRAFFIC_MORE_CARS, 1), 13);   /* More is more, whatever the difficulty's traffic */
+    CHECK(shares_colours());   /* the exe's table has ten slots */
     for (int i = 0; i < sim.race.car_count; i++) {
         CHECK(sim.race.cars[i] != NULL);
         for (int j = 3; j < i; j++) CHECK(sim.race.models[i] != sim.race.models[j]);

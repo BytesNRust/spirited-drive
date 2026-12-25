@@ -75,7 +75,7 @@ typedef struct {
                          * Restomod's own, Off in the other modes. Full. Last, after pad_keyboard. */
     int no_police;      /* 0/1: the head-to-head without its police car (race_field_settings). Restomod's own. Last, after paint_shine. */
     int pursuit;        /* 0/1: the head-to-head with five police cars (race_field_pursuit). Restomod's own. */
-    int traffic_amount; /* TRAFFIC_AMOUNT_*: the head-to-head's traffic, Original (the default), Less or None. Restomod's own. */
+    int traffic_amount; /* TRAFFIC_AMOUNT_*: the head-to-head's traffic, Original (the default), Less, None or More. Restomod's own. */
     char police_car[33];   /* MOD_INI_ID_MAX + 1 bytes: the added car the police look like: "" Default (the original's), "random", or its id (police_look.h). Restomod's own. Last. */
     int no_radar_beep;  /* 0/1: the radar detector's beep left out, its lights as before; 0 the exe's. Restomod's own. After police_car. */
     int no_tumble;      /* 0/1: a cheat, the player's car takes every hit as a soft one and never tumbles (car_walls.c, car_collide.c); free in every

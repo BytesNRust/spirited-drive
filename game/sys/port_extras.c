@@ -104,7 +104,7 @@ static void apply(PortExtras *e, const char *key, const char *value)
         return;
     }
     if (strcmp(key, "traffic_amount") == 0) {
-        if (parse_int(value, &n) && n >= 0 && n <= 2)
+        if (parse_int(value, &n) && n >= 0 && n <= 3)
             e->traffic_amount = (int)n;
         return;
     }

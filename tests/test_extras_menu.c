@@ -903,7 +903,7 @@ static void test_traffic_and_police_rows(void)
     CHECK(shown(&r.fake, "Traffic"));
     CHECK(shown(&r.fake, "Less"));
 
-    Rig wrap;                                              /* Right from Original wraps to None */
+    Rig wrap;                                              /* Right from Original -> More, again wraps to None */
     int k2[48] = {0};
     int m = keys_to_row(k2, ROW_TRAFFIC);
     k2[m++] = RIGHT;
@@ -911,8 +911,20 @@ static void test_traffic_and_police_rows(void)
     k2[m++] = ENTER;
     setup(&wrap);
     run(&wrap, k2, m);
-    CHECK_EQ_INT(wrap.e.traffic_amount, 2);
-    CHECK(shown(&wrap.fake, "None"));
+    CHECK_EQ_INT(wrap.e.traffic_amount, 3);
+    CHECK(shown(&wrap.fake, "More"));
+
+    Rig twice;
+    int both[48] = {0};
+    int o = keys_to_row(both, ROW_TRAFFIC);
+    both[o++] = RIGHT;
+    both[o++] = RIGHT;
+    o = finish_downs(both, o, ROW_TRAFFIC);
+    both[o++] = ENTER;
+    setup(&twice);
+    run(&twice, both, o);
+    CHECK_EQ_INT(twice.e.traffic_amount, 2);
+    CHECK(shown(&twice.fake, "None"));
 
     CHECK(strcmp(r.fake.last_header, "Head-to-head") == 0);   /* the block's heading, in the kit's group-header style */
     /* room around the separator: the heading stands off the row above, and its rows as far under it as Controls Setup's */

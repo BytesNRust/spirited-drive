@@ -12,6 +12,7 @@
  * selected unless the pointer is on a row; while the pointer is on nothing nothing is selected, and a click acts on what is under
  * the pointer alone. The first key with nothing selected brings the selection to the first row and does nothing else, so a key
  * never changes a row the player could not see. */
+#include "game/race/race_sim.h"
 #include "game/sys/usage_counts.h"
 #include "game/frontend/extras_menu.h"
 #include <string.h>
@@ -233,7 +234,7 @@ static void value(PortExtras *e, int16_t unlock, int row, char out[16])
     static const char *const DASH_BOX[4] = { "Map", "Clear map", "Gear lever", "Hidden" };
     static const char *const PAINT_SHINE[3] = { "Off", "Soft", "Full" };   /* PAINT_SHINE_*'s order */
     static const char *const DIFFICULTY[3] = { "Easy", "Original", "Hard" };
-    static const char *const TRAFFIC[3] = { "Original", "Less", "None" };   /* TRAFFIC_AMOUNT_*'s order */
+    static const char *const TRAFFIC[4] = { "Original", "Less", "None", "More" };   /* TRAFFIC_AMOUNT_*'s order */
     static const char *const POLICE[2] = { "Off", "Original" };   /* police_of's order */
     static const char *const GRAVITY[3] = { "Off", "Lunar Springs", "All Tracks" };   /* LunarGravity's order */
     static const char *const SHARING[3] = { "Off", "Only updates", "Usage data" };
@@ -251,7 +252,7 @@ static void value(PortExtras *e, int16_t unlock, int row, char out[16])
     else if (row == ROW_TACH) snprintf(out, 16, "%s", e->tach == TACH_HIDDEN ? "Hidden" : "Dial");
     else if (row == ROW_DASH_BOX) snprintf(out, 16, "%s", DASH_BOX[(unsigned)e->dash_box % 4]);
     else if (row == ROW_DIFFICULTY) snprintf(out, 16, "%s", DIFFICULTY[(unsigned)e->difficulty % 3]);
-    else if (row == ROW_TRAFFIC) snprintf(out, 16, "%s", TRAFFIC[(unsigned)e->traffic_amount % 3]);
+    else if (row == ROW_TRAFFIC) snprintf(out, 16, "%s", TRAFFIC[(unsigned)e->traffic_amount % 4]);
     else if (row == ROW_POLICE) snprintf(out, 16, "%s", POLICE[police_of(e)]);
     else if (row == ROW_POLICE_CAR) snprintf(out, 16, "%s", police_car_word(e->police_car));
     else if (row == ROW_BODY_SHINE) snprintf(out, 16, "%s", PAINT_SHINE[(unsigned)e->paint_shine % 3]);
@@ -438,6 +439,15 @@ static void wake(Page *p, const ExtrasMenuOps *o)
     pointer_to(p, o);
 }
 
+/* port: the traffic choice a press leads to, rightwards more of it: None, Less, Original, More and round */
+static int traffic_after(int amount, int step)
+{
+    static const int BY_AMOUNT[4] = { TRAFFIC_AMOUNT_NONE, TRAFFIC_AMOUNT_LESS, TRAFFIC_AMOUNT_ORIGINAL, TRAFFIC_AMOUNT_MORE };
+    int at = 0;
+    while (at < 3 && BY_AMOUNT[at] != amount) at++;
+    return BY_AMOUNT[(at + step + 4) % 4];
+}
+
 /* a switch row changed by `step` (+1 or -1): flags flip, Unlock and Start step through their three values */
 static void change(Page *p, PortExtras *e, int16_t *unlock, int step, const ExtrasMenuOps *o)
 {
@@ -454,7 +464,7 @@ static void change(Page *p, PortExtras *e, int16_t *unlock, int step, const Extr
     else if (row == ROW_DASH_BOX) e->dash_box = (DashBox)((e->dash_box + step + 4) % 4);
     else if (row == ROW_TACH) e->tach = e->tach == TACH_HIDDEN ? TACH_DIAL : TACH_HIDDEN;
     else if (row == ROW_DIFFICULTY) e->difficulty = (e->difficulty + step + 3) % 3;
-    else if (row == ROW_TRAFFIC) e->traffic_amount = (e->traffic_amount - step + 3) % 3;   /* rightwards: more of it */
+    else if (row == ROW_TRAFFIC) e->traffic_amount = traffic_after(e->traffic_amount, step);
     else if (row == ROW_POLICE) {
         e->no_police = (police_of(e) + step + 2) % 2 == 0;
     }

@@ -350,6 +350,7 @@ static void test_the_field_words(void)
     field_lines(RECORD_POLICE_OFF, RECORD_TRAFFIC_ORIGINAL, 1, "NO COPS", "");
     field_lines(RECORD_POLICE_PURSUIT, RECORD_TRAFFIC_ORIGINAL, 1, "PURSUIT", "");
     field_lines(RECORD_POLICE_ORIGINAL, RECORD_TRAFFIC_LESS, 1, "LESS CARS", "");
+    field_lines(RECORD_POLICE_ORIGINAL, RECORD_TRAFFIC_MORE, 1, "MORE CARS", "");
     field_lines(RECORD_POLICE_OFF, RECORD_TRAFFIC_NONE, 2, "NO COPS", "NO CARS");
     RecordMarks unknown = { 0, 0, 0, 0 };
     char a[16], b[16];

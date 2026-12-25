@@ -199,6 +199,10 @@ void race_palette_tint_shape(RacePalette *p, uint8_t *shape)
     race_palette_tint(p, 0, (int32_t)((uint32_t)width * (uint32_t)height) / 3, shape + 0x10);
 }
 
+/* every car from the one common block and the followed car's own: the 8-car race's way, and (port) More traffic's, whose cars are more
+ * than the slot tables' ten rows hold */
+static int common_colours(const RaceState *race) { return race->race_type >= RACING_TYPE || race->car_count > RACE_FIELD; }
+
 static const uint8_t *model_light(const Car *car)
 {
     const int32_t lamp = car != NULL ? car_registry_lamp_model(car->model) : -1;   /* port (dep59 3b): an added car's are the standard red */
@@ -223,7 +227,7 @@ static void cars_each_own(RacePalette *p, const RaceState *race, const uint8_t *
 
 void race_palette_cars(RacePalette *p, const RaceState *race, const uint8_t *const own[RACE_CARS], uint8_t *carpal)
 {
-    if (race->race_type < RACING_TYPE) {
+    if (!common_colours(race)) {
         cars_each_own(p, race, own);
         return;
     }
@@ -234,6 +238,8 @@ void race_palette_cars(RacePalette *p, const RaceState *race, const uint8_t *con
     race_palette_tint(p, 0, TINT_ALL, pal + SHAPE_PIXELS);
     race_palette_queue(p, CARPAL_FIRST, CARPAL_COUNT, pal + SHAPE_PIXELS);
     race_palette_queue(p, FOLLOWED_FIRST, FOLLOWED_COUNT, own[race->player]);
+    if (race->race_type < RACING_TYPE)   /* a head-to-head has its police car */
+        race_palette_queue(p, POLICE_LIGHTS_FIRST, 4, race_palette_police_light);
     if (pal[0] == RGB_PALETTE_TYPE)
         return;
     for (int32_t i = 0; i < race->car_count && i < RACE_PALETTE_SLOTS; i++) {
@@ -248,7 +254,7 @@ void race_palette_enabled_mask(const RacePalette *p, const RaceState *race, uint
     for (int i = 0; i < ENABLED_FILL; i++)
         out[i] = 1;
     out[FOLLOWED_OWN] = 0;
-    if (race->race_type < RACING_TYPE)
+    if (!common_colours(race))
         out[SLOT1_OWN] = 0;
     for (int i = OFF_FIRST; i < RACE_PALETTE_COLOURS; i++)
         out[i] = 0;
@@ -267,7 +273,7 @@ void race_palette_enable(RacePalette *p, const RaceState *race)
 int race_palette_blocks(const RaceState *race, int have_carpal, RacePaletteBlock out[RACE_PALETTE_BLOCKS])
 {
     int n = 0;
-    if (race->race_type >= RACING_TYPE) {
+    if (common_colours(race)) {
         if (!have_carpal || (uint32_t)race->player >= RACE_PLAYERS)
             return 0;
         out[n++] = (RacePaletteBlock){ FOLLOWED_FIRST, FOLLOWED_COUNT - 1, race->player };   /* 0x47 is the model's light */
