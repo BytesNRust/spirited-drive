@@ -11,7 +11,10 @@
 
 /* what a painted dial reads where the mesh's needle rests (`rest`) and where its full turn takes it (`end`): the disc's mesh only says how far the needles turn.
  * A scale painted past that says where it stops (`max`; 0 = `end`): the needle goes on to there. */
-typedef struct { int rest, end, max; } HsScale;
+/* Some meshes' needle is only a pointer at its dial's rim: `hub` then says where the painted dial is on the screen (its centre, the needle's length, the
+ * angle of the painted 0, clockwise from the right, and the degrees from there to `end`); radius 0 = from the needle. */
+typedef struct { int x, y, radius, zero, sweep; } HsHub;
+typedef struct { int rest, end, max; HsHub hub; } HsScale;
 typedef struct { HsScale speed, rpm; int kmh; } HsDials;    /* speed in km/h when `kmh`, else mph */
 
 /* 1; 0 with `err` and `out`

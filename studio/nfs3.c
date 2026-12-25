@@ -615,6 +615,7 @@ static const struct { const char *code; HsDials dials; } HS_DIALS[] = {
     { "BZ3R", { .speed = { .end = 175, .max = 180 }, .rpm = { .end = 6300, .max = 8000 } } },
     { "CCAM", { .speed = { .end = 170, .max = 240 }, .rpm = { .end = 6000, .max = 7000 }, .kmh = 1 } },
     { "CCOR", { .speed = { .end = 145, .max = 150 }, .rpm = { .end = 6000, .max = 7000 } } },
+    { "ELNI", { .speed = { .end = 220, .hub = { 263, 325, 36, 180, 180 } }, .rpm = { .end = 8000, .hub = { 394, 325, 24, 180, 180 } } } },
     { "FF50", { .speed = { .rest = -25, .end = 205, .max = 360 }, .rpm = { .rest = -500, .end = 8300, .max = 10000 }, .kmh = 1 } },
     { "FM50", { .speed = { .end = 200, .max = 220 }, .rpm = { .end = 7300, .max = 10000 } } },
     { "JXKR", { .speed = { .end = 220, .max = 280 }, .rpm = { .end = 6200, .max = 8000 }, .kmh = 1 } },
@@ -624,6 +625,7 @@ static const struct { const char *code; HsDials dials; } HS_DIALS[] = {
     { "PCAM", { .speed = { .end = 170, .max = 240 }, .rpm = { .end = 6000, .max = 7000 }, .kmh = 1 } },
     { "PCOR", { .speed = { .end = 145, .max = 170 }, .rpm = { .end = 6000, .max = 7000 } } },
     { "PDIA", { .speed = { .end = 290, .max = 360 }, .rpm = { .end = 7000, .max = 9000 }, .kmh = 1 } },
+    { "PELN", { .speed = { .end = 220, .hub = { 263, 325, 36, 180, 180 } }, .rpm = { .end = 8000, .hub = { 394, 325, 24, 180, 180 } } } },
     { "PFIR", { .speed = { .rest = 10, .end = 170, .max = 200 }, .rpm = { .rest = 400, .end = 6200, .max = 7000 }, .kmh = 1 } },
     { "PP91", { .speed = { .end = 300, .max = 350 }, .rpm = { .end = 5800, .max = 8000 }, .kmh = 1 } },
 };
