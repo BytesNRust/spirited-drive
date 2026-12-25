@@ -1236,7 +1236,7 @@ if(NOT EMSCRIPTEN AND TNFS_LAUNCHER)
     # Spirited Drive Manager (notes/studio-m5-plan): the optional program that manages editions and mods; the game opens as ever
     # the editions are the game's own files: its code reads and writes them (game/sys), with its user folder (the platform sources)
     set(TNFS_LAUNCHER_SOURCES launcher/main.c launcher/main_data.c game/platform/sdl3/data_move.c launcher/play.c launcher/installed.c launcher/setup.c launcher/data_choice.c launcher/detail.c launcher/manager_window.cpp launcher/manager_fonts.cpp launcher/manager_gauge.cpp launcher/manager_setup_page.cpp launcher/manager_draw.cpp launcher/highlight_sound.c launcher/manager_ui.cpp launcher/manager_play_page.cpp launcher/editions_model.c launcher/tournaments_model.c
-        launcher/editions_page.cpp launcher/catalogue_get.c launcher/catalogue_model.c launcher/catalogue_run.c launcher/catalogue_page.cpp launcher/cd_install.c launcher/setup_copy.c
+        launcher/editions_page.cpp launcher/tournaments_page.cpp launcher/catalogue_get.c launcher/catalogue_model.c launcher/catalogue_run.c launcher/catalogue_page.cpp launcher/cd_install.c launcher/setup_copy.c
         editor/game_find.c editor/capture.c ${TNFS_SDL3_PLATFORM} game/platform/sdl3/pad_keys.c game/platform/sdl3/input_script.c
         game/platform/sdl3/update_sdl3.c game/platform/sdl3/stats_sender.c game/platform/sdl3/process_pipe.c game/platform/sdl3/platform_joy_sdl3.c game/platform/joy_slots.c game/sys/port_old_files.c)
     # the Manager, and the same with the Catalogue page against the test's own server (tests/manager_catalogue.py; never packaged)
@@ -1246,7 +1246,7 @@ if(NOT EMSCRIPTEN AND TNFS_LAUNCHER)
         list(APPEND TNFS_LAUNCHERS tnfs-launcher-catalogue tnfs-launcher-content)
     endif()
     # Editions and Mods are hidden until they ship (their code stays)
-    option(TNFS_CONTENT_PAGES "The Manager's Editions and Mods pages" OFF)
+    option(TNFS_CONTENT_PAGES "The Manager's Editions, Tournaments and Mods pages" OFF)
     # the Catalogue page stays off until the catalogue is published (its keys are not yet in the program)
     option(TNFS_CATALOGUE "The Manager's Catalogue page" OFF)
     # the Manager's fixed art (tools/manager_art.py): the dashboard relief with the header band
@@ -1898,6 +1898,7 @@ if(NOT EMSCRIPTEN)
         add_test(NAME manager_fade COMMAND sh ${CMAKE_SOURCE_DIR}/tests/manager_fade.sh $<TARGET_FILE:tnfs-launcher-content>)
         add_test(NAME manager_keys COMMAND sh ${CMAKE_SOURCE_DIR}/tests/manager_keys.sh $<TARGET_FILE:tnfs-launcher-content>)
         add_test(NAME manager_editions COMMAND sh ${CMAKE_SOURCE_DIR}/tests/manager_editions.sh $<TARGET_FILE:tnfs-launcher-content> $<TARGET_FILE:tnfs> ${CMAKE_SOURCE_DIR})
+        add_test(NAME manager_tournaments COMMAND sh ${CMAKE_SOURCE_DIR}/tests/manager_tournaments.sh $<TARGET_FILE:tnfs-launcher-content> $<TARGET_FILE:tnfs>)
         add_test(NAME manager_installed COMMAND sh ${CMAKE_SOURCE_DIR}/tests/manager_installed.sh $<TARGET_FILE:tnfs-launcher-content> ${CMAKE_SOURCE_DIR})
         add_test(NAME manager_details COMMAND sh ${CMAKE_SOURCE_DIR}/tests/manager_details.sh $<TARGET_FILE:tnfs-launcher-content> ${CMAKE_SOURCE_DIR})
         add_test(NAME manager_setup COMMAND sh ${CMAKE_SOURCE_DIR}/tests/manager_setup.sh $<TARGET_FILE:tnfs-launcher-content>)

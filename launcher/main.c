@@ -500,6 +500,7 @@ int main(int argc, char **argv)
     port_old_files_migrate();   /* before a setting is read or anything is counted, as in the game */
     const int new_install = player[0] != '\0' && port_usage_new_install();   /* before anything writes a settings file */
     static EditionsModel model;
+    static TournamentsModel tournaments;
     static Manager m; /* the editions' list is large */
     static CatalogueRun catalogue;
     catalogue_run_init(&catalogue, player);
@@ -517,6 +518,7 @@ int main(int argc, char **argv)
     m.data_missing = held == PLATFORM_DATA_MISSING ? data_dir : "";
     m.game = game;
     m.model = &model;
+    m.tournaments = &tournaments;
     play_choice_load(player, &m.choice);
     m.mode_kept = m.choice.mode;
     SDL_strlcpy(m.edition_kept, m.choice.edition, sizeof m.edition_kept);
@@ -668,6 +670,7 @@ int main(int argc, char **argv)
             printf("play layout: %d column%s\n", manager_play_columns(), manager_play_columns() == 1 ? "" : "s");
             printf("menu factor: %.2f\n", manager_menu_factor());
             if (m.page == PAGE_EDITIONS && model.why[0] != '\0') printf("why: %s\n", model.why);
+            if (m.page == PAGE_TOURNAMENTS && tournaments.why[0] != '\0') printf("why: %s\n", tournaments.why);
             phase = 0;
         }
         /* a click waits for what the last one started, and for the frames a table takes to lay out what arrived */

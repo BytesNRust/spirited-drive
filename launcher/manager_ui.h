@@ -9,6 +9,7 @@
 #include "catalogue_run.h"
 #include "detail.h"
 #include "editions_model.h"
+#include "tournaments_model.h"
 #include "installed.h"
 #include "play.h"
 #include "setup.h"
@@ -17,7 +18,7 @@
 extern "C" {
 #endif
 
-typedef enum { PAGE_PLAY, PAGE_SETUP, PAGE_EDITIONS, PAGE_INSTALLED, PAGE_CATALOGUE, PAGE_COUNT } ManagerPage;
+typedef enum { PAGE_PLAY, PAGE_SETUP, PAGE_EDITIONS, PAGE_TOURNAMENTS, PAGE_INSTALLED, PAGE_CATALOGUE, PAGE_COUNT } ManagerPage;
 
 enum { MANAGER_EDITIONS = 64, MANAGER_MESSAGE = 160 };
 
@@ -44,6 +45,7 @@ typedef struct {
     char noticed[EDITION_ID_MAX + 1]; /* the edition `notice` was made for */
     int notice_stale;              /* set when mods or editions changed, to have the notice made again */
     SDL_Texture *background;     /* the art behind every page, header band included; NULL when it did not load */
+    TournamentsModel *tournaments;   /* the Tournaments page's, the same */
     EditionsModel *model;        /* the Editions page's, read each time the page is opened */
     ManagerPage shown;           /* the page of the last frame */
     int data_given;              /* started with --data */
