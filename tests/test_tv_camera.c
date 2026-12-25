@@ -234,6 +234,22 @@ static void test_the_terrain_hides_what_is_behind_a_wall(void)
     CHECK(fabs(tv_sight_ground(&shut, 5, 90, 15)) < 0.01);
 }
 
+/* an open stage has no segment behind its start: what there is still counts */
+static int stage_segment(const void *ctx, int32_t index, TrackSegment *out)
+{
+    return index >= 0 && ground_segment(ctx, index, out);
+}
+
+static void test_the_terrain_counts_at_a_stages_start(void)
+{
+    const Road straight = { 0, 0 };
+    const Ground wall = { &straight, 6, 6 };
+    const TvGround stage = { stage_segment, &wall };
+    const double eye[3] = { 9, 3, 30 }, car[3] = { 0, 0.6, 6 };
+    CHECK_EQ_INT(tv_sight_clear(&stage, eye, 5, car, 1), 0);
+    CHECK(fabs(tv_sight_ground(&stage, 9, 6, 1) - 6) < 0.01);
+}
+
 static void test_a_post_stays_where_it_sees_the_car(void)
 {
     const Road straight = { 0, 0 };
@@ -387,6 +403,7 @@ int main(void)
     test_auto_mixes_in_the_originals_views();
     test_auto_opens_with_the_helicopter_ahead();
     test_the_terrain_hides_what_is_behind_a_wall();
+    test_the_terrain_counts_at_a_stages_start();
     test_a_post_stays_where_it_sees_the_car();
     test_a_post_moves_to_where_it_sees_the_car();
     test_a_post_changes_sides();
