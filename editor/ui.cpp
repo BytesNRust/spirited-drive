@@ -363,7 +363,7 @@ void ui_event(const SDL_Event *ev)
 
 namespace {
 
-const char *const TRACK_PANELS[] = { "Viewport", PANEL_TRACK, PANEL_PROJECT, PANEL_POINTS, PANEL_NODE, PANEL_ROAD_KEY, PANEL_PROBLEMS, PANEL_LOG, PANEL_CHANGES, PANEL_STRIP, PANEL_DRIVE, PANEL_TRACK_MASKS, PANEL_GAMEPLAY, PANEL_LIGHT, PANEL_SCENERY, PANEL_LIVE, PANEL_KIT_ART, PANEL_KIT_SKY };
+const char *const TRACK_PANELS[] = { "Viewport", PANEL_TRACK, PANEL_PROJECT, PANEL_POINTS, PANEL_NODE, PANEL_ROAD_KEY, PANEL_PROBLEMS, PANEL_LOG, PANEL_CHANGES, PANEL_STRIP, PANEL_DRIVE, PANEL_TRACK_MASKS, PANEL_GAMEPLAY, PANEL_LIGHT, PANEL_SCENERY, PANEL_LIVE, PANEL_KIT_ART, PANEL_KIT_SKY, PANEL_FILES };
 
 // the panels of the mode on screen, as the Window menu lists them
 int mode_panels(const App *a, const char *out[], int cap)
@@ -609,6 +609,8 @@ void ui_frame(SDL_Renderer *ren, App *a)
         } else if (!track_laid_out || reset) {
             track_laid_out = true;
             if (reset || !g_had_layout || dock_is_empty(dock)) default_layout(dock);
+            static const char *const NEAR_FILES[] = { PANEL_PROBLEMS, PANEL_LOG, PANEL_CHANGES };
+            dock_beside(dock, PANEL_FILES, NEAR_FILES, 3);   // a layout saved before the track's docks had the panel
         }
         app_sel_sync(a);   // the selected set agrees with the points and with `selected` before anything reads it
         if (a->confirm == APP_ACT_NONE) shortcuts(a), track_command_keys(a);   // the keys edit nothing while the question is up
@@ -621,6 +623,7 @@ void ui_frame(SDL_Renderer *ren, App *a)
         if (panel_open(PANEL_PROBLEMS)) problems_panel(a);
         if (panel_open(PANEL_LOG)) log_panel(a);
         if (panel_open(PANEL_CHANGES)) changes_panel(a);
+        if (panel_open(PANEL_FILES)) files_panel(a);
         if (panel_open(PANEL_DRIVE)) drive_panel(a);
         if (panel_open(PANEL_LIVE)) live_view_panel(a, ren);
         else app_live_stop(a);   // closed from the Window menu: the game ends
