@@ -331,6 +331,28 @@ void step_nav_reapply(const App *a)
     if (step_nav_active(a)[0] != '\0') step_nav_show(a);   // none chosen yet: the first run's dock is what Reset gives back
 }
 
+void step_nav_dock(const App *a, const char *name)
+{
+    if (shown_key.empty() || ImGui::DockBuilderGetNode(shown_dock) == nullptr) return;
+    const auto node_in_dock = [](const char *window) -> ImGuiID {
+        const ImGuiWindow *w = ImGui::FindWindowByName(window);
+        ImGuiDockNode *node = w != nullptr && w->DockId != 0 ? ImGui::DockBuilderGetNode(w->DockId) : nullptr;
+        return node != nullptr && ImGui::DockNodeGetRootNode(node)->ID == shown_dock ? node->ID : 0;
+    };
+    if (node_in_dock(name) != 0) return;   // the step has a place for it already
+    const char *panels[UI_PANELS_MAX];
+    const int n = ui_mode_panels(a, panels, UI_PANELS_MAX);
+    ImGuiID target = 0;
+    for (int i = 0; target == 0 && i < n; ++i)   // a tab of the side column first, so the road stays in sight
+        if (ui_panel_is_open(panels[i]) && strcmp(panels[i], "Viewport") != 0 && !always(panels[i]) && strcmp(panels[i], name) != 0) target = node_in_dock(panels[i]);
+    if (target == 0) target = node_in_dock(PANEL_PROBLEMS);
+    if (target == 0) {
+        const ImGuiDockNode *central = ImGui::DockBuilderGetCentralNode(shown_dock);
+        if (central != nullptr) target = central->ID;
+    }
+    if (target != 0) ImGui::DockBuilderDockWindow(name, target);
+}
+
 int step_nav_selects(void) { return selects; }
 
 int step_nav_layout_due(void)
