@@ -2,6 +2,7 @@
 /* See disc_import.h. */
 #include "studio/disc_import.h"
 
+#include "formats/car_box.h"
 #include "formats/car_piece.h"
 #include "formats/car_texture.h"
 #include "formats/mod_ini.h"
@@ -120,7 +121,30 @@ static const char *const SOURCE_FILES[] = { "high.obj", "low.obj", "body.mtl", N
 enum { SOURCE_COUNT = 6, WHEEL_FILE = 4 };
 
 /* the converted model in PIECE/disc_source, put into the piece by car import and removed */
-int disc_import_model(const char *piece, const char *donor, const char *data, const char *wheel_size, const Nfs3Model *m,
+/* this car's own length and width over the donor's, measured on the mesh just made */
+static int apply_box(const void *source, uint8_t pbs[PBS_SIZE], uint8_t pdn[PDN_SIZE], ExchangeError *err)
+{
+    (void)err;
+    car_box_apply(source, pbs, pdn);
+    return 1;
+}
+
+static int fit_box(const char *piece, const char *stem, ExchangeError *err)
+{
+    char rel[CAR_PIECE_FILES][CAR_PIECE_PATH], path[PATH_MAX];
+    car_piece_paths(stem, rel);
+    snprintf(path, sizeof path, "%s/%s", piece, rel[0]);
+    size_t size = 0;
+    uint8_t *cfm = fsio_read_file(path, &size, err);
+    if (cfm == NULL) return 0;
+    int32_t half[3];
+    const int ok = car_box_measure(cfm, size, half);
+    free(cfm);
+    if (!ok) { exchange_fail(err, "%s: the model's size cannot be read", path); return 0; }
+    return disc_physics(piece, stem, apply_box, half, err);
+}
+
+int disc_import_model(const char *piece, const char *stem, const char *donor, const char *data, const char *wheel_size, const Nfs3Model *m,
                         ExchangeError *err)
 {
     char dir[PATH_MAX], high[PATH_MAX], low[PATH_MAX], scale[32];
@@ -153,7 +177,7 @@ int disc_import_model(const char *piece, const char *donor, const char *data, co
         if (fsio_exists(path)) fsio_remove(path);
     }
     fsio_prune_empty(dir, piece);
-    return ok;
+    return ok && fit_box(piece, stem, err);
 }
 
 enum { PHOTO_W = 320 /* the showroom page draws the big one 221 wide */, PHOTO_MIN_H = CAR_PIECE_PHOTO_MIN_H };

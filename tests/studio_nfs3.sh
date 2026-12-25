@@ -70,6 +70,16 @@ for disc in "$work/disc" "$work/disc.iso"; do
     for row in "0x008	unknown_008	i32	98304000" "0x058	gear_limit	i32	8" "0x0ac	unknown_0ac	i32	7000"; do
         grep -qxF "$row" "$piece.specs/specs.tsv" || fail "the PBS has no '$row'"
     done
+    # the collision box is this car's own: the PDN's half sizes are the model's, the PBS's length and width twice them
+    "$studio" unpack "$(find "$piece" -name NFULL.PDN | head -n 1)" "$piece.body" > "$work/out" 2>&1 || fail "the piece's PDN does not unpack"
+    cat "$piece.body"/*.tsv "$piece.specs/specs.tsv" > "$work/out"
+    half_x=$(awk -F'\t' '$1 == "0x000" && $2 == "unknown_000" { print $4; exit }' "$piece.body"/*.tsv)
+    half_z=$(awk -F'\t' '$1 == "0x000" && $2 == "unknown_000" { print $6; exit }' "$piece.body"/*.tsv)
+    [ -n "$half_x" ] && [ -n "$half_z" ] || fail "the PDN has no half sizes"
+    has "0x2e4	half_length	i32	$((2 * half_z))"
+    has "0x2e8	half_width	i32	$((2 * half_x))"
+    "$studio" validate "$piece" > "$work/out" 2>&1 || fail "the piece does not validate"
+    ! grep -q BODY_SIZE "$work/out" || fail "the body's size is not the model's"
 done
 cmp -s "$(find "$work/piece-disc" -name NFULL.CFM)" "$(find "$work/piece-disc.iso" -name NFULL.CFM)" || fail "folder and .iso differ"
 if "$studio" nfs3 import "$work/disc" FULL "$work/piece-disc" --data "$original" --port-data "$port" > "$work/out" 2>&1; then fail "a piece was overwritten without --force"; fi

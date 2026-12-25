@@ -589,7 +589,7 @@ static int import(int argc, char **argv, ExchangeError *err)
     const int new_argc = (int)(sizeof new_argv / sizeof new_argv[0]) - (force ? 0 : 1);
     size_t kept_n = 0;
     uint8_t *kept = disc_card_keep(piece, &kept_n);
-    int ok = car_command(new_argc, new_argv, err) && disc_import_model(piece, donor, data, wheel_size, &model, err) &&
+    int ok = car_command(new_argc, new_argv, err) && disc_import_model(piece, stem, donor, data, wheel_size, &model, err) &&
                    disc_apply_paints(piece, stem, &model, err) && apply_photos(disc, code, piece, err) &&
                    apply_sounds(disc, piece, code, err) &&
                    card_interior(piece, &model, &interior, err) && apply_physics(piece, stem, carp, carp_len, err) &&
