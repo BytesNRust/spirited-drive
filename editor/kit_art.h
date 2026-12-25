@@ -60,6 +60,8 @@ int kit_art_set_all(const char *kit, int stage, const char *name, const char *pn
  * added picture out again, the last one first, when no object is of its kind. 0 with `why` filled, and nothing written, on a refusal. */
 int kit_art_add(const char *kit, int stage, const char *png, int w, int h, int *id, int *kind, char *why, size_t why_cap);
 
+/* The road textures of the bank that the kit was not made with: how many, and the first one's number in `first` */
+int kit_art_road_added(const char *kit, int stage, int part, int *first);
 /* A new road texture of the stage, in every one of its banks: the pictures of the group `like` is one of (a terrain picture, "c0/c<id>/..."), at
  * their sizes, from the PNG `png` in each bank's colours. `id` is the new group's: the road's texture fields name it. kit_art_revert takes it
  * out again, the last one first, when no segment of the road shows it. A circuit of one terrain bank takes none, and a bank takes one only while the game's file stays under its 1.4 MB (the refusal says what it needs and what is left). 0 with `why` filled, and

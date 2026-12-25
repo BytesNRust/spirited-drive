@@ -204,6 +204,11 @@ int track_template_check_fence_art(const uint8_t *fam, size_t fam_size, const ui
         return exchange_fail(err, "not a track art file (FAM)"), 0;
     if (tri_open(&t, tri, tri_size) != TRI_OK || tri_parts(&t, &parts) != TRI_OK) return exchange_fail(err, "not a track file (TRI)"), 0;
     for (uint32_t s = 0; s < t.segment_count; ++s) {
+        for (int band = 0; band < 10; band += 5) {   /* the road's own picture (from-scratch tracks: a bank per stretch) */
+            const uint32_t road = parts.terrain[(size_t)s * TRI_SEGMENT_SIZE + 0xe + band];
+            if (road != TRACK_GENERIC_SLOT_ROAD && !bank_has(&terrain, road / 3, (char)('A' + road % 3)))
+                return exchange_fail(err, "segment %u's road picture is terrain bank %u, which the art does not have", s, road / 3), 0;
+        }
         const uint8_t fence = parts.terrain[(size_t)s * TRI_SEGMENT_SIZE + 0xd];
         if (!(fence & (TRI_FENCE_LEFT | TRI_FENCE_RIGHT))) continue;
         const uint32_t slot = TRACK_GENERIC_FENCE_SLOT + (fence & TRI_FENCE_SLOT_MASK);

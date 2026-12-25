@@ -13,8 +13,9 @@ The art can also be unpacked inside the project, the way a track kit keeps a sta
 picture changed the build packs the folder, and a picture that does not read stops the build.
 
 The Look step's Pictures tab unpacks the folder the first time it is shown. Open, Resize and Revert work there as in a track kit; Add puts a PNG in as a new
-roadside picture that the objects of the Edges and scenery step can show, and Revert takes an added one out only while no object shows it. Add road texture stays
-shaded: a track made from scratch has no road tables that could name one.
+roadside picture that the objects of the Edges and scenery step can show. Add road texture, with a picture of the road picked, adds a texture like it with the
+chosen PNG's image, which the Road profile's Road picture row puts on the road from a point onwards (see Road keys: the road picture). Revert takes an added one out
+only while no object and no point shows it.
 
 The **Sky** tab, beside it, works as in a track kit (see "Sky: a whole track's Sky tab") with one stage. The first time it is shown it writes the project's
 `stage1/info.txt`; the build takes that file only once a value in it differs from what Studio wrote, and then it is the whole sky of the track.
@@ -36,7 +37,7 @@ has nothing red.
 | File | What it holds |
 |------|---------------|
 | `project.ini` | `id`, `name`, `author`, `stem` (1..7 of A-Z 0-9, not AL/CL/CY/TR first), `art` (a FAM: relative to the project folder, or absolute), and the Gameplay step's `edge`, `road`, `traits_from`, `times`, `length` and, on a circuit, `laps`, and the traits keys `traffic`, `police`, `ground`, `sound_gravel`, `sound_water`, `rally_dust`, and `start`, `run_off`, `splits` (see the Gameplay step) |
-| `trace.json` | `width` (the road's width byte, 8..120; the template's is 40, see Road width) and `points`, the control points as `[x, z]` in metres (one track unit is one metre), and optional `version` (2; 3 when a key has a bank or a side value) and `keys`, the road keys (see Road keys). A file with no `version` or `1` has no keys; a newer one is refused. `"closed": 1` (version 6) marks a circuit, the last point joined to the first (see Circuits). `"scenery"` (version 7, written only when there are some) lists the objects beside the road: `node`, `side_m` (metres right of the middle, negative = left, at most 100), `height_m` (metres above the road, at most 50), `turn_deg` (degrees, 0 faces the drivers) and `picture` (the number of a scenery picture in the project's art, from 0), at most 1000. Build writes them into the track |
+| `trace.json` | `width` (the road's width byte, 8..120; the template's is 40, see Road width) and `points`, the control points as `[x, z]` in metres (one track unit is one metre), and optional `version` (2; 3 when a key has a bank or a side value; 8 when a key has a road picture) and `keys`, the road keys (see Road keys). A file with no `version` or `1` has no keys; a newer one is refused. `"closed": 1` (version 6) marks a circuit, the last point joined to the first (see Circuits). `"scenery"` (version 7, written only when there are some) lists the objects beside the road: `node`, `side_m` (metres right of the middle, negative = left, at most 100), `height_m` (metres above the road, at most 50), `turn_deg` (degrees, 0 faces the drivers) and `picture` (the number of a scenery picture in the project's art, from 0), at most 1000. Build writes them into the track |
 | `build/<id>.zip` | written by Build; the only thing the game installs |
 
 ## Keys
@@ -400,6 +401,15 @@ not read. A value that is not a number, or outside -60..60, refuses the file nam
 { "version": 3, "width": 40, "points": [[0,0],[0,60],[0,120],[0,180],[0,240]],
   "keys": [ {"point": 1, "bank_deg": 0}, {"point": 2, "bank_deg": 30.0}, {"point": 4, "bank_deg": 0} ] }
 ```
+
+## Road keys: the road picture
+
+The Road profile's **Road picture** row sets the texture the road itself shows from the selected point until the next point that sets it: Default (the track's
+usual road) or one added in Pictures > Add road texture. It changes the road's surface, not the shoulders or the
+ground; a 1+2 or 2+1 stretch keeps its lane markings. The game keeps one picture per 4 nodes, the one at their first node.
+
+In `trace.json` it is `road_picture` on a key, a field of version 8: the number of the texture's folder in `stage1/art/day-english/c0/` (0 = Default, at most
+84). A file with one is written as version 8. Build refuses a number the project's art does not have, naming the segment.
 
 ## Sky: a whole track's Sky tab
 

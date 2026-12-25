@@ -30,20 +30,22 @@ int key_state_make(const Trace *t, KeyState *s)
     const size_t c = (size_t)(n > 0 ? n : 1);
     s->width_m = malloc(sizeof *s->width_m * c), s->bank_deg = malloc(sizeof *s->bank_deg * c), s->side = malloc(sizeof *s->side * c);
     s->surface[0] = malloc(sizeof *s->surface[0] * c), s->surface[1] = malloc(sizeof *s->surface[1] * c), s->lanes = malloc(sizeof *s->lanes * c);
+    s->road_picture = malloc(sizeof *s->road_picture * c);
     s->fence = malloc(sizeof *s->fence * c);
-    if (!s->width_m || !s->bank_deg || !s->side || !s->surface[0] || !s->surface[1] || !s->lanes || !s->fence) return key_state_free(s), 0;
+    if (!s->width_m || !s->bank_deg || !s->side || !s->surface[0] || !s->surface[1] || !s->lanes || !s->road_picture || !s->fence) return key_state_free(s), 0;
     track_trace_point_widths(t->points, n, t->width, t->keys, t->key_count, s->width_m);
     track_trace_point_banks(t->points, n, t->keys, t->key_count, s->bank_deg);
     track_trace_point_sides(t->points, n, t->keys, t->key_count, s->side);
     track_trace_point_surfaces(t->keys, t->key_count, n, s->surface[0], s->surface[1]);
     track_trace_point_lanes(t->keys, t->key_count, n, s->lanes);
+    track_trace_point_road_picture(t->keys, t->key_count, n, s->road_picture);
     track_trace_point_fence(t->keys, t->key_count, n, s->fence);
     return 1;
 }
 
 void key_state_free(KeyState *s)
 {
-    free(s->width_m), free(s->bank_deg), free(s->side), free(s->surface[0]), free(s->surface[1]), free(s->lanes), free(s->fence);
+    free(s->width_m), free(s->bank_deg), free(s->side), free(s->surface[0]), free(s->surface[1]), free(s->lanes), free(s->road_picture), free(s->fence);
     memset(s, 0, sizeof *s);
 }
 
@@ -56,6 +58,7 @@ TraceKey key_state_at(const KeyState *s, int i, unsigned mask)
     if (s->lanes[i] != TRACK_GEN_LANES_1_1) mask &= ~(unsigned)TRACE_KEY_WIDTH;   /* a lane stretch ignores a width key */
     k.has = mask & KEY_KNOWN;
     k.width_m = s->width_m[i], k.bank_deg = s->bank_deg[i], k.lanes = s->lanes[i];
+    k.road_picture = s->road_picture[i];
     k.shoulder_l_surface = s->surface[0][i], k.shoulder_r_surface = s->surface[1][i];
     memcpy(k.side, s->side[i], sizeof k.side);
     k.fence_tall = s->fence[i].tall, k.fence_art = s->fence[i].art;
@@ -90,6 +93,7 @@ int key_same(const TraceKey *a, const TraceKey *b, unsigned mask)
     if ((m & TRACE_KEY_WIDTH) && !same_double(a->width_m, b->width_m)) return 0;
     if ((m & TRACE_KEY_BANK) && !same_double(a->bank_deg, b->bank_deg)) return 0;
     if ((m & TRACE_KEY_LANES) && a->lanes != b->lanes) return 0;
+    if ((m & TRACE_KEY_ROAD_PICTURE) && a->road_picture != b->road_picture) return 0;
     if ((m & TRACE_KEY_FENCE_HEIGHT) && a->fence_tall != b->fence_tall) return 0;
     if ((m & TRACE_KEY_FENCE_ART) && a->fence_art != b->fence_art) return 0;
     for (int side = 0; side < 2; ++side)
@@ -108,6 +112,7 @@ static void put(TraceKey *dst, const TraceKey *src, unsigned mask)
     if (m & TRACE_KEY_WIDTH) dst->width_m = src->width_m;
     if (m & TRACE_KEY_BANK) dst->bank_deg = src->bank_deg;
     if (m & TRACE_KEY_LANES) dst->lanes = src->lanes;
+    if (m & TRACE_KEY_ROAD_PICTURE) dst->road_picture = src->road_picture;
     if (m & TRACE_KEY_FENCE_HEIGHT) dst->fence_tall = src->fence_tall;
     if (m & TRACE_KEY_FENCE_ART) dst->fence_art = src->fence_art;
     for (int side = 0; side < 2; ++side)

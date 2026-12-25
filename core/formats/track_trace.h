@@ -121,6 +121,8 @@ typedef enum { TRACE_SURFACE_INHERIT = 0, TRACE_SURFACE_VERGE, TRACE_SURFACE_TAR
  * (1 << 1 is the bank's, 1 << 2 the shoulder surface's). */
 enum { TRACE_SIDE_SHOULDER, TRACE_SIDE_BARRIER, TRACE_SIDE_WALL, TRACE_SIDE_FENCE, TRACE_SIDE_FIELDS };
 #define TRACE_KEY_SIDE(field, side) (1u << (3 + 2 * (field) + (side)))
+#define TRACE_KEY_ROAD_PICTURE (1u << 16)   /* `road_picture`, the art's terrain bank the road shows (0 the template's); it holds until the next key that says it */
+#define TRACE_ROAD_PICTURE_MAX 84          /* a strip's texture byte is bank * 3 */
 #define TRACE_KEY_LANES (1u << 11)   /* step 4: `lanes`, TRACK_GEN_LANES_1_1, _1_2 or _2_1; it holds until the next key that says lanes */
 #define TRACE_LANE_STEP 5.0          /* step 4: the most a half moves a node into or out of a lane stretch, in eighths of a metre (AL1 193..200) */
 #define TRACE_SIDE_MAX_M 20.0
@@ -147,6 +149,7 @@ typedef struct {
     int fence_tall;        /* TRACE_KEY_FENCE_HEIGHT: 1 tall (2 m), 0 low (0.9 m) */
     int fence_art;         /* TRACE_KEY_FENCE_ART: TRACE_FENCE_PLANKS, _RAIL or _PARAPET */
     int barrier_custom[2]; /* TRACE_KEY_BARRIER_CUSTOM(side): 1 the barrier is the key's Barrier from edge, 0 it follows what is drawn */
+    int road_picture;      /* TRACE_KEY_ROAD_PICTURE */
 } TraceKey;
 
 /* What a point has of the fence step, as the keys up to it make it */
@@ -219,6 +222,10 @@ int track_trace_key_set_lanes(TraceKey **keys, int *count, int *cap, int point, 
 void track_trace_key_clear_lanes(TraceKey *keys, int *count, int point);
 /* each point's lanes as the keys make them (1+1 before any key), `point_count` values */
 void track_trace_point_lanes(const TraceKey *keys, int key_count, int point_count, int *lanes);
+/* The road's picture (from-scratch tracks): set, clear and each point's, as the lanes'. 0 for a picture outside 0..TRACE_ROAD_PICTURE_MAX. */
+int track_trace_key_set_road_picture(TraceKey **keys, int *count, int *cap, int point, int picture);
+void track_trace_key_clear_road_picture(TraceKey *keys, int *count, int point);
+void track_trace_point_road_picture(const TraceKey *keys, int key_count, int point_count, int *picture);
 /* the points whose width key a lane stretch ignores, in order, into out[0..cap); returns how many there are (out may be NULL) */
 int track_trace_lane_ignored_widths(const TracePoint *points, int count, const TraceKey *keys, int key_count, int *out, int cap);
 void track_trace_key_clear_width(TraceKey *keys, int *count, int point);

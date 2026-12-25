@@ -148,7 +148,7 @@ static void test_reading(void)
     CHECK(!project_open(dir, &proj, &t, why, sizeof why) && strstr(why, "point 1") != NULL);
     write_project(dir, 5, "[[0, 0, 0], [0, 100, 1, 2], [0, 200, 0]]");
     CHECK(!project_open(dir, &proj, &t, why, sizeof why));   // four numbers
-    write_project(dir, 8, "[[0, 0], [0, 100], [0, 200]]");
+    write_project(dir, 9, "[[0, 0], [0, 100], [0, 200]]");
     CHECK(!project_open(dir, &proj, &t, why, sizeof why) && strstr(why, "newer") != NULL);
     cleanup_project(dir);
 }

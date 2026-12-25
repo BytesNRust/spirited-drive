@@ -178,6 +178,25 @@ int kit_art_banks_in(const char *kit, int stage, int part, const char *container
     }
 }
 
+int kit_art_road_added(const char *kit, int stage, int part, int *first)
+{
+    ExchangeError err = { { 0 } };
+    FileSet made;
+    fileset_init(&made);
+    const int banks = kit_art_banks_in(kit, stage, part, TERRAIN);
+    int was = 0;
+    if (banks > 0 && kit_art_made_with(kit, stage, part, &made, &err))
+        for (; was < banks; ++was) {
+            char rel[64];
+            snprintf(rel, sizeof rel, "%s/c%d/" SHPI_ENTRIES_FILE, TERRAIN, was);
+            if (fileset_find(&made, rel) == NULL) break;
+        }
+    else was = banks;
+    fileset_free(&made);
+    *first = was;
+    return banks - was;
+}
+
 int kit_art_scenery_banks(const char *kit, int stage, int part) { return kit_art_banks_in(kit, stage, part, SCENERY); }
 
 /* The pictures the banks of `container` list that the kit was not made with, one at a time: `bank` and `at` are the walk's place (start 0) */

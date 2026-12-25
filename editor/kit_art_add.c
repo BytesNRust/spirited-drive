@@ -460,6 +460,7 @@ static int road_shows(const char *kit, int stage, int group, int *shows, Exchang
     char path[1024];
     size_t size = 0, i = 0, n = 0;
     *shows = 0;
+    if (!kit_art_has_road(kit, stage)) return 1;   /* a track made from scratch: its points name the textures, and the app asks them */
     if (!kit_art_fits(snprintf(path, sizeof path, "%s/stage%d/road/segments.tsv", kit, stage), sizeof path)) {
         exchange_fail(err, "the path is too long");
         return 0;

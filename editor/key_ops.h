@@ -13,7 +13,7 @@
 #define KEY_RAMPED (TRACE_KEY_WIDTH | TRACE_KEY_BANK | TRACE_KEY_SIDE(TRACE_SIDE_SHOULDER, 0) | TRACE_KEY_SIDE(TRACE_SIDE_SHOULDER, 1) | \
                     TRACE_KEY_SIDE(TRACE_SIDE_BARRIER, 0) | TRACE_KEY_SIDE(TRACE_SIDE_BARRIER, 1))
 #define KEY_HELD (TRACE_KEY_SHOULDER_SURFACE | TRACE_KEY_SIDE(TRACE_SIDE_WALL, 0) | TRACE_KEY_SIDE(TRACE_SIDE_WALL, 1) | \
-                  TRACE_KEY_SIDE(TRACE_SIDE_FENCE, 0) | TRACE_KEY_SIDE(TRACE_SIDE_FENCE, 1) | TRACE_KEY_LANES | TRACE_KEY_FENCE_HEIGHT | \
+                  TRACE_KEY_SIDE(TRACE_SIDE_FENCE, 0) | TRACE_KEY_SIDE(TRACE_SIDE_FENCE, 1) | TRACE_KEY_LANES | TRACE_KEY_ROAD_PICTURE | TRACE_KEY_FENCE_HEIGHT | \
                   TRACE_KEY_FENCE_ART | TRACE_KEY_BARRIER_CUSTOM(0) | TRACE_KEY_BARRIER_CUSTOM(1))
 
 /* what the keys make at every control point, every value (track_trace_point_*) */
@@ -23,7 +23,7 @@ typedef struct {
     double *width_m, *bank_deg;
     double (*side)[TRACE_SIDE_FIELDS][2];
     TraceSurface *surface[2];
-    int *lanes;
+    int *lanes, *road_picture;
     TraceFencePoint *fence;  /* the fence's height and picture (the road's) and each side's barrier Custom */
 } KeyState;
 

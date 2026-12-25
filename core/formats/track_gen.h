@@ -93,6 +93,7 @@ typedef struct {
     int lanes;            /* step 4: flags[0] (node +4), oncoming << 4 | own: TRACK_GEN_LANES_1_1, _1_2 or _2_1; 0 the template's. A segment's strips take its first node's */
     double width_r;       /* step 4: the right half width in the verge byte, 0..255; 0 the same as `width` (the left one) */
     TrackGenFence fence;  /* the fence's height and picture, both sides'; all zero: the template's */
+    int road_picture;     /* the terrain bank of the art the road's strip shows (its letter A); 0 the template's. A segment's strips take its first node's */
 } TrackGenNode;
 
 enum { TRACK_GEN_MAX_NODES = TRACK_GEN_MAX_SEGMENTS * 4 + 1 };

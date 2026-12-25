@@ -13,6 +13,7 @@ extern "C" {
 }
 
 #include "imgui.h"
+#include "ui_probe.h"
 
 #include <float.h>
 #include <math.h>
@@ -66,13 +67,14 @@ bool combo_mixable(const char *id, int *choice, const char *const *names, int co
     return changed;
 }
 const char *const SURFACE_LABEL = "Shoulder surface";   // the first row's label (step 2b)
+const char *const ROAD_PICTURE_LABEL = "Road picture";
 const char *const LABELS[TRACE_SIDE_FIELDS] = { "Shoulder (m)", "Barrier from edge (m)", "Barrier", "Fence" };   // step 3's rows
 const char *const ROAD_LABELS[] = { "Fence height", "Fence picture", "Custom barrier" };   // the fence step's rows
 
 // the label column's width: its widest label, so none is cut
 float label_width()
 {
-    float widest = ImGui::CalcTextSize(SURFACE_LABEL).x;
+    float widest = fmaxf(ImGui::CalcTextSize(SURFACE_LABEL).x, ImGui::CalcTextSize(ROAD_PICTURE_LABEL).x);
     for (int field = 0; field < TRACE_SIDE_FIELDS; ++field) widest = fmaxf(widest, ImGui::CalcTextSize(LABELS[field]).x);
     for (const char *label : ROAD_LABELS) widest = fmaxf(widest, ImGui::CalcTextSize(label).x);
     return widest + ImGui::GetStyle().ItemSpacing.x + ImGui::CalcTextSize("(?)").x;   // and each row's help mark
@@ -117,6 +119,41 @@ void lanes_row(App *a, int point, bool own, int shown)
     }
 }
 
+// the road's own texture from this point on: Default, or one added in Pictures. A row of road_rows' table
+void road_picture_row(App *a, int point, bool own, int shown)
+{
+    int first = 0;
+    const int added = app_road_pictures(a, &first);
+    char names[TRACE_ROAD_PICTURE_MAX + 1][16];
+    const char *list[TRACE_ROAD_PICTURE_MAX + 1];
+    int count = 1;
+    snprintf(names[0], sizeof names[0], "Default");
+    for (int i = 0; i < added && count <= TRACE_ROAD_PICTURE_MAX; ++i, ++count) snprintf(names[count], sizeof names[count], "Texture %d", first + i);
+    for (int i = 0; i < count; ++i) list[i] = names[i];
+    int choice = shown >= first && shown - first < count - 1 ? shown - first + 1 : 0;
+    ImGui::TableNextRow();
+    ImGui::TableSetColumnIndex(0);
+    ImGui::AlignTextToFramePadding();
+    row_label(ROAD_PICTURE_LABEL, TRACE_KEY_ROAD_PICTURE);
+    ImGui::TableSetColumnIndex(1);
+    ImGui::BeginDisabled(added == 0 && !own);
+    if (!own) ImGui::PushStyleColor(ImGuiCol_Text, ImGui::GetStyleColorVec4(ImGuiCol_TextDisabled));
+    ImGui::SetNextItemWidth(-FLT_MIN);
+    if (combo_mixable("##road_picture", &choice, list, count, is_mixed(TRACE_KEY_ROAD_PICTURE))) app_set_point_road_picture(a, point, choice == 0 ? 0 : first + choice - 1);
+    ui_probe("road_picture");
+    if (!own) ImGui::PopStyleColor();
+    ImGui::EndDisabled();
+    road_reach_hover(a, point, TRACE_KEY_ROAD_PICTURE);
+    if (ImGui::IsItemHovered())
+        ImGui::SetTooltip("%s%s\nAdd a texture in Pictures > Add road texture. The game keeps one picture per 4 nodes, the one at their first node.",
+                          mix_note(TRACE_KEY_ROAD_PICTURE), own ? "Set on this point. Right-click to let it inherit again." : "Not set on this point: it holds from the key before. Choose to set it on this point.");
+    if (own && ImGui::BeginPopupContextItem("##inherit_road_picture")) {
+        if (ImGui::MenuItem("Inherit again")) app_clear_point_road_picture(a, point);
+        road_extend_menu(a, point, TRACE_KEY_ROAD_PICTURE);
+        ImGui::EndPopup();
+    }
+}
+
 // a road value (both sides') as a combo over the Left and Right columns: what the point has, dimmed when it holds from a key before; right-click on a set
 // one inherits again. `bit` is its TRACE_KEY_ bit, `names` its values in order
 void road_row(App *a, int point, const char *label, unsigned bit, const char *const *names, int count, bool own, int shown, const char *what)
@@ -151,6 +188,7 @@ void road_rows(App *a, int point, const TraceKey *key, const TraceFencePoint &fe
     ImGui::TableSetupColumn("", ImGuiTableColumnFlags_WidthFixed, label_width());
     ImGui::TableSetupColumn("");
     lanes_row(a, point, key != nullptr && (key->has & TRACE_KEY_LANES), app_point_lanes(a, point));
+    road_picture_row(a, point, key != nullptr && (key->has & TRACE_KEY_ROAD_PICTURE), app_point_road_picture(a, point));
     const char *const both = "\nThe game draws one fence height and picture per 4 nodes for both sides, the one at their first node.";
     char what[256];
     snprintf(what, sizeof what, "Low: 0.9 m. Tall: 2 m.%s", both);
