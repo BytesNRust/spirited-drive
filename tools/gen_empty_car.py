@@ -38,6 +38,14 @@ def png(width, height, pixel):
     return b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", width, height, 8, 3, 0, 0, 0)) + chunk(b"PLTE", plte) + chunk(b"IDAT", zlib.compress(rows, 9)) + chunk(b"IEND", b"")
 
 
+def grey_png(width, height, pixel):
+    """an 8-bit grey PNG, `pixel(x, y)` the grey"""
+    def chunk(kind, data):
+        return struct.pack(">I", len(data)) + kind + data + struct.pack(">I", zlib.crc32(kind + data))
+    rows = b"".join(b"\0" + bytes(pixel(x, y) for x in range(width)) for y in range(height))
+    return b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", width, height, 8, 0, 0, 0, 0)) + chunk(b"IDAT", zlib.compress(rows, 9)) + chunk(b"IEND", b"")
+
+
 def disc(width, height, inner, outer):
     """a round picture: `inner` inside half the radius, `outer` to the rim, transparent beyond"""
     def pixel(x, y):
@@ -228,6 +236,22 @@ FAR_BANK = [(b"!PAL", "_PAL", 256, 3, None), (b"frnt", "frnt", 64, 32, lambda x,
             (b"side", "side", 128, 32, lambda x, y: TYRE if y > 22 and (12 < x < 36 or 92 < x < 116) else GLASS if y < 10 and 40 < x < 88 else BODY)]
 
 
+# the colour masks (core/formats/car_mask_codec.h): 0 is paint, the race repaints it in the chosen colour
+PAINT, SHINE, BRAKE, HEADLIGHT, MATTE = 0, 128, 240, 248, 255
+CLASS_OF = {BODY: PAINT, GLASS: SHINE, LAMP_RED: BRAKE, LAMP_WHITE: HEADLIGHT}   # the rest keep their colour
+
+
+def masks(out):
+    """a mask for each body texture of the two banks, classed from the colours it is drawn with"""
+    for bank_, suffix, wanted in ((NEAR_BANK, "", ("topv", "frnt", "rsid", "bott")), (FAR_BANK, "_lo", ("frnt", "rear", "side"))):
+        for _, label, w, h, pixel in bank_:
+            if label in wanted:
+                write("%s/art-generated/car_masks/%s%s_mask.png" % (out, label, suffix), grey_png(w, h, lambda x, y: CLASS_OF.get(pixel(x, y), MATTE)))
+    dash = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "data", "dash_masks", "TSUPRA", "dash_mask.png")
+    with open(dash, "rb") as f:   # the dash is the donor's (dash_from=supra), and so is its mask (ours, from data/)
+        write(out + "/art-generated/dash_masks/dash_mask.png", f.read())
+
+
 def record(rows):
     """a specs TSV: (offset, name, type, values)"""
     return "".join("0x%03x\t%s\t%s\t%s\n" % (o, n, t, "\t".join(str(v) for v in (values if isinstance(values, list) else [values]))) for o, n, t, values in rows)
@@ -290,7 +314,7 @@ def raw_kit(kit):
             half = half_sizes(mesh, real)
     write(kit + "/specs/specs.tsv", specs())
     write(kit + "/specs/pdn.tsv", pdn(half))
-    write(kit + "/mod.ini", "id=empty-car\nname=Empty car\nversion=0.1\ntype=car\nstem=XEMPTY\nshort_name=EMPTY\nsound_from=supra\ndash_from=supra\nabs=no\ntraction=no\n# author=   (your name, up to 48 characters)\n# description=   (what the piece is, up to 400 characters)\n")
+    write(kit + "/mod.ini", "id=empty-car\nname=Empty car\nversion=0.1\ntype=car\nstem=XEMPTY\nshort_name=EMPTY\nsound_from=supra\ndash_from=supra\nabs=no\ntraction=no\n# author=   (your name, up to 48 characters)\n# description=   (what the piece is, up to 400 characters)\npaints=Silver:a8b0bc,Red:b01818,Blue:1838a0,Black:101014,Yellow:e0b020\n")
     write(kit + "/card.png", png(309, 166, plain(BODY)))
 
 
@@ -310,6 +334,7 @@ def main():
         run(studio, "car", "kit", piece, work + "/kit")
         shutil.rmtree(out, ignore_errors=True)
         shutil.copytree(work + "/kit", out)
+    masks(out)
     print("gen_empty_car: %s" % out)
 
 

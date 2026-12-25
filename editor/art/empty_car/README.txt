@@ -14,9 +14,11 @@ This folder is a car for Spirited Drive: its sources. Edit them, then Build (Stu
   art-generated/car_masks/   the colour masks, grey: frnt_mask.png goes over the texture model/near/bank/NNNN_frnt.png (same
                           size); a _lo mask over model/far/bank
   art-generated/dash_masks/  dash_mask.png (and dash_color.png), the same way
+  art-generated/dash_wide/   the wide dashboard picture: apply or remove it in Studio (or `tnfs-studio car wide-dash`)
   photos/                 your showcase pictures, NAME.png, listed in mod.ini's photos= (and photo_small=)
   engine.wav, engine_off.wav   optional: the car's own engine, under load and off the throttle (looped, pitched by revs)
   shift.wav                    optional: the car's own gear change click, heard from the driver's seat (played once)
+  skins/                  optional: skins, skins/<name>/<texture>.png, each the size of the texture it repaints
   build/                  disposable: what a build makes (the game's files and the zip). Never edit it; delete it any time.
 
 Colours. The body textures are fitted to the donor car's palette: a colour painted into them becomes the nearest the palette has.
