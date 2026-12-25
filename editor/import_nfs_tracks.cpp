@@ -99,7 +99,11 @@ void rows(const App *a)
         ImGui::TableNextColumn();
         ImGui::BeginDisabled(r.refused);   // shaded: it cannot be imported
         if (r.game == NFS_II) ImGui::Text("NFS II TR%02d", r.number);
-        else ImGui::Text("NFS III TRK%03d", r.number);
+        else {
+            char name[32];
+            nfs3_track_name(r.number, name, sizeof name);
+            ImGui::TextUnformatted(name);
+        }
         ImGui::TableNextColumn();
         ImGui::TextWrapped("%s", r.result[0] != '\0' ? r.result : r.there ? "already in My projects" : r.refused ? "cannot be imported" : "ready");
         if (r.over) {

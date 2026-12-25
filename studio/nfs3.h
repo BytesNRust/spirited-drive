@@ -23,8 +23,10 @@ uint8_t *nfs3_disc_read(const char *disc, const char *rel, size_t *size, Exchang
 int nfs3_track_command(int argc, char **argv, ExchangeError *err);
 /* The tracks of the disc (the TRKnnn folders that hold a road): up to `cap` numbers, rising. How many; 0 with `err` when there is none. */
 int nfs3_disc_tracks(const char *disc, int *numbers, int cap, ExchangeError *err);
+/* The disc's own name for its track `number` ("NFS III Hometown"), "NFS III TRKnnn" past them. */
+void nfs3_track_name(int number, char *out, size_t cap);
 /* Track `number` of the disc as a circuit piece in `piece`, over the track `donor` of the CD folder `data`; `id` and `name` NULL: nfs3-trknnn and
- * "NFS III TRKnnn". 0 with `err`. */
+ * the disc's own name for it (nfs3_track_name). 0 with `err`. */
 int nfs3_track_import(const char *disc, int number, const char *donor, const char *data, const char *id, const char *name, const char *piece, int force,
                       ExchangeError *err);
 /* `nfs3 import DISC COD PIECE`: car new (from --donor, default the Viper) with that car of the disc put into it by car import: mesh, wheels,

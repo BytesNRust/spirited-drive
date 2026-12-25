@@ -22,7 +22,7 @@ mkdir -p "$disc/GAMEDATA/TRACKS/TRK002" "$disc/GAMEDATA/RENDER/PC"
 mv "$disc/GAMEDATA/TRACKS/TRK002/SFX.FSH" "$disc/GAMEDATA/RENDER/PC/SFX.FSH" || { echo "FAIL: the made-up disc's lane marks"; exit 1; }
 piece="$work/piece"
 "$studio" nfs3 track "$disc" TRK002 "$piece" --data "$orig" >"$work/log" 2>&1 || fail "nfs3 track: $(cat "$work/log")"
-for line in id=nfs3-trk002 kind=circuit "name=NFS III TRK002" stem=N002; do
+for line in id=nfs3-trk002 kind=circuit "name=NFS III Atlantica" stem=N002; do
     grep -qx "$line" "$piece/mod.ini" 2>/dev/null || fail "mod.ini lacks $line: $(cat "$piece/mod.ini" 2>/dev/null)"
 done
 # the computer's speeds come from the road's bends (this circle turns about 3.5 degrees in 24 m: 56 27 36), not one entry of the CD's template for all
@@ -37,6 +37,7 @@ for fam in "$piece"/SIMDATA/*TRACKFM/N0021_001.FAM; do
     "$maker" --dressed "$fam" || fail "the ground's picture is not the disc's in $fam"
     "$maker" --placed "$piece/SIMDATA/MISC/N0021.TRI" "$fam" || fail "the objects beside the road are not the disc's in $fam"
     "$maker" --marked "$fam" || fail "no lane mark is painted on the ground in $fam"
+    "$maker" --sky "$fam" || fail "the sky is not the disc's in $fam"
     art=$((art + 1))
 done
 [ "$art" -gt 0 ] || fail "the piece has no FAM"
