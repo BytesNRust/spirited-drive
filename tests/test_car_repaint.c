@@ -6,7 +6,7 @@
 #include <stdlib.h>
 #include <string.h>
 
-enum { SIDE = 8, SHARED = 10, ONLY = 11, TRIM = 12, GLASS = 3, TYRE_ONLY = 20, TEXELS = SIDE * SIDE };
+enum { SIDE = 8, SHARED = 10, ONLY = 11, TRIM = 12, GLASS = 3, BROWN = 13, TYRE_ONLY = 20, TEXELS = SIDE * SIDE };
 
 typedef struct {
     uint8_t body[TEXELS], tyre[TEXELS], decal[TEXELS];
@@ -320,6 +320,8 @@ static void test_a_black_glass_beside_a_lamp_is_matte(void)
     mask[0] = 240;
     mask[50] = 0, f.body[50] = ONLY;   /* some paint, as a car has */
     f.body[20] = ONLY;                 /* a light glass: the black patch ends here */
+    set(f.pal, BROWN, 32, 24, 24);
+    f.body[5] = BROWN;                 /* the RX-7's lamp panel is this dark, not pure black */
     f.tex[0].mask = mask;
     uint8_t *const keeps[3] = { keep0, keep1, keep2 };
     CHECK(car_repaint_draft(&f.bank, 44, keeps) >= 0);

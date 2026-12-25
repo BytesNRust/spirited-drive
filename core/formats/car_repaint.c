@@ -336,7 +336,7 @@ static void repaint_plan(const RepaintBank *bank, int floor, ColourFn fn, void *
     }
 }
 
-enum { LAMP_BLACK = 30, LAMP_NEAR = 6 };
+enum { LAMP_BLACK = 40, LAMP_NEAR = 6 };
 
 static int near_black(const RepaintBank *bank, int e)
 {
