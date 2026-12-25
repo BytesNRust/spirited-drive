@@ -23,7 +23,7 @@ void catalogue_run_init(CatalogueRun *r, const char *player)
         r->keys[0][i] = (uint8_t)SDL_strtol(pair, NULL, 16);
     }
 #endif
-    r->source = (CatalogueSource){ r->player, (const uint8_t (*)[CATALOGUE_KEY_SIZE])r->keys, CATALOGUE_KEYS, r->base[0] != '\0' ? r->base : NULL, 0 };
+    r->source = (CatalogueSource){ r->player, (const uint8_t (*)[CATALOGUE_KEY_SIZE])r->keys, CATALOGUE_KEYS, r->base[0] != '\0' ? r->base : NULL, 0, &r->stop };
 #ifdef TNFS_CATALOGUE_TEST
     const char *const seconds = SDL_getenv("TNFS_CATALOGUE_SECONDS");   /* a transfer's time cap: the shipped one is too long for a test */
     if (seconds != NULL) r->source.seconds = SDL_atoi(seconds);

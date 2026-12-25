@@ -235,6 +235,8 @@ void update_curl_reason(int status, char *out, size_t cap)
         int status;
         const char *means;
     } known[] = {
+        { 1, "the server sent it to an address of a kind that is not allowed" }, { 18, "the download ended before the end of the file" },
+        { 47, "one redirect after another, without end" },
         { 5, "the proxy's name was not resolved" }, { 6, "the server's name was not resolved: offline, or no DNS" }, { 7, "no connection to the server" },
         { 22, "an HTTP error from the server: refused or rate limited" }, { 28, "timed out" }, { 35, "the TLS handshake failed" }, { 60, "the server's certificate was not accepted" },
         { 126, UPDATE_CURL " could not be run" }, { 127, UPDATE_CURL " not found" },

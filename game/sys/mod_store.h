@@ -3,6 +3,7 @@
  * mods_backup/<id>-<version>-<date>/, and the last MOD_BACKUPS_KEPT backups of each id are kept (formats/mod_install.h). Uninstalling moves
  * the folder to a backup too: nothing is deleted but backups past the last three, or when asked for. A failure half way leaves nothing in
  * mods/ but what was there before. Nothing is written outside mods/ and mods_backup/, and no symbolic link is followed (platform.h).
+ * One program at a time installs, uninstalls or restores: another waits its turn, some seconds at most, and is then refused with a reason.
  * port (dep59 step 4): installing or restoring a mod only makes it available, and uninstalling changes no edition (one that names it
  * skips it): the editions say which are in use (edition_file.h). */
 #ifndef TNFS_MOD_STORE_H

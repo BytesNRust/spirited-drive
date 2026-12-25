@@ -255,6 +255,16 @@ static DataFolderLock *lock_of(const char *dir, int alone)
 DataFolderLock *data_folder_lock(const char *dir) { return lock_of(dir, 0); }
 DataFolderLock *data_folder_lock_alone(const char *dir) { return lock_of(dir, 1); }
 
+DataFolderLock *data_folder_lock_alone_wait(const char *dir, int ms)
+{
+    const Uint64 end = SDL_GetTicks() + (Uint64)(ms > 0 ? ms : 0);
+    for (;;) {
+        DataFolderLock *const lock = lock_of(dir, 1);
+        if (lock != NULL || SDL_GetTicks() >= end) return lock;
+        SDL_Delay(20);
+    }
+}
+
 void data_folder_unlock(DataFolderLock *lock)
 {
     if (lock == NULL) return;

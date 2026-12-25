@@ -176,7 +176,7 @@ static void curl_reasons_are_named(void)
         const char *says;
     } cases[] = {
         { 127, "not found" }, { 126, "could not be run" }, { 5, "proxy" }, { 6, "offline" }, { 7, "no connection" }, { 22, "HTTP error" }, { 28, "timed out" }, { 35, "TLS" },
-        { 60, "certificate" }, { -1, "did not end normally" },
+        { 60, "certificate" }, { 1, "not allowed" }, { 18, "before the end" }, { 47, "redirect" }, { -1, "did not end normally" },
     };
     char out[128];
     for (size_t i = 0; i < sizeof cases / sizeof cases[0]; i++) {
