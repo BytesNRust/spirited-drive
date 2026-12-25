@@ -188,7 +188,7 @@ The masks are made from layered PSDs: `tools/car_mask_psd.py` writes a PSD per t
 | yellow `ffff00` | headlight, warm white in low light |
 | dark gold `b08000` | a headlight on a pop-up lid (the model's `popup` object): warm white once the lid is fully up |
 | cyan `00ffff` | reversing light, lit only in reverse gear, in any light |
-| violet `8000ff` | police car: left lamp. It flashes in the Studio's Preview with *Police lights* on; in a race only on a police car that chases, and added cars do not chase yet |
+| violet `8000ff` | police car: left lamp. It flashes in the Studio's Preview with *Police lights* on; in a race when the car is the look of the police car that chases (the *Police car* setting, or a track's `police_car`) |
 | pink `ff0080` | police car: right lamp, the other phase |
 | white (anything else) | keeps its colour, no shine: plastics, trim, plate, badges, vents |
 
