@@ -158,7 +158,7 @@ static void test_every_screen_shows_its_rows(void)
     const char *const LABELS[EXTRAS_ROWS] = {
         "Explode mode", "Nitro mode", "Turbo mode", "No tumble", "Warrior Player Car", "Lunar Gravity", "Warrior Rival Car", "Lunar Springs Track",
         "Unlock Level", "Car Colours", "Body shine", "Particle effects", "Speed units", "No driving assists", "Bumper view mirror", "Exterior views police radar", "Police radar beep",
-        "Replay cameras in race mode", "Rival car markers", "3D render stats", "Right panel", "Rev counter", "360 Camera", "Ghost car", "Difficulty", "Traffic", "Police", "Police car",
+        "Replay cameras in race mode", "Rival car markers", "3D render stats", "Right panel", "Rev counter", "360 Camera", "Ghost car", "Difficulty", "Traffic", "Police", "Police car", "Traffic",
         "Start Screen", "Intro video", "Card badges (track, car)", "On-screen keyboard", "Open the log folder", "Star us on GitHub",
         "Restore profile defaults", "Statistics", "New usage ID" };
     int seen[EXTRAS_ROWS] = { 0 };
@@ -434,6 +434,7 @@ static void test_the_mode_holds_its_rows(void)
     for (size_t i = 0; i < HELD_IN_STOCK_COUNT; i++) {
         Rig r;
         hold_level(2);
+        if (HELD_IN_STOCK[i] == ROW_POLICE_CAR) continue;   /* no police car is installed here, so it has nothing to choose: test_police_car_row */
         change_then_done(&r, HELD_IN_STOCK[i], PROFILE_RESTOMOD);
         Rig was;
         setup(&was);
@@ -722,7 +723,7 @@ static void test_follow_camera_row_toggles_and_saves(void)
     keys[n++] = ENTER;
     n = finish_downs(keys, n, ROW_FOLLOW_CAMERA);
     keys[n++] = ENTER;
-    CHECK_EQ_INT(ROW_FOLLOW_CAMERA, EXTRAS_ROWS - 15);   /* before Ghost car, Difficulty, Traffic, Police and Police car, and page 3's nine */
+    CHECK_EQ_INT(ROW_FOLLOW_CAMERA, EXTRAS_ROWS - 16);   /* before Ghost car, Difficulty, Traffic, Police, Police car, the single race's Traffic, and page 3's nine */
     setup(&r);
     CHECK_EQ_INT(r.e.follow_camera, 0);
     run(&r, keys, n);
@@ -958,11 +959,13 @@ static void test_traffic_and_police_rows(void)
     CHECK_EQ_INT(twice.e.traffic_amount, 2);
     CHECK(shown(&twice.fake, "None"));
 
-    CHECK(strcmp(r.fake.last_header, "Head-to-head") == 0);   /* the block's heading, in the kit's group-header style */
-    /* room around the separator: the heading stands off the row above, and its rows as far under it as Controls Setup's */
+    CHECK(strcmp(r.fake.last_header, "Single race") == 0);   /* the last block's heading, in the kit's group-header style */
+    /* room around the separator: the heading stands off the row above, and its rows as far under it as Controls Setup's
+     * ("Traffic" finds the last one drawn, the single race's) */
     CHECK_EQ_INT(y_drawn(&r.fake, "Traffic") - r.fake.last_header_y, 22);
-    CHECK_EQ_INT(r.fake.last_header_y - y_drawn(&r.fake, "Ghost car"), 34);   /* the Time trial block is the one above */
-    CHECK_EQ_INT(y_drawn(&r.fake, "Ghost car") - y_drawn(&r.fake, "Difficulty"), 56);   /* and its own heading the same way */
+    CHECK_EQ_INT(r.fake.last_header_y - y_drawn(&r.fake, "Police car"), 34);   /* the Head-to-head block is the one above */
+    CHECK_EQ_INT(y_drawn(&r.fake, "Police") - y_drawn(&r.fake, "Ghost car"), 80);   /* under its own heading */
+    CHECK_EQ_INT(y_drawn(&r.fake, "Ghost car") - y_drawn(&r.fake, "Difficulty"), 56);   /* and Time trial's the same way */
 
     Rig p;                                                 /* one row for the police: Original -> Left is Off */
     int k3[48] = {0};
@@ -1015,6 +1018,22 @@ static void add_car(const char *id, const char *name, int police)
 }
 
 /* the Police car row goes Default, Random, then each installed police car by its short name, and saves the car's id */
+static void test_single_race_traffic_row(void)
+{
+    Rig r;                                                 /* Off (the original's) -> Right is On */
+    int keys[48] = {0};
+    int n = keys_to_row(keys, ROW_SINGLE_TRAFFIC);
+    keys[n++] = RIGHT;
+    n = finish_downs(keys, n, ROW_SINGLE_TRAFFIC);
+    keys[n++] = ENTER;
+    setup(&r);
+    run(&r, keys, n);
+    CHECK_EQ_INT(r.e.single_race_traffic, 1);
+    CHECK_EQ_INT(r.fake.saved.single_race_traffic, 1);
+    CHECK_EQ_INT(r.e.traffic_amount, 0);                   /* the head-to-head's row is its own */
+    CHECK(strcmp(r.fake.last_header, "Single race") == 0);
+}
+
 static void test_police_car_row(void)
 {
     car_registry_clear();
@@ -1370,6 +1389,7 @@ int main(void)
     test_radar_beep_row();
     test_traffic_and_police_rows();
     test_police_car_row();
+    test_single_race_traffic_row();
     test_police_car_row_without_police_cars();
     test_right_panel_and_rev_counter_rows();
     test_body_shine_row_cycles_and_saves();

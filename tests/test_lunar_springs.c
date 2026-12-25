@@ -35,7 +35,7 @@ static void test_switch_is_off_by_default(void)
 
 static void test_switch_round_trips_through_extras_cfg(void)
 {
-    char text[512];
+    char text[1024];
     PortExtras e = port_extras_defaults();
     e.lunar_springs = 1;
     const size_t n = port_extras_format(&e, text, sizeof text);

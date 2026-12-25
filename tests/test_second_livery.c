@@ -148,7 +148,7 @@ static void test_select(void)
     CHECK_EQ_INT(p.car_paint[0], 1);
     CHECK_EQ_INT(p.car_paint[2], 0);
     d.car_paint[2] = 4, d.car_paint[11] = PAINT_SECOND;
-    char text[512];
+    char text[1024];
     CHECK(port_extras_format(&d, text, sizeof text) > 0);
     CHECK(strstr(text, "car_paint=004000000001\n") != NULL);
     CHECK_EQ_INT(port_extras_parse(text, strlen(text)).car_paint[2], 4);

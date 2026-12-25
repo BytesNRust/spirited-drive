@@ -111,6 +111,15 @@ static void test_traffic_and_police_keys(void)
     CHECK_EQ_INT(port_extras_parse(text, strlen(text)).traffic_amount, 3);
     text = "traffic_amount=4\n";
     CHECK_EQ_INT(port_extras_parse(text, strlen(text)).traffic_amount, 0);
+    /* the single race's traffic, its own switch: off by default, written and read back */
+    CHECK_EQ_INT(port_extras_defaults().single_race_traffic, 0);
+    text = "single_race_traffic=1\n";
+    const PortExtras single = port_extras_parse(text, strlen(text));
+    CHECK_EQ_INT(single.single_race_traffic, 1);
+    CHECK_EQ_INT(single.traffic_amount, 0);
+    const size_t len = port_extras_format(&single, out, sizeof out);
+    CHECK(len > 0 && strstr(out, "single_race_traffic=1\n") != NULL);
+    CHECK_EQ_INT(port_extras_parse(out, len).single_race_traffic, 1);
 }
 
 /* no_radar_beep 0 (the default, the original's beep) or 1: written and read back */
@@ -136,7 +145,7 @@ static void test_difficulty_key(void)
     const char *text = "difficulty=2\n";
     PortExtras e = port_extras_parse(text, strlen(text));
     CHECK_EQ_INT(e.difficulty, 2);
-    char out[512];
+    char out[1024];
     CHECK(port_extras_format(&e, out, sizeof out) > 0);
     CHECK(strstr(out, "difficulty=2\n") != NULL);
     CHECK_EQ_INT(port_extras_parse(out, strlen(out)).difficulty, 2);
@@ -154,7 +163,7 @@ static void test_movies_wide(void)
     const char *text = "movies_wide=0\n";
     PortExtras e = port_extras_parse(text, strlen(text));
     CHECK_EQ_INT(e.movies_wide, 0);
-    char out[512];
+    char out[1024];
     CHECK(port_extras_format(&e, out, sizeof out) > 0);
     CHECK(strstr(out, "movies_wide=0\n") != NULL);
     e = port_extras_parse(out, strlen(out));
@@ -215,7 +224,7 @@ static void test_units_round_trip(void)
     for (int i = 0; i < 2; i++) {
         PortExtras e = port_extras_defaults();
         e.units = all[i];
-        char text[512];
+        char text[1024];
         const size_t n = port_extras_format(&e, text, sizeof text);
         CHECK(n > 0);
         CHECK_EQ_INT(port_extras_parse(text, n).units, all[i]);
@@ -228,7 +237,7 @@ static void test_round_trip(void)
                             .replay_cameras = 1, .warrior_rival = 1, .no_movies = 1, .no_assists = 1,
                             .bumper_mirror = 1, .bumper_radar = 1, .variant_time = 1,
                             .stats_overlay = 1, .car_markers = 1, .follow_camera = 1, .start = START_CENTRAL };
-    char text[512];
+    char text[1024];
     const size_t n = port_extras_format(&e, text, sizeof text);
     CHECK(n > 0 && n < sizeof text);
     check_same(port_extras_parse(text, n), e);

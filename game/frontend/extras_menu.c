@@ -55,7 +55,7 @@ enum { BUTTON_Y = 445, DONE_X = 40, CANCEL_RIGHT = 600, DONE_X1 = 0x141, CANCEL_
 const ExtrasScreen EXTRAS_SCREEN[EXTRAS_SCREENS] = {
     { "Cheats", 6, { ROW_EXPLODE, ROW_NITRO, ROW_TURBO, ROW_NO_TUMBLE, ROW_WARRIOR, ROW_LUNAR_GRAVITY } },
     { "Unlocks and mods", 6, { ROW_RIVAL, ROW_LUNAR, ROW_UNLOCK, ROW_EXTRA_LIVERY, ROW_BODY_SHINE, ROW_PARTICLES } },
-    { "Driving", 7, { ROW_UNITS, ROW_ASSISTS, ROW_DIFFICULTY, ROW_GHOST, ROW_TRAFFIC, ROW_POLICE, ROW_POLICE_CAR } },
+    { "Driving", 8, { ROW_UNITS, ROW_ASSISTS, ROW_DIFFICULTY, ROW_GHOST, ROW_TRAFFIC, ROW_POLICE, ROW_POLICE_CAR, ROW_SINGLE_TRAFFIC } },
     { "Race screen", 9, { ROW_BUMPER_MIRROR, ROW_BUMPER_RADAR, ROW_RADAR_BEEP, ROW_REPLAY, ROW_MARKERS, ROW_STATS, ROW_DASH_BOX, ROW_TACH, ROW_FOLLOW_CAMERA } },
     { "Miscellaneous", 6, { ROW_START, ROW_MOVIES, ROW_CARD_BADGES, ROW_PAD_KEYBOARD, ROW_STATISTICS, ROW_USAGE_ID } },
 };
@@ -78,7 +78,7 @@ static const char *const LABEL[EXTRAS_ROWS] = {
     "Warrior Rival Car", "Lunar Springs Track",
     "Unlock Level", "Car Colours", "Body shine", "Particle effects",
     "Speed units", "No driving assists", "Bumper view mirror", "Exterior views police radar", "Police radar beep",
-    "Replay cameras in race mode", "Rival car markers", "3D render stats", "Right panel", "Rev counter", "360 Camera", "Ghost car", "Difficulty", "Traffic", "Police", "Police car",
+    "Replay cameras in race mode", "Rival car markers", "3D render stats", "Right panel", "Rev counter", "360 Camera", "Ghost car", "Difficulty", "Traffic", "Police", "Police car", "Traffic",
     "Start Screen", "Intro video", "Card badges (track, car)", "On-screen keyboard", "Open the log folder", "Star us on GitHub", "Restore profile defaults", "Statistics", "New usage ID"
 };
 
@@ -88,7 +88,7 @@ static const char *const ROW_KEY[EXTRAS_ROWS] = {
     "warrior_rival", "lunar_springs",
     NULL, "extra_liveries", "paint_shine", "sparks",
     "units", "no_assists", "bumper_mirror", "bumper_radar", "no_radar_beep",
-    "replay_cameras", "car_markers", "stats_overlay", "dash_box", "tach", "follow_camera", "ghost", "difficulty", "traffic_amount", "no_police", "police_car",
+    "replay_cameras", "car_markers", "stats_overlay", "dash_box", "tach", "follow_camera", "ghost", "difficulty", "traffic_amount", "no_police", "police_car", "single_race_traffic",
     "start", "no_movies", "card_badges", "pad_keyboard", NULL, NULL, NULL, "update_check", NULL
 };
 
@@ -100,6 +100,7 @@ static int *flag_of(PortExtras *e, int row)
     case ROW_NITRO: return &e->nitro;
     case ROW_TURBO: return &e->turbo;
     case ROW_NO_TUMBLE: return &e->no_tumble;
+    case ROW_SINGLE_TRAFFIC: return &e->single_race_traffic;
     case ROW_WARRIOR: return &e->warrior;
     case ROW_RIVAL: return &e->warrior_rival;
     case ROW_LUNAR: return &e->lunar_springs;
@@ -265,8 +266,8 @@ static void value(PortExtras *e, int16_t unlock, int row, char out[16])
 /* port (2026-12-09): Miscellaneous has a small line under each of the two rows of Updates and statistics (the one under Statistics, the one
  * under New usage ID: the ID, or a warning), and (2026-12-12) a blank line under On-screen keyboard parts the two groups. Each is a line of
  * the pitch left blank: only room on the screen, never a row: Up / Down step over them and the pointer finds no band there. */
-static const char *heading_of(int row) { return row == ROW_GHOST ? "Time trial" : row == ROW_TRAFFIC ? "Head-to-head" : NULL; }   /* the block a row of Driving starts */
-static int before_heading(int row) { return row == ROW_DIFFICULTY || row == ROW_GHOST; }   /* the last row of the block above one */
+static const char *heading_of(int row) { return row == ROW_GHOST ? "Time trial" : row == ROW_TRAFFIC ? "Head-to-head" : row == ROW_SINGLE_TRAFFIC ? "Single race" : NULL; }   /* the block a row of Driving starts */
+static int before_heading(int row) { return row == ROW_DIFFICULTY || row == ROW_GHOST || row == ROW_POLICE_CAR; }   /* the last row of the block above one */
 static int blank_after(int row) { return row == ROW_STATISTICS || row == ROW_PAD_KEYBOARD || before_heading(row); }
 
 enum { NONE = -1 };   /* port: no row selected */
