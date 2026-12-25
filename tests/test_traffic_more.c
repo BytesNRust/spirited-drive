@@ -80,6 +80,65 @@ static int start(const Tri *tri, const char *simdata, int traffic, int easy)
     return sim.race.car_count;
 }
 
+/* a single race's eight with `traffic` and the police, on the same specs; car_count */
+static int start_grid(const Tri *tri, const char *simdata, int traffic)
+{
+    start(tri, simdata, 0, 0);   /* loads the body */
+    CarSpecs specs = sim.specs[0];
+    static RaceField field;
+    memset(&field, 0, sizeof field);
+    field.racers = 8;
+    field.race_type = 2;
+    field.cops = traffic > 0;
+    field.seed = 0x12345678;
+    field.traffic = traffic;
+    for (int i = 0; i < 8; i++) {
+        strcpy(field.entries[i].name, "Test");
+        field.entries[i].automatic = 1;
+        field.entries[i].car = i;
+    }
+    for (int i = 0; i < RACE_CARS; i++) field.pdns[i] = &pdns[0];
+    race_sim_start_field(&sim, tri, "AL1", &specs, &field, 1, 1);
+    return sim.race.car_count;
+}
+
+/* the traffic cars on the road within `reach` nodes of the player's */
+static int traffic_near(int reach)
+{
+    int near = 0;
+    for (int i = sim.race.racers + sim.race.cops; i < sim.race.car_count; i++) {
+        const Car *car = sim.race.cars[i];
+        const int32_t gap = car->node - sim.race.cars[0]->node;
+        near += car->node > 1 && gap > -reach && gap < reach;
+    }
+    return near;
+}
+
+/* a race of eight with traffic: fourteen cars, the police behind the racers, and the traffic keeps coming round the player all race */
+static void check_grid(const Tri *tri, const char *simdata)
+{
+    CHECK_EQ_INT(start_grid(tri, simdata, 5), 14);
+    CHECK_EQ_INT(sim.race.racers, 8);
+    CHECK_EQ_INT(race_police_slot(&sim.race), 8);
+    for (int i = 9; i < 14; i++) {
+        CHECK(sim.race.cars[i] != NULL);
+        CHECK(!race_is_police(&sim.race, i));
+        CHECK(sim.race.models[i] != sim.race.models[8]);
+        for (int j = 9; j < i; j++) CHECK(sim.race.models[i] != sim.race.models[j]);
+    }
+    int seen[2] = { 0, 0 };
+    for (int half = 0; half < 2; half++) {
+        for (int t = 0; t < SECONDS * RACE_SIM_TICKS_PER_SECOND; t++) {
+            race_sim_tick(&sim, 0);
+            if (t % RACE_SIM_TICKS_PER_SECOND == 0) seen[half] += traffic_near(400);
+        }
+    }
+    printf("traffic near the player, by minute: %d %d\n", seen[0], seen[1]);
+    CHECK(seen[0] > 0);
+    CHECK(seen[1] > 0);   /* it came round again */
+    CHECK_EQ_INT(start_grid(tri, simdata, 0), 8);
+}
+
 int main(int argc, char **argv)
 {
     if (argc < 2) return 2;
@@ -107,6 +166,7 @@ int main(int argc, char **argv)
         for (int j = 3; j < i; j++) CHECK(sim.race.models[i] != sim.race.models[j]);
     }
     for (int t = 0; t < SECONDS * RACE_SIM_TICKS_PER_SECOND; t++) race_sim_tick(&sim, 0);
+    check_grid(&tri, argv[1]);
     free(file);
     return TEST_REPORT();
 }

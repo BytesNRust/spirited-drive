@@ -81,15 +81,16 @@ static void tournament(RaceState *race, int32_t set)
     for (int32_t i = race->humans; i < TYPE_3_SLOTS; i++) set_model(race, i, three[i % 3] + set);
 }
 
-/* Types 0 and 1: the police car, the other entry's car, then the traffic
- * models, each drawn once. */
-static void open_road(RaceState *race, int32_t other)
+/* The police cars' models and the chase's switch. */
+static void police_models(RaceState *race)
 {
-    if (race->race_type == 1 && race->humans == 1 && race->cops != 0) {
-        race->unknown_4fbab8 = race->race_type;
-        for (int32_t i = race_police_slot(race); i < RACE_CARS && race_is_police(race, i); i++) set_model(race, i, POLICE_MODEL);
-    }
-    if (race->humans == 1) set_model(race, other, race->entries[other].car + HUMAN_SET);
+    race->unknown_4fbab8 = 1;
+    for (int32_t i = race_police_slot(race); i < RACE_CARS && race_is_police(race, i); i++) set_model(race, i, POLICE_MODEL);
+}
+
+/* The traffic cars' models behind the police, each drawn once. */
+static void traffic_models(RaceState *race)
+{
     int used[TRAFFIC_MODELS] = { 0 };
     int drawn = 0;
     const int32_t police = race->unknown_4fbab8 != 0 ? race->cops : 0;   /* port: the traffic sits behind every police car */
@@ -107,6 +108,15 @@ static void open_road(RaceState *race, int32_t other)
     }
 }
 
+/* Types 0 and 1: the police car, the other entry's car, then the traffic
+ * models. */
+static void open_road(RaceState *race, int32_t other)
+{
+    if (race->race_type == 1 && race->humans == 1 && race->cops != 0) police_models(race);
+    if (race->humans == 1) set_model(race, other, race->entries[other].car + HUMAN_SET);
+    traffic_models(race);
+}
+
 void race_models(RaceState *race)
 {
     const int32_t set = race->unknown_4fb787 != 0 ? OTHER_SET : HUMAN_SET;
@@ -120,4 +130,8 @@ void race_models(RaceState *race)
     if (race->race_type == 2) single_race(race, set, other);
     else if (race->race_type == 3) tournament(race, set);
     else if (race->race_type <= 1) open_road(race, other);
+    if (race->race_type > 1 && race_grid_traffic(race)) {   /* port (more cars): none in the exe's race of eight, so no draw of its own moves */
+        if (race->cops != 0) police_models(race);
+        traffic_models(race);
+    }
 }

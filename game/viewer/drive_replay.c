@@ -495,7 +495,7 @@ int drive_replay_kept_added(void) { return kept_added; }
 void drive_replay_set_cars(const RaceField *field)
 {
     race_cars_on = car_registry_entries_added(field->entries, field->racers);
-    race_more_on = field->traffic > TRAFFIC_ORIGINAL_CARS;
+    race_more_on = field->racers + field->cops + field->traffic > RACE_FIELD;
     race_replay_cars_write(race_cars, field);
     race_replay_prints_put_cars(race_prints, field);
 }

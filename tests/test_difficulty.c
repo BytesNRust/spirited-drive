@@ -146,6 +146,47 @@ static void test_more_traffic(void)
     CHECK_EQ_INT(f.traffic, 6);
 }
 
+/* port (more cars): More brings five traffic cars and the police into a race of eight on a track that takes them; Original, Less and None
+ * leave it as the exe's, so do a circuit, a link race and the other races */
+static void test_grid_traffic(void)
+{
+    for (int type = 2; type <= 3; type++) {
+        RaceField f = { .race_type = type };
+        race_field_counts(&f, 1, 1, 0, 0);
+        CHECK_EQ_INT(race_field_grid(&f, 1, 1, 0, TRAFFIC_AMOUNT_MORE, 0, 0), 1);
+        CHECK_EQ_INT(f.racers, 8);
+        CHECK_EQ_INT(f.traffic, 5);
+        CHECK_EQ_INT(f.cops, 1);
+        CHECK_EQ_INT(f.port_traffic_note, RECORD_TRAFFIC_MORE);
+        CHECK_EQ_INT(f.port_police_note, RECORD_POLICE_ORIGINAL);
+    }
+    RaceField f = { .race_type = 2 };
+    race_field_counts(&f, 1, 1, 0, 0);
+    CHECK_EQ_INT(race_field_grid(&f, 1, 1, 0, TRAFFIC_AMOUNT_MORE, 1, 0), 1);   /* police off */
+    CHECK_EQ_INT(f.traffic, 5);
+    CHECK_EQ_INT(f.cops, 0);
+    CHECK_EQ_INT(f.port_police_note, RECORD_POLICE_OFF);
+    static const int leaves[] = { TRAFFIC_AMOUNT_ORIGINAL, TRAFFIC_AMOUNT_LESS, TRAFFIC_AMOUNT_NONE };
+    for (int i = 0; i < 3; i++) {
+        race_field_counts(&f, 1, 1, 0, 0);
+        CHECK_EQ_INT(race_field_grid(&f, 1, 1, 0, leaves[i], 0, 0), 0);
+        CHECK_EQ_INT(f.traffic, 0);
+        CHECK_EQ_INT(f.cops, 0);
+    }
+    race_field_counts(&f, 1, 1, 0, 0);
+    CHECK_EQ_INT(race_field_grid(&f, 1, 1, 4, TRAFFIC_AMOUNT_MORE, 0, 0), 0);   /* a circuit */
+    CHECK_EQ_INT(race_field_grid(&f, 0, 1, 0, TRAFFIC_AMOUNT_MORE, 0, 0), 0);   /* a track with no traffic */
+    CHECK_EQ_INT(race_field_grid(&f, 1, 1, 0, TRAFFIC_AMOUNT_MORE, 0, 1), 0);   /* a link race */
+    CHECK_EQ_INT(f.traffic, 0);
+    race_field_grid(&f, 1, 0, 0, TRAFFIC_AMOUNT_MORE, 0, 0);                    /* a track with no police */
+    CHECK_EQ_INT(f.cops, 0);
+    CHECK_EQ_INT(f.traffic, 5);
+    RaceField two = { .race_type = 1 };
+    race_field_counts(&two, 1, 1, 0, 0);
+    CHECK_EQ_INT(race_field_grid(&two, 1, 1, 0, TRAFFIC_AMOUNT_MORE, 0, 0), 0);
+    CHECK_EQ_INT(two.traffic, 6);
+}
+
 /* each row of the records notes what the settings changed (2026-12-23): police off or in pursuit, less or no traffic; nothing for
  * a count the race does not have, nor on a link */
 static void test_field_changes_are_noted(void)
@@ -262,6 +303,7 @@ int main(void)
     test_field_settings();
     test_circuit_field();
     test_more_traffic();
+    test_grid_traffic();
     test_field_changes_are_noted();
     test_eased_field_keeps_no_record();
     test_forcing();

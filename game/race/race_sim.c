@@ -157,6 +157,17 @@ int race_field_pursuit(RaceField *field, int pursuit, int linked)
     return 1;
 }
 
+int race_field_grid(RaceField *field, int traffic, int police, uint32_t track_flags, int traffic_amount, int no_police, int linked)
+{
+    if (linked || (field->race_type != 2 && field->race_type != 3) || traffic_amount != TRAFFIC_AMOUNT_MORE || !traffic || (track_flags & 4))
+        return 0;
+    field->traffic = TRAFFIC_GRID_CARS;
+    field->cops = police && !no_police;
+    field->port_traffic_note = RECORD_TRAFFIC_MORE;
+    field->port_police_note = police && no_police ? RECORD_POLICE_OFF : RECORD_POLICE_ORIGINAL;
+    return 1;
+}
+
 /* RaceSounds.push / crash: 0046a654 on the car, from a blown engine
  * (0046b080, a slot) or a wall hit (004302a4, the car +0x88 names). */
 static void sim_push(void *user, int32_t car, int32_t up, int32_t along, int32_t side)
@@ -323,7 +334,8 @@ void race_sim_start_field(RaceSim *sim, const Tri *tri, const char *stem, const 
     race->race_type = field->race_type;
     race->racers = field->racers < 1 ? 1 : field->racers > RACE_PLAYERS ? RACE_PLAYERS : field->racers;
     race->cops = field->cops < 0 ? 0 : field->cops;
-    const int more = field->traffic > TRAFFIC_ORIGINAL_CARS;   /* port: More is the player's own choice, above the difficulty's and the nine */
+    /* port: More is the player's own choice, above the difficulty's and the nine; so is any traffic in a race of more than two */
+    const int more = field->traffic > TRAFFIC_ORIGINAL_CARS || (race->racers > 2 && field->traffic > 0);
     race->traffic_setting = field->traffic < 0 ? 0 : more ? field->traffic : difficulty_traffic_count(&race->port_difficulty, field->traffic);
     race->car_count = race->racers + race->cops + race->traffic_setting;  /* 00439c98 */
     const int32_t most = more ? RACE_CARS : RACE_FIELD;

@@ -122,6 +122,12 @@ int race_field_settings(RaceField *field, int traffic_amount, int no_police, int
 /* port (the mode's file's pursuit), after race_field_settings: a head to head with its police car has RACE_POLICE_MOST of them and at most two of traffic; 1 if so */
 int race_field_pursuit(RaceField *field, int pursuit, int linked);
 
+/* port (more cars), after race_field_pursuit: More (the mode's traffic_amount) on a stage track that takes traffic puts TRAFFIC_GRID_CARS
+ * of it in a race of eight (race_type 2 and 3), with the police behind the racers unless no_police; 1 if so. Any other setting, a circuit
+ * (track_flags bit 2) and a link race leave the race of eight as the exe's */
+enum { TRAFFIC_GRID_CARS = 5 };
+int race_field_grid(RaceField *field, int traffic, int police, uint32_t track_flags, int traffic_amount, int no_police, int linked);
+
 /* `field`'s cars on `tri`, the human's specs (the decompressed PBS) in slot
  * 0, entered as 00440858 does. */
 void race_sim_start_field(RaceSim *sim, const Tri *tri, const char *stem, const CarSpecs *specs,

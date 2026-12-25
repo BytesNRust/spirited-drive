@@ -245,7 +245,7 @@ static void drive_car(Car *car, RaceState *race, const uint32_t covered[RACE_CAR
         car->ai_target_lateral = (int32_t)(slot - 4) * unit + unit / 2;
         return;
     }
-    if (race->race_type == 1) {
+    if (race->race_type == 1 || race_grid_traffic(race)) {
         const int32_t side = (car->flags_175 & ONCOMING) ? -TYPE1_RIGHT : -TYPE1_LEFT;
         for (int32_t k = 0; k < 3; k++) {
             const int32_t lane = (int32_t)slot - 1 + k;
