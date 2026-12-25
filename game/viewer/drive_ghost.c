@@ -1,4 +1,5 @@
 #include "viewer/drive_ghost.h"
+#include "formats/car_paint.h"
 #include "game/race/car_registry.h"
 #include "game/race/car_render.h"
 #include "game/race/ghost.h"
@@ -32,6 +33,7 @@ static struct {
     int32_t tick;                   /* the last step's */
     int shown;                      /* `now` holds a place to draw */
     int hidden;                     /* port.cfg's ghost is 0 */
+    int mirrored;                   /* the mirror has shown it this race */
     int64_t farthest;               /* -1: not shown this lap */
     GhostSample prev, now;
 } ghost;
@@ -72,10 +74,15 @@ static int load_car(RaceState *race)
     if (player == NULL) return 0;
     const int32_t set = race->models[0] - player->model;    /* the file set the player's was loaded from */
     int model = ghost.file.lap.count != 0 || ghost.run.best.count != 0 ? car_of_stem(ghost.file.car) : -1;
-    if (model < 0) model = player->model;
+    const int theirs = model >= 0;
+    if (!theirs) model = player->model;
     ghost.car = *player;
     ghost.car.index = GHOST_SLOT;
     race->models[GHOST_SLOT] = set + model;
+    CarLook look = { "", "" };
+    snprintf(look.skin, sizeof look.skin, "%.*s", (int)sizeof look.skin - 1, ghost.file.look_skin);
+    snprintf(look.paint, sizeof look.paint, "%.*s", (int)sizeof look.paint - 1, ghost.file.look_paint);
+    ghost_colours(GHOST_SLOT, car_paint_race_car(race->models[GHOST_SLOT]), theirs ? ghost.file.paint : GHOST_PAINT_NONE, &look);
     drive_load(NULL, &ghost.car, race);
     ghost.car.model = model;
     return drive_cars.loaded[GHOST_SLOT];
@@ -164,6 +171,10 @@ void drive_ghost_step(void)
                 char stem[16];
                 car_stem(car->model, stem);
                 snprintf(ghost.file.car, sizeof ghost.file.car, "%s", stem);
+                CarLook look;
+                ghost.file.paint = (uint8_t)slot_worn(0, &look);
+                snprintf(ghost.file.look_skin, sizeof ghost.file.look_skin, "%s", look.skin);
+                snprintf(ghost.file.look_paint, sizeof ghost.file.look_paint, "%s", look.paint);
             }
             if (ghost_run_rival(&ghost.run, race->splits.rival_ticks, RACE_SPLITS)) race->splits.rival_passed = RACE_SPLITS;
         }
@@ -217,6 +228,12 @@ Car *drive_ghost_car(int32_t *row)
     if (mine != NULL && ghost_near(&ghost.now, mine->x, mine->z)) return NULL;
     *row = ghost.now.node;
     return &ghost.car;
+}
+
+void drive_ghost_mirrored(void)
+{
+    if (!ghost.mirrored) port_log_detail("ghost: in the mirror, lap %d\n", (int)ghost.run.laps_done + 1);
+    ghost.mirrored = 1;
 }
 
 /* the race's replay copied to the ghost's ".GHR"; its sum, 0 with none */

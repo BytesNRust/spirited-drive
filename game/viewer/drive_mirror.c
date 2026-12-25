@@ -405,14 +405,31 @@ static void mirror_prepare(void *ctx, Car *car, int mirror)
     car_prepare(&ops, car, &mv, mirror, 0, &f->target, NULL, screen);
 }
 
+static ModelView car_view(const Frame *f)
+{
+    return (ModelView){ &f->m->view, f->w->race->chase.position, f->m->matrix,
+                        model_draw_half_side(f->w->race->track, f->w->race->track_variant), f->w->port_modern };
+}
+
 static void car_draw_op(void *ctx, Car *car, int mirror)
 {
     Frame *f = ctx;
     (void)mirror;
     if (f->w->draw_car == NULL) return;
-    const ModelView mv = { &f->m->view, f->w->race->chase.position, f->m->matrix,
-                           model_draw_half_side(f->w->race->track, f->w->race->track_variant), f->w->port_modern };
+    const ModelView mv = car_view(f);
     f->w->draw_car(f->w->user, car, &mv, &f->target);
+}
+
+/* port (ghost): the ghost's car over the row, as the view ahead has it (view_cars.c) */
+static void scene_ghost(Frame *f, int32_t node)
+{
+    int32_t row;
+    Car *car = f->w->ghost != NULL ? f->w->ghost(&row) : NULL;
+    if (car == NULL || row != node) return;
+    mirror_prepare(f, car, 1);
+    const ModelView mv = car_view(f);
+    const int32_t cell = f->target.pixels == f->m->picture + SHAPE_HEADER ? 1 : (f->m->zoom + 0x8000) >> 16;   /* a pixel of the 640 picture */
+    f->w->draw_ghost(f->w->user, car, &mv, &f->target, cell > 0 ? cell : 1);
 }
 
 /* 0045a8fc */
@@ -425,6 +442,7 @@ static void scene_cars(void *ctx, int32_t node)
                                   f->w->followed, race->chase.kind };
     if (spray_frame == f) view_spray_mirror_row(node, 1);   /* the spray farther off than its car, first */
     mirror_cars(&ops, &in, node);
+    scene_ghost(f, node);
     if (spray_frame == f) view_spray_mirror_row(node, 0);   /* and the nearer, after the cars */
 }
 

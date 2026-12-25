@@ -7,8 +7,9 @@
 #include <string.h>
 
 enum {
-    VERSION = 1,
+    VERSION = 2,                        /* 1 (0.20.0) had no COLOURS */
     HEAD = 4 + 4 + 4 + GHOST_STEM + GHOST_BUILD + 4 + 4 * GHOST_SPLITS + 4 + 8,
+    COLOURS = 1 + 2 * GHOST_LOOK,       /* after the head: the paint's number, an added car's skin and paint */
     ORIENT = 18,                        /* the matrix in nine halves */
     SAMPLE = 12 + ORIENT + 4 + 2 + 1,
     MATRIX_SHIFT = 4                    /* 16.16 kept as 2.14 */
@@ -148,7 +149,7 @@ uint8_t *ghost_file_write(const GhostFile *g, size_t *size)
     *size = 0;
     const uint32_t count = g->lap.count;
     if (count == 0 || count > GHOST_SAMPLES_MOST) return NULL;
-    const size_t n = HEAD + (size_t)count * SAMPLE + 4;
+    const size_t n = HEAD + COLOURS + (size_t)count * SAMPLE + 4;
     uint8_t *f = calloc(n, 1);
     if (f == NULL) return NULL;
     memcpy(f, MAGIC, 4);
@@ -161,6 +162,9 @@ uint8_t *ghost_file_write(const GhostFile *g, size_t *size)
     put32(p, g->lap.time), p += 4;
     for (int k = 0; k < GHOST_SPLITS; k++) put32(p, g->lap.split[k]), p += 4;
     put32(p, count), p += 4;
+    *p++ = g->paint;
+    memcpy(p, g->look_skin, strnlen(g->look_skin, GHOST_LOOK - 1)), p += GHOST_LOOK;
+    memcpy(p, g->look_paint, strnlen(g->look_paint, GHOST_LOOK - 1)), p += GHOST_LOOK;
     for (uint32_t i = 0; i < count; i++) put_sample(p, &g->lap.samples[i]), p += SAMPLE;
     put32(p, crc32_update(0, f, n - 4));
     *size = n;
@@ -170,12 +174,17 @@ uint8_t *ghost_file_write(const GhostFile *g, size_t *size)
 int ghost_file_read(const uint8_t *bytes, size_t size, uint32_t track_sum, GhostFile *out)
 {
     memset(out, 0, sizeof *out);
-    if (size < HEAD + SAMPLE + 4 || memcmp(bytes, MAGIC, 4) != 0 || get32(bytes + 4) != VERSION || get32(bytes + 8) != track_sum) return 0;
+    out->paint = GHOST_PAINT_NONE;
+    if (size < HEAD + SAMPLE + 4 || memcmp(bytes, MAGIC, 4) != 0 || get32(bytes + 8) != track_sum) return 0;
+    const uint32_t version = get32(bytes + 4);
+    if (version != VERSION && version != 1) return 0;
+    const size_t head = version == 1 ? HEAD : HEAD + COLOURS;
     const uint32_t count = get32(bytes + HEAD - 4);
-    if (count == 0 || count > GHOST_SAMPLES_MOST || size != HEAD + (size_t)count * SAMPLE + 4) return 0;
+    if (count == 0 || count > GHOST_SAMPLES_MOST || size != head + (size_t)count * SAMPLE + 4) return 0;
     if (crc32_update(0, bytes, size - 4) != get32(bytes + size - 4)) return 0;
     const uint8_t *p = bytes + 12;
     if (p[GHOST_STEM - 1] != 0 || p[GHOST_STEM + GHOST_BUILD - 1] != 0) return 0;
+    if (version != 1 && (bytes[HEAD + GHOST_LOOK] != 0 || bytes[HEAD + 2 * GHOST_LOOK] != 0)) return 0;
     GhostSample *samples = malloc(count * sizeof *samples);
     if (samples == NULL) return 0;
     out->track_sum = track_sum;
@@ -186,6 +195,11 @@ int ghost_file_read(const uint8_t *bytes, size_t size, uint32_t track_sum, Ghost
     out->lap.time = get32(p), p += 4;
     for (int k = 0; k < GHOST_SPLITS; k++) out->lap.split[k] = get32(p), p += 4;
     p += 4;
+    if (version != 1) {
+        out->paint = *p++;
+        memcpy(out->look_skin, p, GHOST_LOOK), p += GHOST_LOOK;
+        memcpy(out->look_paint, p, GHOST_LOOK), p += GHOST_LOOK;
+    }
     for (uint32_t i = 0; i < count; i++) get_sample(p, &samples[i]), p += SAMPLE;
     out->lap.samples = samples, out->lap.count = out->lap.room = count;
     return 1;

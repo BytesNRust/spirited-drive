@@ -82,6 +82,7 @@ typedef struct {
                          * mode, off in a network race. Last. */
     int particles;      /* 0/1: Customize Spirited Drive's Particle effects as the screen holds it while open (Original / Improved); NOT this file's: it is
                          * port.cfg's sparks and exhaust_vapour together, which the screen's glue reads and writes. */
+    int ghost;          /* 0/1: PortSettings' ghost as the Customize Spirited Drive screen holds it while open; NOT written by port_extras_save */
 } PortExtras;
 
 /* the player's paint choice for `car` as the mode's file has it (PAINT_OWN for a car without a slot), and its write back: false

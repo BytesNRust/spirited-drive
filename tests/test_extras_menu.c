@@ -158,7 +158,7 @@ static void test_every_screen_shows_its_rows(void)
     const char *const LABELS[EXTRAS_ROWS] = {
         "Explode mode", "Nitro mode", "Turbo mode", "No tumble", "Warrior Player Car", "Lunar Gravity", "Warrior Rival Car", "Lunar Springs Track",
         "Unlock Level", "Car Colours", "Body shine", "Particle effects", "Speed units", "No driving assists", "Bumper view mirror", "Exterior views police radar", "Police radar beep",
-        "Replay cameras in race mode", "Rival car markers", "3D render stats", "Right panel", "Rev counter", "360 Camera", "Difficulty", "Traffic", "Police", "Police car",
+        "Replay cameras in race mode", "Rival car markers", "3D render stats", "Right panel", "Rev counter", "360 Camera", "Ghost car", "Difficulty", "Traffic", "Police", "Police car",
         "Start Screen", "Intro video", "Card badges (track, car)", "On-screen keyboard", "Open the log folder", "Star us on GitHub",
         "Restore profile defaults", "Statistics", "New usage ID" };
     int seen[EXTRAS_ROWS] = { 0 };
@@ -722,7 +722,7 @@ static void test_follow_camera_row_toggles_and_saves(void)
     keys[n++] = ENTER;
     n = finish_downs(keys, n, ROW_FOLLOW_CAMERA);
     keys[n++] = ENTER;
-    CHECK_EQ_INT(ROW_FOLLOW_CAMERA, EXTRAS_ROWS - 14);   /* before Difficulty, Traffic, Police and Police car, and page 3's nine */
+    CHECK_EQ_INT(ROW_FOLLOW_CAMERA, EXTRAS_ROWS - 15);   /* before Ghost car, Difficulty, Traffic, Police and Police car, and page 3's nine */
     setup(&r);
     CHECK_EQ_INT(r.e.follow_camera, 0);
     run(&r, keys, n);
@@ -802,6 +802,38 @@ static void test_card_badges_row_toggles_saves_and_escapes(void)
     run(&esc, ekeys, m);
     CHECK_EQ_INT(esc.e.card_badges, 1);
     CHECK_EQ_INT(esc.fake.saves, 0);
+}
+
+/* port: Ghost car, the Time trial block's row on Driving: Enter turns it off and Done saves it; Escape puts it back; Stock holds it, Off */
+static void test_ghost_row_toggles_saves_and_is_held(void)
+{
+    Rig r;
+    int keys[48] = {0};
+    int n = keys_to_row(keys, ROW_GHOST);
+    keys[n++] = ENTER;
+    n = finish_downs(keys, n, ROW_GHOST);
+    keys[n++] = ENTER;
+    setup(&r);
+    r.e.ghost = 1;
+    run(&r, keys, n);
+    CHECK_EQ_INT(r.e.ghost, 0);
+    CHECK_EQ_INT(r.fake.saved.ghost, 0);
+    CHECK_EQ_INT(r.fake.saves, 2);
+    CHECK(shown(&r.fake, "Ghost car"));
+
+    Rig esc;
+    int ekeys[48] = {0};
+    int m = keys_to_row(ekeys, ROW_GHOST);
+    ekeys[m++] = SPACE, ekeys[m++] = ESCAPE;
+    setup(&esc);
+    esc.e.ghost = 1;
+    run(&esc, ekeys, m);
+    CHECK_EQ_INT(esc.e.ghost, 1);
+    CHECK_EQ_INT(esc.fake.saves, 0);
+
+    CHECK_EQ_INT(port_profile_key_free(PROFILE_RESTOMOD, "ghost"), 1);
+    CHECK_EQ_INT(port_profile_key_free(PROFILE_RESTORED, "ghost"), 0);
+    CHECK_EQ_INT(port_profile_key_free(PROFILE_STOCK, "ghost"), 0);
 }
 
 /* Escape puts 360 Camera back like the other rows */
@@ -917,7 +949,8 @@ static void test_traffic_and_police_rows(void)
     CHECK(strcmp(r.fake.last_header, "Head-to-head") == 0);   /* the block's heading, in the kit's group-header style */
     /* room around the separator: the heading stands off the row above, and its rows as far under it as Controls Setup's */
     CHECK_EQ_INT(y_drawn(&r.fake, "Traffic") - r.fake.last_header_y, 22);
-    CHECK_EQ_INT(r.fake.last_header_y - y_drawn(&r.fake, "360 Camera"), 34);
+    CHECK_EQ_INT(r.fake.last_header_y - y_drawn(&r.fake, "Ghost car"), 34);   /* the Time trial block is the one above */
+    CHECK_EQ_INT(y_drawn(&r.fake, "Ghost car") - y_drawn(&r.fake, "Difficulty"), 56);   /* and its own heading the same way */
 
     Rig p;                                                 /* one row for the police: Original -> Left is Off */
     int k3[48] = {0};
@@ -1176,7 +1209,7 @@ static void test_the_hub_rows_have_summaries(void)
     CHECK(shown(&r.fake, "No cheats on"));
     CHECK(shown(&r.fake, "Level 0"));
     CHECK(shown(&r.fake, "mph, Original"));
-    CHECK(shown(&r.fake, "2 of 6 on"));   /* the rival markers and the radar's beep are on from the start */
+    CHECK(shown(&r.fake, "2 of 7 on"));   /* the rival markers and the radar's beep are on from the start */
     CHECK(!shown(&r.fake, "Updates"));   /* Miscellaneous says nothing: its triangle alone */
     Rig off;
     setup(&off);
@@ -1199,7 +1232,7 @@ static void test_the_hub_rows_have_summaries(void)
     CHECK(shown(&on.fake, "3 cheats on"));   /* the Warrior is the level's from 1 */
     CHECK(shown(&on.fake, "Level 2"));
     CHECK(shown(&on.fake, "km/h, Hard"));
-    CHECK(shown(&on.fake, "3 of 6 on"));
+    CHECK(shown(&on.fake, "3 of 7 on"));
     CHECK(!shown(&on.fake, "Usage data"));
 
     Rig one;
@@ -1318,6 +1351,7 @@ int main(void)
     test_gravity_steps_through_three_values();
     test_follow_camera_row_toggles_and_saves();
     test_follow_camera_row_escape_restores();
+    test_ghost_row_toggles_saves_and_is_held();
     test_card_badges_row_toggles_saves_and_escapes();
     test_on_screen_keyboard_row_toggles_saves_and_escapes();
     test_difficulty_row_cycles_saves_and_escapes();

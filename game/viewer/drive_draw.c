@@ -1,4 +1,5 @@
 /* --drive's frame: 0044cc74's calls (frame_draw.h) on the ported renderer, the cockpit and the mirror. */
+#include "viewer/drive_ghost.h"
 #include "viewer/drive_session.h"
 #include "viewer/drive_light.h"
 #include "game/race/car_wheels.h"
@@ -68,6 +69,13 @@ static void mirror_car(void *user, Car *car, const ModelView *mv, const QuadTarg
 {
     const Track *t = user;
     ported_view_render_car(car, mv, 1, target, t->art.palette);
+}
+
+static void mirror_ghost(void *user, Car *car, const ModelView *mv, const QuadTarget *target, int32_t cell)
+{
+    const Track *t = user;
+    ported_view_render_ghost(car, mv, 1, target, t->art.palette, cell);
+    drive_ghost_mirrored();
 }
 
 /* 0044cc74's words (frame_draw.h), 00511fec among them (DriveHud.view_changed points here). */
@@ -234,7 +242,7 @@ static void df_stream(void *ctx)
     RaceState *race = f->race;
     f->mirror = (DriveMirrorWorld){ &t->tri, &t->art, race, ported_view_stream(&t->tri, &t->art, f->cam.node),
                                     &race->chase.flags, { 0, 0, 0 }, race->cars[race_slot(race->player)], (void *)t,
-                                    mirror_car, ported_view_modern() };
+                                    mirror_car, ported_view_modern(), drive_ghost_car, mirror_ghost };
     ported_view_near_dir(f->mirror.near_dir);  /* as the front view last left them */
     drive_mirror_zoom(&drive_hud.mirror, drive_wide_mirror_zoom(&drive_hud.mirror));
     f->mirror_on = drive_mirror_begin(&drive_hud.mirror, &f->mirror, &f->mirror_pass);

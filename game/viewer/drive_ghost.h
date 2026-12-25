@@ -29,6 +29,8 @@ void drive_ghost_pose(int32_t alpha);
 void drive_ghost_toggle(void);
 /* The car to draw and its road row, or NULL (none, or hidden). */
 Car *drive_ghost_car(int32_t *row);
+/* The rear view mirror drew it: a line in the log, once a race (for the tests). */
+void drive_ghost_mirrored(void);
 /* The race is over or left: a faster lap goes to disk, with a copy of the race's replay (`replay`, its file's name; NULL none) beside it. */
 void drive_ghost_save(const char *replay);
 void drive_ghost_free(void);

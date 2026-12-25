@@ -43,9 +43,10 @@ static void extras_save_files(void *ctx)
     const ExtrasDone *const d = ctx;
     port_extras_save(d->e);
     PortSettings s = port_settings_load();
-    if (port_particles_on(&s) != d->e->particles) {   /* untouched, a mixed set stays as the file has it */
-        port_particles_set(&s, d->e->particles);
-        if (!port_settings_save(&s)) port_log("extras: the particle effects were not saved\n");
+    if (port_particles_on(&s) != d->e->particles || s.ghost != d->e->ghost) {   /* untouched, a mixed set of particles stays as the file has it */
+        if (port_particles_on(&s) != d->e->particles) port_particles_set(&s, d->e->particles);
+        s.ghost = d->e->ghost;   /* the race's G is the same key */
+        if (!port_settings_save(&s)) port_log("extras: the particle effects and the ghost car were not saved\n");
     }
     if (d->updates_changed) port_updates_set_all(d->e->update_check);   /* the control is the machine's: every mode's file says the same */
 }
@@ -187,6 +188,7 @@ static void extras_reset_glue(void *ctx, PortExtras *e)
     *e = port_extras_load();
     const PortSettings now = port_settings_load();
     e->particles = port_particles_on(&now);
+    e->ghost = now.ghost;
     e->usage_data = share;
     e->update_check = updates;   /* Done saves it, Cancel does not */
     resource_set_units(e->units);
@@ -258,6 +260,7 @@ int32_t glue_extras_screen(int16_t unlock)
     e.usage_data = port_usage_enabled();   /* port: usage.cfg's, not a mode's file's */
     const PortSettings settings = port_settings_load();
     e.particles = port_particles_on(&settings);
+    e.ghost = settings.ghost;
     /* the Done/Cancel art (donl/canl/dond/cand) lives in the Options bank; load it before draw_page blits and free it
      * afterwards. The Options menu loaded its bank before calling here too, but a separate load keeps each side
      * independent. */

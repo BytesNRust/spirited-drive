@@ -139,6 +139,10 @@ void ported_view_set_tick(int32_t tick);
  * 0 when the car has no model here. */
 int ported_view_render_car(Car *car, const ModelView *mv, int mirror, const QuadTarget *target, const uint8_t palette[768]);
 
+/* port (ghost): the same car one pixel in two (squares of `cell`): drawn on a copy of the picture, then the copy's squares taken, so the rasteriser and its spans
+ * stay as they are and no flare reaches the picture itself. */
+void ported_view_render_ghost(Car *car, const ModelView *mv, int mirror, const QuadTarget *target, const uint8_t palette[768], int32_t cell);
+
 /* 00512040..00512048 as the last frame's track transform left them (004497d8). */
 void ported_view_near_dir(int32_t out[3]);
 

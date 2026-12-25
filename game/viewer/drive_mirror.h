@@ -61,6 +61,9 @@ typedef struct {
     void (*draw_car)(void *user, Car *car, const ModelView *mv, const QuadTarget *target);
     int port_modern;            /* port: EXTRAS' Modern 3D: the road's cells whole to modern_road_cell (clipped at the near
                                  * plane, no cracks), the cars kept to the side as the front view's; 0 the exe's */
+    /* port (ghost): the time trial's ghost and its road row, NULL none to draw; and it drawn like draw_car, in squares of `cell`. NULL: no ghost */
+    Car *(*ghost)(int32_t *row);
+    void (*draw_ghost)(void *user, Car *car, const ModelView *mv, const QuadTarget *target, int32_t cell);
 } DriveMirrorWorld;
 
 /* One frame's mirror pass: the picture, the mirror camera's layout and angles, the renderer's cache. */
