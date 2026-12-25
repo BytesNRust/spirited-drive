@@ -330,6 +330,23 @@ static void popup_headlights(const uint8_t *tga, size_t len)
     make_car();
 }
 
+/* some of the disc's Need for Speed III cars are marked "top row first", yet their rows are stored as every other car's: that game
+ * never reads the mark, and their picture must not come out upside down */
+static void nfs3_rows_marked_top_first(const uint8_t *plain, size_t len)
+{
+    uint8_t tga[18 + 64];
+    memcpy(tga, plain, len);
+    make_car();
+    Nfs3Model as_marked, unmarked;
+    ExchangeError err = { { 0 } };
+    CHECK(nfs3_model_make(&car, tga, len, 1.9, NULL, &unmarked, &err));
+    tga[17] |= 0x20;
+    CHECK(nfs3_model_make(&car, tga, len, 1.9, NULL, &as_marked, &err));
+    CHECK(as_marked.png_len == unmarked.png_len && memcmp(as_marked.png, unmarked.png, unmarked.png_len) == 0);
+    nfs3_model_free(&as_marked);
+    nfs3_model_free(&unmarked);
+}
+
 int main(void)
 {
     make_car();
@@ -507,6 +524,7 @@ int main(void)
     light_points(tga, len);
     nfs3_windows(tga, len);
     popup_headlights(tga, len);
+    nfs3_rows_marked_top_first(tga, len);
     printf("%d checks, %d failures\n", checks, failures);
     return failures != 0;
 }
