@@ -24,10 +24,27 @@ PREFIX = "https://github.com/BytesNRust/spirited-drive-catalogue/releases/downlo
 failures = []
 
 
+def gate(what):
+    """the one kind of line the Gate's public log prints (tools/ci_gate_notes.sh): a check's own name, never what the program said"""
+    print("GATE-LOG: catalogue: " + " ".join(what.split()), file=sys.stderr, flush=True)
+
+
+def died(kind, error, trace):
+    """a test that ends on an exception names its kind and the line, then says the rest as ever"""
+    while trace.tb_next is not None and os.path.dirname(os.path.abspath(trace.tb_next.tb_frame.f_code.co_filename)) == os.path.dirname(os.path.abspath(__file__)):
+        trace = trace.tb_next
+    gate("%s at %s line %d" % (kind.__name__, os.path.basename(trace.tb_frame.f_code.co_filename), trace.tb_lineno))
+    sys.__excepthook__(kind, error, trace)
+
+
+sys.excepthook = died
+
+
 def check(ok, what, out=""):
     if not ok:
         failures.append(what)
-        print("FAIL: " + what + "\n" + out, file=sys.stderr)
+        gate(what.split("[")[0].rstrip(" :"))   # the lists a name ends on are what the program said
+        print("FAIL: " + what + "\n" + out, file=sys.stderr, flush=True)
 
 
 def note(line):
