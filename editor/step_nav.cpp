@@ -63,7 +63,7 @@ void steps_of(const App *a, Steps *out)
         out->step[out->count - 1].front = "Viewport";
         out->add("Edges and scenery", 1, 1, { "Viewport", PANEL_SCENERY, PANEL_ROAD_KEY });
         out->step[out->count - 1].front = PANEL_ROAD_KEY;   // the step that sets the road profile
-        out->add("Look", 2, 1, { "Viewport", PANEL_KIT_ART, PANEL_TRACK_MASKS });
+        out->add("Look", 3, 1, { "Viewport", PANEL_KIT_ART, PANEL_KIT_SKY, PANEL_TRACK_MASKS });
         out->step[out->count - 1].front = PANEL_KIT_ART;
         out->add("Light", 1, 1, { "Viewport", PANEL_LIGHT });
         out->add("Gameplay", 1, 0, { PANEL_GAMEPLAY });

@@ -82,9 +82,10 @@ void fields(App *a)
 void kit_sky_panel(App *a)
 {
     if (ImGui::Begin(PANEL_KIT_SKY)) {
-        const int stage = stage_picker(a, a->ksky.scanned ? a->ksky.stage : 1);
+        const bool own = a->kind == APP_KIND_TRACK;   // a track made from scratch has the one stage
+        const int stage = own ? 1 : stage_picker(a, a->ksky.scanned ? a->ksky.stage : 1);
         const bool ok = app_kit_sky_show(a, stage) != 0;
-        ImGui::SameLine();
+        if (!own) ImGui::SameLine();
         if (ImGui::Button("Read again")) app_kit_sky_reread(a);
         ui_probe("kit_sky_reload");
         ImGui::SameLine();

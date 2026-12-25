@@ -74,6 +74,7 @@ void default_layout(ImGuiID dock)
     ImGui::DockBuilderDockWindow(PANEL_NODE, node);
     ImGui::DockBuilderDockWindow(PANEL_TRACK_MASKS, right);   // a tab beside Project: the track's reflective masks
     ImGui::DockBuilderDockWindow(PANEL_KIT_ART, right);      // and the track's own pictures
+    ImGui::DockBuilderDockWindow(PANEL_KIT_SKY, right);      // and its sky
     ImGui::DockBuilderFinish(dock);
 }
 

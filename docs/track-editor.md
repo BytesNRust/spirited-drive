@@ -16,6 +16,9 @@ The Look step's Pictures tab unpacks the folder the first time it is shown. Open
 roadside picture that the objects of the Edges and scenery step can show, and Revert takes an added one out only while no object shows it. Add road texture stays
 shaded: a track made from scratch has no road tables that could name one.
 
+The **Sky** tab, beside it, works as in a track kit (see "Sky: a whole track's Sky tab") with one stage. The first time it is shown it writes the project's
+`stage1/info.txt`; the build takes that file only once a value in it differs from what Studio wrote, and then it is the whole sky of the track.
+
 ## Run
 
 ```sh
@@ -488,7 +491,7 @@ of the unsaved changes.
 
 ## What is missing
 
-- The INFO is generic: lines 9 and 10 (the sky colours) are a plain blue and the other lines zero. Not checked against the game's sky. It differs from the template's, so the game reads it at midday like any edited INFO.
+- A track with an unedited sky has a generic INFO: lines 9 and 10 (the sky colours) are a plain blue and the other lines zero. It differs from the template's, so the game reads it at midday like any edited INFO. Ticking the ring with its numbers at zero draws nothing new.
 - The width and the bank are per road key (see Road keys); the heights are per control point (the slope tool).
 - The install was not run end to end in this version: it invokes the game's `--install`, which needs a built game.
 - The 3D free-flight view and scenery editing are later phases.

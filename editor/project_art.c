@@ -122,3 +122,56 @@ uint8_t *project_art_fam(const char *dir, const char *art, size_t *len, char *wh
     snprintf(why, why_cap, "%s", err.message);
     return NULL;
 }
+
+enum { SKY_LINES = 29, SKY_TOP_LINE = 8, SKY_BOTTOM_LINE = 9, SKY_MIDDAY_LINE = 18, SKY_TEXT_MAX = 512 };
+
+/* The INFO of a generic piece: 29 data lines, the sky colours a b c (0..31, packed by the game) and the rest zero. The values are not
+ * the CD's: the sky is a plain blue (docs/track-editor.md). `tint`: the midday group's five values as the game takes them as nothing. */
+static size_t sky_text(char *out, size_t cap, int tint)
+{
+    static const char *const NEUTRAL[5] = { "256", "256", "256", "0", "256" };
+    size_t n = 0;
+    for (int i = 0; i < SKY_LINES && n < cap; ++i) {
+        const char *line = i == SKY_TOP_LINE ? "12 20 31" : i == SKY_BOTTOM_LINE ? "20 28 31" : "0";
+        if (tint && i >= SKY_MIDDAY_LINE && i < SKY_MIDDAY_LINE + 5) line = NEUTRAL[i - SKY_MIDDAY_LINE];
+        n += (size_t)snprintf(out + n, cap - n, "%s\n", line);
+    }
+    return n < cap ? n : 0;
+}
+
+static int sky_path(const char *dir, char *out, size_t cap) { return snprintf(out, cap, "%s/stage1/info.txt", dir) < (int)cap; }
+
+int project_sky_make(const char *dir, char *why, size_t why_cap)
+{
+    char path[4096], text[SKY_TEXT_MAX];
+    ExchangeError err = { { 0 } };
+    if (!sky_path(dir, path, sizeof path)) {
+        snprintf(why, why_cap, "the path is too long");
+        return 0;
+    }
+    size_t size = 0;
+    uint8_t *const there = fsio_read_file(path, &size, &err);
+    free(there);
+    if (there != NULL) return 1;
+    const size_t n = sky_text(text, sizeof text, 1);
+    if (fsio_write_file(path, (const uint8_t *)text, n, 1, &err)) return 1;
+    snprintf(why, why_cap, "%s", err.message);
+    return 0;
+}
+
+size_t project_sky_info(const char *dir, char *out, size_t cap)
+{
+    char path[4096], made[SKY_TEXT_MAX];
+    ExchangeError err = { { 0 } };
+    size_t size = 0;
+    uint8_t *const own = sky_path(dir, path, sizeof path) ? fsio_read_file(path, &size, &err) : NULL;
+    size_t n = 0;
+    if (own != NULL && size < cap && (size != sky_text(made, sizeof made, 1) || memcmp(own, made, size) != 0)) {
+        memcpy(out, own, size);
+        n = size;
+    } else {
+        n = sky_text(out, cap, 0);
+    }
+    free(own);
+    return n;
+}
