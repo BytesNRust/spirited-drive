@@ -234,15 +234,24 @@ static int cannot_open(App *a, const char *what, const char *why)
     return 0;
 }
 
-/* the project is there: opened, and its tweak made (`said`: what the status says of it) */
-static int open_made(App *a, int car, const char *dir, const char *said)
+/* the project is open: its tweak made (`what`: what the status says of it) */
+static int make_opened(App *a, const char *what)
 {
-    char what[96];   /* opening starts the App's state again */
-    snprintf(what, sizeof what, "%s", said);
-    if (!(car ? app_open_car(a, dir) : app_open_original(a, dir))) return 0;
     app_workspace_refresh(a);
     if (!app_tweak_refresh(a)) return snprintf(a->status, sizeof a->status, "opened %s, but its tweak was not made: %s", what, a->tweak_why), 0;
     return snprintf(a->status, sizeof a->status, "tweak %s: %s/tweaks/%s", what, a->workspace, a->tweak_id), 1;
+}
+
+/* the project is there: opened, and its tweak made */
+static int open_made(App *a, int car, const char *dir, const char *said)
+{
+    char what[sizeof a->opening.said];   /* opening starts the App's state again */
+    snprintf(what, sizeof what, "%s", said);
+    if (!(car ? app_open_car(a, dir) : app_open_project(a, dir))) return 0;
+    if (!a->opening.busy) return make_opened(a, what);
+    a->opening.then = make_opened;   /* still being read: once it is in */
+    snprintf(a->opening.said, sizeof a->opening.said, "%s", what);
+    return 1;
 }
 
 static int tweak_created(App *a)
@@ -300,9 +309,9 @@ int app_tweak_open_row(App *a, int row)
 int app_tweak_open_row_window(App *a, int row)
 {
     if (a->create.busy) return 0;
-    a->create.async = 1;
+    a->create.async = a->opening.async = 1;
     const int done = app_tweak_open_row(a, row);
-    a->create.async = 0;
+    a->create.async = a->opening.async = 0;
     return done;
 }
 

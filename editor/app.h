@@ -74,6 +74,9 @@ typedef struct {
     int copying, copied;
     char copy[APP_PATH];
     char copy_why[200];
+    /* what is left to do on the project once it is in: run by app_open_poll with `said`, only when it opened */
+    int (*then)(struct App *a, const char *said);
+    char said[96];
 } AppOpening;
 
 enum { APP_ZIP_NONE = 0, APP_ZIP_BUILDING, APP_ZIP_ASKING, APP_ZIP_WRITING, APP_ZIP_PACKING, APP_ZIP_CHECKING, APP_ZIP_APPLYING, APP_ZIP_REFRESHING };

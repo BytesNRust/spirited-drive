@@ -665,9 +665,13 @@ int app_open_poll(App *a)
         return 0;
     }
     App *const next = a->opening.next;
+    int (*const then)(App *, const char *) = a->opening.then;
+    char said[sizeof a->opening.said];
+    snprintf(said, sizeof said, "%s", a->opening.said);
     a->opening.next = NULL;   /* open_take frees `a` as it was, and this with it */
+    a->opening.then = NULL;
     a->opening.busy = 0;
-    open_take(a, next, a->opening.ok);
+    if (open_take(a, next, a->opening.ok) && then != NULL) then(a, said);
     return 0;
 }
 

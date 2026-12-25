@@ -24,7 +24,7 @@ for pick in "car:Dodge Viper RT/10:dviper" "track:AL1:al1"; do
     kind=${pick%%:*}; rest=${pick#*:}; name=${rest%%:*}; id=${rest#*:}
     ws="$work/slow-$kind"
     mkdir -p "$ws"
-    TNFS_JOB_SLOW_MS=4000 TNFS_STATUS_STALLS=1 run "ui-click:door_tweak,patience:10,ui-click:tweak_tab_$kind,ui-click:tweak_row_$name,ui-click:tweak_open,ui-hover:tweak_opening,0.5,patience:60,tweak-status,print-messages" || fail "a $kind over a slow disk: $(tail -5 "$work/log")"
+    TNFS_JOB_SLOW_MS=4000 TNFS_STATUS_STALLS=1 run "ui-click:door_tweak,patience:10,ui-click:tweak_tab_$kind,ui-click:tweak_row_$name,ui-click:tweak_open,ui-hover:tweak_opening,0.5,ui-hover:opening_project,0.5,patience:60,tweak-status,print-messages" || fail "a $kind over a slow disk: $(tail -5 "$work/log")"
     grep -q "^tweak $id-tweak:" "$work/log" || fail "the $kind opened over a slow disk is not open: $(tail -5 "$work/log")"
     grep -E "stopped( the window)? for ([4-9]|[1-9][0-9])" "$work/log" && fail "the window stopped drawing while the $kind was opened"
 done
