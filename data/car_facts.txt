@@ -1,0 +1,10 @@
+# The race cars' facts, ours, for the tournaments: one line per car: id, year, country, category.
+# year: when that version went on sale. category: street, sport, race or rally. No spaces inside a value.
+rx7     1992 Japan   sport
+nsx     1990 Japan   sport
+supra   1993 Japan   sport
+911     1994 Germany sport
+zr1     1990 USA     sport
+viper   1992 USA     sport
+512tr   1991 Italy   sport
+diablo  1993 Italy   sport

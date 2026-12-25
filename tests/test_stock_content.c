@@ -4,6 +4,7 @@
 #include "formats/edition_ini.h"
 #include "test.h"
 
+#include <stdio.h>
 #include <string.h>
 
 static void test_cars(void)
@@ -68,21 +69,30 @@ static void test_names(void)
     CHECK(stock_track_name(-1) == NULL && stock_track_name(11) == NULL);
 }
 
-/* BYTES-486: what each race car is, for the tournaments' conditions: the year that version went on sale, the maker's country, the category */
+/* BYTES-486: what each race car is, for the tournaments' conditions, is data (data/car_facts.txt): every line of that file is what the
+ * function answers, so that a value changes there and nowhere else */
 static void test_car_facts(void)
 {
-    static const struct { int year; const char *country; } FACTS[] = {
-        { 1992, "Japan" }, { 1990, "Japan" }, { 1993, "Japan" }, { 1994, "Germany" },
-        { 1990, "USA" }, { 1992, "USA" }, { 1991, "Italy" }, { 1993, "Italy" },
-    };
-    for (int car = 0; car < 8; car++) {
-        const StockCarFacts *f = stock_car_facts(car);
+    FILE *file = fopen(TNFS_SOURCE_DIR "/data/car_facts.txt", "r");
+    CHECK(file != NULL);
+    if (file == NULL) return;
+    char line[128], id[16], country[16], category[16];
+    int year, seen = 0;
+    while (fgets(line, sizeof line, file) != NULL) {
+        if (line[0] == '#' || line[0] == '\n') continue;
+        CHECK_EQ_INT(sscanf(line, "%15s %d %15s %15s", id, &year, country, category), 4);
+        const StockCarFacts *f = stock_car_facts(stock_car_of_id(id));
         CHECK(f != NULL);
         if (f == NULL) continue;
-        CHECK_EQ_INT(f->year, FACTS[car].year);
-        CHECK(strcmp(f->country, FACTS[car].country) == 0);
-        CHECK(strcmp(f->category, "sport") == 0);
+        CHECK_EQ_INT(f->year, year);
+        CHECK(strcmp(f->country, country) == 0 && strcmp(f->category, category) == 0);
+        CHECK(year >= 1900 && year <= 2100);
+        CHECK(strcmp(category, "street") == 0 || strcmp(category, "sport") == 0 || strcmp(category, "race") == 0 || strcmp(category, "rally") == 0);
+        ++seen;
     }
+    fclose(file);
+    CHECK_EQ_INT(seen, 8);
+    for (int car = 0; car < 8; car++) CHECK(stock_car_facts(car) != NULL);
     CHECK(stock_car_facts(STOCK_CAR_WARRIOR) == NULL);   /* an invented car: no facts */
     CHECK(stock_car_facts(-1) == NULL && stock_car_facts(8) == NULL && stock_car_facts(12) == NULL);
 }
