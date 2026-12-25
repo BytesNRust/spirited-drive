@@ -9,6 +9,8 @@
 #include <stdlib.h>
 #include <string.h>
 
+#define PI 3.14159265358979323846
+
 enum { SCREEN_W = COCKPIT_SCREEN_W, SCREEN_H = COCKPIT_SCREEN_H, COLOURS = 48, FRAMES = 11, SHAPES_MOST = 64, DONOR_MOST = 128, POINTS = 0x7c,
        POINTS_MOST = 30, PAL_AT = 16, MASK_BLOCKS = 5, LIST_AT = 24, LIST_HEAD = 20, RUN_SIZE = 8, MARKS = POINTS_MOST - 1, PATCH_MARGIN = COCKPIT_PATCH_MARGIN };
 
@@ -235,6 +237,58 @@ static void cover_of(const uint8_t *wheel, int w, int h, int x, int y, const Shp
         }
 }
 
+/* the wheel turned about its centre, drawn on a clear picture: the four nearest pixels, weighed by how much of each is seen */
+static void turn_wheel(const void *ctx, uint8_t *rgba, int w, int h, int cx, int cy, int degrees)
+{
+    const CockpitWheel *d = ctx;
+    const double c = cos(degrees * PI / 180.0), s = sin(degrees * PI / 180.0);
+    for (int y = 0; y < h; y++)
+        for (int x = 0; x < w; x++) {
+            const double dx = x - cx, dy = y - cy;
+            const double u = d->pivot_x + c * dx + s * dy, v = d->pivot_y - s * dx + c * dy;
+            const int u0 = (int)floor(u), v0 = (int)floor(v);
+            double sum[3] = { 0 }, seen = 0;
+            for (int k = 0; k < 4; k++) {
+                const int px = u0 + (k & 1), py = v0 + (k >> 1);
+                if (px < 0 || py < 0 || px >= d->w || py >= d->h) continue;
+                const uint8_t *from = d->rgba + 4 * ((size_t)py * (size_t)d->w + (size_t)px);
+                const double share = (1.0 - fabs(u - px)) * (1.0 - fabs(v - py)) * from[3];
+                for (int i = 0; i < 3; i++) sum[i] += share * from[i];
+                seen += share;
+            }
+            if (seen < FAM_SEEN_ALPHA) continue;
+            uint8_t *to = rgba + 4 * ((size_t)y * (size_t)w + (size_t)x);
+            for (int i = 0; i < 3; i++) to[i] = (uint8_t)lround(sum[i] / seen);
+            to[3] = 255;
+        }
+}
+
+/* how far from its centre the wheel reaches: half the side of a frame that holds it however turned */
+static int reach_of(const CockpitWheel *d)
+{
+    double most = 1;
+    for (int y = 0; y < d->h; y++)
+        for (int x = 0; x < d->w; x++)
+            if (d->rgba[4 * ((size_t)y * (size_t)d->w + (size_t)x) + 3] >= FAM_SEEN_ALPHA) most = fmax(most, hypot(x - d->pivot_x, y - d->pivot_y));
+    return (int)ceil(most) + 1;
+}
+
+void cockpit_wheel_set(CockpitMake *make, const CockpitWheel *wheel, int at_x, int at_y)
+{
+    const int reach = reach_of(wheel);
+    const int left = at_x > reach ? at_x - reach : 0, top = at_y > reach ? at_y - reach : 0;
+    const int right = at_x + reach < SCREEN_W ? at_x + reach : SCREEN_W, bottom = at_y + reach < SCREEN_H ? at_y + reach : SCREEN_H;
+    make->frame_x = left, make->frame_y = top, make->frame_w = right - left, make->frame_h = bottom - top;
+    make->centre_x = at_x - left, make->centre_y = at_y - top;
+    make->turn = turn_wheel, make->ctx = wheel;
+}
+
+/* 1 the mirror's box, left top right bottom, is a box on the screen */
+static int mirror_on_screen(const int box[4])
+{
+    return box[0] >= 0 && box[1] >= 0 && box[0] < box[2] && box[1] < box[3] && box[2] <= SCREEN_W && box[3] <= SCREEN_H;
+}
+
 int cockpit_make(const CockpitMake *in, const uint8_t *donor_bytes, size_t donor_size, CockpitFiles *out, ExchangeError *err)
 {
     static const char *const FRAME_NAMES[FRAMES] = { "wstr", "wl06", "wl14", "wl22", "wl32", "wl45", "wr06", "wr14", "wr22", "wr32", "wr45" };
@@ -243,6 +297,7 @@ int cockpit_make(const CockpitMake *in, const uint8_t *donor_bytes, size_t donor
     static const char *const LEVER[] = { "nob1", "lth3", "lth2", "lth1" };   /* the knob and the arm */
     memset(out, 0, sizeof *out);
     if (!on_screen(&in->speedo) || !on_screen(&in->tach)) return exchange_fail(err, "a dial does not fit on the 640 x 480 screen"), 0;
+    if (in->mirror != NULL && !mirror_on_screen(in->mirror)) return exchange_fail(err, "the mirror does not fit on the 640 x 480 screen"), 0;
     Donor *donor = calloc(1, sizeof *donor);
     if (donor == NULL) return exchange_fail(err, "out of memory"), 0;
     if (!read_donor(donor_bytes, donor_size, donor, err)) return free(donor), 0;

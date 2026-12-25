@@ -125,50 +125,11 @@ int nfs3_dash_read(const uint8_t *bytes, size_t size, Nfs3Dash *out, ExchangeErr
     return exchange_fail(err, "%s", why), 0;
 }
 
-/* the wheel turned about its centre, drawn on a clear picture: the four nearest pixels, weighed by how much of each is seen */
-static void turn_wheel(const void *ctx, uint8_t *rgba, int w, int h, int cx, int cy, int degrees)
-{
-    const Nfs3Dash *d = ctx;
-    const double c = cos(degrees * PI / 180.0), s = sin(degrees * PI / 180.0);
-    for (int y = 0; y < h; y++)
-        for (int x = 0; x < w; x++) {
-            const double dx = x - cx, dy = y - cy;
-            const double u = d->pivot_x + c * dx + s * dy, v = d->pivot_y - s * dx + c * dy;
-            const int u0 = (int)floor(u), v0 = (int)floor(v);
-            double sum[3] = { 0 }, seen = 0;
-            for (int k = 0; k < 4; k++) {
-                const int px = u0 + (k & 1), py = v0 + (k >> 1);
-                if (px < 0 || py < 0 || px >= d->wheel_w || py >= d->wheel_h) continue;
-                const uint8_t *from = d->wheel + 4 * ((size_t)py * (size_t)d->wheel_w + (size_t)px);
-                const double share = (1.0 - fabs(u - px)) * (1.0 - fabs(v - py)) * from[3];
-                for (int i = 0; i < 3; i++) sum[i] += share * from[i];
-                seen += share;
-            }
-            if (seen < FAM_SEEN_ALPHA) continue;
-            uint8_t *to = rgba + 4 * ((size_t)y * (size_t)w + (size_t)x);
-            for (int i = 0; i < 3; i++) to[i] = (uint8_t)lround(sum[i] / seen);
-            to[3] = 255;
-        }
-}
-
-/* how far from its centre the wheel reaches: half the side of a frame that holds it however turned */
-static int reach_of(const Nfs3Dash *d)
-{
-    double most = 1;
-    for (int y = 0; y < d->wheel_h; y++)
-        for (int x = 0; x < d->wheel_w; x++)
-            if (d->wheel[4 * ((size_t)y * (size_t)d->wheel_w + (size_t)x) + 3] >= FAM_SEEN_ALPHA) most = fmax(most, hypot(x - d->pivot_x, y - d->pivot_y));
-    return (int)ceil(most) + 1;
-}
-
 int nfs3_cockpit(const Nfs3Dash *d, const uint8_t *donor, size_t donor_size, int kmh, CockpitFiles *out, ExchangeError *err)
 {
-    const int reach = reach_of(d);
-    const int left = d->at_x > reach ? d->at_x - reach : 0, top = d->at_y > reach ? d->at_y - reach : 0;
-    const int right = d->at_x + reach < SCREEN_W ? d->at_x + reach : SCREEN_W, bottom = d->at_y + reach < SCREEN_H ? d->at_y + reach : SCREEN_H;
-    const CockpitMake make = { .screen = d->board, .frame_x = left, .frame_y = top, .frame_w = right - left, .frame_h = bottom - top,
-                               .centre_x = d->at_x - left, .centre_y = d->at_y - top, .turn = turn_wheel, .ctx = d,
-                               .speedo = d->speedo, .tach = d->tach, .kmh = kmh, .mirror_frame = d->mirror_frame };
+    const CockpitWheel wheel = { .rgba = d->wheel, .w = d->wheel_w, .h = d->wheel_h, .pivot_x = d->pivot_x, .pivot_y = d->pivot_y };
+    CockpitMake make = { .screen = d->board, .speedo = d->speedo, .tach = d->tach, .kmh = kmh, .mirror_frame = d->mirror_frame };
+    cockpit_wheel_set(&make, &wheel, d->at_x, d->at_y);
     return cockpit_make(&make, donor, donor_size, out, err);
 }
 

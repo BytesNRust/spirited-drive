@@ -151,8 +151,22 @@ static void a_dial_off_the_screen_is_refused(void)
     }
 }
 
+/* the game reads the mirror's piece from the box: one off the picture, or turned inside out, is refused */
+static void a_mirror_off_the_screen_is_refused(void)
+{
+    static const int BOXES[5][4] = { { -1, 40, 600, 80 }, { 500, 40, 641, 80 }, { 500, 440, 600, 481 }, { 600, 40, 500, 80 }, { 500, 80, 600, 80 } };
+    for (int i = 0; i < 5; i++) {
+        CockpitMake in = made_up();
+        in.mirror = BOXES[i], in.mirror_frame = 1;
+        Made m;
+        CHECK_EQ_INT(make(&in, &m), 0);
+        CHECK(m.files.fsh == NULL);
+    }
+}
+
 int main(void)
 {
+    a_mirror_off_the_screen_is_refused();
     no_lever_unless_asked();
     the_donors_lever_when_asked_on_the_own_dashboard();
     the_needle_stays_at_the_end_past_it();
