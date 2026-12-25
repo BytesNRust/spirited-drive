@@ -26,10 +26,12 @@ cp "$replay" "$WORK/still.rpl"
 
 # paused while the tyres still smoke (the panel's pause button, 419,462)
 # the camera button (520,463) first: TV PAN stands by the road and has no easing, so a paused picture is exact
+# A click on a playing replay never finds the screen still and goes after the settle cap: a short cap here, and the second pause
+# waits for a tick of the replay, so no pause lands by the wall clock (the recording is 2400 ticks; at its end it starts over)
 S="0:WAIT:mark:trace=30:120,0:CLICK:520:463,0:CLICK:419:462,4000:SHOT:a,700:SHOT:b,300:SHOT:c,300:CLICK:345:462"
 # played on until the cars are at speed, paused again, then wound to the start (|<) and played
-S="$S,2000:CLICK:419:462,1500:SHOT:g,700:SHOT:h,300:CLICK:166:459,4000:SHOT:d,700:SHOT:e,300:CLICK:345:462,4000:SHOT:f,500:ESC"
-TNFS_REPLAY_EXIT=1 TNFS_INPUT_SCRIPT="$S" TNFS_SHOT_DIR="$WORK/shots" \
+S="$S,0:WAIT:mark:trace=900:120,0:CLICK:419:462,1500:SHOT:g,700:SHOT:h,300:CLICK:166:459,4000:SHOT:d,700:SHOT:e,300:CLICK:345:462,4000:SHOT:f,500:ESC"
+TNFS_INPUT_SETTLE_CAP_MS=1000 TNFS_REPLAY_EXIT=1 TNFS_INPUT_SCRIPT="$S" TNFS_SHOT_DIR="$WORK/shots" \
     timeout -k 5 290 "$TNFS" --data "$DATA" --user "$WORK/user" --mods "$WORK/mods" --replay "$WORK/still.rpl" > "$WORK/run.out" 2>&1
 grep -aq "replay: camera pan" "$WORK/run.out" || fail "the camera button did not reach TV PAN"
 LOG=$WORK/user/logs/spirited-drive.log
