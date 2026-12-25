@@ -199,6 +199,7 @@ add_library(tnfs_core STATIC
     core/formats/nfs2_geo.c
     core/formats/nfs2_model.c core/formats/nfs2_physics.c core/formats/race_record.c
     core/formats/nfs3.c
+    core/formats/glass_bake.c
     core/formats/nfs3_model.c
     core/formats/nfs3_fedata.c
     core/formats/nfs3_physics.c
@@ -2353,6 +2354,11 @@ foreach(name wheel_forces spikes replay_fine fine_queue fine_steer added_gallery
     set_tests_properties(studio_nfs3_dash PROPERTIES TIMEOUT 120)
     add_test(NAME studio_wide_dash COMMAND sh ${CMAKE_SOURCE_DIR}/tests/studio_wide_dash.sh $<TARGET_FILE:tnfs-studio> $<TARGET_FILE:test_wide_dash> $<TARGET_FILE:test_nfs3> ${CMAKE_SOURCE_DIR}/original ${CMAKE_SOURCE_DIR}/data)
     set_tests_properties(studio_wide_dash PROPERTIES TIMEOUT 120)
+    add_executable(test_glass_bake tests/test_glass_bake.c)
+    target_link_libraries(test_glass_bake PRIVATE tnfs_core)
+    target_compile_options(test_glass_bake PRIVATE ${TNFS_WARNINGS})
+    add_test(NAME glass_bake COMMAND test_glass_bake)
+
     add_executable(test_nfs3_model tests/test_nfs3_model.c)
     target_link_libraries(test_nfs3_model PRIVATE tnfs_core)
     target_compile_options(test_nfs3_model PRIVATE ${TNFS_WARNINGS})

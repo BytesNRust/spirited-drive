@@ -140,8 +140,40 @@ static void glass_of(const uint8_t *png, size_t len, uint8_t first[3], int *soli
     png_free(image.pixels);
 }
 
-/* light and near enough to neutral */
-static int silver(const uint8_t c[3]) { return c[0] >= 150 && c[0] <= 200 && abs(c[1] - c[0]) < 8 && abs(c[2] - c[0]) < 16; }
+/* dark, matte and near enough to neutral, as the game's own cars' windows are painted */
+static int grey(const uint8_t c[3]) { return c[0] >= 36 && c[0] <= 140 && abs(c[1] - c[0]) < 8 && abs(c[2] - c[0]) < 16; }
+
+/* the baked glass: opaque, a black frame and dark grey glass, and every window face of `obj` shows glass at its middle */
+static int baked(const char *obj, const uint8_t *png, size_t len)
+{
+    PngImage image;
+    ObjModel m;
+    ExchangeError err = { { 0 } };
+    static const char MTL[] = NFS3_MODEL_MTL NFS3_MODEL_GLASS_MTL;
+    if (obj == NULL || png == NULL || png_read(png, len, &image) != PNG_OK) return 0;
+    if (!obj_read((const uint8_t *)obj, strlen(obj), (const uint8_t *)MTL, strlen(MTL), &m, &err)) return png_free(image.pixels), 0;
+    int black = 0, ok = image.width == 128 && image.height == 128, faces = 0;
+    for (size_t i = 0; ok && i < (size_t)image.width * image.height; i++) {
+        ok = image.pixels[4 * i + 3] == 255;
+        black += image.pixels[4 * i] == 0;
+    }
+    for (uint32_t i = 0; ok && i < m.face_count; i++) {
+        const ObjFace *f = &m.faces[i];
+        if (f->material < 0 || strcmp(m.materials[f->material].name, "glas") != 0) continue;
+        double u = 0, v = 0;
+        for (uint32_t k = 0; k < f->corners; k++) {
+            const int32_t at = m.corner_uv[f->first + k];
+            if (at < 0) { ok = 0; break; }
+            u += m.uvs[at].u / f->corners, v += m.uvs[at].v / f->corners;
+        }
+        const int x = (int)(u * 128), y = (int)((1 - v) * 128);
+        ok = ok && x >= 0 && x < 128 && y >= 0 && y < 128 && grey(image.pixels + 4 * (y * 128 + x));
+        faces++;
+    }
+    obj_free(&m);
+    png_free(image.pixels);
+    return ok && black > 0 && faces > 0;
+}
 
 /* NFS III has no window flag of its own: its glass is the body's shiny triangles (0x2) that show a black patch of the picture */
 static void nfs3_windows(const uint8_t *plain, size_t len)
@@ -158,11 +190,11 @@ static void nfs3_windows(const uint8_t *plain, size_t len)
     int solid, opaque;
     make_car();
     for (int k = 0; k < 3; k++) triangles[1].t[k] = 0.3f + 0.05f * (float)k;
-    triangles[1].flags = 0x2;
+    triangles[1].flags = 0x2, triangles[1].v[2] = 1;   /* a triangle with an area, to look inside */
     CHECK(nfs3_model_make(&car, tga, len, 1.9, NULL, &m, &err));
     CHECK(m.high != NULL && faces_with(m.high, "glas") == 1 && faces_with(m.high, "body") == 1 && !m.discarded);
     glass_of(m.glass, m.glass_len, c, &solid, &opaque);
-    CHECK(!solid && opaque && silver(c) && m.glass_mask != NULL);
+    CHECK(baked(m.high, m.glass, m.glass_len) && m.glass_mask != NULL);
     nfs3_model_free(&m);
 
     triangles[1].t[0] = triangles[1].t[1] = triangles[1].t[2] = 0.9f;   /* shiny but not black: chrome, the body's */
@@ -293,13 +325,13 @@ static void high_stakes_interior(const uint8_t *tga, size_t len)
     uint8_t c[3];
     int solid, opaque;
 
-    /* by default the cabin, the driver and the head are left out, and the windows of both models take a silver grey gradient, as the
+    /* by default the cabin, the driver and the head are left out, and the windows of both models take dark grey glass with a black frame, as the
      * game's own cars' windows are painted */
     CHECK(nfs3_model_make(&car, tga, len, 1.9, NULL, &m, &err));
     CHECK(m.high != NULL && faces_with(m.high, "body") == 4 && faces_with(m.high, "glas") == 1);   /* body, slot, two mirrors; a window */
     CHECK(m.low != NULL && faces_with(m.low, "body") == 0 && faces_with(m.low, "glas") == 1);
-    glass_of(m.glass, m.glass_len, c, &solid, &opaque);
-    CHECK(!solid && opaque && silver(c));
+    CHECK(baked(m.high, m.glass, m.glass_len));
+    CHECK(baked(m.low, m.glass, m.glass_len));
     PngImage mask;
     CHECK(m.glass_mask != NULL && png_read(m.glass_mask, m.glass_mask_len, &mask) == PNG_OK);
     if (m.glass_mask != NULL) {

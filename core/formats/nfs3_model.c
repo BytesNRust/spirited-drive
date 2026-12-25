@@ -3,6 +3,7 @@
 #include "formats/nfs3_model.h"
 #include "formats/car_paint.h"
 #include "formats/car_mask_codec.h"
+#include "formats/glass_bake.h"
 
 #include "formats/png.h"
 
@@ -14,7 +15,7 @@
 #include <strings.h>
 
 enum { WHEELS = 4, TWO_SIDED = 4, CLEAR_UNDER = 40, PAINT_UNDER = 200, HS_PAINT_FROM = 200, HS_PAINT_UNDER = 240, UNITS_PER_METRE = 130 };
-enum { WINDOW = 0x28, SHINY = 0x2, BLACK_BELOW = 24, GLASS_SIDE = 64, GLASS_MOST = 256, INTERIOR_PIECES = 3, HEAD_PIECE = 2 };   /* HS_PIECES' first three are inside the car */
+enum { WINDOW = 0x28, SHINY = 0x2, BLACK_BELOW = 24, GLASS_MOST = 256, INTERIOR_PIECES = 3, HEAD_PIECE = 2 };   /* HS_PIECES' first three are inside the car */
 /* 1 when a texel of this alpha is paint: High Stakes writes 223 or 224 there, and keeps the lower alphas for the cabin's own colour */
 static int is_paint(const Nfs3Car *car, int alpha)
 {
@@ -129,7 +130,10 @@ static void vertex(Text *t, const Nfs3Part *p, const float v[3], double ground)
 }
 
 /* where the windows' corners sit, to spread the glass picture over them: up is v, along and across together u */
-typedef struct { float lo_u, hi_u, lo_v, hi_v; } Panes;
+typedef struct {
+    float lo_u, hi_u, lo_v, hi_v;
+    float (*baked)[3][2];   /* the default glass's place for each triangle of the car, in place of the spread; NULL: the spread */
+} Panes;
 
 static float along(const Nfs3Part *b, const float v[3]) { return v[2] + b->centre[2] + v[0] + b->centre[0]; }
 
@@ -255,7 +259,8 @@ static void triangles_of(Text *t, const Nfs3Car *car, const Level *l, const int 
             float u[3], v[3];
             for (int k = 0; k < 3; k++) {
                 u[k] = tri->u[k], v[k] = tri->t[k];
-                if (windows) glass_uv(panes, b, car->vertices[b->first_vertex + tri->v[k]], &u[k], &v[k]);
+                if (windows && panes->baked != NULL) u[k] = panes->baked[b->first_triangle + i][k][0], v[k] = panes->baked[b->first_triangle + i][k][1];
+                else if (windows) glass_uv(panes, b, car->vertices[b->first_vertex + tri->v[k]], &u[k], &v[k]);
             }
             triangle(t, tri, first[n], 0, u, v);
             if (two) triangle(t, tri, first[n], 1, u, v);
@@ -263,12 +268,12 @@ static void triangles_of(Text *t, const Nfs3Car *car, const Level *l, const int 
 }
 
 /* `window` marks the triangles that take the glass material */
-static char *obj_of(const Nfs3Car *car, const Level *l, double ground, const uint8_t *window)
+static char *obj_of(const Nfs3Car *car, const Level *l, double ground, const uint8_t *window, float (*baked)[3][2])
 {
     Text t = { 0 };
     put(&t, "mtllib body.mtl\no body\nusemtl " NFS3_MODEL_MATERIAL "\n");
     int first[1 + PIECES], two_sided = 0, windows = 0, two_windows = 0;   /* where each part's vertices start in the file */
-    Panes panes = { 1e9f, -1e9f, 1e9f, -1e9f };
+    Panes panes = { 1e9f, -1e9f, 1e9f, -1e9f, baked };
     for (int n = 0; n < l->n_body; n++) {
         const Nfs3Part *b = l->body[n];
         first[n] = t.v;
@@ -316,14 +321,54 @@ static char *obj_of(const Nfs3Car *car, const Level *l, double ground, const uin
     return t.s;
 }
 
+/* the level's window triangles not taken yet, as the baker takes them */
+static int panes_of(const Nfs3Car *car, const Level *l, const uint8_t *window, uint8_t *taken, GlassFace *faces, int *which)
+{
+    int n = 0;
+    for (int p = 0; p < l->n_body; p++) {
+        const Nfs3Part *b = l->body[p];
+        for (int i = 0; i < b->triangles; i++) {
+            const int at = b->first_triangle + i;
+            if (!window[at] || taken[at]) continue;
+            taken[at] = 1, which[n] = at;
+            faces[n].corners = 3;
+            for (int k = 0; k < 3; k++)
+                for (int c = 0; c < 3; c++) faces[n].pos[k][c] = car->vertices[b->first_vertex + car->triangles[at].v[k]][c] + b->centre[c];
+            n++;
+        }
+    }
+    return n;
+}
+
+/* the default glass of both models baked into one picture (formats/glass_bake.h): the picture into `rgb` and each window triangle's uvs into
+ * `uv`; 0 without memory */
+static int bake(const Nfs3Car *car, const Level *near, const Level *far, const uint8_t *window, float (*uv)[3][2], uint8_t *rgb)
+{
+    const size_t n = car->n_triangles > 0 ? (size_t)car->n_triangles : 1;
+    uint8_t *taken = calloc(n, 1);
+    GlassFace *faces = calloc(n, sizeof *faces);
+    int *which = malloc(n * sizeof *which);
+    int ok = taken != NULL && faces != NULL && which != NULL;
+    if (ok) {
+        const int close = panes_of(car, near, window, taken, faces, which);
+        const int distant = panes_of(car, far, window, taken, faces + close, which + close);
+        ok = close > 0 ? glass_bake(faces, close, faces + close, distant, rgb) : glass_bake(faces, distant, NULL, 0, rgb);
+        for (int i = 0; ok && i < close + distant; i++)
+            for (int k = 0; k < 3; k++)
+                uv[which[i]][k][0] = faces[i].uv[k][0] / GLASS_BAKE_SIDE, uv[which[i]][k][1] = 1 - faces[i].uv[k][1] / GLASS_BAKE_SIDE;
+    }
+    free(taken), free(faces), free(which);
+    return ok;
+}
+
 void nfs3_interior_default(Nfs3Interior *interior)
 {
     /* a silver grey gradient, as the 1996 cars' windows are painted; `colour` is what a flat glass starts from */
     *interior = (Nfs3Interior){ .texture = 1, .colour = { 128, 130, 136 } };
 }
 
-/* the glass's picture and its mask into `out`; 0 with a reason */
-static int glass_make(const Nfs3Interior *interior, Nfs3Model *out, ExchangeError *err)
+/* the glass's picture and its mask into `out`, `baked` the default one (formats/glass_bake.h) or NULL; 0 with a reason */
+static int glass_make(const Nfs3Interior *interior, const uint8_t *baked, Nfs3Model *out, ExchangeError *err)
 {
     uint8_t *pixels = NULL;
     uint32_t width = 1, height = 1;
@@ -339,17 +384,9 @@ static int glass_make(const Nfs3Interior *interior, Nfs3Model *out, ExchangeErro
         if (pixels != NULL) memcpy(pixels, image.pixels, (size_t)width * height * 4);
         png_free(image.pixels);
     } else {
-        width = height = interior->texture ? GLASS_SIDE : 4;
+        width = height = baked != NULL ? GLASS_BAKE_SIDE : 4;
         pixels = malloc((size_t)width * height * 4);
-        for (uint32_t y = 0; pixels != NULL && y < height; y++)
-            for (uint32_t x = 0; x < width; x++) {
-                uint8_t *p = pixels + 4 * ((size_t)y * width + x);
-                memcpy(p, interior->colour, 3);
-                if (!interior->texture) continue;
-                const double down = (double)y / (height - 1), streak = fabs((double)x + (double)y * 0.6 - width * 0.75) / (width * 0.16);
-                const double light = streak < 1 ? (1 - streak) * 50 : 0;
-                p[0] = (uint8_t)(176 - 108 * down + light), p[1] = (uint8_t)(178 - 108 * down + light), p[2] = (uint8_t)(184 - 108 * down + light);
-            }
+        for (size_t i = 0; pixels != NULL && i < (size_t)width * height; i++) memcpy(pixels + 4 * i, baked != NULL ? baked + 3 * i : interior->colour, 3);
     }
     const size_t n = (size_t)width * height;
     uint8_t *mask = malloc(n * 4);
@@ -669,10 +706,20 @@ int nfs3_model_make(const Nfs3Car *car, const uint8_t *tga, size_t tga_len, doub
     out->wheel = wheel_picture(car, near.wheel[0], 0, rgba, width, height, &out->wheel_len);
     const PngResult r = png_write_rgba(rgba, (uint32_t)width, (uint32_t)height, &out->png, &out->png_len);
     free(rgba);
-    out->high = window != NULL ? obj_of(car, &near, ground, window) : NULL;
-    out->low = window != NULL ? obj_of(car, &far, ground, window) : NULL;
-    free(window);
-    if (glazed && !glass_make(interior, out, err)) {
+    float (*uv)[3][2] = NULL;
+    uint8_t *baked = NULL;
+    int ready = window != NULL;
+    if (ready && glazed && interior->png == NULL && interior->texture) {
+        uv = calloc(car->n_triangles > 0 ? (size_t)car->n_triangles : 1, sizeof *uv);
+        baked = malloc((size_t)GLASS_BAKE_SIDE * GLASS_BAKE_SIDE * 3);
+        ready = uv != NULL && baked != NULL && bake(car, &near, &far, window, uv, baked);
+    }
+    out->high = ready ? obj_of(car, &near, ground, window, uv) : NULL;
+    out->low = ready ? obj_of(car, &far, ground, window, uv) : NULL;
+    free(window), free(uv);
+    const int glassed = !glazed || glass_make(interior, baked, out, err);
+    free(baked);
+    if (!glassed) {
         nfs3_model_free(out);
         return 0;
     }

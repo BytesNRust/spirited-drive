@@ -1,6 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /* port: see od1_bank.h. Every offset is checked against the buffer before it is read: the files come from outside. */
 #include "formats/od1_bank.h"
+#include "formats/glass_bake.h"
 #include "formats/car_brake_lamp.h"
 #include "formats/car_mask_codec.h"
 #include "formats/shpi_build.h"
@@ -9,9 +10,11 @@
 #include <stdlib.h>
 #include <string.h>
 
-enum { ENTRIES_MOST = 256, HEAD = 16, ENTRY = 8, IMAGE_4BPP = 0x40, IMAGE_8BPP = 0x41, CLUT = 0x23, CLUT_ENTRIES = 16, COLOURS_MOST = 250, SIDE_MOST = 256, GLASS_SIDE = 32,
+enum { ENTRIES_MOST = 256, HEAD = 16, ENTRY = 8, IMAGE_4BPP = 0x40, IMAGE_8BPP = 0x41, CLUT = 0x23, CLUT_ENTRIES = 16, COLOURS_MOST = 250, SIDE_MOST = 256,
        /* BGR555: pure green marks a tail light's lit area, which the PS1 game recolours in the race; ours is a dark red lamp */
-       LAMP_KEY = 0x03E0, LAMP_RED = 18 | 2 << 5 | 3 << 10 };
+       LAMP_KEY = 0x03E0, LAMP_RED = 18 | 2 << 5 | 3 << 10,
+       /* pure black is the see-through colour: the glass's black is one step above it */
+       GLASS_BLACK = 1 | 1 << 5 | 1 << 10 };
 
 static uint32_t le32(const uint8_t *p) { return (uint32_t)p[0] | (uint32_t)p[1] << 8 | (uint32_t)p[2] << 16 | (uint32_t)p[3] << 24; }
 static uint32_t le24(const uint8_t *p) { return (uint32_t)p[0] | (uint32_t)p[1] << 8 | (uint32_t)p[2] << 16; }
@@ -52,6 +55,18 @@ static int nearest_of(Palette *pal, uint32_t v)
     return best;
 }
 
+/* 1 when the picture is one texel wide and most of it shades of pure blue: a car's middle pillar, a blue stripe down the side window */
+static int blue_pillar(const uint8_t *tex, const uint8_t *colours, size_t stride, int w, int h)
+{
+    if (w != 1 || h < 2) return 0;
+    int blue = 0;
+    for (int y = 0; y < h; y++) {
+        const uint32_t colour = le16(colours + 2 * (tex[HEAD + (size_t)y * stride] & 15));
+        blue += (colour & 0x3FF) == 0 && (colour & 0x7C00) != 0;
+    }
+    return 2 * blue > h;
+}
+
 /* picture `tex` (of `length` bytes) as 8-bit indexes, malloc'd; with `lamps`, the mask of its marker-colour texels too, NULL when it has none */
 static uint8_t *picture(const uint8_t *tex, size_t length, Palette *pal, int near, int *w, int *h, uint8_t **lamps, ExchangeError *err)
 {
@@ -77,11 +92,16 @@ static uint8_t *picture(const uint8_t *tex, size_t length, Palette *pal, int nea
     if (out == NULL) return exchange_fail(err, "out of memory"), NULL;
     uint8_t *mask = lamps != NULL ? malloc((size_t)*w * (size_t)*h) : NULL;
     if (lamps != NULL && mask == NULL) return free(out), exchange_fail(err, "out of memory"), NULL;
+    const int pillar = blue_pillar(tex, colours, stride, *w, *h);
     int lit = 0;
     for (int y = 0; y < *h; y++)
         for (int x = 0; x < *w; x++) {
             const uint8_t byte = tex[HEAD + (size_t)y * stride + (size_t)x / 2];
-            const uint32_t colour = le16(colours + 2 * ((x & 1) ? byte >> 4 : byte & 15));
+            uint32_t colour = le16(colours + 2 * ((x & 1) ? byte >> 4 : byte & 15));
+            if (pillar && (colour & 0x3FF) == 0 && (colour & 0x7C00) != 0) {   /* dark grey, as shaded as the blue */
+                const uint32_t level = (colour >> 10 & 31) / 3 > 0 ? (colour >> 10 & 31) / 3 : 1;
+                colour = level | level << 5 | level << 10;
+            }
             const int index = near ? nearest_of(pal, colour) : index_of(pal, colour);
             if (index < 0) return free(out), free(mask), exchange_fail(err, "more than %d colours", COLOURS_MOST), NULL;
             out[y * *w + x] = (uint8_t)index;
@@ -95,17 +115,14 @@ static uint8_t *picture(const uint8_t *tex, size_t length, Palette *pal, int nea
     return out;
 }
 
-/* the windows: silver grey, light at the top and dark at the bottom with a soft streak of light across, as the original cars' glass */
-static void glass(uint8_t out[GLASS_SIDE * GLASS_SIDE], Palette *pal)
+/* the windows' picture: the car's baked glass in the bank's colours; black without one. Opaque */
+static void glass(const uint8_t *rgb, uint8_t out[GLASS_BAKE_SIDE * GLASS_BAKE_SIDE], Palette *pal)
 {
-    for (int y = 0; y < GLASS_SIDE; y++)
-        for (int x = 0; x < GLASS_SIDE; x++) {
-            const int down = 108 * y / (GLASS_SIDE - 1);
-            const int off = abs(10 * x + 6 * y - 15 * GLASS_SIDE / 2), wide = 16 * GLASS_SIDE / 10;   /* tenths of a texel */
-            const int light = off < wide ? 50 * (wide - off) / wide : 0;
-            const int r = 176 - down + light, g = 178 - down + light, b = 184 - down + light;
-            out[y * GLASS_SIDE + x] = (uint8_t)nearest_of(pal, (uint32_t)(r >> 3 | g >> 3 << 5 | b >> 3 << 10));
-        }
+    for (int i = 0; i < GLASS_BAKE_SIDE * GLASS_BAKE_SIDE; i++) {
+        const uint8_t *p = rgb != NULL ? rgb + 3 * i : (const uint8_t[3]){ 0, 0, 0 };
+        const uint32_t v = (uint32_t)(p[0] >> 3 | p[1] >> 3 << 5 | p[2] >> 3 << 10);
+        out[i] = (uint8_t)nearest_of(pal, v != 0 ? v : GLASS_BLACK);
+    }
 }
 
 /* entry `i` of the SHPP's `count` pictures: its bytes and their length up to the next one; 0 when it is past the end */
@@ -244,13 +261,13 @@ static int second_pictures(const uint8_t *other, size_t size, const ShpiDescEntr
     return n;
 }
 
-int od1_bank_pair(const uint8_t *psh, size_t size, const uint8_t *other, size_t other_size, Od1SkinFn fn, void *ctx, uint8_t **out, size_t *out_size,
+int od1_bank_pair(const uint8_t *psh, size_t size, const uint8_t *other, size_t other_size, Od1SkinFn fn, void *ctx, const uint8_t *baked, uint8_t **out, size_t *out_size,
                   ExchangeError *err)
 {
     const uint32_t count = pictures_of(psh, size, err);
     if (count == 0) return 0;
     ShpiDescEntry entries[ENTRIES_MOST + 3];
-    uint8_t glazed[GLASS_SIDE * GLASS_SIDE];
+    uint8_t glazed[GLASS_BAKE_SIDE * GLASS_BAKE_SIDE];
     uint8_t *pixels[ENTRIES_MOST] = { 0 }, palette[SHPI_PALETTE_BYTES] = { 0 }, own[SHPI_PALETTE_BYTES];
     Second second[ENTRIES_MOST] = { { 0 } };
     Palette pal = { { 0 }, 0 };
@@ -268,10 +285,10 @@ int od1_bank_pair(const uint8_t *psh, size_t size, const uint8_t *other, size_t 
         e->block_size = SHPI_BLOCK_AUTO, e->dir_index = i + 2;
     }
     if (ok) {
-        glass(glazed, &pal);
+        glass(baked, glazed, &pal);
         ShpiDescEntry *g = &entries[count + 2];
         memcpy(g->name, OD1_GLASS_PICTURE, 4);
-        g->type = 0x7b, g->width = g->height = GLASS_SIDE, g->data = glazed;
+        g->type = 0x7b, g->width = g->height = GLASS_BAKE_SIDE, g->data = glazed;
         g->block_size = SHPI_BLOCK_AUTO, g->dir_index = count + 2;
         /* after the car's own colours and the glass, so that the car is the same with a second bank or without */
         if (other != NULL) second_n = second_pictures(other, other_size, entries + 2, count, &pal, second);
@@ -304,7 +321,7 @@ int od1_bank_pair(const uint8_t *psh, size_t size, const uint8_t *other, size_t 
 
 int od1_bank(const uint8_t *psh, size_t size, uint8_t **out, size_t *out_size, ExchangeError *err)
 {
-    return od1_bank_pair(psh, size, NULL, 0, NULL, NULL, out, out_size, err) != 0;
+    return od1_bank_pair(psh, size, NULL, 0, NULL, NULL, NULL, out, out_size, err) != 0;
 }
 
 /* the loading screens: 640 x 240, drawn with each line twice; "LOADING..." is painted from line 183 down, in the bottom right */
