@@ -399,6 +399,7 @@ static void drive_start_hud(Track *t, const char *data_root, const char *stem)
     /* 0041f9a0 from 004400f4, before 00455a5c builds the palette (0041f818 maps the dash onto it) */
     drive_hud.dash_paint = paint_dash;
     drive_hud_cockpit(&drive_hud, &drive_sim.race, data_root, stem);
+    race_view_floor(&drive_views, drive_hud.view_floor);  /* port: the road down to the dash's lowest see-through row */
     /* 00456a7c from 00455a5c (after the cars' load), its bank and 00456948 at 00447098's end */
     drive_smoke_setup(&drive_smoke, data_root, &drive_sim.race.trail);
     const DrivePaletteLate late = { &drive_smoke, drive_smoke_palette, drive_smoke_blend };

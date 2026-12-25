@@ -54,6 +54,34 @@ int fmm_check(const uint8_t *data, size_t size, int32_t width, int32_t height)
     return words_fit(data, size, LISTS, width, height);
 }
 
+static int64_t list_end(const uint8_t *list)
+{
+    const uint32_t blocks = u16(list + BLOCKS_AT);
+    const uint8_t *at = list + FIRST_AT;
+    int64_t end = 0;
+    for (uint32_t block = 0; block < blocks; block++) {
+        const uint32_t runs = u16(at);
+        at += 2;
+        for (uint32_t i = 0; i < runs; i++, at += RUN_SIZE) {
+            const uint32_t count = u16(at + 6);
+            const int64_t past = u16(at + 4) + ((int64_t)block << BLOCK_SHIFT) + count;
+            if (count != 0 && past > end) end = past;
+        }
+    }
+    return end;
+}
+
+int32_t fmm_view_floor(const uint8_t *data, size_t size, int32_t width, int32_t height)
+{
+    if (fmm_check(data, size, width, height) != 0) return 0;
+    int64_t end = 0;
+    for (int i = 0; i < LISTS; i++) {
+        const int64_t e = list_end(data + u32(data + LISTS_AT + 4 * i));
+        if (e > end) end = e;
+    }
+    return (int32_t)((end + width - 1) / width);
+}
+
 int mmb_check(const uint8_t *data, size_t size, int32_t width, int32_t height)
 {
     return words_fit(data, size, MMB_LISTS, width, height);

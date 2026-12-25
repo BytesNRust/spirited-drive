@@ -50,6 +50,7 @@ typedef struct {
     Cockpit cockpit;            /* 004f9628.. */
     CockpitWorld cockpit_world;
     int cockpit_ready;
+    int32_t view_floor;         /* port: the rows of the view the dashboard's mask copies from (fmm_view_floor) */
     CockpitColours colours;     /* 0041f818's: 004f9744's block, the line clip, 004f9b80 */
     NeedleLine needle_line;     /* 0052d354..: 0048383b's state, its clip colours.line_* */
     CockpitPoliceState police;  /* 004214e4's 004f9620 / 004f9624 / 004fcdac */
