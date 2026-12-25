@@ -27,7 +27,7 @@ static int usage(void)
     fprintf(stderr, "usage: tnfs-track-editor [PROJECT] [--game PATH] [--user DIR] [--frames N] [--save] [--build] "
                     "[--install] [--select N] [--edit] [--set KEY=VALUE] [--ask quit|new|open|opencar] [--shot OUT.png]\n"
                     "       [--export-car FOLDER [--into PARENT]] [--cd DIR] [--port-data DIR] [--workspace DIR] [--pick FOLDER] [--convert-psd] [--psd-root DIR] [--race-photo [--photo-view] [--night] [--track STEM] [--race-png OUT.png] [--race-off reflections,car_colours,soft_shadow,texture_filter] [--race-scale 1|2] [--race-view follow|cockpit] [--gauge-light 0..5]]\n"
-                    "       [--mask NAME] [--paint N] [--view day|night] [--lights head,side,brake,reverse,police] [--night-light PERCENT] [--night-tint R,G,B] [--preview-tex NAME] [--changes] [--card-backdrop FILE.png] [--add-photo FILE.png]...\n"
+                    "       [--mask NAME] [--paint N] [--view day|night] [--lights head,side,brake,reverse,police] [--night-light PERCENT] [--night-tint R,G,B] [--preview-tex NAME] [--changes] [--card-backdrop FILE.png] [--add-photo FILE.png]... [--wide-dash FILE.png]\n"
                     "       [--engine-wav FILE.wav] [--engine-off-wav FILE.wav] [--shift-wav FILE.wav]\n"
                     "       [--test-drive [--race-off ...] [--race-scale 1|2] [--race-weather clear|fog|rain|storm]] [--wheels still|slow|fast] [--window WxH] [--reset-layout] [--light-dir DIR] [--art-dir DIR] [--ask light [--light TRACK:TIME:NODE] [--light-view 0..5] [--light-hud 0|1] [--compare off|before|four]] [--steps STEP,...]\n");
     return 0;
@@ -97,6 +97,7 @@ int editor_parse_args(int argc, char **argv, Options *o)
         else if (strcmp(argv[i], "--engine-wav") == 0 && has_value) o->sound_wav[APP_SOUND_ENGINE] = argv[++i];
         else if (strcmp(argv[i], "--engine-off-wav") == 0 && has_value) o->sound_wav[APP_SOUND_ENGINE_OFF] = argv[++i];
         else if (strcmp(argv[i], "--shift-wav") == 0 && has_value) o->sound_wav[APP_SOUND_SHIFT] = argv[++i];
+        else if (strcmp(argv[i], "--wide-dash") == 0 && has_value) o->wide_dash = argv[++i];
         else if (strcmp(argv[i], "--add-photo") == 0 && has_value && o->add_photo_count < 8) o->add_photo[o->add_photo_count++] = argv[++i];
         else if (strcmp(argv[i], "--card-backdrop") == 0 && has_value) o->card_backdrop = argv[++i];
         else if (strcmp(argv[i], "--shine") == 0 && has_value) o->shine = argv[++i];

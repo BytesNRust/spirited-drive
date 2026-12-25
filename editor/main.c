@@ -11,6 +11,7 @@
  * last (it is under Recent there); without --game it takes the Spirited Drive app beside it (inside the DMG) or ./tnfs. The options after --frames run headless: N frames, then they are done, and --shot writes the last frame to a PNG; the
  * exit status is 1 when a --save, --build or --install failed. Run it with SDL_VIDEO_DRIVER=dummy and SDL_AUDIO_DRIVER=dummy for a headless
  * run. */
+#include "app_wide_dash.h"
 #include "path_expand.h"
 #include "app.h"
 #include "app_drive_settings.h"
@@ -377,6 +378,14 @@ static int run(App *a, const Options *o)
         SDL_Quit();
         return 0;   /* a run that did not go */
     }
+    if (o->wide_dash != NULL && !app_wide_dash_apply(a, o->wide_dash)) {
+        fprintf(stderr, "--wide-dash %s: %s\n", o->wide_dash, a->status);
+        ui_close();
+        SDL_DestroyRenderer(ren);
+        SDL_DestroyWindow(win);
+        SDL_Quit();
+        return 0;   /* a run that did not go */
+    }
     for (int i = 0; i < o->add_photo_count; ++i) {   /* showcase photos, as Add photo... does it */
         if (!app_add_photo(a, o->add_photo[i])) {
             fprintf(stderr, "--add-photo %s: %s\n", o->add_photo[i], a->status);
@@ -464,6 +473,10 @@ static int run(App *a, const Options *o)
         if (a->photo_dialog) {   /* the Car window's Add photo... (a headless run has --add-photo) */
             a->photo_dialog = 0;
             if (!headless) editor_file_dialog_start(win, a, "", APP_ACT_PHOTO_PICK);
+        }
+        if (a->wide_dialog) {   /* the car page's Choose picture... (a headless run has --wide-dash) */
+            a->wide_dialog = 0;
+            if (!headless) editor_file_dialog_start(win, a, "", APP_ACT_WIDE_PICK);
         }
         if (a->engine_dialog) {   /* the Sound step's Choose... (a headless run has --engine-wav) */
             const AppAction pick = (AppAction)(APP_ACT_ENGINE_PICK + a->engine_dialog - 1);

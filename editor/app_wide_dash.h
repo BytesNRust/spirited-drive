@@ -1,0 +1,23 @@
+/* The car page's wide dashboard picture (studio/wide_dash_kit.h): what the page shows and what its buttons do. */
+#ifndef TNFS_EDITOR_APP_WIDE_DASH_H
+#define TNFS_EDITOR_APP_WIDE_DASH_H
+
+#include "app.h"
+
+#ifdef __cplusplus
+extern "C" {
+#endif
+
+/* a->wide_own (the car has a dashboard of its own) and a->wide_has (and a wide picture), looked at again for another project
+ * and every few seconds: no disk on every frame */
+void app_wide_dash_refresh(App *a);
+void app_wide_dash_template(App *a);
+/* 0 with the reason in a->status */
+int app_wide_dash_apply(App *a, const char *png);
+void app_wide_dash_remove(App *a);
+
+#ifdef __cplusplus
+}
+#endif
+
+#endif

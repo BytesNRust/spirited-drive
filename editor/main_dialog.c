@@ -1,4 +1,5 @@
 /* The native folder and file dialogs, and Show in Finder (split from main.c) */
+#include "app_wide_dash.h"
 #include "main_internal.h"
 #include "app.h"
 #include "ui.h"
@@ -141,6 +142,10 @@ void editor_take_dialog(App *a)
     }
     if (kind == APP_ACT_PHOTO_PICK) {   /* a showcase photo: copied into the car's folder, named on the card (an undo step); no question */
         app_add_photo(a, path);
+        return;
+    }
+    if (kind == APP_ACT_WIDE_PICK) {   /* the wide dashboard picture: written into the car's folder */
+        app_wide_dash_apply(a, path);
         return;
     }
     if (app_act_picks_sound(kind)) {   /* a sound of the car's own: copied into its folder */

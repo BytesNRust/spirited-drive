@@ -1294,7 +1294,7 @@ if(NOT EMSCRIPTEN AND TNFS_EDITOR)
     # The editor's sources that its program and several of its tests build: compiled once, linked by each (a static library gives a test only the objects it calls)
     add_library(tnfs_editor_core STATIC
         editor/app.c editor/app_car_model.c editor/app_game.c editor/app_save.c editor/app_race.c editor/app_ab.c editor/app_build_job.c editor/app_card_watch.c editor/app_dash.c editor/app_drive.c editor/app_live.c editor/app_light.c editor/app_mask.c editor/app_original.c
-        editor/app_engine.c editor/app_photos.c editor/app_psd.c editor/app_road_edit.c editor/app_select.c editor/app_sides.c editor/app_scenery.c editor/scenery_ops.c editor/app_slope.c editor/app_track_kit.c editor/app_workspace.c editor/app_zip.c editor/arc_block.c
+        editor/app_engine.c editor/app_wide_dash.c editor/app_photos.c editor/app_psd.c editor/app_road_edit.c editor/app_select.c editor/app_sides.c editor/app_scenery.c editor/scenery_ops.c editor/app_slope.c editor/app_track_kit.c editor/app_workspace.c editor/app_zip.c editor/arc_block.c
         editor/app_job.c editor/build.c editor/car_build_job.c editor/car_edit.c editor/car_export.c editor/car_export_kit.c editor/car_model_import.c editor/car_new_kit.c editor/track_kit_project.c editor/car_photos.c
         editor/car_handling.c editor/car_physics_from.c editor/car_base_diff.c editor/car_preview.c editor/preview_warm.c editor/car_project.c editor/car_race.c editor/car_race_command.c editor/car_race_job.c editor/car_race_user.c editor/car_table_rewrite.c editor/card_backdrop.c
         editor/card_central.c editor/card_photo.c editor/catalogue_submit.c editor/colour_row_diff.c editor/drive_session.c editor/drive_state.c editor/duplicate.c editor/app_clone.c editor/app_create.c editor/app_drive_settings.c editor/aw6_scan.c editor/aw6_manifest.c editor/aw6_import.c editor/aw6_list.c editor/disc_list.c
@@ -2136,6 +2136,8 @@ if(NOT EMSCRIPTEN)
         set_tests_properties(editor_car_pipes PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 300)
         add_test(NAME editor_car_radar COMMAND sh ${CMAKE_SOURCE_DIR}/tests/editor_car_radar.sh $<TARGET_FILE:tnfs-track-editor> ${CMAKE_SOURCE_DIR})   # a kit car's radar detector placed on the dash and written to mod.ini
         set_tests_properties(editor_car_radar PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 300)
+        add_test(NAME editor_car_wide_dash COMMAND sh ${CMAKE_SOURCE_DIR}/tests/editor_car_wide_dash.sh $<TARGET_FILE:tnfs-track-editor> ${CMAKE_SOURCE_DIR} $<TARGET_FILE:test_wide_dash>)
+        set_tests_properties(editor_car_wide_dash PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 300)
         add_test(NAME editor_car_licence COMMAND sh ${CMAKE_SOURCE_DIR}/tests/editor_car_licence.sh $<TARGET_FILE:tnfs-track-editor> ${CMAKE_SOURCE_DIR})   # the licence picked on a kit car's card reaches mod.ini
         set_tests_properties(editor_car_licence PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 300)
         add_test(NAME editor_files_panel COMMAND sh ${CMAKE_SOURCE_DIR}/tests/editor_files_panel.sh $<TARGET_FILE:tnfs-track-editor> ${CMAKE_SOURCE_DIR})
