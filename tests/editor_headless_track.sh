@@ -539,7 +539,7 @@ echo "$panels" | grep -q '^panel 15: Live view: ' || fail "the Live view panel i
 grep -q '^Closed=Drive$' "$work/u-win/track-editor.ini" || fail "a closed panel is not kept in the ini: $(cat "$work/u-win/track-editor.ini")"
 panels=$("$editor" "$work/warn" --user "$work/u-win" --window 1280x960 --frames 6 --steps print-panels,panel:10,print-panels 2>&1)
 echo "$panels" | grep -q '^panel 10: Drive: closed, not drawn' || fail "the panel closed in the last run is open again: $panels"
-echo "$panels" | tail -14 | grep -q '^panel 10: Drive: open, drawn, docked$' || fail "Window > Drive did not open the panel again, docked: $panels"
+echo "$panels" | grep '^panel 10: Drive:' | tail -1 | grep -q '^panel 10: Drive: open, drawn, docked$' || fail "Window > Drive did not open the panel again, docked: $panels"
 fi
 
 [ "$failures" -eq 0 ] && echo "editor_headless_track: ok"
