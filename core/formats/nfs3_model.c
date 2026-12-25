@@ -405,26 +405,51 @@ static void rgb_of(const Nfs3Colour *c, double rgb[3])
 
 /* the paint tinted with `colour`, its shading kept (the 90th brightest paint texel in a hundred is the colour itself); the ramp of its
  * shades, brightest first */
-static void paint(const Nfs3Car *car, uint8_t *rgba, size_t n, const double colour[3], uint8_t ramp[NFS3_RAMP * 3])
+/* the brightness the paint's colour is met at: what a tenth of its texels reach or pass; `total` how many there are */
+static int paint_reference(const Nfs3Car *car, const uint8_t *rgba, size_t n, size_t histogram[256], size_t *total)
 {
-    size_t histogram[256] = { 0 }, total = 0;
     for (size_t i = 0; i < n; i++) {
-        uint8_t *p = rgba + 4 * i;
-        if (is_paint(car, p[3])) histogram[(p[0] + p[1] + p[2]) / 3]++, total++;
+        const uint8_t *p = rgba + 4 * i;
+        if (is_paint(car, p[3])) histogram[(p[0] + p[1] + p[2]) / 3]++, (*total)++;
     }
     int reference = 255;
     for (size_t above = 0; reference > 1; reference--)
-        if ((above += histogram[reference]) * 10 > total) break;
+        if ((above += histogram[reference]) * 10 > *total) break;
+    return reference;
+}
+
+/* `colour` with the texel's own shading */
+static void tint_texel(uint8_t *p, const double colour[3], int reference)
+{
+    const double light = (p[0] + p[1] + p[2]) / 3.0 / reference;
+    for (int k = 0; k < 3; k++) {
+        const double c = colour[k] * (light < 1.25 ? light : 1.25);
+        p[k] = (uint8_t)(c < 255 ? c : 255);
+    }
+}
+
+void nfs3_tint(const Nfs3Car *car, uint8_t *rgba, size_t n, const Nfs3Colour *colour)
+{
+    size_t histogram[256] = { 0 }, total = 0;
+    const int reference = paint_reference(car, rgba, n, histogram, &total);
+    double rgb[3];
+    rgb_of(colour, rgb);
+    for (size_t i = 0; i < n; i++) {
+        uint8_t *p = rgba + 4 * i;
+        if (!is_paint(car, p[3])) continue;
+        tint_texel(p, rgb, reference);
+        p[3] = 255;
+    }
+}
+
+static void paint(const Nfs3Car *car, uint8_t *rgba, size_t n, const double colour[3], uint8_t ramp[NFS3_RAMP * 3])
+{
+    size_t histogram[256] = { 0 }, total = 0;
+    const int reference = paint_reference(car, rgba, n, histogram, &total);
     for (size_t i = 0; i < n; i++) {
         uint8_t *p = rgba + 4 * i;
         if (p[3] < CLEAR_UNDER) { memset(p, 0, 4); continue; }
-        if (is_paint(car, p[3])) {
-            const double light = (p[0] + p[1] + p[2]) / 3.0 / reference;
-            for (int k = 0; k < 3; k++) {
-                const double c = colour[k] * (light < 1.25 ? light : 1.25);
-                p[k] = (uint8_t)(c < 255 ? c : 255);
-            }
-        }
+        if (is_paint(car, p[3])) tint_texel(p, colour, reference);
         p[3] = 255;
     }
     /* the shades: the paint's brightness at 23 evenly spaced places of its texels, the brightest first */

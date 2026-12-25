@@ -6,6 +6,7 @@
 #ifndef TNFS_HS_DASH_H
 #define TNFS_HS_DASH_H
 
+#include "formats/nfs3.h"
 #include "formats/nfs3_dash.h"
 
 /* what a painted dial reads where the mesh's needle rests (`rest`) and where its full turn takes it (`end`): the disc's mesh only says how far the needles turn.
@@ -14,7 +15,7 @@ typedef struct { int rest, end, max; } HsScale;
 typedef struct { HsScale speed, rpm; int kmh; } HsDials;    /* speed in km/h when `kmh`, else mph */
 
 /* 1; 0 with `err` and `out`
- * empty (no eye, no wheel, a digital speedometer). */
-int hs_dash_read(const uint8_t *fce, size_t fce_size, const uint8_t *tga, size_t tga_size, HsDials dials, Nfs3Dash *out, ExchangeError *err);
+ * empty (no eye, no wheel, a digital speedometer). `paint` (NULL for none) is the car's colour, for the parts of its body seen from inside. */
+int hs_dash_read(const uint8_t *fce, size_t fce_size, const uint8_t *tga, size_t tga_size, HsDials dials, const Nfs3Colour *paint, Nfs3Dash *out, ExchangeError *err);
 
 #endif

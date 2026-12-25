@@ -77,4 +77,7 @@ void nfs3_model_free(Nfs3Model *model);
 /* mod.ini's paints= of the colours `rgb`, each colour once, named by `names[i]` (no `names`, or "": its hue); "" for one colour */
 void nfs3_paints_format(const uint8_t rgb[][3], const char *const *names, int n, char *out, size_t cap);
 
+/* the paint texels of `rgba` (n of them, by the alpha `car`'s game gives paint) tinted with `colour`, and made solid */
+void nfs3_tint(const Nfs3Car *car, uint8_t *rgba, size_t n, const Nfs3Colour *colour);
+
 #endif
