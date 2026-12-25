@@ -34,7 +34,8 @@ static void fences(const TrackFarInputs *f, const TrackLod *lod, const uint8_t *
 
 static int under_walker_unmarked(const TrackObjectWalk *w, int32_t at)
 {
-    return w->node == at && w->records[(uint32_t)w->cursor * TRACK_WALK_RECORD_SIZE + MARKED] == 0;
+    /* port guard: before a road that is no circuit the row's node is -1, which is also the walk's "no object" */
+    return at >= 0 && w->node == at && w->records[(uint32_t)w->cursor * TRACK_WALK_RECORD_SIZE + MARKED] == 0;
 }
 
 /* 0044b510 */

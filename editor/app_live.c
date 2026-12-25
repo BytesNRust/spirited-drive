@@ -108,6 +108,7 @@ static int free_camera(App *a)
     if (!a->live_free) {
         if (!node_place(a, live_node_of(a), pos, &heading)) return 0;
         live_orbit_start(&a->live_orbit, heading * HEADING_RADIANS);
+        a->live_orbit_node = live_node_of(a);
         a->live_free = 1;
         a->live_node = -1;   /* the next follow sends the chase again */
         memset(a->live_cam, 0, sizeof a->live_cam);
@@ -206,7 +207,10 @@ int app_live_poll(App *a, double now)
             a->live_chased = a->live.client.frames;
         }
         if (a->live_free && node_place(a, node, pos, &heading)) {
-            if (node != a->live_node) a->live_orbit.shift_x = a->live_orbit.shift_z = 0;   /* another point selected: it is what the camera looks at */
+            if (node != a->live_orbit_node) {   /* another point selected: it is what the camera looks at */
+                a->live_orbit.shift_x = a->live_orbit.shift_z = 0;
+                a->live_orbit_node = node;
+            }
             int32_t cam[5];
             live_orbit_camera(&a->live_orbit, pos, cam);
             if ((node != a->live_node || memcmp(cam, a->live_cam, sizeof cam) != 0) && live_client_cam(&a->live.client, cam[0], cam[1], cam[2], cam[3], cam[4])) {

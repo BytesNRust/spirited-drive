@@ -42,6 +42,19 @@ case $other in "running picture=1 "*" view=1 car=1 shown=1 drawn=6 "*) ;; *) fai
 [ "${camera##* frames=}" != "${first##* frames=}" ] || fail "the camera drew no new picture: $camera"
 [ "${shown##* frames=}" != "${camera##* frames=}" ] || fail "the car drew no new picture: $shown"
 
+# a right drag and a middle drag move the camera without turning it; the first gesture of all moves it as far as one made with the camera already free
+run "$ws/tracks/loop" --steps 'ui-focus:Live view,patience:5,ui-click:live_start,live-wait,ui-rspan:live_picture,0.3,0.6,live-wait,patience:20,live-wait,live-print,ui-click:live_follow,live-wait,ui-wheel:live_picture,1,ui-wheel:live_picture,-1,live-wait,patience:20,live-wait,live-print,ui-rspan:live_picture,0.3,0.6,live-wait,patience:20,live-wait,live-print,ui-click:live_follow,live-wait,ui-wheel:live_picture,1,ui-wheel:live_picture,-1,live-wait,ui-mspan:live_picture,0.3,0.6,live-wait,patience:20,live-wait,live-print,ui-click:live_stop,patience:5' \
+    || fail "Live view's pan: $(tail -5 "$work/log")"
+sed -n 's/^live: //p' "$work/log" > "$work/pan"
+{ read -r panned; read -r free; read -r later; read -r middle; } < "$work/pan"
+eye() { echo "$1" | sed -n 's/.* eye=\([^ ]*\) .*/\1/p'; }
+yaw() { echo "$1" | sed -n 's/.* yaw=\([^ ]*\) .*/\1/p'; }
+case $panned in *" cam=free "*) ;; *) fail "a right drag frees the camera: $panned" ;; esac
+[ "$(eye "$later")" != "$(eye "$free")" ] || fail "a right drag did not move the camera: $later"
+[ "$(yaw "$later")" = "$(yaw "$free")" ] || fail "a right drag turned the camera: $later"
+[ "$(eye "$panned")" = "$(eye "$later")" ] || fail "the first gesture moved the camera $(eye "$panned"), the same later $(eye "$later"), from $(eye "$free")"
+[ "$(eye "$middle")" = "$(eye "$later")" ] || fail "a middle drag: $(eye "$middle"), the right: $(eye "$later")"
+
 # with the camera turned, the car goes to the point selected; its sliders move it across the road and turn it; Straighten puts it back
 run "$ws/tracks/loop" --steps 'ui-focus:Live view,patience:5,ui-click:live_start,live-wait,ui-click:live_show_car,live-wait,ui-span:live_picture,0.3,0.45,live-wait,live-print,row:8,live-wait,patience:20,live-print,ui-at:live_across,0.9,patience:20,live-wait,live-print,ui-at:live_turn,0.75,patience:20,live-wait,live-print,ui-click:live_straighten,patience:20,live-wait,live-print,ui-click:live_stop,patience:5' \
     || fail "Live view's car placed: $(tail -5 "$work/log")"
