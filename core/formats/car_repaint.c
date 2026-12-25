@@ -338,12 +338,17 @@ static void repaint_plan(const RepaintBank *bank, int floor, ColourFn fn, void *
 
 enum { LAMP_BLACK = 30, LAMP_NEAR = 6 };
 
+static int near_black(const RepaintBank *bank, int e)
+{
+    uint8_t rgb[3];
+    colour_of(bank, e, rgb);
+    return rgb[0] < LAMP_BLACK && rgb[1] < LAMP_BLACK && rgb[2] < LAMP_BLACK;
+}
+
 /* a glass texel of the mask near black and at most LAMP_NEAR texels from a lamp: a black lamp's surround, not a window */
 static int black_beside_a_lamp(const RepaintBank *bank, const RepaintTexture *tex, size_t i)
 {
-    uint8_t rgb[3];
-    colour_of(bank, tex->pixels[i], rgb);
-    if (tex->width <= 0 || rgb[0] >= LAMP_BLACK || rgb[1] >= LAMP_BLACK || rgb[2] >= LAMP_BLACK) return 0;
+    if (tex->width <= 0 || !near_black(bank, tex->pixels[i])) return 0;
     const int width = tex->width, height = (int)(tex->count / (size_t)width), x = (int)(i % (size_t)width), y = (int)(i / (size_t)width);
     for (int v = y > LAMP_NEAR ? y - LAMP_NEAR : 0; v <= y + LAMP_NEAR && v < height; v++)
         for (int u = x > LAMP_NEAR ? x - LAMP_NEAR : 0; u <= x + LAMP_NEAR && u < width; u++) {
@@ -351,6 +356,29 @@ static int black_beside_a_lamp(const RepaintBank *bank, const RepaintTexture *te
             if ((m >= CAR_MASK_POLICE_LEFT && m < CAR_MASK_BODY) || (m >= CAR_MASK_BRAKE && m < CAR_MASK_MATTE)) return 1;
         }
     return 0;
+}
+
+/* the black surround goes on past LAMP_NEAR: the near black glass that touches it, matte too (a glass texel drafted matte is one of it) */
+static void spread_lamp_black(const RepaintBank *bank, const RepaintTexture *tex, uint8_t *draft_t)
+{
+    const size_t width = (size_t)(tex->width > 0 ? tex->width : 0);
+    if (width == 0) return;
+    const uint8_t *mask = tex->mask;
+    for (int grew = 1; grew;) {
+        grew = 0;
+        for (int back = 0; back < 2; back++)
+            for (size_t n = 0; n < tex->count; n++) {
+                const size_t i = back ? tex->count - 1 - n : n;
+                if (mask[i] != CAR_MASK_SHINE || draft_t[i] != REPAINT_DRAFT_SHINE || !near_black(bank, tex->pixels[i])) continue;
+                const size_t next[4] = { i % width != 0 ? i - 1 : i, (i + 1) % width != 0 && i + 1 < tex->count ? i + 1 : i,
+                                         i >= width ? i - width : i, i + width < tex->count ? i + width : i };
+                for (int k = 0; k < 4; k++)
+                    if (mask[next[k]] == CAR_MASK_SHINE && draft_t[next[k]] == REPAINT_DRAFT_MATTE) {
+                        draft_t[i] = REPAINT_DRAFT_MATTE, grew = 1;
+                        break;
+                    }
+            }
+    }
 }
 
 /* draft mode, texel `i` of texture `t`: paint, shine, body or matte. Returns 1 when the texel counts as paint. */
@@ -391,6 +419,7 @@ static int repaint_apply(const RepaintBank *bank, int floor, uint8_t *const *dra
             if (to >= 0 && to != tex->pixels[i]) tex->pixels[i] = (uint8_t)to, changed++;
             else if (to == tex->pixels[i]) changed++;
         }
+        if (draft != NULL && tex->mask != NULL) spread_lamp_black(bank, tex, draft[t]);
     }
     return changed;
 }
