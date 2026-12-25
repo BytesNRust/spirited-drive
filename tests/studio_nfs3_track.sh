@@ -37,6 +37,7 @@ for fam in "$piece"/SIMDATA/*TRACKFM/N0021_001.FAM; do
     "$maker" --dressed "$fam" || fail "the ground's picture is not the disc's in $fam"
     "$maker" --placed "$piece/SIMDATA/MISC/N0021.TRI" "$fam" || fail "the objects beside the road are not the disc's in $fam"
     "$maker" --marked "$fam" || fail "no lane mark is painted on the ground in $fam"
+    "$maker" --mirrored "$fam" || fail "one side of the road wears its ground's picture mirrored in $fam"
     "$maker" --sky "$fam" || fail "the sky is not the disc's in $fam"
     art=$((art + 1))
 done
