@@ -370,6 +370,21 @@ static void test_lay(void)
     CHECK(out[4 * ((H - 1) * W) + 1] == 0 && out[1] == SH - 1);
 }
 
+/* a line a few centimetres over is the same paint: its picture is made once */
+static void test_alike(void)
+{
+    uint8_t a[TRACK_DRESS_ACROSS] = { 0 }, b[TRACK_DRESS_ACROSS] = { 0 };
+    a[8] = a[9] = a[31] = 3;
+    b[9] = b[10] = b[11] = b[33] = 3;
+    CHECK(track_dress_alike(a, b) && track_dress_alike(b, a));
+    b[33] = 0, b[40] = 3;
+    CHECK(!track_dress_alike(a, b) && !track_dress_alike(b, a));
+    b[40] = 0, b[33] = 7;   /* another line's */
+    CHECK(!track_dress_alike(a, b));
+    b[33] = 0;              /* a line missing */
+    CHECK(!track_dress_alike(a, b) && !track_dress_alike(b, a));
+}
+
 int main(void)
 {
     test_under_each_strip();
@@ -379,6 +394,7 @@ int main(void)
     test_no_ground();
     test_lane_marks();
     test_lay();
+    test_alike();
     test_fences();
     test_tall_walls();
     test_tall_walls_run_on();
