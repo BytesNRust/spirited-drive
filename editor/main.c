@@ -311,6 +311,7 @@ static int run(App *a, const Options *o)
     }
     if (o->steps != NULL) ui_double_click_by_frames();
     ui_window_default(window_w, window_h);
+    if (o->model_shot != NULL) ui_keep_layout();
     if (o->reset_layout) ui_reset_layout();
     if (o->card_backdrop != NULL) ui_card_backdrop_file(o->card_backdrop);
     if (o->orbit != NULL) {

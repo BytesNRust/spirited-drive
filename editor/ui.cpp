@@ -320,6 +320,9 @@ void ui_window_default(int w, int h)
     g_win_w = w, g_win_h = h;
 }
 
+static bool g_keep_layout;
+void ui_keep_layout(void) { g_keep_layout = true; }
+
 void ui_reset_layout(void)
 {
     if (g_win != nullptr) {
@@ -522,7 +525,7 @@ void ui_frame(SDL_Renderer *ren, App *a)
             shown = now;
             in = now.empty() ? 0 : 2;
         }
-        if (in > 0 && --in == 0 && !reset && open_step && step_nav_selects() == chosen) step_nav_show(a);
+        if (in > 0 && --in == 0 && !reset && open_step && !g_keep_layout && step_nav_selects() == chosen) step_nav_show(a);
         if (in == 0) chosen = step_nav_selects();
     }
     g_app = a;
