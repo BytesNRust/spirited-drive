@@ -75,6 +75,16 @@ out=$("$editor" "$work/p" --user "$work/ud-old" --window 1440x900 --frames 4 --s
 echo "$out" | grep -q "^panel [0-9]*: Points: open" || fail "an ini of an earlier layout version was kept: $out"
 echo "$out" | grep -q ' \*$' && fail "an ini of an earlier layout version kept its step: $out"
 
+# each step remembers its own arrangement: the Track panel closed on Card (the Window menu) stays closed on Card after Layout and back, and after a restart; Layout
+# keeps its own. Window > Reset layout gives the step its default again
+step() { "$editor" "$work/p" --user "$work/um" --window 1440x900 --frames 6 --steps "$1" 2>&1; }
+out=$(step "ui-click:step_Card,layout-settled:30,panel:1,poll-wait:0.5,print-panels,ui-click:step_Layout,print-panels,ui-click:step_Card,print-panels")
+[ "$(echo "$out" | grep '^panel [0-9]*: Track:' | awk '{print $4}' | tr -d '\n')" = "closed,closed,closed," ] || fail "Card did not keep its closed panel over Layout: $(echo "$out" | grep ': Track:')"
+out=$(step "ui-click:step_Layout,print-panels,ui-click:step_Card,print-panels")
+[ "$(echo "$out" | grep '^panel [0-9]*: Track:' | awk '{print $4}' | tr -d '\n')" = "closed,closed," ] || fail "Card did not keep its closed panel over a restart: $(echo "$out" | grep ': Track:')"
+out=$("$editor" "$work/p" --user "$work/um" --window 1440x900 --reset-layout --frames 14 --steps layout-settled:30,print-panels 2>&1)
+echo "$out" | grep -q '^panel [0-9]*: Track: open, drawn, docked' || fail "Reset layout did not give Card its default: $out"
+
 # an own car: Card, Model, Look, Handling and Sound; with the player's game files only
 repo=${2:-}
 if [ -f "$repo/original/SIMDATA/CARFAMS/DVIPER.CFM" ]; then

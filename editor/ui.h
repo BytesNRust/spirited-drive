@@ -49,6 +49,7 @@ enum { UI_PANELS_MAX = 32 };   /* more windows than one kind of project lists: a
 int ui_mode_panels(const App *a, const char *out[], int cap);
 /* a panel opened or closed as the Window menu does (the step navigator's) */
 void ui_panel_set_open(const char *name, int open);
+int ui_panel_is_open(const char *name);
 /* 1 while Reset layout has frames to go: its countdown to the dock's rebuild, then to the layout file's write (--steps layout-settled) */
 int ui_layout_busy(void);
 /* the Window menu's INDEX-th panel clicked (closed when open, open when closed): 1 when the mode has one. For --steps. */

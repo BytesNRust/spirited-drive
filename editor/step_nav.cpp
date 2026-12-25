@@ -12,7 +12,9 @@
 #include <initializer_list>
 #include <map>
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
+#include <string>
 
 namespace {
 
@@ -138,6 +140,110 @@ void keep(const char *kind, const char *name)
     snprintf(kept[kept_n++].name, sizeof kept[0].name, "%s", name);
 }
 
+// Each step remembers its own arrangement: the dock's splits, tabs and front tabs and which panels are open, written as text and kept in the ini, one a kind, dock and step.
+// A node is [name|*name] (tabs, * the one in front) or X<permille>(left)(right) / Y<permille>(top)(bottom); floating open panels follow as ~[name|name].
+std::map<std::string, std::string> views;
+std::string shown_key;   // the view the dock shows now: what is in it at the end of a frame is what that step remembers
+ImGuiID shown_dock;
+int shown_settling;      // frames after a rebuild before the dock is read back
+
+ImGuiID dock_of(const char *panel)
+{
+    if (const ImGuiWindow *w = ImGui::FindWindowByName(panel)) return w->DockId;
+    const ImGuiWindowSettings *s = ImGui::FindWindowSettingsByID(ImHashStr(panel));
+    return s != nullptr ? s->DockId : 0;
+}
+
+ImGuiID tab_of(const char *panel) { return ImHashStr("#TAB", 0, ImHashStr(panel)); }
+
+std::string node_text(const ImGuiDockNode *node, const char *const *panels, int n, bool *placed)
+{
+    if (node->ChildNodes[0] != nullptr) {
+        const std::string a = node_text(node->ChildNodes[0], panels, n, placed), b = node_text(node->ChildNodes[1], panels, n, placed);
+        if (a.empty() || b.empty()) return a + b;   // a side with nothing open takes no room
+        const float first = node->ChildNodes[0]->Size[node->SplitAxis], second = node->ChildNodes[1]->Size[node->SplitAxis];
+        char head[16];
+        snprintf(head, sizeof head, "%c%d", node->SplitAxis == ImGuiAxis_X ? 'X' : 'Y', first + second > 0 ? static_cast<int>(first * 1000.0f / (first + second) + 0.5f) : 500);
+        return head + ("(" + a + ")(" + b + ")");
+    }
+    std::string out;
+    for (int i = 0; i < n; ++i) {
+        if (!ui_panel_is_open(panels[i]) || dock_of(panels[i]) != node->ID) continue;
+        placed[i] = true;
+        out += out.empty() ? "[" : "|";
+        if (node->SelectedTabId == tab_of(panels[i])) out += "*";
+        out += panels[i];
+    }
+    return out.empty() ? out : out + "]";
+}
+
+std::string view_text(const App *a, ImGuiID dock)
+{
+    const ImGuiDockNode *root = ImGui::DockBuilderGetNode(dock);
+    if (root == nullptr) return "";
+    const char *panels[UI_PANELS_MAX];
+    const int n = ui_mode_panels(a, panels, UI_PANELS_MAX);
+    bool placed[UI_PANELS_MAX] = {};
+    std::string out = node_text(root, panels, n, placed), floating;
+    if (out.empty()) return out;
+    for (int i = 0; i < n; ++i)
+        if (!placed[i] && ui_panel_is_open(panels[i])) floating += (floating.empty() ? "" : "|") + std::string(panels[i]);
+    return floating.empty() ? out : out + "~[" + floating + "]";
+}
+
+// the names of a [..] list at `p`, docked into `node` (0: only opened); returns past the ]
+const char *leaf_read(const char *p, ImGuiID node, ImGuiID *front)
+{
+    while (*p != '\0' && *p != ']') {
+        ++p;   // [ or |
+        const bool in_front = *p == '*';
+        if (in_front) ++p;
+        const size_t len = strcspn(p, "|]");
+        const std::string name(p, len);
+        ui_panel_set_open(name.c_str(), 1);
+        if (node != 0) ImGui::DockBuilderDockWindow(name.c_str(), node);
+        if (in_front && front != nullptr) *front = tab_of(name.c_str());
+        p += len;
+    }
+    return *p == ']' ? p + 1 : p;
+}
+
+const char *node_read(const char *p, ImGuiID node)
+{
+    if (*p == '[') {
+        ImGuiID front = 0;
+        p = leaf_read(p, node, &front);
+        if (front != 0) ImGui::DockBuilderGetNode(node)->SelectedTabId = front;
+        return p;
+    }
+    if (*p != 'X' && *p != 'Y') return p;
+    const ImGuiDir dir = *p == 'X' ? ImGuiDir_Left : ImGuiDir_Up;
+    char *end = nullptr;
+    const long permille = strtol(p + 1, &end, 10);
+    ImGuiID first = 0, second = 0;
+    ImGui::DockBuilderSplitNode(node, dir, ImClamp(static_cast<float>(permille) / 1000.0f, 0.05f, 0.95f), &first, &second);
+    p = end;
+    if (*p == '(') p = node_read(p + 1, first);
+    if (*p == ')') ++p;
+    if (*p == '(') p = node_read(p + 1, second);
+    if (*p == ')') ++p;
+    return p;
+}
+
+// the dock as the step left it: every panel of the mode closed, then the ones the view names opened where they were
+void view_restore(const App *a, ImGuiID dock, const std::string &view)
+{
+    const char *panels[UI_PANELS_MAX];
+    const int n = ui_mode_panels(a, panels, UI_PANELS_MAX);
+    for (int i = 0; i < n; ++i) ui_panel_set_open(panels[i], 0);
+    ImGui::DockBuilderRemoveNode(dock);
+    ImGui::DockBuilderAddNode(dock, ImGuiDockNodeFlags_DockSpace);
+    ImGui::DockBuilderSetNodeSize(dock, ImGui::GetMainViewport()->Size);
+    const char *p = node_read(view.c_str(), dock);
+    if (*p == '~') leaf_read(p + 1, 0, nullptr);
+    ImGui::DockBuilderFinish(dock);
+}
+
 // the step kept for this project's kind, when this project can take it: an off step (a tweak's Handling, kept from an own car) or one it has not got is none
 const char *active_of(const Steps &steps)
 {
@@ -206,6 +312,11 @@ int step_nav_layout_due(void)
 
 void step_nav_ini_line(const char *line)
 {
+    if (strncmp(line, "View=", 5) == 0) {
+        const char *eq = strchr(line + 5, '=');
+        if (eq != nullptr) views[std::string(line + 5, eq)] = eq + 1;
+        return;
+    }
     if (strncmp(line, "Step=", 5) != 0) return;
     const char *colon = strchr(line + 5, ':');
     if (colon == nullptr || colon - (line + 5) >= static_cast<long>(sizeof kept[0].kind)) return;
@@ -214,11 +325,16 @@ void step_nav_ini_line(const char *line)
     keep(kind, colon + 1);
 }
 
-int step_nav_ini_count(void) { return kept_n; }
+int step_nav_ini_count(void) { return kept_n + static_cast<int>(views.size()); }
 
 const char *step_nav_ini_at(int index, char *out, int cap)
 {
-    snprintf(out, static_cast<size_t>(cap), "%s:%s", kept[index].kind, kept[index].name);
+    if (index < kept_n) snprintf(out, static_cast<size_t>(cap), "Step=%s:%s", kept[index].kind, kept[index].name);
+    else {
+        auto it = views.begin();
+        std::advance(it, index - kept_n);
+        snprintf(out, static_cast<size_t>(cap), "View=%s=%s", it->first.c_str(), it->second.c_str());
+    }
     return out;
 }
 
@@ -277,9 +393,21 @@ void step_nav_layout(const App *a, unsigned int dock)
     for (int i = 0; i < steps.count; ++i)
         if (strcmp(steps.step[i].name, active) == 0) st = &steps.step[i];
     if (st == nullptr) return;
+    char key[64];
+    snprintf(key, sizeof key, "%s-%08X:%s", steps.kind, dock, active);
+    if (forget_sizes) views.erase(key);   // Reset layout: the step's default again
+    shown_key = key;
+    shown_dock = dock;
+    shown_settling = 4;
+    const Sizes sizes = sizes_of(dock);
+    const auto kept_view = views.find(key);
+    if (kept_view != views.end()) {
+        front_in = 0;
+        view_restore(a, dock, kept_view->second);
+        return;
+    }
     front_panel = st->front;
     front_in = front_panel != nullptr ? 3 : 0;
-    const Sizes sizes = sizes_of(dock);
     ImGui::DockBuilderRemoveNode(dock);
     ImGui::DockBuilderAddNode(dock, ImGuiDockNodeFlags_DockSpace);
     ImGui::DockBuilderSetNodeSize(dock, ImGui::GetMainViewport()->Size);
@@ -299,8 +427,29 @@ void step_nav_layout(const App *a, unsigned int dock)
     ImGui::DockBuilderFinish(dock);
 }
 
-void step_nav_front(void)
+// the end of a frame: what the dock shows is what its step remembers
+static void view_keep(const App *a)
 {
+    if (shown_key.empty()) return;
+    if (shown_settling > 0) {
+        --shown_settling;
+        return;
+    }
+    const ImGuiDockNode *root = ImGui::DockBuilderGetNode(shown_dock);
+    Steps steps;
+    steps_of(a, &steps);
+    char key[64];
+    snprintf(key, sizeof key, "%s-%08X:%s", steps.kind, shown_dock, active_of(steps));
+    if (root == nullptr || root->LastFrameAlive != ImGui::GetFrameCount() || shown_key != key) return;   // another project's dock is up
+    const std::string now = view_text(a, shown_dock);
+    if (now.empty() || views[shown_key] == now) return;
+    views[shown_key] = now;
+    ImGui::MarkIniSettingsDirty();
+}
+
+void step_nav_front(const App *a)
+{
+    view_keep(a);
     if (front_in == 0) return;
     // a tab follows the focused window, one window a frame: the panel first, then the Viewport, so the keyboard stays with the road
     if (--front_in == 1) ImGui::SetWindowFocus(front_panel);

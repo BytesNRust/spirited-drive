@@ -20,7 +20,7 @@ void step_nav_print(const App *a);
 void step_nav_reapply(const App *a);
 /* 1 once after a step was chosen: the dock is to be rebuilt for it (step_nav_layout) */
 int step_nav_layout_due(void);
-/* the ini's lines (`Step=KIND:NAME`) and what to write back */
+/* the ini's lines (`Step=KIND:NAME`, `View=KIND-DOCK:NAME=...`) and what to write back, whole lines */
 void step_nav_ini_line(const char *line);
 int step_nav_ini_count(void);
 const char *step_nav_ini_at(int index, char *out, int cap);
@@ -29,7 +29,7 @@ const char *step_nav_ini_at(int index, char *out, int cap);
 }
 void step_nav_items(const App *a);   // the step buttons, in the menu bar being drawn
 void step_nav_layout(const App *a, unsigned int dock);   // the dock of the active step: main panels in the middle, side ones stacked right, the bottom row under them
-void step_nav_front(void);   // each frame, after the panels: the chosen step's front tab, once its dock is in
+void step_nav_front(const App *a);   // each frame, after the panels: the chosen step's front tab, once its dock is in; keeps what the dock shows for its step
 #endif
 
 #endif
