@@ -286,6 +286,10 @@ In Studio, a car's page has **Your own dashboard**: choose the two pictures belo
 
 The warning lights come from the cockpit of the piece's `dash_from` car in `--data`, and the radar is shown on the sun visor. A dashboard already there is kept unless `--force`.
 
+### The speed in figures
+
+A car piece with a digital speedometer says in its `mod.ini` where the figures go: `speed_digits=X,Y,STEP`, the top left of the hundreds' figure on the 640 x 480 dashboard and how far each next figure stands to the right. Its dashboard file (all four, in mph and km/h) holds the pictures, `num0` to `num9` and `numb` (the blank), each covering its own box. The speed needle is then not drawn. A dashboard without all eleven keeps its needle.
+
 ## A wide dashboard picture
 
 A car with a dashboard of its own can carry the picture the game draws around it in a wide view: `dash_wide/<STEM>.png`, 1344 x 576, with the original's 640 x 480 screen at (352, 96) (the format, the `.txt` lines and the body and wiper pictures are under "Wide dash art" in `docs/settings.md`). Studio does both ends, on the car's page ("Wide dashboard") or with `tnfs-studio car wide-dash KIT`:

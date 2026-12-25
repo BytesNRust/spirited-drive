@@ -182,6 +182,10 @@ static void gauge_digits(const QuadTarget *t, const Cockpit *c, const CockpitGau
         if (in->model == MODEL_WIDE_DIGITS) x = 0x99, y = 0x98, step = 4;
         else x = 0x58, y = 0x62, step = 7;
     }
+    if (c->speed_digits.step != 0) {   /* port: the car's own place (speed_digits.h), on the 640 x 480 dash */
+        const int32_t shrink = in->high != 0 ? 1 : 2;
+        x = c->speed_digits.x / shrink, y = c->speed_digits.y / shrink, step = c->speed_digits.step / shrink;
+    }
     int32_t digit[DIGIT_PLACES];
     for (int32_t i = 0; i < DIGIT_PLACES; i++) {
         if (speed < 10) digit[i] = speed, speed = 0;
@@ -198,7 +202,7 @@ static void gauge_digits(const QuadTarget *t, const Cockpit *c, const CockpitGau
             shape = d >= 0 && d < BLANK ? c->digits[d] : NULL;
         }
         if (shape == NULL) continue;
-        if (in->model == MODEL_CLEAR_DIGITS) blit_shape_at_transparent(t, shape, x, y);
+        if (c->speed_digits.step == 0 && in->model == MODEL_CLEAR_DIGITS) blit_shape_at_transparent(t, shape, x, y);
         else blit_shape(t, shape, x, y, BLIT_OPAQUE);
     }
 }

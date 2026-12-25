@@ -88,11 +88,14 @@ int drive_hud_cockpit(DriveHud *h, RaceState *race, const char *data_root, const
     h->dash_fmm = read_sized(h->root, files.fmm, (size_t)n, &fmm_size);
     const Car *const driver = race->cars[race_slot(race->player)];
     h->cockpit.radar = car_radar_of(driver != NULL ? driver->model : -1);   /* port: an added car's own place for the detector */
+    h->cockpit.speed_digits = car_speed_digits_of(driver != NULL ? driver->model : -1);   /* port: an added car's own place for the speed in figures */
+    const int wants_digits = h->cockpit.speed_digits.step != 0;
     h->cockpit_ready = h->dash_bank != NULL && h->dash_fmm != NULL && fmm_check(h->dash_fmm, fmm_size, DRIVE_VIEW_W, DRIVE_VIEW_H) == 0 &&
                        cockpit_load(&h->cockpit, &h->cockpit_world, &h->hud, race, &h->keys.dash_camera, h->dash_bank,
                                     bank_size, h->dash_fmm, stem, HIGH_RES, 1) == 0;
     /* port: an added car only: a CD car's view stays the original's */
     h->view_floor = h->cockpit_ready && driver != NULL && car_registry_is_added(driver->model) ? fmm_view_floor(h->dash_fmm, fmm_size, DRIVE_VIEW_W, DRIVE_VIEW_H) : 0;
+    if (h->cockpit_ready && wants_digits && h->cockpit.speed_digits.step == 0) port_log("drive_hud: %s has no num0..num9 and numb for speed_digits\n", files.bank);
     if (!h->cockpit_ready) port_log("drive_hud: no dashboard from %s\n", files.bank);
     else if (!drive_mirror_start(&h->mirror, &h->cockpit)) port_log("drive_hud: no mirror picture\n");  /* 0044bd64 */
     return h->cockpit_ready;

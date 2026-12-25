@@ -4,7 +4,11 @@
 #define TNFS_CAR_RADAR_OF_H
 
 #include "formats/radar_box.h"
+#include "formats/speed_digits.h"
 
 RadarBox car_radar_of(int car);
+
+/* port (speed_digits.h): where car model `car`'s speed in figures goes; step 0 for the CD's cars and a car that does not say */
+SpeedDigits car_speed_digits_of(int car);
 
 #endif
