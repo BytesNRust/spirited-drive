@@ -966,6 +966,7 @@ add_executable(tnfs
     game/frontend/central_glue_plus.c
     game/frontend/central_pages.c
     game/frontend/central_options_text.c
+    game/frontend/own_row_text.c
     game/frontend/menu_audio.c
     game/frontend/screens.c
     game/sys/input.c
@@ -3702,6 +3703,14 @@ if(NOT EMSCRIPTEN)
     target_compile_options(test_text_no_rim PRIVATE ${TNFS_WARNINGS})
     target_compile_definitions(test_text_no_rim PRIVATE TNFS_SOURCE_DIR="${CMAKE_SOURCE_DIR}")
     add_test(NAME text_no_rim COMMAND test_text_no_rim)
+    # a row of the port's own sub-menus: the soft shadow of the CD's rows, and no cut from the row below
+    add_executable(test_own_row_text tests/input_swallow_stub.c tests/test_own_row_text.c game/frontend/own_row_text.c game/sys/text.c ${TNFS_SDL3_PLATFORM}
+                   game/platform/sdl3/pad_keys.c game/platform/sdl3/input_script.c)
+    target_include_directories(test_own_row_text PRIVATE game .)
+    target_link_libraries(test_own_row_text PRIVATE tnfs_game SDL3::SDL3)
+    target_compile_options(test_own_row_text PRIVATE ${TNFS_WARNINGS})
+    target_compile_definitions(test_own_row_text PRIVATE TNFS_SOURCE_DIR="${CMAKE_SOURCE_DIR}")
+    add_test(NAME own_row_text COMMAND test_own_row_text)
     # whether the text styles were built from a palette (a card drawn before its fade builds them from its own)
     add_executable(test_text_styles_match tests/input_swallow_stub.c tests/test_text_styles_match.c game/sys/text.c ${TNFS_SDL3_PLATFORM}
                    game/platform/sdl3/pad_keys.c game/platform/sdl3/input_script.c)

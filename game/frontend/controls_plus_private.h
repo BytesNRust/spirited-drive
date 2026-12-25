@@ -40,9 +40,8 @@ static const char *const TITLE = "Controls Setup";   /* title case: the title ar
  * and the page stays between the title's band and the buttons' (96..430) */
 enum { ROW_TOP = 100, ROW_PITCH = 21, ROW_TALL = 19, GROUP_GAP = 8, DEFAULTS_GAP = 14,
        LETTERS_MIDDLE = 13 };   /* graver18's capitals are y 5..21 of the line: their middle, where a triangle beside a row is centred */
-/* the tuning page's rows are as far apart as its '%' needs: graver18's reaches y 5..21 of its line, and the smooth draw
- * keeps its shadow and the background's cover (own_plus_text, 6 of room) below that, which the next row's cover
- * would cut off at 21 apart. The page has only five lines, so it has the room. */
+/* the tuning page's rows are as far apart as its '%' needs: graver18's reaches y 5..21 of its line and the row's shadow falls below that. The page
+ * has only five lines, so it has the room. */
 enum { FEEDBACK_PITCH = 22, WHEEL_PITCH = 19, TUNE_PITCH = 28, PEDAL_PITCH = 24, HOTKEY_PITCH = 20, HOTKEY_DEFAULTS_GAP = 6, HOTKEY_LIFT = 20 };
 /* the actions each bind page shows, in its order. The buttons page is the keyboard's list; Pause and the race menu are the race's keys, with the hotkeys */
 static const PortAction BUTTON_ROWS[] = { ACT_STEER_LEFT, ACT_STEER_RIGHT, ACT_GAS, ACT_BRAKE, ACT_GEAR_UP, ACT_GEAR_DOWN,
@@ -327,8 +326,7 @@ static inline void follow(Run *r, const ControlsMenuOps *o)
 }
 
 
-/* the words go through the draw that puts the clean background back under them (own_plus_text), since the page is
- * drawn over it; with no smooth op the plain one */
+/* the words go through the port's own row draw (own_plus_text), in the styles of the clean background; with no smooth op the plain one */
 static inline void words(const ControlsMenuOps *o, int32_t style, const char *text, int32_t x, int32_t y)
 {
     if (o->plus_text_smooth != NULL) o->plus_text_smooth(o->ctx, style, text, x, y);
