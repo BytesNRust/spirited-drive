@@ -75,6 +75,7 @@ struct Nfs2Dress {
     const Nfs3Surface *surface;
     const double *start;
     uint16_t *numbers;   /* the .COL's texture table */
+    uint8_t *turns;      /* how each of its pictures lies (NFS II; NULL in NFS III, whose records say it in u, v) */
     int number_count;
     Nfs2Pictures art;
     double segment_m, mark_m;   /* the game's segment and the disc's lane mark, along the road */
@@ -135,7 +136,7 @@ static int quad_picture(Nfs2Dress *d, int quad, unsigned *out)
     unsigned index = d->quads->quads[quad].texture;
     if (index >= (unsigned)d->number_count) return 0;
     for (unsigned i = 0; i < index; ++i)
-        if (d->numbers[i] == d->numbers[index]) { index = i; break; }
+        if (d->numbers[i] == d->numbers[index] && (d->turns == NULL || d->turns[i] == d->turns[index])) { index = i; break; }
     if (picture_of(d, index)->rgba == NULL) return 0;
     *out = index;
     return 1;
@@ -153,6 +154,7 @@ static int ground_picture(void *context, double x, double z, double near_y, doub
     p->inward += (q->corner[1][0] - q->corner[0][0]) * out_x + (q->corner[1][2] - q->corner[0][2]) * out_z < 0 ? 1 : -1;
     p->along += hypot((double)q->corner[2][0] - q->corner[1][0], (double)q->corner[2][2] - q->corner[1][2]);
     if (p->uv == NULL && d->quads->textures != NULL && q->texture < d->quads->texture_count) p->uv = d->quads->textures[q->texture].uv;
+    if (p->uv == NULL && d->turns != NULL) p->uv = nfs2_turn_uv(d->turns[q->texture]);
     return 1;
 }
 
@@ -589,6 +591,7 @@ void nfs2_dress_free(Nfs2Dress *d)
     nfs2_pick_free(&d->pick);
     nfs2_objects_free(&d->objects);
     free(d->numbers);
+    free(d->turns);
     nfs2_pictures_free(&d->art);
     free(d->sky);
     free(d);
@@ -611,7 +614,7 @@ Nfs2Dress *nfs2_dress_new(const char *disc, int number, const Nfs3Frd *quads, co
     if (col != NULL && !ok) exchange_fail(err, "out of memory");
     if (ok) {
         d->quads = quads, d->surface = surface, d->start = start, d->load = nfs2_picture;
-        ok = nfs2_col_textures(col, col_size, &d->numbers, &d->number_count, err) && nfs2_pictures_open(&d->art, qfs, qfs_size, err);
+        ok = nfs2_col_textures(col, col_size, &d->numbers, &d->turns, &d->number_count, err) && nfs2_pictures_open(&d->art, qfs, qfs_size, err);
     }
     if (ok && (d->pictures = calloc((size_t)d->number_count, sizeof *d->pictures)) == NULL) ok = 0, exchange_fail(err, "out of memory");
     if (ok) {

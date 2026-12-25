@@ -21,6 +21,7 @@ static void col(uint8_t d[COL_SIZE], int id)
     d[24] = (uint8_t)id;
     put_u16(d + 26, 2);
     put_u16(d + 28, 7), put_u16(d + 38, 1);
+    d[31] = 5, d[41] = 3;   /* how each record's picture lies */
 }
 
 /* an SHPI as the disc's: its pictures, then "!pal" of 3 colours. A .COL's number is a picture's place in the file, not its name: a name can come twice, so
@@ -71,19 +72,34 @@ static void test_sixteen_bits(void)
     nfs2_pictures_free(&p);
 }
 
+/* where the polygon's four corners fall in the picture: as drawn, mirrored side to side, or turned a quarter either way */
+static void test_turns(void)
+{
+    static const float AS_DRAWN[8] = { 0, 0, 1, 0, 1, 1, 0, 1 }, MIRRORED[8] = { 1, 0, 0, 0, 0, 1, 1, 1 };
+    static const float QUARTER[8] = { 0, 0, 0, 1, 1, 1, 1, 0 }, BACK[8] = { 1, 1, 1, 0, 0, 0, 0, 1 };
+    CHECK(memcmp(nfs2_turn_uv(5), AS_DRAWN, sizeof AS_DRAWN) == 0);
+    CHECK(memcmp(nfs2_turn_uv(1), MIRRORED, sizeof MIRRORED) == 0);
+    CHECK(memcmp(nfs2_turn_uv(3), QUARTER, sizeof QUARTER) == 0);
+    CHECK(memcmp(nfs2_turn_uv(9), BACK, sizeof BACK) == 0);
+    CHECK(memcmp(nfs2_turn_uv(0), AS_DRAWN, sizeof AS_DRAWN) == 0);
+}
+
 static void test_table(void)
 {
     uint8_t d[COL_SIZE];
     ExchangeError err;
     uint16_t *numbers = NULL;
+    uint8_t *turns = NULL;
     int count = 0;
     col(d, 2);
-    CHECK(nfs2_col_textures(d, sizeof d, &numbers, &count, &err));
+    CHECK(nfs2_col_textures(d, sizeof d, &numbers, &turns, &count, &err));
+    CHECK(turns != NULL && turns[0] == 5 && turns[1] == 3);
+    free(turns);
     CHECK(count == 2 && numbers != NULL && numbers[0] == 7 && numbers[1] == 1);
     free(numbers);
-    CHECK(!nfs2_col_textures(d, sizeof d - 1, &numbers, &count, &err) && numbers == NULL);   /* the records cut short */
+    CHECK(!nfs2_col_textures(d, sizeof d - 1, &numbers, &turns, &count, &err) && numbers == NULL);   /* the records cut short */
     col(d, 15);
-    CHECK(!nfs2_col_textures(d, sizeof d, &numbers, &count, &err) && numbers == NULL);       /* no table */
+    CHECK(!nfs2_col_textures(d, sizeof d, &numbers, &turns, &count, &err) && numbers == NULL);       /* no table */
 }
 
 static void check_picture(const uint8_t *data, size_t size)
@@ -118,6 +134,7 @@ static void test_pictures(void)
 int main(void)
 {
     test_table();
+    test_turns();
     test_pictures();
     test_sixteen_bits();
     return TEST_REPORT();
