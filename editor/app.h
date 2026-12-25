@@ -377,6 +377,8 @@ typedef struct App {
     int build_fresh;             /* set while build_again runs: what it asks to be built is */
     int build_ok, build_masks;   /* what build_job did, with build_why when not */
     char build_why[APP_MSG];
+    int kit_checked;   /* a whole track: it was built since it was opened, by Check or by what needs the piece */
+    char kit_check_why[APP_MSG];   /* why that build was refused; empty when it was not */
     int drive_from_stage;        /* Drive's choice of start while its build runs */
     unsigned drive_from_node;
     AppJob zip_job;
@@ -768,6 +770,9 @@ int app_import_save(App *a);   /* the card and times as the panel shows them, in
  * app_kit_make touches only the files of `dir` (the stages' masks, then the build; 0 with `why`; how many masks it wrote), app_kit_built what the window shows of it (0 when the card cannot be read).
  * app_import_built is the latter for an import */
 int app_kit_build(App *a);
+/* a whole track's Check: the piece built in a thread (app_build_async). app_kit_checked keeps what a build said (`why` empty when it was made) for the bar, Problems and the Library. */
+void app_kit_check(App *a);
+void app_kit_checked(App *a, const char *why);
 int app_kit_make(const char *dir, int *masks_written, char *why, size_t why_cap);
 int app_kit_built(App *a);
 void app_import_built(App *a);

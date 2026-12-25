@@ -40,6 +40,7 @@ int app_build_poll(App *a)
     if (app_job_running(&a->build_job)) return 1;
     void (*const again)(App *) = a->build_again;
     a->build_again = NULL;
+    if (a->kind == APP_KIND_KIT) app_kit_checked(a, a->build_ok ? "" : a->build_why);
     if (!a->build_ok) {
         snprintf(a->status, sizeof a->status, "build refused: %s", a->build_why);
         return 0;

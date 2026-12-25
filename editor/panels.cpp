@@ -367,6 +367,13 @@ static void project_problems(App *a)
             any = true;
         }
     }
+    if (a->kind == APP_KIND_KIT && a->kit_checked && a->kit_check_why[0] != '\0') {
+        ImGui::PushStyleColor(ImGuiCol_Text, BAD_TEXT);
+        ImGui::TextWrapped("error: %s", a->kit_check_why);
+        ui_probe("kit_check_refused");
+        ImGui::PopStyleColor();
+        any = true;
+    }
     if (a->kind == APP_KIND_KIT) {   // a picture sized differently in two banks of a stage: the race wants one size for all its looks
         int count = 0;
         const KitSizeNote *notes = app_kit_size_notes(a, &count);
@@ -387,7 +394,7 @@ static void project_problems(App *a)
     if (!any) {
         ImGui::TextDisabled("No problems");
         ImGui::SameLine();
-        help_marker("Problems lists what Check found: the car project's findings, or a tweak's answer. Press Check in the bar under the menu to fill it.");
+        help_marker("Problems lists what Check found: the car project's findings, a tweak's answer, or why a cloned track cannot be built. Press Check in the bar under the menu to fill it.");
     }
 }
 

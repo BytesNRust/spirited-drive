@@ -90,7 +90,7 @@ int steps_at_once(App *a, const char *name, const double *arg)
         return strcmp(name, "zip-ask") != 0 || a->zip_ask == APP_ZIP_ASKING;
     }
     if (strcmp(name, "build-wait") == 0) {   /* the car's build or import waited for, and what the status then says */
-        while (app_car_build_poll(a)) usleep(5000);
+        while (app_car_build_poll(a) || app_build_poll(a)) usleep(5000);
         return fprintf(stdout, "build-wait: %s\n", a->status), 1;
     }
     if (strcmp(name, "listen-wait") == 0) {   /* Listen's sound waited for */
