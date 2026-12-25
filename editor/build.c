@@ -1,5 +1,6 @@
 #define _POSIX_C_SOURCE 200809L   /* mkdir, rename, fork */
 #include "build.h"
+#include "project_art.h"
 
 #include "light_track.h"
 
@@ -229,9 +230,10 @@ int build_scenery_pictures(const Project *p, const char *dir, TrackSceneryPictur
     char art[PATH_LEN];
     art_path(p, dir, art, sizeof art);
     size_t art_len = 0;
-    uint8_t *fam = read_file(art, &art_len);
+    char what[200] = "";
+    uint8_t *fam = project_art_fam(dir, art, &art_len, what, sizeof what);
     if (fam == NULL) {
-        snprintf(why, why_cap, "%s: cannot read the art", art);
+        snprintf(why, why_cap, "%s: cannot read the art (%s)", art, what);
         return -1;
     }
     const int count = track_scenery_pictures(fam, art_len, out, cap);
@@ -304,9 +306,10 @@ static int piece_files(const Project *p, const char *dir, const uint8_t *tri, si
     }
     art_path(p, dir, art, sizeof art);
     size_t art_len = 0;
-    uint8_t *fam = read_file(art, &art_len);
+    char what[200] = "";
+    uint8_t *fam = project_art_fam(dir, art, &art_len, what, sizeof what);
     if (fam == NULL) {
-        snprintf(why, why_cap, "%s: cannot read the art", art);
+        snprintf(why, why_cap, "%s: cannot read the art (%s)", art, what);
         return 0;
     }
     char info_text[INFO_TEXT_MAX];

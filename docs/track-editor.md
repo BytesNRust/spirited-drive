@@ -8,6 +8,10 @@ The build uses no CD data: the road is turned into the TRI of `track_template_ge
 editor's own generic one, and the stage's art is a FAM of your choice (`art=` in project.ini, e.g. the CC0 straight in
 `art/tnfs-tracks/generic-straight/GENERIC.FAM`).
 
+The art can also be unpacked inside the project, the way a track kit keeps a stage's day art (`stage1/art/day-english/` tables and PNGs over
+`base/1/day-english.fam`, editor/project_art.h). While that folder is untouched the build takes the `art=` file, so a newer `GENERIC.FAM` still arrives; with a
+picture changed the build packs the folder, and a picture that does not read stops the build. Studio has no button that unpacks it yet.
+
 ## Run
 
 ```sh
