@@ -43,7 +43,7 @@ handle the installed ones. None of them opens a window or needs the game data, a
 * **Everything is checked before anything is written** (the names, the kinds of file, each file's content with the game's own readers,
   and what the mod's kind may carry, below). A refused zip leaves the player's folder as it was.
 * The mod is unpacked into `<player folder>/mods/.staging/<id>/`, then renamed to `mods/<id>/`. A staging folder left by a run that
-  stopped is cleaned the next time. A folder `mods/<id>/` with no `mod.ini` was put there by hand and is never replaced.
+  stopped is cleaned the next time. Two programs that change the mods at once take turns. A folder `mods/<id>/` with no `mod.ini` was put there by hand and is never replaced.
 * **An update** moves the installed folder to `<player folder>/mods_backup/<id>-<version>-<date>/` first. Uninstalling moves it there
   too: nothing is deleted except backups beyond the last 3 of each id.
 * Nothing is written outside `mods/`, `mods_backup/` and `mods_unreadable/` (where Spirited Drive Manager's Remove moves a folder that cannot be read), and no symbolic link is followed.

@@ -6,6 +6,7 @@
  * a folder whose card names another id is left alone; a card spelt MOD.INI lands as mod.ini; the tree changes nothing outside mods/
  * and mods_backup/. */
 #include "formats/sha256.h"
+#include "game/sys/data_folder.h"
 #include "game/sys/mod_set.h"
 #include "game/sys/mod_store.h"
 #include "game/sys/port_extras.h"
@@ -21,6 +22,9 @@
 #include <dirent.h>
 #include <string.h>
 #include <sys/stat.h>
+#ifndef _WIN32
+#include <sys/wait.h>
+#endif
 #include <unistd.h>
 
 static char base[256], pref[300], cd[300], zips[300];
@@ -188,6 +192,51 @@ static void test_a_stopped_install_is_cleaned(void)
     write_at("mods/.staging/twk/junk", "left by a run that stopped");
     CHECK(mod_store_install(tweak_zip("a.zip", "twk", "0.1", "track TR1 B\n"), &got, old, sizeof old, why, sizeof why));
     CHECK(!exists("mods/.staging/twk/junk") && !exists("mods/twk/junk"));
+}
+
+#ifndef _WIN32   /* no fork */
+/* two programs that change the mods at once (two Managers, or one and `tnfs --install`) take turns: each install is whole */
+static void test_two_programs_take_turns(void)
+{
+    enum { PROGRAMS = 3, TIMES = 25 };
+    char zip[400];
+    fresh();
+    snprintf(zip, sizeof zip, "%s", tweak_zip("a.zip", "twk", "0.1", "track TR1 B\n"));
+    pid_t child[PROGRAMS];
+    for (int i = 0; i < PROGRAMS; i++) {
+        child[i] = fork();
+        if (child[i] != 0) continue;
+        int broken = 0;
+        for (int n = 0; n < TIMES; n++)
+            if (!mod_store_install(zip, NULL, NULL, 0, why, sizeof why)) broken++, fprintf(stderr, "program %d: %s\n", i, why);
+        _exit(broken > 100 ? 100 : broken);
+    }
+    for (int i = 0; i < PROGRAMS; i++) {
+        int status = -1;
+        CHECK(child[i] > 0 && waitpid(child[i], &status, 0) == child[i]);
+        CHECK_EQ_INT(status, 0);
+    }
+    CHECK(exists("mods/twk/mod.ini") && file_is("mods/twk/track_light/TR1B.txt", "track TR1 B\n"));
+    CHECK(!exists("mods/.staging/twk"));
+    CHECK(mod_store_uninstall("twk", why, sizeof why));
+}
+#endif
+
+/* one that does not end in a while is not waited for: nothing is changed, and the player is told */
+static void test_a_busy_store_is_said(void)
+{
+    char dir[700];
+    fresh();
+    CHECK(mod_store_install(tweak_zip("a.zip", "twk", "0.1", "track TR1 B\n"), &got, old, sizeof old, why, sizeof why));
+    snprintf(dir, sizeof dir, "%s/mods/.staging", pref);
+    DataFolderLock *const other = data_folder_lock_alone(dir);
+    CHECK(other != NULL);
+    CHECK(!mod_store_install(tweak_zip("b.zip", "twk", "0.2", "changed\n"), &got, old, sizeof old, why, sizeof why));
+    CHECK(strstr(why, "another window") != NULL);
+    CHECK(!mod_store_uninstall("twk", why, sizeof why) && strstr(why, "another window") != NULL);
+    CHECK(file_is("mods/twk/track_light/TR1B.txt", "track TR1 B\n") && backups_of("twk") == 0);
+    data_folder_unlock(other);
+    CHECK(mod_store_install(tweak_zip("b.zip", "twk", "0.2", "changed\n"), &got, old, sizeof old, why, sizeof why));
 }
 
 static void test_what_is_never_replaced(void)
@@ -553,6 +602,10 @@ int main(int argc, char **argv)
     test_a_format_2_mod_takes_its_files_from_the_cd();
     test_the_same_version_again_says_so();
     test_a_stopped_install_is_cleaned();
+#ifndef _WIN32
+    test_two_programs_take_turns();
+#endif
+    test_a_busy_store_is_said();
     test_what_is_never_replaced();
     test_mods_not_a_folder();
     test_uninstall_and_restore();

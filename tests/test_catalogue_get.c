@@ -25,7 +25,7 @@ static uint8_t secret[64], pub[2][CATALOGUE_KEY_SIZE];
 
 static void arg_checks(void)
 {
-    CatalogueSource s = { "p", (const uint8_t (*)[CATALOGUE_KEY_SIZE])pub, 1, "http://127.0.0.1:1/", 0 };
+    CatalogueSource s = { "p", (const uint8_t (*)[CATALOGUE_KEY_SIZE])pub, 1, "http://127.0.0.1:1/", 0, NULL };
     static CatalogueCurl c;
     CHECK(catalogue_get_args(&s, ADDRESS, ADDRESS "t/f.zip", 100, 7, &c));
     int proto = 0, redir = 0, q_first = 0, size = 0, time = 0, last = 0;
@@ -67,7 +67,7 @@ static const char *base, *serve, *player;
 
 static CatalogueSource source(void)
 {
-    const CatalogueSource s = { player, (const uint8_t (*)[CATALOGUE_KEY_SIZE])pub, 1, base, 2 };
+    const CatalogueSource s = { player, (const uint8_t (*)[CATALOGUE_KEY_SIZE])pub, 1, base, 2, NULL };
     return s;
 }
 
@@ -274,6 +274,34 @@ static void file_checks(void)
     CHECK(!get("endless/a.zip", "twelve bytes", 12));    /* no length given and no end: stopped at the cap */
     CHECK(!get("silent/a.zip", "twelve bytes", 12));     /* a server that never answers: the time cap */
 }
+
+static int SDLCALL stop_soon(void *stop)
+{
+    SDL_Delay(300);
+    SDL_SetAtomicInt(stop, 1);
+    return 0;
+}
+
+/* the window was closed: a download that does not end is given up at once, and no other is begun */
+static void stop_checks(void)
+{
+    const uint8_t digest[32] = { 0 };
+    char path[1024] = "", why[200] = "";
+    SDL_AtomicInt stop = { 0 };
+    CatalogueSource s = source();
+    s.seconds = 60, s.stop = &stop;
+    SDL_Thread *const thread = SDL_CreateThread(stop_soon, "stop", &stop);
+    const Uint64 began = SDL_GetTicks();
+    CHECK(!catalogue_get_file(&s, ADDRESS "silent/a.zip", 12, digest, path, sizeof path, why, sizeof why));   /* silent for 20 s */
+    CHECK(SDL_GetTicks() - began < 10000);
+    CHECK(strcmp(why, "the download was stopped") == 0);
+    SDL_WaitThread(thread, NULL);
+    Catalogue c;
+    CHECK(!catalogue_get_fetch(&s, &c, why, sizeof why));
+    CHECK(strcmp(why, "the download was stopped") == 0);
+    CHECK_EQ_INT(leftovers(), 0);
+}
+
 /* 1 when the file `rel` of the player's folder still holds "theirs" */
 static int theirs(const char *rel)
 {
@@ -353,6 +381,7 @@ int main(int argc, char **argv)
     address_checks();
     index_checks();
     file_checks();
+    stop_checks();
     two_managers();
 #else
     (void)argc, (void)argv;

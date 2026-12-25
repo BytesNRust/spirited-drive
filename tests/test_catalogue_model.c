@@ -125,7 +125,7 @@ static const char *installed_version(void)
 
 static CatalogueInstall install(const CatalogueEntry *e, int replace)
 {
-    const CatalogueSource s = { player, NULL, 0, base, 5 };
+    const CatalogueSource s = { player, NULL, 0, base, 5, NULL };
     char why[300] = "";
     const CatalogueInstall r = catalogue_model_install(&s, e, 0, replace, why, sizeof why);
     CHECK(r != CATALOGUE_REFUSED || why[0] != '\0');

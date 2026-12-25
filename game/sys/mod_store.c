@@ -7,6 +7,7 @@
 #include "formats/zip.h"
 #include "game/platform/platform.h"
 #include "game/sys/car_pieces.h"
+#include "game/sys/data_folder.h"
 #include "game/sys/edition_file.h"
 #include "game/sys/mod_set.h"
 #include "game/sys/piece_print.h"
@@ -307,30 +308,36 @@ static void print_in(int type, const char *rel, uint8_t out[PIECE_PRINT_SIZE])
     else if (type == MOD_TYPE_TRACK) track_pieces_print_of(dir, out);
 }
 
-int mod_store_install_outcome(const char *zip_path, ModInfo *info_out, char *old_out, size_t old_cap, ModStoreOutcome *outcome, char *why,
-                              size_t why_cap)
+/* The mods are changed by one program at a time (two Managers, or one and `tnfs --install`, would unpack into the same staging folder): held from
+ * the plan to the last rename. 1 with `*lock` (NULL where mods/ cannot be made: the caller's own checks say why), 0 with `why` when another
+ * program does not end in a while. */
+static int hold_mods(DataFolderLock **lock, char *why, size_t cap)
 {
-    if (info_out != NULL) memset(info_out, 0, sizeof *info_out);
-    if (old_out != NULL && old_cap > 0) old_out[0] = '\0';
-    if (outcome != NULL) *outcome = MOD_STORE_NEW;
-    rules_changed = 0;
-    size_t size = 0;
-    uint8_t *zip = NULL;
-    ModCheck c;
-    if (!checked(zip_path, &zip, &size, &c, why, why_cap)) return 0;
+    enum { WAIT_MS = 5000 };
+    char user[1024], dir[1024 + REL_MAX];
+    *lock = NULL;
+    if (!platform_user_mkdirs("mods/.staging") || !platform_user_dir(user, sizeof user)) return 1;
+    snprintf(dir, sizeof dir, "%smods/.staging", user);
+    *lock = data_folder_lock_alone_wait(dir, WAIT_MS);
+    return *lock != NULL ? 1 : refuse(why, cap, "another window of the game or the Manager is changing the mods: try again when it ends");
+}
+
+/* mod_store_install_outcome with the zip checked and the mods held */
+static int install_checked(const uint8_t *zip, size_t size, const ModCheck *c, ModInfo *info_out, char *old_out, size_t old_cap, ModStoreOutcome *outcome, char *why,
+                           size_t why_cap)
+{
     ModInfo installed;
     int has_card = 0;
     ModInstallPlan p = { 0 };
-    int ok = plan_for(&c, &installed, &has_card, &p, why, why_cap);
+    int ok = plan_for(c, &installed, &has_card, &p, why, why_cap);
     const int planned = ok;   /* only a plan made names a staging folder to clean */
     if (ok && (!platform_user_mkdirs("mods/.staging") || !platform_user_remove_tree(p.staging)))   /* one left by a run that stopped */
         ok = refuse(why, why_cap, "the folder mods/.staging cannot be made ready");
-    ok = ok && unpack(zip, size, &c, p.staging, why, why_cap);
-    free(zip);
-    const int changed = ok && p.kind == MOD_INSTALL_SAME && !same_files(&c, p.staging, p.target);   /* before the folder is moved away */
+    ok = ok && unpack(zip, size, c, p.staging, why, why_cap);
+    const int changed = ok && p.kind == MOD_INSTALL_SAME && !same_files(c, p.staging, p.target);   /* before the folder is moved away */
     const int update = ok && p.backup[0] != '\0';
     uint8_t before[PIECE_PRINT_SIZE] = { 0 };
-    if (update) print_in(c.info.type, p.target, before);
+    if (update) print_in(c->info.type, p.target, before);
     if (update) {
         ok = platform_user_mkdirs("mods_backup") && platform_user_rename(p.target, p.backup);
         if (!ok) refuse(why, why_cap, "%s cannot be moved to %s", p.target, p.backup);
@@ -343,20 +350,38 @@ int mod_store_install_outcome(const char *zip_path, ModInfo *info_out, char *old
     if (ok) {
         if (update) {
             uint8_t after[PIECE_PRINT_SIZE];
-            print_in(c.info.type, p.target, after);
+            print_in(c->info.type, p.target, after);
             rules_changed = piece_print_changed(before, after);
-            trim_backups(c.info.id, MOD_BACKUPS_KEPT);
+            trim_backups(c->info.id, MOD_BACKUPS_KEPT);
         }
         folders_follow();
-        if (info_out != NULL) *info_out = c.info;
+        if (info_out != NULL) *info_out = c->info;
         if (old_out != NULL && update) snprintf(old_out, old_cap, "%s", p.old_version);
         const ModStoreOutcome how = !update ? MOD_STORE_NEW : p.kind != MOD_INSTALL_SAME ? MOD_STORE_UPDATED : changed ? MOD_STORE_SAME_CHANGED : MOD_STORE_SAME;
         if (outcome != NULL) *outcome = how;
-        if (how == MOD_STORE_NEW) port_log("mods: installed %s %s\n", c.info.id, c.info.version);
-        else if (how == MOD_STORE_UPDATED) port_log("mods: updated %s %s\n", c.info.id, c.info.version);
-        else port_log("mods: reinstalled %s %s (same version%s)\n", c.info.id, c.info.version, changed ? ", its files changed" : "");
+        if (how == MOD_STORE_NEW) port_log("mods: installed %s %s\n", c->info.id, c->info.version);
+        else if (how == MOD_STORE_UPDATED) port_log("mods: updated %s %s\n", c->info.id, c->info.version);
+        else port_log("mods: reinstalled %s %s (same version%s)\n", c->info.id, c->info.version, changed ? ", its files changed" : "");
     }
+    return ok;
+}
+
+int mod_store_install_outcome(const char *zip_path, ModInfo *info_out, char *old_out, size_t old_cap, ModStoreOutcome *outcome, char *why,
+                              size_t why_cap)
+{
+    if (info_out != NULL) memset(info_out, 0, sizeof *info_out);
+    if (old_out != NULL && old_cap > 0) old_out[0] = '\0';
+    if (outcome != NULL) *outcome = MOD_STORE_NEW;
+    rules_changed = 0;
+    size_t size = 0;
+    uint8_t *zip = NULL;
+    ModCheck c;
+    if (!checked(zip_path, &zip, &size, &c, why, why_cap)) return 0;
+    DataFolderLock *lock = NULL;
+    const int ok = hold_mods(&lock, why, why_cap) && install_checked(zip, size, &c, info_out, old_out, old_cap, outcome, why, why_cap);
+    data_folder_unlock(lock);
     mod_check_free(&c);
+    free(zip);
     return ok;
 }
 
@@ -367,7 +392,7 @@ int mod_store_install(const char *zip_path, ModInfo *info_out, char *old_out, si
 
 /* ---- uninstall, restore, backups */
 
-int mod_store_uninstall(const char *id, char *why, size_t why_cap)
+static int uninstall_held(const char *id, char *why, size_t why_cap)
 {
     if (!mod_ini_id_ok(id)) return refuse(why, why_cap, "\"%.40s\" is not a mod's id", id);
     char target[REL_MAX], backup[REL_MAX];
@@ -383,6 +408,14 @@ int mod_store_uninstall(const char *id, char *why, size_t why_cap)
     return 1;
 }
 
+int mod_store_uninstall(const char *id, char *why, size_t why_cap)
+{
+    DataFolderLock *lock = NULL;
+    const int ok = hold_mods(&lock, why, why_cap) && uninstall_held(id, why, why_cap);
+    data_folder_unlock(lock);
+    return ok;
+}
+
 /* the newest backup of `id` into `out`; 0 when it has none */
 static int newest_backup(const char *id, char *out, size_t cap)
 {
@@ -395,7 +428,7 @@ static int newest_backup(const char *id, char *out, size_t cap)
     return total > 0;
 }
 
-int mod_store_restore(const char *id, char *why, size_t why_cap)
+static int restore_held(const char *id, char *why, size_t why_cap)
 {
     if (!mod_ini_id_ok(id)) return refuse(why, why_cap, "\"%.40s\" is not a mod's id", id);
     char from[REL_MAX], target[REL_MAX], backup[REL_MAX];
@@ -416,6 +449,14 @@ int mod_store_restore(const char *id, char *why, size_t why_cap)
     folders_follow();
     port_log("mods: restored %s from %s\n", id, from);
     return 1;
+}
+
+int mod_store_restore(const char *id, char *why, size_t why_cap)
+{
+    DataFolderLock *lock = NULL;
+    const int ok = hold_mods(&lock, why, why_cap) && restore_held(id, why, why_cap);
+    data_folder_unlock(lock);
+    return ok;
 }
 
 int mod_store_drop_backups(const char *id, char *why, size_t why_cap)

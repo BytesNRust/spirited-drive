@@ -53,6 +53,7 @@ int data_folder_point(const char *base, const char *dir, char *why, size_t why_c
 typedef struct DataFolderLock DataFolderLock;
 DataFolderLock *data_folder_lock(const char *dir);             /* shared */
 DataFolderLock *data_folder_lock_alone(const char *dir);       /* nobody else: release your own shared lock first */
+DataFolderLock *data_folder_lock_alone_wait(const char *dir, int ms);   /* the same, waiting up to `ms` for the others to end */
 void data_folder_unlock(DataFolderLock *lock);                 /* NULL: nothing */
 
 /* ---- the mover (PR A2) ---- */

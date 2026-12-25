@@ -112,14 +112,18 @@ class Case:
 
     def __init__(self, manager, sign, root, base, serve):
         self.manager, self.sign, self.root, self.base, self.serve = manager, sign, root, base, serve
-        self.player = os.path.join(root, "home", "player")
+        self.player, seen = os.path.join(root, "home", "player"), os.path.join(root, "serve-seen")
         shutil.rmtree(os.path.join(root, "home"), ignore_errors=True)
-        os.makedirs(self.player)
         Hostile.how = {}
         self.zip = zipped(GOOD, ("readme.txt", "hi\n"))
         self.publish(5)
+        if os.path.isdir(seen):   # each case starts from a copy
+            shutil.copytree(seen, self.player)
+            return
+        os.makedirs(self.player)
         out = self.run()
         check(lines(out, "catalogue: ") == ["2026-12-13|ok"] and lines(out, "entry: ") == ["my-tweak|install|"], "the good index first", out)
+        shutil.copytree(self.player, seen)
 
     def publish(self, serial, data=None, thumb=None, name="My tweak"):
         """the index with my-tweak, whose zip is `data`"""
@@ -169,6 +173,7 @@ def index_case(new, what, why, how=None, seconds=0, before=None):
     Hostile.how = how or {}
     out = c.run(seconds=seconds)
     check(lines(out, "catalogue: ") == ["2026-12-13|offline"] and lines(out, "entry: ") == ["my-tweak|install|"], "%s: the index seen before stays" % what, out)
+    print("%s: %s" % (what, "; ".join(lines(out, "why: "))))
     check(any(why in l for l in lines(out, "why: ")), "%s: the reason: %s" % (what, lines(out, "why: ")), out)
     check(tree(c.player).get("catalogue.cache") == kept, "%s: the cached index changed" % what, out)
     check(c.outside() == outside, "%s: written outside the player folder" % what, out)
@@ -185,6 +190,7 @@ def zip_case(new, what, why, data=None, how=None, seconds=0, served=None):
     Hostile.how = how or {}
     out = c.run("install_my-tweak", seconds=seconds)
     said = lines(out, "catalogue install: ")
+    print("%s: %s" % (what, "; ".join(said)))
     check(len(said) == 1 and why in said[0], "%s: the reason: %s" % (what, said), out)
     check(lines(out, "entry: ") == ["my-tweak|install|"], "%s: still offered" % what, out)
     check(c.outside() == outside, "%s: written outside the player folder" % what, out)
@@ -212,11 +218,11 @@ def index_cases(new, serve):
     index_case(new, "a long signature", "larger than", before=signature_of(lambda s: s + b"x"))
     index_case(new, "an endless index", "larger than", how={index: "endless"})
     index_case(new, "an endless signature", "larger than", how={"/index/index.sig": "endless"})
-    index_case(new, "a cut index", "", how={index: "cut"})
-    index_case(new, "a slow index", "", how={index: "slow"}, seconds=2)
+    index_case(new, "a cut index", "before the end", how={index: "cut"})
+    index_case(new, "a slow index", "too long", how={index: "slow"}, seconds=2)
     index_case(new, "another server's index", "could not be checked", how={index: "to:OTHERevil.txt"})
-    index_case(new, "a redirect without end", "", how={index: "to:" + index})
-    index_case(new, "a redirect to a file", "", how={index: "to:file:///etc/hosts"})
+    index_case(new, "a redirect without end", "without end", how={index: "to:" + index})
+    index_case(new, "a redirect to a file", "not allowed", how={index: "to:file:///etc/hosts"})
 
 
 def zip_cases(new):
@@ -228,10 +234,10 @@ def zip_cases(new):
     zip_case(new, "a shorter file", listed, served=good[:-1])
     zip_case(new, "a longer file", "larger than", served=good + b"x")
     zip_case(new, "an endless file", "larger than", how={path: "endless"})
-    zip_case(new, "a cut file", "", how={path: "cut"})
-    zip_case(new, "a slow file", "", how={path: "slow"}, seconds=2)
+    zip_case(new, "a cut file", "before the end", how={path: "cut"})
+    zip_case(new, "a slow file", "too long", how={path: "slow"}, seconds=2)
     zip_case(new, "another server's file", listed, how={path: "to:OTHERevil.zip"})
-    zip_case(new, "a redirect to a file", "", how={path: "to:file:///etc/hosts"})
+    zip_case(new, "a redirect to a file", "not allowed", how={path: "to:file:///etc/hosts"})
     # the listed file itself is hostile: the publisher's key was used for it
     zip_case(new, "a path up", "", data=zipped(GOOD, ("../../../up.txt", "x")))
     zip_case(new, "a path up inside", "", data=zipped(GOOD, ("data/../../../../up.txt", "x")))
@@ -272,7 +278,7 @@ def window_cases(new):
     c = new()   # another page is opened while the zip is on its way
     Hostile.how = {"/tag/a.zip": "slow"}
     out = c.run("install_my-tweak", "now:page_installed", "now:page_catalogue", seconds=3)
-    check(lines(out, "page: ")[-2:] == ["installed", "catalogue"], "the pages change during a download: %s" % lines(out, "page: "), out)
+    check(lines(out, "page: ")[-2:] == ["Mods", "Catalogue"], "the pages change during a download: %s" % lines(out, "page: "), out)
 
     for what, path, clicks in (("the index", "/index/index.txt", ()), ("a zip", "/tag/a.zip", ("install_my-tweak",))):
         c = new()

@@ -10,6 +10,8 @@
 #include <stddef.h>
 #include <stdint.h>
 
+#include <SDL3/SDL_atomic.h>
+
 #include "catalogue/catalogue_index.h"
 #include "catalogue/catalogue_sig.h"
 
@@ -23,6 +25,7 @@ typedef struct {
     int key_count;
     const char *base;                            /* TNFS_CATALOGUE_TEST builds only: the API's and the download URLs' own server, over http; else ignored */
     int seconds;                                 /* a transfer's time cap; 0: 30 for the index, 900 for a file */
+    SDL_AtomicInt *stop;                         /* once it is not 0, what downloads gives up at once (the window closes); NULL: nothing stops it */
 } CatalogueSource;
 
 enum { CATALOGUE_CURL_ARGS = 24 };

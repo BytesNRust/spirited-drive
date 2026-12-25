@@ -21,7 +21,8 @@
 #define PROTOCOL "=https"
 #endif
 
-enum { PATH_CAP = 1100, ADDRESS_SECONDS = 5, INDEX_SECONDS = 30, FILE_SECONDS = 900, GRACE_SECONDS = 5, PART_SECONDS = 24 * 3600, ANSWER_MAX = 4096 };
+enum { PATH_CAP = 1100, ADDRESS_SECONDS = 5, INDEX_SECONDS = 30, FILE_SECONDS = 900, GRACE_SECONDS = 5, PART_SECONDS = 24 * 3600, ANSWER_MAX = 4096,
+       CURL_TOO_LARGE = 63 /* --max-filesize */ };
 
 static void say(char *why, size_t cap, const char *fmt, ...) SDL_PRINTF_VARARG_FUNC(3);
 static void say(char *why, size_t cap, const char *fmt, ...)
@@ -85,9 +86,13 @@ int catalogue_get_address_args(const CatalogueSource *s, int seconds, CatalogueC
     return command(ANSWER_MAX, seconds, out);
 }
 
+static int asked_to_stop(const CatalogueSource *s) { return s->stop != NULL && SDL_GetAtomicInt(s->stop) != 0; }
+
 /* curl's output into `part`: 1 when curl ended well and said no more than `max` bytes; `got` and `digest` of what it said */
-static int run_curl(const CatalogueCurl *c, uint32_t max, int seconds, const char *part, size_t *got, uint8_t digest[32], char *why, size_t why_cap)
+static int run_curl(const CatalogueSource *s, const CatalogueCurl *c, uint32_t max, int seconds, const char *part, size_t *got, uint8_t digest[32],
+                    char *why, size_t why_cap)
 {
+    if (asked_to_stop(s)) return say(why, why_cap, "the download was stopped"), 0;
     SDL_IOStream *const file = SDL_IOFromFile(part, "wb");
     if (file == NULL) return say(why, why_cap, "cannot write the download: %s", SDL_GetError()), 0;
     SDL_Process *const process = SDL_CreateProcess(c->argv, true);
@@ -104,6 +109,10 @@ static int run_curl(const CatalogueCurl *c, uint32_t max, int seconds, const cha
     size_t total = 0;
     int stopped = 0, unwritten = 0;
     while (out != NULL && !stopped) {
+        if (asked_to_stop(s)) {
+            stopped = 1;
+            break;
+        }
         const size_t n = SDL_ReadIO(out, buf, sizeof buf);
         if (n > 0) {
             total += n;
@@ -126,7 +135,8 @@ static int run_curl(const CatalogueCurl *c, uint32_t max, int seconds, const cha
     *got = total;
     sha256_digest(&hash, digest);
     if (unwritten || !closed) return say(why, why_cap, "cannot write the download"), 0;
-    if (total > max) return say(why, why_cap, "the download is larger than it should be"), 0;
+    if (total > max || (!stopped && code == CURL_TOO_LARGE)) return say(why, why_cap, "the download is larger than it should be"), 0;
+    if (stopped && asked_to_stop(s)) return say(why, why_cap, "the download was stopped"), 0;
     if (stopped) return say(why, why_cap, "the download took too long"), 0;
     if (code != 0) {
         char reason[112];
@@ -190,7 +200,7 @@ static int download(const CatalogueSource *s, const char *address, const char *u
 {
     CatalogueCurl curl;   /* two threads download at once (the page's) */
     if (!catalogue_get_args(s, address, url, max, seconds, &curl)) return say(why, why_cap, "not an address of the catalogue"), 0;
-    return run_curl(&curl, max, seconds, part, got, digest, why, why_cap);
+    return run_curl(s, &curl, max, seconds, part, got, digest, why, why_cap);
 }
 
 /* ---- the address ---- */
@@ -230,7 +240,7 @@ int catalogue_get_address(const CatalogueSource *s, char out[CATALOGUE_ADDRESS_M
     uint8_t digest[32];
     out[0] = '\0';
     if (!download_part(s, "address", path, sizeof path, ignored, sizeof ignored) || !catalogue_get_address_args(s, seconds, &curl)) return 0;
-    if (run_curl(&curl, ANSWER_MAX, seconds, path, &got, digest, ignored, sizeof ignored)) {
+    if (run_curl(s, &curl, ANSWER_MAX, seconds, path, &got, digest, ignored, sizeof ignored)) {
         char *const answer = SDL_LoadFile(path, &size);
         if (answer != NULL) (void)catalogue_address_parse(answer, out, CATALOGUE_ADDRESS_MAX + 1);
         SDL_free(answer);
