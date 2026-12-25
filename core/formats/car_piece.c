@@ -1,5 +1,6 @@
 /* See car_piece.h. */
 #include "formats/car_mask_codec.h"
+#include "formats/car_box.h"
 #include "formats/car_piece.h"
 #include "formats/cockpit_bank.h"
 #include "formats/fmm.h"
@@ -267,22 +268,24 @@ static void model_halves(const Mesh *m, int64_t half[3])
 }
 
 /* PIECE.BODY_SIZE: the PDN's body half sizes, those not 0, within a tenth of the model's (a warning: the race collides with the PDN's) */
-static void body_size(const SetFile *pdn, const char *path, const int64_t half[3], Report *r)
+static void body_size(const SetFile *pdn, const char *path, const int64_t half[3], int64_t body_half_x, Report *r)
 {
     static const char AXIS[3] = { 'x', 'y', 'z' };
     uint8_t rec[PDN_SIZE];
     if (!pdn_read(rec, pdn->data, pdn->size)) return;   /* validate_file said why */
     for (int k = 0; k < 3; k++) {
         const int64_t body = pdn_i32(rec, 4 * k), off = body > half[k] ? body - half[k] : half[k] - body;
+        const int64_t narrow = body > body_half_x ? body - body_half_x : body_half_x - body;
+        if (k == 0 && narrow * 10 <= body_half_x) continue;   /* without its mirrors */
         if (body != 0 && off * 10 > half[k])
             report_add(r, "PIECE.BODY_SIZE", body, "%s: the body's half size in %c is %lld, the model's %lld", path, AXIS[k], (long long)body, (long long)half[k]);
     }
 }
 
 /* the CFM's model checked as a race car's, its names, indexes and groups; its half sizes in `half` (0 when unreadable) */
-static void model_ok(const SetFile *f, const char *path, int64_t half[3], Report *r)
+static void model_ok(const SetFile *f, const char *path, int64_t half[3], int64_t *body_half_x, Report *r)
 {
-    half[0] = half[1] = half[2] = 0;
+    half[0] = half[1] = half[2] = *body_half_x = 0;
     const uint8_t *d = f->data;
     size_t n = f->size, unpacked_size = 0;
     uint8_t *unpacked = NULL;
@@ -306,6 +309,8 @@ static void model_ok(const SetFile *f, const char *path, int64_t half[3], Report
         model_names(&m, path, r);
         model_groups(&m, path, r);
         model_halves(&m, half);
+        int32_t box[3];
+        if (car_box_measure(d, n, box)) *body_half_x = box[0];
     }
     free(unpacked);
 }
@@ -577,7 +582,7 @@ int car_piece_check(const ModInfo *card, const FileSet *files, Report *r)
     }
     char paths[CAR_PIECE_FILES][CAR_PIECE_PATH];
     int found[CAR_PIECE_FILES] = { 0 };
-    int64_t half[3] = { 0, 0, 0 };
+    int64_t half[3] = { 0, 0, 0 }, body_half_x = 0;
     car_piece_paths(card->stem, paths);
     for (int i = 0; i < CAR_PIECE_FILES; i++) {
         const SetFile *f = find_any_case(files, paths[i]);
@@ -586,8 +591,8 @@ int car_piece_check(const ModInfo *card, const FileSet *files, Report *r)
             continue;
         }
         validate_file(f->data, f->size, paths[i], r);
-        if (i == 0) model_ok(f, paths[i], half, r);
-        if (i == 1 && found[0]) body_size(f, paths[i], half, r);
+        if (i == 0) model_ok(f, paths[i], half, &body_half_x, r);
+        if (i == 1 && found[0]) body_size(f, paths[i], half, body_half_x, r);
         if (i == CAR_PIECE_FILES - 1) specs_ok(f, paths[i], r);
         found[i] = 1;
     }

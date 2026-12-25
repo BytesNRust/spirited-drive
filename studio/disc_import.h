@@ -22,8 +22,9 @@ int disc_card_set(const char *piece, const char *key, const char *value, Exchang
 int disc_apply_paints(const char *piece, const char *stem, const Nfs3Model *m, ExchangeError *err);
 /* a sample of the disc's as the piece's `rel`: a 16-bit mono WAV at its own rate. A `loop` (the engine) is closed so it repeats without a click. */
 int disc_put_wav(const char *piece, const char *rel, const PsxVag *v, int loop, ExchangeError *err);
-/* car import of the model into the piece: mesh, wheels, scale, picture and paint shades. The source files it writes in the piece are removed again. */
-int disc_import_model(const char *piece, const char *donor, const char *data, const char *wheel_size, const Nfs3Model *m, ExchangeError *err);
+/* car import of the model into the piece: mesh, wheels, scale, picture and paint shades; then the collision box of that mesh into the PDN and
+ * PBS of `stem`. The source files it writes in the piece are removed again. */
+int disc_import_model(const char *piece, const char *stem, const char *donor, const char *data, const char *wheel_size, const Nfs3Model *m, ExchangeError *err);
 
 /* The disc's photo `rgb` as the piece's Car Showcase photo number `count` + 1, added to `set` and named in `list` (mod.ini's photos=). 0 with `err`. */
 typedef struct {

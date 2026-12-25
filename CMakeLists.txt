@@ -221,6 +221,7 @@ add_library(tnfs_core STATIC
     core/formats/resource_exchange.c
     core/formats/shpi_exchange.c
     core/formats/slots.c
+    core/formats/car_box.c
     core/formats/car_piece.c
     core/formats/cockpit_bank.c
     core/formats/track_piece.c
@@ -2414,6 +2415,11 @@ foreach(name wheel_forces spikes replay_fine fine_queue fine_steer added_gallery
     target_link_libraries(test_car_wheel_art PRIVATE tnfs_core)
     target_compile_options(test_car_wheel_art PRIVATE ${TNFS_WARNINGS})
     add_test(NAME car_wheel_art COMMAND test_car_wheel_art)
+    add_executable(test_car_box tests/test_car_box.c)
+    target_link_libraries(test_car_box PRIVATE tnfs_core)
+    target_compile_options(test_car_box PRIVATE ${TNFS_WARNINGS})
+    add_test(NAME car_box COMMAND test_car_box)
+
     add_executable(test_nfs3_physics tests/test_nfs3_physics.c)
     target_link_libraries(test_nfs3_physics PRIVATE tnfs_core)
     target_compile_options(test_nfs3_physics PRIVATE ${TNFS_WARNINGS})
