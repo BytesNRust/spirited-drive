@@ -145,7 +145,7 @@ int kit_reshape_drag(const char *kit, int stage, int first, int at, int last, do
         free(before);
         return 0;
     }
-    if (e == list.count) list.edit[list.count++] = (RoadReshape){ first, at, last, 0, 0 };
+    if (e == list.count) list.edit[list.count++] = (RoadReshape){ first, at, last, 0, 0, 0, 0, 0 };
     list.edit[e].dx += dx, list.edit[e].dz += dz;
     return keep(kit, stage, path, &list, before, len, history, why, cap);
 }

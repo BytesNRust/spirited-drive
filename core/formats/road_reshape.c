@@ -19,6 +19,8 @@ enum { ANGLE_TURN = 0x4000 };
 #define TERRAIN_REACH 0.4    /* of the radius: the terrain past them */
 #define TIGHTER_RADIUS 500.0 /* a gentler curve is flat out: its speed does not matter */
 #define POINT_UNITS 128.0    /* a row's raw units in a metre */
+#define VERGE_PER_METRE 4.0  /* verge bytes a side for a metre of the road's width (track_trace.h) */
+enum { VERGE_MIN = 8, VERGE_MAX = 120, VERGE_UNITS = 16 };   /* the generator's narrowest and widest, and a row's raw units in a verge unit */
 static const char HEADER[] = "first\tat\tlast\tdx\tdz";
 
 static int get_i16(const uint8_t *p) { return (int16_t)(p[0] | p[1] << 8); }
@@ -74,9 +76,12 @@ int road_reshape_parse(const char *text, size_t len, RoadReshapeList *list, Exch
         }
         if (list->count == ROAD_RESHAPE_MAX) { exchange_fail(err, "%s line %d: %d edits at most", KIT_RESHAPE_FILE, line, ROAD_RESHAPE_MAX); return 0; }
         RoadReshape *e = &list->edit[list->count];
-        int used = 0;
-        if (sscanf(one, "%d\t%d\t%d\t%lf\t%lf%n", &e->first, &e->at, &e->last, &e->dx, &e->dz, &used) != 5 || (size_t)used != n) {
-            exchange_fail(err, "%s line %d: five numbers: first, at, last (nodes), dx, dz (metres)", KIT_RESHAPE_FILE, line);
+        int used = 0, more = 0;
+        e->dy = e->bank = e->width = 0;
+        int ok = sscanf(one, "%d\t%d\t%d\t%lf\t%lf%n", &e->first, &e->at, &e->last, &e->dx, &e->dz, &used) == 5;
+        if (ok && (size_t)used != n) ok = sscanf(one + used, "\t%lf\t%lf\t%lf%n", &e->dy, &e->bank, &e->width, &more) == 3 && (size_t)(used + more) == n;
+        if (!ok) {
+            exchange_fail(err, "%s line %d: first, at, last (nodes), dx, dz (metres), and then, or not, height (m), bank (degrees), width (m)", KIT_RESHAPE_FILE, line);
             return 0;
         }
         ++list->count;
@@ -93,7 +98,9 @@ size_t road_reshape_format(const RoadReshapeList *list, char *out, size_t cap)
         if (i == list->count + list->splice_count) return at;
         if (i < list->count) {
             const RoadReshape *e = &list->edit[i];
-            used = snprintf(out + at, cap - at, "%d\t%d\t%d\t%.9g\t%.9g\n", e->first, e->at, e->last, e->dx, e->dz);
+            char more[96] = "";
+            if (e->dy != 0 || e->bank != 0 || e->width != 0) snprintf(more, sizeof more, "\t%.9g\t%.9g\t%.9g", e->dy, e->bank, e->width);
+            used = snprintf(out + at, cap - at, "%d\t%d\t%d\t%.9g\t%.9g%s\n", e->first, e->at, e->last, e->dx, e->dz, more);
         } else {
             const RoadSplice *c = &list->splice[i - list->count];
             used = snprintf(out + at, cap - at, "%s\t%d\t%d\n", c->nodes < 0 ? "cut" : "insert", c->at, abs(c->nodes));
@@ -126,6 +133,8 @@ typedef struct {
     int heading[2];
     int turned;          /* heading[1] - heading[0], 14-bit, -0x2000..0x2000 */
     int moved;
+    double banked;       /* radians more bank, the right side down */
+    int wider;           /* verge units more a side */
 } Node;
 
 static double radians(int angle) { return (double)angle / ANGLE_TURN * 2 * PI; }
@@ -201,11 +210,98 @@ static void hold_side(uint8_t *row, int side, int heading, double cap)
 static int edit_ok(const RoadReshape *e, int count)
 {
     return e->first >= 0 && e->at >= e->first + 2 && e->last >= e->at + 2 && e->last < count && isfinite(e->dx) && isfinite(e->dz) &&
-           fabs(e->dx) <= 10000 && fabs(e->dz) <= 10000;
+           fabs(e->dx) <= 10000 && fabs(e->dz) <= 10000 && isfinite(e->dy) && isfinite(e->bank) && isfinite(e->width) && fabs(e->dy) <= 10000 &&
+           fabs(e->bank) <= 360 && fabs(e->width) <= 1000;
+}
+
+/* 1 when the height, bank and width of the changed nodes are within the generator's limits, or no worse than the input's */
+static int profile_within(const Node *n, int count, const uint8_t *was, const uint8_t *now, ExchangeError *err)
+{
+    const double steepest = atan(TRACK_GEN_GRADE_MAX_PERCENT / 100.0) / (2 * PI) * ANGLE_TURN, banked = TRACK_GEN_BANK_MAX_DEGREES / 360 * ANGLE_TURN;
+    for (int i = 0; i < count; ++i) {
+        if (!n[i].moved) continue;
+        const uint8_t *a = was + TRI_NODES_OFFSET + (size_t)i * TRI_NODE_SIZE, *b = now + TRI_NODES_OFFSET + (size_t)i * TRI_NODE_SIZE;
+        const int slope = abs(wrapped(get_i16(b + 0x14))), slant = abs(wrapped(get_i16(b + 0x16)));
+        if (slope > steepest && slope > abs(wrapped(get_i16(a + 0x14))) + 1) {
+            exchange_fail(err, "reshape.tsv: node %d would climb or fall more than %g%%", i, (double)TRACK_GEN_GRADE_MAX_PERCENT);
+            return 0;
+        }
+        if (slant > banked && slant > abs(wrapped(get_i16(a + 0x16))) + 1) {
+            exchange_fail(err, "reshape.tsv: node %d: the bank would be over %g degrees", i, (double)TRACK_GEN_BANK_MAX_DEGREES);
+            return 0;
+        }
+        for (int side = 0; side < 2; ++side) {
+            const int verge = a[side] + n[i].wider;
+            if (n[i].wider > 0 && (verge > VERGE_MAX || a[2 + side] + n[i].wider > 255)) {
+                exchange_fail(err, "reshape.tsv: node %d: the road would be too wide", i);
+                return 0;
+            }
+            if (n[i].wider < 0 && verge < VERGE_MIN) {
+                exchange_fail(err, "reshape.tsv: node %d: the road would be too narrow", i);
+                return 0;
+            }
+        }
+    }
+    return 1;
+}
+
+static uint8_t *row_at(uint8_t *rows, int i) { return rows + (size_t)(i / TRI_NODES_PER_SEGMENT) * TRI_SEGMENT_SIZE + ROW_BASE + ROW_SIZE * (i % TRI_NODES_PER_SEGMENT); }
+
+/* each side's road edge `wider` verge units further out, along the node's own right; the points past it, deltas, go with it */
+static void widen_rows(uint8_t *rows, const uint8_t *tri, const Node *n, int count)
+{
+    for (int i = 0; i < count; ++i) {
+        if (n[i].wider == 0) continue;
+        const uint8_t *node = tri + TRI_NODES_OFFSET + (size_t)i * TRI_NODE_SIZE;
+        double r[3] = { get_i16(node + 0x1c), get_i16(node + 0x1e), get_i16(node + 0x20) };
+        const double length = sqrt(r[0] * r[0] + r[1] * r[1] + r[2] * r[2]);
+        if (length == 0) continue;
+        for (int side = 0; side < 2; ++side) {
+            uint8_t *edge = row_at(rows, i) + 6 * (1 + SIDE_POINTS * side);
+            const double by = (side == 0 ? 1 : -1) * VERGE_UNITS * n[i].wider / length;
+            for (int k = 0; k < 3; ++k) put_i16(edge + 2 * k, get_i16(edge + 2 * k) + (int)lround(by * r[k]));
+        }
+    }
+}
+
+/* a point `across` to the right and `up` of the road's middle, tilted by `banked` radians about the road, at heading `heading` */
+static void tilt(uint8_t *point, int heading, double banked)
+{
+    const double c = cos(radians(heading)), s = sin(radians(heading));
+    const double x = get_i16(point), y = get_i16(point + 2), z = get_i16(point + 4);
+    const double across = x * c - z * s, along = x * s + z * c;
+    const double out = across * cos(banked) + y * sin(banked), up = y * cos(banked) - across * sin(banked);
+    put_i16(point, (int)lround(out * c + along * s));
+    put_i16(point + 2, (int)lround(up));
+    put_i16(point + 4, (int)lround(along * c - out * s));
+}
+
+static void bank_rows(uint8_t *rows, const Node *n, int count)
+{
+    for (int i = 0; i < count; ++i) {
+        if (n[i].banked == 0) continue;
+        uint8_t *row = row_at(rows, i);
+        for (int p = 0; p < 1 + 2 * SIDE_POINTS; ++p) tilt(row + 6 * p, n[i].heading[1], n[i].banked);
+    }
+}
+
+/* An object beside a changed node: out with the road's edge when it stood past it, and on the tilted ground */
+static void place_beside(uint8_t *s, const Node *node, const uint8_t *was)
+{
+    const double c = cos(radians(node->heading[1])), sn = sin(radians(node->heading[1]));
+    double x = get_i16(s + 10), z = get_i16(s + 14);
+    double across = x * c - z * sn;
+    const double along = x * sn + z * c;
+    if (node->wider != 0 && fabs(across) > VERGE_UNITS * was[across > 0]) {   /* the left verge byte, the right one */
+        across += (across > 0 ? 1 : -1) * VERGE_UNITS * node->wider;
+        put_i16(s + 10, (int)lround(across * c + along * sn));
+        put_i16(s + 14, (int)lround(along * c - across * sn));
+    }
+    if (node->banked != 0) put_i16(s + 12, get_i16(s + 12) - (int)lround(across * sin(node->banked)));
 }
 
 /* 1 when the moved parts of the road are within the limits, or no worse than the input's */
-static int within_limits(const Node *n, int count, const uint8_t *rows, ExchangeError *err)
+static int within_limits(const Node *n, int count, const uint8_t *rows, const uint8_t *made, ExchangeError *err)
 {
     for (int i = 0; i < count; ++i) {
         if (!n[i].moved && !n[i + 1].moved) continue;
@@ -230,7 +326,8 @@ static int within_limits(const Node *n, int count, const uint8_t *rows, Exchange
         }
         const uint8_t *row = rows + (size_t)(i / TRI_NODES_PER_SEGMENT) * TRI_SEGMENT_SIZE + ROW_BASE + ROW_SIZE * (i % TRI_NODES_PER_SEGMENT);
         for (int side = 0; side < 2; ++side) {
-            const double share = reach(row, side, ROAD_POINTS, n[i].heading[0]) / radius, shared = reach(row, side, ROAD_POINTS, n[i].heading[0]) / was;
+            const uint8_t *widened = made + (row - rows);
+            const double share = reach(widened, side, ROAD_POINTS, n[i].heading[0]) / radius, shared = reach(row, side, ROAD_POINTS, n[i].heading[0]) / was;
             if (share > ROAD_REACH && share > shared + 0.01) {
                 exchange_fail(err, "reshape.tsv: node %d: the road's shoulder would reach past half the curve's radius (%.0f m)", i, radius);
                 return 0;
@@ -325,20 +422,43 @@ int road_reshape_apply(uint8_t *tri, size_t size, const RoadReshapeList *list, c
     memcpy(made, tri, size);
     for (int i = 0; i <= count; ++i) {
         const uint8_t *node = tri + TRI_NODES_OFFSET + (size_t)i * TRI_NODE_SIZE;
-        double dx = 0, dz = 0;
+        double dx = 0, dz = 0, dy = 0, bank = 0, width = 0;
         for (int e = 0; e < list->count; ++e) {
             const double w = road_reshape_weight(&list->edit[e], i);
             dx += w * list->edit[e].dx, dz += w * list->edit[e].dz;
+            dy += w * list->edit[e].dy, bank += w * list->edit[e].bank, width += w * list->edit[e].width;
         }
         const int32_t x = get_i32(node + 8), z = get_i32(node + 16);
         const int32_t by_x = (int32_t)lround(dx * 65536), by_z = (int32_t)lround(dz * 65536);
-        n[i].moved = i < count && (by_x != 0 || by_z != 0);
+        const int32_t by_y = (int32_t)lround(dy * 65536);
+        const int banked = (int)lround(bank / 360 * ANGLE_TURN);
+        n[i].banked = i < count ? radians(banked) : 0;
+        n[i].wider = i < count ? (int)lround(width * VERGE_PER_METRE) : 0;
+        n[i].moved = i < count && (by_x != 0 || by_z != 0 || by_y != 0 || banked != 0 || n[i].wider != 0);
         n[i].x[0] = x / 65536.0, n[i].z[0] = z / 65536.0;
         n[i].x[1] = (x + (double)by_x) / 65536.0, n[i].z[1] = (z + (double)by_z) / 65536.0;
         n[i].heading[0] = n[i].heading[1] = get_i16(node + 0x18) & (ANGLE_TURN - 1);
         if (n[i].moved) {
-            put_i32(made + TRI_NODES_OFFSET + (size_t)i * TRI_NODE_SIZE + 8, x + by_x);
-            put_i32(made + TRI_NODES_OFFSET + (size_t)i * TRI_NODE_SIZE + 16, z + by_z);
+            uint8_t *to = made + TRI_NODES_OFFSET + (size_t)i * TRI_NODE_SIZE;
+            put_i32(to + 8, x + by_x);
+            put_i32(to + 12, get_i32(node + 12) + by_y);
+            put_i32(to + 16, z + by_z);
+            if (banked != 0) {   /* the bank, and the road's right (0x1c, 0x1e its fall, 0x20) */
+                const double length = sqrt((double)get_i16(node + 0x1c) * get_i16(node + 0x1c) + (double)get_i16(node + 0x1e) * get_i16(node + 0x1e) +
+                                           (double)get_i16(node + 0x20) * get_i16(node + 0x20));
+                if (length > 0) {
+                    const double was = asin(-get_i16(node + 0x1e) / length), now = was + radians(banked), by = cos(now) / cos(was);
+                    put_i16(to + 0x1c, (int)lround(get_i16(node + 0x1c) * by));
+                    put_i16(to + 0x1e, -(int)lround(sin(now) * length));
+                    put_i16(to + 0x20, (int)lround(get_i16(node + 0x20) * by));
+                }
+                put_i16(to + 0x16, (get_i16(node + 0x16) + banked) & (ANGLE_TURN - 1));
+            }
+            if (n[i].wider != 0)
+                for (int k = 0; k < 4; ++k) {
+                    const int v = node[k] + n[i].wider;
+                    to[k] = (uint8_t)(v < 0 ? 0 : v > 255 ? 255 : v);
+                }
             ++report->moved;
         }
     }
@@ -351,8 +471,10 @@ int road_reshape_apply(uint8_t *tri, size_t size, const RoadReshapeList *list, c
         const double by = atan2(now_x, now_z) - atan2(was_x, was_z);
         n[i].turned = wrapped((int)lround(atan2(sin(by), cos(by)) / (2 * PI) * ANGLE_TURN));
         n[i].heading[1] = (n[i].heading[0] + n[i].turned) & (ANGLE_TURN - 1);
-        const double climb = (get_i32(node + TRI_NODE_SIZE + 12) - (double)get_i32(node - TRI_NODE_SIZE + 12)) / 65536.0;
-        const int pitch = (int)lround((atan2(climb, hypot(now_x, now_z)) - atan2(climb, hypot(was_x, was_z))) / (2 * PI) * ANGLE_TURN);
+        const uint8_t *from = tri + TRI_NODES_OFFSET + (size_t)i * TRI_NODE_SIZE;
+        const double was_climb = (get_i32(from + TRI_NODE_SIZE + 12) - (double)get_i32(from - TRI_NODE_SIZE + 12)) / 65536.0;
+        const double now_climb = (get_i32(node + TRI_NODE_SIZE + 12) - (double)get_i32(node - TRI_NODE_SIZE + 12)) / 65536.0;
+        const int pitch = (int)lround((atan2(now_climb, hypot(now_x, now_z)) - atan2(was_climb, hypot(was_x, was_z))) / (2 * PI) * ANGLE_TURN);
         if (pitch != 0) put_i16(node + 0x14, (get_i16(node + 0x14) + pitch) & (ANGLE_TURN - 1));
         if (n[i].turned != 0) {
             put_i16(node + 0x18, n[i].heading[1]);
@@ -360,7 +482,8 @@ int road_reshape_apply(uint8_t *tri, size_t size, const RoadReshapeList *list, c
         }
     }
     const uint8_t *rows = tri + t.terrain_offset;
-    const int ok = within_limits(n, count, rows, err);
+    widen_rows(made + t.terrain_offset, tri, n, count);
+    const int ok = profile_within(n, count, tri, made, err) && within_limits(n, count, rows, made + t.terrain_offset, err);
     if (ok) {
         for (int i = 0; i < count; ++i) {
             if (!n[i].moved || report->tighter_node >= 0) continue;
@@ -368,10 +491,13 @@ int road_reshape_apply(uint8_t *tri, size_t size, const RoadReshapeList *list, c
         }
         slow_curves(made + TRI_SPEEDS_OFFSET, n, count, base_speeds, report);
         turn_rows(made + t.terrain_offset, n, count);
+        bank_rows(made + t.terrain_offset, n, count);
         for (uint32_t i = 0; i < t.scenery_count; ++i) {
             uint8_t *s = made + t.scenery_offset + (size_t)i * TRI_SCENERY_SIZE;
             const int32_t node = get_i32(s);
-            if (node >= 0 && node < count && n[node].turned != 0) rotate(s + 10, s + 14, n[node].turned);
+            if (node < 0 || node >= count) continue;
+            if (n[node].turned != 0) rotate(s + 10, s + 14, n[node].turned);
+            place_beside(s, &n[node], tri + TRI_NODES_OFFSET + (size_t)node * TRI_NODE_SIZE);
         }
         memcpy(tri, made, size);
     } else {

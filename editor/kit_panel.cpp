@@ -394,7 +394,7 @@ bool reshape_handle(App *a, const KitPlan &p, const View &v, ImVec2 origin, ImDr
         if (dragged) app_kit_reshape_drag(a, first, at, last, x - from_x, z - from_z);
         return true;
     }
-    const RoadReshape shown = { first, at, last, x - from_x, z - from_z };
+    const RoadReshape shown = { first, at, last, x - from_x, z - from_z, 0, 0, 0 };
     ImVec2 before;
     for (int i = first; dragged && i <= last; ++i) {
         const double w = road_reshape_weight(&shown, i);

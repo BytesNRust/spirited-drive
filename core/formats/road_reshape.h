@@ -1,15 +1,16 @@
-/* A pinned stretch of a TRI's road reshaped: the nodes `first` and `last` keep their place and heading, the node `at` moves by (dx, dz) metres and the
- * nodes between follow it smoothly. The node count does not change, and every byte outside the stretch is the input's.
+/* A pinned stretch of a TRI's road reshaped: the nodes `first` and `last` keep their place and heading, the node `at` moves by (dx, dz) metres - and,
+ * if the edit says so, rises, banks and widens - and the nodes between follow it smoothly. The node count does not change, and every byte outside the stretch is the input's.
  *
  * A track kit keeps its list of such edits (stage<n>/reshape.tsv, KIT_RESHAPE_FILE) over its base road; the build applies it last. An edit names
  * nodes by their base index. A node's scenery, terrain row and light follow it: scenery and rows are turned with the road's heading (they are
- * stored in world axes), light and places are keyed by node index.
+ * stored in world axes), light and places are keyed by node index. A node that rises takes its rows and objects with it; a bank tilts them; a
+ * width moves the road's edge (rows, verge and barrier bytes) and the objects past it.
  *
  * The same list may cut or repeat whole segments (RoadSplice, road_reshape_splice), which changes the node count: road_reshape_built_index says
  * where a base node went and road_reshape_remap moves the light and places lines with it.
  *
  * Refused (the input untouched) when a moved part of the road is worse than the input's and past a limit: nodes 4 to 10 m apart, a turn of at most
- * 16.5 degrees a node, a radius of at least 20.9 m, the road's edge and shoulder within half the radius. On the inside of a curve the terrain past
+ * 16.5 degrees a node, a radius of at least 20.9 m, the road's edge and shoulder within half the radius, the generator's steepest grade and most bank, a width of 2 to 30 m. On the inside of a curve the terrain past
  * the shoulder is held within 0.4 of the radius (more where the input's row already reached further for its radius), so it does not fold. */
 #ifndef TNFS_ROAD_RESHAPE_H
 #define TNFS_ROAD_RESHAPE_H
@@ -25,6 +26,7 @@ enum { ROAD_RESHAPE_MAX = 64, ROAD_SPLICE_MAX = 32 };
 typedef struct {
     int first, at, last;   /* base node indices, first < at < last, at least 2 apart */
     double dx, dz;         /* metres, the world's x and z at node `at` */
+    double dy, bank, width;   /* and there: metres up, degrees more bank (positive: the right side down), metres more road (half a side) */
 } RoadReshape;
 
 /* Whole segments inserted or cut, in base node indices: nodes > 0, a copy of the `nodes` nodes before `at` goes in before `at` (the stretch is
