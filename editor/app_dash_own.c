@@ -12,6 +12,10 @@
 
 enum { LOOK_EVERY = 150 };   /* frames between looks at the files (about 2.5 s) */
 
+static unsigned serial;   /* never reset, though opening a project replaces the App: no two of its values name the same pictures */
+
+static void read_again(App *a) { a->dash_own.changes = ++serial; }
+
 static const char *const NAMES[] = { "dash.png", "wheel.png" };
 
 void app_dash_own_path(const App *a, int which, char *out, size_t cap)
@@ -28,7 +32,15 @@ static void points_read(App *a)
     size_t len = 0;
     ExchangeError err = { { 0 } };
     char *text = (char *)fsio_read_file(path, &len, &err);
-    if (text == NULL || !dash_points_read(text, len, &a->dash_own.p, &err)) dash_points_default(&a->dash_own.p);
+    if (text == NULL) dash_points_default(&a->dash_own.p);
+    else if (!dash_points_read(text, len, &a->dash_own.p, &err)) {   /* the next save writes over it: what was there is kept */
+        dash_points_default(&a->dash_own.p);
+        char aside[APP_PATH + 72];
+        snprintf(aside, sizeof aside, "%s.bak", path);
+        ExchangeError kept = { { 0 } };
+        const int ok = fsio_write_file(aside, (const uint8_t *)text, len, 1, &kept);
+        snprintf(a->status, sizeof a->status, "dash.ini, %.200s: the points start over%s", err.message, ok ? "; the old file is dash.ini.bak" : "");
+    }
     free(text);
 }
 
@@ -47,12 +59,18 @@ void app_dash_own_refresh(App *a)
     if (other) {
         snprintf(a->dash_own.dir, sizeof a->dash_own.dir, "%s", a->dir);
         a->dash_own.open = a->dash_own.ask = 0;
-        a->dash_own.changes++;
+        read_again(a);
         points_read(a);
     }
     a->dash_own.ticks = LOOK_EVERY;
     a->dash_own.has[DASH_OWN_SCREEN] = there(a, DASH_OWN_SCREEN);
     a->dash_own.has[DASH_OWN_WHEEL] = there(a, DASH_OWN_WHEEL);
+}
+
+void app_dash_own_open(App *a)
+{
+    a->dash_own.open = 1;
+    read_again(a);
 }
 
 int app_dash_own_picture(App *a, int which, const char *png)
@@ -71,18 +89,21 @@ int app_dash_own_picture(App *a, int which, const char *png)
     ok = ok && fsio_write_file(path, bytes, len, 1, &err);
     free(bytes);
     snprintf(a->status, sizeof a->status, "%s", ok ? "Own dashboard: picture taken" : err.message);
-    a->dash_own.changes++;
+    read_again(a);
     a->dash_own.ticks = 0;
     return ok;
 }
 
-void app_dash_own_save(App *a)
+int app_dash_own_save(App *a)
 {
     char text[512], path[APP_PATH + 64];
     const size_t n = dash_points_write(&a->dash_own.p, text, sizeof text);
     ini_path(a, path, sizeof path);
     ExchangeError err = { { 0 } };
-    if (n == 0 || !fsio_write_file(path, (const uint8_t *)text, n, 1, &err)) snprintf(a->status, sizeof a->status, "%s", err.message);
+    DashPoints again;   /* a dial folded onto its own centre does not read back: the last file that does is kept */
+    const int ok = n != 0 && dash_points_read(text, n, &again, &err) && fsio_write_file(path, (const uint8_t *)text, n, 1, &err);
+    if (!ok) snprintf(a->status, sizeof a->status, "Own dashboard: not saved, %.200s", err.message);
+    return ok;
 }
 
 int app_dash_own_make(App *a, int replace)
@@ -95,7 +116,7 @@ int app_dash_own_make(App *a, int replace)
         snprintf(a->status, sizeof a->status, "Save the car first, then Make dashboard");
         return 0;
     }
-    app_dash_own_save(a);
+    if (!app_dash_own_save(a)) return 0;
     char command[] = "dash-new", data_flag[] = "--data", force[] = "--force", dir[APP_PATH + 64], piece[APP_PATH], data[APP_PATH];
     snprintf(piece, sizeof piece, "%s", a->dir);
     snprintf(dir, sizeof dir, "%s/art-source/dash_own", a->dir);

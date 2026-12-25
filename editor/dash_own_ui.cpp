@@ -175,7 +175,7 @@ void dash_own_section(App *a)
     ImGui::TextDisabled("%s", a->dash_own.has[DASH_OWN_WHEEL] ? "Wheel picture" : "No wheel picture");
     ImGui::SameLine();
     if (ImGui::SmallButton("Choose...##wheel")) a->dash_own.dialog = 1 + DASH_OWN_WHEEL;
-    if (ImGui::SmallButton("Place points...")) a->dash_own.open = 1, a->dash_own.changes++;
+    if (ImGui::SmallButton("Place points...")) app_dash_own_open(a);
     ui_probe("own_points");
     ImGui::PopID();
 }
