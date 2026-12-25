@@ -46,7 +46,7 @@ int app_live_start(App *a)
     const int b = app_build_async(a, live_again);
     if (b != APP_BUILT) return b == APP_BUILD_STARTED;
     if (own) {
-        a->live_art_count = build_scenery_pictures(&a->project, a->dir, a->live_art, TRACK_SCENERY_PICTURES_MAX, why, sizeof why);
+        a->live_art_count = build_scenery_pictures(&a->project, a->dir, a->live_art, TRACK_SCENERY_BITMAPS_MAX, why, sizeof why);
         if (a->live_art_count < 0) a->live_art_count = 0;
     }
     const int stage = a->kind == APP_KIND_KIT && a->kit_plan != NULL ? a->kit_plan->stage : 0;

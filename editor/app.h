@@ -344,7 +344,7 @@ typedef struct App {
     LiveOrbit live_orbit;
     int32_t live_cam[5];         /* the last sent */
     int live_picture;            /* the window shows a picture of the running game */
-    TrackSceneryPicture live_art[TRACK_SCENERY_PICTURES_MAX];   /* the art's pictures, read at the start: none is read while editing */
+    TrackSceneryPicture live_art[TRACK_SCENERY_BITMAPS_MAX];   /* the art's pictures, read at the start: none is read while editing */
     int live_art_count;
     int race_night;              /* the preset: 0 Day, 1 Night */
     int race_track;              /* the track chosen (car_race_track's index) */

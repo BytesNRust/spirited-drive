@@ -62,6 +62,22 @@ for node in 0 400; do
 done
 cmp -s "$work/0.ppm" "$work/400.ppm" && fail "the car did not move along the track"
 
+# a town of far more shapes than the 64 descriptors of a track of the CD: all of them are in, it validates and the game drives it
+town="$work/town-disc"
+mkdir -p "$town/GAMEDATA/TRACKS/TRK002" "$town/GAMEDATA/RENDER/PC"
+"$maker" --town "$town" || { echo "FAIL: the made-up town"; exit 1; }
+mv "$town/GAMEDATA/TRACKS/TRK002/SFX.FSH" "$town/GAMEDATA/RENDER/PC/SFX.FSH" || { echo "FAIL: the made-up town's lane marks"; exit 1; }
+"$studio" nfs3 track "$town" TRK002 "$work/town" --data "$orig" --id my-town >"$work/log" 2>&1 || fail "the town: $(cat "$work/log")"
+for fam in "$work/town"/SIMDATA/*TRACKFM/N0021_001.FAM; do
+    "$maker" --many "$work/town/SIMDATA/MISC/N0021.TRI" "$fam" || fail "shapes of the town are missing in $fam"
+done
+"$studio" validate "$work/town" >"$work/log" 2>&1 || fail "the town does not validate: $(cat "$work/log")"
+grep -q '^error' "$work/log" && fail "validate reported errors on the town: $(cat "$work/log")"
+"$tnfs" --data "$orig" --user "$work/user" --mods "$work/town" --drive my-town --car 5 --racers 1 --node 0 --screenshot "$work/town.ppm" </dev/null >"$work/log" 2>&1 ||
+    fail "the game does not drive the town: $(tail -3 "$work/log")"
+[ -s "$work/town.ppm" ] || fail "no picture of the town"
+cmp -s "$work/0.ppm" "$work/town.ppm" && fail "the town's shapes are not drawn"
+
 "$studio" nfs3 track "$disc" TRK009 "$work/none" --data "$orig" >/dev/null 2>"$work/log" && fail "a track the disc lacks was accepted"
 grep -q TRK009 "$work/log" || fail "the refusal does not name the track: $(cat "$work/log")"
 "$studio" nfs3 track "$disc" viper "$work/none" --data "$orig" >/dev/null 2>"$work/log" && fail "a word that is no track was accepted"

@@ -241,9 +241,12 @@ static void check_hairpins_eased(void)
 
 /* TR02's ground: one flat square 5 m above the road, 200 m wide, round the first point (100, 20, 300), in one block of one finest polygon and a texture whose
  * picture is the .QFS's first */
-static int write_ground(const char *dir)
+enum { TOWN_SHAPES = 90 };
+
+/* `shapes`: that many more corners of walls, each of its own size and placed twice (so none is joined into another) */
+static int write_ground(const char *dir, int shapes)
 {
-    static uint8_t d[4096];
+    static uint8_t d[1 << 16];
     uint8_t *p = d + 28;
     p = next_u32(p, 0);                          /* one block */
     p += 12 + 4 * 12;
@@ -267,7 +270,7 @@ static int write_ground(const char *dir)
         p += 14;
     }
     for (int list = 0; list < 4 + 4; ++list) p = next_u32(p, 0);
-    p = next_u32(p, 3);                          /* what stands beside the road: a flat picture right of it, a corner of walls left of it, a tree */
+    p = next_u32(p, (uint32_t)(3 + 2 * shapes));   /* what stands beside the road: a flat picture right of it, a corner of walls left of it, a tree */
     static const float FLAT[4][3] = { { -1, 0, 0 }, { 1, 0, 0 }, { 1, 2, 0 }, { -1, 2, 0 } };
     static const float SIDE_ON[4][3] = { { 1, 0, -1 }, { 1, 0, 1 }, { 1, 2, 1 }, { 1, 2, -1 } };
     for (int walls = 1; walls <= 2; ++walls) {
@@ -297,6 +300,24 @@ static int write_ground(const char *dir)
     for (int w = 0; w < 3; ++w) {
         for (int k = 0; k < 4; ++k) p[2 * k] = HALVES[w][k];
         p += 14;
+    }
+    for (int i = 0; i < 2 * shapes; ++i) {
+        const int kind = i / 2;
+        /* each a metre or more wider or taller than the others, or they are one kind */
+        const float wide = 1 + 1.2f * (float)(kind % 9), high = 1 + 0.65f * (float)(kind / 9);
+        p = next_u32(p, 4) + 8;
+        const float ahead = 130 + (float)(i / 4), bend = (float)(RADIUS - sqrt((double)RADIUS * RADIUS - (double)ahead * ahead));
+        p = next_float(next_float(next_float(p, 100 + bend + (i % 2 == 0 ? 28 : -28)), 20), 300 + ahead) + 4;   /* past the grid's place, beside the road */
+        p = next_u32(p, 8);
+        for (int w = 0; w < 2; ++w)
+            for (int k = 0; k < 4; ++k)
+                for (int axis = 0; axis < 3; ++axis) p = next_float(p, (w == 0 ? FLAT[k][axis] : SIDE_ON[k][axis]) * (axis == 1 ? high : wide));
+        p += 4 * 8;
+        p = next_u32(p, 2);
+        for (int w = 0; w < 2; ++w) {
+            for (int k = 0; k < 4; ++k) p[2 * k] = (uint8_t)(4 * w + k);
+            p += 14;
+        }
     }
     p = next_u32(p, 2);                          /* the textures: 64 x 64, the four corners; the ground's picture 0 and a lane mark's "lin0" */
     for (int t = 0; t < 2; ++t) {
@@ -402,19 +423,49 @@ static int check_marked(const char *path)
     return 0;
 }
 
+/* whether the road file shows every one of the town's shapes: more than the 64 descriptors of a track of the CD, each with its model in the art */
+static int check_many(const char *tri_path, const char *fam_path)
+{
+    static uint8_t road[1 << 22], art[1 << 22];
+    FILE *f = fopen(tri_path, "rb");
+    if (f == NULL) return 0;
+    const size_t road_size = fread(road, 1, sizeof road, f);
+    fclose(f);
+    if ((f = fopen(fam_path, "rb")) == NULL) return 0;
+    const size_t art_size = fread(art, 1, sizeof art, f);
+    fclose(f);
+    Tri tri;
+    Chunk root, objects;
+    if (tri_open(&tri, road, road_size) != TRI_OK || chunk_open(&root, art, art_size) != CHUNK_OK || chunk_child(&root, FAM_CHILD_OBJECTS, &objects) != CHUNK_OK)
+        return 0;
+    static uint8_t shown[256];
+    uint32_t kinds = 0;
+    for (uint32_t i = 0; i < tri.scenery_count; ++i) {
+        TriScenery s;
+        TriDescriptor d;
+        if (tri_scenery(&tri, i, &s) != TRI_OK || tri_descriptor(&tri, s.descriptor, &d) != TRI_OK) return 0;
+        if (d.type == 1 && d.resource_id < objects.count && !shown[d.resource_id]) shown[d.resource_id] = 1, ++kinds;
+    }
+    if (tri.descriptor_count <= 64 || kinds < TOWN_SHAPES)
+        return fprintf(stderr, "%u descriptors, %u models shown\n", (unsigned)tri.descriptor_count, (unsigned)kinds), 0;
+    return 1;
+}
+
 /* a made-up disc: the folder DIR with one track, a level circle, for tests/studio_nfs3_track.sh */
-static int write_disc(const char *dir)
+static int write_disc(const char *dir, int shapes)
 {
     size_t size = 0;
     uint8_t *d = circle(0, &size);
-    const int ok = write_file(dir, "TR02.COL", d, size) && write_ground(dir) && write_pictures(dir) && write_lines(dir);
+    const int ok = write_file(dir, "TR02.COL", d, size) && write_ground(dir, shapes) && write_pictures(dir) && write_lines(dir);
     free(d);
     return ok ? 0 : 1;
 }
 
 int main(int argc, char **argv)
 {
-    if (argc == 3 && strcmp(argv[1], "--disc") == 0) return write_disc(argv[2]);
+    if (argc == 3 && strcmp(argv[1], "--disc") == 0) return write_disc(argv[2], 0);
+    if (argc == 3 && strcmp(argv[1], "--town") == 0) return write_disc(argv[2], TOWN_SHAPES);
+    if (argc == 4 && strcmp(argv[1], "--many") == 0) return check_many(argv[2], argv[3]) ? 0 : 1;
     if (argc == 3 && strcmp(argv[1], "--raised") == 0) return check_raised(argv[2]) ? 0 : 1;
     if (argc == 3 && strcmp(argv[1], "--dressed") == 0) return check_dressed(argv[2]) ? 0 : 1;
     if (argc == 3 && strcmp(argv[1], "--marked") == 0) return check_marked(argv[2]) ? 0 : 1;

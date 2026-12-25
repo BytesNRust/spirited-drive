@@ -11,7 +11,8 @@ enum {
     TRACK_SCENERY_PX_PER_M = 16,   /* a picture's size in the world: a 64 x 128 px tree is 4 x 8 m */
     TRACK_SCENERY_SIDE_MAX_M = 100,
     TRACK_SCENERY_HEIGHT_MAX_M = 50,
-    TRACK_SCENERY_PICTURES_MAX = 64   /* the road file's descriptors */
+    TRACK_SCENERY_PICTURES_MAX = 256,   /* the road file's descriptors: the CD's declare 64, the engine holds 256 */
+    TRACK_SCENERY_BITMAPS_MAX = 64      /* flat pictures: a descriptor names one by a quarter of a byte */
 };
 
 typedef struct {
@@ -30,6 +31,10 @@ typedef struct {
 
 /* The sizes of a stage art's (FAM's) scenery pictures into `out` (`cap` of them at most), 0 x 0 for one it lacks: how many there are, 0 for none. */
 int track_scenery_pictures(const uint8_t *fam, size_t size, TrackSceneryPicture *out, int cap);
+
+/* A road file (TRI) with room for `pictures` descriptors: one that declares as many is untouched; else *tri (malloc'd) is replaced by a wider one. 0 with `err`
+ * and *tri untouched past TRACK_SCENERY_PICTURES_MAX. */
+int track_scenery_room(uint8_t **tri, size_t *size, int pictures, ExchangeError *err);
 
 /* Writes `count` items into a TRI that has no placements (the generator's): descriptor i is picture i (the flat pictures come first). 0 with `err` and the TRI untouched when an item
  * or the pictures do not fit. */

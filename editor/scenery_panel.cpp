@@ -23,7 +23,7 @@ struct Thumb {
     int w, h;   // the picture's pixels
     bool tried;
 };
-Thumb g_thumb[TRACK_SCENERY_PICTURES_MAX];
+Thumb g_thumb[TRACK_SCENERY_BITMAPS_MAX];
 char g_thumbs_of[APP_PATH];   // the art they are of
 int g_thumbs_serial;
 
@@ -77,7 +77,7 @@ bool picture_combo(SDL_Renderer *ren, App *a, const char *id, int *picture)
     snprintf(label, sizeof label, "%d", *picture + 1);
     bool changed = false;
     if (ImGui::BeginCombo(id, label, ImGuiComboFlags_HeightLargest)) {   // every picture in sight
-        for (int i = 0; i < count && i < TRACK_SCENERY_PICTURES_MAX; ++i) {
+        for (int i = 0; i < count && i < TRACK_SCENERY_BITMAPS_MAX; ++i) {
             ImGui::PushID(i);
             snprintf(label, sizeof label, "%d", i + 1);
             const float row = 2 * ImGui::GetTextLineHeight();

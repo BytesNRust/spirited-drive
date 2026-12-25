@@ -20,7 +20,7 @@ int track_command(int argc, char **argv, ExchangeError *err);
 typedef struct {
     int (*tri)(void *context, uint8_t *tri, size_t size, ExchangeError *err);
     int (*fam)(void *context, const uint8_t *donor, size_t donor_size, uint8_t **out, size_t *out_size, ExchangeError *err);
-    int (*place)(void *context, uint8_t *tri, size_t size, ExchangeError *err);
+    int (*place)(void *context, uint8_t **tri, size_t *size, ExchangeError *err);   /* may widen the file (track_scenery_room) */
     void *context;
     /* NULL: the donor's sky; else the donor's <stem>INFO file as `fam` does a FAM */
     int (*info)(void *context, const uint8_t *donor, size_t donor_size, uint8_t **out, size_t *out_size, ExchangeError *err);

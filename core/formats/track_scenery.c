@@ -2,6 +2,7 @@
 
 #include <math.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 
 #include "formats/chunk.h"
@@ -30,6 +31,8 @@ static int items_fit(const Tri *t, const TrackSceneryItem *items, int count, con
     if (count > TRI_SCENERY_MAX) return exchange_fail(err, "%d objects beside the road: a track holds at most %d", count, TRI_SCENERY_MAX), 0;
     if (count > 0 && (uint32_t)picture_count > t->descriptor_count)
         return exchange_fail(err, "%d scenery pictures: the road's file holds %u", picture_count, (unsigned)t->descriptor_count), 0;
+    for (int i = TRACK_SCENERY_BITMAPS_MAX; count > 0 && i < picture_count; ++i)
+        if (pictures[i].model == 0) return exchange_fail(err, "scenery picture %d: the flat pictures are the first %d", i, TRACK_SCENERY_BITMAPS_MAX), 0;
     for (int i = 0; i < count; ++i) {
         const TrackSceneryItem *it = &items[i];
         if (it->node < 0 || (uint32_t)it->node >= t->node_count)
@@ -60,7 +63,7 @@ int track_scenery_pictures(const uint8_t *fam, size_t size, TrackSceneryPicture 
     Chunk root, scenery, child;
     if (chunk_open(&root, fam, size) != CHUNK_OK || chunk_child(&root, FAM_CHILD_SCENERY, &scenery) != CHUNK_OK || scenery.kind != CHUNK_KIND_HEADER) return 0;
     const int one_bank = scenery.count == 1;   /* one bank holds them all as "0000", "0100", ... (game/race/track_art.c) */
-    const int most = one_bank ? TRACK_SCENERY_PICTURES_MAX : (int)scenery.count;
+    const int most = one_bank ? TRACK_SCENERY_BITMAPS_MAX : (int)scenery.count;
     int count = 0;
     for (int n = 0; n < most && n < cap; ++n) {
         TrackSceneryPicture p = { 0, 0, 0 };
@@ -73,6 +76,29 @@ int track_scenery_pictures(const uint8_t *fam, size_t size, TrackSceneryPicture 
         if (p.width_px > 0) count = n + 1;
     }
     return count;
+}
+
+int track_scenery_room(uint8_t **tri, size_t *size, int pictures, ExchangeError *err)
+{
+    if (pictures > TRACK_SCENERY_PICTURES_MAX) return exchange_fail(err, "%d scenery pictures: a road's file holds at most %d", pictures, TRACK_SCENERY_PICTURES_MAX), 0;
+    Tri t;
+    TriParts parts;
+    if (tri_open(&t, *tri, *size) != TRI_OK) return exchange_fail(err, "the road's file does not read"), 0;
+    if ((uint32_t)pictures <= t.descriptor_count) return 1;
+    if (tri_parts(&t, &parts) != TRI_OK) return exchange_fail(err, "the road's file does not read"), 0;
+    uint8_t *descriptors = calloc((size_t)pictures, TRI_DESCRIPTOR_SIZE);
+    if (descriptors == NULL) return exchange_fail(err, "out of memory"), 0;
+    memcpy(descriptors, parts.descriptors, (size_t)t.descriptor_count * TRI_DESCRIPTOR_SIZE);
+    parts.descriptors = descriptors, parts.descriptor_count = (uint32_t)pictures;
+    const size_t wide = tri_write_size(&parts);
+    uint8_t *made = malloc(wide);
+    size_t len = 0;
+    const int ok = made != NULL && tri_write(&parts, made, wide, &len) == TRI_OK;
+    free(descriptors);
+    if (!ok) return free(made), exchange_fail(err, "out of memory"), 0;
+    free(*tri);
+    *tri = made, *size = len;
+    return 1;
 }
 
 int track_scenery_place(uint8_t *tri, size_t size, const TrackSceneryItem *items, int count, const TrackSceneryPicture *pictures, int picture_count,

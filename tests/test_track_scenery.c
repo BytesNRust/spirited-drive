@@ -182,8 +182,51 @@ static void test_refusals(void)
     free(many);
 }
 
+/* the CD's road files declare 64 descriptors and the engine holds 256: an added track's file is widened for more, one for what it shows */
+static void test_a_wider_table_holds_more_objects(void)
+{
+    size_t len = 0;
+    int nodes = 0;
+    uint8_t *tri = straight_tri(&len, &nodes), *copy = malloc(len);
+    memcpy(copy, tri, len);
+    ExchangeError err;
+    memset(&err, 0, sizeof err);
+    const size_t before = len;
+    Tri was;
+    CHECK_EQ_INT(tri_open(&was, tri, len), TRI_OK);
+    const uint32_t road_nodes = was.node_count;
+    CHECK(track_scenery_room(&tri, &len, 64, &err));
+    CHECK(len == before);
+    if (len == before) CHECK_MEM(tri, copy, len);   /* as the CD's: untouched */
+    free(copy);
+    CHECK(!track_scenery_room(&tri, &len, 257, &err));
+    CHECK(strstr(err.message, "256") != NULL);
+    TrackSceneryPicture pictures[200];
+    for (int i = 0; i < 200; ++i) pictures[i] = (TrackSceneryPicture){ 0, 0, i + 1 };
+    const TrackSceneryItem item = { .node = 7, .side_m = 9, .picture = 199 };
+    CHECK(!track_scenery_place(tri, len, &item, 1, pictures, 200, &err));
+    CHECK(track_scenery_room(&tri, &len, 200, &err));
+    CHECK(len == before + 136 * TRI_DESCRIPTOR_SIZE);
+    CHECK(track_scenery_place(tri, len, &item, 1, pictures, 200, &err));
+    Tri t;
+    CHECK_EQ_INT(tri_open(&t, tri, len), TRI_OK);
+    CHECK_EQ_INT((int)t.descriptor_count, 200);
+    CHECK_EQ_INT((int)t.node_count, (int)road_nodes);
+    TriScenery s;
+    CHECK_EQ_INT(tri_scenery(&t, 0, &s), TRI_OK);
+    CHECK_EQ_INT(s.descriptor, 199);
+    TriDescriptor d;
+    CHECK_EQ_INT(tri_descriptor(&t, 199, &d), TRI_OK);
+    CHECK_EQ_INT(d.resource_id, 199);
+    /* a flat picture's number is a quarter of a byte: the 65th cannot be told */
+    for (int i = 0; i < 65; ++i) pictures[i] = (TrackSceneryPicture){ 16, 16, 0 };
+    CHECK(!track_scenery_place(tri, len, &(TrackSceneryItem){ .node = 0, .picture = 64 }, 1, pictures, 65, &err));
+    free(tri);
+}
+
 int main(void)
 {
+    test_a_wider_table_holds_more_objects();
     test_no_item_leaves_the_tri_as_it_was();
     test_items_reach_the_tri_at_their_nodes();
     test_records_go_in_node_order();
