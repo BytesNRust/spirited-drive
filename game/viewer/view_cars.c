@@ -389,14 +389,8 @@ int ported_view_render_car(Car *car, const ModelView *mv, int mirror, const Quad
     return 1;
 }
 
-/* port (ghost): the ghost's car over the row, one pixel in two: drawn on a copy of the picture, then the copy's squares taken, so the
- * rasteriser and its spans stay as they are. A car not in the race: no shadow, no tags, no flare on the picture itself. */
-static void draw_ghost(int32_t node)
+void ported_view_render_ghost(Car *car, const ModelView *mv, int mirror, const QuadTarget *target, const uint8_t palette[768], int32_t cell)
 {
-    int32_t row;
-    Car *car = drive_ghost_car(&row);
-    const QuadTarget *target = object_pixels.target;
-    if (car == NULL || row != node) return;
     static uint8_t *copy;
     static size_t room;
     const size_t size = (size_t)target->pitch * (size_t)target->clip_bottom;
@@ -409,10 +403,19 @@ static void draw_ghost(int32_t node)
     memcpy(copy, target->pixels, size);
     QuadTarget aside = *target;
     aside.pixels = copy;
-    car_shadow(NULL, car, &model_view, 1, 0, NULL);    /* sets the camera's position in the car's frame; a mirrored pass draws nothing */
-    ported_view_render_car(car, &model_view, 0, &aside, object_pixels.palette);
+    ported_view_render_car(car, mv, mirror, &aside, palette);
     raster_record_sync(&aside);
-    checker_compose(target, copy, port_render_scale());
+    checker_compose(target, copy, cell);
+}
+
+/* port (ghost): the ghost's car over the row. A car not in the race: no shadow, no tags. */
+static void draw_ghost(int32_t node)
+{
+    int32_t row;
+    Car *car = drive_ghost_car(&row);
+    if (car == NULL || row != node) return;
+    car_shadow(NULL, car, &model_view, 1, 0, NULL);    /* sets the camera's position in the car's frame; a mirrored pass draws nothing */
+    ported_view_render_ghost(car, &model_view, 0, object_pixels.target, object_pixels.palette, port_render_scale());
 }
 
 /* 0045a768 */

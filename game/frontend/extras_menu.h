@@ -23,7 +23,7 @@ enum { EXTRAS_BGND_W = 640, EXTRAS_BGND_H = 480 };
  *            Unlocks & mods     Warrior Rival Car, Lunar Springs Track, Unlock Level, Car Colours, Body shine (Off / Soft / Full)
  *   page 2  In-race options    Speed units, No driving assists, Bumper view mirror, Exterior views police radar,
  *                               Replay cameras in race mode, Rival car markers (F6), 3D render stats (F12),
- *                               Right panel (Map / Clear map / Gear lever / Hidden), Rev counter, 360 Camera,
+ *                               Right panel (Map / Clear map / Gear lever / Hidden), Rev counter, 360 Camera, Ghost car,
  *                               Difficulty (Easy / Original / Hard)
  *  page 3  Miscellaneous      Start Screen, Intro video, Card badges, Open the log folder and Star us on GitHub (actions, no value), Restore profile defaults (an
  *                              action too, since it forgets what was changed)
@@ -54,6 +54,7 @@ enum {
     ROW_DASH_BOX,                                  /* port: In-race options' the dash's map box (port_extras.h) */
     ROW_TACH,                                      /* port (#417): the outside views' rev counter, Dial / Hidden */
     ROW_FOLLOW_CAMERA,                             /* port: In-race options' 360 camera (port_extras.h's follow_camera) */
+    ROW_GHOST,                                     /* port: the time trial's ghost car, On / Off (port.cfg's ghost, the race's G) */
     ROW_DIFFICULTY,                                /* port: In-race options' last, Easy / Original / Hard (port_extras.h's difficulty, difficulty.h) */
     ROW_TRAFFIC,                                   /* port: the head-to-head's traffic, None / Less / Original (port_extras.h's traffic_amount) */
     ROW_POLICE, ROW_POLICE_CAR,                                    /* port: the head-to-head's police, Off / Original (port_extras.h's no_police) */
@@ -70,7 +71,7 @@ enum {
 };
 /* port: the screen is a hub (levels, as Controls Setup): five sub-screens and three actions. EXTRAS_SCREEN says which row is on which
  * sub-screen, in the order it shows them; the three actions (log folder, Star us, Restore profile defaults) are the hub's own. */
-enum { EXTRAS_SCREENS = 5, EXTRAS_HUB_ACTIONS = 3, EXTRAS_HUB_ROWS = EXTRAS_SCREENS + EXTRAS_HUB_ACTIONS, EXTRAS_SCREEN_MAX = 8 };
+enum { EXTRAS_SCREENS = 5, EXTRAS_HUB_ACTIONS = 3, EXTRAS_HUB_ROWS = EXTRAS_SCREENS + EXTRAS_HUB_ACTIONS, EXTRAS_SCREEN_MAX = 9 };
 enum { SCREEN_CHEATS = 0, SCREEN_UNLOCKS, SCREEN_DRIVING, SCREEN_RACE, SCREEN_MISC };
 typedef struct ExtrasScreen {
     const char *name;

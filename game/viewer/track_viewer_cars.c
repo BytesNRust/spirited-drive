@@ -299,18 +299,11 @@ static int rival_paint_choice(uint32_t paint_seed, int slot, int car, int player
 static uint8_t race_paint[RACE_PLAYERS];   /* port (replay colours): the paint each slot wears this race, written with its replay (drive_replay_set_paints) */
 static ReplayLook race_look[RACE_PLAYERS];  /* port (dep59 step 3): the skin and paint each slot's added car wears, written with its Replay.rpx */
 
-/* port (dep59 step 3): `slot`'s added car `car`'s skin and paint: the replay's when it recorded them, else the player's pick or a rival's
- * as it comes; kept for the replay this race writes */
-static void slot_skin(int slot, int car, int is_player)
+/* port (dep59 step 3): `slot`'s added car `car`'s skin and paint: `recorded` when not NULL, else the player's pick or a rival's as it comes; kept for the replay this race writes */
+static void slot_skin(int slot, int car, int is_player, const CarLook *recorded)
 {
-    CarLook recorded;
-    const int replayed = replay_of != NULL && replay_of->looks_known && slot < RACE_PLAYERS;
-    if (replayed) {
-        snprintf(recorded.skin, sizeof recorded.skin, "%s", replay_of->looks[slot].skin);
-        snprintf(recorded.paint, sizeof recorded.paint, "%s", replay_of->looks[slot].paint);
-    }
     memset(&drive_cars.skin[slot], 0, sizeof drive_cars.skin[slot]);
-    if (drive_skin_look(car, is_player, replayed ? &recorded : NULL, &drive_cars.skin[slot])) {
+    if (drive_skin_look(car, is_player, recorded, &drive_cars.skin[slot])) {
         drive_cars.livery[slot] = 0;
         drive_cars.paint_on[slot] = drive_cars.skin[slot].paint_on;
         memcpy(drive_cars.paint[slot], drive_cars.skin[slot].rgb, 3);
@@ -320,6 +313,27 @@ static void slot_skin(int slot, int car, int is_player)
     snprintf(race_look[slot].skin, sizeof race_look[slot].skin, "%s", drive_cars.skin[slot].worn.skin);
     snprintf(race_look[slot].paint, sizeof race_look[slot].paint, "%s", drive_cars.skin[slot].worn.paint);
     drive_replay_set_looks(race_look);
+}
+
+/* a paint a file or another machine named for `car`, as this machine can show it (car_paint_replayed) */
+static int saved_paint(int saved, int car)
+{
+    uint16_t swatch[2];
+    const int second = drive_cars.psx_dir[0] != '\0' && car >= 0 && car < CAR_PAINT_MODELS && drive_livery_swatch(drive_cars.psx_dir, car_model_names[car], swatch);
+    return car_paint_replayed(saved, car, second);
+}
+
+/* `slot`, which drives `car`, in `paint`: what its textures are then made with (drive_load_textures) */
+static void slot_wears(int slot, int car, int paint)
+{
+    drive_cars.model[slot] = car;
+    drive_cars.livery[slot] = paint == PAINT_SECOND;
+    drive_cars.fixed_black[slot] = 1;
+    drive_cars.paint_on[slot] = 0;
+    if (paint >= PAINT_CATALOGUE && car_paint(car, paint - PAINT_CATALOGUE) != NULL) {
+        memcpy(drive_cars.paint[slot], car_paint(car, paint - PAINT_CATALOGUE)->rgb, 3);
+        drive_cars.paint_on[slot] = 1;
+    }
 }
 
 /* the colours of `slot`, which drives `car` (a race model, car_model_names' order). In a replay whose file recorded them they are the race's own: the seed a stage set keeps, the player's choice
@@ -332,33 +346,57 @@ void slot_colours(int slot, int car)
     if (is_player) {
         paint = drive_cars.colours.player_paint;
     } else if (shared && slot < drive_cars.colours.humans && slot < 8 && drive_cars.colours.paint[slot] != 0xff) {   /* port (online): a human's own pick, as its machine sent it */
-        uint16_t swatch[2];
-        const int second = drive_cars.psx_dir[0] != '\0' && car >= 0 && car < CAR_PAINT_MODELS && drive_livery_swatch(drive_cars.psx_dir, car_model_names[car], swatch);
-        paint = car_paint_replayed(drive_cars.colours.paint[slot], car, second);
+        paint = saved_paint(drive_cars.colours.paint[slot], car);
     } else {   /* a rival: the race's draw; in a link game the one car it must differ from is the host's, the same on every machine */
         paint = rival_paint_choice(drive_cars.colours.seed, slot, car, shared ? drive_cars.colours.host_car : drive_cars.colours.player_car,
                                    shared ? drive_cars.colours.host_paint : drive_cars.colours.player_paint, drive_cars.psx_dir);
     }
     if (replay_of != NULL && replay_of->paint_known && slot < RACE_PLAYERS) {
-        uint16_t swatch[2];
-        const int second = drive_cars.psx_dir[0] != '\0' && car >= 0 && car < CAR_PAINT_MODELS && drive_livery_swatch(drive_cars.psx_dir, car_model_names[car], swatch);
-        const int saved = car_paint_replayed(replay_of->paint[slot], car, second);
+        const int saved = saved_paint(replay_of->paint[slot], car);
         if (saved >= 0) paint = saved;
     }
     if (slot < RACE_PLAYERS) {
         race_paint[slot] = (uint8_t)paint;
         drive_replay_set_paints(race_paint);
     }
-    drive_cars.model[slot] = car;
-    drive_cars.livery[slot] = paint == PAINT_SECOND;
-    drive_cars.fixed_black[slot] = 1;
-    drive_cars.paint_on[slot] = 0;
-    if (paint >= PAINT_CATALOGUE && car_paint(car, paint - PAINT_CATALOGUE) != NULL) {
-        memcpy(drive_cars.paint[slot], car_paint(car, paint - PAINT_CATALOGUE)->rgb, 3);
-        drive_cars.paint_on[slot] = 1;
+    slot_wears(slot, car, paint);
+    CarLook recorded;
+    const int replayed = replay_of != NULL && replay_of->looks_known && slot < RACE_PLAYERS;
+    if (replayed) {
+        snprintf(recorded.skin, sizeof recorded.skin, "%s", replay_of->looks[slot].skin);
+        snprintf(recorded.paint, sizeof recorded.paint, "%s", replay_of->looks[slot].paint);
     }
-    slot_skin(slot, car, is_player);   /* port (dep59): an added car's skin and paint */
+    slot_skin(slot, car, is_player, replayed ? &recorded : NULL);   /* port (dep59): an added car's skin and paint */
     port_log_detail("car colours: slot %d (car %d) takes paint %d%s\n", slot, car, paint, is_player ? " (the player's)" : "");
+}
+
+/* the player's choice for `car` (the car showcase's Color box), its own colour when the files or the table no longer have it */
+static int chosen_paint(const PortExtras *extras, int car)
+{
+    const int paint = car >= 0 && car < CAR_PAINT_SLOTS ? extras->car_paint[car] : PAINT_OWN;
+    return (paint == PAINT_SECOND && drive_cars.psx_dir[0] == '\0') || paint >= PAINT_CATALOGUE + car_paint_count(car) ? PAINT_OWN : paint;
+}
+
+int slot_worn(int slot, CarLook *look)
+{
+    memset(look, 0, sizeof *look);
+    if (!drive_cars.colours.on || slot < 0 || slot >= RACE_PLAYERS) return REPLAY_PAINT_NONE;
+    *look = drive_cars.skin[slot].worn;
+    return race_paint[slot];
+}
+
+void ghost_colours(int slot, int car, int paint, const CarLook *look)
+{
+    if (!drive_cars.colours.on || car < 0 || car >= CAR_MODELS) return;
+    const int recorded = paint != REPLAY_PAINT_NONE;
+    int wears = recorded ? saved_paint(paint, car) : -1;
+    if (wears < 0) {
+        const PortExtras extras = race_extras();
+        wears = chosen_paint(&extras, car);
+    }
+    slot_wears(slot, car, wears);
+    slot_skin(slot, car, 1, recorded ? look : NULL);
+    port_log_detail("car colours: slot %d (car %d) takes paint %d (the ghost's%s)\n", slot, car, wears, recorded ? "" : ", as the player's now");
 }
 
 void rival_liveries(const RaceField *field, int player, const char *track, int replay)
@@ -387,9 +425,7 @@ void rival_liveries(const RaceField *field, int player, const char *track, int r
     port_log_detail("car colours: flag %d, psx_dir \"%s\"\n", extras.extra_liveries, settings.psx_dir);
     if (!extras.extra_liveries) return;
     const int player_car = field->entries[player].car;
-    int player_paint = player_car >= 0 && player_car < CAR_PAINT_SLOTS ? extras.car_paint[player_car] : PAINT_OWN;
-    if ((player_paint == PAINT_SECOND && settings.psx_dir[0] == '\0') || player_paint >= PAINT_CATALOGUE + car_paint_count(player_car))
-        player_paint = PAINT_OWN;   /* a choice the files or the table no longer have */
+    const int player_paint = chosen_paint(&extras, player_car);
     drive_cars.colours.traffic_seed = field->seed;   /* the race's own: a replay recorded it, a link race shares it */
     drive_cars.colours.on = 1, drive_cars.colours.seed = paint_seed, drive_cars.colours.player_slot = player;
     drive_cars.colours.player_car = player_car, drive_cars.colours.player_paint = player_paint, drive_cars.colours.racers = field->racers;

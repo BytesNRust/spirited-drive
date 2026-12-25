@@ -1,5 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /* The time-trial ghost's laps and file (game/race/ghost.c), on a made-up drive. */
+#include "formats/crc32.h"
 #include "race/ghost.h"
 #include "test.h"
 
@@ -130,6 +131,9 @@ static void the_file_gives_back_the_lap_and_refuses_anything_else(void)
     for (int i = 0; i < 9; i++) two[1].matrix[i] = i % 2 != 0 ? -0x10000 : 0x8000;
     g.lap.samples = two, g.lap.count = 2, g.lap.time = 4, g.lap.split[0] = 1, g.lap.split[4] = 4;
     g.lap.number = 2, g.replay_sum = 0xabcd1234u;
+    g.paint = 7;
+    snprintf(g.look_skin, sizeof g.look_skin, "sixteen-letters-");
+    snprintf(g.look_paint, sizeof g.look_paint, "Twenty-four letters long");
     size_t n = 0;
     uint8_t *f = ghost_file_write(&g, &n);
     CHECK(f != NULL);
@@ -142,6 +146,9 @@ static void the_file_gives_back_the_lap_and_refuses_anything_else(void)
     CHECK_EQ_INT(back.lap.split[4], 4);
     CHECK_EQ_INT(back.lap.number, 2);
     CHECK(back.replay_sum == 0xabcd1234u);
+    CHECK_EQ_INT(back.paint, 7);
+    CHECK(strcmp(back.look_skin, "sixteen-letters-") == 0);
+    CHECK(strcmp(back.look_paint, "Twenty-four letters long") == 0);
     CHECK_EQ_INT(back.lap.samples[0].node, two[0].node);
     CHECK_EQ_INT(back.lap.samples[0].steer, two[0].steer);
     CHECK_EQ_INT(back.lap.samples[0].brake, two[0].brake);
@@ -160,6 +167,40 @@ static void the_file_gives_back_the_lap_and_refuses_anything_else(void)
     free(f);
 }
 
+static void put_le32(uint8_t *p, uint32_t v)
+{
+    for (int k = 0; k < 4; k++) p[k] = (uint8_t)(v >> (8 * k));
+}
+
+/* 0.20.0's file (version 1) ends its head at the samples' count, with no colour after it: it still loads, and says it knows none */
+static void a_file_from_before_the_colours_still_loads(void)
+{
+    enum { OLD_HEAD = 112, SAMPLE = 37 };
+    uint8_t f[OLD_HEAD + SAMPLE + 4];
+    memset(f, 0, sizeof f);
+    memcpy(f, "TGHO", 4);
+    put_le32(f + 4, 1), put_le32(f + 8, 0xCAFE);
+    memcpy(f + 12, "RX7", 3), memcpy(f + 44, "0.20.0", 6);
+    put_le32(f + 80, 2), put_le32(f + 84, 1234);    /* the lap's number and time */
+    put_le32(f + 108, 1);                           /* one sample */
+    put_le32(f + OLD_HEAD, 0x50000);
+    put_le32(f + sizeof f - 4, crc32_update(0, f, sizeof f - 4));
+    GhostFile back;
+    CHECK_EQ_INT(ghost_file_read(f, sizeof f, 0xCAFE, &back), 1);
+    CHECK(strcmp(back.car, "RX7") == 0);
+    CHECK_EQ_INT(back.lap.time, 1234);
+    CHECK_EQ_INT(back.lap.count, 1);
+    if (back.lap.count == 1) CHECK_EQ_INT(back.lap.samples[0].x, 0x50000);
+    CHECK_EQ_INT(back.paint, GHOST_PAINT_NONE);
+    CHECK(back.look_skin[0] == '\0' && back.look_paint[0] == '\0');
+    ghost_lap_free(&back.lap);
+
+    put_le32(f + 4, 3);     /* a later version's: not ours to read */
+    put_le32(f + sizeof f - 4, crc32_update(0, f, sizeof f - 4));
+    CHECK_EQ_INT(ghost_file_read(f, sizeof f, 0xCAFE, &back), 0);
+    CHECK_EQ_INT(back.paint, GHOST_PAINT_NONE);
+}
+
 int main(void)
 {
     the_best_lap_is_played_back_where_it_was_driven();
@@ -168,5 +209,6 @@ int main(void)
     the_rival_is_the_ghost_from_the_lap_it_is_driven_against();
     a_ghost_on_the_car_is_too_near_to_draw();
     the_file_gives_back_the_lap_and_refuses_anything_else();
+    a_file_from_before_the_colours_still_loads();
     return TEST_REPORT();
 }

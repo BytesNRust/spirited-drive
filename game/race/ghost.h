@@ -12,7 +12,9 @@ enum {
     GHOST_STEP_TICKS = 2,               /* race ticks a sim step, so a sample */
     GHOST_SAMPLES_MOST = 30 * 60 * 16,  /* a lap longer than 16 minutes is not kept */
     GHOST_STEM = 32,
-    GHOST_BUILD = 32
+    GHOST_BUILD = 32,
+    GHOST_LOOK = 32,
+    GHOST_PAINT_NONE = 0xff             /* the file does not say: another version's, or driven with Car Colours off */
 };
 
 /* The car as one step left it. */
@@ -36,6 +38,9 @@ typedef struct GhostFile {
     uint32_t track_sum;             /* of the track's own file: another track's ghost is not this one's */
     char car[GHOST_STEM];           /* the car's file stem */
     char build[GHOST_BUILD];        /* the game's version that drove it */
+    uint8_t paint;                  /* what the car wore: its paint's number (car_paint.h), GHOST_PAINT_NONE */
+    char look_skin[GHOST_LOOK];     /* and an added car's skin and paint by name (car_looks.h), "" as it comes */
+    char look_paint[GHOST_LOOK];
     uint32_t replay_sum;            /* of the race's replay kept beside the file, 0 with none */
     GhostLap lap;                   /* count 0: none */
 } GhostFile;
@@ -71,7 +76,8 @@ int ghost_run_rival(const GhostRun *r, int32_t *rival_ticks, int32_t size);
 /* The file's bytes (free()), NULL with no lap or no memory. */
 uint8_t *ghost_file_write(const GhostFile *g, size_t *size);
 
-/* Reads a file written for the track of `track_sum`; 0, and *out empty, for anything else: damaged, cut, another format or another track. */
+/* Reads a file written for the track of `track_sum`; 0, and *out empty, for anything else: damaged, cut, another format or another track.
+ * A version 1 file (0.20.0) has no colours: paint GHOST_PAINT_NONE. */
 int ghost_file_read(const uint8_t *bytes, size_t size, uint32_t track_sum, GhostFile *out);
 
 #endif
