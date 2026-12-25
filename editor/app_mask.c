@@ -13,7 +13,6 @@
 #include <sys/stat.h>
 #include <unistd.h>
 
-#include <SDL3/SDL_timer.h>
 
 static void masks_path(const App *a, const char *file, char *out, size_t cap)
 {
@@ -215,8 +214,7 @@ int app_mask_watch(App *a, double now)
     for (int i = 0; i < l->n; i++) masks_path(a, m->tex[i].file, l->path[i], sizeof l->path[i]);
     if (!app_job_start(&l->job, look_work, l)) look_work(l);
     /* a quick disk answers before the frame is drawn */
-    for (int ms = 0; ms < 100 && app_job_running(&l->job); ms += 2) SDL_Delay(2);
-    return app_job_running(&l->job) ? 0 : look_take(a);
+    return app_job_running_after(&l->job, 100) ? 0 : look_take(a);
 }
 
 /* a car's history is the card's steps (edit_seq.h): Undo and Redo walk them */

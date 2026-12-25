@@ -22,6 +22,9 @@ typedef struct {
 int app_job_start(AppJob *job, void (*work)(void *arg), void *arg);
 /* every frame: 1 while it runs; 0 once it has ended (joined then), or when none was started */
 int app_job_running(AppJob *job);
+/* gives a running one up to `ms` of the clock to end (a quick disk answers before the frame is drawn): 1 while it still runs, as app_job_running. The clock, not
+ * a count of short sleeps: a system that stretches its timers (a busy or throttled Mac) makes each sleep many times longer */
+int app_job_running_after(AppJob *job, int ms);
 /* waits for a running one to end */
 void app_job_wait(AppJob *job);
 /* a test's slow disk (TNFS_JOB_SLOW_MS): what a long step calls, so a test sees the window go on drawing meanwhile */

@@ -6,7 +6,6 @@
 #include "tweak.h"
 #include "library.h"
 
-#include <SDL3/SDL_timer.h>
 
 #include <stdio.h>
 #include <string.h>
@@ -365,8 +364,7 @@ void app_tweak_refresh_start(App *a)
         return;
     }
     a->zip_ask = APP_ZIP_REFRESHING;
-    for (int ms = 0; ms < 100 && app_job_running(&a->zip_job); ms += 2) SDL_Delay(2);
-    if (!app_job_running(&a->zip_job)) a->zip_ask = APP_ZIP_NONE;
+    if (!app_job_running_after(&a->zip_job, 100)) a->zip_ask = APP_ZIP_NONE;
 }
 
 static void check_work(void *arg)

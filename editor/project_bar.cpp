@@ -13,7 +13,6 @@ extern "C" {
 #include "imgui.h"
 #include "imgui_internal.h"   // BeginViewportSideBar
 
-#include <SDL3/SDL_timer.h>
 
 #include <stdio.h>
 #include <string.h>
@@ -117,7 +116,7 @@ const LibraryRow *open_row(const App *a)
         read.pending = true;
         running = app_job_start(&read.job, row_work, &read) != 0;
         if (!running) row_work(&read);   // no thread: here and now
-        for (int ms = 0; running && ms < 100; ms += 2) SDL_Delay(2), running = app_job_running(&read.job) != 0;   // a local disk answers in the same frame
+        if (running) running = app_job_running_after(&read.job, 100) != 0;   // a local disk answers in the same frame
     }
     if (!running && read.pending) {
         read.pending = false;
