@@ -427,6 +427,7 @@ typedef struct App {
     int scenery_frame;                 /* the last frame the Scenery panel was drawn (a click on the plan places only then) */
     struct TrackTexSet *scenery_art;   /* the art's pictures, and whose they are */
     char scenery_art_path[APP_PATH];
+    int scenery_art_serial;   /* one more when the art's pictures are written: their thumbnails are made again */
     int scenery_picture_count;
     Trace trace;
     View view;

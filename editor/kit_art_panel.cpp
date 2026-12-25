@@ -14,8 +14,14 @@ const char *const PANEL_KIT_ART = "Pictures";
 
 namespace {
 
+enum { TRACK_ART_PART = 2 };   // formats/track_kit_paths.h: art/day-english
+
 void pickers(App *a, int *stage, int *part)
 {
+    if (a->kind == APP_KIND_TRACK) {   // a track made from scratch: one road, one bank of pictures, nothing to pick
+        *stage = 1, *part = TRACK_ART_PART;
+        return;
+    }
     int parts[KIT_ART_BANKS];
     const int stages = kit_art_stages(a->dir);
     char label[32];
@@ -82,7 +88,7 @@ void change(App *a)
     ui_probe("kit_art_add");
     ImGui::SameLine();
     const bool road = a->kart.sel >= 0 && a->kart.sel < a->kart.art.count && strncmp(a->kart.art.item[a->kart.sel].name, "c0/", 3) == 0;
-    ImGui::BeginDisabled(!road);
+    ImGui::BeginDisabled(!road || a->kind == APP_KIND_TRACK);   // a track made from scratch cannot name a new road texture yet
     if (ImGui::Button("Add road texture")) app_kit_art_add_road(a);
     ui_probe("kit_art_add_road");
     ImGui::EndDisabled();
@@ -102,10 +108,12 @@ void change(App *a)
     if (ImGui::Button("Resize")) app_kit_art_set(a, a->tex_png[0] != '\0', a->kart.new_w, a->kart.new_h);
     ui_probe("kit_art_resize");
     ImGui::EndDisabled();
-    ImGui::SameLine();
-    bool all = a->kart.all_banks != 0;
-    if (ImGui::Checkbox("In every bank", &all)) a->kart.all_banks = all ? 1 : 0;
-    ui_probe("kit_art_all_banks");
+    if (a->kind != APP_KIND_TRACK) {
+        ImGui::SameLine();
+        bool all = a->kart.all_banks != 0;
+        if (ImGui::Checkbox("In every bank", &all)) a->kart.all_banks = all ? 1 : 0;
+        ui_probe("kit_art_all_banks");
+    }
     ImGui::SameLine();
     help_marker("Replace puts your PNG in at the picture's size; Resize changes the size, with your PNG when the box has one. The colours are the nearest of the picture's "
                 "palette, and Revert puts the original back. In every bank makes Replace and Resize take the same picture of every bank of the stage (day, dusk, mirror, rally), "
@@ -155,7 +163,8 @@ void kit_art_panel(App *a, ImTextureID picture)
         ImGui::SameLine();
         ImGui::Text("%d changed", a->kart.art.changed);
         ImGui::SameLine();
-        help_marker("The pictures are PNG files in the project's stage folders, one bank for each time of day and variant. Keep their colours; change a size with Resize, not by painting: "
+        help_marker(a->kind == APP_KIND_TRACK ? "The pictures of the track, PNG files in the project (stage1/art). Keep their colours; change a size with Resize, not by painting. Add puts your PNG in as a new roadside picture "
+                    "that the Scenery step's objects can show; Revert takes it out. Drive and Deliver > Zip put them in the track." : "The pictures are PNG files in the project's stage folders, one bank for each time of day and variant. Keep their colours; change a size with Resize, not by painting: "
                     "Drive and Deliver > Zip put them in the track.");
         list(a);
         ImGui::SameLine();

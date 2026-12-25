@@ -136,13 +136,13 @@ TrackTexSet *track_tex_open(const char *cd, const char *track, char *why, size_t
     return track_tex_open_fam(path, why, why_cap);
 }
 
-TrackTexSet *track_tex_open_fam(const char *path, char *why, size_t why_cap)
+/* takes `fam`; `path` names it in a refusal */
+static TrackTexSet *open_bytes(uint8_t *fam, size_t size, const char *path, char *why, size_t why_cap)
 {
     TrackTexSet *s = calloc(1, sizeof *s);
-    size_t size = 0;
     Chunk root, terrain;
-    if (s == NULL) return fail(why, why_cap, "out of memory", path), NULL;
-    s->fam = slurp(path, &size);
+    if (s == NULL) return fail(why, why_cap, "out of memory", path), free(fam), NULL;
+    s->fam = fam;
     if (s->fam == NULL) return fail(why, why_cap, "cannot read the game's track file", path), free(s), NULL;
     if (chunk_open(&root, s->fam, size) != CHUNK_OK || chunk_child(&root, FAM_CHILD_TERRAIN, &terrain) != CHUNK_OK || terrain.kind != CHUNK_KIND_HEADER || !load_slots(s, &terrain)) {
         fail(why, why_cap, "the game's track file has no textures this reader knows", path);
@@ -152,6 +152,15 @@ TrackTexSet *track_tex_open_fam(const char *path, char *why, size_t why_cap)
     load_scenery(s, &root);
     return s;
 }
+
+TrackTexSet *track_tex_open_fam(const char *path, char *why, size_t why_cap)
+{
+    size_t size = 0;
+    uint8_t *fam = slurp(path, &size);
+    return open_bytes(fam, size, path, why, why_cap);
+}
+
+TrackTexSet *track_tex_open_bytes(uint8_t *fam, size_t size, char *why, size_t why_cap) { return open_bytes(fam, size, "the track's art", why, why_cap); }
 
 void track_tex_close(TrackTexSet *set)
 {

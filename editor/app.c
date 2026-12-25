@@ -40,14 +40,21 @@ static void folder_name(const char *dir, char *out, size_t cap)
     out[len] = '\0';
 }
 
-static void drop_road(App *a)
+/* The picture and mask panels' data: the project's, not the road's, so a road made again keeps the list and what is chosen in it */
+static void drop_art(App *a)
 {
     free(a->tmask_rgba);
+    a->tmask_rgba = NULL;
     kit_art_free(&a->kart.art);
     free(a->kart.sizes);
     a->kart.sizes = NULL, a->kart.size_count = a->kart.sizes_read = 0;
     free(a->kart.rgba);
     a->kart.rgba = NULL;
+    a->kart.scanned = 0;
+}
+
+static void drop_road(App *a)
+{
     free(a->kit_plan);
     a->kit_plan = NULL;
     if (a->kit_scenery != NULL) kit_scenery_close(a->kit_scenery);
@@ -56,7 +63,6 @@ static void drop_road(App *a)
     if (a->kit_road != NULL) kit_road_history_free(a->kit_road);
     free(a->kit_road);
     a->kit_road = NULL;
-    a->kart.scanned = 0;
     free(a->nodes);
     free(a->flags);
     free(a->node_class);
@@ -261,6 +267,7 @@ void app_free(App *a)
     free(a->trace.points);
     free(a->trace.keys);
     free(a->trace.scenery);
+    drop_art(a);
     drop_road(a);
     a->trace.points = NULL;
     a->trace.keys = NULL;

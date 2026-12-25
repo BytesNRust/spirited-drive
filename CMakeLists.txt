@@ -2003,6 +2003,7 @@ if(NOT EMSCRIPTEN)
     add_test(NAME editor_import_card COMMAND sh ${CMAKE_SOURCE_DIR}/tests/editor_import_card.sh $<TARGET_FILE:tnfs-track-editor> $<TARGET_FILE:test_editor_aw6_import> ${CMAKE_SOURCE_DIR})   # the Card of an imported track: name, description and times of day typed, saved and built
     add_test(NAME editor_project_steps COMMAND sh ${CMAKE_SOURCE_DIR}/tests/editor_project_steps.sh $<TARGET_FILE:tnfs-track-editor> ${CMAKE_SOURCE_DIR})   # the project bar under the menu bar: Undo and Redo with their reasons, the Deliver menu
     add_test(NAME editor_scenery_window COMMAND sh ${CMAKE_SOURCE_DIR}/tests/editor_scenery_window.sh $<TARGET_FILE:tnfs-track-editor>)   # the window's path of the objects beside the road
+    add_test(NAME editor_own_pictures COMMAND sh ${CMAKE_SOURCE_DIR}/tests/editor_own_pictures.sh $<TARGET_FILE:tnfs-track-editor>)   # a from-scratch track's Pictures tab
         add_test(NAME editor_status_bar COMMAND sh ${CMAKE_SOURCE_DIR}/tests/editor_status_bar.sh $<TARGET_FILE:tnfs-track-editor>)   # the status bar in the user's flows: messages, a job running, a stall
         add_test(NAME editor_library_retouch_ui COMMAND sh ${CMAKE_SOURCE_DIR}/tests/editor_library_retouch.sh $<TARGET_FILE:tnfs-track-editor> ${CMAKE_SOURCE_DIR} $<TARGET_FILE:make_fake_tri>)   # one row for a Retouch and its working copy
         add_test(NAME editor_library_filter COMMAND sh ${CMAKE_SOURCE_DIR}/tests/editor_library_filter.sh $<TARGET_FILE:tnfs-track-editor>)   # the Library's Origin filter

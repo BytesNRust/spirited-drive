@@ -1,6 +1,7 @@
 /* See app.h: whole clones of a CD track, kept as track kits (track_kit_project.h). */
 #include "app.h"
 #include "aw6_import.h"
+#include "build.h"
 
 #include "formats/mod_ini.h"
 #include "formats/png.h"
@@ -8,6 +9,7 @@
 #include "formats/validate.h"
 #include "kit_art.h"
 #include "kit_reshape.h"
+#include "project_art.h"
 #include "studio/car_kit.h"
 #include "studio/fsio.h"
 #include "studio/track_kit.h"
@@ -493,6 +495,26 @@ int app_kit_sky_back(App *a)
     return 1;
 }
 
+/* the path of an own track's art=; 0 when it has none */
+static int own_art(const App *a, char *out, size_t cap)
+{
+    if (a->project.art[0] == '\0') return 0;
+    if (a->project.art[0] == '/') return snprintf(out, cap, "%s", a->project.art) < (int)cap;
+    return snprintf(out, cap, "%s/%s", a->dir, a->project.art) < (int)cap;
+}
+
+/* an own track's pictures were written: what shows them reads them again */
+static void pictures_changed(App *a)
+{
+    library_changed();
+    if (a->kind != APP_KIND_TRACK) return;
+    a->scenery_art_path[0] = '\0';
+    a->scenery_art_serial++;
+    char why[200] = "";
+    a->live_art_count = build_scenery_pictures(&a->project, a->dir, a->live_art, TRACK_SCENERY_PICTURES_MAX, why, sizeof why);
+    if (a->live_art_count < 0) a->live_art_count = 0;
+}
+
 int app_kit_art_show(App *a, int stage, int part)
 {
     char why[200] = "";
@@ -501,6 +523,13 @@ int app_kit_art_show(App *a, int stage, int part)
     png_free(a->kart.rgba);
     a->kart.rgba = NULL;
     a->kart.stage = stage, a->kart.part = part, a->kart.sel = -1, a->kart.scanned = 1;   /* scanned even when it fails: not again at each frame */
+    if (a->kind == APP_KIND_TRACK) {   /* a track made from scratch: its art= unpacked in the project first */
+        char art[APP_PATH];
+        if (!own_art(a, art, sizeof art) || !project_art_unpack(a->dir, art, why, sizeof why)) {
+            snprintf(a->status, sizeof a->status, "pictures: %s", why);
+            return 0;
+        }
+    }
     if (kit_art_scan(a->dir, stage, part, &a->kart.art, why, sizeof why)) return 1;
     snprintf(a->status, sizeof a->status, "pictures: %s", why);
     return 0;
@@ -575,11 +604,19 @@ int app_kit_art_revert(App *a)
     const int added = a->kart.art.item[i].added;
     char name[KIT_ART_NAME];
     snprintf(name, sizeof name, "%s", a->kart.art.item[i].name);
+    if (added && a->kind == APP_KIND_TRACK && strncmp(name, "c1/c", 4) == 0) {   /* an own track's objects name the picture by its bank */
+        const int picture = atoi(name + 4);
+        for (int k = 0; k < a->trace.scenery_count; ++k)
+            if (a->trace.scenery[k].picture == picture) {
+                snprintf(a->status, sizeof a->status, "revert: object %d shows this picture: remove it first", k + 1);
+                return 0;
+            }
+    }
     if (!kit_art_revert(a->dir, a->kart.stage, a->kart.part, name, why, sizeof why)) {
         snprintf(a->status, sizeof a->status, "revert: %s", why);
         return 0;
     }
-    library_changed();
+    pictures_changed(a);
     if (added) {   /* it is gone from the list: read the bank again */
         a->kart.scanned = 0;
         app_kit_art_show(a, a->kart.stage, a->kart.part);
@@ -609,7 +646,7 @@ int app_kit_art_set(App *a, int png, int w, int h)
         snprintf(a->status, sizeof a->status, "picture: %s", why);
         return 0;
     }
-    library_changed();
+    pictures_changed(a);
     app_kit_art_reread(a);
     if (banks > 1) snprintf(a->status, sizeof a->status, "%s is %d x %d in %d banks", name, a->kart.w, a->kart.h, banks);
     else snprintf(a->status, sizeof a->status, "%s is %d x %d", name, a->kart.w, a->kart.h);
@@ -625,6 +662,7 @@ int app_kit_art_add(App *a)
         snprintf(a->status, sizeof a->status, "add: %s", why);
         return 0;
     }
+    pictures_changed(a);
     a->kart.scanned = 0;
     app_kit_art_show(a, a->kart.stage, a->kart.part);
     plan_reread(a);
@@ -636,7 +674,8 @@ int app_kit_art_add(App *a)
         const size_t n = strlen(p->name), e = strlen(end);
         if (p->added && (strncmp(p->name, folder, strlen(folder)) == 0 || (n > e && strcmp(p->name + n - e, end) == 0))) app_kit_art_pick(a, i);
     }
-    snprintf(a->status, sizeof a->status, "added: texture %d, object kind %d", id, kind);
+    if (kind < 0) snprintf(a->status, sizeof a->status, "added: roadside picture %d", id + 1);
+    else snprintf(a->status, sizeof a->status, "added: texture %d, object kind %d", id, kind);
     return 1;
 }
 
