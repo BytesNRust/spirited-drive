@@ -1,0 +1,132 @@
+/* SPDX-License-Identifier: GPL-3.0-or-later */
+#include "formats/wide_dash.h"
+
+#include "formats/fsh.h"
+#include "formats/png.h"
+
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+enum { SCREEN_W = 640, SCREEN_H = 480, SEE_THROUGH = 0xff };
+/* the join, as tools/dash_wide_art.py makes it: columns at each side, the rows over the car's screen (under the HUD's bars) whole
+ * and the rows fading under them */
+enum { BAND = 40, BAND_ROOF = 32, BAND_TOP = 2, MIRROR_X = 960, MIRROR_W = 180 };
+
+/* the entry `name` of the bank, of type `type` */
+static int entry_of(const Fsh *fsh, const char *name, FshEntry *out)
+{
+    uint32_t at = 0;
+    return fsh_find(fsh, name, &at) == FSH_OK && fsh_entry(fsh, at, out) == FSH_OK;
+}
+
+int wide_dash_template(const uint8_t *fsh, size_t len, uint8_t **png, size_t *png_len, ExchangeError *err)
+{
+    Fsh bank;
+    FshEntry screen, colours;
+    uint8_t palette[768];
+    if (fsh_open(&bank, fsh, len) != FSH_OK || !entry_of(&bank, "dash", &screen) || !entry_of(&bank, "!pal", &colours)
+        || fsh_palette_rgb(&colours, palette) != FSH_OK || screen.type != FSH_TYPE_BITMAP || screen.width != SCREEN_W
+        || screen.height != SCREEN_H || screen.payload_size < (size_t)SCREEN_W * SCREEN_H) {
+        exchange_fail(err, "the car's dashboard bank has no 640 x 480 screen");
+        return 0;
+    }
+    uint8_t *rgba = calloc((size_t)WIDE_DASH_W * WIDE_DASH_H, 4);
+    if (rgba == NULL) {
+        exchange_fail(err, "out of memory");
+        return 0;
+    }
+    for (int y = 0; y < SCREEN_H; y++)
+        for (int x = 0; x < SCREEN_W; x++) {
+            const uint8_t colour = screen.payload[y * SCREEN_W + x];
+            if (colour == SEE_THROUGH) continue;
+            uint8_t *to = rgba + 4 * ((size_t)(y + WIDE_DASH_Y) * WIDE_DASH_W + (size_t)(x + WIDE_DASH_X));
+            memcpy(to, palette + 3 * colour, 3);
+            to[3] = 255;
+        }
+    const int done = png_write_rgba(rgba, WIDE_DASH_W, WIDE_DASH_H, png, png_len) == PNG_OK;
+    free(rgba);
+    if (!done) exchange_fail(err, "out of memory");
+    return done;
+}
+
+/* how much greener than anything else a pixel is: the generated pictures paint the glass flat green */
+static int greenness(const uint8_t *p)
+{
+    return p[1] - (p[0] > p[2] ? p[0] : p[2]);
+}
+
+static void key_green(uint8_t *p)
+{
+    const int green = greenness(p);
+    if (green > 90) {
+        p[3] = 0;
+    } else if (green > 30) {
+        p[3] = (uint8_t)(p[3] * (90 - green) / 60);
+        p[1] = p[0] > p[2] ? p[0] : p[2];
+    }
+}
+
+/* the alpha the picture may keep at (x, y) of the frame's place */
+static int band(int x, int y)
+{
+    if (y < WIDE_DASH_Y + BAND_ROOF) return 255;
+    int most = 255 - 255 * (x - WIDE_DASH_X) / BAND;
+    const int right = 255 - 255 * (WIDE_DASH_X + SCREEN_W - 1 - x) / BAND;
+    const int top = 255 - 255 * (y - WIDE_DASH_Y - BAND_ROOF) / BAND_TOP;
+    if (right > most) most = right;
+    if (top > most) most = top;
+    return most > 0 ? most : 0;
+}
+
+int wide_dash_apply(const uint8_t *png, size_t len, uint8_t **out, size_t *out_len, char mirror[40], ExchangeError *err)
+{
+    mirror[0] = '\0';
+    uint32_t w = 0, h = 0;
+    if (png_size(png, len, &w, &h) != PNG_OK) {
+        exchange_fail(err, "the picture is not a PNG");
+        return 0;
+    }
+    if (w != WIDE_DASH_W || h != WIDE_DASH_H) {
+        exchange_fail(err, "the picture is %u x %u: a wide dashboard picture is %d x %d", w, h, WIDE_DASH_W, WIDE_DASH_H);
+        return 0;
+    }
+    PngImage image = { 0 };
+    const PngResult read = png_read(png, len, &image);
+    const size_t n = (size_t)WIDE_DASH_W * WIDE_DASH_H;
+    uint8_t *rgba = read == PNG_OK ? malloc(4 * n) : NULL;
+    if (rgba == NULL) {
+        exchange_fail(err, "the picture could not be read: %s", read == PNG_OK ? "out of memory" : png_result_str(read));
+        png_free(image.pixels);
+        return 0;
+    }
+    /* an indexed picture (a paint program's own saving) reads as indices: its colours, opaque */
+    for (size_t i = 0; i < n; i++) {
+        if (image.indexed) memcpy(rgba + 4 * i, image.palette + 3 * image.pixels[i], 3), rgba[4 * i + 3] = 255;
+        else memcpy(rgba + 4 * i, image.pixels + 4 * i, 4);
+    }
+    png_free(image.pixels);
+    int generated = 1;
+    for (size_t i = 0; i < n && generated; i++) generated = rgba[4 * i + 3] == 255;
+    if (generated) {
+        for (int y = WIDE_DASH_Y; y < WIDE_DASH_H; y++)
+            if (greenness(rgba + 4 * ((size_t)y * WIDE_DASH_W + MIRROR_X)) > 90) {
+                snprintf(mirror, 40, "mirror=%d %d %d\n", MIRROR_X, y, MIRROR_W);
+                break;
+            }
+        for (size_t i = 0; i < n; i++) key_green(rgba + 4 * i);
+    }
+    for (int y = 0; y < WIDE_DASH_H; y++)
+        for (int x = 0; x < WIDE_DASH_W; x++) {
+            uint8_t *p = rgba + 4 * ((size_t)y * WIDE_DASH_W + (size_t)x);
+            if (y >= WIDE_DASH_Y && x >= WIDE_DASH_X && x < WIDE_DASH_X + SCREEN_W) {
+                const int most = band(x, y);
+                if (p[3] > most) p[3] = (uint8_t)most;
+            }
+            if (p[3] == 0) memset(p, 0, 3);
+        }
+    const int done = png_write_rgba(rgba, WIDE_DASH_W, WIDE_DASH_H, out, out_len) == PNG_OK;
+    free(rgba);
+    if (!done) exchange_fail(err, "out of memory");
+    return done;
+}

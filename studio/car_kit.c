@@ -136,6 +136,11 @@ static int piece_extras(const char *piece, const ModInfo *info, FileSet *out, Ex
     ok = ok && add_tree(piece, rel, out, prefix, err);
     snprintf(rel, sizeof rel, "dash_masks/%s", info->stem), snprintf(prefix, sizeof prefix, "%s/", car_kit_path(CAR_KIT_GEN_DASH_MASKS));
     ok = ok && add_tree(piece, rel, out, prefix, err);
+    snprintf(prefix, sizeof prefix, "%s/", car_kit_path(CAR_KIT_GEN_DASH_WIDE));
+    ok = ok && add_tree(piece, "dash_wide", out, prefix, err);
+    char dash[CAR_PIECE_DASH_FILES][CAR_PIECE_PATH];   /* its own cockpit, as piece_files puts it back */
+    car_piece_dash_paths(info->stem, dash);
+    for (int i = 0; ok && i < CAR_PIECE_DASH_FILES; ++i) ok = add_file(piece, dash[i], out, dash[i], 0, err);
     for (int i = 0; ok && i <= info->photo_count; ++i) {   /* photos=, then photo_small= */
         const char *name = i < info->photo_count ? info->photo[i] : info->photo_small;
         snprintf(rel, sizeof rel, "%s/%s", car_kit_path(CAR_KIT_PHOTOS), name);
@@ -306,6 +311,7 @@ static int piece_files(const char *kit, const ModInfo *info, const CarKitBuilt *
     ok = ok && add_tree(kit, car_kit_path(CAR_KIT_GEN_CAR_MASKS), out, prefix, err);
     snprintf(prefix, sizeof prefix, "dash_masks/%s/", info->stem);
     ok = ok && add_tree(kit, car_kit_path(CAR_KIT_GEN_DASH_MASKS), out, prefix, err);
+    ok = ok && add_tree(kit, car_kit_path(CAR_KIT_GEN_DASH_WIDE), out, "dash_wide/", err);
     /* the car's own cockpit, when the kit has one (`od1 dash`): mod pack refuses half of it */
     char dash[CAR_PIECE_DASH_FILES][CAR_PIECE_PATH];
     car_piece_dash_paths(info->stem, dash);
