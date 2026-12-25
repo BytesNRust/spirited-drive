@@ -40,8 +40,9 @@ uint8_t *track_viewer_read_any(const char *data_root, const char *dir, const cha
 
 /* 004510e8's FAM for the time of day and the variant (track_fam.h) under data_root, its ".fam" as the CD's capitals
  * on a second try; NULL when the CD holds none. */
-static uint8_t *read_fam_named(const char *data_root, const char *name, const TrackFamInputs *look, size_t *size)
+static uint8_t *read_fam_named(const char *data_root, const char *name, const TrackFamInputs *look, int optional, size_t *size)
 {
+    uint8_t *(*const read)(const char *, size_t *) = optional ? platform_read_optional_file : platform_read_file;
     char dir[400], dir_midday[400], path[512];
     snprintf(dir, sizeof dir, "%s/SIMDATA/NTRACKFM", data_root);
     snprintf(dir_midday, sizeof dir_midday, "%s/SIMDATA/%s", data_root, resource_german() ? "GTRACKFM" : "ETRACKFM");
@@ -53,13 +54,13 @@ static uint8_t *read_fam_named(const char *data_root, const char *name, const Tr
     if (getenv("TNFS_TRACE_FAM") != NULL)
         port_log("track_viewer: fam %s (m=%d r=%d both=%d)\n", path, in.variant_m, in.variant_r,
                 in.port_both_variants);
-    uint8_t *data = platform_read_file(path, size);
+    uint8_t *data = read(path, size);
     const size_t n = strlen(path);
     if (data == NULL && n >= 3) {
         for (size_t i = n - 3; i < n; i++) path[i] = (char)toupper((unsigned char)path[i]);
-        data = platform_read_file(path, size);
+        data = read(path, size);
     }
-    if (data == NULL) port_log("track_viewer: no %s\n", path);
+    if (data == NULL && !optional) port_log("track_viewer: no %s\n", path);
     return data;
 }
 
@@ -69,7 +70,7 @@ static uint8_t *read_fam_variant(const char *data_root, const char *name, const 
 {
     TrackFamInputs in = *look;
     in.time_of_day = 1, in.variant_m = variant_m, in.variant_r = variant_r, in.port_both_variants = 0;
-    return read_fam_named(data_root, name, &in, size);
+    return read_fam_named(data_root, name, &in, 0, size);
 }
 
 /* Port guard: a FAM the CD does not hold falls back to the first of NTRACKFM's. */
@@ -87,7 +88,7 @@ static uint8_t *read_fam(const char *data_root, const char *name, const TrackFam
         }
         port_log("track_viewer: no %s, the rally's own FAM\n", moon);
     }
-    uint8_t *data = read_fam_named(data_root, name, look, size);
+    uint8_t *data = read_fam_named(data_root, name, look, 0, size);
     if (data == NULL && (look->variant_m || look->variant_r)) data = read_fam_variant(data_root, name, look, 0, 0, size);   /* port: an added track with no art of its own for the variant (one drawn in Studio) runs on its midday art */
     if (data != NULL) return data;
     static const char *const FAM_SUFFIX[] = { "_T01.FAM", "_M01.FAM", "_R01.FAM", NULL };
@@ -99,7 +100,7 @@ static uint8_t *read_fam(const char *data_root, const char *name, const TrackFam
 int track_viewer_fam_missing(const char *data_root, const char *name, const TrackFamInputs *look)
 {
     size_t size = 0;
-    uint8_t *data = read_fam_named(data_root, name, look, &size);
+    uint8_t *data = read_fam_named(data_root, name, look, 1, &size);   /* a probe: the midday art is there to fall back to */
     platform_free_file(data);
     return data == NULL;
 }
@@ -247,7 +248,7 @@ int track_viewer_pc_sky(const char *data_root, const char *name, TrackInfo *info
     for (size_t i = 0; name[i] != '\0' && i + 1 < sizeof upper; i++) upper[i] = (char)toupper((unsigned char)name[i]);
     snprintf(path, sizeof path, "%s/SIMDATA/NTRACKFM/%s_T01.FAM", data_root, upper);
     size_t size = 0;
-    *file = platform_read_file(path, &size);
+    *file = platform_read_optional_file(path, &size);
     if (*file == NULL) return 0;
     Chunk root, sky_bank;
     Fsh fsh;

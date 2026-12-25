@@ -260,6 +260,25 @@ static uint8_t *read_mod_file(const char *path, size_t *size, bool *refused)
     return data;
 }
 
+/* the file on disk, in any case; NULL with nothing logged when it is not there */
+static uint8_t *load_data(const char *path, size_t *size)
+{
+    uint8_t *data = SDL_LoadFile(path, size);
+    char found[1600];
+    if (data == NULL && path_spelled(path, found, sizeof found)) data = SDL_LoadFile(found, size);   /* in another case: the CD's files, a piece's folder */
+    return data;
+}
+
+uint8_t *platform_read_optional_file(const char *path, size_t *size)
+{
+    if (mods_count > 0) {
+        bool refused;
+        uint8_t *mod = read_mod_file(path, size, &refused);
+        if (mod != NULL || refused) return mod;
+    }
+    return load_data(path, size);
+}
+
 uint8_t *platform_read_file(const char *path, size_t *size)
 {
     if (mods_count > 0) {
@@ -272,9 +291,7 @@ uint8_t *platform_read_file(const char *path, size_t *size)
 
 uint8_t *platform_read_data_file(const char *path, size_t *size)
 {
-    uint8_t *data = SDL_LoadFile(path, size);
-    char found[1600];
-    if (data == NULL && path_spelled(path, found, sizeof found)) data = SDL_LoadFile(found, size);   /* in another case: the CD's files, a piece's folder */
+    uint8_t *data = load_data(path, size);
     if (data == NULL) port_log("platform: cannot read %s: %s\n", path, SDL_GetError());
     return data;
 }
