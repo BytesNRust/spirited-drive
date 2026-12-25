@@ -1,6 +1,8 @@
 /* The choice of a Need for Speed II track's objects. */
 #include "formats/nfs2_pick.h"
 #include "test.h"
+#include <stdlib.h>
+#include <string.h>
 
 /* an upright 2 x 3 m quadrilateral on the x axis, the same turned a quarter, a flat one on the ground, and a box-like pair of faces */
 static float upright[4][3] = { { -1, 0, 0 }, { 1, 0, 0 }, { 1, 3, 0 }, { -1, 3, 0 } };
@@ -164,8 +166,64 @@ static void test_a_wire_is_not_a_landmark(void)
     nfs2_pick_free(&p);
 }
 
+/* an upright 2 x 3 m piece of a house, `polygons` times over, in its own picture: owned, as the reader leaves them */
+static Nfs2Shape piece(int picture, int polygons)
+{
+    Nfs2Shape s = { malloc(sizeof upright), malloc((size_t)polygons * sizeof *s.polygons), 4, polygons };
+    memcpy(s.vertices, upright, sizeof upright);
+    for (int i = 0; i < polygons; ++i) s.polygons[i] = (Nfs2Polygon){ (uint16_t)(picture + i % 2 * 100), NFS2_NO_BACK, { 0, 1, 2, 3 }, 0 };
+    return s;
+}
+
+static Nfs2Objects town_of(const Nfs2Shape *shape, int shapes_count, const Nfs2Placement *at, int count)
+{
+    Nfs2Objects o = { malloc((size_t)shapes_count * sizeof *o.shapes), malloc((size_t)count * sizeof *o.placements), shapes_count, count };
+    memcpy(o.shapes, shape, (size_t)shapes_count * sizeof *o.shapes);
+    memcpy(o.placements, at, (size_t)count * sizeof *o.placements);
+    return o;
+}
+
+/* a house is many pieces, each its own shape: they would take a model each, so neighbours are one */
+static void test_neighbouring_pieces_are_one_model(void)
+{
+    const Nfs2Shape shape[5] = { piece(40, 2), piece(41, 2), piece(42, 2), piece(43, 2), piece(44, 1) };
+    const Nfs2Placement at[] = { { { 20, 1, 0 }, 0 }, { { 28, 2, 4 }, 1 }, { { 120, 0, 0 }, 2 },
+                                 { { 20, 0, 6 }, 3 }, { { 24, 0, 6 }, 3 },   /* one shape twice: a kind of its own already */
+                                 { { 22, 0, 2 }, 4 } };                      /* one upright quadrilateral: a billboard */
+    Nfs2Objects o = town_of(shape, 5, at, 6);
+    ExchangeError err = {{0}};
+    CHECK(nfs2_join(&o, &err));
+    CHECK_EQ_INT(o.placement_count, 5);
+    const Nfs2Shape *house = NULL;
+    for (int i = 0; i < o.placement_count; ++i)
+        if (o.placements[i].position[0] == 20 && o.placements[i].position[2] == 0) house = &o.shapes[o.placements[i].shape];
+    CHECK(house != NULL && house->polygon_count == 4 && house->vertex_count == 8);
+    if (house != NULL && house->vertex_count == 8) {
+        CHECK_EQ_INT(house->polygons[2].texture, 41);
+        const float *v = house->vertices[house->polygons[2].vertex[0]];
+        CHECK(v[0] == 7 && v[1] == 1 && v[2] == 4);   /* where it stood, from the first one's place */
+    }
+    nfs2_objects_free(&o);
+}
+
+/* what the race sorts is 1000 polygons to a model, and a wire shows next to nothing however near */
+static void test_joined_pieces_keep_within_a_model(void)
+{
+    static float wire[4][3] = { { 0, 8, -10 }, { 0.1f, 8, -10 }, { 0.1f, 8, 10 }, { 0, 8, 10 } };
+    Nfs2Shape shape[3] = { piece(50, 600), piece(51, 600), piece(52, 2) };
+    memcpy(shape[2].vertices, wire, sizeof wire);
+    const Nfs2Placement at[] = { { { 20, 0, 0 }, 0 }, { { 24, 0, 0 }, 1 }, { { 22, 0, 0 }, 2 } };
+    Nfs2Objects o = town_of(shape, 3, at, 3);
+    ExchangeError err = {{0}};
+    CHECK(nfs2_join(&o, &err));
+    CHECK_EQ_INT(o.placement_count, 3);
+    nfs2_objects_free(&o);
+}
+
 int main(void)
 {
+    test_neighbouring_pieces_are_one_model();
+    test_joined_pieces_keep_within_a_model();
     test_a_wire_is_not_a_landmark();
     test_what_stands_over_the_road_goes_first();
     test_crossed_trees_are_billboards_by_picture_and_height();
