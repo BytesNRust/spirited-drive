@@ -147,11 +147,6 @@ static void keys_of(const ModInfo *card, TrackPieceSpec *out, Report *r)
     const int ground = word_index(card->ground, GROUNDS, TRACK_KEY_UNSET);
     if (ground < 0) report_add(r, "PIECE.KEYS", 0, "mod.ini: ground=%s is not verge, dirt, sand or grass", card->ground);
     else out->keys.ground = (uint8_t)ground;
-    if (out->kind == TRACK_KIND_CIRCUIT) {
-        if (card->traffic[0] != '\0') report_add(r, "PIECE.KEYS", 0, "mod.ini: traffic=%s: a circuit takes no traffic", card->traffic);
-        if (card->police[0] != '\0') report_add(r, "PIECE.KEYS", 0, "mod.ini: police=%s: a circuit takes no police", card->police);
-        if (card->police_car[0] != '\0') report_add(r, "PIECE.KEYS", 0, "mod.ini: police_car=%s: a circuit takes no police_car", card->police_car);
-    }
 }
 
 int track_piece_spec(const ModInfo *card, TrackPieceSpec *out, Report *r)
@@ -194,7 +189,7 @@ int track_piece_spec(const ModInfo *card, TrackPieceSpec *out, Report *r)
     if (card->times[0] != '\0' && !times_of(card->times, &out->times))
         report_add(r, "PIECE.TIMES", 0, "mod.ini: times=%s is not some of dawn, day, dusk and night, each once", card->times);
     keys_of(card, out, r);
-    if (card->police_car[0] != '\0' && out->kind != TRACK_KIND_CIRCUIT) {
+    if (card->police_car[0] != '\0') {
         if (track_police_list_ok(card->police_car)) snprintf(out->police_car, sizeof out->police_car, "%s", card->police_car);
         else report_add(r, "PIECE.KEYS", 0, "mod.ini: police_car=%s is not the ids of 1 to %d cars, after commas", card->police_car, MOD_INI_POLICE_CARS);
     }

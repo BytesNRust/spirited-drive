@@ -115,6 +115,20 @@ static void test_field_settings(void)
     CHECK_EQ_INT(race_field_settings(&f, TRAFFIC_AMOUNT_NONE, 1, 0), 0);
 }
 
+/* port: a circuit's traffic and police are Restomod's, and never a link race's; a stage's stay as the track says */
+static void test_circuit_field(void)
+{
+    const struct { int circuit, restomod, linked, has; } CASES[] = {
+        { 1, 1, 0, 1 }, { 1, 0, 0, 0 }, { 1, 1, 1, 0 }, { 0, 0, 0, 1 }, { 0, 0, 1, 1 },
+    };
+    for (size_t i = 0; i < sizeof CASES / sizeof CASES[0]; i++) {
+        int traffic = 1, police = 1;
+        race_field_circuit(CASES[i].circuit, CASES[i].restomod, CASES[i].linked, &traffic, &police);
+        CHECK_EQ_INT(traffic, CASES[i].has);
+        CHECK_EQ_INT(police, CASES[i].has);
+    }
+}
+
 /* port (more cars): More fills the head-to-head with ten traffic cars, a track with no traffic stays without, a link race keeps the exe's */
 static void test_more_traffic(void)
 {
@@ -246,6 +260,7 @@ int main(void)
     test_easy();
     test_hard();
     test_field_settings();
+    test_circuit_field();
     test_more_traffic();
     test_field_changes_are_noted();
     test_eased_field_keeps_no_record();

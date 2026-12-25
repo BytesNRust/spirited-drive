@@ -128,6 +128,11 @@ void race_field_counts(RaceField *field, int traffic, int police, uint32_t track
     }
 }
 
+void race_field_circuit(int circuit, int restomod, int linked, int *traffic, int *police)
+{
+    if (circuit && (!restomod || linked)) *traffic = *police = 0;
+}
+
 int race_field_settings(RaceField *field, int traffic_amount, int no_police, int linked)
 {
     field->port_police_note = RECORD_POLICE_ORIGINAL;
