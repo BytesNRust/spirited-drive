@@ -50,5 +50,21 @@ rm -f "$kit/stage1/reshape.tsv"
 run "$short,patience:5,ui-click:kit_road_repeat,status" || fail "Repeat with a full table: $(tail -5 "$work/log")"
 grep -q '998 objects of the repeated stretch did not fit' "$work/log" || fail "the status does not say what did not fit: $(grep '^status' "$work/log")"
 
+# the Layout step: the plan with a handle on a node every 16; a handle dragged reshapes the road between its neighbours; Insert and Remove change the handles only
+rm -f "$kit/stage1/reshape.tsv" "$kit/stage1/points.tsv"
+layout="ui-click:step_Layout,patience:10,ui-click:kit_point_2,patience:5"
+run "$layout,ui-span:kit_point_handle,0.5,1.75,status" || fail "Layout drag: $(tail -5 "$work/log")"
+grep -q '^16	32	48	' "$kit/stage1/reshape.tsv" 2>/dev/null || fail "the point's drag wrote no line: $(cat "$kit/stage1/reshape.tsv" 2>&1) $(tail -3 "$work/log")"
+rm -f "$kit/stage1/reshape.tsv"
+run "$layout,ui-span:kit_point_handle,0.5,1.75,undo,status" || fail "Layout drag and Undo: $(tail -5 "$work/log")"
+grep -q '^16	32	48	' "$kit/stage1/reshape.tsv" 2>/dev/null && fail "Undo did not take the point back: $(cat "$kit/stage1/reshape.tsv")"
+run "$layout,ui-click:kit_point_insert,status" || fail "Insert: $(tail -5 "$work/log")"
+grep -qx 40 "$kit/stage1/points.tsv" 2>/dev/null || fail "Insert put no point halfway: $(cat "$kit/stage1/points.tsv" 2>&1) $(tail -3 "$work/log")"
+grep -q '^16	32	48	' "$kit/stage1/reshape.tsv" 2>/dev/null && fail "Insert changed the road"
+rm -f "$kit/stage1/points.tsv"
+run "$layout,ui-click:kit_point_remove,status" || fail "Remove: $(tail -5 "$work/log")"
+grep -qx 48 "$kit/stage1/points.tsv" 2>/dev/null || fail "Remove wrote no points: $(cat "$kit/stage1/points.tsv" 2>&1) $(tail -3 "$work/log")"
+grep -qx 32 "$kit/stage1/points.tsv" && fail "the removed point stayed"
+
 [ "$failures" = 0 ] || exit 1
 echo ok

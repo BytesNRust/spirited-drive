@@ -17,6 +17,11 @@ int app_kit_road_set(App *a, KitRoadField field, int value);
 /* The same for the picked terrain point: raised (negative: lowered) by `metres` over the stretch. */
 int app_kit_road_raise(App *a, double metres);
 int app_kit_road_smooth(App *a);   /* the picked terrain point evened out over the stretch (kit_road.h) */
+/* The Layout step's points (kit_points.h): point `i` moved by (dx, dz) metres; a point put after the picked one; the picked one taken away. Each is one
+ * step for Undo. 1 done, 0 and the status says why. */
+int app_kit_point_move(App *a, int i, double dx, double dz);
+int app_kit_point_insert(App *a);
+int app_kit_point_remove(App *a);
 int app_kit_road_step(App *a, int redo);   /* Undo (redo: Redo) of those */
 /* The objects of the plan's stage, read again after any change; NULL with why in the status. */
 const KitScenery *app_kit_scenery(App *a);

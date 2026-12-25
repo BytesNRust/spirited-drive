@@ -17,6 +17,7 @@
 #include "original_track.h"
 #include "kit_art.h"
 #include "kit_plan.h"
+#include "kit_points.h"
 #include "kit_scenery.h"
 #include "kit_sky.h"
 #include "track_masks.h"
@@ -250,6 +251,8 @@ typedef struct App {
     int kit_view_moved;          /* dragged or zoomed: the window stops fitting it */
     KitRoadHistory *kit_road;    /* the road edits to take back, made with the first one (kit_road.h) */
     int kit_from, kit_to;        /* the picked stretch of the plan's road, nodes from and to */
+    KitPoints *kit_points;       /* the road points of the plan's stage (kit_points.h), read with the plan; the Layout step shows them */
+    int kit_point_sel;           /* the picked one, -1 none */
     int kit_point;               /* the terrain point picked in the cross section (kit_road.h), 0 until one is */
     KitScenery *kit_scenery;     /* the objects of the plan's stage (kit_scenery.h), made with the Edges and scenery step; kit_scenery_stage 0 until read */
     int kit_scenery_stage, kit_sel, kit_place, kit_kind;   /* kit_sel the picked object (-1 none); a click places a new one of kit_kind */

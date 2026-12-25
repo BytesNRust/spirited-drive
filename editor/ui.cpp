@@ -386,7 +386,7 @@ int mode_panels(const App *a, const char *out[], int cap)
         return n < cap ? n : cap;
     }
     if (a->kind == APP_KIND_KIT) {
-        const char *const kit[] = { PANEL_KIT, PANEL_SCENERY, PANEL_KIT_ART, PANEL_KIT_SKY, PANEL_TRACK_MASKS, PANEL_LIGHT, PANEL_GAMEPLAY, PANEL_LIVE, PANEL_DRIVE, PANEL_CHANGES, PANEL_FILES, PANEL_PROBLEMS, PANEL_LOG };
+        const char *const kit[] = { PANEL_KIT, PANEL_SCENERY, PANEL_KIT_ART, PANEL_KIT_SKY, PANEL_TRACK_MASKS, PANEL_LIGHT, PANEL_GAMEPLAY, PANEL_LIVE, PANEL_DRIVE, PANEL_CHANGES, PANEL_FILES, PANEL_PROBLEMS, PANEL_LOG, "Viewport", PANEL_POINTS, PANEL_NODE };
         const int n = (int)(sizeof kit / sizeof kit[0]);
         for (int i = 0; i < n && i < cap; ++i) out[i] = kit[i];
         return n < cap ? n : cap;
@@ -695,6 +695,8 @@ void ui_frame(SDL_Renderer *ren, App *a)
             dock_beside(dock, PANEL_LIVE, NEAR_LIVE, 1);   // a tab beside the track's card
         }
         if (panel_open(PANEL_KIT)) kit_panel(a);
+        if (a->kind == APP_KIND_KIT && strcmp(step_nav_active(a), "Layout") == 0) 
+            kit_layout_panels(a, panel_open("Viewport"), panel_open(PANEL_POINTS), panel_open(PANEL_NODE));   // its own plan and points: that step only
         if (panel_open(PANEL_LIVE)) live_view_panel(a, ren);
         else app_live_stop(a);
         if (a->kind == APP_KIND_KIT && panel_open(PANEL_SCENERY)) kit_scenery_panel(a);
