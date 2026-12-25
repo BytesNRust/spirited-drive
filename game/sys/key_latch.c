@@ -32,6 +32,12 @@ void key_latch_step(void)
         if (steps_left[i] != 0) steps_left[i]--;
 }
 
+void key_latch_read(void)
+{
+    for (int i = 0; i < KEY_LATCH_KEYS; i++)
+        if (pumps_left[i] != 0) pumps_left[i] = 1;
+}
+
 void key_latch_clear(void)
 {
     for (int i = 0; i < KEY_LATCH_KEYS; i++) steps_left[i] = pumps_left[i] = 0, taking[i] = false;
