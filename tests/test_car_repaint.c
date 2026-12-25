@@ -308,6 +308,29 @@ static void test_draft_carries_the_masks_classes(void)
         CHECK_EQ_INT(keep0[i], mask[i] == 0 ? REPAINT_DRAFT_PAINT : mask[i] == 128 ? REPAINT_DRAFT_SHINE : REPAINT_DRAFT_MATTE);
 }
 
+/* a black lamp's surround (dark glass, class 128, beside a lamp texel) is matte: the glass shine lifted it to grey. The same black away from the
+ * lamps is a window's, and shines */
+static void test_a_black_glass_beside_a_lamp_is_matte(void)
+{
+    Fixture f;
+    make(&f, 0x24);
+    f.tex[0].width = TEXELS;   /* one row: a texel's distance to the lamp is its index */
+    uint8_t mask[TEXELS], keep0[TEXELS], keep1[TEXELS], keep2[TEXELS];
+    for (int i = 0; i < TEXELS; i++) mask[i] = 128, f.body[i] = GLASS;
+    mask[0] = 240;
+    mask[50] = 0, f.body[50] = ONLY;   /* some paint, as a car has */
+    f.body[2] = ONLY;   /* a light lamp glass */
+    f.tex[0].mask = mask;
+    uint8_t *const keeps[3] = { keep0, keep1, keep2 };
+    CHECK(car_repaint_draft(&f.bank, 44, keeps) >= 0);
+    CHECK_EQ_INT(keep0[0], REPAINT_DRAFT_SHINE);   /* the lamp itself */
+    CHECK_EQ_INT(keep0[1], REPAINT_DRAFT_MATTE);
+    CHECK_EQ_INT(keep0[2], REPAINT_DRAFT_SHINE);
+    CHECK_EQ_INT(keep0[6], REPAINT_DRAFT_MATTE);
+    CHECK_EQ_INT(keep0[7], REPAINT_DRAFT_SHINE);
+    CHECK_EQ_INT(keep0[40], REPAINT_DRAFT_SHINE);
+}
+
 /* the brake (240), position (244) and reversing (252) lamp classes shine by day exactly as the glass, class 128: a lamp texel is kept and drafted REPAINT_DRAFT_SHINE; the headlight (248) shines as the body (owner 12-19: it shone like glass even with Soft) */
 static void test_lamp_classes_shine_as_glass(void)
 {
@@ -316,6 +339,7 @@ static void test_lamp_classes_shine_as_glass(void)
     f.tex[0].width = SIDE;
     uint8_t mask[TEXELS], keep0[TEXELS], keep1[TEXELS], keep2[TEXELS];
     for (int i = 0; i < TEXELS; i++) mask[i] = (uint8_t)(i == 0 ? 0 : i % 5 == 0 ? 128 : i % 5 == 1 ? 240 : i % 5 == 2 ? 244 : i % 5 == 3 ? 248 : 252);
+    memset(f.body, ONLY, sizeof f.body);   /* a glass lighter than a lamp's black surround, which is matte (below) */
     f.tex[0].mask = mask;
     uint8_t *const keeps[3] = { keep0, keep1, keep2 };
     CHECK(car_repaint_draft(&f.bank, 44, keeps) > 0);
@@ -554,6 +578,7 @@ int main(void)
     test_draft();
     test_draft_carries_the_masks_classes();
     test_lamp_classes_shine_as_glass();
+    test_a_black_glass_beside_a_lamp_is_matte();
     test_a_body_class_texel_is_kept_and_drafted_as_body();
     test_a_headlight_texel_is_drafted_as_body_the_other_lamps_as_shine();
     test_a_fixed_black_texel_is_black_whatever_the_paint();
