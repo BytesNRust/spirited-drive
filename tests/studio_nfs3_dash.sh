@@ -42,6 +42,7 @@ dash "$work/hsdash" bmw5 "$piece" --force --art "$work/hsart" || fail "no cockpi
 "$studio" validate "$piece" > "$work/out" 2>&1 || true
 grep -q 'files checked' "$work/out" || fail "validate did not run"
 if grep -q 'PIECE.DASH' "$work/out"; then fail "the game would refuse the High Stakes cockpit"; fi
+dash "$work/hsdash" BCAM "$piece" --force || fail "a car whose painted dials are measured was refused"
 if dash "$work/hsdash" STAK "$piece" --force; then fail "a car whose dials' ends are not known got a cockpit"; fi
 grep -q -- "--dials" "$work/out" || fail "it does not say how to import STAK"
 dash "$work/hsdash" STAK "$piece" --force --dials 260kmh,9000 || fail "--dials did not import STAK"

@@ -560,14 +560,30 @@ static int make_cockpit(void *ctx, const uint8_t *donor, size_t size, int kmh, C
     return nfs3_cockpit(ctx, donor, size, kmh, out, err);
 }
 
-/* what High Stakes' painted dials end at, in mph and rpm: the disc only says how far each needle turns */
-static const struct { const char *code; int mph, rpm; } HS_DIALS[] = { { "BMW5", 180, 8000 } };
-
-/* what the painted dials end at; speed 0 when not said */
-typedef struct { int speed, kmh, rpm; } Dials;
+/* High Stakes' painted dials, read off each car's dashboard art against its needles: the disc only says how far a needle turns. Speed in the unit painted,
+ * rpm; { rest, end, max } as in HsScale. Good to a few km/h and a couple of hundred rpm. */
+static const struct { const char *code; HsDials dials; } HS_DIALS[] = {
+    { "B911", { .speed = { .end = 400, .max = 350 }, .rpm = { .end = 8000 }, .kmh = 1 } },
+    { "BCAM", { .speed = { .end = 210, .max = 240 }, .rpm = { .end = 6000, .max = 7000 }, .kmh = 1 } },
+    { "BMW5", { .speed = { .end = 180 }, .rpm = { .end = 8000 } } },
+    { "BZ3R", { .speed = { .end = 175, .max = 180 }, .rpm = { .end = 6300, .max = 8000 } } },
+    { "CCAM", { .speed = { .end = 170, .max = 240 }, .rpm = { .end = 6000, .max = 7000 }, .kmh = 1 } },
+    { "CCOR", { .speed = { .end = 145, .max = 150 }, .rpm = { .end = 6000, .max = 7000 } } },
+    { "FF50", { .speed = { .rest = -25, .end = 205, .max = 360 }, .rpm = { .rest = -500, .end = 8300, .max = 10000 }, .kmh = 1 } },
+    { "FM50", { .speed = { .end = 200, .max = 220 }, .rpm = { .end = 7300, .max = 10000 } } },
+    { "JXKR", { .speed = { .end = 220, .max = 280 }, .rpm = { .end = 6200, .max = 8000 }, .kmh = 1 } },
+    { "LDIA", { .speed = { .end = 335, .max = 360 }, .rpm = { .end = 6900, .max = 9000 }, .kmh = 1 } },
+    { "MSLK", { .speed = { .rest = -10, .end = 235, .max = 260 }, .rpm = { .rest = 300, .end = 5300, .max = 7500 } } },
+    { "PBMW", { .speed = { .end = 135, .max = 180 }, .rpm = { .end = 6000, .max = 8000 } } },
+    { "PCAM", { .speed = { .end = 170, .max = 240 }, .rpm = { .end = 6000, .max = 7000 }, .kmh = 1 } },
+    { "PCOR", { .speed = { .end = 145, .max = 170 }, .rpm = { .end = 6000, .max = 7000 } } },
+    { "PDIA", { .speed = { .end = 290, .max = 360 }, .rpm = { .end = 7000, .max = 9000 }, .kmh = 1 } },
+    { "PFIR", { .speed = { .rest = 10, .end = 170, .max = 200 }, .rpm = { .rest = 400, .end = 6200, .max = 7000 }, .kmh = 1 } },
+    { "PP91", { .speed = { .end = 300, .max = 350 }, .rpm = { .end = 5800, .max = 8000 }, .kmh = 1 } },
+};
 
 /* "180,8000" (mph and rpm) or "260kmh,8000" */
-static int dials_of(const char *text, Dials *out)
+static int dials_of(const char *text, HsDials *out)
 {
     char *end = NULL;
     const long speed = strtol(text, &end, 10);
@@ -576,20 +592,20 @@ static int dials_of(const char *text, Dials *out)
     if (speed <= 0 || speed > 1000 || *end != ',') return 0;
     const long rpm = strtol(end + 1, &end, 10);
     if (rpm < 1000 || rpm > 30000 || *end != '\0') return 0;
-    out->speed = (int)speed, out->rpm = (int)rpm;
+    out->speed.end = (int)speed, out->rpm.end = (int)rpm;
     return 1;
 }
 
-static int read_cabin(const uint8_t *viv, size_t size, const char *code, const uint8_t *fce, size_t fce_size, Dials dials, Nfs3Dash *out, ExchangeError *err)
+static int read_cabin(const uint8_t *viv, size_t size, const char *code, const uint8_t *fce, size_t fce_size, HsDials dials, Nfs3Dash *out, ExchangeError *err)
 {
     const uint8_t *tga = NULL;
     size_t tga_size = 0;
     if (!psx_bigf_member(viv, size, "dash00.tga", &tga, &tga_size)) return exchange_fail(err, "'%s' has no dash00.tga beside its cabin", code), 0;
-    for (size_t i = 0; dials.speed == 0 && i < sizeof HS_DIALS / sizeof HS_DIALS[0]; i++)
-        if (strcasecmp(code, HS_DIALS[i].code) == 0) dials = (Dials){ HS_DIALS[i].mph, 0, HS_DIALS[i].rpm };
-    if (dials.speed == 0)
+    for (size_t i = 0; dials.speed.end == 0 && i < sizeof HS_DIALS / sizeof HS_DIALS[0]; i++)
+        if (strcasecmp(code, HS_DIALS[i].code) == 0) dials = HS_DIALS[i].dials;
+    if (dials.speed.end == 0)
         return exchange_fail(err, "'%s': what its painted dials end at is not known; say it with --dials SPEED,RPM (180,8000 or 260kmh,8000)", code), 0;
-    return hs_dash_read(fce, fce_size, tga, tga_size, dials.speed, dials.kmh, dials.rpm, out, err);
+    return hs_dash_read(fce, fce_size, tga, tga_size, dials, out, err);
 }
 
 /* NFS III's police dashboards have their radio and radar painted: the game's lights go on PELN's painted radar. NULL for every other dashboard,
@@ -597,7 +613,7 @@ static int read_cabin(const uint8_t *viv, size_t size, const char *code, const u
 static const char *radar_place(const char *code) { return strcasecmp(code, "PELN") == 0 ? "92,371" : NULL; }
 
 /* the car's dashboard out of its car.viv: NFS III's dash.qfs, or High Stakes' cabin in 3D; `radar` is the card's radar_detector when it has a place of its own, else NULL */
-static int read_dash(const char *path, const char *code, Dials dials, Nfs3Dash *out, const char **radar, ExchangeError *err)
+static int read_dash(const char *path, const char *code, HsDials dials, Nfs3Dash *out, const char **radar, ExchangeError *err)
 {
     size_t size = 0, n = 0;
     uint8_t *viv = viv_of(path, code, &size, err);
@@ -619,7 +635,7 @@ static int dash_command(int argc, char **argv, ExchangeError *err)
 {
     const char *path = NULL, *code = NULL, *piece = NULL, *data = "original", *art = NULL;
     int force = 0;
-    Dials dials = { 0 };
+    HsDials dials = { 0 };
     for (int i = 2; i < argc; ++i) {
         if (strcmp(argv[i], "--data") == 0 && i + 1 < argc) data = argv[++i];
         else if (strcmp(argv[i], "--dials") == 0 && i + 1 < argc) {

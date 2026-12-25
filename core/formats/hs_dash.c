@@ -150,7 +150,7 @@ static double angle_of(double dx, double dy)
 }
 
 /* a needle is one triangle: its foot's two corners are the closest pair, the third is the tip, and it turns in the triangle's own plane */
-static int dial_of(const Cabin *c, const char *which, double units, CockpitDial *out)
+static int dial_of(const Cabin *c, const char *which, HsScale scale, double hundred, CockpitDial *out)
 {
     const Nfs3Part *part = NULL;
     for (int i = 0; i < c->car->n_parts; i++)
@@ -198,7 +198,9 @@ static int dial_of(const Cabin *c, const char *which, double units, CockpitDial 
     const double zero = angle_of(x0 - x, y0 - y);
     double arc = angle_of(x1 - x, y1 - y) - zero;
     if (arc <= 0) arc += 360.0;
-    *out = (CockpitDial){ .x = cx, .y = cy, .radius = r, .zero = zero, .per_100 = arc * units, .sweep = arc };
+    const double each = arc / (scale.end - scale.rest);        /* degrees per painted unit */
+    *out = (CockpitDial){ .x = cx, .y = cy, .radius = r, .zero = fmod(zero - scale.rest * each + 360.0, 360.0), .per_100 = each * hundred,
+                          .sweep = (scale.max > 0 ? scale.max : scale.end) * each };
     return 1;
 }
 
@@ -240,7 +242,7 @@ static const char *cut_wheel(const Cabin *c, Nfs3Dash *out)
     return why;
 }
 
-static const char *make(Cabin *c, int speed, int kmh, int rpm, Nfs3Dash *out)
+static const char *make(Cabin *c, HsDials dials, Nfs3Dash *out)
 {
     const Nfs3Dummy *eye = NULL;
     for (int i = 0; i < c->car->n_dummies; i++)
@@ -248,9 +250,11 @@ static const char *make(Cabin *c, int speed, int kmh, int rpm, Nfs3Dash *out)
     if (eye == NULL) return "the cabin does not say where the driver's eyes are";
     for (int k = 0; k < 3; k++) c->eye[k] = eye->at[k];
 
-    out->kmh = kmh;
-    if (speed <= 0 || rpm <= 0 || !dial_of(c, "_MPH", 100.0 / (kmh ? 1.0 : 1.609344) / speed, &out->speedo)) return "the cabin has no speedometer needle on the screen";
-    if (!dial_of(c, "_RPM", 1000.0 / rpm, &out->tach)) return "the cabin has no rev counter needle on the screen";
+    out->kmh = dials.kmh;
+    const double speed_hundred = dials.kmh ? 100.0 : 100.0 / 1.609344;     /* 100 km/h in the painted unit */
+    if (dials.speed.end <= dials.speed.rest || !dial_of(c, "_MPH", dials.speed, speed_hundred, &out->speedo))
+        return "the cabin has no speedometer needle on the screen";
+    if (dials.rpm.end <= dials.rpm.rest || !dial_of(c, "_RPM", dials.rpm, 1000.0, &out->tach)) return "the cabin has no rev counter needle on the screen";
     const char *why = cut_wheel(c, out);
     if (why != NULL) return why;
 
@@ -265,7 +269,7 @@ static const char *make(Cabin *c, int speed, int kmh, int rpm, Nfs3Dash *out)
     return NULL;
 }
 
-int hs_dash_read(const uint8_t *fce, size_t fce_size, const uint8_t *tga, size_t tga_size, int speed, int kmh, int rpm, Nfs3Dash *out, ExchangeError *err)
+int hs_dash_read(const uint8_t *fce, size_t fce_size, const uint8_t *tga, size_t tga_size, HsDials dials, Nfs3Dash *out, ExchangeError *err)
 {
     memset(out, 0, sizeof *out);
     Nfs3Car car;
@@ -273,7 +277,7 @@ int hs_dash_read(const uint8_t *fce, size_t fce_size, const uint8_t *tga, size_t
     Cabin c = { .car = &car };
     uint8_t *texels = nfs3_tga_rgba(tga, tga_size, &c.tw, &c.th, err);
     c.texels = texels;
-    const char *why = texels != NULL ? make(&c, speed, kmh, rpm, out) : "dash00.tga is not an uncompressed true colour TGA";
+    const char *why = texels != NULL ? make(&c, dials, out) : "dash00.tga is not an uncompressed true colour TGA";
     free(texels);
     nfs3_car_free(&car);
     if (why == NULL) return 1;
