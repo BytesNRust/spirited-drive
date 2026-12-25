@@ -206,6 +206,20 @@ static void test_neighbouring_pieces_are_one_model(void)
     nfs2_objects_free(&o);
 }
 
+/* a polygon with a back is two faces to the model's limit */
+static void test_backs_count_as_faces(void)
+{
+    Nfs2Shape shape[2] = { piece(60, 300), piece(61, 300) };
+    for (int s = 0; s < 2; ++s)
+        for (int i = 0; i < 300; ++i) shape[s].polygons[i].back = 62;
+    const Nfs2Placement at[] = { { { 20, 0, 0 }, 0 }, { { 24, 0, 0 }, 1 } };
+    Nfs2Objects o = town_of(shape, 2, at, 2);
+    ExchangeError err = {{0}};
+    CHECK(nfs2_join(&o, &err));
+    CHECK_EQ_INT(o.placement_count, 2);
+    nfs2_objects_free(&o);
+}
+
 /* what the race sorts is 1000 polygons to a model, and a wire shows next to nothing however near */
 static void test_joined_pieces_keep_within_a_model(void)
 {
@@ -224,6 +238,7 @@ int main(void)
 {
     test_neighbouring_pieces_are_one_model();
     test_joined_pieces_keep_within_a_model();
+    test_backs_count_as_faces();
     test_a_wire_is_not_a_landmark();
     test_what_stands_over_the_road_goes_first();
     test_crossed_trees_are_billboards_by_picture_and_height();
