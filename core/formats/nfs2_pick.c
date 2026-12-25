@@ -247,7 +247,8 @@ int nfs2_pick(const Nfs2Objects *objects, const double (*road)[3], int road_coun
             ++kinds, angle = 0;
         }
         double distance;
-        const int node = nearest(road, road_count, at->position, &distance);
+        const int closest = nearest(road, road_count, at->position, &distance);
+        const int node = at->anchor > 0 && at->anchor <= road_count ? at->anchor - 1 : closest;
         const double size = size_of(shape);
         /* a model by the area it shows, so a big thing seen once outranks a small thing repeated, and a long thin one does not count for its length */
         met[k].kind.weight += (landmark[i] ? LANDMARK : 1)
@@ -294,7 +295,7 @@ static int pieces_of(const Nfs2Objects *o, Piece *out)
     for (int i = 0; i < o->placement_count; ++i) {
         const Nfs2Shape *s = &o->shapes[o->placements[i].shape];
         const double area = area_of(s);
-        if (s->polygon_count == 0 || nfs2_is_billboard(s) || area < THIN_M * size_of(s)) continue;
+        if (o->placements[i].anchor > 0 || s->polygon_count == 0 || nfs2_is_billboard(s) || area < THIN_M * size_of(s)) continue;
         int again = 0;
         double angle;
         for (int k = 0; !again && k < o->placement_count; ++k) again = k != i && turned(&o->shapes[o->placements[k].shape], s, &angle);

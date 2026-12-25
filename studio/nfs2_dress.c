@@ -391,7 +391,7 @@ static int choose_objects(Nfs2Dress *d, const uint8_t *tri, size_t size, Exchang
         for (int i = 0; i < d->objects.placement_count; ++i) {
             Nfs2Placement p = d->objects.placements[i];
             for (int k = 0; k < 3; ++k) p.position[k] -= d->start[k];
-            if (!nfs2_on_road(&d->objects.shapes[p.shape], p.position, road, count)) d->objects.placements[kept++] = p;
+            if (p.anchor > 0 || !nfs2_on_road(&d->objects.shapes[p.shape], p.position, road, count)) d->objects.placements[kept++] = p;   /* a roof is over the road, on purpose */
         }
         d->objects.placement_count = kept;
         ok = nfs2_join(&d->objects, err) && nfs2_pick(&d->objects, (const double (*)[3])middle, count, MODELS_MOST, BILLBOARDS_MOST, &d->pick, err);

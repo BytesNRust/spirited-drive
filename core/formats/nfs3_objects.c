@@ -85,12 +85,11 @@ int nfs3_objects(const Nfs3Frd *frd, Nfs2Objects *out, ExchangeError *err)
 #define ROW_FROM_M 10.0       /* nearer stand the fences and the raised ground */
 #define ROW_TO_M 40.0
 #define ROW_HEIGHT_M 8.0      /* taller are the forests' and the hills' walls, which the raised ground stands for */
-#define FACE_CELL_M 160.0      /* the faces of one square this wide make one shape */
-enum { FACES_A_SHAPE = 200 };
-
+/* The faces of one stretch of road make one shape, roofs and rows together: a track holds 256 kinds, and shapes of their own would push out the objects
+ * that stand beside the road. */
+enum { FACE_STRETCH_NODES = 32, FACES_A_SHAPE = 200 };
 typedef struct {
-    int quad, roof;
-    long column, row;
+    int quad, node;   /* the road's node nearest it */
 } Face;
 
 /* 1 and *f when the quad is one of them */
@@ -107,23 +106,19 @@ static int shown_apart(const Nfs3Quad *q, const double (*road)[3], int road_coun
     double near = INFINITY, road_y = 0;
     for (int i = 0; i < road_count; ++i) {
         const double d = hypot(mid[0] - road[i][0], mid[2] - road[i][2]);
-        if (d < near) near = d, road_y = road[i][1];
+        if (d < near) near = d, road_y = road[i][1], f->node = i;
     }
     if (!(area > 0 && isfinite(near) && fabs(mid[0]) < 1e6 && fabs(mid[2]) < 1e6)) return 0;
-    f->roof = fabs(n[1]) >= area / 2 && mid[1] - road_y > ROOF_OVER_M && near < ROOF_WITHIN_M;
-    f->column = (long)floor(mid[0] / FACE_CELL_M), f->row = (long)floor(mid[2] / FACE_CELL_M);
-    return f->roof || (fabs(n[1]) < area / 2 && near >= ROW_FROM_M && near <= ROW_TO_M && high - low <= ROW_HEIGHT_M);
+    const int roof = fabs(n[1]) >= area / 2 && mid[1] - road_y > ROOF_OVER_M && near < ROOF_WITHIN_M;
+    return roof || (fabs(n[1]) < area / 2 && near >= ROW_FROM_M && near <= ROW_TO_M && high - low <= ROW_HEIGHT_M);
 }
 
-static int same_shape(const Face *a, const Face *b) { return a->roof == b->roof && a->column == b->column && a->row == b->row; }
+static int same_shape(const Face *a, const Face *b) { return a->node / FACE_STRETCH_NODES == b->node / FACE_STRETCH_NODES; }
 
-static int by_square(const void *x, const void *y)
+static int by_node(const void *x, const void *y)
 {
     const Face *a = x, *b = y;
-    if (a->column != b->column) return a->column < b->column ? -1 : 1;
-    if (a->row != b->row) return a->row < b->row ? -1 : 1;
-    if (a->roof != b->roof) return a->roof - b->roof;
-    return a->quad - b->quad;
+    return a->node != b->node ? (a->node < b->node ? -1 : 1) : a->quad - b->quad;
 }
 
 /* the `count` faces as one shape and its placement, at the middle of their foot */
@@ -144,8 +139,13 @@ static int add_faces(const Nfs3Frd *frd, const uint16_t *first, const Face *face
                 low[k] = fmin(low[k], frd->quads[face[i].quad].corner[v][k]);
                 high[k] = fmax(high[k], frd->quads[face[i].quad].corner[v][k]);
             }
-    at->position[0] = (low[0] + high[0]) / 2, at->position[1] = low[1], at->position[2] = (low[2] + high[2]) / 2;
+    /* it stands at its far end, the last face's middle: the race drops a whole model whose own place is behind the car */
+    const Nfs3Quad *last = &frd->quads[face[count - 1].quad];
+    at->position[0] = (last->corner[0][0] + last->corner[1][0] + last->corner[2][0] + last->corner[3][0]) / 4.0;
+    at->position[1] = low[1];
+    at->position[2] = (last->corner[0][2] + last->corner[1][2] + last->corner[2][2] + last->corner[3][2]) / 4.0;
     at->shape = io->shape_count;
+    at->anchor = face[count - 1].node + 1;   /* drawn from its node on: the last one, or it would vanish while half of it is ahead */
     s->vertex_count = 4 * count, s->polygon_count = count;
     for (int i = 0; i < count; ++i) {
         const Nfs3Quad *q = &frd->quads[face[i].quad];
@@ -167,7 +167,7 @@ int nfs3_objects_faces(const Nfs3Frd *frd, const uint8_t *taken, const double (*
     for (int i = 0; ok && i < frd->quad_count; ++i)
         if (!taken[i] && frd->quads[i].texture < frd->texture_count && shown_apart(&frd->quads[i], road, road_count, &face[count])) face[count++].quad = i;
     if (ok) {
-        qsort(face, (size_t)count, sizeof *face, by_square);
+        qsort(face, (size_t)count, sizeof *face, by_node);
         Nfs2Shape *shapes = realloc(io->shapes, ((size_t)io->shape_count + count + 1) * sizeof *shapes);
         if (shapes != NULL) io->shapes = shapes;
         Nfs2Placement *placements = realloc(io->placements, ((size_t)io->placement_count + count + 1) * sizeof *placements);
