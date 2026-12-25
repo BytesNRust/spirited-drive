@@ -319,16 +319,14 @@ static void test_a_black_glass_beside_a_lamp_is_matte(void)
     for (int i = 0; i < TEXELS; i++) mask[i] = 128, f.body[i] = GLASS;
     mask[0] = 240;
     mask[50] = 0, f.body[50] = ONLY;   /* some paint, as a car has */
-    f.body[2] = ONLY;   /* a light lamp glass */
+    f.body[20] = ONLY;                 /* a light glass: the black patch ends here */
     f.tex[0].mask = mask;
     uint8_t *const keeps[3] = { keep0, keep1, keep2 };
     CHECK(car_repaint_draft(&f.bank, 44, keeps) >= 0);
     CHECK_EQ_INT(keep0[0], REPAINT_DRAFT_SHINE);   /* the lamp itself */
-    CHECK_EQ_INT(keep0[1], REPAINT_DRAFT_MATTE);
-    CHECK_EQ_INT(keep0[2], REPAINT_DRAFT_SHINE);
-    CHECK_EQ_INT(keep0[6], REPAINT_DRAFT_MATTE);
-    CHECK_EQ_INT(keep0[7], REPAINT_DRAFT_SHINE);
-    CHECK_EQ_INT(keep0[40], REPAINT_DRAFT_SHINE);
+    for (int i = 1; i < 20; i++) CHECK_EQ_INT(keep0[i], REPAINT_DRAFT_MATTE);   /* the whole patch that reaches the lamp, however long */
+    CHECK_EQ_INT(keep0[20], REPAINT_DRAFT_SHINE);
+    for (int i = 21; i < 50; i++) CHECK_EQ_INT(keep0[i], REPAINT_DRAFT_SHINE);   /* a black patch of its own: a window */
 }
 
 /* the brake (240), position (244) and reversing (252) lamp classes shine by day exactly as the glass, class 128: a lamp texel is kept and drafted REPAINT_DRAFT_SHINE; the headlight (248) shines as the body (owner 12-19: it shone like glass even with Soft) */
