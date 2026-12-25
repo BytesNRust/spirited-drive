@@ -78,6 +78,23 @@ static void test_a_shape_is_a_pair(void)
     mesh_desc_free(&d);
     free(pair);
 
+    /* with the same picture behind, each vertex keeps its corner of it on both sides: a wall, not a mirrored one */
+    Nfs2Polygon both[] = { { 1, 1, { 0, 1, 2, 3 }, NFS2_CORNERS(1, 0, 3, 2) } };
+    const Nfs2Shape wall = { panel, both, 4, 1 };
+    CHECK_EQ_INT(nfs2_object_pair(&wall, texture, NULL, &pair, &len, &err), 1);
+    if (pair == NULL) return;
+    d = (MeshDesc){ 0 };
+    open_pair(pair, len, &d, e, 8, &entries);
+    CHECK_EQ_INT(d.polygon_count, 2);
+    for (int k = 0; d.polygon_count == 2 && k < 4; ++k)
+        for (int j = 0; j < 4; ++j)
+            if (d.polygons[0].vertex[k] == d.polygons[1].vertex[j]) {
+                const MeshUv front = d.uvs[d.polygons[0].uv[k]], back = d.uvs[d.polygons[1].uv[j]];
+                CHECK(front.u == back.u && front.v == back.v);
+            }
+    mesh_desc_free(&d);
+    free(pair);
+
     Nfs2Polygon bare[] = { { 5, NFS2_NO_BACK, { 0, 1, 2, 3 }, 0 } };
     const Nfs2Shape unseen = { panel, bare, 4, 1 };
     CHECK_EQ_INT(nfs2_object_pair(&unseen, texture, NULL, &pair, &len, &err), 0);

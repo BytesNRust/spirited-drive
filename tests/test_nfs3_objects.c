@@ -34,7 +34,10 @@ int main(void)
         CHECK(s->vertex_count == 4 && s->vertices[2][1] == 2);
         CHECK(s->polygon_count == 2);
         /* one picture, one number: the first texture that shows it; a lane mark's is not the track's */
-        CHECK(s->polygons[0].texture == 0 && s->polygons[0].back == NFS2_NO_BACK && s->polygons[0].vertex[3] == 3);
+        CHECK(s->polygons[0].texture == 0 && s->polygons[0].vertex[3] == 3);
+        /* a structure (a covered bridge, a house) is seen from inside too; a sheet of far scenery only from the road */
+        CHECK(s->polygons[0].back == s->polygons[0].texture && s->polygons[1].back == s->polygons[1].texture);
+        CHECK(o.shapes[1].polygons[0].back == NFS2_NO_BACK);
         CHECK(s->polygons[1].texture == 2);
         CHECK(s->polygons[0].corners == NFS2_CORNERS(0, 1, 2, 3));
         CHECK(o.shapes[1].vertex_count == 300 && o.shapes[1].polygons[0].vertex[2] == 299);
