@@ -1,6 +1,6 @@
 /* port: the hand-made masks of the cars' body textures. One PNG a texture and detail level: <root>/<CAR>/<tex>_mask.png for the high
  * detail bank (data/car_masks in the source tree), <tex>_lo_mask.png for the low detail bank (its textures are of other sizes, so they
- * have their own files). Five values: 0 a texel that is painted; 128 one kept as it is that takes the glass shine (glass, lamps); 192 one kept as it is that shines as the
+ * have their own files). Five values: 0 a texel that is painted; 128 one kept as it is that takes the glass shine (glass, lamps; a near black one beside a lamp texel is matte, car_repaint.c); 192 one kept as it is that shines as the
  * body does (a two-tone car's roof and pillars: black in the texture, but body); 224 one repainted with the car's black whatever paint the car has
  * (car_repaint_fixed_black: a two-tone car's black roof whose texture is light grey), and shining as paint; 255 one
  * kept as it is without it (plastics, trim, plate, badges, vents). The repaint only asks paint or not (any non-zero is kept); the class is

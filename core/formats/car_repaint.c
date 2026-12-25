@@ -336,6 +336,23 @@ static void repaint_plan(const RepaintBank *bank, int floor, ColourFn fn, void *
     }
 }
 
+enum { LAMP_BLACK = 30, LAMP_NEAR = 6 };
+
+/* a glass texel of the mask near black and at most LAMP_NEAR texels from a lamp: a black lamp's surround, not a window */
+static int black_beside_a_lamp(const RepaintBank *bank, const RepaintTexture *tex, size_t i)
+{
+    uint8_t rgb[3];
+    colour_of(bank, tex->pixels[i], rgb);
+    if (tex->width <= 0 || rgb[0] >= LAMP_BLACK || rgb[1] >= LAMP_BLACK || rgb[2] >= LAMP_BLACK) return 0;
+    const int width = tex->width, height = (int)(tex->count / (size_t)width), x = (int)(i % (size_t)width), y = (int)(i / (size_t)width);
+    for (int v = y > LAMP_NEAR ? y - LAMP_NEAR : 0; v <= y + LAMP_NEAR && v < height; v++)
+        for (int u = x > LAMP_NEAR ? x - LAMP_NEAR : 0; u <= x + LAMP_NEAR && u < width; u++) {
+            const uint8_t m = tex->mask[(size_t)v * (size_t)width + (size_t)u];
+            if ((m >= CAR_MASK_POLICE_LEFT && m < CAR_MASK_BODY) || (m >= CAR_MASK_BRAKE && m < CAR_MASK_MATTE)) return 1;
+        }
+    return 0;
+}
+
 /* draft mode, texel `i` of texture `t`: paint, shine, body or matte. Returns 1 when the texel counts as paint. */
 static int repaint_draft_texel(const RepaintBank *bank, int floor, const RepaintTexture *tex, uint8_t *draft_t, const uint8_t *guard_t, const int remap[ENTRIES], size_t i)
 {
@@ -347,8 +364,8 @@ static int repaint_draft_texel(const RepaintBank *bank, int floor, const Repaint
         const uint8_t m = tex->mask[i];
         const int headlight = (m >= CAR_MASK_HEADLIGHT && m < CAR_MASK_REVERSE) || m == CAR_MASK_POPUP;
         draft_t[i] = headlight || m == CAR_MASK_BODY ? REPAINT_DRAFT_BODY
-                        : m == CAR_MASK_SHINE || (m >= CAR_MASK_BRAKE && m <= CAR_MASK_REVERSE) ? REPAINT_DRAFT_SHINE
-                                                                                                 : REPAINT_DRAFT_MATTE;
+                        : (m == CAR_MASK_SHINE && !black_beside_a_lamp(bank, tex, i)) || (m >= CAR_MASK_BRAKE && m <= CAR_MASK_REVERSE) ? REPAINT_DRAFT_SHINE
+                                                                                                                                        : REPAINT_DRAFT_MATTE;
     } else if (!kept(tex, i)) {
         draft_t[i] = (uint8_t)((guard_t != NULL && guard_t[i]) || shines(bank, tex->pixels[i], floor) ? REPAINT_DRAFT_SHINE
                                                                                                       : REPAINT_DRAFT_MATTE);
