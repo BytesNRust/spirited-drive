@@ -268,6 +268,8 @@ In the Studio: give the disc in **Settings > Sources**, then **Import...** and t
 
 ## A dashboard from your own art
 
+In Studio, a car's page has **Your own dashboard**: choose the two pictures below, **Place points...** to drag the dials, the wheel and the mirror onto the picture, then **Make dashboard**. It keeps the pictures and `dash.ini` in the car's `art-source/dash_own`.
+
 `tnfs-studio car dash-new PIECE DIR` gives a car piece its own cockpit from pictures you paint. `DIR` holds:
 
 - `dash.png`, 640 x 480, saved as RGBA: the dashboard, see-through where the road shows. The game's cockpit holds 48 colours for it and the wheel together, so smooth shades band.

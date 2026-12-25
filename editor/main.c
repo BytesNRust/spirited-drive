@@ -11,6 +11,7 @@
  * last (it is under Recent there); without --game it takes the Spirited Drive app beside it (inside the DMG) or ./tnfs. The options after --frames run headless: N frames, then they are done, and --shot writes the last frame to a PNG; the
  * exit status is 1 when a --save, --build or --install failed. Run it with SDL_VIDEO_DRIVER=dummy and SDL_AUDIO_DRIVER=dummy for a headless
  * run. */
+#include "app_dash_own.h"
 #include "app_wide_dash.h"
 #include "path_expand.h"
 #include "app_dash_drive.h"
@@ -387,6 +388,15 @@ static int run(App *a, const Options *o)
         SDL_Quit();
         return 0;   /* a run that did not go */
     }
+    for (int i = 0; i < 2; ++i) {   /* the own dashboard's pictures, as its Choose... does it */
+        if (o->own_picture[i] == NULL || app_dash_own_picture(a, i, o->own_picture[i])) continue;
+        fprintf(stderr, "--own-%s %s: %s\n", i == 0 ? "dash" : "wheel", o->own_picture[i], a->status);
+        ui_close();
+        SDL_DestroyRenderer(ren);
+        SDL_DestroyWindow(win);
+        SDL_Quit();
+        return 0;   /* a run that did not go */
+    }
     for (int i = 0; i < o->add_photo_count; ++i) {   /* showcase photos, as Add photo... does it */
         if (!app_add_photo(a, o->add_photo[i])) {
             fprintf(stderr, "--add-photo %s: %s\n", o->add_photo[i], a->status);
@@ -478,6 +488,11 @@ static int run(App *a, const Options *o)
         if (a->wide_dialog) {   /* the car page's Choose picture... (a headless run has --wide-dash) */
             a->wide_dialog = 0;
             if (!headless) editor_file_dialog_start(win, a, "", APP_ACT_WIDE_PICK);
+        }
+        if (a->dash_own.dialog) {   /* the own dashboard's Choose... (a headless run has --own-dash, --own-wheel) */
+            const AppAction pick = (AppAction)(APP_ACT_OWN_SCREEN_PICK + a->dash_own.dialog - 1);
+            a->dash_own.dialog = 0;
+            if (!headless) editor_file_dialog_start(win, a, "", pick);
         }
         if (a->engine_dialog) {   /* the Sound step's Choose... (a headless run has --engine-wav) */
             const AppAction pick = (AppAction)(APP_ACT_ENGINE_PICK + a->engine_dialog - 1);

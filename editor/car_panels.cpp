@@ -582,6 +582,7 @@ void car_panel(App *a)
             ImGui::EndDisabled();
         }
         if (card_rows && !own_card && app_car_is_kit(a)) wide_dash_section(a);
+        if (card_rows && !own_card && app_car_is_kit(a)) dash_own_section(a);
         if (handling_rows && !own_card && app_car_is_kit(a)) handling_section(a);
     }
     ImGui::End();
