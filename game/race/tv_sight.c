@@ -39,14 +39,15 @@ static int32_t segment_of(int32_t node)
 
 typedef void (*Triangle)(void *user, V a, V b, V c);
 
-/* every triangle of the ground of segments first..last, with the quads between each segment and the next */
+/* every triangle of the ground of segments first..last, with the quads between each segment and the next; a segment the
+ * road does not have (behind an open stage's start, past its end) is passed over */
 static void ground_of(const TvGround *g, int32_t first, int32_t last, Triangle see, void *user)
 {
     TrackSegment here, next;
-    if (!g->segment(g->ctx, first, &here)) return;
+    int have = g->segment(g->ctx, first, &here);
     for (int32_t s = first; s <= last; s++) {
         const int more = g->segment(g->ctx, s + 1, &next);
-        const int rows = TRACK_SEGMENT_ROWS - 1 + (more ? 1 : 0);
+        const int rows = !have ? 0 : TRACK_SEGMENT_ROWS - 1 + (more ? 1 : 0);
         for (int r = 0; r < rows; r++) {
             const TrackPoint *low = here.rows[r], *high = r + 1 < TRACK_SEGMENT_ROWS ? here.rows[r + 1] : next.rows[0];
             for (int k = 0; k < STRIPS; k++) {
@@ -55,8 +56,8 @@ static void ground_of(const TvGround *g, int32_t first, int32_t last, Triangle s
                 see(user, a, c, d);
             }
         }
-        if (!more) return;
         here = next;
+        have = more;
     }
 }
 
