@@ -14,7 +14,7 @@
 #include <string.h>
 #include <strings.h>
 
-enum { WHEELS = 4, TWO_SIDED = 4, CLEAR_UNDER = 40, PAINT_UNDER = 200, HS_PAINT_FROM = 200, HS_PAINT_UNDER = 240, UNITS_PER_METRE = 130 };
+enum { WHEELS = 4, TWO_SIDED = 4, CLEAR_UNDER = 40, PAINT_UNDER = 200, HS_PAINT_FROM = 200, HS_PAINT_UNDER = 240, UNITS_PER_METRE = 128 };
 enum { WINDOW = 0x28, SHINY = 0x2, BLACK_BELOW = 24, GLASS_MOST = 256, INTERIOR_PIECES = 3, HEAD_PIECE = 2 };   /* HS_PIECES' first three are inside the car */
 /* 1 when a texel of this alpha is paint: High Stakes writes 223 or 224 there, and keeps the lower alphas for the cabin's own colour */
 static int is_paint(const Nfs3Car *car, int alpha)

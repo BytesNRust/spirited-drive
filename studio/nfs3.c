@@ -1,6 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 #include "studio/nfs3.h"
 
+#include "formats/car_real_size.h"
 #include "formats/car_piece.h"
 #include "formats/car_texture.h"
 #include "formats/mod_ini.h"
@@ -583,6 +584,9 @@ static int import(int argc, char **argv, ExchangeError *err)
     if (!interior_of(interior_word, glass, glass_png, &interior, &picture, err) ||
         !read_model(disc, code, &interior, &model, disc_name, sizeof disc_name, &carp, &carp_len, err))
         return free(carp), free(picture), 0;
+    char listed[CODE + 8];   /* High Stakes' cars are listed apart */
+    snprintf(listed, sizeof listed, "%s%s", model.high_stakes ? "hs-" : "nfs3-", own_id + 5);
+    car_real_size(listed, model.stretch);
     char *new_argv[] = { "car", "new", "--template", (char *)donor, "--id", id != NULL ? (char *)id : own_id, "--stem", stem,
                          "--name", name != NULL ? (char *)name : disc_name[0] != '\0' ? disc_name : own_name, "--out", (char *)piece, "--data", (char *)data,
                          "--port-data", (char *)port, "--force" };

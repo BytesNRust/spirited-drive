@@ -94,7 +94,7 @@ int main(void)
     CHECK(fabs(corner[0] + 0.75) < 1e-5 && fabs(corner[1]) < 1e-5 && fabs(corner[2] + 1.0) < 1e-5);
 
     CHECK(m.low != NULL && count_of(m.low, "\nf ") == 6);
-    CHECK(m.scale == 130 && m.wheel != NULL && m.wheel_len > 8 && m.paints[0] == '\0' && m.mask == NULL);
+    CHECK(m.scale == 128 && m.wheel != NULL && m.wheel_len > 8 && m.paints[0] == '\0' && m.mask == NULL);
     CHECK(m.ramp[0] >= m.ramp[3 * (NFS3_RAMP - 1)] && m.ramp[0] > 0);
     nfs3_model_free(&m);
 

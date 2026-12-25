@@ -113,6 +113,13 @@ grep -qx "name=High Stakes police SUV" "$work/hs-P100/mod.ini" || fail "the poli
 grep -qx "police=yes" "$work/hs-P100/mod.ini" || fail "the police car is not marked"
 grep -qx "police=yes" "$work/hs-PCAM/mod.ini" || fail "High Stakes' Pursuit car is not marked"
 ! grep -q '^police=' "$work/hs-T100/mod.ini" "$work/hs-P911/mod.ini" || fail "a car that is not police is marked as police"
+# T100 is listed with its real size, a bus's, and P100 a sedan's: the made-up disc draws the two alike
+half_length() {
+    "$studio" unpack "$(find "$work/hs-$1" -name '*.PDN' | head -n 1)" "$work/body-$1" > "$work/out" 2>&1 || fail "$1's PDN does not unpack"
+    awk -F'\t' '$1 == "0x000" && $2 == "unknown_000" { print $6; exit }' "$work/body-$1"/*.tsv
+}
+[ "$(half_length T100)" -gt $((2 * $(half_length P100))) ] || fail "T100 is not stretched to a bus's length"
+"$studio" validate "$work/hs-T100" > "$work/out" 2>&1 || fail "the stretched bus does not validate"
 hs_import() { piece="$work/$1"; shift; "$studio" nfs3 import "$work/hs" STAK "$piece" --data "$original" --port-data "$port" "$@" > "$work/out" 2>&1; }
 hs_import hs-keep --interior keep || fail "--interior keep failed"
 grep -qx interior=keep "$work/hs-keep/mod.ini" || fail "the card does not say the interior is kept"

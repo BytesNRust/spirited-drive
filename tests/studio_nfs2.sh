@@ -67,4 +67,8 @@ for line in id=nfs2-sbus "name=NFS II School Bus" stem=SSBUS; do grep -qx "$line
 pbs=$(cd "$work/plain" && find . -name SF355.PBS)
 [ -n "$pbs" ] && ! cmp -s "$work/plain/$pbs" "$piece/$pbs" || fail "the performance record is still the donor's"
 "$studio" validate "$piece" > "$work/out" 2>&1 || fail "the piece does not validate"
+# the school bus is listed with its real size: longer than its mesh as the disc draws it
+"$studio" unpack "$(find "$work/p-bus" -name SSBUS.PBS | head -n 1)" "$work/bus-specs" > "$work/out" 2>&1 || fail "the bus's PBS does not unpack"
+bus=$(awk -F'\t' '$1 == "0x2e4" { print $4; exit }' "$work/bus-specs/specs.tsv")
+[ "$bus" -gt 260000 ] || fail "the bus is not stretched to its real length (half length $bus; 234496 as the disc draws it)"
 echo "studio_nfs2 ok"

@@ -1085,6 +1085,52 @@ static void test_wheel_picture(const uint8_t *donor, size_t donor_len, const Fil
     free(text);
 }
 
+/* an imported car scaled to its real size: across by stretch[0], up by stretch[1], along by stretch[2]. A wheel stays round: up
+ * and along both by stretch[1] about its middle, which moves along with the body; its bottom stays on the ground */
+static void test_stretch(const uint8_t *donor, size_t donor_len, const FileSet *pngs)
+{
+    char *text = car_obj(0, 0, 0);
+    ObjModel obj;
+    ExchangeError err = { { 0 } };
+    CHECK(obj_read((const uint8_t *)text, strlen(text), (const uint8_t *)CAR_MTL, strlen(CAR_MTL), &obj, &err));
+    CarImportIn in = input(donor, donor_len, &obj, pngs);
+    Donor d;
+    CHECK(donor_of(donor, donor_len, &d));
+    MeshDesc plain, m;
+    CarImportBank bank;
+    CHECK(car_import_mesh(&in, 0, &d.mesh, d.bank, d.bank_n, &plain, &bank, &err));
+    car_import_bank_free(&bank);
+    in.stretch[0] = 2, in.stretch[1] = 1.5, in.stretch[2] = 3;
+    CHECK(car_import_mesh(&in, 0, &d.mesh, d.bank, d.bank_n, &m, &bank, &err));
+    if (err.message[0] == '\0') {
+        int body_off = 0, wheel_off = 0;
+        for (uint32_t o = 0; o < obj.object_count; o++) {
+            const ObjObject *object = &obj.objects[o];
+            const int wheel = strncmp(object->name, "wheel", 5) == 0 || strncmp(object->name, "Wheel", 5) == 0;
+            const uint32_t first = object->first_vertex, end = first + object->vertex_count;
+            int32_t z0 = INT32_MAX, z1 = INT32_MIN;
+            for (uint32_t i = first; i < end; i++) z0 = plain.vertices[i].z < z0 ? plain.vertices[i].z : z0, z1 = plain.vertices[i].z > z1 ? plain.vertices[i].z : z1;
+            const double mid = (z0 + z1) / 2.0;
+            for (uint32_t i = first; i < end; i++) {
+                const MeshVertex a = plain.vertices[i], b = m.vertices[i];
+                const double z = wheel ? mid * 3 + (a.z - mid) * 1.5 : a.z * 3.0;
+                const int far = fabs(b.x - a.x * 2.0) > 1.5 || fabs(b.y - a.y * 1.5) > 1.5 || fabs(b.z - z) > 2.5;
+                if (wheel) wheel_off += far;
+                else body_off += far;
+            }
+        }
+        CHECK_EQ_INT(body_off, 0);
+        CHECK_EQ_INT(wheel_off, 0);
+        mesh_desc_free(&m);
+        car_import_bank_free(&bank);
+    }
+    if (err.message[0]) fprintf(stderr, "car_import: %s\n", err.message);
+    mesh_desc_free(&plain);
+    mesh_desc_free(&d.mesh);
+    obj_free(&obj);
+    free(text);
+}
+
 /* a donor passed as data with a 6-bit palette that holds bytes above 63 is read, not indexed past the colour cube */
 static void test_own_palette_wild_donor(const uint8_t *donor, size_t donor_len, const FileSet *pngs)
 {
@@ -1188,6 +1234,7 @@ int main(void)
         free(other);
     }
     test_wheel_picture(donor, n, &pngs);
+    test_stretch(donor, n, &pngs);
     test_wheel_backs_black(donor, n, &pngs);
     refused_obj(donor, n, &pngs, 1, 0, "wheel_fl");
     refused_obj(donor, n, &pngs, 0, 1, "wheel_fr");

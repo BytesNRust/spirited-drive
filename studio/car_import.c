@@ -17,11 +17,11 @@
 #define USAGE                                                                                                                       \
     "usage: tnfs-studio car import PIECE_DIR --obj FILE.obj [--low FILE.obj] [--textures DIR] [--low-textures DIR] [--raw] "        \
     "[--tables DIR] [--low-tables DIR] "                                                                                            \
-    "[--scale S] [--steer DEGREES] [--donor CAR] [--wheel FILE.png] [--wheel-size PERCENT] [--keep-pdn] [--data DIR] [--force]"
+    "[--scale S] [--stretch ACROSS,UP,ALONG] [--steer DEGREES] [--donor CAR] [--wheel FILE.png] [--wheel-size PERCENT] [--keep-pdn] [--data DIR] [--force]"
 
 typedef struct {
     const char *piece, *obj, *low, *textures, *low_textures, *donor, *data, *tables, *low_tables, *wheel;
-    double scale, steer, wheel_size;
+    double scale, steer, wheel_size, stretch[3];
     int raw, keep_pdn, force;
     const uint8_t *own_ramp;
 } Args;
@@ -63,6 +63,13 @@ static int parse(int argc, char **argv, Args *a, ExchangeError *err)
         else if (strcmp(argv[i], "--data") == 0 && has_value) a->data = argv[++i];
         else if (strcmp(argv[i], "--scale") == 0 && has_value) {
             if (!number(argv[++i], &a->scale) || !(a->scale > 0)) { exchange_fail(err, "--scale '%s' is not a number above 0", argv[i]); return 0; }
+        } else if (strcmp(argv[i], "--stretch") == 0 && has_value) {
+            char end;
+            const double *k = a->stretch;
+            if (sscanf(argv[++i], "%lf,%lf,%lf%c", &a->stretch[0], &a->stretch[1], &a->stretch[2], &end) != 3 || !(k[0] > 0 && k[1] > 0 && k[2] > 0)) {
+                exchange_fail(err, "--stretch '%s' is not three numbers above 0, across, up and along", argv[i]);
+                return 0;
+            }
         } else if (strcmp(argv[i], "--steer") == 0 && has_value) {
             if (!number(argv[++i], &a->steer) || !(a->steer > 0 && a->steer < 90)) {
                 exchange_fail(err, "--steer '%s' is not degrees between 0 and 90 (the CD's cars turn 22 to 37)", argv[i]);
@@ -316,6 +323,7 @@ static int make(const Args *a, const ModInfo *info, const Source *high, const So
     CarImportIn in;
     memset(&in, 0, sizeof in);
     in.donor_cfm = donor, in.donor_cfm_len = donor_len, in.raw = a->raw, in.scale = a->scale, in.steer_degrees = a->steer;
+    memcpy(in.stretch, a->stretch, sizeof in.stretch);
     in.own_ramp = a->own_ramp;
     in.high = &high->model, in.high_tables = &high->tables, in.high_pngs = &high->pngs, in.note = print_note;
     if (low != NULL) in.low = &low->model, in.low_tables = &low->tables, in.low_pngs = &low->pngs;
