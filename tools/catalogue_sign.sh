@@ -6,16 +6,20 @@ set -eu
 key=${1:?usage: catalogue_sign.sh KEY.pem [FOLDER]}
 folder=${2:-.}
 ssl=${OPENSSL:-}
-if [ -z "$ssl" ]; then   # every openssl on the PATH, then Homebrew's two places: the first that makes an Ed25519 key
+work=$(mktemp -d)
+trap 'rm -rf "${work:?}"' EXIT
+signs() {   # signs OPENSSL: whether it makes an Ed25519 key and signs with it (1.1.1 makes one and has no pkeyutl -rawin)
+    "$1" genpkey -algorithm ed25519 -out "$work/probe.pem" >/dev/null 2>&1 &&
+        "$1" pkeyutl -sign -rawin -inkey "$work/probe.pem" -in "$work/probe.pem" -out "$work/probe.sig" >/dev/null 2>&1
+}
+if [ -z "$ssl" ]; then   # every openssl on the PATH, then Homebrew's two places: the first that can sign
     IFS=:
     for dir in $PATH /usr/local/bin /opt/homebrew/bin; do
-        if [ -x "$dir/openssl" ] && "$dir/openssl" genpkey -algorithm ed25519 >/dev/null 2>&1; then ssl=$dir/openssl; break; fi
+        if [ -x "$dir/openssl" ] && signs "$dir/openssl"; then ssl=$dir/openssl; break; fi
     done
     unset IFS
 fi
 [ -n "$ssl" ] || { echo "catalogue_sign: no openssl with Ed25519 found (macOS's own has none): install one, or set OPENSSL to it" >&2; exit 1; }
-work=$(mktemp -d)
-trap 'rm -rf "${work:?}"' EXIT
 "$ssl" pkey -in "$key" -pubout -outform DER >"$work/key.der" || { echo "catalogue_sign: $ssl cannot read the key: macOS's openssl has no Ed25519, set OPENSSL" >&2; exit 1; }
 tail -c 32 "$work/key.der" >"$work/key.pub"
 # only a key the game has built in (active and spare): any other signature is refused by every Manager

@@ -269,18 +269,15 @@ def published(tools, out, work):
     return held
 
 
-def emergency_index(tools, out, work):
-    """emergency/index.txt: the index with no piece, one serial ahead and with the withdrawals, to sign now and keep; publishing it empties the
-    catalogue"""
-    folder, none = os.path.join(out, "emergency"), os.path.join(work, "none")
-    os.makedirs(folder, exist_ok=True)
+def emergency_index(tools, work, index):
+    """The index with no piece, one serial ahead of `index` and with its withdrawals, made in the work folder: to sign now and keep as
+    emergency/index.txt; publishing it empties the catalogue"""
+    none, made = os.path.join(work, "none"), os.path.join(work, "emergency.txt")
     os.makedirs(none, exist_ok=True)
-    signature = os.path.join(folder, "index.sig")
-    if os.path.exists(signature):
-        os.remove(signature)
-    p = tools.index(none, os.path.join(folder, "index.txt"), os.path.join(out, "index.txt"))
+    p = tools.index(none, made, index)
     if p.returncode != 0:
         raise Refused("the emergency index could not be made: " + last_line(p.stderr))
+    return made
 
 
 def next_index(tools, out, work, staged, withdrawn=None):
@@ -297,16 +294,19 @@ def next_index(tools, out, work, staged, withdrawn=None):
     p = tools.index(staged, index, previous)
     if p.returncode != 0:
         raise Refused("the index could not be made: " + last_line(p.stderr))
+    emergency = emergency_index(tools, work, index)   # both indexes are made before the folder is touched
     kept, was = os.path.join(out, "published"), os.path.join(work, "was")
     if os.path.isdir(kept):
         os.replace(kept, was)
     try:
         os.replace(staged, kept)
-        signature = os.path.join(out, "index.sig")
-        if os.path.exists(signature):
-            os.remove(signature)   # it signs the index that is going
-        os.replace(index, last)
-        emergency_index(tools, out, work)
+        spare = os.path.join(out, "emergency")
+        os.makedirs(spare, exist_ok=True)
+        for signature in (os.path.join(spare, "index.sig"), os.path.join(out, "index.sig")):
+            if os.path.exists(signature):
+                os.remove(signature)   # it signs the index that is going
+        os.replace(emergency, os.path.join(spare, "index.txt"))
+        os.replace(index, last)   # the last step that can fail
     except OSError:
         if os.path.isdir(was):   # the published set is not lost with the work folder
             shutil.rmtree(kept, ignore_errors=True)
