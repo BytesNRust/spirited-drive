@@ -17,6 +17,8 @@ extern "C" {
  * `why` and the file as it was: the road would be too tight or uneven, or the list is full. */
 int kit_reshape_drag(const char *kit, int stage, int first, int at, int last, double dx, double dz, KitRoadHistory *history, char *why, size_t cap);
 
+/* The same stretch with node `by->at` moved, raised, banked and widened by so much (road_reshape.h). As above. */
+int kit_reshape_edit(const char *kit, int stage, const RoadReshape *by, KitRoadHistory *history, char *why, size_t cap);
 /* The whole segments first..last touches, repeated (`repeat` > 0: a second copy of them follows) or cut (< 0). 1 done, 0 with `why`. */
 int kit_reshape_splice(const char *kit, int stage, int first, int last, int repeat, KitRoadHistory *history, char *why, size_t cap);
 /* The cuts and repeats that touch nodes first..last taken off the list. 1 done, 0 with `why` when there is none. */

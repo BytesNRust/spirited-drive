@@ -131,7 +131,7 @@ int kit_reshape_unsplice(const char *kit, int stage, int first, int last, KitRoa
     return keep(kit, stage, path, &list, before, len, history, why, cap);
 }
 
-int kit_reshape_drag(const char *kit, int stage, int first, int at, int last, double dx, double dz, KitRoadHistory *history, char *why, size_t cap)
+int kit_reshape_edit(const char *kit, int stage, const RoadReshape *by, KitRoadHistory *history, char *why, size_t cap)
 {
     char path[PATH_MAX];
     size_t len = 0;
@@ -139,15 +139,22 @@ int kit_reshape_drag(const char *kit, int stage, int first, int at, int last, do
     char *before = read_list(kit, stage, path, sizeof path, &list, &len, why, cap);
     if (before == NULL) return 0;
     int e = 0;
-    while (e < list.count && (list.edit[e].first != first || list.edit[e].at != at || list.edit[e].last != last)) ++e;
+    while (e < list.count && (list.edit[e].first != by->first || list.edit[e].at != by->at || list.edit[e].last != by->last)) ++e;
     if (e == ROAD_RESHAPE_MAX) {
         snprintf(why, cap, "stage%d/%s holds %d edits at most", stage, KIT_RESHAPE_FILE, ROAD_RESHAPE_MAX);
         free(before);
         return 0;
     }
-    if (e == list.count) list.edit[list.count++] = (RoadReshape){ first, at, last, 0, 0, 0, 0, 0 };
-    list.edit[e].dx += dx, list.edit[e].dz += dz;
+    if (e == list.count) list.edit[list.count++] = (RoadReshape){ by->first, by->at, by->last, 0, 0, 0, 0, 0 };
+    list.edit[e].dx += by->dx, list.edit[e].dz += by->dz;
+    list.edit[e].dy += by->dy, list.edit[e].bank += by->bank, list.edit[e].width += by->width;
     return keep(kit, stage, path, &list, before, len, history, why, cap);
+}
+
+int kit_reshape_drag(const char *kit, int stage, int first, int at, int last, double dx, double dz, KitRoadHistory *history, char *why, size_t cap)
+{
+    const RoadReshape by = { first, at, last, dx, dz, 0, 0, 0 };
+    return kit_reshape_edit(kit, stage, &by, history, why, cap);
 }
 
 void kit_reshape_list(const char *kit, int stage, RoadReshapeList *list)

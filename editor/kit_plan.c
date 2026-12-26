@@ -35,6 +35,11 @@ static int read_tri(const Tri *tri, KitPlan *out)
         if (i % TRI_NODES_PER_SEGMENT == 0 && tri_segment(tri, i / TRI_NODES_PER_SEGMENT, &segment) != TRI_OK) return 0;
         const TriRow *row = &segment.rows[i % TRI_NODES_PER_SEGMENT];
         out->centre[i] = point(node.position.x, node.position.z);
+        const uint8_t *raw = tri->data + TRI_NODES_OFFSET + (size_t)i * TRI_NODE_SIZE;   /* the verge bytes a side, the height, the angle of the fall */
+        const int angle = ((raw[0x16] | raw[0x17] << 8) + 0x2000) % 0x4000;
+        out->height[i] = (float)(node.position.y / 65536.0);
+        out->bank[i] = (float)((angle - 0x2000) * 360.0 / 0x4000);
+        out->width[i] = (float)((raw[0] + raw[1]) / 8.0);
         for (int f = 0; f < KIT_ROAD_FIELDS; ++f) out->field[f][i] = (uint8_t)kit_road_value(tri, (int)i, (KitRoadField)f);
         kit_road_profile(tri, (int)i, out->profile[i]);
         out->right[i] = outer(&node, &row->middle, row->right);

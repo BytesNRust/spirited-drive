@@ -71,6 +71,12 @@ grep -qx 32 "$kit/stage1/points.tsv" && fail "the removed point stayed"
 rm -f "$kit/stage1/reshape.tsv" "$kit/stage1/points.tsv"
 run "$layout,ui-click:kit_point_x,ui-text:3,key:Return,patience:5,status" || fail "typed x: $(tail -5 "$work/log")"
 grep -q '^16	32	48	' "$kit/stage1/reshape.tsv" 2>/dev/null || fail "typed x wrote no line: $(cat "$kit/stage1/reshape.tsv" 2>&1) $(tail -3 "$work/log")"
+# height, bank and width of the point, typed as they are to be
+for f in height:3 bank:2 width:17.25; do
+    rm -f "$kit/stage1/reshape.tsv" "$kit/stage1/points.tsv"
+    run "$layout,ui-click:kit_point_${f%:*},ui-text:${f#*:},key:Return,patience:5,status" || fail "typed ${f%:*}: $(tail -5 "$work/log")"
+    grep -q '^16	32	48	0	0	' "$kit/stage1/reshape.tsv" 2>/dev/null || fail "typed ${f%:*} wrote no line: $(cat "$kit/stage1/reshape.tsv" 2>&1) $(tail -3 "$work/log")"
+done
 run "$layout,kit-road" || fail "pick: $(tail -5 "$work/log")"
 grep -q '^kit road: from 32 to 32' "$work/log" || fail "the picked point is not the picked node: $(grep '^kit road' "$work/log")"
 run "ui-click:step_Card,patience:10,ui-click:kit_road_repeat" && fail "Repeat is still on the Card step"

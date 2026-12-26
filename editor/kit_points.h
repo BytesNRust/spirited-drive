@@ -26,6 +26,8 @@ int kit_points_load(const char *kit, int stage, KitPoints *points, char *why, si
 int kit_points_movable(const KitPoints *points, int i);
 /* Point `i` moved by (dx, dz) metres. 1 done, 0 with `why`. */
 int kit_points_move(const char *kit, int stage, int i, double dx, double dz, KitRoadHistory *history, char *why, size_t cap);
+/* Point `i` raised by dy metres, banked by `bank` degrees more and widened by `width` metres. 1 done, 0 with `why`. */
+int kit_points_shape(const char *kit, int stage, int i, double dy, double bank, double width, KitRoadHistory *history, char *why, size_t cap);
 /* A point put halfway between points `i` and `i + 1`, or point `i` taken away (not the first or the last). 1 done, 0 with `why`. */
 int kit_points_insert(const char *kit, int stage, int i, KitRoadHistory *history, char *why, size_t cap);
 int kit_points_remove(const char *kit, int stage, int i, KitRoadHistory *history, char *why, size_t cap);

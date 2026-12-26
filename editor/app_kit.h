@@ -20,6 +20,8 @@ int app_kit_road_smooth(App *a);   /* the picked terrain point evened out over t
 /* The Layout step's points (kit_points.h): point `i` moved by (dx, dz) metres; a point put after the picked one; the picked one taken away. Each is one
  * step for Undo. 1 done, 0 and the status says why. */
 int app_kit_point_move(App *a, int i, double dx, double dz);
+/* the picked point raised, banked and widened by so much (kit_points_shape) */
+int app_kit_point_shape(App *a, int i, double dy, double bank, double width);
 int app_kit_point_insert(App *a);
 int app_kit_point_remove(App *a);
 int app_kit_road_step(App *a, int redo);   /* Undo (redo: Redo) of those */
