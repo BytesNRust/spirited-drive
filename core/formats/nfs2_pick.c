@@ -272,6 +272,7 @@ int nfs2_pick(const Nfs2Objects *objects, const double (*road)[3], int road_coun
             if (out->kinds[c.kind].billboard && objects->shapes[objects->placements[c.placement].shape].polygon_count > 1) c.turn = 0;
             chosen[out->chosen_count++] = c;
         }
+    out->left_out = count - out->chosen_count;
     out->chosen = chosen;
     free(met), free(place), free(landmark);
     return 1;

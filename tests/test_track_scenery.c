@@ -200,8 +200,8 @@ static void test_a_wider_table_holds_more_objects(void)
     CHECK(len == before);
     if (len == before) CHECK_MEM(tri, copy, len);   /* as the CD's: untouched */
     free(copy);
-    CHECK(!track_scenery_room(&tri, &len, 1025, 0, &err));
-    CHECK(strstr(err.message, "1024") != NULL);
+    CHECK(!track_scenery_room(&tri, &len, 2049, 0, &err));
+    CHECK(strstr(err.message, "2048") != NULL);
     TrackSceneryPicture pictures[200];
     for (int i = 0; i < 200; ++i) pictures[i] = (TrackSceneryPicture){ 0, 0, i + 1 };
     const TrackSceneryItem item = { .node = 7, .side_m = 9, .picture = 199 };

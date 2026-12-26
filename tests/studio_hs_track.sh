@@ -24,6 +24,7 @@ piece="$work/piece"
 for line in id=hs-park kind=circuit "name=High Stakes Park"; do
     grep -qx "$line" "$piece/mod.ini" 2>/dev/null || fail "mod.ini lacks $line: $(cat "$piece/mod.ini" 2>/dev/null)"
 done
+grep -q '^scenery: [1-9][0-9]* objects stand, 0 left out$' "$work/log" || fail "the import does not say what it left out: $(cat "$work/log")"
 "$studio" validate "$piece" >"$work/log" 2>&1 || fail "it does not validate: $(cat "$work/log")"
 grep -q '^error' "$work/log" && fail "validate reported errors: $(cat "$work/log")"
 mkdir -p "$work/user" && echo "profile=restomod" > "$work/user/port.cfg"

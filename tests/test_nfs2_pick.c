@@ -77,10 +77,10 @@ static void test_a_picture_past_the_limit_is_a_model(void)
     nfs2_pick_free(&p);
 }
 
-/* a road's file holds 1024 descriptors, one per kind shown: the two sorts share them */
+/* a road's file holds 2048 descriptors, one per kind shown (High Stakes meets 1399 kinds): the two sorts share them, and what is past them is counted */
 static void test_no_more_kinds_than_the_road_holds(void)
 {
-    enum { KINDS = 1100 };
+    enum { KINDS = 2100 };
     static Nfs2Polygon polygon[KINDS];
     static Nfs2Shape shape[KINDS];
     static Nfs2Placement at[KINDS];
@@ -92,9 +92,10 @@ static void test_no_more_kinds_than_the_road_holds(void)
     const Nfs2Objects o = { shape, at, KINDS, KINDS };
     Nfs2Pick p;
     ExchangeError err = {{0}};
-    CHECK(nfs2_pick(&o, road, 3, 1024, 1024, &p, &err));
-    CHECK_EQ_INT(p.kind_count, 1024);
-    CHECK_EQ_INT(p.chosen_count, 1024);
+    CHECK(nfs2_pick(&o, road, 3, 2048, 2048, &p, &err));
+    CHECK_EQ_INT(p.kind_count, 2048);
+    CHECK_EQ_INT(p.chosen_count, 2048);
+    CHECK_EQ_INT(p.left_out, KINDS - 2048);
     nfs2_pick_free(&p);
 }
 
