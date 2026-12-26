@@ -270,6 +270,19 @@ int app_kit_point_move(App *a, int i, double dx, double dz)
     return 1;
 }
 
+int app_kit_point_shape(App *a, int i, double dy, double bank, double width)
+{
+    char why[APP_MSG] = "";
+    if (road_history(a) == NULL) return 0;
+    if (!kit_points_shape(a->dir, a->kit_plan->stage, i, dy, bank, width, a->kit_road, why, sizeof why)) {
+        snprintf(a->status, sizeof a->status, "road: %s", why);
+        return 0;
+    }
+    snprintf(a->status, sizeof a->status, "point %d changed; a changed road starts its records anew", i);
+    plan_reread(a);
+    return 1;
+}
+
 int app_kit_point_insert(App *a)
 {
     char why[APP_MSG] = "";

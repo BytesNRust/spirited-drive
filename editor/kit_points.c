@@ -69,7 +69,8 @@ int kit_points_load(const char *kit, int stage, KitPoints *points, char *why, si
 
 int kit_points_movable(const KitPoints *points, int i) { return i > 0 && i < points->count - 1; }
 
-int kit_points_move(const char *kit, int stage, int i, double dx, double dz, KitRoadHistory *history, char *why, size_t cap)
+/* point `i` changed by `by`'s amounts, the road following between its neighbours */
+static int edit_point(const char *kit, int stage, int i, RoadReshape by, KitRoadHistory *history, char *why, size_t cap)
 {
     KitPoints p;
     if (!kit_points_load(kit, stage, &p, why, cap)) return 0;
@@ -77,7 +78,18 @@ int kit_points_move(const char *kit, int stage, int i, double dx, double dz, Kit
         snprintf(why, cap, "the road's first and last points stay where they are");
         return 0;
     }
-    return kit_reshape_drag(kit, stage, p.node[i - 1], p.node[i], p.node[i + 1], dx, dz, history, why, cap);
+    by.first = p.node[i - 1], by.at = p.node[i], by.last = p.node[i + 1];
+    return kit_reshape_edit(kit, stage, &by, history, why, cap);
+}
+
+int kit_points_move(const char *kit, int stage, int i, double dx, double dz, KitRoadHistory *history, char *why, size_t cap)
+{
+    return edit_point(kit, stage, i, (RoadReshape){ .dx = dx, .dz = dz }, history, why, cap);
+}
+
+int kit_points_shape(const char *kit, int stage, int i, double dy, double bank, double width, KitRoadHistory *history, char *why, size_t cap)
+{
+    return edit_point(kit, stage, i, (RoadReshape){ .dy = dy, .bank = bank, .width = width }, history, why, cap);
 }
 
 static size_t format(const KitPoints *p, char *out)

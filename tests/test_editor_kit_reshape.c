@@ -128,6 +128,23 @@ int main(int argc, char **argv)
     CHECK(strstr(list_text(kit), "16\t32\t48") == NULL);
     kit_road_history_free(&history);
 
+    /* a point's height, bank and width: changes by so much, one line of the list however many times */
+    CHECK(kit_plan_load(kit, 1, &base, why, sizeof why));
+    CHECK(kit_points_shape(kit, 1, 2, 0.5, 0.0, 0.0, &history, why, sizeof why));
+    CHECK(kit_points_shape(kit, 1, 2, 0.0, 2.0, 1.0, &history, why, sizeof why));
+    CHECK(strstr(list_text(kit), "16\t32\t48\t0\t0\t0.5\t2\t1\n") != NULL);
+    CHECK(kit_plan_load(kit, 1, &moved, why, sizeof why));
+    CHECK(fabsf(moved.height[32] - base.height[32] - 0.5f) < 0.01f);
+    CHECK(fabsf(moved.bank[32] - base.bank[32] - 2.0f) < 0.05f);
+    CHECK(fabsf(moved.width[32] - base.width[32] - 1.0f) < 0.01f);
+    CHECK(fabsf(moved.width[16] - base.width[16]) < 0.01f && moved.changed[32]);
+    CHECK(!kit_points_shape(kit, 1, 2, 0.0, 0.0, 100.0, &history, why, sizeof why) && why[0] != '\0');
+    CHECK(!kit_points_shape(kit, 1, 0, 1.0, 0.0, 0.0, &history, why, sizeof why));
+    CHECK(kit_road_step(&history, 0, why, sizeof why));
+    CHECK(kit_road_step(&history, 0, why, sizeof why));
+    CHECK(strstr(list_text(kit), "16\t32\t48") == NULL);
+    kit_road_history_free(&history);
+
     /* where a node of the tables is on the road the game builds: nodes 100..199 are cut and the 20 before node 60 repeated */
     RoadReshapeList list = { 0 };
     list.splice_count = 2;

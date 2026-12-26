@@ -750,23 +750,29 @@ void point_buttons(App *a)
     ImGui::EndDisabled();
 }
 
-// the point's x and z in metres, typed: the road follows as with a drag
+// the point's place and shape, typed: the road follows as with a drag
 void point_place(App *a, int sel)
 {
-    static double value[2];
-    static bool typing[2];
+    static const char *const LABEL[5] = { "x (m)", "z (m)", "height (m)", "bank (deg)", "width (m)" };
+    static const char *const PROBE[5] = { "kit_point_x", "kit_point_z", "kit_point_height", "kit_point_bank", "kit_point_width" };
+    static double value[5];
+    static bool typing[5];
     const KitPlan *p = a->kit_plan;
     const int node = a->kit_points->node[sel];
     if (p == NULL || node >= p->nodes) return;
-    const double now[2] = { p->centre[node].x, p->centre[node].z };
+    const double now[5] = { p->centre[node].x, p->centre[node].z, p->height[node], p->bank[node], p->width[node] };
     ImGui::BeginDisabled(!kit_points_movable(a->kit_points, sel));
-    for (int k = 0; k < 2; ++k) {
+    for (int k = 0; k < 5; ++k) {
         if (!typing[k]) value[k] = now[k];
         ImGui::SetNextItemWidth(ImGui::GetFontSize() * 7);
-        ImGui::InputDouble(k == 0 ? "x (m)" : "z (m)", &value[k], 0, 0, "%.2f", ImGuiInputTextFlags_AutoSelectAll);
-        ui_probe(k == 0 ? "kit_point_x" : "kit_point_z");
+        ImGui::InputDouble(LABEL[k], &value[k], 0, 0, "%.2f", ImGuiInputTextFlags_AutoSelectAll);
+        ui_probe(PROBE[k]);
         typing[k] = ImGui::IsItemActive();
-        if (ImGui::IsItemDeactivatedAfterEdit()) app_kit_point_move(a, sel, k == 0 ? value[0] - now[0] : 0, k == 1 ? value[1] - now[1] : 0);
+        if (!ImGui::IsItemDeactivatedAfterEdit()) continue;
+        double by[5] = {};
+        by[k] = value[k] - now[k];
+        if (k < 2) app_kit_point_move(a, sel, by[0], by[1]);
+        else app_kit_point_shape(a, sel, by[2], by[3], by[4]);
     }
     ImGui::EndDisabled();
 }
