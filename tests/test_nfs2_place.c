@@ -147,6 +147,31 @@ static void test_the_road_is_left_clear(void)
     CHECK_EQ_INT(nfs2_on_road(&across, middle, road, 20), 1);   /* no corner on the road, the face across it */
 }
 
+/* what of a disc's objects stays beside the road. A cliff is many faces in one shape: a foot over the edge must not take the whole cliff with it */
+static void test_what_stays_beside_the_road(void)
+{
+    Nfs2Node road[20];
+    for (int i = 0; i < 20; ++i) road[i] = (Nfs2Node){ { 0, 0, 10 * i }, { 1, 0 }, 7, 7 };
+    float v[8 * 4][3];
+    Nfs2Polygon faces[8];
+    const Nfs2Shape wall = { v, faces, 32, 8 };
+    for (int i = 0; i < 8; ++i) {   /* 5 m faces along the road, 9 m to its right */
+        for (int k = 0; k < 4; ++k) v[4 * i + k][0] = 9, v[4 * i + k][1] = k < 2 ? 4.0f : 0.0f, v[4 * i + k][2] = 5.0f * (i + (k == 1 || k == 2));
+        const uint16_t at = (uint16_t)(4 * i);
+        faces[i] = (Nfs2Polygon){ 10, NFS2_NO_BACK, { at, (uint16_t)(at + 1), (uint16_t)(at + 2), (uint16_t)(at + 3) }, 0 };
+    }
+    const double beside[3] = { 0, 0, 50 }, middle[3] = { -9, 0, 50 };
+    CHECK_EQ_INT(nfs2_stays(&wall, 0, beside, road, 20, 0, 0), 1);
+    CHECK_EQ_INT(nfs2_stays(&wall, 0, middle, road, 20, 0, 0), 0);
+    for (int k = 0; k < 8; ++k) v[4 * 2 + k % 4][0] = v[4 * 3 + k % 4][0] = 6;   /* two faces of eight reach a metre in */
+    CHECK_EQ_INT(nfs2_stays(&wall, 0, beside, road, 20, 0, 0), 0);   /* a thing with a part over the road goes */
+    CHECK_EQ_INT(nfs2_stays(&wall, 0, beside, road, 20, 0, 1), 1);   /* a cliff stays, whole */
+    for (int k = 0; k < 4; ++k) v[4 * 4 + k][0] = 6;                 /* three of eight: it stands in the road */
+    CHECK_EQ_INT(nfs2_stays(&wall, 0, beside, road, 20, 0, 1), 0);
+    CHECK_EQ_INT(nfs2_stays(&wall, 5, middle, road, 20, 0, 0), 1);   /* a roof is over the road on purpose */
+    CHECK_EQ_INT(nfs2_stays(&wall, 0, middle, road, 20, 5, 0), 1);   /* and a median's columns in it */
+}
+
 /* High Stakes' lamp posts and signs stand at the road's very edge, a little inside our verge: a narrower road for the question keeps them */
 static void test_the_road_is_narrowed(void)
 {
@@ -218,6 +243,7 @@ int main(void)
     test_a_tree_is_on_the_road_only_by_its_trunk();
     test_a_half_tree_is_doubled();
     test_the_road_is_left_clear();
+    test_what_stays_beside_the_road();
     test_the_road_is_narrowed();
     test_faces_back_to_back_have_one_side();
     test_a_thing_on_the_median();

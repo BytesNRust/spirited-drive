@@ -428,8 +428,8 @@ static int choose_objects(Nfs2Dress *d, const uint8_t *tri, size_t size, Exchang
             Nfs2Placement p = d->objects.placements[i];
             for (int k = 0; k < 3; ++k) p.position[k] -= d->start[k];
             const Nfs2Shape *const shape = &d->objects.shapes[p.shape];
-            if (p.anchor > 0 || !nfs2_on_road(shape, p.position, road, count) || (d->median_m > 0 && nfs2_on_median(shape, p.position, road, count, d->median_m)))
-                d->objects.placements[kept++] = p;   /* a roof is over the road, and a median's columns in it, on purpose */
+            if (nfs2_stays(shape, p.anchor, p.position, road, count, d->median_m, d->ceilings))
+                d->objects.placements[kept++] = p;
         }
         d->objects.placement_count = kept;
         ok = nfs2_join(&d->objects, err) && nfs2_split_fences(&d->objects, err)
