@@ -43,4 +43,9 @@ out=$(run "$kit" --steps ui-click:own_points,ui-click:own_make) || fail "Make ag
 out=$(run "$kit" --steps ui-click:own_points,ui-click:own_make,ui-click:own_replace) || fail "Replace: $out"
 [ -s "$kit/SIMDATA/DASH/${stem}DH.FMM" ] || fail "Replace did not make the files: $out"
 
+# figures and a rev bar, ticked in the window: kept in dash.ini, and Make puts their places in mod.ini
+out=$(run "$kit" --steps ui-click:own_points,ui-click:own_figures,ui-click:own_revbar,ui-click:own_make,ui-click:own_replace) || fail "figures and bar: $out"
+grep -q '^figures = ' "$own/dash.ini" && grep -q '^revbar = ' "$own/dash.ini" || fail "dash.ini does not keep them: $out"
+grep -q '^speed_digits=[0-9]' "$kit/mod.ini" && grep -q '^rpm_bar=[0-9]' "$kit/mod.ini" || fail "mod.ini does not place them: $out"
+
 exit $failures
