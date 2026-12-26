@@ -239,7 +239,7 @@ static int step_waits(const Steps *s, const App *a)
     const char *name = s->name[s->at];   /* the table is being made: the steps that look at that dialog, or press keys over it, go on */
     if (a->zip_ask == APP_ZIP_BUILDING || a->zip_ask >= APP_ZIP_PACKING) return s->phase == 0 && strncmp(name, "ui-hover:zip_preparing", 22) != 0 && strncmp(name, "key:", 4) != 0 && strncmp(name, "ui-absent:", 10) != 0;
     if (a->opening.busy) return s->phase == 0 && strncmp(name, "ui-hover:opening_project", 24) != 0;
-    if (a->catalogue.asking) return s->phase == 0 && strncmp(name, "ui-hover:catalogue_asking", 25) != 0 && strncmp(name, "ui-click:catalogue_cancel", 25) != 0;
+    if (a->catalogue.asking && a->catalogue.open) return s->phase == 0 && strncmp(name, "ui-hover:catalogue_asking", 25) != 0 && strncmp(name, "ui-click:catalogue_cancel", 25) != 0;
     if (a->create.busy) return s->phase == 0 && strncmp(name, "ui-hover:tweak_opening", 22) != 0;
     if (a->tmasks_making) return s->phase == 0 && strncmp(name, "ui-hover:masks_making", 21) != 0;
     return a->import_running || a->zip_ask == APP_ZIP_WRITING;
