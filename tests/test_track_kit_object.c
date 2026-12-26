@@ -1,5 +1,9 @@
 /* studio/track_kit_object.h on a kit of the fixture (tests/track_kit_object.sh): argv KIT OBJ BAD_OBJ. */
 #include "formats/chunk.h"
+#include "formats/fam_build.h"
+#include "formats/resource_exchange.h"
+#include "formats/track_scenery.h"
+#include "formats/tri_exchange.h"
 #include "formats/track_kit_paths.h"
 #include "formats/tri.h"
 #include "studio/fsio.h"
@@ -25,6 +29,44 @@ static int descriptor_of(const char *kit, int stage, int d, TriDescriptor *out, 
         if (tri_scenery(&tri, i, &s) == TRI_OK && s.descriptor == d) (*used)++;
     }
     free(data);
+    return ok;
+}
+
+/* stage `stage` made a wide road whose art already has `objects` objects: its road declares 300 descriptors, its tables redone */
+static int widen(const char *kit, int stage, const char *pair_path, uint32_t objects)
+{
+    ExchangeError err = { { 0 } };
+    char path[4096], rel[4096];
+    size_t size = 0, pair_size = 0;
+    uint8_t *pair = fsio_read_file(pair_path, &pair_size, &err);
+    int ok = pair != NULL;
+    for (int p = 0; ok && p < TRACK_KIT_PART_COUNT; p++) {
+        if (strncmp(TRACK_KIT_PARTS[p].kit, "art/", 4) != 0) continue;
+        snprintf(rel, sizeof rel, "base/%d/%s", stage, TRACK_KIT_PARTS[p].base);
+        if (!fsio_find_ci(kit, rel, path, sizeof path)) continue;
+        uint8_t *fam = fsio_read_file(path, &size, &err);
+        Chunk root, have;
+        ok = fam != NULL && chunk_open(&root, fam, size) == CHUNK_OK && chunk_child(&root, FAM_CHILD_OBJECTS, &have) == CHUNK_OK;
+        for (uint32_t n = ok ? have.count : objects; ok && n < objects; n++) {
+            uint8_t *more = NULL;
+            size_t more_size = 0;
+            ok = fam_object_add(fam, size, pair, pair_size, &more, &more_size, &err);
+            if (ok) free(fam), fam = more, size = more_size;
+        }
+        ok = ok && fsio_write_file(path, fam, size, 1, &err);
+        free(fam);
+    }
+    free(pair);
+    snprintf(path, sizeof path, "%s/base/%d/road.tri", kit, stage);
+    uint8_t *tri = ok ? fsio_read_file(path, &size, &err) : NULL;
+    ok = tri != NULL && track_scenery_room(&tri, &size, 300, &err) && fsio_write_file(path, tri, size, 1, &err);
+    FileSet tables;
+    fileset_init(&tables);
+    snprintf(path, sizeof path, "%s/stage%d/road", kit, stage);
+    ok = ok && resource_export(tri, size, "road.tri", NULL, &tables, &err) && fsio_write_tree(path, &tables, 1, &err);
+    fileset_free(&tables);
+    free(tri);
+    if (!ok) fprintf(stderr, "widen: %s\n", err.message);
     return ok;
 }
 
@@ -83,5 +125,18 @@ int main(int argc, char **argv)
     CHECK(track_kit_build_dir(kit, &err));
     CHECK_EQ_INT(built_objects(kit, 1), 2);
     CHECK_EQ_INT(built_objects(kit, 2), 0);
+
+    /* past 256 kinds an object's number takes two bytes: a second added one keeps the first */
+    char pair_path[4096];
+    snprintf(pair_path, sizeof pair_path, "%s/stage1/objects/00.pair", kit);
+    CHECK(widen(kit, 2, pair_path, 300));
+    const int wide_a = track_kit_add_object(kit, 2, obj, &err);
+    if (wide_a < 0) fprintf(stderr, "%s\n", err.message);
+    CHECK(wide_a >= 0 && descriptor_of(kit, 2, wide_a, &first, &used));
+    CHECK_EQ_INT(first.model, 300);
+    const int wide_b = track_kit_add_object(kit, 2, obj, &err);
+    CHECK(wide_b >= 0 && wide_b != wide_a && descriptor_of(kit, 2, wide_b, &second, &used));
+    CHECK_EQ_INT(second.model, 301);
+    CHECK(descriptor_of(kit, 2, wide_a, &first, &used) && first.model == 300);
     return TEST_REPORT();
 }

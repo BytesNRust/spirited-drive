@@ -77,8 +77,8 @@ static int shown_count(const char *kit, int stage, const Tri *tri, uint32_t base
     int n = 0;
     for (uint32_t d = 0; d < tri->descriptor_count; d++) {
         TriDescriptor desc;
-        if (tri_descriptor(tri, d, &desc) == TRI_OK && desc.type == MODEL_TYPE && desc.resource_id >= base_count && (int)(desc.resource_id - base_count) >= n)
-            n = (int)(desc.resource_id - base_count) + 1;
+        if (tri_descriptor(tri, d, &desc) == TRI_OK && desc.type == MODEL_TYPE && desc.model >= base_count && (int)(desc.model - base_count) >= n)
+            n = (int)(desc.model - base_count) + 1;
     }
     const int there = object_count(kit, stage);
     return n < there ? n : there;
@@ -149,7 +149,7 @@ static int free_descriptor(const Tri *tri, uint32_t base_count)
 {
     for (int d = (int)tri->descriptor_count - 1; d >= 0; d--) {
         TriDescriptor desc;
-        if (tri_descriptor(tri, (uint32_t)d, &desc) != TRI_OK || (desc.type == MODEL_TYPE && desc.resource_id >= base_count)) continue;
+        if (tri_descriptor(tri, (uint32_t)d, &desc) != TRI_OK || (desc.type == MODEL_TYPE && desc.model >= base_count)) continue;
         uint32_t i = 0;
         TriScenery s;
         while (i < tri->scenery_count && !(tri_scenery(tri, i, &s) == TRI_OK && s.descriptor == d)) i++;
