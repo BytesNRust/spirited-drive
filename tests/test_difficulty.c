@@ -164,8 +164,14 @@ static void test_grid_traffic(void)
     CHECK_EQ_INT(f.cops, 0);
     CHECK_EQ_INT(race_field_grid(&f, 1, 1, 4, 1, 0), 0);   /* a circuit */
     CHECK_EQ_INT(race_field_grid(&f, 0, 1, 0, 1, 0), 0);   /* a track with no traffic */
-    CHECK_EQ_INT(race_field_grid(&f, 1, 1, 0, 1, 1), 0);   /* a link race */
+    CHECK_EQ_INT(race_field_grid(&f, 1, 1, 0, 1, 1), 0);   /* a link race, one human */
+    CHECK_EQ_INT(race_field_grid(&f, 1, 1, 0, 1, 3), 0);   /* a link race of three or more */
     CHECK_EQ_INT(f.traffic, 0);
+    CHECK_EQ_INT(race_field_grid(&f, 1, 1, 0, 0, 2), 0);   /* two players, the host's switch off */
+    CHECK_EQ_INT(race_field_grid(&f, 1, 1, 0, 1, 2), 1);   /* two players: the traffic, and no police online */
+    CHECK_EQ_INT(f.traffic, 5);
+    CHECK_EQ_INT(f.cops, 0);
+    race_field_counts(&f, 1, 1, 0, 0);
     race_field_grid(&f, 1, 0, 0, 1, 0);                    /* a track with no police */
     CHECK_EQ_INT(f.cops, 0);
     CHECK_EQ_INT(f.traffic, 5);

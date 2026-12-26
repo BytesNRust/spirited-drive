@@ -2,6 +2,8 @@
  * road, and the race runs; the exe's six still make nine. Needs the game's data, skips without it.
  *   test_traffic_more SIMDATA_DIR */
 #include "formats/tri.h"
+#include "game/race/ai_lanes.h"
+#include "game/race/ai_zones.h"
 #include "game/race/car_load.h"
 #include "game/race/difficulty.h"
 #include "game/race/race_palette.h"
@@ -139,6 +141,48 @@ static void check_grid(const Tri *tri, const char *simdata)
     CHECK_EQ_INT(start_grid(tri, simdata, 0), 8);
 }
 
+/* two players over the network in a race of eight: thirteen cars, no police, a zone each with the one in front in zone 0, and the traffic seen round both */
+static void check_two_players(const Tri *tri, const char *simdata)
+{
+    start(tri, simdata, 0, 0);
+    CarSpecs specs = sim.specs[0];
+    static RaceField field;
+    memset(&field, 0, sizeof field);
+    field.racers = 8;
+    field.race_type = 2;
+    field.humans = 2;
+    field.seed = 0x12345678;
+    field.traffic = TRAFFIC_GRID_CARS;
+    for (int i = 0; i < 8; i++) {
+        strcpy(field.entries[i].name, "Test");
+        field.entries[i].automatic = 1;
+        field.entries[i].car = i;
+    }
+    for (int i = 0; i < RACE_CARS; i++) field.pdns[i] = &pdns[0];
+    race_sim_start_field(&sim, tri, "AL1", &specs, &field, 1, 1);
+    CHECK_EQ_INT(sim.race.car_count, 13);
+    CHECK_EQ_INT(sim.race.cops, 0);
+    CHECK(race_grid_traffic(&sim.race));
+    for (int t = 0; t < 2 * RACE_SIM_TICKS_PER_SECOND; t++) race_sim_tick(&sim, 0);
+    /* the two far apart, the second player in front, the computer's cars between and ahead */
+    for (int i = 0; i < 8; i++) sim.race.cars[i]->node = sim.race.cars[i]->progress = 300 + 40 * i;
+    sim.race.cars[0]->node = sim.race.cars[0]->progress = 100;
+    sim.race.cars[1]->node = sim.race.cars[1]->progress = 500;
+    int rank = 0;
+    for (int i = 8; i < sim.race.car_count; i++) sim.race.by_progress[rank++] = i;
+    sim.race.by_progress[rank++] = 0;
+    for (int i = 2; i < 8; i++) if (sim.race.cars[i]->progress < 500) sim.race.by_progress[rank++] = i;
+    sim.race.by_progress[rank++] = 1;
+    for (int i = 2; i < 8; i++) if (sim.race.cars[i]->progress >= 500) sim.race.by_progress[rank++] = i;
+    ai_zone_spans(&sim.race);
+    CHECK_EQ_INT(sim.race.ai.zones[0], 1);
+    CHECK_EQ_INT(sim.race.ai.zones[6], 0);
+    CHECK_EQ_INT(sim.race.cars[1]->zone, 0);
+    CHECK_EQ_INT(sim.race.cars[0]->zone, 1);
+    CHECK(ai_in_view_span(&sim.race, 100, 1));
+    CHECK(ai_in_view_span(&sim.race, 500, 0));
+}
+
 int main(int argc, char **argv)
 {
     if (argc < 2) return 2;
@@ -167,6 +211,7 @@ int main(int argc, char **argv)
     }
     for (int t = 0; t < SECONDS * RACE_SIM_TICKS_PER_SECOND; t++) race_sim_tick(&sim, 0);
     check_grid(&tri, argv[1]);
+    check_two_players(&tri, argv[1]);
     free(file);
     return TEST_REPORT();
 }

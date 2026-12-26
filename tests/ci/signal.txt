@@ -7,6 +7,7 @@ net_host_window
 net_kick_lobby
 net_join_typed
 net_join_typed_key
+net_single_traffic
 net_host_back_single
 net_warrior_host_off
 net_leave_central_client

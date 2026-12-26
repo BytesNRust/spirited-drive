@@ -37,12 +37,13 @@ void ai_swap_zones(RaceState *race, int32_t slot, int32_t zone, int32_t old)
 
 void ai_zones_by_place(RaceState *race)
 {
+    const int32_t owners = race_grid_traffic(race) ? race->humans : race->racers;   /* port (more cars): the computer's cars have no zone of their own */
     int32_t zone = 0;
     for (int32_t i = race->car_count - 1; i >= 0; i--) {
         const Car *const car = i < RACE_CARS ? slot_car(race, race->by_progress[i]) : NULL;  /* port guard */
         if (car == NULL) continue;
         const int32_t slot = car->index;
-        if (slot < 0 || slot >= race->racers) continue;
+        if (slot < 0 || slot >= owners) continue;
         if (car->zone != zone) {
             ai_swap_zones(race, slot, zone, car->zone);
             race_note(race, NOTE_ZONE_MOVED);  /* the original checks +0x516 again; the swap leaves it */
@@ -75,9 +76,10 @@ static void split_crossing(RaceState *race)
 
 void ai_zone_spans(RaceState *race)
 {
-    const int grid = race_grid_traffic(race);   /* port (more cars): both zones are the one human's */
+    const int grid = race_grid_traffic(race);
     if (!grid && (race->racers > 2 || race->racers == 1)) return;
-    if (grid) for (int32_t k = 0; k < ZONES; k++) zone_words(race, k)[Z_SLOT] = 0;
+    const int alone = grid && race->humans < ZONES;   /* port (more cars): both zones are the one human's */
+    if (alone) for (int32_t k = 0; k < ZONES; k++) zone_words(race, k)[Z_SLOT] = 0;
     else ai_zones_by_place(race);
     for (int32_t k = 0; k < ZONES; k++) {
         int16_t *const z = zone_words(race, k);
@@ -89,7 +91,7 @@ void ai_zone_spans(RaceState *race)
         z[Z_SEEN_END] = (int16_t)(at + SEEN_AHEAD);
         z[Z_SEEN_START] = (int16_t)(at - SEEN_BEHIND);
     }
-    if (!grid) split_crossing(race);
+    if (!alone) split_crossing(race);
     for (int32_t k = 0; k < ZONES; k++) {
         int16_t *const z = zone_words(race, k);
         z[Z_KEEP_END] = (int16_t)(z[Z_SEEN_END] + KEEP_AHEAD);

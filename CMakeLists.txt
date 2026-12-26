@@ -3661,6 +3661,11 @@ if(NOT EMSCRIPTEN)
         add_test(NAME net_join_typed COMMAND env CLOCK_RATE=${invite_rate} BASE_PORT=15480 TYPED=1 STEP_TIMEOUT=300 RACE_TIMEOUT=600
             bash ${CMAKE_SOURCE_DIR}/tools/link_loopback.sh $<TARGET_FILE_DIR:tnfs> finish ${CMAKE_BINARY_DIR}/net_join_typed)
         set_tests_properties(net_join_typed PROPERTIES TIMEOUT 900 RESOURCE_LOCK link_loopback)
+        # two players and the host's Single race, Traffic on: both race the 13 cars (the two, six rivals, five traffic cars) to the end; the guest's
+        # own setting stays off (a click on the race type's arrow picks Single race)
+        add_test(NAME net_single_traffic COMMAND env CLOCK_RATE=${invite_rate} BASE_PORT=15620 STEP_TIMEOUT=300 RACE_TIMEOUT=900 HOST_CFG=single_race_traffic=1
+            EXPECT_CARS=13 HOST_STEPS=1000:CLICK:317:352 bash ${CMAKE_SOURCE_DIR}/tools/link_loopback.sh $<TARGET_FILE_DIR:tnfs> finish ${CMAKE_BINARY_DIR}/net_single_traffic)
+        set_tests_properties(net_single_traffic PROPERTIES TIMEOUT 1800 RESOURCE_LOCK link_loopback)
         add_test(NAME net_join_typed_key COMMAND env BASE_PORT=15500 TYPED=1 NET_KEY=K7QM-2FXD-9RTA-HC4P STEP_TIMEOUT=300 RACE_TIMEOUT=300
             bash ${CMAKE_SOURCE_DIR}/tools/link_loopback.sh $<TARGET_FILE_DIR:tnfs> kick ${CMAKE_BINARY_DIR}/net_join_typed_key)
         set_tests_properties(net_join_typed_key PROPERTIES TIMEOUT 900 RESOURCE_LOCK link_loopback)

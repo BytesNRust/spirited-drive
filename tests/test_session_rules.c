@@ -14,6 +14,7 @@ static SessionRules sample(void)
     r.snow_weather = 1;
     r.variants = 1, r.mirror = 1, r.rally = 1;
     r.warrior = 1, r.warrior_sent = 1;
+    r.single_race_traffic = 1;
     for (int i = 0; i < SESSION_SLOTS; i++) r.paint[i] = (uint8_t)(i + 1);
     return r;
 }
@@ -226,9 +227,7 @@ static void test_the_warrior_rides_at_the_end(void)
 {
     uint8_t buf[SESSION_RULES_SIZE];
     SessionRules r = sample(), got;
-    CHECK_EQ_INT(session_rules_put(&r, buf), 34);
-    CHECK_EQ_INT(SESSION_RULES_SIZE, 34);
-    CHECK_EQ_INT(buf[SESSION_VERSION_AT], 5);
+    CHECK_EQ_INT(session_rules_put(&r, buf), SESSION_RULES_SIZE);
     CHECK_EQ_INT(buf[SESSION_WARRIOR_AT], 1);
     CHECK_EQ_INT(session_rules_get(buf, sizeof buf, &got), 1);
     CHECK(got.warrior == 1 && got.warrior_sent == 1);
@@ -249,6 +248,28 @@ static void test_the_warrior_rides_at_the_end(void)
     CHECK_EQ_INT(got.light_time, 1);                                      /* the rest of the record still reads */
 }
 
+/* the host's Single race, Traffic (version 6): a record of version 5 or before, an older host's, has none and means no traffic */
+static void test_the_single_race_traffic_rides_at_the_end(void)
+{
+    uint8_t buf[SESSION_RULES_SIZE];
+    SessionRules r = sample(), got;
+    CHECK_EQ_INT(session_rules_put(&r, buf), 35);
+    CHECK_EQ_INT(SESSION_RULES_SIZE, 35);
+    CHECK_EQ_INT(buf[SESSION_VERSION_AT], 6);
+    CHECK_EQ_INT(buf[SESSION_TRAFFIC_AT], 1);
+    CHECK_EQ_INT(session_rules_get(buf, sizeof buf, &got), 1);
+    CHECK_EQ_INT(got.single_race_traffic, 1);
+    buf[SESSION_TRAFFIC_AT] = 2;                                         /* not a switch */
+    CHECK_EQ_INT(session_rules_get(buf, sizeof buf, &got), 0);
+    session_rules_put(&r, buf);
+    CHECK_EQ_INT(session_rules_get(buf, SESSION_RULES_SIZE_V5, &got), 0);   /* a version 6 record cut short */
+    buf[SESSION_VERSION_AT] = 5;                                          /* an older host's: 34 bytes, no traffic, whatever the last byte reads */
+    got.single_race_traffic = 7;
+    CHECK_EQ_INT(session_rules_get(buf, SESSION_RULES_SIZE_V5, &got), 1);
+    CHECK_EQ_INT(got.single_race_traffic, 0);
+    CHECK_EQ_INT(got.warrior, 1);
+}
+
 /* what the guest's Control Central uses: the host's when it said, else the guest's own */
 static void test_the_warrior_the_session_uses(void)
 {
@@ -266,6 +287,7 @@ static void test_the_warrior_the_session_uses(void)
 
 int main(void)
 {
+    test_the_single_race_traffic_rides_at_the_end();
     test_the_warrior_rides_at_the_end();
     test_the_warrior_the_session_uses();
     test_the_night_rides_at_the_end();
