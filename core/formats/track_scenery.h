@@ -42,8 +42,9 @@ int track_scenery_room(uint8_t **tri, size_t *size, int pictures, int objects, E
 int track_scenery_place(uint8_t *tri, size_t size, const TrackSceneryItem *items, int count, const TrackSceneryPicture *pictures, int picture_count,
                         ExchangeError *err);
 
-/* The node to file an object under, `node` or one before it: the last behind the whole of it. `points` are its corners, metres from `node` in the road
- * file's axes. The race draws a node's objects before the ground nearer than the node, which would paint over what reaches behind it. */
-int track_scenery_row(const Tri *t, int node, const double (*points)[3], int count);
+/* Files `item` under `node` or one before it: the last behind the whole of it, where it stands and faces unchanged. `corners` are its mesh's, metres from
+ * the node it is given at, in the road file's axes. The race draws a node's objects before the ground nearer than the node, which would paint over
+ * what reaches behind it. */
+void track_scenery_refile(const Tri *t, TrackSceneryItem *item, const double (*corners)[3], int count);
 
 #endif
