@@ -450,6 +450,33 @@ static void test_alike(void)
     CHECK(!track_dress_alike(a, b) && !track_dress_alike(b, a));
 }
 
+/* a face's picture lies on its quad as a ground's does, so a guardrail's is often lying on its side: the fence wants the face's top at the picture's top */
+static void test_stand(void)
+{
+    enum { W = 3, H = 2 };
+    uint8_t src[4 * W * H], out[4 * W * H];
+    for (int i = 0; i < W * H; ++i) memset(src + 4 * i, 10 + i, 4);   /* 10 11 12 / 13 14 15 */
+    static const struct { double y[4]; uint32_t w, h; uint8_t pixel[W * H]; } CASES[] = {
+        { { 5, 5, 4, 4 }, W, H, { 10, 11, 12, 13, 14, 15 } },   /* the picture's top is up */
+        { { 4, 4, 5, 5 }, W, H, { 15, 14, 13, 12, 11, 10 } },   /* its bottom is up */
+        { { 5, 4, 4, 5 }, H, W, { 13, 10, 14, 11, 15, 12 } },   /* its left is up */
+        { { 4, 5, 5, 4 }, H, W, { 12, 15, 11, 14, 10, 13 } },   /* its right is up */
+    };
+    for (size_t c = 0; c < sizeof CASES / sizeof *CASES; ++c) {
+        uint32_t w = 0, h = 0;
+        track_dress_stand(src, W, H, NULL, CASES[c].y, out, &w, &h);
+        CHECK_EQ_INT(w, CASES[c].w);
+        CHECK_EQ_INT(h, CASES[c].h);
+        for (int i = 0; i < W * H; ++i) CHECK_EQ_INT(out[4 * i], CASES[c].pixel[i]);
+    }
+    /* a quad whose corners start elsewhere in the picture: the same rule over its own places */
+    static const float TURNED[8] = { 1, 0, 1, 1, 0, 1, 0, 0 };
+    uint32_t w = 0, h = 0;
+    track_dress_stand(src, W, H, TURNED, (const double[4]){ 5, 5, 4, 4 }, out, &w, &h);   /* up is the picture's right */
+    CHECK_EQ_INT(w, H);
+    CHECK_EQ_INT(out[0], 12);
+}
+
 int main(void)
 {
     test_under_each_strip();
@@ -462,6 +489,7 @@ int main(void)
     test_lane_marks();
     test_lay();
     test_lay_smooth();
+    test_stand();
     test_alike();
     test_fences();
     test_tall_walls();

@@ -40,6 +40,10 @@ int track_dress_alike(const uint8_t a[TRACK_DRESS_ACROSS], const uint8_t b[TRACK
  * uv: the quad's corners' places in the picture, NULL for the whole picture; `inward`: corner 0 to 1 runs towards the road */
 void track_dress_lay(const uint8_t *src, int sw, int sh, const float uv[8], int repeats, int inward, uint8_t *out, int w, int h);
 
+/* `src` (sw x sh RGBA), a face's picture, turned by quarters so that the face's top is the picture's: `y` the heights of its quad's corners, `uv` their places in the picture (NULL: the whole
+ * picture). `out` holds sw x sh; `w` and `h` its sides (swapped by a quarter turn) */
+void track_dress_stand(const uint8_t *src, uint32_t sw, uint32_t sh, const float uv[8], const double y[4], uint8_t *out, uint32_t *w, uint32_t *h);
+
 enum { TRACK_DRESS_FENCES = 4 };   /* the fence byte's slots 0..3: FAM banks 10 (letter C) and 11 (A, B, C) */
 
 typedef struct {
