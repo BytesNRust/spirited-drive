@@ -147,7 +147,7 @@ static void own_traits(App *a)
     ui_probe("gp_own");
     if (!open) return;
     const bool ring = a->trace.closed;
-    gameplay_label("Traffic", "gp_traffic_help", ring ? "Traffic cars in a head-to-head and in a race of 8 with Traffic set to More. As above: none." :
+    gameplay_label("Traffic", "gp_traffic_help", ring ? "Traffic cars in a head-to-head, and in a race of 8 with the game's Single race, Traffic on. As above: none." :
                    "Traffic cars in a head-to-head. As above: what \"Races as\" gives (none without it).");
     own_combo("##traffic", "gp_traffic", "gp_traffic_yes", "gp_traffic_no", p->traffic, sizeof p->traffic);
     gameplay_label("Police", "gp_police_help", ring ? "Police patrols spread round the lap in a head-to-head. As above: none." :
