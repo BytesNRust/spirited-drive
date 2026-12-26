@@ -38,6 +38,10 @@ int nfs2_is_billboard(const Nfs2Shape *shape);
  * first one's place, within what one model holds (formats/track_object.h). Shapes placed more than once, billboards and wires stay. 0 with err. */
 int nfs2_join(Nfs2Objects *objects, ExchangeError *err);
 
+/* A fence or a guardrail (a low run of upright quadrilaterals in one picture) longer than one piece is cut into pieces that each stand at their own place. 0 with
+ * err. */
+int nfs2_split_fences(Nfs2Objects *objects, ExchangeError *err);
+
 /* 1 and *out (free with nfs2_pick_free) over the `road_count` points of the road (metres, the objects' coordinates); 0 with err, and *out empty, otherwise. */
 int nfs2_pick(const Nfs2Objects *objects, const double (*road)[3], int road_count, int max_models, int max_billboards, Nfs2Pick *out, ExchangeError *err);
 void nfs2_pick_free(Nfs2Pick *p);
