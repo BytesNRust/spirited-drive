@@ -85,8 +85,8 @@ int main(int argc, char **argv)
 
     const size_t cap = (size_t)LIVE_FRAME_W * LIVE_FRAME_H * 3;
     uint8_t *const first = malloc(cap), *const moved = malloc(cap), *const other = malloc(cap), *const car0 = malloc(cap);
-    CHECK(first != NULL && moved != NULL && other != NULL);
-    if (first == NULL || moved == NULL || other == NULL) return TEST_REPORT_GATE("editor_live_view");
+    CHECK(first != NULL && moved != NULL && other != NULL && car0 != NULL);
+    if (first == NULL || moved == NULL || other == NULL || car0 == NULL) return TEST_REPORT_GATE("editor_live_view");
     LiveView v = { 0 };
     live_view_stop(&v);   /* one that never ran: nothing of the program's is closed */
     CHECK(fcntl(0, F_GETFD) != -1);
@@ -220,6 +220,6 @@ int main(int argc, char **argv)
     CHECK_EQ_INT(v.stale, 0);
     live_view_stop(&v);
 
-    free(first), free(moved), free(other), free(t.points), free(t.keys), free(t.scenery);
+    free(first), free(moved), free(other), free(car0), free(t.points), free(t.keys), free(t.scenery);
     return TEST_REPORT_GATE("editor_live_view");
 }
