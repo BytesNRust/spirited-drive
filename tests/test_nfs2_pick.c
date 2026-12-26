@@ -57,6 +57,27 @@ static void test_billboards_and_limits(void)
     nfs2_pick_free(&p);
 }
 
+/* a stage has few flat pictures: a kind past them stands as a model instead of being left out, turned as the disc has it */
+static void test_a_picture_past_the_limit_is_a_model(void)
+{
+    static float quarter[4][3] = { { 0, 0, 1 }, { 0, 0, -1 }, { 0, 3, -1 }, { 0, 3, 1 } };
+    static Nfs2Polygon post[1] = { { 5, NFS2_NO_BACK, { 0, 1, 2, 3 }, 0 } };
+    Nfs2Shape shape[3] = { { upright, one, 4, 1 }, { upright, post, 4, 1 }, { quarter, post, 4, 1 } };
+    Nfs2Placement at[] = { { { 5, 0, 0 }, 0, 0 }, { { 40, 0, 10 }, 1, 0 }, { { 40, 0, 19 }, 2, 0 } };
+    const Nfs2Objects o = { shape, at, 3, 3 };
+    Nfs2Pick p;
+    ExchangeError err = {{0}};
+    CHECK(nfs2_pick(&o, road, 3, 30, 1, &p, &err));
+    CHECK_EQ_INT(p.kind_count, 2);
+    CHECK_EQ_INT(p.chosen_count, 3);
+    if (p.kind_count == 2 && p.chosen_count == 3) {
+        CHECK(p.kinds[0].shape == 0 && p.kinds[0].billboard);
+        CHECK(p.kinds[1].shape == 1 && !p.kinds[1].billboard);
+        CHECK(p.chosen[1].turn == 0 && p.chosen[2].turn == 64);
+    }
+    nfs2_pick_free(&p);
+}
+
 /* a road's file holds 1024 descriptors, one per kind shown: the two sorts share them */
 static void test_no_more_kinds_than_the_road_holds(void)
 {
@@ -316,6 +337,7 @@ int main(void)
     test_a_landmark_beats_repeated_small_things();
     test_turned_shapes_are_one_kind();
     test_billboards_and_limits();
+    test_a_picture_past_the_limit_is_a_model();
     test_no_more_kinds_than_the_road_holds();
     return TEST_REPORT();
 }
