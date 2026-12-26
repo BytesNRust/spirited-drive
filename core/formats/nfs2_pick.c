@@ -172,6 +172,15 @@ static int nearest(const double (*road)[3], int count, const double *at, double 
     return best;
 }
 
+/* the road point a thing at `at` is painted with: the nearest one, or the one before it when the thing stands short of the nearest, on the stretch
+ * behind it, whose ground would else be painted over its foot */
+static int stands_on(const double (*road)[3], int closest, const double *at)
+{
+    if (closest == 0) return 0;
+    const double *const p = road[closest], *const q = road[closest - 1];
+    return (at[0] - p[0]) * (p[0] - q[0]) + (at[2] - p[2]) * (p[2] - q[2]) < 0 ? closest - 1 : closest;
+}
+
 /* the area of the shape's polygons, in m2 */
 static double area_of(const Nfs2Shape *s)
 {
@@ -268,7 +277,7 @@ int nfs2_pick(const Nfs2Objects *objects, const double (*road)[3], int road_coun
         }
         double distance;
         const int closest = nearest(road, road_count, at->position, &distance);
-        const int node = at->anchor > 0 && at->anchor <= road_count ? at->anchor - 1 : closest;
+        const int node = at->anchor > 0 && at->anchor <= road_count ? at->anchor - 1 : stands_on(road, closest, at->position);
         const double size = size_of(shape);
         /* a model by the area it shows, so a big thing seen once outranks a small thing repeated, and a long thin one does not count for its length */
         met[k].kind.weight += (landmark[i] ? LANDMARK : 1)
