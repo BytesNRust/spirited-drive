@@ -47,6 +47,8 @@ typedef struct {
     int tighter_node;     /* the first node on a curve now tighter than the input's, -1 none */
     int slowed;           /* segments whose computer drivers' speed was lowered for such a curve */
     int kept_node;        /* the first node of such a segment whose speed was set by hand and so stays, -1 none */
+    int refused_node;     /* when refused for a limit of the road: the node, -1 otherwise */
+    const char *refused;  /* and why in plain words, NULL otherwise */
 } RoadReshapeReport;
 
 /* The text of reshape.tsv: a "first at last dx dz" header line and a line of five numbers an edit, tab separated; empty lines and lines that start

@@ -1,5 +1,7 @@
 #include "kit_reshape.h"
 
+#include "kit_points.h"
+
 #include "formats/tri.h"
 #include "studio/fsio.h"
 #include "studio/track_kit.h"
@@ -56,13 +58,30 @@ int kit_reshape_apply(const char *kit, int stage, uint8_t *tri, size_t size, Roa
     return 1;
 }
 
+/* A refused edit as the window says it: by the road's nearest point, in plain words, with no file name and no node number (the build's tool keeps them) */
+static void say_refused(const char *kit, int stage, const RoadReshapeReport *report, const char *message, char *why, size_t cap)
+{
+    KitPoints points;
+    char unread[160];
+    if (report->refused != NULL && kit_points_load(kit, stage, &points, unread, sizeof unread) && points.count > 0) {
+        int nearest = 0;
+        for (int i = 1; i < points.count; ++i)
+            if (abs(points.node[i] - report->refused_node) < abs(points.node[nearest] - report->refused_node)) nearest = i;
+        snprintf(why, cap, "point %d: %s", nearest, report->refused);
+        return;
+    }
+    const size_t file = strlen(KIT_RESHAPE_FILE);
+    if (strncmp(message, KIT_RESHAPE_FILE, file) == 0 && strncmp(message + file, ": ", 2) == 0) message += file + 2;
+    snprintf(why, cap, "%s", message[0] != '\0' ? message : "out of memory");
+}
+
 /* `list` written over the file, one step for Undo, if the road it makes builds; `before` is freed or kept by the history */
 static int keep(const char *kit, int stage, const char *path, const RoadReshapeList *list, char *before, size_t len, KitRoadHistory *history, char *why, size_t cap)
 {
     ExchangeError err = { { 0 } };
     uint8_t *road = NULL, *spliced = NULL;
     size_t road_size = 0, spliced_size = 0;
-    RoadReshapeReport report;
+    RoadReshapeReport report = { 0 };
     char *after = malloc(TEXT_CAP);
     char *kept = strdup(path);
     const size_t after_len = after != NULL ? road_reshape_format(list, after, TEXT_CAP) : 0;
@@ -73,7 +92,7 @@ static int keep(const char *kit, int stage, const char *path, const RoadReshapeL
     free(road);
     free(spliced);
     if (!ok) {
-        snprintf(why, cap, "%s", err.message[0] != '\0' ? err.message : "out of memory");
+        say_refused(kit, stage, &report, err.message, why, cap);
         free(before);
         free(after);
         free(kept);

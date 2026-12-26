@@ -215,8 +215,16 @@ static int edit_ok(const RoadReshape *e, int count)
            fabs(e->bank) <= 360 && fabs(e->width) <= 1000;
 }
 
+/* why node `node` is past a limit, for the caller to say by its own names; 0, the caller's answer */
+static int refused(RoadReshapeReport *report, int node, const char *plain)
+{
+    report->refused_node = node;
+    report->refused = plain;
+    return 0;
+}
+
 /* 1 when the height, bank and width of the changed nodes are within the generator's limits, or no worse than the input's */
-static int profile_within(const Node *n, int count, const uint8_t *was, const uint8_t *now, ExchangeError *err)
+static int profile_within(const Node *n, int count, const uint8_t *was, const uint8_t *now, RoadReshapeReport *report, ExchangeError *err)
 {
     const double steepest = atan(TRACK_GEN_GRADE_MAX_PERCENT / 100.0) / (2 * PI) * ANGLE_TURN, banked = TRACK_GEN_BANK_MAX_DEGREES / 360 * ANGLE_TURN;
     for (int i = 0; i < count; ++i) {
@@ -225,21 +233,21 @@ static int profile_within(const Node *n, int count, const uint8_t *was, const ui
         const int slope = abs(wrapped(get_i16(b + 0x14))), slant = abs(wrapped(get_i16(b + 0x16)));
         if (slope > steepest && slope > abs(wrapped(get_i16(a + 0x14))) + 1) {
             exchange_fail(err, "reshape.tsv: node %d would climb or fall more than %g%%", i, (double)TRACK_GEN_GRADE_MAX_PERCENT);
-            return 0;
+            return refused(report, i, "the road would climb or fall too steeply here");
         }
         if (slant > banked && slant > abs(wrapped(get_i16(a + 0x16))) + 1) {
             exchange_fail(err, "reshape.tsv: node %d: the bank would be over %g degrees", i, (double)TRACK_GEN_BANK_MAX_DEGREES);
-            return 0;
+            return refused(report, i, "the road would tilt too much here");
         }
         for (int side = 0; side < 2; ++side) {
             const int verge = a[side] + n[i].wider;
             if (n[i].wider > 0 && (verge > VERGE_MAX || a[2 + side] + n[i].wider > 255)) {
                 exchange_fail(err, "reshape.tsv: node %d: the road would be too wide", i);
-                return 0;
+                return refused(report, i, "the road would be too wide here");
             }
             if (n[i].wider < 0 && verge < VERGE_MIN) {
                 exchange_fail(err, "reshape.tsv: node %d: the road would be too narrow", i);
-                return 0;
+                return refused(report, i, "the road would be too narrow here");
             }
         }
     }
@@ -302,20 +310,20 @@ static void place_beside(uint8_t *s, const Node *node, const uint8_t *was)
 }
 
 /* 1 when the moved parts of the road are within the limits, or no worse than the input's */
-static int within_limits(const Node *n, int count, const uint8_t *rows, const uint8_t *made, ExchangeError *err)
+static int within_limits(const Node *n, int count, const uint8_t *rows, const uint8_t *made, RoadReshapeReport *report, ExchangeError *err)
 {
     for (int i = 0; i < count; ++i) {
         if (!n[i].moved && !n[i + 1].moved) continue;
         const double apart = spacing(&n[i], 1), before = spacing(&n[i], 0);
         if ((apart < SPACING_MIN && apart < before - 0.001) || (apart > SPACING_MAX && apart > before + 0.001)) {
             exchange_fail(err, "reshape.tsv: node %d to the next would be %.1f m apart (%g to %g)", i, apart, SPACING_MIN, SPACING_MAX);
-            return 0;
+            return refused(report, i, "the road would be squeezed or stretched too much here");
         }
         const double turn = fabs(wrapped(n[i + 1].heading[1] - n[i].heading[1]) * 360.0 / ANGLE_TURN);
         const double was = fabs(wrapped(n[i + 1].heading[0] - n[i].heading[0]) * 360.0 / ANGLE_TURN);
         if (turn > TURN_MAX_DEGREES && turn > was + 0.1) {
             exchange_fail(err, "reshape.tsv: node %d would turn %.1f degrees to the next (%g at most)", i, turn, TURN_MAX_DEGREES);
-            return 0;
+            return refused(report, i, "the road would bend too sharply here");
         }
     }
     for (int i = 0; i < count; ++i) {
@@ -323,7 +331,7 @@ static int within_limits(const Node *n, int count, const uint8_t *rows, const ui
         const double radius = radius_at(n, i, count, 1, NULL), was = radius_at(n, i, count, 0, NULL);
         if (radius < RADIUS_MIN && radius < was - 0.1) {
             exchange_fail(err, "reshape.tsv: node %d would be on a curve of %.0f m radius (%g at least)", i, radius, RADIUS_MIN);
-            return 0;
+            return refused(report, i, "the road would bend too sharply here");
         }
         const uint8_t *row = rows + (size_t)(i / TRI_NODES_PER_SEGMENT) * TRI_SEGMENT_SIZE + ROW_BASE + ROW_SIZE * (i % TRI_NODES_PER_SEGMENT);
         for (int side = 0; side < 2; ++side) {
@@ -331,7 +339,7 @@ static int within_limits(const Node *n, int count, const uint8_t *rows, const ui
             const double share = reach(widened, side, ROAD_POINTS, n[i].heading[0]) / radius, shared = reach(row, side, ROAD_POINTS, n[i].heading[0]) / was;
             if (share > ROAD_REACH && share > shared + 0.01) {
                 exchange_fail(err, "reshape.tsv: node %d: the road's shoulder would reach past half the curve's radius (%.0f m)", i, radius);
-                return 0;
+                return refused(report, i, "the road would bend too sharply here for its width");
             }
         }
     }
@@ -403,6 +411,8 @@ int road_reshape_apply(uint8_t *tri, size_t size, const RoadReshapeList *list, c
     report->tighter_node = -1;
     report->slowed = 0;
     report->kept_node = -1;
+    report->refused_node = -1;
+    report->refused = NULL;
     if (list->count == 0) return 1;
     Tri t;
     if (tri_open(&t, tri, size) != TRI_OK) { exchange_fail(err, "reshape.tsv: the road is not a TRI"); return 0; }
@@ -484,7 +494,7 @@ int road_reshape_apply(uint8_t *tri, size_t size, const RoadReshapeList *list, c
     }
     const uint8_t *rows = tri + t.terrain_offset;
     widen_rows(made + t.terrain_offset, tri, n, count);
-    const int ok = profile_within(n, count, tri, made, err) && within_limits(n, count, rows, made + t.terrain_offset, err);
+    const int ok = profile_within(n, count, tri, made, report, err) && within_limits(n, count, rows, made + t.terrain_offset, report, err);
     if (ok) {
         for (int i = 0; i < count; ++i) {
             if (!n[i].moved || report->tighter_node >= 0) continue;
