@@ -124,8 +124,12 @@ int hs_banks(Nfs3Frd *frd, const double (*road)[3], int road_count, int (*solid)
     Face *face = malloc(((size_t)frd->quad_count + 1) * sizeof *face);
     uint8_t *taken = calloc((size_t)frd->quad_count + 1, 1);
     int ok = face != NULL && taken != NULL, count = 0;
-    for (int i = 0; ok && i < frd->quad_count; ++i)
-        if (rises(&frd->quads[i], road, road_count, &face[count]) && solid(context, frd->quads[i].texture)) face[count++].quad = i;
+    for (int i = 0; ok && i < frd->quad_count; ++i) {
+        Face *f = &face[count];
+        if (!rises(&frd->quads[i], road, road_count, f)) continue;
+        if (solid(context, frd->quads[i].texture)) face[count++].quad = i;
+        else if (f->lie <= WALL_LIE && f->low > ROOF_M) taken[i] = 1;   /* a forest's wall up a hill: left in, the ground climbs to its top */
+    }
     /* judged against every face found, then dropped in one pass */
     uint8_t *keep = ok ? malloc((size_t)count + 1) : NULL;
     ok = ok && keep != NULL;
