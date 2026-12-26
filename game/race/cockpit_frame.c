@@ -94,6 +94,11 @@ static void gauges(const CockpitFrameOps *ops, const Cockpit *c, const CockpitFr
     ops->present(ops->ctx);
     ops->clip(ops->ctx, c->sped_x, x_add(c->sped_x, c->sped_w), c->sped_y, x_add(c->sped_y, c->sped_h));
     ops->present(ops->ctx);
+    if (c->rpm_bar.on) {   /* port: the rev bar's box, wherever it stands */
+        const int32_t shrink = in->high != 0 ? 1 : 2, x = c->rpm_bar.x / shrink, y = c->rpm_bar.y / shrink;
+        ops->clip(ops->ctx, x, x + c->rpm_bar_w, y, y + c->rpm_bar_h);
+        ops->present(ops->ctx);
+    }
 }
 
 void cockpit_frame(const CockpitFrameOps *ops, HudState *hud, RaceState *race, const Cockpit *c, const Car *car,

@@ -420,6 +420,25 @@ static void test_the_speed_in_figures(void)
     CHECK_EQ_INT(car_speed_digits_of(0).step, 0);
 }
 
+static void test_the_rev_bar(void)
+{
+    static const struct { const char *folder, *line; int on, x, y; } cars[] = {
+        { "bar-at", "rpm_bar=200,390\n", 1, 200, 390 },
+        { "bar-none", "", 0, 0, 0 },
+        { "bar-bad", "rpm_bar=200\n", 0, 0, 0 },
+    };
+    for (size_t i = 0; i < sizeof cars / sizeof cars[0]; i++) {
+        char d[400], extra[128];
+        snprintf(extra, sizeof extra, "sound_from=viper\n%s", cars[i].line);
+        CHECK(piece(cars[i].folder, cars[i].folder, "REVBAR", extra, "", d));
+        car_registry_clear();
+        CHECK_EQ_INT(load1(d, 1), 1);
+        const RpmBar at = car_rpm_bar_of(16);
+        CHECK(at.on == cars[i].on && at.x == cars[i].x && at.y == cars[i].y);
+    }
+    CHECK_EQ_INT(car_rpm_bar_of(0).on, 0);
+}
+
 static void test_the_radar(void)
 {
     static const struct { const char *folder, *line; RadarKind kind; int x, y; } cars[] = {
@@ -584,6 +603,7 @@ int main(void)
     test_the_card();
     test_the_radar();
     test_the_speed_in_figures();
+    test_the_rev_bar();
     test_pictures_at_load();
     test_photos_at_load();
     test_engine_at_load();

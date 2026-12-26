@@ -13,4 +13,14 @@ typedef struct {
 /* 1 and *out when `value` is a value; 0 and *out untouched when not */
 int speed_digits_parse(const char *value, SpeedDigits *out);
 
+/* port: where an added car's rev counter is a bar, the key `rpm_bar=X,Y` of its mod.ini: the bar's top left on the 640 x 480 dash. The car's own
+ * dashboard bank brings it, three pictures of one size: 'rpmd' (the bar at rest), 'rpml' (all of it lit) and 'rpmr' (all of it in the red). */
+typedef struct {
+    int on;   /* 0: none, the dashboard's own needle */
+    int x, y;
+} RpmBar;
+
+/* 1 and *out when `value` is a value; 0 and *out untouched when not */
+int rpm_bar_parse(const char *value, RpmBar *out);
+
 #endif

@@ -468,7 +468,8 @@ int drive_wide_lit_colours(uint8_t (*rgb)[3], int max)
 /* the ellipse of either dial's box */
 int in_gauge(const Cockpit *k, int x, int y)
 {
-    return in_ellipse(x, y, k->tach_x, k->tach_y, k->tach_w, k->tach_h) || in_ellipse(x, y, k->sped_x, k->sped_y, k->sped_w, k->sped_h);
+    return in_ellipse(x, y, k->tach_x, k->tach_y, k->tach_w, k->tach_h) || in_ellipse(x, y, k->sped_x, k->sped_y, k->sped_w, k->sped_h) ||
+           cockpit_in_rpm_bar(k, x, y);   /* port */
 }
 
 int in_dial(const Cockpit *k, int x, int y)
@@ -500,8 +501,9 @@ enum { GAUGE_ELLIPSE = 1, GAUGE_DIAL = 2 };
 static const uint8_t *gauge_dials(const Cockpit *k)
 {
     static uint8_t flags[SCREEN_W * SCREEN_H];
-    static int key[8], made;
-    const int now[8] = { k->tach_x, k->tach_y, k->tach_w, k->tach_h, k->sped_x, k->sped_y, k->sped_w, k->sped_h };
+    static int key[13], made;
+    const int now[13] = { k->tach_x, k->tach_y, k->tach_w, k->tach_h, k->sped_x, k->sped_y, k->sped_w, k->sped_h,
+                          k->rpm_bar.on, k->rpm_bar.x, k->rpm_bar.y, k->rpm_bar_w, k->rpm_bar_h };
     if (made && memcmp(key, now, sizeof key) == 0) return flags;
     for (int y = 0; y < SCREEN_H; y++)
         for (int x = 0; x < SCREEN_W; x++)

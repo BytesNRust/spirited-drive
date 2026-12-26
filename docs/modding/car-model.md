@@ -290,6 +290,10 @@ The warning lights come from the cockpit of the piece's `dash_from` car in `--da
 
 A car piece with a digital speedometer says in its `mod.ini` where the figures go: `speed_digits=X,Y,STEP`, the top left of the hundreds' figure on the 640 x 480 dashboard and how far each next figure stands to the right. Its dashboard file (all four, in mph and km/h) holds the pictures, `num0` to `num9` and `numb` (the blank), each covering its own box. The speed needle is then not drawn. A dashboard without all eleven keeps its needle.
 
+### The rev counter as a bar
+
+A car piece may show its revs as a bar instead of a needle: `rpm_bar=X,Y` in its `mod.ini` says where the bar's top left goes on the 640 x 480 dashboard. Its dashboard file (all four, in mph and km/h) holds three pictures of one size, so the car chooses the bar's size, shape and colours: `rpmd` is the bar at rest, `rpml` all of it lit and `rpmr` all of it in the red. The game draws `rpmd`, lights it from the left as the revs rise and shows `rpmr` from the car's redline on; the bar is full where the needle would stop, just past the redline. A dashboard without all three keeps its needle.
+
 ## A wide dashboard picture
 
 A car with a dashboard of its own can carry the picture the game draws around it in a wide view: `dash_wide/<STEM>.png`, 1344 x 576, with the original's 640 x 480 screen at (352, 96) (the format, the `.txt` lines and the body and wiper pictures are under "Wide dash art" in `docs/settings.md`). Studio does both ends, on the car's page ("Wide dashboard") or with `tnfs-studio car wide-dash KIT`:

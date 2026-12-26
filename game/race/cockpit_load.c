@@ -105,6 +105,19 @@ static int find_frames(Cockpit *c, uint8_t *bank, int32_t high)
     return 0;
 }
 
+/* port: the rev bar's three pictures, of one size and inside the dash; without them the dashboard keeps its needle */
+static void find_rpm_bar(Cockpit *c, uint8_t *bank)
+{
+    static const char *const names[3] = { "rpmd", "rpml", "rpmr" };
+    int ok = c->rpm_bar.on;
+    for (int i = 0; ok && i < 3; i++) {
+        uint8_t *const s = c->rpm_shapes[i] = find(bank, names[i]);
+        ok = s != NULL && s16(s + 4) > 0 && s16(s + 6) > 0 && s16(s + 4) == s16(c->rpm_shapes[0] + 4) && s16(s + 6) == s16(c->rpm_shapes[0] + 6);
+    }
+    if (ok) c->rpm_bar_w = s16(c->rpm_shapes[0] + 4), c->rpm_bar_h = s16(c->rpm_shapes[0] + 6);
+    if (!ok || c->rpm_bar.x + c->rpm_bar_w > 640 || c->rpm_bar.y + c->rpm_bar_h > 480) c->rpm_bar = (RpmBar){ 0, 0, 0 };
+}
+
 static int find_shapes(Cockpit *c, uint8_t *bank, int32_t high, int32_t model)
 {
     uint8_t **needed[] = { &c->dash, &c->tach, &c->sped, &c->small_lit, &c->small_dark, &c->big_lit, &c->big_dark };
@@ -117,6 +130,7 @@ static int find_shapes(Cockpit *c, uint8_t *bank, int32_t high, int32_t model)
         c->light_count = i + 1;
         if ((c->lights[i] = find(bank, light_names[i])) == NULL) break;
     }
+    find_rpm_bar(c, bank);
     /* port: a car that says where its speed goes in figures brings its own; a bank without all of them leaves the speedometer */
     int own = c->speed_digits.step != 0;
     for (int i = 0; own && i < COCKPIT_DIGITS; i++) own = (c->digits[i] = find(bank, digit_names[i])) != NULL;
