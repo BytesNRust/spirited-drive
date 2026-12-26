@@ -117,6 +117,13 @@ static void cover_art(const GameModeOps *o)
     for (int i = 0; i < 4; i++) o->extras_cover(o->ctx, COVER_X, ART_Y[i] - COVER_HALF, COVER_W, COVER_HALF * 2);
 }
 
+/* port: a small line with the soft shadow of the menu's items */
+static void small_line(const GameModeOps *o, int32_t style, const char *text, int32_t x, int32_t y, int32_t num, int32_t den)
+{
+    if (o->small_text != NULL) o->small_text(o->ctx, style, text, x, y, num, den);
+    else o->plus_text_scaled(o->ctx, style, text, x, y, num, den);
+}
+
 /* "<  name  >" (lit while it is the selection) and the lines about the choice it shows under it */
 static void choice_row(const Menu *m, const GameModeOps *o)
 {
@@ -139,8 +146,8 @@ static void choice_row(const Menu *m, const GameModeOps *o)
         snprintf(title, sizeof title, "<  %s  >", text[0]);
         o->plus_text(o->ctx, m->selected == CHOICE, title, LABEL_X - o->plus_text_width(o->ctx, title) / 2, title_y);
     }
-    if (text[1][0] != 0) o->plus_text_scaled(o->ctx, 0, text[1], LABEL_X - o->plus_text_width_scaled(o->ctx, text[1], SMALL_NUM, SMALL_DEN) / 2, line1_y, SMALL_NUM, SMALL_DEN);
-    if (text[2][0] != 0) o->plus_text_scaled(o->ctx, 0, text[2], LABEL_X - o->plus_text_width_scaled(o->ctx, text[2], SMALL_NUM, SMALL_DEN) / 2, line2_y, SMALL_NUM, SMALL_DEN);
+    if (text[1][0] != 0) small_line(o, 0, text[1], LABEL_X - o->plus_text_width_scaled(o->ctx, text[1], SMALL_NUM, SMALL_DEN) / 2, line1_y, SMALL_NUM, SMALL_DEN);
+    if (text[2][0] != 0) small_line(o, 0, text[2], LABEL_X - o->plus_text_width_scaled(o->ctx, text[2], SMALL_NUM, SMALL_DEN) / 2, line2_y, SMALL_NUM, SMALL_DEN);
 }
 
 /* port (dep59 step 4): why Multiplayer is closed, NULL when open */
@@ -184,8 +191,7 @@ static void footer_draw(Menu *m, const GameModeOps *o)
         int32_t x, y, w;
         footer_place(m, o, i, &x, &y, &w);
         const int32_t lit = i == 1 && m->notice_hot;
-        if (o->foot_text != NULL) o->foot_text(o->ctx, lit, m->footer[i], x, y, FOOTER_NUM, FOOTER_DEN);
-        else if (o->plus_text_scaled != NULL) o->plus_text_scaled(o->ctx, lit, m->footer[i], x, y, FOOTER_NUM, FOOTER_DEN);
+        if (o->plus_text_scaled != NULL || o->small_text != NULL) small_line(o, lit, m->footer[i], x, y, FOOTER_NUM, FOOTER_DEN);
         else o->plus_text(o->ctx, lit, m->footer[i], x, y);
     }
 }

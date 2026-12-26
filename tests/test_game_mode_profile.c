@@ -34,6 +34,7 @@ typedef struct Fake {
     char last_title[64];
     Rect single, multi, title, manage, exit, version, notice;
     int hard_foot;
+    int soft_lines;   /* the selector's two small lines drawn with the soft shadow */
     int exit_style, notice_hot, notice_plain, notice_last, version_hot, opens;
     int move_at, move_x, move_y;                  /* at that ask for a key (when not 0) the pointer moves there */
 } Fake;
@@ -115,13 +116,14 @@ static void f_text_scaled(void *c, int32_t s, const char *t, int32_t x, int32_t 
 {
     Fake *f = c;
     (void)s, (void)x, (void)y, (void)n, (void)d;
-    f->hard_foot += t[0] == 'v' || strncmp(t, "Update", 6) == 0;
+    f->hard_foot += t[0] == 'v' || strncmp(t, "Update", 6) == 0 || strncmp(t, "line", 4) == 0;
 }
 /* the foot line's own draw, with the soft shadow */
 static void f_foot_text(void *c, int32_t s, const char *t, int32_t x, int32_t y, int32_t n, int32_t d)
 {
     Fake *f = c;
     const int w = (int)strlen(t) * 16 * n / d;
+    f->soft_lines += strncmp(t, "line", 4) == 0;
     if (t[0] == 'v') note(&f->version, x, y, w), f->version_hot += s != 0;
     else if (strncmp(t, "Update", 6) == 0) note(&f->notice, x, y, w), f->notice_hot += s != 0, f->notice_plain += s == 0, f->notice_last = s;
 }
@@ -182,7 +184,7 @@ static int32_t run(Fake *f, const int *keys, int count)
         .drain = f_void, .pointer_off = f_void, .music = f_void, .deadline_passed = f_deadline_passed, .sound_free = f_void, .free = f_free, .ctx = f,
         .plus_text = f_text, .plus_text_width = f_width, .extras_cover = f_cover, .choice = f_choice, .plus_text_scaled = f_text_scaled,
         .plus_text_width_scaled = f_width_scaled, .footer = f_footer, .open_notice = f_open, .network_closed = f_network_closed, .network_open = f_network_open,
-        .foot_text = f_foot_text };
+        .small_text = f_foot_text };
     if (!f->no_clock) ops.clock_ms = f_clock, ops.fade_out_quick = f_quick_out, ops.fade_in_quick = f_quick_in;
     return f->result = game_mode_menu(0, &st, &ops);
 }
@@ -465,8 +467,8 @@ static int opens_at(int x, int y)
     return f.opens;
 }
 
-/* the version and the notice are drawn with the foot's own soft-shadow draw, never with the labels' hard one */
-static void test_the_foot_is_soft(void)
+/* the version, the notice and the two lines under the selector are drawn with the soft-shadow draw, never with the hard one */
+static void test_the_small_lines_are_soft(void)
 {
     Fake f;
     int keys[2] = { DOWN, DOWN };
@@ -475,6 +477,7 @@ static void test_the_foot_is_soft(void)
     CHECK(f.version.set);
     CHECK(f.notice.set);
     CHECK_EQ_INT(f.hard_foot, 0);
+    CHECK(f.soft_lines > 0);
 }
 
 static void test_the_notice_is_its_own_text(void)
@@ -544,7 +547,7 @@ int main(void)
     test_multiplayer_with_no_port();
     test_the_pointer_rects();
     test_the_foot_line();
-    test_the_foot_is_soft();
+    test_the_small_lines_are_soft();
     test_the_notice_is_its_own_text();
     test_the_notice_lights_under_the_pointer();
     return TEST_REPORT();
