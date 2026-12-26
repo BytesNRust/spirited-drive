@@ -251,3 +251,15 @@ int nfs2_is_kerb(const uint8_t *rgba, uint32_t width, uint32_t height)
     }
     return 4 * reds >= height && 4 * pales >= height && changes >= 3;
 }
+
+int nfs2_stays(const Nfs2Shape *shape, int anchor, const double *position, const Nfs2Node *road, int count, double median_m, double under_m, int cliffs)
+{
+    if (anchor > 0 || !nfs2_on_road(shape, position, road, count, under_m) || (median_m > 0 && nfs2_on_median(shape, position, road, count, median_m))) return 1;
+    if (!cliffs || nfs2_is_billboard(shape)) return 0;
+    int over = 0;
+    for (int i = 0; i < shape->polygon_count; ++i) {
+        const Nfs2Shape face = { shape->vertices, shape->polygons + i, shape->vertex_count, 1 };
+        over += nfs2_on_road(&face, position, road, count, under_m);
+    }
+    return 4 * over <= shape->polygon_count;
+}
