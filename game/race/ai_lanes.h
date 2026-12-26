@@ -27,6 +27,28 @@ int ai_in_view_span(const RaceState *race, int32_t node, int32_t zone);
 /* 0046a0c8: 1 + the zone whose keep span holds the node, else 0. */
 int ai_keep_zone(const RaceState *race, int32_t node);
 /* 0046a14c: the same for the view spans; always 1 with three racers or more. */
+/* port (traffic on circuits): a road that goes round with traffic on it, which only an added track that asks for it
+ * gives (track_traits.h): the traffic is placed and counted round the ring */
+static inline int ai_ring_traffic(const RaceState *race) { return race->circuit != 0 && race->traffic_setting > 0; }
+
+/* `node` brought onto the ring from a lap before or after it */
+static inline int32_t ai_ring_node(const RaceState *race, int32_t node)
+{
+    const int32_t ring = race->segments * 4;
+    return (node % ring + ring) % ring;
+}
+
+/* a traffic car of such a road counts its laps from where the first car is, never a lap ahead or behind it: the gaps
+ * the racers and the traffic keep are differences of progress */
+static inline void ai_ring_progress(Car *car, const RaceState *race)
+{
+    if (!ai_ring_traffic(race) || car->index < race->racers + race->cops) return;
+    const int32_t ring = race->segments * 4;
+    const int32_t gap = ai_ring_node(race, car->node - race->cars[0]->progress + ring / 2) - ring / 2;
+    car->progress = race->cars[0]->progress + gap;
+    car->lap = (car->progress - car->node) / ring + 1;
+}
+
 int ai_view_zone(const RaceState *race, int32_t node);
 
 /* 0046a5fc: ends the police chase; `clear_flag` also clears the police

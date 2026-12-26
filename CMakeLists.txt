@@ -4352,6 +4352,11 @@ if(NOT EMSCRIPTEN)
         target_compile_options(test_traffic_more PRIVATE ${TNFS_WARNINGS})
         add_test(NAME traffic_more COMMAND test_traffic_more "${CMAKE_SOURCE_DIR}/original/SIMDATA")
         set_tests_properties(traffic_more PROPERTIES SKIP_RETURN_CODE 77)   # no AL1 or car specs: Skipped, not Passed
+        add_executable(test_traffic_ring tests/test_traffic_ring.c)
+        target_link_libraries(test_traffic_ring PRIVATE tnfs_game)
+        target_compile_options(test_traffic_ring PRIVATE ${TNFS_WARNINGS})
+        add_test(NAME traffic_ring COMMAND test_traffic_ring "${CMAKE_SOURCE_DIR}/original/SIMDATA")
+        set_tests_properties(traffic_ring PROPERTIES SKIP_RETURN_CODE 77)   # no TR1 or car specs: Skipped, not Passed
         add_executable(test_follow_behind_rows tests/test_follow_behind_rows.c game/viewer/follow_behind.c game/viewer/follow_arm.c)
         target_include_directories(test_follow_behind_rows PRIVATE game .)
         target_link_libraries(test_follow_behind_rows PRIVATE tnfs_game)

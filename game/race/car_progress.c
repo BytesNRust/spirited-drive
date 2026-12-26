@@ -1,3 +1,4 @@
+#include "game/race/ai_lanes.h"
 #include "game/race/car_progress.h"
 
 #include <string.h>
@@ -115,5 +116,6 @@ int car_progress(Car *car, RaceState *race)
         car->lap--;
     }
     car->progress = (car->lap - 1) * race->segments * 4 + car->node;
+    ai_ring_progress(car, race);
     return moved;
 }
