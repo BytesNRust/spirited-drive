@@ -109,6 +109,9 @@ struct RaceField {
  * flags (0052b306) lack bit 2. */
 void race_field_counts(RaceField *field, int traffic, int police, uint32_t track_flags, int flag_52b312);
 
+/* port: the police of a circuit are patrols spread round it (pursuit.h): the CD's one police car waits at marks on the road
+ * and cannot go round. After race_field_pursuit and race_field_grid; 1 if it changed the field. */
+int race_field_ring(RaceField *field, int circuit);
 /* port: a circuit (only an added one says so) has its traffic and police in Restomod alone and never in a link race; else both are cleared */
 void race_field_circuit(int circuit, int restomod, int linked, int *traffic, int *police);
 

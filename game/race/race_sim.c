@@ -157,6 +157,20 @@ int race_field_pursuit(RaceField *field, int pursuit, int linked)
     return 1;
 }
 
+int race_field_ring(RaceField *field, int circuit)
+{
+    enum { RING_PATROLS = 2 };   /* the fewest that are patrols (cops > 1), which leaves the most room for traffic */
+    if (!circuit || field->cops != 1) return 0;
+    if (field->racers > 2) {   /* no room for two behind eight racers */
+        field->cops = 0;
+        return 1;
+    }
+    field->cops = RING_PATROLS;
+    field->port_police_note = RECORD_POLICE_PURSUIT;
+    if (field->traffic > RACE_FIELD - 2 - RING_PATROLS) field->traffic = RACE_FIELD - 2 - RING_PATROLS;
+    return 1;
+}
+
 int race_field_grid(RaceField *field, int traffic, int police, uint32_t track_flags, int on, int linked)
 {
     if (linked || field->race_type != 2 || !on || !traffic || (track_flags & 4))
