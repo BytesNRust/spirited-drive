@@ -11,6 +11,7 @@ extern "C" {
 #endif
 
 #include "formats/car_night.h"
+#include "formats/car_popup.h"
 #include "raster/orbit.h"
 #include "car_preview.h"
 
@@ -39,6 +40,13 @@ const CarPreview *model_scene_preview(const ModelScene *m);
 const uint8_t *model_scene_texels(const ModelScene *m, const char *name, int *w, int *h);
 /* The wheels as the race frame `frame` has them: 0 still, 1 and 2 the slow pair, 3 the fast blur (car_scene_wheels); a scene made again starts at 0. 1 when set. */
 int model_scene_wheels(ModelScene *m, int frame);
+/* The car with the pop-up headlights `popup` draws (formats/car_popup.h), NULL: the car's own mesh. Cheap when nothing changed; night->raised raises them. 0 with the
+ * reason in `why`, and the car as it was, when they cannot be drawn. */
+int model_scene_popup(ModelScene *m, const CarPopup *popup, char *why, size_t why_cap);
+/* the face of the car's own mesh shown at (x, y) of the last picture, -1 none */
+int model_scene_pick(const ModelScene *m, int x, int y);
+/* `face`'s corners in the last picture (x, y each) and their count; 0 when it faces away or is no face of the car's own */
+int model_scene_face(const ModelScene *m, uint32_t face, int32_t xy[8]);
 /* how many pixels of the last picture show a lit lamp: 0 by day or without masks */
 int model_scene_lamp_pixels(const ModelScene *m);
 /* The body shine as the race draws it (raster/shine_pass.h): on or off, its envmap the PNG at `envmap` (a kit's car_envmap.png, as a mod's replaces the

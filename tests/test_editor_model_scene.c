@@ -990,6 +990,51 @@ static void test_the_cds_cars_are_framed(void)
     CHECK(cars >= 19);
 }
 
+/* BYTES-595: the lids Studio's rows draw are on the car as they are changed; the face under the mouse and its outline, for marking them */
+static void test_drawn_pop_up_lids(void)
+{
+    size_t len = 0;
+    uint8_t *cfm = make_cfm(&len);
+    CHECK(cfm != NULL);
+    if (cfm == NULL) return;
+    char path[320], why[200] = "";
+    snprintf(path, sizeof path, "%s/lids.cfm", base);
+    CHECK(write_file(path, cfm, len));
+    free(cfm);
+    ModelScene *m = model_scene_open(path, why, sizeof why);
+    CHECK(m != NULL);
+    if (m == NULL) return;
+    static uint8_t own[4 * W * H], now[4 * W * H];
+    Orbit o;
+    orbit_init(&o, model_scene_radius(m));
+    CarNightState down = { 0 }, up = { 0 };
+    up.raised = 1;
+    orbit_view(&o, ORBIT_SIDE);
+    CHECK(model_scene_render(m, &o, W, H, &up, own));
+    const CarPopup popup = { .angle = 45, .hinge = 0, .count = 1, .face = { 4 } }, none = { .angle = 45, .count = 1, .face = { 99 } };
+    CHECK(model_scene_popup(m, &popup, why, sizeof why));
+    CHECK(model_scene_render(m, &o, W, H, &up, now));
+    CHECK(memcmp(own, now, sizeof own) != 0);
+    CHECK(!model_scene_popup(m, &none, why, sizeof why));   /* a face that is not there: said why, the car stays as it was */
+    CHECK(strstr(why, "face 99") != NULL);
+    static uint8_t still[4 * W * H];
+    CHECK(model_scene_render(m, &o, W, H, &up, still));
+    CHECK(memcmp(now, still, sizeof now) == 0);
+    orbit_view(&o, ORBIT_TOP);
+    CHECK(model_scene_render(m, &o, W, H, &down, now));
+    CHECK_EQ_INT(model_scene_pick(m, W / 2, H / 2), 4);
+    CHECK_EQ_INT(model_scene_pick(m, 0, 0), -1);
+    int32_t xy[8] = { 0 };
+    CHECK_EQ_INT(model_scene_face(m, 4, xy), 4);
+    CHECK((xy[0] + xy[2] + xy[4] + xy[6]) / 4 > W / 2 - 20 && (xy[0] + xy[2] + xy[4] + xy[6]) / 4 < W / 2 + 20);
+    CHECK_EQ_INT(model_scene_face(m, 6, xy), 0);   /* the box has faces 0 to 5 */
+    CHECK(model_scene_popup(m, NULL, why, sizeof why));
+    orbit_view(&o, ORBIT_SIDE);
+    CHECK(model_scene_render(m, &o, W, H, &up, now));
+    CHECK(memcmp(own, now, sizeof own) == 0);
+    model_scene_close(m);
+}
+
 int main(void)
 {
     snprintf(base, sizeof base, "%s/model_scene_XXXXXX", getenv("TMPDIR") != NULL ? getenv("TMPDIR") : "/tmp");
@@ -1009,5 +1054,6 @@ int main(void)
     test_the_cds_brake_lamps();
     test_the_car_is_framed();
     test_the_cds_cars_are_framed();
+    test_drawn_pop_up_lids();
     return TEST_REPORT();
 }

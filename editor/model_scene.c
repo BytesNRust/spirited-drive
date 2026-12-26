@@ -63,6 +63,8 @@ struct ModelScene {
     int has_preview;
     LampLayer lamp;
     int lamp_pixels;
+    CarPopup popup;             /* the drawn lids on the car, count 0: none */
+    uint8_t *lids;              /* their mesh's bytes */
 };
 
 static uint8_t *read_file(const char *path, size_t *size)
@@ -168,6 +170,7 @@ void model_scene_close(ModelScene *m)
     if (m->has_preview) car_preview_free(&m->preview);
     car_scene_close(&m->scene);
     free(m->tone.painted);
+    free(m->lids);
     free(m->file);
     free(m->pixels);
     free(m->layer);
@@ -436,6 +439,60 @@ int model_scene_wheels(ModelScene *m, int frame)
     m->wheel_frame = frame;
     m->lamp.lamps = -1;   // the lamp layer holds each tyre slot's texels as that frame had them: made again at the next draw
     return 1;
+}
+
+static int same_popup(const CarPopup *a, const CarPopup *b)
+{
+    return a->angle == b->angle && a->hinge == b->hinge && a->count == b->count && memcmp(a->face, b->face, (size_t)a->count * sizeof a->face[0]) == 0;
+}
+
+int model_scene_popup(ModelScene *m, const CarPopup *popup, char *why, size_t why_cap)
+{
+    static const CarPopup NONE;
+    if (same_popup(&m->popup, popup != NULL ? popup : &NONE)) return 1;
+    uint8_t *bytes = NULL;
+    Mesh lids;
+    ExchangeError err = { { 0 } };
+    const int drawn = popup != NULL && popup->count > 0;
+    if (drawn && !car_popup_mesh(&m->scene.own, &m->scene.bank, popup, &lids, &bytes, &err)) {
+        snprintf(why, why_cap, "%s", err.message);
+        return 0;
+    }
+    if (!car_scene_mesh(&m->scene, drawn ? &lids : NULL)) {
+        free(bytes);
+        snprintf(why, why_cap, "out of memory");
+        return 0;
+    }
+    free(m->lids);
+    m->lids = bytes;
+    m->popup = drawn ? *popup : NONE;
+    m->wheel_frame = 0;   /* the new object has the still frame */
+    m->lamp.lamps = -1;
+    return 1;
+}
+
+static uint32_t own_faces(const ModelScene *m)
+{
+    return m->scene.own.polygon_count;
+}
+
+int model_scene_pick(const ModelScene *m, int x, int y)
+{
+    return car_scene_pick(&m->scene, x, y, own_faces(m));
+}
+
+int model_scene_face(const ModelScene *m, uint32_t face, int32_t xy[8])
+{
+    const Object3D *obj = &m->scene.obj;
+    if (face >= own_faces(m) || !object3d_faces_eye(obj, face)) return 0;
+    const Object3DPolygon *p = &obj->polygons[face];
+    const int corners = (int)(p->flags & POLY_CORNERS);
+    if (corners < 3 || corners > 4) return 0;
+    for (int k = 0; k < corners; k++) {
+        if (p->vertex[k] >= obj->vertex_count) return 0;
+        xy[2 * k] = obj->screen[p->vertex[k]][0], xy[2 * k + 1] = obj->screen[p->vertex[k]][1];
+    }
+    return corners;
 }
 
 int model_scene_shine_textures(const ModelScene *m)
