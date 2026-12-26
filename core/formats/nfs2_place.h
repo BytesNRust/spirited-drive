@@ -37,8 +37,12 @@ int nfs2_object_pair(const Nfs2Shape *shape, Nfs2Texture texture, void *context,
 void nfs2_one_sided_twins(Nfs2Objects *objects);
 /* every node's edges `by_m` nearer its middle, for what may stand just inside them */
 void nfs2_narrow(Nfs2Node *road, int count, double by_m);
-/* 1 when a part of the shape at `position`, lower than a car passes under, is over the road */
-int nfs2_on_road(const Nfs2Shape *shape, const double *position, const Nfs2Node *road, int count);
+#define NFS2_UNDER_M 4.5       /* what a car passes under: lower than this over the road is in the way */
+#define NFS2_HS_UNDER_M 3.2    /* High Stakes' bridges and covered bridges hang from about 3.7 m: cars pass */
+#define NFS2_HS_MEDIAN_M 5.0   /* High Stakes' columns and signs on a median reach this far from the middle of our road, which has none */
+
+/* 1 when a part of the shape at `position`, lower than `under_m`, is over the road */
+int nfs2_on_road(const Nfs2Shape *shape, const double *position, const Nfs2Node *road, int count, double under_m);
 /* 1 when the whole shape stands on the ground within `half_m` of the road's middle: what a median carries */
 int nfs2_on_median(const Nfs2Shape *shape, const double *position, const Nfs2Node *road, int count, double half_m);
 
