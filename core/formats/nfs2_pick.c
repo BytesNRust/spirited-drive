@@ -253,7 +253,6 @@ int nfs2_pick(const Nfs2Objects *objects, const double (*road)[3], int road_coun
         /* a model by the area it shows, so a big thing seen once outranks a small thing repeated, and a long thin one does not count for its length */
         met[k].kind.weight += (landmark[i] ? LANDMARK : 1)
                               * (met[k].kind.billboard ? size / (distance > 1 ? distance : 1) : area_of(shape) / (distance > MODEL_NEAR_M ? distance : MODEL_NEAR_M));
-        if (shape->polygon_count > 1 && met[k].kind.billboard) angle = 0;
         chosen[count++] = (Nfs2Chosen){ i, k, node, (int)lround(angle / (2 * PI) * 256) & 255 };
     }
     qsort(met, (size_t)kinds, sizeof *met, more_seen);
@@ -261,14 +260,17 @@ int nfs2_pick(const Nfs2Objects *objects, const double (*road)[3], int road_coun
     for (int i = 0; i < kinds; ++i) place[i] = -1;
     for (int i = 0; i < kinds; ++i)   /* the flat pictures first: cheap, and there are many of them */
         if (met[i].kind.billboard && billboards < max_billboards && billboards < TRACK_SCENERY_PICTURES_MAX) place[met[i].found] = 0, ++billboards;
-    for (int i = 0; i < kinds; ++i)
-        if (!met[i].kind.billboard && models < max_models && billboards + models < TRACK_SCENERY_PICTURES_MAX) place[met[i].found] = 0, ++models;
+    for (int i = 0; i < kinds; ++i)   /* a picture past its limit is a model too: better than not there */
+        if (place[met[i].found] < 0 && models < max_models && billboards + models < TRACK_SCENERY_PICTURES_MAX)
+            place[met[i].found] = 0, met[i].kind.billboard = 0, ++models;
     for (int i = 0; i < kinds; ++i)
         if (place[met[i].found] == 0) place[met[i].found] = out->kind_count, out->kinds[out->kind_count++] = met[i].kind;
     for (int i = 0; i < count; ++i)
         if (place[chosen[i].kind] >= 0) {
-            chosen[out->chosen_count] = chosen[i];
-            chosen[out->chosen_count++].kind = place[chosen[i].kind];
+            Nfs2Chosen c = chosen[i];
+            c.kind = place[c.kind];
+            if (out->kinds[c.kind].billboard && objects->shapes[objects->placements[c.placement].shape].polygon_count > 1) c.turn = 0;
+            chosen[out->chosen_count++] = c;
         }
     out->chosen = chosen;
     free(met), free(place), free(landmark);
