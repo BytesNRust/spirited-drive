@@ -109,11 +109,25 @@ static void ease_turns(Nfs3RoadPoint *p, int n)
     }
 }
 
+static double half_from_walls(const Nfs3RoadPoint *p)
+{
+    return fmax(HALF_WIDTH_MIN, fmin(HALF_WIDTH_MAX, fmin(p->wall_left, p->wall_right) - WALL_CLEARANCE));
+}
+
+void nfs3_road_walls_to(Nfs3RoadPoint *points, int count, const double (*feet)[2])
+{
+    for (int i = 0; i < count; ++i) {
+        if (!(points[i].half > 0)) points[i].half = half_from_walls(&points[i]);
+        points[i].wall_left = fmin(points[i].wall_left, feet[i][0]);
+        points[i].wall_right = fmin(points[i].wall_right, feet[i][1]);
+    }
+}
+
 static void shape_node(TrackGenNode *node, const Nfs3RoadPoint *here, const Nfs3RoadPoint *next, const double start[3])
 {
     const double dx = next->position[0] - here->position[0], dy = next->position[1] - here->position[1], dz = next->position[2] - here->position[2];
-    const double across = hypot(dx, dz), walls = fmin(HALF_WIDTH_MAX, fmin(here->wall_left, here->wall_right) - WALL_CLEARANCE);
-    const double half = fmax(HALF_WIDTH_MIN, here->half > 0 ? fmin(HALF_WIDTH_GEN, here->half) : walls);
+    const double across = hypot(dx, dz);
+    const double half = here->half > 0 ? fmax(HALF_WIDTH_MIN, fmin(HALF_WIDTH_GEN, here->half)) : half_from_walls(here);
     node->heading = fmod(atan2(dx, dz) / (2 * M_PI) * 0x4000 + 0x4000, 0x4000);
     node->grade = across > 0 ? dy / across * 100 : 0;
     node->bank = -asin(fmax(-1, fmin(1, here->right[1]))) * 180 / M_PI;   /* a positive bank lowers the right side (track_frame) */
