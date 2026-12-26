@@ -1,0 +1,147 @@
+/* The cliffs of a High Stakes track taken out of its ground (core/formats/hs_banks.c), on quads made here. No High Stakes data. */
+#include "formats/hs_banks.h"
+#include "test.h"
+
+#include <math.h>
+#include <stdlib.h>
+#include <string.h>
+
+enum { ROAD = 100, MOST = 16 };
+
+/* a lying quad from (x0, z) to (x1, z + 6) at height y */
+static Nfs3Quad flat(float x0, float x1, float z, float y, uint16_t texture)
+{
+    Nfs3Quad q = { { { x0, y, z }, { x1, y, z }, { x1, y, z + 6 }, { x0, y, z + 6 } }, 0, 0, 0, 0 };
+    q.texture = texture;
+    return q;
+}
+
+/* a standing one along the road at x, in the disc's order: its picture's top left first */
+static Nfs3Quad wall(float x, float z, float foot, float top, uint16_t texture)
+{
+    Nfs3Quad q = { { { x, top, z }, { x, top, z + 6 }, { x, foot, z + 6 }, { x, foot, z } }, 0, 0, 0, 0 };
+    q.texture = texture;
+    return q;
+}
+
+static Nfs3Frd make(const Nfs3Quad *quads, int count)
+{
+    Nfs3Frd frd;
+    memset(&frd, 0, sizeof frd);
+    frd.quads = malloc((size_t)count * sizeof *quads);
+    memcpy(frd.quads, quads, (size_t)count * sizeof *quads);
+    frd.quad_count = count;
+    return frd;
+}
+
+static double road[ROAD][3];
+static int solid(void *context, unsigned texture) { return context == NULL || texture != *(const unsigned *)context; }
+
+static void test_split(void)
+{
+    const Nfs3Quad in[] = {
+        flat(-5, 5, 12, 0, 1),            /* the road */
+        flat(5, 12, 12, 0.3f, 2),         /* its verge */
+        wall(12, 12, 0, 8, 3),            /* a cliff */
+        flat(12, 20, 12, 8, 4),           /* the ledge on it */
+        flat(-30, -12, 12, -9, 5),        /* a drop: stays ground */
+        wall(-12, 12, -9, 0, 6),          /* its side: stays ground */
+        wall(200, 12, 0, 30, 7),          /* far: stays */
+        flat(-6, -0.5f, 12, 6, 8),        /* a bridge over the road */
+        flat(-6, -0.5f, 18, 6, 8),
+        wall(12, 18, 0, 8, 3),
+    };
+    Nfs3Frd frd = make(in, (int)(sizeof in / sizeof *in));
+    CHECK(hs_banks(&frd, (const double (*)[3])road, ROAD, solid, NULL, NULL));
+    CHECK_EQ_INT(frd.quad_count, 5);
+    int left = 0;
+    for (int i = 0; i < frd.quad_count; ++i) left |= 1 << frd.quads[i].texture;
+    CHECK_EQ_INT(left, 1 << 1 | 1 << 2 | 1 << 5 | 1 << 6 | 1 << 7);
+    CHECK_EQ_INT(frd.object_count, 2);    /* one a side: the cliff with its ledge, and the bridge's middle to the other */
+    nfs3_frd_free(&frd);
+}
+
+static void test_shape(void)
+{
+    const Nfs3Quad in[] = { wall(12, 12, 0, 8, 3), wall(12, 18, 0, 8, 9) };
+    Nfs3Frd frd = make(in, 2);
+    CHECK(hs_banks(&frd, (const double (*)[3])road, ROAD, solid, NULL, NULL));
+    CHECK_EQ_INT(frd.quad_count, 0);
+    CHECK_EQ_INT(frd.object_count, 1);
+    if (frd.object_count != 1) return;
+    const Nfs3Object *o = &frd.objects[0];
+    CHECK_EQ_INT(o->polygon_count, 2);
+    CHECK_EQ_INT(o->vertex_count, 8);
+    /* each face with the disc's shape and its picture as the disc lays it: the vertices come in the picture's order */
+    for (int i = 0; i < 2; ++i)
+        for (int v = 0; v < 4; ++v)
+            for (int k = 0; k < 3; ++k)
+                CHECK(fabs(o->position[k] + o->vertices[o->polygons[i].vertex[v]][k] - in[i].corner[v][k]) < 1e-4);
+    CHECK_EQ_INT(o->polygons[0].texture, 4 * 3);
+    CHECK_EQ_INT(o->polygons[1].texture, 4 * 9);
+    CHECK(fabs(o->position[2] - 21) < 1e-6);   /* it stands at its far end: a model behind the car is dropped whole */
+    CHECK(fabs(o->position[1]) < 1e-6);
+    nfs3_frd_free(&frd);
+}
+
+/* a sloped bank whose highest edge is not its first: its picture stays in the disc's order, never turned to put that edge on top */
+static void test_bank_order(void)
+{
+    const Nfs3Quad bank = { { { 10, 0, 18 }, { 11, 3, 18 }, { 11, 3, 12 }, { 10, 0, 12 } }, 3, 0, 0, 0 };
+    const Nfs3Quad in[] = { bank, bank };
+    Nfs3Frd frd = make(in, 2);
+    CHECK(hs_banks(&frd, (const double (*)[3])road, ROAD, solid, NULL, NULL));
+    CHECK_EQ_INT(frd.object_count, 1);
+    if (frd.object_count == 1) CHECK_EQ_INT(frd.objects[0].polygons[0].texture, 4 * 3);
+    nfs3_frd_free(&frd);
+}
+
+static void test_alone(void)
+{
+    const Nfs3Quad in[] = { wall(12, 12, 0, 8, 3) };
+    Nfs3Frd frd = make(in, 1);
+    CHECK(hs_banks(&frd, (const double (*)[3])road, ROAD, solid, NULL, NULL));
+    CHECK_EQ_INT(frd.quad_count, 1);      /* one face alone would be a picture that turns to face the road */
+    CHECK_EQ_INT(frd.object_count, 0);
+    nfs3_frd_free(&frd);
+}
+
+/* a forest's wall (a picture with gaps between its trees) is no cliff: it stays with the ground */
+static void test_see_through(void)
+{
+    const Nfs3Quad in[] = { wall(12, 12, 0, 8, 5), wall(12, 18, 0, 8, 5) };
+    Nfs3Frd frd = make(in, 2);
+    unsigned trees = 5;
+    CHECK(hs_banks(&frd, (const double (*)[3])road, ROAD, solid, &trees, NULL));
+    CHECK_EQ_INT(frd.quad_count, 2);
+    CHECK_EQ_INT(frd.object_count, 0);
+    nfs3_frd_free(&frd);
+}
+
+/* where a cliff stands, how near its foot comes to the road on each side (the car has to hit it there) */
+static void test_feet(void)
+{
+    const Nfs3Quad in[] = { wall(12, 12, 0, 8, 3), wall(9, 18, 0, 8, 3), wall(-14, 60, 0, 8, 3), wall(-14, 66, 0, 8, 3), flat(-9, -2, 120, 6, 4), flat(-9, -2, 126, 6, 4) };
+    Nfs3Frd frd = make(in, 6);
+    static double feet[ROAD][2];
+    CHECK(hs_banks(&frd, (const double (*)[3])road, ROAD, solid, NULL, feet));
+    CHECK(fabs(feet[2][1] - 12) < 1e-6);      /* right of the road: x > 0, going along +z (the left is [0]) */
+    CHECK(fabs(feet[3][1] - 9) < 1e-6);
+    CHECK(isinf(feet[3][0]));
+    CHECK(fabs(feet[10][0] - 14) < 1e-6);
+    CHECK(isinf(feet[20][0]) && isinf(feet[21][0]));   /* a roof over the road has no foot */
+    CHECK(isinf(feet[50][0]) && isinf(feet[50][1]));
+    nfs3_frd_free(&frd);
+}
+
+int main(void)
+{
+    for (int i = 0; i < ROAD; ++i) road[i][0] = 0, road[i][1] = 0, road[i][2] = 6.0 * i;
+    test_split();
+    test_shape();
+    test_bank_order();
+    test_alone();
+    test_see_through();
+    test_feet();
+    return TEST_REPORT();
+}
