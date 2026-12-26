@@ -83,6 +83,9 @@ macos-checks studio_nfs2_track
 # tnfs-studio nfs3 track builds over a track of the CD: studio_nfs3_track exits 77 without original/SIMDATA/MISC/AL1.TRI
 linux-checks studio_nfs3_track
 macos-checks studio_nfs3_track
+# tnfs-studio nfs3 track of a High Stakes disc builds over one too: studio_hs_track exits 77 without it
+linux-checks studio_hs_track
+macos-checks studio_hs_track
 # the originals' dashboard boxes are read from the CD's banks: dash_box_originals exits 77 without original/
 linux-checks dash_box_originals
 macos-checks dash_box_originals
