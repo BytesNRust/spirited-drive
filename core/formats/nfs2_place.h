@@ -21,6 +21,9 @@ int nfs2_shrink(FamPicture *p, uint32_t side, uint8_t **owned);
 /* `p` twice as wide: itself beside its mirror image, meeting at its right edge when `right`, else at its left. The old *owned is freed. 0 when memory ran out. */
 int nfs2_twin(FamPicture *p, int right, uint8_t **owned);
 
+/* 1 when the ground picture (RGBA) is a kerb: red and pale stripes that follow one another down it, along the road */
+int nfs2_is_kerb(const uint8_t *rgba, uint32_t width, uint32_t height);
+
 /* A road node: its place, its right direction (x, z) and the road's half width each side, metres. */
 typedef struct {
     double at[3];

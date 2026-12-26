@@ -234,3 +234,20 @@ int nfs2_on_median(const Nfs2Shape *shape, const double *position, const Nfs2Nod
     }
     return count > 0 && shape->vertex_count > 0 && low < 1;
 }
+
+int nfs2_is_kerb(const uint8_t *rgba, uint32_t width, uint32_t height)
+{
+    uint32_t reds = 0, pales = 0, changes = 0;
+    int last = 0;
+    for (uint32_t y = 0; y < height; ++y) {
+        uint64_t sum[3] = { 0 };
+        for (uint32_t x = 0; x < width; ++x)
+            for (int c = 0; c < 3; ++c) sum[c] += rgba[4 * ((size_t)y * width + x) + c];
+        const uint64_t r = sum[0] / width, g = sum[1] / width, b = sum[2] / width;
+        const int row = r >= 40 && 2 * g < r && 2 * b < r ? 1 : g >= 70 && 4 * g >= 3 * r && 2 * b >= r ? 2 : 0;
+        if (row == 0) continue;   /* the blur between two stripes */
+        reds += row == 1, pales += row == 2, changes += last != 0 && row != last;
+        last = row;
+    }
+    return 4 * reds >= height && 4 * pales >= height && changes >= 3;
+}
