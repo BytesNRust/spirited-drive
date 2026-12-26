@@ -68,6 +68,7 @@ static const Field FIELDS[] = {
     { "photo_small", offsetof(ModInfo, photo_small), sizeof ((ModInfo *)0)->photo_small, KIND_PHOTO },
     { "pipes", offsetof(ModInfo, pipes), sizeof ((ModInfo *)0)->pipes, KIND_TEXT },   /* port: a car's exhaust pipes (car_pipes.h) */
     { "speed_digits", offsetof(ModInfo, speed_digits), sizeof ((ModInfo *)0)->speed_digits, KIND_TEXT },   /* port: speed_digits.h */
+    { "rpm_bar", offsetof(ModInfo, rpm_bar), sizeof ((ModInfo *)0)->rpm_bar, KIND_TEXT },
     { "radar_detector", offsetof(ModInfo, radar_detector), sizeof ((ModInfo *)0)->radar_detector, KIND_TEXT },   /* port: radar_box.h */
     { "card_name", offsetof(ModInfo, card_name_off), sizeof "off", KIND_SWITCH },   /* port (dep59 gallery plan section 1) */
     { "kind", offsetof(ModInfo, kind), sizeof ((ModInfo *)0)->kind, KIND_WORD },   /* port (dep59 step 5): a track's */

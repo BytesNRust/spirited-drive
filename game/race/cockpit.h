@@ -58,6 +58,9 @@ typedef struct {
     char name[COCKPIT_NAME];                    /* 004f9ad8 */
     RadarBox radar;                             /* port: the car's radar detector place (radar_box.h), set before the load */
     SpeedDigits speed_digits;                   /* port: the car's own place for the speed in figures (speed_digits.h), set before the load */
+    RpmBar rpm_bar;                             /* port: the car's rev bar (speed_digits.h), set before the load; off when the bank lacks it */
+    int32_t rpm_bar_w, rpm_bar_h;               /* and its pictures' size */
+    uint8_t *rpm_shapes[3];                     /* 'rpmd', 'rpml', 'rpmr' */
     uint8_t radar_fill, radar_edge;             /* port: the race palette's greys of the box behind moved lights (RADAR_AT) */
 } Cockpit;
 
@@ -298,6 +301,9 @@ typedef struct {
  * Port guards: a point past the gate's reads (0, 0), a digit outside 0..9
  * (a negative speed) or a missing shape draws nothing. */
 void cockpit_gauges(const QuadTarget *t, NeedleLine *line, const Cockpit *c, const CockpitGaugeInputs *in);
+
+/* port: 1 at (x, y) of the 640 x 480 screen inside the rev bar, which is lit at night as a dial is */
+int cockpit_in_rpm_bar(const Cockpit *c, int x, int y);
 
 /* 0042270c's callees; the car (esi) is the context's. */
 typedef struct {

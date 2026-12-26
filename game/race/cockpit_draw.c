@@ -207,15 +207,41 @@ static void gauge_digits(const QuadTarget *t, const Cockpit *c, const CockpitGau
     }
 }
 
+/* port: the rev bar (speed_digits.h): at rest, then lit from the left up to the revs, red from the redline's place on; full at the needle's end */
+static void gauge_bar(const QuadTarget *t, const Cockpit *c, const CockpitGaugeInputs *in, int32_t revs, int32_t top)
+{
+    const int32_t shrink = in->high != 0 ? 1 : 2;
+    const int32_t x = c->rpm_bar.x / shrink, y = c->rpm_bar.y / shrink, w = c->rpm_bar_w;
+    blit_shape(t, c->rpm_shapes[0], x, y, BLIT_OPAQUE);
+    if (top <= 0 || revs <= 0) return;
+    const int32_t lit = (int32_t)((int64_t)w * revs / top), red = (int32_t)((int64_t)w * in->redline / top);
+    for (int part = 0; part < 2; part++) {
+        const int32_t from = x + (part == 0 ? 0 : red), to = x + (part == 0 && red < lit ? red : lit);
+        QuadTarget clip = *t;
+        if (clip.clip_left < from) clip.clip_left = from;
+        if (clip.clip_right > to) clip.clip_right = to;
+        if (clip.clip_left < clip.clip_right) blit_shape(&clip, c->rpm_shapes[1 + part], x, y, BLIT_OPAQUE);
+    }
+}
+
+int cockpit_in_rpm_bar(const Cockpit *c, int x, int y)
+{
+    return c->rpm_bar.on && x >= c->rpm_bar.x && x < c->rpm_bar.x + c->rpm_bar_w && y >= c->rpm_bar.y && y < c->rpm_bar.y + c->rpm_bar_h;
+}
+
 void cockpit_gauges(const QuadTarget *t, NeedleLine *line, const Cockpit *c, const CockpitGaugeInputs *in)
 {
     const int32_t top = wrap_add(in->redline, REDLINE_PAST);
     const int32_t revs = in->rpm > top ? top : in->rpm;
-    const int32_t step = sar(revs, 10), part = wrap_sub(revs, (int32_t)((uint32_t)step << 10));
-    const CockpitPoint a = gauge_point(c, TACH_BASE + step), b = gauge_point(c, TACH_BASE + step + 1);
-    gauge_needle(t, line, in, gauge_point(c, c->tach_count),
-                 wrap_shl16(wrap_add(a.x, sar(wrap_mul(wrap_sub(b.x, a.x), part), 10))),
-                 wrap_shl16(wrap_add(a.y, sar(wrap_mul(part, wrap_sub(b.y, a.y)), 10))));
+    if (c->rpm_bar.on) {   /* port */
+        gauge_bar(t, c, in, revs, top);
+    } else {
+        const int32_t step = sar(revs, 10), part = wrap_sub(revs, (int32_t)((uint32_t)step << 10));
+        const CockpitPoint a = gauge_point(c, TACH_BASE + step), b = gauge_point(c, TACH_BASE + step + 1);
+        gauge_needle(t, line, in, gauge_point(c, c->tach_count),
+                     wrap_shl16(wrap_add(a.x, sar(wrap_mul(wrap_sub(b.x, a.x), part), 10))),
+                     wrap_shl16(wrap_add(a.y, sar(wrap_mul(part, wrap_sub(b.y, a.y)), 10))));
+    }
 
     const int32_t speed_abs = in->speed > 0 ? in->speed : (int32_t)(0u - (uint32_t)in->speed);
     const int32_t speed = sar(fx_mul_round(speed_abs, in->kmh != 0 ? KMH : MPH), 16);

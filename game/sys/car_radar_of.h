@@ -11,4 +11,7 @@ RadarBox car_radar_of(int car);
 /* port (speed_digits.h): where car model `car`'s speed in figures goes; step 0 for the CD's cars and a car that does not say */
 SpeedDigits car_speed_digits_of(int car);
 
+/* port (speed_digits.h): car model `car`'s rev bar; off for the CD's cars and a car that does not say */
+RpmBar car_rpm_bar_of(int car);
+
 #endif

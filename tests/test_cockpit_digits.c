@@ -11,7 +11,7 @@
 #include <stdio.h>
 #include <string.h>
 
-enum { ZR1 = 3, SHAPES = 64, SHAPE_BYTES = 0x10 + 4, FSH_8BIT = 0x7b, BLANK_FILL = 0x40, NUM0_FILL = 0x50, SURFACE_W = 64, SURFACE_H = 32 };
+enum { ZR1 = 3, SHAPES = 64, SHAPE_BYTES = 0x10 + 32, BAR_W = 16, BAR_DARK = 0x11, BAR_LIT = 0x22, BAR_RED = 0x33, FSH_8BIT = 0x7b, BLANK_FILL = 0x40, NUM0_FILL = 0x50, SURFACE_W = 64, SURFACE_H = 32 };
 
 static uint8_t bank[0x10 + SHAPES * (8 + SHAPE_BYTES) + 0x300 + 0x10];
 
@@ -33,6 +33,46 @@ static size_t make_bank(int nums)
         memset(s + 0x10, strcmp(names[i], "numb") == 0 ? BLANK_FILL : strncmp(names[i], "num", 3) == 0 ? NUM0_FILL + names[i][3] - '0' : 0, 4);
     }
     return sizeof bank;
+}
+
+/* the rev bar's three shapes over make_bank's: BAR_W x 2, each of one colour; `red_w` the red one's width */
+static void add_bar(int red_w)
+{
+    static const char *const names[] = { "rpmd", "rpml", "rpmr" };
+    static const uint8_t fill[] = { BAR_DARK, BAR_LIT, BAR_RED };
+    const size_t first = bank[8], data = 0x10 + 8 * (first + 3);
+    memmove(bank + data, bank + 0x10 + 8 * first, first * SHAPE_BYTES);
+    for (size_t i = 0; i < first; i++) {
+        uint8_t *e = bank + 0x10 + 8 * i + 4;
+        const size_t at = (size_t)(e[0] | e[1] << 8) + 3 * 8;
+        e[0] = (uint8_t)at, e[1] = (uint8_t)(at >> 8);
+    }
+    for (size_t i = 0; i < 3; i++) {
+        uint8_t *e = bank + 0x10 + 8 * (first + i);
+        const size_t at = data + (first + i) * SHAPE_BYTES;
+        memcpy(e, names[i], 4);
+        e[4] = (uint8_t)at, e[5] = (uint8_t)(at >> 8), e[6] = e[7] = 0;
+        uint8_t *const s = bank + at;
+        memset(s, 0, SHAPE_BYTES);
+        s[0] = FSH_8BIT, s[4] = (uint8_t)(i == 2 ? red_w : BAR_W), s[6] = 2;
+        memset(s + 0x10, fill[i], 2 * BAR_W);
+    }
+    bank[8] = (uint8_t)(first + 3);
+}
+
+static int load_bar(Cockpit *c, RpmBar at, int red_w)
+{
+    static Car car;
+    static CockpitWorld world;
+    static HudState hud;
+    static RaceState race;
+    int32_t camera = 0;
+    memset(&car, 0, sizeof car), memset(c, 0, sizeof *c);
+    c->rpm_bar = at;
+    race.cars[race_slot(race.player)] = &car;
+    const size_t n = make_bank(1);
+    if (red_w > 0) add_bar(red_w);
+    return cockpit_load(c, &world, &hud, &race, &camera, bank, n, NULL, "X", 1, 0);
 }
 
 static int load_bank(int32_t car_number, Cockpit *c, SpeedDigits at, int nums)
@@ -63,6 +103,50 @@ static void draw(const Cockpit *c)
     memset(&in, 0, sizeof in);
     in.high = 1, in.redline = 8000;
     cockpit_gauges(&t, &line, c, &in);
+}
+
+/* the bar at (10, 20) after a frame at `rpm`, redline 8000: the needle's top is 8980, so the red starts at column 14 */
+static void check_bar(const Cockpit *c, int32_t rpm, int lit, int red)
+{
+    static NeedleLine line;
+    memset(&line, 0, sizeof line), memset(surface, 0, sizeof surface);
+    const QuadTarget t = { surface, SURFACE_W, 0, 0, SURFACE_W, SURFACE_H };
+    CockpitGaugeInputs in;
+    memset(&in, 0, sizeof in);
+    in.high = 1, in.redline = 8000, in.rpm = rpm;
+    cockpit_gauges(&t, &line, c, &in);
+    for (int x = 0; x < BAR_W; x++)
+        CHECK_EQ_INT(surface[21 * SURFACE_W + 10 + x], x < lit ? BAR_LIT : x >= 14 && x < 14 + red ? BAR_RED : BAR_DARK);
+    CHECK_EQ_INT(surface[21 * SURFACE_W + 9], 0);
+    CHECK_EQ_INT(surface[21 * SURFACE_W + 10 + BAR_W], 0);
+}
+
+static void test_the_rev_bar(void)
+{
+    RpmBar at = { 0, 0, 0 };
+    CHECK(rpm_bar_parse("10,20", &at) && at.on && at.x == 10 && at.y == 20);
+    static const char *const bad[] = { "", "10", "10,", "10,20,", "640,1", "1,480", "a,b", "10,20 " };
+    for (size_t i = 0; i < sizeof bad / sizeof bad[0]; i++) {
+        RpmBar kept = { 7, 3, 4 };
+        CHECK(!rpm_bar_parse(bad[i], &kept) && kept.on == 7 && kept.x == 3 && kept.y == 4);
+    }
+    static Cockpit c;
+    CHECK_EQ_INT(load_bar(&c, at, BAR_W), 0);
+    CHECK_EQ_INT(c.rpm_bar.on, 1);
+    CHECK_EQ_INT(c.rpm_bar_w, BAR_W);
+    CHECK_EQ_INT(c.rpm_bar_h, 2);
+    check_bar(&c, 0, 0, 0);
+    check_bar(&c, 4490, 8, 0);
+    check_bar(&c, 8980, 14, 2);
+    check_bar(&c, 20000, 14, 2);
+    CHECK(cockpit_in_rpm_bar(&c, 10, 20) && cockpit_in_rpm_bar(&c, 25, 21) && !cockpit_in_rpm_bar(&c, 26, 21) && !cockpit_in_rpm_bar(&c, 10, 22));
+    /* a car without the shapes, with shapes of two sizes or a bar off the screen keeps the dash's needle */
+    CHECK_EQ_INT(load_bar(&c, at, 0), 0);
+    CHECK_EQ_INT(c.rpm_bar.on, 0);
+    CHECK_EQ_INT(load_bar(&c, at, BAR_W - 1), 0);
+    CHECK_EQ_INT(c.rpm_bar.on, 0);
+    CHECK_EQ_INT(load_bar(&c, (RpmBar){ 1, 630, 20 }, BAR_W), 0);
+    CHECK_EQ_INT(c.rpm_bar.on, 0);
 }
 
 static void test_a_car_that_says_where(void)
@@ -107,6 +191,7 @@ int main(void)
     CHECK_EQ_INT(load(0, &c), 0);
     CHECK_EQ_INT(c.digits_on, 0);
     test_a_car_that_says_where();
+    test_the_rev_bar();
     car_registry_clear();
     return TEST_REPORT();
 }
