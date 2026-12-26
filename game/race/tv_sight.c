@@ -8,6 +8,8 @@
 /* the ray starts a little off the eye and stops short of the car, which sits on the road it would otherwise touch */
 #define FROM 0.001
 #define SHORT 0.98
+/* a billboard's picture is see-through towards its sides (a tree, a sign on posts): this much of each does not hide */
+#define EDGE 0.2
 
 /* a quad: two rows' points i and j */
 enum { STRIPS = 10 };
@@ -71,12 +73,39 @@ static void block(void *user, V a, V b, V c)
     if (t > FROM && t < SHORT) ray->clear = 0;
 }
 
+static V part(V a, V b, double t) { return (V){ a.x + (b.x - a.x) * t, a.y + (b.y - a.y) * t, a.z + (b.z - a.z) * t }; }
+
+/* 1 when both of a face's top corners lie to one side of the whole ray, as most of the track's scenery does */
+static int beside(double a, double b, double from, double way)
+{
+    const double low = way < 0 ? from + way : from, high = way < 0 ? from : from + way;
+    return (a < low && b < low) || (a > high && b > high);
+}
+
+/* the scenery's standing faces: corners top-left, top-right, bottom-right, bottom-left, and a two-sided one's second
+ * face from the first one's right edge (track_objects.h) */
+static void faces_of(const TvGround *g, Ray *ray)
+{
+    static const uint8_t FACE[2][4] = { { 0, 1, 2, 3 }, { 1, 4, 5, 2 } };
+    TrackObject o;
+    for (uint32_t i = 0; ray->clear && g->object(g->ctx, i, &o); i++) {
+        for (int f = 0; f < (o.corner_count == TRACK_OBJECT_TWO_SIDED ? 2 : o.corner_count == TRACK_OBJECT_BILLBOARD ? 1 : 0); f++) {
+            const V tl = of(o.corners[FACE[f][0]]), tr = of(o.corners[FACE[f][1]]), br = of(o.corners[FACE[f][2]]), bl = of(o.corners[FACE[f][3]]);
+            if (beside(tl.x, tr.x, ray->from.x, ray->way.x) || beside(tl.z, tr.z, ray->from.z, ray->way.z)) continue;
+            const V a = part(tl, tr, EDGE), b = part(tl, tr, 1 - EDGE), c = part(bl, br, 1 - EDGE), d = part(bl, br, EDGE);
+            block(ray, a, b, c);
+            block(ray, a, c, d);
+        }
+    }
+}
+
 int tv_sight_clear(const TvGround *g, const double eye[3], int32_t eye_node, const double at[3], int32_t at_node)
 {
     if (g == NULL) return 1;
     Ray ray = { { eye[0], eye[1], eye[2] }, { at[0] - eye[0], at[1] - eye[1], at[2] - eye[2] }, 1 };
     const int32_t a = segment_of(eye_node), b = segment_of(at_node);
     ground_of(g, (a < b ? a : b) - 1, (a < b ? b : a) + 1, block, &ray);
+    if (g->object != NULL) faces_of(g, &ray);
     return ray.clear;
 }
 

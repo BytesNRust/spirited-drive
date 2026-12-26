@@ -47,6 +47,14 @@ static int segment_at(const void *tri, int32_t index, TrackSegment *out)
     return n > 0 && track_decode_segment(t, (uint32_t)(((index % n) + n) % n), out) == TRI_OK;
 }
 
+static int object_at(const void *tri, uint32_t index, TrackObject *out)
+{
+    const Tri *t = tri;
+    if (index >= t->scenery_count) return 0;
+    if (track_object(t, index, out) != TRI_OK) out->corner_count = 0;   /* one bad record hides nothing */
+    return 1;
+}
+
 int drive_tv_camera(const RaceState *race, PortedCamera *cam, DriveTvFrame *frame)
 {
     static RaceChase view;
@@ -55,7 +63,7 @@ int drive_tv_camera(const RaceState *race, PortedCamera *cam, DriveTvFrame *fram
     Car *car = race->cars[race->viewed];
     if (car == NULL) return 0;
     /* the car's road node, not the one it is drawn at: the drawing moves that one after the camera is placed */
-    const TvGround ground = { segment_at, race->tri };
+    const TvGround ground = { segment_at, race->tri, object_at };
     const int automatic = button.choice == TV_CHOICE_AUTO;
     const int32_t patrol = tv_patrol_of(race, car);
     const TvShot shot = automatic ? tv_camera_director(node_at, race, &ground, race->circuit, car->node, patrol > 0) : (TvShot)(button.choice - TV_CHOICE_PAN);
