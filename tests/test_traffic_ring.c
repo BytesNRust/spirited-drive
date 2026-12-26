@@ -3,6 +3,7 @@
  *   test_traffic_ring SIMDATA_DIR */
 #include "formats/tri.h"
 #include "game/race/ai_lanes.h"
+#include "game/race/pursuit.h"
 #include "game/race/ai_zones.h"
 #include "game/race/car_load.h"
 #include "game/race/race_sim.h"
@@ -45,7 +46,7 @@ static int load_pdn(CarPdn *pdn, const char *simdata, int model)
 }
 
 /* head to head on a circuit with `traffic` cars of traffic; car_count, -1 without the data */
-static int start(const Tri *tri, const char *simdata, int traffic)
+static int start(const Tri *tri, const char *simdata, int traffic, int cops)
 {
     char path[512];
     snprintf(path, sizeof path, "%s/CARSPECS/%s.PBS", simdata, car_model_names[0]);
@@ -61,6 +62,7 @@ static int start(const Tri *tri, const char *simdata, int traffic)
     field.race_type = 1;
     field.seed = 0x12345678;
     field.traffic = traffic;
+    field.cops = cops;
     strcpy(field.entries[0].name, "Test");
     field.entries[0].automatic = 1;
     field.entries[1] = field.entries[0];
@@ -68,6 +70,29 @@ static int start(const Tri *tri, const char *simdata, int traffic)
     for (int i = 0; i < RACE_CARS; i++) field.pdns[i] = &pdns[0];
     race_sim_start_field(&sim, tri, "TR1", &specs, &field, 1, 1);
     return sim.race.car_count;
+}
+
+/* The patrols of a circuit: out round the lap whether there is traffic or not, and one just short of the line takes up a
+ * car speeding just past it, stops it there and tickets it. */
+static void police(const Tri *tri, const char *simdata, int traffic)
+{
+    CHECK_EQ_INT(start(tri, simdata, traffic, 2), 4 + traffic);
+    CHECK(sim.race.ai.params[13] != 0);   /* the police are not switched off (PARAM_COPS_AT) */
+    for (int t = 0; t < RACE_SIM_TICKS_PER_SECOND; t++) race_sim_tick(&sim, 0);
+    const int32_t ring = sim.race.segments * 4;
+    Car *cop = sim.race.cars[2], *second = sim.race.cars[3], *player = sim.race.cars[0];
+    CHECK(cop->flags_51a & 4);
+    CHECK(second->flags_51a & 4);
+    CHECK(abs(pursuit_nodes_ahead(&sim.race, cop, second)) > ring / 5);
+
+    sim.race.tick = PURSUIT_QUIET_TICKS;
+    cop->node = ring - 6, second->node = ring / 2;
+    player->node = 4, player->ai_speed = player->speed = 90 << 16;
+    pursuit_tick(&sim.race, cop, 2);
+    CHECK_EQ_INT(sim.race.pursuit.target[2], 1);
+    player->x = cop->x, player->z = cop->z, player->speed = 0, player->throttle = 0;
+    for (int i = 0; i < 200 && sim.race.pursuit.tickets[0] == 0; i++) pursuit_step(&sim.race);
+    CHECK_EQ_INT(sim.race.pursuit.tickets[0], 1);
 }
 
 /* the rival drives lap after lap while the player waits on the grid: the traffic goes on living round both, on each side of the line */
@@ -79,7 +104,7 @@ int main(int argc, char **argv)
     size_t size = 0;
     uint8_t *file = read_file(path, &size);
     Tri tri;
-    if (file == NULL || tri_open(&tri, file, size) != TRI_OK || start(&tri, argv[1], 6) < 0) {
+    if (file == NULL || tri_open(&tri, file, size) != TRI_OK || start(&tri, argv[1], 6, 0) < 0) {
         free(file);
         return 77;
     }
@@ -140,6 +165,8 @@ int main(int argc, char **argv)
     CHECK(seen < ring / 4);
     CHECK(ai_view_zone(&sim.race, 10) != 0);
     CHECK(ai_view_zone(&sim.race, ring - 30) != 0);
+    police(&tri, argv[1], 5);
+    police(&tri, argv[1], 0);
     free(file);
     return TEST_REPORT();
 }

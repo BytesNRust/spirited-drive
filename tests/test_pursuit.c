@@ -151,6 +151,15 @@ static void test_lap_end(void)
     CHECK_EQ_INT(pursuit_pick(&race, &cop), 1);
 }
 
+/* a circuit raced over one lap is a ring all the same */
+static void test_one_lap_ring(void)
+{
+    reset();
+    race.circuit = 1;
+    cop.node = 1995, rival.node = 5, rival.ai_speed = MPS(40);
+    CHECK_EQ_INT(pursuit_pick(&race, &cop), 1);
+}
+
 static void test_speed(void)
 {
     reset();
@@ -1017,6 +1026,7 @@ int main(void)
     test_slide_is_its_own();
     test_hit_racer_still_chased();
     test_lap_end();
+    test_one_lap_ring();
     test_speed();
     test_from_police_stop();
     test_stop();
