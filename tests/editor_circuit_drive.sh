@@ -35,4 +35,14 @@ log="$work/race/logs/spirited-drive.log"
 grep -q "^finish: 0=" "$log" 2>/dev/null || fail "the race did not finish: $(tail -5 "$log" 2>&1)"
 grep -q "mark:results=circuit" "$log" 2>/dev/null || fail "no circuit results screen"
 
+# 3. The same piece asking for traffic and police: a head to head in Restomod has the police as patrols round the lap
+ini=$(find "$work/piece" -name mod.ini | head -1)
+printf 'traffic=yes\npolice=yes\n' >>"$ini"
+mkdir -p "$work/chase"
+echo "profile=restomod" >"$work/chase/port.cfg"
+TNFS_VERBOSE=1 TNFS_AUTOPILOT=1 TNFS_FRAMES=300 "$tnfs" --data "$orig" --mods "$work/piece" --user "$work/chase" --drive ring --car 5 --type 1 --screenshot "$work/chase.ppm" >"$work/chase.out" 2>"$work/err" ||
+    fail "the head to head with police: $(tail -3 "$work/err")"
+log="$work/chase/logs/spirited-drive.log"
+grep -q "^pursuit: 2 patrols" "$log" 2>/dev/null || fail "no patrols on the circuit: $(grep -i 'piece\|pursuit' "$log" 2>&1 | tail -5)"
+
 exit $failures
