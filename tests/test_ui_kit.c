@@ -1,6 +1,7 @@
 /* The UI kit's pager (ui_kit.h) against the measures taken on the CD's screens (ui_kit_metrics.h): the triangles' cream ink, the
  * gaps between them and the text, and the box they stay in. */
 #include "game/frontend/ui_kit.h"
+#include "game/sys/text.h"
 #include "game/sys/text_soft.h"
 #include "test.h"
 
@@ -320,6 +321,48 @@ static void test_a_row_is_a_label_and_a_value_on_one_baseline(void)
     CHECK_EQ_INT(seen.style, 0);   /* not lit: the plain style, set again each row */
 }
 
+/* E9, a row of a list: the label at its x, the value ending at its right edge, both on one baseline in the style of the row's state */
+typedef struct { int calls; int32_t style[2]; char text[2][16]; int x[2], y[2]; } ListSeen;
+
+static void list_text(void *ctx, int32_t style, const char *text, int32_t x, int32_t y)
+{
+    ListSeen *const l = ctx;
+    if (l->calls < 2) l->style[l->calls] = style, l->x[l->calls] = x, l->y[l->calls] = y, snprintf(l->text[l->calls], sizeof l->text[0], "%s", text);
+    l->calls++;
+}
+
+static int32_t list_width(void *ctx, const char *text) { (void)ctx; return (int32_t)strlen(text) * 10; }
+
+static void test_a_list_row_puts_the_value_against_its_right_edge_in_the_states_style(void)
+{
+    static const struct { UiRowState state; int32_t style; } WANT[] = { { UI_ROW_PLAIN, 0 }, { UI_ROW_LIT, 1 }, { UI_ROW_DIM, TEXT_DIM } };
+    for (size_t i = 0; i < sizeof WANT / sizeof WANT[0]; i++) {
+        ListSeen seen;
+        memset(&seen, 0, sizeof seen);
+        const UiListOps ops = { &seen, list_text, list_width };
+        ui_list_row(&ops, "Sky", "Off", 9, 493, 120, WANT[i].state);
+        CHECK_EQ_INT(seen.calls, 2);
+        CHECK(strcmp(seen.text[0], "Sky") == 0);
+        CHECK(strcmp(seen.text[1], "Off") == 0);
+        CHECK_EQ_INT(seen.x[0], 9);
+        CHECK_EQ_INT(seen.x[1], 493 - 30);
+        CHECK_EQ_INT(seen.y[0], 120);
+        CHECK_EQ_INT(seen.y[1], 120);
+        CHECK_EQ_INT(seen.style[0], WANT[i].style);
+        CHECK_EQ_INT(seen.style[1], WANT[i].style);
+    }
+}
+
+static void test_a_list_row_without_a_label_is_its_value_alone(void)
+{
+    ListSeen seen;
+    memset(&seen, 0, sizeof seen);
+    const UiListOps ops = { &seen, list_text, list_width };
+    ui_list_row(&ops, NULL, "Ultra", 0, 493, 262, UI_ROW_LIT);
+    CHECK_EQ_INT(seen.calls, 1);
+    CHECK_EQ_INT(seen.x[0], 493 - 50);
+}
+
 /* E8: the ink stands the margin from the tile's left and bottom, whatever the mask's own blank columns and rows are; the gallery's margin is 7 */
 static void test_a_tile_label_is_placed_by_its_ink(void)
 {
@@ -332,6 +375,8 @@ static void test_a_tile_label_is_placed_by_its_ink(void)
 
 int main(void)
 {
+    test_a_list_row_puts_the_value_against_its_right_edge_in_the_states_style();
+    test_a_list_row_without_a_label_is_its_value_alone();
     test_a_tile_label_is_placed_by_its_ink();
     test_the_foot_has_its_margins_and_a_centred_group();
     test_the_selector_triangles_keep_the_cds_gaps_from_the_widest_line();

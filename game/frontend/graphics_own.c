@@ -3,6 +3,7 @@
  * the idle deadline and the right button leave. What is new is the background (the clean one, composed once at run
  * time), the title, the rows, which are all text over it: the twelve settings on one page. */
 #include "game/frontend/graphics_own.h"
+#include "game/frontend/ui_kit.h"
 
 #include "core/formats/fsh.h"
 #include "game/sys/port_log.h"
@@ -14,7 +15,7 @@
 enum { ENTER = 0xd, ESCAPE = 0x1b, SPACE = 0x20, UP = 0x4800, LEFT = 0x4b00, RIGHT = 0x4d00, DOWN = 0x5000,
        LEFT_BUTTON = 1, RIGHT_BUTTON = 2 };
 enum { MOVED = 0x47, CHOSEN = 0x48, WAIT = 0x2ee0, REST = 0x19 };
-enum { STYLE_CREAM = 0, STYLE_YELLOW = 1, STYLE_DIM = 4 /* TEXT_DIM (text.h) */ };
+enum { STYLE_CREAM = 0 };   /* the title's own, where there is no plus_title */
 enum { FOV_MIN = -10, FOV_MAX = 20, FOV_STEP = 5 };
 /* the title where the originals' are: under the logo at the left, its letters' tops on Game Mode's (y 65) --
  * config_bgnd.c patches the burnt-in one out of (0,60)-(124,94) */
@@ -312,9 +313,12 @@ static void own_text(const GraphicsMenuOps *o, int32_t style, const char *text, 
         o->plus_text(o->ctx, style, text, x, y);
 }
 
-static void text_right(const GraphicsMenuOps *o, int32_t style, const char *text, int right, int y)
+static void row_put(void *ctx, int32_t style, const char *text, int32_t x, int32_t y) { own_text(ctx, style, text, x, y); }
+
+static int32_t row_width(void *ctx, const char *text)
 {
-    own_text(o, style, text, right - o->plus_text_width(o->ctx, text), y);
+    const GraphicsMenuOps *const o = ctx;
+    return o->plus_text_width(o->ctx, text);
 }
 
 /* the mode holds the row, wherever the screen was opened from */
@@ -365,7 +369,7 @@ static void row_text(Screen *s, int row, const GraphicsMenuOps *o)
 {
     char value[16], shown[32];
     const int lit = s->selected == row, live = editable(s, row);
-    const int32_t style = lit ? STYLE_YELLOW : live ? STYLE_CREAM : STYLE_DIM;
+    const UiRowState state = lit ? UI_ROW_LIT : live ? UI_ROW_PLAIN : UI_ROW_DIM;
     if (row == GRAPHICS_OWN_VIEW)
         graphics_own_view_value(view_of(s->st), s->st->plus->port->view_ultra, value);
     else
@@ -374,8 +378,8 @@ static void row_text(Screen *s, int row, const GraphicsMenuOps *o)
         snprintf(shown, sizeof shown, "%s", value);
     else
         snprintf(shown, sizeof shown, "%s (next race)", value);
-    own_text(o, style, LABEL[row], GRAPHICS_OWN_LABEL_X, TEXT_Y[row]);
-    text_right(o, style, shown, GRAPHICS_OWN_VALUE_RIGHT, TEXT_Y[row]);
+    const UiListOps list = { (void *)o, row_put, row_width };
+    ui_list_row(&list, LABEL[row], shown, GRAPHICS_OWN_LABEL_X, GRAPHICS_OWN_VALUE_RIGHT, TEXT_Y[row], state);
 }
 
 /* the screen put up on the display: the picture, the palette (once, with its fade) and the pointer back */
