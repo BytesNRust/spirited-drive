@@ -240,6 +240,7 @@ static int step_waits(const Steps *s, const App *a)
     if (a->zip_ask == APP_ZIP_BUILDING || a->zip_ask >= APP_ZIP_PACKING) return s->phase == 0 && strncmp(name, "ui-hover:zip_preparing", 22) != 0 && strncmp(name, "key:", 4) != 0 && strncmp(name, "ui-absent:", 10) != 0;
     if (a->opening.busy) return s->phase == 0 && strncmp(name, "ui-hover:opening_project", 24) != 0;
     if (a->create.busy) return s->phase == 0 && strncmp(name, "ui-hover:tweak_opening", 22) != 0;
+    if (a->tmasks_making) return s->phase == 0 && strncmp(name, "ui-hover:masks_making", 21) != 0;
     return a->import_running || a->zip_ask == APP_ZIP_WRITING;
 }
 

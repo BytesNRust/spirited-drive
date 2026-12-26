@@ -260,6 +260,7 @@ typedef struct App {
     char open_file[4096];        /* a file main.c opens with the system's program for it and clears */
     TrackMasks tmasks;           /* the masks of the original track on screen (track_masks.h), scanned when it opens and after Regenerate; tmasks_loaded 0 until then */
     int tmasks_loaded;
+    int tmasks_making;           /* the PNGs are being made from the PSDs, off the window's thread */
     int tmask_stage;             /* a whole track's: the stage on show, 0 for stage 1 */
     int tmask_masked_only;       /* the Masks table hides the textures that have no mask (its «With mask only» switch; 0 lists every texture) */
     int tmask_sel;               /* the row on show, -1 for none */

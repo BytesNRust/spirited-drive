@@ -293,6 +293,22 @@ void tweak_opening_popup(App *a)
     ImGui::EndPopup();
 }
 
+// a track's mask PNGs are being made from its PSDs: the window waits, drawing
+void masks_making_popup(App *a)
+{
+    static const char *const NAME = "Making the masks";
+    const bool want = a->tmasks_making != 0;
+    if (want && !ImGui::IsPopupOpen(NAME)) ImGui::OpenPopup(NAME);
+    ImGui::SetNextWindowPos(ImGui::GetMainViewport()->GetCenter(), ImGuiCond_Always, ImVec2(0.5f, 0.5f));
+    if (!ImGui::BeginPopupModal(NAME, nullptr, ImGuiWindowFlags_AlwaysAutoResize)) return;
+    if (want) {
+        ImGui::Text("Making the masks from the PSDs... %c", "|/-\\"[static_cast<int>(ImGui::GetTime() * 8.0) & 3]);
+        ui_probe("masks_making");
+    } else
+        ImGui::CloseCurrentPopup();
+    ImGui::EndPopup();
+}
+
 // Retouch: Edit tweak's list, as it is, in the wizard's window
 void retouch_popup(App *a)
 {
@@ -328,4 +344,5 @@ void wizard_popup(App *a)
     new_project_popup(a);
     retouch_popup(a);
     tweak_opening_popup(a);
+    masks_making_popup(a);
 }

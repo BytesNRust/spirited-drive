@@ -1,5 +1,6 @@
 /* The Masks panel of an original track (app.h's app_track_mask*, dep103 phase B): the folder's masks scanned, the PNGs made from the PSDs that need them, one mask shown over its texture. */
 #include "app.h"
+#include "app_job.h"
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -150,21 +151,110 @@ int app_track_masks_refresh(App *a)
     return a->tmasks_loaded = 1;
 }
 
-int app_track_masks_load(App *a)
+/* The PNGs are made from the PSDs in a thread (a slow or network disk must not freeze the window): the job works on its own copy of the folder, the scan and the names */
+enum { MAKE_LOAD, MAKE_SAVED_AGAIN, MAKE_UPDATE };
+
+static struct {
+    AppJob job;
+    char root[APP_PATH];
+    TrackMasks m;                             /* big: not on the stack */
+    char names[TM_MAX][TRACK_TEX_NAME];       /* the edited PNGs to make again (Replace) */
+    int replace, what, written, ok;
+    char why[APP_MSG];
+} make;
+
+static void make_work(void *arg)
+{
+    (void)arg;
+    app_job_slow();
+    int written = 0;
+    make.ok = make.m.to_make > 0 ? track_masks_generate(make.root, &make.m, &written, make.why, sizeof make.why) : 1;
+    for (int i = 0; make.ok && i < make.replace; ++i) {
+        make.ok = track_masks_regenerate(make.root, make.names[i], make.why, sizeof make.why);
+        written += make.ok ? 1 : 0;
+    }
+    make.written = written;
+}
+
+static void saved_again(App *a)
+{
+    photos_again(a);
+    snprintf(a->status, sizeof a->status, a->kind == APP_KIND_LIGHT ? "masks: a PSD was saved again: the PNGs and the photo are made again" : "masks: a PSD was saved again: the PNGs are made again");
+}
+
+static void edited_kept(App *a)
+{
+    if (a->tmasks.edited > 0) snprintf(a->status, sizeof a->status, "masks: %d PNG%s edited by hand, kept as they are (Update this mask from its PSD makes it again)", a->tmasks.edited, a->tmasks.edited == 1 ? "" : "s");
+}
+
+/* the thread has ended: the folder is scanned again and the window says what was made */
+static void make_done(App *a)
+{
+    a->tmasks_making = 0;
+    library_changed();   // PNGs may be written, also when a later one failed
+    if (strcmp(make.root, root_of(a)) != 0) return;   // another track is open by now
+    app_track_masks_refresh(a);
+    if (!make.ok) snprintf(a->tmask_note, sizeof a->tmask_note, "%s", make.why);
+    if (make.what == MAKE_UPDATE) {
+        if (!make.ok) return;
+        if (make.written > 0) photos_again(a);
+        snprintf(a->status, sizeof a->status, "masks: %d PNG%s made from the PSDs%s", make.written, make.written == 1 ? "" : "s", a->tmasks.edited > 0 ? " (the ones edited by hand are kept)" : "");
+        return;
+    }
+    if (make.ok) snprintf(a->status, sizeof a->status, "masks: %d PNG%s made from the PSDs", make.written, make.written == 1 ? "" : "s");
+    edited_kept(a);
+    if (make.what == MAKE_SAVED_AGAIN) saved_again(a);
+}
+
+void app_track_masks_making_poll(App *a)
+{
+    if (a->tmasks_making && !app_job_running(&make.job)) make_done(a);
+}
+
+void app_track_masks_wait(App *a)
+{
+    if (!a->tmasks_making) return;
+    app_job_wait(&make.job);
+    make_done(a);
+}
+
+/* make.replace and make.names are set by the caller. A quick disk is done before the frame is drawn */
+static void make_start(App *a, int what)
+{
+    snprintf(make.root, sizeof make.root, "%s", root_of(a));
+    make.m = a->tmasks;
+    make.what = what;
+    make.why[0] = '\0';
+    a->tmasks_making = 1;
+    if (!app_job_start(&make.job, make_work, NULL)) make_work(NULL);   // no thread: here
+    if (!app_job_running_after(&make.job, 200)) make_done(a);
+}
+
+static int load_masks(App *a, int what)
 {
     if (a->tmasks_loaded) return 1;
+    app_track_masks_wait(a);   // another track's, still being made
     if (!app_track_masks_refresh(a)) return 0;
-    int written = 0;
-    char why[APP_MSG] = "";
     if (a->tmasks.to_make > 0) {
-        const int ok = track_masks_generate(root_of(a), &a->tmasks, &written, why, sizeof why);
-        app_track_masks_refresh(a);
-        if (!ok) snprintf(a->tmask_note, sizeof a->tmask_note, "%s", why);
-        else snprintf(a->status, sizeof a->status, "masks: %d PNG%s made from the PSDs", written, written == 1 ? "" : "s");
-        library_changed();
+        make.replace = 0;
+        make_start(a, what);
+    } else {
+        edited_kept(a);
+        if (what == MAKE_SAVED_AGAIN) saved_again(a);
     }
-    if (a->tmasks.edited > 0) snprintf(a->status, sizeof a->status, "masks: %d PNG%s edited by hand, kept as they are (Update this mask from its PSD makes it again)", a->tmasks.edited, a->tmasks.edited == 1 ? "" : "s");
     return 1;
+}
+
+int app_track_masks_load(App *a)
+{
+    return load_masks(a, MAKE_LOAD);
+}
+
+int app_track_masks_load_now(App *a)
+{
+    const int ok = load_masks(a, MAKE_LOAD);
+    app_track_masks_wait(a);
+    return ok;
 }
 
 int app_track_mask_select(App *a, int i)
@@ -286,22 +376,14 @@ int app_track_masks_edited_names(const App *a, char *out, size_t cap)
 
 int app_track_masks_update(App *a, int replace_edited)
 {
-    char why[APP_MSG] = "", names[TM_MAX][TRACK_TEX_NAME];
-    int written = 0, replaced = 0, edited = 0, ok = 1;
+    app_track_masks_wait(a);
     if (!a->tmasks_loaded && !app_track_masks_refresh(a)) return 0;
-    for (int i = 0; i < a->tmasks.count; ++i)
-        if (a->tmasks.row[i].state == TM_EDITED && a->tmasks.row[i].has_psd) snprintf(names[edited++], TRACK_TEX_NAME, "%s", a->tmasks.row[i].name);
-    if (a->tmasks.to_make > 0) ok = track_masks_generate(root_of(a), &a->tmasks, &written, why, sizeof why);
-    for (int i = 0; ok && replace_edited && i < edited; ++i) {
-        ok = track_masks_regenerate(root_of(a), names[i], why, sizeof why);
-        replaced += ok ? 1 : 0;
-    }
-    app_track_masks_refresh(a);
-    library_changed();   // PNGs may be written, also when a later one failed
-    if (!ok) return snprintf(a->tmask_note, sizeof a->tmask_note, "%s", why), 0;
-    if (written + replaced > 0) photos_again(a);
-    snprintf(a->status, sizeof a->status, "masks: %d PNG%s made from the PSDs%s", written + replaced, written + replaced == 1 ? "" : "s", a->tmasks.edited > 0 ? " (the ones edited by hand are kept)" : "");
-    return 1;
+    int edited = 0;
+    for (int i = 0; replace_edited && i < a->tmasks.count; ++i)
+        if (a->tmasks.row[i].state == TM_EDITED && a->tmasks.row[i].has_psd) snprintf(make.names[edited++], TRACK_TEX_NAME, "%s", a->tmasks.row[i].name);
+    make.replace = edited;
+    make_start(a, MAKE_UPDATE);
+    return a->tmasks_making || make.ok;
 }
 
 int app_track_masks_rescan(App *a)
@@ -339,7 +421,7 @@ int app_original_copy_ask(App *a)
     if (!app_original_can_copy(a)) return snprintf(a->status, sizeof a->status, "copy to game repo: the game repo's data/ is not set (--port-data, or repo data in workspace.txt)"), 0;
     if (app_modified(a)) return snprintf(a->status, sizeof a->status, "copy to game repo: Save the light file first"), 0;
     if (!original_track_stem_of(a->original_dir, stem, sizeof stem)) return 0;
-    app_track_masks_load(a);   // the PNGs are made from the PSDs before they are compared
+    app_track_masks_load_now(a);   // the PNGs are made from the PSDs before they are compared
     if (!original_track_publish_plan(a->original_dir, app_repo_data(a), plan, why, sizeof why) || !track_masks_publish_plan(a->original_dir, app_repo_data(a), stem, plan, why, sizeof why))
         return snprintf(a->status, sizeof a->status, "copy to game repo: %s", why), 0;
     original_track_publish_text(plan, stem, a->publish_text, sizeof a->publish_text);
@@ -391,12 +473,10 @@ int app_original_check_all(App *a, char *out, size_t cap)
 int app_track_masks_poll(App *a)
 {
     const char *root = root_of(a);
-    if (!a->tmasks_loaded || root[0] == '\0' || clock_of(a) < a->tmask_check_at) return 0;
+    if (a->tmasks_making || !a->tmasks_loaded || root[0] == '\0' || clock_of(a) < a->tmask_check_at) return 0;
     a->tmask_check_at = clock_of(a) + 1.0;
     if (track_masks_newest_psd(root) <= a->tmask_psd_seen) return 0;
     a->tmasks_loaded = 0;   // a PSD was saved again: scan, make the PNGs, and show the photos again with them
-    app_track_masks_load(a);
-    photos_again(a);
-    snprintf(a->status, sizeof a->status, a->kind == APP_KIND_LIGHT ? "masks: a PSD was saved again: the PNGs and the photo are made again" : "masks: a PSD was saved again: the PNGs are made again");
+    load_masks(a, MAKE_SAVED_AGAIN);
     return 1;
 }

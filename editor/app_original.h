@@ -72,6 +72,11 @@ int app_tweak_apply_answer(App *a, int replace);  /* the answer to that question
  * `out` gets one line: "originals: 16 tracks, 107 masks: 107 equal, 0 differ, 0 new in the workspace; acceptance: 0 differences outside art-source/masks" (each track made by hand through the same code path and compared: only the mask folders may differ). 1 when none differs. */
 int app_original_check_all(App *a, char *out, size_t cap);
 int app_track_masks_load(App *a);
+/* app_track_masks_load makes the PNGs in a thread (tmasks_making meanwhile): load_now waits for them (a step or a command that uses them at once), wait waits
+ * for what is running, making_poll takes what was made once it has ended (every frame) */
+int app_track_masks_load_now(App *a);
+void app_track_masks_wait(App *a);
+void app_track_masks_making_poll(App *a);
 /* How many times the masks code has read the track's game file (the texture set: opened once and kept, again on Re-scan) and the mask PNGs a click shows: a click on a row reads at most
  * its one PNG and none of the game file (the test counts it).*/
 int app_track_masks_reads(void);

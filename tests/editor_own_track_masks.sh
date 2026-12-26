@@ -40,6 +40,12 @@ sleep 1
 out=$(run --frames 6 "$dir" --steps masks-print 2>&1) || fail "masks-print after the change: $out"
 [ "$(cksum < "$dir/art-generated/track_masks/slot_00.png")" != "$before" ] || fail "a PSD saved again did not make its PNG again: $out"
 
+# a slow disk: the PNGs are made off the window's thread, the window goes on drawing and says so meanwhile
+rm -rf "${dir:?}/art-generated/track_masks"
+out=$(TNFS_JOB_SLOW_MS=4000 run --frames 30 "$dir" --steps "ui-hover:masks_making,0.5,poll-wait:6,status" 2>&1) || fail "slow disk: no window that says the masks are being made: $out"
+echo "$out" | grep -q 'masks: 2 PNGs made from the PSDs' || fail "slow disk: the masks were not made: $out"
+[ -s "$dir/art-generated/track_masks/slot_00.png" ] && [ -s "$dir/art-generated/track_masks/slot_03.png" ] || fail "slow disk: the PNGs were not written"
+
 # Create PSD on a texture with no PSD: the PSD is made in art-source/masks (in C: no python, no tools folder), it is a PSD (the file's magic and the reader's own words), the row goes to "not painted yet",
 # a second Create PSD never goes over it, and the same through the clicked button
 out=$(run --frames 6 "$dir" --steps masks-print 2>&1)
