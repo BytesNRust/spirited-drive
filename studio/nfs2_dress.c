@@ -421,7 +421,9 @@ static int choose_objects(Nfs2Dress *d, const uint8_t *tri, size_t size, Exchang
                 d->objects.placements[kept++] = p;   /* a roof is over the road, and a median's columns in it, on purpose */
         }
         d->objects.placement_count = kept;
-        ok = nfs2_join(&d->objects, err) && nfs2_split_fences(&d->objects, err) && nfs2_pick(&d->objects, (const double (*)[3])middle, count, MODELS_MOST, BILLBOARDS_MOST, &d->pick, err);
+        ok = nfs2_join(&d->objects, err) && nfs2_split_fences(&d->objects, err)
+             && (!d->ceilings || nfs2_stretch(&d->objects, (const double (*)[3])middle, count, err))
+             && nfs2_pick(&d->objects, (const double (*)[3])middle, count, MODELS_MOST, BILLBOARDS_MOST, &d->pick, err);
     }
     if (ok && (d->kind_picture = malloc(((size_t)d->pick.kind_count + 1) * sizeof *d->kind_picture)) == NULL) ok = 0, exchange_fail(err, "out of memory");
     for (int i = 0; ok && i < d->pick.kind_count; ++i) d->kind_picture[i] = build_kind(d, &d->pick.kinds[i]);
