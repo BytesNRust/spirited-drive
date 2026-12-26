@@ -171,12 +171,12 @@ int race_field_ring(RaceField *field, int circuit)
     return 1;
 }
 
-int race_field_grid(RaceField *field, int traffic, int police, uint32_t track_flags, int on, int linked)
+int race_field_grid(RaceField *field, int traffic, int police, uint32_t track_flags, int on, int linked_humans)
 {
-    if (linked || field->race_type != 2 || !on || !traffic || (track_flags & 4))
+    if ((linked_humans != 0 && linked_humans != 2) || field->race_type != 2 || !on || !traffic || (track_flags & 4))
         return 0;
     field->traffic = TRAFFIC_GRID_CARS;
-    field->cops = police != 0;
+    field->cops = police != 0 && linked_humans == 0;
     field->port_traffic_note = RECORD_TRAFFIC_MORE;
     field->port_police_note = RECORD_POLICE_ORIGINAL;
     return 1;
