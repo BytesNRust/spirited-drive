@@ -170,8 +170,8 @@ int nfs2_picture_at(const Nfs2Pictures *p, unsigned index, uint32_t *width, uint
 static int mirrored(const uint8_t *data, size_t size, size_t at)
 {
     static const char MARK[] = "<mirrored>";
-    while (at <= size && size - at >= 8 + sizeof MARK) {
-        if (data[at] == TYPE_COMMENT) return memcmp(data + at + 8, MARK, sizeof MARK) == 0;
+    while (at <= size && size - at >= 8 + sizeof MARK - 1) {
+        if (data[at] == TYPE_COMMENT) return memcmp(data + at + 8, MARK, sizeof MARK - 1) == 0;   /* a zero ends it, or a line break */
         const size_t next = data[at + 1] | (size_t)data[at + 2] << 8 | (size_t)data[at + 3] << 16;
         if (next == 0) break;
         at += next;

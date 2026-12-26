@@ -162,6 +162,12 @@ static void test_mirrored_apart(void)
     hs_picture_places(&p, places, 4);
     CHECK(places[0] == 0 && places[1] == 2 && places[2] == UINT16_MAX && places[3] == UINT16_MAX);
     nfs2_pictures_free(&p);
+    /* some tracks end the comment with a line break, not a zero */
+    memcpy(d + AT + ONE + PIC + PAL + 8, "<mirrored>\r\n", 12);
+    CHECK(nfs2_pictures_open(&p, d, sizeof d, &err));
+    hs_picture_places(&p, places, 4);
+    CHECK(places[0] == 0 && places[1] == 2 && places[2] == UINT16_MAX);
+    nfs2_pictures_free(&p);
     d[AT + PIC + 1] = 0xff, d[AT + PIC + 2] = 0xff, d[AT + PIC + 3] = 0xff;    /* a palette that says it ends past the file */
     CHECK(nfs2_pictures_open(&p, d, sizeof d, &err));
     hs_picture_places(&p, places, 2);
