@@ -13,7 +13,7 @@
 #define STEEP 0.7      /* |y| of a standing face's unit normal, at most */
 #define FOOT_UP_M 2.0   /* a corner this near the road's height, */
 #define FOOT_DOWN_M 1.0 /* over or under, is a standing face's foot */
-enum { STRETCH_NODES = 32, FACES_A_SHAPE = 200 };
+enum { STRETCH_NODES = 8, FACES_A_SHAPE = 200 };
 
 typedef struct {
     int quad, node, group;   /* the road's node nearest it; group: its stretch and side */

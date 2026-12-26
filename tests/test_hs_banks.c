@@ -208,6 +208,18 @@ static void test_see_through_forest_wall(void)
     nfs3_frd_free(&frd);
 }
 
+/* a model is painted at its far end, so what is nearer covers it: a long run of cliff is several models, each of eight road points at most */
+static void test_long_cliff(void)
+{
+    Nfs3Quad in[24];
+    for (int i = 0; i < 24; ++i) in[i] = wall(12, 6.0f * (float)i, 0, 8, 3);
+    Nfs3Frd frd = make(in, 24);
+    CHECK(hs_banks(&frd, (const double (*)[3])road, ROAD, solid, NULL, NULL));
+    CHECK_EQ_INT(frd.quad_count, 0);
+    CHECK_EQ_INT(frd.object_count, 3);
+    nfs3_frd_free(&frd);
+}
+
 int main(void)
 {
     for (int i = 0; i < ROAD; ++i) road[i][0] = 0, road[i][1] = 0, road[i][2] = 6.0 * i;
@@ -216,6 +228,7 @@ int main(void)
     test_hill_top();
     test_ledge_over_a_bank_on_a_wall();
     test_see_through_forest_wall();
+    test_long_cliff();
     test_shape();
     test_bank_order();
     test_alone();
