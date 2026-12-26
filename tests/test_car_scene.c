@@ -403,7 +403,7 @@ static void test_the_face_under_a_point(void)
     picture(&s, &o, &drawn);
     CHECK_EQ_INT(car_scene_pick(&s, W / 2, H / 2, 6), 4);    /* the box's top, not its bottom under it */
     CHECK_EQ_INT(car_scene_pick(&s, 0, 0, 6), -1);           /* off the car */
-    CHECK_EQ_INT(car_scene_pick(&s, W / 2, H / 2, 4), -1);   /* faces 4 and up are not asked for, and the bottom faces away */
+    CHECK_EQ_INT(car_scene_pick(&s, W / 2, H / 2, 4), -1);   /* faces 4 and up (the top, and the bottom behind it) are not asked for */
     orbit_view(&o, ORBIT_FRONT);
     picture(&s, &o, &drawn);
     const int front = car_scene_pick(&s, W / 2, H / 2, 6);
