@@ -23,6 +23,7 @@ typedef struct {
     double turn_deg;   /* 0 faces the drivers */
     int picture;       /* into the pictures given: the stage art's scenery texture, or an object of it */
     double along_m;    /* ahead of the node */
+    int far_reach;     /* a disc's object: held only to what a record holds (track_scenery_holds), not to the two maxima above */
 } TrackSceneryItem;
 
 typedef struct {
@@ -36,6 +37,9 @@ int track_scenery_pictures(const uint8_t *fam, size_t size, TrackSceneryPicture 
 /* A road file (TRI) with room for `pictures` descriptors and `objects` placements: one that has as many of both is untouched; else *tri (malloc'd) is replaced by a wider one. 0 with `err`
  * and *tri untouched past TRACK_SCENERY_PICTURES_MAX or TRI_SCENERY_MAX. */
 int track_scenery_room(uint8_t **tri, size_t *size, int pictures, int objects, ExchangeError *err);
+
+/* Whether a record of `t` holds where `item` stands: each axis from its node within 16 bits of 1/256 m, about 128 m. */
+int track_scenery_holds(const Tri *t, const TrackSceneryItem *item);
 
 /* Writes `count` items into a TRI that has no placements (the generator's): descriptor i is picture i (the flat pictures come first). 0 with `err` and the TRI untouched when an item
  * or the pictures do not fit. */

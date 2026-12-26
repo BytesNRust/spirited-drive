@@ -390,6 +390,32 @@ static void test_an_object_is_filed_at_its_near_end(void)
     free(tri);
 }
 
+/* a disc's object: bridges, masts and hills stand past the editor's 100 m and 50 m, as far as a record's 16 bits go */
+static void test_a_discs_object_goes_as_far_as_its_record(void)
+{
+    size_t len = 0;
+    int nodes = 0;
+    uint8_t *tri = straight_tri(&len, &nodes);
+    const TrackSceneryPicture pictures[] = { { 64, 128, 0 } };
+    TrackSceneryItem item = { .node = 3, .side_m = 2, .height_m = 80, .picture = 0, .far_reach = 1 };
+    ExchangeError err;
+    memset(&err, 0, sizeof err);
+    Tri t;
+    CHECK(track_scenery_room(&tri, &len, 1, 1, &err));
+    CHECK_EQ_INT(tri_open(&t, tri, len), TRI_OK);
+    CHECK(track_scenery_holds(&t, &item));
+    CHECK(track_scenery_place(tri, len, &item, 1, pictures, 1, &err));
+    CHECK_EQ_INT(tri_open(&t, tri, len), TRI_OK);
+    TriScenery record;
+    CHECK_EQ_INT(tri_scenery(&t, 0, &record), TRI_OK);
+    CHECK_EQ_INT(record.y, 80 * 256);
+    item.height_m = 130;   /* past what the record holds: 128 m */
+    CHECK(!track_scenery_holds(&t, &item));
+    CHECK(!track_scenery_place(tri, len, &item, 1, pictures, 1, &err));
+    CHECK(strstr(err.message, "record") != NULL);
+    free(tri);
+}
+
 int main(void)
 {
     test_an_object_is_filed_at_its_near_end();
@@ -402,5 +428,6 @@ int main(void)
     test_records_go_in_node_order();
     test_a_model_shows_an_object_of_the_art();
     test_refusals();
+    test_a_discs_object_goes_as_far_as_its_record();
     return TEST_REPORT();
 }

@@ -146,7 +146,7 @@ static void test_ops(void)
         CHECK(scenery_place_at(nodes, 40, world[0] / 65536.0, world[2] / 65536.0, &node, &side));
         CHECK_EQ_INT(node, 10);
         CHECK(fabs(side - 8) < 0.05);
-        const TrackSceneryItem item = { 10, 8, 0, 0, 0, 0 };
+        const TrackSceneryItem item = { 10, 8, 0, 0, 0, 0, 0 };
         double x = 0, z = 0;
         scenery_position(nodes, 40, &item, &x, &z);
         CHECK(fabs(x - world[0] / 65536.0) < 0.05 && fabs(z - world[2] / 65536.0) < 0.05);
@@ -160,7 +160,7 @@ static void test_ops(void)
 
     Trace t;
     memset(&t, 0, sizeof t);
-    const TrackSceneryItem a = { 3, 8, 0, 0, 1, 0 }, b = { 39, -6, 1, 90, 2, 0 };
+    const TrackSceneryItem a = { 3, 8, 0, 0, 1, 0, 0 }, b = { 39, -6, 1, 90, 2, 0, 0 };
     CHECK(scenery_add(&t, &a) && scenery_add(&t, &b) && t.scenery_count == 2);
     CHECK_EQ_INT(scenery_copy(&t, 0, 40), 2);   /* after the rest, a few nodes on */
     CHECK(t.scenery_count == 3 && t.scenery[2].node > 3 && t.scenery[2].side_m == 8 && t.scenery[2].picture == 1);
