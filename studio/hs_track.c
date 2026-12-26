@@ -1,5 +1,6 @@
 #include "studio/hs_track.h"
 
+#include "formats/hs_banks.h"
 #include "formats/hs_road.h"
 #include "formats/hs_terrain.h"
 #include "studio/nfs2_dress.h"
@@ -7,6 +8,7 @@
 #include "studio/track_new.h"
 
 #include <ctype.h>
+#include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -25,6 +27,8 @@ static int track_index(const char *track)
 }
 
 int hs_track_known(const char *track) { return track_index(track) >= 0; }
+
+static int solid_picture(void *context, unsigned texture) { return ((const uint8_t *)context)[texture]; }
 
 int hs_track_import(const char *disc, const char *track, const char *donor, const char *data, const char *id, const char *name, const char *piece, int force,
                     ExchangeError *err)
@@ -61,6 +65,21 @@ int hs_track_import(const char *disc, const char *track, const char *donor, cons
     int ok = hs_road_read(frd, size, &points, &point_count, err);
     if (ok) memcpy(start, points[0].position, sizeof start);
     ok = ok && hs_terrain_read(frd, size, &land.quads, err);
+    /* the cliffs and banks leave the ground before it is laid: they are objects, with the disc's own shape */
+    double (*middle)[3] = ok ? malloc(((size_t)point_count + 1) * sizeof *middle) : NULL;
+    for (int k = 0; middle != NULL && k < point_count; ++k) memcpy(middle[k], points[k].position, sizeof middle[k]);
+    uint8_t *solid = ok ? malloc(UINT16_MAX + 1) : NULL;
+    double (*feet)[2] = ok ? malloc(((size_t)point_count + 1) * sizeof *feet) : NULL;
+    if (solid != NULL) hs_dress_solid(disc, TRACKS[index], solid, UINT16_MAX + 1);
+    if (ok && (middle == NULL || solid == NULL || feet == NULL || !hs_banks(&land.quads, (const double (*)[3])middle, point_count, solid_picture, solid, feet))) {
+        ok = 0;
+        exchange_fail(err, "out of memory");
+    }
+    /* the disc's invisible walls stand behind many of the cliffs it draws: the car has to hit what it sees */
+    for (int k = 0; ok && k < point_count; ++k) points[k].wall_left = fmin(points[k].wall_left, feet[k][0]), points[k].wall_right = fmin(points[k].wall_right, feet[k][1]);
+    free(feet);
+    free(middle);
+    free(solid);
     if (ok && land.quads.quad_count > 0 && (land.surface = nfs3_surface_new(&land.quads)) == NULL) {
         ok = 0;
         exchange_fail(err, "%s: the land cannot be laid out (out of memory, or a damaged file)", rel);

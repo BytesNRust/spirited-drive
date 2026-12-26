@@ -848,6 +848,33 @@ Nfs2Dress *hs_dress_new(const char *disc, const char *track, const Nfs3Frd *quad
     return d;
 }
 
+void hs_dress_solid(const char *disc, const char *track, uint8_t *solid, int count)
+{
+    char rel[64];
+    snprintf(rel, sizeof rel, "DATA/TRACKS/%s/TR0.QFS", track);
+    size_t size = 0;
+    ExchangeError missing = {{0}};
+    uint8_t *qfs = nfs3_disc_read(disc, rel, &size, &missing);
+    uint16_t *places = malloc(((size_t)count + 1) * sizeof *places);
+    Nfs2Pictures art;
+    memset(solid, 0, (size_t)count);
+    if (qfs != NULL && places != NULL && nfs2_pictures_open(&art, qfs, size, &missing)) {
+        hs_picture_places(&art, places, count);
+        for (int i = 0; i < count; ++i) {
+            uint32_t width, height;
+            uint8_t *rgba;
+            if (places[i] == UINT16_MAX || !nfs2_picture_at(&art, places[i], &width, &height, &rgba, &missing)) continue;
+            size_t gaps = 0;
+            for (size_t k = 0; k < (size_t)width * height; ++k) gaps += rgba[4 * k + 3] < 128;
+            solid[i] = gaps * 50 < (size_t)width * height;   /* under 2 % */
+            free(rgba);
+        }
+        nfs2_pictures_free(&art);
+    }
+    free(places);
+    free(qfs);
+}
+
 Nfs2Dress *nfs3_dress_new(const char *disc, int number, const Nfs3Frd *quads, const Nfs3Surface *surface, const double *start, int *absent, ExchangeError *err)
 {
     *absent = 0;

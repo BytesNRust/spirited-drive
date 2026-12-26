@@ -1,0 +1,128 @@
+/* SPDX-License-Identifier: GPL-3.0-or-later */
+#include "formats/hs_banks.h"
+
+#include <math.h>
+#include <stdlib.h>
+#include <string.h>
+
+#define REACH_M 40.0   /* from the road; farther the ground does not go */
+#define RISE_M 1.5     /* over the road: lower is a kerb or a verge's swell */
+#define STEEP 0.7      /* |y| of a standing face's unit normal, at most */
+#define FOOT_UP_M 2.0   /* a corner this near the road's height, */
+#define FOOT_DOWN_M 1.0 /* over or under, is a standing face's foot */
+enum { STRETCH_NODES = 32, FACES_A_SHAPE = 200 };
+
+typedef struct {
+    int quad, node, group;   /* the road's node nearest it; group: its stretch and side */
+} Face;
+
+/* |y| of the face's unit normal; 1 for a face of no area, which is left where it is */
+static double lie_of(const Nfs3Quad *q)
+{
+    double a[3], b[3];
+    for (int k = 0; k < 3; ++k) a[k] = (double)q->corner[2][k] - q->corner[0][k], b[k] = (double)q->corner[3][k] - q->corner[1][k];
+    const double n[3] = { a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0] };
+    const double length = sqrt(n[0] * n[0] + n[1] * n[1] + n[2] * n[2]);
+    return length > 0 ? fabs(n[1]) / length : 1;
+}
+
+/* 1 and *f when the quad is a cliff's or a bank's: standing and rising over the road, or wholly above it */
+static int rises(const Nfs3Quad *q, const double (*road)[3], int road_count, Face *f)
+{
+    double mid[3] = { 0, 0, 0 }, low = q->corner[0][1], high = low;
+    for (int k = 0; k < 3; ++k)
+        for (int v = 0; v < 4; ++v) mid[k] += (double)q->corner[v][k] / 4;
+    for (int v = 1; v < 4; ++v) low = fmin(low, q->corner[v][1]), high = fmax(high, q->corner[v][1]);
+    double near = INFINITY;
+    int node = -1;
+    for (int i = 0; i < road_count; ++i) {
+        const double d = hypot(mid[0] - road[i][0], mid[2] - road[i][2]);
+        if (d < near) near = d, node = i;
+    }
+    if (node < 0 || !(near <= REACH_M) || !(high - road[node][1] > RISE_M)) return 0;
+    if (!(lie_of(q) <= STEEP) && !(low - road[node][1] > RISE_M)) return 0;
+    const int next = node + 1 < road_count ? node + 1 : node, prev = next > node ? node : node - 1;
+    const double *a = road[prev < 0 ? 0 : prev], *b = road[next];
+    const int side = (b[0] - a[0]) * (mid[2] - road[node][2]) - (b[2] - a[2]) * (mid[0] - road[node][0]) > 0;
+    f->node = node;
+    f->group = 2 * (node / STRETCH_NODES) + side;
+    return 1;
+}
+
+/* a standing face's foot corners narrow the room beside the road places they are nearest to */
+static void stand_at(const Nfs3Quad *q, const double (*road)[3], int road_count, double (*feet)[2])
+{
+    for (int v = 0; v < 4; ++v) {
+        double near = INFINITY;
+        int node = 0;
+        for (int i = 0; i < road_count; ++i) {
+            const double d = hypot(q->corner[v][0] - road[i][0], q->corner[v][2] - road[i][2]);
+            if (d < near) near = d, node = i;
+        }
+        const double up = q->corner[v][1] - road[node][1];
+        if (up > FOOT_UP_M || up < -FOOT_DOWN_M) continue;
+        const int next = node + 1 < road_count ? node + 1 : node, prev = next > node ? node : node - 1;
+        const double *a = road[prev < 0 ? 0 : prev], *b = road[next];
+        const int right = !((b[0] - a[0]) * (q->corner[v][2] - road[node][2]) - (b[2] - a[2]) * (q->corner[v][0] - road[node][0]) > 0);
+        feet[node][right] = fmin(feet[node][right], near);
+    }
+}
+
+static int by_group(const void *x, const void *y)
+{
+    const Face *a = x, *b = y;
+    if (a->group != b->group) return a->group < b->group ? -1 : 1;
+    return a->node != b->node ? (a->node < b->node ? -1 : 1) : a->quad - b->quad;
+}
+
+/* the `count` faces as one object */
+static int add_faces(Nfs3Frd *frd, const Face *face, int count)
+{
+    Nfs3Object *o = nfs3_frd_add_object(frd, 4 * count, count);
+    if (o == NULL) return 0;
+    /* it stands at its far end, the last face's middle: the race drops a whole model whose own place is behind the car */
+    const Nfs3Quad *last = &frd->quads[face[count - 1].quad];
+    o->position[0] = o->position[2] = 0, o->position[1] = INFINITY;
+    for (int v = 0; v < 4; ++v) o->position[0] += (double)last->corner[v][0] / 4, o->position[2] += (double)last->corner[v][2] / 4;
+    for (int i = 0; i < count; ++i)
+        for (int v = 0; v < 4; ++v) o->position[1] = fmin(o->position[1], frd->quads[face[i].quad].corner[v][1]);
+    for (int i = 0; i < count; ++i) {
+        const Nfs3Quad *q = &frd->quads[face[i].quad];
+        for (int v = 0; v < 4; ++v) {
+            for (int k = 0; k < 3; ++k) o->vertices[4 * i + v][k] = (float)(q->corner[v][k] - o->position[k]);
+            o->polygons[i].vertex[v] = (uint16_t)(4 * i + v);
+        }
+        /* no turn: a ground quad's vertices come in its picture's order (its cliffs and banks are drawn that way on disc) */
+        o->polygons[i].texture = (uint16_t)(4 * (q->texture % (UINT16_MAX / 4)));
+    }
+    return 1;
+}
+
+int hs_banks(Nfs3Frd *frd, const double (*road)[3], int road_count, int (*solid)(void *context, unsigned texture), void *context, double (*feet)[2])
+{
+    for (int i = 0; feet != NULL && i < road_count; ++i) feet[i][0] = feet[i][1] = INFINITY;
+    Face *face = malloc(((size_t)frd->quad_count + 1) * sizeof *face);
+    uint8_t *taken = calloc((size_t)frd->quad_count + 1, 1);
+    int ok = face != NULL && taken != NULL, count = 0;
+    for (int i = 0; ok && i < frd->quad_count; ++i)
+        if (rises(&frd->quads[i], road, road_count, &face[count]) && solid(context, frd->quads[i].texture)) face[count++].quad = i;
+    if (ok) qsort(face, (size_t)count, sizeof *face, by_group);
+    for (int i = 0, end; ok && i < count; i = end) {
+        for (end = i + 1; end < count && end - i < FACES_A_SHAPE && face[end].group == face[i].group; ++end) {}
+        if (end - i < 2) continue;   /* a face alone would be a flat picture, which turns to face the road */
+        ok = add_faces(frd, &face[i], end - i);
+        for (int k = i; ok && k < end; ++k) {
+            const Nfs3Quad *q = &frd->quads[face[k].quad];
+            taken[face[k].quad] = 1;
+            if (feet != NULL && lie_of(q) <= STEEP) stand_at(q, road, road_count, feet);
+        }
+    }
+    if (ok) {
+        int kept = 0;
+        for (int i = 0; i < frd->quad_count; ++i)
+            if (!taken[i]) frd->quads[kept++] = frd->quads[i];
+        frd->quad_count = kept;
+    }
+    free(face), free(taken);
+    return ok;
+}
