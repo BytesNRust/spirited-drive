@@ -164,6 +164,23 @@ static void test_the_road_is_narrowed(void)
     CHECK_EQ_INT(nfs2_on_road(&post, middle, road, 20), 1);   /* in the way all the same */
 }
 
+/* a High Stakes sign is two faces on the same four corners, turned against each other: each is seen from its own side only */
+static void test_faces_back_to_back_have_one_side(void)
+{
+    static float board[4][3] = { { -1, 1, 0 }, { 1, 1, 0 }, { 1, 2, 0 }, { -1, 2, 0 } };
+    Nfs2Polygon p[] = { { 1, 1, { 2, 3, 1, 0 }, 0 }, { 5, 5, { 3, 2, 0, 1 }, 0 },   /* the front and the grey back */
+                        { 7, 7, { 0, 1, 2, 2 }, 0 } };                             /* a face alone keeps both */
+    Nfs2Shape shape = { board, p, 4, 3 };
+    Nfs2Objects objects = { .shapes = &shape, .shape_count = 1 };
+    p[0].corners = NFS2_CORNERS(0, 1, 2, 3);
+    nfs2_one_sided_twins(&objects);
+    CHECK_EQ_INT(p[0].corners, NFS2_CORNERS(1, 0, 3, 2));   /* left for right: the disc's boards read backwards otherwise */
+    CHECK_EQ_INT(p[2].corners, 0);
+    CHECK(p[0].texture == 1 && p[0].back == NFS2_NO_BACK);
+    CHECK(p[1].texture == 5 && p[1].back == NFS2_NO_BACK);
+    CHECK_EQ_INT(p[2].back, 7);
+}
+
 int main(void)
 {
     for (size_t i = 0; i < SIDE * SIDE; ++i) pixels[4 * i] = 200, pixels[4 * i + 3] = 255;
@@ -172,5 +189,6 @@ int main(void)
     test_a_half_tree_is_doubled();
     test_the_road_is_left_clear();
     test_the_road_is_narrowed();
+    test_faces_back_to_back_have_one_side();
     return TEST_REPORT();
 }
