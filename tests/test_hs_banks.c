@@ -208,6 +208,28 @@ static void test_see_through_forest_wall(void)
     nfs3_frd_free(&frd);
 }
 
+/* the guard rails the ground's dressing did not find a fence for: objects with the disc's shape. One it did show, in that stretch and side, stays its */
+static void test_rails(void)
+{
+    const Nfs3Quad in[] = {
+        wall(12, 12, -0.1f, 1.0f, 9), wall(12, 18, -0.1f, 1.0f, 9),     /* a rail on the left */
+        wall(-12, 12, -0.1f, 1.0f, 8), wall(-12, 18, -0.1f, 1.0f, 8),   /* one the dressing showed, by its first face */
+        wall(12, 300, 0, 8, 9), wall(12, 306, 0, 8, 9),                 /* tall: the banks' business */
+        flat(12, 20, 312, 0.8f, 9), flat(12, 20, 318, 0.8f, 9),         /* lying */
+        wall(30, 400, -0.1f, 1.0f, 9), wall(30, 406, -0.1f, 1.0f, 9),   /* far from the road */
+        wall(12, 450, -9, -7.5f, 9), wall(12, 456, -9, -7.5f, 9),       /* under the road */
+    };
+    const uint8_t shown[sizeof in / sizeof *in] = { [2] = 1 };
+    Nfs3Frd frd = make(in, (int)(sizeof in / sizeof *in)), out;
+    memset(&out, 0, sizeof out);
+    CHECK(hs_rails(&out, &frd, shown, (const double (*)[3])road, ROAD));
+    CHECK_EQ_INT(out.object_count, 1);
+    CHECK(out.object_count == 1 && out.objects[0].polygon_count == 2 && out.objects[0].polygons[0].texture == 4 * 9);
+    CHECK_EQ_INT(frd.quad_count, (int)(sizeof in / sizeof *in));   /* the ground keeps them */
+    nfs3_frd_free(&out);
+    nfs3_frd_free(&frd);
+}
+
 /* a model is painted at its far end, so what is nearer covers it: a long run of cliff is several models, each of eight road points at most */
 static void test_long_cliff(void)
 {
@@ -228,6 +250,7 @@ int main(void)
     test_hill_top();
     test_ledge_over_a_bank_on_a_wall();
     test_see_through_forest_wall();
+    test_rails();
     test_long_cliff();
     test_shape();
     test_bank_order();
