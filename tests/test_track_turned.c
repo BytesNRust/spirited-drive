@@ -105,7 +105,7 @@ static void check_curve_follows(const uint8_t *tmpl, size_t tsize)
     CHECK_MEM(pa.header, pb.header, TRI_HEADER_SIZE);
     CHECK_EQ_INT(pa.descriptor_count, pb.descriptor_count);
     CHECK_MEM(pa.descriptors, pb.descriptors, (size_t)pa.descriptor_count * TRI_DESCRIPTOR_SIZE);
-    CHECK_MEM(pa.scenery, pb.scenery, (size_t)TRI_SCENERY_MAX * TRI_SCENERY_SIZE);
+    CHECK_MEM(pa.scenery, pb.scenery, (size_t)TRI_SCENERY_NARROW * TRI_SCENERY_SIZE);
     for (uint32_t s = 0; s < a.segment_count; ++s) CHECK_MEM(pa.terrain + (size_t)s * TRI_SEGMENT_SIZE, pb.terrain + (size_t)s * TRI_SEGMENT_SIZE, 0x18);
     free(plain);
     free(turned);

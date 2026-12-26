@@ -8,7 +8,7 @@
 #include <stdlib.h>
 #include <string.h>
 
-enum { SEGS = 2, SCENERY_AREA = TRI_SCENERY_MAX * TRI_SCENERY_SIZE, NONE = 0 };
+enum { SEGS = 2, SCENERY_AREA = TRI_SCENERY_NARROW * TRI_SCENERY_SIZE, NONE = 0 };
 
 static void put_u32(uint8_t *p, uint32_t v) { for (int i = 0; i < 4; ++i) p[i] = (uint8_t)(v >> (8 * i)); }
 static void put_i16(uint8_t *p, int v) { p[0] = (uint8_t)v; p[1] = (uint8_t)(v >> 8); }

@@ -95,6 +95,7 @@ TriResult tri_open(Tri *tri, const uint8_t *data, size_t size)
     /* 0043e4e0 scans up to 16000 bytes for the first record starting with -1. */
     size_t room = (t.descriptors_offset + payload - t.scenery_offset) / SCENERY_SIZE;
     if (room > TRI_SCENERY_MAX) room = TRI_SCENERY_MAX;
+    t.scenery_area = (uint32_t)room;
     while (t.scenery_count < room &&
            read_i32(data + t.scenery_offset + (size_t)t.scenery_count * SCENERY_SIZE) != -1) {
         t.scenery_count++;

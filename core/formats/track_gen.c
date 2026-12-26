@@ -727,7 +727,7 @@ static int generate_nodes(const TrackGenNode *shapes, int count, const uint8_t *
     if (!check_nodes(shapes, count, template_tri, template_size, turned, ring, &tri, &parts, &model, err)) return 0;
     const int segments = (count - 1) / TRI_NODES_PER_SEGMENT, nodes = count - 1;
     uint8_t *header = calloc(1, TRI_HEADER_SIZE);
-    uint8_t *scenery = malloc((size_t)TRI_SCENERY_MAX * TRI_SCENERY_SIZE);
+    uint8_t *scenery = calloc(TRI_SCENERY_MAX, TRI_SCENERY_SIZE);
     uint8_t *terrain = malloc((size_t)segments * TRI_SEGMENT_SIZE);
     if (header == NULL || scenery == NULL || terrain == NULL) {
         exchange_fail(err, "out of memory");
@@ -779,7 +779,7 @@ static int generate_nodes(const TrackGenNode *shapes, int count, const uint8_t *
         if (ground != NULL) drape_strip(terrain + (size_t)s * TRI_SEGMENT_SIZE, shapes + s * TRI_NODES_PER_SEGMENT, ground);
     }
     free(caps);
-    memcpy(scenery, parts.scenery, (size_t)TRI_SCENERY_MAX * TRI_SCENERY_SIZE);
+    memcpy(scenery, parts.scenery, (size_t)tri.scenery_area * TRI_SCENERY_SIZE);
     memset(scenery, 0xff, 4);                             /* the first record ends the list: no placements */
 
     const TriParts made = { header, parts.descriptors, parts.descriptor_count, scenery, terrain, (uint32_t)segments, NULL, 0 };

@@ -29,6 +29,7 @@ static void put_u32(uint8_t *p, uint32_t v)
 static int items_fit(const Tri *t, const TrackSceneryItem *items, int count, const TrackSceneryPicture *pictures, int picture_count, ExchangeError *err)
 {
     if (count > TRI_SCENERY_MAX) return exchange_fail(err, "%d objects beside the road: a track holds at most %d", count, TRI_SCENERY_MAX), 0;
+    if ((uint32_t)count > t->scenery_area) return exchange_fail(err, "%d objects beside the road: the road's file holds %u", count, (unsigned)t->scenery_area), 0;
     if (count > 0 && (uint32_t)picture_count > t->descriptor_count)
         return exchange_fail(err, "%d scenery pictures: the road's file holds %u", picture_count, (unsigned)t->descriptor_count), 0;
     for (int i = TRACK_SCENERY_BITMAPS_MAX; count > 0 && i < picture_count; ++i)
@@ -78,8 +79,10 @@ int track_scenery_pictures(const uint8_t *fam, size_t size, TrackSceneryPicture 
     return count;
 }
 
-int track_scenery_room(uint8_t **tri, size_t *size, int pictures, ExchangeError *err)
+int track_scenery_room(uint8_t **tri, size_t *size, int pictures, int objects, ExchangeError *err)
 {
+    if (objects > TRI_SCENERY_MAX) return exchange_fail(err, "%d objects beside the road: a track holds at most %d", objects, TRI_SCENERY_MAX), 0;
+    if (objects > TRI_SCENERY_NARROW && !tri_widen_scenery(tri, size)) return exchange_fail(err, "the road's file does not read"), 0;
     if (pictures > TRACK_SCENERY_PICTURES_MAX) return exchange_fail(err, "%d scenery pictures: a road's file holds at most %d", pictures, TRACK_SCENERY_PICTURES_MAX), 0;
     Tri t;
     TriParts parts;
@@ -150,7 +153,7 @@ int track_scenery_place(uint8_t *tri, size_t size, const TrackSceneryItem *items
         slot[5] = (uint8_t)(lround(turn * 256.0 / 360.0) & 0xff);
         for (int k = 0; k < 3; ++k) put_u16(slot + 0xa + 2 * k, (uint16_t)(int16_t)world[k]);
     }
-    if (count < TRI_SCENERY_MAX) memset(slot, 0xff, 4);   /* the terminator */
-    put_u32(tri + SCENERY_SLOTS_OFFSET, TRI_SCENERY_MAX);   /* 0040d6a0 allocates a state per slot: a placement past them is written unchecked */
+    if ((uint32_t)count < t.scenery_area) memset(slot, 0xff, 4);   /* the terminator */
+    put_u32(tri + SCENERY_SLOTS_OFFSET, t.scenery_area);   /* 0040d6a0 allocates a state per slot: a placement past them is written unchecked */
     return 1;
 }

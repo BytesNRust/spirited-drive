@@ -20,7 +20,7 @@ const Limit limit_table[] = {
     /* tracks */
     { "TRI.SEGMENTS", "segments per track: 4 per segment plus one closing node must fit the 2400-node array", 599, "0043e4e0", 1, 0 },
     { "TRI.CIRCUIT_POW2", "a circuit's node count (4 x circuit segments) is a power of two (the loader derives a mask)", 0, "0043e4e0", 1, 1 },
-    { "TRI.SCENERY_RECORDS", "scenery placements counted up to the -1 terminator; beyond 1000 (16000 bytes) the loader ignores them silently", 1000, "0043e4e0", 0, 0 },
+    { "TRI.SCENERY_RECORDS", "scenery placements counted up to the -1 terminator; the CD's list holds 1000 (16000 bytes, past them the original's loader ignores them); the port's wider list 4096", 4096, "0043e4e0", 0, 0 },
     { "TRI.DESCRIPTOR_INDEX", "a placement's descriptor byte must be below the descriptor count (the loader does not check)", 0, "0043eca4", 1, 0 },
     { "TRI.SCENERY_SLOTS", "scenery_slots (header +0x16218) must be at least the placement count: per-record state is written unchecked", 0, "0040d6a0, 0040fc64, 0043eca4", 1, 0 },
     { "FAM.FILE_SIZE", "track FAM file size (a larger file is cut silently at the buffer)", 0x162400, "004510e8, 00451040", 1, 0 },

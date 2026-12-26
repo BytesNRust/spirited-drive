@@ -10,8 +10,7 @@ enum {
     NODES_OFFSET = TRI_NODES_OFFSET,
     NODE_SIZE = TRI_NODE_SIZE,
     BRIGHTNESS_OFFSET = 0x15B0C,
-    BRIGHTNESS_SIZE = 3
-};
+    BRIGHTNESS_SIZE = 3, SLOTS_OFFSET = 0x16218 };
 
 /* The header scalars of 0043e4e0; segment_count, terrain_size and descriptor_count are derived on write. */
 static const RecordField track_fields[] = {
@@ -109,7 +108,7 @@ int tri_export(const uint8_t *data, size_t size, FileSet *out, ExchangeError *er
     if (r != TRI_OK) { exchange_fail(err, "not a readable TRI: %s", tri_result_str(r)); return 0; }
     const size_t nodes = (size_t)tri.node_count + 1 <= TRI_NODE_CAPACITY ? (size_t)tri.node_count + 1 : TRI_NODE_CAPACITY;
     size_t scenery = 0;
-    while (scenery < TRI_SCENERY_MAX && (int32_t)(data[tri.scenery_offset + 16 * scenery] | data[tri.scenery_offset + 16 * scenery + 1] << 8 |
+    while (scenery < tri.scenery_area && (int32_t)(data[tri.scenery_offset + 16 * scenery] | data[tri.scenery_offset + 16 * scenery + 1] << 8 |
                                                   data[tri.scenery_offset + 16 * scenery + 2] << 16 |
                                                   (uint32_t)data[tri.scenery_offset + 16 * scenery + 3] << 24) != -1) ++scenery;
     return record_export(data, TRI_HEADER_SIZE, track_fields, COUNT(track_fields),
@@ -121,7 +120,7 @@ int tri_export(const uint8_t *data, size_t size, FileSet *out, ExchangeError *er
            table_export(data + tri.descriptors_offset, TRI_DESCRIPTOR_SIZE, tri.descriptor_count, descriptor_fields, COUNT(descriptor_fields),
                         "scenery object descriptors", out, "descriptors.tsv", err) &&
            table_export(data + tri.scenery_offset, TRI_SCENERY_SIZE, scenery, scenery_fields, COUNT(scenery_fields),
-                        "scenery placements up to the -1 terminator (at most 1000)", out, "scenery.tsv", err) &&
+                        "scenery placements up to the -1 terminator (at most 4096)", out, "scenery.tsv", err) &&
            table_export(data + tri.terrain_offset, TRI_SEGMENT_SIZE, tri.segment_count, segment_fields, COUNT(segment_fields),
                         "terrain strips: 4 rows of the road centre and 5 points to each side, as deltas", out, "segments.tsv", err);
 }
@@ -135,8 +134,21 @@ int tri_import(const uint8_t *original, size_t size, const FileSet *in, uint8_t 
     if (buf == NULL) { exchange_fail(err, "out of memory"); return 0; }
     memcpy(buf, original, size);
     const size_t nodes = (size_t)tri.node_count + 1 <= TRI_NODE_CAPACITY ? (size_t)tri.node_count + 1 : TRI_NODE_CAPACITY;
-    size_t found = 0;
+    size_t found = 0, placed = 0;
+    /* placements: any count up to TRI_SCENERY_MAX - 1, then the terminator; read apart, as the road's list may have to be widened for them */
+    uint8_t *list = calloc(TRI_SCENERY_MAX, TRI_SCENERY_SIZE);
+    if (list == NULL) { free(buf); exchange_fail(err, "out of memory"); return 0; }
+    memcpy(list, original + tri.scenery_offset, (size_t)tri.scenery_area * TRI_SCENERY_SIZE);
     int ok = record_import(buf, TRI_HEADER_SIZE, track_fields, COUNT(track_fields), in, "track.tsv", err) &&
+             table_import(list, TRI_SCENERY_SIZE, 0, TRI_SCENERY_MAX - 1, scenery_fields, COUNT(scenery_fields), in, "scenery.tsv", &placed, err);
+    Tri edited_head;
+    if (ok && tri.scenery_area < TRI_SCENERY_MAX &&
+        (placed >= tri.scenery_area || (tri_open(&edited_head, buf, size) == TRI_OK && edited_head.scenery_slots == TRI_SCENERY_MAX))) {
+        for (int i = 0; i < 4; ++i) buf[SLOTS_OFFSET + i] = original[SLOTS_OFFSET + i];   /* the list as it is, to widen it */
+        ok = tri_widen_scenery(&buf, &size) && tri_open(&tri, buf, size) == TRI_OK;
+        if (!ok) exchange_fail(err, "the road's list cannot be widened");
+    }
+    ok = ok &&
              table_import(buf + NODES_OFFSET, NODE_SIZE, nodes, nodes, node_fields, COUNT(node_fields), in, "nodes.tsv", &found, err) &&
              table_import(buf + BRIGHTNESS_OFFSET, BRIGHTNESS_SIZE, tri.segment_count, tri.segment_count, brightness_fields,
                           COUNT(brightness_fields), in, "brightness.tsv", &found, err) &&
@@ -144,14 +156,11 @@ int tri_import(const uint8_t *original, size_t size, const FileSet *in, uint8_t 
                           descriptor_fields, COUNT(descriptor_fields), in, "descriptors.tsv", &found, err) &&
              table_import(buf + tri.terrain_offset, TRI_SEGMENT_SIZE, tri.segment_count, tri.segment_count, segment_fields,
                           COUNT(segment_fields), in, "segments.tsv", &found, err);
-    if (ok) {   /* placements: any count up to the slots, then the terminator */
-        ok = table_import(buf + tri.scenery_offset, TRI_SCENERY_SIZE, 0, TRI_SCENERY_MAX - 1, scenery_fields, COUNT(scenery_fields), in,
-                          "scenery.tsv", &found, err);
-        if (ok) {
-            uint8_t *terminator = buf + tri.scenery_offset + TRI_SCENERY_SIZE * found;
-            memset(terminator, 0xff, 4);
-        }
+    if (ok) {
+        memcpy(buf + tri.scenery_offset, list, (size_t)tri.scenery_area * TRI_SCENERY_SIZE);
+        if (placed < tri.scenery_area) memset(buf + tri.scenery_offset + TRI_SCENERY_SIZE * placed, 0xff, 4);
     }
+    free(list);
     if (ok) {
         Tri edited;
         TriParts parts;

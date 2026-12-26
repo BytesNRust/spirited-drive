@@ -3,6 +3,7 @@
 #include "formats/track_template.h"
 #include "formats/track_trace.h"
 #include "formats/tri.h"
+#include "formats/tri_exchange.h"
 #include "test.h"
 
 #include <stdlib.h>
@@ -62,7 +63,7 @@ static void test_items_reach_the_tri_at_their_nodes(void)
     Tri t;
     CHECK_EQ_INT(tri_open(&t, tri, len), TRI_OK);
     CHECK_EQ_INT(t.scenery_count, 2);
-    CHECK_EQ_INT(t.scenery_slots, TRI_SCENERY_MAX);   /* the race keeps a state per placement: the header says how many */
+    CHECK_EQ_INT(t.scenery_slots, TRI_SCENERY_NARROW);   /* the race keeps a state per placement: the header says how many */
     TriScenery s;
     CHECK_EQ_INT(tri_scenery(&t, 0, &s), TRI_OK);
     CHECK_EQ_INT(s.node, 3);
@@ -178,7 +179,7 @@ static void test_refusals(void)
     refused(&bad, 1, "height");
     TrackSceneryItem *many = malloc((TRI_SCENERY_MAX + 1) * sizeof *many);
     for (int i = 0; i <= TRI_SCENERY_MAX; ++i) many[i] = good;
-    refused(many, TRI_SCENERY_MAX + 1, "1000");
+    refused(many, TRI_SCENERY_MAX + 1, "4096");
     free(many);
 }
 
@@ -195,17 +196,17 @@ static void test_a_wider_table_holds_more_objects(void)
     Tri was;
     CHECK_EQ_INT(tri_open(&was, tri, len), TRI_OK);
     const uint32_t road_nodes = was.node_count;
-    CHECK(track_scenery_room(&tri, &len, 64, &err));
+    CHECK(track_scenery_room(&tri, &len, 64, 0, &err));
     CHECK(len == before);
     if (len == before) CHECK_MEM(tri, copy, len);   /* as the CD's: untouched */
     free(copy);
-    CHECK(!track_scenery_room(&tri, &len, 1025, &err));
+    CHECK(!track_scenery_room(&tri, &len, 1025, 0, &err));
     CHECK(strstr(err.message, "1024") != NULL);
     TrackSceneryPicture pictures[200];
     for (int i = 0; i < 200; ++i) pictures[i] = (TrackSceneryPicture){ 0, 0, i + 1 };
     const TrackSceneryItem item = { .node = 7, .side_m = 9, .picture = 199 };
     CHECK(!track_scenery_place(tri, len, &item, 1, pictures, 200, &err));
-    CHECK(track_scenery_room(&tri, &len, 200, &err));
+    CHECK(track_scenery_room(&tri, &len, 200, 0, &err));
     CHECK(len == before + 136 * TRI_DESCRIPTOR_SIZE);
     CHECK(track_scenery_place(tri, len, &item, 1, pictures, 200, &err));
     Tri t;
@@ -236,7 +237,7 @@ static void test_a_wide_table_names_its_kinds_in_two_bytes(void)
     static TrackSceneryPicture pictures[KINDS];
     for (int i = 0; i < KINDS; ++i) pictures[i] = (TrackSceneryPicture){ 0, 0, i + 1 };
     const TrackSceneryItem items[] = { { .node = 3, .side_m = 9, .picture = 299 }, { .node = 7, .side_m = 9, .picture = 2 } };
-    CHECK(track_scenery_room(&tri, &len, KINDS, &err));
+    CHECK(track_scenery_room(&tri, &len, KINDS, 0, &err));
     CHECK(track_scenery_place(tri, len, items, 2, pictures, KINDS, &err));
     Tri t;
     CHECK_EQ_INT(tri_open(&t, tri, len), TRI_OK);
@@ -281,8 +282,51 @@ static void test_a_narrow_table_reads_one_byte(void)
     free(tri);
 }
 
+/* past the CD's 1000 objects the road's file takes a wider list, up to 4096; a list of up to 1000 is written as it always was */
+static void test_a_road_of_more_than_1000_objects(void)
+{
+    enum { MANY = 1500 };
+    size_t len = 0;
+    int nodes = 0;
+    uint8_t *tri = straight_tri(&len, &nodes), *narrow = malloc(len);
+    memcpy(narrow, tri, len);
+    const size_t narrow_len = len;
+    ExchangeError err;
+    memset(&err, 0, sizeof err);
+    static TrackSceneryItem many[MANY];
+    for (int i = 0; i < MANY; ++i) many[i] = (TrackSceneryItem){ .node = i * (nodes - 1) / MANY, .side_m = 9, .picture = i % 2 };
+    CHECK(track_scenery_room(&tri, &len, 2, TRI_SCENERY_NARROW, &err));
+    CHECK(len == narrow_len && memcmp(tri, narrow, len) == 0);
+    CHECK(!track_scenery_place(tri, len, many, MANY, PICTURES, 2, &err));   /* no room made */
+    CHECK(!track_scenery_room(&tri, &len, 2, TRI_SCENERY_MAX + 1, &err));
+    CHECK(strstr(err.message, "4096") != NULL);
+    CHECK(track_scenery_room(&tri, &len, 2, MANY, &err));
+    CHECK(len == narrow_len + (size_t)(TRI_SCENERY_MAX - TRI_SCENERY_NARROW) * TRI_SCENERY_SIZE);
+    CHECK(track_scenery_place(tri, len, many, MANY, PICTURES, 2, &err));
+    Tri t;
+    CHECK_EQ_INT(tri_open(&t, tri, len), TRI_OK);
+    CHECK_EQ_INT((int)t.scenery_count, MANY);
+    CHECK_EQ_INT((int)t.scenery_slots, TRI_SCENERY_MAX);
+    TriScenery s;
+    CHECK_EQ_INT(tri_scenery(&t, MANY - 1, &s), TRI_OK);
+    CHECK_EQ_INT((int)s.node, many[MANY - 1].node);
+    /* the tables of such a road go back onto the narrow one they were made from */
+    FileSet tables;
+    fileset_init(&tables);
+    CHECK(tri_export(tri, len, &tables, &err));
+    uint8_t *back = NULL;
+    size_t back_len = 0;
+    CHECK(tri_import(narrow, narrow_len, &tables, &back, &back_len, &err));
+    CHECK(back != NULL && back_len == len && memcmp(back, tri, len) == 0);
+    fileset_free(&tables);
+    free(back);
+    free(narrow);
+    free(tri);
+}
+
 int main(void)
 {
+    test_a_road_of_more_than_1000_objects();
     test_a_wide_table_names_its_kinds_in_two_bytes();
     test_a_narrow_table_reads_one_byte();
     test_a_wider_table_holds_more_objects();

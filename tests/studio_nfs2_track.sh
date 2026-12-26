@@ -55,6 +55,13 @@ for node in 0 400; do
 done
 cmp -s "$work/0.ppm" "$work/400.ppm" && fail "the car did not move along the track"
 
+# a track of more objects than a road's file of the CD holds: all of them come in
+crowded="$work/crowded"
+mkdir -p "$crowded/GAMEDATA/TRACKS/SE" "$crowded/GAMEDATA/TRACKS/PC"
+"$maker" --crowded "$crowded" || fail "the crowded disc"
+"$studio" nfs2 track "$crowded" TR02 "$work/crowd" --data "$orig" >"$work/log" 2>&1 || fail "the crowded track: $(tail -3 "$work/log")"
+"$maker" --crowd-placed "$work/crowd/SIMDATA/MISC/S0021.TRI" >"$work/log" 2>&1 || fail "the crowded track's objects: $(cat "$work/log")"
+
 steep="$work/steep"
 "$studio" nfs2 track "$disc" TR04 "$steep" --data "$orig" >"$work/log" 2>&1 || fail "the steep track: $(cat "$work/log")"
 grep -qi steep "$work/log" || fail "it does not say the ramps were eased: $(cat "$work/log")"

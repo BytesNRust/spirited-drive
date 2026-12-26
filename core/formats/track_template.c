@@ -125,7 +125,7 @@ int track_template_generic(uint8_t **out, size_t *out_len, ExchangeError *err)
     const int segments = TRACK_TEMPLATE_SEGMENTS;
     uint8_t *header = calloc(1, TRI_HEADER_SIZE);
     uint8_t *descriptors = calloc(DESCRIPTORS, TRI_DESCRIPTOR_SIZE);
-    uint8_t *scenery = malloc((size_t)TRI_SCENERY_MAX * TRI_SCENERY_SIZE);
+    uint8_t *scenery = malloc((size_t)TRI_SCENERY_NARROW * TRI_SCENERY_SIZE);
     uint8_t *terrain = calloc((size_t)segments, TRI_SEGMENT_SIZE);
     uint8_t *file = NULL;
     int ok = 0;
@@ -142,7 +142,7 @@ int track_template_generic(uint8_t **out, size_t *out_len, ExchangeError *err)
         header[BRIGHTNESS_OFFSET + BRIGHTNESS_SIZE * s + 1] = BRIGHT_1;
         header[BRIGHTNESS_OFFSET + BRIGHTNESS_SIZE * s + 2] = BRIGHT_2;
     }
-    memset(scenery, 0xff, (size_t)TRI_SCENERY_MAX * TRI_SCENERY_SIZE);   /* the first record's -1 ends the list: no scenery */
+    memset(scenery, 0xff, (size_t)TRI_SCENERY_NARROW * TRI_SCENERY_SIZE);   /* the first record's -1 ends the list: no scenery */
     for (int s = 0; s < segments; ++s) write_strip(terrain + (size_t)s * TRI_SEGMENT_SIZE);
 
     const TriParts parts = { header, descriptors, DESCRIPTORS, scenery, terrain, (uint32_t)segments, NULL, 0 };

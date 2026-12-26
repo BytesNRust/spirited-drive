@@ -11,7 +11,7 @@
 #include <stdlib.h>
 #include <string.h>
 
-enum { SCENERY_AREA = TRI_SCENERY_MAX * TRI_SCENERY_SIZE };
+enum { SCENERY_AREA = TRI_SCENERY_NARROW * TRI_SCENERY_SIZE };
 
 static void world_points(const Tri *tri, uint32_t node, int64_t out[11][3])
 {

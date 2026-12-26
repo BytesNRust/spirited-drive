@@ -187,10 +187,12 @@ static void refusals(void)
     CHECK(strstr(why, "road") != NULL);
     for (int i = 0; i < KIT_SCENERY_MAX; ++i) CHECK(kit_scenery_add(&s, 0, 8.0, 30.0, why, sizeof why) >= 0);
     CHECK_EQ_INT(kit_scenery_add(&s, 0, 8.0, 30.0, why, sizeof why), -1);
-    CHECK(strstr(why, "999") != NULL);
+    CHECK(strstr(why, "4095") != NULL);
     CHECK_EQ_INT(kit_scenery_copy(&s, 0, why, sizeof why), -1);
     CHECK_EQ_INT(s.count, KIT_SCENERY_MAX);
     CHECK_EQ_INT(kit_scenery_save(&s, why, sizeof why), 1);
+    CHECK_EQ_INT(kit_scenery_open("kit_scenery_b", 1, &s, why, sizeof why), 1);
+    CHECK_EQ_INT(s.count, KIT_SCENERY_MAX);
     kit_scenery_close(&s);
 
     make_kit("kit_scenery_c", 2);   /* a road whose table has room for two */
@@ -286,7 +288,7 @@ static void a_kind_past_255(void)
     ExchangeError err = { { 0 } };
     size_t size = 0;
     uint8_t *tri = fsio_read_file("kit_scenery_wide/base/1/road.tri", &size, &err);
-    CHECK(tri != NULL && track_scenery_room(&tri, &size, 300, &err));
+    CHECK(tri != NULL && track_scenery_room(&tri, &size, 300, 0, &err));
     CHECK(fsio_write_file("kit_scenery_wide/base/1/road.tri", tri, size, 1, &err));
     FileSet tables;
     fileset_init(&tables);

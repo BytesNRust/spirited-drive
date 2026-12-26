@@ -85,7 +85,7 @@ static void expect_clean(const Blob *b, const char *name)
 
 /* ---- builders */
 
-enum { SCENERY_BYTES = TRI_SCENERY_MAX * TRI_SCENERY_SIZE };
+enum { SCENERY_BYTES = TRI_SCENERY_NARROW * TRI_SCENERY_SIZE };
 
 typedef struct { uint32_t segments, circuit, descriptors, placements, slots, descriptor_of_placement; int terminated; } TriSpec;
 
@@ -100,7 +100,7 @@ static Blob make_tri(const TriSpec *s)
     header[5] = (uint8_t)(s->circuit >> 8);
     put_u32(header + 0x16218, s->slots);
     memset(scenery, 0, sizeof scenery);
-    for (uint32_t i = 0; i < TRI_SCENERY_MAX; ++i) {
+    for (uint32_t i = 0; i < TRI_SCENERY_NARROW; ++i) {
         if (i < s->placements) { put_u32(scenery + 16 * i, i); scenery[16 * i + 4] = (uint8_t)s->descriptor_of_placement; }
         else put_u32(scenery + 16 * i, s->terminated ? 0xffffffffu : 1);
     }

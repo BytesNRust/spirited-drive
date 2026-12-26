@@ -565,14 +565,27 @@ static void test_splice_straight(void)
     }
     free(out);
 
-    for (int i = 0; i < TRI_SCENERY_MAX; ++i) put_scenery(tri, size, i, 34, i);   /* a full table, as the CD's nearly are: no room for a copy */
+    for (int i = 0; i < TRI_SCENERY_NARROW; ++i) put_scenery(tri, size, i, 34, i);   /* a full table, as the CD's nearly are: the copy widens it */
+    out = splice(tri, size, &list, &out_size);
+    CHECK(out != NULL);
+    if (out != NULL) {
+        Tri t;
+        CHECK_EQ_INT(tri_open(&t, out, out_size), TRI_OK);
+        CHECK_EQ_INT((int)t.scenery_count, 2 * TRI_SCENERY_NARROW);
+        CHECK_EQ_INT((int)t.scenery_slots, TRI_SCENERY_MAX);
+        CHECK_EQ_INT((int)fake_read_u32(scenery_of(out, out_size, 2 * TRI_SCENERY_NARROW - 1)), 42);
+        CHECK_EQ_INT(road_reshape_scenery_left(tri, size, &list), 0);
+    }
+    free(out);
+
+    CHECK(tri_widen_scenery(&tri, &size));
+    for (int i = 0; i < TRI_SCENERY_MAX; ++i) put_scenery(tri, size, i, 34, i);   /* past the widest there is no room */
     out = splice(tri, size, &list, &out_size);
     CHECK(out != NULL);
     if (out != NULL) {
         Tri t;
         CHECK_EQ_INT(tri_open(&t, out, out_size), TRI_OK);
         CHECK_EQ_INT((int)t.scenery_count, TRI_SCENERY_MAX);
-        CHECK_EQ_INT((int)fake_read_u32(scenery_of(out, out_size, TRI_SCENERY_MAX - 1)), 34);
         CHECK_EQ_INT(road_reshape_scenery_left(tri, size, &list), TRI_SCENERY_MAX);
     }
     free(out);

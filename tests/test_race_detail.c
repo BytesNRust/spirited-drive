@@ -3,8 +3,10 @@
 #include "game/race/track_build.h"
 #include "game/race/track_object_draw.h"
 #include "game/race/track_object_walk.h"
+#include "game/race/track_render.h"
 #include "test.h"
 
+#include <stdlib.h>
 #include <string.h>
 
 /* 0044a804's limit: a run past 0xb4 objects draws none, unless the ultra distance raised it */
@@ -54,10 +56,38 @@ static void walk_two_byte_kinds(void)
     CHECK_EQ_INT(drawn_model, 280);
 }
 
+/* a road of more than 1000 objects draws four times as many at once (with the vertices for them); a CD-sized list keeps 0xb4 */
+static void render_limit_of_a_long_list(void)
+{
+    static uint8_t road[(TRI_SCENERY_MAX + 4) * TRI_SCENERY_SIZE + TRI_KINDS_NARROW * TRI_DESCRIPTOR_SIZE];
+    TrackRender *r = calloc(1, sizeof *r);
+    CHECK(r != NULL);
+    if (r == NULL) return;
+    Tri tri = { .data = road, .size = sizeof road, .scenery_offset = 0, .descriptors_offset = (TRI_SCENERY_MAX + 4) * TRI_SCENERY_SIZE,
+                .descriptor_count = 1, .scenery_count = TRI_SCENERY_NARROW };
+    track_render_build(r, &tri, NULL, -1);   /* binds the road, builds nothing */
+    CHECK_EQ_INT(r->build.walk.max_objects, 0);
+    track_render_set_reach(r, DRAW_SEGMENTS_ULTRA);
+    CHECK_EQ_INT(r->build.walk.max_objects, TRACK_WALK_MAX_OBJECTS * DRAW_SEGMENTS_ULTRA / TRACK_DRAW_SEGMENTS);
+    track_render_set_reach(r, TRACK_DRAW_SEGMENTS);
+    tri.scenery_count = TRI_SCENERY_NARROW + 1;
+    r->tri = NULL;
+    track_render_build(r, &tri, NULL, -1);   /* binds the road, builds nothing */
+    CHECK_EQ_INT(r->build.walk.max_objects, 4 * TRACK_WALK_MAX_OBJECTS);
+    CHECK(r->build.object_capacity >= 4 * r->build.walk.max_objects);   /* a billboard's four points each */
+    track_render_set_reach(r, DRAW_SEGMENTS_ULTRA);
+    CHECK_EQ_INT(r->build.walk.max_objects, 4 * TRACK_WALK_MAX_OBJECTS * DRAW_SEGMENTS_ULTRA / TRACK_DRAW_SEGMENTS);
+    CHECK(r->build.object_capacity >= 4 * r->build.walk.max_objects);
+    track_render_set_reach(r, TRACK_DRAW_SEGMENTS);
+    CHECK_EQ_INT(r->build.walk.max_objects, 4 * TRACK_WALK_MAX_OBJECTS);
+    free(r);
+}
+
 int main(void)
 {
     walk_limit();
     walk_two_byte_kinds();
+    render_limit_of_a_long_list();
     int32_t p = -1;
     race_detail_request(100, &p);
     CHECK_EQ_INT(p, 0x1c);

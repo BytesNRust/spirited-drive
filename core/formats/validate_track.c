@@ -39,7 +39,7 @@ void validate_tri(const uint8_t *d, size_t n, const char *name, Report *r)
         if ((int32_t)le_u32(d + t.scenery_offset + i * TRI_SCENERY_SIZE) == -1) { terminated = 1; break; }
     }
     if (!terminated)
-        report_add(r, "TRI.SCENERY_RECORDS", (int64_t)area, "%s: %zu placement records and no -1 terminator in the first %d (offset 0x%zx)", name, area, TRI_SCENERY_MAX, t.scenery_offset);
+        report_add(r, "TRI.SCENERY_RECORDS", (int64_t)area, "%s: %zu placement records and no -1 terminator in the first %d (offset 0x%zx)", name, area, (int)(area < TRI_SCENERY_MAX ? area : TRI_SCENERY_MAX), t.scenery_offset);
     if (t.scenery_slots < t.scenery_count)
         report_add(r, "TRI.SCENERY_SLOTS", (int64_t)t.scenery_slots, "%s: scenery_slots %u for %u placements (offset 0x%x)", name, t.scenery_slots, t.scenery_count, 0x16218);
     int bad = 0;
