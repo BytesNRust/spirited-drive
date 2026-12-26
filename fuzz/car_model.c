@@ -20,7 +20,7 @@ int LLVMFuzzerTestOneInput(const uint8_t *data, size_t size)
     uint8_t *file = malloc(size ? size : 1);   /* its palettes are changed in place */
     if (file == NULL) return 0;
     if (size) memcpy(file, data, size);
-    (void)car_load_setup(&car, &race, &pal, NULL, &m, file, size);
+    (void)car_load_setup(&car, &race, &pal, NULL, &m, file, size, NULL);
     car_load_free(&m);
     free(file);
     return 0;

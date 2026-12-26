@@ -42,7 +42,7 @@ static CarLoadResult load(const uint8_t *file, size_t size)
     uint8_t *copy = malloc(size);   /* the load changes its palettes in place */
     if (copy == NULL) return CAR_LOAD_FILE;
     memcpy(copy, file, size);
-    const CarLoadResult r = car_load_setup(&car, &race, &pal, NULL, &m, copy, size);
+    const CarLoadResult r = car_load_setup(&car, &race, &pal, NULL, &m, copy, size, NULL);
     car_load_free(&m);
     free(copy);
     return r;

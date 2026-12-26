@@ -52,7 +52,7 @@ What a mod may carry depends on its `type` in `mod.ini`:
 
 | Type | May carry |
 |------|-----------|
-| `tweak` (or no `type`) | how the game looks and sounds: art, fonts, music, sounds, dashboards, car models (CFM), track scenery (FAM), the sky (`<TRACK>INFO`), `track_light/`, the masks, `car_pipes/`, `car_envmap.png`. **Never** what changes a race: a track's `.TRI` and the rest of `SIMDATA/MISC` (but its INFO), `SIMDATA/CARSPECS/`, a car's `.PDN`, the `.CFM` of a traffic or police car (its size is the collision's), `track/<TRACK>.txt`. [modding/inventory.md](modding/inventory.md) §12 says why for each |
+| `tweak` (or no `type`) | how the game looks and sounds: art, fonts, music, sounds, dashboards, car models (CFM), track scenery (FAM), the sky (`<TRACK>INFO`), `track_light/`, the masks, `car_pipes/`, `car_popup/`, `car_envmap.png`. **Never** what changes a race: a track's `.TRI` and the rest of `SIMDATA/MISC` (but its INFO), `SIMDATA/CARSPECS/`, a car's `.PDN`, the `.CFM` of a traffic or police car (its size is the collision's), `track/<TRACK>.txt`. [modding/inventory.md](modding/inventory.md) §12 says why for each |
 | `car` | its own three files (its stem's CFM, PDN and PBS) and `car_masks/<STEM>/`, `dash_masks/<STEM>/`, and nothing else (see *Adding a car*) |
 | `track` | its stages' files: for each stage `<STEM>1`..`<STEM>3` its `.TRI`, `<STEM><n>INFO` and the day art `ETRACKFM/` and `GTRACKFM/` `<STEM><n>_001.FAM` (optional: `NTRACKFM/` `_T01`, `_M01`, `_R01`, and the port's `track/`, `track_light/` text and `track_masks/` PNG named by the same root), its `card.png` (208 x 127, *Adding a track*), and nothing else. A stem may not begin with AL, CL, CY or TR. It is an A-to-B track (`kind=stage`) or a circuit (`kind=circuit`, one stage); the game checks, installs and runs it in Restomod (*Try your piece*, below) |
 
@@ -268,6 +268,7 @@ Where a car's cold exhaust vapour leaves it, as data: one to four pipes, each `x
 | `z` | behind the rear axle | -1 to 3 |
 
 - An original car (the CD's eight and the Warrior, stem `Traffc`): `car_pipes/<STEM>.txt` with the line `pipes=x,y,z[;x,y,z]`. The port's own are in `data/car_pipes/`; a tweak's `car_pipes/<STEM>.txt` wins over them.
+- Pop-up headlights drawn on a car whose model has none use the same two places: `popup=` in a car mod's `mod.ini`, `car_popup/<STEM>.txt` in a tweak ([modding/car-model.md](modding/car-model.md), "Pop-up headlights").
 - An added car: the key `pipes` in its `mod.ini`.
 - Without either, one pipe at `0.45,0.22,0.55`. A value that does not follow the format is left unused.
 
