@@ -137,16 +137,22 @@ static int refused(size_t size)
  * outside, a bank rising 30 m; without, its headers say it has none */
 static void put_bytes(uint8_t *out, uint32_t v, int count) { for (int i = 0; i < count; ++i) out[i] = (uint8_t)(v >> (8 * i)); }
 
-/* TR0.QFS: an SHPI of one picture, "0001", the polygons' texture 0 (its place; the name is something else), 64 x 64 of one red under its own palette */
+/* TR0.QFS: an SHPI of three pictures, the polygons' textures 0..2 (their places; the names are something else), each 64 x 64 of one red under its own
+ * palette; the land wears the second and third, as a disc's tracks wear many */
 static int write_pictures(const char *dir)
 {
-    enum { SIDE = 64, AT = 16 + 8, PIC = 16 + SIDE * SIDE, TOTAL = AT + PIC + 16 + 512 };
+    enum { COUNT = 3, SIDE = 64, FIRST = 16 + 8 * COUNT, PIC = 16 + SIDE * SIDE, EACH = PIC + 16 + 512, TOTAL = FIRST + COUNT * EACH };
     static uint8_t qfs[TOTAL];
-    memcpy(qfs, "SHPI", 4), put_bytes(qfs + 4, TOTAL, 4), put_bytes(qfs + 8, 1, 4), memcpy(qfs + 12, "GIMX", 4);
-    memcpy(qfs + 16, "0001", 4), put_bytes(qfs + 20, AT, 4);
-    qfs[AT] = 0x7b, put_bytes(qfs + AT + 1, PIC, 3), put_bytes(qfs + AT + 4, SIDE, 2), put_bytes(qfs + AT + 6, SIDE, 2);
-    uint8_t *pal = qfs + AT + PIC;
-    pal[0] = 0x2d, put_bytes(pal + 4, 256, 2), put_bytes(pal + 6, 1, 2), put_bytes(pal + 16, 0xfc00, 2);
+    memcpy(qfs, "SHPI", 4), put_bytes(qfs + 4, TOTAL, 4), put_bytes(qfs + 8, COUNT, 4), memcpy(qfs + 12, "GIMX", 4);
+    for (int i = 0; i < COUNT; ++i) {
+        const int at = FIRST + i * EACH;
+        char name[5];
+        snprintf(name, sizeof name, "%04d", i + 1);
+        memcpy(qfs + 16 + 8 * i, name, 4), put_bytes(qfs + 20 + 8 * i, (uint32_t)at, 4);
+        qfs[at] = 0x7b, put_bytes(qfs + at + 1, PIC, 3), put_bytes(qfs + at + 4, SIDE, 2), put_bytes(qfs + at + 6, SIDE, 2);
+        uint8_t *pal = qfs + at + PIC;
+        pal[0] = 0x2d, put_bytes(pal + 4, 256, 2), put_bytes(pal + 6, 1, 2), put_bytes(pal + 16, 0xfc00, 2);
+    }
     char path[1024];
     snprintf(path, sizeof path, "%s/DATA/TRACKS/PARK/TR0.QFS", dir);
     FILE *f = fopen(path, "wb");
@@ -190,7 +196,7 @@ static int write_disc(const char *dir, int hills, int pictures)
         static const int QUAD[2][4] = { { 0, 1, 5, 4 }, { 2, 3, 7, 6 } };
         for (int q = 0; q < 2; ++q)
             for (int k = 0; k < 4; ++k) put_bytes(out + at + V * 16 + 13 * q + 2 * k, (uint32_t)QUAD[q][k], 2);
-        for (int q = 0; q < 2; ++q) put_bytes(out + at + V * 16 + 13 * q + 8, 0, 2);
+        for (int q = 0; q < 2; ++q) put_bytes(out + at + V * 16 + 13 * q + 8, (uint32_t)q + 1, 2);
         at += BLOCK;
     }
     if (pictures && write_pictures(dir) != 0) return 1;

@@ -774,7 +774,7 @@ Nfs2Dress *hs_dress_new(const char *disc, const char *track, const Nfs3Frd *quad
         d->quads = quads, d->surface = surface, d->start = start, d->load = nfs2_picture_at;
         d->number_count = most;
         d->numbers = malloc(((size_t)most + 1) * sizeof *d->numbers);
-        d->pictures = calloc((size_t)most + 1, sizeof *d->pictures);
+        d->pictures = calloc(2 * (size_t)most + 1, sizeof *d->pictures);   /* each again as the outward side wears it */
         d->painted = calloc(PAINTED_MOST, sizeof *d->painted);
         if (d->numbers == NULL || d->pictures == NULL || d->painted == NULL) ok = 0, exchange_fail(err, "out of memory");
     }
