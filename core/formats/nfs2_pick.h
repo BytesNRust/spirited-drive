@@ -24,6 +24,7 @@ typedef struct {
     Nfs2Kind *kinds;       /* the kept ones, the most seen first */
     Nfs2Chosen *chosen;    /* every object of a kept kind */
     int kind_count, chosen_count;
+    int left_out;          /* the objects of the kinds past the limits */
 } Nfs2Pick;
 
 /* For a tree as Need for Speed III makes one, three upright planes standing out from one vertical edge, each showing half of it: a vertex of that edge, the

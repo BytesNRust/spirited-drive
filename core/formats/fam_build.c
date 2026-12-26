@@ -423,7 +423,7 @@ int fam_object_add(const uint8_t *fam, size_t len, const uint8_t *pair, size_t p
 {
     *out = NULL, *out_len = 0;
     Chunk root, objects, one;
-    Blob child[FAM_CHILDREN], object[1024];   /* PIECE.OBJECTS */
+    Blob child[FAM_CHILDREN], object[2048];   /* PIECE.OBJECTS */
     if (chunk_open(&root, fam, len) != CHUNK_OK || root.kind != CHUNK_KIND_HEADER || root.count != FAM_CHILDREN ||
         chunk_child(&root, FAM_CHILD_OBJECTS, &objects) != CHUNK_OK || objects.kind != CHUNK_KIND_HEADER)
         return exchange_fail(err, "not a track's art file (FAM)"), 0;

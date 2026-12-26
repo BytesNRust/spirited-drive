@@ -242,12 +242,13 @@ static void test_objects(const Stage *s, const uint8_t *plain, size_t plain_len)
     const uint8_t *now = plain;
     size_t now_len = plain_len;
     uint8_t *full = NULL;
-    for (int i = 0; i < 1024; i++) {   /* a piece's art: what the port holds (PIECE.OBJECTS) */
+    for (int i = 0; i < 2048; i++) {   /* a piece's art: what the port holds (PIECE.OBJECTS) */
         CHECK_EQ_INT(fam_object_add(now, now_len, second, PAIR, &more, &more_len, &err), 1);
         free(full), full = more, now = full, now_len = more_len, more = NULL;
     }
     CHECK_EQ_INT(fam_object_add(now, now_len, second, PAIR, &more, &more_len, &err), 0);
-    CHECK(strstr(err.message, "1024") != NULL && more == NULL);
+    CHECK(strstr(err.message, "2048") != NULL && more == NULL);
+    CHECK(limit_find("PIECE.FILE_SIZE")->max >= 48 << 20);   /* a High Stakes track with all its objects is 25 MB */
     free(full), free(with);
 }
 
