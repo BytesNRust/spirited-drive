@@ -213,7 +213,7 @@ void track_render_build(TrackRender *r, const Tri *tri, const TrackArt *art, int
     /* what 0044aa94 reads: 00509780, 005041cc (0044a804 may have reset it), 005041b4 */
     r->vertex_count = r->build.vertex_count;
     r->object_count = r->build.walk.count;
-    r->object_vertex_count = r->build.walk.vertex_count;
+    r->object_vertex_count = r->build.walk.vertex_count < TRACK_MAX_OBJECT_VERTICES ? r->build.walk.vertex_count : TRACK_MAX_OBJECT_VERTICES;  /* port guard: the walk counts every point */
 }
 
 /* ---- camera space and projection (0044aa94) ---- */

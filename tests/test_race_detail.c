@@ -74,12 +74,16 @@ static void render_limit_of_a_long_list(void)
     r->tri = NULL;
     track_render_build(r, &tri, NULL, -1);   /* binds the road, builds nothing */
     CHECK_EQ_INT(r->build.walk.max_objects, 4 * TRACK_WALK_MAX_OBJECTS);
-    CHECK(r->build.object_capacity >= 4 * r->build.walk.max_objects);   /* a billboard's four points each */
+    CHECK(r->build.object_capacity >= 6 * r->build.walk.max_objects);   /* a two-sided object's six points each */
     track_render_set_reach(r, DRAW_SEGMENTS_ULTRA);
     CHECK_EQ_INT(r->build.walk.max_objects, 4 * TRACK_WALK_MAX_OBJECTS * DRAW_SEGMENTS_ULTRA / TRACK_DRAW_SEGMENTS);
-    CHECK(r->build.object_capacity >= 4 * r->build.walk.max_objects);
+    CHECK(r->build.object_capacity >= 6 * r->build.walk.max_objects);
     track_render_set_reach(r, TRACK_DRAW_SEGMENTS);
     CHECK_EQ_INT(r->build.walk.max_objects, 4 * TRACK_WALK_MAX_OBJECTS);
+    /* the walk counts every point placed; the frame takes no more than the arrays hold */
+    r->build.walk.vertex_count = TRACK_MAX_OBJECT_VERTICES + 6;
+    track_render_build(r, &tri, NULL, -1);
+    CHECK_EQ_INT(r->object_vertex_count, TRACK_MAX_OBJECT_VERTICES);
     free(r);
 }
 
