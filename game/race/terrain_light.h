@@ -108,6 +108,10 @@ int terrain_light_forest_road_range(const char *track, uint32_t *from, uint32_t 
 /* The forest of `track` laid over `light`'s rows (made, or the CD's: the file's node order), the flag's to ask. 1 when the track has a forest and the rows reach it. */
 int terrain_light_forest_apply(TrackNodeLight *light, const char *track);
 
+/* A face standing up beside the road (a cliff, a wall) has little upward normal, so the day's Lambert paints it black over the picture it wears: raises the light of the terrain points on such
+ * faces in `data` (the rows of `count` nodes) to three quarters. For a road with no light of its own (an imported or made one): the CD's tracks keep theirs. How many it raised. */
+int terrain_light_floor_standing(const LightPos *pts, uint32_t count, int ring, uint8_t *data);
+
 /* The terrain's points of a track, node_count * TRACK_NODE_LIGHT_POINTS of them, into `out` (the track's units: 16.16 fixed point scaled to 1 = a unit). 1 on success. */
 int terrain_light_tri_points(const Tri *tri, LightPos *out);
 /* the mean place (x, z) of the points of `mask` (bit k = point k of the 11 `points` of one node); the road's centre (point 0) when the mask is 0 */
