@@ -156,20 +156,26 @@ static Seen seen_from_road(const Nfs2Node *road, int count, double x, double y, 
     return (Seen){ (x - road[best].at[0]) * road[best].right[0] + (z - road[best].at[2]) * road[best].right[1], y - road[best].at[1] };
 }
 
-/* whether `b` goes round `a`'s four corners the other way */
-static int turned_against(const uint16_t a[4], const uint16_t b[4])
+/* whether `b` goes round the places of `a`'s four corners the other way; each face may have vertices of its own there */
+static int turned_against(float (*at)[3], const uint16_t a[4], const uint16_t b[4])
 {
+#define SAME(i, k) (memcmp(at[b[i]], at[a[k]], sizeof at[0]) == 0)
     for (int j = 0; j < 4; ++j)
-        if (b[j] == a[0]) return b[(j + 3) % 4] == a[1] && b[(j + 2) % 4] == a[2] && b[(j + 1) % 4] == a[3];
+        if (SAME(j, 0) && SAME((j + 3) % 4, 1) && SAME((j + 2) % 4, 2) && SAME((j + 1) % 4, 3)) return 1;
+#undef SAME
     return 0;
 }
 
-/* one side of a board, its picture turned left for right (a corner's neighbour across is its number's other low bit) */
-static void one_side(Nfs2Polygon *p)
+/* `b`'s corners become `a`'s vertices at the same places. The game draws a polygon from both sides when another shares none of one of its edges: the two
+ * faces of a board must be one closed board, or the one listed last shows from both sides */
+static void weld(float (*at)[3], const uint16_t a[4], uint16_t b[4])
 {
-    if (p->back == NFS2_NO_BACK) return;
-    p->back = NFS2_NO_BACK;
-    if (p->corners != 0) p->corners ^= NFS2_CORNERS(1, 1, 1, 1);
+    for (int j = 0; j < 4; ++j)
+        for (int k = 0; k < 4; ++k)
+            if (memcmp(at[b[j]], at[a[k]], sizeof at[0]) == 0) {
+                b[j] = a[k];
+                break;
+            }
 }
 
 void nfs2_one_sided_twins(Nfs2Objects *objects)
@@ -178,7 +184,10 @@ void nfs2_one_sided_twins(Nfs2Objects *objects)
         Nfs2Polygon *p = objects->shapes[s].polygons;
         for (int i = 0; i < objects->shapes[s].polygon_count; ++i)
             for (int k = i + 1; k < objects->shapes[s].polygon_count; ++k)
-                if (turned_against(p[i].vertex, p[k].vertex)) one_side(&p[i]), one_side(&p[k]);
+                if (turned_against(objects->shapes[s].vertices, p[i].vertex, p[k].vertex)) {
+                    p[i].back = p[k].back = NFS2_NO_BACK;
+                    weld(objects->shapes[s].vertices, p[i].vertex, p[k].vertex);
+                }
     }
 }
 
@@ -212,4 +221,17 @@ int nfs2_on_road(const Nfs2Shape *shape, const double *position, const Nfs2Node 
         if (low < UNDER_M && right > -left_edge && left < right_edge) return 1;
     }
     return 0;
+}
+
+int nfs2_on_median(const Nfs2Shape *shape, const double *position, const Nfs2Node *road, int count, double half_m)
+{
+    double low = 0;
+    for (int v = 0; count > 0 && v < shape->vertex_count; ++v) {
+        const float *at = shape->vertices[v];
+        const Nfs2Node *node;
+        const Seen s = seen_from_road(road, count, position[0] + at[0], position[1] + at[1], position[2] + at[2], &node);
+        if (fabs(s.side) > half_m) return 0;
+        if (v == 0 || s.height < low) low = s.height;
+    }
+    return count > 0 && shape->vertex_count > 0 && low < 1;
 }
