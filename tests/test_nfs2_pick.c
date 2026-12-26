@@ -384,7 +384,7 @@ static void test_a_long_piece_beside_the_road_is_cut_into_stretches(void)
     CHECK_EQ_INT(far_end, 1);
     /* a lone upright panel of a stretch is a wall, not a picture that turns to the road */
     Nfs2Pick pick;
-    CHECK(nfs2_pick(&o, (const double (*)[3])along, 16, 8, 0, &pick, &err));
+    CHECK(nfs2_pick(&o, (const double (*)[3])along, 16, 8, 1, &pick, &err));
     int models = 0;
     for (int i = 0; i < pick.kind_count; ++i) models += !pick.kinds[i].billboard;
     CHECK_EQ_INT(models, 4);
