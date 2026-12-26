@@ -99,11 +99,13 @@ static void add_quads(const uint8_t *polygons, int count, const uint8_t *vertice
     }
 }
 
+static int is_line(const uint8_t *polygon) { return u16(polygon + 8) - LINE_TEXTURE < LINE_KINDS; }
+
 static void add_lines(const uint8_t *polygons, int count, const uint8_t *vertices, Nfs3Frd *frd)
 {
     for (int i = 0; i < count; ++i, polygons += POLYGON) {
+        if (!is_line(polygons)) continue;
         const unsigned kind = u16(polygons + 8) - LINE_TEXTURE;
-        if (kind >= LINE_KINDS) continue;
         Nfs3Quad *q = &frd->marks[frd->mark_count++];
         *q = (Nfs3Quad){ .texture = (uint16_t)kind };
         for (int c = 0; c < 4; ++c)
@@ -145,13 +147,13 @@ static int add_scenery(const uint8_t *polygons, int count, const uint8_t *vertic
             parent[root_of(parent, u16(polygons + i * POLYGON + 2 * k))] = root_of(parent, u16(polygons + i * POLYGON));
     for (int first = 0; ok && first < count; ++first) {
         const unsigned group = root_of(parent, u16(polygons + first * POLYGON));
-        int said = 0;
-        for (int i = 0; i < first; ++i) said |= root_of(parent, u16(polygons + i * POLYGON)) == group;
+        int said = is_line(polygons + first * POLYGON);   /* a lane line laid among the scenery is frd's mark, no object */
+        for (int i = 0; i < first; ++i) said |= !is_line(polygons + i * POLYGON) && root_of(parent, u16(polygons + i * POLYGON)) == group;
         if (said) continue;
         memset(to, 0xff, ((size_t)vertex_count + 1) * sizeof *to);
         int polygon_count = 0, used_count = 0;
         for (int i = first; i < count; ++i) {
-            if (root_of(parent, u16(polygons + i * POLYGON)) != group) continue;
+            if (is_line(polygons + i * POLYGON) || root_of(parent, u16(polygons + i * POLYGON)) != group) continue;
             ++polygon_count;
             for (int k = 0; k < 4; ++k) {
                 const unsigned v = u16(polygons + i * POLYGON + 2 * k);
@@ -172,7 +174,7 @@ static int add_scenery(const uint8_t *polygons, int count, const uint8_t *vertic
             for (int axis = 0; axis < 3; ++axis) o->vertices[v][axis] = (float)(o->vertices[v][axis] - o->position[axis]);
         for (int i = first, n = 0; i < count; ++i) {
             const uint8_t *p = polygons + i * POLYGON;
-            if (root_of(parent, u16(p)) != group) continue;
+            if (is_line(p) || root_of(parent, u16(p)) != group) continue;
             Nfs3Polygon *q = &o->polygons[n++];
             for (int k = 0; k < 4; ++k) q->vertex[k] = (uint16_t)to[u16(p + 2 * k)];
             q->texture = (uint16_t)(4 * (u16(p + 8) % (UINT16_MAX / 4)) + turn_of(p, vertices));
@@ -281,10 +283,12 @@ static int read_blocks(const uint8_t *data, size_t size, const Block *blocks, in
             for (int chunk = SCENERY; chunk < CHUNKS; ++chunk) {
                 const int n = block->polygons[chunk];
                 const size_t bytes = (size_t)n * POLYGON;
-                if (p <= size && bytes <= size - p && polygons_at(data + p, n, block->vertices)
-                    && !add_scenery(data + p, n, data + at, block->vertices, frd)) {
-                    exchange_fail(err, "out of memory");
-                    return 0;
+                if (p <= size && bytes <= size - p && polygons_at(data + p, n, block->vertices)) {
+                    add_lines(data + p, n, data + at, frd);
+                    if (!add_scenery(data + p, n, data + at, block->vertices, frd)) {
+                        exchange_fail(err, "out of memory");
+                        return 0;
+                    }
                 }
                 p += bytes;
             }
@@ -326,8 +330,9 @@ int hs_terrain_read(const uint8_t *data, size_t size, Nfs3Frd *frd, ExchangeErro
     }
     for (int b = 0; ok && b < count; ++b) {
         ok = block_header(data + headers + (size_t)b * BLOCK_HEADER, &blocks[b]);
-        if (ok) quads += blocks[b].polygons[FINEST], marks += blocks[b].polygons[MARKS];
-        else exchange_fail(err, "block %d's header is not one", b);
+        if (!ok) exchange_fail(err, "block %d's header is not one", b);
+        else quads += blocks[b].polygons[FINEST], marks += blocks[b].polygons[MARKS];
+        for (int chunk = SCENERY; ok && chunk < CHUNKS; ++chunk) marks += blocks[b].polygons[chunk];
     }
     if (ok && quads > 0 && (frd->quads = malloc((size_t)quads * sizeof *frd->quads)) == NULL) {
         ok = 0;
