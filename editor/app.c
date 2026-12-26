@@ -843,6 +843,13 @@ int app_build_ready(App *a)
     return 1;
 }
 
+void app_track_built(App *a, const char *zip)
+{
+    snprintf(a->zip, sizeof a->zip, "%s", zip);
+    snprintf(a->status, sizeof a->status, "built %s", strrchr(zip, '/') != NULL ? strrchr(zip, '/') + 1 : zip);
+    app_drive_refresh(a);   /* a new zip: the Tested flag is worked out again */
+}
+
 int app_build(App *a)
 {
     char why[APP_MSG], zip[APP_PATH];
@@ -855,16 +862,17 @@ int app_build(App *a)
         snprintf(a->status, sizeof a->status, "build refused: %s", why);
         return 0;
     }
-    snprintf(a->zip, sizeof a->zip, "%s", zip);
-    snprintf(a->status, sizeof a->status, "built %s", strrchr(zip, '/') != NULL ? strrchr(zip, '/') + 1 : zip);
-    app_drive_refresh(a);   /* a new zip: the Tested flag is worked out again */
+    app_track_built(a, zip);
     return 1;
 }
+
+static void track_zip_again(App *a) { (void)app_track_zip(a); }
 
 int app_track_zip(App *a)
 {
     if (a->kind == APP_KIND_KIT || a->kind == APP_KIND_IMPORT) return app_zip_ask(a);   /* made from the CD's files: the table of them comes first */
-    if (!app_build(a)) return 0;
+    const int b = app_build_async(a, track_zip_again);   /* 1 too while it builds: the rest is done once it ends */
+    if (b != APP_BUILT) return b == APP_BUILD_STARTED;
     const char *slash = strrchr(a->zip, '/');
     library_packed_save(a->dir, slash != NULL ? slash + 1 : a->zip, (long)time(NULL));
     return 1;

@@ -387,11 +387,12 @@ typedef struct App {
     int tweak_job;               /* APP_TWEAK_* */
     AppCreate create;
     AppOpening opening;
-    AppJob build_job;            /* app_build_async: the build of a whole or imported track, off the window's thread */
+    AppJob build_job;            /* app_build_async: the build of an own, whole or imported track, off the window's thread */
     void (*build_again)(struct App *a);   /* what goes on once build_job has ended; NULL: no such build */
     int build_fresh;             /* set while build_again runs: what it asks to be built is */
     int build_ok, build_masks;   /* what build_job did, with build_why when not */
     char build_why[APP_MSG];
+    char build_zip[APP_PATH];    /* the zip build_job made of an own track */
     int kit_checked;   /* a whole track: it was built since it was opened, by Check or by what needs the piece */
     char kit_check_why[APP_MSG];   /* why that build was refused; empty when it was not */
     int drive_from_stage;        /* Drive's choice of start while its build runs */

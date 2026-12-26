@@ -142,10 +142,9 @@ static int send(App *a)
         snprintf(a->saved_project.description, sizeof a->saved_project.description, "%s", c->description);
         if (!modified) track_undo_saved(&a->track_undo, &a->project, &a->trace);
         if (!app_track_zip(a)) return snprintf(c->note, sizeof c->note, "%s", a->status), 0;
-        snprintf(info.id, sizeof info.id, "%s", a->project.id);
-        snprintf(info.name, sizeof info.name, "%s", a->project.name);
-        snprintf(info.version, sizeof info.version, "0.1");   /* build.c's card */
-        return finish(a, a->zip, &info, "track");
+        c->pending = 1;   /* app_catalogue_poll goes on once the build has ended */
+        c->open = 0;
+        return 1;
     }
     if (a->kind == APP_KIND_KIT) {   /* the clone's card, then Deliver > Zip's own table: app_catalogue_poll goes on */
         if (!app_kit_card_set(a, "licence", licence, why, sizeof why) || !app_kit_card_set(a, "description", c->description, why, sizeof why)) return failed(a, why);
@@ -203,9 +202,19 @@ void app_catalogue_poll(App *a)
         if (a->zip_ask == APP_ZIP_ASKING && a->kind == APP_KIND_CAR) c->errors = (int)car_check_count(&a->car_build.list, CAR_CHECK_ERROR);
         return;
     }
-    if (app_car_building(a)) return;   /* Write zip builds the car too: its status comes first, or it would cover the line below */
+    if (app_car_building(a) || a->build_again != NULL) return;   /* Write zip builds the car too: its status comes first, or it would cover the line below */
     c->pending = 0;
     char path[APP_PATH + 160];
+    if (a->kind == APP_KIND_TRACK) {
+        if (!a->build_ok) return;   /* the build was refused: the status says why */
+        ModInfo info;
+        memset(&info, 0, sizeof info);
+        snprintf(info.id, sizeof info.id, "%s", a->project.id);
+        snprintf(info.name, sizeof info.name, "%s", a->project.name);
+        snprintf(info.version, sizeof info.version, "0.1");   /* build.c's card */
+        finish(a, a->zip, &info, "track");
+        return;
+    }
     if (a->kind == APP_KIND_KIT) {
         if (a->zip_written[0] == '\0' || !a->zip_built) return;   /* cancelled, or the build was refused: the status says why */
         snprintf(path, sizeof path, "%s/build/%s", a->dir, a->zip_written);

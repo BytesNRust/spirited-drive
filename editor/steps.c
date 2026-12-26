@@ -241,6 +241,7 @@ static int step_waits(const Steps *s, const App *a)
     if (a->opening.busy) return s->phase == 0 && strncmp(name, "ui-hover:opening_project", 24) != 0;
     if (a->catalogue.asking && a->catalogue.open) return s->phase == 0 && strncmp(name, "ui-hover:catalogue_asking", 25) != 0 && strncmp(name, "ui-click:catalogue_cancel", 25) != 0;
     if (a->create.busy) return s->phase == 0 && strncmp(name, "ui-hover:tweak_opening", 22) != 0;
+    if (a->kind == APP_KIND_TRACK && a->build_again != NULL) return s->phase == 0 && strncmp(name, "ui-hover:build_waiting", 22) != 0;   /* an own track's build: what asked for it goes on after it */
     if (a->tmasks_making) return s->phase == 0 && strncmp(name, "ui-hover:masks_making", 21) != 0;
     return a->import_running || a->zip_ask == APP_ZIP_WRITING;
 }
