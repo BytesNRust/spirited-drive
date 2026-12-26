@@ -280,6 +280,11 @@ assert d[:8] == b'\x89PNG\r\n\x1a\n' and int.from_bytes(d[16:20], 'big') == 309 
     "$editor" "$work/real/p911" --cd "$repo/original" --paint 3 --steps card-view:1,1 --frames 14 --shot "$work/model-card-central.png" >"$work/log" 2>&1 || fail "As on the card: $(cat "$work/log")"
     cmp -s "$work/model-plain.png" "$work/model-card.png" && fail "Card view did not change the Model window"
     cmp -s "$work/model-card.png" "$work/model-card-central.png" && fail "As on the card did not change the Card view"
+    # the car's files are read apart (a slow disk): the Model's steps wait for the car, they do not find none
+    "$editor" "$work/real/p911" --cd "$repo/original" --paint 3 --steps card-view:1,0,card-photo,status --frames 14 >"$work/log" 2>&1 || fail "the card photo: $(cat "$work/log")"
+    cp "$card" "$work/card-fast.png"
+    TNFS_JOB_SLOW_MS=3000 "$editor" "$work/real/p911" --cd "$repo/original" --paint 3 --steps card-view:1,0,card-photo,status --frames 14 >"$work/log" 2>&1 || fail "the card photo of a car read slowly: $(cat "$work/log")"
+    cmp -s "$card" "$work/card-fast.png" || fail "a car read slowly gave another card photo"
     # the card photo's backdrop: a plain colour, a gradient and the person's own picture each give another Card view, and Use as card photo saves the one on screen
     python3 -c "
 import struct, sys, zlib

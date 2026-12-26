@@ -25,6 +25,7 @@ int ui_model_save_picture(const char *path);
 void ui_model_state(int *big, int *docked, int *scale, int *soft);
 int ui_model_rebuilds(void);   /* the scenes the Model made again for a colour changed (the step camera:4) */
 /* the Model window's Card view and As on the card boxes (the step card-view): 1 when the car is open to show them */
+int ui_car_reading(App *a);   /* 1 while the car the Model's steps work on is being read */
 int ui_card_view(App *a, int card, int as_card);
 /* the card photo's backdrop (the steps card-backdrop:KIND,R,G,B and card-bd-bottom:R,G,B, and --card-backdrop FILE): 1 when the car is open to show it */
 int ui_card_backdrop(App *a, int kind, int r, int g, int b, int bottom);

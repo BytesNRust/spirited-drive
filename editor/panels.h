@@ -88,6 +88,7 @@ void model_panel_camera(int *yaw, int *pitch, int *dist);   // where the camera 
 int model_panel_backdrop(App *a, int kind, int r, int g, int b, int bottom);   // the card photo's backdrop (the step card-backdrop): kind 0 plain, 1 gradient, 2 picture; the colour is the top one, or the bottom one when `bottom`
 const char *model_panel_backdrop_path();   // the backdrop's picture now ("" for none)
 void model_panel_backdrop_file(const char *path);   // a picture as the backdrop (--card-backdrop)
+int model_panel_reading(App *a);   /* 1 while the car's files are read; once in, the car is loaded */
 int model_panel_card_view(App *a, bool card, bool as_card);   // the Card view and As on the card boxes set (the step card-view): 1 when the car is open
 int model_panel_card_photo(App *a);   // «Use as card photo» as its button does it, without the question about a card.png that is there (the step card-photo, through ui_card_photo): 1 when it was made
 void model_panel_reset_layout(void);   // Reset layout: the window is no longer enlarged and forgets the dock nodes it knew
