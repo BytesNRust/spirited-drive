@@ -1,10 +1,12 @@
 /* Pop-up headlights drawn on a car that has none, as a race loads it (game/sys/car_popup_of.h): a mod's car_popup file gives a CD car a
- * "popup" part; without the mod, or with faces the car has not, the car loads as it comes. */
+ * "popup" part; without the mod, or with faces the car has not, the car loads as it comes, and so it does in Stock and Restored. */
 #include "game/sys/car_popup_of.h"
 #include "game/race/car_model.h"
 #include "game/race/race_state.h"
 #include "game/sys/data_path.h"
 #include "game/sys/mod_set.h"
+#include "game/sys/port_profile.h"
+#include "game/sys/port_settings.h"
 #include "game/gfx/object3d.h"
 #include "test.h"
 
@@ -63,6 +65,7 @@ int main(void)
     size = file != NULL ? fread(file, 1, 4 << 20, f) : 0;
     fclose(f);
 
+    port_settings_run_mode(PROFILE_RESTOMOD, NULL);
     const char *const top = "car_popup_of_mod";   /* in the test's own folder */
     mkdir(top, 0700);
     snprintf(path, sizeof path, "%s/car_popup", top);
@@ -80,6 +83,15 @@ int main(void)
     CHECK_EQ_INT(lids, 1);
     CHECK(with > as_it_comes);   /* the hole under the lid and its walls */
     CHECK(car_popup_of(0) != NULL && car_popup_of(0)->angle == 30);
+
+    const int others[] = { PROFILE_STOCK, PROFILE_RESTORED };   /* the CD's car stays the CD's there, without a mod change in between */
+    for (int i = 0; i < 2; i++) {
+        port_settings_run_mode(others[i], NULL);
+        CHECK_EQ_INT(load(&lids), as_it_comes);
+        CHECK_EQ_INT(lids, 0);
+    }
+    port_settings_run_mode(PROFILE_RESTOMOD, NULL);
+    CHECK_EQ_INT(load(&lids), with);
 
     mod_says(top, "popup=30,0;4000\n");   /* a face it has not: the car as it comes */
     CHECK_EQ_INT(load(&lids), as_it_comes);
