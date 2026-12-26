@@ -61,6 +61,41 @@ static void test_split(void)
     nfs3_frd_free(&frd);
 }
 
+/* a flat face high over the road and far from it: a ledge when a cliff stands in front of it, a hill's top (ground) when none does */
+static void test_hill_top(void)
+{
+    const Nfs3Quad alone[] = { flat(12, 20, 12, 8, 1), flat(12, 20, 18, 8, 1) };
+    Nfs3Frd frd = make(alone, 2);
+    CHECK(hs_banks(&frd, (const double (*)[3])road, ROAD, solid, NULL, NULL));
+    CHECK_EQ_INT(frd.quad_count, 2);
+    CHECK_EQ_INT(frd.object_count, 0);
+    nfs3_frd_free(&frd);
+    const Nfs3Quad backed[] = { wall(12, 12, 0, 8, 2), flat(12, 20, 12, 8, 1) };
+    frd = make(backed, 2);
+    CHECK(hs_banks(&frd, (const double (*)[3])road, ROAD, solid, NULL, NULL));
+    CHECK_EQ_INT(frd.quad_count, 0);
+    nfs3_frd_free(&frd);
+}
+
+/* what a ledge rests on is a wall that reaches it: a gentle bank in front, or a low kerb wall under a high top, leaves the top in the ground */
+static void test_ledge_needs_a_wall(void)
+{
+    Nfs3Quad bank = flat(9, 12, 12, 0, 2);
+    bank.corner[1][0] = bank.corner[2][0] = 10.5f, bank.corner[1][1] = bank.corner[2][1] = 3;   /* |ny| 0.45 */
+    Nfs3Quad bank2 = bank;
+    for (int v = 0; v < 4; ++v) bank2.corner[v][2] += 6;
+    const Nfs3Quad gentle[] = { bank, bank2, flat(12, 20, 12, 3, 1), flat(12, 20, 18, 3, 1) };
+    Nfs3Frd frd = make(gentle, 4);
+    CHECK(hs_banks(&frd, (const double (*)[3])road, ROAD, solid, NULL, NULL));
+    CHECK_EQ_INT(frd.quad_count, 2);
+    nfs3_frd_free(&frd);
+    const Nfs3Quad low[] = { wall(12, 12, 0, 3, 2), wall(12, 18, 0, 3, 2), flat(12, 20, 12, 8, 1), flat(12, 20, 18, 8, 1) };
+    frd = make(low, 4);
+    CHECK(hs_banks(&frd, (const double (*)[3])road, ROAD, solid, NULL, NULL));
+    CHECK_EQ_INT(frd.quad_count, 2);
+    nfs3_frd_free(&frd);
+}
+
 static void test_shape(void)
 {
     const Nfs3Quad in[] = { wall(12, 12, 0, 8, 3), wall(12, 18, 0, 8, 9) };
@@ -138,6 +173,8 @@ int main(void)
 {
     for (int i = 0; i < ROAD; ++i) road[i][0] = 0, road[i][1] = 0, road[i][2] = 6.0 * i;
     test_split();
+    test_ledge_needs_a_wall();
+    test_hill_top();
     test_shape();
     test_bank_order();
     test_alone();

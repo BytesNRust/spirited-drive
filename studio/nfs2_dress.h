@@ -27,9 +27,9 @@ int disc_land_height(void *context, double x, double z, double near_y, double *y
 Nfs2Dress *nfs2_dress_new(const char *disc, int number, const Nfs3Frd *quads, const Nfs3Surface *surface, const double *start, int *absent, ExchangeError *err);
 /* The same for an NFS III track: the pictures are those of its .QFS the .FRD's textures name, the objects the .FRD's (formats/nfs3_objects.h). */
 Nfs2Dress *nfs3_dress_new(const char *disc, int number, const Nfs3Frd *quads, const Nfs3Surface *surface, const double *start, int *absent, ExchangeError *err);
-/* The same for a High Stakes track (`track`: its folder): the pictures are those of its TR0.QFS, a quad's texture being its picture's name. No objects. */
 /* for each of the first `count` textures, 1 when its picture has no gaps (rock, ground: not a forest's wall). All 0 without the pictures. */
 void hs_dress_solid(const char *disc, const char *track, uint8_t *solid, int count);
+/* The same for a High Stakes track (`track`: its folder): the pictures are those of its TR0.QFS, a quad's texture being its picture's name. No objects. */
 Nfs2Dress *hs_dress_new(const char *disc, const char *track, const Nfs3Frd *quads, const Nfs3Surface *surface, const double *start, int *absent, ExchangeError *err);
 /* the callbacks for track_new_ring; valid while `d` is */
 TrackNewDress nfs2_dress_callbacks(Nfs2Dress *d);
