@@ -81,13 +81,13 @@ static void test_draws_on_a_copy_inside_its_box(void)
     paint_palette();
     memset(frame, BG, sizeof frame), memcpy(before, frame, sizeof frame);
     const CarInputShown rest = { 0, 0, 0 }, full = { 100, 0, 0 }, braking = { 0, 100, 0 };
-    CHECK(pedals_hud_compose(0, frame, W, H, palette, &full) == frame);   /* off: the frame itself */
-    const uint8_t *out = pedals_hud_compose(1, frame, W, H, palette, &rest);
+    CHECK(pedals_hud_compose(0, frame, W, H, palette, &full, 0) == frame);   /* off: the frame itself */
+    const uint8_t *out = pedals_hud_compose(1, frame, W, H, palette, &rest, 0);
     CHECK(out != frame);
     CHECK(memcmp(frame, before, sizeof frame) == 0);
     const int green0 = count(out, W, H, GREEN), red0 = count(out, W, H, RED);
     int x, y, w, h;
-    pedals_hud_rect(W, H, &x, &y, &w, &h);
+    pedals_hud_rect(W, H, 0, &x, &y, &w, &h);
     CHECK(x >= 0 && y >= 0 && x + w <= W && y + h <= H && w > 0 && h > 0);
     CHECK(w * h < W * H / 50);   /* small */
     for (int j = 0; j < H; j++)
@@ -95,10 +95,10 @@ static void test_draws_on_a_copy_inside_its_box(void)
             if (i < x || i >= x + w || j < y || j >= y + h) {
                 if (out[j * W + i] != BG) { CHECK_EQ_INT(out[j * W + i], BG); return; }
             }
-    out = pedals_hud_compose(1, frame, W, H, palette, &full);
+    out = pedals_hud_compose(1, frame, W, H, palette, &full, 0);
     CHECK(count(out, W, H, GREEN) > green0 + 100);
     CHECK_EQ_INT(count(out, W, H, RED), red0);
-    out = pedals_hud_compose(1, frame, W, H, palette, &braking);
+    out = pedals_hud_compose(1, frame, W, H, palette, &braking, 0);
     CHECK(count(out, W, H, RED) > red0 + 100);
     CHECK_EQ_INT(count(out, W, H, GREEN), green0);
 }
@@ -109,9 +109,9 @@ static void test_the_wheel_turns_with_the_steering(void)
     memset(frame, BG, sizeof frame);
     static uint8_t left[W * H];
     const CarInputShown l = { 0, 0, -100 }, r = { 0, 0, 100 }, c = { 0, 0, 0 };
-    memcpy(left, pedals_hud_compose(1, frame, W, H, palette, &l), sizeof left);
-    CHECK(memcmp(left, pedals_hud_compose(1, frame, W, H, palette, &r), sizeof left) != 0);
-    CHECK(memcmp(left, pedals_hud_compose(1, frame, W, H, palette, &c), sizeof left) != 0);
+    memcpy(left, pedals_hud_compose(1, frame, W, H, palette, &l, 0), sizeof left);
+    CHECK(memcmp(left, pedals_hud_compose(1, frame, W, H, palette, &r, 0), sizeof left) != 0);
+    CHECK(memcmp(left, pedals_hud_compose(1, frame, W, H, palette, &c, 0), sizeof left) != 0);
 }
 
 /* one percent is less than a row of a bar, so only the figures under the bars tell these frames apart */
@@ -121,10 +121,10 @@ static void test_each_pedal_shows_its_percentage(void)
     memset(frame, BG, sizeof frame);
     static uint8_t a[W * H];
     const CarInputShown gas49 = { 49, 0, 0 }, gas50 = { 50, 0, 0 }, brake49 = { 0, 49, 0 }, brake50 = { 0, 50, 0 };
-    memcpy(a, pedals_hud_compose(1, frame, W, H, palette, &gas49), sizeof a);
-    CHECK(memcmp(a, pedals_hud_compose(1, frame, W, H, palette, &gas50), sizeof a) != 0);
-    memcpy(a, pedals_hud_compose(1, frame, W, H, palette, &brake49), sizeof a);
-    CHECK(memcmp(a, pedals_hud_compose(1, frame, W, H, palette, &brake50), sizeof a) != 0);
+    memcpy(a, pedals_hud_compose(1, frame, W, H, palette, &gas49, 0), sizeof a);
+    CHECK(memcmp(a, pedals_hud_compose(1, frame, W, H, palette, &gas50, 0), sizeof a) != 0);
+    memcpy(a, pedals_hud_compose(1, frame, W, H, palette, &brake49, 0), sizeof a);
+    CHECK(memcmp(a, pedals_hud_compose(1, frame, W, H, palette, &brake50, 0), sizeof a) != 0);
 }
 
 /* right under the radar detector's light bar, in the map box's look: a grey frame over a dark grain */
@@ -135,11 +135,11 @@ static void test_sits_under_the_light_bar_in_the_map_look(void)
     for (int i = 0; i < 4; i++) memcpy(&palette[3 * (10 + i)], GREYS[i], 3);
     memset(frame, BG, sizeof frame);
     int x, y, w, h;
-    pedals_hud_rect(W, H, &x, &y, &w, &h);
+    pedals_hud_rect(W, H, 0, &x, &y, &w, &h);
     CHECK(y >= 56 && y <= 64);
     CHECK_EQ_INT(x, 6);
     const CarInputShown rest = { 0, 0, 0 };
-    const uint8_t *out = pedals_hud_compose(1, frame, W, H, palette, &rest);
+    const uint8_t *out = pedals_hud_compose(1, frame, W, H, palette, &rest, 0);
     CHECK_EQ_INT(out[(y + h / 2) * W + x], 10);   /* the frame */
     int grain[3] = { 0, 0, 0 };
     for (int j = y + 2; j < y + h - 2; j++)
@@ -148,17 +148,35 @@ static void test_sits_under_the_light_bar_in_the_map_look(void)
     CHECK(grain[0] > 200 && grain[1] > 100 && grain[2] > 50);
 }
 
+/* the F12 stats sit in the same corner: the readout moves under them, and back up when they go */
+static void test_moves_under_what_takes_the_corner(void)
+{
+    paint_palette();
+    memset(frame, BG, sizeof frame);
+    int x, y, w, h, x2, y2, w2, h2;
+    pedals_hud_rect(W, H, 0, &x, &y, &w, &h);
+    pedals_hud_rect(W, H, 40, &x2, &y2, &w2, &h2);
+    CHECK_EQ_INT(y2, y);                     /* something that ends above its place does not move it */
+    pedals_hud_rect(W, H, 130, &x2, &y2, &w2, &h2);
+    CHECK(y2 > 130 && y2 < 140);
+    CHECK_EQ_INT(x2, x); CHECK_EQ_INT(w2, w); CHECK_EQ_INT(h2, h);
+    const CarInputShown full = { 100, 100, 0 };
+    const uint8_t *out = pedals_hud_compose(1, frame, W, H, palette, &full, 130);
+    CHECK_EQ_INT(count(out, W, 130, BG), W * 130);
+    CHECK(count(out, W, H, BG) < W * H);
+}
+
 static void test_bigger_frames_scale(void)
 {
     static uint8_t big[1280 * 960];
     paint_palette();
     memset(big, BG, sizeof big);
     int x, y, w, h, x2, y2, w2, h2;
-    pedals_hud_rect(640, 480, &x, &y, &w, &h);
-    pedals_hud_rect(1280, 960, &x2, &y2, &w2, &h2);
+    pedals_hud_rect(640, 480, 0, &x, &y, &w, &h);
+    pedals_hud_rect(1280, 960, 0, &x2, &y2, &w2, &h2);
     CHECK_EQ_INT(w2, 2 * w); CHECK_EQ_INT(h2, 2 * h);
     const CarInputShown full = { 100, 100, 0 };
-    CHECK(pedals_hud_compose(1, big, 1280, 960, palette, &full) != big);
+    CHECK(pedals_hud_compose(1, big, 1280, 960, palette, &full, 0) != big);
 }
 
 int main(void)
@@ -170,6 +188,7 @@ int main(void)
     test_the_wheel_turns_with_the_steering();
     test_each_pedal_shows_its_percentage();
     test_sits_under_the_light_bar_in_the_map_look();
+    test_moves_under_what_takes_the_corner();
     test_bigger_frames_scale();
     return TEST_REPORT();
 }

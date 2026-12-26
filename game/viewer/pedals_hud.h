@@ -8,11 +8,12 @@
 
 #include <stdint.h>
 
-/* The readout's place in a frame of `width` x `height`: its size follows the height (1 at 480 rows). */
-void pedals_hud_rect(int width, int height, int *x, int *y, int *w, int *h);
+/* The readout's place in a frame of `width` x `height`: its size follows the height (1 at 480 rows). `below` is the first row free
+ * of whatever else is in that corner (the F12 stats), 0 for nothing: the readout moves down to clear it. */
+void pedals_hud_rect(int width, int height, int below, int *x, int *y, int *w, int *h);
 
 /* `frame` with the readout over it, on the module's own copy; `frame` itself when `on` is 0 or the frame is too large. */
 const uint8_t *pedals_hud_compose(int on, const uint8_t *frame, int width, int height, const uint8_t palette[768],
-                                  const CarInputShown *in);
+                                  const CarInputShown *in, int below);
 
 #endif

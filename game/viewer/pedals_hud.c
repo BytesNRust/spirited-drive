@@ -10,6 +10,7 @@
 
 enum {
     BOX_X = 6, BOX_Y = 59,           /* at 480 rows: the left edge, right under the radar detector's light bar */
+    GAP = 4,                         /* between the readout and what takes its place above it */
     BOX_W = 76, BOX_H = 66, FRAME = 2,
     WHEEL_X = 38, WHEEL_Y = 23, WHEEL_OUT = 17, WHEEL_IN = 12, HUB = 4, SPOKE_HALF = 2,
     BRAKE_X = 8, GAS_X = 59, BAR_Y = 5, BAR_W = 9, BAR_H = 28,
@@ -30,11 +31,12 @@ static int matched_known;
 
 static int scale_of(int height) { return height >= 960 ? height / 480 : 1; }
 
-void pedals_hud_rect(int width, int height, int *x, int *y, int *w, int *h)
+void pedals_hud_rect(int width, int height, int below, int *x, int *y, int *w, int *h)
 {
     (void)width;
     const int k = scale_of(height);
     *x = BOX_X * k, *y = BOX_Y * k, *w = BOX_W * k, *h = BOX_H * k;
+    if (below > 0 && below + GAP > *y) *y = below + GAP;
 }
 
 static void match_palette(const uint8_t palette[768])
@@ -119,10 +121,10 @@ static void bar(const Box *b, int x, int percent, uint8_t colour)
 }
 
 const uint8_t *pedals_hud_compose(int on, const uint8_t *frame, int width, int height, const uint8_t palette[768],
-                                  const CarInputShown *in)
+                                  const CarInputShown *in, int below)
 {
     int x, y, w, h;
-    pedals_hud_rect(width, height, &x, &y, &w, &h);
+    pedals_hud_rect(width, height, below, &x, &y, &w, &h);
     if (!on || width < x + w || width > MAX_WIDTH || height < y + h || height > MAX_HEIGHT) return frame;
     match_palette(palette);
     if (frame != scratch) memcpy(scratch, frame, (size_t)width * (size_t)height);

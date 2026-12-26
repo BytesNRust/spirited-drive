@@ -7,8 +7,7 @@
 #include <string.h>
 
 enum {
-    MARGIN_X = 4, MARGIN_Y = 26,     /* the corner under the HUD's top row (checked in the captures) */
-    PAD = 4,                         /* the backing's edge round the text */
+    MARGIN_X = 4,
     MAX_WIDTH = 3456,                /* the widest frame the overlay draws on (Auto's 1152 at 1440 rows, 3x the 480) */
     MAX_HEIGHT = 1440
 };
@@ -59,12 +58,12 @@ const uint8_t *race_stats_compose(RaceStats *s, const uint8_t *frame, int width,
         const int w = text_small_width(t.line[i]);
         if (w > widest) widest = w;
     }
-    backing(scratch, width, height, MARGIN_X, MARGIN_Y, widest + 2 * PAD, RACE_STATS_LINES * line_h + 2 * PAD, s->dark);
+    backing(scratch, width, height, MARGIN_X, RACE_STATS_TOP, widest + 2 * RACE_STATS_PAD, race_stats_bottom(s, line_h) - RACE_STATS_TOP, s->dark);
     video_select_target(scratch, width, height);
     text_select(TEXT_CREAM);
     text_ramp(0);
     for (int i = 0; i < RACE_STATS_LINES; i++)
-        text_small_draw(t.line[i], MARGIN_X + PAD, MARGIN_Y + PAD + i * line_h);
+        text_small_draw(t.line[i], MARGIN_X + RACE_STATS_PAD, RACE_STATS_TOP + RACE_STATS_PAD + i * line_h);
     video_select_target(NULL, 0, 0);
     return scratch;
 }
