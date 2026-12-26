@@ -2,6 +2,7 @@
 
 #include "car_export.h"
 #include "formats/fsh.h"
+#include "formats/mod_check.h"
 #include "formats/png.h"
 #include "formats/qfs.h"
 #include "formats/shape_bank.h"
@@ -75,12 +76,10 @@ static const char *card_file(const char *stem)
 enum { CARD_W = 309, CARD_H = 166, BAND_Y = 147, BAND_LEVEL = 16 };
 
 /* the mark of the CD's photo in the PNG itself: it goes wherever the file does, whatever bytes a CD or a writer makes of the picture */
-#define CD_PHOTO_KEY "Source"
-#define CD_PHOTO_VALUE "Control Central card of the game's CD"
 
 int card_central_is_cd_photo(const uint8_t *png, size_t len)
 {
-    return png_has_text(png, len, CD_PHOTO_KEY, CD_PHOTO_VALUE);
+    return png_has_text(png, len, MOD_CD_PHOTO_KEY, MOD_CD_PHOTO_VALUE);
 }
 
 int card_central_car_png(const char *cd, const char *stem, uint8_t **png, size_t *len, char *why, size_t why_cap)
@@ -105,7 +104,7 @@ int card_central_car_png(const char *cd, const char *stem, uint8_t **png, size_t
         else memset(rgba + 4 * i, BAND_LEVEL, 3);
         rgba[4 * i + 3] = 255;
     }
-    ok = ok && png_write_rgba(rgba, CARD_W, CARD_H, png, len) == PNG_OK && png_add_text(png, len, CD_PHOTO_KEY, CD_PHOTO_VALUE) == PNG_OK;
+    ok = ok && png_write_rgba(rgba, CARD_W, CARD_H, png, len) == PNG_OK && png_add_text(png, len, MOD_CD_PHOTO_KEY, MOD_CD_PHOTO_VALUE) == PNG_OK;
     free(rgba);
     free(bank);
     return ok || fail(why, why_cap, "the car's card is not a picture the game reads");

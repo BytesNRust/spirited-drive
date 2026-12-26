@@ -24,6 +24,10 @@
 #include <stddef.h>
 #include <stdint.h>
 
+/* the PNG text chunk of a card.png that is the CD's own Control Central photo (editor/card_central.h): it is never shared */
+#define MOD_CD_PHOTO_KEY "Source"
+#define MOD_CD_PHOTO_VALUE "Control Central card of the game's CD"
+
 enum {
     MOD_TRACK_CARD_W = 208, MOD_TRACK_CARD_H = 127,   /* a track piece's card.png (the track slot of Control Central: added_card.h) */
     MOD_PREVIEW_W = 512,

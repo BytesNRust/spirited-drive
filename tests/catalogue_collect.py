@@ -7,6 +7,7 @@ usage: catalogue_collect.py TNFS CATALOGUE_INDEX
 Standard library only. Exit 0 when every case holds."""
 import os
 import shutil
+import struct
 import subprocess
 import sys
 import tempfile
@@ -35,6 +36,45 @@ def piece(workspace, kind, ident, name=None, card="author=Ann\nlicence=CC0-1.0\n
         z.writestr("mod.ini", "id=%s\nname=Piece %s\nversion=%s\n%s" % (ident, ident, version, card))
         for path, data in (files or {"readme.txt": "hi\n"}).items():
             z.writestr(path, data)
+
+
+def picture(width=309, height=166):
+    """A PNG's signature and IHDR: all the index reads of a picture"""
+    return b"\x89PNG\r\n\x1a\n" + struct.pack(">I4sII5sI", 13, b"IHDR", width, height, b"\x08\x06\0\0\0", 0)
+
+
+def pictures(root, run):
+    """A piece's picture goes beside the zips, is listed, and is uploaded to the piece's release"""
+    workspace, ready = os.path.join(root, "shown"), os.path.join(root, "shown-out")
+    thumbs, sheet = os.path.join(ready, "thumbs"), os.path.join(ready, "publish.txt")
+    piece(workspace, "cars", "seen", "seen-1.0.zip", files={"card.png": picture()})
+    piece(workspace, "tweaks", "unseen", "unseen-1.0.zip")
+
+    def go(*extra):
+        return run(*extra, folder=workspace, to=ready)
+
+    def read(name):
+        with open(os.path.join(ready, name)) as f:
+            return f.read()
+
+    code, text = go()
+    check(code == 0 and os.listdir(thumbs) == ["seen-1.0.png"], "a plain run keeps the pictures", text)
+    check(read("index.txt").count("thumb_url=") == 1 and "/seen-1.0/seen-1.0.png\n" in read("index.txt"), "and lists them", read("index.txt"))
+    with open(os.path.join(thumbs, "mine.png"), "w") as f:
+        f.write("mine")
+    code, text = go()
+    check(code != 0 and os.path.exists(os.path.join(thumbs, "mine.png")), "a file added to thumbs is left alone", text)
+
+    ready = os.path.join(root, "shown-publish")
+    thumbs = os.path.join(ready, "thumbs")
+    code, text = go("--for-publishing", "seen")
+    check(code == 0 and os.listdir(thumbs) == ["seen-1.0.png"], "publishing keeps the picture", text)
+    check("gh release upload seen-1.0 thumbs/seen-1.0.png --clobber" in read("publish.txt"), "and uploads it", read("publish.txt"))
+    code, text = go("--for-publishing", "unseen")
+    check(code == 0 and os.listdir(thumbs) == ["seen-1.0.png"] and "thumb_url=" in read("index.txt"), "it stays when another is added", text)
+    code, text = go("--withdraw", "seen", "a test")
+    check(code == 0 and os.listdir(thumbs) == [] and "thumb_url=" not in read("index.txt") and "thumbs/" not in read("publish.txt"),
+          "and leaves with its piece", text)
 
 
 def openssl():
@@ -289,6 +329,7 @@ def main(tnfs, index_tool):
         os.remove(os.path.join(out, "zips", "notes.txt"))
 
         publishing(root, workspace, run)
+        pictures(root, run)
 
         # nothing is written inside the game's repository
         inside = os.path.join(REPOSITORY, "build", "catalogue-collect-must-not-exist")

@@ -9,7 +9,7 @@
 
 #include <string.h>
 
-enum { PATH_CAP = 1100, THUMB_SIDE_MAX = 512, THUMB_SECONDS = 30 };
+enum { PATH_CAP = 1100, THUMB_SECONDS = 30 };
 
 void catalogue_run_init(CatalogueRun *r, const char *player)
 {
@@ -54,7 +54,7 @@ static int SDLCALL fetch_run(void *data)
     return 0;
 }
 
-/* a PNG no larger than THUMB_SIDE_MAX each way, said by its header before any decoding */
+/* a PNG no larger than CATALOGUE_THUMB_SIDE_MAX each way, said by its header before any decoding */
 static int thumb_fits(const char *path)
 {
     static const uint8_t HEAD[] = { 0x89, 'P', 'N', 'G', '\r', '\n', 0x1a, '\n', 0, 0, 0, 13, 'I', 'H', 'D', 'R' };
@@ -66,7 +66,7 @@ static int thumb_fits(const char *path)
     if (!read || memcmp(b, HEAD, sizeof HEAD) != 0) return 0;
     const uint32_t w = (uint32_t)b[16] << 24 | (uint32_t)b[17] << 16 | (uint32_t)b[18] << 8 | b[19];
     const uint32_t h = (uint32_t)b[20] << 24 | (uint32_t)b[21] << 16 | (uint32_t)b[22] << 8 | b[23];
-    return w >= 1 && w <= THUMB_SIDE_MAX && h >= 1 && h <= THUMB_SIDE_MAX;
+    return w >= 1 && w <= CATALOGUE_THUMB_SIDE_MAX && h >= 1 && h <= CATALOGUE_THUMB_SIDE_MAX;
 }
 
 /* <player>/catalogue.thumbs/<sha256>: one per picture, kept */

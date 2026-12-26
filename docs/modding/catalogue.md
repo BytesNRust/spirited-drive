@@ -68,10 +68,10 @@ sha256=abababababababababababababababababababababababababababababababab
 `tools/catalogue_index.c` (built with the game, target `catalogue_index`) writes it from a folder of zips:
 
 ```
-catalogue_index FOLDER https://github.com/<owner>/<repository>/releases/download/ --previous index.txt --out index.txt
+catalogue_index FOLDER https://github.com/<owner>/<repository>/releases/download/ --previous index.txt --out index.txt --thumbs thumbs
 ```
 
-Each entry's fields come from the zip's `mod.ini`, its `size` and `sha256` from the file, and its `url` is `<address><id>-<version>/<file name>`: publish each zip in the release of that tag. `--previous` gives the next `serial` and keeps the `[withdrawn]` sections (leave it out for the first index; add a new withdrawal by hand, before signing). A zip with no `author=` or no licence the catalogue takes, or one the game would refuse, is named and nothing is written. No thumbnail keys are written.
+Each entry's fields come from the zip's `mod.ini`, its `size` and `sha256` from the file, and its `url` is `<address><id>-<version>/<file name>`: publish each zip in the release of that tag. `--previous` gives the next `serial` and keeps the `[withdrawn]` sections (leave it out for the first index; add a new withdrawal by hand, before signing). A zip with no `author=` or no licence the catalogue takes, or one the game would refuse, is named and nothing is written. With `--thumbs DIR` (a folder that is there), each piece's picture is written as `DIR/<id>-<version>.png` and listed: publish it in the same release as the zip. The picture is the zip's `card.png`, else its `preview.png`, as a PNG of up to 256 KB and 512 pixels each way; New car's generic card and a photo from the CD are not used. A piece with neither has no thumbnail keys.
 
 ### From a Studio workspace
 

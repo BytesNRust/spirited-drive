@@ -1177,7 +1177,7 @@ if(NOT EMSCRIPTEN)
     add_executable(catalogue_index tools/catalogue_index.c)
     target_link_libraries(catalogue_index PRIVATE tnfs_tools tnfs_core)
     target_compile_options(catalogue_index PRIVATE ${TNFS_WARNINGS})
-    add_test(NAME catalogue_index_tool COMMAND sh ${CMAKE_SOURCE_DIR}/tests/catalogue_index_tool.sh $<TARGET_FILE:catalogue_index> ${CMAKE_COMMAND})
+    add_test(NAME catalogue_index_tool COMMAND sh ${CMAKE_SOURCE_DIR}/tests/catalogue_index_tool.sh $<TARGET_FILE:catalogue_index> ${CMAKE_COMMAND} $<TARGET_FILE:tnfs-studio>)
     find_package(Python3 COMPONENTS Interpreter)
     if(Python3_FOUND AND NOT WIN32)   # tools/catalogue_collect.py: the next index from a Studio workspace
         add_test(NAME catalogue_collect COMMAND ${Python3_EXECUTABLE} -B ${CMAKE_SOURCE_DIR}/tests/catalogue_collect.py $<TARGET_FILE:tnfs> $<TARGET_FILE:catalogue_index>)
