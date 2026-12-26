@@ -50,7 +50,7 @@ static int lay_out(int game, const char *raw, int number, const char *donor, Fil
         char base[4];
         snprintf(base, sizeof base, "%.*s", strncmp(donor, "TR", 2) == 0 ? 3 : 2, donor);   /* what the zip's patches start from (provenance.h) */
         const int len = snprintf(ini, sizeof ini,
-                                 "source=nfs%d\nbase=%s\nid=%s\nname=%s\nauthor=\ndescription=\nstem=%s\nkind=circuit\nsegments=1\nlaps=long\ntimes=day\nclamped=0\nring_gap_m=0\n",
+                                 "source=nfs%d\nbase=%s\nid=%s\nname=%s\nauthor=\ndescription=\nstem=%s\nkind=circuit\nsegments=1\nlaps=long\ntimes=day\nclamped=0\nring_gap_m=0\ntraffic=yes\npolice=yes\n",
                                  game, base, id, label, stem);
         ok = (len > 0 && len < (int)sizeof ini && fileset_add(out, "project.ini", (const uint8_t *)ini, (size_t)len) && fileset_move_prefixed(out, &piece, "piece/")) ||
              refuse(why, why_cap, "cannot lay the project out", "");

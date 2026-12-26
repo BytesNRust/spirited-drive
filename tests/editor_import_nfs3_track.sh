@@ -30,6 +30,9 @@ ls "$work/ws/tracks" | grep -q "making\|raw" && fail "a temporary folder was lef
 # the project opens as an imported track, and its zip builds
 HOME="$work/home" "$editor" "$project" --workspace "$work/ws" --game "$work/no-game" --user "$work/u" --cd "$original" --port-data "$port" --art-dir "$work/art" --frames 6 --steps status,zip-ask,zip-wait,zip-write >"$work/log" 2>&1 || fail "opening it: $(tail -5 "$work/log")"
 grep -q "built nfs3-trk002.zip" "$work/log" || fail "the zip does not build: $(tail -5 "$work/log")"
+for line in traffic=yes police=yes; do
+    unzip -p "$project/build/nfs3-trk002.zip" mod.ini | grep -qx "$line" || fail "the zip's card lacks $line: $(unzip -p "$project/build/nfs3-trk002.zip" mod.ini)"
+done
 unzip -l "$project/build/nfs3-trk002.zip" | grep -q "mod.ini" || fail "no zip with the track's card"
 
 # the second visit: the track is there, so ticking it does nothing

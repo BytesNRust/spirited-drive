@@ -39,6 +39,9 @@ HOME="$work/home" "$editor" --workspace "$work/ws2" --game "$work/no-game" --use
 # the project opens as an imported track, and its zip builds
 HOME="$work/home" "$editor" "$project" --workspace "$work/ws" --game "$work/no-game" --user "$work/u" --cd "$original" --port-data "$port" --art-dir "$work/art" --frames 6 --steps status,zip-ask,zip-wait,zip-write >"$work/log" 2>&1 || fail "opening it: $(tail -5 "$work/log")"
 grep -q "built nfs2-tr02.zip" "$work/log" || fail "the zip does not build: $(tail -5 "$work/log")"
+for line in traffic=yes police=yes; do
+    unzip -p "$project/build/nfs2-tr02.zip" mod.ini | grep -qx "$line" || fail "the zip's card lacks $line: $(unzip -p "$project/build/nfs2-tr02.zip" mod.ini)"
+done
 
 [ "$failures" = 0 ] && echo "editor_import_nfs2_track: ok"
 [ "$failures" = 0 ]
