@@ -450,6 +450,32 @@ static void test_alike(void)
     CHECK(!track_dress_alike(a, b) && !track_dress_alike(b, a));
 }
 
+/* a disc's ground picture of `size` pixels a side: `tone`, and `squares` squares a side lightened by `lift` in a checker */
+static void made_ground(uint8_t *rgba, int size, int squares, int tone, int lift)
+{
+    for (int y = 0; y < size; ++y)
+        for (int x = 0; x < size; ++x) {
+            const int v = tone + (squares != 0 && (x * squares / size + y * squares / size) % 2 != 0 ? lift : 0);
+            uint8_t *px = rgba + 4 * (y * size + x);
+            px[0] = px[1] = px[2] = (uint8_t)v;
+            px[3] = 255;
+        }
+}
+
+/* two asphalts share a painted picture; a start line's checker, whose mean is as dark, is another: its squares would show along the whole road */
+static void test_looks_alike(void)
+{
+    static uint8_t plain[64 * 64 * 4], other[64 * 64 * 4], checker[64 * 64 * 4], small[32 * 32 * 4];
+    made_ground(plain, 64, 0, 48, 0);
+    made_ground(other, 64, 64, 58, 6);   /* a lighter asphalt with a grain */
+    made_ground(checker, 64, 6, 52, 28);
+    made_ground(small, 32, 0, 50, 0);
+    CHECK(track_dress_looks_alike(plain, 64, 64, other, 64, 64));
+    CHECK(track_dress_looks_alike(plain, 64, 64, small, 32, 32));
+    CHECK(!track_dress_looks_alike(plain, 64, 64, checker, 64, 64));
+    CHECK(!track_dress_looks_alike(checker, 64, 64, plain, 64, 64));
+}
+
 /* a face's picture lies on its quad as a ground's does, so a guardrail's is often lying on its side: the fence wants the face's top at the picture's top */
 static void test_stand(void)
 {
@@ -491,6 +517,7 @@ int main(void)
     test_lay_smooth();
     test_stand();
     test_alike();
+    test_looks_alike();
     test_fences();
     test_tall_walls();
     test_tall_walls_run_on();
