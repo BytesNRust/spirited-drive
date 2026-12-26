@@ -52,6 +52,11 @@ mkdir -p "$work/blank/DATA/TRACKS/PARK" "$work/blank/DATA/GAMEART"
 "$maker" --disc "$work/blank" --no-lines
 "$studio" nfs3 track "$work/blank" park "$work/unlined" --data "$orig" >"$work/log" 2>&1 || fail "nfs3 track, no lines: $(cat "$work/log")"
 diff -r -q "$piece" "$work/unlined" >/dev/null && fail "the lines of the disc change nothing"
+# and the objects that stand beside it on their own
+mkdir -p "$work/open/DATA/TRACKS/PARK" "$work/open/DATA/GAMEART"
+"$maker" --disc "$work/open" --no-solids
+"$studio" nfs3 track "$work/open" park "$work/cleared" --data "$orig" >"$work/log" 2>&1 || fail "nfs3 track, no objects: $(cat "$work/log")"
+diff -r -q "$piece" "$work/cleared" >/dev/null && fail "the objects of the disc change nothing"
 "$studio" nfs3 track "$disc" SNOWY "$work/none" --data "$orig" >/dev/null 2>"$work/log" && fail "a track the disc lacks was accepted"
 grep -q SNOWY "$work/log" || fail "the refusal does not name the track: $(cat "$work/log")"
 [ -e "$work/none" ] && fail "a refused run left files"
