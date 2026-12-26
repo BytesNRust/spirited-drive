@@ -14,6 +14,8 @@ fail() {
     echo "FAIL: $*" >&2; failures=$((failures + 1))
     gate_msg="$*"; gate_msg=${gate_msg%%:*}
     echo "GATE-LOG: $(basename "$0" .sh) ${part:-}: $gate_msg"
+    [ ! -f "$work/log" ] || { grep -oE -e '--steps[: ][^(]*' "$work/log" | head -3; grep -oE '(SUMMARY: [A-Za-z]+Sanitizer: [a-z-]+|runtime error: .{0,80}|ImGui reported [0-9]+ errors?)' "$work/log" | head -3; } |
+        sed "s/^/GATE-LOG: $(basename "$0" .sh) ${part:-}: /"
 }
 
 cat > "$work/png_check.py" <<'PY'

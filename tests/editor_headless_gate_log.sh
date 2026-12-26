@@ -9,3 +9,9 @@ a second line of it"; fail "a paint did not change the Preview"' editor_headless
 want="GATE-LOG: editor_headless_car b: no word that card.png was made
 GATE-LOG: editor_headless_car b: a paint did not change the Preview"
 [ "$out" = "$want" ] || { echo "FAIL: the GATE-LOG lines are: $out" >&2; exit 1; }
+# with the failed run's log: the --steps word that gave up and a sanitizer's kind of error, never another line of it
+out=$(sh -c '. "$1"; printf "%s\n" "status: /home/someone/secret.zip" "--steps ui-click:tweak_open: no such widget drawn (see the log)" "SUMMARY: AddressSanitizer: heap-use-after-free /x/y.c:1" >"$work/log"; fail "Open: it did not"' editor_x.sh "$here/editor_headless_common.sh" 2>/dev/null)
+want="GATE-LOG: editor_x : Open
+GATE-LOG: editor_x : --steps ui-click:tweak_open: no such widget drawn 
+GATE-LOG: editor_x : SUMMARY: AddressSanitizer: heap-use-after-free"
+[ "$out" = "$want" ] || { echo "FAIL: the GATE-LOG lines with a log are: $out" >&2; exit 1; }
