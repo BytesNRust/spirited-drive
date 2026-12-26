@@ -18,10 +18,15 @@ int wide_dash_screen(const uint8_t *fsh, size_t len, uint8_t *rgba, ExchangeErro
  * frame's place, clear where the screen is see-through and all around it. 0 with the reason in `err`. */
 int wide_dash_template(const uint8_t *fsh, size_t len, uint8_t **png, size_t *png_len, ExchangeError *err);
 
+/* The mirror's box of the bank `fsh` (the dash's points 0 and 1) with the housing round it, x0, y0, x1, y1 in the frame: what the
+ * wide view takes from the screen when it moves the mirror. 0 with none. */
+int wide_dash_mirror_box(const uint8_t *fsh, size_t len, int box[4]);
+
 /* The finished picture `png` as the game's art (`*out`, malloc'd): a picture with no clear pixel has its flat green made glass;
  * the frame's place is blanked but for the join at its sides and top (the game shows the car's own screen there); no clear pixel
- * keeps a colour. `mirror` gets the art's `.txt` line for the rear view mirror, "" when the picture has no green glass there.
+ * keeps a colour. `behind` (x0, y0, x1, y1 in the 640 x 480 frame, or NULL) is a part of the frame's place the picture keeps as
+ * it is: what shows where the wide view takes the mirror from. `mirror` gets the art's `.txt` line for the rear view mirror, "" when the picture has no green glass there.
  * 0 with the reason in `err`: not a PNG, or not 1344 x 576. */
-int wide_dash_apply(const uint8_t *png, size_t len, uint8_t **out, size_t *out_len, char mirror[40], ExchangeError *err);
+int wide_dash_apply(const uint8_t *png, size_t len, const int behind[4], uint8_t **out, size_t *out_len, char mirror[40], ExchangeError *err);
 
 #endif

@@ -717,6 +717,33 @@ static int read_dash(const char *path, const char *code, HsDials dials, Nfs3Dash
     return ok;
 }
 
+/* beside a High Stakes picture: its cabin has no roof of its own where the mirror was (the game draws the mirror elsewhere in a wide
+ * view), so applying it keeps the picture there. A .txt already there keeps its lines. */
+static int art_keeps_behind_mirror(const char *art, const char *stem, ExchangeError *err)
+{
+    static const char line[] = "behind_mirror=keep\n";
+    char path[1400];
+    snprintf(path, sizeof path, "%s/%s.txt", art, stem);
+    size_t len = 0;
+    uint8_t *old = fsio_exists(path) ? fsio_read_file(path, &len, err) : NULL;
+    if (old == NULL && fsio_exists(path)) return 0;
+    char *text = malloc(len + sizeof line + 1);
+    int ok = text != NULL;
+    if (!ok) exchange_fail(err, "out of memory");
+    else {
+        if (len > 0) memcpy(text, old, len);
+        text[len] = '\0';
+        if (strstr(text, "behind_mirror=") == NULL) {
+            const size_t gap = len > 0 && text[len - 1] != '\n';
+            if (gap) text[len] = '\n';
+            memcpy(text + len + gap, line, sizeof line - 1);
+            ok = fsio_write_file(path, (const uint8_t *)text, len + gap + sizeof line - 1, 1, err);
+        }
+    }
+    free(old), free(text);
+    return ok;
+}
+
 /* `nfs3 dash`: the piece's own cockpit, the car's dashboard with what it lacks taken from the piece's dash_from's */
 static int dash_command(int argc, char **argv, ExchangeError *err)
 {
@@ -749,6 +776,7 @@ static int dash_command(int argc, char **argv, ExchangeError *err)
         ok = disc_card_set(piece, "speed_digits", at, err);
     }
     if (ok && art != NULL) ok = dash_art_write(art, stem, nfs3_dash_template(&dash), NFS3_ART_W, NFS3_ART_H, err);
+    if (ok && art != NULL && dash.mirror_frame) ok = art_keeps_behind_mirror(art, stem, err);
     nfs3_dash_free(&dash);
     return ok;
 }

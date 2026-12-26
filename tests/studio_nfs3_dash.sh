@@ -28,6 +28,7 @@ done
 [ "$(head -c 4 "$piece/SIMDATA/DASH/NDASHDH.FSH")" = SHPI ] || fail "not a picture bank"
 cmp -s "$piece/SIMDATA/DASH/NDASHDH.FSH" "$piece/SIMDATA/GDASH/NDASHDH.FSH" && fail "the two units' marks are the same"
 [ "$(head -c 24 "$work/art/NDASH.png" | od -An -tx1 -j16 | tr -d ' \n')" = 0000054000000240 ] || fail "no 1344 x 576 picture to paint on"
+[ ! -e "$work/art/NDASH.txt" ] || fail "a painted cabin keeps its picture behind the mirror"
 "$studio" validate "$piece" > "$work/out" 2>&1 || true
 grep -q 'files checked' "$work/out" || fail "validate did not run"
 if grep -q 'PIECE.DASH' "$work/out"; then fail "the game would refuse the cockpit"; fi
@@ -39,6 +40,7 @@ dash "$disc" F355 "$piece" --force || fail "--force failed"
 dash "$work/hsdash" bmw5 "$piece" --force --art "$work/hsart" || fail "no cockpit was made of a High Stakes cabin"
 [ -s "$piece/SIMDATA/GDASH/NDASHDH.FSH" ] || fail "no High Stakes cockpit"
 [ "$(head -c 24 "$work/hsart/NDASH.png" | od -An -tx1 -j16 | tr -d ' \n')" = 0000054000000240 ] || fail "no wide picture of the cabin"
+grep -qx 'behind_mirror=keep' "$work/hsart/NDASH.txt" || fail "a High Stakes cabin's picture is not kept behind the mirror"
 "$studio" validate "$piece" > "$work/out" 2>&1 || true
 grep -q 'files checked' "$work/out" || fail "validate did not run"
 if grep -q 'PIECE.DASH' "$work/out"; then fail "the game would refuse the High Stakes cockpit"; fi

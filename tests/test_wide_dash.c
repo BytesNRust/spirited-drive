@@ -66,7 +66,7 @@ static void test_apply_generated(void)
     CHECK_EQ_INT(png_write_rgba(rgba, WIDE_DASH_W, WIDE_DASH_H, &png, &png_len), PNG_OK);
     char mirror[40] = "unset";
     ExchangeError err = { { 0 } };
-    CHECK_EQ_INT(wide_dash_apply(png, png_len, &out, &out_len, mirror, &err), 1);
+    CHECK_EQ_INT(wide_dash_apply(png, png_len, NULL, &out, &out_len, mirror, &err), 1);
     CHECK(strcmp(mirror, "mirror=960 100 180\n") == 0);
     PngImage image = { 0 };
     CHECK_EQ_INT(png_read(out, out_len, &image), PNG_OK);
@@ -98,7 +98,7 @@ static void test_apply_finished(void)
     CHECK_EQ_INT(png_write_rgba(rgba, WIDE_DASH_W, WIDE_DASH_H, &png, &png_len), PNG_OK);
     char mirror[40] = "unset";
     ExchangeError err = { { 0 } };
-    CHECK_EQ_INT(wide_dash_apply(png, png_len, &out, &out_len, mirror, &err), 1);
+    CHECK_EQ_INT(wide_dash_apply(png, png_len, NULL, &out, &out_len, mirror, &err), 1);
     CHECK(mirror[0] == '\0');
     PngImage image = { 0 };
     CHECK_EQ_INT(png_read(out, out_len, &image), PNG_OK);
@@ -111,6 +111,63 @@ static void test_apply_finished(void)
     free(rgba), free(png), free(out);
 }
 
+/* a dull red picture with nothing clear and no green */
+static uint8_t *red_picture(size_t *len)
+{
+    uint8_t *rgba = malloc((size_t)WIDE_DASH_W * WIDE_DASH_H * 4), *png = NULL;
+    if (rgba == NULL) return NULL;
+    for (int y = 0; y < WIDE_DASH_H; y++)
+        for (int x = 0; x < WIDE_DASH_W; x++) put(rgba, x, y, 100, 30, 30, 255);
+    CHECK_EQ_INT(png_write_rgba(rgba, WIDE_DASH_W, WIDE_DASH_H, &png, len), PNG_OK);
+    free(rgba);
+    return png;
+}
+
+/* the bank's mirror box, with the housing drawn round it */
+static void test_mirror_box(void)
+{
+    size_t len = 0;
+    uint8_t *bank = donor_bank(&len);
+    int box[4] = { 0 };
+    CHECK_EQ_INT(wide_dash_mirror_box(bank, len, box), 1);       /* its points 0 and 1: (10, 20) and (11, 20) */
+    CHECK_EQ_INT(box[0], 4);
+    CHECK_EQ_INT(box[1], 14);
+    CHECK_EQ_INT(box[2], 17);
+    CHECK_EQ_INT(box[3], 26);
+    CHECK_EQ_INT(wide_dash_mirror_box((const uint8_t *)"nonsense", 8, box), 0);
+    free(bank);
+}
+
+/* the picture is kept behind the mirror when asked, and nowhere else does anything change */
+static void test_apply_behind_mirror(void)
+{
+    size_t len = 0, plain_len = 0, kept_len = 0;
+    uint8_t *png = red_picture(&len), *plain = NULL, *kept = NULL;
+    const int behind[4] = { 535, 48, 640, 103 };
+    char mirror[40];
+    ExchangeError err = { { 0 } };
+    CHECK_EQ_INT(wide_dash_apply(png, len, NULL, &plain, &plain_len, mirror, &err), 1);
+    CHECK_EQ_INT(wide_dash_apply(png, len, behind, &kept, &kept_len, mirror, &err), 1);
+    PngImage a = { 0 }, b = { 0 };
+    CHECK_EQ_INT(png_read(plain, plain_len, &a), PNG_OK);
+    CHECK_EQ_INT(png_read(kept, kept_len, &b), PNG_OK);
+    if (a.pixels != NULL && b.pixels != NULL && !a.indexed && !b.indexed) {
+        CHECK_EQ_INT(at(&a, WIDE_DASH_X + 560, WIDE_DASH_Y + 80)[3], 0);
+        CHECK_EQ_INT(at(&b, WIDE_DASH_X + 560, WIDE_DASH_Y + 80)[3], 255);
+        CHECK_EQ_INT(at(&b, WIDE_DASH_X + 560, WIDE_DASH_Y + 80)[0], 100);
+        int outside = 0;
+        for (int y = 0; y < WIDE_DASH_H; y++)
+            for (int x = 0; x < WIDE_DASH_W; x++) {
+                const int fx = x - WIDE_DASH_X, fy = y - WIDE_DASH_Y;
+                if (fx >= behind[0] && fx < behind[2] && fy >= behind[1] && fy < behind[3]) continue;
+                outside += memcmp(at(&a, x, y), at(&b, x, y), 4) != 0;
+            }
+        CHECK_EQ_INT(outside, 0);
+    }
+    png_free(a.pixels), png_free(b.pixels);
+    free(png), free(plain), free(kept);
+}
+
 static void test_apply_refused(void)
 {
     uint8_t small[4 * 4 * 3] = { 0 }, *png = NULL, *out = NULL;
@@ -118,9 +175,9 @@ static void test_apply_refused(void)
     char mirror[40];
     ExchangeError err = { { 0 } };
     CHECK_EQ_INT(png_write_rgba(small, 4, 3, &png, &png_len), PNG_OK);
-    CHECK_EQ_INT(wide_dash_apply(png, png_len, &out, &out_len, mirror, &err), 0);
+    CHECK_EQ_INT(wide_dash_apply(png, png_len, NULL, &out, &out_len, mirror, &err), 0);
     CHECK(strcmp(err.message, "the picture is 4 x 3: a wide dashboard picture is 1344 x 576") == 0);
-    CHECK_EQ_INT(wide_dash_apply((const uint8_t *)"nonsense", 8, &out, &out_len, mirror, &err), 0);
+    CHECK_EQ_INT(wide_dash_apply((const uint8_t *)"nonsense", 8, NULL, &out, &out_len, mirror, &err), 0);
     CHECK(strcmp(err.message, "the picture is not a PNG") == 0);
     free(png);
 }
@@ -150,16 +207,46 @@ static int write_fixtures(const char *dir)
              && save(dir, "picture.png", png, len);
     free(png), png = NULL;
     ok = ok && png_write_rgba(small, 4, 3, &png, &len) == PNG_OK && save(dir, "small.png", png, len);
+    free(png), png = NULL;
+    /* the same bank with its mirror where a car has it, and a picture with no green */
+    size_t at_points = 0;
+    for (size_t i = 0; ok && i + 24 < bank_len && at_points == 0; i++)
+        if (bank[i] == 0x7c && bank[i + 4] == 10 && bank[i + 8] == 10 && bank[i + 12] == 20) at_points = i;
+    if ((ok = ok && at_points != 0) != 0) {
+        const int box[4] = { 541, 54, 640, 97 };
+        for (int i = 0; i < 4; i++)
+            for (int b = 0; b < 4; b++) bank[at_points + 8 + 4 * (size_t)i + (size_t)b] = (uint8_t)(box[i] >> 8 * b);
+        png = red_picture(&len);
+        ok = png != NULL && save(dir, "mirrorbank.FSH", bank, bank_len) && save(dir, "red.png", png, len);
+    }
     free(png), free(rgba), free(bank);
     return ok ? 0 : 1;
 }
 
+/* the alpha of a picture at (x, y), on stdout */
+static int alpha_of(const char *path, int x, int y)
+{
+    static uint8_t data[1 << 23];
+    FILE *file = fopen(path, "rb");
+    if (file == NULL) return 1;
+    const size_t len = fread(data, 1, sizeof data, file);
+    fclose(file);
+    PngImage image = { 0 };
+    if (png_read(data, len, &image) != PNG_OK || image.indexed) return 1;
+    printf("%d\n", at(&image, x, y)[3]);
+    png_free(image.pixels);
+    return 0;
+}
+
 int main(int argc, char **argv)
 {
+    if (argc == 5 && strcmp(argv[1], "alpha") == 0) return alpha_of(argv[2], atoi(argv[3]), atoi(argv[4]));
     if (argc == 3 && strcmp(argv[1], "write") == 0) return write_fixtures(argv[2]);
     test_template();
     test_apply_generated();
     test_apply_finished();
     test_apply_refused();
+    test_mirror_box();
+    test_apply_behind_mirror();
     return TEST_REPORT();
 }
