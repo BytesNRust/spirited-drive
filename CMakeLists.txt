@@ -1001,6 +1001,7 @@ add_executable(tnfs
     game/viewer/light_edit.c
     game/viewer/race_stats.c
     game/viewer/race_stats_draw.c
+    game/viewer/pedals_hud.c
     game/viewer/wrong_way_draw.c
     game/viewer/draw_rands.c
     game/viewer/drive_slide.c
@@ -3154,6 +3155,11 @@ foreach(name wheel_forces spikes replay_fine fine_queue fine_steer added_gallery
     target_link_libraries(test_race_stats PRIVATE tnfs_game)
     target_compile_options(test_race_stats PRIVATE ${TNFS_WARNINGS})
     add_test(NAME race_stats COMMAND test_race_stats)
+    add_executable(test_pedals_hud tests/test_pedals_hud.c game/viewer/pedals_hud.c)
+    target_include_directories(test_pedals_hud PRIVATE game . core)
+    target_link_libraries(test_pedals_hud PRIVATE tnfs_game)
+    target_compile_options(test_pedals_hud PRIVATE ${TNFS_WARNINGS})
+    add_test(NAME pedals_hud COMMAND test_pedals_hud)
     add_executable(test_drive_clock tests/test_drive_clock.c)
     target_include_directories(test_drive_clock PRIVATE game .)
     target_link_libraries(test_drive_clock PRIVATE tnfs_game)
@@ -4627,6 +4633,8 @@ if(NOT EMSCRIPTEN)
         set_tests_properties(map_hide_frame PROPERTIES TIMEOUT 300)
         add_test(NAME tach_key_shot COMMAND sh ${CMAKE_SOURCE_DIR}/tests/tach_key_shot.sh $<TARGET_FILE:tnfs> ${CMAKE_SOURCE_DIR} ${CMAKE_BINARY_DIR}/tach_key_shot)   # Restomod's T hides and shows the chase view's rev counter
         set_tests_properties(tach_key_shot PROPERTIES TIMEOUT 300)
+        add_test(NAME pedals_hud_shot COMMAND sh ${CMAKE_SOURCE_DIR}/tests/pedals_hud_shot.sh $<TARGET_FILE:tnfs> ${CMAKE_SOURCE_DIR} ${CMAKE_BINARY_DIR}/pedals_hud_shot)   # pedals_hud: the race's pedals and wheel readout, Restomod's only
+        set_tests_properties(pedals_hud_shot PROPERTIES TIMEOUT 300)
         add_test(NAME warrior_mirror_hires COMMAND sh ${CMAKE_SOURCE_DIR}/tests/warrior_mirror_hires.sh $<TARGET_FILE:tnfs> ${CMAKE_SOURCE_DIR} ${CMAKE_BINARY_DIR}/warrior_mirror_hires)   # the Warrior's dash mirror at the render scale, not the 640 picture doubled (issue 57)
         set_tests_properties(warrior_mirror_hires PROPERTIES TIMEOUT 300)
         if(TARGET test_editor_light_compare)

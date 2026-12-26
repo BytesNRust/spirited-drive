@@ -24,6 +24,7 @@
 #include "viewer/drive_interp.h"
 #include "viewer/drive_ghost.h"
 #include "viewer/race_stats.h"
+#include "viewer/pedals_hud.h"
 #include "viewer/light_edit.h"
 #include "game/viewer/wrong_way_draw.h"
 #include "game/viewer/map_disc.h"
@@ -47,6 +48,7 @@ static int light_edit_started;         /* a headless run's screenshot starts the
 static LightEdit light_edit;          /* port (light_edit): the live light editor (light_edit.h) */
 static RaceStats race_stats;          /* port: F12's overlay, its figures and its switch (race_stats.h) */
 static WrongWay wrong_way;            /* port (wrong_way): the player's wrong-way warning (wrong_way.h) */
+static int pedals_hud_on = -1;        /* port (pedals_hud, Restomod): the pedals and wheel readout, as the race started; -1 not read (a headless screenshot) */
 
 
 /* 004c5360 asked for by F3 (004381f8) or the menu's Esc (004557f4): the frame's detail step takes it */
@@ -458,6 +460,16 @@ static int lit_colour_palettes(const uint8_t *palette, uint8_t out[PLATFORM_LIT_
 }
 
 /* port: the baked light's time of day tints the 3D's pixels only (drive_light.h), the picture as the window shows it */
+/* port (pedals_hud): what the input word gives the player's car, over the frame; a replay has no hands on it */
+static const uint8_t *pedals_readout(const uint8_t *shown, int width, int height, const uint8_t *palette)
+{
+    const RaceState *race = &drive_sim.race;
+    if (pedals_hud_on < 0) pedals_hud_on = port_extras_load().pedals_hud;
+    if (!pedals_hud_on || race->replay != 0 || drive_hud.police.screen != NULL || drive_wide_no_hud()) return shown;
+    const CarInputShown given = car_input_shown(race, race->player);
+    return pedals_hud_compose(1, shown, width, height, palette, &given);
+}
+
 /* port (#417): the circle behind the clear map where this frame's map is (map_disc.h); NULL when the frame shows none */
 static const PlatformOverlay *map_backdrop(void)
 {
@@ -474,6 +486,7 @@ void drive_compose_image(const uint8_t *shown, int width, const uint8_t *palette
         if (!light_edit_started) light_edit_start(&light_edit, light_edit_wanted()), light_edit_started = 1;
         shown = light_edit_compose(&light_edit, shown, width, height, palette, followed != NULL ? (uint32_t)followed->node : 0);
     }
+    shown = pedals_readout(shown, width, height, palette);
     shown = wrong_way_compose(&wrong_way, shown, width, height, palette, resource_german());   /* port (wrong_way) */
     light_dash_node();   /* the dash's ratio before the mask is asked for (drive_light_needs_split) */
     *out = (ViewerImage){ .pixels = shown, .rgb = palette, .width = width, .height = height, .overlay = map_backdrop() };
@@ -532,6 +545,7 @@ void present_drive(const Track *t, uint8_t *pixels)
                                  .segments = ported_view_draw_segments(), .modern = ported_view_modern(),
                                  .filter = ported_view_filter_on(), .fog = ported_view_fog_on() };
     shown = race_stats_compose(&race_stats, shown, width, drive_output_height(), t->art.palette, &view);
+    shown = pedals_readout(shown, width, drive_output_height(), t->art.palette);
     shown = wrong_way_compose(&wrong_way, shown, width, drive_output_height(), t->art.palette, resource_german());   /* port (wrong_way) */
     {   /* port (light_edit) */
         const Car *followed = drive_sim.race.cars[race_slot(drive_sim.race.player)];
@@ -693,6 +707,7 @@ int drive_window(const Track *t, uint8_t *pixels)
     if (clock_rate() > 1u) port_log("clock: rate %u (TNFS_CLOCK_RATE)\n", clock_rate());
     light_edit_start(&light_edit, light_edit_wanted()), light_edit_started = 1;   /* port (light_edit) */
     race_stats_start(&race_stats, port_extras_race_on(RACE_SWITCH_STATS));  /* port: the overlay as the mode's file has it */
+    pedals_hud_on = port_extras_load().pedals_hud;
     wrong_way = (WrongWay){ 0 };   /* port (wrong_way): a new race starts with no warning */
     memset(&drive_interp, 0, sizeof drive_interp);
     drive_interp.on = 1;

@@ -71,6 +71,7 @@ typedef struct {
                          * colour badges); Customize Spirited Drive's Card badges. On. Last, after update_check. */
     int pad_keyboard;   /* 0/1: the on-screen keyboard (the name box's, the chat's, the address boxes') opens when the last input was a pad's; Customize Spirited Drive's
                          * On-screen keyboard. On. Off: no keyboard shows, the typed keys and the pad's menu-button fallback work as before. Last, after card_badges. */
+    int pedals_hud;     /* 0/1: the race shows what the game gets from the pedals and the wheel (pedals_hud.h). Off; Restomod's own. */
     int paint_shine;    /* PAINT_SHINE_*: Customize Spirited Drive's Body shine, the envmap's strength on the cars' paint (body_shine 4); glass and lamps as they are.
                          * Restomod's own, Off in the other modes. Full. Last, after pad_keyboard. */
     int no_police;      /* 0/1: the head-to-head without its police car (race_field_settings). Restomod's own. Last, after paint_shine. */

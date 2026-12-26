@@ -158,7 +158,7 @@ static void test_every_screen_shows_its_rows(void)
     const char *const LABELS[EXTRAS_ROWS] = {
         "Explode mode", "Nitro mode", "Turbo mode", "No tumble", "Warrior Player Car", "Lunar Gravity", "Warrior Rival Car", "Lunar Springs Track",
         "Unlock Level", "Car Colours", "Body shine", "Particle effects", "Speed units", "No driving assists", "Bumper view mirror", "Exterior views police radar", "Police radar beep",
-        "Replay cameras in race mode", "Rival car markers", "3D render stats", "Right panel", "Rev counter", "360 Camera", "Ghost car", "Difficulty", "Traffic", "Police", "Police car",
+        "Replay cameras in race mode", "Rival car markers", "3D render stats", "Right panel", "Rev counter", "Pedals and wheel", "360 Camera", "Ghost car", "Difficulty", "Traffic", "Police", "Police car",
         "Start Screen", "Intro video", "Card badges (track, car)", "On-screen keyboard", "Open the log folder", "Star us on GitHub",
         "Restore profile defaults", "Statistics", "New usage ID" };
     int seen[EXTRAS_ROWS] = { 0 };
@@ -261,8 +261,8 @@ static void test_particle_effects_row_toggles_and_saves(void)
 /* #417: "Right panel" goes Map / Clear map, "Rev counter" Dial / Hidden on the Race screen, and Done saves them */
 static void test_right_panel_and_rev_counter_rows(void)
 {
-    static const struct { int row; const char *label, *word; } CASES[] = { { ROW_DASH_BOX, "Right panel", "Clear map" }, { ROW_TACH, "Rev counter", "Hidden" } };
-    for (int c = 0; c < 2; c++) {
+    static const struct { int row; const char *label, *word; } CASES[] = { { ROW_DASH_BOX, "Right panel", "Clear map" }, { ROW_TACH, "Rev counter", "Hidden" }, { ROW_PEDALS, "Pedals and wheel", "On" } };
+    for (int c = 0; c < 3; c++) {
         Rig r;
         int keys[48] = {0};
         int n = keys_to_row(keys, CASES[c].row);
@@ -273,6 +273,7 @@ static void test_right_panel_and_rev_counter_rows(void)
         run(&r, keys, n);
         CHECK_EQ_INT(r.fake.saved.dash_box, c == 0 ? DASH_BOX_CLEAR : DASH_BOX_MAP);
         CHECK_EQ_INT(r.fake.saved.tach, c == 1 ? TACH_HIDDEN : TACH_DIAL);
+        CHECK_EQ_INT(r.fake.saved.pedals_hud, c == 2);
         CHECK(shown(&r.fake, CASES[c].label));
         CHECK(shown(&r.fake, CASES[c].word));
     }
@@ -1221,7 +1222,7 @@ static void test_the_hub_rows_have_summaries(void)
     CHECK(shown(&r.fake, "No cheats on"));
     CHECK(shown(&r.fake, "Level 0"));
     CHECK(shown(&r.fake, "mph, Original"));
-    CHECK(shown(&r.fake, "2 of 7 on"));   /* the rival markers and the radar's beep are on from the start */
+    CHECK(shown(&r.fake, "2 of 8 on"));   /* the rival markers and the radar's beep are on from the start */
     CHECK(!shown(&r.fake, "Updates"));   /* Miscellaneous says nothing: its triangle alone */
     Rig off;
     setup(&off);
@@ -1244,7 +1245,7 @@ static void test_the_hub_rows_have_summaries(void)
     CHECK(shown(&on.fake, "3 cheats on"));   /* the Warrior is the level's from 1 */
     CHECK(shown(&on.fake, "Level 2"));
     CHECK(shown(&on.fake, "km/h, Hard"));
-    CHECK(shown(&on.fake, "3 of 7 on"));
+    CHECK(shown(&on.fake, "3 of 8 on"));
     CHECK(!shown(&on.fake, "Usage data"));
 
     Rig one;

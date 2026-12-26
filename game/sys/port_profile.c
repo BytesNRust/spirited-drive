@@ -228,6 +228,7 @@ PortExtras port_profile_extras(Profile p, PortExtras e)
     e.paint_shine = p == PROFILE_RESTOMOD ? PAINT_SHINE_SOFT : PAINT_SHINE_OFF;   /* no body shine to set in Stock and Restored */
     e.unlock_level = p == PROFILE_RESTOMOD ? 2 : 0;   /* Restomod's own level (unlock_level.h); the others read config.dat's */
     e.movies_wide = t->movies_wide, e.extra_liveries = t->extra_liveries, e.rally_gravel = t->rally_gravel;
+    e.pedals_hud = 0;   /* Restomod's own, Off */
     e.bumper_mirror = t->bumper_mirror, e.bumper_radar = t->bumper_radar, e.follow_camera = t->follow_camera;
     return e;
 }

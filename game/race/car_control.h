@@ -10,6 +10,14 @@
 /* 00401400: the controller 00509dd4 index 1. */
 void car_player_control(Car *car, const CarSpecs *specs, RaceState *race);
 
+/* port (pedals_hud): what the game gets from a player's controls this tick, as car_player_control reads the input word: the pedals
+ * 0..100 and the steering -100 (full left) .. 100. */
+typedef struct {
+    int gas, brake, steer;
+} CarInputShown;
+
+CarInputShown car_input_shown(const RaceState *race, int player);
+
 /* 00440afc: 1 before the start, 2 past the finish, else 0. Before the
  * start of a stage it keeps the car past z 0x120000. */
 int car_race_window(Car *car, RaceState *race);
