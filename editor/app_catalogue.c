@@ -59,6 +59,7 @@ int app_catalogue_ask(App *a)
     snprintf(c->description, sizeof c->description, "%s", info.description);
     c->note[0] = '\0';
     c->pending = 0;
+    c->asking = 0;   /* a Send before a Cancel is forgotten: only the button sends */
     c->open = 1;
     return 1;
 }
