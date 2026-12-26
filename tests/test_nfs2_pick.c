@@ -2,6 +2,7 @@
 #include <math.h>
 #include "formats/nfs2_pick.h"
 #include "test.h"
+#include <math.h>
 #include <stdlib.h>
 #include <string.h>
 
@@ -363,7 +364,7 @@ static void test_a_long_piece_beside_the_road_is_cut_into_stretches(void)
     Nfs2Objects o = town_of(shape, 3, at, 3);
     ExchangeError err = {{0}};
     CHECK(nfs2_stretch(&o, (const double (*)[3])along, 16, &err));
-    CHECK_EQ_INT(o.placement_count, 5);   /* the wall in three; the far house and the lone board (a flat picture) as they were */
+    CHECK_EQ_INT(o.placement_count, 4);   /* the wall in two; the far house and the lone board (a flat picture) as they were */
     int panels = 0, far_end = 0;
     for (int i = 0; i < o.placement_count; ++i) {
         const Nfs2Placement *p = &o.placements[i];
@@ -373,6 +374,13 @@ static void test_a_long_piece_beside_the_road_is_cut_into_stretches(void)
             continue;
         }
         panels += s->polygon_count;
+        double rear = 1e9;
+        for (int k = 0; k < s->vertex_count; ++k)
+            if (p->position[2] + s->vertices[k][2] < rear) rear = p->position[2] + s->vertices[k][2];
+        /* a panel stays while the camera is in its own segment (four rows, 20 m): its piece is not filed
+           under an earlier one because of a panel that starts there */
+        for (int k = 0; k < s->polygon_count; ++k)
+            CHECK_EQ_INT((int)(5.0 * (s->polygons[k].texture - 80)) / 20, (int)rear / 20);
         CHECK(p->position[2] == along[p->anchor - 1][2]);   /* its place is the far end: it stays while any of it is ahead */
         for (int k = 0; k < s->polygon_count; ++k) {
             const float *v = s->vertices[s->polygons[k].vertex[0]];
@@ -382,14 +390,42 @@ static void test_a_long_piece_beside_the_road_is_cut_into_stretches(void)
         if (p->anchor == 9) far_end = s->polygon_count;
     }
     CHECK_EQ_INT(panels, 8);
-    CHECK_EQ_INT(far_end, 1);
+    CHECK_EQ_INT(far_end, 4);
     /* a lone upright panel of a stretch is a wall, not a picture that turns to the road */
     Nfs2Pick pick;
     CHECK(nfs2_pick(&o, (const double (*)[3])along, 16, 8, 1, &pick, &err));
     int models = 0;
     for (int i = 0; i < pick.kind_count; ++i) models += !pick.kinds[i].billboard;
-    CHECK_EQ_INT(models, 4);
+    CHECK_EQ_INT(models, 3);
     nfs2_pick_free(&pick);
+    nfs2_objects_free(&o);
+}
+
+/* a circuit of 16 rows: a wall over the line goes with the lap's last stretch, not with the first one, whose place it would drag to the lap's end */
+static void test_a_wall_over_the_line_stays_with_the_last_stretch(void)
+{
+    double ring[16][3] = { { 0 } };
+    for (int i = 0; i < 16; ++i) ring[i][0] = 40 * cos(i * 0.3926990817), ring[i][2] = 40 * sin(i * 0.3926990817);
+    const int rows[2][4] = { { 15, 0, 0, 15 }, { 1, 2, 2, 1 } };   /* over the line; in the first stretch */
+    Nfs2Shape shape[1] = { { 0 } };
+    shape[0].vertex_count = 8, shape[0].polygon_count = 2;
+    shape[0].vertices = malloc(8 * sizeof *shape[0].vertices);
+    shape[0].polygons = malloc(2 * sizeof *shape[0].polygons);
+    for (int i = 0; i < 2; ++i) {
+        for (int k = 0; k < 4; ++k) {
+            float *v = shape[0].vertices[4 * i + k];
+            v[0] = (float)ring[rows[i][k]][0], v[1] = k > 1 ? 3.0f : 0.0f, v[2] = (float)ring[rows[i][k]][2];
+        }
+        const uint16_t v = (uint16_t)(4 * i);
+        shape[0].polygons[i] = (Nfs2Polygon){ 90, NFS2_NO_BACK, { v, (uint16_t)(v + 1), (uint16_t)(v + 2), (uint16_t)(v + 3) }, 0 };
+    }
+    const Nfs2Placement at[] = { { { 0, 0, 0 }, 0, 0 } };
+    Nfs2Objects o = town_of(shape, 1, at, 1);
+    ExchangeError err = {{0}};
+    CHECK(nfs2_stretch(&o, (const double (*)[3])ring, 16, &err));
+    CHECK_EQ_INT(o.placement_count, 2);
+    for (int i = 0; i < o.placement_count; ++i) CHECK(o.placements[i].anchor <= 4 || o.placements[i].anchor > 12);
+    CHECK(o.placement_count == 2 && (o.placements[0].anchor <= 4) != (o.placements[1].anchor <= 4));
     nfs2_objects_free(&o);
 }
 
@@ -399,6 +435,7 @@ int main(void)
     test_a_fence_is_joined_to_nothing();
     test_a_long_fence_is_cut_into_short_pieces();
     test_a_long_piece_beside_the_road_is_cut_into_stretches();
+    test_a_wall_over_the_line_stays_with_the_last_stretch();
     test_neighbouring_pieces_are_one_model();
     test_joined_pieces_keep_within_a_model();
     test_backs_count_as_faces();

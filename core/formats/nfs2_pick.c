@@ -484,30 +484,35 @@ int nfs2_split_fences(Nfs2Objects *o, ExchangeError *err)
     return 1;
 }
 
-/* the road point each of the shape's polygons is last seen from, into `far`; 0 when no vertex stands beside the road */
-static int far_nodes(const Nfs2Shape *s, const double *position, const double (*road)[3], int road_count, int *far)
+/* the road points each of the shape's polygons starts (`near`) and is last seen from (`far`); 0 when no vertex stands beside the road. A polygon over
+ * a circuit's line counts as starting where it ends. */
+static int span_nodes(const Nfs2Shape *s, const double *position, const double (*road)[3], int road_count, int *near, int *far)
 {
     int beside = 0;
     for (int i = 0; i < s->polygon_count; ++i) {
-        far[i] = 0;
+        near[i] = road_count, far[i] = 0;
         for (int k = 0; k < 4; ++k) {
             const float *v = s->vertices[s->polygons[i].vertex[k]];
             const double at[3] = { position[0] + v[0], position[1] + v[1], position[2] + v[2] };
             double distance;
             const int closest = nearest(road, road_count, at, &distance), node = stands_on(road, closest, at);
             beside |= distance <= BESIDE_M;
+            if (node < near[i]) near[i] = node;
             if (node > far[i]) far[i] = node;
         }
+        if (far[i] - near[i] > road_count / 2) near[i] = far[i];
     }
     return beside;
 }
 
-/* the polygons of `whole` last seen in the stretch from `from`, as a shape of their own, and the far end they are placed at */
-static int cut_stretch(const Nfs2Shape *whole, const Nfs2Placement *at, const int *far, int from, const double (*road)[3], Nfs2Shape *out, Nfs2Placement *place)
+/* the polygons of `whole` starting in the stretch from `from`, as a shape of their own, and the far end they are placed at. They are told apart by
+ * where they start: a piece is filed behind its rearmost polygon (formats/track_scenery.h), and one a little short of the stretch would file it all
+ * in the segment before, which the race no longer draws once the camera is past it. */
+static int cut_stretch(const Nfs2Shape *whole, const Nfs2Placement *at, const int *near, const int *far, int from, const double (*road)[3], Nfs2Shape *out, Nfs2Placement *place)
 {
     int polygons = 0, end = from;
     for (int i = 0; i < whole->polygon_count; ++i)
-        if (far[i] >= from && far[i] < from + STRETCH_NODES) {
+        if (near[i] >= from && near[i] < from + STRETCH_NODES) {
             ++polygons;
             if (far[i] > end) end = far[i];
         }
@@ -521,7 +526,7 @@ static int cut_stretch(const Nfs2Shape *whole, const Nfs2Placement *at, const in
     *place = (Nfs2Placement){ { road[end][0], at->position[1], road[end][2] }, 0, end + 1 };
     memset(moved, -1, (size_t)whole->vertex_count * sizeof *moved);
     for (int i = 0; i < whole->polygon_count; ++i) {
-        if (far[i] < from || far[i] >= from + STRETCH_NODES) continue;
+        if (near[i] < from || near[i] >= from + STRETCH_NODES) continue;
         Nfs2Polygon p = whole->polygons[i];
         for (int k = 0; k < 4; ++k) {
             const int v = p.vertex[k];
@@ -546,16 +551,16 @@ int nfs2_stretch(Nfs2Objects *objects, const double (*road)[3], int road_count, 
     if (shapes != NULL) objects->shapes = shapes;
     Nfs2Placement *placements = realloc(objects->placements, ((size_t)count + most) * sizeof *placements);
     if (placements != NULL) objects->placements = placements;
-    int *far = malloc(most * sizeof *far);
+    int *far = malloc(2 * most * sizeof *far), *near = far == NULL ? NULL : far + most;
     int ok = shapes != NULL && placements != NULL && far != NULL;
     for (int i = 0; ok && road_count > 0 && i < count; ++i) {
         const Nfs2Placement at = objects->placements[i];
         const Nfs2Shape whole = objects->shapes[at.shape];
-        if (at.anchor != 0 || whole.polygon_count == 0 || nfs2_is_billboard(&whole) || !far_nodes(&whole, at.position, road, road_count, far)) continue;
+        if (at.anchor != 0 || whole.polygon_count == 0 || nfs2_is_billboard(&whole) || !span_nodes(&whole, at.position, road, road_count, near, far)) continue;
         int first = 1;
         for (int from = 0; ok && from < road_count; from += STRETCH_NODES) {
             Nfs2Placement place;
-            const int made = cut_stretch(&whole, &at, far, from, road, &objects->shapes[objects->shape_count], &place);
+            const int made = cut_stretch(&whole, &at, near, far, from, road, &objects->shapes[objects->shape_count], &place);
             if (made == 0) continue;
             if (made < 0) { ok = 0; break; }
             place.shape = objects->shape_count++;
