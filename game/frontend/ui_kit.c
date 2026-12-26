@@ -196,6 +196,15 @@ void ui_list_row(const UiListOps *o, const char *label, const char *value, int l
     if (value != NULL && value[0] != '\0') o->text(o->ctx, style, value, value_right - o->width(o->ctx, value), y);
 }
 
+void ui_setup_row(const UiListOps *o, const char *label, const char *value, int label_x, UiSetupSpan span, int y, int choice, UiRowState state)
+{
+    const int32_t style = state == UI_ROW_LIT ? TEXT_YELLOW : state == UI_ROW_DIM ? TEXT_DIM : TEXT_CREAM;
+    o->text(o->ctx, style, label, label_x, y);
+    const int32_t w = o->width(o->ctx, value);
+    const int x = choice ? span.name_x0 + (span.name_x1 - span.name_x0 - (int)w) / 2 : span.value_right - (int)w;
+    o->text(o->ctx, state == UI_ROW_PLAIN ? TEXT_WHITE : style, value, x, y);
+}
+
 void ui_label_value_held_row(const UiRowOps *o, const char *label, const char *value, int label_x, int value_x, int y)
 {
     o->select(o->ctx, 0);

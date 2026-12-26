@@ -5,6 +5,7 @@
 #ifndef TNFS_ADDED_GALLERY_SETUP_H
 #define TNFS_ADDED_GALLERY_SETUP_H
 
+#include "game/frontend/ui_kit.h"
 #include "game/frontend/gallery_layout.h"
 
 #include <stdint.h>
@@ -26,5 +27,8 @@ int added_gallery_setup_art(SetupArt *art, const uint8_t *file, size_t size, con
 /* the RECORDS tile's picture: the chequered flag of FRONTEND/ART/WINNER.QFS (`file`, `size`), its upper part as RGB at the Video tile's size; 0 when the bank is not that */
 int added_gallery_flag_rgb(uint8_t out[GL_VID_W * GL_VID_H * 3], const uint8_t *file, size_t size);
 int added_gallery_setup_tile(uint8_t out[GL_COL_W * GL_COL_H], const uint8_t *file, size_t size, const uint8_t pal[768], const uint8_t usable[256]);
+
+/* the text of a Car Setup panel's rows (ui_setup_row), at the panel's size: the stock cars' panel and the added cars' */
+extern const UiListOps added_gallery_setup_text;
 
 #endif

@@ -324,13 +324,10 @@ static void panel_draw(const Panel *p, int frame)
         gallery_setup_choice(&c);   /* the second column: < box   name   >, the box next to the left arrow, the name centred between it and the right arrow */
         char value[64];
         value_text(p, row, value, sizeof value);
-        text_select(!on ? TEXT_DIM : lit ? TEXT_YELLOW : TEXT_CREAM);
-        text_draw_smooth(LABEL[row], GL_SETUP_X + GL_SETUP_LABEL_X, y, GL_SETUP_FONT_NUM, GL_SETUP_FONT_DEN);
-        text_select(!on ? TEXT_DIM : lit ? TEXT_YELLOW : TEXT_WHITE);
-        if (row != ROW_COLOUR || !on) {   /* a switch's value (or Color while it is off): at the right edge of the second column, as in Options (2026-11-19) */
-            text_draw_smooth(value, c.right + GL_ARROW_W - text_width_scaled(value, GL_SETUP_FONT_NUM, GL_SETUP_FONT_DEN), y, GL_SETUP_FONT_NUM, GL_SETUP_FONT_DEN);
-            continue;
-        }
+        const int as_choice = row == ROW_COLOUR && on;   /* a switch's value (or Color while it is off) ends at the second column's right edge, as in Options (2026-11-19) */
+        ui_setup_row(&added_gallery_setup_text, LABEL[row], value, GL_SETUP_X + GL_SETUP_LABEL_X, (UiSetupSpan){ c.name_x0, c.name_x1, c.right + GL_ARROW_W }, y, as_choice,
+                     !on ? UI_ROW_DIM : lit ? UI_ROW_LIT : UI_ROW_PLAIN);
+        if (!as_choice) continue;
         const int box = c.preview;
         arrow(&t, c.left, mid - GL_ARROW_H / 2, 1, lit ? yellow : cream, black);
         arrow(&t, c.right, mid - GL_ARROW_H / 2, 0, lit ? yellow : cream, black);
@@ -338,7 +335,6 @@ static void panel_draw(const Panel *p, int frame)
         const CarVariantCanvas canvas = { &t, preview_fill, box + 1, mid - GL_SETUP_PREVIEW_H / 2 + 1, box + GL_SETUP_PREVIEW_W - 2,
                                           mid - GL_SETUP_PREVIEW_H / 2 + GL_SETUP_PREVIEW_H - 2 };
         car_variant_draw(showcase_variants, showcase_variant_count, p->model, &canvas);
-        text_draw_smooth(value, c.name_x0 + (c.name_x1 - c.name_x0 - text_width_scaled(value, GL_SETUP_FONT_NUM, GL_SETUP_FONT_DEN)) / 2, y, GL_SETUP_FONT_NUM, GL_SETUP_FONT_DEN);   /* every name at the row's size: the span is the widest name's */
     }
     for (int b = GALLERY_SETUP_DONE; b <= GALLERY_SETUP_CANCEL; b++) {
         const char *const word = b == GALLERY_SETUP_DONE ? "Done" : "Cancel";
