@@ -393,3 +393,33 @@ int32_t car_past_finish(const Car *car, const RaceState *race)
     if (race->circuit == 0) return car->node > race->loop_nodes ? car->node - race->loop_nodes : 0;
     return car->lap > race->laps ? car->node : 0;
 }
+
+static int percent_of(int32_t v, int32_t full)
+{
+    const int32_t p = (abs32(v) * 100 + full / 2) / full;
+    return (int)(p > 100 ? 100 : p);
+}
+
+CarInputShown car_input_shown(const RaceState *race, int player)
+{
+    const int slot = player & (RACE_PLAYERS - 1);
+    const uint32_t input = race->inputs[slot];
+    const ControlSetup *setup = &race->controls[slot];
+    const int32_t wheel = centred(input, INPUT_STEER_CENTRE), pedal = centred(input >> 6, INPUT_PEDAL_REST);
+    CarInputShown s = { 0, 0, 0 };
+    if (race->port_fine_on[slot]) {
+        const int32_t fine = race->port_fine_steer[slot];
+        s.steer = fine < 0 ? -percent_of(fine, 32767) : percent_of(fine, 32767);
+    } else if (setup->analog_steering != 0 || analog_pad_steering(race->port_analog_pad, input)) {
+        s.steer = wheel < 0 ? -percent_of(wheel, 32) : percent_of(wheel, 32);
+    } else {
+        s.steer = wheel >= 0x10 ? 100 : wheel < -0xf ? -100 : 0;   /* key_steering's */
+    }
+    if (setup->pedals == 1 || analog_pad_pedal(race->port_analog_pad, input)) {
+        *(pedal < 1 ? &s.gas : &s.brake) = percent_of(pedal * PEDAL_STEP / 256, 0xff);   /* analog_pedals' targets */
+    } else {
+        s.gas = pedal < -0xf ? 100 : 0;   /* key_pedals' */
+        s.brake = pedal > 0xf ? 100 : 0;
+    }
+    return s;
+}

@@ -53,6 +53,7 @@ enum {
     ROW_STATS,                                     /* port: In-race options' last, the race's F12 switch */
     ROW_DASH_BOX,                                  /* port: In-race options' the dash's map box (port_extras.h) */
     ROW_TACH,                                      /* port (#417): the outside views' rev counter, Dial / Hidden */
+    ROW_PEDALS,                                    /* port: Pedals and wheel, the race's readout of the input (port_extras.h's pedals_hud) */
     ROW_FOLLOW_CAMERA,                             /* port: In-race options' 360 camera (port_extras.h's follow_camera) */
     ROW_GHOST,                                     /* port: the time trial's ghost car, On / Off (port.cfg's ghost, the race's G) */
     ROW_DIFFICULTY,                                /* port: In-race options' last, Easy / Original / Hard (port_extras.h's difficulty, difficulty.h) */
@@ -71,7 +72,7 @@ enum {
 };
 /* port: the screen is a hub (levels, as Controls Setup): five sub-screens and three actions. EXTRAS_SCREEN says which row is on which
  * sub-screen, in the order it shows them; the three actions (log folder, Star us, Restore profile defaults) are the hub's own. */
-enum { EXTRAS_SCREENS = 5, EXTRAS_HUB_ACTIONS = 3, EXTRAS_HUB_ROWS = EXTRAS_SCREENS + EXTRAS_HUB_ACTIONS, EXTRAS_SCREEN_MAX = 9 };
+enum { EXTRAS_SCREENS = 5, EXTRAS_HUB_ACTIONS = 3, EXTRAS_HUB_ROWS = EXTRAS_SCREENS + EXTRAS_HUB_ACTIONS, EXTRAS_SCREEN_MAX = 10 };
 enum { SCREEN_CHEATS = 0, SCREEN_UNLOCKS, SCREEN_DRIVING, SCREEN_RACE, SCREEN_MISC };
 typedef struct ExtrasScreen {
     const char *name;

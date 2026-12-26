@@ -56,7 +56,7 @@ const ExtrasScreen EXTRAS_SCREEN[EXTRAS_SCREENS] = {
     { "Cheats", 6, { ROW_EXPLODE, ROW_NITRO, ROW_TURBO, ROW_NO_TUMBLE, ROW_WARRIOR, ROW_LUNAR_GRAVITY } },
     { "Unlocks and mods", 6, { ROW_RIVAL, ROW_LUNAR, ROW_UNLOCK, ROW_EXTRA_LIVERY, ROW_BODY_SHINE, ROW_PARTICLES } },
     { "Driving", 7, { ROW_UNITS, ROW_ASSISTS, ROW_DIFFICULTY, ROW_GHOST, ROW_TRAFFIC, ROW_POLICE, ROW_POLICE_CAR } },
-    { "Race screen", 9, { ROW_BUMPER_MIRROR, ROW_BUMPER_RADAR, ROW_RADAR_BEEP, ROW_REPLAY, ROW_MARKERS, ROW_STATS, ROW_DASH_BOX, ROW_TACH, ROW_FOLLOW_CAMERA } },
+    { "Race screen", 10, { ROW_BUMPER_MIRROR, ROW_BUMPER_RADAR, ROW_RADAR_BEEP, ROW_REPLAY, ROW_MARKERS, ROW_STATS, ROW_DASH_BOX, ROW_TACH, ROW_PEDALS, ROW_FOLLOW_CAMERA } },
     { "Miscellaneous", 6, { ROW_START, ROW_MOVIES, ROW_CARD_BADGES, ROW_PAD_KEYBOARD, ROW_STATISTICS, ROW_USAGE_ID } },
 };
 /* the hub's rows past the sub-screens: the actions, by their rows */
@@ -78,7 +78,7 @@ static const char *const LABEL[EXTRAS_ROWS] = {
     "Warrior Rival Car", "Lunar Springs Track",
     "Unlock Level", "Car Colours", "Body shine", "Particle effects",
     "Speed units", "No driving assists", "Bumper view mirror", "Exterior views police radar", "Police radar beep",
-    "Replay cameras in race mode", "Rival car markers", "3D render stats", "Right panel", "Rev counter", "360 Camera", "Ghost car", "Difficulty", "Traffic", "Police", "Police car",
+    "Replay cameras in race mode", "Rival car markers", "3D render stats", "Right panel", "Rev counter", "Pedals and wheel", "360 Camera", "Ghost car", "Difficulty", "Traffic", "Police", "Police car",
     "Start Screen", "Intro video", "Card badges (track, car)", "On-screen keyboard", "Open the log folder", "Star us on GitHub", "Restore profile defaults", "Statistics", "New usage ID"
 };
 
@@ -88,7 +88,7 @@ static const char *const ROW_KEY[EXTRAS_ROWS] = {
     "warrior_rival", "lunar_springs",
     NULL, "extra_liveries", "paint_shine", "sparks",
     "units", "no_assists", "bumper_mirror", "bumper_radar", "no_radar_beep",
-    "replay_cameras", "car_markers", "stats_overlay", "dash_box", "tach", "follow_camera", "ghost", "difficulty", "traffic_amount", "no_police", "police_car",
+    "replay_cameras", "car_markers", "stats_overlay", "dash_box", "tach", "pedals_hud", "follow_camera", "ghost", "difficulty", "traffic_amount", "no_police", "police_car",
     "start", "no_movies", "card_badges", "pad_keyboard", NULL, NULL, NULL, "update_check", NULL
 };
 
@@ -112,6 +112,7 @@ static int *flag_of(PortExtras *e, int row)
     case ROW_REPLAY: return &e->replay_cameras;
     case ROW_MARKERS: return &e->car_markers;
     case ROW_STATS: return &e->stats_overlay;
+    case ROW_PEDALS: return &e->pedals_hud;
     case ROW_FOLLOW_CAMERA: return &e->follow_camera;
     case ROW_GHOST: return &e->ghost;
     case ROW_MOVIES: return &e->no_movies;

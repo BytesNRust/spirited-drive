@@ -173,6 +173,7 @@ Mirror, Rally and Lost Vegas have no switch: they come from the Unlock Level, as
 | `stats_overlay` | 0 | 0 | page 2: 3D render stats | F12 in a race writes it back; only Restomod keeps it (not free in Stock and Restored) | not set |
 | `dash_box` | `map` | `map` | page 2: Right panel | `map`, `clear`, `lever`, `hidden`; `clear` is the map in the outside views with no box, its road over a faint dark circle | not set |
 | `tach` | `dial` | `dial` | page 2: Rev counter | `dial`, `hidden` (the outside views' rev counter; the police radar stays) | not set |
+| `pedals_hud` | 0 | 0 | page 2: Pedals and wheel | a readout at the left of the race: gas and brake as bars with their percentage, and the steering as a wheel. Restomod only | not set |
 | `follow_camera` | 0 | 0 | page 2: 360 Camera | every camera follows the car's heading, the road behind drawn | 0 / 0 / 1 |
 | `difficulty` | 1 | 1 | page 2: Difficulty | 0 Easy, 1 Original, 2 Hard (rivals, police and traffic together) | not set |
 | `traffic_amount` | 0 | 0 | page 2: Head-to-head, Traffic | the head-to-head's traffic cars: 0 Original (6), 1 Less (3), 2 None, 3 More (10; a track with no traffic stays without). Restomod only; a network race keeps the original's. A record set with less or more traffic says so in its row (LESS CARS, NO CARS, MORE CARS) | not set |
@@ -238,6 +239,7 @@ All 65 columns of the table. A column that is not here is not touched by any pro
 | `bumper_mirror` | switches | 0 | 0 | 1 |
 | `bumper_radar` | switches | 0 | 0 | 1 |
 | `follow_camera` | switches | 0 | 0 | 1 |
+| `pedals_hud` | switches | 0 | 0 | 0 |
 | `scale_integer` (`scale=integer`) | settings | 0 | 0 | 0 |
 | `last_camera` | settings | 0 | 0 | 1 |
 | `replay_no_ffb` | settings | 0 | 0 | 1 |
