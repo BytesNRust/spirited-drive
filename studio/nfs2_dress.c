@@ -187,7 +187,8 @@ static int line_mark(void *context, double x, double z, double near_y)
     int mark;
     double across;
     if (!nfs3_marks_at(d->marks, x + d->start[0], z + d->start[2], near_y + d->start[1], &mark, &across)) return 0;
-    const unsigned kind = d->quads->textures[d->quads->marks[mark].texture].bitmap;
+    const unsigned texture = d->quads->marks[mark].texture;                    /* High Stakes' says the line itself (formats/hs_terrain.h) */
+    const unsigned kind = d->quads->textures != NULL ? d->quads->textures[texture].bitmap : texture;
     if (kind >= LINES || d->lines[kind].bgra == NULL) return 0;
     const Line *l = &d->lines[kind];
     const uint32_t column = across < 1 ? (uint32_t)(across * l->width) : l->width - 1;
@@ -274,11 +275,11 @@ static uint8_t *laid_of(Nfs2Dress *d, unsigned index, FamPicture *out)
 }
 
 /* the lane marks of the disc, when it has their pictures: without them the road goes without lines */
-static void read_lines(Nfs2Dress *d, const char *disc)
+static void read_lines(Nfs2Dress *d, const char *disc, const char *effects)
 {
     size_t size = 0;
     ExchangeError missing = {{0}};
-    uint8_t *file = nfs3_disc_read(disc, "GAMEDATA/RENDER/PC/SFX.FSH", &size, &missing);
+    uint8_t *file = nfs3_disc_read(disc, effects, &size, &missing);
     const int open = file != NULL && nfs2_pictures_open(&d->line_art, file, size, &missing);
     free(file);
     for (int i = 0; open && i < LINES; ++i) {
@@ -755,6 +756,21 @@ static uint8_t *nfs3_own_sky(const Nfs2Pictures *art, const char *disc, int numb
     return sky;
 }
 
+/* the lane lines of `disc`'s `effects` file and where the track's marks lay them. 0 out of memory */
+static int lines_of(Nfs2Dress *d, const char *disc, const char *effects, ExchangeError *err)
+{
+    const Nfs3Frd *quads = d->quads;
+    read_lines(d, disc, effects);
+    d->marks = quads->mark_count > 0 ? nfs3_marks_new(quads) : NULL;
+    if (quads->mark_count > 0 && d->marks == NULL) return exchange_fail(err, "out of memory"), 0;
+    for (int i = 0; i < quads->mark_count; ++i) {   /* a mark's longer side */
+        const float (*c)[3] = quads->marks[i].corner;
+        const double one = hypot((double)c[1][0] - c[0][0], (double)c[1][2] - c[0][2]), other = hypot((double)c[2][0] - c[1][0], (double)c[2][2] - c[1][2]);
+        d->mark_m += (one > other ? one : other) / quads->mark_count;
+    }
+    return 1;
+}
+
 /* High Stakes' scenery as NFS III's objects are placed: its textures say the picture and the corner the first vertex takes (formats/hs_terrain.h), so a
  * made-up table of `pictures` x 4 says the corners, and the shapes then wear the picture's own number, as the ground does */
 static int hs_objects(Nfs2Dress *d, const Nfs3Frd *quads, int pictures, ExchangeError *err)
@@ -806,7 +822,7 @@ Nfs2Dress *hs_dress_new(const char *disc, const char *track, const Nfs3Frd *quad
     }
     ok = ok && nfs2_pictures_open(&d->art, qfs, size, err);
     if (ok) hs_picture_places(&d->art, d->numbers, most);
-    ok = ok && hs_objects(d, quads, most, err);
+    ok = ok && hs_objects(d, quads, most, err) && lines_of(d, disc, "DATA/GAMEART/SFX.FSH", err);
     free(qfs);
     if (!ok) nfs2_dress_free(d), d = NULL;
     return d;
@@ -836,18 +852,12 @@ Nfs2Dress *nfs3_dress_new(const char *disc, int number, const Nfs3Frd *quads, co
     ok = ok && nfs2_pictures_open(&d->art, qfs, size, err) && nfs3_objects(quads, &d->objects, err);
     free(qfs);
     if (ok) {
-        read_lines(d, disc);
         d->painted = calloc(PAINTED_MOST, sizeof *d->painted);
         d->walled = calloc((size_t)quads->quad_count + 1, 1);
         ok = d->walled != NULL;
         if (!ok) exchange_fail(err, "out of memory");
-        d->marks = d->painted != NULL && quads->mark_count > 0 ? nfs3_marks_new(quads) : NULL;
-        for (int i = 0; i < quads->mark_count; ++i) {   /* a mark's longer side */
-            const float (*c)[3] = quads->marks[i].corner;
-            const double one = hypot((double)c[1][0] - c[0][0], (double)c[1][2] - c[0][2]), other = hypot((double)c[2][0] - c[1][0], (double)c[2][2] - c[1][2]);
-            d->mark_m += (one > other ? one : other) / quads->mark_count;
-        }
-        if (d->painted == NULL) ok = 0, exchange_fail(err, "out of memory");
+        if (ok && d->painted == NULL) ok = 0, exchange_fail(err, "out of memory");
+        ok = ok && lines_of(d, disc, "GAMEDATA/RENDER/PC/SFX.FSH", err);
     }
     if (ok) d->sky = nfs3_own_sky(&d->art, disc, number);
     if (!ok) nfs2_dress_free(d), d = NULL;
