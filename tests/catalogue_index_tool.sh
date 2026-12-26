@@ -2,10 +2,13 @@
 # tools/catalogue_index: a folder of zips into the catalogue's index.txt (docs/modding/catalogue.md), as the publisher runs it: every entry's
 # fields from its mod.ini and its zip, the serial one more than the previous index's and its withdrawals kept; a zip the reader would refuse,
 # or with no licence, writes nothing.
-# usage: catalogue_index_tool.sh TOOL CMAKE
+# With --thumbs, each entry's picture (card.png, else preview.png) is written there as <id>-<version>.png and listed; the generic card, a CD
+# photo and a picture the Manager would not take are left out.
+# usage: catalogue_index_tool.sh TOOL CMAKE STUDIO
 set -u
 tool=$1
 cmake=$2
+studio=$3
 work=$(mktemp -d)
 trap 'rm -rf "${work:?}"' EXIT
 failures=0
@@ -51,6 +54,52 @@ zip_of zips/c-bare.zip 'id=c-bare\nname=Bare\nversion=1.0\ntype=tweak\nauthor=So
 "$tool" "$work/zips" "$address" --date 2027-01-05 --out "$work/none.txt" > "$work/log" 2>&1 && fail "a zip with no licence was taken"
 grep -q 'c-bare.zip.*licence' "$work/log" || fail "the refusal does not name the zip and the licence: $(cat "$work/log")"
 [ ! -e "$work/none.txt" ] || fail "an index was written over a refused zip"
+
+# the pictures
+be32() { printf "\\$(printf %03o $(($1 >> 24 & 255)))\\$(printf %03o $(($1 >> 16 & 255)))\\$(printf %03o $(($1 >> 8 & 255)))\\$(printf %03o $(($1 & 255)))"; }
+png() {   # OUT WIDTH HEIGHT [TEXT]: a PNG's signature and IHDR, and a tEXt "Source" chunk saying TEXT (checksums are not read)
+    { printf '\211PNG\r\n\032\n'; be32 13; printf IHDR; be32 "$2"; be32 "$3"; printf '\010\006\000\000\000'; be32 0
+      [ -z "${4:-}" ] || { be32 $((7 + ${#4})); printf 'tEXtSource\000%s' "$4"; be32 0; }; } > "$1"
+}
+zip_picture() {   # NAME TYPE PICTURE_NAME PICTURE_FILE [PICTURE_NAME PICTURE_FILE]
+    rm -rf "${work:?}/src"; mkdir -p "$work/src"
+    printf 'id=%s\nname=%s\nversion=1.0\ntype=%s\nauthor=Someone\nlicence=CC0-1.0\n' "$1" "$1" "$2" > "$work/src/mod.ini"
+    name=$1; shift 2
+    while [ $# -ge 2 ]; do cp "$2" "$work/src/$1"; shift 2; done
+    (cd "$work/src" && "$cmake" -E tar cf "$work/pictures/$name.zip" --format=zip -- *) || fail "could not zip $name"
+}
+mkdir -p "$work/pictures" "$work/thumbs" "$work/generic"
+png "$work/card" 309 166
+png "$work/track" 208 127
+png "$work/view" 512 288
+png "$work/wide" 513 100
+png "$work/cdphoto" 309 166 "Control Central card of the game's CD"
+png "$work/heavy" 309 166
+head -c 262144 /dev/urandom >> "$work/heavy"
+printf 'not a picture, whatever its name says' > "$work/text"
+printf 'id=plain\nname=Plain\nversion=1.0\ntype=car\n' > "$work/generic/mod.ini"
+"$studio" car card "$work/generic" --generic > "$work/log" 2>&1 || fail "no generic card: $(cat "$work/log")"
+zip_picture car car card.png "$work/card" preview.png "$work/view"
+zip_picture track track card.png "$work/track"
+zip_picture shown tweak preview.png "$work/view"
+zip_picture plain car card.png "$work/generic/card.png"
+zip_picture both car card.png "$work/generic/card.png" preview.png "$work/view"
+zip_picture cd-photo car card.png "$work/cdphoto"
+zip_picture wide tweak preview.png "$work/wide"
+zip_picture heavy car card.png "$work/heavy"
+zip_picture false tweak preview.png "$work/text"
+"$tool" "$work/pictures" "$address" --date 2027-01-05 --thumbs "$work/thumbs" --out "$work/pictures.txt" > "$work/log" 2>&1 || fail "with pictures: $(cat "$work/log")"
+got=$(ls "$work/thumbs" | tr '\n' ' ')
+[ "$got" = "both-1.0.png car-1.0.png shown-1.0.png track-1.0.png " ] || fail "the pictures written: $got"
+cmp -s "$work/thumbs/car-1.0.png" "$work/card" || fail "a car's picture is its card"
+cmp -s "$work/thumbs/both-1.0.png" "$work/view" || fail "a car with the generic card shows its preview"
+has "thumb_url=${address}car-1.0/car-1.0.png" "$work/pictures.txt"
+has "thumb_size=$(wc -c < "$work/card" | tr -d ' ')" "$work/pictures.txt"
+has "thumb_sha256=$("$cmake" -E sha256sum "$work/card" | cut -d' ' -f1)" "$work/pictures.txt"
+[ "$(grep -c '^thumb_url=' "$work/pictures.txt")" = 4 ] || fail "not four pictures listed"
+for name in wide heavy false; do grep -q "warning: $name.zip" "$work/log" || fail "nothing said of $name's picture: $(cat "$work/log")"; done
+"$tool" "$work/pictures" "$address" --date 2027-01-05 --out "$work/bare.txt" > "$work/log" 2>&1 || fail "without --thumbs: $(cat "$work/log")"
+grep -q '^thumb_' "$work/bare.txt" && fail "pictures listed with nowhere to put them"
 
 [ "$failures" -eq 0 ] && echo "catalogue_index_tool: ok"
 exit $((failures != 0))

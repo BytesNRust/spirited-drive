@@ -2,12 +2,15 @@
  * bytes; the serial is one more than the previous index's, whose withdrawals are kept. The text is read back with the game's own reader
  * before it is written, and nothing is written when a zip is refused. The index is not signed here.
  *
- * usage: catalogue_index FOLDER ADDRESS [--previous index.txt] [--date YYYY-MM-DD] [--out index.txt]
+ * usage: catalogue_index FOLDER ADDRESS [--previous index.txt] [--date YYYY-MM-DD] [--out index.txt] [--thumbs DIR]
+ *   DIR (it must be there): each entry's picture is written there as <id>-<version>.png, to publish in the same release, and listed
  *   ADDRESS: https://github.com/<owner>/<repository>/releases/download/; each zip is published in the release <id>-<version> */
 #include "core/catalogue/catalogue_index.h"
 #include "formats/mod_check.h"
+#include "formats/png.h"
 #include "formats/sha256.h"
 #include "formats/zip.h"
+#include "studio/car_card.h"
 
 #include <dirent.h>
 #include <inttypes.h>
@@ -34,9 +37,9 @@ static void put(Out *o, const char *format, ...)
     else o->used += (size_t)n;
 }
 
-static void put_sha256(Out *o, const uint8_t sha[32])
+static void put_sha256(Out *o, const char *key, const uint8_t sha[32])
 {
-    put(o, "sha256=");
+    put(o, "%s=", key);
     for (int i = 0; i < 32; i++) put(o, "%02x", sha[i]);
     put(o, "\n");
 }
@@ -83,8 +86,54 @@ static int takes_from_cd(const ZipArchive *z, const char *root)
     return 0;
 }
 
+/* A PNG the Manager shows (launcher/catalogue_run.c): no heavier than a thumbnail and no wider or taller */
+static int picture_fits(const uint8_t *png, size_t len)
+{
+    static const uint8_t HEAD[] = { 0x89, 'P', 'N', 'G', '\r', '\n', 0x1a, '\n', 0, 0, 0, 13, 'I', 'H', 'D', 'R' };
+    if (len < 24 || len > CATALOGUE_THUMB_MAX || memcmp(png, HEAD, sizeof HEAD) != 0) return 0;
+    const uint32_t w = (uint32_t)png[16] << 24 | (uint32_t)png[17] << 16 | (uint32_t)png[18] << 8 | png[19];
+    const uint32_t h = (uint32_t)png[20] << 24 | (uint32_t)png[21] << 16 | (uint32_t)png[22] << 8 | png[23];
+    return w >= 1 && w <= CATALOGUE_THUMB_SIDE_MAX && h >= 1 && h <= CATALOGUE_THUMB_SIDE_MAX;
+}
+
+/* A card that shows nothing of the piece (New car's plain ground), or that is the CD's photo and is never shared */
+static int picture_is_no_ones(const uint8_t *png, size_t len)
+{
+    if (png_has_text(png, len, MOD_CD_PHOTO_KEY, MOD_CD_PHOTO_VALUE)) return 1;
+    uint8_t *generic = NULL;
+    size_t generic_len = 0;
+    ExchangeError err = { { 0 } };
+    const int same = car_card_generic_png(&generic, &generic_len, &err) && len == generic_len && memcmp(png, generic, len) == 0;
+    free(generic);
+    return same;
+}
+
+/* The piece's picture, malloc'd: its card.png, else its preview.png; NULL with neither */
+static uint8_t *picture_take(const ZipArchive *z, const char *root, const char *file, size_t *len)
+{
+    static const char *const NAMES[] = { "card.png", "preview.png" };
+    for (size_t n = 0; n < sizeof NAMES / sizeof NAMES[0]; n++) {
+        char name[ZIP_NAME_MAX + 16];
+        snprintf(name, sizeof name, "%s%s", root, NAMES[n]);
+        for (size_t i = 0; i < z->count; i++) {
+            if (strcmp(z->entries[i].name, name) != 0) continue;
+            uint8_t *png;
+            if (zip_extract(z, i, &png, len) != ZIP_OK) break;
+            const int no_ones = picture_is_no_ones(png, *len);
+            if (!no_ones && picture_fits(png, *len)) return png;
+            if (!no_ones)
+                fprintf(stderr, "warning: %s: %s is no PNG of up to %d KB and %d pixels each way: not shown\n", file, NAMES[n],
+                        CATALOGUE_THUMB_MAX >> 10, CATALOGUE_THUMB_SIDE_MAX);
+            free(png);
+            break;
+        }
+    }
+    return NULL;
+}
+
 /* The zip's mod.ini into `info`, and whether it needs the CD: 0 with the reason in `why` */
-static int card_read(const uint8_t *data, size_t size, ModInfo *info, int *requires_cd, char *why, size_t why_cap)
+static int card_read(const uint8_t *data, size_t size, const char *file, ModInfo *info, int *requires_cd, uint8_t **png, size_t *png_len,
+                     char *why, size_t why_cap)
 {
     ZipArchive z;
     const ZipResult opened = zip_open(data, size, &z);
@@ -104,6 +153,7 @@ static int card_read(const uint8_t *data, size_t size, ModInfo *info, int *requi
                 ok = mod_ini_parse(text, n, info, why, why_cap);
                 free(text);
                 if (ok) *requires_cd = takes_from_cd(&z, root);
+                if (ok) *png = picture_take(&z, root, file, png_len);
             }
             break;
         }
@@ -112,7 +162,29 @@ static int card_read(const uint8_t *data, size_t size, ModInfo *info, int *requi
     return ok;
 }
 
-static int entry_put(Out *o, const char *folder, const char *file, const char *address)
+static void sha256_of(const uint8_t *data, size_t size, uint8_t sha[32])
+{
+    Sha256 s;
+    sha256_init(&s);
+    sha256_update(&s, data, size);
+    sha256_digest(&s, sha);
+}
+
+/* DIR/<id>-<version>.png and the entry's three keys for it; 0 when it cannot be written */
+static int thumb_put(Out *o, const char *thumbs, const char *address, const ModInfo *info, const uint8_t *png, size_t len)
+{
+    char path[4096];
+    snprintf(path, sizeof path, "%s/%s-%s.png", thumbs, info->id, info->version);
+    FILE *f = fopen(path, "wb");
+    if (f == NULL || fwrite(png, 1, len, f) != len || fclose(f) != 0) return fprintf(stderr, "%s: could not be written\n", path), 0;
+    uint8_t sha[32];
+    sha256_of(png, len, sha);
+    put(o, "thumb_url=%s%s-%s/%s-%s.png\nthumb_size=%zu\n", address, info->id, info->version, info->id, info->version, len);
+    put_sha256(o, "thumb_sha256", sha);
+    return 1;
+}
+
+static int entry_put(Out *o, const char *folder, const char *file, const char *address, const char *thumbs)
 {
     static const char *const TYPES[] = { "tweak", "car", "track" };
     char path[4096], why[200];
@@ -121,24 +193,25 @@ static int entry_put(Out *o, const char *folder, const char *file, const char *a
     uint8_t *data = file_read(path, (size_t)256 << 20, &size);
     if (data == NULL) return fprintf(stderr, "%s: could not be read (256 MB at most)\n", file), 0;
     ModInfo info;
-    int requires_cd = 0, ok = card_read(data, size, &info, &requires_cd, why, sizeof why);
+    uint8_t *png = NULL;
+    size_t png_len = 0;
+    int requires_cd = 0, ok = card_read(data, size, file, &info, &requires_cd, &png, &png_len, why, sizeof why);
     if (!ok) fprintf(stderr, "%s: %s\n", file, why);
     else if (info.author[0] == '\0') ok = 0, fprintf(stderr, "%s: mod.ini has no author=\n", file);
     else if (!mod_ini_licence_listed(info.licence)) ok = 0, fprintf(stderr, "%s: mod.ini has no licence= the catalogue takes\n", file);
     if (ok) {
-        Sha256 s;
         uint8_t sha[32];
-        sha256_init(&s);
-        sha256_update(&s, data, size);
-        sha256_digest(&s, sha);
+        sha256_of(data, size, sha);
         put(o, "\n[entry]\nid=%s\nname=%s\ntype=%s\nversion=%s\nformat=%d\nauthor=%s\nlicence=%s\n", info.id, info.name, TYPES[info.type],
             info.version, info.format, info.author, info.licence);
         if (info.description[0] != '\0') put(o, "description=%s\n", info.description);
         put(o, "requires_cd=%s\nurl=%s%s-%s/%s\nsize=%zu\n", requires_cd ? "yes" : "no", address, info.id, info.version, file, size);
-        put_sha256(o, sha);
+        put_sha256(o, "sha256", sha);
+        if (png != NULL && thumbs != NULL) ok = thumb_put(o, thumbs, address, &info, png, png_len);
         if (info.format == 1 && info.type != MOD_TYPE_TWEAK)
             fprintf(stderr, "warning: %s is format 1: it carries its files as they are, so publish it only if none comes from a CD\n", file);
     }
+    free(png);
     free(data);
     return ok;
 }
@@ -167,18 +240,19 @@ static int zips_list(const char *folder, char ***out)
 
 int main(int argc, char **argv)
 {
-    const char *folder = NULL, *address = NULL, *previous = NULL, *date = NULL, *out_path = "index.txt";
+    const char *folder = NULL, *address = NULL, *previous = NULL, *date = NULL, *out_path = "index.txt", *thumbs = NULL;
     for (int i = 1; i < argc; i++) {
         if (strcmp(argv[i], "--previous") == 0 && i + 1 < argc) previous = argv[++i];
         else if (strcmp(argv[i], "--date") == 0 && i + 1 < argc) date = argv[++i];
         else if (strcmp(argv[i], "--out") == 0 && i + 1 < argc) out_path = argv[++i];
+        else if (strcmp(argv[i], "--thumbs") == 0 && i + 1 < argc) thumbs = argv[++i];
         else if (folder == NULL) folder = argv[i];
         else if (address == NULL) address = argv[i];
         else folder = NULL, i = argc;
     }
     if (folder == NULL || address == NULL || !catalogue_address_ok(address)) {
         fprintf(stderr, "usage: catalogue_index FOLDER https://github.com/<owner>/<repository>/releases/download/ "
-                        "[--previous index.txt] [--date YYYY-MM-DD] [--out index.txt]\n");
+                        "[--previous index.txt] [--date YYYY-MM-DD] [--out index.txt] [--thumbs DIR]\n");
         return 2;
     }
     Catalogue before = { 0 };
@@ -205,13 +279,13 @@ int main(int argc, char **argv)
     int ok = n >= 0;
     if (!ok) fprintf(stderr, "%s: could not be listed\n", folder);
     for (int i = 0; i < n; i++) {
-        ok = entry_put(&o, folder, names[i], address) && ok;   /* every refused zip is named, not only the first */
+        ok = entry_put(&o, folder, names[i], address, thumbs) && ok;   /* every refused zip is named, not only the first */
         free(names[i]);
     }
     free(names);
     for (size_t i = 0; i < before.withdrawals; i++) {
         put(&o, "\n[withdrawn]\nid=%s\n", before.withdrawn[i].id);
-        put_sha256(&o, before.withdrawn[i].sha256);
+        put_sha256(&o, "sha256", before.withdrawn[i].sha256);
         put(&o, "reason=%s\n", before.withdrawn[i].reason);
     }
     catalogue_free(&before);

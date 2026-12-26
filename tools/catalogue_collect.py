@@ -4,7 +4,7 @@
     tools/catalogue_collect.py WORKSPACE --out FOLDER
 
 From every piece of the workspace it takes the newest zip made to share (Deliver), asks the game whether it would install it and makes
-FOLDER/index.txt with the next serial, its zips copied into FOLDER/zips. Pieces that are not ready are listed with the reason and do not stop
+FOLDER/index.txt with the next serial, its zips copied into FOLDER/zips and their pictures into FOLDER/thumbs. Pieces that are not ready are listed with the reason and do not stop
 the rest. A zip that holds a path of this computer is left out. Nothing is signed or uploaded.
 
     tools/catalogue_collect.py WORKSPACE --out FOLDER --for-publishing ID...
@@ -130,8 +130,9 @@ class Tools:
         self.cd = a.cd
         self.player = os.path.join(work, "player")   # an empty player folder: the person's own is not touched
 
-    def index(self, folder, out, previous=None):
-        args = [self.index_tool, folder, PREFIX, "--out", out] + (["--previous", previous] if previous else [])
+    def index(self, folder, out, previous=None, thumbs=None):
+        """`thumbs`: a folder for the pieces' pictures; without one the index lists none"""
+        args = [self.index_tool, folder, PREFIX, "--out", out] + (["--previous", previous] if previous else []) + (["--thumbs", thumbs] if thumbs else [])
         return subprocess.run(args, capture_output=True, text=True, errors="replace")
 
     def make_zip(self, piece):
@@ -148,7 +149,7 @@ class Tools:
     def why_not(self, folder, name):
         """Why the zip, alone in `folder`, cannot be listed; "" when it can. And the id and version the index gives it."""
         out = folder + ".txt"
-        p = self.index(folder, out)
+        p = self.index(folder, out, thumbs=folder)   # so that a picture it will not show is said
         if p.returncode != 0:
             why = last_line(p.stderr)
             if why.startswith(name + ": "):
@@ -210,32 +211,37 @@ def collect(workspace, tools, work):
 
 
 def not_ours(out):
-    """What FOLDER/zips holds that no index of ours lists: it is replaced whole, so nothing else may be in it"""
-    kept = os.path.join(out, "zips")
-    if not os.path.exists(kept):
-        return []
+    """What FOLDER/zips and FOLDER/thumbs hold that no index of ours lists: they are replaced whole, so nothing else may be in them"""
     try:
         with open(os.path.join(out, "index.txt"), encoding="utf-8") as f:
-            listed = {l.strip().rsplit("/", 1)[1] for l in f if l.startswith("url=" + PREFIX)}
+            listed = [l.strip().split("=", 1) for l in f if l.startswith(("url=" + PREFIX, "thumb_url=" + PREFIX))]
     except OSError:
-        listed = set()
-    return sorted(set(os.listdir(kept)) - listed - {".DS_Store"}) if os.path.isdir(kept) else ["zips"]
+        listed = []
+    found = []
+    for folder, key in (("zips", "url"), ("thumbs", "thumb_url")):
+        kept = os.path.join(out, folder)
+        if os.path.exists(kept):
+            ours = {value.rsplit("/", 1)[1] for k, value in listed if k == key}
+            found += [folder + "/" + n for n in sorted(set(os.listdir(kept)) - ours - {".DS_Store"})] if os.path.isdir(kept) else [folder]
+    return found
 
 
 def prepare(a, out, work):
     if not_ours(out):
-        raise Refused("%s holds %s, which this tool did not put there: give another folder" % (os.path.join(out, "zips"), ", ".join(not_ours(out)[:3])))
+        raise Refused("%s holds %s, which this tool did not put there: give another folder" % (out, ", ".join(not_ours(out)[:3])))
     tools = Tools(a, work)
     last = os.path.join(out, "index.txt")
     previous = last if os.path.exists(last) else None
     zips = collect(a.workspace, tools, work)[0]
-    index = os.path.join(work, "index.txt")
-    p = tools.index(zips, index, previous)
+    index, thumbs = os.path.join(work, "index.txt"), os.path.join(work, "thumbs")
+    os.makedirs(thumbs)
+    p = tools.index(zips, index, previous, thumbs)
     if p.returncode != 0:
         raise Refused("the index could not be made: " + last_line(p.stderr))
-    kept = os.path.join(out, "zips")
-    shutil.rmtree(kept, ignore_errors=True)
-    os.replace(zips, kept)
+    for made, name in ((zips, "zips"), (thumbs, "thumbs")):
+        kept = os.path.join(out, name)
+        shutil.rmtree(kept, ignore_errors=True)
+        os.replace(made, kept)
     os.replace(index, last)   # last: a run cut short leaves the old index, and its serial
 
 
@@ -290,8 +296,9 @@ def next_index(tools, out, work, staged, withdrawn=None):
         if withdrawn:
             with open(previous, "a", encoding="utf-8") as f:
                 f.write("\n[withdrawn]\nid=%s\nsha256=%s\nreason=%s\n" % withdrawn)
-    index = os.path.join(work, "index.txt")
-    p = tools.index(staged, index, previous)
+    index, thumbs = os.path.join(work, "index.txt"), os.path.join(work, "thumbs")
+    os.makedirs(thumbs)
+    p = tools.index(staged, index, previous, thumbs)
     if p.returncode != 0:
         raise Refused("the index could not be made: " + last_line(p.stderr))
     emergency = emergency_index(tools, work, index)   # both indexes are made before the folder is touched
@@ -300,6 +307,9 @@ def next_index(tools, out, work, staged, withdrawn=None):
         os.replace(kept, was)
     try:
         os.replace(staged, kept)
+        shown = os.path.join(out, "thumbs")   # a release's picture comes from its zip: a failure below leaves nothing to undo here
+        shutil.rmtree(shown, ignore_errors=True)
+        os.replace(thumbs, shown)
         spare = os.path.join(out, "emergency")
         os.makedirs(spare, exist_ok=True)
         for signature in (os.path.join(spare, "index.sig"), os.path.join(out, "index.sig")):
@@ -380,6 +390,9 @@ def write_sheet(out):
         tag = shlex.quote(name[:-4])
         lines.append("gh release view %s -R %s >/dev/null 2>&1 || gh release create %s published/%s -R %s --title %s --notes ''"
                      % (tag, repository, tag, shlex.quote(name), repository, tag))
+        picture = name[:-4] + ".png"
+        if os.path.exists(os.path.join(out, "thumbs", picture)):
+            lines.append("gh release upload %s thumbs/%s --clobber -R %s" % (tag, shlex.quote(picture), repository))
     lines += ["", "# 3. Last, the index:",
               "gh release view index -R %s >/dev/null 2>&1 || gh release create index -R %s --title index --notes ''" % (repository, repository),
               "gh release upload index index.txt index.sig --clobber -R %s" % repository, ""]

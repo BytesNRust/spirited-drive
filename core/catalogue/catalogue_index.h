@@ -17,6 +17,7 @@ enum {
     CATALOGUE_ENTRIES_MAX = 2000,
     CATALOGUE_WITHDRAWN_MAX = 500,
     CATALOGUE_THUMB_MAX = 256 << 10,        /* a thumbnail's bytes */
+    CATALOGUE_THUMB_SIDE_MAX = 512,         /* and its pixels, each way: a PNG */
     CATALOGUE_LICENCE_MAX = 32,
     CATALOGUE_URL_MAX = 200,
     CATALOGUE_ADDRESS_MAX = 160,            /* the releases address, which leaves room for <tag>/<file> */
