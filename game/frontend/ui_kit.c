@@ -96,6 +96,12 @@ static int note_measure(void *ctx, const char *text, int num, int den)
     return o->width(o->ctx, text, num, den);
 }
 
+void ui_centred(const UiNoteOps *o, uint32_t colour, const char *text, int cx, int y, UiSize size)
+{
+    if (o == NULL || o->draw == NULL || o->width == NULL || text == NULL || text[0] == '\0') return;
+    o->draw(o->ctx, colour, text, cx - o->width(o->ctx, text, size.num, size.den) / 2, y, size.num, size.den);
+}
+
 void ui_note(const UiNoteOps *o, uint32_t colour, const char *text, int x, int y, int max_w)
 {
     static const UiSize NOTE = { UI_NOTE_NUM, UI_NOTE_DEN };

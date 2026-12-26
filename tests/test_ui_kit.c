@@ -386,11 +386,46 @@ static void test_a_list_row_without_a_value_is_its_label_alone(void)
     CHECK_EQ_INT(seen.y[1], 404);
 }
 
+/* a centred line (our credits pages): the text stands with its middle at cx, measured at the size it is drawn at, in the colour it is given */
+typedef struct { uint32_t colour; char text[16]; int x, y, num, den, calls, measured_num, measured_den; } CentredSeen;
+
+static void centred_draw(void *ctx, uint32_t colour, const char *text, int x, int y, int num, int den)
+{
+    CentredSeen *const c = ctx;
+    c->colour = colour, c->x = x, c->y = y, c->num = num, c->den = den, c->calls++;
+    snprintf(c->text, sizeof c->text, "%s", text);
+}
+
+static int centred_width(void *ctx, const char *text, int num, int den)
+{
+    CentredSeen *const c = ctx;
+    c->measured_num = num, c->measured_den = den;
+    return (int)strlen(text) * 10 * num / den;
+}
+
+static void test_a_centred_line_has_its_middle_at_cx_measured_at_its_size(void)
+{
+    CentredSeen seen;
+    memset(&seen, 0, sizeof seen);
+    const UiNoteOps ops = { &seen, centred_draw, centred_width };
+    ui_centred(&ops, 7u, "Seattle", 320, 40, (UiSize){ 2, 1 });
+    CHECK_EQ_INT(seen.calls, 1);
+    CHECK(strcmp(seen.text, "Seattle") == 0);
+    CHECK_EQ_INT(seen.x, 320 - 70);
+    CHECK_EQ_INT(seen.y, 40);
+    CHECK_EQ_INT((int)seen.colour, 7);
+    CHECK_EQ_INT(seen.num, 2);
+    CHECK_EQ_INT(seen.den, 1);
+    CHECK_EQ_INT(seen.measured_num, 2);
+    CHECK_EQ_INT(seen.measured_den, 1);
+}
+
 int main(void)
 {
     test_a_list_row_puts_the_value_against_its_right_edge_in_the_states_style();
     test_a_list_row_without_a_label_is_its_value_alone();
     test_a_list_row_without_a_value_is_its_label_alone();
+    test_a_centred_line_has_its_middle_at_cx_measured_at_its_size();
     test_a_tile_label_is_placed_by_its_ink();
     test_the_foot_has_its_margins_and_a_centred_group();
     test_the_selector_triangles_keep_the_cds_gaps_from_the_widest_line();

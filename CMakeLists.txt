@@ -3780,7 +3780,7 @@ if(NOT EMSCRIPTEN)
     target_compile_definitions(test_own_row_text PRIVATE TNFS_SOURCE_DIR="${CMAKE_SOURCE_DIR}")
     add_test(NAME own_row_text COMMAND test_own_row_text)
     # our credits pages' lines cast the CD's soft shadow (credits_pages_draw.c), on a canvas of the test's own
-    add_executable(test_credits_soft tests/input_swallow_stub.c tests/test_credits_soft.c game/frontend/credits_pages_draw.c game/sys/text.c ${TNFS_SDL3_PLATFORM}
+    add_executable(test_credits_soft tests/input_swallow_stub.c tests/test_credits_soft.c game/frontend/credits_pages_draw.c game/frontend/ui_kit.c game/sys/text.c ${TNFS_SDL3_PLATFORM}
                    game/platform/sdl3/pad_keys.c game/platform/sdl3/input_script.c)
     target_include_directories(test_credits_soft PRIVATE game .)
     target_link_libraries(test_credits_soft PRIVATE tnfs_game SDL3::SDL3)
