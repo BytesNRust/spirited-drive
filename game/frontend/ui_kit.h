@@ -112,6 +112,16 @@ typedef struct {
 } UiTileLabelAt;
 UiTileLabelAt ui_tile_label_at(int tile_x, int tile_y, int tile_h, int margin, int ink_left, int ink_bottom);
 
+/* E9, a row of a list (Graphics Detail): the label at `label_x`, the value ending at `value_right`, one baseline, both in the style of the row's state.
+ * `label` NULL: the value alone. `text` takes the screen's text styles (0 cream, 1 yellow, TEXT_DIM), `width` the pen width of a text */
+typedef enum { UI_ROW_PLAIN, UI_ROW_LIT, UI_ROW_DIM } UiRowState;
+typedef struct {
+    void *ctx;
+    void (*text)(void *ctx, int32_t style, const char *text, int32_t x, int32_t y);
+    int32_t (*width)(void *ctx, const char *text);
+} UiListOps;
+void ui_list_row(const UiListOps *o, const char *label, const char *value, int label_x, int value_right, int y, UiRowState state);
+
 /* the pager shows both triangles whenever there is more than one page (the CD's pagers wrap: a triangle past the last page goes to the first); with
  * one page there is nothing to turn to and neither is drawn. It has no disabled state: a triangle with no page to go to is not drawn (the CD's pagers wrap, so every triangle they show works; ours
  * never show one that does not), at any size, on every screen */
