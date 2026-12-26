@@ -624,6 +624,10 @@ static const struct { const char *code; HsDials dials; } HS_DIALS[] = {
     { "FM50", { .speed = { .end = 200, .max = 220 }, .rpm = { .end = 7300, .max = 10000 } } },
     { "JXKR", { .speed = { .end = 220, .max = 280 }, .rpm = { .end = 6200, .max = 8000 }, .kmh = 1 } },
     { "LDIA", { .speed = { .end = 335, .max = 360 }, .rpm = { .end = 6900, .max = 9000 }, .kmh = 1 } },
+    { "MCF1", { .rpm = { .end = 11000 }, .kmh = 1,
+                .figures = { .x = 298, .y = 298, .step = 18, .w = 16, .h = 26, .lit = { 30, 40, 34 }, .dark = { 130, 144, 137 } } } },
+    { "MCLK", { .rpm = { .end = 8000 }, .kmh = 1,
+                .figures = { .x = 306, .y = 302, .step = 7, .w = 6, .h = 10, .lit = { 20, 20, 12 }, .dark = { 168, 171, 19 } } } },
     { "MSLK", { .speed = { .rest = -10, .end = 235, .max = 260 }, .rpm = { .rest = 300, .end = 5300, .max = 7500 } } },
     { "PBMW", { .speed = { .end = 135, .max = 180 }, .rpm = { .end = 6000, .max = 8000 } } },
     { "PCAM", { .speed = { .end = 170, .max = 240 }, .rpm = { .end = 6000, .max = 7000 }, .kmh = 1 } },
@@ -632,6 +636,14 @@ static const struct { const char *code; HsDials dials; } HS_DIALS[] = {
     { "PELN", { .speed = { .end = 220, .hub = { 263, 325, 36, 180, 180 } }, .rpm = { .end = 8000, .hub = { 394, 325, 24, 180, 180 } } } },
     { "PFIR", { .speed = { .rest = 10, .end = 170, .max = 200 }, .rpm = { .rest = 400, .end = 6200, .max = 7000 }, .kmh = 1 } },
     { "PP91", { .speed = { .end = 300, .max = 350 }, .rpm = { .end = 5800, .max = 8000 }, .kmh = 1 } },
+};
+
+/* NFS III's digital dashboards: the board has no needles to say where anything is, read off each car's art. The rev counter is our needle over the
+ * painted arc, whose numbers close up towards the low end. */
+static const double MERC_TURN[10] = { 0, 6.6, 14, 24, 35, 49, 63.5, 88, 115, 140 };   /* degrees from the painted 0, each 1000 rpm */
+static const struct { const char *code; DashFigures figures; CockpitDial tach; CockpitMarks marks; } DIGITAL_BOARDS[] = {
+    { "MERC", { .x = 311, .y = 366, .step = 8, .w = 7, .h = 10, .lit = { 20, 20, 12 }, .dark = { 177, 167, 0 } },
+      { .x = 323, .y = 397, .radius = 34, .zero = 185, .per_100 = 140.0 / 9, .sweep = 140 }, { MERC_TURN, 10, 1.0 } },
 };
 
 /* "180,8000" (mph and rpm) or "260kmh,8000" */
@@ -653,9 +665,12 @@ static int read_cabin(const uint8_t *viv, size_t size, const char *code, const u
     const uint8_t *tga = NULL;
     size_t tga_size = 0;
     if (!psx_bigf_member(viv, size, "dash00.tga", &tga, &tga_size)) return exchange_fail(err, "'%s' has no dash00.tga beside its cabin", code), 0;
-    for (size_t i = 0; dials.speed.end == 0 && i < sizeof HS_DIALS / sizeof HS_DIALS[0]; i++)
-        if (strcasecmp(code, HS_DIALS[i].code) == 0) dials = HS_DIALS[i].dials;
-    if (dials.speed.end == 0)
+    for (size_t i = 0; i < sizeof HS_DIALS / sizeof HS_DIALS[0]; i++)
+        if (strcasecmp(code, HS_DIALS[i].code) == 0) {
+            if (dials.speed.end == 0) dials = HS_DIALS[i].dials;
+            dials.figures = HS_DIALS[i].dials.figures;
+        }
+    if (dials.rpm.end == 0)
         return exchange_fail(err, "'%s': what its painted dials end at is not known; say it with --dials SPEED,RPM (180,8000 or 260kmh,8000)", code), 0;
     /* the body seen from inside (a mirror's shell) takes the car's first colour */
     const uint8_t *body = NULL;
@@ -684,8 +699,16 @@ static int read_dash(const char *path, const char *code, HsDials dials, Nfs3Dash
     if (viv == NULL) return 0;
     const uint8_t *member = NULL;
     int ok = 0;
-    if (psx_bigf_member(viv, size, "dash.qfs", &member, &n))
-        ok = nfs3_dash_read(member, n, out, err), *radar = radar_place(code);
+    if (psx_bigf_member(viv, size, "dash.qfs", &member, &n)) {
+        size_t i = 0;
+        while (i < sizeof DIGITAL_BOARDS / sizeof DIGITAL_BOARDS[0] && strcasecmp(code, DIGITAL_BOARDS[i].code) != 0) i++;
+        if (i < sizeof DIGITAL_BOARDS / sizeof DIGITAL_BOARDS[0]) {
+            ok = nfs3_dash_read_digital(member, n, &DIGITAL_BOARDS[i].figures, &DIGITAL_BOARDS[i].tach, out, err);
+            out->tach_marks = &DIGITAL_BOARDS[i].marks;
+        } else
+            ok = nfs3_dash_read(member, n, out, err);
+        *radar = radar_place(code);
+    }
     else if (psx_bigf_member(viv, size, "dash.fce", &member, &n))
         ok = read_cabin(viv, size, code, member, n, dials, out, err);
     else
@@ -720,6 +743,11 @@ static int dash_command(int argc, char **argv, ExchangeError *err)
     char stem[64] = "";
     int ok = piece_dash_write(piece, data, force, make_cockpit, &dash, stem, sizeof stem, err);
     ok = ok && (radar == NULL || disc_card_set(piece, "radar_detector", radar, err));
+    if (ok && dash.figures.w > 0) {
+        char at[32];
+        snprintf(at, sizeof at, "%d,%d,%d", dash.figures.x, dash.figures.y, dash.figures.step);
+        ok = disc_card_set(piece, "speed_digits", at, err);
+    }
     if (ok && art != NULL) ok = dash_art_write(art, stem, nfs3_dash_template(&dash), NFS3_ART_W, NFS3_ART_H, err);
     nfs3_dash_free(&dash);
     return ok;

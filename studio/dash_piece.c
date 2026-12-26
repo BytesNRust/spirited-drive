@@ -65,7 +65,8 @@ int piece_dash_write(const char *piece, const char *data, int force, DashMake ma
     }
     cockpit_files_free(&made[0]), cockpit_files_free(&made[1]);
     /* a disc's dashboard has no detector of ours painted on it: our own radar on the sun visor (radar_box.h), not the donor's lights anywhere */
-    return ok && disc_card_set(piece, "radar_detector", "visor", err);
+    /* nor our figures for the speed: an earlier digital dashboard's place for them goes */
+    return ok && disc_card_set(piece, "radar_detector", "visor", err) && disc_card_set(piece, "speed_digits", "", err);
 }
 
 int dash_art_write(const char *dir, const char *stem, uint8_t *rgba, int w, int h, ExchangeError *err)

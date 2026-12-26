@@ -144,6 +144,18 @@ static void a_digital_board_takes_figures_and_a_tach_given(void)
         size_t n = 0;
         CHECK_EQ_INT(shpi_describe(c.fsh, c.fsh_size, e, 64, &n, &err), 1);
         const ShpiDescEntry *eight = named(e, n, "num8");
+        /* the game brings to the screen only the box round each needle: the speedometer's holds all three figures */
+        const ShpiDescEntry *box = named(e, n, "sped");
+        CHECK(box != NULL && box->misc[2] <= 300 && box->misc[2] + box->width >= 300 + 2 * 13 + 12);
+        CHECK(box != NULL && box->misc[3] <= 370 && box->misc[3] + box->height >= 370 + 18);
+        /* uneven marks: 1000 rpm only 10 degrees past the zero, where even ones would put it 22.5 past */
+        static const double TURN[3] = { 0, 10, 180 };
+        const CockpitMarks marks = { TURN, 3, 1.0 };
+        CockpitFiles uneven = { 0 };
+        d.tach_marks = &marks;
+        CHECK_EQ_INT(nfs3_cockpit(&d, donor, donor_size, 0, &uneven, &err), 1);
+        CHECK(uneven.fsh != NULL && (uneven.fsh_size != c.fsh_size || memcmp(uneven.fsh, c.fsh, c.fsh_size) != 0));
+        cockpit_files_free(&uneven);
         CHECK(eight != NULL && eight->width == 12 && eight->height == 18);
     } else
         CHECK(0);
