@@ -6,6 +6,8 @@
 #include "car_edit.h"
 #include "formats/car_check.h"
 #include "formats/mod_ini.h"
+#include "app_job.h"
+
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -69,16 +71,26 @@ static int failed(App *a, const char *why)
 }
 
 /* where the catalogue is: our API says (no other request: nothing is uploaded). TNFS_STUDIO_CATALOGUE_ADDRESS, when set, is used instead (the tests',
- * and an author's own catalogue); "" for none */
-static int ask_address(App *a)
+ * and an author's own catalogue); "" for none. Asked off the window's thread (the network may take seconds), into memory of its own: the App may be
+ * closed meanwhile */
+static struct {
+    AppJob job;
+    char user[APP_PATH];
+    char address[CATALOGUE_ADDRESS_MAX + 1];
+} g_ask;
+
+static void ask_work(void *arg)
 {
+    (void)arg;
+    app_job_slow();
+    g_ask.address[0] = '\0';
     const char *given = getenv("TNFS_STUDIO_CATALOGUE_ADDRESS");
     if (given != NULL) {
-        snprintf(a->catalogue.address, sizeof a->catalogue.address, "%s", catalogue_address_ok(given) ? given : "");
-        return a->catalogue.address[0] != '\0';
+        if (catalogue_address_ok(given)) snprintf(g_ask.address, sizeof g_ask.address, "%s", given);
+        return;
     }
-    const CatalogueSource s = { .player = a->user };
-    return catalogue_get_address(&s, a->catalogue.address);
+    const CatalogueSource s = { .player = g_ask.user };
+    if (!catalogue_get_address(&s, g_ask.address)) g_ask.address[0] = '\0';
 }
 
 /* the zip is at `zip`: the pictures beside it, the form's address for main.c to open, the zip shown */
@@ -110,14 +122,13 @@ static int ask_zip(App *a)
     return 1;
 }
 
-int app_catalogue_send(App *a)
+/* the address is here: the card, the zip and the form */
+static int send(App *a)
 {
     CatalogueUi *c = &a->catalogue;
     const char *licence = c->licence >= 0 ? mod_ini_licence(c->licence) : NULL;
     if (licence == NULL) return failed(a, "choose a licence");
     char why[APP_MSG] = "", path[APP_PATH + 96];
-    c->note[0] = '\0';
-    if (!ask_address(a)) return failed(a, "no address for the catalogue: it is not open yet, or there is no network");
     ModInfo info;
     memset(&info, 0, sizeof info);
     if (a->kind == APP_KIND_TRACK && is_package(a)) {
@@ -155,9 +166,37 @@ int app_catalogue_send(App *a)
     return finish(a, path, &info, "tweak");
 }
 
+/* 1 once the address asked for has been taken: the send goes on, or says why not (Cancel closed the window: nothing) */
+static int asked(App *a)
+{
+    CatalogueUi *c = &a->catalogue;
+    if (app_job_running(&g_ask.job)) return 0;
+    c->asking = 0;
+    if (!c->open) return 1;
+    if (g_ask.address[0] == '\0') return failed(a, "no address for the catalogue: it is not open yet, or there is no network"), 1;
+    snprintf(c->address, sizeof c->address, "%s", g_ask.address);
+    send(a);
+    return 1;
+}
+
+int app_catalogue_send(App *a)
+{
+    CatalogueUi *c = &a->catalogue;
+    if (c->licence < 0 || mod_ini_licence(c->licence) == NULL) return failed(a, "choose a licence");
+    c->note[0] = '\0';
+    c->asking = 1;
+    if (app_job_running(&g_ask.job)) return 1;   /* one asked before a Cancel is still out: its answer serves */
+    snprintf(g_ask.user, sizeof g_ask.user, "%s", a->user);
+    if (!app_job_start(&g_ask.job, ask_work, NULL)) ask_work(NULL);   /* no thread: here and now */
+    app_job_running_after(&g_ask.job, 200);   /* a quick answer: sent in this same frame */
+    asked(a);
+    return 1;
+}
+
 void app_catalogue_poll(App *a)
 {
     CatalogueUi *c = &a->catalogue;
+    if (c->asking) asked(a);
     if (!c->pending) return;
     if (a->zip_ask != APP_ZIP_NONE) {
         if (a->zip_ask == APP_ZIP_ASKING && a->kind == APP_KIND_CAR) c->errors = (int)car_check_count(&a->car_build.list, CAR_CHECK_ERROR);

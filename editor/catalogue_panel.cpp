@@ -48,7 +48,11 @@ void catalogue_panel(App *a)
         ImGui::PopID();
     }
     if (c.note[0] != '\0') ImGui::TextWrapped("%s", c.note);
-    ImGui::BeginDisabled(c.licence < 0);
+    if (c.asking) {
+        ImGui::Text("Asking where the catalogue is... %c", "|/-\\"[static_cast<int>(ImGui::GetTime() * 8.0) & 3]);
+        ui_probe("catalogue_asking");
+    }
+    ImGui::BeginDisabled(c.licence < 0 || c.asking);
     const bool send = ImGui::Button("Make zip and open form");
     ui_probe("catalogue_send");
     ImGui::EndDisabled();
