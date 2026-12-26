@@ -53,4 +53,7 @@ typedef struct {
 int nfs3_frd_read(const uint8_t *data, size_t size, Nfs3Frd *frd, ExchangeError *err);
 void nfs3_frd_free(Nfs3Frd *frd);
 
+/* a new object of frd's with room for its vertices and polygons, all zeros; NULL out of memory (also the readers of other discs') */
+Nfs3Object *nfs3_frd_add_object(Nfs3Frd *frd, int vertex_count, int polygon_count);
+
 #endif

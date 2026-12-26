@@ -94,9 +94,7 @@ static int add_quads(Nfs3Quad **list, int *n, const Block *block, const uint8_t 
     return 1;
 }
 
-/* an object with `vertex_count` vertices and `polygon_count` polygons, its corners read from `polygons` and checked; NULL on a corner that
- * is not there or out of memory */
-static Nfs3Object *add_object(Nfs3Frd *frd, uint32_t vertex_count, const uint8_t *polygons, uint32_t polygon_count)
+Nfs3Object *nfs3_frd_add_object(Nfs3Frd *frd, int vertex_count, int polygon_count)
 {
     Nfs3Object *grown = realloc(frd->objects, ((size_t)frd->object_count + 1) * sizeof *grown);
     if (grown == NULL) return NULL;
@@ -104,9 +102,18 @@ static Nfs3Object *add_object(Nfs3Frd *frd, uint32_t vertex_count, const uint8_t
     Nfs3Object *o = &frd->objects[frd->object_count++];
     memset(o, 0, sizeof *o);
     o->vertices = calloc((size_t)vertex_count + 1, sizeof *o->vertices);
-    o->polygons = malloc(((size_t)polygon_count + 1) * sizeof *o->polygons);
+    o->polygons = calloc((size_t)polygon_count + 1, sizeof *o->polygons);
     if (o->vertices == NULL || o->polygons == NULL) return NULL;
-    o->vertex_count = (int)vertex_count, o->polygon_count = (int)polygon_count;
+    o->vertex_count = vertex_count, o->polygon_count = polygon_count;
+    return o;
+}
+
+/* an object with `vertex_count` vertices and `polygon_count` polygons, its corners read from `polygons` and checked; NULL on a corner that
+ * is not there or out of memory */
+static Nfs3Object *add_object(Nfs3Frd *frd, uint32_t vertex_count, const uint8_t *polygons, uint32_t polygon_count)
+{
+    Nfs3Object *o = nfs3_frd_add_object(frd, (int)vertex_count, (int)polygon_count);
+    if (o == NULL) return NULL;
     for (uint32_t i = 0; i < polygon_count; ++i) {
         const uint8_t *p = polygons + (size_t)i * POLYGON;
         for (int k = 0; k < 4; ++k) {
