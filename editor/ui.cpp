@@ -177,6 +177,7 @@ const char *ui_card_backdrop_path(void)
     return model_panel_backdrop_path();
 }
 
+int ui_car_reading(App *a) { return model_panel_reading(a); }
 int ui_card_view(App *a, int card, int as_card)
 {
     return model_panel_card_view(a, card != 0, as_card != 0);

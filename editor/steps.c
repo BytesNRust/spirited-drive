@@ -234,7 +234,7 @@ static int race_frames(Steps *s, App *a, const char *name, int p)
 
 /* the next frame's events of an input step; 1 while it has more, 0 when it is done (its last event taken and a frame drawn since) */
 /* a long step runs in a thread (an import, the zip, a new project): the steps after it take up once it ends. ui-hover:zip_preparing looks at the dialog that says so meanwhile */
-static int step_waits(const Steps *s, const App *a)
+static int step_waits(const Steps *s, App *a)
 {
     const char *name = s->name[s->at];   /* the table is being made: the steps that look at that dialog, or press keys over it, go on */
     if (a->zip_ask == APP_ZIP_BUILDING || a->zip_ask >= APP_ZIP_PACKING) return s->phase == 0 && strncmp(name, "ui-hover:zip_preparing", 22) != 0 && strncmp(name, "key:", 4) != 0 && strncmp(name, "ui-absent:", 10) != 0;
@@ -242,6 +242,7 @@ static int step_waits(const Steps *s, const App *a)
     if (a->catalogue.asking && a->catalogue.open) return s->phase == 0 && strncmp(name, "ui-hover:catalogue_asking", 25) != 0 && strncmp(name, "ui-click:catalogue_cancel", 25) != 0;
     if (a->create.busy) return s->phase == 0 && strncmp(name, "ui-hover:tweak_opening", 22) != 0;
     if (a->kind == APP_KIND_TRACK && a->build_again != NULL) return s->phase == 0 && strncmp(name, "ui-hover:build_waiting", 22) != 0;   /* an own track's build: what asked for it goes on after it */
+    if (strncmp(name, "card-", 5) == 0 && s->phase == 0 && ui_car_reading(a)) return 1;   /* the car's files are read apart (preview_warm.h): the Model's steps take up once it is in */
     if (a->tmasks_making) return s->phase == 0 && strncmp(name, "ui-hover:masks_making", 21) != 0;
     return a->import_running || a->zip_ask == APP_ZIP_WRITING;
 }

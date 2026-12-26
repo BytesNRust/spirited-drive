@@ -154,6 +154,15 @@ void load(App *a, const uint8_t *rgb)
     }
 }
 
+// the paint shown, null for the car file's own: the paints as the Preview window has them (a masks project and the game's traffic have none)
+const uint8_t *paint_rgb(const App *a)
+{
+    const int paint = a->preview_paint;
+    const ExportCar *oc = car_race_original_of(&a->car);
+    const int count = a->car.masks_only || (oc != nullptr && oc->kind != EXPORT_DRIVABLE) ? 0 : a->edit.now.paint_count;
+    return paint >= 0 && paint < count ? a->edit.now.paints[paint].rgb : nullptr;
+}
+
 // the surface and the texture, for a picture of w x h
 bool make_target(SDL_Renderer *ren, int w, int h)
 {
@@ -316,6 +325,16 @@ void model_panel_backdrop_file(const char *path)
     g.back_dirty = true;
 }
 
+// the Model draws only while its window shows, so a step that needs the car reads it from here
+int model_panel_reading(App *a)
+{
+    if (a->kind != APP_KIND_CAR || a->car.cfm[0] == '\0') return 0;
+    const uint8_t *rgb = paint_rgb(a);
+    if (app_car_wait(a) != nullptr || !files_ready(a, rgb)) return 1;
+    if (strcmp(g.loaded, a->car.cfm) != 0 || g.loaded_serial != a->cdisk.serial) load(a, rgb);
+    return 0;
+}
+
 int model_panel_card_view(App *a, bool card, bool as_card)
 {
     if (g.scene == nullptr || a->kind != APP_KIND_CAR) return 0;
@@ -431,10 +450,7 @@ void model_panel(App *a, SDL_Renderer *ren)
         g.docked = ImGui::IsWindowDocked();
         g.placed = true;
         if (g.docked) remember_dock();
-        const int paint = a->preview_paint;
-        const ExportCar *oc = car_race_original_of(&a->car);   // the paints as the Preview window has them: a masks project and the game's traffic have none
-        const int count = a->car.masks_only || (oc != nullptr && oc->kind != EXPORT_DRIVABLE) ? 0 : a->edit.now.paint_count;
-        const uint8_t *rgb = paint >= 0 && paint < count ? a->edit.now.paints[paint].rgb : nullptr;
+        const uint8_t *rgb = paint_rgb(a);
         const char *const wait = app_car_wait(a);
         const bool reading = a->car.cfm[0] != '\0' && wait == nullptr && !files_ready(a, rgb);
         const bool busy = a->car.cfm[0] == '\0' || wait != nullptr || reading;
@@ -536,7 +552,7 @@ void model_panel(App *a, SDL_Renderer *ren)
                 // the Preview's words: a paint chosen is the race's; none (or a car the paint cannot be made for) is the base texture
                 char caption[96];
                 const bool painted = g.painted && rgb != nullptr;
-                model_paint_caption(painted ? a->edit.now.paints[paint].name : nullptr, painted, caption, sizeof caption);
+                model_paint_caption(painted ? a->edit.now.paints[a->preview_paint].name : nullptr, painted, caption, sizeof caption);
                 ImGui::TextDisabled("%s", caption);
                 if (g.shine && !g.shines) {
                     ImGui::TextDisabled("Shine: nothing shines");
