@@ -11,6 +11,9 @@ enum {
     POLYGON = 13,
     CHUNKS = 6,
     FINEST = 2,             /* the chunk at 16 */
+    MARKS = 3,              /* the chunk at 24: flat things laid on the road, the lane lines among them */
+    LINE_TEXTURE = 2048,    /* a lane line's texture: this and its number, "lin0".."lin9" of the disc's effects file */
+    LINE_KINDS = 10,
     SCENERY = 4,            /* the chunks at 28 and 36: what stands on the land (walls, rails, trees, house fronts), of the block's own vertices */
     RECORDS_PER_BLOCK = 8,
     VERTICES = 4000,        /* of a block, and as many polygons of a chunk: more is a damaged file (the disc's have a few hundred) */
@@ -90,6 +93,18 @@ static void add_quads(const uint8_t *polygons, int count, const uint8_t *vertice
     for (int i = 0; i < count; ++i, polygons += POLYGON) {
         Nfs3Quad *q = &frd->quads[frd->quad_count++];
         *q = (Nfs3Quad){ .texture = (uint16_t)u16(polygons + 8) };
+        for (int c = 0; c < 4; ++c)
+            for (int k = 0; k < 3; ++k) q->corner[c][k] = number(vertices + 12 * u16(polygons + 2 * c) + 4 * k);
+    }
+}
+
+static void add_lines(const uint8_t *polygons, int count, const uint8_t *vertices, Nfs3Frd *frd)
+{
+    for (int i = 0; i < count; ++i, polygons += POLYGON) {
+        const unsigned kind = u16(polygons + 8) - LINE_TEXTURE;
+        if (kind >= LINE_KINDS) continue;
+        Nfs3Quad *q = &frd->marks[frd->mark_count++];
+        *q = (Nfs3Quad){ .texture = (uint16_t)kind };
         for (int c = 0; c < 4; ++c)
             for (int k = 0; k < 3; ++k) q->corner[c][k] = number(vertices + 12 * u16(polygons + 2 * c) + 4 * k);
     }
@@ -190,6 +205,12 @@ static int read_blocks(const uint8_t *data, size_t size, const Block *blocks, in
         if (found != 0)
             add_quads(data + found + (size_t)(block->polygons[0] + block->polygons[1]) * POLYGON, block->polygons[FINEST], data + at, frd);
         if (found != 0) {
+            const size_t marks = found + (size_t)(block->polygons[0] + block->polygons[1] + block->polygons[FINEST]) * POLYGON;
+            const int n = block->polygons[MARKS];
+            if (marks <= size && (size_t)n * POLYGON <= size - marks && polygons_at(data + marks, n, block->vertices))
+                add_lines(data + marks, n, data + at, frd);
+        }
+        if (found != 0) {
             size_t p = found;
             for (int chunk = 0; chunk < SCENERY; ++chunk) p += (size_t)block->polygons[chunk] * POLYGON;
             for (int chunk = SCENERY; chunk < CHUNKS; ++chunk) {
@@ -232,7 +253,7 @@ int hs_terrain_read(const uint8_t *data, size_t size, Nfs3Frd *frd, ExchangeErro
     const size_t headers = 36 + 84 * (size_t)records;
     const size_t start = headers + (size_t)count * BLOCK_HEADER;
     Block *blocks = calloc((size_t)count, sizeof *blocks);
-    int ok = blocks != NULL, quads = 0;
+    int ok = blocks != NULL, quads = 0, marks = 0;
     if (!ok) exchange_fail(err, "out of memory");
     if (ok && start > size) {
         ok = 0;
@@ -240,10 +261,14 @@ int hs_terrain_read(const uint8_t *data, size_t size, Nfs3Frd *frd, ExchangeErro
     }
     for (int b = 0; ok && b < count; ++b) {
         ok = block_header(data + headers + (size_t)b * BLOCK_HEADER, &blocks[b]);
-        if (ok) quads += blocks[b].polygons[FINEST];
+        if (ok) quads += blocks[b].polygons[FINEST], marks += blocks[b].polygons[MARKS];
         else exchange_fail(err, "block %d's header is not one", b);
     }
     if (ok && quads > 0 && (frd->quads = malloc((size_t)quads * sizeof *frd->quads)) == NULL) {
+        ok = 0;
+        exchange_fail(err, "out of memory");
+    }
+    if (ok && marks > 0 && (frd->marks = malloc((size_t)marks * sizeof *frd->marks)) == NULL) {
         ok = 0;
         exchange_fail(err, "out of memory");
     }
