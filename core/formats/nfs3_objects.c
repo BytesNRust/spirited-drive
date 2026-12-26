@@ -225,3 +225,29 @@ int nfs3_objects_faces(const Nfs3Frd *frd, const uint8_t *taken, const double (*
     }
     return ok;
 }
+
+/* 1 when the quad is seen from below: the ground's corners go round the other way */
+static int faces_down(const Nfs3Quad *q)
+{
+    const float (*c)[3] = q->corner;
+    return (double)(c[2][2] - c[0][2]) * (c[3][0] - c[1][0]) - (double)(c[2][0] - c[0][0]) * (c[3][2] - c[1][2]) > 0;
+}
+
+int nfs3_objects_ceilings(const Nfs3Frd *frd, int pictures, const double (*road)[3], int road_count, Nfs2Objects *io, ExchangeError *err)
+{
+    static const float UV[8] = { 0, 0, 1, 0, 1, 1, 0, 1 };
+    Nfs3Frd faces = *frd;
+    faces.texture_count = pictures;
+    faces.textures = calloc((size_t)pictures + 1, sizeof *faces.textures);
+    uint8_t *taken = calloc((size_t)frd->quad_count + 1, 1);
+    const int ok = faces.textures != NULL && taken != NULL;
+    for (int i = 0; ok && i < pictures; ++i) {
+        faces.textures[i].bitmap = (uint16_t)i;
+        memcpy(faces.textures[i].uv, UV, sizeof UV);
+    }
+    for (int i = 0; ok && i < frd->quad_count; ++i) taken[i] = !faces_down(&frd->quads[i]);
+    const int done = ok && nfs3_objects_faces(&faces, taken, road, road_count, io, err);
+    if (!ok) nfs2_objects_free(io), exchange_fail(err, "out of memory");
+    free(faces.textures), free(taken);
+    return done;
+}

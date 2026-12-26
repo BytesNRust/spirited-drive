@@ -101,6 +101,7 @@ struct Nfs2Dress {
     TrackDressFences fences;
     Nfs2Objects objects;
     uint8_t *walled;   /* NFS III: one a quad, those the ground's walls and fences show */
+    int ceilings;      /* High Stakes: the faces seen from below are dressed too */
     Nfs2Pick pick;
     Model models[MODELS_MOST];
     Billboard billboards[BILLBOARDS_MOST];
@@ -396,10 +397,11 @@ static int choose_objects(Nfs2Dress *d, const uint8_t *tri, size_t size, Exchang
                               n.left_verge / 8.0, n.right_verge / 8.0 };
         memcpy(middle[i], road[i].at, sizeof middle[i]);
     }
-    if (ok && d->walled != NULL) {   /* NFS III: the roofs and the far low rows, which the ground does not show */
+    if (ok && (d->walled != NULL || d->ceilings)) {   /* the roofs (and NFS III's far low rows), which the ground does not show */
         for (int i = 0; i < count; ++i)
             for (int k = 0; k < 3; ++k) middle[i][k] += d->start[k];
-        ok = nfs3_objects_faces(d->quads, d->walled, (const double (*)[3])middle, count, &d->objects, err);
+        ok = d->ceilings ? nfs3_objects_ceilings(d->quads, d->number_count, (const double (*)[3])middle, count, &d->objects, err)
+                         : nfs3_objects_faces(d->quads, d->walled, (const double (*)[3])middle, count, &d->objects, err);
         for (int i = 0; i < count; ++i)
             for (int k = 0; k < 3; ++k) middle[i][k] -= d->start[k];
     }
@@ -842,7 +844,7 @@ Nfs2Dress *hs_dress_new(const char *disc, const char *track, const Nfs3Frd *quad
     if (!ok) exchange_fail(err, "out of memory");
     if (ok) {
         d->quads = quads, d->surface = surface, d->start = start, d->load = nfs2_picture_at;
-        d->kerb_m = HS_KERB_M, d->median_m = HS_MEDIAN_M;
+        d->kerb_m = HS_KERB_M, d->median_m = HS_MEDIAN_M, d->ceilings = 1;
         d->number_count = most;
         d->numbers = malloc(((size_t)most + 1) * sizeof *d->numbers);
         d->pictures = calloc(2 * (size_t)most + 1, sizeof *d->pictures);   /* each again as the outward side wears it */
