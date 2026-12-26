@@ -208,6 +208,25 @@ void track_dress_lay(const uint8_t *src, int sw, int sh, const float uv[8], int 
     }
 }
 
+void track_dress_stand(const uint8_t *src, uint32_t sw, uint32_t sh, const float uv[8], const double y[4], uint8_t *out, uint32_t *w, uint32_t *h)
+{
+    static const float WHOLE[8] = { 0, 0, 1, 0, 1, 1, 0, 1 };
+    if (uv == NULL) uv = WHOLE;
+    const double middle = (y[0] + y[1] + y[2] + y[3]) / 4;
+    double up[2] = { 0, 0 };   /* which way the face's up runs in the picture: towards the places of its higher corners */
+    for (int c = 0; c < 4; ++c)
+        for (int k = 0; k < 2; ++k) up[k] += (y[c] - middle) * uv[2 * c + k];
+    const int side = fabs(up[0]) > fabs(up[1]);
+    const int back = side ? up[0] > 0 : up[1] > 0;   /* lying: its right is up; standing: it hangs head down */
+    *w = side ? sh : sw, *h = side ? sw : sh;
+    for (uint32_t oy = 0; oy < *h; ++oy)
+        for (uint32_t ox = 0; ox < *w; ++ox) {
+            const uint32_t x = !side ? (back ? sw - 1 - ox : ox) : back ? sw - 1 - oy : oy;
+            const uint32_t yy = !side ? (back ? sh - 1 - oy : oy) : back ? ox : sh - 1 - ox;
+            memcpy(out + 4 * ((size_t)oy * *w + ox), src + 4 * ((size_t)yy * sw + x), 4);
+        }
+}
+
 /* what the ground under each of the segment's strips shows, and the faces standing by its sides */
 static int segment_under(const Tri *tri, uint32_t s, const TrackDressGround *ground, long under[STRIPS], Fence *fence)
 {
