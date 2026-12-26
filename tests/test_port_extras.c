@@ -104,9 +104,8 @@ static void test_traffic_and_police_keys(void)
     CHECK(strstr(out, "no_police=1\n") != NULL);
     CHECK_EQ_INT(port_extras_parse(out, n).traffic_amount, 2);
     CHECK_EQ_INT(port_extras_parse(out, n).no_police, 1);
-    text = "pursuit=1\n";   /* 0.20.0 ships without Pursuit: a file that chose it races the original's police */
-    CHECK_EQ_INT(port_extras_parse(text, strlen(text)).pursuit, 0);
-    CHECK_EQ_INT(port_extras_parse(text, strlen(text)).no_police, 0);
+    text = "pursuit=1\n";
+    CHECK_EQ_INT(port_extras_parse(text, strlen(text)).pursuit, 1);
     text = "traffic_amount=3\n";   /* More */
     CHECK_EQ_INT(port_extras_parse(text, strlen(text)).traffic_amount, 3);
     text = "traffic_amount=4\n";

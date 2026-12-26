@@ -63,7 +63,6 @@ static void apply(PortExtras *e, const char *key, const char *value)
 {
     long n;
     key = port_profile_key_alias(key);   /* the keys an older file has (psx_liveries) */
-    if (strcmp(key, "pursuit") == 0) return;   /* this release ships without Pursuit: a file that chose it is read as the original's police */
     if (strcmp(key, "start") == 0) {
         for (int i = 0; i < 3; i++)
             if (strcmp(value, START_NAMES[i]) == 0)

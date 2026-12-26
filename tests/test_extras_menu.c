@@ -903,7 +903,7 @@ static int y_drawn(const Fake *f, const char *text)
     return -1000;
 }
 
-/* Traffic goes None, Less, Original rightwards (Original -> Left is Less) and Police goes Off, Original; Done saves both */
+/* Traffic goes None, Less, Original rightwards (Original -> Left is Less) and Police goes Off, Original, Pursuit; Done saves both */
 /* "Police radar beep" reads the other way round from its key: On (the original) is no_radar_beep 0 */
 static void test_radar_beep_row(void)
 {
@@ -977,21 +977,23 @@ static void test_traffic_and_police_rows(void)
     CHECK_EQ_INT(p.fake.saved.no_police, 1);
     CHECK(shown(&p.fake, "Police"));
 
-    Rig two;                                               /* Right from Original is Off too: there is no third value */
+    Rig chase;                                             /* and Right is the pursuit */
     int k4[48] = {0};
     int u = keys_to_row(k4, ROW_POLICE);
     k4[u++] = RIGHT;
     u = finish_downs(k4, u, ROW_POLICE);
     k4[u++] = ENTER;
-    setup(&two);
-    run(&two, k4, u);
-    CHECK_EQ_INT(two.e.no_police, 1);
-    CHECK_EQ_INT(two.e.pursuit, 0);
-    CHECK(!shown(&two.fake, "Pursuit"));
+    setup(&chase);
+    run(&chase, k4, u);
+    CHECK_EQ_INT(chase.e.no_police, 0);
+    CHECK_EQ_INT(chase.e.pursuit, 1);
+    CHECK_EQ_INT(chase.fake.saved.pursuit, 1);
+    CHECK(shown(&chase.fake, "Pursuit"));
 
-    Rig round;                                             /* two steps come back to the original's */
+    Rig round;                                             /* three steps come back to the original's */
     int k5[48] = {0};
     int w = keys_to_row(k5, ROW_POLICE);
+    k5[w++] = RIGHT;
     k5[w++] = RIGHT;
     k5[w++] = RIGHT;
     w = finish_downs(k5, w, ROW_POLICE);
