@@ -1,6 +1,7 @@
 /* port: pop-up headlights drawn on a car that has none: which faces of its mesh (the high level's polygons) are the lid, how far it opens and where its hinge is. The
  * value is `ANGLE,HINGE;FACES`: ANGLE in degrees (5 to 60), HINGE from 0 (the lid's rear edge) to 100 (its front edge), FACES polygon numbers and ranges between
- * commas, up to 64. An added car's is the key `popup=` of its mod.ini, another's the line `popup=` of car_popup/<STEM>.txt. */
+ * commas, up to 64. After them, optionally, `;U0-U1,V0-V1` (has_box): the lid is that part of each face (a quad), which stays as it is, and grows
+ * out of the part's rear edge as a closed pod: top, front and two sides; then `;NAME,U0,V0,U1,V1`, the lamp on its front. An added car's is the key `popup=` of its mod.ini, another's the line `popup=` of car_popup/<STEM>.txt. */
 #ifndef TNFS_CAR_POPUP_H
 #define TNFS_CAR_POPUP_H
 
@@ -15,6 +16,9 @@ enum { CAR_POPUP_FACES_MAX = 64, CAR_POPUP_TEXT_MAX = 384, CAR_POPUP_FILE_MAX = 
 typedef struct {
     int angle, hinge, count;
     uint16_t face[CAR_POPUP_FACES_MAX];
+    int has_box, box[4];   /* a lid cut inside each face, U0-U1,V0-V1 in hundredths: U from its side nearer the car's middle outwards, V from its rear to its front */
+    char lamp_name[5];     /* the texture of the lamp on the lid's front ("" none) and its texels U0,V0 (inner top) to U1,V1 (outer bottom) */
+    int lamp[4];
 } CarPopup;
 
 /* 1 and *out when `value` is a value; 0 and *out untouched when not */

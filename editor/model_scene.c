@@ -443,7 +443,9 @@ int model_scene_wheels(ModelScene *m, int frame)
 
 static int same_popup(const CarPopup *a, const CarPopup *b)
 {
-    return a->angle == b->angle && a->hinge == b->hinge && a->count == b->count && memcmp(a->face, b->face, (size_t)a->count * sizeof a->face[0]) == 0;
+    return a->angle == b->angle && a->hinge == b->hinge && a->count == b->count && memcmp(a->face, b->face, (size_t)a->count * sizeof a->face[0]) == 0
+           && a->has_box == b->has_box && memcmp(a->box, b->box, sizeof a->box) == 0
+           && strcmp(a->lamp_name, b->lamp_name) == 0 && memcmp(a->lamp, b->lamp, sizeof a->lamp) == 0;
 }
 
 int model_scene_popup(ModelScene *m, const CarPopup *popup, char *why, size_t why_cap)

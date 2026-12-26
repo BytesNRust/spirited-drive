@@ -406,20 +406,46 @@ static void shell_sort(int n, int32_t *keys, uint32_t *order)
 }
 
 /* 004918e1: the key is the depth of the first two corners. */
+static uint32_t depth_of(const Object3D *obj, uint32_t polygon)
+{
+    uint32_t z = 0;  /* a polygon or corner index out of range counts as depth 0 */
+    if (polygon < obj->polygon_count) {
+        const Object3DPolygon *p = &obj->polygons[polygon];
+        for (int k = 0; k < 2; k++)
+            if (p->vertex[k] < obj->vertex_count) z += (uint32_t)obj->camera[p->vertex[k]][2];
+    }
+    return z;
+}
+
+/* port (pop-up headlights): the face a polygon of a lid cut in it stands on (car_popup.h: its top byte), + 1; 0 for any other polygon */
+static uint32_t under_lid(const Object3D *obj, uint32_t at, int lids)
+{
+    return lids && at < obj->polygon_count ? obj->polygons[at].flags >> 24 : 0;
+}
+
+/* The car's own polygons sort as without lids (the sort is not stable: with more of them its ties would settle another way), then each lid's go right after their
+ * face: by its own corners the face's front edge would paint over them. */
 void object3d_sort_list(const Object3D *obj, Object3DList *list)
 {
     static int32_t keys[OBJECT3D_MAX_SORTED];
+    static uint32_t cut[OBJECT3D_MAX_SORTED];
     const int n = list->count > OBJECT3D_MAX_SORTED ? OBJECT3D_MAX_SORTED : (int)list->count;
+    const int lids = object3d_part_named(obj, "popup") >= 0;
+    int own = 0, cuts = 0;
     for (int i = 0; i < n; i++) {
-        uint32_t z = 0;  /* a polygon or corner index out of range counts as depth 0 */
-        if (list->order[i] < obj->polygon_count) {
-            const Object3DPolygon *p = &obj->polygons[list->order[i]];
-            for (int k = 0; k < 2; k++)
-                if (p->vertex[k] < obj->vertex_count) z += (uint32_t)obj->camera[p->vertex[k]][2];
-        }
-        keys[i] = (int32_t)z;
+        const uint32_t at = list->order[i];
+        if (under_lid(obj, at, lids) != 0) cut[cuts++] = at;
+        else list->order[own] = at, keys[own++] = (int32_t)depth_of(obj, at);
     }
-    shell_sort(n, keys, list->order);
+    shell_sort(own, keys, list->order);
+    for (int i = 0; i < cuts; i++) {
+        const uint32_t face = under_lid(obj, cut[i], lids) - 1;
+        int at = own;
+        while (at > 0 && list->order[at - 1] != face && under_lid(obj, list->order[at - 1], lids) != face + 1) at--;
+        if (at == 0) at = own;   /* its face is not in this list: last */
+        memmove(list->order + at + 1, list->order + at, (size_t)(own - at) * sizeof *list->order);
+        list->order[at] = cut[i], own++;
+    }
 }
 
 void object3d_sort(Object3D *obj)
@@ -491,6 +517,19 @@ static void gather(const Object3D *obj, const Object3DPolygon *p, int corners, O
 }
 
 /* 00491a82 */
+/* port (pop-up headlights): whether the corners are on fewer than three points, as a cut lid's are while it is down (car_popup.h): drawn, it would leave a line */
+static int collapsed(const Object3D *obj, const Object3DPolygon *p, int corners)
+{
+    int points = 0;
+    for (int i = 0; i < corners; i++) {
+        int seen = 0;
+        for (int k = 0; k < i; k++)
+            if (memcmp(obj->camera[p->vertex[k]], obj->camera[p->vertex[i]], sizeof obj->camera[0]) == 0) seen = 1;
+        points += !seen;
+    }
+    return points < 3;
+}
+
 static void draw_polygon(const Object3D *obj, uint32_t index, int32_t near_z, const Object3DSink *sink, int depth)
 {
     if (index >= obj->polygon_count || depth > (int)obj->polygon_count) return;
@@ -503,6 +542,7 @@ static void draw_polygon(const Object3D *obj, uint32_t index, int32_t near_z, co
     const int textured = (flags & POLY_TEXTURED) && t != NULL && t->texture != NULL;
     const int camera = corners >= 3 && (textured ? sink->textured_camera != NULL : sink->flat_camera != NULL);
     if (!camera && (obj->flags & OBJECT3D_FLAG_NEAR) && touches_near(obj, p, corners, near_z)) return;
+    if ((flags >> 24) != 0 && collapsed(obj, p, corners) && object3d_part_named(obj, "popup") >= 0) return;
     if (!(flags & (POLY_TWO_SIDED | POLY_NO_CULL))) {
         /* A line still takes its winding from a third slot of its run. */
         if (corners < 3 && (p->vertex[1] >= obj->vertex_count || p->vertex[2] >= obj->vertex_count)) return;

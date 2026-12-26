@@ -48,6 +48,48 @@ static void store(App *a, const CarPopup *popup)
     if (popup->count == 0 || car_popup_format(popup, value, sizeof value)) car_edit_set(&a->edit, CE_POPUP, value);
 }
 
+// one of the lid's two sides in percent of the face: its place (the size stays) and its size (the place stays)
+static bool lid_axis(int side[2], const char *const id[2], const char *const format[2], const char *const probe[2])
+{
+    int at = side[0], size = side[1] - side[0];
+    ImGui::SameLine();
+    ImGui::SetNextItemWidth(ImGui::GetFontSize() * 7);
+    bool changed = ImGui::DragInt(id[0], &at, 0.5f, 0, 100 - size, format[0], ImGuiSliderFlags_AlwaysClamp);
+    ui_probe(probe[0]);
+    ImGui::SameLine();
+    ImGui::SetNextItemWidth(ImGui::GetFontSize() * 7);
+    changed |= ImGui::DragInt(id[1], &size, 0.5f, 1, 100 - at, format[1], ImGuiSliderFlags_AlwaysClamp);
+    ui_probe(probe[1]);
+    if (changed) side[0] = at, side[1] = at + size;
+    return changed;
+}
+
+// the lid as a rectangle inside each face, else the whole face
+static void lid_row(App *a, CarPopup *popup)
+{
+    ImGui::BeginDisabled(popup->count == 0);
+    bool inside = popup->has_box != 0;
+    bool changed = ImGui::Checkbox("Lid inside the face", &inside);
+    ui_probe("popup_box");
+    if (changed) {
+        popup->has_box = inside ? 1 : 0;
+        popup->box[0] = popup->box[2] = 20;
+        popup->box[1] = popup->box[3] = 80;
+        popup->lamp_name[0] = '\0';
+    }
+    if (inside) {
+        static const char *const across_id[2] = { "##lid_x", "##lid_w" }, *const across[2] = { "across %d%%", "width %d%%" }, *const across_probe[2] = { "popup_x", "popup_w" };
+        static const char *const along_id[2] = { "##lid_y", "##lid_h" }, *const along[2] = { "along %d%%", "length %d%%" }, *const along_probe[2] = { "popup_y", "popup_h" };
+        changed |= lid_axis(&popup->box[0], across_id, across, across_probe);
+        changed |= lid_axis(&popup->box[2], along_id, along, along_probe);
+    }
+    if (changed) {
+        a->night.raised = 1;   // a lid lying flush does not show where it is
+        store(a, popup);
+    }
+    ImGui::EndDisabled();
+}
+
 void popup_toggle(App *a)
 {
     if (!has_popup(a)) return;
@@ -62,6 +104,7 @@ void popup_section(App *a)
     const bool opened = ImGui::GetFrameCount() - shown_frame > 1;
     shown_frame = ImGui::GetFrameCount();
     help_marker("Lids that rise with the headlights, drawn on a car that has none: click the faces of each lid on the car (again to take one off).\n"
+                "Lid inside the face: the lid is a rectangle within each face. Across: from the car's middle outwards. Along: from the rear forwards.\n"
                 "Angle: how far they open. Hinge: from the lid's rear edge (0) to its front edge (100). Only the look: the car drives the same.");
     CarPopup popup = shown_popup(a, opened);
     ImGui::AlignTextToFramePadding();
@@ -84,6 +127,7 @@ void popup_section(App *a)
     if (ImGui::Button("Clear")) car_edit_set(&a->edit, CE_POPUP, "");
     ui_probe("popup_clear");
     ImGui::EndDisabled();
+    lid_row(a, &popup);
     if (why[0] != '\0') ImGui::TextWrapped("%s", why);
 }
 

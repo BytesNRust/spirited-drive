@@ -1021,6 +1021,17 @@ static void test_drawn_pop_up_lids(void)
     static uint8_t still[4 * W * H];
     CHECK(model_scene_render(m, &o, W, H, &up, still));
     CHECK(memcmp(now, still, sizeof now) == 0);
+    /* a lid placed inside the face, then moved: each is another car, and so is another lamp */
+    CarPopup lid = { .angle = 45, .count = 1, .face = { 4 }, .has_box = 1, .box = { 20, 80, 20, 80 } };
+    CHECK_EQ_INT(model_scene_popup(m, &lid, why, sizeof why), 1);
+    CHECK_EQ_INT(model_scene_popup(m, &lid, why, sizeof why), 0);
+    lid.box[1] = 60;
+    CHECK_EQ_INT(model_scene_popup(m, &lid, why, sizeof why), 1);
+    snprintf(lid.lamp_name, sizeof lid.lamp_name, "lamp");
+    CHECK_EQ_INT(model_scene_popup(m, &lid, why, sizeof why), 1);
+    lid.lamp[2] = 8;
+    CHECK_EQ_INT(model_scene_popup(m, &lid, why, sizeof why), 1);
+    CHECK_EQ_INT(model_scene_popup(m, &popup, why, sizeof why), 1);   /* the whole face again */
     orbit_view(&o, ORBIT_TOP);
     CHECK(model_scene_render(m, &o, W, H, &down, now));
     CHECK_EQ_INT(model_scene_pick(m, W / 2, H / 2), 4);
