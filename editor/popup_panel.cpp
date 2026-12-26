@@ -1,0 +1,114 @@
+#include "popup_panel.h"
+
+extern "C" {
+#include "app_car.h"
+}
+#include "help_marker.h"
+#include "ui_probe.h"
+
+#include <stdio.h>
+#include <string.h>
+
+static bool shown;             // the Pop-up headlights box is on
+static int shown_frame = -2;   // the last frame the rows were drawn: the clicks are for it
+static int angle = 30, hinge;  // of a car with no face marked yet: the card holds them with its faces
+static char why[200];          // why the card's lids cannot be drawn
+
+// a car with a card of its own; an exported original is edited as a tweak, which does not carry the lids
+static bool has_popup(const App *a) { return !a->car.masks_only && !app_car_is_original(a); }
+
+static CarPopup card_popup(const App *a)
+{
+    CarPopup popup = {};
+    if (!car_popup_parse(a->edit.now.value[CE_POPUP], &popup)) popup.angle = angle, popup.hinge = hinge;
+    return popup;
+}
+
+static void store(App *a, const CarPopup *popup)
+{
+    char value[CAR_POPUP_TEXT_MAX] = "";
+    if (popup->count == 0 || car_popup_format(popup, value, sizeof value)) car_edit_set(&a->edit, CE_POPUP, value);
+}
+
+void popup_toggle(App *a)
+{
+    if (!has_popup(a)) return;
+    ImGui::SameLine();
+    ImGui::Checkbox("Pop-up headlights", &shown);
+    ui_probe("popup_header");
+}
+
+void popup_section(App *a)
+{
+    if (!shown || !has_popup(a)) return;
+    shown_frame = ImGui::GetFrameCount();
+    help_marker("Lids that rise with the headlights, drawn on a car that has none: click the faces of each lid on the car (again to take one off).\n"
+                "Angle: how far they open. Hinge: from the lid's rear edge (0) to its front edge (100). Only the look: the car drives the same.");
+    CarPopup popup = card_popup(a);
+    ImGui::AlignTextToFramePadding();
+    ImGui::Text("%d face%s", popup.count, popup.count == 1 ? "" : "s");
+    ImGui::SameLine();
+    ImGui::SetNextItemWidth(ImGui::GetFontSize() * 7);
+    bool changed = ImGui::DragInt("##angle", &popup.angle, 0.3f, CAR_POPUP_ANGLE_MIN, CAR_POPUP_ANGLE_MAX, "angle %d", ImGuiSliderFlags_AlwaysClamp);
+    ImGui::SameLine();
+    ImGui::SetNextItemWidth(ImGui::GetFontSize() * 7);
+    changed |= ImGui::DragInt("##hinge", &popup.hinge, 0.5f, 0, 100, "hinge %d", ImGuiSliderFlags_AlwaysClamp);
+    if (changed) {
+        angle = popup.angle, hinge = popup.hinge;
+        if (popup.count > 0) store(a, &popup);
+    }
+    ImGui::SameLine();
+    ImGui::Checkbox("Headlights up", reinterpret_cast<bool *>(&a->night.raised));
+    ui_probe("popup_up");
+    ImGui::SameLine();
+    ImGui::BeginDisabled(popup.count == 0);
+    if (ImGui::Button("Clear")) car_edit_set(&a->edit, CE_POPUP, "");
+    ui_probe("popup_clear");
+    ImGui::EndDisabled();
+    if (why[0] != '\0') ImGui::TextWrapped("%s", why);
+}
+
+bool popup_apply(const App *a, ModelScene *scene)
+{
+    CarPopup popup;
+    const bool drawn = has_popup(a) && car_popup_parse(a->edit.now.value[CE_POPUP], &popup);
+    if (!drawn) why[0] = '\0';
+    const int made = model_scene_popup(scene, drawn ? &popup : nullptr, why, sizeof why);
+    if (made > 0) why[0] = '\0';
+    return made > 0;
+}
+
+void popup_picture(App *a, const ModelScene *scene, int w, int h, ImVec2 from, ImVec2 to, bool clicked)
+{
+    if (ImGui::GetFrameCount() != shown_frame || !has_popup(a) || to.x <= from.x || to.y <= from.y) return;
+    CarPopup popup = card_popup(a);
+    if (clicked) {
+        const ImVec2 mouse = ImGui::GetIO().MousePos;
+        const int face = model_scene_pick(scene, static_cast<int>((mouse.x - from.x) * static_cast<float>(w) / (to.x - from.x)),
+                                          static_cast<int>((mouse.y - from.y) * static_cast<float>(h) / (to.y - from.y)));
+        if (face >= 0) {
+            int i = 0;
+            while (i < popup.count && popup.face[i] < face) ++i;   // kept in order: the card's text has its runs
+            if (i < popup.count && popup.face[i] == face) {
+                memmove(&popup.face[i], &popup.face[i + 1], static_cast<size_t>(popup.count - i - 1) * sizeof popup.face[0]);
+                --popup.count;
+                store(a, &popup);
+            } else if (popup.count < CAR_POPUP_FACES_MAX) {
+                memmove(&popup.face[i + 1], &popup.face[i], static_cast<size_t>(popup.count - i) * sizeof popup.face[0]);
+                popup.face[i] = static_cast<uint16_t>(face);
+                ++popup.count;
+                store(a, &popup);
+            }
+        }
+    }
+    ImDrawList *draw = ImGui::GetWindowDrawList();
+    for (int i = 0; i < popup.count; ++i) {
+        int32_t xy[8];
+        const int corners = model_scene_face(scene, popup.face[i], xy);
+        if (corners == 0) continue;
+        ImVec2 p[4];
+        for (int k = 0; k < corners; ++k)
+            p[k] = ImVec2(from.x + static_cast<float>(xy[2 * k]) * (to.x - from.x) / static_cast<float>(w), from.y + static_cast<float>(xy[2 * k + 1]) * (to.y - from.y) / static_cast<float>(h));
+        draw->AddPolyline(p, corners, IM_COL32(255, 200, 60, 255), ImDrawFlags_Closed, 2.0f);
+    }
+}

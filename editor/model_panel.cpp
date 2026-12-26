@@ -10,6 +10,7 @@
 #include "model_view.h"
 #include "ui_probe.h"
 #include "pipes_panel.h"
+#include "popup_panel.h"
 
 #include "imgui.h"
 #include "imgui_internal.h"
@@ -458,6 +459,8 @@ void model_panel(App *a, SDL_Renderer *ren)
             toolbar(a);
             // just turned on, the car is shown from behind, where the pipes are
             if (!g.card_view && pipes_section(a)) orbit_view(&g.orbit, ORBIT_REAR), g.fit = g.dirty = true;
+            if (!g.card_view) popup_section(a);
+            if (popup_apply(a, g.scene)) g.dirty = true;
             keys();
             if (g.shine_asked && !busy) set_shine(a, rgb), g.dirty = true;   // the draft is of the masks as they are
             const ImVec2 size = ImGui::GetContentRegionAvail();
@@ -496,6 +499,8 @@ void model_panel(App *a, SDL_Renderer *ren)
                 const ImVec2 at = ImGui::GetCursorScreenPos(), area(static_cast<float>(area_w), static_cast<float>(area_h));
                 ImGui::SetNextItemAllowOverlap();   // the pipes' markers are on top of it
                 ImGui::InvisibleButton("##orbit", area);
+                ui_probe("model_picture");
+                const bool clicked = ImGui::IsItemDeactivated() && ImGui::GetIO().MouseDragMaxDistanceSqr[ImGuiMouseButton_Left] < 16.0f;   // a press that did not turn the car
                 turn_and_zoom();
                 ImVec2 from = at, to(at.x + area.x, at.y + area.y);
                 // the Model view: the picture has the panel's shape and covers the whole area (from, to above); the car is shown in the middle of it: the picture moved by what the car's box is off the centre
@@ -522,6 +527,7 @@ void model_panel(App *a, SDL_Renderer *ren)
                 }
                 draw->AddImage(reinterpret_cast<ImTextureID>(g.tex), from, to, uv0, uv1);
                 if (!g.card_view) pipes_markers(a, &g.orbit, w, h, whole_from, whole_to, at, area);
+                if (!g.card_view) popup_picture(a, g.scene, w, h, whole_from, whole_to, clicked);
                 if (g.card_view) {   // where Control Central writes the name (measured on the game's own card, bottom left)
                     const float k = (to.x - from.x) / CARD_PHOTO_W;
                     draw->AddRectFilled(ImVec2(from.x, from.y + 142 * k), ImVec2(from.x + 112 * k, to.y), IM_COL32(0, 0, 0, 70));

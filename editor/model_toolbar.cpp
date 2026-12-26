@@ -10,6 +10,7 @@ extern "C" {
 #include "formats/car_kit_paths.h"
 }
 #include "pipes_panel.h"
+#include "popup_panel.h"
 
 #include "imgui.h"
 #include "imgui_internal.h"
@@ -292,6 +293,7 @@ void toolbar(App *a)
                                       "Shine: its tones come from the car's own colours (a race takes them from the screen's)."
                                     : "Drag to turn, wheel to zoom; keys F, S, R, T and Home for the views.");
     pipes_toggle(a);
+    popup_toggle(a);
     if (app_car_is_kit(a) && !app_car_is_original(a)) {   // on the Camera row: the View row has no room left
         ImGui::SameLine();
         model_files_row(a);

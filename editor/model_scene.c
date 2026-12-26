@@ -63,7 +63,7 @@ struct ModelScene {
     int has_preview;
     LampLayer lamp;
     int lamp_pixels;
-    CarPopup popup;             /* the drawn lids on the car, count 0: none */
+    CarPopup popup;             /* the lids last asked for, count 0: none */
     uint8_t *lids;              /* their mesh's bytes */
 };
 
@@ -449,23 +449,23 @@ static int same_popup(const CarPopup *a, const CarPopup *b)
 int model_scene_popup(ModelScene *m, const CarPopup *popup, char *why, size_t why_cap)
 {
     static const CarPopup NONE;
-    if (same_popup(&m->popup, popup != NULL ? popup : &NONE)) return 1;
+    if (same_popup(&m->popup, popup != NULL ? popup : &NONE)) return 0;
+    m->popup = popup != NULL ? *popup : NONE;   /* one that cannot be drawn is not tried again every frame */
     uint8_t *bytes = NULL;
     Mesh lids;
     ExchangeError err = { { 0 } };
     const int drawn = popup != NULL && popup->count > 0;
     if (drawn && !car_popup_mesh(&m->scene.own, &m->scene.bank, popup, &lids, &bytes, &err)) {
         snprintf(why, why_cap, "%s", err.message);
-        return 0;
+        return -1;
     }
     if (!car_scene_mesh(&m->scene, drawn ? &lids : NULL)) {
         free(bytes);
         snprintf(why, why_cap, "out of memory");
-        return 0;
+        return -1;
     }
     free(m->lids);
     m->lids = bytes;
-    m->popup = drawn ? *popup : NONE;
     m->wheel_frame = 0;   /* the new object has the still frame */
     m->lamp.lamps = -1;
     return 1;
