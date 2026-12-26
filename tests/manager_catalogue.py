@@ -64,12 +64,19 @@ class Server(http.server.SimpleHTTPRequestHandler):
     seen = []
     late = 0.0   # seconds the index is held back
     refuse = 0   # requests for the index answered 503
+    drop = 0   # requests for the index closed with no answer (a fetch that fails by itself, as on a loaded CI Mac)
     planned = False   # this script asked for a refusal: its retry is not written to the summary
+    refused = False   # the run going on was answered with that 503
 
     def do_GET(self):
         Server.seen.append(self.path)
+        if Server.drop and self.path.startswith("/index/"):
+            Server.drop -= 1
+            self.close_connection = True
+            return
         if Server.refuse and self.path.startswith("/index/"):
             Server.refuse -= 1
+            Server.refused = True
             self.send_error(503)
             return
         if Server.late and self.path.startswith("/index/"):
@@ -150,14 +157,20 @@ def main(manager, sign):
                 else:
                     args += ["--click", c]
             # from a folder with no original/: the development build finds no CD
+            Server.refused = False
             p = subprocess.run(args, env=env, capture_output=True, text=True, timeout=90, cwd=root)
             out = p.stdout + p.stderr
-            # a fetch that should have worked and did not (a loaded CI Mac): the cached entries stay up, so the run is made once more, said
-            if url == base and not fails and not again and any(l.startswith("catalogue: ") and l.endswith("|offline") for l in out.splitlines()):
-                retried.append("".join(l for l in out.splitlines() if l.startswith("why: ")))
-                if not Server.planned:   # a refusal this script asked for is not news
-                    note("manager_catalogue ran a step again after a failed fetch: " + retried[-1])
-                return run(*clicks, url=url, page=page, again=True)
+            # a fetch that should have worked and did not: the cached entries stay up, so the run is made again. The refusal this script asks for
+            # spends nothing; a fetch that failed by itself (a loaded CI Mac) is retried once, said
+            if url == base and not fails and any(l.startswith("catalogue: ") and l.endswith("|offline") for l in out.splitlines()):
+                why = "".join(l for l in out.splitlines() if l.startswith("why: "))
+                if Server.refused:
+                    retried.append(why)
+                    return run(*clicks, url=url, page=page, again=again)
+                if not again:
+                    if not Server.planned:   # the case this script sets up with a planned refusal is not news
+                        note("manager_catalogue ran a step again after a failed fetch: " + why)
+                    return run(*clicks, url=url, page=page, again=True)
             check(p.returncode == 0, "the Manager ended with %d (%s)" % (p.returncode, clicks), out)
             return out
 
@@ -207,7 +220,7 @@ def main(manager, sign):
         three = mod_zip(serve, "three.zip", "2.1")
         third = [entry("my-tweak", "My tweak", "tweak", "2.1", three, "tag/three.zip")] + others
         publish(serve, sign, 5, third)
-        Server.refuse, Server.planned = 1, True   # a later step's failed fetch is made again too
+        Server.drop, Server.refuse, Server.planned = 1, 1, True   # a later step's failed fetch is made again too, even with one of its own before the refusal
         out = run()
         check(len(retried) == 2, "the later failed fetch is made again: %s" % retried, out)
         Server.planned = False
