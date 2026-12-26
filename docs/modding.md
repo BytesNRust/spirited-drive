@@ -354,6 +354,14 @@ In Studio, Import... in My projects has a Need for Speed tracks tab (choose your
 
 DISC is your own disc (the folder that holds `GAMEDATA`, or its `.iso`), only read, and `TRKnnn` a folder of its `GAMEDATA/TRACKS`. DIR gets a circuit piece with that track's road: its bends, climbs and banking. The ground beside the road has the disc's shape (its banks and cliffs), heights and pictures, the road has the disc's lane lines painted on it, and the disc's objects stand beside it, chosen and placed as for a Need for Speed II track below. The sky is the disc's own: the colours of the track's `.HRZ`, the clouds of its `SKY.FSH` and the far hills of its `.QFS`, drawn into one horizon picture (a disc without them keeps the sky of `--donor`, a track of your CD, default `AL1`, which also gives the light of each time of day); the track is named as the disc names it (`NFS III Hometown`); a piece with the disc's ground draws no walls (they still stop the car). The speeds the computer's cars drive at are set from the bends, as the CD's tracks set theirs.
 
+### A track from your High Stakes disc (first steps)
+
+From a terminal only, so far:
+
+    tnfs-studio nfs3 track DISC NAME DIR [--donor SLOT] [--id ID] [--name NAME] --data original
+
+`NAME` is a folder of the disc's `DATA/TRACKS`, such as `PARK`. DIR gets a circuit piece with the track's road, the heights of the land around it and the disc's ground pictures. The disc's objects (scenery meshes, signs) are not read yet, and some of the land's faces are left without a picture.
+
 ### A track from your Need for Speed II SE disc
 
 In Studio, the same Need for Speed tracks tab lists the tracks of the disc chosen as NFS2 SE in Settings; those that cannot be imported are shaded. From a terminal:

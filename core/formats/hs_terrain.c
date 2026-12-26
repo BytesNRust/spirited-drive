@@ -49,7 +49,7 @@ static int vertices_at(const uint8_t *p, int count, const double *road)
 }
 
 /* 1 when the polygons at p are polygons of a block of `vertices`: every corner one of its vertices, at least three of them different, and the three flag
- * bytes as the disc's are (the first a multiple of 4, the second 0, 1, 128 or 129). Without the flags, the list before the polygons, which ends in
+ * bytes as the disc's are (the first a multiple of 4, the second of the bits 1, 32 and 128). Without the flags, the list before the polygons, which ends in
  * zeros, reads as polygons two bytes early: every first corner vertex 0, every texture a corner's number. */
 static int polygons_at(const uint8_t *p, int count, int vertices)
 {
@@ -65,7 +65,7 @@ static int polygons_at(const uint8_t *p, int count, int vertices)
                     break;
                 }
         }
-        if (same > 1 || (p[10] & 0x03) != 0 || (p[11] & 0x7e) != 0) return 0;
+        if (same > 1 || (p[10] & 0x03) != 0 || (p[11] & 0x5e) != 0) return 0;
     }
     return 1;
 }
@@ -106,9 +106,11 @@ static int read_blocks(const uint8_t *data, size_t size, const Block *blocks, in
             exchange_fail(err, "block %d ends past the file", b);
             return 0;
         }
+        /* only the chunks up to the finest are checked: in a few blocks what a later chunk's count points at is not polygons */
+        const int told = block->polygons[0] + block->polygons[1] + block->polygons[FINEST];
         size_t found = 0, next = lists + length;
-        for (size_t p = lists; block->total > 0 && p <= size - length && p - lists < SEARCH; ++p)
-            if (polygons_at(data + p, block->total, block->vertices)) {
+        for (size_t p = lists; told > 0 && p <= size - length && p - lists < SEARCH; ++p)
+            if (polygons_at(data + p, told, block->vertices)) {
                 found = p;
                 next = p + length;
                 break;
