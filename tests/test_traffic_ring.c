@@ -125,6 +125,21 @@ int main(int argc, char **argv)
     for (int i = 0; i < sim.race.racers; i++) sim.race.cars[i]->node = sim.race.cars[i]->progress = 2, sim.race.cars[i]->lap = 1;
     ai_zone_spans(&sim.race);
     CHECK(ai_view_zone(&sim.race, ring - 4) != 0);
+    /* the racers on either side of the line, the leader just over it: the two stretches in view stay short */
+    Car *leader = sim.race.cars[0], *other = sim.race.cars[1];
+    leader->lap = 2, leader->node = 10, leader->progress = ring + 10;
+    other->lap = 1, other->node = ring - 30, other->progress = ring - 30;
+    /* the order of the race, last first: the traffic, then the two racers */
+    const int last = sim.race.car_count - 1;
+    for (int i = 0; i < last - 1; i++) sim.race.by_progress[i] = sim.race.racers + i;
+    sim.race.by_progress[last - 1] = 1, sim.race.by_progress[last] = 0;
+    ai_zone_spans(&sim.race);
+    int seen = 0;
+    for (int32_t n = 0; n < ring; n++) seen += ai_view_zone(&sim.race, n) != 0;
+    printf("nodes in view with the line between the racers: %d of %d\n", seen, (int)ring);
+    CHECK(seen < ring / 4);
+    CHECK(ai_view_zone(&sim.race, 10) != 0);
+    CHECK(ai_view_zone(&sim.race, ring - 30) != 0);
     free(file);
     return TEST_REPORT();
 }
