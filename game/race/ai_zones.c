@@ -1,5 +1,7 @@
 #include "game/race/ai_zones.h"
 
+#include "game/race/ai_lanes.h"
+
 enum {
     ZONES = 2,
     ZONE_WORDS = 6,
@@ -100,7 +102,7 @@ void ai_zone_spans(RaceState *race)
     for (int32_t k = 0; k < ZONES; k++) {
         int16_t *const z = zone_words(race, k);
         for (int i = 0; i < 5; i++) {
-            if (z[order[i]] < 0) z[order[i]] = 0;
+            if (z[order[i]] < 0) z[order[i]] = ai_ring_traffic(race) ? (int16_t)ai_ring_node(race, z[order[i]]) : 0;
         }
         for (int i = 0; i < 5; i++) z[order[i]] &= mask;
     }

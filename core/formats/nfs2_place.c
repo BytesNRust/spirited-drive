@@ -8,7 +8,6 @@
 #include <stdlib.h>
 #include <string.h>
 
-#define UNDER_M 4.5   /* what a car passes under: lower than this over the road is in the way */
 
 /* a picture halved (each pixel the mean of four, see-through where most of them are) */
 static uint8_t *halved(const uint8_t *rgba, uint32_t width, uint32_t height, uint32_t out_width, uint32_t out_height)
@@ -196,7 +195,7 @@ void nfs2_narrow(Nfs2Node *road, int count, double by_m)
     for (int i = 0; i < count; ++i) road[i].left_m -= by_m, road[i].right_m -= by_m;
 }
 
-int nfs2_on_road(const Nfs2Shape *shape, const double *position, const Nfs2Node *road, int count)
+int nfs2_on_road(const Nfs2Shape *shape, const double *position, const Nfs2Node *road, int count, double under_m)
 {
     if (count > 0 && shape->polygon_count > 1 && nfs2_is_billboard(shape)) {   /* a tree: its leaves may hang over the road */
         const int trunk = nfs2_trunk(shape);
@@ -218,7 +217,7 @@ int nfs2_on_road(const Nfs2Shape *shape, const double *position, const Nfs2Node 
             if (k == 0 || s.side > right) right = s.side, right_edge = node->right_m;
             if (k == 0 || s.height < low) low = s.height;
         }
-        if (low < UNDER_M && right > -left_edge && left < right_edge) return 1;
+        if (low < under_m && right > -left_edge && left < right_edge) return 1;
     }
     return 0;
 }

@@ -363,6 +363,27 @@ static void test_a_list_row_without_a_label_is_its_value_alone(void)
     CHECK_EQ_INT(seen.x[0], 493 - 50);
 }
 
+/* the Car Setup panel's row: a cream label and a white value (both yellow lit, both dim off); a switch's value ends at the right edge, a choice's
+ * is centred between its arrows */
+static void test_a_setup_row_is_a_label_and_a_white_value(void)
+{
+    static const struct { UiRowState state; int choice; int32_t label, value; int x; } WANT[] = {
+        { UI_ROW_PLAIN, 0, TEXT_CREAM, TEXT_WHITE, 400 - 50 }, { UI_ROW_PLAIN, 1, TEXT_CREAM, TEXT_WHITE, 200 + (100 - 50) / 2 },
+        { UI_ROW_LIT, 0, TEXT_YELLOW, TEXT_YELLOW, 400 - 50 }, { UI_ROW_DIM, 0, TEXT_DIM, TEXT_DIM, 400 - 50 } };
+    for (size_t i = 0; i < sizeof WANT / sizeof WANT[0]; i++) {
+        ListSeen seen;
+        memset(&seen, 0, sizeof seen);
+        const UiListOps ops = { &seen, list_text, list_width };
+        ui_setup_row(&ops, "Color", "Rosso", 100, (UiSetupSpan){ 200, 300, 400 }, 50, WANT[i].choice, WANT[i].state);
+        CHECK_EQ_INT(seen.calls, 2);
+        CHECK_EQ_INT(seen.x[0], 100);
+        CHECK_EQ_INT(seen.x[1], WANT[i].x);
+        CHECK_EQ_INT(seen.y[1], 50);
+        CHECK_EQ_INT(seen.style[0], WANT[i].label);
+        CHECK_EQ_INT(seen.style[1], WANT[i].value);
+    }
+}
+
 /* E8: the ink stands the margin from the tile's left and bottom, whatever the mask's own blank columns and rows are; the gallery's margin is 7 */
 static void test_a_tile_label_is_placed_by_its_ink(void)
 {
@@ -446,5 +467,6 @@ int main(void)
     test_a_note_is_three_fifths_where_it_is_told();
     test_a_column_head_is_two_thirds_where_it_is_told();
     test_a_row_is_a_label_and_a_value_on_one_baseline();
+    test_a_setup_row_is_a_label_and_a_white_value();
     return TEST_REPORT();
 }
