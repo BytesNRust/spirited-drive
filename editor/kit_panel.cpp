@@ -447,7 +447,7 @@ bool point_handles(App *a, const KitPlan &p, const View &v, ImVec2 origin, ImDra
         return true;
     }
     if (dragged) {
-        const RoadReshape shown = { points->node[held - 1], points->node[held], points->node[held + 1], x - from_x, z - from_z };
+        const RoadReshape shown = { points->node[held - 1], points->node[held], points->node[held + 1], x - from_x, z - from_z, 0, 0, 0 };
         ImVec2 before;
         for (int i = shown.first; i <= shown.last && i < p.nodes; ++i) {
             const double w = road_reshape_weight(&shown, i);
