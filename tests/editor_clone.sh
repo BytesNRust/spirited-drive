@@ -11,6 +11,8 @@ repo=$2
 [ -f "$repo/original/SIMDATA/CARFAMS/DVIPER.CFM" ] || { echo "skip: no original/"; exit 77; }
 ws="$work/ws"
 mkdir -p "$ws"
+# how a run ended: its exit code, the --steps line that gave up (no status text, it can name a file) and a sanitizer's kind of error
+gate_end() { { echo "exit $1"; grep -oE -e '--steps[: ][^(]*' "$work/log" | head -3; grep -oE '(SUMMARY: [A-Za-z]+Sanitizer: [a-z-]+|runtime error: .{0,80}|ImGui reported [0-9]+ errors?)' "$work/log" | head -3; } | sed 's/^/GATE-LOG: editor_clone: ended: /'; }
 run() { "$editor" --workspace "$ws" --user "$work/u" --cd "$repo/original" --port-data "$repo/data" --frames 6 --steps "$1" >"$work/log" 2>&1; }
 typed() { echo "ui-click:wizard_name,patience:5,ui-text:$1,patience:5,ui-click:wizard_create,patience:30,title"; }
 
@@ -103,7 +105,7 @@ grep -qx "version=0.1.1" "$ws/tracks/alps/mod.ini" || fail "the kit's card did n
 
 # a whole track on a slow disk: Deliver > Zip builds it and makes the table with the window drawing
 TNFS_JOB_SLOW_MS=4000 TNFS_STATUS_STALLS=1 "$editor" "$ws/tracks/alps" --user "$work/u" --cd "$repo/original" --port-data "$repo/data" --frames 6 \
-    --steps "ui-click:deliver,patience:120,ui-click:track_build,ui-hover:zip_preparing,0.5,ui-click:zip_cancel,print-messages" >"$work/log" 2>&1 || fail "Zip of a whole track over a slow disk: $(tail -5 "$work/log")"
+    --steps "ui-click:deliver,patience:120,ui-click:track_build,ui-hover:zip_preparing,0.5,ui-click:zip_cancel,print-messages" >"$work/log" 2>&1 || { rc=$?; fail "Zip of a whole track over a slow disk: $(tail -5 "$work/log")"; gate_end "$rc"; }
 grep -q '^message [0-9]*: zip: [0-9]* files' "$work/log" || fail "no table after Deliver > Zip of a whole track over a slow disk: $(tail -5 "$work/log")"
 # newest first: what is above "preparing the zip..." came while the table was made (the project's opening is below it)
 sed -n '/preparing the zip/q;p' "$work/log" | grep -qE "stopped( the window)? for ([4-9]|[1-9][0-9])" && { fail "the window stopped drawing while the whole track's table was made: $(grep stopped "$work/log")"; gate_stalls; }
