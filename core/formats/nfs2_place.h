@@ -39,6 +39,9 @@ void nfs2_one_sided_twins(Nfs2Objects *objects);
 void nfs2_narrow(Nfs2Node *road, int count, double by_m);
 /* 1 when a part of the shape at `position`, lower than a car passes under, is over the road */
 int nfs2_on_road(const Nfs2Shape *shape, const double *position, const Nfs2Node *road, int count);
+/* 1 when the disc's object stays: clear of the road, or placed over it on purpose (`anchor`, or within `median_m` of the middle). With `cliffs`
+ * (High Stakes, whose cliffs are many faces in one shape) a shape also stays when a quarter of its faces at most are over the road: a cliff's foot. */
+int nfs2_stays(const Nfs2Shape *shape, int anchor, const double *position, const Nfs2Node *road, int count, double median_m, int cliffs);
 /* 1 when the whole shape stands on the ground within `half_m` of the road's middle: what a median carries */
 int nfs2_on_median(const Nfs2Shape *shape, const double *position, const Nfs2Node *road, int count, double half_m);
 
