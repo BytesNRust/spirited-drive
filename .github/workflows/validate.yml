@@ -16,6 +16,10 @@ on:
         description: "Named Validate · slow (the tests are the same: the signal ones run in the Nightly's job signal)"
         type: boolean
         default: false
+      studio_warn:
+        description: "A red Studio test only warns (the label studio; the downloads have no Studio): the Candidate asks for it; a pull request never does"
+        type: boolean
+        default: false
   # the Nightly calls it (nightly.yml) with slow on: the night runs everything
   workflow_call:
     inputs:
@@ -23,6 +27,10 @@ on:
         description: "Named Validate · slow (the tests are the same: the signal ones run in the Nightly's job signal)"
         type: boolean
         default: true
+      studio_warn:
+        description: "A red Studio test only warns (the label studio; the downloads have no Studio): the Candidate asks for it; a pull request never does"
+        type: boolean
+        default: false
     secrets:
       CD_AGE_KEY:
         required: true
@@ -69,6 +77,7 @@ jobs:
     timeout-minutes: 90
     environment: cd-data
     env:
+      STUDIO_WARN: ${{ inputs.studio_warn }}
       CCACHE_DIR: ${{ github.workspace }}/.ccache
       CCACHE_COMPILERCHECK: content
       CCACHE_MAXSIZE: 1G
@@ -120,7 +129,7 @@ jobs:
           ctest --test-dir build -N -L '^signal$' | sh tools/ci_slow_costs.sh tests/ci/costs-release.txt "$RUNNER_TEMP/costs-macos.txt" || exit 1
           select=$(python3 -I tools/ci_shards.py tests.json "$RUNNER_TEMP/costs-macos.txt" 2 ${{ matrix.shard }} build/Testing/Temporary/CTestCostData.txt)   # ctest starts the longest tests first
           # the log is public: ctest's own lines only. Never --output-on-failure or -V: a test's output can carry what it read from the CD
-          ctest --test-dir build -I "$select" -LE '^signal$' --timeout 1200 -j "$(sysctl -n hw.ncpu)" || sh tools/ctest_retry_once.sh build tests/ci/retry-once.txt ctest
+          sh tools/ctest_studio.sh ctest --test-dir build -I "$select" -LE '^signal$' --timeout 1200 -j "$(sysctl -n hw.ncpu)" || sh tools/ctest_retry_once.sh build tests/ci/retry-once.txt ctest
       - name: Skipped parts
         if: always()
         run: sh tools/ci_skipped_parts.sh build tests/ci/skipped-parts.txt macos
@@ -138,6 +147,7 @@ jobs:
     runs-on: windows-2025
     timeout-minutes: 90
     env:
+      STUDIO_WARN: ${{ inputs.studio_warn }}
       CCACHE_DIR: ${{ github.workspace }}/.ccache
       CCACHE_COMPILERCHECK: content
       CCACHE_MAXSIZE: 1G
@@ -191,7 +201,7 @@ jobs:
           fi
       - name: Test (all of them)
         run: |
-          ctest --test-dir build --output-on-failure --timeout 300 -j "$(nproc)" 2>&1 | tee out/ctest.log
+          sh tools/ctest_studio.sh ctest --test-dir build --output-on-failure --timeout 300 -j "$(nproc)" 2>&1 | tee out/ctest.log
           test "${PIPESTATUS[0]}" -eq 0
       - name: Smoke (the exe starts and leaves cleanly)
         run: sh tests/exe_smoke.sh build/tnfs.exe
@@ -218,6 +228,7 @@ jobs:
     timeout-minutes: 60
     environment: cd-data
     env:
+      STUDIO_WARN: ${{ inputs.studio_warn }}
       CCACHE_DIR: ${{ github.workspace }}/.ccache
       CCACHE_COMPILERCHECK: content
       CCACHE_MAXSIZE: 1G
@@ -285,7 +296,7 @@ jobs:
           set -- -I "$select" -LE '^signal$'
           if [ -n "$skip" ]; then set -- "$@" -E "$skip"; fi
           # the log is public: ctest's own lines only. Never --output-on-failure or -V: a test's output can carry what it read from the CD
-          ctest --test-dir build "$@" --timeout 1200 -j "$(nproc)" || sh tools/ctest_retry_once.sh build tests/ci/retry-once.txt ctest
+          sh tools/ctest_studio.sh ctest --test-dir build "$@" --timeout 1200 -j "$(nproc)" || sh tools/ctest_retry_once.sh build tests/ci/retry-once.txt ctest
       - name: Skipped parts
         if: always()
         run: sh tools/ci_skipped_parts.sh build tests/ci/skipped-parts.txt windows
