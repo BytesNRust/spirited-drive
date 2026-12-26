@@ -61,7 +61,7 @@ static void quiet(LiveView *v, uint8_t *rgb, size_t cap)
 int main(int argc, char **argv)
 {
     CHECK(argc == 5);
-    if (argc != 5) return TEST_REPORT();
+    if (argc != 5) return TEST_REPORT_GATE("editor_live_view");
     const char *const game = argv[1], *const data = argv[2], *const art = argv[3], *const work = argv[4];
     char path[1200];
     snprintf(path, sizeof path, "%s/SIMDATA/MISC/AL1.TRI", data);
@@ -80,13 +80,13 @@ int main(int argc, char **argv)
     if (!build_project("live-view-proj", &p, &t, zip, sizeof zip, why, sizeof why)) {
         fprintf(stderr, "%s\n", why);
         CHECK(0);
-        return TEST_REPORT();
+        return TEST_REPORT_GATE("editor_live_view");
     }
 
     const size_t cap = (size_t)LIVE_FRAME_W * LIVE_FRAME_H * 3;
     uint8_t *const first = malloc(cap), *const moved = malloc(cap), *const other = malloc(cap), *const car0 = malloc(cap);
     CHECK(first != NULL && moved != NULL && other != NULL);
-    if (first == NULL || moved == NULL || other == NULL) return TEST_REPORT();
+    if (first == NULL || moved == NULL || other == NULL) return TEST_REPORT_GATE("editor_live_view");
     LiveView v = { 0 };
     live_view_stop(&v);   /* one that never ran: nothing of the program's is closed */
     CHECK(fcntl(0, F_GETFD) != -1);
@@ -221,5 +221,5 @@ int main(int argc, char **argv)
     live_view_stop(&v);
 
     free(first), free(moved), free(other), free(t.points), free(t.keys), free(t.scenery);
-    return TEST_REPORT();
+    return TEST_REPORT_GATE("editor_live_view");
 }
