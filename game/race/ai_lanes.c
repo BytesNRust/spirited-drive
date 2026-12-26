@@ -346,7 +346,7 @@ void ai_choose_node(const Car *car, RaceState *race, int32_t *lane, int32_t *nod
                  (int32_t)(race_random(race) * PLACE_AHEAD_SPREAD >> 16);
         }
     }
-    if (at < 0) at = 0;
+    if (at < 0) at = ai_ring_traffic(race) ? ai_ring_node(race, at) : 0;
     *node = at & node_mask(race);
 }
 
@@ -388,6 +388,7 @@ void ai_respawn(Car *car, RaceState *race, int32_t node, int32_t lane, int32_t o
     if (node < 0) node = 0;
     car->node = node;
     car->progress = race->segments * (car->lap - 1) * 4 + car->node;
+    ai_ring_progress(car, race);
     car->speed_factor = race->ai.params[PARAM_FACTORS + (race_random(race) & 3)];
     ai_new_bias(car, race);
     car->coast_timer = 0;
@@ -490,7 +491,9 @@ static int patrol(const Car *car, const RaceState *race)
 int ai_lane_update(Car *car, RaceState *race)
 {
     if (patrol(car, race)) return 1;
-    if (car->progress < 2) {
+    /* on a ring traffic counts from the first car (ai_ring_progress), so one behind the line has a progress of less than 2
+     * too: only a car never placed (no speed factor yet) is placed for that */
+    if (car->progress < 2 && !(ai_ring_traffic(race) && car->index >= race->racers + race->cops && car->speed_factor != 0)) {
         if (!(flags_of(car) & AI_RACER)) car->zone = 0;
         ai_place_car(car, race, 1);
     } else if (respawns(car, race)) {
@@ -526,13 +529,14 @@ static int between_barriers(const Car *car, const RaceState *race)
 void ai_recheck_cars(RaceState *race)
 {
     if (race->unknown_4fbab8 != 0) ai_release_cops(race, 1);
-    const int32_t end = race->circuit != 0 ? race->racers : race->car_count;
+    const int32_t end = race->circuit != 0 && !ai_ring_traffic(race) ? race->racers : race->car_count;
     for (int32_t slot = race->humans; slot < end; slot++) {
         Car *car = race->cars[slot];
         const int unseen = flags_of(car) & AI_RACER ? ai_view_zone(race, car->node) == 0 : !in_sight(race, car->node);
         race->unknown_4c5cd8 = 0;
         set_flags(car, flags_of(car) & FLAGS_RECHECK_CLEAR);
         if (patrol(car, race)) continue;
+        if (race->circuit != 0 && (flags_of(car) & AI_COP)) continue;   /* the police of a ring: as before */
         const int32_t physics = car->physics;
         if (!(physics == PHYSICS_CRASH_B || physics == PHYSICS_CRASH || (flags_of(car) & AI_COP) || unseen))
             continue;
