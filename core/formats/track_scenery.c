@@ -104,7 +104,7 @@ int track_scenery_room(uint8_t **tri, size_t *size, int pictures, int objects, E
     return 1;
 }
 
-int track_scenery_row(const Tri *t, int node, const double (*points)[3], int count)
+static int row_behind(const Tri *t, int node, const double (*points)[3], int count)
 {
     enum { BACK_MOST = 16 };   /* rows: a road that turns back on itself would have no last one behind */
     TriNode from, at;
@@ -125,6 +125,24 @@ int track_scenery_row(const Tri *t, int node, const double (*points)[3], int cou
         if (!behind) return j;
     }
     return node < BACK_MOST ? 0 : node - BACK_MOST;
+}
+
+void track_scenery_refile(const Tri *t, TrackSceneryItem *item, const double (*corners)[3], int count)
+{
+    TriNode from, to;
+    const int node = row_behind(t, item->node, corners, count);
+    if (node == item->node || tri_node(t, (uint32_t)item->node, &from) != TRI_OK || tri_node(t, (uint32_t)node, &to) != TRI_OK) return;
+    TrackFrame frame;
+    track_frame_of_node(&from, &frame);
+    const int32_t local[3] = { (int32_t)lround(item->side_m * UNITS_PER_M), (int32_t)lround(item->height_m * UNITS_PER_M), (int32_t)lround(item->along_m * UNITS_PER_M) };
+    int32_t world[3], moved[3];
+    track_frame_to_world(&frame, local, world);
+    world[0] += (from.position.x - to.position.x) / 256, world[1] += (from.position.y - to.position.y) / 256, world[2] += (from.position.z - to.position.z) / 256;
+    track_frame_of_node(&to, &frame);
+    track_frame_to_local(&frame, world, moved);
+    item->node = node;
+    item->side_m = moved[0] / (double)UNITS_PER_M, item->height_m = moved[1] / (double)UNITS_PER_M, item->along_m = moved[2] / (double)UNITS_PER_M;
+    item->turn_deg = remainder(item->turn_deg + (from.orientation - to.orientation) * 360.0 / 16384, 360.0);
 }
 
 int track_scenery_place(uint8_t *tri, size_t size, const TrackSceneryItem *items, int count, const TrackSceneryPicture *pictures, int picture_count,

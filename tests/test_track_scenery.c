@@ -1,3 +1,4 @@
+#include "formats/track_frame.h"
 #include "formats/track_gen.h"
 #include "formats/track_scenery.h"
 #include "formats/track_template.h"
@@ -6,6 +7,7 @@
 #include "formats/tri_exchange.h"
 #include "test.h"
 
+#include <math.h>
 #include <stdlib.h>
 #include <string.h>
 
@@ -324,26 +326,67 @@ static void test_a_road_of_more_than_1000_objects(void)
     free(tri);
 }
 
+/* a quarter turn of 200 m radius: the road's heading differs from row to row */
+static uint8_t *bend_tri(size_t *len)
+{
+    TracePoint p[9];
+    for (int i = 0; i < 9; ++i) p[i] = (TracePoint){ .x = 200.0 - 200.0 * cos(i * M_PI / 16), .z = 200.0 * sin(i * M_PI / 16), .h = 0 };
+    TrackGenNode *nodes = NULL;
+    uint8_t *tmpl = NULL, *out = NULL;
+    size_t tmpl_len = 0;
+    int count = 0;
+    ExchangeError err;
+    memset(&err, 0, sizeof err);
+    CHECK(track_trace_nodes(p, 9, WIDTH, &nodes, &count, &err));
+    CHECK(track_template_generic(&tmpl, &tmpl_len, &err));
+    CHECK(track_generate_nodes_turned(nodes, count, tmpl, tmpl_len, &out, len, &err));
+    free(tmpl);
+    free(nodes);
+    return out;
+}
+
+/* where an item stands, in the road file's metres, and which way it faces */
+static void placed(const Tri *t, const TrackSceneryItem *item, double at[3], double *facing)
+{
+    TriNode n;
+    CHECK_EQ_INT(tri_node(t, (uint32_t)item->node, &n), TRI_OK);
+    TrackFrame frame;
+    track_frame_of_node(&n, &frame);
+    const int32_t local[3] = { (int32_t)lround(item->side_m * 256), (int32_t)lround(item->height_m * 256), (int32_t)lround(item->along_m * 256) };
+    int32_t world[3];
+    track_frame_to_world(&frame, local, world);
+    at[0] = n.position.x / 65536.0 + world[0] / 256.0, at[1] = n.position.y / 65536.0 + world[1] / 256.0, at[2] = n.position.z / 65536.0 + world[2] / 256.0;
+    *facing = remainder(item->turn_deg + n.orientation * 360.0 / 16384, 360.0);
+}
+
 /* the race draws a row's objects before the nearer rows' ground: one is filed under the row its near end stands over, or they paint over it */
 static void test_an_object_is_filed_at_its_near_end(void)
 {
     size_t len = 0;
-    int count = 0;
-    uint8_t *tri = straight_tri(&len, &count);
+    uint8_t *tri = bend_tri(&len);
     Tri t;
     CHECK_EQ_INT(tri_open(&t, tri, len), TRI_OK);
-    TriNode at, row, next;
-    CHECK_EQ_INT(tri_node(&t, 10, &at), TRI_OK);
-    const double rail[2][3] = { { 8, 0, -7.5 }, { 8, 1, 7.5 } };   /* a rail's piece, its middle at the node */
-    const int node = track_scenery_row(&t, 10, rail, 2);
-    CHECK(node < 10);
-    CHECK_EQ_INT(tri_node(&t, (uint32_t)node, &row), TRI_OK);
-    CHECK_EQ_INT(tri_node(&t, (uint32_t)node + 1, &next), TRI_OK);
-    CHECK((at.position.z - row.position.z) / 65536.0 >= 7.5);
-    CHECK((at.position.z - next.position.z) / 65536.0 < 7.5);   /* the last row behind its end, none further */
-    const double ahead[2][3] = { { -8, 0, 0.5 }, { -8, 1, 7 } };
-    CHECK_EQ_INT(track_scenery_row(&t, 10, ahead, 2), 10);
-    CHECK_EQ_INT(track_scenery_row(&t, 0, rail, 2), 0);   /* no row before the first */
+    const double rail[2][3] = { { 0, 0, -9 }, { 0, 1, 9 } };   /* a rail's piece, its middle at the node */
+    TrackSceneryItem item = { .node = 20, .side_m = 8, .height_m = 1, .along_m = 0.5, .turn_deg = 30 };
+    double before[3], after[3], facing, faced;
+    placed(&t, &item, before, &facing);
+    track_scenery_refile(&t, &item, rail, 2);
+    CHECK(item.node < 20);
+    placed(&t, &item, after, &faced);
+    for (int i = 0; i < 3; ++i) CHECK(fabs(after[i] - before[i]) < 0.1);   /* it has not moved */
+    CHECK(fabs(remainder(faced - facing, 360.0)) < 0.5);                  /* nor turned with the road */
+    TriNode from, row;
+    CHECK_EQ_INT(tri_node(&t, 20, &from), TRI_OK);
+    CHECK_EQ_INT(tri_node(&t, (uint32_t)item.node, &row), TRI_OK);
+    CHECK(hypot(from.position.x - row.position.x, from.position.z - row.position.z) / 65536.0 >= 8);
+
+    const double ahead[2][3] = { { 0, 0, 2 }, { 0, 1, 9 } };
+    TrackSceneryItem stays = { .node = 20, .side_m = 8 };
+    track_scenery_refile(&t, &stays, ahead, 2);
+    CHECK_EQ_INT(stays.node, 20);
+    TrackSceneryItem first = { .node = 0, .side_m = 8 };
+    track_scenery_refile(&t, &first, rail, 2);
+    CHECK_EQ_INT(first.node, 0);   /* no row before the first */
     free(tri);
 }
 
