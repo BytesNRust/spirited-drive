@@ -67,6 +67,9 @@
 #                          with the claims in TNFS_LINK_LOCKS, default $TMPDIR/tnfs_link_ports), so two runs on a machine, from any
 #                          worktree, never share a host's port; the line "ports: host N" says which. BASE_PORT_FIXED=1 takes BASE_PORT as it is.
 #   CLIENTS (1), VIEWERS (0)  machines that join: "client" on 15001, "client2" ..., then the watching ones ("viewer", ...)
+#   HOST_CFG="key=value ..." the host is in Restomod with these lines in its restomod.cfg (e.g. "single_race_traffic=1"); the guests keep their own
+#   EXPECT_CARS=N          every machine must have started its race with N cars (mark:race_cars)
+#   HOST_STEPS=items        input script items the host runs before it starts the race (e.g. a click on the race type's arrow: "1000:CLICK:317:352")
 #   STEP_TIMEOUT (120)     seconds a step may wait for a line of another machine (the game listed, a guest seated)
 #   RACE_TIMEOUT (900)     seconds the race may take, from the Start to mark:race_over (slower under ASan: raise it)
 #   OVERALL (3600)         the whole run's limit, seconds (each instance also runs under timeout -k 5)
@@ -133,7 +136,7 @@ start="0:ELSE:LEFT:1,$(wait_for mark:movie= "$step_timeout"),500:ESC,$(wait_for 
 nav="$start,1500:DOWN,1000:ENTER,$(wait_for mark:screen=name_box "$step_timeout"),500:ENTER,$(wait_for mark:screen=network "$step_timeout")"
 hosting="$(wait_for mark:screen=host "$step_timeout"),1000:CLICK:80:448"   # the Host a race screen: HOST RACE at the foot's left (its type and port as they are; --net-port binds)
 # the Multiplayer screen opens on Host a race; Right is Join a race, Down Watch a race
-host="$nav,1000:ENTER,$hosting,$(wait_for "mark:joined=$((humans - 1))" "$((step_timeout + 60 * humans))"),1000:CLICK:40:450"
+host="$nav,1000:ENTER,$hosting,$(wait_for "mark:joined=$((humans - 1))" "$((step_timeout + 60 * humans))"),${HOST_STEPS:+$HOST_STEPS,}1000:CLICK:40:450"
 # Join a race and Watch a race open their screen: a click on SEARCH RACES (headless, 640 wide) opens the games box, which picks the host's race,
 # there as it opens or as soon as it shows up
 pick="$(wait_for mark:screen=join "$step_timeout"),1000:CLICK:104:392,$(wait_for mark:game_listed "$step_timeout"),500:ENTER"
@@ -256,6 +259,11 @@ run() {  # name script port [args...]
         mkdir -p "$out/$name/mods/user" && printf 'profile=%s\n' "$own" > "$out/$name/mods/user/port.cfg"
         # shellcheck disable=SC2086
         [ -z "$cfg" ] || printf '%s\n' $cfg > "$out/$name/mods/user/$own.cfg"
+    fi
+    if [ -n "${HOST_CFG:-}" ] && [ "$name" = host ]; then
+        mkdir -p "$out/$name/mods/user" && printf 'profile=restomod\n' > "$out/$name/mods/user/port.cfg"
+        # shellcheck disable=SC2086
+        printf '%s\n' $HOST_CFG > "$out/$name/mods/user/restomod.cfg"
     fi
     local extra=${HOST_ENV:-}
     local more_args=${GAME_ARGS:-}
@@ -483,6 +491,9 @@ for name in $machines; do
     ends=$(logged mark:race_over "$name")
     verdict=PASS
     why_not=""
+    if [ -n "${EXPECT_CARS:-}" ] && [ "$(logged "mark:race_cars=$EXPECT_CARS" "$name")" -lt 1 ]; then
+        verdict=FAIL; why_not="$name did not race $EXPECT_CARS cars; its marks: $(logged_marks mark:race_cars= "$name")"
+    fi
     case $mode in
     finish | continue) [ "$ends" -ge "$races" ] || verdict=FAIL ;;
     setup)    [ "$ends" -ge 1 ] || verdict=FAIL   # the client's panel was up when the host's start took it away
