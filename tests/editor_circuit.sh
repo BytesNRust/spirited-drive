@@ -42,7 +42,12 @@ grep -q '"closed": 1' "$square/trace.json" || fail "the Circuit box did not clos
 run "$square" --build || fail "the closed square does not build: $(tail -3 "$work/log")"
 has "$square" kind=circuit "the closed square"
 card "$square" | grep -q '^traits_from=' && fail "a circuit's card says traits_from"
-card "$square" | grep -q '^traffic=\|^police=' && fail "a circuit's card says traffic or police"
+for line in traffic=yes police=yes; do
+    card "$square" | grep -qx "$line" || fail "a circuit's card lacks $line: $(card "$square")"
+done
+# the Gameplay step offers them on a circuit
+run "$square" --steps ui-click:step_Gameplay,patience:5,ui-click:gp_police,patience:5,ui-click:gp_police_no,patience:5,save || fail "Police on a circuit's Gameplay step: $(tail -3 "$work/log")"
+grep -qx police=no "$square/project.ini" || fail "police=no is not in project.ini: $(cat "$square/project.ini")"
 run "$square" --steps ui-click:step_Layout,patience:5,ui-click:circuit_toggle,patience:5,save || fail "the Circuit box again: $(tail -3 "$work/log")"
 grep -q '"closed"' "$square/trace.json" && fail "the Circuit box did not open the road again"
 

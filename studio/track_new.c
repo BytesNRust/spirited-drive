@@ -19,6 +19,7 @@
 typedef struct {
     const char *layout, *slot, *out, *stem, *data, *id, *name, *road, *edge, *author, *description, *fam;
     int force, piece;
+    int races;   /* port (BYTES-641): an imported circuit, which races with traffic and police */
     const TrackGenNode *nodes;   /* a circuit's, in place of `layout` */
     int node_count;
     const uint8_t *speeds;       /* with `nodes`: the computer's speed table, 3 bytes a segment */
@@ -176,7 +177,9 @@ static int add_card(FileSet *set, const Args *a, const char *stem, const Kept *k
         exchange_fail(err, "the card does not fit mod.ini's %d bytes", MOD_INI_MAX_SIZE);
         return 0;
     }
-    const int n = snprintf(card, sizeof card, "%s%s%s", head, texts, kept->others);
+    /* port (BYTES-641): turned on only where the kept card says nothing: what the user wrote on it stays */
+    const int n = snprintf(card, sizeof card, "%s%s%s%s%s", head, texts, a->races && kept->info.traffic[0] == '\0' ? "traffic=yes\n" : "",
+                           a->races && kept->info.police[0] == '\0' ? "police=yes\n" : "", kept->others);
     if (n < 0 || (size_t)n >= sizeof card) { exchange_fail(err, "the card does not fit mod.ini's %d bytes", MOD_INI_MAX_SIZE); return 0; }
     if (!mod_ini_parse((const uint8_t *)card, (size_t)n, &info, why, sizeof why)) { exchange_fail(err, "mod.ini: %s", why); return 0; }
     Report r;
@@ -356,7 +359,7 @@ int track_new_ring(const TrackGenNode *nodes, int count, const uint8_t *speeds, 
                    const char *out, int force, ExchangeError *err)
 {
     if (has_line_break(name)) { exchange_fail(err, "--name is one line of text"); return 0; }
-    const Args a = { .nodes = nodes, .node_count = count, .speeds = speeds, .ground = ground, .dress = dress, .slot = slot, .data = data, .stem = stem, .id = id, .name = name, .out = out, .force = force, .piece = 1 };
+    const Args a = { .nodes = nodes, .node_count = count, .speeds = speeds, .ground = ground, .dress = dress, .slot = slot, .data = data, .stem = stem, .id = id, .name = name, .out = out, .force = force, .piece = 1, .races = 1 };
     return track_new(&a, err);
 }
 

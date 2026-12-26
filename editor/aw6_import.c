@@ -376,7 +376,7 @@ static double road_metres(const FileSet *piece, const char *stem, int stages)
 /* mod.ini from project.ini, the card's keys only */
 static int make_card(const char *ini, const FileSet *piece, char *card, size_t cap, ModInfo *info, char *why, size_t why_cap)
 {
-    static const char *const KEYS[] = { "id", "name", "stem", "kind", "segments", "laps", "traits_from", "times" };
+    static const char *const KEYS[] = { "id", "name", "stem", "kind", "segments", "laps", "traits_from", "times", "traffic", "police", "police_car" };
     size_t n = 0;
     char value[MOD_INI_DESCRIPTION_MAX + 1], stem[TRACK_PIECE_STEM_MAX + 1], segments[8], author[MOD_INI_AUTHOR_MAX + 1], description[MOD_INI_DESCRIPTION_MAX + 1], licence[MOD_INI_LICENCE_MAX + 1], texts[MOD_INI_MAX_SIZE];
     for (size_t k = 0; k < sizeof KEYS / sizeof KEYS[0]; ++k) {

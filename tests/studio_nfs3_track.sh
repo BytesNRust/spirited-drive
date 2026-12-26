@@ -25,6 +25,10 @@ piece="$work/piece"
 for line in id=nfs3-trk002 kind=circuit "name=NFS III Atlantica" stem=N002; do
     grep -qx "$line" "$piece/mod.ini" 2>/dev/null || fail "mod.ini lacks $line: $(cat "$piece/mod.ini" 2>/dev/null)"
 done
+# the circuit races with traffic and police
+for line in traffic=yes police=yes; do
+    grep -qx "$line" "$piece/mod.ini" 2>/dev/null || fail "mod.ini lacks $line: $(cat "$piece/mod.ini" 2>/dev/null)"
+done
 # the computer's speeds come from the road's bends (this circle turns about 3.5 degrees in 24 m: 56 27 36), not one entry of the CD's template for all
 speeds=$(od -An -tu1 -j $((0x15b0c)) -N 6 "$piece/SIMDATA/MISC/N0021.TRI" | tr -s ' \n' ' ')
 [ "$speeds" = " 56 27 36 56 27 36 " ] || fail "the computer's speeds are '$speeds'"
@@ -55,6 +59,11 @@ mv "$work/TR020.QFS" "$disc/GAMEDATA/TRACKS/TRK002/TR020.QFS"
 grep -q exist "$work/log" || fail "the refusal does not say a file exists: $(cat "$work/log")"
 "$studio" nfs3 track "$disc" trk002 "$piece" --data "$orig" --id my-loop --name "My loop" --force >"$work/log" 2>&1 || fail "--force: $(cat "$work/log")"
 grep -qx 'name=My loop' "$piece/mod.ini" || fail "--name was not used"
+# a re-import keeps what the user wrote on the card, and turns on what an older import lacks
+sed 's/^police=yes$/police=no/; /^traffic=/d' "$piece/mod.ini" >"$work/card" && cp "$work/card" "$piece/mod.ini"
+"$studio" nfs3 track "$disc" TRK002 "$piece" --data "$orig" --id my-loop --force >"$work/log" 2>&1 || fail "--force over an edited card: $(cat "$work/log")"
+[ "$(grep '^police=' "$piece/mod.ini")" = police=no ] || fail "the edited police line was not kept: $(cat "$piece/mod.ini")"
+[ "$(grep '^traffic=' "$piece/mod.ini")" = traffic=yes ] || fail "the missing traffic line was not added: $(cat "$piece/mod.ini")"
 
 mkdir -p "$work/user" && echo "profile=restomod" > "$work/user/port.cfg"
 for node in 0 400; do
