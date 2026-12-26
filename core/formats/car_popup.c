@@ -229,3 +229,40 @@ int car_popup_apply(MeshDesc *m, const CarPopup *p, int dark, int u, int v, Exch
     m->parts[m->part_count++] = part;
     return 1;
 }
+
+/* The reference of `d` that draws the bank's dark shape, added when the mesh has none, and the middle of that shape; -1 without one. */
+static int dark_texture(const Fsh *bank, MeshDesc *d, int *u, int *v)
+{
+    uint32_t index = 0;
+    FshEntry e;
+    if (bank == NULL || fsh_find(bank, "shad", &index) != FSH_OK || fsh_entry(bank, index, &e) != FSH_OK) return -1;
+    *u = e.width / 2, *v = e.height / 2;
+    for (uint32_t i = 0; i < d->texture_count; i++)
+        if (memcmp(d->textures[i].name, "shad", 4) == 0) return (int)i;
+    if (d->texture_count >= MESH_MAX_TEXTURES) return -1;
+    MeshTexture *const more = realloc(d->textures, ((size_t)d->texture_count + 1) * sizeof *more);
+    if (more == NULL) return -1;
+    d->textures = more;
+    more[d->texture_count] = (MeshTexture){ .name = { 's', 'h', 'a', 'd' } };
+    return (int)d->texture_count++;
+}
+
+int car_popup_mesh(const Mesh *mesh, const Fsh *bank, const CarPopup *popup, Mesh *out, uint8_t **bytes, ExchangeError *err)
+{
+    MeshDesc d;
+    if (!mesh_describe(mesh, &d, err)) return 0;
+    int u = 0, v = 0;
+    const int dark = dark_texture(bank, &d, &u, &v);
+    uint8_t *built = NULL;
+    size_t size = 0;
+    int ok = car_popup_apply(&d, popup, dark, u, v, err) && mesh_build(&d, &built, &size, err);
+    mesh_desc_free(&d);
+    if (ok && mesh_open(out, &(Chunk){ .kind = CHUNK_KIND_MESH, .data = built, .size = size }) != MESH_OK)
+        ok = 0, (void)exchange_fail(err, "the car with its lids does not open");
+    if (!ok) {
+        free(built);
+        return 0;
+    }
+    *bytes = built;
+    return 1;
+}
