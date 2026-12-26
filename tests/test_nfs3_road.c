@@ -214,7 +214,11 @@ static void check_walls_brought_in(void)
     feet[5][0] = 4, feet[0][1] = 5;
     nfs3_road_walls_to(points, count, (const double (*)[2])feet);
     CHECK(points[4].wall_left == 4 && points[5].wall_left == 4 && points[6].wall_left == 4);
-    CHECK(points[3].wall_left == 12 && points[7].wall_left == 12 && points[5].wall_right == 12);
+    CHECK(points[5].wall_right == 9 && points[count / 2].wall_right == 12);
+    /* no step: a car on the wide side would be left behind the barrier, so it closes in a metre a point, both ways */
+    CHECK(points[3].wall_left == 5 && points[2].wall_left == 6 && points[7].wall_left == 5 && points[8].wall_left == 6);
+    CHECK(points[13].wall_left == 11 && points[14].wall_left == 12);
+    CHECK(points[count - 2].wall_right == 6 && points[2].wall_right == 6);   /* over the circuit's end too */
     CHECK(points[count - 1].wall_right == 5 && points[1].wall_right == 5);   /* a circuit: the ends are neighbours */
     free(feet), free(points), free(before), free(after);
 }

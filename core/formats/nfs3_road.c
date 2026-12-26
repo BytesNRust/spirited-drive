@@ -1,6 +1,7 @@
 #include "formats/nfs3_road.h"
 
 #include <math.h>
+#include <stddef.h>
 #include <stdlib.h>
 #include <string.h>
 
@@ -17,6 +18,7 @@ enum { FILE_HEADER = 16, BLOCK_HEADER = 8, BLOCK_VROAD = 15, VERSION = 11, RECOR
 #define HALF_WIDTH_MAX 6.0
 #define HALF_WIDTH_GEN 31.875   /* a node's width (0..255) in metres: the most a file's own half road can be */
 #define WALL_CLEARANCE 0.5      /* the road's edge stays this far inside the nearer wall */
+#define WALL_TAPER_M 1.0        /* the most a High Stakes barrier steps in or out between two points (nfs3_road_walls_to) */
 #define WALL_FAR_MOST 30.0      /* m from the centre: a node holds 31.875, and a template's uneven verges take some of it */
 
 static uint32_t u32(const uint8_t *p) { return (uint32_t)p[0] | (uint32_t)p[1] << 8 | (uint32_t)p[2] << 16 | (uint32_t)p[3] << 24; }
@@ -114,6 +116,19 @@ static double half_from_walls(const Nfs3RoadPoint *p)
     return fmax(HALF_WIDTH_MIN, fmin(HALF_WIDTH_MAX, fmin(p->wall_left, p->wall_right) - WALL_CLEARANCE));
 }
 
+/* The barrier on one side closes in and opens a metre a point at most, round the circuit: behind a sudden step a car on the wide side stays outside it */
+static void taper_walls(Nfs3RoadPoint *points, int count, size_t side)
+{
+    for (int way = 0; way < 2; ++way)
+        for (int n = 1; n < 2 * count; ++n) {
+            const int at = way == 0 ? n % count : (2 * count - 1 - n) % count;
+            const int from = way == 0 ? (n - 1) % count : (2 * count - n) % count;
+            double *wall = (double *)((char *)&points[at] + side);
+            const double *before = (const double *)((const char *)&points[from] + side);
+            *wall = fmin(*wall, *before + WALL_TAPER_M);
+        }
+}
+
 void nfs3_road_walls_to(Nfs3RoadPoint *points, int count, const double (*feet)[2])
 {
     for (int i = 0; i < count; ++i) {
@@ -124,6 +139,8 @@ void nfs3_road_walls_to(Nfs3RoadPoint *points, int count, const double (*feet)[2
             points[i].wall_right = fmin(points[i].wall_right, feet[k % count][1]);
         }
     }
+    taper_walls(points, count, offsetof(Nfs3RoadPoint, wall_left));
+    taper_walls(points, count, offsetof(Nfs3RoadPoint, wall_right));
 }
 
 static void shape_node(TrackGenNode *node, const Nfs3RoadPoint *here, const Nfs3RoadPoint *next, const double start[3])
