@@ -1,6 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 #include "formats/wide_dash.h"
 
+#include "formats/cockpit_make.h"
 #include "formats/fsh.h"
 #include "formats/png.h"
 
@@ -11,7 +12,7 @@
 enum { SCREEN_W = 640, SCREEN_H = 480, SEE_THROUGH = 0xff };
 /* the join, as tools/dash_wide_art.py makes it: columns at each side, the rows over the car's screen (under the HUD's bars) whole
  * and the rows fading under them */
-enum { BAND = 40, BAND_ROOF = 32, BAND_TOP = 2, MIRROR_X = 960, MIRROR_W = 180 };
+enum { BAND = 40, BAND_ROOF = 32, BAND_TOP = 2, MIRROR_X = 960, MIRROR_W = 180, POINTS_RECORD = 0x7c };
 
 /* the entry `name` of the bank, of type `type` */
 static int entry_of(const Fsh *fsh, const char *name, FshEntry *out)
@@ -101,7 +102,33 @@ static int band(int x, int y)
     return most > 0 ? most : 0;
 }
 
-int wide_dash_apply(const uint8_t *png, size_t len, uint8_t **out, size_t *out_len, char mirror[40], ExchangeError *err)
+int wide_dash_mirror_box(const uint8_t *fsh, size_t len, int box[4])
+{
+    Fsh bank;
+    FshEntry screen;
+    if (fsh_open(&bank, fsh, len) != FSH_OK || !entry_of(&bank, "dash", &screen)) return 0;
+    /* the blocks after the pixels, each with its own length: the points record is type 0x7c, its count, then int32 x, y */
+    for (size_t at = (size_t)screen.width * screen.height; at + 24 <= screen.payload_size;) {
+        const uint8_t *const p = screen.payload + at;
+        if (p[0] == POINTS_RECORD) {
+            if (p[4] < 2) return 0;
+            /* the ring and the line of road round it */
+            const int out = COCKPIT_MIRROR_HOUSING + 1, most[4] = { SCREEN_W, SCREEN_H, SCREEN_W, SCREEN_H };
+            for (int i = 0; i < 4; i++) {
+                const uint8_t *q = p + 8 + 4 * i;
+                const int v = (int)((uint32_t)q[0] | (uint32_t)q[1] << 8 | (uint32_t)q[2] << 16 | (uint32_t)q[3] << 24) + (i < 2 ? -out : out);
+                box[i] = v < 0 ? 0 : v > most[i] ? most[i] : v;
+            }
+            return 1;
+        }
+        const size_t step = (size_t)p[1] | (size_t)p[2] << 8 | (size_t)p[3] << 16;
+        if (step == 0) break;
+        at += step;
+    }
+    return 0;
+}
+
+int wide_dash_apply(const uint8_t *png, size_t len, const int behind[4], uint8_t **out, size_t *out_len, char mirror[40], ExchangeError *err)
 {
     mirror[0] = '\0';
     uint32_t w = 0, h = 0;
@@ -141,7 +168,9 @@ int wide_dash_apply(const uint8_t *png, size_t len, uint8_t **out, size_t *out_l
     for (int y = 0; y < WIDE_DASH_H; y++)
         for (int x = 0; x < WIDE_DASH_W; x++) {
             uint8_t *p = rgba + 4 * ((size_t)y * WIDE_DASH_W + (size_t)x);
-            if (y >= WIDE_DASH_Y && x >= WIDE_DASH_X && x < WIDE_DASH_X + SCREEN_W) {
+            const int fx = x - WIDE_DASH_X, fy = y - WIDE_DASH_Y;
+            const int kept = behind != NULL && fx >= behind[0] && fx < behind[2] && fy >= behind[1] && fy < behind[3];
+            if (!kept && y >= WIDE_DASH_Y && x >= WIDE_DASH_X && x < WIDE_DASH_X + SCREEN_W) {
                 const int most = band(x, y);
                 if (p[3] > most) p[3] = (uint8_t)most;
             }

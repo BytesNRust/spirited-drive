@@ -36,8 +36,6 @@ static const ShpiDescEntry *donor_shape(const Donor *d, const char *name)
 }
 
 /* the points record among the blocks that follow a shape's pixels, its length in `len`; NULL without one */
-enum { MIRROR_HOUSING = 5 };
-
 static const uint8_t *points_of(const ShpiDescEntry *e, size_t *len)
 {
     for (size_t at = 0; e->tail != NULL && e->tail_len - at >= 8;) {
@@ -155,7 +153,7 @@ static void mirror_box(uint8_t *record, const int box[4])
     for (int i = 0; i < 4; i++) put32(record + 8 + 4 * i, (uint32_t)box[i]);
 }
 
-/* a dark housing MIRROR_HOUSING thick round the mirror box (the dash record's points 0 and 1), for a cabin drawn with none, and a line of road
+/* a dark housing COCKPIT_MIRROR_HOUSING thick round the mirror box (the dash record's points 0 and 1), for a cabin drawn with none, and a line of road
  * round it, where the game's growth of the mirror's piece stops: a roof behind would go along with the mirror and leave holes */
 static void mirror_housing(uint8_t *screen, const uint8_t *record, uint8_t colour)
 {
@@ -163,11 +161,11 @@ static void mirror_housing(uint8_t *screen, const uint8_t *record, uint8_t colou
     int box[4];
     for (int i = 0; i < 4; i++)
         box[i] = (int)((uint32_t)record[8 + 4 * i] | (uint32_t)record[9 + 4 * i] << 8 | (uint32_t)record[10 + 4 * i] << 16 | (uint32_t)record[11 + 4 * i] << 24);
-    const int out = MIRROR_HOUSING + 1;
+    const int out = COCKPIT_MIRROR_HOUSING + 1;
     for (int y = box[1] - out; y < box[3] + out; y++)
         for (int x = box[0] - out; x < box[2] + out; x++) {
             if (x < 0 || y < 0 || x >= SCREEN_W || y >= SCREEN_H || (x >= box[0] && x < box[2] && y >= box[1] && y < box[3])) continue;
-            const int ring = x < box[0] - MIRROR_HOUSING || x >= box[2] + MIRROR_HOUSING || y < box[1] - MIRROR_HOUSING || y >= box[3] + MIRROR_HOUSING;
+            const int ring = x < box[0] - COCKPIT_MIRROR_HOUSING || x >= box[2] + COCKPIT_MIRROR_HOUSING || y < box[1] - COCKPIT_MIRROR_HOUSING || y >= box[3] + COCKPIT_MIRROR_HOUSING;
             screen[y * SCREEN_W + x] = ring ? FAM_TRANSPARENT : colour;
         }
 }

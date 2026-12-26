@@ -49,6 +49,16 @@ wide "$kit" remove || fail "not removed"
 [ ! -e "$kit/art-generated/dash_wide/NTEST.txt" ] || fail "the .txt is still there"
 [ -s "$kit/art-source/dash_wide/NTEST_template.png" ] || fail "remove took the template"
 
+# a picture whose .txt says so is kept behind the mirror (a High Stakes cabin has no roof of its own there)
+cp "$work/mirrorbank.FSH" "$kit/SIMDATA/DASH/NTESTDH.FSH"
+wide "$kit" apply "$work/red.png" || fail "not applied over the mirror's bank"
+[ "$("$2" alpha "$kit/art-generated/dash_wide/NTEST.png" 912 176)" = 0 ] || fail "kept behind the mirror unasked"
+cp "$work/red.png" "$work/behind.png"
+echo "behind_mirror=keep" > "$work/behind.txt"
+wide "$kit" apply "$work/behind.png" || fail "not applied with behind_mirror"
+[ "$("$2" alpha "$kit/art-generated/dash_wide/NTEST.png" 912 176)" = 255 ] || fail "not kept behind the mirror"
+wide "$kit" remove || fail "not removed again"
+
 "$studio" car --help > "$work/out" 2>&1 || true
 grep -q 'car wide-dash KIT' "$work/out" || fail "the help does not show wide-dash"
 

@@ -60,6 +60,16 @@ int wide_dash_kit_template(const char *kit, char *path, size_t cap, ExchangeErro
     return ok;
 }
 
+/* `txt` asks for the picture to stay behind the mirror: a line "behind_mirror=keep" */
+static int keeps_behind_mirror(const uint8_t *txt, size_t len)
+{
+    static const char line[] = "behind_mirror=keep";
+    const size_t n = sizeof line - 1;
+    for (size_t at = 0; txt != NULL && at + n <= len; at++)
+        if ((at == 0 || txt[at - 1] == '\n') && memcmp(txt + at, line, n) == 0) return 1;
+    return 0;
+}
+
 static void part_path(char *out, size_t cap, const char *kit, const char *stem, int part)
 {
     snprintf(out, cap, "%s/%s/%s%s", kit, car_kit_path(CAR_KIT_GEN_DASH_WIDE), stem, PARTS[part]);
@@ -101,7 +111,17 @@ int wide_dash_kit_apply(const char *kit, const char *png, ExchangeError *err)
     size_t len = 0;
     uint8_t *source = fsio_read_file(png, &len, err), *data[PART_COUNT] = { NULL };
     size_t lens[PART_COUNT] = { 0 };
-    int ok = source != NULL && wide_dash_apply(source, len, &data[0], &lens[0], mirror, err) && read_parts(png, data, lens, err);
+    int ok = source != NULL && read_parts(png, data, lens, err), box[4];
+    const int *behind = NULL;
+    if (ok && keeps_behind_mirror(data[PART_TXT], lens[PART_TXT])) {
+        char bank[PATH_MAX];
+        size_t fsh_len = 0;
+        uint8_t *fsh = bank_of(kit, bank, sizeof bank, stem, sizeof stem, err) ? fsio_read_file(bank, &fsh_len, err) : NULL;
+        if (fsh != NULL && wide_dash_mirror_box(fsh, fsh_len, box)) behind = box;
+        ok = fsh != NULL;
+        free(fsh);
+    }
+    ok = ok && wide_dash_apply(source, len, behind, &data[0], &lens[0], mirror, err);
     if (ok && data[PART_TXT] == NULL && mirror[0] != '\0') {
         data[PART_TXT] = (uint8_t *)strdup(mirror), lens[PART_TXT] = strlen(mirror);
         ok = data[PART_TXT] != NULL;

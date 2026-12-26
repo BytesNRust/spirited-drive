@@ -13,6 +13,9 @@ enum { COCKPIT_SCREEN_W = 640, COCKPIT_SCREEN_H = 480, COCKPIT_PATCH_MARGIN = 6 
 
 /* A dial on the 640 x 480 screen: the needle's centre and length, the angle of its zero (degrees, 0 to the right, clockwise), how far it turns for
  * 100 units of what it shows (km/h, or rpm / 10) and its whole sweep from the zero. */
+/* how thick the dark housing drawn round a mirror box is (CockpitMake's mirror_frame) */
+enum { COCKPIT_MIRROR_HOUSING = 5 };
+
 typedef struct {
     int x, y, radius;
     double zero, per_100, sweep;
