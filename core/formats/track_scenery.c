@@ -104,6 +104,29 @@ int track_scenery_room(uint8_t **tri, size_t *size, int pictures, int objects, E
     return 1;
 }
 
+int track_scenery_row(const Tri *t, int node, const double (*points)[3], int count)
+{
+    enum { BACK_MOST = 16 };   /* rows: a road that turns back on itself would have no last one behind */
+    TriNode from, at;
+    if (tri_node(t, (uint32_t)node, &from) != TRI_OK) return node;
+    for (int j = node; j >= 0 && j > node - BACK_MOST; --j) {
+        if (tri_node(t, (uint32_t)j, &at) != TRI_OK) break;
+        TrackFrame frame;
+        track_frame_of_node(&at, &frame);
+        int behind = 0;
+        for (int i = 0; i < count && !behind; ++i) {
+            const int32_t world[3] = { (int32_t)lround(points[i][0] * UNITS_PER_M) + (from.position.x - at.position.x) / 256,
+                                       (int32_t)lround(points[i][1] * UNITS_PER_M) + (from.position.y - at.position.y) / 256,
+                                       (int32_t)lround(points[i][2] * UNITS_PER_M) + (from.position.z - at.position.z) / 256 };
+            int32_t local[3];
+            track_frame_to_local(&frame, world, local);
+            behind = local[2] < 0;
+        }
+        if (!behind) return j;
+    }
+    return node < BACK_MOST ? 0 : node - BACK_MOST;
+}
+
 int track_scenery_place(uint8_t *tri, size_t size, const TrackSceneryItem *items, int count, const TrackSceneryPicture *pictures, int picture_count,
                         ExchangeError *err)
 {

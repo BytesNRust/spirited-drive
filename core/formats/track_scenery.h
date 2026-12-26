@@ -6,6 +6,7 @@
 #include <stdint.h>
 
 #include "formats/exchange.h"
+#include "formats/tri.h"
 
 enum {
     TRACK_SCENERY_PX_PER_M = 16,   /* a picture's size in the world: a 64 x 128 px tree is 4 x 8 m */
@@ -40,5 +41,9 @@ int track_scenery_room(uint8_t **tri, size_t *size, int pictures, int objects, E
  * or the pictures do not fit. */
 int track_scenery_place(uint8_t *tri, size_t size, const TrackSceneryItem *items, int count, const TrackSceneryPicture *pictures, int picture_count,
                         ExchangeError *err);
+
+/* The node to file an object under, `node` or one before it: the last behind the whole of it. `points` are its corners, metres from `node` in the road
+ * file's axes. The race draws a node's objects before the ground nearer than the node, which would paint over what reaches behind it. */
+int track_scenery_row(const Tri *t, int node, const double (*points)[3], int count);
 
 #endif
