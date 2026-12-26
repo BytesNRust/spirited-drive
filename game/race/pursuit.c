@@ -75,7 +75,7 @@ static int32_t nodes_ahead(const RaceState *race, const Car *cop, const Car *car
 {
     int32_t gap = car->node - cop->node;
     const int32_t lap = race->loop_nodes;
-    if (race->laps_setting > 1 && lap > 0) {
+    if ((race->circuit != 0 || race->laps_setting > 1) && lap > 0) {
         if (gap > lap / 2) gap -= lap;
         else if (gap < -lap / 2) gap += lap;
     }

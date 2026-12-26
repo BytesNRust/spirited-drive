@@ -129,6 +129,36 @@ static void test_circuit_field(void)
     }
 }
 
+/* port: a circuit's police are patrols (the CD's one car cannot go round): two of them, five with the pursuit on, with what
+ * room is left for traffic; a race of eight has no room, so none */
+static void test_ring_police(void)
+{
+    RaceField f = { .race_type = 1 };
+    race_field_counts(&f, 1, 1, 0, 0);
+    CHECK_EQ_INT(race_field_ring(&f, 1), 1);
+    CHECK_EQ_INT(f.cops, 2);
+    CHECK_EQ_INT(f.traffic, 5);
+    CHECK_EQ_INT(f.port_police_note, RECORD_POLICE_PURSUIT);   /* apart from Stock's rows, which have no police */
+    CHECK_EQ_INT(f.port_traffic_note, RECORD_TRAFFIC_ORIGINAL);
+    race_field_counts(&f, 1, 1, 0, 0);
+    race_field_pursuit(&f, 1, 0);
+    CHECK_EQ_INT(race_field_ring(&f, 1), 0);                   /* five already */
+    CHECK_EQ_INT(f.cops, RACE_POLICE_MOST);
+    race_field_counts(&f, 1, 1, 0, 0);
+    CHECK_EQ_INT(race_field_ring(&f, 0), 0);                   /* a stage: as before */
+    CHECK_EQ_INT(f.cops, 1);
+    race_field_counts(&f, 1, 0, 0, 0);
+    CHECK_EQ_INT(race_field_ring(&f, 1), 0);                   /* no police */
+    CHECK_EQ_INT(f.cops, 0);
+    CHECK_EQ_INT(f.traffic, 6);
+    RaceField eight = { .race_type = 2 };
+    race_field_counts(&eight, 1, 1, 0, 0);
+    race_field_grid(&eight, 1, 1, 0, 1, 0);
+    CHECK_EQ_INT(race_field_ring(&eight, 1), 1);
+    CHECK_EQ_INT(eight.cops, 0);
+    CHECK_EQ_INT(eight.traffic, 5);
+}
+
 /* port (more cars): More fills the head-to-head with ten traffic cars, a track with no traffic stays without, a link race keeps the exe's */
 static void test_more_traffic(void)
 {
@@ -294,6 +324,7 @@ int main(void)
     test_hard();
     test_field_settings();
     test_circuit_field();
+    test_ring_police();
     test_more_traffic();
     test_grid_traffic();
     test_field_changes_are_noted();
