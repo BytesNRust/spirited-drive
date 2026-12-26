@@ -4,6 +4,7 @@
 #ifndef TNFS_CAR_POPUP_H
 #define TNFS_CAR_POPUP_H
 
+#include "formats/fsh.h"
 #include "formats/mesh_build.h"
 
 #include <stddef.h>
@@ -27,5 +28,8 @@ int car_popup_file(const char *text, size_t size, CarPopup *out);
  * hole under it, and walls close the raised lid's sides. `dark` is the texture of the hole and (u, v) a dark point of it; -1 keeps each face's own. 0 with `err`,
  * and the mesh as it was, when a face is not there, the mesh has lids already or there is no memory. */
 int car_popup_apply(MeshDesc *mesh, const CarPopup *popup, int dark, int u, int v, ExchangeError *err);
+/* car_popup_apply on a loaded mesh: `out` is the car's mesh with the lids, opened over `*bytes` (malloc'd, the caller's to free). The holes under the lids take the
+ * dark `shad` picture of `bank` (NULL, or a bank with none: the faces' own). 0 with the reason in `err`, nothing made. */
+int car_popup_mesh(const Mesh *mesh, const Fsh *bank, const CarPopup *popup, Mesh *out, uint8_t **bytes, ExchangeError *err);
 
 #endif
