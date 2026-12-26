@@ -31,6 +31,7 @@ class Hostile(http.server.SimpleHTTPRequestHandler):
     how = {}       # a path: what is done with it, else the file is served
     asked = threading.Event()   # a path of `how` was asked for
     other = ""     # another server
+    both = None    # "together": no answer until as many ask as it waits for
 
     def do_GET(self):
         how = Hostile.how.get(self.path)
@@ -50,12 +51,19 @@ class Hostile(http.server.SimpleHTTPRequestHandler):
             self.send_header("Content-Length", "0")
             self.end_headers()
             return
+        if how == "together":
+            try:
+                Hostile.both.wait()
+            except threading.BrokenBarrierError:   # the other never asked: its own ending says why
+                pass
         self.send_response(200)
         with open(self.translate_path(self.path), "rb") as f:
             data = f.read()
-        if how in ("cut", "slow"):
+        if how in ("cut", "slow", "together"):
             self.send_header("Content-Length", str(len(data)))
         self.end_headers()
+        if how == "together":
+            self.wfile.write(data)
         if how == "cut":
             self.wfile.write(data[:len(data) // 2])
         for i in range(600 if how == "slow" else 0):   # a byte now and then: never silent, never done
@@ -301,9 +309,13 @@ def window_cases(new):
 
 def two_managers(new):
     c = new()
+    # the zip is held until both have asked for it: a Manager that draws its page after the other's install finds no button to click
+    Hostile.both = threading.Barrier(2, timeout=60)
+    Hostile.how = {"/tag/a.zip": "together"}
     both = [c.start("install_my-tweak") for _ in range(2)]
     outs = [p.communicate(timeout=90)[0] for p in both]
-    check([p.returncode for p in both] == [0, 0], "two Managers ended with %s" % [p.returncode for p in both], "".join(outs))
+    Hostile.how = {}
+    check([p.returncode for p in both] == [0, 0], "two Managers ended with %d and %d" % tuple(p.returncode for p in both), "".join(outs))
     said = [lines(o, "catalogue install: ") for o in outs]
     check(["Installed My tweak 1.0."] in said, "two Managers: %s" % said, "".join(outs))
     out = c.run()
