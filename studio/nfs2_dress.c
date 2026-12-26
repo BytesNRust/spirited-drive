@@ -37,7 +37,7 @@ enum {
 
 #define PI 3.14159265358979323846
 #define HS_KERB_M 2.0      /* High Stakes' posts, signs and bushes stand this far inside the verges as ours are: its own edge line is 4.6 m out */
-#define HS_MEDIAN_M 3.5    /* its columns and signs on a median reach this far from the middle of our road, which has none: they are kept, and driven through */
+#define HS_MEDIAN_M 4.5    /* its columns and signs on a median reach this far from the middle of our road, which has none: they are kept, and driven through */
 #define WALL_REACH_M 2.5   /* how near the fence's place a face of the disc stands to be it */
 
 typedef struct {
