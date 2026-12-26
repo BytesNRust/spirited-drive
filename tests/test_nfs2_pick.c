@@ -22,7 +22,7 @@ static const double road[3][3] = { { 0, 0, 0 }, { 0, 0, 10 }, { 0, 0, 20 } };
 
 static void test_turned_shapes_are_one_kind(void)
 {
-    Nfs2Placement at[] = { { { 5, 0, 0 }, 0, 0 }, { { 5, 0, 19 }, 1, 0 }, { { 5, 0, 10 }, 2, 0 } };
+    Nfs2Placement at[] = { { { 5, 0, 0 }, 0, 0 }, { { 5, 0, 21 }, 1, 0 }, { { 5, 0, 10 }, 2, 0 } };
     const Nfs2Objects o = { shapes, at, 5, 3 };
     Nfs2Pick p;
     ExchangeError err = {{0}};
@@ -33,6 +33,24 @@ static void test_turned_shapes_are_one_kind(void)
         CHECK(p.chosen[0].kind == 0 && p.chosen[0].turn == 0 && p.chosen[0].node == 0);
         CHECK(p.chosen[1].kind == 0 && p.chosen[1].turn == 64 && p.chosen[1].node == 2);
         CHECK(p.chosen[2].kind == 1 && p.chosen[2].node == 1);
+    }
+    nfs2_pick_free(&p);
+}
+
+/* a thing goes with the stretch of road it stands on, the node at or behind it: with the nearest, one just short of a node is painted before the ground
+ * around it, which then hides its lower half */
+static void test_a_thing_goes_with_the_stretch_it_stands_on(void)
+{
+    Nfs2Placement at[] = { { { 5, 0, 9 }, 3, 0 }, { { 5, 0, 11 }, 3, 0 }, { { 5, 0, -1 }, 3, 0 } };
+    const Nfs2Objects o = { shapes, at, 5, 3 };
+    Nfs2Pick p;
+    ExchangeError err = {{0}};
+    CHECK(nfs2_pick(&o, road, 3, 30, 30, &p, &err));
+    CHECK_EQ_INT(p.chosen_count, 3);
+    if (p.chosen_count == 3) {
+        CHECK_EQ_INT(p.chosen[0].node, 0);
+        CHECK_EQ_INT(p.chosen[1].node, 1);
+        CHECK_EQ_INT(p.chosen[2].node, 0);   /* before the road's first point */
     }
     nfs2_pick_free(&p);
 }
@@ -336,6 +354,7 @@ int main(void)
     test_a_star_of_half_planes_is_a_tree();
     test_a_landmark_beats_repeated_small_things();
     test_turned_shapes_are_one_kind();
+    test_a_thing_goes_with_the_stretch_it_stands_on();
     test_billboards_and_limits();
     test_a_picture_past_the_limit_is_a_model();
     test_no_more_kinds_than_the_road_holds();
