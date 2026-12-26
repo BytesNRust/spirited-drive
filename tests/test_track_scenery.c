@@ -199,8 +199,8 @@ static void test_a_wider_table_holds_more_objects(void)
     CHECK(len == before);
     if (len == before) CHECK_MEM(tri, copy, len);   /* as the CD's: untouched */
     free(copy);
-    CHECK(!track_scenery_room(&tri, &len, 257, &err));
-    CHECK(strstr(err.message, "256") != NULL);
+    CHECK(!track_scenery_room(&tri, &len, 1025, &err));
+    CHECK(strstr(err.message, "1024") != NULL);
     TrackSceneryPicture pictures[200];
     for (int i = 0; i < 200; ++i) pictures[i] = (TrackSceneryPicture){ 0, 0, i + 1 };
     const TrackSceneryItem item = { .node = 7, .side_m = 9, .picture = 199 };
@@ -224,8 +224,67 @@ static void test_a_wider_table_holds_more_objects(void)
     free(tri);
 }
 
+/* past 256 descriptors a placement's kind takes two bytes (+4 and +6), and a model descriptor's object too (+2 and +3) */
+static void test_a_wide_table_names_its_kinds_in_two_bytes(void)
+{
+    enum { KINDS = 300 };
+    size_t len = 0;
+    int nodes = 0;
+    uint8_t *tri = straight_tri(&len, &nodes);
+    ExchangeError err;
+    memset(&err, 0, sizeof err);
+    static TrackSceneryPicture pictures[KINDS];
+    for (int i = 0; i < KINDS; ++i) pictures[i] = (TrackSceneryPicture){ 0, 0, i + 1 };
+    const TrackSceneryItem items[] = { { .node = 3, .side_m = 9, .picture = 299 }, { .node = 7, .side_m = 9, .picture = 2 } };
+    CHECK(track_scenery_room(&tri, &len, KINDS, &err));
+    CHECK(track_scenery_place(tri, len, items, 2, pictures, KINDS, &err));
+    Tri t;
+    CHECK_EQ_INT(tri_open(&t, tri, len), TRI_OK);
+    CHECK_EQ_INT((int)t.descriptor_count, KINDS);
+    TriScenery s;
+    CHECK_EQ_INT(tri_scenery(&t, 0, &s), TRI_OK);
+    CHECK_EQ_INT(s.descriptor, 299);
+    CHECK_EQ_INT(tri[t.scenery_offset + 4], 299 & 0xff);
+    CHECK_EQ_INT(tri[t.scenery_offset + 6], 299 >> 8);
+    CHECK_EQ_INT(tri_scenery(&t, 1, &s), TRI_OK);
+    CHECK_EQ_INT(s.descriptor, 2);
+    TriDescriptor d;
+    CHECK_EQ_INT(tri_descriptor(&t, 299, &d), TRI_OK);
+    CHECK_EQ_INT(d.model, 299);
+    CHECK_EQ_INT(tri_descriptor(&t, 2, &d), TRI_OK);
+    CHECK_EQ_INT(d.model, 2);
+    free(tri);
+}
+
+/* a road of one byte a kind reads as it always did, whatever its records' other bytes hold, and is written the same */
+static void test_a_narrow_table_reads_one_byte(void)
+{
+    size_t len = 0;
+    int nodes = 0;
+    uint8_t *tri = straight_tri(&len, &nodes);
+    ExchangeError err;
+    memset(&err, 0, sizeof err);
+    const TrackSceneryItem item = { .node = 3, .side_m = 8, .picture = 1 };
+    CHECK(track_scenery_place(tri, len, &item, 1, PICTURES, 2, &err));
+    Tri t;
+    CHECK_EQ_INT(tri_open(&t, tri, len), TRI_OK);
+    CHECK_EQ_INT(tri[t.scenery_offset + 6], 0);
+    tri[t.scenery_offset + 6] = 7;   /* the CD's records hold other things there */
+    TriScenery s;
+    CHECK_EQ_INT(tri_scenery(&t, 0, &s), TRI_OK);
+    CHECK_EQ_INT(s.descriptor, 1);
+    tri[t.descriptors_offset + 2] = 5, tri[t.descriptors_offset + 3] = 9;   /* a two-sided picture's two */
+    TriDescriptor d;
+    CHECK_EQ_INT(tri_descriptor(&t, 0, &d), TRI_OK);
+    CHECK_EQ_INT(d.model, 5);
+    CHECK_EQ_INT(d.resource2_id, 9);
+    free(tri);
+}
+
 int main(void)
 {
+    test_a_wide_table_names_its_kinds_in_two_bytes();
+    test_a_narrow_table_reads_one_byte();
     test_a_wider_table_holds_more_objects();
     test_no_item_leaves_the_tri_as_it_was();
     test_items_reach_the_tri_at_their_nodes();

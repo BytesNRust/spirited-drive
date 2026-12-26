@@ -56,10 +56,10 @@ static void test_billboards_and_limits(void)
     nfs2_pick_free(&p);
 }
 
-/* a road's file holds 256 descriptors, one per kind shown: the two sorts share them */
+/* a road's file holds 1024 descriptors, one per kind shown: the two sorts share them */
 static void test_no_more_kinds_than_the_road_holds(void)
 {
-    enum { KINDS = 300 };
+    enum { KINDS = 1100 };
     static Nfs2Polygon polygon[KINDS];
     static Nfs2Shape shape[KINDS];
     static Nfs2Placement at[KINDS];
@@ -71,9 +71,9 @@ static void test_no_more_kinds_than_the_road_holds(void)
     const Nfs2Objects o = { shape, at, KINDS, KINDS };
     Nfs2Pick p;
     ExchangeError err = {{0}};
-    CHECK(nfs2_pick(&o, road, 3, 256, 256, &p, &err));
-    CHECK_EQ_INT(p.kind_count, 256);
-    CHECK_EQ_INT(p.chosen_count, 256);
+    CHECK(nfs2_pick(&o, road, 3, 1024, 1024, &p, &err));
+    CHECK_EQ_INT(p.kind_count, 1024);
+    CHECK_EQ_INT(p.chosen_count, 1024);
     nfs2_pick_free(&p);
 }
 

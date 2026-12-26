@@ -25,7 +25,6 @@ enum {
     SCENERY_Z = 0x0e,
     DESCRIPTOR_SIZE = 16,
     DESCRIPTOR_TYPE = 1,
-    DESCRIPTOR_RESOURCE = 2,
     TYPE_MODEL = 1,
     MODEL_TO_OFFSET = 16,       /* a model unit is 1/16 m, an offset's 1/4096 of a 16.16 m: 256 of them */
     SCENERY_HALF_TURN = 128     /* the placement's angle is a byte, 256 a turn */
@@ -106,11 +105,12 @@ static void turned_centre(const TriPivot *pivot, double turns, double out[2])
 static void keep_centre(const Tri *tri, const uint8_t *in, const uint8_t *out, const TriPivot *pivots, uint32_t count,
                         uint32_t old_node, uint32_t new_node, uint8_t *record)
 {
-    const uint8_t descriptor = record[4];
+    const uint32_t descriptor = tri_record_kind(record, tri->descriptor_count);
     if (pivots == NULL || descriptor >= tri->descriptor_count) return;
     const uint8_t *d = in + tri->descriptors_offset + (size_t)DESCRIPTOR_SIZE * descriptor;
-    if (d[DESCRIPTOR_TYPE] != TYPE_MODEL || d[DESCRIPTOR_RESOURCE] >= count) return;
-    const TriPivot *pivot = &pivots[d[DESCRIPTOR_RESOURCE]];
+    const uint32_t model = tri_model_number(d, tri->descriptor_count);
+    if (d[DESCRIPTOR_TYPE] != TYPE_MODEL || model >= count) return;
+    const TriPivot *pivot = &pivots[model];
     double before[2], after[2];
     turned_centre(pivot, heading_turns((uint8_t)(record[SCENERY_ORIENTATION] + SCENERY_HALF_TURN), node_angle_of(in, old_node)), before);
     turned_centre(pivot, heading_turns(record[SCENERY_ORIENTATION], node_angle_of(out, new_node)), after);

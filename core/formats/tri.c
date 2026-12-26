@@ -155,6 +155,7 @@ TriResult tri_descriptor(const Tri *tri, uint32_t index, TriDescriptor *out)
     d.unknown_0a = read_u16(p + 0xA);
     d.unknown_0c = read_u16(p + 0xC);
     d.height = read_i16(p + 0xE);
+    d.model = (uint16_t)tri_model_number(p, tri->descriptor_count);
     *out = d;
     return TRI_OK;
 }
@@ -165,7 +166,7 @@ TriResult tri_scenery(const Tri *tri, uint32_t index, TriScenery *out)
     const uint8_t *p = tri->data + tri->scenery_offset + (size_t)index * SCENERY_SIZE;
     TriScenery s;
     s.node = read_i32(p);
-    s.descriptor = p[4];
+    s.descriptor = (uint16_t)tri_record_kind(p, tri->descriptor_count);
     s.orientation = p[5];
     memcpy(s.flags, p + 6, 4);
     s.x = read_i16(p + 0xA);

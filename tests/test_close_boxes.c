@@ -57,7 +57,7 @@ static Calls draw_box_clip(const int32_t box[6][3], int flag, int with_camera, i
     uint8_t descriptor[TRACK_WALK_RECORD_SIZE] = { 0 }, record[TRACK_WALK_RECORD_SIZE] = { 0 };
     descriptor[1] = 6, descriptor[2] = 8, descriptor[3] = 12;   /* the front's and the side's textures */
     Calls c = { 0 };
-    TrackObjectWalk walk = { descriptor, record, 1, 0, 1, 6, 6, 0, 0, 6, 0, 0, 0 };
+    TrackObjectWalk walk = { descriptor, record, 1, 0, 1, 6, 6, 0, 0, 6, 0, 0, 0, 0 };
     TrackObjectDraw d = { &walk, NULL, NULL, box, SCREEN, 6, 0, 0, { &c, c_model, c_full, c_alt, with_camera ? c_camera : NULL, NULL, with_roof ? c_roof : NULL, with_clip ? c_clip : NULL } };
     track_port_close_boxes = flag;
     track_object_draw(&d, 10, 1);

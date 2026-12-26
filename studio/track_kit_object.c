@@ -159,10 +159,11 @@ static int free_descriptor(const Tri *tri, uint32_t base_count)
 }
 
 /* descriptor `d` of the road set to show object `id`, and the descriptors' table of the road with it (malloc'd) */
-static uint8_t *table_with(uint8_t *data, size_t size, const Tri *tri, int d, uint8_t id, size_t *len, ExchangeError *err)
+static uint8_t *table_with(uint8_t *data, size_t size, const Tri *tri, int d, uint32_t id, size_t *len, ExchangeError *err)
 {
     uint8_t *r = data + tri->descriptors_offset + (size_t)d * TRI_DESCRIPTOR_SIZE;
-    r[0] = 0, r[1] = MODEL_TYPE, r[2] = id, r[3] = id;
+    r[0] = 0, r[1] = MODEL_TYPE, r[2] = (uint8_t)id;
+    r[3] = tri->descriptor_count > TRI_KINDS_NARROW ? (uint8_t)(id >> 8) : (uint8_t)id;
     memcpy(r + 4, DESCRIPTOR_TAIL, sizeof DESCRIPTOR_TAIL);
     FileSet tables;
     fileset_init(&tables);
@@ -203,7 +204,9 @@ int track_kit_add_object(const char *kit, int stage, const char *obj_path, Excha
     else if (pair_from(obj_path, &pair, &pair_len, err) && fits_the_art(kit, stage, &tri, pair, pair_len, &base_count, &kept, err)) {
         d = free_descriptor(&tri, base_count);
         if (d < 0) exchange_fail(err, "every descriptor of the road is in use");
-        else if ((table = table_with(data, size, &tri, d, (uint8_t)(base_count + (uint32_t)kept), &table_len, err)) == NULL ||
+        else if (tri.descriptor_count <= TRI_KINDS_NARROW && base_count + (uint32_t)kept >= TRI_KINDS_NARROW)
+            exchange_fail(err, "the road names at most %d objects", TRI_KINDS_NARROW), d = -1;
+        else if ((table = table_with(data, size, &tri, d, base_count + (uint32_t)kept, &table_len, err)) == NULL ||
                  !keep(kit, stage, kept, pair, pair_len, table, table_len, err))
             d = -1;
     }

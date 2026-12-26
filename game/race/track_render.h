@@ -62,7 +62,7 @@ typedef struct {
     /* the original's state the build and the draws work on */
     uint8_t cache[TRACK_CACHE_SIZE_MAX];                                  /* 005041d8: 0x8700 in the exe; port_follow_ring more (track_cache.h) */
     uint8_t nodes[(TRI_NODE_CAPACITY + TRACK_NODE_SPARE) * TRACK_BUILD_NODE_SIZE];  /* 00505038 */
-    uint8_t descriptors[256 * TRI_DESCRIPTOR_SIZE];                       /* 00504204 */
+    uint8_t descriptors[TRI_KINDS_MAX * TRI_DESCRIPTOR_SIZE];                       /* 00504204 */
     uint8_t records[(TRI_SCENERY_MAX + 1) * TRI_SCENERY_SIZE];            /* 00509788 */
     uint8_t knocked[2 * TRI_SCENERY_MAX];                                 /* 004b9098 */
     TrackSegmentEntry entries[TRACK_SEGMENT_ENTRIES];                     /* 00504228 */

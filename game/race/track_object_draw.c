@@ -273,7 +273,7 @@ void track_object_draw(TrackObjectDraw *d, int32_t band, int visible)
 {
     TrackObjectWalk *w = d->walk;
     const uint8_t *record = w->records + (uint32_t)w->cursor * TRACK_WALK_RECORD_SIZE;
-    const uint8_t *desc = w->descriptors + (uint32_t)record[4] * TRACK_WALK_RECORD_SIZE;
+    const uint8_t *desc = w->descriptors + tri_record_kind(record, w->kinds) * TRACK_WALK_RECORD_SIZE;
     const int32_t node = rd32(record);
     track_port_object_at = NULL;
     if (view_pick_id_on) view_pick_id_now = (ViewPickId){ VIEW_PICK_ID_OBJECT, node, 0, w->cursor };   /* port (live view) */
@@ -284,7 +284,7 @@ void track_object_draw(TrackObjectDraw *d, int32_t band, int visible)
         if (at >= 0 && at < d->object_capacity) {  /* port guard */
             const int32_t position[3] = { d->object_world[at][0], d->object_world[at][1], d->object_world[at][2] };
             track_port_object_at = d->object_world[at];
-            d->ops.model(d->ops.user, desc[2], position, x_add((int32_t)record[5] << 16, x_shl(heading, 10)));
+            d->ops.model(d->ops.user, (int32_t)tri_model_number(desc, w->kinds), position, x_add((int32_t)record[5] << 16, x_shl(heading, 10)));
         }
     } else {
         const int32_t at = w->vertex_cursor = x_sub(w->vertex_cursor, desc[1]);

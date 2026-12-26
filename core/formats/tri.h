@@ -56,6 +56,8 @@ enum {
     TRI_SEGMENT_SIZE = 288,
     TRI_DESCRIPTOR_SIZE = 16,
     TRI_SCENERY_SIZE = 16,
+    TRI_KINDS_NARROW = 256,   /* up to here a placement names its descriptor, and a model descriptor its object, with one byte, as the CD's do */
+    TRI_KINDS_MAX = 1024,     /* port: past TRI_KINDS_NARROW both take two bytes (tri_record_kind, tri_model_number) */
     TRI_NODES_OFFSET = 0x98C,    /* the node records in the file, TRI_NODE_SIZE bytes each */
     TRI_SPEEDS_OFFSET = 0x15B0C, /* 3 bytes a segment: the computer drivers' speeds, the first their pace in m/s */
     TRI_NODE_SIZE = 36
@@ -107,16 +109,37 @@ typedef struct {
     uint16_t unknown_0a;       /* +0xa */
     uint16_t unknown_0c;       /* +0xc */
     int16_t height;            /* +0xe, raw units */
+    uint16_t model;            /* a model's object in the art: tri_model_number */
 } TriDescriptor;
 
 /* 16-byte scenery placement. */
 typedef struct {
     int32_t node;              /* +0, road node; may exceed the node count (wraps) */
-    uint8_t descriptor;        /* +4, index into the descriptors */
+    uint16_t descriptor;       /* index into the descriptors: tri_record_kind */
     uint8_t orientation;       /* +5 */
     uint8_t flags[4];          /* +6, unknown */
     int16_t x, y, z;           /* +0xa, offset from the node, raw units */
 } TriScenery;
+
+/* A road of more than TRI_KINDS_NARROW descriptors (`kinds`) is the port's: a placement's kind is +4 (low) and +6 (high), a model descriptor's object +2 (low) and +3 (high,
+ * which a model otherwise repeats). Every other road reads and writes as the CD's. A kind past a wide table is its first. */
+static inline uint32_t tri_record_kind(const uint8_t *record, uint32_t kinds)
+{
+    if (kinds <= TRI_KINDS_NARROW) return record[4];
+    const uint32_t kind = record[4] | (uint32_t)record[6] << 8;
+    return kind < kinds ? kind : 0;
+}
+
+static inline void tri_record_set_kind(uint8_t *record, uint32_t kinds, uint32_t kind)
+{
+    record[4] = (uint8_t)kind;
+    if (kinds > TRI_KINDS_NARROW) record[6] = (uint8_t)(kind >> 8);
+}
+
+static inline uint32_t tri_model_number(const uint8_t *descriptor, uint32_t kinds)
+{
+    return kinds > TRI_KINDS_NARROW ? descriptor[2] | (uint32_t)descriptor[3] << 8 : descriptor[2];
+}
 
 /* Terrain point; rows store deltas, each from the previous point of its chain. */
 typedef struct {

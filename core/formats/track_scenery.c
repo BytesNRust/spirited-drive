@@ -114,6 +114,7 @@ int track_scenery_place(uint8_t *tri, size_t size, const TrackSceneryItem *items
         if (pictures[i].model > 0) {
             d[1] = DESCRIPTOR_MODEL;
             d[2] = d[3] = (uint8_t)(pictures[i].model - 1);
+            if (t.descriptor_count > TRI_KINDS_NARROW) d[3] = (uint8_t)((pictures[i].model - 1) >> 8);
             memcpy(d + 4, MODEL_TAIL, sizeof MODEL_TAIL);
             continue;
         }
@@ -143,7 +144,7 @@ int track_scenery_place(uint8_t *tri, size_t size, const TrackSceneryItem *items
         track_frame_to_world(&frame, local, world);
         memset(slot, 0, TRI_SCENERY_SIZE);
         put_u32(slot, (uint32_t)items[i].node);
-        slot[4] = (uint8_t)items[i].picture;
+        tri_record_set_kind(slot, t.descriptor_count, (uint32_t)items[i].picture);
         double turn = fmod(items[i].turn_deg, 360.0);
         if (turn < 0) turn += 360.0;
         slot[5] = (uint8_t)(lround(turn * 256.0 / 360.0) & 0xff);
