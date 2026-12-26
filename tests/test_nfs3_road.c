@@ -208,6 +208,14 @@ static void check_walls_brought_in(void)
         CHECK(after[0].side[TRACK_GEN_LEFT].barrier < before[0].side[TRACK_GEN_LEFT].barrier);
         CHECK(fabs(after[0].side[TRACK_GEN_RIGHT].barrier - before[0].side[TRACK_GEN_RIGHT].barrier) < 1e-6);
     }
+    /* the road's nodes fall between points: a foot holds at the points beside it too, so no node stands looser than it */
+    for (int i = 0; i < count; ++i) feet[i][0] = feet[i][1] = INFINITY;
+    for (int i = 0; i < count; ++i) points[i].wall_left = points[i].wall_right = 12;
+    feet[5][0] = 4, feet[0][1] = 5;
+    nfs3_road_walls_to(points, count, (const double (*)[2])feet);
+    CHECK(points[4].wall_left == 4 && points[5].wall_left == 4 && points[6].wall_left == 4);
+    CHECK(points[3].wall_left == 12 && points[7].wall_left == 12 && points[5].wall_right == 12);
+    CHECK(points[count - 1].wall_right == 5 && points[1].wall_right == 5);   /* a circuit: the ends are neighbours */
     free(feet), free(points), free(before), free(after);
 }
 

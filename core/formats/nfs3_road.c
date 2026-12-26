@@ -118,8 +118,11 @@ void nfs3_road_walls_to(Nfs3RoadPoint *points, int count, const double (*feet)[2
 {
     for (int i = 0; i < count; ++i) {
         if (!(points[i].half > 0)) points[i].half = half_from_walls(&points[i]);
-        points[i].wall_left = fmin(points[i].wall_left, feet[i][0]);
-        points[i].wall_right = fmin(points[i].wall_right, feet[i][1]);
+        /* and the points beside it: the road's nodes fall between points, and an interpolated barrier would stand looser than the foot */
+        for (int k = i + count - 1; k <= i + count + 1; ++k) {
+            points[i].wall_left = fmin(points[i].wall_left, feet[k % count][0]);
+            points[i].wall_right = fmin(points[i].wall_right, feet[k % count][1]);
+        }
     }
 }
 

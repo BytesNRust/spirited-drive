@@ -29,7 +29,7 @@ int nfs3_road_segments(const Nfs3RoadPoint *points, int point_count);
 /* The computer drivers' speeds of a ring of nfs3_road_nodes' nodes: 3 bytes a segment (the TRI's table), `speeds` holds 3 * (count - 1) / 4. */
 void nfs3_road_speeds(const TrackGenNode *nodes, int count, uint8_t *speeds);
 
-/* Each point's walls brought in to `feet` (left, right; metres, INFINITY for none) where that is nearer: the road keeps the width its own walls gave it. */
+/* Each point's walls brought in to `feet` (left, right; metres, INFINITY for none) where that is nearer, the point's own or a neighbour's: the road keeps the width its own walls gave it. */
 void nfs3_road_walls_to(Nfs3RoadPoint *points, int count, const double (*feet)[2]);
 
 /* The generator's nodes of a closed road, resampled evenly to `segments` segments (4 nodes each, and the closing node, which is node 0 again); the positions
