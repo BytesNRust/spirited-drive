@@ -10,6 +10,8 @@
 #include <stdlib.h>
 #include <string.h>
 
+#define CIRCUIT_SLACK_M 10.0   /* how much further from the start a stretch may leave a circuit's end */
+
 int app_points_run(App *a, const char *what, int *s, int *e)
 {
     if (a->kind != APP_KIND_TRACK) return 0;
@@ -110,6 +112,76 @@ int app_paste_points(App *a)
     snprintf(a->status, sizeof a->status, "%d points pasted after point %d", m - 1, anchor);
     return 1;
 }
+
+/* a circuit's way back to point 0 is made by the game's generator: a stretch that moves the road's end away would leave a long one */
+static int circuit_opens(App *a, const char *what, const TracePoint *points, int count)
+{
+    if (!a->trace.closed) return 0;
+    const double was = pts_end_gap(a->trace.points, a->trace.count).gap_m, now = pts_end_gap(points, count).gap_m;
+    if (now <= was + CIRCUIT_SLACK_M) return 0;
+    snprintf(a->status, sizeof a->status, "%s: the circuit would not close (its end would stand %.0f m from the start)", what, now);
+    return 1;
+}
+
+/* The objects follow their road: those beside nodes ns..ne-1 are laid once more (`copy`) or go with them, the ones further on move by the
+ * stretch's length. 0, the objects left alone, when the copies would be more than a track holds. */
+static int move_objects(App *a, int ns, int ne, int copy)
+{
+    const int len = ne - ns;
+    int inside = 0;
+    for (int i = 0; i < a->trace.scenery_count; ++i) inside += a->trace.scenery[i].node >= ns && a->trace.scenery[i].node < ne;
+    if (copy && a->trace.scenery_count + inside > TRI_SCENERY_MAX) return 0;
+    TrackSceneryItem *items = malloc(sizeof *items * (size_t)(a->trace.scenery_count + inside + 1));
+    if (items == NULL) return 0;
+    int n = 0;
+    for (int i = 0; i < a->trace.scenery_count; ++i) {
+        TrackSceneryItem it = a->trace.scenery[i];
+        const int in = it.node >= ns && it.node < ne;
+        if (in && !copy) continue;
+        if (it.node >= ne) it.node += copy ? len : -len;
+        items[n++] = it;
+        if (in) it.node += len, items[n++] = it;
+    }
+    free(a->trace.scenery);
+    a->trace.scenery = items, a->trace.scenery_count = n;
+    return 1;
+}
+
+/* Repeat stretch (`copy`) or Cut stretch on the selected run */
+static int stretch(App *a, int copy)
+{
+    const char *const what = copy ? "Repeat stretch" : "Cut stretch";
+    int s, e;
+    app_recompute(a);
+    if (!app_points_run(a, what, &s, &e)) return 0;
+    const int count = copy ? a->trace.count + e - s : a->trace.count - (e - s);
+    if (count < TRACE_POINTS_MIN) {
+        snprintf(a->status, sizeof a->status, "%s: a road needs two points", what);
+        return 0;
+    }
+    TraceKey *keys = NULL, *clip = NULL;
+    int key_count = 0, clip_count = 0;
+    TracePoint *points = copy ? pts_repeat(a->trace.points, a->trace.count, s, e) : pts_cut(a->trace.points, a->trace.count, s, e);
+    const int ok = points != NULL && (copy ? keys_clip(&a->trace, s, e, &clip, &clip_count) && keys_paste(&a->trace, e, clip, clip_count, e - s + 1, &keys, &key_count)
+                                           : keys_cut(&a->trace, s, e, &keys, &key_count));
+    free(clip);
+    const char *why = NULL;
+    if (!ok) why = "out of memory";
+    else if (circuit_opens(a, what, points, count)) why = "";
+    else if (!move_objects(a, app_nearest_node(a, s), app_nearest_node(a, e), copy)) why = "the track holds no more objects";
+    if (why != NULL) {
+        free(points), free(keys);
+        if (*why != '\0') snprintf(a->status, sizeof a->status, "%s: %s", what, why);
+        return 0;
+    }
+    take(a, points, count, keys, key_count, copy ? e : s, copy ? e + e - s : s);
+    if (copy) snprintf(a->status, sizeof a->status, "points %d-%d repeated after point %d", s, e, e);
+    else snprintf(a->status, sizeof a->status, "%d points cut out after point %d", e - s, s);
+    return 1;
+}
+
+int app_repeat_stretch(App *a) { return stretch(a, 1); }
+int app_cut_stretch(App *a) { return stretch(a, 0); }
 
 int app_mirror_points(App *a, int square)
 {

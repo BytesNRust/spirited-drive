@@ -23,6 +23,10 @@ int app_select_all_points(App *a);
 /* the clipboard's points put in after the last selected point (the road's last with none selected): its first point on that point, the block going
  * on along the road's heading there, the points after it following; the pasted run (that point included) becomes the selection */
 int app_paste_points(App *a);
+/* the selected run laid once more after its end, or taken out; what follows moves to join, the objects beside it go with it (one step to undo) */
+int app_repeat_stretch(App *a);
+int app_cut_stretch(App *a);
+
 /* the run reflected about its first point's heading (`square` 0: left/right) or the line square to it (1: front/back), sides swapped */
 int app_mirror_points(App *a, int square);
 /* the run travelled the other way (the whole road: driven the other way, nothing moves) */

@@ -20,6 +20,12 @@ TracePoint *pts_paste(const TracePoint *p, int n, int anchor, const TracePoint *
  * The block's start heading is turned onto the road's at the anchor, the tail turns by the block's end heading less its start heading. */
 TracePoint *pts_paste_tangents(const TracePoint *p, int n, int anchor, const TracePoint *block, int m, TracePoint start, TracePoint end);
 
+/* the run s..e laid once more after point e, turned to carry on from there; the tail follows. A new array of n + e - s points. NULL as above,
+ * or when s >= e. */
+TracePoint *pts_repeat(const TracePoint *p, int n, int s, int e);
+/* the run s..e taken out: what followed point e follows point s, turned and moved to join it. A new array of n - (e - s) points. */
+TracePoint *pts_cut(const TracePoint *p, int n, int s, int e);
+
 /* p with p[s..e] reflected about the line through p[s] along the heading at s (left/right), or about the line through p[s] square to it
  * (front/back); the tail follows. A new array of n points (NULL when memory is out or s..e is not a run of p). */
 TracePoint *pts_mirror_lr(const TracePoint *p, int n, int s, int e);

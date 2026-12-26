@@ -73,6 +73,22 @@ TracePoint *pts_paste(const TracePoint *p, int n, int anchor, const TracePoint *
     return pts_paste_tangents(p, n, anchor, block, m, pts_heading(block, m, 0), pts_heading(block, m, m - 1));
 }
 
+TracePoint *pts_repeat(const TracePoint *p, int n, int s, int e)
+{
+    return run_ok(n, s, e) ? pts_paste(p, n, e, p + s, e - s + 1) : NULL;
+}
+
+TracePoint *pts_cut(const TracePoint *p, int n, int s, int e)
+{
+    if (!run_ok(n, s, e)) return NULL;
+    TracePoint *q = copy_of(p, n);
+    if (q == NULL) return NULL;
+    q[e] = p[s];   /* the join, then the tail on it: the run's last point stands where its first did, and s..e-1 go */
+    tail_follows(q, p, n, e, pts_heading(p, n, e), pts_heading(p, n, s));
+    memmove(q + s, q + e, sizeof *q * (size_t)(n - e));
+    return q;
+}
+
 static TracePoint *mirror(const TracePoint *p, int n, int s, int e, int square)
 {
     if (!run_ok(n, s, e)) return NULL;

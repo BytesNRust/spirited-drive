@@ -69,7 +69,7 @@ edit is one undo step. The Point window shows how many are selected and how long
 the selected points share, or «Mixed», and is read-only until one point is selected. A group move that breaks a limit shows in Problems at once,
 as a single point's move does. The X and Z cells of the Points table still edit only their own row.
 
-A selected run of points (no gaps, two or more) has three more operations in the Points panel, and Copy and Paste on the keys; each is one undo step:
+A selected run of points (no gaps, two or more) has more operations in the Points panel, and Copy and Paste on the keys; each is one undo step:
 
 - **Copy / Paste** (Cmd+C, Cmd+V): Paste puts the copied points in after the last selected point (the road's last when none is selected). The
   block's first point lands on that point, the block turns to go on along the road's heading there, and the points after it follow it rigidly.
@@ -78,6 +78,12 @@ A selected run of points (no gaps, two or more) has three more operations in the
   back). Both swap the profile's sides: shoulders, barriers, fences, surfaces, lanes 1+2 and 2+1, the bank's sign.
 - **Reverse**: the run is travelled the other way. With all points selected, the road is driven the other way and nothing moves. A stretch in
   the middle is turned round and put back so its new first point sits where the old one was, going on the same way: no jump.
+- **Repeat stretch**: the run is laid once more after its last point, turned to carry on from there, with its road profile and the objects
+  beside it; the rest of the road, and its objects, move on. The copy, its first point included, becomes the selection.
+- **Cut stretch**: the run is taken out: what followed its last point follows its first one, turned to join it, and the objects beside the run
+  go with it.
+  On a circuit, both refuse when the road would end further from its start than before (10 m of play). Night light lines set on the Light step
+  stay on their node numbers: check them after repeating or cutting.
 
 The points after a run that moved follow it, keeping the turn they had where they joined it. The profile values just outside the run keep
 theirs; only a ramp running into the run from a key further out takes a new shape.
