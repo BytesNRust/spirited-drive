@@ -80,6 +80,7 @@ static size_t land_block(size_t at, int block)
     for (int i = 0; i < 4; ++i) at = land_u16(at, WALL[i]);
     at = land_u16(at, 3) + 3;
     land[head + 36] = 1;
+    if (block == 1) at = land_polygon(at, 0, 2050), land[head + 36] = 2;            /* and a lane line laid among the scenery */
     if (block == 0) memset(land + at, 0xee, 39), at += 39;
     return at;
 }
@@ -157,11 +158,15 @@ static void check_lines(void)
     Nfs3Frd frd;
     ExchangeError err = {{0}};
     CHECK(hs_terrain_read(land, size, &frd, &err));
-    CHECK_EQ_INT(frd.mark_count, 1);
-    if (frd.mark_count == 1) {
+    CHECK_EQ_INT(frd.mark_count, 2);
+    if (frd.mark_count == 2) {
         CHECK_EQ_INT(frd.marks[0].texture, 5);
         CHECK(frd.marks[0].corner[0][0] == -5 && frd.marks[0].corner[2][2] == 20);
+        CHECK_EQ_INT(frd.marks[1].texture, 2);   /* the disc lays some lines among the scenery: they are lines all the same, and no object */
+        CHECK(frd.marks[1].corner[0][0] == 3 && frd.marks[1].corner[2][2] == 20);
     }
+    CHECK_EQ_INT(frd.object_count, 3);
+    for (int i = 0; i < frd.object_count; ++i) CHECK_EQ_INT(frd.objects[i].polygon_count, 1);
     nfs3_frd_free(&frd);
 }
 
