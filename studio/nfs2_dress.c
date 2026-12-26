@@ -28,7 +28,7 @@ enum {
     MODELS_MOST = 2048,  /* PIECE.OBJECTS */
     FENCE_BANK = 10, BANKS_FENCED = BANKS_MOST + 2,   /* the fence byte's slots 0..3 are bank 10's C and bank 11's A, B, C */
     BILLBOARDS_MOST = 24, BILLBOARD_SIDE = 64, TREE_SIDE = 128,
-    LINES = 10, PAINTED_MOST = 512, LAID_WIDTH = 128, LAID_HEIGHT = 256, REPEATS_MOST = 8, SAME_TONE = 24,   /* NFS III's lane marks "lin0".."lin9"; the ground's pictures made with them */
+    LINES = 10, KERB_MARK = LINES + 1, PAINTED_MOST = 512, LAID_WIDTH = 128, LAID_HEIGHT = 256, REPEATS_MOST = 8, SAME_TONE = 24,   /* NFS III's lane marks "lin0".."lin9"; the ground's pictures made with them */
     LINE_PICTURE = 0x7d,   /* 32 bits a pixel: blue, green, red, alpha */
     /* the sky: the .QFS's first pictures are the horizon, half a turn from left to right */
     SKY_PIECES = 8, SKY_PIECE_WIDTH = 128, SKY_WIDTH = SKY_PIECES * SKY_PIECE_WIDTH, SKY_HEIGHT = 256,
@@ -54,6 +54,7 @@ typedef struct {
     uint32_t width, height;
     uint8_t *rgba;   /* NULL: not read yet, or the .QFS lacks it (tried) */
     int tried, mean[3];
+    int is_kerb;   /* 0: not asked; 1, -1 */
     /* how the ground's polygons wear it */
     int worn, inward;          /* asked for this many times; whether corner 0 to 1 runs towards the road */
     double along;              /* their lengths along the road, summed */
@@ -97,6 +98,11 @@ struct Nfs2Dress {
     Nfs3Marks *marks;    /* NULL: none to paint */
     Nfs2Pictures line_art;
     Line lines[LINES];
+    int kerbs;   /* High Stakes: a kerb narrower than its strip is painted on it, as a lane mark is */
+    const Picture *kerb;   /* the first kerb found, and the length of its quad along the road */
+    float kerb_uv[8];
+    int kerb_uv_given;
+    double kerb_along_m;
     unsigned slots[SLOTS_MOST];   /* table indices */
     int slot_count;
     TrackDressFences fences;
@@ -200,7 +206,7 @@ static int wall_picture(void *context, double x, double z, double near_y, unsign
 
 static int line_opaque(const Line *l, uint32_t column, uint32_t row) { return l->bgra[4 * ((size_t)row * l->width + column) + 3] > 128; }
 
-static int line_mark(void *context, double x, double z, double near_y)
+static int painted_line(void *context, double x, double z, double near_y)
 {
     Nfs2Dress *d = context;
     int mark;
@@ -214,6 +220,33 @@ static int line_mark(void *context, double x, double z, double near_y)
     for (uint32_t y = 0; y < l->height; ++y)
         if (line_opaque(l, column, y)) return (int)kind + 1;
     return 0;
+}
+
+static int kerb_at(Nfs2Dress *d, double x, double z, double near_y)
+{
+    int quad;
+    double y;
+    unsigned index;
+    if (!nfs3_surface_at(d->surface, x + d->start[0], z + d->start[2], near_y + d->start[1], &y, &quad) || !quad_picture(d, quad, &index)) return 0;
+    Picture *p = picture_of(d, index);
+    if (p->is_kerb == 0) p->is_kerb = nfs2_is_kerb(p->rgba, p->width, p->height) ? 1 : -1;
+    if (p->is_kerb < 0) return 0;
+    if (d->kerb == NULL) {
+        const Nfs3Quad *q = &d->quads->quads[quad];
+        const float *uv = d->quads->textures != NULL && q->texture < d->quads->texture_count ? d->quads->textures[q->texture].uv : NULL;
+        d->kerb = p, d->kerb_uv_given = uv != NULL;
+        if (uv != NULL) memcpy(d->kerb_uv, uv, sizeof d->kerb_uv);
+        d->kerb_along_m = hypot((double)q->corner[2][0] - q->corner[1][0], (double)q->corner[2][2] - q->corner[1][2]);
+    }
+    return 1;
+}
+
+/* the lane line at (x, z), else the kerb */
+static int line_mark(void *context, double x, double z, double near_y)
+{
+    Nfs2Dress *d = context;
+    const int line = d->marks != NULL ? painted_line(context, x, z, near_y) : 0;
+    return line != 0 || !d->kerbs ? line : kerb_at(d, x, z, near_y) ? KERB_MARK : 0;
 }
 
 /* whether the line is painted at all in its row `row`: the gap of a dashed one is not */
@@ -266,10 +299,17 @@ static int times(double length, double each)
 static void paint_lines(const Nfs2Dress *d, const uint8_t paint[TRACK_DRESS_ACROSS], uint8_t *rgba)
 {
     const int lengths = times(d->segment_m, d->mark_m);
+    uint8_t kerb[LAID_WIDTH * LAID_HEIGHT * 4];
+    if (d->kerb != NULL)
+        track_dress_lay(d->kerb->rgba, (int)d->kerb->width, (int)d->kerb->height, d->kerb_uv_given ? d->kerb_uv : NULL, times(d->segment_m, d->kerb_along_m), 0, kerb, LAID_WIDTH, LAID_HEIGHT);
     for (int y = 0; y < LAID_HEIGHT; ++y)
         for (int x = 0; x < LAID_WIDTH; ++x) {
             const unsigned kind = paint[(LAID_HEIGHT - 1 - y) * TRACK_DRESS_ACROSS / LAID_HEIGHT];   /* the inner edge is at the bottom */
             if (kind == 0) continue;
+            if (kind == KERB_MARK) {
+                memcpy(rgba + 4 * ((size_t)y * LAID_WIDTH + x), kerb + 4 * ((size_t)y * LAID_WIDTH + x), 4);
+                continue;
+            }
             const Line *l = &d->lines[kind - 1];
             if (!line_row(l, (uint32_t)((uint64_t)x * (unsigned)lengths * l->height / LAID_WIDTH) % l->height)) continue;
             uint8_t *px = rgba + 4 * ((size_t)y * LAID_WIDTH + x);
@@ -536,7 +576,7 @@ static double segment_length(const uint8_t *tri_data, size_t size)
 static int dress_tri(void *context, uint8_t *tri, size_t size, ExchangeError *err)
 {
     Nfs2Dress *d = context;
-    const TrackDressGround ground = { ground_picture, ground_colour, d, wall_picture, d->marks != NULL ? line_mark : NULL, ground_marked, same_marks };
+    const TrackDressGround ground = { ground_picture, ground_colour, d, wall_picture, d->marks != NULL || d->kerbs ? line_mark : NULL, ground_marked, same_marks };
     d->segment_m = segment_length(tri, size);
     if (!track_dress(tri, size, &ground, SLOTS_MOST, d->slots, &d->slot_count, &d->fences, err)) return 0;
     if (d->fences.count > 0) track_dress_leave_fences(tri, size);
@@ -893,7 +933,7 @@ Nfs2Dress *hs_dress_new(const char *disc, const char *track, const Nfs3Frd *quad
     if (!ok) exchange_fail(err, "out of memory");
     if (ok) {
         d->quads = quads, d->surface = surface, d->start = start, d->load = nfs2_picture_at;
-        d->kerb_m = HS_KERB_M, d->median_m = NFS2_HS_MEDIAN_M, d->ceilings = 1;
+        d->kerb_m = HS_KERB_M, d->median_m = NFS2_HS_MEDIAN_M, d->ceilings = 1, d->kerbs = 1;
         d->under_m = NFS2_HS_UNDER_M;
         d->number_count = most;
         d->numbers = malloc(((size_t)most + 1) * sizeof *d->numbers);

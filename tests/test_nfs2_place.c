@@ -218,6 +218,31 @@ static void test_a_thing_on_the_median(void)
     CHECK_EQ_INT(nfs2_on_road(&bridge, middle, road, 20, NFS2_HS_UNDER_M), 0);
 }
 
+static void stripes(uint8_t *rgba, int across, const uint8_t a[3], const uint8_t b[3])
+{
+    for (int y = 0; y < 16; ++y)
+        for (int x = 0; x < 16; ++x) {
+            const uint8_t *c = ((across ? x : y) / 2) % 2 ? b : a;
+            uint8_t *px = rgba + 4 * (y * 16 + x);
+            px[0] = c[0], px[1] = c[1], px[2] = c[2], px[3] = 255;
+        }
+}
+
+/* a kerb is red and pale stripes across its picture, one after another along it: not a red board, nor stripes that run up a barn */
+static void test_a_kerb_is_known_by_its_stripes(void)
+{
+    static const uint8_t red[3] = { 63, 13, 12 }, pale[3] = { 129, 131, 105 }, grey[3] = { 90, 90, 90 };
+    uint8_t rgba[16 * 16 * 4];
+    stripes(rgba, 0, red, pale);
+    CHECK(nfs2_is_kerb(rgba, 16, 16));
+    stripes(rgba, 1, red, pale);
+    CHECK(!nfs2_is_kerb(rgba, 16, 16));
+    stripes(rgba, 0, red, red);
+    CHECK(!nfs2_is_kerb(rgba, 16, 16));
+    stripes(rgba, 0, grey, pale);
+    CHECK(!nfs2_is_kerb(rgba, 16, 16));
+}
+
 int main(void)
 {
     for (size_t i = 0; i < SIDE * SIDE; ++i) pixels[4 * i] = 200, pixels[4 * i + 3] = 255;
@@ -228,5 +253,6 @@ int main(void)
     test_the_road_is_narrowed();
     test_faces_back_to_back_have_one_side();
     test_a_thing_on_the_median();
+    test_a_kerb_is_known_by_its_stripes();
     return TEST_REPORT();
 }
