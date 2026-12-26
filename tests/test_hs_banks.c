@@ -96,6 +96,21 @@ static void test_ledge_needs_a_wall(void)
     nfs3_frd_free(&frd);
 }
 
+/* a wall, a leaning bank on it and the ledge on the bank leave the ground together: a ledge left behind made the ground climb to it at the rows where it
+ * was seen and not at the ones beside them, wedges of ground between them */
+static void test_ledge_over_a_bank_on_a_wall(void)
+{
+    Nfs3Quad bank = flat(12, 14, 12, 8, 2);
+    bank.corner[1][1] = bank.corner[2][1] = 12;   /* |ny| 0.45 */
+    Nfs3Quad bank2 = bank;
+    for (int v = 0; v < 4; ++v) bank2.corner[v][2] += 6;
+    const Nfs3Quad in[] = { wall(12, 12, 0, 8, 3), wall(12, 18, 0, 8, 3), bank, bank2, flat(14, 22, 12, 12, 1), flat(14, 22, 18, 12, 1) };
+    Nfs3Frd frd = make(in, 6);
+    CHECK(hs_banks(&frd, (const double (*)[3])road, ROAD, solid, NULL, NULL));
+    CHECK_EQ_INT(frd.quad_count, 0);
+    nfs3_frd_free(&frd);
+}
+
 static void test_shape(void)
 {
     const Nfs3Quad in[] = { wall(12, 12, 0, 8, 3), wall(12, 18, 0, 8, 9) };
@@ -187,6 +202,7 @@ int main(void)
     test_split();
     test_ledge_needs_a_wall();
     test_hill_top();
+    test_ledge_over_a_bank_on_a_wall();
     test_shape();
     test_bank_order();
     test_alone();
