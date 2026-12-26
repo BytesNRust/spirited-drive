@@ -68,6 +68,7 @@ int32_t object3d_texture_named(const Object3D *obj, const char *label)
 
 int32_t object3d_part_named(const Object3D *obj, const char *name)
 {
+    if (obj->mesh == NULL) return -1;  /* port guard: an object with nothing loaded is still sorted */
     const int32_t count = (int32_t)obj->mesh->section_a_count;
     for (int32_t i = 0; i < count; i++) {
         MeshSectionA a;
