@@ -174,11 +174,41 @@ static void test_faces_back_to_back_have_one_side(void)
     Nfs2Objects objects = { .shapes = &shape, .shape_count = 1 };
     p[0].corners = NFS2_CORNERS(0, 1, 2, 3);
     nfs2_one_sided_twins(&objects);
-    CHECK_EQ_INT(p[0].corners, NFS2_CORNERS(1, 0, 3, 2));   /* left for right: the disc's boards read backwards otherwise */
+    CHECK_EQ_INT(p[0].corners, NFS2_CORNERS(0, 1, 2, 3));   /* seen only from its front, a board's picture reads as the disc has it */
     CHECK_EQ_INT(p[2].corners, 0);
     CHECK(p[0].texture == 1 && p[0].back == NFS2_NO_BACK);
     CHECK(p[1].texture == 5 && p[1].back == NFS2_NO_BACK);
     CHECK_EQ_INT(p[2].back, 7);
+
+    /* a median sign's two faces have vertices of their own at the same places */
+    static float twice[8][3] = { { -1, 1, 0 }, { 1, 1, 0 }, { 1, 2, 0 }, { -1, 2, 0 }, { -1, 1, 0 }, { 1, 1, 0 }, { 1, 2, 0 }, { -1, 2, 0 } };
+    Nfs2Polygon own[] = { { 1, 1, { 2, 3, 0, 1 }, 0 }, { 5, 5, { 7, 6, 5, 4 }, 0 } };
+    Nfs2Shape sign = { twice, own, 8, 2 };
+    Nfs2Objects signs = { .shapes = &sign, .shape_count = 1 };
+    nfs2_one_sided_twins(&signs);
+    CHECK(own[0].back == NFS2_NO_BACK && own[1].back == NFS2_NO_BACK);
+    for (int i = 0; i < 4; ++i) {   /* and share their corners, so the game reads a closed board and draws each side from its own side only */
+        int shared = 0;
+        for (int k = 0; k < 4; ++k) shared |= own[1].vertex[i] == own[0].vertex[k];
+        CHECK(shared);
+    }
+}
+
+/* High Stakes' columns, signs and posts stand on a median, in the middle of our road: they are the track's, not something left in the way */
+static void test_a_thing_on_the_median(void)
+{
+    Nfs2Node road[20];
+    for (int i = 0; i < 20; ++i) road[i] = (Nfs2Node){ { 0, 0, 10 * i }, { 1, 0 }, 4, 4 };
+    Nfs2Polygon one[] = { { 1, NFS2_NO_BACK, { 0, 1, 2, 3 }, 0 } };
+    static float column[4][3] = { { -1.5f, 12, 0 }, { 1.5f, 12, 0 }, { 1.5f, 0, 0 }, { -1.5f, 0, 0 } };
+    static float wide[4][3] = { { -6, 2, 0 }, { 6, 2, 0 }, { 6, 0, 0 }, { -6, 0, 0 } };
+    static float hung[4][3] = { { -1, 4, 0 }, { 1, 4, 0 }, { 1, 3, 0 }, { -1, 3, 0 } };
+    const Nfs2Shape stands = { column, one, 4, 1 }, across = { wide, one, 4, 1 }, over = { hung, one, 4, 1 };
+    const double left_of[3] = { -1.5, 0, 50 }, in_a_lane[3] = { 3, 0, 50 }, middle[3] = { 0, 0, 50 };
+    CHECK_EQ_INT(nfs2_on_median(&stands, left_of, road, 20, 3.5), 1);
+    CHECK_EQ_INT(nfs2_on_median(&stands, in_a_lane, road, 20, 3.5), 0);
+    CHECK_EQ_INT(nfs2_on_median(&across, middle, road, 20, 3.5), 0);   /* wider than a median */
+    CHECK_EQ_INT(nfs2_on_median(&over, middle, road, 20, 3.5), 0);     /* it stands on nothing */
 }
 
 int main(void)
@@ -190,5 +220,6 @@ int main(void)
     test_the_road_is_left_clear();
     test_the_road_is_narrowed();
     test_faces_back_to_back_have_one_side();
+    test_a_thing_on_the_median();
     return TEST_REPORT();
 }
