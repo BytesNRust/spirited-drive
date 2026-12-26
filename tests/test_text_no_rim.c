@@ -81,5 +81,19 @@ int main(void)
     CHECK_EQ_INT(count(rim), 0);
     CHECK(count(BACK) < W * H - 200);   /* the letters drawn */
     printf("rim pixels: %d with text_draw_smooth, %d with text_draw_smooth_no_rim\n", with_rim, count(rim));
+
+    /* a title of the font's letters casts the CD titles' shadow: lighter at 2 px than the letters' hard one */
+    enum { LIGHT = 172 };
+    static uint8_t hard[W * H];
+    memset(canvas, LIGHT, sizeof canvas);
+    text_select(TEXT_RED);
+    text_draw_smooth("LUNAR", 10, 10, 11, 12);
+    memcpy(hard, canvas, sizeof canvas);
+    memset(canvas, LIGHT, sizeof canvas);
+    text_select(TEXT_RED);
+    text_draw_title("LUNAR", 10, 10, 11, 12);
+    int lighter = 0;
+    for (size_t i = 0; i < sizeof canvas; i++) lighter += pal[3 * canvas[i] + 1] > pal[3 * hard[i] + 1] && hard[i] != LIGHT;
+    CHECK(lighter > 10);
     return TEST_REPORT();
 }

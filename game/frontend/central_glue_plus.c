@@ -73,6 +73,18 @@ void glue_plus_text_scaled(void *ctx, int32_t style_id, const char *text, int32_
     text_select((TextStyle)style_id);
     text_draw_smooth(text, x, y, num, den);
 }
+/* port: a line of the menus with the items' soft shadow (the foot of Game Mode, Control Central's banner), over a background its
+ * screen repaints before writing */
+void glue_soft_text_scaled(void *ctx, int32_t style_id, const char *text, int32_t x, int32_t y, int32_t num, int32_t den)
+{
+    (void)ctx;
+    text_select((TextStyle)style_id);
+    text_draw_item(text, x, y, num, den);
+}
+void glue_soft_text(void *ctx, int32_t style_id, const char *text, int32_t x, int32_t y)
+{
+    glue_soft_text_scaled(ctx, style_id, text, x, y, 1, 1);
+}
 int32_t glue_plus_text_width_scaled(void *ctx, const char *text, int32_t num, int32_t den)
 {
     (void)ctx;

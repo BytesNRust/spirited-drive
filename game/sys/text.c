@@ -341,6 +341,7 @@ static void smooth(const char *text, int x, int y, int num, int den, int rim_all
 /* port: the menu art's item letters (text_soft.h) num/den times the font's size, over what is under them */
 void text_draw_smooth(const char *text, int x, int y, int num, int den) { smooth(text, x, y, num, den, 1, text_soft_shadow, PAD_SMOOTH); }
 void text_draw_smooth_no_rim(const char *text, int x, int y, int num, int den) { smooth(text, x, y, num, den, 0, text_soft_shadow, PAD_SMOOTH); }
+void text_draw_title(const char *text, int x, int y, int num, int den) { smooth(text, x, y, num, den, 1, text_soft_title_shadow, PAD_SMOOTH); }
 void text_draw_item(const char *text, int x, int y, int num, int den) { smooth(text, x, y, num, den, 1, text_soft_item_shadow, TEXT_SOFT_ITEM_REACH + 1); }
 
 int text_ink_x_scaled(const char *text, int num, int den, int *left, int *right)
