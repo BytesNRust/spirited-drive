@@ -168,7 +168,7 @@ static void test_see_through(void)
     nfs3_frd_free(&frd);
 }
 
-/* one standing high over the road (on a hill, gaps and all) is no ground either: the ground's heights would climb to its top */
+/* one standing high over the road (on a hill, gaps and all) is no ground either: the ground's heights would climb to its top. Tall, it is a model */
 static void test_high_see_through(void)
 {
     const Nfs3Quad in[] = { wall(14, 12, 30, 55, 5), wall(14, 18, 30, 55, 5) };
@@ -176,7 +176,7 @@ static void test_high_see_through(void)
     unsigned trees = 5;
     CHECK(hs_banks(&frd, (const double (*)[3])road, ROAD, solid, &trees, NULL));
     CHECK_EQ_INT(frd.quad_count, 0);
-    CHECK_EQ_INT(frd.object_count, 0);
+    CHECK_EQ_INT(frd.object_count, 1);   /* drawn: a forest up a hill */
     nfs3_frd_free(&frd);
 }
 
@@ -196,6 +196,18 @@ static void test_feet(void)
     nfs3_frd_free(&frd);
 }
 
+/* a forest's wall is see-through and stands many metres: it is drawn as a model. A see-through fence beside the road stays with the ground's dressing */
+static void test_see_through_forest_wall(void)
+{
+    const unsigned glass = 9;
+    const Nfs3Quad in[] = { wall(24, 12, 3, 23, 9), wall(24, 18, 3, 23, 9), wall(12, 12, 0, 3, 9), wall(12, 18, 0, 3, 9) };
+    Nfs3Frd frd = make(in, 4);
+    CHECK(hs_banks(&frd, (const double (*)[3])road, ROAD, solid, (void *)&glass, NULL));
+    CHECK_EQ_INT(frd.quad_count, 2);
+    CHECK_EQ_INT(frd.object_count, 1);
+    nfs3_frd_free(&frd);
+}
+
 int main(void)
 {
     for (int i = 0; i < ROAD; ++i) road[i][0] = 0, road[i][1] = 0, road[i][2] = 6.0 * i;
@@ -203,6 +215,7 @@ int main(void)
     test_ledge_needs_a_wall();
     test_hill_top();
     test_ledge_over_a_bank_on_a_wall();
+    test_see_through_forest_wall();
     test_shape();
     test_bank_order();
     test_alone();
