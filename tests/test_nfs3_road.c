@@ -186,6 +186,31 @@ static void check_speeds(void)
     CHECK_EQ_INT(got[0], 33);
 }
 
+/* walls brought in to what stands there (a High Stakes cliff's foot): the barriers move, the road keeps its width */
+static void check_walls_brought_in(void)
+{
+    size_t size = 0;
+    uint8_t *data = circle(0, &size);
+    Nfs3RoadPoint *points = NULL;
+    TrackGenNode *before = NULL, *after = NULL;
+    int count = 0, made = 0, made_after = 0;
+    ExchangeError err = {0};
+    CHECK(nfs3_road_read(data, size, &points, &count, &err));
+    free(data);
+    if (points == NULL || !nfs3_road_nodes(points, count, 128, &before, &made, &err)) { free(points); return; }
+    double (*feet)[2] = malloc((size_t)count * sizeof *feet);
+    for (int i = 0; i < count; ++i) feet[i][0] = 4, feet[i][1] = INFINITY;
+    nfs3_road_walls_to(points, count, (const double (*)[2])feet);
+    CHECK(points[0].wall_left == 4);
+    CHECK(nfs3_road_nodes(points, count, 128, &after, &made_after, &err) && made_after == made);
+    if (after != NULL) {
+        CHECK(fabs(after[0].width - before[0].width) < 1e-6);
+        CHECK(after[0].side[TRACK_GEN_LEFT].barrier < before[0].side[TRACK_GEN_LEFT].barrier);
+        CHECK(fabs(after[0].side[TRACK_GEN_RIGHT].barrier - before[0].side[TRACK_GEN_RIGHT].barrier) < 1e-6);
+    }
+    free(feet), free(points), free(before), free(after);
+}
+
 /* the nodes of an NFS III road do not change: NFS II shares nfs3_road_nodes and adds its own half road (Nfs3RoadPoint.half), 0 here */
 static void check_nodes_pinned(void)
 {
@@ -612,6 +637,7 @@ int main(int argc, char **argv)
     check_far_walls();
     check_refusals();
     check_nodes_pinned();
+    check_walls_brought_in();
     check_hairpins_eased();
     return TEST_REPORT();
 }

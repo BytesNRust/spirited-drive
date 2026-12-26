@@ -6,6 +6,9 @@
 #include <string.h>
 
 #define REACH_M 40.0   /* from the road; farther the ground does not go */
+#define ROOF_M 8       /* from the road's middle: a gentle face farther than this is a ledge or a hill's top, not a roof over the road */
+#define WALL_LIE 0.25   /* |y| of the normal of a wall a ledge rests on, at most: a gentler bank holds no ledge */
+#define LEDGE_GAP_M 1.5 /* under the ledge the wall may stop */
 #define RISE_M 1.5     /* over the road: lower is a kerb or a verge's swell */
 #define STEEP 0.7      /* |y| of a standing face's unit normal, at most */
 #define FOOT_UP_M 2.0   /* a corner this near the road's height, */
@@ -14,6 +17,7 @@ enum { STRETCH_NODES = 32, FACES_A_SHAPE = 200 };
 
 typedef struct {
     int quad, node, group;   /* the road's node nearest it; group: its stretch and side */
+    double lie, near, low, high;   /* near: m from the road's middle; low, high: over the road's height there */
 } Face;
 
 /* |y| of the face's unit normal; 1 for a face of no area, which is left where it is */
@@ -45,6 +49,8 @@ static int rises(const Nfs3Quad *q, const double (*road)[3], int road_count, Fac
     const double *a = road[prev < 0 ? 0 : prev], *b = road[next];
     const int side = (b[0] - a[0]) * (mid[2] - road[node][2]) - (b[2] - a[2]) * (mid[0] - road[node][0]) > 0;
     f->node = node;
+    f->lie = lie_of(q), f->near = near;
+    f->low = low - road[node][1], f->high = high - road[node][1];
     f->group = 2 * (node / STRETCH_NODES) + side;
     return 1;
 }
@@ -98,6 +104,20 @@ static int add_faces(Nfs3Frd *frd, const Face *face, int count)
     return 1;
 }
 
+/* a far gentle face leaves the ground only as a cliff's ledge: a wall of its side, at most two nodes along, stands in front of it and reaches it. A
+ * hill's top with none stays: without it the ground beside the road folds into slabs (PARK's start) */
+static int backed(const Face *face, int count, int i)
+{
+    const Face *f = &face[i];
+    if (f->lie <= STEEP || f->near <= ROOF_M) return 1;
+    for (int j = 0; j < count; ++j) {
+        const Face *wall = &face[j];
+        if (wall->lie <= WALL_LIE && wall->group % 2 == f->group % 2 && abs(wall->node - f->node) <= 2 && wall->near < f->near && wall->high >= f->low - LEDGE_GAP_M)
+            return 1;
+    }
+    return 0;
+}
+
 int hs_banks(Nfs3Frd *frd, const double (*road)[3], int road_count, int (*solid)(void *context, unsigned texture), void *context, double (*feet)[2])
 {
     for (int i = 0; feet != NULL && i < road_count; ++i) feet[i][0] = feet[i][1] = INFINITY;
@@ -106,6 +126,15 @@ int hs_banks(Nfs3Frd *frd, const double (*road)[3], int road_count, int (*solid)
     int ok = face != NULL && taken != NULL, count = 0;
     for (int i = 0; ok && i < frd->quad_count; ++i)
         if (rises(&frd->quads[i], road, road_count, &face[count]) && solid(context, frd->quads[i].texture)) face[count++].quad = i;
+    /* judged against every face found, then dropped in one pass */
+    uint8_t *keep = ok ? malloc((size_t)count + 1) : NULL;
+    ok = ok && keep != NULL;
+    for (int i = 0; ok && i < count; ++i) keep[i] = (uint8_t)backed(face, count, i);
+    int kept = 0;
+    for (int i = 0; ok && i < count; ++i)
+        if (keep[i]) face[kept++] = face[i];
+    count = ok ? kept : 0;
+    free(keep);
     if (ok) qsort(face, (size_t)count, sizeof *face, by_group);
     for (int i = 0, end; ok && i < count; i = end) {
         for (end = i + 1; end < count && end - i < FACES_A_SHAPE && face[end].group == face[i].group; ++end) {}

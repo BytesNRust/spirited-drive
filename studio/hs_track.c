@@ -76,7 +76,7 @@ int hs_track_import(const char *disc, const char *track, const char *donor, cons
         exchange_fail(err, "out of memory");
     }
     /* the disc's invisible walls stand behind many of the cliffs it draws: the car has to hit what it sees */
-    for (int k = 0; ok && k < point_count; ++k) points[k].wall_left = fmin(points[k].wall_left, feet[k][0]), points[k].wall_right = fmin(points[k].wall_right, feet[k][1]);
+    if (ok) nfs3_road_walls_to(points, point_count, (const double (*)[2])feet);
     free(feet);
     free(middle);
     free(solid);
