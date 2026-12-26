@@ -183,7 +183,7 @@ void ai_race_setup(RaceState *race, int32_t fallback_row)
     ai_default_params(race->ai.params);
     difficulty_apply_params(&race->port_difficulty, race->ai.params);   /* port: Original leaves them */
     race->ai.racer_decel = RACER_DECEL;
-    if (race->race_type == 0 || (race->race_type == 1 && race->circuit != 0 && !ai_ring_traffic(race))) race->ai.params[PARAM_COPS_AT] = 0;   /* port: the parked traffic of a ring wakes as a stage's does */
+    if (race->race_type == 0 || (race->race_type == 1 && race->circuit != 0 && !ai_ring_traffic(race) && race->cops < 2)) race->ai.params[PARAM_COPS_AT] = 0;   /* port: the parked traffic and the patrols of a ring wake as a stage's do */
     for (int32_t i = 0; i < race->humans && i < RACE_PLAYERS; i++)
         if (race->cars[i] != NULL) ai_grid_place(race->cars[i], race);
     race_sort_cars(race);
