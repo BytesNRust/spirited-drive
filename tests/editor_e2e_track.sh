@@ -95,6 +95,22 @@ if not ok:
 sys.exit(0 if ok else 1)
 PY
 
+# 2c0b. A road holds 2400 points: Repeat stretch and Paste that would pass that change nothing (the saved road would not open again)
+"$editor" "$work/full" --user "$player" --frames 2 --save >"$work/log" 2>&1 || fail "New project (full): $(cat "$work/log")"
+python3 - "$work/full/trace.json" <<'PY'
+import json, sys
+p = sys.argv[1]
+d = json.load(open(p))
+q = d["points"][0]
+d["points"] = [[0, i * 4.0] if isinstance(q, list) else dict(q, x=0, z=i * 4.0) for i in range(2399)]
+json.dump(d, open(p, "w"))
+PY
+"$editor" "$work/full" --user "$player" --window 1280x960 --frames 2 --steps ui-focus:Points,row:0,shift-row:2,ui-click:repeat_stretch,status,print >"$work/log" 2>&1 || fail "A full road: $(tail -c 300 "$work/log")"
+grep -q '^points: 2399 ' "$work/log" || fail "Repeat stretch made a road past 2400 points: $(grep '^points: ' "$work/log" | cut -d' ' -f2)"
+grep -q 'at most 2400 points' "$work/log" || fail "the limit is not said: $(grep '^status' "$work/log")"
+# Paste the same: the step is refused (nothing to print after it)
+"$editor" "$work/full" --user "$player" --window 1280x960 --frames 2 --steps ui-focus:Points,row:0,shift-row:2,copy,paste >"$work/log" 2>&1 && fail "Paste made a road past 2400 points"
+
 # 2c1. A greyed button says why when the pointer is on it (ui-tip prints what it showed): Insert and Remove with no point taken, Mirror L/R, Mirror F/B and Reverse on points with
 # a gap between them, Install before any Build; the same buttons enabled say nothing (Build, and Install once Build has made the package); the reasons for a running install
 # (Build and Install while the game installs) are not walked: the installer finishes within a frame or two of the click, too fast for a pointer to arrive

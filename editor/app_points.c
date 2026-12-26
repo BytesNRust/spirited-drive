@@ -25,6 +25,14 @@ int app_points_run(App *a, const char *what, int *s, int *e)
     return 1;
 }
 
+/* 1, said in the status, when the road would have more points than a saved one opens with */
+static int too_long(App *a, const char *what, int count)
+{
+    if (count <= PROJECT_POINTS_MAX) return 0;
+    snprintf(a->status, sizeof a->status, "%s: a road holds at most %d points, this would make %d", what, PROJECT_POINTS_MAX, count);
+    return 1;
+}
+
 /* the trace's points and keys become these (the old ones freed); the run s..e is the selection */
 static void take(App *a, TracePoint *points, int count, TraceKey *keys, int key_count, int s, int e)
 {
@@ -100,6 +108,7 @@ int app_paste_points(App *a)
     }
     app_sel_sync(a);
     const int anchor = sel_count(&a->sel) > 0 ? sel_last(&a->sel) : a->trace.count - 1, m = a->clip_count;
+    if (too_long(a, "Paste", a->trace.count + m - 1)) return 0;
     TraceKey *keys = NULL;
     int key_count = 0;
     TracePoint *points = pts_paste(a->trace.points, a->trace.count, anchor, a->clip_points, m);
@@ -159,6 +168,7 @@ static int stretch(App *a, int copy)
         snprintf(a->status, sizeof a->status, "%s: a road needs two points", what);
         return 0;
     }
+    if (too_long(a, what, count)) return 0;
     TraceKey *keys = NULL, *clip = NULL;
     int key_count = 0, clip_count = 0;
     TracePoint *points = copy ? pts_repeat(a->trace.points, a->trace.count, s, e) : pts_cut(a->trace.points, a->trace.count, s, e);
