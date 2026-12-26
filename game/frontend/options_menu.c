@@ -1,4 +1,5 @@
 #include "game/frontend/options_menu.h"
+#include "game/frontend/ui_kit.h"
 #include "game/frontend/tournament_car.h"
 
 #include <stddef.h>
@@ -78,7 +79,8 @@ static void extras_row(const Menu *m, const OptionsMenuState *st, int32_t style,
     if (style != 0 && m->selected != EXTRAS) return;
     if (style == 0 && m->selected == EXTRAS) return;   /* already lit, nothing to put back */
     o->select(o->ctx, *st->screen);
-    o->plus_text(o->ctx, style, EXTRAS_LABEL, EXTRAS_X, EXTRAS_Y);
+    const UiListOps list = { o->ctx, o->plus_text, NULL };   /* a label alone: no value to measure */
+    ui_list_row(&list, EXTRAS_LABEL, NULL, EXTRAS_X, 0, EXTRAS_Y, style != 0 ? UI_ROW_LIT : UI_ROW_PLAIN);
 }
 
 static void palette(Menu *m, const OptionsMenuOps *o)
