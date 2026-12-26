@@ -203,6 +203,8 @@ line says to raise Version in the Car tab (and to which).
 kit's model from it, as `car import` does. It replaces the shape and textures and, unless **Keep size** is ticked, the body size; the car masks no longer fit and are
 removed, so paint them again in the Look step (Problems says so). Your own files beside the meshes stay. **Undo** brings everything back. The build runs after it.
 
+**Model files...** (Model step of a car kit, Camera row): **Open in 3D editor** opens `art-source/mesh/near.obj` in the program your system has for OBJ files, **Show folder** shows it there. While an OBJ (near or far) has been saved after the car was last built, the row says **OBJ newer than the build**; **Build** takes it in.
+
 **Add texture... / Resize...** (Look step of a car kit, under the textures list): **Add texture...** puts a PNG in the near or far bank under a four-character name,
 fitted to the bank's palette; no face uses it until you assign it in Blender (the material `t<number>_name`). **Resize...** gives a texture another size, scaling the
 old picture or taking a new PNG. Both write the Blender files again (open them again and export the OBJ), build the car, and are taken back with **Undo**.

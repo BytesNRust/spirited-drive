@@ -170,6 +170,7 @@ typedef struct {
     double looked;                /* when app_card_watch last looked (its clock); 0: never */
     int card_changed;             /* mod.ini changed on disk while the card has unsaved edits: Reload or Keep mine, and Save waits */
     unsigned serial;              /* counts the times the car file changed on disk: the Model reads it again */
+    char newer_obj[32];           /* the OBJs of art-source/mesh saved after the last build, "near.obj", "far.obj", "near.obj and far.obj"; "" when none */
 } CarDisk;
 
 typedef struct {

@@ -6,6 +6,8 @@
  * kept with «Changed on disk»; the car file and the textures reach the lists, the Model and the Preview. See app.h. */
 #include "app.h"
 
+#include "formats/car_kit_paths.h"
+
 #include <dirent.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -55,6 +57,23 @@ static unsigned long long pngs_of(const App *a)
     return sum;
 }
 
+/* which OBJ of the kit was saved after the car file was built, into cdisk.newer_obj; 1 when that changed. Nothing for a car never built. */
+static int model_look(App *a)
+{
+    static const CarKitPath OBJ[] = { CAR_KIT_SRC_NEAR_OBJ, CAR_KIT_SRC_FAR_OBJ };
+    int newer[2] = { 0, 0 };
+    const MaskStamp cfm = app_file_stamp(a->car.cfm);
+    for (int i = 0; i < 2 && a->car.built && !a->car.legacy && !a->car.masks_only; i++) {
+        char path[CAR_PROJECT_PATH + 64];
+        if (snprintf(path, sizeof path, "%s/%s", a->car.root, car_kit_path(OBJ[i])) >= (int)sizeof path) continue;
+        newer[i] = app_file_stamp(path).mtime_ns > cfm.mtime_ns;
+    }
+    const char *now = newer[0] && newer[1] ? "near.obj and far.obj" : newer[0] ? "near.obj" : newer[1] ? "far.obj" : "";
+    if (strcmp(a->cdisk.newer_obj, now) == 0) return 0;
+    snprintf(a->cdisk.newer_obj, sizeof a->cdisk.newer_obj, "%s", now);
+    return 1;
+}
+
 void app_card_arm(App *a)
 {
     CarDisk *d = &a->cdisk;
@@ -64,6 +83,7 @@ void app_card_arm(App *a)
     d->cfm = app_file_stamp(a->car.cfm);
     d->pngs = pngs_of(a);
     d->card_changed = 0;
+    model_look(a);
 }
 
 /* the card read again into the editor; 0 (status names why) when the file is not a card the editor takes yet */
@@ -144,7 +164,9 @@ int app_card_watch(App *a, double now)
     d->looked = now;
     const int card = card_look(a);
     const int files = files_look(a);
-    return card || files;
+    const int model = model_look(a);
+    if (model && a->cdisk.newer_obj[0] != '\0') snprintf(a->status, sizeof a->status, "%s is newer than the last build: Build takes it in", a->cdisk.newer_obj);
+    return card || files || model;
 }
 
 int app_card_reload(App *a)

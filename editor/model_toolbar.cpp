@@ -6,6 +6,9 @@
 #include "help_marker.h"
 #include "model_view.h"
 #include "ui_probe.h"
+extern "C" {
+#include "formats/car_kit_paths.h"
+}
 #include "pipes_panel.h"
 
 #include "imgui.h"
@@ -154,6 +157,28 @@ void backdrop_controls(App *a)
     }
 }
 
+// The car's OBJ outside Studio (art-source/mesh): opened in the system's 3D program or shown in its folder, and a word while it is newer than the built car
+static void model_files_row(App *a)
+{
+    if (ImGui::Button("Model files...")) ImGui::OpenPopup("model_files");
+    ui_probe("model_files");
+    if (ImGui::IsItemHovered()) ImGui::SetTooltip("The car's shape, art-source/mesh/near.obj (far.obj is the one seen from far).");
+    if (ImGui::BeginPopup("model_files")) {
+        char obj[APP_PATH];
+        snprintf(obj, sizeof obj, "%s/%s", a->car.root, car_kit_path(CAR_KIT_SRC_NEAR_OBJ));
+        if (ImGui::Selectable("Open in 3D editor")) snprintf(a->open_file, sizeof a->open_file, "%s", obj);
+        ui_probe("model_open_3d");
+        if (ImGui::Selectable("Show folder")) snprintf(a->reveal, sizeof a->reveal, "%s", obj);
+        ui_probe("model_show_folder");
+        ImGui::EndPopup();
+    }
+    if (a->cdisk.newer_obj[0] == '\0') return;
+    ImGui::SameLine();
+    ImGui::TextColored(ImVec4(1.0f, 0.75f, 0.3f, 1.0f), "OBJ newer than the build");
+    ui_probe("model_newer");
+    if (ImGui::IsItemHovered()) ImGui::SetTooltip("%s saved after the car was built: Build takes it in.", a->cdisk.newer_obj);
+}
+
 void card_photo_button(App *a, bool model_only)
 {
     ImGui::BeginDisabled(g.scene == nullptr || a->car.masks_only || model_only);   // (the Model view makes no card picture: the Card row says so)
@@ -267,6 +292,10 @@ void toolbar(App *a)
                                       "Shine: its tones come from the car's own colours (a race takes them from the screen's)."
                                     : "Drag to turn, wheel to zoom; keys F, S, R, T and Home for the views.");
     pipes_toggle(a);
+    if (app_car_is_kit(a) && !app_car_is_original(a)) {   // on the Camera row: the View row has no room left
+        ImGui::SameLine();
+        model_files_row(a);
+    }
 
     row_label("Look");
     if (ImGui::Checkbox("Shine", &g.shine)) g.shine_asked = true;
