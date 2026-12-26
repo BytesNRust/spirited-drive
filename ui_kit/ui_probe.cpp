@@ -7,7 +7,7 @@
 
 namespace {
 
-struct Entry { char name[48]; float x, y, w, h; int frame; };
+struct Entry { char name[48]; float x, y, w, h; int frame; ImGuiID id; };
 Entry g_table[2048];   // a window of grids marks a few hundred, and the Track light window's Rows list 13 for each row in view
 int g_count = 0;
 char g_scope[32] = "";
@@ -28,6 +28,22 @@ void ui_probe_scope(const char *scope)
 
 static void probe_set(const char *full, float x, float y, float w, float h);
 
+/* two named widgets of one frame with the same ImGui ID answer the pointer together ("conflicting ID"): said on stderr, where the tests look */
+static void probe_id(const char *full, ImGuiID id)
+{
+    const int frame = ImGui::GetFrameCount();
+    Entry *own = nullptr;
+    for (int i = 0; i < g_count && own == nullptr; ++i)
+        if (strcmp(g_table[i].name, full) == 0) own = &g_table[i];
+    if (own == nullptr) return;
+    for (int i = 0; id != 0 && i < g_count; ++i) {
+        const Entry &e = g_table[i];
+        if (&e != own && e.frame == frame && e.id == id && (e.x != own->x || e.y != own->y))
+            fprintf(stderr, "ui_probe: %s and %s share an ImGui ID\n", e.name, full);
+    }
+    own->id = id;
+}
+
 void ui_probe_rect(const char *name, float x, float y, float w, float h)
 {
     probe_set(name, x, y, w, h);
@@ -40,6 +56,7 @@ void ui_probe(const char *name)
     else snprintf(full, sizeof full, "%s", name);
     const ImVec2 lo = ImGui::GetItemRectMin(), hi = ImGui::GetItemRectMax();
     probe_set(full, lo.x, lo.y, hi.x - lo.x, hi.y - lo.y);
+    probe_id(full, ImGui::GetItemID());
     if (ImGui::IsItemFocused()) {
         snprintf(g_focus, sizeof g_focus, "%s", full);
         g_focus_frame = ImGui::GetFrameCount();
@@ -62,7 +79,7 @@ static void probe_set(const char *full, float x, float y, float w, float h)
     if (e == nullptr && g_count < static_cast<int>(sizeof g_table / sizeof g_table[0])) e = &g_table[g_count++];
     if (e == nullptr) return;
     snprintf(e->name, sizeof e->name, "%s", full);
-    e->x = x, e->y = y, e->w = w, e->h = h, e->frame = frame;
+    e->x = x, e->y = y, e->w = w, e->h = h, e->frame = frame, e->id = 0;
 }
 
 extern "C" int ui_probe_find(const char *name, float *x, float *y, float *w, float *h)
