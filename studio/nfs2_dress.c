@@ -450,9 +450,8 @@ static int item_of(const Nfs2Dress *d, const Tri *t, const Nfs2Chosen *c, int pi
                                (int32_t)lround(at[2] * 256) - n.position.z / 256 };
     int32_t local[3];
     track_frame_to_local(&frame, world, local);
-    *out = (TrackSceneryItem){ c->node, local[0] / 256.0, local[1] / 256.0, turn, picture, local[2] / 256.0 };
-    /* what a record's 16 bits and the writer's limits hold */
-    return fabs(out->side_m) <= TRACK_SCENERY_SIDE_MAX_M && fabs(out->height_m) <= TRACK_SCENERY_HEIGHT_MAX_M && fabs(out->along_m) <= TRACK_SCENERY_SIDE_MAX_M;
+    *out = (TrackSceneryItem){ c->node, local[0] / 256.0, local[1] / 256.0, turn, picture, local[2] / 256.0, 1 };   /* bridges, masts, hills: past a made track's maxima */
+    return track_scenery_holds(t, out);
 }
 
 static int place_objects(void *context, uint8_t **tri, size_t *size, ExchangeError *err)

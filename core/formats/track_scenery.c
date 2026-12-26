@@ -26,6 +26,27 @@ static void put_u32(uint8_t *p, uint32_t v)
     put_u16(p, v & 0xffff), put_u16(p + 2, v >> 16);
 }
 
+/* `item`'s place from its node in the road file's axes, 1/256 m; 0 when the node does not read */
+static int item_world(const Tri *t, const TrackSceneryItem *item, int32_t world[3])
+{
+    TriNode node;
+    if (item->node < 0 || tri_node(t, (uint32_t)item->node, &node) != TRI_OK) return 0;
+    TrackFrame frame;
+    track_frame_of_node(&node, &frame);
+    const int32_t local[3] = { (int32_t)lround(item->side_m * UNITS_PER_M), (int32_t)lround(item->height_m * UNITS_PER_M), (int32_t)lround(item->along_m * UNITS_PER_M) };
+    track_frame_to_world(&frame, local, world);
+    return 1;
+}
+
+int track_scenery_holds(const Tri *t, const TrackSceneryItem *item)
+{
+    int32_t world[3];
+    if (!(fabs(item->side_m) < 1000 && fabs(item->height_m) < 1000 && fabs(item->along_m) < 1000) || !item_world(t, item, world)) return 0;
+    for (int k = 0; k < 3; ++k)
+        if (world[k] < INT16_MIN || world[k] > INT16_MAX) return 0;
+    return 1;
+}
+
 static int items_fit(const Tri *t, const TrackSceneryItem *items, int count, const TrackSceneryPicture *pictures, int picture_count, ExchangeError *err)
 {
     if (count > TRI_SCENERY_MAX) return exchange_fail(err, "%d objects beside the road: a track holds at most %d", count, TRI_SCENERY_MAX), 0;
@@ -40,10 +61,11 @@ static int items_fit(const Tri *t, const TrackSceneryItem *items, int count, con
             return exchange_fail(err, "object %d: node %d is not on the road, which has nodes 0..%u", i, it->node, (unsigned)t->node_count - 1), 0;
         if (it->picture < 0 || it->picture >= picture_count || (pictures[it->picture].model == 0 && pictures[it->picture].width_px <= 0))
             return exchange_fail(err, "object %d: the stage art has no scenery picture %d (it has %d)", i, it->picture, picture_count), 0;
-        if (!(fabs(it->side_m) <= TRACK_SCENERY_SIDE_MAX_M))
+        if (!it->far_reach && !(fabs(it->side_m) <= TRACK_SCENERY_SIDE_MAX_M))
             return exchange_fail(err, "object %d: the side offset is at most %d m", i, TRACK_SCENERY_SIDE_MAX_M), 0;
-        if (!(fabs(it->height_m) <= TRACK_SCENERY_HEIGHT_MAX_M))
+        if (!it->far_reach && !(fabs(it->height_m) <= TRACK_SCENERY_HEIGHT_MAX_M))
             return exchange_fail(err, "object %d: the height is at most %d m", i, TRACK_SCENERY_HEIGHT_MAX_M), 0;
+        if (!track_scenery_holds(t, it)) return exchange_fail(err, "object %d: farther from its node than a record holds", i), 0;
     }
     return 1;
 }
@@ -138,13 +160,8 @@ int track_scenery_place(uint8_t *tri, size_t size, const TrackSceneryItem *items
     uint8_t *slot = tri + t.scenery_offset;
     for (int n = 0; n < count; ++n, slot += TRI_SCENERY_SIZE) {
         const int i = order[n];
-        TriNode node;
-        if (tri_node(&t, (uint32_t)items[i].node, &node) != TRI_OK) return exchange_fail(err, "object %d: node %d does not read", i, items[i].node), 0;
-        TrackFrame frame;
-        track_frame_of_node(&node, &frame);
-        const int32_t local[3] = { (int32_t)lround(items[i].side_m * UNITS_PER_M), (int32_t)lround(items[i].height_m * UNITS_PER_M), (int32_t)lround(items[i].along_m * UNITS_PER_M) };
         int32_t world[3];
-        track_frame_to_world(&frame, local, world);
+        if (!item_world(&t, &items[i], world)) return exchange_fail(err, "object %d: node %d does not read", i, items[i].node), 0;
         memset(slot, 0, TRI_SCENERY_SIZE);
         put_u32(slot, (uint32_t)items[i].node);
         tri_record_set_kind(slot, t.descriptor_count, (uint32_t)items[i].picture);
