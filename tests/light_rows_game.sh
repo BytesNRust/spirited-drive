@@ -26,6 +26,13 @@ dark=0
 for n in 1596 1600 1605; do case " $(points before $n) " in *" 0 "*) dark=1 ;; esac; done
 [ "$(points after 1600)" = "255 255 255 255 255 255 255 255 255 255 255" ] || { echo "FAIL: node 1600's paint did not reach the light: $(points after 1600) (made: $(points before 1600))"; status=1; }
 [ $dark = 1 ] || { echo "FAIL: the made rows of the underpass are not dark anywhere: is this the right place?"; status=1; }
+# made in code with no track light file: the underpass stays dark beyond the wall foot (the floor for steep faces must not lift a tunnel's walls)
+TNFS_TRACK_LIGHT_FILE=0 TNFS_LIGHT_TIME=day TNFS_WEATHER=clear TNFS_LIGHT_ROWS_DUMP="$work/code" TNFS_AUTOPILOT=1 TNFS_FRAMES=1 SDL_VIDEO_DRIVER=dummy SDL_AUDIO_DRIVER=dummy TNFS_PREF_DIR="$work/pref" \
+  timeout -k 5 300 "$bin" --data "$original" --user "$work/user" --drive AL1 --node 30 --screenshot "$work/s.ppm" > /dev/null 2>&1
+for n in 1596 1600; do
+  set -- $(points code $n)
+  [ "${4:-}" = 0 ] || { echo "FAIL: node $n of the made underpass is lit beyond the wall foot: $(points code $n)"; status=1; }
+done
 [ $status -eq 0 ] && echo "light_rows_game: ok"
 find "$work" -delete
 exit $status
