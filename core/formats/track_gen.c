@@ -40,6 +40,7 @@ enum {
 #define SPACE_SAMPLES 61    /* ... and how often at most: 120 m beyond the shoulder */
 #define SPACE_MISSES 4      /* this many misses in a row end the section */
 #define SPACE_WITHIN 0.5    /* m: a template's spacing that follows the ground's section this closely stays */
+#define SPACE_ALONG 4       /* rows each way a row's spacing is averaged over */
 #define GAP_RISE 8.0        /* m over the road's edge: the most a point past such a gap stands */
 #define MAX_GRADE_PERCENT TRACK_GEN_GRADE_MAX_PERCENT
 #define MAX_BANK_DEGREES TRACK_GEN_LAYOUT_BANK_MAX_DEGREES
@@ -487,50 +488,88 @@ static void best_spacing(const double *h, int last, double reach, double at[4])
     for (int k = 2; k >= 0; --k) at[k] = c * SPACE_STEP, c = from[k][c];
 }
 
-/* a turned strip's points of each side beyond the road's edge, across at the distances where the ground's own section bends: only where the template's
- * spacing does not follow it. The farthest goes on to the template's reach, level past the ground's end. Across only; drape_strip gives them their
- * heights. `caps` as write_strip_turned's. */
-static void space_strip(uint8_t *seg, const TrackGenNode *shapes, const TrackGenGround *ground, const double caps[4][2])
+/* where a row's side wants its points: metres from point 0, going `out`, the farthest no more than `room` */
+typedef struct { double at[4], out[2], room; int respaced; } Spacing;
+
+/* point 0 of a row's side is the road's edge; the four past it: at the distances where the ground's own section bends, only where the template's spacing
+ * does not follow it. The farthest goes on to the template's reach, level past the ground's end. `cap` as write_strip_turned's. */
+static Spacing wanted_spacing(const uint8_t *r, int side, const int32_t node[3], const TrackGenGround *ground, double cap)
 {
-    for (int row = 0; row < TRI_NODES_PER_SEGMENT; ++row) {
-        uint8_t *r = seg + ROW_BASE + ROW_SIZE * row;
-        const int32_t *node = shapes[row].position;
+    const uint8_t *points = r + 6 * (1 + SIDE_POINTS * side);
+    Spacing s = { .out = {0, 0} };
+    double at[3];   /* the road's edge */
+    for (int k = 0; k < 3; ++k) at[k] = node[k] / 65536.0 + (get_i16(r + 2 * k) + get_i16(points + 2 * k)) / POINT_UNITS;
+    double step[4], so_far = 0;
+    for (int i = 0; i < 4; ++i) {
+        const double dx = get_i16(points + 6 * (1 + i)) / POINT_UNITS, dz = get_i16(points + 6 * (1 + i) + 4) / POINT_UNITS;
+        step[i] = hypot(dx, dz), s.out[0] += dx, s.out[1] += dz;
+        s.at[i] = so_far += step[i];
+    }
+    const double length = hypot(s.out[0], s.out[1]);
+    s.room = cap / POINT_UNITS - hypot(at[0] - node[0] / 65536.0, at[2] - node[2] / 65536.0);
+    if (length < 1) return s;
+    s.out[0] /= length, s.out[1] /= length;
+    double h[SPACE_SAMPLES];
+    if (!ground->height(ground->context, at[0], at[2], at[1], &h[0])) return s;
+    int last = 0;
+    for (int j = 1; j < SPACE_SAMPLES && j - last <= SPACE_MISSES && j * SPACE_STEP <= s.room; ++j) {
+        double y;
+        if (!ground->height(ground->context, at[0] + s.out[0] * j * SPACE_STEP, at[2] + s.out[1] * j * SPACE_STEP, h[last], &y)) continue;
+        for (int k = last + 1; k <= j; ++k) h[k] = h[last] + (y - h[last]) * (k - last) / (j - last);
+        last = j;
+    }
+    if (last < 3) return s;
+    double worst = 0, from = 0;
+    for (int i = 0; i < 4; from = s.at[i], ++i) off_piece(h, last, from, s.at[i], &worst);
+    if (worst <= SPACE_WITHIN) return s;
+    best_spacing(h, last, fmin(s.room, fmax(s.at[3], (last + 1) * SPACE_STEP)), s.at);
+    s.respaced = 1;
+    return s;
+}
+
+/* a turned strip's side points spread across (drape_strip then gives them their heights): each row as wanted_spacing has it, averaged with the rows near
+ * it along the road, for a point far from its neighbour row's twists the cell between them and the engine leaves a hole there. `caps` as
+ * write_strip_turned's. 0 without memory. */
+static int space_strips(uint8_t *terrain, int segments, const TrackGenNode *shapes, const TrackGenGround *ground, const double (*caps)[2], int ring)
+{
+    const int rows = segments * TRI_NODES_PER_SEGMENT;
+    Spacing (*wanted)[2] = malloc((size_t)rows * sizeof *wanted);
+    if (wanted == NULL) return 0;
+    for (int n = 0; n < rows; ++n) {
+        const uint8_t *r = terrain + (size_t)(n / TRI_NODES_PER_SEGMENT) * TRI_SEGMENT_SIZE + ROW_BASE + ROW_SIZE * (n % TRI_NODES_PER_SEGMENT);
+        for (int side = 0; side < 2; ++side) wanted[n][side] = wanted_spacing(r, side, shapes[n].position, ground, caps[n][side]);
+    }
+    for (int n = 0; n < rows; ++n) {
+        uint8_t *r = terrain + (size_t)(n / TRI_NODES_PER_SEGMENT) * TRI_SEGMENT_SIZE + ROW_BASE + ROW_SIZE * (n % TRI_NODES_PER_SEGMENT);
         for (int side = 0; side < 2; ++side) {
             uint8_t *points = r + 6 * (1 + SIDE_POINTS * side);
-            double at[3];   /* the road's edge */
-            for (int k = 0; k < 3; ++k) at[k] = node[k] / 65536.0 + (get_i16(r + 2 * k) + get_i16(points + 2 * k)) / POINT_UNITS;
-            double step[4], out[2] = { 0, 0 };
-            for (int i = 0; i < 4; ++i) {
-                const double dx = get_i16(points + 6 * (1 + i)) / POINT_UNITS, dz = get_i16(points + 6 * (1 + i) + 4) / POINT_UNITS;
-                step[i] = hypot(dx, dz), out[0] += dx, out[1] += dz;
+            const Spacing *own = &wanted[n][side];
+            double to[4] = {0, 0, 0, 0};
+            int count = 0;
+            if (!own->respaced) continue;   /* a template that follows the ground stays as it is: its walls stand where it put them */
+            for (int k = n - SPACE_ALONG; k <= n + SPACE_ALONG; ++k) {
+                if (!ring && (k < 0 || k >= rows)) continue;
+                for (int i = 0; i < 4; ++i) to[i] += wanted[(k + rows) % rows][side].at[i];
+                ++count;
             }
-            const double length = hypot(out[0], out[1]);
-            const double room = caps[row][side] / POINT_UNITS - hypot(at[0] - node[0] / 65536.0, at[2] - node[2] / 65536.0);
-            double h[SPACE_SAMPLES];
-            if (length < 1 || !ground->height(ground->context, at[0], at[2], at[1], &h[0])) continue;
-            out[0] /= length, out[1] /= length;
-            int last = 0;
-            for (int j = 1; j < SPACE_SAMPLES && j - last <= SPACE_MISSES && j * SPACE_STEP <= room; ++j) {
-                double y;
-                if (!ground->height(ground->context, at[0] + out[0] * j * SPACE_STEP, at[2] + out[1] * j * SPACE_STEP, h[last], &y)) continue;
-                for (int k = last + 1; k <= j; ++k) h[k] = h[last] + (y - h[last]) * (k - last) / (j - last);
-                last = j;
-            }
-            if (last < 3) continue;
-            double to[4], so_far = 0, worst = 0;
-            for (int i = 0; i < 4; ++i) {
-                off_piece(h, last, so_far, so_far + step[i], &worst);
-                so_far += step[i];
-            }
-            if (worst <= SPACE_WITHIN) continue;
-            best_spacing(h, last, fmin(room, fmax(so_far, (last + 1) * SPACE_STEP)), to);
+            for (int i = 0; i < 4; ++i) to[i] /= count;
+            const double cut = own->room > 0 && to[3] > own->room ? own->room / to[3] : 1;
+            double moved = 0;
+            for (int i = 0; i < 4; ++i) to[i] *= cut, moved = fmax(moved, fabs(to[i] - own->at[i]));
+            double has[4] = {0, 0, 0, 0}, sum = 0;
+            for (int i = 0; i < 4; ++i)
+                has[i] = sum += hypot(get_i16(points + 6 * (1 + i)), get_i16(points + 6 * (1 + i) + 4)) / POINT_UNITS;
+            for (int i = 0; i < 4; ++i) moved = fmax(moved, fabs(to[i] - has[i]));
+            if (moved < 0.05 || (own->out[0] == 0 && own->out[1] == 0)) continue;   /* as the template has it */
             for (int i = 0; i < 4; ++i) {
                 const double along = to[i] - (i > 0 ? to[i - 1] : 0);
-                put_i16(points + 6 * (1 + i), (int)lround(out[0] * along * POINT_UNITS));
-                put_i16(points + 6 * (1 + i) + 4, (int)lround(out[1] * along * POINT_UNITS));
+                put_i16(points + 6 * (1 + i), (int)lround(own->out[0] * along * POINT_UNITS));
+                put_i16(points + 6 * (1 + i) + 4, (int)lround(own->out[1] * along * POINT_UNITS));
             }
         }
     }
+    free(wanted);
+    return 1;
 }
 
 /* a turned strip's side points beyond the road's edge, moved up or down to stand on the ground where they are; without ground they stay level */
@@ -775,9 +814,14 @@ static int generate_nodes(const TrackGenNode *shapes, int count, const uint8_t *
             write_strip(terrain + (size_t)s * TRI_SEGMENT_SIZE, parts.terrain + (size_t)model_segment * TRI_SEGMENT_SIZE,
                         shapes + s * TRI_NODES_PER_SEGMENT, &model);
         strip_side_slots(terrain + (size_t)s * TRI_SEGMENT_SIZE, shapes + s * TRI_NODES_PER_SEGMENT);
-        if (ground != NULL && caps != NULL) space_strip(terrain + (size_t)s * TRI_SEGMENT_SIZE, shapes + s * TRI_NODES_PER_SEGMENT, ground, (const double (*)[2])caps[s * TRI_NODES_PER_SEGMENT]);
-        if (ground != NULL) drape_strip(terrain + (size_t)s * TRI_SEGMENT_SIZE, shapes + s * TRI_NODES_PER_SEGMENT, ground);
     }
+    if (ground != NULL && caps != NULL && !space_strips(terrain, segments, shapes, ground, (const double (*)[2])caps, ring)) {
+        exchange_fail(err, "out of memory");
+        free(caps); free(header); free(scenery); free(terrain);
+        return 0;
+    }
+    for (int s = 0; ground != NULL && s < segments; ++s)
+        drape_strip(terrain + (size_t)s * TRI_SEGMENT_SIZE, shapes + s * TRI_NODES_PER_SEGMENT, ground);
     free(caps);
     memcpy(scenery, parts.scenery, (size_t)tri.scenery_area * TRI_SCENERY_SIZE);
     memset(scenery, 0xff, 4);                             /* the first record ends the list: no placements */
