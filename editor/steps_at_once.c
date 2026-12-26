@@ -327,7 +327,7 @@ int steps_at_once(App *a, const char *name, const double *arg)
     }
     if (strcmp(name, "masks-reads") == 0) return fprintf(stdout, "masks reads: fam opens %d, files %d\n", app_track_masks_fam_opens(), app_track_masks_reads() - app_track_masks_fam_opens()), 1;   /* how many times the masks code read the game's track file and the PNGs a click shows (a click reads none of the file) */
     if (strcmp(name, "masks-print") == 0) {   /* the original track's masks (scanned and made from the PSDs as the panel does): the totals, then a line a mask */
-        if (!app_track_masks_load(a)) return fprintf(stdout, "masks: none (%s)\n", a->tmask_note), 0;
+        if (!app_track_masks_load_now(a)) return fprintf(stdout, "masks: none (%s)\n", a->tmask_note), 0;
         fprintf(stdout, "masks: %d to_make %d edited %d\n", a->tmasks.count, a->tmasks.to_make, a->tmasks.edited);
         for (int i = 0; i < a->tmasks.count; ++i) {
             const TrackMaskRow *r = &a->tmasks.row[i];
@@ -337,7 +337,7 @@ int steps_at_once(App *a, const char *name, const double *arg)
     }
     if (strcmp(name, "masks-changes") == 0) {   /* the Masks window's list of changes against the game repo, as its Copy list button gives it */
         char text[4096];
-        if (!app_track_masks_load(a)) return fprintf(stdout, "masks: none (%s)\n", a->tmask_note), 0;
+        if (!app_track_masks_load_now(a)) return fprintf(stdout, "masks: none (%s)\n", a->tmask_note), 0;
         return fprintf(stdout, "changes: %s", app_track_masks_changes_text(a, text, sizeof text) ? text : "none (no game repo)\n"), 1;
     }
     if (strcmp(name, "check-originals") == 0) {   /* the migration check: every original in the workspace has its PNGs made from its PSDs and compared with the game's data/ */
@@ -439,13 +439,13 @@ int steps_at_once(App *a, const char *name, const double *arg)
     if (strcmp(name, "light-node") == 0) return a->kind == APP_KIND_LIGHT ? (fprintf(stdout, "light node: %d\n", a->light.node), 1) : 0;   /* the photo's node, as the panel has it */
     if (strcmp(name, "print-repo") == 0) return fprintf(stdout, "repo data: %s\n", app_repo_data(a)[0] != '\0' ? app_repo_data(a) : "none"), 1;   /* where Copy to game repo writes, none when it is hidden */
     if (strncmp(name, "mask-psd:", 9) == 0) {   /* mask-psd:I, Create PSD on the I-th texture (its words on stderr when refused) */
-        const int ok = app_track_masks_load(a) && app_track_mask_select(a, (int)arg[0]) && app_track_mask_create_psd(a);
+        const int ok = app_track_masks_load_now(a) && app_track_mask_select(a, (int)arg[0]) && app_track_mask_create_psd(a);
         if (!ok) fprintf(stderr, "mask-psd: %s\n", a->tmask_note);
         return ok;
     }
     if (strncmp(name, "masks-only:", 11) == 0) return a->tmask_masked_only = arg[0] != 0, 1;   /* masks-only:N, the Masks table's «With mask only» switch (1 hides the textures with no mask) */
     if (strcmp(name, "masks-poll") == 0) return app_track_masks_poll(a), 1;   /* the panel's look at the PSDs (once a second by the clock) */
-    if (strncmp(name, "mask-select:", 12) == 0) return app_track_masks_load(a) && app_track_mask_select(a, (int)arg[0]);   /* the I-th mask shown over its texture */
+    if (strncmp(name, "mask-select:", 12) == 0) return app_track_masks_load_now(a) && app_track_mask_select(a, (int)arg[0]);   /* the I-th mask shown over its texture */
     if (strcmp(name, "mask-regen") == 0) return app_track_mask_regenerate(a);   /* Regenerate from PSD on the shown mask */
     if (strncmp(name, "light-bright:", 13) == 0) {   /* light-bright:P: the Add brightness button, its percent P (a change the drive carries to the game) */
         LightTrack *f = &a->light.session.file;

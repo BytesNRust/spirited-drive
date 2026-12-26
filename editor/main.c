@@ -16,6 +16,7 @@
 #include "path_expand.h"
 #include "app_dash_drive.h"
 #include "app.h"
+#include "app_original.h"
 #include "app_drive_settings.h"
 #include "main_internal.h"
 #include "perf.h"
@@ -552,13 +553,14 @@ static int run(App *a, const Options *o)
         status_bar_work_end();
         perf_end(PERF_DASH, t), t = perf_begin();
         app_race_poll(a);
+        app_track_masks_making_poll(a);
         perf_end(PERF_POLL, t), t = perf_begin();
         status_bar_work_begin("Looking for changed files");
         app_card_watch(a, SDL_GetTicks() / 1000.0);   /* mod.ini, the car file and the textures */
         /* before the light window's poll can start a picture: they show the PNGs made from the folder's PSDs. The frame's panels (which load the masks too) come after it: a track whose
          * opening frame was slow got its first photo with the PNGs as they were */
         if (a->kind == APP_KIND_LIGHT && a->original_dir[0] != '\0') app_track_masks_load(a);
-        const int light_busy = app_light_poll(a,SDL_GetTicks() / 1000.0);   /* the Track light photo: its output, and the next one when a change has settled */
+        const int light_busy = a->tmasks_making ? 1 : app_light_poll(a,SDL_GetTicks() / 1000.0);   /* the Track light photo: its output, and the next one when a change has settled */
         app_mask_watch(a, SDL_GetTicks() / 1000.0);   /* masks changed on disk by another program: about once a second */
         status_bar_work_end();
         perf_end(PERF_WATCH, t), t = perf_begin();
@@ -625,6 +627,7 @@ static int run(App *a, const Options *o)
         fprintf(stderr, "ImGui reported %d error%s, the first: %s\n", ui_error_count(), ui_error_count() == 1 ? "" : "s", ui_error_first());
         ok = 0;
     }
+    app_track_masks_wait(a);   /* masks still being made: they are written whole */
     ui_close();
     SDL_DestroyRenderer(ren);
     SDL_DestroyWindow(win);
