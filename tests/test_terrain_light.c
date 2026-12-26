@@ -72,6 +72,30 @@ static void test_a_flat_open_track_is_lit_as_the_cd_lights_flat_ground(void)
     }
 }
 
+/* a face standing straight up beside the road (a cliff, a wall) has no upward normal: Lambert alone paints it black, over the picture it wears */
+static void test_a_vertical_face_is_not_black_by_day(void)
+{
+    LightPos pts[NODES * TRACK_NODE_LIGHT_POINTS];
+    uint8_t data[NODES * TRACK_NODE_LIGHT_POINTS];
+    flat(pts);
+    for (int n = 0; n < NODES; n++) {
+        LightPos *row = pts + n * TRACK_NODE_LIGHT_POINTS;
+        row[3].x = row[2].x, row[3].y = 8, row[4].x = row[2].x, row[4].y = 16;   /* a wall over point 2: 3 and 4 stand above it */
+    }
+    for (int time = LIGHT_SYNTH_DAWN; time <= LIGHT_SYNTH_DUSK; time++) {
+        CHECK(terrain_light_make_rows(pts, NODES, 0, time, data));
+        CHECK(data[TRACK_NODE_LIGHT_POINTS + 3] < 187);   /* the CD's fit alone */
+        uint8_t plain[NODES * TRACK_NODE_LIGHT_POINTS];
+        memcpy(plain, data, sizeof plain);
+        CHECK(terrain_light_floor_standing(pts, NODES, 0, data) > 0);
+        for (int n = 0; n < NODES; n++) {
+            CHECK(data[n * TRACK_NODE_LIGHT_POINTS + 3] >= 187);   /* at least level 11 of 15 */
+            for (int p = 7; p < TRACK_NODE_LIGHT_POINTS; p++)      /* the flat side keeps its light */
+                CHECK_EQ_INT(data[n * TRACK_NODE_LIGHT_POINTS + p], plain[n * TRACK_NODE_LIGHT_POINTS + p]);
+        }
+    }
+}
+
 static void test_the_arguments_are_checked(void)
 {
     LightPos pts[NODES * TRACK_NODE_LIGHT_POINTS];
@@ -610,6 +634,7 @@ int main(void)
     test_a_wall_due_west_shades_the_same_sector_on_every_system();
     test_quantised_to_sixteen_levels();
     test_a_flat_open_track_is_lit_as_the_cd_lights_flat_ground();
+    test_a_vertical_face_is_not_black_by_day();
     test_the_arguments_are_checked();
     test_the_same_points_give_the_same_bytes();
     return TEST_REPORT();

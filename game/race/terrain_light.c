@@ -98,6 +98,19 @@ static LightPos normal_of(const LightPos *pts, uint32_t count, int ring, uint32_
     return (LightPos){ n.x / len, n.y / len, n.z / len };
 }
 
+int terrain_light_floor_standing(const LightPos *pts, uint32_t count, int ring, uint8_t *data)
+{
+    const uint8_t floor = terrain_light_level(0.75f);
+    int raised = 0;
+    for (uint32_t n = 0; n < count; n++)
+        for (int p = 0; p < TRACK_NODE_LIGHT_POINTS; p++) {
+            uint8_t *const at = &data[n * TRACK_NODE_LIGHT_POINTS + (uint32_t)p];
+            if (is_road_point(p) || *at >= floor || normal_of(pts, count, ring, n, p).y >= 0.5f) continue;   /* over 60 degrees from flat */
+            *at = floor, raised++;
+        }
+    return raised;
+}
+
 float terrain_light_lambert(int time, float nx, float ny)
 {
     return time < LIGHT_SYNTH_DAWN || time > LIGHT_SYNTH_DUSK ? 0.0f : LAMBERT[time][0] + LAMBERT[time][1] * ny + LAMBERT[time][2] * nx;
