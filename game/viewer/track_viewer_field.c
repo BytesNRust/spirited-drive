@@ -155,6 +155,8 @@ void drive_field_port(RaceField *field, const char *name, int arcade)
 {
     field->port_lunar_gravity = drive_lunar_gravity_race(name, arcade);
     field->port_rain_grip = drive_race_rain_grip();
+    /* port (rival grip): Restomod's (a link race's mode is the host's); a replay's own */
+    field->port_rival_grip = replay_of != NULL ? race_replay_play_rival_grip(&replay_of->conditions) : port_settings_profile() == PROFILE_RESTOMOD;
     /* port (difficulty.h): the mode's file's level; Original in a link race, a replay's own (the CD's demos: Original) */
     field->port_difficulty = drive_link_on && session_rules_active() != NULL ? difficulty_from_extras(race_extras().difficulty)   /* port (online): the host's */
         : difficulty_resolve(port_extras_load().difficulty, replay_of != NULL ? &replay_of->field.port_difficulty : NULL, drive_link_on);

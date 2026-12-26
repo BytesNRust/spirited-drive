@@ -191,11 +191,11 @@ static void conditions_trailer(void)
 {
     enum { AT = REPLAY_FILE_SIZE + REPLAY_PAINT_TRAILER_SIZE + REPLAY_SNOW_TRAILER_SIZE };
     static uint8_t file[AT + REPLAY_CONDITIONS_TRAILER_SIZE];
-    ReplayConditions c = { 9, 9, 9, 9, 9, 9, 9, 0, 0, 0, 0 };
+    ReplayConditions c = { 9, 9, 9, 9, 9, 9, 9, 0, 0, 0, 0, 0 };
     CHECK(race_replay_conditions_get(file, AT, &c) == 0 && c.light_time == 0 && c.weather == 0 && c.reverse == 0);   /* the snow's size: day, clear, forward */
-    const ReplayConditions night = { 3, 2, 1, 0, 0, 0, 0, 0, 0, 0, 0 };
+    const ReplayConditions night = { 3, 2, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0 };
     race_replay_conditions_put(&night, file + AT);
-    c = (ReplayConditions){ 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 };
+    c = (ReplayConditions){ 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 };
     CHECK(race_replay_conditions_get(file, sizeof file, &c) == 1 && c.light_time == 3 && c.weather == 2 && c.reverse == 1);
     file[AT + 8] = 7;
     CHECK(race_replay_conditions_get(file, sizeof file, &c) == 0 && c.light_time == 0);   /* not a time of ours */
@@ -212,15 +212,15 @@ static void extras_trailer(void)
 {
     enum { AT = REPLAY_FILE_SIZE + REPLAY_PAINT_TRAILER_SIZE + REPLAY_SNOW_TRAILER_SIZE };
     static uint8_t file[AT + REPLAY_CONDITIONS_TRAILER_SIZE];
-    const ReplayConditions moon = { 0, 0, 0, 1, 1, 1, RALLY_GRAVEL_REGOLITH, 0, 0, 0, 0 };
+    const ReplayConditions moon = { 0, 0, 0, 1, 1, 1, RALLY_GRAVEL_REGOLITH, 0, 0, 0, 0, 0 };
     race_replay_conditions_put(&moon, file + AT);
-    ReplayConditions c = { 9, 9, 9, 0, 9, 9, 9, 0, 0, 0, 0 };
+    ReplayConditions c = { 9, 9, 9, 0, 9, 9, 9, 0, 0, 0, 0, 0 };
     CHECK(race_replay_conditions_get(file, sizeof file, &c) == 1);
     CHECK(c.extras_known == 1 && c.moon == 1 && c.lunar_gravity == 1 && c.gravel == RALLY_GRAVEL_REGOLITH);
-    const ReplayConditions earth = { 1, 0, 1, 1, 0, 0, RALLY_GRAVEL_OFF, 0, 0, 0, 0 };   /* known, all off: off, not "now's" */
+    const ReplayConditions earth = { 1, 0, 1, 1, 0, 0, RALLY_GRAVEL_OFF, 0, 0, 0, 0, 0 };   /* known, all off: off, not "now's" */
     race_replay_conditions_put(&earth, file + AT);
     CHECK(race_replay_conditions_get(file, sizeof file, &c) == 1 && c.extras_known == 1 && c.moon == 0 && c.gravel == 0 && c.reverse == 1);
-    const ReplayConditions unknown = { 1, 0, 0, 0, 1, 1, 3, 0, 0, 0, 0 };   /* not known: nothing written */
+    const ReplayConditions unknown = { 1, 0, 0, 0, 1, 1, 3, 0, 0, 0, 0, 0 };   /* not known: nothing written */
     race_replay_conditions_put(&unknown, file + AT);
     CHECK(file[AT + 11] == 0 && file[AT + 12] == 0 && file[AT + 13] == 0 && file[AT + 14] == 0);
     CHECK(race_replay_conditions_get(file, sizeof file, &c) == 1 && c.extras_known == 0 && c.moon == 0 && c.lunar_gravity == 0 && c.gravel == 0);
@@ -242,25 +242,27 @@ static void mode_byte(void)
     enum { AT = REPLAY_FILE_SIZE + REPLAY_PAINT_TRAILER_SIZE + REPLAY_SNOW_TRAILER_SIZE };
     static uint8_t file[AT + REPLAY_CONDITIONS_TRAILER_SIZE];
     for (int mode = PROFILE_STOCK; mode <= PROFILE_RESTOMOD; mode++)
-        for (int rules = 0; rules < 4; rules++) {
-            ReplayConditions in = { .weather = 2, .mode_known = 1, .mode = mode, .rain_grip = rules & 1, .reverse_rows = rules >> 1 }, out;
+        for (int rules = 0; rules < 8; rules++) {
+            ReplayConditions in = { .weather = 2, .mode_known = 1, .mode = mode, .rain_grip = rules & 1, .reverse_rows = rules >> 1 & 1, .rival_grip = rules >> 2 }, out;
             race_replay_conditions_put(&in, file + AT);
             CHECK(race_replay_conditions_get(file, sizeof file, &out) == 1);
-            CHECK(out.mode_known == 1 && out.mode == mode && out.rain_grip == (rules & 1) && out.reverse_rows == rules >> 1);
+            CHECK(out.mode_known == 1 && out.mode == mode && out.rain_grip == (rules & 1) && out.reverse_rows == (rules >> 1 & 1));
+            CHECK_EQ_INT(race_replay_play_rival_grip(&out), rules >> 2);
             CHECK_EQ_INT(race_replay_play_mode(&out, 0, PROFILE_STOCK), mode);
             CHECK_EQ_INT(race_replay_play_rain_grip(&out), rules & 1);
-            CHECK_EQ_INT(race_replay_play_reverse_rows(&out), rules >> 1);
+            CHECK_EQ_INT(race_replay_play_reverse_rows(&out), rules >> 1 & 1);
         }
     const ReplayConditions dry = { 0 };   /* an older record: nothing in byte 15 */
     race_replay_conditions_put(&dry, file + AT);
     CHECK(file[AT + 15] == 0);
     ReplayConditions c;
     CHECK(race_replay_conditions_get(file, sizeof file, &c) == 1 && c.mode_known == 0);
-    file[AT + 15] = 0x13;   /* bits not ours */
+    file[AT + 15] = 0x23;   /* bits not ours */
     CHECK(race_replay_conditions_get(file, sizeof file, &c) == 1 && c.mode_known == 0);
     CHECK_EQ_INT(race_replay_play_mode(&dry, 0, PROFILE_STOCK), PROFILE_STOCK);
     CHECK_EQ_INT(race_replay_play_mode(&dry, 0, PROFILE_RESTORED), PROFILE_RESTORED);
     CHECK_EQ_INT(race_replay_play_rain_grip(&dry), -1);
+    CHECK_EQ_INT(race_replay_play_rival_grip(&dry), 0);   /* an older replay: its rivals ran as the exe's */
     CHECK_EQ_INT(race_replay_play_reverse_rows(&dry), -1);
     static const ReplayConditions ONLY_RESTOMOD[] = {
         { .weather = 1 }, { .weather = 2 }, { .weather = 3 }, { .light_time = 3 }, { .reverse = 1 },

@@ -453,7 +453,8 @@ static int start_drive(Track *t, const char *data_root, const char *name, int mo
     drive_replay_set_conditions(port_light_time(), port_weather(), t->reversed);   /* port (replay conditions): what the replay of this race is played with */
     port_log("%s: time %d, weather %d, reverse %d\n", replay_of != NULL ? (replay_of->conditions_known ? "replay conditions (recorded)" : "replay conditions (the original's)") : "race conditions", port_light_time(), port_weather(), t->reversed);
     drive_field_port(&field, name, arcade);
-    drive_replay_set_mode(port_settings_profile(), field.port_rain_grip, drive_race_reverse_rows());   /* port (replay mode): what its replay plays in */
+    drive_replay_set_mode(port_settings_profile(), field.port_rain_grip, drive_race_reverse_rows(),   /* port (replay mode): what its replay plays in */
+                          field.port_rival_grip && (field.port_rain_grip || field.port_rally_gravel == RALLY_GRAVEL_SNOW));   /* said only where it acts */
     port_log("%s: %s, rain grip %d, reverse rows %d\n", replay_of != NULL ? "replay mode" : "race mode",
              port_profile_key((Profile)port_settings_profile()), field.port_rain_grip, drive_race_reverse_rows());
     drive_replay_set_extras(drive_moon(), field.port_lunar_gravity, field.port_rally_gravel);   /* port (replay extras): what its replay plays with */
