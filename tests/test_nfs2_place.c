@@ -110,8 +110,8 @@ static void test_a_tree_is_on_the_road_only_by_its_trunk(void)
     static Nfs2Polygon leaves[2] = { { 1, NFS2_NO_BACK, { 0, 1, 2, 3 }, 0 }, { 1, NFS2_NO_BACK, { 4, 5, 6, 7 }, 0 } };
     const Nfs2Shape tree = { crown, leaves, 8, 2 };
     const double beside[3] = { 10, 0, 50 }, middle[3] = { 2, 0, 50 };
-    CHECK_EQ_INT(nfs2_on_road(&tree, beside, road, 20), 0);
-    CHECK_EQ_INT(nfs2_on_road(&tree, middle, road, 20), 1);
+    CHECK_EQ_INT(nfs2_on_road(&tree, beside, road, 20, NFS2_UNDER_M), 0);
+    CHECK_EQ_INT(nfs2_on_road(&tree, middle, road, 20, NFS2_UNDER_M), 1);
 }
 
 /* half a tree and its mirror make the tree, the trunk in the middle */
@@ -140,11 +140,11 @@ static void test_the_road_is_left_clear(void)
     static float gate[4][3] = { { -12, 3, 0 }, { 12, 3, 0 }, { 12, 0, 0 }, { -12, 0, 0 } };
     const Nfs2Shape low = { kerb, one, 4, 1 }, over = { arch, one, 4, 1 }, across = { gate, one, 4, 1 };
     const double beside[3] = { 10, 0, 50 }, middle[3] = { 0, 0, 50 }, edge[3] = { -8, 0, 50 };
-    CHECK_EQ_INT(nfs2_on_road(&low, beside, road, 20), 0);
-    CHECK_EQ_INT(nfs2_on_road(&low, middle, road, 20), 1);
-    CHECK_EQ_INT(nfs2_on_road(&low, edge, road, 20), 1);    /* it reaches a metre in */
-    CHECK_EQ_INT(nfs2_on_road(&over, middle, road, 20), 0); /* high enough to drive under */
-    CHECK_EQ_INT(nfs2_on_road(&across, middle, road, 20), 1);   /* no corner on the road, the face across it */
+    CHECK_EQ_INT(nfs2_on_road(&low, beside, road, 20, NFS2_UNDER_M), 0);
+    CHECK_EQ_INT(nfs2_on_road(&low, middle, road, 20, NFS2_UNDER_M), 1);
+    CHECK_EQ_INT(nfs2_on_road(&low, edge, road, 20, NFS2_UNDER_M), 1);    /* it reaches a metre in */
+    CHECK_EQ_INT(nfs2_on_road(&over, middle, road, 20, NFS2_UNDER_M), 0); /* high enough to drive under */
+    CHECK_EQ_INT(nfs2_on_road(&across, middle, road, 20, NFS2_UNDER_M), 1);   /* no corner on the road, the face across it */
 }
 
 /* High Stakes' lamp posts and signs stand at the road's very edge, a little inside our verge: a narrower road for the question keeps them */
@@ -156,12 +156,12 @@ static void test_the_road_is_narrowed(void)
     static float pole[4][3] = { { -0.1f, 9, 0 }, { 0.1f, 9, 0 }, { 0.1f, 0, 0 }, { -0.1f, 0, 0 } };
     const Nfs2Shape post = { pole, one, 4, 1 };
     const double right[3] = { 6.5, 0, 50 }, left[3] = { -5.5, 0, 50 }, middle[3] = { 0, 0, 50 };
-    CHECK_EQ_INT(nfs2_on_road(&post, right, road, 20), 1);
-    CHECK_EQ_INT(nfs2_on_road(&post, left, road, 20), 1);
+    CHECK_EQ_INT(nfs2_on_road(&post, right, road, 20, NFS2_UNDER_M), 1);
+    CHECK_EQ_INT(nfs2_on_road(&post, left, road, 20, NFS2_UNDER_M), 1);
     nfs2_narrow(road, 20, 1);
-    CHECK_EQ_INT(nfs2_on_road(&post, right, road, 20), 0);
-    CHECK_EQ_INT(nfs2_on_road(&post, left, road, 20), 0);
-    CHECK_EQ_INT(nfs2_on_road(&post, middle, road, 20), 1);   /* in the way all the same */
+    CHECK_EQ_INT(nfs2_on_road(&post, right, road, 20, NFS2_UNDER_M), 0);
+    CHECK_EQ_INT(nfs2_on_road(&post, left, road, 20, NFS2_UNDER_M), 0);
+    CHECK_EQ_INT(nfs2_on_road(&post, middle, road, 20, NFS2_UNDER_M), 1);   /* in the way all the same */
 }
 
 /* a High Stakes sign is two faces on the same four corners, turned against each other: each is seen from its own side only */
@@ -209,6 +209,13 @@ static void test_a_thing_on_the_median(void)
     CHECK_EQ_INT(nfs2_on_median(&stands, in_a_lane, road, 20, 3.5), 0);
     CHECK_EQ_INT(nfs2_on_median(&across, middle, road, 20, 3.5), 0);   /* wider than a median */
     CHECK_EQ_INT(nfs2_on_median(&over, middle, road, 20, 3.5), 0);     /* it stands on nothing */
+    /* High Stakes (GT3): a striped pillar between the lanes reaches 4.7 m from the middle; its bridges hang from 3.7 m and every car passes */
+    static float median_pillar[4][3] = { { -4.7f, 7, 0 }, { -0.6f, 7, 0 }, { -0.6f, 0, 0 }, { -4.7f, 0, 0 } };
+    static float deck[4][3] = { { -12, 6, 0 }, { 12, 6, 0 }, { 12, 3.7f, 0 }, { -12, 3.7f, 0 } };
+    const Nfs2Shape gt_pillar = { median_pillar, one, 4, 1 }, bridge = { deck, one, 4, 1 };
+    CHECK_EQ_INT(nfs2_on_median(&gt_pillar, middle, road, 20, NFS2_HS_MEDIAN_M), 1);
+    CHECK_EQ_INT(nfs2_on_road(&bridge, middle, road, 20, NFS2_UNDER_M), 1);
+    CHECK_EQ_INT(nfs2_on_road(&bridge, middle, road, 20, NFS2_HS_UNDER_M), 0);
 }
 
 int main(void)
