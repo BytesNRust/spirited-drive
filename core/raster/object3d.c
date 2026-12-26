@@ -457,6 +457,14 @@ static int32_t winding_camera(const Object3D *obj, const Object3DPolygon *p)
     return det > 0 ? 1 : det < 0 ? -1 : 0;
 }
 
+int object3d_faces_eye(const Object3D *obj, uint32_t polygon)
+{
+    if (polygon >= obj->polygon_count) return 0;
+    const Object3DPolygon *p = &obj->polygons[polygon];
+    if (p->flags & (POLY_TWO_SIDED | POLY_NO_CULL)) return 1;
+    return ((p->flags & POLY_REVERSED) == 0) == (winding_camera(obj, p) > 0);
+}
+
 static Object3DTable table_for(uint32_t flags, int corners, int alt)
 {
     if (corners == 3) return OBJECT3D_TABLE_TRIANGLE;

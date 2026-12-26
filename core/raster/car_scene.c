@@ -52,16 +52,15 @@ int car_scene_wheels(CarScene *s, int frame)
     return 1;
 }
 
-int car_scene_open(CarScene *s, const uint8_t *cfm, size_t size)
+static void free_object(CarScene *s)
 {
-    memset(s, 0, sizeof *s);
-    Chunk mesh_chunk, bank_chunk;
-    if (chunk_open(&s->file, cfm, size) != CHUNK_OK) return 0;
-    if (chunk_child(&s->file, 2 * LEVEL_HIGH, &mesh_chunk) != CHUNK_OK || mesh_open(&s->mesh, &mesh_chunk) != MESH_OK) return 0;
-    s->has_bank = chunk_child(&s->file, 2 * LEVEL_HIGH + 1, &bank_chunk) == CHUNK_OK && bank_chunk.kind == CHUNK_KIND_BITMAP &&
-                  fsh_open(&s->bank, bank_chunk.data, bank_chunk.size) == FSH_OK;
-    if (!s->has_bank) return 0;
-    palette_of(s);
+    for (int i = 0; i < CAR_SCENE_SECTIONS; i++) free(s->sections[i].order);
+    object3d_free(&s->obj);
+}
+
+/* the object, its sections and radius from s->mesh and s->bank */
+static int build(CarScene *s)
+{
     if (!object3d_create(&s->obj, &s->mesh)) return 0;
     const PaletteMatch match = { NULL, s->quad, s->enabled };
     object3d_match_colours(&s->obj, &match);
@@ -70,7 +69,7 @@ int car_scene_open(CarScene *s, const uint8_t *cfm, size_t size)
     for (int i = 0; i < CAR_SCENE_SECTIONS; i++) {
         const int section = object3d_section(&s->obj, SECTION_NAMES[i]);
         if (section >= 0 && section < 8 && !object3d_section_list(&s->obj, section, &s->sections[i])) {
-            car_scene_close(s);
+            free_object(s);
             return 0;
         }
     }
@@ -85,10 +84,66 @@ int car_scene_open(CarScene *s, const uint8_t *cfm, size_t size)
     return 1;
 }
 
+int car_scene_open(CarScene *s, const uint8_t *cfm, size_t size)
+{
+    memset(s, 0, sizeof *s);
+    Chunk mesh_chunk, bank_chunk;
+    if (chunk_open(&s->file, cfm, size) != CHUNK_OK) return 0;
+    if (chunk_child(&s->file, 2 * LEVEL_HIGH, &mesh_chunk) != CHUNK_OK || mesh_open(&s->mesh, &mesh_chunk) != MESH_OK) return 0;
+    s->has_bank = chunk_child(&s->file, 2 * LEVEL_HIGH + 1, &bank_chunk) == CHUNK_OK && bank_chunk.kind == CHUNK_KIND_BITMAP &&
+                  fsh_open(&s->bank, bank_chunk.data, bank_chunk.size) == FSH_OK;
+    if (!s->has_bank) return 0;
+    palette_of(s);
+    s->own = s->mesh;
+    return build(s);
+}
+
+int car_scene_mesh(CarScene *s, const Mesh *mesh)
+{
+    CarScene next = *s;
+    next.mesh = mesh != NULL ? *mesh : s->own;
+    memset(&next.obj, 0, sizeof next.obj);
+    memset(next.sections, 0, sizeof next.sections);
+    if (!build(&next)) return 0;
+    free_object(s);
+    *s = next;
+    s->obj.mesh = &s->mesh;
+    if (s->shine != NULL) (void)car_scene_shine(s, s->shine);
+    return 1;
+}
+
+int car_scene_pick(const CarScene *s, int x, int y, uint32_t limit)
+{
+    int best = -1;
+    double nearest = 0;
+    const Object3D *obj = &s->obj;
+    for (uint32_t i = 0; i < obj->polygon_count && i < limit; i++) {
+        const Object3DPolygon *p = &obj->polygons[i];
+        const int corners = (int)(p->flags & POLY_CORNERS);
+        if (corners < 3 || corners > 4) continue;
+        int left = 0, right = 0;
+        double depth = 0;
+        for (int k = 0; k < corners; k++) {
+            const uint32_t v = p->vertex[k], w = p->vertex[(k + 1) % corners];
+            if (v >= obj->vertex_count || w >= obj->vertex_count || obj->camera[v][2] <= CAR_SCENE_NEAR_Z) goto next;
+            const int32_t *a = obj->screen[v], *b = obj->screen[w];
+            const int64_t side = (int64_t)(b[0] - a[0]) * (y - a[1]) - (int64_t)(b[1] - a[1]) * (x - a[0]);
+            left |= side < 0, right |= side > 0;
+            depth += obj->camera[v][2];
+        }
+        /* inside: the point is on one side of every edge; a face with no area has neither */
+        if (left == right) continue;
+        if (!object3d_faces_eye(obj, i)) continue;
+        depth /= corners;
+        if (best < 0 || depth < nearest) best = (int)i, nearest = depth;
+    next:;
+    }
+    return best;
+}
+
 void car_scene_close(CarScene *s)
 {
-    for (int i = 0; i < CAR_SCENE_SECTIONS; i++) free(s->sections[i].order);
-    object3d_free(&s->obj);
+    free_object(s);
     memset(s, 0, sizeof *s);
 }
 

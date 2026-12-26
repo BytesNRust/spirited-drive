@@ -23,6 +23,7 @@ enum {
 typedef struct {
     Chunk file;
     Mesh mesh;
+    Mesh own;   /* the CFM's, kept for car_scene_mesh(NULL) */
     Fsh bank;
     int has_bank;
     Object3D obj;
@@ -40,6 +41,11 @@ int car_scene_open(CarScene *s, const uint8_t *cfm, size_t size);
  * 3 the fast blur (tire4); both axles' tyre refs (frntires, rertires) are bound to that frame's texture. 1 when bound; 0 for a frame the race has not or a car
  * with no tyre refs, and nothing changes. */
 int car_scene_wheels(CarScene *s, int frame);
+/* The scene draws `mesh` over the same pictures (the car with drawn lids), NULL: the CFM's own again. `mesh` and its bytes must outlive the scene. 0 and the scene as it
+ * was when it cannot be made. The wheels are at rest after it. */
+int car_scene_mesh(CarScene *s, const Mesh *mesh);
+/* The polygon the car shows at (x, y) of the last render: the nearest of the mesh's first `limit` ones that face the eye, -1 none. */
+int car_scene_pick(const CarScene *s, int x, int y, uint32_t limit);
 void car_scene_close(CarScene *s);
 
 /* The car as `o` sees it into `pixels`, w x h bytes, which the caller has cleared (CAR_SCENE_CLEAR is what car_scene_rgba leaves transparent). Any shape: the
