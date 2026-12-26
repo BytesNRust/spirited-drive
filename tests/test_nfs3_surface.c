@@ -34,9 +34,28 @@ static void test_wall(void)
     nfs3_surface_free(surface);
 }
 
+/* a decal with nothing to see, laid over the grass: the ground under it is the grass, and a fence of the same picture is still a wall */
+static void test_passed_over(void)
+{
+    Nfs3Quad q[3] = { square(0, 0, 10, 0, 0), square(0, 0, 10, 0, 0),
+                      { { {10, 0, 0}, {10, 0, 10}, {10, 3, 10}, {10, 3, 0} }, 1, 0, 0, 0 } };
+    q[0].texture = 1;
+    Nfs3Frd frd = { q, 3, NULL, 0, NULL, 0, NULL, 0 };
+    Nfs3Surface *surface = nfs3_surface_new(&frd);
+    CHECK(surface != NULL);
+    static const uint8_t unseen[2] = { 0, 1 };
+    nfs3_surface_pass(surface, unseen, 2);
+    double y = -1, height = 0;
+    int quad = -1;
+    CHECK(nfs3_surface_at(surface, 5, 5, 0, &y, &quad) && quad == 1);
+    CHECK(nfs3_surface_wall(surface, 8.5, 5, 0, 2.5, &height, &quad) && quad == 2);
+    nfs3_surface_free(surface);
+}
+
 int main(void)
 {
     test_wall();
+    test_passed_over();
     Nfs3Quad quads[5];
     quads[0] = square(0, 0, 10, 0, 0);                  /* flat */
     quads[1] = square(10, 0, 10, 0, 5);                 /* rises along x */
