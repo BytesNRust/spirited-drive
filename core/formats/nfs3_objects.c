@@ -1,6 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 #include "formats/nfs3_objects.h"
 
+#include <limits.h>
 #include <math.h>
 #include <stdlib.h>
 #include <string.h>
@@ -85,11 +86,14 @@ int nfs3_objects(const Nfs3Frd *frd, Nfs2Objects *out, ExchangeError *err)
 #define ROW_FROM_M 10.0       /* nearer stand the fences and the raised ground */
 #define ROW_TO_M 40.0
 #define ROW_HEIGHT_M 8.0      /* taller are the forests' and the hills' walls, which the raised ground stands for */
+#define BEHIND_ROOF_M 6.0     /* a roof face this near the road's middle is over it (a bridge, not a bank); what stands farther out beside it, */
+#define BEHIND_ROOF_TO_M 40.0 /* and no farther, is behind its walls */
 /* The faces of one stretch of road make one shape, roofs and rows together: a track holds 256 kinds, and shapes of their own would push out the objects
- * that stand beside the road. */
+ * that stand beside the road. A stretch with a roof over the road makes two, half as long (place_behind). */
 enum { FACE_STRETCH_NODES = 32, FACES_A_SHAPE = 200 };
 typedef struct {
     int quad, node;   /* the road's node nearest it */
+    int over, part;   /* over: a roof over the road itself; part: faces with the same make one shape */
 } Face;
 
 /* 1 and *f when the quad is one of them */
@@ -110,10 +114,22 @@ static int shown_apart(const Nfs3Quad *q, const double (*road)[3], int road_coun
     }
     if (!(area > 0 && isfinite(near) && fabs(mid[0]) < 1e6 && fabs(mid[2]) < 1e6)) return 0;
     const int roof = fabs(n[1]) >= area / 2 && mid[1] - road_y > ROOF_OVER_M && near < ROOF_WITHIN_M;
+    f->over = roof && near <= BEHIND_ROOF_M;
     return roof || (fabs(n[1]) < area / 2 && near >= ROW_FROM_M && near <= ROW_TO_M && high - low <= ROW_HEIGHT_M);
 }
 
-static int same_shape(const Face *a, const Face *b) { return a->node / FACE_STRETCH_NODES == b->node / FACE_STRETCH_NODES; }
+static int same_shape(const Face *a, const Face *b) { return a->part == b->part; }
+
+/* the faces, by node: each one's part, two to a stretch of road and the second only where the stretch has a roof over the road */
+static void part_faces(Face *face, int count)
+{
+    for (int i = 0, end; i < count; i = end) {
+        const int stretch = face[i].node / FACE_STRETCH_NODES;
+        int roofed = 0;
+        for (end = i; end < count && face[end].node / FACE_STRETCH_NODES == stretch; ++end) roofed |= face[end].over;
+        for (int k = i; k < end; ++k) face[k].part = 2 * stretch + (roofed && face[k].node % FACE_STRETCH_NODES >= FACE_STRETCH_NODES / 2);
+    }
+}
 
 static int by_node(const void *x, const void *y)
 {
@@ -159,6 +175,22 @@ static int add_faces(const Nfs3Frd *frd, const uint16_t *first, const Face *face
     return 1;
 }
 
+/* The race paints whole models, the farthest node first, and a shape of faces stands at its far end: the objects standing behind its walls would be
+ * painted over them. They take the node past the shape's (`anchor`), so they are painted first. */
+static void place_behind(Nfs2Objects *io, int objects, int first_node, int last_node, int anchor, const double (*road)[3], int road_count)
+{
+    for (int i = 0; i < objects; ++i) {
+        Nfs2Placement *p = &io->placements[i];
+        double near = INFINITY;
+        int node = 0;
+        for (int k = 0; k < road_count; ++k) {
+            const double d = hypot(p->position[0] - road[k][0], p->position[2] - road[k][2]);
+            if (d < near) near = d, node = k;
+        }
+        if (node >= first_node && node <= last_node && near > BEHIND_ROOF_M && near <= BEHIND_ROOF_TO_M) p->anchor = anchor < road_count ? anchor + 1 : road_count;
+    }
+}
+
 int nfs3_objects_faces(const Nfs3Frd *frd, const uint8_t *taken, const double (*road)[3], int road_count, Nfs2Objects *io, ExchangeError *err)
 {
     Face *face = malloc(((size_t)frd->quad_count + 1) * sizeof *face);
@@ -173,11 +205,18 @@ int nfs3_objects_faces(const Nfs3Frd *frd, const uint8_t *taken, const double (*
         Nfs2Placement *placements = realloc(io->placements, ((size_t)io->placement_count + count + 1) * sizeof *placements);
         if (placements != NULL) io->placements = placements;
         ok = shapes != NULL && placements != NULL;
+        if (ok) part_faces(face, count);
     }
+    const int objects = io->placement_count;
     for (int i = 0, end; ok && i < count; i = end) {
         for (end = i + 1; end < count && end - i < FACES_A_SHAPE && same_shape(&face[i], &face[end]); ++end) {}
         /* a face alone would be a flat picture, which turns to face the road */
-        if (end - i > 1) ok = add_faces(frd, first, &face[i], end - i, io);
+        if (end - i <= 1) continue;
+        ok = add_faces(frd, first, &face[i], end - i, io);
+        int low = INT_MAX, high = -1;   /* the nodes the roof over the road runs */
+        for (int k = i; k < end; ++k)
+            if (face[k].over) low = face[k].node < low ? face[k].node : low, high = face[k].node;
+        if (ok && high >= 0) place_behind(io, objects, low, high, io->placements[io->placement_count - 1].anchor, road, road_count);
     }
     free(face), free(first);
     if (!ok) {

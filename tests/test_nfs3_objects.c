@@ -6,6 +6,7 @@
 #include "test.h"
 
 #include <math.h>
+#include <stdlib.h>
 #include <string.h>
 
 /* a quad across x (a wall along the road: dx 0) or lying flat (dy 0) */
@@ -68,9 +69,45 @@ static void test_faces(void)
     nfs2_objects_free(&o);
 }
 
+/* a tree standing behind a roofed stretch's walls is drawn before them: the race paints whole models, the farthest node first, and the walls' model
+ * stands at its far end, so the tree takes a node past it */
+static void test_behind_a_roof(void)
+{
+    Nfs3Texture texture = { .bitmap = 3, .uv = { 0, 0, 1, 0, 1, 1, 0, 1 } };
+    Nfs3Quad quads[4] = {0};
+    for (int i = 0; i < 4; ++i) quad(&quads[i], -4, 6, 8 * i, 8, 0, 8);   /* a roof over nodes 1 to 5 */
+    static const uint8_t TAKEN[4] = {0};
+    static double road[120][3];
+    for (int i = 0; i < 120; ++i) road[i][2] = 6.0 * i;
+    const Nfs3Frd frd = { .quads = quads, .quad_count = 4, .textures = &texture, .texture_count = 1 };
+
+    Nfs2Objects o = { calloc(1, sizeof(Nfs2Shape)), calloc(3, sizeof(Nfs2Placement)), 1, 3 };
+    o.placements[0] = (Nfs2Placement){ { 14, 0, 6 }, 0, 0 };     /* beside the roof */
+    o.placements[1] = (Nfs2Placement){ { 2, 0, 6 }, 0, 0 };      /* under it */
+    o.placements[2] = (Nfs2Placement){ { 14, 0, 300 }, 0, 0 };   /* far up the road */
+    ExchangeError err = {{0}};
+    CHECK(nfs3_objects_faces(&frd, TAKEN, (const double (*)[3])road, 120, &o, &err));
+    CHECK_EQ_INT(o.placement_count, 4);
+    if (o.placement_count == 4) {
+        CHECK_EQ_INT(o.placements[0].anchor, o.placements[3].anchor + 1);
+        CHECK_EQ_INT(o.placements[1].anchor, 0);
+        CHECK_EQ_INT(o.placements[2].anchor, 0);
+    }
+    nfs2_objects_free(&o);
+
+    /* a long roofed stretch is made of shorter models, so a tree is not placed out of its own node's reach (100 m) */
+    quad(&quads[2], -4, 6, 160, 8, 0, 8);
+    quad(&quads[3], -4, 6, 168, 8, 0, 8);
+    Nfs2Objects q = {0};
+    CHECK(nfs3_objects_faces(&frd, TAKEN, (const double (*)[3])road, 120, &q, &err));
+    CHECK_EQ_INT(q.placement_count, 2);
+    nfs2_objects_free(&q);
+}
+
 int main(void)
 {
     test_faces();
+    test_behind_a_roof();
     float square[4][3] = { { -1, 0, 0 }, { 1, 0, 0 }, { 1, 2, 0 }, { -1, 2, 0 } };
     Nfs3Polygon faces[3] = { { { 0, 1, 2, 3 }, 1 },
                              { { 0, 1, 1, 0 }, 1 },     /* two corners: nothing to draw */
