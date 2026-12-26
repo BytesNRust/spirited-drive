@@ -32,11 +32,14 @@ typedef struct {
  * for one with a back. 0 with err, and *pair NULL, when no face is left or the object does not fit the game's limits. */
 int nfs2_object_pair(const Nfs2Shape *shape, Nfs2Texture texture, void *context, uint8_t **pair, size_t *len, ExchangeError *err);
 
-/* two faces of a shape on the same corners, turned against each other, are one board's two sides: each is left seen from its own side only, its picture mirrored (High Stakes') */
+/* two faces of a shape on the same places, turned against each other, are one board's two sides: they are made to share their vertices, so the game reads a
+ * closed board and draws each side from its own side only (High Stakes') */
 void nfs2_one_sided_twins(Nfs2Objects *objects);
 /* every node's edges `by_m` nearer its middle, for what may stand just inside them */
 void nfs2_narrow(Nfs2Node *road, int count, double by_m);
 /* 1 when a part of the shape at `position`, lower than a car passes under, is over the road */
 int nfs2_on_road(const Nfs2Shape *shape, const double *position, const Nfs2Node *road, int count);
+/* 1 when the whole shape stands on the ground within `half_m` of the road's middle: what a median carries */
+int nfs2_on_median(const Nfs2Shape *shape, const double *position, const Nfs2Node *road, int count, double half_m);
 
 #endif

@@ -36,6 +36,7 @@ enum {
 
 #define PI 3.14159265358979323846
 #define HS_KERB_M 2.0      /* High Stakes' posts, signs and bushes stand this far inside the verges as ours are: its own edge line is 4.6 m out */
+#define HS_MEDIAN_M 3.5    /* its columns and signs on a median reach this far from the middle of our road, which has none: they are kept, and driven through */
 #define WALL_REACH_M 2.5   /* how near the fence's place a face of the disc stands to be it */
 
 typedef struct {
@@ -86,6 +87,7 @@ struct Nfs2Dress {
     Nfs2Pictures art;
     double segment_m, mark_m;   /* the game's segment and the disc's lane mark, along the road */
     double kerb_m;      /* an object may stand this far inside the verges */
+    double median_m;    /* and this near the road's middle, on a median; 0: none does */
     uint8_t *sky;   /* the track's own horizon, SKY_WIDTH x SKY_HEIGHT RGBA; NULL: the donor's sky stays */
     int (*load)(const Nfs2Pictures *, unsigned, uint32_t *, uint32_t *, uint8_t **, ExchangeError *);   /* a table number's picture */
     Picture *pictures;   /* by the table's index, then each again as the outward side wears it (ground_picture) */
@@ -407,7 +409,9 @@ static int choose_objects(Nfs2Dress *d, const uint8_t *tri, size_t size, Exchang
         for (int i = 0; i < d->objects.placement_count; ++i) {
             Nfs2Placement p = d->objects.placements[i];
             for (int k = 0; k < 3; ++k) p.position[k] -= d->start[k];
-            if (p.anchor > 0 || !nfs2_on_road(&d->objects.shapes[p.shape], p.position, road, count)) d->objects.placements[kept++] = p;   /* a roof is over the road, on purpose */
+            const Nfs2Shape *const shape = &d->objects.shapes[p.shape];
+            if (p.anchor > 0 || !nfs2_on_road(shape, p.position, road, count) || (d->median_m > 0 && nfs2_on_median(shape, p.position, road, count, d->median_m)))
+                d->objects.placements[kept++] = p;   /* a roof is over the road, and a median's columns in it, on purpose */
         }
         d->objects.placement_count = kept;
         ok = nfs2_join(&d->objects, err) && nfs2_pick(&d->objects, (const double (*)[3])middle, count, MODELS_MOST, BILLBOARDS_MOST, &d->pick, err);
@@ -838,7 +842,7 @@ Nfs2Dress *hs_dress_new(const char *disc, const char *track, const Nfs3Frd *quad
     if (!ok) exchange_fail(err, "out of memory");
     if (ok) {
         d->quads = quads, d->surface = surface, d->start = start, d->load = nfs2_picture_at;
-        d->kerb_m = HS_KERB_M;
+        d->kerb_m = HS_KERB_M, d->median_m = HS_MEDIAN_M;
         d->number_count = most;
         d->numbers = malloc(((size_t)most + 1) * sizeof *d->numbers);
         d->pictures = calloc(2 * (size_t)most + 1, sizeof *d->pictures);   /* each again as the outward side wears it */
