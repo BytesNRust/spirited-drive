@@ -3,6 +3,7 @@
 /* What controls_plus.c and controls_plus_draw.c share: the screen's measures, tables, state and small helpers (split out of controls_plus.c, no behaviour change). */
 #include "game/frontend/controls_plus.h"
 #include "game/frontend/ui_kit_metrics.h"
+#include "game/frontend/ui_kit.h"
 
 
 #include "game/frontend/page_arrows.h"
@@ -333,9 +334,30 @@ static inline void words(const ControlsMenuOps *o, int32_t style, const char *te
     else o->plus_text(o->ctx, style, text, x, y);
 }
 
+/* the rows are the UI kit's ui_list_row, written through words above */
+static inline void list_text(void *ctx, int32_t style, const char *text, int32_t x, int32_t y) { words(ctx, style, text, x, y); }
+
+static inline int32_t list_width(void *ctx, const char *text)
+{
+    const ControlsMenuOps *const o = ctx;
+    return o->plus_text_width(o->ctx, text);
+}
+
+/* a row's label alone, or its value alone, ending at right */
+static inline void list_row(const ControlsMenuOps *o, const char *label, const char *value, int right, int y, UiRowState state)
+{
+    const UiListOps list = { (void *)(uintptr_t)o, list_text, list_width };
+    ui_list_row(&list, label, value, LABEL_X, right, y, state);
+}
+
+static inline void row_label(const ControlsMenuOps *o, int lit, const char *label, int y)
+{
+    list_row(o, label, NULL, 0, y, lit ? UI_ROW_LIT : UI_ROW_PLAIN);
+}
+
 static inline void text_right(const ControlsMenuOps *o, int lit, const char *text, int right, int y)
 {
-    words(o, lit ? STYLE_YELLOW : STYLE_CREAM, text, right - o->plus_text_width(o->ctx, text), y);
+    list_row(o, NULL, text, right, y, lit ? UI_ROW_LIT : UI_ROW_PLAIN);
 }
 
 /* a group's header: as the other configuration screens draw theirs, red (plus_header), or a red row without the op */

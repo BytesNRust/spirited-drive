@@ -22,7 +22,7 @@ static void draw_hub(Run *r, const ControlsMenuState *st, const ControlsMenuOps 
     }
     for (int shown = 0; shown < rows(r); shown++) {
         const int row = shown, lit = r->selected == shown, y = row_y(r, shown);
-        words(o, lit ? STYLE_YELLOW : STYLE_CREAM, LABEL[row], LABEL_X, y);
+        row_label(o, lit, LABEL[row], y);
         if (row == HUB_DEVICE) {
             const int good = device_text(st, o, value, sizeof value);
             if (!good) words(o, STYLE_RED, value, VALUE_RIGHT - o->plus_text_width(o->ctx, value), y);   /* none connected, or the chosen one not there */
@@ -56,11 +56,11 @@ static void draw_row(Run *r, const ControlsMenuState *st, const ControlsMenuOps 
     const int lit = r->selected == row, y = row_y(r, row);
     if (r->page == KEYBOARD_PAGE) {
         if (row == key_rows(r)) {
-            words(o, lit ? STYLE_YELLOW : STYLE_CREAM, "Defaults", LABEL_X, y);
+            row_label(o, lit, "Defaults", y);
             return;
         }
         const char *const label = port_controls_key_name((PortKey)row);
-        words(o, lit ? STYLE_YELLOW : STYLE_CREAM, label, LABEL_X, y);
+        row_label(o, lit, label, y);
         if (r->capturing != row) row_note(o, label, row == PKEY_NITRO ? NITRO_NOTE : row == PKEY_LOOK_BACK ? LOOK_BACK_NOTE : NULL, y);
         if (r->capturing == row) snprintf(value, sizeof value, "%s", r->notice != NULL ? r->notice : "Press a key...");
         else key_text(r, st, o, (PortKey)row, value, sizeof value);
@@ -68,10 +68,10 @@ static void draw_row(Run *r, const ControlsMenuState *st, const ControlsMenuOps 
             words(o, STYLE_RED, value, VALUE_RIGHT - o->plus_text_width(o->ctx, value), y);   /* a control with no key */
         else text_right(o, lit, value, VALUE_RIGHT, y);
     } else if (bind_page(r) && row == bind_rows(r)) {
-        words(o, lit ? STYLE_YELLOW : STYLE_CREAM, "Defaults", LABEL_X, y);
+        row_label(o, lit, "Defaults", y);
     } else if (bind_page(r)) {
         const PortAction act = act_of(r, row);
-        words(o, lit ? STYLE_YELLOW : STYLE_CREAM, control_map_action_name(act), LABEL_X, y);
+        row_label(o, lit, control_map_action_name(act), y);
         if (r->capturing != (int)act)
             row_note(o, control_map_action_name(act), act == ACT_NITRO ? NITRO_NOTE : act == ACT_LOOK_BACK ? LOOK_BACK_NOTE : (act == ACT_MIRROR || act == ACT_RADAR || act == ACT_STATS || act == ACT_TACH) && !r->restomod ? RESTOMOD_NOTE : NULL, y);
         if (r->capturing == (int)act) {
@@ -93,10 +93,10 @@ static void draw_row(Run *r, const ControlsMenuState *st, const ControlsMenuOps 
     } else if (on_bars(r, row)) {
         return;   /* draw_bars' */
     } else if (is_invert_row(r, row)) {
-        words(o, lit ? STYLE_YELLOW : STYLE_CREAM, "Invert FFB", LABEL_X, y);
+        row_label(o, lit, "Invert FFB", y);
         text_right(o, lit, control_map_ffb_inverted(st->plus->port, wheel_now(st, o)) ? "On" : "Off", PERCENT_RIGHT, y);
     } else if (row < tune_rows(r)) {
-        words(o, lit ? STYLE_YELLOW : STYLE_CREAM, TUNE_LABEL[tune_id(r, row)], LABEL_X, y);
+        row_label(o, lit, TUNE_LABEL[tune_id(r, row)], y);
         controls_plus_tune_text_on(st->plus->port, tune_id(r, row), r->wheel, value);
         if (tune_id(r, row) == TUNE_CURVE && !r->wheel && tune_value(st->plus->port, TUNE_CURVE) == CURVE_AUTO && r->test_have)
             snprintf(value, sizeof value, "Auto (%s)", r->auto_linear ? "Linear" : "Original");
@@ -106,7 +106,7 @@ static void draw_row(Run *r, const ControlsMenuState *st, const ControlsMenuOps 
             else words(o, lit ? STYLE_YELLOW : STYLE_DIM, "Test", TRY_X, y);
         }
     } else {
-        words(o, lit ? STYLE_YELLOW : STYLE_CREAM, "Defaults", LABEL_X, y);
+        row_label(o, lit, "Defaults", y);
     }
 }
 
@@ -134,7 +134,7 @@ static void draw_bars(const Run *r, const ControlsMenuState *st, const ControlsM
     for (int b = first; b <= last; b++) {
         const int32_t y = top + (b - first) * (r->page == PEDALS_PAGE ? PEDAL_BAR_PITCH : BAR_PITCH), bottom = y + BAR_H;
         const int lit = r->test_have && r->selected == bar_row(r) + (b - first);
-        words(o, lit ? STYLE_YELLOW : STYLE_CREAM, BAR_LABEL[b], LABEL_X, y - 1);
+        row_label(o, lit, BAR_LABEL[b], y - 1);
         o->plus_panel(o->ctx, rgb, BAR_X0 - BAR_OUT, y - BAR_OUT, BAR_X1 + BAR_OUT, bottom + BAR_OUT, lit ? PANEL_FOCUS : PANEL_OUTLINE);
         o->plus_panel(o->ctx, rgb, BAR_X0, y, BAR_X1, bottom, PANEL_SLIDER);
         const int pedal = b == BAR_BRAKE ? PEDAL_BRAKE : PEDAL_GAS;
@@ -180,8 +180,8 @@ void cp_draw(Run *r, const ControlsMenuState *st, const ControlsMenuOps *o)
         for (int i = 0; i < HOTKEY_COUNT; i++) {
             if (HOTKEYS[i].restomod && !r->restomod) continue;   /* the other modes: the key does nothing */
             const int y = HOTKEY_FIRST_Y + line++ * HOTKEY_PITCH;   /* the closer pitch: the rows end above DONE and CANCEL */
-            words(o, STYLE_CREAM, HOTKEYS[i].other != NULL && !r->restomod ? HOTKEYS[i].other : HOTKEYS[i].what, LABEL_X, y);
-            words(o, STYLE_DIM, HOTKEYS[i].key, VALUE_RIGHT - o->plus_text_width(o->ctx, HOTKEYS[i].key), y);   /* the value column's right edge, as the other pages; dimmed: nothing here can be changed */
+            row_label(o, 0, HOTKEYS[i].other != NULL && !r->restomod ? HOTKEYS[i].other : HOTKEYS[i].what, y);
+            list_row(o, NULL, HOTKEYS[i].key, VALUE_RIGHT, y, UI_ROW_DIM);   /* the value column's right edge, as the other pages; dimmed: nothing here can be changed */
         }
     } else {
         for (int group = 0; group < 2; group++)
