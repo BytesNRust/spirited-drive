@@ -13,6 +13,7 @@ import sys
 import tempfile
 import time
 import zipfile
+import zlib
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 REPOSITORY = os.path.dirname(HERE)
@@ -38,16 +39,19 @@ def piece(workspace, kind, ident, name=None, card="author=Ann\nlicence=CC0-1.0\n
             z.writestr(path, data)
 
 
-def picture(width=309, height=166):
-    """A PNG's signature and IHDR: all the index reads of a picture"""
-    return b"\x89PNG\r\n\x1a\n" + struct.pack(">I4sII5sI", 13, b"IHDR", width, height, b"\x08\x06\0\0\0", 0)
+def picture(width=64, height=40):
+    """A grey PNG, whole: the game's check reads every chunk"""
+    def chunk(kind, body):
+        return struct.pack(">I", len(body)) + kind + body + struct.pack(">I", zlib.crc32(kind + body))
+    rows = zlib.compress((b"\0" + b"\x80" * 3 * width) * height)
+    return b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">II5B", width, height, 8, 2, 0, 0, 0)) + chunk(b"IDAT", rows) + chunk(b"IEND", b"")
 
 
 def pictures(root, run):
     """A piece's picture goes beside the zips, is listed, and is uploaded to the piece's release"""
     workspace, ready = os.path.join(root, "shown"), os.path.join(root, "shown-out")
     thumbs, sheet = os.path.join(ready, "thumbs"), os.path.join(ready, "publish.txt")
-    piece(workspace, "cars", "seen", "seen-1.0.zip", files={"card.png": picture()})
+    piece(workspace, "tweaks", "seen", "seen-1.0.zip", files={"preview.png": picture()})
     piece(workspace, "tweaks", "unseen", "unseen-1.0.zip")
 
     def go(*extra):
