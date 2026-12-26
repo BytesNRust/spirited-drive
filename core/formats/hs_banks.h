@@ -10,4 +10,9 @@
  * road. `feet`, when not NULL, takes for each road place how near a standing one's foot comes, left and right (INFINITY: none). Only faces whose picture `solid` says has no gaps: a forest's wall is not one. 1, or 0 when out of memory (frd is then as good as freed: nfs3_frd_free it). */
 int hs_banks(Nfs3Frd *frd, const double (*road)[3], int road_count, int (*solid)(void *context, unsigned texture), void *context, double (*feet)[2]);
 
+/* The guard rails and low fences beside the road (`road_count` places along it) among quads' quads that `shown`, one a quad, does not say the ground's
+ * dressing made a fence or a wall of: appended to out's objects, one for a stretch and side of the road; a stretch and side with a shown quad of the same
+ * picture is left to the dressing. quads is left as it is. 1, or 0 when out of memory. */
+int hs_rails(Nfs3Frd *out, const Nfs3Frd *quads, const uint8_t *shown, const double (*road)[3], int road_count);
+
 #endif

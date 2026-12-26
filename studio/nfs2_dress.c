@@ -5,6 +5,7 @@
 #include "formats/fam_build.h"
 #include "formats/fam_spec.h"
 #include "formats/fsh.h"
+#include "formats/hs_banks.h"
 #include "formats/nfs2_objects.h"
 #include "formats/nfs2_pick.h"
 #include "formats/nfs2_place.h"
@@ -98,7 +99,8 @@ struct Nfs2Dress {
     int slot_count;
     TrackDressFences fences;
     Nfs2Objects objects;
-    uint8_t *walled;   /* NFS III: one a quad, those the ground's walls and fences show */
+    uint8_t *walled;   /* NFS III and High Stakes: one a quad, those the ground's walls and fences show */
+    int rails;   /* High Stakes: the fences the ground does not show are objects, made once the ground is dressed */
     Nfs2Pick pick;
     Model models[MODELS_MOST];
     Billboard billboards[BILLBOARDS_MOST];
@@ -376,6 +378,8 @@ static int build_kind(Nfs2Dress *d, const Nfs2Kind *kind)
     return d->billboard_count++;
 }
 
+static int hs_scenery(Nfs2Dress *d, const double (*road)[3], int count, ExchangeError *err);
+
 /* which objects the stage shows, built: by the generated road's nodes, none standing on the road */
 static int choose_objects(Nfs2Dress *d, const uint8_t *tri, size_t size, ExchangeError *err)
 {
@@ -394,7 +398,14 @@ static int choose_objects(Nfs2Dress *d, const uint8_t *tri, size_t size, Exchang
                               n.left_verge / 8.0, n.right_verge / 8.0 };
         memcpy(middle[i], road[i].at, sizeof middle[i]);
     }
-    if (ok && d->walled != NULL) {   /* NFS III: the roofs and the far low rows, which the ground does not show */
+    if (ok && d->rails) {
+        for (int i = 0; i < count; ++i)
+            for (int k = 0; k < 3; ++k) middle[i][k] += d->start[k];
+        ok = hs_scenery(d, (const double (*)[3])middle, count, err);
+        for (int i = 0; i < count; ++i)
+            for (int k = 0; k < 3; ++k) middle[i][k] -= d->start[k];
+    }
+    if (ok && !d->rails && d->walled != NULL) {   /* NFS III: the roofs and the far low rows, which the ground does not show */
         for (int i = 0; i < count; ++i)
             for (int k = 0; k < 3; ++k) middle[i][k] += d->start[k];
         ok = nfs3_objects_faces(d->quads, d->walled, (const double (*)[3])middle, count, &d->objects, err);
@@ -818,6 +829,27 @@ static int hs_objects(Nfs2Dress *d, const Nfs3Frd *quads, int pictures, Exchange
     return ok;
 }
 
+/* the disc's objects and the rails the dressing left out, as the shapes and placements of the stage (`road` in the disc's metres) */
+static int hs_scenery(Nfs2Dress *d, const double (*road)[3], int count, ExchangeError *err)
+{
+    Nfs3Frd rails;
+    memset(&rails, 0, sizeof rails);
+    Nfs3Frd both = *d->quads;
+    int ok = hs_rails(&rails, d->quads, d->walled, road, count);
+    both.objects = ok ? malloc(((size_t)d->quads->object_count + (size_t)rails.object_count + 1) * sizeof *both.objects) : NULL;
+    ok = both.objects != NULL;
+    if (ok) {
+        if (d->quads->object_count > 0) memcpy(both.objects, d->quads->objects, (size_t)d->quads->object_count * sizeof *both.objects);
+        if (rails.object_count > 0) memcpy(both.objects + d->quads->object_count, rails.objects, (size_t)rails.object_count * sizeof *both.objects);
+        both.object_count = d->quads->object_count + rails.object_count;
+        ok = hs_objects(d, &both, d->number_count, err);
+    } else
+        exchange_fail(err, "out of memory");
+    free(both.objects);
+    nfs3_frd_free(&rails);
+    return ok;
+}
+
 Nfs2Dress *hs_dress_new(const char *disc, const char *track, const Nfs3Frd *quads, const Nfs3Surface *surface, const double *start, int *absent, ExchangeError *err)
 {
     *absent = 0;
@@ -847,7 +879,12 @@ Nfs2Dress *hs_dress_new(const char *disc, const char *track, const Nfs3Frd *quad
     }
     ok = ok && nfs2_pictures_open(&d->art, qfs, size, err);
     if (ok) hs_picture_places(&d->art, d->numbers, most);
-    ok = ok && hs_objects(d, quads, most, err) && lines_of(d, disc, "DATA/GAMEART/SFX.FSH", err);
+    if (ok) {
+        d->rails = 1;
+        d->walled = calloc((size_t)quads->quad_count + 1, 1);
+        if (d->walled == NULL) ok = 0, exchange_fail(err, "out of memory");
+    }
+    ok = ok && lines_of(d, disc, "DATA/GAMEART/SFX.FSH", err);
     free(qfs);
     if (!ok) nfs2_dress_free(d), d = NULL;
     return d;
