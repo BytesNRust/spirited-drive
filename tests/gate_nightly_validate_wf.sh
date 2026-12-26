@@ -86,4 +86,18 @@ case $wcd in *'-E "$skip"'*) ;; *) fail "validate.yml's windows-cd does not pass
 # the list may be empty (a Windows runner passes every test); a name in it needs its reason
 [ "$(grep -c "^#" "$repo/tests/ci/windows-skip.txt")" -ge 2 ] || fail "tests/ci/windows-skip.txt has no note on what it is for"
 
+# the Studio's tests warn only where a release is decided: the Candidate asks for it, a pull request never does, and every ctest run of Validate and PR goes through
+# tools/ctest_studio.sh (which runs the command as given unless STUDIO_WARN is true); flaky.yml opens the issue of a red one once the run ends
+cand=$repo/.github/workflows/${wf_cand}
+[ "$(grep -c '^      studio_warn: true$' "$cand")" -eq 2 ] || fail "${wf_cand} does not ask both PR and Validate to only warn on a red Studio test"
+has "$repo/.github/workflows/$(name flaky_workflow)" 'run: sh tools/studio_red_issue.sh'   # not a job of the Candidate's: it keeps no issues: write, and an issue that fails turns no run red
+[ "$(grep -c '^      studio_warn:$' "$val")" -eq 2 ] || fail "${wf_validate} does not take studio_warn by hand and when called"
+[ "$(grep -c '^      studio_warn:$' "$chk")" -eq 2 ] || fail "${wf_checks} does not take studio_warn by hand and when called"
+for f in "$val" "$chk"; do
+    runs=$(grep -v '^ *#' "$f" | grep -E 'ctest --test-dir build ' | grep -v -e ' -N ' -e ' --show-only' -e '-L docs')
+    [ "$(printf '%s\n' "$runs" | grep -c .)" -eq 3 ] || fail "$(basename "$f") no longer has 3 test runs: check that each goes through tools/ctest_studio.sh"
+    [ "$(printf '%s\n' "$runs" | grep -vc 'sh tools/ctest_studio.sh ')" -eq 0 ] || fail "$(basename "$f") has a test run that does not go through tools/ctest_studio.sh"
+    [ "$(grep -c '^      STUDIO_WARN: \${{ inputs.studio_warn }}$' "$f")" -eq 3 ] || fail "$(basename "$f")'s three test jobs do not all take STUDIO_WARN from the input"
+done
+
 gn_done validate_wf

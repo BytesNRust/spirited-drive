@@ -65,6 +65,7 @@ jobs:
     uses: ./.github/workflows/pr.yml
     with:
       linux_only: true
+      studio_warn: true
     permissions:
       contents: read
       pull-requests: read   # pr.yml's job changes asks for it (outside a pull request it reads nothing)
@@ -102,6 +103,7 @@ jobs:
       CD_REPO_TOKEN: ${{ secrets.CD_REPO_TOKEN }}
     with:
       slow: false
+      studio_warn: true
     permissions:
       contents: read
       actions: read   # Validate's plan looks for a green run on this commit
