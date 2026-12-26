@@ -46,6 +46,14 @@ grep -q '^error' "$work/log" && fail "validate reported errors: $(cat "$work/log
 grep -q exist "$work/log" || fail "the refusal does not say a file exists: $(cat "$work/log")"
 "$studio" nfs2 track "$disc" tr02 "$piece" --data "$orig" --id my-loop --name "My loop" --force >"$work/log" 2>&1 || fail "--force: $(cat "$work/log")"
 grep -qx 'name=My loop' "$piece/mod.ini" || fail "--name was not used"
+# the circuit races with traffic and police; a re-import keeps what the user wrote on the card, and turns on what an older import lacks
+for line in traffic=yes police=yes; do
+    grep -qx "$line" "$piece/mod.ini" || fail "mod.ini lacks $line: $(cat "$piece/mod.ini")"
+done
+sed 's/^police=yes$/police=no/; /^traffic=/d' "$piece/mod.ini" >"$work/card" && cp "$work/card" "$piece/mod.ini"
+"$studio" nfs2 track "$disc" tr02 "$piece" --data "$orig" --id my-loop --force >"$work/log" 2>&1 || fail "--force over an edited card: $(cat "$work/log")"
+[ "$(grep '^police=' "$piece/mod.ini")" = police=no ] || fail "the edited police line was not kept: $(cat "$piece/mod.ini")"
+[ "$(grep '^traffic=' "$piece/mod.ini")" = traffic=yes ] || fail "the missing traffic line was not added: $(cat "$piece/mod.ini")"
 
 mkdir -p "$work/user" && echo "profile=restomod" > "$work/user/port.cfg"
 for node in 0 400; do

@@ -137,10 +137,10 @@ int build_card(const Project *p, double length_m, int circuit, uint8_t *text, si
     if (p->length[0] != '\0') snprintf(length, sizeof length, "%s", p->length);
     else if (length_m > 0) snprintf(length, sizeof length, "%.1f km", length_m / 1000);
     else length[0] = '\0';
-    /* port (studio P2): the track's own traits keys, as project.ini has them; a circuit races without traffic or police */
+    /* port (studio P2): the track's own traits keys, as project.ini has them */
     const struct {
         const char *key, *value;
-    } own[] = { { "traffic", circuit ? "" : p->traffic }, { "police", circuit ? "" : p->police }, { "police_car", circuit ? "" : p->police_car },
+    } own[] = { { "traffic", p->traffic }, { "police", p->police }, { "police_car", p->police_car },
                 { "ground", p->ground },
                 { "sound_gravel", p->sound_gravel }, { "sound_water", p->sound_water }, { "rally_dust", p->rally_dust },
                 { "start", circuit ? "" : p->start }, { "run_off", circuit ? "" : p->run_off }, { "splits", p->splits } };

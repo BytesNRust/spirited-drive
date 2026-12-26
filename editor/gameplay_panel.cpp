@@ -143,16 +143,17 @@ static void own_traits(App *a)
     const bool set = p->traffic[0] != '\0' || p->police[0] != '\0' || p->police_car[0] != '\0' || p->ground[0] != '\0' || p->sound_gravel[0] != '\0' || p->sound_water[0] != '\0' || p->rally_dust[0] != '\0';
     ImGui::Spacing();
     ImGui::SetNextItemOpen(set, ImGuiCond_Appearing);
-    const bool open = ImGui::CollapsingHeader(a->trace.closed ? "Verge, sounds and dust" : "Traffic, verge, sounds and dust");
+    const bool open = ImGui::CollapsingHeader("Traffic, verge, sounds and dust");
     ui_probe("gp_own");
     if (!open) return;
-    if (!a->trace.closed) {
-        gameplay_label("Traffic", "gp_traffic_help", "Traffic cars in a head-to-head. As above: what \"Races as\" gives (none without it).");
-        own_combo("##traffic", "gp_traffic", "gp_traffic_yes", "gp_traffic_no", p->traffic, sizeof p->traffic);
-        gameplay_label("Police", "gp_police_help", "The police car in a head-to-head. As above: what \"Races as\" gives (none without it).");
-        own_combo("##police", "gp_police", "gp_police_yes", "gp_police_no", p->police, sizeof p->police);
-        police_cars_boxes(a, p->police_car, sizeof p->police_car);
-    }
+    const bool ring = a->trace.closed;
+    gameplay_label("Traffic", "gp_traffic_help", ring ? "Traffic cars in a head-to-head, and in a race of 8 with the game's Single race, Traffic on. As above: none." :
+                   "Traffic cars in a head-to-head. As above: what \"Races as\" gives (none without it).");
+    own_combo("##traffic", "gp_traffic", "gp_traffic_yes", "gp_traffic_no", p->traffic, sizeof p->traffic);
+    gameplay_label("Police", "gp_police_help", ring ? "Police patrols spread round the lap in a head-to-head. As above: none." :
+                   "The police car in a head-to-head. As above: what \"Races as\" gives (none without it).");
+    own_combo("##police", "gp_police", "gp_police_yes", "gp_police_no", p->police, sizeof p->police);
+    police_cars_boxes(a, p->police_car, sizeof p->police_car);
     static const char *const GROUNDS[] = { "", "verge", "dirt", "sand", "grass" }, *const GROUND_NAMES[] = { "As above", "Verge", "Dirt", "Sand", "Grass" },
                              *const GROUND_PROBES[] = { "gp_ground_as_above", "gp_ground_verge", "gp_ground_dirt", "gp_ground_sand", "gp_ground_grass" };
     gameplay_label("Verge behaviour", "gp_ground_help", "How the ground beside the road behaves. As above: what the off-road ground and \"Races as\" give.");
