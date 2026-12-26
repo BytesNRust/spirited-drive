@@ -26,7 +26,7 @@ typedef struct {
 uint8_t *fam_resample(const FamPicture *src, uint32_t width, uint32_t height);
 
 /* The palette of `n` pictures (6-bit RGB, 768 bytes, into palette6): the median cut of their seen colours (see-through pixels left out)
- * into 255 boxes; the 256th entry is black and unused. 0 when memory runs out. */
+ * with entries for the small saturated colours the cut leaves out and for the shades; the 256th entry is black and unused. 0 when memory runs out. */
 /* the race's shadow shade (HUD_SHADE_SCALE, game/race/hud_colours.h: 0.6) and the farthest a colour's shade may be from the palette's nearest entry, squared in
  * 8-bit units: the CD's own AL1 has its yellow's shade at 450 (a dark yellow), and the palette keeps entries back to stay under it (fam_palette_make) */
 enum { FAM_SHADE_SCALE = 0x9999, FAM_SHADE_BAR = 450 };
@@ -34,9 +34,10 @@ enum { FAM_SHADE_SCALE = 0x9999, FAM_SHADE_BAR = 450 };
 int fam_palette_make(const FamPicture *pics, size_t n, uint8_t palette6[FAM_PALETTE_BYTES]);
 
 /* A stage's palette: the race loads only its first FAM_STAGE_COLOURS entries and matches every other colour onto them. So the cut, the small
- * saturated colours it leaves out (a sign's yellow) and the shades all stand there; the rest repeat the first. 0 when memory runs out. */
+ * saturated colours it leaves out (a sign's yellow) and the shades all stand there; the rest repeat the first. `seen` are pictures the stage shows that
+ * are not in its bitmaps (its objects', which the race matches onto it): their saturated colours are kept too. 0 when memory runs out. */
 enum { FAM_STAGE_COLOURS = 96 };
-int fam_palette_make_stage(const FamPicture *pics, size_t n, uint8_t palette6[FAM_PALETTE_BYTES]);
+int fam_palette_make_stage(const FamPicture *pics, size_t n, const FamPicture *seen, size_t seen_count, uint8_t palette6[FAM_PALETTE_BYTES]);
 /* The same median cut into at most `colours` entries (1..247), from entry 0, the rest black, and no shades kept back. 0 when memory runs out. */
 int fam_palette_cut(const FamPicture *pics, size_t n, int colours, uint8_t palette6[FAM_PALETTE_BYTES]);
 

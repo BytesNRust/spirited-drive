@@ -579,6 +579,25 @@ static int dress_info(void *context, const uint8_t *donor, size_t donor_size, ui
     return 1;
 }
 
+/* the pictures the stage's objects wear, each once (malloc'd, *count of them; NULL when there are none or no memory): the race matches them onto the
+ * stage's palette, so it keeps their colours too */
+static FamPicture *worn_pictures(Nfs2Dress *d, size_t *count)
+{
+    FamPicture *worn = d->number_count > 0 ? malloc((size_t)d->number_count * sizeof *worn) : NULL;
+    unsigned char *met = d->number_count > 0 ? calloc((size_t)d->number_count, 1) : NULL;
+    *count = 0;
+    for (int i = 0; worn != NULL && met != NULL && i < d->pick.kind_count; ++i) {
+        const Nfs2Shape *s = &d->objects.shapes[d->pick.kinds[i].shape];
+        if (d->kind_picture[i] >= 0 || d->kind_picture[i] == INT16_MIN) continue;   /* a billboard's picture is in the stage's bitmaps */
+        for (int k = 0; k < s->polygon_count; ++k) {
+            const unsigned texture = s->polygons[k].texture;
+            if (texture < (unsigned)d->number_count && !met[texture] && object_texture(d, texture, &worn[*count])) met[texture] = 1, ++*count;
+        }
+    }
+    free(met);
+    return worn;
+}
+
 static int dress_fam(void *context, const uint8_t *donor, size_t donor_size, uint8_t **out, size_t *out_size, ExchangeError *err)
 {
     Nfs2Dress *d = context;
@@ -614,9 +633,12 @@ static int dress_fam(void *context, const uint8_t *donor, size_t donor_size, uin
     for (int i = 0; i < d->billboard_count; ++i) boards[i] = d->billboards[i].picture;
     FamSource src = { .scenery = boards, .scenery_count = (size_t)d->billboard_count, .terrain = terrain, .terrain_count = banks, .terrain_fence = fence_bank, .horizon = &horizon, .per_letter = 1, .small_terrain = 1, .added = 1 };
     memcpy(src.horizon_place, place, sizeof src.horizon_place);
+    FamPicture *worn = worn_pictures(d, &src.seen_count);
+    src.seen = worn;
     const int ok = all ? fam_build(&src, out, out_size, err) : (exchange_fail(err, "out of memory"), 0);
     for (int i = 0; i < d->slot_count; ++i) free(laid[i]);
     free(sky);
+    free(worn);
     int added = 0;
     for (ExchangeError full = {{0}}; ok && added < d->models_fit; ++added) {   /* the most seen first, while the file takes them */
         uint8_t *more = NULL;
