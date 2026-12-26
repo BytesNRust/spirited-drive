@@ -235,8 +235,8 @@ void texture_windows(App *a)
         bool far_bank = a->tex_far != 0;
         if (ImGui::Checkbox("Far model", &far_bank)) a->tex_far = far_bank ? 1 : 0;
         ImGui::SameLine();
-        help_marker("The picture is fitted to the colours of the bank's palette. No face uses the new texture yet: it is the material t<number>_name in the Blender files, which are\n"
-                    "written again, so open them again in Blender, put it on faces and export the OBJ.");
+        help_marker("The picture is fitted to the colours of the bank's palette. No face uses the new texture yet: it is the material t<number>_name in the 3D editor files, which are\n"
+                    "written again, so open them again in your 3D editor, put it on faces and export the OBJ.");
         ImGui::Separator();
         ImGui::BeginDisabled(a->tex_name[0] == '\0' || a->tex_png[0] == '\0');
         if (ImGui::Button("Add") && app_model_texture(a, 0)) ImGui::CloseCurrentPopup();
@@ -270,7 +270,7 @@ void texture_windows(App *a)
         ImGui::InputTextWithHint("##size", "128x64", a->tex_size, sizeof a->tex_size);
         ui_probe("tex_resize_size");
         ImGui::SameLine();
-        help_marker("Without a size the new picture's own is taken; without a picture the old one is scaled. The Blender files are written again: open them again and export the OBJ.");
+        help_marker("Without a size the new picture's own is taken; without a picture the old one is scaled. The 3D editor files are written again: open them again and export the OBJ.");
         path_field(a, "New picture", "optional: a PNG", a->tex_png, sizeof a->tex_png, 4, "tex_resize_png");
         ImGui::Separator();
         ImGui::BeginDisabled(a->tex_size[0] == '\0' && a->tex_png[0] == '\0');
