@@ -506,6 +506,32 @@ static void check_pipes(void)
     car_edit_free(e);
 }
 
+/* drawn pop-up headlights: the card's popup= line, read, written, taken off; one that is no value blocks Save */
+static void check_popup(void)
+{
+    char why[200], out[MOD_INI_MAX_SIZE + 1], text[sizeof KIT + 64];
+    size_t n = 0;
+    CarEdit *e = open_card(KIT);
+    CHECK(strcmp(e->now.value[CE_POPUP], "") == 0);
+    CHECK_EQ_INT(car_edit_set(e, CE_POPUP, "30,0;4,7-9"), 1);
+    CHECK_EQ_INT(car_edit_render(e, out, sizeof out, &n, why, sizeof why), 1);
+    out[n] = '\0';
+    CHECK(strstr(out, "\npopup=30,0;4,7-9\n") != NULL);
+    car_edit_free(e);
+    snprintf(text, sizeof text, "%spopup=20,10;3\n", KIT);
+    e = open_card(text);
+    CHECK(strcmp(e->now.value[CE_POPUP], "20,10;3") == 0);
+    CarEditProblem p[CE_PROBLEMS_MAX];
+    CHECK_EQ_INT(problems(e, p), 0);
+    car_edit_set(e, CE_POPUP, "90,0;3");
+    CHECK(has_problem(p, problems(e, p), CE_POPUP));
+    car_edit_set(e, CE_POPUP, "");
+    CHECK_EQ_INT(car_edit_render(e, out, sizeof out, &n, why, sizeof why), 1);
+    out[n] = '\0';
+    CHECK(strstr(out, "popup=") == NULL);
+    car_edit_free(e);
+}
+
 int main(void)
 {
     const char *tmp = getenv("TMPDIR");
@@ -528,6 +554,7 @@ int main(void)
     check_version_next();
     check_photos();
     check_pipes();
+    check_popup();
     remove(path);
     rmdir(dir);
     test_sound_picks_ask_for_wav();

@@ -21,6 +21,7 @@ enum {
     CE_PHOTOS,        /* the showcase's photos: names between commas (car_photos.h), up to MOD_INI_PHOTOS_MAX */
     CE_PIPES,         /* the exhaust pipes' places (formats/car_pipes.h's value); "" for the game's one default */
     CE_RADAR,         /* the radar detector on the dash (formats/radar_box.h's value); "" for the dash's own place */
+    CE_POPUP,         /* the drawn pop-up headlights (formats/car_popup.h's value); "" for none */
     CE_FIELDS,
     CE_PAINTS = CE_FIELDS,   /* the colors, not a text: a problem about them is for this field */
     CE_CARD = CE_FIELDS + 1  /* the card as a whole (its size) */
