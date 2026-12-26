@@ -15,7 +15,8 @@ printf 'profile=restomod\n' > "$work/player/port.cfg"
 dir="$work/player/tournaments"
 
 fail() { echo "FAIL: $1" >&2; cat "$work/out" >&2; [ -d "$dir" ] && head -50 "$dir"/*.ini >&2; exit 1; }
-open() { "$manager" --data "$work" --user "$work/player" --game "$tnfs" --frames 3 --click page_tournaments "$@" > "$work/out" 2>&1 || fail "the Manager did not run ($*)"; }
+open() { "$manager" --data "$work" --user "$work/player" --game "$tnfs" --frames 3 --click page_tournaments "$@" > "$work/out" 2>&1 || fail "the Manager did not run ($*)"
+    if grep -q 'share an ImGui ID' "$work/out"; then fail "two widgets answer the pointer as one ($*)"; fi; }
 
 # the game's own are shown first and nothing in them changes
 open --click trk0 --click tn_tab_cars --click car0 --click tn_tab_rules --click rule0

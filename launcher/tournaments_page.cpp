@@ -35,8 +35,10 @@ bool check(const char *label, const char *probe, int n, bool on)
     char name[24];
     snprintf(name, sizeof name, "%s%d", probe, n);
     ImGui::BeginDisabled(g_locked);
+    ImGui::PushID(name);   /* a locked one's box has no label of its own */
     const bool pressed = ImGui::Checkbox(g_locked ? "##locked" : label, &on);
     ui_probe(name);
+    ImGui::PopID();
     ImGui::EndDisabled();
     if (g_locked) {
         ImGui::SameLine(0.0f, ImGui::GetStyle().ItemInnerSpacing.x);
