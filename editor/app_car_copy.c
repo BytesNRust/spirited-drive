@@ -8,6 +8,7 @@
 #include "mask_changes.h"
 #include "tweak.h"
 #include "formats/car_pipes.h"
+#include "formats/car_popup.h"
 #include "studio/fsio.h"
 
 #include <stdio.h>
@@ -131,6 +132,17 @@ static int pipes_state(const App *a, const Plan *p, char *value, size_t cap, cha
     return !tweak_pipes_read(path, had, sizeof had) || strcmp(had, value) != 0;
 }
 
+/* the card's drawn pop-up headlights against car_popup/<folder>.txt, as pipes_state */
+static int popup_state(const App *a, const Plan *p, char *value, size_t cap, char *path, size_t path_cap)
+{
+    if (a->car.masks_only || a->edit.now.value[CE_POPUP][0] == '\0') return 0;
+    CarPopup card;
+    char had[CAR_POPUP_TEXT_MAX] = "";
+    if (!car_popup_parse(a->edit.now.value[CE_POPUP], &card) || !car_popup_format(&card, value, cap)) return 0;
+    snprintf(path, path_cap, "%s/car_popup/%s.txt", app_repo_data(a), p->car->folder);
+    return !tweak_popup_read(path, had, sizeof had) || strcmp(had, value) != 0;
+}
+
 /* the car's and the dash's changed and new files; 0 with the reason */
 static int compare_all(const Plan *p, MaskChanges *changes, MaskChanges *dash, char *why, size_t why_cap)
 {
@@ -160,7 +172,9 @@ int app_car_copy_ask(App *a)
     skipped_note(&p, note, sizeof note);
     char pipes[CAR_PIPES_TEXT_MAX], pipes_path[APP_PATH + 64];
     const int pipes_new = pipes_state(a, &p, pipes, sizeof pipes, pipes_path, sizeof pipes_path);
-    if (changes.changed + changes.added + dash.changed + dash.added == 0 && state == COLORS_SAME && !pipes_new) return snprintf(a->status, sizeof a->status, "copy to game repo: every mask%s is the game repo's own, nothing to copy%s", p.stem != NULL && p.colours_skipped == 0 ? " and color" : "", note), 0;
+    char popup[CAR_POPUP_TEXT_MAX], popup_path[APP_PATH + 64];
+    const int popup_new = popup_state(a, &p, popup, sizeof popup, popup_path, sizeof popup_path);
+    if (changes.changed + changes.added + dash.changed + dash.added == 0 && state == COLORS_SAME && !pipes_new && !popup_new) return snprintf(a->status, sizeof a->status, "copy to game repo: every mask%s is the game repo's own, nothing to copy%s", p.stem != NULL && p.colours_skipped == 0 ? " and color" : "", note), 0;
     a->publish_text[0] = '\0';
     if (changes.changed + changes.added > 0) mask_changes_text(&changes, p.car->folder, a->publish_text, sizeof a->publish_text);
     if (dash.changed + dash.added > 0) {
@@ -181,6 +195,10 @@ int app_car_copy_ask(App *a)
     if (pipes_new) {
         const size_t used = strlen(a->publish_text);
         snprintf(a->publish_text + used, sizeof a->publish_text - used, "%scar_pipes/%s.txt:\n  pipes=%s\n", used > 0 ? "\n" : "", p.car->folder, pipes);
+    }
+    if (popup_new) {
+        const size_t used = strlen(a->publish_text);
+        snprintf(a->publish_text + used, sizeof a->publish_text - used, "%scar_popup/%s.txt:\n  popup=%s\n", used > 0 ? "\n" : "", p.car->folder, popup);
     }
     a->publish_car = 1;
     a->publish_dialog = 1;
@@ -222,6 +240,14 @@ int app_car_copy(App *a)
         const int n = snprintf(body, sizeof body, "pipes=%s\n", pipes);
         if (!fsio_write_file(pipes_path, (const uint8_t *)body, (size_t)n, 1, &err)) return snprintf(a->status, sizeof a->status, "copy to game repo: cannot write %s", pipes_path), 0;
     }
+    char popup[CAR_POPUP_TEXT_MAX], popup_path[APP_PATH + 64];
+    const int popup_new = popup_state(a, &p, popup, sizeof popup, popup_path, sizeof popup_path);
+    if (popup_new) {
+        char body[CAR_POPUP_TEXT_MAX + 16];
+        ExchangeError err;
+        const int n = snprintf(body, sizeof body, "popup=%s\n", popup);
+        if (!fsio_write_file(popup_path, (const uint8_t *)body, (size_t)n, 1, &err)) return snprintf(a->status, sizeof a->status, "copy to game repo: cannot write %s", popup_path), 0;
+    }
     char where[APP_PATH + 64] = "";
     if (colours) snprintf(where, sizeof where, ", and the colors into %s", path);
     char dash_where[APP_PATH + 64] = "";
@@ -232,6 +258,10 @@ int app_car_copy(App *a)
     if (pipes_new) {
         const size_t used = written > 0 || dash_written > 0 || colours || p.project[0] != '\0' ? strlen(a->status) : 0;
         snprintf(a->status + used, sizeof a->status - used, "%sthe exhaust pipes into %s", used > 0 ? ", and " : "copied to the game repo: ", pipes_path);
+    }
+    if (popup_new) {
+        const size_t used = written > 0 || dash_written > 0 || colours || pipes_new || p.project[0] != '\0' ? strlen(a->status) : 0;
+        snprintf(a->status + used, sizeof a->status - used, "%sthe pop-up headlights into %s", used > 0 ? ", and " : "copied to the game repo: ", popup_path);
     }
     return 1;
 }

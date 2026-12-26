@@ -15,6 +15,7 @@ typedef struct {
     int colors;                            /* 1 when the car's row of core/formats/car_paint.c was rewritten */
     int colors_skipped;                    /* the card lists more colors than the table holds: how many (not compared) */
     int pipes;                             /* 1 when the car's car_pipes/<STEM>.txt was written */
+    int popup;                             /* 1 when the car's car_popup/<STEM>.txt was written */
     int removed;                           /* the game repo's generated mask PNGs taken away because their PSD marks nothing */
     int skipped;                           /* the files the repo has changes of its own in, left as they are (tweak_apply_skipping) */
 } TweakApplied;
@@ -24,10 +25,12 @@ void tweak_id(const char *object, char *out, size_t cap);
 
 /* Makes the tweak folder `dir` of one of the game's cars from its project's folders: `masks_dir` (the PNGs the game reads, may be NULL), `dash_dir` (a drivable car's, may be NULL), `psd_dir` (the
  * PSDs a person paints, may be NULL), and the card's colors (`paint_count` 0: none). An existing folder is made again from the project: its studio/ and files are replaced. 1, or 0 with `why`. */
-int tweak_make_car(const char *dir, const ExportCar *car, const char *masks_dir, const char *dash_dir, const char *psd_dir, const ModPaint *paints, int paint_count, const char *pipes, char *why, size_t cap);
+int tweak_make_car(const char *dir, const ExportCar *car, const char *masks_dir, const char *dash_dir, const char *psd_dir, const ModPaint *paints, int paint_count, const char *pipes, const char *popup, char *why, size_t cap);
 
 /* a car_pipes file's value, as the card writes it (formats/car_pipes.h); 0 when there is no file or it has no pipes= line that reads */
 int tweak_pipes_read(const char *path, char *out, size_t cap);
+/* a car_popup file's value (formats/car_popup.h), the same way */
+int tweak_popup_read(const char *path, char *out, size_t cap);
 
 /* The same for one of the 16 tracks: its one light file and its masks' PNGs (either may be NULL), its PSDs */
 int tweak_make_track(const char *dir, const char *stem, const char *light_file, const char *masks_dir, const char *psd_dir, char *why, size_t cap);
