@@ -33,5 +33,5 @@ changed = [(x, y) for y in range(h) for x in range(w) if off[(y * w + x) * 3:(y 
 assert changed, "pedals_hud=1 changed nothing in the picture"
 assert max(x for x, _ in changed) < 0.15 * w, "the readout is not at the left"
 ys = [y for _, y in changed]
-assert min(ys) > 0.25 * h and max(ys) < 0.45 * h, "the readout is not between the HUD's top row and the rev counter"
+assert min(ys) > 0.10 * h and max(ys) < 0.30 * h, "the readout is not right under the radar detector's light bar"
 PY

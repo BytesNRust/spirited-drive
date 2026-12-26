@@ -127,6 +127,27 @@ static void test_each_pedal_shows_its_percentage(void)
     CHECK(memcmp(a, pedals_hud_compose(1, frame, W, H, palette, &brake50), sizeof a) != 0);
 }
 
+/* right under the radar detector's light bar, in the map box's look: a grey frame over a dark grain */
+static void test_sits_under_the_light_bar_in_the_map_look(void)
+{
+    paint_palette();
+    static const uint8_t GREYS[4][3] = { { 0x68, 0x68, 0x68 }, { 0x20, 0x20, 0x28 }, { 0x38, 0x38, 0x40 }, { 0x18, 0x18, 0x18 } };
+    for (int i = 0; i < 4; i++) memcpy(&palette[3 * (10 + i)], GREYS[i], 3);
+    memset(frame, BG, sizeof frame);
+    int x, y, w, h;
+    pedals_hud_rect(W, H, &x, &y, &w, &h);
+    CHECK(y >= 56 && y <= 64);
+    CHECK_EQ_INT(x, 6);
+    const CarInputShown rest = { 0, 0, 0 };
+    const uint8_t *out = pedals_hud_compose(1, frame, W, H, palette, &rest);
+    CHECK_EQ_INT(out[(y + h / 2) * W + x], 10);   /* the frame */
+    int grain[3] = { 0, 0, 0 };
+    for (int j = y + 2; j < y + h - 2; j++)
+        for (int i = x + 2; i < x + w - 2; i++)
+            for (int k = 0; k < 3; k++) grain[k] += out[j * W + i] == 11 + k;
+    CHECK(grain[0] > 200 && grain[1] > 100 && grain[2] > 50);
+}
+
 static void test_bigger_frames_scale(void)
 {
     static uint8_t big[1280 * 960];
@@ -148,6 +169,7 @@ int main(void)
     test_draws_on_a_copy_inside_its_box();
     test_the_wheel_turns_with_the_steering();
     test_each_pedal_shows_its_percentage();
+    test_sits_under_the_light_bar_in_the_map_look();
     test_bigger_frames_scale();
     return TEST_REPORT();
 }
