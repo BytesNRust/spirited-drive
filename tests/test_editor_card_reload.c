@@ -1,6 +1,6 @@
 /* The card and the car's files changed on disk while the car is open (W4, editor/app_card_watch.c): mod.ini with no unsaved edits is read again; with
  * edits it is kept, the state says «Changed on disk» (Reload or Keep mine) and Save asks first; the car file and the textures of model/near/bank changing
- * reach the lists, the Model and the Preview (car_serial, mask.generation). A kit made of plain files (no game data). */
+ * reach the lists, the Model and the Preview (car_serial, mask.generation). An OBJ of art-source/mesh newer than the car file is named (cdisk.newer_obj). A kit made of plain files (no game data). */
 #include "app.h"
 #include "car_race.h"
 #include "test.h"
@@ -9,7 +9,9 @@
 #include <stdlib.h>
 #include <string.h>
 #include <sys/stat.h>
+#include <time.h>
 #include <unistd.h>
+#include <utime.h>
 
 static char root[400];
 
@@ -27,6 +29,16 @@ static int put(const char *rel, const char *text)
     const size_t n = strlen(text);
     const int ok = fwrite(text, 1, n, f) == n;
     return fclose(f) == 0 && ok;
+}
+
+/* `rel`'s modification time, `seconds` from now */
+static int dated(const char *rel, int seconds)
+{
+    char p[700];
+    path_of(p, sizeof p, rel);
+    const time_t t = time(NULL) + seconds;
+    const struct utimbuf times = { t, t };
+    return utime(p, &times) == 0;
 }
 
 static int file_has(const char *rel, const char *text)
@@ -190,6 +202,42 @@ static int slurp_file(const char *path, char *out, size_t cap)
     return 1;
 }
 
+/* an OBJ saved after the last build is named until a build takes it: at open and at each look */
+static void test_a_model_newer_than_the_build(void)
+{
+    dir_of("art-source");
+    dir_of("art-source/mesh");
+    CHECK(put("art-source/mesh/near.obj", "v 0 0 0") && dated("art-source/mesh/near.obj", -100));
+    CHECK(put("art-source/mesh/far.obj", "v 0 0 0") && dated("art-source/mesh/far.obj", -100));
+    App *a = open_kit();
+    CHECK(a != NULL);
+    if (a == NULL) return;
+    CHECK(strcmp(a->cdisk.newer_obj, "") == 0);   /* both older than the car file */
+    CHECK_EQ_INT(app_card_watch(a, 10.0), 0);
+
+    CHECK(dated("art-source/mesh/near.obj", 100));
+    CHECK_EQ_INT(app_card_watch(a, 12.6), 1);
+    CHECK(strcmp(a->cdisk.newer_obj, "near.obj") == 0);
+    CHECK_EQ_INT(app_card_watch(a, 15.2), 0);   /* once */
+    CHECK(dated("art-source/mesh/far.obj", 100));
+    CHECK_EQ_INT(app_card_watch(a, 17.8), 1);
+    CHECK(strcmp(a->cdisk.newer_obj, "near.obj and far.obj") == 0);
+
+    CHECK(dated("build/piece/SIMDATA/CARFAMS/C84.CFM", 200));   /* built again */
+    CHECK_EQ_INT(app_card_watch(a, 20.4), 1);
+    CHECK(strcmp(a->cdisk.newer_obj, "") == 0);
+    app_free(a);
+    free(a);
+
+    CHECK(dated("art-source/mesh/near.obj", -100) && dated("art-source/mesh/far.obj", 300));
+    a = open_kit();   /* at open too (open_kit writes the car file anew, older than that) */
+    CHECK(a != NULL);
+    if (a == NULL) return;
+    CHECK(strcmp(a->cdisk.newer_obj, "far.obj") == 0);
+    app_free(a);
+    free(a);
+}
+
 static void test_the_pad_of_the_player(void)
 {
     const char *pad =   /* our Controls Setup, page 2/3: gear up X, gear down A, camera B, handbrake Y (not the defaults) */
@@ -251,6 +299,7 @@ int main(void)
     test_the_card();
     test_the_car_files();
     test_the_pad_of_the_player();
+    test_a_model_newer_than_the_build();
     char cmd[600];
     const char *files[] = { "mod.ini", "mod.ini.tmp", "build/piece/SIMDATA/CARFAMS/C84.CFM", "model/near/bank/0010_rsid.png", "model/near/bank/0020_bonn.png" };
     for (size_t i = 0; i < sizeof files / sizeof files[0]; i++) {

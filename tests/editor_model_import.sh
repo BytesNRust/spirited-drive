@@ -45,6 +45,17 @@ echo "$out" | grep -q 'built the car' || fail "the car was not built again after
 cmp -s "$kit/art-source/mesh/near.obj" "$work/first.obj" || fail "Undo did not bring back the model before the import"
 [ ! -e "$kit/build/import-undo" ] || fail "the copy stayed after Undo"
 
+# Model files: the OBJ opened in the system's 3D program or shown in its folder; an OBJ saved after the last build is said so
+files="ui-click:step_Model,ui-click:model_files"
+out=$(run --frames 40 "$kit" --steps "$files,ui-click:model_open_3d" 2>&1) || fail "Open in 3D editor: $out"
+echo "$out" | grep -q '^open file: .*/art-source/mesh/near.obj$' || fail "Open in 3D editor did not ask for near.obj: $out"
+out=$(run --frames 40 "$kit" --steps "$files,ui-click:model_show_folder" 2>&1) || fail "Show folder: $out"
+echo "$out" | grep -q '^reveal: .*/art-source/mesh/near.obj$' || fail "Show folder did not ask for near.obj: $out"
+out=$(run --frames 40 "$kit" --steps "ui-click:step_Model,ui-rect:model_newer" 2>&1) && fail "a car just built says its OBJ is newer: $out"
+touch -t 203001010000 "$kit/art-source/mesh/near.obj"
+out=$(run --frames 40 "$kit" --steps "ui-click:step_Model,ui-rect:model_newer" 2>&1) || fail "an OBJ newer than the build is not said: $out"
+touch "$kit/art-source/mesh/near.obj"
+
 # Wheels: the four tyre frames from one picture, on the car that is in the projects already; then the size alone
 tyre() { cksum < "$(ls "$kit"/model/near/bank/*_tyr1.png)"; }
 cp "$repo/tests/car_import/box_paint.png" "$work/m/w.png"
