@@ -42,7 +42,8 @@ int nfs2_join(Nfs2Objects *objects, ExchangeError *err);
  * err. */
 int nfs2_split_fences(Nfs2Objects *objects, ExchangeError *err);
 
-/* 1 and *out (free with nfs2_pick_free) over the `road_count` points of the road (metres, the objects' coordinates); 0 with err, and *out empty, otherwise. */
+/* 1 and *out (free with nfs2_pick_free) over the `road_count` points of the road (metres, the objects' coordinates); a picture's
+ * kind past `max_billboards` is picked as a model (billboard 0). 0 with err, and *out empty, otherwise. */
 int nfs2_pick(const Nfs2Objects *objects, const double (*road)[3], int road_count, int max_models, int max_billboards, Nfs2Pick *out, ExchangeError *err);
 void nfs2_pick_free(Nfs2Pick *p);
 
