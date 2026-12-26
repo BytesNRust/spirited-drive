@@ -370,6 +370,103 @@ static void test_points_follow_the_grounds_shape(void)
     CHECK(worst > 0 && worst < 1.2);
 }
 
+/* a cutting whose bank stands 16 m farther out along one half of the ring than along the other */
+static int uneven_cutting(void *context, double x, double z, double near_y, double *y)
+{
+    const double d = from_the_road(context, x, z);
+    (void)near_y;
+    *y = cutting_height(x < 0 ? d : d - 16);
+    return d <= 60;
+}
+
+/* where the ground's shape changes along the road the points move out little by little: a row's point far from its neighbour's twists the cell between
+ * them, and the engine leaves a hole there */
+static void test_rows_do_not_twist_apart(void)
+{
+    static TracePoint p[64];
+    const int n = oval(300, 200, 24, 0, p);
+    TrackGenNode *nodes = NULL;
+    int count = 0;
+    ExchangeError err;
+    CHECK(ring(p, n, NULL, 0, &nodes, &count, &err));
+    size_t size, len = 0;
+    steps = CD_STEPS;
+    uint8_t *template = template_tri(&size), *draped = NULL;
+    steps = EVEN_STEPS;
+    Road road = {nodes, count};
+    const TrackGenGround ground = {uneven_cutting, &road};
+    CHECK(track_generate_ring_ground(nodes, count, template, size, &ground, &draped, &len, &err));
+    Tri tri;
+    const int opened = draped != NULL && tri_open(&tri, draped, len) == TRI_OK;
+    CHECK(opened);
+    double worst = 0, most = 0, before[2][5];
+    for (uint32_t s = 0; opened && s < tri.segment_count; ++s) {
+        TriSegment segment;
+        tri_segment(&tri, s, &segment);
+        for (int row = 0; row < 4; ++row)
+            for (int side = 0; side < 2; ++side) {
+                const TriPoint *points = side ? segment.rows[row].left : segment.rows[row].right;
+                double x = 0, z = 0;
+                for (int k = 0; k < 5; ++k) {
+                    x += points[k].x / 128.0, z += points[k].z / 128.0;
+                    const double across = hypot(x, z);
+                    if (s > 0 || row > 0) worst = fmax(worst, fabs(across - before[side][k]));
+                    before[side][k] = across, most = fmax(most, across);
+                }
+            }
+    }
+    CHECK(most > 40);   /* the far bank is still reached */
+    CHECK(worst < 4);
+    free(draped), free(template), free(nodes);
+}
+
+/* level ground on one half of the ring, a cutting along the other (the oval runs from x 0 to 600) */
+static int half_cutting(void *context, double x, double z, double near_y, double *y)
+{
+    const double d = from_the_road(context, x, z);
+    (void)near_y;
+    *y = x < 300 ? 0 : cutting_height(d);
+    return d <= 80;
+}
+
+/* a template's wall (two points all but at one place) stays in the rows that keep the template's spacing, whatever the rows beside them want */
+static void test_a_walls_two_points_stay_together(void)
+{
+    static const int WALL_STEPS[4] = { 1280, 26, 6656, 1280 };
+    static TracePoint p[64];
+    const int n = oval(300, 200, 24, 0, p);
+    TrackGenNode *nodes = NULL;
+    int count = 0;
+    ExchangeError err;
+    CHECK(ring(p, n, NULL, 0, &nodes, &count, &err));
+    size_t size, len = 0;
+    steps = WALL_STEPS;
+    uint8_t *template = template_tri(&size), *draped = NULL;
+    steps = EVEN_STEPS;
+    Road road = {nodes, count};
+    const TrackGenGround ground = {half_cutting, &road};
+    CHECK(track_generate_ring_ground(nodes, count, template, size, &ground, &draped, &len, &err));
+    Tri tri;
+    const int opened = draped != NULL && tri_open(&tri, draped, len) == TRI_OK;
+    CHECK(opened);
+    int flat = 0, spread = 0;
+    for (uint32_t s = 0; opened && s < tri.segment_count; ++s) {
+        TriSegment segment;
+        tri_segment(&tri, s, &segment);
+        for (int row = 0; row < 4; ++row) {
+            if (unit(nodes[4 * s + row].position[0]) > 299) continue;   /* the level half, up to where the cutting starts */
+            for (int side = 0; side < 2; ++side) {
+                const TriPoint *points = side ? segment.rows[row].left : segment.rows[row].right;
+                ++flat;
+                spread += hypot(points[2].x, points[2].z) / 128.0 > 1;
+            }
+        }
+    }
+    CHECK(flat > 20);
+    CHECK(spread == 0);
+    free(draped), free(template), free(nodes);
+}
+
 /* a ledge: level to 7 m from the road's centre, up to 10 m high at 17 m, where the ground ends */
 static double ledge_height(double d) { return d < 7 ? 0 : d < 17 ? d - 7 : 10; }
 static int ledge(void *context, double x, double z, double near_y, double *y)
@@ -444,6 +541,8 @@ int main(void)
     test_ground_ends_at_a_gap();
     test_laid_over_ground();
     test_points_follow_the_grounds_shape();
+    test_rows_do_not_twist_apart();
+    test_a_walls_two_points_stay_together();
     test_the_shoulder_moves_in_where_the_ground_ends();
     test_square_and_oval_close();
     test_heights_meet();
