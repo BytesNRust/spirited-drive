@@ -143,6 +143,7 @@ void load(App *a, const uint8_t *rgb)
     const bool again = g.scene != nullptr && strcmp(g.loaded, a->car.cfm) == 0;   // the same car read again (Convert PSD, Build, a file changed on disk): the camera stays
     snprintf(g.loaded, sizeof g.loaded, "%s", a->car.cfm);
     g.loaded_serial = a->cdisk.serial;
+    g.fit_waits = 0;
     open_scene(a, rgb);
     remember(a, rgb);
     if (g.scene == nullptr) return;
@@ -332,6 +333,8 @@ int model_panel_reading(App *a)
     const uint8_t *rgb = paint_rgb(a);
     if (app_car_wait(a) != nullptr || !files_ready(a, rgb)) return 1;
     if (strcmp(g.loaded, a->car.cfm) != 0 || g.loaded_serial != a->cdisk.serial) load(a, rgb);
+    // the window frames the car the first time it draws it, and not in the Card view: a step waits for that, a few frames at most (the window may not show)
+    if (g.scene != nullptr && g.fit && !g.card_view && g.fit_waits < 4) return ++g.fit_waits, 1;
     return 0;
 }
 

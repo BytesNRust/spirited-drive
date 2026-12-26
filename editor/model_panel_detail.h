@@ -86,6 +86,7 @@ struct Model {
     int box_w = 0, box_h = 0;     // the size of the picture `box` is of
     int last_aspect = 0;          // the picture's width / height (times 1000) of the frame before
     bool fit = false;             // the car is to be framed (made to fill FRAME_PERCENT of the picture) when the picture's size is known: on open, on another car, on Home
+    int fit_waits = 0;            // the frames a step has waited for that framing
     int key_wheel = -1;           // the wheel frame the picture was drawn with
     NightSettings key_night = {};   // the Preview's Day / Night and lamps the picture was drawn in, and the police flash's phase
     int key_phase = -1;
