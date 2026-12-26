@@ -24,13 +24,14 @@ typedef struct {
     int mirror_frame;                    /* 1 the cabin has no mirror housing: one is drawn (CockpitMake) */
     uint8_t *wide;                       /* RGBA, NFS3_ART_W x NFS3_ART_H, the same view wider, when the source holds more (malloc'd); or NULL */
     DashFigures figures;                 /* w 0: the speedometer is a needle */
+    const CockpitMarks *tach_marks;      /* NULL: the rev counter's painted marks are even; the caller's, kept until the cockpit is made */
 } Nfs3Dash;
 
 /* `bytes` is dash.qfs, packed or not. 1; 0 with `err` and `out` empty (the digital dashboards have no needles). */
 int nfs3_dash_read(const uint8_t *bytes, size_t size, Nfs3Dash *out, ExchangeError *err);
 /* a digital dashboard's: no needles on the board, so `figures` and the rev counter's needle `tach` are the caller's */
 int nfs3_dash_read_digital(const uint8_t *bytes, size_t size, const DashFigures *figures, const CockpitDial *tach, Nfs3Dash *out, ExchangeError *err);
-/* `figures` for the speed; the speedometer's needle, which the game then leaves out, is parked behind them */
+/* `figures` for the speed; the speedometer's needle, which the game then leaves out, is placed so its box covers them */
 void nfs3_dash_set_figures(Nfs3Dash *d, const DashFigures *figures);
 void nfs3_dash_free(Nfs3Dash *d);
 

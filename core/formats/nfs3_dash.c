@@ -81,8 +81,10 @@ static int dial_of(const int32_t (*p)[2], const int32_t *centre, double units, C
 void nfs3_dash_set_figures(Nfs3Dash *d, const DashFigures *figures)
 {
     d->figures = *figures;
-    d->speedo = (CockpitDial){ .x = figures->x + (2 * figures->step + figures->w) / 2, .y = figures->y + figures->h / 2, .radius = 4, .zero = 180.0,
-                               .per_100 = 1.0, .sweep = 90.0 };
+    /* the game brings to the screen only the box round each needle, so this one reaches over all three figures */
+    const int wide = 2 * figures->step + figures->w;
+    d->speedo = (CockpitDial){ .x = figures->x + wide / 2, .y = figures->y + figures->h / 2,
+                               .radius = (wide > figures->h ? wide : figures->h) / 2 + 1, .zero = 180.0, .per_100 = 1.0, .sweep = 90.0 };
 }
 
 /* `digital`: the board has no needles to read */
@@ -149,6 +151,7 @@ int nfs3_cockpit(const Nfs3Dash *d, const uint8_t *donor, size_t donor_size, int
     const CockpitWheel wheel = { .rgba = d->wheel, .w = d->wheel_w, .h = d->wheel_h, .pivot_x = d->pivot_x, .pivot_y = d->pivot_y };
     CockpitMake make = { .screen = d->board, .speedo = d->speedo, .tach = d->tach, .kmh = kmh, .mirror_frame = d->mirror_frame };
     cockpit_wheel_set(&make, &wheel, d->at_x, d->at_y);
+    make.tach_marks = d->tach_marks;
     make.figure_w = d->figures.w, make.figure_h = d->figures.h;
     memcpy(make.figure_lit, d->figures.lit, sizeof make.figure_lit);
     memcpy(make.figure_dark, d->figures.dark, sizeof make.figure_dark);

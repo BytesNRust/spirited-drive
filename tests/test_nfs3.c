@@ -529,24 +529,24 @@ static int write_hs_disc(const char *dir)
     return iso_build(path, files, (int)(sizeof files / sizeof files[0]));
 }
 
-/* dash/: a disc of cars for `nfs3 dash`: F355 with a dashboard (packed, as the disc keeps it), MERC with a digital one, NODA with none, and LCOP
+/* dash/: a disc of cars for `nfs3 dash`: F355 with a dashboard (packed, as the disc keeps it), MERC and DIGI with digital ones, NODA with none, and LCOP
  * and PELN, police cars */
 static int write_dash_disc(const char *dir)
 {
     static const char *const FOLDERS[] = { "dash", "dash/GameData", "dash/GameData/CarModel", "dash/GameData/CarModel/F355", "dash/GameData/CarModel/MERC",
                                            "dash/GameData/CarModel/NODA", "dash/GameData/CarModel/LCOP",
-                                           "dash/GameData/CarModel/PELN" };
+                                           "dash/GameData/CarModel/PELN", "dash/GameData/CarModel/DIGI" };
     char path[1024];
     for (size_t i = 0; i < sizeof FOLDERS / sizeof FOLDERS[0]; i++) {
         snprintf(path, sizeof path, "%s/%s", dir, FOLDERS[i]);
         if (make_dir(path) != 0) return 0;
     }
     static const int32_t none[12][2];
-    static const char *const CARS[] = { "F355", "MERC", "NODA", "LCOP", "PELN" };
+    static const char *const CARS[] = { "F355", "MERC", "NODA", "LCOP", "PELN", "DIGI" };
     int ok = 1;
-    for (int c = 0; ok && c < 5; c++) {
+    for (int c = 0; ok && c < 6; c++) {
         size_t size = 0, packed_size = 0, n = 0;
-        uint8_t *bank = dash_bank(c == 1 ? none : DASH_PAIRS, &size), *packed = malloc(qfs_compress_bound(size)), *viv = NULL;
+        uint8_t *bank = dash_bank(c == 1 || c == 5 ? none : DASH_PAIRS, &size), *packed = malloc(qfs_compress_bound(size)), *viv = NULL;
         ok = bank != NULL && packed != NULL && qfs_compress(bank, size, packed, qfs_compress_bound(size), &packed_size) == QFS_OK &&
              (viv = malloc(packed_size + 512)) != NULL;
         if (ok) {
@@ -564,11 +564,11 @@ static int write_dash_disc(const char *dir)
     return ok;
 }
 
-/* hsdash/: High Stakes cars with a cabin in 3D: BMW5 and BCAM, and STAK whose dials' ends are not known */
+/* hsdash/: High Stakes cars with a cabin in 3D: BMW5 and BCAM, STAK whose dials' ends are not known, and MCF1 with a digital speedometer */
 static int write_cabin_disc(const char *dir)
 {
     static const char *const FOLDERS[] = { "hsdash", "hsdash/Data", "hsdash/Data/Cars", "hsdash/Data/Cars/BMW5", "hsdash/Data/Cars/STAK",
-                                           "hsdash/Data/Cars/PELN", "hsdash/Data/Cars/BCAM" };
+                                           "hsdash/Data/Cars/PELN", "hsdash/Data/Cars/BCAM", "hsdash/Data/Cars/MCF1" };
     static const char *const PARTS[HS_PARTS] = { ":F :L dash", ":F_W wheel", ":F_RPM (0.0 to 0.5)", ":F_MPH (0.0 to 0.75)" };
     char path[1024];
     for (size_t i = 0; i < sizeof FOLDERS / sizeof FOLDERS[0]; i++) {
@@ -583,7 +583,7 @@ static int write_cabin_disc(const char *dir)
     const size_t sizes[] = { mesh_size, picture_size };
     const size_t n = make_archive(viv, sizeof viv, 2, names, data, sizes);
     int ok = n > 0;
-    for (int c = 0; ok && c < 4; c++) {
+    for (int c = 0; ok && c < 5; c++) {
         snprintf(path, sizeof path, "%s/%s/Car.viv", dir, FOLDERS[3 + c]);
         FILE *to = fopen(path, "wb");
         ok = to != NULL && fwrite(viv, 1, n, to) == n;

@@ -61,7 +61,18 @@ grep -q '^radar_detector=92,371' "$piece/mod.ini" || fail "PELN's lights are not
 dash "$disc" LCOP "$piece" --force || fail "LCOP was refused"
 grep -q '^radar_detector=visor' "$piece/mod.ini" || fail "LCOP's radar is not on the visor"
 
-for refused in "MERC:no needles" "NODA:no dash.qfs" "NONE:NONE"; do
+# a digital dashboard: the speed is written in figures where the car's art has its display, and a later needle dashboard takes that off the card
+dash "$disc" MERC "$piece" --force || fail "MERC's digital dashboard was refused"
+grep -q '^speed_digits=[0-9]*,[0-9]*,[0-9]*' "$piece/mod.ini" || fail "MERC's card does not say where the speed goes"
+"$studio" validate "$piece" > "$work/out" 2>&1 || true
+grep -q 'files checked' "$work/out" || fail "validate did not run"
+if grep -q 'PIECE.DASH' "$work/out"; then fail "the game would refuse MERC's cockpit"; fi
+dash "$disc" F355 "$piece" --force || fail "F355 after MERC was refused"
+if grep -q '^speed_digits=' "$piece/mod.ini"; then fail "a needle dashboard kept the figures"; fi
+dash "$work/hsdash" mcf1 "$piece" --force || fail "MCF1's digital speedometer was refused"
+grep -q '^speed_digits=[0-9]*,[0-9]*,[0-9]*' "$piece/mod.ini" || fail "MCF1's card does not say where the speed goes"
+
+for refused in "DIGI:no needles" "NODA:no dash.qfs" "NONE:NONE"; do
     if dash "$disc" "${refused%%:*}" "$piece" --force; then fail "${refused%%:*} got a cockpit"; fi
     grep -q "${refused#*:}" "$work/out" || fail "it does not say why ${refused%%:*} is refused"
 done
