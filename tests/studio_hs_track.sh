@@ -42,6 +42,11 @@ mkdir -p "$work/plain/DATA/TRACKS/PARK"
 "$maker" --disc "$work/plain" --no-pictures
 "$studio" nfs3 track "$work/plain" park "$work/unpainted" --data "$orig" >"$work/log" 2>&1 || fail "nfs3 track, no pictures: $(cat "$work/log")"
 diff -r -q "$piece" "$work/unpainted" >/dev/null && fail "the pictures of the disc change nothing"
+# and what stands on the land
+mkdir -p "$work/empty/DATA/TRACKS/PARK"
+"$maker" --disc "$work/empty" --no-scenery
+"$studio" nfs3 track "$work/empty" park "$work/unplanted" --data "$orig" >"$work/log" 2>&1 || fail "nfs3 track, no scenery: $(cat "$work/log")"
+diff -r -q "$piece" "$work/unplanted" >/dev/null && fail "the scenery of the disc changes nothing"
 "$studio" nfs3 track "$disc" SNOWY "$work/none" --data "$orig" >/dev/null 2>"$work/log" && fail "a track the disc lacks was accepted"
 grep -q SNOWY "$work/log" || fail "the refusal does not name the track: $(cat "$work/log")"
 [ -e "$work/none" ] && fail "a refused run left files"

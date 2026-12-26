@@ -11,6 +11,7 @@ enum {
     POLYGON = 13,
     CHUNKS = 6,
     FINEST = 2,             /* the chunk at 16 */
+    SCENERY = 4,            /* the chunks at 28 and 36: what stands on the land (walls, rails, trees, house fronts), of the block's own vertices */
     RECORDS_PER_BLOCK = 8,
     VERTICES = 4000,        /* of a block, and as many polygons of a chunk: more is a damaged file (the disc's have a few hundred) */
     SEARCH = 20000          /* how far a block's polygons, or the next block's vertices, are looked for */
@@ -94,7 +95,78 @@ static void add_quads(const uint8_t *polygons, int count, const uint8_t *vertice
     }
 }
 
-/* the finest quads of every block into frd, whose quads have room for them */
+/* the picture's corner (0 the top left, then clockwise) an upright polygon's first vertex takes: its two highest neighbours are the top edge. The disc's
+ * polygons do not say it: their vertices come in any order */
+static unsigned turn_of(const uint8_t *polygon, const uint8_t *vertices)
+{
+    float c[4][3];
+    for (int k = 0; k < 4; ++k)
+        for (int axis = 0; axis < 3; ++axis) c[k][axis] = number(vertices + 12 * u16(polygon + 2 * k) + 4 * axis);
+    const float a[3] = { c[2][0] - c[0][0], c[2][1] - c[0][1], c[2][2] - c[0][2] }, b[3] = { c[3][0] - c[1][0], c[3][1] - c[1][1], c[3][2] - c[1][2] };
+    const float nx = a[1] * b[2] - a[2] * b[1], ny = a[2] * b[0] - a[0] * b[2], nz = a[0] * b[1] - a[1] * b[0];
+    if (ny * ny > (nx * nx + ny * ny + nz * nz) / 4) return 0;          /* lying: as it comes */
+    unsigned top = 0;
+    for (unsigned k = 1; k < 4; ++k)
+        if (c[k][1] + c[(k + 1) % 4][1] > c[top][1] + c[(top + 1) % 4][1]) top = k;
+    return top;
+}
+
+static unsigned root_of(unsigned *parent, unsigned v)
+{
+    while (parent[v] != v) v = parent[v] = parent[parent[v]];
+    return v;
+}
+
+/* a chunk of scenery polygons into objects: those that share corners are one. Its corners are kept as its own, from the middle of its foot. 0 out of memory */
+static int add_scenery(const uint8_t *polygons, int count, const uint8_t *vertices, int vertex_count, Nfs3Frd *frd)
+{
+    unsigned *parent = malloc(((size_t)vertex_count + 1) * sizeof *parent), *to = malloc(((size_t)vertex_count + 1) * sizeof *to),
+             *used = malloc(((size_t)vertex_count + 1) * sizeof *used);
+    int ok = parent != NULL && to != NULL && used != NULL;
+    for (int v = 0; ok && v < vertex_count; ++v) parent[v] = (unsigned)v;
+    for (int i = 0; ok && i < count; ++i)
+        for (int k = 1; k < 4; ++k)
+            parent[root_of(parent, u16(polygons + i * POLYGON + 2 * k))] = root_of(parent, u16(polygons + i * POLYGON));
+    for (int first = 0; ok && first < count; ++first) {
+        const unsigned group = root_of(parent, u16(polygons + first * POLYGON));
+        int said = 0;
+        for (int i = 0; i < first; ++i) said |= root_of(parent, u16(polygons + i * POLYGON)) == group;
+        if (said) continue;
+        memset(to, 0xff, ((size_t)vertex_count + 1) * sizeof *to);
+        int polygon_count = 0, used_count = 0;
+        for (int i = first; i < count; ++i) {
+            if (root_of(parent, u16(polygons + i * POLYGON)) != group) continue;
+            ++polygon_count;
+            for (int k = 0; k < 4; ++k) {
+                const unsigned v = u16(polygons + i * POLYGON + 2 * k);
+                if (to[v] == UINT32_MAX) to[v] = (unsigned)used_count, used[used_count++] = v;
+            }
+        }
+        Nfs3Object *o = nfs3_frd_add_object(frd, used_count, polygon_count);
+        if (o == NULL) { ok = 0; break; }
+        float low[3], high[3];
+        for (int v = 0; v < used_count; ++v)
+            for (int axis = 0; axis < 3; ++axis) {
+                const float x = o->vertices[v][axis] = number(vertices + 12 * used[v] + 4 * axis);
+                if (v == 0 || x < low[axis]) low[axis] = x;
+                if (v == 0 || x > high[axis]) high[axis] = x;
+            }
+        o->position[0] = (low[0] + high[0]) / 2.0, o->position[1] = low[1], o->position[2] = (low[2] + high[2]) / 2.0;
+        for (int v = 0; v < used_count; ++v)
+            for (int axis = 0; axis < 3; ++axis) o->vertices[v][axis] = (float)(o->vertices[v][axis] - o->position[axis]);
+        for (int i = first, n = 0; i < count; ++i) {
+            const uint8_t *p = polygons + i * POLYGON;
+            if (root_of(parent, u16(p)) != group) continue;
+            Nfs3Polygon *q = &o->polygons[n++];
+            for (int k = 0; k < 4; ++k) q->vertex[k] = (uint16_t)to[u16(p + 2 * k)];
+            q->texture = (uint16_t)(4 * (u16(p + 8) % (UINT16_MAX / 4)) + turn_of(p, vertices));
+        }
+    }
+    free(parent), free(to), free(used);
+    return ok;
+}
+
+/* the finest quads and the scenery of every block into frd, whose quads have room for theirs */
 static int read_blocks(const uint8_t *data, size_t size, const Block *blocks, int count, const Nfs3RoadPoint *road, int records, size_t at, Nfs3Frd *frd,
                        ExchangeError *err)
 {
@@ -117,6 +189,20 @@ static int read_blocks(const uint8_t *data, size_t size, const Block *blocks, in
             }
         if (found != 0)
             add_quads(data + found + (size_t)(block->polygons[0] + block->polygons[1]) * POLYGON, block->polygons[FINEST], data + at, frd);
+        if (found != 0) {
+            size_t p = found;
+            for (int chunk = 0; chunk < SCENERY; ++chunk) p += (size_t)block->polygons[chunk] * POLYGON;
+            for (int chunk = SCENERY; chunk < CHUNKS; ++chunk) {
+                const int n = block->polygons[chunk];
+                const size_t bytes = (size_t)n * POLYGON;
+                if (p <= size && bytes <= size - p && polygons_at(data + p, n, block->vertices)
+                    && !add_scenery(data + p, n, data + at, block->vertices, frd)) {
+                    exchange_fail(err, "out of memory");
+                    return 0;
+                }
+                p += bytes;
+            }
+        }
         if (b + 1 == count) break;
 
         const int record = (b + 1) * RECORDS_PER_BLOCK;

@@ -1,6 +1,6 @@
 /* The virtual road of a High Stakes track (core/formats/hs_road.c): an .FRD's head made here is read; cut short, of another game or with numbers that are not
  * numbers, it is refused. No High Stakes data.
- * `--disc DIR [--road-only | --no-pictures]` writes a made-up disc's DIR/DATA/TRACKS/PARK/TR.FRD and TR0.QFS (DIR/DATA/TRACKS/PARK must exist): a circle, with a bank beside it unless
+ * `--disc DIR [--road-only | --no-pictures | --no-scenery]` writes a made-up disc's DIR/DATA/TRACKS/PARK/TR.FRD and TR0.QFS (DIR/DATA/TRACKS/PARK must exist): a circle, with a bank beside it unless
  * --road-only, for studio_hs_track.sh. */
 #include "formats/hs_road.h"
 #include "formats/hs_terrain.h"
@@ -72,6 +72,10 @@ static size_t land_block(size_t at, int block)
     at = land_polygon(at, 0, 9);
     if (odd_flag) land[at - 2] = 0x20;
     if (odd_chunk && block == 0) land[head + 24] = 1;
+    static const uint16_t WALL[4] = { 0, 1, 5, 4 };                                 /* an upright polygon of the scenery's chunk */
+    for (int i = 0; i < 4; ++i) at = land_u16(at, WALL[i]);
+    at = land_u16(at, 3) + 3;
+    land[head + 36] = 1;
     if (block == 0) memset(land + at, 0xee, 39), at += 39;
     return at;
 }
@@ -106,6 +110,26 @@ static void check_land(void)
     CHECK(hs_terrain_read(land, size, &frd, &err) == 0 && frd.quads == NULL);
     size = make_land();                                                                              /* cut inside block 1 */
     CHECK(hs_terrain_read(land, size - 200, &frd, &err) == 0 && frd.quads == NULL);
+}
+
+/* a block's scenery polygons are objects of their own, one for each group sharing corners; a texture number says the picture and which corner is its
+ * top left one: here the third, the upper of the two that follow it along the top */
+static void check_scenery(void)
+{
+    const size_t size = make_land();
+    Nfs3Frd frd;
+    ExchangeError err = {{0}};
+    CHECK(hs_terrain_read(land, size, &frd, &err));
+    CHECK_EQ_INT(frd.object_count, 2);
+    if (frd.object_count == 2) {
+        const Nfs3Object *o = &frd.objects[1];
+        CHECK(o->polygon_count == 1 && o->vertex_count == 4);
+        CHECK_EQ_INT(o->polygons[0].texture, 3 * 4 + 2);
+        CHECK(o->position[0] == 8 && o->position[1] == 1 && o->position[2] == 0);
+        CHECK(o->vertices[o->polygons[0].vertex[0]][0] == -5 && o->vertices[o->polygons[0].vertex[2]][0] == 50);
+        CHECK(o->vertices[o->polygons[0].vertex[2]][1] == 8);
+    }
+    nfs3_frd_free(&frd);
 }
 
 /* the finest polygons are read whatever the flag, and whatever follows them */
@@ -161,9 +185,9 @@ static int write_pictures(const char *dir)
     return fclose(f) == 0 && ok ? 0 : 1;
 }
 
-static int write_disc(const char *dir, int hills, int pictures)
+static int write_disc(const char *dir, int hills, int pictures, int scenery)
 {
-    enum { N = 544, BLOCKS = N / 8, V = 8, BLOCK = V * 16 + 2 * 13 };
+    enum { N = 544, BLOCKS = N / 8, V = 12, BLOCK = V * 16 + 3 * 13 };
     static uint8_t circle[HEAD + N * RECORD + BLOCKS * (BLOCK_HEAD + BLOCK)];
     const double turn = 6.283185307179586;
     uint8_t *out = circle;
@@ -182,10 +206,11 @@ static int write_disc(const char *dir, int hills, int pictures)
     for (int b = 0; hills && b < BLOCKS; ++b) {
         uint8_t *head = out + HEAD + N * RECORD + b * BLOCK_HEAD;
         put_bytes(head + 88, V, 4), put_bytes(head + 16, 2, 4);
-        static const double RADIUS[4] = { 388, 412, 413, 470 }, HEIGHT[4] = { 0, 0, 0, 30 };
+        static const double RADIUS[V] = { 388, 412, 413, 470, 388, 412, 413, 470, 425, 425, 425, 425 },
+                            HEIGHT[V] = { 0, 0, 0, 30, 0, 0, 0, 30, 0, 0, 8, 8 }, ALONG[V] = { 0, 0, 0, 0, 1, 1, 1, 1, 0.25, 0.75, 0.75, 0.25 };
         for (int i = 0; i < V; ++i) {
-            const double t = turn * (b + i / 4) / BLOCKS;
-            const float v[3] = { (float)(RADIUS[i % 4] * cos(t)), (float)HEIGHT[i % 4], (float)(RADIUS[i % 4] * sin(t)) };
+            const double t = turn * (b + ALONG[i]) / BLOCKS;
+            const float v[3] = { (float)(RADIUS[i] * cos(t)), (float)HEIGHT[i], (float)(RADIUS[i] * sin(t)) };
             for (int k = 0; k < 3; ++k) {
                 uint32_t bits;
                 memcpy(&bits, &v[k], 4);
@@ -197,6 +222,8 @@ static int write_disc(const char *dir, int hills, int pictures)
         for (int q = 0; q < 2; ++q)
             for (int k = 0; k < 4; ++k) put_bytes(out + at + V * 16 + 13 * q + 2 * k, (uint32_t)QUAD[q][k], 2);
         for (int q = 0; q < 2; ++q) put_bytes(out + at + V * 16 + 13 * q + 8, (uint32_t)q + 1, 2);
+        for (int k = 0; k < 4; ++k) put_bytes(out + at + V * 16 + 13 * 2 + 2 * k, (uint32_t)(8 + k), 2);   /* a board beside the road */
+        if (scenery) put_bytes(head + 36, 1, 4);
         at += BLOCK;
     }
     if (pictures && write_pictures(dir) != 0) return 1;
@@ -210,7 +237,11 @@ static int write_disc(const char *dir, int hills, int pictures)
 
 int main(int argc, char **argv)
 {
-    if (argc >= 3 && strcmp(argv[1], "--disc") == 0) return write_disc(argv[2], argc == 3 || strcmp(argv[3], "--road-only") != 0, argc == 3);
+    if (argc >= 3 && strcmp(argv[1], "--disc") == 0) {
+        const char *without = argc > 3 ? argv[3] : "";
+        const int hills = strcmp(without, "--road-only") != 0;
+        return write_disc(argv[2], hills, hills && strcmp(without, "--no-pictures") != 0, strcmp(without, "--no-scenery") != 0);
+    }
     make();
     Nfs3RoadPoint *points = NULL;
     int count = 0;
@@ -235,5 +266,6 @@ int main(int argc, char **argv)
     make(), put_float(HEAD + 48, INFINITY);   CHECK(refused(sizeof file));
     check_land();
     check_odd_blocks();
+    check_scenery();
     return TEST_REPORT();
 }
