@@ -373,10 +373,24 @@ static void test_a_tile_label_is_placed_by_its_ink(void)
     CHECK_EQ_INT(ui_tile_label_at(0, 0, 50, 5, 0, 0).x, 5);   /* a style's own margin is honoured */
 }
 
+static void test_a_list_row_without_a_value_is_its_label_alone(void)
+{
+    ListSeen seen;
+    memset(&seen, 0, sizeof seen);
+    const UiListOps ops = { &seen, list_text, list_width };
+    ui_list_row(&ops, "Customize", NULL, 6, 493, 380, UI_ROW_LIT);
+    ui_list_row(&ops, "Miscellaneous", "", 6, 493, 404, UI_ROW_PLAIN);
+    CHECK_EQ_INT(seen.calls, 2);
+    CHECK(strcmp(seen.text[0], "Customize") == 0);
+    CHECK_EQ_INT(seen.x[0], 6);
+    CHECK_EQ_INT(seen.y[1], 404);
+}
+
 int main(void)
 {
     test_a_list_row_puts_the_value_against_its_right_edge_in_the_states_style();
     test_a_list_row_without_a_label_is_its_value_alone();
+    test_a_list_row_without_a_value_is_its_label_alone();
     test_a_tile_label_is_placed_by_its_ink();
     test_the_foot_has_its_margins_and_a_centred_group();
     test_the_selector_triangles_keep_the_cds_gaps_from_the_widest_line();

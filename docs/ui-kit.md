@@ -143,7 +143,7 @@ void ui_selector(const UiOps *, int x, int y, const char *value, int left, int r
 void ui_table_header(const UiOps *, const UiColumn *cols, int n, int y);        /* E6: red (220,0,0), 9 px, no line */
 void ui_table_row(const UiOps *, int row, const UiCell *cells, int n, int selected);   /* E7: step per table class, yellow/cream per column */
 UiTileLabelAt ui_tile_label_at(int tile_x, int tile_y, int tile_h, int margin, int ink_left, int ink_bottom);   /* E8: ink at `margin` from the left and bottom edge; the margin belongs to the style (gallery 7) */
-void ui_list_row(const UiListOps *, const char *label, const char *value, int label_x, int value_right, int y, UiRowState); /* E9, in the kit: a label and the value ending at a right edge (Graphics Detail) */
+void ui_list_row(const UiListOps *, const char *label, const char *value, int label_x, int value_right, int y, UiRowState); /* E9, in the kit: a label and the value ending at a right edge; an empty or NULL one draws nothing (Graphics Detail, Customize) */
 void ui_note(const UiOps *, const char *text, int x, int y);     /* E10 */
 ```
 **Check** (so that it does not happen again): (1) a unit test that reads `ui_kit_metrics.h` and fails if any constant in `ui_kit.c` does not match; (2) `tools/ui_kit_check.sh`, which runs `menu_walk.sh` through each screen and measures the image and fails if a box deviates more than 1 px from the §2 table (today only the pager; ctest `ui_kit_check`, which is skipped without the CD or Pillow); (3) a review rule: a diff that adds `text_draw*`, `NUM/DEN` or `fill(` in `game/frontend/*` outside `ui_kit.c` is rejected.

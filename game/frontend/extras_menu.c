@@ -21,6 +21,7 @@
 #include "game/sys/port_log.h"
 #include "game/sys/close_ask.h"
 #include "game/sys/port_profile.h"
+#include "game/frontend/ui_kit.h"
 #include "game/race/car_registry.h"
 #include "game/race/police_look.h"
 
@@ -601,9 +602,13 @@ static void text(const ExtrasMenuOps *o, int32_t style, const char *word, int32_
         o->plus_text(o->ctx, style, word, x, y);
 }
 
-static void text_right(const ExtrasMenuOps *o, int lit, const char *word, int right, int y)
+/* the rows are the UI kit's ui_list_row, written through the draw above */
+static void list_text(void *ctx, int32_t style, const char *word, int32_t x, int32_t y) { text(ctx, style, word, x, y); }
+
+static int32_t list_width(void *ctx, const char *word)
 {
-    text(o, lit ? STYLE_YELLOW : STYLE_CREAM, word, right - o->plus_text_width(o->ctx, word), y);
+    const ExtrasMenuOps *const o = ctx;
+    return o->plus_text_width(o->ctx, word);
 }
 
 /* a small triangle to the right of a hub row that opens a sub-screen; ">" when the screen has no art for it */
@@ -646,6 +651,7 @@ static void block_heading(const ExtrasMenuOps *o, const char *words, int y)
 /* the level's rows: label at the left, value at the right (the hub's sub-screens a triangle), the selection lit */
 static void draw_rows(Page *p, PortExtras *e, int16_t unlock, const ExtrasMenuOps *o)
 {
+    const UiListOps list = { (void *)(uintptr_t)o, list_text, list_width };
     for (int index = 0; index < count_of(p); index++) {
         char v[24] = "";   /* a hub row's summary is longer than a value */
         const int row = row_of(p, index);
@@ -653,15 +659,12 @@ static void draw_rows(Page *p, PortExtras *e, int16_t unlock, const ExtrasMenuOp
         const int y = y_of(p, index);
         if (heading_of(row) != NULL) block_heading(o, heading_of(row), y - HEADING_UP);   /* port: in the blank line */
         if (row < 0 && held_row(p, o, index)) {   /* a sub-screen with nothing to change: its reason, no triangle */
-            const char *const why = held_reason(o, index);
-            text(o, STYLE_DIM, EXTRAS_SCREEN[index].name, LABEL_X, y);
-            text(o, STYLE_DIM, why, VALUE_RIGHT - o->plus_text_width(o->ctx, why), y);
+            ui_list_row(&list, EXTRAS_SCREEN[index].name, held_reason(o, index), LABEL_X, VALUE_RIGHT, y, UI_ROW_DIM);
             continue;
         }
         if (row < 0) {   /* a sub-screen's row on the hub */
-            text(o, lit ? STYLE_YELLOW : STYLE_CREAM, EXTRAS_SCREEN[index].name, LABEL_X, y);
             summary(e, unlock, index, v);
-            if (v[0] != '\0') text_right(o, lit, v, VALUE_RIGHT, y);
+            ui_list_row(&list, EXTRAS_SCREEN[index].name, v, LABEL_X, VALUE_RIGHT, y, lit ? UI_ROW_LIT : UI_ROW_PLAIN);
             row_arrow(o, lit, y);
             continue;
         }
@@ -669,9 +672,7 @@ static void draw_rows(Page *p, PortExtras *e, int16_t unlock, const ExtrasMenuOp
         else if (!held_by_edition(o, row, v)) value(e, unlock, row, v);
         if ((row == ROW_RESET || row == ROW_USAGE_ID) && lit && p->confirming) snprintf(v, sizeof v, o->pad_last != NULL && o->pad_last(o->ctx) ? "A again" : "Return again");
         const int held = held_row(p, o, index);
-        text(o, lit ? STYLE_YELLOW : held ? STYLE_DIM : STYLE_CREAM, LABEL[row], LABEL_X, y);
-        if (held) text(o, lit ? STYLE_YELLOW : STYLE_DIM, v, VALUE_RIGHT - o->plus_text_width(o->ctx, v), y);
-        else text_right(o, lit, v, VALUE_RIGHT, y);
+        ui_list_row(&list, LABEL[row], v, LABEL_X, VALUE_RIGHT, y, lit ? UI_ROW_LIT : held ? UI_ROW_DIM : UI_ROW_PLAIN);
     }
 }
 

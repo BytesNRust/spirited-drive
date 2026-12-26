@@ -187,7 +187,7 @@ void ui_list_row(const UiListOps *o, const char *label, const char *value, int l
 {
     const int32_t style = state == UI_ROW_LIT ? 1 : state == UI_ROW_DIM ? TEXT_DIM : 0;
     if (label != NULL) o->text(o->ctx, style, label, label_x, y);
-    o->text(o->ctx, style, value, value_right - o->width(o->ctx, value), y);
+    if (value != NULL && value[0] != '\0') o->text(o->ctx, style, value, value_right - o->width(o->ctx, value), y);
 }
 
 void ui_label_value_held_row(const UiRowOps *o, const char *label, const char *value, int label_x, int value_x, int y)
