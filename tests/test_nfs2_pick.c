@@ -252,8 +252,61 @@ static void test_joined_pieces_keep_within_a_model(void)
     nfs2_objects_free(&o);
 }
 
+/* a tunnel's wall, roof and the house over it come as one long piece: the race drops a whole model once its place is behind the car, and paints it with
+ * one node, so a piece beside the road is cut into short stretches, each at its far end */
+static void test_a_long_piece_beside_the_road_is_cut_into_stretches(void)
+{
+    double along[16][3] = { { 0 } };
+    for (int i = 0; i < 16; ++i) along[i][2] = 5.0 * i;
+    Nfs2Shape shape[3] = { { 0 }, piece(90, 2), piece(91, 1) };
+    shape[0].vertex_count = 18, shape[0].polygon_count = 8;   /* eight panels of 5 m, each sharing an edge with the next */
+    shape[0].vertices = malloc(18 * sizeof *shape[0].vertices);
+    shape[0].polygons = malloc(8 * sizeof *shape[0].polygons);
+    for (int i = 0; i < 9; ++i) {
+        float *low = shape[0].vertices[2 * i], *high = shape[0].vertices[2 * i + 1];
+        low[0] = high[0] = 0, low[1] = 0, high[1] = 3, low[2] = high[2] = 5.0f * i;
+    }
+    for (int i = 0; i < 8; ++i) {
+        const uint16_t v = (uint16_t)(2 * i);
+        shape[0].polygons[i] = (Nfs2Polygon){ (uint16_t)(80 + i), NFS2_NO_BACK, { v, (uint16_t)(v + 2), (uint16_t)(v + 3), (uint16_t)(v + 1) }, 0 };
+    }
+    const Nfs2Placement at[] = { { { -6, 0, 0 }, 0, 0 }, { { 200, 0, 0 }, 1, 0 }, { { 6, 0, 12 }, 2, 0 } };
+    Nfs2Objects o = town_of(shape, 3, at, 3);
+    ExchangeError err = {{0}};
+    CHECK(nfs2_stretch(&o, (const double (*)[3])along, 16, &err));
+    CHECK_EQ_INT(o.placement_count, 5);   /* the wall in three; the far house and the lone board (a flat picture) as they were */
+    int panels = 0, far_end = 0;
+    for (int i = 0; i < o.placement_count; ++i) {
+        const Nfs2Placement *p = &o.placements[i];
+        const Nfs2Shape *s = &o.shapes[p->shape];
+        if (p->anchor == 0) {
+            CHECK(p->position[0] == 200 || p->position[0] == 6);
+            continue;
+        }
+        panels += s->polygon_count;
+        CHECK(p->position[2] == along[p->anchor - 1][2]);   /* its place is the far end: it stays while any of it is ahead */
+        for (int k = 0; k < s->polygon_count; ++k) {
+            const float *v = s->vertices[s->polygons[k].vertex[0]];
+            CHECK(p->position[0] + v[0] == -6 && p->position[2] + v[2] == 5.0 * (s->polygons[k].texture - 80));   /* where it stood */
+        }
+        CHECK_EQ_INT(s->vertex_count, 2 * s->polygon_count + 2);   /* the edges stay shared */
+        if (p->anchor == 9) far_end = s->polygon_count;
+    }
+    CHECK_EQ_INT(panels, 8);
+    CHECK_EQ_INT(far_end, 1);
+    /* a lone upright panel of a stretch is a wall, not a picture that turns to the road */
+    Nfs2Pick pick;
+    CHECK(nfs2_pick(&o, (const double (*)[3])along, 16, 8, 0, &pick, &err));
+    int models = 0;
+    for (int i = 0; i < pick.kind_count; ++i) models += !pick.kinds[i].billboard;
+    CHECK_EQ_INT(models, 4);
+    nfs2_pick_free(&pick);
+    nfs2_objects_free(&o);
+}
+
 int main(void)
 {
+    test_a_long_piece_beside_the_road_is_cut_into_stretches();
     test_neighbouring_pieces_are_one_model();
     test_joined_pieces_keep_within_a_model();
     test_backs_count_as_faces();
