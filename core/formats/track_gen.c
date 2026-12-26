@@ -41,6 +41,8 @@ enum {
 #define SPACE_MISSES 4      /* this many misses in a row end the section */
 #define SPACE_WITHIN 0.5    /* m: a template's spacing that follows the ground's section this closely stays */
 #define SPACE_ALONG 4       /* rows each way a row's spacing is averaged over */
+#define SPACE_NEAR 16.0     /* m beyond the shoulder where a line over the ground hides what stands on it (a guard rail at a bank's foot) */
+#define SPACE_LIFT 64.0     /* ... and how much worse that is than the same line anywhere else */
 #define GAP_RISE 8.0        /* m over the road's edge: the most a point past such a gap stands */
 #define MAX_GRADE_PERCENT TRACK_GEN_GRADE_MAX_PERCENT
 #define MAX_BANK_DEGREES TRACK_GEN_LAYOUT_BANK_MAX_DEGREES
@@ -457,8 +459,8 @@ static double off_piece(const double *h, int last, double from, double to, doubl
     const double a = section_at(h, last, from), b = section_at(h, last, to);
     double sum = 0;
     for (int j = (int)floor(from / SPACE_STEP) + 1; j <= last && j * SPACE_STEP <= to; ++j) {
-        const double off = fabs(h[j] - (a + (b - a) * (j * SPACE_STEP - from) / (to - from)));
-        sum += off * off;
+        const double over = a + (b - a) * (j * SPACE_STEP - from) / (to - from) - h[j], off = fabs(over);
+        sum += off * off * (over > 0 && j * SPACE_STEP <= SPACE_NEAR ? SPACE_LIFT : 1);
         if (off > *worst) *worst = off;
     }
     return sum;
@@ -544,15 +546,20 @@ static int space_strips(uint8_t *terrain, int segments, const TrackGenNode *shap
         for (int side = 0; side < 2; ++side) {
             uint8_t *points = r + 6 * (1 + SIDE_POINTS * side);
             const Spacing *own = &wanted[n][side];
-            double to[4] = {0, 0, 0, 0};
+            double to[4] = {0, 0, 0, 0}, first = 0;
             int count = 0;
             if (!own->respaced) continue;   /* a template that follows the ground stays as it is: its walls stand where it put them */
             for (int k = n - SPACE_ALONG; k <= n + SPACE_ALONG; ++k) {
                 if (!ring && (k < 0 || k >= rows)) continue;
                 for (int i = 0; i < 4; ++i) to[i] += wanted[(k + rows) % rows][side].at[i];
+                double near = INFINITY;
+                for (int j = k - SPACE_ALONG; j <= k + SPACE_ALONG; ++j)
+                    if (ring || (j >= 0 && j < rows)) near = fmin(near, wanted[(j % rows + rows) % rows][side].at[0]);
+                first += near;
                 ++count;
             }
             for (int i = 0; i < 4; ++i) to[i] /= count;
+            to[0] = first / count;   /* the first point as close as the closest row near it wants it: an average with a far bank lifts the ground by the road */
             const double cut = own->room > 0 && to[3] > own->room ? own->room / to[3] : 1;
             double moved = 0;
             for (int i = 0; i < 4; ++i) to[i] *= cut, moved = fmax(moved, fabs(to[i] - own->at[i]));

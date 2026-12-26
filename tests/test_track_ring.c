@@ -24,6 +24,7 @@ static void put_i16(uint8_t *p, int v) { p[0] = (uint8_t)v; p[1] = (uint8_t)(v >
 /* a synthetic template (no CD files needed): a circuit header, one model node and TSEGS terrain strips */
 /* each side's steps across after the road's edge, 1/128 m: 5 m each, or as uneven as the CD's (5, 5, 52, 10 m) */
 static const int EVEN_STEPS[4] = { 640, 640, 640, 640 }, CD_STEPS[4] = { 640, 640, 6656, 1280 };
+static const int LONG_STEPS[4] = { 1024, 2816, 11904, 6016 };   /* 8, 22, 93 and 47 m: a strip that reaches 170 m */
 static const int *steps = EVEN_STEPS;
 
 static uint8_t *template_tri(size_t *size)
@@ -319,6 +320,7 @@ static int cutting(void *context, double x, double z, double near_y, double *y)
 }
 
 /* the most a side's drawn line, from its point `first_k` on, is off `shape` up to `to` m from the road's centre; the template's points stand `spacing` apart */
+static double measured_below = INFINITY;   /* off_the_shape looks only at the rows west of this */
 static double off_the_shape(const int *spacing, TrackGenGround ground, double (*shape)(double), int first_k, int to)
 {
     static TracePoint p[64];
@@ -345,6 +347,7 @@ static double off_the_shape(const int *spacing, TrackGenGround ground, double (*
             for (int side = 0; side < 2; ++side) {
                 const TriPoint *points = side ? segment.rows[row].left : segment.rows[row].right;
                 const int32_t *at = nodes[4 * s + row].position;
+                if (unit(at[0]) >= measured_below) continue;
                 double across = 0, y = segment.rows[row].middle.y / 128.0, x = unit(at[0]), z = unit(at[2]);
                 for (int k = 0; k < 5; ++k) {
                     const double from = across, up = y;
@@ -368,6 +371,47 @@ static void test_points_follow_the_grounds_shape(void)
 {
     const double worst = off_the_shape(CD_STEPS, (TrackGenGround){cutting, NULL}, cutting_height, 2, 35);
     CHECK(worst > 0 && worst < 1.2);
+}
+
+/* a High Stakes bank's section, every 4 m from the road's edge (5 m out): level for 4 m, steep, ever more gently up, and down again far off */
+static double foot_height(double d)
+{
+    static const double H[] = { 0, 0.3, 5.3, 8.3, 11.2, 13.6, 15.1, 16.4, 17.5, 18.2, 18.9, 19.0, 19.2, 19.4, 19.6, 19.9, 20.1, 20.4, 20.7, 21.0 };
+    const double j = fmax(0, d - 5) / 4;
+    if (j >= 19) return fmax(8, 21 - (d - 81) * 0.14);
+    return H[(int)j] + (H[(int)j + 1] - H[(int)j]) * (j - (int)j);
+}
+static int foot(void *context, double x, double z, double near_y, double *y)
+{
+    const double d = from_the_road(context, x, z);
+    (void)near_y;
+    *y = foot_height(d);
+    return d <= 180;
+}
+
+/* what stands at the foot of a bank (a guard rail) is seen only if the ground by the road is not lifted over it to follow the bank farther out better */
+static void test_the_ground_by_the_road_is_not_lifted(void)
+{
+    const double worst = off_the_shape(LONG_STEPS, (TrackGenGround){foot, NULL}, foot_height, 0, 9);
+    CHECK(worst < 0.7);
+}
+
+/* the same bank, standing 24 m farther out along the other half of the ring */
+static int uneven_foot(void *context, double x, double z, double near_y, double *y)
+{
+    const double d = from_the_road(context, x, z);
+    (void)near_y;
+    *y = foot_height(x < 300 ? d : d - 24);
+    return d <= 180;
+}
+
+/* rows are evened out with their neighbours, which must not carry a far bank's wide first step into the rows where the bank is close */
+static void test_a_far_neighbour_does_not_lift_the_ground_by_the_road(void)
+{
+    measured_below = 299;
+    const double worst = off_the_shape(LONG_STEPS, (TrackGenGround){uneven_foot, NULL}, foot_height, 0, 9);
+    measured_below = INFINITY;
+    CHECK(worst < 0.7);
 }
 
 /* a cutting whose bank stands 16 m farther out along one half of the ring than along the other */
@@ -541,6 +585,8 @@ int main(void)
     test_ground_ends_at_a_gap();
     test_laid_over_ground();
     test_points_follow_the_grounds_shape();
+    test_the_ground_by_the_road_is_not_lifted();
+    test_a_far_neighbour_does_not_lift_the_ground_by_the_road();
     test_rows_do_not_twist_apart();
     test_a_walls_two_points_stay_together();
     test_the_shoulder_moves_in_where_the_ground_ends();
