@@ -529,6 +529,30 @@ static void test_the_shoulder_moves_in_where_the_ground_ends(void)
     CHECK(worst > 0 && worst < 1.2);
 }
 
+/* the land falls 10 m past the road's edge, and beside nodes 40 to 42 there is none at all; `context`: the road */
+static int holed_drop(void *context, double x, double z, double near_y, double *y)
+{
+    const Road *road = context;
+    const double d = from_the_road(road, x, z);
+    int nearest = 0;
+    for (int i = 1; i < road->count; ++i)
+        if (hypot(x - unit(road->nodes[i].position[0]), z - unit(road->nodes[i].position[2]))
+            < hypot(x - unit(road->nodes[nearest].position[0]), z - unit(road->nodes[nearest].position[2])))
+            nearest = i;
+    (void)near_y;
+    *y = d < 6 ? 0 : -10;
+    return d < 6 || nearest < 40 || nearest > 42;
+}
+
+static double dropped(double d) { (void)d; return -10; }
+
+/* a few rows beside a hole in the ground hang as the rows around them do, not level with the road between two that drop */
+static void test_a_hole_in_the_ground_is_bridged(void)
+{
+    const double worst = off_the_shape(EVEN_STEPS, (TrackGenGround){holed_drop, NULL}, dropped, 2, 20);
+    CHECK(worst < 0.5);
+}
+
 /* ground near the road at height 12, then none, then another road's hill at 40; `context`: the ring's nodes */
 static int far_hill(void *context, double x, double z, double near_y, double *y)
 {
@@ -590,6 +614,7 @@ int main(void)
     test_rows_do_not_twist_apart();
     test_a_walls_two_points_stay_together();
     test_the_shoulder_moves_in_where_the_ground_ends();
+    test_a_hole_in_the_ground_is_bridged();
     test_square_and_oval_close();
     test_heights_meet();
     test_keys_go_round();

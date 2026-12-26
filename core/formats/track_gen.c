@@ -35,6 +35,7 @@ enum {
 
 #define POINT_UNITS 128.0   /* a row point's step per unit of the node positions */
 #define GROUND_STEP 4.0     /* draping: how often the ground is looked for between two points */
+#define HOLE_ROWS 3         /* draping: so many rows in a row without ground are bridged from the rows around them */
 #define GROUND_MISSES 2     /* this many misses in a row and the ground has ended on that side */
 #define SPACE_STEP 2.0      /* spacing: how far apart the ground's section is looked at */
 #define SPACE_SAMPLES 61    /* ... and how often at most: 120 m beyond the shoulder */
@@ -580,7 +581,7 @@ static int space_strips(uint8_t *terrain, int segments, const TrackGenNode *shap
 }
 
 /* a turned strip's side points beyond the road's edge, moved up or down to stand on the ground where they are; without ground they stay level */
-static void drape_strip(uint8_t *seg, const TrackGenNode *shapes, const TrackGenGround *ground)
+static void drape_strip(uint8_t *seg, const TrackGenNode *shapes, const TrackGenGround *ground, unsigned char (*on_ground)[2])
 {
     for (int row = 0; row < TRI_NODES_PER_SEGMENT; ++row) {
         uint8_t *r = seg + ROW_BASE + ROW_SIZE * row;
@@ -605,8 +606,38 @@ static void drape_strip(uint8_t *seg, const TrackGenNode *shapes, const TrackGen
                 }
                 at[1] += get_i16(point + 2) / POINT_UNITS;
             }
+            on_ground[row][side] = stood;
         }
     }
+}
+
+static uint8_t *side_point(uint8_t *terrain, int row, int side, int i)
+{
+    return terrain + (size_t)(row / TRI_NODES_PER_SEGMENT) * TRI_SEGMENT_SIZE + ROW_BASE + ROW_SIZE * (row % TRI_NODES_PER_SEGMENT)
+           + 6 * (1 + SIDE_POINTS * side + i);
+}
+
+/* a few rows beside a hole in the ground (none of a side's points stood) hang as the rows around them do: level with the road between two rows that
+ * drop, they would show as a blade, and the walls set on them after even higher */
+static void bridge_holes(uint8_t *terrain, int rows, const unsigned char (*on_ground)[2], int ring)
+{
+    for (int side = 0; side < 2; ++side)
+        for (int n = 0; n < rows; ++n) {
+            if (on_ground[n][side]) continue;
+            int back = 1, on = 1;
+            while (back <= HOLE_ROWS && (ring || n - back >= 0) && !on_ground[(n - back + rows) % rows][side]) ++back;
+            while (on <= HOLE_ROWS && (ring || n + on < rows) && !on_ground[(n + on) % rows][side]) ++on;
+            if (back + on - 1 > HOLE_ROWS || (!ring && (n - back < 0 || n + on >= rows))) continue;
+            const double share = (double)back / (back + on);
+            int before = 0, after = 0, has = 0;   /* each row's height at the point, over its road's edge */
+            for (int i = 1; i < SIDE_POINTS; ++i) {
+                before += get_i16(side_point(terrain, (n - back + rows) % rows, side, i) + 2);
+                after += get_i16(side_point(terrain, (n + on) % rows, side, i) + 2);
+                const int to = (int)lround(before + (after - before) * share);
+                put_i16(side_point(terrain, n, side, i) + 2, to - has);
+                has = to;
+            }
+        }
 }
 
 /* the positions along the headings: each node one node length from the one before (the closing node's too, as the CD's) */
@@ -827,8 +858,17 @@ static int generate_nodes(const TrackGenNode *shapes, int count, const uint8_t *
         free(caps); free(header); free(scenery); free(terrain);
         return 0;
     }
+    const int rows = segments * TRI_NODES_PER_SEGMENT;
+    unsigned char (*on_ground)[2] = ground != NULL ? calloc((size_t)rows, sizeof *on_ground) : NULL;
+    if (ground != NULL && on_ground == NULL) {
+        exchange_fail(err, "out of memory");
+        free(caps); free(header); free(scenery); free(terrain);
+        return 0;
+    }
     for (int s = 0; ground != NULL && s < segments; ++s)
-        drape_strip(terrain + (size_t)s * TRI_SEGMENT_SIZE, shapes + s * TRI_NODES_PER_SEGMENT, ground);
+        drape_strip(terrain + (size_t)s * TRI_SEGMENT_SIZE, shapes + s * TRI_NODES_PER_SEGMENT, ground, on_ground + s * TRI_NODES_PER_SEGMENT);
+    if (ground != NULL) bridge_holes(terrain, rows, (const unsigned char (*)[2])on_ground, ring);
+    free(on_ground);
     free(caps);
     memcpy(scenery, parts.scenery, (size_t)tri.scenery_area * TRI_SCENERY_SIZE);
     memset(scenery, 0xff, 4);                             /* the first record ends the list: no placements */
