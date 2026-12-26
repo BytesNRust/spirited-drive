@@ -74,6 +74,11 @@ grep -q '^16	32	48	' "$kit/stage1/reshape.tsv" 2>/dev/null || fail "typed x wrot
 run "$layout,kit-road" || fail "pick: $(tail -5 "$work/log")"
 grep -q '^kit road: from 32 to 32' "$work/log" || fail "the picked point is not the picked node: $(grep '^kit road' "$work/log")"
 run "ui-click:step_Card,patience:10,ui-click:kit_road_repeat" && fail "Repeat is still on the Card step"
+# a move the road cannot take is refused in plain words, by the point
+rm -f "$kit/stage1/reshape.tsv" "$kit/stage1/points.tsv"
+run "$layout,ui-click:kit_point_x,ui-text:400,key:Return,patience:5,status" || fail "typed x past the limit: $(tail -5 "$work/log")"
+grep -q '^status: road: point [0-9]*: the road would ' "$work/log" || fail "the refusal is not in plain words: $(grep '^status' "$work/log")"
+[ ! -f "$kit/stage1/reshape.tsv" ] || fail "the refused move was written"
 
 [ "$failures" = 0 ] || exit 1
 echo ok

@@ -57,6 +57,9 @@ int main(int argc, char **argv)
     char *const before = strdup(list_text(kit));
     CHECK(!kit_reshape_drag(kit, 1, 4, 24, 44, 400.0, 0.0, &history, why, sizeof why));
     CHECK(why[0] != '\0' && strcmp(before, list_text(kit)) == 0);
+    /* said in plain words, by the point: no file name, no node number */
+    CHECK(strncmp(why, "point ", 6) == 0 && strstr(why, "the road would") != NULL);
+    CHECK(strstr(why, "reshape.tsv") == NULL && strstr(why, "node") == NULL);
     CHECK(!kit_reshape_drag(kit, 1, 4, 5, 7, 1.0, 0.0, &history, why, sizeof why));
     free(before);
 
