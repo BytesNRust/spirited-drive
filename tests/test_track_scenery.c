@@ -324,8 +324,32 @@ static void test_a_road_of_more_than_1000_objects(void)
     free(tri);
 }
 
+/* the race draws a row's objects before the nearer rows' ground: one is filed under the row its near end stands over, or they paint over it */
+static void test_an_object_is_filed_at_its_near_end(void)
+{
+    size_t len = 0;
+    int count = 0;
+    uint8_t *tri = straight_tri(&len, &count);
+    Tri t;
+    CHECK_EQ_INT(tri_open(&t, tri, len), TRI_OK);
+    TriNode at, row, next;
+    CHECK_EQ_INT(tri_node(&t, 10, &at), TRI_OK);
+    const double rail[2][3] = { { 8, 0, -7.5 }, { 8, 1, 7.5 } };   /* a rail's piece, its middle at the node */
+    const int node = track_scenery_row(&t, 10, rail, 2);
+    CHECK(node < 10);
+    CHECK_EQ_INT(tri_node(&t, (uint32_t)node, &row), TRI_OK);
+    CHECK_EQ_INT(tri_node(&t, (uint32_t)node + 1, &next), TRI_OK);
+    CHECK((at.position.z - row.position.z) / 65536.0 >= 7.5);
+    CHECK((at.position.z - next.position.z) / 65536.0 < 7.5);   /* the last row behind its end, none further */
+    const double ahead[2][3] = { { -8, 0, 0.5 }, { -8, 1, 7 } };
+    CHECK_EQ_INT(track_scenery_row(&t, 10, ahead, 2), 10);
+    CHECK_EQ_INT(track_scenery_row(&t, 0, rail, 2), 0);   /* no row before the first */
+    free(tri);
+}
+
 int main(void)
 {
+    test_an_object_is_filed_at_its_near_end();
     test_a_road_of_more_than_1000_objects();
     test_a_wide_table_names_its_kinds_in_two_bytes();
     test_a_narrow_table_reads_one_byte();

@@ -468,13 +468,24 @@ static int item_of(const Nfs2Dress *d, const Tri *t, const Nfs2Chosen *c, int pi
         if (fabs(turn) > 90) turn += 180;   /* it faces the drivers */
         if (s->polygon_count > 1) turn = 0;   /* a tree's planes have no front */
     }
+    int node = c->node;
+    if (!billboard && s->vertex_count > 0) {   /* a model's mesh reaches back from its place */
+        double (*points)[3] = malloc((size_t)s->vertex_count * sizeof *points);
+        if (points == NULL) return 0;
+        const double origin[3] = { n.position.x / 65536.0, n.position.y / 65536.0, n.position.z / 65536.0 };
+        for (int v = 0; v < s->vertex_count; ++v)
+            for (int k = 0; k < 3; ++k) points[v][k] = p->position[k] + s->vertices[v][k] - origin[k];
+        node = track_scenery_row(t, c->node, (const double (*)[3])points, s->vertex_count);
+        free(points);
+        if (tri_node(t, (uint32_t)node, &n) != TRI_OK) return 0;
+    }
     TrackFrame frame;
     track_frame_of_node(&n, &frame);
     const int32_t world[3] = { (int32_t)lround(at[0] * 256) - n.position.x / 256, (int32_t)lround(at[1] * 256) - n.position.y / 256,
                                (int32_t)lround(at[2] * 256) - n.position.z / 256 };
     int32_t local[3];
     track_frame_to_local(&frame, world, local);
-    *out = (TrackSceneryItem){ c->node, local[0] / 256.0, local[1] / 256.0, turn, picture, local[2] / 256.0 };
+    *out = (TrackSceneryItem){ node, local[0] / 256.0, local[1] / 256.0, turn, picture, local[2] / 256.0 };
     /* what a record's 16 bits and the writer's limits hold */
     return fabs(out->side_m) <= TRACK_SCENERY_SIDE_MAX_M && fabs(out->height_m) <= TRACK_SCENERY_HEIGHT_MAX_M && fabs(out->along_m) <= TRACK_SCENERY_SIDE_MAX_M;
 }
