@@ -755,6 +755,29 @@ static uint8_t *nfs3_own_sky(const Nfs2Pictures *art, const char *disc, int numb
     return sky;
 }
 
+/* High Stakes' scenery as NFS III's objects are placed: its textures say the picture and the corner the first vertex takes (formats/hs_terrain.h), so a
+ * made-up table of `pictures` x 4 says the corners, and the shapes then wear the picture's own number, as the ground does */
+static int hs_objects(Nfs2Dress *d, const Nfs3Frd *quads, int pictures, ExchangeError *err)
+{
+    Nfs3Frd scenery = *quads;
+    scenery.texture_count = 4 * pictures;
+    scenery.textures = calloc((size_t)scenery.texture_count + 1, sizeof *scenery.textures);
+    if (scenery.textures == NULL) return exchange_fail(err, "out of memory"), 0;
+    for (int i = 0; i < scenery.texture_count; ++i) {
+        static const float CORNER[4][2] = { { 0, 0 }, { 1, 0 }, { 1, 1 }, { 0, 1 } };
+        scenery.textures[i].bitmap = (uint16_t)(i / 4);
+        for (int k = 0; k < 4; ++k) memcpy(&scenery.textures[i].uv[2 * ((i % 4 + k) % 4)], CORNER[k], sizeof CORNER[k]);
+    }
+    const int ok = nfs3_objects(&scenery, &d->objects, err);
+    free(scenery.textures);
+    for (int i = 0; ok && i < d->objects.shape_count; ++i)
+        for (int p = 0; p < d->objects.shapes[i].polygon_count; ++p) {
+            Nfs2Polygon *q = &d->objects.shapes[i].polygons[p];
+            q->texture /= 4, q->back /= 4;
+        }
+    return ok;
+}
+
 Nfs2Dress *hs_dress_new(const char *disc, const char *track, const Nfs3Frd *quads, const Nfs3Surface *surface, const double *start, int *absent, ExchangeError *err)
 {
     *absent = 0;
@@ -767,6 +790,9 @@ Nfs2Dress *hs_dress_new(const char *disc, const char *track, const Nfs3Frd *quad
     int most = 0;
     for (int i = 0; i < quads->quad_count; ++i)
         if (quads->quads[i].texture >= most) most = quads->quads[i].texture + 1;
+    for (int i = 0; i < quads->object_count; ++i)
+        for (int p = 0; p < quads->objects[i].polygon_count; ++p)
+            if (quads->objects[i].polygons[p].texture / 4 >= most) most = quads->objects[i].polygons[p].texture / 4 + 1;
     Nfs2Dress *d = calloc(1, sizeof *d);
     int ok = d != NULL;
     if (!ok) exchange_fail(err, "out of memory");
@@ -780,6 +806,7 @@ Nfs2Dress *hs_dress_new(const char *disc, const char *track, const Nfs3Frd *quad
     }
     ok = ok && nfs2_pictures_open(&d->art, qfs, size, err);
     if (ok) hs_picture_places(&d->art, d->numbers, most);
+    ok = ok && hs_objects(d, quads, most, err);
     free(qfs);
     if (!ok) nfs2_dress_free(d), d = NULL;
     return d;
