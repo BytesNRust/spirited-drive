@@ -6,6 +6,8 @@
 #include "game/sys/data_path.h"
 #include "game/sys/mod_set.h"
 #include "game/sys/port_log.h"
+#include "game/sys/port_profile.h"
+#include "game/sys/port_settings.h"
 
 #include <stdio.h>
 
@@ -46,6 +48,7 @@ static int read_for(int car, CarPopup *out)
 
 const CarPopup *car_popup_of(int car)
 {
+    if (!car_registry_is_added(car) && port_settings_load().profile != PROFILE_RESTOMOD) return NULL;   /* the CD's car looks as the CD's in Stock and Restored */
     const uint32_t generation = mod_set_generation();
     const int i = (int)((unsigned)car % CACHED);
     if (!cache[i].have || cache[i].car != car || cache[i].generation != generation) {
