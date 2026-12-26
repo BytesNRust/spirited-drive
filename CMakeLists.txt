@@ -2033,6 +2033,7 @@ if(NOT EMSCRIPTEN)
         add_test(NAME editor_library_dblclick COMMAND sh ${CMAKE_SOURCE_DIR}/tests/editor_library_dblclick.sh $<TARGET_FILE:tnfs-track-editor>)   # a double click on a project opens it
         add_test(NAME editor_library_slow COMMAND sh ${CMAKE_SOURCE_DIR}/tests/editor_library_slow.sh $<TARGET_FILE:tnfs-track-editor>)   # the start screen draws while the workspace is still being read
         add_test(NAME editor_library_open_slow COMMAND sh ${CMAKE_SOURCE_DIR}/tests/editor_library_open_slow.sh $<TARGET_FILE:tnfs-track-editor> $<TARGET_FILE:make_fake_tri>)   # Open from the library: off the window's thread, a waiting modal
+        add_test(NAME editor_own_track_build_slow COMMAND sh ${CMAKE_SOURCE_DIR}/tests/editor_own_track_build_slow.sh $<TARGET_FILE:tnfs-track-editor>)   # an own track's Zip builds it off the window's thread
         add_test(NAME editor_main_screen COMMAND sh ${CMAKE_SOURCE_DIR}/tests/editor_main_screen.sh $<TARGET_FILE:tnfs-track-editor>)   # the start screen: left column, cards or list, Continue
         add_test(NAME editor_start_menu COMMAND sh ${CMAKE_SOURCE_DIR}/tests/editor_start_menu.sh $<TARGET_FILE:tnfs-track-editor>)   # a start with no project shows the main menu, never the last project
         add_test(NAME editor_animated_panels COMMAND sh ${CMAKE_SOURCE_DIR}/tests/editor_animated_panels.sh ${CMAKE_SOURCE_DIR})   # a panel drawn from the clock is named in app_animating

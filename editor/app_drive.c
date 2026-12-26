@@ -30,7 +30,8 @@ static int road_drivable(App *a)
     return 1;
 }
 
-static void test_drive_again(App *a) { (void)app_test_drive(a); }   // a whole track is built in a thread first
+static void test_drive_again(App *a) { (void)app_test_drive(a); }   // the track is built in a thread first
+static void drive_here_again(App *a) { (void)app_track_drive_here(a); }
 
 /* what every drive of the open track asks before the build */
 static int drive_checks(App *a)
@@ -57,10 +58,8 @@ int app_test_drive(App *a)
     if (!drive_checks(a)) return 0;
     const int whole = a->kind == APP_KIND_KIT;
     const char *const id = whole ? a->kit_info.id : a->project.id;
-    if (whole) {
-        const int b = app_build_async(a, test_drive_again);
-        if (b != APP_BUILT) return b == APP_BUILD_STARTED;
-    } else if (!app_build(a)) return 0;
+    const int b = app_build_async(a, test_drive_again);
+    if (b != APP_BUILT) return b == APP_BUILD_STARTED;
     if (!car_race_start_drive(&a->race, a->game, a->export_src.cd, a->zip, id, car_race_menu_car(a->drive_pick), &a->race_look, why, sizeof why)) {
         snprintf(a->status, sizeof a->status, "drive: %s", why);
         return 0;
@@ -73,7 +72,9 @@ int app_track_drive_here(App *a)
 {
     char why[APP_MSG];
     if (a->kind != APP_KIND_TRACK) return snprintf(a->status, sizeof a->status, "drive: open a track first"), 0;
-    if (!drive_checks(a) || !app_build(a)) return 0;
+    if (!drive_checks(a)) return 0;
+    const int b = app_build_async(a, drive_here_again);
+    if (b != APP_BUILT) return b == APP_BUILD_STARTED;
     app_sync_selection(a);
     if (a->node < 0) return snprintf(a->status, sizeof a->status, "drive: select a point of the road first"), 0;
     DrivePieces p = { 0 };
@@ -190,7 +191,9 @@ static int own_zip(App *a, int kind, const char *name, char *zip, size_t zip_cap
     if (!own_dir(a, kind, name, dir, sizeof dir)) return snprintf(a->status, sizeof a->status, "drive: no workspace holds %s", name), 0;
     if (kind == WORKSPACE_KIND_TRACK && a->kind == APP_KIND_TRACK && strcmp(dir, a->dir) == 0) {   /* the open track: as it is now */
         app_recompute(a);
-        if (!road_drivable(a) || !app_build(a)) return 0;
+        if (!road_drivable(a)) return 0;
+        const int b = app_build_async(a, drive_again);
+        if (b != APP_BUILT) return b == APP_BUILD_STARTED ? -1 : 0;   /* -1: then the drive */
         snprintf(zip, zip_cap, "%s", a->zip), snprintf(id, id_cap, "%s", a->project.id);
         return car_race_piece_id_ok(id) ? 1 : (snprintf(a->status, sizeof a->status, "drive: the id %s has more than letters, digits, - and _", id), 0);
     }

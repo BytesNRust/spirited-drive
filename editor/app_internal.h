@@ -6,6 +6,9 @@
 
 /* 1 when a track project is open: the track's actions say so when it is not */
 int app_track_open(App *a);
+
+/* an own track's build ended with `zip`: it is the project's zip now, and the status says it */
+void app_track_built(App *a, const char *zip);
 /* the package car build writes: build/<id>.zip */
 int app_car_zip_path(const App *a, char *out, size_t cap);
 /* Build on a kit: car build's work, in a thread */

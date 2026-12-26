@@ -1,8 +1,10 @@
-/* The build that Install, Drive, Live view and the A/B pair need of a whole or an imported track (app.h): made in a thread, so the window goes on drawing, and what asked for it goes on
- * once it has ended. A car has its own job (car_build_job.h); an own track builds as before. */
+/* The build that Zip, Install, Drive, Live view and the A/B pair need of an own, a whole or an imported track (app.h): made in a thread, so the window goes on drawing, and what asked
+ * for it goes on once it has ended. A car has its own job (car_build_job.h). */
 #include "app.h"
+#include "app_internal.h"
 
 #include "aw6_import.h"
+#include "build.h"
 
 #include <stdio.h>
 #include <unistd.h>
@@ -14,13 +16,15 @@ static void build_work(void *arg)
     app_job_slow();
     a->build_why[0] = '\0';
     a->build_masks = 0;
-    a->build_ok = a->kind == APP_KIND_KIT ? app_kit_make(a->dir, &a->build_masks, a->build_why, sizeof a->build_why)
-                                          : aw6_project_build(a->dir, zip, sizeof zip, a->build_why, sizeof a->build_why);
+    if (a->kind == APP_KIND_TRACK) a->build_ok = build_project(a->dir, &a->project, &a->trace, a->build_zip, sizeof a->build_zip, a->build_why, sizeof a->build_why);
+    else if (a->kind == APP_KIND_KIT) a->build_ok = app_kit_make(a->dir, &a->build_masks, a->build_why, sizeof a->build_why);
+    else a->build_ok = aw6_project_build(a->dir, zip, sizeof zip, a->build_why, sizeof a->build_why);
 }
 
 int app_build_async(App *a, void (*again)(App *a))
 {
-    if (a->kind != APP_KIND_KIT && a->kind != APP_KIND_IMPORT) return app_build(a) ? APP_BUILT : APP_BUILD_FAILED;
+    const int own = a->kind == APP_KIND_TRACK && app_track_open(a);
+    if (!own && a->kind != APP_KIND_KIT && a->kind != APP_KIND_IMPORT) return app_build(a) ? APP_BUILT : APP_BUILD_FAILED;
     if (a->build_fresh) return APP_BUILT;
     if (!app_build_ready(a)) return APP_BUILD_FAILED;
     if (a->kind == APP_KIND_IMPORT && a->aw6_edited && !app_import_save(a)) return APP_BUILD_FAILED;   /* the package holds the card as the panel shows it */
@@ -48,7 +52,8 @@ int app_build_poll(App *a)
     if (a->kind == APP_KIND_KIT) {
         if (a->build_masks > 0) a->tmasks_loaded = 0;   /* the panel reads the masks again */
         app_kit_built(a);
-    } else app_import_built(a);
+    } else if (a->kind == APP_KIND_IMPORT) app_import_built(a);
+    else app_track_built(a, a->build_zip);
     a->build_fresh = 1;
     again(a);
     a->build_fresh = 0;

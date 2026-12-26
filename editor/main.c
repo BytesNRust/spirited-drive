@@ -146,6 +146,7 @@ static int test_drive(App *a, const Options *o)
     if (o->race_scale != 0) a->race_look.scale = o->race_scale;
         if (o->race_weather != 0) a->race_look.weather = o->race_weather - 1;
     int made = app_test_drive(a);
+    if (made && a->build_again != NULL) made = app_build_wait(a) && car_race_busy(&a->race);
     for (int i = 0; made && car_race_installing(&a->race) && i < TEST_DRIVE_WAIT_MS / 20 && app_race_poll(a); ++i) SDL_Delay(20);   /* the install first, */
     for (int i = 0; made && i < TEST_DRIVE_WAIT_MS / 20 && a->race.piece_track == 0 && app_race_poll(a); ++i) SDL_Delay(20);   /* then the game's line */
     if (made) {
