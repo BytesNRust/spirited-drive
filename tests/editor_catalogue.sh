@@ -31,13 +31,14 @@ out=$(run --frames 30 "$track" --steps "$fill,ui-click:catalogue_send,$open,stat
 echo "$out" | grep -q 'save your changes first' && fail "the track is unsaved right after sending: $out"
 
 # a slow network: the window goes on drawing while the catalogue's address is asked, says so, and then sends
-out=$(TNFS_JOB_SLOW_MS=4000 run --frames 30 "$track" --steps "$open,ui-click:catalogue_send,ui-hover:catalogue_asking,0.5,patience:60,status" 2>&1) || fail "Slow network: $out"
+# (the asking is held until job-release: what is done meanwhile does not depend on how fast the machine draws)
+out=$(TNFS_JOB_SLOW_MS=held run --frames 30 "$track" --steps "$open,ui-click:catalogue_send,ui-hover:catalogue_asking,0.5,job-release,status" 2>&1) || fail "Slow network: $out"
 echo "$out" | grep -qF "${form}track%5D" || fail "slow network: no form address: $out"
 # Cancel while it is asked: nothing is sent
-out=$(TNFS_JOB_SLOW_MS=4000 run --frames 30 "$track" --steps "$open,ui-click:catalogue_send,ui-click:catalogue_cancel,poll-wait:6,status" 2>&1) || fail "Cancel while asking: $out"
+out=$(TNFS_JOB_SLOW_MS=held run --frames 30 "$track" --steps "$open,ui-click:catalogue_send,ui-click:catalogue_cancel,job-release,poll-wait:2,status" 2>&1) || fail "Cancel while asking: $out"
 echo "$out" | grep -q '^open-url:' && fail "a form was opened after Cancel: $out"
 # Cancel, and the dialog opened again before the answer: nothing is sent until Send is pressed again
-out=$(TNFS_JOB_SLOW_MS=4000 run --frames 30 "$track" --steps "$open,ui-click:catalogue_send,ui-click:catalogue_cancel,$open,poll-wait:6,status" 2>&1) || fail "Reopen after Cancel: $out"
+out=$(TNFS_JOB_SLOW_MS=held run --frames 30 "$track" --steps "$open,ui-click:catalogue_send,ui-click:catalogue_cancel,$open,job-release,poll-wait:2,status" 2>&1) || fail "Reopen after Cancel: $out"
 echo "$out" | grep -q '^open-url:' && fail "a form was opened by reopening after Cancel: $out"
 
 # with no address for the catalogue, Studio says so and sends nothing: no form, the card as it was

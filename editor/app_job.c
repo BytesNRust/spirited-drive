@@ -1,14 +1,29 @@
 /* See app_job.h. */
 #include "app_job.h"
 
+#include <SDL3/SDL_atomic.h>
 #include <SDL3/SDL_timer.h>
 #include <stddef.h>
 #include <stdlib.h>
+#include <string.h>
+
+static SDL_AtomicInt released;
+
+void app_job_release(void)
+{
+    SDL_SetAtomicInt(&released, 1);
+}
 
 void app_job_slow(void)
 {
+    enum { HELD_MS = 10, HELD_MOST = 60000 / HELD_MS };   /* a run that fails before its job-release still ends */
     const char *const ms = getenv("TNFS_JOB_SLOW_MS");
-    if (ms != NULL) SDL_Delay((Uint32)atoi(ms));
+    if (ms == NULL) return;
+    if (strcmp(ms, "held") != 0) {
+        SDL_Delay((Uint32)atoi(ms));
+        return;
+    }
+    for (int i = 0; i < HELD_MOST && !SDL_GetAtomicInt(&released); i++) SDL_Delay(HELD_MS);
 }
 
 static void *run(void *p)

@@ -27,8 +27,10 @@ int app_job_running(AppJob *job);
 int app_job_running_after(AppJob *job, int ms);
 /* waits for a running one to end */
 void app_job_wait(AppJob *job);
-/* a test's slow disk (TNFS_JOB_SLOW_MS): what a long step calls, so a test sees the window go on drawing meanwhile */
+/* a test's slow disk (TNFS_JOB_SLOW_MS): what a long step calls, so a test sees the window go on drawing meanwhile. "held" instead of milliseconds: it waits for
+ * app_job_release (--steps job-release), so what a test does meanwhile does not depend on how fast the machine draws */
 void app_job_slow(void);
+void app_job_release(void);
 
 #ifdef __cplusplus
 }
