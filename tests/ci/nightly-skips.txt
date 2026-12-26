@@ -89,3 +89,6 @@ macos-checks dash_box_originals
 # the car page's dash view shortcuts drive the game with the CD's files: editor_dash_drive exits 77 without original/
 linux-checks editor_dash_drive
 macos-checks editor_dash_drive
+# drawn pop-up headlights are tried on the CD's TSupra: car_popup_of exits 77 without original/
+linux-checks car_popup_of
+macos-checks car_popup_of
