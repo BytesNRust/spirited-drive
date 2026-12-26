@@ -1,7 +1,8 @@
 #define _POSIX_C_SOURCE 200809L
 #define _DARWIN_C_SOURCE
 #define _DEFAULT_SOURCE
-/* A car tweak carries the card's exhaust pipes: car_pipes/<STEM>.txt, listed by Status and written into the game repo's data/ by Apply. */
+/* A car tweak carries the card's exhaust pipes and drawn pop-up headlights: car_pipes/<STEM>.txt and car_popup/<STEM>.txt, listed by Status and written into the game repo's
+ * data/ by Apply. */
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -43,7 +44,8 @@ int main(void)
     car.folder = "TSupra", car.file = "TSUPRA", car.label = "Supra", car.kind = EXPORT_DRIVABLE, car.model = 5;
     char dir[512], masks[512], repo[512], why[300] = "";
     path_of(dir, sizeof dir, "tweak"), path_of(masks, sizeof masks, "masks"), path_of(repo, sizeof repo, "repo/data");
-    CHECK(tweak_make_car(dir, &car, masks, NULL, masks, NULL, 0, "-0.5,0.2,0.6;0.5,0.2,0.6", why, sizeof why), "make: %s", why);
+    CHECK(tweak_make_car(dir, &car, masks, NULL, masks, NULL, 0, "-0.5,0.2,0.6;0.5,0.2,0.6", "30,0;4-5", why, sizeof why), "make: %s", why);
+    CHECK(text_is("tweak/car_popup/TSupra.txt", "popup=30,0;4-5\n"), "the tweak carries the lids");
     CHECK(text_is("tweak/car_pipes/TSupra.txt", "pipes=-0.5,0.2,0.6;0.5,0.2,0.6\n"), "the tweak carries the pipes");
     char report[300] = "";
     CHECK(tweak_check(dir, report, sizeof report), "check: %s", report);
@@ -53,12 +55,21 @@ int main(void)
     int listed = 0;
     for (int i = 0; i < st.count; ++i) listed += st.item[i].state == TWEAK_CHANGED && strcmp(st.item[i].file, "car_pipes/TSupra.txt") == 0;
     CHECK(listed == 1, "status lists the pipes as changed (%d)", listed);
+    int lids = 0;
+    for (int i = 0; i < st.count; ++i) lids += st.item[i].state == TWEAK_NEW && strcmp(st.item[i].file, "car_popup/TSupra.txt") == 0;
+    CHECK(lids == 1, "status lists the lids as new: the repo has no folder for them yet (%d)", lids);
 
     TweakApplied done;
     CHECK(tweak_apply_skipping(dir, repo, &done, why, sizeof why), "apply: %s", why);
     CHECK(text_is("repo/data/car_pipes/TSupra.txt", "pipes=-0.5,0.2,0.6;0.5,0.2,0.6\n"), "the repo has the tweak's pipes");
+    CHECK(text_is("repo/data/car_popup/TSupra.txt", "popup=30,0;4-5\n"), "the repo has the tweak's lids");
+    CHECK(done.pipes == 1 && done.popup == 1, "apply says both (%d %d)", done.pipes, done.popup);
+    char value[400] = "";
+    path_of(path, sizeof path, "repo/data/car_popup/TSupra.txt");
+    CHECK(tweak_popup_read(path, value, sizeof value) && strcmp(value, "30,0;4-5") == 0, "the lids read back (%s)", value);
 
-    CHECK(tweak_make_car(dir, &car, masks, NULL, masks, NULL, 0, "", why, sizeof why), "make again: %s", why);
+    CHECK(tweak_make_car(dir, &car, masks, NULL, masks, NULL, 0, "", "", why, sizeof why), "make again: %s", why);
+    CHECK(!text_is("tweak/car_popup/TSupra.txt", "popup="), "no lids on the card, none in the tweak");
     CHECK(!text_is("tweak/car_pipes/TSupra.txt", "pipes="), "no pipes on the card, none in the tweak");
 
     if (g_fail == 0) puts("tweak pipes: ok");

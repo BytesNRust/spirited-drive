@@ -2,6 +2,8 @@
 
 extern "C" {
 #include "app_car.h"
+#include "car_race.h"
+#include "tweak.h"
 }
 #include "help_marker.h"
 #include "ui_probe.h"
@@ -14,13 +16,29 @@ static int shown_frame = -2;   // the last frame the rows were drawn: the clicks
 static int angle = 30, hinge;  // of a car with no face marked yet: the card holds them with its faces
 static char why[200];          // why the card's lids cannot be drawn
 
-// a car with a card of its own; an exported original is edited as a tweak, which does not carry the lids
-static bool has_popup(const App *a) { return !a->car.masks_only && !app_car_is_original(a); }
+// a car with a card; a traffic or police car has only its masks
+static bool has_popup(const App *a) { return !a->car.masks_only; }
 
-static CarPopup card_popup(const App *a)
+// the lids the game draws on the open car: its card's, else, for one of the game's own cars, the game's car_popup file (read when the path changes or `again`), else ""
+static const char *shown_value(const App *a, bool again)
+{
+    static char read[APP_PATH + 64], game[CAR_POPUP_TEXT_MAX];
+    if (a->edit.now.value[CE_POPUP][0] != '\0') return a->edit.now.value[CE_POPUP];
+    const ExportCar *own = app_car_is_original(a) ? car_race_original_of(&a->car) : nullptr;
+    if (own == nullptr) return "";
+    char path[APP_PATH + 64];
+    snprintf(path, sizeof path, "%s/car_popup/%s.txt", a->export_src.data, own->folder);
+    if (again || strcmp(path, read) != 0) {
+        snprintf(read, sizeof read, "%s", path);
+        if (!tweak_popup_read(path, game, sizeof game)) game[0] = '\0';
+    }
+    return game;
+}
+
+static CarPopup shown_popup(const App *a, bool again)
 {
     CarPopup popup = {};
-    if (!car_popup_parse(a->edit.now.value[CE_POPUP], &popup)) popup.angle = angle, popup.hinge = hinge;
+    if (!car_popup_parse(shown_value(a, again), &popup)) popup.angle = angle, popup.hinge = hinge;
     return popup;
 }
 
@@ -41,10 +59,11 @@ void popup_toggle(App *a)
 void popup_section(App *a)
 {
     if (!shown || !has_popup(a)) return;
+    const bool opened = ImGui::GetFrameCount() - shown_frame > 1;
     shown_frame = ImGui::GetFrameCount();
     help_marker("Lids that rise with the headlights, drawn on a car that has none: click the faces of each lid on the car (again to take one off).\n"
                 "Angle: how far they open. Hinge: from the lid's rear edge (0) to its front edge (100). Only the look: the car drives the same.");
-    CarPopup popup = card_popup(a);
+    CarPopup popup = shown_popup(a, opened);
     ImGui::AlignTextToFramePadding();
     ImGui::Text("%d face%s", popup.count, popup.count == 1 ? "" : "s");
     ImGui::SameLine();
@@ -71,7 +90,7 @@ void popup_section(App *a)
 bool popup_apply(const App *a, ModelScene *scene)
 {
     CarPopup popup;
-    const bool drawn = has_popup(a) && car_popup_parse(a->edit.now.value[CE_POPUP], &popup);
+    const bool drawn = has_popup(a) && car_popup_parse(shown_value(a, false), &popup);
     if (!drawn) why[0] = '\0';
     const int made = model_scene_popup(scene, drawn ? &popup : nullptr, why, sizeof why);
     if (made > 0) why[0] = '\0';
@@ -81,7 +100,7 @@ bool popup_apply(const App *a, ModelScene *scene)
 void popup_picture(App *a, const ModelScene *scene, int w, int h, ImVec2 from, ImVec2 to, bool clicked)
 {
     if (ImGui::GetFrameCount() != shown_frame || !has_popup(a) || to.x <= from.x || to.y <= from.y) return;
-    CarPopup popup = card_popup(a);
+    CarPopup popup = shown_popup(a, false);
     if (clicked) {
         const ImVec2 mouse = ImGui::GetIO().MousePos;
         const int face = model_scene_pick(scene, static_cast<int>((mouse.x - from.x) * static_cast<float>(w) / (to.x - from.x)),

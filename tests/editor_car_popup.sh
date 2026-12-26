@@ -1,6 +1,6 @@
 #!/bin/sh
 # Pop-up headlights drawn on a kit car, headless: a face marked by clicking the car in the Model window, unmarked by clicking it again, marked, saved into the card's
-# popup= line, and taken off with Clear; a car made as a clone of one of the game's takes the same steps. Needs the player's game files (original/): skipped without them.
+# popup= line, and taken off with Clear; one of the game's own cars' go by its tweak into data/car_popup/. Needs the player's game files (original/): skipped without them.
 # usage: editor_car_popup.sh EDITOR REPO
 . "$(dirname "$0")/editor_headless_common.sh"
 repo=$2
@@ -30,5 +30,24 @@ out=$(run "$kit" --steps "$open,ui-click:model_picture,ui-click:popup_up,save") 
 
 out=$(run "$kit" --steps "$open,ui-click:popup_clear,save") || fail "Clear: $out"
 [ -z "$(popup)" ] || fail "Clear left the line: '$(popup)'"
+
+# one of the game's own cars: the tweak carries its lids, Copy to game repo writes them into data/car_popup/, and another export of the car shows them
+mkdir -p "$work/repo/core/formats" "$work/own" "$work/again"
+cp -R "$repo/data" "$work/repo/data" && cp "$repo/core/formats/car_paint.c" "$work/repo/core/formats/" || { fail "a copy of the repo"; exit "$failures"; }
+data="$work/repo/data"
+rm -rf "${data:?}/car_popup"
+orun() { "$editor" --workspace "$ws" --user "$work/u" --cd "$repo/original" --port-data "$data" --window 1440x900 --frames 10 "$@" 2>&1; }
+out=$("$editor" --export-car TSupra --into "$work/own" --cd "$repo/original" --port-data "$data" --frames 1 --user "$work/u" 2>&1) || fail "Export original car: $out"
+own="$work/own/$(ls "$work/own" | head -n 1)"
+out=$(orun "$own" --steps "$open,ui-click:model_picture,save,tweak-make,status,repo-ask,print-publish,repo-copy,status") || fail "the original's lids: $out"
+want=$(sed -n 's/^popup=//p' "$own/mod.ini")
+[ -n "$want" ] || fail "the click marked nothing on the original: $out"
+grep -qx "popup=$want" "$ws/tweaks/tsupra-tweak/car_popup/TSupra.txt" || fail "the tweak has not the lids: $out"
+case $out in *car_popup/TSupra.txt*) ;; *) fail "Copy's question does not list the lids: $out" ;; esac
+grep -qx "popup=$want" "$data/car_popup/TSupra.txt" || fail "Copy did not write the lids: $out"
+out=$("$editor" --export-car TSupra --into "$work/again" --cd "$repo/original" --port-data "$data" --frames 1 --user "$work/u" 2>&1) || fail "Export again: $out"
+again="$work/again/$(ls "$work/again" | head -n 1)"
+out=$(orun "$again" --steps "$open,ui-click:model_picture,save") || fail "the game's lids on a fresh export: $out"
+[ -z "$(sed -n 's/^popup=//p' "$again/mod.ini")" ] || fail "the fresh export did not show the game's lids (the click added one): '$(sed -n 's/^popup=//p' "$again/mod.ini")' $out"
 
 exit $failures
