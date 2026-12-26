@@ -302,8 +302,8 @@ enum { MAX_LAMP_NODES = 1000, MAX_RULES = 512 };
 /* the nodes of the track's street lamps, every board of street_lamps_for (CY1's posts, TR3's lanterns and bulbs, TR7's truss, TR4's barrels, ...), where the made night's pools go */
 static size_t street_lamp_pool_nodes(const Tri *tri, uint32_t *out)
 {
-    if (!street_lamp_on || tri->descriptor_count == 0 || tri->descriptor_count > 256 || tri->scenery_count == 0) return 0;
-    TriDescriptor descriptors[256];
+    if (!street_lamp_on || tri->descriptor_count == 0 || tri->descriptor_count > TRI_KINDS_MAX || tri->scenery_count == 0) return 0;
+    TriDescriptor descriptors[TRI_KINDS_MAX];
     TriScenery *const scenery = malloc((size_t)tri->scenery_count * sizeof *scenery);   /* sized to the track: MAX_LAMP_NODES is the room for the nodes alone */
     if (scenery == NULL) return 0;
     size_t n = 0;

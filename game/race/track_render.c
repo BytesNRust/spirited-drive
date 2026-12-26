@@ -70,8 +70,9 @@ static void bind_track(TrackRender *r, const Tri *tri, const TrackArt *art)
     const size_t nodes = (size_t)TRI_NODE_CAPACITY * TRACK_BUILD_NODE_SIZE;
     if (tri->size >= NODES_AT + nodes) memcpy(r->nodes, tri->data + NODES_AT, nodes);
     memset(r->descriptors, 0, sizeof r->descriptors);
-    const size_t descs = tri->size - tri->descriptors_offset < sizeof r->descriptors ? tri->size - tri->descriptors_offset
-                                                                                    : sizeof r->descriptors;
+    const uint32_t kinds = tri->descriptor_count < TRI_KINDS_MAX ? tri->descriptor_count : TRI_KINDS_MAX;
+    const size_t table = (size_t)(kinds > TRI_KINDS_NARROW ? kinds : TRI_KINDS_NARROW) * TRI_DESCRIPTOR_SIZE;
+    const size_t descs = tri->size - tri->descriptors_offset < table ? tri->size - tri->descriptors_offset : table;
     memcpy(r->descriptors, tri->data + tri->descriptors_offset, descs);
     const uint32_t count = tri->scenery_count < TRI_SCENERY_MAX ? tri->scenery_count : TRI_SCENERY_MAX;
     memcpy(r->records, tri->data + tri->scenery_offset, (size_t)count * TRI_SCENERY_SIZE);
@@ -83,7 +84,7 @@ static void bind_track(TrackRender *r, const Tri *tri, const TrackArt *art)
     *b = (TrackBuild){ r->cache, r->nodes, r->knocked, circuit ? tri->ring_segments - 1u : 0xFFFFFFFFu, r->world,
                        TRACK_MAX_VERTICES, 0, 0, r->entries, r->object_world, TRACK_MAX_OBJECT_VERTICES,
                        { r->descriptors, r->records, (int32_t)count, 0, 0, 0, 0, 0, -1, 0, circuit,
-                         circuit ? tri->ring_nodes - 1u : 0xFFFFFFFFu, 0 },
+                         circuit ? tri->ring_nodes - 1u : 0xFFFFFFFFu, 0, kinds },
                        0, -1, 0, r->node_light != NULL ? r->light_vertex : NULL, r->node_light, r->node_light != NULL ? r->tunnel_vertex : NULL,
                        r->vertex_node, r->vertex_point };
     r->draw_segments = TRACK_DRAW_SEGMENTS;

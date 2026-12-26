@@ -9,11 +9,13 @@
 #ifndef TNFS_TRACK_OBJECT_WALK_H
 #define TNFS_TRACK_OBJECT_WALK_H
 
+#include "formats/tri.h"
+
 #include <stdint.h>
 
 enum {
     TRACK_WALK_MAX_OBJECTS = 0xB4,  /* 0044a804: more and none is drawn */
-    TRACK_WALK_RECORD_SIZE = 16     /* +0 node (dword), +4 descriptor (byte) */
+    TRACK_WALK_RECORD_SIZE = 16     /* +0 node (dword), +4 descriptor (byte; two on a wide road: tri_record_kind) */
 };
 
 typedef struct {
@@ -31,6 +33,7 @@ typedef struct {
     uint32_t node_mask;       /* 00504208: the ring's nodes - 1 */
     int32_t max_objects;      /* port: the count past which none is drawn; 0 is the original's 0xb4 (the ultra
                                * distance places more: track_render_set_reach) */
+    uint32_t kinds;           /* port: the road's descriptors (tri_record_kind) */
 } TrackObjectWalk;
 
 /* 0044a804 (): a count past 0xb4 (or max_objects) becomes 0; with objects, the walker on

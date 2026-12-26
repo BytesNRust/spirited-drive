@@ -80,14 +80,15 @@ static uint32_t collect(const Tri *tri, uint32_t from, uint32_t to, const TriPiv
     if (tri_node(tri, from, &a) != TRI_OK || tri_node(tri, to, &b) != TRI_OK) return n;
     for (uint32_t i = 0; i < tri->scenery_count && n < MAX_ADDED; i++) {
         const uint8_t *rec = tri->data + tri->scenery_offset + (size_t)i * TRI_SCENERY_SIZE;
-        if (!on_node(tri, i, from) || !is_model(tri, rec[4])) continue;
+        if (!on_node(tri, i, from) || !is_model(tri, tri_record_kind(rec, tri->descriptor_count))) continue;
         int there = 0;
         for (uint32_t k = 0; k < tri->scenery_count; k++)
-            there |= on_node(tri, k, to) && tri->data[tri->scenery_offset + (size_t)k * TRI_SCENERY_SIZE + 4] == rec[4];
-        for (uint32_t k = 0; k < n; k++) there |= list[k].node == to && list[k].record[4] == rec[4];
+            there |= on_node(tri, k, to) && tri_record_kind(tri->data + tri->scenery_offset + (size_t)k * TRI_SCENERY_SIZE, tri->descriptor_count) ==
+                                              tri_record_kind(rec, tri->descriptor_count);
+        for (uint32_t k = 0; k < n; k++) there |= list[k].node == to && tri_record_kind(list[k].record, tri->descriptor_count) == tri_record_kind(rec, tri->descriptor_count);
         if (there) continue;
         TriDescriptor d;
-        const TriPivot *pivot = tri_descriptor(tri, rec[4], &d) == TRI_OK && pivots != NULL && d.resource_id < pivot_count ? &pivots[d.resource_id] : NULL;
+        const TriPivot *pivot = tri_descriptor(tri, tri_record_kind(rec, tri->descriptor_count), &d) == TRI_OK && pivots != NULL && d.model < pivot_count ? &pivots[d.model] : NULL;
         face_copy(rec, &a, &b, pivot, list[n].record);
         list[n++].node = to;
     }

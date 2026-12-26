@@ -44,7 +44,8 @@ void validate_tri(const uint8_t *d, size_t n, const char *name, Report *r)
         report_add(r, "TRI.SCENERY_SLOTS", (int64_t)t.scenery_slots, "%s: scenery_slots %u for %u placements (offset 0x%x)", name, t.scenery_slots, t.scenery_count, 0x16218);
     int bad = 0;
     for (uint32_t i = 0; i < t.scenery_count; ++i) {
-        const uint8_t index = d[t.scenery_offset + (size_t)i * TRI_SCENERY_SIZE + 4];
+        const uint8_t *record = d + t.scenery_offset + (size_t)i * TRI_SCENERY_SIZE;
+        const uint32_t index = t.descriptor_count > TRI_KINDS_NARROW ? record[4] | (uint32_t)record[6] << 8 : record[4];
         if (index >= t.descriptor_count && bad++ < REPORT_LIMIT)
             report_add(r, "TRI.DESCRIPTOR_INDEX", index, "%s: placement %u uses descriptor %u of %u (offset 0x%zx)", name, i, index, t.descriptor_count,
                        t.scenery_offset + (size_t)i * TRI_SCENERY_SIZE + 4);

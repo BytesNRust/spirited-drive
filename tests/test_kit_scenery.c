@@ -4,6 +4,7 @@
 
 #include "fake_tri.h"
 #include "formats/tri.h"
+#include "formats/track_scenery.h"
 #include "formats/resource_exchange.h"
 #include "studio/fsio.h"
 #include "test.h"
@@ -276,8 +277,43 @@ static void outside_change(void)
     kit_road_history_free(&history);
 }
 
+/* a road of more than 256 kinds: the editor places, changes and reads back a kind past 255, through the tables */
+static void a_kind_past_255(void)
+{
+    static KitScenery s;
+    char why[200] = "";
+    make_kit("kit_scenery_wide", 1000);
+    ExchangeError err = { { 0 } };
+    size_t size = 0;
+    uint8_t *tri = fsio_read_file("kit_scenery_wide/base/1/road.tri", &size, &err);
+    CHECK(tri != NULL && track_scenery_room(&tri, &size, 300, &err));
+    CHECK(fsio_write_file("kit_scenery_wide/base/1/road.tri", tri, size, 1, &err));
+    FileSet tables;
+    fileset_init(&tables);
+    CHECK(resource_export(tri, size, "road.tri", NULL, &tables, &err));
+    CHECK(fsio_write_tree("kit_scenery_wide/stage1/road", &tables, 1, &err));
+    fileset_free(&tables);
+    free(tri);
+    CHECK_EQ_INT(kit_scenery_open("kit_scenery_wide", 1, &s, why, sizeof why), 1);
+    CHECK_EQ_INT((int)s.view.descriptor_count, 300);
+    CHECK_EQ_INT(kit_scenery_add(&s, 299, 8.0, 120.0, why, sizeof why), 0);
+    CHECK_EQ_INT(kit_scenery_add(&s, 43, 8.0, 30.0, why, sizeof why), 0);   /* 299's low byte */
+    CHECK_EQ_INT(kit_scenery_save(&s, why, sizeof why), 1);
+    CHECK_EQ_INT(kit_scenery_open("kit_scenery_wide", 1, &s, why, sizeof why), 1);
+    KitSceneryItem it;
+    CHECK(kit_scenery_item(&s, 0, &it));
+    CHECK_EQ_INT(it.descriptor, 43);
+    CHECK(kit_scenery_item(&s, 1, &it));
+    CHECK_EQ_INT(it.descriptor, 299);
+    CHECK_EQ_INT(kit_scenery_set(&s, 1, 260, it.orientation, it.height_m, why, sizeof why), 1);
+    CHECK(kit_scenery_item(&s, 1, &it));
+    CHECK_EQ_INT(it.descriptor, 260);
+    kit_scenery_close(&s);
+}
+
 int main(void)
 {
+    a_kind_past_255();
     outside_change();
     set_and_undo();
     edits_round_trip();

@@ -40,7 +40,7 @@ static void place_object(TrackBuild *b, int32_t node)
     TrackObjectWalk *w = &b->walk;
     const uint8_t *r = w->records + (uint32_t)w->cursor * TRACK_WALK_RECORD_SIZE;
     const uint8_t *n = b->nodes + ((uint32_t)node & w->node_mask) * TRACK_BUILD_NODE_SIZE;
-    const uint8_t *d = w->descriptors + (uint32_t)r[4] * TRACK_WALK_RECORD_SIZE;
+    const uint8_t *d = w->descriptors + tri_record_kind(r, w->kinds) * TRACK_WALK_RECORD_SIZE;
     int32_t pos[3];
     for (int k = 0; k < 3; k++) pos[k] = x_add(rd32(n + 8 + 4 * k), x_shl(rd16(r + 0xa + 2 * k), 8));
     if (d[1] == MODEL) {

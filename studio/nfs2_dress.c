@@ -24,7 +24,7 @@
 
 enum {
     BANKS_MOST = 46, SLOTS_MOST = BANKS_MOST * FAM_LETTERS,   /* banks of 3 ground pictures: with the fences two, the 48 the game reads (TRACK_TEXTURE_IDS) */
-    MODELS_MOST = 256,   /* PIECE.OBJECTS */
+    MODELS_MOST = 1024,  /* PIECE.OBJECTS */
     FENCE_BANK = 10, BANKS_FENCED = BANKS_MOST + 2,   /* the fence byte's slots 0..3 are bank 10's C and bank 11's A, B, C */
     BILLBOARDS_MOST = 24, BILLBOARD_SIDE = 64, TREE_SIDE = 128,
     LINES = 10, PAINTED_MOST = 512, LAID_WIDTH = 128, LAID_HEIGHT = 256, REPEATS_MOST = 8, SAME_TONE = 24,   /* NFS III's lane marks "lin0".."lin9"; the ground's pictures made with them */

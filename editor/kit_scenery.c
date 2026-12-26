@@ -12,7 +12,7 @@
 #include <string.h>
 
 /* a record's fields (tri_exchange.c's scenery table) */
-enum { AT_NODE = 0, AT_DESCRIPTOR = 4, AT_ORIENTATION = 5, AT_FLAGS = 6, FLAG_BYTES = 4, AT_X = 10, AT_Y = 12, AT_Z = 14, OFFSET_PER_M = 256 };
+enum { AT_NODE = 0, AT_ORIENTATION = 5, AT_FLAGS = 6, FLAG_BYTES = 4, AT_X = 10, AT_Y = 12, AT_Z = 14, OFFSET_PER_M = 256 };
 
 static int get16(const uint8_t *p) { return (int16_t)(p[0] | p[1] << 8); }
 static void put16(uint8_t *p, int v) { p[0] = (uint8_t)v, p[1] = (uint8_t)(v >> 8); }
@@ -33,7 +33,7 @@ int kit_scenery_item(const KitScenery *s, int i, KitSceneryItem *out)
     if (i < 0 || i >= s->count) return 0;
     const uint8_t *r = s->record[i];
     double x, y, z;
-    out->node = get_node(r), out->descriptor = r[AT_DESCRIPTOR], out->orientation = r[AT_ORIENTATION];
+    out->node = get_node(r), out->descriptor = (int)tri_record_kind(r, s->view.descriptor_count), out->orientation = r[AT_ORIENTATION];
     node_at(s, out->node, &x, &y, &z);
     out->x = x + get16(r + AT_X) / (double)OFFSET_PER_M, out->z = z + get16(r + AT_Z) / (double)OFFSET_PER_M;
     out->height_m = get16(r + AT_Y) / (double)OFFSET_PER_M;
@@ -101,11 +101,11 @@ int kit_scenery_add(KitScenery *s, int descriptor, double x, double z, char *why
     if (!has_room(s, why, cap)) return -1;
     uint8_t r[TRI_SCENERY_SIZE] = { 0 };
     for (int i = 0; i < s->count; ++i)   /* the way the others of its kind stand, when there is one */
-        if (s->record[i][AT_DESCRIPTOR] == descriptor) {
+        if (tri_record_kind(s->record[i], s->view.descriptor_count) == (uint32_t)descriptor) {
             memcpy(r + AT_ORIENTATION, s->record[i] + AT_ORIENTATION, 1 + FLAG_BYTES);
             break;
         }
-    r[AT_DESCRIPTOR] = (uint8_t)descriptor;
+    tri_record_set_kind(r, s->view.descriptor_count, (uint32_t)descriptor);
     if (!place(s, r, x, z, why, cap)) return -1;
     stand(s, r);
     return insert(s, r);
@@ -147,7 +147,8 @@ int kit_scenery_set(KitScenery *s, int i, int descriptor, int orientation, doubl
         return 0;
     }
     uint8_t *r = s->record[i];
-    r[AT_DESCRIPTOR] = (uint8_t)descriptor, r[AT_ORIENTATION] = (uint8_t)orientation;
+    tri_record_set_kind(r, s->view.descriptor_count, (uint32_t)descriptor);
+    r[AT_ORIENTATION] = (uint8_t)orientation;
     put16(r + AT_Y, (int)lround(height_m * OFFSET_PER_M));
     return 1;
 }

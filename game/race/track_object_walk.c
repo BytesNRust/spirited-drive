@@ -17,7 +17,7 @@ static int32_t record_node(const TrackObjectWalk *w, int32_t index)
 static int32_t record_points(const TrackObjectWalk *w, int32_t index)
 {
     if (index < 0 || index >= w->record_count) return 0;  /* port guard, as record_node */
-    return w->descriptors[(uint32_t)w->records[(uint32_t)index * TRACK_WALK_RECORD_SIZE + 4] * TRACK_WALK_RECORD_SIZE + 1];
+    return w->descriptors[(uint32_t)tri_record_kind(w->records + (uint32_t)index * TRACK_WALK_RECORD_SIZE, w->kinds) * TRACK_WALK_RECORD_SIZE + 1];
 }
 
 static void on_last(TrackObjectWalk *w)

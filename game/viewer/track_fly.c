@@ -112,8 +112,8 @@ static void draw_objects(const RasterTarget *target, const Camera *cam, const Tr
             const TrackObject *o = &t->objects[i];
             if (o->node != node) continue;
             if (o->descriptor.type == TRACK_OBJECT_MODEL) {
-                const uint8_t m = o->descriptor.resource_id;
-                if (t->model_ok[m])   /* a byte: below TRACK_MODELS */ model_draw(&t->models[m], target, cam, o->origin, o->heading);
+                const uint16_t m = o->descriptor.model;
+                if (m < TRACK_MODELS && t->model_ok[m]) model_draw(&t->models[m], target, cam, o->origin, o->heading);
                 continue;
             }
             if (o->corner_count == 0) continue;

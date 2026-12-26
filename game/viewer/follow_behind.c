@@ -105,7 +105,7 @@ static int build_range(const TrackRender *r, int32_t first, int32_t last, int32_
     for (int32_t i = 0; i < w->count && B.run_count < RUN_CAPACITY && w->record_count > 0; i++) {
         const int32_t at = (w->first + i) % w->record_count;
         const uint8_t *record = w->records + (uint32_t)at * TRACK_WALK_RECORD_SIZE;
-        end += w->descriptors[(uint32_t)record[4] * TRACK_WALK_RECORD_SIZE + 1];
+        end += w->descriptors[tri_record_kind(record, w->kinds) * TRACK_WALK_RECORD_SIZE + 1];
         B.run_cursor[B.run_count] = at, B.run_node[B.run_count] = rd32(record), B.run_end[B.run_count++] = end;
         B.run_key[B.run_count - 1] = follow_behind_run_key(B.run_node[B.run_count - 1], first_node, (int32_t)w->node_mask);
     }
