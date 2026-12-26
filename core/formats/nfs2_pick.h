@@ -44,7 +44,8 @@ int nfs2_join(Nfs2Objects *objects, ExchangeError *err);
 int nfs2_split_fences(Nfs2Objects *objects, ExchangeError *err);
 
 /* The race drops a whole model once its own place is behind the car, and paints it with one node: a shape beside the road is cut into stretches of a few
- * nodes, each a shape of its own placed at its far end (`anchor`), its polygons where they stood. Flat pictures and what stands away from the road
+ * nodes (by where each polygon
+ * starts), each a shape of its own placed at its far end (`anchor`), its polygons where they stood. Flat pictures and what stands away from the road
  * stay. 0 with err. */
 int nfs2_stretch(Nfs2Objects *objects, const double (*road)[3], int road_count, ExchangeError *err);
 
