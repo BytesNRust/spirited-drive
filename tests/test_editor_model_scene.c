@@ -1012,10 +1012,11 @@ static void test_drawn_pop_up_lids(void)
     orbit_view(&o, ORBIT_SIDE);
     CHECK(model_scene_render(m, &o, W, H, &up, own));
     const CarPopup popup = { .angle = 45, .hinge = 0, .count = 1, .face = { 4 } }, none = { .angle = 45, .count = 1, .face = { 99 } };
-    CHECK(model_scene_popup(m, &popup, why, sizeof why));
+    CHECK_EQ_INT(model_scene_popup(m, &popup, why, sizeof why), 1);
+    CHECK_EQ_INT(model_scene_popup(m, &popup, why, sizeof why), 0);   /* asked again: nothing to do */
     CHECK(model_scene_render(m, &o, W, H, &up, now));
     CHECK(memcmp(own, now, sizeof own) != 0);
-    CHECK(!model_scene_popup(m, &none, why, sizeof why));   /* a face that is not there: said why, the car stays as it was */
+    CHECK_EQ_INT(model_scene_popup(m, &none, why, sizeof why), -1);   /* a face that is not there: said why, the car stays as it was */
     CHECK(strstr(why, "face 99") != NULL);
     static uint8_t still[4 * W * H];
     CHECK(model_scene_render(m, &o, W, H, &up, still));
@@ -1028,7 +1029,7 @@ static void test_drawn_pop_up_lids(void)
     CHECK_EQ_INT(model_scene_face(m, 4, xy), 4);
     CHECK((xy[0] + xy[2] + xy[4] + xy[6]) / 4 > W / 2 - 20 && (xy[0] + xy[2] + xy[4] + xy[6]) / 4 < W / 2 + 20);
     CHECK_EQ_INT(model_scene_face(m, 6, xy), 0);   /* the box has faces 0 to 5 */
-    CHECK(model_scene_popup(m, NULL, why, sizeof why));
+    CHECK_EQ_INT(model_scene_popup(m, NULL, why, sizeof why), 1);
     orbit_view(&o, ORBIT_SIDE);
     CHECK(model_scene_render(m, &o, W, H, &up, now));
     CHECK(memcmp(own, now, sizeof own) == 0);

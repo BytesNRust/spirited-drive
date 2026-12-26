@@ -40,8 +40,8 @@ const CarPreview *model_scene_preview(const ModelScene *m);
 const uint8_t *model_scene_texels(const ModelScene *m, const char *name, int *w, int *h);
 /* The wheels as the race frame `frame` has them: 0 still, 1 and 2 the slow pair, 3 the fast blur (car_scene_wheels); a scene made again starts at 0. 1 when set. */
 int model_scene_wheels(ModelScene *m, int frame);
-/* The car with the pop-up headlights `popup` draws (formats/car_popup.h), NULL: the car's own mesh. Cheap when nothing changed; night->raised raises them. 0 with the
- * reason in `why`, and the car as it was, when they cannot be drawn. */
+/* The car with the pop-up headlights `popup` draws (formats/car_popup.h), NULL: the car's own mesh. night->raised raises them. 1 when the car changed; 0 when they are the ones last
+ * asked for (nothing to do); -1 with the reason in `why`, and the car as it was, when they cannot be drawn. */
 int model_scene_popup(ModelScene *m, const CarPopup *popup, char *why, size_t why_cap);
 /* the face of the car's own mesh shown at (x, y) of the last picture, -1 none */
 int model_scene_pick(const ModelScene *m, int x, int y);
