@@ -4890,6 +4890,8 @@ if(UNIX AND Python3_FOUND)
     endif()
     add_test(NAME labels_slow_signal COMMAND sh ${CMAKE_SOURCE_DIR}/tests/labels_slow_signal.sh ${CMAKE_CTEST_COMMAND} ${CMAKE_BINARY_DIR} ${CMAKE_SOURCE_DIR} ${TNFS_LISTS_CD})   # no test is both slow and signal (this build's labels); every name in tests/ci's lists is a test
     set_tests_properties(labels_slow_signal PROPERTIES TIMEOUT 60 SKIP_RETURN_CODE 77)
+    add_test(NAME labels_studio COMMAND sh ${CMAKE_SOURCE_DIR}/tests/labels_studio.sh ${CMAKE_CTEST_COMMAND} ${CMAKE_BINARY_DIR})   # the label `studio` marks Studio's tests and no Manager or parity one
+    set_tests_properties(labels_studio PROPERTIES TIMEOUT 60)
     add_test(NAME fetch_pinned COMMAND sh ${CMAKE_SOURCE_DIR}/tests/fetch_pinned.sh ${CMAKE_SOURCE_DIR})   # the release's downloads, checked when they come from a cache
     set_tests_properties(fetch_pinned PROPERTIES TIMEOUT 120)
     add_test(NAME deb_smoke_offline COMMAND sh ${CMAKE_SOURCE_DIR}/tests/deb_smoke_offline.sh ${CMAKE_SOURCE_DIR})   # an unreachable package mirror does not hold a release
@@ -4998,7 +5000,7 @@ endif()
 set(TNFS_STATIC_CHECKS
     readme_wording docs_modding text_binarized_lint car_mask_class_table track_mask_no_marks car_mask_psd masks_status track_mask_psd dash_mask_psd dash_psd_update
     frame_pick free_udp_ports spirited_logo spirited_icon profile_tables profile_tables_sabotage editor_ui_words
-    editor_loose_text editor_headless_gate_log track_groups skip_codes ci_shards ci_flaky cd_data_fetch gate_pictures menu_compare_python local_checks gate_candidate last_green test_pass_rate ${TNFS_GATE_NIGHTLY_TESTS} gate_base_runs ctest_retry_once flaky_issue gate_note_lines labels_slow_signal candidate_plan release_wait fetch_pinned deb_smoke_offline)
+    editor_loose_text editor_headless_gate_log track_groups skip_codes ci_shards ci_flaky cd_data_fetch gate_pictures menu_compare_python local_checks gate_candidate last_green test_pass_rate ${TNFS_GATE_NIGHTLY_TESTS} gate_base_runs ctest_retry_once flaky_issue gate_note_lines labels_slow_signal labels_studio candidate_plan release_wait fetch_pinned deb_smoke_offline)
 set(TNFS_E2E_TESTS
     car_lamps_by_mask_game    editor_headless_track_a
     editor_headless_track_b editor_headless_track_c editor_headless_track_d editor_headless_track_e
@@ -5071,6 +5073,34 @@ set(TNFS_E2E_TESTS
     live_mode_switch_race fullscreen_race drive_keeps_settings
     mods_live_switch_race
     boot_skip_chain_key boot_skip_chain_click)
+# The label `studio`: a test of what only Studio has, which the downloads never contain. A binary whose sources, or a library's it links, are under editor/ or
+# studio/; a script that starts a Studio program and neither the game nor the Manager; and Studio's own static checks. TNFS_GAME_TOO_TESTS would be taken by that
+# rule and are the game's or the Manager's: the Manager's gauge, and the checks that the game and Studio agree (tests/labels_studio.sh)
+set(TNFS_STUDIO_CHECKS editor_ui_words editor_loose_text editor_headless_gate_log)
+set(TNFS_GAME_TOO_TESTS manager_gauge track_light_parity race_look_table)
+function(tnfs_of_studio target out)
+    set(todo "${target}")
+    set(seen "")
+    while(todo)
+        list(POP_FRONT todo t)
+        if(t IN_LIST seen OR NOT TARGET "${t}")
+            continue()
+        endif()
+        list(APPEND seen "${t}")
+        get_target_property(srcs "${t}" SOURCES)
+        foreach(s IN LISTS srcs)
+            if(s MATCHES "^(${CMAKE_SOURCE_DIR}/)?(editor|studio)/")
+                set(${out} ON PARENT_SCOPE)
+                return()
+            endif()
+        endforeach()
+        get_target_property(libs "${t}" LINK_LIBRARIES)
+        if(libs)
+            list(APPEND todo ${libs})
+        endif()
+    endwhile()
+    set(${out} OFF PARENT_SCOPE)
+endfunction()
 get_directory_property(tnfs_all_tests TESTS)
 set(tnfs_unlabeled "")
 foreach(t IN LISTS tnfs_all_tests)
@@ -5138,6 +5168,15 @@ foreach(t IN LISTS tnfs_all_tests)
         endif()
     endif()
     set_property(TEST ${t} APPEND PROPERTY LABELS "${tnfs_layer}" "${tnfs_product}")
+    set(tnfs_studio OFF)
+    if(TARGET "${tnfs_head}")
+        tnfs_of_studio("${tnfs_head}" tnfs_studio)
+    elseif(t IN_LIST TNFS_STUDIO_CHECKS OR (tnfs_text MATCHES "tnfs-track-editor|tnfs-studio" AND NOT tnfs_text MATCHES "tnfs-launcher"))
+        set(tnfs_studio ON)
+    endif()
+    if(tnfs_studio AND NOT tnfs_product MATCHES "^(game|both)$" AND NOT t IN_LIST TNFS_GAME_TOO_TESTS)
+        set_property(TEST ${t} APPEND PROPERTY LABELS studio)
+    endif()
 endforeach()
 if(tnfs_unlabeled)
     list(JOIN tnfs_unlabeled " " tnfs_unlabeled_text)
