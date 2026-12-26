@@ -28,6 +28,25 @@ static int has_face(const CarPopup *p, int face)
     return 0;
 }
 
+/* U0-U1,V0-V1 and, after a ';', NAME,U0,V0,U1,V1 */
+static int box_of(const char **at, CarPopup *p)
+{
+    for (int i = 0; i < 4; i++)
+        if (!number(at, 0, 100, &p->box[i]) || (i < 3 && *(*at)++ != (i == 1 ? ',' : '-'))) return 0;
+    if (p->box[0] >= p->box[1] || p->box[2] >= p->box[3]) return 0;
+    p->has_box = 1;
+    if (**at != ';') return 1;
+    ++*at;
+    *at += strspn(*at, " ");
+    const size_t n = strcspn(*at, ", ");
+    if (n == 0 || n >= sizeof p->lamp_name) return 0;
+    memcpy(p->lamp_name, *at, n);
+    *at += n + strspn(*at + n, " ");
+    for (int i = 0; i < 4; i++)
+        if (*(*at)++ != ',' || !number(at, 0, 255, &p->lamp[i])) return 0;
+    return 1;
+}
+
 int car_popup_parse(const char *value, CarPopup *out)
 {
     CarPopup p = { 0 };
@@ -43,6 +62,10 @@ int car_popup_parse(const char *value, CarPopup *out)
             p.face[p.count++] = (uint16_t)f;
         }
     } while (*at == ',' && at++);
+    if (*at == ';') {
+        at++;
+        if (!box_of(&at, &p)) return 0;
+    }
     if (*at != '\0') return 0;
     *out = p;
     return 1;
@@ -60,7 +83,13 @@ int car_popup_format(const CarPopup *p, char *out, size_t size)
         if (n < 0 || (size_t)n >= size - used) return 0;
         used += (size_t)n;
     }
-    return 1;
+    if (!p->has_box) return 1;
+    n = snprintf(out + used, size - used, ";%d-%d,%d-%d", p->box[0], p->box[1], p->box[2], p->box[3]);
+    if (n < 0 || (size_t)n >= size - used) return 0;
+    used += (size_t)n;
+    if (p->lamp_name[0] == '\0') return 1;
+    n = snprintf(out + used, size - used, ";%s,%d,%d,%d,%d", p->lamp_name, p->lamp[0], p->lamp[1], p->lamp[2], p->lamp[3]);
+    return n >= 0 && (size_t)n < size - used;
 }
 
 int car_popup_file(const char *text, size_t size, CarPopup *out)
@@ -154,6 +183,131 @@ static int room(MeshDesc *m, uint32_t faces, uint32_t n)
     return 1;
 }
 
+static double lerp(double a, double b, double t) { return a + (b - a) * t; }
+
+static MeshVertex rounded(const double p[3]) { return (MeshVertex){ (int32_t)lround(p[0]), (int32_t)lround(p[1]), (int32_t)lround(p[2]) }; }
+
+/* a polygon of `corners` over `source`'s flags, its corners in the order that turns the same side to `out` as `source` turns up (`up`, its normal's y) */
+static void add_face(MeshDesc *m, uint32_t source, int corner_count, const uint32_t *v, const uint32_t *uv, int texture, const double out[3], double up)
+{
+    MeshDescPolygon q = m->polygons[source];
+    MeshVertex w[3];
+    for (int k = 0; k < 3; k++) {
+        const MeshDescPart *part = &m->parts[m->part_count];
+        uint32_t i = 0;
+        while (part->vertices[i] != v[k]) i++;
+        const MeshVertex o = m->vertices[part->first_offset_vertex + i];
+        w[k] = (MeshVertex){ m->vertices[v[k]].x + o.x, m->vertices[v[k]].y + o.y, m->vertices[v[k]].z + o.z };
+    }
+    const double a[3] = { w[1].x - w[0].x, w[1].y - w[0].y, w[1].z - w[0].z }, b[3] = { w[2].x - w[0].x, w[2].y - w[0].y, w[2].z - w[0].z };
+    const double facing = (a[1] * b[2] - a[2] * b[1]) * out[0] + (a[2] * b[0] - a[0] * b[2]) * out[1] + (a[0] * b[1] - a[1] * b[0]) * out[2];
+    const int turn = facing * up < 0;
+    q.flags = (uint8_t)((q.flags & ~7) | corner_count);
+    q.texture = (uint8_t)texture, q.has_uv = 1;
+    q.unknown_3 = source < 255 ? (uint8_t)(source + 1) : 0;
+    for (int k = 0; k < 4; k++) {
+        int from = k < corner_count ? k : corner_count - 1;
+        if (turn && from > 0) from = corner_count - from;
+        q.vertex[k] = v[from], q.uv[k] = uv[from];
+    }
+    join_groups(m, source, m->polygon_count);
+    m->polygons[m->polygon_count++] = q;
+}
+
+/* car_popup_apply when the lid is a box cut in each face: the faces stay, and over each grow out of the box's rear edge the lid, its front with
+ * the lamp and its sides, a closed pod (nothing under it is ever seen). unknown_3 names the face under each (object3d_sort_list draws them right after it). With the lids down every corner lies on that edge: nothing to see. */
+static int cut_apply(MeshDesc *m, const CarPopup *p, ExchangeError *err)
+{
+    enum { TOP = 0, GROUND = 4, EACH = 8 };   /* a face's corners: what, then end (rear, front), then side (inner, outer): what + 2 * end + side */
+    const uint32_t faces = (uint32_t)p->count, count = EACH * faces;
+    for (int i = 0; i < p->count; i++)
+        if (corners(&m->polygons[p->face[i]]) != 4) return exchange_fail(err, "face %d has no four corners to cut a lid in", p->face[i]), 0;
+    MeshDescPart part = { .name = "popup", .count = count };
+    part.vertices = malloc(count * sizeof *part.vertices);
+    if (part.vertices == NULL || !room(m, faces, 4 * faces) || !grow((void **)&m->uvs, m->uv_count, 8 * (size_t)faces, sizeof *m->uvs)) {
+        free(part.vertices);
+        return exchange_fail(err, "out of memory"), 0;
+    }
+    const uint32_t first = m->vertex_count;
+    part.first_offset_vertex = first + count;
+    for (uint32_t i = 0; i < count; i++) part.vertices[i] = first + i;
+    m->vertex_count += 2 * count;
+    m->parts[m->part_count] = part;
+
+    int lamp = -1;
+    for (uint32_t i = 0; p->lamp_name[0] != '\0' && i < m->texture_count; i++)
+        if (strncmp(m->textures[i].name, p->lamp_name, 4) == 0) lamp = (int)i;
+    const double turn = (double)p->angle * 3.14159265358979323846 / 180.0;
+    for (uint32_t f = 0; f < faces; f++) {
+        const uint32_t source = p->face[f];
+        const MeshDescPolygon face = m->polygons[source];
+        /* which corner is which: the two rear ones, then of each two the one nearer the middle first */
+        int at[4] = { 0, 1, 2, 3 };
+        for (int a = 0; a < 3; a++)
+            for (int b = 0; b < 3 - a; b++)
+                if (m->vertices[face.vertex[at[b]]].z > m->vertices[face.vertex[at[b + 1]]].z) { const int t = at[b]; at[b] = at[b + 1], at[b + 1] = t; }
+        for (int e = 0; e < 4; e += 2)
+            if (abs(m->vertices[face.vertex[at[e]]].x) > abs(m->vertices[face.vertex[at[e + 1]]].x)) { const int t = at[e]; at[e] = at[e + 1], at[e + 1] = t; }
+
+        double box[2][2][3], uvs[2][2][2];
+        for (int end = 0; end < 2; end++)
+            for (int side = 0; side < 2; side++) {
+                const double s = p->box[side] / 100.0, t = p->box[2 + end] / 100.0;
+                double c[4][5];
+                for (int k = 0; k < 4; k++) {
+                    const MeshVertex w = m->vertices[face.vertex[at[k]]];
+                    const MeshUv uv = face.has_uv ? m->uvs[face.uv[at[k]]] : (MeshUv){ 0, 0 };
+                    c[k][0] = w.x, c[k][1] = w.y, c[k][2] = w.z, c[k][3] = uv.u, c[k][4] = uv.v;
+                }
+                for (int k = 0; k < 3; k++) box[end][side][k] = lerp(lerp(c[0][k], c[1][k], s), lerp(c[2][k], c[3][k], s), t);
+                for (int k = 0; k < 2; k++) uvs[end][side][k] = lerp(lerp(c[0][3 + k], c[1][3 + k], s), lerp(c[2][3 + k], c[3][3 + k], s), t);
+            }
+
+        const uint32_t mine = first + EACH * f;
+        for (int end = 0; end < 2; end++)
+            for (int side = 0; side < 2; side++) {
+                const double *const rear = box[0][side], *const was = box[end][side];
+                const double hz = lerp(rear[2], box[1][side][2], p->hinge / 100.0), dy = was[1] - rear[1], dz = was[2] - hz;
+                const MeshVertex rest = rounded(rear);
+                const MeshVertex raised = { (int32_t)lround(was[0]), (int32_t)lround(rear[1] + dy * cos(turn) + dz * sin(turn)),
+                                            (int32_t)lround(hz + dz * cos(turn) - dy * sin(turn)) };
+                const MeshVertex ground = rounded(was);
+                const uint32_t top = mine + TOP + (uint32_t)(2 * end + side), ground_at = mine + GROUND + (uint32_t)(2 * end + side);
+                m->vertices[top] = rest, m->vertices[ground_at] = rest;
+                m->vertices[part.first_offset_vertex + (top - first)] = (MeshVertex){ raised.x - rest.x, raised.y - rest.y, raised.z - rest.z };
+                m->vertices[part.first_offset_vertex + (ground_at - first)] = (MeshVertex){ ground.x - rest.x, ground.y - rest.y, ground.z - rest.z };
+            }
+
+        const uint32_t uv0 = m->uv_count;   /* 0..3 the box's (end, side), 4..7 the lamp's (end, side) */
+        for (int end = 0; end < 2; end++)
+            for (int side = 0; side < 2; side++) m->uvs[m->uv_count++] = (MeshUv){ (int)lround(uvs[end][side][0]), (int)lround(uvs[end][side][1]) };
+        for (int end = 0; end < 2; end++)
+            for (int side = 0; side < 2; side++)
+                m->uvs[m->uv_count++] = lamp >= 0 ? (MeshUv){ p->lamp[side ? 2 : 0], p->lamp[end ? 3 : 1] } : m->uvs[uv0 + 2 * (uint32_t)end + (uint32_t)side];
+
+        /* the face's own normal's y: the side of the winding that faces up there */
+        const MeshVertex a0 = m->vertices[face.vertex[0]], a1 = m->vertices[face.vertex[1]], a2 = m->vertices[face.vertex[2]];
+        const double up = ((double)a1.z - a0.z) * ((double)a2.x - a0.x) - ((double)a1.x - a0.x) * ((double)a2.z - a0.z);
+        const double sky[3] = { 0, 1, 0 }, ahead[3] = { 0, 0, 1 };
+        /* corners in a ring: rear inner, rear outer, front outer, front inner */
+        const uint32_t ring[4] = { 0, 1, 3, 2 };
+        uint32_t cv[4], cu[4];
+        for (int k = 0; k < 4; k++) cv[k] = mine + TOP + ring[k], cu[k] = uv0 + ring[k];
+        add_face(m, source, 4, cv, cu, face.texture, sky, up);
+        /* the front, from the raised edge down: (top, inner) (top, outer) (bottom, outer) (bottom, inner) */
+        const uint32_t fv[4] = { mine + TOP + 2, mine + TOP + 3, mine + GROUND + 3, mine + GROUND + 2 }, fu[4] = { uv0 + 4, uv0 + 5, uv0 + 7, uv0 + 6 };
+        add_face(m, source, 4, fv, fu, lamp >= 0 ? lamp : face.texture, ahead, up);
+        for (int side = 0; side < 2; side++) {
+            const uint32_t tv[4] = { mine + GROUND + (uint32_t)side, mine + TOP + 2 + (uint32_t)side, mine + GROUND + 2 + (uint32_t)side },
+                           tu[4] = { uv0 + (uint32_t)side, uv0 + 2 + (uint32_t)side, uv0 + 2 + (uint32_t)side };
+            const double away[3] = { box[0][side][0] > box[0][1 - side][0] ? 1 : -1, 0, 0 };
+            add_face(m, source, 3, tv, tu, face.texture, away, up);
+        }
+    }
+    m->part_count++;
+    return 1;
+}
+
 int car_popup_apply(MeshDesc *m, const CarPopup *p, int dark, int u, int v, ExchangeError *err)
 {
     Lid lid = { .n = 0 };
@@ -167,6 +321,9 @@ int car_popup_apply(MeshDesc *m, const CarPopup *p, int dark, int u, int v, Exch
             if (slot(&lid, q->vertex[k]) == lid.n) lid.vertex[lid.n++] = q->vertex[k];
     }
     if (lid.n == 0) return exchange_fail(err, "no face is marked"), 0;
+    /* some of the CD's cars carry a top byte of their own, which the race does not read; here it is what names the face under a lid (cut_apply) */
+    for (uint32_t i = 0; i < m->polygon_count; i++) m->polygons[i].unknown_3 = 0;
+    if (p->has_box) return cut_apply(m, p, err);
     const uint32_t n = lid.n;
     MeshDescPart part = { .name = "popup", .count = 2 * n };
     part.vertices = malloc(2 * (size_t)n * sizeof *part.vertices);

@@ -1,6 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /* Pop-up headlights drawn on a car that has none (core/formats/car_popup.h): the line that says which faces are the lid, and the mesh it makes of them. */
 #include "formats/car_popup.h"
+#include "raster/object3d.h"
 #include "test.h"
 
 #include <stdlib.h>
@@ -142,10 +143,188 @@ static void a_car_it_cannot_be_done_to_is_left_as_it_was(void)
     mesh_desc_free(&m);
 }
 
+static void a_box_and_a_lamp_follow_the_faces(void)
+{
+    CarPopup p;
+    CHECK(car_popup_parse("30,0;4;20-80,40-90", &p));
+    CHECK(p.has_box && p.box[0] == 20 && p.box[1] == 80 && p.box[2] == 40 && p.box[3] == 90 && p.lamp_name[0] == '\0');
+    CHECK(car_popup_parse("30,0;4;20-80,40-90;frnt,41,20,51,22", &p));
+    CHECK(strcmp(p.lamp_name, "frnt") == 0 && p.lamp[0] == 41 && p.lamp[3] == 22);
+    char text[CAR_POPUP_TEXT_MAX];
+    CHECK(car_popup_format(&p, text, sizeof text));
+    CHECK(strcmp(text, "30,0;4;20-80,40-90;frnt,41,20,51,22") == 0);
+    static const char *const bad[] = { "30,0;4;", "30,0;4;80-20,40-90", "30,0;4;20-101,40-90", "30,0;4;20-80", "30,0;4;20-80,40-90;", "30,0;4;20-80,40-90;frnt,1,2,3",
+                                       "30,0;4;20-80,40-90;toolong,1,2,3,4" };
+    for (size_t i = 0; i < sizeof bad / sizeof bad[0]; i++)
+        CHECK(!car_popup_parse(bad[i], &p));
+}
+
+/* the y of the normal (v1 - v0) x (v2 - v0) of polygon `i`, lids `up`, and its x and z */
+static void normal(const MeshDesc *m, uint32_t i, int up, double n[3])
+{
+    const MeshDescPolygon *q = &m->polygons[i];
+    const MeshVertex a = at(m, q->vertex[0], up), b = at(m, q->vertex[1], up), c = at(m, q->vertex[2], up);
+    const double u[3] = { b.x - a.x, b.y - a.y, b.z - a.z }, w[3] = { c.x - a.x, c.y - a.y, c.z - a.z };
+    n[0] = u[1] * w[2] - u[2] * w[1], n[1] = u[2] * w[0] - u[0] * w[2], n[2] = u[0] * w[1] - u[1] * w[0];
+}
+
+/* a box cut in face 0: the face stays as it is, and a lid, the dark floor, a front with the lamp and two sides grow out of the box's rear edge */
+static void a_box_is_cut_into_its_own_lid(void)
+{
+    MeshDesc m = bonnet();
+    memcpy(m.textures[2].name, "frnt", 4);
+    CarPopup p;
+    CHECK(car_popup_parse("30,0;0;20-80,40-90;frnt,41,20,51,22", &p));
+    ExchangeError err = { { 0 } };
+    CHECK(car_popup_apply(&m, &p, 5, 7, 9, &err));
+    CHECK_EQ_INT(m.polygon_count, 6);   /* a closed pod: nothing under it is ever seen */
+    CHECK_EQ_INT(m.polygons[0].texture, 3);
+    CHECK(m.polygons[0].vertex[0] == 0 && m.polygons[0].vertex[2] == 4);
+    double up_side[3];
+    normal(&m, 0, 0, up_side);
+    int top = 0, front = 0, sides = 0;
+    for (uint32_t i = 2; i < m.polygon_count; i++) {
+        const MeshDescPolygon *q = &m.polygons[i];
+        const int n = q->flags & 7;
+        CHECK_EQ_INT(q->unknown_3, 1);   /* drawn right after face 0, which it stands on */
+        int ymax = 0, ymin = 100000, zmin = 100000, zmax = 0, xmin = 100000, xmax = 0;
+        for (int k = 0; k < n; k++) {
+            const MeshVertex rest = at(&m, q->vertex[k], 0), up = at(&m, q->vertex[k], 1);
+            CHECK_EQ_INT(rest.z, 400);   /* nothing to see with the lids down */
+            CHECK(rest.y == 100 && rest.x >= 100 && rest.x <= 400);
+            ymin = up.y < ymin ? up.y : ymin, ymax = up.y > ymax ? up.y : ymax;
+            zmin = up.z < zmin ? up.z : zmin, zmax = up.z > zmax ? up.z : zmax;
+            xmin = up.x < xmin ? up.x : xmin, xmax = up.x > xmax ? up.x : xmax;
+        }
+        double nm[3], out[3] = { 0, 0, 0 };
+        normal(&m, i, 1, nm);
+        if (n == 3) sides++, out[0] = xmin == 100 ? -1 : 1;
+        else if (zmin == 400) {
+            top++, out[1] = 1;
+            CHECK(ymax == 350 && zmax == 833);
+            CHECK_EQ_INT(q->texture, 3);
+        } else {
+            front++, out[2] = 1;
+            CHECK(ymax == 350 && ymin <= 101);
+            CHECK_EQ_INT(q->texture, 2);
+            CHECK(m.uvs[q->uv[0]].u >= 41 && m.uvs[q->uv[0]].u <= 51 && m.uvs[q->uv[2]].v >= 20 && m.uvs[q->uv[2]].v <= 22);
+        }
+        /* the same side of its winding outwards as the face's up */
+        CHECK((nm[0] * out[0] + nm[1] * out[1] + nm[2] * out[2]) * up_side[1] > 0);
+    }
+    CHECK(top == 1 && front == 1 && sides == 2);
+    mesh_desc_free(&m);
+}
+
+/* the race sorts by the depth of a polygon's first two corners; a cut lid is drawn right after the face it stands on, wherever its own corners are */
+static void a_cut_lid_is_drawn_after_its_face(void)
+{
+    MeshDesc m = bonnet();
+    CarPopup p;
+    CHECK(car_popup_parse("30,0;0;20-80,40-90", &p));
+    ExchangeError err = { { 0 } };
+    CHECK(car_popup_apply(&m, &p, -1, 0, 0, &err));
+    uint8_t *bytes = NULL;
+    size_t size = 0;
+    CHECK(mesh_build(&m, &bytes, &size, &err));
+    Mesh mesh;
+    CHECK(mesh_open(&mesh, &(Chunk){ .kind = CHUNK_KIND_MESH, .data = bytes, .size = size }) == MESH_OK);
+    Object3D obj;
+    CHECK(object3d_create(&obj, &mesh));
+    /* the eye ahead: the face's front edge (vertices 0 and 1) is the nearest thing of all */
+    for (uint32_t v = 0; v < obj.vertex_count; v++) obj.camera[v][2] = 5000;
+    obj.camera[0][2] = obj.camera[1][2] = 10;
+    object3d_sort(&obj);
+    uint32_t face = 0, last_of_lid = 0, first_of_lid = obj.order_count;
+    for (uint32_t i = 0; i < obj.order_count; i++) {
+        if (obj.order[i] == 0) face = i;
+        if (obj.order[i] >= 2) last_of_lid = i, first_of_lid = i < first_of_lid ? i : first_of_lid;
+    }
+    CHECK(first_of_lid > face);
+    CHECK_EQ_INT(last_of_lid, obj.order_count - 1);
+    object3d_free(&obj);
+    free(bytes);
+    mesh_desc_free(&m);
+}
+
+/* the race's sort is not stable: with more polygons to order it would settle the car's own ties another way, and a car with its lids down would not look as before */
+static void lids_leave_the_cars_own_order_alone(void)
+{
+    enum { BASE = 11, FAR = 6 };
+    uint32_t order[2][BASE];
+    for (int lids = 0; lids < 2; lids++) {
+        MeshDesc m = bonnet();
+        MeshDescPolygon *more = realloc(m.polygons, BASE * sizeof *more);
+        CHECK(more != NULL);
+        m.polygons = more;
+        for (uint32_t i = m.polygon_count; i < BASE; i++) m.polygons[i] = m.polygons[i % 2];
+        for (uint32_t i = 0; i < BASE; i++) m.polygons[i].unknown_3 = (uint8_t)(i % 3);   /* some of the CD's own cars have a top byte of their own */
+        m.polygon_count = BASE;
+        ExchangeError err = { { 0 } };
+        CarPopup p;
+        CHECK(car_popup_parse("30,0;0;20-80,40-90", &p));
+        if (lids) CHECK(car_popup_apply(&m, &p, -1, 0, 0, &err));
+        uint8_t *bytes = NULL;
+        size_t size = 0;
+        CHECK(mesh_build(&m, &bytes, &size, &err));
+        Mesh mesh;
+        CHECK(mesh_open(&mesh, &(Chunk){ .kind = CHUNK_KIND_MESH, .data = bytes, .size = size }) == MESH_OK);
+        Object3D obj;
+        CHECK(object3d_create(&obj, &mesh));
+        for (uint32_t v = 0; v < obj.vertex_count; v++) obj.camera[v][2] = 1000;
+        for (int k = 0; k < 2; k++) obj.camera[obj.polygons[1].vertex[k]][2] = FAR * 1000;
+        object3d_sort(&obj);
+        uint32_t n = 0;
+        for (uint32_t i = 0; i < obj.order_count; i++)
+            if (obj.order[i] < BASE && n < BASE) order[lids][n++] = obj.order[i];
+        CHECK_EQ_INT(n, BASE);
+        object3d_free(&obj);
+        free(bytes);
+        mesh_desc_free(&m);
+    }
+    for (int i = 0; i < BASE; i++) CHECK_EQ_INT(order[1][i], order[0][i]);
+}
+
+static void count_one(void *user, uint32_t rgb, const Object3DCorners *c)
+{
+    (void)rgb, (void)c;
+    ++*(int *)user;
+}
+
+/* flat on the rear edge a cut lid's polygons have no area, and the rasterizer would draw each as a line across the car */
+static void a_lid_that_is_down_draws_nothing(void)
+{
+    MeshDesc m = bonnet();
+    m.polygons[0].unknown_1 = m.polygons[1].unknown_1 = 2;   /* drawn when the screen winding is not positive, as a car's faces are: no area passes */
+    CarPopup p;
+    CHECK(car_popup_parse("30,0;0;20-80,40-90", &p));
+    ExchangeError err = { { 0 } };
+    CHECK(car_popup_apply(&m, &p, -1, 0, 0, &err));
+    uint8_t *bytes = NULL;
+    size_t size = 0;
+    CHECK(mesh_build(&m, &bytes, &size, &err));
+    Mesh mesh;
+    CHECK(mesh_open(&mesh, &(Chunk){ .kind = CHUNK_KIND_MESH, .data = bytes, .size = size }) == MESH_OK);
+    Object3D obj;
+    CHECK(object3d_create(&obj, &mesh));
+    int drawn = 0;
+    const Object3DSink sink = { .user = &drawn, .flat = count_one };
+    object3d_draw(&obj, 0, &sink);   /* every corner projects to (0, 0): the two faces and no more */
+    CHECK_EQ_INT(drawn, 2);
+    object3d_free(&obj);
+    free(bytes);
+    mesh_desc_free(&m);
+}
+
 int main(void)
 {
     a_line_is_angle_hinge_and_faces();
     what_is_not_a_line_is_refused();
+    a_box_and_a_lamp_follow_the_faces();
+    a_box_is_cut_into_its_own_lid();
+    a_cut_lid_is_drawn_after_its_face();
+    lids_leave_the_cars_own_order_alone();
+    a_lid_that_is_down_draws_nothing();
     a_file_has_a_popup_line();
     the_marked_face_becomes_a_lid();
     two_lids_share_no_wall_and_the_hinge_moves();
