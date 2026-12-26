@@ -814,6 +814,7 @@ static int hs_objects(Nfs2Dress *d, const Nfs3Frd *quads, int pictures, Exchange
             Nfs2Polygon *q = &d->objects.shapes[i].polygons[p];
             q->texture /= 4, q->back /= 4;
         }
+    if (ok) nfs2_one_sided_twins(&d->objects);
     return ok;
 }
 

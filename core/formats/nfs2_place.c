@@ -156,6 +156,32 @@ static Seen seen_from_road(const Nfs2Node *road, int count, double x, double y, 
     return (Seen){ (x - road[best].at[0]) * road[best].right[0] + (z - road[best].at[2]) * road[best].right[1], y - road[best].at[1] };
 }
 
+/* whether `b` goes round `a`'s four corners the other way */
+static int turned_against(const uint16_t a[4], const uint16_t b[4])
+{
+    for (int j = 0; j < 4; ++j)
+        if (b[j] == a[0]) return b[(j + 3) % 4] == a[1] && b[(j + 2) % 4] == a[2] && b[(j + 1) % 4] == a[3];
+    return 0;
+}
+
+/* one side of a board, its picture turned left for right (a corner's neighbour across is its number's other low bit) */
+static void one_side(Nfs2Polygon *p)
+{
+    if (p->back == NFS2_NO_BACK) return;
+    p->back = NFS2_NO_BACK;
+    if (p->corners != 0) p->corners ^= NFS2_CORNERS(1, 1, 1, 1);
+}
+
+void nfs2_one_sided_twins(Nfs2Objects *objects)
+{
+    for (int s = 0; s < objects->shape_count; ++s) {
+        Nfs2Polygon *p = objects->shapes[s].polygons;
+        for (int i = 0; i < objects->shapes[s].polygon_count; ++i)
+            for (int k = i + 1; k < objects->shapes[s].polygon_count; ++k)
+                if (turned_against(p[i].vertex, p[k].vertex)) one_side(&p[i]), one_side(&p[k]);
+    }
+}
+
 void nfs2_narrow(Nfs2Node *road, int count, double by_m)
 {
     for (int i = 0; i < count; ++i) road[i].left_m -= by_m, road[i].right_m -= by_m;
