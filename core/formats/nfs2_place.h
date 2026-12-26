@@ -32,6 +32,8 @@ typedef struct {
  * for one with a back. 0 with err, and *pair NULL, when no face is left or the object does not fit the game's limits. */
 int nfs2_object_pair(const Nfs2Shape *shape, Nfs2Texture texture, void *context, uint8_t **pair, size_t *len, ExchangeError *err);
 
+/* every node's edges `by_m` nearer its middle, for what may stand just inside them */
+void nfs2_narrow(Nfs2Node *road, int count, double by_m);
 /* 1 when a part of the shape at `position`, lower than a car passes under, is over the road */
 int nfs2_on_road(const Nfs2Shape *shape, const double *position, const Nfs2Node *road, int count);
 

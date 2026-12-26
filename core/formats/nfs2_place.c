@@ -156,6 +156,11 @@ static Seen seen_from_road(const Nfs2Node *road, int count, double x, double y, 
     return (Seen){ (x - road[best].at[0]) * road[best].right[0] + (z - road[best].at[2]) * road[best].right[1], y - road[best].at[1] };
 }
 
+void nfs2_narrow(Nfs2Node *road, int count, double by_m)
+{
+    for (int i = 0; i < count; ++i) road[i].left_m -= by_m, road[i].right_m -= by_m;
+}
+
 int nfs2_on_road(const Nfs2Shape *shape, const double *position, const Nfs2Node *road, int count)
 {
     if (count > 0 && shape->polygon_count > 1 && nfs2_is_billboard(shape)) {   /* a tree: its leaves may hang over the road */

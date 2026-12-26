@@ -147,6 +147,23 @@ static void test_the_road_is_left_clear(void)
     CHECK_EQ_INT(nfs2_on_road(&across, middle, road, 20), 1);   /* no corner on the road, the face across it */
 }
 
+/* High Stakes' lamp posts and signs stand at the road's very edge, a little inside our verge: a narrower road for the question keeps them */
+static void test_the_road_is_narrowed(void)
+{
+    Nfs2Node road[20];
+    for (int i = 0; i < 20; ++i) road[i] = (Nfs2Node){ { 0, 0, 10 * i }, { 1, 0 }, 6, 7 };
+    Nfs2Polygon one[] = { { 1, NFS2_NO_BACK, { 0, 1, 2, 3 }, 0 } };
+    static float pole[4][3] = { { -0.1f, 9, 0 }, { 0.1f, 9, 0 }, { 0.1f, 0, 0 }, { -0.1f, 0, 0 } };
+    const Nfs2Shape post = { pole, one, 4, 1 };
+    const double right[3] = { 6.5, 0, 50 }, left[3] = { -5.5, 0, 50 }, middle[3] = { 0, 0, 50 };
+    CHECK_EQ_INT(nfs2_on_road(&post, right, road, 20), 1);
+    CHECK_EQ_INT(nfs2_on_road(&post, left, road, 20), 1);
+    nfs2_narrow(road, 20, 1);
+    CHECK_EQ_INT(nfs2_on_road(&post, right, road, 20), 0);
+    CHECK_EQ_INT(nfs2_on_road(&post, left, road, 20), 0);
+    CHECK_EQ_INT(nfs2_on_road(&post, middle, road, 20), 1);   /* in the way all the same */
+}
+
 int main(void)
 {
     for (size_t i = 0; i < SIDE * SIDE; ++i) pixels[4 * i] = 200, pixels[4 * i + 3] = 255;
@@ -154,5 +171,6 @@ int main(void)
     test_a_tree_is_on_the_road_only_by_its_trunk();
     test_a_half_tree_is_doubled();
     test_the_road_is_left_clear();
+    test_the_road_is_narrowed();
     return TEST_REPORT();
 }

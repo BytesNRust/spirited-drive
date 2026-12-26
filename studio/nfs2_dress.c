@@ -35,6 +35,7 @@ enum {
 };
 
 #define PI 3.14159265358979323846
+#define HS_KERB_M 2.0      /* High Stakes' posts, signs and bushes stand this far inside the verges as ours are: its own edge line is 4.6 m out */
 #define WALL_REACH_M 2.5   /* how near the fence's place a face of the disc stands to be it */
 
 typedef struct {
@@ -84,6 +85,7 @@ struct Nfs2Dress {
     int number_count;
     Nfs2Pictures art;
     double segment_m, mark_m;   /* the game's segment and the disc's lane mark, along the road */
+    double kerb_m;      /* an object may stand this far inside the verges */
     uint8_t *sky;   /* the track's own horizon, SKY_WIDTH x SKY_HEIGHT RGBA; NULL: the donor's sky stays */
     int (*load)(const Nfs2Pictures *, unsigned, uint32_t *, uint32_t *, uint8_t **, ExchangeError *);   /* a table number's picture */
     Picture *pictures;   /* by the table's index, then each again as the outward side wears it (ground_picture) */
@@ -401,6 +403,7 @@ static int choose_objects(Nfs2Dress *d, const uint8_t *tri, size_t size, Exchang
     }
     if (ok) {
         int kept = 0;
+        nfs2_narrow(road, count, d->kerb_m);
         for (int i = 0; i < d->objects.placement_count; ++i) {
             Nfs2Placement p = d->objects.placements[i];
             for (int k = 0; k < 3; ++k) p.position[k] -= d->start[k];
@@ -834,6 +837,7 @@ Nfs2Dress *hs_dress_new(const char *disc, const char *track, const Nfs3Frd *quad
     if (!ok) exchange_fail(err, "out of memory");
     if (ok) {
         d->quads = quads, d->surface = surface, d->start = start, d->load = nfs2_picture_at;
+        d->kerb_m = HS_KERB_M;
         d->number_count = most;
         d->numbers = malloc(((size_t)most + 1) * sizeof *d->numbers);
         d->pictures = calloc(2 * (size_t)most + 1, sizeof *d->pictures);   /* each again as the outward side wears it */
