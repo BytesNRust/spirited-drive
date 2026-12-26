@@ -230,7 +230,7 @@ static int stage_palette(const FamSource *src, const Terrain *t, uint8_t palette
         for (int v = 0; v < t[i].variants; v++) pics[k++] = variant_picture(&t[i], v);
     for (size_t i = 0; i < src->scenery_count; i++) pics[k++] = src->scenery[i];
     pics[k++] = *src->horizon;
-    const int ok = fam_palette_make_stage(pics, k, palette6);
+    const int ok = fam_palette_make_stage(pics, k, src->seen, src->seen_count, palette6);
     free(pics);
     if (!ok) exchange_fail(err, "out of memory");
     return ok;

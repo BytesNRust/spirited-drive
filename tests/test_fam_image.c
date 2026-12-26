@@ -188,7 +188,7 @@ static void test_small_bright_things_keep_their_colour(void)
         }
     FamPicture p = { W, H, rgba };
     uint8_t pal[FAM_PALETTE_BYTES];
-    CHECK(fam_palette_make_stage(&p, 1, pal));
+    CHECK(fam_palette_make_stage(&p, 1, NULL, 0, pal));
     static const int WANT[2][3] = { { 232, 192, 0 }, { 200, 16, 16 } };
     for (int w = 0; w < 2; w++) {
         const uint8_t i = fam_palette_index(pal, (uint8_t)WANT[w][0], (uint8_t)WANT[w][1], (uint8_t)WANT[w][2]);
@@ -201,8 +201,12 @@ static void test_small_bright_things_keep_their_colour(void)
     for (int i = 0; idx != NULL && i < W * H; i++) past += idx[i] >= LOADED;
     CHECK_EQ_INT(past, 0);
     free(idx);
-    /* a bank of its own (an object's) is loaded whole: it has all the entries */
+    /* a bank of its own (an object's: a bridge's walls with its bunting) is loaded whole: it has all the entries, and keeps those colours too */
     CHECK(fam_palette_make(&p, 1, pal));
+    for (int w = 0; w < 2; w++) {
+        const uint8_t i = fam_palette_index(pal, (uint8_t)WANT[w][0], (uint8_t)WANT[w][1], (uint8_t)WANT[w][2]);
+        for (int c = 0; c < 3; c++) CHECK(abs((pal[3 * i + c] << 2) - WANT[w][c]) <= 16);
+    }
     idx = fam_indices(&p, pal);
     CHECK(idx != NULL);
     for (int i = 0; idx != NULL && i < W * H; i++) past += idx[i] >= LOADED;
@@ -210,8 +214,29 @@ static void test_small_bright_things_keep_their_colour(void)
     free(idx);
 }
 
+/* the race matches an object's bank onto the stage's entries too: a red only an object wears (a bridge's bunting) is one of them */
+static void test_the_stage_keeps_its_objects_colours(void)
+{
+    static uint8_t ground[64 * 64 * 4], bunting[8 * 8 * 4];
+    for (int i = 0; i < 64 * 64; i++) {
+        uint8_t *px = ground + 4 * i;
+        px[0] = (uint8_t)(40 + (i % 32) * 2), px[1] = (uint8_t)(60 + (i / 64 % 32) * 3), px[2] = 40, px[3] = 255;
+    }
+    for (int i = 0; i < 8 * 8; i++) {
+        uint8_t *px = bunting + 4 * i;
+        px[0] = 200, px[1] = 16, px[2] = 16, px[3] = 255;
+    }
+    const FamPicture own = { 64, 64, ground }, worn = { 8, 8, bunting };
+    uint8_t pal[FAM_PALETTE_BYTES];
+    CHECK(fam_palette_make_stage(&own, 1, &worn, 1, pal));
+    const uint8_t i = fam_palette_index(pal, 200, 16, 16);
+    CHECK(i < FAM_STAGE_COLOURS);
+    CHECK(abs((pal[3 * i] << 2) - 200) <= 16 && abs((pal[3 * i + 1] << 2) - 16) <= 16 && abs((pal[3 * i + 2] << 2) - 16) <= 16);
+}
+
 int main(void)
 {
+    test_the_stage_keeps_its_objects_colours();
     test_small_bright_things_keep_their_colour();
     test_resample_colour_by_alpha();
     test_see_through_pixels();

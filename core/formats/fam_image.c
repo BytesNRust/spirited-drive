@@ -214,8 +214,8 @@ int fam_palette_cut(const FamPicture *pics, size_t n, int colours, uint8_t palet
     return cut_into(pics, n, colours < MAX_BOXES ? colours : MAX_BOXES, palette6) != 0;
 }
 
-/* a stage's share of the palette the race loads (FAM_STAGE_COLOURS): the median cut's, the accents and the shades kept back */
-enum { ACCENT_SLOTS = 8, STAGE_CUT = FAM_STAGE_COLOURS - ACCENT_SLOTS - SHADE_SLOTS };
+/* the entries a palette keeps back for its accents */
+enum { ACCENT_SLOTS = 8 };
 
 /* A median cut shares the entries out by area, and a sign or a flag covers too little of a stage to have one: its yellow came out tan and its red
  * orange. So the entries after the cut's take, one at a time, the saturated colour farthest from every entry, weighted by its pixels (ACCENT_WEIGHT
@@ -247,23 +247,29 @@ static int add_accents(const uint32_t *hist, uint8_t palette6[FAM_PALETTE_BYTES]
     return count;
 }
 
-int fam_palette_make(const FamPicture *pics, size_t n, uint8_t palette6[FAM_PALETTE_BYTES])
+/* at most `entries` in use: the median cut's, the accents and the shades kept back; 0 when it cannot. The accents are picked from `pics` and `seen`. */
+static int cut_with_accents(const FamPicture *pics, size_t n, const FamPicture *seen, size_t seen_count, int entries, uint8_t palette6[FAM_PALETTE_BYTES])
 {
-    const int count = cut_into(pics, n, MAX_BOXES, palette6);
-    if (count == 0) return 0;
-    reserve_shades(palette6, count);
-    return 1;
-}
-
-int fam_palette_make_stage(const FamPicture *pics, size_t n, uint8_t palette6[FAM_PALETTE_BYTES])
-{
-    int count = cut_into(pics, n, STAGE_CUT, palette6);
+    int count = cut_into(pics, n, entries - ACCENT_SLOTS - SHADE_SLOTS, palette6);
     if (count == 0) return 0;
     uint32_t *hist = histogram_of(pics, n);
-    if (hist == NULL) return 0;
-    count = add_accents(hist, palette6, count);
+    uint32_t *more = seen_count > 0 ? histogram_of(seen, seen_count) : NULL;
+    const int ok = hist != NULL && (seen_count == 0 || more != NULL);
+    for (size_t cell = 0; ok && more != NULL && cell < CELLS; cell++) hist[cell] += more[cell];
+    if (ok) count = add_accents(hist, palette6, count), reserve_shades(palette6, count);
+    free(more);
     free(hist);
-    reserve_shades(palette6, count);
+    return ok;
+}
+
+int fam_palette_make(const FamPicture *pics, size_t n, uint8_t palette6[FAM_PALETTE_BYTES])
+{
+    return cut_with_accents(pics, n, NULL, 0, FAM_PIXEL_INDICES, palette6);
+}
+
+int fam_palette_make_stage(const FamPicture *pics, size_t n, const FamPicture *seen, size_t seen_count, uint8_t palette6[FAM_PALETTE_BYTES])
+{
+    if (!cut_with_accents(pics, n, seen, seen_count, FAM_STAGE_COLOURS, palette6)) return 0;
     /* the entries past the race's share repeat the first: the nearest entry of a colour is never one of them */
     for (int i = FAM_STAGE_COLOURS; i < FAM_PIXEL_INDICES; i++) memcpy(palette6 + 3 * i, palette6, CHANNELS);
     return 1;
