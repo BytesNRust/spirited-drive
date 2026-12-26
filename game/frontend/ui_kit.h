@@ -124,6 +124,13 @@ typedef struct {
 } UiListOps;
 void ui_list_row(const UiListOps *o, const char *label, const char *value, int label_x, int value_right, int y, UiRowState state);
 
+/* a row of the Car Setup panel: the label cream and the value white, both yellow when lit and both dim when off. A `choice`'s value is centred
+ * between `name_x0` and `name_x1` (its arrows stand outside them); a switch's ends at `value_right` */
+typedef struct {
+    int name_x0, name_x1, value_right;
+} UiSetupSpan;
+void ui_setup_row(const UiListOps *o, const char *label, const char *value, int label_x, UiSetupSpan span, int y, int choice, UiRowState state);
+
 /* the pager shows both triangles whenever there is more than one page (the CD's pagers wrap: a triangle past the last page goes to the first); with
  * one page there is nothing to turn to and neither is drawn. It has no disabled state: a triangle with no page to go to is not drawn (the CD's pagers wrap, so every triangle they show works; ours
  * never show one that does not), at any size, on every screen */

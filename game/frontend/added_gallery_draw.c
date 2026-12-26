@@ -220,6 +220,21 @@ static void preview(const Target *t, int x, int y, int index)
     fill(t, x + 1, y + 1, x + GL_SETUP_PREVIEW_W - 2, y + GL_SETUP_PREVIEW_H - 2, index);
 }
 
+static void setup_text(void *ctx, int32_t style, const char *text, int32_t x, int32_t y)
+{
+    (void)ctx;
+    text_select((TextStyle)style);
+    text_draw_smooth(text, x, y, GL_SETUP_FONT_NUM, GL_SETUP_FONT_DEN);
+}
+
+static int32_t setup_width(void *ctx, const char *text)
+{
+    (void)ctx;
+    return text_width_scaled(text, GL_SETUP_FONT_NUM, GL_SETUP_FONT_DEN);
+}
+
+const UiListOps added_gallery_setup_text = { NULL, setup_text, setup_width };
+
 /* the SETUP panel open over the tile and General's top (a modal): its ground, a border, the title in red and the rows with Options' words
  * (the focused one yellow, one that takes no key dim); Color and Skin have their arrows and a preview, the switches only their value */
 static void setup_panel(const Target *t, const Page *p)
@@ -249,20 +264,15 @@ static void setup_panel(const Target *t, const Page *p)
         const int mid = y + (ink_top + ink_bottom) / 2;   /* the row's middle: the arrows and the box centre on it */
         char value[64], fits[64];
         setup_value(p, row, value, sizeof value);
-        text_select(!on ? TEXT_DIM : lit ? TEXT_YELLOW : TEXT_CREAM);
-        text_draw_smooth(LABEL[row], GL_SETUP_X + GL_SETUP_LABEL_X, y, GL_SETUP_FONT_NUM, GL_SETUP_FONT_DEN);
-        text_select(!on ? TEXT_DIM : lit ? TEXT_YELLOW : TEXT_WHITE);
-        if (!choice || !on) {   /* a switch's value (or a choice that is off): at the right edge of the second column, as in Options (2026-11-19) */
-            fitted_main(value, c.right + GL_ARROW_W - c.left, fits, sizeof fits);
-            text_draw_smooth(fits, c.right + GL_ARROW_W - text_width_scaled(fits, GL_SETUP_FONT_NUM, GL_SETUP_FONT_DEN), y, GL_SETUP_FONT_NUM, GL_SETUP_FONT_DEN);
-            continue;
-        }
+        const int as_choice = choice && on;   /* a switch's value (or a choice that is off) ends at the second column's right edge, as in Options (2026-11-19) */
+        fitted_main(value, as_choice ? c.name_x1 - c.name_x0 : c.right + GL_ARROW_W - c.left, fits, sizeof fits);   /* an added car's own long name is cut; the CD's all fit */
+        ui_setup_row(&added_gallery_setup_text, LABEL[row], fits, GL_SETUP_X + GL_SETUP_LABEL_X, (UiSetupSpan){ c.name_x0, c.name_x1, c.right + GL_ARROW_W }, y, as_choice,
+                     !on ? UI_ROW_DIM : lit ? UI_ROW_LIT : UI_ROW_PLAIN);
+        if (!as_choice) continue;
         const int index = lit ? YELLOW : CREAM;
         arrow(t, c.left, mid - GL_ARROW_H / 2, 1, index);
         arrow(t, c.right, mid - GL_ARROW_H / 2, 0, index);
         preview(t, c.preview, mid - GL_SETUP_PREVIEW_H / 2, row == SETUP_COLOUR ? SWATCH : SKIN_SWATCH);
-        fitted_main(value, c.name_x1 - c.name_x0, fits, sizeof fits);   /* an added car's own long name is cut; the CD's all fit */
-        text_draw_smooth(fits, c.name_x0 + (c.name_x1 - c.name_x0 - text_width_scaled(fits, GL_SETUP_FONT_NUM, GL_SETUP_FONT_DEN)) / 2, y, GL_SETUP_FONT_NUM, GL_SETUP_FONT_DEN);
     }
     for (int b = GALLERY_SETUP_DONE; b <= GALLERY_SETUP_CANCEL; b++) {
         const char *const word = b == GALLERY_SETUP_DONE ? "Done" : "Cancel";

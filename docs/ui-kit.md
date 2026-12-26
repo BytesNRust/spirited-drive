@@ -144,6 +144,7 @@ void ui_table_header(const UiOps *, const UiColumn *cols, int n, int y);        
 void ui_table_row(const UiOps *, int row, const UiCell *cells, int n, int selected);   /* E7: step per table class, yellow/cream per column */
 UiTileLabelAt ui_tile_label_at(int tile_x, int tile_y, int tile_h, int margin, int ink_left, int ink_bottom);   /* E8: ink at `margin` from the left and bottom edge; the margin belongs to the style (gallery 7) */
 void ui_list_row(const UiListOps *, const char *label, const char *value, int label_x, int value_right, int y, UiRowState); /* E9, in the kit: a label and the value ending at a right edge; an empty or NULL one draws nothing (Graphics Detail, Customize) */
+void ui_setup_row(const UiListOps *, const char *label, const char *value, int label_x, UiSetupSpan, int y, int choice, UiRowState);   /* in the kit: a Car Setup panel row, both panels */
 void ui_note(const UiOps *, const char *text, int x, int y);     /* E10 */
 void ui_centred(const UiNoteOps *, uint32_t colour, const char *text, int cx, int y, UiSize size);   /* in the kit: a line with its middle at cx (our credits pages) */
 ```
