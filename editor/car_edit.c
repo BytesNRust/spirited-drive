@@ -37,6 +37,7 @@ static const FieldInfo FIELDS[CE_FIELDS] = {
     { "photos", "Showcase photos", MOD_INI_PHOTOS_MAX * (MOD_INI_PHOTO_NAME_MAX + 1) },
     { "pipes", "Exhaust pipes", CAR_PIPES_TEXT_MAX - 1 },
     { "radar_detector", "Radar detector", RADAR_TEXT_MAX - 1 },
+    { "popup", "Pop-up headlights", CAR_POPUP_TEXT_MAX - 1 },
 };
 
 int car_edit_sound_words(const char **out, int cap)
@@ -117,6 +118,7 @@ static void fill_state(CarEditState *s, const ModInfo *m)
     snprintf(s->value[CE_POLICE], CE_VALUE_MAX, "%s", m->police);
     snprintf(s->value[CE_SOUND_FROM], CE_VALUE_MAX, "%s", m->sound_from);
     snprintf(s->value[CE_RADAR], CE_VALUE_MAX, "%s", m->radar_detector);
+    snprintf(s->value[CE_POPUP], CE_VALUE_MAX, "%s", m->popup);
     char photos[MOD_INI_PHOTOS_MAX][MOD_INI_PHOTO_NAME_MAX + 1];
     memcpy(photos, m->photo, sizeof photos);
     car_photos_join(photos, m->photo_count, s->value[CE_PHOTOS], CE_VALUE_MAX);
@@ -376,6 +378,11 @@ static int field_problem(const CarEdit *e, int f, char *text)
         if (v[0] == '\0') snprintf(text, CE_PROBLEM_TEXT, "%s: not set. The game refuses a car with no original car to take its engine sound from (%s). Save is blocked until one is chosen.", fi->label, words);
         else if (car_piece_sound_model_of_word(v) < 0) snprintf(text, CE_PROBLEM_TEXT, "%s: \"%.40s\" is not one of %s. The game would refuse the car. Save is blocked until it is.", fi->label, v, words);
         else return 0;
+        return 1;
+    }
+    CarPopup popup;
+    if (f == CE_POPUP && v[0] != '\0' && !car_popup_parse(v, &popup)) {
+        snprintf(text, CE_PROBLEM_TEXT, "%s: an angle of %d to %d degrees, a hinge of 0 to 100 and 1 to %d faces. Save is blocked until they are.", fi->label, CAR_POPUP_ANGLE_MIN, CAR_POPUP_ANGLE_MAX, CAR_POPUP_FACES_MAX);
         return 1;
     }
     CarPipes pipes;
