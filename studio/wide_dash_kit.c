@@ -60,14 +60,25 @@ int wide_dash_kit_template(const char *kit, char *path, size_t cap, ExchangeErro
     return ok;
 }
 
-/* `txt` asks for the picture to stay behind the mirror: a line "behind_mirror=keep" */
-static int keeps_behind_mirror(const uint8_t *txt, size_t len)
+/* a line of `txt` starts with `start` */
+static int has_line(const uint8_t *txt, size_t len, const char *start)
 {
-    static const char line[] = "behind_mirror=keep";
-    const size_t n = sizeof line - 1;
+    const size_t n = strlen(start);
     for (size_t at = 0; txt != NULL && at + n <= len; at++)
-        if ((at == 0 || txt[at - 1] == '\n') && memcmp(txt + at, line, n) == 0) return 1;
+        if ((at == 0 || txt[at - 1] == '\n') && memcmp(txt + at, start, n) == 0) return 1;
     return 0;
+}
+
+/* `line` added after the text of `*txt` */
+static int add_line(uint8_t **txt, size_t *len, const char *line)
+{
+    const size_t n = strlen(line), gap = *len > 0 && (*txt)[*len - 1] != '\n';
+    uint8_t *grown = realloc(*txt, *len + gap + n);
+    if (grown == NULL) return 0;
+    if (gap) grown[*len] = '\n';
+    memcpy(grown + *len + gap, line, n);
+    *txt = grown, *len += gap + n;
+    return 1;
 }
 
 static void part_path(char *out, size_t cap, const char *kit, const char *stem, int part)
@@ -113,7 +124,7 @@ int wide_dash_kit_apply(const char *kit, const char *png, ExchangeError *err)
     size_t lens[PART_COUNT] = { 0 };
     int ok = source != NULL && read_parts(png, data, lens, err), box[4];
     const int *behind = NULL;
-    if (ok && keeps_behind_mirror(data[PART_TXT], lens[PART_TXT])) {
+    if (ok && has_line(data[PART_TXT], lens[PART_TXT], "behind_mirror=keep")) {
         char bank[PATH_MAX];
         size_t fsh_len = 0;
         uint8_t *fsh = bank_of(kit, bank, sizeof bank, stem, sizeof stem, err) ? fsio_read_file(bank, &fsh_len, err) : NULL;
@@ -125,6 +136,8 @@ int wide_dash_kit_apply(const char *kit, const char *png, ExchangeError *err)
     if (ok && data[PART_TXT] == NULL && mirror[0] != '\0') {
         data[PART_TXT] = (uint8_t *)strdup(mirror), lens[PART_TXT] = strlen(mirror);
         ok = data[PART_TXT] != NULL;
+    } else if (ok && mirror[0] != '\0' && has_line(data[PART_TXT], lens[PART_TXT], "behind_mirror=") && !has_line(data[PART_TXT], lens[PART_TXT], "mirror=")) {
+        ok = add_line(&data[PART_TXT], &lens[PART_TXT], mirror);   /* a .txt that only marks: the painted mirror's place still goes in */
     }
     for (int i = 0; ok && i < PART_COUNT; i++) {
         part_path(to, sizeof to, kit, stem, i);

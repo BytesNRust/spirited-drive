@@ -57,6 +57,16 @@ cp "$work/red.png" "$work/behind.png"
 echo "behind_mirror=keep" > "$work/behind.txt"
 wide "$kit" apply "$work/behind.png" || fail "not applied with behind_mirror"
 [ "$("$2" alpha "$kit/art-generated/dash_wide/NTEST.png" 912 176)" = 255 ] || fail "not kept behind the mirror"
+# that line alone does not lose the painted mirror's
+cp "$work/picture.png" "$work/behind.png"
+wide "$kit" apply "$work/behind.png" || fail "a painted picture with behind_mirror was not applied"
+grep -qx 'mirror=960 100 180' "$kit/art-generated/dash_wide/NTEST.txt" || fail "behind_mirror lost the mirror line"
+grep -qx 'behind_mirror=keep' "$kit/art-generated/dash_wide/NTEST.txt" || fail "the mirror line replaced behind_mirror"
+# and a .txt that places the mirror itself keeps its own
+printf 'mirror=1 2 3\n' > "$work/behind.txt"
+wide "$kit" apply "$work/behind.png" || fail "not applied with a placed mirror"
+[ "$(grep -c '^mirror=' "$kit/art-generated/dash_wide/NTEST.txt")" = 1 ] || fail "two mirror lines"
+grep -qx 'mirror=1 2 3' "$kit/art-generated/dash_wide/NTEST.txt" || fail "the .txt's own mirror line was replaced"
 wide "$kit" remove || fail "not removed again"
 
 "$studio" car --help > "$work/out" 2>&1 || true
