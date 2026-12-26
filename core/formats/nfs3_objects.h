@@ -16,4 +16,8 @@ int nfs3_objects(const Nfs3Frd *frd, Nfs2Objects *out, ExchangeError *err);
  * metres). Neighbouring faces make one shape. 0 with err, and *io freed. */
 int nfs3_objects_faces(const Nfs3Frd *frd, const uint8_t *taken, const double (*road)[3], int road_count, Nfs2Objects *io, ExchangeError *err);
 
+/* As nfs3_objects_faces, for a High Stakes track: only the faces seen from below (an overhang's lamps), its ground having the rest. Its quads have no
+ * table of pictures: a quad's texture is one of `pictures`, its corners in the picture's order. */
+int nfs3_objects_ceilings(const Nfs3Frd *frd, int pictures, const double (*road)[3], int road_count, Nfs2Objects *io, ExchangeError *err);
+
 #endif
