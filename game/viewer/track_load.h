@@ -18,7 +18,7 @@ enum {
     DRAW_SEGMENTS = 40,   /* segments ahead of the camera */
     STRIPS = 10,          /* 5 on each side of the centre */
     SKY_COLOUR = 0,
-    TRACK_MODELS = 1024    /* 005150f0, 0x138 bytes each; the CD's tracks use 30 */
+    TRACK_MODELS = 2048    /* 005150f0, 0x138 bytes each; the CD's tracks use 30 */
 };
 
 enum { CAR_AHEAD = 2 };
