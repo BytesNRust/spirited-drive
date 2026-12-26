@@ -7,6 +7,11 @@
 
 #include <stdio.h>
 
+int race_stats_bottom(const RaceStats *s, int line_height)
+{
+    return s->on && line_height > 0 ? RACE_STATS_TOP + RACE_STATS_LINES * line_height + 2 * RACE_STATS_PAD : 0;
+}
+
 void race_stats_start(RaceStats *s, int on)
 {
     *s = (RaceStats){ .on = on != 0 };

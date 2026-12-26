@@ -24,6 +24,7 @@
 #include "viewer/drive_interp.h"
 #include "viewer/drive_ghost.h"
 #include "viewer/race_stats.h"
+#include "game/sys/text.h"
 #include "viewer/pedals_hud.h"
 #include "viewer/light_edit.h"
 #include "game/viewer/wrong_way_draw.h"
@@ -461,13 +462,13 @@ static int lit_colour_palettes(const uint8_t *palette, uint8_t out[PLATFORM_LIT_
 
 /* port: the baked light's time of day tints the 3D's pixels only (drive_light.h), the picture as the window shows it */
 /* port (pedals_hud): what the input word gives the player's car, over the frame; a replay has no hands on it */
-static const uint8_t *pedals_readout(const uint8_t *shown, int width, int height, const uint8_t *palette)
+static const uint8_t *pedals_readout(const uint8_t *shown, int width, int height, const uint8_t *palette, int below)
 {
     const RaceState *race = &drive_sim.race;
     if (pedals_hud_on < 0) pedals_hud_on = port_extras_load().pedals_hud;
     if (!pedals_hud_on || race->replay != 0 || drive_hud.police.screen != NULL || drive_wide_no_hud()) return shown;
     const CarInputShown given = car_input_shown(race, race->player);
-    return pedals_hud_compose(1, shown, width, height, palette, &given);
+    return pedals_hud_compose(1, shown, width, height, palette, &given, below);
 }
 
 /* port (#417): the circle behind the clear map where this frame's map is (map_disc.h); NULL when the frame shows none */
@@ -486,7 +487,7 @@ void drive_compose_image(const uint8_t *shown, int width, const uint8_t *palette
         if (!light_edit_started) light_edit_start(&light_edit, light_edit_wanted()), light_edit_started = 1;
         shown = light_edit_compose(&light_edit, shown, width, height, palette, followed != NULL ? (uint32_t)followed->node : 0);
     }
-    shown = pedals_readout(shown, width, height, palette);
+    shown = pedals_readout(shown, width, height, palette, 0);
     shown = wrong_way_compose(&wrong_way, shown, width, height, palette, resource_german());   /* port (wrong_way) */
     light_dash_node();   /* the dash's ratio before the mask is asked for (drive_light_needs_split) */
     *out = (ViewerImage){ .pixels = shown, .rgb = palette, .width = width, .height = height, .overlay = map_backdrop() };
@@ -545,7 +546,8 @@ void present_drive(const Track *t, uint8_t *pixels)
                                  .segments = ported_view_draw_segments(), .modern = ported_view_modern(),
                                  .filter = ported_view_filter_on(), .fog = ported_view_fog_on() };
     shown = race_stats_compose(&race_stats, shown, width, drive_output_height(), t->art.palette, &view);
-    shown = pedals_readout(shown, width, drive_output_height(), t->art.palette);
+    shown = pedals_readout(shown, width, drive_output_height(), t->art.palette,
+                           race_stats_bottom(&race_stats, text_small_line_height()));   /* under the stats' corner */
     shown = wrong_way_compose(&wrong_way, shown, width, drive_output_height(), t->art.palette, resource_german());   /* port (wrong_way) */
     {   /* port (light_edit) */
         const Car *followed = drive_sim.race.cars[race_slot(drive_sim.race.player)];

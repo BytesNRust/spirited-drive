@@ -189,8 +189,20 @@ static void test_text_says_the_figures(void)
     CHECK(strcmp(t.line[4], "View 56 segments") == 0);
 }
 
+/* where the panel ends, so whatever shares its corner can sit under it */
+static void test_says_where_it_ends(void)
+{
+    RaceStats s;
+    race_stats_start(&s, 0);
+    CHECK_EQ_INT(race_stats_bottom(&s, 14), 0);
+    race_stats_start(&s, 1);
+    CHECK(race_stats_bottom(&s, 14) >= 26 + RACE_STATS_LINES * 14);
+    CHECK_EQ_INT(race_stats_bottom(&s, 0), 0);   /* no font: no panel */
+}
+
 int main(void)
 {
+    test_says_where_it_ends();
     test_key_is_f12();
     test_starts_off_and_toggles_on_the_edge();
     test_start_seeds_from_the_saved_value();

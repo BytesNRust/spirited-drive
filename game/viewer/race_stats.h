@@ -13,6 +13,8 @@ enum {
     RACE_STATS_KEY = 0x58,           /* F12, set-1 code */
     RACE_STATS_WINDOW_MS = 500,      /* the figures are averaged over this much real time */
     RACE_STATS_LINES = 5,
+    RACE_STATS_TOP = 26,   /* the panel's top row: the corner under the HUD's top row (checked in the captures) */
+    RACE_STATS_PAD = 4,    /* the backing's edge round the text */
     RACE_STATS_LINE_LEN = 64
 };
 
@@ -67,6 +69,8 @@ int race_stats_key_save(RaceStats *s, int down);
 /* One presented frame at `now_ms`; every frame counts, shown or not */
 void race_stats_sample(RaceStats *s, uint32_t now_ms);
 void race_stats_meter_frame(RaceStatsMeter *m, uint32_t now_ms);
+/* The first row under the panel for a font of `line_height` rows; 0 when no panel is drawn (off, or no font) */
+int race_stats_bottom(const RaceStats *s, int line_height);
 /* The lines the overlay shows for the view */
 void race_stats_format(const RaceStatsView *v, RaceStatsText *out);
 /* The frame with the overlay drawn on a copy of it when on; `frame` itself when off (or when there is no room or no
