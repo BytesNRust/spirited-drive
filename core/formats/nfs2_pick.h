@@ -16,7 +16,7 @@ typedef struct {
 typedef struct {
     int placement;   /* into Nfs2Objects.placements */
     int kind;        /* into Nfs2Pick.kinds */
-    int node;        /* the nearest road point */
+    int node;        /* the road point at or just behind it */
     int turn;        /* 1/256 of a turn about y from the kind's shape to this one's: x' = x cos + z sin, z' = z cos - x sin */
 } Nfs2Chosen;
 
