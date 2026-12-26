@@ -19,6 +19,8 @@ struct Nfs3Surface {
     double min_x, min_z, cell;
     int columns, rows;
     int *start, *list;
+    const uint8_t *unseen;
+    int unseen_count;
 };
 
 /* the quad's extent seen from above; 0 when a corner is not a finite place near the track */
@@ -128,6 +130,8 @@ void nfs3_surface_free(Nfs3Surface *surface)
     free(surface);
 }
 
+void nfs3_surface_pass(Nfs3Surface *surface, const uint8_t *textures, int count) { surface->unseen = textures, surface->unseen_count = count; }
+
 /* the height of triangle abc at (x, z): 1 and *y; 0 when (x, z) is outside it, or it has no extent seen from above */
 static int triangle_at(const float *a, const float *b, const float *c, double x, double z, double *y)
 {
@@ -151,6 +155,7 @@ int nfs3_surface_at(const Nfs3Surface *surface, double x, double z, double near_
     for (int k = surface->start[c]; k < surface->start[c + 1]; ++k) {
         const Nfs3Quad *q = &surface->frd->quads[surface->list[k]];
         double height;
+        if (q->texture < surface->unseen_count && surface->unseen[q->texture]) continue;
         if (!triangle_at(q->corner[0], q->corner[1], q->corner[2], x, z, &height)
             && !triangle_at(q->corner[0], q->corner[2], q->corner[3], x, z, &height))
             continue;

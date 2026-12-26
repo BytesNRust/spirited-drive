@@ -857,7 +857,7 @@ Nfs2Dress *hs_dress_new(const char *disc, const char *track, const Nfs3Frd *quad
     return d;
 }
 
-void hs_dress_solid(const char *disc, const char *track, uint8_t *solid, int count)
+void hs_dress_solid(const char *disc, const char *track, uint8_t *solid, uint8_t *unseen, int count)
 {
     char rel[64];
     snprintf(rel, sizeof rel, "DATA/TRACKS/%s/TR0.QFS", track);
@@ -866,7 +866,7 @@ void hs_dress_solid(const char *disc, const char *track, uint8_t *solid, int cou
     uint8_t *qfs = nfs3_disc_read(disc, rel, &size, &missing);
     uint16_t *places = malloc(((size_t)count + 1) * sizeof *places);
     Nfs2Pictures art;
-    memset(solid, 0, (size_t)count);
+    memset(solid, 0, (size_t)count), memset(unseen, 0, (size_t)count);
     if (qfs != NULL && places != NULL && nfs2_pictures_open(&art, qfs, size, &missing)) {
         hs_picture_places(&art, places, count);
         for (int i = 0; i < count; ++i) {
@@ -876,6 +876,7 @@ void hs_dress_solid(const char *disc, const char *track, uint8_t *solid, int cou
             size_t gaps = 0;
             for (size_t k = 0; k < (size_t)width * height; ++k) gaps += rgba[4 * k + 3] < 128;
             solid[i] = gaps * 50 < (size_t)width * height;   /* under 2 % */
+            unseen[i] = gaps * 50 >= 49 * (size_t)width * height;   /* from 98 % */
             free(rgba);
         }
         nfs2_pictures_free(&art);

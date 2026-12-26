@@ -69,9 +69,10 @@ int hs_track_import(const char *disc, const char *track, const char *donor, cons
     double (*middle)[3] = ok ? malloc(((size_t)point_count + 1) * sizeof *middle) : NULL;
     for (int k = 0; middle != NULL && k < point_count; ++k) memcpy(middle[k], points[k].position, sizeof middle[k]);
     uint8_t *solid = ok ? malloc(UINT16_MAX + 1) : NULL;
+    uint8_t *unseen = ok ? calloc(UINT16_MAX + 1, 1) : NULL;
     double (*feet)[2] = ok ? malloc(((size_t)point_count + 1) * sizeof *feet) : NULL;
-    if (solid != NULL) hs_dress_solid(disc, TRACKS[index], solid, UINT16_MAX + 1);
-    if (ok && (middle == NULL || solid == NULL || feet == NULL || !hs_banks(&land.quads, (const double (*)[3])middle, point_count, solid_picture, solid, feet))) {
+    if (solid != NULL) hs_dress_solid(disc, TRACKS[index], solid, unseen, UINT16_MAX + 1);
+    if (ok && (middle == NULL || solid == NULL || unseen == NULL || feet == NULL || !hs_banks(&land.quads, (const double (*)[3])middle, point_count, solid_picture, solid, feet))) {
         ok = 0;
         exchange_fail(err, "out of memory");
     }
@@ -84,6 +85,7 @@ int hs_track_import(const char *disc, const char *track, const char *donor, cons
         ok = 0;
         exchange_fail(err, "%s: the land cannot be laid out (out of memory, or a damaged file)", rel);
     }
+    if (land.surface != NULL && unseen != NULL) nfs3_surface_pass(land.surface, unseen, UINT16_MAX + 1);
     ok = ok && nfs3_road_nodes(points, point_count, nfs3_road_segments(points, point_count), &nodes, &count, err);
     if (ok && (speeds = malloc(3 * (size_t)((count - 1) / 4))) == NULL) {
         ok = 0;
@@ -102,6 +104,7 @@ int hs_track_import(const char *disc, const char *track, const char *donor, cons
     }
     nfs2_dress_free(dress);
     nfs3_surface_free(land.surface);
+    free(unseen);
     nfs3_frd_free(&land.quads);
     free(frd);
     free(points);
