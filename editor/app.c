@@ -57,6 +57,8 @@ static void drop_road(App *a)
 {
     free(a->kit_plan);
     a->kit_plan = NULL;
+    free(a->kit_points);
+    a->kit_points = NULL;
     if (a->kit_scenery != NULL) kit_scenery_close(a->kit_scenery);
     free(a->kit_scenery);
     a->kit_scenery = NULL;
