@@ -14,6 +14,7 @@ enum {
     MARKS = 3,              /* the chunk at 24: flat things laid on the road, the lane lines among them */
     LINE_TEXTURE = 2048,    /* a lane line's texture: this and its number, "lin0".."lin9" of the disc's effects file */
     LINE_KINDS = 10,
+    RECORD = 52,            /* of an object with vertices of its own */
     SCENERY = 4,            /* the chunks at 28 and 36: what stands on the land (walls, rails, trees, house fronts), of the block's own vertices */
     RECORDS_PER_BLOCK = 8,
     VERTICES = 4000,        /* of a block, and as many polygons of a chunk: more is a damaged file (the disc's have a few hundred) */
@@ -181,6 +182,70 @@ static int add_scenery(const uint8_t *polygons, int count, const uint8_t *vertic
     return ok;
 }
 
+/* 1 when the 52 bytes at p are an object's record: type 2 or 4, its place, and its three lists as long as its counts say, one after the other */
+static int record_at(const uint8_t *p)
+{
+    const uint32_t type = u32(p), vertices = u32(p + 32), polygons = u32(p + 44);
+    if ((type != 2 && type != 4) || u32(p + 24) != 0 || u32(p + 28) != 0 || vertices == 0 || vertices > VERTICES || polygons == 0 || polygons > VERTICES
+        || u32(p + 40) != u32(p + 36) + 12 * vertices || u32(p + 48) != u32(p + 40) + 4 * vertices)
+        return 0;
+    for (int k = 0; k < 3; ++k)
+        if (!(fabsf(number(p + 12 + 4 * k)) < 1e5f)) return 0;   /* not a number too */
+    return 1;
+}
+
+/* one object of a record into frd, its lists at `at`. -1 when what is there is not them, 0 out of memory */
+static int add_solid(const uint8_t *record, const uint8_t *at, Nfs3Frd *frd)
+{
+    const int vertices = (int)u32(record + 32), polygons = (int)u32(record + 44);
+    const uint8_t *first = at + 16 * (size_t)vertices;
+    for (int i = 0; i < 3 * vertices; ++i)
+        if (!(fabsf(number(at + 4 * i)) < 1e5f)) return -1;
+    for (int i = 0; i < polygons; ++i)
+        for (int k = 0; k < 4; ++k)
+            if (u16(first + i * POLYGON + 2 * k) >= (unsigned)vertices) return -1;
+    Nfs3Object *o = nfs3_frd_add_object(frd, vertices, polygons);
+    if (o == NULL) return 0;
+    for (int k = 0; k < 3; ++k) o->position[k] = number(record + 12 + 4 * k);
+    for (int i = 0; i < 3 * vertices; ++i) o->vertices[i / 3][i % 3] = number(at + 4 * i);
+    for (int i = 0; i < polygons; ++i) {
+        const uint8_t *p = first + i * POLYGON;
+        for (int k = 0; k < 4; ++k) o->polygons[i].vertex[k] = (uint16_t)u16(p + 2 * k);
+        o->polygons[i].texture = (uint16_t)(4 * (u16(p + 8) % (UINT16_MAX / 4)) + turn_of(p, at));
+    }
+    return 1;
+}
+
+/* the objects with vertices of their own, wherever they are past the road: a list is its records, then each one's vertices, colours and polygons in order.
+ * The program's addresses in the records say where one list of records ends. 0 out of memory */
+static int read_solids(const uint8_t *data, size_t size, size_t at, Nfs3Frd *frd)
+{
+    while (at + RECORD <= size) {
+        if (!record_at(data + at)) {
+            ++at;
+            continue;
+        }
+        size_t count = 1;
+        while (at + (count + 1) * RECORD <= size && record_at(data + at + count * RECORD)) {
+            const uint8_t *last = data + at + (count - 1) * RECORD;
+            if (u32(last + RECORD + 36) != u32(last + 48) + POLYGON * u32(last + 44)) break;
+            ++count;
+        }
+        size_t lists = at + count * RECORD;
+        for (size_t i = 0; i < count; ++i) {
+            const uint8_t *record = data + at + i * RECORD;
+            const size_t length = 16 * (size_t)u32(record + 32) + POLYGON * (size_t)u32(record + 44);
+            if (length > size - lists) break;
+            const int added = add_solid(record, data + lists, frd);
+            if (added == 0) return 0;
+            if (added < 0) break;
+            lists += length;
+        }
+        at += count * RECORD;
+    }
+    return 1;
+}
+
 /* the finest quads and the scenery of every block into frd, whose quads have room for theirs */
 static int read_blocks(const uint8_t *data, size_t size, const Block *blocks, int count, const Nfs3RoadPoint *road, int records, size_t at, Nfs3Frd *frd,
                        ExchangeError *err)
@@ -273,6 +338,10 @@ int hs_terrain_read(const uint8_t *data, size_t size, Nfs3Frd *frd, ExchangeErro
         exchange_fail(err, "out of memory");
     }
     ok = ok && read_blocks(data, size, blocks, count, road, records, start, frd, err);
+    if (ok && !read_solids(data, size, start, frd)) {
+        ok = 0;
+        exchange_fail(err, "out of memory");
+    }
     free(blocks);
     free(road);
     if (!ok) nfs3_frd_free(frd);
