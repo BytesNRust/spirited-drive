@@ -54,6 +54,8 @@ typedef struct {
     int (*width)(void *ctx, const char *text, int num, int den);
 } UiNoteOps;
 void ui_note(const UiNoteOps *o, uint32_t colour, const char *text, int x, int y, int max_w);
+// One line with its middle at `cx`, measured at the size it is drawn.
+void ui_centred(const UiNoteOps *o, uint32_t colour, const char *text, int cx, int y, UiSize size);
 
 /* E6, a column head: `text` at UI_HEADER_NUM/UI_HEADER_DEN with its line top at (x, y); its colour (red) and shadow are the screen's ink, which `draw` knows. */
 typedef struct {
