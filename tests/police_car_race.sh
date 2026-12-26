@@ -10,7 +10,11 @@ studio=$3
 work=$(mktemp -d)
 trap 'find "$work" -delete' EXIT
 failures=0
-fail() { echo "FAIL: $*" >&2; failures=$((failures + 1)); }
+# a failure also says which check it was, in a GATE-LOG line (tools/ci_gate_notes.sh prints it in the Gate's public log): our own words up to the first colon, never the output after it
+fail() {
+    echo "FAIL: $*" >&2; failures=$((failures + 1))
+    gate_msg="$*"; echo "GATE-LOG: police_car_race: ${gate_msg%%:*}"
+}
 export SDL_VIDEO_DRIVER=dummy SDL_RENDER_DRIVER=software SDL_AUDIO_DRIVER=dummy SDL_AUDIODRIVER=dummy ASAN_OPTIONS=detect_leaks=0 TNFS_NO_SEND=1
 
 piece=$work/piece
@@ -19,7 +23,7 @@ printf 'id=cop-car\nname=Cop Car\nversion=1\ntype=car\nstem=COPCAR\nshort_name=C
 cp "$orig/SIMDATA/CARFAMS/DVIPER.CFM" "$piece/SIMDATA/CARFAMS/COPCAR.CFM"
 cp "$orig/SIMDATA/CARFAMS/DVIPER.PDN" "$piece/SIMDATA/CARFAMS/COPCAR.PDN"
 cp "$orig/SIMDATA/CARSPECS/DVIPER.PBS" "$piece/SIMDATA/CARSPECS/COPCAR.PBS"
-"$studio" car card "$piece" --generic >/dev/null || { echo "FAIL: no card.png for the piece" >&2; exit 1; }
+"$studio" car card "$piece" --generic >/dev/null || { fail "no card.png for the piece"; exit 1; }
 
 # a player folder in mode $1 with police_car=$2 in the mode's file, fresh
 user_in() {
@@ -30,13 +34,13 @@ user_in() {
 # a head to head ($1 names the run); its log in $work/$1.log
 race() {
     TNFS_VERBOSE=1 timeout -k 5 120 "$tnfs" --data "$orig" --user "$work/user" --mods "$piece" --drive CY1 --car 0 --racers 2 --type 1 --node 60 \
-        --screenshot "$work/$1.ppm" >/dev/null 2>"$work/err" || fail "$1: did not race: $(cat "$work/err")"
+        --screenshot "$work/$1.ppm" >/dev/null 2>"$work/err" || fail "$1, did not race: $(cat "$work/err")"
     cp "$work/user/logs/spirited-drive.log" "$work/$1.log"
 }
-looks() { grep -q "race car: slot 2 is $2\$" "$work/$1.log" || fail "$1: the police car is not $2: $(grep 'race car:' "$work/$1.log")"; }
+looks() { grep -q "race car: slot 2 is $2\$" "$work/$1.log" || fail "$1, the police car is not $2: $(grep 'race car:' "$work/$1.log")"; }
 
 user_in restomod cop-car; race one; looks one COPCAR
-grep -q "race car: slot 2 wheels turn$" "$work/one.log" || fail "one: the police car has no wheels: $(grep 'race car:' "$work/one.log")"
+grep -q "race car: slot 2 wheels turn$" "$work/one.log" || fail "one, the police car has no wheels: $(grep 'race car:' "$work/one.log")"
 user_in restomod random; race random; looks random COPCAR
 user_in restomod ""; race default; looks default CopMust
 user_in restomod gone; race gone; looks gone CopMust
@@ -47,17 +51,17 @@ user_in stock cop-car; race stock; looks stock CopMust
 road=$work/road
 printf 'section 24\nsection 40 turn=90 grade=3 bank=6 width=50\nsection 30 turn=-120 grade=-3 bank=-6\nsection 30 bank=0 grade=0 width=40\n' > "$work/loop.trk"
 "$studio" track new "$work/loop.trk" --template AL1 --piece --id cop-road --stem COPRD --out "$road" --data "$orig" >"$work/new.log" 2>&1 ||
-    { echo "FAIL: track new: $(cat "$work/new.log")" >&2; exit 1; }
+    { fail "track new: $(cat "$work/new.log")"; exit 1; }
 printf 'police=yes\npolice_car=gone,cop-car\n' >> "$road/mod.ini"
 "$studio" mod pack "$piece" "$work/cop-car.zip" >"$work/pack.log" 2>&1 && "$studio" mod pack "$road" "$work/cop-road.zip" >>"$work/pack.log" 2>&1 ||
-    { echo "FAIL: mod pack: $(cat "$work/pack.log")" >&2; exit 1; }
+    { fail "mod pack: $(cat "$work/pack.log")"; exit 1; }
 user_in restomod ""
-for zip in cop-car cop-road; do "$tnfs" --data "$orig" --user "$work/user" --install "$work/$zip.zip" >"$work/err" 2>&1 || fail "--install $zip: $(cat "$work/err")"; done
+for zip in cop-car cop-road; do "$tnfs" --data "$orig" --user "$work/user" --install "$work/$zip.zip" >"$work/err" 2>&1 || fail "install of $zip: $(cat "$work/err")"; done
 mkdir -p "$work/user/editions"
 printf 'name=Police\ncars=cop-car,viper\ntracks=cop-road\n' > "$work/user/editions/police.ini"
 echo "edition=police" >> "$work/user/restomod.cfg"
 TNFS_VERBOSE=1 timeout -k 5 120 "$tnfs" --data "$orig" --user "$work/user" --drive cop-road --car 0 --racers 2 --type 1 --node 60 \
-    --screenshot "$work/track.ppm" >/dev/null 2>"$work/err" || fail "track: did not race: $(tail -5 "$work/err")"
+    --screenshot "$work/track.ppm" >/dev/null 2>"$work/err" || fail "track, did not race: $(tail -5 "$work/err")"
 cp "$work/user/logs/spirited-drive.log" "$work/track.log"
 looks track COPCAR
 
