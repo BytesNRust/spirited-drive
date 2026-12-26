@@ -83,6 +83,7 @@ void nfs2_pictures_free(Nfs2Pictures *p)
 
 enum {
     TYPE_1555 = 0x7e,      /* NFS III's pictures: 16 bits, the top one opaque */
+    TYPE_8888 = 0x7d,      /* a few High Stakes pictures: 32 bits, blue first */
     TYPE_PALETTE_1555 = 0x2d,   /* High Stakes': 256 colours as NFS III's pixels, after the 8-bit picture they colour */
     TYPE_COMMENT = 0x6f,
     ENTRY_HEADER = 16,
@@ -127,6 +128,12 @@ static int pixels_of(const FshEntry *pic, const FshEntry *pal, uint32_t *width, 
             rgb_of_1555(u16(pic->payload + 2 * i), *rgba + 4 * i);
             continue;
         }
+        if (pic->type == TYPE_8888) {   /* blue, green, red, alpha; a clear one stays zero, like the 16-bit ones */
+            const uint8_t *bgra = pic->payload + 4 * i;
+            if (bgra[3] < 128) continue;
+            (*rgba)[4 * i] = bgra[2], (*rgba)[4 * i + 1] = bgra[1], (*rgba)[4 * i + 2] = bgra[0], (*rgba)[4 * i + 3] = 255;
+            continue;
+        }
         const unsigned c = pic->payload[i];
         if (c >= pal->width) continue;
         if (pal->type == TYPE_PALETTE_1555) {
@@ -153,6 +160,7 @@ int nfs2_picture_at(const Nfs2Pictures *p, unsigned index, uint32_t *width, uint
     FshEntry pic, pal;
     if (fsh_entry(&p->fsh, index, &pic) == FSH_OK) {
         if (is_picture(&pic, TYPE_1555, 2)) return pixels_of(&pic, NULL, width, height, rgba, err);
+        if (is_picture(&pic, TYPE_8888, 4)) return pixels_of(&pic, NULL, width, height, rgba, err);
         if (is_picture(&pic, FSH_TYPE_BITMAP, 1) && own_palette(&pic, &pal)) return pixels_of(&pic, &pal, width, height, rgba, err);
     }
     return exchange_fail(err, "the track has no picture %u", index), 0;

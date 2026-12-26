@@ -116,6 +116,31 @@ static void test_own_palette(void)
     nfs2_pictures_free(&p);
 }
 
+/* High Stakes' too: a few pictures are 32-bit (type 0x7d), the bytes blue, green, red, alpha */
+static void test_thirty_two_bits(void)
+{
+    enum { AT = DIR + 8, SIZE = AT + 16 + 8 };
+    uint8_t d[SIZE] = { 0 };
+    memcpy(d, "SHPI", 4), put_u32(d + 4, SIZE), put_u32(d + 8, 1), memcpy(d + 12, "GIMX", 4);
+    memcpy(d + DIR, "0009", 4), put_u32(d + DIR + 4, AT);
+    d[AT] = 0x7d, put_u16(d + AT + 4, 2), put_u16(d + AT + 6, 1);
+    static const uint8_t PIXELS[8] = { 30, 20, 10, 255, 3, 2, 1, 0 };
+    memcpy(d + AT + 16, PIXELS, sizeof PIXELS);
+    Nfs2Pictures p;
+    ExchangeError err;
+    uint32_t width = 0, height = 0;
+    uint8_t *rgba = NULL;
+    CHECK(nfs2_pictures_open(&p, d, sizeof d, &err));
+    CHECK(nfs2_picture_at(&p, 0, &width, &height, &rgba, &err));
+    static const uint8_t WANT[8] = { 10, 20, 30, 255, 0, 0, 0, 0 };
+    CHECK(width == 2 && height == 1 && rgba != NULL && memcmp(rgba, WANT, sizeof WANT) == 0);
+    free(rgba);
+    nfs2_pictures_free(&p);
+    CHECK(nfs2_pictures_open(&p, d, sizeof d - 1, &err));    /* cut short */
+    CHECK(!nfs2_picture_at(&p, 0, &width, &height, &rgba, &err) && rgba == NULL);
+    nfs2_pictures_free(&p);
+}
+
 /* High Stakes numbers its pictures past those of the mirrored track: a comment (type 0x6f) after the palette says "<mirrored>" */
 static void test_mirrored_apart(void)
 {
@@ -198,6 +223,7 @@ int main(void)
     test_pictures();
     test_sixteen_bits();
     test_own_palette();
+    test_thirty_two_bits();
     test_mirrored_apart();
     return TEST_REPORT();
 }
