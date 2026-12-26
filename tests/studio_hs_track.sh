@@ -17,7 +17,7 @@ fail() { echo "FAIL: $*" >&2; failures=$((failures + 1)); }
 [ -f "$orig/SIMDATA/MISC/AL1.TRI" ] || { echo "skip: no AL1.TRI"; exit 77; }
 
 disc="$work/disc"
-mkdir -p "$disc/DATA/TRACKS/PARK"
+mkdir -p "$disc/DATA/TRACKS/PARK" "$disc/DATA/GAMEART"
 "$maker" --disc "$disc" || { echo "FAIL: the made-up disc"; exit 1; }
 piece="$work/piece"
 "$studio" nfs3 track "$disc" park "$piece" --data "$orig" >"$work/log" 2>&1 || fail "nfs3 track: $(cat "$work/log")"
@@ -33,20 +33,25 @@ for node in 0 400; do
     [ -s "$work/$node.ppm" ] || fail "no picture at node $node"
 done
 # the disc's land shapes the track: the same road without it gives another one
-mkdir -p "$work/bare/DATA/TRACKS/PARK"
+mkdir -p "$work/bare/DATA/TRACKS/PARK" "$work/bare/DATA/GAMEART"
 "$maker" --disc "$work/bare" --road-only
 "$studio" nfs3 track "$work/bare" park "$work/flat" --data "$orig" >"$work/log" 2>&1 || fail "nfs3 track, road only: $(cat "$work/log")"
 diff -r -q "$piece" "$work/flat" >/dev/null && fail "the land of the disc changes nothing"
 # and so do its land's pictures
-mkdir -p "$work/plain/DATA/TRACKS/PARK"
+mkdir -p "$work/plain/DATA/TRACKS/PARK" "$work/plain/DATA/GAMEART"
 "$maker" --disc "$work/plain" --no-pictures
 "$studio" nfs3 track "$work/plain" park "$work/unpainted" --data "$orig" >"$work/log" 2>&1 || fail "nfs3 track, no pictures: $(cat "$work/log")"
 diff -r -q "$piece" "$work/unpainted" >/dev/null && fail "the pictures of the disc change nothing"
 # and what stands on the land
-mkdir -p "$work/empty/DATA/TRACKS/PARK"
+mkdir -p "$work/empty/DATA/TRACKS/PARK" "$work/empty/DATA/GAMEART"
 "$maker" --disc "$work/empty" --no-scenery
 "$studio" nfs3 track "$work/empty" park "$work/unplanted" --data "$orig" >"$work/log" 2>&1 || fail "nfs3 track, no scenery: $(cat "$work/log")"
 diff -r -q "$piece" "$work/unplanted" >/dev/null && fail "the scenery of the disc changes nothing"
+# and the lines painted on its road
+mkdir -p "$work/blank/DATA/TRACKS/PARK" "$work/blank/DATA/GAMEART"
+"$maker" --disc "$work/blank" --no-lines
+"$studio" nfs3 track "$work/blank" park "$work/unlined" --data "$orig" >"$work/log" 2>&1 || fail "nfs3 track, no lines: $(cat "$work/log")"
+diff -r -q "$piece" "$work/unlined" >/dev/null && fail "the lines of the disc change nothing"
 "$studio" nfs3 track "$disc" SNOWY "$work/none" --data "$orig" >/dev/null 2>"$work/log" && fail "a track the disc lacks was accepted"
 grep -q SNOWY "$work/log" || fail "the refusal does not name the track: $(cat "$work/log")"
 [ -e "$work/none" ] && fail "a refused run left files"

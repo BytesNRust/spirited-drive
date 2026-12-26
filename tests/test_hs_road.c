@@ -1,6 +1,6 @@
 /* The virtual road of a High Stakes track (core/formats/hs_road.c): an .FRD's head made here is read; cut short, of another game or with numbers that are not
  * numbers, it is refused. No High Stakes data.
- * `--disc DIR [--road-only | --no-pictures | --no-scenery]` writes a made-up disc's DIR/DATA/TRACKS/PARK/TR.FRD and TR0.QFS (DIR/DATA/TRACKS/PARK must exist): a circle, with a bank beside it unless
+ * `--disc DIR [--road-only | --no-pictures | --no-scenery | --no-lines]` writes a made-up disc's DIR/DATA/TRACKS/PARK/TR.FRD and TR0.QFS and DIR/DATA/GAMEART/SFX.FSH (both folders must exist): a circle, with a bank beside it unless
  * --road-only, for studio_hs_track.sh. */
 #include "formats/hs_road.h"
 #include "formats/hs_terrain.h"
@@ -72,6 +72,10 @@ static size_t land_block(size_t at, int block)
     at = land_polygon(at, 0, 9);
     if (odd_flag) land[at - 2] = 0x20;
     if (odd_chunk && block == 0) land[head + 24] = 1;
+    if (!odd_chunk) {                                                           /* chunk 24: a lane line in block 0, something else flat in block 1 */
+        at = land_polygon(at, 0, block == 0 ? 2053 : 97);
+        land[head + 24] = 1;
+    }
     static const uint16_t WALL[4] = { 0, 1, 5, 4 };                                 /* an upright polygon of the scenery's chunk */
     for (int i = 0; i < 4; ++i) at = land_u16(at, WALL[i]);
     at = land_u16(at, 3) + 3;
@@ -110,6 +114,21 @@ static void check_land(void)
     CHECK(hs_terrain_read(land, size, &frd, &err) == 0 && frd.quads == NULL);
     size = make_land();                                                                              /* cut inside block 1 */
     CHECK(hs_terrain_read(land, size - 200, &frd, &err) == 0 && frd.quads == NULL);
+}
+
+/* a flat polygon of chunk 24 whose texture is 2048..2057 is a lane line, "lin0".."lin9" of the disc's effects file; others are not */
+static void check_lines(void)
+{
+    const size_t size = make_land();
+    Nfs3Frd frd;
+    ExchangeError err = {{0}};
+    CHECK(hs_terrain_read(land, size, &frd, &err));
+    CHECK_EQ_INT(frd.mark_count, 1);
+    if (frd.mark_count == 1) {
+        CHECK_EQ_INT(frd.marks[0].texture, 5);
+        CHECK(frd.marks[0].corner[0][0] == -5 && frd.marks[0].corner[2][2] == 20);
+    }
+    nfs3_frd_free(&frd);
 }
 
 /* a block's scenery polygons are objects of their own, one for each group sharing corners; a texture number says the picture and which corner is its
@@ -185,9 +204,27 @@ static int write_pictures(const char *dir)
     return fclose(f) == 0 && ok ? 0 : 1;
 }
 
-static int write_disc(const char *dir, int hills, int pictures, int scenery)
+/* SFX.FSH: an SHPI of one lane line, "lin5": 16 x 16 of 32 bits, a white stripe down its middle */
+static int write_lines(const char *dir)
 {
-    enum { N = 544, BLOCKS = N / 8, V = 12, BLOCK = V * 16 + 3 * 13 };
+    enum { SIDE = 16, FIRST = 24, TOTAL = FIRST + 16 + SIDE * SIDE * 4 };
+    static uint8_t fsh[TOTAL];
+    memcpy(fsh, "SHPI", 4), put_bytes(fsh + 4, TOTAL, 4), put_bytes(fsh + 8, 1, 4), memcpy(fsh + 12, "GIMX", 4);
+    memcpy(fsh + 16, "lin5", 4), put_bytes(fsh + 20, FIRST, 4);
+    fsh[FIRST] = 0x7d, put_bytes(fsh + FIRST + 1, TOTAL - FIRST, 3), put_bytes(fsh + FIRST + 4, SIDE, 2), put_bytes(fsh + FIRST + 6, SIDE, 2);
+    for (int y = 0; y < SIDE; ++y)
+        for (int x = 5; x < 11; ++x) put_bytes(fsh + FIRST + 16 + 4 * (y * SIDE + x), 0xffffffffu, 4);
+    char path[1024];
+    snprintf(path, sizeof path, "%s/DATA/GAMEART/SFX.FSH", dir);
+    FILE *f = fopen(path, "wb");
+    if (f == NULL) return 1;
+    const int ok = fwrite(fsh, 1, sizeof fsh, f) == sizeof fsh;
+    return fclose(f) == 0 && ok ? 0 : 1;
+}
+
+static int write_disc(const char *dir, int hills, int pictures, int scenery, int lines)
+{
+    enum { N = 544, BLOCKS = N / 8, V = 16, BLOCK = V * 16 + 4 * 13 };
     static uint8_t circle[HEAD + N * RECORD + BLOCKS * (BLOCK_HEAD + BLOCK)];
     const double turn = 6.283185307179586;
     uint8_t *out = circle;
@@ -206,8 +243,8 @@ static int write_disc(const char *dir, int hills, int pictures, int scenery)
     for (int b = 0; hills && b < BLOCKS; ++b) {
         uint8_t *head = out + HEAD + N * RECORD + b * BLOCK_HEAD;
         put_bytes(head + 88, V, 4), put_bytes(head + 16, 2, 4);
-        static const double RADIUS[V] = { 388, 412, 413, 470, 388, 412, 413, 470, 425, 425, 425, 425 },
-                            HEIGHT[V] = { 0, 0, 0, 30, 0, 0, 0, 30, 0, 0, 8, 8 }, ALONG[V] = { 0, 0, 0, 0, 1, 1, 1, 1, 0.25, 0.75, 0.75, 0.25 };
+        static const double RADIUS[V] = { 388, 412, 413, 470, 388, 412, 413, 470, 425, 425, 425, 425, 399.6, 400.4, 400.4, 399.6 },
+                            HEIGHT[V] = { 0, 0, 0, 30, 0, 0, 0, 30, 0, 0, 8, 8 }, ALONG[V] = { 0, 0, 0, 0, 1, 1, 1, 1, 0.25, 0.75, 0.75, 0.25, 0, 0, 1, 1 };
         for (int i = 0; i < V; ++i) {
             const double t = turn * (b + ALONG[i]) / BLOCKS;
             const float v[3] = { (float)(RADIUS[i] * cos(t)), (float)HEIGHT[i], (float)(RADIUS[i] * sin(t)) };
@@ -222,11 +259,17 @@ static int write_disc(const char *dir, int hills, int pictures, int scenery)
         for (int q = 0; q < 2; ++q)
             for (int k = 0; k < 4; ++k) put_bytes(out + at + V * 16 + 13 * q + 2 * k, (uint32_t)QUAD[q][k], 2);
         for (int q = 0; q < 2; ++q) put_bytes(out + at + V * 16 + 13 * q + 8, (uint32_t)q + 1, 2);
-        for (int k = 0; k < 4; ++k) put_bytes(out + at + V * 16 + 13 * 2 + 2 * k, (uint32_t)(8 + k), 2);   /* a board beside the road */
+        uint8_t *next = out + at + V * 16 + 13 * 2;
+        if (lines) {                                    /* a lane line down the middle */
+            for (int k = 0; k < 4; ++k) put_bytes(next + 2 * k, (uint32_t)(12 + k), 2);
+            put_bytes(next + 8, 2053, 2), put_bytes(head + 24, 1, 4);
+            next += 13;
+        }
+        for (int k = 0; k < 4; ++k) put_bytes(next + 2 * k, (uint32_t)(8 + k), 2);   /* a board beside the road */
         if (scenery) put_bytes(head + 36, 1, 4);
         at += BLOCK;
     }
-    if (pictures && write_pictures(dir) != 0) return 1;
+    if (pictures && (write_pictures(dir) != 0 || write_lines(dir) != 0)) return 1;
     char path[1024];
     snprintf(path, sizeof path, "%s/DATA/TRACKS/PARK/TR.FRD", dir);
     FILE *f = fopen(path, "wb");
@@ -240,7 +283,7 @@ int main(int argc, char **argv)
     if (argc >= 3 && strcmp(argv[1], "--disc") == 0) {
         const char *without = argc > 3 ? argv[3] : "";
         const int hills = strcmp(without, "--road-only") != 0;
-        return write_disc(argv[2], hills, hills && strcmp(without, "--no-pictures") != 0, strcmp(without, "--no-scenery") != 0);
+        return write_disc(argv[2], hills, hills && strcmp(without, "--no-pictures") != 0, strcmp(without, "--no-scenery") != 0, strcmp(without, "--no-lines") != 0);
     }
     make();
     Nfs3RoadPoint *points = NULL;
@@ -267,5 +310,6 @@ int main(int argc, char **argv)
     check_land();
     check_odd_blocks();
     check_scenery();
+    check_lines();
     return TEST_REPORT();
 }

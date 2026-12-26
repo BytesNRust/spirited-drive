@@ -359,7 +359,7 @@ From a terminal only, so far:
 
     tnfs-studio nfs3 track DISC NAME DIR [--donor SLOT] [--id ID] [--name NAME] --data original
 
-`NAME` is a folder of the disc's `DATA/TRACKS`, such as `PARK`. DIR gets a circuit piece with the track's road, the heights of the land around it, the disc's ground pictures and its upright scenery (trees, house fronts, walls). The disc's solid objects and animated ones are not read yet.
+`NAME` is a folder of the disc's `DATA/TRACKS`, such as `PARK`. DIR gets a circuit piece with the track's road, the heights of the land around it, the disc's ground pictures, the lines painted on its road and its upright scenery (trees, house fronts, walls). The disc's solid objects and animated ones are not read yet.
 
 ### A track from your Need for Speed II SE disc
 
