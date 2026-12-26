@@ -391,7 +391,15 @@ static void made_sun_set(const TrackLightTweaks *tweaks, const TrackLightSun *fi
     port_log("sun shadow: on, azimuth %.0f elevation %.0f shadow %.0f%% reach %.0f\n", made_sun.azimuth / deg, made_sun.elevation / deg, made_sun.shadow * 100.0f, made_sun.reach);
 }
 
-static int make_light_code(const Tri *tri, const char *track, TrackNodeLight *out)
+/* port (own light): a road without a light file (an imported stage, a made track) keeps its cliffs and walls from going black (terrain_light_floor_standing) */
+static void floor_standing_faces(const Tri *tri, TrackNodeLight *made)
+{
+    LightPos *const points = made->nodes == tri->node_count ? calloc((size_t)tri->node_count * TRACK_NODE_LIGHT_POINTS, sizeof *points) : NULL;
+    if (points != NULL && terrain_light_tri_points(tri, points)) terrain_light_floor_standing(points, made->nodes, tri_is_circuit(tri), made->data);
+    free(points);
+}
+
+static int make_light_code(const Tri *tri, const char *track, int floored, TrackNodeLight *out)
 {
     track = track_look_of(track);   /* port (studio clones) */
     TrackNodeLight made = { 0 };
@@ -400,6 +408,7 @@ static int make_light_code(const Tri *tri, const char *track, TrackNodeLight *ou
     if (!terrain_light_make_lit_sun(tri, synth_time, made_sun_on ? &made_sun : NULL, lamp_nodes, (int)lamps, &made)) return 0;
     if (lamps > 0) port_log("light_effects: %zu street lamp pools\n", lamps);
     lamp_pool_classes(tri, &made, lamp_nodes, lamps);
+    if (floored) floor_standing_faces(tri, &made);   /* before the tunnels, which darken their own walls */
     TrackNodeLight tunnels = { 0 };
     const int gallery = port_light_effects() && light_synth_gallery_track(track);   /* port (made_tunnels, car_tunnel_light): CL2's galleries (property 7) are tunnels of its light, as the CD's is */
     if (light_synth_ex(tri, synth_time, gallery, &tunnels) && tunnels.nodes == made.nodes) {
@@ -554,7 +563,7 @@ static void made_look_set(TrackNodeLight *made)
 static int made_rows(const Tri *tri, const char *track, TrackNodeLight *out)
 {
     TrackNodeLight gen = { 0 };
-    if (!make_light_code(tri, track, &gen)) return 0;
+    if (!make_light_code(tri, track, 0, &gen)) return 0;
     warm_looks(&gen);
     made_look_set(&gen);
     *out = (TrackNodeLight){ 0 };
@@ -597,14 +606,6 @@ static int made_from_track_file(const Tri *tri, const char *track, TrackLightFil
 static uint8_t *held_text;   /* port (live view): drive_light_set_text's, in place of the track's file */
 static size_t held_size;
 
-/* port (own light): a road without a light file (an imported stage, a made track) keeps its cliffs and walls from going black (terrain_light_floor_standing) */
-static void floor_standing_faces(const Tri *tri, TrackNodeLight *made)
-{
-    LightPos *const points = made->nodes == tri->node_count ? calloc((size_t)tri->node_count * TRACK_NODE_LIGHT_POINTS, sizeof *points) : NULL;
-    if (points != NULL && terrain_light_tri_points(tri, points)) terrain_light_floor_standing(points, made->nodes, tri_is_circuit(tri), made->data);
-    free(points);
-}
-
 static int make_light(const Tri *tri, const char *track, TrackNodeLight *out)
 {
     const char *off = getenv("TNFS_TRACK_LIGHT_FILE");
@@ -632,11 +633,10 @@ static int make_light(const Tri *tri, const char *track, TrackNodeLight *out)
         made.from_file = 1;
         snprintf(track_light_status, sizeof track_light_status, "%s", drive_light_edit_source(1));
     } else {
-        if (!make_light_code(tri, track, &made)) {
+        if (!make_light_code(tri, track, light_letter != 'N', &made)) {
             track_light_file_free(&file);
             return 0;
         }
-        if (light_letter != 'N') floor_standing_faces(tri, &made);
         warm_looks(&made);
         made_look_set(&made);
         snprintf(track_light_status, sizeof track_light_status, "%s", drive_light_edit_source(0));
