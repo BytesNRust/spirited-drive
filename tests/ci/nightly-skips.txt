@@ -14,6 +14,7 @@ linux-checks editor_car_licence
 linux-checks editor_car_pipes
 linux-checks editor_car_popup
 linux-checks editor_car_radar
+linux-checks editor_car_dash_new
 linux-checks editor_car_wide_dash
 linux-checks start_settings
 linux-checks editor_catalogue_window
@@ -48,6 +49,7 @@ macos-checks editor_car_licence
 macos-checks editor_car_pipes
 macos-checks editor_car_popup
 macos-checks editor_car_radar
+macos-checks editor_car_dash_new
 macos-checks editor_car_wide_dash
 macos-checks start_settings
 macos-checks editor_catalogue_window
