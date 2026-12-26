@@ -132,7 +132,7 @@ static void a_digital_speedometer_takes_figures(void)
     nfs3_dash_free(&d);
 }
 
-/* the game draws the road no further down than row 320: under it nothing may be see-through, whatever the mesh leaves open */
+/* a hole in the cabin under row 320, shut off from the windows, would show the road where the car is: it is shaded */
 static void under_the_road_nothing_is_see_through(void)
 {
     size_t size = 0, picture_size = 0;
@@ -147,6 +147,25 @@ static void under_the_road_nothing_is_see_through(void)
         CHECK(at(d.board, 640, 10, 470)[0] < 40);
         CHECK_EQ_INT(at(d.board, 640, 320, 100)[3], 0);
         CHECK_EQ_INT(at(d.wide, NFS3_ART_W, 10, NFS3_ART_H - 1)[3], 255);
+    }
+    free(mesh), free(picture);
+    nfs3_dash_free(&d);
+}
+
+/* a side window goes down past row 320 to the door: the road shows all the way down to it */
+static void a_window_that_goes_on_down_stays_see_through(void)
+{
+    size_t size = 0, picture_size = 0;
+    uint8_t *mesh = hs_mesh(NAMES, &size), *picture = hs_picture(&picture_size);
+    hs_putf(mesh + HS_HEAD + 4, -1.0f);                          /* the dashboard's top slopes down to the left, to row 439 at x 10 */
+    Nfs3Dash d;
+    ExchangeError err = { { 0 } };
+    CHECK_EQ_INT(hs_dash_read(mesh, size, picture, picture_size, MPH_180, NULL, &d, &err), 1);
+    if (d.board != NULL) {
+        CHECK_EQ_INT(at(d.board, 640, 10, 400)[3], 0);
+        CHECK_EQ_INT(at(d.wide, NFS3_ART_W, NFS3_ART_X + 10, NFS3_ART_Y + 400)[3], 0);
+        CHECK_EQ_INT(at(d.board, 640, 10, 470)[0], 200);         /* the door */
+        CHECK_EQ_INT(at(d.board, 640, 10, 470)[3], 255);
     }
     free(mesh), free(picture);
     nfs3_dash_free(&d);
@@ -251,6 +270,7 @@ int main(void)
     a_painted_scale_of_its_own_moves_the_zero_and_the_end();
     a_painted_hub_takes_the_needles_place();
     under_the_road_nothing_is_see_through();
+    a_window_that_goes_on_down_stays_see_through();
     the_wide_art_shows_more_of_the_cabin();
     what_is_not_a_cabin_is_refused();
     the_other_cars_cabins_are_read_too();

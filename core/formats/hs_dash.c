@@ -11,7 +11,7 @@
 
 enum { SCREEN_W = COCKPIT_SCREEN_W, SCREEN_H = COCKPIT_SCREEN_H, FOCUS = 320, EYE_X = 320, EYE_Y = 200, FINE = 2,
        WHEEL_CANVAS_H = 720,              /* the wheel goes on under the screen */
-       ROAD_ROWS = 320,                   /* the game draws the road no further down than this row of the screen */
+       WINDOW_ROWS = 320,                 /* what is see-through above this row of the screen is a window */
        SHINE = 0x8 };                     /* a triangle's flag: see-through, laid over another */
 
 #define PI 3.14159265358979323846
@@ -252,6 +252,30 @@ static const char *cut_wheel(const Cabin *c, Nfs3Dash *out)
     return why;
 }
 
+/* Under WINDOW_ROWS a window goes on down to the door and shows the road; what the mesh leaves open and shut off from it is a hole in
+ * the cabin, which would show the road where the car is, and is shaded. 0 out of memory. */
+static int shade_holes(uint8_t *wide)
+{
+    static const uint8_t SHADE[4] = { 16, 16, 20, 255 };
+    const size_t w = NFS3_ART_W, first = w * (NFS3_ART_Y + WINDOW_ROWS), end = w * NFS3_ART_H;
+    size_t *todo = malloc((end - first) * sizeof *todo), n = 0;
+    if (todo == NULL) return 0;
+    for (size_t i = first; i < first + w; i++)              /* an alpha of 1 marks the window going on */
+        if (wide[4 * i + 3] == 0 && wide[4 * (i - w) + 3] == 0) wide[4 * i + 3] = 1, todo[n++] = i;
+    while (n > 0) {
+        const size_t i = todo[--n];
+        const size_t next[4] = { i % w > 0 ? i - 1 : i, i % w + 1 < w ? i + 1 : i, i >= first + w ? i - w : i, i + w < end ? i + w : i };
+        for (int k = 0; k < 4; k++)
+            if (wide[4 * next[k] + 3] == 0) wide[4 * next[k] + 3] = 1, todo[n++] = next[k];
+    }
+    free(todo);
+    for (size_t i = first; i < end; i++) {
+        if (wide[4 * i + 3] == 0) memcpy(wide + 4 * i, SHADE, 4);
+        else if (wide[4 * i + 3] == 1) wide[4 * i + 3] = 0;
+    }
+    return 1;
+}
+
 static const char *make(Cabin *c, HsDials dials, Nfs3Dash *out)
 {
     const Nfs3Dummy *eye = NULL;
@@ -273,9 +297,7 @@ static const char *make(Cabin *c, HsDials dials, Nfs3Dash *out)
     out->wide = draw(c, PART_CABIN, NFS3_ART_W, NFS3_ART_H, NFS3_ART_X + EYE_X, NFS3_ART_Y + EYE_Y);
     out->board = malloc(4 * (size_t)SCREEN_W * SCREEN_H);
     if (out->wide == NULL || out->board == NULL) return "out of memory";
-    static const uint8_t SHADE[4] = { 16, 16, 20, 255 };
-    for (size_t i = (size_t)NFS3_ART_W * (NFS3_ART_Y + ROAD_ROWS); i < (size_t)NFS3_ART_W * NFS3_ART_H; i++)
-        if (out->wide[4 * i + 3] == 0) memcpy(out->wide + 4 * i, SHADE, 4);
+    if (!shade_holes(out->wide)) return "out of memory";
     for (int y = 0; y < SCREEN_H; y++)
         memcpy(out->board + 4 * (size_t)y * SCREEN_W, out->wide + 4 * ((size_t)(y + NFS3_ART_Y) * NFS3_ART_W + NFS3_ART_X), 4 * (size_t)SCREEN_W);
     return NULL;
