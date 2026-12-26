@@ -87,7 +87,6 @@ void ai_zone_spans(RaceState *race)
         int32_t at = car != NULL ? car->progress : 0;  /* port guard */
         /* port (free laps): the progress past 32767 turns negative in the int16 below and clamps to node 0; the lap's own node keeps the span */
         if (race->port_free_laps && race->loop_nodes > 0) at = (at % race->loop_nodes + race->loop_nodes) % race->loop_nodes;
-        if (ai_ring_traffic(race) && car != NULL) at = car->node;   /* port: the spans are round the ring */
         z[Z_AT] = (int16_t)at;
         z[Z_SEEN_END] = (int16_t)(at + SEEN_AHEAD);
         z[Z_SEEN_START] = (int16_t)(at - SEEN_BEHIND);
