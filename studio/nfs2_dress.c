@@ -56,6 +56,10 @@ typedef struct {
     int worn, inward;          /* asked for this many times; whether corner 0 to 1 runs towards the road */
     double along;              /* their lengths along the road, summed */
     const float *uv;           /* their corners' places in it; NULL: the whole picture */
+    /* how a fence's face wears it (formats/track_dress.h, track_dress_stand) */
+    int stands;                /* seen on a face */
+    const float *face_uv;
+    double face_y[4];
 } Picture;
 
 /* a ground's picture with lane marks laid over it */
@@ -176,7 +180,15 @@ static int wall_picture(void *context, double x, double z, double near_y, unsign
     int quad;
     if (!nfs3_surface_wall(d->surface, x + d->start[0], z + d->start[2], near_y + d->start[1], WALL_REACH_M, height, &quad)) return 0;
     if (d->walled != NULL) d->walled[quad] = 1;   /* an NFS II track has walls and no faces to add */
-    return quad_picture(d, quad, out);
+    if (!quad_picture(d, quad, out)) return 0;
+    Picture *p = picture_of(d, *out);
+    if (!p->stands) {
+        const Nfs3Quad *q = &d->quads->quads[quad];
+        p->stands = 1;
+        p->face_uv = d->quads->textures != NULL && q->texture < d->quads->texture_count ? d->quads->textures[q->texture].uv : d->turns != NULL ? nfs2_turn_uv(d->turns[q->texture]) : NULL;
+        for (int c = 0; c < 4; ++c) p->face_y[c] = q->corner[c][1];
+    }
+    return 1;
 }
 
 static int line_opaque(const Line *l, uint32_t column, uint32_t row) { return l->bgra[4 * ((size_t)row * l->width + column) + 3] > 128; }
@@ -621,6 +633,7 @@ static int dress_fam(void *context, const uint8_t *donor, size_t donor_size, uin
     int all = 1;
     for (int i = 0; all && i < d->slot_count; ++i) all = (laid[i] = laid_of(d, d->slots[i], &terrain[i])) != NULL;
     size_t banks = (size_t)d->slot_count / FAM_LETTERS;
+    uint8_t *stood[TRACK_DRESS_FENCES] = { 0 };
     if (d->fences.count > 0) {   /* the fences' banks stand at 10 and 11, the ground's past them; what is before them and no ground's is tiny and unused */
         const int gap = 2 * FAM_LETTERS, from = FENCE_BANK * FAM_LETTERS, spread = d->slot_count > from;
         const int top = spread ? d->slot_count + gap : from + gap;
@@ -629,9 +642,15 @@ static int dress_fam(void *context, const uint8_t *donor, size_t donor_size, uin
         fence_bank[FENCE_BANK] = fence_bank[FENCE_BANK + 1] = 1;
         for (int i = d->slot_count; i < from; ++i) terrain[i] = terrain[0];
         for (int i = from; i < from + gap; ++i) terrain[i] = terrain[0];
-        for (int k = 0; k < TRACK_DRESS_FENCES; ++k) {
+        for (int k = 0; all && k < TRACK_DRESS_FENCES; ++k) {
             const Picture *p = picture_of(d, d->fences.picture[k < d->fences.count ? k : 0]);
-            terrain[FENCE_BANK * FAM_LETTERS + FAM_LETTERS - 1 + k] = (FamPicture){ p->width, p->height, p->rgba };
+            FamPicture *fence = &terrain[FENCE_BANK * FAM_LETTERS + FAM_LETTERS - 1 + k];
+            *fence = (FamPicture){ p->width, p->height, p->rgba };
+            if (!p->stands) continue;
+            all = (stood[k] = malloc((size_t)4 * p->width * p->height)) != NULL;
+            if (!all) continue;
+            track_dress_stand(p->rgba, p->width, p->height, p->face_uv, p->face_y, stood[k], &fence->width, &fence->height);
+            fence->rgba = stood[k];
         }
         banks = (size_t)top / FAM_LETTERS;
     }
@@ -643,6 +662,7 @@ static int dress_fam(void *context, const uint8_t *donor, size_t donor_size, uin
     src.seen = worn;
     const int ok = all ? fam_build(&src, out, out_size, err) : (exchange_fail(err, "out of memory"), 0);
     for (int i = 0; i < d->slot_count; ++i) free(laid[i]);
+    for (int k = 0; k < TRACK_DRESS_FENCES; ++k) free(stood[k]);
     free(sky);
     free(worn);
     int added = 0;
