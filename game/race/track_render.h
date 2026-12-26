@@ -34,7 +34,7 @@ enum {
     TRACK_NEAR_SEGMENTS = 4,      /* 0044b510 subdivides at most 4 */
     TRACK_MAX_VERTICES = 4096,    /* 0050503c holds 0x8700 / 12; twice the 2048 the exe's 0x1c segments need, for
                                      the port's "ultra" reach */
-    TRACK_MAX_OBJECT_VERTICES = 8192,   /* the exe's 2048, four times over for the port's roads of more than 1000 objects */
+    TRACK_MAX_OBJECT_VERTICES = 12288,  /* the exe's 2048, six times over: a road of more than 1000 objects at the ultra reach, two-sided ones */
     TRACK_SEGMENT_ENTRIES = TRI_SEGMENT_CAPACITY + 64,   /* 00504228: a stage indexes it by segment */
     TRACK_NODE_SPARE = 4 * 64                           /* nodes read past a stage's last */
 };
