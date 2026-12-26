@@ -1,4 +1,5 @@
 /* The choice of a Need for Speed II track's objects. */
+#include <math.h>
 #include "formats/nfs2_pick.h"
 #include "test.h"
 #include <stdlib.h>
@@ -234,8 +235,77 @@ static void test_joined_pieces_keep_within_a_model(void)
     nfs2_objects_free(&o);
 }
 
+/* a guardrail of `quads` 5 m stretches, 1.2 m tall, going up `rise` m each, in one picture: owned, as the reader leaves them */
+static Nfs2Shape rail(int quads, float rise)
+{
+    Nfs2Shape s = { malloc((size_t)(2 * quads + 2) * sizeof *s.vertices), malloc((size_t)quads * sizeof *s.polygons), 2 * quads + 2, quads };
+    for (int i = 0; i <= quads; ++i)
+        for (int k = 0; k < 2; ++k) {
+            float *v = s.vertices[2 * i + k];
+            v[0] = 5.0f * (float)i - 2.5f * (float)quads, v[1] = rise * (float)i + 1.2f * (float)k, v[2] = 0;
+        }
+    for (int i = 0; i < quads; ++i)
+        s.polygons[i] = (Nfs2Polygon){ 79, NFS2_NO_BACK, { (uint16_t)(2 * i), (uint16_t)(2 * i + 2), (uint16_t)(2 * i + 3), (uint16_t)(2 * i + 1) }, 0 };
+    return s;
+}
+
+/* one stretch of guardrail is a single upright quadrilateral too, but it runs along the road: facing the camera it is no rail, and the few billboards a stage
+ * holds are the trees' */
+static void test_a_low_long_quad_is_a_fence_not_a_billboard(void)
+{
+    Nfs2Shape fence = rail(1, 0.6f), house_front = piece(40, 1);
+    CHECK(!nfs2_is_billboard(&fence));
+    CHECK(nfs2_is_billboard(&house_front));
+    free(fence.vertices), free(fence.polygons), free(house_front.vertices), free(house_front.polygons);
+}
+
+static void test_a_fence_is_joined_to_nothing(void)
+{
+    const Nfs2Shape shape[2] = { piece(40, 2), rail(6, 0) };
+    const Nfs2Placement at[] = { { { 20, 0, 0 }, 0, 0 }, { { 22, 0, 3 }, 1, 0 } };
+    Nfs2Objects o = town_of(shape, 2, at, 2);
+    ExchangeError err = {{0}};
+    CHECK(nfs2_join(&o, &err));
+    CHECK_EQ_INT(o.placement_count, 2);
+    nfs2_objects_free(&o);
+}
+
+/* a piece is drawn from its own place on the road, and not at all once that is behind the camera: a long fence is cut into short ones, each at its own */
+static void test_a_long_fence_is_cut_into_short_pieces(void)
+{
+    const Nfs2Shape shape[2] = { rail(6, 0.5f), piece(40, 2) };
+    const Nfs2Placement at[] = { { { 100, 3, 8 }, 0, 0 }, { { 200, 0, 0 }, 1, 0 } };
+    Nfs2Objects o = town_of(shape, 2, at, 2);
+    ExchangeError err = {{0}};
+    CHECK(nfs2_split_fences(&o, &err));
+    CHECK_EQ_INT(o.placement_count, 4);
+    int quads = 0;
+    double first = 1e9, last = -1e9, top = -1e9;
+    for (int i = 0; i < o.placement_count; ++i) {
+        const Nfs2Shape *s = &o.shapes[o.placements[i].shape];
+        if (s->polygons[0].texture != 79) continue;
+        quads += s->polygon_count;
+        for (int p = 0; p < s->polygon_count; ++p)
+            for (int k = 0; k < 4; ++k) {
+                const float *v = s->vertices[s->polygons[p].vertex[k]];
+                const double x = o.placements[i].position[0] + v[0], y = o.placements[i].position[1] + v[1];
+                CHECK(fabsf(v[0]) <= 5.01f);   /* about its own place */
+                CHECK(fabs(o.placements[i].position[2] + v[2] - 8) < 0.01);
+                if (x < first) first = x;
+                if (x > last) last = x;
+                if (y > top) top = y;
+            }
+    }
+    CHECK_EQ_INT(quads, 6);
+    CHECK(fabs(first - 85) < 0.01 && fabs(last - 115) < 0.01 && fabs(top - 7.2) < 0.01);   /* where it stood */
+    nfs2_objects_free(&o);
+}
+
 int main(void)
 {
+    test_a_low_long_quad_is_a_fence_not_a_billboard();
+    test_a_fence_is_joined_to_nothing();
+    test_a_long_fence_is_cut_into_short_pieces();
     test_neighbouring_pieces_are_one_model();
     test_joined_pieces_keep_within_a_model();
     test_backs_count_as_faces();

@@ -19,6 +19,9 @@
 #define THIN_M 1.0            /* ... unless it shows less than this much area for each metre it is long: a wire */
 #define LANDMARK 1e4          /* ... so they are all seen before anything else */
 #define JOIN_M 25.0           /* pieces whose middles are this near on the ground are one building's */
+#define FENCE_TALL_M 2.5      /* a fence's stretches are no taller, */
+#define FENCE_LONG 2.5        /* and at least this many times longer than tall */
+#define FENCE_PIECE_M 10.0    /* a longer fence is cut into pieces of this length at most */
 
 static int same_pictures(const Nfs2Shape *a, const Nfs2Shape *b)
 {
@@ -93,9 +96,26 @@ int nfs2_trunk(const Nfs2Shape *s)
     return -1;
 }
 
+/* a low run of upright quadrilaterals in one picture: a fence or a guardrail */
+static int is_fence(const Nfs2Shape *s)
+{
+    for (int i = 0; i < s->polygon_count; ++i) {
+        double middle[2], width;
+        const Nfs2Polygon *p = &s->polygons[i];
+        if (p->texture != s->polygons[0].texture || !upright(s, p, middle, &width)) return 0;
+        const float *a = s->vertices[p->vertex[0]], *b = s->vertices[p->vertex[1]], *c = s->vertices[p->vertex[2]], *d = s->vertices[p->vertex[3]];
+        const double u[3] = { c[0] - a[0], c[1] - a[1], c[2] - a[2] }, v[3] = { d[0] - b[0], d[1] - b[1], d[2] - b[2] };
+        const double nx = u[1] * v[2] - u[2] * v[1], ny = u[2] * v[0] - u[0] * v[2], nz = u[0] * v[1] - u[1] * v[0];
+        const double tall = sqrt(nx * nx + ny * ny + nz * nz) / 2 / width;   /* its area for each metre, whatever the road climbs */
+        if (width <= 0 || tall > FENCE_TALL_M || width < FENCE_LONG * tall) return 0;
+    }
+    return s->polygon_count > 0;
+}
+
 int nfs2_is_billboard(const Nfs2Shape *s)
 {
     if (nfs2_trunk(s) >= 0) return 1;
+    if (is_fence(s)) return 0;
     if (s->polygon_count < 1 || s->polygon_count > PLANES_MOST) return 0;
     double middle[PLANES_MOST][2], width[PLANES_MOST], centre[2] = { 0, 0 };
     for (int i = 0; i < s->polygon_count; ++i) {
@@ -295,7 +315,7 @@ static int pieces_of(const Nfs2Objects *o, Piece *out)
     for (int i = 0; i < o->placement_count; ++i) {
         const Nfs2Shape *s = &o->shapes[o->placements[i].shape];
         const double area = area_of(s);
-        if (o->placements[i].anchor > 0 || s->polygon_count == 0 || nfs2_is_billboard(s) || area < THIN_M * size_of(s)) continue;
+        if (o->placements[i].anchor > 0 || s->polygon_count == 0 || nfs2_is_billboard(s) || is_fence(s) || area < THIN_M * size_of(s)) continue;
         int again = 0;
         double angle;
         for (int k = 0; !again && k < o->placement_count; ++k) again = k != i && turned(&o->shapes[o->placements[k].shape], s, &angle);
@@ -371,6 +391,81 @@ int nfs2_join(Nfs2Objects *objects, ExchangeError *err)
     free(piece), free(with), free(gone);
     if (!ok) exchange_fail(err, "out of memory");
     return ok;
+}
+
+/* the extent on the ground of the corners of polygons [from, to): its lowest and highest x and z */
+static void ground_of(const Nfs2Shape *s, int from, int to, double low[2], double high[2])
+{
+    low[0] = low[1] = 1e30, high[0] = high[1] = -1e30;
+    for (int i = from; i < to; ++i)
+        for (int k = 0; k < 4; ++k) {
+            const float *v = s->vertices[s->polygons[i].vertex[k]];
+            for (int a = 0; a < 2; ++a) {
+                if (v[2 * a] < low[a]) low[a] = v[2 * a];
+                if (v[2 * a] > high[a]) high[a] = v[2 * a];
+            }
+        }
+}
+
+/* polygons [from, to) of a shape as a shape of its own, about the middle of its ground (*x, *z) */
+static int cut(const Nfs2Shape *s, int from, int to, Nfs2Shape *out, double *x, double *z)
+{
+    const int count = to - from;
+    *out = (Nfs2Shape){ malloc(4 * (size_t)count * sizeof *out->vertices), malloc((size_t)count * sizeof *out->polygons), 0, count };
+    if (out->vertices == NULL || out->polygons == NULL) return free(out->vertices), free(out->polygons), 0;
+    double low[2], high[2];
+    ground_of(s, from, to, low, high);
+    *x = (low[0] + high[0]) / 2, *z = (low[1] + high[1]) / 2;
+    for (int i = 0; i < count; ++i) {
+        out->polygons[i] = s->polygons[from + i];
+        for (int k = 0; k < 4; ++k) {
+            float v[3];
+            memcpy(v, s->vertices[s->polygons[from + i].vertex[k]], sizeof v);
+            v[0] -= (float)*x, v[2] -= (float)*z;
+            int at = 0;
+            while (at < out->vertex_count && memcmp(out->vertices[at], v, sizeof v) != 0) ++at;
+            if (at == out->vertex_count) memcpy(out->vertices[out->vertex_count++], v, sizeof v);
+            out->polygons[i].vertex[k] = (uint16_t)at;
+        }
+    }
+    return 1;
+}
+
+/* where the piece starting at polygon `from` of a fence ends */
+static int piece_end(const Nfs2Shape *s, int from)
+{
+    int to = from + 1;
+    for (; to < s->polygon_count; ++to) {
+        double low[2], high[2];
+        ground_of(s, from, to + 1, low, high);
+        if (hypot(high[0] - low[0], high[1] - low[1]) > FENCE_PIECE_M) break;
+    }
+    return to;
+}
+
+int nfs2_split_fences(Nfs2Objects *o, ExchangeError *err)
+{
+    const int placements = o->placement_count;
+    for (int i = 0; i < placements; ++i) {
+        const Nfs2Placement at = o->placements[i];
+        const Nfs2Shape long_one = o->shapes[at.shape];
+        if (at.anchor > 0 || !is_fence(&long_one) || piece_end(&long_one, 0) == long_one.polygon_count) continue;
+        for (int from = 0, to; from < long_one.polygon_count; from = to) {
+            to = piece_end(&long_one, from);
+            Nfs2Shape *shapes = realloc(o->shapes, ((size_t)o->shape_count + 1) * sizeof *shapes);
+            if (shapes != NULL) o->shapes = shapes;
+            Nfs2Placement *all = realloc(o->placements, ((size_t)o->placement_count + 1) * sizeof *all);
+            if (all != NULL) o->placements = all;
+            double x, z;
+            if (shapes == NULL || all == NULL || !cut(&long_one, from, to, &o->shapes[o->shape_count], &x, &z))
+                return exchange_fail(err, "out of memory"), 0;
+            Nfs2Placement *out = from == 0 ? &o->placements[i] : &o->placements[o->placement_count++];
+            *out = at;
+            out->shape = o->shape_count++;
+            out->position[0] += x, out->position[2] += z;
+        }
+    }
+    return 1;
 }
 
 void nfs2_pick_free(Nfs2Pick *p)
