@@ -300,6 +300,13 @@ static void figure_of(const char *segments, int w, int h, uint8_t lit, uint8_t d
             for (int x = box[i][0]; x < box[i][2]; x++) out[y * w + x] = lit;
 }
 
+/* a rev bar's picture of indices: segments of `colour` with gaps between */
+static void bar_of(int w, int h, uint8_t colour, uint8_t gap, uint8_t *out)
+{
+    for (int y = 0; y < h; y++)
+        for (int x = 0; x < w; x++) out[y * w + x] = x % COCKPIT_BAR_PITCH < COCKPIT_BAR_SEGMENT ? colour : gap;
+}
+
 int cockpit_make(const CockpitMake *in, const uint8_t *donor_bytes, size_t donor_size, CockpitFiles *out, ExchangeError *err)
 {
     static const char *const FRAME_NAMES[FRAMES] = { "wstr", "wl06", "wl14", "wl22", "wl32", "wl45", "wr06", "wr14", "wr22", "wr32", "wr45" };
@@ -323,11 +330,15 @@ int cockpit_make(const CockpitMake *in, const uint8_t *donor_bytes, size_t donor
     int ok = wheel_rgba != NULL && screen != NULL && wh > 0;
     if (ok) {
         in->turn(in->ctx, wheel_rgba, ww, wh, in->centre_x, in->centre_y, 0);
-        /* the figures' two colours in enough pixels to keep a place of their own among the 48 */
-        uint8_t swatch[4 * SWATCH * 2];
-        for (int i = 0; i < SWATCH * 2; i++) memcpy(swatch + 4 * i, i < SWATCH ? in->figure_lit : in->figure_dark, 3), swatch[4 * i + 3] = 255;
-        const FamPicture pics[3] = { { SCREEN_W, SCREEN_H, (uint8_t *)in->screen }, { (uint32_t)ww, (uint32_t)wh, wheel_rgba }, { SWATCH, 2, swatch } };
-        ok = fam_palette_cut(pics, in->figure_w > 0 ? 3 : 2, COLOURS, ours);
+        /* the figures' and the bar's colours in enough pixels to keep a place of their own among the 48 */
+        const uint8_t *own[5];
+        int colours = 0;
+        if (in->figure_w > 0) own[colours++] = in->figure_lit, own[colours++] = in->figure_dark;
+        if (in->bar_w > 0) own[colours++] = in->bar_lit, own[colours++] = in->bar_red, own[colours++] = in->bar_dark;
+        uint8_t swatch[4 * SWATCH * 5];
+        for (int i = 0; i < SWATCH * colours; i++) memcpy(swatch + 4 * i, own[i / SWATCH], 3), swatch[4 * i + 3] = 255;
+        const FamPicture pics[3] = { { SCREEN_W, SCREEN_H, (uint8_t *)in->screen }, { (uint32_t)ww, (uint32_t)wh, wheel_rgba }, { SWATCH, (uint32_t)colours, swatch } };
+        ok = fam_palette_cut(pics, colours > 0 ? 3 : 2, COLOURS, ours);
     }
     if (ok) {
         memcpy(palette, donor->palette, sizeof palette);
@@ -394,6 +405,14 @@ int cockpit_make(const CockpitMake *in, const uint8_t *donor_bytes, size_t donor
         figure_of(SEGMENTS[i], in->figure_w, in->figure_h, nearest(palette, in->figure_lit[0], in->figure_lit[1], in->figure_lit[2]),
                   nearest(palette, in->figure_dark[0], in->figure_dark[1], in->figure_dark[2]), pixels);
         e[n++] = shape_of(FIGURES[i], in->figure_w, in->figure_h, 0, 0, pixels);
+    }
+    static const char *const BAR[3] = { "rpmd", "rpml", "rpmr" };
+    for (int i = 0; ok && in->bar_w > 0 && i < 3; i++) {
+        uint8_t *pixels = owned[held++] = malloc((size_t)in->bar_w * (size_t)in->bar_h);
+        if ((ok = pixels != NULL) == 0) break;
+        const uint8_t *rgb = i == 0 ? in->bar_dark : i == 1 ? in->bar_lit : in->bar_red;
+        bar_of(in->bar_w, in->bar_h, nearest(palette, rgb[0], rgb[1], rgb[2]), nearest(palette, 16, 16, 20), pixels);
+        e[n++] = shape_of(BAR[i], in->bar_w, in->bar_h, 0, 0, pixels);
     }
     if (ok) {
         for (size_t i = 0; i < n; i++) e[i].dir_index = (uint32_t)i;

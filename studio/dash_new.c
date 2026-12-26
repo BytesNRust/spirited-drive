@@ -5,6 +5,7 @@
 #include "formats/fam_image.h"
 #include "formats/png.h"
 #include "studio/dash_piece.h"
+#include "studio/disc_import.h"
 #include "studio/fsio.h"
 
 #include <stdio.h>
@@ -73,7 +74,24 @@ static int make_own(void *ctx, const uint8_t *donor, size_t size, int kmh, Cockp
     CockpitMake make = { .screen = own->screen.pixels, .speedo = s->speedo, .tach = s->tach, .kmh = kmh, .mirror = s->has_mirror ? s->mirror : NULL,
                          .mirror_frame = !s->has_mirror, .donor_lever = s->donor_lever };
     cockpit_wheel_set(&make, &own->turning, s->wheel_x, s->wheel_y);
+    make.figure_w = s->figure_w, make.figure_h = s->figure_h;
+    memcpy(make.figure_lit, s->figure_lit, 3), memcpy(make.figure_dark, s->figure_dark, 3);
+    make.bar_w = s->bar_w, make.bar_h = s->bar_h;
+    memcpy(make.bar_lit, s->bar_lit, 3), memcpy(make.bar_red, s->bar_red, 3), memcpy(make.bar_dark, s->bar_dark, 3);
     return cockpit_make(&make, donor, size, out, err);
+}
+
+/* where the piece's mod.ini says the game draws the figures and the rev bar this dash has */
+static int places_write(const char *piece, const DashSpec *s, ExchangeError *err)
+{
+    char value[48];
+    if (s->figure_w > 0) {
+        snprintf(value, sizeof value, "%d,%d,%d", s->figure_x, s->figure_y, s->figure_step);
+        if (!disc_card_set(piece, "speed_digits", value, err)) return 0;
+    }
+    if (s->bar_w == 0) return 1;
+    snprintf(value, sizeof value, "%d,%d", s->bar_x, s->bar_y);
+    return disc_card_set(piece, "rpm_bar", value, err);
 }
 
 static int own_read(const char *dir, Own *own, ExchangeError *err)
@@ -111,7 +129,8 @@ int dash_new_command(int argc, char **argv, ExchangeError *err)
 
     Own own = { 0 };
     char stem[64] = "";
-    const int ok = own_read(dir, &own, err) && piece_dash_write(piece, data, force, make_own, &own, stem, sizeof stem, err);
+    const int ok = own_read(dir, &own, err) && piece_dash_write(piece, data, force, make_own, &own, stem, sizeof stem, err) &&
+                   places_write(piece, &own.spec, err);
     if (ok) {
         printf("car dash-new: %s has its own cockpit (%s)\n", piece, stem);
         if (too_many_colours(own.screen.pixels, (size_t)COCKPIT_SCREEN_W * COCKPIT_SCREEN_H))

@@ -10,6 +10,7 @@
 #include <stdint.h>
 
 enum { COCKPIT_SCREEN_W = 640, COCKPIT_SCREEN_H = 480, COCKPIT_PATCH_MARGIN = 6 };
+enum { COCKPIT_BAR_SEGMENT = 6, COCKPIT_BAR_PITCH = 8 };   /* a rev bar's lit segments and how far apart they start */
 
 /* A dial on the 640 x 480 screen: the needle's centre and length, the angle of its zero (degrees, 0 to the right, clockwise), how far it turns for
  * 100 units of what it shows (km/h, or rpm / 10) and its whole sweep from the zero. */
@@ -45,6 +46,8 @@ typedef struct {
     int mirror_frame;                    /* 1 a dark housing drawn round the mirror box: the cabin has none of its own */
     int figure_w, figure_h;              /* the size of the speed's figures (speed_digits.h) for a digital dashboard; 0 none */
     uint8_t figure_lit[3], figure_dark[3];   /* their colours, RGB */
+    int bar_w, bar_h;                    /* the size of the rev bar (speed_digits.h); 0 none */
+    uint8_t bar_lit[3], bar_red[3], bar_dark[3];
 } CockpitMake;
 
 /* a wheel picture of its own (RGBA) turning about its (pivot_x, pivot_y) */

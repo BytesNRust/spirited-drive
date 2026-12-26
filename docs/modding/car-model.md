@@ -268,7 +268,7 @@ In the Studio: give the disc in **Settings > Sources**, then **Import...** and t
 
 ## A dashboard from your own art
 
-In Studio, a car's page has **Your own dashboard**: choose the two pictures below, **Place points...** to drag the dials, the wheel and the mirror onto the picture, then **Make dashboard**. It keeps the pictures and `dash.ini` in the car's `art-source/dash_own`.
+In Studio, a car's page has **Your own dashboard**: choose the two pictures below, **Place points...** to drag the dials, the wheel and the mirror onto the picture, then **Make dashboard**. **Speed in figures** and **Revs as a bar** put figures or a bar in a needle's place, with their own colours. It keeps the pictures and `dash.ini` in the car's `art-source/dash_own`.
 
 `tnfs-studio car dash-new PIECE DIR` gives a car piece its own cockpit from pictures you paint. `DIR` holds:
 
@@ -283,6 +283,8 @@ In Studio, a car's page has **Your own dashboard**: choose the two pictures belo
 | `wheel = X Y` | where the wheel's middle stands |
 | `mirror = LEFT TOP RIGHT BOTTOM` | the mirror's glass on your picture; without it the donor's box, with a dark housing round it |
 | `lever = none\|donor` | `donor` draws the gear lever of the car's `dash_from` over your picture; `none` (the default) draws none |
+| `figures = X Y W H STEP LIT UNLIT` | optional: the speed in three figures of W x H pixels instead of its needle, the first at X Y and STEP from one to the next; the two colours as `RRGGBB` |
+| `revbar = X Y W H LIT RED UNLIT` | optional: the revs as a bar of W x H pixels at X Y instead of the needle, red from the car's redline |
 
 The warning lights come from the cockpit of the piece's `dash_from` car in `--data`, and the radar is shown on the sun visor. A dashboard already there is kept unless `--force`.
 

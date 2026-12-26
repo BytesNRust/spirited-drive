@@ -36,6 +36,16 @@ grep -q 'colours' "$work/out" && fail "a picture of one grey was said to have to
 grep -q 'files checked' "$work/out" || fail "validate did not run"
 if grep -q 'PIECE.DASH' "$work/out"; then fail "the game would refuse the cockpit"; fi
 
+grep -q '^speed_digits=.\|^rpm_bar=.' "$piece/mod.ini" && fail "a dashboard of needles names figures or a bar"
+printf 'figures = 300 360 10 18 12 00ff00 002000\nrevbar = 200 300 100 10 ffcc00 ff0000 202020\n' >> "$art/dash.ini"
+dash "$piece" "$art" --force || fail "no cockpit with figures and a bar"
+grep -q '^speed_digits=300,360,12' "$piece/mod.ini" || fail "mod.ini does not place the figures"
+grep -q '^rpm_bar=200,300' "$piece/mod.ini" || fail "mod.ini does not place the bar"
+"$studio" validate "$piece" > "$work/out" 2>&1 || true
+if grep -q 'PIECE.DASH' "$work/out"; then fail "the game would refuse the digital cockpit"; fi
+"$2" write "$art"
+dash "$piece" "$art" --force || fail "back to needles failed"
+grep -q '^speed_digits=.\|^rpm_bar=.' "$piece/mod.ini" && fail "needles again, and mod.ini keeps figures or a bar"
 if dash "$piece" "$art"; then fail "a cockpit was overwritten without --force"; fi
 dash "$piece" "$art" --force || fail "--force failed"
 

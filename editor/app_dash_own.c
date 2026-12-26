@@ -96,7 +96,7 @@ int app_dash_own_picture(App *a, int which, const char *png)
 
 int app_dash_own_save(App *a)
 {
-    char text[512], path[APP_PATH + 64];
+    char text[640], path[APP_PATH + 64];
     const size_t n = dash_points_write(&a->dash_own.p, text, sizeof text);
     ini_path(a, path, sizeof path);
     ExchangeError err = { { 0 } };

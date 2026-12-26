@@ -167,6 +167,29 @@ static void figures_when_asked(void)
     cockpit_files_free(&m.files);
 }
 
+/* a rev bar: at rest, lit and red, one size, lit pixels apart from the rest's */
+static void a_rev_bar_when_asked(void)
+{
+    CockpitMake in = made_up();
+    Made m;
+    CHECK_EQ_INT(make(&in, &m), 1);
+    CHECK(named(m.e, m.n, "rpmd") == NULL);
+    cockpit_files_free(&m.files);
+    in.bar_w = 100, in.bar_h = 8;
+    in.bar_lit[0] = 240, in.bar_lit[1] = 200;
+    in.bar_red[0] = 240;
+    in.bar_dark[0] = in.bar_dark[1] = in.bar_dark[2] = 24;
+    CHECK_EQ_INT(make(&in, &m), 1);
+    const ShpiDescEntry *d = named(m.e, m.n, "rpmd"), *l = named(m.e, m.n, "rpml"), *r = named(m.e, m.n, "rpmr");
+    CHECK(d != NULL && l != NULL && r != NULL);
+    if (d != NULL && l != NULL && r != NULL) {
+        CHECK(d->width == 100 && d->height == 8 && l->width == 100 && l->height == 8 && r->width == 100 && r->height == 8);
+        CHECK(l->data[0] != d->data[0] && r->data[0] != d->data[0] && r->data[0] != l->data[0]);
+        CHECK(l->data[COCKPIT_BAR_SEGMENT] == r->data[COCKPIT_BAR_SEGMENT]);   /* the gap between two segments */
+    }
+    cockpit_files_free(&m.files);
+}
+
 static void a_dial_off_the_screen_is_refused(void)
 {
     static const int AT[4][2] = { { 45, 200 }, { 595, 200 }, { 200, 45 }, { 200, 435 } };
@@ -201,6 +224,7 @@ int main(void)
     the_needle_stays_at_the_end_past_it();
     a_dial_off_the_screen_is_refused();
     figures_when_asked();
+    a_rev_bar_when_asked();
     a_housing_round_the_mirror_when_asked();
     return TEST_REPORT();
 }

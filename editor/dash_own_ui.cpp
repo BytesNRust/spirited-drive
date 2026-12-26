@@ -96,6 +96,63 @@ bool dial(const Canvas &c, const char *which, int *p, ImU32 colour)
     return moved;
 }
 
+ImU32 colour_of(const uint8_t *rgb) { return IM_COL32(rgb[0], rgb[1], rgb[2], 255); }
+
+// a box of the picture: `p` is x, y, w, h
+void box(const Canvas &c, const int *p, ImU32 colour)
+{
+    const int end[2] = { p[0] + p[2], p[1] + p[3] };
+    ImGui::GetWindowDrawList()->AddRectFilled(on_screen(c, p), on_screen(c, end), colour);
+}
+
+// the corner that sizes a box of x, y, w, h
+bool corner(const Canvas &c, const char *name, int *p, int least_w, int least_h, ImU32 colour, const char *label)
+{
+    int at[2] = { p[0] + p[2], p[1] + p[3] };
+    const bool moved = handle(c, name, at, colour, label);
+    p[2] = at[0] - p[0] < least_w ? least_w : at[0] - p[0];
+    p[3] = at[1] - p[1] < least_h ? least_h : at[1] - p[1];
+    return moved;
+}
+
+// the speed in figures: three boxes, moved by the first, spaced by the second, sized by the first's corner
+bool figures(const Canvas &c, DashPoints &p)
+{
+    int *f = p.figures;
+    for (int i = 0; i < 3; i++) {
+        const int one[4] = { f[0] + i * f[4], f[1], f[2], f[3] };
+        box(c, one, colour_of(p.figures_rgb[0]));
+    }
+    const ImU32 dot = IM_COL32(80, 200, 255, 255);
+    bool moved = handle(c, "own_figures_at", f, dot, "the speed's figures");
+    int second[2] = { f[0] + f[4], f[1] };
+    moved |= handle(c, "own_figures_step", second, dot, "where the second figure starts");
+    f[4] = second[0] - f[0] < 1 ? 1 : second[0] - f[0] > 64 ? 64 : second[0] - f[0];
+    moved |= corner(c, "own_figures_size", f, 5, 9, dot, "the size of one figure");
+    return moved;
+}
+
+bool rev_bar(const Canvas &c, DashPoints &p)
+{
+    int *b = p.revbar;
+    box(c, b, colour_of(p.revbar_rgb[0]));
+    const int red[4] = { b[0] + b[2] * 5 / 6, b[1], b[2] - b[2] * 5 / 6, b[3] };
+    box(c, red, colour_of(p.revbar_rgb[1]));
+    const ImU32 dot = IM_COL32(255, 140, 0, 255);
+    bool moved = handle(c, "own_revbar_at", b, dot, "the rev bar");
+    moved |= corner(c, "own_revbar_size", b, 8, 1, dot, "the size of the rev bar");
+    return moved;
+}
+
+// one colour of a row of them; true once the pick is over
+bool colour_pick(const char *label, uint8_t *rgb)
+{
+    float v[3] = { rgb[0] / 255.0f, rgb[1] / 255.0f, rgb[2] / 255.0f };
+    if (ImGui::ColorEdit3(label, v, ImGuiColorEditFlags_NoInputs))
+        for (int i = 0; i < 3; i++) rgb[i] = static_cast<uint8_t>(v[i] * 255.0f + 0.5f);
+    return ImGui::IsItemDeactivatedAfterEdit();
+}
+
 bool canvas(App *a)
 {
     DashPoints &p = a->dash_own.p;
@@ -113,8 +170,12 @@ bool canvas(App *a)
         draw->AddImage(reinterpret_cast<ImTextureID>(g_tex[DASH_OWN_WHEEL]), ImVec2(hub.x - hw, hub.y - hh), ImVec2(hub.x + hw, hub.y + hh));
         draw->PopClipRect();
     }
-    bool moved = dial(c, "speed", p.speedo, IM_COL32(255, 220, 0, 255));
-    moved |= dial(c, "tach", p.tach, IM_COL32(255, 90, 90, 255));
+    bool moved = false;
+    // figures and the bar stand in for their needle: its dots go
+    if (p.has_figures) moved |= figures(c, p);
+    else moved |= dial(c, "speed", p.speedo, IM_COL32(255, 220, 0, 255));
+    if (p.has_revbar) moved |= rev_bar(c, p);
+    else moved |= dial(c, "tach", p.tach, IM_COL32(255, 90, 90, 255));
     moved |= handle(c, "own_wheel", p.wheel, IM_COL32(80, 255, 80, 255), "the middle of the wheel");
     if (p.has_mirror) {
         draw->AddRect(on_screen(c, p.mirror), on_screen(c, p.mirror + 2), IM_COL32(255, 255, 255, 255));
@@ -144,6 +205,25 @@ bool values(App *a)
     if (ImGui::Checkbox("Own mirror box", &mirror)) p.has_mirror = mirror, changed = true;
     ImGui::SameLine();
     if (ImGui::Checkbox("Gear lever of the donor car", &lever)) p.donor_lever = lever, changed = true;
+    bool in_figures = p.has_figures != 0, as_bar = p.has_revbar != 0;
+    if (ImGui::Checkbox("Speed in figures", &in_figures)) p.has_figures = in_figures, changed = true;
+    ui_probe("own_figures");
+    if (in_figures) {
+        ImGui::SameLine();
+        changed |= colour_pick("Lit##figures", p.figures_rgb[0]);
+        ImGui::SameLine();
+        changed |= colour_pick("Unlit##figures", p.figures_rgb[1]);
+    }
+    if (ImGui::Checkbox("Revs as a bar", &as_bar)) p.has_revbar = as_bar, changed = true;
+    ui_probe("own_revbar");
+    if (as_bar) {
+        ImGui::SameLine();
+        changed |= colour_pick("Lit##revbar", p.revbar_rgb[0]);
+        ImGui::SameLine();
+        changed |= colour_pick("Red zone##revbar", p.revbar_rgb[1]);
+        ImGui::SameLine();
+        changed |= colour_pick("Unlit##revbar", p.revbar_rgb[2]);
+    }
     return changed;
 }
 
@@ -184,12 +264,15 @@ void dash_own_window(App *a)
 {
     if (!a->dash_own.open) return;
     const ImGuiViewport *view = ImGui::GetMainViewport();
-    ImGui::SetNextWindowSize(ImVec2(view->WorkSize.x * 0.6f, view->WorkSize.x * 0.6f * 0.75f + ImGui::GetFontSize() * 12), ImGuiCond_Appearing);
+    // as wide as lets the picture and the controls under it stand in the window's height
+    const float under = ImGui::GetFontSize() * 17, fits = (view->WorkSize.y - under) / 0.75f;
+    const float wide = fits < view->WorkSize.x * 0.6f ? fits : view->WorkSize.x * 0.6f;
+    ImGui::SetNextWindowSize(ImVec2(wide, wide * 0.75f + under), ImGuiCond_Appearing);
     ImGui::SetNextWindowPos(view->GetWorkCenter(), ImGuiCond_Appearing, ImVec2(0.5f, 0.5f));
     bool open = true;
     if (ImGui::Begin("Your own dashboard###DashOwn", &open, ImGuiWindowFlags_NoDocking | ImGuiWindowFlags_NoSavedSettings)) {
         ImGui::TextWrapped("Drag the dots. Yellow: speedometer, red: tachometer (needle's centre, painted 0, last mark). Green: the wheel's middle. "
-                           "White: the mirror's corners.");
+                           "White: the mirror's corners. Blue: the speed in figures. Orange: the rev bar.");
         bool changed = canvas(a);
         changed |= values(a);
         if (changed) app_dash_own_save(a);

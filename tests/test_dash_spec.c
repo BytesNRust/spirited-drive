@@ -66,6 +66,15 @@ static void what_cannot_be_built_is_refused_with_its_line(void)
         { SPEEDO TACH "wheel = 320\n", "line 3" },
         { SPEEDO TACH WHEEL "lever = mine\n", "line 4" },
         { SPEEDO TACH WHEEL "mirror = 1 2 3\n", "line 4" },
+        { SPEEDO TACH WHEEL "figures = 300 360 10 18 12 00ff00\n", "line 4" },
+        { SPEEDO TACH WHEEL "figures = 300 360 10 18 0 00ff00 002000\n", "line 4" },
+        { SPEEDO TACH WHEEL "figures = 300 360 10 18 65 00ff00 002000\n", "line 4" },
+        { SPEEDO TACH WHEEL "figures = 620 360 10 18 12 00ff00 002000\n", "line 4" },
+        { SPEEDO TACH WHEEL "figures = 0 360 10 18 12 00ff00 002000\n", "line 4" },   /* too near the edge for the box the game redraws */
+        { SPEEDO TACH WHEEL "figures = 300 360 10 18 12 00ff00 00200g\n", "line 4" },
+        { SPEEDO TACH WHEEL "revbar = 600 300 100 10 ffcc00 ff0000 202020\n", "line 4" },
+        { SPEEDO TACH WHEEL "revbar = 200 300 0 10 ffcc00 ff0000 202020\n", "line 4" },
+        { SPEEDO TACH WHEEL "revbar = 200 300 100 10 ffcc00 ff0000\n", "line 4" },
     };
     for (size_t i = 0; i < sizeof BAD / sizeof BAD[0]; i++) {
         DashSpec s;
@@ -73,6 +82,26 @@ static void what_cannot_be_built_is_refused_with_its_line(void)
         CHECK_EQ_INT(read_text(BAD[i].text, &s, &err), 0);
         CHECK(strstr(err.message, BAD[i].says) != NULL);
     }
+}
+
+/* figures and a rev bar: read, and the dials they stand in for are moved over them, so the game redraws them and the wheel passes in front */
+static void figures_and_a_rev_bar_are_read(void)
+{
+    DashSpec s;
+    ExchangeError err;
+    CHECK_EQ_INT(read_text(SPEEDO TACH WHEEL, &s, &err), 1);
+    CHECK_EQ_INT(s.figure_w, 0);
+    CHECK_EQ_INT(s.bar_w, 0);
+    CHECK_EQ_INT(read_text(SPEEDO TACH WHEEL "figures = 300 360 10 18 12 00ff00 002000\nrevbar = 200 300 100 10 ffcc00 ff0000 202020\n", &s, &err), 1);
+    CHECK(s.figure_x == 300 && s.figure_y == 360 && s.figure_w == 10 && s.figure_h == 18 && s.figure_step == 12);
+    CHECK(s.figure_lit[1] == 255 && s.figure_lit[0] == 0 && s.figure_dark[1] == 32);
+    CHECK(s.speedo.x == 317 && s.speedo.y == 369 && s.speedo.radius == 18);
+    CHECK(s.bar_x == 200 && s.bar_y == 300 && s.bar_w == 100 && s.bar_h == 10);
+    CHECK(s.bar_lit[0] == 255 && s.bar_lit[1] == 0xcc && s.bar_red[0] == 255 && s.bar_red[1] == 0 && s.bar_dark[2] == 32);
+    CHECK(s.tach.x == 250 && s.tach.y == 305 && s.tach.radius == 51);
+    /* a bar whose box would leave the screen keeps the tach's place for its patch */
+    CHECK_EQ_INT(read_text(SPEEDO TACH WHEEL "revbar = 200 440 240 10 ffcc00 ff0000 202020\n", &s, &err), 1);
+    CHECK(s.tach.x == 440 && s.bar_w == 240);
 }
 
 static void the_points_are_written_as_they_are_read(void)
@@ -94,6 +123,11 @@ static void the_points_are_written_as_they_are_read(void)
     CHECK_EQ_INT(again.rpm, 9000);
     CHECK_EQ_INT(again.has_mirror, 0);
     CHECK_EQ_INT(again.donor_lever, 1);
+    p.has_figures = 1, p.has_revbar = 1, p.figures[0] = 250, p.revbar[2] = 120, p.revbar_rgb[1][2] = 9;
+    n = dash_points_write(&p, text, sizeof text);
+    CHECK_EQ_INT(dash_points_read(text, n, &again, &err), 1);
+    CHECK(again.has_figures && again.has_revbar && again.figures[0] == 250 && again.revbar[2] == 120 && again.revbar_rgb[1][2] == 9);
+    CHECK(memcmp(p.figures_rgb, again.figures_rgb, sizeof p.figures_rgb) == 0);
     CHECK_EQ_INT((int)dash_points_write(&p, text, 8), 0);   /* it does not fit */
 }
 
@@ -156,6 +190,7 @@ int main(int argc, char **argv)
     the_dials_are_read_from_their_painted_points();
     the_mirror_the_lever_and_kmh_are_taken();
     what_cannot_be_built_is_refused_with_its_line();
+    figures_and_a_rev_bar_are_read();
     the_points_are_written_as_they_are_read();
     the_start_is_a_dashboard();
     return TEST_REPORT();
