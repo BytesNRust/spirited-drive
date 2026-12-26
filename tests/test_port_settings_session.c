@@ -275,8 +275,33 @@ static void test_the_host_refuses_a_guests_warrior(void)
     CHECK_EQ_INT(link_rules_refuse_warrior(records, 4, &off), 0);   /* only the humans of the session */
 }
 
+/* port (online): the host's Single race, Traffic switch goes to a session of two players, in Restomod only; three or more race as before */
+static void test_the_host_sends_its_single_race_traffic(void)
+{
+    static const uint8_t records[SESSION_SLOTS * 0x40];
+    SessionRules r;
+    clear_files();
+    CHECK(port_profile_select(PROFILE_RESTOMOD));
+    link_rules_compose(records, 2, &r);
+    CHECK_EQ_INT(r.single_race_traffic, 0);   /* the switch is off */
+    PortExtras e = port_extras_load();
+    e.single_race_traffic = 1;
+    CHECK(port_extras_save(&e));
+    link_rules_compose(records, 2, &r);
+    CHECK_EQ_INT(r.single_race_traffic, 1);
+    link_rules_compose(records, 3, &r);
+    CHECK_EQ_INT(r.single_race_traffic, 0);
+    link_rules_compose(NULL, 0, &r);          /* the lobby's: no race is built from it */
+    CHECK_EQ_INT(r.single_race_traffic, 0);
+    CHECK(port_profile_select(PROFILE_STOCK));
+    link_rules_compose(records, 2, &r);
+    CHECK_EQ_INT(r.single_race_traffic, 0);
+    clear_files();
+}
+
 int main(void)
 {
+    test_the_host_sends_its_single_race_traffic();
     test_the_host_refuses_a_guests_warrior();
     test_the_host_sends_its_warrior();
     test_a_night_host_gives_a_night_race();

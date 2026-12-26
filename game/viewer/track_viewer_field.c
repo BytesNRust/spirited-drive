@@ -74,7 +74,9 @@ int drive_field_init(RaceField *field, const char *name, int racers, int race_ty
         const PortExtras settings = race_extras();   /* port: the player's traffic and police */
         field->port_field_eased = race_field_settings(field, settings.traffic_amount, settings.no_police, drive_link_on);
         field->port_field_eased |= race_field_pursuit(field, settings.pursuit, drive_link_on);
-        field->port_field_eased |= race_field_grid(field, track_traits_of_stem(name).traffic, track_traits_of_stem(name).police, flags, settings.single_race_traffic, drive_link_on);
+        const SessionRules *host = drive_link_on ? session_rules_active() : NULL;   /* port (online): the host's switch, never a guest's own */
+        const int grid_on = drive_link_on ? host != NULL && host->single_race_traffic : settings.single_race_traffic;
+        field->port_field_eased |= race_field_grid(field, track_traits_of_stem(name).traffic, track_traits_of_stem(name).police, flags, grid_on, drive_link_on ? drive_link.humans : 0);
         racers = field->racers;
     }
     field->seed = seed;

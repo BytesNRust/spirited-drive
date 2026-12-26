@@ -43,13 +43,13 @@ static void test_checklist(void)
     char lines[NET_CHECK_LINES][NET_CHECK_TEXT];
     CHECK_EQ_INT(net_check_lines(0, NET_ON_MAC, "0.10.1", "192.168.50.124", lines), 10);
     CHECK(strcmp(lines[0], "None found:") == 0);
-    CHECK(strcmp(lines[4], "Network version: 4") == 0);
+    CHECK(strcmp(lines[4], "Network version: 5") == 0);
     CHECK(strcmp(lines[5], "Local Network on?") == 0);          /* no "Mac:" in front */
     CHECK(strcmp(lines[6], "Game Version: 0.10.1") == 0);       /* just before the address, informative */
     CHECK(strcmp(lines[7], "Your address") == 0);
     CHECK(strcmp(lines[9], "192.168.50.124") == 0);
     CHECK_EQ_INT(net_check_lines(1, NET_ON_WINDOWS, "0.11.0", "10.0.0.2", lines), 10);
-    CHECK(strcmp(lines[4], "Netzwerkversion: 4") == 0);
+    CHECK(strcmp(lines[4], "Netzwerkversion: 5") == 0);
     CHECK(strcmp(lines[5], "Windows: privates Netzwerk?") == 0);
     CHECK(strcmp(lines[6], "Spielversion: 0.11.0") == 0);
     CHECK_EQ_INT(net_check_lines(1, NET_ON_MAC, "0.11.0", "", lines), 7);

@@ -124,9 +124,10 @@ int race_field_pursuit(RaceField *field, int pursuit, int linked);
 
 /* port (more cars), after race_field_pursuit: `on` (the mode's single_race_traffic) on a stage track that takes traffic puts TRAFFIC_GRID_CARS
  * of it in a single race of eight (race_type 2), with the police behind the racers where the track has them; 1 if so. Off, a circuit
- * (track_flags bit 2), a link race and the other races stay as the exe's */
+ * (track_flags bit 2), an online race of other than two players and the other races stay as the exe's.
+ * `linked_humans`: 0 on this computer alone, else the players of the online race, which has no police */
 enum { TRAFFIC_GRID_CARS = 5 };
-int race_field_grid(RaceField *field, int traffic, int police, uint32_t track_flags, int on, int linked);
+int race_field_grid(RaceField *field, int traffic, int police, uint32_t track_flags, int on, int linked_humans);
 
 /* `field`'s cars on `tri`, the human's specs (the decompressed PBS) in slot
  * 0, entered as 00440858 does. */

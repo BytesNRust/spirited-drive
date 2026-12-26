@@ -10,7 +10,7 @@
 #include <stdint.h>
 
 enum {
-    NET_PROTOCOL = 4,            /* this build's: 4 since a wheel's fine steering travels with its input words; 3 from the build whose lunar crash falls at the moon's pace; 2 from 0.14.0 to 0.14.1 (the host's rules record, version 5, carries the Warrior the whole session plays with) */
+    NET_PROTOCOL = 5,            /* this build's: 5 since the host's rules record (version 6) says the single race's traffic; 4 since a wheel's fine steering travels with its input words; 3 from the build whose lunar crash falls at the moon's pace; 2 from 0.14.0 to 0.14.1 (the host's rules record, version 5, carries the Warrior the whole session plays with) */
     NET_PROTOCOL_UNMARKED = 1,   /* 0.9.0 to 0.11.0's */
     NET_PROTOCOL_TAG = 4,        /* "NP" and the number, little endian */
     NET_PROTOCOL_IN_GAME = 0x3c,    /* in the params of a new game and in a games list entry */

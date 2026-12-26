@@ -302,6 +302,7 @@ static void drive_start_race_words(const char *name, int laps)
     drive_sim.race.port_no_tumble = !drive_link_on && port_extras_load().no_tumble;   /* port: the "no tumble" cheat, off in a network race */
     if (replay_of != NULL) race_replay_apply_cheats(&drive_sim.race, replay_of);  /* port: the recording's cheat, or the horn's spin-outs are missing */
     port_log("mark:race_start\n");   /* port: the test harness */
+    if (drive_link_on) port_log("mark:race_cars=%d\n", (int)drive_sim.race.car_count);
     drive_sim.race.port_replay_launch = 1;  /* port: and the NITRO start is recorded in the replay and played back */
     drive_sim.race.port_nitro_start = 1;  /* port: the NITRO start takes N alone or the pad's key (start_keys.h) */
     drive_sim.race.port_pad_and_keys = 1;  /* port: the keys and the pad are both live (input_read.c), not one device per action */

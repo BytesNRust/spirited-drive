@@ -53,7 +53,7 @@ The game keeps the last IP and port of each type that connected, in your player 
 the game, and only its last 4 characters are shown.
 
 A race from a version that yours cannot play with is shown as **Different version** and cannot be joined: update every
-computer to the latest. 0.14.0 and 0.14.1 play only with each other, 0.15.0 to 0.19.0 play online with each other (0.16.0's encrypted games only with 0.16.0 and later: an older version neither sees nor joins them), versions after 0.19.0 only among themselves, and 0.9.0 to 0.13.x play among themselves; use the same version on every computer all the same.
+computer to the latest. 0.14.0 and 0.14.1 play only with each other, 0.15.0 to 0.19.0 play online with each other (0.16.0's encrypted games only with 0.16.0 and later: an older version neither sees nor joins them), 0.20.0 and 0.20.1 play only with each other, versions after 0.20.1 only among themselves, and 0.9.0 to 0.13.x play among themselves; use the same version on every computer all the same.
 From 0.16.0 the game's port is 9495, not 15000: a 0.16.0 game and a 0.15.0 game no longer find each other's races on
 the LAN. Typing 15000 under **PORT** still joins a 0.15.0 host.
 
@@ -90,6 +90,7 @@ Spirited Drive's, so that no two machines run different physics or draw a differ
 | mirror, rally | the track's variants as the host's race runs them (its switches, or its tournament's) |
 | the moon | Lunar Springs' textures, the moon's gravity (off, Lunar Springs or every track), rally gravel |
 | cheats | NITRO, EXPLODE and TURBO |
+| single race traffic | with exactly two players and a Restomod host that has it on: five traffic cars in a single race of eight, no police |
 | car colours | whether CUSTOMIZE colours are on, and the paint of each human's car |
 | the Warrior | whether the Warrior is on offer for the car arrows (its switch or its level 1 and up): the host's setting, on or off: a guest of this version's Control Central follows it whatever its own mode's file or level say, and a host with it off turns any guest's car 11 into car 0 in the setup it sends (an older or modified guest too) |
 
@@ -139,6 +140,8 @@ still offer the Warrior; the host does not rely on the guest: when its own Warri
 machine (link_rules_refuse_warrior), so that guest races car 0 as every machine does. A guest of this version with an older host's record (no word on the Warrior) keeps
 its own. The network protocol number was raised to 2 in 0.14.0, so a 0.14 machine and an older one do not race together: the record's version 5 byte only matters between 0.14 builds. The Warrior's model is read from the CD by every machine whichever
 car number a player sends.
+Version 6 added the host's Single race, Traffic as a last byte (and the record is 35 bytes): it is set only for a race of two players with a host in Restomod, and every
+machine of the session races with it (the network protocol number was raised to 5, so it never meets a build that would ignore it).
 
 In the lobby the host sends the same record after its settings message (kind 7), and sends the settings again when its rules change by themselves. A guest's
 track card shows the host's weather, time, way round and moon from it. An older guest copies the settings' own bytes and ignores the rest; with an older host
