@@ -59,7 +59,7 @@ static int widen(const char *kit, int stage, const char *pair_path, uint32_t obj
     free(pair);
     snprintf(path, sizeof path, "%s/base/%d/road.tri", kit, stage);
     uint8_t *tri = ok ? fsio_read_file(path, &size, &err) : NULL;
-    ok = tri != NULL && track_scenery_room(&tri, &size, 300, &err) && fsio_write_file(path, tri, size, 1, &err);
+    ok = tri != NULL && track_scenery_room(&tri, &size, 300, 0, &err) && fsio_write_file(path, tri, size, 1, &err);
     FileSet tables;
     fileset_init(&tables);
     snprintf(path, sizeof path, "%s/stage%d/road", kit, stage);

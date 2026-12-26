@@ -445,9 +445,14 @@ static int place_objects(void *context, uint8_t **tri, size_t *size, ExchangeErr
     TrackSceneryPicture pictures[BILLBOARDS_MOST + MODELS_MOST];
     for (int i = 0; i < d->billboard_count; ++i) pictures[i] = (TrackSceneryPicture){ d->billboards[i].width_px, d->billboards[i].height_px, 0 };
     for (int i = 0; i < d->models_fit; ++i) pictures[d->billboard_count + i] = (TrackSceneryPicture){ 0, 0, i + 1 };
+    int wanted = 0;   /* the placements of kinds that made it in: a road of many gets the longer list */
+    for (int i = 0; i < d->pick.chosen_count && wanted < TRI_SCENERY_MAX; ++i) {
+        const int kind = d->kind_picture[d->pick.chosen[i].kind];
+        wanted += kind != INT16_MIN && (kind >= 0 || -1 - kind < d->models_fit);
+    }
     Tri t;
     TrackSceneryItem *items = malloc(TRI_SCENERY_MAX * sizeof *items);
-    if (items == NULL || !track_scenery_room(tri, size, d->billboard_count + d->models_fit, err) || tri_open(&t, *tri, *size) != TRI_OK) {
+    if (items == NULL || !track_scenery_room(tri, size, d->billboard_count + d->models_fit, wanted, err) || tri_open(&t, *tri, *size) != TRI_OK) {
         if (items == NULL) exchange_fail(err, "out of memory");
         free(items);
         return 0;

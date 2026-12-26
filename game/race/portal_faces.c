@@ -152,7 +152,7 @@ uint32_t portal_faces_add(uint8_t *file, size_t size, const TriPivot *pivots, ui
     }
     if (map != NULL)
         for (uint32_t i = 0; i < TRI_SCENERY_MAX; i++) map[i] = i < tri.scenery_count ? (uint16_t)i : PORTAL_FACE_NEW;
-    if (n > 0 && tri.scenery_count + n < TRI_SCENERY_MAX) insert(file, &tri, list, n, map);
+    if (n > 0 && tri.scenery_count + n < tri.scenery_area) insert(file, &tri, list, n, map);
     else n = 0;
 done:
     free(property);

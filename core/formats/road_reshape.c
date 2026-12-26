@@ -693,16 +693,23 @@ static void splice_scenery(uint8_t *out, const uint8_t *in, uint32_t records, in
     if (kept < TRI_SCENERY_MAX) memset(out + kept * TRI_SCENERY_SIZE, 0xff, 4);
 }
 
+/* the records the list would leave: those that stay and their copies */
+static long scenery_wanted(const uint8_t *tri, const Tri *t, const RoadReshapeList *list)
+{
+    long wanted = 0;
+    for (uint32_t i = 0; i < t->scenery_count; ++i) {
+        const int32_t node = get_i32(tri + t->scenery_offset + (size_t)i * TRI_SCENERY_SIZE);
+        if (node < 0 || road_reshape_built_index(list, node) >= 0) ++wanted;
+        for (int e = node >= 0 ? repeating(list, node, 0) : -1; e >= 0; e = repeating(list, node, e + 1)) ++wanted;
+    }
+    return wanted;
+}
+
 int road_reshape_scenery_left(const uint8_t *tri, size_t size, const RoadReshapeList *list)
 {
     Tri t;
     if (tri_open(&t, tri, size) != TRI_OK) return 0;
-    long wanted = 0;
-    for (uint32_t i = 0; i < t.scenery_count; ++i) {
-        const int32_t node = get_i32(tri + t.scenery_offset + (size_t)i * TRI_SCENERY_SIZE);
-        if (node < 0 || road_reshape_built_index(list, node) >= 0) ++wanted;
-        for (int e = node >= 0 ? repeating(list, node, 0) : -1; e >= 0; e = repeating(list, node, e + 1)) ++wanted;
-    }
+    const long wanted = scenery_wanted(tri, &t, list);
     return wanted > TRI_SCENERY_MAX ? (int)(wanted - TRI_SCENERY_MAX) : 0;
 }
 
@@ -724,7 +731,7 @@ int road_reshape_splice(const uint8_t *tri, size_t size, const RoadReshapeList *
     if (!splices_ok(list, count, err)) return 0;
 
     enum { SCENERY_BYTES = TRI_SCENERY_MAX * TRI_SCENERY_SIZE };
-    uint8_t *header = malloc(TRI_HEADER_SIZE), *scenery = malloc(SCENERY_BYTES);
+    uint8_t *header = malloc(TRI_HEADER_SIZE), *scenery = calloc(1, SCENERY_BYTES);
     uint8_t *terrain = malloc((size_t)TRI_SEGMENT_CAPACITY * TRI_SEGMENT_SIZE);
     int *moved_to = malloc(2 * ((size_t)count + 1) * sizeof *moved_to);
     int ok = header != NULL && scenery != NULL && terrain != NULL && moved_to != NULL;
@@ -736,8 +743,10 @@ int road_reshape_splice(const uint8_t *tri, size_t size, const RoadReshapeList *
         const Splicing s = { tri, parts.terrain, header, terrain, count };
         Copy copy[ROAD_SPLICE_MAX] = { { 0, 0 } };
         const int nodes = walk(&s, list, moved_to, turned, copy);
-        memcpy(scenery, parts.scenery, SCENERY_BYTES);
+        memcpy(scenery, parts.scenery, (size_t)t.scenery_area * TRI_SCENERY_SIZE);
         splice_scenery(scenery, parts.scenery, t.scenery_count, count, list, moved_to, turned, copy);
+        if (scenery_wanted(tri, &t, list) > (long)t.scenery_area)   /* the copies' objects do not fit: a wider list */
+            for (int i = 0; i < 4; ++i) header[0x16218 + i] = (uint8_t)((uint32_t)TRI_SCENERY_MAX >> (8 * i));   /* slots: tri.c */
         parts.header = header;
         parts.scenery = scenery;
         parts.terrain = terrain;

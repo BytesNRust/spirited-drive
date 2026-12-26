@@ -50,7 +50,8 @@ enum {
     TRI_NODE_CAPACITY = 2400,    /* fixed node array in the header block */
     TRI_SEGMENT_CAPACITY = 600,  /* offset table and brightness table size */
     TRI_NODES_PER_SEGMENT = 4,   /* one TRKD chunk holds the 4 rows of 4 nodes */
-    TRI_SCENERY_MAX = 1000,      /* 16000 bytes scanned by 0043e4e0 */
+    TRI_SCENERY_NARROW = 1000,   /* the CD's list: 16000 bytes scanned by 0043e4e0 */
+    TRI_SCENERY_MAX = 4096,      /* port: a road of more than TRI_SCENERY_NARROW objects has a list of this many (tri_widen_scenery) */
     TRI_OPEN_RING_SEGMENTS = 0x8000, /* ring size 0043e4e0 uses when circuit_segments is 0 */
     TRI_HEADER_SIZE = 0x1621C,   /* bytes 0043e4e0 reads before the SJBO chunk */
     TRI_SEGMENT_SIZE = 288,
@@ -181,7 +182,8 @@ typedef struct {
     uint32_t terrain_size;          /* +0x24 */
     uint32_t descriptor_count;      /* +0x16214 */
     uint32_t scenery_slots;         /* +0x16218 */
-    uint32_t scenery_count;         /* records before the -1 terminator, at most 1000 */
+    uint32_t scenery_count;         /* records before the -1 terminator, at most scenery_area */
+    uint32_t scenery_area;          /* the records the list has room for: 1000, or TRI_SCENERY_MAX */
     uint32_t node_count;            /* segment_count * 4 */
     uint32_t ring_segments;         /* circuit_segments, or 0x8000 for a stage (0043e4e0) */
     uint32_t ring_nodes;            /* ring_segments * 4 */
@@ -217,7 +219,8 @@ typedef struct {
     const uint8_t *header;       /* TRI_HEADER_SIZE bytes: nodes, brightness table, ... */
     const uint8_t *descriptors;  /* descriptor_count x TRI_DESCRIPTOR_SIZE */
     uint32_t descriptor_count;
-    const uint8_t *scenery;      /* TRI_SCENERY_MAX x TRI_SCENERY_SIZE: the records, the -1 terminator, the padding */
+    const uint8_t *scenery;      /* the records, the -1 terminator, the padding: TRI_SCENERY_NARROW of TRI_SCENERY_SIZE bytes, or TRI_SCENERY_MAX when the
+                                  * header's slots (+0x16218) say TRI_SCENERY_MAX */
     const uint8_t *terrain;      /* segment_count x TRI_SEGMENT_SIZE */
     uint32_t segment_count;
     const uint8_t *trailer;      /* e.g. AL22.TRI's 12-byte "CRCF" */
@@ -235,6 +238,10 @@ size_t tri_write_size(const TriParts *parts);
  * (+0x16214) and the SJBO chunk's size. TRI_ERR_BOUNDS when a count is over its capacity
  * (600 segments) or dst is too small. */
 TriResult tri_write(const TriParts *parts, uint8_t *dst, size_t cap, size_t *len);
+
+/* A road whose list has room for TRI_SCENERY_NARROW objects rewritten with room for TRI_SCENERY_MAX, its header's slots saying so; a wider one is left as it is.
+ * *data is malloc'd and replaced. 0, and *data untouched, when it does not read or there is no memory. */
+int tri_widen_scenery(uint8_t **data, size_t *size);
 
 const char *tri_result_str(TriResult result);
 

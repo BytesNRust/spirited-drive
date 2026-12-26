@@ -58,6 +58,8 @@ void track_camera_rear_matrix(int32_t pitch, int32_t yaw, int32_t roll, int32_t 
 
 /* ---- the original's state, the vertex list (0043e4e0's, 0043f540 / 0043f48c) ---- */
 
+static int32_t object_limit(const TrackRender *r);
+
 /* 0043e4e0's part the build and the draws read: the header's nodes
  * (00505038, a zeroed tail for the segments past a stage's last), the
  * descriptors (00504204) and records (00509788, the -1 after the last),
@@ -92,6 +94,7 @@ static void bind_track(TrackRender *r, const Tri *tri, const TrackArt *art)
                                     circuit ? (int32_t)tri->ring_segments : STAGE_RING,
                                     circuit ? (int32_t)tri->ring_segments - 1 : -1 };
     if (r->reach != 0) track_render_set_reach(r, r->reach);
+    b->walk.max_objects = object_limit(r);
 }
 
 void track_render_set_ring(TrackRender *r, int32_t records)
@@ -128,6 +131,17 @@ void track_render_relight(TrackRender *r)
     }
 }
 
+enum { CROWDED_TIMES = 4 };
+
+/* port: the objects the drawn window may hold before none is drawn (0: the exe's 0xb4): four times as many on a road of
+ * more than 1000 objects, and the farther segments' too (0xb4 is what 0x1c segments place at most) */
+static int32_t object_limit(const TrackRender *r)
+{
+    const int crowded = r->tri != NULL && r->tri->scenery_count > TRI_SCENERY_NARROW;
+    if (!crowded && r->reach == 0) return 0;
+    return TRACK_WALK_MAX_OBJECTS * (crowded ? CROWDED_TIMES : 1) * (r->reach != 0 ? r->reach : TRACK_DRAW_SEGMENTS) / TRACK_DRAW_SEGMENTS;
+}
+
 /* port: the nearest distance the detail asks for (race_detail.c's NEAREST) */
 enum { REACH_NEAREST = 8 };
 
@@ -144,7 +158,7 @@ void track_render_set_reach(TrackRender *r, int32_t segments)
     r->draw_segments = draw;
     r->build.reach = r->reach;
     /* port: the objects of the farther segments too (0xb4 is what 0x1c segments place at most) */
-    r->build.walk.max_objects = r->reach != 0 ? TRACK_WALK_MAX_OBJECTS * r->reach / TRACK_DRAW_SEGMENTS : 0;
+    r->build.walk.max_objects = object_limit(r);
     r->window.ahead = r->draw_segments + (WINDOW_AHEAD - TRACK_DRAW_SEGMENTS);
     r->window.behind = r->window.ahead + (WINDOW_BEHIND - WINDOW_AHEAD);
     /* port: a short circuit is loaded whole (track_cache.c): again, the new distance may reach segments the slide never passed */

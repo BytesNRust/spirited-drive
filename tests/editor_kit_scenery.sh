@@ -35,7 +35,7 @@ field() { line "$1" | sed -n "s/.* $2 \([^ ]*\).*/\1/p"; }
 run "kit-scenery,ui-click:kit_object,ui-text:1,key:Return,patience:5,kit-scenery,ui-click:kit_copy,patience:5,kit-scenery,undo,patience:5,kit-scenery" || fail "the Scenery step: $(tail -5 "$work/log")"
 count=$(field 1 count)
 [ "$count" = 3 ] || { fail "the objects listed: $(grep -i scenery "$work/log")"; exit 1; }
-[ "$(field 1 room)" = 999 ] || fail "the table's room: $(line 1)"
+[ "$(field 1 room)" = 4095 ] || fail "the table's room: $(line 1)"
 [ "$(field 1 sel)" = 0 ] || fail "something is picked at the start: $(line 1)"
 [ "$(field 2 sel)" = 1 ] || fail "the number did not pick the object: $(line 2)"
 [ "$(field 3 count)" = $((count + 1)) ] || fail "no copy: $(line 3)"

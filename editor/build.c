@@ -251,7 +251,7 @@ static int road_tri(const Trace *t, const TrackSceneryPicture *pictures, int pic
     if (ok) ok = (t->closed ? track_generate_ring_turned : track_generate_nodes_turned)(nodes, count, tmpl, tmpl_len, tri, len, &err);
     free(tmpl);
     free(nodes);
-    if (ok && t->scenery_count > 0) ok = track_scenery_place(*tri, *len, t->scenery, t->scenery_count, pictures, picture_count, &err);
+    if (ok && t->scenery_count > 0) ok = track_scenery_room(tri, len, picture_count, t->scenery_count, &err) && track_scenery_place(*tri, *len, t->scenery, t->scenery_count, pictures, picture_count, &err);
     if (ok) {
         *node_count = count;
         return 1;

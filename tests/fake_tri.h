@@ -21,7 +21,7 @@ static inline int fake_tri_write(const char *path, int segments) { return fake_t
 static inline int fake_tri_write_slots(const char *path, int segments, const uint8_t *slots)
 {
     enum { DESCRIPTORS = 2, WIDTH = 40 };
-    uint8_t *header = calloc(1, TRI_HEADER_SIZE), *scenery = calloc(1, (size_t)TRI_SCENERY_MAX * TRI_SCENERY_SIZE), *terrain = calloc((size_t)segments, TRI_SEGMENT_SIZE);
+    uint8_t *header = calloc(1, TRI_HEADER_SIZE), *scenery = calloc(1, (size_t)TRI_SCENERY_NARROW * TRI_SCENERY_SIZE), *terrain = calloc((size_t)segments, TRI_SEGMENT_SIZE);
     uint8_t descriptors[DESCRIPTORS * TRI_DESCRIPTOR_SIZE];
     if (header == NULL || scenery == NULL || terrain == NULL) return free(header), free(scenery), free(terrain), 0;
     header[0] = TRI_VERSION;
@@ -32,7 +32,7 @@ static inline int fake_tri_write_slots(const char *path, int segments, const uin
     node[2] = node[3] = WIDTH + 24;
     node[4] = 0x22, node[7] = 3;
     for (int i = 0; i < DESCRIPTORS * TRI_DESCRIPTOR_SIZE; ++i) descriptors[i] = (uint8_t)(i * 3);
-    for (int i = 0; i < TRI_SCENERY_MAX; ++i) fake_tri_u32(scenery + 16 * i, 0xffffffffu);
+    for (int i = 0; i < TRI_SCENERY_NARROW; ++i) fake_tri_u32(scenery + 16 * i, 0xffffffffu);
     for (int s = 0; s < segments; ++s) {
         uint8_t *seg = terrain + (size_t)s * TRI_SEGMENT_SIZE;
         memcpy(seg, "TRKD", 4);

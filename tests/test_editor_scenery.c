@@ -170,8 +170,8 @@ static void test_ops(void)
     CHECK(t.scenery_count == 3 && t.scenery[0].node == 39);
     scenery_remove(&t, 7);
     CHECK_EQ_INT(t.scenery_count, 3);
-    while (t.scenery_count < 1000 && scenery_add(&t, &a)) {}
-    CHECK(!scenery_add(&t, &a) && scenery_copy(&t, 0, 40) < 0 && t.scenery_count == 1000);
+    while (t.scenery_count < TRI_SCENERY_MAX && scenery_add(&t, &a)) {}
+    CHECK(!scenery_add(&t, &a) && scenery_copy(&t, 0, 40) < 0 && t.scenery_count == TRI_SCENERY_MAX);
     release(&t);
 }
 

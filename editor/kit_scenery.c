@@ -189,7 +189,7 @@ int kit_scenery_open(const char *kit, int stage, KitScenery *s, char *why, size_
         kit_scenery_close(s);
         return 0;
     }
-    s->room = s->view.scenery_slots < KIT_SCENERY_MAX ? (int)s->view.scenery_slots : KIT_SCENERY_MAX;
+    s->room = s->view.scenery_slots < TRI_SCENERY_NARROW ? (int)s->view.scenery_slots : KIT_SCENERY_MAX;   /* a road as the CD's widens when it fills */
     s->count = (int)s->view.scenery_count;
     memcpy(s->record, s->tri + s->view.scenery_offset, (size_t)s->count * TRI_SCENERY_SIZE);
     return 1;
@@ -203,15 +203,17 @@ int kit_scenery_save(KitScenery *s, char *why, size_t cap)
     const int same = now != NULL && now_size == s->file_size && memcmp(now, s->file, now_size) == 0;
     free(now);
     if (!same) { snprintf(why, cap, "the table was changed outside Studio: not overwritten"); return 0; }
-    uint8_t *tri = malloc(s->size);
+    size_t size = s->size;
+    uint8_t *tri = malloc(size);
     if (tri == NULL) { snprintf(why, cap, "out of memory"); return 0; }
-    memcpy(tri, s->tri, s->size);
-    uint8_t *list = tri + s->view.scenery_offset;   /* room for TRI_SCENERY_MAX records: the records, then the end's -1 */
+    memcpy(tri, s->tri, size);
+    if ((uint32_t)s->count >= s->view.scenery_area && !tri_widen_scenery(&tri, &size)) { free(tri); snprintf(why, cap, "out of memory"); return 0; }
+    uint8_t *list = tri + s->view.scenery_offset;   /* room for the records, then the end's -1 */
     memcpy(list, s->record, (size_t)s->count * TRI_SCENERY_SIZE);
     memset(list + (size_t)s->count * TRI_SCENERY_SIZE, 0xff, 4);
     FileSet tables;
     fileset_init(&tables);
-    int ok = tri_export(tri, s->size, &tables, &err);
+    int ok = tri_export(tri, size, &tables, &err);
     const SetFile *made = ok ? fileset_find(&tables, "scenery.tsv") : NULL;
     ok = made != NULL && fsio_write_file(s->path, made->data, made->size, 1, &err);
     if (ok) {

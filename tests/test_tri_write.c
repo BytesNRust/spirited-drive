@@ -14,7 +14,7 @@ static void put_u32(uint8_t *p, uint32_t v)
     for (int i = 0; i < 4; ++i) p[i] = (uint8_t)(v >> (8 * i));
 }
 
-enum { SEGMENTS_MAX = 4, SCENERY_BYTES = TRI_SCENERY_MAX * TRI_SCENERY_SIZE };
+enum { SEGMENTS_MAX = 4, SCENERY_BYTES = TRI_SCENERY_NARROW * TRI_SCENERY_SIZE };
 
 typedef struct {
     uint8_t header[TRI_HEADER_SIZE];

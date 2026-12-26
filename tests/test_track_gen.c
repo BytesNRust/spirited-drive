@@ -12,7 +12,7 @@
 #include <stdlib.h>
 #include <string.h>
 
-enum { TSEGS = 20, DESCRIPTORS = 2, SCENERY_AREA = TRI_SCENERY_MAX * TRI_SCENERY_SIZE, WIDTH = 40 };
+enum { TSEGS = 20, DESCRIPTORS = 2, SCENERY_AREA = TRI_SCENERY_NARROW * TRI_SCENERY_SIZE, WIDTH = 40 };
 
 static void put_u32(uint8_t *p, uint32_t v) { for (int i = 0; i < 4; ++i) p[i] = (uint8_t)(v >> (8 * i)); }
 static void put_i16(uint8_t *p, int v) { p[0] = (uint8_t)v; p[1] = (uint8_t)(v >> 8); }
@@ -31,7 +31,7 @@ static uint8_t *template_tri(size_t *size)
     node[2] = node[3] = WIDTH + 24;
     node[4] = 0x22; node[7] = 3;
     for (int i = 0; i < DESCRIPTORS * TRI_DESCRIPTOR_SIZE; ++i) descriptors[i] = (uint8_t)(i * 3);
-    for (int i = 0; i < TRI_SCENERY_MAX; ++i) put_u32(scenery + 16 * i, 0xffffffffu);
+    for (int i = 0; i < TRI_SCENERY_NARROW; ++i) put_u32(scenery + 16 * i, 0xffffffffu);
     put_u32(scenery, 5);                              /* one placement of the template */
     memset(terrain, 0, sizeof terrain);
     for (int s = 0; s < TSEGS; ++s) {

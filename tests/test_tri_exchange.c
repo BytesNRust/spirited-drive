@@ -12,7 +12,7 @@
 
 static void put_u32(uint8_t *p, uint32_t v) { for (int i = 0; i < 4; ++i) p[i] = (uint8_t)(v >> (8 * i)); }
 
-enum { SEGMENTS = 3, DESCRIPTORS = 2, SCENERY_AREA = TRI_SCENERY_MAX * TRI_SCENERY_SIZE };
+enum { SEGMENTS = 3, DESCRIPTORS = 2, SCENERY_AREA = TRI_SCENERY_NARROW * TRI_SCENERY_SIZE };
 
 static uint8_t *build(size_t *size)
 {
@@ -25,7 +25,7 @@ static uint8_t *build(size_t *size)
     header[0] = TRI_VERSION;
     put_u32(header + 0x16218, 1000);
     for (int i = 0; i < DESCRIPTORS * TRI_DESCRIPTOR_SIZE; ++i) descriptors[i] = (uint8_t)(i * 3);
-    for (int i = 0; i < TRI_SCENERY_MAX; ++i) put_u32(scenery + 16 * i, 0xffffffffu);
+    for (int i = 0; i < TRI_SCENERY_NARROW; ++i) put_u32(scenery + 16 * i, 0xffffffffu);
     for (int i = 0; i < 2; ++i) {                       /* two real placements */
         put_u32(scenery + 16 * i, (uint32_t)(10 + i));
         scenery[16 * i + 4] = (uint8_t)i;

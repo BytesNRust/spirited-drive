@@ -188,10 +188,10 @@ static void test_spec_of_a_circuit(void)
 static uint8_t *make_tri(uint16_t circuit, uint32_t segments, size_t *size)
 {
     uint8_t *header = calloc(1, TRI_HEADER_SIZE), descriptors[TRI_DESCRIPTOR_SIZE] = { 0 };
-    uint8_t *scenery = calloc(1, TRI_SCENERY_MAX * TRI_SCENERY_SIZE), *terrain = calloc(segments, TRI_SEGMENT_SIZE);
+    uint8_t *scenery = calloc(1, TRI_SCENERY_NARROW * TRI_SCENERY_SIZE), *terrain = calloc(segments, TRI_SEGMENT_SIZE);
     header[0] = TRI_VERSION;
     header[4] = (uint8_t)circuit, header[5] = (uint8_t)(circuit >> 8);
-    memset(scenery, 0xff, TRI_SCENERY_MAX * TRI_SCENERY_SIZE);
+    memset(scenery, 0xff, TRI_SCENERY_NARROW * TRI_SCENERY_SIZE);
     for (uint32_t i = 0; i < segments; i++) {
         uint8_t *seg = terrain + i * TRI_SEGMENT_SIZE;
         memcpy(seg, "TRKD", 4);

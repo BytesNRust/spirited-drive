@@ -45,7 +45,7 @@ static void wr_u16(uint8_t *p, uint16_t v)
 }
 
 /* the longest object chunk the CD's layout has room for: 64 descriptors and 1000 placements */
-enum { NEW_OBJECT_BYTES = OBJECTS_HEAD + CHUNK_HEAD + 64 * TRI_DESCRIPTOR_SIZE + TRI_SCENERY_MAX * TRI_SCENERY_SIZE };
+enum { NEW_OBJECT_BYTES = OBJECTS_HEAD + CHUNK_HEAD + 64 * TRI_DESCRIPTOR_SIZE + TRI_SCENERY_NARROW * TRI_SCENERY_SIZE };
 
 static int32_t rd_i32(const uint8_t *p)
 {

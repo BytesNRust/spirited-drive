@@ -276,7 +276,11 @@ static void put_metres(uint8_t *p, int metres) { const uint16_t v = (uint16_t)(i
 
 /* TR02's objects, in the extra blocks of its one block: a flat upright picture 4 x 6 m and a corner of two walls, placed 15 m either side of the first point, and
  * one more of the corner in the middle of the road */
-enum { SHAPE_ONE = 8 + 4 * 6 + 8, SHAPE_TWO = 8 + 6 * 6 + 2 * 8, SHAPES = 8 + SHAPE_ONE + SHAPE_TWO, PLACED = 8 + 3 * 16, TABLE_SIZE = 2 * 4, OBJECTS = TABLE_SIZE + SHAPES + PLACED };
+enum { SHAPE_ONE = 8 + 4 * 6 + 8, SHAPE_TWO = 8 + 6 * 6 + 2 * 8, SHAPES = 8 + SHAPE_ONE + SHAPE_TWO, PLACED_HEAD = 8, TABLE_SIZE = 2 * 4, MANY = 1200 };
+
+/* TR02's placements: 3, or MANY for a track of more objects than a road's file of the CD holds */
+static int placed = 3;
+static size_t objects_size(void) { return TABLE_SIZE + SHAPES + PLACED_HEAD + 16 * (size_t)placed; }
 
 static void put_shape(uint8_t *r, int size, const int (*v)[3], int vertices, const uint8_t (*quads)[4], int polygons)
 {
@@ -305,22 +309,25 @@ static void put_objects(uint8_t *block, size_t table_at)
     put_shape(e + 8, SHAPE_ONE, BOARD, 4, BOARD_QUADS, 1);
     put_shape(e + 8 + SHAPE_ONE, SHAPE_TWO, WALLS, 6, WALL_QUADS, 2);
     e += SHAPES;
-    put_u32(e, PLACED), e[4] = 7, e[6] = 3;
-    for (int i = 0; i < 3; ++i) {
+    put_u32(e, (uint32_t)(PLACED_HEAD + 16 * placed)), e[4] = 7, e[6] = (uint8_t)placed, e[7] = (uint8_t)(placed >> 8);
+    for (int i = 0; i < placed; ++i) {
+        /* past the third: the two beside the road again, a little further along */
+        const int at = i < 3 ? i : i % 2, on = i < 3 ? 0 : i % 40;
         uint8_t *r = e + 8 + 16 * i;
-        r[0] = 16, r[2] = 1, r[3] = (uint8_t)SHAPE[i];
-        for (int k = 0; k < 3; ++k) put_fixed(r + 4 + 4 * k, AT[i][k]);
+        r[0] = 16, r[2] = 1, r[3] = (uint8_t)SHAPE[at];
+        for (int k = 0; k < 3; ++k) put_fixed(r + 4 + 4 * k, AT[at][k] + (k == 2 ? on : 0));
     }
 }
 
 /* TR02's ground: one flat square 5 m above the road, 200 m wide, round the first point (100, 20, 300) */
 static int write_ground(const char *dir)
 {
-    enum { REF_AT = 0x20 + 4, SUPER_AT = REF_AT + 12, BLOCK_AT = 16, BLOCK = 88 + 4 * 6 + 8, GROUND = SUPER_AT + BLOCK_AT + BLOCK + OBJECTS };
-    uint8_t d[GROUND] = { 'T', 'R', 'A', 'C' };
+    enum { REF_AT = 0x20 + 4, SUPER_AT = REF_AT + 12, BLOCK_AT = 16, BLOCK = 88 + 4 * 6 + 8, GROUND_MOST = SUPER_AT + BLOCK_AT + BLOCK + TABLE_SIZE + SHAPES + PLACED_HEAD + 16 * MANY };
+    static uint8_t d[GROUND_MOST] = { 'T', 'R', 'A', 'C' };
+    const size_t ground = SUPER_AT + BLOCK_AT + BLOCK + objects_size();
     put_u32(d + 0x18, 1), put_u32(d + 0x1c, 1), put_u32(d + 0x20, SUPER_AT);
     put_fixed(d + REF_AT, 100), put_fixed(d + REF_AT + 4, 25), put_fixed(d + REF_AT + 8, 300);
-    put_u32(d + SUPER_AT, BLOCK_AT + BLOCK + OBJECTS), put_u32(d + SUPER_AT + 4, 1), put_u32(d + SUPER_AT + 12, BLOCK_AT);
+    put_u32(d + SUPER_AT, (uint32_t)(BLOCK_AT + BLOCK + objects_size())), put_u32(d + SUPER_AT + 4, 1), put_u32(d + SUPER_AT + 12, BLOCK_AT);
     uint8_t *block = d + SUPER_AT + BLOCK_AT;
     block[74] = 4, block[84] = 1;   /* four vertices of its own, one high polygon */
     static const int CORNER[4][2] = { { -100, -100 }, { -100, 100 }, { 100, 100 }, { 100, -100 } };
@@ -333,7 +340,7 @@ static int write_ground(const char *dir)
     snprintf(path, sizeof path, "%s/GAMEDATA/TRACKS/SE/TR02.TRK", dir);
     FILE *f = fopen(path, "wb");
     if (f == NULL) return 0;
-    const int ok = fwrite(d, 1, GROUND, f) == GROUND;
+    const int ok = fwrite(d, 1, ground, f) == ground;
     return fclose(f) == 0 && ok;
 }
 
@@ -423,6 +430,20 @@ static int check_placed(const char *tri_path, const char *fam_path)
     return flat == 1 && model == 1;
 }
 
+/* whether the road holds all of a crowded track's objects (but the one in the middle of the road) */
+static int check_crowd(const char *road_path)
+{
+    static uint8_t road[1 << 23];
+    FILE *f = fopen(road_path, "rb");
+    if (f == NULL) return 0;
+    const size_t road_size = fread(road, 1, sizeof road, f);
+    fclose(f);
+    Tri tri;
+    if (tri_open(&tri, road, road_size) != TRI_OK) return 0;
+    if (tri.scenery_count != MANY - 1) return fprintf(stderr, "%u placements\n", (unsigned)tri.scenery_count), 0;
+    return 1;
+}
+
 /* whether the FAM's horizon is the disc's eight pieces side by side */
 static int check_sky(const char *path)
 {
@@ -464,6 +485,8 @@ static int write_disc(const char *dir)
 int main(int argc, char **argv)
 {
     if (argc == 3 && strcmp(argv[1], "--disc") == 0) return write_disc(argv[2]) ? 0 : 1;
+    if (argc == 3 && strcmp(argv[1], "--crowded") == 0) return placed = MANY, write_disc(argv[2]) ? 0 : 1;
+    if (argc == 3 && strcmp(argv[1], "--crowd-placed") == 0) return check_crowd(argv[2]) ? 0 : 1;
     if (argc == 3 && strcmp(argv[1], "--raised") == 0) return check_raised(argv[2]) ? 0 : 1;
     if (argc == 3 && strcmp(argv[1], "--dressed") == 0) return check_dressed(argv[2]) ? 0 : 1;
     if (argc == 3 && strcmp(argv[1], "--sky") == 0) return check_sky(argv[2]) ? 0 : 1;

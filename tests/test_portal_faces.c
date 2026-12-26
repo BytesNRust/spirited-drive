@@ -10,7 +10,7 @@
 #include <stdlib.h>
 #include <string.h>
 
-enum { SEGMENTS = 4, NODES = 16, FIRST = 2, LAST = 13, SCENERY_BYTES = TRI_SCENERY_MAX * TRI_SCENERY_SIZE, NODE_AT = 0x98C };
+enum { SEGMENTS = 4, NODES = 16, FIRST = 2, LAST = 13, SCENERY_BYTES = TRI_SCENERY_NARROW * TRI_SCENERY_SIZE, NODE_AT = 0x98C };
 
 typedef struct {
     uint8_t header[TRI_HEADER_SIZE];
