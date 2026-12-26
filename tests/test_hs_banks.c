@@ -153,6 +153,18 @@ static void test_see_through(void)
     nfs3_frd_free(&frd);
 }
 
+/* one standing high over the road (on a hill, gaps and all) is no ground either: the ground's heights would climb to its top */
+static void test_high_see_through(void)
+{
+    const Nfs3Quad in[] = { wall(14, 12, 30, 55, 5), wall(14, 18, 30, 55, 5) };
+    Nfs3Frd frd = make(in, 2);
+    unsigned trees = 5;
+    CHECK(hs_banks(&frd, (const double (*)[3])road, ROAD, solid, &trees, NULL));
+    CHECK_EQ_INT(frd.quad_count, 0);
+    CHECK_EQ_INT(frd.object_count, 0);
+    nfs3_frd_free(&frd);
+}
+
 /* where a cliff stands, how near its foot comes to the road on each side (the car has to hit it there) */
 static void test_feet(void)
 {
@@ -179,6 +191,7 @@ int main(void)
     test_bank_order();
     test_alone();
     test_see_through();
+    test_high_see_through();
     test_feet();
     return TEST_REPORT();
 }
