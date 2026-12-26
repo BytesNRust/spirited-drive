@@ -200,7 +200,7 @@ int32_t glue_game_mode(void)
                               menu_glue_extras_text_glue, menu_glue_extras_text_width_glue, mode_cover, glue_choice,
                               glue_plus_text_scaled, glue_plus_text_width_scaled, mode_footer, mode_open_notice,
                               mode_clock_ms, mode_fade_out_quick, mode_fade_in_quick, mode_network_closed, menu_glue_mode_arrow,
-                              mode_network_open };
+                              mode_network_open, glue_soft_text_scaled };
     GameModeState st = { ea_screen(), (int16_t)pointer_active(), 0, menu_words.mode_menu, menu_words.intro_seen,
                          menu_words.single, menu_words.network_raced, menu_words.link_game, menu_words.link_lost,
                          menu_words.redraw, frontend_player_name };

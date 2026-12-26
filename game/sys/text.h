@@ -36,6 +36,8 @@ void text_draw_smooth(const char *text, int x, int y, int num, int den);
 void text_draw_smooth_no_rim(const char *text, int x, int y, int num, int den);
 /* port: the same as a menu item the CD does not have: the soft shadow of its items' art too (text_soft_item_shadow) */
 void text_draw_item(const char *text, int x, int y, int num, int den);
+/* port: the big titles' shadow (the CD's title words, text_draw_mask) under letters of the font */
+void text_draw_title(const char *text, int x, int y, int num, int den);
 /* port: where text_draw_smooth's letters of `text` at num/den start and end below its y (the glyphs' own rows, not the line's); both 0
  * for no letters */
 void text_ink_scaled(const char *text, int num, int den, int *top, int *bottom);

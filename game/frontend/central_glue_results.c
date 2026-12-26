@@ -44,7 +44,7 @@ static void results_title_text(void *ctx, const char *text)
 {
     (void)ctx;
     text_select(TEXT_RED);
-    text_draw_smooth(text, TITLE_ART_FONT_X, TITLE_ART_FONT_Y, MODE_CHOICES_TITLE_NUM, MODE_CHOICES_TITLE_DEN);
+    text_draw_title(text, TITLE_ART_FONT_X, TITLE_ART_FONT_Y, MODE_CHOICES_TITLE_NUM, MODE_CHOICES_TITLE_DEN);
 }
 
 static void results_small_ink(void *ctx, const char *text, int32_t num, int32_t den, int32_t *top, int32_t *bottom)

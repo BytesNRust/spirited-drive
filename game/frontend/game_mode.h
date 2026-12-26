@@ -92,6 +92,8 @@ typedef struct GameModeOps {
     /* port (the Multiplayer screen): the network's port opened as Multiplayer is chosen, 0 when it cannot be (another copy of the game):
      * the banner says so over Game Mode. NULL: not asked */
     int32_t (*network_open)(void *ctx);
+    /* port: the foot line's own draw (version, update notice): the soft shadow of the menu's items. NULL: plus_text_scaled */
+    void (*foot_text)(void *ctx, int32_t style, const char *text, int32_t x, int32_t y, int32_t num, int32_t den);
 } GameModeOps;
 
 typedef struct GameModeState {

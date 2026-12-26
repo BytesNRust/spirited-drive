@@ -184,7 +184,8 @@ static void footer_draw(Menu *m, const GameModeOps *o)
         int32_t x, y, w;
         footer_place(m, o, i, &x, &y, &w);
         const int32_t lit = i == 1 && m->notice_hot;
-        if (o->plus_text_scaled != NULL) o->plus_text_scaled(o->ctx, lit, m->footer[i], x, y, FOOTER_NUM, FOOTER_DEN);
+        if (o->foot_text != NULL) o->foot_text(o->ctx, lit, m->footer[i], x, y, FOOTER_NUM, FOOTER_DEN);
+        else if (o->plus_text_scaled != NULL) o->plus_text_scaled(o->ctx, lit, m->footer[i], x, y, FOOTER_NUM, FOOTER_DEN);
         else o->plus_text(o->ctx, lit, m->footer[i], x, y);
     }
 }
