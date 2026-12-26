@@ -104,18 +104,32 @@ static int add_faces(Nfs3Frd *frd, const Face *face, int count)
     return 1;
 }
 
-/* a far gentle face leaves the ground only as a cliff's ledge: a wall of its side, at most two nodes along, stands in front of it and reaches it. A
- * hill's top with none stays: without it the ground beside the road folds into slabs (PARK's start) */
-static int backed(const Face *face, int count, int i)
+static int by_nearness(const void *x, const void *y)
+{
+    const Face *a = x, *b = y;
+    return a->near != b->near ? (a->near < b->near ? -1 : 1) : a->quad - b->quad;
+}
+
+/* 1 when a support of face i's side, at most two nodes along, stands in front of it and reaches it */
+static int rests(const Face *face, const uint8_t *support, int i)
 {
     const Face *f = &face[i];
-    if (f->lie <= STEEP || f->near <= ROOF_M) return 1;
-    for (int j = 0; j < count; ++j) {
-        const Face *wall = &face[j];
-        if (wall->lie <= WALL_LIE && wall->group % 2 == f->group % 2 && abs(wall->node - f->node) <= 2 && wall->near < f->near && wall->high >= f->low - LEDGE_GAP_M)
-            return 1;
+    for (int j = 0; j < i; ++j) {
+        const Face *under = &face[j];
+        if (support[j] && under->group % 2 == f->group % 2 && abs(under->node - f->node) <= 2 && under->near < f->near && under->high >= f->low - LEDGE_GAP_M) return 1;
     }
     return 0;
+}
+
+/* a far gentle face leaves the ground only as a cliff's ledge: it rests on a wall, or on a leaning bank that rests on one in turn. A hill's top with none
+ * stays: without it the ground beside the road folds into slabs (PARK's start). `face` in the order of by_nearness: what holds a face comes before it */
+static void backed(const Face *face, int count, uint8_t *support, uint8_t *keep)
+{
+    for (int i = 0; i < count; ++i) {
+        const Face *f = &face[i];
+        support[i] = (uint8_t)(f->lie <= WALL_LIE || (f->lie <= STEEP && rests(face, support, i)));
+        keep[i] = (uint8_t)(f->lie <= STEEP || f->near <= ROOF_M || rests(face, support, i));
+    }
 }
 
 int hs_banks(Nfs3Frd *frd, const double (*road)[3], int road_count, int (*solid)(void *context, unsigned texture), void *context, double (*feet)[2])
@@ -131,9 +145,9 @@ int hs_banks(Nfs3Frd *frd, const double (*road)[3], int road_count, int (*solid)
         else if (f->lie <= WALL_LIE && f->low > ROOF_M) taken[i] = 1;   /* a forest's wall up a hill: left in, the ground climbs to its top */
     }
     /* judged against every face found, then dropped in one pass */
-    uint8_t *keep = ok ? malloc((size_t)count + 1) : NULL;
+    uint8_t *keep = ok ? malloc(2 * (size_t)count + 1) : NULL;   /* and after them, the faces that hold others */
     ok = ok && keep != NULL;
-    for (int i = 0; ok && i < count; ++i) keep[i] = (uint8_t)backed(face, count, i);
+    if (ok) qsort(face, (size_t)count, sizeof *face, by_nearness), backed(face, count, keep + count, keep);
     int kept = 0;
     for (int i = 0; ok && i < count; ++i)
         if (keep[i]) face[kept++] = face[i];
