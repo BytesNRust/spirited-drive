@@ -151,6 +151,7 @@ typedef struct {
     int pending, errors;                             /* a kit car's zip is being made: the window goes on when it is written; what Check found wrong */
     char note[400];                                  /* why the last try did not finish */
     char address[CATALOGUE_ADDRESS_MAX + 1];   /* the catalogue's, as asked at Send */
+    int asking;                                /* Send is waiting for that address, off the window's thread: app_catalogue_poll goes on */
 } CatalogueUi;
 
 /* the answers to "unsaved changes" */

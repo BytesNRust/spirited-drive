@@ -30,6 +30,13 @@ cmp -s "$track/build/catalogue/shot-1.png" "$work/s.png" || fail "the track's pi
 out=$(run --frames 30 "$track" --steps "$fill,ui-click:catalogue_send,$open,status" 2>&1) || fail "Track, again: $out"
 echo "$out" | grep -q 'save your changes first' && fail "the track is unsaved right after sending: $out"
 
+# a slow network: the window goes on drawing while the catalogue's address is asked, says so, and then sends
+out=$(TNFS_JOB_SLOW_MS=4000 run --frames 30 "$track" --steps "$open,ui-click:catalogue_send,ui-hover:catalogue_asking,0.5,patience:60,status" 2>&1) || fail "Slow network: $out"
+echo "$out" | grep -qF "${form}track%5D" || fail "slow network: no form address: $out"
+# Cancel while it is asked: nothing is sent
+out=$(TNFS_JOB_SLOW_MS=4000 run --frames 30 "$track" --steps "$open,ui-click:catalogue_send,ui-click:catalogue_cancel,patience:8,status" 2>&1) || fail "Cancel while asking: $out"
+echo "$out" | grep -q '^open-url:' && fail "a form was opened after Cancel: $out"
+
 # with no address for the catalogue, Studio says so and sends nothing: no form, the card as it was
 out=$(TNFS_STUDIO_CATALOGUE_ADDRESS= run --frames 30 "$track" --steps "$open,ui-click:catalogue_licence,ui-click:catalogue_licence_0,ui-click:catalogue_send,status" 2>&1) || fail "No address: $out"
 echo "$out" | grep -q '^open-url:' && fail "a form was opened with no catalogue: $out"
