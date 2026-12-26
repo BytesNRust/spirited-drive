@@ -335,7 +335,7 @@ static void test_auto_shows_the_chase(void)
     enum { STRETCH = 40 };
     const Road straight = { 0, 0 };
     const Ground flat = { &straight, 0, 0 };
-    const TvGround open = { ground_segment, &flat };
+    const TvGround open = { ground_segment, &flat, NULL };
     int shown = 0;
     for (int circuit = 0; circuit <= 1; circuit++) {
         TvShot was = TV_SHOTS_ALL;
@@ -369,7 +369,7 @@ static void test_the_director_leaves_a_hidden_shot(void)
 {
     const Road straight = { 0, 0 };
     const Ground flat = { &straight, 0, 0 };
-    const TvGround open = { ground_segment, &flat }, shut = { canyon_segment, &flat };
+    const TvGround open = { ground_segment, &flat, NULL }, shut = { canyon_segment, &flat, NULL };
     int chased = 0;
     for (int circuit = 0; circuit <= 1; circuit++)
         for (int32_t n = 100; n < 900; n += 40) {
@@ -419,14 +419,14 @@ static void test_the_directors_fixed_post_has_a_longer_lens(void)
 /* a camera over the ground `g`, and what it sees of the car's whole stretch */
 static TvCamera shot_over(const Ground *g, TvShot shot, int32_t node)
 {
-    const TvGround ground = { ground_segment, g };
+    const TvGround ground = { ground_segment, g, NULL };
     tv_camera_forget();
     return tv_camera_at(road_node, g->road, &ground, shot, car_on(g->road, node), 0);
 }
 
 static int samples_seen(const Ground *g, const TvCamera *c, int32_t from, int32_t to)
 {
-    const TvGround ground = { ground_segment, g };
+    const TvGround ground = { ground_segment, g, NULL };
     int seen = 0;
     for (int32_t n = from; n < to; n += 4) {
         const TvTarget car = car_on(g->road, n);
@@ -441,7 +441,7 @@ static void test_the_terrain_hides_what_is_behind_a_wall(void)
 {
     const Road straight = { 0, 0 };
     const Ground flat = { &straight, 0, 0 }, wall = { &straight, 6, 6 };
-    const TvGround open = { ground_segment, &flat }, shut = { ground_segment, &wall };
+    const TvGround open = { ground_segment, &flat, NULL }, shut = { ground_segment, &wall, NULL };
     const double eye[3] = { 9, 3, 90 }, car[3] = { 0, 0.6, 30 };
     CHECK_EQ_INT(tv_sight_clear(&open, eye, 15, car, 5), 1);
     CHECK_EQ_INT(tv_sight_clear(&shut, eye, 15, car, 5), 0);
@@ -459,7 +459,7 @@ static void test_the_terrain_counts_at_a_stages_start(void)
 {
     const Road straight = { 0, 0 };
     const Ground wall = { &straight, 6, 6 };
-    const TvGround stage = { stage_segment, &wall };
+    const TvGround stage = { stage_segment, &wall, NULL };
     const double eye[3] = { 9, 3, 30 }, car[3] = { 0, 0.6, 6 };
     CHECK_EQ_INT(tv_sight_clear(&stage, eye, 5, car, 1), 0);
     CHECK(fabs(tv_sight_ground(&stage, 9, 6, 1) - 6) < 0.01);
@@ -499,11 +499,88 @@ static void test_a_post_changes_sides(void)
     CHECK(samples_seen(&left, &c, 40 - 25, 40 + 15) >= 9);
 }
 
+/* a road's ground with scenery on it: the ground comes first, so one context serves both */
+typedef struct {
+    Ground ground;
+    TrackObject tree[128];
+    int count;
+} Wooded;
+
+static int tree_at(const void *ctx, uint32_t index, TrackObject *out)
+{
+    const Wooded *w = ctx;
+    if (index >= (uint32_t)w->count) return 0;
+    *out = w->tree[index];
+    return 1;
+}
+
+static TrackPoint point(double x, double y, double z)
+{
+    return (TrackPoint){ (int32_t)(x * M), (int32_t)(y * M), (int32_t)(z * M) };
+}
+
+/* a billboard 8 m high standing on the line from x0, z0 to x1, z1 */
+static TrackObject billboard(double x0, double z0, double x1, double z1)
+{
+    TrackObject o = { .corner_count = TRACK_OBJECT_BILLBOARD };
+    o.corners[0] = point(x0, 8, z0);
+    o.corners[1] = point(x1, 8, z1);
+    o.corners[2] = point(x1, 0, z1);
+    o.corners[3] = point(x0, 0, z0);
+    return o;
+}
+
+static void test_a_tree_hides_what_is_behind_it(void)
+{
+    const Road straight = { 0, 0 };
+    Wooded w = { .ground = { &straight, 0, 0 }, .count = 1 };
+    const TvGround wood = { ground_segment, &w, tree_at };
+    /* the sight line passes x 4.5 at z 60 */
+    const double eye[3] = { 9, 3, 90 }, car[3] = { 0, 0.6, 30 };
+    w.tree[0] = billboard(3, 60, 6, 60);
+    CHECK_EQ_INT(tv_sight_clear(&wood, eye, 15, car, 5), 0);
+    /* beside the tree */
+    w.tree[0] = billboard(6, 60, 9, 60);
+    CHECK_EQ_INT(tv_sight_clear(&wood, eye, 15, car, 5), 1);
+    /* a billboard's edges are see-through: the sight line crosses the outer tenth */
+    w.tree[0] = billboard(4.2, 60, 7.2, 60);
+    CHECK_EQ_INT(tv_sight_clear(&wood, eye, 15, car, 5), 1);
+}
+
+static void test_a_two_sided_trees_second_face_hides_too(void)
+{
+    const Road straight = { 0, 0 };
+    Wooded w = { .ground = { &straight, 0, 0 }, .count = 1 };
+    const TvGround wood = { ground_segment, &w, tree_at };
+    const double eye[3] = { 9, 3, 90 }, car[3] = { 0, 0.6, 30 };
+    /* the first face stands clear of the sight line; the second runs from its right edge across it */
+    TrackObject o = billboard(10, 60, 9, 60);
+    o.corner_count = TRACK_OBJECT_TWO_SIDED;
+    o.corners[4] = point(0, 8, 60);
+    o.corners[5] = point(0, 0, 60);
+    w.tree[0] = o;
+    CHECK_EQ_INT(tv_sight_clear(&wood, eye, 15, car, 5), 0);
+}
+
+static void test_a_post_moves_out_from_behind_trees(void)
+{
+    const Road straight = { 0, 0 };
+    Wooded w = { .ground = { &straight, 0, 0 } };
+    const TvGround wood = { ground_segment, &w, tree_at };
+    /* a row of trees 8 m left of the road, where the stretch's post would stand behind it */
+    for (w.count = 0; w.count < 128; w.count++) w.tree[w.count] = billboard(-8, w.count * 5.0, -8, w.count * 5.0 + 10);
+    tv_camera_forget();
+    const TvCamera c = tv_camera_at(road_node, &straight, &wood, TV_SHOT_PAN, car_on(&straight, 50), 0);
+    double side, ahead, up;
+    seen_from(&straight, &c, c.node, &side, &ahead, &up);
+    CHECK(side > -8);
+}
+
 static void test_no_eye_is_under_the_ground(void)
 {
     const Road straight = { 0, 0 };
     const Ground hills = { &straight, 12, 12 };
-    const TvGround ground = { ground_segment, &hills };
+    const TvGround ground = { ground_segment, &hills, NULL };
     for (int s = 0; s < TV_SHOTS; s++) {
         const TvCamera c = shot_over(&hills, (TvShot)s, 50);
         CHECK(c.position[1] / M >= tv_sight_ground(&ground, c.position[0] / M, c.position[2] / M, c.node) + 0.999);
@@ -653,6 +730,9 @@ int main(void)
     test_a_post_stays_where_it_sees_the_car();
     test_a_post_moves_to_where_it_sees_the_car();
     test_a_post_changes_sides();
+    test_a_tree_hides_what_is_behind_it();
+    test_a_two_sided_trees_second_face_hides_too();
+    test_a_post_moves_out_from_behind_trees();
     test_no_eye_is_under_the_ground();
     test_the_helicopter_goes_farther_and_picks_its_side();
     test_the_button_goes_round();
