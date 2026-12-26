@@ -1,6 +1,7 @@
 /* The Studio's 3D view of a car (core/raster/orbit.h, car_scene.h): the orbit camera's moves and limits, a synthetic car (a box with a textured
  * side, built with mesh_build, shpi_build and cfm_build: no CD data) opened and drawn from the four fixed views and an orbit, each picture's CRC-32
  * pinned, and a CFM that is not a car refused. With the CD's P911 in original/ (skipped without) its four views are pinned too. */
+#include "formats/car_popup.h"
 #include "formats/cfm_build.h"
 #include "formats/fixed_math.h"
 #include "raster/car_pose.h"
@@ -386,6 +387,67 @@ static void test_each_wheel_frame_links_its_entry(void)
     free(plain);
 }
 
+/* BYTES-595: Studio marks the lid's faces by clicking them: the nearest polygon the car shows under the point, of the mesh's first `limit` ones */
+static void test_the_face_under_a_point(void)
+{
+    size_t len = 0;
+    uint8_t *cfm = make_cfm(&len);
+    CHECK(cfm != NULL);
+    if (cfm == NULL) return;
+    CarScene s;
+    CHECK(car_scene_open(&s, cfm, len));
+    Orbit o;
+    orbit_init(&o, s.radius);
+    int drawn;
+    orbit_view(&o, ORBIT_TOP);
+    picture(&s, &o, &drawn);
+    CHECK_EQ_INT(car_scene_pick(&s, W / 2, H / 2, 6), 4);    /* the box's top, not its bottom under it */
+    CHECK_EQ_INT(car_scene_pick(&s, 0, 0, 6), -1);           /* off the car */
+    CHECK_EQ_INT(car_scene_pick(&s, W / 2, H / 2, 4), -1);   /* faces 4 and up are not asked for, and the bottom faces away */
+    orbit_view(&o, ORBIT_FRONT);
+    picture(&s, &o, &drawn);
+    const int front = car_scene_pick(&s, W / 2, H / 2, 6);
+    orbit_view(&o, ORBIT_REAR);
+    picture(&s, &o, &drawn);
+    const int rear = car_scene_pick(&s, W / 2, H / 2, 6);
+    CHECK((front == 0 && rear == 1) || (front == 1 && rear == 0));
+    car_scene_close(&s);
+    free(cfm);
+}
+
+/* BYTES-595: the scene draws another mesh over the same pictures (the car with drawn lids), and the car's own again */
+static void test_another_mesh_with_the_cars_pictures(void)
+{
+    size_t len = 0;
+    uint8_t *cfm = make_cfm(&len);
+    CHECK(cfm != NULL);
+    if (cfm == NULL) return;
+    CarScene s;
+    CHECK(car_scene_open(&s, cfm, len));
+    Orbit o;
+    orbit_init(&o, s.radius);
+    orbit_view(&o, ORBIT_SIDE);
+    int drawn;
+    const uint32_t own = picture(&s, &o, &drawn);
+    const CarPopup popup = { .angle = 45, .hinge = 0, .count = 1, .face = { 4 } };
+    Mesh lids;
+    uint8_t *bytes = NULL;
+    ExchangeError err = { { 0 } };
+    CHECK(car_popup_mesh(&s.mesh, &s.bank, &popup, &lids, &bytes, &err));
+    if (bytes != NULL) {
+        CHECK(car_scene_mesh(&s, &lids));
+        const int32_t part = object3d_part_named(&s.obj, "popup");
+        CHECK(part >= 0);
+        object3d_morph_part(&s.obj, part, 0x10000);
+        CHECK(picture(&s, &o, &drawn) != own);   /* the lid stands up on the roof */
+        CHECK(car_scene_mesh(&s, NULL));
+        CHECK_EQ_INT(picture(&s, &o, &drawn), own);
+    }
+    car_scene_close(&s);
+    free(bytes);
+    free(cfm);
+}
+
 static void test_what_is_not_a_car_is_refused(void)
 {
     CarScene s;
@@ -404,6 +466,8 @@ int main(void)
     test_the_cds_911();
     test_the_wheels_at_rest_are_the_still_frame();
     test_each_wheel_frame_links_its_entry();
+    test_the_face_under_a_point();
+    test_another_mesh_with_the_cars_pictures();
     test_what_is_not_a_car_is_refused();
     return TEST_REPORT();
 }

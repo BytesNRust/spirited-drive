@@ -157,6 +157,8 @@ void object3d_set_texture(Object3D *obj, int32_t slot, const FshEntry *texture);
  * characters or its NUL, either case, 004a2da2), or -1. */
 int32_t object3d_texture_named(const Object3D *obj, const char *label);
 
+/* port (Studio): 1 when the polygon, as object3d_transform left it, is not culled for facing away */
+int object3d_faces_eye(const Object3D *obj, uint32_t polygon);
 /* 004912d0: the first of the mesh's parts (section A: "left_tur",
  * "right_tu", the front wheels' steering parts) whose name matches as
  * 00490b21's, or -1. */
