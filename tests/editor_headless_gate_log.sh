@@ -15,3 +15,7 @@ want="GATE-LOG: editor_x : Open
 GATE-LOG: editor_x : --steps ui-click:tweak_open: no such widget drawn 
 GATE-LOG: editor_x : SUMMARY: AddressSanitizer: heap-use-after-free"
 [ "$out" = "$want" ] || { echo "FAIL: the GATE-LOG lines with a log are: $out" >&2; exit 1; }
+# a leak (LeakSanitizer, only on the Linux job) is named by its counts alone; its stacks, with their paths, stay out. editor_clone.sh's own end of a run reads the same lines
+out=$(sh -c '. "$1"; printf "%s\n" "Direct leak of 96 byte(s) in 2 object(s) allocated from:" "    #0 0x1 in malloc /home/someone/x.c:1" "SUMMARY: AddressSanitizer: 4864 byte(s) leaked in 12 allocation(s)." >"$work/log"; gate_reasons' editor_x.sh "$here/editor_headless_common.sh" 2>/dev/null)
+want="SUMMARY: AddressSanitizer: 4864 byte(s) leaked in 12 allocation(s)"
+[ "$out" = "$want" ] || { echo "FAIL: the reason of a leak is: $out" >&2; exit 1; }

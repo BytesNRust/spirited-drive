@@ -11,8 +11,8 @@ repo=$2
 [ -f "$repo/original/SIMDATA/CARFAMS/DVIPER.CFM" ] || { echo "skip: no original/"; exit 77; }
 ws="$work/ws"
 mkdir -p "$ws"
-# how a run ended: its exit code, the --steps line that gave up (no status text, it can name a file) and a sanitizer's kind of error
-gate_end() { { echo "exit $1"; grep -oE -e '--steps[: ][^(]*' "$work/log" | head -3; grep -oE '(SUMMARY: [A-Za-z]+Sanitizer: [a-z-]+|runtime error: .{0,80}|ImGui reported [0-9]+ errors?)' "$work/log" | head -3; } | sed 's/^/GATE-LOG: editor_clone: ended: /'; }
+# how a run ended: its exit code and gate_reasons
+gate_end() { { echo "exit $1"; gate_reasons; } | sed 's/^/GATE-LOG: editor_clone: ended: /'; }
 run() { "$editor" --workspace "$ws" --user "$work/u" --cd "$repo/original" --port-data "$repo/data" --frames 6 --steps "$1" >"$work/log" 2>&1; }
 typed() { echo "ui-click:wizard_name,patience:5,ui-text:$1,patience:5,ui-click:wizard_create,patience:30,title"; }
 

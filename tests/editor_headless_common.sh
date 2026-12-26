@@ -9,13 +9,18 @@ trap 'rm -rf "$work"' EXIT
 mkdir "$work/tmp" && export TMPDIR="$work/tmp/"   # the scratch folders the editor makes (studio-race-*) are this run's alone: another session's game cannot fail a check
 export SDL_VIDEO_DRIVER=dummy SDL_AUDIO_DRIVER=dummy SDL_AUDIODRIVER=dummy
 failures=0
+# why the failed run of $work/log ended, safe for that public log: the --steps word that gave up (no status text, it can name a file), and a sanitizer's kind of
+# error, or a leak's counts (never a stack: it holds paths)
+gate_reasons() {
+    grep -oE -e '--steps[: ][^(]*' "$work/log" | head -3
+    grep -oE '(SUMMARY: [A-Za-z]+Sanitizer: ([0-9]+ byte\(s\) leaked in [0-9]+ allocation\(s\)|[a-z-]+)|runtime error: .{0,80}|ImGui reported [0-9]+ errors?)' "$work/log" | head -3
+}
 # a failure also says which check it was, in a GATE-LOG line (tools/ci_gate_notes.sh prints it in the Gate's public log): our own words up to the first colon, never the output after it
 fail() {
     echo "FAIL: $*" >&2; failures=$((failures + 1))
     gate_msg="$*"; gate_msg=${gate_msg%%:*}
     echo "GATE-LOG: $(basename "$0" .sh) ${part:-}: $gate_msg"
-    [ ! -f "$work/log" ] || { grep -oE -e '--steps[: ][^(]*' "$work/log" | head -3; grep -oE '(SUMMARY: [A-Za-z]+Sanitizer: [a-z-]+|runtime error: .{0,80}|ImGui reported [0-9]+ errors?)' "$work/log" | head -3; } |
-        sed "s/^/GATE-LOG: $(basename "$0" .sh) ${part:-}: /"
+    [ ! -f "$work/log" ] || gate_reasons | sed "s/^/GATE-LOG: $(basename "$0" .sh) ${part:-}: /"
 }
 
 cat > "$work/png_check.py" <<'PY'
