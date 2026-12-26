@@ -1,3 +1,4 @@
+#include "game/race/ai_grip.h"
 #include "game/race/car_registry.h"
 #include "game/sys/port_log.h"
 #include "game/race/ai_manager.h"
@@ -647,6 +648,7 @@ static void aim_speed(Car *car, RaceState *race, const Car *first, int32_t leade
     }
     const int32_t pace = ai_target_pace(car, race);
     if (pace < car->ai_target_speed || (car->flags_174 & RACER)) car->ai_target_speed = pace;
+    if (car->flags_174 & RACER) car->ai_target_speed = fx_mul_round(car->ai_target_speed, ai_grip_pace(race, car));   /* port (rival grip) */
     if ((car->flags_174 & RACER) && race->cops > 1) car->ai_target_speed = spikes_speed(race, car, car->ai_target_speed);   /* port (pursuit): flat tyres */
 }
 

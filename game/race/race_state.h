@@ -476,6 +476,7 @@ typedef struct {
     int32_t port_grip_dry[RACE_SURFACES];   /* port (tunnel_dry): each surface's grip before the wet road's (race_surfaces_init); a car inside a closed zone has this */
     const uint8_t *port_open;       /* port (tunnel_dry): per ring node 0..16, how wet the road is there (weather_open_nodes: 0 inside a closed zone); NULL all wet. Owned by whoever set the race up; the same on every machine */
     int32_t port_rain_grip;         /* port: a wet race (port.cfg's rain_grip with weather=rain, track_gravity.h): the road grips at four fifths; 0 the exe's */
+    int32_t port_rival_grip;        /* port (ai_grip.h, Restomod): 1 the computer rivals lose grip in rain and on snow; 0 the exe's */
     int32_t port_lunar_gravity;     /* port: the moon's race (the mode's file's lunar_gravity, track_gravity.h): a third of the pull, two thirds of the grip; 0 the exe's */
     int32_t port_fine_on[RACE_PLAYERS];      /* port (wheel fine steering): per player, 1 while a wheel's turn reaches the car in port_fine_steer; 0 the word's steering (keys, pad, exe) */
     int32_t port_fine_steer[RACE_PLAYERS];   /* port (wheel fine steering): the wheel's turn, -32767 (full left) .. 32767 (full right) of the full lock; read only while port_fine_on */

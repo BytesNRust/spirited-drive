@@ -88,6 +88,7 @@ struct RaceField {
     int port_traffic_note;              /* RECORD_TRAFFIC_* */
     const uint8_t *port_open;           /* port (tunnel_dry): RaceState's port_open, per ring node (weather_open_nodes) */
     int port_rain_grip;                 /* port: RaceState's port_rain_grip for this race (port_rain_grip_active) */
+    int port_rival_grip;                /* port: RaceState's port_rival_grip for this race (Restomod, or the replay's own) */
     int port_lunar_gravity;             /* port: RaceState's port_lunar_gravity for this race (lunar_gravity_active) */
     int port_rally_gravel;              /* port: RaceState's port_rally_gravel for this race (rally_gravel_kind) */
     int port_analog_pad;                /* port: RaceState's port_analog_pad for this race (the mode's analog_pad) */

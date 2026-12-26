@@ -628,6 +628,7 @@ add_library(tnfs_game_logic STATIC
     game/race/car_control.c
     game/race/analog_pad.c
     game/race/ai_drive.c
+    game/race/ai_grip.c
     game/race/race_sim.c
     game/sys/rigid_math.c
     game/race/car_tyres.c
@@ -3150,6 +3151,11 @@ foreach(name wheel_forces spikes replay_fine fine_queue fine_steer added_gallery
     target_link_libraries(test_drive_slide PRIVATE tnfs_game)
     target_compile_options(test_drive_slide PRIVATE ${TNFS_WARNINGS})
     add_test(NAME drive_slide COMMAND test_drive_slide)
+    add_executable(test_rival_grip tests/test_rival_grip.c)
+    target_include_directories(test_rival_grip PRIVATE game .)
+    target_link_libraries(test_rival_grip PRIVATE tnfs_game)
+    target_compile_options(test_rival_grip PRIVATE ${TNFS_WARNINGS})
+    add_test(NAME rival_grip COMMAND test_rival_grip)
     add_executable(test_race_stats tests/test_race_stats.c game/viewer/race_stats.c)
     target_include_directories(test_race_stats PRIVATE game .)
     target_link_libraries(test_race_stats PRIVATE tnfs_game)

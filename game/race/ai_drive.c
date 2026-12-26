@@ -1,5 +1,6 @@
 #include "game/race/ai_drive.h"
 
+#include "game/race/ai_grip.h"
 #include "game/race/ai_lanes.h"
 #include "game/race/pursuit.h"
 
@@ -238,6 +239,7 @@ void ai_drive(Car *car, RaceState *race, int32_t countdown)
     }
     if ((car->flags_174 & CAR_COP) && race->cops > 1) accel = pursuit_accel(race, car, accel);   /* port (pursuit) */
     int32_t brake_step = racer ? race->ai.racer_decel : 0xb333;
+    brake_step = fx_mul_round(brake_step, ai_grip_share(race, car));   /* port (rival grip): longer braking */
     if (car->on_ground == 0) {
         accel = 0;
         brake_step = 0;
