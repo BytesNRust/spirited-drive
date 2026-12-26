@@ -243,7 +243,7 @@ static int from_blender(const ObjModel *blender, const FileSet *t, const char *s
     snprintf(name, sizeof name, "%s.obj", stem);
     const SetFile *f = fileset_find(t, name);
     if (f == NULL) {
-        exchange_fail(err, "the OBJ is not mesh_export's, so it is read as Blender's export of %s.blender.obj: that needs the tables' own %s "
+        exchange_fail(err, "the OBJ is not mesh_export's, so it is read as a 3D editor's export of %s.blender.obj: that needs the tables' own %s "
                            "beside them (unpack writes it)", stem, name);
         return 0;
     }

@@ -559,7 +559,7 @@ int app_car_build_poll(App *a)
         if (!app_car_zip_path(a, a->zip, sizeof a->zip)) a->zip[0] = '\0';
         if (a->zip_shared[0] != '\0') snprintf(a->status + strlen(a->status), sizeof a->status - strlen(a->status), "; to share: build/%s", a->zip_shared);
         if (texture)
-            snprintf(a->status, sizeof a->status, "%s the texture %s: %zu error%s, %zu warning%s in Problems; export the OBJ from Blender again; Undo takes it back", resized ? "resized" : "added",
+            snprintf(a->status, sizeof a->status, "%s the texture %s: %zu error%s, %zu warning%s in Problems; export the OBJ from your 3D editor again; Undo takes it back", resized ? "resized" : "added",
                      a->car_build.name, errors, errors == 1 ? "" : "s", warnings, warnings == 1 ? "" : "s");
         else if (wheels) snprintf(a->status, sizeof a->status, "changed the wheels: %zu error%s, %zu warning%s in Problems; Undo takes it back", errors, errors == 1 ? "" : "s", warnings, warnings == 1 ? "" : "s");
         else if (a->car_build.imported) snprintf(a->status, sizeof a->status, "imported the model: %zu error%s, %zu warning%s in Problems; Undo takes it back", errors, errors == 1 ? "" : "s", warnings, warnings == 1 ? "" : "s");

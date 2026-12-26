@@ -6,9 +6,9 @@ This folder is a car for Spirited Drive: its sources. Edit them, then Build (Stu
   specs/specs.tsv         the car's physics (optional)
   specs/pdn.tsv           its body size and AI (optional)
   art-source/             what you edit with other programs: masks/ (a PSD a texture) and mesh/ (the OBJs)
-  art-source/mesh/        near.obj and far.obj: open them in Blender and export back over them. Each has its .mtl, whose textures are
-                          ../../model/near/bank (far: ../../model/far/bank); that path is not tested in Blender 3.6, so if a texture
-                          does not show, point Blender at model/near/bank by hand
+  art-source/mesh/        near.obj and far.obj: open them in your 3D editor and export back over them. Each has its .mtl, whose textures are
+                          ../../model/near/bank (far: ../../model/far/bank); that path is not tested in every 3D editor, so if a texture
+                          does not show, point the editor at model/near/bank by hand
   art-generated/          what Studio writes: do not edit it
   art-generated/model/near/mesh/, art-generated/model/far/mesh/   the mesh tables the OBJ does not carry
   art-generated/car_masks/   the colour masks, grey: frnt_mask.png goes over the texture model/near/bank/NNNN_frnt.png (same

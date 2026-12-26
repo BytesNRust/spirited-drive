@@ -1,4 +1,4 @@
-# Spirited Drive mesh '_EMPTY' for Blender: metres (130 units), Y up, -Z forward; car import --raw takes it back
+# Spirited Drive mesh '_EMPTY' for a 3D editor: metres (130 units), Y up, -Z forward; car import --raw takes it back
 mtllib near.mtl
 o _EMPTY
 v 0.000000 0.346154 2.184615

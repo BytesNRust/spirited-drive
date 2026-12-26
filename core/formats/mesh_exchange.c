@@ -231,7 +231,7 @@ static double unsigned_zero(double v) { return v + 0.0; }
 static int blender_obj(const Mesh *mesh, const char *name, const char *mtl, const MeshTextureBank *banks, size_t bank_count, Text *obj,
                        ExchangeError *err)
 {
-    text_printf(obj, "# Spirited Drive mesh '%s' for Blender: metres (%d units), Y up, -Z forward; car import --raw takes it back\n",
+    text_printf(obj, "# Spirited Drive mesh '%s' for a 3D editor: metres (%d units), Y up, -Z forward; car import --raw takes it back\n",
                 name, MESH_BLENDER_UNITS);
     text_printf(obj, "mtllib %s\no %s\n", mtl, name[0] ? name : "mesh");
     for (uint32_t i = 0; i < mesh->vertex_count; ++i) {
@@ -385,10 +385,10 @@ int mesh_export(const uint8_t *orip, size_t size, const char *stem, const MeshTe
         const char *const base = strchr(stem, '/') ? strrchr(stem, '/') + 1 : stem;
         char *mtl_name = named(base, ".blender.mtl"), *f = named(stem, ".blender.obj"), *fm = named(stem, ".blender.mtl");
         ok = mtl_name && f && fm && blender_obj(&mesh, name, mtl_name, banks, bank_count, &blender, err);
-        if (ok && !write_blender_mtl(&mesh, banks, bank_count, stem, base, &bmtl, out)) exchange_fail(err, "%s: cannot write the Blender previews", stem), ok = 0;
+        if (ok && !write_blender_mtl(&mesh, banks, bank_count, stem, base, &bmtl, out)) exchange_fail(err, "%s: cannot write the 3D editor previews", stem), ok = 0;
         if (ok && (blender.failed || bmtl.failed || !fileset_add(out, f, (uint8_t *)blender.data, blender.len) ||
                    !fileset_add(out, fm, (uint8_t *)bmtl.data, bmtl.len)))
-            exchange_fail(err, "%s: cannot write the Blender OBJ", stem), ok = 0;
+            exchange_fail(err, "%s: cannot write the 3D editor OBJ", stem), ok = 0;
         free(mtl_name), free(f), free(fm), free(blender.data), free(bmtl.data);
     }
     if (ok) {

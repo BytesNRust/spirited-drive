@@ -8,7 +8,7 @@
 #include <stdlib.h>
 #include <string.h>
 
-static const char TOPOLOGY[] = "adding or removing geometry is not a Blender round trip: import it with `car import` without --raw";
+static const char TOPOLOGY[] = "adding or removing geometry is not a round trip through a 3D editor: import it with `car import` without --raw";
 
 /* the original face each Blender face is (dep71, tnfs-35's decision: Blender may write the faces in another order, by material):
  * from[o] the Blender face of original face o, turn[o] how far its corners are rotated (Blender's corner (k + turn) % n is the
@@ -58,7 +58,7 @@ static int match_one(const ObjModel *b, uint32_t f, const ObjModel *o, uint8_t *
         set |= same_set(b, bf, o, &o->faces[of]);
     }
     if (taken) return exchange_fail(err, "line %u: a second face on the vertices of one face of the mesh: %s", bf->line, TOPOLOGY), 0;
-    if (set) return exchange_fail(err, "line %u: a face of the mesh with its corners the other way round (its normal flipped in Blender?): "
+    if (set) return exchange_fail(err, "line %u: a face of the mesh with its corners the other way round (its normal flipped in the 3D editor?): "
                                        "flip it back", bf->line), 0;
     return exchange_fail(err, "line %u: its %u vertices are no face of the mesh: %s", bf->line, bf->corners, TOPOLOGY), 0;
 }
