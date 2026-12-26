@@ -1,6 +1,8 @@
 #include "game/race/car_model.h"
+#include "formats/mesh_build.h"
 #include "formats/shape_bank.h"
 #include "game/race/car_registry.h"
+#include "game/sys/port_log.h"
 
 
 #include <stdio.h>
@@ -130,6 +132,46 @@ static CarLoadResult open_level(CarLoad *m, RacePalette *pal, int level)
     return CAR_LOAD_OK;
 }
 
+/* The reference of `d` that draws the bank's dark shape, added when the mesh has none, and the middle of that shape; -1 without one. */
+static int dark_texture(const CarLoad *m, MeshDesc *d, int *u, int *v)
+{
+    uint32_t index = 0;
+    FshEntry e;
+    if (!m->has_bank[0] || fsh_find(&m->bank[0], "shad", &index) != FSH_OK || fsh_entry(&m->bank[0], index, &e) != FSH_OK) return -1;
+    *u = e.width / 2, *v = e.height / 2;
+    for (uint32_t i = 0; i < d->texture_count; i++)
+        if (memcmp(d->textures[i].name, "shad", 4) == 0) return (int)i;
+    if (d->texture_count >= MESH_MAX_TEXTURES) return -1;
+    MeshTexture *const more = realloc(d->textures, ((size_t)d->texture_count + 1) * sizeof *more);
+    if (more == NULL) return -1;
+    d->textures = more;
+    more[d->texture_count] = (MeshTexture){ .name = { 's', 'h', 'a', 'd' } };
+    return (int)d->texture_count++;
+}
+
+/* port: a racer's drawn pop-up headlights, in the high mesh; a car they do not fit stays as it comes */
+static void popup_lids(const Car *car, const RaceState *race, CarLoad *m, const CarPopup *popup)
+{
+    if (popup == NULL || (car->flags_174 & COP_FLAG) || race->models[race_slot(car->index)] < OTHER_SET) return;
+    ExchangeError err = { { 0 } };
+    MeshDesc d;
+    uint8_t *bytes = NULL;
+    size_t size = 0;
+    if (mesh_describe(&m->mesh[0], &d, &err)) {
+        int u = 0, v = 0;
+        const int dark = dark_texture(m, &d, &u, &v);
+        Mesh built;
+        if (car_popup_apply(&d, popup, dark, u, v, &err) && mesh_build(&d, &bytes, &size, &err) &&
+            mesh_open(&built, &(Chunk){ .kind = CHUNK_KIND_MESH, .data = bytes, .size = size }) == MESH_OK) {
+            m->mesh[0] = built, m->popup_mesh = bytes;
+            bytes = NULL;
+        }
+        mesh_desc_free(&d);
+    }
+    free(bytes);
+    if (m->popup_mesh == NULL) port_log("car popup: car %d is left as it comes: %s\n", car->model, err.message);
+}
+
 /* The '!xxx' colours (the high bank): kept for cars not flagged 8, made
  * 6-bit and tinted for all. */
 static CarLoadResult own_colours(const Car *car, CarLoad *m, RacePalette *pal)
@@ -225,11 +267,12 @@ static CarLoadResult signals(Car *car, CarLoad *m)
 }
 
 CarLoadResult car_load_setup(Car *car, RaceState *race, RacePalette *pal, const PaletteMatch *match, CarLoad *m,
-                               uint8_t *file, size_t size)
+                               uint8_t *file, size_t size, const CarPopup *popup)
 {
     memset(m, 0, sizeof *m);
     if (chunk_open(&m->file, file, size) != CHUNK_OK) return CAR_LOAD_FILE;
     CarLoadResult r = open_level(m, pal, 0);
+    if (r == CAR_LOAD_OK) popup_lids(car, race, m, popup);
     if (r == CAR_LOAD_OK) r = own_colours(car, m, pal);
     if (r == CAR_LOAD_OK) r = open_level(m, pal, 1);
     for (int level = 0; level < CAR_LOAD_LEVELS && r == CAR_LOAD_OK; level++) r = make_object(m, match, level);
@@ -250,5 +293,6 @@ void car_load_free(CarLoad *m)
 {
     for (int k = 0; k < CAR_LOAD_PARTS; k++) free(m->parts[k].order);
     for (int level = 0; level < CAR_LOAD_LEVELS; level++) object3d_free(&m->object[level]);
+    free(m->popup_mesh);
     memset(m, 0, sizeof *m);
 }

@@ -24,6 +24,7 @@
 #define TNFS_MOD_INI_H
 
 #include "formats/car_pipes.h"
+#include "formats/car_popup.h"
 #include "formats/radar_box.h"
 #include "formats/speed_digits.h"
 
@@ -98,6 +99,7 @@ typedef struct {
     char photo[MOD_INI_PHOTOS_MAX][MOD_INI_PHOTO_NAME_MAX + 1];   /* photos=, in order */
     int photo_count;
     char photo_small[MOD_INI_PHOTO_NAME_MAX + 1];   /* "" when not given */
+    char popup[CAR_POPUP_TEXT_MAX];   /* a car's popup= as written (car_popup.h judges it); "" when not given */
     char pipes[CAR_PIPES_TEXT_MAX];   /* a car's pipes= as written (car_pipes.h judges it); "" when not given */
     char speed_digits[SPEED_DIGITS_TEXT_MAX];   /* a car's speed_digits= as written (speed_digits.h judges it); "" when not given */
     char rpm_bar[SPEED_DIGITS_TEXT_MAX];        /* a car's rpm_bar= likewise */

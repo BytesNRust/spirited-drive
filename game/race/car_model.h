@@ -6,6 +6,7 @@
 #ifndef TNFS_CAR_MODEL_H
 #define TNFS_CAR_MODEL_H
 
+#include "core/formats/car_popup.h"
 #include "core/formats/chunk.h"
 #include "core/formats/fsh.h"
 #include "core/formats/mesh.h"
@@ -40,6 +41,7 @@ typedef struct {
     uint8_t *own;                       /* +0x526: the '!xxx' colours, cars not flagged 8 */
     Object3D object[CAR_LOAD_LEVELS];  /* +0x52e, +0x666 */
     Object3DList parts[CAR_LOAD_PARTS]; /* +0x5c2, +0x5ce, +0x5da, +0x5e6 */
+    uint8_t *popup_mesh;                /* port: mesh[0] rebuilt with drawn pop-up headlights (formats/car_popup.h), or NULL */
 } CarLoad;
 
 /* 0045762c: the model's size from the high-detail object's points (car
@@ -60,9 +62,9 @@ int car_load_path(Car *car, RaceState *race, const char *dir, char path[CAR_LOAD
 
 /* The rest of 00457d40 on the CFM read into `file` (its palettes are
  * changed in place). `match` NULL leaves the texture colours unmatched
- * (0048d798 runs 00490cc0 on the palette of the moment). */
+ * (0048d798 runs 00490cc0 on the palette of the moment). port: `popup`, NULL or the pop-up headlights drawn on a racer (car_popup_of.h). */
 CarLoadResult car_load_setup(Car *car, RaceState *race, RacePalette *pal, const PaletteMatch *match, CarLoad *m,
-                               uint8_t *file, size_t size);
+                               uint8_t *file, size_t size, const CarPopup *popup);
 
 /* 00457d40's tail: with 004c580c 0 (always), dir + stem + ".PDN" is the
  * body file read into 00517580[slot]. */

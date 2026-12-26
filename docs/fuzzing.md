@@ -28,6 +28,7 @@ libFuzzer with AddressSanitizer and UndefinedBehaviorSanitizer.
 | `catalogue_index` | `catalogue_parse` | the catalogue's index (`index.txt`), which comes from the network |
 | `mod_check` | `mod_check_zip`, `mod_check_install_path` on every entry | the whole install check of a mod's zip |
 | `car_pipes` | `car_pipes_file`, `car_pipes_parse` | `car_pipes/<STEM>.txt` |
+| `car_popup` | `car_popup_file`, `car_popup_parse` | `car_popup/<STEM>.txt` |
 | `track_light` | `track_light_track_parse` | `data/track_light/<TRK>.txt` |
 | `terrain_rules` | `terrain_light_rules_parse` | a track's light rules |
 | `settings_cfg` | `port_settings_parse`, `port_extras_parse`, `port_controls_parse` | `port.cfg`, the modes' files, `controls.cfg` |

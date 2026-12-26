@@ -166,6 +166,7 @@ static void test_kinds(void)
     CHECK_EQ_INT(mod_file_kind("SIMDATA"), MOD_KIND_NONE);
     CHECK_EQ_INT(mod_file_kind("track_light/CY1N.txt"), MOD_KIND_TEXT);
     CHECK_EQ_INT(mod_file_kind("car_pipes/TSupra.txt"), MOD_KIND_TEXT);   /* a car's exhaust pipes */
+    CHECK_EQ_INT(mod_file_kind("car_popup/TSupra.txt"), MOD_KIND_TEXT);   /* a car's drawn pop-up headlights */
     CHECK_EQ_INT(mod_file_kind("dash_masks/NSX/dash_color.png"), MOD_KIND_PNG);
     CHECK_EQ_INT(mod_file_kind("track_masks/CY1/slot_03.png"), MOD_KIND_PNG);
     CHECK_EQ_INT(mod_file_kind("car_masks/NSX/body_mask.txt"), MOD_KIND_NONE);

@@ -536,6 +536,7 @@ add_library(tnfs_game_logic STATIC
     game/race/race_replay_more.c
     game/sys/car_pieces.c
     game/sys/car_pipes_of.c
+    game/sys/car_popup_of.c
     game/sys/car_radar_of.c
     game/sys/track_registry.c
     game/sys/track_pieces.c
@@ -4020,6 +4021,15 @@ if(NOT EMSCRIPTEN)
     target_compile_definitions(test_car_pipes_of PRIVATE TNFS_SOURCE_DIR="${CMAKE_SOURCE_DIR}")
     target_compile_options(test_car_pipes_of PRIVATE ${TNFS_WARNINGS})
     add_test(NAME car_pipes_of COMMAND test_car_pipes_of)
+    add_executable(test_car_popup_of tests/test_car_popup_of.c ${TNFS_SDL3_PLATFORM} game/platform/sdl3/pad_keys.c game/platform/sdl3/input_script.c)
+    target_link_libraries(test_car_popup_of PRIVATE tnfs_game SDL3::SDL3)
+    if(UNIX)
+        target_link_libraries(test_car_popup_of PRIVATE m)
+    endif()
+    target_compile_definitions(test_car_popup_of PRIVATE TNFS_SOURCE_DIR="${CMAKE_SOURCE_DIR}")
+    target_compile_options(test_car_popup_of PRIVATE ${TNFS_WARNINGS})
+    add_test(NAME car_popup_of COMMAND test_car_popup_of)
+    set_tests_properties(car_popup_of PROPERTIES SKIP_RETURN_CODE 77)
     # port (dep59 step 5): the added tracks from the mod folders in effect, on copies of the CD's City 1 and 2 (skipped without the CD)
     add_executable(test_track_pieces tests/test_track_pieces.c ${TNFS_SDL3_PLATFORM} game/platform/sdl3/pad_keys.c game/platform/sdl3/input_script.c)
     target_link_libraries(test_track_pieces PRIVATE tnfs_game SDL3::SDL3)

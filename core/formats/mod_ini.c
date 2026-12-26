@@ -66,6 +66,7 @@ static const Field FIELDS[] = {
     { "country", offsetof(ModInfo, country), sizeof ((ModInfo *)0)->country, KIND_TEXT },
     { "photos", 0, 0, KIND_PHOTOS },
     { "photo_small", offsetof(ModInfo, photo_small), sizeof ((ModInfo *)0)->photo_small, KIND_PHOTO },
+    { "popup", offsetof(ModInfo, popup), sizeof ((ModInfo *)0)->popup, KIND_TEXT },   /* port: pop-up headlights drawn on a car (car_popup.h) */
     { "pipes", offsetof(ModInfo, pipes), sizeof ((ModInfo *)0)->pipes, KIND_TEXT },   /* port: a car's exhaust pipes (car_pipes.h) */
     { "speed_digits", offsetof(ModInfo, speed_digits), sizeof ((ModInfo *)0)->speed_digits, KIND_TEXT },   /* port: speed_digits.h */
     { "rpm_bar", offsetof(ModInfo, rpm_bar), sizeof ((ModInfo *)0)->rpm_bar, KIND_TEXT },

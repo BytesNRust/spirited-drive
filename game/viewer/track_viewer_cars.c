@@ -12,6 +12,7 @@
 #include "game/race/race_chase.h"
 #include "game/race/race_detail.h"
 #include "game/race/race_draw_setup.h"
+#include "game/sys/car_popup_of.h"
 #include "game/sys/port_extras.h"
 #include "game/sys/free_laps.h"
 #include "game/race/track_wall.h"
@@ -188,7 +189,7 @@ static void police_box(Car *car, RaceState *race, int slot, const char *path, si
 {
     size_t size = 0;
     uint8_t *file = read_named(path, dir_length, &size);
-    if (file != NULL && car_load_setup(car, race, &drive_cars.tint, NULL, &drive_cars.load[slot], file, size) == CAR_LOAD_OK)
+    if (file != NULL && car_load_setup(car, race, &drive_cars.tint, NULL, &drive_cars.load[slot], file, size, NULL) == CAR_LOAD_OK)
         box[0] = car->model_width, box[1] = car->model_height, box[2] = car->model_length;
     car_load_free(&drive_cars.load[slot]);
     platform_free_file(file);
@@ -231,7 +232,8 @@ const CarPdn *drive_load(void *user, Car *car, RaceState *race)
     const int32_t model = race->models[slot];
     if (look >= 0) race->models[slot] = HUMANS_SET;   /* port (police_car): the added car's tyres are bound as a racer's (the police car's file has its wheels painted on) */
     const CarLoadResult r = drive_cars.file[slot] == NULL ? CAR_LOAD_FILE
-        : car_load_setup(car, race, &drive_cars.tint, NULL, &drive_cars.load[slot], drive_cars.file[slot], size);
+        : car_load_setup(car, race, &drive_cars.tint, NULL, &drive_cars.load[slot], drive_cars.file[slot], size,
+                         car_popup_of(car->model));
     race->models[slot] = model;
     drive_cars.loaded[slot] = r == CAR_LOAD_OK;
     if (!drive_cars.loaded[slot]) {
