@@ -4,7 +4,7 @@
 # a break, not a flake). A test off the list, or one that fails twice, keeps the job red. A green retry leaves a ::warning:: naming the tests and a line in the job's summary;
 # tools/flaky_issue.sh reads the warning and opens or updates the issue «flaky: <test>», so a flaky one is seen and fixed, never hidden. Why: on 2026-12-03 net_host_back_single failed once on a busy macOS runner and dropped two queue groups (~2 h).
 # Usage: sh tools/ctest_retry_once.sh BUILD_DIR LIST CTEST_COMMAND...   e.g. sh tools/ctest_retry_once.sh build tests/ci/retry-once.txt nix develop -c ctest
-# The rerun prints ctest's own lines only (no --output-on-failure): the Gate's log is public.
+# The rerun prints ctest's own lines only (no --output-on-failure): the Gate's log is public. The failed tests' GATE-LOG lines are printed first (tools/ci_gate_notes.sh).
 set -eu
 build=${1:?build dir}
 list=${2:?retry list}
@@ -25,6 +25,7 @@ for name in $(cut -d: -f2- "$failed"); do
         exit 1
     fi
 done
+sh "$(dirname "$0")/ci_gate_notes.sh" "$build"   # what the failed tests said, before the retry writes the test log again
 echo "ctest_retry_once: once more: $names"
 if "$@" --test-dir "$build" -R "^($names)\$" --timeout 1200; then
     echo "::warning::passed on the second try (flaky, tell its author): $names"

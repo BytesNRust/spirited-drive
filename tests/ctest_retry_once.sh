@@ -29,6 +29,13 @@ rm -f "$work/summary"
 GITHUB_STEP_SUMMARY=$work/summary FAKE_RC=0 run || fail "a green retry with a summary failed"
 grep -qxF 'Passed on the second try (flaky): net_host_back_single|hud_cycle_walk' "$work/summary" || fail "no summary line: $(cat "$work/summary" 2>/dev/null)"
 
+# what the failed test said in its GATE-LOG line is printed before the retry, which writes LastTest.log again: without it a test that passes on the second try never says why it failed
+printf '%s\n' 'GATE-LOG: hud_cycle_walk : no HUD after F7' > "$work/b/Testing/Temporary/LastTest.log"
+printf '%s\n' '#!/bin/sh' ": > '$work/b/Testing/Temporary/LastTest.log'" 'exit 0' > "$work/rewrites_ctest"
+chmod +x "$work/rewrites_ctest"
+sh "$src/tools/ctest_retry_once.sh" "$work/b" "$list" "$work/rewrites_ctest" > "$work/out" 2>&1 || fail "green retry: $(cat "$work/out")"
+grep -qx 'gate note: hud_cycle_walk : no HUD after F7' "$work/out" || fail "the first failure's note is lost: $(cat "$work/out")"
+
 # more than 3 failed: a break, no retry
 printf '%s\n' '1:net_a' '2:net_b' '3:net_c' '4:net_d' > "$failed"
 rm -f "$FAKE_LOG"
