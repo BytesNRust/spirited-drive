@@ -210,6 +210,25 @@ int keys_paste(const Trace *t, int anchor, const TraceKey *clip, int clip_count,
     return grid_list(g, n2, out, count);
 }
 
+int keys_cut(const Trace *t, int s, int e, TraceKey **out, int *count)
+{
+    KeyState st;
+    const int n = t->count, cut = e - s, n2 = n - cut;
+    if (s < 0 || e >= n || s >= e || !key_state_make(t, &st)) return 0;
+    TraceKey *g = grid_new(n2);
+    if (g == NULL) return key_state_free(&st), 0;
+    for (int k = 0; k < t->key_count; ++k) {
+        const int p = t->keys[k].point;
+        if (p >= 0 && p < n && (p < s || p > e)) put(&g[p < s ? p : p - cut], &t->keys[k], KEY_KNOWN);
+    }
+    const TraceKey ramped = key_state_at(&st, s, st.used & KEY_RAMPED), held = key_state_at(&st, e, st.used & KEY_HELD);
+    put(&g[s], &ramped, KEY_RAMPED);   /* the join keeps the first point's shape and goes on with what held from the last */
+    put(&g[s], &held, KEY_HELD);
+    pin_outside(g, n2, &st, s, s, s - 1, e + 1, st.used);
+    key_state_free(&st);
+    return grid_list(g, n2, out, count);
+}
+
 int keys_mirror(const Trace *t, int s, int e, TraceKey **out, int *count)
 {
     KeyState st;

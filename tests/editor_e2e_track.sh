@@ -67,6 +67,34 @@ python3 -c "import json, sys; k = json.load(open(sys.argv[1])).get('keys', []); 
 python3 -c "import json, sys; k = json.load(open(sys.argv[1])).get('keys', []); sys.exit(0 if any(x.get('point') == 3 and x.get('bank_deg') == 5.0 for x in k) else 1)" \
     "$work/loop/trace.json" || fail "the bank set on point 3 is not in trace.json: $(cat "$work/loop/trace.json")"
 
+# 2c0. Repeat stretch and Cut stretch on a run of points: the run is laid once more (or taken out again) with the object beside it, the objects further on move with their road
+"$editor" "$work/stretch" --user "$player" --frames 2 --save >"$work/log" 2>&1 || fail "New project (stretch): $(cat "$work/log")"
+python3 - "$work/stretch/trace.json" <<'PY'
+import json, sys
+p = sys.argv[1]
+d = json.load(open(p))
+d["version"] = max(d.get("version", 1), 7)
+d["scenery"] = [{"node": 30, "side_m": 8, "picture": 0}, {"node": 100, "side_m": -8, "picture": 0}]
+json.dump(d, open(p, "w"))
+PY
+cp "$work/stretch/trace.json" "$work/stretch.was"
+"$editor" "$work/stretch" --user "$player" --window 1280x960 --frames 2 --steps ui-focus:Points,print,click:1,shift-click:3,ui-click:repeat_stretch,print,save >"$work/log" 2>&1 || fail "Repeat stretch: $(cat "$work/log")"
+cp "$work/stretch/trace.json" "$work/stretch.repeated"
+"$editor" "$work/stretch" --user "$player" --window 1280x960 --frames 2 --steps ui-focus:Points,click:3,shift-click:5,ui-click:cut_stretch,print,save >"$work/log2" 2>&1 || fail "Cut stretch: $(cat "$work/log2")"
+python3 - "$work/stretch.was" "$work/stretch.repeated" "$work/stretch/trace.json" <<'PY' || fail "Repeat stretch then Cut stretch: points or objects wrong"
+import json, sys
+was, rep, cut = (json.load(open(p)) for p in sys.argv[1:])
+nodes = lambda d: sorted(o["node"] for o in d.get("scenery", []))
+xy = lambda d: [(round(q[0] if isinstance(q, list) else q["x"], 1), round(q[1] if isinstance(q, list) else q["z"], 1)) for q in d["points"]]
+ok = len(rep["points"]) == len(was["points"]) + 2 and xy(rep)[:4] == xy(was)[:4]
+r = nodes(rep)
+ok = ok and len(r) == 3 and r[0] == 30 and r[1] - r[0] == r[2] - 100 > 0   # node 30 is in the run: a copy one stretch on, and node 100 moved as far
+ok = ok and xy(cut) == xy(was) and nodes(cut) == nodes(was)
+if not ok:
+    print(len(was["points"]), len(rep["points"]), len(cut["points"]), nodes(was), nodes(rep), nodes(cut))
+sys.exit(0 if ok else 1)
+PY
+
 # 2c1. A greyed button says why when the pointer is on it (ui-tip prints what it showed): Insert and Remove with no point taken, Mirror L/R, Mirror F/B and Reverse on points with
 # a gap between them, Install before any Build; the same buttons enabled say nothing (Build, and Install once Build has made the package); the reasons for a running install
 # (Build and Install while the game installs) are not walked: the installer finishes within a frame or two of the click, too fast for a pointer to arrive

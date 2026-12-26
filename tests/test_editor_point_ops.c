@@ -110,6 +110,26 @@ static void test_circuit_closes(void)
     free(c);
 }
 
+static void test_repeat_cut(void)
+{
+    const TracePoint p[5] = { { .x = 0, .z = 0, .h = 1 }, { .x = 0, .z = 30, .h = 2 }, { .x = 20, .z = 55, .h = 3 }, { .x = 50, .z = 60, .h = 4 }, { .x = 80, .z = 60, .h = 5 } };
+    TracePoint *r = pts_repeat(p, 5, 1, 3);   /* points 1..3 laid once more after point 3; the rest moves on */
+    CHECK(r != NULL);
+    if (r == NULL) return;
+    for (int i = 0; i <= 3; ++i) CHECK(near(r[i], p[i].x, p[i].z));
+    for (int k = 1; k <= 2; ++k) CHECK(fabs(dist(r[3 + k], r[3 + k - 1]) - dist(p[1 + k], p[k])) < 1e-6);
+    CHECK(fabs(dist(r[6], r[5]) - dist(p[4], p[3])) < 1e-6);
+    TracePoint *c = pts_cut(r, 7, 3, 5);   /* the copy taken out again: the road as it was */
+    CHECK(c != NULL);
+    for (int i = 0; c != NULL && i < 5; ++i) CHECK(near(c[i], p[i].x, p[i].z) && fabs(c[i].h - p[i].h) < 1e-9);
+    free(c);
+    free(r);
+    c = pts_cut(p, 5, 1, 4);   /* to the road's end: nothing follows */
+    CHECK(c != NULL && near(c[0], 0, 0) && near(c[1], 0, 30));
+    free(c);
+    CHECK(pts_cut(p, 5, 2, 2) == NULL && pts_repeat(p, 5, 2, 2) == NULL && pts_cut(p, 5, -1, 2) == NULL && pts_repeat(p, 5, 3, 5) == NULL);
+}
+
 static void test_readout(void)
 {
     const TracePoint p[4] = { { .x = 0, .z = 0 }, { .x = 0, .z = 30 }, { .x = 30, .z = 60 }, { .x = 30, .z = 100 } };
@@ -152,6 +172,7 @@ int main(void)
     test_mirror();
     test_reverse();
     test_circuit_closes();
+    test_repeat_cut();
     test_readout();
     test_end_gap();
     return TEST_REPORT();

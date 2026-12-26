@@ -43,6 +43,8 @@ int keys_clip(const Trace *t, int s, int e, TraceKey **out, int *count);
 /* t's keys for pts_paste(t, anchor, block of m): the clip's on anchor..anchor+m-1 (over the anchor's own), the tail's moved on and its held
  * values pinned where it now starts */
 int keys_paste(const Trace *t, int anchor, const TraceKey *clip, int clip_count, int m, TraceKey **out, int *count);
+/* t's keys for pts_cut(t, s, e): the rest moved back; the join keeps the first point's ramped values and goes on with the last's held ones */
+int keys_cut(const Trace *t, int s, int e, TraceKey **out, int *count);
 /* t's keys for pts_mirror_*(t, s, e): the run's sides swapped (front/back too: the road is travelled the same way, its sides change over) */
 int keys_mirror(const Trace *t, int s, int e, TraceKey **out, int *count);
 /* t's keys for pts_reverse(t, s, e): the run's values on the mirror-image points, sides swapped */

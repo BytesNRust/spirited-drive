@@ -155,6 +155,15 @@ static void group_row(App *a)
     why_disabled(run ? nullptr : why);
     if (run) ImGui::SetItemTooltip("%s", "The selected points are travelled the other way, from where the first of them is (all points: the road is driven "
                                          "the other way); its sides change over.");
+    if (ImGui::Button("Repeat stretch")) app_repeat_stretch(a);
+    ui_probe("repeat_stretch");
+    why_disabled(run ? nullptr : why);
+    if (run) ImGui::SetItemTooltip("%s", "Lays the selected points once more after the last of them, with the objects beside them; the rest of the road moves on.");
+    ImGui::SameLine();
+    if (ImGui::Button("Cut stretch")) app_cut_stretch(a);
+    ui_probe("cut_stretch");
+    why_disabled(run ? nullptr : why);
+    if (run) ImGui::SetItemTooltip("%s", "Takes the selected points out, with the objects beside them; the rest of the road moves back to the first of them.");
     ImGui::EndDisabled();
 }
 

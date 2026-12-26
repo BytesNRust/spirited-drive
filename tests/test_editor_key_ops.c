@@ -167,11 +167,32 @@ static void test_copy_paste(void)
     key_state_free(&before);
 }
 
+static void test_cut(void)
+{
+    const Trace t = road();
+    Result before, after;
+    TraceKey *keys = NULL;
+    int count = 0;
+    CHECK(keys_cut(&t, 3, 6, &keys, &count));
+    TracePoint *points = pts_cut(t.points, t.count, 3, 6);
+    CHECK(key_state_make(&t, &before.st));
+    CHECK(made(&after, points, N - 3, keys, count));
+    for (int i = 0; i < 3; ++i) CHECK(same_at(&after.st, i, &before.st, i, KEY_HELD, 0));   /* before the cut */
+    CHECK(same_at(&after.st, 2, &before.st, 2, KEY_RAMPED, 0));   /* a ramp running in from further back takes a new shape, its ends kept */
+    CHECK(same_at(&after.st, 3, &before.st, 3, KEY_RAMPED & ~TRACE_KEY_WIDTH, 0) &&   /* the join is a two-lane stretch: no width of its own */
+           same_at(&after.st, 3, &before.st, 6, KEY_HELD, 0));   /* the join */
+    for (int i = 4; i < N - 3; ++i) CHECK(same_at(&after.st, i, &before.st, i + 3, KEY_RAMPED | KEY_HELD, 0));   /* the rest, moved back */
+    key_state_free(&before.st);
+    done(&after);
+    CHECK(!keys_cut(&t, 4, 4, &keys, &count));
+}
+
 int main(void)
 {
     test_swapped();
     test_mirror();
     test_reverse();
     test_copy_paste();
+    test_cut();
     return TEST_REPORT();
 }
