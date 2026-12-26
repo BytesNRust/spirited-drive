@@ -104,8 +104,35 @@ static void test_behind_a_roof(void)
     nfs2_objects_free(&q);
 }
 
+/* a High Stakes track's faces carry no table of pictures, and only those seen from below are missing from its ground: the lamps of an overhang. A raised
+ * bank, seen from above, and a wall out to the side are not taken. */
+static void test_ceilings(void)
+{
+    Nfs3Quad quads[6] = {0};
+    for (int i = 0; i < 2; ++i) {
+        quad(&quads[i], -12, 8, 8 * i, 8, 0, 8);        /* seen from below, beside the road */
+        quad(&quads[2 + i], 12, 8, 8 * i, -8, 0, 8);    /* the same height, seen from above */
+        quad(&quads[4 + i], 20, 0, 8 * i, 0, 4, 8);     /* standing */
+        quads[i].texture = 5;
+    }
+    static double road[120][3];
+    for (int i = 0; i < 120; ++i) road[i][2] = 6.0 * i;
+    const Nfs3Frd frd = { .quads = quads, .quad_count = 6 };
+
+    Nfs2Objects o = {0};
+    ExchangeError err = {{0}};
+    CHECK(nfs3_objects_ceilings(&frd, 6, (const double (*)[3])road, 120, &o, &err));
+    CHECK_EQ_INT(o.shape_count, 1);
+    if (o.shape_count == 1) {
+        CHECK_EQ_INT(o.shapes[0].polygon_count, 2);
+        CHECK_EQ_INT(o.shapes[0].polygons[0].texture, 5);
+    }
+    nfs2_objects_free(&o);
+}
+
 int main(void)
 {
+    test_ceilings();
     test_faces();
     test_behind_a_roof();
     float square[4][3] = { { -1, 0, 0 }, { 1, 0, 0 }, { 1, 2, 0 }, { -1, 2, 0 } };
