@@ -11,6 +11,9 @@
 #define LEDGE_GAP_M 1.5 /* under the ledge the wall may stop */
 #define RISE_M 1.5     /* over the road: lower is a kerb or a verge's swell */
 #define STEEP 0.7      /* |y| of a standing face's unit normal, at most */
+#define RAIL_M 2.5      /* an upright face this low at most is a guard rail or a fence, */
+#define RAIL_UP_M 0.5   /* reaching this far over the road, */
+#define RAIL_REACH_M 20.0 /* and this near it */
 #define FOOT_UP_M 2.0   /* a corner this near the road's height, */
 #define FOOT_DOWN_M 1.0 /* over or under, is a standing face's foot */
 enum { STRETCH_NODES = 8, FACES_A_SHAPE = 200 };
@@ -30,8 +33,8 @@ static double lie_of(const Nfs3Quad *q)
     return length > 0 ? fabs(n[1]) / length : 1;
 }
 
-/* 1 and *f when the quad is a cliff's or a bank's: standing and rising over the road, or wholly above it */
-static int rises(const Nfs3Quad *q, const double (*road)[3], int road_count, Face *f)
+/* the road's place nearest the quad's middle: f's node, near and group, and its heights over the road there; 0 with no road or farther than `reach` */
+static int beside(const Nfs3Quad *q, const double (*road)[3], int road_count, double reach, Face *f)
 {
     double mid[3] = { 0, 0, 0 }, low = q->corner[0][1], high = low;
     for (int k = 0; k < 3; ++k)
@@ -43,8 +46,7 @@ static int rises(const Nfs3Quad *q, const double (*road)[3], int road_count, Fac
         const double d = hypot(mid[0] - road[i][0], mid[2] - road[i][2]);
         if (d < near) near = d, node = i;
     }
-    if (node < 0 || !(near <= REACH_M) || !(high - road[node][1] > RISE_M)) return 0;
-    if (!(lie_of(q) <= STEEP) && !(low - road[node][1] > RISE_M)) return 0;
+    if (node < 0 || !(near <= reach)) return 0;
     const int next = node + 1 < road_count ? node + 1 : node, prev = next > node ? node : node - 1;
     const double *a = road[prev < 0 ? 0 : prev], *b = road[next];
     const int side = (b[0] - a[0]) * (mid[2] - road[node][2]) - (b[2] - a[2]) * (mid[0] - road[node][0]) > 0;
@@ -53,6 +55,13 @@ static int rises(const Nfs3Quad *q, const double (*road)[3], int road_count, Fac
     f->low = low - road[node][1], f->high = high - road[node][1];
     f->group = 2 * (node / STRETCH_NODES) + side;
     return 1;
+}
+
+/* 1 and *f when the quad is a cliff's or a bank's: standing and rising over the road, or wholly above it */
+static int rises(const Nfs3Quad *q, const double (*road)[3], int road_count, Face *f)
+{
+    if (!beside(q, road, road_count, REACH_M, f) || !(f->high > RISE_M)) return 0;
+    return f->lie <= STEEP || f->low > RISE_M;
 }
 
 /* a standing face's foot corners narrow the room beside the road places they are nearest to */
@@ -82,18 +91,18 @@ static int by_group(const void *x, const void *y)
 }
 
 /* the `count` faces as one object */
-static int add_faces(Nfs3Frd *frd, const Face *face, int count)
+static int add_faces(Nfs3Frd *frd, const Nfs3Quad *quads, const Face *face, int count)
 {
     Nfs3Object *o = nfs3_frd_add_object(frd, 4 * count, count);
     if (o == NULL) return 0;
     /* it stands at its far end, the last face's middle: the race drops a whole model whose own place is behind the car */
-    const Nfs3Quad *last = &frd->quads[face[count - 1].quad];
+    const Nfs3Quad *last = &quads[face[count - 1].quad];
     o->position[0] = o->position[2] = 0, o->position[1] = INFINITY;
     for (int v = 0; v < 4; ++v) o->position[0] += (double)last->corner[v][0] / 4, o->position[2] += (double)last->corner[v][2] / 4;
     for (int i = 0; i < count; ++i)
-        for (int v = 0; v < 4; ++v) o->position[1] = fmin(o->position[1], frd->quads[face[i].quad].corner[v][1]);
+        for (int v = 0; v < 4; ++v) o->position[1] = fmin(o->position[1], quads[face[i].quad].corner[v][1]);
     for (int i = 0; i < count; ++i) {
-        const Nfs3Quad *q = &frd->quads[face[i].quad];
+        const Nfs3Quad *q = &quads[face[i].quad];
         for (int v = 0; v < 4; ++v) {
             for (int k = 0; k < 3; ++k) o->vertices[4 * i + v][k] = (float)(q->corner[v][k] - o->position[k]);
             o->polygons[i].vertex[v] = (uint16_t)(4 * i + v);
@@ -102,6 +111,14 @@ static int add_faces(Nfs3Frd *frd, const Face *face, int count)
         o->polygons[i].texture = (uint16_t)(4 * (q->texture % (UINT16_MAX / 4)));
     }
     return 1;
+}
+
+/* `face` in the order of by_group: the end of the shape that starts at i */
+static int shape_end(const Face *face, int i, int count)
+{
+    int end = i + 1;
+    while (end < count && end - i < FACES_A_SHAPE && face[end].group == face[i].group) ++end;
+    return end;
 }
 
 static int by_nearness(const void *x, const void *y)
@@ -156,9 +173,9 @@ int hs_banks(Nfs3Frd *frd, const double (*road)[3], int road_count, int (*solid)
     free(keep);
     if (ok) qsort(face, (size_t)count, sizeof *face, by_group);
     for (int i = 0, end; ok && i < count; i = end) {
-        for (end = i + 1; end < count && end - i < FACES_A_SHAPE && face[end].group == face[i].group; ++end) {}
+        end = shape_end(face, i, count);
         if (end - i < 2) continue;   /* a face alone would be a flat picture, which turns to face the road */
-        ok = add_faces(frd, &face[i], end - i);
+        ok = add_faces(frd, frd->quads, &face[i], end - i);
         for (int k = i; ok && k < end; ++k) {
             const Nfs3Quad *q = &frd->quads[face[k].quad];
             taken[face[k].quad] = 1;
@@ -172,5 +189,34 @@ int hs_banks(Nfs3Frd *frd, const double (*road)[3], int road_count, int (*solid)
         frd->quad_count = kept;
     }
     free(face), free(taken);
+    return ok;
+}
+
+int hs_rails(Nfs3Frd *out, const Nfs3Frd *quads, const uint8_t *shown, const double (*road)[3], int road_count)
+{
+    Face *face = malloc(((size_t)quads->quad_count + 1) * sizeof *face);
+    Face *dressed = malloc(((size_t)quads->quad_count + 1) * sizeof *dressed);
+    int ok = face != NULL && dressed != NULL, count = 0, dressed_count = 0;
+    for (int i = 0; ok && i < quads->quad_count; ++i) {
+        Face f;
+        if (!beside(&quads->quads[i], road, road_count, RAIL_REACH_M, &f)) continue;
+        f.quad = i;
+        if (shown[i]) dressed[dressed_count++] = f;
+        else if (f.lie <= WALL_LIE && f.high - f.low <= RAIL_M && f.high > RAIL_UP_M && f.low <= RISE_M) face[count++] = f;
+    }
+    int kept = 0;
+    for (int i = 0; ok && i < count; ++i) {
+        int theirs = 0;
+        for (int k = 0; !theirs && k < dressed_count; ++k)
+            theirs = dressed[k].group == face[i].group && quads->quads[dressed[k].quad].texture == quads->quads[face[i].quad].texture;
+        if (!theirs) face[kept++] = face[i];
+    }
+    count = kept;
+    if (ok) qsort(face, (size_t)count, sizeof *face, by_group);
+    for (int i = 0, end; ok && i < count; i = end) {
+        end = shape_end(face, i, count);
+        if (end - i >= 2) ok = add_faces(out, quads->quads, &face[i], end - i);
+    }
+    free(face), free(dressed);
     return ok;
 }
