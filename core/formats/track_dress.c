@@ -178,6 +178,31 @@ static int covered(const uint8_t a[TRACK_DRESS_ACROSS], const uint8_t b[TRACK_DR
 
 int track_dress_alike(const uint8_t a[TRACK_DRESS_ACROSS], const uint8_t b[TRACK_DRESS_ACROSS]) { return covered(a, b) && covered(b, a); }
 
+enum { PATTERN_BLOCKS = 8, PATTERN_SLACK = 8 };   /* a picture's pattern: blocks a side, and how far two blocks' brightness may differ */
+
+/* each of PATTERN_BLOCKS x PATTERN_BLOCKS blocks' brightness over the whole picture's: what is left of a picture without its tone and its grain */
+static void pattern_of(const uint8_t *rgba, int w, int h, int out[PATTERN_BLOCKS * PATTERN_BLOCKS])
+{
+    long long sum[PATTERN_BLOCKS * PATTERN_BLOCKS] = { 0 }, seen[PATTERN_BLOCKS * PATTERN_BLOCKS] = { 0 }, all = 0;
+    for (int y = 0; y < h; ++y)
+        for (int x = 0; x < w; ++x) {
+            const uint8_t *px = rgba + 4 * ((size_t)y * (size_t)w + (size_t)x);
+            const int block = y * PATTERN_BLOCKS / h * PATTERN_BLOCKS + x * PATTERN_BLOCKS / w, v = (px[0] + px[1] + px[2]) / 3;
+            sum[block] += v, ++seen[block], all += v;
+        }
+    const int mean = w > 0 && h > 0 ? (int)(all / ((long long)w * h)) : 0;
+    for (int i = 0; i < PATTERN_BLOCKS * PATTERN_BLOCKS; ++i) out[i] = seen[i] != 0 ? (int)(sum[i] / seen[i]) - mean : 0;
+}
+
+int track_dress_looks_alike(const uint8_t *a, int aw, int ah, const uint8_t *b, int bw, int bh)
+{
+    int of_a[PATTERN_BLOCKS * PATTERN_BLOCKS], of_b[PATTERN_BLOCKS * PATTERN_BLOCKS];
+    pattern_of(a, aw, ah, of_a), pattern_of(b, bw, bh, of_b);
+    for (int i = 0; i < PATTERN_BLOCKS * PATTERN_BLOCKS; ++i)
+        if (abs(of_a[i] - of_b[i]) > PATTERN_SLACK) return 0;
+    return 1;
+}
+
 /* the picture at (x, y), texels from the first one's middle, between the four around it: a disc's small picture drawn out without blocks */
 static void sample(const uint8_t *src, int sw, int sh, double x, double y, uint8_t out[4])
 {

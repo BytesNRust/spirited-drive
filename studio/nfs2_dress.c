@@ -226,8 +226,13 @@ static unsigned ground_marked(void *context, unsigned under, const uint8_t paint
 {
     Nfs2Dress *d = context;
     const int *mean = picture_of(d, under)->mean;
-    for (int i = 0; i < d->painted_count; ++i)
-        if (near_colour(d->painted[i].picture.mean, mean) && track_dress_alike(d->painted[i].paint, paint)) return (unsigned)(2 * d->number_count + i);
+    const Picture *bare = picture_of(d, under);
+    for (int i = 0; i < d->painted_count; ++i) {
+        if (!near_colour(d->painted[i].picture.mean, mean) || !track_dress_alike(d->painted[i].paint, paint)) continue;
+        const Picture *other = picture_of(d, d->painted[i].under);
+        if (track_dress_looks_alike(bare->rgba, (int)bare->width, (int)bare->height, other->rgba, (int)other->width, (int)other->height))
+            return (unsigned)(2 * d->number_count + i);
+    }
     if (d->painted_count >= PAINTED_MOST) return under;
     Painted *made = &d->painted[d->painted_count];
     memcpy(made->picture.mean, picture_of(d, under)->mean, sizeof made->picture.mean);

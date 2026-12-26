@@ -35,6 +35,9 @@ typedef struct {
 /* whether two paints are near enough to share a picture: each painted place of one has the other's same line within two places */
 int track_dress_alike(const uint8_t a[TRACK_DRESS_ACROSS], const uint8_t b[TRACK_DRESS_ACROSS]);
 
+/* whether two ground pictures (RGBA) have the same pattern, their tone aside: two asphalts yes, an asphalt and a start line's checker no */
+int track_dress_looks_alike(const uint8_t *a, int aw, int ah, const uint8_t *b, int bw, int bh);
+
 /* `src` (sw x sh RGBA), a disc's ground picture, as the game wants it in `out` (w x h): the disc's lies on its quad with u from corner 0 to 1, across the
  * road, and v from corner 1 to 2; the game's with its width along the road and the strip's inner edge at the bottom. It comes `repeats` times along.
  * uv: the quad's corners' places in the picture, NULL for the whole picture; `inward`: corner 0 to 1 runs towards the road */
