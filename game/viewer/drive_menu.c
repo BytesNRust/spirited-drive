@@ -364,7 +364,7 @@ static void world_from_race(const DriveMenu *m, RaceMenuWorld *w)
     if (m->link != NULL) w->unknown_50a5b6 = *m->link->stage_flag;
     w->follow = race->chase.kind, w->phase = race->phase;
     w->unknown_513e50 = m->keys->pending;
-    w->leader = (int16_t)race->by_progress[LEADER_PLACE];  /* 00509e60 */
+    w->leader = (int16_t)(race->car_count > race->racers ? race_racer_at(race, 0) : race->by_progress[LEADER_PLACE]);  /* 00509e60 */
     if (m->words != NULL) w->unknown_4c5cca = m->words->music_started;
 }
 

@@ -111,8 +111,8 @@ static void splits(const RaceTickOps *ops, const RaceState *race)
     if (race->humans > 1 || others == 1)
         rival = car_at(race, race->player == 0)->progress;
     else if (others > 1) {
-        const int32_t leader = race->by_progress[race_slot(race->car_count - 1)];
-        rival = car_at(race, leader != race->player ? leader : race->by_progress[race_slot(race->car_count - 2)])->progress;
+        const int32_t leader = race_racer_at(race, 0);
+        rival = car_at(race, leader != race->player ? leader : race_racer_at(race, 1))->progress;
     }
     ops->splits_pass(ops->ctx, mine, rival);
 }

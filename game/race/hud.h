@@ -56,6 +56,7 @@ typedef struct {
     int32_t strip_dirty;                /* 004f9a9c: the top strip is cleared before the lights */
     int32_t split_shown[HUD_SPLITS];    /* 004f9aa0 */
     int32_t split[HUD_SPLITS];          /* 004f9ab8: 0..2 times in ticks, 3..5 counts */
+    int32_t order;                      /* port: the viewed car's place among all cars, police and traffic too (car_places' count) */
 } HudState;
 
 /* 0041e48c: ticks (60 a second) past HUD_START_TICKS into minutes, seconds
@@ -188,7 +189,8 @@ int32_t hud_race_stage(const RaceState *race, const Car *car);
  * else 2. Otherwise from by_progress (last first): each slot's place into
  * car_places and the record one on (players[slot + 1] +0, as 00440c30;
  * the port skips slot 8's, past the records); type 1: 1 ahead of the other
- * human, else 2; other types car_count - the viewed car's index. The viewed
+ * human, else 2; other types the racers ahead + 1 (the police and the traffic
+ * do not count; hud->order keeps car_count - index). The viewed
  * car's place goes to players[viewed + 1] +0 as well. */
 void hud_draw_place(const QuadTarget *t, HudState *hud, const DashArt *dash, RaceState *race, int32_t gap, int32_t x,
                     int32_t y, int32_t step);
