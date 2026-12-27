@@ -107,6 +107,15 @@ TNFS_LIGHT_FINGERPRINT="$work/bare.txt" "$tnfs" --data "$orig" --user "$work/use
 cp "$work/light.kept" "$light"
 [ -n "$(made_light "$work/made.txt")" ] && [ "$(made_light "$work/made.txt")" = "$(made_light "$work/bare.txt")" ] ||
     fail "the file without paint is not the made light: $(cat "$work/made.txt" "$work/bare.txt" 2>&1)"
+# the panel's retouches work over the made light too: a row, a street lamp at night
+drive_with() { rm -f "$work/$1.txt"; TNFS_VERBOSE=1 TNFS_LIGHT_TIME="${2:-day}" TNFS_LIGHT_FINGERPRINT="$work/$1.txt" "$tnfs" --data "$orig" --user "$work/user" --mods "$piece" --drive my-loop --car 5 --racers 1 --node 0 --screenshot "$work/$1.ppm" </dev/null >"$work/$1.log" 2>&1; }
+grep -v '^ *paint ' "$work/light.kept" | awk '{ print } $1 == "time" && $2 == "B" { print "  rows 0 3 0 0 0 0 0 0 0 0 0 0 0" }' >"$light"
+drive_with rows
+[ -n "$(made_light "$work/rows.txt")" ] && [ "$(made_light "$work/rows.txt")" != "$(made_light "$work/made.txt")" ] || fail "a rows line does nothing over the made light"
+{ cat "$work/light.kept"; printf 'time N\n  lamp 0 200 ff2000 4\n'; } >"$light"
+drive_with lamp night
+grep -q 'lamps: 1 placed' "$work/lamp.log" || fail "a lamp line is not placed over the made light: $(grep -i lamp "$work/lamp.log")"
+cp "$work/light.kept" "$light"
 
 # a town of far more shapes than the 64 descriptors of a track of the CD: all of them are in, it validates and the game drives it
 town="$work/town-disc"

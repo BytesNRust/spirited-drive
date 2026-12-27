@@ -428,6 +428,20 @@ static void shared_tones(void)
     }
 }
 
+// an imported track's file says it goes over the made light: a fact the panel keeps
+static void over_made(void)
+{
+    const char *const text = "track CY1\nover_made\ntime B\n  paint 0 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1\n";
+    LightTrack f;
+    CHECK(parse(text, NODES, &f));
+    CHECK(light_track_first_bad(&f) == 0);
+    CHECK(same(&f, text));
+    light_track_free(&f);
+    CHECK(parse("track CY1\ntime B\nover_made\n", NODES, &f));
+    CHECK(light_track_first_bad(&f) == 3);   // a fact, before the first time
+    light_track_free(&f);
+}
+
 // D3: `sun AZ EL SHADOW REACH`
 static void sun_reach(void)
 {
@@ -650,6 +664,7 @@ int main(int argc, char **argv)
     shapes();
     shared_zones();
     shared_tones();
+    over_made();
     sun_reach();
     scanf_numbers();
     odd_files();

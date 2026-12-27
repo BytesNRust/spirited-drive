@@ -2,7 +2,7 @@
 
 In Restomod '26 the light of a track is one text file, `data/track_light/<TRACK>.txt` (`CY1.txt`). A mod can carry its own copy: `<mod>/track_light/<TRACK>.txt` is tried first. The file holds the **facts** of the track (where its
 tunnels and halls are, whether it snows) and then **one block for each time of day** (A dawn, B day, C dusk, N night). The light rows are not stored: they are made when the track loads, from its terrain and tunnels, and a
-block says only what is retouched. A track with no file has its light made in code with no retouches. A track imported from Need for Speed III is written one: its `paint` lines are the baked light of the disc's vertices, for dawn, day and dusk. Stock '96 and Restored '96 do not read the files at all.
+block says only what is retouched. A track with no file has its light made in code with no retouches. A track imported from Need for Speed III or High Stakes is written one: its `paint` lines are the baked light of the disc's vertices, for dawn, day and dusk. Stock '96 and Restored '96 do not read the files at all.
 
 A line the game does not understand refuses the whole file, with its line number in the log (`track light: <file> is not well-formed (line N), the light is made as before`): a bad file never half-applies.
 
@@ -18,7 +18,7 @@ Where it does not rain or snow (and the road stays dry) is set by the `tunnel` l
     tunnel 1 62 lit             # a hall: a roofed straight lit by its own lamps (TR7's steelworks)
     snow 0                      # snow 1: the track's rain is snow
     snow_map FROM TO            # a snowy track's road art: texture slot FROM is drawn as slot TO
-    over_made                   # the lines go over the made light, which stays (tones, tunnels, walls) as with no file: an imported track's
+    over_made                   # the lines go over the made light, which stays (tones, tunnels, walls) as with no file: an imported track's; `lamp` lines, if any, take the place of its own pools
 
     time A
       sun 150 20 55             # AZIMUTH ELEVATION SHADOW (degrees, degrees, percent of light left in full shadow); a part may be -

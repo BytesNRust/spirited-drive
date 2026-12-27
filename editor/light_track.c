@@ -479,8 +479,8 @@ int light_track_classify(LightTrack *f)
             } else if (strcmp(key, "snow_map") == 0) {
                 why = p_snow_map(&w, NULL);
                 if (why == NULL) ln->kind = LT_SNOW_MAP;
-            } else {
-                why = "only facts (tunnel, snow, snow_map) before the first time";
+            } else if (strcmp(key, "over_made") != 0 || w.n != 1) {   /* over_made: kept as written, the panel has nothing to edit in it */
+                why = "only facts (tunnel, snow, snow_map, over_made) before the first time";
             }
         } else if (strcmp(key, "sun") == 0) {
             why = p_sun(&w, NULL);
@@ -535,7 +535,7 @@ int light_track_classify(LightTrack *f)
         } else if (strcmp(key, "paint") == 0) {
             why = light_track_parse_paint(&w, f->nodes, NULL);
             if (why == NULL) ln->kind = LT_PAINT;
-        } else if (strcmp(key, "tunnel") == 0 || strcmp(key, "snow") == 0 || strcmp(key, "snow_map") == 0) {
+        } else if (strcmp(key, "tunnel") == 0 || strcmp(key, "snow") == 0 || strcmp(key, "snow_map") == 0 || strcmp(key, "over_made") == 0) {
             why = "a fact after a time line";
         } else {
             why = "a word the game does not know";
