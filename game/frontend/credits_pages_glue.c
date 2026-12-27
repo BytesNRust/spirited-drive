@@ -47,7 +47,7 @@ static int read_pages(uint8_t **data, const uint8_t *pages[CREDITS_RELIEF_PAGES]
 }
 
 /* the relief's key in the player's cache (art_cache.h): what it is made from, credits.fsh and the configuration screens */
-enum { CREDITS_RELIEF_ART_VERSION = 1 };   /* raise it when credits_relief.c changes what it makes */
+enum { CREDITS_RELIEF_ART_VERSION = 2 };   /* raise it when credits_relief.c changes what it makes */
 static void relief_key(ArtCacheKey *key)
 {
     size_t size = 0;

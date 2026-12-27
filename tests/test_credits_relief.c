@@ -13,6 +13,11 @@ static uint8_t relief_at(int x, int y) { return (uint8_t)lrint(100 + 40 * sin(x 
 static int in_logo(int x, int y) { return x >= 20 && x < 200 && y >= 20 && y < 60; }
 static int in_shared_block(int x, int y) { return x >= 100 && x < 180 && y >= 400 && y < 412; }
 
+/* an entry the relief uses in a few places only (RARE, 12 of them), which one page also has over a patch where the four others show the relief */
+enum { RARE = 20 };
+static int in_rare_mark(int x, int y) { return x >= 40 && x < 52 && y == 300; }
+static int in_rare_patch(int x, int y) { return x >= 120 && x < 130 && y >= 250 && y < 260; }
+
 static int lum(const uint8_t *c) { return (30 * c[0] + 59 * c[1] + 11 * c[2]) / 100; }
 
 static void make(uint8_t *pages[5], uint8_t pal[768], uint8_t *menu_rgb)
@@ -29,6 +34,7 @@ static void make(uint8_t *pages[5], uint8_t pal[768], uint8_t *menu_rgb)
                 if (y >= 80 && line >= 0 && line < 8 && x >= 300 && x < 560 && stroke) v = WHITE;   /* a page's names */
                 if (y >= 80 && line == 8 && x >= 301 && x < 561) v = 0;                            /* their shadow */
                 if (p < 3 && in_shared_block(x, y)) v = WHITE;                                     /* three pages agree on text here */
+                if (in_rare_mark(x, y) || (p == 1 && in_rare_patch(x, y))) v = RARE;
                 if (in_logo(x, y)) v = RED;
                 pages[p][y * W + x] = v;
             }
@@ -49,7 +55,7 @@ static void the_text_goes_and_the_relief_stays(void)
     for (int p = 0; p < 5; p++) pages[p] = malloc((size_t)W * H);
     make(pages, pal, menu);
     CHECK(credits_relief_compose((const uint8_t *const *)pages, pal, menu, out, palette) == 1);
-    long off = 0, white = 0, shared_off = 0, logo_red = 0, logo = 0, n = 0;
+    long off = 0, white = 0, shared_off = 0, rare_off = 0, logo_red = 0, logo = 0, n = 0;
     for (int y = 0; y < H; y++)
         for (int x = 0; x < W; x++) {
             const uint8_t *c = &palette[3 * out[y * W + x]];
@@ -63,10 +69,12 @@ static void the_text_goes_and_the_relief_stays(void)
             off += d > 6;
             white += lum(c) > 245;
             if (in_shared_block(x, y)) shared_off += d > 6;
+            if (in_rare_patch(x, y)) rare_off += d > 6;
         }
     CHECK(off * 1000 <= n * 5);   /* at most 0.5 % of the pixels off the relief */
     CHECK_EQ_INT((int)white, 0);   /* no text left */
     CHECK_EQ_INT((int)shared_off, 0);   /* where three of the five pages carry text */
+    CHECK_EQ_INT((int)rare_off, 0);   /* the common relief entries are never taken for text, however many pixels they count */
     CHECK_EQ_INT((int)logo_red, (int)logo);   /* the logo stays */
     int yellow = 0;
     for (int k = 0; k < 256; k++) yellow |= palette[3 * k] == 255 && palette[3 * k + 1] == 206 && palette[3 * k + 2] == 6;
