@@ -59,7 +59,7 @@ The card also shows the race's own weather, time of day and laps, finished races
 
 ### More traffic in Head-to-head
 
-In Restomod, Traffic in the Head-to-head block has a new choice, **More**: ten traffic cars instead of six, whatever the difficulty, with up to eight of them on the road at once instead of four. Records set with it say MORE CARS in their row, and the replay keeps every car (0.20.0 cannot play those replays). It does not apply to network races. New and little tested.
+In Restomod, Traffic in the Head-to-head block has a new choice, **More**: ten traffic cars instead of six, whatever the difficulty, with up to eight of them on the road at once instead of four. Records set with it say MORE CARS in their row, and the replay keeps every car (0.20.0 cannot play those replays). It does not apply to network races.
 
 ### The ghost car
 
@@ -71,14 +71,14 @@ In Restomod's time trial, the ghost of your best lap now wears the colour the la
 
 In Customize Spirited Drive:
 
-- **Pedal and steering gauges.** Restomod can show how far you press the gas and the brake, and how far you turn the wheel, while you race. It is off by default, on the Race screen page. New and little tested.
-- **Police radar beep.** Restomod can turn the beep off; the lights stay on. New and little tested.
-- **No flip on crash.** A new cheat: your car takes every crash as a bump and stays on the road. Its records are kept apart, marked NO FLIP, and it is off in network races. New and little tested.
+- **Pedal and steering gauges.** Restomod can show how far you press the gas and the brake, and how far you turn the wheel, while you race. It is off by default, on the Race screen page.
+- **Police radar beep.** Restomod can turn the beep off; the lights stay on.
+- **No flip on crash.** A new cheat: your car takes every crash as a bump and stays on the road. Its records are kept apart, marked NO FLIP, and it is off in network races.
 - **Particle effects,** Original or Improved, in Restomod. It replaces the Effects row in Graphics Detail, and now covers the wheels' spray and dust as well as sparks and exhaust vapour.
 
 ### Traffic colours
 
-In Restomod, with car colours on, the traffic comes in varied colours. New and little tested.
+In Restomod, with car colours on, the traffic comes in varied colours.
 
 ### Network races
 
@@ -88,7 +88,6 @@ In Restomod, with car colours on, the traffic comes in varied colours. New and l
 
 ### Fixed
 
-- With traffic on, your race place no longer counts traffic and police cars, and a traffic car's horn no longer sounds like a rival's.
 - Exhaust vapour stays at the pipes of a standing car on slopes and banked roads.
 - The silver shine is back on the cars' dark window glass. It had been missing since 0.18.0.
 - At night and in tunnels, a car is no longer drawn all black for a moment.
@@ -97,7 +96,7 @@ In Restomod, with car colours on, the traffic comes in varied colours. New and l
 - The shadow under menu items is a little lighter.
 - On a very slow computer, one tap of a key in a menu no longer counts more than once.
 
-Mods cannot be installed from the downloads yet. For those already building them: a tournament file can leave the time of day and the weather to the player, a track with only midday art can be raced mirrored, an added circuit can have traffic and police in Restomod (in a single race, traffic only, new and little tested), an added car can show its speed in figures and its revs as a bar, a car without pop-up headlights can be given them, and an added track can hold up to 2048 scenery objects, placed up to 4096 times ([modding guide](https://github.com/BytesNRust/spirited-drive/blob/main/docs/modding.md)).
+Mods cannot be installed from the downloads yet. For those already building them there are new options for tournaments, tracks and cars: see the [modding guide](https://github.com/BytesNRust/spirited-drive/blob/main/docs/modding.md).
 
 ## Always in the workshop
 
