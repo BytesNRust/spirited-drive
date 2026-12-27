@@ -424,6 +424,6 @@ void records_mark_text(int marks, char out[7])
     if (marks & EXTRAS_MARK_TURBO) out[n++] = 'T';
     if (marks & EXTRAS_MARK_WARRIOR) out[n++] = 'W';
     if (marks & EXTRAS_MARK_LUNAR) out[n++] = 'L';
-    if (marks & EXTRAS_MARK_NO_TUMBLE) out[n++] = 'G';
+    if (marks & EXTRAS_MARK_NO_TUMBLE) out[n++] = 'F';
     out[n] = '\0';
 }

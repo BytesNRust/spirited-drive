@@ -51,7 +51,7 @@ and the rest is greyed out. Each addition below says which modes have it:
 - **Records**: Stock and Restored keep the original's records in `config.dat`, every race in the same table.
   Restomod keeps its own in `race_records.dat`: a table per track, layout (normal, mirror, reverse, rally and their
   mixes), cheats or none, and lap count, saved after every race of every mode. A race with Explode, Nitro, Turbo,
-  No flip on crash, the Warrior or the moon's gravity goes to the cheats table, each time marked N / E / T / W / L / G; every row also
+  No flip on crash, the Warrior or the moon's gravity goes to the cheats table, each time marked N / E / T / W / L / F; every row also
   keeps its weather, time of day and difficulty. The best lap is shared by every lap count. Best Times picks the
   table on the strip under the track's name (Up and Down to a field, Left and Right to change it, Tab for the next
   page: the ten best, then the best lap or a stage's segments; the page's selector sits over Road/Track). With the

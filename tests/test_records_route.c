@@ -592,7 +592,7 @@ static void test_the_warrior_and_the_moon_are_cheats(void)
     records_mark_text(EXTRAS_MARK_NITRO | EXTRAS_MARK_WARRIOR | EXTRAS_MARK_LUNAR, letters);
     CHECK(strcmp(letters, "NWL") == 0);
     records_mark_text(EXTRAS_MARK_NITRO | EXTRAS_MARK_EXPLODE | EXTRAS_MARK_TURBO | EXTRAS_MARK_WARRIOR | EXTRAS_MARK_LUNAR | EXTRAS_MARK_NO_TUMBLE, letters);
-    CHECK(strcmp(letters, "NETWLG") == 0);
+    CHECK(strcmp(letters, "NETWLF") == 0);
 }
 
 /* "no tumble" (set at the race's start, as the moon's gravity is): the run is filed apart, and a tournament keeps it */
