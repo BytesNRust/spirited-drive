@@ -1,7 +1,7 @@
 #!/bin/sh
 # SPDX-License-Identifier: GPL-3.0-or-later
-# tnfs-studio nfs2 dash on a made-up disc (test_nfs2 writes it): a car gets its own cockpit, made of the disc's dashboard and the donor's, and the
-# picture a wide version is painted on. The donor is the CD's, so without original/ it is left out.
+# tnfs-studio nfs2 dash on a made-up disc (test_nfs2 writes it): a car gets its own cockpit, made of the disc's dashboard alone (nothing of the CD's), and the
+# picture a wide version is painted on. The car piece it goes into is made from the CD's, so without original/ it is left out.
 # usage: studio_nfs2_dash.sh <tnfs-studio> <test_nfs2> <original> <data>
 set -eu
 studio=$1
@@ -11,7 +11,7 @@ work=$(mktemp -d "${TMPDIR:-/tmp}/tnfs_nfs2_dash.XXXXXX")
 trap 'rm -rf "${work:?}"' EXIT
 
 fail() { echo "FAIL: $1" >&2; cat "$work/out" >&2; exit 1; }
-dash() { "$studio" nfs2 dash "$@" --data "$original" > "$work/out" 2>&1; }
+dash() { "$studio" nfs2 dash "$@" --data "$work/no-cd" > "$work/out" 2>&1; }   # no CD under the cockpit
 
 donor=$(find "$original/" -iname MRX7DH.FSH 2>/dev/null | head -n 1)
 if [ -z "$donor" ]; then echo "ok (no CD: cockpit left out)"; exit 0; fi
