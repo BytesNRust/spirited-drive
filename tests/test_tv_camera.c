@@ -220,6 +220,42 @@ static void test_the_helicopter_moves_like_a_news_one(void)
     }
 }
 
+/* the car `metres` along the road from node 0, between two nodes as it is drawn between two race steps */
+static TvTarget driven(const Road *r, double metres)
+{
+    const int32_t n = (int32_t)(metres / 6);
+    const double f = metres / 6 - n;
+    const TriNode a = road_node(r, n), b = road_node(r, n + 1);
+    return (TvTarget){ a.position.x + (int32_t)((b.position.x - a.position.x) * f), 0, a.position.z + (int32_t)((b.position.z - a.position.z) * f), n, 0, 0 };
+}
+
+/* a screen of 60 frames a second against a race of 30 steps: the eye and the car's place in the picture move evenly, not one step held and the next doubled */
+static void test_the_helicopter_does_not_shake_between_steps(void)
+{
+    const Road roads[] = { { 0, 0 }, { 100, 0 } };
+    static const TvShot shots[] = { TV_SHOT_HELI_SIDE, TV_SHOT_HELI_FRONT };
+    for (int r = 0; r < 2; r++)
+        for (int s = 0; s < 2; s++) {
+            double eye[2][2] = { { 0 } }, off[2] = { 0 }, worst_eye = 0, worst_car = 0;
+            for (int frame = 0; frame < 60; frame++) {
+                const double tick = 300 + frame / 2.0;
+                const TvTarget car = driven(&roads[r], 490 + 1.333 * frame / 2.0);   /* 40 m/s, inside one post's stretch */
+                const TvCamera c = tv_camera_at(road_node, &roads[r], NULL, shots[s], car, tick);
+                const double x = c.position[0] / M, z = c.position[2] / M;
+                const double yaw = c.yaw / 16777216.0 * TURN;
+                const double aim = remainder(atan2(car.x / M - x, car.z / M - z) - yaw, TURN) * 360 / TURN;
+                if (frame >= 2) {
+                    worst_eye = fmax(worst_eye, hypot(x - 2 * eye[0][0] + eye[1][0], z - 2 * eye[0][1] + eye[1][1]));
+                    worst_car = fmax(worst_car, fabs(aim - 2 * off[0] + off[1]));
+                }
+                eye[1][0] = eye[0][0], eye[1][1] = eye[0][1], eye[0][0] = x, eye[0][1] = z;
+                off[1] = off[0], off[0] = aim;
+            }
+            CHECK(worst_eye < 0.05);   /* metres a frame it speeds up or slows */
+            CHECK(worst_car < 0.05);   /* degrees: about a pixel at 1280 */
+        }
+}
+
 /* a car near the watched one opens the lens to take it in; one far off changes nothing */
 static void test_the_lens_opens_for_company(void)
 {
@@ -712,6 +748,7 @@ int main(void)
     test_helicopter_goes_with_the_car();
     test_each_stretch_has_its_own_helicopter_distance();
     test_the_helicopter_moves_like_a_news_one();
+    test_the_helicopter_does_not_shake_between_steps();
     test_the_lens_opens_for_company();
     test_the_lens_opens_for_the_patrol_too();
     test_auto_shows_the_chase();

@@ -62,8 +62,9 @@ typedef struct {
 /* one of the television's own shots (shot < TV_SHOTS). Over `ground` each stretch's camera stands where it sees the car:
  * a post on the other side, nearer or higher when the usual place does not, the helicopter as far out as it may be and on
  * the side that sees; the eye never under the ground. NULL ground: nothing hides anything. The place chosen for a stretch
- * is remembered (it is a function of the road, not of the car): tv_camera_forget when the road changes. */
-TvCamera tv_camera_at(TvNodeAt at, const void *road, const TvGround *ground, TvShot shot, TvTarget car, int32_t tick);
+ * is remembered (it is a function of the road, not of the car): tv_camera_forget when the road changes. `tick`: the race's, with its fraction for a
+ * frame drawn between two steps. */
+TvCamera tv_camera_at(TvNodeAt at, const void *road, const TvGround *ground, TvShot shot, TvTarget car, double tick);
 void tv_camera_forget(void);
 /* the automatic director: the shot for a car at `node`, the same for the whole stretch of one post */
 TvShot tv_camera_auto(int circuit, int32_t node);

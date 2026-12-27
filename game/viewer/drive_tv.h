@@ -26,6 +26,8 @@ typedef struct {
 
 /* 1 and the frame when this one is the television's (`cam` set for its own shots); 0 when the original's cameras are watched */
 int drive_tv_camera(const RaceState *race, PortedCamera *cam, DriveTvFrame *frame);
+/* a frame between two steps (drive_interp.h): the camera is placed at that moment, `alpha` as drive_interp_apply has it; DRIVE_INTERP_ONE at a step */
+void drive_tv_between(int32_t alpha);
 /* before each tick: the race is heard from the camera drive_tv_camera shows, or from the race's own when that one is watched */
 void drive_tv_listen(RaceState *race);
 /* the smoke's own draws in such a replay: what is seen then draws nothing of the race's generator. drive_tv_frame
