@@ -6,6 +6,7 @@
 #include <string.h>
 
 #define REACH_M 40.0   /* from the road; farther the ground does not go */
+#define FOREST_REACH_M 50.0 /* a tall wall goes farther: the ground never draws one, the hill behind would be bare */
 #define ROOF_M 8       /* from the road's middle: a gentle face farther than this is a ledge or a hill's top, not a roof over the road */
 #define WALL_LIE 0.25   /* |y| of the normal of a wall a ledge rests on, at most: a gentler bank holds no ledge */
 #define LEDGE_GAP_M 1.5 /* under the ledge the wall may stop */
@@ -58,10 +59,11 @@ static int beside(const Nfs3Quad *q, const double (*road)[3], int road_count, do
     return 1;
 }
 
-/* 1 and *f when the quad is a cliff's or a bank's: standing and rising over the road, or wholly above it */
+/* 1 and *f when the quad is a cliff's or a bank's: standing and rising over the road, or wholly above it; farther than REACH_M only a tall wall is */
 static int rises(const Nfs3Quad *q, const double (*road)[3], int road_count, Face *f)
 {
-    if (!beside(q, road, road_count, REACH_M, f) || !(f->high > RISE_M)) return 0;
+    if (!beside(q, road, road_count, FOREST_REACH_M, f) || !(f->high > RISE_M)) return 0;
+    if (f->near > REACH_M && !(f->lie <= WALL_LIE && f->high - f->low > ROOF_M)) return 0;
     return f->lie <= STEEP || f->low > RISE_M;
 }
 

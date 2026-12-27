@@ -180,6 +180,22 @@ static void test_high_see_through(void)
     nfs3_frd_free(&frd);
 }
 
+/* a forest's wall stands a little beyond the reach of the banks and ledges: the ground never draws a wall, so without a model the hill is bare */
+static void test_far_forest_wall(void)
+{
+    const Nfs3Quad in[] = {
+        wall(46, 12, 16, 40, 5), wall(46, 18, 16, 40, 5),   /* the forest */
+        wall(60, 36, 16, 40, 5), wall(60, 42, 16, 40, 5),   /* too far */
+        wall(46, 72, 0, 5, 3), wall(46, 78, 0, 5, 3),       /* that far, a low wall is left */
+    };
+    Nfs3Frd frd = make(in, 6);
+    unsigned trees = 5;
+    CHECK(hs_banks(&frd, (const double (*)[3])road, ROAD, solid, &trees, NULL));
+    CHECK_EQ_INT(frd.quad_count, 4);
+    CHECK_EQ_INT(frd.object_count, 1);
+    nfs3_frd_free(&frd);
+}
+
 /* where a cliff stands, how near its foot comes to the road on each side (the car has to hit it there) */
 static void test_feet(void)
 {
@@ -291,6 +307,7 @@ int main(void)
     test_alone();
     test_see_through();
     test_high_see_through();
+    test_far_forest_wall();
     test_feet();
     return TEST_REPORT();
 }
