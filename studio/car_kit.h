@@ -35,6 +35,9 @@ int car_kit_base(const char *kit, char *base, size_t cap);
  * the migration of the originals (a traffic car has no PBS, so car build refuses it), which checks the CFM is the original's byte for byte. */
 int car_kit_cfm_of_dir(const char *kit, uint8_t **cfm, size_t *cfm_len, ExchangeError *err);
 
+/* art-generated (banks, masks) brought up to the PSDs of art-source/textures, as a build does first; nothing built */
+int car_kit_apply_textures(const char *kit, ExchangeError *err);
+
 /* a new skin of the kit, skins/<name>/: a copy of every texture of the two banks (<tex>.png, <tex>_lo.png the far one's), to paint over. 0 with `err` filled for a
  * name that is none, a skin that is there, or one over the piece's limit. */
 int car_kit_skin_new(const char *kit, const char *name, ExchangeError *err);
