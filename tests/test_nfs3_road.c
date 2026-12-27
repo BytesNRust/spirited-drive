@@ -375,20 +375,21 @@ static int write_ground(const char *dir, int shapes, int roof)
 }
 
 /* its pictures, 16 bits: the eight of far land the sky starts with (black above, of one colour below), then the ground's, all of GROUND_RGB */
-static int write_pictures(const char *dir)
+static int write_pictures(const char *dir, int sky_side)
 {
-    enum { PICTURES = 9, SIDE = 64, HEAD = 16 + 8 * PICTURES, ONE = 16 + 2 * SIDE * SIDE, SIZE = HEAD + PICTURES * ONE };
+    enum { PICTURES = 9, SIDE = 64, MOST = 128, HEAD = 16 + 8 * PICTURES, SIZE = HEAD + PICTURES * (16 + 2 * MOST * MOST) };
     static uint8_t d[SIZE] = { 'S', 'H', 'P', 'I' };
     put_u32(d + 4, SIZE), put_u32(d + 8, PICTURES);
-    for (int k = 0; k < PICTURES; ++k) {
-        const int at = HEAD + k * ONE;
+    for (int k = 0, at = HEAD; k < PICTURES; ++k) {
+        const int side = k < PICTURES - 1 ? sky_side : SIDE;
         memcpy(d + 16 + 8 * k, "GRND", 4), put_u32(d + 20 + 8 * k, (uint32_t)at);
-        d[at] = 0x7e, d[at + 4] = SIDE, d[at + 6] = SIDE;
-        for (int i = 0; i < SIDE * SIDE; ++i) {
-            const int stripe = i % SIDE >= STRIPE_FROM && i % SIDE < STRIPE_TO, land = i / SIDE >= SIDE / 2;
+        d[at] = 0x7e, d[at + 4] = (uint8_t)side, d[at + 6] = (uint8_t)side;
+        for (int i = 0; i < side * side; ++i) {
+            const int stripe = i % side >= STRIPE_FROM && i % side < STRIPE_TO, land = i / side >= side / 2;
             const unsigned pixel = k == PICTURES - 1 ? (stripe ? 0xfc00u : 0xfc1fu) : (land ? 0x8300u : 0);
             d[at + 16 + 2 * i] = (uint8_t)pixel, d[at + 17 + 2 * i] = (uint8_t)(pixel >> 8);
         }
+        at += 16 + 2 * side * side;
     }
     static const char HRZ[] = "/* r,g,b value at top of Gourad shaded SKY area */\n120,182,239,\n"
                               "/* r,g,b values for base of Gourad shaded SKY area */\n223,210,151,\n120,171,204,\n";
@@ -426,7 +427,7 @@ static int check_sky(const char *path)
     const uint8_t *const land = rgb + 3 * pic.payload[(size_t)157 * pic.width + 64];
     int clear = 0, cloud = 0;   /* along a row high in the sky: the colour of its top, and white clouds */
     for (int x = 0; x < 1024; ++x) {
-        const uint8_t *const c = rgb + 3 * pic.payload[(size_t)20 * pic.width + x];
+        const uint8_t *const c = rgb + 3 * pic.payload[(size_t)40 * pic.width + x];
         clear += c[0] <= 160;
         cloud += c[0] >= 200;
     }
@@ -623,7 +624,7 @@ static int write_disc(const char *dir, int shapes, int roof)
 {
     size_t size = 0;
     uint8_t *d = circle(0, &size);
-    const int ok = write_file(dir, "TR02.COL", d, size) && write_ground(dir, shapes, roof) && write_pictures(dir) && write_clouds(dir) && write_lines(dir);
+    const int ok = write_file(dir, "TR02.COL", d, size) && write_ground(dir, shapes, roof) && write_pictures(dir, 64) && write_clouds(dir) && write_lines(dir);
     free(d);
     return ok ? 0 : 1;
 }
@@ -635,6 +636,7 @@ int main(int argc, char **argv)
     if (argc == 3 && strcmp(argv[1], "--roofed") == 0) return check_roofed(argv[2]) ? 0 : 1;
     if (argc == 3 && strcmp(argv[1], "--town") == 0) return write_disc(argv[2], TOWN_SHAPES, 0);
     if (argc == 3 && strcmp(argv[1], "--hide-high") == 0) return hide_high_models(argv[2]) ? 0 : 1;
+    if (argc == 3 && strcmp(argv[1], "--big-sky") == 0) return write_pictures(argv[2], 128) ? 0 : 1;
     if (argc == 3 && strcmp(argv[1], "--sky") == 0) return check_sky(argv[2]) ? 0 : 1;
     if (argc == 4 && strcmp(argv[1], "--many") == 0) return check_many(argv[2], argv[3]) ? 0 : 1;
     if (argc == 3 && strcmp(argv[1], "--raised") == 0) return check_raised(argv[2]) ? 0 : 1;

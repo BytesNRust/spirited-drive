@@ -50,6 +50,12 @@ for fam in "$piece"/SIMDATA/*TRACKFM/N0021_001.FAM; do
     art=$((art + 1))
 done
 [ "$art" -gt 0 ] || fail "the piece has no FAM"
+# most tracks' far land is in pictures twice the size
+mkdir "$work/big" && cp -R "$disc/." "$work/big" && "$maker" --big-sky "$work/big" || fail "the disc with the big sky"
+"$studio" nfs3 track "$work/big" TRK002 "$work/bigpiece" --data "$orig" >"$work/log" 2>&1 || fail "the big sky: $(cat "$work/log")"
+for fam in "$work/bigpiece/piece"/SIMDATA/*TRACKFM/N0021_001.FAM; do
+    "$maker" --sky "$fam" || fail "the sky of big pictures is not the disc's in $fam"
+done
 mv "$disc/GAMEDATA/TRACKS/TRK002/TR020.QFS" "$work/TR020.QFS"
 "$studio" nfs3 track "$disc" TRK002 "$work/plain" --data "$orig" >"$work/log" 2>&1 || fail "a disc without the track's pictures: $(cat "$work/log")"
 for fam in "$work/plain/piece"/SIMDATA/*TRACKFM/N0021_001.FAM; do

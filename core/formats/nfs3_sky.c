@@ -72,6 +72,43 @@ int nfs3_hrz_sky(const char *text, size_t size, uint8_t top[3], uint8_t base[3])
     return 1;
 }
 
+/* the number, negative too, after the comment that holds `words`; 0 when there is none */
+static int said(const char *text, const char *end, const char *words, int *out)
+{
+    const char *at = after(text, end, words);
+    while (at != NULL && at < end && isspace((unsigned char)*at)) ++at;
+    if (at == NULL || at >= end) return 0;
+    const int sign = *at == '-' ? -1 : 1;
+    if (sign < 0) ++at;
+    if (at >= end || !isdigit((unsigned char)*at)) return 0;
+    int v = 0;
+    for (; at < end && isdigit((unsigned char)*at); ++at) v = v > 100000 ? v : v * 10 + (*at - '0');
+    *out = sign * v;
+    return 1;
+}
+
+/* the sky's row where `height` above the eye shows on a circle of `radius`: the picture's width is half a turn */
+static int row_of(int height, int radius)
+{
+    const int row = (int)floorf(NFS3_SKY_EYE - atanf((float)height / (float)radius) * NFS3_SKY_WIDTH / 3.14159265f);
+    return row < 0 ? 0 : row > NFS3_SKY_HEIGHT ? NFS3_SKY_HEIGHT : row;
+}
+
+void nfs3_hrz_land(const char *text, size_t size, int *land_top, int *land_end, int *clouds)
+{
+    const char *const end = text + size;
+    int type, pixmap, radius, base, high, low;
+    *clouds = !said(text, end, "Cloud Type", &type) || type != 0;
+    *land_top = NFS3_SKY_LAND_TOP, *land_end = NFS3_SKY_LAND_END;
+    if (said(text, end, "Has a pixmap", &pixmap) && pixmap == 0) {
+        *land_top = *land_end = NFS3_SKY_HEIGHT;
+    } else if (said(text, end, "radius of the horizon", &radius) && radius > 0 && said(text, end, "base of the Gourad shaded area", &base) &&
+               said(text, end, "Top of horizon pixmap", &high) && said(text, end, "Bottom of horizon pixmap", &low)) {
+        const int top = row_of(base + high, radius), bottom = row_of(base + low, radius) + 1;
+        if (bottom > top) *land_top = top, *land_end = bottom < NFS3_SKY_HEIGHT ? bottom : NFS3_SKY_HEIGHT;
+    }
+}
+
 /* past `key`; NULL when the text has none */
 static const char *past(const char *at, const char *end, const char *key)
 {
@@ -101,7 +138,7 @@ int hs_ini_sky(const char *text, size_t size, uint8_t top[3], uint8_t base[3], i
     return 1;
 }
 
-uint8_t *nfs3_sky(const uint8_t *const *pieces, const uint8_t top[3], const uint8_t base[3], const uint8_t *clouds, int land_top, int land_end)
+uint8_t *nfs3_sky(const uint8_t *const *pieces, int side, const uint8_t top[3], const uint8_t base[3], const uint8_t *clouds, int land_top, int land_end)
 {
     uint8_t *sky = malloc((size_t)4 * NFS3_SKY_WIDTH * NFS3_SKY_HEIGHT);
     for (int y = 0; sky != NULL && y < NFS3_SKY_HEIGHT; ++y) {
@@ -115,11 +152,11 @@ uint8_t *nfs3_sky(const uint8_t *const *pieces, const uint8_t top[3], const uint
         for (int c = 0; c < 3; ++c) shade[c] = (uint8_t)((top[c] * (NFS3_SKY_EYE - to_base) + base[c] * to_base) / NFS3_SKY_EYE);
         for (int x = 0; x < NFS3_SKY_WIDTH; ++x) {
             const uint8_t *colour = shade;
-            if (y >= land_top) {
-                const int px = x % PIECE_WIDTH * NFS3_SKY_SIDE / PIECE_WIDTH, py = (y - land_top) * NFS3_SKY_SIDE / (land_end - land_top);
+            if (pieces != NULL && y >= land_top) {
+                const int px = x % PIECE_WIDTH * side / PIECE_WIDTH, py = (y - land_top) * side / (land_end - land_top);
                 /* the picture's last row, which the rows below repeat */
-                const int last = y == land_end - 1 ? NFS3_SKY_SIDE - 1 : py;
-                const uint8_t *const p = pieces[x / PIECE_WIDTH] + 4 * (size_t)(last * NFS3_SKY_SIDE + px);
+                const int last = y == land_end - 1 ? side - 1 : py;
+                const uint8_t *const p = pieces[x / PIECE_WIDTH] + 4 * (size_t)(last * side + px);
                 if (p[3] != 0) colour = p;
             }
             memcpy(row + 4 * x, colour, 4);
@@ -130,19 +167,20 @@ uint8_t *nfs3_sky(const uint8_t *const *pieces, const uint8_t top[3], const uint
     return sky;
 }
 
-void hs_sky_edges(uint8_t *sky, const uint8_t top[3])
+void nfs3_sky_edges(uint8_t *sky, const uint8_t top[3], int land_end)
 {
     enum { FADE = 32, GROUND = 8 };
     const size_t row = (size_t)4 * NFS3_SKY_WIDTH;
     for (int y = 0; y < FADE; ++y)
         for (size_t x = 0; x < row; x += 4)
             for (int c = 0; c < 3; ++c) sky[row * (size_t)y + x + (size_t)c] = (uint8_t)((top[c] * (FADE - y) + sky[row * (size_t)y + x + (size_t)c] * y) / FADE);
-    const uint8_t *const last = sky + row * (HS_SKY_LAND_END - 1);
+    if (land_end >= NFS3_SKY_HEIGHT) return;
+    const uint8_t *const last = sky + row * (size_t)(land_end - 1);
     unsigned mean[3] = { 0 };
     for (size_t x = 0; x < row; x += 4)
         for (int c = 0; c < 3; ++c) mean[c] += last[x + (size_t)c];
-    for (int y = HS_SKY_LAND_END; y < NFS3_SKY_HEIGHT; ++y) {
-        const int t = y - HS_SKY_LAND_END < GROUND ? y - HS_SKY_LAND_END + 1 : GROUND;
+    for (int y = land_end; y < NFS3_SKY_HEIGHT; ++y) {
+        const int t = y - land_end < GROUND ? y - land_end + 1 : GROUND;
         for (size_t x = 0; x < row; x += 4)
             for (int c = 0; c < 3; ++c)
                 sky[row * (size_t)y + x + (size_t)c] = (uint8_t)((last[x + (size_t)c] * (unsigned)(GROUND - t) + mean[c] / NFS3_SKY_WIDTH * (unsigned)t) / GROUND);
