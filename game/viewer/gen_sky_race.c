@@ -14,6 +14,7 @@
 #include "sys/port_settings.h"
 #include "viewer/drive_light.h"
 #include "viewer/gen_sky.h"
+#include "viewer/sky_art_draw.h"
 
 static struct {
     char track[16];
@@ -59,7 +60,22 @@ int gen_sky_race_tint(float tint[3])
     return 1;
 }
 
-static int cut(const FshEntry *horz)
+/* the picture's texels as the hour's light leaves them: at night its land takes the night the CD's sky takes, in the race's own colours. Into `out` */
+static void lit_texels(const FshEntry *horz, const uint8_t palette[768], uint8_t *out, size_t n)
+{
+    static SkyArtDraw night;
+    memcpy(out, horz->payload, n);
+    if (!drive_light_night() || !sky_art_draw_make_indexed(&night, horz, palette)) return;
+    uint8_t shown[768];
+    drive_light_night_art(&night);
+    drive_light_palette(palette, shown);
+    sky_art_draw_target(&night, shown);
+    const FshEntry *const dark = sky_art_draw_in_palette(&night);
+    if (dark != NULL) memcpy(out, dark->payload, n);
+    sky_art_draw_free(&night);
+}
+
+static int cut(const FshEntry *horz, const uint8_t palette[768])
 {
     if (!wanted()) return 0;
     /* white land, black sky; a track whose mirrored picture is another one (TR7's is turned left to right) has a second mask for it */
@@ -70,10 +86,13 @@ static int cut(const FshEntry *horz)
     port_log("generated sky: %s cut by %s\n", sky.track, name);
     const size_t n = (size_t)horz->width * horz->height;
     uint8_t *const texels = malloc(n);
-    const int marker = texels != NULL ? gen_sky_cut(horz->payload, land, n, texels, 255) : -1;
+    uint8_t *const lit = texels != NULL ? malloc(n) : NULL;
+    if (lit != NULL) lit_texels(horz, palette, lit, n);
+    const int marker = lit != NULL ? gen_sky_cut(lit, land, n, texels, 255) : -1;
     uint8_t *const behind = marker > 0 ? malloc(n) : NULL;   /* under 0xff: the 2D layer's copy of the mirror takes that one as nothing drawn */
-    const int mirror_marker = behind != NULL ? gen_sky_cut(horz->payload, land, n, behind, marker - 1) : -1;
+    const int mirror_marker = behind != NULL ? gen_sky_cut(lit, land, n, behind, marker - 1) : -1;
     free(land);
+    free(lit);
     if (sky.cover == NULL) sky.cover = malloc((size_t)GEN_SKY_CLOUD_SIDE * GEN_SKY_CLOUD_SIDE);
     if (mirror_marker < 0 || sky.cover == NULL) {
         port_log("generated sky: %s not used: no colour left to mark the sky with\n", sky.track);
@@ -90,9 +109,9 @@ static int cut(const FshEntry *horz)
     return 1;
 }
 
-const FshEntry *gen_sky_race_art(const FshEntry *horz, int *marker)
+const FshEntry *gen_sky_race_art(const FshEntry *horz, const uint8_t palette[768], int *marker)
 {
-    if (sky.state == 0 || (sky.state > 0 && sky.source != horz->payload)) sky.state = cut(horz) ? 1 : -1, sky.source = horz->payload;
+    if (sky.state == 0 || (sky.state > 0 && sky.source != horz->payload)) sky.state = cut(horz, palette) ? 1 : -1, sky.source = horz->payload;
     if (sky.state < 0) return NULL;
     *marker = sky.marker;
     return &sky.art;
@@ -127,10 +146,10 @@ static void paint_band(void *ctx, int index)
     gen_sky_paint(&job->shot, job->plane, first, first + BAND_ROWS < job->rows ? first + BAND_ROWS : job->rows);
 }
 
-const FshEntry *gen_sky_race_mirror(const FshEntry *horz, int width, int height)
+const FshEntry *gen_sky_race_mirror(const FshEntry *horz, const uint8_t palette[768], int width, int height)
 {
     int marker;
-    if (gen_sky_race_art(horz, &marker) == NULL) return NULL;
+    if (gen_sky_race_art(horz, palette, &marker) == NULL) return NULL;
     sky.mirror_width = width, sky.mirror_row = height / 2;
     return &sky.mirror_art;
 }
