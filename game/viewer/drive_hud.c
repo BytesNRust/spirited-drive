@@ -599,7 +599,7 @@ void drive_hud_map(DriveHud *h, const RaceState *race)
         h->keys.use_parts, race->mirrored, race->race_type, race->track, race->track_variant,
         race->chase.kind, h->keys.dash_camera, h->cockpit_world.back_saved, h->back,
         h->bank, race->viewed, { 0 }, police != NULL, police != NULL ? police->flags_51a : 0,
-        race->unknown_4fbab8, h->hud.place, race->car_places, h->car_colours, h->frame_colour,
+        race->unknown_4fbab8, h->hud.order, race->car_places, h->car_colours, h->frame_colour,
         h->road_colour, h->needle_colour, DRIVE_MAP_W, DRIVE_MAP_H,
         h->dash_box == DASH_BOX_CLEAR, h->strip_colour,
         police != NULL ? (int16_t)police->node : 0 };

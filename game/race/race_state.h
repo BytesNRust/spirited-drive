@@ -581,6 +581,26 @@ static inline int32_t race_slot(int32_t slot)
     return (uint32_t)slot < RACE_CARS ? slot : 0;
 }
 
+/* by_progress holds every car (last first); the racers are the slots below `racers`, the police and the traffic come after. These walk it from the first car,
+ * counting the racers only. The racer in place n (0: the leader; the last car of the order if there are fewer). */
+static inline int32_t race_racer_at(const RaceState *race, int32_t n)
+{
+    for (int32_t i = race->car_count - 1; i >= 0; i--) {
+        const int32_t slot = race->by_progress[race_slot(i)];
+        if ((uint32_t)slot < (uint32_t)race->racers && n-- == 0) return slot;
+    }
+    return race->by_progress[0];
+}
+
+/* how many racers are ahead of the car in `slot` */
+static inline int32_t race_racers_ahead(const RaceState *race, int32_t slot)
+{
+    int32_t ahead = 0;
+    for (int32_t i = race->car_count - 1; i >= 0 && race->by_progress[race_slot(i)] != slot; i--)
+        ahead += (uint32_t)race->by_progress[race_slot(i)] < (uint32_t)race->racers;
+    return ahead;
+}
+
 /* 00440dd8: sorts by_node and by_progress (ties by the lateral +0x39d). */
 void race_sort_cars(RaceState *race);
 

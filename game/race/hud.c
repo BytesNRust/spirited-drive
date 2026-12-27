@@ -467,6 +467,7 @@ void hud_draw_place(const QuadTarget *t, HudState *hud, const DashArt *dash, Rac
 {
     const Car *car = race->cars[race_slot(race->viewed)];
     int32_t place = hud->place;
+    int32_t order = 0;  /* the viewed car among all cars, for the map's arrows; 0: the place */
     if (car != NULL && hud_race_stage(race, car) == 2) {
         place = finished_place(race);
     } else {
@@ -480,14 +481,18 @@ void hud_draw_place(const QuadTarget *t, HudState *hud, const DashArt *dash, Rac
                 if ((uint32_t)slot < RACE_CARS) race->car_places[slot] = (uint8_t)(race->car_count - i);
                 if (slot == race->viewed) place = i;
                 else if (slot == rival) rival_at = i;
-                keep_place(race, slot, race->car_count - i);
+                keep_place(race, slot, (uint32_t)slot < (uint32_t)race->racers ? race_racers_ahead(race, slot) + 1 : race->car_count - i);
             }
             if (race->race_type == 1) place = place <= rival_at ? 2 : 1;
-            else place = race->car_count - place;
+            else {
+                order = race->car_count - place;
+                place = race_racers_ahead(race, race->viewed) + 1;
+            }
         }
         keep_place(race, race->viewed, place);
     }
     hud->place = place;
+    hud->order = order != 0 ? order : place;
     if (place != hud->place_shown) {
         hud_draw_number(t, dash->yellow, place, x, y, step, 1);
         hud->place_shown = place;

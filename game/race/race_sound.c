@@ -110,7 +110,8 @@ static const int32_t CAR_SOUND_PITCH[CAR_SOUND_ROWS] = { 64, 64, 100, 90, 80, 70
 
 static int32_t car_sound_row(int32_t i)
 {
-    return (uint32_t)i < CAR_SOUND_ROWS ? i : 0;  /* port guard: the original reads its stack past the copied table */
+    if (i < 0) return 0;  /* port guard */
+    return i < CAR_SOUND_ROWS ? i : CAR_SOUND_ROWS - 1;  /* port: the original reads its stack past the copied table; a slot past it is traffic, as the last row */
 }
 
 void race_sound_held_car(RaceState *race)
