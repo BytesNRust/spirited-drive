@@ -621,13 +621,13 @@ static int make_light(const Tri *tri, const char *track, TrackNodeLight *out)
         track_light_file_free(&file);
         return 0;
     }
-    const int have = from_track;
+    const int have = from_track, authored = have && !file.over_made;   /* over_made: the file's lines go over the made light, which stays as with no file */
     made_sun_set(have ? &file.tweaks : NULL, have ? &file.sun : NULL);
-    if (have && !made_from_track_file(tri, track, &file, &made)) {
+    if (authored && !made_from_track_file(tri, track, &file, &made)) {
         track_light_file_free(&file);
         return 0;
     }
-    if (have) {
+    if (authored) {
         track_node_light_free(&file.light);   /* the file's `rows` were laid over the code's: its own arrays (rows, lit halls) are not the light */
         memset(&file.light, 0, sizeof file.light);
         made.from_file = 1;
@@ -639,15 +639,15 @@ static int make_light(const Tri *tri, const char *track, TrackNodeLight *out)
         }
         warm_looks(&made);
         made_look_set(&made);
-        snprintf(track_light_status, sizeof track_light_status, "%s", drive_light_edit_source(0));
+        snprintf(track_light_status, sizeof track_light_status, "%s", drive_light_edit_source(have));
     }
     if (have) {
-        track_light_apply(&file.tweaks, &made, port_light_effects() && light_letter == 'N', tri_is_circuit(tri));   /* a file's own retouches (the code's light has none); its `lamp` lines with track_light_lamp, at night only: the lamps do nothing in the dawn, day and dusk files */
-        place_lamps(tri, &made);
+        (authored ? track_light_apply : track_light_apply_over)(&file.tweaks, &made, port_light_effects() && light_letter == 'N', tri_is_circuit(tri));   /* a file's own retouches (the code's light has none); its `lamp` lines with track_light_lamp, at night only: the lamps do nothing in the dawn, day and dusk files */
+        if (authored) place_lamps(tri, &made);
     }
     apply_rules_file(track, &made);
-    add_tunnel_lamps(tri, track, &made, have ? &file.tweaks : NULL);   /* the file's tunnel_lamp lines (the tunnels' lamps: strength, colour, reach) */
-    if (!from_track && port_light_effects()) terrain_light_forest_apply(&made, track_look_of(track));   /* port (forest_dark): the made light's forest, here so the hash below holds it; a track file says its forest in its own lines */
+    add_tunnel_lamps(tri, track, &made, authored ? &file.tweaks : NULL);   /* the file's tunnel_lamp lines (the tunnels' lamps: strength, colour, reach) */
+    if (!authored && port_light_effects()) terrain_light_forest_apply(&made, track_look_of(track));   /* port (forest_dark): the made light's forest, here so the hash below holds it; a track file says its forest in its own lines */
     if (have) made.car_row = 1;   /* port (cars read the row): a track's file carries the car's darkening in its rows (canyon, parking, cavern), so the cars read them by lane */
     const char *const print = getenv("TNFS_LIGHT_FINGERPRINT");   /* a hash of the light made, appended to this file (tests/track_light_fingerprint.sh) */
     if (print != NULL && print[0] != '\0') {

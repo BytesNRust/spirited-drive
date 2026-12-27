@@ -76,6 +76,7 @@ typedef struct {
     TrackNodeLight light;
     TrackLightTweaks tweaks;
     char place_path[512];       /* the places file the light's tunnels, canyon and car_dim came from ("" none) */
+    int over_made;              /* the track file's `over_made`: its lines retouch the light the game makes for the track (tones, tunnels, walls), which stays; an imported track's */
     uint8_t *row_set;           /* the track file's `rows` overrides (track_light_track.h): per node (owned), 1 where `light.data` holds the file's own row; NULL none */
     TrackLightSun sun;          /* the time's `sun` line (track_light_track.h), `has` 0 when there is none */
 } TrackLightFile;
@@ -94,5 +95,7 @@ enum { TRACK_LIGHT_MAX_PAINT = 255 };   /* a `paint` line's offsets are -255..25
 /* The tweaks over a made light: the brightness runs scale its rows, then the paint is added, the tunnel looks are its warm_cast / warm_percent. With `lamps` (the port's track_light_lamp) the `lamp` lines are laid too, as
  * the light's lamp list (sorted by node; their world place is set by track_node_light_lamps_place): the old pool classes the code made are dropped, a lamp is light. `ring` wraps a lamp's reach past the ends. */
 void track_light_apply(const TrackLightTweaks *tweaks, TrackNodeLight *light, int lamps, int ring);
+/* the same over a light the game made (`over_made`): its tunnels' look stays unless the file has a `tunnel_look` of its own */
+void track_light_apply_over(const TrackLightTweaks *tweaks, TrackNodeLight *light, int lamps, int ring);
 
 #endif

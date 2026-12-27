@@ -333,6 +333,9 @@ int track_light_track_parse(const char *text, size_t size, const char *track, ch
                 for (unsigned node = a; node <= b; node++) st.fact[node] = is_hall ? 2 : 1;
                 if (is_hall) halls[hall_count][0] = (int)a, halls[hall_count][1] = (int)b, hall_count++;
                 else memset(places.tunnel + a, 1, b - a + 1), tunnel_facts = 1;
+            } else if (strcmp(key, "over_made") == 0) {
+                if (junk_follows(rest)) goto bad;
+                file.over_made = 1;
             } else if (strcmp(key, "snow") == 0) {
                 int on;
                 if (sscanf(rest, "%d", &on) != 1 || (on != 0 && on != 1)) goto bad;

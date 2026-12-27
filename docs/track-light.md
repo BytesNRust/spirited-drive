@@ -18,6 +18,7 @@ Where it does not rain or snow (and the road stays dry) is set by the `tunnel` l
     tunnel 1 62 lit             # a hall: a roofed straight lit by its own lamps (TR7's steelworks)
     snow 0                      # snow 1: the track's rain is snow
     snow_map FROM TO            # a snowy track's road art: texture slot FROM is drawn as slot TO
+    over_made                   # the lines go over the made light, which stays (tones, tunnels, walls) as with no file: an imported track's
 
     time A
       sun 150 20 55             # AZIMUTH ELEVATION SHADOW (degrees, degrees, percent of light left in full shadow); a part may be -

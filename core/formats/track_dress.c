@@ -462,7 +462,7 @@ char *track_dress_light(const uint8_t *tri, size_t size, const char *stem, int (
     char *const text = ok && painted > 0 ? malloc(cap) : NULL;
     if (text != NULL) {
         paint[painted] = '\0';
-        snprintf(text, cap, "track %s\ntime A\n%stime B\n%stime C\n%s", stem, paint, paint, paint);
+        snprintf(text, cap, "track %s\nover_made\ntime A\n%stime B\n%stime C\n%s", stem, paint, paint, paint);
     }
     free(paint);
     return text;
