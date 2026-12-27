@@ -314,7 +314,8 @@ static void sky_op(void *ctx)
     const FshEntry *sky = sky_horizon(f->w);
     if (sky == NULL) return;
     /* port (generated sky): the same cut as the view's, with a marker of the mirror's own */
-    const FshEntry *const cut = f->w->art->has_horizon ? gen_sky_race_mirror(&f->w->art->horizon, f->w->art->palette, f->target.clip_right, f->target.clip_bottom) : NULL;
+    const FshEntry *const cut = f->w->art->has_horizon ? gen_sky_race_mirror(&f->w->art->horizon, f->w->art->palette, f->target.clip_right, f->target.clip_bottom,
+                                                                                   f->w->port_modern && ported_view_mirror_weather_on()) : NULL;
     if (cut != NULL) sky = cut;
     sky_drawn = sky;
     if (sky != &f->w->art->horizon) {   /* the light effects' sky: its texels follow the world's palette, so the bank is made again */

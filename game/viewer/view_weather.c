@@ -5,6 +5,9 @@
 #include "game/sys/port_log.h"
 #include "game/sys/port_settings.h"
 #include "game/viewer/cone_cells.h"
+#include "game/viewer/gen_sky_race.h"
+#include "game/viewer/view_shared.h"
+#include "game/viewer/view_screen.h"
 #include "game/viewer/mouth_cells.h"
 #include "game/viewer/reflect_pass.h"
 #include "game/viewer/street_halo.h"
@@ -70,8 +73,17 @@ void ported_view_mirror_sky(const TrackArt *art, const QuadTarget *target, const
 {
     if (!ported_view_mirror_weather(art)) return;
     const WeatherTables *wt = weather_tables(art);
-    const WeatherSky sky = weather_sky(target->pixels, target->pitch, target->clip_left, target->clip_right, wt, view, matrix, storm_flash_level());
+    static WeatherTables kept;
+    const int marker = gen_sky_race_mirror_marker(), flash = storm_flash_level();
+    const WeatherSky sky = weather_sky(target->pixels, target->pitch, target->clip_left, target->clip_right,
+                                       marker >= 0 ? weather_keeping(wt, marker, &kept) : wt, view, matrix, flash);
     weather_sky_band((void *)&sky, target->clip_top, target->clip_bottom);
+    if (marker >= 0) {   /* port (generated sky): the same covered sky as ahead */
+        const int32_t box[4] = { target->clip_left, target->clip_top, target->clip_right, target->clip_bottom };
+        drive_light_set_flash(0);
+        gen_sky_race_mirror_overcast(target->pixels, target->pitch, box, view_screen_w, wt->fog, anim_tick, flash > 0 ? wt->flash[flash] : NULL);
+        drive_light_set_flash(flash);
+    }
 }
 SkyArtDraw *psx_sky;        /* port: the console version sky (ported_view_set_sky_art) */
 void ported_view_set_sky_art(SkyArtDraw *sky) { psx_sky = sky; }
