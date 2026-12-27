@@ -522,30 +522,44 @@ static int same_texture(const char *kit, const char *made, int level, const char
     return same;
 }
 
-int car_kit_keep_psds(const char *kit, const char *made, ExchangeError *err)
+/* the PSD `name` of one level as it was, written into `made` beside the new one: NAME.before-<action>.psd, numbered when the kit has that one already */
+static int keep_copy(const FileSet *mine, const char *dir, const SetFile *f, const char *action, ExchangeError *err)
+{
+    const int stem = (int)(strlen(f->name) - strlen(".psd"));
+    char name[NAME_MAX + 1], to[PATH_MAX];
+    snprintf(name, sizeof name, "%.*s.before-%s.psd", stem, f->name, action);
+    for (int n = 2; fileset_find(mine, name) != NULL; ++n) snprintf(name, sizeof name, "%.*s.before-%s-%d.psd", stem, f->name, action, n);
+    joined(to, sizeof to, dir, name);
+    return fsio_write_file(to, f->data, f->size, 1, err);
+}
+
+int car_kit_keep_psds(const char *kit, const char *made, const char *action, ExchangeError *err)
 {
     int ok = 1;
     for (int l = 0; ok && l < CAR_KIT_LEVELS; ++l) {
-        char dir[PATH_MAX], rel[PATH_MAX], path[PATH_MAX];
+        char was[PATH_MAX], now[PATH_MAX], rel[PATH_MAX], to[PATH_MAX];
         snprintf(rel, sizeof rel, "%s/%s", car_kit_path(CAR_KIT_SRC_TEXTURES), LEVEL[l]);
-        joined(dir, sizeof dir, made, rel);
-        if (!fsio_exists(dir)) continue;
-        FileSet fresh;
-        fileset_init(&fresh);
-        ok = fsio_read_tree(dir, &fresh, err);
-        for (size_t i = 0; ok && i < fresh.count; ++i) {
-            const char *psd = fresh.file[i].name, *dot = strrchr(psd, '.');
-            if (dot == NULL || strcmp(dot, ".psd") != 0 || !same_texture(kit, made, l, psd)) continue;
-            snprintf(path, sizeof path, "%s/%s", rel, psd);
-            size_t len = 0;
-            uint8_t *mine = kit_data(kit, path, &len);
-            if (mine == NULL) continue;
-            char to[PATH_MAX];
-            joined(to, sizeof to, made, path);
-            ok = fsio_write_file(to, mine, len, 1, err);
-            free(mine);
+        joined(was, sizeof was, kit, rel), joined(now, sizeof now, made, rel);
+        if (!fsio_exists(was)) continue;
+        FileSet mine;
+        fileset_init(&mine);
+        ok = fsio_read_tree(was, &mine, err);
+        for (size_t i = 0; ok && i < mine.count; ++i) {
+            const SetFile *f = &mine.file[i];
+            const char *dot = strchr(f->name, '.');
+            joined(to, sizeof to, now, f->name);
+            if (dot == NULL || strcmp(dot, ".psd") != 0) {   /* no source of a texture: an earlier copy, or a file of the person's */
+                if (!fsio_exists(to)) ok = fsio_write_file(to, f->data, f->size, 1, err);
+            } else if (same_texture(kit, made, l, f->name)) {
+                ok = fsio_write_file(to, f->data, f->size, 1, err);
+            } else {
+                size_t len = 0;
+                uint8_t *fresh = fsio_exists(to) ? fsio_read_file(to, &len, err) : NULL;
+                if (fresh == NULL || len != f->size || memcmp(fresh, f->data, len) != 0) ok = keep_copy(&mine, now, f, action, err);
+                free(fresh);
+            }
         }
-        fileset_free(&fresh);
+        fileset_free(&mine);
     }
     return ok;
 }
