@@ -1,18 +1,18 @@
 #!/bin/sh
 # The door mirrors of the wide dash (door_mirror.h) in a race: the Mirrors row's four values on the Supra (the car with door-mirror art) and on the
-# Viper (a car without it), at 21:9. usage: tests/door_mirrors_game.sh <tnfs binary> <original/ dir>   (from the repo's root)   Exit 77 without the CD.
+# Viper (a car without it), at 21:9 and the Supra at 4:3. usage: tests/door_mirrors_game.sh <tnfs binary> <original/ dir>   (from the repo's root)   Exit 77 without the CD.
 set -u
 bin=$1
 original=$2
 [ -d "$original" ] || { echo "skipped: no $original"; exit 77; }
 work=$(mktemp -d "${TMPDIR:-/tmp}/tnfs_doors.XXXXXX")
 trap 'rm -rf "${work:?}"' EXIT
-run() {   # name mode car mirrors(empty: the mode's default)
+run() {   # name mode car mirrors(empty: the mode's default) screen(empty: 21:9)
   mkdir -p "$work/$1"
   printf 'profile=%s\npsx_dir=\n' "$2" > "$work/$1/port.cfg"
   printf 'render_scale=1\n' > "$work/$1/$2.cfg"
   [ -z "${4:-}" ] || printf 'mirrors=%s\n' "$4" >> "$work/$1/$2.cfg"
-  TNFS_SCREEN=21:9 TNFS_LIGHT_TIME=day TNFS_WEATHER=clear TNFS_VIEW=0 TNFS_AUTOPILOT=1 TNFS_FRAMES=1 SDL_VIDEO_DRIVER=dummy SDL_AUDIO_DRIVER=dummy \
+  TNFS_SCREEN="${5:-21:9}" TNFS_LIGHT_TIME=day TNFS_WEATHER=clear TNFS_VIEW=0 TNFS_AUTOPILOT=1 TNFS_FRAMES=1 SDL_VIDEO_DRIVER=dummy SDL_AUDIO_DRIVER=dummy \
     "$bin" --data "$original" --user "$work/$1" --drive CL1 --car "$3" --node 30 --screenshot "$work/$1.ppm" > "$work/$1.log" 2>&1 || { echo "FAIL: $1 did not run"; tail -5 "$work/$1.log"; exit 1; }
 }
 SUPRA=0
@@ -27,6 +27,8 @@ run viperin    restomod $VIPER inside
 run viperoff   restomod $VIPER hidden
 run stock      stock    $SUPRA doors
 run stockbare  stock    $SUPRA
+run narrow     restomod $SUPRA doors  4:3   # no wide art: no door mirror, not even its housing
+run narrowin   restomod $SUPRA inside 4:3
 python3 -I - "$work" << 'PY' || exit 1
 import sys
 w = sys.argv[1]
@@ -67,6 +69,7 @@ check(box("hidden", *HOUSING) == box("inside", *HOUSING), "Hidden shows a door m
 check(ppm("viper") == ppm("viperin"), "a car without door-mirror art is not as before")
 check(box("viperoff", *INNER) != box("viperin", *INNER), "Hidden still shows the Viper's inside mirror")
 check(ppm("stock") == ppm("stockbare"), "Stock changed")
+check(ppm("narrow") == ppm("narrowin"), "something of the door mirror is painted at 4:3")
 sys.exit(bad)
 PY
 grep -q "door mirror: " "$work/all.log" || { echo "FAIL: the log does not name the door mirror"; exit 1; }
