@@ -6,12 +6,15 @@ orig=$2
 repo=$3
 tnfs=$4
 here=$(dirname "$0")
+# a failure also says which check it was and how the last run went, in GATE-LOG lines (tests/gate_note.sh): the log, and the race's messages once there are any
+. "$here/gate_note.sh"
+rc=0
+fail() { echo "FAIL: $*" >&2; failures=$((failures + 1)); gate_note editor_first_start_flow "$*" "$rc" "$work/log" ${race_err:+"$race_err"}; }
 [ -r "$orig/SIMDATA/CARFAMS/DVIPER.CFM" ] && [ -d "$repo/data/car_masks/DVIPER" ] || { echo "skip: no game files in $orig"; exit 77; }   # 77: ctest reads it as skipped, not passed
-mkdir -p "$work/ws" "$work/art" "$work/home" || exit 1
-cp -R "$repo/data" "$work/data"
+mkdir -p "$work/ws" "$work/art" "$work/home" && cp -R "$repo/data" "$work/data" || { fail "the scratch folders"; exit 1; }
 printf '#!/bin/sh\n' >"$work/none" && chmod +x "$work/none"
 # empty preferences: a user folder nobody wrote in; the editor's own settings live there
-run() { "$editor" --user "$work/u" --cd "$orig" --art-dir "$work/art" --port-data "$work/data" --workspace "$work/ws" --window 1280x800 "$@" >"$work/log" 2>&1; }
+run() { gate_start; "$editor" --user "$work/u" --cd "$orig" --art-dir "$work/art" --port-data "$work/data" --workspace "$work/ws" --window 1280x800 "$@" >"$work/log" 2>&1; rc=$?; return "$rc"; }
 row='ui-click:door_tweak,ui-click:tweak_tab_car,ui-click:tweak_row_Dodge Viper RT/10,ui-click:tweak_open'
 
 # 1. the CD files are found (--cd): nothing is asked on the main menu, not the game either (its first Drive asks)
@@ -27,13 +30,13 @@ diff -rq "$repo/data" "$work/data" >/dev/null || fail "Open changed the game's d
 
 # 2b. with no workspace chosen, the same Retouch makes it in the documents
 mkdir -p "$work/docs" "$work/prefs"
-TNFS_STUDIO_PREFS="$work/prefs" TNFS_STUDIO_DOCUMENTS="$work/docs" "$editor" --user "$work/u2" --cd "$orig" --art-dir "$work/art" --port-data "$work/data" --window 1280x800 --game "$work/none" --frames 4 --steps "$row" >"$work/log" 2>&1 || fail "Retouch with no workspace: $(tail -3 "$work/log")"
+gate_start; TNFS_STUDIO_PREFS="$work/prefs" TNFS_STUDIO_DOCUMENTS="$work/docs" "$editor" --user "$work/u2" --cd "$orig" --art-dir "$work/art" --port-data "$work/data" --window 1280x800 --game "$work/none" --frames 4 --steps "$row" >"$work/log" 2>&1; rc=$?; [ "$rc" -eq 0 ] || fail "Retouch with no workspace: $(tail -3 "$work/log")"
 [ -f "$work/docs/Spirited Drive Studio/tweaks/dviper-tweak/mod.ini" ] || fail "no tweak in the default workspace: $(ls -R "$work/docs" | head -5)"
 
 # 2c. the real CD chosen as a source is the one read, in that session and in the next (a short relative link: a step is 47 characters)
-ln -s "$orig" "$work/o" && mkdir -p "$work/prefs2" || exit 1
+ln -s "$orig" "$work/o" && mkdir -p "$work/prefs2" || { fail "the link to the CD files"; exit 1; }
 exe=$(cd "$(dirname "$editor")" && pwd)/$(basename "$editor")
-keep() { (cd "$work" && TNFS_STUDIO_PREFS="$work/prefs2" "$exe" --user "$work/u3" --window 1280x800 --game "$work/none" --frames 4 "$@" >"$work/log" 2>&1); }
+keep() { gate_start; (cd "$work" && TNFS_STUDIO_PREFS="$work/prefs2" "$exe" --user "$work/u3" --window 1280x800 --game "$work/none" --frames 4 "$@" >"$work/log" 2>&1); rc=$?; return "$rc"; }
 keep --steps source:tnfs:o,sources || fail "the CD as a source: $(tail -3 "$work/log")"
 grep -q "^sources: tnfs=o .* cd=o found=1\$" "$work/log" || fail "the real CD is not read: $(grep '^sources' "$work/log")"
 keep --steps sources || fail "the next session with the CD: $(tail -3 "$work/log")"
@@ -62,10 +65,11 @@ if [ -n "$tnfs" ] && [ -x "$tnfs" ]; then
     U=$work/user
     mkdir -p "$U/editions" && echo profile=restomod > "$U/port.cfg"
     id=$(sed -n 's/^id=//p' "$t/mod.ini")
-    "$tnfs" --user "$U" --install "$zip" >"$work/out" 2>"$work/err" || fail "--install of the zip: $(cat "$work/err")"
+    race_err=$work/err
+    gate_start; "$tnfs" --user "$U" --install "$zip" >"$work/out" 2>"$work/err"; rc=$?; [ "$rc" -eq 0 ] || fail "--install of the zip: $(cat "$work/err")"
     printf 'name=Test\ncars=viper\ntracks=city\ntweaks=%s\n' "$id" > "$U/editions/first.ini"
     echo "edition=first" > "$U/restomod.cfg"
-    timeout -k 5 120 "$tnfs" --data "$orig" --user "$U" --drive TR1 --node 200 --car 5 --screenshot "$work/f.ppm" >/dev/null 2>"$work/err" || fail "a race with the zip: $(tail -3 "$work/err")"
+    gate_start; timeout -k 5 120 "$tnfs" --data "$orig" --user "$U" --drive TR1 --node 200 --car 5 --screenshot "$work/f.ppm" >/dev/null 2>"$work/err"; rc=$?; [ "$rc" -eq 0 ] || fail "a race with the zip: $(tail -3 "$work/err")"
     grep -q "car mask: .*mods/$id/car_masks/DVIPER/" "$U/logs/spirited-drive.log" || fail "the race did not read the changed mask: $(grep 'car mask' "$U/logs/spirited-drive.log" | head -3)"
 fi
 [ "$failures" -eq 0 ] && echo "editor_first_start_flow: ok"

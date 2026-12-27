@@ -19,3 +19,14 @@ GATE-LOG: editor_x : SUMMARY: AddressSanitizer: heap-use-after-free"
 out=$(sh -c '. "$1"; printf "%s\n" "Direct leak of 96 byte(s) in 2 object(s) allocated from:" "    #0 0x1 in malloc /home/someone/x.c:1" "SUMMARY: AddressSanitizer: 4864 byte(s) leaked in 12 allocation(s)." >"$work/log"; gate_reasons' editor_x.sh "$here/editor_headless_common.sh" 2>/dev/null)
 want="SUMMARY: AddressSanitizer: 4864 byte(s) leaked in 12 allocation(s)"
 [ "$out" = "$want" ] || { echo "FAIL: the reason of a leak is: $out" >&2; exit 1; }
+# the first start flow (flaky once on CI with nothing to say why): a failed run says its check, its exit status, its time and what the program said last, as tests/gate_note.sh does.
+# Run whole with a stand-in editor that exits 3, over stand-in folders: no game files, no window
+d=$(mktemp -d)
+trap 'rm -rf "${d:?}"' EXIT
+mkdir -p "$d/orig/SIMDATA/CARFAMS" "$d/repo/data/car_masks/DVIPER" && : >"$d/orig/SIMDATA/CARFAMS/DVIPER.CFM" || exit 1
+printf '#!/bin/sh\necho "--steps ui-click:cd_not_now: the frames ran out" >&2\nexit 3\n' >"$d/editor" && chmod +x "$d/editor" || exit 1
+out=$(sh "$here/editor_first_start_flow.sh" "$d/editor" "$d/orig" "$d/repo" "" 2>/dev/null)
+for want in '^GATE-LOG: editor_first_start_flow: the click on the question not asked failed for another reason, status 3 after [0-9]* s$' \
+    '^GATE-LOG: editor_first_start_flow: step said ui-click:cd_not_now: the frames ran out$'; do
+    printf '%s\n' "$out" | grep -q "$want" || { echo "FAIL: the first start flow's note lacks: $want"; printf '%s\n' "$out" | head -8; exit 1; } >&2
+done
