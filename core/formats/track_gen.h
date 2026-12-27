@@ -40,6 +40,8 @@
 #define TRACK_GEN_BANK_MAX_DEGREES 35.0
 #define TRACK_GEN_LAYOUT_BANK_MAX_DEGREES 20.0
 #define TRACK_GEN_TERRAIN_REACH 0.4   /* the furthest the terrain of a turned node goes across the road on the inside of the curve, as a part of the curve's radius there */
+#define TRACK_GEN_GROUND_REACH 0.8   /* the same for a track laid over a ground of its own (an imported disc's): that ground is real and ends farther
+                                      * out than 0.4 of a tight curve's radius, which left holes; short of the curve's centre, so rows never cross */
 
 enum {
     TRACK_GEN_MIN_SEGMENTS = 8,
