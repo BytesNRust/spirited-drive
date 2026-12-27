@@ -862,7 +862,7 @@ static uint8_t *nfs3_own_clouds(const char *disc, int number)
     return clouds;
 }
 
-/* NFS III's sky (formats/nfs3_sky.h): its .QFS's first pictures over its .HRZ's colours; NULL when the disc lacks either: the donor's sky stays */
+/* NFS III's sky (formats/nfs3_sky.h): its .QFS's first pictures, where it has a horizon, over its .HRZ's colours; NULL when the disc lacks either: the donor's sky stays */
 static uint8_t *nfs3_own_sky(const Nfs2Pictures *art, const char *disc, int number)
 {
     char rel[64];
@@ -870,14 +870,19 @@ static uint8_t *nfs3_own_sky(const Nfs2Pictures *art, const char *disc, int numb
     size_t size = 0;
     ExchangeError none = {{0}};
     uint8_t *hrz = nfs3_disc_read(disc, rel, &size, &none), *pieces[NFS3_SKY_PIECES] = { 0 }, top[3], base[3], *sky = NULL;
-    int ok = hrz != NULL && nfs3_hrz_sky((const char *)hrz, size, top, base);
-    for (unsigned k = 0; ok && k < NFS3_SKY_PIECES; ++k) {
+    int ok = hrz != NULL && nfs3_hrz_sky((const char *)hrz, size, top, base), land_top = 0, land_end = 0, cloudy = 0;
+    uint32_t side = 0;
+    if (ok) nfs3_hrz_land((const char *)hrz, size, &land_top, &land_end, &cloudy);
+    const int land = ok && land_top < NFS3_SKY_HEIGHT;
+    for (unsigned k = 0; ok && land && k < NFS3_SKY_PIECES; ++k) {
         uint32_t width = 0, height = 0;
-        ok = nfs2_picture_at(art, k, &width, &height, &pieces[k], &none) && width == NFS3_SKY_SIDE && height == NFS3_SKY_SIDE;
+        ok = nfs2_picture_at(art, k, &width, &height, &pieces[k], &none) && width == height && (k == 0 || width == side);
+        side = width;
     }
     if (ok) {
-        uint8_t *clouds = nfs3_own_clouds(disc, number);
-        sky = nfs3_sky((const uint8_t *const *)pieces, top, base, clouds, NFS3_SKY_LAND_TOP, NFS3_SKY_LAND_END);
+        uint8_t *clouds = cloudy ? nfs3_own_clouds(disc, number) : NULL;
+        sky = nfs3_sky(land ? (const uint8_t *const *)pieces : NULL, (int)side, top, base, clouds, land_top, land_end);
+        if (sky != NULL) nfs3_sky_edges(sky, top, land_end);
         free(clouds);
     }
     for (int k = 0; k < NFS3_SKY_PIECES; ++k) free(pieces[k]);
@@ -906,8 +911,8 @@ static uint8_t *hs_own_sky(const char *disc, const char *track)
         }
         if (ok) {
             uint8_t *clouds = cloudy ? clouds_of(&art.fsh) : NULL;
-            sky = nfs3_sky((const uint8_t *const *)pieces, top, base, clouds, HS_SKY_LAND_TOP, HS_SKY_LAND_END);
-            if (sky != NULL) hs_sky_edges(sky, top);
+            sky = nfs3_sky((const uint8_t *const *)pieces, NFS3_SKY_SIDE, top, base, clouds, HS_SKY_LAND_TOP, HS_SKY_LAND_END);
+            if (sky != NULL) nfs3_sky_edges(sky, top, HS_SKY_LAND_END);
             free(clouds);
         }
         for (int k = 0; k < NFS3_SKY_PIECES; ++k) free(pieces[k]);

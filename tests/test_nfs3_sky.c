@@ -35,7 +35,7 @@ static void test_picture(void)
         pieces[k] = art[k];
     }
     static const uint8_t top[3] = { 10, 20, 200 }, base[3] = { 250, 240, 100 };
-    uint8_t *sky = nfs3_sky(pieces, top, base, NULL, NFS3_SKY_LAND_TOP, NFS3_SKY_LAND_END);
+    uint8_t *sky = nfs3_sky(pieces, NFS3_SKY_SIDE, top, base, NULL, NFS3_SKY_LAND_TOP, NFS3_SKY_LAND_END);
     CHECK(sky != NULL);
     if (sky == NULL) return;
     CHECK(at(sky, 0, 0)[0] == 10 && at(sky, 0, 0)[2] == 200 && at(sky, 0, 0)[3] == 255);
@@ -55,7 +55,7 @@ static void test_tall_land(void)
     for (int k = 0; k < NFS3_SKY_PIECES; ++k) pieces[k] = art;
     for (int i = 0; i < NFS3_SKY_SIDE * NFS3_SKY_SIDE; ++i) memcpy(art + 4 * i, (const uint8_t[4]){ (uint8_t)(i / NFS3_SKY_SIDE), 9, 9, 255 }, 4);   /* its row */
     static const uint8_t top[3] = { 200, 20, 200 }, base[3] = { 200, 240, 100 };
-    uint8_t *sky = nfs3_sky(pieces, top, base, NULL, HS_SKY_LAND_TOP, HS_SKY_LAND_END);
+    uint8_t *sky = nfs3_sky(pieces, NFS3_SKY_SIDE, top, base, NULL, HS_SKY_LAND_TOP, HS_SKY_LAND_END);
     CHECK(sky != NULL);
     if (sky == NULL) return;
     CHECK_EQ_INT(HS_SKY_LAND_END - HS_SKY_LAND_TOP, NFS3_SKY_SIDE);
@@ -75,7 +75,7 @@ static void test_clouds(void)
     for (int k = 0; k < NFS3_SKY_PIECES; ++k) pieces[k] = art;   /* see-through: no land */
     memset(bright, 255, sizeof bright);
     static const uint8_t top[3] = { 10, 20, 200 }, base[3] = { 100, 120, 140 };
-    uint8_t *clear = nfs3_sky(pieces, top, base, NULL, NFS3_SKY_LAND_TOP, NFS3_SKY_LAND_END), *none = nfs3_sky(pieces, top, base, dark, NFS3_SKY_LAND_TOP, NFS3_SKY_LAND_END), *full = nfs3_sky(pieces, top, base, bright, NFS3_SKY_LAND_TOP, NFS3_SKY_LAND_END);
+    uint8_t *clear = nfs3_sky(pieces, NFS3_SKY_SIDE, top, base, NULL, NFS3_SKY_LAND_TOP, NFS3_SKY_LAND_END), *none = nfs3_sky(pieces, NFS3_SKY_SIDE, top, base, dark, NFS3_SKY_LAND_TOP, NFS3_SKY_LAND_END), *full = nfs3_sky(pieces, NFS3_SKY_SIDE, top, base, bright, NFS3_SKY_LAND_TOP, NFS3_SKY_LAND_END);
     CHECK(clear != NULL && none != NULL && full != NULL);
     if (clear != NULL && none != NULL && full != NULL) {
         CHECK(memcmp(clear, none, (size_t)4 * NFS3_SKY_WIDTH * NFS3_SKY_HEIGHT) == 0);
@@ -92,7 +92,7 @@ static void test_hs_edges(void)
     static uint8_t sky[4 * NFS3_SKY_WIDTH * NFS3_SKY_HEIGHT];
     for (size_t i = 0; i < sizeof sky / 4; ++i) memcpy(sky + 4 * i, (const uint8_t[4]){ i % 2 ? 200 : 100, 60, i % 2 ? 0 : 40, 255 }, 4);   /* columns of two colours */
     static const uint8_t top[3] = { 10, 20, 30 };
-    hs_sky_edges(sky, top);
+    nfs3_sky_edges(sky, top, HS_SKY_LAND_END);
     CHECK(at(sky, 0, 0)[0] == 10 && at(sky, 0, 0)[2] == 30);
     CHECK(at(sky, 1, 0)[0] == 10 && at(sky, 1, 16)[0] > 90 && at(sky, 1, 16)[0] < 120);   /* half way down the fade */
     CHECK_EQ_INT(at(sky, 0, 64)[0], 100);
@@ -119,8 +119,66 @@ static void test_hs_colours(void)
     CHECK_EQ_INT(clouds, 0);   /* a clear sky */
 }
 
+/* the .HRZ's horizon says where the far land stands (its pixmap's top and bottom on a circle of its radius), whether there is one and whether the sky has clouds */
+static void test_land(void)
+{
+#define SAY(radius, base, top, bottom, pixmap, cloud) \
+    "/*Cloud Type 0, 1 additive, 2 blend*/\r\n" cloud ",\r\n/* The radius of the horizon */\r\n" radius ",\r\n/* Has a pixmap */\r\n" pixmap ",\r\n" \
+    "/* How high in the air the base of the Gourad shaded area is (world offset). */\r\n" base ",\r\n/* Top of horizon pixmap (offset from base) */\r\n" top ",\r\n" \
+    "/* Bottom of horizon pixmap (offset from base) */\r\n" bottom ",\r\n"
+    static const char MOUNTAINS[] = SAY("1500", "-1200", "1350", "1150", "1", "1");
+    static const char TALL[] = SAY("1700", "-1200", "1850", "1025", "1", "0");
+    static const char BARE[] = SAY("1500", "-2000", "700", "775", "0", "1");
+    int land_top = 0, land_end = 0, clouds = 0;
+    nfs3_hrz_land(MOUNTAINS, sizeof MOUNTAINS - 1, &land_top, &land_end, &clouds);
+    CHECK_EQ_INT(land_top, NFS3_SKY_LAND_TOP);
+    CHECK_EQ_INT(land_end, NFS3_SKY_LAND_END);
+    CHECK_EQ_INT(clouds, 1);
+    nfs3_hrz_land(TALL, sizeof TALL - 1, &land_top, &land_end, &clouds);
+    CHECK_EQ_INT(land_top, 27);
+    CHECK_EQ_INT(land_end, 181);
+    CHECK_EQ_INT(clouds, 0);
+    nfs3_hrz_land(BARE, sizeof BARE - 1, &land_top, &land_end, &clouds);
+    CHECK_EQ_INT(land_top, NFS3_SKY_HEIGHT);
+    CHECK_EQ_INT(land_end, NFS3_SKY_HEIGHT);
+    nfs3_hrz_land("junk", 4, &land_top, &land_end, &clouds);   /* nothing said: the usual rows, with clouds */
+    CHECK_EQ_INT(land_top, NFS3_SKY_LAND_TOP);
+    CHECK_EQ_INT(land_end, NFS3_SKY_LAND_END);
+    CHECK_EQ_INT(clouds, 1);
+#undef SAY
+}
+
+/* most of the disc's tracks have far land of 128 x 128; one without a pixmap has only the sky's colours */
+static void test_big_and_bare(void)
+{
+    enum { SIDE = 128 };
+    static uint8_t art[4 * SIDE * SIDE];
+    const uint8_t *pieces[NFS3_SKY_PIECES];
+    for (int k = 0; k < NFS3_SKY_PIECES; ++k) pieces[k] = art;
+    for (int i = 0; i < SIDE * SIDE; ++i) memcpy(art + 4 * i, (const uint8_t[4]){ (uint8_t)(i % SIDE), (uint8_t)(i / SIDE), 9, 255 }, 4);   /* its column and row */
+    static const uint8_t top[3] = { 10, 20, 200 }, base[3] = { 250, 240, 100 };
+    uint8_t *sky = nfs3_sky(pieces, SIDE, top, base, NULL, 28, 28 + SIDE);
+    CHECK(sky != NULL);
+    if (sky != NULL) {
+        CHECK_EQ_INT(at(sky, 100, 28)[0], 100);
+        CHECK_EQ_INT(at(sky, 228, 28)[0], 100);   /* a texel a column */
+        CHECK_EQ_INT(at(sky, 0, 28 + 90)[1], 90);
+        CHECK_EQ_INT(at(sky, 0, NFS3_SKY_HEIGHT - 1)[1], SIDE - 1);
+    }
+    free(sky);
+    sky = nfs3_sky(NULL, 0, top, base, NULL, NFS3_SKY_HEIGHT, NFS3_SKY_HEIGHT);
+    CHECK(sky != NULL);
+    if (sky != NULL) {
+        CHECK(at(sky, 5, 0)[2] == 200 && at(sky, 5, NFS3_SKY_EYE)[0] == 250);
+        CHECK_EQ_INT(at(sky, 5, NFS3_SKY_HEIGHT - 1)[0], 250);
+    }
+    free(sky);
+}
+
 int main(void)
 {
+    test_land();
+    test_big_and_bare();
     test_clouds();
     test_tall_land();
     test_hs_edges();
