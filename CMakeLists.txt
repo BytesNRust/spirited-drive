@@ -218,6 +218,7 @@ add_library(tnfs_core STATIC
     core/formats/car_ai.c
     core/formats/crc32.c
     core/formats/png.c
+    core/formats/card_art.c
     core/formats/zip.c
     core/formats/record_exchange.c
     core/formats/resource_exchange.c
@@ -1275,6 +1276,13 @@ if(NOT EMSCRIPTEN AND TNFS_LAUNCHER)
     string(REGEX REPLACE "([0-9a-f][0-9a-f])" "0x\\1," TNFS_DASHBOARD_BYTES "${TNFS_DASHBOARD_HEX}")
     file(WRITE "${CMAKE_BINARY_DIR}/generated/manager_dashboard.inc" "${TNFS_DASHBOARD_BYTES}\n")
     set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${CMAKE_SOURCE_DIR}/launcher/art/dashboard.png")
+    # the pictures of the game's own tournaments (data/tournament_cards), for the Tournaments page to show
+    foreach(card circuit-masters midnight-cup dust-devil-rally)
+        file(READ "${CMAKE_SOURCE_DIR}/data/tournament_cards/${card}.png" TNFS_CARD_HEX HEX)
+        string(REGEX REPLACE "([0-9a-f][0-9a-f])" "0x\\1," TNFS_CARD_BYTES "${TNFS_CARD_HEX}")
+        file(WRITE "${CMAKE_BINARY_DIR}/generated/card_${card}.inc" "${TNFS_CARD_BYTES}\n")
+        set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${CMAKE_SOURCE_DIR}/data/tournament_cards/${card}.png")
+    endforeach()
     foreach(launcher ${TNFS_LAUNCHERS})
         add_executable(${launcher} ${TNFS_LAUNCHER_SOURCES})
         target_include_directories(${launcher} PRIVATE "${CMAKE_BINARY_DIR}/generated")
@@ -1914,7 +1922,7 @@ if(NOT EMSCRIPTEN)
         add_test(NAME manager_fade COMMAND sh ${CMAKE_SOURCE_DIR}/tests/manager_fade.sh $<TARGET_FILE:tnfs-launcher-content>)
         add_test(NAME manager_keys COMMAND sh ${CMAKE_SOURCE_DIR}/tests/manager_keys.sh $<TARGET_FILE:tnfs-launcher-content>)
         add_test(NAME manager_editions COMMAND sh ${CMAKE_SOURCE_DIR}/tests/manager_editions.sh $<TARGET_FILE:tnfs-launcher-content> $<TARGET_FILE:tnfs> ${CMAKE_SOURCE_DIR})
-        add_test(NAME manager_tournaments COMMAND sh ${CMAKE_SOURCE_DIR}/tests/manager_tournaments.sh $<TARGET_FILE:tnfs-launcher-content> $<TARGET_FILE:tnfs>)
+        add_test(NAME manager_tournaments COMMAND sh ${CMAKE_SOURCE_DIR}/tests/manager_tournaments.sh $<TARGET_FILE:tnfs-launcher-content> $<TARGET_FILE:tnfs> ${CMAKE_SOURCE_DIR})
         add_test(NAME manager_installed COMMAND sh ${CMAKE_SOURCE_DIR}/tests/manager_installed.sh $<TARGET_FILE:tnfs-launcher-content> ${CMAKE_SOURCE_DIR})
         add_test(NAME manager_details COMMAND sh ${CMAKE_SOURCE_DIR}/tests/manager_details.sh $<TARGET_FILE:tnfs-launcher-content> ${CMAKE_SOURCE_DIR})
         add_test(NAME manager_setup COMMAND sh ${CMAKE_SOURCE_DIR}/tests/manager_setup.sh $<TARGET_FILE:tnfs-launcher-content>)
@@ -2284,7 +2292,7 @@ if(NOT EMSCRIPTEN)
     if(NOT WIN32)
         add_test(NAME try_online_local COMMAND ${CMAKE_COMMAND} -DREPO=${CMAKE_SOURCE_DIR} -DWORK=${CMAKE_BINARY_DIR}/try_online_local -P ${CMAKE_SOURCE_DIR}/tests/try_online_local.cmake)
     endif()
-    foreach(name psd_mask wide_dash live_wire live_frame qfs qfs_encode car_piece track_piece mesh_layout mesh_build shpi_build shpi_flat cfm_build car_import_layout obj_read car_steer car_check_wheels car_texture car_import car_kit_banks car_kit car_resize car_texture_add doc fsh ffn ico chunk mesh pbs pdn car_ai bnk tri tri_write tri_reverse tri_upgrade tsv png fileset shpi_exchange table_exchange tri_exchange wav engine_wav bnk_exchange mesh_exchange mesh_blender resource_exchange validate modpath slots track_gen track_frame psx_bigf psx_vag od1 od1_mesh od1_bank od1_dash od1_cockpit nfs3_dash nfs2_dash hs_dash cockpit_make dash_spec car_bank_walk update_check usage zip patch mod_ini mod_ini_set mod_check mod_expand mod_no_cd mod_install edition_ini tournament_ini stock_content track_turned track_trace track_sides track_trace_sides track_trace_bank track_lanes track_trace_lanes track_trace_height track_trace_profile track_trace_fence track_trace_stretch track_trace_strip track_ring track_scenery track_object track_dress road_reshape nfs3_road nfs3_sky nfs2_road nfs2_trk nfs2_art nfs2_objects nfs2_pick nfs2_place nfs3_frd nfs3_marks nfs3_objects nfs3_surface hs_road hs_banks fmm)
+    foreach(name psd_mask wide_dash live_wire live_frame qfs qfs_encode car_piece track_piece mesh_layout mesh_build shpi_build shpi_flat cfm_build car_import_layout obj_read car_steer car_check_wheels car_texture car_import car_kit_banks car_kit car_resize car_texture_add doc fsh ffn ico chunk mesh pbs pdn car_ai bnk tri tri_write tri_reverse tri_upgrade tsv png fileset shpi_exchange table_exchange tri_exchange wav engine_wav bnk_exchange mesh_exchange mesh_blender resource_exchange validate modpath slots track_gen track_frame psx_bigf psx_vag od1 od1_mesh od1_bank od1_dash od1_cockpit nfs3_dash nfs2_dash hs_dash cockpit_make dash_spec car_bank_walk update_check usage zip patch mod_ini mod_ini_set mod_check mod_expand mod_no_cd mod_install edition_ini tournament_ini card_art stock_content track_turned track_trace track_sides track_trace_sides track_trace_bank track_lanes track_trace_lanes track_trace_height track_trace_profile track_trace_fence track_trace_stretch track_trace_strip track_ring track_scenery track_object track_dress road_reshape nfs3_road nfs3_sky nfs2_road nfs2_trk nfs2_art nfs2_objects nfs2_pick nfs2_place nfs3_frd nfs3_marks nfs3_objects nfs3_surface hs_road hs_banks fmm)
         add_executable(test_${name} tests/test_${name}.c)
         target_link_libraries(test_${name} PRIVATE tnfs_core)
         target_compile_options(test_${name} PRIVATE ${TNFS_WARNINGS})
@@ -3985,7 +3993,7 @@ if(NOT EMSCRIPTEN)
         target_compile_options(test_editions_model PRIVATE ${TNFS_WARNINGS})
         add_test(NAME editions_model COMMAND test_editions_model)
         add_executable(test_tournaments_model tests/test_tournaments_model.c launcher/tournaments_model.c ${TNFS_SDL3_PLATFORM} game/platform/sdl3/pad_keys.c game/platform/sdl3/input_script.c)
-        target_include_directories(test_tournaments_model PRIVATE ${CMAKE_SOURCE_DIR})
+        target_include_directories(test_tournaments_model PRIVATE ${CMAKE_SOURCE_DIR} "${CMAKE_BINARY_DIR}/generated")
         target_link_libraries(test_tournaments_model PRIVATE tnfs_game SDL3::SDL3)
         if(UNIX AND NOT APPLE)
             target_link_libraries(test_tournaments_model PRIVATE m)

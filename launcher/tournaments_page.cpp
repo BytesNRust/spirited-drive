@@ -2,14 +2,20 @@
 #include "tournaments_page.h"
 
 #include "imgui.h"
+#include "manager_window.h"
 #include "ui_probe.h"
 
 extern "C" {
+#include "formats/card_art.h"
+#include "formats/png.h"
 #include "formats/stock_content.h"
 #include "game/sys/tournament_file.h"
 }
 
+#include <SDL3/SDL.h>
+
 #include <stdio.h>
+#include <stdlib.h>
 
 namespace {
 
@@ -219,12 +225,138 @@ void rules(TournamentsModel *m)
     rule(m, TOURNAMENTS_CONDITIONS, "Conditions", t.conditions_free ? "Free" : "Fixed");
 }
 
+/* `rgba` (the card's size) as a texture, in place of `old` */
+SDL_Texture *card_texture(const uint8_t *rgba, SDL_Texture *old)
+{
+    static uint8_t rgb[CARD_ART_W * CARD_ART_H * 3];
+    for (int i = 0; i < CARD_ART_W * CARD_ART_H; ++i) SDL_memcpy(rgb + 3 * i, rgba + 4 * i, 3);
+    SDL_DestroyTexture(old);
+    return manager_window_rgb(rgb, CARD_ART_W, CARD_ART_H);
+}
+
+/* a texture, or a dark card when there is none, `rows` lines of text high */
+void card_box(SDL_Texture *t, float rows)
+{
+    const float h = ImGui::GetTextLineHeight() * rows;
+    const ImVec2 size(h * CARD_ART_W / CARD_ART_H, h);
+    if (t != nullptr) {
+        ImGui::Image(reinterpret_cast<ImTextureID>(t), size);
+        return;
+    }
+    const ImVec2 at = ImGui::GetCursorScreenPos();
+    ImGui::GetWindowDrawList()->AddRectFilled(at, ImVec2(at.x + size.x, at.y + size.y), IM_COL32(24, 24, 28, 255));
+    ImGui::Dummy(size);
+}
+
+/* the shown one's card as the game has it, its name at the foot, and what changes its picture */
+void card(TournamentsModel *m)
+{
+    static SDL_Texture *texture;
+    static int revision = -1, selected = -1;
+    if (revision != m->revision || selected != m->selected) {
+        revision = m->revision, selected = m->selected;
+        size_t size = 0;
+        uint8_t *const bytes = tournaments_model_picture(m, &size);
+        PngImage img;
+        if (bytes != nullptr && png_read(bytes, size, &img) == PNG_OK) {
+            static uint8_t rgba[CARD_ART_W * CARD_ART_H * 4];
+            card_art_fit(&img, CARD_ART_W, CARD_ART_H, 1.0, 0.5, 0.5, rgba);
+            png_free(img.pixels);
+            texture = card_texture(rgba, texture);
+        } else {
+            SDL_DestroyTexture(texture);
+            texture = nullptr;
+        }
+        free(bytes);
+    }
+    card_box(texture, 5.0f);
+    ui_probe("tn_card");
+    const ImVec2 at = ImGui::GetItemRectMin(), end = ImGui::GetItemRectMax();
+    ImGui::GetWindowDrawList()->AddText(ImVec2(at.x + 6.0f, end.y - ImGui::GetTextLineHeight() - 2.0f), IM_COL32(230, 40, 30, 255),
+                                        m->list[m->selected].name);
+    const bool own = !m->list[m->selected].ours && m->tournament.races > 0;
+    if (button("Change picture...", "tn_change_picture", own)) m->pick_asked = 1;
+    ImGui::SameLine();
+    if (button("Default picture", "tn_default_picture", own && tournaments_model_has_picture(m))) tournaments_model_default_picture(m);
+}
+
+/* a picture picked or dropped: the part of it the card takes is chosen by dragging it and by the zoom */
+void crop(TournamentsModel *m)
+{
+    static const size_t FILE_MOST = 16u << 20;
+    static PngImage src;
+    static SDL_Texture *texture;
+    static float zoom;
+    static double cx, cy;
+    static bool stale;
+    static uint8_t rgba[CARD_ART_W * CARD_ART_H * 4];
+    if (m->picture[0] != '\0') {
+        const char *why = nullptr;
+        if (m->list[m->selected].ours || m->tournament.races == 0) why = "That tournament cannot be changed";
+        else {
+            size_t size = 0;
+            void *const bytes = SDL_LoadFile(m->picture, &size);
+            png_free(src.pixels);
+            src.pixels = nullptr;
+            if (bytes == nullptr || size > FILE_MOST || png_read(static_cast<const uint8_t *>(bytes), size, &src) != PNG_OK)
+                why = "That picture cannot be read (a PNG of at most 2048 x 2048)";
+            SDL_free(bytes);
+        }
+        m->picture[0] = '\0';
+        snprintf(m->why, sizeof m->why, "%s", why != nullptr ? why : "");
+        if (why == nullptr) {
+            zoom = 1.0f, cx = cy = 0.5, stale = true;
+            ImGui::OpenPopup("Crop picture");
+        }
+    }
+    if (!ImGui::BeginPopupModal("Crop picture", nullptr, ImGuiWindowFlags_AlwaysAutoResize)) return;
+    if (stale) {
+        card_art_fit(&src, CARD_ART_W, CARD_ART_H, zoom, cx, cy, rgba);
+        texture = card_texture(rgba, texture);
+        stale = false;
+    }
+    card_box(texture, 10.0f);
+    const ImVec2 at = ImGui::GetItemRectMin(), size = ImGui::GetItemRectSize();
+    ImGui::SetCursorScreenPos(at);
+    ImGui::InvisibleButton("frame", size);
+    ui_probe("crop_frame");
+    if (ImGui::IsItemActive()) {
+        const ImVec2 by = ImGui::GetIO().MouseDelta;
+        if (by.x != 0.0f || by.y != 0.0f) {
+            double step = 0.0;
+            card_art_clamp(static_cast<int>(src.width), static_cast<int>(src.height), CARD_ART_W, CARD_ART_H, zoom, &cx, &cy, &step);
+            cx -= by.x * (CARD_ART_W / size.x) * step / src.width;   /* the picture follows the pointer */
+            cy -= by.y * (CARD_ART_H / size.y) * step / src.height;
+            card_art_clamp(static_cast<int>(src.width), static_cast<int>(src.height), CARD_ART_W, CARD_ART_H, zoom, &cx, &cy, &step);
+            stale = true;
+        }
+    }
+    ImGui::SetNextItemWidth(size.x);
+    if (ImGui::SliderFloat("##zoom", &zoom, 1.0f, 8.0f, "Zoom %.1f")) stale = true;
+    ui_probe("crop_zoom");
+    const bool ok = button("Use", "crop_ok");
+    ImGui::SameLine();
+    const bool cancel = button("Cancel", "crop_cancel");
+    if (ok) {
+        card_art_fit(&src, CARD_ART_W, CARD_ART_H, zoom, cx, cy, rgba);
+        tournaments_model_set_picture(m, rgba);
+    }
+    if (ok || cancel) {
+        png_free(src.pixels);
+        src.pixels = nullptr;
+        ImGui::CloseCurrentPopup();
+    }
+    ImGui::EndPopup();
+}
+
 void content(TournamentsModel *m)
 {
     static const struct { const char *name, *probe; void (*draw)(TournamentsModel *); } TABS[] = {
         { "Races", "tn_tab_races", races }, { "Cars", "tn_tab_cars", cars }, { "Rules", "tn_tab_rules", rules },
     };
     ImGui::BeginChild("tournament");
+    card(m);
+    crop(m);
     if (ImGui::BeginTabBar("tabs")) {
         for (const auto &tab : TABS) {
             const bool open = ImGui::BeginTabItem(tab.name);

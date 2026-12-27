@@ -183,6 +183,15 @@ static void installed_step(Manager *m, InstallJob *job)
         m->pick_asked = 0;
         manager_window_pick_zip();
     }
+    if (m->tournaments->pick_asked) {
+        m->tournaments->pick_asked = 0;
+        manager_window_pick_picture();
+    }
+    const size_t len = strlen(m->zip);   /* a picture for the Tournaments page's card, not a mod */
+    if (m->page == PAGE_TOURNAMENTS && len > 4 && SDL_strcasecmp(m->zip + len - 4, ".png") == 0) {
+        SDL_strlcpy(m->tournaments->picture, m->zip, sizeof m->tournaments->picture);
+        m->zip[0] = '\0';
+    }
 #ifndef TNFS_CONTENT_PAGES
     m->zip[0] = '\0';   /* no Mods page: a dropped zip is left alone */
 #endif

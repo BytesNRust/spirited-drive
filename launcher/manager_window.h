@@ -21,6 +21,8 @@ int manager_window_full_screen(void);
 int manager_window_events(Manager *m);
 /* the system's file dialog for a zip; the one picked goes to m->zip at a later manager_window_events */
 void manager_window_pick_zip(void);
+/* the system's file dialog for a PNG picture; the one picked goes the same way */
+void manager_window_pick_picture(void);
 /* the system's file dialog for the game's program; the one picked goes to m->picked_game at a later manager_window_events */
 void manager_window_pick_game(void);
 /* the system's folder dialog for the data folder; the one picked goes to m->data_picked */

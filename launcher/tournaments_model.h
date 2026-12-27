@@ -7,11 +7,14 @@
 
 #include "formats/tournament_ini.h"
 
+#include <stddef.h>
+#include <stdint.h>
+
 #ifdef __cplusplus
 extern "C" {
 #endif
 
-enum { TOURNAMENTS_MAX = 64, TOURNAMENTS_WHY_MAX = 160 };
+enum { TOURNAMENTS_MAX = 64, TOURNAMENTS_WHY_MAX = 160, TOURNAMENTS_PATH_MAX = 1024 };
 typedef enum { TOURNAMENTS_MIRROR, TOURNAMENTS_REVERSE, TOURNAMENTS_RALLY } TournamentsVariant;
 typedef enum { TOURNAMENTS_ORDER, TOURNAMENTS_CAR_CHANGE, TOURNAMENTS_CONDITIONS } TournamentsRule;
 
@@ -27,6 +30,8 @@ typedef struct {
     int revision;              /* grows each time the list is read or a tournament saved */
     TournamentIni tournament;  /* the one shown; no race when its file cannot be read */
     char why[TOURNAMENTS_WHY_MAX]; /* why the last action was refused; "" when it was not */
+    int pick_asked;                /* the page asked for the file dialog of a picture (main.c opens it) */
+    char picture[TOURNAMENTS_PATH_MAX]; /* a picture picked or dropped on the page, for its crop; "" when none */
 } TournamentsModel;
 
 /* the tournaments of the player folder read (again); the one shown is kept when it is still there */
@@ -52,6 +57,15 @@ int tournaments_model_weather(TournamentsModel *m, int race, int step);
 int tournaments_model_laps(TournamentsModel *m, int race, int step);
 int tournaments_model_variant(TournamentsModel *m, int race, TournamentsVariant variant);
 int tournaments_model_rule(TournamentsModel *m, TournamentsRule rule);
+
+/* the card's picture of the shown one, a PNG to release with free(): the player's, or for one of ours its shipped one; NULL when it has
+ * none (the game shows its name on a dark card) */
+uint8_t *tournaments_model_picture(const TournamentsModel *m, size_t *size);
+/* 1 when the shown one is the player's and has a picture of its own */
+int tournaments_model_has_picture(const TournamentsModel *m);
+/* `rgba` (CARD_ART_W x CARD_ART_H, formats/card_art.h) as its picture; its picture removed */
+int tournaments_model_set_picture(TournamentsModel *m, const uint8_t *rgba);
+int tournaments_model_default_picture(TournamentsModel *m);
 
 #ifdef __cplusplus
 }

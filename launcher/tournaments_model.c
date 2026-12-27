@@ -2,11 +2,16 @@
 /* See tournaments_model.h. */
 #include "launcher/tournaments_model.h"
 
+#include "formats/card_art.h"
+#include "formats/png.h"
 #include "formats/stock_content.h"
+#include "game/platform/platform.h"
+#include "game/sys/port_log.h"
 #include "game/sys/tournament_file.h"
 #include "game/sys/tournament_store.h"
 
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 
 enum { CD_CARS = 8, STOCK_CARS = STOCK_CAR_WARRIOR + 1 };
@@ -108,13 +113,69 @@ int tournaments_model_new(TournamentsModel *m)
     return add(m, &t, "Tournament");
 }
 
+/* the pictures of the game's own (data/tournament_cards), embedded */
+static const uint8_t CARD_CIRCUIT_MASTERS[] = {
+#include "card_circuit-masters.inc"
+};
+static const uint8_t CARD_MIDNIGHT_CUP[] = {
+#include "card_midnight-cup.inc"
+};
+static const uint8_t CARD_DUST_DEVIL_RALLY[] = {
+#include "card_dust-devil-rally.inc"
+};
+
+static const struct {
+    const char *id;
+    const uint8_t *png;
+    size_t size;
+} OUR_CARDS[] = {
+    { "circuit-masters", CARD_CIRCUIT_MASTERS, sizeof CARD_CIRCUIT_MASTERS },
+    { "midnight-cup", CARD_MIDNIGHT_CUP, sizeof CARD_MIDNIGHT_CUP },
+    { "dust-devil-rally", CARD_DUST_DEVIL_RALLY, sizeof CARD_DUST_DEVIL_RALLY },
+};
+
+static uint8_t *copy_of(const uint8_t *from, size_t n, size_t *size)
+{
+    uint8_t *const out = malloc(n);
+    if (out == NULL) return NULL;
+    memcpy(out, from, n);
+    *size = n;
+    return out;
+}
+
+uint8_t *tournaments_model_picture(const TournamentsModel *m, size_t *size)
+{
+    *size = 0;
+    if (m->selected >= m->count) return NULL;
+    const TournamentsEntry *const entry = &m->list[m->selected];
+    if (entry->ours) {
+        for (size_t i = 0; i < sizeof OUR_CARDS / sizeof OUR_CARDS[0]; i++)
+            if (strcmp(entry->id, OUR_CARDS[i].id) == 0) return copy_of(OUR_CARDS[i].png, OUR_CARDS[i].size, size);
+        return NULL;
+    }
+    char rel[sizeof entry->id + 32];
+    snprintf(rel, sizeof rel, "tournaments/%s.png", entry->id);
+    size_t n = 0;
+    uint8_t *const file = platform_user_read_file_at(rel, &n);
+    if (file == NULL) return NULL;
+    uint8_t *const out = n <= CARD_ART_MAX ? copy_of(file, n, size) : NULL;
+    platform_free_file(file);
+    return out;
+}
+
 int tournaments_model_duplicate(TournamentsModel *m)
 {
     static TournamentIni t;
     m->why[0] = '\0';
     if (m->tournament.races == 0) return refuse(m, "That tournament cannot be read");
     t = m->tournament;
-    return add(m, &t, m->list[m->selected].name);
+    size_t size = 0;
+    uint8_t *const png = tournaments_model_picture(m, &size);   /* the copy takes the picture along */
+    const int ok = add(m, &t, m->list[m->selected].name);
+    if (ok && png != NULL && !tournament_store_save_art(m->list[m->selected].id, png, size, m->why, sizeof m->why))
+        port_log("tournaments_model: the copy has no picture: %s\n", m->why);
+    free(png);
+    return ok;
 }
 
 int tournaments_model_delete(TournamentsModel *m)
@@ -256,4 +317,33 @@ int tournaments_model_rule(TournamentsModel *m, TournamentsRule rule)
     int *const on = rule == TOURNAMENTS_ORDER ? &t.order_fixed : rule == TOURNAMENTS_CAR_CHANGE ? &t.car_locked : &t.conditions_free;
     *on = !*on;
     return save(m, &t);
+}
+
+int tournaments_model_has_picture(const TournamentsModel *m)
+{
+    if (m->selected >= m->count || m->list[m->selected].ours) return 0;
+    size_t size = 0;
+    uint8_t *const png = tournaments_model_picture(m, &size);
+    free(png);
+    return png != NULL;
+}
+
+int tournaments_model_set_picture(TournamentsModel *m, const uint8_t *rgba)
+{
+    uint8_t *png = NULL;
+    size_t size = 0;
+    m->why[0] = '\0';
+    if (png_write_rgba(rgba, CARD_ART_W, CARD_ART_H, &png, &size) != PNG_OK) return refuse(m, "That picture cannot be used as a card");
+    const int ok = tournament_store_save_art(m->list[m->selected].id, png, size, m->why, sizeof m->why);
+    png_free(png);
+    if (ok) m->revision++;
+    return ok;
+}
+
+int tournaments_model_default_picture(TournamentsModel *m)
+{
+    m->why[0] = '\0';
+    if (!tournament_store_remove_art(m->list[m->selected].id, m->why, sizeof m->why)) return 0;
+    m->revision++;
+    return 1;
 }
