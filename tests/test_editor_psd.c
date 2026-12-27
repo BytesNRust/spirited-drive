@@ -23,6 +23,7 @@ static int put(const char *rel, const char *text)
 {
     char p[700];
     path_of(p, sizeof p, rel);
+    (void)chmod(p, 0644);   /* a generated file is read-only: a person lifts that before writing over it */
     FILE *f = fopen(p, "wb");
     if (f == NULL) return 0;
     const size_t n = strlen(text);

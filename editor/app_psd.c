@@ -2,6 +2,7 @@
 #include "app.h"
 
 #include "formats/car_kit_paths.h"
+#include "studio/car_kit.h"
 #include "studio/dash_psd.h"
 #include "library.h"
 #include "../studio/dash_piece.h"
@@ -202,6 +203,7 @@ int app_psd_poll(App *a)
     library_changed();
     if (!a->psd.ok) a->dash_stale_ticks = 0;   /* the state it failed on is looked at at the next frame, and blocked (app_psd_auto): the regular look is some seconds away, and a PSD saved before it would be taken for it */
     if (a->psd.ok) {
+        car_kit_lock(a->car.root);
         app_car_reread(a);   /* the lists, and the masks read again (a mask that was open is closed: it was just remade) */
     }
     return 0;

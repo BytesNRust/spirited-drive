@@ -4,6 +4,7 @@
 #include "formats/car_kit_paths.h"
 #include "formats/png.h"
 #include "formats/wide_dash.h"
+#include "studio/car_kit.h"
 #include "studio/fsio.h"
 
 #include <ctype.h>
@@ -146,6 +147,7 @@ int wide_dash_kit_apply(const char *kit, const char *png, ExchangeError *err)
     }
     for (int i = 0; i < PART_COUNT; i++) free(data[i]);
     free(source);
+    if (ok) car_kit_lock(kit);
     return ok;
 }
 

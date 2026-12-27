@@ -299,6 +299,7 @@ static int disc_car_kit(int (*maker)(int, char **, ExchangeError *), const char 
     ExchangeError cockpit_err = { { 0 } };
     if (ok && !own_cockpit(maker, m, p, c, tmp, d, &cockpit_err)) fprintf(stderr, "studio: %s keeps the donor's cockpit: %s\n", id, cockpit_err.message);
     if (!ok) refuse(why, why_cap, "not imported", err.message);
+    if (ok) car_kit_lock(tmp);
     if (ok && rename(tmp, kit) != 0) ok = refuse(why, why_cap, "cannot make the project", strerror(errno));
     fsio_remove_tree(piece);
     if (!ok) fsio_remove_tree(tmp);
@@ -377,6 +378,7 @@ int car_new_kit(const char *cd, const char *port, const char *cars_dir, const ch
     if (!car_new_stem(cars_dir, id, stem, sizeof stem)) return refuse(why, why_cap, "no stem is free for", id);
     if (empty) {
         int made = copy_empty(port, name, id, stem, tmp, why, why_cap);
+        if (made) car_kit_lock(tmp);
         if (made && rename(tmp, kit) != 0) made = refuse(why, why_cap, "cannot make the kit", strerror(errno));
         if (!made) fsio_remove_tree(tmp);
         return made;
@@ -387,6 +389,7 @@ int car_new_kit(const char *cd, const char *port, const char *cars_dir, const ch
     ok = ok && car_kit_save_base(tmp, slot_stems(SLOT_CAR)[car_template_model(template_word)], &err);
     ok = ok && donor_look(tmp, cd, cars_dir, car_template_model(template_word), why, why_cap);
     if (!ok && why[0] == '\0') refuse(why, why_cap, "car kit", err.message);
+    if (ok) car_kit_lock(tmp);
     if (ok && rename(tmp, kit) != 0) ok = refuse(why, why_cap, "cannot make the kit", strerror(errno));
     fsio_remove_tree(piece);
     if (!ok) fsio_remove_tree(tmp);

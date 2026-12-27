@@ -24,6 +24,13 @@ const char *fsio_temp_dir(void);
 
 int fsio_exists(const char *path);
 
+/* A read-only file made writable (Windows refuses to write, replace or remove one); nothing for a file that is not there. The writes and removes here do
+ * it themselves: this is for a caller that writes by other means. */
+void fsio_writable(const char *path);
+
+/* Every file below `dir` made read-only; nothing when there is no `dir`. */
+void fsio_lock_tree(const char *dir);
+
 /* Removes a file; 1 also when it was already gone. */
 int fsio_remove(const char *path);
 

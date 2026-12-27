@@ -242,7 +242,7 @@ static void finish(PsdJob *job)
         return;
     }
     int renamed = 0;
-    for (int i = 0; i < st->count; i++) renamed += rename(st->tmp[i], st->to[i]) == 0;
+    for (int i = 0; i < st->count; i++) fsio_writable(st->to[i]), renamed += rename(st->tmp[i], st->to[i]) == 0;
     if (renamed != st->count) {
         unstage(st);
         free(st);
@@ -253,7 +253,7 @@ static void finish(PsdJob *job)
     free(st);
     if (scratch_dash_has(job, "dash_mask.png") && !scratch_dash_has(job, "dash_color.png")) {   /* a dash.psd with no colour layer: the colour of an older conversion goes */
         char file[PSD_PATH];
-        if (join(file, sizeof file, job->dash_dst, "dash_color.png")) unlink(file);
+        if (join(file, sizeof file, job->dash_dst, "dash_color.png")) fsio_writable(file), unlink(file);
     }
     snprintf(job->text, sizeof job->text, "Converted %d mask%s from %s%s.", job->masks, job->masks == 1 ? "" : "s", job->psd_dir, job->dash_files > 0 ? ", and the dash" : "");
     job->finished = 1, job->ok = 1;

@@ -45,6 +45,13 @@ open(sys.argv[1], "wb").write(b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(
                               chunk(b"IDAT", zlib.compress((b"\0" + b"\0\xff\0" * w) * h)) + chunk(b"IEND", b""))
 P
 
+# what Studio makes is read-only, with a note that says where to edit instead
+locked() {
+    [ -f "$1/art-generated/README.txt" ] || fail "$2: art-generated has no README.txt"
+    w=$(find "$1/art-generated" -type f -perm -u+w ! -name README.txt | head -3)
+    [ -z "$w" ] || fail "$2: generated files are not read-only: $w"
+}
+
 # 1. the kit
 k="$work/kit"
 "$studio" car kit "$p" "$k" >"$work/log" 2>&1 || fail "car kit: $(cat "$work/log")"
@@ -74,7 +81,9 @@ grep -q "art-source/textures" "$k/README.txt" && grep -q "not tested" "$k/README
 
 # 2. the build
 before=$(sources "$k")
+locked "$k" "car kit"
 "$studio" car build "$k" >"$work/log" 2>&1 || fail "car build: $(cat "$work/log")"
+locked "$k" "car build"
 b="$k/build/piece"
 cmp -s "$p/SIMDATA/CARFAMS/KITCAR.CFM" "$b/SIMDATA/CARFAMS/KITCAR.CFM" || fail "the built CFM is not the piece's"
 for f in SIMDATA/CARSPECS/KITCAR.PBS SIMDATA/CARFAMS/KITCAR.PDN; do
@@ -99,6 +108,7 @@ cmp -s "$work/first.CFM" "$b/SIMDATA/CARFAMS/KITCAR.CFM" || fail "a second build
 cp -R "$k" "$work/repainted"
 python3 -B "$(dirname "$0")/psd_paint.py" "$(ls "$work/repainted/art-source/textures/far/"*_frnt.psd)" 250 10 10
 "$studio" car build "$work/repainted" >"$work/log" 2>&1 || fail "car build of a repainted kit: $(cat "$work/log")"
+locked "$work/repainted" "car build of a repainted kit"
 ! cmp -s "$k/art-generated/mesh-preview/far.frnt.png" "$work/repainted/art-generated/mesh-preview/far.frnt.png" || fail "far.frnt.png, Blender's copy, is not repainted"
 
 # 2b. the piece's skins (skins/<name>/<texture>.png) go into the kit and back into the build
@@ -144,6 +154,7 @@ cp -R "$k" "$work/nomesh" && rm "$work/nomesh/art-source/mesh/near.obj"
 "$studio" car check "$work/nomesh" >"$work/log" 2>&1 && fail "car check of a kit with no near OBJ went on"
 grep -q "^error: the model does not build" "$work/log" || fail "car check does not say the model does not build: $(cat "$work/log")"
 cp -R "$k" "$work/masks"
+chmod -R u+w "$work/masks/art-generated"   # the masks are broken by hand below: a person lifts the read-only first
 m=$(ls "$work/masks/art-generated/car_masks" | head -1)
 cp "$work/masks/art-generated/car_masks/$m" "$work/masks/art-generated/car_masks/zzzz_mask.png"
 "$studio" car check "$work/masks" >"$work/log" 2>&1 || fail "car check of a kit with a mask of no texture is a warning, not an error: $(cat "$work/log")"
