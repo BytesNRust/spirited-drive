@@ -524,7 +524,6 @@
 0.1 editor_path_expand
 0.1 editor_point_ops
 0.1 editor_psd_convert
-0.1 editor_psd_manifest
 0.1 editor_psd_stale
 0.1 editor_selection
 0.1 editor_slope

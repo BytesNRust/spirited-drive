@@ -11,7 +11,7 @@
  *                            palette (shpi_exchange.h), the PNGs made from the PSDs; mesh/: the mesh tables the OBJ does not carry), mesh-preview/, car_masks/
  *                            (the masks, grey, as the game reads them: <tex>_mask.png over the near texture <tex>, <tex>_lo_mask.png over the far one; no stem
  *                            level, the build adds it), dash_masks/ (dash_mask.png and dash_color.png, the same way), dash_wide/ (the wide dashboard picture, as
- *                            `car wide-dash` applied it) and .generated.tsv (a hash a generated PNG, for the warning on a hand-edited one; the build ignores it)
+ *                            `car wide-dash` applied it)
  *   engine.wav, engine_off.wav   the car's own engine loops (optional); the build puts them in the piece
  *   shift.wav                    its own gear change click (optional), likewise
  *   photos/                  the showcase's pictures, <name>.png, named by mod.ini's photos= and photo_small=; the build puts them in the piece
@@ -39,7 +39,6 @@ typedef enum {
     CAR_KIT_GEN_MODEL,      /* art-generated/model: the tables of both meshes */
     CAR_KIT_GEN_CAR_MASKS,  /* art-generated/car_masks: flat, <tex>_mask.png; what the build and the editor read */
     CAR_KIT_GEN_DASH_MASKS, /* art-generated/dash_masks: flat, dash_mask.png and dash_color.png */
-    CAR_KIT_GEN_MANIFEST,   /* art-generated/.generated.tsv: name and sha256 of each generated PNG; never copied to build/piece */
     CAR_KIT_PHOTOS,
     CAR_KIT_SKINS,          /* skins/<name>/<texture>.png, as a piece has them */
     CAR_KIT_BUILD,

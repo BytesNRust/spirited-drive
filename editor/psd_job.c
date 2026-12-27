@@ -3,7 +3,6 @@
 #include "studio/fsio.h"
 
 #include "psd_convert.h"
-#include "psd_manifest.h"
 
 #include <dirent.h>
 #include <errno.h>
@@ -116,17 +115,6 @@ static void unstage(Staged *st)
     st->count = 0;
 }
 
-/* a PNG in `dest` Convert PSD must not replace: its hash is not the manifest's, or the manifest has no line for it (a kit from before the manifest) and it is not what the PSD gives (`src`, the scratch copy) */
-static int kept_by_hand(const Manifest *known, const char *dest, const char *name, const char *src)
-{
-    const GenState state = manifest_state(known, dest, name);
-    if (state == GEN_EDITED) return 1;
-    if (state != GEN_UNKNOWN) return 0;
-    char mine[MANIFEST_SHA], theirs[MANIFEST_SHA], path[PSD_PATH];
-    if (!join(path, sizeof path, dest, name) || !manifest_file_sha(path, mine)) return 0;
-    return !manifest_file_sha(src, theirs) || strcmp(mine, theirs) != 0;
-}
-
 /* every PNG written below `from` (one folder a car, PNG files) copied beside its place in `dest`; the count, -1 on a failure */
 /* `to` with ".psdtmp" after it, into `tmp`; 0 when it does not fit (not snprintf: gcc's -Wrestrict takes two members of one struct for overlapping) */
 static int with_tmp_suffix(char *tmp, size_t size, const char *to)
@@ -141,8 +129,17 @@ static int with_tmp_suffix(char *tmp, size_t size, const char *to)
 
 static int same_bytes(const char *a, const char *b)
 {
-    char first[MANIFEST_SHA], second[MANIFEST_SHA];
-    return manifest_file_sha(a, first) && manifest_file_sha(b, second) && strcmp(first, second) == 0;
+    FILE *f = fopen(a, "rb"), *g = f != NULL ? fopen(b, "rb") : NULL;
+    int same = f != NULL && g != NULL;
+    for (int more = 1; same && more;) {
+        char x[8192], y[8192];
+        const size_t n = fread(x, 1, sizeof x, f);
+        same = fread(y, 1, sizeof y, g) == n && memcmp(x, y, n) == 0 && !ferror(f) && !ferror(g);
+        more = n == sizeof x;
+    }
+    if (f != NULL) fclose(f);
+    if (g != NULL) fclose(g);
+    return same;
 }
 
 /* A PNG left as it is can still be older than its PSD (NAME_mask.png comes from NAME.psd, the dash's PNGs from dash.psd): it would be looked at as stale for ever, so its time, and
@@ -168,7 +165,7 @@ static void bring_up_to_date(const char *psd_dir, const char *png_path, int dash
     closedir(d);
 }
 
-static int stage_pngs(PsdJob *job, const Manifest *known, const char *from, const char *dest, Staged *st)
+static int stage_pngs(const char *from, const char *dest, Staged *st)
 {
     DIR *d = opendir(from);
     if (d == NULL) return 0;
@@ -181,12 +178,6 @@ static int stage_pngs(PsdJob *job, const Manifest *known, const char *from, cons
             const size_t len = strlen(f->d_name);
             char src[PSD_PATH];
             if (len < 5 || strcmp(f->d_name + len - 4, ".png") != 0 || !join(src, sizeof src, sub, f->d_name)) continue;
-            if (!job->force && known != NULL && kept_by_hand(known, dest, f->d_name, src)) {   /* edited by hand since Studio made it, or a PNG of a project with no manifest line that is not what the PSD gives: kept */
-                const size_t used = strlen(job->kept_names);
-                job->kept++;
-                if (used + strlen(f->d_name) + 3 < sizeof job->kept_names) snprintf(job->kept_names + used, sizeof job->kept_names - used, "%s%s", used > 0 ? ", " : "", f->d_name);
-                continue;
-            }
             char there[PSD_PATH];
             if (st->same_count < STAGE_MAX && join(there, sizeof there, dest, f->d_name) && same_bytes(there, src)) {
                 snprintf(st->same[st->same_count++], sizeof st->same[0], "%s", there);
@@ -224,46 +215,29 @@ static int scratch_dash_has(const PsdJob *job, const char *name)
     return n > 0 && (size_t)n < sizeof path && access(path, F_OK) == 0;
 }
 
-static int same_manifest(const Manifest *a, const Manifest *b)
-{
-    if (a->count != b->count) return 0;
-    for (int i = 0; i < b->count; i++) {
-        const char *sha = manifest_sha(a, b->entry[i].name);
-        if (sha == NULL || strcmp(sha, b->entry[i].sha) != 0) return 0;
-    }
-    return 1;
-}
-
 static void finish(PsdJob *job)
 {
     char from[PSD_PATH];
     Staged *st = calloc(1, sizeof *st);
-    Manifest *manifest = job->manifest[0] != '\0' ? calloc(1, sizeof *manifest) : NULL;
-    if (st == NULL || (job->manifest[0] != '\0' && manifest == NULL)) {
-        free(st);
-        free(manifest);
+    if (st == NULL) {
         fail(job, "out of memory");
         return;
     }
-    int written = manifest == NULL || manifest_load(job->manifest, manifest);
     if (!join(from, sizeof from, job->scratch, "masks")) {
         fail(job, "a path is too long");
         free(st);
-        free(manifest);
         return;
     }
-    job->masks = stage_pngs(job, manifest, from, job->masks_dst, st);
-    if (job->masks >= 0 && job->masks + job->kept > 0 && join(from, sizeof from, job->scratch, "dash")) job->dash_files = stage_pngs(job, manifest, from, job->dash_dst, st);
+    job->masks = stage_pngs(from, job->masks_dst, st);
+    if (job->masks > 0 && join(from, sizeof from, job->scratch, "dash")) job->dash_files = stage_pngs(from, job->dash_dst, st);
     if (job->masks < 0 || job->dash_files < 0) {
         unstage(st);
         free(st);
-        free(manifest);
         fail(job, "a file could not be written into the project (nothing was changed)");
         return;
     }
-    if (job->masks + job->kept == 0) {
+    if (job->masks == 0) {
         free(st);
-        free(manifest);
         fail(job, "no PSD of the car was found in its PSD folder");
         return;
     }
@@ -272,38 +246,16 @@ static void finish(PsdJob *job)
     if (renamed != st->count) {
         unstage(st);
         free(st);
-        free(manifest);
         fail(job, "some files could not be put in place: the project may hold part of the new masks");
         return;
     }
-    Manifest *before = manifest != NULL ? malloc(sizeof *before) : NULL;   /* NULL: the manifest is written whatever it says */
-    if (before != NULL) *before = *manifest;
-    for (int i = 0; manifest != NULL && i < st->count + st->same_count; i++) {   /* what was made, hashed: a later edit of it by hand is told from it */
-        const char *file = i < st->count ? st->to[i] : st->same[i - st->count];
-        const char *base = strrchr(file, '/');
-        char sha[MANIFEST_SHA];
-        written &= manifest_file_sha(file, sha) && manifest_set(manifest, base != NULL ? base + 1 : file, sha);
-    }
     for (int i = 0; i < st->same_count; i++) bring_up_to_date(job->psd_dir, st->same[i], strstr(st->same[i], "/dash_mask.png") != NULL || strstr(st->same[i], "/dash_color.png") != NULL);
     free(st);
-    const int has_dash = scratch_dash_has(job, "dash_mask.png"), has_colour = scratch_dash_has(job, "dash_color.png");   /* what the reader made says whether the dash.psd has a colour layer, whatever was kept */
-    if (has_dash && !has_colour) {   /* a dash.psd with no colour layer: the colour of an older conversion goes */
+    if (scratch_dash_has(job, "dash_mask.png") && !scratch_dash_has(job, "dash_color.png")) {   /* a dash.psd with no colour layer: the colour of an older conversion goes */
         char file[PSD_PATH];
-        const GenState was = manifest != NULL ? manifest_state(manifest, job->dash_dst, "dash_color.png") : GEN_MISSING;
-        const int by_hand = !job->force && (was == GEN_EDITED || was == GEN_UNKNOWN);   /* an edit of it is kept too, and one the manifest has no line for (nothing says Studio made it) */
-        if (!by_hand && join(file, sizeof file, job->dash_dst, "dash_color.png")) unlink(file);
-        if (!by_hand && manifest != NULL) manifest_forget(manifest, "dash_color.png");
+        if (join(file, sizeof file, job->dash_dst, "dash_color.png")) unlink(file);
     }
-    if (manifest != NULL && (before == NULL || !same_manifest(before, manifest) || access(job->manifest, F_OK) != 0)) written &= manifest_save(job->manifest, manifest);
-    free(before);
-    free(manifest);
-    if (!written) {
-        fail(job, "the masks were made, but their manifest (.generated.tsv) could not be written");
-        return;
-    }
-    const int n = snprintf(job->text, sizeof job->text, "Converted %d mask%s from %s%s.", job->masks, job->masks == 1 ? "" : "s", job->psd_dir, job->dash_files > 0 ? ", and the dash" : "");
-    if (job->kept > 0 && n > 0 && (size_t)n < sizeof job->text)
-        snprintf(job->text + n, sizeof job->text - (size_t)n, " Kept, not replaced: %s (%s not what Studio made from the PSDs: edited by hand, or put there another way). Press Update masks from PSD and choose Replace to replace %s with what the PSDs make.", job->kept_names, job->kept == 1 ? "it is" : "they are", job->kept == 1 ? "it" : "them");
+    snprintf(job->text, sizeof job->text, "Converted %d mask%s from %s%s.", job->masks, job->masks == 1 ? "" : "s", job->psd_dir, job->dash_files > 0 ? ", and the dash" : "");
     job->finished = 1, job->ok = 1;
     clean_scratch(job);
 }
@@ -325,10 +277,10 @@ static void *convert_thread(void *arg)
     return NULL;
 }
 
-int psd_job_start(PsdJob *job, const char *psd_dir, const char *folder, const char *masks_dst, const char *dash_dst, const char *manifest, int force, char *why, size_t why_cap)
+int psd_job_start(PsdJob *job, const char *psd_dir, const char *folder, const char *masks_dst, const char *dash_dst, char *why, size_t why_cap)
 {
     if (job->started) return snprintf(why, why_cap, "a conversion is running already"), 0;
-    if (strlen(psd_dir) >= PSD_PATH || strlen(masks_dst) >= PSD_PATH || strlen(dash_dst) >= PSD_PATH || strlen(manifest) >= PSD_PATH || strlen(folder) >= sizeof job->folder || folder[0] == '\0' || folder[0] == '.' || strchr(folder, '/') != NULL)
+    if (strlen(psd_dir) >= PSD_PATH || strlen(masks_dst) >= PSD_PATH || strlen(dash_dst) >= PSD_PATH || strlen(folder) >= sizeof job->folder || folder[0] == '\0' || folder[0] == '.' || strchr(folder, '/') != NULL)
         return snprintf(why, why_cap, "a path is too long"), 0;
     if (job->ready) pthread_mutex_destroy(&job->lock);
     psd_job_init(job);
@@ -338,8 +290,6 @@ int psd_job_start(PsdJob *job, const char *psd_dir, const char *folder, const ch
     snprintf(job->folder, sizeof job->folder, "%s", folder);
     snprintf(job->masks_dst, sizeof job->masks_dst, "%s", masks_dst);
     snprintf(job->dash_dst, sizeof job->dash_dst, "%s", dash_dst);
-    snprintf(job->manifest, sizeof job->manifest, "%s", manifest);
-    job->force = force;
     if (snprintf(job->scratch, sizeof job->scratch, "%s/tnfs-psd-XXXXXX", fsio_temp_dir()) >= (int)sizeof job->scratch || mkdtemp(job->scratch) == NULL)
         return job->scratch[0] = '\0', snprintf(why, why_cap, "no scratch folder for the conversion"), 0;
     job->running = 1;

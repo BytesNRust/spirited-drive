@@ -34,7 +34,6 @@ static const char *const PATHS[CAR_KIT_PATHS] = {
     [CAR_KIT_ART_GENERATED] = "art-generated",
     [CAR_KIT_GEN_CAR_MASKS] = "art-generated/car_masks",
     [CAR_KIT_GEN_DASH_MASKS] = "art-generated/dash_masks",
-    [CAR_KIT_GEN_MANIFEST] = "art-generated/.generated.tsv",
     [CAR_KIT_PHOTOS] = "photos",
     [CAR_KIT_SKINS] = "skins",
     [CAR_KIT_BUILD] = "build",

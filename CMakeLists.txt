@@ -1202,7 +1202,7 @@ if(NOT EMSCRIPTEN)
         add_test(NAME catalogue_collect COMMAND ${Python3_EXECUTABLE} -B ${CMAKE_SOURCE_DIR}/tests/catalogue_collect.py $<TARGET_FILE:tnfs> $<TARGET_FILE:catalogue_index>)
     endif()
     # dep100 item 6: the originals as kits (editor/car_export_kit.c), run by tools/migrate_originals.py; not shipped
-    add_executable(car_export_kits tools/car_export_kits.c tools/car_migrate_art.c editor/car_export_kit.c editor/car_export.c editor/psd_manifest.c)
+    add_executable(car_export_kits tools/car_export_kits.c tools/car_migrate_art.c editor/car_export_kit.c editor/car_export.c)
     target_include_directories(car_export_kits PRIVATE editor ${CMAKE_SOURCE_DIR})
     target_link_libraries(car_export_kits PRIVATE tnfs_tools tnfs_core)
     target_compile_options(car_export_kits PRIVATE ${TNFS_WARNINGS})
@@ -1337,7 +1337,7 @@ if(NOT EMSCRIPTEN AND TNFS_EDITOR)
         editor/light_band.c editor/light_brush.c editor/light_drive.c editor/light_photo.c editor/live_client.c editor/live_orbit.c editor/live_view.c editor/light_rows.c editor/light_strip.c editor/light_track.c editor/light_track_write.c editor/light_track_copy.c editor/light_track_session.c
         editor/mask_changes.c editor/mask_edit.c editor/mask_tex.c editor/model_scene.c editor/model_view.c editor/night_view.c editor/original_track.c
         editor/original_track_trace.c editor/path_expand.c editor/pipes_view.c editor/point_ops.c editor/police_cars.c editor/proc_run.c editor/project_trace.c editor/project.c editor/provenance.c editor/format2.c
-        editor/psd_convert.c editor/psd_job.c editor/psd_manifest.c editor/psd_stale.c editor/race_sheet.c editor/selection.c editor/session.c
+        editor/psd_convert.c editor/psd_job.c editor/psd_stale.c editor/race_sheet.c editor/selection.c editor/session.c
         editor/shortcut_keys.c editor/slope_block.c editor/sources.c editor/status_log.c editor/texture_file.c editor/track_help.c
         editor/dash_psd.c editor/track_mask_make_psd.c editor/track_masks.c editor/track_tex.c editor/track_undo.c editor/trash.c editor/tweak.c editor/value_help.c
         editor/view.c editor/window_fit.c editor/wizard.c editor/workspace.c game/sys/data_check.c game/sys/data_manifest.c game/sys/exe_builds.c
@@ -1552,10 +1552,6 @@ if(NOT EMSCRIPTEN AND TNFS_EDITOR)
     target_link_libraries(test_editor_psd_stale PRIVATE tnfs_editor_core)
     target_include_directories(test_editor_psd_stale PRIVATE editor tests)
     target_compile_options(test_editor_psd_stale PRIVATE ${TNFS_WARNINGS})
-    add_executable(test_editor_psd_manifest tests/test_editor_psd_manifest.c)   # the hash of each generated mask PNG, for the warning on a hand-edited one
-    target_link_libraries(test_editor_psd_manifest PRIVATE tnfs_editor_core)
-    target_include_directories(test_editor_psd_manifest PRIVATE editor tests ${CMAKE_SOURCE_DIR})
-    target_compile_options(test_editor_psd_manifest PRIVATE ${TNFS_WARNINGS})
     add_executable(test_editor_race_sheet tests/test_editor_race_sheet.c)   # dep98: a sheet's cells, photos, grid, labels, PNG
     target_include_directories(test_editor_race_sheet PRIVATE editor tests ${CMAKE_SOURCE_DIR})
     target_link_libraries(test_editor_race_sheet PRIVATE tnfs_editor_core)
@@ -1992,7 +1988,6 @@ if(NOT EMSCRIPTEN)
         add_test(NAME editor_mask_changes COMMAND test_editor_mask_changes)
         add_test(NAME editor_car_table COMMAND test_editor_car_table ${CMAKE_SOURCE_DIR})
         add_test(NAME editor_psd_convert COMMAND test_editor_psd_convert)
-        add_test(NAME editor_psd_manifest COMMAND test_editor_psd_manifest)
         add_test(NAME psd_job COMMAND test_psd_job)
         add_test(NAME editor_psd COMMAND test_editor_psd)
         add_test(NAME editor_dash_check COMMAND test_editor_dash_check)
