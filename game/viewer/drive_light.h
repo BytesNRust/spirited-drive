@@ -66,6 +66,8 @@ int drive_light_palette_lit_colour(const uint8_t palette[768], const uint8_t rgb
 void drive_light_world_class(const uint8_t *layer, int width, int height, int scale);
 /* 1 when the race loaded is at night (the night's sky and dash). */
 int drive_light_night(void);
+/* port: the sun the made light's shadows are cast from, radians (terrain_light.h's angles); 0 when the light has none */
+int drive_light_sun(float *azimuth, float *elevation);
 /* 1 when the gauges are lit (gauge_light): the night, and with gauge_exterior the dusk and rain with rain_lamps */
 int drive_light_gauges_lit(void);
 int drive_light_active(void);

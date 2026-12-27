@@ -64,6 +64,14 @@ int gen_sky_disc(int dx, int dy, int r)
     return (inside * 255 + SUB * SUB / 2) / (SUB * SUB);
 }
 
+void gen_sky_sun_way(float azimuth, float elevation, int32_t way[3])
+{
+    const float flat = cosf(elevation) * (float)(1 << 20);
+    way[0] = (int32_t)lrintf(flat * cosf(azimuth));
+    way[1] = (int32_t)lrintf(sinf(elevation) * (float)(1 << 20));
+    way[2] = (int32_t)lrintf(flat * sinf(azimuth));
+}
+
 static uint32_t xrgb(const float c[3], float dither)
 {
     uint32_t word = 0;
