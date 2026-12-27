@@ -35,7 +35,7 @@ int fam_palette_make(const FamPicture *pics, size_t n, uint8_t palette6[FAM_PALE
 
 /* A stage's palette: the race loads only its first FAM_STAGE_COLOURS entries and matches every other colour onto them. So the cut, the small
  * saturated colours it leaves out (a sign's yellow) and the shades all stand there; the rest repeat the first. `seen` are pictures the stage shows that
- * are not in its bitmaps (its objects', which the race matches onto it): their saturated colours are kept too. 0 when memory runs out. */
+ * are not in its bitmaps (its objects', which the race matches onto it): the cut is for their colours as well. 0 when memory runs out. */
 enum { FAM_STAGE_COLOURS = 96 };
 int fam_palette_make_stage(const FamPicture *pics, size_t n, const FamPicture *seen, size_t seen_count, uint8_t palette6[FAM_PALETTE_BYTES]);
 /* The same median cut into at most `colours` entries (1..247), from entry 0, the rest black, and no shades kept back. 0 when memory runs out. */

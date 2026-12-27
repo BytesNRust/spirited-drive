@@ -196,22 +196,34 @@ static void reserve_shades(uint8_t palette6[FAM_PALETTE_BYTES], int count)
 }
 
 /* the cut's entries from 0, at most `most`: how many it made, 0 when memory runs out */
-static int cut_into(const FamPicture *pics, size_t n, int most, uint8_t palette6[FAM_PALETTE_BYTES])
+/* the histogram of `pics` and, with them, of `seen` */
+static uint32_t *histogram_of_both(const FamPicture *pics, size_t n, const FamPicture *seen, size_t seen_count)
+{
+    uint32_t *hist = histogram_of(pics, n);
+    uint32_t *more = seen_count > 0 ? histogram_of(seen, seen_count) : NULL;
+    if (hist == NULL || (seen_count > 0 && more == NULL)) { free(hist); free(more); return NULL; }
+    for (size_t cell = 0; more != NULL && cell < CELLS; cell++) hist[cell] += more[cell];
+    free(more);
+    return hist;
+}
+
+static int cut_into(const uint32_t *hist, int most, uint8_t palette6[FAM_PALETTE_BYTES])
 {
     memset(palette6, 0, FAM_PALETTE_BYTES);
-    uint32_t *hist = histogram_of(pics, n);
     Box *boxes = malloc(sizeof *boxes * MAX_BOXES);
-    if (hist == NULL || boxes == NULL) { free(hist); free(boxes); return 0; }
+    if (boxes == NULL) return 0;
     const int count = median_cut_boxes(hist, boxes, most);
     for (int i = 0; i < count; i++) box_mean(hist, &boxes[i], palette6 + 3 * i);
     free(boxes);
-    free(hist);
     return count;
 }
 
 int fam_palette_cut(const FamPicture *pics, size_t n, int colours, uint8_t palette6[FAM_PALETTE_BYTES])
 {
-    return cut_into(pics, n, colours < MAX_BOXES ? colours : MAX_BOXES, palette6) != 0;
+    uint32_t *hist = histogram_of(pics, n);
+    const int count = hist != NULL ? cut_into(hist, colours < MAX_BOXES ? colours : MAX_BOXES, palette6) : 0;
+    free(hist);
+    return count != 0;
 }
 
 /* the entries a palette keeps back for its accents */
@@ -247,17 +259,13 @@ static int add_accents(const uint32_t *hist, uint8_t palette6[FAM_PALETTE_BYTES]
     return count;
 }
 
-/* at most `entries` in use: the median cut's, the accents and the shades kept back; 0 when it cannot. The accents are picked from `pics` and `seen`. */
+/* at most `entries` in use: the median cut's, the accents and the shades kept back, all of them from `pics` and `seen`; 0 when it cannot */
 static int cut_with_accents(const FamPicture *pics, size_t n, const FamPicture *seen, size_t seen_count, int entries, uint8_t palette6[FAM_PALETTE_BYTES])
 {
-    int count = cut_into(pics, n, entries - ACCENT_SLOTS - SHADE_SLOTS, palette6);
-    if (count == 0) return 0;
-    uint32_t *hist = histogram_of(pics, n);
-    uint32_t *more = seen_count > 0 ? histogram_of(seen, seen_count) : NULL;
-    const int ok = hist != NULL && (seen_count == 0 || more != NULL);
-    for (size_t cell = 0; ok && more != NULL && cell < CELLS; cell++) hist[cell] += more[cell];
+    uint32_t *hist = histogram_of_both(pics, n, seen, seen_count);
+    int count = hist != NULL ? cut_into(hist, entries - ACCENT_SLOTS - SHADE_SLOTS, palette6) : 0;
+    const int ok = count != 0;
     if (ok) count = add_accents(hist, palette6, count), reserve_shades(palette6, count);
-    free(more);
     free(hist);
     return ok;
 }
