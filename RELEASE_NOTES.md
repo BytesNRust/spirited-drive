@@ -1,4 +1,9 @@
-**Spirited Drive** 0.21.0.
+**Spirited Drive** 0.21.0 is our Christmas release, three days after 0.20.0: replays you hear from the television camera, traffic in single races, rivals that slip in rain and snow, and tournaments that remember where you were.
+
+<p>
+<img width="425" alt="A replay seen from a helicopter camera, two cars on a wet road" src="IMAGE-1" />
+<img width="320" alt="A single race on City at dusk with traffic on the road" src="IMAGE-2" />
+</p>
 
 ## Install
 
@@ -17,23 +22,7 @@ On the first start, Spirited Drive Manager asks for your CD (a folder with its f
 
 ## New in 0.21.0
 
-Better television replays with sound to match, traffic in single races, rivals that feel the rain and snow, more say over a wheel's force feedback, and a few new switches.
-
-**Racing online: everyone needs 0.21.0.** It does not race with 0.20.0 or older, so update every computer before you play together.
-
-**Going back to 0.20.0** after playing this version loses your ghosts.
-
-### Traffic in single races
-
-In Restomod, a single race can now have traffic: five cars on City, Coastal and Alpine, and a police car where the track has police. The traffic stays around you, so rivals far away do not meet it. It is off by default: turn it on in Customize Spirited Drive, Driving, under Single race. The CD's circuits and tournaments stay as they were. Records set with it say MORE CARS in their row, and 0.20.0 cannot play its replays. This is new and little tested.
-
-A circuit added by a mod can take this traffic too, with no police. New and little tested.
-
-Online, a single race of exactly two players has it when the host is in Restomod and has it on: five traffic cars and no police. With more players the race has none. New and little tested.
-
-### Rivals in rain and snow
-
-In Restomod, the computer's rivals now lose grip in rain and snow as you do: they brake earlier and take bends more slowly. You notice it most on snow; in rain the difference is small. Dry races are unchanged.
+There is a lot under the tree: a steadier television helicopter, more say over a wheel's force feedback, more traffic in Head-to-head, a better ghost car and a few new switches as well. Try them and tell us how it goes.
 
 ### Television cameras in replays
 
@@ -47,18 +36,26 @@ In Restomod, the computer's rivals now lose grip in rain and snow as you do: the
 - **What is in front stays in front.** The car being followed is no longer drawn on top of rivals and scenery that are nearer the camera.
 - **Pause is still.** Tyre smoke no longer keeps moving in a paused replay, the front wheels stay as they were when you paused, and after a rewind or fast-forward the picture shows the new moment as soon as you let go of the button.
 
-### Wheels
+### Traffic in single races
 
-- **Weight when slow.** The wheel is heavier while the car is slow or stopped and lightens as you speed up. Set it on the Force feedback page.
-- **A Test beside each effect** plays it on its own. Effects now go up to 200 %, there is a new minimum force row, and the page warns you when steering force and vibration together are more than the wheel can give.
-- **Menu buttons.** In the menus, Accept and Back can now use a button you already use in the race.
-- **Gamepads.** The Road effects Test now rumbles instead of saying it is for wheels only.
+In Restomod, a single race can now have traffic: five cars on City, Coastal and Alpine, and a police car where the track has police. The traffic stays around you, so rivals far away do not meet it. It is off by default: turn it on in Customize Spirited Drive, Driving, under Single race. The original circuits and tournaments stay as they were. Records set with it say MORE CARS in their row, and 0.20.0 cannot play its replays. This is new and little tested.
+
+### Rivals in rain and snow
+
+In Restomod, the computer's rivals now lose grip in rain and snow as you do: they brake earlier and take bends more slowly. You notice it most on snow; in rain the difference is small. Dry races are unchanged.
 
 ### Tournaments
 
 In Restomod, each new tournament's card shows your best place and the race you are on. A tournament you left half way says which race it is at when you choose RACE, and offers Continue or Start again.
 
 The card also shows the race's own weather, time of day and laps, finished races stay in the track selector, and the car page steps through every car.
+
+### Wheels
+
+- **Weight when slow.** The wheel is heavier while the car is slow or stopped and lightens as you speed up. Set it on the Force feedback page.
+- **A Test beside each effect** plays it on its own. Effects now go up to 200 %, there is a new minimum force row, and the page warns you when steering force and vibration together are more than the wheel can give.
+- **Menu buttons.** In the menus, Accept and Back can now use a button you already use in the race.
+- **Gamepads.** The Road effects Test now rumbles instead of saying it is for wheels only.
 
 ### More traffic in Head-to-head
 
@@ -67,6 +64,8 @@ In Restomod, Traffic in the Head-to-head block has a new choice, **More**: ten t
 ### The ghost car
 
 In Restomod's time trial, the ghost of your best lap now wears the colour the lap was driven in, and you can see it in the rear view mirror. Customize Spirited Drive, Driving has a Ghost car row to show or hide it, the same as the G key. 360 Camera has moved from that page to Race screen.
+
+**Going back to 0.20.0** after playing this version loses your ghosts.
 
 ### New switches
 
@@ -81,6 +80,12 @@ In Customize Spirited Drive:
 
 In Restomod, with car colours on, the traffic comes in varied colours. New and little tested.
 
+### Network races
+
+**Everyone needs 0.21.0:** it does not play online with 0.20.0 or older, so update every computer before you play together.
+
+**Traffic for two.** Online, a single race of exactly two players has it when the host is in Restomod and has it on: five traffic cars and no police. With more players the race has none. New and little tested.
+
 ### Fixed
 
 - With traffic on, your race place no longer counts traffic and police cars, and a traffic car's horn no longer sounds like a rival's.
@@ -89,9 +94,10 @@ In Restomod, with car colours on, the traffic comes in varied colours. New and l
 - At night and in tunnels, a car is no longer drawn all black for a moment.
 - Clicking Done with the mouse in a replay opened from the pause menu no longer freezes the screen.
 - The text we added to the menus (Graphics Detail, Controls Setup, Customize Spirited Drive, Game Mode, our credits and the CHEATS ENABLED banner) now has the soft shadow of the original menus.
+- The shadow under menu items is a little lighter.
 - On a very slow computer, one tap of a key in a menu no longer counts more than once.
 
-For mod makers: a tournament file can leave the time of day and the weather to the player, a track with only midday art can be raced mirrored, an added circuit can have traffic and police in Restomod, an added car can show its speed in figures and its revs as a bar, a car without pop-up headlights can be given them, and an added track can hold up to 2048 scenery objects, placed up to 4096 times ([modding guide](https://github.com/BytesNRust/spirited-drive/blob/main/docs/modding.md)).
+Mods cannot be installed from the downloads yet. For those already building them: a tournament file can leave the time of day and the weather to the player, a track with only midday art can be raced mirrored, an added circuit can have traffic and police in Restomod (in a single race, traffic only, new and little tested), an added car can show its speed in figures and its revs as a bar, a car without pop-up headlights can be given them, and an added track can hold up to 2048 scenery objects, placed up to 4096 times ([modding guide](https://github.com/BytesNRust/spirited-drive/blob/main/docs/modding.md)).
 
 ## Always in the workshop
 
