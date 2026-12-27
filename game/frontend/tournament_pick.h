@@ -27,7 +27,7 @@ int tournament_pick_entries(TournamentEntry *out, int cap, int original, const E
 int tournament_pick_step(int n, int at, int direction);
 
 /* the tracks `e` offers into `out`, in order; how many. An original class: its tracks (Lost Vegas, `lost_vegas` 1, is class A's). Another
- * tournament (`t` and `p` its file and progress): the races left, the next one alone when the order is fixed; with none left, all of them */
+ * tournament (`t` and `p` its file and progress): every race, or when the order is fixed those run and the next one */
 int tournament_pick_tracks(const TournamentEntry *e, const TournamentIni *t, const TournamentProgress *p, int lost_vegas,
                            int out[TOURNAMENT_ENTRY_TRACKS]);
 
@@ -91,6 +91,8 @@ const char *tournament_cards_id(const TournamentCards *c);
 int tournament_cards_car(const TournamentCards *c, const Edition *edition, int car, int direction);
 /* 1 when a tournament of the port's has `track`'s race run and is not over */
 int tournament_cards_ran(const TournamentCards *c, int track);
+/* the race `track` is in it: the one it was run as, else the next (the last once it is over); 0: no race */
+int tournament_cards_number(const TournamentCards *c, int track);
 /* the race of the tournament shown on `track` with its conditions; NULL: none */
 const TournamentRace *tournament_cards_race(const TournamentCards *c, int track);
 /* the time and weather (TOURNAMENT_*) that race is run in: the file's, or in a tournament with free conditions the player's choice for it; 0: no race */

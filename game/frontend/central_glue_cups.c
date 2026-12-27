@@ -37,10 +37,10 @@ static int cup_screen_race(void *ctx, int track, TrackSelectRace *out)
     (void)ctx;
     const TournamentRace *const r = tournament_cards_race(&cg_cards, track);
     if (r == NULL) return 0;
-    const int races = cg_cards.ini.races, done = cg_cards.progress.done;
+    const int races = cg_cards.ini.races;
     int time = 0, weather = 0;
     tournament_cards_conditions(&cg_cards, track, &time, &weather);
-    *out = (TrackSelectRace){ done < races ? done + 1 : 1, races, tournament_race_laps(r), weather, time, r->mirror, r->rally, r->reverse };
+    *out = (TrackSelectRace){ tournament_cards_number(&cg_cards, track), races, tournament_race_laps(r), weather, time, r->mirror, r->rally, r->reverse };
     return 1;
 }
 

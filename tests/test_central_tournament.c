@@ -71,6 +71,15 @@ static int32_t cup_enter(void *ctx)
 }
 static void pre_race(void *ctx) { (void)ctx, races_begun++; }
 
+static int shown_type;
+static void showcase(void *ctx) { (void)ctx; shown_type = race_type, player_car = 1; }
+static void palette_put(void *ctx, uint8_t *rgb, int32_t first, int32_t count, const uint8_t *src, int32_t mode)
+{
+    (void)ctx, (void)rgb, (void)first, (void)count, (void)src, (void)mode;
+}
+static void showcase_music(void *ctx, const char *name) { (void)ctx, (void)name; }
+static void fade(void *ctx, int32_t first, int32_t count) { (void)ctx, (void)first, (void)count; }
+
 static int32_t px, py;
 static int32_t in_rect(void *ctx, int32_t x0, int32_t x1, int32_t y0, int32_t y1) { (void)ctx; return px >= x0 && px <= x1 && py >= y0 && py <= y1; }
 static void quiet(void *ctx) { (void)ctx; }
@@ -80,7 +89,9 @@ static void play(void *ctx, int32_t s) { (void)ctx, (void)s; }
 static const ControlCentralOps OPS = { .select = play, .in_rect = in_rect, .pointer_off = quiet, .pointer_move_to = move_to, .sound = play, .deadline_set = play, .load_bank = load_bank, .load_cup_card = load_cup_card, .shape = shape, .blit = blit, .blit_masked = blit, .free = free_bank,
                                        .text_width = width, .text_select = select_style, .text_shadowed = shadowed, .car_flags = no_flags, .type_changed = no_flags, .track_forward = forward,
                                        .track_backward = forward, .ticks = none, .chat_waiting = none, .cup_marks = cup_marks, .card_overlay = card_overlay, .card_badges = card_badges,
-                                       .cup_enter = cup_enter, .pre_race = pre_race, .pointer_click = quiet };
+                                       .cup_enter = cup_enter, .pre_race = pre_race, .pointer_click = quiet,
+                                       .showcase = showcase, .showcase_after = quiet, .music_start = showcase_music, .music_end = quiet,
+                                       .music_fade_out = quiet, .fade_out = fade, .palette_put = palette_put };
 static ControlCentralState st;
 static CentralRun r;
 
@@ -91,7 +102,8 @@ static void start(int track_now, int16_t lost)
     st.laps = &laps, st.restomod = &restomod, st.net_self = &net_self, st.lost_vegas = &lost_vegas, st.lost = lost, st.cups = &cards, st.was = was, st.art = art, st.paths = "", st.net_hover = &hover, st.nomercy = &nomercy, st.track_flags = &flags, st.pointer_active = &pointer_active, st.screen = &screen;
     st.net_second = &net_second;
     memset(&r, 0, sizeof r);
-    r.st = &st, r.ops = &OPS;
+    static const uint8_t pal[16 + 768];
+    r.st = &st, r.ops = &OPS, r.pal = pal;
     race_type = 3, track = (int16_t)track_now, player_car = 4, restomod = 1;
     memset(&cards, 0, sizeof cards);
     if (central_cups_on(&st)) tournament_cards_open(&cards, NULL, track);
@@ -210,6 +222,42 @@ static void test_race_asks(void)
     CHECK(r.redraw != 0);
 }
 
+/* a race already run stays in the selector, marked and locked: the card comes up on one still to run, and the player may step back to it */
+static void test_a_run_race_stays_listed(void)
+{
+    start(1, 0);
+    central_opponent_up(&r, 0);
+    central_opponent_up(&r, 0);
+    cards.progress.done = 1;
+    snprintf(cards.progress.track[0], sizeof cards.progress.track[0], "rusty");
+    r.track_was = -1, r.race_was = race_type, track = 3;
+    central_after_follow(&r);
+    const int next = track;
+    CHECK(next != 3);   /* not on the race already run */
+    central_track_step(&r, -1);
+    CHECK_EQ_INT(track, 3);
+    central_after_follow(&r);
+    CHECK_EQ_INT(track, 3);   /* stays: it is listed */
+    CHECK(tournament_cards_ran(&cards, track));
+    CHECK_EQ_INT(tournament_cards_number(&cards, track), 1);   /* it was race 1, not the one coming */
+    CHECK_EQ_INT(tournament_cards_number(&cards, next), 2);
+}
+
+/* the car page from a tournament steps all eight cars, as outside one; the card then takes one the tournament allows */
+static void test_the_showcase_steps_every_car(void)
+{
+    start(1, 0);
+    central_opponent_up(&r, 0);
+    central_opponent_up(&r, 0);
+    cards.ini.car_locked = 1, cards.progress.done = 1, cards.progress.car = 4;
+    player_car = 4, shown_type = -1;
+    r.item = CC_CAR, r.keys_armed = 1;
+    central_select(&r);
+    CHECK_EQ_INT(shown_type, 0);      /* the page steps as in a single race */
+    CHECK_EQ_INT(race_type, 3);       /* and the tournament is back */
+    CHECK_EQ_INT(player_car, 4);      /* the locked car, not the one left on the page */
+}
+
 /* each of the game's own tournaments ships its picture, the rival card's size */
 static void test_the_pictures(void)
 {
@@ -300,6 +348,8 @@ int main(void)
     test_the_pictures();
     test_the_marks();
     test_race_asks();
+    test_a_run_race_stays_listed();
+    test_the_showcase_steps_every_car();
     test_reaching_the_card();
     test_the_original();
     snprintf(cmd, sizeof cmd, "rm -rf '%s'", base);

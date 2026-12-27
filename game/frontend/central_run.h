@@ -74,6 +74,7 @@ int central_may_leave(CentralRun *r);
 /* port: 1 when the tournament card is shown (ControlCentralState.cups) */
 int central_cups_on(const ControlCentralState *st);
 /* port: the track and the car brought into the card's entry, after anything that may have left them out of it */
+int central_cups_lists(const CentralRun *r, int track);   /* 1 when the entry shown has `track` to select */
 void central_cups_fit(CentralRun *r);
 /* the track one on (`direction` 1) or back (-1): the card's entry's, else the original's step (track_forward / track_backward) */
 void central_track_step(CentralRun *r, int direction);
