@@ -153,7 +153,7 @@ static void settle_walls(Fence *fence, uint32_t segments)
     }
 }
 
-enum { MARK_STRIPS = 2, MARK_ROWS = 2, MARK_NEAR = 2 };   /* marks: the two strips a side by the middle; painted when this many of the rows have them */
+enum { MARK_STRIPS = 3, MARK_ROWS = 2, MARK_NEAR = 2 };   /* marks: the three strips a side by the middle (a wide road's kerb is about 15 m out); painted when this many of the rows have them */
 
 /* one row's lane marks across the strip from -> to: the kind at the middle of each place; 1 with any */
 static int mark_row(const TrackDressGround *ground, At from, At to, uint8_t kinds[TRACK_DRESS_ACROSS])

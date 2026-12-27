@@ -351,11 +351,13 @@ static void test_no_ground(void)
     CHECK(!dress(UNDER, 24, shown, &count));
 }
 
-/* NFS III's double line on the right side's first strip (x 0..5): two lines 9 cm wide, 21 cm apart, about x = 2.5, of kind 3 */
+static double mark_at = 2.5;   /* metres from the middle */
+
+/* NFS III's double line on the right side (by default its first strip, x 0..5): two lines 9 cm wide, 21 cm apart, of kind 3 */
 static int mark(void *context, double x, double z, double near_y)
 {
     (void)context, (void)z, (void)near_y;
-    const double off = fabs(x - 2.5);
+    const double off = fabs(x - mark_at);
     return off > 0.105 && off < 0.195 && x > 0 ? 3 : 0;
 }
 
@@ -392,6 +394,28 @@ static void test_lane_marks(void)
         if (fabs(x - 2.5) < 0.08 || fabs(x - 2.5) > 0.22) CHECK(marked_with.paint[c] == 0);
         if (fabs(fabs(x - 2.5) - 0.15) < 0.02) CHECK(marked_with.paint[c] == 3);
     }
+    free(file);
+}
+
+/* a wide road's kerb stands well out from the middle (High Stakes' GT3 tunnel: 15 m): its strip is painted too */
+static void test_marks_on_a_wide_road(void)
+{
+    static const unsigned UNDER[10] = { 10, 10, 13, 13, 11, 12, 12, 12, 12, 12 };
+    size_t size = 0;
+    uint8_t *file = made_tri(&size);
+    unsigned pictures[24] = { 0 };
+    int count = 0;
+    ExchangeError err;
+    const TrackDressGround ground = { .picture = picture, .colour = colour, .context = (void *)UNDER, .mark = mark, .marked = marked };
+    memset(&marked_with, 0, sizeof marked_with);
+    mark_at = 12.5;
+    CHECK(track_dress(file, size, &ground, 24, pictures, &count, NULL, &err));
+    mark_at = 2.5;
+    Tri tri;
+    TriSegment seg;
+    CHECK(tri_open(&tri, file, size) == TRI_OK && tri_segment(&tri, 1, &seg) == TRI_OK);
+    CHECK(marked_with.calls == SEGS && marked_with.picture == 13);
+    CHECK(pictures[seg.texture[2]] == 200);
     free(file);
 }
 
@@ -513,6 +537,7 @@ int main(void)
     test_no_ground();
     test_leave_fences();
     test_lane_marks();
+    test_marks_on_a_wide_road();
     test_lay();
     test_lay_smooth();
     test_stand();
