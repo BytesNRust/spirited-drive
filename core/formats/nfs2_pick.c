@@ -331,7 +331,7 @@ static int pieces_of(const Nfs2Objects *o, Piece *out)
     for (int i = 0; i < o->placement_count; ++i) {
         const Nfs2Shape *s = &o->shapes[o->placements[i].shape];
         const double area = area_of(s);
-        if (o->placements[i].anchor > 0 || s->polygon_count == 0 || nfs2_is_billboard(s) || is_fence(s) || area < THIN_M * size_of(s)) continue;
+        if (o->placements[i].apart || o->placements[i].anchor > 0 || s->polygon_count == 0 || nfs2_is_billboard(s) || is_fence(s) || area < THIN_M * size_of(s)) continue;
         int again = 0;
         double angle;
         for (int k = 0; !again && k < o->placement_count; ++k) again = k != i && turned(&o->shapes[o->placements[k].shape], s, &angle);
@@ -523,7 +523,7 @@ static int cut_stretch(const Nfs2Shape *whole, const Nfs2Placement *at, const in
         free(moved), free(out->vertices), free(out->polygons);
         return -1;
     }
-    *place = (Nfs2Placement){ { road[end][0], at->position[1], road[end][2] }, 0, end + 1 };
+    *place = (Nfs2Placement){ { road[end][0], at->position[1], road[end][2] }, 0, end + 1, at->apart };
     memset(moved, -1, (size_t)whole->vertex_count * sizeof *moved);
     for (int i = 0; i < whole->polygon_count; ++i) {
         if (near[i] < from || near[i] >= from + STRETCH_NODES) continue;

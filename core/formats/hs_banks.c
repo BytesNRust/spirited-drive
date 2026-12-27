@@ -14,6 +14,7 @@
 #define RAIL_M 2.5      /* an upright face this low at most is a guard rail or a fence, */
 #define RAIL_UP_M 0.5   /* reaching this far over the road, */
 #define RAIL_REACH_M 20.0 /* and this near it */
+#define BOARD_LIE 0.36  /* a low face may lean this far, as the boards along a wall do */
 #define FOOT_UP_M 2.0   /* a corner this near the road's height, */
 #define FOOT_DOWN_M 1.0 /* over or under, is a standing face's foot */
 enum { STRETCH_NODES = 8, FACES_A_SHAPE = 200 };
@@ -62,6 +63,17 @@ static int rises(const Nfs3Quad *q, const double (*road)[3], int road_count, Fac
 {
     if (!beside(q, road, road_count, REACH_M, f) || !(f->high > RISE_M)) return 0;
     return f->lie <= STEEP || f->low > RISE_M;
+}
+
+/* a board along a wall: low, leaning back past what a wall does */
+static int leans(double lie, double tall) { return lie > WALL_LIE && lie <= BOARD_LIE && tall <= RAIL_M; }
+static int board(const Face *f) { return leans(f->lie, f->high - f->low) && f->low <= RISE_M; }
+
+int hs_board(const Nfs3Quad *q)
+{
+    double low = q->corner[0][1], high = low;
+    for (int v = 1; v < 4; ++v) low = fmin(low, q->corner[v][1]), high = fmax(high, q->corner[v][1]);
+    return leans(lie_of(q), high - low);
 }
 
 /* a standing face's foot corners narrow the room beside the road places they are nearest to */
@@ -157,7 +169,7 @@ int hs_banks(Nfs3Frd *frd, const double (*road)[3], int road_count, int (*solid)
     int ok = face != NULL && taken != NULL, count = 0;
     for (int i = 0; ok && i < frd->quad_count; ++i) {
         Face *f = &face[count];
-        if (!rises(&frd->quads[i], road, road_count, f)) continue;
+        if (!rises(&frd->quads[i], road, road_count, f) || board(f)) continue;
         /* a forest's wall is see-through and tall: the ground's dressing raises only a fence's height of it */
         if (solid(context, frd->quads[i].texture) || (f->lie <= WALL_LIE && f->high - f->low > ROOF_M)) face[count++].quad = i;
         else if (f->lie <= WALL_LIE && f->low > ROOF_M) taken[i] = 1;   /* a forest's wall up a hill: left in, the ground climbs to its top */
@@ -202,12 +214,12 @@ int hs_rails(Nfs3Frd *out, const Nfs3Frd *quads, const uint8_t *shown, const dou
         if (!beside(&quads->quads[i], road, road_count, RAIL_REACH_M, &f)) continue;
         f.quad = i;
         if (shown[i]) dressed[dressed_count++] = f;
-        else if (f.lie <= WALL_LIE && f.high - f.low <= RAIL_M && f.high > RAIL_UP_M && f.low <= RISE_M) face[count++] = f;
+        else if (f.lie <= BOARD_LIE && f.high - f.low <= RAIL_M && f.high > RAIL_UP_M && f.low <= RISE_M) face[count++] = f;
     }
     int kept = 0;
     for (int i = 0; ok && i < count; ++i) {
         int theirs = 0;
-        for (int k = 0; !theirs && k < dressed_count; ++k)
+        for (int k = 0; !theirs && !board(&face[i]) && k < dressed_count; ++k)
             theirs = dressed[k].group == face[i].group && quads->quads[dressed[k].quad].texture == quads->quads[face[i].quad].texture;
         if (!theirs) face[kept++] = face[i];
     }

@@ -52,7 +52,8 @@ int track_scenery_place(uint8_t *tri, size_t size, const TrackSceneryItem *items
  * what reaches behind it.
  * A low mesh is also marked to be drawn after its row's ground (with_row): that row's own ground would paint over it too.
  * A tall mesh (2.5 m or more) stays where it is given: the ground hides no more than its foot, and the race drops a whole model once its row is
- * behind the camera. */
+ * behind the camera. An item already marked with_row (a low barrier) is filed and drawn so however much its mesh spans: the road's climb makes it
+ * tall end to end. */
 void track_scenery_refile(const Tri *t, TrackSceneryItem *item, const double (*corners)[3], int count);
 
 #endif
