@@ -102,6 +102,32 @@ static void refusals(const char *cd, const char *port)
     CHECK(!exists("cars/new-one") && !exists("cars/new-one.piece") && !exists("cars/new-one.making"));
 }
 
+/* a zip extracted over an older Studio leaves the old empty_car/model/ beside the new folders: the new car must not get it (the build would refuse it) */
+static void empty_over_an_older_install(void)
+{
+    char port[800], cars[800], kit[900], why[300] = "";
+    path_in(port, sizeof port, "older");
+    path_in(cars, sizeof cars, "cars");
+    static const char *const dirs[] = { "older", "older/empty_car", "older/empty_car/art-source", "older/empty_car/model", "older/empty_car/model/near",
+                                        "older/empty_car/model/near/bank" };
+    for (size_t i = 0; i < sizeof dirs / sizeof *dirs; ++i) {
+        char p[800];
+        path_in(p, sizeof p, dirs[i]);
+        mkdir(p, 0755);
+    }
+    put_card("older/empty_car", "EMPTY");
+    static const char *const files[] = { "older/empty_car/art-source/kept.txt", "older/empty_car/model/near/bank/0001_frnt.png" };
+    for (size_t i = 0; i < sizeof files / sizeof *files; ++i) {
+        char p[800];
+        path_in(p, sizeof p, files[i]);
+        FILE *f = fopen(p, "wb");
+        CHECK(f != NULL && fputc('x', f) == 'x' && fclose(f) == 0);
+    }
+    CHECK(car_new_kit("", port, cars, CAR_NEW_EMPTY, "", "from-older", kit, sizeof kit, why, sizeof why));
+    CHECK(exists("cars/from-older/art-source/kept.txt"));
+    CHECK(!exists("cars/from-older/model"));
+}
+
 static void made(const char *cd, const char *port)
 {
     char dir[800], cars[800], kit[900], why[300], probe[900];
@@ -248,6 +274,7 @@ int main(int argc, char **argv)
     if (mkdtemp(root) == NULL) return perror("mkdtemp"), 1;
     stems();
     refusals(cd, port);
+    empty_over_an_older_install();
     made(cd, port);
     every_card(cd);
     retouched(cd, port);

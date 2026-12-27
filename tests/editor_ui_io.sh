@@ -12,12 +12,12 @@ MAX_TOTAL=100 MAX_OPEN=8   # 100 frames at rest (about 8 s on the dummy driver):
 fail() { echo "FAIL: $*" >&2; exit 1; }
 [ "$(uname)" = Darwin ] || { echo "skip: DYLD_INSERT_LIBRARIES is macOS"; exit 77; }
 
-mkdir -p "$work/kit/model/near/bank" "$work/kit/art-generated/car_masks" "$work/kit/art-source/masks"
+mkdir -p "$work/kit/art-generated/model/near/bank" "$work/kit/art-generated/car_masks" "$work/kit/art-source/masks"
 printf 'id=k1\nname=Kit One\nversion=1\ntype=car\nstem=K1\nsound_from=911\n' > "$work/kit/mod.ini"
 for t in rsid frnt side; do
     "$make_psd" "$work/kit/art-source/masks/$t.psd" paint || fail "no PSD fixture"
     printf x > "$work/kit/art-generated/car_masks/${t}_mask.png"
-    printf x > "$work/kit/model/near/bank/0010_$t.png"
+    printf x > "$work/kit/art-generated/model/near/bank/0010_$t.png"
 done
 count() {   # count FRAMES -> "open dir stat"
     DYLD_INSERT_LIBRARIES=$dylib TNFS_IO_COUNT_OUT=$work/out.$1 "$editor" "$work/kit" --user "$work/u" --frames "$1" >"$work/log.$1" 2>&1 || fail "the run of $1 frames: $(cat "$work/log.$1")"

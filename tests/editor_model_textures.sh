@@ -10,7 +10,7 @@ mkdir -p "$ws" "$work/m"
 cd "$work" || exit 1   # a step holds 48 characters: the typed paths are short, from here
 run() { "$editor" --workspace "$ws" --user "$work/u" --cd "$repo/original" --port-data "$repo/data" --window 1280x800 "$@"; }
 mtl() { grep -c "^newmtl .*_badg$" "$kit/art-source/mesh/near.mtl" || true; }
-pic() { ls "$kit/model/near/bank"/*_"$1".png; }
+pic() { ls "$kit/art-generated/model/near/bank"/*_"$1".png; }
 size() { python3 -I -c 'import struct,sys; d=open(sys.argv[1],"rb").read(24); print("%dx%d" % struct.unpack(">II", d[16:24]))' "$1"; }
 
 out=$(run --frames 10 --steps new-car:0 2>&1) || fail "New car: $out"
@@ -23,7 +23,7 @@ add="ui-click:step_Look,ui-click:tex_add,ui-click:tex_add_name,ui-text:badg,ui-c
 run --frames 30 "$kit" --steps "ui-click:step_Look,ui-click:tex_add" --shot "$work/add.png" > "$work/log" 2>&1 || fail "the Add texture window did not draw: $(cat "$work/log")"
 out=$(run --frames 120 "$kit" --steps "$add" 2>&1) || fail "Add: $out"
 echo "$out" | grep -q 'build-wait: added the texture badg' || fail "the status of the add: $out"
-ls "$kit/model/near/bank"/*_badg.png > /dev/null 2>&1 || fail "no badg in the bank"
+ls "$kit/art-generated/model/near/bank"/*_badg.png > /dev/null 2>&1 || fail "no badg in the bank"
 [ "$(mtl)" = 1 ] || fail "badg is not a material of the near OBJ"
 [ -d "$kit/build/import-undo" ] || fail "no copy to take the add back"
 
@@ -32,7 +32,7 @@ out=$(run --frames 120 "$kit" --steps "$add" 2>&1) || fail "Add again: $out"
 echo "$out" | grep -q 'the texture was not added: .*badg' || fail "no word of a name already there: $out"
 
 # Resize: the texture picked in the window is the one selected in the list, else the first of the list
-first=$(sed -n '2p' "$kit/model/near/bank/bank.tsv" | cut -f1)
+first=$(sed -n '2p' "$kit/art-generated/model/near/bank/bank.tsv" | cut -f1)
 resize="ui-click:step_Look,ui-click:tex_resize,ui-click:tex_resize_size,ui-text:452x150,ui-click:tex_resize_ok,build-wait"
 out=$(run --frames 120 "$kit" --steps "$resize,status" 2>&1) || fail "Resize: $out"
 name=$(echo "$out" | sed -n 's/.*build-wait: resized the texture \([^:]*\): .*/\1/p')

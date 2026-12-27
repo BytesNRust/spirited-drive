@@ -69,7 +69,7 @@ check() {
 mkdir -p "$work/track"
 check track "$work/track" Points Point "Road profile" Problems
 
-mkdir -p "$work/kit/model/near/bank" "$work/kit/art-generated/car_masks"
+mkdir -p "$work/kit/art-generated/model/near/bank" "$work/kit/art-generated/car_masks"
 printf 'id=k1\nname=Kit One\nversion=1\ntype=car\nstem=K1\nsound_from=911\n' > "$work/kit/mod.ini"
 printf 'x' > "$work/kit/art-generated/car_masks/rsid_mask.png"
 check car "$work/kit" Car Model Preview Masks

@@ -1,5 +1,5 @@
 /* The card and the car's files changed on disk while the car is open (W4, editor/app_card_watch.c): mod.ini with no unsaved edits is read again; with
- * edits it is kept, the state says «Changed on disk» (Reload or Keep mine) and Save asks first; the car file and the textures of model/near/bank changing
+ * edits it is kept, the state says «Changed on disk» (Reload or Keep mine) and Save asks first; the car file and the textures of art-generated/model/near/bank changing
  * reach the lists, the Model and the Preview (car_serial, mask.generation). An OBJ of art-source/mesh newer than the car file is named (cdisk.newer_obj). A kit made of plain files (no game data). */
 #include "app.h"
 #include "car_race.h"
@@ -72,9 +72,9 @@ static const char *CARD(int year)
 
 static App *open_kit(void)
 {
-    const char *dirs[] = { "build", "build/piece", "build/piece/SIMDATA", "build/piece/SIMDATA/CARFAMS", "model", "model/near", "model/near/bank" };
+    const char *dirs[] = { "build", "build/piece", "build/piece/SIMDATA", "build/piece/SIMDATA/CARFAMS", "art-generated", "art-generated/model", "art-generated/model/near", "art-generated/model/near/bank" };
     for (size_t i = 0; i < sizeof dirs / sizeof dirs[0]; i++) dir_of(dirs[i]);
-    if (!put("mod.ini", CARD(1984)) || !put("build/piece/SIMDATA/CARFAMS/C84.CFM", "cfm one") || !put("model/near/bank/0010_rsid.png", "x")) return NULL;
+    if (!put("mod.ini", CARD(1984)) || !put("build/piece/SIMDATA/CARFAMS/C84.CFM", "cfm one") || !put("art-generated/model/near/bank/0010_rsid.png", "x")) return NULL;
     App *a = calloc(1, sizeof *a);
     if (a == NULL) return NULL;
     app_begin(a, "./tnfs", "", NULL);
@@ -162,7 +162,7 @@ static void test_the_car_files(void)
     CHECK_EQ_INT(a->car.texture_count, 1);
 
     /* a texture added: the list, and the Model and the Preview are told */
-    CHECK(put("model/near/bank/0020_bonn.png", "y"));
+    CHECK(put("art-generated/model/near/bank/0020_bonn.png", "y"));
     CHECK_EQ_INT(app_card_watch(a, 3.6), 1);
     CHECK_EQ_INT(a->car.texture_count, 2);
     CHECK(a->cdisk.serial == serial && strstr(a->status, "textures changed on disk") != NULL);   /* the list only: the car file is as it was */
@@ -170,7 +170,7 @@ static void test_the_car_files(void)
 
     /* a texture rewritten, the car file rewritten (a build, a new bank) */
     unsigned s = a->cdisk.serial;
-    CHECK(put("model/near/bank/0020_bonn.png", "yy"));
+    CHECK(put("art-generated/model/near/bank/0020_bonn.png", "yy"));
     CHECK_EQ_INT(app_card_watch(a, 8.8), 1);
     CHECK(a->cdisk.serial == s);
     CHECK(put("build/piece/SIMDATA/CARFAMS/C84.CFM", "cfm two, longer"));
@@ -179,7 +179,7 @@ static void test_the_car_files(void)
 
     /* a texture gone */
     char p[700];
-    path_of(p, sizeof p, "model/near/bank/0020_bonn.png");
+    path_of(p, sizeof p, "art-generated/model/near/bank/0020_bonn.png");
     CHECK(unlink(p) == 0);
     CHECK_EQ_INT(app_card_watch(a, 14.0), 1);
     CHECK_EQ_INT(a->car.texture_count, 1);
@@ -301,12 +301,12 @@ int main(void)
     test_the_pad_of_the_player();
     test_a_model_newer_than_the_build();
     char cmd[600];
-    const char *files[] = { "mod.ini", "mod.ini.tmp", "build/piece/SIMDATA/CARFAMS/C84.CFM", "model/near/bank/0010_rsid.png", "model/near/bank/0020_bonn.png" };
+    const char *files[] = { "mod.ini", "mod.ini.tmp", "build/piece/SIMDATA/CARFAMS/C84.CFM", "art-generated/model/near/bank/0010_rsid.png", "art-generated/model/near/bank/0020_bonn.png" };
     for (size_t i = 0; i < sizeof files / sizeof files[0]; i++) {
         path_of(cmd, sizeof cmd, files[i]);
         unlink(cmd);
     }
-    const char *dirs[] = { "model/near/bank", "model/near", "model", "build/piece/SIMDATA/CARFAMS", "build/piece/SIMDATA", "build/piece", "build" };
+    const char *dirs[] = { "art-generated/model/near/bank", "art-generated/model/near", "art-generated/model", "art-generated", "build/piece/SIMDATA/CARFAMS", "build/piece/SIMDATA", "build/piece", "build" };
     for (size_t i = 0; i < sizeof dirs / sizeof dirs[0]; i++) {
         path_of(cmd, sizeof cmd, dirs[i]);
         rmdir(cmd);

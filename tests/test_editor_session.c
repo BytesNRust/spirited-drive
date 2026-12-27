@@ -1059,10 +1059,10 @@ static void check_recent_kinds(void)
 /* one project of either kind: nothing open, a car, a track, back; the track's actions do nothing for a car; a car has nothing unsaved */
 static void check_kinds(void)
 {
-    char dirs[][40] = { "kit", "kit/model", "kit/model/near", "kit/model/near/bank", "tr" };
+    char dirs[][40] = { "kit", "kit/art-generated", "kit/art-generated/model", "kit/art-generated/model/near", "kit/art-generated/model/near/bank", "tr" };
     for (size_t i = 0; i < sizeof dirs / sizeof dirs[0]; ++i) dir_in(dirs[i]);
     put("kit/mod.ini", "id=carrera-84\nname=911\nversion=1\ntype=car\nstem=C84\nsound_from=911\n");
-    put("kit/model/near/bank/0010_rsid.png", "x");
+    put("kit/art-generated/model/near/bank/0010_rsid.png", "x");
     char kit[700], two[700], blank[700], recent[700], real_kit[PATH_MAX];
     path_in(kit, sizeof kit, "kit");
     path_in(two, sizeof two, "tr");
@@ -1447,13 +1447,13 @@ static void check_mask_texture_file(void)
     char kit[600], p[900];
     snprintf(kit, sizeof kit, "%s/tex_file_XXXXXX", getenv("TMPDIR") != NULL ? getenv("TMPDIR") : "/tmp");
     if (mkdtemp(kit) == NULL) { CHECK(0); return; }
-    const char *dirs[] = { "model", "model/near", "model/near/bank", "art-generated", "art-generated/car_masks" };
+    const char *dirs[] = { "art-generated", "art-generated/model", "art-generated/model/near", "art-generated/model/near/bank", "art-generated/car_masks" };
     for (size_t i = 0; i < sizeof dirs / sizeof dirs[0]; i++) snprintf(p, sizeof p, "%s/%s", kit, dirs[i]), mkdir(p, 0777);
-    snprintf(p, sizeof p, "%s/model/near/bank/entries.tsv", kit);
+    snprintf(p, sizeof p, "%s/art-generated/model/near/bank/entries.tsv", kit);
     FILE *f = fopen(p, "wb");
     if (f != NULL) fputs("# index\tname_hex\tlabel\ttype\tblock_size\twidth\theight\tmisc0\tmisc1\tmisc2\tmisc3\tfile\ttail_hex\tpos\n"
                          "1\t66726e74\tfrnt\t123\t0\t8\t6\t0\t0\t0\t0\t0001_frnt.png\t\t1\n", f), fclose(f);
-    snprintf(p, sizeof p, "%s/model/near/bank/0001_frnt.png", kit);
+    snprintf(p, sizeof p, "%s/art-generated/model/near/bank/0001_frnt.png", kit);
     f = fopen(p, "wb");
     if (f != NULL) fputs("x", f), fclose(f);
     uint8_t grey[8 * 6], *png = NULL;
@@ -1477,7 +1477,7 @@ static void check_mask_texture_file(void)
     m->tex[0] = (MaskTexInfo){ 0, "frnt", "frnt_mask.png", 8, 6 };
     m->has_mask[0] = 1;
     char want[900];
-    snprintf(want, sizeof want, "%s/model/near/bank/0001_frnt.png", kit);
+    snprintf(want, sizeof want, "%s/art-generated/model/near/bank/0001_frnt.png", kit);
     CHECK(app_mask_open(a, 0));
     CHECK(strcmp(m->tex_file, want) == 0);
     app_mask_close(a);

@@ -35,10 +35,10 @@ printf '# made by Export original car\nid=wagon\nname=Wagon masks\nkind=masks\nm
 "$editor" "$work/exports/wagon-masks" --frames 3 --shot "$work/masksproject.png" >"$work/log" 2>&1 || fail "a masks project did not open: $(cat "$work/log")"
 [ ! -e "$work/exports/wagon-masks/trace.json" ] || fail "a masks project was made a track project"
 # a car's kit (the current layout) whose pictures are no pictures, so its car cannot be drawn: every part opens it
-mkdir -p "$work/kit/model/near/bank" "$work/kit/art-generated/car_masks"
+mkdir -p "$work/kit/art-generated/model/near/bank" "$work/kit/art-generated/car_masks"
 printf 'id=k1\nname=Kit One\nversion=1\ntype=car\nstem=K1\nsound_from=911\n' > "$work/kit/mod.ini"
 printf 'x' > "$work/kit/art-generated/car_masks/rsid_mask.png"
-printf 'x' > "$work/kit/model/near/bank/0010_rsid.png"
+printf 'x' > "$work/kit/art-generated/model/near/bank/0010_rsid.png"
 
 if want a; then
 # poll-wait on a car (the clock was the track room's alone, so on a car the step never ended): 1 s of frames, then it is over (--frames 3: the step alone keeps the run going); python bounds it, CI has no timeout command
@@ -65,7 +65,7 @@ cmp -s "$work/kit.png" "$work/start.png" && fail "the car looks like the start s
 # the Cars room's Build and Install are on for a kit and off for one of the game's own cars (stem P911): the panel's test, not a message after the click
 "$editor" "$work/kit" --frames 4 --steps car-buttons >"$work/log" 2>&1 || fail "car-buttons on a kit: $(cat "$work/log")"
 grep -qx "car buttons: on" "$work/log" || fail "Build and Install are not on for a kit: $(cat "$work/log")"
-mkdir -p "$work/okit/model/near/bank"
+mkdir -p "$work/okit/art-generated/model/near/bank"
 printf 'id=orig\nname=Orig\nversion=1\ntype=car\nstem=P911\n' > "$work/okit/mod.ini"
 "$editor" "$work/okit" --frames 4 --steps car-buttons >"$work/log" 2>&1 || fail "car-buttons on an original: $(cat "$work/log")"
 grep -qx "car buttons: off (original)" "$work/log" || fail "Build and Install are on for an original car: $(cat "$work/log")"
@@ -510,7 +510,7 @@ mkdir -p "$ws"
 grep -q "must be a folder that exists" "$work/log" || fail "a workspace folder that does not exist was taken: $(cat "$work/log")"
 "$editor" --user "$work/u-ws" --frames 6 --steps print-workspace,dialog-dir:0 >"$work/log" 2>&1 || fail "no workspace: $(cat "$work/log")"
 [ "$(grep -E '^(workspace|offer|dialog):' "$work/log" | tr '\n' '|')" = "workspace: none|offer: 1|dialog: |" ] || fail "with none, the start screen offers one and the dialogs start where the system puts them: $(cat "$work/log")"
-mkdir -p "$ws/cars/zed/model/near/bank" "$ws/cars/Alpha/model/near/bank" "$ws/cars/not-a-car" "$ws/tracks/not-a-track"
+mkdir -p "$ws/cars/zed/art-generated/model/near/bank" "$ws/cars/Alpha/art-generated/model/near/bank" "$ws/cars/not-a-car" "$ws/tracks/not-a-track"
 for k in zed Alpha; do printf 'id=%s\nname=K\nversion=1\ntype=car\nstem=K1\nsound_from=911\n' "$(echo "$k" | tr 'A-Z' 'a-z')" > "$ws/cars/$k/mod.ini"; done
 "$editor" "$ws/tracks/loop" --frames 2 --save >"$work/log" 2>&1 || fail "a track made in the workspace: $(cat "$work/log")"
 "$editor" --user "$work/u-ws" --workspace "$ws" --frames 6 --steps print-workspace,dialog-dir:0,dialog-dir:1,dialog-dir:2,no-workspace,print-workspace,dialog-dir:0 >"$work/log" 2>&1 || fail "a workspace: $(cat "$work/log")"
