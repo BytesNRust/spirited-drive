@@ -25,6 +25,7 @@ typedef struct {
     const FshEntry *ring_horz; /* the ring's: the track's, or the alternative sky's */
     int32_t box_left, box_right, line;
     int ring, flat, banded;
+    int marker;                /* port (generated sky): every fill in this texel, the sky showing there; -1: the fills' own */
 } SkyStage;
 
 extern SkyRing sky_ring;

@@ -1,0 +1,20 @@
+/* port (generated sky): gen_sky.h in the race. For a CD track with a mask of its horizon picture's land, in Restomod, the picture is drawn with its sky cut out
+ * (a marker texel), the sky is painted behind it and laid under the frame at the present. */
+#ifndef GAME_VIEWER_GEN_SKY_RACE_H
+#define GAME_VIEWER_GEN_SKY_RACE_H
+
+#include <stdint.h>
+
+#include "formats/fsh.h"
+#include "platform/overlay.h"
+
+/* the race's track and time of day (LIGHT_TIME_*); NULL: none. The mask is <TNFS_SKY_MASKS>/<track>.pgm, P5, the horizon picture's size, 0 where the sky is */
+void gen_sky_race_start(const char *track, int time);
+/* the track's horizon picture with its sky cut out and the marker in *marker; NULL when this race has no generated sky */
+const FshEntry *gen_sky_race_art(const FshEntry *horz, int *marker);
+/* paints the frame's sky (width x height, the horizon on `line`, the view's `yaw`) */
+void gen_sky_race_paint(int width, int height, int line, int32_t yaw);
+/* the overlay to present `pixels` with: the sky under it and `next` over it; `next` itself when the frame has no generated sky */
+const PlatformOverlay *gen_sky_race_overlay(const uint8_t *pixels, int width, int height, const PlatformOverlay *next);
+
+#endif

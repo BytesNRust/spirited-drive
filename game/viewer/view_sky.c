@@ -17,6 +17,7 @@ typedef struct {
     const HorizonSmooth *smooth;   /* port: EXTRAS' Texture Filter on the ring's slices (sky_smooth.h), NULL off */
     const QuadTarget *full;        /* port (render bands): the whole box, for the draws whose edges a narrowed clip would move */
     int banded, top, bottom;       /* and, when banded, the rows this band stores */
+    int marker;                    /* SkyStage's */
 } SkyTargets;
 
 /* 004f9e98 = 00425520 -> 004252ec */
@@ -35,6 +36,7 @@ static void sky_fill(void *user, int32_t x, int32_t y, int32_t w, int32_t h, uin
         if (y1 <= y0) return;
         y = (int32_t)y0, h = (int32_t)(y1 - y0);
     }
+    if (t->marker >= 0) colour = (uint8_t)t->marker;
     raster_fill(t->raster, x, y, w, h, t->smooth != NULL ? t->smooth->map[colour] : colour);   /* port: the console version / PC alt sky's bitmap index is of its own palette */
 }
 
@@ -42,7 +44,7 @@ static void sky_fill(void *user, int32_t x, int32_t y, int32_t w, int32_t h, uin
 static void sky_polygon(void *user, uint8_t colour, const int32_t points[8])
 {
     const SkyTargets *t = user;
-    const uint8_t shown = t->smooth != NULL ? t->smooth->map[colour] : colour;
+    const uint8_t shown = t->marker >= 0 ? (uint8_t)t->marker : t->smooth != NULL ? t->smooth->map[colour] : colour;
     if (t->banded) flat_polygon_rows(t->full, shown, 4, points, t->top, t->bottom);
     else flat_polygon(t->quad, shown, 4, points);
 }
@@ -88,7 +90,7 @@ void sky_stage_band(void *user, int top, int bottom)
         if (quad.clip_top >= quad.clip_bottom) return;
     }
     if (st->ring) {  /* the circuits' 3D ring */
-        const SkyTargets targets = { &quad, st->target, st->smooth, st->quad, st->banded, top, bottom };
+        const SkyTargets targets = { &quad, st->target, st->smooth, st->quad, st->banded, top, bottom, st->marker };
         draw_sky_ring(&targets, st->view, st->ring_horz, st->info, st->cam, st->pc->yaw, st->pc->roll);
     } else if (st->flat) {
         const HorizonTarget ht = { st->pixels, view_screen_w };

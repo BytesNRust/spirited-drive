@@ -3,6 +3,7 @@
 #include "game/sys/port_log.h"
 #include "game/platform/vsync_plan.h"
 #include "game/platform/frame_stats.h"
+#include "viewer/gen_sky_race.h"
 #include "viewer/drive_panel.h"
 #include "viewer/track_viewer_cars.h"
 #include "viewer/drive_autopilot.h"
@@ -492,12 +493,12 @@ static int vhs_level(void)
 
 void drive_vhs_sound(void) { drive_audio_tape(drive_sim.race.sound_silent ? VHS_OFF : vhs_level()); }
 
-static const PlatformOverlay *frame_overlay(int width, int height)
+static const PlatformOverlay *frame_overlay(const uint8_t *shown, int width, int height)
 {
     static VhsPicture vhs;
     drive_vhs_sound();
     const int clear_from = vhs_clear_from(height, drive_sim.race.replay != 0 && drive_replay_bare());   /* as drive_hud hides them */
-    return vhs_picture(&vhs, vhs_level(), (uint32_t)drive_sim.race.tick, width, height, clear_from, map_backdrop());
+    return vhs_picture(&vhs, vhs_level(), (uint32_t)drive_sim.race.tick, width, height, clear_from, gen_sky_race_overlay(shown, width, height, map_backdrop()));
 }
 
 void drive_compose_image(const uint8_t *shown, int width, const uint8_t *palette, ViewerImage *out)
@@ -511,7 +512,7 @@ void drive_compose_image(const uint8_t *shown, int width, const uint8_t *palette
     shown = pedals_readout(shown, width, height, palette, 0);
     shown = wrong_way_compose(&wrong_way, shown, width, height, palette, resource_german());   /* port (wrong_way) */
     light_dash_node();   /* the dash's ratio before the mask is asked for (drive_light_needs_split) */
-    *out = (ViewerImage){ .pixels = shown, .rgb = palette, .width = width, .height = height, .overlay = frame_overlay(width, height) };
+    *out = (ViewerImage){ .pixels = shown, .rgb = palette, .width = width, .height = height, .overlay = frame_overlay(shown, width, height) };
     out->mask = drive_light_world_mask(shown, (size_t)width * (size_t)height);
     if (out->mask == NULL) return;
     static uint8_t world[768], half[768], lit[768], colours[PLATFORM_LIT_SLOTS][768];
@@ -575,7 +576,7 @@ void present_drive(const Track *t, uint8_t *pixels)
         shown = light_edit_compose(&light_edit, shown, width, drive_output_height(), t->art.palette, followed != NULL ? (uint32_t)followed->node : 0);
     }
     const uint8_t *mask = drive_light_world_mask(shown, (size_t)width * (size_t)drive_output_height());   /* the overlay is 2D */
-    const PlatformOverlay *const backdrop = frame_overlay(width, drive_output_height());
+    const PlatformOverlay *const backdrop = frame_overlay(shown, width, drive_output_height());
     if (present_dry) {
         drive_panel_pointer_off();
         return;

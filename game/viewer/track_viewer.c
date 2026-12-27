@@ -3,6 +3,7 @@
  * drive_draw.c, the wide screen drive_wide.c, the bumper view drive_bumper_draw.c, its loop, window and screenshots
  * drive_run.c (drive_session.h holds what they share); `--track`'s fly-through is track_fly.c and a track's loading
  * track_load.c. */
+#include "viewer/gen_sky_race.h"
 #include "viewer/live_run.h"
 #include "viewer/track_viewer.h"
 #include "game/race/track_traits.h"
@@ -247,6 +248,7 @@ static void drive_light_world(int time)
     drive_light_load_synth(&lit_track->tri, lit_name);   /* port: Burnt Sienna and Transtropolis, which the CD has no light for */
     drive_light_load_alt_sky(lit_data_root, lit_name);
     drive_light_set_reversed(lit_track->reversed);   /* port: the light's nodes and sides of the file's own direction */
+    gen_sky_race_start(lit_name, time);
 }
 
 void drive_relight(int time)
