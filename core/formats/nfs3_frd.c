@@ -83,7 +83,7 @@ static int add_quads(Nfs3Quad **list, int *n, const Block *block, const uint8_t 
             if (v >= block->count) break;
             for (int axis = 0; axis < 3; ++axis) q->corner[k][axis] = f32(block->vertices + (size_t)v * VERTEX + 4 * axis);
             const uint8_t *s = block->shading + (size_t)v * VERTEX_SHADE;
-            q->shade[k] = (uint8_t)((114 * s[0] + 587 * s[1] + 299 * s[2] + 500) / 1000);
+            q->shade[k] = nfs3_brightness(s);
         }
         if (k < 4) {
             if (!droppable) return 0;

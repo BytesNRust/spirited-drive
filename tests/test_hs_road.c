@@ -65,7 +65,10 @@ static size_t land_block(size_t at, int block)
             for (int b = 0; b < 4; ++b) land[at + (size_t)(12 * i + 4 * k + b)] = (uint8_t)(bits >> (8 * b));
         }
     at += 8 * 12;
-    memset(land + at, 0x7f, 8 * 4), at += 8 * 4;
+    for (int i = 0; i < 8; ++i, at += 4) {                                    /* each vertex's colour, B G R A: greys, and one that is not */
+        memset(land + at, 10 * (i + 1), 3), land[at + 3] = 255;
+        if (i == 1) land[at] = 200, land[at + 1] = 100, land[at + 2] = 50;
+    }
     at += 40;                                   /* a run of zeros: not polygons, not vertices */
     memset(land + at, 0xfe, 14), at += 16;       /* the list before the polygons ends in zeros: two bytes early they read as polygons too */
     at = land_polygon(at, 4, 7);
@@ -141,6 +144,9 @@ static void check_land(void)
         CHECK(frd.quads[1].corner[0][0] == 3 && frd.quads[1].corner[1][0] == 13);
         CHECK(frd.quads[1].corner[3][0] == 3 && frd.quads[1].corner[3][2] == 20);
         CHECK_EQ_INT(frd.quads[1].texture, 9);
+        CHECK_EQ_INT(frd.quads[0].shade[0], 10);                                    /* the disc's baked light, as its brightness */
+        CHECK_EQ_INT(frd.quads[0].shade[1], 96);
+        CHECK_EQ_INT(frd.quads[1].shade[3], 40);
     }
     nfs3_frd_free(&frd);
 
