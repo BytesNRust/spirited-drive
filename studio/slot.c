@@ -204,6 +204,13 @@ static int listed(const SlotArgs *a, const char *rel_src, const char *rel)
     return 0;
 }
 
+/* The files of a car that change a race: the game leaves them out of a mod. */
+static int changes_the_race(const char *rel)
+{
+    const size_t n = strlen(rel);
+    return n >= 4 && (ieq(rel + n - 4, ".PBS") || ieq(rel + n - 4, ".PDN"));
+}
+
 static int cmd_replace(const SlotArgs *a, ExchangeError *err)
 {
     SlotKind kind;
@@ -246,6 +253,12 @@ static int cmd_replace(const SlotArgs *a, ExchangeError *err)
         }
         const size_t root_len = strlen(a->data) + (a->data[strlen(a->data) - 1] == '/' ? 0 : 1);
         snprintf(plan[f].rel, sizeof plan[f].rel, "%s", real + root_len);
+        if (kind == SLOT_CAR && changes_the_race(plan[f].rel)) {
+            exchange_fail(err, "%s: the game leaves a car's PBS/PDN out; nothing written. Use `tnfs-studio car new` (Studio: Clone...). "
+                          "A CFM alone works; `slot undo` reverts old ones", plan[f].rel);
+            ok = 0;
+            break;
+        }
         plan[f].data = source.file[f].data;
         plan[f].size = source.file[f].size;
         for (size_t g = 0; g < f; ++g)

@@ -201,13 +201,31 @@ if [ -n "$tri3" ]; then
     grep -q "TRI.SEGMENTS" "$work/err" || fail "the invalid track is not explained: $(cat "$work/err")"
     [ -e "$work/slot/none" ] && fail "a refused replace still created the mod directory"
 fi
-# a car slot mentions what Level 1 cannot rename
+# a car slot takes the model alone: the game leaves a mod's PBS and PDN out, so writing them is refused with what to do instead
 pbs=$(find_one DVIPER.PBS)
 if [ -n "$pbs" ]; then
     mkdir -p "$work/car/src/SIMDATA/CARSPECS"
     cat "$pbs" > "$work/car/src/SIMDATA/CARSPECS/DVIPER.PBS"
-    "$studio" slot replace car dviper "$work/car/src" --mods "$work/car/mod" --data "$orig" >"$work/out" 2>&1 || fail "car slot replace failed: $(cat "$work/out")"
-    grep -q "text inside the EXE" "$work/out" || fail "the car name limit is not mentioned"
+    "$studio" slot replace car dviper "$work/car/src" --mods "$work/car/mod" --data "$orig" >"$work/out" 2>&1 && fail "a car slot replacement was accepted"
+    grep -q "tnfs-studio car new" "$work/out" || fail "the car refusal does not say what to do instead: $(cat "$work/out")"
+    grep -q "slot undo" "$work/out" || fail "the car refusal does not say how an old replacement is taken back"
+    [ -e "$work/car/mod" ] && fail "a refused car replace still created the mod directory"
+    pdn=$(find_one DVIPER.PDN)
+    cfm=$(find_one DVIPER.CFM)
+    mkdir -p "$work/car/pdn/SIMDATA/CARFAMS" "$work/car/cfm/SIMDATA/CARFAMS"
+    cat "$pdn" > "$work/car/pdn/SIMDATA/CARFAMS/DVIPER.PDN"
+    cat "$cfm" > "$work/car/pdn/SIMDATA/CARFAMS/DVIPER.CFM"
+    "$studio" slot replace car dviper "$work/car/pdn" --mods "$work/car/mod" --data "$orig" >"$work/out" 2>&1 && fail "a car slot replacement with a PDN was accepted"
+    [ -e "$work/car/mod" ] && fail "a refused car replace with a PDN still wrote"
+    cat "$cfm" > "$work/car/cfm/SIMDATA/CARFAMS/DVIPER.CFM"
+    "$studio" slot replace car dviper "$work/car/cfm" --mods "$work/car/model" --data "$orig" >"$work/out" 2>&1 || fail "a car's model alone was refused: $(cat "$work/out")"
+    "$studio" slot undo --mods "$work/car/model" >"$work/out" 2>&1 || fail "undo of a car model failed: $(cat "$work/out")"
+    # a car replacement made by an earlier version is still undone
+    mkdir -p "$work/car/old/.tnfs-studio" "$work/car/old/SIMDATA/CARSPECS"
+    cat "$pbs" > "$work/car/old/SIMDATA/CARSPECS/DVIPER.PBS"
+    printf '1\tcar\tDVIPER\tadded\tSIMDATA/CARSPECS/DVIPER.PBS\t0000000000000000\t0000000000000000\n' > "$work/car/old/.tnfs-studio/journal.tsv"
+    "$studio" slot undo --mods "$work/car/old" --force >"$work/out" 2>&1 || fail "undo of an old car replacement failed: $(cat "$work/out")"
+    [ -e "$work/car/old/SIMDATA/CARSPECS/DVIPER.PBS" ] && fail "undo of an old car replacement left the file"
 fi
 
 fi
