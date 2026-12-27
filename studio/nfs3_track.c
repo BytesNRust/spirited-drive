@@ -44,7 +44,9 @@ int nfs3_track_command(int argc, char **argv, ExchangeError *err)
     if (!track_project_begin(piece, force, mod, sizeof mod, err)) return 0;
     const int imported = hs ? hs_track_import(disc, track, donor, data, id, name, mod, force, err)
                             : nfs3_track_import(disc, atoi(track + 3), donor, data, id, name, mod, force, err);
-    return track_project_end(imported, mod, 3, donor, name != NULL, piece, force, err);
+    const int ok = track_project_end(imported, mod, 3, donor, name != NULL, piece, force, err);
+    if (ok) printf("project %s: open its workspace in Studio to build its zip\n", piece);
+    return ok;
 }
 
 enum { TRACK_NUMBERS = 64 };   /* the folders looked into: the game ships nine */

@@ -357,7 +357,7 @@ DISC is your own disc (the folder that holds `GAMEDATA`, or its `.iso`), only re
 
 ### A track from your High Stakes disc (first steps)
 
-From a terminal only, so far:
+In Studio, choose the High Stakes disc as your Need for Speed III folder in Settings (the folder that holds `DATA`): the same Need for Speed tracks tab lists its tracks. From a terminal:
 
     tnfs-studio nfs3 track DISC NAME DIR [--donor SLOT] [--id ID] [--name NAME] --data original
 
