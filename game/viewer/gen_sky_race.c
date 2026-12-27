@@ -34,11 +34,11 @@ static struct {
     uint32_t *rear_plane;
 } sky;
 
-/* 0 when this race takes no generated sky (TNFS_CD_SKY=1: a developer's switch back to the CD's) */
+/* 0 when this race takes no generated sky: rain and snow keep the CD's overcast (TNFS_CD_SKY=1: a developer's switch back to the CD's) */
 static int wanted(void)
 {
     const char *const off = getenv("TNFS_CD_SKY");
-    return sky.track[0] != 0 && port_settings_profile() == PROFILE_RESTOMOD && (off == NULL || off[0] != '1');
+    return sky.track[0] != 0 && port_settings_profile() == PROFILE_RESTOMOD && port_weather() == WEATHER_CLEAR && (off == NULL || off[0] != '1');
 }
 
 void gen_sky_race_start(const char *track, int time, int mirrored)
