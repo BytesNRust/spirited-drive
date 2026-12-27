@@ -13,7 +13,7 @@ all=$(list)
 has() { printf '%s\n' "$1" | grep -qFx -- "$2"; }
 bad=""
 for t in $(printf '%s\n' "$studio" | grep '^manager_'); do bad="$bad $t:of-the-Manager"; done
-for t in manager_gauge track_light_parity race_look_table; do
+for t in manager_gauge track_light_parity race_look_table editor_game_find; do
     has "$all" "$t" || bad="$bad $t:no-such-test"
     ! has "$studio" "$t" || bad="$bad $t:must-block"
 done
