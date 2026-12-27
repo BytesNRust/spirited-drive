@@ -188,7 +188,7 @@ static void test_small_bright_things_keep_their_colour(void)
         }
     FamPicture p = { W, H, rgba };
     uint8_t pal[FAM_PALETTE_BYTES];
-    CHECK(fam_palette_make_stage(&p, 1, NULL, 0, pal));
+    CHECK(fam_palette_make_stage(&p, 1, NULL, 0, NULL, pal));
     static const int WANT[2][3] = { { 232, 192, 0 }, { 200, 16, 16 } };
     for (int w = 0; w < 2; w++) {
         const uint8_t i = fam_palette_index(pal, (uint8_t)WANT[w][0], (uint8_t)WANT[w][1], (uint8_t)WANT[w][2]);
@@ -228,7 +228,7 @@ static void test_the_stage_keeps_its_objects_colours(void)
     }
     const FamPicture own = { 64, 64, ground }, worn = { 8, 8, bunting };
     uint8_t pal[FAM_PALETTE_BYTES];
-    CHECK(fam_palette_make_stage(&own, 1, &worn, 1, pal));
+    CHECK(fam_palette_make_stage(&own, 1, &worn, 1, NULL, pal));
     const uint8_t i = fam_palette_index(pal, 200, 16, 16);
     CHECK(i < FAM_STAGE_COLOURS);
     CHECK(abs((pal[3 * i] << 2) - 200) <= 16 && abs((pal[3 * i + 1] << 2) - 16) <= 16 && abs((pal[3 * i + 2] << 2) - 16) <= 16);
@@ -251,13 +251,30 @@ static void test_the_stage_keeps_a_rocks_range_of_tones(void)
     }
     const FamPicture own = { W, H, ground }, worn = { ROCK, ROCK, rock };
     uint8_t pal[FAM_PALETTE_BYTES];
-    CHECK(fam_palette_make_stage(&own, 1, &worn, 1, pal));
+    CHECK(fam_palette_make_stage(&own, 1, &worn, 1, NULL, pal));
     long off = 0;
     for (int i = 0; i < ROCK * ROCK; i++) {
         const uint8_t *px = rock + 4 * i, at = fam_palette_index(pal, px[0], px[1], px[2]);
         for (int c = 0; c < 3; c++) off += labs((long)(pal[3 * at + c] << 2) - px[c]);
     }
     CHECK(off / (ROCK * ROCK * 3) <= 8);
+}
+
+/* the colour the game fills the sky with above the horizon picture: too little of the stage to be cut, it has an entry of its own (a dull mauve came out grey) */
+static void test_stage_sky_colour(void)
+{
+    static uint8_t ground[256 * 256 * 4];
+    for (int i = 0; i < 256 * 256; i++) {
+        uint8_t *px = ground + 4 * i;
+        px[0] = (uint8_t)(120 + (i % 256) / 2), px[1] = (uint8_t)(60 + (i / 256) / 2), px[2] = (uint8_t)(10 + i % 40), px[3] = 255;   /* orange rock */
+    }
+    static const uint8_t mauve[4] = { 140, 108, 128, 255 };
+    const FamPicture own = { 256, 256, ground };
+    uint8_t pal[FAM_PALETTE_BYTES];
+    CHECK(fam_palette_make_stage(&own, 1, NULL, 0, mauve, pal));
+    const uint8_t i = fam_palette_index(pal, mauve[0], mauve[1], mauve[2]);
+    CHECK(i < FAM_STAGE_COLOURS);
+    CHECK(abs((pal[3 * i] << 2) - mauve[0]) <= 8 && abs((pal[3 * i + 1] << 2) - mauve[1]) <= 8 && abs((pal[3 * i + 2] << 2) - mauve[2]) <= 8);
 }
 
 int main(void)
@@ -274,5 +291,6 @@ int main(void)
     test_black_and_white_palette();
     test_line_shades_keep_their_hue();
     test_a_cut_of_fewer_colours();
+    test_stage_sky_colour();
     return TEST_REPORT();
 }
