@@ -16,18 +16,21 @@ enum { TRANSPARENT = 255, ALPHA_OPAQUE = 128, MASK_OPACITY = 128, MAX_GROUPS = 6
 
 static int holds(const uint8_t pal[768], int index, const uint8_t *px) { return memcmp(pal + 3 * index, px, 3) == 0; }
 
-static uint8_t index_of(const uint8_t *px, const uint8_t pal[768], int base)
+static uint8_t index_of(const uint8_t *px, const uint8_t pal[768], int base, size_t *moved)
 {
     if (px[3] < ALPHA_OPAQUE) return TRANSPARENT;
     if (base >= 0 && base != TRANSPARENT && holds(pal, base, px)) return (uint8_t)base;
     for (int i = 0; i < TRANSPARENT; ++i)
         if (holds(pal, i, px)) return (uint8_t)i;
+    if (moved != NULL) ++*moved;
     return car_texture_nearest(pal, px[0], px[1], px[2]);
 }
 
-void kit_texture_indices(const uint8_t *rgba, size_t n, const uint8_t pal[768], const uint8_t *base, uint8_t *indices)
+size_t kit_texture_indices(const uint8_t *rgba, size_t n, const uint8_t pal[768], const uint8_t *base, uint8_t *indices)
 {
-    for (size_t k = 0; k < n; ++k) indices[k] = index_of(rgba + 4 * k, pal, base != NULL ? base[k] : -1);
+    size_t moved = 0;
+    for (size_t k = 0; k < n; ++k) indices[k] = index_of(rgba + 4 * k, pal, base != NULL ? base[k] : -1, &moved);
+    return moved;
 }
 
 int kit_texture_needs_base(const uint8_t *indices, size_t n, const uint8_t pal[768])
@@ -35,7 +38,7 @@ int kit_texture_needs_base(const uint8_t *indices, size_t n, const uint8_t pal[7
     for (size_t k = 0; k < n; ++k) {
         if (indices[k] == TRANSPARENT) continue;
         const uint8_t px[4] = { pal[3 * indices[k]], pal[3 * indices[k] + 1], pal[3 * indices[k] + 2], 255 };
-        if (index_of(px, pal, -1) != indices[k]) return 1;
+        if (index_of(px, pal, -1, NULL) != indices[k]) return 1;
     }
     return 0;
 }
@@ -164,7 +167,7 @@ static int takes_mask(const char *label)
 }
 
 static int convert_one(SetFile *png, const uint8_t pal[768], const FileSet *src, const SetFile *psd, const char *stem, const char *mask_suffix,
-                       FileSet *masks, ExchangeError *err)
+                       FileSet *masks, uint32_t *moved, ExchangeError *err)
 {
     uint32_t w = 0, h = 0;
     if (png_size(png->data, png->size, &w, &h) != PNG_OK) { exchange_fail(err, "%s: not a PNG", png->name); return 0; }
@@ -177,13 +180,15 @@ static int convert_one(SetFile *png, const uint8_t pal[768], const FileSet *src,
     size_t len = 0, mask_len = 0;
     int ok = indices != NULL;
     if (ok) {
-        kit_texture_indices(read.rgba, (size_t)w * h, pal, base, indices);
+        const size_t nearest = kit_texture_indices(read.rgba, (size_t)w * h, pal, base, indices);
+        if (moved != NULL) *moved += (uint32_t)nearest;
         ok = png_write_indexed(indices, w, h, pal, &bytes, &len) == PNG_OK;
     }
     if (ok && read.mask != NULL) {
         char name[300];
         snprintf(name, sizeof name, "%s%s_mask.png", label_of(stem), mask_suffix);
-        ok = car_mask_write_grey(read.mask, (int)w, (int)h, &mask, &mask_len) && fileset_add(masks, name, mask, mask_len);
+        /* two textures of one name share the mask file: the first one's */
+        ok = fileset_find(masks, name) != NULL || (car_mask_write_grey(read.mask, (int)w, (int)h, &mask, &mask_len) && fileset_add(masks, name, mask, mask_len));
     }
     if (ok) free(png->data), png->data = bytes, png->size = len;
     else free(bytes), exchange_fail(err, bad ? "%s: its .base.png is not an indexed PNG of its size" : "%s: cannot be converted", psd->name);
@@ -193,7 +198,8 @@ static int convert_one(SetFile *png, const uint8_t pal[768], const FileSet *src,
     return ok;
 }
 
-int kit_textures_convert(FileSet *bank, const uint8_t pal[768], const FileSet *src, const char *mask_suffix, FileSet *masks, ExchangeError *err)
+int kit_textures_convert(FileSet *bank, const uint8_t pal[768], const FileSet *src, const char *mask_suffix, FileSet *masks, uint32_t *moved,
+                         ExchangeError *err)
 {
     for (size_t i = 0; i < src->count; ++i) {
         const char *name = src->file[i].name, *dot = strchr(name, '.');
@@ -203,7 +209,7 @@ int kit_textures_convert(FileSet *bank, const uint8_t pal[768], const FileSet *s
         snprintf(png_name, sizeof png_name, "%s.png", stem);
         SetFile *png = (SetFile *)fileset_find(bank, png_name);
         if (png == NULL) { exchange_fail(err, "%s: the bank has no texture %s", name, stem); return 0; }
-        if (!convert_one(png, pal, src, &src->file[i], stem, mask_suffix, masks, err)) return 0;
+        if (!convert_one(png, pal, src, &src->file[i], stem, mask_suffix, masks, moved, err)) return 0;
     }
     return 1;
 }
@@ -213,9 +219,9 @@ static int make_one(FileSet *textures, const SetFile *png, const PngImage *img, 
                     const char *mask_suffix, ExchangeError *err)
 {
     char name[300];
-    const int mask_layer = takes_mask(label_of(stem));
     snprintf(name, sizeof name, "%s%s_mask.png", label_of(stem), mask_suffix);
-    const SetFile *m = mask_layer ? fileset_find(masks, name) : NULL;
+    const SetFile *m = fileset_find(masks, name);
+    const int mask_layer = m != NULL || takes_mask(label_of(stem));   /* a mask there is is never dropped */
     const size_t n = (size_t)img->width * img->height;
     uint8_t *classes = m != NULL ? malloc(n) : NULL, *psd = NULL;
     size_t len = 0;

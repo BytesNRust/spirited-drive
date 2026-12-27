@@ -30,19 +30,21 @@ static void check_paths(void)
     CHECK(strcmp(car_kit_path(CAR_KIT_ART_SOURCE), "art-source") == 0 && strcmp(car_kit_path(CAR_KIT_SRC_MASKS), "art-source/masks") == 0 &&
           strcmp(car_kit_path(CAR_KIT_SRC_MESH), "art-source/mesh") == 0 && strcmp(car_kit_path(CAR_KIT_ART_GENERATED), "art-generated") == 0);
     CHECK(strcmp(car_kit_path(CAR_KIT_GEN_MANIFEST), "art-generated/.generated.tsv") == 0);   /* what Studio generated: a hash a file, kept out of the build */
-    CHECK(strcmp(car_kit_path(CAR_KIT_NEAR_BANK), "model/near/bank") == 0 && strcmp(car_kit_path(CAR_KIT_FAR_BANK), "model/far/bank") == 0);
+    CHECK(strcmp(car_kit_path(CAR_KIT_NEAR_BANK), "art-generated/model/near/bank") == 0 &&
+          strcmp(car_kit_path(CAR_KIT_FAR_BANK), "art-generated/model/far/bank") == 0);   /* made from the PSDs: nobody edits them */
+    CHECK(strcmp(car_kit_path(CAR_KIT_SRC_TEXTURES), "art-source/textures") == 0 && strcmp(car_kit_path(CAR_KIT_GEN_PREVIEW), "art-generated/mesh-preview") == 0);
     CHECK(strcmp(car_kit_path(CAR_KIT_GEN_MODEL), "art-generated/model") == 0 && strcmp(car_kit_path(CAR_KIT_NEAR_MESH), "art-generated/model/near/mesh") == 0 &&
           strcmp(car_kit_path(CAR_KIT_FAR_MESH), "art-generated/model/far/mesh") == 0);   /* the mesh tables are generated */
     CHECK(strcmp(car_kit_path(CAR_KIT_SRC_NEAR_OBJ), "art-source/mesh/near.obj") == 0 && strcmp(car_kit_path(CAR_KIT_SRC_FAR_OBJ), "art-source/mesh/far.obj") == 0);
-    CHECK(strcmp(car_kit_path(CAR_KIT_SRC_MESH_TO_KIT), "../..") == 0);   /* the MTL's way from art-source/mesh to the textures at the kit's top */
+    CHECK(strcmp(car_kit_path(CAR_KIT_SRC_MESH_TO_KIT), "../..") == 0);   /* from art-source/mesh, the start of an MTL's texture paths */
 }
 
 static void check_readme(void)
 {
     const char *text = car_kit_readme();
-    CHECK(text != NULL && strstr(text, "disposable") != NULL && strstr(text, "_mask.png goes over the texture") != NULL);
+    CHECK(text != NULL && strstr(text, "disposable") != NULL && strstr(text, "layer \"texture\"") != NULL && strstr(text, "layer \"mask\"") != NULL);
     CHECK(text != NULL && strstr(text, "fitted to the donor car's palette") != NULL && strstr(text, "paints=") != NULL);   /* how a new colour is made */
-    static const CarKitPath EDITED[] = { CAR_KIT_MOD_INI, CAR_KIT_CARD, CAR_KIT_SRC_MESH, CAR_KIT_NEAR_MESH, CAR_KIT_NEAR_BANK, CAR_KIT_FAR_MESH,
+    static const CarKitPath EDITED[] = { CAR_KIT_MOD_INI, CAR_KIT_CARD, CAR_KIT_SRC_TEXTURES, CAR_KIT_SRC_MESH, CAR_KIT_NEAR_MESH, CAR_KIT_NEAR_BANK, CAR_KIT_FAR_MESH,
                                          CAR_KIT_FAR_BANK, CAR_KIT_SPECS, CAR_KIT_PDN, CAR_KIT_GEN_CAR_MASKS, CAR_KIT_GEN_DASH_MASKS, CAR_KIT_PHOTOS, CAR_KIT_BUILD };
     for (size_t i = 0; text != NULL && i < sizeof EDITED / sizeof EDITED[0]; ++i) CHECK(strstr(text, car_kit_path(EDITED[i])) != NULL);
 }

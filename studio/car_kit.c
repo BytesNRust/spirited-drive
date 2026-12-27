@@ -3,8 +3,12 @@
 
 #include "formats/car_kit.h"
 #include "formats/car_kit_paths.h"
+#include "formats/car_mask_codec.h"
 #include "formats/car_piece.h"
+#include "formats/kit_textures.h"
 #include "formats/mod_ini.h"
+#include "formats/png.h"
+#include "formats/shpi_exchange.h"
 #include "studio/car_import.h"
 #include "studio/fsio.h"
 #include "studio/mod_pack.h"
@@ -69,6 +73,7 @@ static int car_files(const char *piece, const char *stem, FileSet *files, Exchan
 }
 
 static const char *const LEVEL[CAR_KIT_LEVELS] = { "near", "far" };
+static const char *const MASK_SUFFIX[CAR_KIT_LEVELS] = { "", "_lo" };
 static const char BLENDER_PREFIX[] = "mesh.blender.";   /* what a CarKitFlat's mesh set calls the Blender files: mesh.blender.obj, .mtl, .<label>.png */
 
 /* `data` with each "mesh.blender." made `to` (the OBJ's mtllib line, the MTL's map_Kd names), in a new buffer; NULL if out of memory */
@@ -85,22 +90,25 @@ static uint8_t *rename_in(const uint8_t *data, size_t size, const char *to, size
     return out;
 }
 
-/* one level's mesh files into the kit: the Blender set as art-source/mesh/<near|far>.obj, .mtl, .<label>.png (named for itself); the tables
+/* one level's mesh files into the kit: the Blender set as art-source/mesh/<near|far>.obj and .mtl, its see-through copies as
+ * art-generated/mesh-preview/<near|far>.<label>.png (named for the level); the tables
  * into art-generated/model/<near|far>/mesh, with the game's mesh.obj (the build reads it); mesh.mtl, which it does not, is left out */
 static int mesh_into(const FileSet *mesh, int level, FileSet *out)
 {
-    char name[PATH_MAX], to[32];
+    char name[PATH_MAX], to[32], shown[PATH_MAX];
     snprintf(to, sizeof to, "%s.", LEVEL[level]);
+    /* the MTL names its see-through copies from where it is */
+    snprintf(shown, sizeof shown, "%s/%s/%s", car_kit_path(CAR_KIT_SRC_MESH_TO_KIT), car_kit_path(CAR_KIT_GEN_PREVIEW), to);
     const size_t prefix_len = sizeof BLENDER_PREFIX - 1;
     int ok = 1;
     for (size_t i = 0; ok && i < mesh->count; ++i) {
         const SetFile *f = &mesh->file[i];
         const size_t n = strlen(f->name);
         if (strncmp(f->name, BLENDER_PREFIX, prefix_len) == 0) {
-            snprintf(name, sizeof name, "%s/%s%s", car_kit_path(CAR_KIT_SRC_MESH), to, f->name + prefix_len);
-            const int text = n > 4 && (strcmp(f->name + n - 4, ".obj") == 0 || strcmp(f->name + n - 4, ".mtl") == 0);
+            const int mtl = n > 4 && strcmp(f->name + n - 4, ".mtl") == 0, text = mtl || (n > 4 && strcmp(f->name + n - 4, ".obj") == 0);
+            snprintf(name, sizeof name, "%s/%s%s", car_kit_path(text ? CAR_KIT_SRC_MESH : CAR_KIT_GEN_PREVIEW), to, f->name + prefix_len);
             size_t size = f->size;
-            uint8_t *data = text ? rename_in(f->data, f->size, to, &size) : NULL;
+            uint8_t *data = text ? rename_in(f->data, f->size, mtl ? shown : to, &size) : NULL;
             ok = text ? data != NULL && fileset_add_owned(out, name, data, size) : fileset_add(out, name, f->data, f->size);
             if (text && !ok) free(data);
         } else if ((n > 4 && strcmp(f->name + n - 4, ".tsv") == 0) || strcmp(f->name, "mesh.obj") == 0) {   /* the build reads the tables and the game's own mesh.obj */
@@ -155,6 +163,27 @@ static int piece_extras(const char *piece, const ModInfo *info, FileSet *out, Ex
     return ok && fileset_add(out, car_kit_path(CAR_KIT_README), (const uint8_t *)readme, strlen(readme));
 }
 
+/* art-source/textures: a PSD a texture of both banks, with the piece's colour masks painted in its "mask" layer */
+static int textures_into(const char *piece, const ModInfo *info, const CarKitFlat *flat, FileSet *out, ExchangeError *err)
+{
+    char rel[PATH_MAX], prefix[PATH_MAX];
+    FileSet masks;
+    fileset_init(&masks);
+    snprintf(rel, sizeof rel, "car_masks/%s", info->stem);
+    int ok = add_tree(piece, rel, &masks, "", err);
+    for (int l = 0; ok && l < CAR_KIT_LEVELS; ++l) {
+        uint8_t pal[768];
+        FileSet textures;
+        fileset_init(&textures);
+        snprintf(prefix, sizeof prefix, "%s/%s/", car_kit_path(CAR_KIT_SRC_TEXTURES), LEVEL[l]);
+        ok = shpi_flat_palette(&flat->bank[l], pal, err) && kit_textures_make(&textures, &flat->bank[l], pal, &masks, MASK_SUFFIX[l], err) &&
+             fileset_move_prefixed(out, &textures, prefix);
+        fileset_free(&textures);
+    }
+    fileset_free(&masks);
+    return ok;
+}
+
 static int make_kit(const char *piece, const char *kit, ExchangeError *err)
 {
     ModInfo info;
@@ -168,6 +197,7 @@ static int make_kit(const char *piece, const char *kit, ExchangeError *err)
         const SetFile *c = fileset_find(&bin, "cfm"), *s = fileset_find(&bin, "pbs"), *d = fileset_find(&bin, "pdn");
         ok = car_kit_write(c->data, c->size, s ? s->data : NULL, s ? s->size : 0, d ? d->data : NULL, d ? d->size : 0, &flat, err);
     }
+    ok = ok && textures_into(piece, &info, &flat, &out, err);   /* before flat_into takes the banks away */
     if (ok && !flat_into(&flat, &out)) exchange_fail(err, "cannot lay the model out"), ok = 0;
     ok = ok && piece_extras(piece, &info, &out, err) && fsio_write_tree(kit, &out, 0, err);
     if (ok) printf("kit %s: %zu files; build it with tnfs-studio car build %s\n", kit, out.count, kit);
@@ -281,10 +311,93 @@ int car_kit_command(int argc, char **argv, ExchangeError *err)
     return make_kit(argv[2], argv[3], err);
 }
 
+/* ---- the textures' PSDs made into what the build reads (kit_textures.h) */
+
+/* 1 when the two indexed PNGs hold the same indexes */
+static int same_pixels(const SetFile *a, const SetFile *b)
+{
+    PngImage x, y;
+    memset(&x, 0, sizeof x), memset(&y, 0, sizeof y);
+    const int same = png_read(a->data, a->size, &x) == PNG_OK && png_read(b->data, b->size, &y) == PNG_OK && x.indexed && y.indexed && x.width == y.width &&
+                     x.height == y.height && memcmp(x.pixels, y.pixels, (size_t)x.width * x.height) == 0;
+    png_free(x.pixels), png_free(y.pixels);
+    return same;
+}
+
+/* 1 when the two masks say the same of a w x h texture */
+static int same_classes(const uint8_t *a, size_t a_len, const uint8_t *b, size_t b_len, int w, int h)
+{
+    uint8_t *x = malloc((size_t)w * (size_t)h), *y = malloc((size_t)w * (size_t)h);
+    const int same = x != NULL && y != NULL && car_mask_parse(a, a_len, w, h, x) && car_mask_parse(b, b_len, w, h, y) && memcmp(x, y, (size_t)w * (size_t)h) == 0;
+    free(x), free(y);
+    return same;
+}
+
+/* art-generated/car_masks: what `masks` holds for the texture of the PSD `psd` is written, and a mask it no longer has removed; a file that says the same
+ * already is left as it is */
+static int put_mask(const char *kit, const char *psd, const SetFile *png, const FileSet *masks, const char *suffix, ExchangeError *err)
+{
+    const char *stem = psd, *dot = strchr(psd, '.');
+    if (strspn(stem, "0123456789") == 4 && stem[4] == '_') stem += 5;
+    char name[NAME_MAX + 1], path[PATH_MAX];
+    snprintf(name, sizeof name, "%.*s%s_mask.png", (int)(dot - stem), stem, suffix);
+    snprintf(path, sizeof path, "%s/%s/%s", kit, car_kit_path(CAR_KIT_GEN_CAR_MASKS), name);
+    const SetFile *made = fileset_find(masks, name);
+    if (made == NULL) {
+        if (fsio_exists(path) && !fsio_remove(path)) { exchange_fail(err, "cannot remove %s", path); return 0; }
+        return 1;
+    }
+    uint32_t w = 0, h = 0;
+    size_t size = 0;
+    ExchangeError none = { { 0 } };
+    uint8_t *old = fsio_exists(path) ? fsio_read_file(path, &size, &none) : NULL;
+    const int same = old != NULL && png_size(png->data, png->size, &w, &h) == PNG_OK && same_classes(old, size, made->data, made->size, (int)w, (int)h);
+    free(old);
+    return same || fsio_write_file(path, made->data, made->size, 1, err);
+}
+
+/* `bank` (the flat bank of one level) with the textures of art-source/textures/<level> over it; with `write`, art-generated gets what changed */
+static int convert_level(const char *kit, int level, FileSet *bank, int write, uint32_t *moved, ExchangeError *err)
+{
+    static const CarKitPath BANK[CAR_KIT_LEVELS] = { CAR_KIT_NEAR_BANK, CAR_KIT_FAR_BANK };
+    char dir[PATH_MAX], path[PATH_MAX];
+    snprintf(dir, sizeof dir, "%s/%s/%s", kit, car_kit_path(CAR_KIT_SRC_TEXTURES), LEVEL[level]);
+    if (!fsio_exists(dir)) return 1;
+    FileSet src, was, masks;
+    fileset_init(&src), fileset_init(&was), fileset_init(&masks);
+    uint8_t pal[768];
+    int ok = fsio_read_tree(dir, &src, err) && shpi_flat_palette(bank, pal, err);
+    for (size_t i = 0; ok && i < bank->count; ++i) ok = fileset_add(&was, bank->file[i].name, bank->file[i].data, bank->file[i].size);
+    if (ok && !kit_textures_convert(bank, pal, &src, MASK_SUFFIX[level], &masks, moved, err)) {
+        char why[sizeof err->message];
+        memcpy(why, err->message, sizeof why);
+        exchange_fail(err, "%s/%s/%s", car_kit_path(CAR_KIT_SRC_TEXTURES), LEVEL[level], why);
+        ok = 0;
+    }
+    for (size_t i = 0; ok && i < bank->count; ++i) {
+        SetFile *now = &bank->file[i];
+        const SetFile *old = fileset_find(&was, now->name);
+        if (old == NULL || (old->size == now->size && memcmp(old->data, now->data, now->size) == 0)) continue;
+        if (same_pixels(old, now)) continue;
+        snprintf(path, sizeof path, "%s/%s/%s", kit, car_kit_path(BANK[level]), now->name);
+        ok = !write || fsio_write_file(path, now->data, now->size, 1, err);
+    }
+    for (size_t i = 0; write && ok && i < src.count; ++i) {
+        const char *name = src.file[i].name, *dot = strchr(name, '.');
+        if (dot == NULL || strcmp(dot, ".psd") != 0) continue;
+        char png[NAME_MAX + 1];
+        snprintf(png, sizeof png, "%.*s.png", (int)(dot - name), name);
+        const SetFile *f = fileset_find(bank, png);
+        ok = f == NULL || put_mask(kit, name, f, &masks, MASK_SUFFIX[level], err);
+    }
+    fileset_free(&src), fileset_free(&was), fileset_free(&masks);
+    return ok;
+}
+
 /* ---- car build */
 
 /* the kit's sources as car_kit_build reads them */
-static int read_flat(const char *kit, CarKitFlat *flat, ExchangeError *err)
+static int read_flat(const char *kit, CarKitFlat *flat, int write, uint32_t *moved, ExchangeError *err)
 {
     static const CarKitPath MESH[CAR_KIT_LEVELS] = { CAR_KIT_NEAR_MESH, CAR_KIT_FAR_MESH }, BANK[CAR_KIT_LEVELS] = { CAR_KIT_NEAR_BANK, CAR_KIT_FAR_BANK },
                             OBJ[CAR_KIT_LEVELS] = { CAR_KIT_SRC_NEAR_OBJ, CAR_KIT_SRC_FAR_OBJ };
@@ -294,7 +407,7 @@ static int read_flat(const char *kit, CarKitFlat *flat, ExchangeError *err)
         if (!fsio_read_tree(dir, &flat->mesh[l], err)) return 0;   /* the tables */
         if (!add_file(kit, car_kit_path(OBJ[l]), &flat->mesh[l], car_kit_path(CAR_KIT_MESH_OBJ), 1, err)) return 0;
         joined(dir, sizeof dir, kit, car_kit_path(BANK[l]));
-        if (!fsio_read_tree(dir, &flat->bank[l], err)) return 0;
+        if (!fsio_read_tree(dir, &flat->bank[l], err) || !convert_level(kit, l, &flat->bank[l], write, moved, err)) return 0;
     }
     return add_file(kit, car_kit_path(CAR_KIT_SPECS), &flat->specs, "specs.tsv", 0, err) && add_file(kit, car_kit_path(CAR_KIT_PDN), &flat->pdn, "pdn.tsv", 0, err);
 }
@@ -345,7 +458,7 @@ static int write_build(const char *kit, const ModInfo *info, const FileSet *file
 
 static int build_dir(const char *kit, int pack_it, int verbose, uint32_t *moved, ExchangeError *err)
 {
-    char obj[PATH_MAX], old[PATH_MAX];
+    char obj[PATH_MAX], old[PATH_MAX], bank[PATH_MAX];
     joined(obj, sizeof obj, kit, car_kit_path(CAR_KIT_SRC_NEAR_OBJ));
     snprintf(old, sizeof old, "%s/model/near/mesh/%s", kit, car_kit_path(CAR_KIT_MESH_OBJ));   /* where the first layout kept it */
     if (!fsio_exists(obj) && fsio_exists(old)) {
@@ -353,6 +466,9 @@ static int build_dir(const char *kit, int pack_it, int verbose, uint32_t *moved,
         return 0;
     }
     if (!fsio_exists(obj)) { exchange_fail(err, "%s is not a car kit: it has no %s (tnfs-studio car kit makes one)", kit, car_kit_path(CAR_KIT_SRC_NEAR_OBJ)); return 0; }
+    joined(bank, sizeof bank, kit, "model/near/bank");   /* the textures at the kit's top: the layout before art-source/textures */
+    if (fsio_exists(bank)) { exchange_fail(err, "%s: old layout (model/near/bank): not built. Bring it over with tnfs-studio car migrate %s", kit, kit); return 0; }
+    uint32_t nearest = 0;
     if (moved != NULL) *moved = 0;
     ModInfo info;
     if (!car_piece_card(kit, &info, err)) return 0;
@@ -362,10 +478,9 @@ static int build_dir(const char *kit, int pack_it, int verbose, uint32_t *moved,
     memset(&built, 0, sizeof built);
     FileSet files;
     fileset_init(&files);
-    int ok = read_flat(kit, &flat, err) && car_kit_build(&flat, &built, err) && piece_files(kit, &info, &built, &files, err) && write_build(kit, &info, &files, pack_it, verbose, err);
-    for (int l = 0; ok && verbose && l < CAR_KIT_LEVELS; ++l)
-        if (built.bank_stats[l].reassigned > 0) printf("%s: %u pixels moved to the nearest palette colour\n", car_kit_path(l == 0 ? CAR_KIT_NEAR_BANK : CAR_KIT_FAR_BANK), built.bank_stats[l].reassigned);
-    for (int l = 0; ok && moved != NULL && l < CAR_KIT_LEVELS; ++l) *moved += built.bank_stats[l].reassigned;
+    int ok = read_flat(kit, &flat, 1, &nearest, err) && car_kit_build(&flat, &built, err) && piece_files(kit, &info, &built, &files, err) && write_build(kit, &info, &files, pack_it, verbose, err);
+    if (ok && verbose && nearest > 0) printf("%u pixels of the textures moved to the nearest palette colour\n", nearest);
+    if (ok && moved != NULL) *moved = nearest;
     fileset_free(&files);
     car_kit_built_free(&built);
     car_kit_flat_free(&flat);
@@ -394,7 +509,7 @@ int car_kit_cfm_of_dir(const char *kit, uint8_t **cfm, size_t *cfm_len, Exchange
     car_kit_flat_init(&flat);
     CarKitBuilt built;
     memset(&built, 0, sizeof built);
-    int ok = read_flat(kit, &flat, err) && car_kit_build(&flat, &built, err);
+    int ok = read_flat(kit, &flat, 0, NULL, err) && car_kit_build(&flat, &built, err);   /* nothing written */
     if (ok) {
         *cfm = built.cfm, *cfm_len = built.cfm_len;
         built.cfm = NULL;

@@ -2,17 +2,16 @@
  * (2026-11-20). A kit is sources a user edits and build/, which car build writes and anything may delete:
  *
  *   mod.ini, card.png        the card
- *   model/near/bank/         the near model's textures: entries.tsv, bank.tsv, a PNG per bitmap, a .bin per palette (shpi_exchange.h)
- *   model/far/bank/          the far model's textures
  *   specs/specs.tsv          the PBS (optional: a car with none keeps the game's)
  *   specs/pdn.tsv            the PDN (optional)
- *   art-source/              what is edited with other programs (dep100): masks/ (a PSD a texture, <tex>.psd and <tex>_lo.psd, and dash.psd; a texture with no
- *                            PSD has its mask PNG there as its source) and mesh/ (near.obj and far.obj, the Blender OBJs, each with its .mtl, whose textures
- *                            are ../../model/<near|far>/bank/, and the .<label>.png copies Blender previews). Studio never writes into it
- *   art-generated/           what Studio writes, never edited by hand: model/near/mesh/ and model/far/mesh/ (the mesh tables the OBJ does not carry), car_masks/ (the masks, grey, as the game reads them: <tex>_mask.png over the near
- *                            texture <tex>, <tex>_lo_mask.png over the far one; no stem level, the build adds it), dash_masks/ (dash_mask.png and
- *                            dash_color.png, the same way), dash_wide/ (the wide dashboard picture, as `car wide-dash` applied it) and .generated.tsv (a hash a generated PNG, for the warning on a hand-edited one; the
- *                            build ignores it). The textures stay in model/near/bank and model/far/bank at the kit's top until art-source/textures/ takes them
+ *   art-source/              what is edited with other programs (dep100): textures/near/ and textures/far/ (NAME.psd, a PSD a texture with its layers "texture"
+ *                            and "mask"; NAME.base.png keeps the indexes where colours alone cannot), masks/ (dash.psd) and mesh/ (near.obj and far.obj,
+ *                            the Blender OBJs, each with its .mtl). Studio writes into it only when asked to
+ *   art-generated/           what Studio writes, never edited by hand: model/near/ and model/far/ (bank/: entries.tsv, bank.tsv, a PNG per bitmap, a .bin per
+ *                            palette (shpi_exchange.h), the PNGs made from the PSDs; mesh/: the mesh tables the OBJ does not carry), mesh-preview/, car_masks/
+ *                            (the masks, grey, as the game reads them: <tex>_mask.png over the near texture <tex>, <tex>_lo_mask.png over the far one; no stem
+ *                            level, the build adds it), dash_masks/ (dash_mask.png and dash_color.png, the same way), dash_wide/ (the wide dashboard picture, as
+ *                            `car wide-dash` applied it) and .generated.tsv (a hash a generated PNG, for the warning on a hand-edited one; the build ignores it)
  *   engine.wav, engine_off.wav   the car's own engine loops (optional); the build puts them in the piece
  *   shift.wav                    its own gear change click (optional), likewise
  *   photos/                  the showcase's pictures, <name>.png, named by mod.ini's photos= and photo_small=; the build puts them in the piece
@@ -52,6 +51,8 @@ typedef enum {
     CAR_KIT_GEN_IMPORTED,   /* art-generated/model/imported.txt: there after Import a model, so the check says to paint the masks again */
     CAR_KIT_SRC_DASH_WIDE,  /* art-source/dash_wide: <STEM>_template.png, the start of a wide dashboard picture */
     CAR_KIT_GEN_DASH_WIDE,  /* art-generated/dash_wide: <STEM>.png and what goes with it; the build's dash_wide/ */
+    CAR_KIT_SRC_TEXTURES,   /* art-source/textures: near/NAME.psd and far/NAME.psd, a PSD a texture (kit_textures.h), with NAME.base.png where needed */
+    CAR_KIT_GEN_PREVIEW,    /* art-generated/mesh-preview: <near|far>.<label>.png, the copies Blender previews */
     CAR_KIT_PATHS
 } CarKitPath;
 
