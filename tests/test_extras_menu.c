@@ -158,7 +158,7 @@ static void test_every_screen_shows_its_rows(void)
     const char *const LABELS[EXTRAS_ROWS] = {
         "Explode mode", "Nitro mode", "Turbo mode", "No flip on crash", "Warrior Player Car", "Lunar Gravity", "Warrior Rival Car", "Lunar Springs Track",
         "Unlock Level", "Car Colours", "Body shine", "Particle effects", "Speed units", "No driving assists", "Bumper view mirror", "Exterior views police radar", "Police radar beep",
-        "Replay cameras in race mode", "Rival car markers", "3D render stats", "Right panel", "Rev counter", "Pedal and steering gauges", "360 Camera", "Ghost car", "Difficulty", "Traffic", "Police", "Police car", "Traffic",
+        "Replay cameras in race mode", "Rival car markers", "3D render stats", "Right panel", "Rev counter gauge", "Pedal and steering gauges", "360 Camera", "Ghost car", "Difficulty", "Traffic", "Police", "Police car", "Traffic",
         "Start Screen", "Intro video", "Card badges (track, car)", "On-screen keyboard", "VHS replay", "Open the log folder", "Star us on GitHub",
         "Restore profile defaults", "Statistics", "New usage ID" };
     int seen[EXTRAS_ROWS] = { 0 };
@@ -281,7 +281,7 @@ static void test_particle_effects_row_toggles_and_saves(void)
 /* #417: "Right panel" goes Map / Clear map, "Rev counter" Dial / Hidden on the Race screen, and Done saves them */
 static void test_right_panel_and_rev_counter_rows(void)
 {
-    static const struct { int row; const char *label, *word; } CASES[] = { { ROW_DASH_BOX, "Right panel", "Clear map" }, { ROW_TACH, "Rev counter", "Hidden" }, { ROW_PEDALS, "Pedal and steering gauges", "On" } };
+    static const struct { int row; const char *label, *word; } CASES[] = { { ROW_DASH_BOX, "Right panel", "Clear map" }, { ROW_TACH, "Rev counter gauge", "Hidden" }, { ROW_PEDALS, "Pedal and steering gauges", "On" } };
     for (int c = 0; c < 3; c++) {
         Rig r;
         int keys[48] = {0};

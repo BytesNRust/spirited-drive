@@ -172,7 +172,7 @@ Mirror, Rally and Lost Vegas have no switch: they come from the Unlock Level, as
 | `car_markers` | 1 | 1 | page 2: Rival car markers | F6 in a race writes it back | not set |
 | `stats_overlay` | 0 | 0 | page 2: 3D render stats | F12 in a race writes it back; only Restomod keeps it (not free in Stock and Restored) | not set |
 | `dash_box` | `map` | `map` | page 2: Right panel | `map`, `clear`, `lever`, `hidden`; `clear` is the map in the outside views with no box, its road over a faint dark circle | not set |
-| `tach` | `dial` | `dial` | page 2: Rev counter | `dial`, `hidden` (the outside views' rev counter; the police radar stays) | not set |
+| `tach` | `dial` | `dial` | page 2: Rev counter gauge | `dial`, `hidden` (the outside views' rev counter; the police radar stays) | not set |
 | `pedals_hud` | 0 | 0 | page 2: Pedal and steering gauges | a readout at the left of the race: gas and brake as bars with their percentage, and the steering as a wheel. Restomod only | not set |
 | `follow_camera` | 0 | 0 | page 2: 360 Camera | every camera follows the car's heading, the road behind drawn | 0 / 0 / 1 |
 | `difficulty` | 1 | 1 | page 2: Difficulty | 0 Easy, 1 Original, 2 Hard (rivals, police and traffic together) | not set |
