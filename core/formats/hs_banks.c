@@ -14,6 +14,8 @@
 #define RAIL_M 2.5      /* an upright face this low at most is a guard rail or a fence, */
 #define RAIL_UP_M 0.5   /* reaching this far over the road, */
 #define RAIL_REACH_M 20.0 /* and this near it */
+#define JOIN_M 0.1        /* corners this near are one */
+#define CARRIED_LIE 0.5   /* what carries a rail on may lean this far */
 #define BOARD_LIE 0.36  /* a low face may lean this far, as the boards along a wall do */
 #define FOOT_UP_M 2.0   /* a corner this near the road's height, */
 #define FOOT_DOWN_M 1.0 /* over or under, is a standing face's foot */
@@ -204,18 +206,47 @@ int hs_banks(Nfs3Frd *frd, const double (*road)[3], int road_count, int (*solid)
     return ok;
 }
 
+/* two faces of one picture that share an edge: one goes on into the other */
+static int carries_on(const Nfs3Quad *a, const Nfs3Quad *b)
+{
+    int shared = 0;
+    for (int v = 0; a->texture == b->texture && v < 4; ++v)
+        for (int w = 0; w < 4; ++w)
+            if (hypot(a->corner[v][0] - b->corner[w][0], a->corner[v][2] - b->corner[w][2]) < JOIN_M && fabs(a->corner[v][1] - b->corner[w][1]) < JOIN_M) {
+                ++shared;
+                break;
+            }
+    return shared >= 2;
+}
+
+/* on a banked road a barrier goes down (or up) with the road's side, past the heights a rail is known by: what carries a rail on is rail too */
+static void carry_on(const Nfs3Frd *quads, Face *face, int *count, Face *past, int past_count)
+{
+    for (int i = 0; i < *count; ++i)   /* the list grows as it is walked: each new face is looked from too */
+        for (int k = 0; k < past_count; ++k)
+            if (past[k].quad >= 0 && carries_on(&quads->quads[face[i].quad], &quads->quads[past[k].quad])) {
+                face[(*count)++] = past[k];
+                past[k].quad = -1;
+            }
+}
+
 int hs_rails(Nfs3Frd *out, const Nfs3Frd *quads, const uint8_t *shown, const double (*road)[3], int road_count)
 {
     Face *face = malloc(((size_t)quads->quad_count + 1) * sizeof *face);
     Face *dressed = malloc(((size_t)quads->quad_count + 1) * sizeof *dressed);
-    int ok = face != NULL && dressed != NULL, count = 0, dressed_count = 0;
+    Face *past = malloc(((size_t)quads->quad_count + 1) * sizeof *past);
+    int ok = face != NULL && dressed != NULL && past != NULL, count = 0, dressed_count = 0, past_count = 0;
     for (int i = 0; ok && i < quads->quad_count; ++i) {
         Face f;
         if (!beside(&quads->quads[i], road, road_count, RAIL_REACH_M, &f)) continue;
         f.quad = i;
         if (shown[i]) dressed[dressed_count++] = f;
-        else if (f.lie <= BOARD_LIE && f.high - f.low <= RAIL_M && f.high > RAIL_UP_M && f.low <= RISE_M) face[count++] = f;
+        else if (f.lie <= CARRIED_LIE && f.high - f.low <= RAIL_M) {
+            if (f.lie <= BOARD_LIE && f.high > RAIL_UP_M && f.low <= RISE_M) face[count++] = f;
+            else past[past_count++] = f;
+        }
     }
+    if (ok) carry_on(quads, face, &count, past, past_count);
     int kept = 0;
     for (int i = 0; ok && i < count; ++i) {
         int theirs = 0;
@@ -229,6 +260,6 @@ int hs_rails(Nfs3Frd *out, const Nfs3Frd *quads, const uint8_t *shown, const dou
         end = shape_end(face, i, count);
         if (end - i >= 2) ok = add_faces(out, quads->quads, &face[i], end - i);
     }
-    free(face), free(dressed);
+    free(face), free(dressed), free(past);
     return ok;
 }
