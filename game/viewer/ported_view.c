@@ -12,6 +12,7 @@
 #include "game/viewer/screen_layout.h"
 #include "game/race/weather_snow.h"
 #include "game/viewer/follow_behind.h"
+#include "viewer/gen_sky_race.h"
 #include "viewer/sky_art_draw.h"
 #include "game/sys/port_log.h"
 #include "viewer/weather_draw.h"
@@ -284,7 +285,11 @@ static void draw_sky(const TrackArt *art, const TrackInfo *info, const PortedCam
     if (ring) sky_ring_build(&sky_ring, sky_info, ring_horz);
     SkyStage stage = { pixels, quad, target, view, horizon, &ctx->clip, art, sky_info, cam, pc,
                        own != NULL ? &own->smooth : sky_filter ? &smooth : NULL, own != NULL ? &own->horz : &art->horizon, ring_horz,
-                       box[0], box[2], 0, ring && sky_ring.enabled, own != NULL || (art->has_horizon && !ring), bands_threads() != 0 };
+                       box[0], box[2], 0, ring && sky_ring.enabled, own != NULL || (art->has_horizon && !ring), bands_threads() != 0, -1 };
+    /* port (generated sky): the track's picture with its sky cut out, in place of whatever sky the switches chose */
+    int marker = -1;
+    const FshEntry *const cut = art->has_horizon ? gen_sky_race_art(&art->horizon, &marker) : NULL;
+    if (cut != NULL) stage.smooth = NULL, stage.horz = stage.ring_horz = cut, stage.marker = marker;
     if (stage.flat) stage.line = horizon_line(view, WORLD_SHIFT, pc->yaw, cam->matrix);
     static SkyStretch stretch;   /* port (sky_fill): the art reaching the view's top, built once a frame for all the bands */
     /* port (night): the flat colour over the art would be the day's navy beside the night's sky; at night the art is carried up to the top of the view as the
@@ -297,6 +302,8 @@ static void draw_sky(const TrackArt *art, const TrackInfo *info, const PortedCam
     static SkyStretch below;   /* port (sky_fill_below): and downward, to the view's bottom, in 16:9 and 21:9 */
     if (stage.flat && port_sky_fill_below()) stage.horz = sky_stretch_below(&below, stage.horz, horizon->scale, stage.line, ctx->clip.y1);
     bands_rows(box[1] < 0 ? 0 : box[1], box[3] < view_screen_h ? box[3] : view_screen_h, sky_stage_band, &stage);
+    if (cut != NULL)
+        gen_sky_race_paint(view_screen_w, view_screen_h, horizon_line(view, WORLD_SHIFT, pc->yaw, cam->matrix), view_mirrored() ? -pc->yaw : pc->yaw);
 }
 
 /* port: the track pass, by which way the camera looks (follow_off_road): the exe's pass ahead, or follow_behind's; returns whether the exe's pass was the one drawn */

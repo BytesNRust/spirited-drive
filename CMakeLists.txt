@@ -1068,6 +1068,8 @@ add_executable(tnfs
     game/viewer/view_cars.c
     game/viewer/view_tags.c
     game/viewer/view_sky.c
+    game/viewer/gen_sky.c
+    game/viewer/gen_sky_race.c
     game/viewer/view_frame.c
     game/viewer/view_smoke.c
     game/viewer/view_models.c
@@ -4697,6 +4699,8 @@ if(NOT EMSCRIPTEN)
             add_test(NAME day_plain_present_${part} COMMAND ${CMAKE_COMMAND} -DTNFS=$<TARGET_FILE:tnfs> -DREPO=${CMAKE_SOURCE_DIR} -DWORK=${CMAKE_BINARY_DIR}/day_plain_present_${part} -DPART=${part} -P ${CMAKE_SOURCE_DIR}/tests/day_plain_present.cmake)
             set_tests_properties(day_plain_present_${part} PROPERTIES TIMEOUT 600)
         endforeach()
+        # the generated sky in a race: Restomod with a mask for the track
+        add_test(NAME gen_sky_race COMMAND sh ${CMAKE_SOURCE_DIR}/tests/gen_sky_race.sh $<TARGET_FILE:tnfs> ${CMAKE_SOURCE_DIR} ${CMAKE_BINARY_DIR}/gen_sky_race)
         # the light editor: saving the light file mid-race must not overrun the lines it draws
         add_test(NAME light_edit_reload COMMAND bash ${CMAKE_SOURCE_DIR}/tests/light_edit_reload.sh $<TARGET_FILE:tnfs> ${CMAKE_SOURCE_DIR} ${CMAKE_BINARY_DIR}/light_edit_reload)
         set_tests_properties(light_edit_reload PROPERTIES TIMEOUT 120)
@@ -5013,7 +5017,7 @@ if(CMAKE_C_FLAGS MATCHES "-fsanitize")
     set(TNFS_GAME_TEST_TIMEOUT 300)
 endif()
 foreach(name mods_overlay track_new track_piece_drive track_piece_drive_names pause_map_added car_new model_build reference_mod two_tracks_reflectors trail_frame_skip rain_lamps_masked old_files_startup dev_data_default
-             rain_night_headlights hud_lights_view_change hud_lights_strip menu_music_kept audio_slider_pointer audio_slider_focus audio_slider_stall audio_slider_taps variant_choice_kept tournament_cup_race tournament_cup_laps tournament_restart tournament_again shadow_without_light day_plain_present_a day_plain_present_b day_plain_present_c light_edit_reload light_edit_places light_no_tunnel_lines wipers)
+             rain_night_headlights hud_lights_view_change hud_lights_strip menu_music_kept audio_slider_pointer audio_slider_focus audio_slider_stall audio_slider_taps variant_choice_kept tournament_cup_race tournament_cup_laps tournament_restart tournament_again shadow_without_light day_plain_present_a day_plain_present_b day_plain_present_c gen_sky_race light_edit_reload light_edit_places light_no_tunnel_lines wipers)
     if(TEST ${name})
         set_tests_properties(${name} PROPERTIES TIMEOUT ${TNFS_GAME_TEST_TIMEOUT})
     endif()
