@@ -366,6 +366,50 @@ static int put_mask(const char *kit, const char *psd, const SetFile *png, const 
     return same || fsio_write_file(path, made->data, made->size, 1, err);
 }
 
+enum { BANK_KEY = 0xff };   /* the car banks' transparent index (mesh_exchange.c) */
+
+/* 1 when the RGBA preview `old` already shows the texture `rgba`: the colour under a transparent pixel is not looked at */
+static int shows(const uint8_t *old, size_t old_len, const uint8_t *rgba, uint32_t w, uint32_t h)
+{
+    PngImage was;
+    memset(&was, 0, sizeof was);
+    int same = png_read(old, old_len, &was) == PNG_OK && !was.indexed && was.width == w && was.height == h;
+    for (size_t i = 0; same && i < (size_t)w * h; ++i)
+        same = was.pixels[4 * i + 3] == rgba[4 * i + 3] && (rgba[4 * i + 3] == 0 || memcmp(was.pixels + 4 * i, rgba + 4 * i, 3) == 0);
+    png_free(was.pixels);
+    return same;
+}
+
+/* art-generated/mesh-preview/<level>.<label>.png, Blender's see-through copy of the texture `f` (NNNN_label.png) of a level's bank, made again when it
+ * shows something else. A texture with no copy gets none: the MTL does not ask for one */
+static int put_preview(const char *kit, int level, const SetFile *f, ExchangeError *err)
+{
+    const char *label = strspn(f->name, "0123456789") == 4 && f->name[4] == '_' ? f->name + 5 : f->name;
+    char path[PATH_MAX];
+    snprintf(path, sizeof path, "%s/%s/%s.%s", kit, car_kit_path(CAR_KIT_GEN_PREVIEW), LEVEL[level], label);
+    if (!fsio_exists(path)) return 1;
+    PngImage t;
+    memset(&t, 0, sizeof t);
+    if (png_read(f->data, f->size, &t) != PNG_OK || !t.indexed) return png_free(t.pixels), 1;
+    const size_t n = (size_t)t.width * t.height;
+    uint8_t *rgba = malloc(n * 4);
+    if (rgba == NULL) return png_free(t.pixels), exchange_fail(err, "out of memory"), 0;
+    for (size_t i = 0; i < n; ++i) {
+        memcpy(rgba + 4 * i, t.palette + 3 * t.pixels[i], 3);
+        rgba[4 * i + 3] = t.pixels[i] == BANK_KEY ? 0 : 255;
+    }
+    size_t old_len = 0, len = 0;
+    ExchangeError none = { { 0 } };
+    uint8_t *old = fsio_read_file(path, &old_len, &none), *png = NULL;
+    int ok = 1;
+    if (old == NULL || !shows(old, old_len, rgba, t.width, t.height)) {
+        ok = png_write_rgba(rgba, t.width, t.height, &png, &len) == PNG_OK && fsio_write_file(path, png, len, 1, err);
+        png_free(png);
+    }
+    free(old), free(rgba), png_free(t.pixels);
+    return ok;
+}
+
 /* `bank` (the flat bank of one level) with the textures of art-source/textures/<level> over it; with `write`, art-generated gets what changed */
 static int convert_level(const char *kit, int level, FileSet *bank, int write, uint32_t *moved, ExchangeError *err)
 {
@@ -398,7 +442,7 @@ static int convert_level(const char *kit, int level, FileSet *bank, int write, u
         char png[NAME_MAX + 1];
         snprintf(png, sizeof png, "%.*s.png", (int)(dot - name), name);
         const SetFile *f = fileset_find(bank, png);
-        ok = f == NULL || put_mask(kit, name, f, &masks, MASK_SUFFIX[level], err);
+        ok = f == NULL || (put_mask(kit, name, f, &masks, MASK_SUFFIX[level], err) && put_preview(kit, level, f, err));
     }
     fileset_free(&src), fileset_free(&was), fileset_free(&masks);
     return ok;
