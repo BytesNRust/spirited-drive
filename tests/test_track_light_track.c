@@ -280,6 +280,20 @@ static void test_bad_lines(void)
     CHECK_EQ_INT(bad, 3);
 }
 
+static void test_over_the_made_light(void)
+{
+    TrackLightFile f;
+    int bad = -1;
+    CHECK(parse("track CY1\nover_made\ntime A\n  paint 0 -5 0 0 0 0 0 0 0 0 0 0\n", 'A', &f, &bad));
+    CHECK_EQ_INT(f.over_made, 1);
+    track_light_file_free(&f);
+    CHECK(parse("track CY1\ntime A\n", 'A', &f, &bad));
+    CHECK_EQ_INT(f.over_made, 0);
+    track_light_file_free(&f);
+    CHECK(!parse("track CY1\nover_made yes\ntime A\n", 'A', &f, &bad));
+    CHECK_EQ_INT(bad, 2);
+}
+
 static void test_a_look_in_its_forms(void)
 {
     static const char TEXT[] = "track CY1\ntunnel 10 20\ntunnel 30 40 lit\ntime N\n  tunnel_look 10 20 lamps 300 ff8000 reach 1.5\n  tunnel_look 30 40 lamps 120\n  tunnel_look lamps 250\n  tunnel_look 67.5 1/0.8/0.15\n";
@@ -654,6 +668,7 @@ static void test_a_tunnel_mouth_gradient(void)
 
 int main(void)
 {
+    test_over_the_made_light();
     test_mouth_darken();
     test_a_tunnel_mouth_gradient();
     test_gradient_steps_colour();

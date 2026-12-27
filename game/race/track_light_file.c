@@ -507,6 +507,17 @@ static void apply_lamps(const TrackLightTweaks *tweaks, TrackNodeLight *light, i
     free(light->car_pool), light->car_pool = NULL;
 }
 
+void track_light_apply_over(const TrackLightTweaks *tweaks, TrackNodeLight *light, int lamps, int ring)
+{
+    if (tweaks == NULL || light == NULL) return;
+    const TrackNodeLight made = *light;
+    track_light_apply(tweaks, light, lamps, ring);
+    if (tweaks->look_has_light || tweaks->look_has_colour) return;
+    light->open_tunnel = made.open_tunnel, light->wall_percent = made.wall_percent;
+    light->look_set = made.look_set, light->look_light = made.look_light;
+    memcpy(light->look_cast, made.look_cast, sizeof light->look_cast);
+}
+
 void track_light_apply(const TrackLightTweaks *tweaks, TrackNodeLight *light, int lamps, int ring)
 {
     if (tweaks == NULL || light == NULL) return;

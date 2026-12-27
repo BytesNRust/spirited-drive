@@ -41,6 +41,7 @@ grep -q '^error' "$work/log" && fail "validate reported errors: $(cat "$work/log
 # the disc's baked light on the ground (grey 128 under the square) goes into the track's light file, for dawn, day and dusk; the night keeps ours
 light="$piece/track_light/N0021.txt"
 [ "$(head -1 "$light" 2>/dev/null)" = "track N0021" ] || fail "no light file of the track: $(ls "$piece" "$piece/track_light" 2>&1)"
+[ "$(sed -n 2p "$light" 2>/dev/null)" = over_made ] || fail "the light file does not say it goes over the made light: $(head -3 "$light" 2>/dev/null)"
 [ "$(grep -c '^time ' "$light" 2>/dev/null)" = 3 ] || fail "not three times of day in the light file"
 grep -q '^paint 0 -127 -127 ' "$light" 2>/dev/null || fail "the ground's baked light is not painted: $(grep -m3 paint "$light" 2>&1)"
 # the ground is the disc's, in its pictures
@@ -98,6 +99,14 @@ cmp -s "$work/0.ppm" "$work/400.ppm" && fail "the car did not move along the tra
 grep -q 'not well-formed' "$work/log" && fail "the game refuses the light file: $(grep 'well-formed' "$work/log")"
 TNFS_TRACK_LIGHT_FILE=0 "$tnfs" --data "$orig" --user "$work/user" --mods "$piece" --drive my-loop --car 5 --racers 1 --node 0 --screenshot "$work/unlit.ppm" </dev/null >"$work/log" 2>&1
 cmp -s "$work/lit.ppm" "$work/unlit.ppm" && fail "the light file changes nothing in the race"
+# nothing but the paint changes: with the paint lines away the light is the one the game makes without a file (its tones, tunnels and walls)
+made_light() { sed -n 's/^[^ ]* \([0-9a-f]*\) car_row=.*/\1/p' "$1" | tail -1; }
+TNFS_TRACK_LIGHT_FILE=0 TNFS_LIGHT_FINGERPRINT="$work/made.txt" "$tnfs" --data "$orig" --user "$work/user" --mods "$piece" --drive my-loop --car 5 --racers 1 --node 0 --screenshot "$work/unlit.ppm" </dev/null >"$work/log" 2>&1
+cp "$light" "$work/light.kept" && grep -v '^ *paint ' "$work/light.kept" >"$light"
+TNFS_LIGHT_FINGERPRINT="$work/bare.txt" "$tnfs" --data "$orig" --user "$work/user" --mods "$piece" --drive my-loop --car 5 --racers 1 --node 0 --screenshot "$work/bare.ppm" </dev/null >"$work/log" 2>&1
+cp "$work/light.kept" "$light"
+[ -n "$(made_light "$work/made.txt")" ] && [ "$(made_light "$work/made.txt")" = "$(made_light "$work/bare.txt")" ] ||
+    fail "the file without paint is not the made light: $(cat "$work/made.txt" "$work/bare.txt" 2>&1)"
 
 # a town of far more shapes than the 64 descriptors of a track of the CD: all of them are in, it validates and the game drives it
 town="$work/town-disc"
