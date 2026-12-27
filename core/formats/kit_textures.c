@@ -145,6 +145,24 @@ static uint8_t *base_of(const FileSet *src, const char *stem, uint32_t w, uint32
     return out;
 }
 
+/* the game's name of a texture: its bank file's without the NNNN_ (0002_frnt is frnt) */
+static const char *label_of(const char *stem)
+{
+    return strlen(stem) > 5 && strspn(stem, "0123456789") == 4 && stem[4] == '_' ? stem + 5 : stem;
+}
+
+/* 1 for a texture a mask is painted on: not the shadow, the wheels and tyres, or the bank's other entries */
+static int takes_mask(const char *label)
+{
+    static const char *const NOT[] = { "shad", "circ", "whls" };
+    static const char *const NOT_STARTING[] = { "_", "tir", "tyr", "rty" };
+    for (size_t i = 0; i < sizeof NOT / sizeof NOT[0]; ++i)
+        if (strcmp(label, NOT[i]) == 0) return 0;
+    for (size_t i = 0; i < sizeof NOT_STARTING / sizeof NOT_STARTING[0]; ++i)
+        if (strncmp(label, NOT_STARTING[i], strlen(NOT_STARTING[i])) == 0) return 0;
+    return 1;
+}
+
 static int convert_one(SetFile *png, const uint8_t pal[768], const FileSet *src, const SetFile *psd, const char *stem, const char *mask_suffix,
                        FileSet *masks, ExchangeError *err)
 {
@@ -164,7 +182,7 @@ static int convert_one(SetFile *png, const uint8_t pal[768], const FileSet *src,
     }
     if (ok && read.mask != NULL) {
         char name[300];
-        snprintf(name, sizeof name, "%s%s_mask.png", stem, mask_suffix);
+        snprintf(name, sizeof name, "%s%s_mask.png", label_of(stem), mask_suffix);
         ok = car_mask_write_grey(read.mask, (int)w, (int)h, &mask, &mask_len) && fileset_add(masks, name, mask, mask_len);
     }
     if (ok) free(png->data), png->data = bytes, png->size = len;
@@ -186,6 +204,52 @@ int kit_textures_convert(FileSet *bank, const uint8_t pal[768], const FileSet *s
         SetFile *png = (SetFile *)fileset_find(bank, png_name);
         if (png == NULL) { exchange_fail(err, "%s: the bank has no texture %s", name, stem); return 0; }
         if (!convert_one(png, pal, src, &src->file[i], stem, mask_suffix, masks, err)) return 0;
+    }
+    return 1;
+}
+
+/* NAME.psd (and NAME.base.png) of the bank's bitmap `png` */
+static int make_one(FileSet *textures, const SetFile *png, const PngImage *img, const uint8_t pal[768], const FileSet *masks, const char *stem,
+                    const char *mask_suffix, ExchangeError *err)
+{
+    char name[300];
+    const int mask_layer = takes_mask(label_of(stem));
+    snprintf(name, sizeof name, "%s%s_mask.png", label_of(stem), mask_suffix);
+    const SetFile *m = mask_layer ? fileset_find(masks, name) : NULL;
+    const size_t n = (size_t)img->width * img->height;
+    uint8_t *classes = m != NULL ? malloc(n) : NULL, *psd = NULL;
+    size_t len = 0;
+    if (m != NULL && (classes == NULL || !car_mask_parse(m->data, m->size, (int)img->width, (int)img->height, classes))) {
+        free(classes);
+        exchange_fail(err, "%s: not a mask that reads", m->name);
+        return 0;
+    }
+    psd = kit_texture_psd(img->pixels, img->width, img->height, pal, mask_layer, classes, &len);
+    free(classes);
+    snprintf(name, sizeof name, "%s.psd", stem);
+    int ok = psd != NULL && fileset_add(textures, name, psd, len);
+    free(psd);
+    if (ok && kit_texture_needs_base(img->pixels, n, pal)) {
+        snprintf(name, sizeof name, "%s.base.png", stem);
+        ok = fileset_add(textures, name, png->data, png->size);
+    }
+    if (!ok) exchange_fail(err, "%s: cannot make its PSD", png->name);
+    return ok;
+}
+
+int kit_textures_make(FileSet *textures, const FileSet *bank, const uint8_t pal[768], const FileSet *masks, const char *mask_suffix, ExchangeError *err)
+{
+    for (size_t i = 0; i < bank->count; ++i) {
+        const char *name = bank->file[i].name, *dot = strchr(name, '.');
+        if (dot == NULL || strcmp(dot, ".png") != 0 || (size_t)(dot - name) > 250) continue;
+        char stem[256];
+        snprintf(stem, sizeof stem, "%.*s", (int)(dot - name), name);
+        PngImage img;
+        if (png_read(bank->file[i].data, bank->file[i].size, &img) != PNG_OK) { exchange_fail(err, "%s: not a PNG", name); return 0; }
+        const int ok = img.indexed ? make_one(textures, &bank->file[i], &img, pal, masks, stem, mask_suffix, err)
+                                   : (exchange_fail(err, "%s: not an indexed PNG", name), 0);
+        png_free(img.pixels);
+        if (!ok) return 0;
     }
     return 1;
 }

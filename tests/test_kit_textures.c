@@ -187,12 +187,60 @@ static void test_convert(void)
         CHECK(f != NULL && png_read(f->data, f->size, &img) == PNG_OK && img.indexed && memcmp(img.pixels, WANT[i], N) == 0 && memcmp(img.palette, pal, 768) == 0, "%s", NAMES[i]);
         png_free(img.pixels);
     }
-    CHECK(masks.count == 1 && fileset_find(&masks, "0001_body_lo_mask.png") != NULL, "one mask, of the painted one: %zu", masks.count);
+    CHECK(masks.count == 1 && fileset_find(&masks, "body_lo_mask.png") != NULL, "one mask, of the painted one, under the game's name: %zu", masks.count);
 
     fileset_add(&src, "0009_gone.psd", psd, psd_len);
     CHECK(!kit_textures_convert(&bank, pal, &src, "", &masks, &err) && strstr(err.message, "0009_gone") != NULL, "a PSD with no texture: \"%s\"", err.message);
     png_free(old), png_free(base), free(psd), free(plain);
     fileset_free(&bank), fileset_free(&src), fileset_free(&masks);
+}
+
+/* the inverse: a bank and its masks into PSDs, and those PSDs back into the same bank and masks */
+static void test_make(void)
+{
+    uint8_t pal[768];
+    palette(pal);
+    static const uint8_t pixels[N] = { 0, 7, 252, 255, 10, 20, 30, 40 }, plain[N] = { 1, 1, 1, 1, 1, 1, 1, 1 };
+    static const uint8_t classes[N] = { CAR_MASK_SHINE, 0, 0, 0, 0, 0, 0, CAR_MASK_BRAKE };
+    FileSet bank, masks, textures, again;
+    fileset_init(&bank), fileset_init(&masks), fileset_init(&textures), fileset_init(&again);
+    uint8_t *a = NULL, *b = NULL, *m = NULL;
+    size_t a_len = 0, b_len = 0, m_len = 0;
+    CHECK(png_write_indexed(pixels, W, H, pal, &a, &a_len) == PNG_OK && png_write_indexed(plain, W, H, pal, &b, &b_len) == PNG_OK &&
+          car_mask_write_grey(classes, W, H, &m, &m_len), "fixtures");
+    fileset_add(&bank, "0001_frnt.png", a, a_len), fileset_add(&bank, "0002_tire.png", b, b_len), fileset_add(&bank, "0003_side.png", b, b_len);
+    fileset_add(&bank, "entries.tsv", (const uint8_t *)"x", 1);
+    fileset_add(&masks, "frnt_lo_mask.png", m, m_len);
+    ExchangeError err = { "" };
+    CHECK(kit_textures_make(&textures, &bank, pal, &masks, "_lo", &err), "%s", err.message);
+    CHECK(fileset_find(&textures, "0001_frnt.psd") != NULL && fileset_find(&textures, "0002_tire.psd") != NULL && fileset_find(&textures, "0003_side.psd") != NULL, "a PSD a bitmap");
+    CHECK(fileset_find(&textures, "0001_frnt.base.png") != NULL, "index 7 has another's colour: its indexes are kept beside");
+    CHECK(fileset_find(&textures, "0002_tire.base.png") == NULL && textures.count == 4, "no base where colour is enough: %zu", textures.count);
+    static const char *const NAMES[3] = { "0001_frnt.psd", "0002_tire.psd", "0003_side.psd" };
+    static const int LAYERS[3] = { 2, 1, 2 };   /* a tyre takes no mask */
+    for (int i = 0; i < 3; ++i) {
+        const SetFile *f = fileset_find(&textures, NAMES[i]);
+        PsdFile psd = { 0 };
+        char why[128] = "";
+        CHECK(f != NULL && psd_parse(f->data, f->size, NULL, 0, &psd, why, sizeof why) && psd.count == LAYERS[i], "%s: layers %d %s", NAMES[i], psd.count, why);
+        psd_free(&psd);
+    }
+    FileSet back;
+    fileset_init(&back);
+    fileset_add(&back, "0001_frnt.png", b, b_len), fileset_add(&back, "0002_tire.png", a, a_len), fileset_add(&back, "0003_side.png", a, a_len);
+    CHECK(kit_textures_convert(&back, pal, &textures, "_lo", &again, &err), "%s", err.message);
+    for (int i = 0; i < 3; ++i) {
+        const char *name = i == 0 ? "0001_frnt.png" : i == 1 ? "0002_tire.png" : "0003_side.png";
+        const SetFile *f = fileset_find(&back, name);
+        PngImage img = { 0 };
+        CHECK(f != NULL && png_read(f->data, f->size, &img) == PNG_OK && memcmp(img.pixels, i == 0 ? pixels : plain, N) == 0, "%s back", name);
+        png_free(img.pixels);
+    }
+    const SetFile *got = fileset_find(&again, "frnt_lo_mask.png");
+    uint8_t parsed[N] = { 0 };
+    CHECK(again.count == 1 && got != NULL && car_mask_parse(got->data, got->size, W, H, parsed) && memcmp(parsed, classes, N) == 0, "the mask back");
+    png_free(a), png_free(b), png_free(m);
+    fileset_free(&bank), fileset_free(&masks), fileset_free(&textures), fileset_free(&again), fileset_free(&back);
 }
 
 int main(void)
@@ -204,6 +252,7 @@ int main(void)
     test_refusals();
     test_groups();
     test_convert();
+    test_make();
     if (g_fail) fprintf(stderr, "%d failed\n", g_fail);
     else puts("kit_textures: ok");
     return g_fail != 0;
