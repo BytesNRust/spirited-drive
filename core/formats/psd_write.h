@@ -17,4 +17,7 @@ typedef struct {
  * blended at their alpha and opacity. malloc'd; NULL when a side is not 1..8192, count is not 1..16 or memory is out. */
 uint8_t *psd_write(const PsdOutLayer *layers, int count, int w, int h, size_t *len);
 
+/* A mask to paint: a locked layer `base` of `rgba` and over it the layer "mask" at half opacity (`mask` NULL: clear). */
+uint8_t *psd_write_masked(const char *base, const uint8_t *rgba, const uint8_t *mask, int w, int h, size_t *len);
+
 #endif

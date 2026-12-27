@@ -1,13 +1,13 @@
 /* See dash_psd.h. */
-#include "dash_psd.h"
+#include "studio/dash_psd.h"
 
 #include "formats/car_kit_paths.h"
 #include "formats/dash_png.h"
 #include "formats/fsh.h"
 #include "formats/png.h"
 #include "formats/psd_mask.h"
+#include "formats/psd_write.h"
 #include "formats/wide_dash.h"
-#include "track_mask_make_psd.h"
 
 #include <errno.h>
 #include <stdio.h>
@@ -82,7 +82,7 @@ static uint8_t *psd_bytes(const uint8_t *fsh, size_t fsh_len, const uint8_t *mas
     else if (!wide_dash_screen(fsh, fsh_len, screen, &err) || fsh_open(&bank, fsh, fsh_len) != FSH_OK) snprintf(why, why_cap, "%s", err.message);
     else {
         *used = start_mask(&bank, mask_png, mask_len, mask);
-        psd = track_mask_psd_layers("dash", screen, mask, DP_W, DP_H, psd_len);
+        psd = psd_write_masked("dash", screen, mask, DP_W, DP_H, psd_len);
         if (psd == NULL) snprintf(why, why_cap, "out of memory");
     }
     free(screen), free(mask);
@@ -202,7 +202,7 @@ int dash_psd_wide_create(const char *kit, const char *stem, const uint8_t *fsh, 
             if (!own) memcpy(mask + to, small + 4 * y * DP_W, 4 * (size_t)DP_W);
         }
         composite(art, canvas);
-        psd = track_mask_psd_layers("dash", canvas, mask, WIDE_DASH_W, WIDE_DASH_H, &psd_len);
+        psd = psd_write_masked("dash", canvas, mask, WIDE_DASH_W, WIDE_DASH_H, &psd_len);
         if (psd == NULL) snprintf(why, why_cap, "out of memory");
     }
     free(screen), free(small), free(canvas), free(mask);

@@ -12,7 +12,7 @@
 #include <sys/stat.h>
 #include <unistd.h>
 
-enum { MP_PATH = 1024, MP_MAX_SIDE = 8192, MP_MASK_OPACITY = 128 };
+enum { MP_PATH = 1024, MP_MAX_SIDE = 8192 };
 
 __attribute__((format(printf, 3, 4))) static int say(char *why, size_t cap, const char *fmt, ...)
 {
@@ -23,16 +23,9 @@ __attribute__((format(printf, 3, 4))) static int say(char *why, size_t cap, cons
     return 0;
 }
 
-uint8_t *track_mask_psd_layers(const char *base, const uint8_t *rgba, const uint8_t *mask, int w, int h, size_t *len)
-{
-    if (rgba == NULL || w > MP_MAX_SIDE || h > MP_MAX_SIDE) return NULL;
-    const PsdOutLayer layers[2] = { { base, rgba, 0, 255, 1 }, { "mask", mask, 1, MP_MASK_OPACITY, 0 } };
-    return psd_write(layers, 2, w, h, len);
-}
-
 uint8_t *track_mask_psd_bytes(const uint8_t *rgba, int w, int h, size_t *len)
 {
-    return track_mask_psd_layers("texture", rgba, NULL, w, h, len);
+    return w > MP_MAX_SIDE || h > MP_MAX_SIDE ? NULL : psd_write_masked("texture", rgba, NULL, w, h, len);
 }
 
 static int mkdirs(const char *path)   /* path and its parents, as mkdir -p */
