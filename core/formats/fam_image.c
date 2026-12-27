@@ -232,11 +232,23 @@ enum { ACCENT_SLOTS = 8 };
 /* A median cut shares the entries out by area, and a sign or a flag covers too little of a stage to have one: its yellow came out tan and its red
  * orange. So the entries after the cut's take, one at a time, the saturated colour farthest from every entry, weighted by its pixels (ACCENT_WEIGHT
  * at most), while it is farther than ACCENT_BAR (squared, 8-bit). Returns the entries now in use. */
-enum { ACCENT_CHROMA = 20, ACCENT_PIXELS = 8, ACCENT_WEIGHT = 256, ACCENT_BAR = 900 };
+enum { ACCENT_CHROMA = 20, ACCENT_PIXELS = 8, ACCENT_WEIGHT = 256, ACCENT_BAR = 900, FILL_BAR = 192 };
 
-static int add_accents(const uint32_t *hist, uint8_t palette6[FAM_PALETTE_BYTES], int count)
+/* the sky's fill colour (8-bit RGB) as an entry of its own when none is near: it covers the top of the screen, flat, where a grey in place of a dull mauve shows.
+ * Returns the entries now in use. */
+static int add_fill(const uint8_t *fill, uint8_t palette6[FAM_PALETTE_BYTES], int count)
 {
-    for (int slot = 0; slot < ACCENT_SLOTS; slot++) {
+    uint8_t c[CHANNELS];
+    for (int i = 0; i < CHANNELS; i++) c[i] = (uint8_t)(fill[i] > 253 ? 63 : (fill[i] + 2) / 4);
+    for (int j = 0; j < count; j++)
+        if (distance_of(c, palette6 + 3 * j) <= FILL_BAR) return count;
+    memcpy(palette6 + 3 * count, c, CHANNELS);
+    return count + 1;
+}
+
+static int add_accents(const uint32_t *hist, uint8_t palette6[FAM_PALETTE_BYTES], int count, int slots)
+{
+    for (int slot = 0; slot < slots; slot++) {
         uint64_t best = 0;
         uint8_t pick[CHANNELS];
         for (size_t cell = 0; cell < CELLS; cell++) {
@@ -260,24 +272,29 @@ static int add_accents(const uint32_t *hist, uint8_t palette6[FAM_PALETTE_BYTES]
 }
 
 /* at most `entries` in use: the median cut's, the accents and the shades kept back, all of them from `pics` and `seen`; 0 when it cannot */
-static int cut_with_accents(const FamPicture *pics, size_t n, const FamPicture *seen, size_t seen_count, int entries, uint8_t palette6[FAM_PALETTE_BYTES])
+static int cut_with_accents(const FamPicture *pics, size_t n, const FamPicture *seen, size_t seen_count, int entries, const uint8_t *fill,
+                            uint8_t palette6[FAM_PALETTE_BYTES])
 {
     uint32_t *hist = histogram_of_both(pics, n, seen, seen_count);
     int count = hist != NULL ? cut_into(hist, entries - ACCENT_SLOTS - SHADE_SLOTS, palette6) : 0;
     const int ok = count != 0;
-    if (ok) count = add_accents(hist, palette6, count), reserve_shades(palette6, count);
+    if (ok) {
+        const int filled = fill != NULL ? add_fill(fill, palette6, count) : count;   /* in one of the accents' places */
+        count = add_accents(hist, palette6, filled, ACCENT_SLOTS - (filled - count));
+        reserve_shades(palette6, count);
+    }
     free(hist);
     return ok;
 }
 
 int fam_palette_make(const FamPicture *pics, size_t n, uint8_t palette6[FAM_PALETTE_BYTES])
 {
-    return cut_with_accents(pics, n, NULL, 0, FAM_PIXEL_INDICES, palette6);
+    return cut_with_accents(pics, n, NULL, 0, FAM_PIXEL_INDICES, NULL, palette6);
 }
 
-int fam_palette_make_stage(const FamPicture *pics, size_t n, const FamPicture *seen, size_t seen_count, uint8_t palette6[FAM_PALETTE_BYTES])
+int fam_palette_make_stage(const FamPicture *pics, size_t n, const FamPicture *seen, size_t seen_count, const uint8_t *fill, uint8_t palette6[FAM_PALETTE_BYTES])
 {
-    if (!cut_with_accents(pics, n, seen, seen_count, FAM_STAGE_COLOURS, palette6)) return 0;
+    if (!cut_with_accents(pics, n, seen, seen_count, FAM_STAGE_COLOURS, fill, palette6)) return 0;
     /* the entries past the race's share repeat the first: the nearest entry of a colour is never one of them */
     for (int i = FAM_STAGE_COLOURS; i < FAM_PIXEL_INDICES; i++) memcpy(palette6 + 3 * i, palette6, CHANNELS);
     return 1;
