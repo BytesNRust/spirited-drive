@@ -242,8 +242,34 @@ static void no_cd_car_under_it(void)
     cockpit_files_free(&c);
 }
 
+/* a disc whose dashboard has a mirror of its own (NFS II SE): with no CD car under it the box is the art's, and nothing is drawn over its housing */
+static void a_mirror_of_the_art_keeps_it_with_no_cd_car(void)
+{
+    static const int AT[5][2] = { { 497, 60 }, { 550, 37 }, { 550, 82 }, { 602, 60 }, { 494, 60 } };
+    CockpitMake in = made_up();
+    for (int y = 30; y < 90; y++)
+        for (int x = 480; x < 620; x++) art[4 * (y * SCREEN_W + x)] = art[4 * (y * SCREEN_W + x) + 1] = 200;
+    const int box[4] = { 500, 40, 600, 80 };
+    in.mirror = box;
+    CockpitFiles c = { 0 };
+    ShpiDescEntry e[MOST];
+    size_t n = 0;
+    ExchangeError err = { { 0 } };
+    CHECK_EQ_INT(cockpit_make(&in, NULL, 0, &c, &err), 1);
+    if (c.fsh == NULL) return;
+    CHECK_EQ_INT(shpi_describe(c.fsh, c.fsh_size, e, MOST, &n, &err), 1);
+    const ShpiDescEntry *dash = named(e, n, "dash");
+    CHECK(dash != NULL);
+    if (dash != NULL) {
+        const uint8_t roof = dash->data[60 * SCREEN_W + 485];
+        for (int i = 0; i < 5; i++) CHECK_EQ_INT(dash->data[AT[i][1] * SCREEN_W + AT[i][0]] == roof, 1);
+    }
+    cockpit_files_free(&c);
+}
+
 int main(void)
 {
+    a_mirror_of_the_art_keeps_it_with_no_cd_car();
     a_mirror_off_the_screen_is_refused();
     no_cd_car_under_it();
     no_lever_unless_asked();

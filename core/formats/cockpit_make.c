@@ -387,7 +387,7 @@ int cockpit_make(const CockpitMake *in, const uint8_t *donor_bytes, size_t donor
         const uint8_t *points = points_of(donor_shape(donor, "dash"), &e[n].tail_len);
         memcpy(dash_rec, points, e[n].tail_len);
         if (in->mirror != NULL) mirror_box(dash_rec, in->mirror);
-        if (in->mirror_frame || donor_bytes == NULL) mirror_housing(screen, dash_rec, nearest(palette, 16, 16, 20));
+        if (in->mirror_frame || (donor_bytes == NULL && in->mirror == NULL)) mirror_housing(screen, dash_rec, nearest(palette, 16, 16, 20));
         e[n].tail = dash_rec, n++;
     }
     uint8_t dial_rec[2][8 + 8 * POINTS_MOST];

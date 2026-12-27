@@ -65,7 +65,7 @@ typedef struct {
     size_t fsh_size, fmm_size;
 } CockpitFiles;
 
-/* `donor` is the CD car's DH bank, or NULL for none: the places and the lights' pictures are then our own, the mirror framed. 1; 0 with `err`. */
+/* `donor` is the CD car's DH bank, or NULL for none: the places and the lights' pictures are then our own, the mirror framed when `in` gives no box. 1; 0 with `err`. */
 int cockpit_make(const CockpitMake *in, const uint8_t *donor, size_t donor_size, CockpitFiles *out, ExchangeError *err);
 void cockpit_files_free(CockpitFiles *c);
 
