@@ -142,6 +142,18 @@ static void test_the_sun_and_the_stars(void)
     CHECK(stars[0] == 0 && stars[1] > 10 && stars[1] < 400);
 }
 
+/* the track's horizon picture with its sky cut out: the land's texels as they were, the sky's one marker the land does not use */
+static void test_the_art_is_cut_to_its_land(void)
+{
+    static const uint8_t art[6] = { 3, 255, 9, 254, 9, 3 }, land[6] = { 0, 1, 0, 1, 1, 0 };
+    uint8_t out[6];
+    CHECK_EQ(gen_sky_cut(art, land, 6, out), 253);
+    CHECK(out[0] == 253 && out[1] == 255 && out[2] == 253 && out[3] == 254 && out[4] == 9 && out[5] == 253);
+    static uint8_t all[256], every[256], cut[256];
+    for (int i = 0; i < 256; i++) all[i] = (uint8_t)i, every[i] = 1;
+    CHECK_EQ(gen_sky_cut(all, every, 256, cut), -1);
+}
+
 int main(void)
 {
     test_dusk_is_purple_over_orange();
@@ -152,5 +164,6 @@ int main(void)
     test_the_frame_is_painted_by_the_horizon();
     test_the_clouds_turn_with_the_view();
     test_the_sun_and_the_stars();
+    test_the_art_is_cut_to_its_land();
     return TEST_REPORT();
 }

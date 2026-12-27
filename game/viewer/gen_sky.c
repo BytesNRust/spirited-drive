@@ -137,6 +137,18 @@ void gen_sky_paint(const GenSkyShot *shot, uint32_t *out, int first, int last)
     for (int y = first; y < last && y <= shot->line; y++) disc_row(shot, out + (size_t)y * shot->width, y);
 }
 
+int gen_sky_cut(const uint8_t *art, const uint8_t *land, size_t n, uint8_t *out)
+{
+    uint8_t used[256] = { 0 };
+    for (size_t i = 0; i < n; i++)
+        if (land[i]) used[art[i]] = 1;
+    int marker = 255;
+    while (marker >= 0 && used[marker]) marker--;
+    if (marker < 0) return -1;
+    for (size_t i = 0; i < n; i++) out[i] = land[i] ? art[i] : (uint8_t)marker;
+    return marker;
+}
+
 static void blend_under(const void *ctx, uint32_t *px, int x, int y, int n)
 {
     const GenSkyUnder *u = ctx;
