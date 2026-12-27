@@ -8,6 +8,7 @@
 #include "formats/psd_mask.h"
 #include "formats/psd_write.h"
 #include "formats/wide_dash.h"
+#include "studio/fsio.h"
 
 #include <errno.h>
 #include <stdio.h>
@@ -232,7 +233,8 @@ int dash_psd_wide_convert(const char *kit, const char *stem, char *why, size_t w
     snprintf(tmp, sizeof tmp, "%s.part", out);
     int ok = dash_png_write(classes, (int)w, (int)h, &png, &len) && (mkdir(gen, 0755) == 0 || errno == EEXIST) && (mkdir(dir, 0755) == 0 || errno == EEXIST);
     free(classes);
-    if (ok) unlink(out), ok = write_new(tmp, out, png, len);
+    if (ok) fsio_writable(out), unlink(out), ok = write_new(tmp, out, png, len);
+    if (ok) fsio_lock_tree(dir);
     png_free(png);
     if (!ok) return snprintf(why, why_cap, "%s_mask.png could not be written in %s", stem, car_kit_path(CAR_KIT_GEN_DASH_WIDE)), -1;
     why[0] = '\0';

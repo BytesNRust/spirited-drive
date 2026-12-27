@@ -89,6 +89,7 @@ int car_export_kit(const ExportSource *src, int index, const char *kit, char *wh
     ok = ok && car_kit_from_piece(piece, tmp, &err);
     ok = ok && car_kit_save_retouch(tmp, car->file, &err);
     if (!ok && err.message[0] != '\0') snprintf(why, why_cap, "%s", err.message);
+    if (ok) car_kit_lock(tmp);
     if (ok && rename(tmp, kit) != 0) ok = bad(why, why_cap, "cannot make the kit", strerror(errno));
     fsio_remove_tree(project), fsio_remove_tree(piece);
     if (!ok) fsio_remove_tree(tmp);

@@ -240,9 +240,24 @@ int car_kit_base(const char *kit, char *base, size_t cap)
     return found;
 }
 
+void car_kit_lock(const char *kit)
+{
+    static const char NOTE[] = "Studio makes everything here from art-source/: it is read-only and written again on every save and build.\n"
+                               "Do not edit these files. Paint the PSDs in art-source/ instead (textures/, masks/dash.psd, dash_wide/).\n";
+    char dir[PATH_MAX], note[PATH_MAX];
+    joined(dir, sizeof dir, kit, "art-generated");
+    if (!fsio_exists(dir)) return;
+    joined(note, sizeof note, dir, "README.txt");
+    ExchangeError none = { { 0 } };
+    if (!fsio_exists(note)) (void)fsio_write_file(note, (const uint8_t *)NOTE, sizeof NOTE - 1, 0, &none);
+    fsio_lock_tree(dir);
+}
+
 int car_kit_from_piece(const char *piece, const char *kit, ExchangeError *err)
 {
-    return make_kit(piece, kit, err);
+    if (!make_kit(piece, kit, err)) return 0;
+    car_kit_lock(kit);
+    return 1;
 }
 
 int car_kit_skin_new(const char *kit, const char *name, ExchangeError *err)
@@ -312,7 +327,7 @@ int car_kit_command(int argc, char **argv, ExchangeError *err)
     }
     if (argc != 4) { exchange_fail(err, "usage: tnfs-studio car kit PIECE_DIR KIT_DIR"); return 0; }
     if (has_files(argv[3])) { exchange_fail(err, "%s has files already: a kit is made into an empty folder", argv[3]); return 0; }
-    return make_kit(argv[2], argv[3], err);
+    return car_kit_from_piece(argv[2], argv[3], err);
 }
 
 /* ---- the textures' PSDs made into what the build reads (kit_textures.h) */
@@ -460,6 +475,7 @@ int car_kit_apply_textures(const char *kit, ExchangeError *err)
         ok = fsio_read_tree(dir, &bank, err) && convert_level(kit, l, &bank, 1, NULL, err);
         fileset_free(&bank);
     }
+    if (ok) car_kit_lock(kit);
     return ok;
 }
 
@@ -641,6 +657,7 @@ static int build_dir(const char *kit, int pack_it, int verbose, uint32_t *moved,
     FileSet files;
     fileset_init(&files);
     int ok = read_flat(kit, &flat, 1, &nearest, err) && car_kit_build(&flat, &built, err) && piece_files(kit, &info, &built, &files, err) && write_build(kit, &info, &files, pack_it, verbose, err);
+    car_kit_lock(kit);
     if (ok && verbose && nearest > 0) printf("%u pixels of the textures moved to the nearest palette colour\n", nearest);
     if (ok && moved != NULL) *moved = nearest;
     fileset_free(&files);

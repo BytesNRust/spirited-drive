@@ -165,6 +165,7 @@ int car_model_import(const char *kit, const char *cd, const CarModelImport *in, 
     ExchangeError err = { { 0 } };
     const int ok = car_kit_build_files(kit, &err) && import_piece(piece, kit, cd, in, &err) && remove_at(made, &err) && car_kit_from_piece(piece, made, &err) &&
                    mark_imported(made, &err) && swap_in(kit, made, !in->keep_size, &err);
+    if (ok) car_kit_lock(kit);
     ExchangeError left = { { 0 } };
     remove_at(made, &left);
     snprintf(why, why_cap, "%s", ok ? "" : err.message);
@@ -188,6 +189,7 @@ int car_model_import_undo(const char *kit, char *why, size_t why_cap)
         return 0;
     }
     const int ok = put_model(undo, kit, 1, &err) && remove_at(undo, &err);
+    if (ok) car_kit_lock(kit);
     snprintf(why, why_cap, "%s", ok ? "" : err.message);
     return ok;
 }
@@ -215,6 +217,7 @@ static int change_kit(const char *kit, PieceChange change, const void *arg, char
     ExchangeError err = { { 0 } };
     const int ok = car_kit_build_files(kit, &err) && change(piece, arg, &err) && remove_at(made, &err) && car_kit_from_piece(piece, made, &err) &&
                    (!fsio_exists(marker) || mark_imported(made, &err)) && car_kit_keep_psds(kit, made, &err) && swap_in(kit, made, 0, &err);
+    if (ok) car_kit_lock(kit);
     ExchangeError left = { { 0 } };
     remove_at(made, &left);
     snprintf(why, why_cap, "%s", ok ? "" : err.message);

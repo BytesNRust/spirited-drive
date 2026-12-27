@@ -41,6 +41,9 @@ int car_kit_keep_psds(const char *kit, const char *made, ExchangeError *err);
 /* art-generated (banks, masks) brought up to the PSDs of art-source/textures, as a build does first; nothing built */
 int car_kit_apply_textures(const char *kit, ExchangeError *err);
 
+/* art-generated made read-only, with a README.txt saying where to edit instead. Studio writes it again from art-source on every save and build. */
+void car_kit_lock(const char *kit);
+
 /* art-source/textures made again from the banks and art-generated/car_masks, over the PSDs there: for masks put into a kit that has just been made */
 int car_kit_remake_textures(const char *kit, ExchangeError *err);
 

@@ -27,6 +27,7 @@ cmp -s "$k1/art-generated/car_masks/rsid_mask.png" "$data/car_masks/ANSX/rsid_ma
 
 # 2. a PNG changed by hand, newer than its PSD: the button writes it again from the PSD
 k2=$(kit_of two) || exit "$failures"
+chmod u+w "$k2/art-generated/car_masks/rsid_mask.png"   # generated files are read-only: a person lifts that first
 python3 -I "$(dirname "$0")/mask_poke.py" "$k2/art-generated/car_masks/rsid_mask.png" 40 40 20 20 248 || fail "the outside change of the mask"
 cp "$k2/art-generated/car_masks/rsid_mask.png" "$work/edited.png"
 studio "$k2" --port-data "$data" --frames 30 --steps panel:4,panel:4,ui-click:psd_convert,psd-wait:2500

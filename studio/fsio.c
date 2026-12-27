@@ -11,6 +11,7 @@
 
 #ifdef _WIN32
 #include <direct.h>
+#include <io.h>
 #include <windows.h>
 #define make_dir(path) _mkdir(path)
 #define remove_dir(path) _rmdir(path)
@@ -62,6 +63,12 @@ static int exists(const char *path)
     return stat(path, &st) == 0;
 }
 
+void fsio_writable(const char *path)
+{
+    struct stat st;
+    if (stat(path, &st) == 0 && S_ISREG(st.st_mode) && (st.st_mode & 0200) == 0) (void)chmod(path, (st.st_mode & 0777) | 0200);
+}
+
 /* mkdir -p for the directory part of `path`. */
 static int make_parents(const char *path)
 {
@@ -84,6 +91,7 @@ int fsio_write_file(const char *path, const uint8_t *data, size_t size, int forc
 {
     if (!force && exists(path)) { exchange_fail(err, "%s: exists (use --force to overwrite)", path); return 0; }
     if (!make_parents(path)) { exchange_fail(err, "%s: cannot create its directory: %s", path, strerror(errno)); return 0; }
+    fsio_writable(path);
     FILE *f = fopen(path, "wb");
     if (f == NULL) { exchange_fail(err, "%s: cannot create: %s", path, strerror(errno)); return 0; }
     const int ok = (size == 0 || fwrite(data, 1, size, f) == size) && fclose(f) == 0;
@@ -167,6 +175,7 @@ int fsio_exists(const char *path)
 
 int fsio_remove(const char *path)
 {
+    fsio_writable(path);
     return remove(path) == 0 || errno == ENOENT;
 }
 
@@ -174,7 +183,7 @@ int fsio_remove_tree(const char *path)
 {
     struct stat st;
     if (lstat(path, &st) != 0) return errno == ENOENT;
-    if (!S_ISDIR(st.st_mode)) return remove(path) == 0;
+    if (!S_ISDIR(st.st_mode)) return fsio_writable(path), remove(path) == 0;
     DIR *d = opendir(path);
     if (d == NULL) return 0;
     int ok = 1;
@@ -187,6 +196,22 @@ int fsio_remove_tree(const char *path)
     }
     closedir(d);
     return ok && remove_dir(path) == 0;
+}
+
+void fsio_lock_tree(const char *dir)
+{
+    DIR *d = opendir(dir);
+    if (d == NULL) return;
+    const struct dirent *e;
+    while ((e = readdir(d)) != NULL) {
+        if (strcmp(e->d_name, ".") == 0 || strcmp(e->d_name, "..") == 0) continue;
+        char child[MAX_PATH_BYTES];
+        struct stat st;
+        if (!join(child, sizeof child, dir, e->d_name) || lstat(child, &st) != 0) continue;
+        if (S_ISDIR(st.st_mode)) fsio_lock_tree(child);
+        else if (S_ISREG(st.st_mode)) (void)chmod(child, st.st_mode & 0555);
+    }
+    closedir(d);
 }
 
 void fsio_prune_empty(const char *dir, const char *stop)
@@ -246,6 +271,7 @@ int fsio_write_atomic(const char *path, const uint8_t *data, size_t size, Exchan
     char temp[MAX_PATH_BYTES];
     if ((size_t)snprintf(temp, sizeof temp, "%s.tmp", path) >= sizeof temp) { exchange_fail(err, "%s: path too long", path); return 0; }
     if (!fsio_write_file(temp, data, size, 1, err)) return 0;
+    fsio_writable(path);
     if (replace_file(temp, path) != 0) {
         exchange_fail(err, "%s: cannot replace: %s", path, strerror(errno));
         remove(temp);

@@ -53,6 +53,7 @@ drive "$work/kit" "patience:10,ui-click:dash_options,patience:2,ui-click:dash_ni
 # one click the next time: the same choice; and a car file changed since the last build is built again before the drive
 zip="$work/kit/build/dash911.zip"
 cp "$zip" "$work/first.zip" || fail "no zip was built"
+chmod u+w "$work/kit/art-generated/car_masks/frnt_mask.png"   # generated files are read-only: a person lifts that first
 python3 -I "$(dirname "$0")/mask_poke.py" "$work/kit/art-generated/car_masks/frnt_mask.png" 40 40 8 8 90 || fail "the outside change of the mask"
 drive "$work/kit" "patience:10,ui-click:dash_drive" && {
     has env TNFS_SCREEN=16:10 "the kept window"
