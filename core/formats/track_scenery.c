@@ -149,8 +149,21 @@ static int row_behind(const Tri *t, int node, const double (*points)[3], int cou
     return node < BACK_MOST ? 0 : node - BACK_MOST;
 }
 
+/* Whether the mesh is low enough for the ground to paint over it, not just over its foot. */
+static int lies_low(const double (*corners)[3], int count)
+{
+    const double TALL_M = 2.5;
+    double bottom = 0, top = 0;
+    for (int i = 0; i < count; ++i) {
+        if (i == 0 || corners[i][1] < bottom) bottom = corners[i][1];
+        if (i == 0 || corners[i][1] > top) top = corners[i][1];
+    }
+    return top - bottom < TALL_M;
+}
+
 void track_scenery_refile(const Tri *t, TrackSceneryItem *item, const double (*corners)[3], int count)
 {
+    if (!lies_low(corners, count)) return;
     TriNode from, to;
     const int node = row_behind(t, item->node, corners, count);
     if (node == item->node || tri_node(t, (uint32_t)item->node, &from) != TRI_OK || tri_node(t, (uint32_t)node, &to) != TRI_OK) return;
