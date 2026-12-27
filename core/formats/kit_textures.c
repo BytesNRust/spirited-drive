@@ -3,6 +3,7 @@
 
 #include "formats/car_mask_codec.h"
 #include "formats/car_texture.h"
+#include "formats/png.h"
 #include "formats/psd_mask.h"
 #include "formats/psd_read.h"
 #include "formats/psd_write.h"
@@ -125,4 +126,66 @@ void kit_psd_free(KitPsd *psd)
 {
     free(psd->rgba), free(psd->mask);
     memset(psd, 0, sizeof *psd);
+}
+
+/* the indexes of NAME.base.png, or NULL with *bad 0 when there is none */
+static uint8_t *base_of(const FileSet *src, const char *stem, uint32_t w, uint32_t h, int *bad)
+{
+    char name[300];
+    snprintf(name, sizeof name, "%s.base.png", stem);
+    const SetFile *f = fileset_find(src, name);
+    *bad = 0;
+    if (f == NULL) return NULL;
+    PngImage img;
+    *bad = 1;
+    if (png_read(f->data, f->size, &img) != PNG_OK) return NULL;
+    uint8_t *out = img.indexed && img.width == w && img.height == h ? malloc((size_t)w * h) : NULL;
+    if (out != NULL) memcpy(out, img.pixels, (size_t)w * h), *bad = 0;
+    png_free(img.pixels);
+    return out;
+}
+
+static int convert_one(SetFile *png, const uint8_t pal[768], const FileSet *src, const SetFile *psd, const char *stem, const char *mask_suffix,
+                       FileSet *masks, ExchangeError *err)
+{
+    uint32_t w = 0, h = 0;
+    if (png_size(png->data, png->size, &w, &h) != PNG_OK) { exchange_fail(err, "%s: not a PNG", png->name); return 0; }
+    KitPsd read;
+    char why[128] = "";
+    if (!kit_psd_read(psd->data, psd->size, w, h, &read, why, sizeof why)) { exchange_fail(err, "%s: %s", psd->name, why); return 0; }
+    int bad = 0;
+    uint8_t *base = base_of(src, stem, w, h, &bad);
+    uint8_t *indices = bad ? NULL : malloc((size_t)w * h), *bytes = NULL, *mask = NULL;
+    size_t len = 0, mask_len = 0;
+    int ok = indices != NULL;
+    if (ok) {
+        kit_texture_indices(read.rgba, (size_t)w * h, pal, base, indices);
+        ok = png_write_indexed(indices, w, h, pal, &bytes, &len) == PNG_OK;
+    }
+    if (ok && read.mask != NULL) {
+        char name[300];
+        snprintf(name, sizeof name, "%s%s_mask.png", stem, mask_suffix);
+        ok = car_mask_write_grey(read.mask, (int)w, (int)h, &mask, &mask_len) && fileset_add(masks, name, mask, mask_len);
+    }
+    if (ok) free(png->data), png->data = bytes, png->size = len;
+    else free(bytes), exchange_fail(err, bad ? "%s: its .base.png is not an indexed PNG of its size" : "%s: cannot be converted", psd->name);
+    png_free(mask);
+    free(base), free(indices);
+    kit_psd_free(&read);
+    return ok;
+}
+
+int kit_textures_convert(FileSet *bank, const uint8_t pal[768], const FileSet *src, const char *mask_suffix, FileSet *masks, ExchangeError *err)
+{
+    for (size_t i = 0; i < src->count; ++i) {
+        const char *name = src->file[i].name, *dot = strchr(name, '.');
+        if (dot == NULL || strcmp(dot, ".psd") != 0 || (size_t)(dot - name) > 250) continue;
+        char stem[256], png_name[264];
+        snprintf(stem, sizeof stem, "%.*s", (int)(dot - name), name);
+        snprintf(png_name, sizeof png_name, "%s.png", stem);
+        SetFile *png = (SetFile *)fileset_find(bank, png_name);
+        if (png == NULL) { exchange_fail(err, "%s: the bank has no texture %s", name, stem); return 0; }
+        if (!convert_one(png, pal, src, &src->file[i], stem, mask_suffix, masks, err)) return 0;
+    }
+    return 1;
 }

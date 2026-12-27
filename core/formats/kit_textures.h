@@ -4,6 +4,8 @@
 #ifndef TNFS_KIT_TEXTURES_H
 #define TNFS_KIT_TEXTURES_H
 
+#include "formats/exchange.h"
+
 #include <stddef.h>
 #include <stdint.h>
 
@@ -28,5 +30,11 @@ typedef struct {
 int kit_psd_read(const uint8_t *bytes, size_t len, uint32_t w, uint32_t h, KitPsd *out, char *why, size_t why_cap);
 
 void kit_psd_free(KitPsd *psd);
+
+/* The kit's textures made from their PSDs: for each NAME.psd of `src` (a name with a second dot is a saved copy, not a source), `bank`'s NAME.png
+ * is written again as an indexed PNG with `pal`, the indexes by kit_texture_indices with NAME.base.png of `src` when there; a painted mask is added
+ * to `masks` as NAME<mask_suffix>_mask.png (mask_suffix "" near, "_lo" far). 0 with the file in `err`: a PSD that does not read, or has no texture
+ * in the bank. */
+int kit_textures_convert(FileSet *bank, const uint8_t pal[768], const FileSet *src, const char *mask_suffix, FileSet *masks, ExchangeError *err);
 
 #endif

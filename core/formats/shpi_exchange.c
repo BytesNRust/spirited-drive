@@ -605,6 +605,16 @@ static int flat_entry(const FileSet *in, const Row *row, uint32_t i, const uint8
     return ok;
 }
 
+int shpi_flat_palette(const FileSet *in, uint8_t rgb[768], ExchangeError *err)
+{
+    Row *rows = NULL;
+    uint32_t count = 0;
+    if (!read_rows(in, &rows, &count, err)) return 0;
+    const int ok = flat_palette(in, rows, count, NULL, rgb, err);
+    free_rows(rows, count);
+    return ok;
+}
+
 int shpi_from_flat(const FileSet *in, const uint8_t *external_palette, uint8_t **out, size_t *out_len, ImportStats *stats, ExchangeError *err)
 {
     *out = NULL, *out_len = 0;
