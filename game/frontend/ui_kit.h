@@ -57,6 +57,14 @@ void ui_note(const UiNoteOps *o, uint32_t colour, const char *text, int x, int y
 // One line with its middle at `cx`, measured at the size it is drawn.
 void ui_centred(const UiNoteOps *o, uint32_t colour, const char *text, int cx, int y, UiSize size);
 
+/* a screen's title ("Network Setup", a Lunar results name): at the originals' title place and size (title_art.h, mode_choices.h); its colour and
+ * shadow are the screen's ink, which `draw` knows */
+typedef struct {
+    void *ctx;
+    void (*draw)(void *ctx, const char *text, int x, int y, int num, int den);
+} UiTitleOps;
+void ui_title(const UiTitleOps *o, const char *text);
+
 /* E6, a column head: `text` at UI_HEADER_NUM/UI_HEADER_DEN with its line top at (x, y); its colour (red) and shadow are the screen's ink, which `draw` knows. */
 typedef struct {
     void *ctx;

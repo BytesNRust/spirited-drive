@@ -10,19 +10,18 @@
 #include "game/frontend/join_glue.h"
 #include "game/frontend/host_glue.h"
 #include "game/frontend/link_game.h"
-#include "game/frontend/mode_choices.h"
 #include "game/frontend/net_journey.h"
 #include "game/frontend/net_return.h"
 #include "game/frontend/net_texts.h"
 #include "game/frontend/net_tile_art.h"
 #include "game/frontend/net_tiles.h"
-#include "game/frontend/title_art.h"
 #include "game/frontend/ui_kit_metrics.h"
 #include "game/net/net_invite.h"
 #include "game/net/net_random.h"
 #include "game/net/net_udp.h"
 #include "game/platform/platform.h"
 #include "third_party/monocypher/monocypher.h"
+#include "game/frontend/ui_kit.h"
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -123,6 +122,12 @@ static void words_of_tile(NetTile t, NetTileRect r, int lit)
     text_draw_smooth(net_text_of(SUBS[t], german), r.x + WORD_X, r.y + r.h - SUB_UP, 3, 5);
 }
 
+static void title_draw(void *ctx, const char *text, int x, int y, int num, int den)
+{
+    (void)ctx;
+    text_draw_smooth(text, x, y, num, den);
+}
+
 /* the screen's picture drawn: the three tiles, `focus` lit, or the chosen one in the first slot */
 static void compose(Net *n, NetTile focus, NetTile chosen)
 {
@@ -134,7 +139,8 @@ static void compose(Net *n, NetTile focus, NetTile chosen)
     for (int y = 0; y < NET_ART_H && y < h; y++) memcpy(&to[y * w], &n->composed[y * NET_ART_W], (size_t)(w < NET_ART_W ? w : NET_ART_W));
     blit_own(NULL, ea_shape(n->bank, net_tiles_cancel_shape(focus, chosen)));
     text_select(TEXT_RED);
-    text_draw_smooth(net_text_of(NET_TEXT_TITLE, resource_german()), TITLE_ART_FONT_X, TITLE_ART_FONT_Y, MODE_CHOICES_TITLE_NUM, MODE_CHOICES_TITLE_DEN);   /* the kit's title (no CD letters for these words): where the other screens' stand, at their size */
+    static const UiTitleOps title = { NULL, title_draw };
+    ui_title(&title, net_text_of(NET_TEXT_TITLE, resource_german()));   /* no CD letters for these words */
     if (chosen == NET_TILE_COUNT)
         for (NetTile t = NET_TILE_HOST; t < NET_TILE_CANCEL; t++) words_of_tile(t, net_tile_rect(t), t == focus);
     else words_of_tile(chosen, net_tile_rect(NET_TILE_HOST), 1);
