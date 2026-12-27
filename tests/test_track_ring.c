@@ -249,6 +249,48 @@ static int slope(void *context, double x, double z, double near_y, double *y)
     return context == NULL;
 }
 
+static int flat(void *context, double x, double z, double near_y, double *y)
+{
+    (void)context, (void)x, (void)z, (void)near_y;
+    *y = 0;
+    return 1;
+}
+
+/* a track laid over its disc's ground keeps that ground on the inside of a curve too: the generic template's 0.4 of the radius left a hole there */
+static void test_ground_reaches_inside_a_curve(void)
+{
+    static TracePoint p[64];
+    const int n = oval(300, 200, 24, 0, p);   /* its tightest radius is 133 m, its widest 450 */
+    TrackGenNode *nodes = NULL;
+    int count = 0;
+    ExchangeError err;
+    CHECK(ring(p, n, NULL, 0, &nodes, &count, &err));
+    size_t size, len = 0;
+    steps = LONG_STEPS;
+    uint8_t *template = template_tri(&size), *draped = NULL;
+    steps = EVEN_STEPS;
+    const TrackGenGround ground = {flat, NULL};
+    CHECK(track_generate_ring_ground(nodes, count, template, size, &ground, &draped, &len, &err));
+    Tri tri;
+    const int opened = draped != NULL && tri_open(&tri, draped, len) == TRI_OK;
+    CHECK(opened);
+    double least = INFINITY;
+    for (uint32_t s = 0; opened && s < tri.segment_count; ++s) {
+        TriSegment segment;
+        tri_segment(&tri, s, &segment);
+        for (int row = 0; row < 4; ++row)
+            for (int side = 0; side < 2; ++side) {
+                const TriPoint *points = side ? segment.rows[row].left : segment.rows[row].right;
+                double x = segment.rows[row].middle.x / 128.0, z = segment.rows[row].middle.z / 128.0;
+                for (int k = 0; k < 5; ++k) x += points[k].x / 128.0, z += points[k].z / 128.0;
+                least = fmin(least, hypot(x, z));
+            }
+    }
+    CHECK(least > 90 && least < 133);   /* most of the way to the curve's centre, never across it */
+    if (!(least > 90 && least < 133)) printf("least reach %.1f m\n", least);
+    free(draped), free(template), free(nodes);
+}
+
 /* every point beyond the road's edge stands on the ground; without ground it stays level with the edge; the edge is the road's */
 static void test_laid_over_ground(void)
 {
@@ -607,6 +649,7 @@ static void test_ground_ends_at_a_gap(void)
 int main(void)
 {
     test_ground_ends_at_a_gap();
+    test_ground_reaches_inside_a_curve();
     test_laid_over_ground();
     test_points_follow_the_grounds_shape();
     test_the_ground_by_the_road_is_not_lifted();

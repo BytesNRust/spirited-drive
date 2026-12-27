@@ -343,10 +343,11 @@ static void turn_point(uint8_t *p, const TrackFrame *from, const TrackFrame *to,
     for (int k = 0; k < 3; ++k) put_i16(p + 2 * k, turned[k] < -32768 ? -32768 : turned[k] > 32767 ? 32767 : turned[k]);
 }
 
-/* How far across the road, in the TRI's raw units (1/128 of a unit), the terrain of node i may reach on the inside of the curve: TRACK_GEN_TERRAIN_REACH
+/* How far across the road, in the TRI's raw units (1/128 of a unit), the terrain of node i may reach on the inside of the curve: `reach`
+ * (TRACK_GEN_TERRAIN_REACH, or TRACK_GEN_GROUND_REACH over a ground)
  * of the curve's radius there, the radius being a node length over the heading's turn into or out of the node (the larger). INFINITY on a straight.
  * `*inner` is that side's row side: 0 the right points (a right turn, the heading growing), 1 the left. */
-static double terrain_cap(const TrackGenNode *shapes, int i, int count, int ring, int *inner)
+static double terrain_cap(const TrackGenNode *shapes, int i, int count, int ring, double reach, int *inner)
 {
     double turn = 0, step = (double)TRACK_GEN_NODE_LENGTH / 65536.0;
     *inner = 0;
@@ -366,21 +367,21 @@ static double terrain_cap(const TrackGenNode *shapes, int i, int count, int ring
         }
     }
     if (turn < 1.0) return INFINITY;   /* under a 16384th of a turn: a line, as far as a byte of the row can tell */
-    return step / (turn / ANGLE_TURN * 2 * M_PI) * TRACK_GEN_TERRAIN_REACH * 128.0;
+    return step / (turn / ANGLE_TURN * 2 * M_PI) * reach * 128.0;
 }
 
 /* The terrain caps of all rows, [right, left]: each row's terrain_cap on its inner side, INFINITY on the other; then every side's cap eased along the
  * road so it changes by at most one node length (TRACK_GEN_NODE_LENGTH, in raw units) from one row to the next. Without it the edge of the terrain
  * jumps wherever a cap starts, ends or changes side (the entry of a curve, an S's inflection); with it the cap runs out over the rows before and
  * after, as a slope. Malloc'd, `count` pairs; NULL when out of memory. */
-static double (*terrain_caps(const TrackGenNode *shapes, int count, int ring))[2]
+static double (*terrain_caps(const TrackGenNode *shapes, int count, int ring, double reach))[2]
 {
     double (*caps)[2] = malloc(sizeof *caps * (size_t)(count > 0 ? count : 1));
     if (caps == NULL) return NULL;
     const double slope = (double)TRACK_GEN_NODE_LENGTH / 65536.0 * 128.0;
     for (int i = 0; i < count; ++i) {
         int inner = 0;
-        const double cap = terrain_cap(shapes, i, count, ring, &inner);
+        const double cap = terrain_cap(shapes, i, count, ring, reach, &inner);
         caps[i][inner] = cap;
         caps[i][1 - inner] = INFINITY;
     }
@@ -836,7 +837,7 @@ static int generate_nodes(const TrackGenNode *shapes, int count, const uint8_t *
         }
         track_frame_of_node(&at, &model_frames[r]);
     }
-    double (*caps)[2] = turned ? terrain_caps(shapes, nodes + 1, ring) : NULL;
+    double (*caps)[2] = turned ? terrain_caps(shapes, nodes + 1, ring, ground != NULL ? TRACK_GEN_GROUND_REACH : TRACK_GEN_TERRAIN_REACH) : NULL;
     if (turned && caps == NULL) {
         exchange_fail(err, "out of memory");
         free(header); free(scenery); free(terrain);
