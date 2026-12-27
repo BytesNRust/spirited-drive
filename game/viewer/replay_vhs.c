@@ -90,7 +90,7 @@ static void blend(const void *ctx, uint32_t *px, int x, int y, int n)
     uint32_t in[SPAN];
     memcpy(in, px, (size_t)n * sizeof *px);
 
-    const int block = tape->block * s;   /* a whole part of SPAN: no block crosses two calls */
+    const int block = tape->block * s;
     const int gain = y / s & 1 ? tape->scan : 256;
     uint32_t grain = hash((uint32_t)x, hash((uint32_t)y, v->step));
     for (int b = 0; b < n; b += block) {
@@ -103,8 +103,7 @@ static void blend(const void *ctx, uint32_t *px, int x, int y, int n)
             luma[i] = (77 * r + 150 * g + 29 * bl) >> 8;
             u_sum += bl - luma[i], v_sum += r - luma[i];
         }
-        const int whole = count == block, shift_by = __builtin_ctz((unsigned)block);
-        const int cb = (whole ? u_sum >> shift_by : u_sum / count) * tape->saturation >> 8, cr = (whole ? v_sum >> shift_by : v_sum / count) * tape->saturation >> 8;
+        const int cb = u_sum / count * tape->saturation >> 8, cr = v_sum / count * tape->saturation >> 8;   /* a block of 12 or 24 at 3x: no shift */
         for (int i = 0; i < count; i++) {
             int l = i > 0 ? (3 * luma[i] + luma[i - 1]) / 4 : luma[i];
             grain = grain * 1664525u + 1013904223u;
