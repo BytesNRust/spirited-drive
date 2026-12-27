@@ -1,7 +1,7 @@
 #!/bin/sh
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Spirited Drive Manager's Editions page, headless, on a scratch player folder: New makes an edition; a car and a track are switched off and saved; every
-# car off is refused; Rename, Duplicate and Delete; the standard edition cannot be changed; the game then reads what the Manager wrote
+# car off is refused; a tournament is left out; Rename, Duplicate and Delete; the standard edition cannot be changed; the game then reads what the Manager wrote
 # (tnfs --mode restomod --edition ID), and races it when the CD data is there.
 # usage: manager_editions.sh <tnfs-launcher> <tnfs> <repository>
 set -eu
@@ -39,6 +39,12 @@ grep -qxF "why: An edition needs at least one car" "$work/out" || fail "no car l
 first=$(sed -n 's/^cars *= *\([^,]*\).*/\1/p' "$editions/edition.ini")
 open --click edition1 --click row_down0
 [ "$(sed -n 's/^cars *= *[^,]*, *\([^,]*\).*/\1/p' "$editions/edition.ini")" = "$first" ] || fail "the first car did not move down"
+
+# the Tournaments tab: a stock edition offers all; the first untick writes what is left (the three classes and our three)
+open --click edition1 --click tab_tracks --click rows_all   # the eight tracks back: stock content again
+open --click edition1 --click tab_tournaments --click row0
+grep -qx "tournaments *= *original.b, *original.c, *circuit-masters, *dust-devil-rally, *midnight-cup" "$editions/edition.ini" ||
+    fail "the first class was not left out of the edition's tournaments"
 
 open --click edition1 --click ed_rename --type Europa --click name_ok
 grep -qx "name *= *Europa" "$editions/edition.ini" || fail "Rename did not"

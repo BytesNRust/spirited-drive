@@ -5,6 +5,7 @@
 #include "game/sys/edition_file.h"
 #include "game/sys/port_profile.h"
 #include "game/sys/port_settings.h"
+#include "game/sys/tournament_store.h"
 #include "launcher/editions_model.h"
 #include "test.h"
 
@@ -130,6 +131,50 @@ static void test_a_mod_is_added_to_an_edition(void)
     CHECK(m.why[0] != '\0');
 }
 
+/* the row `id` of the shown tab */
+static const ContentRow *row_of(const char *id)
+{
+    for (int i = 0; i < m.rows.count; i++)
+        if (strcmp(m.rows.row[i].id, id) == 0) return &m.rows.row[i];
+    return NULL;
+}
+
+static void test_the_tournaments_are_chosen_and_saved(void)
+{
+    const TournamentIni t = { .name = "My Cup", .races = 1, .race = { { .track = "rusty" } } };
+    char why[160];
+    CHECK(tournament_store_save("my-cup", &t, why, sizeof why));
+    editions_model_load(&m);
+    CHECK_EQ_INT(editions_model_new(&m), 1);
+    char id[EDITION_ID_MAX + 1];
+    snprintf(id, sizeof id, "%s", m.list[m.selected].id);
+    editions_model_tab(&m, CONTENT_TOURNAMENTS);
+    CHECK_EQ_INT(m.rows.count, 7);   /* the three classes, our three and the player's */
+    CHECK(strcmp(m.rows.row[0].id, "original.a") == 0 && strcmp(m.rows.row[0].name, "The Need for Speed: Class A") == 0);
+    CHECK(row_of("midnight-cup") != NULL && strcmp(row_of("midnight-cup")->name, "Midnight Cup") == 0);
+    CHECK(row_of("my-cup") != NULL && row_of("my-cup")->kind == CONTENT_ROW_OWN);
+    CHECK_EQ_INT(content_rows_all(&m.rows), CONTENT_ALL_ON);   /* a new edition has the stock content: all offered */
+    CHECK(!saved(id).has_tournaments);
+    CHECK_EQ_INT(editions_model_switch(&m, 0), 1);
+    CHECK(saved(id).has_tournaments);
+    CHECK_EQ_INT(saved(id).tournaments, 6);
+
+    editions_model_tab(&m, CONTENT_TRACKS);   /* without City: no longer the stock content */
+    for (int i = 0; i < m.rows.count; i++)
+        if (strcmp(m.rows.row[i].id, "city") == 0) {
+            CHECK_EQ_INT(editions_model_switch(&m, i), 1);
+            break;
+        }
+    editions_model_tab(&m, CONTENT_TOURNAMENTS);
+    CHECK(row_of("original.b")->shaded && row_of("original.b")->on);   /* keeps its tick */
+    CHECK(row_of("midnight-cup")->shaded);                            /* it races City */
+    CHECK(!row_of("my-cup")->shaded);
+    CHECK_EQ_INT(editions_model_move(&m, 0, 1), 0);
+    CHECK_EQ_INT(tournament_store_delete("my-cup", why, sizeof why), 1);
+    editions_model_load(&m);
+    CHECK(row_of("my-cup") != NULL && row_of("my-cup")->kind == CONTENT_ROW_MISSING);
+}
+
 int main(void)
 {
     snprintf(base, sizeof base, "%s/tnfs_editions_model_%d", getenv("TMPDIR") ? getenv("TMPDIR") : "/tmp", (int)getpid());
@@ -142,6 +187,7 @@ int main(void)
     test_cars_are_switched_and_moved_and_saved();
     test_one_car_and_one_track_stay();
     test_a_mod_is_added_to_an_edition();
+    test_the_tournaments_are_chosen_and_saved();
     char cmd[400];
     snprintf(cmd, sizeof cmd, "rm -rf '%s'", base);
     if (system(cmd) != 0) fprintf(stderr, "could not remove %s\n", base);

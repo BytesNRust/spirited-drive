@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /* The Manager's Editions page without its drawing: the editions there are (the standard one first), the one shown, its Cars | Tracks |
- * Tweaks rows (game/sys/content_rows.h, the CONTENT screen's) and what the page's buttons do. Every change is saved at once
+ * Tweaks | Tournaments rows (game/sys/content_rows.h, the CONTENT screen's) and what the page's buttons do. Every change is saved at once
  * (game/sys/edition_store.h); one that would leave an edition without a car or a track is refused. Nothing here changes which edition
  * the game plays, except that deleting that one goes back to the standard edition. */
 #ifndef TNFS_EDITIONS_MODEL_H
@@ -13,7 +13,7 @@
 extern "C" {
 #endif
 
-enum { EDITIONS_MAX = 64, EDITIONS_MODS_MAX = 128, EDITIONS_WHY_MAX = 160 };
+enum { EDITIONS_MAX = 64, EDITIONS_MODS_MAX = 128, EDITIONS_WHY_MAX = 160, EDITIONS_TOURNAMENTS_MAX = 64 };
 
 typedef struct {
     char id[EDITION_ID_MAX + 1];   /* "" for the standard edition */
@@ -31,6 +31,7 @@ typedef struct {
     ModStoreEntry entries[EDITIONS_MODS_MAX];
     ModInfo installed[EDITIONS_MODS_MAX], removed[EDITIONS_MODS_MAX];
     int backups[EDITIONS_MODS_MAX];
+    ContentTournament tournaments[EDITIONS_TOURNAMENTS_MAX];
     ContentMods mods;
     int open_tab;   /* 1 + the tab the page is to open next (after an add), 0 none: its tab bar keeps its own otherwise */
 } EditionsModel;
@@ -38,7 +39,7 @@ typedef struct {
 /* the editions and the mods of the player folder read (again); the edition shown is kept when it is still there */
 void editions_model_load(EditionsModel *m);
 void editions_model_select(EditionsModel *m, int index);
-void editions_model_tab(EditionsModel *m, int tab);   /* CONTENT_CARS, CONTENT_TRACKS or CONTENT_TWEAKS */
+void editions_model_tab(EditionsModel *m, int tab);   /* a CONTENT_* tab */
 
 /* each returns 1 when done, 0 with `why` set; the new or copied edition is the one shown after */
 int editions_model_new(EditionsModel *m);

@@ -8,7 +8,7 @@
 
 typedef char Id[MOD_INI_ID_MAX + 1];
 
-static const int TAB_TYPE[CONTENT_TABS] = { MOD_TYPE_CAR, MOD_TYPE_TRACK, MOD_TYPE_TWEAK };
+static const int TAB_TYPE[CONTENT_TOURNAMENTS] = { MOD_TYPE_CAR, MOD_TYPE_TRACK, MOD_TYPE_TWEAK };
 
 /* the list of `e` a tab edits, its length and its room */
 static const Id *list_of(const Edition *e, int tab, int *n)
@@ -125,11 +125,54 @@ static void other_rows(ContentRows *out, const Edition *e, int tab, const Conten
     }
 }
 
+/* 1 when the edition's tournaments= names `id` */
+static int names_tournament(const Edition *e, const char *id)
+{
+    for (int i = 0; i < e->tournaments; i++)
+        if (strcmp(e->tournament[i], id) == 0) return 1;
+    return 0;
+}
+
+static void tournament_rows(ContentRows *out, const Edition *e, const ContentMods *m)
+{
+    for (int i = 0; i < m->tournament_count; i++) {
+        const ContentTournament *const t = &m->tournaments[i];
+        const int on = e == NULL || (e->has_tournaments ? names_tournament(e, t->id) : m->stock);
+        ContentRow *const r = add(out, t->id, t->name, "", t->own ? CONTENT_ROW_OWN : CONTENT_ROW_GAME, on);
+        if (r == NULL) continue;
+        r->movable = 0;
+        if (e != NULL && !t->open) r->shaded = 1, r->switchable = 0;
+    }
+    for (int i = 0; e != NULL && i < e->tournaments; i++) {
+        int k = 0;
+        while (k < m->tournament_count && strcmp(m->tournaments[k].id, e->tournament[i]) != 0) k++;
+        if (k < m->tournament_count) continue;
+        ContentRow *const r = add(out, e->tournament[i], e->tournament[i], "", CONTENT_ROW_MISSING, 1);
+        if (r != NULL) r->movable = 0;
+    }
+}
+
+/* the edition's tournaments as the rows that are ticked; 0 (`out` untouched) when they do not fit */
+static int tournaments_write(Edition *out, const ContentRows *rows)
+{
+    int n = 0;
+    for (int i = 0; i < rows->count; i++) n += rows->row[i].on;
+    if (n > EDITION_TOURNAMENTS_MAX) return 0;
+    out->has_tournaments = 1, out->tournaments = 0;
+    for (int i = 0; i < rows->count; i++)
+        if (rows->row[i].on) snprintf(out->tournament[out->tournaments++], sizeof out->tournament[0], "%s", rows->row[i].id);
+    return 1;
+}
+
 void content_rows_build(ContentRows *out, const Edition *e, int tab, const ContentMods *mods)
 {
     out->count = 0;
     out->locked = e == NULL;
     if (tab < 0 || tab >= CONTENT_TABS) return;
+    if (tab == CONTENT_TOURNAMENTS) {
+        tournament_rows(out, e, mods);
+        return;
+    }
     if (e != NULL) named_rows(out, e, tab, mods);
     other_rows(out, e, tab, mods);
 }
@@ -170,6 +213,12 @@ static int edit_start(const Edition *in, Edition *out, int tab)
 int content_rows_switch(const Edition *in, Edition *out, int tab, const ContentRows *rows, int index)
 {
     if (!edit_start(in, out, tab) || rows->locked || index < 0 || index >= rows->count || !rows->row[index].switchable) return 0;
+    if (tab == CONTENT_TOURNAMENTS) {
+        static ContentRows after;
+        after = *rows;
+        after.row[index].on = !after.row[index].on;
+        return tournaments_write(out, &after);
+    }
     int *n, cap;
     Id *l = list_edit(out, tab, &n, &cap);
     const ContentRow *r = &rows->row[index];
@@ -182,9 +231,17 @@ int content_rows_switch(const Edition *in, Edition *out, int tab, const ContentR
 int content_rows_switch_all(const Edition *in, Edition *out, int tab, const ContentRows *rows)
 {
     if (!edit_start(in, out, tab) || rows->locked) return 0;
+    const int off = content_rows_all(rows) == CONTENT_ALL_ON;
+    if (tab == CONTENT_TOURNAMENTS) {
+        static ContentRows after;
+        after = *rows;
+        int any = 0;
+        for (int i = 0; i < after.count; i++)
+            if (after.row[i].switchable && after.row[i].on == off) after.row[i].on = !off, any = 1;
+        return any && tournaments_write(out, &after);
+    }
     int *n, cap, changed = 0;
     Id *l = list_edit(out, tab, &n, &cap);
-    const int off = content_rows_all(rows) == CONTENT_ALL_ON;
     for (int i = 0; i < rows->count; i++) {
         const ContentRow *r = &rows->row[i];
         if (!r->switchable || r->on != off) continue;
