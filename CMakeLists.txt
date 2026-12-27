@@ -4877,7 +4877,15 @@ if(UNIX AND Python3_FOUND)
     endif()
     add_test(NAME labels_slow_signal COMMAND sh ${CMAKE_SOURCE_DIR}/tests/labels_slow_signal.sh ${CMAKE_CTEST_COMMAND} ${CMAKE_BINARY_DIR} ${CMAKE_SOURCE_DIR} ${TNFS_LISTS_CD})   # no test is both slow and signal (this build's labels); every name in tests/ci's lists is a test
     set_tests_properties(labels_slow_signal PROPERTIES TIMEOUT 60 SKIP_RETURN_CODE 77)
-    add_test(NAME labels_studio COMMAND sh ${CMAKE_SOURCE_DIR}/tests/labels_studio.sh ${CMAKE_CTEST_COMMAND} ${CMAKE_BINARY_DIR})   # the label `studio` marks Studio's tests and no Manager or parity one
+    set(has_editor 0)
+    set(has_launcher 0)
+    if(TNFS_EDITOR)
+        set(has_editor 1)
+    endif()
+    if(TNFS_LAUNCHER)
+        set(has_launcher 1)
+    endif()
+    add_test(NAME labels_studio COMMAND sh ${CMAKE_SOURCE_DIR}/tests/labels_studio.sh ${CMAKE_CTEST_COMMAND} ${CMAKE_BINARY_DIR} ${has_editor} ${has_launcher})   # the label `studio` marks Studio's tests and no Manager or parity one
     set_tests_properties(labels_studio PROPERTIES TIMEOUT 60)
     add_test(NAME fetch_pinned COMMAND sh ${CMAKE_SOURCE_DIR}/tests/fetch_pinned.sh ${CMAKE_SOURCE_DIR})   # the release's downloads, checked when they come from a cache
     set_tests_properties(fetch_pinned PROPERTIES TIMEOUT 120)
