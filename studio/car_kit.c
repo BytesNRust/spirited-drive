@@ -19,6 +19,10 @@
 #include <stdlib.h>
 #include <string.h>
 
+#ifndef NAME_MAX
+#define NAME_MAX 255   /* Windows' limits.h has none */
+#endif
+
 /* `dir`/`rel` into `out` */
 static void joined(char *out, size_t cap, const char *dir, const char *rel) { snprintf(out, cap, "%s/%s", dir, rel); }
 
