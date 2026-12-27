@@ -150,8 +150,9 @@ static int32_t ping_all(int32_t *wait_ticks)
 static const uint8_t *exchange(const RaceEntry *own, uint8_t *names, int32_t *wait_ticks, uint32_t *seed,
                                uint32_t *flags)
 {
-    enum { SETUP_FLAGS = 0x1c, SETUP_SEED = 0x38 };  /* 004fb7d8 (0042702c's) and 004fb7f4 (004275f8's time()), set
-                                                       * before 004273d0 sends the setup */
+    enum { SETUP_FLAGS = 0x1c, SETUP_SEED = 0x38,   /* 004fb7d8 (0042702c's) and 004fb7f4 (004275f8's time()), set
+                                                     * before 004273d0 sends the setup */
+           SETUP_WAIT = 0x30c, WAIT_LONGEST = 8, WAIT_SHORTEST = 2 };  /* 004fbac8, inside the setup: the guest has the host's */
     static const RaceNetExchangeOps ops = { NULL, ex_setup_both, ex_host_setup, ex_send_setup, ex_keys, ex_send_info, ex_wait_setup };
     link_deadline(RACE_NET_NO_DEADLINE);
     const int32_t once = link_wait(2) == 0;
@@ -165,6 +166,7 @@ static const uint8_t *exchange(const RaceEntry *own, uint8_t *names, int32_t *wa
     if (menu_words.intro_seen != 0) put_setup_dword(SETUP_NET_GAME, 1), put_setup_dword(RACE_NET_SETUP_HUMANS, link_humans());
     RaceNetExchange x = { once, menu_words.intro_seen, menu_words.link_game, L->setup };
     put_setup_dword(SETUP_SEED, (int32_t)*seed), put_setup_dword(SETUP_FLAGS, (int32_t)*flags);
+    put_setup_dword(SETUP_WAIT, *wait_ticks);
     race_net_exchange_setup(&ops, &x, record, record);
     if (menu_words.intro_seen == 0) {   /* a guest: the rules of the setup it was sent (chunk 0 of a new setup clears the last one's), none from an older host */
         SessionRules rules;
@@ -177,6 +179,10 @@ static const uint8_t *exchange(const RaceEntry *own, uint8_t *names, int32_t *wa
                   rules->difficulty, rules->weather, rules->reverse, rules->lunar_springs, rules->lunar_gravity, rules->rally_gravel, rules->cheats, rules->rain_grip, rules->liveries,
                   rules->time_of_day, rules->light_time, rules->variants, rules->mirror, rules->rally, rules->paint[0], rules->paint[1], rules->paint[2], rules->paint[3], rules->paint[4], rules->paint[5], rules->paint[6], rules->paint[7]);
     *seed = (uint32_t)setup_dword(SETUP_SEED), *flags = (uint32_t)setup_dword(SETUP_FLAGS);
+    if (menu_words.intro_seen == 0) {   /* a guest primes its queues with the host's wait, not the one it last measured as a host */
+        const int32_t sent = setup_dword(SETUP_WAIT);   /* port: from the network, so held to what a host can send */
+        *wait_ticks = sent >= 0 && sent <= WAIT_LONGEST ? sent : WAIT_SHORTEST;
+    }
     return L->setup + RACE_NET_SETUP_RECORD_A + 2;
 }
 

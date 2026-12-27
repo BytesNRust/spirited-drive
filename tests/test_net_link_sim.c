@@ -795,6 +795,56 @@ static void test_three_pause_quit(void)
     link_sim_stop();
 }
 
+static int three_slow_raced(void *ctx)
+{
+    return both_raced(ctx) && (link_sim_marked(GUEST2, "race_") > 0 || link_sim_marked(GUEST2, "no_") > 0);
+}
+
+/* BYTES-689: the guest primes its queues with the host's wait (004fbac8, sent in the setup at +0x30c). The host measures it from the ping:
+ * 200 ms each way is 400 ms there and back, the longest wait (8). With two guests the one delay is every link's */
+static void high_ping_race(uint64_t seed, int guests)
+{
+    link_sim_start(seed, (NetMemFaults){ .delay_min_ms = 200, .delay_max_ms = 200 });
+    link_sim_spawn(HOST, "Host", host_races, NULL);
+    link_sim_spawn(GUEST, "Guest", guest_races, NULL);
+    if (guests > 1) link_sim_spawn(GUEST2, "Other", guest_races, NULL);
+    const int ran = link_sim_run(guests > 1 ? three_slow_raced : both_raced, NULL, 240000);
+    CHECK(ran);
+    CHECK(link_sim_race_wait_ticks(HOST) == 8);   /* else the test proves nothing */
+    for (int n = GUEST; n < GUEST + guests; n++) {
+        CHECK(link_sim_race_wait_ticks(n) == 8);
+        CHECK(link_sim_marked(n, "race_over") == 1);
+        CHECK(same_frames(HOST, n));
+    }
+    if (!ran) link_sim_print(HOST), link_sim_print(GUEST);
+    link_sim_stop();
+}
+
+static void test_high_ping_race(void) { high_ping_race(31, 1); }
+static void test_high_ping_three(void) { high_ping_race(32, 2); }
+
+/* a machine that hosted at a high ping still holds that wait when it joins another's game as a guest */
+static void guest_who_hosted(void *ctx)
+{
+    link_sim_race_left_wait(8);
+    guest_raced(ctx);
+}
+
+static void test_left_wait(void)
+{
+    link_sim_start(33, (NetMemFaults){ 0 });
+    link_sim_spawn(HOST, "Host", host_races, NULL);
+    link_sim_spawn(GUEST, "Guest", guest_who_hosted, NULL);
+    const int ran = link_sim_run(both_raced, NULL, 120000);
+    CHECK(ran);
+    CHECK(link_sim_race_wait_ticks(HOST) < 6);
+    CHECK(link_sim_race_wait_ticks(GUEST) == link_sim_race_wait_ticks(HOST));
+    CHECK(same_frames(HOST, GUEST));
+    if (!ran) link_sim_print(HOST), link_sim_print(GUEST);
+    link_sim_stop();
+}
+
+
 #ifdef LINK_SIM_CAR
 /* --- the cars (tests/support/link_car.h, test_net_link_car: the race sim's files stay out of test_net_link_sim's map) --- */
 
@@ -880,6 +930,9 @@ static const struct {
     { "guest_killed", test_guest_killed },
     { "lost_join", test_lost_join },
     { "keyed_race", test_keyed_race },
+    { "high_ping_race", test_high_ping_race },
+    { "high_ping_three", test_high_ping_three },
+    { "left_wait", test_left_wait },
     { "stall", test_stall },
     { "silent_guest", test_silent_guest },
     { "pause_quit", test_pause_quit },

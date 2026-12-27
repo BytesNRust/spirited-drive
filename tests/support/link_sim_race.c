@@ -50,7 +50,11 @@ typedef struct {
 
 static Drive drives[LINK_SIM_NODES + 1];   /* by node: each machine's own, as nodes[] */
 
+static int32_t left_waits[LINK_SIM_NODES + 1];   /* by node, as drives[] */
+
 static Drive *own(void) { return &drives[link_sim_self()]; }
+
+void link_sim_race_left_wait(int32_t ticks) { left_waits[link_sim_self()] = ticks; }
 
 /* --- the link's calls into the race --- */
 
@@ -317,6 +321,7 @@ int link_sim_drive_race_held(int frames, const LinkSimHold *hold)
     memset(&entry, 0, sizeof entry);
     entry.automatic = 1;
     uint32_t seed = 1, flags = 0;
+    d->wait_ticks = left_waits[link_sim_self()], left_waits[link_sim_self()] = 0;
     if (l->exchange(&entry, NULL, &d->wait_ticks, &seed, &flags) == NULL || *l->lost != 0) return LINK_SIM_RACE_DROPPED;
     d->seed = seed;
     d->race.humans = l->humans, d->race.player = l->slot, d->race.playback = 1, d->timer = TIMER;
@@ -353,6 +358,7 @@ int link_sim_race_schedules(int n)
 uint32_t link_sim_race_inputs(int n) { return n >= 1 && n <= LINK_SIM_NODES ? drives[n].inputs : 0; }
 int link_sim_race_wheeled(int n, int player) { return n >= 1 && n <= LINK_SIM_NODES && player >= 0 && player < RACE_PLAYERS ? drives[n].wheeled[player] : 0; }
 int link_sim_race_frames(int n) { return n >= 1 && n <= LINK_SIM_NODES ? drives[n].frames : 0; }
+int32_t link_sim_race_wait_ticks(int n) { return n >= 1 && n <= LINK_SIM_NODES ? drives[n].wait_ticks : 0; }
 int link_sim_race_burst(int n) { return n >= 1 && n <= LINK_SIM_NODES ? drives[n].burst : 0; }
 uint32_t link_sim_race_frame_hash(int n, int frame)
 {
