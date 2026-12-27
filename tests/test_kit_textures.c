@@ -176,7 +176,8 @@ static void test_convert(void)
     fileset_add(&src, "0001_body.psd", psd, psd_len), fileset_add(&src, "0001_body.base.png", base, base_len), fileset_add(&src, "0002_tire.psd", plain, plain_len);
     fileset_add(&src, "0002_tire.before-resize.psd", (const uint8_t *)"not a psd", 9);
     ExchangeError err = { "" };
-    CHECK(kit_textures_convert(&bank, pal, &src, "_lo", &masks, &err), "%s", err.message);
+    uint32_t moved = 0;
+    CHECK(kit_textures_convert(&bank, pal, &src, "_lo", &masks, &moved, &err), "%s", err.message);
     static const char *const NAMES[3] = { "0001_body.png", "0002_tire.png", "0003_kept.png" };
     static const uint8_t *WANT[3];
     static const uint8_t tire[N] = { 0, 3, 252, 255, 10, 20, 30, 40 };   /* no base: the lowest index of 7's colour */
@@ -190,7 +191,7 @@ static void test_convert(void)
     CHECK(masks.count == 1 && fileset_find(&masks, "body_lo_mask.png") != NULL, "one mask, of the painted one, under the game's name: %zu", masks.count);
 
     fileset_add(&src, "0009_gone.psd", psd, psd_len);
-    CHECK(!kit_textures_convert(&bank, pal, &src, "", &masks, &err) && strstr(err.message, "0009_gone") != NULL, "a PSD with no texture: \"%s\"", err.message);
+    CHECK(!kit_textures_convert(&bank, pal, &src, "", &masks, NULL, &err) && strstr(err.message, "0009_gone") != NULL, "a PSD with no texture: \"%s\"", err.message);
     png_free(old), png_free(base), free(psd), free(plain);
     fileset_free(&bank), fileset_free(&src), fileset_free(&masks);
 }
@@ -218,6 +219,7 @@ static void test_make(void)
     CHECK(fileset_find(&textures, "0002_tire.base.png") == NULL && textures.count == 4, "no base where colour is enough: %zu", textures.count);
     static const char *const NAMES[3] = { "0001_frnt.psd", "0002_tire.psd", "0003_side.psd" };
     static const int LAYERS[3] = { 2, 1, 2 };   /* a tyre takes no mask */
+    /* (one that has a mask all the same keeps it: below) */
     for (int i = 0; i < 3; ++i) {
         const SetFile *f = fileset_find(&textures, NAMES[i]);
         PsdFile psd = { 0 };
@@ -228,7 +230,7 @@ static void test_make(void)
     FileSet back;
     fileset_init(&back);
     fileset_add(&back, "0001_frnt.png", b, b_len), fileset_add(&back, "0002_tire.png", a, a_len), fileset_add(&back, "0003_side.png", a, a_len);
-    CHECK(kit_textures_convert(&back, pal, &textures, "_lo", &again, &err), "%s", err.message);
+    CHECK(kit_textures_convert(&back, pal, &textures, "_lo", &again, NULL, &err), "%s", err.message);
     for (int i = 0; i < 3; ++i) {
         const char *name = i == 0 ? "0001_frnt.png" : i == 1 ? "0002_tire.png" : "0003_side.png";
         const SetFile *f = fileset_find(&back, name);
@@ -239,6 +241,15 @@ static void test_make(void)
     const SetFile *got = fileset_find(&again, "frnt_lo_mask.png");
     uint8_t parsed[N] = { 0 };
     CHECK(again.count == 1 && got != NULL && car_mask_parse(got->data, got->size, W, H, parsed) && memcmp(parsed, classes, N) == 0, "the mask back");
+    FileSet tyre;
+    fileset_init(&tyre);
+    fileset_add(&masks, "tire_lo_mask.png", m, m_len);
+    CHECK(kit_textures_make(&tyre, &bank, pal, &masks, "_lo", &err), "%s", err.message);
+    const SetFile *t = fileset_find(&tyre, "0002_tire.psd");
+    PsdFile psd = { 0 };
+    char why[128] = "";
+    CHECK(t != NULL && psd_parse(t->data, t->size, NULL, 0, &psd, why, sizeof why) && psd.count == 2, "a tyre's mask is not dropped");
+    psd_free(&psd), fileset_free(&tyre);
     png_free(a), png_free(b), png_free(m);
     fileset_free(&bank), fileset_free(&masks), fileset_free(&textures), fileset_free(&again), fileset_free(&back);
 }

@@ -20,9 +20,9 @@ static const char *const PATHS[CAR_KIT_PATHS] = {
     [CAR_KIT_CARD] = "card.png",
     [CAR_KIT_NEAR_MESH] = "art-generated/model/near/mesh",
     [CAR_KIT_MODEL] = "model",
-    [CAR_KIT_NEAR_BANK] = "model/near/bank",
+    [CAR_KIT_NEAR_BANK] = "art-generated/model/near/bank",
     [CAR_KIT_FAR_MESH] = "art-generated/model/far/mesh",
-    [CAR_KIT_FAR_BANK] = "model/far/bank",
+    [CAR_KIT_FAR_BANK] = "art-generated/model/far/bank",
     [CAR_KIT_SPECS] = "specs/specs.tsv",
     [CAR_KIT_PDN] = "specs/pdn.tsv",
     [CAR_KIT_ART_SOURCE] = "art-source",
@@ -45,6 +45,8 @@ static const char *const PATHS[CAR_KIT_PATHS] = {
     [CAR_KIT_GEN_IMPORTED] = "art-generated/model/imported.txt",
     [CAR_KIT_SRC_DASH_WIDE] = "art-source/dash_wide",
     [CAR_KIT_GEN_DASH_WIDE] = "art-generated/dash_wide",
+    [CAR_KIT_SRC_TEXTURES] = "art-source/textures",
+    [CAR_KIT_GEN_PREVIEW] = "art-generated/mesh-preview",
 };
 
 const char *car_kit_path(CarKitPath which)
@@ -60,18 +62,18 @@ const char *car_kit_readme(void)
     return "This folder is a car for Spirited Drive: its sources. Edit them, then Build (Studio) or `tnfs-studio car build` makes the car.\n"
            "\n"
            "  mod.ini, card.png       the car's card: its name, its slot, its picture\n"
-           "  model/near/bank/        the near model's textures: one PNG each (paint them, RGB or on the palette). They stay here, at the kit's top, for now\n"
-           "  model/far/bank/         the far model's textures\n"
            "  specs/specs.tsv         the car's physics (optional)\n"
            "  specs/pdn.tsv           its body size and AI (optional)\n"
-           "  art-source/             what you edit with other programs: masks/ (a PSD a texture) and mesh/ (the OBJs)\n"
+           "  art-source/             what you edit with other programs: textures/, masks/ (dash.psd) and mesh/ (the OBJs)\n"
+           "  art-source/textures/    near/NAME.psd and far/NAME.psd, a PSD a texture: paint in the layer \"texture\"; on the body's, the layer \"mask\"\n"
+           "                          says what each texel is (paint, glass, lamps). Save as PSD, 8-bit RGB. Leave NAME.base.png as it is\n"
            "  art-source/mesh/        near.obj and far.obj: open them in your 3D editor and export back over them. Each has its .mtl, whose textures are\n"
-           "                          ../../model/near/bank (far: ../../model/far/bank); that path is not tested in every 3D editor, so if a texture\n"
-           "                          does not show, point the editor at model/near/bank by hand\n"
+           "                          ../../art-generated/model/near/bank (far: ../../art-generated/model/far/bank); that path is not tested in every\n"
+           "                          3D editor, so if a texture does not show, point the editor at art-generated/model/near/bank by hand\n"
            "  art-generated/          what Studio writes: do not edit it\n"
+           "  art-generated/model/near/bank/, art-generated/model/far/bank/   the textures the game gets, made from the PSDs\n"
            "  art-generated/model/near/mesh/, art-generated/model/far/mesh/   the mesh tables the OBJ does not carry\n"
-           "  art-generated/car_masks/   the colour masks, grey: frnt_mask.png goes over the texture model/near/bank/NNNN_frnt.png (same\n"
-           "                          size); a _lo mask over model/far/bank\n"
+           "  art-generated/car_masks/   the colour masks, grey, made from the PSDs' \"mask\" layers\n"
            "  art-generated/dash_masks/  dash_mask.png (and dash_color.png), the same way\n"
            "  art-generated/dash_wide/   the wide dashboard picture: apply or remove it in Studio (or `tnfs-studio car wide-dash`)\n"
            "  photos/                 your showcase pictures, NAME.png, listed in mod.ini's photos= (and photo_small=)\n"
@@ -82,7 +84,7 @@ const char *car_kit_readme(void)
            "\n"
            "Colours. The body textures are fitted to the donor car's palette: a colour painted into them becomes the nearest the palette has.\n"
            "For a new colour, add it to mod.ini's paints= (Name:rrggbb, separated by commas): the race paints it where the colour masks\n"
-           "(art-generated/car_masks, from art-source/masks) mark paint, and the car's page offers it as a choice.\n";
+           "(the \"mask\" layer of the PSDs) mark paint, and the car's page offers it as a choice.\n";
 }
 
 void car_kit_flat_init(CarKitFlat *flat)
