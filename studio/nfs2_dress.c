@@ -543,9 +543,10 @@ static int place_objects(void *context, uint8_t **tri, size_t *size, ExchangeErr
     }
     Tri t;
     TrackSceneryItem *items = malloc(TRI_SCENERY_MAX * sizeof *items);
-    if (items == NULL || !track_scenery_room(tri, size, d->billboard_count + d->models_fit, wanted, err) || tri_open(&t, *tri, *size) != TRI_OK) {
-        if (items == NULL) exchange_fail(err, "out of memory");
-        free(items);
+    double *aside = malloc(TRI_SCENERY_MAX * sizeof *aside);   /* each one's distance from the road, for the order of a node's */
+    if (items == NULL || aside == NULL || !track_scenery_room(tri, size, d->billboard_count + d->models_fit, wanted, err) || tri_open(&t, *tri, *size) != TRI_OK) {
+        if (items == NULL || aside == NULL) exchange_fail(err, "out of memory");
+        free(items), free(aside);
         return 0;
     }
     int count = 0;
@@ -554,12 +555,15 @@ static int place_objects(void *context, uint8_t **tri, size_t *size, ExchangeErr
         const int kind = d->kind_picture[c->kind];
         if (kind == INT16_MIN || (kind < 0 && -1 - kind >= d->models_fit)) continue;
         const int picture = kind >= 0 ? kind : d->billboard_count - 1 - kind;
-        if (item_of(d, &t, c, picture, kind >= 0, &items[count])) ++count;
+        if (!item_of(d, &t, c, picture, kind >= 0, &items[count])) continue;
+        aside[count] = d->objects.placements[c->placement].anchor > 0 ? HUGE_VAL : fabs(items[count].side_m);   /* a stretch of wall or roof: a backdrop */
+        ++count;
     }
     /* never silent: what the kinds, the file's size or the road's list had no room for */
     printf("scenery: %d objects stand, %d left out\n", count, d->pick.chosen_count + d->pick.left_out - count);
+    track_scenery_farther_first(items, aside, count);
     const int ok = track_scenery_place(*tri, *size, items, count, pictures, d->billboard_count + d->models_fit, err);
-    free(items);
+    free(items), free(aside);
     return ok;
 }
 

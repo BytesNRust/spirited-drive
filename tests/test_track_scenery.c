@@ -285,6 +285,35 @@ static void test_a_narrow_table_reads_one_byte(void)
 }
 
 /* past the CD's 1000 objects the road's file takes a wider list, up to 4096; a list of up to 1000 is written as it always was */
+static void test_the_farther_from_the_road_is_drawn_first(void)
+{
+    /* the race paints a node's objects from the last record back: a building set back must be painted before the palm in front of it, and a
+     * stretch of wall (no side of its own) before both */
+    size_t len = 0;
+    int count = 0;
+    uint8_t *tri = straight_tri(&len, &count);
+    TrackSceneryItem items[] = {
+        { .node = 10, .side_m = 30, .picture = 0 },   /* a building */
+        { .node = 10, .side_m = 0, .picture = 0 },    /* a wall's stretch */
+        { .node = 5, .side_m = 9, .picture = 0 },
+        { .node = 10, .side_m = -19, .picture = 1 },  /* a palm */
+    };
+    double aside[] = { 30, HUGE_VAL, 9, 19 };
+    track_scenery_farther_first(items, aside, 4);
+    ExchangeError err;
+    memset(&err, 0, sizeof err);
+    CHECK(track_scenery_place(tri, len, items, 4, PICTURES, 2, &err));
+    Tri t;
+    CHECK_EQ_INT(tri_open(&t, tri, len), TRI_OK);
+    const int sides[] = { 9, -19, 30, 0 };
+    for (int i = 0; i < 4; ++i) {
+        TriScenery s;
+        CHECK_EQ_INT(tri_scenery(&t, (uint32_t)i, &s), TRI_OK);
+        CHECK_EQ_INT(s.x, sides[i] * 256);
+    }
+    free(tri);
+}
+
 static void test_a_road_of_more_than_1000_objects(void)
 {
     enum { MANY = 1500 };
@@ -462,6 +491,7 @@ int main(void)
     test_no_item_leaves_the_tri_as_it_was();
     test_items_reach_the_tri_at_their_nodes();
     test_records_go_in_node_order();
+    test_the_farther_from_the_road_is_drawn_first();
     test_a_model_shows_an_object_of_the_art();
     test_refusals();
     test_a_discs_object_goes_as_far_as_its_record();

@@ -126,6 +126,18 @@ int track_scenery_room(uint8_t **tri, size_t *size, int pictures, int objects, E
     return 1;
 }
 
+void track_scenery_farther_first(TrackSceneryItem *items, double *aside, int count)
+{
+    for (int i = 1; i < count; ++i) {   /* an insertion sort: stable, and the items come nearly by node */
+        const TrackSceneryItem item = items[i];
+        const double far = aside[i];
+        int k = i;
+        for (; k > 0 && (items[k - 1].node > item.node || (items[k - 1].node == item.node && aside[k - 1] > far)); --k)
+            items[k] = items[k - 1], aside[k] = aside[k - 1];
+        items[k] = item, aside[k] = far;
+    }
+}
+
 static int row_behind(const Tri *t, int node, const double (*points)[3], int count)
 {
     enum { BACK_MOST = 16 };   /* rows: a road that turns back on itself would have no last one behind */
