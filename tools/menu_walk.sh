@@ -1,7 +1,7 @@
 #!/bin/sh
 # tools/menu_walk.sh <bin> <outdir> <target>: walk the front end headless to a menu screen and save its picture as <outdir>/<target>.png.
 #
-#   targets: game-mode (Game Mode, the first menu after the intro: our boot screen and EA's movie skipped)  central (Control Central, KEYS after it)  showcase (the gallery, from a click on Control Central's car card)
+#   targets: game-mode (Game Mode, the first menu after the intro: our boot screen and EA's movie skipped)  network (Network Setup, Multiplayer from Game Mode, the name box taken as it is)  central (Control Central, KEYS after it)  showcase (the gallery, from a click on Control Central's car card)
 #            records (a stock car's RECORDS screen, page 1)  records-p2 (its page 2): a page 2 exists only with more than ten tracks, so with the stock tracks alone it fails (exit 3)
 #            added-gallery (an added car's gallery: the car arrow clicked twice to car 16, the first added car, then the same click, KEYS after it; needs PROFILE=restomod, an EDITION with the piece among its cars and MODS the piece's folder)  options  controls (the hub)  controls-p1 (Keyboard keys)  controls-help (In-race hotkeys, the help page)  controls-p2 (Controller buttons)  controls-p3 (Controller tuning)  controls-p4 (Hotkey buttons)
 #            graphics  extras (the hub)  extras-cheats  extras-unlocks  extras-driving  extras-race  extras-misc
@@ -170,6 +170,7 @@ else
 fi
 case $target in
 game-mode)    script="$to_game_mode${KEYS:+,$KEYS}"; final=game_mode; tail=${TAIL:-3} ;;
+network)      script="$to_game_mode,1500:DOWN,1000:ENTER,$(wait_for name_box),500:ENTER,$(wait_for network)${KEYS:+,$KEYS}"; final=network; tail=${TAIL:-3} ;;
 central)      script="$to_central${KEYS:+,$KEYS}"; final=central; tail=${TAIL:-3} ;;
 showcase)     script="$to_central,$(click 180 200),$(wait_for showcase)"; final=showcase ;;
 records)      script="$to_central,$(click 180 200),$(wait_for showcase),1000:CLICK:$(( 430 + dx )):265,1500:CLICK:$(( 375 + dx )):265,$(wait_for car_records),$(park)"; final=car_records; tail=${TAIL:-3} ;;   # a stock car's RECORDS: the showcase's Video tile slid to its other face, then clicked

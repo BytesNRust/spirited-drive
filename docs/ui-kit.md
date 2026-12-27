@@ -133,7 +133,7 @@ typedef struct UiOps UiOps;          /* the operations each screen already has: 
 typedef enum { UI_SIZE_ITEM /*3/4: 11 px*/, UI_SIZE_LABEL /*3/5: 9 px*/, UI_SIZE_NOTE /*MAIN18*/ } UiSize;
 typedef enum { UI_BG_OPTIONS /*footer y 446*/, UI_BG_TRACK /*footer y 450*/, UI_BG_SHOWCASE /*footer y 445*/ } UiBackground;
 
-void ui_title(const UiOps *, const char *text);                  /* E1: burnt-in title at x 9; if there are no letters, the test says so, it does not fall back to the font */
+void ui_title(const UiTitleOps *, const char *text);             /* E1, in the kit: a title at the originals' place and size; the screen's ink (Network Setup, a Lunar results name; the CD's own letters stay with own_title_text) */
 void ui_title_white(const UiOps *, const char *text, int band);  /* E2: x 16, rows 16-40, with its band */
 void ui_done(const UiOps *, UiBackground, int lit);              /* E3: x 7-11, y 446/450/445, 45x11 */
 void ui_cancel(const UiOps *, UiBackground, int lit);

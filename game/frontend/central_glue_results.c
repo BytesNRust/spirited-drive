@@ -1,7 +1,5 @@
 /* The Control Central glue's best times, results and standings screens (central_glue.c's second part). */
 #include "game/frontend/central_glue_private.h"
-#include "game/frontend/mode_choices.h"
-#include "game/frontend/title_art.h"
 #include "game/frontend/track_pick.h"
 #include "game/sys/text.h"
 #include "game/frontend/usage_race.h"
@@ -13,6 +11,7 @@
 #include "formats/mod_ini.h"
 #include "game/frontend/tournament_variants.h"
 #include "game/frontend/variant_rule.h"
+#include "game/frontend/ui_kit.h"
 
 /* 004fa0cc..: the segments' top speeds and totals (menu_race fills them); 0051dccc and 0051dcec..: 0045b6c8's;
  * the shorts 0051ce24 + 0x1d2 x player, the cars' points (0045aec8's) */
@@ -40,11 +39,17 @@ static int32_t results_small_width(void *ctx, const char *text, int32_t num, int
     return text_width_scaled(text, num, den);
 }
 /* port (dep59 Lunar): a name in the port's title font, red, where the CD's titles stand (the kit's title place and size) */
-static void results_title_text(void *ctx, const char *text)
+static void results_title_draw(void *ctx, const char *text, int x, int y, int num, int den)
 {
     (void)ctx;
+    text_draw_title(text, x, y, num, den);
+}
+static void results_title_text(void *ctx, const char *text)
+{
+    static const UiTitleOps title = { NULL, results_title_draw };
+    (void)ctx;
     text_select(TEXT_RED);
-    text_draw_title(text, TITLE_ART_FONT_X, TITLE_ART_FONT_Y, MODE_CHOICES_TITLE_NUM, MODE_CHOICES_TITLE_DEN);
+    ui_title(&title, text);
 }
 
 static void results_small_ink(void *ctx, const char *text, int32_t num, int32_t den, int32_t *top, int32_t *bottom)

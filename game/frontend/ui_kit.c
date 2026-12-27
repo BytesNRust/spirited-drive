@@ -3,6 +3,8 @@
 #include "game/sys/text.h"
 
 #include "game/frontend/added_card.h"
+#include "game/frontend/mode_choices.h"
+#include "game/frontend/title_art.h"
 
 #include <limits.h>
 #include <stdio.h>
@@ -180,6 +182,11 @@ void ui_page_count(const PageNavOps *o, int page, int pages, int lit)
     char label[LABEL_MAX];
     snprintf(label, sizeof label, "%d/%d", page + 1, pages);
     ui_pager(o, label, pages > 1, pages > 1, lit);
+}
+
+void ui_title(const UiTitleOps *o, const char *text)
+{
+    o->draw(o->ctx, text, TITLE_ART_FONT_X, TITLE_ART_FONT_Y, MODE_CHOICES_TITLE_NUM, MODE_CHOICES_TITLE_DEN);
 }
 
 void ui_label_value_row(const UiRowOps *o, const char *label, const char *value, int label_x, int value_x, int y, int lit)

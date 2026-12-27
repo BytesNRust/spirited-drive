@@ -363,6 +363,31 @@ static void test_a_list_row_without_a_label_is_its_value_alone(void)
     CHECK_EQ_INT(seen.x[0], 493 - 50);
 }
 
+/* a screen's title stands where the originals' do, at their size; the screen puts the ink */
+typedef struct {
+    int calls, x, y, num, den;
+    const char *text;
+} TitleSeen;
+
+static void title_draw(void *ctx, const char *text, int x, int y, int num, int den)
+{
+    TitleSeen *const s = ctx;
+    s->calls++, s->text = text, s->x = x, s->y = y, s->num = num, s->den = den;
+}
+
+static void test_a_title_stands_at_the_originals_place_and_size(void)
+{
+    TitleSeen seen = { 0 };
+    const UiTitleOps ops = { &seen, title_draw };
+    ui_title(&ops, "Network Setup");
+    CHECK_EQ_INT(seen.calls, 1);
+    CHECK(strcmp(seen.text, "Network Setup") == 0);
+    CHECK_EQ_INT(seen.x, 8);
+    CHECK_EQ_INT(seen.y, 56);
+    CHECK_EQ_INT(seen.num, 33);
+    CHECK_EQ_INT(seen.den, 20);
+}
+
 /* the Car Setup panel's row: a cream label and a white value (both yellow lit, both dim off); a switch's value ends at the right edge, a choice's
  * is centred between its arrows */
 static void test_a_setup_row_is_a_label_and_a_white_value(void)
@@ -468,5 +493,6 @@ int main(void)
     test_a_column_head_is_two_thirds_where_it_is_told();
     test_a_row_is_a_label_and_a_value_on_one_baseline();
     test_a_setup_row_is_a_label_and_a_white_value();
+    test_a_title_stands_at_the_originals_place_and_size();
     return TEST_REPORT();
 }
