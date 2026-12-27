@@ -83,7 +83,7 @@ static void a_car_kit(void)
 {
     put("cars/my-car/mod.ini", "id=my-car\nname=My car\ntype=car\nstem=MYCAR\nsound_from=viper\n");
     put("cars/my-car/card.png", "png");
-    put("cars/my-car/model/near/bank/entries.tsv", "e");
+    put("cars/my-car/art-source/mesh/near.obj", "e");
     put("cars/my-car/build/piece/mod.ini", "x");
 
     char made[1024], why[200] = "";
@@ -95,7 +95,7 @@ static void a_car_kit(void)
     CHECK(strstr(ini, "sound_from=viper\n") != NULL);
     CHECK(strstr(ini, "stem=") != NULL && strstr(ini, "stem=MYCAR\n") == NULL);   /* two cars of one stem would be one car to the game */
     CHECK(there("cars/my-car-copy/card.png"));
-    CHECK(there("cars/my-car-copy/model/near/bank/entries.tsv"));
+    CHECK(there("cars/my-car-copy/art-source/mesh/near.obj"));
     CHECK(!there("cars/my-car-copy/build"));
 }
 

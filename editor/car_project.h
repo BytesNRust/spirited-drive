@@ -30,9 +30,9 @@ typedef struct {
     int mask_count;                  /* the masks in it (PNG files), `mask` the first CAR_PROJECT_LIST by name */
     char mask[CAR_PROJECT_LIST][CAR_PROJECT_NAME];
     int has_model;                   /* root/model/ is there */
-    int texture_count;               /* the PNG files of root/model/near/bank: the textures seen close up */
+    int texture_count;               /* the PNG files of root/art-generated/model/near/bank: the textures seen close up */
     char texture[CAR_PROJECT_LIST][CAR_PROJECT_NAME];
-    int far_count;                   /* the PNG files of root/model/far/bank: the far ones */
+    int far_count;                   /* the PNG files of root/art-generated/model/far/bank: the far ones */
 } CarProject;
 
 /* Reads the car project at `dir` (a kit's folder). 1 with `out` filled; 0 with `why` (English, for the person: what was looked at and what
