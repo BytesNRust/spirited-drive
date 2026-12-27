@@ -258,11 +258,11 @@ static void test_escape_on_a_screen_goes_back_and_undoes_it(void)
 }
 
 /* a held row (dimmed, with its reason) is not a place the focus can be: at unlock level 2 the Warrior Player Car is the level's, so Down goes
- * from No tumble to Lunar Gravity past it, and Up comes back past it; the row stays dimmed throughout */
+ * from No flip on crash to Lunar Gravity past it, and Up comes back past it; the row stays dimmed throughout */
 static void test_the_keys_go_past_a_held_row(void)
 {
     Rig r;
-    const int down[] = { DOWN, ENTER, DOWN, DOWN, DOWN, DOWN, ESCAPE };   /* Explode, Nitro, Turbo, No tumble, then past the Warrior Player Car */
+    const int down[] = { DOWN, ENTER, DOWN, DOWN, DOWN, DOWN, ESCAPE };   /* Explode, Nitro, Turbo, No flip on crash, then past the Warrior Player Car */
     setup(&r);
     r.unlock = 2;
     run(&r, down, 7);
@@ -273,7 +273,7 @@ static void test_the_keys_go_past_a_held_row(void)
     setup(&back);
     back.unlock = 2;
     run(&back, up, 8);
-    CHECK_EQ_INT(style_in(&back.fake, "No tumble"), STYLE_YELLOW);
+    CHECK_EQ_INT(style_in(&back.fake, "No flip on crash"), STYLE_YELLOW);
     CHECK(!held_was_lit(&back.fake));
 }
 
