@@ -27,6 +27,7 @@ one_car() {   # STEM (lower case folder in the workspace), STEM (upper), car_mas
     ws=$work/ws-$low repo=$work/repo-$low kit=$work/ws-$low/cars/$low
     mkdir -p "$ws/cars" "$repo/data/car_masks" "$repo/data/dash_masks" "$repo/core/formats"
     cp -Rp "$backup/cars/$low" "$ws/cars/$low"
+    "$(dirname "$editor")/tnfs-studio" car migrate "$kit" > "$work/$low.migrate" 2>&1 || { fail "$low: car migrate of the backup's kit: $(tail -3 "$work/$low.migrate")"; return; }   # the backup has the layout with the banks at its top
     cp -R "$data/car_masks/$folder" "$repo/data/car_masks/$folder"
     [ -d "$data/dash_masks/$up" ] && cp -R "$data/dash_masks/$up" "$repo/data/dash_masks/$up"
     cp "$repo_src/core/formats/car_paint.c" "$repo/core/formats/car_paint.c"
@@ -40,9 +41,9 @@ one_car() {   # STEM (lower case folder in the workspace), STEM (upper), car_mas
     (cd "$kit/art-generated" && find . -type f | sort | xargs cksum) > "$work/$low.sums.before"
     # an artist saves the PSD again
     sleep 2   # the PSD must be newer than the mask by the clock Studio compares
-    python3 "$repo_src/tests/psd_poke_layer.py" "$kit/art-source/masks/$psd" 200 || { fail "$low: the PSD could not be painted"; return; }
+    python3 "$repo_src/tests/psd_poke_layer.py" "$(ls "$kit"/art-source/textures/near/*_"$psd")" 200 || { fail "$low: the PSD could not be painted"; return; }
     # Studio converts it by itself (a run without steps); the list of changes is the one before plus this mask
-    clicked "$kit" --user "$work/u-$low" --port-data "$repo/data" --cd "$orig" --frames 30 --steps psd-wait:5000 > /dev/null 2>&1 || true   # converts by itself: wait for it (bounded), not 250 frames
+    clicked "$kit" --user "$work/u-$low" --port-data "$repo/data" --cd "$orig" --frames 30 --steps psd-settle:5000 > /dev/null 2>&1 || true   # converts by itself (the build at open): wait for it
     clicked "$kit" --user "$work/u-$low" --port-data "$repo/data" --cd "$orig" --frames 20 --steps repo-ask,print-publish > "$work/$low.after" 2>&1 || fail "$low: Copy to game repo after the PSD changed: $(tail -3 "$work/$low.after")"
     names_of "$work/$low.after" > "$work/$low.n.after"
     grep -qx "$png" "$work/$low.n.after" || fail "$low: the painted PSD's mask $png did not reach the list (Studio did not convert it): $(cat "$work/$low.after")"
@@ -50,7 +51,7 @@ one_car() {   # STEM (lower case folder in the workspace), STEM (upper), car_mas
     [ -z "$extra" ] || fail "$low: other masks changed with the PSD: $extra"
     (cd "$kit/art-generated" && find . -type f | sort | xargs cksum) > "$work/$low.sums.after"
     changed_files=$(diff "$work/$low.sums.before" "$work/$low.sums.after" | grep '^[<>]' | awk '{print $4}' | sort -u | tr '\n' ' ')
-    [ "$changed_files" = "./car_masks/$png " ] || [ "$changed_files" = "./car_masks/$png ./.generated.tsv " ] || [ "$changed_files" = "./.generated.tsv ./car_masks/$png " ] || fail "$low: the conversion wrote more than $png: $changed_files"
+    [ "$changed_files" = "./car_masks/$png " ] || fail "$low: the conversion wrote more than $png: $changed_files"
     # Copy writes into the temporary data/ only the listed masks
     (cd "$repo/data" && find . -type f | sort | xargs cksum) > "$work/$low.repo.before"
     clicked "$kit" --user "$work/u-$low" --port-data "$repo/data" --cd "$orig" --frames 30 --steps repo-ask,repo-copy,status > "$work/$low.copy" 2>&1 || fail "$low: Copy to game repo: $(tail -3 "$work/$low.copy")"

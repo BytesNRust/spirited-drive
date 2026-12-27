@@ -437,7 +437,6 @@
 0.2 editor_arc_block
 0.2 editor_lanes
 0.1 editor_light_track_copy
-0.1 editor_psd_manifest
 0.2 editor_track_mask_make_psd
 0.2 editor_track_undo
 0.2 extras_layout

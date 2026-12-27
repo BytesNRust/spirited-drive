@@ -7,7 +7,6 @@
 #include "formats/png.h"
 #include "formats/psd_mask.h"
 #include "formats/wide_dash.h"
-#include "psd_manifest.h"
 #include "track_mask_make_psd.h"
 
 #include <errno.h>
@@ -118,7 +117,7 @@ static int write_new(const char *tmp, const char *dest, const uint8_t *data, siz
     return ok;
 }
 
-int dash_psd_create(const char *kit, const uint8_t *fsh, size_t fsh_len, const char *manifest, char *why, size_t why_cap)
+int dash_psd_create(const char *kit, const uint8_t *fsh, size_t fsh_len, char *why, size_t why_cap)
 {
     char src[DP_PATH], dir[DP_PATH], dest[DP_PATH + 16], tmp[DP_PATH + 16], gen[DP_PATH], png_path[DP_PATH + 16];
     snprintf(src, sizeof src, "%s/art-source", kit);
@@ -130,17 +129,13 @@ int dash_psd_create(const char *kit, const uint8_t *fsh, size_t fsh_len, const c
     if (access(dest, F_OK) == 0) return snprintf(why, why_cap, "dash.psd is already in %s: Studio does not overwrite a PSD", car_kit_path(CAR_KIT_SRC_MASKS)), 0;
     size_t png_len = 0, psd_len = 0;
     uint8_t *png = slurp(png_path, &png_len);
-    int had = 0;   /* one that did not go into the PSD stays as edited by hand: a conversion asks before replacing it */
+    int had = 0;   /* whether the car's mask went into the PSD */
     uint8_t *psd = psd_bytes(fsh, fsh_len, png, png_len, &had, &psd_len, why, why_cap);
     free(png);
     if (psd == NULL) return 0;
     const int ok = (mkdir(src, 0755) == 0 || errno == EEXIST) && (mkdir(dir, 0755) == 0 || errno == EEXIST) && write_new(tmp, dest, psd, psd_len);
     free(psd);
     if (!ok) return snprintf(why, why_cap, "dash.psd could not be written in %s: %s", car_kit_path(CAR_KIT_SRC_MASKS), strerror(errno)), 0;
-    if (had) {   /* the car's mask is in the PSD now: converting the painted PSD replaces it */
-        Manifest m;
-        if (manifest_load(manifest, &m) && manifest_record(&m, gen, "dash_mask.png")) manifest_save(manifest, &m);
-    }
     why[0] = '\0';
     return 1;
 }

@@ -29,7 +29,6 @@ static void check_paths(void)
           strcmp(car_kit_path(CAR_KIT_GEN_DASH_MASKS), "art-generated/dash_masks") == 0);
     CHECK(strcmp(car_kit_path(CAR_KIT_ART_SOURCE), "art-source") == 0 && strcmp(car_kit_path(CAR_KIT_SRC_MASKS), "art-source/masks") == 0 &&
           strcmp(car_kit_path(CAR_KIT_SRC_MESH), "art-source/mesh") == 0 && strcmp(car_kit_path(CAR_KIT_ART_GENERATED), "art-generated") == 0);
-    CHECK(strcmp(car_kit_path(CAR_KIT_GEN_MANIFEST), "art-generated/.generated.tsv") == 0);   /* what Studio generated: a hash a file, kept out of the build */
     CHECK(strcmp(car_kit_path(CAR_KIT_NEAR_BANK), "art-generated/model/near/bank") == 0 &&
           strcmp(car_kit_path(CAR_KIT_FAR_BANK), "art-generated/model/far/bank") == 0);   /* made from the PSDs: nobody edits them */
     CHECK(strcmp(car_kit_path(CAR_KIT_SRC_TEXTURES), "art-source/textures") == 0 && strcmp(car_kit_path(CAR_KIT_GEN_PREVIEW), "art-generated/mesh-preview") == 0);

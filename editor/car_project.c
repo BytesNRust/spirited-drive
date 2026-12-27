@@ -304,12 +304,6 @@ void car_project_dash_dir(const CarProject *c, char *out, size_t cap)
     else snprintf(out, cap, "%s/%s", c->root, car_kit_path(CAR_KIT_GEN_DASH_MASKS));
 }
 
-void car_project_manifest(const CarProject *c, char *out, size_t cap)
-{
-    if (c->masks_only || c->legacy) snprintf(out, cap, "%s", "");
-    else snprintf(out, cap, "%s/%s", c->root, car_kit_path(CAR_KIT_GEN_MANIFEST));
-}
-
 void car_project_edit_dir(const CarProject *c, char *out, size_t cap)
 {
     if (c->masks_only || c->legacy) car_project_masks_dir(c, out, cap);   /* the PNGs are what is edited */

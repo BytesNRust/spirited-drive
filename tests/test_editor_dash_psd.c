@@ -6,7 +6,6 @@
 #include "formats/psd_mask.h"
 #include "formats/psd_read.h"
 #include "formats/shpi_build.h"
-#include "psd_manifest.h"
 #include "test.h"
 
 #include <stdio.h>
@@ -138,13 +137,12 @@ static void test_create(void)
 {
     char root[] = "/tmp/dash_psd_XXXXXX";
     CHECK(mkdtemp(root) != NULL);
-    char gen[256], mask[300], manifest[300], psd[300];
+    char gen[256], mask[300], psd[300];
     snprintf(gen, sizeof gen, "%s/art-generated", root);
     mkdir(gen, 0755);
     snprintf(gen, sizeof gen, "%s/art-generated/dash_masks", root);
     mkdir(gen, 0755);
     snprintf(mask, sizeof mask, "%s/dash_mask.png", gen);
-    snprintf(manifest, sizeof manifest, "%s/art-generated/.generated.tsv", root);
     snprintf(psd, sizeof psd, "%s/art-source/masks/dash.psd", root);
     static uint8_t lit[W * H];
     memset(lit, 255, sizeof lit);
@@ -155,15 +153,12 @@ static void test_create(void)
     CHECK(f != NULL && fwrite(png, 1, png_len, f) == png_len && fclose(f) == 0);
     uint8_t *bank = bank_of(&bank_len);
     char why[200] = "";
-    CHECK_EQ_INT(dash_psd_create(root, bank, bank_len, manifest, why, sizeof why), 1);
+    CHECK_EQ_INT(dash_psd_create(root, bank, bank_len, why, sizeof why), 1);
     CHECK_EQ_INT(access(psd, F_OK), 0);
-    Manifest m;
-    CHECK_EQ_INT(manifest_load(manifest, &m), 1);
-    CHECK_EQ_INT(manifest_state(&m, gen, "dash_mask.png"), GEN_OK);   /* the Studio's own now: a conversion replaces it without asking */
-    CHECK_EQ_INT(dash_psd_create(root, bank, bank_len, manifest, why, sizeof why), 0);
+    CHECK_EQ_INT(dash_psd_create(root, bank, bank_len, why, sizeof why), 0);
     CHECK(strstr(why, "already") != NULL);
     free(bank), free(png);
-    unlink(psd), unlink(mask), unlink(manifest), rmdir(gen);
+    unlink(psd), unlink(mask), rmdir(gen);
     char sub[300];
     snprintf(sub, sizeof sub, "%s/art-generated", root), rmdir(sub);
     snprintf(sub, sizeof sub, "%s/art-source/masks", root), rmdir(sub);
@@ -176,24 +171,20 @@ static void create_over(const uint8_t *png, size_t png_len, int sampled)
 {
     char root[] = "/tmp/dash_psd_XXXXXX";
     CHECK(mkdtemp(root) != NULL);
-    char gen[256], mask[300], manifest[300], psd[300], sub[300];
+    char gen[256], mask[300], psd[300], sub[300];
     snprintf(sub, sizeof sub, "%s/art-generated", root);
     mkdir(sub, 0755);
     snprintf(gen, sizeof gen, "%s/art-generated/dash_masks", root);
     mkdir(gen, 0755);
     snprintf(mask, sizeof mask, "%s/dash_mask.png", gen);
-    snprintf(manifest, sizeof manifest, "%s/art-generated/.generated.tsv", root);
     snprintf(psd, sizeof psd, "%s/art-source/masks/dash.psd", root);
     FILE *f = fopen(mask, "wb");
     CHECK(f != NULL && fwrite(png, 1, png_len, f) == png_len && fclose(f) == 0);
     size_t bank_len = 0, len = 0;
     uint8_t *bank = bank_of(&bank_len);
     char why[200] = "";
-    CHECK_EQ_INT(dash_psd_create(root, bank, bank_len, manifest, why, sizeof why), 1);
-    Manifest m;
-    const int loaded = manifest_load(manifest, &m);
+    CHECK_EQ_INT(dash_psd_create(root, bank, bank_len, why, sizeof why), 1);
     if (sampled) {
-        CHECK(loaded && manifest_state(&m, gen, "dash_mask.png") == GEN_OK);
         static uint8_t file[8 * 1024 * 1024];
         f = fopen(psd, "rb");
         len = f != NULL ? fread(file, 1, sizeof file, f) : 0;
@@ -205,10 +196,9 @@ static void create_over(const uint8_t *png, size_t png_len, int sampled)
             CHECK_EQ_INT(c[(TACH_Y + TACH_H / 2) * W + TACH_X + TACH_W / 2], 255);
         }
         free(c);
-    } else
-        CHECK(!loaded || manifest_state(&m, gen, "dash_mask.png") != GEN_OK);   /* not in the PSD: a conversion must not take it for Studio's own */
+    }
     free(bank);
-    unlink(psd), unlink(mask), unlink(manifest), rmdir(gen);
+    unlink(psd), unlink(mask), rmdir(gen);
     snprintf(sub, sizeof sub, "%s/art-generated", root), rmdir(sub);
     snprintf(sub, sizeof sub, "%s/art-source/masks", root), rmdir(sub);
     snprintf(sub, sizeof sub, "%s/art-source", root), rmdir(sub);

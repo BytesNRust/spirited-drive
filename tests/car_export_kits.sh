@@ -39,17 +39,15 @@ for stem in wagon copmust; do   # no engine of the eight to take the sound from:
     grep -q '^sound_from=warrior$' "$work/out/$stem/mod.ini" || fail "the $stem card has no sound_from=warrior"
 done
 [ -f "$work/out/traffc/specs/specs.tsv" ] && [ -f "$work/out/traffc/art-generated/car_masks/side_mask.png" ] || fail "the Warrior's kit has no specs or masks"
-# the Probe's and the Warrior's masks are the game's, as the others': copied, not Studio's drafts, so no manifest and no blank PSDs
+# the Probe's and the Warrior's masks are the game's, as the others': copied, not Studio's drafts, so no blank PSDs
 for pair in probe:probe traffc:Traffc; do
     for f in "$work/out/${pair%%:*}/art-generated/car_masks"/*_mask.png; do
         cmp -s "$f" "$data/car_masks/${pair##*:}/${f##*/}" || fail "${pair%%:*}'s ${f##*/} is not data/'s"
     done
     n=$(ls "$work/out/${pair%%:*}/art-generated/car_masks"/*_mask.png 2>/dev/null | wc -l)
     [ "$n" -eq "$(ls "$data/car_masks/${pair##*:}"/*_mask.png | wc -l)" ] || fail "${pair%%:*}'s kit does not carry all the game's masks ($n)"
-    [ ! -e "$work/out/${pair%%:*}/art-generated/.generated.tsv" ] || fail "${pair%%:*}'s copied masks got a manifest"
     [ ! -e "$work/out/${pair%%:*}/art-source/masks" ] || fail "${pair%%:*} got blank PSDs though the game has its masks"
 done
-[ ! -e "$work/out/p911/art-generated/.generated.tsv" ] || fail "the 911's copied masks got a manifest"
 [ ! -e "$work/out/p911/art-source/masks" ] && [ ! -e "$work/out/wagon/art-source/masks" ] || fail "a car with the game's masks got blank PSDs"
 ! grep -q 'with an empty mask layer' "$work/log" || fail "the report counts blank PSDs: every original has its masks"
 for stem in p911 wagon copmust traffc probe; do

@@ -95,12 +95,11 @@ int app_dash_psd_missing(const App *a)
 int app_dash_psd_create(App *a)
 {
     ExchangeError err = { { 0 } };
-    char manifest[APP_PATH], why[APP_PATH];
+    char why[APP_PATH];
     size_t size = 0;
     uint8_t *bank = piece_dash_bank(a->dir, a->export_src.cd, a->car.info.stem, a->car.info.dash_from, &size, &err);
     if (bank == NULL) return snprintf(a->status, sizeof a->status, "No dashboard to make a PSD from: %s", err.message), 0;
-    car_project_manifest(&a->car, manifest, sizeof manifest);
-    const int ok = dash_psd_create(a->car.root, bank, size, manifest, why, sizeof why);
+    const int ok = dash_psd_create(a->car.root, bank, size, why, sizeof why);
     free(bank);
     app_psd_forget_dir();
     if (!ok) return snprintf(a->status, sizeof a->status, "%s", why), 0;
@@ -134,24 +133,23 @@ int app_psd_busy(const App *a)
     return psd_job_busy(&a->psd);
 }
 
-void app_psd_dirs(const App *a, char *masks, char *dash, char *manifest, size_t cap)
+void app_psd_dirs(const App *a, char *masks, char *dash, size_t cap)
 {
     car_project_masks_dir(&a->car, masks, cap);
     car_project_dash_dir(&a->car, dash, cap);
-    car_project_manifest(&a->car, manifest, cap);
 }
 
-static int start(App *a, int force)
+static int start(App *a)
 {
-    char masks[APP_PATH], dash[APP_PATH], manifest[APP_PATH];
+    char masks[APP_PATH], dash[APP_PATH];
     char dir[APP_PATH], why[APP_MSG];
     app_psd_forget_dir();   /* a person asked: look at the folder now */
     if (a->kind != APP_KIND_CAR) return snprintf(a->status, sizeof a->status, "open a car first"), 0;
     if (psd_job_busy(&a->psd)) return snprintf(a->status, sizeof a->status, "Convert PSD is already running"), 0;
     if (!app_psd_psd_dir(a, dir, sizeof dir))
         return snprintf(a->status, sizeof a->status, "no PSD folder named %s in %s", a->car.folder, a->psd_root[0] != '\0' ? a->psd_root : "(no PSD folder set: --psd-root)"), 0;
-    app_psd_dirs(a, masks, dash, manifest, sizeof masks);
-    if (!psd_job_start(&a->psd, dir, a->car.folder, masks, dash, manifest, force, why, sizeof why)) return snprintf(a->status, sizeof a->status, "Convert PSD did not start: %s", why), 0;
+    app_psd_dirs(a, masks, dash, sizeof masks);
+    if (!psd_job_start(&a->psd, dir, a->car.folder, masks, dash, why, sizeof why)) return snprintf(a->status, sizeof a->status, "Convert PSD did not start: %s", why), 0;
     snprintf(a->status, sizeof a->status, "Converting the PSDs of %s: the masks are replaced when every PSD has been read", a->car.folder);
     return 1;
 }
@@ -159,29 +157,7 @@ static int start(App *a, int force)
 int app_psd_start(App *a)
 {
     a->psd_auto_set = 0;   /* a person asking again: the automatic conversion may try this state too */
-    return start(a, 0);
-}
-
-int app_psd_edited(const App *a, char *names, size_t cap)
-{
-    int count = 0;
-    size_t used = 0;
-    if (cap > 0) names[0] = '\0';
-    if (!a->stale_ok) return 0;
-    for (int i = 0; i < a->stale.count; ++i) {
-        if (!a->stale.item[i].edited && !a->stale.item[i].kept) continue;
-        count++;
-        if (used + strlen(a->stale.item[i].png) + 3 < cap) used += (size_t)snprintf(names + used, cap - used, "%s%s", used > 0 ? ", " : "", a->stale.item[i].png);
-    }
-    return count;
-}
-
-int app_psd_regenerate(App *a)
-{
-    a->psd_auto_set = 0;
-    if (!start(a, 1)) return 0;
-    snprintf(a->status, sizeof a->status, "Regenerating the masks of %s from the PSDs: the ones edited by hand are replaced", a->car.folder);
-    return 1;
+    return start(a);
 }
 
 /* FNV-1a over what makes a stale state: which PSDs, how they stand and when they were saved */
@@ -190,7 +166,7 @@ static unsigned stale_signature(const StaleReport *r)
     unsigned h = 2166136261u;
     for (int i = 0; i < r->count; ++i) {
         const StaleItem *it = &r->item[i];
-        if (it->state == STALE_OK || it->edited) continue;   /* a kept PNG stays older than its PSD: that is no new state */
+        if (it->state == STALE_OK) continue;
         for (const char *c = it->psd; *c != '\0'; ++c) h = (h ^ (unsigned char)*c) * 16777619u;
         h = (h ^ (unsigned)it->state) * 16777619u;
         h = (h ^ (unsigned)it->psd_time) * 16777619u;
@@ -200,8 +176,8 @@ static unsigned stale_signature(const StaleReport *r)
 
 int app_psd_auto(App *a, const StaleReport *r)
 {
-    int pending = 0;   /* the stale ones a conversion can mend: not a PNG kept because it was edited by hand */
-    for (int i = 0; i < r->count; ++i) pending += r->item[i].state != STALE_OK && !r->item[i].edited;
+    int pending = 0;   /* the stale ones */
+    for (int i = 0; i < r->count; ++i) pending += r->item[i].state != STALE_OK;
     if (pending == 0) return a->psd_auto_set = a->psd_auto_fail = 0;   /* all in sync: whatever is stale next is a new state */
     const unsigned sig = stale_signature(r);
     if (a->psd_auto_fail) {   /* a conversion failed (this one, or a click's): the state it failed on stays untried until a PSD is saved again or Convert PSD is pressed */
@@ -211,7 +187,7 @@ int app_psd_auto(App *a, const StaleReport *r)
     if (mask_edit_modified(&a->mask.me)) return 0;   /* the conversion closes the open mask: paint that is not saved is not thrown away by itself (it goes on when it is saved) */
     if ((a->psd_auto_set && a->psd_auto_sig == sig) || a->dash.active || a->sheet_active || car_race_busy(&a->race) || psd_job_busy(&a->psd)) return 0;
     a->psd_auto_set = 1, a->psd_auto_sig = sig;   /* set before the start: a start that fails (no folder, no room) is not retried every few frames */
-    if (!start(a, 0)) return 0;
+    if (!start(a)) return 0;
     snprintf(a->status, sizeof a->status, "A PSD of %s changed: converting the PSDs", a->car.folder);
     return 1;
 }

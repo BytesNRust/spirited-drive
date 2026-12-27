@@ -6,7 +6,7 @@
 #include <stdint.h>
 
 typedef enum {
-    PERF_DASH,      /* app_dash_poll: the dash PSD/PNG look (stale, manifest, hashes) */
+    PERF_DASH,      /* app_dash_poll: the dash PSD/PNG look (stale) */
     PERF_POLL,      /* the other jobs' polls: build, install, Convert PSD, Test drive, sheet */
     PERF_WATCH,     /* the file watches: card, masks, light */
     PERF_RECOMPUTE, /* app_recompute */

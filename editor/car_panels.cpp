@@ -615,13 +615,8 @@ void masks_panel(App *a, ImTextureID tex)
             char psd[APP_PATH];
             const bool found = app_psd_psd_dir(a, psd, sizeof psd);
             const bool busy = app_psd_busy(a);
-            char edited[200];
-            const int n_edited = app_psd_edited(a, edited, sizeof edited);   // PNGs Studio keeps (edited by hand, or not made by it and older than their PSD)
             ImGui::BeginDisabled(!found || busy);
-            if (ImGui::Button("Update masks from PSD")) {
-                if (n_edited > 0) ImGui::OpenPopup("Replace edited masks?");   // asks before replacing what was edited by hand
-                else app_psd_start(a);
-            }
+            if (ImGui::Button("Update masks from PSD")) app_psd_start(a);
             ui_probe("psd_convert");
             ImGui::EndDisabled();
             if (ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled)) {
@@ -632,30 +627,10 @@ void masks_panel(App *a, ImTextureID tex)
                     ImGui::PushTextWrapPos(ImGui::GetFontSize() * 36.0f);
                     ImGui::Text("Reads the PSDs in %s (the car's art-source/masks) and writes the mask PNGs of this car (art-generated/car_masks, and the dash's).\n"
                                 "Only the PSDs newer than their PNG are converted. The PSDs are never written.\n"
-                                "A PNG edited by hand is not replaced without asking first.", psd);
+                                "Those PNGs are Studio's output: a change made to one by hand is replaced.", psd);
                     ImGui::PopTextWrapPos();
                     ImGui::EndTooltip();
                 }
-            }
-            if (ImGui::BeginPopupModal("Replace edited masks?", nullptr, ImGuiWindowFlags_AlwaysAutoResize | ImGuiWindowFlags_NoSavedSettings)) {
-                if (n_edited == 0 || busy) ImGui::CloseCurrentPopup();   // nothing left to ask about (a conversion ran meanwhile)
-                ImGui::TextWrapped("%s edited by hand (or not made by Studio from the PSD): %s.", n_edited == 1 ? "This mask is" : "These masks are", edited);
-                ImGui::TextWrapped("Replace %s with what the PSD makes (the changes made by hand are lost), or keep %s as %s.", n_edited == 1 ? "it" : "them", n_edited == 1 ? "it" : "them", n_edited == 1 ? "it is" : "they are");
-                if (ImGui::Button("Replace")) app_psd_regenerate(a), ImGui::CloseCurrentPopup();
-                ui_probe("psd_replace");
-                ImGui::SameLine();
-                if (ImGui::Button("Keep")) app_psd_start(a), ImGui::CloseCurrentPopup();   // the other PSDs are converted, the edited PNGs stay
-                ui_probe("psd_keep");
-                ImGui::SameLine();
-                if (ImGui::Button("Cancel")) ImGui::CloseCurrentPopup();   // nothing is converted
-                ui_probe("psd_cancel");
-                ImGui::EndPopup();
-            }
-            if (n_edited > 0) {
-                ImGui::SameLine();
-                char kept[300];
-                snprintf(kept, sizeof kept, "Kept as they are (edited by hand, or not made by Studio from the PSD): %s.\nUpdate masks from PSD asks before replacing them.", edited);
-                help_marker(kept);
             }
             if (a->dash_stale[0] != '\0') {
                 ImGui::PushStyleColor(ImGuiCol_Text, ImVec4(1.0f, 0.69f, 0.13f, 1.0f));

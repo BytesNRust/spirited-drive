@@ -46,8 +46,6 @@ int car_project_is_masks(const char *dir);
 void car_project_masks_dir(const CarProject *c, char *out, size_t cap);
 /* where dash_mask.png and dash_color.png are: a kit's art-generated/dash_masks (flat), else <piece>/dash_masks/<folder> */
 void car_project_dash_dir(const CarProject *c, char *out, size_t cap);
-/* the manifest of the generated PNGs (psd_manifest.h): a kit's art-generated/.generated.tsv; "" for a project that has none */
-void car_project_manifest(const CarProject *c, char *out, size_t cap);
 /* the folder a person edits the masks in: a kit's art-source/masks (the PSDs; art-generated/car_masks is Studio's, never edited), else the same as car_project_masks_dir */
 void car_project_edit_dir(const CarProject *c, char *out, size_t cap);
 /* The folder that holds the card's own files (mod.ini, card.png): the kit's folder for a kit, the piece itself for the other shapes. Never build/piece: that is rebuilt. */
