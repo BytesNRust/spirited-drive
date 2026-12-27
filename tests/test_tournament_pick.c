@@ -219,7 +219,7 @@ static void test_entering(void)
     question.answer = -1;
     CHECK_EQ_INT(tournament_cards_enter(&c, ask, NULL), 0);   /* left alone: no race, nothing lost */
     CHECK_EQ_INT(question.asked, 1);
-    CHECK(strncmp(question.title, "Race 3 of ", 10) == 0 && strcmp(question.left, "Continue") == 0 && strcmp(question.right, "Restart") == 0);
+    CHECK(strcmp(question.title, "Tournament in progress: race 3 of 5") == 0 && strcmp(question.left, "Continue") == 0 && strcmp(question.right, "Start again") == 0);
     CHECK_EQ_INT(question.start, 0);
     CHECK_EQ_INT(c.progress.done, 2);
     question.answer = 0;
@@ -230,6 +230,9 @@ static void test_entering(void)
     CHECK_EQ_INT(question.asked, 2);   /* an answer lasts the visit */
     tournament_cards_step(&c, 1);
     tournament_cards_step(&c, -1);
+    CHECK_EQ_INT(tournament_cards_enter(&c, ask, NULL), 1);
+    CHECK_EQ_INT(question.asked, 2);   /* other cards looked at: the answer stands */
+    fresh_cards(&c);                   /* the game started again */
     question.answer = 1;
     CHECK_EQ_INT(tournament_cards_enter(&c, ask, NULL), 0);   /* started again: back on the card, its first race and the cars to choose from */
     CHECK_EQ_INT(question.asked, 3);   /* the card come back to asks again */
