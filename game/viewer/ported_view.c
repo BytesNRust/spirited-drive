@@ -272,7 +272,10 @@ static void draw_sky(const TrackArt *art, const TrackInfo *info, const PortedCam
 {
     const int sky_filter = art->has_horizon && modern && look_filter;  /* port: EXTRAS' Texture Filter on the sky */
     if (sky_filter) horizon_smooth_palette(&smooth, art->palette);
-    SkyArtDraw *const own = psx_sky;   /* port: the console version sky (sky_art_draw.h) in place of the track's, on the flat horizon */
+    /* port (generated sky): the track's picture with its sky cut out, in place of whatever sky the switches chose, standing where the noon one stands */
+    int marker = -1;
+    const FshEntry *const cut = art->has_horizon ? gen_sky_race_art(&art->horizon, art->palette, &marker) : NULL;
+    SkyArtDraw *const own = cut != NULL ? NULL : psx_sky;   /* port: the console version sky (sky_art_draw.h) in place of the track's, on the flat horizon */
     if (own != NULL) {
         uint8_t shown[768];
         drive_light_palette(art->palette, shown);
@@ -287,9 +290,6 @@ static void draw_sky(const TrackArt *art, const TrackInfo *info, const PortedCam
     SkyStage stage = { pixels, quad, target, view, horizon, &ctx->clip, art, sky_info, cam, pc,
                        own != NULL ? &own->smooth : sky_filter ? &smooth : NULL, own != NULL ? &own->horz : &art->horizon, ring_horz,
                        box[0], box[2], 0, ring && sky_ring.enabled, own != NULL || (art->has_horizon && !ring), bands_threads() != 0, -1 };
-    /* port (generated sky): the track's picture with its sky cut out, in place of whatever sky the switches chose */
-    int marker = -1;
-    const FshEntry *const cut = art->has_horizon ? gen_sky_race_art(&art->horizon, art->palette, &marker) : NULL;
     smooth.hole = cut != NULL ? marker + 1 : 0;   /* the filter keeps the sky's outline: hole or land, never a blend with the marker */
     if (cut != NULL) stage.smooth = sky_filter ? &smooth : NULL, stage.horz = stage.ring_horz = cut, stage.marker = marker;
     if (stage.flat) stage.line = horizon_line(view, WORLD_SHIFT, pc->yaw, cam->matrix);
