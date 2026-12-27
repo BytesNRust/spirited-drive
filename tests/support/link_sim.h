@@ -61,6 +61,9 @@ uint32_t link_sim_race_inputs(int n);             /* a hash of every player's in
 enum { LINK_SIM_RACE_FRAMES = 640 };            /* the frames whose hash and words each node keeps */
 int link_sim_race_frames(int n);                  /* the frames node n's race ran */
 int link_sim_race_wheeled(int n, int player);       /* frames of node n's race a player's wheel value was applied in */
+int32_t link_sim_race_wait_ticks(int n);        /* the wait node n's race was primed with (the exchange's *wait_ticks) */
+/* The next race of the node running enters its exchange with this wait, as the game's link_wait_ticks keeps the last race's */
+void link_sim_race_left_wait(int32_t ticks);
 int link_sim_race_burst(int n);                   /* the most frames node n's race ran in one pass of its loop (drive_clock_due's steps due) */
 uint32_t link_sim_race_frame_hash(int n, int frame);   /* link_sim_race_inputs after that frame of node n's race (0 past its end) */
 /* What node n's race took at a frame, for its cars (tests/support/link_car.h): each player's word, and the drive's tick count after the link's
