@@ -156,7 +156,7 @@ Mirror, Rally and Lost Vegas have no switch: they come from the Unlock Level, as
 |---|---|---|---|---|---|
 | `explode`, `nitro`, `turbo` | 0 | 0 | page 1 Cheats: Explode / Nitro / Turbo mode | a race run with them is filed apart from the normal records | not set |
 | `warrior` | 0 | 0 | page 1: Warrior Player Car | forced on by Unlock Level 1 or more, as the exe does | not set |
-| `no_tumble` | 0 | 0 | page 1 Cheats: No tumble | the player's car takes a hard hit, on a wall or another car, as a soft one and never tumbles; a race run with it is filed apart; off in a network race | not set |
+| `no_tumble` | 0 | 0 | page 1 Cheats: No flip on crash | the player's car takes a hard hit, on a wall or another car, as a soft one and never tumbles; a race run with it is filed apart; off in a network race | not set |
 | `lunar_gravity` | 0 | 0 | page 1 Cheats: Lunar Gravity | a third of the pull, two thirds of the grip: 0 Off, 1 Lunar Springs (the moon's race alone; an older file's 1), 2 All Tracks; a race run with it is filed apart | not set (Off in every mode) |
 | `warrior_rival` | 0 | 0 | page 1: Warrior Rival Car | | not set |
 | `lunar_springs` | 0 | 0 | page 1: Lunar Springs Track | changes only at Unlock Level 2 (dimmed below it) | not set |
@@ -173,7 +173,7 @@ Mirror, Rally and Lost Vegas have no switch: they come from the Unlock Level, as
 | `stats_overlay` | 0 | 0 | page 2: 3D render stats | F12 in a race writes it back; only Restomod keeps it (not free in Stock and Restored) | not set |
 | `dash_box` | `map` | `map` | page 2: Right panel | `map`, `clear`, `lever`, `hidden`; `clear` is the map in the outside views with no box, its road over a faint dark circle | not set |
 | `tach` | `dial` | `dial` | page 2: Rev counter | `dial`, `hidden` (the outside views' rev counter; the police radar stays) | not set |
-| `pedals_hud` | 0 | 0 | page 2: Pedals and wheel | a readout at the left of the race: gas and brake as bars with their percentage, and the steering as a wheel. Restomod only | not set |
+| `pedals_hud` | 0 | 0 | page 2: Pedal and steering gauges | a readout at the left of the race: gas and brake as bars with their percentage, and the steering as a wheel. Restomod only | not set |
 | `follow_camera` | 0 | 0 | page 2: 360 Camera | every camera follows the car's heading, the road behind drawn | 0 / 0 / 1 |
 | `difficulty` | 1 | 1 | page 2: Difficulty | 0 Easy, 1 Original, 2 Hard (rivals, police and traffic together) | not set |
 | `traffic_amount` | 0 | 0 | page 2: Head-to-head, Traffic | the head-to-head's traffic cars: 0 Original (6), 1 Less (3), 2 None, 3 More (10; a track with no traffic stays without). Restomod only; a network race keeps the original's. A record set with less or more traffic says so in its row (LESS CARS, NO CARS, MORE CARS) | not set |

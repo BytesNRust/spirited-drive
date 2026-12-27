@@ -60,7 +60,7 @@ enum { SIZE_COUNT = sizeof SIZES / sizeof SIZES[0], TAGS_GAP = 6, WORDS = 24 };
 static const struct {
     int mark;
     const char *word;
-} CHEAT_WORDS[] = { { EXTRAS_MARK_NITRO, "NITRO" }, { EXTRAS_MARK_EXPLODE, "EXPLODE" }, { EXTRAS_MARK_TURBO, "TURBO" }, { EXTRAS_MARK_LUNAR, "LUNAR" }, { EXTRAS_MARK_NO_TUMBLE, "GROUND" } };
+} CHEAT_WORDS[] = { { EXTRAS_MARK_NITRO, "NITRO" }, { EXTRAS_MARK_EXPLODE, "EXPLODE" }, { EXTRAS_MARK_TURBO, "TURBO" }, { EXTRAS_MARK_LUNAR, "LUNAR" }, { EXTRAS_MARK_NO_TUMBLE, "NO FLIP" } };
 
 int record_cheat_lines(int cheats, char *first, char *second, int size)
 {
