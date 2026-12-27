@@ -6,6 +6,7 @@
 
 #include "formats/car_mask_codec.h"
 #include "formats/kit_textures.h"
+#include "formats/png.h"
 #include "formats/psd_mask.h"
 #include "formats/psd_read.h"
 #include "psd_fixture.h"
@@ -158,6 +159,42 @@ static void test_groups(void)
     }
 }
 
+/* a kit's art-source/textures over its bank: each PSD becomes the bank's PNG and, when painted, the mask; other files are left alone */
+static void test_convert(void)
+{
+    uint8_t pal[768];
+    palette(pal);
+    static const uint8_t before[N] = { 1, 1, 1, 1, 1, 1, 1, 1 }, edited[N] = { 0, 7, 252, 255, 10, 20, 30, 40 };
+    static const uint8_t classes[N] = { CAR_MASK_SHINE, 0, 0, 0, 0, 0, 0, CAR_MASK_BRAKE };
+    FileSet bank, src, masks;
+    fileset_init(&bank), fileset_init(&src), fileset_init(&masks);
+    uint8_t *old = NULL, *base = NULL;
+    size_t old_len = 0, base_len = 0, psd_len = 0, plain_len = 0;
+    CHECK(png_write_indexed(before, W, H, pal, &old, &old_len) == PNG_OK && png_write_indexed(edited, W, H, pal, &base, &base_len) == PNG_OK, "fixtures");
+    uint8_t *psd = kit_texture_psd(edited, W, H, pal, 1, classes, &psd_len), *plain = kit_texture_psd(edited, W, H, pal, 1, NULL, &plain_len);
+    fileset_add(&bank, "0001_body.png", old, old_len), fileset_add(&bank, "0002_tire.png", old, old_len), fileset_add(&bank, "0003_kept.png", old, old_len);
+    fileset_add(&src, "0001_body.psd", psd, psd_len), fileset_add(&src, "0001_body.base.png", base, base_len), fileset_add(&src, "0002_tire.psd", plain, plain_len);
+    fileset_add(&src, "0002_tire.before-resize.psd", (const uint8_t *)"not a psd", 9);
+    ExchangeError err = { "" };
+    CHECK(kit_textures_convert(&bank, pal, &src, "_lo", &masks, &err), "%s", err.message);
+    static const char *const NAMES[3] = { "0001_body.png", "0002_tire.png", "0003_kept.png" };
+    static const uint8_t *WANT[3];
+    static const uint8_t tire[N] = { 0, 3, 252, 255, 10, 20, 30, 40 };   /* no base: the lowest index of 7's colour */
+    WANT[0] = edited, WANT[1] = tire, WANT[2] = before;
+    for (int i = 0; i < 3; ++i) {
+        const SetFile *f = fileset_find(&bank, NAMES[i]);
+        PngImage img = { 0 };
+        CHECK(f != NULL && png_read(f->data, f->size, &img) == PNG_OK && img.indexed && memcmp(img.pixels, WANT[i], N) == 0 && memcmp(img.palette, pal, 768) == 0, "%s", NAMES[i]);
+        png_free(img.pixels);
+    }
+    CHECK(masks.count == 1 && fileset_find(&masks, "0001_body_lo_mask.png") != NULL, "one mask, of the painted one: %zu", masks.count);
+
+    fileset_add(&src, "0009_gone.psd", psd, psd_len);
+    CHECK(!kit_textures_convert(&bank, pal, &src, "", &masks, &err) && strstr(err.message, "0009_gone") != NULL, "a PSD with no texture: \"%s\"", err.message);
+    png_free(old), png_free(base), free(psd), free(plain);
+    fileset_free(&bank), fileset_free(&src), fileset_free(&masks);
+}
+
 int main(void)
 {
     test_indices();
@@ -166,6 +203,7 @@ int main(void)
     test_round_trip();
     test_refusals();
     test_groups();
+    test_convert();
     if (g_fail) fprintf(stderr, "%d failed\n", g_fail);
     else puts("kit_textures: ok");
     return g_fail != 0;

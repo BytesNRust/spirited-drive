@@ -42,6 +42,9 @@ int shpi_import(const uint8_t *original, size_t size, const uint8_t *external_pa
  * without one is in its directory place), each bitmap's PNG (an indexed one on the bank's palette copied, any other moved to the
  * nearest colour of the first palette in directory order and counted in stats), each other entry's .bin. The unedited flat files of
  * a bank give it back byte for byte. 1 with *out (malloc'd); 0 with the file, line or entry in err. `in` is only read. */
+/* the reference palette of a flat bank (RGB, 8 bits): its first palette entry, else the grey ramp. 0 with the reason in `err`. */
+int shpi_flat_palette(const FileSet *in, uint8_t rgb[768], ExchangeError *err);
+
 int shpi_from_flat(const FileSet *in, const uint8_t *external_palette, uint8_t **out, size_t *out_len, ImportStats *stats, ExchangeError *err);
 
 #endif
