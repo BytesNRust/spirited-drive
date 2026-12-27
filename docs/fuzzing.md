@@ -23,7 +23,7 @@ libFuzzer with AddressSanitizer and UndefinedBehaviorSanitizer.
 | `doc` | `doc_parse_chunks`, `doc_parse_shpi` and write | the studio's editor |
 | `validate` | `validate_file` (its first byte picks the file name) | the check every mod file goes through |
 | `zip` | `zip_open`, `zip_extract` on every entry | a mod's zip, before anything is installed |
-| `mod_ini` | `mod_ini_parse` | a mod's card (`mod.ini`) |
+| `mod_ini` | `mod_ini_parse`, `mod_ini_others` | a mod's card (`mod.ini`) |
 | `edition_ini` | `edition_parse`, then `edition_format` and `edition_parse` again, which must give the same | a Restomod edition (`editions/<id>.ini`) |
 | `catalogue_index` | `catalogue_parse` | the catalogue's index (`index.txt`), which comes from the network |
 | `mod_check` | `mod_check_zip`, `mod_check_install_path` on every entry | the whole install check of a mod's zip |
@@ -38,12 +38,25 @@ libFuzzer with AddressSanitizer and UndefinedBehaviorSanitizer.
 | `sound_wav` | `thunder_load`, `wet_roll_load`, `splash_load` | `data/sounds/*.wav` |
 | `title_art` | `title_art_screen` | the title screens |
 | `replay_trailer` | the replay's conditions, paints, snow and setup; `session_rules_get` | `.RPL` files, the network's rules record |
-| `car_model` | `car_load_setup` (the player's car: tyres, signals and lights too) | cars (`.cfm`) |
+| `car_model` | `car_load_setup` (the player's car: tyres, signals and lights too), `lamp_texels_read` | cars (`.cfm`) |
 | `track_art` | `track_art_load`, `track_art_load_animated` | track art (`.fam`) |
 | `sound_bank` | `sound_bank_register`, every sound played through the mixer | sound banks (`.bnk`) |
 | `music_stream` | the music reader, the stream queue and the mixer | music (`.asf`, `.as4`) |
 | `tgv` | `tgv_decode` on each key frame and frame found in the input | movies (`.tgv`) |
 | `shape_bank` | `shape_bank_valid`, then `shape_bank_find` on each name | every art bank the menus, the HUD, the cockpit, the smoke, the cars and the tracks search |
+| `patch` | `patch_check`, `patch_apply` | a mod's tweak patches |
+| `tournament_ini` | `tournament_ini_parse` | a mod's tournament card |
+| `engine_wav` | `engine_wav_read` | a car's engine loops |
+| `fmm` | `fmm_check`, `fmm_view_floor`, `fmm_list_check`, `mmb_check` | a dashboard's tables |
+| `dash_spec` | `dash_spec_read`, `dash_points_read` | a dashboard's text files |
+| `psd` | `psd_parse` and the car, dash and track mask readers | an artist's `.psd` |
+| `obj` | `obj_read` | a car model as `.obj` and `.mtl` |
+| `psx_vag` | `psx_vag_list`, `psx_vag_decode` | PlayStation sound banks |
+| `nfs2` | the NFS II car, dashboard, track and picture readers (first byte picks) | the Studio's importer |
+| `nfs3` | the NFS III and High Stakes readers (first byte picks) | the Studio's importer |
+| `od1` | the Over Drivin' file, mesh and picture readers (first byte picks) | the Studio's importer |
+| `gt2` | the Gran Turismo 2 car, mesh, picture and sound readers (first byte picks) | the Studio's importer |
+| `iso` | `iso_open`, `iso_list`, `iso_stat`, `iso_read` | the player's disc image |
 
 ## Every build: the kept cases
 

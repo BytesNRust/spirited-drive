@@ -42,6 +42,12 @@ patterns() {
         mod_ini|edition_ini) echo "*.ini" ;;
         catalogue_index) echo "index.txt" ;;
         car_pipes|car_popup) echo "*.txt" ;;
+        engine_wav) echo "*.wav" ;;
+        fmm) echo "*.fmm *.mmb *.bhh *.bhl" ;;
+        psd) echo "*.psd" ;;
+        obj) echo "*.obj" ;;
+        tournament_ini|dash_spec) echo "*.ini *.txt" ;;
+        iso) echo "" ;;
         *) echo "" ;;
     esac
 }
