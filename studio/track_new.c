@@ -342,7 +342,9 @@ static int track_new(const Args *a, ExchangeError *err)
     if (!fileset_add(&set, name, made, made_size)) { exchange_fail(err, "cannot add %s", name); goto done; }
     if (a->piece && !add_card(&set, a, piece_stem, &kept, err)) goto done;
     if (!fsio_write_tree(a->out, &set, a->force, err)) goto done;
-    if (a->piece) printf("track piece %s (stem %s): %d segments built from %s; %zu files in %s; pack it with: tnfs-studio mod pack %s OUT.zip, or install the folder\n",
+    /* an imported circuit's folder here is temporary: track_project_end names the project instead */
+    if (a->races) printf("track piece %s (stem %s): %d segments built from %s\n", a->id, piece_stem, made[6] | made[7] << 8, stem);
+    else if (a->piece) printf("track piece %s (stem %s): %d segments built from %s; %zu files in %s; pack it with: tnfs-studio mod pack %s OUT.zip, or install the folder\n",
                          a->id, piece_stem, made[6] | made[7] << 8, stem, set.count, a->out, a->out);
     else printf("track %s: %d segments built from %s; %zu files in %s (for slot %s: slot replace track %s %s --stem %s --mods DIR)\n",
            new_stem, made[6] | made[7] << 8, stem, set.count, a->out, stem, stem, a->out, new_stem);

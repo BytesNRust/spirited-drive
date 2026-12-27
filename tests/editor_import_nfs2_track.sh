@@ -2,11 +2,12 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Import on My projects, the Need for Speed tracks tab with a Need for Speed II SE disc: its tracks, one ticked, the track's project in the workspace; the
 # track whose file cannot be read cannot be ticked. A made-up disc (test_nfs2_road writes it) over the game's CD: without a CD it is left out.
-# usage: editor_import_nfs2_track.sh EDITOR MAKER ORIGINAL DATA
+# usage: editor_import_nfs2_track.sh EDITOR MAKER ORIGINAL DATA STUDIO
 . "$(dirname "$0")/editor_headless_common.sh"
 maker=$2
 original=$3
 port=$4
+studio=$5
 if [ ! -f "$original/SIMDATA/MISC/AL1.TRI" ]; then echo "editor_import_nfs2_track: ok (no CD: left out)"; exit 0; fi
 export TNFS_STUDIO_PREFS="$work/prefs"
 mkdir -p "$work/prefs" "$work/art" "$work/ws" "$work/disc/GAMEDATA/TRACKS/SE" "$work/disc/GAMEDATA/TRACKS/PC"
@@ -42,6 +43,14 @@ grep -q "built nfs2-tr02.zip" "$work/log" || fail "the zip does not build: $(tai
 for line in traffic=yes police=yes; do
     unzip -p "$project/build/nfs2-tr02.zip" mod.ini | grep -qx "$line" || fail "the zip's card lacks $line: $(unzip -p "$project/build/nfs2-tr02.zip" mod.ini)"
 done
+
+# the same track imported by the command into a workspace is a project Studio lists, opens and builds
+mkdir -p "$work/ws3/tracks"
+project="$work/ws3/tracks/by-command"
+"$studio" nfs2 track "$work/disc" TR02 "$project" --data "$original" >"$work/log" 2>&1 || fail "the command: $(tail -5 "$work/log")"
+HOME="$work/home" "$editor" "$project" --workspace "$work/ws3" --game "$work/no-game" --user "$work/u" --cd "$original" --port-data "$port" --art-dir "$work/art" --frames 6 --steps status,zip-ask,zip-wait,zip-write >"$work/log" 2>&1 || fail "opening the command's project: $(tail -5 "$work/log")"
+grep -q "built nfs2-tr02.zip" "$work/log" || fail "the command's project does not build: $(tail -5 "$work/log")"
+grep -q "1 track in the workspace" "$work/log" || fail "the workspace does not list it: $(tail -5 "$work/log")"
 
 [ "$failures" = 0 ] && echo "editor_import_nfs2_track: ok"
 [ "$failures" = 0 ]

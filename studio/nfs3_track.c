@@ -1,6 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /* tnfs-studio nfs3 track: the road of a track of the player's own Need for Speed III disc (formats/nfs3_road.h) as a circuit piece. The disc is only
  * read. The road, the ground, its pictures and the objects beside the road come from the disc. */
+#include "studio/track_project.h"
 #include "studio/nfs3.h"
 #include "studio/hs_track.h"
 
@@ -33,13 +34,17 @@ int nfs3_track_command(int argc, char **argv, ExchangeError *err)
         else { exchange_fail(err, "unexpected argument '%s'; %s", argv[i], TRACK_USAGE); return 0; }
     }
     if (piece == NULL) { exchange_fail(err, TRACK_USAGE); return 0; }
-    if (hs_track_known(track)) return hs_track_import(disc, track, donor, data, id, name, piece, force, err);
-    if (strlen(track) != 6 || strncasecmp(track, "TRK", 3) != 0 || !isdigit((unsigned char)track[3]) || !isdigit((unsigned char)track[4]) ||
-        !isdigit((unsigned char)track[5])) {
+    const int hs = hs_track_known(track);
+    if (!hs && (strlen(track) != 6 || strncasecmp(track, "TRK", 3) != 0 || !isdigit((unsigned char)track[3]) || !isdigit((unsigned char)track[4]) ||
+                !isdigit((unsigned char)track[5]))) {
         exchange_fail(err, "'%s' is not a track of the disc: TRK000, TRK001, ...", track);
         return 0;
     }
-    return nfs3_track_import(disc, atoi(track + 3), donor, data, id, name, piece, force, err);
+    char mod[1024];
+    if (!track_project_begin(piece, force, mod, sizeof mod, err)) return 0;
+    const int imported = hs ? hs_track_import(disc, track, donor, data, id, name, mod, force, err)
+                            : nfs3_track_import(disc, atoi(track + 3), donor, data, id, name, mod, force, err);
+    return track_project_end(imported, mod, 3, donor, piece, force, err);
 }
 
 enum { TRACK_NUMBERS = 64 };   /* the folders looked into: the game ships nine */

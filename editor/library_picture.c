@@ -1,7 +1,6 @@
 /* See library_picture.h. */
 #include "library_picture.h"
 
-#include "aw6_import.h"
 #include "card_central.h"
 #include "car_export.h"
 #include "car_export_kit.h"
@@ -9,6 +8,7 @@
 #include "studio/fsio.h"
 #include "original_track.h"
 #include "tweak.h"
+#include "studio/track_project.h"
 
 #include <ctype.h>
 #include <stdio.h>
@@ -51,7 +51,7 @@ static int track_picture(const char *cd, const LibraryRow *r, uint8_t **png, siz
     if (data == NULL) return 0;
     Tri tri;
     FileSet set = { 0 };
-    int ok = tri_open(&tri, data, size) == TRI_OK && aw6_card_picture(&tri, &set) && set.count == 1;
+    int ok = tri_open(&tri, data, size) == TRI_OK && track_card_picture(&tri, &set) && set.count == 1;
     if (ok) {
         *png = set.file[0].data, *len = set.file[0].size;
         set.file[0].data = NULL;   /* the caller's now */
