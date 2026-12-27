@@ -304,11 +304,12 @@ static void draw_sky(const TrackArt *art, const TrackInfo *info, const PortedCam
     if (stage.flat && port_sky_fill_below()) stage.horz = sky_stretch_below(&below, stage.horz, horizon->scale, stage.line, ctx->clip.y1);
     bands_rows(box[1] < 0 ? 0 : box[1], box[3] < view_screen_h ? box[3] : view_screen_h, sky_stage_band, &stage);
     if (cut != NULL) {
-        int32_t way[3], at[3], body[2];
-        int seen = !view_mirrored() && gen_sky_race_sun(way);
+        int32_t way[3], at[3], body[2], rear_body[2];
+        int seen = !view_mirrored() && gen_sky_race_sun(way), rear = seen;
         if (seen) mat3_apply(way, cam->matrix, at), seen = view_project(view, at, body);
+        if (rear) way[0] = -way[0], way[2] = -way[2], mat3_apply(way, cam->matrix, at), rear = view_project(view, at, rear_body);
         gen_sky_race_paint(view_screen_w, view_screen_h, horizon_line(view, WORLD_SHIFT, pc->yaw, cam->matrix), view_mirrored() ? -pc->yaw : pc->yaw,
-                           seen ? body : NULL);
+                           seen ? body : NULL, rear ? rear_body : NULL);
     }
 }
 

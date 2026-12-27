@@ -71,7 +71,7 @@ static void test_the_sky_shows_through_the_marker(void)
     static const uint8_t frame[2][6] = { { 7, 1, 7, 7, 1, 7 }, { 1, 7, 1, 1, 7, 1 } };
     static const uint32_t sky[2][6] = { { 100, 101, 102, 103, 104, 105 }, { 200, 201, 202, 203, 204, 205 } };
     const PlatformOverlay disc = { 3, 1, 2, 1, add_one, NULL };
-    GenSkyUnder under = { &frame[0][0], &sky[0][0], 6, 2, 7, &disc };
+    GenSkyUnder under = { &frame[0][0], &sky[0][0], 6, 2, 7, &disc, 0 };
     const PlatformOverlay o = gen_sky_under(&under);
     CHECK(o.x == 0 && o.y == 0 && o.w == 6 && o.h == 2);
     uint32_t top[6] = { 1, 1, 1, 1, 1, 1 }, part[4] = { 2, 2, 2, 2 };
@@ -147,11 +147,44 @@ static void test_the_art_is_cut_to_its_land(void)
 {
     static const uint8_t art[6] = { 3, 255, 9, 254, 9, 3 }, land[6] = { 0, 1, 0, 1, 1, 0 };
     uint8_t out[6];
-    CHECK(gen_sky_cut(art, land, 6, out) == 253);
+    CHECK(gen_sky_cut(art, land, 6, out, 255) == 253);
     CHECK(out[0] == 253 && out[1] == 255 && out[2] == 253 && out[3] == 254 && out[4] == 9 && out[5] == 253);
     static uint8_t all[256], every[256], cut[256];
     for (int i = 0; i < 256; i++) all[i] = (uint8_t)i, every[i] = 1;
-    CHECK(gen_sky_cut(all, every, 256, cut) == -1);
+    CHECK(gen_sky_cut(all, every, 256, cut, 255) == -1);
+}
+
+/* a second marker under a ceiling: the mirror's, apart from the view's */
+static void test_a_second_marker_stays_below_the_ceiling(void)
+{
+    static const uint8_t art[3] = { 3, 253, 9 }, land[3] = { 0, 1, 0 };
+    uint8_t out[3];
+    CHECK(gen_sky_cut(art, land, 3, out, 254) == 254 && out[0] == 254);
+    CHECK(gen_sky_cut(art, land, 3, out, 253) == 252 && out[0] == 252 && out[1] == 253);
+}
+
+/* a mirror's sky is the rear one turned over: column x takes column flip - x, kept inside the picture */
+static void test_the_mirror_takes_its_sky_turned_over(void)
+{
+    static const uint8_t frame[6] = { 7, 7, 1, 7, 7, 7 };
+    static const uint32_t sky[6] = { 100, 101, 102, 103, 104, 105 };
+    const GenSkyUnder under = { frame, sky, 6, 1, 7, NULL, 4 };
+    const PlatformOverlay o = gen_sky_under(&under);
+    uint32_t row[6] = { 1, 1, 1, 1, 1, 1 };
+    o.blend(o.ctx, row, 0, 0, 6);
+    CHECK(row[0] == 104 && row[1] == 103 && row[2] == 1 && row[3] == 101 && row[4] == 100 && row[5] == 100);
+}
+
+/* where the mirror's sky is on the picture: the rows with a run of its marker (a stray pixel is not one), and their ends */
+static void test_the_mirror_is_found_by_its_marker(void)
+{
+    static uint8_t frame[20][64];
+    frame[1][2] = 7;                                    /* a stray */
+    for (int y = 4; y < 9; y++) memset(&frame[y][10], 7, 40);
+    memset(&frame[9][10], 7, 17);                       /* the road covers the rest */
+    GenSkyBox box;
+    CHECK(gen_sky_find(&frame[0][0], 64, 20, 7, &box) && box.left == 10 && box.right == 49 && box.top == 4 && box.bottom == 9);
+    CHECK(!gen_sky_find(&frame[0][0], 64, 20, 8, &box));
 }
 
 /* the sun's way from the eye, the light's own angles: azimuth 0 toward +x, a quarter turn toward +z, y up */
@@ -177,6 +210,9 @@ int main(void)
     test_the_clouds_turn_with_the_view();
     test_the_sun_and_the_stars();
     test_the_art_is_cut_to_its_land();
+    test_a_second_marker_stays_below_the_ceiling();
+    test_the_mirror_takes_its_sky_turned_over();
+    test_the_mirror_is_found_by_its_marker();
     test_the_sun_stands_where_the_light_has_it();
     return TEST_REPORT();
 }

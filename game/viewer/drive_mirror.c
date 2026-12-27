@@ -18,6 +18,7 @@
 #include "game/viewer/ported_view.h"
 #include "game/viewer/screen_layout.h"
 #include "game/viewer/view_spray_mirror.h"
+#include "game/viewer/gen_sky_race.h"
 
 #include <stdlib.h>
 #include <string.h>
@@ -298,11 +299,13 @@ static void sky_rect(void *ctx, int32_t x, int32_t y, int32_t w, int32_t h, uint
     flat_fill_rect(&((Frame *)ctx)->target, x, y, w, h, colour);
 }
 
+static const FshEntry *sky_drawn;   /* the picture sky_op chose, for its quads */
+
 static void sky_quad(void *ctx, const uint8_t *shape, const int32_t points[8])
 {
     (void)shape;  /* the bank's only shape: the track's 'horz' */
     Frame *f = ctx;
-    quad_draw_full_tri(&f->target, sky_horizon(f->w), points, 0);  /* 00486720 */
+    quad_draw_full_tri(&f->target, sky_drawn, points, 0);  /* 00486720 */
 }
 
 static void sky_op(void *ctx)
@@ -310,6 +313,10 @@ static void sky_op(void *ctx)
     Frame *f = ctx;
     const FshEntry *sky = sky_horizon(f->w);
     if (sky == NULL) return;
+    /* port (generated sky): the same cut as the view's, with a marker of the mirror's own */
+    const FshEntry *const cut = f->w->art->has_horizon ? gen_sky_race_mirror(&f->w->art->horizon, f->target.clip_right, f->target.clip_bottom) : NULL;
+    if (cut != NULL) sky = cut;
+    sky_drawn = sky;
     if (sky != &f->w->art->horizon) {   /* the light effects' sky: its texels follow the world's palette, so the bank is made again */
         free(f->m->horz);
         f->m->horz = NULL;

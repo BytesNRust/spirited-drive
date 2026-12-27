@@ -39,9 +39,9 @@ void gen_sky_paint(const GenSkyShot *shot, uint32_t *out, int first, int last);
 /* the way to the sun (or moon) from the eye, 1 << 20 long: `azimuth` 0 toward +x and a quarter turn toward +z, `elevation` up, radians */
 void gen_sky_sun_way(float azimuth, float elevation, int32_t way[3]);
 
-/* `art` (n texels) with the sky cut out into `out`: where `land` is 0 the marker, the highest palette index no land texel has, which is returned; -1 and
- * nothing written when the land uses all 256 */
-int gen_sky_cut(const uint8_t *art, const uint8_t *land, size_t n, uint8_t *out);
+/* `art` (n texels) with the sky cut out into `out`: where `land` is 0 the marker, the highest palette index up to `ceiling` no land texel has, which is
+ * returned; -1 and nothing written when the land uses them all */
+int gen_sky_cut(const uint8_t *art, const uint8_t *land, size_t n, uint8_t *out, int ceiling);
 
 /* the sky under the frame: where `pixels` (rows `width` apart) holds `marker`, the picture takes `sky`'s colour; `next` (NULL: none) is laid over that */
 typedef struct {
@@ -50,7 +50,16 @@ typedef struct {
     int width, height;
     uint8_t marker;
     const PlatformOverlay *next;
+    int flip;                  /* 0: straight; else a mirror's: column x takes the sky's column flip - x, kept inside the picture */
 } GenSkyUnder;
+
+/* columns [left, right] and rows [top, bottom] */
+typedef struct {
+    int left, right, top, bottom;
+} GenSkyBox;
+
+/* the box round the runs of 16 or more `marker` pixels, 0 without one */
+int gen_sky_find(const uint8_t *pixels, int width, int height, uint8_t marker, GenSkyBox *box);
 
 /* the frame's overlay that does it; `under` is read at each present and must live until then */
 PlatformOverlay gen_sky_under(const GenSkyUnder *under);
