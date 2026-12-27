@@ -11,6 +11,10 @@
 /* 1 and *out (free with nfs2_objects_free); 0 with err, and *out empty, otherwise. */
 int nfs3_objects(const Nfs3Frd *frd, Nfs2Objects *out, ExchangeError *err);
 
+/* As nfs3_objects, for a High Stakes track's objects: they have no table of pictures (`frd`'s is not read), a polygon's texture is its picture, one of
+ * `pictures`, times four plus the vertex its picture's top starts at. A shape's polygons wear the picture's own number. */
+int nfs3_objects_numbered(const Nfs3Frd *frd, int pictures, Nfs2Objects *out, ExchangeError *err);
+
 /* Appends to *io the faces of the ground's chunks that the dressing of the ground does not show: the roofs over the road, and the low rows (a
  * cornfield, a hedge) standing beyond its verges. `taken` (one per quad, not 0 for those the dressing took), `road` the road's points (the .COL's
  * metres). Neighbouring faces make one shape. 0 with err, and *io freed. */

@@ -192,6 +192,31 @@ static void place_behind(Nfs2Objects *io, int objects, int first_node, int last_
     }
 }
 
+int nfs3_objects_numbered(const Nfs3Frd *frd, int pictures, Nfs2Objects *out, ExchangeError *err)
+{
+    /* top right, top left, bottom left, bottom right */
+    static const float CORNER[4][2] = { { 1, 0 }, { 0, 0 }, { 0, 1 }, { 1, 1 } };
+    Nfs3Frd scenery = *frd;
+    scenery.texture_count = 4 * pictures;
+    scenery.textures = calloc((size_t)scenery.texture_count + 1, sizeof *scenery.textures);
+    if (scenery.textures == NULL) {
+        memset(out, 0, sizeof *out);
+        return exchange_fail(err, "out of memory"), 0;
+    }
+    for (int i = 0; i < scenery.texture_count; ++i) {
+        scenery.textures[i].bitmap = (uint16_t)(i / 4);
+        for (int k = 0; k < 4; ++k) memcpy(&scenery.textures[i].uv[2 * ((i % 4 + k) % 4)], CORNER[k], sizeof CORNER[k]);
+    }
+    const int ok = nfs3_objects(&scenery, out, err);
+    free(scenery.textures);
+    for (int i = 0; ok && i < out->shape_count; ++i)
+        for (int p = 0; p < out->shapes[i].polygon_count; ++p) {
+            Nfs2Polygon *q = &out->shapes[i].polygons[p];
+            q->texture /= 4, q->back /= 4;
+        }
+    return ok;
+}
+
 int nfs3_objects_faces(const Nfs3Frd *frd, const uint8_t *taken, const double (*road)[3], int road_count, Nfs2Objects *io, ExchangeError *err)
 {
     Face *face = malloc(((size_t)frd->quad_count + 1) * sizeof *face);
