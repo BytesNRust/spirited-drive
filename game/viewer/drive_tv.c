@@ -81,17 +81,21 @@ static int watched(const RaceState *race, Watched *w)
     if (car == NULL) return 0;
     w->car = car;
     /* the car's road node, not the one it is drawn at: the drawing moves that one after the camera is placed */
-    const TvGround ground = { segment_at, race->tri, object_at };
+    const TvGround ground = { segment_at, race->tri, object_at, 1 };
     w->automatic = button.choice == TV_CHOICE_AUTO;
     const int32_t patrol = tv_patrol_of(race, car);
     w->shot = w->automatic ? tv_camera_director(node_at, race, &ground, race->circuit, car->node, patrol > 0) : (TvShot)(button.choice - TV_CHOICE_PAN);
+    const TvTarget target = { car->x, car->y, car->z, car->node, tv_company_of((const Car *const *)race->cars, race->racers < RACE_CARS ? race->racers : RACE_CARS, car),
+                              patrol };
+    const double tick = race->tick - 1 + between;
     if (w->shot >= TV_SHOTS)
         race_chase_settled(race, car, w->shot - TV_SHOT_BUMPER + 1, &w->view);   /* the original's chase rows 1..5 */
     else
-        w->own = tv_camera_at(node_at, race, &ground, w->shot,
-                              (TvTarget){ car->x, car->y, car->z, car->node,
-                                          tv_company_of((const Car *const *)race->cars, race->racers < RACE_CARS ? race->racers : RACE_CARS, car), patrol },
-                              race->tick - 1 + between);
+        w->own = tv_camera_at(node_at, race, &ground, w->shot, target, tick);
+    /* the shot then and the one coming are made ready a little at a time */
+    tv_camera_prepare(node_at, race, &ground, w->shot, target, tick);
+    if (w->automatic)
+        tv_camera_prepare(node_at, race, &ground, tv_camera_director(node_at, race, &ground, race->circuit, car->node + TV_PREPARE_NODES, patrol > 0), target, tick);
     return 1;
 }
 
