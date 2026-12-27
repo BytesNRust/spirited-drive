@@ -384,6 +384,10 @@ static void test_an_object_is_filed_at_its_near_end(void)
     TrackSceneryItem stays = { .node = 20, .side_m = 8 };
     track_scenery_refile(&t, &stays, ahead, 2);
     CHECK_EQ_INT(stays.node, 20);
+    const double wall[2][3] = { { 0, 0, -9 }, { 0, 6, 9 } };   /* a rock face's piece: ground hides its foot at most, filing it back would drop it whole */
+    TrackSceneryItem tall = { .node = 20, .side_m = 8 };
+    track_scenery_refile(&t, &tall, wall, 2);
+    CHECK_EQ_INT(tall.node, 20);
     TrackSceneryItem first = { .node = 0, .side_m = 8 };
     track_scenery_refile(&t, &first, rail, 2);
     CHECK_EQ_INT(first.node, 0);   /* no row before the first */

@@ -48,7 +48,9 @@ int track_scenery_place(uint8_t *tri, size_t size, const TrackSceneryItem *items
 
 /* Files `item` under `node` or one before it: the last behind the whole of it, where it stands and faces unchanged. `corners` are its mesh's, metres from
  * the node it is given at, in the road file's axes. The race draws a node's objects before the ground nearer than the node, which would paint over
- * what reaches behind it. */
+ * what reaches behind it.
+ * A tall mesh (2.5 m or more) stays where it is given: the ground hides no more than its foot, and the race drops a whole model once its row is
+ * behind the camera. */
 void track_scenery_refile(const Tri *t, TrackSceneryItem *item, const double (*corners)[3], int count);
 
 #endif
