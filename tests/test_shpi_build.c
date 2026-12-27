@@ -193,8 +193,28 @@ static void test_refusals(const uint8_t *pal)
     refused(e, 3, "side", "a block size past 24 bits");
 }
 
+/* a directory that points past the end of the bank: refused, nothing read there (the buffer is exactly the bank's size, for the address sanitizer) */
+static void test_offsets_past_the_end(void)
+{
+    enum { N = 3, SIZE = 16 + N * 8 + 16 };
+    uint8_t *b = calloc(1, SIZE);
+    CHECK(b != NULL);
+    if (b == NULL) return;
+    memcpy(b, "SHPI", 4);
+    b[4] = SIZE, b[8] = N;
+    const uint32_t offset[N] = { 16 + N * 8, 0x10000000u, 0x20000000u };
+    for (int i = 0; i < N; i++)
+        for (int k = 0; k < 4; k++) b[16 + 8 * i + 4 + k] = (uint8_t)(offset[i] >> 8 * k);
+    ShpiDescEntry e[N];
+    size_t n = 0;
+    ExchangeError err = { { 0 } };
+    CHECK_EQ_INT(shpi_describe(b, SIZE, e, N, &n, &err), 0);
+    free(b);
+}
+
 int main(void)
 {
+    test_offsets_past_the_end();
     size_t n = 0;
     uint8_t *viper = read_cd("DVIPER.CFM", &n);
     static uint8_t grey[768];

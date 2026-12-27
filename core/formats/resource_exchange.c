@@ -361,7 +361,7 @@ static int tree_import(DocNode *node, const char *path, ImportCtx *ctx, Exchange
         } else if (n >= 4 && memcmp(b, "SHPI", 4) == 0) {
             ImportStats s;
             /* more rows than the bank has: pictures were added, the bank is made from its tables */
-            ok = listed(&sub) > le_u32(b + 8) ? shpi_from_flat(&sub, ctx->palette, &bytes, &len, &s, err)
+            ok = n >= 12 && listed(&sub) > le_u32(b + 8) ? shpi_from_flat(&sub, ctx->palette, &bytes, &len, &s, err)
                                               : shpi_import(b, n, ctx->palette, &sub, &bytes, &len, &s, err);
             if (ok) { ctx->stats->pixels += s.pixels; ctx->stats->reassigned += s.reassigned; }
         } else {

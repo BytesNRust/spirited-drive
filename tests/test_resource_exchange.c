@@ -302,11 +302,33 @@ static void check_file(const char *path)
     fileset_free(&files);
 }
 
+/* a child that starts as a bank and ends before the bank's entry count: refused, nothing read past it */
+static void test_tree_short_bank(void)
+{
+    uint8_t raw_tree[12 + 6] = { 'w', 'w', 'w', 'w', 1, 0, 0, 0, 12, 0, 0, 0, 'r', 'a', 'w', 'b', 'i', 't' };
+    FileSet files;
+    fileset_init(&files);
+    ExchangeError err = {{0}};
+    ImportStats stats;
+    uint8_t *out = NULL;
+    size_t out_len = 0;
+    CHECK(resource_export(raw_tree, sizeof raw_tree, "x.fam", NULL, &files, &err));
+    uint8_t *tree = malloc(sizeof raw_tree);
+    if (tree != NULL) {
+        memcpy(tree, raw_tree, sizeof raw_tree);
+        memcpy(tree + 12, "SHPIxx", 6);
+        CHECK(!resource_import(tree, sizeof raw_tree, "x.fam", NULL, &files, &out, &out_len, &stats, &err));
+        free(tree);
+    }
+    fileset_free(&files);
+}
+
 int main(int argc, char **argv)
 {
     test_pbs_packed();
     test_tree();
     test_tree_add();
+    test_tree_short_bank();
     png_set_stored(1);   /* the game files' pictures are stored, not packed (70 % of the time); the tests above packed theirs */
     for (int a = 1; a < argc; ++a) check_file(argv[a]);
     if (argc > 1) {

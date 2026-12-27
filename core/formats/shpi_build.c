@@ -49,7 +49,7 @@ int shpi_describe(const uint8_t *b, size_t size, ShpiDescEntry *out, size_t cap,
         const uint8_t *d = b + HEADER + DIR_ENTRY * e->dir_index;
         const uint32_t at = le32(d + 4);
         const uint64_t end = k + 1 < n ? le32(b + HEADER + DIR_ENTRY * out[k + 1].dir_index + 4) : size;
-        if (at < previous_end || at + (uint64_t)ENTRY_HEADER > end) { exchange_fail(err, "entry %u lies outside its place", e->dir_index); return 0; }
+        if (end > size || at < previous_end || at + (uint64_t)ENTRY_HEADER > end) { exchange_fail(err, "entry %u lies outside its place", e->dir_index); return 0; }
         const uint8_t *h = b + at;
         memcpy(e->name, d, 4);
         e->type = h[0], e->block_size = h[1] | (uint32_t)h[2] << 8 | (uint32_t)h[3] << 16;
