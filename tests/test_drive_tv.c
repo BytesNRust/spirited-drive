@@ -1,6 +1,7 @@
 /* The smoke's draws in a replay on the television cameras (drive_tv.h): a paused replay draws the same tick again, so
  * it draws the same numbers again and the smoke stays as it was; the next tick draws others. */
 
+#include "game/viewer/drive_interp.h"
 #include "game/viewer/drive_tv.h"
 #include "formats/tri.h"
 #include "game/race/tv_camera.h"
@@ -64,6 +65,20 @@ static void listener(void)
     CHECK_EQ_INT(race.port_listener.position[2], pan.position[2]);
     CHECK_EQ_INT(race.port_listener.heading, pan.yaw);
     CHECK(race.port_listener.kind > 1);
+    /* a frame between two steps is filmed at its own moment: the helicopter is where it is then, not where the last step left it */
+    for (int i = 0; i < 2; i++) drive_tv_press(&race);   /* pan to the helicopter at the side */
+    race.tick = 300;
+    drive_tv_between(DRIVE_INTERP_ONE / 2);
+    drive_tv_listen(&race);
+    const TvCamera between = tv_camera_at(test_node, &race, &ground, TV_SHOT_HELI_SIDE, (TvTarget){ car.x, car.y, car.z, car.node, 0, 0 }, 299.5);
+    CHECK_EQ_INT(race.port_listener.position[0], between.position[0]);
+    CHECK_EQ_INT(race.port_listener.position[2], between.position[2]);
+    drive_tv_between(DRIVE_INTERP_ONE);
+    drive_tv_listen(&race);
+    const TvCamera step = tv_camera_at(test_node, &race, &ground, TV_SHOT_HELI_SIDE, (TvTarget){ car.x, car.y, car.z, car.node, 0, 0 }, 300);
+    CHECK_EQ_INT(race.port_listener.position[0], step.position[0]);
+    CHECK_EQ_INT(race.port_listener.position[2], step.position[2]);
+    CHECK(between.position[0] != step.position[0] || between.position[2] != step.position[2]);
     race.replay = 0;
     drive_tv_listen(&race);
     CHECK_EQ_INT(race.port_listener.on, 0);

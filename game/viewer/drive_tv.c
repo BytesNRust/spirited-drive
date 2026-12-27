@@ -1,3 +1,4 @@
+#include "game/viewer/drive_interp.h"
 #include "game/viewer/drive_tv.h"
 
 #include "game/race/tv_camera.h"
@@ -67,6 +68,11 @@ typedef struct {
     TvCamera own;
 } Watched;
 
+/* how far from the last step's predecessor to it the frame being drawn stands, 0..1 */
+static double between = 1;
+
+void drive_tv_between(int32_t alpha) { between = (double)alpha / DRIVE_INTERP_ONE; }
+
 static int watched(const RaceState *race, Watched *w)
 {
     if (!drive_tv_active(race) || button.choice == TV_CHOICE_CLASSIC) return 0;
@@ -85,7 +91,7 @@ static int watched(const RaceState *race, Watched *w)
         w->own = tv_camera_at(node_at, race, &ground, w->shot,
                               (TvTarget){ car->x, car->y, car->z, car->node,
                                           tv_company_of((const Car *const *)race->cars, race->racers < RACE_CARS ? race->racers : RACE_CARS, car), patrol },
-                              race->tick);
+                              race->tick - 1 + between);
     return 1;
 }
 

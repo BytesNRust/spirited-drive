@@ -610,7 +610,9 @@ static void render_blended(const Track *t, uint8_t *pixels)
     DriveInterpPose saved;
     drive_interp_apply(&drive_sim, &drive_interp.prev, &drive_interp.cur, alpha, &saved);
     drive_ghost_pose(alpha);
+    drive_tv_between(alpha);
     render_drive(t, pixels);
+    drive_tv_between(DRIVE_INTERP_ONE);
     drive_ghost_pose(DRIVE_INTERP_ONE);
     drive_interp_restore(&drive_sim, &saved);
 }
