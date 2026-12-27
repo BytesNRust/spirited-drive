@@ -639,14 +639,16 @@ static int make_light(const Tri *tri, const char *track, TrackNodeLight *out)
         }
         warm_looks(&made);
         made_look_set(&made);
+        for (uint32_t n = 0; have && made.data != NULL && n < made.nodes && n < file.light.nodes; n++)   /* over_made: the file's `rows` replace the made ones, as in any file */
+            if (file.row_set[n]) memcpy(&made.data[(size_t)n * TRACK_NODE_LIGHT_POINTS], &file.light.data[(size_t)n * TRACK_NODE_LIGHT_POINTS], TRACK_NODE_LIGHT_POINTS);
         snprintf(track_light_status, sizeof track_light_status, "%s", drive_light_edit_source(have));
     }
     if (have) {
         (authored ? track_light_apply : track_light_apply_over)(&file.tweaks, &made, port_light_effects() && light_letter == 'N', tri_is_circuit(tri));   /* a file's own retouches (the code's light has none); its `lamp` lines with track_light_lamp, at night only: the lamps do nothing in the dawn, day and dusk files */
-        if (authored) place_lamps(tri, &made);
+        if (authored || file.tweaks.lamp_count > 0) place_lamps(tri, &made);   /* over_made with no `lamp` line: the made lamps stay as they are */
     }
     apply_rules_file(track, &made);
-    add_tunnel_lamps(tri, track, &made, authored ? &file.tweaks : NULL);   /* the file's tunnel_lamp lines (the tunnels' lamps: strength, colour, reach) */
+    add_tunnel_lamps(tri, track, &made, have ? &file.tweaks : NULL);   /* the file's tunnel_lamp lines (the tunnels' lamps: strength, colour, reach) */
     if (!authored && port_light_effects()) terrain_light_forest_apply(&made, track_look_of(track));   /* port (forest_dark): the made light's forest, here so the hash below holds it; a track file says its forest in its own lines */
     if (have) made.car_row = 1;   /* port (cars read the row): a track's file carries the car's darkening in its rows (canyon, parking, cavern), so the cars read them by lane */
     const char *const print = getenv("TNFS_LIGHT_FINGERPRINT");   /* a hash of the light made, appended to this file (tests/track_light_fingerprint.sh) */

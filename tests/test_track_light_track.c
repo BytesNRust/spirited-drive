@@ -292,6 +292,19 @@ static void test_over_the_made_light(void)
     track_light_file_free(&f);
     CHECK(!parse("track CY1\nover_made yes\ntime A\n", 'A', &f, &bad));
     CHECK_EQ_INT(bad, 2);
+    /* over the made light each thing the file writes of the tunnels' look is taken, and only that */
+    TrackNodeLight light = { 0 };
+    TrackLightTweaks t = { 0 };
+    light.look_set = 1, light.look_light = 40.0, light.wall_percent = 90;
+    t.wall_percent = 200;
+    track_light_apply_over(&t, &light, 0, 0);
+    CHECK_EQ_INT(light.wall_percent, 200);
+    CHECK_EQ_INT((int)light.look_light, 40);
+    t.wall_percent = 0, t.look_has_colour = 1, t.look_cast[0] = 0.5f;
+    track_light_apply_over(&t, &light, 0, 0);
+    CHECK_EQ_INT(light.wall_percent, 200);
+    CHECK_EQ_INT((int)light.look_light, 40);
+    CHECK(light.look_cast[0] == 0.5f);
 }
 
 static void test_a_look_in_its_forms(void)
