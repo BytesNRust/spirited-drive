@@ -14,6 +14,7 @@
 #include "sys/port_settings.h"
 #include "viewer/drive_light.h"
 #include "viewer/gen_sky.h"
+#include "game/race/lamp_flare.h"
 #include "viewer/sky_art_draw.h"
 
 static struct {
@@ -32,6 +33,7 @@ static struct {
     uint8_t *mirror_texels;
     int mirror_marker, mirror_width, mirror_row;   /* the mirror's picture: 0 wide until it has drawn */
     uint32_t *rear_plane;
+    const uint8_t *palette;    /* the track's, the frame's own */
 } sky;
 
 /* 0 when this race takes no generated sky: rain and snow keep the CD's overcast (TNFS_CD_SKY=1: a developer's switch back to the CD's) */
@@ -43,6 +45,7 @@ static int wanted(void)
 
 void gen_sky_race_start(const char *track, int time, int mirrored)
 {
+    lamp_halo_over_sky(NULL);
     sky.mirrored = mirrored;
     snprintf(sky.track, sizeof sky.track, "%s", track != NULL ? track : "");
     sky.hour = time == LIGHT_TIME_DAWN ? GEN_SKY_DAWN : time == LIGHT_TIME_DUSK ? GEN_SKY_DUSK : time == LIGHT_TIME_NIGHT ? GEN_SKY_NIGHT : GEN_SKY_DAY;
@@ -111,6 +114,7 @@ static int cut(const FshEntry *horz, const uint8_t palette[768])
 
 const FshEntry *gen_sky_race_art(const FshEntry *horz, const uint8_t palette[768], int *marker)
 {
+    sky.palette = palette;
     if (sky.state == 0 || (sky.state > 0 && sky.source != horz->payload)) sky.state = cut(horz, palette) ? 1 : -1, sky.source = horz->payload;
     if (sky.state < 0) return NULL;
     *marker = sky.marker;
@@ -177,6 +181,11 @@ void gen_sky_race_paint(int width, int height, int line, int32_t yaw, const int3
     const GenSkyShot shot = { sky.hour, width, height, line, yaw, body != NULL, body != NULL ? body[0] : 0, body != NULL ? body[1] : 0, sky.cover };
     paint(&shot, sky.plane, 0, height);
     sky.painted = 1;
+    int black = 0;   /* the darkest colour: what a halo's table makes of it is the halo's own light */
+    for (int d = 1; d < 256; d++)
+        if (d != sky.marker && sky.palette[3 * d] + sky.palette[3 * d + 1] + sky.palette[3 * d + 2] < sky.palette[3 * black] + sky.palette[3 * black + 1] + sky.palette[3 * black + 2]) black = d;
+    const LampHaloSky under = { sky.plane, width, sky.palette, (uint8_t)sky.marker, (uint8_t)black };
+    lamp_halo_over_sky(&under);
 }
 
 /* the mirror's sky: the one behind, on the rows where the mirror shows and level with its middle; `next` when it does not show */
