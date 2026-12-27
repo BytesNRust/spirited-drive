@@ -371,7 +371,7 @@ static void test_auto_shows_the_chase(void)
     enum { STRETCH = 40 };
     const Road straight = { 0, 0 };
     const Ground flat = { &straight, 0, 0 };
-    const TvGround open = { ground_segment, &flat, NULL };
+    const TvGround open = { ground_segment, &flat, NULL, 0 };
     int shown = 0;
     for (int circuit = 0; circuit <= 1; circuit++) {
         TvShot was = TV_SHOTS_ALL;
@@ -405,7 +405,7 @@ static void test_the_director_leaves_a_hidden_shot(void)
 {
     const Road straight = { 0, 0 };
     const Ground flat = { &straight, 0, 0 };
-    const TvGround open = { ground_segment, &flat, NULL }, shut = { canyon_segment, &flat, NULL };
+    const TvGround open = { ground_segment, &flat, NULL, 0 }, shut = { canyon_segment, &flat, NULL, 0 };
     int chased = 0;
     for (int circuit = 0; circuit <= 1; circuit++)
         for (int32_t n = 100; n < 900; n += 40) {
@@ -455,14 +455,14 @@ static void test_the_directors_fixed_post_has_a_longer_lens(void)
 /* a camera over the ground `g`, and what it sees of the car's whole stretch */
 static TvCamera shot_over(const Ground *g, TvShot shot, int32_t node)
 {
-    const TvGround ground = { ground_segment, g, NULL };
+    const TvGround ground = { ground_segment, g, NULL, 0 };
     tv_camera_forget();
     return tv_camera_at(road_node, g->road, &ground, shot, car_on(g->road, node), 0);
 }
 
 static int samples_seen(const Ground *g, const TvCamera *c, int32_t from, int32_t to)
 {
-    const TvGround ground = { ground_segment, g, NULL };
+    const TvGround ground = { ground_segment, g, NULL, 0 };
     int seen = 0;
     for (int32_t n = from; n < to; n += 4) {
         const TvTarget car = car_on(g->road, n);
@@ -477,7 +477,7 @@ static void test_the_terrain_hides_what_is_behind_a_wall(void)
 {
     const Road straight = { 0, 0 };
     const Ground flat = { &straight, 0, 0 }, wall = { &straight, 6, 6 };
-    const TvGround open = { ground_segment, &flat, NULL }, shut = { ground_segment, &wall, NULL };
+    const TvGround open = { ground_segment, &flat, NULL, 0 }, shut = { ground_segment, &wall, NULL, 0 };
     const double eye[3] = { 9, 3, 90 }, car[3] = { 0, 0.6, 30 };
     CHECK_EQ_INT(tv_sight_clear(&open, eye, 15, car, 5), 1);
     CHECK_EQ_INT(tv_sight_clear(&shut, eye, 15, car, 5), 0);
@@ -495,7 +495,7 @@ static void test_the_terrain_counts_at_a_stages_start(void)
 {
     const Road straight = { 0, 0 };
     const Ground wall = { &straight, 6, 6 };
-    const TvGround stage = { stage_segment, &wall, NULL };
+    const TvGround stage = { stage_segment, &wall, NULL, 0 };
     const double eye[3] = { 9, 3, 30 }, car[3] = { 0, 0.6, 6 };
     CHECK_EQ_INT(tv_sight_clear(&stage, eye, 5, car, 1), 0);
     CHECK(fabs(tv_sight_ground(&stage, 9, 6, 1) - 6) < 0.01);
@@ -570,7 +570,7 @@ static void test_a_tree_hides_what_is_behind_it(void)
 {
     const Road straight = { 0, 0 };
     Wooded w = { .ground = { &straight, 0, 0 }, .count = 1 };
-    const TvGround wood = { ground_segment, &w, tree_at };
+    const TvGround wood = { ground_segment, &w, tree_at, 0 };
     /* the sight line passes x 4.5 at z 60 */
     const double eye[3] = { 9, 3, 90 }, car[3] = { 0, 0.6, 30 };
     w.tree[0] = billboard(3, 60, 6, 60);
@@ -587,7 +587,7 @@ static void test_a_two_sided_trees_second_face_hides_too(void)
 {
     const Road straight = { 0, 0 };
     Wooded w = { .ground = { &straight, 0, 0 }, .count = 1 };
-    const TvGround wood = { ground_segment, &w, tree_at };
+    const TvGround wood = { ground_segment, &w, tree_at, 0 };
     const double eye[3] = { 9, 3, 90 }, car[3] = { 0, 0.6, 30 };
     /* the first face stands clear of the sight line; the second runs from its right edge across it */
     TrackObject o = billboard(10, 60, 9, 60);
@@ -602,7 +602,7 @@ static void test_a_post_moves_out_from_behind_trees(void)
 {
     const Road straight = { 0, 0 };
     Wooded w = { .ground = { &straight, 0, 0 } };
-    const TvGround wood = { ground_segment, &w, tree_at };
+    const TvGround wood = { ground_segment, &w, tree_at, 0 };
     /* a row of trees 8 m left of the road, where the stretch's post would stand behind it */
     for (w.count = 0; w.count < 128; w.count++) w.tree[w.count] = billboard(-8, w.count * 5.0, -8, w.count * 5.0 + 10);
     tv_camera_forget();
@@ -617,7 +617,7 @@ static void test_the_helicopter_keeps_a_clear_line_among_trees(void)
 {
     const Road straight = { 0, 0 };
     Wooded w = { .ground = { &straight, 0, 0 } };
-    const TvGround wood = { ground_segment, &w, tree_at };
+    const TvGround wood = { ground_segment, &w, tree_at, 0 };
     for (double z = 100; w.count + 2 <= 128; z += 22) {
         w.tree[w.count++] = billboard(-11, z, -11, z + 9);
         w.tree[w.count++] = billboard(11, z + 11, 11, z + 20);
@@ -647,11 +647,78 @@ static void test_the_helicopter_keeps_a_clear_line_among_trees(void)
     }
 }
 
+/* scenery that stands still is read once, and seen the same */
+static int reads;
+static int counted_tree_at(const void *ctx, uint32_t index, TrackObject *out) { reads++; return tree_at(ctx, index, out); }
+
+static void test_still_scenery_is_read_once_and_seen_the_same(void)
+{
+    const Road straight = { 0, 0 };
+    Wooded w = { .ground = { &straight, 0, 0 } };
+    for (double z = 100; w.count + 2 <= 64; z += 22) {
+        w.tree[w.count++] = billboard(-11, z, -11, z + 9);
+        w.tree[w.count++] = billboard(11, z + 11, 11, z + 20);
+    }
+    const TvGround fresh = { ground_segment, &w, counted_tree_at, 0 }, still = { ground_segment, &w, counted_tree_at, 1 };
+    tv_camera_forget();
+    int blocked = 0, first = 0;
+    reads = 0;
+    for (int i = 0; i < 400; i++) {
+        const double z = 100 + i, eye[3] = { i & 1 ? 30 : -30, 2 + i % 7, z - 20 }, car[3] = { i % 9 - 4, 0.6, z };
+        const int was = tv_sight_clear(&fresh, eye, (int32_t)((z - 20) / 6), car, (int32_t)(z / 6));
+        const int before = reads;
+        CHECK_EQ_INT(tv_sight_clear(&still, eye, (int32_t)((z - 20) / 6), car, (int32_t)(z / 6)), was);
+        if (i == 0) first = reads - before;
+        else CHECK_EQ_INT(reads - before, 0);
+        blocked += !was;
+    }
+    CHECK(blocked > 20 && blocked < 380);
+    CHECK(first > 0);
+    /* another road: read again */
+    tv_camera_forget();
+    const double eye[3] = { 30, 5, 100 }, car[3] = { 0, 0.6, 130 };
+    reads = 0;
+    tv_sight_clear(&still, eye, 16, car, 21);
+    CHECK(reads > 0);
+}
+
+/* made ready a little ahead, the helicopter's search does not land on one frame, and the picture is the same */
+static int looked;
+static int counted_segment(const void *ctx, int32_t index, TrackSegment *out) { looked++; return ground_segment(ctx, index, out); }
+
+static void test_the_helicopter_is_made_ready_ahead(void)
+{
+    const Road straight = { 0, 0 };
+    Wooded w = { .ground = { &straight, 0, 0 } };
+    for (double z = 100; w.count + 2 <= 128; z += 22) {
+        w.tree[w.count++] = billboard(-11, z, -11, z + 9);
+        w.tree[w.count++] = billboard(11, z + 11, 11, z + 20);
+    }
+    const TvGround wood = { counted_segment, &w, tree_at, 0 };
+    static TvCamera plain[2000];
+    int most[2] = { 0, 0 };
+    for (int ready = 0; ready <= 1; ready++) {
+        tv_camera_forget();
+        for (int frame = 0; frame < 2000; frame++) {
+            const double z = 400 + frame * 0.65;   /* some 40 m/s at 60 frames a second, over three stretches */
+            const double tick = frame * 0.5;
+            const TvTarget car = { 0, 0, (int32_t)(z * M), (int32_t)(z / 6), 0, 0 };
+            looked = 0;
+            const TvCamera c = tv_camera_at(road_node, &straight, &wood, TV_SHOT_HELI_SIDE, car, tick);
+            if (ready) tv_camera_prepare(road_node, &straight, &wood, TV_SHOT_HELI_SIDE, car, tick);
+            if (frame > 60 && looked > most[ready]) most[ready] = looked;
+            if (!ready) plain[frame] = c;
+            else CHECK_EQ_INT(memcmp(&c, &plain[frame], sizeof c), 0);
+        }
+    }
+    CHECK(most[1] * 3 < most[0]);
+}
+
 static void test_no_eye_is_under_the_ground(void)
 {
     const Road straight = { 0, 0 };
     const Ground hills = { &straight, 12, 12 };
-    const TvGround ground = { ground_segment, &hills, NULL };
+    const TvGround ground = { ground_segment, &hills, NULL, 0 };
     for (int s = 0; s < TV_SHOTS; s++) {
         const TvCamera c = shot_over(&hills, (TvShot)s, 50);
         CHECK(c.position[1] / M >= tv_sight_ground(&ground, c.position[0] / M, c.position[2] / M, c.node) + 0.999);
@@ -708,7 +775,7 @@ static void test_the_helicopter_alternates_close_and_wide(void)
 
         double walled = 0;
         for (int32_t tick = 0; tick < 30 * 30; tick += 5) {
-            const TvGround ground = { ground_segment, &walls, NULL };
+            const TvGround ground = { ground_segment, &walls, NULL, 0 };
             tv_camera_forget();
             const TvCamera c = tv_camera_at(road_node, &straight, &ground, shot, car_on(&straight, 80), tick);
             double side, ahead, up;
@@ -849,6 +916,8 @@ int main(void)
     test_a_tree_hides_what_is_behind_it();
     test_a_two_sided_trees_second_face_hides_too();
     test_a_post_moves_out_from_behind_trees();
+    test_still_scenery_is_read_once_and_seen_the_same();
+    test_the_helicopter_is_made_ready_ahead();
     test_the_helicopter_keeps_a_clear_line_among_trees();
     test_no_eye_is_under_the_ground();
     test_the_helicopter_goes_farther_and_picks_its_side();

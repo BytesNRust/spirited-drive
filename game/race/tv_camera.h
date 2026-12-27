@@ -66,6 +66,10 @@ typedef struct {
  * frame drawn between two steps. */
 TvCamera tv_camera_at(TvNodeAt at, const void *road, const TvGround *ground, TvShot shot, TvTarget car, double tick);
 void tv_camera_forget(void);
+/* works out a little of what tv_camera_at will need a few nodes and moments on from `car` and `tick`, so that no frame
+ * has all of it to do; the same pictures with or without. Once a frame, for the shot then and the one coming. */
+void tv_camera_prepare(TvNodeAt at, const void *road, const TvGround *ground, TvShot shot, TvTarget car, double tick);
+enum { TV_PREPARE_NODES = 12 };   /* how far on the shot to come is asked about */
 /* the automatic director: the shot for a car at `node`, the same for the whole stretch of one post */
 TvShot tv_camera_auto(int circuit, int32_t node);
 /* that shot over the ground: one of the television's own that would not see the car over most of its stretch gives way

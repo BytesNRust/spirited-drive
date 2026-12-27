@@ -57,7 +57,7 @@ static void listener(void)
     drive_tv_reset();
     drive_tv_press(&race);   /* auto to pan */
     drive_tv_listen(&race);
-    const TvGround ground = { test_segment, &tri, NULL };
+    const TvGround ground = { test_segment, &tri, NULL, 0 };
     const TvCamera pan = tv_camera_at(test_node, &race, &ground, TV_SHOT_PAN, (TvTarget){ car.x, car.y, car.z, car.node, 0, 0 }, race.tick);
     CHECK_EQ_INT(race.port_listener.on, 1);
     CHECK_EQ_INT(race.port_listener.tv, 1);

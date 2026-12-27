@@ -249,6 +249,7 @@ void tv_camera_forget(void)
 {
     memset(memory, 0, sizeof memory);
     memset(climbs, 0, sizeof climbs);
+    tv_sight_forget();
 }
 
 static Place place_of(TvNodeAt at, const void *road, const TvGround *ground, TvShot shot, int32_t index)
@@ -270,16 +271,18 @@ static int climb_at(Spot spot, double wide, double orbit)
     const int32_t under_eye = spot.node + (int32_t)lround(cos(round_of(spot.front, spot.place.side, orbit, wide)) * away / 6);
     const TriNode a = spot.at(spot.road, spot.node), b = spot.at(spot.road, spot.node + 1);
     static const double LANES[3] = { -4, 0, 4 };   /* metres off the middle: where a car runs */
+    Point car[6], eye[6];   /* at the node and half way to the next, across the road */
+    for (int i = 0; i < 6; i++) {
+        const int half = i / 3;
+        car[i] = beside(a, LANES[i % 3], 0.6);
+        car[i].x += half * 0.5 * (b.position.x - a.position.x) / METRE, car[i].z += half * 0.5 * (b.position.z - a.position.z) / METRE;
+        eye[i] = over_ground(spot.ground, heli_eye(car[i], heading_of(a), spot.front, spot.place.side, away, orbit, wide), spot.node);
+    }
     int best = 0, most = 0;
     for (int k = 0; k <= CLIMBS && most < 6; k++) {
         int seen = 0;
-        for (int i = 0; i < 6; i++) {   /* at the node and half way to the next, across the road */
-            const int half = i / 3;
-            Point car = beside(a, LANES[i % 3], 0.6);
-            car.x += half * 0.5 * (b.position.x - a.position.x) / METRE, car.z += half * 0.5 * (b.position.z - a.position.z) / METRE;
-            Point eye = over_ground(spot.ground, heli_eye(car, heading_of(a), spot.front, spot.place.side, away, orbit, wide), spot.node);
-            eye.y += k * CLIMB_STEP;
-            const double from[3] = { eye.x, eye.y, eye.z }, to[3] = { car.x, car.y, car.z };
+        for (int i = 0; i < 6 && seen + 6 - i > most; i++) {   /* stops when it can no longer beat the best */
+            const double from[3] = { eye[i].x, eye[i].y + k * CLIMB_STEP, eye[i].z }, to[3] = { car[i].x, car[i].y, car[i].z };
             seen += tv_sight_clear(spot.ground, from, under_eye, to, spot.node);
         }
         if (seen > most) most = seen, best = k * CLIMB_STEP;
@@ -287,17 +290,47 @@ static int climb_at(Spot spot, double wide, double orbit)
     return best;   /* the least climb that shows the most */
 }
 
+static double orbit_at(double tick) { return 0.4 * sin(tick / 600.0) + 0.2 * sin(tick / 230.0); }
+
+/* the cell of the climbs' table a width and an orbit fall in, and how far into it */
+typedef struct { int wl, ol; double w, o; } Cell;
+
+static Cell cell_of(double wide, double orbit)
+{
+    Cell c = { 0, 0, wide * (WIDTHS - 1), (fmin(fmax(orbit / ORBIT_MOST, -1), 1) + 1) / 2 * (ORBITS - 1) };
+    c.wl = c.w >= WIDTHS - 1 ? WIDTHS - 2 : (int)c.w, c.ol = c.o >= ORBITS - 1 ? ORBITS - 2 : (int)c.o;
+    return c;
+}
+
+/* a stretch's table, emptied when it held another */
+static uint8_t (*table_of(int front, const void *road, int32_t index))[WIDTHS][ORBITS]
+{
+    const uint32_t slot = (uint32_t)index % CLIMB_SLOTS;
+    if (!climbs[front][slot].held || climbs[front][slot].road != road || climbs[front][slot].index != index) {
+        memset(&climbs[front][slot], 0, sizeof climbs[front][slot]);
+        climbs[front][slot].road = road, climbs[front][slot].index = index, climbs[front][slot].held = 1;
+    }
+    return climbs[front][slot].of;
+}
+
+/* a kept climb, worked out when it is not there yet; 1 more in *made then */
+static int kept_climb(uint8_t *kept, Spot spot, int w, int o, int *made)
+{
+    if (*kept == 0) {
+        *kept = (uint8_t)(1 + climb_at(spot, (double)w / (WIDTHS - 1), ((double)o / (ORBITS - 1) * 2 - 1) * ORBIT_MOST));
+        if (made != NULL) ++*made;
+    }
+    return *kept - 1;
+}
+
 /* the climb for a car `on` nodes past `spot.node` */
 static double climb(Spot spot, double on, int32_t index, double wide, double orbit)
 {
     if (spot.ground == NULL) return 0;
-    const uint32_t slot = (uint32_t)index % CLIMB_SLOTS;
-    if (!climbs[spot.front][slot].held || climbs[spot.front][slot].road != spot.road || climbs[spot.front][slot].index != index) {
-        memset(&climbs[spot.front][slot], 0, sizeof climbs[spot.front][slot]);
-        climbs[spot.front][slot].road = spot.road, climbs[spot.front][slot].index = index, climbs[spot.front][slot].held = 1;
-    }
-    const double w = wide * (WIDTHS - 1), o = (fmin(fmax(orbit / ORBIT_MOST, -1), 1) + 1) / 2 * (ORBITS - 1);
-    const int wl = w >= WIDTHS - 1 ? WIDTHS - 2 : (int)w, ol = o >= ORBITS - 1 ? ORBITS - 2 : (int)o;
+    uint8_t (*table)[WIDTHS][ORBITS] = table_of(spot.front, spot.road, index);
+    const Cell at_cell = cell_of(wide, orbit);
+    const int wl = at_cell.wl, ol = at_cell.ol;
+    const double w = at_cell.w, o = at_cell.o;
     const int32_t car = spot.node, first = index * POST_EVERY - POST_LEAD - CLIMB_FROM;
     double most = 0;
     for (int32_t n = car - CLIMB_FROM; n <= car + CLIMB_FROM; n++) {
@@ -306,11 +339,10 @@ static double climb(Spot spot, double on, int32_t index, double wide, double orb
         double corner[2][2];
         for (int i = 0; i < 2; i++)
             for (int j = 0; j < 2; j++) {
-                uint8_t *kept = &climbs[spot.front][slot].of[n - first][wl + i][ol + j];
+                corner[i][j] = 0;
+                if ((i == 1 && w == wl) || (j == 1 && o == ol)) continue;   /* it does not count in this frame */
                 spot.node = n;
-                if (*kept == 0)
-                    *kept = (uint8_t)(1 + climb_at(spot, (double)(wl + i) / (WIDTHS - 1), ((double)(ol + j) / (ORBITS - 1) * 2 - 1) * ORBIT_MOST));
-                corner[i][j] = *kept - 1;
+                corner[i][j] = kept_climb(&table[n - first][wl + i][ol + j], spot, wl + i, ol + j, NULL);
             }
         const double need = between_of(between_of(corner[0][0], corner[0][1], o - ol), between_of(corner[1][0], corner[1][1], o - ol), w - wl);
         most = fmax(most, need * weight);
@@ -326,7 +358,7 @@ static TvCamera helicopter(TvNodeAt at, const void *road, const TvGround *ground
     const Point centre = { car.x / METRE, car.y / METRE + 0.6, car.z / METRE };
     const Along under = along_road(at, road, car.node, centre);   /* the car is drawn between nodes: so is the road under it */
     const double road_heading = heading_along(at, road, under, 0);
-    const double orbit = 0.4 * sin(tick / 600.0) + 0.2 * sin(tick / 230.0);
+    const double orbit = orbit_at(tick);
     Point eye = over_ground(ground, heli_eye(centre, road_heading, front, place.side, away, orbit, wide), car.node);
     eye.y += climb((Spot){ at, road, ground, front, place, under.node }, under.on, index, wide, orbit);
 
@@ -361,6 +393,32 @@ static TvCamera helicopter(TvNodeAt at, const void *road, const TvGround *ground
     c.yaw = (int32_t)((uint32_t)(c.yaw + (int32_t)lround((0.08 * sin(tick / 7.0) + 0.05 * sin(tick / 4.3)) * units)) & 0xffffffu);
     c.pitch = (int32_t)((uint32_t)(c.pitch + (int32_t)lround((0.05 * sin(tick / 5.7) + 0.04 * sin(tick / 9.1)) * units)) & 0xffffffu);
     return c;
+}
+
+enum { PREPARE_A_FRAME = 2, PREPARE_TICKS = 45 };
+
+void tv_camera_prepare(TvNodeAt at, const void *road, const TvGround *ground, TvShot shot, TvTarget car, double tick)
+{
+    if (ground == NULL || (shot != TV_SHOT_HELI_SIDE && shot != TV_SHOT_HELI_FRONT)) return;
+    const int front = shot == TV_SHOT_HELI_FRONT;
+    int made = 0;
+    /* this stretch's spots ahead first, then the next one's from where the car is */
+    const int32_t here = post_index(car.node), next = post_index(car.node + TV_PREPARE_NODES);
+    for (int32_t index = here; index <= next; index++) {
+        const Place place = place_of(at, road, ground, shot, index);
+        const double soon = tick + PREPARE_TICKS;
+        const Cell cell = cell_of(place.wide != 0 ? wideness(soon) : 0, orbit_at(soon));
+        uint8_t (*table)[WIDTHS][ORBITS] = table_of(front, road, index);
+        const int32_t first = index * POST_EVERY - POST_LEAD - CLIMB_FROM;
+        for (int32_t n = car.node - CLIMB_FROM; n <= car.node + TV_PREPARE_NODES + CLIMB_FROM; n++) {
+            if (n < first || n >= first + CLIMB_NODES) continue;
+            for (int i = 0; i < 4; i++) {
+                const int w = cell.wl + i / 2, o = cell.ol + i % 2;
+                kept_climb(&table[n - first][w][o], (Spot){ at, road, ground, front, place, n }, w, o, &made);
+                if (made >= PREPARE_A_FRAME) return;
+            }
+        }
+    }
 }
 
 TvCamera tv_camera_at(TvNodeAt at, const void *road, const TvGround *ground, TvShot shot, TvTarget car, double tick)
