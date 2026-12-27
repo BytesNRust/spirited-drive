@@ -2,6 +2,7 @@
 #include "game/frontend/tournament_pick.h"
 
 #include "formats/stock_content.h"
+#include "game/frontend/edition_rules.h"
 #include "game/sys/port_log.h"
 
 #include <stdio.h>
@@ -15,21 +16,64 @@ static const int CLASS_CAR[3][2] = { { 6, 7 }, { 3, 5 }, { 0, 2 } };
 
 int tournament_pick_class(int track) { return track >= 0 && track < TRACKS ? CLASS_OF[track] : -1; }
 
+static int names(const Edition *edition, const char *id)
+{
+    for (int i = 0; i < edition->tournaments; i++)
+        if (strcmp(edition->tournament[i], id) == 0) return 1;
+    return 0;
+}
+
+static int has_car(const Edition *edition, int car)
+{
+    for (int i = 0; i < edition->cars; i++)
+        if (strcmp(edition->car[i], stock_car_id(car)) == 0) return 1;
+    return 0;
+}
+
+/* 1 when the tournament `id`, under way with its car kept, has a car that `edition` has not */
+static int car_left_out(const Edition *edition, const char *id, const TournamentIni *t)
+{
+    if (!t->car_locked) return 0;
+    const TournamentProgress p = tournament_progress_load(id);
+    return p.done > 0 && p.done < t->races && p.car >= 0 && !has_car(edition, p.car);
+}
+
 int tournament_pick_entries(TournamentEntry *out, int cap, int original, const Edition *edition)
 {
+    const Edition *const chosen = edition != NULL && edition->has_tournaments ? edition : NULL;
+    if (chosen != NULL && !edition_is_stock(chosen)) original = 0;
     int n = 0;
-    for (int cls = 0; original && cls < 3 && n < cap; cls++) out[n++] = (TournamentEntry){ .original = 1, .cls = cls };
+    for (int cls = 0; original && cls < 3 && n < cap; cls++)
+        if (chosen == NULL || names(chosen, edition_original_class_id(cls))) out[n++] = (TournamentEntry){ .original = 1, .cls = cls };
     char ids[TOURNAMENT_ENTRIES][MOD_INI_ID_MAX + 1];
     const int count = tournament_list(ids, TOURNAMENT_ENTRIES);
     for (int i = 0; i < count && n < cap; i++) {
         TournamentIni t;
         char why[160];
+        if (chosen != NULL && !names(chosen, ids[i])) continue;
         if (!tournament_load(ids[i], &t, why, sizeof why) || !tournament_playable(&t, edition, why, sizeof why)) continue;
+        if (chosen != NULL && car_left_out(chosen, ids[i], &t)) continue;
         out[n] = (TournamentEntry){ 0 };
         snprintf(out[n].id, sizeof out[n].id, "%s", ids[i]);
         n++;
     }
     return n;
+}
+
+static const char NONE_HERE[] = "This edition has no tournament";
+
+const char *tournament_pick_closed_why(const Edition *edition)
+{
+    if (edition == NULL || !edition->has_tournaments) return edition_gate(edition).tournament_why;
+    TournamentEntry first;
+    return tournament_pick_entries(&first, 1, 1, edition) > 0 ? NULL : NONE_HERE;
+}
+
+const char *tournament_pick_load_why(const Edition *edition)
+{
+    if (edition == NULL || !edition->has_tournaments) return edition_gate(edition).tournament_why;
+    TournamentEntry first;
+    return tournament_pick_entries(&first, 1, 1, edition) > 0 && first.original ? NULL : NONE_HERE;
 }
 
 int tournament_pick_step(int n, int at, int direction) { return n > 0 ? (at + direction + n) % n : 0; }
@@ -120,7 +164,9 @@ void tournament_cards_open(TournamentCards *c, const Edition *edition, int track
     const TournamentEntry was = had ? c->entry[c->at] : (TournamentEntry){ 0 };
     c->n = tournament_pick_entries(c->entry, TOURNAMENT_ENTRIES, 1, edition);
     const int cls = tournament_pick_class(track);
-    int at = cls > 0 ? cls : 0;
+    int at = 0;   /* the track's class, when it is offered */
+    for (int i = 0; i < c->n; i++)
+        if (c->entry[i].original && c->entry[i].cls == cls) at = i;
     for (int i = 0; had && i < c->n; i++)
         if (c->entry[i].original == was.original && c->entry[i].cls == was.cls && strcmp(c->entry[i].id, was.id) == 0) at = i;
     show(c, at);

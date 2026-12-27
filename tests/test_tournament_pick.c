@@ -1,6 +1,7 @@
 /* What Control Central offers under Tournament in Restomod (game/frontend/tournament_pick.h): the original's three classes, then the other
  * tournaments, and each entry's tracks and cars. */
 #include "game/frontend/tournament_pick.h"
+#include "game/sys/tournament_store.h"
 #include "test.h"
 
 #include <stdio.h>
@@ -43,6 +44,77 @@ static void test_the_entries(void)
     CHECK_EQ_INT(tournament_pick_entries(e, 4, 1, NULL), 4);
     CHECK_EQ_INT(tournament_pick_step(6, 5, 1), 0);
     CHECK_EQ_INT(tournament_pick_step(6, 0, -1), 5);
+}
+
+static Edition edition_of(const char *tournaments, const char *cars)
+{
+    Edition e;
+    char why[160] = "", text[1024];
+    snprintf(text, sizeof text, "name=E\ncars=%s\ntracks=city,coastal,alpine,rusty,autumn,burnt,vertigo,transtropolis\n%s", cars, tournaments);
+    CHECK(edition_parse((const uint8_t *)text, strlen(text), &e, why, sizeof why));
+    return e;
+}
+
+/* BYTES-486: an edition that names its tournaments offers those and no other; the original's classes each by itself, in a stock edition */
+static void test_an_editions_tournaments(void)
+{
+    static const char STOCK[] = "rx7,nsx,supra,911,zr1,viper,512tr,diablo";
+    TournamentEntry e[TOURNAMENT_ENTRIES];
+
+    Edition plain = edition_of("", STOCK);
+    CHECK_EQ_INT(tournament_pick_entries(e, TOURNAMENT_ENTRIES, 1, &plain), 6);   /* no key: all, as before */
+    CHECK(tournament_pick_closed_why(&plain) == NULL && tournament_pick_load_why(&plain) == NULL);
+
+    Edition some = edition_of("tournaments=midnight-cup,original.c,original.a,gone\n", STOCK);
+    int n = tournament_pick_entries(e, TOURNAMENT_ENTRIES, 1, &some);
+    CHECK_EQ_INT(n, 3);
+    CHECK(e[0].original && e[0].cls == 0 && e[1].original && e[1].cls == 2 && !e[2].original && strcmp(e[2].id, "midnight-cup") == 0);
+    CHECK(tournament_pick_closed_why(&some) == NULL && tournament_pick_load_why(&some) == NULL);
+
+    Edition none = edition_of("tournaments=\n", STOCK);
+    CHECK_EQ_INT(tournament_pick_entries(e, TOURNAMENT_ENTRIES, 1, &none), 0);
+    CHECK(tournament_pick_closed_why(&none) != NULL && tournament_pick_load_why(&none) != NULL);
+
+    /* not stock: the named tournaments it can run, never the original's (its saved game cannot be loaded either) */
+    Edition mine = edition_of("tournaments=original.a,midnight-cup\n", "rx7,nsx,supra,911,zr1,viper,512tr,diablo,my-car");
+    n = tournament_pick_entries(e, TOURNAMENT_ENTRIES, 1, &mine);
+    CHECK_EQ_INT(n, 1);
+    CHECK(!e[0].original && strcmp(e[0].id, "midnight-cup") == 0);
+    CHECK(tournament_pick_closed_why(&mine) == NULL);
+    CHECK(tournament_pick_load_why(&mine) != NULL);
+    Edition mine_plain = edition_of("", "rx7,my-car");
+    CHECK(tournament_pick_closed_why(&mine_plain) != NULL);   /* no key: closed, as before */
+
+    static TournamentCards c;
+    c = (TournamentCards){ 0 };
+    tournament_cards_open(&c, &some, 1);   /* coastal is class B, not offered: the first entry */
+    CHECK_EQ_INT(c.n, 3);
+    CHECK(strcmp(tournament_cards_name(&c), "Class A") == 0);
+    c = (TournamentCards){ 0 };
+    tournament_cards_open(&c, &some, 0);   /* city is class C */
+    CHECK(strcmp(tournament_cards_name(&c), "Class C") == 0);
+    c = (TournamentCards){ 0 };
+    tournament_cards_open(&c, NULL, -1);
+    CHECK(strcmp(tournament_cards_name(&c), "Class A") == 0);
+}
+
+/* a tournament under way with its car kept, in an edition without that car, is not offered; its progress stays */
+static void test_a_locked_car_the_edition_lacks(void)
+{
+    const TournamentIni t = of("name=Kept\ncar_change=locked\nrace=city\nrace=rusty\n");
+    char why[160] = "";
+    CHECK(tournament_store_save("kept", &t, why, sizeof why));
+    TournamentProgress p = { .car = -1 };
+    p.done = 1, p.car = 0;   /* rx7 */
+    snprintf(p.track[0], sizeof p.track[0], "city");
+    CHECK(tournament_progress_save("kept", &p));
+    TournamentEntry e[TOURNAMENT_ENTRIES];
+    Edition without = edition_of("tournaments=kept\n", "nsx,supra,911,zr1,viper,512tr,diablo");
+    CHECK_EQ_INT(tournament_pick_entries(e, TOURNAMENT_ENTRIES, 1, &without), 0);
+    CHECK_EQ_INT(tournament_progress_load("kept").done, 1);
+    Edition with = edition_of("tournaments=kept\n", "rx7,nsx");
+    CHECK_EQ_INT(tournament_pick_entries(e, TOURNAMENT_ENTRIES, 1, &with), 1);
+    CHECK(tournament_store_delete("kept", why, sizeof why));
 }
 
 static void test_the_tracks(void)
@@ -301,6 +373,8 @@ int main(void)
     test_entering();
     test_the_cars();
     test_the_cards();
+    test_an_editions_tournaments();
+    test_a_locked_car_the_edition_lacks();
     snprintf(cmd, sizeof cmd, "rm -rf '%s'", base);
     if (system(cmd) != 0) fprintf(stderr, "could not remove %s\n", base);
     return TEST_REPORT();

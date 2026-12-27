@@ -24,6 +24,12 @@ int edition_id_ok(const char *id)
     return id != NULL && mod_ini_id_ok(id) && strcmp(id, "original") != 0;
 }
 
+const char *edition_original_class_id(int cls)
+{
+    static const char *const IDS[3] = { "original.a", "original.b", "original.c" };
+    return IDS[cls];
+}
+
 int edition_name_ok(const char *name, char *why, size_t why_cap)
 {
     const size_t n = strlen(name);
@@ -35,28 +41,36 @@ int edition_name_ok(const char *name, char *why, size_t why_cap)
     return 1;
 }
 
-/* the three lists: their key, their place in Edition, their limit */
+/* the lists: their key, their place in Edition, their limit */
 typedef struct {
     const char *key;
     int max;
 } List;
 
-enum { LIST_CARS, LIST_TRACKS, LIST_TWEAKS, LIST_COUNT, KEY_NAME = LIST_COUNT, KEY_COUNT };
+enum { LIST_CARS, LIST_TRACKS, LIST_TWEAKS, LIST_TOURNAMENTS, LIST_COUNT, KEY_NAME = LIST_COUNT, KEY_COUNT };
 
 static const List LISTS[LIST_COUNT] = {
     [LIST_CARS] = { "cars", EDITION_LIST_MAX },
     [LIST_TRACKS] = { "tracks", EDITION_TRACKS_MAX },
     [LIST_TWEAKS] = { "tweaks", EDITION_TWEAKS_MAX },
+    [LIST_TOURNAMENTS] = { "tournaments", EDITION_TOURNAMENTS_MAX },
 };
+
+static int listable(const char *id, int list)
+{
+    for (int cls = 0; list == LIST_TOURNAMENTS && cls < 3; cls++)
+        if (strcmp(id, edition_original_class_id(cls)) == 0) return 1;
+    return edition_id_ok(id);
+}
 
 static int *count_of(Edition *e, int list)
 {
-    return list == LIST_CARS ? &e->cars : list == LIST_TRACKS ? &e->tracks : &e->tweaks;
+    return list == LIST_CARS ? &e->cars : list == LIST_TRACKS ? &e->tracks : list == LIST_TWEAKS ? &e->tweaks : &e->tournaments;
 }
 
 static char (*ids_of(Edition *e, int list))[MOD_INI_ID_MAX + 1]
 {
-    return list == LIST_CARS ? e->car : list == LIST_TRACKS ? e->track : e->tweak;
+    return list == LIST_CARS ? e->car : list == LIST_TRACKS ? e->track : list == LIST_TWEAKS ? e->tweak : e->tournament;
 }
 
 /* `s` .. `e` without the spaces round it */
@@ -81,7 +95,7 @@ static int take_list(const char *s, const char *e, Edition *out, int list, char 
         if (n > 0) {
             char id[MOD_INI_ID_MAX + 1] = "";
             if (n <= MOD_INI_ID_MAX) memcpy(id, is, n), id[n] = '\0';
-            if (n > MOD_INI_ID_MAX || !edition_id_ok(id))
+            if (n > MOD_INI_ID_MAX || !listable(id, list))
                 return refuse(why, cap, "edition: %s: entry %d is not an id (a-z, 0-9 and '-', not first, up to %d; not \"original\")",
                               LISTS[list].key, entry, MOD_INI_ID_MAX);
             for (int k = 0; k < *count; k++)
@@ -108,6 +122,7 @@ static int take_line(const char *line, const char *end, Edition *out, int seen[K
         if (strlen(key) != klen || memcmp(key, ks, klen) != 0) continue;
         if (seen[k]) return refuse(why, cap, "edition: %s is given twice", key);
         seen[k] = 1;
+        if (k == LIST_TOURNAMENTS) out->has_tournaments = 1;
         if (k != KEY_NAME) return take_list(vs, ve, out, k, why, cap);
         char name[EDITION_NAME_MAX + 2] = "";   /* one more than a name: a longer one stays too long */
         const size_t n = vlen < sizeof name - 1 ? vlen : sizeof name - 1;
@@ -154,12 +169,13 @@ static int put(char *out, size_t cap, size_t *at, const char *text)
 int edition_format(const Edition *e, char *out, size_t cap)
 {
     if (cap == 0) return 0;
-    const int counts[LIST_COUNT] = { [LIST_CARS] = e->cars, [LIST_TRACKS] = e->tracks, [LIST_TWEAKS] = e->tweaks };
-    const char (*const ids[LIST_COUNT])[MOD_INI_ID_MAX + 1] = { [LIST_CARS] = e->car, [LIST_TRACKS] = e->track, [LIST_TWEAKS] = e->tweak };
+    const int counts[LIST_COUNT] = { [LIST_CARS] = e->cars, [LIST_TRACKS] = e->tracks, [LIST_TWEAKS] = e->tweaks, [LIST_TOURNAMENTS] = e->tournaments };
+    const char (*const ids[LIST_COUNT])[MOD_INI_ID_MAX + 1] = { [LIST_CARS] = e->car, [LIST_TRACKS] = e->track, [LIST_TWEAKS] = e->tweak,
+                                                          [LIST_TOURNAMENTS] = e->tournament };
     size_t at = 0;
     int ok = put(out, cap, &at, "name=") && put(out, cap, &at, e->name) && put(out, cap, &at, "\n");
     for (int list = 0; ok && list < LIST_COUNT; list++) {
-        if (counts[list] == 0) continue;
+        if (counts[list] == 0 && (list != LIST_TOURNAMENTS || !e->has_tournaments)) continue;
         ok = put(out, cap, &at, LISTS[list].key) && put(out, cap, &at, "=");
         for (int i = 0; ok && i < counts[list]; i++) ok = (i == 0 || put(out, cap, &at, ",")) && put(out, cap, &at, ids[list][i]);
         ok = ok && put(out, cap, &at, "\n");

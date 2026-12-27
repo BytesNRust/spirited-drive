@@ -20,8 +20,15 @@ typedef struct {
 int tournament_pick_class(int track);
 
 /* the entries with `edition` (NULL the standard game): the three classes when `original`, then every tournament that can be raced; how many,
- * at most `cap` */
+ * at most `cap`. An edition that names its tournaments (formats/edition_ini.h) has those alone: a class only in a stock edition
+ * (edition_rules.h), another when it can be raced, whether the edition is stock or not */
 int tournament_pick_entries(TournamentEntry *out, int cap, int original, const Edition *edition);
+
+/* why `edition` (NULL the standard game) offers no tournament, for the player; NULL when it does */
+const char *tournament_pick_closed_why(const Edition *edition);
+
+/* why `edition` cannot load a saved game of the original's tournament; NULL when it can */
+const char *tournament_pick_load_why(const Edition *edition);
 
 /* entry `at` of `n` one step `direction` (1 or -1), round */
 int tournament_pick_step(int n, int at, int direction);
