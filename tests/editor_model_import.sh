@@ -57,7 +57,7 @@ out=$(run --frames 40 "$kit" --steps "ui-click:step_Model,ui-rect:model_newer" 2
 touch "$kit/art-source/mesh/near.obj"
 
 # Wheels: the four tyre frames from one picture, on the car that is in the projects already; then the size alone
-tyre() { cksum < "$(ls "$kit"/model/near/bank/*_tyr1.png)"; }
+tyre() { cksum < "$(ls "$kit"/art-generated/model/near/bank/*_tyr1.png)"; }
 cp "$repo/tests/car_import/box_paint.png" "$work/m/w.png"
 wheels="ui-click:step_Model,ui-click:model_wheelset"
 was=$(tyre)

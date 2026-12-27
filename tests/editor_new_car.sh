@@ -17,7 +17,7 @@ for line in id=car-supra stem=CARSUPRA sound_from=supra type=car; do
     grep -qx "$line" "$ws/cars/car-supra/mod.ini" 2>/dev/null || fail "mod.ini lacks $line"
 done
 [ -f "$ws/cars/car-supra/specs/specs.tsv" ] && [ -f "$ws/cars/car-supra/specs/pdn.tsv" ] || fail "the kit has no specs"
-[ -d "$ws/cars/car-supra/model/near" ] || fail "the kit has no model"
+[ -d "$ws/cars/car-supra/art-generated/model/near" ] || fail "the kit has no model"
 [ -e "$ws/cars/car-supra.piece" ] || [ -e "$ws/cars/car-supra.making" ] && fail "New car left its scratch folders: $(ls "$ws/cars")"
 
 # the same name again: refused in words, nothing changed

@@ -328,7 +328,15 @@ static int copy_empty(const char *port, const char *name, const char *id, const 
         return refuse(why, cap, "the path is too long", out);
     ExchangeError err = { { 0 } };
     FileSet set = { 0 };
-    int ok = port[0] != '\0' && fsio_exists(from) && fsio_read_tree(from, &set, &err) && fsio_write_tree(out, &set, 0, &err);
+    int ok = port[0] != '\0' && fsio_exists(from) && fsio_read_tree(from, &set, &err);
+    FileSet car = { 0 };   /* all but model/: a zip extracted over an older Studio leaves it there, and it is no part of the car */
+    for (size_t i = 0; ok && i < set.count; ++i) {
+        if (strncmp(set.file[i].name, "model/", 6) == 0) continue;
+        ok = fileset_add_owned(&car, set.file[i].name, set.file[i].data, set.file[i].size);
+        if (ok) set.file[i].data = NULL;
+    }
+    ok = ok && fsio_write_tree(out, &car, 0, &err);
+    fileset_free(&car);
     fileset_free(&set);
     if (!ok) return refuse(why, cap, "the empty car is not found beside Studio: install Studio again", err.message);
     const char *const set_keys[][2] = { { "id", id }, { "name", name[0] != '\0' ? name : id }, { "stem", stem }, { "short_name", stem } };

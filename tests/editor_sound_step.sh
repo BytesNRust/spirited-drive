@@ -9,7 +9,7 @@ export HOME="$work/home" XDG_DATA_HOME="$work/home/.local/share"
 mkdir -p "$HOME/.Trash"
 trashed() { find "$HOME/.Trash" "$XDG_DATA_HOME/Trash/files" -type f -name "$1*" 2>/dev/null | while read -r f; do cmp -s "$f" "$2" && echo "$f"; done | grep -q .; }
 kit=$work/kit
-mkdir -p "$work/ws" "$kit/model/near/bank"
+mkdir -p "$work/ws" "$kit/art-generated/model/near/bank"
 printf 'id=own\nname=Own\nversion=1\ntype=car\nstem=MYCAR\nsound_from=911\n' >"$kit/mod.ini"
 studio() { TNFS_NO_SEND=1 "$editor" "$kit" --workspace "$work/ws" --user "$work/u" --window 1440x900 --frames 10 "$@" 2>&1; }
 

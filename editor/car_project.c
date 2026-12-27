@@ -108,6 +108,7 @@ static int is_kit_folder(const char *dir)
 {
     char model[CAR_PROJECT_PATH + 16];
     return has_card(dir) && ((join(model, sizeof model, dir, car_kit_path(CAR_KIT_SRC_MESH)) && is_dir(model)) ||
+                             (join(model, sizeof model, dir, car_kit_path(CAR_KIT_GEN_MODEL)) && is_dir(model)) ||
                              (join(model, sizeof model, dir, car_kit_path(CAR_KIT_MODEL)) && is_dir(model)));
 }
 

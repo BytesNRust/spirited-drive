@@ -16,7 +16,7 @@ studio() { runs=$((runs + 1)); "$editor" "$@" --user "$work/player$runs" >"$work
 studio --export-car P911 --into "$work/cars" --cd "$orig" --port-data "$data" --frames 1 || fail "Export original car: $(cat "$work/log")"
 cp -R "$work/cars/p911" "$work/kit" || fail "no copy of the export"
 python3 -c 'import shutil,sys; shutil.rmtree(sys.argv[1], ignore_errors=True)' "$work/kit/build"   # the export was opened once: its preview build is not part of the kit
-[ -f "$work/kit/mod.ini" ] && [ -d "$work/kit/model/near/bank" ] || { fail "no kit was made"; exit "$failures"; }
+[ -f "$work/kit/mod.ini" ] && [ -d "$work/kit/art-generated/model/near/bank" ] || { fail "no kit was made"; exit "$failures"; }
 sed 's/^stem=.*/stem=FLOW911/; s/^id=.*/id=flow911/' "$work/kit/mod.ini" > "$work/mod.ini.new" && mv "$work/mod.ini.new" "$work/kit/mod.ini"
 kit="$work/kit"
 python3 -c 'import sys,zlib,struct
@@ -60,17 +60,13 @@ python3 -c 'import os,sys; os.remove(sys.argv[1])' "$kit/art-generated/car_masks
 
 # 4a2. a texture painted in a colour the car's palette lacks: the Build takes the nearest one and says so; untouched textures say nothing
 grep -q "palette" "$work/log" && fail "Build of untouched textures speaks of the palette: $(cat "$work/log")"
-tex=$(ls "$kit"/model/near/bank/*_rsid.png 2>/dev/null | head -1)
-[ -n "$tex" ] || fail "the kit has no model/near/bank/*_rsid.png"
-cp "$tex" "$work/tex-before.png"
-python3 -c 'import sys,zlib,struct
-p=sys.argv[1]; w,h=struct.unpack(">II",open(p,"rb").read()[16:24])
-def ch(t,d): return struct.pack(">I",len(d))+t+d+struct.pack(">I",zlib.crc32(t+d))
-raw=b"".join(b"\0"+bytes((0,220,40))*w for _ in range(h))
-open(p,"wb").write(b"\x89PNG\r\n\x1a\n"+ch(b"IHDR",struct.pack(">IIBBBBB",w,h,8,2,0,0,0))+ch(b"IDAT",zlib.compress(raw))+ch(b"IEND",b""))' "$tex" || fail "the texture was not repainted"
+tex=$(ls "$kit"/art-source/textures/near/*_rsid.psd 2>/dev/null | head -1)
+[ -n "$tex" ] || fail "the kit has no art-source/textures/near/*_rsid.psd"
+cp "$tex" "$work/tex-before.psd"
+python3 -B "$(dirname "$0")/psd_paint.py" "$tex" 0 220 40 || fail "the texture was not repainted"
 studio "$kit" --build --frames 2 || fail "Build of a repainted kit: $(cat "$work/log")"
 grep -q "built the car: .*; [1-9][0-9]* pixels took the nearest colour of the car's palette" "$work/log" || fail "Build does not say its colours were changed: $(cat "$work/log")"
-cp "$work/tex-before.png" "$tex"
+cp "$work/tex-before.psd" "$tex"
 
 # 4a3. Build says it while the card is still the generic one `car new` writes, and not once the car has a picture of its own
 cp "$kit/card.png" "$work/card-own.png"

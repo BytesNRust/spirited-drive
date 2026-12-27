@@ -3,10 +3,10 @@
 # The pictures have different proportions, so the drawn height says which one a row shows: a.png 450x254 (80x45), b.png 200x120 (80x48).
 # usage: editor_photo_thumbs.sh EDITOR
 . "$(dirname "$0")/editor_headless_common.sh"
-mkdir -p "$work/kit/model/near/bank" "$work/kit/art-generated/car_masks" "$work/kit/photos"
+mkdir -p "$work/kit/art-generated/model/near/bank" "$work/kit/art-generated/car_masks" "$work/kit/photos"
 printf 'id=k1\nname=Kit One\nversion=1\ntype=car\nstem=K1\nsound_from=911\nphotos=a.png,b.png,gone.png\n' > "$work/kit/mod.ini"
 printf 'x' > "$work/kit/art-generated/car_masks/rsid_mask.png"
-printf 'x' > "$work/kit/model/near/bank/0010_rsid.png"
+printf 'x' > "$work/kit/art-generated/model/near/bank/0010_rsid.png"
 picture() {
     python3 -c "
 import struct, sys, zlib

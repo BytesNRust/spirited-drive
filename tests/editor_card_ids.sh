@@ -6,10 +6,10 @@
 # usage: editor_card_ids.sh EDITOR [sabotage]
 . "$(dirname "$0")/editor_headless_common.sh"
 mode=${2:-clean}
-mkdir -p "$work/kit/model/near/bank" "$work/kit/art-generated/car_masks" "$work/kit/photos"
+mkdir -p "$work/kit/art-generated/model/near/bank" "$work/kit/art-generated/car_masks" "$work/kit/photos"
 printf 'id=k1\nname=Kit One\nversion=1\ntype=car\nstem=K1\nsound_from=911\npaints=Red:c8102e,Blue:1040c0\nphotos=a.png,b.png\n' > "$work/kit/mod.ini"
 printf 'x' > "$work/kit/art-generated/car_masks/rsid_mask.png"
-printf 'x' > "$work/kit/model/near/bank/0010_rsid.png"
+printf 'x' > "$work/kit/art-generated/model/near/bank/0010_rsid.png"
 for name in a b; do
     python3 -c "
 import struct, sys, zlib

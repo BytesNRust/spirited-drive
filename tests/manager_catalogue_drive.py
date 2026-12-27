@@ -12,13 +12,13 @@ import http.server
 import os
 import re
 import shutil
-import struct
 import subprocess
 import sys
 import tempfile
 import threading
 import zipfile
-import zlib
+
+from psd_paint import paint
 
 ADDRESS = "https://github.com/BytesNRust/spirited-drive-catalogue/releases/download/"
 failures = []
@@ -48,17 +48,6 @@ def write(path, text):
 def set_keys(path, **values):
     kept = [l for l in read(path).splitlines() if l.split("=")[0].strip() not in values]
     write(path, "\n".join(kept + ["%s=%s" % v for v in values.items()]) + "\n")
-
-
-def repaint(path):
-    """the PNG at `path`, its size kept, in one grey"""
-    def chunk(kind, data):
-        return struct.pack(">I", len(data)) + kind + data + struct.pack(">I", zlib.crc32(kind + data))
-    with open(path, "rb") as f:
-        width, height = struct.unpack(">II", f.read()[16:24])
-    rows = (b"\0" + b"\x80" * 3 * width) * height
-    with open(path, "wb") as f:
-        f.write(b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", width, height, 8, 2, 0, 0, 0)) + chunk(b"IDAT", zlib.compress(rows)) + chunk(b"IEND", b""))
 
 
 def lines(out, head):
@@ -164,8 +153,8 @@ def main(manager, sign, indexer, game, editor, repo):
             with open(os.path.join(mod, "SIMDATA", "CARFAMS", "CARSUPRA.CFM"), "rb") as f:
                 return f.read()
         before = car_file()
-        bank = os.path.join(kit, "model", "near", "bank")
-        repaint(os.path.join(bank, sorted(n for n in os.listdir(bank) if n.endswith("_rsid.png"))[0]))
+        textures = os.path.join(kit, "art-source", "textures", "near")
+        paint(os.path.join(textures, sorted(n for n in os.listdir(textures) if n.endswith("_rsid.psd"))[0]), (128, 128, 128))
         set_keys(card, version="1.1")
         second = publish("1.1", True)
         if second is None:
