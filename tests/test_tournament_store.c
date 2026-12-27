@@ -1,5 +1,7 @@
 /* The tournaments the Manager keeps (game/sys/tournament_store.h), on a scratch player folder (TNFS_PREF_DIR): an id from the name, a save
  * of the whole file at once, Delete with its progress; the game's own are never written; a change of the tracks raced starts it again. */
+#include "formats/card_art.h"
+#include "formats/png.h"
 #include "game/sys/port_profile.h"
 #include "game/sys/tournament_file.h"
 #include "game/sys/tournament_progress.h"
@@ -88,6 +90,43 @@ static void test_refusals(void)
     CHECK(!exists("tournaments/empty.ini"));
 }
 
+/* a w x h one-colour PNG */
+static uint8_t *picture(uint32_t w, uint32_t h, size_t *size)
+{
+    static uint8_t rgba[CARD_ART_W * CARD_ART_H * 4];
+    memset(rgba, 0xff, sizeof rgba);
+    uint8_t *png = NULL;
+    CHECK(png_write_rgba(rgba, w, h, &png, size) == PNG_OK);
+    return png;
+}
+
+static void test_picture(void)
+{
+    const TournamentIni t = two_races("Art cup");
+    char why[128];
+    size_t size = 0, small_size = 0;
+    uint8_t *png = picture(CARD_ART_W, CARD_ART_H, &size), *small = picture(16, 16, &small_size);
+    CHECK(!tournament_store_save_art("art-cup", png, size, why, sizeof why));   /* no such tournament yet */
+    CHECK(!exists("tournaments/art-cup.png"));
+    CHECK(tournament_store_save("art-cup", &t, why, sizeof why));
+    CHECK(!tournament_store_save_art("art-cup", small, small_size, why, sizeof why));   /* not the card's size */
+    CHECK(why[0] != '\0');
+    CHECK(!tournament_store_save_art("art-cup", (const uint8_t *)"junk", 4, why, sizeof why));
+    CHECK(!tournament_store_save_art("original", png, size, why, sizeof why));
+    CHECK(!exists("tournaments/art-cup.png"));
+    CHECK(tournament_store_save_art("art-cup", png, size, why, sizeof why));
+    CHECK(exists("tournaments/art-cup.png"));
+    CHECK(!exists("tournaments/art-cup.png.new"));
+    CHECK(tournament_store_save_art("art-cup", png, size, why, sizeof why));   /* over the one there */
+    CHECK(tournament_store_remove_art("art-cup", why, sizeof why));
+    CHECK(!exists("tournaments/art-cup.png"));
+    CHECK(tournament_store_remove_art("art-cup", why, sizeof why));   /* none is not a failure */
+    CHECK(tournament_store_save_art("art-cup", png, size, why, sizeof why));
+    CHECK(tournament_store_delete("art-cup", why, sizeof why));
+    CHECK(!exists("tournaments/art-cup.png"));
+    free(png), free(small);
+}
+
 int main(void)
 {
     snprintf(base, sizeof base, "%s/tnfs_tournament_store_test_%d", getenv("TMPDIR") ? getenv("TMPDIR") : "/tmp", (int)getpid());
@@ -98,6 +137,7 @@ int main(void)
     test_ids_from_names();
     test_save_and_delete();
     test_refusals();
+    test_picture();
     char cmd[400];
     snprintf(cmd, sizeof cmd, "rm -rf '%s'", base);
     if (system(cmd) != 0) fprintf(stderr, "could not remove %s\n", base);

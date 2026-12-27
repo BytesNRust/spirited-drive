@@ -3,10 +3,12 @@
 # Spirited Drive Manager's Tournaments page, headless, on a scratch player folder: the game's own cannot be changed; Duplicate and New make
 # the player's; a race is added, moved and given its conditions, a car left out, the rules switched; Rename and Delete; a change the game
 # could not race is refused.
-# usage: manager_tournaments.sh <tnfs-launcher> <tnfs>
+# The card's picture: a PNG dropped on the page is cropped and saved, Cancel keeps none, Default takes it away; one of ours takes none.
+# usage: manager_tournaments.sh <tnfs-launcher> <tnfs> <source dir>
 set -eu
 manager=$1
 tnfs=$2
+source=$3
 work=$(mktemp -d "${TMPDIR:-/tmp}/tnfs_manager_tournaments.XXXXXX")
 trap 'rm -rf "${work:?}"' EXIT
 export SDL_VIDEO_DRIVER=dummy SDL_AUDIO_DRIVER=dummy TNFS_PREF_DIR="$work/player" TNFS_NO_SEND=1
@@ -47,4 +49,21 @@ open --click tourn0 --click tn_duplicate
 [ "$(ls "$dir"/*.ini | wc -l | tr -d ' ')" = 2 ] || fail "Duplicate of one of ours made no file"
 open --click tourn3 --click tn_delete --click delete_ok
 [ "$(ls "$dir"/*.ini | wc -l | tr -d ' ')" = 1 ] || fail "Delete did not"
+
+rm -rf "${dir:?}"
+picture="$work/photo.png"
+cp "$source/data/tournament_cards/midnight-cup.png" "$picture"
+open --click tn_new --click "drop:$picture" --click crop_cancel
+[ ! -f "$dir/tournament.png" ] || fail "Cancel saved a picture"
+open --click tourn3 --click "drop:$picture" --click crop_ok
+[ -f "$dir/tournament.png" ] || fail "the dropped picture was not saved"
+open --click tourn3 --click tn_default_picture
+[ ! -f "$dir/tournament.png" ] || fail "Default picture did not remove it"
+echo junk > "$work/junk.png"
+open --click tourn3 --click "drop:$work/junk.png"
+grep -q "^why: " "$work/out" || fail "a file that is no picture was not refused"
+open --click tourn0 --click "drop:$picture"
+grep -q "^why: " "$work/out" || fail "one of ours took a picture"
+open --click tourn0 --click tn_duplicate
+[ "$(ls "$dir"/*.png | wc -l | tr -d ' ')" = 1 ] || fail "the copy of one of ours has no picture"
 echo OK

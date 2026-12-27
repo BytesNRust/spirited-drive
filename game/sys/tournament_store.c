@@ -1,6 +1,8 @@
 /* port: see tournament_store.h. */
 #include "game/sys/tournament_store.h"
 
+#include "formats/card_art.h"
+#include "formats/png.h"
 #include "game/platform/platform.h"
 #include "game/sys/port_log.h"
 #include "game/sys/tournament_file.h"
@@ -87,6 +89,45 @@ int tournament_store_save(const char *id, const TournamentIni *t, char *why, siz
     return 1;
 }
 
+static void art_of(const char *id, const char *tail, char out[REL_MAX])
+{
+    snprintf(out, REL_MAX, "tournaments/%s.png%s", id, tail);
+}
+
+/* 1 when the game would show it as the card (formats/card_art.h) */
+static int card_picture(const uint8_t *png, size_t size)
+{
+    PngImage img;
+    if (size > CARD_ART_MAX || png_read(png, size, &img) != PNG_OK) return 0;
+    const int fits = img.width == CARD_ART_W && img.height == CARD_ART_H;
+    png_free(img.pixels);
+    return fits;
+}
+
+int tournament_store_save_art(const char *id, const uint8_t *png, size_t size, char *why, size_t why_cap)
+{
+    char rel[REL_MAX], fresh[REL_MAX], ini[REL_MAX];
+    if (!players(id)) return refuse(why, why_cap, "That tournament cannot be changed");
+    rel_of(id, "", ini);
+    if (!platform_user_exists(ini)) return refuse(why, why_cap, "There is no such tournament");
+    if (!card_picture(png, size)) return refuse(why, why_cap, "That picture cannot be used as a card");
+    art_of(id, "", rel), art_of(id, ".new", fresh);
+    if (!platform_user_write_file_at(fresh, png, size) || (platform_user_exists(rel) && !platform_user_remove_tree(rel))
+        || !platform_user_rename(fresh, rel))
+        return refuse(why, why_cap, "The picture could not be saved");
+    port_log("tournament_store: picture of %s saved\n", id);
+    return 1;
+}
+
+int tournament_store_remove_art(const char *id, char *why, size_t why_cap)
+{
+    char rel[REL_MAX];
+    if (!players(id)) return refuse(why, why_cap, "That tournament cannot be changed");
+    art_of(id, "", rel);
+    if (platform_user_exists(rel) && !platform_user_remove_tree(rel)) return refuse(why, why_cap, "The picture could not be removed");
+    return 1;
+}
+
 int tournament_store_delete(const char *id, char *why, size_t why_cap)
 {
     char rel[REL_MAX];
@@ -97,6 +138,7 @@ int tournament_store_delete(const char *id, char *why, size_t why_cap)
     snprintf(progress, sizeof progress, "tournaments/progress/%s.ini", id);
     if (!platform_user_remove_tree(rel)) return refuse(why, why_cap, "The tournament could not be deleted");
     if (platform_user_exists(progress) && !platform_user_remove_tree(progress)) port_log("tournament_store: %s stays\n", progress);
+    if (!tournament_store_remove_art(id, NULL, 0)) port_log("tournament_store: the picture of %s stays\n", id);
     port_log("tournament_store: deleted %s\n", id);
     return 1;
 }

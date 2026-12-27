@@ -1,6 +1,8 @@
 /* The Manager's Tournaments page without its drawing (launcher/tournaments_model.h), on a scratch player folder (TNFS_PREF_DIR): the
  * game's own are listed and locked; New, Duplicate, Rename and Delete; cars, races and their conditions saved at once; what the game
  * could not race is refused and nothing changes. */
+#include "formats/card_art.h"
+#include "formats/png.h"
 #include "formats/stock_content.h"
 #include "game/sys/port_profile.h"
 #include "game/sys/tournament_file.h"
@@ -113,6 +115,49 @@ static void test_cars_races_and_rules(void)
     CHECK_EQ_INT(saved().races, 1);
 }
 
+/* the shown tournament's picture: its size, and *colour its first texel's red; 0 when it has none */
+static size_t picture_of(int *colour)
+{
+    size_t size = 0;
+    uint8_t *const png = tournaments_model_picture(&m, &size);
+    PngImage img;
+    if (png == NULL) return 0;
+    CHECK(png_read(png, size, &img) == PNG_OK && img.width == CARD_ART_W && img.height == CARD_ART_H && !img.indexed);
+    if (colour != NULL) *colour = img.pixels[0];
+    png_free(img.pixels);
+    free(png);
+    return size;
+}
+
+static void test_picture(void)
+{
+    static uint8_t rgba[CARD_ART_W * CARD_ART_H * 4];
+    int colour = 0;
+    memset(rgba, 200, sizeof rgba);
+    tournaments_model_select(&m, 0);   /* one of ours: its shipped picture, never changed */
+    CHECK(picture_of(NULL) > 0);
+    CHECK_EQ_INT(tournaments_model_has_picture(&m), 0);
+    CHECK_EQ_INT(tournaments_model_set_picture(&m, rgba), 0);
+    CHECK_EQ_INT(tournaments_model_default_picture(&m), 0);
+    CHECK(m.why[0] != '\0');
+    CHECK_EQ_INT(tournaments_model_duplicate(&m), 1);   /* the copy starts with that picture */
+    CHECK_EQ_INT(tournaments_model_has_picture(&m), 1);
+    CHECK(picture_of(NULL) > 0);
+    const int before = m.revision;
+    CHECK_EQ_INT(tournaments_model_set_picture(&m, rgba), 1);
+    CHECK(m.revision > before);
+    CHECK(picture_of(&colour) > 0);
+    CHECK_EQ_INT(colour, 200);
+    CHECK_EQ_INT(tournaments_model_duplicate(&m), 1);   /* and a copy of the player's */
+    colour = 0;
+    CHECK(picture_of(&colour) > 0);
+    CHECK_EQ_INT(colour, 200);
+    CHECK_EQ_INT(tournaments_model_default_picture(&m), 1);
+    CHECK_EQ_INT(tournaments_model_has_picture(&m), 0);
+    CHECK(picture_of(NULL) == 0);
+    CHECK_EQ_INT(tournaments_model_delete(&m), 1);
+}
+
 int main(void)
 {
     snprintf(base, sizeof base, "%s/tnfs_tournaments_model_test_%d", getenv("TMPDIR") ? getenv("TMPDIR") : "/tmp", (int)getpid());
@@ -123,6 +168,7 @@ int main(void)
     test_ours_are_listed_and_locked();
     test_new_duplicate_rename_delete();
     test_cars_races_and_rules();
+    test_picture();
     char cmd[400];
     snprintf(cmd, sizeof cmd, "rm -rf '%s'", base);
     if (system(cmd) != 0) fprintf(stderr, "could not remove %s\n", base);
