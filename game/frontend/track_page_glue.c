@@ -20,6 +20,7 @@
 #include "game/frontend/gallery_layout.h"
 #include "game/frontend/menu_audio.h"
 #include "game/frontend/text_wrap.h"
+#include "game/frontend/ui_kit.h"
 #include "game/platform/platform.h"
 #include "game/race/weather.h"
 #include "game/sys/edition_file.h"
@@ -226,14 +227,15 @@ static void title(const TrackPiece *t)
 static const char *const TIME_NAME[4] = { "Midday", "Morning", "Evening", "Night" };   /* LIGHT_TIME_DAY, DAWN, DUSK, NIGHT */
 static const char *const WEATHER_NAME[WEATHER_COUNT] = { "Clear", "Fog", "Rain", "Storm" };
 
+static void row_select(void *ctx, int style) { (void)ctx; text_select(style); }
+static void row_words(void *ctx, const char *text, int x, int y) { (void)ctx; text_draw_smooth(text, x, y, 1, 1); }
+static const UiRowOps ROW_OPS = { NULL, row_select, row_words };
+
 /* a row of the left: its label, and its value where `value_x` says; lit when it is the item */
 static void row_text(const Page *p, int item, const char *label, const char *value, int value_x)
 {
     const int y = track_page_row_y(&p->page, item);
-    if (y < 0) return;
-    text_select(p->page.item == item ? TEXT_YELLOW : TEXT_CREAM);   /* the CD's rows: cream, the one lit yellow */
-    text_draw_smooth(label, ROW_LABEL_X, y, 1, 1);
-    text_draw_smooth(value, value_x, y, 1, 1);
+    if (y >= 0) ui_label_value_row(&ROW_OPS, label, value, ROW_LABEL_X, value_x, y, p->page.item == item);
 }
 
 static void rows(const Page *p)
@@ -249,11 +251,11 @@ static void rows(const Page *p)
     char said[MOD_INI_FIGURE_MAX + 1];
     if (text_small_words(p->piece->length, said, sizeof said) > 0) {   /* the CD's page's Track length row, its figure as the author wrote it */
         if (!words_cut) {
+            ui_label_value_row(&ROW_OPS, "Track length", said, ROW_LABEL_X, LENGTH_VALUE_X, LENGTH_Y, 0);
+        } else {   /* the label is the bank's (words_draw) */
             text_select(TEXT_CREAM);
-            text_draw_smooth("Track length", ROW_LABEL_X, LENGTH_Y, 1, 1);
+            text_draw_smooth(said, LENGTH_VALUE_X, LENGTH_Y, 1, 1);
         }
-        text_select(TEXT_CREAM);
-        text_draw_smooth(said, LENGTH_VALUE_X, LENGTH_Y, 1, 1);
     }
 }
 
