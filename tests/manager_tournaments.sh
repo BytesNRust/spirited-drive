@@ -62,6 +62,10 @@ open --click tourn3 --click tn_default_picture
 echo junk > "$work/junk.png"
 open --click tourn3 --click "drop:$work/junk.png"
 grep -q "^why: " "$work/out" || fail "a file that is no picture was not refused"
+rm -f "${dir:?}/tournament.png"
+open --click tourn3 --click "drop:$picture" --click "drop:$work/junk.png" --click crop_ok
+[ -f "$dir/tournament.png" ] || fail "a file that is no picture, dropped on the crop, lost the picture being cropped"
+rm -f "${dir:?}/tournament.png"
 open --click tourn0 --click "drop:$picture"
 grep -q "^why: " "$work/out" || fail "one of ours took a picture"
 open --click tourn0 --click tn_duplicate

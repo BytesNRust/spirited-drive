@@ -253,8 +253,10 @@ void card(TournamentsModel *m)
 {
     static SDL_Texture *texture;
     static int revision = -1, selected = -1;
+    static bool has_picture;   /* read with the texture: it is a file */
     if (revision != m->revision || selected != m->selected) {
         revision = m->revision, selected = m->selected;
+        has_picture = tournaments_model_has_picture(m) != 0;
         size_t size = 0;
         uint8_t *const bytes = tournaments_model_picture(m, &size);
         PngImage img;
@@ -277,7 +279,7 @@ void card(TournamentsModel *m)
     const bool own = !m->list[m->selected].ours && m->tournament.races > 0;
     if (button("Change picture...", "tn_change_picture", own)) m->pick_asked = 1;
     ImGui::SameLine();
-    if (button("Default picture", "tn_default_picture", own && tournaments_model_has_picture(m))) tournaments_model_default_picture(m);
+    if (button("Default picture", "tn_default_picture", own && has_picture)) tournaments_model_default_picture(m);
 }
 
 /* a picture picked or dropped: the part of it the card takes is chosen by dragging it and by the zoom */
@@ -296,10 +298,13 @@ void crop(TournamentsModel *m)
         else {
             size_t size = 0;
             void *const bytes = SDL_LoadFile(m->picture, &size);
-            png_free(src.pixels);
-            src.pixels = nullptr;
-            if (bytes == nullptr || size > FILE_MOST || png_read(static_cast<const uint8_t *>(bytes), size, &src) != PNG_OK)
+            PngImage read;   /* the one being cropped stays when this one cannot be read */
+            if (bytes == nullptr || size > FILE_MOST || png_read(static_cast<const uint8_t *>(bytes), size, &read) != PNG_OK)
                 why = "That picture cannot be read (a PNG of at most 2048 x 2048)";
+            else {
+                png_free(src.pixels);
+                src = read;
+            }
             SDL_free(bytes);
         }
         m->picture[0] = '\0';
