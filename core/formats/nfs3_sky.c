@@ -109,6 +109,39 @@ void nfs3_hrz_land(const char *text, size_t size, int *land_top, int *land_end, 
     }
 }
 
+int nfs2_hrz_sky(const char *text, size_t size, uint8_t sky[3], uint8_t ground[3], int *land_top, int *land_end)
+{
+    const char *const end = text + size;
+    const char *const above = after(text, end, "flat shaded sky area"), *const below = after(text, end, "horizon base area");
+    int radius, base, height, percent, high[3], low[3];
+    if (above == NULL || below == NULL || numbers(above, end, high, 3) == NULL || numbers(below, end, low, 3) == NULL || !said(text, end, "radius of the horizon", &radius) ||
+        radius <= 0 || !said(text, end, "base of the flat shaded area", &base) || !said(text, end, "Height of the horizon", &height) ||
+        !said(text, end, "pixmap base", &percent))
+        return 0;
+    for (int c = 0; c < 3; ++c) sky[c] = (uint8_t)high[c], ground[c] = (uint8_t)low[c];
+    const int bottom = row_of(base + height * percent / 100, radius) + 1;
+    *land_top = row_of(base + height, radius), *land_end = bottom < NFS3_SKY_HEIGHT ? bottom : NFS3_SKY_HEIGHT;
+    return *land_end > *land_top;
+}
+
+uint8_t *nfs2_sky(const uint8_t *const *pieces, int width, int height, const uint8_t sky[3], const uint8_t ground[3], int land_top, int land_end)
+{
+    uint8_t *const out = malloc((size_t)4 * NFS3_SKY_WIDTH * NFS3_SKY_HEIGHT);
+    for (int y = 0; out != NULL && y < NFS3_SKY_HEIGHT; ++y) {
+        const uint8_t *const flat = y < land_end ? sky : ground;
+        const int py = pieces != NULL && y >= land_top && y < land_end ? (y - land_top) * height / (land_end - land_top) : -1;
+        for (int x = 0; x < NFS3_SKY_WIDTH; ++x) {
+            uint8_t *const at = out + 4 * ((size_t)y * NFS3_SKY_WIDTH + (size_t)x);
+            if (py >= 0)
+                memcpy(at, pieces[x / PIECE_WIDTH] + 4 * (size_t)(py * width + x % PIECE_WIDTH * width / PIECE_WIDTH), 3);
+            else
+                memcpy(at, flat, 3);
+            at[3] = 255;
+        }
+    }
+    return out;
+}
+
 /* past `key`; NULL when the text has none */
 static const char *past(const char *at, const char *end, const char *key)
 {

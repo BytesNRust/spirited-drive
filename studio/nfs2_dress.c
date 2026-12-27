@@ -30,9 +30,8 @@ enum {
     BILLBOARDS_MOST = 24, BILLBOARD_SIDE = 64, TREE_SIDE = 128,
     LINES = 10, KERB_MARK = LINES + 1, PAINTED_MOST = 512, LAID_WIDTH = 128, LAID_HEIGHT = 256, REPEATS_MOST = 8, SAME_TONE = 24,   /* NFS III's lane marks "lin0".."lin9"; the ground's pictures made with them */
     LINE_PICTURE = 0x7d,   /* 32 bits a pixel: blue, green, red, alpha */
-    /* the sky: the .QFS's first pictures are the horizon, half a turn from left to right */
-    SKY_PIECES = 8, SKY_PIECE_WIDTH = 128, SKY_WIDTH = SKY_PIECES * SKY_PIECE_WIDTH, SKY_HEIGHT = 256,
-    SKY_FADE = 32   /* its top rows run into one colour: the game fills the sky above with the first pixel's */
+    /* the track's own horizon, half a turn from left to right */
+    SKY_WIDTH = NFS3_SKY_WIDTH, SKY_HEIGHT = NFS3_SKY_HEIGHT,
 };
 
 #define PI 3.14159265358979323846
@@ -611,37 +610,29 @@ static int donor_horizon(const uint8_t *fam, size_t size, FamPicture *out, int16
     return 1;
 }
 
-/* the top rows run from the first row's mean colour into the picture */
-static void fade_top(uint8_t *sky)
+/* NFS II's sky (formats/nfs3_sky.h): its .QFS's first pictures, where its .HRZ puts them, over the .HRZ's colours; NULL when the disc lacks either: the donor's sky stays */
+static uint8_t *own_sky(const Nfs2Pictures *art, const char *disc, int number)
 {
-    unsigned mean[3] = { 0 };
-    for (size_t x = 0; x < SKY_WIDTH; ++x)
-        for (int c = 0; c < 3; ++c) mean[c] += sky[4 * x + c];
-    for (unsigned y = 0; y < SKY_FADE; ++y)
-        for (size_t x = 0; x < SKY_WIDTH; ++x)
-            for (int c = 0; c < 3; ++c) {
-                uint8_t *const p = sky + 4 * ((size_t)y * SKY_WIDTH + x) + c;
-                *p = (uint8_t)((mean[c] / SKY_WIDTH * (SKY_FADE - y) + *p * y) / SKY_FADE);
-            }
-}
-
-/* NFS II's horizon pictures side by side; NULL when the .QFS does not start with them (NFS III's): the donor's sky stays */
-static uint8_t *own_sky(const Nfs2Pictures *art)
-{
-    uint8_t *sky = malloc((size_t)4 * SKY_WIDTH * SKY_HEIGHT);
-    for (unsigned k = 0; sky != NULL && k < SKY_PIECES; ++k) {
-        uint32_t width = 0, height = 0;
-        uint8_t *piece = NULL;
-        ExchangeError none = {{0}};
-        if (nfs2_picture(art, k, &width, &height, &piece, &none) && width == SKY_PIECE_WIDTH && height == SKY_HEIGHT) {
-            for (uint32_t y = 0; y < height; ++y)
-                memcpy(sky + 4 * ((size_t)y * SKY_WIDTH + k * SKY_PIECE_WIDTH), piece + 4 * (size_t)y * width, 4 * (size_t)width);
-        } else {
-            free(sky), sky = NULL;
-        }
-        free(piece);
+    char rel[64];
+    snprintf(rel, sizeof rel, "GAMEDATA/TRACKS/PC/TR%02d.HRZ", number);
+    size_t size = 0;
+    ExchangeError none = {{0}};
+    uint8_t *hrz = nfs3_disc_read(disc, rel, &size, &none), *pieces[NFS3_SKY_PIECES] = { 0 }, above[3], below[3], *sky = NULL;
+    int land_top = 0, land_end = 0;
+    uint32_t width = 0, height = 0;
+    int ok = hrz != NULL && nfs2_hrz_sky((const char *)hrz, size, above, below, &land_top, &land_end);
+    for (unsigned k = 0; ok && k < NFS3_SKY_PIECES; ++k) {
+        uint32_t wide = 0, high = 0;
+        ok = nfs2_picture(art, k, &wide, &high, &pieces[k], &none) && (k == 0 || (wide == width && high == height));
+        width = wide, height = high;
     }
-    if (sky != NULL) fade_top(sky);
+    if (ok) {
+        const int land = width > 2;   /* the pictures of a track without a panorama are dots */
+        sky = nfs2_sky(land ? (const uint8_t *const *)pieces : NULL, (int)width, (int)height, above, below, land_top, land_end);
+        if (sky != NULL) nfs3_sky_edges(sky, above, NFS3_SKY_HEIGHT);
+    }
+    for (int k = 0; k < NFS3_SKY_PIECES; ++k) free(pieces[k]);
+    free(hrz);
     return sky;
 }
 
@@ -832,7 +823,7 @@ Nfs2Dress *nfs2_dress_new(const char *disc, int number, const Nfs3Frd *quads, co
     }
     free(col);
     free(qfs);
-    if (ok) d->sky = own_sky(&d->art);
+    if (ok) d->sky = own_sky(&d->art, disc, number);
     if (!ok) nfs2_dress_free(d), d = NULL;
     return d;
 }

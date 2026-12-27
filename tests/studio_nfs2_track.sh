@@ -44,6 +44,12 @@ for fam in "$piece"/SIMDATA/*TRACKFM/S0021_001.FAM; do
     "$maker" --sky "$fam" || fail "the horizon is not the disc's in $fam"
 done
 [ "$(ring_type "$piece/SIMDATA/MISC/S0021INFO")" = 2 ] || fail "the piece's ring type is '$(ring_type "$piece/SIMDATA/MISC/S0021INFO")'"
+# other tracks of the disc have their panorama in pictures of other sizes
+mkdir "$work/small" && cp -R "$disc/." "$work/small" && "$maker" --small-sky "$work/small" || fail "the disc with the small sky"
+"$studio" nfs2 track "$work/small" TR02 "$work/smallpiece" --data "$orig" >"$work/log" 2>&1 || fail "the small sky: $(cat "$work/log")"
+for fam in "$work/smallpiece/piece"/SIMDATA/*TRACKFM/S0021_001.FAM; do
+    "$maker" --sky "$fam" || fail "the horizon of small pictures is not the disc's in $fam"
+done
 "$studio" validate "$piece" >"$work/log" 2>&1 || fail "it does not validate: $(cat "$work/log")"
 grep -q '^error' "$work/log" && fail "validate reported errors: $(cat "$work/log")"
 "$studio" nfs2 track "$disc" TR02 "$proj" --data "$orig" >/dev/null 2>"$work/log" && fail "a second run overwrote the piece"
