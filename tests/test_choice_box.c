@@ -49,11 +49,11 @@ static const YesNoOps OPS = { &DRAW, word, boxed, nothing, poll_pointer, nothing
 
 static int choice(int start, const int32_t *keys)
 {
-    static const char *const LABEL[2] = { "Continue", "Restart" };
+    static const char *const LABEL[2] = { "Continue", "Start again" };
     const MessageBannerInputs in = { 0 };
     DialogPointer p = { 0 };
     script = keys, words[0] = '\0', left_edge = 640, right_edge = 0;
-    return choice_box("Race 3 of 5", LABEL, start, &p, &in, &OPS);
+    return choice_box("Tournament in progress: race 2 of 3", LABEL, start, &p, &in, &OPS);
 }
 
 static int yes_no(int german, const int32_t *keys)
@@ -69,7 +69,7 @@ int main(void)
     static const int32_t enter[] = { 0, 0, KEY_ENTER }, escape[] = { 0, 0, KEY_ESCAPE }, left[] = { 0, 0, KEY_LEFT, 0, KEY_ENTER };
     static const int32_t right[] = { 0, 0, KEY_RIGHT, 0, KEY_ENTER }, n_then[] = { 0, 0, KEY_N, 0, KEY_ENTER }, y[] = { 0, 0, KEY_Y }, n[] = { 0, 0, KEY_N };
     CHECK_EQ_INT(choice(0, enter), 0);
-    CHECK(strstr(words, "Continue ") != NULL && strstr(words, "Restart ") != NULL && strstr(words, "Yes") == NULL);
+    CHECK(strstr(words, "Continue ") != NULL && strstr(words, "Start again ") != NULL && strstr(words, "Yes") == NULL);
     CHECK_EQ_INT(choice(1, enter), 1);
     CHECK_EQ_INT(choice(0, right), 1);
     CHECK_EQ_INT(choice(1, left), 0);

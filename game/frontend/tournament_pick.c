@@ -128,7 +128,6 @@ void tournament_cards_open(TournamentCards *c, const Edition *edition, int track
 
 void tournament_cards_step(TournamentCards *c, int direction)
 {
-    c->entered[0] = '\0';
     show(c, tournament_pick_step(c->n, c->at, direction));
 }
 
@@ -158,9 +157,9 @@ int tournament_cards_enter(TournamentCards *c, TournamentCardsAsk ask, void *ctx
         if (ask(ctx, "Tournament finished\nStart it again ?", "Yes", "No", 1) != 0) return 0;
         restart = 1;
     } else if (in_progress(c) && strcmp(c->entered, id) != 0) {
-        char race[TOURNAMENT_MARK_MAX];
-        race_words(c, race);
-        const int answer = ask(ctx, race, "Continue", "Restart", 0);
+        char title[64];
+        snprintf(title, sizeof title, "Tournament in progress: race %d of %d", c->progress.done + 1, c->ini.races);
+        const int answer = ask(ctx, title, "Continue", "Start again", 0);
         if (answer < 0) return 0;
         restart = answer == 1;
     }

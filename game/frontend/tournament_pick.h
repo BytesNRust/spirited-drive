@@ -66,15 +66,15 @@ struct TournamentCards {
         char id[MOD_INI_ID_MAX + 1];
         int set, track, time, weather;
     } chosen;   /* tournament_cards_choose's, for one race of one tournament; kept while the game runs */
-    char entered[MOD_INI_ID_MAX + 1];   /* the tournament whose race was entered since its card was come to: it asks nothing more */
+    char entered[MOD_INI_ID_MAX + 1];   /* the tournament whose race was last entered since the game started: it asks nothing more */
 };
 
 /* the cards read again (a zeroed struct the first time): the entry shown before stays when it is still there, else the class of `track` */
 void tournament_cards_open(TournamentCards *c, const Edition *edition, int track);
 /* a question with two answers, `start` (0 left, 1 right) the one lit first: 0 the left one, 1 the right one, -1 left alone (Escape) */
 typedef int (*TournamentCardsAsk)(void *ctx, const char *title, const char *left, const char *right, int start);
-/* RACE on the card: 1 the race goes on, 0 the player stays on the card. A tournament of the port's in progress asks, once each time its card is
- * come to, whether to continue or to restart; one that is over asks before it starts again. Started again, it is saved (its best place kept) */
+/* RACE on the card: 1 the race goes on, 0 the player stays on the card. A tournament of the port's in progress asks, once until another
+ * tournament's race is entered, whether to continue or to start again; one that is over asks before it starts again. Started again, it is saved (its best place kept) */
 int tournament_cards_enter(TournamentCards *c, TournamentCardsAsk ask, void *ctx);
 /* the card's foot: "Best: 1st", the best final place ever, and "Race 3 of 5" for one in progress; "" where there is nothing to say */
 void tournament_cards_marks(const TournamentCards *c, char best[TOURNAMENT_MARK_MAX], char race[TOURNAMENT_MARK_MAX]);
