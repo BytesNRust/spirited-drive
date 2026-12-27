@@ -1,6 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /* port: the game's cockpit files (<stem>DH.fsh and .fmm, game/race/cockpit_load.c) made of another game's dashboard art and of a CD car's
- * dashboard, the donor: what the art does not have (the radar's lights, the lights' places; the gear lever when asked for) is the donor's. */
+ * dashboard, the donor: what the art does not have (the radar's lights, the lights' places; the gear lever when asked for) is the donor's.
+ * With no donor the files hold nothing of the CD's. */
 #ifndef TNFS_COCKPIT_MAKE_H
 #define TNFS_COCKPIT_MAKE_H
 
@@ -64,7 +65,7 @@ typedef struct {
     size_t fsh_size, fmm_size;
 } CockpitFiles;
 
-/* `donor` is the CD car's DH bank. 1; 0 with `err`. */
+/* `donor` is the CD car's DH bank, or NULL for none: the places and the lights' pictures are then our own, the mirror framed. 1; 0 with `err`. */
 int cockpit_make(const CockpitMake *in, const uint8_t *donor, size_t donor_size, CockpitFiles *out, ExchangeError *err);
 void cockpit_files_free(CockpitFiles *c);
 

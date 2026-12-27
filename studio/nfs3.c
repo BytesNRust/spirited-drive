@@ -43,7 +43,7 @@ enum {
     "usage: tnfs-studio nfs3 list DISC | tnfs-studio nfs3 import DISC COD PIECE [--donor CAR] [--id ID] [--name NAME] " \
     "[--wheel-size PERCENT] [--interior keep|discard] [--glass #RRGGBB|texture] [--glass-png FILE] " \
     "[--data DIR] [--port-data DIR] [--force] | " \
-    "tnfs-studio nfs3 dash DISC COD PIECE [--dials SPEED,RPM] [--data DIR] [--art DIR] [--force] | " \
+    "tnfs-studio nfs3 dash DISC COD PIECE [--dials SPEED,RPM] [--art DIR] [--force] | " \
     "tnfs-studio nfs3 track DISC TRKnnn|NAME PIECE [--donor SLOT] [--id ID] [--name NAME] [--data DIR] [--force]"
 
 typedef struct {
@@ -607,7 +607,8 @@ static int import(int argc, char **argv, ExchangeError *err)
 
 static int make_cockpit(void *ctx, const uint8_t *donor, size_t size, int kmh, CockpitFiles *out, ExchangeError *err)
 {
-    return nfs3_cockpit(ctx, donor, size, kmh, out, err);
+    (void)donor, (void)size;   /* a disc's dashboard stands alone: nothing of the CD's goes into it */
+    return nfs3_cockpit(ctx, kmh, out, err);
 }
 
 /* High Stakes' painted dials, read off each car's dashboard art against its needles: the disc only says how far a needle turns. Speed in the unit painted,
@@ -744,14 +745,14 @@ static int art_keeps_behind_mirror(const char *art, const char *stem, ExchangeEr
     return ok;
 }
 
-/* `nfs3 dash`: the piece's own cockpit, the car's dashboard with what it lacks taken from the piece's dash_from's */
+/* `nfs3 dash`: the piece's own cockpit, the car's dashboard alone (cockpit_make.h's own places); --data is taken, as import passes it, and not read */
 static int dash_command(int argc, char **argv, ExchangeError *err)
 {
-    const char *path = NULL, *code = NULL, *piece = NULL, *data = "original", *art = NULL;
+    const char *path = NULL, *code = NULL, *piece = NULL, *art = NULL;
     int force = 0;
     HsDials dials = { 0 };
     for (int i = 2; i < argc; ++i) {
-        if (strcmp(argv[i], "--data") == 0 && i + 1 < argc) data = argv[++i];
+        if (strcmp(argv[i], "--data") == 0 && i + 1 < argc) ++i;
         else if (strcmp(argv[i], "--dials") == 0 && i + 1 < argc) {
             if (!dials_of(argv[++i], &dials)) return exchange_fail(err, "--dials takes SPEED,RPM, as 180,8000 or 260kmh,8000, not '%s'", argv[i]), 0;
         }
@@ -768,7 +769,7 @@ static int dash_command(int argc, char **argv, ExchangeError *err)
     const char *radar = NULL;
     if (!read_dash(path, code, dials, &dash, &radar, err)) return 0;
     char stem[64] = "";
-    int ok = piece_dash_write(piece, data, force, make_cockpit, &dash, stem, sizeof stem, err);
+    int ok = piece_dash_write(piece, NULL, force, make_cockpit, &dash, stem, sizeof stem, err);
     ok = ok && (radar == NULL || disc_card_set(piece, "radar_detector", radar, err));
     if (ok && dash.figures.w > 0) {
         char at[32];

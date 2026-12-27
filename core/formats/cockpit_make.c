@@ -55,6 +55,41 @@ static void put32(uint8_t *p, uint32_t v)
     for (int i = 0; i < 4; i++) p[i] = (uint8_t)(v >> (8 * i));
 }
 
+static void places_record(uint8_t *rec, const int (*at)[2], int count)
+{
+    memset(rec, 0, 8);
+    rec[0] = POINTS, rec[4] = (uint8_t)count;
+    for (int i = 0; i < count; i++) put32(rec + 8 + 8 * i, (uint32_t)at[i][0]), put32(rec + 12 + 8 * i, (uint32_t)at[i][1]);
+}
+
+static void own_shape(Donor *d, const char *name, int w, int h, int x, int y, const uint8_t *data, const uint8_t *tail, size_t tail_len)
+{
+    ShpiDescEntry *e = &d->entries[d->count++];
+    memcpy(e->name, name, 4);
+    e->type = 0x7b, e->width = (uint16_t)w, e->height = (uint16_t)h, e->misc[2] = (int16_t)x, e->misc[3] = (int16_t)y;
+    e->data = data, e->tail = tail, e->tail_len = tail_len;
+}
+
+/* no CD car under the dashboard: our own places (the mirror top right, the gear gate low right, the lights' row, never seen with our detector on
+ * the visor) and our own lights, flat rectangles */
+static void own_donor(Donor *d)
+{
+    static const int DASH_AT[10][2] = { { 528, 64 }, { 628, 108 }, { 280, 64 }, { 240, 64 }, { 248, 64 }, { 256, 64 }, { 264, 64 }, { 272, 64 },
+                                        { 290, 70 }, { 250, 70 } };
+    static const int GATE_AT[9][2] = { { 100, 85 }, { 60, 55 }, { 20, 25 }, { 20, 85 }, { 60, 25 }, { 60, 85 }, { 100, 25 }, { 100, 85 }, { 60, 55 } };
+    static uint8_t dash_rec[8 + 8 * 10], gate_rec[8 + 8 * 9], dark[40], lit[40];
+    places_record(dash_rec, DASH_AT, 10), places_record(gate_rec, GATE_AT, 9);
+    memset(lit, 1, sizeof lit);
+    d->palette[0] = d->palette[1] = d->palette[2] = 6, d->palette[3] = 63;   /* dark, lit red */
+    own_shape(d, "dash", SCREEN_W, SCREEN_H, 0, 0, NULL, dash_rec, sizeof dash_rec);
+    own_shape(d, "gate", 120, 110, 500, 350, NULL, gate_rec, sizeof gate_rec);
+    own_shape(d, "gbak", 120, 110, 500, 350, NULL, NULL, 0);
+    own_shape(d, "smlt", 6, 4, 240, 64, lit, NULL, 0);
+    own_shape(d, "smdk", 6, 4, 240, 64, dark, NULL, 0);
+    own_shape(d, "bglt", 10, 4, 280, 64, lit, NULL, 0);
+    own_shape(d, "bgdk", 10, 4, 280, 64, dark, NULL, 0);
+}
+
 static int read_donor(const uint8_t *bytes, size_t size, Donor *d, ExchangeError *err)
 {
     static const char *const NEEDED[] = { "dash", "gate", "gbak", "smlt", "smdk", "bglt", "bgdk" };
@@ -318,7 +353,8 @@ int cockpit_make(const CockpitMake *in, const uint8_t *donor_bytes, size_t donor
     if (in->mirror != NULL && !mirror_on_screen(in->mirror)) return exchange_fail(err, "the mirror does not fit on the 640 x 480 screen"), 0;
     Donor *donor = calloc(1, sizeof *donor);
     if (donor == NULL) return exchange_fail(err, "out of memory"), 0;
-    if (!read_donor(donor_bytes, donor_size, donor, err)) return free(donor), 0;
+    if (donor_bytes == NULL) own_donor(donor);
+    else if (!read_donor(donor_bytes, donor_size, donor, err)) return free(donor), 0;
 
     const int wx = in->frame_x, wy = in->frame_y, ww = in->frame_w, wh = in->frame_h;
     ShpiDescEntry e[SHAPES_MOST];
@@ -351,7 +387,7 @@ int cockpit_make(const CockpitMake *in, const uint8_t *donor_bytes, size_t donor
         const uint8_t *points = points_of(donor_shape(donor, "dash"), &e[n].tail_len);
         memcpy(dash_rec, points, e[n].tail_len);
         if (in->mirror != NULL) mirror_box(dash_rec, in->mirror);
-        if (in->mirror_frame) mirror_housing(screen, dash_rec, nearest(palette, 16, 16, 20));
+        if (in->mirror_frame || donor_bytes == NULL) mirror_housing(screen, dash_rec, nearest(palette, 16, 16, 20));
         e[n].tail = dash_rec, n++;
     }
     uint8_t dial_rec[2][8 + 8 * POINTS_MOST];
