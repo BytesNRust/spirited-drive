@@ -380,6 +380,7 @@ static void drive_frame_in(FrameDraw *d, RaceState *race)
  * wheel frames only after a tick: the window draws two frames a tick, and a frame without one sees the car still
  * (its front wheels would stop). */
 static int render_ticked;
+static int32_t wheels_tick = -1;    /* the race tick they were last set at */
 
 static int has_wheels(const Car *car)
 {
@@ -431,7 +432,7 @@ static int tv_frame_begin(RaceState *race, PortedCamera *cam, DriveTvFrame *fram
 void render_drive(const Track *t, uint8_t *pixels)
 {
     RaceState *race = &drive_sim.race;
-    render_ticked = drive_cars.ticked;
+    render_ticked = drive_cars.ticked && car_wheels_due(&wheels_tick, race->tick);
     ported_view_set_wheels(drive_wheel_frames, drive_steer, NULL);
     const int ticked = drive_cars.ticked;
     drive_cars.ticked = 0;
