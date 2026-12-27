@@ -66,6 +66,9 @@ int drive_light_palette_lit_colour(const uint8_t palette[768], const uint8_t rgb
 void drive_light_world_class(const uint8_t *layer, int width, int height, int scale);
 /* 1 when the race loaded is at night (the night's sky and dash). */
 int drive_light_night(void);
+/* at night, a sky's own picture darkened and turned blue as the race's sky is (sky_art_draw.h); nothing at other hours */
+struct SkyArtDraw;
+void drive_light_night_art(struct SkyArtDraw *d);
 /* port: the sun the made light's shadows are cast from, radians (terrain_light.h's angles); 0 when the light has none */
 int drive_light_sun(float *azimuth, float *elevation);
 /* port: the world's tint replaced (the generated sky's hour); nothing on a race whose time is not tinted */

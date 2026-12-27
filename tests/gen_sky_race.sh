@@ -15,7 +15,7 @@ frame() {   # frame <name> <profile> <TNFS_CD_SKY>
     printf 'profile=%s\n' "$2" > "$work/user/port.cfg"
     printf 'render_scale=2\nformat=16:9\n' > "$work/user/$2.cfg"
     env TNFS_CD_SKY="$3" ${art:-TNFS_MIDDAY=1} TNFS_PREF_DIR="$work/pref" TNFS_NO_SEND=1 SDL_VIDEO_DRIVER=dummy SDL_AUDIO_DRIVER=dummy ASAN_OPTIONS=detect_leaks=0 \
-        TNFS_VIEW=0 TNFS_FRAMES=1 TNFS_LIGHT_TIME="${hour:-day}" "$tnfs" --data "$repo/original" --user "$work/user" --drive "${track:-CY1}" --node 70 --screenshot "$work/$1.ppm" > "$work/$1.log" 2>&1
+        TNFS_VIEW="${view:-0}" TNFS_FRAMES=1 TNFS_LIGHT_TIME="${hour:-day}" "$tnfs" --data "$repo/original" --user "$work/user" --drive "${track:-CY1}" --node 70 --screenshot "$work/$1.ppm" > "$work/$1.log" 2>&1
     test -s "$work/$1.ppm" || { cat "$work/$1.log"; exit 1; }
 }
 
@@ -51,6 +51,23 @@ if road(sys.argv[1]) == road(sys.argv[2]):
     sys.exit("restomod: the road keeps the CD's dusk light under the generated sky")
 PY
 cmp "$work/stock.ppm" "$work/stock_plain.ppm"
+# at night the picture's land takes the night too: the backdrop left of the signs, chase view
+view=2
+frame backdrop restomod 0
+hour=night
+frame backdrop_night restomod 0
+hour=day
+view=0
+python3 -I - "$work/backdrop.ppm" "$work/backdrop_night.ppm" <<'PY'
+import sys
+def light(path):
+    _, size, _, pixels = open(path, 'rb').read().split(b'\n', 3)
+    width = int(size.split()[0])
+    return sum(sum(pixels[3 * (y * width + 360):3 * (y * width + 480)]) for y in range(290, 340))
+day, night = light(sys.argv[1]), light(sys.argv[2])
+if night * 100 > day * 30:
+    sys.exit("restomod: the backdrop keeps the day's light at night (%d%%)" % (100 * night // day))
+PY
 # the masks are the noon art's: over the track's own evening art (a race with no light effects) the CD's sky stays
 art=TNFS_EVENING=1
 frame evening restomod 0

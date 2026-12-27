@@ -289,7 +289,7 @@ static void draw_sky(const TrackArt *art, const TrackInfo *info, const PortedCam
                        box[0], box[2], 0, ring && sky_ring.enabled, own != NULL || (art->has_horizon && !ring), bands_threads() != 0, -1 };
     /* port (generated sky): the track's picture with its sky cut out, in place of whatever sky the switches chose */
     int marker = -1;
-    const FshEntry *const cut = art->has_horizon ? gen_sky_race_art(&art->horizon, &marker) : NULL;
+    const FshEntry *const cut = art->has_horizon ? gen_sky_race_art(&art->horizon, art->palette, &marker) : NULL;
     if (cut != NULL) stage.smooth = NULL, stage.horz = stage.ring_horz = cut, stage.marker = marker;
     if (stage.flat) stage.line = horizon_line(view, WORLD_SHIFT, pc->yaw, cam->matrix);
     static SkyStretch stretch;   /* port (sky_fill): the art reaching the view's top, built once a frame for all the bands */
