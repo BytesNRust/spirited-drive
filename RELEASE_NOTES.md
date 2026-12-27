@@ -1,10 +1,5 @@
 **Spirited Drive** 0.21.0 is our Christmas release: replays you hear from the television camera, traffic in single races, rivals that slip in rain and snow, and tournaments that remember where you were.
 
-<p>
-<img width="425" alt="A replay seen from a helicopter camera, two cars on the road" src="IMAGE-1" />
-<img width="320" alt="A single race on City at dusk with traffic on the road" src="IMAGE-2" />
-</p>
-
 ## Install
 
 Download the file for your system below:
