@@ -9,10 +9,10 @@
 extern "C" {
 #endif
 
-/* The disc's games: the number in "Need for Speed II / III". */
-enum { NFS_II = 2, NFS_III = 3 };
+/* The disc's games: the number in "Need for Speed II / III", and High Stakes, its own disc given as the III folder. */
+enum { NFS_II = 2, NFS_III = 3, NFS_HS = 4 };
 
-/* The project's folder name: nfs3-trk002, nfs2-tr02. */
+/* The project's folder name: nfs3-trk002, nfs2-tr02, hs-park (`number`: a place in hs_disc_tracks' list). */
 void nfs_project_id(int game, int number, char *id, size_t cap);
 
 /* Makes <tracks_dir>/<id> from track `number` of `disc`; `cd` is the folder of the CD's files. 0 with `why`, and nothing left, on failure (a project

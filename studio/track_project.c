@@ -169,7 +169,6 @@ int track_project_end(int imported, const char *mod, int game, const char *donor
     if (force && snprintf(path, sizeof path, "%s/project.ini", project) < (int)sizeof path) old = fsio_read_file(path, &old_size, &none);
     const int ok = imported && fsio_read_tree(mod, &piece, err) && lay_out(&piece, game, donor, named, old, old_size, &out, err) && fsio_write_tree(project, &out, force, err);
     free(old);
-    if (ok) printf("project %s: open its workspace in Studio to build its zip\n", project);
     fileset_free(&piece);
     fileset_free(&out);
     (void)fsio_remove_tree(mod);

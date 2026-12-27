@@ -3,6 +3,7 @@
 #include "app_job.h"
 
 extern "C" {
+#include "studio/hs_track.h"
 #include "studio/nfs2.h"
 #include "studio/nfs3.h"
 #include "nfs_import.h"
@@ -11,6 +12,7 @@ extern "C" {
 #include "imgui.h"
 #include "ui_probe.h"
 
+#include <ctype.h>
 #include <stdio.h>
 #include <string.h>
 #include <sys/stat.h>
@@ -21,7 +23,7 @@ enum { ROWS = 64 };
 const char *const DONORS[] = { "AL1", "AL2", "AL3", "CL1", "CL2", "CL3", "CY1", "CY2", "CY3", "TR1", "TR2", "TR3", "TR4", "TR5", "TR6", "TR7" };
 
 struct Row {
-    int game, number;            // NFS_II or NFS_III
+    int game, number;            // NFS_II, NFS_III or NFS_HS
     bool ticked, there;          // there: its project is in the workspace
     bool refused;                // the disc's track cannot be imported
     char result[256];            // what its import did, "" until it was tried
@@ -36,13 +38,26 @@ int g_donor;
 
 int source_of(int game) { return game == NFS_II ? SOURCE_NFS2 : SOURCE_NFS3; }
 
+// "High Stakes Park"
+void hs_title(int number, char *name, size_t cap)
+{
+    const char *const folder = hs_track_folder(number);
+    snprintf(name, cap, "High Stakes %s", folder != nullptr ? folder : "");
+    for (char *c = name + strlen("High Stakes ") + 1; *c != '\0'; ++c) *c = static_cast<char>(tolower(static_cast<unsigned char>(*c)));
+}
+
 void add_disc(const App *a, int game)
 {
     const char *const disc = a->source[source_of(game)];
     if (disc[0] == '\0') return;
     ExchangeError err = {};
     int numbers[ROWS], refused[ROWS] = {};
-    const int found = game == NFS_II ? nfs2_disc_tracks(disc, numbers, refused, ROWS - g_count, &err) : nfs3_disc_tracks(disc, numbers, ROWS - g_count, &err);
+    int found = game == NFS_II ? nfs2_disc_tracks(disc, numbers, refused, ROWS - g_count, &err) : nfs3_disc_tracks(disc, numbers, ROWS - g_count, &err);
+    if (found == 0 && game == NFS_III) {   // the III folder may hold a High Stakes disc
+        ExchangeError hs = {};
+        found = hs_disc_tracks(disc, numbers, ROWS - g_count, &hs);
+        if (found > 0) game = NFS_HS;
+    }
     if (found == 0) snprintf(g_note, sizeof g_note, "%.199s", err.message);
     for (int i = 0; i < found; ++i) {
         char id[24], ini[APP_PATH + 48];
@@ -59,7 +74,7 @@ void read_tracks(App *a)
     g_count = 0;
     g_why[0] = g_note[0] = '\0';
     if (a->source[SOURCE_NFS2][0] == '\0' && a->source[SOURCE_NFS3][0] == '\0')
-        snprintf(g_why, sizeof g_why, "Choose your Need for Speed II SE or III folder in Settings first: the disc, or the folder that holds GAMEDATA.");
+        snprintf(g_why, sizeof g_why, "Choose your Need for Speed II SE, III or High Stakes folder in Settings first: the disc, or the folder that holds GAMEDATA or DATA.");
     else if (a->workspace[0] == '\0') snprintf(g_why, sizeof g_why, "Choose a workspace first.");
     else if (!a->cd_found) snprintf(g_why, sizeof g_why, "Imported tracks are made over the game's own: choose your CD's folder in Settings first.");
     else {
@@ -99,7 +114,11 @@ void rows(const App *a)
         ImGui::TableNextColumn();
         ImGui::BeginDisabled(r.refused);   // shaded: it cannot be imported
         if (r.game == NFS_II) ImGui::Text("NFS II TR%02d", r.number);
-        else {
+        else if (r.game == NFS_HS) {
+            char name[32];
+            hs_title(r.number, name, sizeof name);
+            ImGui::TextUnformatted(name);
+        } else {
             char name[32];
             nfs3_track_name(r.number, name, sizeof name);
             ImGui::TextUnformatted(name);

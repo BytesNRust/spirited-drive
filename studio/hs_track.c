@@ -28,6 +28,24 @@ static int track_index(const char *track)
 
 int hs_track_known(const char *track) { return track_index(track) >= 0; }
 
+const char *hs_track_folder(int number) { return number >= 0 && number < TRACK_COUNT ? TRACKS[number] : NULL; }
+
+int hs_disc_tracks(const char *disc, int *numbers, int cap, ExchangeError *err)
+{
+    int found = 0;
+    for (int number = 0; number < TRACK_COUNT && found < cap; ++number) {
+        char rel[64];
+        size_t size = 0;
+        snprintf(rel, sizeof rel, "DATA/TRACKS/%s/TR.FRD", TRACKS[number]);
+        ExchangeError absent = { { 0 } };
+        uint8_t *frd = nfs3_disc_read(disc, rel, &size, &absent);
+        if (frd != NULL) numbers[found++] = number;
+        free(frd);
+    }
+    if (found == 0) exchange_fail(err, "%s: no DATA/TRACKS/<NAME> on the disc", disc);
+    return found;
+}
+
 static int solid_picture(void *context, unsigned texture) { return ((const uint8_t *)context)[texture]; }
 
 int hs_track_import(const char *disc, const char *track, const char *donor, const char *data, const char *id, const char *name, const char *piece, int force,

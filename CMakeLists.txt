@@ -2075,6 +2075,8 @@ if(NOT EMSCRIPTEN)
         set_tests_properties(editor_import_gt2 PROPERTIES TIMEOUT 300)
         add_test(NAME editor_import_nfs3_track COMMAND sh ${CMAKE_SOURCE_DIR}/tests/editor_import_nfs3_track.sh $<TARGET_FILE:tnfs-track-editor> $<TARGET_FILE:test_nfs3_road> ${CMAKE_SOURCE_DIR}/original ${CMAKE_SOURCE_DIR}/data)   # Import on My projects: the NFS III tracks tab
         set_tests_properties(editor_import_nfs3_track PROPERTIES TIMEOUT 300)
+        add_test(NAME editor_import_hs_track COMMAND sh ${CMAKE_SOURCE_DIR}/tests/editor_import_hs_track.sh $<TARGET_FILE:tnfs-track-editor> $<TARGET_FILE:test_hs_road> ${CMAKE_SOURCE_DIR}/original ${CMAKE_SOURCE_DIR}/data)   # the same tab with a High Stakes disc
+        set_tests_properties(editor_import_hs_track PROPERTIES TIMEOUT 300)
         add_test(NAME editor_import_nfs2_track COMMAND sh ${CMAKE_SOURCE_DIR}/tests/editor_import_nfs2_track.sh $<TARGET_FILE:tnfs-track-editor> $<TARGET_FILE:test_nfs2_road> ${CMAKE_SOURCE_DIR}/original ${CMAKE_SOURCE_DIR}/data $<TARGET_FILE:tnfs-studio>)   # the same tab with a NFS II SE disc
         set_tests_properties(editor_import_nfs2_track PROPERTIES TIMEOUT 300)
         add_test(NAME editor_import_nfs2 COMMAND sh ${CMAKE_SOURCE_DIR}/tests/editor_import_nfs2.sh $<TARGET_FILE:tnfs-track-editor> $<TARGET_FILE:test_nfs2_model> ${CMAKE_SOURCE_DIR}/original ${CMAKE_SOURCE_DIR}/data $<TARGET_FILE:test_nfs2>)   # Import on My projects: the NFS II SE cars tab
