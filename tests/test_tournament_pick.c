@@ -217,7 +217,7 @@ static void test_entering(void)
     question.answer = -1;
     CHECK_EQ_INT(tournament_cards_enter(&c, ask, NULL), 0);   /* left alone: no race, nothing lost */
     CHECK_EQ_INT(question.asked, 1);
-    CHECK(strcmp(question.title, "Tournament in progress: race 3 of 5") == 0 && strcmp(question.left, "Continue") == 0 && strcmp(question.right, "Start again") == 0);
+    CHECK(strcmp(question.title, "Tournament in progress:\nrace 3 of 5") == 0 && strcmp(question.left, "Continue") == 0 && strcmp(question.right, "Start again") == 0);
     CHECK_EQ_INT(question.start, 0);
     CHECK_EQ_INT(c.progress.done, 2);
     question.answer = 0;

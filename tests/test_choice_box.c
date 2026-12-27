@@ -53,7 +53,7 @@ static int choice(int start, const int32_t *keys)
     const MessageBannerInputs in = { 0 };
     DialogPointer p = { 0 };
     script = keys, words[0] = '\0', left_edge = 640, right_edge = 0;
-    return choice_box("Tournament in progress: race 2 of 3", LABEL, start, &p, &in, &OPS);
+    return choice_box("Tournament in progress:\nrace 2 of 3", LABEL, start, &p, &in, &OPS);
 }
 
 static int yes_no(int german, const int32_t *keys)
