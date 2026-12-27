@@ -13,7 +13,8 @@ static void walk(IsoImage *iso, const char *dir, int depth)
     for (int i = 0; i < n && i < 64; i++) {
         const IsoEntry *const e = &entries[depth][i];
         char path[256];
-        snprintf(path, sizeof path, "%s%s%s", dir, dir[0] ? "/" : "", e->name);
+        const int len = snprintf(path, sizeof path, "%s%s%s", dir, dir[0] ? "/" : "", e->name);
+        if (len < 0 || (size_t)len >= sizeof path) continue;   /* a path that did not fit is another entry's */
         IsoEntry found;
         (void)iso_stat(iso, path, &found);
         if (e->is_dir) {
