@@ -28,6 +28,12 @@ static uint8_t nearest(const uint8_t rgb[SHPI_PALETTE_BYTES], int r, int g, int 
     return (uint8_t)best;
 }
 
+uint8_t car_texture_nearest(const uint8_t rgb[SHPI_PALETTE_BYTES], int r, int g, int b)
+{
+    int exact;
+    return nearest(rgb, r, g, b, &exact);
+}
+
 /* each pixel of `img` as an index of `rgb`; the counts in `s` */
 static void fit(const PngImage *img, const uint8_t rgb[SHPI_PALETTE_BYTES], int same_palette, uint8_t *px, CarTextureStats *s)
 {

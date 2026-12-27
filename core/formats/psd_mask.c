@@ -5,6 +5,7 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "car_mask_codec.h"
 #include "psd_read.h"
 
 /* the classes' values: car_mask_codec.h's CAR_MASK_* and game/race/dash_mask.h's DASH_MASK_* (tests/test_psd_mask.c checks they are those) */
@@ -19,34 +20,6 @@ static const char *const COLOR_NAMES[] = { "color", "colour" };
 
 static int max3(int r, int g, int b) { return r > g ? (r > b ? r : b) : (g > b ? g : b); }
 static int min3(int r, int g, int b) { return r < g ? (r < b ? r : b) : (g < b ? g : b); }
-
-static int lamp_class(int r, int g, int b)
-{
-    if (r <= 64 && g >= 192 && b >= 192) return REVERSE;   /* cyan first: b == g would not see it as a lamp */
-    if (r < 192 || b > 64) return 0;
-    if (g <= 64) return BRAKE;
-    if (g >= 96 && g <= 176) return POSITION;
-    if (g >= 192) return HEAD;
-    return 0;
-}
-
-static int is_magenta(int r, int g, int b)
-{
-    const int pink = r < b ? r : b;
-    return pink >= 128 && g * 2 <= pink && abs(r - b) <= 32;
-}
-
-static int car_class(const uint8_t *px)
-{
-    const int r = px[0], g = px[1], b = px[2];
-    if (px[3] < 128) return PAINT;
-    const int lamp = lamp_class(r, g, b);
-    if (lamp != 0) return lamp;
-    if (is_magenta(r, g, b)) return BLACK;
-    if (b > r && b > g) return GLASS;
-    if (g > r && g > b) return BODY;   /* green is the one strongest channel */
-    return max3(r, g, b) >= 64 ? KEEP : PAINT;
-}
 
 static int dash_class(const uint8_t *px)
 {
@@ -73,7 +46,7 @@ static void paint(const PsdFile *psd, const PsdLayer *layer, uint8_t *dst, Texel
         }
 }
 
-static void car_texel(uint8_t *dst, size_t at, const uint8_t *px) { dst[at] = (uint8_t)car_class(px); }
+static void car_texel(uint8_t *dst, size_t at, const uint8_t *px) { dst[at] = (uint8_t)car_mask_class_rgba(px[0], px[1], px[2], px[3]); }
 static void dash_texel(uint8_t *dst, size_t at, const uint8_t *px) { dst[at] = (uint8_t)dash_class(px); }
 static void blade_texel(uint8_t *dst, size_t at, const uint8_t *px)
 {

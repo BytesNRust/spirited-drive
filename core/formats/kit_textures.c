@@ -1,0 +1,128 @@
+/* See kit_textures.h. */
+#include "formats/kit_textures.h"
+
+#include "formats/car_mask_codec.h"
+#include "formats/car_texture.h"
+#include "formats/psd_mask.h"
+#include "formats/psd_read.h"
+#include "formats/psd_write.h"
+
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+enum { TRANSPARENT = 255, ALPHA_OPAQUE = 128, MASK_OPACITY = 128, MAX_GROUPS = 64 };
+
+static int holds(const uint8_t pal[768], int index, const uint8_t *px) { return memcmp(pal + 3 * index, px, 3) == 0; }
+
+static uint8_t index_of(const uint8_t *px, const uint8_t pal[768], int base)
+{
+    if (px[3] < ALPHA_OPAQUE) return TRANSPARENT;
+    if (base >= 0 && base != TRANSPARENT && holds(pal, base, px)) return (uint8_t)base;
+    for (int i = 0; i < TRANSPARENT; ++i)
+        if (holds(pal, i, px)) return (uint8_t)i;
+    return car_texture_nearest(pal, px[0], px[1], px[2]);
+}
+
+void kit_texture_indices(const uint8_t *rgba, size_t n, const uint8_t pal[768], const uint8_t *base, uint8_t *indices)
+{
+    for (size_t k = 0; k < n; ++k) indices[k] = index_of(rgba + 4 * k, pal, base != NULL ? base[k] : -1);
+}
+
+int kit_texture_needs_base(const uint8_t *indices, size_t n, const uint8_t pal[768])
+{
+    for (size_t k = 0; k < n; ++k) {
+        if (indices[k] == TRANSPARENT) continue;
+        const uint8_t px[4] = { pal[3 * indices[k]], pal[3 * indices[k] + 1], pal[3 * indices[k] + 2], 255 };
+        if (index_of(px, pal, -1) != indices[k]) return 1;
+    }
+    return 0;
+}
+
+uint8_t *kit_texture_psd(const uint8_t *indices, uint32_t w, uint32_t h, const uint8_t pal[768], int mask_layer, const uint8_t *classes, size_t *len)
+{
+    if (w < 1 || h < 1 || w > 8192 || h > 8192) return NULL;
+    const size_t n = (size_t)w * h;
+    uint8_t *texture = malloc(n * 4), *mask = mask_layer && classes != NULL ? malloc(n * 4) : NULL, *out = NULL;
+    if (texture != NULL && (!mask_layer || classes == NULL || mask != NULL)) {
+        for (size_t k = 0; k < n; ++k) {
+            memcpy(texture + 4 * k, pal + 3 * indices[k], 3);
+            texture[4 * k + 3] = indices[k] == TRANSPARENT ? 0 : 255;
+            if (mask != NULL) car_mask_class_colour(classes[k], mask + 4 * k);
+        }
+        const PsdOutLayer layers[2] = { { "texture", texture, 1, 255, 0 }, { "mask", mask, 1, MASK_OPACITY, 0 } };
+        out = psd_write(layers, mask_layer ? 2 : 1, (int)w, (int)h, len);
+    }
+    free(texture), free(mask);
+    return out;
+}
+
+/* 0 with `why` when a layer would be silently lost: paint showing outside `texture` and `mask`, or a layer mask on one of those */
+static int nothing_ignored(const PsdFile *psd, const PsdLayer *texture, const PsdLayer *mask, char *why, size_t cap)
+{
+    int hidden[MAX_GROUPS] = { 0 }, depth = 0;   /* top-down: a folder opens its group, its divider closes it */
+    for (int i = psd->count - 1; i >= 0; --i) {
+        const PsdLayer *l = &psd->layers[i];
+        if (l->kind == PSD_LAYER_OPEN_FOLDER || l->kind == PSD_LAYER_CLOSED_FOLDER) {
+            if (depth + 1 < MAX_GROUPS) ++depth, hidden[depth] = hidden[depth - 1] || l->hidden;
+        } else if (l->kind == PSD_LAYER_DIVIDER) {
+            if (depth > 0) --depth;
+        } else if (l == texture || l == mask) {
+            if (l->masked) return snprintf(why, cap, "\"%.40s\" has a layer mask: apply it, the mask is not read", l->name), 0;
+        } else if (!l->hidden && !hidden[depth] && l->right > l->left && l->bottom > l->top) {
+            return snprintf(why, cap, "the layer \"%.40s\" would be ignored: merge it into \"texture\" or hide it", l->name), 0;
+        }
+    }
+    return 1;
+}
+
+/* the layer over the canvas, clear where it has no pixels */
+static uint8_t *on_canvas(const PsdFile *psd, const PsdLayer *l)
+{
+    uint8_t *out = calloc((size_t)psd->width * psd->height, 4);
+    if (out == NULL || l->rgba == NULL) return out;
+    const size_t stride = (size_t)(l->right - l->left) * 4;
+    for (int y = l->top; y < l->bottom; ++y)
+        for (int x = l->left; x < l->right; ++x)
+            if (x >= 0 && y >= 0 && (uint32_t)x < psd->width && (uint32_t)y < psd->height)
+                memcpy(out + 4 * ((size_t)y * psd->width + (size_t)x), l->rgba + (size_t)(y - l->top) * stride + (size_t)(x - l->left) * 4, 4);
+    return out;
+}
+
+static int painted(const PsdLayer *l)
+{
+    const size_t n = l != NULL && l->rgba != NULL ? (size_t)(l->right - l->left) * (size_t)(l->bottom - l->top) : 0;
+    for (size_t k = 0; k < n; ++k)
+        if (l->rgba[4 * k + 3] != 0) return 1;
+    return 0;
+}
+
+int kit_psd_read(const uint8_t *bytes, size_t len, uint32_t w, uint32_t h, KitPsd *out, char *why, size_t why_cap)
+{
+    static const char *const WANT[] = { "texture", "mask" };
+    memset(out, 0, sizeof *out);
+    PsdFile psd;
+    if (!psd_parse(bytes, len, WANT, 2, &psd, why, why_cap)) return 0;
+    const PsdLayer *texture = psd_find_layer(&psd, &WANT[0], 1), *mask = psd_find_layer(&psd, &WANT[1], 1);
+    int ok = 0;
+    if (psd.width != w || psd.height != h)
+        snprintf(why, why_cap, "the PSD is %ux%u and the texture %ux%u: resize it in Studio", (unsigned)psd.width, (unsigned)psd.height, (unsigned)w, (unsigned)h);
+    else if (texture == NULL)
+        snprintf(why, why_cap, "no layer named \"texture\"");
+    else if (nothing_ignored(&psd, texture, mask, why, why_cap)) {
+        ok = (out->rgba = on_canvas(&psd, texture)) != NULL;
+        if (!ok) snprintf(why, why_cap, "out of memory");
+    }
+    const int has_mask = ok && painted(mask);
+    psd_free(&psd);
+    uint32_t mw, mh;
+    if (has_mask && !psd_car_mask_bytes(bytes, len, &out->mask, &mw, &mh, why, why_cap)) ok = 0;
+    if (!ok) kit_psd_free(out);
+    return ok;
+}
+
+void kit_psd_free(KitPsd *psd)
+{
+    free(psd->rgba), free(psd->mask);
+    memset(psd, 0, sizeof *psd);
+}

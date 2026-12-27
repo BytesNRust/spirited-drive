@@ -126,3 +126,16 @@ int car_mask_class_rgba(uint8_t r, uint8_t g, uint8_t b, uint8_t a)
     const int top = r > g ? (r > b ? r : b) : (g > b ? g : b);
     return top >= DARK_UNDER ? CAR_MASK_MATTE : CAR_MASK_PAINT;
 }
+
+void car_mask_class_colour(int mask_class, uint8_t rgba[4])
+{
+    static const struct { int cls; uint8_t rgb[3]; } COLOURS[] = {
+        { CAR_MASK_PAINT, { 0, 0, 0 } },            { CAR_MASK_SHINE, { 0, 0, 255 } },          { CAR_MASK_BODY, { 0, 255, 0 } },
+        { CAR_MASK_BLACK, { 255, 0, 255 } },        { CAR_MASK_BRAKE, { 255, 0, 0 } },          { CAR_MASK_POSITION, { 255, 128, 0 } },
+        { CAR_MASK_HEADLIGHT, { 255, 255, 0 } },    { CAR_MASK_REVERSE, { 0, 255, 255 } },      { CAR_MASK_POLICE_LEFT, { 128, 0, 255 } },
+        { CAR_MASK_POLICE_RIGHT, { 255, 0, 128 } }, { CAR_MASK_POPUP, { 176, 128, 0 } },
+    };
+    memset(rgba, 255, 4);
+    for (size_t i = 0; i < sizeof COLOURS / sizeof *COLOURS; ++i)
+        if (COLOURS[i].cls == mask_class) memcpy(rgba, COLOURS[i].rgb, 3);
+}

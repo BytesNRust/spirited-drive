@@ -40,4 +40,8 @@ int car_mask_write_grey(const uint8_t *mask, int width, int height, uint8_t **ou
  * colour with a channel of 64 or more 255; a dark opaque texel (brightest channel under 64) paints (0). */
 int car_mask_class_rgba(uint8_t r, uint8_t g, uint8_t b, uint8_t a);
 
+/* The colour a mask layer is painted with for a class, opaque: car_mask_class_rgba gives the class back (paint: black; a value that is no class:
+ * white, matte). */
+void car_mask_class_colour(int mask_class, uint8_t rgba[4]);
+
 #endif

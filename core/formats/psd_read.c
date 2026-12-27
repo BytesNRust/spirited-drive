@@ -118,10 +118,13 @@ static int read_record(Cur *c, PsdLayer *layer, Channels *ch)
     if (c->bad || count > MAX_CHANNELS) return 0;
     ch->count = (int)count;
     for (uint32_t i = 0; i < count; ++i) ch->id[i] = (int16_t)rd(c, 2), ch->len[i] = rd(c, 4);
-    take(c, 12);   /* "8BIM", the blend key, opacity, clipping, flags, filler */
+    const uint8_t *const blend = take(c, 12);   /* "8BIM", the blend key, opacity, clipping, flags, filler */
+    if (blend != NULL) layer->hidden = (blend[10] & 2) != 0;
     Cur extra = sub(c, rd(c, 4));
     if (c->bad) return 0;
-    take(&extra, rd(&extra, 4));   /* the layer mask */
+    const uint32_t mask_len = rd(&extra, 4);
+    take(&extra, mask_len);   /* the layer mask */
+    layer->masked = mask_len > 0;
     take(&extra, rd(&extra, 4));   /* the blending ranges */
     const uint32_t name_len = rd(&extra, 1);
     const uint8_t *name = take(&extra, name_len);
