@@ -514,7 +514,7 @@ static int item_of(const Nfs2Dress *d, const Tri *t, const Nfs2Chosen *c, int pi
                                (int32_t)lround(at[2] * 256) - n.position.z / 256 };
     int32_t local[3];
     track_frame_to_local(&frame, world, local);
-    *out = (TrackSceneryItem){ c->node, local[0] / 256.0, local[1] / 256.0, turn, picture, local[2] / 256.0, 1 };   /* bridges, masts, hills: past a made track's maxima */
+    *out = (TrackSceneryItem){ c->node, local[0] / 256.0, local[1] / 256.0, turn, picture, local[2] / 256.0, 1, 0 };   /* bridges, masts, hills: past a made track's maxima */
     if (!billboard && s->vertex_count > 0) {   /* a model's mesh reaches back from its place */
         double (*corners)[3] = malloc((size_t)s->vertex_count * sizeof *corners);
         if (corners == NULL) return 0;

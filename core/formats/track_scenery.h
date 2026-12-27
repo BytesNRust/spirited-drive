@@ -24,6 +24,7 @@ typedef struct {
     int picture;       /* into the pictures given: the stage art's scenery texture, or an object of it */
     double along_m;    /* ahead of the node */
     int far_reach;     /* a disc's object: held only to what a record holds (track_scenery_holds), not to the two maxima above */
+    int with_row;      /* drawn after its row's ground: a low mesh, which the ground would paint over (track_scenery_refile) */
 } TrackSceneryItem;
 
 typedef struct {
@@ -49,6 +50,7 @@ int track_scenery_place(uint8_t *tri, size_t size, const TrackSceneryItem *items
 /* Files `item` under `node` or one before it: the last behind the whole of it, where it stands and faces unchanged. `corners` are its mesh's, metres from
  * the node it is given at, in the road file's axes. The race draws a node's objects before the ground nearer than the node, which would paint over
  * what reaches behind it.
+ * A low mesh is also marked to be drawn after its row's ground (with_row): that row's own ground would paint over it too.
  * A tall mesh (2.5 m or more) stays where it is given: the ground hides no more than its foot, and the race drops a whole model once its row is
  * behind the camera. */
 void track_scenery_refile(const Tri *t, TrackSceneryItem *item, const double (*corners)[3], int count);
