@@ -1,8 +1,8 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /* port: an NFS II SE car's dashboard (GAMEDATA/DASHHUD/PC/DSHnn.QFS on the player's own disc): a 640 x 480 board with a see-through
  * windscreen ("dash", with its needles' places and a mark for each number after it), the mirror ("mirr") and the steering wheel drawn
- * turned in eleven pictures ("00cc", "04cc".."38cc" to the left, "04cw".."38cw" to the right). Made into the game's cockpit files with a
- * CD car's as the donor, and into the picture a wide version is painted on. */
+ * turned in eleven pictures ("00cc", "04cc".."38cc" to the left, "04cw".."38cw" to the right). Made into the game's cockpit files, with a CD
+ * car's as the donor or with none, and into the picture a wide version is painted on. */
 #ifndef TNFS_NFS2_DASH_H
 #define TNFS_NFS2_DASH_H
 

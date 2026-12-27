@@ -241,7 +241,8 @@ static int import(int argc, char **argv, ExchangeError *err)
 
 static int make_cockpit(void *ctx, const uint8_t *donor, size_t size, int kmh, CockpitFiles *out, ExchangeError *err)
 {
-    return nfs2_cockpit(ctx, donor, size, kmh, out, err);
+    (void)donor, (void)size;   /* a disc's dashboard stands alone: nothing of the CD's goes into it */
+    return nfs2_cockpit(ctx, NULL, 0, kmh, out, err);
 }
 
 /* the car's dashboard bank off the disc: DSHnn, nn its place in the menu */
@@ -269,14 +270,14 @@ static int paint_of(const char *text, uint8_t rgb[3])
     return 1;
 }
 
-/* `nfs2 dash`: the piece's own cockpit, the car's dashboard with what it lacks taken from the piece's dash_from's */
+/* `nfs2 dash`: the piece's own cockpit, the car's dashboard alone, nothing of the CD's in it (`--data` is taken and not read) */
 static int dash_command(int argc, char **argv, ExchangeError *err)
 {
-    const char *path = NULL, *code = NULL, *piece = NULL, *data = "original", *art = NULL, *paint = NULL;
+    const char *path = NULL, *code = NULL, *piece = NULL, *art = NULL, *paint = NULL;
     int force = 0;
     for (int i = 2; i < argc; ++i) {
         const int has_value = i + 1 < argc;
-        if (strcmp(argv[i], "--data") == 0 && has_value) data = argv[++i];
+        if (strcmp(argv[i], "--data") == 0 && has_value) ++i;
         else if (strcmp(argv[i], "--art") == 0 && has_value) art = argv[++i];
         else if (strcmp(argv[i], "--paint") == 0 && has_value) paint = argv[++i];
         else if (strcmp(argv[i], "--force") == 0) force = 1;
@@ -295,7 +296,7 @@ static int dash_command(int argc, char **argv, ExchangeError *err)
     if (!read_dash(path, code, &dash, err)) return 0;
     if (strcasecmp(code, "mach") == 0) nfs2_dash_paint(&dash, rgb);   /* its bodywork alone is drawn in green */
     char stem[64] = "";
-    int ok = piece_dash_write(piece, data, force, make_cockpit, &dash, stem, sizeof stem, err);
+    int ok = piece_dash_write(piece, NULL, force, make_cockpit, &dash, stem, sizeof stem, err);
     if (ok && art != NULL) ok = dash_art_write(art, stem, nfs2_dash_template(&dash), NFS2_ART_W, NFS2_ART_H, err);
     nfs2_dash_free(&dash);
     return ok;
