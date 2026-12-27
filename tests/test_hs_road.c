@@ -285,10 +285,10 @@ static int write_lines(const char *dir)
     return fclose(f) == 0 && ok ? 0 : 1;
 }
 
-static int write_disc(const char *dir, int hills, int pictures, int scenery, int lines, int solids)
+static int write_disc(const char *dir, int hills, int pictures, int scenery, int lines, int solids, int fence)
 {
     enum { N = 544, BLOCKS = N / 8, V = 16, BLOCK = V * 16 + 4 * 13 };
-    static uint8_t circle[HEAD + N * RECORD + BLOCKS * (BLOCK_HEAD + BLOCK) + 256];
+    static uint8_t circle[HEAD + N * RECORD + BLOCKS * (BLOCK_HEAD + BLOCK) + 512];
     const double turn = 6.283185307179586;
     uint8_t *out = circle;
     memcpy(out, "\x58\x00\xef\xbe", 4);
@@ -336,6 +336,10 @@ static int write_disc(const char *dir, int hills, int pictures, int scenery, int
         static const float PLACE[3] = { 418, 0, 30 }, BOARD[4][3] = { { 0, 0, -3 }, { 0, 0, 3 }, { 0, 6, 3 }, { 0, 6, -3 } };
         at += solid(out + at, PLACE, BOARD, 4, 1);
     }
+    if (fence) {                                       /* a panel of a median's fence, 4 m from the middle of our road */
+        static const float PLACE[3] = { 402.9f, 0, 30 }, PANEL[4][3] = { { 0, 0, -0.9f }, { 0, 0, 0.9f }, { 0, 1.5f, 0.9f }, { 0, 1.5f, -0.9f } };
+        at += solid(out + at, PLACE, PANEL, 4, 1);
+    }
     if (pictures && (write_pictures(dir) != 0 || write_lines(dir) != 0)) return 1;
     char path[1024];
     snprintf(path, sizeof path, "%s/DATA/TRACKS/PARK/TR.FRD", dir);
@@ -351,7 +355,7 @@ int main(int argc, char **argv)
         const char *without = argc > 3 ? argv[3] : "";
         const int hills = strcmp(without, "--road-only") != 0;
         return write_disc(argv[2], hills, hills && strcmp(without, "--no-pictures") != 0, strcmp(without, "--no-scenery") != 0, strcmp(without, "--no-lines") != 0,
-                          strcmp(without, "--no-solids") != 0);
+                          strcmp(without, "--no-solids") != 0, strcmp(without, "--median-fence") == 0);
     }
     make();
     Nfs3RoadPoint *points = NULL;
