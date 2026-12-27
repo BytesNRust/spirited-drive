@@ -194,13 +194,20 @@ static int32_t wrap(int32_t c, int32_t w)
 typedef struct {
     int32_t top[4], bottom[4];   /* the fourth lane 0: the blend runs the three channels in a register's lanes */
     int16_t only;
+    uint8_t holed, t[4];   /* one of the four is the hole (HorizonSmooth.hole): the texels and the right column's weight, for hole_pixel */
+    int32_t w;
 } Pair;
 
 static void pair_make(const HorizonSmooth *s, const Column *c, const uint8_t *row0, const uint8_t *row1, Pair *p)
 {
     const uint8_t t00 = row0[c->c0], t10 = row0[c->c1], t01 = row1[c->c0], t11 = row1[c->c1];
     p->only = t00 == t10 && t00 == t01 && t00 == t11 ? s->map[t00] : -1;
+    p->holed = 0;
     if (p->only >= 0) return;   /* one texel: no blend to make, its index is the pixel */
+    if (s->hole != 0 && (t00 == s->hole - 1 || t10 == s->hole - 1 || t01 == s->hole - 1 || t11 == s->hole - 1)) {
+        p->holed = 1, p->t[0] = t00, p->t[1] = t10, p->t[2] = t01, p->t[3] = t11, p->w = c->w;
+        return;
+    }
     for (int k = 0; k < 3; k++) {
         p->top[k] = (ONE - c->w) * s->palette[3 * t00 + k] + c->w * s->palette[3 * t10 + k];
         p->bottom[k] = (ONE - c->w) * s->palette[3 * t01 + k] + c->w * s->palette[3 * t11 + k];
@@ -209,9 +216,23 @@ static void pair_make(const HorizonSmooth *s, const Column *c, const uint8_t *ro
 }
 
 
+/* a pixel on the hole's outline: the hole where its share of the four texels passes the dither's threshold, else the heaviest of the others as it is */
+static uint8_t hole_pixel(const HorizonSmooth *s, const uint8_t t[4], int32_t wu, int32_t wv, int x, int y)
+{
+    const int32_t weight[4] = { (ONE - wu) * (ONE - wv), wu * (ONE - wv), (ONE - wu) * wv, wu * wv };
+    int32_t cover = 0, most = -1;
+    uint8_t land = (uint8_t)(s->hole - 1);
+    for (int k = 0; k < 4; k++) {
+        if (t[k] == s->hole - 1) cover += weight[k];
+        else if (weight[k] > most) most = weight[k], land = s->map[t[k]];
+    }
+    return cover > (BAYER[y & 3][x & 3] * 2 + 1) * ONE * ONE / 32 ? (uint8_t)(s->hole - 1) : land;
+}
+
 /* the pair blended down by wv of ONE, dithered for screen x, y, the palette's nearest */
 static uint8_t pair_blend(const HorizonSmooth *s, const Pair *p, int32_t wv, int x, int y)
 {
+    if (p->holed) return hole_pixel(s, p->t, p->w, wv, x, y);
     const int32_t d = (BAYER[y & 3][x & 3] * 2 - 15) * DITHER * ONE * ONE / 32 + ONE * ONE / 2;
     int rgb[3];
     for (int k = 0; k < 3; k++) {
@@ -272,6 +293,7 @@ static void span_flat_v(const HorizonSmooth *s, const FshEntry *bitmap, uint8_t 
     SpanColumn a = { -1, { 0 }, 0, 0 }, b = a;
     int32_t from[3] = { 0 }, delta[3] = { 0 };   /* the two columns blended across as from + wu * delta, made when a column changes */
     int uniform = -1;   /* the one texel all four are, -1 none */
+    int holed = 0;
     const double u0 = u[0], u1 = u[1], uy = u[2] * y;   /* locals: a byte written to the row may alias u, which was read again for each pixel */
     int32_t last = INT32_MIN;
     for (int32_t x = x0; x <= x1; x++) {
@@ -285,10 +307,17 @@ static void span_flat_v(const HorizonSmooth *s, const FshEntry *bitmap, uint8_t 
             }
             if (b.at != c1) span_column(s, row0, row1, wv, c1, &b);
             uniform = a.top == a.bottom && b.top == b.bottom && a.top == b.top ? s->map[a.top] : -1;
+            const int h = s->hole - 1;   /* -1 none: no texel is it */
+            holed = a.top == h || a.bottom == h || b.top == h || b.bottom == h;
             for (int k = 0; k < 3; k++) from[k] = ONE * a.blend[k], delta[k] = b.blend[k] - a.blend[k];
         }
         if (uniform >= 0) {
             row[x] = (uint8_t)uniform;
+            continue;
+        }
+        if (holed) {
+            const uint8_t t[4] = { a.top, b.top, a.bottom, b.bottom };
+            row[x] = hole_pixel(s, t, wu, wv, x, y);
             continue;
         }
         int rgb[3];
@@ -355,7 +384,7 @@ static void blend_band(const Draw *d, const FshEntry *horz, int32_t x_offset, in
  * in the key and compared whole (the bitmap, palette and columns by content, not address), so a hit is the pixels a
  * redraw would make. One slot to a render band (bands_index): a band is run by one thread at a time. */
 typedef struct {
-    int valid, ready;
+    int valid, ready, hole;
     int32_t x_offset, first_row, x, y, scale, width, bw, bh;
     ClipRect clip;
     uint8_t palette[768];
@@ -407,7 +436,7 @@ static int cache_matches(const BandCache *c, const Draw *d, const FshEntry *horz
 {
     const HorizonTables *t = d->t;
     const size_t bitmap = (size_t)horz->width * (size_t)horz->height;
-    return c->valid && c->ready == d->s->ready && c->x_offset == x_offset && c->first_row == first_row && c->x == x &&
+    return c->valid && c->ready == d->s->ready && c->hole == d->s->hole && c->x_offset == x_offset && c->first_row == first_row && c->x == x &&
            c->y == y && c->scale == t->scale && c->width == t->width && c->bw == horz->width && c->bh == horz->height &&
            same_clip(&c->clip, d->clip) && memcmp(c->palette, d->s->palette, sizeof c->palette) == 0 &&
            memcmp(c->columns, t->columns, (size_t)t->width * sizeof *t->columns) == 0 &&
@@ -451,7 +480,7 @@ static void smooth_band(void *user, const FshEntry *horz, int32_t x_offset, int3
     memcpy(c->columns, t->columns, (size_t)t->width * sizeof *t->columns);
     memcpy(c->bitmap, horz->payload, bitmap);
     memcpy(c->palette, d->s->palette, sizeof c->palette);
-    c->ready = d->s->ready, c->x_offset = x_offset, c->first_row = first_row, c->x = x, c->y = y, c->scale = t->scale;
+    c->ready = d->s->ready, c->hole = d->s->hole, c->x_offset = x_offset, c->first_row = first_row, c->x = x, c->y = y, c->scale = t->scale;
     c->width = t->width, c->bw = w, c->bh = h, c->clip = *d->clip;
     c->out_x0 = x0, c->out_x1 = x1, c->out_y0 = y0, c->out_y1 = y1;
     c->valid = 1;

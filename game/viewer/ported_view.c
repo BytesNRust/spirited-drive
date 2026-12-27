@@ -290,7 +290,8 @@ static void draw_sky(const TrackArt *art, const TrackInfo *info, const PortedCam
     /* port (generated sky): the track's picture with its sky cut out, in place of whatever sky the switches chose */
     int marker = -1;
     const FshEntry *const cut = art->has_horizon ? gen_sky_race_art(&art->horizon, art->palette, &marker) : NULL;
-    if (cut != NULL) stage.smooth = NULL, stage.horz = stage.ring_horz = cut, stage.marker = marker;
+    smooth.hole = cut != NULL ? marker + 1 : 0;   /* the filter keeps the sky's outline: hole or land, never a blend with the marker */
+    if (cut != NULL) stage.smooth = sky_filter ? &smooth : NULL, stage.horz = stage.ring_horz = cut, stage.marker = marker;
     if (stage.flat) stage.line = horizon_line(view, WORLD_SHIFT, pc->yaw, cam->matrix);
     static SkyStretch stretch;   /* port (sky_fill): the art reaching the view's top, built once a frame for all the bands */
     /* port (night): the flat colour over the art would be the day's navy beside the night's sky; at night the art is carried up to the top of the view as the
