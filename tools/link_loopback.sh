@@ -62,6 +62,8 @@
 #   TYPED=1                the guests type the host's address instead: no --net-host; in the Join screen HOST IP's dialog gets
 #                          127.0.0.1:PORT (and #NET_KEY with a key: the type turns INTERNET), then a click on CONNECT, which must log
 #                          mark:join_connect=found (clients only: no viewers)
+#   NET_PROXY="--delay 100 --jitter 25 --loss 1"  the guests join through tools/udp_delay_proxy.py (on the host's port + 10) with these options:
+#                          a slow or bad line on one machine; --delay is one way
 #   BASE_PORT (15000)      the host's UDP port, the clients' the ones after it: the first block tried. A run takes the first block from
 #                          there (in steps of 20) whose ports nothing has bound and no other run has claimed (tools/free_udp_ports.py
 #                          with the claims in TNFS_LINK_LOCKS, default $TMPDIR/tnfs_link_ports), so two runs on a machine, from any
@@ -384,7 +386,10 @@ stop_all() {
     stop_machines
     [ -n "$claimed_port" ] && python3 -I -c 'import sys; sys.path.insert(0, sys.argv[1]); import free_udp_ports as F; F.release(sys.argv[2], int(sys.argv[3]))' "$tools" "$locks" "$claimed_port" || true
     claimed_port=""
+    [ -n "$proxy_pid" ] && kill "$proxy_pid" 2>/dev/null || true
+    proxy_pid=""
 }
+proxy_pid=""
 trap 'stop_all' EXIT
 trap 'stop_all; exit 143' INT TERM HUP
 port=${BASE_PORT:-15000}
@@ -399,6 +404,16 @@ if [ -z "${BASE_PORT_FIXED:-}" ] && command -v python3 >/dev/null 2>&1; then
     fi
 fi
 echo "ports: host $port"
+join_port=$port
+if [ -n "${NET_PROXY:-}" ]; then   # the guests reach the host through a relay that delays, spreads, drops or stalls what both send
+    join_port=$((port + 10))
+    mkdir -p "$out"
+    # shellcheck disable=SC2086
+    python3 -I "$tools/udp_delay_proxy.py" --listen "$join_port" --to "$port" $NET_PROXY >"$out/proxy.log" 2>&1 &
+    proxy_pid=$!
+    disown "$proxy_pid"   # the run's closing wait is for the machines alone: the relay never ends by itself
+    echo "proxy: $join_port -> $port ($NET_PROXY)"
+fi
 host_steps=$steps
 [ "$mode" = refused ] && host_steps=""   # the host is told nothing: only its guests leave
 [ -n "$why" ] && host_steps=""
@@ -432,9 +447,9 @@ for i in $(seq 1 $((clients + viewers))); do
     fi
     [ "$closing" = 1 ] && [ "$name" = client ] && after_steps="$(wait_for mark:race_keys "$step_timeout"),5000:CLOSE"
     if [ -n "${TYPED:-}" ]; then
-        run "$name" "${script//@PORT@/$port}${after_steps:+,$after_steps}" $((port + i)) &
+        run "$name" "${script//@PORT@/$join_port}${after_steps:+,$after_steps}" $((port + i)) &
     else
-        run "$name" "$script${after_steps:+,$after_steps}" $((port + i)) --net-host 127.0.0.1:"$port${NET_KEY:+#$NET_KEY}" &
+        run "$name" "$script${after_steps:+,$after_steps}" $((port + i)) --net-host 127.0.0.1:"$join_port${NET_KEY:+#$NET_KEY}" &
     fi
 done
 [ "$ok" = 1 ] && { await "the host hosting a game (mark:game_hosted)" "$step_timeout" host_hosted || ok=0; }
@@ -449,7 +464,7 @@ if { [ "$mode" = lastguest ] || [ "$mode" = joinafter ] || [ "$mode" = lostjoin 
     # and its games box asks every 200 ticks and picks the race once it is listed (a game shut for its race answers no search)
     if [ -n "${LATE_EARLY:-}" ]; then
         await "the host's last segment racing (mark:race_start)" "$reopen_timeout" last_race_start || ok=0
-        [ "$ok" = 1 ] && { machines="$machines $late"; run "$late" "$client,$(wait_for mark:screen=central "$step_timeout")" $((port + clients + 1)) --net-host 127.0.0.1:"$port${NET_KEY:+#$NET_KEY}" & }
+        [ "$ok" = 1 ] && { machines="$machines $late"; run "$late" "$client,$(wait_for mark:screen=central "$step_timeout")" $((port + clients + 1)) --net-host 127.0.0.1:"$join_port${NET_KEY:+#$NET_KEY}" & }
     # lastguest: the late guest starts up while the others race (the host's game is shut then, not listed) and waits in its games box until the game
     # is open again: its start-up (over 30 s) no longer comes after the race. Its wait for the listed game has the race's bound, not a step's
     elif [ "$mode" = lastguest ]; then
@@ -457,13 +472,13 @@ if { [ "$mode" = lastguest ] || [ "$mode" = joinafter ] || [ "$mode" = lostjoin 
         if [ "$ok" = 1 ]; then
             late_script="${client//mark:game_listed:$step_timeout/mark:game_listed:$race_timeout}"
             machines="$machines $late"
-            run "$late" "$late_script,$(wait_for mark:screen=central "$step_timeout")" $((port + clients + 1)) --net-host 127.0.0.1:"$port${NET_KEY:+#$NET_KEY}" &
+            run "$late" "$late_script,$(wait_for mark:screen=central "$step_timeout")" $((port + clients + 1)) --net-host 127.0.0.1:"$join_port${NET_KEY:+#$NET_KEY}" &
         fi
     fi
     [ "$ok" = 1 ] && { await "the host's game open again (mark:net_reopen)" "$reopen_timeout" reopened || ok=0; }
     if [ "$ok" = 1 ] && [ -z "${LATE_EARLY:-}" ] && [ "$mode" != lastguest ]; then
         machines="$machines $late"
-        run "$late" "$client,$(wait_for mark:screen=central "$step_timeout")" $((port + clients + 1)) --net-host 127.0.0.1:"$port${NET_KEY:+#$NET_KEY}" &
+        run "$late" "$client,$(wait_for mark:screen=central "$step_timeout")" $((port + clients + 1)) --net-host 127.0.0.1:"$join_port${NET_KEY:+#$NET_KEY}" &
     fi
 fi
 case $mode in
