@@ -58,6 +58,13 @@ static uint32_t frame_word(const Car *car, int32_t k)
     return (uint32_t)k < 4 ? car->wheel_frames[k] : 0;
 }
 
+int car_wheels_due(int32_t *seen, int32_t tick)
+{
+    if (*seen == tick) return 0;
+    *seen = tick;
+    return 1;
+}
+
 void car_wheel_frames(Car *car, RaceState *race, CarBindTexture bind, void *user)
 {
     const int32_t speed = magnitude(car->local_velocity_z);

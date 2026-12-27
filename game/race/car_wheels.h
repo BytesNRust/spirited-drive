@@ -16,6 +16,10 @@ typedef void (*CarBindTexture)(void *user, uint32_t object, int32_t slot, uint32
  * grip); the front wheels of models other than 1 and 10 count as still
  * when the car moved under 0x1999 over the ground since the last call. A frame that
  * changed is bound. */
+/* Port: whether a drawn frame at race tick sets the wheels, *seen being the last tick that did (-1 none): not while the tick
+ * stands (a paused replay), again after a jump through a replay. */
+int car_wheels_due(int32_t *seen, int32_t tick);
+
 void car_wheel_frames(Car *car, RaceState *race, CarBindTexture bind, void *user);
 
 /* 00458818's part move as the caller has it: 004914b8(object, part,

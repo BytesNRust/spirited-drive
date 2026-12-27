@@ -26,8 +26,29 @@ static int32_t front_after(int32_t dx, int32_t dy, int32_t dz)
     return car.front_frame;
 }
 
+/* which of the drawn frames set the wheels: each entry is a frame's race tick */
+static int due_frames(const int32_t *ticks, int n)
+{
+    int32_t seen = -1;
+    int due = 0;
+    for (int i = 0; i < n; i++)
+        if (car_wheels_due(&seen, ticks[i])) due |= 1 << i;
+    return due;
+}
+
+/* A paused replay draws on with the same tick: the car has not moved since the last call, so setting the wheels then would stop
+ * the front ones. A jump through the replay, forward or back, sets them again. */
+static void test_a_paused_replay_leaves_the_wheels_as_they_were(void)
+{
+    static const int32_t playing[] = { 10, 11, 12 }, paused[] = { 12, 12, 12, 12 }, jumps[] = { 500, 500, 200, 200 };
+    CHECK(due_frames(playing, 3) == 7);
+    CHECK(due_frames(paused, 4) == 1);
+    CHECK(due_frames(jumps, 4) == 5);
+}
+
 int main(void)
 {
+    test_a_paused_replay_leaves_the_wheels_as_they_were();
     CHECK(front_after(METRE, 0, 0) != 0);     /* along x */
     CHECK(front_after(0, 0, METRE) != 0);     /* along z, level road: they roll too */
     CHECK(front_after(0, 0, -METRE) != 0);
