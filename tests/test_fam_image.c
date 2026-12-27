@@ -234,8 +234,35 @@ static void test_the_stage_keeps_its_objects_colours(void)
     CHECK(abs((pal[3 * i] << 2) - 200) <= 16 && abs((pal[3 * i + 1] << 2) - 16) <= 16 && abs((pal[3 * i + 2] << 2) - 16) <= 16);
 }
 
+/* an object that fills the view (a rock arch) wears a whole range of tones the ground has none of: they are cut for, not only the odd accent */
+static void test_the_stage_keeps_a_rocks_range_of_tones(void)
+{
+    enum { W = 128, H = 128, ROCK = 64 };
+    static uint8_t ground[W * H * 4], rock[ROCK * ROCK * 4];
+    for (int i = 0; i < W * H; i++) {
+        uint8_t *px = ground + 4 * i;
+        const int tone = i % 61 * 3 + i / W % 7;
+        px[0] = (uint8_t)(30 + tone / 2), px[1] = (uint8_t)(50 + tone), px[2] = (uint8_t)(30 + tone / 2), px[3] = 255;
+    }
+    for (int i = 0; i < ROCK * ROCK; i++) {
+        uint8_t *px = rock + 4 * i;
+        const int tone = (i % 37 + i / ROCK % 29) * 2;
+        px[0] = (uint8_t)(90 + tone), px[1] = (uint8_t)(60 + tone), px[2] = (uint8_t)(60 + tone), px[3] = 255;
+    }
+    const FamPicture own = { W, H, ground }, worn = { ROCK, ROCK, rock };
+    uint8_t pal[FAM_PALETTE_BYTES];
+    CHECK(fam_palette_make_stage(&own, 1, &worn, 1, pal));
+    long off = 0;
+    for (int i = 0; i < ROCK * ROCK; i++) {
+        const uint8_t *px = rock + 4 * i, at = fam_palette_index(pal, px[0], px[1], px[2]);
+        for (int c = 0; c < 3; c++) off += labs((long)(pal[3 * at + c] << 2) - px[c]);
+    }
+    CHECK(off / (ROCK * ROCK * 3) <= 8);
+}
+
 int main(void)
 {
+    test_the_stage_keeps_a_rocks_range_of_tones();
     test_the_stage_keeps_its_objects_colours();
     test_small_bright_things_keep_their_colour();
     test_resample_colour_by_alpha();
