@@ -17,6 +17,7 @@
 
 static struct {
     char track[16];
+    int mirrored;              /* the race's art is the mirrored variant's */
     GenSkyHour hour;
     int state;                 /* 0 not asked yet, 1 on, -1 off for this race */
     const uint8_t *source;     /* the picture that was cut */
@@ -39,8 +40,9 @@ static int wanted(void)
     return sky.track[0] != 0 && port_settings_profile() == PROFILE_RESTOMOD && (off == NULL || off[0] != '1');
 }
 
-void gen_sky_race_start(const char *track, int time)
+void gen_sky_race_start(const char *track, int time, int mirrored)
 {
+    sky.mirrored = mirrored;
     snprintf(sky.track, sizeof sky.track, "%s", track != NULL ? track : "");
     sky.hour = time == LIGHT_TIME_DAWN ? GEN_SKY_DAWN : time == LIGHT_TIME_DUSK ? GEN_SKY_DUSK : time == LIGHT_TIME_NIGHT ? GEN_SKY_NIGHT : GEN_SKY_DAY;
     sky.state = 0, sky.painted = 0, sky.source = NULL, sky.mirror_width = 0;
@@ -60,8 +62,12 @@ int gen_sky_race_tint(float tint[3])
 static int cut(const FshEntry *horz)
 {
     if (!wanted()) return 0;
-    uint8_t *const land = track_mask_load(sky.track, "sky", horz->width, horz->height);   /* white land, black sky */
+    /* white land, black sky; a track whose mirrored picture is another one (TR7's is turned left to right) has a second mask for it */
+    const char *name = "sky_mirror";
+    uint8_t *land = sky.mirrored ? track_mask_load(sky.track, name, horz->width, horz->height) : NULL;
+    if (land == NULL) name = "sky", land = track_mask_load(sky.track, name, horz->width, horz->height);
     if (land == NULL) return 0;
+    port_log("generated sky: %s cut by %s\n", sky.track, name);
     const size_t n = (size_t)horz->width * horz->height;
     uint8_t *const texels = malloc(n);
     const int marker = texels != NULL ? gen_sky_cut(horz->payload, land, n, texels, 255) : -1;

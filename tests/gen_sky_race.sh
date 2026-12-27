@@ -1,7 +1,7 @@
 #!/bin/sh
 # usage: gen_sky_race.sh <tnfs> <repository> <scratch dir>
 # The generated sky in a race: Restomod's frame of a CD track shows the painted sky where the horizon picture was sky, by the track's shipped mask
-# (data/track_masks/<TRACK>/sky.png); Stock keeps the CD's, and so does TNFS_CD_SKY=1.
+# (data/track_masks/<TRACK>/sky.png), over the noon art; Stock keeps the CD's, and so does TNFS_CD_SKY=1.
 set -eu
 tnfs=$1 repo=$2 work=$3
 rm -rf "${work:?}"
@@ -14,8 +14,8 @@ frame() {   # frame <name> <profile> <TNFS_CD_SKY>
     rm -f "${work:?}"/user/*.cfg
     printf 'profile=%s\n' "$2" > "$work/user/port.cfg"
     printf 'render_scale=2\nformat=16:9\n' > "$work/user/$2.cfg"
-    env TNFS_CD_SKY="$3" TNFS_PREF_DIR="$work/pref" TNFS_NO_SEND=1 SDL_VIDEO_DRIVER=dummy SDL_AUDIO_DRIVER=dummy ASAN_OPTIONS=detect_leaks=0 \
-        TNFS_VIEW=0 TNFS_FRAMES=1 TNFS_LIGHT_TIME="${hour:-day}" "$tnfs" --data "$repo/original" --user "$work/user" --drive CY1 --node 70 --screenshot "$work/$1.ppm" > "$work/$1.log" 2>&1
+    env TNFS_CD_SKY="$3" ${art:-TNFS_MIDDAY=1} TNFS_PREF_DIR="$work/pref" TNFS_NO_SEND=1 SDL_VIDEO_DRIVER=dummy SDL_AUDIO_DRIVER=dummy ASAN_OPTIONS=detect_leaks=0 \
+        TNFS_VIEW=0 TNFS_FRAMES=1 TNFS_LIGHT_TIME="${hour:-day}" "$tnfs" --data "$repo/original" --user "$work/user" --drive "${track:-CY1}" --node 70 --screenshot "$work/$1.ppm" > "$work/$1.log" 2>&1
     test -s "$work/$1.ppm" || { cat "$work/$1.log"; exit 1; }
 }
 
@@ -51,4 +51,15 @@ if road(sys.argv[1]) == road(sys.argv[2]):
     sys.exit("restomod: the road keeps the CD's dusk light under the generated sky")
 PY
 cmp "$work/stock.ppm" "$work/stock_plain.ppm"
+# the masks are the noon art's: over the track's own evening art (a race with no light effects) the CD's sky stays
+art=TNFS_EVENING=1
+frame evening restomod 0
+frame evening_plain restomod 1
+cmp "$work/evening.ppm" "$work/evening_plain.ppm" || { echo "restomod: the noon mask cuts the evening art"; exit 1; }
 grep -q 'generated sky: CY1' "$work"/user/logs/spirited-drive*.log
+# TR7's mirrored noon picture is the other one turned left to right: it takes a mask of its own
+art=TNFS_MIDDAY=1 track=TR7
+export TNFS_MIRROR=1
+frame mirrored restomod 0
+unset TNFS_MIRROR
+grep -q 'generated sky: TR7 cut by sky_mirror' "$work"/user/logs/spirited-drive*.log || { echo "restomod: mirrored TR7 keeps the unmirrored mask"; exit 1; }
