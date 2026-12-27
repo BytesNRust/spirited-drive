@@ -58,6 +58,13 @@ mkdir -p "$work/open/DATA/TRACKS/PARK" "$work/open/DATA/GAMEART"
 "$maker" --disc "$work/open" --no-solids
 "$studio" nfs3 track "$work/open" park "$work/cleared" --data "$orig" >"$work/log" 2>&1 || fail "nfs3 track, no objects: $(cat "$work/log")"
 diff -r -q "$piece" "$work/cleared" >/dev/null && fail "the objects of the disc change nothing"
+# High Stakes' fences on a median, in the middle of our road, stand: both of the fence's sides, the outer one 4 m out
+stand() { sed -n 's/^scenery: \([0-9]*\) objects stand.*/\1/p' "$1"; }
+"$studio" nfs3 track "$disc" park "$work/unfenced" --data "$orig" >"$work/log" 2>&1 || fail "nfs3 track: $(cat "$work/log")"
+mkdir -p "$work/fenced/DATA/TRACKS/PARK" "$work/fenced/DATA/GAMEART"
+"$maker" --disc "$work/fenced" --median-fence
+"$studio" nfs3 track "$work/fenced" park "$work/railed" --data "$orig" >"$work/log2" 2>&1 || fail "nfs3 track, a median's fence: $(cat "$work/log2")"
+[ "$(stand "$work/log2")" -eq "$(($(stand "$work/log") + 1))" ] || fail "the median's fence does not stand: $(cat "$work/log") / $(cat "$work/log2")"
 "$studio" nfs3 track "$disc" SNOWY "$work/none" --data "$orig" >/dev/null 2>"$work/log" && fail "a track the disc lacks was accepted"
 grep -q SNOWY "$work/log" || fail "the refusal does not name the track: $(cat "$work/log")"
 [ -e "$work/none" ] && fail "a refused run left files"
