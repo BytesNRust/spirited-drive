@@ -882,6 +882,7 @@ static uint8_t *hs_own_sky(const char *disc, const char *track)
         if (ok) {
             uint8_t *clouds = cloudy ? clouds_of(&art.fsh) : NULL;
             sky = nfs3_sky((const uint8_t *const *)pieces, top, base, clouds, HS_SKY_LAND_TOP, HS_SKY_LAND_END);
+            if (sky != NULL) hs_sky_edges(sky, top);
             free(clouds);
         }
         for (int k = 0; k < NFS3_SKY_PIECES; ++k) free(pieces[k]);
