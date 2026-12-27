@@ -1,4 +1,4 @@
-**Spirited Drive** 0.21.0 is our Christmas release, three days after 0.20.0: replays you hear from the television camera, traffic in single races, rivals that slip in rain and snow, and tournaments that remember where you were.
+**Spirited Drive** 0.21.0 is our Christmas release: replays you hear from the television camera, traffic in single races, rivals that slip in rain and snow, and tournaments that remember where you were.
 
 <p>
 <img width="425" alt="A replay seen from a helicopter camera, two cars on the road" src="IMAGE-1" />
