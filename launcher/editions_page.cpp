@@ -12,8 +12,8 @@
 namespace {
 
 const float LIST_CHARS = 20.0f;
-const char *const TAB_NAMES[CONTENT_TABS] = { "Cars", "Tracks", "Tweaks" };
-const char *const TAB_PROBES[CONTENT_TABS] = { "tab_cars", "tab_tracks", "tab_tweaks" };
+const char *const TAB_NAMES[CONTENT_TABS] = { "Cars", "Tracks", "Tweaks", "Tournaments" };
+const char *const TAB_PROBES[CONTENT_TABS] = { "tab_cars", "tab_tracks", "tab_tweaks", "tab_tournaments" };
 
 char g_name[EDITION_NAME_MAX + 1];
 
@@ -92,7 +92,7 @@ void row_note(const ContentRow &r)
     if (r.kind == CONTENT_ROW_GAME) ImGui::TextDisabled("game");
     else if (r.kind == CONTENT_ROW_MOD) ImGui::TextDisabled("mod %s", r.version);
     else if (r.kind == CONTENT_ROW_MISSING) ImGui::TextDisabled("missing");
-    else ImGui::TextDisabled("removed");
+    else if (r.kind == CONTENT_ROW_REMOVED) ImGui::TextDisabled("removed");
 }
 
 /* the rows are rebuilt by every change, so one change ends the frame's loop */
@@ -134,7 +134,9 @@ void rows(EditionsModel *m, char *picked, const char *shown)
             ui_probe(probe);
             ImGui::EndDisabled();
             ImGui::TableNextColumn();
-            if (ImGui::Selectable("##pick", SDL_strcmp(shown, r.id) == 0, ImGuiSelectableFlags_AllowOverlap, ImVec2(0, ImGui::GetFrameHeight())))
+            /* a tournament is no mod: nothing to show on the side */
+            if (ImGui::Selectable("##pick", SDL_strcmp(shown, r.id) == 0, ImGuiSelectableFlags_AllowOverlap, ImVec2(0, ImGui::GetFrameHeight())) &&
+                m->tab != CONTENT_TOURNAMENTS)
                 SDL_strlcpy(picked, r.id, MOD_INI_ID_MAX + 1);
             snprintf(probe, sizeof probe, "pick%d", i);
             ui_probe(probe);
@@ -145,6 +147,10 @@ void rows(EditionsModel *m, char *picked, const char *shown)
             ImGui::AlignTextToFramePadding();
             row_note(r);
             ImGui::TableNextColumn();
+            if (m->tab == CONTENT_TOURNAMENTS) {   /* the game's order: no arrows */
+                ImGui::PopID();
+                continue;
+            }
             ImGui::BeginDisabled(!r.movable);
             if (ImGui::ArrowButton("up", ImGuiDir_Up)) moved = i, step = -1;
             snprintf(probe, sizeof probe, "row_up%d", i);

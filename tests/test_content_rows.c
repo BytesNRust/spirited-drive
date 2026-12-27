@@ -38,7 +38,7 @@ static void setup(void)
     installed[3] = mod("grippy", "Grippy Tyres", "1.0", MOD_TYPE_TWEAK);
     removed[0] = mod("old-car", "Old Car", "0.1", MOD_TYPE_CAR);
     removed[1] = mod("old-tweak", "Old Tweak", "3.0", MOD_TYPE_TWEAK);
-    mods = (ContentMods){ installed, backups, 4, removed, 2 };
+    mods = (ContentMods){ installed, backups, 4, removed, 2, NULL, 0, 0 };
 }
 
 static Edition edition(const char *cars, const char *tracks, const char *tweaks)
@@ -269,6 +269,87 @@ static void test_the_rule(void)
     CHECK_EQ_INT(content_rules_ok(&e, &mods), CONTENT_RULES_NO_CAR | CONTENT_RULES_NO_TRACK);
 }
 
+/* the Tournaments tab: the originals' three classes and ours "(game)", then the player's */
+static const ContentTournament TOURNAMENTS[] = {
+    { "original.a", "Class A", 0, 1 }, { "original.b", "Class B", 0, 1 }, { "original.c", "Class C", 0, 1 },
+    { "coast", "Coast Cup", 0, 1 }, { "night-cup", "Night Cup", 1, 0 },   /* the last one is the player's and cannot be raced */
+};
+
+static Edition with_tournaments(const char *line)
+{
+    char text[1024];
+    snprintf(text, sizeof text, "name=Mine\ncars=m-viper\ntracks=city\n%s", line);
+    Edition e;
+    char why[128];
+    memset(&e, 0, sizeof e);
+    CHECK(edition_parse((const uint8_t *)text, strlen(text), &e, why, sizeof why));
+    return e;
+}
+
+static const char *ticked(const ContentRows *r)
+{
+    static char out[512];
+    out[0] = '\0';
+    for (int i = 0; i < r->count; i++)
+        if (r->row[i].on) snprintf(out + strlen(out), sizeof out - strlen(out), "%s%s", out[0] ? " " : "", r->row[i].id);
+    return out;
+}
+
+static void test_the_tournaments_tab(void)
+{
+    ContentMods m = mods;
+    m.tournaments = TOURNAMENTS, m.tournament_count = 5;
+    ContentRows r;
+    content_rows_build(&r, NULL, CONTENT_TOURNAMENTS, &m);   /* the standard edition: all, locked */
+    CHECK_EQ_STR(ids(&r), "original.a original.b original.c coast night-cup");
+    CHECK_EQ_STR(ticked(&r), "original.a original.b original.c coast night-cup");
+    CHECK(r.locked && !r.row[0].switchable && !r.row[0].movable);
+    CHECK_EQ_INT(r.row[0].kind, CONTENT_ROW_GAME);
+    CHECK_EQ_INT(r.row[4].kind, CONTENT_ROW_OWN);
+
+    Edition e = with_tournaments(""), out;
+    content_rows_build(&r, &e, CONTENT_TOURNAMENTS, &m);   /* no key, not the stock content: none ticked */
+    CHECK_EQ_STR(ticked(&r), "");
+    CHECK(r.row[3].switchable && !r.row[3].shaded && !r.row[3].movable);
+    CHECK(r.row[4].shaded && !r.row[4].switchable);
+    m.stock = 1;
+    content_rows_build(&r, &e, CONTENT_TOURNAMENTS, &m);   /* no key, the stock content: all ticked */
+    CHECK_EQ_STR(ticked(&r), "original.a original.b original.c coast night-cup");
+    CHECK_EQ_INT(content_rows_switch(&e, &out, CONTENT_TOURNAMENTS, &r, 1), 1);   /* the first untick writes what is shown less it */
+    CHECK(out.has_tournaments);
+    CHECK_EQ_INT(out.tournaments, 4);
+    content_rows_build(&r, &out, CONTENT_TOURNAMENTS, &m);
+    CHECK_EQ_STR(ticked(&r), "original.a original.c coast night-cup");
+
+    e = with_tournaments("tournaments=coast,gone\n");   /* a listed one with no file: a row that can be unticked */
+    m.stock = 0;
+    content_rows_build(&r, &e, CONTENT_TOURNAMENTS, &m);
+    CHECK_EQ_STR(ids(&r), "original.a original.b original.c coast night-cup gone");
+    CHECK_EQ_STR(ticked(&r), "coast gone");
+    CHECK_EQ_INT(r.row[5].kind, CONTENT_ROW_MISSING);
+    CHECK(r.row[5].switchable);
+    CHECK_EQ_INT(content_rows_switch(&e, &out, CONTENT_TOURNAMENTS, &r, 0), 1);
+    CHECK_EQ_INT(out.tournaments, 3);   /* the missing one stays */
+    CHECK_EQ_INT(content_rows_switch(&e, &out, CONTENT_TOURNAMENTS, &r, 4), 0);   /* shaded */
+    CHECK_EQ_INT(content_rows_move(&e, &out, CONTENT_TOURNAMENTS, &r, 3, 1), 0);
+}
+
+static void test_the_tournaments_all_row(void)
+{
+    ContentMods m = mods;
+    m.tournaments = TOURNAMENTS, m.tournament_count = 5;
+    Edition e = with_tournaments(""), out;
+    ContentRows r;
+    content_rows_build(&r, &e, CONTENT_TOURNAMENTS, &m);
+    CHECK_EQ_INT(content_rows_switch_all(&e, &out, CONTENT_TOURNAMENTS, &r), 1);   /* every one that can be raced */
+    CHECK_EQ_INT(out.tournaments, 4);
+    content_rows_build(&r, &out, CONTENT_TOURNAMENTS, &m);
+    Edition none;
+    CHECK_EQ_INT(content_rows_switch_all(&out, &none, CONTENT_TOURNAMENTS, &r), 1);
+    CHECK(none.has_tournaments);
+    CHECK_EQ_INT(none.tournaments, 0);
+}
+
 int main(void)
 {
     setup();
@@ -279,5 +360,7 @@ int main(void)
     test_a_full_list();
     test_the_arrows();
     test_the_rule();
+    test_the_tournaments_tab();
+    test_the_tournaments_all_row();
     return TEST_REPORT();
 }

@@ -2,8 +2,10 @@
 /* See editions_model.h. */
 #include "launcher/editions_model.h"
 
+#include "game/frontend/edition_rules.h"
 #include "game/sys/edition_file.h"
 #include "game/sys/edition_store.h"
+#include "game/sys/tournament_file.h"
 
 #include <stdio.h>
 #include <string.h>
@@ -20,7 +22,33 @@ static void read_mods(EditionsModel *m)
     for (int i = 0; i < installed; i++) m->installed[i] = m->entries[i].info, m->backups[i] = m->entries[i].backups > 0;
     const int removed = mod_store_removed(m->entries, EDITIONS_MODS_MAX);
     for (int i = 0; i < removed; i++) m->removed[i] = m->entries[i].info;
-    m->mods = (ContentMods){ m->installed, m->backups, installed, m->removed, removed };
+    m->mods = (ContentMods){ m->installed, m->backups, installed, m->removed, removed, m->tournaments, 0, 0 };
+}
+
+/* the tournaments the Tournaments tab lists, in the game's order, each with whether the edition `e` can race it */
+static void read_tournaments(EditionsModel *m, const Edition *e)
+{
+    static const char *const CLASS_NAME[] = { "The Need for Speed: Class A", "The Need for Speed: Class B", "The Need for Speed: Class C" };
+    static char ids[EDITIONS_TOURNAMENTS_MAX][MOD_INI_ID_MAX + 1];
+    static TournamentIni t;
+    char why[EDITIONS_WHY_MAX];
+    const int stock = e != NULL && edition_is_stock(e);
+    int n = 0;
+    for (int cls = 0; cls < 3; cls++, n++) {
+        m->tournaments[n] = (ContentTournament){ .open = stock };
+        snprintf(m->tournaments[n].id, sizeof m->tournaments[n].id, "%s", edition_original_class_id(cls));
+        snprintf(m->tournaments[n].name, sizeof m->tournaments[n].name, "%s", CLASS_NAME[cls]);
+    }
+    const int count = tournament_list(ids, EDITIONS_TOURNAMENTS_MAX);
+    for (int i = 0; i < count && n < EDITIONS_TOURNAMENTS_MAX; i++) {
+        if (!tournament_load(ids[i], &t, why, sizeof why)) continue;
+        m->tournaments[n] = (ContentTournament){ .own = !tournament_is_ours(ids[i]), .open = tournament_playable(&t, e, why, sizeof why) };
+        snprintf(m->tournaments[n].id, sizeof m->tournaments[n].id, "%s", ids[i]);
+        snprintf(m->tournaments[n].name, sizeof m->tournaments[n].name, "%.*s", MOD_INI_NAME_MAX, t.name);
+        n++;
+    }
+    m->mods.tournament_count = n;
+    m->mods.stock = stock;
 }
 
 /* the shown edition read and its rows built; one that cannot be read leaves the standard one shown */
@@ -28,7 +56,9 @@ static void show(EditionsModel *m)
 {
     char why[EDITIONS_WHY_MAX];
     if (m->selected > 0 && !edition_load(m->list[m->selected].id, &m->edition, why, sizeof why)) m->selected = 0, refuse(m, why);
-    content_rows_build(&m->rows, m->selected > 0 ? &m->edition : NULL, m->tab, &m->mods);
+    const Edition *const e = m->selected > 0 ? &m->edition : NULL;
+    if (m->tab == CONTENT_TOURNAMENTS) read_tournaments(m, e);
+    content_rows_build(&m->rows, e, m->tab, &m->mods);
 }
 
 /* the list read again, with the edition `id` shown (the standard one when it is not there) */
