@@ -35,6 +35,9 @@ int gen_sky_race_overcast(const uint8_t fog[3], const uint8_t rain[256], uint32_
 /* that sky into the frame's marker pixels of `box`, in the palette's own colours, so the rain and the snow fall in front of it;
  * `flash` is the lightning's table of this frame, or NULL */
 void gen_sky_race_bake(uint8_t *pixels, int pitch, const int32_t box[4], const uint8_t *flash);
+/* the sun's flare (sun_flare.h) over the frame's 3D in `box`, as strong as the sun is seen on the generated sky; none at night, under a covered sky or
+ * with «Particle effects» off. Clear weather only */
+void gen_sky_race_flare(uint8_t *pixels, int pitch, const int32_t box[4]);
 /* the overlay to present `pixels` with: the sky under it and `next` over it; `next` itself when the frame has no generated sky */
 const PlatformOverlay *gen_sky_race_overlay(const uint8_t *pixels, int width, int height, const PlatformOverlay *next);
 

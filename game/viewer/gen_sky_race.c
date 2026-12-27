@@ -17,6 +17,7 @@
 #include "viewer/gen_sky.h"
 #include "game/race/lamp_flare.h"
 #include "viewer/sky_art_draw.h"
+#include "viewer/sun_flare.h"
 
 static struct {
     char track[16];
@@ -40,6 +41,7 @@ static struct {
     uint8_t shown[768];        /* and the palette it is shown with */
     const void *hour_art;      /* that one, once counted */
     uint32_t cd[256];          /* how many of the CD sky's texels have each colour: the picture's, or the hour's own sky's */
+    int flare;                 /* how much of the sun's flare shows, percent; -1 before the race's first frame */
 } sky;
 
 static GenSkyDeck deck;   /* the covered sky's clouds, of the race's hour */
@@ -57,7 +59,7 @@ void gen_sky_race_start(const char *track, int time, int mirrored)
     sky.mirrored = mirrored;
     snprintf(sky.track, sizeof sky.track, "%s", track != NULL ? track : "");
     sky.hour = time == LIGHT_TIME_DAWN ? GEN_SKY_DAWN : time == LIGHT_TIME_DUSK ? GEN_SKY_DUSK : time == LIGHT_TIME_NIGHT ? GEN_SKY_NIGHT : GEN_SKY_DAY;
-    sky.state = 0, sky.painted = 0, sky.source = NULL, sky.mirror_width = 0;
+    sky.state = 0, sky.painted = 0, sky.source = NULL, sky.mirror_width = 0, sky.flare = -1;
 }
 
 int gen_sky_race_tint(float tint[3])
@@ -308,6 +310,21 @@ void gen_sky_race_paint(int width, int height, int line, int32_t yaw, const int3
     paint(&sky.shot, sky.plane, 0, height);
     sky.painted = 1;
     halo_over(sky.palette);
+}
+
+void gen_sky_race_flare(uint8_t *pixels, int pitch, const int32_t box[4])
+{
+    if (sky.state <= 0 || !sky.painted || sky.covered || sky.hour == GEN_SKY_NIGHT || !port_sparks()) return;
+    const int32_t in[4] = { box[0] < 0 ? 0 : box[0], box[1] < 0 ? 0 : box[1], box[2] > sky.width ? sky.width : box[2], box[3] > sky.height ? sky.height : box[3] };
+    const int seen = sky.shot.body ? sun_flare_seen(pixels, pitch, in, sky.shot.body_x, sky.shot.body_y, sky.height / 40, (uint8_t)sky.marker) : 0;
+    /* a quarter of the way to what is seen each frame: a tree passing in front does not make it blink */
+    sky.flare = sky.flare < 0 ? seen : sky.flare + (seen - sky.flare) / 4 + (seen > sky.flare) - (seen < sky.flare);
+    if (sky.flare <= 0 || !sky.shot.body) return;
+    uint8_t colour[3];
+    gen_sky_sun_colour(sky.hour, colour);
+    drive_light_palette(sky.palette, sky.shown);
+    const SunFlareFrame frame = { pixels, pitch, sky.plane, sky.width, in, (uint8_t)sky.marker, sky.shown, palette_world_usable() };
+    sun_flare_draw(&frame, sky.shot.body_x, sky.shot.body_y, sky.height, colour, sky.flare);
 }
 
 /* the mirror's sky: the one behind, on the rows where the mirror shows and level with its middle; `next` when it does not show */
