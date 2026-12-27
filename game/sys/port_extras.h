@@ -20,6 +20,8 @@ typedef enum { UNITS_MPH = 0, UNITS_KMH = 1 } SpeedUnits;
 typedef enum { DASH_BOX_MAP = 0, DASH_BOX_CLEAR = 1, DASH_BOX_LEVER = 2, DASH_BOX_HIDDEN = 3 } DashBox;
 /* #417, Restomod's Race screen: the outside views' rev counter shown or left out */
 typedef enum { TACH_DIAL = 0, TACH_HIDDEN = 1 } TachStyle;
+/* the mirrors in the race: the inside one alone (the original's), none at all, or with the door mirrors of a car whose wide dash art has them, their glass plain or reflecting */
+typedef enum { MIRRORS_INSIDE = 0, MIRRORS_HIDDEN = 1, MIRRORS_DOORS_PLAIN = 2, MIRRORS_DOORS = 3 } MirrorsShown;
 
 /* port: Customize Spirited Drive's Lunar Gravity: where the moon's pull applies (lunar_springs.h's lunar_gravity_active) */
 typedef enum { LUNAR_GRAVITY_OFF = 0, LUNAR_GRAVITY_SPRINGS = 1, LUNAR_GRAVITY_ALL = 2 } LunarGravity;
@@ -45,6 +47,7 @@ typedef struct {
                          * Last, so the positional initialisers above keep their meaning. */
     DashBox dash_box;   /* DASH_BOX_MAP */
     TachStyle tach;     /* TACH_DIAL */
+    MirrorsShown mirrors;   /* MIRRORS_INSIDE */
     int movies_wide;    /* 0/1: on a wide screen a movie fills its width (the picture scaled up, its top and bottom cropped, tgv_wide.h);
                          * 0 the exe's look, the 4:3 frame in the middle. On. Last, as above. */
     int follow_camera;  /* 0/1: every camera follows the car's heading, the road behind drawn (race_follow.h); 0 the exe's.

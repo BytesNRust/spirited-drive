@@ -57,7 +57,7 @@ const ExtrasScreen EXTRAS_SCREEN[EXTRAS_SCREENS] = {
     { "Cheats", 6, { ROW_EXPLODE, ROW_NITRO, ROW_TURBO, ROW_NO_TUMBLE, ROW_WARRIOR, ROW_LUNAR_GRAVITY } },
     { "Unlocks and mods", 6, { ROW_RIVAL, ROW_LUNAR, ROW_UNLOCK, ROW_EXTRA_LIVERY, ROW_BODY_SHINE, ROW_PARTICLES } },
     { "Driving", 8, { ROW_UNITS, ROW_ASSISTS, ROW_DIFFICULTY, ROW_GHOST, ROW_TRAFFIC, ROW_POLICE, ROW_POLICE_CAR, ROW_SINGLE_TRAFFIC } },
-    { "Race screen", 10, { ROW_BUMPER_MIRROR, ROW_BUMPER_RADAR, ROW_RADAR_BEEP, ROW_REPLAY, ROW_MARKERS, ROW_STATS, ROW_DASH_BOX, ROW_TACH, ROW_PEDALS, ROW_FOLLOW_CAMERA } },
+    { "Race screen", 11, { ROW_MIRRORS, ROW_BUMPER_MIRROR, ROW_BUMPER_RADAR, ROW_RADAR_BEEP, ROW_REPLAY, ROW_MARKERS, ROW_STATS, ROW_DASH_BOX, ROW_TACH, ROW_PEDALS, ROW_FOLLOW_CAMERA } },
     { "Miscellaneous", 8, { ROW_START, ROW_MOVIES, ROW_CARD_BADGES, ROW_PAD_KEYBOARD, ROW_REPLAY_VHS, ROW_REPLAY_VHS_DISPLAY, ROW_STATISTICS, ROW_USAGE_ID } },
 };
 /* the hub's rows past the sub-screens: the actions, by their rows */
@@ -78,7 +78,7 @@ static const char *const LABEL[EXTRAS_ROWS] = {
     "Explode mode", "Nitro mode", "Turbo mode", "No flip on crash", "Warrior Player Car", "Lunar Gravity",
     "Warrior Rival Car", "Lunar Springs Track",
     "Unlock Level", "Car Colours", "Body shine", "Particle effects",
-    "Speed units", "No driving assists", "Bumper view mirror", "Exterior views police radar", "Police radar beep",
+    "Speed units", "No driving assists", "Mirrors", "Bumper view mirror", "Exterior views police radar", "Police radar beep",
     "Replay cameras in race mode", "Rival car markers", "3D render stats", "Right panel", "Rev counter gauge", "Pedal and steering gauges", "360 Camera", "Ghost car", "Difficulty", "Traffic", "Police", "Police car", "Traffic",
     "Start Screen", "Intro video", "Card badges (track, car)", "On-screen keyboard", "VHS replay", "VHS replay display", "Open the log folder", "Star us on GitHub", "Restore profile defaults", "Statistics", "New usage ID"
 };
@@ -88,7 +88,7 @@ static const char *const ROW_KEY[EXTRAS_ROWS] = {
     "explode", "nitro", "turbo", "no_tumble", "warrior", "lunar_gravity",
     "warrior_rival", "lunar_springs",
     NULL, "extra_liveries", "paint_shine", "sparks",
-    "units", "no_assists", "bumper_mirror", "bumper_radar", "no_radar_beep",
+    "units", "no_assists", "mirrors", "bumper_mirror", "bumper_radar", "no_radar_beep",
     "replay_cameras", "car_markers", "stats_overlay", "dash_box", "tach", "pedals_hud", "follow_camera", "ghost", "difficulty", "traffic_amount", "no_police", "police_car", "single_race_traffic",
     "start", "no_movies", "card_badges", "pad_keyboard", "replay_vhs", "replay_vhs_display", NULL, NULL, NULL, "update_check", NULL
 };
@@ -236,6 +236,7 @@ static void police_car_stepped(PortExtras *e, int step)
 static void value(PortExtras *e, int16_t unlock, int row, char out[16])
 {
     static const char *const START[3] = { "Game Mode", "Multiplayer", "Single player" };   /* by StartScreen; the row's order is START_ORDER */
+    static const char *const MIRRORS[4] = { "Inside only", "Hidden", "No reflection", "All" };   /* MirrorsShown's order */
     static const char *const DASH_BOX[4] = { "Map", "Clear map", "Gear lever", "Hidden" };
     static const char *const PAINT_SHINE[3] = { "Off", "Soft", "Full" };   /* PAINT_SHINE_*'s order */
     static const char *const REPLAY_VHS[3] = { "Off", "Soft", "Full" };    /* VHS_*'s order */
@@ -256,6 +257,7 @@ static void value(PortExtras *e, int16_t unlock, int row, char out[16])
     else if (row == ROW_UNITS) snprintf(out, 16, "%s", shows_kmh(e) ? "km/h" : "mph");
     else if (row == ROW_UNLOCK) snprintf(out, 16, "%d", unlock);
     else if (row == ROW_LUNAR_GRAVITY) snprintf(out, 16, "%s", GRAVITY[(unsigned)e->lunar_gravity % 3]);
+    else if (row == ROW_MIRRORS) snprintf(out, 16, "%s", MIRRORS[(unsigned)e->mirrors % 4]);
     else if (row == ROW_TACH) snprintf(out, 16, "%s", e->tach == TACH_HIDDEN ? "Hidden" : "Dial");
     else if (row == ROW_DASH_BOX) snprintf(out, 16, "%s", DASH_BOX[(unsigned)e->dash_box % 4]);
     else if (row == ROW_DIFFICULTY) snprintf(out, 16, "%s", DIFFICULTY[(unsigned)e->difficulty % 3]);
@@ -458,6 +460,15 @@ static int traffic_after(int amount, int step)
     return BY_AMOUNT[(at + step + 4) % 4];
 }
 
+/* port: the mirrors a press leads to, rightwards more of them: Hidden, Inside only, No reflection, All and round */
+static MirrorsShown mirrors_after(MirrorsShown shown, int step)
+{
+    static const MirrorsShown BY_AMOUNT[4] = { MIRRORS_HIDDEN, MIRRORS_INSIDE, MIRRORS_DOORS_PLAIN, MIRRORS_DOORS };
+    int at = 0;
+    while (at < 3 && BY_AMOUNT[at] != shown) at++;
+    return BY_AMOUNT[(at + step + 4) % 4];
+}
+
 /* a switch row changed by `step` (+1 or -1): flags flip, Unlock and Start step through their three values */
 static void change(Page *p, PortExtras *e, int16_t *unlock, int step, const ExtrasMenuOps *o)
 {
@@ -472,6 +483,7 @@ static void change(Page *p, PortExtras *e, int16_t *unlock, int step, const Extr
     else if (row == ROW_UNLOCK) *unlock = (int16_t)((*unlock + step + 3) % 3);
     else if (row == ROW_LUNAR_GRAVITY) e->lunar_gravity = (e->lunar_gravity + step + 3) % 3;
     else if (row == ROW_DASH_BOX) e->dash_box = (DashBox)((e->dash_box + step + 4) % 4);
+    else if (row == ROW_MIRRORS) e->mirrors = mirrors_after(e->mirrors, step);
     else if (row == ROW_TACH) e->tach = e->tach == TACH_HIDDEN ? TACH_DIAL : TACH_HIDDEN;
     else if (row == ROW_DIFFICULTY) e->difficulty = (e->difficulty + step + 3) % 3;
     else if (row == ROW_TRAFFIC) e->traffic_amount = traffic_after(e->traffic_amount, step);

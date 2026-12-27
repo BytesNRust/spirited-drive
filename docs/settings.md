@@ -165,6 +165,7 @@ Mirror, Rally and Lost Vegas have no switch: they come from the Unlock Level, as
 | `paint_shine` | 1 | 1 | page 1: Body shine | 0 Off, 1 Soft, 2 Full: how strong the envmap (`body_shine`) is on the cars' paint; glass and lamps shine the same in the three. Visual only. Restomod only (Off in Stock and Restored, which have no `body_shine`) | 0 / 0 / 1 |
 | `units` | `mph` | `mph` | page 2: Speed units | `mph`, `kmh`; an old `language` reads as `mph` | not set |
 | `no_assists` | 0 | 0 | page 2: No driving assists | | not set |
+| `mirrors` | inside | inside | page 2: Mirrors (Inside only / Hidden / No reflection / All) | `hidden` takes away every mirror; `doors_plain` and `doors` add the door mirror to the wide dash of a car whose art has it, its glass plain or with the road reflected; Restomod | inside / inside / doors |
 | `bumper_mirror` | 0 | 0 | page 2: Bumper view mirror | rear-view mirror in the bumper view; F1 in a race; `TNFS_BUMPER_MIRROR` | 0 / 0 / 1 |
 | `bumper_radar` | 0 | 0 | page 2: Bumper view police radar ("Police radar" with `radar_all_views`) | radar detector; F2 in a race; `TNFS_BUMPER_RADAR` | 0 / 0 / 1 |
 | `no_radar_beep` | 0 | 0 | page 2: Police radar beep (On) | 1: the radar detector does not beep; its lights stay. Restomod only | not set |
@@ -239,6 +240,7 @@ All 65 columns of the table. A column that is not here is not touched by any pro
 | `movies_wide` | switches | 0 | 1 | 1 |
 | `extra_liveries` | switches | 0 | 0 | 1 |
 | `rally_gravel` | switches | 0 | 0 | 1 |
+| `mirrors` | choice | inside | inside | doors |
 | `bumper_mirror` | switches | 0 | 0 | 1 |
 | `bumper_radar` | switches | 0 | 0 | 1 |
 | `follow_camera` | switches | 0 | 0 | 1 |

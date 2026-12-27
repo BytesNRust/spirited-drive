@@ -16,6 +16,7 @@ static const char *const START_NAMES[] = { "game_mode", "network", "central" };
 static const char *const UNIT_NAMES[] = { "mph", "kmh" };
 static const char *const DASH_BOX_NAMES[] = { "map", "clear", "lever", "hidden" };
 static const char *const TACH_NAMES[] = { "dial", "hidden" };
+static const char *const MIRRORS_NAMES[] = { "inside", "hidden", "doors_plain", "doors" };
 
 /* The switches, in the order they are written. */
 static const char *const SWITCH_KEYS[] = { "warrior", "explode", "nitro",
@@ -80,6 +81,12 @@ static void apply(PortExtras *e, const char *key, const char *value)
         for (int i = 0; i < 2; i++)
             if (strcmp(value, TACH_NAMES[i]) == 0)
                 e->tach = (TachStyle)i;
+        return;
+    }
+    if (strcmp(key, "mirrors") == 0) {
+        for (int i = 0; i < 4; i++)
+            if (strcmp(value, MIRRORS_NAMES[i]) == 0)
+                e->mirrors = (MirrorsShown)i;
         return;
     }
     if (strcmp(key, "car_paint") == 0) {
@@ -177,8 +184,8 @@ size_t port_extras_format(const PortExtras *e, char *out, size_t size)
 {
     int rows[SWITCH_COUNT];
     switch_read(e, rows);
-    int n = snprintf(out, size, "start=%s\nunits=%s\ndash_box=%s\ntach=%s\n", START_NAMES[e->start],
-                       UNIT_NAMES[e->units], DASH_BOX_NAMES[e->dash_box], TACH_NAMES[e->tach]);
+    int n = snprintf(out, size, "start=%s\nunits=%s\ndash_box=%s\ntach=%s\nmirrors=%s\n", START_NAMES[e->start],
+                       UNIT_NAMES[e->units], DASH_BOX_NAMES[e->dash_box], TACH_NAMES[e->tach], MIRRORS_NAMES[e->mirrors]);
     if (n < 0 || (size_t)n >= size)
         return 0;
     for (int i = 0; i < SWITCH_COUNT; i++) {
