@@ -1165,7 +1165,7 @@ if(NOT EMSCRIPTEN)
     else()
         set(TNFS_CARD_SHOT studio/car_card_shot.c)
     endif()
-    add_library(tnfs_tools STATIC studio/fsio.c studio/slot.c studio/track_new.c studio/help.c studio/car_new.c studio/car_import.c studio/car_resize.c studio/car_texture.c studio/car_wheel.c studio/car_kit.c studio/wide_dash_kit.c studio/track_kit.c studio/track_kit_object.c studio/car_kit_check.c studio/car_view.c studio/car_card.c ${TNFS_CARD_SHOT} studio/car_masks.c studio/mod_validate.c studio/mod_pack.c studio/fam_command.c studio/pack_tree.c studio/gt2.c studio/nfs3.c studio/nfs3_track.c studio/hs_track.c studio/nfs2.c studio/nfs2_track.c studio/nfs2_dress.c studio/od1.c studio/disc_import.c studio/dash_piece.c studio/dash_new.c)
+    add_library(tnfs_tools STATIC studio/fsio.c studio/slot.c studio/track_new.c studio/help.c studio/car_new.c studio/car_import.c studio/car_resize.c studio/car_texture.c studio/car_wheel.c studio/car_kit.c studio/wide_dash_kit.c studio/track_kit.c studio/track_kit_object.c studio/car_kit_check.c studio/car_view.c studio/car_card.c ${TNFS_CARD_SHOT} studio/car_masks.c studio/mod_validate.c studio/mod_pack.c studio/fam_command.c studio/pack_tree.c studio/gt2.c studio/nfs3.c studio/nfs3_track.c studio/hs_track.c studio/track_project.c studio/nfs2.c studio/nfs2_track.c studio/nfs2_dress.c studio/od1.c studio/disc_import.c studio/dash_piece.c studio/dash_new.c)
     target_include_directories(tnfs_tools PUBLIC .)
     target_link_libraries(tnfs_tools PUBLIC tnfs_core)
     target_compile_options(tnfs_tools PRIVATE ${TNFS_WARNINGS})
@@ -2075,7 +2075,7 @@ if(NOT EMSCRIPTEN)
         set_tests_properties(editor_import_gt2 PROPERTIES TIMEOUT 300)
         add_test(NAME editor_import_nfs3_track COMMAND sh ${CMAKE_SOURCE_DIR}/tests/editor_import_nfs3_track.sh $<TARGET_FILE:tnfs-track-editor> $<TARGET_FILE:test_nfs3_road> ${CMAKE_SOURCE_DIR}/original ${CMAKE_SOURCE_DIR}/data)   # Import on My projects: the NFS III tracks tab
         set_tests_properties(editor_import_nfs3_track PROPERTIES TIMEOUT 300)
-        add_test(NAME editor_import_nfs2_track COMMAND sh ${CMAKE_SOURCE_DIR}/tests/editor_import_nfs2_track.sh $<TARGET_FILE:tnfs-track-editor> $<TARGET_FILE:test_nfs2_road> ${CMAKE_SOURCE_DIR}/original ${CMAKE_SOURCE_DIR}/data)   # the same tab with a NFS II SE disc
+        add_test(NAME editor_import_nfs2_track COMMAND sh ${CMAKE_SOURCE_DIR}/tests/editor_import_nfs2_track.sh $<TARGET_FILE:tnfs-track-editor> $<TARGET_FILE:test_nfs2_road> ${CMAKE_SOURCE_DIR}/original ${CMAKE_SOURCE_DIR}/data $<TARGET_FILE:tnfs-studio>)   # the same tab with a NFS II SE disc
         set_tests_properties(editor_import_nfs2_track PROPERTIES TIMEOUT 300)
         add_test(NAME editor_import_nfs2 COMMAND sh ${CMAKE_SOURCE_DIR}/tests/editor_import_nfs2.sh $<TARGET_FILE:tnfs-track-editor> $<TARGET_FILE:test_nfs2_model> ${CMAKE_SOURCE_DIR}/original ${CMAKE_SOURCE_DIR}/data $<TARGET_FILE:test_nfs2>)   # Import on My projects: the NFS II SE cars tab
         set_tests_properties(editor_import_nfs2 PROPERTIES TIMEOUT 300)

@@ -20,8 +20,12 @@ disc="$work/disc"
 mkdir -p "$disc/GAMEDATA/TRACKS/TRK002" "$disc/GAMEDATA/RENDER/PC"
 "$maker" --disc "$disc" || { echo "FAIL: the made-up disc"; exit 1; }
 mv "$disc/GAMEDATA/TRACKS/TRK002/SFX.FSH" "$disc/GAMEDATA/RENDER/PC/SFX.FSH" || { echo "FAIL: the made-up disc's lane marks"; exit 1; }
-piece="$work/piece"
-"$studio" nfs3 track "$disc" TRK002 "$piece" --data "$orig" >"$work/log" 2>&1 || fail "nfs3 track: $(cat "$work/log")"
+proj="$work/proj"
+piece="$proj/piece"
+"$studio" nfs3 track "$disc" TRK002 "$proj" --data "$orig" >"$work/log" 2>&1 || fail "nfs3 track: $(cat "$work/log")"
+grep -q '\.raw' "$work/log" && fail "the import names its temporary folder: $(cat "$work/log")"
+grep -q "^project $proj: " "$work/log" || fail "the import does not name the project: $(cat "$work/log")"
+grep -qx "source=nfs3" "$proj/project.ini" 2>/dev/null || fail "not a Studio project: $(cat "$proj/project.ini" 2>&1)"
 for line in id=nfs3-trk002 kind=circuit "name=NFS III Atlantica" stem=N002; do
     grep -qx "$line" "$piece/mod.ini" 2>/dev/null || fail "mod.ini lacks $line: $(cat "$piece/mod.ini" 2>/dev/null)"
 done
@@ -48,22 +52,25 @@ done
 [ "$art" -gt 0 ] || fail "the piece has no FAM"
 mv "$disc/GAMEDATA/TRACKS/TRK002/TR020.QFS" "$work/TR020.QFS"
 "$studio" nfs3 track "$disc" TRK002 "$work/plain" --data "$orig" >"$work/log" 2>&1 || fail "a disc without the track's pictures: $(cat "$work/log")"
-for fam in "$work/plain"/SIMDATA/*TRACKFM/N0021_001.FAM; do
+for fam in "$work/plain/piece"/SIMDATA/*TRACKFM/N0021_001.FAM; do
     "$maker" --dressed "$fam" 2>/dev/null && fail "pictures the disc lacks in $fam"
 done
 echo junk > "$disc/GAMEDATA/TRACKS/TRK002/TR020.QFS"
 "$studio" nfs3 track "$disc" TRK002 "$work/none" --data "$orig" >/dev/null 2>"$work/log" && fail "damaged pictures were accepted"
 grep -q picture "$work/log" || fail "the refusal does not name the pictures: $(cat "$work/log")"
 mv "$work/TR020.QFS" "$disc/GAMEDATA/TRACKS/TRK002/TR020.QFS"
-"$studio" nfs3 track "$disc" TRK002 "$piece" --data "$orig" >/dev/null 2>"$work/log" && fail "a second run overwrote the piece"
+"$studio" nfs3 track "$disc" TRK002 "$proj" --data "$orig" >/dev/null 2>"$work/log" && fail "a second run overwrote the piece"
 grep -q exist "$work/log" || fail "the refusal does not say a file exists: $(cat "$work/log")"
-"$studio" nfs3 track "$disc" trk002 "$piece" --data "$orig" --id my-loop --name "My loop" --force >"$work/log" 2>&1 || fail "--force: $(cat "$work/log")"
+"$studio" nfs3 track "$disc" trk002 "$proj" --data "$orig" --id my-loop --name "My loop" --force >"$work/log" 2>&1 || fail "--force: $(cat "$work/log")"
 grep -qx 'name=My loop' "$piece/mod.ini" || fail "--name was not used"
 # a re-import keeps what the user wrote on the card, and turns on what an older import lacks
-sed 's/^police=yes$/police=no/; /^traffic=/d' "$piece/mod.ini" >"$work/card" && cp "$work/card" "$piece/mod.ini"
-"$studio" nfs3 track "$disc" TRK002 "$piece" --data "$orig" --id my-loop --force >"$work/log" 2>&1 || fail "--force over an edited card: $(cat "$work/log")"
-[ "$(grep '^police=' "$piece/mod.ini")" = police=no ] || fail "the edited police line was not kept: $(cat "$piece/mod.ini")"
-[ "$(grep '^traffic=' "$piece/mod.ini")" = traffic=yes ] || fail "the missing traffic line was not added: $(cat "$piece/mod.ini")"
+for line in traffic=yes police=yes; do
+    grep -qx "$line" "$proj/project.ini" || fail "project.ini lacks $line: $(cat "$proj/project.ini")"
+done
+sed 's/^police=yes$/police=no/; /^traffic=/d' "$proj/project.ini" >"$work/card" && cp "$work/card" "$proj/project.ini"
+"$studio" nfs3 track "$disc" TRK002 "$proj" --data "$orig" --id my-loop --force >"$work/log" 2>&1 || fail "--force over an edited project: $(cat "$work/log")"
+[ "$(grep '^police=' "$proj/project.ini")" = police=no ] || fail "the edited police line was not kept: $(cat "$proj/project.ini")"
+[ "$(grep '^traffic=' "$proj/project.ini")" = traffic=yes ] || fail "the missing traffic line was not added: $(cat "$proj/project.ini")"
 
 mkdir -p "$work/user" && echo "profile=restomod" > "$work/user/port.cfg"
 for node in 0 400; do
@@ -79,18 +86,18 @@ mkdir -p "$town/GAMEDATA/TRACKS/TRK002" "$town/GAMEDATA/RENDER/PC"
 "$maker" --town "$town" || { echo "FAIL: the made-up town"; exit 1; }
 mv "$town/GAMEDATA/TRACKS/TRK002/SFX.FSH" "$town/GAMEDATA/RENDER/PC/SFX.FSH" || { echo "FAIL: the made-up town's lane marks"; exit 1; }
 "$studio" nfs3 track "$town" TRK002 "$work/town" --data "$orig" --id my-town >"$work/log" 2>&1 || fail "the town: $(cat "$work/log")"
-for fam in "$work/town"/SIMDATA/*TRACKFM/N0021_001.FAM; do
-    "$maker" --many "$work/town/SIMDATA/MISC/N0021.TRI" "$fam" || fail "shapes of the town are missing in $fam"
+for fam in "$work/town/piece"/SIMDATA/*TRACKFM/N0021_001.FAM; do
+    "$maker" --many "$work/town/piece/SIMDATA/MISC/N0021.TRI" "$fam" || fail "shapes of the town are missing in $fam"
 done
-"$studio" validate "$work/town" >"$work/log" 2>&1 || fail "the town does not validate: $(cat "$work/log")"
+"$studio" validate "$work/town/piece" >"$work/log" 2>&1 || fail "the town does not validate: $(cat "$work/log")"
 grep -q '^error' "$work/log" && fail "validate reported errors on the town: $(cat "$work/log")"
-"$tnfs" --data "$orig" --user "$work/user" --mods "$work/town" --drive my-town --car 5 --racers 1 --node 0 --screenshot "$work/town.ppm" </dev/null >"$work/log" 2>&1 ||
+"$tnfs" --data "$orig" --user "$work/user" --mods "$work/town/piece" --drive my-town --car 5 --racers 1 --node 0 --screenshot "$work/town.ppm" </dev/null >"$work/log" 2>&1 ||
     fail "the game does not drive the town: $(tail -3 "$work/log")"
 [ -s "$work/town.ppm" ] || fail "no picture of the town"
 cmp -s "$work/0.ppm" "$work/town.ppm" && fail "the town's shapes are not drawn"
 # the race draws the models past the 64th too: without them the picture is another
-"$maker" --hide-high "$work/town/SIMDATA/MISC/N0021.TRI" || fail "the town holds no model past the 64th"
-"$tnfs" --data "$orig" --user "$work/user" --mods "$work/town" --drive my-town --car 5 --racers 1 --node 0 --screenshot "$work/fewer.ppm" </dev/null >"$work/log" 2>&1 ||
+"$maker" --hide-high "$work/town/piece/SIMDATA/MISC/N0021.TRI" || fail "the town holds no model past the 64th"
+"$tnfs" --data "$orig" --user "$work/user" --mods "$work/town/piece" --drive my-town --car 5 --racers 1 --node 0 --screenshot "$work/fewer.ppm" </dev/null >"$work/log" 2>&1 ||
     fail "the game does not drive the town again: $(tail -3 "$work/log")"
 [ -s "$work/fewer.ppm" ] || fail "no second picture of the town"
 cmp -s "$work/town.ppm" "$work/fewer.ppm" && fail "the race does not draw the models past the 64th"
@@ -101,8 +108,8 @@ mkdir -p "$roofed/GAMEDATA/TRACKS/TRK002" "$roofed/GAMEDATA/RENDER/PC"
 "$maker" --roof-disc "$roofed" || { echo "FAIL: the made-up roof"; exit 1; }
 mv "$roofed/GAMEDATA/TRACKS/TRK002/SFX.FSH" "$roofed/GAMEDATA/RENDER/PC/SFX.FSH" || { echo "FAIL: the roofed disc's lane marks"; exit 1; }
 "$studio" nfs3 track "$roofed" TRK002 "$work/roofed" --data "$orig" --id my-roof >"$work/log" 2>&1 || fail "the roofed track: $(cat "$work/log")"
-"$maker" --roofed "$work/roofed/SIMDATA/MISC/N0021.TRI" || fail "the roof is not over the road"
-"$studio" validate "$work/roofed" >"$work/log" 2>&1 || fail "the roofed track does not validate: $(cat "$work/log")"
+"$maker" --roofed "$work/roofed/piece/SIMDATA/MISC/N0021.TRI" || fail "the roof is not over the road"
+"$studio" validate "$work/roofed/piece" >"$work/log" 2>&1 || fail "the roofed track does not validate: $(cat "$work/log")"
 
 "$studio" nfs3 track "$disc" TRK009 "$work/none" --data "$orig" >/dev/null 2>"$work/log" && fail "a track the disc lacks was accepted"
 grep -q TRK009 "$work/log" || fail "the refusal does not name the track: $(cat "$work/log")"

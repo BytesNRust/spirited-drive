@@ -6,7 +6,6 @@
 
 #include "formats/le.h"
 #include "formats/mod_ini.h"
-#include "formats/png.h"
 #include "formats/track_kit_paths.h"
 #include "formats/track_piece.h"
 #include "formats/tri.h"
@@ -14,6 +13,7 @@
 #include "formats/validate.h"
 #include "formats/zip.h"
 #include "studio/fsio.h"
+#include "studio/track_project.h"
 #include "studio/track_kit.h"
 #include "track_kit_project.h"
 #include "workspace.h"
@@ -29,9 +29,6 @@
 enum {
     PATH_CAP = 1024,
     WORD_28_AT = 0x28,
-    CARD_W = 208,
-    CARD_H = 127,   /* a track's card.png (mod_check.c) */
-    CARD_EDGE = 8,
     ID_TRIES = 99,
     STEM_MAX_NUMBER = 999
 };
@@ -185,54 +182,6 @@ static int stage_one(const FileSet *set, const char *stem, Tri *tri)
     return f != NULL && tri_open(tri, f->data, f->size) == TRI_OK;
 }
 
-static void plot(uint8_t *rgba, int x, int y)
-{
-    for (int dy = -1; dy <= 1; ++dy)
-        for (int dx = -1; dx <= 1; ++dx) {
-            const int px = x + dx, py = y + dy;
-            if (px >= 0 && px < CARD_W && py >= 0 && py < CARD_H) memcpy(rgba + 4 * ((size_t)py * CARD_W + px), "\xf0\xf0\xf0\xff", 4);
-        }
-}
-
-/* card.png: the road of `tri` seen from above on a flat background, north up */
-int aw6_card_picture(const Tri *tri, FileSet *set)
-{
-    const uint32_t count = tri->segment_count * TRI_NODES_PER_SEGMENT;
-    double lo[2] = { 0, 0 }, hi[2] = { 0, 0 };
-    for (uint32_t i = 0; i < count; ++i) {
-        TriNode node;
-        if (tri_node(tri, i, &node) != TRI_OK) return 0;
-        const double at[2] = { node.position.x, node.position.z };
-        for (int k = 0; k < 2; ++k) {
-            if (i == 0 || at[k] < lo[k]) lo[k] = at[k];
-            if (i == 0 || at[k] > hi[k]) hi[k] = at[k];
-        }
-    }
-    const double span[2] = { hi[0] - lo[0], hi[1] - lo[1] }, room[2] = { CARD_W - 2 * CARD_EDGE, CARD_H - 2 * CARD_EDGE };
-    double scale = 0;
-    for (int k = 0; k < 2; ++k)
-        if (span[k] > 0 && (scale == 0 || room[k] / span[k] < scale)) scale = room[k] / span[k];
-    uint8_t *rgba = malloc((size_t)CARD_W * CARD_H * 4);
-    if (rgba == NULL) return 0;
-    for (size_t i = 0; i < (size_t)CARD_W * CARD_H; ++i) memcpy(rgba + 4 * i, "\x20\x28\x30\xff", 4);
-    int from[2] = { 0, 0 };
-    for (uint32_t i = 0; i < count; ++i) {
-        TriNode node;
-        (void)tri_node(tri, i, &node);
-        const int to[2] = { (int)lround(CARD_W / 2.0 + (node.position.x - (lo[0] + hi[0]) / 2) * scale),
-                            (int)lround(CARD_H / 2.0 - (node.position.z - (lo[1] + hi[1]) / 2) * scale) };
-        const int steps = i == 0 ? 0 : abs(to[0] - from[0]) > abs(to[1] - from[1]) ? abs(to[0] - from[0]) : abs(to[1] - from[1]);
-        for (int s = 0; s <= steps; ++s) plot(rgba, steps == 0 ? to[0] : from[0] + (to[0] - from[0]) * s / steps, steps == 0 ? to[1] : from[1] + (to[1] - from[1]) * s / steps);
-        from[0] = to[0], from[1] = to[1];
-    }
-    uint8_t *png = NULL;
-    size_t len = 0;
-    const int ok = png_write_rgba(rgba, CARD_W, CARD_H, &png, &len) == PNG_OK && fileset_add(set, "card.png", png, len);
-    free(png);
-    free(rgba);
-    return ok;
-}
-
 /* <tracks_dir>/<id> with an id from `name` that no folder has */
 static int free_dir(const char *tracks_dir, const char *name, char *id, size_t id_cap, char *dir, size_t dir_cap)
 {
@@ -291,7 +240,7 @@ int aw6_import(const Aw6From *from, const Aw6Entry *entry, int chosen, const cha
     int ring = 0;
     if (ok && !(ok = stage_one(&piece, stem, &tri))) refuse(why, why_cap, "the converted road does not open", "");
     if (ok) ring = tri.circuit_segments != 0;
-    if (ok && !(ok = aw6_card_picture(&tri, &piece))) refuse(why, why_cap, "cannot draw the card picture", "");
+    if (ok && !(ok = track_card_picture(&tri, &piece))) refuse(why, why_cap, "cannot draw the card picture", "");
     if (ok) {
         char *readme = aw6_readme(from->aw6, entry);
         if (readme != NULL) ok = fileset_add(&piece, "README.txt", (const uint8_t *)readme, strlen(readme));
@@ -402,6 +351,18 @@ static int make_card(const char *ini, const FileSet *piece, char *card, size_t c
 }
 
 /* project.ini's text (the caller frees) with the card made from it and the files of piece/ in `piece`; NULL with `why` */
+/* a track the command took from a disc keeps its own mod.ini in piece/, so the game drives piece/ as it is; a build's card is made from project.ini */
+static void leave_the_pieces_card(FileSet *piece)
+{
+    for (size_t i = 0; i < piece->count; ++i)
+        if (strcmp(piece->file[i].name, "mod.ini") == 0) {
+            free(piece->file[i].name);
+            free(piece->file[i].data);
+            memmove(&piece->file[i], &piece->file[i + 1], (--piece->count - i) * sizeof piece->file[0]);
+            return;
+        }
+}
+
 static char *open_project(const char *dir, FileSet *piece, char *card, size_t card_cap, ModInfo *info, char *why, size_t why_cap)
 {
     char path[PATH_CAP];
@@ -409,7 +370,7 @@ static char *open_project(const char *dir, FileSet *piece, char *card, size_t ca
     char *ini = read_ini(dir);
     if (ini == NULL) return refuse(why, why_cap, "cannot read", "project.ini"), NULL;
     if (snprintf(path, sizeof path, "%s/piece", dir) >= (int)sizeof path || !fsio_read_tree(path, piece, &err)) refuse(why, why_cap, "cannot read the project's files", err.message);
-    else if (make_card(ini, piece, card, card_cap, info, why, why_cap)) return ini;
+    else if (leave_the_pieces_card(piece), make_card(ini, piece, card, card_cap, info, why, why_cap)) return ini;
     free(ini);
     return NULL;
 }

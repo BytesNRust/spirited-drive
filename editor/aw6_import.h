@@ -51,9 +51,6 @@ int aw6_project_open(const char *dir, Aw6Project *out, char *why, size_t why_cap
  * other lines kept. 0 with `why`, and nothing written. */
 int aw6_project_save(const char *dir, const char *name, const char *description, const char *times, char *why, size_t why_cap);
 
-/* card.png added to `set`: the road of `tri` seen from above, north up */
-int aw6_card_picture(const Tri *tri, FileSet *set);
-
 /* 1 when `dir` holds an imported project */
 int aw6_project_present(const char *dir);
 

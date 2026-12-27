@@ -2,6 +2,7 @@
 /* tnfs-studio nfs2 track: the road of a track of the player's own Need for Speed II SE disc (formats/nfs2_road.h) as a circuit piece. The disc is only read.
  * The road, the height of the land beside it, the ground's pictures, what stands beside the road and the sky's
  * horizon come from the disc; the rest is the donor's. */
+#include "studio/track_project.h"
 #include "studio/nfs2.h"
 
 #include "formats/nfs2_road.h"
@@ -155,5 +156,8 @@ int nfs2_track_command(int argc, char **argv, ExchangeError *err)
     if (piece == NULL) return exchange_fail(err, TRACK_USAGE), 0;
     if (strlen(track) != 4 || strncasecmp(track, "TR", 2) != 0 || !isdigit((unsigned char)track[2]) || !isdigit((unsigned char)track[3]))
         return exchange_fail(err, "'%s' is not a track of the disc: TR00, TR02, ...", track), 0;
-    return nfs2_track_import(disc, atoi(track + 2), donor, data, id, name, piece, force, NULL, err);
+    char mod[1024];
+    if (!track_project_begin(piece, force, mod, sizeof mod, err)) return 0;
+    const int imported = nfs2_track_import(disc, atoi(track + 2), donor, data, id, name, mod, force, NULL, err);
+    return track_project_end(imported, mod, 2, donor, piece, force, err);
 }
