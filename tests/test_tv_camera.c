@@ -642,6 +642,49 @@ static void test_the_helicopter_goes_farther_and_picks_its_side(void)
     CHECK(side > 0);
 }
 
+/* the helicopter takes turns: close on the car, then far off with the car small in a lot of scenery, going from one to the other
+ * smoothly; far off the side one has swung round behind the car and both look flatter; the ground that would hide the car from
+ * far off keeps it close */
+static void test_the_helicopter_alternates_close_and_wide(void)
+{
+    const Road straight = { 0, 0 };
+    const Ground walls = { &straight, 40, 40 };
+    for (int front = 0; front <= 1; front++) {
+        const TvShot shot = front ? TV_SHOT_HELI_FRONT : TV_SHOT_HELI_SIDE;
+        double small = 1e9, big = 0, farthest = 0, behind = 0, ahead_most = 0, off = 0, last[3] = { 0 };
+        for (int32_t tick = 0; tick < 30 * 30; tick++) {
+            const TvCamera c = shot_of(&straight, shot, 80, tick);
+            double side, ahead, up, x = c.position[0] / M, y = c.position[1] / M, z = c.position[2] / M;
+            seen_from(&straight, &c, 80, &side, &ahead, &up);
+            const double away = sqrt(side * side + ahead * ahead);
+            const double width = 2 * sqrt(away * away + up * up) * tan(c.fov * TURN / 720);   /* metres across the picture at the car */
+            if (width < small) small = width;
+            if (width > big) big = width;
+            if (away > farthest) farthest = away, behind = ahead, ahead_most = up / away, off = fabs(side);
+            if (tick > 0) CHECK(sqrt((x - last[0]) * (x - last[0]) + (y - last[1]) * (y - last[1]) + (z - last[2]) * (z - last[2])) < 1.0);
+            last[0] = x, last[1] = y, last[2] = z;
+            CHECK(aimed(&straight, &c, 80) > 0.995);
+        }
+        CHECK(big > 2.2 * small);
+        CHECK(farthest > 40);
+        CHECK(ahead_most < 0.42);   /* a flatter look: the horizon is in */
+        CHECK(front ? behind > 35 : behind < -35);
+        CHECK(off < 14);   /* over the road: the trees beside it do not stand between */
+
+        double walled = 0;
+        for (int32_t tick = 0; tick < 30 * 30; tick += 5) {
+            const TvGround ground = { ground_segment, &walls, NULL };
+            tv_camera_forget();
+            const TvCamera c = tv_camera_at(road_node, &straight, &ground, shot, car_on(&straight, 80), tick);
+            double side, ahead, up;
+            seen_from(&straight, &c, 80, &side, &ahead, &up);
+            walled = fmax(walled, sqrt(side * side + ahead * ahead));
+        }
+        /* walls beside the road hide the car from the side; straight down the road they do not */
+        CHECK(front ? walled > 40 : walled < 36);
+    }
+}
+
 static void test_the_button_goes_round(void)
 {
     TvButton b = { 0 };
@@ -748,6 +791,7 @@ int main(void)
     test_helicopter_goes_with_the_car();
     test_each_stretch_has_its_own_helicopter_distance();
     test_the_helicopter_moves_like_a_news_one();
+    test_the_helicopter_alternates_close_and_wide();
     test_the_helicopter_does_not_shake_between_steps();
     test_the_lens_opens_for_company();
     test_the_lens_opens_for_the_patrol_too();
