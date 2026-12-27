@@ -59,11 +59,98 @@ static void test_the_sun_has_a_soft_edge(void)
     CHECK(partial > 30);   /* all round, not at four points */
 }
 
+/* the sky shows through the frame's marker pixels only, and what the frame's overlay already was is still laid over it */
+static void add_one(const void *ctx, uint32_t *px, int x, int y, int n)
+{
+    (void)ctx, (void)x, (void)y;
+    for (int i = 0; i < n; i++) px[i] += 1;
+}
+
+static void test_the_sky_shows_through_the_marker(void)
+{
+    static const uint8_t frame[2][6] = { { 7, 1, 7, 7, 1, 7 }, { 1, 7, 1, 1, 7, 1 } };
+    static const uint32_t sky[2][6] = { { 100, 101, 102, 103, 104, 105 }, { 200, 201, 202, 203, 204, 205 } };
+    const PlatformOverlay disc = { 3, 1, 2, 1, add_one, NULL };
+    GenSkyUnder under = { &frame[0][0], &sky[0][0], 6, 2, 7, &disc };
+    const PlatformOverlay o = gen_sky_under(&under);
+    CHECK(o.x == 0 && o.y == 0 && o.w == 6 && o.h == 2);
+    uint32_t top[6] = { 1, 1, 1, 1, 1, 1 }, part[4] = { 2, 2, 2, 2 };
+    o.blend(o.ctx, top, 0, 0, 6);
+    CHECK(top[0] == 100 && top[1] == 1 && top[2] == 102 && top[3] == 103 && top[4] == 1 && top[5] == 105);
+    o.blend(o.ctx, part, 1, 1, 4);   /* columns 1..4 of the second row; the disc is at 3 and 4 */
+    CHECK(part[0] == 201 && part[1] == 2 && part[2] == 3 && part[3] == 205);
+}
+
+/* the painted frame: gradient to the horizon, the ground under it, clouds that turn with the view, the sun where it is put */
+enum { W = 320, H = 240, LINE = 160 };
+
+static int near_rgb(uint32_t word, const uint8_t rgb[3], int by)
+{
+    return abs((int)(word >> 16 & 255) - rgb[0]) <= by && abs((int)(word >> 8 & 255) - rgb[1]) <= by && abs((int)(word & 255) - rgb[2]) <= by;
+}
+
+static void test_the_frame_is_painted_by_the_horizon(void)
+{
+    static uint8_t cover[N];
+    static uint32_t out[H][W];
+    GenSkyShot shot = { GEN_SKY_DUSK, W, H, LINE, 0, 0, 0, 0, cover };
+    gen_sky_paint(&shot, &out[0][0], 0, H);
+    uint8_t top[3], low[3], ground[3], cloud[3];
+    gen_sky_colour(GEN_SKY_DUSK, 1.0f, top), gen_sky_colour(GEN_SKY_DUSK, 0.0f, low), gen_sky_ground_colour(GEN_SKY_DUSK, ground);
+    CHECK(near_rgb(out[0][10], top, 3));
+    CHECK(near_rgb(out[LINE][10], low, 3));
+    CHECK(near_rgb(out[LINE + 1][10], ground, 0) && near_rgb(out[H - 1][W - 1], ground, 0));
+    memset(cover, 255, sizeof cover);
+    gen_sky_paint(&shot, &out[0][0], 0, H);
+    gen_sky_cloud_colour(GEN_SKY_DUSK, cloud);
+    CHECK(near_rgb(out[10][10], cloud, 30) && !near_rgb(out[10][10], top, 30));
+}
+
+static void test_the_clouds_turn_with_the_view(void)
+{
+    static uint8_t cover[N];
+    static uint32_t ahead[H][W], turned[H][W], around[H][W], halves[H][W];
+    gen_sky_clouds(GEN_SKY_DAY, cover);
+    GenSkyShot shot = { GEN_SKY_DAY, W, H, LINE, 0, 0, 0, 0, cover };
+    gen_sky_paint(&shot, &ahead[0][0], 0, H);
+    gen_sky_paint(&shot, &halves[0][0], 0, 37), gen_sky_paint(&shot, &halves[0][0], 37, H);
+    CHECK(memcmp(ahead, halves, sizeof ahead) == 0);
+    shot.yaw = 1 << 22;
+    gen_sky_paint(&shot, &turned[0][0], 0, H);
+    CHECK(memcmp(ahead, turned, sizeof ahead) != 0);
+    shot.yaw = 1 << 24;
+    gen_sky_paint(&shot, &around[0][0], 0, H);
+    CHECK(memcmp(ahead, around, sizeof ahead) == 0);
+}
+
+static void test_the_sun_and_the_stars(void)
+{
+    static uint8_t cover[N];
+    static uint32_t out[H][W];
+    GenSkyShot shot = { GEN_SKY_DUSK, W, H, LINE, 0, 1, 100, 50, cover };
+    gen_sky_paint(&shot, &out[0][0], 0, H);
+    uint8_t sun[3];
+    gen_sky_sun_colour(GEN_SKY_DUSK, sun);
+    CHECK(near_rgb(out[50][100], sun, 1) && !near_rgb(out[50][130], sun, 20));
+    int stars[2] = { 0, 0 };
+    for (int night = 0; night < 2; night++) {
+        shot.hour = night ? GEN_SKY_NIGHT : GEN_SKY_DUSK, shot.body = 0;
+        gen_sky_paint(&shot, &out[0][0], 0, H);
+        for (int y = 0; y < LINE - 20; y++)
+            for (int x = 0; x < W; x++) stars[night] += (out[y][x] & 255) > 170;
+    }
+    CHECK(stars[0] == 0 && stars[1] > 10 && stars[1] < 400);
+}
+
 int main(void)
 {
     test_dusk_is_purple_over_orange();
     test_every_hour_has_its_own_clouds();
     test_clouds_tile();
     test_the_sun_has_a_soft_edge();
+    test_the_sky_shows_through_the_marker();
+    test_the_frame_is_painted_by_the_horizon();
+    test_the_clouds_turn_with_the_view();
+    test_the_sun_and_the_stars();
     return TEST_REPORT();
 }

@@ -5,6 +5,8 @@
 
 #include <stdint.h>
 
+#include "platform/overlay.h"
+
 typedef enum { GEN_SKY_DAWN, GEN_SKY_DAY, GEN_SKY_DUSK, GEN_SKY_NIGHT, GEN_SKY_HOURS } GenSkyHour;
 
 enum { GEN_SKY_CLOUD_SIDE = 512 };
@@ -12,9 +14,37 @@ enum { GEN_SKY_CLOUD_SIDE = 512 };
 /* the sky's colour `t` of the way up, 0 at the horizon and 1 at the top */
 void gen_sky_colour(GenSkyHour hour, float t, uint8_t rgb[3]);
 void gen_sky_cloud_colour(GenSkyHour hour, uint8_t rgb[3]);
+/* the sun's (at night, the moon's) and the ground's under the horizon */
+void gen_sky_sun_colour(GenSkyHour hour, uint8_t rgb[3]);
+void gen_sky_ground_colour(GenSkyHour hour, uint8_t rgb[3]);
 /* the hour's cloud cover (GEN_SKY_CLOUD_SIDE squared, it tiles): 0 clear sky, 255 cloud */
 void gen_sky_clouds(GenSkyHour hour, uint8_t *cover);
 /* how much of the pixel at (dx, dy) from its middle a disc of radius r covers: 0..255 */
 int gen_sky_disc(int dx, int dy, int r);
+
+/* a frame's sky */
+typedef struct {
+    GenSkyHour hour;
+    int width, height;
+    int line;                      /* the horizon's row */
+    int32_t yaw;                   /* the view's: 1 << 24 a turn */
+    int body, body_x, body_y;      /* the sun or moon is in the frame, and where */
+    const uint8_t *cover;          /* gen_sky_clouds' */
+} GenSkyShot;
+
+/* rows [first, last) of `out` (width words a row, XRGB); the same words however the rows are split */
+void gen_sky_paint(const GenSkyShot *shot, uint32_t *out, int first, int last);
+
+/* the sky under the frame: where `pixels` (rows `width` apart) holds `marker`, the picture takes `sky`'s colour; `next` (NULL: none) is laid over that */
+typedef struct {
+    const uint8_t *pixels;
+    const uint32_t *sky;
+    int width, height;
+    uint8_t marker;
+    const PlatformOverlay *next;
+} GenSkyUnder;
+
+/* the frame's overlay that does it; `under` is read at each present and must live until then */
+PlatformOverlay gen_sky_under(const GenSkyUnder *under);
 
 #endif
