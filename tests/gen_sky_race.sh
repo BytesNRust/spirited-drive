@@ -1,28 +1,29 @@
 #!/bin/sh
 # usage: gen_sky_race.sh <tnfs> <repository> <scratch dir>
-# The generated sky in a race: with a mask for the track (TNFS_SKY_MASKS), Restomod's frame shows the painted sky where the horizon picture was sky; Stock
-# keeps the CD's, and so does a track with no mask.
+# The generated sky in a race: Restomod's frame of a CD track shows the painted sky where the horizon picture was sky, by the track's shipped mask
+# (data/track_masks/<TRACK>/sky.png); Stock keeps the CD's, and so does TNFS_CD_SKY=1.
 set -eu
 tnfs=$1 repo=$2 work=$3
 rm -rf "${work:?}"
-mkdir -p "$work/user" "$work/pref" "$work/masks"
-# CY1's horizon picture is 640x111: all sky
-{ printf 'P5\n640 111\n255\n'; head -c 71040 /dev/zero; } > "$work/masks/CY1.pgm"
+mkdir -p "$work/user" "$work/pref"
+for t in AL1 AL2 AL3 CL1 CL2 CL3 CY1 CY2 CY3 TR1 TR2 TR3 TR4 TR5 TR6 TR7; do
+    test -s "$repo/data/track_masks/$t/sky.png" || { echo "no sky mask for $t"; exit 1; }
+done
 
-frame() {   # frame <name> <profile> <masks dir>
+frame() {   # frame <name> <profile> <TNFS_CD_SKY>
     rm -f "${work:?}"/user/*.cfg
     printf 'profile=%s\n' "$2" > "$work/user/port.cfg"
     printf 'render_scale=2\nformat=16:9\n' > "$work/user/$2.cfg"
-    env TNFS_SKY_MASKS="$3" TNFS_PREF_DIR="$work/pref" TNFS_NO_SEND=1 SDL_VIDEO_DRIVER=dummy SDL_AUDIO_DRIVER=dummy ASAN_OPTIONS=detect_leaks=0 \
+    env TNFS_CD_SKY="$3" TNFS_PREF_DIR="$work/pref" TNFS_NO_SEND=1 SDL_VIDEO_DRIVER=dummy SDL_AUDIO_DRIVER=dummy ASAN_OPTIONS=detect_leaks=0 \
         TNFS_VIEW=0 TNFS_FRAMES=1 TNFS_LIGHT_TIME="${hour:-day}" "$tnfs" --data "$repo/original" --user "$work/user" --drive CY1 --node 70 --screenshot "$work/$1.ppm" > "$work/$1.log" 2>&1
     test -s "$work/$1.ppm" || { cat "$work/$1.log"; exit 1; }
 }
 
-frame sky restomod "$work/masks"
-frame plain restomod "$work/nothing"
-frame stock stock "$work/masks"
-frame stock_plain stock "$work/nothing"
-if cmp -s "$work/sky.ppm" "$work/plain.ppm"; then echo "restomod: the mask changes nothing"; exit 1; fi
+frame sky restomod 0
+frame plain restomod 1
+frame stock stock 0
+frame stock_plain stock 1
+if cmp -s "$work/sky.ppm" "$work/plain.ppm"; then echo "restomod: the sky mask changes nothing"; exit 1; fi
  # the rear-view mirror's sky too: CY1's mirror on the 1708x960 frame, its upper rows
 python3 -I - "$work/sky.ppm" "$work/plain.ppm" <<'PY'
 import sys
@@ -37,8 +38,8 @@ if changed * 2 < len(a) // 3:
 PY
 # at dusk the road takes the sky's own light too
 hour=dusk
-frame dusk restomod "$work/masks"
-frame dusk_plain restomod "$work/nothing"
+frame dusk restomod 0
+frame dusk_plain restomod 1
 hour=day
 python3 -I - "$work/dusk.ppm" "$work/dusk_plain.ppm" <<'PY'
 import sys

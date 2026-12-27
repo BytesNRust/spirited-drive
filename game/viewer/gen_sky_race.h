@@ -8,7 +8,7 @@
 #include "formats/fsh.h"
 #include "platform/overlay.h"
 
-/* the race's track and time of day (LIGHT_TIME_*); NULL: none. The mask is <TNFS_SKY_MASKS>/<track>.pgm, P5, the horizon picture's size, 0 where the sky is */
+/* the race's track and time of day (LIGHT_TIME_*); NULL: none. The sky is taken where the track's mask sky.png (track_mask.h) is black */
 void gen_sky_race_start(const char *track, int time);
 /* the light on the world that goes with the race's sky (gen_sky_tint), into `tint`; 0 when the race has no mask or its hour keeps the track's light */
 int gen_sky_race_tint(float tint[3]);
