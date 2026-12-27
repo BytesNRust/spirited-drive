@@ -2,6 +2,7 @@
 /* The assembler of another game's dashboard into the game's cockpit files (core/formats/cockpit_make.c): the gear lever, the needles' marks and the
  * dials' places, on a made-up donor. */
 #include "cockpit_donor.h"
+#include "formats/cockpit_bank.h"
 #include "formats/cockpit_make.h"
 #include "formats/fam_image.h"
 
@@ -216,9 +217,35 @@ static void a_mirror_off_the_screen_is_refused(void)
     }
 }
 
+/* another game's dashboard alone, with no CD car under it: every shape the game asks for is ours, and the mirror has a box and a frame of its own */
+static void no_cd_car_under_it(void)
+{
+    const CockpitMake in = made_up();
+    CockpitFiles c = { 0 };
+    ShpiDescEntry e[MOST];
+    size_t n = 0;
+    ExchangeError err = { { 0 } };
+    char why[96] = "";
+    CHECK_EQ_INT(cockpit_make(&in, NULL, 0, &c, &err), 1);
+    if (c.fsh == NULL) return;
+    CHECK_EQ_INT(cockpit_bank_check(c.fsh, c.fsh_size, 0, why, sizeof why), 1);
+    CHECK_EQ_INT(shpi_describe(c.fsh, c.fsh_size, e, MOST, &n, &err), 1);
+    CHECK(named(e, n, "lth1") == NULL);
+    const ShpiDescEntry *dash = named(e, n, "dash");
+    CHECK(dash != NULL);
+    if (dash != NULL) {   /* the mirror's frame: dark, beside the box's left edge */
+        const uint8_t *p = dash->tail + 8;
+        const int left = p[0] | p[1] << 8, top = p[4] | p[5] << 8;
+        CHECK(left > 320 && top > 0);
+        CHECK(dash->data[(top + 1) * SCREEN_W + left - 2] != 0xFF);
+    }
+    cockpit_files_free(&c);
+}
+
 int main(void)
 {
     a_mirror_off_the_screen_is_refused();
+    no_cd_car_under_it();
     no_lever_unless_asked();
     the_donors_lever_when_asked_on_the_own_dashboard();
     the_needle_stays_at_the_end_past_it();

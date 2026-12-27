@@ -53,8 +53,8 @@ int piece_dash_write(const char *piece, const char *data, int force, DashMake ma
     int ok = 1;
     for (int kmh = 0; ok && kmh < 2; kmh++) {
         size_t size = 0;
-        uint8_t *bank = donor_bank(data, donor, kmh, &size, err);
-        ok = bank != NULL && make(ctx, bank, size, kmh, &made[kmh], err);
+        uint8_t *bank = data == NULL ? NULL : donor_bank(data, donor, kmh, &size, err);
+        ok = (data == NULL || bank != NULL) && make(ctx, bank, size, kmh, &made[kmh], err);
         free(bank);
     }
     for (int i = 0; ok && i < CAR_PIECE_DASH_FILES; i++) {

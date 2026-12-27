@@ -83,15 +83,15 @@ static double mark_angle(const ShpiDescEntry *dial, int i, const CockpitDial *d)
 
 static void the_needle_lands_on_the_painted_number_in_both_units(void)
 {
-    size_t donor_size = 0, size = 0;
-    uint8_t *donor = donor_bank(&donor_size), *bank = dash_bank(DASH_PAIRS, &size);
+    size_t size = 0;
+    uint8_t *bank = dash_bank(DASH_PAIRS, &size);
     Nfs3Dash d = { 0 };
     ExchangeError err = { { 0 } };
     CHECK_EQ_INT(nfs3_dash_read(bank, size, &d, &err), 1);
     for (int kmh = 0; kmh < 2 && d.board != NULL; kmh++) {
         CockpitFiles c = { 0 };
         char why[96] = "";
-        CHECK_EQ_INT(nfs3_cockpit(&d, donor, donor_size, kmh, &c, &err), 1);
+        CHECK_EQ_INT(nfs3_cockpit(&d, kmh, &c, &err), 1);
         if (c.fsh == NULL) break;
         CHECK_EQ_INT(cockpit_bank_check(c.fsh, c.fsh_size, 0, why, sizeof why), 1);
         CHECK_EQ_INT(fmm_check(c.fmm, c.fmm_size, SCREEN_W, SCREEN_H), 0);
@@ -118,7 +118,6 @@ static void the_needle_lands_on_the_painted_number_in_both_units(void)
     }
     nfs3_dash_free(&d);
     free(bank);
-    free(donor);
 }
 
 /* a digital dashboard has no needles on its board: the figures and the rev counter are said by the caller */
@@ -126,8 +125,8 @@ static void a_digital_board_takes_figures_and_a_tach_given(void)
 {
     int32_t pairs[12][2];
     memset(pairs, 0, sizeof pairs);
-    size_t donor_size = 0, size = 0;
-    uint8_t *donor = donor_bank(&donor_size), *bank = dash_bank(pairs, &size);
+    size_t size = 0;
+    uint8_t *bank = dash_bank(pairs, &size);
     const DashFigures figures = { .x = 300, .y = 370, .step = 13, .w = 12, .h = 18, .lit = { 20, 40, 20 }, .dark = { 120, 200, 120 } };
     const CockpitDial tach = { .x = 380, .y = 404, .radius = 28, .zero = 180, .per_100 = 22.5, .sweep = 180 };
     Nfs3Dash d = { 0 };
@@ -138,7 +137,7 @@ static void a_digital_board_takes_figures_and_a_tach_given(void)
     CHECK_EQ_INT(d.tach.x, 380);
     CockpitFiles c = { 0 };
     char why[96] = "";
-    if (d.board != NULL && nfs3_cockpit(&d, donor, donor_size, 0, &c, &err)) {
+    if (d.board != NULL && nfs3_cockpit(&d, 0, &c, &err)) {
         CHECK_EQ_INT(cockpit_bank_check(c.fsh, c.fsh_size, 1, why, sizeof why), 1);
         ShpiDescEntry e[64];
         size_t n = 0;
@@ -153,7 +152,7 @@ static void a_digital_board_takes_figures_and_a_tach_given(void)
         const CockpitMarks marks = { TURN, 3, 1.0 };
         CockpitFiles uneven = { 0 };
         d.tach_marks = &marks;
-        CHECK_EQ_INT(nfs3_cockpit(&d, donor, donor_size, 0, &uneven, &err), 1);
+        CHECK_EQ_INT(nfs3_cockpit(&d, 0, &uneven, &err), 1);
         CHECK(uneven.fsh != NULL && (uneven.fsh_size != c.fsh_size || memcmp(uneven.fsh, c.fsh, c.fsh_size) != 0));
         cockpit_files_free(&uneven);
         CHECK(eight != NULL && eight->width == 12 && eight->height == 18);
@@ -162,7 +161,6 @@ static void a_digital_board_takes_figures_and_a_tach_given(void)
     cockpit_files_free(&c);
     nfs3_dash_free(&d);
     free(bank);
-    free(donor);
 }
 
 /* the picture to paint a wide version on: the board alone, in true colour, in the middle of 1344 x 576 */

@@ -36,7 +36,7 @@ void nfs3_dash_set_figures(Nfs3Dash *d, const DashFigures *figures);
 void nfs3_dash_free(Nfs3Dash *d);
 
 /* the game's files. `kmh` 1 for GDASH, 0 for DASH: the art is the same, only the marks' step changes. */
-int nfs3_cockpit(const Nfs3Dash *dash, const uint8_t *donor, size_t donor_size, int kmh, CockpitFiles *out, ExchangeError *err);
+int nfs3_cockpit(const Nfs3Dash *dash, int kmh, CockpitFiles *out, ExchangeError *err);
 
 /* RGBA, NFS3_ART_W x NFS3_ART_H, the board at (NFS3_ART_X, NFS3_ART_Y) in its true colours (malloc'd); NULL without memory */
 uint8_t *nfs3_dash_template(const Nfs3Dash *dash);

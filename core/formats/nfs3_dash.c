@@ -146,7 +146,7 @@ int nfs3_dash_read_digital(const uint8_t *bytes, size_t size, const DashFigures 
     return 1;
 }
 
-int nfs3_cockpit(const Nfs3Dash *d, const uint8_t *donor, size_t donor_size, int kmh, CockpitFiles *out, ExchangeError *err)
+int nfs3_cockpit(const Nfs3Dash *d, int kmh, CockpitFiles *out, ExchangeError *err)
 {
     const CockpitWheel wheel = { .rgba = d->wheel, .w = d->wheel_w, .h = d->wheel_h, .pivot_x = d->pivot_x, .pivot_y = d->pivot_y };
     CockpitMake make = { .screen = d->board, .speedo = d->speedo, .tach = d->tach, .kmh = kmh, .mirror_frame = d->mirror_frame };
@@ -155,7 +155,7 @@ int nfs3_cockpit(const Nfs3Dash *d, const uint8_t *donor, size_t donor_size, int
     make.figure_w = d->figures.w, make.figure_h = d->figures.h;
     memcpy(make.figure_lit, d->figures.lit, sizeof make.figure_lit);
     memcpy(make.figure_dark, d->figures.dark, sizeof make.figure_dark);
-    return cockpit_make(&make, donor, donor_size, out, err);
+    return cockpit_make(&make, NULL, 0, out, err);
 }
 
 uint8_t *nfs3_dash_template(const Nfs3Dash *d)
