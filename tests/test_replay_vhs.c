@@ -119,7 +119,26 @@ static int strip(void)
     return 0;
 }
 
+/* red minus green in the middle of a plain reddish picture of `height` rows under the tape; line 200 of 480 is clear of the band and the letters */
+static int chroma(int level, int height)
+{
+    static uint32_t row[W];
+    VhsPicture v;
+    const PlatformOverlay *o = vhs_picture(&v, level, 5, W, height, height, NULL);
+    for (int x = 0; x < W; x++) row[x] = 0xff905050u;
+    for (int x = 0; x < W; x += 256) o->blend(o->ctx, row + x, x, 200 * height / 480, W - x < 256 ? W - x : 256);
+    return (int)((row[W / 2] >> 16) & 255) - (int)((row[W / 2] >> 8) & 255);
+}
+
+/* the colour is the same at every render scale: 1440 rows averages blocks of 12 and 24 pixels */
+static int scales(void)
+{
+    for (int level = VHS_LIGHT; level <= VHS_STRONG; level++)
+        for (int height = 960; height <= 1440; height += 480) CHECK(abs(chroma(level, height) - chroma(level, 480)) <= 2);
+    return 0;
+}
+
 int main(void)
 {
-    return picture() || sound() || shown() || strip();
+    return picture() || sound() || shown() || strip() || scales();
 }
