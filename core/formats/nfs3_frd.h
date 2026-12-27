@@ -17,6 +17,7 @@ typedef struct {
     uint16_t texture_flags;         /* how the texture lies on the quad, as on disc */
     uint8_t flags;
     uint8_t surface;                /* what it is made of, the finest chunk's (low 4 bits: 1 and 5 the road); 0 for the rest */
+    uint8_t shade[4];               /* how light each corner is, from its vertex's baked colour (255: as the picture is) */
 } Nfs3Quad;
 
 typedef struct {

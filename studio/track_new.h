@@ -22,6 +22,8 @@ typedef struct {
     int (*fam)(void *context, const uint8_t *donor, size_t donor_size, uint8_t **out, size_t *out_size, ExchangeError *err);
     int (*place)(void *context, uint8_t **tri, size_t *size, ExchangeError *err);   /* may widen the file (track_scenery_room) */
     void *context;
+    /* NULL: none; else the track's light file (malloc'd text, NULL: nothing to say) from the finished TRI, written into a piece */
+    char *(*light)(void *context, const uint8_t *tri, size_t size, const char *stem);
     /* NULL: the donor's sky; else the donor's <stem>INFO file as `fam` does a FAM */
     int (*info)(void *context, const uint8_t *donor, size_t donor_size, uint8_t **out, size_t *out_size, ExchangeError *err);
 } TrackNewDress;

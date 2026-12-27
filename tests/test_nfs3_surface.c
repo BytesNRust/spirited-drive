@@ -7,7 +7,7 @@
 
 static Nfs3Quad square(float x, float z, float side, float y_near, float y_far)
 {
-    Nfs3Quad q = {{{x, y_near, z}, {x + side, y_far, z}, {x + side, y_far, z + side}, {x, y_near, z + side}}, 0, 0, 0, 0};
+    Nfs3Quad q = {{{x, y_near, z}, {x + side, y_far, z}, {x + side, y_far, z + side}, {x, y_near, z + side}}, 0, 0, 0, 0, {0}};
     return q;
 }
 
@@ -16,9 +16,9 @@ static void test_wall(void)
 {
     Nfs3Quad q[4];
     q[0] = square(0, 0, 10, 0, 0);                                      /* flat */
-    q[1] = (Nfs3Quad){ { {10, 0, 0}, {10, 0, 10}, {10, 3, 10}, {10, 3, 0} }, 0, 0, 0, 0 };     /* a 3 m wall along z at x = 10 */
-    q[2] = (Nfs3Quad){ { {30, 0, 0}, {30, 0, 10}, {30, 0.3f, 10}, {30, 0.3f, 0} }, 0, 0, 0, 0 };   /* a kerb */
-    q[3] = (Nfs3Quad){ { {50, 9, 0}, {50, 9, 10}, {50, 12, 10}, {50, 12, 0} }, 0, 0, 0, 0 };   /* high above */
+    q[1] = (Nfs3Quad){ { {10, 0, 0}, {10, 0, 10}, {10, 3, 10}, {10, 3, 0} }, 0, 0, 0, 0, {0} };     /* a 3 m wall along z at x = 10 */
+    q[2] = (Nfs3Quad){ { {30, 0, 0}, {30, 0, 10}, {30, 0.3f, 10}, {30, 0.3f, 0} }, 0, 0, 0, 0, {0} };   /* a kerb */
+    q[3] = (Nfs3Quad){ { {50, 9, 0}, {50, 9, 10}, {50, 12, 10}, {50, 12, 0} }, 0, 0, 0, 0, {0} };   /* high above */
     Nfs3Frd frd = { q, 4, NULL, 0, NULL, 0, NULL, 0 };
     Nfs3Surface *surface = nfs3_surface_new(&frd);
     CHECK(surface != NULL);
@@ -38,7 +38,7 @@ static void test_wall(void)
 static void test_passed_over(void)
 {
     Nfs3Quad q[3] = { square(0, 0, 10, 0, 0), square(0, 0, 10, 0, 0),
-                      { { {10, 0, 0}, {10, 0, 10}, {10, 3, 10}, {10, 3, 0} }, 1, 0, 0, 0 } };
+                      { { {10, 0, 0}, {10, 0, 10}, {10, 3, 10}, {10, 3, 0} }, 1, 0, 0, 0, {0} } };
     q[0].texture = 1;
     Nfs3Frd frd = { q, 3, NULL, 0, NULL, 0, NULL, 0 };
     Nfs3Surface *surface = nfs3_surface_new(&frd);

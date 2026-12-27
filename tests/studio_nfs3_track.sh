@@ -38,6 +38,11 @@ speeds=$(od -An -tu1 -j $((0x15b0c)) -N 6 "$piece/SIMDATA/MISC/N0021.TRI" | tr -
 [ "$speeds" = " 56 27 36 56 27 36 " ] || fail "the computer's speeds are '$speeds'"
 "$studio" validate "$piece" >"$work/log" 2>&1 || fail "it does not validate: $(cat "$work/log")"
 grep -q '^error' "$work/log" && fail "validate reported errors: $(cat "$work/log")"
+# the disc's baked light on the ground (grey 128 under the square) goes into the track's light file, for dawn, day and dusk; the night keeps ours
+light="$piece/track_light/N0021.txt"
+[ "$(head -1 "$light" 2>/dev/null)" = "track N0021" ] || fail "no light file of the track: $(ls "$piece" "$piece/track_light" 2>&1)"
+[ "$(grep -c '^time ' "$light" 2>/dev/null)" = 3 ] || fail "not three times of day in the light file"
+grep -q '^paint 0 -127 -127 ' "$light" 2>/dev/null || fail "the ground's baked light is not painted: $(grep -m3 paint "$light" 2>&1)"
 # the ground is the disc's, in its pictures
 "$maker" --raised "$piece/SIMDATA/MISC/N0021.TRI" || fail "the ground beside the road is not the disc's"
 art=0
@@ -82,6 +87,11 @@ for node in 0 400; do
     [ -s "$work/$node.ppm" ] || fail "no picture at node $node"
 done
 cmp -s "$work/0.ppm" "$work/400.ppm" && fail "the car did not move along the track"
+# the game takes the light file: the road on the shaded ground is darker than with the file away
+"$tnfs" --data "$orig" --user "$work/user" --mods "$piece" --drive my-loop --car 5 --racers 1 --node 0 --screenshot "$work/lit.ppm" </dev/null >"$work/log" 2>&1
+grep -q 'not well-formed' "$work/log" && fail "the game refuses the light file: $(grep 'well-formed' "$work/log")"
+TNFS_TRACK_LIGHT_FILE=0 "$tnfs" --data "$orig" --user "$work/user" --mods "$piece" --drive my-loop --car 5 --racers 1 --node 0 --screenshot "$work/unlit.ppm" </dev/null >"$work/log" 2>&1
+cmp -s "$work/lit.ppm" "$work/unlit.ppm" && fail "the light file changes nothing in the race"
 
 # a town of far more shapes than the 64 descriptors of a track of the CD: all of them are in, it validates and the game drives it
 town="$work/town-disc"

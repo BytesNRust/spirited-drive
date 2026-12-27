@@ -16,6 +16,7 @@ typedef struct {
 
 typedef struct {
     const uint8_t *vertices;
+    const uint8_t *shading;     /* 4 bytes a vertex: blue, green, red, alpha */
     uint32_t count;
     const uint8_t *surfaces;    /* 8 bytes a polygon of the finest chunk */
     uint32_t surface_count;
@@ -54,7 +55,8 @@ static void read_block(Cursor *c, Block *block)
     block->count = next_u32(c);
     take(c, 5 * 4);                             /* how many of them each level of detail uses */
     block->vertices = take(c, (uint64_t)block->count * VERTEX);
-    take(c, (uint64_t)block->count * VERTEX_SHADE + NEIGHBOURS);
+    block->shading = take(c, (uint64_t)block->count * VERTEX_SHADE);
+    take(c, NEIGHBOURS);
     uint32_t n[COUNTS];
     for (int i = 0; i < COUNTS; ++i) n[i] = next_u32(c);
     /* n: start position, positions, polygons, road, extra objects, polygon objects, sounds, lights */
@@ -80,6 +82,8 @@ static int add_quads(Nfs3Quad **list, int *n, const Block *block, const uint8_t 
             const uint32_t v = u16(p + 2 * k);
             if (v >= block->count) break;
             for (int axis = 0; axis < 3; ++axis) q->corner[k][axis] = f32(block->vertices + (size_t)v * VERTEX + 4 * axis);
+            const uint8_t *s = block->shading + (size_t)v * VERTEX_SHADE;
+            q->shade[k] = (uint8_t)((114 * s[0] + 587 * s[1] + 299 * s[2] + 500) / 1000);
         }
         if (k < 4) {
             if (!droppable) return 0;

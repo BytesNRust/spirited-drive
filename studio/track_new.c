@@ -338,6 +338,13 @@ static int track_new(const Args *a, ExchangeError *err)
     }
     if (!add_fams(&set, a->data, stem, new_stem, a->piece ? piece_stem : NULL, a->dress, err)) goto done;
     if (a->nodes != NULL && a->dress != NULL && a->dress->place != NULL && !a->dress->place(a->dress->context, &made, &made_size, err)) goto done;
+    if (a->piece && a->nodes != NULL && a->dress != NULL && a->dress->light != NULL) {
+        char *const text = a->dress->light(a->dress->context, made, made_size, new_stem);
+        snprintf(name, sizeof name, "track_light/%s.txt", new_stem);
+        const int added = text == NULL || fileset_add(&set, name, (const uint8_t *)text, strlen(text));
+        free(text);
+        if (!added) { exchange_fail(err, "cannot add %s", name); goto done; }
+    }
     snprintf(name, sizeof name, "SIMDATA/MISC/%s.TRI", new_stem);
     if (!fileset_add(&set, name, made, made_size)) { exchange_fail(err, "cannot add %s", name); goto done; }
     if (a->piece && !add_card(&set, a, piece_stem, &kept, err)) goto done;
