@@ -4,7 +4,7 @@
 /* port (tv_cameras): the television cameras of a Restomod replay. A camera is a function of the road, the watched car's
  * place and the replay's clock: it keeps no state, draws no random number and writes nothing of the race, so what is
  * watched never changes what happens. Posts stand by the road and turn and zoom to follow the car; the helicopter is
- * tied to it. */
+ * tied to it, close on the car and far off by turns on the clock. */
 
 #include <stdint.h>
 
