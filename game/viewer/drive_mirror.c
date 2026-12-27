@@ -1,6 +1,7 @@
 /* `--drive`'s rear-view mirror (drive_mirror.h). */
 #include "game/viewer/drive_mirror.h"
 
+#include "core/formats/fixed_math.h"
 #include "game/gfx/blit.h"
 #include "game/gfx/flat.h"
 #include "game/gfx/raster_record.h"
@@ -126,6 +127,19 @@ int drive_mirror_start_own(DriveMirror *m, int32_t percent)
     return m->picture != NULL;
 }
 
+int drive_mirror_start_sized(DriveMirror *m, int32_t width, int32_t height)
+{
+    memset(m, 0, sizeof *m);
+    m->first_segment = -1;
+    ViewLayout l = race_view_layouts[HIGH_MODE][race_view_rows[HIGH_MODE][MIRROR_VIEW].layouts[0]];
+    l.unknown_20 = l.unknown_20 * width / l.width, l.width = width;
+    l.unknown_24 = l.unknown_24 * height / l.height, l.y = l.y * height / l.height, l.height = height;
+    const int32_t box[4] = { 0, 0, l.width - 1, l.height - 1 };
+    m->picture = mirror_create(make_picture, NULL, box, &m->width, &m->height);
+    m->wide_layout = l, m->own = 1;
+    return m->picture != NULL;
+}
+
 void drive_mirror_widen(DriveMirror *m, int on)
 {
     widened = on;
@@ -236,7 +250,7 @@ static void view_op(void *ctx, int rear)
     Frame *f = ctx;
     if (!rear) return;  /* the front view is the port's own (ported_view.c) */
     static RaceCamera camera;
-    camera.fov = f->m->extra != 0 ? f->m->fov : MIRROR_FOV, camera.layout_row = f->layout;
+    camera.fov = f->m->narrow != 0 ? f->m->narrow : f->m->extra != 0 ? f->m->fov : MIRROR_FOV, camera.layout_row = f->layout;
     track_camera_rear_matrix(f->pitch, f->yaw, f->roll, f->m->matrix);
     const RaceCameraPair pair = { &camera, &camera, f->m->matrix, f->m->matrix };
     static const int32_t still[2] = { 0, 0 };  /* 004f8010 / 004f8014 apply ahead only */
@@ -327,10 +341,17 @@ static void sky_op(void *ctx)
     const RaceState *race = f->w->race;
     /* port: the middle of the layout the road is projected on (the exe's is the row's height; the bumper view's mirror
      * and the render scale's are higher), and the render scale's sky as much larger as its picture */
-    const MirrorSkyInputs in = { race->chase.node, f->pitch, f->yaw, HIGH_MODE, f->layout->height, f->layout->y,
-                                 f->m->enclosed_colour, f->m->property8_colour,
-                                 (int16_t)race->frontend_track, 0, f->target.clip_right, f->target.clip_bottom, f->m->horz,
-                                 f->layout == &f->m->big_layout ? f->m->zoom : 0 };
+    MirrorSkyInputs in = { race->chase.node, f->pitch, f->yaw, HIGH_MODE, f->layout->height, f->layout->y,
+                           f->m->enclosed_colour, f->m->property8_colour,
+                           (int16_t)race->frontend_track, 0, f->target.clip_right, f->target.clip_bottom, f->m->horz,
+                           f->layout == &f->m->big_layout ? f->m->zoom : 0 };
+    if (f->m->narrow != 0) {   /* port (door mirrors): the skyline on the projection's own level row, whatever the picture's size and pitch */
+        const int32_t level[3] = { f->m->matrix[2], 0, f->m->matrix[8] };
+        int32_t cam[3], screen[2];
+        mat3_apply(level, f->m->matrix, cam);
+        view_project(&f->m->view, cam, screen);
+        in.pitch = 0, in.view_top = screen[1] - f->layout->height / 2;
+    }
     const MirrorSkyOps ops = { f, node_property, sky_fill, sky_rect, sky_quad };
     mirror_sky(&ops, &in);
     if (!f->w->port_modern || !ported_view_mirror_weather_on()) return;   /* clear weather: the recorder runs on */
@@ -504,11 +525,20 @@ static void follow_scene(Frame *f)
     if (lit) ported_view_mirror_light_end();
 }
 
+/* port (door mirrors): the car's own flank, over the scene */
+static void scene_self(Frame *f)
+{
+    if (f->m->self == NULL) return;
+    mirror_prepare(f, (Car *)f->m->self, 1);
+    car_draw_op(f, (Car *)f->m->self, 1);
+}
+
 static void scene_op(void *ctx, int32_t count)
 {
     Frame *f = ctx;
     if (f->w->race->port_follow_camera) {
         follow_scene(f);
+        scene_self(f);
         return;
     }
     const Tri *tri = f->w->tri;
@@ -520,6 +550,7 @@ static void scene_op(void *ctx, int32_t count)
     void (*full)(void *, const FshEntry *, const int32_t[8]), (*full_alt)(void *, const FshEntry *, const int32_t[8]);
     if (exe_lit) ported_view_mirror_sinks(&exe_uv, &full, &full_alt, &exe_camera);
     mirror_scene(&ops, &in, count);
+    scene_self(f);
     if (exe_lit) ported_view_mirror_light_end();
     exe_lit = 0;
 }
@@ -547,6 +578,7 @@ int drive_mirror_begin(DriveMirror *m, const DriveMirrorWorld *w, DriveMirrorFra
                   &race_view_layouts[HIGH_MODE][row->layouts[size]], NULL, 0, race->chase.angles[0], race->chase.angles[1],
                   race->chase.angles[2] };
     if (race->port_follow_camera && w->followed != NULL) f->yaw = w->followed->yaw & 0xfffc00;   /* port: behind the car, not the camera */
+    f->yaw = (f->yaw + m->turn) & 0xffffff;
     f->cache = w->track->cache, f->segment_mask = (int32_t)w->track->build.segment_mask;
     if (m->extra != 0) {  /* port: the layout as wide as the picture, the field widened at the same focal length */
         m->wide_layout = *f->layout;

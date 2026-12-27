@@ -1,5 +1,6 @@
 /* port: --drive's wide screen: the 3D view at the screen's width, the 640 frame (the race's 2D) composed over it, and
  * the viewports that go with them (layer_compose.h, screen_layout.h). */
+#include "game/viewer/door_mirror.h"
 #include "viewer/track_viewer.h"
 #include "viewer/drive_session.h"
 #include "viewer/drive_wide_private.h"
@@ -875,6 +876,8 @@ void drive_wide_compose(const RaceState *race, const uint8_t *frame)
     compose_banded(&c, shown);
     if (drive_light_active()) compose_classes(&c, wipers_on ? nose_classed(shown) : shown, w.in_car, w.in_car && w.box_on ? &map : NULL, w.map_on);   /* the nose keeps the dash's light */
     wide_mirror_and_strips(&w, frame);
+    if (w.in_car) door_mirror_draw(drive_wide_canvas(), drive_wide.width, DASH_DROP);
+    else drive_light_world_shape(NULL, 0, 0);
     drive_wide.ready = 1;
 }
 

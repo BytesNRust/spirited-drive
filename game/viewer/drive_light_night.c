@@ -300,6 +300,10 @@ void drive_light_world_done(const uint8_t *frame, size_t count)
 }
 
 static int rect[4], rect_set, rect_width;
+static const uint8_t *shape_layer;
+static int shape_w, shape_h;
+
+void drive_light_world_shape(const uint8_t *shape, int width, int height) { shape_layer = shape, shape_w = width, shape_h = height; }
 
 /* the 2D layer's classes (drive_light.h) per layer pixel, and the output's size against it */
 static uint8_t *class_layer;
@@ -411,5 +415,10 @@ const uint8_t *drive_light_world_mask(const uint8_t *shown, size_t count)
     }
     if (rect_set && rect_width > 0 && count % (size_t)rect_width == 0)
         light_tint_mask_rect(world_mask, rect_width, (int)(count / (size_t)rect_width), rect[0], rect[1], rect[2], rect[3]);
+    if (shape_layer != NULL && rect_width == shape_w * class_scale && count % (size_t)rect_width == 0)
+        for (int y = 0; y < shape_h; y++)
+            for (int x = 0; x < shape_w; x++)
+                if (shape_layer[y * shape_w + x])
+                    light_tint_mask_rect(world_mask, rect_width, (int)(count / (size_t)rect_width), x * class_scale, y * class_scale, class_scale, class_scale);
     return world_mask;
 }

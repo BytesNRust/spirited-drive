@@ -1097,6 +1097,7 @@ add_executable(tnfs
     game/viewer/dash_wide.c
     game/viewer/drive_draw.c
     game/viewer/drive_bumper_draw.c
+    game/viewer/door_mirror.c
     game/viewer/drive_run.c
     game/viewer/drive_run_shot.c game/viewer/drive_run_sound.c game/viewer/drive_run_start.c game/viewer/live_run.c
     game/viewer/track_viewer.c
@@ -3513,6 +3514,8 @@ if(NOT EMSCRIPTEN)
         set_tests_properties(dash_light_game PROPERTIES TIMEOUT 300 SKIP_RETURN_CODE 77)
         add_test(NAME dash_mask_game COMMAND sh ${CMAKE_SOURCE_DIR}/tests/dash_mask_game.sh $<TARGET_FILE:tnfs> ${CMAKE_SOURCE_DIR}/original WORKING_DIRECTORY ${CMAKE_SOURCE_DIR})
         set_tests_properties(dash_mask_game PROPERTIES TIMEOUT 300 SKIP_RETURN_CODE 77)
+        add_test(NAME door_mirrors_game COMMAND sh ${CMAKE_SOURCE_DIR}/tests/door_mirrors_game.sh $<TARGET_FILE:tnfs> ${CMAKE_SOURCE_DIR}/original WORKING_DIRECTORY ${CMAKE_SOURCE_DIR})
+        set_tests_properties(door_mirrors_game PROPERTIES TIMEOUT 600 SKIP_RETURN_CODE 77)
         add_test(NAME dash_wide_game COMMAND sh ${CMAKE_SOURCE_DIR}/tests/dash_wide_game.sh $<TARGET_FILE:tnfs> ${CMAKE_SOURCE_DIR}/original WORKING_DIRECTORY ${CMAKE_SOURCE_DIR})
         set_tests_properties(dash_wide_game PROPERTIES TIMEOUT 900 SKIP_RETURN_CODE 77)   # two dozen drives, over 500 s under ASan on a busy machine
         add_test(NAME reflectors_day_weather_game COMMAND sh ${CMAKE_SOURCE_DIR}/tests/reflectors_day_weather_game.sh $<TARGET_FILE:tnfs> ${CMAKE_SOURCE_DIR}/original WORKING_DIRECTORY ${CMAKE_SOURCE_DIR})   # by day the reflectors shine in fog, not in rain or clear sun

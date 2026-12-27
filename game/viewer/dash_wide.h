@@ -21,9 +21,13 @@ typedef struct {
 /* The body the art shows, towards the paint `rgb` (car_paint.h's shading): the pixels `mask` (1344 x 576 RGBA) covers with half its alpha or more; a grey below white
  * in the mask (its red) is the lightness that pixel is painted as, not its own. */
 void dash_wide_paint(uint8_t *rgba, const uint8_t *mask, const uint8_t rgb[3]);
+/* `over` (1344 x 576 RGBA) laid on the art `rgba`, blended by its alpha; on a clear pixel its own colour and alpha. */
+void dash_wide_over(uint8_t *rgba, const uint8_t *over);
 /* Takes a copy of a 1344 x 576 RGBA picture; 0 when out of memory. */
 int dash_wide_take(DashWide *d, const uint8_t *rgba);
 void dash_wide_free(DashWide *d);
+/* The art's pixel under the frame's (x, y), -1 none. */
+int dash_wide_art_at(int x, int y, int width, int drop);
 /* Takes a copy of DASH_WIDE_W x DASH_WIDE_H mask classes for the art taken before; 0 when out of memory. */
 int dash_wide_take_mask(DashWide *d, const uint8_t *classes);
 /* The art in the colours of `palette` (8 bits a channel), remade only when it changed; `usable` marks the entries it may use. */

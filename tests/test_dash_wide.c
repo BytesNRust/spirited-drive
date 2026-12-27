@@ -48,6 +48,27 @@ static void hide(void)
     CHECK(!dash_wide_inside(&tri, 10, 0));
 }
 
+/* a door mirror's picture laid on the art: its own pixels, blended by their alpha, and the art's everywhere else */
+static void over(void)
+{
+    uint8_t *const a = calloc(DASH_WIDE_W * DASH_WIDE_H, 4), *const o = calloc(DASH_WIDE_W * DASH_WIDE_H, 4);
+    put(a, 0, 0, 10, 20, 30, 255);
+    put(a, 1, 0, 10, 20, 30, 255);
+    put(o, 1, 0, 200, 100, 50, 255);   /* solid: the picture's */
+    put(o, 2, 0, 200, 100, 50, 255);   /* on a clear pixel */
+    put(a, 3, 0, 0, 0, 0, 255);
+    put(o, 3, 0, 200, 100, 50, 128);   /* half: half way */
+    put(o, 4, 0, 200, 100, 50, 128);   /* a soft edge over nothing keeps its colour and alpha */
+    dash_wide_over(a, o);
+    CHECK_EQ_INT(a[0], 10); CHECK_EQ_INT(a[3], 255);
+    CHECK_EQ_INT(a[4], 200); CHECK_EQ_INT(a[5], 100);
+    CHECK_EQ_INT(a[8], 200); CHECK_EQ_INT(a[11], 255);
+    CHECK_EQ_INT(a[12], 100); CHECK_EQ_INT(a[13], 50); CHECK_EQ_INT(a[15], 255);
+    CHECK_EQ_INT(a[16], 200); CHECK_EQ_INT(a[19], 128);
+    free(a);
+    free(o);
+}
+
 static void blade(const uint8_t *palette, const uint8_t *usable)
 {
     int x = -1, y = -1;
@@ -341,5 +362,6 @@ int main(void)
     free(frame);
     zoomed(palette, usable);
     fit_keeps_off_the_cars_entries();
+    over();
     return TEST_REPORT();
 }

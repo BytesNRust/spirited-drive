@@ -1,4 +1,5 @@
 /* --drive's frame: 0044cc74's calls (frame_draw.h) on the ported renderer, the cockpit and the mirror. */
+#include "game/viewer/door_mirror.h"
 #include "viewer/drive_ghost.h"
 #include "viewer/drive_session.h"
 #include "viewer/drive_light.h"
@@ -204,6 +205,7 @@ typedef struct {
     DriveMirrorFrame mirror_pass;
     MirrorFrameOps mirror_ops;
     int mirror_on;
+    int32_t mirror_count;
     uint32_t last_ms;
 } DriveFrame;
 
@@ -276,11 +278,17 @@ static void df_ahead(void *ctx, int32_t node)
 static void df_mirror_transform(void *ctx) { DriveFrame *f = ctx; if (f->mirror_on) f->mirror_ops.transform(f->mirror_ops.ctx); }
 static void df_mirror_select(void *ctx) { DriveFrame *f = ctx; if (f->mirror_on) f->mirror_ops.select(f->mirror_ops.ctx); }
 static void df_mirror_sky(void *ctx) { DriveFrame *f = ctx; if (f->mirror_on) f->mirror_ops.sky(f->mirror_ops.ctx); }
-static void df_mirror_flip(void *ctx) { DriveFrame *f = ctx; if (f->mirror_on) f->mirror_ops.flip(f->mirror_ops.ctx); }
+static void df_mirror_flip(void *ctx)
+{
+    DriveFrame *f = ctx;
+    if (f->mirror_on) f->mirror_ops.flip(f->mirror_ops.ctx);
+    if (f->race->chase.camera != NULL && f->race->chase.camera->layout == 0) door_mirror_render(&f->mirror, f->mirror_count);   /* the cockpit's */
+}
 
 static void df_mirror_scene(void *ctx, int32_t count)
 {
     DriveFrame *f = ctx;
+    f->mirror_count = count;
     if (f->mirror_on) f->mirror_ops.scene(f->mirror_ops.ctx, count);
 }
 
@@ -325,7 +333,7 @@ static void df_cockpit(void *ctx, Car *car)
 {
     DriveFrame *f = ctx;
     drive_hud.cockpit_world.unknown_4f9b48 = drive_sim.police_lights;  /* 004f9b48: 00472560 toggles it in the tick */
-    drive_hud.mirror.state = f->d->mirror_state;  /* 00511ff4 as the mirror block left it; 0044c060 reads it */
+    drive_hud.mirror.state = door_mirror_hidden() ? 0 : f->d->mirror_state;  /* 00511ff4 as the mirror block left it; 0044c060 reads it */
     drive_hud_in_car(&drive_hud, f->race, car, drive_redline(f->race), f->pixels);
 }
 
@@ -463,9 +471,9 @@ void render_drive(const Track *t, uint8_t *pixels)
     FrameDrawOps ops = drive_frame_ops;
     ops.ctx = &f;
     frame_draw(&ops, &drive_frame);
-    drive_hud.mirror.state = drive_frame.mirror_state;
+    drive_hud.mirror.state = door_mirror_hidden() ? 0 : drive_frame.mirror_state;
     last_ms = f.last_ms;
-    const int bumper = !tv && drive_bumper.mirror && drive_bumper_view(race->chase.kind) && drive_hud.police.screen == NULL
+    const int bumper = !tv && !door_mirror_hidden() && drive_bumper.mirror && drive_bumper_view(race->chase.kind) && drive_hud.police.screen == NULL
                        && drive_bumper_mirror_render(&f.mirror, drive_frame.mirror_count);
     drive_wide_set_palette(t->art.palette);
     if (drive_wide_active()) drive_wide_compose(race, pixels);

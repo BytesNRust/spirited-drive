@@ -1,3 +1,4 @@
+#include "game/viewer/door_mirror.h"
 #include "viewer/drive_ghost.h"
 #include "viewer/drive_hud.h"
 #include "viewer/drive_hud_mask.h"
@@ -453,7 +454,9 @@ static void frame_mirror(void *ctx, int32_t x, int32_t y)
 {
     FrameCalls *f = ctx;
     f->s->h->mirror_x = x, f->s->h->mirror_y = y;
-    drive_mirror_place(&f->s->h->mirror, f->target, x, y);  /* 0044c060 */
+    const DriveMirror *const m = &f->s->h->mirror;
+    drive_mirror_place(m, f->target, x, y);  /* 0044c060 */
+    if (!m->on_dash) door_mirror_remove_inside(f->target, x, y, m->width - m->extra, m->height);
 }
 
 static void frame_clip_box(void *ctx, int32_t x, int32_t y, int32_t w, int32_t h)
@@ -737,6 +740,7 @@ void drive_hud_in_car(DriveHud *h, RaceState *race, const Car *car, int32_t redl
         return;
     }
     CockpitSurfaces s = frame_surfaces(h, race, pixels);
+    door_mirror_keep(&s.screen);   /* port (Mirrors: Hidden): the view under the dash, for the inside mirror's place */
     if (draw_cockpit(h, &s, car, redline)) return;
     strip_draw(h, race, car, pixels, DRIVE_VIEW_W, DRIVE_VIEW_H);
     if (h->keys.use_parts != 0) {
