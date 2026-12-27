@@ -11,6 +11,7 @@
 #include "game/race/car_registry.h"
 #include "game/sys/data_path.h"
 #include "game/sys/resource.h"
+#include "game/sys/tournament_file.h"
 #include "game/sys/track_registry.h"
 #include "game/sys/port_log.h"
 
@@ -117,23 +118,50 @@ int32_t cg_load_added_card(void *ctx, int car, int rival, const uint8_t palette[
     return ea_bank_put(bank, size, rival ? "an added car's rival card" : "an added car's card");
 }
 
-/* one of our tournaments' picture (data/tournament_cards/<id>.png, the rival card's size); 0 when the port's data has none */
-int32_t cg_load_cup_card(void *ctx, const char *id, const char *name, const uint8_t palette[768])
+/* `data` (freed here) as a tournament's picture; 0, with a log line, when it is not one */
+static int cup_png(const char *id, uint8_t *data, size_t size, PngImage *img)
 {
-    (void)ctx;
+    enum { MOST = 1024 * 1024 };
+    const int read = data != NULL && size <= MOST && png_read(data, size, img) == PNG_OK;
+    platform_free_file(data);
+    if (read && img->width == ADDED_RIVAL_W && img->height == ADDED_RIVAL_H) return 1;
+    if (read) png_free(img->pixels);
+    port_log("tournament: %s: its picture is not a %dx%d PNG of at most 1 MiB\n", id, ADDED_RIVAL_W, ADDED_RIVAL_H);
+    return 0;
+}
+
+/* the player's picture of a tournament of theirs: <player folder>/tournaments/<id>.png */
+static int players_cup_picture(const char *id, PngImage *img)
+{
+    char rel[MOD_INI_ID_MAX + 32];
+    snprintf(rel, sizeof rel, "tournaments/%s.png", id);
+    if (tournament_is_ours(id) || !platform_user_exists(rel)) return 0;
+    size_t size = 0;
+    uint8_t *const data = platform_user_read_file_at(rel, &size);
+    return cup_png(id, data, size, img);
+}
+
+/* one of the game's pictures (data/tournament_cards/<id>.png) */
+static int shipped_cup_picture(const char *id, PngImage *img)
+{
     char relative[64], found[DATA_PATH_CANDIDATES][DATA_PATH_MAX];
     snprintf(relative, sizeof relative, "tournament_cards/%s.png", id);
     (void)data_path_candidates(relative, found);
-    PngImage img;
-    int have = 0;
-    for (int i = 0; i < DATA_PATH_CANDIDATES && !have; i++) {
+    for (int i = 0; i < DATA_PATH_CANDIDATES; i++) {
         if (found[i][0] == '\0' || !data_path_exists(found[i])) continue;
         size_t size = 0;
-        uint8_t *data = platform_read_file(found[i], &size);
-        have = data != NULL && png_read(data, size, &img) == PNG_OK;
-        platform_free_file(data);
+        uint8_t *const data = platform_read_file(found[i], &size);
+        if (cup_png(id, data, size, img)) return 1;
     }
-    if (!have) return 0;
+    return 0;
+}
+
+/* a tournament's card (the rival card's size): the player's picture, else the game's, else the flat card; its name over it */
+int32_t cg_load_cup_card(void *ctx, const char *id, const char *name, const uint8_t palette[768])
+{
+    (void)ctx;
+    PngImage img;
+    const int have = players_cup_picture(id, &img) || shipped_cup_picture(id, &img);
     uint8_t usable[256];
     memset(usable, 1, sizeof usable);
     usable[POINTER_COLOUR] = usable[SEE_THROUGH] = 0;   /* the screen's own */
@@ -142,8 +170,8 @@ int32_t cg_load_cup_card(void *ctx, const char *id, const char *name, const uint
     AddedCardName letters;   /* red at the foot, as the CD's cards carry theirs */
     uint8_t *mask = NULL;
     const int named = added_card_name_letters(name, 1, &letters, &mask, text, (int)sizeof text);
-    uint8_t *const bank = added_cup_card_bank(&img, named ? &letters : NULL, palette, usable, &size, why, sizeof why);
-    png_free(img.pixels);
+    uint8_t *const bank = added_cup_card_bank(have ? &img : NULL, named ? &letters : NULL, palette, usable, &size, why, sizeof why);
+    if (have) png_free(img.pixels);
     free(mask);
     if (bank == NULL) {
         port_log("tournament: %s: %s\n", id, why);

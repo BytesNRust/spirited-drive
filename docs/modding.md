@@ -132,6 +132,8 @@ digits and `-`, with `key=value` lines as an edition's:
 * `conditions` is `fixed` (as without the line: the track screen shows each race's time and weather and they do not turn) or `free`: the
   player turns the time and the weather there, starting from the race's `time=` and `weather=`. Laps, `mirror`, `reverse` and `rally`
   are always the file's.
+* Its card's picture is `<player folder>/tournaments/<id>.png`, 284x117 pixels and at most 1 MiB; the name is drawn over it. Without one
+  (or with one that does not fit, which the log says) the card is a plain dark one with the name.
 
 ## How a mod replaces a file
 
