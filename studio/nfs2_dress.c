@@ -1006,6 +1006,7 @@ Nfs2Dress *hs_dress_new(const char *disc, const char *track, const Nfs3Frd *quad
     if (!ok) exchange_fail(err, "out of memory");
     if (ok) {
         d->quads = quads, d->surface = surface, d->start = start, d->load = nfs2_picture_at;
+        d->lit = surface != NULL;   /* as NFS III: the blocks' vertices carry their baked light */
         d->kerb_m = HS_KERB_M, d->median_m = NFS2_HS_MEDIAN_M, d->ceilings = 1, d->kerbs = 1;
         d->under_m = NFS2_HS_UNDER_M;
         d->number_count = most;

@@ -89,13 +89,16 @@ static int block_header(const uint8_t *p, Block *block)
     return 1;
 }
 
-static void add_quads(const uint8_t *polygons, int count, const uint8_t *vertices, Nfs3Frd *frd)
+/* colours: a vertex's 4 bytes, past its block's vertices */
+static void add_quads(const uint8_t *polygons, int count, const uint8_t *vertices, const uint8_t *colours, Nfs3Frd *frd)
 {
     for (int i = 0; i < count; ++i, polygons += POLYGON) {
         Nfs3Quad *q = &frd->quads[frd->quad_count++];
         *q = (Nfs3Quad){ .texture = (uint16_t)u16(polygons + 8) };
-        for (int c = 0; c < 4; ++c)
+        for (int c = 0; c < 4; ++c) {
             for (int k = 0; k < 3; ++k) q->corner[c][k] = number(vertices + 12 * u16(polygons + 2 * c) + 4 * k);
+            q->shade[c] = nfs3_brightness(colours + 4 * u16(polygons + 2 * c));
+        }
     }
 }
 
@@ -270,7 +273,7 @@ static int read_blocks(const uint8_t *data, size_t size, const Block *blocks, in
                 break;
             }
         if (found != 0)
-            add_quads(data + found + (size_t)(block->polygons[0] + block->polygons[1]) * POLYGON, block->polygons[FINEST], data + at, frd);
+            add_quads(data + found + (size_t)(block->polygons[0] + block->polygons[1]) * POLYGON, block->polygons[FINEST], data + at, data + at + 12 * (size_t)block->vertices, frd);
         if (found != 0) {
             const size_t marks = found + (size_t)(block->polygons[0] + block->polygons[1] + block->polygons[FINEST]) * POLYGON;
             const int n = block->polygons[MARKS];

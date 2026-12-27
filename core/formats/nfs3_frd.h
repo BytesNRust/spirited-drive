@@ -11,6 +11,9 @@
 #include <stddef.h>
 #include <stdint.h>
 
+/* a corner's baked light as its brightness, from a vertex colour of 4 bytes, B G R A; 255 = as the picture */
+static inline uint8_t nfs3_brightness(const uint8_t *bgra) { return (uint8_t)((114 * bgra[0] + 587 * bgra[1] + 299 * bgra[2] + 500) / 1000); }
+
 typedef struct {
     float corner[4][3];
     uint16_t texture;               /* index into textures */
