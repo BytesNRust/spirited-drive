@@ -33,7 +33,7 @@ There is a lot under the tree this year. The new driving and replay features are
 
 ### Traffic
 
-Coastal with traffic to weave through, in a plain single race: five cars on City, Coastal and Alpine, and police where the track has them. It stays around you, so the road ahead is always worth watching. Turn it on in Customize Spirited Drive, Driving, under Single race. This is new and little tested.
+A single race now has traffic and police on City, Coastal and Alpine, a touch the race against your rivals never had: five cars to get past while you fight for the lead, and a police car where the track has police. The traffic stays around you, so rivals far away do not meet it. Turn it on in Customize Spirited Drive, Driving, under Single race. This is new and little tested.
 
 Head-to-head gets **More**: ten traffic cars instead of six, and up to eight of them on the road at once, twice as many as before. With car colours on, traffic also comes in all sorts of colours.
 
@@ -63,9 +63,9 @@ Your best lap comes back to race you, painted as you drove it, and now you can w
 
 ### More to play with
 
-- **Pedal and steering gauges** show your feet and hands while you race. Turn them on in Customize Spirited Drive, Race screen.
+- **Pedal and steering gauges** show where the pedals and the steering are, as the game reads them, while you race. Turn them on in Customize Spirited Drive, Race screen.
 - **No flip on crash,** a new cheat: hit the wall and stay on your wheels. Its records are kept apart, marked NO FLIP, and it is off in network races.
-- **Particle effects** can be Original or Improved, with new spray and dust from the wheels. The row takes the place of Effects in Graphics Detail.
+- **Particle effects,** Original or Improved, in Customize Spirited Drive. Improved gives you the exhaust vapour of a standing car, sparks, and now spray and dust from the wheels too. The row takes the place of Effects in Graphics Detail.
 - **Police radar beep** can be turned off, and the lights keep flashing.
 
 ### Network races
