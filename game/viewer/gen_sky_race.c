@@ -4,10 +4,14 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "game/race/terrain_light.h"
+#include "game/race/light_synth.h"
+#include "game/race/weather.h"
 #include "platform/platform.h"
 #include "sys/port_profile.h"
 #include "sys/port_log.h"
 #include "sys/port_settings.h"
+#include "viewer/drive_light.h"
 #include "viewer/gen_sky.h"
 
 static struct {
@@ -73,6 +77,20 @@ const FshEntry *gen_sky_race_art(const FshEntry *horz, int *marker)
     return &sky.art;
 }
 
+int gen_sky_race_sun(int32_t way[3])
+{
+    if (sky.state <= 0 || port_weather() != WEATHER_CLEAR) return 0;
+    float azimuth = 0.0f, elevation = 0.0f;
+    if (sky.hour == GEN_SKY_NIGHT) elevation = 0.21f;   /* the moon: low in the sky, 12 degrees */
+    else if (!drive_light_sun(&azimuth, &elevation)) {   /* no made shadows: the hour's own sun */
+        TerrainLightSun sun;
+        terrain_light_sun_shadowed(sky.hour == GEN_SKY_DAWN ? LIGHT_SYNTH_DAWN : sky.hour == GEN_SKY_DUSK ? LIGHT_SYNTH_DUSK : LIGHT_SYNTH_DAY, &sun);
+        azimuth = sun.azimuth, elevation = sun.elevation;
+    }
+    gen_sky_sun_way(azimuth, elevation, way);
+    return 1;
+}
+
 typedef struct {
     GenSkyShot shot;
     int rows;
@@ -87,7 +105,7 @@ static void paint_band(void *ctx, int index)
     gen_sky_paint(&job->shot, sky.plane, first, first + BAND_ROWS < job->rows ? first + BAND_ROWS : job->rows);
 }
 
-void gen_sky_race_paint(int width, int height, int line, int32_t yaw)
+void gen_sky_race_paint(int width, int height, int line, int32_t yaw, const int32_t body[2])
 {
     sky.painted = 0;
     if (sky.state <= 0) return;
@@ -97,7 +115,7 @@ void gen_sky_race_paint(int width, int height, int line, int32_t yaw)
         sky.width = width, sky.height = height;
     }
     if (sky.plane == NULL) return;
-    PaintJob job = { { sky.hour, width, height, line, yaw, 0, 0, 0, sky.cover }, height };
+    PaintJob job = { { sky.hour, width, height, line, yaw, body != NULL, body != NULL ? body[0] : 0, body != NULL ? body[1] : 0, sky.cover }, height };
     platform_parallel_for((height + BAND_ROWS - 1) / BAND_ROWS, paint_band, &job, platform_cpu_count());
     sky.painted = 1;
 }

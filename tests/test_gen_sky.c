@@ -154,6 +154,18 @@ static void test_the_art_is_cut_to_its_land(void)
     CHECK(gen_sky_cut(all, every, 256, cut) == -1);
 }
 
+/* the sun's way from the eye, the light's own angles: azimuth 0 toward +x, a quarter turn toward +z, y up */
+static void test_the_sun_stands_where_the_light_has_it(void)
+{
+    int32_t w[3];
+    gen_sky_sun_way(0.0f, 0.0f, w);
+    CHECK(w[0] == 1 << 20 && w[1] == 0 && w[2] == 0);
+    gen_sky_sun_way(1.57079633f, 0.0f, w);
+    CHECK(abs(w[0]) <= 1 && abs(w[2] - (1 << 20)) <= 1);
+    gen_sky_sun_way(3.14159265f, 0.52359878f, w);
+    CHECK(w[0] < -900000 && abs(w[1] - (1 << 19)) <= 1 && abs(w[2]) <= 1);
+}
+
 int main(void)
 {
     test_dusk_is_purple_over_orange();
@@ -165,5 +177,6 @@ int main(void)
     test_the_clouds_turn_with_the_view();
     test_the_sun_and_the_stars();
     test_the_art_is_cut_to_its_land();
+    test_the_sun_stands_where_the_light_has_it();
     return TEST_REPORT();
 }

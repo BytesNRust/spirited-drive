@@ -12,6 +12,7 @@
 #include "game/viewer/screen_layout.h"
 #include "game/race/weather_snow.h"
 #include "game/viewer/follow_behind.h"
+#include "game/sys/fixed_math.h"
 #include "viewer/gen_sky_race.h"
 #include "viewer/sky_art_draw.h"
 #include "game/sys/port_log.h"
@@ -302,8 +303,13 @@ static void draw_sky(const TrackArt *art, const TrackInfo *info, const PortedCam
     static SkyStretch below;   /* port (sky_fill_below): and downward, to the view's bottom, in 16:9 and 21:9 */
     if (stage.flat && port_sky_fill_below()) stage.horz = sky_stretch_below(&below, stage.horz, horizon->scale, stage.line, ctx->clip.y1);
     bands_rows(box[1] < 0 ? 0 : box[1], box[3] < view_screen_h ? box[3] : view_screen_h, sky_stage_band, &stage);
-    if (cut != NULL)
-        gen_sky_race_paint(view_screen_w, view_screen_h, horizon_line(view, WORLD_SHIFT, pc->yaw, cam->matrix), view_mirrored() ? -pc->yaw : pc->yaw);
+    if (cut != NULL) {
+        int32_t way[3], at[3], body[2];
+        int seen = !view_mirrored() && gen_sky_race_sun(way);
+        if (seen) mat3_apply(way, cam->matrix, at), seen = view_project(view, at, body);
+        gen_sky_race_paint(view_screen_w, view_screen_h, horizon_line(view, WORLD_SHIFT, pc->yaw, cam->matrix), view_mirrored() ? -pc->yaw : pc->yaw,
+                           seen ? body : NULL);
+    }
 }
 
 /* port: the track pass, by which way the camera looks (follow_off_road): the exe's pass ahead, or follow_behind's; returns whether the exe's pass was the one drawn */

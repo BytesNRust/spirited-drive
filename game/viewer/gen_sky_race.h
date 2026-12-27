@@ -12,8 +12,10 @@
 void gen_sky_race_start(const char *track, int time);
 /* the track's horizon picture with its sky cut out and the marker in *marker; NULL when this race has no generated sky */
 const FshEntry *gen_sky_race_art(const FshEntry *horz, int *marker);
-/* paints the frame's sky (width x height, the horizon on `line`, the view's `yaw`) */
-void gen_sky_race_paint(int width, int height, int line, int32_t yaw);
+/* the way to the frame's sun or moon (gen_sky_sun_way), where the shadows are cast from; 0 when the sky has none (rain, snow) */
+int gen_sky_race_sun(int32_t way[3]);
+/* paints the frame's sky (width x height, the horizon on `line`, the view's `yaw`); `body` (NULL: none in view) the sun's place on it */
+void gen_sky_race_paint(int width, int height, int line, int32_t yaw, const int32_t body[2]);
 /* the overlay to present `pixels` with: the sky under it and `next` over it; `next` itself when the frame has no generated sky */
 const PlatformOverlay *gen_sky_race_overlay(const uint8_t *pixels, int width, int height, const PlatformOverlay *next);
 

@@ -36,6 +36,9 @@ typedef struct {
 /* rows [first, last) of `out` (width words a row, XRGB); the same words however the rows are split */
 void gen_sky_paint(const GenSkyShot *shot, uint32_t *out, int first, int last);
 
+/* the way to the sun (or moon) from the eye, 1 << 20 long: `azimuth` 0 toward +x and a quarter turn toward +z, `elevation` up, radians */
+void gen_sky_sun_way(float azimuth, float elevation, int32_t way[3]);
+
 /* `art` (n texels) with the sky cut out into `out`: where `land` is 0 the marker, the highest palette index no land texel has, which is returned; -1 and
  * nothing written when the land uses all 256 */
 int gen_sky_cut(const uint8_t *art, const uint8_t *land, size_t n, uint8_t *out);
