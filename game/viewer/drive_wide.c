@@ -8,6 +8,7 @@
 #include "game/sys/backdrop.h"
 #include "viewer/layer_compose.h"
 #include "viewer/class_cache.h"
+#include "viewer/dial_ellipse.h"
 #include "viewer/drive_light.h"
 #include "viewer/dash_box.h"
 #include "game/sys/bands.h"
@@ -414,14 +415,6 @@ int drive_wide_lit_pixel(uint8_t v)
 
 static int in_rect(int x, int y, int left, int top, int w, int h) { return x >= left && x < left + w && y >= top && y < top + h; }
 
-/* the ellipse inscribed in the rectangle (a round dial's box has the dash's art in its corners) */
-static int in_ellipse(int x, int y, int left, int top, int w, int h)
-{
-    if (w <= 0 || h <= 0) return 0;
-    const long dx = 2L * x + 1 - 2L * left - w, dy = 2L * y + 1 - 2L * top - h;
-    return dx * dx * h * h + dy * dy * w * w <= (long)w * w * h * h;
-}
-
 /* port (gauge_light): the hand-made mask of the dash on screen (dash_mask.h), loaded once per dash and per mods in effect (a mod's dash_masks/
  * may replace it: mod_set.h); NULL when it has none */
 const uint8_t *dash_mask_now(void)
@@ -468,14 +461,14 @@ int drive_wide_lit_colours(uint8_t (*rgb)[3], int max)
 /* the ellipse of either dial's box */
 int in_gauge(const Cockpit *k, int x, int y)
 {
-    return in_ellipse(x, y, k->tach_x, k->tach_y, k->tach_w, k->tach_h) || in_ellipse(x, y, k->sped_x, k->sped_y, k->sped_w, k->sped_h) ||
+    return dial_ellipse(x, y, k->tach_x, k->tach_y, k->tach_w, k->tach_h) || dial_ellipse(x, y, k->sped_x, k->sped_y, k->sped_w, k->sped_h) ||
            cockpit_in_rpm_bar(k, x, y);   /* port */
 }
 
 int in_dial(const Cockpit *k, int x, int y)
 {
-    return in_ellipse(x, y, k->tach_x + k->tach_w / 12, k->tach_y + k->tach_h / 12, k->tach_w - k->tach_w / 6, k->tach_h - k->tach_h / 6) ||
-           in_ellipse(x, y, k->sped_x + k->sped_w / 12, k->sped_y + k->sped_h / 12, k->sped_w - k->sped_w / 6, k->sped_h - k->sped_h / 6);
+    return dial_ellipse(x, y, k->tach_x + k->tach_w / 12, k->tach_y + k->tach_h / 12, k->tach_w - k->tach_w / 6, k->tach_h - k->tach_h / 6) ||
+           dial_ellipse(x, y, k->sped_x + k->sped_w / 12, k->sped_y + k->sped_h / 12, k->sped_w - k->sped_w / 6, k->sped_h - k->sped_h / 6);
 }
 
 
