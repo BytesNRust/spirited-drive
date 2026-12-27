@@ -22,6 +22,14 @@ int nfs3_hrz_sky(const char *text, size_t size, uint8_t top[3], uint8_t base[3])
  * what it does not say stays as the constants above, with clouds */
 void nfs3_hrz_land(const char *text, size_t size, int *land_top, int *land_end, int *clouds);
 
+/* NFS II's .HRZ (GAMEDATA/TRACKS/PC/TRnn.HRZ): the flat colours of the sky and of the ground under it, and the rows of its panorama, from its pixmap base (a percentage
+ * of the horizon's height) to the top. 0 when a value is missing */
+int nfs2_hrz_sky(const char *text, size_t size, uint8_t sky[3], uint8_t ground[3], int *land_top, int *land_end);
+
+/* NFS II's sky, NFS3_SKY_WIDTH x NFS3_SKY_HEIGHT RGBA (malloc'd, NULL when out of memory): its panorama's NFS3_SKY_PIECES pictures, `width` x `height` RGBA, in rows
+ * [land_top, land_end), `sky` above and `ground` below; `pieces` NULL: a track without pictures, `sky` down to land_end */
+uint8_t *nfs2_sky(const uint8_t *const *pieces, int width, int height, const uint8_t sky[3], const uint8_t ground[3], int land_top, int land_end);
+
 /* High Stakes says the same colours in its track's TR.INI, by name; `clouds` 0: its cloudType asks for a clear sky. 0 when a colour is missing */
 int hs_ini_sky(const char *text, size_t size, uint8_t top[3], uint8_t base[3], int *clouds);
 

@@ -175,8 +175,53 @@ static void test_big_and_bare(void)
     free(sky);
 }
 
+/* NFS II's .HRZ: the flat colours of the sky and of the ground under it, and the panorama from its pixmap base, a percentage of the horizon's height, to the top */
+static void test_nfs2_hrz(void)
+{
+#define SAY(base, height, percent) \
+    "/* The radius of the horizon */\r\n1500,\r\n/* How high in the air the base of the flat shaded area is (world offset). */\r\n" base ",\r\n" \
+    "/* Height of the horizon (offset from base) */\r\n" height ",\r\n/* Location of pixmap base in horizon (as an integer percentage of the height [0, 100]) */\r\n" percent ",\r\n" \
+    "/* r,g,b value for flat shaded sky area */\r\n21,18,45,\r\n/* r,g,b value for flat shaded horizon base area */\r\n151,154,190,\r\n"
+    static const char NIGHT[] = SAY("-700", "1043", "60");
+    uint8_t sky[3] = { 0 }, ground[3] = { 0 };
+    int land_top = 0, land_end = 0;
+    CHECK(nfs2_hrz_sky(NIGHT, sizeof NIGHT - 1, sky, ground, &land_top, &land_end));
+    CHECK(sky[0] == 21 && sky[2] == 45 && ground[0] == 151 && ground[2] == 190);
+    CHECK_EQ_INT(land_top, 73);
+    CHECK_EQ_INT(land_end, 164);
+    CHECK(!nfs2_hrz_sky("junk", 4, sky, ground, &land_top, &land_end));
+#undef SAY
+}
+
+/* its panorama's pictures differ in size from track to track: they fill the rows the .HRZ gives, the flat colours around them */
+static void test_nfs2_sky(void)
+{
+    enum { W = 85, H = 150 };
+    static uint8_t art[4 * W * H];
+    const uint8_t *pieces[NFS3_SKY_PIECES];
+    for (int k = 0; k < NFS3_SKY_PIECES; ++k) pieces[k] = art;
+    for (int i = 0; i < W * H; ++i) memcpy(art + 4 * i, (const uint8_t[4]){ (uint8_t)(i % W), (uint8_t)(i / W), 9, 255 }, 4);
+    static const uint8_t above[3] = { 10, 20, 200 }, below[3] = { 40, 90, 30 };
+    uint8_t *sky = nfs2_sky(pieces, W, H, above, below, 73, 164);
+    CHECK(sky != NULL);
+    if (sky != NULL) {
+        CHECK(at(sky, 5, 40)[2] == 200 && at(sky, 5, 72)[2] == 200);
+        CHECK_EQ_INT(at(sky, 0, 73)[1], 0);
+        CHECK_EQ_INT(at(sky, 127, 163)[0], W - 1);
+        CHECK_EQ_INT(at(sky, 128, 163)[1], 90 * H / 91);
+        CHECK(at(sky, 5, 164)[1] == 90 && at(sky, 1023, NFS3_SKY_HEIGHT - 1)[1] == 90);
+    }
+    free(sky);
+    sky = nfs2_sky(NULL, 0, 0, above, below, 42, 208);   /* a track without pictures: only its colours */
+    CHECK(sky != NULL);
+    if (sky != NULL) CHECK(at(sky, 5, 100)[2] == 200 && at(sky, 5, 208)[1] == 90);
+    free(sky);
+}
+
 int main(void)
 {
+    test_nfs2_hrz();
+    test_nfs2_sky();
     test_land();
     test_big_and_bare();
     test_clouds();

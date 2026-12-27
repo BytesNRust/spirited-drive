@@ -359,14 +359,29 @@ static void put_picture(uint8_t *d, int place, const char *name, uint32_t at, un
     memset(d + at + 16, colour, (size_t)width * height);
 }
 
-static int write_pictures(const char *dir)
+/* the track's .HRZ: the panorama stands from 73 to 164 of the sky's rows, over flat colours */
+static int write_horizon(const char *dir)
+{
+    static const char HRZ[] = "/* The radius of the horizon */\n1500,\n/* How high in the air the base of the flat shaded area is (world offset). */\n-700,\n"
+                              "/* Height of the horizon (offset from base) */\n1043,\n/* Location of pixmap base in horizon (percentage) */\n60,\n"
+                              "/* r,g,b value for flat shaded sky area */\n0,0,0,\n/* r,g,b value for flat shaded horizon base area */\n0,248,0,\n";
+    char path[1024];
+    snprintf(path, sizeof path, "%s/GAMEDATA/TRACKS/PC/TR02.HRZ", dir);
+    FILE *f = fopen(path, "wb");
+    if (f == NULL) return 0;
+    const int ok = fwrite(HRZ, 1, sizeof HRZ - 1, f) == sizeof HRZ - 1;
+    return fclose(f) == 0 && ok;
+}
+
+/* `wide` x `high`: the size of the panorama's eight pictures, which differs from track to track */
+static int write_pictures(const char *dir, unsigned wide, unsigned high)
 {
     static uint8_t d[PICTURES] = { 'S', 'H', 'P', 'I' };
     put_u32(d + 4, PICTURES), put_u32(d + 8, ENTRIES);
     for (int k = 0; k < PIECES; ++k) {
         char name[8];
         snprintf(name, sizeof name, "%04d", k);
-        put_picture(d, k, name, (uint32_t)(PIC_AT + k * PIECE), 128, 256, k);
+        put_picture(d, k, name, (uint32_t)(PIC_AT + k * PIECE), wide, high, k);
         memcpy(d + PAL_AT + 16 + 3 * k, HORIZON_RGB[k], 3);
     }
     put_picture(d, GROUND_PLACE, "0007", GROUND_AT, 64, 64, PIECES);   /* the table names it by its place, not its name */
@@ -464,6 +479,9 @@ static int check_sky(const char *path)
     for (int k = 0; k < 8; ++k)
         for (int c = 0; c < 3; ++c)
             if (abs(rgb[3 * pic.payload[128 * 1024 + 128 * k + 64] + c] - HORIZON_RGB[k][c]) > 8) return 0;
+    /* the .HRZ's ground colour under the panorama */
+    const uint8_t *const under = rgb + 3 * pic.payload[200 * 1024 + 64];
+    if (under[0] > 16 || under[1] < 200 || under[2] > 16) return 0;
     /* one colour along the top, the one the game fills the rest of the sky with */
     for (int x = 1; x < 1024; ++x)
         if (pic.payload[x] != pic.payload[0]) return 0;
@@ -479,7 +497,7 @@ static int write_disc(const char *dir)
         shape(data, TRACKS[k]);
         if (!write_col(path, data)) return 0;
     }
-    return write_ground(dir) && write_pictures(dir);
+    return write_ground(dir) && write_pictures(dir, 128, 256) && write_horizon(dir);
 }
 
 int main(int argc, char **argv)
@@ -489,6 +507,7 @@ int main(int argc, char **argv)
     if (argc == 3 && strcmp(argv[1], "--crowd-placed") == 0) return check_crowd(argv[2]) ? 0 : 1;
     if (argc == 3 && strcmp(argv[1], "--raised") == 0) return check_raised(argv[2]) ? 0 : 1;
     if (argc == 3 && strcmp(argv[1], "--dressed") == 0) return check_dressed(argv[2]) ? 0 : 1;
+    if (argc == 3 && strcmp(argv[1], "--small-sky") == 0) return write_pictures(argv[2], 85, 150) ? 0 : 1;
     if (argc == 3 && strcmp(argv[1], "--sky") == 0) return check_sky(argv[2]) ? 0 : 1;
     if (argc == 4 && strcmp(argv[1], "--placed") == 0) return check_placed(argv[2], argv[3]) ? 0 : 1;
     check_grades();
