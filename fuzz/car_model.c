@@ -1,6 +1,7 @@
 /* A car's model file (.cfm, the CD's or a mod's) as the race loads it: the meshes into objects, the palettes, the tyres, the signals
  * and lights the player's car needs */
 #include "fuzz/fuzz.h"
+#include "formats/lamp_emissive.h"
 #include "game/race/car_model.h"
 #include "game/race/race_state.h"
 
@@ -22,6 +23,9 @@ int LLVMFuzzerTestOneInput(const uint8_t *data, size_t size)
     if (size) memcpy(file, data, size);
     (void)car_load_setup(&car, &race, &pal, NULL, &m, file, size, NULL);
     car_load_free(&m);
+    static LampTexels lamps;
+    memset(&lamps, 0, sizeof lamps);
+    lamp_texels_read(&lamps, data, size);
     free(file);
     return 0;
 }
