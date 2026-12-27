@@ -31,11 +31,33 @@ static struct {
     uint32_t *rear_plane;
 } sky;
 
+/* the race's mask file; 0 when this race takes no generated sky */
+static int mask_path(char *path, size_t size)
+{
+    const char *const dir = getenv("TNFS_SKY_MASKS");
+    if (dir == NULL || sky.track[0] == 0 || port_settings_profile() != PROFILE_RESTOMOD) return 0;
+    snprintf(path, size, "%s/%s.pgm", dir, sky.track);
+    return 1;
+}
+
 void gen_sky_race_start(const char *track, int time)
 {
     snprintf(sky.track, sizeof sky.track, "%s", track != NULL ? track : "");
     sky.hour = time == LIGHT_TIME_DAWN ? GEN_SKY_DAWN : time == LIGHT_TIME_DUSK ? GEN_SKY_DUSK : time == LIGHT_TIME_NIGHT ? GEN_SKY_NIGHT : GEN_SKY_DAY;
     sky.state = 0, sky.painted = 0, sky.source = NULL, sky.mirror_width = 0;
+}
+
+int gen_sky_race_tint(float tint[3])
+{
+    char path[1024];
+    if (!mask_path(path, sizeof path)) return 0;
+    size_t size = 0;
+    uint8_t *const file = platform_read_file(path, &size);
+    if (file == NULL) return 0;
+    platform_free_file(file);
+    if (!gen_sky_tint(sky.hour, tint)) return 0;
+    port_log("generated sky: the light's tint %.2f %.2f %.2f\n", tint[0], tint[1], tint[2]);
+    return 1;
 }
 
 /* the mask's texels after its P5 header, NULL without a file of this size */
@@ -50,10 +72,8 @@ static const uint8_t *mask_texels(const uint8_t *file, size_t size, int width, i
 
 static int cut(const FshEntry *horz)
 {
-    const char *const dir = getenv("TNFS_SKY_MASKS");
-    if (dir == NULL || sky.track[0] == 0 || port_settings_profile() != PROFILE_RESTOMOD) return 0;
     char path[1024];
-    snprintf(path, sizeof path, "%s/%s.pgm", dir, sky.track);
+    if (!mask_path(path, sizeof path)) return 0;
     size_t size = 0;
     uint8_t *const file = platform_read_file(path, &size);
     if (file == NULL) return 0;

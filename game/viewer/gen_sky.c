@@ -145,6 +145,14 @@ void gen_sky_paint(const GenSkyShot *shot, uint32_t *out, int first, int last)
     for (int y = first; y < last && y <= shot->line; y++) disc_row(shot, out + (size_t)y * shot->width, y);
 }
 
+int gen_sky_tint(GenSkyHour hour, float tint[3])
+{
+    static const float DAWN[3] = { 0.90f, 0.74f, 0.72f }, DUSK[3] = { 0.98f, 0.66f, 0.38f };
+    if (hour != GEN_SKY_DAWN && hour != GEN_SKY_DUSK) return 0;
+    memcpy(tint, hour == GEN_SKY_DAWN ? DAWN : DUSK, 3 * sizeof *tint);
+    return 1;
+}
+
 int gen_sky_cut(const uint8_t *art, const uint8_t *land, size_t n, uint8_t *out, int ceiling)
 {
     uint8_t used[256] = { 0 };

@@ -249,6 +249,8 @@ static void drive_light_world(int time)
     drive_light_load_alt_sky(lit_data_root, lit_name);
     drive_light_set_reversed(lit_track->reversed);   /* port: the light's nodes and sides of the file's own direction */
     gen_sky_race_start(lit_name, time);
+    float tint[3];
+    if (gen_sky_race_tint(tint)) drive_light_set_tint(tint);
 }
 
 void drive_relight(int time)
