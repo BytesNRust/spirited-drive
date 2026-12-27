@@ -23,7 +23,7 @@ static const double road[3][3] = { { 0, 0, 0 }, { 0, 0, 10 }, { 0, 0, 20 } };
 
 static void test_turned_shapes_are_one_kind(void)
 {
-    Nfs2Placement at[] = { { { 5, 0, 0 }, 0, 0 }, { { 5, 0, 21 }, 1, 0 }, { { 5, 0, 10 }, 2, 0 } };
+    Nfs2Placement at[] = { { { 5, 0, 0 }, 0, 0, 0 }, { { 5, 0, 21 }, 1, 0, 0 }, { { 5, 0, 10 }, 2, 0, 0 } };
     const Nfs2Objects o = { shapes, at, 5, 3 };
     Nfs2Pick p;
     ExchangeError err = {{0}};
@@ -42,7 +42,7 @@ static void test_turned_shapes_are_one_kind(void)
  * around it, which then hides its lower half */
 static void test_a_thing_goes_with_the_stretch_it_stands_on(void)
 {
-    Nfs2Placement at[] = { { { 5, 0, 9 }, 3, 0 }, { { 5, 0, 11 }, 3, 0 }, { { 5, 0, -1 }, 3, 0 } };
+    Nfs2Placement at[] = { { { 5, 0, 9 }, 3, 0, 0 }, { { 5, 0, 11 }, 3, 0, 0 }, { { 5, 0, -1 }, 3, 0, 0 } };
     const Nfs2Objects o = { shapes, at, 5, 3 };
     Nfs2Pick p;
     ExchangeError err = {{0}};
@@ -58,7 +58,7 @@ static void test_a_thing_goes_with_the_stretch_it_stands_on(void)
 
 static void test_billboards_and_limits(void)
 {
-    Nfs2Placement at[] = { { { 40, 0, 0 }, 0, 0 }, { { 3, 0, 0 }, 4, 0 }, { { 4, 0, 10 }, 3, 0 } };
+    Nfs2Placement at[] = { { { 40, 0, 0 }, 0, 0, 0 }, { { 3, 0, 0 }, 4, 0, 0 }, { { 4, 0, 10 }, 3, 0, 0 } };
     const Nfs2Objects o = { shapes, at, 5, 3 };
     Nfs2Pick p;
     ExchangeError err = {{0}};
@@ -82,7 +82,7 @@ static void test_a_picture_past_the_limit_is_a_model(void)
     static float quarter[4][3] = { { 0, 0, 1 }, { 0, 0, -1 }, { 0, 3, -1 }, { 0, 3, 1 } };
     static Nfs2Polygon post[1] = { { 5, NFS2_NO_BACK, { 0, 1, 2, 3 }, 0 } };
     Nfs2Shape shape[3] = { { upright, one, 4, 1 }, { upright, post, 4, 1 }, { quarter, post, 4, 1 } };
-    Nfs2Placement at[] = { { { 5, 0, 0 }, 0, 0 }, { { 40, 0, 10 }, 1, 0 }, { { 40, 0, 19 }, 2, 0 } };
+    Nfs2Placement at[] = { { { 5, 0, 0 }, 0, 0, 0 }, { { 40, 0, 10 }, 1, 0, 0 }, { { 40, 0, 19 }, 2, 0, 0 } };
     const Nfs2Objects o = { shape, at, 3, 3 };
     Nfs2Pick p;
     ExchangeError err = {{0}};
@@ -107,7 +107,7 @@ static void test_no_more_kinds_than_the_road_holds(void)
     for (int i = 0; i < KINDS; ++i) {
         polygon[i] = (Nfs2Polygon){ (uint16_t)(100 + i), NFS2_NO_BACK, { 0, 1, 2, 3 }, 0 };   /* its own picture: its own kind */
         shape[i] = i % 2 ? (Nfs2Shape){ upright, &polygon[i], 4, 1 } : (Nfs2Shape){ ground, &polygon[i], 4, 1 };
-        at[i] = (Nfs2Placement){ { 5 + i, 0, 0 }, i, 0 };
+        at[i] = (Nfs2Placement){ { 5 + i, 0, 0 }, i, 0, 0 };
     }
     const Nfs2Objects o = { shape, at, KINDS, KINDS };
     Nfs2Pick p;
@@ -129,7 +129,7 @@ static Nfs2Polygon leaves[3] = { { 9, NFS2_NO_BACK, { 0, 1, 2, 3 }, 0 }, { 9, NF
 static void test_crossed_trees_are_billboards_by_picture_and_height(void)
 {
     static Nfs2Shape wood[4] = { { tree, leaves, 12, 3 }, { taller, leaves, 12, 3 }, { giant, leaves, 12, 3 }, { corner_a, two, 5, 2 } };
-    Nfs2Placement at[] = { { { 5, 0, 0 }, 0, 0 }, { { 5, 0, 10 }, 1, 0 }, { { 5, 0, 19 }, 2, 0 }, { { 8, 0, 10 }, 3, 0 } };
+    Nfs2Placement at[] = { { { 5, 0, 0 }, 0, 0, 0 }, { { 5, 0, 10 }, 1, 0, 0 }, { { 5, 0, 19 }, 2, 0, 0 }, { { 8, 0, 10 }, 3, 0, 0 } };
     const Nfs2Objects o = { wood, at, 4, 4 };
     Nfs2Pick p;
     ExchangeError err = {{0}};
@@ -162,7 +162,7 @@ static void test_a_landmark_beats_repeated_small_things(void)
     static float hall[4][3] = { { 0, 0, 0 }, { 30, 0, 0 }, { 30, 0, 30 }, { 0, 0, 30 } };
     static Nfs2Polygon roof[1] = { { 11, NFS2_NO_BACK, { 0, 1, 2, 3 }, 0 } };
     static Nfs2Shape town[2] = { { ground, one, 4, 1 }, { hall, roof, 4, 1 } };
-    Nfs2Placement at[] = { { { 5, 0, 0 }, 0, 0 }, { { 5, 0, 5 }, 0, 0 }, { { 5, 0, 10 }, 0, 0 }, { { 5, 0, 15 }, 0, 0 }, { { 5, 0, 20 }, 0, 0 }, { { 60, 0, 10 }, 1, 0 } };
+    Nfs2Placement at[] = { { { 5, 0, 0 }, 0, 0, 0 }, { { 5, 0, 5 }, 0, 0, 0 }, { { 5, 0, 10 }, 0, 0, 0 }, { { 5, 0, 15 }, 0, 0, 0 }, { { 5, 0, 20 }, 0, 0, 0 }, { { 60, 0, 10 }, 1, 0, 0 } };
     const Nfs2Objects o = { town, at, 2, 6 };
     Nfs2Pick p;
     ExchangeError err = {{0}};
@@ -180,7 +180,7 @@ static void test_what_stands_over_the_road_goes_first(void)
     static Nfs2Polygon beam_face[2] = { { 20, NFS2_NO_BACK, { 0, 1, 2, 3 }, 0 }, { 22, NFS2_NO_BACK, { 0, 1, 2, 3 }, 0 } };
     static Nfs2Polygon post_face[2] = { { 21, NFS2_NO_BACK, { 0, 1, 2, 3 }, 0 }, { 23, NFS2_NO_BACK, { 0, 1, 2, 3 }, 0 } };
     Nfs2Shape shape[3] = { { beam, beam_face, 4, 2 }, { post, post_face, 4, 2 }, { shed, two, 5, 2 } };
-    Nfs2Placement at[] = { { { 0, 0, 10 }, 0, 0 }, { { 9, 0, 10 }, 1, 0 }, { { 25, 0, 0 }, 2, 0 } };
+    Nfs2Placement at[] = { { { 0, 0, 10 }, 0, 0, 0 }, { { 9, 0, 10 }, 1, 0, 0 }, { { 25, 0, 0 }, 2, 0, 0 } };
     const Nfs2Objects o = { shape, at, 3, 3 };
     Nfs2Pick p;
     ExchangeError err = {{0}};
@@ -198,7 +198,7 @@ static void test_a_wire_is_not_a_landmark(void)
     static Nfs2Polygon wire_face[2] = { { 30, NFS2_NO_BACK, { 0, 1, 2, 3 }, 0 }, { 31, NFS2_NO_BACK, { 0, 1, 2, 3 }, 0 } };
     static Nfs2Polygon gate_face[2] = { { 32, NFS2_NO_BACK, { 0, 1, 2, 3 }, 0 }, { 33, NFS2_NO_BACK, { 0, 1, 2, 3 }, 0 } };
     Nfs2Shape shape[2] = { { wire, wire_face, 4, 2 }, { gate, gate_face, 4, 2 } };
-    Nfs2Placement at[] = { { { 0, 0, 10 }, 0, 0 }, { { 0, 0, 10 }, 1, 0 } };
+    Nfs2Placement at[] = { { { 0, 0, 10 }, 0, 0, 0 }, { { 0, 0, 10 }, 1, 0, 0 } };
     const Nfs2Objects o = { shape, at, 2, 2 };
     Nfs2Pick p;
     ExchangeError err = {{0}};
@@ -229,9 +229,9 @@ static Nfs2Objects town_of(const Nfs2Shape *shape, int shapes_count, const Nfs2P
 static void test_neighbouring_pieces_are_one_model(void)
 {
     const Nfs2Shape shape[5] = { piece(40, 2), piece(41, 2), piece(42, 2), piece(43, 2), piece(44, 1) };
-    const Nfs2Placement at[] = { { { 20, 1, 0 }, 0, 0 }, { { 28, 2, 4 }, 1, 0 }, { { 120, 0, 0 }, 2, 0 },
-                                 { { 20, 0, 6 }, 3, 0 }, { { 24, 0, 6 }, 3, 0 },   /* one shape twice: a kind of its own already */
-                                 { { 22, 0, 2 }, 4, 0 } };                      /* one upright quadrilateral: a billboard */
+    const Nfs2Placement at[] = { { { 20, 1, 0 }, 0, 0, 0 }, { { 28, 2, 4 }, 1, 0, 0 }, { { 120, 0, 0 }, 2, 0, 0 },
+                                 { { 20, 0, 6 }, 3, 0, 0 }, { { 24, 0, 6 }, 3, 0, 0 },   /* one shape twice: a kind of its own already */
+                                 { { 22, 0, 2 }, 4, 0, 0 } };                      /* one upright quadrilateral: a billboard */
     Nfs2Objects o = town_of(shape, 5, at, 6);
     ExchangeError err = {{0}};
     CHECK(nfs2_join(&o, &err));
@@ -248,13 +248,25 @@ static void test_neighbouring_pieces_are_one_model(void)
     nfs2_objects_free(&o);
 }
 
+/* a low barrier stays a mesh of its own: joined to the bank beside it, it would be drawn from the bank's place and the nearer ground paint over it */
+static void test_a_barrier_is_joined_to_nothing(void)
+{
+    const Nfs2Shape shape[2] = { piece(40, 2), piece(41, 2) };
+    const Nfs2Placement at[] = { { { 20, 1, 0 }, 0, 0, 0 }, { { 28, 2, 4 }, 1, 0, 1 } };
+    Nfs2Objects o = town_of(shape, 2, at, 2);
+    ExchangeError err = {{0}};
+    CHECK(nfs2_join(&o, &err));
+    CHECK_EQ_INT(o.placement_count, 2);
+    nfs2_objects_free(&o);
+}
+
 /* a polygon with a back is two faces to the model's limit */
 static void test_backs_count_as_faces(void)
 {
     Nfs2Shape shape[2] = { piece(60, 300), piece(61, 300) };
     for (int s = 0; s < 2; ++s)
         for (int i = 0; i < 300; ++i) shape[s].polygons[i].back = 62;
-    const Nfs2Placement at[] = { { { 20, 0, 0 }, 0, 0 }, { { 24, 0, 0 }, 1, 0 } };
+    const Nfs2Placement at[] = { { { 20, 0, 0 }, 0, 0, 0 }, { { 24, 0, 0 }, 1, 0, 0 } };
     Nfs2Objects o = town_of(shape, 2, at, 2);
     ExchangeError err = {{0}};
     CHECK(nfs2_join(&o, &err));
@@ -268,7 +280,7 @@ static void test_joined_pieces_keep_within_a_model(void)
     static float wire[4][3] = { { 0, 8, -10 }, { 0.1f, 8, -10 }, { 0.1f, 8, 10 }, { 0, 8, 10 } };
     Nfs2Shape shape[3] = { piece(50, 600), piece(51, 600), piece(52, 2) };
     memcpy(shape[2].vertices, wire, sizeof wire);
-    const Nfs2Placement at[] = { { { 20, 0, 0 }, 0, 0 }, { { 24, 0, 0 }, 1, 0 }, { { 22, 0, 0 }, 2, 0 } };
+    const Nfs2Placement at[] = { { { 20, 0, 0 }, 0, 0, 0 }, { { 24, 0, 0 }, 1, 0, 0 }, { { 22, 0, 0 }, 2, 0, 0 } };
     Nfs2Objects o = town_of(shape, 3, at, 3);
     ExchangeError err = {{0}};
     CHECK(nfs2_join(&o, &err));
@@ -303,7 +315,7 @@ static void test_a_low_long_quad_is_a_fence_not_a_billboard(void)
 static void test_a_fence_is_joined_to_nothing(void)
 {
     const Nfs2Shape shape[2] = { piece(40, 2), rail(6, 0) };
-    const Nfs2Placement at[] = { { { 20, 0, 0 }, 0, 0 }, { { 22, 0, 3 }, 1, 0 } };
+    const Nfs2Placement at[] = { { { 20, 0, 0 }, 0, 0, 0 }, { { 22, 0, 3 }, 1, 0, 0 } };
     Nfs2Objects o = town_of(shape, 2, at, 2);
     ExchangeError err = {{0}};
     CHECK(nfs2_join(&o, &err));
@@ -315,7 +327,7 @@ static void test_a_fence_is_joined_to_nothing(void)
 static void test_a_long_fence_is_cut_into_short_pieces(void)
 {
     const Nfs2Shape shape[2] = { rail(6, 0.5f), piece(40, 2) };
-    const Nfs2Placement at[] = { { { 100, 3, 8 }, 0, 0 }, { { 200, 0, 0 }, 1, 0 } };
+    const Nfs2Placement at[] = { { { 100, 3, 8 }, 0, 0, 0 }, { { 200, 0, 0 }, 1, 0, 0 } };
     Nfs2Objects o = town_of(shape, 2, at, 2);
     ExchangeError err = {{0}};
     CHECK(nfs2_split_fences(&o, &err));
@@ -360,7 +372,7 @@ static void test_a_long_piece_beside_the_road_is_cut_into_stretches(void)
         const uint16_t v = (uint16_t)(2 * i);
         shape[0].polygons[i] = (Nfs2Polygon){ (uint16_t)(80 + i), NFS2_NO_BACK, { v, (uint16_t)(v + 2), (uint16_t)(v + 3), (uint16_t)(v + 1) }, 0 };
     }
-    const Nfs2Placement at[] = { { { -6, 0, 0 }, 0, 0 }, { { 200, 0, 0 }, 1, 0 }, { { 6, 0, 12 }, 2, 0 } };
+    const Nfs2Placement at[] = { { { -6, 0, 0 }, 0, 0, 1 }, { { 200, 0, 0 }, 1, 0, 0 }, { { 6, 0, 12 }, 2, 0, 0 } };
     Nfs2Objects o = town_of(shape, 3, at, 3);
     ExchangeError err = {{0}};
     CHECK(nfs2_stretch(&o, (const double (*)[3])along, 16, &err));
@@ -374,6 +386,7 @@ static void test_a_long_piece_beside_the_road_is_cut_into_stretches(void)
             continue;
         }
         panels += s->polygon_count;
+        CHECK_EQ_INT(p->apart, 1);   /* a barrier cut into stretches is one still */
         double rear = 1e9;
         for (int k = 0; k < s->vertex_count; ++k)
             if (p->position[2] + s->vertices[k][2] < rear) rear = p->position[2] + s->vertices[k][2];
@@ -419,7 +432,7 @@ static void test_a_wall_over_the_line_stays_with_the_last_stretch(void)
         const uint16_t v = (uint16_t)(4 * i);
         shape[0].polygons[i] = (Nfs2Polygon){ 90, NFS2_NO_BACK, { v, (uint16_t)(v + 1), (uint16_t)(v + 2), (uint16_t)(v + 3) }, 0 };
     }
-    const Nfs2Placement at[] = { { { 0, 0, 0 }, 0, 0 } };
+    const Nfs2Placement at[] = { { { 0, 0, 0 }, 0, 0, 0 } };
     Nfs2Objects o = town_of(shape, 1, at, 1);
     ExchangeError err = {{0}};
     CHECK(nfs2_stretch(&o, (const double (*)[3])ring, 16, &err));
@@ -437,6 +450,7 @@ int main(void)
     test_a_long_piece_beside_the_road_is_cut_into_stretches();
     test_a_wall_over_the_line_stays_with_the_last_stretch();
     test_neighbouring_pieces_are_one_model();
+    test_a_barrier_is_joined_to_nothing();
     test_joined_pieces_keep_within_a_model();
     test_backs_count_as_faces();
     test_a_wire_is_not_a_landmark();

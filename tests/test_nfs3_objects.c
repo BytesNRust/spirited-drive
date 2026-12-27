@@ -82,9 +82,9 @@ static void test_behind_a_roof(void)
     const Nfs3Frd frd = { .quads = quads, .quad_count = 4, .textures = &texture, .texture_count = 1 };
 
     Nfs2Objects o = { calloc(1, sizeof(Nfs2Shape)), calloc(3, sizeof(Nfs2Placement)), 1, 3 };
-    o.placements[0] = (Nfs2Placement){ { 14, 0, 6 }, 0, 0 };     /* beside the roof */
-    o.placements[1] = (Nfs2Placement){ { 2, 0, 6 }, 0, 0 };      /* under it */
-    o.placements[2] = (Nfs2Placement){ { 14, 0, 300 }, 0, 0 };   /* far up the road */
+    o.placements[0] = (Nfs2Placement){ { 14, 0, 6 }, 0, 0, 0 };     /* beside the roof */
+    o.placements[1] = (Nfs2Placement){ { 2, 0, 6 }, 0, 0, 0 };      /* under it */
+    o.placements[2] = (Nfs2Placement){ { 14, 0, 300 }, 0, 0, 0 };   /* far up the road */
     ExchangeError err = {{0}};
     CHECK(nfs3_objects_faces(&frd, TAKEN, (const double (*)[3])road, 120, &o, &err));
     CHECK_EQ_INT(o.placement_count, 4);

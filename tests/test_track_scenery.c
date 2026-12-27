@@ -391,6 +391,10 @@ static void test_an_object_is_filed_at_its_near_end(void)
     track_scenery_refile(&t, &tall, wall, 2);
     CHECK_EQ_INT(tall.node, 20);
     CHECK(!tall.with_row);
+    TrackSceneryItem barrier = { .node = 20, .side_m = 8, .with_row = 1 };   /* a rail down a slope is as tall as a rock face end to end, and a rail still */
+    track_scenery_refile(&t, &barrier, wall, 2);
+    CHECK(barrier.node < 20);
+    CHECK(barrier.with_row);
     TrackSceneryItem first = { .node = 0, .side_m = 8 };
     track_scenery_refile(&t, &first, rail, 2);
     CHECK_EQ_INT(first.node, 0);   /* no row before the first */

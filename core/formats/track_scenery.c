@@ -163,7 +163,7 @@ static int lies_low(const double (*corners)[3], int count)
 
 void track_scenery_refile(const Tri *t, TrackSceneryItem *item, const double (*corners)[3], int count)
 {
-    if (!lies_low(corners, count)) return;
+    if (!item->with_row && !lies_low(corners, count)) return;
     item->with_row = 1;
     TriNode from, to;
     const int node = row_behind(t, item->node, corners, count);

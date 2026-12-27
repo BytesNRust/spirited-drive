@@ -161,6 +161,7 @@ static int add_faces(const Nfs3Frd *frd, const uint16_t *first, const Face *face
     at->position[1] = low[1];
     at->position[2] = (last->corner[0][2] + last->corner[1][2] + last->corner[2][2] + last->corner[3][2]) / 4.0;
     at->shape = io->shape_count;
+    at->apart = 0;
     at->anchor = face[count - 1].node + 1;   /* drawn from its node on: the last one, or it would vanish while half of it is ahead */
     s->vertex_count = 4 * count, s->polygon_count = count;
     for (int i = 0; i < count; ++i) {

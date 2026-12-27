@@ -193,6 +193,7 @@ static int wall_picture(void *context, double x, double z, double near_y, unsign
     Nfs2Dress *d = context;
     int quad;
     if (!nfs3_surface_wall(d->surface, x + d->start[0], z + d->start[2], near_y + d->start[1], WALL_REACH_M, height, &quad)) return 0;
+    if (d->rails && hs_board(&d->quads->quads[quad])) return 0;   /* drawn by itself (hs_rails): the ground's wall would cover it */
     if (d->walled != NULL) d->walled[quad] = 1;   /* an NFS II track has walls and no faces to add */
     if (!quad_picture(d, quad, out)) return 0;
     Picture *p = picture_of(d, *out);
@@ -516,6 +517,7 @@ static int item_of(const Nfs2Dress *d, const Tri *t, const Nfs2Chosen *c, int pi
     int32_t local[3];
     track_frame_to_local(&frame, world, local);
     *out = (TrackSceneryItem){ c->node, local[0] / 256.0, local[1] / 256.0, turn, picture, local[2] / 256.0, 1, 0 };   /* bridges, masts, hills: past a made track's maxima */
+    out->with_row = p->apart;
     if (!billboard && s->vertex_count > 0) {   /* a model's mesh reaches back from its place */
         double (*corners)[3] = malloc((size_t)s->vertex_count * sizeof *corners);
         if (corners == NULL) return 0;
@@ -976,6 +978,7 @@ static int hs_scenery(Nfs2Dress *d, const double (*road)[3], int count, Exchange
         if (rails.object_count > 0) memcpy(both.objects + d->quads->object_count, rails.objects, (size_t)rails.object_count * sizeof *both.objects);
         both.object_count = d->quads->object_count + rails.object_count;
         ok = hs_objects(d, &both, d->number_count, err);
+        for (int i = d->quads->object_count; ok && i < d->objects.placement_count; ++i) d->objects.placements[i].apart = 1;   /* the rails */
     } else
         exchange_fail(err, "out of memory");
     free(both.objects);

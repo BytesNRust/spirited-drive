@@ -230,6 +230,39 @@ static void test_rails(void)
     nfs3_frd_free(&frd);
 }
 
+/* the boards along a wall lean back a little and stand no higher than a fence: not a bank's, not the ground's, but drawn as pieces of their own */
+static void test_leaning_boards(void)
+{
+    Nfs3Quad in[2];
+    for (int i = 0; i < 2; ++i) {
+        const float z = 12.0f + 6.0f * (float)i;
+        in[i] = wall(12, z, 0, 2, 9);
+        in[i].corner[0][0] = in[i].corner[1][0] = 12.7f;   /* the top, farther from the road */
+    }
+    CHECK(hs_board(&in[0]));
+    const Nfs3Quad upright = wall(12, 12, 0, 2, 9), ground = flat(3, 9, 12, 0, 9);
+    CHECK(!hs_board(&upright));
+    CHECK(!hs_board(&ground));
+    /* the ground's walls leave boards out (hs_board), so one of the same picture that does not lean does not take them with it */
+    const uint8_t shown[3] = { 0, 0, 1 };
+    Nfs3Quad with_upright[3] = { in[0], in[1], wall(12, 24, 0, 2, 9) };
+    Nfs3Frd mixed = make(with_upright, 3), own;
+    memset(&own, 0, sizeof own);
+    CHECK(hs_rails(&own, &mixed, shown, (const double (*)[3])road, ROAD));
+    CHECK_EQ_INT(own.object_count, 1);
+    nfs3_frd_free(&own);
+    nfs3_frd_free(&mixed);
+    Nfs3Frd frd = make(in, 2), out;
+    memset(&out, 0, sizeof out);
+    CHECK(hs_banks(&frd, (const double (*)[3])road, ROAD, solid, NULL, NULL));
+    CHECK_EQ_INT(frd.quad_count, 2);
+    CHECK_EQ_INT(frd.object_count, 0);
+    CHECK(hs_rails(&out, &frd, shown + 0, (const double (*)[3])road, ROAD));
+    CHECK_EQ_INT(out.object_count, 1);
+    nfs3_frd_free(&out);
+    nfs3_frd_free(&frd);
+}
+
 /* a model is painted at its far end, so what is nearer covers it: a long run of cliff is several models, each of eight road points at most */
 static void test_long_cliff(void)
 {
@@ -251,6 +284,7 @@ int main(void)
     test_ledge_over_a_bank_on_a_wall();
     test_see_through_forest_wall();
     test_rails();
+    test_leaning_boards();
     test_long_cliff();
     test_shape();
     test_bank_order();

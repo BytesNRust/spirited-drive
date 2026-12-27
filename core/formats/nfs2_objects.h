@@ -34,6 +34,7 @@ typedef struct {
     double position[3];       /* metres, the .COL's; a moving object's first frame */
     int shape;                /* into Nfs2Objects.shapes */
     int anchor;               /* 0: the road's node nearest the position places it; else that node + 1 (a shape that spans a stretch of road) */
+    int apart;                /* not 0: a low barrier: it joins no other piece, and is drawn with its row however far the road climbs along it */
 } Nfs2Placement;
 
 typedef struct {
