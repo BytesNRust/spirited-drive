@@ -246,6 +246,28 @@ static void test_rails(void)
     nfs3_frd_free(&frd);
 }
 
+/* a barrier on a banked road goes down with the road's low side, under the middle: the panels that carry it on stay with it */
+static void test_rails_on_a_bank(void)
+{
+    Nfs3Quad in[] = {
+        wall(12, 12, -0.1f, 1.0f, 9), wall(12, 18, -0.1f, 1.0f, 9),
+        wall(12, 24, -0.1f, 1.0f, 9), wall(12, 30, -0.9f, 0.2f, 9), wall(12, 36, -0.9f, 0.2f, 9),   /* goes down, then stays low */
+        wall(12, 450, -0.9f, 0.2f, 9), wall(12, 456, -0.9f, 0.2f, 9),                               /* as low, and no rail leads to it */
+    };
+    in[2].corner[1][1] = 0.2f, in[2].corner[2][1] = -0.9f;   /* its far end meets the low panel's */
+    for (int i = 0; i < (int)(sizeof in / sizeof *in); ++i)   /* a barrier's face leans; its last panel a touch more than a board does */
+        for (int v = 0; v < 2; ++v) in[i].corner[v][0] += i == 4 ? 0.45f : 0.40f;
+    const uint8_t shown[sizeof in / sizeof *in] = { 0 };
+    Nfs3Frd frd = make(in, (int)(sizeof in / sizeof *in)), out;
+    memset(&out, 0, sizeof out);
+    CHECK(hs_rails(&out, &frd, shown, (const double (*)[3])road, ROAD));
+    int polygons = 0;
+    for (int i = 0; i < out.object_count; ++i) polygons += out.objects[i].polygon_count;
+    CHECK_EQ_INT(polygons, 5);
+    nfs3_frd_free(&out);
+    nfs3_frd_free(&frd);
+}
+
 /* the boards along a wall lean back a little and stand no higher than a fence: not a bank's, not the ground's, but drawn as pieces of their own */
 static void test_leaning_boards(void)
 {
@@ -300,6 +322,7 @@ int main(void)
     test_ledge_over_a_bank_on_a_wall();
     test_see_through_forest_wall();
     test_rails();
+    test_rails_on_a_bank();
     test_leaning_boards();
     test_long_cliff();
     test_shape();
