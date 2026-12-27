@@ -95,6 +95,12 @@ cp "$b/SIMDATA/CARFAMS/KITCAR.CFM" "$work/first.CFM"
 "$studio" car build "$k" >"$work/log" 2>&1 || fail "car build again: $(cat "$work/log")"
 cmp -s "$work/first.CFM" "$b/SIMDATA/CARFAMS/KITCAR.CFM" || fail "a second build gives other bytes"
 
+# 2a. a repainted texture: Blender's see-through copy follows the build
+cp -R "$k" "$work/repainted"
+python3 -B "$(dirname "$0")/psd_paint.py" "$(ls "$work/repainted/art-source/textures/far/"*_frnt.psd)" 250 10 10
+"$studio" car build "$work/repainted" >"$work/log" 2>&1 || fail "car build of a repainted kit: $(cat "$work/log")"
+! cmp -s "$k/art-generated/mesh-preview/far.frnt.png" "$work/repainted/art-generated/mesh-preview/far.frnt.png" || fail "far.frnt.png, Blender's copy, is not repainted"
+
 # 2b. the piece's skins (skins/<name>/<texture>.png) go into the kit and back into the build
 tex=$(cd "$k/art-generated/model/near/bank" && ls *.png | head -1)
 bank=$tex
