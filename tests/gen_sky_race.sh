@@ -69,6 +69,15 @@ if len(changed) < width * 400 // 20:
 ours = [sum(a[i + c] for i in changed) / len(changed) for c in range(3)]
 if max(ours) - min(ours) > 30 or not 30 <= sum(ours) / 3 <= 210:
     sys.exit('restomod: the covered sky of the %s is no grey one (%d %d %d)' % (sys.argv[3], *ours))
+# and the rear-view mirror shows that sky too (CY1's mirror on the 1708x960 frame, its upper rows)
+if sys.argv[3] == 'rain':
+    box = [3 * (y * width + x) for y in range(204, 224) for x in range(1290, 1550)]
+    moved = [i for i in box if a[i:i + 3] != b[i:i + 3]]
+    if len(moved) * 3 < len(box):
+        sys.exit('restomod: the mirror keeps the CD sky in the rain (%d pixels of %d changed)' % (len(moved), len(box)))
+    ours = [sum(a[i + c] for i in moved) / len(moved) for c in range(3)]
+    if max(ours) - min(ours) > 30:
+        sys.exit('restomod: the mirror\'s covered sky is no grey one (%d %d %d)' % tuple(ours))
 PY
 done
 unset track

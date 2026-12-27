@@ -24,6 +24,7 @@ enum { SKID_HIGH_RES = 1 };  /* 004fa0c0, as drive_hud's HIGH_RES */
 #include "game/race/puffs.h"
 #include "game/race/race_state.h"
 #include "viewer/object_sink.h"
+#include "viewer/weather_sky.h"
 
 /* The cars on the road, each drawn with its row (0045a848). Slot 0 is
  * also the parked car of ported_view_render. */
@@ -89,4 +90,7 @@ extern int32_t anim_tick;
 extern struct RasterRecorder recorder;
 extern TrackRender render;
 void stream(const Tri *tri, const TrackArt *art, int32_t camera_node);
+/* port (generated sky): `wt` with its sky tables leaving `marker` as it is, in `kept` */
+const WeatherTables *weather_keeping(const WeatherTables *wt, int marker, WeatherTables *kept);
+
 #endif

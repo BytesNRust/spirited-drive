@@ -154,11 +154,12 @@ static void paint_band(void *ctx, int index)
     gen_sky_paint(&job->shot, job->plane, first, first + BAND_ROWS < job->rows ? first + BAND_ROWS : job->rows);
 }
 
-const FshEntry *gen_sky_race_mirror(const FshEntry *horz, const uint8_t palette[768], int width, int height)
+const FshEntry *gen_sky_race_mirror(const FshEntry *horz, const uint8_t palette[768], int width, int height, int covered)
 {
     int marker;
-    if (port_weather() != WEATHER_CLEAR || gen_sky_race_art(horz, palette, &marker) == NULL) return NULL;   /* the mirror keeps the CD's overcast */
-    sky.mirror_width = width, sky.mirror_row = height / 2;
+    const int clear = port_weather() == WEATHER_CLEAR;
+    if ((!clear && !covered) || gen_sky_race_art(horz, palette, &marker) == NULL) return NULL;   /* a mirror without the weather's sky keeps the CD's */
+    sky.mirror_width = clear ? width : 0, sky.mirror_row = height / 2;   /* covered: in the mirror's picture, not under it */
     return &sky.mirror_art;
 }
 
@@ -178,46 +179,81 @@ static void halo_over(const uint8_t *palette)
     lamp_halo_over_sky(&under);
 }
 
-int gen_sky_race_overcast(const uint8_t fog[3], uint32_t tick)
+/* the covered sky's grey: the weather's colour as the frame shows it (`sky.shown`) */
+static const uint8_t *covered_colour(const uint8_t fog[3])
 {
-    if (sky.state <= 0 || !sky.painted) return -1;
     static uint8_t colour[3];
     const int at = palette_nearest(sky.palette, palette_usable(), fog[0], fog[1], fog[2]);
     drive_light_palette(sky.palette, sky.shown);
     memcpy(colour, sky.shown + 3 * at, 3);
-    sky.shot.overcast = colour, sky.shot.drift = (int32_t)(tick / 8u);
+    return colour;
+}
+
+int gen_sky_race_overcast(const uint8_t fog[3], uint32_t tick)
+{
+    if (sky.state <= 0 || !sky.painted) return -1;
+    sky.shot.overcast = covered_colour(fog), sky.shot.drift = (int32_t)(tick / 8u);
     sky.covered = 1;
     paint(&sky.shot, sky.plane, 0, sky.height);
     halo_over(sky.palette);
     return sky.marker;
 }
 
-void gen_sky_race_bake(uint8_t *pixels, int pitch, const int32_t box[4], const uint8_t *flash)
+/* `plane`'s colours (its column is the picture's plus `shift`) into the `marker` pixels of `box`, in the colours of `sky.shown` */
+static void bake(uint8_t *pixels, int pitch, const int32_t box[4], const uint32_t *plane, int stride, int shift, int marker, const uint8_t *flash)
 {
-    if (!sky.covered) return;
     static int16_t near[32 * 32 * 32];   /* the palette's colour for a cell of 8 steps a side, -1 not sought yet */
     static uint8_t near_palette[768];
     static int made;
     if (!made || memcmp(near_palette, sky.shown, 768) != 0) memset(near, 0xff, sizeof near), memcpy(near_palette, sky.shown, 768), made = 1;
     static const int BAYER[4][4] = { { 0, 8, 2, 10 }, { 12, 4, 14, 6 }, { 3, 11, 1, 9 }, { 15, 7, 13, 5 } };
     const uint8_t *const usable = palette_usable();
-    const int left = box[0] < 0 ? 0 : box[0], right = box[2] > sky.width ? sky.width : box[2];
-    const int top = box[1] < 0 ? 0 : box[1], bottom = box[3] > sky.height ? sky.height : box[3];
-    for (int y = top; y < bottom; y++) {
+    for (int y = box[1]; y < box[3]; y++) {
         uint8_t *const row = pixels + (size_t)y * (size_t)pitch;
-        const uint32_t *const from = sky.plane + (size_t)y * (size_t)sky.width;
-        for (int x = left; x < right; x++) {
-            if (row[x] != sky.marker) continue;
+        const uint32_t *const from = plane + (size_t)y * (size_t)stride;
+        for (int x = box[0]; x < box[2]; x++) {
+            if (row[x] != marker) continue;
             const int push = BAYER[y & 3][x & 3] - 8;   /* dithered: the palette has few greys */
             int cell = 0;
-            for (int shift = 16; shift >= 0; shift -= 8) {
-                const int v = (int)(from[x] >> shift & 255) + push;
+            for (int bits = 16; bits >= 0; bits -= 8) {
+                const int v = (int)(from[x + shift] >> bits & 255) + push;
                 cell = cell << 5 | (v < 0 ? 0 : v > 255 ? 255 : v) >> 3;
             }
             if (near[cell] < 0) near[cell] = (int16_t)palette_nearest(sky.shown, usable, (cell >> 10) * 8 + 4, (cell >> 5 & 31) * 8 + 4, (cell & 31) * 8 + 4);
             row[x] = flash != NULL ? flash[near[cell]] : (uint8_t)near[cell];
         }
     }
+}
+
+void gen_sky_race_bake(uint8_t *pixels, int pitch, const int32_t box[4], const uint8_t *flash)
+{
+    if (!sky.covered) return;
+    const int32_t in[4] = { box[0] < 0 ? 0 : box[0], box[1] < 0 ? 0 : box[1], box[2] > sky.width ? sky.width : box[2], box[3] > sky.height ? sky.height : box[3] };
+    bake(pixels, pitch, in, sky.plane, sky.width, 0, sky.marker, flash);
+}
+
+int gen_sky_race_mirror_marker(void)
+{
+    return sky.state > 0 ? sky.mirror_marker : -1;
+}
+
+void gen_sky_race_mirror_overcast(uint8_t *pixels, int pitch, const int32_t box[4], int screen_width, const uint8_t fog[3], uint32_t tick, const uint8_t *flash)
+{
+    static uint32_t *plane;
+    static size_t size;
+    if (sky.state <= 0 || box[2] <= box[0] || box[3] <= box[1]) return;
+    /* the frame's own scale: a mirror's pixel is a screen's, so the clouds behind are as large as those ahead */
+    const int width = screen_width > box[2] ? screen_width : box[2], height = box[3];
+    const size_t n = (size_t)width * (size_t)height;
+    if (n > size) {
+        free(plane);
+        plane = malloc(n * sizeof *plane);
+        size = plane != NULL ? n : 0;
+    }
+    if (plane == NULL) return;
+    const GenSkyShot shot = { sky.hour, width, height, (box[1] + box[3]) / 2, sky.yaw + (1 << 23), 0, 0, 0, sky.cover, covered_colour(fog), (int32_t)(tick / 8u) };
+    paint(&shot, plane, box[1], box[3]);
+    bake(pixels, pitch, box, plane, width, (width - (box[2] - box[0])) / 2 - box[0], sky.mirror_marker, flash);
 }
 
 void gen_sky_race_paint(int width, int height, int line, int32_t yaw, const int32_t body[2], const int32_t rear_body[2])

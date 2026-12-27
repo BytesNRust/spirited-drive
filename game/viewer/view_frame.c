@@ -25,6 +25,15 @@
 #include <stdlib.h>
 #include <string.h>
 
+const WeatherTables *weather_keeping(const WeatherTables *wt, int marker, WeatherTables *kept)
+{
+    *kept = *wt;
+    kept->sky[marker] = (uint8_t)marker;
+    for (int l = 0; l < MODERN_FOG_LEVELS; l++) kept->levels[l][marker] = (uint8_t)marker;
+    for (int f = 0; f <= WEATHER_FLASH_PEAK; f++) kept->flash[f][marker] = (uint8_t)marker;
+    return kept;
+}
+
 /* The storm's thunder and flash, and (port, weather) the sky toward its colour before the track covers it. */
 void cars_weather_sky(const WeatherTables *wt, uint8_t *pixels, const int32_t box[4], View *view, const TrackCamera *cam)
 {
@@ -36,11 +45,7 @@ void cars_weather_sky(const WeatherTables *wt, uint8_t *pixels, const int32_t bo
         drive_light_set_flash(0);   /* the covered sky is made in the unflashed colours; the lightning goes over it after */
         const int marker = gen_sky_race_overcast(wt->fog, anim_tick);
         if (marker >= 0) {
-            kept = *wt;
-            kept.sky[marker] = (uint8_t)marker;
-            for (int l = 0; l < MODERN_FOG_LEVELS; l++) kept.levels[l][marker] = (uint8_t)marker;
-            for (int f = 0; f <= WEATHER_FLASH_PEAK; f++) kept.flash[f][marker] = (uint8_t)marker;
-            wt = &kept;
+            wt = weather_keeping(wt, marker, &kept);
         }
     }
     drive_light_set_flash(wt != NULL ? storm_flash_level() : 0);   /* port (WEATHER_STORM): the palette goes bright with the flash, the sky white below */

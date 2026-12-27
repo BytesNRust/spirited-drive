@@ -21,7 +21,11 @@ int gen_sky_race_sun(int32_t way[3]);
 void gen_sky_race_paint(int width, int height, int line, int32_t yaw, const int32_t body[2], const int32_t rear_body[2]);
 /* the rear-view mirror's horizon picture, cut with a marker of its own, for a mirror picture width x height; NULL when this race has no generated sky.
  * gen_sky_race_overlay finds that marker on the picture and lays the sky behind there, turned over as a mirror shows it */
-const FshEntry *gen_sky_race_mirror(const FshEntry *horz, const uint8_t palette[768], int width, int height);
+const FshEntry *gen_sky_race_mirror(const FshEntry *horz, const uint8_t palette[768], int width, int height, int covered);   /* `covered`: the mirror will paint the weather's sky */
+/* the covered sky into the mirror picture's marker pixels of `box` (the picture's own, at the scale of a screen `screen_width` wide); the marker the
+ * mirror's weather tables must keep is gen_sky_race_mirror_marker's, -1 when no sky was cut */
+int gen_sky_race_mirror_marker(void);
+void gen_sky_race_mirror_overcast(uint8_t *pixels, int pitch, const int32_t box[4], int screen_width, const uint8_t fog[3], uint32_t tick, const uint8_t *flash);
 /* rain and snow (`fog`: the weather's colour): the frame's sky is the covered one, painted now; returns the marker the weather's tables must keep, -1 when
  * the frame has no generated sky. `tick` moves the clouds */
 int gen_sky_race_overcast(const uint8_t fog[3], uint32_t tick);
