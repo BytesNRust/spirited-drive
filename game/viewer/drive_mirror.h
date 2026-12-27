@@ -38,6 +38,8 @@ typedef struct {
     ViewLayout wide_layout;     /* port: the mirror camera's layout as wide as the picture */
     int on_dash;                /* port: the cockpit's box in the screen's lower half (the Warrior's, by the wheel):
                                  * not widened, it stays on the dash on a wide screen */
+    int32_t turn, narrow;       /* port (door mirrors): the camera turned (24-bit angle) and its field (0: the mirror's) */
+    const void *self;           /* port (door mirrors): the Car whose own flank this picture draws */
     int own;                    /* port: drive_mirror_start_own's: drawn with wide_layout, the camera's scaled */
     /* port (render scale): the picture drawn `zoom` (16.16) times its size each way into `big`, a picture of its own
      * (drive_mirror_zoom): the same field with more pixels. `picture` then holds that sampled down, for the 2D layer's
@@ -82,6 +84,8 @@ int drive_mirror_start(DriveMirror *m, const Cockpit *c);
 
 /* 0043f540's mirror rows from the cache w->track holds, the pass set up in `f` for 0044cc74's mirror block
  * (mirror_frame, with drive_mirror_ops); 0 without a picture. */
+/* port (door mirrors): a picture of width x height over the mirror's field; 0 when out of memory. */
+int drive_mirror_start_sized(DriveMirror *m, int32_t width, int32_t height);
 int drive_mirror_begin(DriveMirror *m, const DriveMirrorWorld *w, DriveMirrorFrame *f);
 
 /* mirror_frame's ops on the pass `f` (the front view is the port's own: view(0) does nothing). */

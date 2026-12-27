@@ -17,6 +17,9 @@ const uint8_t *dash_art_layer(const Cockpit *k);
 const uint8_t *dash_mask_now(void);
 int drive_wide_lit_pixel(uint8_t v);   /* drive_wide.c: a colour bright enough to be a lit dial mark */
 /* drive_wide_dash.c: before the frame's compose `c`: the wide dash art for it when there is one (screen_dash_extend), and its hook */
+#include "game/viewer/dash_wide.h"
+/* a 1344 x 576 RGBA picture of the art's folder into `d`; 0 with none */
+int drive_wide_dash_read_art(DashWide *d, const char *path);
 void drive_wide_dash_update(int in_car);
 void drive_wide_dash_grab(uint8_t *out, int x, int y, int w, int h);   /* the art over a box of the frame (the map's back) */
 int32_t drive_wide_dash_mirror_scale(int picture_w, int32_t scale);   /* `scale`, or the one that draws the picture at the .txt's width */

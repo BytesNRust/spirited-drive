@@ -92,6 +92,8 @@ void drive_light_palette_half(const uint8_t palette[768], uint8_t out[768]);
 /* The rear-view mirror's picture, in the output frame `width` pixels wide: the 2D layer carries it but it shows the 3D, so it is
  * the world's (tinted); w <= 0 clears it. Set again each frame by the compose. */
 void drive_light_world_rect(int width, int x, int y, int w, int h);
+/* port (door mirrors): the layer pixels set in `shape` (width x height) show the 3D: the whole tint. NULL: none. */
+void drive_light_world_shape(const uint8_t *shape, int width, int height);
 /* The pixels of `shown` (the frame now, count of them): 1 the 3D's (the full tint), 2 the dash's art (half), 0 the 2D's (none): the mask to
  * give platform_present_split with drive_light_palette's and _half's; NULL when there is no light script or no 3D was kept for this size. */
 const uint8_t *drive_light_world_mask(const uint8_t *shown, size_t count);

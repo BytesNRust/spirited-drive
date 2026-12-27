@@ -30,6 +30,18 @@ int dash_wide_take(DashWide *d, const uint8_t *rgba)
 /* how light a body pixel is for the paint: its own, or the mask's grey (a part the art has too dark for its paint: the CD's takes it at full) */
 static int lightness(const uint8_t *p, const uint8_t *mask) { return mask[0] < 255 ? mask[0] : (p[0] * 77 + p[1] * 150 + p[2] * 29) >> 8; }
 
+void dash_wide_over(uint8_t *rgba, const uint8_t *over)
+{
+    for (size_t i = 0; i < (size_t)DASH_WIDE_W * DASH_WIDE_H; i++) {
+        uint8_t *const d = rgba + 4 * i;
+        const uint8_t *const o = over + 4 * i;
+        const unsigned a = o[3], under = d[3] * (255 - a) / 255, out = a + under;
+        if (a == 0) continue;
+        for (int c = 0; c < 3; c++) d[c] = (uint8_t)((o[c] * a + d[c] * under + out / 2) / out);
+        d[3] = (uint8_t)out;
+    }
+}
+
 void dash_wide_paint(uint8_t *rgba, const uint8_t *mask, const uint8_t rgb[3])
 {
     enum { LEVELS = CAR_PAINT_ENTRIES };
@@ -107,6 +119,8 @@ static int under(int x, int y, int width, int drop)
     const int ax = x + (DASH_WIDE_W - width) / 2, up = y + DASH_WIDE_Y - drop, ay = up < 0 ? 0 : up;
     return ax >= 0 && ax < DASH_WIDE_W && ay < DASH_WIDE_H ? ay * DASH_WIDE_W + ax : -1;
 }
+
+int dash_wide_art_at(int x, int y, int width, int drop) { return under(x, y, width, drop); }
 
 /* the art's pixel `at` over *px; `clear` (the frame shows the 3D there) is not blended: covered from half the alpha up */
 static void over(const DashWide *d, uint8_t *px, int at, int clear)

@@ -8,6 +8,7 @@
 #include "game/sys/mod_set.h"
 #include "game/sys/port_profile.h"
 #include "game/viewer/dash_wide.h"
+#include "game/viewer/door_mirror.h"
 #include "game/race/dash_mask.h"
 #include "game/race/wiper.h"
 #include "viewer/ported_view.h"
@@ -52,6 +53,8 @@ static int read_art(DashWide *d, const char *path)
     platform_free_file(data);
     return ok;
 }
+
+int drive_wide_dash_read_art(DashWide *d, const char *path) { return read_art(d, path); }
 
 /* <car>_wiper.png and <car>_wiper1.png.. beside the art in `folder`: up to the first that is not there */
 static void load_blades(const char *folder, const char *stem)
@@ -135,7 +138,8 @@ static void load(const char *stem)
     hidden_width = 0, hide_count = 0;
     mirror_set = 0;
     char path[1100], folder[1100];
-    if (!read_car_art(stem, path, folder, sizeof path)) return;
+    if (!read_car_art(stem, path, folder, sizeof path)) { door_mirror_load(NULL, "", ""); return; }
+    door_mirror_load(&art, folder, stem);   /* before the paint: the mirror's housing takes it */
     const int stem_end = (int)strlen(path) - (int)strlen(".png");
     uint8_t rgb[3];
     if (drive_cars_dash_paint(rgb)) paint_body(folder, stem, rgb);
