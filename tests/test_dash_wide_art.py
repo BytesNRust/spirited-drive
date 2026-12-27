@@ -209,7 +209,7 @@ with tempfile.TemporaryDirectory() as out:
 
 # the art that ships (data/dash_wide): nine cars, each with only the join's band in the hole and no colour under a clear pixel
 shipped = os.path.join(here, "..", "data", "dash_wide")
-found = sorted(f for f in (os.listdir(shipped) if os.path.isdir(shipped) else []) if f.endswith(".png") and not f.endswith("_body.png"))
+found = sorted(f for f in (os.listdir(shipped) if os.path.isdir(shipped) else []) if f.endswith(".png") and not f.endswith(("_body.png", "_doors.png", "_doorglass.png")))
 check("the cars' art", len(found), 9)
 for name in found:
     w, h, rows = tool.png_read(os.path.join(shipped, name), alpha=True)
@@ -223,7 +223,21 @@ for name in masks:
     marked = [(x, y) for y in range(h) for x in range(w) if mask[y][x * 4 + 3]]
     check(name + " marks something", len(marked) > 500, True)
     check(name + " reaches the right join", sum(tool.FRAME_X + tool.FRAME_W <= x < tool.FRAME_X + tool.FRAME_W + 8 for x, _ in marked) >= 8, True)
-    check(name + " only on the art", [p for p in marked if not tool.shows(art, *p)][:3], [])
+    doors = os.path.join(shipped, name.replace("_body", "_doors"))
+    housing = tool.png_read(doors, alpha=True)[2] if os.path.exists(doors) else art
+    check(name + " only on the art", [p for p in marked if not tool.shows(art, *p) and not tool.shows(housing, *p)][:3], [])
+# the door mirrors: the mirror's picture and its glass, each the art's size, the glass within the mirror's box and clear of the base art
+for stem in sorted(f[:-len("_doors.png")] for f in os.listdir(shipped) if f.endswith("_doors.png")):
+    art, doors, pane = [tool.png_read(os.path.join(shipped, stem + end), alpha=True)[2] for end in (".png", "_doors.png", "_doorglass.png")]
+    glass = [(x, y) for y in range(tool.H) for x in range(tool.W) if pane[y][4 * x + 3] >= 128]
+    check(stem + ": the door mirror has glass", len(glass) > 500, True)
+    check(stem + ": the glass is in the mirror, on nothing of the dash", [p for p in glass if art[p[1]][4 * p[0] + 3]][:3], [])
+    whole = [bytearray(r) for r in art]
+    for y in range(tool.H):
+        for x in range(tool.W):
+            if doors[y][4 * x + 3]:
+                whole[y][4 * x:4 * x + 4] = doors[y][4 * x:4 * x + 4]
+    check(stem + ": the art with its mirror keeps the art's rules", tool.check(whole), [])
 # the 911's art draws no door mirror: nothing of its picture's green paint in the side windows
 _, _, art = tool.png_read(os.path.join(shipped, "P911.png"), alpha=True)
 check("the 911's door mirrors", sum(art[y][4 * x + 3] > 0 and art[y][4 * x + 1] > art[y][4 * x] + 20
