@@ -13,7 +13,7 @@ done
 frame() {   # frame <name> <profile> <TNFS_CD_SKY>
     rm -f "${work:?}"/user/*.cfg
     printf 'profile=%s\n' "$2" > "$work/user/port.cfg"
-    printf 'render_scale=2\nformat=16:9\n' > "$work/user/$2.cfg"
+    printf 'render_scale=2\nformat=16:9\n%s\n' "${cfg:-}" > "$work/user/$2.cfg"
     env TNFS_CD_SKY="$3" ${art:-TNFS_MIDDAY=1} TNFS_PREF_DIR="$work/pref" TNFS_NO_SEND=1 SDL_VIDEO_DRIVER=dummy SDL_AUDIO_DRIVER=dummy ASAN_OPTIONS=detect_leaks=0 \
         TNFS_VIEW="${view:-0}" TNFS_FRAMES=1 TNFS_LIGHT_TIME="${hour:-day}" "$tnfs" --data "$repo/original" --user "$work/user" --drive "${track:-CY1}" --node 70 --screenshot "$work/$1.ppm" > "$work/$1.log" 2>&1
     test -s "$work/$1.ppm" || { cat "$work/$1.log"; exit 1; }
@@ -51,6 +51,12 @@ if road(sys.argv[1]) == road(sys.argv[2]):
     sys.exit("restomod: the road keeps the CD's dusk light under the generated sky")
 PY
 cmp "$work/stock.ppm" "$work/stock_plain.ppm"
+# in the rain the CD's overcast stays: the generated sky is a clear one
+cfg=weather=rain
+frame rain restomod 0
+frame rain_plain restomod 1
+cfg=
+cmp "$work/rain.ppm" "$work/rain_plain.ppm" || { echo "restomod: the clear sky's cut shows in the rain"; exit 1; }
 # at night the picture's land takes the night too: the backdrop left of the signs, chase view
 view=2
 frame backdrop restomod 0
