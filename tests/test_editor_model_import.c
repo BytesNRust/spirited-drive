@@ -132,6 +132,32 @@ static int mtl_names(const char *name)
     return found;
 }
 
+/* the near texture PSD of `name`, as a path inside the kit */
+static int psd_rel(const char *name, char *out, size_t cap)
+{
+    char dir[1200], tail[32];
+    snprintf(dir, sizeof dir, "%s/art-source/textures/near", kit);
+    snprintf(tail, sizeof tail, "_%s.psd", name);
+    DIR *d = opendir(dir);
+    if (d == NULL) return 0;
+    int found = 0;
+    for (struct dirent *e; !found && (e = readdir(d)) != NULL;) {
+        const size_t n = strlen(e->d_name), t = strlen(tail);
+        if (n > t && strcmp(e->d_name + n - t, tail) == 0) found = snprintf(out, cap, "art-source/textures/near/%s", e->d_name) > 0;
+    }
+    closedir(d);
+    return found;
+}
+
+/* a byte after the PSD's picture: stands for a person's work a fresh PSD would not have */
+static int mark_psd(const char *rel)
+{
+    char path[1200];
+    snprintf(path, sizeof path, "%s/%s", kit, rel);
+    FILE *f = fopen(path, "ab");
+    return f != NULL && fputc('x', f) == 'x' && fclose(f) == 0;
+}
+
 /* Add texture and Resize on the kit Import a model left: the same files change, the same Undo takes them back */
 static void textures(void)
 {
@@ -237,9 +263,16 @@ static void wheels(void)
     int32_t low = 0, high = 0, now_low = 0, now_high = 0;
     CHECK(one.data != NULL && two.data != NULL && four.data != NULL && obj.data != NULL && tyre_height(&low, &high));
 
+    char kept[300], remade[300];
+    CHECK(psd_rel("rsid", kept, sizeof kept) && psd_rel("tyr1", remade, sizeof remade) && mark_psd(kept) && mark_psd(remade));
+    Saved mine = saved(kept), tyre_psd = saved(remade);
+
     CHECK(car_model_wheels(kit, png, 0, why, sizeof why));
     if (why[0] != '\0') fprintf(stderr, "why: %s\n", why);
     CHECK(!bank_same(one, "tyr1") && !bank_same(two, "tyr2") && !bank_same(four, "tyr4"));
+    CHECK(same(mine, kept));             // a texture the change did not touch keeps its PSD, layers and all
+    CHECK(!same(tyre_psd, remade));      // a texture it did change has a new one
+    free(mine.data), free(tyre_psd.data);
     CHECK(builds() && !same(cfm, "build/piece/SIMDATA/CARFAMS/BOXCAR.CFM"));
     CHECK(tyre_height(&now_low, &now_high) && now_low == low && now_high == high);   // the size was not asked
     CHECK(car_model_import_undo(kit, why, sizeof why));

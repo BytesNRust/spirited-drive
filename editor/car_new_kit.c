@@ -200,13 +200,22 @@ static int donor_look(const char *kit, const char *cd, const char *cars_dir, int
     const struct { const char *from, *name; CarKitPath to; } copy[] = {
         { "car_masks", car->folder, CAR_KIT_GEN_CAR_MASKS },
         { "dash_masks", car->file, CAR_KIT_GEN_DASH_MASKS },
-        { "studio", "psd", CAR_KIT_SRC_MASKS },
     };
     int ok = 1;
     for (size_t k = 0; ok && k < sizeof copy / sizeof *copy; ++k) {
         snprintf(from, sizeof from, "%s/%s/%s", tweak, copy[k].from, copy[k].name);
         snprintf(to, sizeof to, "%s/%s", kit, car_kit_path(copy[k].to));
         ok = copy_over(from, to, why, cap);
+    }
+    /* of the tweak's PSDs only the dash's: its body masks are baked into the textures' below, and Build would undo an edit to the others */
+    if (ok && snprintf(from, sizeof from, "%s/studio/psd/dash.psd", tweak) < (int)sizeof from && fsio_exists(from)) {
+        snprintf(to, sizeof to, "%s/%s/dash.psd", kit, car_kit_path(CAR_KIT_SRC_MASKS));
+        size_t len = 0;
+        ExchangeError psd_err = { { 0 } };
+        uint8_t *data = fsio_read_file(from, &len, &psd_err);
+        ok = data != NULL && fsio_write_file(to, data, len, 1, &psd_err);
+        free(data);
+        if (!ok) return refuse(why, cap, "dash.psd", psd_err.message);
     }
     ExchangeError err = { { 0 } };   /* the tweak's masks painted into the textures' PSDs: Build makes the masks from those */
     if (ok && !car_kit_remake_textures(kit, &err)) return refuse(why, cap, "the retouched masks do not go into the textures", err.message);

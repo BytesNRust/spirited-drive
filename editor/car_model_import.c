@@ -214,7 +214,7 @@ static int change_kit(const char *kit, PieceChange change, const void *arg, char
     joined(piece, sizeof piece, kit, car_kit_path(CAR_KIT_BUILD_PIECE)), joined(made, sizeof made, kit, NEW_DIR), joined(marker, sizeof marker, kit, car_kit_path(CAR_KIT_GEN_IMPORTED));
     ExchangeError err = { { 0 } };
     const int ok = car_kit_build_files(kit, &err) && change(piece, arg, &err) && remove_at(made, &err) && car_kit_from_piece(piece, made, &err) &&
-                   (!fsio_exists(marker) || mark_imported(made, &err)) && swap_in(kit, made, 0, &err);
+                   (!fsio_exists(marker) || mark_imported(made, &err)) && car_kit_keep_psds(kit, made, &err) && swap_in(kit, made, 0, &err);
     ExchangeError left = { { 0 } };
     remove_at(made, &left);
     snprintf(why, why_cap, "%s", ok ? "" : err.message);

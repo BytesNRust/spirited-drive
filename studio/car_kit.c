@@ -337,14 +337,20 @@ static int same_classes(const uint8_t *a, size_t a_len, const uint8_t *b, size_t
     return same;
 }
 
+/* the name in car_masks of the texture of the PSD `psd` (NNNN_label.psd) */
+static void mask_name(const char *psd, const char *suffix, char *out, size_t cap)
+{
+    const char *stem = psd, *dot = strchr(psd, '.');
+    if (strspn(stem, "0123456789") == 4 && stem[4] == '_') stem += 5;
+    snprintf(out, cap, "%.*s%s_mask.png", (int)(dot - stem), stem, suffix);
+}
+
 /* art-generated/car_masks: what `masks` holds for the texture of the PSD `psd` is written, and a mask it no longer has removed; a file that says the same
  * already is left as it is */
 static int put_mask(const char *kit, const char *psd, const SetFile *png, const FileSet *masks, const char *suffix, ExchangeError *err)
 {
-    const char *stem = psd, *dot = strchr(psd, '.');
-    if (strspn(stem, "0123456789") == 4 && stem[4] == '_') stem += 5;
     char name[NAME_MAX + 1], path[PATH_MAX];
-    snprintf(name, sizeof name, "%.*s%s_mask.png", (int)(dot - stem), stem, suffix);
+    mask_name(psd, suffix, name, sizeof name);
     snprintf(path, sizeof path, "%s/%s/%s", kit, car_kit_path(CAR_KIT_GEN_CAR_MASKS), name);
     const SetFile *made = fileset_find(masks, name);
     if (made == NULL) {
@@ -409,6 +415,77 @@ int car_kit_apply_textures(const char *kit, ExchangeError *err)
         joined(dir, sizeof dir, kit, car_kit_path(BANK[l]));
         ok = fsio_read_tree(dir, &bank, err) && convert_level(kit, l, &bank, 1, NULL, err);
         fileset_free(&bank);
+    }
+    return ok;
+}
+
+/* 1 when the two PNGs show the same: size and colours */
+static int same_picture(const uint8_t *a, size_t a_len, const uint8_t *b, size_t b_len)
+{
+    PngImage x, y;
+    memset(&x, 0, sizeof x), memset(&y, 0, sizeof y);
+    int same = png_read(a, a_len, &x) == PNG_OK && png_read(b, b_len, &y) == PNG_OK && x.indexed == y.indexed && x.width == y.width && x.height == y.height;
+    const size_t n = same ? (size_t)x.width * x.height : 0;
+    if (same && !x.indexed) same = memcmp(x.pixels, y.pixels, n * 4) == 0;
+    for (size_t i = 0; same && x.indexed && i < n; ++i) same = memcmp(x.palette + 3 * x.pixels[i], y.palette + 3 * y.pixels[i], 3) == 0;
+    png_free(x.pixels), png_free(y.pixels);
+    return same;
+}
+
+/* the file `rel` of the kit, malloc'd; NULL when it is not there or does not read */
+static uint8_t *kit_data(const char *kit, const char *rel, size_t *len)
+{
+    char path[PATH_MAX];
+    joined(path, sizeof path, kit, rel);
+    ExchangeError none = { { 0 } };
+    return fsio_exists(path) ? fsio_read_file(path, len, &none) : NULL;
+}
+
+/* 1 when the texture of the PSD `psd` of one level is in `made` as it is in `kit`: its bank picture and its mask */
+static int same_texture(const char *kit, const char *made, int level, const char *psd)
+{
+    static const CarKitPath BANK[CAR_KIT_LEVELS] = { CAR_KIT_NEAR_BANK, CAR_KIT_FAR_BANK };
+    char rel[2][PATH_MAX], name[NAME_MAX + 1];
+    mask_name(psd, MASK_SUFFIX[level], name, sizeof name);
+    snprintf(rel[0], sizeof rel[0], "%s/%.*s.png", car_kit_path(BANK[level]), (int)(strrchr(psd, '.') - psd), psd);
+    snprintf(rel[1], sizeof rel[1], "%s/%s", car_kit_path(CAR_KIT_GEN_CAR_MASKS), name);
+    int same = 1;
+    for (int k = 0; same && k < 2; ++k) {
+        size_t a_len = 0, b_len = 0;
+        uint8_t *a = kit_data(kit, rel[k], &a_len), *b = kit_data(made, rel[k], &b_len);
+        if (k == 1 && a == NULL && b == NULL) same = 1;   /* no mask either way */
+        else if (a == NULL || b == NULL) same = 0;
+        else if (k == 0) same = same_picture(a, a_len, b, b_len);
+        else same = a_len == b_len && memcmp(a, b, a_len) == 0;
+        free(a), free(b);
+    }
+    return same;
+}
+
+int car_kit_keep_psds(const char *kit, const char *made, ExchangeError *err)
+{
+    int ok = 1;
+    for (int l = 0; ok && l < CAR_KIT_LEVELS; ++l) {
+        char dir[PATH_MAX], rel[PATH_MAX], path[PATH_MAX];
+        snprintf(rel, sizeof rel, "%s/%s", car_kit_path(CAR_KIT_SRC_TEXTURES), LEVEL[l]);
+        joined(dir, sizeof dir, made, rel);
+        if (!fsio_exists(dir)) continue;
+        FileSet fresh;
+        fileset_init(&fresh);
+        ok = fsio_read_tree(dir, &fresh, err);
+        for (size_t i = 0; ok && i < fresh.count; ++i) {
+            const char *psd = fresh.file[i].name, *dot = strrchr(psd, '.');
+            if (dot == NULL || strcmp(dot, ".psd") != 0 || !same_texture(kit, made, l, psd)) continue;
+            snprintf(path, sizeof path, "%s/%s", rel, psd);
+            size_t len = 0;
+            uint8_t *mine = kit_data(kit, path, &len);
+            if (mine == NULL) continue;
+            char to[PATH_MAX];
+            joined(to, sizeof to, made, path);
+            ok = fsio_write_file(to, mine, len, 1, err);
+            free(mine);
+        }
+        fileset_free(&fresh);
     }
     return ok;
 }
