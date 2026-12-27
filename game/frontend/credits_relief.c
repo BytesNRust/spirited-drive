@@ -147,7 +147,7 @@ static void medoid(const uint8_t *const pages[PAGES], const uint8_t *pal, const 
  * letters' soft edge and shadow */
 static void find_text(const uint8_t *const pages[PAGES], Work *w)
 {
-    long relief[256] = { 0 }, all[256] = { 0 }, n_relief = 0, n_all = 0;
+    int64_t relief[256] = { 0 }, all[256] = { 0 }, n_relief = 0, n_all = 0;   /* 64 bits: the products below pass 32, which is what long is on Windows */
     for (int i = 0; i < N; i++) {
         int same = 1;
         for (int p = 1; p < PAGES && same; p++) same = pages[p][i] == pages[0][i];
@@ -156,7 +156,7 @@ static void find_text(const uint8_t *const pages[PAGES], Work *w)
     }
     uint8_t is_text[256];
     for (int k = 0; k < 256; k++)   /* relief share / all share < ratio, in integers */
-        is_text[k] = all[k] > 0 && relief[k] * n_all * 100 < (long long)TEXT_RATIO_PERCENT * all[k] * n_relief;
+        is_text[k] = all[k] > 0 && relief[k] * n_all * 100 < TEXT_RATIO_PERCENT * all[k] * n_relief;
     for (int p = 0; p < PAGES; p++) {
         for (int i = 0; i < N; i++) w->text[p][i] = is_text[pages[p][i]];
         grow(w->text[p], w->mask2, TEXT_GROW);
