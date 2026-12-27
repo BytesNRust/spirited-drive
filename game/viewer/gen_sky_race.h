@@ -9,7 +9,7 @@
 #include "platform/overlay.h"
 
 /* the race's track and time of day (LIGHT_TIME_*); NULL: none. The sky is taken where the track's mask sky.png (track_mask.h) is black */
-void gen_sky_race_start(const char *track, int time);
+void gen_sky_race_start(const char *track, int time, int mirrored);
 /* the light on the world that goes with the race's sky (gen_sky_tint), into `tint`; 0 when the race has no mask or its hour keeps the track's light */
 int gen_sky_race_tint(float tint[3]);
 /* the track's horizon picture with its sky cut out and the marker in *marker; NULL when this race has no generated sky */

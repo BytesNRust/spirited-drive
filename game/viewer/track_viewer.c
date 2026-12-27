@@ -238,6 +238,7 @@ int drive_snow;   /* port (snow_weather): this race's track is a snowy one (its 
 static const Track *lit_track;   /* the race's, for drive_relight */
 static const char *lit_data_root;
 static char lit_name[16];
+static int lit_noon, lit_mirrored;   /* the race loaded the noon art, which the generated sky's masks are of (not the moon's) */
 
 /* the light of the race's track at `time`, loaded over the one there */
 static void drive_light_world(int time)
@@ -248,7 +249,7 @@ static void drive_light_world(int time)
     drive_light_load_synth(&lit_track->tri, lit_name);   /* port: Burnt Sienna and Transtropolis, which the CD has no light for */
     drive_light_load_alt_sky(lit_data_root, lit_name);
     drive_light_set_reversed(lit_track->reversed);   /* port: the light's nodes and sides of the file's own direction */
-    gen_sky_race_start(lit_name, time);
+    gen_sky_race_start(lit_noon ? lit_name : NULL, time, lit_mirrored);
     float tint[3];
     if (gen_sky_race_tint(tint)) drive_light_set_tint(tint);
 }
@@ -690,6 +691,8 @@ int track_viewer_drive(const char *data_root, const char *name, int model, int r
     /* port (dep59 Lunar): the moon's race is by day and clear, whatever port.cfg or the host says (a replay keeps its own record) */
     drive_moon_look = lunar_springs_active(look.track, look.variant_r, look.port_lunar);
     const int moon_forced = replay_of == NULL && drive_moon_look;
+    lit_noon = look.time_of_day == 1 && !drive_moon_look;
+    lit_mirrored = look.variant_m != 0;
     if (moon_forced) port_conditions_force(1, LIGHT_TIME_DAY, WEATHER_CLEAR);
     const int records_outer = race_records_tracks_race() != NULL;   /* the menus' race for an added track holds its id past the drive (T7g) */
     {   /* port (dep59 step 5, T5): the moon's race and an added track's keep their records by the track's id (race_records_tracks.h) */
