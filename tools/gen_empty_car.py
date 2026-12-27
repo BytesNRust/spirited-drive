@@ -241,15 +241,15 @@ PAINT, SHINE, BRAKE, HEADLIGHT, MATTE = 0, 128, 240, 248, 255
 CLASS_OF = {BODY: PAINT, GLASS: SHINE, LAMP_RED: BRAKE, LAMP_WHITE: HEADLIGHT}   # the rest keep their colour
 
 
-def masks(out):
-    """a mask for each body texture of the two banks, classed from the colours it is drawn with"""
+def masks(piece):
+    """a mask for each body texture of the two banks, classed from the colours it is drawn with: into the piece, so that the kit's PSDs have them painted"""
     for bank_, suffix, wanted in ((NEAR_BANK, "", ("topv", "frnt", "rsid", "bott")), (FAR_BANK, "_lo", ("frnt", "rear", "side"))):
         for _, label, w, h, pixel in bank_:
             if label in wanted:
-                write("%s/art-generated/car_masks/%s%s_mask.png" % (out, label, suffix), grey_png(w, h, lambda x, y: CLASS_OF.get(pixel(x, y), MATTE)))
+                write("%s/car_masks/XEMPTY/%s%s_mask.png" % (piece, label, suffix), grey_png(w, h, lambda x, y: CLASS_OF.get(pixel(x, y), MATTE)))
     dash = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "data", "dash_masks", "TSUPRA", "dash_mask.png")
     with open(dash, "rb") as f:   # the dash is the donor's (dash_from=supra), and so is its mask (ours, from data/)
-        write(out + "/art-generated/dash_masks/dash_mask.png", f.read())
+        write(piece + "/dash_masks/XEMPTY/dash_mask.png", f.read())
 
 
 def record(rows):
@@ -309,7 +309,7 @@ def half_sizes(mesh, real):
 def raw_kit(kit):
     for level, (mesh, refs, parts, groups, points, labels, real), entries in (("near", near_mesh(), NEAR_BANK), ("far", far_mesh(), FAR_BANK)):
         mesh.write("%s/art-generated/model/%s/mesh" % (kit, level), "%s/art-source/mesh/%s.obj" % (kit, level), refs, parts, groups, points, labels, real)
-        bank("%s/model/%s/bank" % (kit, level), entries)
+        bank("%s/art-generated/model/%s/bank" % (kit, level), entries)
         if level == "near":
             half = half_sizes(mesh, real)
     write(kit + "/specs/specs.tsv", specs())
@@ -331,10 +331,10 @@ def main():
         run(studio, "car", "build", work + "/raw")
         piece = work + "/raw/build/piece"
         run(studio, "car", "card", piece, "--generic", "--force")
+        masks(piece)
         run(studio, "car", "kit", piece, work + "/kit")
         shutil.rmtree(out, ignore_errors=True)
         shutil.copytree(work + "/kit", out)
-    masks(out)
     print("gen_empty_car: %s" % out)
 
 
