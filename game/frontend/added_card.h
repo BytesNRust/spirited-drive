@@ -45,7 +45,7 @@ uint8_t *added_card_bank(const PngImage *img, int rival, int from_card, const ui
 /* the same with `name` drawn over it (NULL: none) */
 uint8_t *added_card_bank_named(const PngImage *img, int rival, int from_card, const AddedCardName *name, const uint8_t palette[768],
                                const uint8_t usable[256], size_t *size, char *why, size_t why_cap);
-/* a rival-size card (284x117) with `name`, dithered: the cups' own pictures */
+/* a rival-size card (284x117) with `name`, dithered: the cups' own pictures; `img` NULL: a flat dark card with a frame */
 uint8_t *added_cup_card_bank(const PngImage *img, const AddedCardName *name, const uint8_t palette[768], const uint8_t usable[256],
                               size_t *size, char *why, size_t why_cap);
 

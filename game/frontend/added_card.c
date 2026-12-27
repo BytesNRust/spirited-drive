@@ -141,26 +141,33 @@ uint8_t *added_card_bank_named(const PngImage *img, int rival, int from_card, co
     return card_bank(img, rival, from_card, name, picture_palette_dither, palette, usable, size, why, why_cap);
 }
 
-uint8_t *added_cup_card_bank(const PngImage *img, const AddedCardName *name, const uint8_t palette[768], const uint8_t usable[256],
-                              size_t *size, char *why, size_t why_cap)
-{
-    return card_bank(img, 1, 0, name, picture_palette_dither, palette, usable, size, why, why_cap);
-}
-
-/* the flat card a track without a card.png has: dark grey inside a 2 px lighter frame */
-static uint8_t *flat_track_rgba(void)
+/* the flat card a track or a tournament without a picture has: dark grey inside a 2 px lighter frame */
+static uint8_t *flat_rgba(int w, int h)
 {
     enum { FRAME = 2 };
     static const uint8_t INSIDE[3] = { 40, 40, 40 }, EDGE[3] = { 120, 120, 120 };
-    uint8_t *rgba = malloc((size_t)ADDED_TRACK_W * ADDED_TRACK_H * 4);
+    uint8_t *rgba = malloc((size_t)w * h * 4);
     if (rgba == NULL) return NULL;
-    for (int y = 0; y < ADDED_TRACK_H; y++)
-        for (int x = 0; x < ADDED_TRACK_W; x++) {
-            const int edge = x < FRAME || y < FRAME || x >= ADDED_TRACK_W - FRAME || y >= ADDED_TRACK_H - FRAME;
-            uint8_t *d = rgba + 4 * ((size_t)y * ADDED_TRACK_W + x);
+    for (int y = 0; y < h; y++)
+        for (int x = 0; x < w; x++) {
+            const int edge = x < FRAME || y < FRAME || x >= w - FRAME || y >= h - FRAME;
+            uint8_t *d = rgba + 4 * ((size_t)y * w + x);
             memcpy(d, edge ? EDGE : INSIDE, 3), d[3] = 255;
         }
     return rgba;
+}
+
+uint8_t *added_cup_card_bank(const PngImage *img, const AddedCardName *name, const uint8_t palette[768], const uint8_t usable[256],
+                              size_t *size, char *why, size_t why_cap)
+{
+    if (img != NULL) return card_bank(img, 1, 0, name, picture_palette_dither, palette, usable, size, why, why_cap);
+    *size = 0;
+    uint8_t *rgba = flat_rgba(ADDED_RIVAL_W, ADDED_RIVAL_H);
+    if (rgba != NULL) added_card_draw_name(rgba, ADDED_RIVAL_W, ADDED_RIVAL_H, name, ADDED_RIVAL_NAME_BASE);
+    uint8_t *bank = bank_of(rgba, ADDED_RIVAL_W, ADDED_RIVAL_H, ADDED_RIVAL_X, ADDED_RIVAL_Y, picture_palette_dither, palette, usable, size,
+                            why, why_cap);
+    free(rgba);
+    return bank;
 }
 
 uint8_t *added_track_card_rgba(const PngImage *img, const AddedCardName *name, char *why, size_t why_cap)
@@ -169,7 +176,7 @@ uint8_t *added_track_card_rgba(const PngImage *img, const AddedCardName *name, c
         snprintf(why, why_cap, "card.png is %ux%u, not %dx%d", img->width, img->height, ADDED_TRACK_W, ADDED_TRACK_H);
         return NULL;
     }
-    uint8_t *rgba = img != NULL ? rgba_of(img, 0, 0, ADDED_TRACK_W, ADDED_TRACK_H) : flat_track_rgba();
+    uint8_t *rgba = img != NULL ? rgba_of(img, 0, 0, ADDED_TRACK_W, ADDED_TRACK_H) : flat_rgba(ADDED_TRACK_W, ADDED_TRACK_H);
     if (rgba == NULL) snprintf(why, why_cap, "no memory for the card");
     else added_card_draw_name_at(rgba, ADDED_TRACK_W, ADDED_TRACK_H, name, ADDED_TRACK_NAME_BASE, ADDED_TRACK_NAME_X);
     return rgba;
