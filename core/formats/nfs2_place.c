@@ -238,18 +238,20 @@ int nfs2_on_median(const Nfs2Shape *shape, const double *position, const Nfs2Nod
 int nfs2_is_kerb(const uint8_t *rgba, uint32_t width, uint32_t height)
 {
     uint32_t reds = 0, pales = 0, changes = 0;
-    int last = 0;
-    for (uint32_t y = 0; y < height; ++y) {
-        uint64_t sum[3] = { 0 };
-        for (uint32_t x = 0; x < width; ++x)
-            for (int c = 0; c < 3; ++c) sum[c] += rgba[4 * ((size_t)y * width + x) + c];
-        const uint64_t r = sum[0] / width, g = sum[1] / width, b = sum[2] / width;
-        const int row = r >= 40 && 2 * g < r && 2 * b < r ? 1 : g >= 70 && 4 * g >= 3 * r && 2 * b >= r ? 2 : 0;
-        if (row == 0) continue;   /* the blur between two stripes */
-        reds += row == 1, pales += row == 2, changes += last != 0 && row != last;
-        last = row;
+    /* down each column, not by row averages: a stripe lying askew in the picture still follows the other one down it */
+    for (uint32_t x = 0; x < width; ++x) {
+        int last = 0;
+        for (uint32_t y = 0; y < height; ++y) {
+            const uint8_t *p = rgba + 4 * ((size_t)y * width + x);
+            const unsigned r = p[0], g = p[1], b = p[2];
+            const int px = r >= 40 && 2 * g < r && 2 * b < r ? 1 : g >= 70 && 4 * g >= 3 * r && 2 * b >= r ? 2 : 0;
+            if (px == 0) continue;   /* the blur between two stripes */
+            reds += px == 1, pales += px == 2, changes += last != 0 && px != last;
+            last = px;
+        }
     }
-    return 4 * reds >= height && 4 * pales >= height && changes >= 3;
+    const uint32_t pixels = width * height;
+    return 4 * reds >= pixels && 4 * pales >= pixels && changes >= 3 * width;
 }
 
 int nfs2_stays(const Nfs2Shape *shape, int anchor, const double *position, const Nfs2Node *road, int count, double median_m, double under_m, int cliffs)

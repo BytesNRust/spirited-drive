@@ -266,6 +266,15 @@ static void test_a_kerb_is_known_by_its_stripes(void)
     CHECK(!nfs2_is_kerb(rgba, 16, 16));
     stripes(rgba, 0, grey, pale);
     CHECK(!nfs2_is_kerb(rgba, 16, 16));
+    /* High Stakes' GT kerbs lie a little askew in their picture: no row is all one colour, each column still shows the stripes in turn */
+    uint8_t askew[64 * 64 * 4];
+    for (int y = 0; y < 64; ++y)
+        for (int x = 0; x < 64; ++x) {
+            const uint8_t *c = ((y + x / 7) / 9) % 2 ? pale : red;
+            uint8_t *px = askew + 4 * (y * 64 + x);
+            px[0] = c[0], px[1] = c[1], px[2] = c[2], px[3] = 255;
+        }
+    CHECK(nfs2_is_kerb(askew, 64, 64));
 }
 
 int main(void)
