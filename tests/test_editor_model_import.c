@@ -158,6 +158,13 @@ static int mark_psd(const char *rel)
     return f != NULL && fputc('x', f) == 'x' && fclose(f) == 0;
 }
 
+/* the copy Studio keeps of a PSD it is about to replace: NAME.before-<action>.psd beside it */
+static const char *before(const char *psd, const char *action, char *out, size_t cap)
+{
+    snprintf(out, cap, "%.*s.before-%s.psd", (int)(strlen(psd) - 4), psd, action);
+    return out;
+}
+
 /* Add texture and Resize on the kit Import a model left: the same files change, the same Undo takes them back */
 static void textures(void)
 {
@@ -185,7 +192,12 @@ static void textures(void)
     CHECK(!car_model_texture(kit, &bad, why, sizeof why) && strstr(why, "size") != NULL);
     CHECK(strcmp(bank_size("rsid"), "226x75") == 0 && !car_model_import_can_undo(kit));
     const CarTextureChange twice = { 1, "rsid", NULL, "452x150", 0 };
+    char psd[300], old[400];
+    CHECK(psd_rel("rsid", psd, sizeof psd) && mark_psd(psd));
+    Saved painted = saved(psd);
     CHECK(car_model_texture(kit, &twice, why, sizeof why));
+    CHECK(same(painted, before(psd, "texture", old, sizeof old)));   // the person's PSD is kept beside the new one
+    free(painted.data);
     CHECK(strcmp(bank_size("rsid"), "452x150") == 0);
     CHECK(same(masks, "art-generated/car_masks/rsid_mask.png"));
     CHECK(builds() && !same(cfm, "build/piece/SIMDATA/CARFAMS/BOXCAR.CFM"));
@@ -272,6 +284,8 @@ static void wheels(void)
     CHECK(!bank_same(one, "tyr1") && !bank_same(two, "tyr2") && !bank_same(four, "tyr4"));
     CHECK(same(mine, kept));             // a texture the change did not touch keeps its PSD, layers and all
     CHECK(!same(tyre_psd, remade));      // a texture it did change has a new one
+    char old[400];
+    CHECK(same(tyre_psd, before(remade, "wheels", old, sizeof old)));
     free(mine.data), free(tyre_psd.data);
     CHECK(builds() && !same(cfm, "build/piece/SIMDATA/CARFAMS/BOXCAR.CFM"));
     CHECK(tyre_height(&now_low, &now_high) && now_low == low && now_high == high);   // the size was not asked
@@ -323,8 +337,13 @@ static void imports(const char *cd, const char *port, const char *fixture)
 
     snprintf(obj, sizeof obj, "%s/box.obj", fixture);
     const CarModelImport box = { obj, NULL, NULL, 0 };
+    char psd[300], old[400];
+    CHECK(psd_rel("rsid", psd, sizeof psd) && mark_psd(psd));
+    Saved painted = saved(psd);
     CHECK(car_model_import(kit, cd, &box, why, sizeof why));
     if (why[0] != '\0') fprintf(stderr, "why: %s\n", why);
+    CHECK(same(painted, before(psd, "model", old, sizeof old)));   // the painted PSD of the old model is kept
+    free(painted.data);
     CHECK(car_model_import_can_undo(kit));
     CHECK(!car_model_import(kit, cd, &missing, why, sizeof why) && car_model_import_can_undo(kit));   // a refusal keeps the Undo of the import before it
     why[0] = '\0';

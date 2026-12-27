@@ -164,7 +164,7 @@ int car_model_import(const char *kit, const char *cd, const CarModelImport *in, 
     joined(piece, sizeof piece, kit, car_kit_path(CAR_KIT_BUILD_PIECE)), joined(made, sizeof made, kit, NEW_DIR);
     ExchangeError err = { { 0 } };
     const int ok = car_kit_build_files(kit, &err) && import_piece(piece, kit, cd, in, &err) && remove_at(made, &err) && car_kit_from_piece(piece, made, &err) &&
-                   mark_imported(made, &err) && swap_in(kit, made, !in->keep_size, &err);
+                   mark_imported(made, &err) && car_kit_keep_psds(kit, made, "model", &err) && swap_in(kit, made, !in->keep_size, &err);
     if (ok) car_kit_lock(kit);
     ExchangeError left = { { 0 } };
     remove_at(made, &left);
@@ -210,13 +210,13 @@ static int wheel_piece(const char *piece, const char *picture, int percent, Exch
  * stay; masks not painted again since an import stay said */
 typedef int (*PieceChange)(const char *piece, const void *arg, ExchangeError *err);
 
-static int change_kit(const char *kit, PieceChange change, const void *arg, char *why, size_t why_cap)
+static int change_kit(const char *kit, const char *action, PieceChange change, const void *arg, char *why, size_t why_cap)
 {
     char piece[PATH_MAX], made[PATH_MAX], marker[PATH_MAX];
     joined(piece, sizeof piece, kit, car_kit_path(CAR_KIT_BUILD_PIECE)), joined(made, sizeof made, kit, NEW_DIR), joined(marker, sizeof marker, kit, car_kit_path(CAR_KIT_GEN_IMPORTED));
     ExchangeError err = { { 0 } };
     const int ok = car_kit_build_files(kit, &err) && change(piece, arg, &err) && remove_at(made, &err) && car_kit_from_piece(piece, made, &err) &&
-                   (!fsio_exists(marker) || mark_imported(made, &err)) && car_kit_keep_psds(kit, made, &err) && swap_in(kit, made, 0, &err);
+                   (!fsio_exists(marker) || mark_imported(made, &err)) && car_kit_keep_psds(kit, made, action, &err) && swap_in(kit, made, 0, &err);
     if (ok) car_kit_lock(kit);
     ExchangeError left = { { 0 } };
     remove_at(made, &left);
@@ -226,7 +226,7 @@ static int change_kit(const char *kit, PieceChange change, const void *arg, char
 
 static int texture_change(const char *piece, const void *arg, ExchangeError *err) { return texture_piece(piece, arg, err); }
 
-int car_model_texture(const char *kit, const CarTextureChange *c, char *why, size_t why_cap) { return change_kit(kit, texture_change, c, why, why_cap); }
+int car_model_texture(const char *kit, const CarTextureChange *c, char *why, size_t why_cap) { return change_kit(kit, "texture", texture_change, c, why, why_cap); }
 
 typedef struct {
     const char *picture;
@@ -242,5 +242,5 @@ static int wheel_change(const char *piece, const void *arg, ExchangeError *err)
 int car_model_wheels(const char *kit, const char *picture, int percent, char *why, size_t why_cap)
 {
     const WheelChange w = { picture != NULL ? picture : "", percent != 0 ? percent : 100 };
-    return change_kit(kit, wheel_change, &w, why, why_cap);
+    return change_kit(kit, "wheels", wheel_change, &w, why, why_cap);
 }
