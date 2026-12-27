@@ -810,22 +810,29 @@ Nfs2Dress *nfs2_dress_new(const char *disc, int number, const Nfs3Frd *quads, co
     return d;
 }
 
-/* the day's cloud noise of the track's SKY.FSH (RGBA, malloc'd), NULL when it has none: a clear sky */
+/* the day's cloud noise of a sky's pictures (RGBA, malloc'd), NULL when they have none: a clear sky */
+static uint8_t *clouds_of(const Fsh *fsh)
+{
+    FshEntry e;
+    uint32_t n = 0;
+    uint8_t *clouds = NULL;
+    if (fsh_find(fsh, "CLDD", &n) == FSH_OK && fsh_entry(fsh, n, &e) == FSH_OK && e.type == LINE_PICTURE && e.width == NFS3_SKY_SIDE && e.height == NFS3_SKY_SIDE &&
+        e.payload_size >= (size_t)4 * NFS3_SKY_SIDE * NFS3_SKY_SIDE && (clouds = malloc((size_t)4 * NFS3_SKY_SIDE * NFS3_SKY_SIDE)) != NULL)
+        for (size_t p = 0; p < (size_t)NFS3_SKY_SIDE * NFS3_SKY_SIDE; ++p)
+            for (int c = 0; c < 4; ++c) clouds[4 * p + (size_t)c] = e.payload[4 * p + (size_t)(c < 3 ? 2 - c : 3)];
+    return clouds;
+}
+
+/* NFS III keeps them in the track's SKY.FSH */
 static uint8_t *nfs3_own_clouds(const char *disc, int number)
 {
     char rel[64];
     snprintf(rel, sizeof rel, "GAMEDATA/TRACKS/TRK%03d/SKY.FSH", number);
     size_t size = 0;
     ExchangeError none = {{0}};
-    uint8_t *file = nfs3_disc_read(disc, rel, &size, &none), *clouds = NULL;
+    uint8_t *file = nfs3_disc_read(disc, rel, &size, &none);
     Fsh fsh;
-    FshEntry e;
-    uint32_t n = 0;
-    if (file != NULL && fsh_open(&fsh, file, size) == FSH_OK && fsh_find(&fsh, "CLDD", &n) == FSH_OK && fsh_entry(&fsh, n, &e) == FSH_OK &&
-        e.type == LINE_PICTURE && e.width == NFS3_SKY_SIDE && e.height == NFS3_SKY_SIDE && e.payload_size >= (size_t)4 * NFS3_SKY_SIDE * NFS3_SKY_SIDE &&
-        (clouds = malloc((size_t)4 * NFS3_SKY_SIDE * NFS3_SKY_SIDE)) != NULL)
-        for (size_t p = 0; p < (size_t)NFS3_SKY_SIDE * NFS3_SKY_SIDE; ++p)
-            for (int c = 0; c < 4; ++c) clouds[4 * p + (size_t)c] = e.payload[4 * p + (size_t)(c < 3 ? 2 - c : 3)];
+    uint8_t *clouds = file != NULL && fsh_open(&fsh, file, size) == FSH_OK ? clouds_of(&fsh) : NULL;
     free(file);
     return clouds;
 }
@@ -845,11 +852,43 @@ static uint8_t *nfs3_own_sky(const Nfs2Pictures *art, const char *disc, int numb
     }
     if (ok) {
         uint8_t *clouds = nfs3_own_clouds(disc, number);
-        sky = nfs3_sky((const uint8_t *const *)pieces, top, base, clouds);
+        sky = nfs3_sky((const uint8_t *const *)pieces, top, base, clouds, NFS3_SKY_LAND_TOP, NFS3_SKY_LAND_END);
         free(clouds);
     }
     for (int k = 0; k < NFS3_SKY_PIECES; ++k) free(pieces[k]);
     free(hrz);
+    return sky;
+}
+
+/* High Stakes' sky: the eight pictures "HDC0".."HDC7" of its SKY.QFS (day, clear) over its TR.INI's colours; NULL when the disc lacks either: the donor's sky stays */
+static uint8_t *hs_own_sky(const char *disc, const char *track)
+{
+    char rel[64];
+    snprintf(rel, sizeof rel, "DATA/TRACKS/%s/TR.INI", track);
+    size_t ini_size = 0, size = 0;
+    ExchangeError none = {{0}};
+    uint8_t *ini = nfs3_disc_read(disc, rel, &ini_size, &none), *pieces[NFS3_SKY_PIECES] = { 0 }, top[3], base[3], *sky = NULL, *qfs = NULL;
+    int cloudy = 0;
+    snprintf(rel, sizeof rel, "DATA/TRACKS/%s/SKY.QFS", track);
+    if (ini != NULL && hs_ini_sky((const char *)ini, ini_size, top, base, &cloudy)) qfs = nfs3_disc_read(disc, rel, &size, &none);
+    Nfs2Pictures art;
+    if (qfs != NULL && nfs2_pictures_open(&art, qfs, size, &none)) {
+        int ok = 1;
+        for (unsigned k = 0; ok && k < NFS3_SKY_PIECES; ++k) {
+            const char name[4] = { 'H', 'D', 'C', (char)('0' + k) };
+            uint32_t at = 0, width = 0, height = 0;
+            ok = fsh_find(&art.fsh, name, &at) == FSH_OK && nfs2_picture_at(&art, at, &width, &height, &pieces[k], &none) && width == NFS3_SKY_SIDE && height == NFS3_SKY_SIDE;
+        }
+        if (ok) {
+            uint8_t *clouds = cloudy ? clouds_of(&art.fsh) : NULL;
+            sky = nfs3_sky((const uint8_t *const *)pieces, top, base, clouds, HS_SKY_LAND_TOP, HS_SKY_LAND_END);
+            free(clouds);
+        }
+        for (int k = 0; k < NFS3_SKY_PIECES; ++k) free(pieces[k]);
+        nfs2_pictures_free(&art);
+    }
+    free(qfs);
+    free(ini);
     return sky;
 }
 
@@ -949,6 +988,7 @@ Nfs2Dress *hs_dress_new(const char *disc, const char *track, const Nfs3Frd *quad
         if (d->walled == NULL) ok = 0, exchange_fail(err, "out of memory");
     }
     ok = ok && lines_of(d, disc, "DATA/GAMEART/SFX.FSH", err);
+    if (ok) d->sky = hs_own_sky(disc, track);
     free(qfs);
     if (!ok) nfs2_dress_free(d), d = NULL;
     return d;

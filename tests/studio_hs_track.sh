@@ -58,6 +58,11 @@ mkdir -p "$work/open/DATA/TRACKS/PARK" "$work/open/DATA/GAMEART"
 "$maker" --disc "$work/open" --no-solids
 "$studio" nfs3 track "$work/open" park "$work/cleared" --data "$orig" >"$work/log" 2>&1 || fail "nfs3 track, no objects: $(cat "$work/log")"
 diff -r -q "$piece" "$work/cleared" >/dev/null && fail "the objects of the disc change nothing"
+# and the sky it has; without its files the donor's stays
+mkdir -p "$work/grey/DATA/TRACKS/PARK" "$work/grey/DATA/GAMEART"
+"$maker" --disc "$work/grey" --no-sky
+"$studio" nfs3 track "$work/grey" park "$work/donors" --data "$orig" >"$work/log" 2>&1 || fail "nfs3 track, no sky: $(cat "$work/log")"
+diff -r -q "$piece" "$work/donors" >/dev/null && fail "the sky of the disc changes nothing"
 # High Stakes' fences on a median, in the middle of our road, stand: both of the fence's sides, the outer one 4 m out
 stand() { sed -n 's/^scenery: \([0-9]*\) objects stand.*/\1/p' "$1"; }
 "$studio" nfs3 track "$disc" park "$work/unfenced" --data "$orig" >"$work/log" 2>&1 || fail "nfs3 track: $(cat "$work/log")"

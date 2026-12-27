@@ -1,6 +1,6 @@
 /* The virtual road of a High Stakes track (core/formats/hs_road.c): an .FRD's head made here is read; cut short, of another game or with numbers that are not
  * numbers, it is refused. No High Stakes data.
- * `--disc DIR [--road-only | --no-pictures | --no-scenery | --no-lines | --no-solids]` writes a made-up disc's DIR/DATA/TRACKS/PARK/TR.FRD and TR0.QFS and DIR/DATA/GAMEART/SFX.FSH (both folders must exist): a circle, with a bank beside it unless
+ * `--disc DIR [--road-only | --no-pictures | --no-scenery | --no-lines | --no-solids | --no-sky]` writes a made-up disc's DIR/DATA/TRACKS/PARK/TR.FRD, TR0.QFS, SKY.QFS and TR.INI and DIR/DATA/GAMEART/SFX.FSH (both folders must exist): a circle, with a bank beside it unless
  * --road-only, for studio_hs_track.sh. */
 #include "formats/hs_road.h"
 #include "formats/hs_terrain.h"
@@ -285,7 +285,34 @@ static int write_lines(const char *dir)
     return fclose(f) == 0 && ok ? 0 : 1;
 }
 
-static int write_disc(const char *dir, int hills, int pictures, int scenery, int lines, int solids, int fence)
+/* SKY.QFS: the far land's eight pictures "HDC0".."HDC7", 64 x 64 of 32 bits, open above; and TR.INI's colours of the sky over them */
+static int write_sky(const char *dir)
+{
+    enum { COUNT = 8, SIDE = 64, FIRST = 16 + 8 * COUNT, EACH = 16 + SIDE * SIDE * 4, TOTAL = FIRST + COUNT * EACH };
+    static uint8_t qfs[TOTAL];
+    memcpy(qfs, "SHPI", 4), put_bytes(qfs + 4, TOTAL, 4), put_bytes(qfs + 8, COUNT, 4), memcpy(qfs + 12, "GIMX", 4);
+    for (int i = 0; i < COUNT; ++i) {
+        const int at = FIRST + i * EACH;
+        char name[5];
+        snprintf(name, sizeof name, "HDC%d", i);
+        memcpy(qfs + 16 + 8 * i, name, 4), put_bytes(qfs + 20 + 8 * i, (uint32_t)at, 4);
+        qfs[at] = 0x7d, put_bytes(qfs + at + 1, EACH, 3), put_bytes(qfs + at + 4, SIDE, 2), put_bytes(qfs + at + 6, SIDE, 2);
+        for (int p = SIDE * SIDE / 2; p < SIDE * SIDE; ++p) put_bytes(qfs + at + 16 + 4 * p, 0xff20c020u, 4);
+    }
+    static const char INI[] = "[strip]\r\nhrzSunColor=[200,40,200]\r\nhrzOppositeSunColor=[200,40,200]\r\nhrzSkyTopColor=[220,20,220]\r\n";
+    static const struct { const char *name; const void *data; size_t size; } FILES[] = { { "SKY.QFS", qfs, TOTAL }, { "TR.INI", INI, sizeof INI - 1 } };
+    for (int i = 0; i < 2; ++i) {
+        char path[1024];
+        snprintf(path, sizeof path, "%s/DATA/TRACKS/PARK/%s", dir, FILES[i].name);
+        FILE *f = fopen(path, "wb");
+        if (f == NULL) return 1;
+        const int ok = fwrite(FILES[i].data, 1, FILES[i].size, f) == FILES[i].size;
+        if (fclose(f) != 0 || !ok) return 1;
+    }
+    return 0;
+}
+
+static int write_disc(const char *dir, int hills, int pictures, int scenery, int lines, int solids, int fence, int sky)
 {
     enum { N = 544, BLOCKS = N / 8, V = 16, BLOCK = V * 16 + 4 * 13 };
     static uint8_t circle[HEAD + N * RECORD + BLOCKS * (BLOCK_HEAD + BLOCK) + 512];
@@ -341,6 +368,7 @@ static int write_disc(const char *dir, int hills, int pictures, int scenery, int
         at += solid(out + at, PLACE, PANEL, 4, 1);
     }
     if (pictures && (write_pictures(dir) != 0 || write_lines(dir) != 0)) return 1;
+    if (sky && write_sky(dir) != 0) return 1;
     char path[1024];
     snprintf(path, sizeof path, "%s/DATA/TRACKS/PARK/TR.FRD", dir);
     FILE *f = fopen(path, "wb");
@@ -355,7 +383,8 @@ int main(int argc, char **argv)
         const char *without = argc > 3 ? argv[3] : "";
         const int hills = strcmp(without, "--road-only") != 0;
         return write_disc(argv[2], hills, hills && strcmp(without, "--no-pictures") != 0, strcmp(without, "--no-scenery") != 0, strcmp(without, "--no-lines") != 0,
-                          strcmp(without, "--no-solids") != 0, strcmp(without, "--median-fence") == 0);
+                          strcmp(without, "--no-solids") != 0, strcmp(without, "--median-fence") == 0,
+                          strcmp(without, "--no-sky") != 0);
     }
     make();
     Nfs3RoadPoint *points = NULL;
