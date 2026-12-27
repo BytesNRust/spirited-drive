@@ -85,6 +85,23 @@ static void test_clouds(void)
     free(clear), free(none), free(full);
 }
 
+/* what the race shows past High Stakes' land: above, the game fills the sky with the first pixel, so the top rows end in the top's colour; below, the land's last
+ * row does not stretch down in stripes but runs into its mean colour */
+static void test_hs_edges(void)
+{
+    static uint8_t sky[4 * NFS3_SKY_WIDTH * NFS3_SKY_HEIGHT];
+    for (size_t i = 0; i < sizeof sky / 4; ++i) memcpy(sky + 4 * i, (const uint8_t[4]){ i % 2 ? 200 : 100, 60, i % 2 ? 0 : 40, 255 }, 4);   /* columns of two colours */
+    static const uint8_t top[3] = { 10, 20, 30 };
+    hs_sky_edges(sky, top);
+    CHECK(at(sky, 0, 0)[0] == 10 && at(sky, 0, 0)[2] == 30);
+    CHECK(at(sky, 1, 0)[0] == 10 && at(sky, 1, 16)[0] > 90 && at(sky, 1, 16)[0] < 120);   /* half way down the fade */
+    CHECK_EQ_INT(at(sky, 0, 64)[0], 100);
+    CHECK_EQ_INT(at(sky, 1, HS_SKY_LAND_END - 1)[0], 200);
+    CHECK_EQ_INT(at(sky, 0, NFS3_SKY_HEIGHT - 1)[0], 150);
+    CHECK_EQ_INT(at(sky, 1, NFS3_SKY_HEIGHT - 1)[0], 150);
+    CHECK_EQ_INT(at(sky, 1, NFS3_SKY_HEIGHT - 1)[2], 20);
+}
+
 /* High Stakes' TR.INI says the colours by name: the top's, and the horizon's on the sun's side and across from it */
 static void test_hs_colours(void)
 {
@@ -106,6 +123,7 @@ int main(void)
 {
     test_clouds();
     test_tall_land();
+    test_hs_edges();
     test_hs_colours();
     test_colours();
     test_picture();

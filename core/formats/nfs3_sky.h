@@ -24,5 +24,8 @@ int hs_ini_sky(const char *text, size_t size, uint8_t top[3], uint8_t base[3], i
 /* NFS3_SKY_WIDTH x NFS3_SKY_HEIGHT RGBA (malloc'd), the far land in rows [land_top, land_end), NULL when out of memory. `pieces`: NFS3_SKY_PIECES pictures, NFS3_SKY_SIDE square RGBA; `clouds`: one more, the
  * disc's cloud noise (grey), or NULL for a clear sky */
 uint8_t *nfs3_sky(const uint8_t *const *pieces, const uint8_t top[3], const uint8_t base[3], const uint8_t *clouds, int land_top, int land_end);
+/* High Stakes' sky past what the race shows of the picture: the top rows run into `top`, the colour the game then fills the sky with, and below the land its last row
+ * runs into one mean colour instead of stretching down in stripes */
+void hs_sky_edges(uint8_t *sky, const uint8_t top[3]);
 
 #endif

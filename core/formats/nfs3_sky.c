@@ -129,3 +129,22 @@ uint8_t *nfs3_sky(const uint8_t *const *pieces, const uint8_t top[3], const uint
     }
     return sky;
 }
+
+void hs_sky_edges(uint8_t *sky, const uint8_t top[3])
+{
+    enum { FADE = 32, GROUND = 8 };
+    const size_t row = (size_t)4 * NFS3_SKY_WIDTH;
+    for (int y = 0; y < FADE; ++y)
+        for (size_t x = 0; x < row; x += 4)
+            for (int c = 0; c < 3; ++c) sky[row * (size_t)y + x + (size_t)c] = (uint8_t)((top[c] * (FADE - y) + sky[row * (size_t)y + x + (size_t)c] * y) / FADE);
+    const uint8_t *const last = sky + row * (HS_SKY_LAND_END - 1);
+    unsigned mean[3] = { 0 };
+    for (size_t x = 0; x < row; x += 4)
+        for (int c = 0; c < 3; ++c) mean[c] += last[x + (size_t)c];
+    for (int y = HS_SKY_LAND_END; y < NFS3_SKY_HEIGHT; ++y) {
+        const int t = y - HS_SKY_LAND_END < GROUND ? y - HS_SKY_LAND_END + 1 : GROUND;
+        for (size_t x = 0; x < row; x += 4)
+            for (int c = 0; c < 3; ++c)
+                sky[row * (size_t)y + x + (size_t)c] = (uint8_t)((last[x + (size_t)c] * (unsigned)(GROUND - t) + mean[c] / NFS3_SKY_WIDTH * (unsigned)t) / GROUND);
+    }
+}
