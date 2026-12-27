@@ -11,6 +11,7 @@
  * last (it is under Recent there); without --game it takes the Spirited Drive app beside it (inside the DMG) or ./tnfs. The options after --frames run headless: N frames, then they are done, and --shot writes the last frame to a PNG; the
  * exit status is 1 when a --save, --build or --install failed. Run it with SDL_VIDEO_DRIVER=dummy and SDL_AUDIO_DRIVER=dummy for a headless
  * run. */
+#include "app_kit_textures.h"
 #include "app_dash_own.h"
 #include "app_wide_dash.h"
 #include "path_expand.h"
@@ -548,6 +549,7 @@ static int run(App *a, const Options *o)
         sound_listen_poll(a);
         app_install_poll(a);
         app_psd_poll(a);
+        const int kit_busy = app_kit_textures_poll(a, SDL_GetTicks() / 1000.0);   /* a texture PSD saved in another program: the banks follow */
         perf_end(PERF_POLL, t), t = perf_begin();
         status_bar_work_begin("Checking the dash art");
         app_dash_poll(a);
@@ -573,7 +575,7 @@ static int run(App *a, const Options *o)
         perf_end(PERF_RECOMPUTE, t), t = perf_begin();
         const double clock = SDL_GetTicks() / 1000.0;
         const int live_busy = app_live_poll(a, clock);   /* the Live view: the road as it is now sent to the game, its frames noticed */
-        const int busy = live_busy || light_busy || app_race_busy(a) || app_sheet_busy(a) || a->dash.active || app_car_building(a) || app_install_busy(a) || app_psd_busy(a) || app_light_drive_running(a) ||
+        const int busy = live_busy || light_busy || app_race_busy(a) || app_sheet_busy(a) || a->dash.active || app_car_building(a) || app_install_busy(a) || app_psd_busy(a) || kit_busy || app_light_drive_running(a) ||
                          a->confirm != APP_ACT_NONE || app_animating(a) || library_window_reading() || import_popup_reading() || a->import_running || app_zip_busy(a) || a->create.busy || a->opening.busy || a->catalogue.asking;
         if (!headless && !idle_draw(&idle, clock, events, busy)) {   // at rest: nothing is drawn or presented (the polls above went on); wait for an event
             SDL_Event ev;
@@ -629,6 +631,7 @@ static int run(App *a, const Options *o)
         ok = 0;
     }
     app_track_masks_wait(a);   /* masks still being made: they are written whole */
+    app_kit_textures_stop(a);
     ui_close();
     SDL_DestroyRenderer(ren);
     SDL_DestroyWindow(win);

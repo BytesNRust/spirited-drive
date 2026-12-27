@@ -1328,7 +1328,7 @@ if(NOT EMSCRIPTEN AND TNFS_EDITOR)
     find_package(Threads REQUIRED)   # the car build runs in its own thread (car_build_job.c), so the window is not held
     # The editor's sources that its program and several of its tests build: compiled once, linked by each (a static library gives a test only the objects it calls)
     add_library(tnfs_editor_core STATIC
-        editor/app.c editor/app_car_model.c editor/app_game.c editor/app_save.c editor/app_race.c editor/app_ab.c editor/app_build_job.c editor/app_card_watch.c editor/app_dash.c editor/app_dash_drive.c editor/app_drive.c editor/app_live.c editor/app_light.c editor/app_mask.c editor/app_original.c
+        editor/app.c editor/app_car_model.c editor/app_game.c editor/app_save.c editor/app_race.c editor/app_ab.c editor/app_build_job.c editor/app_card_watch.c editor/app_kit_textures.c editor/app_dash.c editor/app_dash_drive.c editor/app_drive.c editor/app_live.c editor/app_light.c editor/app_mask.c editor/app_original.c
         editor/app_engine.c editor/app_wide_dash.c editor/app_dash_own.c editor/dash_own_ui.cpp editor/app_photos.c editor/app_psd.c editor/app_road_edit.c editor/app_select.c editor/app_sides.c editor/app_scenery.c editor/scenery_ops.c editor/app_slope.c editor/app_track_kit.c editor/app_workspace.c editor/app_zip.c editor/arc_block.c
         editor/app_job.c editor/build.c editor/car_build_job.c editor/car_edit.c editor/car_export.c editor/car_export_kit.c editor/car_model_import.c editor/car_new_kit.c editor/track_kit_project.c editor/car_photos.c
         editor/car_handling.c editor/car_physics_from.c editor/car_base_diff.c editor/car_preview.c editor/preview_warm.c editor/car_project.c editor/car_race.c editor/car_race_command.c editor/car_race_job.c editor/car_race_user.c editor/car_table_rewrite.c editor/card_backdrop.c
@@ -1746,6 +1746,11 @@ if(NOT EMSCRIPTEN AND TNFS_EDITOR)
     target_include_directories(test_editor_card_reload PRIVATE editor tests ${CMAKE_SOURCE_DIR})
     target_link_libraries(test_editor_card_reload PRIVATE tnfs_editor_core Threads::Threads)
     target_compile_options(test_editor_card_reload PRIVATE ${TNFS_WARNINGS})
+    add_executable(test_editor_kit_textures tests/test_editor_kit_textures.c)   # a kit's texture PSD saved while the car is open: the bank follows
+    target_include_directories(test_editor_kit_textures PRIVATE editor tests ${CMAKE_SOURCE_DIR})
+    target_link_libraries(test_editor_kit_textures PRIVATE tnfs_editor_core Threads::Threads)
+    target_compile_definitions(test_editor_kit_textures PRIVATE TNFS_SOURCE_DIR="${CMAKE_SOURCE_DIR}")
+    target_compile_options(test_editor_kit_textures PRIVATE ${TNFS_WARNINGS})
     add_executable(test_editor_session tests/test_editor_session.c)   # the session: recent projects, unsaved changes, open and new
     target_include_directories(test_editor_session PRIVATE editor tests ${CMAKE_SOURCE_DIR})
     target_link_libraries(test_editor_session PRIVATE tnfs_editor_core Threads::Threads)
@@ -1843,7 +1848,7 @@ if(NOT EMSCRIPTEN AND TNFS_EDITOR)
         add_test(NAME editor_light_track_session COMMAND test_editor_light_track_session ${CMAKE_SOURCE_DIR})
     endif()
     # the tools share ONLY the core with the game (our rule): the Studio and its tests never link the game's library or compile its files
-    foreach(studio_target tnfs-track-editor test_car_photos test_card_backdrop test_editor_live_conditions test_card_central test_editor_track_undo test_editor_shortcuts test_stretch_colours test_editor_edit_clipboard test_editor_car_preview test_editor_model_scene test_editor_car_export test_editor_car_new_kit test_editor_model_import test_editor_car_physics_from test_editor_car_handling test_editor_car_base_diff test_editor_original_track_export test_editor_car_race test_editor_session test_editor_psd test_editor_dash_check test_editor_light_compare test_editor_mask_reload test_editor_heights test_editor_lanes test_editor_road_picture test_editor_scenery test_editor_fence test_editor_project_art test_editor_mask_edit test_editor_light_photo test_editor_light_photo_day test_editor_live_client test_editor_light_track test_editor_light_band test_editor_light_brush test_editor_light_rows test_editor_light_flow test_editor_card_reload test_editor_dash_own test_editor_mask_changes)
+    foreach(studio_target tnfs-track-editor test_car_photos test_card_backdrop test_editor_live_conditions test_card_central test_editor_track_undo test_editor_shortcuts test_stretch_colours test_editor_edit_clipboard test_editor_car_preview test_editor_model_scene test_editor_car_export test_editor_car_new_kit test_editor_model_import test_editor_car_physics_from test_editor_car_handling test_editor_car_base_diff test_editor_original_track_export test_editor_car_race test_editor_session test_editor_psd test_editor_dash_check test_editor_light_compare test_editor_mask_reload test_editor_heights test_editor_lanes test_editor_road_picture test_editor_scenery test_editor_fence test_editor_project_art test_editor_mask_edit test_editor_light_photo test_editor_light_photo_day test_editor_live_client test_editor_light_track test_editor_light_band test_editor_light_brush test_editor_light_rows test_editor_light_flow test_editor_card_reload test_editor_kit_textures test_editor_dash_own test_editor_mask_changes)
         get_target_property(studio_libs ${studio_target} LINK_LIBRARIES)
         get_target_property(studio_sources ${studio_target} SOURCES)
         if(studio_libs MATCHES "tnfs_game")
@@ -1967,6 +1972,7 @@ if(NOT EMSCRIPTEN)
         endif()
         add_test(NAME editor_mask_reload COMMAND test_editor_mask_reload)
         add_test(NAME editor_card_reload COMMAND test_editor_card_reload)
+        add_test(NAME editor_kit_textures COMMAND test_editor_kit_textures)
         add_test(NAME editor_dash_own COMMAND test_editor_dash_own)
         add_test(NAME editor_lanes COMMAND test_editor_lanes)
         add_test(NAME editor_road_picture COMMAND test_editor_road_picture ${CMAKE_SOURCE_DIR}/editor/art/GENERIC.FAM)

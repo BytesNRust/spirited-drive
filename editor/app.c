@@ -1,4 +1,5 @@
 #include "app.h"
+#include "app_kit_textures.h"
 #include "app_drive_settings.h"
 #include "app_internal.h"
 #include "duplicate.h"
@@ -511,6 +512,7 @@ static void build_unbuilt_kit(App *a)
 {
     char why[APP_MSG];
     if (a->kind != APP_KIND_CAR || a->car.masks_only || a->car.built) return;
+    app_kit_textures_stop(a);   /* one writer of art-generated at a time */
     if (!car_build_job_start(&a->car_build, a->car.root, why, sizeof why)) {
         snprintf(a->status, sizeof a->status, "the car file was not built: %s", why);
         return;
@@ -814,6 +816,7 @@ int app_build_car(App *a, int files_only)
     if (car_piece_stem_is_original(a->car.info.stem)) return set_status(a, "build: an original car is the game's own: it has no package to build (its car file is made for the Preview when it opens); Install does not take it either"), 0;
     if (app_install_busy(a) || car_race_installing(&a->race)) return set_status(a, "build: the game is installing the package: wait for it to end"), 0;   /* it reads the zip */
     if (car_edit_modified(&a->edit)) return set_status(a, "build: mod.ini has changes that are not saved: save them first"), 0;
+    app_kit_textures_stop(a);   /* one writer of art-generated at a time */
     if (!(files_only ? car_build_job_start_files : car_build_job_start)(&a->car_build, a->car.root, why, sizeof why)) {
         snprintf(a->status, sizeof a->status, "build: %s", why);
         return 0;
@@ -827,6 +830,7 @@ int app_check(App *a)
 {
     char why[APP_MSG];
     if (!car_kit_open(a)) return set_status(a, "check: this is not a car kit"), 0;
+    app_kit_textures_stop(a);   /* one writer of art-generated at a time */
     if (!car_build_job_start_check(&a->car_build, a->car.root, why, sizeof why)) return snprintf(a->status, sizeof a->status, "check: %s", why), 0;
     set_status(a, "checking the kit...");
     return 1;

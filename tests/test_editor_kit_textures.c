@@ -1,0 +1,140 @@
+/* A car kit's texture PSD saved while the car is open (editor/app_kit_textures.c): the bank's PNG follows without a Build, a PSD that does not read
+ * changes nothing and is named, and is not tried again until a PSD is saved. On a copy of the empty car (our own files, no game data). */
+#include "app.h"
+#include "app_car.h"
+#include "app_kit_textures.h"
+#include "car_new_kit.h"
+#include "formats/psd_write.h"
+#include "test.h"
+
+#include <dirent.h>
+#include <ftw.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <sys/stat.h>
+#include <time.h>
+#include <unistd.h>
+#include <utime.h>
+
+static char root[400], kit[900];
+
+static int rm_entry(const char *path, const struct stat *st, int flag, struct FTW *ftw)
+{
+    (void)st, (void)flag, (void)ftw;
+    return remove(path);
+}
+
+/* the file of `dir` under the kit whose name ends with `suffix` */
+static int find(const char *dir, const char *suffix, char *out, size_t cap)
+{
+    char path[1200];
+    snprintf(path, sizeof path, "%s/%s", kit, dir);
+    DIR *d = opendir(path);
+    int found = 0;
+    for (const struct dirent *e; !found && d != NULL && (e = readdir(d)) != NULL;) {
+        const size_t n = strlen(e->d_name), s = strlen(suffix);
+        if (n > s && strcmp(e->d_name + n - s, suffix) == 0) found = snprintf(out, cap, "%s/%s", path, e->d_name) > 0;
+    }
+    if (d != NULL) closedir(d);
+    return found;
+}
+
+/* FNV-1a of a file's bytes; 0 when it cannot be read */
+static unsigned long long hash(const char *path)
+{
+    FILE *f = fopen(path, "rb");
+    if (f == NULL) return 0;
+    unsigned long long h = 1469598103934665603ULL;
+    for (int c; (c = fgetc(f)) != EOF;) h = (h ^ (unsigned char)c) * 1099511628211ULL;
+    fclose(f);
+    return h;
+}
+
+static int save(const char *path, const uint8_t *data, size_t len, int seconds)
+{
+    FILE *f = fopen(path, "wb");
+    if (f == NULL) return 0;
+    const int ok = fwrite(data, 1, len, f) == len;
+    if (fclose(f) != 0 || !ok) return 0;
+    const time_t t = time(NULL) + seconds;
+    const struct utimbuf times = { t, t };
+    return utime(path, &times) == 0;
+}
+
+/* `psd` saved by a paint program: its size kept, one layer "texture" in one colour */
+static int paint(const char *psd, int seconds)
+{
+    uint8_t head[26];
+    FILE *f = fopen(psd, "rb");
+    if (f == NULL) return 0;
+    const int read = fread(head, 1, sizeof head, f) == sizeof head;
+    fclose(f);
+    if (!read) return 0;
+    const int h = head[14] << 24 | head[15] << 16 | head[16] << 8 | head[17], w = head[18] << 24 | head[19] << 16 | head[20] << 8 | head[21];
+    uint8_t *rgba = malloc((size_t)w * (size_t)h * 4);
+    if (rgba == NULL) return 0;
+    for (size_t i = 0; i < (size_t)w * (size_t)h; ++i) memcpy(rgba + 4 * i, (const uint8_t[4]){ 250, 10, 10, 255 }, 4);
+    const PsdOutLayer layer = { "texture", rgba, 1, 255, 0 };
+    size_t len = 0;
+    uint8_t *out = psd_write(&layer, 1, w, h, &len);
+    const int ok = out != NULL && save(psd, out, len, seconds);
+    free(out), free(rgba);
+    return ok;
+}
+
+/* the frames of the program, one look a second of its clock, until no conversion runs */
+static void frames(App *a, double *now)
+{
+    *now += 10.0;
+    int busy = app_kit_textures_poll(a, *now);
+    for (int i = 0; busy && i < 3000; ++i) {
+        nanosleep(&(struct timespec){ 0, 10 * 1000 * 1000 }, NULL);
+        busy = app_kit_textures_poll(a, *now);
+    }
+    CHECK(!busy);
+}
+
+int main(void)
+{
+    snprintf(root, sizeof root, "%s/kit_textures_XXXXXX", getenv("TMPDIR") != NULL ? getenv("TMPDIR") : "/tmp");
+    if (mkdtemp(root) == NULL) return perror("mkdtemp"), 1;
+    char cars[500], why[300] = "";
+    snprintf(cars, sizeof cars, "%s/cars", root);
+    mkdir(cars, 0755);
+    CHECK(car_new_kit("", TNFS_SOURCE_DIR "/editor/art", cars, CAR_NEW_EMPTY, "", "painted", kit, sizeof kit, why, sizeof why));
+    App *a = calloc(1, sizeof *a);
+    if (a == NULL) return 1;
+    app_begin(a, "./tnfs", "", NULL);
+    CHECK(app_open_car(a, kit));
+    for (int i = 0; app_car_building(a) && i < 3000; ++i) {   /* a kit opened for the first time is built */
+        app_car_build_poll(a);
+        nanosleep(&(struct timespec){ 0, 10 * 1000 * 1000 }, NULL);
+    }
+    CHECK(!app_car_building(a));
+
+    char psd[1300], png[1300];
+    CHECK(find("art-source/textures/near", "_frnt.psd", psd, sizeof psd));
+    CHECK(find("art-generated/model/near/bank", "_frnt.png", png, sizeof png));
+    double now = 0;
+    frames(a, &now);
+    const unsigned long long was = hash(png);
+
+    CHECK(paint(psd, 5));
+    frames(a, &now);
+    const unsigned long long painted = hash(png);
+    CHECK(painted != 0 && painted != was);
+    CHECK(strstr(a->status, "PSD") != NULL);
+
+    CHECK(save(psd, (const uint8_t *)"not a psd", 9, 10));
+    frames(a, &now);
+    CHECK(hash(png) == painted);
+    CHECK(strstr(a->status, "_frnt.psd") != NULL);
+    a->status[0] = '\0';
+    frames(a, &now);
+    CHECK(a->status[0] == '\0');   /* not tried again */
+
+    app_kit_textures_stop(a);
+    nftw(root, rm_entry, 16, FTW_DEPTH | FTW_PHYS);
+    return TEST_REPORT();
+}
