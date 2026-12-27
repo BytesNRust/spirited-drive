@@ -22,81 +22,68 @@ On the first start, Spirited Drive Manager asks for your CD (a folder with its f
 
 ## New in 0.21.0
 
-There is a lot under the tree: a steadier television helicopter, more say over a wheel's force feedback, more traffic in Head-to-head, a better ghost car and a few new switches as well. Try them and tell us how it goes.
+There is a lot under the tree this year. The new driving and replay features are in Restomod, and the wheel settings work in all three modes. Try them and tell us how it goes.
 
-### Television cameras in replays
+### Replays like on television
 
-- **Sound from the camera.** In Restomod, you hear a replay from where the television camera stands: engines, tyres, sirens and crashes grow louder as they come near and pass from one side to the other.
-- **The cameras look for the car.** Where the ground, trees, signs or house fronts would hide it, a camera changes side, distance or height, and the helicopter changes side or comes nearer.
-- **A news helicopter.** The helicopter shots now film the way television news does: the distance changes along the road, the zoom moves, the camera drifts slowly round the car and the picture trembles a little. The view widens when another car is close.
-- **Steady helicopter.** The car no longer shakes when seen from the helicopter cameras.
-- **Police chases.** While a police car with its lights on is after the car, AUTO often looks back at the chase from ahead, and the helicopter widens its view as the police car gets close.
-- **Calmer AUTO.** It opens on the helicopter ahead, and no longer jumps between frames when it shows the race's own views.
-- **AUTO skips hidden shots.** When something would hide the car for a good part of a shot, AUTO shows the helicopter ahead or the chase view instead.
-- **What is in front stays in front.** The car being followed is no longer drawn on top of rivals and scenery that are nearer the camera.
-- **Pause is still.** Tyre smoke no longer keeps moving in a paused replay, the front wheels stay as they were when you paused, and after a rewind or fast-forward the picture shows the new moment as soon as you let go of the button.
+- **Hear the car go by.** You now hear a replay from where the television camera stands: the engine swells as the car comes near, tyres, sirens and crashes move from one side to the other, and then it all fades down the road.
+- **A news helicopter overhead.** It holds the car steady, pulls in and out, drifts round it with a slight tremble and opens its view when another car closes in. In a police chase, AUTO often looks back at the pursuit from ahead.
+- **Cameras that find the car.** When a hill, a tree or a house front would get in the way, they move, and AUTO switches to a shot where you can see the action.
+- **Pause means pause.** Smoke hangs in the air, the front wheels stay just as you left them, and a rewind shows the new moment as soon as you let go.
 
-### Traffic in single races
+### Traffic
 
-In Restomod, a single race can now have traffic: five cars on City, Coastal and Alpine, and a police car where the track has police. The traffic stays around you, so rivals far away do not meet it. It is off by default: turn it on in Customize Spirited Drive, Driving, under Single race. The original circuits and tournaments stay as they were. Records set with it say MORE CARS in their row, and 0.20.0 cannot play its replays. This is new and little tested.
+Coastal with traffic to weave through, in a plain single race: five cars on City, Coastal and Alpine, and police where the track has them. It stays around you, so the road ahead is always worth watching. Turn it on in Customize Spirited Drive, Driving, under Single race. This is new and little tested.
+
+Head-to-head gets **More**: ten traffic cars instead of six, and up to eight of them on the road at once, twice as many as before. With car colours on, traffic also comes in all sorts of colours.
+
+The original circuits and tournaments stay as they were. Records set with extra traffic say MORE CARS, and 0.20.0 cannot play those replays.
 
 ### Rivals in rain and snow
 
-In Restomod, the computer's rivals now lose grip in rain and snow as you do: they brake earlier and take bends more slowly. You notice it most on snow; in rain the difference is small. Dry races are unchanged.
+The weather is no longer your problem alone. In rain and snow your rivals lose grip too, brake earlier and take bends more carefully, and on snow you will really see it.
 
-### Tournaments
+### Tournaments that remember
 
-In Restomod, each new tournament's card shows your best place and the race you are on. A tournament you left half way says which race it is at when you choose RACE, and offers Continue or Start again.
+Leave a tournament half way and pick it up where you were: the card shows your best place and the race you are on, and RACE offers Continue or Start again.
 
-The card also shows the race's own weather, time of day and laps, finished races stay in the track selector, and the car page steps through every car.
+Each card shows its race's own weather, time and laps, finished races stay on the track selector, and you can browse every car.
 
 ### Wheels
 
-- **Weight when slow.** The wheel is heavier while the car is slow or stopped and lightens as you speed up. Set it on the Force feedback page.
-- **A Test beside each effect** plays it on its own. Effects now go up to 200 %, there is a new minimum force row, and the page warns you when steering force and vibration together are more than the wheel can give.
-- **Menu buttons.** In the menus, Accept and Back can now use a button you already use in the race.
-- **Gamepads.** The Road effects Test now rumbles instead of saying it is for wheels only.
+Feel the car get heavy as you crawl and light up as you speed away. Every force feedback effect now has its own Test, goes up to 200 % and has a new minimum force to go with it, and the page warns you when steering force and vibration together are more than the wheel can give.
 
-### More traffic in Head-to-head
+Accept and Back in the menus can use the same buttons you race with, and gamepads rumble on the Road effects Test.
 
-In Restomod, Traffic in the Head-to-head block has a new choice, **More**: ten traffic cars instead of six, whatever the difficulty, with up to eight of them on the road at once instead of four. Records set with it say MORE CARS in their row, and the replay keeps every car (0.20.0 cannot play those replays). It does not apply to network races.
+### A ghost in your colours
 
-### The ghost car
-
-In Restomod's time trial, the ghost of your best lap now wears the colour the lap was driven in, and you can see it in the rear view mirror. Customize Spirited Drive, Driving has a Ghost car row to show or hide it, the same as the G key. 360 Camera has moved from that page to Race screen.
+Your best lap comes back to race you, painted as you drove it, and now you can watch it gaining on you in the mirror. Show or hide it in Customize Spirited Drive, Driving, or with G. 360 Camera has moved to the Race screen page.
 
 **Going back to 0.20.0** after playing this version loses your ghosts.
 
-### New switches
+### More to play with
 
-In Customize Spirited Drive:
-
-- **Pedal and steering gauges.** Restomod can show how far you press the gas and the brake, and how far you turn the wheel, while you race. It is off by default, on the Race screen page.
-- **Police radar beep.** Restomod can turn the beep off; the lights stay on.
-- **No flip on crash.** A new cheat: your car takes every crash as a bump and stays on the road. Its records are kept apart, marked NO FLIP, and it is off in network races.
-- **Particle effects,** Original or Improved, in Restomod. It replaces the Effects row in Graphics Detail, and now covers the wheels' spray and dust as well as sparks and exhaust vapour.
-
-### Traffic colours
-
-In Restomod, with car colours on, the traffic comes in varied colours.
+- **Pedal and steering gauges** show your feet and hands while you race. Turn them on in Customize Spirited Drive, Race screen.
+- **No flip on crash,** a new cheat: hit the wall and stay on your wheels. Its records are kept apart, marked NO FLIP, and it is off in network races.
+- **Particle effects** can be Original or Improved, with new spray and dust from the wheels. The row takes the place of Effects in Graphics Detail.
+- **Police radar beep** can be turned off, and the lights keep flashing.
 
 ### Network races
 
-**Everyone needs 0.21.0:** it does not play online with 0.20.0 or older, so update every computer before you play together.
+**Everyone needs 0.21.0** to play online, so update every computer before you meet.
 
-**Traffic for two.** Online, a single race of exactly two players has it when the host is in Restomod and has it on: five traffic cars and no police. With more players the race has none. New and little tested.
+**Traffic for two.** A two-player single race can have traffic too: the host turns it on in Restomod, and five cars join you, without police. New and little tested.
 
 ### Fixed
 
 - Exhaust vapour stays at the pipes of a standing car on slopes and banked roads.
-- The silver shine is back on the cars' dark window glass. It had been missing since 0.18.0.
+- The silver shine is back on the cars' dark window glass.
 - At night and in tunnels, a car is no longer drawn all black for a moment.
 - Clicking Done with the mouse in a replay opened from the pause menu no longer freezes the screen.
-- The text we added to the menus (Graphics Detail, Controls Setup, Customize Spirited Drive, Game Mode, our credits and the CHEATS ENABLED banner) now has the soft shadow of the original menus.
-- The shadow under menu items is a little lighter.
+- The text we added to the menus now has the same soft shadow as the original's, and the shadow under menu items is a little lighter.
 - On a very slow computer, one tap of a key in a menu no longer counts more than once.
 
-Mods cannot be installed from the downloads yet. For those already building them there are new options for tournaments, tracks and cars: see the [modding guide](https://github.com/BytesNRust/spirited-drive/blob/main/docs/modding.md).
+Mods cannot be installed yet. When they can, they will find the ground ready: support for added tracks, cars and tournaments has been improved.
 
 ## Always in the workshop
 
