@@ -4,6 +4,7 @@
  * top is (drive_mirror.h). */
 #include "tests/exe_tables_install.h"
 #include "viewer/drive_mirror.h"
+#include "viewer/gen_sky_race.h"
 #include "viewer/ported_view.h"
 #include "viewer/view_spray_mirror.h"
 #include "race/horizon.h"
@@ -22,6 +23,7 @@ int ported_view_mirror_light_begin(void) { return 0; }
 const FshEntry *ported_view_sky_in_palette(void) { return NULL; }
 uint8_t ported_view_light_at(uint32_t node, int point, uint8_t *tunnel) { (void)node, (void)point; *tunnel = 0; return 255; }
 void ported_view_mirror_light_end(void) {}
+const FshEntry *gen_sky_race_mirror(const FshEntry *horz, int width, int height) { (void)horz, (void)width, (void)height; return NULL; }
 void ported_view_mirror_sinks(void (**uv)(void *, const FshEntry *, const int32_t[8], const int32_t[8]),
                               void (**full)(void *, const FshEntry *, const int32_t[8]),
                               void (**full_alt)(void *, const FshEntry *, const int32_t[8]),

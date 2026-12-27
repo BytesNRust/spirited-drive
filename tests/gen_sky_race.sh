@@ -23,5 +23,17 @@ frame plain restomod "$work/nothing"
 frame stock stock "$work/masks"
 frame stock_plain stock "$work/nothing"
 if cmp -s "$work/sky.ppm" "$work/plain.ppm"; then echo "restomod: the mask changes nothing"; exit 1; fi
+ # the rear-view mirror's sky too: CY1's mirror on the 1708x960 frame, its upper rows
+python3 -I - "$work/sky.ppm" "$work/plain.ppm" <<'PY'
+import sys
+def mirror(path):
+    _, size, _, pixels = open(path, 'rb').read().split(b'\n', 3)
+    width = int(size.split()[0])
+    return b''.join(pixels[3 * (y * width + 1290):3 * (y * width + 1550)] for y in range(204, 224))
+a, b = mirror(sys.argv[1]), mirror(sys.argv[2])
+changed = sum(a[i:i + 3] != b[i:i + 3] for i in range(0, len(a), 3))
+if changed * 2 < len(a) // 3:
+    sys.exit('restomod: the mirror keeps the old sky (%d pixels of %d changed)' % (changed, len(a) // 3))
+PY
 cmp "$work/stock.ppm" "$work/stock_plain.ppm"
 grep -q 'generated sky: CY1' "$work"/user/logs/spirited-drive*.log
