@@ -147,11 +147,11 @@ static void test_the_art_is_cut_to_its_land(void)
 {
     static const uint8_t art[6] = { 3, 255, 9, 254, 9, 3 }, land[6] = { 0, 1, 0, 1, 1, 0 };
     uint8_t out[6];
-    CHECK_EQ(gen_sky_cut(art, land, 6, out), 253);
+    CHECK(gen_sky_cut(art, land, 6, out) == 253);
     CHECK(out[0] == 253 && out[1] == 255 && out[2] == 253 && out[3] == 254 && out[4] == 9 && out[5] == 253);
     static uint8_t all[256], every[256], cut[256];
     for (int i = 0; i < 256; i++) all[i] = (uint8_t)i, every[i] = 1;
-    CHECK_EQ(gen_sky_cut(all, every, 256, cut), -1);
+    CHECK(gen_sky_cut(all, every, 256, cut) == -1);
 }
 
 int main(void)
