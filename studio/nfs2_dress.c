@@ -935,26 +935,10 @@ static int lines_of(Nfs2Dress *d, const char *disc, const char *effects, Exchang
     return 1;
 }
 
-/* High Stakes' scenery as NFS III's objects are placed: its textures say the picture and the corner the first vertex takes (formats/hs_terrain.h), so a
- * made-up table of `pictures` x 4 says the corners, and the shapes then wear the picture's own number, as the ground does */
+/* High Stakes' scenery as NFS III's objects are placed, the two sides of a board told apart */
 static int hs_objects(Nfs2Dress *d, const Nfs3Frd *quads, int pictures, ExchangeError *err)
 {
-    Nfs3Frd scenery = *quads;
-    scenery.texture_count = 4 * pictures;
-    scenery.textures = calloc((size_t)scenery.texture_count + 1, sizeof *scenery.textures);
-    if (scenery.textures == NULL) return exchange_fail(err, "out of memory"), 0;
-    for (int i = 0; i < scenery.texture_count; ++i) {
-        static const float CORNER[4][2] = { { 0, 0 }, { 1, 0 }, { 1, 1 }, { 0, 1 } };
-        scenery.textures[i].bitmap = (uint16_t)(i / 4);
-        for (int k = 0; k < 4; ++k) memcpy(&scenery.textures[i].uv[2 * ((i % 4 + k) % 4)], CORNER[k], sizeof CORNER[k]);
-    }
-    const int ok = nfs3_objects(&scenery, &d->objects, err);
-    free(scenery.textures);
-    for (int i = 0; ok && i < d->objects.shape_count; ++i)
-        for (int p = 0; p < d->objects.shapes[i].polygon_count; ++p) {
-            Nfs2Polygon *q = &d->objects.shapes[i].polygons[p];
-            q->texture /= 4, q->back /= 4;
-        }
+    const int ok = nfs3_objects_numbered(quads, pictures, &d->objects, err);
     if (ok) nfs2_one_sided_twins(&d->objects);
     return ok;
 }

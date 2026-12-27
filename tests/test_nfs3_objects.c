@@ -130,8 +130,31 @@ static void test_ceilings(void)
     nfs2_objects_free(&o);
 }
 
+/* High Stakes' objects have no table of pictures: a polygon's texture is its picture times four plus the turn, and the disc goes round a face the way
+ * that reads from its front, as NFS II does (top right first). The other way round, the signs read mirrored */
+static void test_numbered_pictures(void)
+{
+    float square[4][3] = { { -1, 0, 0 }, { 1, 0, 0 }, { 1, 2, 0 }, { -1, 2, 0 } };
+    Nfs3Polygon faces[2] = { { { 0, 1, 2, 3 }, 4 * 5 }, { { 0, 1, 2, 3 }, 4 * 5 + 1 } };
+    Nfs3Object object = { { 1, 2, 3 }, square, faces, 4, 2 };
+    const Nfs3Frd frd = { .objects = &object, .object_count = 1 };
+    Nfs2Objects o;
+    ExchangeError err = {{0}};
+    CHECK(nfs3_objects_numbered(&frd, 6, &o, &err));
+    if (o.shape_count == 1 && o.shapes[0].polygon_count == 2) {
+        const Nfs2Polygon *p = o.shapes[0].polygons;
+        CHECK(p[0].texture == 5 && p[0].back == 5);
+        CHECK(p[0].corners == NFS2_CORNERS(1, 0, 3, 2));
+        CHECK(p[1].corners == NFS2_CORNERS(2, 1, 0, 3));
+    } else {
+        CHECK(!"one shape of two faces");
+    }
+    nfs2_objects_free(&o);
+}
+
 int main(void)
 {
+    test_numbered_pictures();
     test_ceilings();
     test_faces();
     test_behind_a_roof();
