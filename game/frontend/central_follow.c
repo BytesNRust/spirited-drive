@@ -122,6 +122,8 @@ void central_after_follow(CentralRun *r)
     /* a track the entry lists stays, a race already run among them; on entering the screen the card comes up on one still to run */
     if (central_cups_on(st) && (r->track_was == -1 || r->race_was != *st->race_type || (r->track_was != *st->track && !central_cups_lists(r, *st->track))))
         central_cups_fit(r);
+    else if (central_cups_on(st) && r->track_was != *st->track)
+        central_cups_car(r, 0);   /* the track screen writes the original's car for the track */
     if (r->track_was != *st->track) {
         r->track_was = *st->track;
         r->changed = 1;
