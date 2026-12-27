@@ -1073,6 +1073,7 @@ add_executable(tnfs
     game/viewer/view_tags.c
     game/viewer/view_sky.c
     game/viewer/gen_sky.c
+    game/viewer/sun_flare.c
     game/viewer/gen_sky_race.c
     game/viewer/view_frame.c
     game/viewer/view_smoke.c
@@ -2944,6 +2945,11 @@ foreach(name replay_vhs car_horn hud_place wheel_forces spikes police_radio give
     target_link_libraries(test_drive_bumper PRIVATE tnfs_game)
     target_compile_options(test_drive_bumper PRIVATE ${TNFS_WARNINGS})
     add_test(NAME drive_bumper COMMAND test_drive_bumper)
+    add_executable(test_sun_flare tests/test_sun_flare.c game/viewer/sun_flare.c)
+    target_include_directories(test_sun_flare PRIVATE game)
+    target_link_libraries(test_sun_flare PRIVATE tnfs_game)
+    target_compile_options(test_sun_flare PRIVATE ${TNFS_WARNINGS})
+    add_test(NAME sun_flare COMMAND test_sun_flare)
 
     add_executable(test_car_render_sides tests/test_car_render_sides.c)
     target_include_directories(test_car_render_sides PRIVATE game)

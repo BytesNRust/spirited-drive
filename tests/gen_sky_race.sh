@@ -16,7 +16,7 @@ frame() {   # frame <name> <profile> <TNFS_CD_SKY>
     printf 'profile=%s\n' "$2" > "$work/user/port.cfg"
     printf 'render_scale=2\nformat=16:9\n%s\n' "${cfg:-}" > "$work/user/$2.cfg"
     env TNFS_CD_SKY="$3" ${art:-TNFS_MIDDAY=1} TNFS_PREF_DIR="$work/pref" TNFS_NO_SEND=1 SDL_VIDEO_DRIVER=dummy SDL_AUDIO_DRIVER=dummy ASAN_OPTIONS=detect_leaks=0 \
-        TNFS_VIEW="${view:-0}" TNFS_FRAMES=1 TNFS_LIGHT_TIME="${hour:-day}" "$tnfs" --data "$repo/original" --user "$work/user" --drive "${track:-CY1}" --node 70 --screenshot "$work/$1.ppm" > "$work/$1.log" 2>&1
+        TNFS_VIEW="${view:-0}" TNFS_FRAMES=1 TNFS_LIGHT_TIME="${hour:-day}" "$tnfs" --data "$repo/original" --user "$work/user" --drive "${track:-CY1}" --node "${node:-70}" --screenshot "$work/$1.ppm" > "$work/$1.log" 2>&1
     test -s "$work/$1.ppm" || { cat "$work/$1.log"; exit 1; }
 }
 
@@ -96,6 +96,35 @@ a, b = sky(sys.argv[1]), sky(sys.argv[2])
 brighter = sum(sum(a[i:i + 3]) > sum(b[i:i + 3]) + 6 for i in range(0, len(a), 3))
 if brighter < 100:
     sys.exit('restomod: no lamp halo on the generated sky (%d pixels brighter)' % brighter)
+PY
+# the dawn sun has its flare, under «Particle effects»: CL1's sun clear in the windscreen, with the row on and off; the mirror has none
+track=CL1 node=450 hour=dawn
+frame flare restomod 0
+cfg=sparks=0
+frame flare_off restomod 0
+cfg= hour=night
+frame moon restomod 0
+cfg=sparks=0
+frame moon_off restomod 0
+cfg= hour=day track=CY1
+unset node
+python3 -I - "$work/flare.ppm" "$work/flare_off.ppm" "$work/moon.ppm" "$work/moon_off.ppm" <<'PY'
+import sys
+def box(path, x0, y0, x1, y1):
+    _, size, _, pixels = open(path, 'rb').read().split(b'\n', 3)
+    width = int(size.split()[0])
+    return b''.join(pixels[3 * (y * width + x0):3 * (y * width + x1)] for y in range(y0, y1))
+def brighter(a, b):
+    return sum(sum(a[i:i + 3]) > sum(b[i:i + 3]) + 6 for i in range(0, len(a), 3))
+around = (796, 190, 916, 290)   # the sun stands at 856,227
+got = brighter(box(sys.argv[1], *around), box(sys.argv[2], *around))
+if got < 2000:
+    sys.exit('restomod: no flare round the dawn sun (%d pixels brighter)' % got)
+mirror = (1290, 204, 1550, 224)
+if box(sys.argv[1], *mirror) != box(sys.argv[2], *mirror):
+    sys.exit('restomod: the rear-view mirror shows the flare')
+if box(sys.argv[3], *around) != box(sys.argv[4], *around):
+    sys.exit('restomod: the moon has a flare')
 PY
 # the masks are the noon art's: over the track's own evening art (a race with no light effects) the CD's sky stays
 art=TNFS_EVENING=1
