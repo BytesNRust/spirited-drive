@@ -14,7 +14,7 @@ frame() {   # frame <name> <profile> <masks dir>
     printf 'profile=%s\n' "$2" > "$work/user/port.cfg"
     printf 'render_scale=2\nformat=16:9\n' > "$work/user/$2.cfg"
     env TNFS_SKY_MASKS="$3" TNFS_PREF_DIR="$work/pref" TNFS_NO_SEND=1 SDL_VIDEO_DRIVER=dummy SDL_AUDIO_DRIVER=dummy ASAN_OPTIONS=detect_leaks=0 \
-        TNFS_VIEW=0 TNFS_FRAMES=1 "$tnfs" --data "$repo/original" --user "$work/user" --drive CY1 --node 70 --screenshot "$work/$1.ppm" > "$work/$1.log" 2>&1
+        TNFS_VIEW=0 TNFS_FRAMES=1 TNFS_LIGHT_TIME="${hour:-day}" "$tnfs" --data "$repo/original" --user "$work/user" --drive CY1 --node 70 --screenshot "$work/$1.ppm" > "$work/$1.log" 2>&1
     test -s "$work/$1.ppm" || { cat "$work/$1.log"; exit 1; }
 }
 
@@ -34,6 +34,20 @@ a, b = mirror(sys.argv[1]), mirror(sys.argv[2])
 changed = sum(a[i:i + 3] != b[i:i + 3] for i in range(0, len(a), 3))
 if changed * 2 < len(a) // 3:
     sys.exit('restomod: the mirror keeps the old sky (%d pixels of %d changed)' % (changed, len(a) // 3))
+PY
+# at dusk the road takes the sky's own light too
+hour=dusk
+frame dusk restomod "$work/masks"
+frame dusk_plain restomod "$work/nothing"
+hour=day
+python3 -I - "$work/dusk.ppm" "$work/dusk_plain.ppm" <<'PY'
+import sys
+def road(path):
+    _, size, _, pixels = open(path, 'rb').read().split(b'\n', 3)
+    width = int(size.split()[0])
+    return b''.join(pixels[3 * (y * width + 700):3 * (y * width + 900)] for y in range(540, 560))
+if road(sys.argv[1]) == road(sys.argv[2]):
+    sys.exit("restomod: the road keeps the CD's dusk light under the generated sky")
 PY
 cmp "$work/stock.ppm" "$work/stock_plain.ppm"
 grep -q 'generated sky: CY1' "$work"/user/logs/spirited-drive*.log

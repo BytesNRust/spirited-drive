@@ -68,6 +68,8 @@ void drive_light_world_class(const uint8_t *layer, int width, int height, int sc
 int drive_light_night(void);
 /* port: the sun the made light's shadows are cast from, radians (terrain_light.h's angles); 0 when the light has none */
 int drive_light_sun(float *azimuth, float *elevation);
+/* port: the world's tint replaced (the generated sky's hour); nothing on a race whose time is not tinted */
+void drive_light_set_tint(const float rgb[3]);
 /* 1 when the gauges are lit (gauge_light): the night, and with gauge_exterior the dusk and rain with rain_lamps */
 int drive_light_gauges_lit(void);
 int drive_light_active(void);

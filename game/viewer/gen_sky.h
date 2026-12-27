@@ -33,6 +33,9 @@ typedef struct {
     const uint8_t *cover;          /* gen_sky_clouds' */
 } GenSkyShot;
 
+/* the light on the world under the hour's sky, into `tint` (1, 1, 1 the CD's day); 0 and nothing written at noon and at night, the track's own */
+int gen_sky_tint(GenSkyHour hour, float tint[3]);
+
 /* rows [first, last) of `out` (width words a row, XRGB); the same words however the rows are split */
 void gen_sky_paint(const GenSkyShot *shot, uint32_t *out, int first, int last);
 

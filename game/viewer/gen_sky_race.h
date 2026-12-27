@@ -10,6 +10,8 @@
 
 /* the race's track and time of day (LIGHT_TIME_*); NULL: none. The mask is <TNFS_SKY_MASKS>/<track>.pgm, P5, the horizon picture's size, 0 where the sky is */
 void gen_sky_race_start(const char *track, int time);
+/* the light on the world that goes with the race's sky (gen_sky_tint), into `tint`; 0 when the race has no mask or its hour keeps the track's light */
+int gen_sky_race_tint(float tint[3]);
 /* the track's horizon picture with its sky cut out and the marker in *marker; NULL when this race has no generated sky */
 const FshEntry *gen_sky_race_art(const FshEntry *horz, int *marker);
 /* the way to the frame's sun or moon (gen_sky_sun_way), where the shadows are cast from; 0 when the sky has none (rain, snow) */

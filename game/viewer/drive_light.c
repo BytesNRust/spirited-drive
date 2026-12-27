@@ -156,6 +156,11 @@ static void use_fallback_tint(int time, const char *track)
 
 int drive_light_time_tinted(void) { return time_tinted || split; }
 
+void drive_light_set_tint(const float rgb[3])
+{
+    if (time_tinted) memcpy(tint, rgb, sizeof tint);
+}
+
 /* port: every state drive_light_load sets, back to nothing for a race with no light (or before the light's own) */
 static void reset_for_load(int enabled, int time, const char *track)
 {

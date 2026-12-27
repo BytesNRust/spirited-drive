@@ -187,6 +187,15 @@ static void test_the_mirror_is_found_by_its_marker(void)
     CHECK(!gen_sky_find(&frame[0][0], 64, 20, 8, &box));
 }
 
+/* the hour's light on the world, to go with its sky: dawn and dusk have their own, noon and night keep the track's */
+static void test_dawn_and_dusk_light_the_world(void)
+{
+    float tint[3] = { 1, 1, 1 };
+    CHECK(gen_sky_tint(GEN_SKY_DUSK, tint) && tint[0] > 0.97f && tint[1] < 0.67f && tint[2] < 0.39f);
+    CHECK(gen_sky_tint(GEN_SKY_DAWN, tint) && tint[0] < 0.91f && tint[1] > 0.73f && tint[2] > 0.71f);
+    CHECK(!gen_sky_tint(GEN_SKY_DAY, tint) && !gen_sky_tint(GEN_SKY_NIGHT, tint) && tint[0] < 0.91f);
+}
+
 /* the sun's way from the eye, the light's own angles: azimuth 0 toward +x, a quarter turn toward +z, y up */
 static void test_the_sun_stands_where_the_light_has_it(void)
 {
@@ -213,6 +222,7 @@ int main(void)
     test_a_second_marker_stays_below_the_ceiling();
     test_the_mirror_takes_its_sky_turned_over();
     test_the_mirror_is_found_by_its_marker();
+    test_dawn_and_dusk_light_the_world();
     test_the_sun_stands_where_the_light_has_it();
     return TEST_REPORT();
 }
