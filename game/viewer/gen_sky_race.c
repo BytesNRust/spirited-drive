@@ -5,6 +5,7 @@
 #include <string.h>
 
 #include "game/race/terrain_light.h"
+#include "game/race/track_mask.h"
 #include "game/race/light_synth.h"
 #include "game/race/weather.h"
 #include "platform/platform.h"
@@ -31,13 +32,11 @@ static struct {
     uint32_t *rear_plane;
 } sky;
 
-/* the race's mask file; 0 when this race takes no generated sky */
-static int mask_path(char *path, size_t size)
+/* 0 when this race takes no generated sky (TNFS_CD_SKY=1: a developer's switch back to the CD's) */
+static int wanted(void)
 {
-    const char *const dir = getenv("TNFS_SKY_MASKS");
-    if (dir == NULL || sky.track[0] == 0 || port_settings_profile() != PROFILE_RESTOMOD) return 0;
-    snprintf(path, size, "%s/%s.pgm", dir, sky.track);
-    return 1;
+    const char *const off = getenv("TNFS_CD_SKY");
+    return sky.track[0] != 0 && port_settings_profile() == PROFILE_RESTOMOD && (off == NULL || off[0] != '1');
 }
 
 void gen_sky_race_start(const char *track, int time)
@@ -49,44 +48,29 @@ void gen_sky_race_start(const char *track, int time)
 
 int gen_sky_race_tint(float tint[3])
 {
-    char path[1024];
-    if (!mask_path(path, sizeof path)) return 0;
-    size_t size = 0;
-    uint8_t *const file = platform_read_file(path, &size);
-    if (file == NULL) return 0;
-    platform_free_file(file);
+    if (!wanted()) return 0;
+    uint8_t *const mask = track_mask_load(sky.track, "sky", 1, 1);
+    if (mask == NULL) return 0;
+    free(mask);
     if (!gen_sky_tint(sky.hour, tint)) return 0;
     port_log("generated sky: the light's tint %.2f %.2f %.2f\n", tint[0], tint[1], tint[2]);
     return 1;
 }
 
-/* the mask's texels after its P5 header, NULL without a file of this size */
-static const uint8_t *mask_texels(const uint8_t *file, size_t size, int width, int height)
-{
-    int w = 0, h = 0, used = 0;
-    char head[64] = { 0 };
-    memcpy(head, file, size < sizeof head - 1 ? size : sizeof head - 1);
-    if (sscanf(head, "P5 %d %d 255%n", &w, &h, &used) != 2 || used == 0 || w != width || h != height || size < (size_t)used + 1 + (size_t)w * h) return NULL;
-    return file + used + 1;
-}
-
 static int cut(const FshEntry *horz)
 {
-    char path[1024];
-    if (!mask_path(path, sizeof path)) return 0;
-    size_t size = 0;
-    uint8_t *const file = platform_read_file(path, &size);
-    if (file == NULL) return 0;
-    const uint8_t *const land = mask_texels(file, size, horz->width, horz->height);
+    if (!wanted()) return 0;
+    uint8_t *const land = track_mask_load(sky.track, "sky", horz->width, horz->height);   /* white land, black sky */
+    if (land == NULL) return 0;
     const size_t n = (size_t)horz->width * horz->height;
-    uint8_t *const texels = land != NULL ? malloc(n) : NULL;
+    uint8_t *const texels = malloc(n);
     const int marker = texels != NULL ? gen_sky_cut(horz->payload, land, n, texels, 255) : -1;
     uint8_t *const behind = marker > 0 ? malloc(n) : NULL;   /* under 0xff: the 2D layer's copy of the mirror takes that one as nothing drawn */
     const int mirror_marker = behind != NULL ? gen_sky_cut(horz->payload, land, n, behind, marker - 1) : -1;
-    platform_free_file(file);
+    free(land);
     if (sky.cover == NULL) sky.cover = malloc((size_t)GEN_SKY_CLOUD_SIDE * GEN_SKY_CLOUD_SIDE);
     if (mirror_marker < 0 || sky.cover == NULL) {
-        port_log("generated sky: %s not used: the horizon picture is %dx%d\n", path, horz->width, horz->height);
+        port_log("generated sky: %s not used: no colour left to mark the sky with\n", sky.track);
         free(texels);
         free(behind);
         return 0;
