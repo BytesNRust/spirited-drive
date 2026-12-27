@@ -35,7 +35,7 @@ int central_cups_on(const ControlCentralState *st)
     return st->cups != NULL && restomod(st) && st->lost == 0 && st->race_type != NULL && *st->race_type == 3;
 }
 
-static void cups_car(CentralRun *r, int direction)
+void central_cups_car(CentralRun *r, int direction)
 {
     ControlCentralState *st = r->st;
     const int16_t car = (int16_t)st->cups->ops->car(st->cups, central_edition_of(st), *st->player_car, direction);
@@ -56,7 +56,7 @@ void central_cups_fit(CentralRun *r)
         if (!st->cups->ops->ran(st->cups, tracks[i])) track = tracks[i];
     *st->track = (int16_t)track;
     *st->opponent = 10;   /* the tournament's field, as a new track sets it */
-    cups_car(r, 0);
+    central_cups_car(r, 0);
 }
 
 int central_cups_lists(const CentralRun *r, int track)
@@ -185,7 +185,7 @@ void central_car_up(CentralRun *r)
 {
     ControlCentralState *st = r->st;
     if (central_cups_on(st)) {
-        cups_car(r, 1);
+        central_cups_car(r, 1);
         return;
     }
     if (*st->race_type != 3 && added_on(st)) {
@@ -213,7 +213,7 @@ void central_car_down(CentralRun *r)
 {
     ControlCentralState *st = r->st;
     if (central_cups_on(st)) {
-        cups_car(r, -1);
+        central_cups_car(r, -1);
         return;
     }
     if (*st->race_type != 3 && added_on(st)) {
@@ -277,7 +277,7 @@ static void player_showcase(CentralRun *r)
     r->ops->showcase(r->ops->ctx);
     if (!cup) return;
     *st->race_type = type;
-    cups_car(r, 0);
+    central_cups_car(r, 0);
 }
 
 /* port (dep59 step 3): an added car's gallery, or the Warrior's; when its Previous / Next went to one of the eight, that car's gallery after

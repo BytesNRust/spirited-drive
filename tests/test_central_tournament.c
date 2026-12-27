@@ -243,6 +243,22 @@ static void test_a_run_race_stays_listed(void)
     CHECK_EQ_INT(tournament_cards_number(&cards, next), 2);
 }
 
+/* another listed race picked on the track screen, which writes the original's car for it: the card's car rule still holds */
+static void test_another_listed_race_keeps_the_locked_car(void)
+{
+    start(1, 0);
+    central_opponent_up(&r, 0);
+    central_opponent_up(&r, 0);
+    cards.ini.car_locked = 1, cards.progress.done = 1, cards.progress.car = 4;
+    snprintf(cards.progress.track[0], sizeof cards.progress.track[0], "rusty");
+    player_car = 4, track = 4;
+    r.track_was = track, r.race_was = race_type;
+    track = 3, player_car = 0;   /* rusty, run and listed, from the track screen */
+    central_after_follow(&r);
+    CHECK_EQ_INT(track, 3);
+    CHECK_EQ_INT(player_car, 4);
+}
+
 /* the car page from a tournament steps all eight cars, as outside one; the card then takes one the tournament allows */
 static void test_the_showcase_steps_every_car(void)
 {
@@ -350,6 +366,7 @@ int main(void)
     test_race_asks();
     test_a_run_race_stays_listed();
     test_the_showcase_steps_every_car();
+    test_another_listed_race_keeps_the_locked_car();
     test_reaching_the_card();
     test_the_original();
     snprintf(cmd, sizeof cmd, "rm -rf '%s'", base);
