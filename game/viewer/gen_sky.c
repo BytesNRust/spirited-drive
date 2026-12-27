@@ -82,6 +82,31 @@ static uint32_t xrgb(const float c[3], float dither)
     return word;
 }
 
+/* rain and snow: the weather's colour at the horizon, darker overhead, covered all over in drifting clouds lighter and darker than it; no sun, no stars */
+static void overcast_row(const GenSkyShot *s, uint32_t *row, int y, int step)
+{
+    const int w = s->width, up = s->line - y;
+    const float focal = (float)w * 0.714f;
+    const int32_t turn = (int32_t)((uint32_t)s->yaw << 8) >> 8;
+    const float heading = (float)turn * 6.2831853f / 16777216.0f;
+    float t = (float)up / (float)(s->height * 9 / 16);
+    t = t > 1.0f ? 1.0f : t;
+    const float distance = focal / ((float)up + 0.035f * focal) * 64.0f;
+    const float near_horizon = up >= s->height / 10 ? 1.0f : (float)up / (float)(s->height / 10);
+    for (int x = 0; x < w; x += step) {
+        const float angle = atanf(((float)x - (float)w / 2) / focal) + heading;
+        const int u = ((int)(cosf(angle) * distance) + s->drift) & (GEN_SKY_CLOUD_SIDE - 1), v = (int)(sinf(angle) * distance) & (GEN_SKY_CLOUD_SIDE - 1);
+        const int u2 = (u * 3 + 137) & (GEN_SKY_CLOUD_SIDE - 1), v2 = (v * 3 + 59) & (GEN_SKY_CLOUD_SIDE - 1);   /* the same clouds, smaller: no bare patch */
+        const float cloud = (float)(s->cover[(size_t)v * GEN_SKY_CLOUD_SIDE + u] + s->cover[(size_t)v2 * GEN_SKY_CLOUD_SIDE + u2]) / 510.0f;
+        const float light = 1.0f + near_horizon * (cloud * 0.44f - 0.14f - 0.20f * t);
+        float c[3];
+        for (int i = 0; i < 3; i++) c[i] = (float)s->overcast[i] * light;
+        const float dither = (float)(((x / step * 5 + y / step * 3) & 7) - 4) / 8.0f;
+        const uint32_t word = xrgb(c, dither);
+        for (int k = 0; k < step && x + k < w; k++) row[x + k] = word;
+    }
+}
+
 /* a block of the sky, `step` pixels a side (the art's texels are that size), is one computed colour */
 static void sky_row(const GenSkyShot *s, uint32_t *row, int y, int step)
 {
@@ -136,13 +161,19 @@ void gen_sky_paint(const GenSkyShot *shot, uint32_t *out, int first, int last)
     const float ground[3] = { GROUND[shot->hour][0], GROUND[shot->hour][1], GROUND[shot->hour][2] };
     for (int y = first; y < last; y++) {
         uint32_t *const row = out + (size_t)y * shot->width;
-        if (shot->line - y < 0)
-            for (int x = 0; x < shot->width; x++) row[x] = xrgb(ground, 0.0f);
+        if (shot->line - y < 0) {
+            if (shot->overcast != NULL) {
+                const float under[3] = { shot->overcast[0], shot->overcast[1], shot->overcast[2] };
+                for (int x = 0; x < shot->width; x++) row[x] = xrgb(under, 0.0f);
+            } else
+                for (int x = 0; x < shot->width; x++) row[x] = xrgb(ground, 0.0f);
+        }
         else if (y > first && y % step != 0)   /* the block's colour again (the discs go on after) */
             memcpy(row, row - shot->width, (size_t)shot->width * sizeof *row);
+        else if (shot->overcast != NULL) overcast_row(shot, row, y - y % step, step);
         else sky_row(shot, row, y - y % step, step);
     }
-    for (int y = first; y < last && y <= shot->line; y++) disc_row(shot, out + (size_t)y * shot->width, y);
+    for (int y = first; y < last && y <= shot->line && shot->overcast == NULL; y++) disc_row(shot, out + (size_t)y * shot->width, y);
 }
 
 int gen_sky_tint(GenSkyHour hour, float tint[3])
