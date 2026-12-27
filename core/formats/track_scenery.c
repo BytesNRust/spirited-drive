@@ -164,6 +164,7 @@ static int lies_low(const double (*corners)[3], int count)
 void track_scenery_refile(const Tri *t, TrackSceneryItem *item, const double (*corners)[3], int count)
 {
     if (!lies_low(corners, count)) return;
+    item->with_row = 1;
     TriNode from, to;
     const int node = row_behind(t, item->node, corners, count);
     if (node == item->node || tri_node(t, (uint32_t)item->node, &from) != TRI_OK || tri_node(t, (uint32_t)node, &to) != TRI_OK) return;
@@ -204,11 +205,13 @@ int track_scenery_place(uint8_t *tri, size_t size, const TrackSceneryItem *items
         put_u16(d + 0xc, height & 0xffff), put_u16(d + 0xe, height >> 16);
     }
     /* the race looks the objects near the car up by a search over the records, which must rise by node: written by node, the ones on one node
-     * in the order they were placed (an insertion sort, which is stable and near free on a list that is already in order) */
+     * in the order they were placed but those drawn with their row first (the race draws a node's from the last back, and leaves the ones under the ground at the
+     * first of the others). An insertion sort, which is stable and near free on a list that is already in order */
     int order[TRI_SCENERY_MAX];
     for (int i = 0; i < count; ++i) {
         int k = i;
-        for (; k > 0 && items[order[k - 1]].node > items[i].node; --k) order[k] = order[k - 1];
+        for (; k > 0 && (items[order[k - 1]].node > items[i].node || (items[order[k - 1]].node == items[i].node && items[order[k - 1]].with_row < items[i].with_row)); --k)
+            order[k] = order[k - 1];
         order[k] = i;
     }
     uint8_t *slot = tri + t.scenery_offset;
@@ -222,6 +225,7 @@ int track_scenery_place(uint8_t *tri, size_t size, const TrackSceneryItem *items
         double turn = fmod(items[i].turn_deg, 360.0);
         if (turn < 0) turn += 360.0;
         slot[5] = (uint8_t)(lround(turn * 256.0 / 360.0) & 0xff);
+        slot[8] = items[i].with_row != 0;
         for (int k = 0; k < 3; ++k) put_u16(slot + 0xa + 2 * k, (uint16_t)(int16_t)world[k]);
     }
     if ((uint32_t)count < t.scenery_area) memset(slot, 0xff, 4);   /* the terminator */

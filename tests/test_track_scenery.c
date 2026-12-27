@@ -372,6 +372,7 @@ static void test_an_object_is_filed_at_its_near_end(void)
     placed(&t, &item, before, &facing);
     track_scenery_refile(&t, &item, rail, 2);
     CHECK(item.node < 20);
+    CHECK(item.with_row);   /* and is drawn over that row's ground, not under it */
     placed(&t, &item, after, &faced);
     for (int i = 0; i < 3; ++i) CHECK(fabs(after[i] - before[i]) < 0.1);   /* it has not moved */
     CHECK(fabs(remainder(faced - facing, 360.0)) < 0.5);                  /* nor turned with the road */
@@ -384,10 +385,12 @@ static void test_an_object_is_filed_at_its_near_end(void)
     TrackSceneryItem stays = { .node = 20, .side_m = 8 };
     track_scenery_refile(&t, &stays, ahead, 2);
     CHECK_EQ_INT(stays.node, 20);
+    CHECK(stays.with_row);
     const double wall[2][3] = { { 0, 0, -9 }, { 0, 6, 9 } };   /* a rock face's piece: ground hides its foot at most, filing it back would drop it whole */
     TrackSceneryItem tall = { .node = 20, .side_m = 8 };
     track_scenery_refile(&t, &tall, wall, 2);
     CHECK_EQ_INT(tall.node, 20);
+    CHECK(!tall.with_row);
     TrackSceneryItem first = { .node = 0, .side_m = 8 };
     track_scenery_refile(&t, &first, rail, 2);
     CHECK_EQ_INT(first.node, 0);   /* no row before the first */
@@ -420,8 +423,33 @@ static void test_a_discs_object_goes_as_far_as_its_record(void)
     free(tri);
 }
 
+/* a record's byte 8 has the race draw it after its row's ground, as the CD's; the others go under it. The race draws one node's records from the last
+ * back, and stops drawing under the ground at the first of those: they are written first on their node */
+static void test_an_object_drawn_with_its_row_is_marked(void)
+{
+    size_t len = 0;
+    int nodes = 0;
+    uint8_t *tri = straight_tri(&len, &nodes);
+    const TrackSceneryPicture pictures[] = { { 64, 128, 0 } };
+    const TrackSceneryItem items[] = { { .node = 3, .side_m = 2 }, { .node = 3, .side_m = 4, .with_row = 1 } };
+    ExchangeError err;
+    memset(&err, 0, sizeof err);
+    CHECK(track_scenery_room(&tri, &len, 1, 2, &err));
+    CHECK(track_scenery_place(tri, len, items, 2, pictures, 1, &err));
+    Tri t;
+    CHECK_EQ_INT(tri_open(&t, tri, len), TRI_OK);
+    TriScenery first, second;
+    CHECK_EQ_INT(tri_scenery(&t, 0, &first), TRI_OK);
+    CHECK_EQ_INT(tri_scenery(&t, 1, &second), TRI_OK);
+    CHECK_EQ_INT(first.flags[2], 1);
+    CHECK_EQ_INT(first.x, 4 * 256);
+    CHECK_EQ_INT(second.flags[2], 0);
+    free(tri);
+}
+
 int main(void)
 {
+    test_an_object_drawn_with_its_row_is_marked();
     test_an_object_is_filed_at_its_near_end();
     test_a_road_of_more_than_1000_objects();
     test_a_wide_table_names_its_kinds_in_two_bytes();
