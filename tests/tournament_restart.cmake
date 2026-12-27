@@ -19,7 +19,7 @@ string(APPEND script ",300:CLICK:56:453,0:WAIT:mark:yes_no:60,500:${again},500:E
 string(APPEND script ",300:CLICK:56:453,0:WAIT:mark:cup_round=:60,0:WAIT:mark:walk_end:1")
 file(REMOVE_RECURSE "${WORK}")
 file(MAKE_DIRECTORY "${WORK}/user/tournaments/progress" "${WORK}/pref" "${WORK}/mods")
-file(WRITE "${WORK}/user/port.cfg" "profile=restomod\n")
+file(WRITE "${WORK}/user/port.cfg" "profile=restomod\nweather=rain\n")   # the player's own weather: the card of a tournament's race says the race's
 set(saved "${WORK}/user/tournaments/progress/circuit-masters.ini")
 file(WRITE "${saved}" "done=${done}\npoints=9,20,15,12,8,6,4,2\ncar=nsx\nbest=2\n")
 execute_process(COMMAND ${CMAKE_COMMAND} -E env TNFS_PREF_DIR=${WORK}/pref SDL_VIDEO_DRIVER=dummy SDL_AUDIO_DRIVER=dummy ASAN_OPTIONS=detect_leaks=0
@@ -39,6 +39,13 @@ string(FIND "${log}" "mark:cup_card=${says}\n" card)
 string(FIND "${log}" "mark:cup_card=circuit-masters Best: 2nd|\n" card_again REVERSE)
 if(card EQUAL -1 OR card_again EQUAL -1)
     message(FATAL_ERROR "the card should say '${says}', then its best place alone: ${seen}")
+endif()
+# the card under the tournament is its race's: burnt, mirrored, in clear weather
+string(FIND "${log}" "mark:cup=circuit-masters" at_cup)
+string(SUBSTRING "${log}" ${at_cup} -1 under_cup)
+string(REGEX MATCHALL "mark:card=[^\n]*" cards "${under_cup}")
+if(NOT FINISHED AND (cards STREQUAL "" OR cards MATCHES "RAIN"))
+    message(FATAL_ERROR "the tournament's card should say its race's conditions, not the player's rain: ${cards}")
 endif()
 string(REGEX MATCHALL "mark:yes_no\n" questions "${log}")
 list(LENGTH questions asked)

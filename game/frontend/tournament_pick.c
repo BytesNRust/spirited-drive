@@ -48,7 +48,7 @@ int tournament_pick_tracks(const TournamentEntry *e, const TournamentIni *t, con
     for (int i = 0; i < t->races; i++) {
         const int track = stock_track_of_id(t->race[i].track);
         if (track < 0) continue;
-        if (over || (next >= 0 ? i == next : !tournament_progress_ran(p, t->race[i].track))) out[n++] = track;
+        if (over || next < 0 || i == next || tournament_progress_ran(p, t->race[i].track)) out[n++] = track;
     }
     return n;
 }
@@ -197,6 +197,15 @@ const TournamentRace *tournament_cards_race(const TournamentCards *c, int track)
     for (int i = 0; tournament_cards_cup(c) && i < c->ini.races; i++)
         if (stock_track_of_id(c->ini.race[i].track) == track) return &c->ini.race[i];
     return NULL;
+}
+
+int tournament_cards_number(const TournamentCards *c, int track)
+{
+    const TournamentRace *const r = tournament_cards_race(c, track);
+    if (r == NULL) return 0;
+    for (int i = 0; i < c->progress.done; i++)
+        if (strcmp(c->progress.track[i], r->track) == 0) return i + 1;
+    return c->progress.done < c->ini.races ? c->progress.done + 1 : c->ini.races;
 }
 
 int tournament_cards_conditions(const TournamentCards *c, int track, int *time, int *weather)

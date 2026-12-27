@@ -436,8 +436,15 @@ static CardWords track_words_now(int *shown)
     const int own = port_records_unified() ? port_settings_load().laps : 0;   /* the laps row's custom count (dep55) */
     /* port (online): in a link game what will be raced: the race's laps, and a guest's the host's lobby rules (lobby_rules.h) */
     const int link = menu_words.link_game != 0;
-    const CardConditions c = card_conditions_of((CardConditions){ link ? reverse_track_wanted() : reverse_track_picked(), port_weather(), port_light_time(), track_pick_lunar(), own }, link,
-                                                s.laps, link && menu_words.mode_menu == 0 ? lobby_rules_get() : NULL);
+    CardConditions c = card_conditions_of((CardConditions){ link ? reverse_track_wanted() : reverse_track_picked(), port_weather(), port_light_time(), track_pick_lunar(), own }, link,
+                                          s.laps, link && menu_words.mode_menu == 0 ? lobby_rules_get() : NULL);
+    /* port: under a tournament of the port's the card is its race's: the file's weather, time of day and laps, not the player's */
+    int time = 0, weather = 0;
+    if (cg_cup() && tournament_cards_conditions(&cg_cards, s.track, &time, &weather)) {
+        c.weather = weather, c.light_time = time;
+        const int laps = tournament_race_laps(tournament_cards_race(&cg_cards, s.track));
+        if (laps != 0) c.laps = laps;
+    }
     /* port (dep59 Lunar L5): Lunar's card says no rally (it is one), clear and by day; its mark names the entry, 10 */
     const int lunar = track_pick_of(s.track, s.variant_r, c.lunar) == STOCK_TRACK_LUNAR;
     *shown = lunar ? STOCK_TRACK_LUNAR : s.track;

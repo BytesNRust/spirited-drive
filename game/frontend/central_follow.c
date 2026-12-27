@@ -119,7 +119,9 @@ void central_after_follow(CentralRun *r)
         if (*st->net_player + 1 >= st->players) *st->net_player = (int16_t)(st->players - 1);
     }
     /* port: a track from elsewhere (the track screen, a loaded game) or Tournament just picked: into the card's entry */
-    if (central_cups_on(st) && (r->track_was != *st->track || r->race_was != *st->race_type)) central_cups_fit(r);
+    /* a track the entry lists stays, a race already run among them; on entering the screen the card comes up on one still to run */
+    if (central_cups_on(st) && (r->track_was == -1 || r->race_was != *st->race_type || (r->track_was != *st->track && !central_cups_lists(r, *st->track))))
+        central_cups_fit(r);
     if (r->track_was != *st->track) {
         r->track_was = *st->track;
         r->changed = 1;

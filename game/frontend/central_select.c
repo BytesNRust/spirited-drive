@@ -51,9 +51,20 @@ void central_cups_fit(CentralRun *r)
     ControlCentralState *st = r->st;
     int tracks[TOURNAMENT_ENTRY_TRACKS];
     const int n = st->cups->ops->tracks(st->cups, st->lost_vegas != NULL && *st->lost_vegas != 0, tracks);
-    *st->track = (int16_t)st->cups->ops->fit_track(tracks, n, *st->track);
+    int track = st->cups->ops->fit_track(tracks, n, *st->track);
+    for (int i = 0; st->cups->ops->ran(st->cups, track) && i < n; i++)   /* a run one is listed, and the card does not come up on it */
+        if (!st->cups->ops->ran(st->cups, tracks[i])) track = tracks[i];
+    *st->track = (int16_t)track;
     *st->opponent = 10;   /* the tournament's field, as a new track sets it */
     cups_car(r, 0);
+}
+
+int central_cups_lists(const CentralRun *r, int track)
+{
+    const ControlCentralState *st = r->st;
+    int tracks[TOURNAMENT_ENTRY_TRACKS];
+    const int n = st->cups->ops->tracks(st->cups, st->lost_vegas != NULL && *st->lost_vegas != 0, tracks);
+    return n == 0 || st->cups->ops->fit_track(tracks, n, track) == track;
 }
 
 static void cups_step(CentralRun *r, int direction)
@@ -255,6 +266,20 @@ static void showcase_music_end(CentralRun *r)
     o->music_end(o->ctx);
 }
 
+/* port: the player's car page. A tournament of the port's limits no car there (the original's Next steps by the track's class): the page is
+ * opened as outside one, and the card then takes a car the tournament allows */
+static void player_showcase(CentralRun *r)
+{
+    ControlCentralState *st = r->st;
+    const int cup = central_cups_on(st) && st->cups->ops->cup(st->cups);
+    const int16_t type = *st->race_type;
+    if (cup) *st->race_type = 0;
+    r->ops->showcase(r->ops->ctx);
+    if (!cup) return;
+    *st->race_type = type;
+    cups_car(r, 0);
+}
+
 /* port (dep59 step 3): an added car's gallery, or the Warrior's; when its Previous / Next went to one of the eight, that car's gallery after
  * it. The car it ends on is the player's. Nothing without the op. */
 static void added_gallery(CentralRun *r)
@@ -265,7 +290,7 @@ static void added_gallery(CentralRun *r)
     const int16_t car_was = *st->player_car;
     showcase_start(r);
     if (o->added_gallery(o->ctx, st->player_car, *st->warrior != 0, 0, r->palette, 0) && *st->player_car >= 0 && *st->player_car < SHOWCASE_CARS) {
-        o->showcase(o->ctx);   /* the original's showcase ends the music itself */
+        player_showcase(r);   /* the original's showcase ends the music itself */
     } else {
         showcase_music_end(r);   /* the page leaves it playing (2026-11-17) */
     }
@@ -410,7 +435,7 @@ static void car_item(CentralRun *r)
         added_gallery(r);   /* port (dep59): an added car's own gallery; (dep120) the Warrior's in Restomod */
     } else if (st->lost == 0 && *st->player_car >= 0 && *st->player_car < SHOWCASE_CARS) {   /* port (dep59): not 11, nor an added car */
         showcase_start(r);
-        o->showcase(o->ctx);
+        player_showcase(r);
         o->showcase_after(o->ctx);
         again(r);
     } else if (st->lost != 0 && o->net_setup != NULL && *st->player_car >= 0 && *st->player_car < SHOWCASE_CARS) {

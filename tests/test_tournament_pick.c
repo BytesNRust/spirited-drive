@@ -57,14 +57,15 @@ static void test_the_tracks(void)
     const TournamentIni free_order = of("name=A\nrace=rusty\nrace=city\nrace=burnt\n");
     const TournamentIni fixed = of("name=A\norder=fixed\nrace=rusty\nrace=city\nrace=burnt\n");
     TournamentProgress p = { .car = -1 };
-    static const int all[] = { 3, 0, 5 }, left[] = { 3, 5 }, first[] = { 3 }, second[] = { 0 };
+    static const int all[] = { 3, 0, 5 }, first[] = { 3 };
     CHECK(same(got, tournament_pick_tracks(&own, &free_order, &p, 0, got), all, 3));
     CHECK(same(got, tournament_pick_tracks(&own, &fixed, &p, 0, got), first, 1));
     p.done = 1;
     snprintf(p.track[0], sizeof p.track[0], "rusty");
-    CHECK(same(got, tournament_pick_tracks(&own, &fixed, &p, 0, got), second, 1));
+    static const int run_next[] = { 3, 0 };
+    CHECK(same(got, tournament_pick_tracks(&own, &fixed, &p, 0, got), run_next, 2));   /* the run one stays in the list, then the next */
     snprintf(p.track[0], sizeof p.track[0], "city");
-    CHECK(same(got, tournament_pick_tracks(&own, &free_order, &p, 0, got), left, 2));
+    CHECK(same(got, tournament_pick_tracks(&own, &free_order, &p, 0, got), all, 3));
     p.done = 3;
     CHECK(same(got, tournament_pick_tracks(&own, &free_order, &p, 0, got), all, 3));   /* over: all shown again */
 
@@ -135,8 +136,9 @@ static void test_the_cards(void)
     tournament_cards_open(&c, NULL, 0);
     CHECK_EQ_INT(c.progress.done, 1);
     CHECK_EQ_INT(tournament_cards_ran(&c, 3), 1);
-    CHECK_EQ_INT(tournament_cards_tracks(&c, 0, got), 1);
-    CHECK_EQ_INT(got[0], 4);                     /* autumn, the file's second */
+    CHECK_EQ_INT(tournament_cards_tracks(&c, 0, got), 2);
+    CHECK_EQ_INT(got[0], 3);                     /* rusty, run and still listed */
+    CHECK_EQ_INT(got[1], 4);                     /* autumn, the file's second */
     tournament_cards_step(&c, -1);
     CHECK(strcmp(tournament_cards_name(&c), "Class C") == 0);
 }
