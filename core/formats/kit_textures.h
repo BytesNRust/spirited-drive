@@ -33,8 +33,12 @@ void kit_psd_free(KitPsd *psd);
 
 /* The kit's textures made from their PSDs: for each NAME.psd of `src` (a name with a second dot is a saved copy, not a source), `bank`'s NAME.png
  * is written again as an indexed PNG with `pal`, the indexes by kit_texture_indices with NAME.base.png of `src` when there; a painted mask is added
- * to `masks` as NAME<mask_suffix>_mask.png (mask_suffix "" near, "_lo" far). 0 with the file in `err`: a PSD that does not read, or has no texture
+ * to `masks` as LABEL<mask_suffix>_mask.png (NAME without its NNNN_: what the game reads) (mask_suffix "" near, "_lo" far). 0 with the file in `err`: a PSD that does not read, or has no texture
  * in the bank. */
 int kit_textures_convert(FileSet *bank, const uint8_t pal[768], const FileSet *src, const char *mask_suffix, FileSet *masks, ExchangeError *err);
+
+/* The other way, for a kit being made: each NAME.png of `bank` gets NAME.psd in `textures`, with its mask (`masks`: LABEL<mask_suffix>_mask.png)
+ * painted in the "mask" layer of a body texture, and NAME.base.png where the colours alone do not give its indexes back. */
+int kit_textures_make(FileSet *textures, const FileSet *bank, const uint8_t pal[768], const FileSet *masks, const char *mask_suffix, ExchangeError *err);
 
 #endif
