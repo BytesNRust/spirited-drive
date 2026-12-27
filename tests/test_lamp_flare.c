@@ -194,6 +194,28 @@ static void test_draw(void)
     CHECK_EQ_INT(px[12 * W + 10], 3);
 }
 
+/* over a sky that is not in the frame (the marker), the halo's light goes onto the sky's own picture and the pixel stays the marker */
+static void test_over_sky(void)
+{
+    enum { W = 40, H = 24, MARKER = 9, BLACK = 0, GLOW = 2 };
+    uint8_t px[W * H], palette[768] = { 0 }, maps[LAMP_FLARE_LEVELS][256];
+    uint32_t sky[W * H];
+    palette[3 * GLOW] = 100, palette[3 * GLOW + 1] = 80, palette[3 * GLOW + 2] = 20;
+    for (int l = 0; l < LAMP_FLARE_LEVELS; l++) memset(maps[l], GLOW, sizeof maps[l]);
+    const uint8_t *const map[LAMP_FLARE_LEVELS] = { maps[0], maps[1], maps[2] };
+    memset(px, MARKER, sizeof px);
+    for (int i = 0; i < W * H; i++) sky[i] = 0x00c0c010u;
+    const LampHaloSky under = { sky, W, palette, MARKER, BLACK };
+    lamp_halo_over_sky(&under);
+    lamp_halo_draw(px, W, 0, 0, W - 1, H - 1, 20, 12, 8, map);
+    lamp_halo_over_sky(NULL);
+    CHECK_EQ_INT(px[12 * W + 20], MARKER);
+    CHECK_EQ_INT((int)sky[12 * W + 20], 0x00ffff24);   /* each channel added to and held at 255 */
+    CHECK_EQ_INT((int)sky[0], 0x00c0c010);
+    lamp_halo_draw(px, W, 0, 0, W - 1, H - 1, 20, 12, 8, map);   /* no sky: the table's entry, as before */
+    CHECK_EQ_INT(px[12 * W + 20], GLOW);
+}
+
 static void test_far_fade(void)
 {
     CHECK_EQ_INT(lamp_far_fade(0, 6400), 100);        /* the near model's range: all of it */
@@ -292,5 +314,6 @@ int main(void)
     test_radius();
     test_level();
     test_draw();
+    test_over_sky();
     return TEST_REPORT();
 }

@@ -99,6 +99,23 @@ same = sum(abs(a - b) <= 4 for a, b in zip(noon, dawn))
 if same * 100 < len(noon) * 70:
     sys.exit("restomod: TR1's backdrop moves at dawn (%d of %d columns in place)" % (same, len(noon)))
 PY
+# a street lamp's halo shows on the generated sky too: CY1's near lamp at night, the sky above it with the halos on and off
+view=2 hour=night
+frame halo restomod 0
+cfg=lamp_halos=0
+frame halo_off restomod 0
+cfg= view=0 hour=day
+python3 -I - "$work/halo.ppm" "$work/halo_off.ppm" <<'PY'
+import sys
+def sky(path):
+    _, size, _, pixels = open(path, 'rb').read().split(b'\n', 3)
+    width = int(size.split()[0])
+    return b''.join(pixels[3 * (y * width + 258):3 * (y * width + 300)] for y in range(100, 160))
+a, b = sky(sys.argv[1]), sky(sys.argv[2])
+brighter = sum(sum(a[i:i + 3]) > sum(b[i:i + 3]) + 6 for i in range(0, len(a), 3))
+if brighter < 100:
+    sys.exit('restomod: no lamp halo on the generated sky (%d pixels brighter)' % brighter)
+PY
 # the masks are the noon art's: over the track's own evening art (a race with no light effects) the CD's sky stays
 art=TNFS_EVENING=1
 frame evening restomod 0
