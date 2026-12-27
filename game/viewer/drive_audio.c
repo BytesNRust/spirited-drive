@@ -1,3 +1,4 @@
+#include "game/viewer/replay_vhs.h"
 #include "game/sys/port_log.h"
 #include "game/sys/mod_set.h"
 #include "game/viewer/drive_audio.h"
@@ -38,6 +39,8 @@ const char *root;
 int open_;
 static int mixing;           /* the driver set up: the device's thread mixes it */
 static uint32_t tick_frames;  /* the frames mixed since the last tick, x 100 */
+static VhsSound tape;
+static int tape_level;
 static Thunder thunder;                                    /* port (rain_v2): the storm's thunder, over the mix */
 static int thunder_tried;
 static WetRoll rain_out, rain_in;                          /* port (rain_tyre_roll): the rain round a stopped car, outside and on the roof */
@@ -204,6 +207,7 @@ static void mix(void *user, int16_t *frames, uint32_t count)
         voice_stats(n);
         sound_mix_frames(&driver.mixer, frames, (int32_t)n);
         weather_mix(frames, n);
+        vhs_sound(&tape, tape_level, frames, n);
         frames += 2 * n, count -= n;
         for (tick_frames += n * TICKS_PER_SECOND; tick_frames >= MIX_RATE; tick_frames -= MIX_RATE) {
             if (speech.ready) sound_queue_tick(&driver, &speech);  /* 004a4ac0: 00492330 first, while 004c7b60 */
@@ -770,6 +774,7 @@ void drive_audio_offline_tick(void)
         const uint32_t n = left < TICK_FRAMES ? left : TICK_FRAMES;
         sound_mix_frames(&driver.mixer, frames, (int32_t)n);
         weather_mix(frames, n);
+        vhs_sound(&tape, tape_level, frames, n);
         fwrite(frames, sizeof frames[0], 2 * n, drive_dump_file);
         drive_dump_frames += n, left -= n;
         for (tick_frames += n * TICKS_PER_SECOND; tick_frames >= MIX_RATE; tick_frames -= MIX_RATE) sound_driver_tick(&driver);
@@ -821,8 +826,11 @@ void drive_audio_speech_play(void) { lock(), sound_queue_play(&speech), unlock()
 void drive_audio_speech_stop(void) { lock(), sound_queue_stop(&driver, &speech), unlock(); }
 
 
+void drive_audio_tape(int level) { tape_level = level; }
+
 void drive_audio_close(void)
 {
+    tape_level = 0;
     port_log("mark:music close\n");
     music_asked[0] = '\0';
     lock();

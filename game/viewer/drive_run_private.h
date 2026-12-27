@@ -40,6 +40,7 @@ void drive_compose_image(const uint8_t *shown, int width, const uint8_t *palette
 void place_car(Car *car, RaceState *race, double where);
 int write_drive_ppm(const char *path, const uint8_t *shown, int width, const uint8_t *palette);
 void present_drive(const Track *t, uint8_t *pixels);
+void drive_vhs_sound(void);   /* port (replay_vhs): tells the mix whether a taped replay is on */
 uint32_t screenshot_input(uint32_t i, uint32_t ticks);
 
 #endif

@@ -362,6 +362,21 @@ static void test_police_car_key(void)
 /* The CD's files are not read by this test (the tables start as the built-in defaults). */
 uint8_t *platform_read_file(const char *path, size_t *size) { (void)path; (void)size; return NULL; }
 
+/* VHS replay (replay_vhs): Off by default, Off / Soft / Full read and written, any other word ignored */
+static void test_replay_vhs(void)
+{
+    CHECK_EQ_INT(port_extras_defaults().replay_vhs, VHS_OFF);
+    for (int v = VHS_OFF; v <= VHS_STRONG; v++) {
+        char text[32], out[1024];
+        const int len = snprintf(text, sizeof text, "replay_vhs=%d\n", v);
+        const PortExtras e = port_extras_parse(text, (size_t)len);
+        CHECK_EQ_INT(e.replay_vhs, v);
+        const size_t n = port_extras_format(&e, out, sizeof out);
+        CHECK(n > 0 && port_extras_parse(out, n).replay_vhs == v);
+    }
+    CHECK_EQ_INT(port_extras_parse("replay_vhs=3\n", 13).replay_vhs, VHS_OFF);
+}
+
 /* Body shine (paint_shine): Soft by default, the three positions read and written, any other word ignored */
 static void test_paint_shine(void)
 {
@@ -437,6 +452,7 @@ int main(void)
 {
     test_clear_map_and_tach();
     test_paint_shine();
+    test_replay_vhs();
     test_update_check();
     test_defaults();
     test_movies_wide();

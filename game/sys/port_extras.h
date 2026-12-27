@@ -27,6 +27,8 @@ typedef enum { LUNAR_GRAVITY_OFF = 0, LUNAR_GRAVITY_SPRINGS = 1, LUNAR_GRAVITY_A
 enum { CAR_PAINT_SLOTS = 12, PAINT_OWN = 0, PAINT_SECOND = 1, PAINT_CATALOGUE = 2 };   /* cars 0..11 (11 the Warrior) */
 
 enum { PAINT_SHINE_OFF, PAINT_SHINE_SOFT, PAINT_SHINE_FULL };
+/* replay_vhs: a video tape's look and sound over a replay (viewer/replay_vhs.h) */
+enum { VHS_OFF, VHS_LIGHT, VHS_STRONG };
 
 typedef struct {
     int warrior, explode, nitro, turbo;   /* 0/1: CONCEPTCAR, ...; mirror, rally and Lost Vegas come from the unlock level
@@ -74,6 +76,7 @@ typedef struct {
     int pedals_hud;     /* 0/1: the race shows what the game gets from the pedals and the wheel (pedals_hud.h). Off; Restomod's own. */
     int paint_shine;    /* PAINT_SHINE_*: Customize Spirited Drive's Body shine, the envmap's strength on the cars' paint (body_shine 4); glass and lamps as they are.
                          * Restomod's own, Off in the other modes. Full. Last, after pad_keyboard. */
+    int replay_vhs;     /* VHS_*: Customize Spirited Drive's VHS replay (Off / Soft / Full). Off. Restomod's own, Off in the other modes; replays only. */
     int no_police;      /* 0/1: the head-to-head without its police car (race_field_settings). Restomod's own. Last, after paint_shine. */
     int pursuit;        /* 0/1: the head-to-head with five police cars (race_field_pursuit). Restomod's own. */
     int traffic_amount; /* TRAFFIC_AMOUNT_*: the head-to-head's traffic, Original (the default), Less, None or More. Restomod's own. */

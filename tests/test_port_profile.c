@@ -230,7 +230,7 @@ static void test_free_keys(void)
     static const char *const RESTORED[] = { "format", "refresh_hz", "render_bands" };
     static const char *const RESTOMOD[] = { "perspective", "texture_filter", "fog", "light_effects", "fov_adjust", "render_scale", "view_ultra", "weather", "light_time", "laps", "reverse", "car_paint", "extra_liveries",
                                             "lunar_springs", "lunar_gravity", "warrior_rival", "no_assists", "bumper_mirror", "bumper_radar", "replay_cameras", "car_markers", "dash_box", "follow_camera",
-                                            "difficulty", "start", "no_movies", "body_shine", "paint_shine", "unlock_level", "stats_overlay", "traffic_amount", "no_police", "police_car", "pedals_hud", "single_race_traffic" };
+                                            "difficulty", "start", "no_movies", "body_shine", "paint_shine", "unlock_level", "stats_overlay", "traffic_amount", "no_police", "police_car", "pedals_hud", "single_race_traffic", "replay_vhs" };
     for (size_t i = 0; i < sizeof ALL / sizeof ALL[0]; i++)
         for (int p = 0; p < PROFILE_COUNT; p++) CHECK(port_profile_key_free((Profile)p, ALL[i]));
     for (size_t i = 0; i < sizeof RESTORED / sizeof RESTORED[0]; i++) {
@@ -322,6 +322,10 @@ static void test_reading(void)
     put_file("port.cfg", "profile=restomod\n");
     put_file("restomod.cfg", "fog=1\n");
     CHECK_EQ_INT(port_extras_of_profile(PROFILE_RESTOMOD).paint_shine, PAINT_SHINE_SOFT);
+    put_file("restomod.cfg", "replay_vhs=2\n");
+    CHECK_EQ_INT(port_extras_of_profile(PROFILE_RESTOMOD).replay_vhs, VHS_STRONG);
+    put_file("stock.cfg", "replay_vhs=2\n");
+    CHECK_EQ_INT(port_extras_of_profile(PROFILE_STOCK).replay_vhs, VHS_OFF);
     put_file("restomod.cfg", "paint_shine=0\n");
     CHECK_EQ_INT(port_extras_of_profile(PROFILE_RESTOMOD).paint_shine, PAINT_SHINE_OFF);
     put_file("restomod.cfg", "paint_shine=2\n");

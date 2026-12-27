@@ -227,7 +227,7 @@ int drive_screenshot(const Track *t, uint8_t *pixels, uint32_t ticks, const char
             else if (on_from == 0) on_from = i + 1;
             if (settle > 0 && i + 1 == end && end < last && (on_from == 0 || end - on_from < settle)) end++;   /* the frame waits for it */
         }
-        if (dumping) drive_audio_offline_tick();
+        if (dumping) drive_vhs_sound(), drive_audio_offline_tick();
         const char *notice = getenv("TNFS_NOTICE");
         if (notice != NULL && (notice[0] == '1' || notice[0] == '2') && i + 10 >= end) {
             drive_sim.race.stop_notice[notice[0] - '1'] = !(notice[1] == 'o' && i + 5 >= end);
