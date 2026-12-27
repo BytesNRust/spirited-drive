@@ -158,7 +158,7 @@ int tournament_cards_enter(TournamentCards *c, TournamentCardsAsk ask, void *ctx
         restart = 1;
     } else if (in_progress(c) && strcmp(c->entered, id) != 0) {
         char title[64];
-        snprintf(title, sizeof title, "Tournament in progress: race %d of %d", c->progress.done + 1, c->ini.races);
+        snprintf(title, sizeof title, "Tournament in progress:\nrace %d of %d", c->progress.done + 1, c->ini.races);
         const int answer = ask(ctx, title, "Continue", "Start again", 0);
         if (answer < 0) return 0;
         restart = answer == 1;
