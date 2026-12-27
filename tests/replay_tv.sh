@@ -11,7 +11,10 @@ mkdir -p "$WORK/mods"
 WORK=$(mktemp -d "$WORK/run.XXXXXX")
 trap 'rc=$?; if [ "$rc" -ne 0 ] && [ "${TNFS_KEEP_RUN:-0}" = 1 ]; then echo "kept: $WORK" >&2; else find "$WORK" -delete; fi' EXIT
 mkdir -p "$WORK/mods" "$WORK/user"
-fail() { echo "FAIL: $1"; exit 1; }
+# a failure also says why in the public log: the run it was looking at (tests/gate_note.sh)
+. "$REPO/tests/gate_note.sh"
+rc=0 log=$WORK/none
+fail() { echo "FAIL: $1"; gate_note replay_tv_flow "$1" "$rc" "$log"; exit 1; }
 export TNFS_BANDS=0 TNFS_VERBOSE=1 TNFS_INPUT_SETTLE=300 TNFS_CLOCK_RATE=8 TNFS_TRACE_PLAYER=30 TNFS_RENDER_SCALE=1 TNFS_INPUT_CLICK_HOLD_MS=300 SDL_VIDEO_DRIVER=dummy SDL_AUDIO_DRIVER=dummy SDL_AUDIODRIVER=dummy
 
 ticks() {   # the lines of $2 for race $1 (0 recorded, 1 replayed) up to tick 600, each tick once (a replay begins again at its end)
@@ -21,8 +24,9 @@ ticks() {   # the lines of $2 for race $1 (0 recorded, 1 replayed) up to tick 60
 record() {   # the mode $1: a race given up from the pause menu, its Replay.rpl into $2, what the race traced into $2.trace
     rm -rf "${WORK:?}/user" && mkdir -p "$WORK/user" && printf 'profile=%s\n' "$1" > "$WORK/user/port.cfg"
     local script="0:WAIT:mark:trace=30:120,0:WAIT:mark:trace=2400:200,0:ESC,0:WAIT:mark:race_menu:60,300:UP,300:ENTER,0:WAIT:mark:yes_no:60,300:Y,0:WAIT:mark:results=segment:120,300:ENTER,0:ELSE:ENTER:5,0:WAIT:mark:results=track:120,300:ENTER,0:WAIT:mark:results=best_totals:120,300:ENTER,0:ELSE:ENTER:5,0:WAIT:mark:screen=after_race:120,300:ENTER,0:ELSE:ENTER:5,0:WAIT:mark:music close:60"
+    log="$WORK/race.out"; gate_start
     env TNFS_AUTOPILOT=1 TNFS_LAPS=1 TNFS_INPUT_SCRIPT="$script" timeout -k 5 300 "$TNFS" --data "$DATA" --user "$WORK/user" --mods "$WORK/mods" --drive CL1 --car 5 --type 1 > "$WORK/race.out" 2>&1
-    [ $? -eq 0 ] || fail "the race ended with a bad status: $(tail -3 "$WORK/race.out")"
+    rc=$?; [ "$rc" -eq 0 ] || fail "the race ended with a bad status: $(tail -3 "$WORK/race.out")"
     local kept; kept=$(find "$WORK/user" -iname 'replay.rpl' | head -1)
     [ -n "$kept" ] || fail "the race kept no Replay.rpl"
     cp "$kept" "$2"
@@ -30,9 +34,10 @@ record() {   # the mode $1: a race given up from the pause menu, its Replay.rpl 
 }
 
 watch() {   # the replay $1, the script's steps $2 between the start and tick 600: the log into $3.out, its trace into $3
+    log="$3.out"; gate_start
     TNFS_REPLAY_EXIT=1 TNFS_INPUT_SETTLE=1 TNFS_INPUT_SCRIPT="0:WAIT:mark:trace=30:120,$2 0:WAIT:mark:trace=600:120,300:ESC" \
         timeout -k 5 100 "$TNFS" --data "$DATA" --user "$WORK/user" --mods "$WORK/mods" --replay "$1" > "$3.out" 2>&1
-    [ $? -eq 0 ] || fail "the replay of $1 did not end by itself: $(tail -3 "$3.out")"
+    rc=$?; [ "$rc" -eq 0 ] || fail "the replay of $1 did not end by itself: $(tail -3 "$3.out")"
     ticks 1 "$3.out" > "$3"
     [ "$(wc -l < "$3")" -ge 10 ] || fail "the replay of $1 traced $(wc -l < "$3") lines"
 }

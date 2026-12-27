@@ -4858,6 +4858,8 @@ if(UNIX AND Python3_FOUND)
     set_tests_properties(gate_base_runs PROPERTIES TIMEOUT 120)
     add_test(NAME ctest_retry_once COMMAND sh ${CMAKE_SOURCE_DIR}/tests/ctest_retry_once.sh ${CMAKE_SOURCE_DIR})   # CI's one retry of a listed flaky test (tests/ci/retry-once.txt)
     set_tests_properties(ctest_retry_once PROPERTIES TIMEOUT 60)
+    add_test(NAME gate_note_lines COMMAND sh ${CMAKE_SOURCE_DIR}/tests/gate_note_lines.sh ${CMAKE_SOURCE_DIR})   # what a failed game or editor run says in the public log (tests/gate_note.sh)
+    set_tests_properties(gate_note_lines PROPERTIES TIMEOUT 60)
     add_test(NAME flaky_issue COMMAND sh ${CMAKE_SOURCE_DIR}/tests/flaky_issue.sh ${CMAKE_SOURCE_DIR})   # the issue «flaky: <test>» for a pass on the second try (tools/flaky_issue.sh)
     set_tests_properties(flaky_issue PROPERTIES TIMEOUT 60)
     add_test(NAME candidate_plan COMMAND sh ${CMAKE_SOURCE_DIR}/tests/candidate_plan.sh ${CMAKE_SOURCE_DIR})   # Candidate runs only when main moved and the Macs are free (tools/candidate_plan.sh)
@@ -4979,7 +4981,7 @@ endif()
 set(TNFS_STATIC_CHECKS
     readme_wording docs_modding text_binarized_lint car_mask_class_table track_mask_no_marks car_mask_psd masks_status track_mask_psd dash_mask_psd dash_psd_update
     frame_pick free_udp_ports spirited_logo spirited_icon profile_tables profile_tables_sabotage editor_ui_words
-    editor_loose_text editor_headless_gate_log track_groups skip_codes ci_shards ci_flaky cd_data_fetch gate_pictures menu_compare_python local_checks gate_candidate last_green test_pass_rate ${TNFS_GATE_NIGHTLY_TESTS} gate_base_runs ctest_retry_once flaky_issue labels_slow_signal candidate_plan release_wait fetch_pinned deb_smoke_offline)
+    editor_loose_text editor_headless_gate_log track_groups skip_codes ci_shards ci_flaky cd_data_fetch gate_pictures menu_compare_python local_checks gate_candidate last_green test_pass_rate ${TNFS_GATE_NIGHTLY_TESTS} gate_base_runs ctest_retry_once flaky_issue gate_note_lines labels_slow_signal candidate_plan release_wait fetch_pinned deb_smoke_offline)
 set(TNFS_E2E_TESTS
     car_lamps_by_mask_game    editor_headless_track_a
     editor_headless_track_b editor_headless_track_c editor_headless_track_d editor_headless_track_e
