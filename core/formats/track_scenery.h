@@ -47,6 +47,11 @@ int track_scenery_holds(const Tri *t, const TrackSceneryItem *item);
 int track_scenery_place(uint8_t *tri, size_t size, const TrackSceneryItem *items, int count, const TrackSceneryPicture *pictures, int picture_count,
                         ExchangeError *err);
 
+/* Orders `items` so that track_scenery_place writes the ones of a node with the farther from the road later, which the race paints first: a model is
+ * painted whole, so what stands behind must not come after what is in front of it. aside[i] is item i's distance from the road (HUGE_VAL: a
+ * backdrop, behind everything on its node); both are reordered. */
+void track_scenery_farther_first(TrackSceneryItem *items, double *aside, int count);
+
 /* Files `item` under `node` or one before it: the last behind the whole of it, where it stands and faces unchanged. `corners` are its mesh's, metres from
  * the node it is given at, in the road file's axes. The race draws a node's objects before the ground nearer than the node, which would paint over
  * what reaches behind it.
