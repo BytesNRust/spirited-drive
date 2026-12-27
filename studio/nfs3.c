@@ -528,7 +528,7 @@ static int apply_sounds(const char *path, const char *piece, const char *code, E
  * that come with police equipment */
 static int mark_police(const char *piece, const char *code, ExchangeError *err)
 {
-    static const char *const EQUIPPED[] = { "LCOP", "PELN", "VCOP", "PBMW", "PCAM", "PCOR", "PDIA", "PFIR", "PP91" };   /* and High Stakes' Pursuit cars */
+    static const char *const EQUIPPED[] = { "LCOP", "PELN", "VCOP", "PBMW", "PCAM", "PCOR", "PDIA", "PP91" };   /* and High Stakes' Pursuit cars (PFIR is Pontiac's Firebird, a racer) */
     int k = 0, police = other_car(code, &k) && strcmp(OTHERS[k].kind, "police") == 0;
     for (size_t i = 0; !police && i < sizeof EQUIPPED / sizeof EQUIPPED[0]; i++) police = strcasecmp(code, EQUIPPED[i]) == 0;
     return !police || disc_card_set(piece, "police", "yes", err);

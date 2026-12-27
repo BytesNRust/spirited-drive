@@ -27,7 +27,7 @@ done
 for disc in "$work/hs" "$work/hs.iso"; do
     "$studio" nfs3 list "$disc" > "$work/out" 2>&1 || fail "list of $disc failed"
     has "STAK  24 vertices, 20 triangles, 5 parts, 1500 kg, 6 gears"
-    [ "$(sed -n 's/ .*//p' "$work/out" | tr '\n' ' ')" = "P911 PCAM STAK T100 P100 " ] || fail "High Stakes' P911, traffic and police cars are not listed (the helicopter is no car)"
+    [ "$(sed -n 's/ .*//p' "$work/out" | tr '\n' ' ')" = "P911 PCAM PFIR STAK T100 P100 " ] || fail "High Stakes' P911, traffic and police cars are not listed (the helicopter is no car)"
 done
 
 mkdir "$work/empty"
@@ -105,14 +105,14 @@ for line in interior=discard glass=texture; do grep -qx "$line" "$hs/mod.ini" ||
 for mask in glas_mask.png glas_lo_mask.png; do [ -s "$hs/car_masks/NSTAK/$mask" ] || fail "no $mask: the glass would not shine"; done
 ! grep -q '^interior=' "$work/piece-disc/mod.ini" || fail "an NFS III car says what became of its interior"
 # High Stakes' traffic and police cars: named by their folders; P911 is a car of its own
-for c in T100 P100 P911 PCAM; do
+for c in T100 P100 P911 PCAM PFIR; do
     "$studio" nfs3 import "$work/hs" $c "$work/hs-$c" --data "$original" --port-data "$port" > "$work/out" 2>&1 || fail "High Stakes' $c was not imported"
 done
 grep -qx "name=High Stakes traffic PICKUP" "$work/hs-T100/mod.ini" || fail "the traffic car has no name"
 grep -qx "name=High Stakes police SUV" "$work/hs-P100/mod.ini" || fail "the police car has no name"
 grep -qx "police=yes" "$work/hs-P100/mod.ini" || fail "the police car is not marked"
 grep -qx "police=yes" "$work/hs-PCAM/mod.ini" || fail "High Stakes' Pursuit car is not marked"
-! grep -q '^police=' "$work/hs-T100/mod.ini" "$work/hs-P911/mod.ini" || fail "a car that is not police is marked as police"
+! grep -q '^police=' "$work/hs-T100/mod.ini" "$work/hs-P911/mod.ini" "$work/hs-PFIR/mod.ini" || fail "a car that is not police is marked as police"
 # T100 is listed with its real size, a bus's, and P100 a sedan's: the made-up disc draws the two alike
 half_length() {
     "$studio" unpack "$(find "$work/hs-$1" -name '*.PDN' | head -n 1)" "$work/body-$1" > "$work/out" 2>&1 || fail "$1's PDN does not unpack"
