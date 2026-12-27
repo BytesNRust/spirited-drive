@@ -76,12 +76,15 @@ says which one is in use (docs/settings.md). Without it the game is the standard
     cars=f40,testarossa-koenig,alpine-a110,rx7
     tracks=city,coastal,rusty
     tweaks=coastal-night-light,nicer-smoke
+    tournaments=original.a,midnight-cup,my-cup
 
 * `name`: what the game shows, 1 to 12 printable ASCII characters (not `Customize game`).
 * `cars` and `tracks`, in the menus' order; `tweaks`, the first winning over the ones after it. Ids between commas: a mod's `id`, or
   one of the game's own: the cars `rx7 nsx supra 911 zr1 viper 512tr diablo warrior`, the tracks `city coastal alpine rusty autumn burnt
   vertigo transtropolis vegas` (`rusty` brings Lunar Springs with it; `hidden`, the cut moon track, is kept and never listed). Up to 64
   cars, 32 tracks and 32 tweaks; `original` is no id.
+* `tournaments` (optional): the only tournaments offered, up to 64: a tournament's id, and `original.a`, `original.b` or `original.c`
+  for a class of The Need for Speed's. With nothing after the `=`, none.
 * A piece that is not installed stays in the file and is left out, with a line in the log. An edition that keeps no car or no track
   then, or whose file is missing or damaged, is not used: the standard edition is, and the log says why.
 * The folders the game reads are `--mods DIR`, then the edition's tweaks in their order, then its added cars, then its added tracks.
@@ -93,11 +96,14 @@ Vegas, the Warrior when `cars` lists it, and Lunar Springs when `tracks` lists `
 Customize Spirited Drive shows the rows it decides dimmed, with the reason. The codes that unlock (SKCART, EARALLYE, CASINOVILLE, CONCEPTCAR,
 ROCKYROAD) do nothing in it; NITRO, EXPLODE and TURBO work as always.
 
-* Tournament needs the stock cars and tracks: an edition whose `cars` and `tracks` are the eight race cars and the eight tracks (in any
+* Without a `tournaments` line, Tournament needs the stock cars and tracks: an edition whose `cars` and `tracks` are the eight race cars and the eight tracks (in any
   order, the Warrior, `vegas` and `hidden` allowed too) has the tournament; any other, and Control Central's race type arrows pass it.
+* With a `tournaments` line, Control Central's Tournament has those alone. The original's classes are offered only when `cars` and
+  `tracks` are the stock ones; another tournament whenever the edition has every track it runs and a car it takes, stock or not (one
+  under way with its car kept needs that car). With none to offer, the race type arrows pass Tournament. Progress is kept either way.
 * Multiplayer needs the standard edition: in an edition Game Mode shows it dimmed, and choosing it says so. A start screen set to Multiplayer
   opens Game Mode instead.
-* A saved game is a tournament: in an edition without the tournament, Load Game says so and loads nothing.
+* A saved game is the original's tournament: in an edition that offers no class of it, Load Game says so and loads nothing.
 
 Game Mode's selector changes the edition at once, with no restart: the mod folders in effect, Control Central's cars, tracks and unlocks,
 and Customize Spirited Drive's rows are the new edition's from the next screen on, and nothing typed or kept in the edition before (a cheat code, a

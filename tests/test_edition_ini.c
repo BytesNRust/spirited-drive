@@ -130,6 +130,32 @@ static void test_names_and_ids(void)
     CHECK_EQ_INT(edition_id_ok("con"), 0);
 }
 
+/* BYTES-486: the edition's tournaments. No key is one thing (today's rule), a key with nothing in it another (none) */
+static void test_tournaments(void)
+{
+    Edition e, back;
+    char why[160] = "", text[EDITION_MAX_SIZE];
+    CHECK_EQ_INT(parse("name=A\n", &e, why, sizeof why), 1);
+    CHECK_EQ_INT(e.has_tournaments, 0);
+    CHECK_EQ_INT(parse("name=A\ntournaments=\n", &e, why, sizeof why), 1);
+    CHECK_EQ_INT(e.has_tournaments, 1);
+    CHECK_EQ_INT(e.tournaments, 0);
+    CHECK(edition_format(&e, text, sizeof text) > 0 && strcmp(text, "name=A\ntournaments=\n") == 0);
+    CHECK_EQ_INT(parse("name=A\ntournaments=original.a,original.c,midnight-cup,my-cup\n", &e, why, sizeof why), 1);
+    CHECK_EQ_INT(e.has_tournaments, 1);
+    CHECK_EQ_INT(e.tournaments, 4);
+    CHECK(strcmp(e.tournament[0], "original.a") == 0 && strcmp(e.tournament[1], "original.c") == 0 && strcmp(e.tournament[3], "my-cup") == 0);
+    const int n = edition_format(&e, text, sizeof text);
+    CHECK(n > 0 && strcmp(text, "name=A\ntournaments=original.a,original.c,midnight-cup,my-cup\n") == 0);
+    CHECK_EQ_INT(edition_parse((const uint8_t *)text, (size_t)n, &back, why, sizeof why), 1);
+    CHECK(memcmp(&e, &back, sizeof e) == 0);
+    refused("name=A\ntournaments=original\n", "tournaments");
+    refused("name=A\ntournaments=original.d\n", "tournaments");
+    refused("name=A\ncars=original.a\n", "cars");
+    refused("name=A\ntournaments=a,a\n", "twice");
+    refused("name=A\ntournaments=\ntournaments=\n", "twice");
+}
+
 /* an edition file saved with a UTF-8 byte order mark keeps its first key; UTF-16 is refused with the way out */
 static void test_bom_and_utf16(void)
 {
@@ -149,5 +175,6 @@ int main(void)
     test_keeps_a_missing_piece();
     test_refuses_with_a_reason();
     test_names_and_ids();
+    test_tournaments();
     return TEST_REPORT();
 }

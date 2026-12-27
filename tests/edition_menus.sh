@@ -9,6 +9,7 @@
 #            lists     Control Central opens on trio's first car, the car arrow walks its three and round, the track arrow its two and round;
 #            live      Game Mode's selector to a, then b, then Restomod '26 with no restart: each mark:edition= before Control Central
 #                      opens on that edition's cars (a's supra 2, b's diablo 7, the standard list's diablo 7);
+#            chosen    a stock edition that names no tournament (tournaments=) steps over Tournament; one that names a class does not;
 #            standard  in the standard edition the car arrow goes on from the diablo to the Warrior (11, which b alone would not), the
 #                      race type arrow does not step over Tournament, and restomod.cfg keeps no edition.
 #   modes  Stock, then Restored (the selector, no restart), with trio in editions/ and Restomod's edition= set: no edition read, Control
@@ -130,6 +131,19 @@ part_menus() {
     segment 4 | values car | tr ' ' '\n' | grep -qx 11 || fail "standard: the car arrow did not go on from the diablo to the Warrior"
     segment 4 | grep -q "^mark:race_type=no_tournament$" && fail "standard: the standard edition stepped over Tournament"
     grep -q "^edition=." "$work/user/restomod.cfg" 2>/dev/null && fail "standard: restomod.cfg keeps an edition: $(cat "$work/user/restomod.cfg")"
+    # BYTES-486: stock content, so only tournaments= decides
+    all='cars=rx7,nsx,supra,911,zr1,viper,512tr,diablo\ntracks=city,coastal,alpine,rusty,autumn,burnt,vertigo,transtropolis\n'
+    for named in "" original.b; do
+        user_in restomod "d=name=D\n${all}tournaments=$named\n"
+        section chosen; add "$to_game_mode,$single,$race_type_right,$race_type_right,1500:MOUSE:10:10"
+        walk "$nomods" || fail "chosen: the walk did not end (tournaments=$named)"
+        stepped=$(segment 1 | grep -c "^mark:race_type=no_tournament$")
+        if [ -z "$named" ]; then
+            [ "$stepped" != 0 ] || fail "chosen: an edition with no tournament did not step over Tournament"
+        else
+            [ "$stepped" = 0 ] || fail "chosen: an edition naming a class stepped over Tournament"
+        fi
+    done
     # a mode file that starts on Multiplayer does not go past an edition either: Game Mode shows, with no name box
     user_in restomod "$trio"
     printf 'start=network\n' >> "$work/user/restomod.cfg"

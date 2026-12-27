@@ -20,6 +20,7 @@
 #include "game/frontend/unlock_level.h"
 #include "game/frontend/variant_rule.h"
 #include "game/frontend/tournament_variants.h"
+#include "game/frontend/tournament_pick.h"
 
 CentralGlobals cg_g = { .was = { CENTRAL_NO_ART, CENTRAL_NO_ART, CENTRAL_NO_ART, CENTRAL_NO_ART, CENTRAL_NO_ART, CENTRAL_NO_ART } };  /* 004bafb4..'s data: no art shown yet */
 
@@ -86,7 +87,8 @@ void cg_unlocks_put(const Unlocks *u)
 Edition cg_edition;   /* port (dep59 step 4): ControlCentralState.edition, read again with the switches (cg_extras_apply) */
 
 /* port (dep59 step 4): 1 when the edition in use closes the tournament (edition_rules.h) */
-static int tournament_closed(void) { return cg_edition.cars > 0 && !edition_gate(&cg_edition).tournament; }
+static int closed_now;   /* asked at every frame of the menus: worked out when the edition is read (it reads the player's files) */
+static int tournament_closed(void) { return closed_now; }
 
 FrontendSession cg_session_of(void)
 {
@@ -188,6 +190,7 @@ void cg_extras_apply(void)
      * that cannot be used) leaves cg_edition with no cars */
     track_pieces_follow();   /* port (dep59 step 5, T7c): the added tracks of the mods in effect, before the edition that lists them is judged and for the arrows (track_list.h) */
     const int own = edition_active(&cg_edition) == 1;
+    closed_now = own && tournament_pick_closed_why(&cg_edition) != NULL;
     static Edition session_edition;   /* the edition the session's typed cheats belong to; zero, the standard one */
     if (memcmp(&cg_edition, &session_edition, sizeof cg_edition) != 0) {   /* another edition: a new session */
         extras_session_restart(&f, &extras_session);

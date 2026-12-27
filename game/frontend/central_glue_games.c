@@ -2,7 +2,7 @@
 #include "game/sys/usage_counts.h"
 #include "game/frontend/central_glue_private.h"
 #include "game/frontend/pad_keyboard_glue.h"
-#include "game/frontend/edition_rules.h"
+#include "game/frontend/tournament_pick.h"
 #include "game/frontend/unlock_level.h"
 #include "game/sys/edition_file.h"
 #include "game/frontend/tournament_variants.h"
@@ -58,7 +58,7 @@ static const char *load_refused(void *ctx)
 {
     (void)ctx;
     Edition e;
-    return edition_gate(edition_in_use(&e)).tournament_why;
+    return tournament_pick_load_why(edition_in_use(&e));
 }
 
 static int32_t game_list(void *ctx, int32_t mode)
