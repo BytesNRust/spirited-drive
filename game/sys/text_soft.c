@@ -40,9 +40,11 @@ int text_soft_item_shadow(const uint8_t *mask, int w, int h, int x, int y)
     for (int j = y - TEXT_SOFT_ITEM_REACH; j <= y - TEXT_SOFT_ITEM_OFFSET + TEXT_SOFT_ITEM_BLUR; j++)
         for (int i = x - TEXT_SOFT_ITEM_REACH; i <= x - TEXT_SOFT_ITEM_OFFSET + TEXT_SOFT_ITEM_BLUR; i++)
             if (i >= 0 && j >= 0 && i < w && j < h) sum += mask[j * w + i];
-    const int soft = (sum + SIDE * SIDE / 2) / (SIDE * SIDE), hard = hard_shadow(mask, w, h, x, y, TEXT_SOFT_ITEM_LEVEL);
-    const int dark = soft > hard ? soft : hard;
-    return dark < TEXT_SOFT_ITEM_LEVEL ? dark : TEXT_SOFT_ITEM_LEVEL;
+    /* the CD's soft one is denser than the blurred coverage of letters as thin as these: 5/4 of it, up to its most */
+    const int blurred = ((sum + SIDE * SIDE / 2) / (SIDE * SIDE) * 5 + 2) / 4;
+    const int soft = blurred < TEXT_SOFT_ITEM_SOFT_LEVEL ? blurred : TEXT_SOFT_ITEM_SOFT_LEVEL;
+    const int hard = hard_shadow(mask, w, h, x, y, TEXT_SOFT_ITEM_HARD_LEVEL);
+    return hard + soft - (hard * soft + 7) / 15;   /* one over the other */
 }
 
 int text_soft_title_shadow(const uint8_t *mask, int w, int h, int x, int y)

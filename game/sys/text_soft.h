@@ -14,7 +14,9 @@ enum {
     TEXT_SOFT_ITEM_BLUR = 3,      /* ... and blurred this far round (both fitted to the CD's Game Mode items) */
     TEXT_SOFT_ITEM_REACH = TEXT_SOFT_ITEM_OFFSET + TEXT_SOFT_ITEM_BLUR,   /* how far past a letter it shows */
     TEXT_SOFT_SHADOW_LEVEL = 12,  /* of 15 from what is under it towards black */
-    TEXT_SOFT_ITEM_LEVEL = 11,    /* the same for a menu item's shadow: a little lighter than the small text's */
+    /* a menu item's two shadows (both fitted to the CD's Options labels), of 15 towards black: the hard one in the
+     * letters' shape, and the most the soft one reaches */
+    TEXT_SOFT_ITEM_HARD_LEVEL = 14, TEXT_SOFT_ITEM_SOFT_LEVEL = 9,
     /* the big titles' shadow (Game Mode's, measured against its background): 1 px down-right about 87% darker, at
      * 2 px about 40% */
     TEXT_SOFT_TITLE_HARD_LEVEL = 13, TEXT_SOFT_TITLE_SOFT_LEVEL = 6,
@@ -46,7 +48,7 @@ int text_soft_edge(const uint8_t *mask, int w, int h, int x, int y);
 /* how dark the shadow is at (x, y), 0..TEXT_SOFT_SHADOW_LEVEL: the letters' coverage pushed down-right, so its
  * outline is anti-aliased like theirs */
 int text_soft_shadow(const uint8_t *mask, int w, int h, int x, int y);
-/* a menu item's: that and the soft one, the darker of the two, 0..TEXT_SOFT_ITEM_LEVEL */
+/* a menu item's: a harder one and the soft one, one over the other, 0..15 */
 int text_soft_item_shadow(const uint8_t *mask, int w, int h, int x, int y);
 /* the same for the big titles (text_draw_mask), as the original screens shadow theirs: nearly black 1 px
  * down-right (TEXT_SOFT_TITLE_HARD_LEVEL of 15), softer at 2 px (TEXT_SOFT_TITLE_SOFT_LEVEL) */
