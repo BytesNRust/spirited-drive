@@ -44,12 +44,12 @@ static void write_file(const char *rel, const char *text)
 static const char CARD[] = "id=carrera-84\nname=911 Carrera 3.2\nversion=0.2\ntype=car\nstem=C84\nshort_name=911 3.2\nyear=1984\npower=231 hp\n"
                            "weight=1160 kg\npaints=Guards Red:c8102e,Black:141414\nauthor=Edgar\n";
 
-/* kit/ in the current layout (car_kit_paths.h): mod.ini, model/near/bank and model/far/bank (PNG files), art-generated/car_masks (flat PNG files), and
+/* kit/ in the current layout (car_kit_paths.h): mod.ini, art-generated/model/near/bank and art-generated/model/far/bank (PNG files), art-generated/car_masks (flat PNG files), and
  * build/piece/SIMDATA/CARFAMS/C84.CFM when `built` */
 static void make_kit(const char *kit, int built)
 {
     char p[256];
-    static const char *const DIRS[] = { "model", "model/near", "model/near/bank", "model/far", "model/far/bank", "art-generated", "art-generated/car_masks", "build", "build/piece",
+    static const char *const DIRS[] = { "art-source", "art-source/mesh", "art-generated", "art-generated/model", "art-generated/model/near", "art-generated/model/near/bank", "art-generated/model/far", "art-generated/model/far/bank", "art-generated/car_masks", "build", "build/piece",
                                         "build/piece/SIMDATA", "build/piece/SIMDATA/CARFAMS" };
     make_dir(kit);
     for (size_t i = 0; i < sizeof DIRS / sizeof DIRS[0]; i++) {
@@ -65,10 +65,10 @@ static void make_kit(const char *kit, int built)
     }
     static const char *const TEX[] = { "0010_rsid.png", "0001_topv.png", "0000__PAL.bin", "entries.tsv", "0003_bott.png" };
     for (size_t i = 0; i < sizeof TEX / sizeof TEX[0]; i++) {
-        snprintf(p, sizeof p, "%s/model/near/bank/%s", kit, TEX[i]), write_file(p, "x");
+        snprintf(p, sizeof p, "%s/art-generated/model/near/bank/%s", kit, TEX[i]), write_file(p, "x");
     }
-    snprintf(p, sizeof p, "%s/model/far/bank/0001_frnt.png", kit), write_file(p, "x");
-    snprintf(p, sizeof p, "%s/model/far/bank/0002_side.png", kit), write_file(p, "x");
+    snprintf(p, sizeof p, "%s/art-generated/model/far/bank/0001_frnt.png", kit), write_file(p, "x");
+    snprintf(p, sizeof p, "%s/art-generated/model/far/bank/0002_side.png", kit), write_file(p, "x");
 }
 
 static int detect(const char *rel, CarProject *c, char *why)
@@ -152,7 +152,7 @@ static void check_exported_original_shape(void)
     write_file("lone/SIMDATA/CARFAMS/C84.CFM", "cfm");
     CHECK_EQ_INT(detect("lone", &c, why), 1);
     CHECK(c.legacy && !c.has_masks_dir && c.mask_count == 0);
-    make_dir("nocfm");   /* a card with no car file and no model/: said in the game's words */
+    make_dir("nocfm");   /* a card with no car file and no meshes: said in the game's words */
     write_file("nocfm/mod.ini", CARD);
     CHECK_EQ_INT(detect("nocfm", &c, why), 0);
     CHECK(strstr(why, "C84.CFM") != NULL && strstr(why, "SIMDATA/CARFAMS") != NULL);
@@ -237,7 +237,7 @@ static void check_long_lists(void)
     char why[400], p[256];
     make_kit("big", 1);
     for (int i = 0; i < CAR_PROJECT_LIST + 6; i++) {
-        snprintf(p, sizeof p, "big/model/near/bank/%04d_t%02d.png", i, i);
+        snprintf(p, sizeof p, "big/art-generated/model/near/bank/%04d_t%02d.png", i, i);
         write_file(p, "x");
     }
     CHECK_EQ_INT(detect("big", &c, why), 1);

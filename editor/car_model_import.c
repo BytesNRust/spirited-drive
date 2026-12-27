@@ -85,7 +85,8 @@ static int put_pdn(const char *from, const char *to, ExchangeError *err)
 /* everything an import replaces, from `from` into `to`; with no `with_pdn` the body's size stays */
 static int put_model(const char *from, const char *to, int with_pdn, ExchangeError *err)
 {
-    return put_folder(from, to, car_kit_path(CAR_KIT_MODEL), err) && put_folder(from, to, car_kit_path(CAR_KIT_GEN_MODEL), err) &&
+    return put_folder(from, to, car_kit_path(CAR_KIT_SRC_TEXTURES), err) && put_folder(from, to, car_kit_path(CAR_KIT_GEN_MODEL), err) &&
+           put_folder(from, to, car_kit_path(CAR_KIT_GEN_PREVIEW), err) &&
            put_folder(from, to, car_kit_path(CAR_KIT_GEN_CAR_MASKS), err) && put_blender(from, to, err) && (!with_pdn || put_pdn(from, to, err));
 }
 

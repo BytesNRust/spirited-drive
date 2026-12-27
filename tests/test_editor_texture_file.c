@@ -1,5 +1,5 @@
 /* «Show texture file» (editor/texture_file.c): the bank PNG of a texture of a car kit, found by its bank's entries.tsv (name_hex, file).
- * The kit's model/near|far/bank (formats/car_kit_paths.h) answers; anything else (no kit, no such
+ * The kit's art-generated/model/near|far/bank (formats/car_kit_paths.h) answers; anything else (no kit, no such
  * texture, a row whose file is missing, a palette) does not, so the button is not shown. Fixtures are made here. */
 #include "texture_file.h"
 #include "test.h"
@@ -50,17 +50,17 @@ int main(void)
                                 "1\t66726e74\tfrnt\t123\t0\t8\t8\t0\t0\t0\t0\t0001_frnt.png\t\t1\n"
                                 "2\t21787878\t_xxx\t123\t0\t8\t8\t0\t0\t0\t0\t0002__xxx.png\t\t2\n", HEAD);
     put("kit/mod.ini", "id=k\n");
-    put("kit/model/near/bank/entries.tsv", rows);
-    put("kit/model/near/bank/0000__PAL.bin", "p");
-    put("kit/model/near/bank/0001_frnt.png", "n");
-    put("kit/model/near/bank/0002__xxx.png", "x");
+    put("kit/art-generated/model/near/bank/entries.tsv", rows);
+    put("kit/art-generated/model/near/bank/0000__PAL.bin", "p");
+    put("kit/art-generated/model/near/bank/0001_frnt.png", "n");
+    put("kit/art-generated/model/near/bank/0002__xxx.png", "x");
     snprintf(rows, sizeof rows, "%s0\t66726e74\tfrnt\t123\t0\t4\t4\t0\t0\t0\t0\t0003_frnt.png\t\t0\n", HEAD);
-    put("kit/model/far/bank/entries.tsv", rows);
-    put("kit/model/far/bank/0003_frnt.png", "f");
+    put("kit/art-generated/model/far/bank/entries.tsv", rows);
+    put("kit/art-generated/model/far/bank/0003_frnt.png", "f");
 
-    CHECK(found("kit", 0, "frnt", "model/near/bank/0001_frnt.png"));
-    CHECK(found("kit", 1, "frnt", "model/far/bank/0003_frnt.png"));
-    CHECK(found("kit", 0, "!xxx", "model/near/bank/0002__xxx.png"));   /* by its name's bytes, not its file-safe label */
+    CHECK(found("kit", 0, "frnt", "art-generated/model/near/bank/0001_frnt.png"));
+    CHECK(found("kit", 1, "frnt", "art-generated/model/far/bank/0003_frnt.png"));
+    CHECK(found("kit", 0, "!xxx", "art-generated/model/near/bank/0002__xxx.png"));   /* by its name's bytes, not its file-safe label */
     CHECK(found("kit", 0, "_xxx", NULL));                               /* the label is not the name */
     CHECK(found("kit", 0, "!PAL", NULL));                               /* a palette is no texture to paint */
     CHECK(found("kit", 0, "side", NULL));                               /* no such texture */
@@ -68,7 +68,7 @@ int main(void)
 
     /* a row whose file is gone */
     snprintf(rows, sizeof rows, "%s0\t73696465\tside\t123\t0\t8\t8\t0\t0\t0\t0\t0000_side.png\t\t0\n", HEAD);
-    put("gone/model/near/bank/entries.tsv", rows);
+    put("gone/art-generated/model/near/bank/entries.tsv", rows);
     CHECK(found("gone", 0, "side", NULL));
 
 

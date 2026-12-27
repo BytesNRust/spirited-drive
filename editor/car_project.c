@@ -103,11 +103,12 @@ static int is_old_kit_card_folder(const char *dir)
     return join(modelo, sizeof modelo, up, "modelo") && is_dir(modelo);
 }
 
-/* 1 when `dir` is a kit's folder: a mod.ini and a model/ */
+/* 1 when `dir` is a kit's folder: a mod.ini and its meshes (or the model/ of the old layouts, which Build says how to bring over) */
 static int is_kit_folder(const char *dir)
 {
     char model[CAR_PROJECT_PATH + 16];
-    return has_card(dir) && join(model, sizeof model, dir, car_kit_path(CAR_KIT_MODEL)) && is_dir(model);
+    return has_card(dir) && ((join(model, sizeof model, dir, car_kit_path(CAR_KIT_SRC_MESH)) && is_dir(model)) ||
+                             (join(model, sizeof model, dir, car_kit_path(CAR_KIT_MODEL)) && is_dir(model)));
 }
 
 /* the value of `key` in an ini text of `len` bytes (the first line "key=value", the value trimmed): 1 with it in `out` */
