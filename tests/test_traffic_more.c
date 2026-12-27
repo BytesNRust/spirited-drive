@@ -105,6 +105,18 @@ static int start_grid(const Tri *tri, const char *simdata, int traffic)
 }
 
 /* the traffic cars on the road within `reach` nodes of the player's */
+/* the most traffic cars on the road at once over the next seconds (the rest are parked) */
+static int most_on_road(void)
+{
+    int most = 0;
+    for (int t = 0; t < SECONDS * RACE_SIM_TICKS_PER_SECOND; t++) {
+        race_sim_tick(&sim, 0);
+        const int on_road = sim.race.traffic_setting - sim.race.ai.traffic_placed;
+        if (on_road > most) most = on_road;
+    }
+    return most;
+}
+
 static int traffic_near(int reach)
 {
     int near = 0;
@@ -177,6 +189,7 @@ static void check_two_players(const Tri *tri, const char *simdata)
     ai_zone_spans(&sim.race);
     CHECK_EQ_INT(sim.race.ai.zones[0], 1);
     CHECK_EQ_INT(sim.race.ai.zones[6], 0);
+    CHECK_EQ_INT(sim.race.ai.params[13], 4);   /* a link race stays at four */
     CHECK_EQ_INT(sim.race.cars[1]->zone, 0);
     CHECK_EQ_INT(sim.race.cars[0]->zone, 1);
     CHECK(ai_in_view_span(&sim.race, 100, 1));
@@ -209,7 +222,9 @@ int main(int argc, char **argv)
         CHECK(sim.race.cars[i] != NULL);
         for (int j = 3; j < i; j++) CHECK(sim.race.models[i] != sim.race.models[j]);
     }
-    for (int t = 0; t < SECONDS * RACE_SIM_TICKS_PER_SECOND; t++) race_sim_tick(&sim, 0);
+    CHECK_EQ_INT(most_on_road(), 8);   /* More: up to eight on the road at once */
+    start(&tri, argv[1], TRAFFIC_ORIGINAL_CARS, 0);
+    CHECK_EQ_INT(most_on_road(), 4);   /* the original's four otherwise */
     check_grid(&tri, argv[1]);
     check_two_players(&tri, argv[1]);
     free(file);
