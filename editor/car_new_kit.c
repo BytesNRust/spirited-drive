@@ -208,6 +208,8 @@ static int donor_look(const char *kit, const char *cd, const char *cars_dir, int
         snprintf(to, sizeof to, "%s/%s", kit, car_kit_path(copy[k].to));
         ok = copy_over(from, to, why, cap);
     }
+    ExchangeError err = { { 0 } };   /* the tweak's masks painted into the textures' PSDs: Build makes the masks from those */
+    if (ok && !car_kit_remake_textures(kit, &err)) return refuse(why, cap, "the retouched masks do not go into the textures", err.message);
     return ok;
 }
 

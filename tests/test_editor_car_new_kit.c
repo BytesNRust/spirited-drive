@@ -3,7 +3,10 @@
 #include "car_new_kit.h"
 #include "card_central.h"
 #include "formats/car_kit_paths.h"
+#include "formats/car_mask_codec.h"
 #include "formats/png.h"
+#include "studio/car_kit.h"
+#include "studio/fsio.h"
 #include "test.h"
 #include "tweak.h"
 
@@ -117,7 +120,7 @@ static void made(const char *cd, const char *port)
     CHECK(file_has_line("cars/test-car/mod.ini", "stem=TESTCAR"));
     CHECK(file_has_line("cars/test-car/mod.ini", "sound_from=viper"));
     CHECK(exists("cars/test-car/specs/specs.tsv") && exists("cars/test-car/specs/pdn.tsv"));   // the Viper's PBS and PDN as the kit lays them out
-    CHECK(exists("cars/test-car/model/near/bank"));
+    CHECK(exists("cars/test-car/art-generated/model/near/bank"));
     CHECK(!exists("cars/test-car.piece") && !exists("cars/test-car.making"));
     CHECK(!car_new_kit(cd, port, cars, "viper", "", "test-car", kit, sizeof kit, why, sizeof why) && strstr(why, "already") != NULL);   // the same id twice
 }
@@ -217,6 +220,25 @@ static void retouched(const char *cd, const char *port)
     CHECK(kit_holds(car_kit_path(CAR_KIT_GEN_CAR_MASKS), "retouched.png", "car mask of the tweak"));
     CHECK(kit_holds(car_kit_path(CAR_KIT_GEN_DASH_MASKS), "retouched.png", "dash mask of the tweak"));
     CHECK(kit_holds(car_kit_path(CAR_KIT_SRC_MASKS), "retouched.psd", "psd of the tweak"));
+
+    /* a mask the tweak made is in the PSD of its texture: Build keeps it */
+    uint8_t all_glass[16 * 16], *png = NULL;
+    size_t png_len = 0;
+    memset(all_glass, CAR_MASK_SHINE, sizeof all_glass);
+    CHECK(car_mask_write_grey(all_glass, 16, 16, &png, &png_len));
+    snprintf(rel, sizeof rel, "tweaks/%s/car_masks/DVIPER/frnt_mask.png", id);
+    char path[900];
+    path_in(path, sizeof path, rel);
+    ExchangeError err = { { 0 } };
+    CHECK(fsio_write_file(path, png, png_len, 1, &err));
+    png_free(png);
+    CHECK(car_new_kit(cd, port, cars, "viper", "", "masked-viper", kit, sizeof kit, why, sizeof why));
+    CHECK(car_kit_build_files(kit, &err));
+    snprintf(path, sizeof path, "%s/%s/frnt_mask.png", kit, car_kit_path(CAR_KIT_GEN_CAR_MASKS));
+    size_t size = 0;
+    uint8_t *built = fsio_read_file(path, &size, &err), classes[16 * 16] = { 0 };
+    CHECK(built != NULL && car_mask_parse(built, size, 16, 16, classes) && memcmp(classes, all_glass, sizeof classes) == 0);
+    free(built);
 }
 
 int main(int argc, char **argv)

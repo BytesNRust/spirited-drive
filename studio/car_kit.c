@@ -409,6 +409,28 @@ int car_kit_apply_textures(const char *kit, ExchangeError *err)
     return ok;
 }
 
+int car_kit_remake_textures(const char *kit, ExchangeError *err)
+{
+    static const CarKitPath BANK[CAR_KIT_LEVELS] = { CAR_KIT_NEAR_BANK, CAR_KIT_FAR_BANK };
+    char dir[PATH_MAX];
+    FileSet masks;
+    fileset_init(&masks);
+    joined(dir, sizeof dir, kit, car_kit_path(CAR_KIT_GEN_CAR_MASKS));
+    int ok = !fsio_exists(dir) || fsio_read_tree(dir, &masks, err);
+    for (int l = 0; ok && l < CAR_KIT_LEVELS; ++l) {
+        uint8_t pal[768];
+        FileSet bank, textures;
+        fileset_init(&bank), fileset_init(&textures);
+        joined(dir, sizeof dir, kit, car_kit_path(BANK[l]));
+        ok = fsio_read_tree(dir, &bank, err) && shpi_flat_palette(&bank, pal, err) && kit_textures_make(&textures, &bank, pal, &masks, MASK_SUFFIX[l], err);
+        snprintf(dir, sizeof dir, "%s/%s/%s", kit, car_kit_path(CAR_KIT_SRC_TEXTURES), LEVEL[l]);
+        ok = ok && fsio_write_tree(dir, &textures, 1, err);
+        fileset_free(&bank), fileset_free(&textures);
+    }
+    fileset_free(&masks);
+    return ok;
+}
+
 /* ---- car build */
 
 /* the kit's sources as car_kit_build reads them */

@@ -38,6 +38,9 @@ int car_kit_cfm_of_dir(const char *kit, uint8_t **cfm, size_t *cfm_len, Exchange
 /* art-generated (banks, masks) brought up to the PSDs of art-source/textures, as a build does first; nothing built */
 int car_kit_apply_textures(const char *kit, ExchangeError *err);
 
+/* art-source/textures made again from the banks and art-generated/car_masks, over the PSDs there: for masks put into a kit that has just been made */
+int car_kit_remake_textures(const char *kit, ExchangeError *err);
+
 /* a new skin of the kit, skins/<name>/: a copy of every texture of the two banks (<tex>.png, <tex>_lo.png the far one's), to paint over. 0 with `err` filled for a
  * name that is none, a skin that is there, or one over the piece's limit. */
 int car_kit_skin_new(const char *kit, const char *name, ExchangeError *err);
