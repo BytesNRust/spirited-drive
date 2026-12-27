@@ -1,6 +1,7 @@
 #include "game/race/car_registry.h"
 #include "game/race/track_traits.h"
 #include "game/race/ai_setup.h"
+#include "game/race/race_sim.h"
 #include "formats/race_stage.h"
 
 #include "game/race/ai_lanes.h"
@@ -26,7 +27,8 @@ enum {
     LANE_ROWS = 4,          /* row 0 zeroed, rows 1..3 i / row (the last 4 words of row 3 run into ai +0x140) */
     START_UNKNOWN_160 = 80000,
     RACER_DECEL = 0x5999,
-    PARAM_COPS_AT = 13      /* zeroed for race type 0 and for type 1 with laps */
+    PARAM_COPS_AT = 13,     /* zeroed for race type 0 and for type 1 with laps */
+    MORE_TRAFFIC_ON_ROAD = 8
 };
 
 enum { PARAMS = 107, TICKS_PER_SECOND = 60, PARAM_SCALED = 18, PARAM_SCALE = 0x471c };
@@ -183,6 +185,8 @@ void ai_race_setup(RaceState *race, int32_t fallback_row)
     ai_default_params(race->ai.params);
     difficulty_apply_params(&race->port_difficulty, race->ai.params);   /* port: Original leaves them */
     race->ai.racer_decel = RACER_DECEL;
+    /* port (More traffic, not in a link race): as many as eight of them on the road at once, not the original's four */
+    if (race->traffic_setting > TRAFFIC_ORIGINAL_CARS && race->humans == 1) race->ai.params[PARAM_COPS_AT] = MORE_TRAFFIC_ON_ROAD;
     if (race->race_type == 0 || (race->race_type == 1 && race->circuit != 0 && !ai_ring_traffic(race) && race->cops < 2)) race->ai.params[PARAM_COPS_AT] = 0;   /* port: the parked traffic and the patrols of a ring wake as a stage's do */
     for (int32_t i = 0; i < race->humans && i < RACE_PLAYERS; i++)
         if (race->cars[i] != NULL) ai_grid_place(race->cars[i], race);
