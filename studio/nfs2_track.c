@@ -159,5 +159,5 @@ int nfs2_track_command(int argc, char **argv, ExchangeError *err)
     char mod[1024];
     if (!track_project_begin(piece, force, mod, sizeof mod, err)) return 0;
     const int imported = nfs2_track_import(disc, atoi(track + 2), donor, data, id, name, mod, force, NULL, err);
-    return track_project_end(imported, mod, 2, donor, piece, force, err);
+    return track_project_end(imported, mod, 2, donor, name != NULL, piece, force, err);
 }

@@ -43,7 +43,7 @@ int nfs_project_import(int game, const char *disc, int number, const char *donor
     if (!track_project_begin(dir, 0, raw, sizeof raw, &err)) return refuse(why, why_cap, err.message, "");
     const int imported = game == NFS_II ? nfs2_track_import(disc, number, donor, cd, NULL, NULL, raw, 0, over, &err)
                                         : nfs3_track_import(disc, number, donor, cd, NULL, NULL, raw, 0, &err);
-    int ok = track_project_end(imported, raw, game, donor, making, 0, &err) || refuse(why, why_cap, err.message, "");
+    int ok = track_project_end(imported, raw, game, donor, 0, making, 0, &err) || refuse(why, why_cap, err.message, "");
     if (ok) ok = rename(making, dir) == 0 || refuse(why, why_cap, "cannot make the project", strerror(errno));
     if (!ok) fsio_remove_tree(making);
     return ok;

@@ -57,8 +57,11 @@ done
 for line in traffic=yes police=yes; do
     grep -qx "$line" "$proj/project.ini" || fail "project.ini lacks $line: $(cat "$proj/project.ini")"
 done
-sed 's/^police=yes$/police=no/; /^traffic=/d' "$proj/project.ini" >"$work/card" && cp "$work/card" "$proj/project.ini"
+sed 's/^police=yes$/police=no/; /^traffic=/d; s/^name=.*/name=Renamed loop/; s/^description=.*/description=My words/; s/^author=.*/author=Me/; s/^laps=.*/laps=short/' "$proj/project.ini" >"$work/card" && cp "$work/card" "$proj/project.ini"
 "$studio" nfs2 track "$disc" tr02 "$proj" --data "$orig" --id my-loop --force >"$work/log" 2>&1 || fail "--force over an edited project: $(cat "$work/log")"
+for line in "name=Renamed loop" "description=My words" author=Me laps=short; do
+    grep -qx "$line" "$proj/project.ini" || fail "the re-import lost $line: $(cat "$proj/project.ini")"
+done
 [ "$(grep '^police=' "$proj/project.ini")" = police=no ] || fail "the edited police line was not kept: $(cat "$proj/project.ini")"
 [ "$(grep '^traffic=' "$proj/project.ini")" = traffic=yes ] || fail "the missing traffic line was not added: $(cat "$proj/project.ini")"
 

@@ -18,7 +18,7 @@ int track_card_picture(const Tri *tri, FileSet *set);
 int track_project_begin(const char *project, int force, char *mod, size_t cap, ExchangeError *err);
 
 /* After it: with `imported`, writes the mod at `mod` as the project at `project` (`game` 2 or 3, the disc's; `donor` the CD track it was made over).
- * Removes `mod` either way. 0 when `imported` is 0 (`err` kept) or the project cannot be written. */
-int track_project_end(int imported, const char *mod, int game, const char *donor, const char *project, int force, ExchangeError *err);
+ * A project written over keeps its lines but for what the import decides (and its name, unless `named`). Removes `mod` either way. 0 when `imported` is 0 (`err` kept) or the project cannot be written. */
+int track_project_end(int imported, const char *mod, int game, const char *donor, int named, const char *project, int force, ExchangeError *err);
 
 #endif

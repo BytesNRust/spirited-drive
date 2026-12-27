@@ -93,27 +93,48 @@ static int ini_line(const char *text, size_t size, const char *key, char *value,
     return 0;
 }
 
-/* the traffic and police lines: what the project being written over says (`old`), else the card's */
-static void race_lines(const ModInfo *info, const uint8_t *old, size_t old_size, char *out, size_t cap)
+/* A project written over (`old` its project.ini) keeps what its user wrote: every line of `old` stays, but for the keys the import itself decides
+ * (and the name, when `named`), which take `ini`'s; the keys `old` lacks are added. 0 when it does not fit. */
+static int keep_lines(const char *old, size_t old_size, const char *ini, int named, char *out, size_t cap)
 {
-    const struct { const char *key, *card; } LINES[] = { { "traffic", info->traffic }, { "police", info->police }, { "police_car", info->police_car } };
+    static const char *const OWN[] = { "source", "base", "id", "stem", "kind", "segments", "clamped", "ring_gap_m", "name" };
+    const size_t own = sizeof OWN / sizeof OWN[0] - (named ? 0 : 1), ini_size = strlen(ini);
     size_t n = 0;
-    out[0] = '\0';
-    for (size_t i = 0; i < sizeof LINES / sizeof LINES[0] && n < cap; ++i) {
-        char kept[MOD_INI_POLICE_MAX + 1];
-        const char *value = old != NULL && ini_line((const char *)old, old_size, LINES[i].key, kept, sizeof kept) ? kept : LINES[i].card;
-        if (value[0] != '\0') n += (size_t)snprintf(out + n, cap - n, "%s=%s\n", LINES[i].key, value);
+    for (int pass = 0; pass < 2; ++pass) {
+        const char *text = pass == 0 ? old : ini;
+        const size_t size = pass == 0 ? old_size : ini_size;
+        for (size_t at = 0; at < size;) {
+            const char *end = memchr(text + at, '\n', size - at);
+            const size_t len = end != NULL ? (size_t)(end - (text + at)) : size - at;
+            const char *equals = memchr(text + at, '=', len);
+            char key[32], value[512];
+            const size_t k = equals != NULL ? (size_t)(equals - (text + at)) : 0;
+            snprintf(key, sizeof key, "%.*s", (int)k, text + at);
+            const char *line = text + at;
+            int take = 1, replaced = 0;
+            if (pass == 1) take = k > 0 && !ini_line(old, old_size, key, value, sizeof value);
+            else
+                for (size_t i = 0; i < own; ++i)
+                    if (strcmp(key, OWN[i]) == 0 && ini_line(ini, ini_size, key, value, sizeof value)) replaced = 1;
+            if (take) {
+                const int wrote = replaced ? snprintf(out + n, cap - n, "%s=%s\n", key, value) : snprintf(out + n, cap - n, "%.*s\n", (int)len, line);
+                if (wrote < 0 || (size_t)wrote >= cap - n) return 0;
+                n += (size_t)wrote;
+            }
+            at += len + 1;
+        }
     }
+    return 1;
 }
 
 /* project.ini and piece/ of the mod `piece` into `out`; `old` is the project.ini being written over, or NULL */
-static int lay_out(FileSet *piece, int game, const char *donor, const uint8_t *old, size_t old_size, FileSet *out, ExchangeError *err)
+static int lay_out(FileSet *piece, int game, const char *donor, int named, const uint8_t *old, size_t old_size, FileSet *out, ExchangeError *err)
 {
     const SetFile *card = fileset_find(piece, "mod.ini");
     ModInfo info;
     char why[256] = "it has no mod.ini";
     if (card == NULL || !mod_ini_parse(card->data, card->size, &info, why, sizeof why)) return exchange_fail(err, "the converted track is not good: %s", why), 0;
-    char name[64], ini[2048], races[MOD_INI_POLICE_MAX + 64];
+    char name[64], ini[2048], kept[8192], races[MOD_INI_POLICE_MAX + 64];
     Tri tri;
     snprintf(name, sizeof name, "SIMDATA/MISC/%s1.TRI", info.stem);
     const SetFile *road = fileset_find(piece, name);
@@ -121,18 +142,22 @@ static int lay_out(FileSet *piece, int game, const char *donor, const uint8_t *o
     if (!track_card_picture(&tri, piece)) return exchange_fail(err, "cannot draw the card picture"), 0;
     char base[4];
     snprintf(base, sizeof base, "%.*s", strncmp(donor, "TR", 2) == 0 ? 3 : 2, donor);   /* what the zip's patches start from (provenance.h) */
-    race_lines(&info, old, old_size, races, sizeof races);
+    snprintf(races, sizeof races, "%s%s%s%s%s%s%s%s%s", info.traffic[0] != '\0' ? "traffic=" : "", info.traffic, info.traffic[0] != '\0' ? "\n" : "",
+             info.police[0] != '\0' ? "police=" : "", info.police, info.police[0] != '\0' ? "\n" : "",
+             info.police_car[0] != '\0' ? "police_car=" : "", info.police_car, info.police_car[0] != '\0' ? "\n" : "");
     const int len = snprintf(ini, sizeof ini,
                              "source=nfs%d\nbase=%s\nid=%s\nname=%s\nauthor=\ndescription=\nstem=%s\nkind=circuit\nsegments=1\nlaps=long\ntimes=day\nclamped=0\nring_gap_m=0\n"
                              "%s%s%s%s%s%s%s",
                              game, base, info.id, info.name, info.stem, info.road[0] != '\0' ? "road=" : "", info.road, info.road[0] != '\0' ? "\n" : "",
                              info.edge[0] != '\0' ? "edge=" : "", info.edge, info.edge[0] != '\0' ? "\n" : "", races);
-    if (len <= 0 || len >= (int)sizeof ini || !fileset_add(out, "project.ini", (const uint8_t *)ini, (size_t)len) || !fileset_move_prefixed(out, piece, "piece/"))
+    const char *text = ini;
+    if (len > 0 && len < (int)sizeof ini && old != NULL) text = keep_lines((const char *)old, old_size, ini, named, kept, sizeof kept) ? kept : NULL;
+    if (len <= 0 || len >= (int)sizeof ini || text == NULL || !fileset_add(out, "project.ini", (const uint8_t *)text, strlen(text)) || !fileset_move_prefixed(out, piece, "piece/"))
         return exchange_fail(err, "cannot lay the project out"), 0;
     return 1;
 }
 
-int track_project_end(int imported, const char *mod, int game, const char *donor, const char *project, int force, ExchangeError *err)
+int track_project_end(int imported, const char *mod, int game, const char *donor, int named, const char *project, int force, ExchangeError *err)
 {
     FileSet piece, out;
     fileset_init(&piece);
@@ -142,7 +167,7 @@ int track_project_end(int imported, const char *mod, int game, const char *donor
     uint8_t *old = NULL;
     ExchangeError none = { { 0 } };   /* no project there yet */
     if (force && snprintf(path, sizeof path, "%s/project.ini", project) < (int)sizeof path) old = fsio_read_file(path, &old_size, &none);
-    const int ok = imported && fsio_read_tree(mod, &piece, err) && lay_out(&piece, game, donor, old, old_size, &out, err) && fsio_write_tree(project, &out, force, err);
+    const int ok = imported && fsio_read_tree(mod, &piece, err) && lay_out(&piece, game, donor, named, old, old_size, &out, err) && fsio_write_tree(project, &out, force, err);
     free(old);
     if (ok) printf("project %s: open its workspace in Studio to build its zip\n", project);
     fileset_free(&piece);
