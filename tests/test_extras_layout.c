@@ -36,7 +36,7 @@ static void test_a_screen_has_its_subtitle_and_rows(void)
 /* the rows are one pitch apart on a sub-screen, in the table's order, from the same top on every screen */
 static void test_the_rows_sit_one_pitch_apart(void)
 {
-    const char *const FIRST[EXTRAS_SCREENS] = { "Explode mode", "Warrior Rival Car", "Speed units", "Bumper view mirror", "Start Screen" };
+    const char *const FIRST[EXTRAS_SCREENS] = { "Explode mode", "Warrior Rival Car", "Speed units", "Mirrors", "Start Screen" };
     for (int screen = 0; screen < EXTRAS_SCREENS; screen++) {
         Rig r;
         int keys[48];
