@@ -27,6 +27,9 @@ typedef struct {
 int car_texture_from_png(const uint8_t *png, size_t len, const uint8_t pal[SHPI_PALETTE_BYTES], uint8_t pal_type,
                          uint8_t **pixels, uint16_t *width, uint16_t *height, CarTextureStats *stats, ExchangeError *err);
 
+/* the nearest of the bank's own colours 0x00..0xF9 of `rgb` (8 bits), the lowest index of equals */
+uint8_t car_texture_nearest(const uint8_t rgb[SHPI_PALETTE_BYTES], int r, int g, int b);
+
 /* `name` (any text) as a 4-byte entry name not in `taken`: its first 4 characters, those not a letter, digit, '_' or '-' made '_',
  * padded with '_', never '!' first (the bank's own entries); a name taken ends in a number instead. The same inputs, the same
  * name. */

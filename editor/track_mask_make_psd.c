@@ -1,5 +1,7 @@
 /* See track_mask_make_psd.h. */
 #include "track_mask_make_psd.h"
+
+#include "formats/psd_write.h"
 #include "track_masks.h"
 
 #include <errno.h>
@@ -21,97 +23,11 @@ __attribute__((format(printf, 3, 4))) static int say(char *why, size_t cap, cons
     return 0;
 }
 
-static void put16(uint8_t **p, unsigned v)
-{
-    *(*p)++ = (uint8_t)(v >> 8);
-    *(*p)++ = (uint8_t)v;
-}
-
-static void put32(uint8_t **p, uint32_t v)
-{
-    put16(p, v >> 16);
-    put16(p, v & 0xffffu);
-}
-
-static void put_bytes(uint8_t **p, const void *src, size_t n)
-{
-    memcpy(*p, src, n);
-    *p += n;
-}
-
-/* one layer record: the whole canvas, `channels` channels (ids in `ids`), a Pascal name padded to four, and, locked, the 'lspf' protection block */
-static void layer_record(uint8_t **p, const char *name, int w, int h, int opacity, int lock, const int *ids, int channels)
-{
-    put32(p, 0), put32(p, 0), put32(p, (uint32_t)h), put32(p, (uint32_t)w);
-    put16(p, (unsigned)channels);
-    for (int i = 0; i < channels; ++i) put16(p, (unsigned)ids[i] & 0xffffu), put32(p, 2u + (uint32_t)w * (uint32_t)h);   /* the compression word, then raw rows */
-    put_bytes(p, "8BIMnorm", 8);
-    *(*p)++ = (uint8_t)opacity, *(*p)++ = 0, *(*p)++ = 0, *(*p)++ = 0;   /* opacity, clipping, flags, filler */
-    const size_t n = strlen(name), padded = (1 + n + 3) / 4 * 4;
-    put32(p, 4 + 4 + (uint32_t)padded + (lock ? 16u : 0u));   /* the extra data: no layer mask, no blending ranges, the name, the lock */
-    put32(p, 0), put32(p, 0);
-    *(*p)++ = (uint8_t)n;
-    put_bytes(p, name, n);
-    for (size_t i = 1 + n; i < padded; ++i) *(*p)++ = 0;
-    if (lock) put_bytes(p, "8BIMlspf", 8), put32(p, 4), put32(p, 0x80000000u);
-}
-
-static void plane(uint8_t **p, size_t pixels, int value)   /* raw channel data: the compression word 0, then the plane */
-{
-    put16(p, 0);
-    memset(*p, value, pixels);
-    *p += pixels;
-}
-
 uint8_t *track_mask_psd_layers(const char *base, const uint8_t *rgba, const uint8_t *mask, int w, int h, size_t *len)
 {
-    if (rgba == NULL || w < 1 || h < 1 || w > MP_MAX_SIDE || h > MP_MAX_SIDE) return NULL;
-    const size_t px = (size_t)w * (size_t)h, chan = 2 + px;
-    static const int tex_ids[3] = { 0, 1, 2 }, mask_ids[4] = { -1, 0, 1, 2 };   /* the mask's alpha first, as Photoshop writes it */
-    const size_t records = 2 * (16 + 2 + 3 * 6 + 12 + 4 + 4 + 4 + 8 + 8 + 4) + 64;   /* an upper bound: the records are well under it */
-    const size_t info = 2 + records + 3 * chan + 4 * chan + 1;
-    const size_t total = 26 + 4 + 4 + 4 + info + 4 + 2 + 3 * px + 64;
-    uint8_t *out = malloc(total), *p = out;
-    if (out == NULL) return NULL;
-    put_bytes(&p, "8BPS", 4), put16(&p, 1);
-    memset(p, 0, 6), p += 6;
-    put16(&p, 3), put32(&p, (uint32_t)h), put32(&p, (uint32_t)w), put16(&p, 8), put16(&p, 3);   /* 3 channels, 8 bits, RGB */
-    put32(&p, 0), put32(&p, 0);   /* no colour mode data, no image resources */
-    uint8_t *section_len = p;
-    p += 4;
-    uint8_t *info_len = p;
-    p += 4;
-    uint8_t *info_start = p;
-    put16(&p, 2);
-    layer_record(&p, base, w, h, 255, 1, tex_ids, 3);
-    layer_record(&p, "mask", w, h, MP_MASK_OPACITY, 0, mask_ids, 4);
-    for (int c = 0; c < 3; ++c) {   /* the texture's planes */
-        put16(&p, 0);
-        for (size_t i = 0; i < px; ++i) *p++ = rgba[4 * i + (size_t)c];
-    }
-    if (mask == NULL) {   /* the mask: alpha 0 everywhere (nothing painted), its colour planes white as the Python writer has them */
-        plane(&p, px, 0);
-        plane(&p, px, 255), plane(&p, px, 255), plane(&p, px, 255);
-    } else {
-        for (int k = 0; k < 4; ++k) {   /* in the records' order: alpha, red, green, blue */
-            put16(&p, 0);
-            for (size_t i = 0; i < px; ++i) *p++ = mask[4 * i + (size_t)((k + 3) % 4)];
-        }
-    }
-    if ((size_t)(p - info_start) % 2 != 0) *p++ = 0;
-    uint8_t *q = info_len;
-    put32(&q, (uint32_t)(p - info_start));
-    put32(&p, 0);   /* no global layer mask */
-    q = section_len;
-    put32(&q, (uint32_t)(p - info_start) + 4);   /* the layer info's length word, its bytes and the global mask word */
-    put16(&p, 0);   /* the merged image, raw: the base layer, with a painted mask over it at its opacity */
-    for (int c = 0; c < 3; ++c)
-        for (size_t i = 0; i < px; ++i) {
-            const unsigned a = mask != NULL ? mask[4 * i + 3] * (unsigned)MP_MASK_OPACITY / 255u : 0u;
-            *p++ = (uint8_t)((rgba[4 * i + (size_t)c] * (255u - a) + (a ? mask[4 * i + (size_t)c] * a : 0u)) / 255u);
-        }
-    *len = (size_t)(p - out);
-    return out;
+    if (rgba == NULL || w > MP_MAX_SIDE || h > MP_MAX_SIDE) return NULL;
+    const PsdOutLayer layers[2] = { { base, rgba, 0, 255, 1 }, { "mask", mask, 1, MP_MASK_OPACITY, 0 } };
+    return psd_write(layers, 2, w, h, len);
 }
 
 uint8_t *track_mask_psd_bytes(const uint8_t *rgba, int w, int h, size_t *len)

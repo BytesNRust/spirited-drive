@@ -67,7 +67,9 @@ static void fx_channel(FxBuf *out, const FxLayer *l, int c)
 }
 
 /* a PSD of `count` layers (the bottom first) on a width x height canvas; `depth`, `mode` and `version` are the header's (8, 3, 1 for a good file) */
-static FxBuf fx_psd(int width, int height, const FxLayer *layers, int count, int depth, int mode, int version)
+/* `flags` (NULL: none) marks layers as a paint program does: FX_HIDDEN the eye off, FX_MASKED a layer mask on it */
+enum { FX_HIDDEN = 1, FX_MASKED = 2 };
+static FxBuf fx_psd_flagged(int width, int height, const FxLayer *layers, int count, int depth, int mode, int version, const int *flags)
 {
     FxBuf b = { 0 };
     fx_put(&b, "8BPS", 4); fx_u16(&b, (unsigned)version);
@@ -89,12 +91,17 @@ static FxBuf fx_psd(int width, int height, const FxLayer *layers, int count, int
             fx_channel(&data[i], l, c == 3 ? 3 : c);
             fx_u16(&b, c == 3 ? 0xFFFF : (unsigned)c); fx_u32(&b, (uint32_t)(data[i].n - before));
         }
-        fx_put(&b, "8BIM", 4); fx_put(&b, "norm", 4); fx_u8(&b, 255); fx_u8(&b, 0); fx_u8(&b, 0); fx_u8(&b, 0);
+        fx_put(&b, "8BIM", 4); fx_put(&b, "norm", 4); fx_u8(&b, 255); fx_u8(&b, 0); fx_u8(&b, flags != NULL && (flags[i] & FX_HIDDEN) != 0 ? 2u : 0u); fx_u8(&b, 0);
         FxBuf extra = { 0 };
-        fx_u32(&extra, 0); fx_u32(&extra, 0);
+        if (flags != NULL && (flags[i] & FX_MASKED) != 0) {   /* a layer mask of 20 bytes: its rectangle, default colour, flags, padding */
+            fx_u32(&extra, 20);
+            for (int k = 0; k < 20; ++k) fx_u8(&extra, 0);
+        } else fx_u32(&extra, 0);
+        const size_t mask_end = extra.n;
+        fx_u32(&extra, 0);
         const size_t name_len = strlen(l->name);
         fx_u8(&extra, (unsigned)name_len); fx_put(&extra, l->name, name_len);
-        while ((extra.n - 8) % 4 != 0) fx_u8(&extra, 0);
+        while ((extra.n - mask_end - 4) % 4 != 0) fx_u8(&extra, 0);
         if (l->kind != 0) { fx_put(&extra, "8BIMlsct", 8); fx_u32(&extra, 4); fx_u32(&extra, (uint32_t)l->kind); }
         if (l->uname != NULL) {
             const size_t n = strlen(l->uname);
@@ -110,6 +117,11 @@ static FxBuf fx_psd(int width, int height, const FxLayer *layers, int count, int
     fx_u32(&b, 0);   /* the global layer mask info */
     fx_patch32(&b, section, (uint32_t)(b.n - section - 4));
     return b;
+}
+
+static FxBuf fx_psd(int width, int height, const FxLayer *layers, int count, int depth, int mode, int version)
+{
+    return fx_psd_flagged(width, height, layers, count, depth, mode, version, NULL);
 }
 
 #endif

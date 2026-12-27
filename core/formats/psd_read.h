@@ -18,6 +18,8 @@ enum { PSD_LAYER_NORMAL = 0, PSD_LAYER_OPEN_FOLDER = 1, PSD_LAYER_CLOSED_FOLDER 
 typedef struct {
     char *name;       /* UTF-8, as the file has it (not trimmed) */
     int kind;         /* PSD_LAYER_* */
+    int hidden;       /* 1: its eye is off (a paint program's; the pixels are read all the same) */
+    int masked;       /* 1: it has a layer mask, which is not applied */
     int left, top, right, bottom;   /* the layer's own bounds on the canvas; they may lie outside it */
     uint8_t *rgba;    /* (right - left) x (bottom - top) pixels, straight alpha (255 when the layer has no alpha channel); NULL when not wanted or empty */
 } PsdLayer;
