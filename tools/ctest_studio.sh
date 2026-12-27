@@ -3,6 +3,7 @@
 # Runs a CI ctest command with the Studio's tests (label studio, CMakeLists.txt) apart. STUDIO_WARN=true (a Candidate, or a run by hand that asks for it): the command runs
 # without them, then on them alone; a red one of the Studio's only warns, because the downloads never contain Studio. Anything else (a pull request): the command runs as given.
 # The failed-test log left behind is the first run's, so the caller's retry (tools/ctest_retry_once.sh) and notes read the tests that block.
+# A caller's -I selection counts among the tests left after -LE, so a shard's numbers move with the filter; all shards together still run every test.
 # usage: ctest_studio.sh CTEST_COMMAND... --test-dir DIR ... -LE '^signal$' ...
 set -u
 [ "${STUDIO_WARN:-}" = true ] || exec "$@"
