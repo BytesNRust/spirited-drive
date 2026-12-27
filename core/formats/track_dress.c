@@ -4,6 +4,7 @@
 
 #include <limits.h>
 #include <math.h>
+#include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 
@@ -420,4 +421,49 @@ void track_dress_leave_fences(uint8_t *tri_data, size_t size)
             uint8_t *slot = terrain + (size_t)s * TRI_SEGMENT_SIZE + SEGMENT_TEXTURES + k;
             if (*slot >= FENCE_SLOTS_FROM) *slot = (uint8_t)(*slot + FENCE_SLOTS);
         }
+}
+
+/* node `n`'s `paint` line into `line`; 0 when the TRI cannot be read, else its length (nothing when no point of the row is shaded) */
+static int paint_line(const Tri *t, uint32_t n, int (*light)(void *, double, double, double), void *context, char *line, size_t cap, int *length)
+{
+    TriSegment seg;
+    TriNode node;
+    if (tri_segment(t, n / TRI_NODES_PER_SEGMENT, &seg) != TRI_OK || tri_node(t, n, &node) != TRI_OK) return 0;
+    const TriRow *const row = &seg.rows[n % TRI_NODES_PER_SEGMENT];
+    At point[11] = { step((At){ node.position.x / 65536.0, node.position.y / 65536.0, node.position.z / 65536.0 }, row->middle) };
+    for (int i = 0; i < 5; ++i) point[1 + i] = step(point[i ? i : 0], row->right[i]), point[6 + i] = step(point[i ? 5 + i : 0], row->left[i]);
+    int offset[11], shaded = 0;
+    for (int p = 0; p < 11; ++p) {
+        const int value = light(context, point[p].x, point[p].z, point[p].y);
+        offset[p] = value < 0 ? 0 : value - 255;
+        shaded |= offset[p] != 0;
+    }
+    *length = shaded ? snprintf(line, cap, "paint %u", (unsigned)n) : 0;
+    for (int p = 0; shaded && p < 11; ++p) *length += snprintf(line + *length, cap - (size_t)*length, " %d", offset[p]);
+    if (shaded) *length += snprintf(line + *length, cap - (size_t)*length, "\n");
+    return 1;
+}
+
+char *track_dress_light(const uint8_t *tri, size_t size, const char *stem, int (*light)(void *context, double x, double z, double near_y), void *context)
+{
+    enum { LINE = 96 };
+    Tri t;
+    if (tri_open(&t, tri, size) != TRI_OK) return NULL;
+    const uint32_t nodes = (uint32_t)t.segment_count * TRI_NODES_PER_SEGMENT;
+    char *const paint = malloc((size_t)nodes * LINE + 1);
+    size_t painted = 0;
+    int ok = paint != NULL;
+    for (uint32_t n = 0; ok && n < nodes; ++n) {
+        int length = 0;
+        ok = paint_line(&t, n, light, context, paint + painted, LINE, &length);
+        painted += (size_t)length;
+    }
+    const size_t cap = 3 * (painted + 16) + 32;
+    char *const text = ok && painted > 0 ? malloc(cap) : NULL;
+    if (text != NULL) {
+        paint[painted] = '\0';
+        snprintf(text, cap, "track %s\ntime A\n%stime B\n%stime C\n%s", stem, paint, paint, paint);
+    }
+    free(paint);
+    return text;
 }

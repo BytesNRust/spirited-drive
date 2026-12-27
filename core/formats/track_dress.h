@@ -64,4 +64,9 @@ int track_dress(uint8_t *tri, size_t size, const TrackDressGround *ground, int m
 /* for a track with fences and more ground than 30 slots: the ground's slots 30 on move past the fences' (30..35) */
 void track_dress_leave_fences(uint8_t *tri, size_t size);
 
+/* The light file of a made track (game/race/track_light_track.h) from a disc's baked light: for each node a `paint` line darkening each point of its row by what
+ * `light` says there (0..255, 255 as the picture is; -1 no ground), for dawn, day and dusk (the night keeps ours). `stem`: the track's. Malloc'd text, NULL when
+ * the TRI cannot be read, memory runs out or nothing is shaded. */
+char *track_dress_light(const uint8_t *tri, size_t size, const char *stem, int (*light)(void *context, double x, double z, double near_y), void *context);
+
 #endif

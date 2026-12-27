@@ -27,7 +27,11 @@ static void block_data(File *f, int b)
     put_u32(f, VERTICES);
     zeros(f, 5 * 4);
     for (int k = 0; k < VERTICES; ++k) put_float(f, (float)(100 * b + k)), put_float(f, (float)(10 + k)), put_float(f, (float)(20 * k));
-    zeros(f, VERTICES * 4 + 0x12C * 4);
+    for (int k = 0; k < VERTICES; ++k) {    /* each vertex's baked light, blue green red alpha: vertex 0 red only, the rest grey */
+        const unsigned grey = k == 0 ? 0 : 100u + 10u * (unsigned)k;
+        put_u8(f, grey), put_u8(f, grey), put_u8(f, k == 0 ? 100 : grey), put_u8(f, 255);
+    }
+    zeros(f, 0x12C * 4);
     const uint32_t counts[8] = {0, 2, 3, 1, 1, 1, 1, 1};    /* start, positions, polygons, road, xobj, polyobj, sound, light */
     for (int i = 0; i < 8; ++i) put_u32(f, counts[i]);
     zeros(f, 2 * 8);
@@ -122,6 +126,8 @@ int main(void)
         const Nfs3Texture *t = &frd.textures[1];
         CHECK(t->width == 64 && t->height == 32 && t->lane == 1 && t->bitmap == 6 && t->uv[0] == 1 && t->uv[7] == 8);
         CHECK(frd.textures[0].lane == 0 && frd.textures[0].bitmap == 5);
+        /* how light each corner is (the eye's weighting of its baked colour) */
+        CHECK(frd.quads[0].shade[0] == 30 && frd.quads[0].shade[1] == 110 && q->shade[3] == 140);
         CHECK(frd.quads[0].surface == 0x41 && q->surface == 0x42 && frd.quads[4].surface == 0);    /* chunk 5 says none */
         CHECK(frd.object_count == 3);
         /* the lane marks apart: chunk 6's quads with a lane's picture */

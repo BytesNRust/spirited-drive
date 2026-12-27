@@ -297,7 +297,8 @@ static int write_ground(const char *dir, int shapes, int roof)
     for (int k = 0; k < 4; ++k) p = next_float(p, 100 + MARK[k][0]), p = next_float(p, 20), p = next_float(p, 300 + MARK[k][1]);
     for (int k = 0; roof && k < 8; ++k)         /* 8 m wide, from 30 to 38 m past the first point */
         p = next_float(p, k % 4 < 2 ? 96 : 104), p = next_float(p, 26), p = next_float(p, 330 + (float)(4 * (k / 4) + (k % 4 == 1 || k % 4 == 2 ? 4 : 0)));
-    p += (roof ? 16 : 8) * 4 + 0x12C * 4;
+    for (int k = 0; k < (roof ? 16 : 8); ++k) memset(p, 128, 3), p[3] = 255, p += 4;   /* each vertex's baked light: half */
+    p += 0x12C * 4;
     static const uint32_t COUNTS[8] = { 0, 0, 1, 1, 1, 1, 1, 1 };   /* start, positions, polygons, road, xobj, polyobj, sound, light */
     for (int i = 0; i < 8; ++i) p = next_u32(p, i == 2 && roof ? 3 : COUNTS[i]);
     p[1] = 1;                                    /* the polygon is road */

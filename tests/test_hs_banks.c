@@ -11,7 +11,7 @@ enum { ROAD = 100, MOST = 16 };
 /* a lying quad from (x0, z) to (x1, z + 6) at height y */
 static Nfs3Quad flat(float x0, float x1, float z, float y, uint16_t texture)
 {
-    Nfs3Quad q = { { { x0, y, z }, { x1, y, z }, { x1, y, z + 6 }, { x0, y, z + 6 } }, 0, 0, 0, 0 };
+    Nfs3Quad q = { { { x0, y, z }, { x1, y, z }, { x1, y, z + 6 }, { x0, y, z + 6 } }, 0, 0, 0, 0, {0} };
     q.texture = texture;
     return q;
 }
@@ -19,7 +19,7 @@ static Nfs3Quad flat(float x0, float x1, float z, float y, uint16_t texture)
 /* a standing one along the road at x, in the disc's order: its picture's top left first */
 static Nfs3Quad wall(float x, float z, float foot, float top, uint16_t texture)
 {
-    Nfs3Quad q = { { { x, top, z }, { x, top, z + 6 }, { x, foot, z + 6 }, { x, foot, z } }, 0, 0, 0, 0 };
+    Nfs3Quad q = { { { x, top, z }, { x, top, z + 6 }, { x, foot, z + 6 }, { x, foot, z } }, 0, 0, 0, 0, {0} };
     q.texture = texture;
     return q;
 }
@@ -137,7 +137,7 @@ static void test_shape(void)
 /* a sloped bank whose highest edge is not its first: its picture stays in the disc's order, never turned to put that edge on top */
 static void test_bank_order(void)
 {
-    const Nfs3Quad bank = { { { 10, 0, 18 }, { 11, 3, 18 }, { 11, 3, 12 }, { 10, 0, 12 } }, 3, 0, 0, 0 };
+    const Nfs3Quad bank = { { { 10, 0, 18 }, { 11, 3, 18 }, { 11, 3, 12 }, { 10, 0, 12 } }, 3, 0, 0, 0, {0} };
     const Nfs3Quad in[] = { bank, bank };
     Nfs3Frd frd = make(in, 2);
     CHECK(hs_banks(&frd, (const double (*)[3])road, ROAD, solid, NULL, NULL));

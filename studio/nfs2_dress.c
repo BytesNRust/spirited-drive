@@ -79,6 +79,7 @@ typedef struct {
 } Line;
 
 struct Nfs2Dress {
+    int lit;   /* the land has baked light (NFS III) */
     const Nfs3Frd *quads;
     const Nfs3Surface *surface;
     const double *start;
@@ -754,7 +755,31 @@ static int dress_fam(void *context, const uint8_t *donor, size_t donor_size, uin
     return ok;
 }
 
-TrackNewDress nfs2_dress_callbacks(Nfs2Dress *d) { return (TrackNewDress){ dress_tri, dress_fam, place_objects, d, dress_info }; }
+/* NFS III's baked light where the land is at (x, z) about near_y, in the nodes' axes: its quad's corners, the nearer the more; -1 with no land there */
+static int land_light(void *context, double x, double z, double near_y)
+{
+    const Nfs2Dress *d = context;
+    int quad;
+    double y;
+    if (!nfs3_surface_at(d->surface, x + d->start[0], z + d->start[2], near_y + d->start[1], &y, &quad)) return -1;
+    const Nfs3Quad *q = &d->quads->quads[quad];
+    double sum = 0, weight = 0;
+    for (int k = 0; k < 4; ++k) {
+        const double dx = q->corner[k][0] - (x + d->start[0]), dz = q->corner[k][2] - (z + d->start[2]), w = 1 / (dx * dx + dz * dz + 0.25);
+        sum += w * q->shade[k], weight += w;
+    }
+    return (int)lround(sum / weight);
+}
+
+static char *dress_light(void *context, const uint8_t *tri, size_t size, const char *stem)
+{
+    return track_dress_light(tri, size, stem, land_light, context);
+}
+
+TrackNewDress nfs2_dress_callbacks(Nfs2Dress *d)
+{
+    return (TrackNewDress){ dress_tri, dress_fam, place_objects, d, d->lit ? dress_light : NULL, dress_info };
+}
 
 void nfs2_dress_free(Nfs2Dress *d)
 {
@@ -1037,6 +1062,7 @@ Nfs2Dress *nfs3_dress_new(const char *disc, int number, const Nfs3Frd *quads, co
     if (!ok) exchange_fail(err, "out of memory");
     if (ok) {
         d->quads = quads, d->surface = surface, d->start = start, d->load = nfs2_picture_at;
+        d->lit = surface != NULL;   /* its .FRD's vertices carry their baked light */
         d->number_count = quads->texture_count;
         d->numbers = malloc(((size_t)d->number_count + 1) * sizeof *d->numbers);
         d->pictures = calloc(2 * (size_t)d->number_count + 1, sizeof *d->pictures);
