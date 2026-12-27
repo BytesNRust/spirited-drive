@@ -51,12 +51,28 @@ if road(sys.argv[1]) == road(sys.argv[2]):
     sys.exit("restomod: the road keeps the CD's dusk light under the generated sky")
 PY
 cmp "$work/stock.ppm" "$work/stock_plain.ppm"
-# in the rain the CD's overcast stays: the generated sky is a clear one
-cfg=weather=rain
-frame rain restomod 0
-frame rain_plain restomod 1
+# in the rain and the snow the generated sky is a covered one, grey all over: the CD's picture keeps blue above, and it is not the clear sky
+for w in rain snow; do
+    cfg=weather=rain
+    if [ $w = snow ]; then track=AL3; cfg=$(printf 'weather=rain\nsnow_weather=1'); fi   # snow is the rain of a snowy track
+    frame $w restomod 0
+    frame ${w}_plain restomod 1
+    python3 -I - "$work/$w.ppm" "$work/${w}_plain.ppm" $w <<'PY'
+import sys
+def read(path):
+    _, size, _, pixels = open(path, 'rb').read().split(b'\n', 3)
+    return int(size.split()[0]), pixels
+(width, a), (_, b) = read(sys.argv[1]), read(sys.argv[2])
+changed = [i for i in range(0, width * 3 * 400, 3) if a[i:i + 3] != b[i:i + 3]]   # the frame's upper rows
+if len(changed) < width * 400 // 20:
+    sys.exit('restomod: the %s keeps the CD sky (%d pixels changed)' % (sys.argv[3], len(changed)))
+ours = [sum(a[i + c] for i in changed) / len(changed) for c in range(3)]
+if max(ours) - min(ours) > 30 or not 30 <= sum(ours) / 3 <= 210:
+    sys.exit('restomod: the covered sky of the %s is no grey one (%d %d %d)' % (sys.argv[3], *ours))
+PY
+done
+unset track
 cfg=
-cmp "$work/rain.ppm" "$work/rain_plain.ppm" || { echo "restomod: the clear sky's cut shows in the rain"; exit 1; }
 # at night the picture's land takes the night too: the backdrop left of the signs, chase view
 view=2
 frame backdrop restomod 0

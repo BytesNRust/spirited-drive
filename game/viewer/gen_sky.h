@@ -31,6 +31,8 @@ typedef struct {
     int32_t yaw;                   /* the view's: 1 << 24 a turn */
     int body, body_x, body_y;      /* the sun or moon is in the frame, and where */
     const uint8_t *cover;          /* gen_sky_clouds' */
+    const uint8_t *overcast;       /* rain and snow: the covered sky of this colour (the horizon's); NULL: the hour's clear one */
+    int32_t drift;                 /* how far the overcast's clouds have moved, in cover texels */
 } GenSkyShot;
 
 /* the light on the world under the hour's sky, into `tint` (1, 1, 1 the CD's day); 0 and nothing written at noon and at night, the track's own */

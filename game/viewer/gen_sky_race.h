@@ -22,6 +22,12 @@ void gen_sky_race_paint(int width, int height, int line, int32_t yaw, const int3
 /* the rear-view mirror's horizon picture, cut with a marker of its own, for a mirror picture width x height; NULL when this race has no generated sky.
  * gen_sky_race_overlay finds that marker on the picture and lays the sky behind there, turned over as a mirror shows it */
 const FshEntry *gen_sky_race_mirror(const FshEntry *horz, const uint8_t palette[768], int width, int height);
+/* rain and snow (`fog`: the weather's colour): the frame's sky is the covered one, painted now; returns the marker the weather's tables must keep, -1 when
+ * the frame has no generated sky. `tick` moves the clouds */
+int gen_sky_race_overcast(const uint8_t fog[3], uint32_t tick);
+/* that sky into the frame's marker pixels of `box`, in the palette's own colours, so the rain and the snow fall in front of it;
+ * `flash` is the lightning's table of this frame, or NULL */
+void gen_sky_race_bake(uint8_t *pixels, int pitch, const int32_t box[4], const uint8_t *flash);
 /* the overlay to present `pixels` with: the sky under it and `next` over it; `next` itself when the frame has no generated sky */
 const PlatformOverlay *gen_sky_race_overlay(const uint8_t *pixels, int width, int height, const PlatformOverlay *next);
 

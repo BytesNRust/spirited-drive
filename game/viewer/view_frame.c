@@ -6,6 +6,8 @@
 #include "game/sys/port_profile.h"
 #include "game/sys/port_settings.h"
 #include "game/sys/bands.h"
+#include "game/viewer/gen_sky_race.h"
+#include "game/viewer/view_shared.h"
 #include "game/viewer/screen_layout.h"
 #include "game/viewer/view_lamps.h"
 #include "game/viewer/view_screen.h"
@@ -29,6 +31,18 @@ void cars_weather_sky(const WeatherTables *wt, uint8_t *pixels, const int32_t bo
     storm_thunder_update();
     rain_roll_update();
     snow_roll_update();
+    static WeatherTables kept;   /* the weather's tables that leave the generated sky's marker alone */
+    if (wt != NULL) {
+        drive_light_set_flash(0);   /* the covered sky is made in the unflashed colours; the lightning goes over it after */
+        const int marker = gen_sky_race_overcast(wt->fog, anim_tick);
+        if (marker >= 0) {
+            kept = *wt;
+            kept.sky[marker] = (uint8_t)marker;
+            for (int l = 0; l < MODERN_FOG_LEVELS; l++) kept.levels[l][marker] = (uint8_t)marker;
+            for (int f = 0; f <= WEATHER_FLASH_PEAK; f++) kept.flash[f][marker] = (uint8_t)marker;
+            wt = &kept;
+        }
+    }
     drive_light_set_flash(wt != NULL ? storm_flash_level() : 0);   /* port (WEATHER_STORM): the palette goes bright with the flash, the sky white below */
     if (wt != NULL) {   /* port (weather): the sky toward its colour, before the track covers it */
         const WeatherSky sky = weather_sky(pixels, view_screen_w, box[0] < 0 ? 0 : box[0], box[2] > view_screen_w ? view_screen_w : box[2], wt,
