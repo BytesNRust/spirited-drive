@@ -19,6 +19,7 @@ typedef struct {
     uint8_t map[256];                           /* a texel's own colour where the four are one: itself, or horizon_smooth_sky's */
     uint8_t target[768];                        /* horizon_smooth_sky: the palette the screen takes its colours from */
     int ready;
+    int hole;                                   /* 0 none; else a marker texel's index + 1 (gen_sky's sky): never blended, its outline with the rest dithered */
 } HorizonSmooth;
 
 /* The table for `palette` (768 bytes, 0..255 a channel), remade only when it changed; 0xfe and 0xff, the mappers'

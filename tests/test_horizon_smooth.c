@@ -111,6 +111,38 @@ static void test_rows_blend(void)
     CHECK(rising);       /* black, the greys lighter and lighter, white */
 }
 
+/* port (generated sky): a marker texel is a hole, not a colour: no pixel blends it, the outline is dithered between hole and land */
+static void test_hole(void)
+{
+    enum { HOLE = 250 };
+    make_palette();
+    static HorizonSmooth s;
+    horizon_smooth_palette(&s, palette);
+    s.hole = HOLE + 1;
+    for (int y = 0; y < BH; y++) memset(texels + y * BW, y < BH / 2 ? HOLE : 1, BW);
+    draw(&s);
+    int mixed_rows = 0;
+    for (int y = 0; y < H; y++) {
+        int holes = 0, land = 0;
+        for (int x = 0; x < W; x++) {
+            const uint8_t c = screen[y * W + x];
+            if (c == 0xee) continue;
+            CHECK(c == HOLE || c == 1);
+            holes += c == HOLE, land += c == 1;
+        }
+        mixed_rows += holes > 0 && land > 0;
+    }
+    CHECK(mixed_rows > 0);
+    /* the 3D sky's pixels, one by one and as a flat span */
+    static uint8_t row[W];
+    const double u[3] = { 0.0, 8192.0, 0.0 }, v[3] = { (BH / 2 - 0.5) * 65536.0, 0.0, 0.0 };
+    horizon_smooth_span(&s, bitmap(), row, 0, W - 1, 0, u, v);
+    for (int x = 0; x < W; x++) {
+        CHECK(row[x] == HOLE || row[x] == 1);
+        CHECK_EQ_INT(row[x], horizon_smooth_texel(&s, bitmap(), x * 8192, (int32_t)v[0], x, 0));
+    }
+}
+
 /* a texel whose neighbours are all it: its own colour, though the palette holds a nearer one at 5 bits */
 static void test_uniform_kept(void)
 {
@@ -531,6 +563,7 @@ int main(void)
     test_nearest_first_of_ties();
     test_nearest_with_holes();
     test_rows_blend();
+    test_hole();
     test_uniform_kept();
     test_wrap_same_row();
     test_sky_palettes();
