@@ -74,6 +74,31 @@ day, night = light(sys.argv[1]), light(sys.argv[2])
 if night * 100 > day * 30:
     sys.exit("restomod: the backdrop keeps the day's light at night (%d%%)" % (100 * night // day))
 PY
+# the picture stands where it stands at noon, whatever sky the track had at that hour: TR1's skyline at dawn and by day
+art=TNFS_MIDDAY=1 track=TR1
+frame noon_sky restomod 0
+hour=dawn
+frame dawn_sky restomod 0
+hour=day track=CY1
+python3 -I - "$work/noon_sky.ppm" "$work/dawn_sky.ppm" <<'PY'
+import sys
+def skyline(path):
+    _, size, _, pixels = open(path, 'rb').read().split(b'\n', 3)
+    width = int(size.split()[0])
+    height = int(size.split()[1])
+    out = []
+    for x in range(0, width, 8):
+        for y in range(height // 4, height // 2):
+            r, g, b = pixels[3 * (y * width + x):3 * (y * width + x) + 3]
+            if r > b + 70 and r > g + 20:   # the mesa's orange
+                break
+        out.append(y)
+    return out
+noon, dawn = skyline(sys.argv[1]), skyline(sys.argv[2])
+same = sum(abs(a - b) <= 4 for a, b in zip(noon, dawn))
+if same * 100 < len(noon) * 70:
+    sys.exit("restomod: TR1's backdrop moves at dawn (%d of %d columns in place)" % (same, len(noon)))
+PY
 # the masks are the noon art's: over the track's own evening art (a race with no light effects) the CD's sky stays
 art=TNFS_EVENING=1
 frame evening restomod 0
