@@ -1,10 +1,11 @@
 #!/bin/sh
 # BYTES-350: `tnfs-studio car migrate` brings a kit of the layout with the banks at its top (model/) to PSDs in art-source/textures. No CD needed:
 # the old kit is the empty car put back into that layout, with what a person's kit can hold that a plain one does not.
-# usage: car_kit_migrate.sh STUDIO EMPTY_CAR_DIR
+# usage: car_kit_migrate.sh STUDIO EMPTY_CAR_DIR ORIGINAL_DIR   (without the CD's files the dash PSD is not tried)
 set -u
 studio=$1
 empty=$2
+orig=${3:-}
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 failures=0
@@ -46,10 +47,23 @@ def psd(path, w, h, name):
     open(path, "wb").write(b"8BPS" + struct.pack(">H6xHIIHH", 1, 3, h, w, 8, 3) + struct.pack(">II", 0, 0) + struct.pack(">I", len(layers)) + layers +
                            struct.pack(">H", 0) + bytes([0]) * (3 * n))
 psd(kit + "/art-source/masks/frnt_lo.psd", 8, 8, b"mask")
+import os
+os.makedirs(kit + "/art-generated/dash_masks", exist_ok=True)
+rgb_png(kit + "/art-generated/dash_masks/dash_mask.png", 640, 480, (0, 255, 0))   # a dash mask with no dash.psd
+open(kit + "/art-generated/.generated.tsv", "w").write("dash_mask.png\t" + "0" * 64 + "\n")   # an older Studio's list of what it made
 P
 rm "$k/art-generated/car_masks/frnt_lo_mask.png"   # that PSD was never made into a mask
 mkdir -p "$k/skins/red" && cp "$k/model/near/bank/"*_topv.png "$k/skins/red/topv.png"
 
+cp -R "$k" "$work/kit_cd"
+# and a wide dash mask with no PSD (in the copy only: a car build wants the wide picture with it)
+mkdir -p "$work/kit_cd/art-generated/dash_wide"
+python3 - "$work/kit_cd/art-generated/dash_wide/supra_mask.png" <<'P'
+import struct, sys, zlib
+def chunk(k, d): return struct.pack(">I", len(d)) + k + d + struct.pack(">I", zlib.crc32(k + d))
+open(sys.argv[1], "wb").write(b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", 1344, 576, 8, 2, 0, 0, 0)) +
+                              chunk(b"IDAT", zlib.compress((b"\0" + bytes((0, 255, 0)) * 1344) * 576)) + chunk(b"IEND", b""))
+P
 before=$(all "$k")
 "$studio" car build "$k" >"$work/log" 2>&1 && fail "the old layout was built"
 "$studio" car migrate "$k" --check >"$work/log" 2>&1 || fail "car migrate --check: $(cat "$work/log")"
@@ -57,6 +71,8 @@ before=$(all "$k")
 [ ! -e "$k.migrating" ] && [ ! -e "$k.before-textures" ] || fail "--check left a folder"
 
 "$studio" car migrate "$k" >"$work/log" 2>&1 || fail "car migrate: $(cat "$work/log")"
+cp "$work/log" "$work/nocd"
+[ -f "$k/art-generated/dash_masks/dash_mask.png" ] && [ ! -e "$k/art-source/masks/dash.psd" ] || fail "without the CD the dash mask PNG must stay as it is"
 grep -q "frnt_lo.psd" "$work/log" || fail "the PSD with no mask file is not reported: $(cat "$work/log")"
 [ -d "$k.before-textures" ] && [ "$(all "$k.before-textures")" = "$before" ] || fail "the kit as it was is not beside it"
 [ ! -e "$k.migrating" ] && [ ! -e "$k/model" ] && [ ! -e "$k/art-source/masks/frnt_lo.psd" ] || fail "the old places are still there"
@@ -72,6 +88,19 @@ grep -q "moved to the nearest" "$work/log" && fail "the migrated kit moves pixel
 "$studio" car migrate "$k" --undo >"$work/log" 2>&1 || fail "car migrate --undo: $(cat "$work/log")"
 [ "$(all "$k")" = "$before" ] || fail "--undo did not give the kit back as it was"
 [ -d "$k.after-textures/art-source/textures" ] || fail "--undo did not keep the migrated kit"
+
+# the dash masks: without the CD the PNG stays and is said; with it, the PNG goes into a dash.psd. The old list of generated files goes
+grep -q "dash_mask.png has no dash.psd" "$work/nocd" || fail "no words about the dash mask with no PSD: $(cat "$work/nocd")"
+"$studio" car migrate "$work/kit_cd" --check >"$work/log" 2>&1 || fail "car migrate --check of a kit with a wide mask: $(cat "$work/log")"
+grep -q "supra_mask.png has no supra.psd" "$work/log" || fail "no words about the wide mask with no PSD: $(cat "$work/log")"
+if [ -r "$orig/SIMDATA/DASH/TSUPRADH.FSH" ]; then
+    "$studio" car migrate "$work/kit_cd" --cd "$orig" >"$work/log" 2>&1 || fail "car migrate --cd: $(cat "$work/log")"
+    [ -f "$work/kit_cd/art-source/masks/dash.psd" ] || fail "no dash.psd made with the CD: $(cat "$work/log")"
+    cmp -s "$work/kit_cd/art-generated/dash_masks/dash_mask.png" "$work/kit_cd.before-textures/art-generated/dash_masks/dash_mask.png" || fail "the migration changed dash_mask.png"
+    [ -f "$work/kit_cd/art-source/dash_wide/supra.psd" ] || fail "no wide dash PSD made with the CD: $(cat "$work/log")"
+    cmp -s "$work/kit_cd/art-generated/dash_wide/supra_mask.png" "$work/kit_cd.before-textures/art-generated/dash_wide/supra_mask.png" || fail "the migration changed supra_mask.png"
+    [ ! -e "$work/kit_cd/art-generated/.generated.tsv" ] || fail "the list of generated files is still there"
+fi
 
 [ "$failures" -eq 0 ] && echo "car_kit_migrate: ok"
 exit "$failures"

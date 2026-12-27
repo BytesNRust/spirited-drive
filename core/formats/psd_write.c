@@ -99,3 +99,10 @@ uint8_t *psd_write(const PsdOutLayer *layers, int count, int w, int h, size_t *l
     *len = (size_t)(p - out);
     return out;
 }
+
+uint8_t *psd_write_masked(const char *base, const uint8_t *rgba, const uint8_t *mask, int w, int h, size_t *len)
+{
+    if (rgba == NULL) return NULL;
+    const PsdOutLayer layers[2] = { { base, rgba, 0, 255, 1 }, { "mask", mask, 1, 128, 0 } };
+    return psd_write(layers, 2, w, h, len);
+}

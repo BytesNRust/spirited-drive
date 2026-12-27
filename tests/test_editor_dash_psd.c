@@ -1,6 +1,6 @@
 /* The dash PSD of a car kit (editor/dash_psd.c): the car's screen under the mask layer, the mask starting as the night picture the car has today. Read back by
  * the reader the Studio converts it with (psd_dash_mask_bytes). */
-#include "dash_psd.h"
+#include "studio/dash_psd.h"
 #include "formats/dash_png.h"
 #include "formats/png.h"
 #include "formats/psd_mask.h"

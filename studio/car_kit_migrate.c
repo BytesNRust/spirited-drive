@@ -6,7 +6,10 @@
 #include "formats/png.h"
 #include "formats/psd_mask.h"
 #include "formats/shpi_exchange.h"
+#include "studio/car_card.h"
 #include "studio/car_kit.h"
+#include "studio/dash_piece.h"
+#include "studio/dash_psd.h"
 #include "studio/fsio.h"
 
 #include <limits.h>
@@ -220,8 +223,56 @@ static int same_tree(const char *a, const char *b, const char *what, ExchangeErr
     return ok;
 }
 
+/* a dash mask of the copy with no PSD to paint it gets one, made from the car's dashboard on the CD in `cd` (NULL: none). One that cannot be made is
+ * said and left as the PNG it is: it never fails the migration */
+static void dash_psd_for(const char *tmp, const char *cd, const char *stem, const uint8_t **bank, size_t *bank_len, uint8_t **own, ExchangeError *why)
+{
+    const char *name = stem != NULL ? stem : "dash";
+    if (*own == NULL && cd != NULL) {
+        ModInfo info;
+        if (car_card_read_info(tmp, &info, why)) *own = piece_dash_bank(tmp, cd, info.stem, info.dash_from, bank_len, why);
+        *bank = *own;
+    }
+    char said[200] = "";
+    int ok = 0;
+    if (*own != NULL) ok = stem != NULL ? dash_psd_wide_create(tmp, stem, *bank, *bank_len, said, sizeof said) : dash_psd_create(tmp, *bank, *bank_len, said, sizeof said);
+    else snprintf(said, sizeof said, "%s", cd != NULL ? why->message : "give the original game's files with --cd");
+    if (!ok)
+        printf("%s%s_mask.png has no %s.psd (%s): open the kit in Studio and make its dash PSD (needs the original game files)\n", stem != NULL ? stem : "", stem != NULL ? "" : "dash",
+               name, said);
+}
+
+static int dash_psds(const char *tmp, const char *cd, ExchangeError *err)
+{
+    char path[PATH_MAX], psd[PATH_MAX];
+    const uint8_t *bank = NULL;
+    uint8_t *own = NULL;
+    size_t bank_len = 0;
+    ExchangeError why = { { 0 } };
+    snprintf(path, sizeof path, "%s/%s/dash_mask.png", tmp, car_kit_path(CAR_KIT_GEN_DASH_MASKS));
+    snprintf(psd, sizeof psd, "%s/%s/dash.psd", tmp, car_kit_path(CAR_KIT_SRC_MASKS));
+    if (fsio_exists(path) && !fsio_exists(psd)) dash_psd_for(tmp, cd, NULL, &bank, &bank_len, &own, &why);
+    FileSet wide;
+    fileset_init(&wide);
+    snprintf(path, sizeof path, "%s/%s", tmp, car_kit_path(CAR_KIT_GEN_DASH_WIDE));
+    const int ok = !fsio_exists(path) || fsio_read_tree(path, &wide, err);
+    for (size_t i = 0; ok && i < wide.count; ++i) {
+        const char *name = wide.file[i].name;
+        if (!ends(name, "_mask.png")) continue;
+        char stem[64];
+        snprintf(stem, sizeof stem, "%.*s", (int)(strlen(name) - strlen("_mask.png")), name);
+        snprintf(psd, sizeof psd, "%s/%s/%s.psd", tmp, car_kit_path(CAR_KIT_SRC_DASH_WIDE), stem);
+        if (!fsio_exists(psd)) dash_psd_for(tmp, cd, stem, &bank, &bank_len, &own, &why);
+    }
+    fileset_free(&wide);
+    free(own);
+    snprintf(path, sizeof path, "%s/art-generated/.generated.tsv", tmp);   /* an older Studio's list of what it made */
+    if (ok && fsio_exists(path) && !fsio_remove(path)) return exchange_fail(err, "cannot remove %s", path), 0;
+    return ok;
+}
+
 /* the copy made, given its PSDs and built from them: it has to say what the kit said */
-static int migrate_copy(const char *kit, const char *tmp, ExchangeError *err)
+static int migrate_copy(const char *kit, const char *tmp, const char *cd, ExchangeError *err)
 {
     if (!copy_kit(kit, tmp, err)) return 0;
     uint8_t *before = NULL, *after = NULL;
@@ -235,12 +286,12 @@ static int migrate_copy(const char *kit, const char *tmp, ExchangeError *err)
         exchange_fail(err, "the car file made from the PSDs would not be the same: the kit is not changed");
         ok = 0;
     }
-    ok = ok && same_tree(was, now, car_kit_path(CAR_KIT_GEN_CAR_MASKS), err);
+    ok = ok && same_tree(was, now, car_kit_path(CAR_KIT_GEN_CAR_MASKS), err) && dash_psds(tmp, cd, err);
     free(before), free(after);
     return ok;
 }
 
-static int migrate(const char *kit, int check, ExchangeError *err)
+static int migrate(const char *kit, int check, const char *cd, ExchangeError *err)
 {
     char path[PATH_MAX], tmp[PATH_MAX], old[PATH_MAX];
     snprintf(tmp, sizeof tmp, "%s.migrating", kit);
@@ -249,7 +300,7 @@ static int migrate(const char *kit, int check, ExchangeError *err)
     if (!fsio_exists(path)) { exchange_fail(err, "%s has no model/near/bank: not a kit of the old layout, there is nothing to migrate", kit); return 0; }
     if (fsio_exists(tmp)) { exchange_fail(err, "%s is there, left by a migration that stopped: look at it and remove it", tmp); return 0; }
     if (fsio_exists(old)) { exchange_fail(err, "%s is there already: move it away first", old); return 0; }
-    int ok = migrate_copy(kit, tmp, err);
+    int ok = migrate_copy(kit, tmp, cd, err);
     if (ok && !check) {
         if (rename(kit, old) != 0) {
             exchange_fail(err, "cannot rename %s to %s", kit, old);
@@ -286,13 +337,19 @@ static int undo(const char *kit, ExchangeError *err)
 
 int car_kit_migrate_command(int argc, char **argv, ExchangeError *err)
 {
-    const char *mode = argc == 4 ? argv[3] : "";
-    if ((argc != 3 && argc != 4) || (argc == 4 && strcmp(mode, "--check") != 0 && strcmp(mode, "--undo") != 0)) {
-        exchange_fail(err, "usage: tnfs-studio car migrate KIT_DIR [--check | --undo]");
+    const char *mode = "", *cd = NULL;
+    int ok = argc >= 3;
+    for (int i = 3; ok && i < argc; ++i) {
+        if (strcmp(argv[i], "--cd") == 0 && cd == NULL && i + 1 < argc) cd = argv[++i];
+        else if (mode[0] == '\0' && (strcmp(argv[i], "--check") == 0 || strcmp(argv[i], "--undo") == 0)) mode = argv[i];
+        else ok = 0;
+    }
+    if (!ok) {
+        exchange_fail(err, "usage: tnfs-studio car migrate KIT_DIR [--check | --undo] [--cd ORIGINAL_DIR]");
         return 0;
     }
     char kit[PATH_MAX];
     snprintf(kit, sizeof kit, "%s", argv[2]);
     for (size_t n = strlen(kit); n > 1 && (kit[n - 1] == '/' || kit[n - 1] == '\\'); --n) kit[n - 1] = '\0';
-    return strcmp(mode, "--undo") == 0 ? undo(kit, err) : migrate(kit, strcmp(mode, "--check") == 0, err);
+    return strcmp(mode, "--undo") == 0 ? undo(kit, err) : migrate(kit, strcmp(mode, "--check") == 0, cd, err);
 }

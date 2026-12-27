@@ -2,7 +2,7 @@
 #include "app.h"
 
 #include "formats/car_kit_paths.h"
-#include "dash_psd.h"
+#include "studio/dash_psd.h"
 #include "library.h"
 #include "../studio/dash_piece.h"
 

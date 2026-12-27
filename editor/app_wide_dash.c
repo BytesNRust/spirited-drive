@@ -1,7 +1,7 @@
 /* See app_wide_dash.h. */
 #include "app_wide_dash.h"
 
-#include "dash_psd.h"
+#include "studio/dash_psd.h"
 #include "studio/dash_piece.h"
 #include "studio/wide_dash_kit.h"
 
