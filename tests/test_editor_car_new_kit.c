@@ -239,13 +239,16 @@ static void retouched(const char *cd, const char *port)
     put_text(rel, "dash mask of the tweak\n");
     snprintf(rel, sizeof rel, "tweaks/%s/studio/psd/retouched.psd", id);
     put_text(rel, "psd of the tweak\n");
+    snprintf(rel, sizeof rel, "tweaks/%s/studio/psd/dash.psd", id);
+    put_text(rel, "dash psd of the tweak\n");
 
     CHECK(car_new_kit(cd, port, cars, "viper", "", "clone-viper", kit, sizeof kit, why, sizeof why));
     CHECK(file_has_line("cars/clone-viper/mod.ini", "paints=Mint:00ff88"));
     CHECK(file_has_text("cars/clone-viper/mod.ini", "# A new colour is a new entry of paints="));   // said above the line the clone's own colours replaced
     CHECK(kit_holds(car_kit_path(CAR_KIT_GEN_CAR_MASKS), "retouched.png", "car mask of the tweak"));
     CHECK(kit_holds(car_kit_path(CAR_KIT_GEN_DASH_MASKS), "retouched.png", "dash mask of the tweak"));
-    CHECK(kit_holds(car_kit_path(CAR_KIT_SRC_MASKS), "retouched.psd", "psd of the tweak"));
+    CHECK(kit_holds(car_kit_path(CAR_KIT_SRC_MASKS), "dash.psd", "dash psd of the tweak"));
+    CHECK(!kit_holds(car_kit_path(CAR_KIT_SRC_MASKS), "retouched.psd", "psd of the tweak"));   // a body mask's PSD: Build would undo it
 
     /* a mask the tweak made is in the PSD of its texture: Build keeps it */
     uint8_t all_glass[16 * 16], *png = NULL;
