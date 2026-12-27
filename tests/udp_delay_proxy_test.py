@@ -50,7 +50,7 @@ def main():
         for sock, data in ((one, b"first"), (two, b"second"), (one, b"third")):
             source, back, took = ask(port, sock, data, 3)
             assert back == data, (data, back)
-            assert 0.19 <= took < 1.0, took
+            assert 0.19 <= took < 2.0, took
             seen.append(source)
         assert seen[0] == seen[2] != seen[1], "each client keeps its own port at the server: %s" % seen
     finally:

@@ -2565,6 +2565,12 @@ foreach(name replay_vhs car_horn hud_place wheel_forces spikes police_radio give
             add_test(NAME catalogue_get COMMAND ${Python3_EXECUTABLE} ${CMAKE_SOURCE_DIR}/tests/catalogue_get.py $<TARGET_FILE:test_catalogue_get_test>)
         endif()
     endif()
+    # tools/udp_delay_proxy.py, the bad network of one machine (tools/link_loopback.sh's NET_PROXY): sockets on 127.0.0.1 alone
+    find_package(Python3 COMPONENTS Interpreter)
+    if(Python3_FOUND AND NOT WIN32)
+        add_test(NAME udp_delay_proxy COMMAND ${Python3_EXECUTABLE} -B ${CMAKE_SOURCE_DIR}/tests/udp_delay_proxy_test.py)
+        set_tests_properties(udp_delay_proxy PROPERTIES TIMEOUT 30)
+    endif()
     add_test(NAME release_only_sends COMMAND ${CMAKE_COMMAND} -DREPO=${CMAKE_SOURCE_DIR} -P ${CMAKE_SOURCE_DIR}/tests/release_only_sends.cmake)
     # the windowed window kept inside the display's usable area after fullscreen (pure arithmetic)
     add_executable(test_window_fit tests/test_window_fit.c game/platform/window_fit.c)

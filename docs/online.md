@@ -154,6 +154,9 @@ the card shows the guest's own settings. In a link game the card's laps are the 
 Its instances run with `TNFS_NET_LOOPBACK=1`: the network driver stays on 127.0.0.1 and asks nothing of the network, so a run neither joins a game someone
 else is hosting nor shows up in theirs. Any other scripted run that opens the network screen should set it too.
 
+`NET_PROXY` puts the guests behind `tools/udp_delay_proxy.py`, a relay on 127.0.0.1 that holds back what both sides send (and may spread the delay, lose or stall
+it); the machine's own network set up is not touched. A race at 300 ms each way: `NET_PROXY="--delay 300" tools/link_loopback.sh build finish out`.
+
 ### Trying it on one Mac
 
 `tools/try_online_local.sh` opens two game windows, a host and a guest, that talk over UDP on localhost. Nothing needs a second computer.
