@@ -2418,7 +2418,7 @@ static void test_help_lists_t_and_follow_car_keys(void)
         r.finish = 1;
         run(&r, KEYS(OPEN_HELP, 0), PADS(idle()));
         CHECK(shown(&r.fake, "Alt+Ctrl+1 to 8") && shown(&r.fake, "Follow a car"));
-        CHECK_EQ_INT(shown(&r.fake, "Rev counter on and off") && shown(&r.fake, "T"), mode);   /* Restomod only: the key does nothing elsewhere */
+        CHECK_EQ_INT(shown(&r.fake, "Rev counter gauge on and off") && shown(&r.fake, "T"), mode);   /* Restomod only: the key does nothing elsewhere */
         CHECK_EQ_INT(shown(&r.fake, "Ghost car on and off") && shown(&r.fake, "G"), mode);     /* the time trial's ghost, Restomod only too */
         const Text *last = drawn_as(&r.fake, "Race menu");
         CHECK(last != NULL && last->y <= 424);              /* the last row ends above DONE and CANCEL (their art from y 440) */
@@ -2431,7 +2431,7 @@ static void test_the_hotkey_page_has_the_rev_counter_row(void)
     Run r = { .port = port_controls_defaults(), .three = 1 };
     r.finish = 1;
     run(&r, KEYS(OPEN_HOTKEYS, 0), PADS(idle()));
-    CHECK(shown(&r.fake, "Rev counter"));
+    CHECK(shown(&r.fake, "Rev counter gauge"));
 }
 
 /* one blank row before Defaults on Keyboard keys, as the hub has before Restore all defaults (the extra gap is not the rows' pitch) */
@@ -2631,7 +2631,7 @@ static void test_the_hotkey_rows_stay_in_their_band(void)
     Run r = { .port = port_controls_defaults(), .three = 1 };
     r.finish = 1;
     run(&r, KEYS(OPEN_HOTKEYS, 0), PADS(idle()));
-    const Text *const first = drawn_as(&r.fake, "Rear-view mirror"), *const last = drawn_as(&r.fake, "Rev counter"), *const defaults = drawn_as(&r.fake, "Defaults");
+    const Text *const first = drawn_as(&r.fake, "Rear-view mirror"), *const last = drawn_as(&r.fake, "Rev counter gauge"), *const defaults = drawn_as(&r.fake, "Defaults");
     CHECK(first != NULL && last != NULL && defaults != NULL);
     if (first != NULL && last != NULL && defaults != NULL) CHECK(first->y >= 100 && last->y > first->y && defaults->y > last->y && defaults->y + 21 <= 430);
 }

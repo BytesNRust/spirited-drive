@@ -500,7 +500,7 @@ const char *control_map_action_name(PortAction act)
     static const char *const NAME[ACT_COUNT] = { "Analog steering", "Steer left", "Steer right", "Accelerate", "Brake",
                                                  "Gear up", "Gear down", "Camera", "Handbrake", "Horn", "Pause",
                                                  "Race menu", "Nitro", "Look back", "Rear-view mirror", "Police radar", "View distance",
-                                                 "Sound on and off", "Rival markers", "HUD", "Top row", "Replay", "3D stats", "Dash map", "Next car view", "Previous car view", "Rev counter", "Menu accept", "Menu back" };
+                                                 "Sound on and off", "Rival markers", "HUD", "Top row", "Replay", "3D stats", "Dash map", "Next car view", "Previous car view", "Rev counter gauge", "Menu accept", "Menu back" };
     return act >= 0 && act < ACT_COUNT ? NAME[act] : "";
 }
 
