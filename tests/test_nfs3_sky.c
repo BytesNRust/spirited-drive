@@ -35,7 +35,7 @@ static void test_picture(void)
         pieces[k] = art[k];
     }
     static const uint8_t top[3] = { 10, 20, 200 }, base[3] = { 250, 240, 100 };
-    uint8_t *sky = nfs3_sky(pieces, top, base, NULL);
+    uint8_t *sky = nfs3_sky(pieces, top, base, NULL, NFS3_SKY_LAND_TOP, NFS3_SKY_LAND_END);
     CHECK(sky != NULL);
     if (sky == NULL) return;
     CHECK(at(sky, 0, 0)[0] == 10 && at(sky, 0, 0)[2] == 200 && at(sky, 0, 0)[3] == 255);
@@ -47,6 +47,26 @@ static void test_picture(void)
     free(sky);
 }
 
+/* High Stakes' far land stands taller: each of its pictures' rows is one of the sky's, so its mountains keep their height */
+static void test_tall_land(void)
+{
+    static uint8_t art[4 * NFS3_SKY_SIDE * NFS3_SKY_SIDE];
+    const uint8_t *pieces[NFS3_SKY_PIECES];
+    for (int k = 0; k < NFS3_SKY_PIECES; ++k) pieces[k] = art;
+    for (int i = 0; i < NFS3_SKY_SIDE * NFS3_SKY_SIDE; ++i) memcpy(art + 4 * i, (const uint8_t[4]){ (uint8_t)(i / NFS3_SKY_SIDE), 9, 9, 255 }, 4);   /* its row */
+    static const uint8_t top[3] = { 200, 20, 200 }, base[3] = { 200, 240, 100 };
+    uint8_t *sky = nfs3_sky(pieces, top, base, NULL, HS_SKY_LAND_TOP, HS_SKY_LAND_END);
+    CHECK(sky != NULL);
+    if (sky == NULL) return;
+    CHECK_EQ_INT(HS_SKY_LAND_END - HS_SKY_LAND_TOP, NFS3_SKY_SIDE);
+    const int land = HS_SKY_LAND_TOP;
+    CHECK(at(sky, 0, land - 1)[0] == 200);
+    CHECK_EQ_INT(at(sky, 0, land)[0], 0);
+    CHECK_EQ_INT(at(sky, 0, land + 40)[0], 40);
+    CHECK_EQ_INT(at(sky, 0, NFS3_SKY_HEIGHT - 1)[0], NFS3_SKY_SIDE - 1);
+    free(sky);
+}
+
 /* the disc's cloud noise, over the sky only: nothing where it is dark, towards white where it is bright, gone by the eye's level */
 static void test_clouds(void)
 {
@@ -55,7 +75,7 @@ static void test_clouds(void)
     for (int k = 0; k < NFS3_SKY_PIECES; ++k) pieces[k] = art;   /* see-through: no land */
     memset(bright, 255, sizeof bright);
     static const uint8_t top[3] = { 10, 20, 200 }, base[3] = { 100, 120, 140 };
-    uint8_t *clear = nfs3_sky(pieces, top, base, NULL), *none = nfs3_sky(pieces, top, base, dark), *full = nfs3_sky(pieces, top, base, bright);
+    uint8_t *clear = nfs3_sky(pieces, top, base, NULL, NFS3_SKY_LAND_TOP, NFS3_SKY_LAND_END), *none = nfs3_sky(pieces, top, base, dark, NFS3_SKY_LAND_TOP, NFS3_SKY_LAND_END), *full = nfs3_sky(pieces, top, base, bright, NFS3_SKY_LAND_TOP, NFS3_SKY_LAND_END);
     CHECK(clear != NULL && none != NULL && full != NULL);
     if (clear != NULL && none != NULL && full != NULL) {
         CHECK(memcmp(clear, none, (size_t)4 * NFS3_SKY_WIDTH * NFS3_SKY_HEIGHT) == 0);
@@ -65,9 +85,28 @@ static void test_clouds(void)
     free(clear), free(none), free(full);
 }
 
+/* High Stakes' TR.INI says the colours by name: the top's, and the horizon's on the sun's side and across from it */
+static void test_hs_colours(void)
+{
+    static const char INI[] = "[strip]\r\nhrzSunColor=[200,100,10]\r\nhrzOppositeSunColor=[100,140,30]\r\nhrzEarthTopColor=[1,2,3]\r\nhrzSkyTopColor=[80,120,150]\r\n";
+    uint8_t top[3], base[3];
+    int clouds = 0;
+    CHECK(hs_ini_sky(INI, sizeof INI - 1, top, base, &clouds));
+    CHECK_EQ_INT(clouds, 1);
+    CHECK(top[0] == 80 && top[1] == 120 && top[2] == 150);
+    CHECK(base[0] == 150 && base[1] == 120 && base[2] == 20);
+    CHECK(!hs_ini_sky(INI, sizeof INI - 12, top, base, &clouds));   /* cut inside the last colour */
+    CHECK(!hs_ini_sky("[strip]\nhrzSunColor=[1,2,3]\n", 27, top, base, &clouds));
+    static const char CLEAR[] = "hrzSunColor=[1,2,3]\nhrzOppositeSunColor=[1,2,3]\nhrzSkyTopColor=[1,2,3]\n[clouds]\ncloudType=0\n";
+    CHECK(hs_ini_sky(CLEAR, sizeof CLEAR - 1, top, base, &clouds));
+    CHECK_EQ_INT(clouds, 0);   /* a clear sky */
+}
+
 int main(void)
 {
     test_clouds();
+    test_tall_land();
+    test_hs_colours();
     test_colours();
     test_picture();
     return TEST_REPORT();
