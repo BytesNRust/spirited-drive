@@ -40,7 +40,8 @@ static const char *const HELP_SLOT_REPLACE =
     "--mods DIR       the mod folder to write\n"
     "--data DIR       the game data the slot's files are read from (default original)\n"
     "--stem OLD       the stem the source's files carry, when it is not the slot's\n"
-    "--also REL       one more file of the source, by its path below SOURCE_DIR (up to 8)\n";
+    "--also REL       one more file of the source, by its path below SOURCE_DIR (up to 8)\n"
+    "A car slot takes the model (CFM) only: the game leaves a mod's PBS and PDN out; a changed car is a car piece (car new).\n";
 
 static const char *const HELP_SLOT_UNDO =
     "usage: tnfs-studio slot undo --mods DIR [--all] [--force]\n"
