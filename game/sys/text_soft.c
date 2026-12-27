@@ -19,13 +19,18 @@ int text_soft_edge(const uint8_t *mask, int w, int h, int x, int y)
     return !letter(mask, w, h, x + 1, y + 1);
 }
 
-int text_soft_shadow(const uint8_t *mask, int w, int h, int x, int y)
+static int hard_shadow(const uint8_t *mask, int w, int h, int x, int y, int level)
 {
     int coverage = 0;
     for (int d = 1; d <= TEXT_SOFT_SHADOW_DEPTH; d++)
         if (x - d >= 0 && y - d >= 0 && x - d < w && y - d < h && mask[(y - d) * w + x - d] > coverage)
             coverage = mask[(y - d) * w + x - d];
-    return (coverage * TEXT_SOFT_SHADOW_LEVEL + 7) / 15;
+    return (coverage * level + 7) / 15;
+}
+
+int text_soft_shadow(const uint8_t *mask, int w, int h, int x, int y)
+{
+    return hard_shadow(mask, w, h, x, y, TEXT_SOFT_SHADOW_LEVEL);
 }
 
 int text_soft_item_shadow(const uint8_t *mask, int w, int h, int x, int y)
@@ -35,9 +40,9 @@ int text_soft_item_shadow(const uint8_t *mask, int w, int h, int x, int y)
     for (int j = y - TEXT_SOFT_ITEM_REACH; j <= y - TEXT_SOFT_ITEM_OFFSET + TEXT_SOFT_ITEM_BLUR; j++)
         for (int i = x - TEXT_SOFT_ITEM_REACH; i <= x - TEXT_SOFT_ITEM_OFFSET + TEXT_SOFT_ITEM_BLUR; i++)
             if (i >= 0 && j >= 0 && i < w && j < h) sum += mask[j * w + i];
-    const int soft = (sum + SIDE * SIDE / 2) / (SIDE * SIDE), hard = text_soft_shadow(mask, w, h, x, y);
+    const int soft = (sum + SIDE * SIDE / 2) / (SIDE * SIDE), hard = hard_shadow(mask, w, h, x, y, TEXT_SOFT_ITEM_LEVEL);
     const int dark = soft > hard ? soft : hard;
-    return dark < TEXT_SOFT_SHADOW_LEVEL ? dark : TEXT_SOFT_SHADOW_LEVEL;
+    return dark < TEXT_SOFT_ITEM_LEVEL ? dark : TEXT_SOFT_ITEM_LEVEL;
 }
 
 int text_soft_title_shadow(const uint8_t *mask, int w, int h, int x, int y)

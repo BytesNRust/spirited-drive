@@ -84,10 +84,11 @@ static void test_the_items_shadow(void)
     uint8_t m[W * H] = { 0 };
     for (int y = 4; y < 14; y++)
         for (int x = 4; x < 14; x++) m[y * W + x] = 15;
-    CHECK_EQ_INT(text_soft_item_shadow(m, W, H, 15, 15), TEXT_SOFT_SHADOW_LEVEL);   /* the hard part */
+    CHECK_EQ_INT(text_soft_item_shadow(m, W, H, 15, 15), 11);   /* the hard part, of 15 (the owner's pick: lighter than the small text's) */
+    CHECK_EQ_INT(text_soft_shadow(m, W, H, 15, 15), 12);
     const int near = text_soft_item_shadow(m, W, H, 17, 17), far = text_soft_item_shadow(m, W, H, 20, 20);
     CHECK_EQ_INT(text_soft_shadow(m, W, H, 17, 17), 0);
-    CHECK(near >= 4 && near < TEXT_SOFT_SHADOW_LEVEL);
+    CHECK(near >= 4 && near < TEXT_SOFT_ITEM_LEVEL);
     CHECK(far > 0 && far < near);
     CHECK_EQ_INT(text_soft_item_shadow(m, W, H, 13 + TEXT_SOFT_ITEM_REACH + 1, 13 + TEXT_SOFT_ITEM_REACH + 1), 0);
     CHECK_EQ_INT(text_soft_item_shadow(m, W, H, 2, 2), 0);
