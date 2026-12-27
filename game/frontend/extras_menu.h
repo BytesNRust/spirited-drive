@@ -49,7 +49,7 @@ enum {
     ROW_EXTRA_LIVERY,                                /* port: Unlocks & mods, the car colours: the console version liveries and the catalogue paints (port_extras.h) */
     ROW_BODY_SHINE,                                  /* port: Unlocks & mods, Off / Soft / Full (port_extras.h's paint_shine) */
     ROW_PARTICLES,                                   /* port: Unlocks & mods' last, Particle effects, Original / Improved (port.cfg's sparks and exhaust_vapour) */
-    ROW_UNITS, ROW_ASSISTS, ROW_BUMPER_MIRROR, ROW_BUMPER_RADAR, ROW_RADAR_BEEP, ROW_REPLAY, ROW_MARKERS,   /* In-race options */
+    ROW_UNITS, ROW_ASSISTS, ROW_MIRRORS, ROW_BUMPER_MIRROR, ROW_BUMPER_RADAR, ROW_RADAR_BEEP, ROW_REPLAY, ROW_MARKERS,   /* In-race options */
     ROW_STATS,                                     /* port: In-race options' last, the race's F12 switch */
     ROW_DASH_BOX,                                  /* port: In-race options' the dash's map box (port_extras.h) */
     ROW_TACH,                                      /* port (#417): the outside views' rev counter, Dial / Hidden */
@@ -75,7 +75,7 @@ enum {
 };
 /* port: the screen is a hub (levels, as Controls Setup): five sub-screens and three actions. EXTRAS_SCREEN says which row is on which
  * sub-screen, in the order it shows them; the three actions (log folder, Star us, Restore profile defaults) are the hub's own. */
-enum { EXTRAS_SCREENS = 5, EXTRAS_HUB_ACTIONS = 3, EXTRAS_HUB_ROWS = EXTRAS_SCREENS + EXTRAS_HUB_ACTIONS, EXTRAS_SCREEN_MAX = 10 };
+enum { EXTRAS_SCREENS = 5, EXTRAS_HUB_ACTIONS = 3, EXTRAS_HUB_ROWS = EXTRAS_SCREENS + EXTRAS_HUB_ACTIONS, EXTRAS_SCREEN_MAX = 11 };
 enum { SCREEN_CHEATS = 0, SCREEN_UNLOCKS, SCREEN_DRIVING, SCREEN_RACE, SCREEN_MISC };
 typedef struct ExtrasScreen {
     const char *name;

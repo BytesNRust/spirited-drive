@@ -218,6 +218,9 @@ static void test_tables(void)
     CHECK_EQ_INT(e.extra_liveries, 1);
     CHECK_EQ_INT(e.rally_gravel, 1);
     CHECK_EQ_INT(e.bumper_mirror + e.bumper_radar + e.follow_camera, 3);
+    CHECK_EQ_INT(e.mirrors, MIRRORS_DOORS);
+    CHECK_EQ_INT(port_profile_extras(PROFILE_RESTORED, port_extras_defaults()).mirrors, MIRRORS_INSIDE);
+    CHECK_EQ_INT(port_profile_extras(PROFILE_STOCK, port_extras_defaults()).mirrors, MIRRORS_INSIDE);
     CHECK_EQ_INT(e.variant_time, 1);   /* the time of day also with Mirror and Rally */
     CHECK_EQ_INT(port_profile_extras(PROFILE_RESTORED, port_extras_defaults()).variant_time, 0);
     CHECK_EQ_INT(port_profile_settings(PROFILE_STOCK, base).fullscreen, 1);   /* the three start full screen */

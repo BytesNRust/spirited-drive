@@ -157,7 +157,7 @@ static void test_every_screen_shows_its_rows(void)
 {
     const char *const LABELS[EXTRAS_ROWS] = {
         "Explode mode", "Nitro mode", "Turbo mode", "No flip on crash", "Warrior Player Car", "Lunar Gravity", "Warrior Rival Car", "Lunar Springs Track",
-        "Unlock Level", "Car Colours", "Body shine", "Particle effects", "Speed units", "No driving assists", "Bumper view mirror", "Exterior views police radar", "Police radar beep",
+        "Unlock Level", "Car Colours", "Body shine", "Particle effects", "Speed units", "No driving assists", "Mirrors", "Bumper view mirror", "Exterior views police radar", "Police radar beep",
         "Replay cameras in race mode", "Rival car markers", "3D render stats", "Right panel", "Rev counter gauge", "Pedal and steering gauges", "360 Camera", "Ghost car", "Difficulty", "Traffic", "Police", "Police car", "Traffic",
         "Start Screen", "Intro video", "Card badges (track, car)", "On-screen keyboard", "VHS replay", "VHS replay display", "Open the log folder", "Star us on GitHub",
         "Restore profile defaults", "Statistics", "New usage ID" };
@@ -315,6 +315,30 @@ static void test_right_panel_and_rev_counter_rows(void)
         CHECK_EQ_INT(r.fake.saved.tach, c == 1 ? TACH_HIDDEN : TACH_DIAL);
         CHECK_EQ_INT(r.fake.saved.pedals_hud, c == 2);
         CHECK(shown(&r.fake, CASES[c].label));
+        CHECK(shown(&r.fake, CASES[c].word));
+    }
+}
+
+/* Mirrors: Hidden, Inside only, No reflection (the door mirrors with their glass plain), All */
+static void test_mirrors_row_steps_through_its_four_values(void)
+{
+    static const struct { MirrorsShown from; int key; MirrorsShown saved; const char *word; } CASES[] = {
+        { MIRRORS_INSIDE, RIGHT, MIRRORS_DOORS_PLAIN, "No reflection" }, { MIRRORS_INSIDE, LEFT, MIRRORS_HIDDEN, "Hidden" },
+        { MIRRORS_DOORS_PLAIN, RIGHT, MIRRORS_DOORS, "All" }, { MIRRORS_DOORS, RIGHT, MIRRORS_HIDDEN, "Hidden" },
+        { MIRRORS_HIDDEN, RIGHT, MIRRORS_INSIDE, "Inside only" },
+    };
+    for (int c = 0; c < 5; c++) {
+        Rig r;
+        int keys[48] = {0};
+        int n = keys_to_row(keys, ROW_MIRRORS);
+        keys[n++] = CASES[c].key;
+        n = finish_downs(keys, n, ROW_MIRRORS);
+        keys[n++] = ENTER;
+        setup(&r);
+        r.e.mirrors = CASES[c].from;
+        run(&r, keys, n);
+        CHECK_EQ_INT(r.fake.saved.mirrors, CASES[c].saved);
+        CHECK(shown(&r.fake, "Mirrors"));
         CHECK(shown(&r.fake, CASES[c].word));
     }
 }
@@ -1433,6 +1457,7 @@ int main(void)
     test_single_race_traffic_row();
     test_police_car_row_without_police_cars();
     test_right_panel_and_rev_counter_rows();
+    test_mirrors_row_steps_through_its_four_values();
     test_body_shine_row_cycles_and_saves();
     test_vhs_replay_row_cycles_and_saves();
     test_vhs_display_row_cycles_and_saves();
