@@ -22,10 +22,11 @@ grep -q '^22 kits made, 0 failed$' "$work/log" || fail "not 22 kits: $(tail -2 "
 [ "$(grep -c '^cfm .*byte for byte$' "$work/log")" -eq 22 ] || fail "not every kit builds its original's CFM"
 for stem in p911 dviper wagon copmust axxess; do
     k="$work/out/$stem"
-    for f in mod.ini README.txt art-source/mesh/near.obj art-source/mesh/far.obj art-generated/model/near/mesh/mesh.header.tsv model/near/bank/bank.tsv model/far/bank/bank.tsv; do
+    for f in mod.ini README.txt art-source/mesh/near.obj art-source/mesh/far.obj art-generated/model/near/mesh/mesh.header.tsv art-generated/model/near/bank/bank.tsv art-generated/model/far/bank/bank.tsv; do
         [ -f "$k/$f" ] || fail "$stem has no $f"
     done
-    [ ! -e "$k/model/near/mesh" ] && [ ! -e "$k/car_masks" ] || fail "$stem has an old-layout folder"
+    [ ! -e "$k/model" ] && [ ! -e "$k/car_masks" ] || fail "$stem has an old-layout folder"
+    ls "$k"/art-source/textures/near/*.psd "$k"/art-source/textures/far/*.psd >/dev/null 2>&1 || fail "$stem has no texture PSDs"
     [ ! -e "$k/art-generated/car_masks/dash_mask.png" ] || fail "$stem carries the stray car_masks dash_mask.png"
 done
 for f in "$work"/out/p911/art-generated/car_masks/*_mask.png; do
@@ -55,6 +56,9 @@ for stem in p911 wagon copmust traffc probe; do
     up=$(echo "$stem" | tr a-z A-Z)
     "$studio" car build "$work/out/$stem" >"$work/log3" 2>&1 || fail "car build of the original $stem: $(cat "$work/log3")"
     cmp -s "$orig/SIMDATA/CARFAMS/$up.CFM" "$work/out/$stem/build/piece/SIMDATA/CARFAMS/$up.CFM" || fail "$stem's preview CFM is not the original's"
+    for f in "$work/out/$stem"/art-generated/car_masks/*_mask.png; do
+        [ ! -e "$f" ] || cmp -s "$f" "$(find "$data/car_masks" -ipath "*/$stem/${f##*/}")" || fail "Build changed $stem's ${f##*/}"
+    done
     ls "$work/out/$stem"/build/*.zip >/dev/null 2>&1 && fail "$stem was packaged: an original has no package"
 done
 "$exporter" "$orig" "$data" "$work/out" >"$work/log2" 2>&1 && fail "a second export into the same folder went on"

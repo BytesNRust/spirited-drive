@@ -1202,7 +1202,7 @@ if(NOT EMSCRIPTEN)
         add_test(NAME catalogue_collect COMMAND ${Python3_EXECUTABLE} -B ${CMAKE_SOURCE_DIR}/tests/catalogue_collect.py $<TARGET_FILE:tnfs> $<TARGET_FILE:catalogue_index>)
     endif()
     # dep100 item 6: the originals as kits (editor/car_export_kit.c), run by tools/migrate_originals.py; not shipped
-    add_executable(car_export_kits tools/car_export_kits.c tools/car_migrate_art.c editor/car_export_kit.c editor/car_export.c editor/psd_manifest.c editor/track_mask_make_psd.c)
+    add_executable(car_export_kits tools/car_export_kits.c tools/car_migrate_art.c editor/car_export_kit.c editor/car_export.c editor/psd_manifest.c)
     target_include_directories(car_export_kits PRIVATE editor ${CMAKE_SOURCE_DIR})
     target_link_libraries(car_export_kits PRIVATE tnfs_tools tnfs_core)
     target_compile_options(car_export_kits PRIVATE ${TNFS_WARNINGS})
