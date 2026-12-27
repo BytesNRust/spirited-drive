@@ -40,6 +40,7 @@
 
 #include "game/race/race_follow.h"
 #include "game/sys/port_controls.h"
+#include "game/viewer/replay_vhs.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -50,6 +51,7 @@ static int light_edit_started;         /* a headless run's screenshot starts the
 static LightEdit light_edit;          /* port (light_edit): the live light editor (light_edit.h) */
 static RaceStats race_stats;          /* port: F12's overlay, its figures and its switch (race_stats.h) */
 static WrongWay wrong_way;            /* port (wrong_way): the player's wrong-way warning (wrong_way.h) */
+static int vhs_wanted = -1;          /* port (replay_vhs): read as the race starts; -1 not read (a headless screenshot) */
 static int pedals_hud_on = -1;        /* port (pedals_hud, Restomod): the pedals and wheel readout, as the race started; -1 not read (a headless screenshot) */
 
 
@@ -481,6 +483,23 @@ static const PlatformOverlay *map_backdrop(void)
     return map_disc_overlay(drive_hud.map + DRIVE_VIEW_HEADER, DRIVE_MAP_W, DRIVE_MAP_H, at.x, at.y, drive_wide_active() ? drive_wide.scale : 1);
 }
 
+/* port (replay_vhs): Customize's VHS replay over a replay, Restomod only (the other modes read Off) */
+static int vhs_level(void)
+{
+    if (vhs_wanted < 0) vhs_wanted = port_extras_load().replay_vhs;
+    return vhs_replay_shown(drive_sim.race.replay, drive_sim.race.phase) ? vhs_wanted : VHS_OFF;
+}
+
+void drive_vhs_sound(void) { drive_audio_tape(drive_sim.race.sound_silent ? VHS_OFF : vhs_level()); }
+
+static const PlatformOverlay *frame_overlay(int width, int height)
+{
+    static VhsPicture vhs;
+    drive_vhs_sound();
+    const int clear_from = vhs_clear_from(height, drive_sim.race.replay != 0 && drive_replay_bare());   /* as drive_hud hides them */
+    return vhs_picture(&vhs, vhs_level(), (uint32_t)drive_sim.race.tick, width, height, clear_from, map_backdrop());
+}
+
 void drive_compose_image(const uint8_t *shown, int width, const uint8_t *palette, ViewerImage *out)
 {
     const int height = drive_output_height();
@@ -492,7 +511,7 @@ void drive_compose_image(const uint8_t *shown, int width, const uint8_t *palette
     shown = pedals_readout(shown, width, height, palette, 0);
     shown = wrong_way_compose(&wrong_way, shown, width, height, palette, resource_german());   /* port (wrong_way) */
     light_dash_node();   /* the dash's ratio before the mask is asked for (drive_light_needs_split) */
-    *out = (ViewerImage){ .pixels = shown, .rgb = palette, .width = width, .height = height, .overlay = map_backdrop() };
+    *out = (ViewerImage){ .pixels = shown, .rgb = palette, .width = width, .height = height, .overlay = frame_overlay(width, height) };
     out->mask = drive_light_world_mask(shown, (size_t)width * (size_t)height);
     if (out->mask == NULL) return;
     static uint8_t world[768], half[768], lit[768], colours[PLATFORM_LIT_SLOTS][768];
@@ -556,7 +575,7 @@ void present_drive(const Track *t, uint8_t *pixels)
         shown = light_edit_compose(&light_edit, shown, width, drive_output_height(), t->art.palette, followed != NULL ? (uint32_t)followed->node : 0);
     }
     const uint8_t *mask = drive_light_world_mask(shown, (size_t)width * (size_t)drive_output_height());   /* the overlay is 2D */
-    const PlatformOverlay *const backdrop = map_backdrop();
+    const PlatformOverlay *const backdrop = frame_overlay(width, drive_output_height());
     if (present_dry) {
         drive_panel_pointer_off();
         return;
@@ -714,6 +733,7 @@ int drive_window(const Track *t, uint8_t *pixels)
     light_edit_start(&light_edit, light_edit_wanted()), light_edit_started = 1;   /* port (light_edit) */
     race_stats_start(&race_stats, port_extras_race_on(RACE_SWITCH_STATS));  /* port: the overlay as the mode's file has it */
     pedals_hud_on = port_extras_load().pedals_hud;
+    vhs_wanted = port_extras_load().replay_vhs;
     wrong_way = (WrongWay){ 0 };   /* port (wrong_way): a new race starts with no warning */
     memset(&drive_interp, 0, sizeof drive_interp);
     drive_interp.on = 1;
