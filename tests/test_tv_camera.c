@@ -612,6 +612,41 @@ static void test_a_post_moves_out_from_behind_trees(void)
     CHECK(side > -8);
 }
 
+/* trees both sides of a straight road: the helicopter keeps the car in sight all through its turns, without jumping */
+static void test_the_helicopter_keeps_a_clear_line_among_trees(void)
+{
+    const Road straight = { 0, 0 };
+    Wooded w = { .ground = { &straight, 0, 0 } };
+    const TvGround wood = { ground_segment, &w, tree_at };
+    for (double z = 100; w.count + 2 <= 128; z += 22) {
+        w.tree[w.count++] = billboard(-11, z, -11, z + 9);
+        w.tree[w.count++] = billboard(11, z + 11, 11, z + 20);
+    }
+    for (int front = 0; front <= 1; front++) {
+        const TvShot shot = front ? TV_SHOT_HELI_FRONT : TV_SHOT_HELI_SIDE;
+        int hidden = 0, frames = 0;
+        double jump = 0;
+        tv_camera_forget();
+        for (int run = 0; run < 6; run++) {
+            const int stretch = 2 + run / 2;
+            const double lane = run & 1 ? 4 : -4;   /* a car is seldom in the middle */
+            double last[3] = { 0 };
+            for (int32_t tick = 0; tick < 900; tick++, frames++) {
+                const double z = (stretch * 40 - 25) * 6.0 + tick * 0.26;
+                const TvTarget car = { (int32_t)(lane * M), 0, (int32_t)(z * M), (int32_t)(z / 6), 0, 0 };
+                const TvCamera c = tv_camera_at(road_node, &straight, &wood, shot, car, tick);
+                const double eye[3] = { c.position[0] / M, c.position[1] / M, c.position[2] / M }, at[3] = { lane, 0.6, z };
+                hidden += !tv_sight_clear(&wood, eye, (int32_t)(eye[2] / 6), at, car.node);
+                const double now[3] = { eye[0] - lane, eye[1], eye[2] - z };
+                if (tick > 0) jump = fmax(jump, sqrt(pow(now[0] - last[0], 2) + pow(now[1] - last[1], 2) + pow(now[2] - last[2], 2)));
+                memcpy(last, now, sizeof last);
+            }
+        }
+        CHECK(hidden * 100 < frames * 3);
+        CHECK(jump < 1.2);
+    }
+}
+
 static void test_no_eye_is_under_the_ground(void)
 {
     const Road straight = { 0, 0 };
@@ -814,6 +849,7 @@ int main(void)
     test_a_tree_hides_what_is_behind_it();
     test_a_two_sided_trees_second_face_hides_too();
     test_a_post_moves_out_from_behind_trees();
+    test_the_helicopter_keeps_a_clear_line_among_trees();
     test_no_eye_is_under_the_ground();
     test_the_helicopter_goes_farther_and_picks_its_side();
     test_the_button_goes_round();
