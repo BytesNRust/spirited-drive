@@ -1,5 +1,6 @@
 /* A car kit's model jobs (import, texture, wheels, undo), re-reading it after a job and exporting a game car as a kit (split from app.c) */
 #include "app.h"
+#include "app_kit_textures.h"
 #include "app_internal.h"
 #include "aw6_import.h"
 #include "track_tex.h"
@@ -43,6 +44,7 @@ int app_model_import(App *a)
     if (!model_change_ready(a, "import")) return 0;
     if (a->import_obj[0] == '\0') return set_status(a, "import: no OBJ chosen"), 0;
     const CarModelImport in = { a->import_obj, a->import_low, a->import_textures, a->import_keep_size };
+    app_kit_textures_stop(a);   /* one writer of art-generated at a time */
     if (!car_build_job_start_import(&a->car_build, a->car.root, a->export_src.cd, &in, why, sizeof why)) {
         snprintf(a->status, sizeof a->status, "import: %s", why);
         return 0;
@@ -61,6 +63,7 @@ int app_model_texture(App *a, int resize)
         c.name = a->mask.tex[a->tex_pick].name;
         c.far_model = a->mask.tex[a->tex_pick].level != 0;
     }
+    app_kit_textures_stop(a);   /* one writer of art-generated at a time */
     if (!car_build_job_start_texture(&a->car_build, a->car.root, &c, why, sizeof why)) {
         snprintf(a->status, sizeof a->status, "texture: %s", why);
         return 0;
@@ -73,6 +76,7 @@ int app_model_wheels(App *a)
 {
     char why[APP_MSG];
     if (!model_change_ready(a, "wheels")) return 0;
+    app_kit_textures_stop(a);   /* one writer of art-generated at a time */
     if (!car_build_job_start_wheels(&a->car_build, a->car.root, a->wheel_png, a->wheel_percent, why, sizeof why)) {
         snprintf(a->status, sizeof a->status, "wheels: %s", why);
         return 0;
