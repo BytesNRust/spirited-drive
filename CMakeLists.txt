@@ -1169,7 +1169,7 @@ if(NOT EMSCRIPTEN)
     else()
         set(TNFS_CARD_SHOT studio/car_card_shot.c)
     endif()
-    add_library(tnfs_tools STATIC studio/fsio.c studio/slot.c studio/track_new.c studio/help.c studio/car_new.c studio/car_import.c studio/car_resize.c studio/car_texture.c studio/car_wheel.c studio/car_kit.c studio/wide_dash_kit.c studio/track_kit.c studio/track_kit_object.c studio/car_kit_check.c studio/car_view.c studio/car_card.c ${TNFS_CARD_SHOT} studio/car_masks.c studio/mod_validate.c studio/mod_pack.c studio/fam_command.c studio/pack_tree.c studio/gt2.c studio/nfs3.c studio/nfs3_track.c studio/hs_track.c studio/track_project.c studio/nfs2.c studio/nfs2_track.c studio/nfs2_dress.c studio/od1.c studio/disc_import.c studio/dash_piece.c studio/dash_new.c)
+    add_library(tnfs_tools STATIC studio/fsio.c studio/slot.c studio/track_new.c studio/help.c studio/car_new.c studio/car_import.c studio/car_resize.c studio/car_texture.c studio/car_wheel.c studio/car_kit.c studio/car_kit_migrate.c studio/wide_dash_kit.c studio/track_kit.c studio/track_kit_object.c studio/car_kit_check.c studio/car_view.c studio/car_card.c ${TNFS_CARD_SHOT} studio/car_masks.c studio/mod_validate.c studio/mod_pack.c studio/fam_command.c studio/pack_tree.c studio/gt2.c studio/nfs3.c studio/nfs3_track.c studio/hs_track.c studio/track_project.c studio/nfs2.c studio/nfs2_track.c studio/nfs2_dress.c studio/od1.c studio/disc_import.c studio/dash_piece.c studio/dash_new.c)
     target_include_directories(tnfs_tools PUBLIC .)
     target_link_libraries(tnfs_tools PUBLIC tnfs_core)
     target_compile_options(tnfs_tools PRIVATE ${TNFS_WARNINGS})
@@ -3770,6 +3770,8 @@ if(NOT EMSCRIPTEN)
         add_test(NAME car_texture_game COMMAND sh ${CMAKE_SOURCE_DIR}/tests/car_texture.sh $<TARGET_FILE:tnfs> $<TARGET_FILE:tnfs-studio> ${CMAKE_SOURCE_DIR}/original ${CMAKE_SOURCE_DIR}/data $<TARGET_FILE:blender_like_tool>)
         add_test(NAME car_kit_cli COMMAND sh ${CMAKE_SOURCE_DIR}/tests/car_kit_cli.sh $<TARGET_FILE:tnfs-studio> ${CMAKE_SOURCE_DIR}/original ${CMAKE_SOURCE_DIR}/data)
         set_tests_properties(car_kit_cli PROPERTIES TIMEOUT 300)
+        add_test(NAME car_kit_migrate COMMAND sh ${CMAKE_SOURCE_DIR}/tests/car_kit_migrate.sh $<TARGET_FILE:tnfs-studio> ${CMAKE_SOURCE_DIR}/editor/art/empty_car)
+        set_tests_properties(car_kit_migrate PROPERTIES TIMEOUT 300)
         add_test(NAME stock_outside_band_game COMMAND sh ${CMAKE_SOURCE_DIR}/tests/stock_outside_band_game.sh $<TARGET_FILE:tnfs> ${CMAKE_SOURCE_DIR}/original WORKING_DIRECTORY ${CMAKE_SOURCE_DIR})
         set_tests_properties(stock_outside_band_game PROPERTIES TIMEOUT 600 SKIP_RETURN_CODE 77)
         add_test(NAME car_export_kits COMMAND sh ${CMAKE_SOURCE_DIR}/tests/car_export_kits.sh $<TARGET_FILE:car_export_kits> ${CMAKE_SOURCE_DIR}/original ${CMAKE_SOURCE_DIR}/data $<TARGET_FILE:tnfs-studio>)
@@ -4938,7 +4940,7 @@ set(TNFS_SKIP_TESTS light_rows_game
     track_piece_run car_own_behaviour popup_headlights_game track_new track_piece_drive track_piece_drive_names race_field_settings replay_police pause_map_added editor_e2e_track_a editor_e2e_track_b editor_e2e_car_a editor_e2e_car_b editor_copy_originals editor_tweak_list
     editor_tweak_pack editor_tweak_flows_a editor_tweak_flows_b editor_first_start_flow editor_tweak_game_data editor_original_psd_newer editor_car_dash_psd editor_e2e_diablo editor_traffic_car_panel_axxess editor_traffic_car_panel_copmust editor_real_workspace
     editor_e2e_cockpit editor_e2e_kit manager_catalogue_drive editor_import_race car_new car_card model_build mod_install_game_cars mod_install_game_tweak mod_install_game_before mod_install_game_tri mod_install_game_stock
-    car_import_game car_resize_game car_texture_game car_kit_cli car_export_kits migration_acceptance reference_mod car_mask_psd track_mask_psd track_starter_psds dash_mask_psd
+    car_import_game car_resize_game car_texture_game car_kit_cli car_kit_migrate car_export_kits migration_acceptance reference_mod car_mask_psd track_mask_psd track_starter_psds dash_mask_psd
     dash_psd_update dash_color_draft spirited_logo spirited_icon replay_conditions_cd replay_conditions_recorded replay_conditions_extras replay_conditions_extras_old replay_conditions_mode_old
     replay_conditions_mode_recorded replay_conditions_mode_grip replay_window_resizes_stock_to_restomod replay_window_resizes_same_shape
     replay_bare_game replay_pointer_wide replay_pointer_stock pause_replay pause_menu_sounds time_of_day_tint two_tracks_reflectors trail_frame_skip wipers)

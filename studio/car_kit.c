@@ -394,6 +394,21 @@ static int convert_level(const char *kit, int level, FileSet *bank, int write, u
     return ok;
 }
 
+int car_kit_apply_textures(const char *kit, ExchangeError *err)
+{
+    static const CarKitPath BANK[CAR_KIT_LEVELS] = { CAR_KIT_NEAR_BANK, CAR_KIT_FAR_BANK };
+    char dir[PATH_MAX];
+    int ok = 1;
+    for (int l = 0; ok && l < CAR_KIT_LEVELS; ++l) {
+        FileSet bank;
+        fileset_init(&bank);
+        joined(dir, sizeof dir, kit, car_kit_path(BANK[l]));
+        ok = fsio_read_tree(dir, &bank, err) && convert_level(kit, l, &bank, 1, NULL, err);
+        fileset_free(&bank);
+    }
+    return ok;
+}
+
 /* ---- car build */
 
 /* the kit's sources as car_kit_build reads them */
