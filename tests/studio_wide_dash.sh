@@ -61,6 +61,19 @@ wide "$kit" remove || fail "not removed"
 [ ! -e "$kit/art-generated/dash_wide/NTEST.txt" ] || fail "the .txt is still there"
 [ -s "$kit/art-source/dash_wide/NTEST_template.png" ] || fail "remove took the template"
 
+# the wiper's points: written into the picture's .txt beside its other lines, kept when the picture is replaced, and cleared
+wide "$kit" apply "$work/picture.png" || fail "not applied for the wipers"
+wide "$kit" wipers 1 2 3 4 5 6 7 8 9 10 11 12 || fail "the wiper points were not taken"
+grep -qx 'wiper=1 2 3 4 5 6' "$kit/art-generated/dash_wide/NTEST.txt" && grep -qx 'wiper=7 8 9 10 11 12' "$kit/art-generated/dash_wide/NTEST.txt" || fail "no wiper lines"
+grep -q '^mirror=960 100 180' "$kit/art-generated/dash_wide/NTEST.txt" || fail "the wiper points lost the mirror"
+wide "$kit" apply "$work/picture.png" || fail "not replaced under the wiper points"
+[ "$(grep -c '^wiper=' "$kit/art-generated/dash_wide/NTEST.txt")" = 2 ] || fail "a new picture lost the wiper points"
+wide "$kit" wipers || fail "not cleared"
+if grep -q '^wiper=' "$kit/art-generated/dash_wide/NTEST.txt"; then fail "the wiper lines stayed"; fi
+if wide "$kit" wipers 1 2 3; then fail "half a blade was taken"; fi
+wide "$kit" remove || fail "not removed after the wipers"
+if wide "$kit" wipers 1 2 3 4 5 6; then fail "points with no picture were taken"; fi
+
 # a picture whose .txt says so is kept behind the mirror (a High Stakes cabin has no roof of its own there)
 cp "$work/mirrorbank.FSH" "$kit/SIMDATA/DASH/NTESTDH.FSH"
 wide "$kit" apply "$work/red.png" || fail "not applied over the mirror's bank"
