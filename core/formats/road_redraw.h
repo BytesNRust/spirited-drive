@@ -1,0 +1,25 @@
+/* A stretch of a TRI's road drawn anew (BYTES-732, a clone's Layout): between two nodes that keep their place and heading, the road is made again
+ * through the points given (formats/road_path.h), longer or shorter by whole segments. Road and terrain of the stretch are generated, as a track
+ * drawn from nothing's (formats/track_gen.h), with the TRI itself as the template; its objects are gone. Every node, terrain row, speed and
+ * object outside the stretch is the input's, those after it at their new index. Not for a circuit. Pure C. */
+#ifndef TNFS_ROAD_REDRAW_H
+#define TNFS_ROAD_REDRAW_H
+
+#include "formats/road_path.h"
+
+#include <stddef.h>
+#include <stdint.h>
+
+enum { ROAD_REDRAW_POINTS_MAX = 16, ROAD_REDRAW_MIN_SEGMENTS = 8 };
+
+typedef struct {
+    int first, last;   /* node indices, both a segment's first node (multiples of 4), ROAD_REDRAW_MIN_SEGMENTS segments apart at least */
+    int count;
+    RoadPathPoint through[ROAD_REDRAW_POINTS_MAX];   /* metres, the world's x and z */
+} RoadRedraw;
+
+/* The new TRI in *out (malloc'd, *out_size bytes). 0 with `err` and *out NULL: the stretch, the line's limits (road_path.h), or a TRI that cannot
+ * take it. */
+int road_redraw(const uint8_t *tri, size_t size, const RoadRedraw *by, uint8_t **out, size_t *out_size, ExchangeError *err);
+
+#endif

@@ -1,0 +1,144 @@
+/* road_redraw.h: a stretch of a straight road of 6 m nodes drawn anew through a point to its side. */
+#include "formats/road_redraw.h"
+#include "formats/track_gen.h"
+#include "formats/tri.h"
+#include "fake_tri.h"
+#include "test.h"
+
+#include <math.h>
+#include <stdlib.h>
+
+enum { SEGMENTS = 30, NODES = SEGMENTS * 4 + 1, ROW_BASE = 0x18, ROW = 66 };
+#define SPACING 6.0
+
+
+static uint8_t *road_of(int segments, double spacing, size_t *size)   /* the template goes through a file in the test's folder */
+{
+    const int count = segments * 4 + 1;
+    const char *path = "road_redraw_template.tri";
+    if (!fake_tri_write(path, SEGMENTS)) return NULL;
+    FILE *f = fopen(path, "rb");
+    uint8_t *tmpl = malloc(1 << 20);
+    const size_t n = f != NULL && tmpl != NULL ? fread(tmpl, 1, 1 << 20, f) : 0;
+    if (f != NULL) fclose(f);
+    remove(path);
+    static TrackGenNode nodes[TRACK_GEN_MAX_NODES];
+    memset(nodes, 0, sizeof nodes);
+    for (int i = 0; i < count; ++i) {
+        nodes[i].width = 40;
+        nodes[i].position[2] = (int32_t)lround(i * spacing * 65536.0);
+    }
+    uint8_t *out = NULL;
+    ExchangeError err = { { 0 } };
+    if (!track_generate_nodes(nodes, count, tmpl, n, &out, size, &err)) fprintf(stderr, "%s\n", err.message);
+    free(tmpl);
+    return out;
+}
+
+static int node_i32(const uint8_t *p) { return (int32_t)(p[0] | (uint32_t)p[1] << 8 | (uint32_t)p[2] << 16 | (uint32_t)p[3] << 24); }
+static const uint8_t *node_at(const uint8_t *tri, int i) { return tri + TRI_NODES_OFFSET + (size_t)i * TRI_NODE_SIZE; }
+
+enum { FIRST = 20, LAST = 100 };
+
+static void test_drawn_anew(const uint8_t *base, size_t size)
+{
+    RoadRedraw by = { FIRST, LAST, 1, { { 90, 360 } } };
+    uint8_t *out = NULL;
+    size_t out_size = 0;
+    ExchangeError err = { { 0 } };
+    CHECK(road_redraw(base, size, &by, &out, &out_size, &err));
+    if (out == NULL) { fprintf(stderr, "%s\n", err.message); return; }
+    Tri was, is;
+    CHECK(tri_open(&was, base, size) == TRI_OK && tri_open(&is, out, out_size) == TRI_OK);
+    const int delta = (int)is.node_count - (int)was.node_count;
+    CHECK(delta > 0 && delta % 4 == 0);
+    CHECK(memcmp(node_at(out, 0), node_at(base, 0), (size_t)(FIRST + 1) * TRI_NODE_SIZE) == 0);
+    CHECK(memcmp(node_at(out, LAST + delta), node_at(base, LAST), (size_t)((int)was.node_count - LAST) * TRI_NODE_SIZE) == 0);
+    CHECK(memcmp(out + is.terrain_offset, base + was.terrain_offset, (size_t)(FIRST / 4) * TRI_SEGMENT_SIZE) == 0);
+    CHECK(memcmp(out + is.terrain_offset + (size_t)((LAST + delta) / 4) * TRI_SEGMENT_SIZE, base + was.terrain_offset + (size_t)(LAST / 4) * TRI_SEGMENT_SIZE,
+                 (size_t)(SEGMENTS - LAST / 4) * TRI_SEGMENT_SIZE) == 0);
+    double nearest = 1e9;
+    for (int i = FIRST + 1; i <= LAST + delta; ++i) {
+        const uint8_t *a = node_at(out, i - 1), *b = node_at(out, i);
+        const double dx = (node_i32(b + 8) - node_i32(a + 8)) / 65536.0, dz = (node_i32(b + 16) - node_i32(a + 16)) / 65536.0;
+        CHECK(hypot(dx, dz) > 4 && hypot(dx, dz) < 10);
+        nearest = fmin(nearest, hypot(node_i32(b + 8) / 65536.0 - 90, node_i32(b + 16) / 65536.0 - 360));
+    }
+    CHECK(nearest < 3);
+    /* the objects: the one before stays, the one inside is gone, the one after is at its node's new index */
+    CHECK(node_i32(out + is.scenery_offset) == 10);
+    CHECK(node_i32(out + is.scenery_offset + TRI_SCENERY_SIZE) == 110 + delta);
+    CHECK(node_i32(out + is.scenery_offset + 2 * TRI_SCENERY_SIZE) == -1);
+    free(out);
+}
+
+/* the road climbing 5 %: the stretch climbs on, about evenly, and every segment keeps a speed of its own place */
+static void test_on_a_hill(uint8_t *base, size_t size)
+{
+    enum { SLOPE = 130 };   /* 14-bit: atan(0.05) */
+    for (int i = 0; i <= SEGMENTS * 4; ++i) {
+        uint8_t *n = base + TRI_NODES_OFFSET + (size_t)i * TRI_NODE_SIZE;
+        const int32_t y = (int32_t)lround(node_i32(n + 16) * 0.05);
+        for (int k = 0; k < 4; ++k) n[12 + k] = (uint8_t)((uint32_t)y >> (8 * k));
+        n[0x14] = SLOPE, n[0x15] = 0;
+    }
+    for (int s = 0; s < SEGMENTS; ++s) base[TRI_SPEEDS_OFFSET + 3 * s] = (uint8_t)(10 + s);
+    RoadRedraw by = { FIRST, LAST, 1, { { 90, 360 } } };
+    uint8_t *out = NULL;
+    size_t out_size = 0;
+    ExchangeError err = { { 0 } };
+    CHECK(road_redraw(base, size, &by, &out, &out_size, &err));
+    if (out == NULL) { fprintf(stderr, "%s\n", err.message); return; }
+    Tri is;
+    CHECK(tri_open(&is, out, out_size) == TRI_OK);
+    const int delta = (int)is.node_count - SEGMENTS * 4;
+    for (int i = FIRST + 1; i <= LAST + delta; ++i) {
+        const uint8_t *a = node_at(out, i - 1), *b = node_at(out, i);
+        const double dx = (node_i32(b + 8) - node_i32(a + 8)) / 65536.0, dz = (node_i32(b + 16) - node_i32(a + 16)) / 65536.0;
+        const double climbed = (node_i32(b + 12) - node_i32(a + 12)) / 65536.0 / hypot(dx, dz);
+        CHECK(climbed > 0.03 && climbed < 0.07);
+    }
+    const uint8_t *speed = out + TRI_SPEEDS_OFFSET;
+    for (int s = 0; s < (int)is.segment_count; ++s) {
+        const int was = speed[3 * s] - 10;
+        if (s < FIRST / 4) CHECK(was == s);
+        else if (s < (LAST + delta) / 4) CHECK(was >= FIRST / 4 && was < LAST / 4);
+        else CHECK(was == s - delta / 4);
+    }
+    free(out);
+}
+
+static void refused(const uint8_t *base, size_t size, RoadRedraw by)
+{
+    uint8_t *out = NULL;
+    size_t out_size = 0;
+    ExchangeError err = { { 0 } };
+    CHECK(!road_redraw(base, size, &by, &out, &out_size, &err));
+    CHECK(out == NULL && err.message[0] != '\0');
+}
+
+int main(void)
+{
+    size_t size = 0;
+    uint8_t *base = road_of(SEGMENTS, SPACING, &size);
+    CHECK(base != NULL);
+    if (base == NULL) return TEST_REPORT();
+    Tri t;
+    CHECK(tri_open(&t, base, size) == TRI_OK);
+    static const int NODE[3] = { 10, 60, 110 };
+    for (int i = 0; i < 4; ++i) {
+        const uint32_t n = i < 3 ? (uint32_t)NODE[i] : 0xffffffffu;
+        for (int k = 0; k < 4; ++k) base[t.scenery_offset + (size_t)i * TRI_SCENERY_SIZE + k] = (uint8_t)(n >> (8 * k));
+    }
+    test_drawn_anew(base, size);
+    refused(base, size, (RoadRedraw){ 22, LAST, 0, { { 0, 0 } } });    /* not a segment's first node */
+    refused(base, size, (RoadRedraw){ 20, 40, 0, { { 0, 0 } } });      /* too short */
+    refused(base, size, (RoadRedraw){ 20, 400, 0, { { 0, 0 } } });     /* past the end */
+    refused(base, size, (RoadRedraw){ FIRST, LAST, 1, { { 60, 135 } } });    /* too tight */
+    base[4] = SEGMENTS;                                                     /* a circuit */
+    refused(base, size, (RoadRedraw){ FIRST, LAST, 0, { { 0, 0 } } });
+    base[4] = 0;
+    test_on_a_hill(base, size);
+    free(base);
+    return TEST_REPORT();
+}
