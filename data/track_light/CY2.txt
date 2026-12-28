@@ -1267,7 +1267,7 @@ time A
   tunnel_look 1572 1575 lamps 0
 
 time B
-  tunnel_look 70 ffffff lamps 100 reach 1
+  tunnel_look 70 ffffff lamps 66.67 reach 1
   tunnel_look 336 347 70 lamps 0
   brightness 0 336 300 right
   tunnel_look 364 371 70 lamps 0

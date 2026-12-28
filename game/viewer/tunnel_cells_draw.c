@@ -47,10 +47,12 @@ int tunnel_cells_draw(const QuadTarget *q, const View *view, const FshEntry *tex
                 track_light_xz[k][0] = piece.xz[k][0], track_light_xz[k][1] = piece.xz[k][1];
                 track_light_node[k] = (uint32_t)lrint(lerp((double)node_a, (double)node_b, piece.s[k]));
             }
+            const uint8_t (*lit)[256] = tables;
+            tunnel_beam(&lit, piece.dark);   /* port (tunnel beam) */
             float heat[4];
             const uint8_t (*top)[256] = NULL;
-            if (lamp_polygon_tunnel(heat, &top)) modern_road_cell_lit_warm(q, view, texture, piece.uv, pc, transparent, tables, piece.dark, top, heat, LAMP_STEPS);
-            else modern_road_cell_lit(q, view, texture, piece.uv, pc, transparent, tables, piece.dark);
+            if (lamp_polygon_tunnel(heat, &top)) modern_road_cell_lit_warm(q, view, texture, piece.uv, pc, transparent, lit, piece.dark, top, heat, LAMP_STEPS);
+            else modern_road_cell_lit(q, view, texture, piece.uv, pc, transparent, lit, piece.dark);
         }
     for (int k = 0; k < 4; k++) track_light_node[k] = saved_node[k], track_light_xz[k][0] = saved_xz[k][0], track_light_xz[k][1] = saved_xz[k][1];
     return 1;

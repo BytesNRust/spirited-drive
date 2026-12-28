@@ -13,6 +13,8 @@ void track_node_light_free(TrackNodeLight *light)
     free(light->hall);
     free(light->tunnel);
     free(light->lamps_off);
+    free(light->wall_node);
+    light->wall_node = NULL;
     free(light->lamp_pct);
     light->lamp_pct = NULL;
     light->lamps_off = NULL;
@@ -212,20 +214,10 @@ void track_node_light_tunnel_look(const TrackNodeLight *light, const float shown
     memcpy(out->cast, warm_cast != NULL ? warm_cast : kind == 2 ? NO_CAST : TUNNEL_CAST, sizeof out->cast);
 }
 
-/* port (tunnel_pool): at night (with the pool) a tunnel whose lamps are at 0 % is as dark as the open road and the car's beam lights it as it lights the open road: it is lit and drawn as the open night.
- * `node` is a file's node (track_node_light_old_node) */
-static int unlit_open_at(const TrackNodeLight *light, uint32_t file_node)
-{
-    return light != NULL && (light->pool != NULL || light->tunnel_pool != NULL) && light->lamps_off != NULL && light->nodes > 0 && light->lamps_off[file_node % light->nodes] != 0;
-}
-
-static int lit_pool_share(const TrackNodeLight *light, uint32_t node);
-
 int track_node_light_tunnel_class(const TrackNodeLight *light, uint32_t node)
 {
     const uint32_t file_node = light != NULL ? track_node_light_old_node(light, node) : 0;
     const int forest = light != NULL && light->forest_road && file_node >= light->forest_from && file_node <= light->forest_to;   /* port (forest_neutral): its shade is not a tunnel's */
-    if (unlit_open_at(light, file_node) || lit_pool_share(light, node) > 0) return TRACK_NODE_LIGHT_CLASS_UNLIT;   /* port (tunnel_pool): and a lit tunnel's under 100 % lamps by day, so the pool's light and the dark are in the same tables from 1 % to 0 % */
     if (!forest && track_node_light_tunnel(light, node)) return 1;
     if (light == NULL || light->pool_class == NULL || light->nodes == 0) return 0;
     const uint8_t c = light->pool_class[node % light->nodes];
@@ -248,24 +240,34 @@ int track_node_light_wall_percent(const TrackNodeLight *light)
     return light != NULL && light->wall_percent > 0 ? light->wall_percent : TRACK_NODE_LIGHT_WALL_PERCENT;
 }
 
-float track_node_light_wall_gain(const TrackNodeLight *light)
+int track_node_light_wall_percent_at(const TrackNodeLight *light, uint32_t node)
 {
-    const int wall = track_node_light_wall_percent(light);
-    return light != NULL && light->open_tunnel && wall > 100 ? (float)wall / 100.0f : 1.0f;
+    if (light != NULL && light->wall_node != NULL && light->nodes > 0) {
+        const int own = light->wall_node[track_node_light_old_node(light, node) % light->nodes];
+        if (own > 0) return own;
+    }
+    return track_node_light_wall_percent(light);
 }
 
-/* port (open tunnel): a file's tunnel node reads its row as the open road's, the road's bytes taken down by the wall gain (the tables give it back, track_node_light_tunnel_look) and the walls' kept at their ratio to it:
- * the road 100 / Gp of the row, the walls (every other point, and a wall's 0 beyond a lit foot, which is no data) WALL_PERCENT / Gp, Gp the larger of 100 and WALL_PERCENT, so no byte is over the row's.
- * On a mouth's gradient step the walls' extra over the road comes in by the step's blend, as the light does: whole only on the tunnel's own nodes, so no wall is lighter than the open one just outside */
-static uint8_t open_tunnel_byte(const TrackNodeLight *light, uint32_t node, int row_byte, int point)
+/* the bytes of every file tunnel come down by the largest walls percent of the time, so a tunnel's own never clips */
+static int wall_peak(const TrackNodeLight *light)
 {
     const int wall = track_node_light_wall_percent(light);
-    const int peak = wall > 100 ? wall : 100;
-    const int id = light->tone_id != NULL ? light->tone_id[node] : 0;
-    const int blend = id > 0 && id <= light->tone_count && light->tone[id - 1].look == 2 ? light->tone[id - 1].blend : 100;
-    const int share = point == 0 || point == 1 || point == 6 ? 100 : 100 + (wall - 100) * blend / 100;
-    const int v = (row_byte * share + peak / 2) / peak;
-    return (uint8_t)(v > 255 ? 255 : v);
+    const int peak = light != NULL && light->wall_peak > wall ? light->wall_peak : wall;
+    return peak > 100 ? peak : 100;
+}
+
+float track_node_light_wall_gain(const TrackNodeLight *light)
+{
+    return light != NULL && light->open_tunnel ? (float)wall_peak(light) / 100.0f : 1.0f;
+}
+
+/* port (open tunnel): a file's tunnel node reads its row as the open road's, taken down by the wall gain (the tables give it back, track_node_light_tunnel_look). The walls' own share
+ * is not in the bytes: it is given to the polygons that are walls as they are drawn (tunnel_walls, view_tables.c), since which points of a row are the road's changes with the track */
+static uint8_t open_tunnel_byte(const TrackNodeLight *light, int row_byte)
+{
+    const int peak = wall_peak(light);
+    return (uint8_t)((row_byte * 100 + peak / 2) / peak);
 }
 
 /* `outer` 0: without the gradient's outer steps (the row as the pool lights it: a beam's light on the open road is not the mouth's ramp); `allow_clamp` 0: a tunnel's road is not held at the tunnel's level (the unlit reading) */
@@ -283,17 +285,17 @@ static uint8_t light_at_rows_x(const TrackNodeLight *light, const uint8_t *rows,
         return (uint8_t)(y >= 1.0f ? 255 : y <= 0.0f ? 0 : y * 255.0f + 0.5f);
     }
     const int tunnel = tunnel_in_file(light, node);
-    const int road_clamps = allow_clamp && tunnel && !(unlit_open_at(light, node) && light->pool != NULL);   /* port (tunnel_pool): at night an unlit tunnel reads its road as open ground (its walls stay the tunnel's); by day the road keeps the tunnel's level, so lamps 1 % -> 0 % never brightens it */
+    const int road_clamps = allow_clamp && tunnel;
     /* in a tunnel a 0 beyond a lit wall foot (point 2 right, 7 left) is no data, not black: the console version shows its walls and pillars at about half light;
      * anywhere else (a cutting, a bridge's shade) a 0 is the black it says */
     const int foot = point >= 3 && point <= 5 ? row[2] : point >= 8 ? row[7] : 0;
     const int open_tunnel = light->open_tunnel && tunnel;   /* a file's tunnel: the open road's row, no cap; its walls are the road's x the wall factor */
-    if (open_tunnel && road_clamps) return open_tunnel_byte(light, node, row[point] == 0 && foot >= TRACK_NODE_LIGHT_WALL_FOOT ? TRACK_NODE_LIGHT_FULL : row[point], point);
+    if (open_tunnel && road_clamps) return open_tunnel_byte(light, row[point] == 0 && foot >= TRACK_NODE_LIGHT_WALL_FOOT ? TRACK_NODE_LIGHT_FULL : row[point]);
     if (tunnel && row[point] == 0 && foot >= TRACK_NODE_LIGHT_WALL_FOOT) return TRACK_NODE_LIGHT_WALL;
     /* the road inside a tunnel (a lit foot with 0s from point 4 on, either side) is dark on the console version although its bytes say 255 */
     /* a tunnel mouth's gradient: over its steps the clamp comes in by the step's blend and a half of it (25, 50, 75 % come in as 37, 75, 100 %): the tunnel's floor is a dark road surface of its own, so the light on the first nodes in has to give way
  * fast for the road not to rise again after the open road's last step; the road darkens node by node instead of all at the first tunnel node */
-    if (outer && !tunnel && !light->open_tunnel && light->tone_id != NULL && light->tone_mask != NULL && !unlit_open_at(light, node)) {   /* the open road before a mouth: toward the light at which it is as dark as the tunnel's own road surface */
+    if (outer && !tunnel && !light->open_tunnel && light->tone_id != NULL && light->tone_mask != NULL) {   /* the open road before a mouth: toward the light at which it is as dark as the tunnel's own road surface */
         const int id = light->tone_id[node];
         if (id > 0 && id <= light->tone_count && light->tone[id - 1].look == 3) {
             const int share = light->tone[id - 1].share;
@@ -389,48 +391,27 @@ static int made_tunnel(const TrackNodeLight *light, uint32_t node)
 }
 
 /* xz: the point's place on the ground in metres, or NULL when only the node is known (the node's centre is used with headlight_cone) */
-enum { DARK_AS_IS = 0, DARK_AS_UNLIT = 1, DARK_AS_UNLIT_NO_BEAM = 2 };
-
 static float time_mean = 1.0f;
 void track_node_light_set_time_mean(float mean) { time_mean = mean; }
 float track_node_light_time_mean(void) { return time_mean; }
 
-static uint8_t light_at_dark_as(const TrackNodeLight *light, uint32_t node, int point, const double *xz, int mode)
+static uint8_t light_at_dark(const TrackNodeLight *light, uint32_t node, int point, const double *xz)
 {
-    uint8_t v = mode != DARK_AS_IS && light != NULL && light->pool != NULL ? light_at_rows_ex(light, light->data, node, point, 0) : light_at(light, node, point);   /* at night the unlit reading is the open ground's: no road clamp */
-    if (light == NULL) return v;
-    const HeadlightPool *const pool = light->pool != NULL ? light->pool : light->tunnel_pool;   /* port (tunnel_pool): by day only an unlit tunnel's nodes have a pool */
-    const int unlit = mode != DARK_AS_IS || unlit_open_at(light, track_node_light_old_node(light, node));
-    if (pool == NULL || (light->pool == NULL && !unlit)) return v;
-    const int lift = mode == DARK_AS_UNLIT_NO_BEAM ? 0 : pool->cone && xz != NULL ? headlight_pool_lift_xz(pool, xz[0], xz[1]) : headlight_pool_beam(pool, node);   /* port (headlight_cone): the beam at the point itself */
+    uint8_t v = light_at(light, node, point);
+    if (light == NULL || light->pool == NULL) return v;   /* by day the pool in a tunnel is laid on the polygons as they are drawn (tunnel_beam, view_tables.c) */
+    /* port (tunnel beam): a file's tunnel or hall keeps its surfaces' light in the bytes, whatever the time: the beam is laid over it when it is drawn */
+    if (light->open_tunnel && light->look_set && (track_node_light_tunnel(light, node) || (light->hall != NULL && light->nodes > 0 && light->hall[node % light->nodes]))) return v;
+    const HeadlightPool *const pool = light->pool;
+    const int lift = pool->cone && xz != NULL ? headlight_pool_lift_xz(pool, xz[0], xz[1]) : headlight_pool_beam(pool, node);   /* port (headlight_cone): the beam at the point itself */
     if (light->shoulder_road && (point == 2 || point == 7) && !track_node_light_tunnel(light, node)) {   /* port (shoulder_light): where the beam is, the shoulder's far edge takes the road's light (the made rows leave it near black and the beam only scales the row's light); the more of the beam, the more of it, so far ground is as it was */
         const int road = light_at(light, node, point == 2 ? 1 : 6);
         if (road > v) v = (uint8_t)(v + (road - v) * (lift * lift / 256) / 256);   /* the beam's weight squared: the far, faint end of the cone leaves the row alone */
     }
-    if (unlit || (!track_node_light_tunnel(light, node) && !headlight_pool_tunnel(pool, node))) {
-        double look_percent = light->look_light;
-        float look_cast[3];
-        if (light->pool == NULL && light->open_tunnel) track_node_light_zone_look_blend(light, track_node_light_old_node(light, node), time_mean, &look_percent, look_cast);   /* an open tunnel's step: part of the way from the open road's light to the look, in the polygons' own light */
-        else if (light->pool == NULL) track_node_light_zone_look_at(light, track_node_light_old_node(light, node), &look_percent, look_cast);   /* the zone's own look, when it has one */
-        int base_dark = light->pool != NULL ? HEADLIGHT_FLOOR : (int)(256.0 * look_percent / 100.0 * (double)track_node_light_wall_gain(light));   /* an open tunnel's bytes are down by the wall gain, which the lit tables give back and these polygon lights carry */
-        double unlit_dark = 1.0;
-        if (light->pool != NULL && unlit && light->look_set) {   /* at night an unlit tunnel's dark is its own: the open night's by the tunnel's Light %, a mouth's step part of the way to it */
-            track_node_light_zone_look_blend(light, track_node_light_old_node(light, node), 1.0f, &look_percent, look_cast);
-            unlit_dark = look_percent / 100.0;
-            base_dark = (int)(HEADLIGHT_FLOOR * unlit_dark);
-        }
-        if (light->pool == NULL && light->data != NULL) {   /* by day the tunnel's road is held at the tunnel's level (as a lit tunnel's is) and the beam lifts it toward the row's own light: the dark is that level, the beam's full light the row */
-            const int open_row = light_at_rows_ex(light, light->data, node, point, 0);
-            if (open_row > v) base_dark = base_dark * v / open_row, v = (uint8_t)open_row;
-        }   /* by day the unlit tunnel stays as dark as its look says, and the beam lifts it */
+    if (!track_node_light_tunnel(light, node) && !headlight_pool_tunnel(pool, node)) {
+        const int base_dark = HEADLIGHT_FLOOR;
         int gain = headlight_pool_gain_at_lift(base_dark < 16 ? 16 : base_dark > 256 ? 256 : base_dark, lift);   /* the pool is as wide as the road and its shoulders: the ground beyond takes less of it */
         int floor = base_dark < 16 ? 16 : base_dark > 256 ? 256 : base_dark;
-        if (unlit_dark != 1.0) floor = HEADLIGHT_FLOOR;   /* the look is taken off the open night's dark after its lift, or the City's lift would wash it out */
         if (light->night_lift > 0) floor += (256 - floor) * light->night_lift / 256;   /* port (city_lift, vegas_lift): the dark of the open night is less deep, a lit pool keeps its full light */
-        if (unlit_dark != 1.0) {
-            const double own = floor * unlit_dark;
-            floor = own < 16.0 ? 16 : own > 256.0 ? 256 : (int)own;
-        }
         const int share = pool->cone && xz != NULL ? 256 : headlight_pool_width(point);   /* port (headlight_cone): the cone has its own sides, so the verges and what stands beyond take the beam by where they are */
         const int lamp_floor = track_node_light_lamp_floor(light, node);   /* port (lamp_pool_bright): under a street lamp the floor lifts toward full, by the pool's class (1..4 of 4) */
         if (lamp_floor > floor) floor = lamp_floor;
@@ -443,7 +424,7 @@ static uint8_t light_at_dark_as(const TrackNodeLight *light, uint32_t node, int 
         const int reach = floor + (gain - floor) * share / 256;
         uint8_t open = headlight_pool_apply(v, reach);
         if (reach > floor) {   /* port (pool_brightness): the pool's added light is the row's before the retouches and the mouth's outer steps, mostly; the dark around it keeps them */
-            const uint8_t vp = pool_row(light, node, point, v, !(mode != DARK_AS_IS && light->pool != NULL));
+            const uint8_t vp = pool_row(light, node, point, v, 1);
             const int dark = headlight_pool_apply(v, floor), lit = headlight_pool_apply(vp, reach), dark_vp = headlight_pool_apply(vp, floor);
             const int share_of_pool = (reach - floor) * 256 / (256 - floor);
             const int away = 256 - share_of_pool;   /* 0 in the pool's full light, 256 outside it; cubed, so the retouch's darkness fades in only well outside the lit patch (no seam at its edge) */
@@ -454,7 +435,7 @@ static uint8_t light_at_dark_as(const TrackNodeLight *light, uint32_t node, int 
             const int lit = light->beam_open * lift / 256 * share / 256;
             if (lit > open) open = (uint8_t)lit;
         }
-        if (light->beam_tunnel > 0 && light->nodes > 0 && (unlit || (light->hall != NULL && light->hall[node % light->nodes]))) {   /* port (the tunnel headlight): the lit hall's walls and pillars take the beam too */
+        if (light->beam_tunnel > 0 && light->nodes > 0 && light->hall != NULL && light->hall[node % light->nodes]) {   /* port (the tunnel headlight): the lit hall's walls and pillars take the beam too */
             const int hall_lit = light->beam_tunnel * lift / 256;
             return hall_lit > open ? (uint8_t)hall_lit : open;
         }
@@ -464,49 +445,6 @@ static uint8_t light_at_dark_as(const TrackNodeLight *light, uint32_t node, int 
     const uint8_t scaled = made_tunnel(light, node) ? v : headlight_pool_apply(v, headlight_pool_gain_at_lift(light->tunnel_floor > 0 ? light->tunnel_floor : TUNNEL_FLOOR, lift));   /* a made light's tunnel (made_tunnels) keeps the dusk's light its rows carry: the night's floor is the open road's */
     const int lit = (light->beam_tunnel > 0 ? light->beam_tunnel : TUNNEL_BEAM) * lift / 256;
     return lit > scaled ? (uint8_t)lit : scaled;
-}
-
-static int lit_pool_share(const TrackNodeLight *light, uint32_t node)
-{
-    if (light == NULL || (light->pool == NULL && light->tunnel_pool == NULL) || light->lamp_pct == NULL || light->nodes == 0) return 0;
-    const uint32_t at = track_node_light_old_node(light, node) % light->nodes;
-    const int pct = light->lamp_pct[at];
-    if (pct < 1 || pct >= 100 || !made_tunnel(light, at)) return 0;
-    return (100 - pct) * 256 / 100;
-}
-
-/* by day the beam comes into a tunnel gradually: none at its first node, half at the second, full from the third (from either mouth): the road does not rise at the mouth where the beam starts. 0..256 */
-static int day_beam_edge(const TrackNodeLight *light, uint32_t node)
-{
-    const uint32_t at = track_node_light_old_node(light, node) % light->nodes;
-    for (uint32_t k = 1; k <= 2; k++)
-        if (!made_tunnel(light, (at + k) % light->nodes) || !made_tunnel(light, (at + light->nodes - k) % light->nodes)) return (int)(k - 1) * 128;
-    return 256;
-}
-
-/* xz: the point's place on the ground in metres, or NULL when only the node is known (the node's centre is used with headlight_cone) */
-static uint8_t light_at_dark(const TrackNodeLight *light, uint32_t node, int point, const double *xz)
-{
-    if (light == NULL) return light_at_dark_as(light, node, point, xz, DARK_AS_IS);
-    int share = lit_pool_share(light, node);
-    if (light->pool == NULL && share <= 0 && unlit_open_at(light, track_node_light_old_node(light, node))) share = 256;   /* lamps at 0 %: the whole beam, by day too */
-    if (share <= 0) return light_at_dark_as(light, node, point, xz, DARK_AS_IS);
-    if (light->pool != NULL) {   /* at night: from the lit tunnel's own light (100 %) to the unlit one's, the open night with its beam (0 %), by the share the lamps leave */
-        const int lit = light_at_dark_as(light, node, point, xz, DARK_AS_IS), unlit = light_at_dark_as(light, node, point, xz, DARK_AS_UNLIT);
-        return (uint8_t)(lit + (unlit - lit) * share / 256);
-    }
-    /* by day a tunnel with lamps under 100 % is drawn in the unlit tables (its class): the dark is its look in the polygons' light and the beam's light comes on top, by the share the lamps leave and as far in as the mouth lets it */
-    const int with = light_at_dark_as(light, node, point, xz, DARK_AS_UNLIT), without = light_at_dark_as(light, node, point, xz, DARK_AS_UNLIT_NO_BEAM);
-    const int out = without + (with > without ? (with - without) * share / 256 * day_beam_edge(light, node) / 256 : 0);
-    return (uint8_t)(out > 255 ? 255 : out);
-}
-
-int track_node_light_lamps_beam(const TrackNodeLight *light, uint32_t node)
-{
-    if (light == NULL || light->nodes == 0) return 0;
-    const uint32_t at = node % light->nodes;
-    if (light->lamps_off != NULL && light->lamps_off[at]) return 1;
-    return light->lamp_pct != NULL && light->lamp_pct[at] >= 1 && light->lamp_pct[at] < 100;
 }
 
 int track_node_light_lamp_floor(const TrackNodeLight *light, uint32_t node)

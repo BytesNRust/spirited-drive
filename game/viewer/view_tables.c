@@ -2,6 +2,7 @@
  * is drawn through (draw_uv). ported_view.c makes the tables (light_tables_prepare) and hands the hooks to the track; what this file takes of the view is in view_shared.h. */
 
 #include "game/platform/frame_stats.h"
+#include "game/race/headlight_pool.h"
 #include "game/race/reflector.h"
 #include "game/race/track_mask.h"
 #include "game/sys/port_log.h"
@@ -222,6 +223,11 @@ static int lamp_hue_on(void)
     return on;
 }
 
+/* port (tunnel beam): the gain of a table at full light (the time's own tint taken back), and the bit of a lamp slot's tone that asks for the lamps over such a table */
+static float full_gain(void) { return tone_mean > 0.05f ? 1.0f / tone_mean : 1.0f; }
+enum { LAMP_FULL = 0x80 };
+static int beam_full;   /* the polygon being drawn is under the beam: its lamps' tables are over full light */
+
 /* step s of a slot's tables (s / LAMP_STEPS of its colour added), from the palette and tints the table block saved */
 static void lamp_step_make(LampSlot *slot, int s, int tunnel)
 {
@@ -232,9 +238,16 @@ static void lamp_step_make(LampSlot *slot, int s, int tunnel)
     if (tunnel && light_effects != NULL && (slot->key[4] != 0 || light_effects->look_set)) {   /* port (tunnel hue): in a file's tunnel the lamp's own colour is what shows, not the time's over it */
         track_node_light_hue_back(1.0f, add);
     }
-    if (tunnel && slot->key[4] != 0) {   /* a tunnel of its own look: the lamp's light over that look, not the time's */
+    const int tone = slot->key[4] & ~LAMP_FULL;
+    if (tunnel && (slot->key[4] & LAMP_FULL) != 0) {   /* under the headlights' beam: the lamp's light over the look's colour at full light */
         float grey[3], cast[3];
-        zone_look(&light_effects->tone[slot->key[4] - 1], grey, cast);
+        if (tone != 0) zone_look(&light_effects->tone[tone - 1], grey, cast);
+        else memcpy(cast, tone_cast, sizeof cast);
+        grey[0] = grey[1] = grey[2] = full_gain();
+        (hue ? modern_tunnel_tables_add_hue : modern_tunnel_tables_add)(tone_palette, grey, cast, 0.0f, add, slot->tables[s - 1]);
+    } else if (tunnel && tone != 0) {   /* a tunnel of its own look: the lamp's light over that look, not the time's */
+        float grey[3], cast[3];
+        zone_look(&light_effects->tone[tone - 1], grey, cast);
         (hue ? modern_tunnel_tables_add_hue : modern_tunnel_tables_add)(tone_palette, grey, cast, 0.0f, add, slot->tables[s - 1]);
     } else if (tunnel && tone_have_cast) (hue ? modern_tunnel_tables_add_hue : modern_tunnel_tables_add)(tone_palette, tone_tunnel_tint, tone_cast, tone_min_light, add, slot->tables[s - 1]);
     else (hue ? modern_light_tables_add_hue : modern_light_tables_add)(tone_palette, tone_lit_tint, add, slot->tables[s - 1]);
@@ -350,8 +363,72 @@ static int lamp_polygon_in(int tunnel, float heat[4], const uint8_t (**top)[256]
     }
     const int steps = (int)(hottest * LAMP_STEPS + 0.5f);
     if (steps < 1) return 0;   /* under half a step everywhere: the lit tables, as the pixels would take them */
-    *top = lamp_add_get(mean, bucket, steps, tunnel, tunnel ? own_look_tone(track_light_tunnel >> 3) : 0);
+    *top = lamp_add_get(mean, bucket, steps, tunnel, tunnel ? own_look_tone(track_light_tunnel >> 3) | (beam_full ? LAMP_FULL : 0) : 0);
     return 1;
+}
+
+/* port (tunnel beam): the headlights' beam on a polygon of a file's tunnel, at its corners' places: out = L + (1 - L) x beam, L the surfaces' light (the table's share times the corner's byte). Where the beam
+ * reaches, `tables` become the look's at full light and `dark` carries all of L and the beam; where it does not, nothing changes. A tunnel lit at full or more takes none. Sets whether the lamps' tables
+ * that follow are over full light too */
+static int wall_polygon;   /* the polygon being drawn is a wall or a ceiling, not the road's surface */
+
+/* a polygon is the road's surface when it lies flat under the eye (camera space: y up); everything else of a tunnel is its walls, the ceiling too */
+void tunnel_polygon(const int32_t *const cam[4])
+{
+    double a[3], b[3];
+    for (int k = 0; k < 3; k++) a[k] = (double)cam[2][k] - cam[0][k], b[k] = (double)cam[3][k] - cam[1][k];
+    const double n[3] = { a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0] };
+    const double height = (double)cam[0][1] + cam[1][1] + cam[2][1] + cam[3][1];
+    wall_polygon = !(height < 0.0 && n[1] * n[1] > 0.5 * (n[0] * n[0] + n[1] * n[1] + n[2] * n[2]));
+}
+
+/* port (walls word): the walls' light as a share of the road's, coming in over a mouth's gradient step by the step's blend */
+static void tunnel_walls(float dark[4])
+{
+    const int id = track_light_tunnel >> 3;
+    const int blend = id > 0 && id <= light_effects->tone_count && light_effects->tone[id - 1].look == 2 ? light_effects->tone[id - 1].blend : 100;
+    const float share = 1.0f + (float)((track_node_light_wall_percent_at(light_effects, track_light_node[0]) - 100) * blend) / 10000.0f;
+    for (int k = 0; k < 4; k++) {
+        const float wall = MODERN_FOG_LEVELS - 1 - (MODERN_FOG_LEVELS - 1 - dark[k]) * share;
+        dark[k] = wall > 0.0f ? wall : 0.0f;
+    }
+}
+
+void tunnel_beam(const uint8_t (**tables)[256], float dark[4])
+{
+    beam_full = 0;
+    if (light_effects == NULL || !light_effects->open_tunnel || !light_effects->look_set || (track_light_tunnel & 7) != 1 || !tables_made) return;
+    if (wall_polygon) tunnel_walls(dark);
+    if (!track_light_xz_ok) return;
+    const HeadlightPool *const pool = light_effects->pool != NULL ? light_effects->pool : light_effects->tunnel_pool;
+    if (pool == NULL || pool->count <= 0) return;
+    const int tone = own_look_tone(track_light_tunnel >> 3);
+    float share;
+    const uint8_t (*full)[256];
+    if (*tables == (const uint8_t (*)[256])tunnel_tables) {
+        share = tone_tunnel_tint[0] / full_gain(), full = (const uint8_t (*)[256])unlit_tables;
+    } else if (tone > 0 && *tables == (const uint8_t (*)[256])tone_get(tone - 1, 1)) {
+        float grey[3], cast[3];
+        zone_look(&light_effects->tone[tone - 1], grey, cast);
+        share = grey[0] / full_gain(), full = (const uint8_t (*)[256])tone_get_unlit(tone - 1);
+    } else {
+        return;   /* a texture of its own (a lamp, a window): it keeps its tables */
+    }
+    if (full == NULL) return;
+    /* out = L + (1 - L) x beam on the surface's light L. A tunnel darker than full light is drawn over the full-light tables; one brighter keeps its own, which hold its share */
+    const float unit = share < 1.0f ? 1.0f : share;
+    float beam[4], most = 0.0f;
+    for (int k = 0; k < 4; k++) {
+        const int lift = pool->cone ? headlight_pool_lift_xz(pool, track_light_xz[k][0], track_light_xz[k][1]) : headlight_pool_beam(pool, track_light_node[k]);
+        beam[k] = (float)lift / 256.0f;
+        most = beam[k] > most ? beam[k] : most;
+    }
+    if (most <= 0.0f) return;
+    for (int k = 0; k < 4; k++) {
+        const float surface = share * (1.0f - dark[k] / (MODERN_FOG_LEVELS - 1)), out = surface < 1.0f ? surface + (1.0f - surface) * beam[k] : surface;
+        dark[k] = (1.0f - out / unit) * (MODERN_FOG_LEVELS - 1);
+    }
+    if (share < 1.0f) *tables = full, beam_full = 1;
 }
 
 int lamp_polygon(float heat[4], const uint8_t (**top)[256]) { return lamp_polygon_in(0, heat, top); }
@@ -363,10 +440,6 @@ int lamp_polygon_tunnel(float heat[4], const uint8_t (**top)[256]) { return lamp
 static uint8_t (*light_tables(void))[256]
 {
     const int base = track_light_tunnel & 7, tone = track_light_tunnel >> 3;
-    if (base == TRACK_NODE_LIGHT_CLASS_UNLIT) {   /* port (tunnel_pool): a tunnel with no lamps: its look's colour, the polygons' light holds the dark */
-        uint8_t (*t)[256] = tone > 0 ? tone_get_unlit(tone - 1) : NULL;
-        return t != NULL ? t : unlit_tables;
-    }
     if (tone > 0) {
         uint8_t (*t)[256] = tone_get(tone - 1, base == 1);
         if (t != NULL) return t;
@@ -384,7 +457,7 @@ const uint8_t (*lit_tables_for(const FshEntry *texture))[256]
     for (int i = 0; i < window_count; i++)
         if (window_bitmap[i] != NULL && texture == window_bitmap[i]) return window_tables;
     if (lamp < 0) return light_tables();
-    const int base = track_light_tunnel & 7, tone = base == 1 || base == TRACK_NODE_LIGHT_CLASS_UNLIT ? own_look_tone(track_light_tunnel >> 3) : 0;
+    const int base = track_light_tunnel & 7, tone = base == 1 ? own_look_tone(track_light_tunnel >> 3) : 0;
     return tone > 0 ? view_lamps_table_over(lamp, tone - 1, (const uint8_t (*)[256])tone_get(tone - 1, 1)) : (const uint8_t (*)[256])view_lamps_table(lamp);
 }
 

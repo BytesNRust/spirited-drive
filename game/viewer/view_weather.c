@@ -107,6 +107,7 @@ static void draw_camera_base(void *user, const View *view, const FshEntry *textu
          * found by uv across the whole texture: it stopped short of the corners and the next polygon's edge started at another value, a hard step of the cone's light at every row) */
         float dark[4];
         for (int i = 0; i < 4; i++) dark[i] = (255.0f - lit_corner[i]) * (MODERN_FOG_LEVELS - 1) / 255.0f;
+        tunnel_polygon(cam);
         if (mouth_cells_draw(user, view, texture, uv, cam, transparent(texture), lit_corner)) return;   /* port (tunnel gradient): a mouth's polygon in pieces a node long, each at its own node's light and step */
         if (track_light_xz_ok && (track_light_tunnel & 7) == 0 && cone_cells_draw(user, view, texture, uv, cam, transparent(texture), lit_tables_for(texture), light_effects, lit_corner, track_light_xz, track_light_node)) return;   /* port (headlight_cone): lit inside the polygon */
         const uint8_t (*tables)[256] = lit_tables_for(texture);
@@ -117,6 +118,7 @@ static void draw_camera_base(void *user, const View *view, const FshEntry *textu
             return;
         }
         if ((track_light_tunnel & 7) == 1 && tunnel_cells_draw(user, view, texture, uv, cam, transparent(texture), tables, dark)) return;   /* port (tunnel_lamps, any tunnel polygon, a scene tone's or a zone look's tables too: the ceiling took none of the lamps' light): a polygon of a tunnel with lamps near, in pieces a node long, each graded by the lamps' heat at its own corners */
+        tunnel_beam(&tables, dark);   /* port (tunnel beam): after the cells, which take it a piece at a time */
         if ((track_light_tunnel & 7) == 1 && lamp_polygon_tunnel(lamp_heat, &lamp_top)) {   /* port (tunnel_lamps): a tunnel's lamps' pools, the tunnel's tables and the same with the lamp's light added, graded by the heat at each corner */
             modern_road_cell_lit_warm(user, view, texture, uv, cam, transparent(texture), tables, dark, lamp_top, lamp_heat, LAMP_STEPS);
             return;

@@ -600,6 +600,13 @@ void track_light_apply(const TrackLightTweaks *tweaks, TrackNodeLight *light, in
     }
     light->open_tunnel = 1;   /* and its tunnels are the open road's row x that look (track_node_light.h) */
     light->wall_percent = tweaks->wall_percent;
+    free(light->wall_node);
+    light->wall_node = tweaks->wall_run_count > 0 && light->nodes > 0 ? calloc(light->nodes, sizeof *light->wall_node) : NULL;
+    light->wall_peak = 0;
+    for (int i = 0; light->wall_node != NULL && i < tweaks->wall_run_count; i++) {
+        for (uint32_t n = tweaks->wall_runs[i].from; n <= tweaks->wall_runs[i].to && n < light->nodes; n++) light->wall_node[n] = (uint16_t)tweaks->wall_runs[i].percent;
+        if (tweaks->wall_runs[i].percent > light->wall_peak) light->wall_peak = tweaks->wall_runs[i].percent;
+    }
     light->look_set = 1;   /* a file's light always has the tunnels' look: its own, or the dark default (10 % of full light, no colour) */
     light->look_light = tweaks->look_has_light ? tweaks->look_light : TRACK_LIGHT_DEFAULT_LOOK;
     for (int k = 0; k < 3; k++) light->look_cast[k] = tweaks->look_has_colour ? tweaks->look_cast[k] : 1.0f;
