@@ -232,7 +232,7 @@ static void rain_over_view(uint8_t *pixels, const int32_t box[4], const View *vi
 {
     WiperPass wiper_now;
     const WeatherFrame frame = weather_frame();
-    const WiperPass *const wipers = wt != NULL ? weather_hooks_wiper_pass(&wiper_now, box, &frame) : NULL;   /* port (wipers) */
+    const WiperPass *const wipers = wt != NULL || weather_hooks_wiper_art() != NULL ? weather_hooks_wiper_pass(&wiper_now, box, &frame) : NULL;   /* port (wipers) */
     if (wt != NULL && weather_wet(weather) && port_rain_fx()) {   /* port (rain_fx): streaks that follow the speed, lit by the headlights at night */
         const int32_t speed = shadow_race != NULL && followed_car() != NULL ? followed_car()->speed : 0;
         const char *forced = getenv("TNFS_RAIN_SPEED");   /* dev: the speed the streaks are drawn for (metres a second), for captures of a car the harness has not got up to speed */
@@ -266,7 +266,7 @@ static void rain_over_view(uint8_t *pixels, const int32_t box[4], const View *vi
     }
     if (wipers != NULL) {   /* port (wipers): over the drops, under the dash */
         wiper_draw(pixels, view_screen_w, box, wipers, (uint32_t)anim_tick, weather_hooks_wiper_dark(object_pixels.palette));
-        wiper_art_draw(weather_hooks_wiper_art(), pixels, view_screen_w, box, wipers, wiper_pose_fraction((uint32_t)anim_tick, wipers->timing), object_pixels.palette,
+        wiper_art_draw(weather_hooks_wiper_art(), pixels, view_screen_w, box, wipers, weather_wet(weather) ? wiper_pose_fraction((uint32_t)anim_tick, wipers->timing) : 0.0f, object_pixels.palette,
                        palette_world_usable());   /* BYTES-482: the car's own drawings, where it has them */
     }
 }
@@ -407,14 +407,14 @@ void ported_view_render_cars(const Tri *tri, const TrackArt *art, const TrackInf
 }
 
 
-int ported_view_wipers_active(void) { return weather_hooks_wiper_blades() > 0 && weather_wet(weather); }
+int ported_view_wipers_active(void) { return weather_hooks_wiper_blades() > 0 && (weather_wet(weather) || weather_hooks_wiper_art() != NULL); }
 
 float ported_view_wiper_fraction(void)
 {
     WiperPass now;
     const int32_t box[4] = { 0, 0, 0, 0 };
     const WeatherFrame frame = weather_frame();
-    const WiperPass *const pass = ported_view_wipers_active() ? weather_hooks_wiper_pass(&now, box, &frame) : NULL;
+    const WiperPass *const pass = ported_view_wipers_active() && weather_wet(weather) ? weather_hooks_wiper_pass(&now, box, &frame) : NULL;
     return pass != NULL ? wiper_pose_fraction((uint32_t)anim_tick, pass->timing) : 0.0f;
 }
 

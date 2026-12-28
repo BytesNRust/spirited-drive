@@ -54,7 +54,7 @@ int weather_hooks_wiper_blades(void) { return wiper_scene_count; }
 /* the passes in the box's own pixels for this frame, NULL when there are none (no blades, nothing falls) */
 const WiperPass *weather_hooks_wiper_pass(WiperPass *out, const int32_t box[4], const WeatherFrame *f)
 {
-    if (wiper_scene_count == 0 || !weather_wet(f->weather)) return NULL;
+    if (wiper_scene_count == 0 || (!weather_wet(f->weather) && wiper_art == NULL)) return NULL;   /* BYTES-482: a car with drawings has its blades parked on the glass in the dry too */
     out->count = wiper_scene_count;
     for (int i = 0; i < wiper_scene_count; i++) {
         out->blade[i] = wiper_scene[i];
