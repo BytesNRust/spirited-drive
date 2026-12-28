@@ -134,6 +134,7 @@ int track_generate_check_ring(const TrackGenNode *nodes, int count, const uint8_
 typedef struct {
     int (*height)(void *context, double x, double z, double near_y, double *y);
     void *context;
+    int ends;   /* 1: the ground is all there is: a side's strip stops where it ends, no plane runs on to the template's reach */
 } TrackGenGround;
 
 /* track_generate_ring_turned, its rows laid over `ground` (NULL: not at all): where a side's points do not follow the shape of the ground's section they move across to
