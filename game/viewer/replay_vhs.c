@@ -63,8 +63,6 @@ static int written(const char *text, int tx, int ty, int s, int x, int y)
     return 0;
 }
 
-static int clamp(int v) { return v < 0 ? 0 : v > 255 ? 255 : v; }
-
 static void letters(const VhsPicture *v, uint32_t *px, int x, int y, int n)
 {
     const int s = v->height >= 320 ? v->height / 160 : 1, margin = v->height / 16;
@@ -97,24 +95,65 @@ static void under(const PlatformOverlay *u, uint32_t *px, int y, int width)
 static void box(const int16_t *in, int16_t *out, int n, int w)
 {
     const int left = (w - 1) / 2, right = w / 2, rec = (65536 + w / 2) / w;
-    int sum = in[0] * (left + 1);
+    int sum = in[0] * (left + 1), x = 0;
     for (int i = 1; i <= right; i++) sum += in[i < n ? i : n - 1];
-    for (int x = 0; x < n; x++) {
-        out[x] = (int16_t)((sum * rec + 32768) >> 16);
-        const int add = x + right + 1, drop = x - left;
-        sum += in[add < n ? add : n - 1] - in[drop > 0 ? drop : 0];
-    }
+#define STEP(add, drop) out[x] = (int16_t)((sum * rec + 32768) >> 16), sum += in[add] - in[drop]
+    for (; x < n && x < left; x++) STEP(x + right + 1 < n ? x + right + 1 : n - 1, 0);
+    for (; x < n - right - 1; x++) STEP(x + right + 1, x - left);
+    for (; x < n; x++) STEP(n - 1, x - left > 0 ? x - left : 0);
+#undef STEP
 }
 
 /* the colour noise: short streaks along the line, each its own tint */
-static void streaks(const VhsPicture *v, int16_t *i, int16_t *q, int width, int line)
+static void streaks(const VhsPicture *v, int16_t *i, int16_t *q, int cells, int line)
 {
-    const int length = v->height >= 40 ? 12 * v->height / 480 : 1, amplitude = tapes[v->level].streak;
+    enum { LENGTH = 3 };   /* colour cells: 12 pixels at 480 lines */
+    const int amplitude = tapes[v->level].streak;
     const uint32_t row = hash((uint32_t)line + 0x1000u, v->moved);
-    for (int x = 0, k = 0, to = length - (int)(row % 12u) * length / 12; x < width; k++, to += length) {
+    for (int x = 0, k = 0, to = LENGTH - (int)(row % LENGTH); x < cells; k++, to += LENGTH) {
         const uint32_t h = hash(row, (uint32_t)k);
         const int di = spread(h, amplitude), dq = spread(h >> 11, amplitude);
-        for (const int end = to < width ? to : width; x < end; x++) i[x] = (int16_t)(i[x] + di), q[x] = (int16_t)(q[x] + dq);
+        for (const int end = to < cells ? to : cells; x < end; x++) i[x] = (int16_t)(i[x] + di), q[x] = (int16_t)(q[x] + dq);
+    }
+}
+
+/* The colour of line `from`, far softer than the brightness: worked out once every `cell` pixels and drawn out linearly between them, as what it
+ * adds to red, green and blue. Pixel x takes the colour found `back` pixels to its left. */
+static void colour(const VhsPicture *v, const uint32_t *from, int width, int line, int cell, int back, int16_t *red, int16_t *green, int16_t *blue)
+{
+    const Tape *tape = &tapes[v->level];
+    const int cells = (width + cell - 1) / cell;
+    int16_t i[PLATFORM_OVERLAY_ROW / 4], q[PLATFORM_OVERLAY_ROW / 4], soft_i[PLATFORM_OVERLAY_ROW / 4], soft_q[PLATFORM_OVERLAY_ROW / 4];
+    for (int k = 0; k < cells; k++) {
+        const int at = k * cell, n = width - at < cell ? width - at : cell;
+        int r = 0, g = 0, b = 0;
+        for (int x = at; x < at + n; x++) r += (int)((from[x] >> 16) & 255), g += (int)((from[x] >> 8) & 255), b += (int)(from[x] & 255);
+        i[k] = (int16_t)((153 * r - 70 * g - 83 * b) / (256 * n));
+        q[k] = (int16_t)((54 * r - 134 * g + 80 * b) / (256 * n));
+    }
+    box(i, soft_i, cells, tape->colour - 1), box(q, soft_q, cells, tape->colour - 1);
+    streaks(v, soft_i, soft_q, cells, line);
+    const int t = (int)(v->moved & 511u), drift = (t < 256 ? t - 128 : 383 - t) * tape->tint / 128;
+    int16_t r[PLATFORM_OVERLAY_ROW / 4], g[PLATFORM_OVERLAY_ROW / 4], b[PLATFORM_OVERLAY_ROW / 4];
+    for (int k = 0; k < cells; k++) {
+        const int ci = (soft_i[k] * tape->saturation >> 8) + drift, cq = soft_q[k] * tape->saturation >> 8;
+        r[k] = (int16_t)((245 * ci + 159 * cq) >> 8);
+        g[k] = (int16_t)(-((70 * ci + 166 * cq) >> 8));
+        b[k] = (int16_t)((436 * cq - 283 * ci) >> 8);
+    }
+    const int lean = tape->colour % 2 != 0 ? cell / 2 : 0;   /* an even box above takes its mean half a cell to the right */
+    const int start = back + cell / 2 + lean, rec = (65536 + cell / 2) / cell;   /* the pixel the first cell's colour is at */
+    int x = 0, k = 0, j = 0;
+    for (; x < start && x < width; x++) red[x] = r[0], green[x] = g[0], blue[x] = b[0];
+    if (start < 0) k = -start / cell, j = -start % cell;   /* a torn line's colour starts left of the picture */
+    for (; x < width; k++, j = 0) {
+        const int a = k < cells ? k : cells - 1, c = k + 1 < cells ? k + 1 : cells - 1;
+        const int dr = (r[c] - r[a]) * rec, dg = (g[c] - g[a]) * rec, db = (b[c] - b[a]) * rec;
+        for (; j < cell && x < width; j++, x++) {
+            red[x] = (int16_t)(r[a] + ((dr * j) >> 16));
+            green[x] = (int16_t)(g[a] + ((dg * j) >> 16));
+            blue[x] = (int16_t)(b[a] + ((db * j) >> 16));
+        }
     }
 }
 
@@ -144,62 +183,68 @@ static void dropout(const VhsPicture *v, int16_t *luma, int width, int line)
     }
 }
 
-static void tape_row(const void *ctx, uint32_t *px, const uint32_t *above, int y, int width)
+/* `in` read `dx` pixels x 256 to the left of each place, the ends held; between two pixels in 64ths */
+static void shifted(const int16_t *restrict in, int16_t *restrict out, int width, int dx)
+{
+    const int off = (-dx) >> 8, part = ((-dx) & 255) >> 2;
+    const int lead = -off > 0 ? (-off < width ? -off : width) : 0, last = width - 1 - off, to = last < lead ? lead : last < width ? last : width;
+    for (int x = 0; x < lead; x++) out[x] = in[0];
+    for (int x = lead; x < to; x++) out[x] = (int16_t)((int16_t)(in[x + off] * (64 - part) + in[x + off + 1] * part) >> 6);
+    for (int x = to; x < width; x++) out[x] = in[width - 1];
+}
+
+/* the grain's strip size at this render scale, and the taps */
+static int taps(int height) { const int s = height >= 720 ? (height + 240) / 480 : 1; return s < VHS_NOISE_SCALE ? s : VHS_NOISE_SCALE; }
+
+static void tape_row(const void *ctx, uint32_t *restrict px, const uint32_t *above, int y, int width)
 {
     const VhsPicture *v = ctx;
     const Tape *tape = &tapes[v->level];
     under(v->under, px, y, width);
     if (y >= v->clear_from || width > PLATFORM_OVERLAY_ROW) return;
-    uint32_t chroma_from[PLATFORM_OVERLAY_ROW];
-    memcpy(chroma_from, above, (size_t)width * sizeof *above);
-    under(v->under, chroma_from, y > 0 ? y - 1 : 0, width);
+    uint32_t covered[PLATFORM_OVERLAY_ROW];
+    if (under_row(v->under, y > 0 ? y - 1 : 0)) {
+        memcpy(covered, above, (size_t)width * sizeof *above);
+        under(v->under, covered, y > 0 ? y - 1 : 0, width);
+        above = covered;
+    }
 
-    const int s = v->height >= 720 ? (v->height + 240) / 480 : 1;   /* the taps at this render scale */
+    const int s = taps(v->height);   /* the taps at this render scale */
     const int line = y * 480 / v->height;
     int16_t raw[PLATFORM_OVERLAY_ROW], luma[PLATFORM_OVERLAY_ROW], soft[PLATFORM_OVERLAY_ROW];
-    int16_t i[PLATFORM_OVERLAY_ROW], q[PLATFORM_OVERLAY_ROW], half[PLATFORM_OVERLAY_ROW];
 
     /* brightness: low-passed, then its edges boosted so they ring */
     for (int x = 0; x < width; x++) {
         const uint32_t p = px[x];
-        raw[x] = (int16_t)((77 * ((p >> 16) & 255) + 150 * ((p >> 8) & 255) + 29 * (p & 255)) >> 8);
+        raw[x] = (int16_t)((uint16_t)(77 * ((p >> 16) & 255) + 150 * ((p >> 8) & 255) + 29 * (p & 255)) >> 8);
     }
     box(raw, luma, width, tape->luma * s);
     box(luma, soft, width, 2 * tape->luma * s + 1);
-    for (int x = 0; x < width; x++) luma[x] = (int16_t)(luma[x] + ((luma[x] - soft[x]) * tape->ring >> 8));
-
-    /* colour, from the line above: far softer than the brightness */
-    for (int x = 0; x < width; x++) {
-        const uint32_t p = chroma_from[x];
-        const int r = (int)((p >> 16) & 255), g = (int)((p >> 8) & 255), b = (int)(p & 255);
-        raw[x] = (int16_t)((153 * r - 70 * g - 83 * b) >> 8);
-        soft[x] = (int16_t)((54 * r - 134 * g + 80 * b) >> 8);
-    }
-    const int reach = 2 * tape->colour * s + 1;
-    box(raw, half, width, reach), box(half, i, width, reach);
-    box(soft, half, width, reach), box(half, q, width, reach);
-    streaks(v, i, q, width, line);
+    const int16_t ring = (int16_t)(tape->ring >> 2);
+    for (int x = 0; x < width; x++) luma[x] = (int16_t)(luma[x] + ((int16_t)((luma[x] - soft[x]) * ring) >> 6));
     dropout(v, luma, width, line);
 
+    /* colour, from the line above, later than the brightness */
     const int in_band = v->band >= 0 && y >= v->band && y < v->band + v->height * 36 / 480;
-    const int dx = sideways(v, y, line, s, in_band), later = 2 * s;
-    const int t = (int)(v->moved & 511u), drift = (t < 256 ? t - 128 : 383 - t) * tape->tint / 128;
-    uint32_t grain = hash((uint32_t)line, v->moved);
-    int speck = 0, noise = 0;
+    const int dx = sideways(v, y, line, s, in_band);
+    int16_t red[PLATFORM_OVERLAY_ROW], green[PLATFORM_OVERLAY_ROW], blue[PLATFORM_OVERLAY_ROW];
+    colour(v, above, width, line, 4 * s, 2 * s + (dx >> 8), red, green, blue);
+
+    shifted(luma, soft, width, dx);
+    const int16_t *noise = v->noise + hash((uint32_t)line, v->moved) % VHS_NOISE_SHIFTS * (uint32_t)s;
+    for (int x = 0; x < width; x++) soft[x] = (int16_t)(soft[x] + noise[x]);
+    if (in_band)
+        for (int x = 0; x < width; x += 6 * s)
+            if ((hash(hash((uint32_t)line, v->moved + 2u), (uint32_t)x) & 15u) == 0)
+                for (int k = x; k < x + 6 * s && k < width; k++) soft[k] = (int16_t)(soft[k] + 110);
+
+    const int16_t lift = (int16_t)tape->lift;
     for (int x = 0; x < width; x++) {
-        if (x % s == 0) grain = grain * 1664525u + 1013904223u, noise = spread(grain >> 16, tape->grain);
-        if (in_band && x % (6 * s) == 0) speck = (hash(grain, (uint32_t)x) & 15u) == 0 ? 110 : 0;
-        const int at = x * 256 - dx;
-        int from = at >> 8, next;
-        const int part = at & 255;
-        from = from < 0 ? 0 : from >= width ? width - 1 : from;
-        next = from + 1 < width ? from + 1 : from;
-        int l = ((luma[from] * (256 - part) + luma[next] * part) >> 8) + noise + speck;
-        l = tape->lift + l * (256 - tape->lift) / 256;
-        const int c = from >= later ? from - later : 0;
-        const int ci = (i[c] * tape->saturation >> 8) + drift, cq = q[c] * tape->saturation >> 8;
-        const int r = clamp(l + ((245 * ci + 159 * cq) >> 8)), g = clamp(l - ((70 * ci + 166 * cq) >> 8)), b = clamp(l + ((436 * cq - 283 * ci) >> 8));
-        px[x] = 0xff000000u | (uint32_t)r << 16 | (uint32_t)g << 8 | (uint32_t)b;
+        const int16_t l = (int16_t)(soft[x] + lift - ((int16_t)(soft[x] * lift) >> 8));
+        const int16_t r = (int16_t)(l + red[x]), g = (int16_t)(l + green[x]), b = (int16_t)(l + blue[x]);
+        const int16_t rl = r < 0 ? 0 : r, gl = g < 0 ? 0 : g, bl = b < 0 ? 0 : b;
+        const int16_t rc = rl > 255 ? 255 : rl, gc = gl > 255 ? 255 : gl, bc = bl > 255 ? 255 : bl;
+        px[x] = 0xff000000u | (uint32_t)rc << 16 | (uint32_t)gc << 8 | (uint32_t)bc;
     }
     letters(v, px, 0, y, width);
 }
@@ -237,6 +282,11 @@ const PlatformOverlay *vhs_picture(VhsPicture *v, int level, uint32_t step, int 
     v->step_before = step, v->moved = step + v->held / 2;
     v->level = level, v->step = step, v->width = width, v->height = height, v->clear_from = clear_from, v->under = under_it;
     v->searching = searching, v->band = vhs_band(v->moved, searching, height);
+    const int s = taps(height), length = (width < PLATFORM_OVERLAY_ROW ? width : PLATFORM_OVERLAY_ROW) + VHS_NOISE_SHIFTS * s;
+    for (int i = 0, k = 0; i < length; k++) {
+        const int16_t grain = (int16_t)spread(hash((uint32_t)k, v->moved), tapes[level].grain);
+        for (int j = 0; j < s && i < length; j++) v->noise[i++] = grain;
+    }
     v->overlay = (PlatformOverlay){ .w = width, .h = height, .ctx = v, .row = tape_row };
     return &v->overlay;
 }
