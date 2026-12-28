@@ -110,6 +110,24 @@ typedef struct {
     int added;                      /* its segments */
 } Join;
 
+/* the computer drivers take the new bends at their own pace: a segment's first speed byte comes down to what its sharpest turn takes */
+static void slow_bends(uint8_t *header, int first_segment, int segments)
+{
+    uint8_t *speeds = header + TRI_SPEEDS_OFFSET;
+    for (int s = first_segment; s < first_segment + segments; ++s) {
+        double radius = INFINITY;
+        for (int i = s * PER - 1; i < (s + 1) * PER; ++i) {   /* and the turn into the segment */
+            if (i < 0) continue;
+            const uint8_t *a = node_at(header, i), *b = node_at(header, i + 1);
+            const int turn = (angle_at(b, AT_HEADING) - angle_at(a, AT_HEADING)) & (ANGLE_TURN - 1);
+            const int by = turn > ANGLE_TURN / 2 ? ANGLE_TURN - turn : turn;
+            if (by != 0) radius = fmin(radius, ground_step(a, b) / (by * 2 * M_PI / ANGLE_TURN));
+        }
+        const double pace = road_curve_pace(radius);
+        if (pace < speeds[3 * s]) speeds[3 * s] = (uint8_t)lround(pace);
+    }
+}
+
 /* the nodes, speeds and terrain of the road with the stretch in it, into a header of zeroed node and speed tables */
 static void join(const Join *j, const Tri *t, const RoadRedraw *by, uint8_t *header, uint8_t *terrain)
 {
@@ -177,6 +195,7 @@ int road_redraw(const uint8_t *tri, size_t size, const RoadRedraw *by, uint8_t *
     memset(header + TRI_SPEEDS_OFFSET, 0, 3 * TRI_SEGMENT_CAPACITY);
     const Join j = { tri, parts.terrain, made, made_parts.terrain, added };
     join(&j, &t, by, header, terrain);
+    slow_bends(header, by->first / PER, added);
     memcpy(scenery, parts.scenery, (size_t)t.scenery_area * TRI_SCENERY_SIZE);
     move_scenery(scenery, parts.scenery, &t, by, added * PER - (by->last - by->first));
     parts.header = header;

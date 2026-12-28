@@ -109,6 +109,31 @@ static void test_on_a_hill(uint8_t *base, size_t size)
     free(out);
 }
 
+/* the computer drivers take a bend drawn over a straight at its own pace, not the straight's (the first byte of a segment's speeds) */
+static void test_slows_on_its_bends(uint8_t *base, size_t size)
+{
+    for (int s = 0; s < SEGMENTS; ++s)
+        for (int k = 0; k < 3; ++k) base[TRI_SPEEDS_OFFSET + 3 * s + k] = (uint8_t)(200 + k);
+    RoadRedraw by = { FIRST, LAST, 1, { { 90, 360 } } };
+    uint8_t *out = NULL;
+    size_t out_size = 0;
+    ExchangeError err = { { 0 } };
+    CHECK(road_redraw(base, size, &by, &out, &out_size, &err));
+    if (out == NULL) { fprintf(stderr, "%s\n", err.message); return; }
+    Tri is;
+    CHECK(tri_open(&is, out, out_size) == TRI_OK);
+    const int end = (LAST + (int)is.node_count - SEGMENTS * 4) / 4;
+    const uint8_t *speed = out + TRI_SPEEDS_OFFSET;
+    int slowest = 255;
+    for (int s = 0; s < (int)is.segment_count; ++s) {
+        if (s < FIRST / 4 || s >= end) CHECK(speed[3 * s] == 200);
+        else if (speed[3 * s] < slowest) slowest = speed[3 * s];
+        CHECK(speed[3 * s + 1] == 201 && speed[3 * s + 2] == 202);
+    }
+    CHECK(slowest >= 30 && slowest < 57);
+    free(out);
+}
+
 /* nodes 20..99 made anew as 92: what is keyed by node in a light or places file */
 static void test_lines_renumbered(void)
 {
@@ -252,6 +277,7 @@ int main(void)
     test_lines_renumbered();
     test_the_list(base, size);
     test_keeps_its_cross_section(base, size);
+    test_slows_on_its_bends(base, size);
     free(base);
     return TEST_REPORT();
 }
