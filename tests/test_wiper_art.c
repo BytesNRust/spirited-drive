@@ -78,6 +78,80 @@ static void test_the_arm_on_its_points(void)
     CHECK(a.side.rgba == NULL && a.count == 0);
 }
 
+/* a wide frame's glass is the 4:3 dash's stretched to the sides, not the wide art's: beyond the 640 in the middle the art drawn over the frame is what covers the arm */
+static void test_the_sides_of_a_wide_frame(void)
+{
+    enum { WIDE = 1120, SIDE = (WIDE - 640) / 2 };
+    static uint8_t wide[WIDE * H], none[WIDE * H];
+    WiperArt a = { 0 };
+    bar(&a);
+    const float left = (1344.0f - WIDE) * 0.5f;
+    const WiperPoints at = { 1060 + left, 360 + 96, 900 + left, 350 + 96, 1000 + left, 250 + 96 };
+    wiper_art_place(&a, &at, 1, WIDE, 0);
+    const int32_t box[4] = { 0, 0, WIDE, H };
+    const WiperPass pass = { .glass = none, .glass_scale = 1.0f, .glass_w = WIDE };
+    wiper_art_draw(&a, wide, WIDE, box, &pass, 0.0f, palette, usable);
+    int inside = 0, outside = 0;
+    for (int y = 0; y < H; y++)
+        for (int x = 0; x < WIDE; x++)
+            if (wide[y * WIDE + x] != 0) {
+                if (x >= SIDE && x < SIDE + 640) inside++; else outside++;
+            }
+    CHECK(inside == 0);
+    CHECK(outside > 20);
+    wiper_art_free(&a);
+}
+
+/* the drawing belongs to the art, not to the screen: on a wide frame it is the 4:3 one moved with the art, pixel for pixel */
+static void test_the_same_on_a_wide_frame(void)
+{
+    enum { WIDE = 1120, SIDE = (WIDE - 640) / 2, DROP = 25 };
+    static uint8_t wide[WIDE * H], open_glass[WIDE * H];
+    memset(open_glass, 1, sizeof open_glass);
+    const WiperPoints at = { 200 + 352, 360 + 96, 360 + 352, 350 + 96, 230 + 352, 250 + 96 };
+    const int32_t box[4] = { 0, 0, WIDE, H };
+    const WiperPass pass = { .glass = open_glass, .glass_scale = 1.0f, .glass_w = WIDE };
+    for (int k = 0; k < 2; k++) {
+        WiperArt a = { 0 };
+        bar(&a);
+        wiper_art_place(&a, &at, 1, W, 0);
+        draw(&a, (float)k);
+        wiper_art_place(&a, &at, 1, WIDE, DROP);
+        memset(wide, 0, sizeof wide);
+        wiper_art_draw(&a, wide, WIDE, box, &pass, (float)k, palette, usable);
+        int off = 0;
+        for (int y = 0; y < H - DROP; y++)
+            for (int x = 0; x < W; x++) off += wide[(y + DROP) * WIDE + SIDE + x] != frame[y * W + x];
+        CHECK_EQ_INT(off, 0);
+        WiperBlade b;
+        wiper_art_blade(&a, 0, &b);
+        CHECK(b.x == 200.0f + SIDE && b.y == 360.0f + DROP);
+        wiper_art_free(&a);
+    }
+}
+
+/* parked to the left, a hair under its pivot (a car seen from the right seat's wiper): the sweep goes up to the top, not round under the pivot */
+static void test_parked_left_sweeps_up(void)
+{
+    WiperArt a = { 0 };
+    bar(&a);
+    const WiperPoints at = { 500 + 352, 345 + 96, 100 + 352, 347 + 96, 350 + 352, 150 + 96 };
+    wiper_art_place(&a, &at, 1, W, 0);
+    draw(&a, 0.5f);
+    int above = 0, below = 0;
+    for (int y = 0; y < H; y++)
+        for (int x = 0; x < W; x++)
+            if (frame[y * W + x] != 0) {
+                if (y < 340) above++; else if (y > 360) below++;
+            }
+    CHECK(above > 20);
+    CHECK_EQ_INT(below, 0);
+    WiperBlade b;
+    wiper_art_blade(&a, 0, &b);
+    CHECK(fabsf(b.top - b.park) <= 3.1416f);
+    wiper_art_free(&a);
+}
+
 int main(void)
 {
     memset(glass, 1, sizeof glass);
@@ -85,5 +159,8 @@ int main(void)
     usable[0] = usable[1] = usable[2] = 1;
     test_points_lines();
     test_the_arm_on_its_points();
+    test_the_sides_of_a_wide_frame();
+    test_the_same_on_a_wide_frame();
+    test_parked_left_sweeps_up();
     return TEST_REPORT();
 }
