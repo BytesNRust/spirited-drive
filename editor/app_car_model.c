@@ -151,7 +151,17 @@ void app_car_reread(App *a)
         car_edit_free(&a->edit);
         a->edit = next;
     }
+    char shown[sizeof a->mask.tex[0].file] = "";   /* the mask on screen: the scan closes it, and it is opened again, by name */
+    if (a->mask.sel >= 0 && !mask_edit_modified(&a->mask.me)) snprintf(shown, sizeof shown, "%s", a->mask.tex[a->mask.sel].file);
     app_mask_scan(a);   /* the job may have changed the textures and the masks */
+    for (int i = 0; shown[0] != '\0' && i < a->mask.tex_count; ++i) {
+        if (strcmp(a->mask.tex[i].file, shown) != 0 || !a->mask.has_mask[i]) continue;
+        char status[sizeof a->status];
+        snprintf(status, sizeof status, "%s", a->status);   /* what the job said stays */
+        app_mask_open(a, i);
+        snprintf(a->status, sizeof a->status, "%s", status);
+        break;
+    }
     const MaskStamp kept = a->cdisk.card;
     const int edits = car_edit_modified(&a->edit);
     app_card_arm(a);
