@@ -89,6 +89,7 @@ int app_model_import_undo(App *a)
 {
     char why[APP_MSG];
     if (car_build_job_busy(&a->car_build)) return set_status(a, "undo: wait for the build to end"), 0;
+    app_kit_textures_stop(a);   /* one writer of art-generated at a time */
     if (!car_model_import_undo(a->car.root, why, sizeof why)) {
         snprintf(a->status, sizeof a->status, "undo: %s", why);
         return 0;

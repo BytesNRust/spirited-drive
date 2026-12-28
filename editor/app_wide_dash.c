@@ -1,5 +1,6 @@
 /* See app_wide_dash.h. */
 #include "app_wide_dash.h"
+#include "app_kit_textures.h"
 
 #include "studio/dash_psd.h"
 #include "studio/dash_piece.h"
@@ -46,6 +47,7 @@ void app_wide_dash_template(App *a)
 int app_wide_dash_apply(App *a, const char *png)
 {
     ExchangeError err = { { 0 } };
+    app_kit_textures_stop(a);   /* one writer of art-generated at a time */
     const int ok = wide_dash_kit_apply(a->dir, png, &err);
     return told(a, ok, "Wide dashboard: picture applied; Build puts it in the car", &err);
 }
@@ -53,6 +55,7 @@ int app_wide_dash_apply(App *a, const char *png)
 void app_wide_dash_remove(App *a)
 {
     ExchangeError err = { { 0 } };
+    app_kit_textures_stop(a);
     const int ok = wide_dash_kit_remove(a->dir, &err);
     told(a, ok, "Wide dashboard: picture removed", &err);
 }

@@ -3,6 +3,7 @@
 #include "app.h"
 #include "app_car.h"
 #include "app_kit_textures.h"
+#include "app_wide_dash.h"
 #include "car_new_kit.h"
 #include "formats/psd_write.h"
 #include "test.h"
@@ -95,6 +96,28 @@ static void frames(App *a, double *now)
     CHECK(!busy);
 }
 
+/* one writer of art-generated at a time: what else writes there waits for the conversion in hand first */
+static void writers_wait(App *a, const char *psd, double *now)
+{
+    static const char *const WHAT[] = { "Undo import", "Wide dash picture", "Wide dash Remove", "Convert PSD" };
+    for (int k = 0; k < 4; ++k) {
+        CHECK(paint(psd, 20 + 5 * k));
+        *now += 10.0;
+        CHECK(app_kit_textures_poll(a, *now) && app_kit_textures_writing());
+        if (k == 0) app_model_import_undo(a);
+        if (k == 1) app_wide_dash_apply(a, "/no/such/picture.png");
+        if (k == 2) app_wide_dash_remove(a);
+        if (k == 3) app_psd_start(a);
+        if (app_kit_textures_writing()) fprintf(stderr, "%s did not wait\n", WHAT[k]);
+        CHECK(!app_kit_textures_writing());
+        for (int i = 0; (app_car_building(a) || psd_job_busy(&a->psd)) && i < 3000; ++i) {
+            app_car_build_poll(a), app_psd_poll(a);
+            nanosleep(&(struct timespec){ 0, 10 * 1000 * 1000 }, NULL);
+        }
+        frames(a, now);
+    }
+}
+
 int main(void)
 {
     snprintf(root, sizeof root, "%s/kit_textures_XXXXXX", getenv("TMPDIR") != NULL ? getenv("TMPDIR") : "/tmp");
@@ -126,6 +149,11 @@ int main(void)
     CHECK(painted != 0 && painted != was);
     CHECK(strstr(a->status, "PSD") != NULL);
 
+    static uint8_t good[1 << 20];
+    FILE *f = fopen(psd, "rb");
+    const size_t good_len = f != NULL ? fread(good, 1, sizeof good, f) : 0;
+    if (f != NULL) fclose(f);
+    CHECK(good_len > 26 && good_len < sizeof good);
     CHECK(save(psd, (const uint8_t *)"not a psd", 9, 10));
     frames(a, &now);
     CHECK(hash(png) == painted);
@@ -133,6 +161,10 @@ int main(void)
     a->status[0] = '\0';
     frames(a, &now);
     CHECK(a->status[0] == '\0');   /* not tried again */
+
+    CHECK(save(psd, good, good_len, 15));
+    frames(a, &now);
+    writers_wait(a, psd, &now);
 
     app_kit_textures_stop(a);
     nftw(root, rm_entry, 16, FTW_DEPTH | FTW_PHYS);
