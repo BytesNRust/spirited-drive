@@ -1,4 +1,5 @@
 /* See app.h: whole clones of a CD track, kept as track kits (track_kit_project.h). */
+#include "kit_unsaved.h"
 #include "app.h"
 #include "aw6_import.h"
 #include "build.h"
@@ -117,7 +118,7 @@ int app_kit_card_set(App *a, const char *key, const char *value, char *why, size
         if (!ok) snprintf(why, why_cap, "%s", r.count > 0 ? r.item[0].item : "the game refuses the card");
         report_free(&r);
     }
-    if (ok && !fsio_write_atomic(path, (const uint8_t *)text, len, &err)) ok = 0, snprintf(why, why_cap, "mod.ini: %s", err.message);
+    if (ok && !kit_unsaved_write_atomic(path, (const uint8_t *)text, len, &err)) ok = 0, snprintf(why, why_cap, "mod.ini: %s", err.message);
     if (ok) a->kit_info = info, library_changed();
     return ok;
 }

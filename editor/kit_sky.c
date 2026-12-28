@@ -1,4 +1,5 @@
 /* kit_sky.h. */
+#include "kit_unsaved.h"
 #include "kit_sky.h"
 
 #include "studio/fsio.h"
@@ -84,7 +85,7 @@ int kit_sky_put_back(const char *kit, int stage, const char *text, size_t size, 
 {
     char path[PATH_MAX_LEN];
     ExchangeError err = { { 0 } };
-    if (info_path(kit, stage, path, sizeof path) && fsio_write_file(path, (const uint8_t *)text, size, 1, &err)) return 1;
+    if (info_path(kit, stage, path, sizeof path) && kit_unsaved_write(path, (const uint8_t *)text, size, 1, &err)) return 1;
     snprintf(why, why_cap, "cannot write stage%d/info.txt: %s", stage, err.message);
     return 0;
 }

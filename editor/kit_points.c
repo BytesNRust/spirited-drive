@@ -1,3 +1,4 @@
+#include "kit_unsaved.h"
 #include "kit_points.h"
 
 #include "kit_reshape.h"
@@ -110,7 +111,7 @@ static int keep(const char *kit, int stage, const KitPoints *before, const KitPo
     if (fsio_exists(path)) old_text = (char *)fsio_read_file(path, &old_len, &err);
     else if ((old_text = malloc(TEXT_CAP)) != NULL) old_len = format(before, old_text);
     const size_t new_len = new_text != NULL ? format(after, new_text) : 0;
-    if (kept == NULL || old_text == NULL || new_len == 0 || !fsio_write_file(path, (const uint8_t *)new_text, new_len, 1, &err)) {
+    if (kept == NULL || old_text == NULL || new_len == 0 || !kit_unsaved_write(path, (const uint8_t *)new_text, new_len, 1, &err)) {
         snprintf(why, cap, "%s", err.message[0] != '\0' ? err.message : "out of memory");
         free(kept);
         free(old_text);

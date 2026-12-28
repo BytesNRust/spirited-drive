@@ -1,5 +1,6 @@
 /* Deliver > Catalogue (M8 PR6): the card gets the licence and description, the zip is made as Deliver > Zip makes it, the pictures go beside it and the
  * catalogue's issue form opens in the browser, its fields filled in. Nothing is uploaded from here. Not offered to players yet: TNFS_STUDIO_CATALOGUE=1. */
+#include "kit_unsaved.h"
 #include "app.h"
 
 #include "launcher/catalogue_get.h"
@@ -148,6 +149,7 @@ static int send(App *a)
     }
     if (a->kind == APP_KIND_KIT) {   /* the clone's card, then Deliver > Zip's own table: app_catalogue_poll goes on */
         if (!app_kit_card_set(a, "licence", licence, why, sizeof why) || !app_kit_card_set(a, "description", c->description, why, sizeof why)) return failed(a, why);
+        kit_unsaved_save(a->dir);   /* sent is saved, as on a track made from scratch: nothing was waiting for Save (app_catalogue_ask) */
         return ask_zip(a);
     }
     if (!card_path_of(a, path, sizeof path) || !catalogue_card_set(path, licence, c->description, why, sizeof why)) return failed(a, why);

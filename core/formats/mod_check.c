@@ -58,7 +58,8 @@ static int is(const char *a, const char *b) { return strcasecmp(a, b) == 0; }
 static int litter(const Parts *p)
 {
     return is(p->first, "__MACOSX") || is(p->last, ".DS_Store") || is(p->last, "Thumbs.db") || is(p->last, "desktop.ini") ||
-           strncmp(p->last, "._", 2) == 0;
+           strncmp(p->last, "._", 2) == 0 ||
+           is(p->first, ".unsaved");   /* Studio: what Discard would put back (editor/kit_unsaved.h) */
 }
 
 /* The folders of the CD's tree and the extensions each holds there, "-" for a name without one (docs/modding/inventory.md §1): a game

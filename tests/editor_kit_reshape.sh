@@ -101,5 +101,15 @@ rm -f "$kit/stage1/redraw.tsv"
 run "$draw,patience:5,ui-click:kit_redraw_apply,patience:5,ui-click:kit_redraw_ok,patience:5,ui-click:kit_redraw_remove,status" || fail "taking the drawing away: $(tail -5 "$work/log")"
 grep -q '^redraw ' "$kit/stage1/redraw.tsv" 2>/dev/null && fail "the drawing stayed: $(cat "$kit/stage1/redraw.tsv")"
 
+# Save means what it means on a track made from scratch: a change is unsaved until Save, and Discard puts the file back
+rm -rf "$kit/stage1/reshape.tsv" "$kit/stage1/points.tsv" "$kit/stage1/redraw.tsv" "$kit/.unsaved"
+run "$layout,ui-span:kit_point_handle,0.5,1.75,patience:5,ui-click:to_library,patience:5,ui-click:confirm_discard,patience:5" || fail "drag, then Discard: $(tail -5 "$work/log")"
+grep -q '^16	32	48	' "$kit/stage1/reshape.tsv" 2>/dev/null && fail "Discard kept the drag: $(cat "$kit/stage1/reshape.tsv")"
+[ ! -e "$kit/.unsaved" ] || fail "Discard left the kept copies"
+run "$layout,ui-span:kit_point_handle,0.5,1.75,patience:5,ui-click:save,patience:5,status" || fail "drag, then Save: $(tail -5 "$work/log")"
+grep -q '^16	32	48	' "$kit/stage1/reshape.tsv" 2>/dev/null || fail "Save lost the drag"
+[ ! -e "$kit/.unsaved" ] || fail "Save left the kept copies"
+grep -q '^status: saved' "$work/log" || fail "Save says nothing: $(grep '^status' "$work/log")"
+
 [ "$failures" = 0 ] || exit 1
 echo ok

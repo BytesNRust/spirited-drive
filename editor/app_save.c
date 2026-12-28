@@ -1,4 +1,5 @@
 /* Save the project and what a track's records changed (split from app.c) */
+#include "kit_unsaved.h"
 #include "app.h"
 #include "app_internal.h"
 #include "aw6_import.h"
@@ -55,7 +56,12 @@ static int app_save_inner(App *a)
     char why[APP_MSG];
     if (a->kind == APP_KIND_LIGHT) return app_light_save(a);
     if (a->kind == APP_KIND_IMPORT) return a->aw6_edited ? app_import_save(a) : (set_status(a, "nothing to save"), 1);
-    if (a->kind == APP_KIND_KIT) return app_modified(a) ? app_light_save(a) : (set_status(a, "nothing to save"), 1);
+    if (a->kind == APP_KIND_KIT) {   /* its files are written as they are edited: Save keeps them (kit_unsaved.h); the light has its own file */
+        if (!app_modified(a)) return set_status(a, "nothing to save"), 1;
+        if (app_light_here(a) && light_track_session_dirty(&a->light.session) && !app_light_save(a)) return 0;
+        kit_unsaved_save(a->dir);
+        return set_status(a, "saved"), 1;
+    }
     if (a->kind == APP_KIND_TRACK && app_light_here(a) && light_track_session_dirty(&a->light.session) && !app_light_save(a)) return set_status(a, a->light.error), 0;
     if (a->kind == APP_KIND_CAR && a->car.masks_only) return set_status(a, "a masks project has no card to save: paint the masks in your picture editor, on the PNG files in car_masks/"), 0;
     if (a->kind == APP_KIND_CAR) {   /* the card: only mod.ini, only the lines that changed */

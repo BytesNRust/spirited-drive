@@ -1,3 +1,4 @@
+#include "kit_unsaved.h"
 #include "kit_scenery.h"
 
 #include "formats/tri_exchange.h"
@@ -215,7 +216,7 @@ int kit_scenery_save(KitScenery *s, char *why, size_t cap)
     fileset_init(&tables);
     int ok = tri_export(tri, size, &tables, &err);
     const SetFile *made = ok ? fileset_find(&tables, "scenery.tsv") : NULL;
-    ok = made != NULL && fsio_write_file(s->path, made->data, made->size, 1, &err);
+    ok = made != NULL && kit_unsaved_write(s->path, made->data, made->size, 1, &err);
     if (ok) {
         free(s->file);
         s->file = fsio_read_file(s->path, &s->file_size, &err);

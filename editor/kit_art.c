@@ -1,4 +1,5 @@
 /* See kit_art.h. */
+#include "kit_unsaved.h"
 #include "kit_art_internal.h"
 
 #include "formats/track_piece.h"
@@ -303,7 +304,7 @@ static int put_row(const char *path, const char *file, const char *row, size_t r
         memcpy(out, text, at);
         memcpy(out + at, row, row_n);
         memcpy(out + at + row_n, text + at + n, size - at - n);
-        ok = fsio_write_atomic(path, (const uint8_t *)out, size - n + row_n, err);
+        ok = kit_unsaved_write_atomic(path, (const uint8_t *)out, size - n + row_n, err);
     } else {
         exchange_fail(err, "%s has no row for %s", path, file);
     }
@@ -385,7 +386,7 @@ int kit_art_set(const char *kit, int stage, int part, const char *name, const ch
         ok = row != NULL && put_row(tsv, base_name, row, strlen(row), &err);
         if (row == NULL) exchange_fail(&err, "%s: a short row", tsv);
     }
-    ok = ok && fsio_write_atomic(path, out, out_n, &err);
+    ok = ok && kit_unsaved_write_atomic(path, out, out_n, &err);
     if (!ok) snprintf(why, why_cap, "%s", err.message[0] != '\0' ? err.message : "cannot change the picture");
     free(row);
     free(out);
@@ -430,7 +431,7 @@ int kit_art_set_all(const char *kit, int stage, const char *name, const char *pn
         snprintf(reason, sizeof reason, "%s", why);
         snprintf(why, why_cap, "%s: %s", kit_art_bank_name(kept[i].part), reason);
         for (int j = 0; j < i; ++j)   /* the banks done before it go back as they were */
-            if (!fsio_write_atomic(kept[j].path, kept[j].picture, kept[j].picture_n, &err) || !fsio_write_atomic(kept[j].tsv, kept[j].table, kept[j].table_n, &err))
+            if (!kit_unsaved_write_atomic(kept[j].path, kept[j].picture, kept[j].picture_n, &err) || !kit_unsaved_write_atomic(kept[j].tsv, kept[j].table, kept[j].table_n, &err))
                 snprintf(why, why_cap, "%s: %s; and %s could not be put back: %s", kit_art_bank_name(kept[i].part), reason, kit_art_bank_name(kept[j].part), err.message);
         done = 0;
     }
@@ -454,7 +455,7 @@ int kit_art_revert(const char *kit, int stage, int part, const char *name, char 
         return ok;
     }
     if (ok && file == NULL) exchange_fail(&err, "%s is not a picture of this bank", name), ok = 0;
-    ok = ok && fsio_write_atomic(path, file->data, file->size, &err);
+    ok = ok && kit_unsaved_write_atomic(path, file->data, file->size, &err);
     /* a resized picture's row back too */
     char tsv[1024], dir[KIT_ART_NAME];
     if (ok && kit_art_table_path(kit, stage, part, name, tsv, sizeof tsv, dir, sizeof dir)) {

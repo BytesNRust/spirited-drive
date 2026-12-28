@@ -1,3 +1,4 @@
+#include "kit_unsaved.h"
 #include "app.h"
 #include "app_kit_textures.h"
 #include "app_drive_settings.h"
@@ -416,7 +417,7 @@ int app_modified(const App *a)
     if (a->kind == APP_KIND_CAR) return car_edit_modified(&a->edit);
     if (a->kind == APP_KIND_LIGHT) return light_track_session_dirty(&a->light.session);
     if (a->kind == APP_KIND_IMPORT) return a->aw6_edited;
-    if (a->kind == APP_KIND_KIT) return app_light_here(a) && light_track_session_dirty(&a->light.session);   /* its other files are written by the picture editor */
+    if (a->kind == APP_KIND_KIT) return kit_unsaved_pending(a->dir) || (app_light_here(a) && light_track_session_dirty(&a->light.session));
     if (a->kind != APP_KIND_TRACK) return 0;
     return track_undo_modified(&a->track_undo, &a->project, &a->trace) || (app_light_here(a) && light_track_session_dirty(&a->light.session));
 }
@@ -458,6 +459,10 @@ void app_answer(App *a, int answer)
     if (a->confirm == APP_ACT_NONE) return;
     studio_log_action(answer == APP_ANSWER_SAVE ? "answer: save" : answer == APP_ANSWER_DISCARD ? "answer: discard" : "answer: cancel", "");
     if (answer == APP_ANSWER_SAVE && !app_save(a)) return;   // it stays waiting: the status says why
+    if (answer == APP_ANSWER_DISCARD && a->kind == APP_KIND_KIT && !kit_unsaved_discard(a->dir)) {
+        snprintf(a->status, sizeof a->status, "discard: a file cannot be written back");
+        return;
+    }
     if (answer == APP_ANSWER_SAVE || answer == APP_ANSWER_DISCARD) {
         a->go = a->confirm;
         memcpy(a->go_path, a->confirm_path, sizeof a->go_path);

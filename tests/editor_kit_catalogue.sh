@@ -30,6 +30,7 @@ grep -q '^open-url:' "$work/log" && fail "a cancelled zip opened the form"
 ls "$kit"/build/my-road-*.zip >/dev/null 2>&1 && fail "a cancelled zip left the zip to share"
 
 run "$fill,ui-click:catalogue_send,zip-wait,ui-click:zip_write,build-wait,poll-wait:1,status" || fail "send: $(tail -8 "$work/log")"
+[ ! -e "$kit/.unsaved" ] || fail "the card sent is still waiting for Save"
 grep -q '^status.*catalogue: attach' "$work/log" || fail "no attach line: $(tail -8 "$work/log")"
 grep -qF "open-url: https://github.com/Some-Org/mods/issues/new?template=submit.yml&title=%5Btrack%5D" "$work/log" || fail "no form address: $(tail -8 "$work/log")"
 grep -qF "&licence=CC-BY-4.0&description=Red%20dusk" "$work/log" || fail "licence or description not in the address"

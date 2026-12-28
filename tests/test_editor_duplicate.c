@@ -60,6 +60,7 @@ static void a_track(void)
     put("tracks/road-9/build/road-9.zip", "zip");
     put("tracks/road-9/studio/check.ini", "problems=0\n");
     put("tracks/road-9/studio/state.ini", "tested=1\n");
+    put("tracks/road-9/.unsaved/mod.ini", "before the change\n");
     put("tracks/road-9/studio/origin.ini", "origin=clone\nbase=CL1\n");
 
     char made[1024], why[200] = "";
@@ -72,6 +73,7 @@ static void a_track(void)
     CHECK(!there("tracks/road-9-copy/build"));
     CHECK(!there("tracks/road-9-copy/studio/check.ini"));
     CHECK(!there("tracks/road-9-copy/studio/state.ini"));
+    CHECK(!there("tracks/road-9-copy/.unsaved"));
     CHECK(strcmp(text("tracks/road-9/project.ini"), ini) == 0);
 
     CHECK(project_duplicate(at("tracks/road-9"), made, sizeof made, why, sizeof why));

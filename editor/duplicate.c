@@ -46,7 +46,8 @@ static int copy_file(const char *from, const char *to)
 /* left behind: what the build writes and what a Check or a test drive recorded of the source */
 static int left_behind(const char *rel)
 {
-    return strcmp(rel, "build") == 0 || strcmp(rel, "studio/check.ini") == 0 || strcmp(rel, "studio/state.ini") == 0;
+    return strcmp(rel, "build") == 0 || strcmp(rel, "studio/check.ini") == 0 || strcmp(rel, "studio/state.ini") == 0 ||
+           strcmp(rel, ".unsaved") == 0;
 }
 
 /* <src>/<rel> into <dst>/<rel>, symbolic links skipped; 1, or 0 with errno */

@@ -1,3 +1,4 @@
+#include "kit_unsaved.h"
 #include "kit_road.h"
 
 #include "formats/tri_exchange.h"
@@ -240,7 +241,7 @@ static int apply(const char *kit, int stage, const Change *c, int first, int las
         step_free(&step);
         return 1;
     }
-    if (step.after == NULL || (step.path = strdup(path)) == NULL || !fsio_write_file(path, step.after, step.after_size, 1, &err)) {
+    if (step.after == NULL || (step.path = strdup(path)) == NULL || !kit_unsaved_write(path, step.after, step.after_size, 1, &err)) {
         snprintf(why, cap, "%s", err.message[0] != '\0' ? err.message : "out of memory");
         step_free(&step);
         return 0;
@@ -296,7 +297,7 @@ int kit_road_step(KitRoadHistory *history, int redo, char *why, size_t cap)
     const int same = now != NULL && size == from_size && memcmp(now, from, size) == 0;
     free(now);
     if (!same) { snprintf(why, cap, "the table was changed outside Studio: not overwritten"); return 0; }
-    if (!fsio_write_file(s->path, to, to_size, 1, &err)) { snprintf(why, cap, "%s", err.message); return 0; }
+    if (!kit_unsaved_write(s->path, to, to_size, 1, &err)) { snprintf(why, cap, "%s", err.message); return 0; }
     history->at += redo ? 1 : -1;
     return 1;
 }

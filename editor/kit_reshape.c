@@ -1,3 +1,4 @@
+#include "kit_unsaved.h"
 #include "kit_reshape.h"
 
 #include "kit_points.h"
@@ -88,7 +89,7 @@ static int keep(const char *kit, int stage, const char *path, const RoadReshapeL
     const int ok = after_len > 0 && kept != NULL && track_kit_road(kit, stage, &road, &road_size, &err) &&
                    road_reshape_apply(road, road_size, list, NULL, &report, &err) &&
                    road_reshape_splice(road, road_size, list, &spliced, &spliced_size, &err) &&
-                   fsio_write_file(path, (const uint8_t *)after, after_len, 1, &err);
+                   kit_unsaved_write(path, (const uint8_t *)after, after_len, 1, &err);
     free(road);
     free(spliced);
     if (!ok) {
@@ -226,7 +227,7 @@ static int keep_redraws(const char *kit, int stage, const char *path, const Road
     RoadRedrawList read;
     /* the file as it will be read: two stretches that overlap are refused there */
     const int ok = after_len > 0 && kept != NULL && road_redraw_parse(after, after_len, &read, &err) && redraws_build(kit, stage, &read, &err) &&
-                   fsio_write_file(path, (const uint8_t *)after, after_len, 1, &err);
+                   kit_unsaved_write(path, (const uint8_t *)after, after_len, 1, &err);
     if (!ok) {
         snprintf(why, cap, "%s", err.message[0] != '\0' ? err.message : "out of memory");
         free(before);
