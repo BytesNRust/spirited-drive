@@ -169,6 +169,19 @@ uint32_t track_node_light_gradient_ids(const TrackNodeLight *light)
     return ids;
 }
 
+static float hue_back[3] = { 1.0f, 1.0f, 1.0f };
+void track_node_light_set_time_tint(const float shown[3], int night)
+{
+    static const float MOST = 4.0f;   /* a channel the tint all but took out is not made back from nothing */
+    const float mean = (shown[0] + shown[1] + shown[2]) / 3.0f;
+    track_node_light_set_time_mean(mean);
+    for (int k = 0; k < 3; k++) hue_back[k] = night || shown[k] <= 0.05f ? 1.0f : mean / shown[k] > MOST ? MOST : mean / shown[k];
+}
+void track_node_light_hue_back(float weight, float cast[3])
+{
+    for (int k = 0; k < 3; k++) cast[k] *= 1.0f + (hue_back[k] - 1.0f) * weight;
+}
+
 void track_node_light_tunnel_look(const TrackNodeLight *light, const float shown[3], const float lit_tint[3], int lamp_count, TrackNodeTunnelLook *out)
 {
     static const float TUNNEL_CAST[3] = { 1.0f, 0.8f, 0.15f }, NO_CAST[3] = { 1, 1, 1 };
@@ -183,6 +196,7 @@ void track_node_light_tunnel_look(const TrackNodeLight *light, const float shown
         out->cast_on = 1;
         out->tint[0] = out->tint[1] = out->tint[2] = gain;
         memcpy(out->cast, light->look_cast, sizeof out->cast);
+        track_node_light_hue_back(1.0f, out->cast);
         return;
     }
     const int dark = mean < LEAST;

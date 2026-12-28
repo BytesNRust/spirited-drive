@@ -728,6 +728,30 @@ static void test_the_pool_lifts_over_the_outer_ramp(void)
     CHECK(dim[0] < dim_flat[0] && dim[1] < dim[0] && dim[2] < dim[1]);
 }
 
+/* At dawn and dusk the palette is tinted whole: inside a file's tunnel the hue is taken back, so what shows is the surface's own colour x the look's light x its Colour; at night nothing is */
+static void test_tunnel_takes_back_the_time_hue(void)
+{
+    const float dawn[3] = { 1.0f, 0.68f, 0.28f }, day[3] = { 1.0f, 1.0f, 1.0f };
+    uint8_t tunnel[3] = { 1, 1, 1 };
+    TrackNodeLight light = { .nodes = 3, .tunnel = tunnel, .look_set = 1, .look_light = 90.0, .look_cast = { 1.0f, 1.0f, 0.5f } };
+    TrackNodeTunnelLook look;
+    track_node_light_set_time_tint(dawn, 0);
+    track_node_light_tunnel_look(&light, dawn, dawn, 0, &look);
+    for (int k = 0; k < 3; k++) CHECK(fabsf(look.tint[k] * look.cast[k] * dawn[k] - 0.9f * light.look_cast[k]) < 0.001f);
+    float half[3] = { 1.0f, 1.0f, 1.0f };   /* a mouth's step takes back its part of the hue */
+    track_node_light_hue_back(0.5f, half);
+    CHECK(half[2] > 1.2f && half[2] < 2.3f);
+    float none[3] = { 1.0f, 1.0f, 1.0f };
+    track_node_light_hue_back(0.0f, none);
+    CHECK(none[0] == 1.0f && none[2] == 1.0f);
+    track_node_light_set_time_tint(dawn, 1);   /* night keeps its hue */
+    track_node_light_tunnel_look(&light, dawn, dawn, 0, &look);
+    CHECK(memcmp(look.cast, light.look_cast, sizeof look.cast) == 0);
+    track_node_light_set_time_tint(day, 0);
+    track_node_light_tunnel_look(&light, day, day, 0, &look);
+    CHECK(memcmp(look.cast, light.look_cast, sizeof look.cast) == 0);
+}
+
 int main(void)
 {
     test_a_mouth_object_takes_the_open_roads_light();
@@ -745,6 +769,7 @@ int main(void)
     test_shoulder_light();
     test_pool_ignores_brightness();
     test_unlit_tunnel_has_the_pool();
+    test_tunnel_takes_back_the_time_hue();
     test_unlit_tunnel_at_night_takes_its_light_percent();
     test_unlit_tunnel_at_night_steps_in_at_the_mouth();
     test_day_tunnel_pool_stays_in_the_tunnel();

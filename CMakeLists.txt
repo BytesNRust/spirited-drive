@@ -3548,6 +3548,8 @@ if(NOT EMSCRIPTEN)
             add_test(NAME vegas_lamps_game_${part} COMMAND sh ${CMAKE_SOURCE_DIR}/tests/vegas_lamps_game.sh $<TARGET_FILE:tnfs> ${CMAKE_SOURCE_DIR}/original WORKING_DIRECTORY ${CMAKE_SOURCE_DIR})
             set_tests_properties(vegas_lamps_game_${part} PROPERTIES TIMEOUT 1000 SKIP_RETURN_CODE 77 ENVIRONMENT "PART=${part}")
         endforeach()
+        add_test(NAME tunnel_time_hue_game COMMAND sh ${CMAKE_SOURCE_DIR}/tests/tunnel_time_hue_game.sh $<TARGET_FILE:tnfs> ${CMAKE_SOURCE_DIR}/original ${CMAKE_SOURCE_DIR} WORKING_DIRECTORY ${CMAKE_SOURCE_DIR})   # in a file's tunnel the dawn's and dusk's hue is taken back (white Colour: CY1 1110 about as neutral as at day)
+        set_tests_properties(tunnel_time_hue_game PROPERTIES TIMEOUT 600 SKIP_RETURN_CODE 77)
         foreach(part early late)
             add_test(NAME tunnel_look_tint_game_${part} COMMAND sh ${CMAKE_SOURCE_DIR}/tests/tunnel_look_tint_game.sh $<TARGET_FILE:tnfs> ${CMAKE_SOURCE_DIR}/original ${CMAKE_SOURCE_DIR} WORKING_DIRECTORY ${CMAKE_SOURCE_DIR})   # an unlit tunnel (lamps 0) keeps its tunnel_look colour at the four times of day
             set_tests_properties(tunnel_look_tint_game_${part} PROPERTIES TIMEOUT 900 SKIP_RETURN_CODE 77 PROCESSORS 4 ENVIRONMENT "PART=${part}")
