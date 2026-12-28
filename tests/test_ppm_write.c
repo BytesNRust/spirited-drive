@@ -80,7 +80,7 @@ static void invert(const void *ctx, uint32_t *px, int x, int y, int n)
 /* port (#417): the image's overlay blends its rectangle after the palette, past the right edge clipped, across the writer's chunks */
 static void overlaid(const char *path, const uint8_t *px)
 {
-    const PlatformOverlay o = { 900, 1, W, 1, invert, NULL };
+    const PlatformOverlay o = { 900, 1, W, 1, invert, NULL, NULL };
     const ViewerImage im = { .pixels = px, .rgb = pal[0], .width = W, .height = H, .overlay = &o };
     CHECK(track_viewer_write_ppm_image(path, &im));
     long size = 0;

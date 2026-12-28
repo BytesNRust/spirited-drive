@@ -333,17 +333,38 @@ static const PlatformOverlay *present_overlay;
 void platform_set_present_overlay(const PlatformOverlay *overlay) { present_overlay = overlay; }
 
 /* row `y`'s pixels under the overlay, written again blended. Made from the tables, never read from `row`: a locked texture's memory is write-only. */
+/* row `y`'s pixels from column `x` as the tables make them */
+static void table_span(const LutJob *j, int y, int x, int n, uint32_t *out)
+{
+    const uint8_t *in = j->pixels + (size_t)y * (size_t)j->width;
+    const uint8_t *m = j->mask != NULL ? j->mask + (size_t)y * (size_t)j->width : NULL;
+    for (int i = 0; i < n; i++) out[i] = j->lut[(m == NULL || m[x + i] >= MASK_KINDS ? 0 : m[x + i]) * 256 + in[x + i]];
+}
+
+/* an overlay that filters along whole rows: the row and the one above it */
+static void overlay_whole_row(const LutJob *j, int y, uint32_t *row)
+{
+    if (j->width > PLATFORM_OVERLAY_ROW) return;
+    uint32_t line[PLATFORM_OVERLAY_ROW], above[PLATFORM_OVERLAY_ROW];
+    table_span(j, y, 0, j->width, line);
+    table_span(j, y > 0 ? y - 1 : 0, 0, j->width, above);
+    present_overlay->row(present_overlay->ctx, line, above, y, j->width);
+    memcpy(row, line, (size_t)j->width * sizeof *line);
+}
+
 static void overlay_row(const LutJob *j, int y, uint32_t *row)
 {
     const PlatformOverlay *o = present_overlay;
     if (y < o->y || y >= o->y + o->h) return;
+    if (o->row != NULL) {
+        overlay_whole_row(j, y, row);
+        return;
+    }
     const int from = o->x > 0 ? o->x : 0, to = o->x + o->w < j->width ? o->x + o->w : j->width;
-    const uint8_t *in = j->pixels + (size_t)y * (size_t)j->width;
-    const uint8_t *m = j->mask != NULL ? j->mask + (size_t)y * (size_t)j->width : NULL;
     for (int x = from; x < to;) {
         uint32_t span[256];
         const int n = to - x < 256 ? to - x : 256;
-        for (int i = 0; i < n; i++) span[i] = j->lut[(m == NULL || m[x + i] >= MASK_KINDS ? 0 : m[x + i]) * 256 + in[x + i]];
+        table_span(j, y, x, n, span);
         o->blend(o->ctx, span, x, y, n);
         memcpy(row + x, span, (size_t)n * sizeof *span);
         x += n;

@@ -69,6 +69,6 @@ const PlatformOverlay *map_disc_overlay(const uint8_t *map, int map_w, int map_h
     const int half = (HUD_MAP_DISC_R + FEATHER / 2) * scale, size = 2 * half + 1;
     const int left = (map_x + HUD_MAP_DISC_X) * scale - half, top = (map_y + HUD_MAP_DISC_Y) * scale - half;
     disc = (Disc){ map, map_w, map_h, map_x, map_y, scale, size, left, top, disc_table(scale, size) };
-    overlay = (PlatformOverlay){ left, top, size, size, disc_blend, &disc };
+    overlay = (PlatformOverlay){ left, top, size, size, disc_blend, &disc, NULL };
     return &overlay;
 }
