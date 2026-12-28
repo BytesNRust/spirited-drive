@@ -22,9 +22,10 @@ int live_view_start(LiveView *v, const char *game, const char *data, const char 
         return 0;
     }
     v->stage = stage;
+    v->game_track = zip == NULL;
     if (!car_race_temp(v->temp, sizeof v->temp, v->user, sizeof v->user, why, why_cap)) return 0;
     if (!car_race_user_files(v->user, 0, NULL, why, why_cap) || !car_race_studio_settings(v->user, why, why_cap) ||
-        !install_job_start(&v->install, v->game, zip, v->user, why, why_cap)) {
+        (zip != NULL ? !install_job_start(&v->install, v->game, zip, v->user, why, why_cap) : !car_race_force_max_look(v->user, why, why_cap))) {   /* a light is tuned in the look the drive shows it in */
         live_view_stop(v);
         return 0;
     }
@@ -35,7 +36,7 @@ int live_view_start(LiveView *v, const char *game, const char *data, const char 
 static void failed(LiveView *v, const char *why)
 {
     v->state = LIVE_VIEW_FAILED;
-    v->waiting = v->stale = v->released = 0;   /* nothing is on its way: the editor rests */
+    v->waiting = v->stale = v->released = v->light_waiting = v->light_flying = 0;   /* nothing is on its way: the editor rests */
     snprintf(v->why, sizeof v->why, "%s", why);
 }
 
@@ -58,21 +59,25 @@ static int has_rally_art(const LiveView *v)
 static void installing(LiveView *v)
 {
     if (install_job_poll(&v->install)) return;
-    if (!v->install.ok) {
+    if (!v->game_track && !v->install.ok) {
         failed(v, v->install.why);
         return;
     }
-    v->rally_art = has_rally_art(v);
+    v->rally_art = !v->game_track && has_rally_art(v);
     if (!v->rally_art) v->conditions.rally = 0;
     const LiveClientSetup setup = { v->game, v->data, v->user, NULL, v->id, v->stage, v->car, v->conditions };
     v->sent_time = v->conditions.time;
     char why[sizeof v->why] = "";
     DriveSession session;   /* the edition that names the piece: without it the game has no track of that id */
     memset(&session, 0, sizeof session);
-    if (drive_session_add_track(&session, v->id, why, sizeof why) && drive_session_write(v->user, &session, why, sizeof why) &&
+    if ((v->game_track || (drive_session_add_track(&session, v->id, why, sizeof why) && drive_session_write(v->user, &session, why, sizeof why))) &&
         live_client_start(&v->client, &setup, v->base, why, sizeof why)) v->state = LIVE_VIEW_RUNNING;
     else failed(v, why);
 }
+
+static int live_view_light_in_flight(const LiveView *v) { return v->light_flying && v->client.frames == v->light_frame && v->client.refused == v->light_refused; }
+
+int live_view_light_pending(const LiveView *v) { return v->state != LIVE_VIEW_OFF && v->state != LIVE_VIEW_FAILED && (v->light_waiting || live_view_light_in_flight(v)); }
 
 static void running(LiveView *v, double now)
 {
@@ -84,6 +89,10 @@ static void running(LiveView *v, double now)
     }
     if (live_client_busy(&v->client)) return;
     if (v->time != v->sent_time && live_client_tod(&v->client, v->time)) v->sent_time = v->time;
+    if (v->light_waiting && v->client.frames > 0 && !live_view_light_in_flight(v)) {   /* the track is loaded and the last light is drawn */
+        v->light_frame = v->client.frames, v->light_refused = v->client.refused;
+        if (live_client_light(&v->client, v->light, v->light_len)) v->light_waiting = 0, v->light_flying = 1, ++v->lights;
+    }
     if (v->waiting) {
         if (now - v->sent_at >= SEND_EVERY && live_client_tri(&v->client, v->road, v->road_len)) v->waiting = 0, v->sent_at = now, ++v->sent;
     } else if (v->stale && (v->released || now - v->edited_at >= STILL)) {
@@ -111,6 +120,18 @@ void live_view_road(LiveView *v, uint8_t *road, size_t len, double now)
     v->waiting = v->stale = 1;
 }
 
+void live_view_light(LiveView *v, char *text, size_t len)
+{
+    if (v->state == LIVE_VIEW_OFF || v->state == LIVE_VIEW_FAILED || (v->light != NULL && len == v->light_len && memcmp(text, v->light, len) == 0)) {
+        free(text);
+        return;
+    }
+    free(v->light);
+    v->light = text;
+    v->light_len = len;
+    v->light_waiting = 1;
+}
+
 void live_view_time(LiveView *v, int time) { v->time = time; }
 
 void live_view_hold(LiveView *v, int held)
@@ -125,5 +146,6 @@ void live_view_stop(LiveView *v)
     install_job_free(&v->install);
     if (v->temp[0] != '\0') car_race_temp_remove(v->temp);
     free(v->road);
+    free(v->light);
     memset(v, 0, sizeof *v);
 }

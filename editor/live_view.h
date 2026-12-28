@@ -18,6 +18,7 @@ typedef struct {
     char why[300];          /* FAILED: what happened */
     int stale;              /* the light is older than the road: "light updating" */
     unsigned sent, settled; /* roads sent and lights asked again, since the start */
+    unsigned lights;        /* light texts sent (live_view_light), since the start */
     /* the rest is the session's */
     char *const *base;
     char game[1024], data[1024], temp[1024], user[1024], id[64];
@@ -31,15 +32,25 @@ typedef struct {
     int held, released;
     double sent_at, edited_at;
     int time, sent_time;    /* live_view_time's; the one the game has (it starts at `conditions.time`) */
+    int game_track;         /* the game's own track, nothing installed */
+    char *light;            /* the newest light text told, `light_len` bytes */
+    size_t light_len;
+    int light_waiting, light_flying;   /* not sent yet; sent, its picture not here yet */
+    unsigned light_frame, light_refused;   /* the client's counts when it was sent */
 } LiveView;
 
 /* Installs `zip` (the piece `id`'s build) into a scratch player folder, then runs the game on it. `v` all zero or stopped; `base` is the environment
- * (kept, not copied), `stage` LiveClientSetup's. 1, or 0 with `why`. */
+ * (kept, not copied), `stage` LiveClientSetup's. `zip` NULL: the game's own track `id`, nothing installed. 1, or 0 with `why`. */
 int live_view_start(LiveView *v, const char *game, const char *data, const char *zip, const char *id, int stage, char *const *base, char *why, size_t why_cap);
 /* every frame, `now` in seconds */
 void live_view_poll(LiveView *v, double now);
 /* the road as it is now (build_road_tri's): kept and sent when it differs from the last told. `road` is taken (freed here). */
 void live_view_road(LiveView *v, uint8_t *road, size_t len, double now);
+/* the track's light as it is edited (a track_light text): kept, and sent when it differs from the last told, one at a time: the next waits for the picture of
+ * the one before, so none queues and the last one always goes. `text` is taken (freed here). */
+void live_view_light(LiveView *v, char *text, size_t len);
+/* 1 while a light told has no picture yet */
+int live_view_light_pending(const LiveView *v);
 /* the time of day to show (the game's LIGHT_TIME_*, 0 day): told when the game runs, and when it changes */
 void live_view_time(LiveView *v, int time);
 /* 1 while the person drags: the light waits for the release, or for the road to be still */

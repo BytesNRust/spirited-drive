@@ -47,6 +47,7 @@ void app_light_set_compare(App *a, int mode);
 /* The test drive (light_drive.h): the game in a window of its own on this track, time and node, the working copy in front of the real files; each edit rewrites the copy and the
  * game reads it again without Save. A change of track, time, node or weather restarts it (once it settles), so the game never shows the old one. The photos wait while it runs
  * (one game at a time). app_light_drive starts it (0 with the status saying why: the game, the files, another game running); app_light_drive_stop ends it. */
+char *app_light_game_text(App *a, size_t *size);   /* the working light as the game reads it (unsaved edits too), malloc'd; NULL without a file or out of memory */
 int app_light_drive(App *a);
 void app_light_drive_stop(App *a);
 int app_light_drive_running(const App *a);

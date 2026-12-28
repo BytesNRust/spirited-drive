@@ -1,5 +1,8 @@
 // The track's Live view window (panels.h): the game's picture of the open track (live_view.h), behind the selected point, changed as the track is.
 #include "panels.h"
+extern "C" {
+#include "app_light.h"
+}
 
 #include "help_marker.h"
 #include "ui_probe.h"
@@ -151,19 +154,20 @@ void live_view_panel(App *a, SDL_Renderer *ren)
             if (ImGui::Button(own ? "Follow the point" : "Follow the road")) app_live_follow(a);
             ui_probe("live_follow");
             ImGui::EndDisabled();
-            if (!own) {
+            if (!own && !app_live_retouch(a)) {
                 ImGui::SameLine();
                 if (ImGui::Button("Show changes")) app_live_start(a);
                 ui_probe("live_reload");
             }
         }
         ImGui::SameLine();
-        help_marker(own ? "The game draws the open track here, from behind the selected point. A click on the picture selects that part of the road. Drag it to look around the selected point, right drag to move, the wheel to come closer; Follow the point goes back behind it. Changes show as you make them; the light is made again when you let go."
+        help_marker(app_live_retouch(a) ? "The game draws the original track here with your light, saved or not. Move along the road with the slider or click a part of it in the picture. Drag the picture to look around, right drag to move, the wheel to come closer; Follow the road goes back to the view along the road. Your painted masks are not shown here yet."
+                    : own ? "The game draws the open track here, from behind the selected point. A click on the picture selects that part of the road. Drag it to look around the selected point, right drag to move, the wheel to come closer; Follow the point goes back behind it. Changes show as you make them; the light is made again when you let go."
                         : "The game draws this track here, as it is built. Move along the road with the slider or click a part of it in the picture. Drag the picture to look around, right drag to move, the wheel to come closer; Follow the road goes back to the view along the road. Show changes builds the track again with what you edited since.");
         if (up) conditions(a), camera_and_car(a), car_place(a);
         if (!own && a->live.state == LIVE_VIEW_RUNNING && a->live.client.nodes > 1) {
             ImGui::SetNextItemWidth(-1.0f);
-            ImGui::SliderInt("##live_along", &a->live_along, 0, a->live.client.nodes - 1, "along the road: %d");
+            if (ImGui::SliderInt("##live_along", &a->live_along, 0, a->live.client.nodes - 1, "along the road: %d") && app_live_retouch(a)) app_light_set_node(a, a->live_along);
             ui_probe("live_along");
         }
         if (a->live.state == LIVE_VIEW_INSTALLING) ImGui::TextUnformatted("Installing the track...");
@@ -179,7 +183,8 @@ void live_view_panel(App *a, SDL_Renderer *ren)
                 ImGui::SameLine();
                 ImGui::TextDisabled("light updating");
             }
-            const ImVec2 room = ImGui::GetContentRegionAvail();
+            ImVec2 room = ImGui::GetContentRegionAvail();
+            if (app_live_retouch(a)) room.y -= light_band_height(a);   // the band and the brush go under the picture
             if (a->live_picture && texture != nullptr && room.x > 0 && room.y > 0) {
                 const float fit_w = room.x / (float)texture_w, fit_h = room.y / (float)texture_h, scale = fit_w < fit_h ? fit_w : fit_h;
                 ImGui::Image((ImTextureID)(intptr_t)texture, ImVec2((float)texture_w * scale, (float)texture_h * scale));
@@ -205,6 +210,7 @@ void live_view_panel(App *a, SDL_Renderer *ren)
                 ImGui::TextUnformatted("Loading the track...");
             }
         }
+        if (app_live_retouch(a)) light_band_draw(a);
     }
     ImGui::End();
 }

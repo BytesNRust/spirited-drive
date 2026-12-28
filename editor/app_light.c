@@ -333,6 +333,12 @@ static void road_reread(App *a)
     if (a->kind == APP_KIND_KIT && a->light.stages > 1) kit_reshape_list(a->dir, a->light.stage + 1, &a->light.road);
 }
 
+char *app_light_game_text(App *a, size_t *size)
+{
+    road_reread(a);
+    return kit_reshape_built_text(built_road(&a->light), light_track_session_drive_text(&a->light.session, size), size);
+}
+
 /* the node the test drive starts at: the photo's node, brought to where the game runs a car (light_drive_node) */
 static unsigned drive_node(const App *a)
 {
