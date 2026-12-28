@@ -452,6 +452,7 @@ typedef struct App {
     int scenery_frame;                 /* the last frame the Scenery panel was drawn (a click on the plan places only then) */
     struct TrackTexSet *scenery_art;   /* the art's pictures, and whose they are */
     char scenery_art_path[APP_PATH];
+    int scenery_model_count;   /* the project's own 3D models, read with the art */
     int scenery_art_serial;   /* one more when the art's pictures are written: their thumbnails are made again */
     struct { unsigned serial; char dir[APP_PATH]; int first, count; } road_pictures;   /* app_road_pictures' cache */
     int scenery_picture_count;
@@ -670,7 +671,11 @@ int app_scenery_copy(App *a, int index);
 int app_scenery_move(App *a, int index, double x, double z);   /* to the road point nearest (x, z), as far to the side; 0 and unmoved when too far */
 void app_scenery_remove(App *a, int index);
 const struct TrackTexSet *app_scenery_art(App *a);   /* NULL when the art does not read */
+void app_track_pictures_changed(App *a);           /* an own track's art was written: what shows it reads it again */
 int app_scenery_pictures(App *a);                    /* the art's picture count, 0 without art */
+int app_scenery_models(App *a);                      /* the from-scratch track's own 3D models, the pictures from TRACK_SCENERY_BITMAPS_MAX up */
+int app_scenery_has_picture(App *a, int picture);    /* whether an object may name it */
+int app_scenery_add_model(App *a);                   /* a->kit_obj as a new model, then the picture to place; 0 with why in the status */
 int app_scenery_note(App *a, char *out, size_t cap); /* 1 with `out` when Build would refuse an object */
 int app_scenery_road_note(const App *a, char *out, size_t cap); /* 1 with `out` when an object stands on the road: a warning, Build takes it */
 int app_undo(App *a);

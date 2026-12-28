@@ -106,4 +106,21 @@ for name in ("scenery_list_picture", "scenery_chosen_picture"):
         bad = 1
 sys.exit(bad)
 PY
+# the track's own 3D model: its file typed in the field, «Add the model», then placed like a picture and built
+mkdir -p "$work/wall"
+python3 -I - "$work/wall" <<'PY'
+import struct, sys, zlib
+def chunk(kind, data): return struct.pack(">I", len(data)) + kind + data + struct.pack(">I", zlib.crc32(kind + data))
+d = sys.argv[1]
+rows = b"".join(b"\0" + bytes((200, 40, 40, 255)) * 16 for _ in range(16))
+open(d + "/wall.png", "wb").write(b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", 16, 16, 8, 6, 0, 0, 0)) + chunk(b"IDAT", zlib.compress(rows)) + chunk(b"IEND", b""))
+open(d + "/wall.mtl", "w").write("newmtl wall\nmap_Kd wall.png\n")
+open(d + "/wall.obj", "w").write("mtllib wall.mtl\nv -1 0 0\nv 1 0 0\nv 1 2 0\nv -1 2 0\nvt 0 0\nvt 1 0\nvt 1 1\nvt 0 1\nusemtl wall\nf 1/1 2/2 3/3 4/4\n")
+PY
+# the path is typed relative to the folder the editor runs in: a step takes a short text
+(cd "$work" && "$editor" p --user u --window 1280x800 --frames 150 --steps "$step,ui-click:scenery_model,ui-text:wall/wall.obj,patience:5,ui-click:scenery_add_model,patience:5,ui-click:scenery_place,plan-click:12,200,save,build" --shot model.png) >"$work/log" 2>&1 || fail "Add the model: $(cat "$work/log")"
+[ -f "$work/p/stage1/objects/00.pair" ] || fail "the model is not kept in the project: $(cat "$work/log")"
+grep -q '"picture": 64' "$work/p/trace.json" || fail "the model was not placed: $(cat "$work/p/trace.json")"
+grep -q '^build: built ' "$work/log" || fail "Build of a track with a model: $(cat "$work/log")"
+
 exit "$failures"

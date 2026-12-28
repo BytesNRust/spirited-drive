@@ -3,6 +3,7 @@
 
 #include "project_art.h"
 #include "scenery_ops.h"
+#include "studio/track_kit_object.h"
 #include "track_tex.h"
 
 #include <math.h>
@@ -61,18 +62,25 @@ void app_scenery_remove(App *a, int index)
     a->dirty = 1;
 }
 
+/* the art= file of the project: 0 for a build with no art, whose folder is no art file */
+static int art_file(const App *a, char *out, size_t cap)
+{
+    if (a->project.art[0] == '\0') return 0;
+    if (a->project.art[0] == '/') return snprintf(out, cap, "%s", a->project.art) < (int)cap;
+    return snprintf(out, cap, "%s/%s", a->dir, a->project.art) < (int)cap;
+}
+
 const struct TrackTexSet *app_scenery_art(App *a)
 {
     char path[sizeof a->scenery_art_path];
-    if (a->project.art[0] == '\0') {   /* a build with no art: the project's folder is no art file */
+    if (!art_file(a, path, sizeof path)) {
         track_tex_close(a->scenery_art);
         a->scenery_art = NULL;
         a->scenery_picture_count = 0;
+        a->scenery_model_count = 0;
         a->scenery_art_path[0] = '\0';
         return NULL;
     }
-    if (a->project.art[0] == '/') snprintf(path, sizeof path, "%s", a->project.art);
-    else snprintf(path, sizeof path, "%s/%s", a->dir, a->project.art);
     if (strcmp(path, a->scenery_art_path) == 0) return a->scenery_art;   /* read once, a failure too */
     snprintf(a->scenery_art_path, sizeof a->scenery_art_path, "%s", path);
     track_tex_close(a->scenery_art);
@@ -81,6 +89,7 @@ const struct TrackTexSet *app_scenery_art(App *a)
     uint8_t *fam = project_art_fam(a->dir, path, &size, why, sizeof why);   /* the project's own pictures, when it has changed some */
     a->scenery_art = fam != NULL ? track_tex_open_bytes(fam, size, NULL, 0) : NULL;
     a->scenery_picture_count = 0;
+    a->scenery_model_count = track_kit_object_count(a->dir, 1);
     for (int i = 0; a->scenery_art != NULL && i < track_tex_count(a->scenery_art); ++i) {
         int n;
         if (sscanf(track_tex_info(a->scenery_art, i)->name, "scenery_%d", &n) == 1 && n + 1 > a->scenery_picture_count) a->scenery_picture_count = n + 1;
@@ -97,11 +106,12 @@ int app_scenery_pictures(App *a)
 int app_scenery_note(App *a, char *out, size_t cap)
 {
     if (a->trace.scenery_count == 0 || !a->road_made) return 0;
-    const int pictures = app_scenery_pictures(a);
     for (int i = 0; i < a->trace.scenery_count; ++i) {
         const TrackSceneryItem *it = &a->trace.scenery[i];
         if (it->node >= a->node_count) return snprintf(out, cap, "object %d is past the road's end: move it or remove it", i + 1), 1;
-        if (it->picture >= pictures) return snprintf(out, cap, "object %d: the track's art has no scenery picture %d", i + 1, it->picture + 1), 1;
+        if (app_scenery_has_picture(a, it->picture)) continue;
+        if (it->picture >= TRACK_SCENERY_BITMAPS_MAX) return snprintf(out, cap, "object %d: the track has no 3D model %d", i + 1, it->picture - TRACK_SCENERY_BITMAPS_MAX + 1), 1;
+        return snprintf(out, cap, "object %d: the track's art has no scenery picture %d", i + 1, it->picture + 1), 1;
     }
     return 0;
 }
@@ -124,5 +134,29 @@ int app_scenery_road_note(const App *a, char *out, size_t cap)
     char more[32] = "";
     if (on > 1) snprintf(more, sizeof more, " (and %d more)", on - 1);
     snprintf(out, cap, "object %d stands on the road%s: the road reaches %.1f m to that side", first + 1, more, half_m);
+    return 1;
+}
+
+int app_scenery_models(App *a)
+{
+    app_scenery_art(a);
+    return a->scenery_model_count;
+}
+
+int app_scenery_has_picture(App *a, int picture)
+{
+    if (picture >= TRACK_SCENERY_BITMAPS_MAX) return picture - TRACK_SCENERY_BITMAPS_MAX < app_scenery_models(a);
+    return picture >= 0 && picture < app_scenery_pictures(a);
+}
+
+int app_scenery_add_model(App *a)
+{
+    char path[sizeof a->scenery_art_path], why[200] = "";
+    if (!art_file(a, path, sizeof path)) return snprintf(a->status, sizeof a->status, "the track has no art to take a model"), 0;
+    const int picture = project_art_add_model(a->dir, path, a->kit_obj, why, sizeof why);
+    if (picture < 0) return snprintf(a->status, sizeof a->status, "%s", why), 0;
+    app_track_pictures_changed(a);
+    a->scenery_picture = picture;
+    snprintf(a->status, sizeof a->status, "Model %d added: place it like a picture", picture - TRACK_SCENERY_BITMAPS_MAX + 1);
     return 1;
 }

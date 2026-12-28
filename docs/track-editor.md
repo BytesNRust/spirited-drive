@@ -356,7 +356,8 @@ keys that change how the track plays, they start an installed copy's records ane
 The step **Edges and scenery** shows the Scenery window, with Problems and Road profile below. **Place by clicking** makes a click on the plan place the chosen
 picture at the road point nearest the click, as far to the side as it was clicked (at most 100 m); a click on an object chooses it, and a drag moves it (no further than 100 m from the road). The chosen object's picture,
 point, side, height and turn are edited below the list (which shows each object's picture in miniature); **Copy** makes another a few points on, **Remove** (or Delete, or X) takes it away (the keys take what was chosen last: a road point chosen after the object is what goes). A track holds 1000 objects. The
-pictures are the scenery pictures of the project's art. An object past the road's end (after the road was shortened) is listed in Problems, and Build refuses it. An object standing on the road itself is listed too, as a warning: Build takes it.
+pictures are the scenery pictures of the project's art, and the project's own 3D models: type or **Choose...** an OBJ (its MTL and PNG pictures beside it, in metres, up to 1000 polygons and 200 m
+across) and press **Add the model**; it is listed as Model 1, Model 2... and placed, moved and turned like a picture (at most 64; in `trace.json` their `picture` is 64 and up; the model is kept in the project as `stage1/objects/NN.pair`, and there is no way to take one out yet). The game paints a model with the track's palette, so its colours shift a little. An object past the road's end (after the road was shortened) is listed in Problems, and Build refuses it. An object standing on the road itself is listed too, as a warning: Build takes it.
 
 ## Road keys: the width per point
 

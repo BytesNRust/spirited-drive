@@ -603,7 +603,7 @@ static int own_art(const App *a, char *out, size_t cap)
 }
 
 /* an own track's pictures were written: what shows them reads them again */
-static void pictures_changed(App *a)
+void app_track_pictures_changed(App *a)
 {
     library_changed();
     if (a->kind != APP_KIND_TRACK) return;
@@ -687,7 +687,7 @@ void app_kit_art_reread(App *a)
     a->kart.sizes_read = 0;
     char name[KIT_ART_NAME] = "";
     if (!a->kart.scanned) return;
-    if (a->kind == APP_KIND_TRACK) pictures_changed(a);   /* painted outside: what shows them elsewhere reads them again too */
+    if (a->kind == APP_KIND_TRACK) app_track_pictures_changed(a);   /* painted outside: what shows them elsewhere reads them again too */
     if (a->kart.sel >= 0 && a->kart.sel < a->kart.art.count) snprintf(name, sizeof name, "%s", a->kart.art.item[a->kart.sel].name);
     a->kart.scanned = 0;
     app_kit_art_show(a, a->kart.stage, a->kart.part);
@@ -724,7 +724,7 @@ int app_kit_art_revert(App *a)
         snprintf(a->status, sizeof a->status, "revert: %s", why);
         return 0;
     }
-    pictures_changed(a);
+    app_track_pictures_changed(a);
     if (added) {   /* it is gone from the list: read the bank again */
         a->kart.scanned = 0;
         app_kit_art_show(a, a->kart.stage, a->kart.part);
@@ -754,7 +754,7 @@ int app_kit_art_set(App *a, int png, int w, int h)
         snprintf(a->status, sizeof a->status, "picture: %s", why);
         return 0;
     }
-    pictures_changed(a);
+    app_track_pictures_changed(a);
     app_kit_art_reread(a);
     if (banks > 1) snprintf(a->status, sizeof a->status, "%s is %d x %d in %d banks", name, a->kart.w, a->kart.h, banks);
     else snprintf(a->status, sizeof a->status, "%s is %d x %d", name, a->kart.w, a->kart.h);
@@ -770,7 +770,7 @@ int app_kit_art_add(App *a)
         snprintf(a->status, sizeof a->status, "add: %s", why);
         return 0;
     }
-    pictures_changed(a);
+    app_track_pictures_changed(a);
     a->kart.scanned = 0;
     app_kit_art_show(a, a->kart.stage, a->kart.part);
     plan_reread(a);
@@ -798,7 +798,7 @@ int app_kit_art_add_road(App *a)
         snprintf(a->status, sizeof a->status, "add road texture: %s", why);
         return 0;
     }
-    pictures_changed(a);
+    app_track_pictures_changed(a);
     a->kart.scanned = 0;
     app_kit_art_show(a, a->kart.stage, a->kart.part);
     plan_reread(a);
