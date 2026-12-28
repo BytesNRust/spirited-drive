@@ -2,6 +2,8 @@
 #include "panels.h"
 #include "help_marker.h"
 
+#include "ui_probe.h"
+
 #include "imgui.h"
 
 #include <stdio.h>
@@ -9,7 +11,7 @@
 // The Race window's and the Drive window's look (T6): Restomod whole by default; four switches for how the car is shown and the render scale. The session's, never the project's.
 // Under the buttons, open by default: it is what is checked before pressing them (notes/dep84-studio-ui-kit-draft.md section 7). Its title says what is off, so a
 // look folded by hand is never a hidden one.
-void race_look_controls(RaceLook *look_in)
+void race_look_controls(RaceLook *look_in, bool weather)
 {
     RaceLook &look = *look_in;
     char off[120], title[160];
@@ -26,6 +28,7 @@ void race_look_controls(RaceLook *look_in)
         bool on = *sw[i].on != 0;
         if (i > 0) ImGui::SameLine();
         if (ImGui::Checkbox(sw[i].label, &on)) *sw[i].on = on ? 1 : 0;
+        if (i == 0) ui_probe("look_reflections");
         if (ImGui::IsItemHovered()) ImGui::SetTooltip("%s", sw[i].tip);
     }
     ImGui::TextUnformatted("Resolution");
@@ -35,6 +38,7 @@ void race_look_controls(RaceLook *look_in)
     ImGui::SameLine();
     if (ImGui::RadioButton("640 x 480", look.scale == 1)) look.scale = 1;
     if (ImGui::IsItemHovered()) ImGui::SetTooltip("Render scale 1: the exe's own resolution");
+    if (!weather) return;   // the Retouch's Drive window has the light's own weather
     // the weather of every run started from here (Test drive, Race photo, Take dash photos): rain and storm with the wipers on, to see a dash's blades
     ImGui::TextUnformatted("Weather");
     ImGui::SameLine();

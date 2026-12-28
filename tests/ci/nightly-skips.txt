@@ -26,6 +26,7 @@ linux-checks editor_tweak_check_slow
 linux-checks editor_tweak_zip_slow
 linux-checks editor_track_ab
 linux-checks editor_retouch_ab
+linux-checks editor_retouch_drive
 linux-checks editor_kit_folders
 linux-checks editor_live_client
 linux-checks editor_live_conditions
@@ -62,6 +63,7 @@ macos-checks editor_tweak_check_slow
 macos-checks editor_tweak_zip_slow
 macos-checks editor_track_ab
 macos-checks editor_retouch_ab
+macos-checks editor_retouch_drive
 macos-checks editor_kit_folders
 macos-checks editor_live_client
 macos-checks editor_live_conditions

@@ -369,6 +369,9 @@ typedef struct App {
     int photo_view_open;         /* the In-game photo's large window (photo_view_panel) is asked for */
     unsigned photos_changes;     /* bumped when a showcase photo's file is written or removed: the pictures read of them are read again */
     char photo_shown[MOD_INI_PHOTO_NAME_MAX + 1];   /* the showcase photo open large, "" for none */
+    int drive_race;              /* the Retouch's Drive window: 0 a time trial, 1 head to head, 2 a single race */
+    RaceLook retouch_look;       /* its look switches and resolution, the whole look at the player's render scale until changed (app_retouch_look) */
+    int retouch_look_made;
     RaceLook race_look;          /* the Race window's look switches (T6): the session's, never written to the car's project; all on by default */
     PsdJob psd;                  /* Convert PSD: our PSDs of this car turned into its masks, in the background (psd_job.h, app_psd.c) */
     char psd_root[APP_PATH];     /* the folder of our PSDs, one folder a car ("" for none): --psd-root, TNFS_PSD_ROOT, else art/tnfs-masks in the workspace */

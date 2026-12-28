@@ -35,7 +35,7 @@ void ab_window(App *a, ImTextureID photo);   // "A/B with the original" (app_ab.
 void drive_panel(App *a);   // Test drive of the open track: the car, the buttons, a state line, the look
 void live_view_panel(App *a, SDL_Renderer *ren);   // the game's picture of the open track as it is edited
 ImGuiID panels_problems_dock(void);   // the dock node Problems is in (0 before it is drawn): the windows added since dock there as tabs
-void race_look_controls(RaceLook *look);   // the race look's switches and resolution, under a folded "Look" header (race_look_ui.cpp): the Race and Drive windows'
+void race_look_controls(RaceLook *look, bool weather = true);   // the race look's switches and resolution, under a folded "Look" header (race_look_ui.cpp): the Race and Drive windows'
 
 // the Track light window (light_panel.cpp): the file's controls and rows, and the photo (a texture of the job's picture, 0 for none)
 void light_panel(App *a);

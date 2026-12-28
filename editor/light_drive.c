@@ -99,7 +99,8 @@ int light_drive_command(const LightDriveSetup *s, char *const *base, RaceCommand
     int ok = push(a, ac, RACE_ARGS, "%s", s->game) && push(a, ac, RACE_ARGS, "--data") && push(a, ac, RACE_ARGS, "%s", s->cd) && push(a, ac, RACE_ARGS, "--user") &&
              push(a, ac, RACE_ARGS, "%s", s->user) && push(a, ac, RACE_ARGS, "--mods") && push(a, ac, RACE_ARGS, "%s", s->mods) && push(a, ac, RACE_ARGS, "--drive") &&
              push(a, ac, RACE_ARGS, "%s", s->piece != NULL ? s->piece : s->track) &&
-             push(a, ac, RACE_ARGS, "--type") && push(a, ac, RACE_ARGS, "0");   /* the game's time trial: the player alone, no rivals, no police, no traffic */
+             (s->car <= 0 || (push(a, ac, RACE_ARGS, "--car") && push(a, ac, RACE_ARGS, "%d", s->car - 1))) &&
+             push(a, ac, RACE_ARGS, "--type") && push(a, ac, RACE_ARGS, "%d", s->race);   /* 0, the game's time trial: the player alone, no rivals, no police, no traffic */
     for (char *const *v = base; ok && v != NULL && *v != NULL; ++v)
         if (strncmp(*v, "TNFS_", 5) != 0 && strncmp(*v, "SDL_", 4) != 0) ok = car_race_add_inherited(e, ec, RACE_ENVS, *v);
     // MIDDAY: the midday art, as the photo and a race take it; --drive alone takes the morning/evening art and its orange sky
@@ -206,7 +207,7 @@ int light_drive_start(LightDriveJob *job, const char *game, const char *cd, cons
             if (snprintf(path, sizeof path, "%s/track_light", job->mods) >= (int)sizeof path || mkdir(job->mods, 0777) != 0 || mkdir(path, 0777) != 0 || !mods_file(job, light)) {
                 refuse(why, why_cap, "cannot make the scratch folders: %s", strerror(errno));
             } else {
-                LightDriveSetup s = { game, cd, user, job->mods, { 0 }, letter, node, weather, NULL, job->window, light_photo_view_pref(), job->stage > 0 ? job->piece_id : NULL, job->stage };
+                LightDriveSetup s = { game, cd, user, job->mods, { 0 }, letter, node, weather, NULL, job->window, light_photo_view_pref(), job->stage > 0 ? job->piece_id : NULL, job->stage, job->car, job->race };
                 snprintf(s.track, sizeof s.track, "%s", track);
                 ok = write_whole(light, file_text, file_size, why, why_cap);
                 char masks[EXPORT_PATH + 16];
@@ -216,7 +217,8 @@ int light_drive_start(LightDriveJob *job, const char *game, const char *cd, cons
                     ok = light_photo_copy_masks(job->masks, masks, track, why, why_cap);
                     s.masks = masks;
                 }
-                ok = ok && car_race_user_files(user, letter == 'N', NULL, why, why_cap) && car_race_player_whole(user, why, why_cap) && car_race_force_max_look(user, why, why_cap) && light_drive_command(&s, environ, &job->command, why, why_cap) &&
+                ok = ok && car_race_user_files(user, letter == 'N', NULL, why, why_cap) && car_race_player_whole(user, why, why_cap) && car_race_force_max_look(user, why, why_cap) &&
+                     (job->forced[0] == '\0' || car_race_force_lines(user, job->forced, why, why_cap)) && light_drive_command(&s, environ, &job->command, why, why_cap) &&
                      (job->piece_zip[0] != '\0' ? start_install(job, game, user, why, why_cap) : proc_start(&job->run, job->command.argv, job->command.envp, NULL, why, why_cap));
             }
         }

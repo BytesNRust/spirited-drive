@@ -52,6 +52,10 @@ int app_light_drive(App *a);
 void app_light_drive_stop(App *a);
 int app_light_drive_running(const App *a);
 void app_light_set_weather(App *a, int weather);
+/* the look switches of the Retouch's Drive window */
+RaceLook *app_retouch_look(App *a);
+/* a car, race or look picked there: a running drive starts again with it */
+void app_light_drive_again(App *a);
 int app_light_busy(const App *a);
 /* lets go of the window's session and photo (app_free) */
 void app_light_free(App *a);

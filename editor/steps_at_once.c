@@ -491,7 +491,7 @@ int steps_at_once(App *a, const char *name, const double *arg)
     if (strcmp(name, "print-drive") == 0) {   /* the test drive: its state, track, time, node, weather, the scratch folder's copy of the light file, the status */
         const LightDriveJob *d = &a->light.drive;
         static const char *const STATES[] = { "idle", "running", "ended", "failed" };
-        printf("drive: %s %s %c node %u %s\n", STATES[d->state], d->track, d->letter != '\0' ? d->letter : '-', d->node, light_drive_weather_word(d->weather));
+        printf("drive: %s %s %c node %u %s car %d race %d\n", STATES[d->state], d->track, d->letter != '\0' ? d->letter : '-', d->node, light_drive_weather_word(d->weather), d->car - 1, d->race);
         char file[APP_PATH + 80];
         snprintf(file, sizeof file, "%s/track_light/%s.txt", d->mods, d->track);
         FILE *f = d->state == LIGHT_DRIVE_RUNNING ? fopen(file, "rb") : NULL;

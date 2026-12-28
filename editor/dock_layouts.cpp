@@ -123,6 +123,7 @@ void light_layout(ImGuiID dock, bool tweak)
     ImGui::DockBuilderDockWindow(PANEL_LIGHT_PHOTO, photo);   // a tab beside the live view
     ImGui::DockBuilderDockWindow(PANEL_LIGHT_COMPARE, compare);
     ImGui::DockBuilderDockWindow(PANEL_TRACK_MASKS, compare);   // a tab beside the comparison (only an original track draws it)
+    ImGui::DockBuilderDockWindow(PANEL_DRIVE, compare);   // and the Retouch's Drive window
     ImGui::DockBuilderDockWindow(PANEL_CHANGES, compare);
     ImGui::DockBuilderDockWindow(PANEL_PROBLEMS, compare);
     ImGui::DockBuilderDockWindow(PANEL_LOG, compare);

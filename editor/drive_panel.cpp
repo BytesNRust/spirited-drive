@@ -2,6 +2,9 @@
 #include "panels.h"
 
 #include "help_marker.h"
+extern "C" {
+#include "app_light.h"
+}
 #include "ui_probe.h"
 
 #include "imgui.h"
@@ -62,6 +65,61 @@ void state_line(const App *a, const char *refused)
     }
 }
 
+// a track Retouch's one Drive: the game on the track at the node looked at, following the edits without Save (app_light.h)
+void retouch_drive(App *a)
+{
+    LightUi &ui = a->light;
+    const bool running = app_light_drive_running(a);
+    ImGui::BeginDisabled(!ui.open);
+    if (ImGui::Button(running ? "Stop" : "Drive")) {
+        if (running) app_light_drive_stop(a);
+        else app_light_drive(a);
+    }
+    ui_probe("drive_panel_go");
+    ImGui::EndDisabled();
+    ImGui::SameLine();
+    help_marker("Drive opens the game in a window of its own on this track, with the car at the node the Track light looks at. Every edit of the light reaches it within a second, without Save, "
+                "and it starts again when you change the node, time, weather, car, race or look. In the game's window: the + cross shows what the mouse points at, F10 holds the car or "
+                "lets it go, F11 copies a brightness line for the node.");
+    const RaceLook before = *app_retouch_look(a);
+    const int pick_before = a->drive_pick, race_before = a->drive_race;
+    car_combo(a);
+    static const char *const RACES[] = { "Time trial", "Head to head", "Single race" };
+    ImGui::TextUnformatted("Race");
+    for (int i = 0; i < 3; ++i) {
+        ImGui::SameLine();
+        if (ImGui::RadioButton(RACES[i], a->drive_race == i)) a->drive_race = i;
+        char probe[24];
+        snprintf(probe, sizeof probe, "drive_panel_race_%d", i);
+        ui_probe(probe);
+    }
+    ImGui::TextUnformatted("Time");
+    for (int t = 0; t < LT_TIMES; ++t) {
+        ImGui::SameLine();
+        if (ImGui::RadioButton(light_ui_time_name(t), ui.time == t) && ui.time != t) app_light_select(a, ui.track, t);
+        char probe[24];
+        snprintf(probe, sizeof probe, "drive_panel_time_%c", light_ui_time_letter(t));
+        ui_probe(probe);
+    }
+    ImGui::TextUnformatted("Weather");
+    ImGui::SameLine();
+    ImGui::SetNextItemWidth(120.0f);
+    if (ImGui::BeginCombo("##retouchweather", light_drive_weather_name(ui.weather))) {
+        for (int w = 0; w < LIGHT_DRIVE_WEATHERS; ++w) {
+            if (ImGui::Selectable(light_drive_weather_name(w), w == ui.weather)) app_light_set_weather(a, w);
+            char probe[40];
+            snprintf(probe, sizeof probe, "drive_panel_weather_%s", light_drive_weather_name(w));
+            ui_probe(probe);
+        }
+        ImGui::EndCombo();
+    }
+    ui_probe("drive_panel_weather");
+    race_look_controls(app_retouch_look(a), false);
+    if (a->drive_pick != pick_before || a->drive_race != race_before || memcmp(&before, app_retouch_look(a), sizeof before) != 0) app_light_drive_again(a);
+    if (running) ImGui::TextDisabled("drive running: %s, node %u", ui.drive.track, ui.drive.node);
+    else if (ui.error[0] != '\0') bad_text(ui.error);
+}
+
 }   // namespace
 
 void drive_panel(App *a)
@@ -71,7 +129,9 @@ void drive_panel(App *a)
     if (strcmp(refused_dir, a->dir) != 0) refused[0] = '\0';
     const ImGuiID beside = panels_problems_dock();
     if (beside != 0) ImGui::SetNextWindowDockID(beside, ImGuiCond_FirstUseEver);   // a layout kept from before this window: a tab beside Problems
-    if (ImGui::Begin(PANEL_DRIVE)) {
+    const bool open = ImGui::Begin(PANEL_DRIVE);
+    if (open && app_live_retouch(a)) retouch_drive(a);
+    else if (open) {
         const bool busy = car_race_busy(&a->race);
         ImGui::BeginDisabled(busy || app_install_busy(a));   // nor while Install writes the player folder
         if (ImGui::Button("Drive")) {

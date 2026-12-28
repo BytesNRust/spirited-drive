@@ -36,6 +36,8 @@ typedef struct {
     int view;                /* the preview's camera (light_photo.h's view 0..LIGHT_VIEWS-1): the game's chase camera the drive starts in (TNFS_VIEW), the person can change it */
     const char *piece;       /* NULL for a CD track, else the installed added track's id the game drives (--drive) */
     int stage;               /* that track's stage 1..3 (TNFS_DRIVE_STAGE); 0 for a CD track */
+    int car;                 /* the car driven: the game's car menu's number (--car) + 1; 0 for the game's own */
+    int race;                /* the game's race type (--type): 0 a time trial, 1 head to head, 2 a single race */
 } LightDriveSetup;
 
 /* The command line and environment of the drive in `out` (malloc'd words: car_race_command_free). `base` is the environment it starts from (NULL terminated, NULL for none): its
@@ -67,6 +69,8 @@ typedef struct {
     int weather;
     char masks[EXPORT_PATH]; /* set before light_drive_start: a folder of this track's mask PNGs (flat, <name>.png) the drive shows instead of the game's own; "" for none */
     char window[24];         /* set before light_drive_start: "X,Y" for the game's window, "" for its own place */
+    int car, race;           /* set before light_drive_start, as LightDriveSetup's */
+    char forced[128];        /* set before light_drive_start: key=value lines written over the drive's whole look (the look's switches turned off); "" for none */
     char piece_zip[EXPORT_PATH];   /* set before light_drive_start: the tweak's zip (tweak_pack) and its id; "" for none. The game's installer puts it in the scratch folder, the edition Studio test
                               * names it, and `masks` is then not used: the track's masks are in the piece. The live copy of the light still goes in front (--mods goes first) */
     char piece_id[64];
