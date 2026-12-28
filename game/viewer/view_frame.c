@@ -43,7 +43,7 @@ void cars_weather_sky(const WeatherTables *wt, uint8_t *pixels, const int32_t bo
     static WeatherTables kept;   /* the weather's tables that leave the generated sky's marker alone */
     if (wt != NULL) {
         drive_light_set_flash(0);   /* the covered sky is made in the unflashed colours; the lightning goes over it after */
-        const int marker = gen_sky_race_overcast(wt->fog, anim_tick);
+        const int marker = gen_sky_race_overcast(wt->fog, wt->sky, anim_tick);
         if (marker >= 0) {
             wt = weather_keeping(wt, marker, &kept);
         }

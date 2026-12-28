@@ -38,6 +38,8 @@ static struct {
     GenSkyShot shot;           /* the frame's, as gen_sky_race_paint had it */
     int covered;               /* this frame's is the weather's covered sky: in the picture, not under it */
     uint8_t shown[768];        /* and the palette it is shown with */
+    const void *hour_art;      /* that one, once counted */
+    uint32_t cd[256];          /* how many of the CD sky's texels have each colour: the picture's, or the hour's own sky's */
 } sky;
 
 static GenSkyDeck deck;   /* the covered sky's clouds, of the race's hour */
@@ -100,6 +102,10 @@ static int cut(const FshEntry *horz, const uint8_t palette[768])
     const int marker = lit != NULL ? gen_sky_cut(lit, land, n, texels, 255) : -1;
     uint8_t *const behind = marker > 0 ? malloc(n) : NULL;   /* under 0xff: the 2D layer's copy of the mirror takes that one as nothing drawn */
     const int mirror_marker = behind != NULL ? gen_sky_cut(lit, land, n, behind, marker - 1) : -1;
+    memset(sky.cd, 0, sizeof sky.cd);
+    sky.hour_art = NULL;
+    for (size_t i = 0; marker > 0 && i < n; i++)
+        if (land[i] == 0) sky.cd[((const uint8_t *)horz->payload)[i]]++;
     free(land);
     free(lit);
     port_log_detail("generated sky: markers %d %d\n", marker, mirror_marker);
@@ -118,6 +124,15 @@ static int cut(const FshEntry *horz, const uint8_t palette[768])
     gen_sky_deck(&deck, sky.cover);
     port_log("generated sky: %s, hour %d, marker %d\n", sky.track, (int)sky.hour, marker);
     return 1;
+}
+
+void gen_sky_race_hour_art(const FshEntry *art)
+{
+    if (sky.state <= 0 || art->payload == sky.hour_art) return;
+    sky.hour_art = art->payload;
+    memset(sky.cd, 0, sizeof sky.cd);
+    /* its upper half: all sky, the land stands lower */
+    for (size_t i = 0, n = (size_t)art->width * (size_t)(art->height / 2); i < n; i++) sky.cd[((const uint8_t *)art->payload)[i]]++;
 }
 
 const FshEntry *gen_sky_race_art(const FshEntry *horz, const uint8_t palette[768], int *marker)
@@ -184,19 +199,32 @@ static void halo_over(const uint8_t *palette)
 }
 
 /* the covered sky's grey: the weather's colour as the frame shows it (`sky.shown`) */
-static const uint8_t *covered_colour(const uint8_t fog[3])
+static const uint8_t *covered_colour(const uint8_t fog[3], const uint8_t rain[256])
 {
     static uint8_t colour[3];
     const int at = palette_nearest(sky.palette, palette_usable(), fog[0], fog[1], fog[2]);
     drive_light_palette(sky.palette, sky.shown);
     memcpy(colour, sky.shown + 3 * at, 3);
+    /* dawn and dusk: the light's tint leaves the fog's colour, compensated past white, with a hue of its own (olive); the CD's rain sky has the hour's */
+    if (port_weather() != WEATHER_FOG && (sky.hour == GEN_SKY_DAWN || sky.hour == GEN_SKY_DUSK)) {
+        uint64_t sum[3] = { 0 }, n = 0;
+        for (int i = 0; i < 256; i++) {
+            for (int k = 0; k < 3; k++) sum[k] += (uint64_t)sky.cd[i] * sky.shown[3 * rain[i] + k];
+            n += sky.cd[i];
+        }
+        if (n > 0) {
+            const uint8_t cd[3] = { (uint8_t)(sum[0] / n), (uint8_t)(sum[1] / n), (uint8_t)(sum[2] / n) };
+            const uint8_t today[3] = { colour[0], colour[1], colour[2] };
+            gen_sky_hue(today, cd, colour);
+        }
+    }
     return colour;
 }
 
-int gen_sky_race_overcast(const uint8_t fog[3], uint32_t tick)
+int gen_sky_race_overcast(const uint8_t fog[3], const uint8_t rain[256], uint32_t tick)
 {
     if (sky.state <= 0 || !sky.painted) return -1;
-    sky.shot.overcast = covered_colour(fog), sky.shot.drift = (int32_t)(tick / 8u);
+    sky.shot.overcast = covered_colour(fog, rain), sky.shot.drift = (int32_t)(tick / 8u);
     sky.shot.weather = port_weather(), sky.shot.deck = &deck;
     sky.covered = 1;
     paint(&sky.shot, sky.plane, 0, sky.height);
@@ -242,7 +270,8 @@ int gen_sky_race_mirror_marker(void)
     return sky.state > 0 ? sky.mirror_marker : -1;
 }
 
-void gen_sky_race_mirror_overcast(uint8_t *pixels, int pitch, const int32_t box[4], int screen_width, const uint8_t fog[3], uint32_t tick, const uint8_t *flash)
+void gen_sky_race_mirror_overcast(uint8_t *pixels, int pitch, const int32_t box[4], int screen_width, const uint8_t fog[3], const uint8_t rain[256], uint32_t tick,
+                                  const uint8_t *flash)
 {
     static uint32_t *plane;
     static size_t size;
@@ -256,7 +285,7 @@ void gen_sky_race_mirror_overcast(uint8_t *pixels, int pitch, const int32_t box[
         size = plane != NULL ? n : 0;
     }
     if (plane == NULL) return;
-    const GenSkyShot shot = { sky.hour, width, height, (box[1] + box[3]) / 2, sky.yaw + (1 << 23), 0, 0, 0, sky.cover, covered_colour(fog), (int32_t)(tick / 8u), port_weather(), &deck };
+    const GenSkyShot shot = { sky.hour, width, height, (box[1] + box[3]) / 2, sky.yaw + (1 << 23), 0, 0, 0, sky.cover, covered_colour(fog, rain), (int32_t)(tick / 8u), port_weather(), &deck };
     paint(&shot, plane, box[1], box[3]);
     bake(pixels, pitch, box, plane, width, (width - (box[2] - box[0])) / 2 - box[0], sky.mirror_marker, flash);
 }

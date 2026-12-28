@@ -31,6 +31,8 @@ void gen_sky_deck(GenSkyDeck *deck, const uint8_t *cover);
 /* the fog's sky: 0 today's grey (darker overhead), 1 the weather's colour flat, lighter, as the original's */
 #define GEN_SKY_FOG_LIGHT 1
 
+/* `ref`'s hue at the brightness of `today`, into `out`; `today` itself when `ref` is black */
+void gen_sky_hue(const uint8_t today[3], const uint8_t ref[3], uint8_t out[3]);
 /* how much of the pixel at (dx, dy) from its middle a disc of radius r covers: 0..255 */
 int gen_sky_disc(int dx, int dy, int r);
 
