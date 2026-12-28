@@ -20,6 +20,8 @@ int track_mask_parse(const uint8_t *png, size_t len, int width, int height, uint
 /* The mask file `name` ("slot_07", "scenery_02") of `track` ("CL1") for a texture of width x height texels, from the first place that has it; malloc'd, width x height bytes; NULL
  * when there is none or it does not read. */
 uint8_t *track_mask_load(const char *track, const char *name, int width, int height);
+/* a lamp's mark: the yellow of a mask texel (`rgb`) */
+static inline int track_mask_yellow(const uint8_t *rgb) { return rgb[0] >= 128 && rgb[1] >= 128 && rgb[2] < 128; }
 
 /* Loads the masks of `track`'s textures (each present slot's variant 0 and each scenery board of `art`) and keeps them until the next call; the previous track's are dropped.
  * `art` must stay as it is while they are used (the masks are found by the texture's address). Returns how many masks were found. NULL track or art: just drops them. */

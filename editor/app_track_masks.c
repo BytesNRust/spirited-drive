@@ -1,6 +1,7 @@
 /* The Masks panel of an original track (app.h's app_track_mask*, dep103 phase B): the folder's masks scanned, the PNGs made from the PSDs that need them, one mask shown over its texture. */
 #include "app.h"
 #include "app_job.h"
+#include "app_light.h"
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -149,6 +150,7 @@ int app_track_masks_refresh(App *a)
     }
     a->tmask_psd_seen = track_masks_newest_psd(root_of(a));
     changes_scan(a, stem);
+    app_light_pools(a);   /* a lamp mark painted or removed moves where the pools are */
     return a->tmasks_loaded = 1;
 }
 

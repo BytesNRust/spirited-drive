@@ -280,6 +280,17 @@ bool value_cell(LightTrackLook &v, int which, bool hall, bool open_time, const f
     return changed;
 }
 
+// whether a value acts on nothing: Reach, and a hall's Lamps, only act on the pools under lamp textures (a plain tunnel's Lamps also sets the car's blink)
+bool cell_inert(App *a, int which, bool nodes, unsigned from, unsigned to, bool hall)
+{
+    if (which != 2 && !(which == 1 && hall)) return false;
+    if (nodes) return !light_pools_in(&a->light.pools, from, to);
+    LightTrackTunnel t;   // the default row: every tunnel of the track
+    for (int i = 0; light_track_get_tunnel(&file_of(a), i, &t); ++i)
+        if (light_pools_in(&a->light.pools, t.from, t.to)) return false;
+    return a->light.pools.known != 0;
+}
+
 // the four value cells of a row (Dawn, Day, Dusk, Night): the look of that time is read, the cell edited, and the look written at that time. `look[t]` is the look's index there (-1: none yet; the row's nodes
 // make a new one), `nodes` 0 for the default row.
 void value_cells(App *a, const int look[LT_TIMES], bool nodes, unsigned from, unsigned to, bool hall, int first_column)
@@ -297,6 +308,7 @@ void value_cells(App *a, const int look[LT_TIMES], bool nodes, unsigned from, un
         inherited[t][0] = inherited[t][1] = inherited[t][2] = 1.0f;
         if (nodes && dflt[t] >= 0 && light_track_get_look(&f, t, dflt[t], &d) && d.has_colour) light_track_colour_rgb(d.colour, inherited[t]);
     }
+    const bool inert = cell_inert(a, a->light.tunnel_show, nodes, from, to, hall);
     for (int t = 0; t < LT_TIMES; ++t) {
         LightTrackLook v;
         memset(&v, 0, sizeof v);
@@ -304,8 +316,10 @@ void value_cells(App *a, const int look[LT_TIMES], bool nodes, unsigned from, un
         else if (nodes) v.has_nodes = 1, v.from = from, v.to = to;
         ImGui::TableSetColumnIndex(first_column + t);
         ImGui::PushID(t);
+        ImGui::BeginDisabled(inert);
         const bool changed = value_cell(v, a->light.tunnel_show, hall, t == time_of(a), inherited[t], lamps[t], XCELL[t]);
         ui_probe(CELL[t]);
+        ImGui::EndDisabled();
         ImGui::PopID();
         if (changed) put_look(a, t, look[t], v);
     }
