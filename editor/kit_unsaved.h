@@ -23,6 +23,8 @@ int kit_unsaved_keep(const char *path);
 int kit_unsaved_write(const char *path, const uint8_t *data, size_t size, int force, ExchangeError *err);
 int kit_unsaved_write_atomic(const char *path, const uint8_t *data, size_t size, ExchangeError *err);
 int kit_unsaved_remove(const char *path);
+/* every file under the folder `dir` kept, then the folder removed */
+int kit_unsaved_remove_tree(const char *dir);
 
 /* kit_unsaved_any read again only after a change through this module: cheap enough to ask every frame */
 int kit_unsaved_pending(const char *kit);

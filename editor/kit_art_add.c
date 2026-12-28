@@ -432,7 +432,7 @@ int kit_art_remove_added(const char *kit, int stage, const FileSet *made, const 
         if (!single) {
             char rel[32];
             snprintf(rel, sizeof rel, "c1/c%d", bank);
-            ok = kit_art_path(kit, stage, parts[b], rel, file, sizeof file) && fsio_remove_tree(file);
+            ok = kit_art_path(kit, stage, parts[b], rel, file, sizeof file) && kit_unsaved_remove_tree(file);
         } else {
             size_t table_n = 0, at = 0, row_n = 0, left = 0;
             char *table = NULL, *without = NULL;
@@ -502,7 +502,7 @@ int kit_art_remove_added_road(const char *kit, int stage, const char *name, Exch
     for (int b = 0; ok && b < banks; ++b) {
         char rel[32], path[1024];
         snprintf(rel, sizeof rel, "c0/c%d", group);
-        ok = kit_art_path(kit, stage, parts[b], rel, path, sizeof path) && fsio_remove_tree(path);
+        ok = kit_art_path(kit, stage, parts[b], rel, path, sizeof path) && kit_unsaved_remove_tree(path);
         if (!ok) exchange_fail(err, "%s cannot be taken out", rel);
     }
     return ok;

@@ -61,6 +61,20 @@ int kit_unsaved_write_atomic(const char *path, const uint8_t *data, size_t size,
 
 int kit_unsaved_remove(const char *path) { return kit_unsaved_keep(path) && fsio_remove(path); }
 
+int kit_unsaved_remove_tree(const char *dir)
+{
+    if (!fsio_exists(dir)) return 1;
+    FileSet set = { 0 };
+    ExchangeError err = { { 0 } };
+    int ok = fsio_read_tree(dir, &set, &err);
+    for (size_t i = 0; ok && i < set.count; ++i) {
+        char path[PATH_MAX];
+        ok = snprintf(path, sizeof path, "%s/%s", dir, set.file[i].name) < (int)sizeof path && kit_unsaved_keep(path);
+    }
+    fileset_free(&set);
+    return ok && fsio_remove_tree(dir);
+}
+
 int kit_unsaved_pending(const char *kit)
 {
     static char of[PATH_MAX];
@@ -131,7 +145,10 @@ int kit_unsaved_discard(const char *kit)
             const int absent = kept_name(set.file[i].name, name, sizeof name);
             ExchangeError err = { { 0 } };
             snprintf(path, sizeof path, "%s/%s", kit, name);
-            ok = (absent ? fsio_remove(path) : fsio_write_file(path, set.file[i].data, set.file[i].size, 1, &err)) && ok;
+            const int done = absent ? fsio_remove(path) : fsio_write_file(path, set.file[i].data, set.file[i].size, 1, &err);
+            ok = done && ok;
+            char *slash = strrchr(path, '/');
+            if (absent && done && slash != NULL) *slash = '\0', fsio_prune_empty(path, kit);   /* an added bank's empty folder would count as a bank */
         }
     fileset_free(&set);
     if (ok) kit_unsaved_save(kit);

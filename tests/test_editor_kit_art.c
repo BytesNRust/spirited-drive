@@ -14,6 +14,7 @@
 #include "formats/resource_exchange.h"
 #include "kit_art.h"
 #include "kit_road.h"
+#include "kit_unsaved.h"
 #include "psd_fixture.h"
 
 static int g_fail;
@@ -411,6 +412,15 @@ static void add(const char *kit, const char *red, int single)
         CHECK(word != NULL && strstr(word, "size_word\tauto") != NULL, "a bank that grew takes its own length: %s", path);
         free(word);
     }
+    /* taken out after a Save: Discard brings it back */
+    kit_unsaved_save(kit);
+    CHECK(kit_art_revert(kit, 1, parts[0], name, why, sizeof why), "take it out: %s", why);
+    CHECK(kit_unsaved_pending(kit), "the removal is not noted as unsaved");
+    CHECK(kit_unsaved_discard(kit), "discard");
+    for (int b = 0; b < banks; ++b) {
+        char path[1024];
+        CHECK(kit_art_path(kit, 1, parts[b], name, path, sizeof path) && picture_is(path, 32, 32), "Discard did not bring back %s", path);
+    }
     CHECK(kit_art_set(kit, 1, parts[0], name, NULL, 16, 24, why, sizeof why), "resize an added one: %s", why);
     char path[1024];
     CHECK(kit_art_path(kit, 1, parts[0], name, path, sizeof path) && picture_is(path, 16, 24) && row_is(path, 16, 24), "16 x 24");
@@ -561,6 +571,21 @@ static void add_road(const char *kit, const char *red)
         png_free(a.pixels), png_free(c.pixels);
         free(was), free(now);
     }
+
+    /* taken out after a Save: Discard brings it back */
+    kit_unsaved_save(kit);
+    CHECK(kit_art_revert(kit, 1, parts[0], made, why, sizeof why), "take it out: %s", why);
+    CHECK(kit_unsaved_pending(kit), "the removal is not noted as unsaved");
+    CHECK(kit_unsaved_discard(kit), "discard");
+    for (int b = 0; b < banks; ++b) CHECK(pictures_in(kit, parts[b], "c0/c11/", NULL, &added) == group, "bank %d: Discard did not bring the group back", parts[b]);
+    /* added and then discarded: no empty folder is left to count as a group */
+    CHECK(kit_art_revert(kit, 1, parts[0], made, why, sizeof why), "take it out again: %s", why);
+    kit_unsaved_save(kit);
+    CHECK(kit_art_add_road(kit, 1, like, red, &id, why, sizeof why) && id == 11, "add again: %d %s", id, why);
+    CHECK(kit_unsaved_discard(kit), "discard the add");
+    for (int b = 0; b < banks; ++b) CHECK(kit_art_path(kit, 1, parts[b], "c0/c11", path, sizeof path) && size_of(path) < 0, "%s is left", path);
+    CHECK(kit_art_add_road(kit, 1, like, red, &id, why, sizeof why) && id == 11, "add once more: %d %s", id, why);
+    kit_unsaved_save(kit);
 
     KitRoadHistory history = { 0 };
     CHECK(kit_road_set(kit, 1, KIT_ROAD_TEXTURE, 0, 3, 11 * 3, &history, why, sizeof why), "the road takes 11A: %s", why);
