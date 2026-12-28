@@ -129,6 +129,17 @@ void node_row(App *a)
     if (ImGui::InputInt("##lighttyped", &node, 0, 0, ImGuiInputTextFlags_EnterReturnsTrue)) app_light_set_node(a, node);
 }
 
+// "A/B with the original": the working light and the game's own, photographed at this node
+static void ab_button(App *a)
+{
+    const LightUi &ui = a->light;
+    ImGui::BeginDisabled(app_ab_busy(a) != 0 || ui.drive.state == LIGHT_DRIVE_RUNNING);
+    if (ImGui::Button("A/B with the original")) app_retouch_ab_start(a);
+    ui_probe("light_ab");
+    ImGui::EndDisabled();
+    if (ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled)) ImGui::SetTooltip("Your light and the game's own, photographed at this node, time and camera. Space flips between them.");
+}
+
 // the test drive: the game in a window beside Studio on this track, time and node, following every edit; the weather is its own choice
 void drive_row(App *a)
 {
@@ -229,6 +240,7 @@ void light_panel(App *a)
         } else {
             node_row(a);
             file_buttons(a);
+            if (app_live_retouch(a)) ab_button(a);   // a Retouch has no Light photo window to carry it
             if ((!own && !app_live_retouch(a)) || a->kind == APP_KIND_KIT) drive_row(a);   // a project's own track is driven from the project bar, a Retouch from the Drive window; a whole track from here, on the stage shown
             if (ui.error[0] != '\0') bad_text(ui.error);
             light_track_rows(a);   // the time's sun, the tunnels, the lamps and the retouches (light_track_panel.cpp)
@@ -243,11 +255,7 @@ void light_photo_panel(App *a, ImTextureID photo)
     if (ImGui::Begin(PANEL_LIGHT_PHOTO)) {
         const bool running = app_light_busy(a);
         if (a->kind == APP_KIND_LIGHT && ui.session.has_file) {
-            ImGui::BeginDisabled(app_ab_busy(a) != 0 || ui.drive.state == LIGHT_DRIVE_RUNNING);
-            if (ImGui::Button("A/B with the original")) app_retouch_ab_start(a);
-            ui_probe("light_ab");
-            ImGui::EndDisabled();
-            if (ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled)) ImGui::SetTooltip("Your light and the game's own, photographed at this node, time and camera. Space flips between them.");
+            ab_button(a);
         }
         if (running) ImGui::TextDisabled("refreshing...");
         else if (ui.photo.rgba != nullptr) ImGui::TextDisabled("%s, node %d, %s", ui.session.track, ui.photo.node, light_ui_time_name(ui.time));
