@@ -123,6 +123,50 @@ static int read_parts(const char *png, uint8_t *data[PART_COUNT], size_t len[PAR
     return 1;
 }
 
+/* the text at `data` (NULL: none) with these wiper lines; 0 out of memory */
+static int put_wipers(uint8_t **data, size_t *len, const WiperPoints *points, int count)
+{
+    size_t n = 0;
+    char *const made = wiper_points_write(*data != NULL ? (const char *)*data : "", *data != NULL ? *len : 0, points, count, &n);
+    if (made == NULL) return 0;
+    free(*data);
+    *data = (uint8_t *)made, *len = n;
+    return 1;
+}
+
+int wide_dash_kit_wipers(const char *kit, WiperPoints out[WIPER_LINES])
+{
+    char stem[16], path[PATH_MAX];
+    ExchangeError err = { { 0 } };
+    if (!wide_dash_kit_picture(kit, path, sizeof path) || !wide_dash_kit_stem(kit, stem, sizeof stem, &err)) return 0;
+    part_path(path, sizeof path, kit, stem, PART_TXT);
+    size_t len = 0;
+    uint8_t *const text = fsio_exists(path) ? fsio_read_file(path, &len, &err) : NULL;
+    const int count = text != NULL ? wiper_points_read((const char *)text, len, out) : 0;
+    free(text);
+    return count;
+}
+
+int wide_dash_kit_wipers_set(const char *kit, const WiperPoints *points, int count, ExchangeError *err)
+{
+    char stem[16], path[PATH_MAX];
+    if (!wide_dash_kit_stem(kit, stem, sizeof stem, err)) return 0;
+    if (!wide_dash_kit_picture(kit, path, sizeof path)) {
+        exchange_fail(err, "the car has no wide picture to put wipers on");
+        return 0;
+    }
+    part_path(path, sizeof path, kit, stem, PART_TXT);
+    size_t len = 0;
+    uint8_t *data = fsio_exists(path) ? fsio_read_file(path, &len, err) : NULL;
+    if (data == NULL && fsio_exists(path)) return 0;
+    int ok = put_wipers(&data, &len, points, count);
+    if (!ok) exchange_fail(err, "out of memory");
+    ok = ok && fsio_write_atomic(path, data, len, err);
+    free(data);
+    if (ok) car_kit_lock(kit);
+    return ok;
+}
+
 int wide_dash_kit_apply(const char *kit, const char *png, ExchangeError *err)
 {
     char stem[16], mirror[40], to[PATH_MAX];
@@ -147,6 +191,10 @@ int wide_dash_kit_apply(const char *kit, const char *png, ExchangeError *err)
     } else if (ok && mirror[0] != '\0' && has_line(data[PART_TXT], lens[PART_TXT], "behind_mirror=") && !has_line(data[PART_TXT], lens[PART_TXT], "mirror=")) {
         ok = add_line(&data[PART_TXT], &lens[PART_TXT], mirror);   /* a .txt that only marks: the painted mirror's place still goes in */
     }
+    WiperPoints kept[WIPER_LINES], own[WIPER_LINES];   /* the Studio's wiper points stay unless the new picture brings its own */
+    const int old = ok ? wide_dash_kit_wipers(kit, kept) : 0;
+    if (old > 0 && (data[PART_TXT] == NULL || wiper_points_read((const char *)data[PART_TXT], lens[PART_TXT], own) == 0))
+        ok = put_wipers(&data[PART_TXT], &lens[PART_TXT], kept, old);
     for (int i = 0; ok && i < PART_COUNT; i++) {
         part_path(to, sizeof to, kit, stem, i);
         if (data[i] != NULL) ok = fsio_write_atomic(to, data[i], lens[i], err);
@@ -182,7 +230,15 @@ int wide_dash_command(int argc, char **argv, ExchangeError *err)
         printf("the car has the wide picture: build it to see it in the game\n");
         return 1;
     }
+    if (argc >= 3 && strcmp(argv[2], "wipers") == 0 && (argc - 3) % 6 == 0 && argc - 3 <= 6 * WIPER_LINES) {
+        WiperPoints p[WIPER_LINES];
+        for (int i = 0; i < (argc - 3) / 6; i++) {
+            float *const to[6] = { &p[i].px, &p[i].py, &p[i].rx, &p[i].ry, &p[i].tx, &p[i].ty };
+            for (int j = 0; j < 6; j++) *to[j] = strtof(argv[3 + 6 * i + j], NULL);
+        }
+        return wide_dash_kit_wipers_set(argv[1], p, (argc - 3) / 6, err);
+    }
     if (argc == 3 && strcmp(argv[2], "remove") == 0) return wide_dash_kit_remove(argv[1], err);
-    exchange_fail(err, "usage: tnfs-studio car wide-dash KIT_DIR template | apply PICTURE.png | remove");
+    exchange_fail(err, "usage: tnfs-studio car wide-dash KIT_DIR template | apply PICTURE.png | wipers [PX PY RX RY TX TY]... | remove");
     return 0;
 }

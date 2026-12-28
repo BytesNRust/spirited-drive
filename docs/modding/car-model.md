@@ -307,7 +307,8 @@ A car piece may show its revs as a bar instead of a needle: `rpm_bar=X,Y` in its
 A car with a dashboard of its own can carry the picture the game draws around it in a wide view: `dash_wide/<STEM>.png`, 1344 x 576, with the original's 640 x 480 screen at (352, 96) (the format, the `.txt` lines and the body and wiper pictures are under "Wide dash art" in `docs/settings.md`). Studio does both ends, on the car's page ("Wide dashboard") or with `tnfs-studio car wide-dash KIT`:
 
 - `template` writes `art-source/dash_wide/<STEM>_template.png`: the car's screen in its place, the rest clear. Paint, or generate, what is around it.
-- `apply PICTURE.png` takes the finished picture, a PNG of exactly that size. In a picture with no clear pixel, flat green becomes glass and the green windscreen gives the rear-view mirror its `mirror=` line. The screen's own place is blanked but for a soft join at its sides and top. A `.txt`, `_body.png` or `_wiper*.png` beside the picture, under its name, comes with it. The result goes to `art-generated/dash_wide/`.
+- `apply PICTURE.png` takes the finished picture, a PNG of exactly that size. In a picture with no clear pixel, flat green becomes glass and the green windscreen gives the rear-view mirror its `mirror=` line. The screen's own place is blanked but for a soft join at its sides and top. A `.txt`, `_body.png` or `_wiper*.png` (the wiper drawings, `_wiper_side.png` and `_wiper_top.png`, among them) beside the picture, under its name, comes with it. The result goes to `art-generated/dash_wide/`.
+- `wipers PX PY RX RY TX TY` (six numbers per blade, at most two blades) writes the picture's `wiper=` lines: the pivot, the tip at rest and the tip at the top. A new picture without its own keeps them; `wipers` alone takes them out.
 - `remove` takes it out.
 
 The build puts it in the car's `dash_wide/` folder and in the zip.
