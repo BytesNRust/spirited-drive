@@ -175,6 +175,8 @@ int main(void)
     writers_wait(a, psd, &now);
 
     app_kit_textures_stop(a);
+    app_free(a);
+    free(a);
     nftw(root, rm_entry, 16, FTW_DEPTH | FTW_PHYS);
     return TEST_REPORT();
 }
