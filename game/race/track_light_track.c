@@ -112,7 +112,7 @@ static int tunnel_look(const char *rest, const State *st, TrackLightTweaks *tw)
         if (strcmp(w[i], "lamps") == 0 && strength[0] == '\0' && i + 1 < count) {
             strength = w[i + 1], i += 2;
             if (i < count && colour_word(w[i])) lamp_colour = w[i++];
-        } else if (strcmp(w[i], "walls") == 0 && !ranged && walls == 0 && i + 1 < count) {
+        } else if (strcmp(w[i], "walls") == 0 && walls == 0 && i + 1 < count) {
             unsigned p;
             if (!number(w[i + 1], &p) || p < TRACK_LIGHT_WALLS_MIN || p > TRACK_LIGHT_WALLS_MAX) return 0;
             walls = (int)p, i += 2;
@@ -130,7 +130,10 @@ static int tunnel_look(const char *rest, const State *st, TrackLightTweaks *tw)
         if (!track_light_tweak_line(line, st->nodes, tw)) return 0;
         if (ranged) tw->zones[tw->zone_count - 1].line = 0;   /* the caller gives it its line */
     }
-    if (walls != 0) {
+    if (walls != 0 && ranged) {
+        if (tw->wall_run_count >= TRACK_LIGHT_MAX_TUNNEL_LAMPS) return 0;
+        tw->wall_runs[tw->wall_run_count].from = a, tw->wall_runs[tw->wall_run_count].to = b, tw->wall_runs[tw->wall_run_count++].percent = walls;
+    } else if (walls != 0) {
         if (tw->wall_percent != 0 && tw->wall_percent != walls) return 0;   /* one a time, as the look */
         tw->wall_percent = walls;
     }

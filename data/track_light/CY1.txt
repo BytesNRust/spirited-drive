@@ -11,7 +11,7 @@ time A
   tunnel_look 77.43333 1/0.68/0.28
 
 time B
-  tunnel_look 90 ffffff lamps 100 reach 1
+  tunnel_look 90 ffffff lamps 66.67 reach 1
   tunnel_look 500 503 70 lamps 0
   tunnel_look 508 511 70 lamps 0
   tunnel_look 1460 1463 70 lamps 0

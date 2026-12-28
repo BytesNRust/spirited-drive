@@ -71,6 +71,7 @@ int mouth_cells_draw(const QuadTarget *q, const View *view, const FshEntry *text
     const double xz[4][2] = { { track_light_xz[0][0], track_light_xz[0][1] }, { track_light_xz[1][0], track_light_xz[1][1] }, { track_light_xz[2][0], track_light_xz[2][1] },
                               { track_light_xz[3][0], track_light_xz[3][1] } };
     const int saved_tunnel = track_light_tunnel;
+    const uint32_t saved_node[4] = { track_light_node[0], track_light_node[1], track_light_node[2], track_light_node[3] };
     const int base_all = saved_tunnel & 7;
     const float none[4] = { 0, 0, 0, 0 };
     for (int j = 0; j < pieces; j++) {
@@ -97,9 +98,16 @@ int mouth_cells_draw(const QuadTarget *q, const View *view, const FshEntry *text
         /* the piece's tables: its shallowest step's, in a tunnel when both its nodes are */
         const int a = step_id(light, from), b = step_id(light, to);
         const int id = a != 0 && (b == 0 || a < b) ? a : b;
-        track_light_tunnel = (in_tunnel ? (base_all == TRACK_NODE_LIGHT_CLASS_UNLIT ? base_all : 1) : base_all >= 2 ? base_all : 0) | id << 3;   /* a tunnel with no lamps keeps its class (the pool lights it) */
+        track_light_tunnel = (in_tunnel ? 1 : base_all >= 2 ? base_all : 0) | id << 3;
         const int32_t *const pc[4] = { piece.cam[0], piece.cam[1], piece.cam[2], piece.cam[3] };
-        modern_road_cell_lit(q, view, texture, piece.uv, pc, transparent, lit_tables_for(texture), piece.dark);
+        const uint8_t (*tables)[256] = lit_tables_for(texture);
+        for (int k = 0; k < 4; k++) {   /* port (tunnel beam, walls): as a tunnel's other pieces, at this piece's own corners */
+            track_light_node[k] = S[along][k] ? to : from;
+            track_light_xz[k][0] = piece.xz[k][0], track_light_xz[k][1] = piece.xz[k][1];
+        }
+        tunnel_beam(&tables, piece.dark);
+        modern_road_cell_lit(q, view, texture, piece.uv, pc, transparent, tables, piece.dark);
+        for (int k = 0; k < 4; k++) track_light_node[k] = saved_node[k], track_light_xz[k][0] = xz[k][0], track_light_xz[k][1] = xz[k][1];
     }
     track_light_tunnel = saved_tunnel;
     return 1;

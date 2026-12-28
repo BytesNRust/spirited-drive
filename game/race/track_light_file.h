@@ -44,6 +44,8 @@ typedef struct {
     int tone_run_count;
     int look_has_light, look_has_colour;   /* the tunnels' look this time: `tunnel_tone`'s (one default a time: a second that differs is a bad line; a zone line may give its own) */
     int wall_percent;                      /* `tunnel_look walls P`: the walls' percent of the road's light in the tunnels (50..400); 0 not given (TRACK_NODE_LIGHT_WALL_PERCENT) */
+    struct { uint32_t from, to; int percent; } wall_runs[TRACK_LIGHT_MAX_TUNNEL_LAMPS];   /* `tunnel_look A B ... walls P`: a tunnel's own walls over the time's */
+    int wall_run_count;
     double look_light;                     /* percent of full light (100 is row 255 at any time of day) */
     float look_cast[3];                    /* the colour as the factor on each channel, 0..1 (the file's RRGGBB[:strength]) */
     TrackLightZone zones[TRACK_LIGHT_MAX_BRIGHT];   /* the `tunnel a b ...` lines: they add to the places' tunnels, and `lit` makes the nodes a hall */

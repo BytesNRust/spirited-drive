@@ -18,6 +18,8 @@ void tone_lamp_tables_prime(int steps);
 void tone_lamp_tables_patch(const uint8_t rows[256]);   /* the rows of the tone and lamp tables made so far again (a palette entry the searches cannot pick moved) */
 int lamp_polygon(float heat[4], const uint8_t (**top)[256]);
 int lamp_polygon_tunnel(float heat[4], const uint8_t (**top)[256]);   /* port (tunnel_lamps) */
+void tunnel_polygon(const int32_t *const cam[4]);   /* the polygon tunnel_beam is called for next, or its pieces: its corners in camera space */
+void tunnel_beam(const uint8_t (**tables)[256], float dark[4]);   /* port (tunnel beam): the headlights' beam on a tunnel's polygon */
 extern int lit_active;
 extern uint8_t lit_corner[4];
 extern uint8_t lit_tables[MODERN_FOG_LEVELS][256];

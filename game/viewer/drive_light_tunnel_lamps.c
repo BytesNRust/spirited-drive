@@ -34,7 +34,7 @@ void add_tunnel_lamps(const Tri *tri, const char *track, TrackNodeLight *made, c
         float reach = TUNNEL_LAMP_REACH, along = TUNNEL_LAMP_REACH_ALONG, own = strength, cast[3] = { 1.0f, 0.82f, 0.5f };   /* the amber of the street lamps' warm light, a little paler, 300 percent */
         double written_strength = 0.0, written_reach = 0.0;
         const int written = file != NULL ? track_light_tunnel_lamp_at(file, found[i].node, &written_strength, cast, &written_reach) : 0;   /* a `tunnel_lamp` line: as written at any time of day */
-        if (written & TRACK_LIGHT_TUNNEL_LAMP_STRENGTH) own = (float)(written_strength / 100.0);
+        if (written & TRACK_LIGHT_TUNNEL_LAMP_STRENGTH) own = strength * (float)(written_strength / 100.0);   /* `lamps S`: a percent of the time's own strength, so 100 is as nothing written */
         if (written & TRACK_LIGHT_TUNNEL_LAMP_REACH) reach = (float)written_reach, along = reach * (TUNNEL_LAMP_REACH_ALONG / TUNNEL_LAMP_REACH);   /* across the road; along it the proportion stays */
         l->reach = reach * found[i].spacing;
         l->reach_along = along * found[i].spacing;
