@@ -81,6 +81,7 @@ body:
         spirited-drive-unclean.log too (and spirited-drive-1.log, the run before): opening the game again starts a new log. On macOS they are in
         ~/Library/Application Support/Spirited Drive/logs/ (Finder: Go → Go to Folder…, paste the path),
         on Windows in %APPDATA%\Spirited Drive\logs\, on Linux in ~/.local/share/Spirited Drive/logs/.
+        For a problem in Studio, drag studio.log instead (the Log panel, Open the log folder; studio-unclean.log too after a crash).
   - type: textarea
     id: media
     attributes:

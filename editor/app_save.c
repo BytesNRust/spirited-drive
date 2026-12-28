@@ -5,6 +5,7 @@
 #include "track_tex.h"
 #include "edit_seq.h"
 #include "track_kit_project.h"
+#include "studio_log.h"
 
 #include "build.h"
 #include "library.h"
@@ -41,7 +42,8 @@ static int app_save_inner(App *a);
 
 int app_save(App *a)
 {
-    const int ok = app_save_inner(a);
+    studio_log_action("save", a->dir);
+    const int ok = studio_log_result("save", app_save_inner(a), a->status);
     if (ok) app_record_track_check(a);
     if (ok) library_changed();
     if (ok) a->tweak_stale = 1;   /* the Tweak panel makes the tweak again from what was just saved, once (app.c is linked by unit tests that have no tweak code) */

@@ -5,6 +5,7 @@
 #include "track_tex.h"
 #include "edit_seq.h"
 #include "track_kit_project.h"
+#include "studio_log.h"
 
 #include "build.h"
 #include "library.h"
@@ -40,7 +41,16 @@ const char *app_race_look(const App *a, const ExportCar *car, RaceLook *look)
     return app_car_is_kit(a) ? a->car.root : a->car.piece;   /* a kit: its art-generated/ masks, as they are now (car_race stages them); else the piece's */
 }
 
+static int race_start(App *a, int photo);
+
 int app_race(App *a, int photo)
+{
+    const char *const what = photo ? "race photo" : "drive";
+    studio_log_action(what, a->dir);
+    return studio_log_result(what, race_start(a, photo), a->status);
+}
+
+static int race_start(App *a, int photo)
 {
     char why[APP_MSG];
     if (a->kind != APP_KIND_CAR) return set_status(a, "open a car first"), 0;

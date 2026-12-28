@@ -5,6 +5,7 @@
 #include "track_tex.h"
 #include "edit_seq.h"
 #include "track_kit_project.h"
+#include "studio_log.h"
 
 #include "build.h"
 #include "library.h"
@@ -103,7 +104,15 @@ int app_check_game(App *a)
 
 static void install_again(App *a) { (void)app_install(a); }
 
+static int install_start(App *a);
+
 int app_install(App *a)
+{
+    studio_log_action("install", a->zip);
+    return studio_log_result("install", install_start(a), a->status);
+}
+
+static int install_start(App *a)
 {
     struct stat st;
     if (!app_car_is_kit(a) && a->kind != APP_KIND_KIT && a->kind != APP_KIND_IMPORT && !app_track_open(a)) return 0;

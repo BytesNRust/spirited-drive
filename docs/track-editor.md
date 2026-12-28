@@ -523,3 +523,9 @@ of the unsaved changes.
 - The width and the bank are per road key (see Road keys); the heights are per control point (the slope tool).
 - The install was not run end to end in this version: it invokes the game's `--install`, which needs a built game.
 - The 3D free-flight view and scenery editing are later phases.
+
+## The log
+Studio writes `logs/studio.log` in its settings folder, one file per run, kept as the game keeps its own (4 MB a run, 20 MB and 50 runs in all, a run that did not end kept as
+`studio-unclean.log`). It holds the version and system, where the game, its files and the workspace were looked for, every status message, and each action (open, close,
+save, build, drive, install) with its result, a refused one with its reason. The home folder is written `~`; no file contents. The Log panel has **Open the log folder**;
+attach `studio.log` to a bug report.

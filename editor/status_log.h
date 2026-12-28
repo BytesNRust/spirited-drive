@@ -23,8 +23,8 @@ typedef struct {
     char slow[STATUS_LOG_TEXT];      /* the last stall, "" for none */
 } StatusLog;
 
-/* a new message when `status` is not the one seen last and is not empty */
-void status_log_status(StatusLog *log, const char *status, long long when);
+/* a new message when `status` is not the one seen last and is not empty: 1 then */
+int status_log_status(StatusLog *log, const char *status, long long when);
 /* the i-th message from the newest (0), or a null pointer */
 const StatusEntry *status_log_at(const StatusLog *log, int i);
 

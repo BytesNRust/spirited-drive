@@ -557,7 +557,9 @@ static void move_old_logs(const char *player, const char *logs)
     }
 }
 
-int port_log_open_in(const char *player_dir)
+int port_log_open_in(const char *player_dir) { return port_log_open_named(player_dir, GAME_LOG_FILE); }
+
+int port_log_open_named(const char *player_dir, const char *file_name)
 {
     if (player_dir == NULL || player_dir[0] == '\0') return 0;
     char player[1100], logs[1200], path[1300];
@@ -576,15 +578,15 @@ int port_log_open_in(const char *player_dir)
     if (!there(logs)) {
         why = "the logs folder could not be made";
     } else {
-        move_old_logs(player, logs);
-        snprintf(path, sizeof path, "%s/%s", logs, GAME_LOG_FILE);
+        if (strcmp(file_name, GAME_LOG_FILE) == 0) move_old_logs(player, logs);
+        snprintf(path, sizeof path, "%s/%s", logs, file_name);
         if (open_at(path)) {
             snprintf(log_file_path, sizeof log_file_path, "%s", path);
             return 1;
         }
         why = "the log could not be opened in the logs folder";
     }
-    snprintf(path, sizeof path, "%s/%s", player, GAME_LOG_FILE);
+    snprintf(path, sizeof path, "%s/%s", player, file_name);
     if (!open_at(path)) return 0;
     snprintf(log_file_path, sizeof log_file_path, "%s", path);
     port_log("log: %s: this run's log is beside the player's files\n", why);

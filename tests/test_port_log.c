@@ -691,6 +691,33 @@ static void test_logs_folder(void)
     rmdir(dir);
 }
 
+/* another program's log in its own folder (Studio's): the same files, under its own name; the game's older logs beside it are not its business */
+static void test_logs_folder_named(void)
+{
+    char dir[] = "/tmp/tnfs_port_log_named_XXXXXX";
+    CHECK(mkdtemp(dir) != NULL);
+    char logs[240], cur[260], old_game[260], text[1024];
+    snprintf(logs, sizeof logs, "%s/logs", dir);
+    snprintf(cur, sizeof cur, "%s/studio.log", logs);
+    snprintf(old_game, sizeof old_game, "%s/spirited-drive.log", dir);
+    put(old_game, "log: format 2\nthe game's\nexit: clean\n");
+    port_log_set_verbose(0);
+    CHECK_EQ_INT(port_log_open_named(dir, "studio.log"), 1);
+    port_log("studio run\n");
+    port_log_exit();
+    CHECK(exists(old_game));
+    CHECK(strstr(text_of(cur, text, sizeof text), "studio run\nexit: clean\n") != NULL);
+    CHECK_EQ_INT(port_log_open_named(dir, "studio.log"), 1);   /* the next run keeps the one before under its time */
+    port_log_exit();
+    char names[8][PORT_LOG_RUN_NAME];
+    CHECK_EQ_INT(port_log_runs(cur, names, 8), 1);
+    CHECK(strncmp(names[0], "studio-", 7) == 0);
+    port_log_close_file();
+    remove_log_dir(logs);
+    unlink(old_game);
+    rmdir(dir);
+}
+
 /* the logs folder cannot be made or opened (a file named "logs" is in the way): the run does not lose its log, it is beside the player's files as before and says why */
 static void test_logs_folder_unusable(void)
 {
@@ -850,6 +877,7 @@ int main(void)
     test_old_log_stays_when_it_cannot_move();
     test_logs_folder_unusable();
     test_logs_folder();
+    test_logs_folder_named();
     test_detail();
     test_runs_by_count();
     test_runs_by_time_and_size();

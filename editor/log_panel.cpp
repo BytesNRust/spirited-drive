@@ -2,6 +2,10 @@
 // One panel for every kind of project; the Messages list of the status bar and the game's log of the Race panel are drawn here.
 #include "panels.h"
 #include "status_bar.h"
+extern "C" {
+#include "game/sys/port_log.h"
+}
+#include "ui_probe.h"
 
 #include "car_race.h"
 #include "help_marker.h"
@@ -63,6 +67,12 @@ void game_log(const App *a)
 void log_panel(App *a)
 {
     if (ImGui::Begin(PANEL_LOG)) {
+        char logs[1300];
+        const bool there = port_log_dir(logs, sizeof logs) != 0;
+        ImGui::BeginDisabled(!there);   // a test's run with no settings folder of its own writes no log
+        if (ImGui::Button("Open the log folder")) snprintf(a->reveal, sizeof a->reveal, "%s", logs);
+        ui_probe("open_log_folder");
+        ImGui::EndDisabled();
         if (ImGui::BeginTabBar("##logtabs")) {
             if (ImGui::BeginTabItem("Studio")) {
                 status_bar_messages_draw();
