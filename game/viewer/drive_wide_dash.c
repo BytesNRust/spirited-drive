@@ -70,7 +70,7 @@ static void load_blades(const char *folder, const char *stem)
 }
 
 /* whether the dash on screen is a mod's: its pictures do not meet the game's own wide art, which stays off then */
-static int dash_from_mod(void)
+int drive_dash_from_mod(void)
 {
     const char *dirs[DATA_PATH_MODS_MAX];
     const int n = mod_set_dirs(dirs, DATA_PATH_MODS_MAX);
@@ -90,7 +90,7 @@ static int read_car_art(const char *stem, char *path, char *folder, size_t cap)
     if (platform_user_dir(user, sizeof user) && snprintf(folder, cap, "%sdash_wide/", user) < (int)cap
         && snprintf(path, cap, "%s%s.png", folder, stem) < (int)cap && read_art(&art, path))
         return 1;
-    const int modded = dash_from_mod();
+    const int modded = drive_dash_from_mod();
     if (!modded && env != NULL && env[0] != '\0')
         return snprintf(folder, cap, "%s/", env) < (int)cap && snprintf(path, cap, "%s%s.png", folder, stem) < (int)cap && read_art(&art, path);
     snprintf(name, sizeof name, "dash_wide/%s.png", stem);

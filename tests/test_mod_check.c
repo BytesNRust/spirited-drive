@@ -274,7 +274,8 @@ static void test_pictures_are_measured_before_they_are_read(void)
 static void test_wide_dash_art(void)
 {
     static const char *const OK[] = { "dash_wide/F40.png", "DASH_WIDE/f40_body.png", "dash_wide/F40_wiper.png", "dash_wide/F40_wiper4.png",
-                                      "dash_wide/F40.txt", "dash_wide/F40_mask.png" };
+                                      "dash_wide/F40.txt", "dash_wide/F40_mask.png",
+                                      "dash_wide/F40_wiper_side.png", "dash_wide/F40_wiper_top.png" };
     for (size_t i = 0; i < sizeof OK / sizeof OK[0]; i++) {
         CHECK_EQ_INT(mod_file_rule(MOD_TYPE_CAR, "F40", OK[i]), MOD_FILE_OK);
         CHECK(mod_file_of_piece(MOD_TYPE_CAR, "F40", OK[i]));
@@ -294,6 +295,16 @@ static void test_wide_dash_art(void)
     ZbEntry bad[] = { zb_text("mod.ini", CARD), png_entry("dash_wide/F40.png", 640, 480, &small) };
     CHECK_EQ_INT(check(bad, 2, &c), 0);
     CHECK(strstr(why, "not 1344 x 576") != NULL);
+    uint8_t *arm = NULL, *wide = NULL;   /* the wiper's two drawings are small pictures of their own, at most 1024 x 256 */
+    ZbEntry drawn[] = { zb_text("mod.ini", CARD), png_entry("dash_wide/F40_wiper_side.png", 1024, 99, &arm), png_entry("dash_wide/F40_wiper_top.png", 200, 20, &wide) };
+    CHECK_EQ_INT(check(drawn, 3, &c), 1);
+    mod_check_free(&c);
+    free(arm), free(wide);
+    arm = NULL;
+    ZbEntry huge[] = { zb_text("mod.ini", CARD), png_entry("dash_wide/F40_wiper_side.png", 1025, 99, &arm) };
+    CHECK_EQ_INT(check(huge, 2, &c), 0);
+    CHECK(strstr(why, "larger than 1024 x 256") != NULL);
+    free(arm);
     free(png);
     free(small);
 }

@@ -34,6 +34,7 @@ enum {
     MOD_PREVIEW_H = 256,
     MOD_PNG_MAX_SIDE = 1024,           /* any other picture, a side (the largest the port reads are 640 x 480) */
     MOD_WIDE_DASH_W = 1344, MOD_WIDE_DASH_H = 576,   /* a wide dash's pictures, exactly (game/viewer/dash_wide.h) */
+    MOD_WIPER_DRAWING_W = 1024, MOD_WIPER_DRAWING_H = 256,   /* a wiper's drawing, at most (game/viewer/wiper_art.h) */
     MOD_PNG_MAX_PIXELS = 32u << 20,    /* every picture of the mod together */
     MOD_TEXT_MAX = 1u << 20,
     MOD_DOC_MAX = 64u << 10

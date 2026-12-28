@@ -28,6 +28,7 @@ void drive_wide_dash_mirror(int mirror_w, ScreenPoint *at);           /* the mir
 void drive_wide_dash_frame(int in_car, LayerCompose *c);
 void drive_wide_dash_classed(LayerCompose *c);   /* the same hook for the plane of classes */
 int drive_wide_dash_hidden(const int **at);   /* the layer pixels not to show under the sweeping art blade, their count */
+int drive_dash_from_mod(void);   /* a mod replaces the dash art: only the player's or a mod's wide art and wiper drawings go with it */
 int drive_wide_dash_has_blade(void);   /* the art draws the wiper's blade: the CD dash's own is not shown */
 int drive_wide_dash_has_hide(void);    /* the art has boxes of the CD dash to hide (hide=) */
 /* the blade the art sweeps (it has keys) as the frame's wiper, at 1 x; 0 when the art has none */

@@ -13,10 +13,11 @@ mkdir -p "$WORK/mods" "$WORK/user"
 UW=$WORK/user
 printf 'profile=restomod\nlight_effects=1\n' > "$WORK/user/port.cfg"
 
+MODS=$WORK/mods
 shot() {   # the setting's value ("" = unset), the weather, the name
     local e=(); [ -n "$1" ] && e=(TNFS_WIPERS=$1)
     (cd "$REPO" && env ${e[@]+"${e[@]}"} TNFS_WEATHER=$2 TNFS_LIGHT_TIME=day TNFS_VIEW=0 TNFS_FRAMES=20 SDL_VIDEO_DRIVER=dummy SDL_AUDIO_DRIVER=dummy \
-        timeout -k 5 200 "$TNFS" --data "$DATA" --user "$UW" --mods "$WORK/mods" --drive TR1 --type 0 --car 2 --node 30 --screenshot "$WORK/$3.ppm" > "$WORK/$3.log" 2>&1)
+        timeout -k 5 200 "$TNFS" --data "$DATA" --user "$UW" --mods "$MODS" --drive TR1 --type 0 --car 2 --node 30 --screenshot "$WORK/$3.ppm" > "$WORK/$3.log" 2>&1)
     [ -s "$WORK/$3.ppm" ] || { echo "FAIL: no frame for '$1' in $2"; exit 1; }
 }
 fail() { echo "FAIL: $1"; exit 1; }
@@ -56,4 +57,14 @@ own_drawings "$WORK/user_narrow"
 UW=$WORK/user_narrow
 shot 0 clear n_dry_off; shot 1 clear n_dry_drawn
 cmp -s "$WORK/n_dry_off.ppm" "$WORK/n_dry_drawn.ppm" && fail "640x480: the drawings are not parked on the screen in the dry"
+# the same drawings shipped by a mod (BYTES-482 step 2): as the player's folder, with none there
+mkdir -p "$WORK/user_mod"
+cp "$WORK/user/port.cfg" "$WORK/user_mod/port.cfg"
+printf 'id=wipe\nname=Wipe\nversion=1\ntype=tweak\n' > "$WORK/mod.ini"
+mkdir -p "$WORK/wipe/dash_wide" && mv "$WORK/mod.ini" "$WORK/wipe/"
+own_drawings "$WORK/wipe"
+UW=$WORK/user_mod; MODS=$WORK/wipe
+shot 1 clear mod_dry
+cmp -s "$WORK/dry_drawn.ppm" "$WORK/mod_dry.ppm" || fail "a mod's drawings are not drawn as the player's own are"
+grep -q 'wipers:\|left out' "$WORK/mod_dry.log" && { grep 'wipers:\|left out' "$WORK/mod_dry.log"; fail "the mod's files are refused"; }
 echo PASS
