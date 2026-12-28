@@ -107,11 +107,11 @@ size_t window_board_paint(const WindowBoard *board, uint8_t *pixels, int width, 
 /* CL1's pink balcony slabs and round tower (25, 27, 29) */
 static const WindowDark CL1_DARKS[] = { DARKS(25, 64, 64, 70, 12, 20), DARKS(27, 63, 63, 70, 12, 20), DARKS(29, 64, 63, 70, 12, 20) };
 /* AL1: the farm houses */
-static const WindowDark AL1_DARKS[] = { DARKS(15, 125, 62, 60, 14, 20), DARKS(16, 126, 62, 60, 14, 20) };
+static const WindowDark AL1_DARKS[] = { DARKS(15, 125, 62, 60, 14, 20), { 16, 126, 62, { 0, 14, 125, 56 }, 60, 4, 8, 8, 14, 255 } };
 /* TR4 (Lost Vegas): the pawn shop and the bail bonds */
 static const WindowDark TR4_DARKS[] = { DARKS(38, 100, 100, 60, 16, 24), DARKS(39, 100, 100, 60, 16, 24), DARKS(40, 100, 68, 60, 16, 24) };
 /* TR7 (Transtropolis): the tall tower's windows are pale ribbons on a dark wall, so the light patches are taken (a negative luma) */
-static const WindowDark TR7_DARKS[] = { { 42, 150, 125, { 0, 0, 149, 124 }, -170, 4, 1, 16, 4, 255 } };
+static const WindowDark TR7_DARKS[] = { { 42, 150, 125, { 0, 0, 149, 124 }, -90, 4, 1, 16, 4, 255 } };
 /* CY3's tall towers */
 static const WindowDark CY3_DARKS[] = { DARKS(24, 64, 126, 70, 10, 14), DARKS(26, 63, 126, 70, 10, 14) };
 
@@ -142,6 +142,10 @@ size_t window_dark_paint(const WindowDark *board, uint8_t *pixels, int width, in
     if (width > DARK_SIDE_MAX || height > DARK_SIDE_MAX) return 0;
     static uint8_t seen[DARK_SIDE_MAX * DARK_SIDE_MAX];
     static uint32_t queue[DARK_SIDE_MAX * DARK_SIDE_MAX];
+    static uint32_t spare[DARK_SIDE_MAX * DARK_SIDE_MAX];   /* the patch lit when the share picks none */
+    size_t spare_len = 0;
+    uint32_t spare_hash = UINT32_MAX;
+    const int painted = memchr(pixels, entry, (size_t)width * (size_t)height) != NULL;
     memset(seen, 0, (size_t)width * (size_t)height);
     uint8_t dark[256];
     const int pale = board->dark_luma < 0, limit = pale ? -board->dark_luma : board->dark_luma;
@@ -176,10 +180,18 @@ size_t window_dark_paint(const WindowDark *board, uint8_t *pixels, int width, in
             }
             const int bw = bx1 - bx0 + 1, bh = by1 - by0 + 1;
             if (bw < board->min_w || bh < board->min_h || bw > board->max_w || bh > board->max_h) continue;
-            if (hash3(seed, (uint32_t)board->scenery, (uint32_t)(by0 * DARK_SIDE_MAX + bx0)) % 100 >= LIT_PERCENT) continue;
+            const uint32_t h = hash3(seed, (uint32_t)board->scenery, (uint32_t)(by0 * DARK_SIDE_MAX + bx0));
+            if (h % 100 >= LIT_PERCENT) {
+                if (spare_len == 0 || h < spare_hash) memcpy(spare, queue, tail * sizeof queue[0]), spare_len = tail, spare_hash = h;
+                continue;
+            }
             for (size_t i = 0; i < tail; i++) pixels[queue[i]] = entry;
             lit++;
         }
+    if (lit == 0 && !painted && spare_len > 0) {   /* a building with windows is never all dark */
+        for (size_t i = 0; i < spare_len; i++) pixels[spare[i]] = entry;
+        lit = 1;
+    }
     return lit;
 }
 

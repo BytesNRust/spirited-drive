@@ -130,6 +130,20 @@ static void test_dark_patches_are_the_windows(void)
     CHECK_EQ_INT((int)window_dark_paint(&DARKS, small, 8, 8, pal, LIT, 5), 0);   /* another size is left alone */
 }
 
+/* a board with windows is never all dark at night: when the share picks none, one is lit, and painting again still changes nothing */
+static void test_a_dark_board_is_never_all_dark(void)
+{
+    uint8_t px[DW * DH], pal[768], again[DW * DH];
+    dark_palette(pal);
+    for (uint32_t seed = 0; seed < 200; seed++) {
+        dark_board(px);
+        CHECK(window_dark_paint(&DARKS, px, DW, DH, pal, LIT, seed) > 0);
+        memcpy(again, px, sizeof px);
+        CHECK_EQ_INT((int)window_dark_paint(&DARKS, px, DW, DH, pal, LIT, seed), 0);
+        CHECK(memcmp(px, again, sizeof px) == 0);
+    }
+}
+
 /* a negative dark_luma looks for the light patches instead (a facade whose windows are pale on a dark wall) */
 static void test_light_patches_are_the_windows_when_asked(void)
 {
@@ -195,6 +209,7 @@ int main(void)
 {
     test_the_matrix_sign_lights_its_amber_bulbs();
     test_dark_patches_are_the_windows();
+    test_a_dark_board_is_never_all_dark();
     test_light_patches_are_the_windows_when_asked();
     test_the_dark_boards_of_each_track();
     test_every_board_stays_inside_its_texture();

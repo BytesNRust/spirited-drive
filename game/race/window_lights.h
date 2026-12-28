@@ -39,7 +39,7 @@ typedef struct {
 /* The track's by-darkness boards (any case): their count, `*out` pointing at them; 0 for a track with none. */
 int window_darks_for(const char *track, const WindowDark **out);
 
-/* Paints a seeded share (two in five) of the board's dark patches in `entry` (`palette` is 3 bytes per index); returns the patches lit. Painting again changes
+/* Paints a seeded share (two in five) of the board's dark patches in `entry` (`palette` is 3 bytes per index); returns the patches lit (at least one when there is any). Painting again changes
  * nothing; a board of another size is left alone (0). */
 size_t window_dark_paint(const WindowDark *board, uint8_t *pixels, int width, int height, const uint8_t *palette, uint8_t entry, uint32_t seed);
 
