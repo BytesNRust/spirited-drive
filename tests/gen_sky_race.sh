@@ -174,4 +174,23 @@ export TNFS_MIRROR=1
 frame mirrored restomod 0
 unset TNFS_MIRROR
 grep -q 'generated sky: TR7 cut by sky_mirror' "$work"/user/logs/spirited-drive*.log || { echo "restomod: mirrored TR7 keeps the unmirrored mask"; exit 1; }
+# at dawn the covered sky of the rain takes the hue of the CD's rain sky (orange brown), not the fog colour's (olive: the dawn's tint cuts its blue)
+hour=dawn cfg=weather=rain track=CL1
+frame dawn_rain restomod 0
+frame dawn_rain_plain restomod 1
+hour=day cfg= track=CY1
+python3 -I - "$work/dawn_rain.ppm" "$work/dawn_rain_plain.ppm" <<'PY'
+import sys
+def read(path):
+    _, size, _, pixels = open(path, 'rb').read().split(b'\n', 3)
+    return int(size.split()[0]), pixels
+(width, a), (_, b) = read(sys.argv[1]), read(sys.argv[2])
+changed = [i for i in range(0, width * 3 * 400, 3) if a[i:i + 3] != b[i:i + 3]]
+def hue(p):
+    r, g, _ = (sum(p[i + c] for i in changed) / max(1, len(changed)) for c in range(3))
+    return r / max(1.0, g)
+print('dawn rain: red over green %.2f, the CD sky %.2f' % (hue(a), hue(b)))
+if len(changed) < width * 400 // 20 or abs(hue(a) - hue(b)) > 0.25:
+    sys.exit("restomod: the rain's covered sky at dawn has not the CD sky's hue")
+PY
 fi

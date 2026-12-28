@@ -73,6 +73,15 @@ void gen_sky_sun_way(float azimuth, float elevation, int32_t way[3])
     way[2] = (int32_t)lrintf(flat * sinf(azimuth));
 }
 
+void gen_sky_hue(const uint8_t today[3], const uint8_t ref[3], uint8_t out[3])
+{
+    const int light = 77 * today[0] + 150 * today[1] + 29 * today[2], of = 77 * ref[0] + 150 * ref[1] + 29 * ref[2];
+    for (int k = 0; k < 3; k++) {
+        const int v = of > 0 ? (ref[k] * light + of / 2) / of : today[k];
+        out[k] = (uint8_t)(v > 255 ? 255 : v);
+    }
+}
+
 static uint32_t xrgb(const float c[3], float dither)
 {
     uint32_t word = 0;

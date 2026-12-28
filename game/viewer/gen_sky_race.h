@@ -14,6 +14,8 @@ void gen_sky_race_start(const char *track, int time, int mirrored);
 int gen_sky_race_tint(float tint[3]);
 /* the track's horizon picture with its sky cut out and the marker in *marker; NULL when this race has no generated sky */
 const FshEntry *gen_sky_race_art(const FshEntry *horz, const uint8_t palette[768], int *marker);
+/* dawn and dusk: the CD's sky is another picture, the hour's own (in the track's palette): the rain's sky takes its hue from that one */
+void gen_sky_race_hour_art(const FshEntry *art);
 /* the way to the frame's sun or moon (gen_sky_sun_way), where the shadows are cast from; 0 when the sky has none (rain, snow) */
 int gen_sky_race_sun(int32_t way[3]);
 /* paints the frame's sky (width x height, the horizon on `line`, the view's `yaw`); `body` (NULL: none in view) the sun's place on it, `rear_body` its
@@ -25,10 +27,11 @@ const FshEntry *gen_sky_race_mirror(const FshEntry *horz, const uint8_t palette[
 /* the covered sky into the mirror picture's marker pixels of `box` (the picture's own, at the scale of a screen `screen_width` wide); the marker the
  * mirror's weather tables must keep is gen_sky_race_mirror_marker's, -1 when no sky was cut */
 int gen_sky_race_mirror_marker(void);
-void gen_sky_race_mirror_overcast(uint8_t *pixels, int pitch, const int32_t box[4], int screen_width, const uint8_t fog[3], uint32_t tick, const uint8_t *flash);
-/* rain and snow (`fog`: the weather's colour): the frame's sky is the covered one, painted now; returns the marker the weather's tables must keep, -1 when
- * the frame has no generated sky. `tick` moves the clouds */
-int gen_sky_race_overcast(const uint8_t fog[3], uint32_t tick);
+void gen_sky_race_mirror_overcast(uint8_t *pixels, int pitch, const int32_t box[4], int screen_width, const uint8_t fog[3], const uint8_t rain[256], uint32_t tick,
+                                  const uint8_t *flash);
+/* rain and snow (`fog`: the weather's colour, `rain`: its table for the CD's sky): the frame's sky is the covered one, painted now; returns the marker the
+ * weather's tables must keep, -1 when the frame has no generated sky. `tick` moves the clouds. At dawn and dusk the rain's sky takes the CD's hue */
+int gen_sky_race_overcast(const uint8_t fog[3], const uint8_t rain[256], uint32_t tick);
 /* that sky into the frame's marker pixels of `box`, in the palette's own colours, so the rain and the snow fall in front of it;
  * `flash` is the lightning's table of this frame, or NULL */
 void gen_sky_race_bake(uint8_t *pixels, int pitch, const int32_t box[4], const uint8_t *flash);

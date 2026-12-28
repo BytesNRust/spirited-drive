@@ -191,6 +191,18 @@ static void test_fog_is_an_almost_plain_sky(void)
     else CHECK(high_mean < 140);
 }
 
+/* at dawn and dusk the covered sky takes the hue of the CD's rain sky, at its own brightness */
+static void test_a_hue_keeps_the_brightness(void)
+{
+    static const uint8_t OLIVE[3] = { 132, 124, 66 }, CD[3] = { 134, 74, 18 }, BLACK[3] = { 0, 0, 0 };
+    uint8_t out[3];
+    gen_sky_hue(OLIVE, CD, out);
+    CHECK(abs((77 * out[0] + 150 * out[1] + 29 * out[2]) - (77 * 132 + 150 * 124 + 29 * 66)) < 512);
+    CHECK(abs(out[0] * 74 - out[1] * 134) < 3 * 134 && abs(out[0] * 18 - out[2] * 134) < 3 * 134);
+    gen_sky_hue(OLIVE, BLACK, out);   /* no hue to take */
+    CHECK(out[0] == 132 && out[1] == 124 && out[2] == 66);
+}
+
 static void test_the_clouds_turn_with_the_view(void)
 {
     static uint8_t cover[N];
@@ -305,6 +317,7 @@ int main(void)
     test_the_overcast_takes_the_weathers_colour();
     test_the_storms_clouds_are_heavier_than_the_rains();
     test_fog_is_an_almost_plain_sky();
+    test_a_hue_keeps_the_brightness();
     test_the_sun_and_the_stars();
     test_the_art_is_cut_to_its_land();
     test_a_second_marker_stays_below_the_ceiling();

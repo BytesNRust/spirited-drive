@@ -276,10 +276,14 @@ static void draw_sky(const TrackArt *art, const TrackInfo *info, const PortedCam
     int marker = -1;
     const FshEntry *const cut = art->has_horizon ? gen_sky_race_art(&art->horizon, art->palette, &marker) : NULL;
     SkyArtDraw *const own = cut != NULL ? NULL : psx_sky;   /* port: the console version sky (sky_art_draw.h) in place of the track's, on the flat horizon */
-    if (own != NULL) {
+    if (psx_sky != NULL) {
         uint8_t shown[768];
         drive_light_palette(art->palette, shown);
-        sky_art_draw_target(own, shown);
+        sky_art_draw_target(psx_sky, shown);
+    }
+    if (cut != NULL && psx_sky != NULL && !drive_light_night()) {   /* port (generated sky): the rain's sky takes its hue from the hour's */
+        const FshEntry *const hour = sky_art_draw_in_palette(psx_sky);
+        if (hour != NULL) gen_sky_race_hour_art(hour);
     }
     /* the PC's alternative sky (drive_light.c) is the morning / evening 3D ring of its INFO, on its own horizon */
     const int alt_ring = own != NULL && psx_sky_info != NULL && psx_sky_info->ring != 0;
