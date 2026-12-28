@@ -1,4 +1,4 @@
-/* The wiper made of the car's drawings: the lines of the car's text file, the arm on its points at rest and at the top, the drawing's own colours with no smoothing at rest. */
+/* The wiper made of the car's drawings: the arm on its points at rest and at the top, the drawing's own colours with no smoothing at rest. */
 #include "test.h"
 
 #include "viewer/layer_compose.h"
@@ -37,15 +37,6 @@ static int drawn_near(float x, float y, int near)
         for (int i = -near; i <= near; i++)
             if (frame[((int)y + j) * W + (int)x + i] != 0) return 1;
     return 0;
-}
-
-static void test_points_lines(void)
-{
-    static const char text[] = "# comment\nmirror=1 2\nwiper=10 20\nwiper=1 2 3 4 5 6\nwiper=7 8 9 10 11 12.5\nwiper=1 1 1 1 1 1\n";
-    WiperPoints p[WIPER_BLADES];
-    CHECK_EQ_INT(wiper_art_points_read(text, sizeof text - 1, p), 2);
-    CHECK(p[0].px == 1.0f && p[0].ty == 6.0f && p[1].ty == 12.5f);
-    CHECK_EQ_INT(wiper_art_points_read("mirror=1 2\n", 11, p), 0);
 }
 
 static void test_the_arm_on_its_points(void)
@@ -157,7 +148,6 @@ int main(void)
     memset(glass, 1, sizeof glass);
     memcpy(palette + 3, (const uint8_t[6]){ 200, 0, 0, 0, 200, 0 }, 6);
     usable[0] = usable[1] = usable[2] = 1;
-    test_points_lines();
     test_the_arm_on_its_points();
     test_the_sides_of_a_wide_frame();
     test_the_same_on_a_wide_frame();

@@ -14,6 +14,7 @@
 #define FOCAL 320.0f
 #define HORIZON 200.0f
 #define PI 3.14159265f
+_Static_assert((int)WIPER_BLADES == (int)WIPER_LINES, "a wiper line per blade");
 enum { FRAME_W = 640, ART_LEFT = 352, ART_UP = 96 };   /* the 4:3 frame the drawings are projected on, and where it lies in the wide art */
 enum { SEEN = 128, LIFT = 8 };   /* the alpha a texel shows from; the top drawing's height over the glass, in texels */
 
@@ -53,20 +54,6 @@ static Glass glass_of(const WiperPoints *p, float width)
     else if (g.from - g.to > PI) g.from -= 2.0f * PI;
     g.v = (V3){ 0, -cosf(rake), sinf(rake) }, g.out = (V3){ 0, sinf(rake), cosf(rake) };
     return g;
-}
-
-int wiper_art_points_read(const char *text, size_t size, WiperPoints out[WIPER_BLADES])
-{
-    int count = 0;
-    for (size_t at = 0; at < size && count < WIPER_BLADES; at++) {
-        if ((at > 0 && text[at - 1] != '\n') || size - at < 6 || memcmp(text + at, "wiper=", 6) != 0) continue;
-        char line[96];
-        snprintf(line, sizeof line, "%.*s", (int)(size - at - 6 < sizeof line - 1 ? size - at - 6 : sizeof line - 1), text + at + 6);
-        line[strcspn(line, "\n")] = '\0';
-        WiperPoints *const p = &out[count];
-        if (sscanf(line, "%f %f %f %f %f %f", &p->px, &p->py, &p->rx, &p->ry, &p->tx, &p->ty) == 6) count++;
-    }
-    return count;
 }
 
 int wiper_art_picture(WiperPicture *p, const uint8_t *data, size_t size)

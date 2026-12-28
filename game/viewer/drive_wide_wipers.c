@@ -124,7 +124,7 @@ static int own_folder(WiperArt *art, WiperPoints *points, const char *folder)
     size_t size = 0;
     uint8_t *const text = own_file(folder, ".txt", &size);
     if (text == NULL) return 0;
-    const int count = wiper_art_points_read((const char *)text, size, points);
+    const int count = wiper_points_read((const char *)text, size, points);
     platform_free_file(text);
     if (count == 0 || !own_picture(&art->side, folder, "_wiper_side.png")) return 0;
     (void)own_picture(&art->top, folder, "_wiper_top.png");

@@ -194,6 +194,7 @@ add_library(tnfs_core STATIC
     core/formats/od1_cockpit.c
     core/formats/cockpit_make.c
     core/formats/wide_dash.c
+    core/formats/wiper_points.c
     core/formats/dash_spec.c
     core/formats/nfs3_dash.c
     core/formats/hs_dash.c
@@ -2807,6 +2808,10 @@ foreach(name replay_vhs car_horn hud_place wheel_forces spikes police_radio give
     target_link_libraries(test_wiper_draw PRIVATE tnfs_game)
     target_compile_options(test_wiper_draw PRIVATE ${TNFS_WARNINGS})
     add_test(NAME wiper_draw COMMAND test_wiper_draw)
+    add_executable(test_wiper_points tests/test_wiper_points.c)
+    target_link_libraries(test_wiper_points PRIVATE tnfs_core)
+    target_compile_options(test_wiper_points PRIVATE ${TNFS_WARNINGS})
+    add_test(NAME wiper_points COMMAND test_wiper_points)
     add_executable(test_wiper_art tests/test_wiper_art.c game/viewer/wiper_art.c game/race/wiper.c)   # the wiper made of the car's drawings
     target_include_directories(test_wiper_art PRIVATE game)
     target_link_libraries(test_wiper_art PRIVATE tnfs_game)

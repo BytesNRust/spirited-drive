@@ -1,10 +1,9 @@
-/* port (wipers, BYTES-482 prototype): a wiper made of the car's own drawings, projected onto the raked windscreen. Read from the player's folder alone, so a
- * game without the files keeps its two lines: <user folder>/dash_wide/<car>_wiper_side.png (the arm seen from its side, its right end the tip), <car>_wiper_top.png
- * (seen from above, may be absent) and in <car>.txt one or two lines "wiper=PX PY RX RY TX TY": the pivot, the tip at rest and the tip at the top, in the wide
- * art's pixels (1344 x 576, the original's 640 x 480 at 352, 96). Pure: geometry and raster, no game state. */
+/* port (wipers, BYTES-482 prototype): a wiper made of the car's own drawings, projected onto the raked windscreen. A game without the files keeps its two lines: <user folder>/dash_wide/<car>_wiper_side.png (the arm seen from its side, its right end the tip), <car>_wiper_top.png
+ * (seen from above, may be absent) and in <car>.txt one or two wiper lines (formats/wiper_points.h). Pure: geometry and raster, no game state. */
 #ifndef TNFS_WIPER_ART_H
 #define TNFS_WIPER_ART_H
 
+#include "formats/wiper_points.h"
 #include "game/race/wiper.h"
 
 #include <stddef.h>
@@ -18,8 +17,6 @@ typedef struct {
     uint8_t *index;                 /* each pixel's colour of the palette in use */
 } WiperPicture;
 
-typedef struct { float px, py, rx, ry, tx, ty; } WiperPoints;
-
 typedef struct WiperArt {
     WiperPicture side, top;
     WiperPoints at[WIPER_BLADES];   /* in the frame's pixels (wiper_art_place) */
@@ -28,9 +25,6 @@ typedef struct WiperArt {
     uint8_t palette[768];
     int made;                       /* 1: the pictures' `index` is of `palette` */
 } WiperArt;
-
-/* The "wiper=" lines with six numbers, up to WIPER_BLADES; their count. */
-int wiper_art_points_read(const char *text, size_t size, WiperPoints out[WIPER_BLADES]);
 /* A PNG's bytes (RGB or RGBA) into `p`; 0 when it is none, too large or out of memory. */
 int wiper_art_picture(WiperPicture *p, const uint8_t *data, size_t size);
 void wiper_art_free(WiperArt *a);
