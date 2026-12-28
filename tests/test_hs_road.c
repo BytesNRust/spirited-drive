@@ -1,6 +1,6 @@
 /* The virtual road of a High Stakes track (core/formats/hs_road.c): an .FRD's head made here is read; cut short, of another game or with numbers that are not
  * numbers, it is refused. No High Stakes data.
- * `--disc DIR [--road-only | --no-pictures | --no-scenery | --no-lines | --no-solids | --no-sky]` writes a made-up disc's DIR/DATA/TRACKS/PARK/TR.FRD, TR0.QFS, SKY.QFS and TR.INI and DIR/DATA/GAMEART/SFX.FSH (both folders must exist): a circle, with a bank beside it unless
+ * `--disc DIR [--median-fence | --median-pillar | --road-only | --no-pictures | --no-scenery | --no-lines | --no-solids | --no-sky]` writes a made-up disc's DIR/DATA/TRACKS/PARK/TR.FRD, TR0.QFS, SKY.QFS and TR.INI and DIR/DATA/GAMEART/SFX.FSH (both folders must exist): a circle, with a bank beside it unless
  * --road-only, for studio_hs_track.sh. */
 #include "formats/hs_road.h"
 #include "formats/hs_terrain.h"
@@ -330,7 +330,7 @@ static int write_sky(const char *dir)
     return 0;
 }
 
-static int write_disc(const char *dir, int hills, int pictures, int scenery, int lines, int solids, int fence, int sky)
+static int write_disc(const char *dir, int hills, int pictures, int scenery, int lines, int solids, int fence, int pillar, int sky)
 {
     enum { N = 544, BLOCKS = N / 8, V = 16, BLOCK = V * 16 + 4 * 13 };
     static uint8_t circle[HEAD + N * RECORD + BLOCKS * (BLOCK_HEAD + BLOCK) + 512];
@@ -385,6 +385,10 @@ static int write_disc(const char *dir, int hills, int pictures, int scenery, int
         static const float PLACE[3] = { 402.9f, 0, 30 }, PANEL[4][3] = { { 0, 0, -0.9f }, { 0, 0, 0.9f }, { 0, 1.5f, 0.9f }, { 0, 1.5f, -0.9f } };
         at += solid(out + at, PLACE, PANEL, 4, 1);
     }
+    if (pillar) {                                      /* a pillar of a median: 3 m thick, 12 m tall, left of the middle of our road */
+        static const float PLACE[3] = { 398.5f, 0, 30 }, FACE[4][3] = { { -1.5f, 0, 0 }, { 1.5f, 0, 0 }, { 1.5f, 12, 0 }, { -1.5f, 12, 0 } };
+        at += solid(out + at, PLACE, FACE, 4, 1);
+    }
     if (pictures && (write_pictures(dir) != 0 || write_lines(dir) != 0)) return 1;
     if (sky && write_sky(dir) != 0) return 1;
     char path[1024];
@@ -401,7 +405,7 @@ int main(int argc, char **argv)
         const char *without = argc > 3 ? argv[3] : "";
         const int hills = strcmp(without, "--road-only") != 0;
         return write_disc(argv[2], hills, hills && strcmp(without, "--no-pictures") != 0, strcmp(without, "--no-scenery") != 0, strcmp(without, "--no-lines") != 0,
-                          strcmp(without, "--no-solids") != 0, strcmp(without, "--median-fence") == 0,
+                          strcmp(without, "--no-solids") != 0, strcmp(without, "--median-fence") == 0, strcmp(without, "--median-pillar") == 0,
                           strcmp(without, "--no-sky") != 0);
     }
     make();

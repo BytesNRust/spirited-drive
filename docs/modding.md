@@ -373,7 +373,7 @@ In Studio, choose the High Stakes disc as your Need for Speed III folder in Sett
 
     tnfs-studio nfs3 track DISC NAME DIR [--donor SLOT] [--id ID] [--name NAME] --data original
 
-`NAME` is a folder of the disc's `DATA/TRACKS`, such as `PARK`. DIR becomes a Studio project whose `piece/` has the track's road, the heights of the land around it, the disc's ground pictures, the lines painted on its road, its upright scenery (trees, house fronts, walls) its solid objects (trunks, signs), and the cliffs and banks that rise beside the road, as they stand (the road's walls stand at their foot). The disc's animated objects are not read yet.
+`NAME` is a folder of the disc's `DATA/TRACKS`, such as `PARK`. DIR becomes a Studio project whose `piece/` has the track's road, the heights of the land around it, the disc's ground pictures, the lines painted on its road, its upright scenery (trees, house fronts, walls) its solid objects (trunks, signs), and the cliffs and banks that rise beside the road, as they stand (the road's walls stand at their foot). Where pillars stand on a median in the middle of the road (Empire City's), the strip they stand on is solid: a car runs into it as into a wall and the computer's drivers go round it; a track imported before has to be imported again for that. The disc's animated objects are not read yet.
 
 ### A track from your Need for Speed II SE disc
 

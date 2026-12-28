@@ -179,6 +179,14 @@ static void bounce(Car *car, RaceState *race, int32_t heading, int32_t across, i
     if (car->velocity_y > 0) car->velocity_y = 0;
 }
 
+int32_t car_median_clear(const TriNode *n, int32_t lateral, int32_t half)
+{
+    if (n->unknown_22 == 0) return lateral;
+    const int32_t low = -tri_median_left(n) * VERGE_UNIT - half, high = tri_median_right(n) * VERGE_UNIT + half;
+    if (lateral <= low || lateral >= high) return lateral;
+    return lateral >= low / 2 + high / 2 ? high : low;
+}
+
 void car_walls(Car *car, RaceState *race)
 {
     const TriNode n = race_node(race, car->node);
@@ -207,6 +215,13 @@ void car_walls(Car *car, RaceState *race)
         }
     } else {
         car->surface = race->default_surface;
+        const int32_t half = reach(car, heading);
+        const int32_t clear = car_median_clear(&n, across, half);
+        if (clear != across) {   /* port: the solid median, a wall of stone on each side of it */
+            side = clear > across ? -0x100 : 0x100;
+            depth = (side < 0 ? clear - across : across - clear) + WALL_GAP;
+            if (race->effects != 0 && race->viewed == car->player) scrape_tone(car, race, side > 0);
+        }
     }
     (void)edges;
     if (car->index >= 0 && car->index < RACE_CARS) race->port_scrape[car->index] = side != 0 && kind == 0 ? (side > 0 ? 1 : -1) : 0;   /* port (sparks): metal or stone only, soft walls throw none */

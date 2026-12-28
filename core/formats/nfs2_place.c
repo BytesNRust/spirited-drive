@@ -8,6 +8,11 @@
 #include <stdlib.h>
 #include <string.h>
 
+enum { PILLAR_GAP_NODES = 12 };   /* EMPIRE's stand about six nodes apart */
+#define PILLAR_TALL_M 4.0
+#define PILLAR_THICK_M 1.5
+#define PILLAR_SUNK_M 2.0
+
 
 /* a picture halved (each pixel the mean of four, see-through where most of them are) */
 static uint8_t *halved(const uint8_t *rgba, uint32_t width, uint32_t height, uint32_t out_width, uint32_t out_height)
@@ -242,6 +247,47 @@ int nfs2_on_median(const Nfs2Shape *shape, const double *position, const Nfs2Nod
         if (v == 0 || s.height < low) low = s.height;
     }
     return count > 0 && shape->vertex_count > 0 && low < 1;
+}
+
+int nfs2_pillar(const Nfs2Shape *shape, const double *position, const Nfs2Node *road, int count, double half_m, Nfs2Pillar *out)
+{
+    if (!nfs2_on_median(shape, position, road, count, half_m)) return 0;
+    double low = 0, high = 0, bottom = 0, top = 0;
+    int node = 0;
+    for (int v = 0; v < shape->vertex_count; ++v) {
+        const float *at = shape->vertices[v];
+        const Nfs2Node *near;
+        const Seen s = seen_from_road(road, count, position[0] + at[0], position[1] + at[1], position[2] + at[2], &near);
+        if (v == 0 || s.side < low) low = s.side;
+        if (v == 0 || s.side > high) high = s.side;
+        if (v == 0 || s.height < bottom) bottom = s.height, node = (int)(near - road);
+        if (v == 0 || s.height > top) top = s.height;
+    }
+    /* a bridge's leg reaches far under the road, a post or a barrel is no pillar */
+    if (bottom < -PILLAR_SUNK_M || top < PILLAR_TALL_M || high - low < PILLAR_THICK_M) return 0;
+    *out = (Nfs2Pillar){ node, low, high };
+    return 1;
+}
+
+static int by_node(const void *a, const void *b) { return ((const Nfs2Pillar *)a)->node - ((const Nfs2Pillar *)b)->node; }
+
+/* `m` metres in eighths, rounded up, a byte */
+static unsigned eighths(double m) { return m <= 0 ? 0 : m * 8 >= 255 ? 255 : (unsigned)ceil(m * 8 - 1e-6); }
+
+void nfs2_median_strip(Nfs2Pillar *pillars, int n, uint16_t *strip, int count)
+{
+    qsort(pillars, (size_t)n, sizeof *pillars, by_node);
+    for (int first = 0, last = 0; first < n; first = last + 1) {
+        unsigned left = 0, right = 0;
+        for (last = first; last + 1 < n && pillars[last + 1].node - pillars[last].node <= PILLAR_GAP_NODES; ++last) {}
+        for (int i = first; i <= last; ++i) {
+            const unsigned l = eighths(-pillars[i].low), r = eighths(pillars[i].high);
+            if (l > left) left = l;
+            if (r > right) right = r;
+        }
+        for (int node = pillars[first].node - 1; node <= pillars[last].node + 1; ++node)
+            strip[(node % count + count) % count] = (uint16_t)(left | right << 8);
+    }
 }
 
 int nfs2_is_kerb(const uint8_t *rgba, uint32_t width, uint32_t height)

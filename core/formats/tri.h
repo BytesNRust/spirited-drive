@@ -94,8 +94,13 @@ typedef struct {
     int16_t z_orientation;     /* +0x1c, reference, low confidence */
     int16_t slant_b;           /* +0x1e, reference reads it as the final slant */
     int16_t x_orientation;     /* +0x20 */
-    uint16_t unknown_22;       /* +0x22 */
+    uint16_t unknown_22;       /* +0x22, 0 on every CD track. Port: a solid median (tri_median_left, tri_median_right) */
 } TriNode;
+
+/* port: a strip no car drives into (a High Stakes median with its pillars), how far it reaches from the road's middle to each side, in eighths of a metre: +0x22 the left,
+ * +0x23 the right; both 0: none */
+static inline int tri_median_left(const TriNode *n) { return n->unknown_22 & 0xff; }
+static inline int tri_median_right(const TriNode *n) { return n->unknown_22 >> 8; }
 
 /* 16-byte scenery object descriptor (after the SJBO chunk header). Layout from
  * the reference; the loader only counts them. */

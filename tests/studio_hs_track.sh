@@ -79,6 +79,13 @@ mkdir -p "$work/fenced/DATA/TRACKS/PARK" "$work/fenced/DATA/GAMEART"
 "$maker" --disc "$work/fenced" --median-fence
 "$studio" nfs3 track "$work/fenced" park "$work/railed" --data "$orig" >"$work/log2" 2>&1 || fail "nfs3 track, a median's fence: $(cat "$work/log2")"
 [ "$(stand "$work/log2")" -eq "$(($(stand "$work/log") + 1))" ] || fail "the median's fence does not stand: $(cat "$work/log") / $(cat "$work/log2")"
+# a median's pillar makes the road's middle solid there, and nowhere else: bytes +0x22 of the road's nodes
+medians() { od -An -v -tx1 -j 2444 -N 86400 "$1"/piece/SIMDATA/MISC/*.TRI | tr -s ' ' '\n' | sed '/^$/d' | awk '{ i = (NR - 1) % 36; if ((i == 34 || i == 35) && $1 != "00") n++ } END { print n + 0 }'; }
+mkdir -p "$work/column/DATA/TRACKS/PARK" "$work/column/DATA/GAMEART"
+"$maker" --disc "$work/column" --median-pillar
+"$studio" nfs3 track "$work/column" park "$work/pillared" --data "$orig" >"$work/log2" 2>&1 || fail "nfs3 track, a median's pillar: $(cat "$work/log2")"
+[ "$(medians "$work/unfenced")" -eq 0 ] || fail "a road with no pillar has a median: $(medians "$work/unfenced")"
+[ "$(medians "$work/pillared")" -gt 0 ] || fail "the pillar leaves the middle of the road open: $(cat "$work/log2")"
 "$studio" nfs3 track "$disc" SNOWY "$work/none" --data "$orig" >/dev/null 2>"$work/log" && fail "a track the disc lacks was accepted"
 grep -q SNOWY "$work/log" || fail "the refusal does not name the track: $(cat "$work/log")"
 [ -e "$work/none" ] && fail "a refused run left files"
