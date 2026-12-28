@@ -26,7 +26,6 @@ enum {
     SIDE_POINTS = 5,         /* a row: the middle, five points to the right, five to the left */
     ANGLE_TURN = 0x4000,     /* 14-bit angles: one full turn */
     VECTOR_ONE = 32767,
-    TEMPLATE_SEGMENT = 10,   /* the cross-section is taken from this strip of the template (or the last one) */
     TEMPLATE_BRIGHTNESS = 10,
     WIDTH_MIN = 8,
     WIDTH_MAX = 120,
@@ -855,7 +854,7 @@ static int generate_nodes(const TrackGenNode *shapes, int count, const uint8_t *
     if (tri_brightness(&tri, tri.segment_count > TEMPLATE_BRIGHTNESS ? TEMPLATE_BRIGHTNESS : tri.segment_count - 1, brightness) != TRI_OK) {
         memset(brightness, 0, sizeof brightness);
     }
-    const uint32_t model_segment = tri.segment_count > TEMPLATE_SEGMENT ? TEMPLATE_SEGMENT : tri.segment_count - 1;
+    const uint32_t model_segment = tri.segment_count > TRACK_GEN_MODEL_SEGMENT ? TRACK_GEN_MODEL_SEGMENT : tri.segment_count - 1;
     TrackFrame model_frames[TRI_NODES_PER_SEGMENT];   /* the axes of the template nodes the model strip's rows belong to (turned only) */
     for (uint32_t r = 0; turned && r < TRI_NODES_PER_SEGMENT; ++r) {
         TriNode at;

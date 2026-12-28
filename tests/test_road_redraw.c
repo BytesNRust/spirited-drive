@@ -144,6 +144,39 @@ static void test_lines_renumbered(void)
     free(out);
 }
 
+/* the stretch is made with the cross-section the road has where it starts, not another place's */
+static void test_keeps_its_cross_section(uint8_t *base, size_t size)
+{
+    enum { WIDER = 100, RIGHT0 = ROW_BASE + 6 };
+    Tri was;
+    CHECK(tri_open(&was, base, size) == TRI_OK);
+    for (int row = 0; row < 4; ++row) {
+        uint8_t *x = base + was.terrain_offset + (size_t)(FIRST / 4) * TRI_SEGMENT_SIZE + RIGHT0 + ROW * row;
+        const int v = (int16_t)(x[0] | x[1] << 8) + WIDER;
+        x[0] = (uint8_t)v, x[1] = (uint8_t)(v >> 8);
+    }
+    for (int i = 0; i <= SEGMENTS * 4; ++i) {   /* the right half wider than the left, as on the CD's two-lane stretches */
+        uint8_t *n = base + TRI_NODES_OFFSET + (size_t)i * TRI_NODE_SIZE;
+        n[1] = (uint8_t)(n[0] + 8);
+    }
+    const uint8_t *model = base + was.terrain_offset + (size_t)(FIRST / 4) * TRI_SEGMENT_SIZE + RIGHT0;
+    const double want = hypot((int16_t)(model[0] | model[1] << 8), (int16_t)(model[4] | model[5] << 8));
+    RoadRedraw by = { FIRST, LAST, 1, { { 90, 360 } } };
+    uint8_t *out = NULL;
+    size_t out_size = 0;
+    ExchangeError err = { { 0 } };
+    CHECK(road_redraw(base, size, &by, &out, &out_size, &err));
+    if (out == NULL) { fprintf(stderr, "%s\n", err.message); return; }
+    Tri is;
+    CHECK(tri_open(&is, out, out_size) == TRI_OK);
+    const int delta = (int)is.node_count - SEGMENTS * 4;
+    for (int s = FIRST / 4; s < (LAST + delta) / 4; ++s) {
+        const uint8_t *x = out + is.terrain_offset + (size_t)s * TRI_SEGMENT_SIZE + RIGHT0;
+        CHECK(fabs(hypot((int16_t)(x[0] | x[1] << 8), (int16_t)(x[4] | x[5] << 8)) - want) < 3);
+    }
+    free(out);
+}
+
 static void refused(const uint8_t *base, size_t size, RoadRedraw by)
 {
     uint8_t *out = NULL;
@@ -176,6 +209,7 @@ int main(void)
     base[4] = 0;
     test_on_a_hill(base, size);
     test_lines_renumbered();
+    test_keeps_its_cross_section(base, size);
     free(base);
     return TEST_REPORT();
 }
