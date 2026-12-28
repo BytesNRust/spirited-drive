@@ -26,6 +26,8 @@ const WiperPass *weather_hooks_wiper_pass(WiperPass *out, const int32_t box[4], 
 
 /* the darkening table the blades are drawn with, made again when the palette changes */
 const uint8_t *weather_hooks_wiper_dark(const uint8_t palette[768]);
+/* port (wipers, BYTES-482): the drawings set for this frame (ported_view_set_wiper_art), NULL: the lines. */
+struct WiperArt *weather_hooks_wiper_art(void);
 
 /* the thunder after each strike since the last call (once a frame) */
 void weather_hooks_thunder(const WeatherFrame *f);

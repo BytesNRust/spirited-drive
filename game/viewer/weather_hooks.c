@@ -43,6 +43,12 @@ void ported_view_set_wiper_nose(const uint8_t *nose, const int box[4])
     if (wiper_nose != NULL) memcpy(wiper_nose_box, box, sizeof wiper_nose_box);
 }
 
+static struct WiperArt *wiper_art;
+
+void ported_view_set_wiper_art(struct WiperArt *art) { wiper_art = art; }
+
+struct WiperArt *weather_hooks_wiper_art(void) { return wiper_art; }
+
 int weather_hooks_wiper_blades(void) { return wiper_scene_count; }
 
 /* the passes in the box's own pixels for this frame, NULL when there are none (no blades, nothing falls) */

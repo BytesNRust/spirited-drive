@@ -1,133 +1,190 @@
-/* SPIKE (not for release): see wiper_art.h. The glass is one plane through the pivot, turned about the screen's horizontal axis by a rake found from the three points
- * (a tip at rest and a tip at the top are at the same distance from the pivot). One drawing lies flat just over the glass, the other stands on it along the arm. */
+/* port: see wiper_art.h. The glass is one plane through the pivot, turned about the screen's horizontal axis by a rake found from the three points (the two tips are
+ * as far from the pivot). One drawing lies flat just over the glass, the other stands on it along the arm. */
 #include "viewer/wiper_art.h"
 
+#include "core/formats/png.h"
 #include "viewer/layer_compose.h"
 
 #include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
+#include <string.h>
 
-typedef struct { int w, h; uint8_t *tone; } Art;   /* tone: 0..2 dark to light, 3 transparent */
+/* the camera the drawings are projected with: its focal length and the horizon's row, frame pixels */
+#define FOCAL 320.0f
+#define HORIZON 200.0f
+enum { SEEN = 128, LIFT = 8 };   /* the alpha a texel shows from; the top drawing's height over the glass, in texels */
+
 typedef struct { float x, y, z; } V3;
-
-static Art art_top, art_profile;
-static float points[8];
-
-static int art_read(const char *dir, const char *name, Art *a)
-{
-    char path[1024];
-    snprintf(path, sizeof path, "%s/%s", dir, name);
-    FILE *f = fopen(path, "rb");
-    int max = 0;
-    if (f == NULL || fscanf(f, "P5 %d %d %d", &a->w, &a->h, &max) != 3 || a->w <= 0 || a->h <= 0 || a->w > 2048 || a->h > 512) { if (f) fclose(f); return 0; }
-    fgetc(f);
-    const size_t n = (size_t)a->w * (size_t)a->h;
-    a->tone = malloc(n);
-    const int ok = a->tone != NULL && fread(a->tone, 1, n, f) == n;
-    fclose(f);
-    if (ok)
-        for (size_t i = 0; i < n; i++) a->tone[i] = a->tone[i] < 40 ? 0 : a->tone[i] < 100 ? 1 : a->tone[i] < 180 ? 2 : 3;
-    return ok;
-}
-
-int wiper_art_active(void)
-{
-    static int state = -1;
-    if (state >= 0) return state;
-    const char *const dir = getenv("TNFS_WIPER_ART"), *const at = getenv("TNFS_WIPER_POINTS");
-    state = dir != NULL && *dir != '\0' && at != NULL
-         && sscanf(at, "%f,%f,%f,%f,%f,%f,%f,%f", &points[0], &points[1], &points[2], &points[3], &points[4], &points[5], &points[6], &points[7]) == 8
-         && art_read(dir, "top.pgm", &art_top) && art_read(dir, "profile.pgm", &art_profile);
-    return state;
-}
 
 static V3 add(V3 a, V3 b, float k) { return (V3){ a.x + b.x * k, a.y + b.y * k, a.z + b.z * k }; }
 static float dot(V3 a, V3 b) { return a.x * b.x + a.y * b.y + a.z * b.z; }
 static V3 cross(V3 a, V3 b) { return (V3){ a.y * b.z - a.z * b.y, a.z * b.x - a.x * b.z, a.x * b.y - a.y * b.x }; }
 
 /* the camera: x right, y down, z forward; the ray of a frame pixel has z = 1; the pivot is at depth 1 */
-static V3 ray_of(float sx, float sy, float width) { return (V3){ (sx - width * 0.5f) / points[6], (sy - points[7]) / points[6], 1.0f }; }
+static V3 ray_of(float sx, float sy, float width) { return (V3){ (sx - width * 0.5f) / FOCAL, (sy - HORIZON) / FOCAL, 1.0f }; }
 
 /* where the ray of (sx, sy) meets the glass raked by `rake`, as (along the bottom edge, up the glass) from the pivot */
 static void on_glass(float sx, float sy, float width, V3 pivot, float rake, float *a, float *b)
 {
     const V3 u = { 1, 0, 0 }, v = { 0, -cosf(rake), sinf(rake) }, n = cross(u, v), d = ray_of(sx, sy, width);
-    const V3 hit = add((V3){ 0, 0, 0 }, d, dot(pivot, n) / dot(d, n));
-    const V3 from = add(hit, pivot, -1.0f);
+    const V3 from = add(add((V3){ 0, 0, 0 }, d, dot(pivot, n) / dot(d, n)), pivot, -1.0f);
     *a = dot(from, u), *b = dot(from, v);
 }
 
-/* one drawing on the plane origin + s*e + t*g: the ray's (s, t) in the drawing's texels, and its depth; the tone there, 3: none */
-static int sample(const Art *art, V3 d, V3 origin, V3 e, V3 g, float texel, float t0, float *depth)
+typedef struct { V3 pivot, u, v, out; float length, from, to; } Glass;
+
+static Glass glass_of(const WiperPoints *p, float width)
 {
+    Glass g = { .pivot = ray_of(p->px, p->py, width), .u = { 1, 0, 0 } };
+    float rake = 0.0f, last = 0.0f, a0, b0, a1, b1;
+    for (int i = 0; i <= 400; i++) {   /* the first rake, from upright outwards, where both tips are as far from the pivot; negative: the top of the glass towards the eye */
+        const float r = -1.0f + 2.0f * (float)i / 400.0f;
+        on_glass(p->rx, p->ry, width, g.pivot, r, &a0, &b0), on_glass(p->tx, p->ty, width, g.pivot, r, &a1, &b1);
+        const float error = hypotf(a0, b0) - hypotf(a1, b1);
+        if (i > 0 && (error > 0.0f) != (last > 0.0f)) { rake = r - 0.005f * error / (error - last); break; }
+        last = error;
+    }
+    on_glass(p->rx, p->ry, width, g.pivot, rake, &a0, &b0), on_glass(p->tx, p->ty, width, g.pivot, rake, &a1, &b1);
+    g.length = hypotf(a0, b0), g.from = atan2f(b0, a0), g.to = atan2f(b1, a1);
+    g.v = (V3){ 0, -cosf(rake), sinf(rake) }, g.out = (V3){ 0, sinf(rake), cosf(rake) };
+    return g;
+}
+
+int wiper_art_points_read(const char *text, size_t size, WiperPoints out[WIPER_BLADES])
+{
+    int count = 0;
+    for (size_t at = 0; at < size && count < WIPER_BLADES; at++) {
+        if ((at > 0 && text[at - 1] != '\n') || size - at < 6 || memcmp(text + at, "wiper=", 6) != 0) continue;
+        char line[96];
+        snprintf(line, sizeof line, "%.*s", (int)(size - at - 6 < sizeof line - 1 ? size - at - 6 : sizeof line - 1), text + at + 6);
+        line[strcspn(line, "\n")] = '\0';
+        WiperPoints *const p = &out[count];
+        if (sscanf(line, "%f %f %f %f %f %f", &p->px, &p->py, &p->rx, &p->ry, &p->tx, &p->ty) == 6) count++;
+    }
+    return count;
+}
+
+int wiper_art_picture(WiperPicture *p, const uint8_t *data, size_t size)
+{
+    uint32_t w = 0, h = 0;
+    PngImage img = { 0 };
+    if (png_size(data, size, &w, &h) != PNG_OK || w == 0 || h == 0 || w > WIPER_ART_MOST_W || h > WIPER_ART_MOST_H) return 0;
+    if (png_read(data, size, &img) != PNG_OK) return 0;
+    const size_t n = (size_t)w * h;
+    uint8_t *const rgba = img.indexed ? NULL : malloc(n * 4), *const index = rgba != NULL ? malloc(n) : NULL;
+    if (index != NULL) {
+        memcpy(rgba, img.pixels, n * 4);
+        free(p->rgba), free(p->index);
+        *p = (WiperPicture){ (int)w, (int)h, rgba, index };
+    } else free(rgba);
+    png_free(img.pixels);
+    return index != NULL;
+}
+
+void wiper_art_free(WiperArt *a)
+{
+    free(a->side.rgba), free(a->side.index), free(a->top.rgba), free(a->top.index);
+    memset(a, 0, sizeof *a);
+}
+
+void wiper_art_place(WiperArt *a, const WiperPoints *points, int count, int width, int drop)
+{
+    const float left = (float)(1344 - width) * 0.5f, up = 96.0f - (float)drop;
+    a->count = count < WIPER_BLADES ? count : WIPER_BLADES;
+    a->width = (float)width;
+    for (int i = 0; i < a->count; i++) {
+        const WiperPoints *const p = &points[i];
+        a->at[i] = (WiperPoints){ p->px - left, p->py - up, p->rx - left, p->ry - up, p->tx - left, p->ty - up };
+    }
+}
+
+void wiper_art_blade(const WiperArt *a, int i, WiperBlade *out)
+{
+    const WiperPoints *const p = &a->at[i];
+    const Glass g = glass_of(p, a->width);
+    *out = (WiperBlade){ .x = p->px, .y = p->py, .len = hypotf(p->rx - p->px, p->ry - p->py), .park = g.from, .top = g.to, .unseen = 1 };
+    /* the glass's two axes on the screen (y up), a unit of each as long as `len`: the drops are wiped on the ellipse the drawing turns on */
+    float along[2], up[2];
+    for (int k = 0; k < 2; k++) {
+        const V3 tip = add(g.pivot, k == 0 ? g.u : g.v, g.length);
+        float *const to = k == 0 ? along : up;
+        to[0] = (a->width * 0.5f + FOCAL * tip.x / tip.z - p->px) / out->len, to[1] = (p->py - (HORIZON + FOCAL * tip.y / tip.z)) / out->len;
+    }
+    out->ux = along[0], out->uy = along[1], out->vx = up[0], out->vy = up[1];
+}
+
+/* a drawing on the plane origin + s*e + t*g, `t0` rows down at the origin: the texel the ray meets and its depth; -1: none */
+static int sample(const WiperPicture *art, V3 d, V3 origin, V3 e, V3 g, float texel, float t0, float *depth)
+{
+    if (art->rgba == NULL) return -1;
     const V3 n = cross(e, g);
     const float den = dot(d, n);
-    if (fabsf(den) < 1e-6f) return 3;
+    if (fabsf(den) < 1e-9f) return -1;
     const float z = dot(origin, n) / den;
-    if (z <= 0.05f) return 3;
+    if (z <= 0.05f) return -1;
     const V3 from = add((V3){ d.x * z, d.y * z, d.z * z }, origin, -1.0f);
     const int col = (int)floorf(dot(from, e) / texel), row = (int)floorf(t0 - dot(from, g) / texel);
-    if (col < 0 || col >= art->w || row < 0 || row >= art->h) return 3;
+    if (col < 0 || col >= art->w || row < 0 || row >= art->h || art->rgba[(size_t)(row * art->w + col) * 4 + 3] < SEEN) return -1;
     *depth = z;
-    return art->tone[row * art->w + col];
+    return art->index[row * art->w + col];
 }
 
-static uint8_t nearest(const uint8_t palette[768], int r, int g, int b)
+static void colours(WiperPicture *p, const uint8_t palette[768], const uint8_t usable[256])
 {
-    int best = 0, best_d = 1 << 30;
-    for (int j = 0; j < 255; j++) {
-        const int dr = palette[j * 3] - r, dg = palette[j * 3 + 1] - g, db = palette[j * 3 + 2] - b, d = dr * dr * 3 + dg * dg * 4 + db * db * 2;
-        if (d < best_d) best_d = d, best = j;
+    for (size_t i = 0; p->rgba != NULL && i < (size_t)p->w * (size_t)p->h; i++) {
+        const uint8_t *const q = p->rgba + 4 * i;
+        int best = 0, best_d = 1 << 30;
+        for (int j = 0; j < 255 && q[3] >= SEEN; j++) {
+            if (!usable[j]) continue;
+            const int dr = palette[j * 3] - q[0], dg = palette[j * 3 + 1] - q[1], db = palette[j * 3 + 2] - q[2], d = dr * dr * 3 + dg * dg * 4 + db * db * 2;
+            if (d < best_d) best_d = d, best = j;
+        }
+        p->index[i] = (uint8_t)best;
     }
-    return (uint8_t)best;
 }
 
-void wiper_art_draw(uint8_t *pixels, int32_t pitch, const int32_t box[4], const WiperPass *w, uint32_t tick, const uint8_t palette[768])
+static void blade_draw(const WiperArt *a, const WiperPoints *p, uint8_t *pixels, int32_t pitch, const int32_t box[4], const WiperPass *w, float fraction)
 {
-    if (!wiper_art_active() || pixels == NULL || w == NULL || w->glass == NULL || w->count < 1) return;
-    const float width = (float)(w->glass_w > 0 ? w->glass_w : 640), scale = w->glass_scale;
-    const V3 pivot = ray_of(points[0], points[1], width), u = { 1, 0, 0 };
-    float low = -1.0f, high = 1.0f, a0, b0, a1, b1;   /* radians of rake; negative: the top of the glass towards the eye */
-    float rake = 0.0f, error_low = 0.0f;
-    for (int i = 0; i <= 200; i++) {   /* the first rake, from upright outwards, where both tips are as far from the pivot */
-        const float r = low + (high - low) * (float)i / 200.0f;
-        on_glass(points[2], points[3], width, pivot, r, &a0, &b0), on_glass(points[4], points[5], width, pivot, r, &a1, &b1);
-        const float error = hypotf(a0, b0) - hypotf(a1, b1);
-        if (i > 0 && (error > 0.0f) != (error_low > 0.0f)) { rake = r; break; }
-        error_low = error;
-    }
-    on_glass(points[2], points[3], width, pivot, rake, &a0, &b0), on_glass(points[4], points[5], width, pivot, rake, &a1, &b1);
-    const float length = hypotf(a0, b0), from = atan2f(b0, a0), to = atan2f(b1, a1);
-    const char *const pose = getenv("TNFS_WIPER_FRACTION");
-    const float frac = pose != NULL && *pose != '\0' ? fminf(fmaxf(strtof(pose, NULL), 0.0f), 1.0f) : wiper_fraction(tick, w->timing), angle = from + (to - from) * frac;
-    const V3 v = { 0, -cosf(rake), sinf(rake) }, out = { 0, sinf(rake), cosf(rake) };   /* up the glass, and out of it (away from the eye) */
-    const V3 e = add(add((V3){ 0, 0, 0 }, u, cosf(angle)), v, sinf(angle));   /* along the arm */
-    const V3 g = add(add((V3){ 0, 0, 0 }, u, -sinf(angle)), v, cosf(angle));   /* across it, in the glass */
-    const float texel = length / (float)art_top.w;
-    const V3 lying = add(pivot, out, texel * 8.0f), standing = pivot;
-    static const uint8_t level[3] = { 3, 16, 40 };   /* percent of the palette's brightest component */
-    int top_value = 0;
-    for (int i = 0; i < 768; i++) if (palette[i] > top_value) top_value = palette[i];
-    uint8_t ink[3];
-    for (int i = 0; i < 3; i++) ink[i] = nearest(palette, top_value * level[i] / 100, top_value * level[i] / 100, top_value * level[i] / 100);
-    const int gw = (int)width, bw = box[2] - box[0], bh = box[3] - box[1];
+    const Glass g = glass_of(p, a->width);
+    const float angle = g.from + (g.to - g.from) * fraction;
+    const V3 e = add(add((V3){ 0, 0, 0 }, g.u, cosf(angle)), g.v, sinf(angle));          /* along the arm */
+    const V3 across = add(add((V3){ 0, 0, 0 }, g.u, -sinf(angle)), g.v, cosf(angle));    /* across it, in the glass */
+    /* the side drawing stands on the glass, its near side the eye's: up is out of the glass towards the eye */
+    const V3 out = { -g.out.x, -g.out.y, -g.out.z };
+    const float texel = g.length / (float)a->side.w;
+    const V3 lying = add(g.pivot, out, texel * LIFT);
+    const float top_texel = a->top.rgba != NULL ? g.length / (float)a->top.w : 1.0f;
+    const float scale = w->glass_scale;
+    const int gw = w->glass_w > 0 ? w->glass_w : 640, bw = box[2] - box[0], bh = box[3] - box[1], samples = fraction > 0.0f ? 4 : 1;
     for (int y = 0; y < bh; y++) {
         uint8_t *const row = pixels + (size_t)(box[1] + y) * (size_t)pitch + (size_t)box[0];
         for (int x = 0; x < bw; x++) {
             const int lx = (int)floorf(((float)x - w->glass_x) / scale), ly = (int)floorf(((float)y - w->glass_y) / scale);
             if (lx < 0 || lx >= gw || ly < 0 || ly >= 480) continue;
             if (w->glass[ly * gw + lx] == 0 && (w->nose == NULL || w->nose[ly * gw + lx] == LAYER_KEY)) continue;
-            int covered = 0, tone = 3;
-            for (int s = 0; s < 4; s++) {   /* 2x2 per pixel: the thin lines do not break up */
-                const V3 d = ray_of(((float)x + 0.25f + 0.5f * (float)(s & 1) - w->glass_x) / scale, ((float)y + 0.25f + 0.5f * (float)(s >> 1) - w->glass_y) / scale, width);
+            int covered = 0, ink = 0;
+            for (int s = 0; s < samples; s++) {
+                const float ox = samples == 1 ? 0.5f : 0.25f + 0.5f * (float)(s & 1), oy = samples == 1 ? 0.5f : 0.25f + 0.5f * (float)(s >> 1);
+                const V3 d = ray_of(((float)x + ox - w->glass_x) / scale, ((float)y + oy - w->glass_y) / scale, a->width);
                 float z0 = 1e9f, z1 = 1e9f;
-                const int flat = sample(&art_top, d, lying, e, g, texel, (float)art_top.h * 0.5f, &z0);
-                const int side = sample(&art_profile, d, standing, e, out, texel, (float)art_profile.h, &z1);
-                const int got = flat < 3 && side < 3 ? (z0 < z1 ? flat : side) : flat < 3 ? flat : side;
-                if (got < 3) covered++, tone = got < tone ? got : tone;
+                const int flat = sample(&a->top, d, lying, e, across, top_texel, (float)a->top.h * 0.5f, &z0);
+                const int side = sample(&a->side, d, g.pivot, e, out, texel, (float)a->side.h, &z1);
+                const int got = flat >= 0 && side >= 0 ? (z0 < z1 ? flat : side) : flat >= 0 ? flat : side;
+                if (got >= 0) covered++, ink = got;
             }
-            if (covered >= 2) row[x] = ink[tone];
+            if (covered * 2 >= samples) row[x] = (uint8_t)ink;
         }
     }
+}
+
+void wiper_art_draw(WiperArt *a, uint8_t *pixels, int32_t pitch, const int32_t box[4], const WiperPass *w, float fraction, const uint8_t palette[768], const uint8_t usable[256])
+{
+    if (a == NULL || a->side.rgba == NULL || pixels == NULL || w == NULL || w->glass == NULL) return;
+    if (!a->made || memcmp(a->palette, palette, sizeof a->palette) != 0) {
+        colours(&a->side, palette, usable), colours(&a->top, palette, usable);
+        memcpy(a->palette, palette, sizeof a->palette);
+        a->made = 1;
+    }
+    for (int i = 0; i < a->count; i++) blade_draw(a, &a->at[i], pixels, pitch, box, w, fraction);
 }

@@ -16,6 +16,9 @@
 #include "game/race/dash_nose.h"
 #include "game/race/wiper.h"
 #include "viewer/wiper_scene.h"
+#include "viewer/wiper_art.h"
+#include "game/viewer/screen_layout.h"
+#include "game/platform/platform.h"
 #include "viewer/ported_view.h"
 #include "game/race/tach_dim.h"
 #include "game/race/wheel_front.h"
@@ -95,8 +98,55 @@ static void wiper_nose_frame(int width)
     ported_view_set_wiper_nose(map, box);
 }
 
+/* a file of the player's dash_wide folder; 0: the path does not fit or there is none */
+static uint8_t *own_file(const char *user, const char *end, size_t *size)
+{
+    char path[1100];
+    if (snprintf(path, sizeof path, "%sdash_wide/%s%s", user, drive_hud.dash_stem, end) >= (int)sizeof path) return NULL;
+    return platform_read_data_file(path, size);
+}
+
+static int own_picture(WiperPicture *p, const char *user, const char *end)
+{
+    size_t size = 0;
+    uint8_t *const data = own_file(user, end, &size);
+    if (data == NULL) return 0;
+    const int ok = wiper_art_picture(p, data, size);
+    if (!ok) fprintf(stderr, "wipers: %s%s is not a picture of at most %d x %d\n", drive_hud.dash_stem, end, WIPER_ART_MOST_W, WIPER_ART_MOST_H);
+    platform_free_file(data);
+    return ok;
+}
+
+/* port (wipers, BYTES-482 prototype): the drawings of the player's folder for the car on screen, read once per dash, placed on a frame `width` wide;
+ * NULL with none. No game file has them, so nobody sees them unless they put them there. */
+static WiperArt *own_wipers(int width, int drop)
+{
+    static WiperArt art;
+    static WiperPoints points[WIPER_BLADES];
+    static unsigned read_for;
+    static int count;
+    if (read_for != drive_hud.dash_serial) {
+        read_for = drive_hud.dash_serial;
+        wiper_art_free(&art);
+        count = 0;
+        char user[1024];
+        size_t size = 0;
+        uint8_t *const text = platform_user_dir(user, sizeof user) ? own_file(user, ".txt", &size) : NULL;
+        if (text != NULL) {
+            count = wiper_art_points_read((const char *)text, size, points);
+            platform_free_file(text);
+            if (count > 0 && !own_picture(&art.side, user, "_wiper_side.png")) count = 0;
+            if (count > 0) (void)own_picture(&art.top, user, "_wiper_top.png");
+        }
+    }
+    if (count == 0) return NULL;
+    wiper_art_place(&art, points, count, width, drop);
+    return &art;
+}
+
 int drive_wide_wiper_scene(const RaceState *race, WiperBlade *out)
 {
+    ported_view_set_wiper_art(NULL);
     ported_view_set_wiper_glass(NULL, 0, 0.0f, 0.0f, 1.0f);
     ported_view_set_wiper_nose(NULL, NULL);
     const RaceCamera *camera = race != NULL ? race->chase.camera : NULL;
@@ -130,6 +180,15 @@ int drive_wide_wiper_scene(const RaceState *race, WiperBlade *out)
     }
     ported_view_set_wiper_glass(map, width, 0.0f, 0.0f, scale);
     wiper_nose_frame(width);   /* port (wipers, dep49): the nose under the blades, on the same grid */
+    WiperArt *const drawings = own_wipers(width, width > SCREEN_W ? DASH_DROP : 0);
+    if (drawings != NULL) {
+        for (int i = 0; i < drawings->count; i++) {
+            wiper_art_blade(drawings, i, &out[i]);
+            out[i].x *= scale, out[i].y *= scale, out[i].len *= scale;
+        }
+        ported_view_set_wiper_art(drawings);
+        return drawings->count;
+    }
     WiperBlade own;
     if (!wide || !drive_wide_dash_wiper(&own)) return WIPER_BLADES;
     own.x *= scale, own.y *= scale, own.len *= scale;   /* the wide art's one blade, in its pictures' place */
