@@ -76,7 +76,7 @@ typedef struct {
     int pedals_hud;     /* 0/1: the race shows what the game gets from the pedals and the wheel (pedals_hud.h). Off; Restomod's own. */
     int paint_shine;    /* PAINT_SHINE_*: Customize Spirited Drive's Body shine, the envmap's strength on the cars' paint (body_shine 4); glass and lamps as they are.
                          * Restomod's own, Off in the other modes. Full. Last, after pad_keyboard. */
-    int replay_vhs_display;   /* Customize's VHS display: 0 Always, 1 Fades (the tape's label and time go a few seconds into playing). Restomod's own, Always. */
+    int replay_vhs_display;   /* Customize's VHS replay display: 0 Always, 1 Fades (the tape's label and time go a few seconds into playing). Restomod's own, Always. */
     int replay_vhs;     /* VHS_*: Customize Spirited Drive's VHS replay (Off / Soft / Full). Off. Restomod's own, Off in the other modes; replays only. */
     int no_police;      /* 0/1: the head-to-head without its police car (race_field_settings). Restomod's own. Last, after paint_shine. */
     int pursuit;        /* 0/1: the head-to-head with five police cars (race_field_pursuit). Restomod's own. */

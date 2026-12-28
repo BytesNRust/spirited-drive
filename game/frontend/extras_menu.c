@@ -80,7 +80,7 @@ static const char *const LABEL[EXTRAS_ROWS] = {
     "Unlock Level", "Car Colours", "Body shine", "Particle effects",
     "Speed units", "No driving assists", "Bumper view mirror", "Exterior views police radar", "Police radar beep",
     "Replay cameras in race mode", "Rival car markers", "3D render stats", "Right panel", "Rev counter gauge", "Pedal and steering gauges", "360 Camera", "Ghost car", "Difficulty", "Traffic", "Police", "Police car", "Traffic",
-    "Start Screen", "Intro video", "Card badges (track, car)", "On-screen keyboard", "VHS replay", "VHS display", "Open the log folder", "Star us on GitHub", "Restore profile defaults", "Statistics", "New usage ID"
+    "Start Screen", "Intro video", "Card badges (track, car)", "On-screen keyboard", "VHS replay", "VHS replay display", "Open the log folder", "Star us on GitHub", "Restore profile defaults", "Statistics", "New usage ID"
 };
 
 /* the file key that says whether a row is free in the mode (port_profile_key_free); NULL: in every mode. Unlock Level is config.dat's, shared */

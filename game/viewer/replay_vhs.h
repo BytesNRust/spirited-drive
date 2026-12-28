@@ -26,7 +26,7 @@ int vhs_band(uint32_t step, int searching, int height);
 
 enum { VHS_NOISE_SHIFTS = 256, VHS_NOISE_SCALE = 8 };   /* where a line starts in the grain's strip, and the largest render scale's taps */
 
-/* the deck's on-screen display (label and time), Customize's VHS display */
+/* the deck's on-screen display (label and time), Customize's VHS replay display */
 typedef struct {
     uint32_t step, since;   /* the last step seen; the one the display came up at */
     int watching;           /* a replay was on the tape at the last step */
