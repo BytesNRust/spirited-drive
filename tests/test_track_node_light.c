@@ -272,6 +272,54 @@ static void test_unlit_tunnel_has_the_pool(void)
     CHECK_EQ_INT(track_node_light_at_xz(&by_day, 1, 1, in_beam), TRACK_NODE_LIGHT_TUNNEL_ROAD);
 }
 
+/* At night an unlit tunnel's dark is the tunnel's own look (Light %), not the open night's fixed one: Light 10 darker than Light 90, the beam at its full the same, and lamps at 1 % next to 0 % */
+static void test_unlit_tunnel_at_night_takes_its_light_percent(void)
+{
+    uint8_t rows[3 * TRACK_NODE_LIGHT_POINTS];
+    memset(rows, 200, sizeof rows);
+    HeadlightPool pool;
+    memset(&pool, 0, sizeof pool);
+    pool.cone = 1, pool.count = 1;
+    pool.cone_x[0] = 0.0, pool.cone_z[0] = 0.0, pool.cone_hx[0] = 0.0, pool.cone_hz[0] = 1.0;
+    uint8_t tunnel[3] = { 1, 1, 1 }, off[3] = { 1, 1, 1 }, lit[3] = { 255, 255, 255 };
+    TrackNodeLight dim = { .data = rows, .nodes = 3, .pool = &pool, .tunnel = tunnel, .lamps_off = off, .look_set = 1, .look_light = 10.0 };
+    TrackNodeLight bright = dim;
+    bright.look_light = 90.0;
+    const double in_beam[2] = { 0.0, 8.0 }, outside[2] = { 0.0, 150.0 };
+    CHECK(track_node_light_at_xz(&dim, 1, 1, outside) < track_node_light_at_xz(&bright, 1, 1, outside) / 2);
+    CHECK_EQ_INT(track_node_light_at_xz(&dim, 1, 1, in_beam), track_node_light_at_xz(&bright, 1, 1, in_beam));   /* the headlights light it the same */
+    TrackNodeLight open = dim;
+    open.tunnel = NULL, open.lamps_off = NULL;
+    CHECK_EQ_INT(track_node_light_at_xz(&open, 1, 1, outside), 200 * HEADLIGHT_FLOOR / 256);   /* the open night is not a tunnel's look */
+    TrackNodeLight city = dim, city_bright = bright;   /* the City's lifted night: the look is not washed out by the lift */
+    city.night_lift = city_bright.night_lift = 128;
+    CHECK(track_node_light_at_xz(&city, 1, 1, outside) < track_node_light_at_xz(&city_bright, 1, 1, outside) / 2);
+    TrackNodeLight no_look = dim;
+    no_look.look_set = 0;
+    CHECK_EQ_INT(track_node_light_at_xz(&no_look, 1, 1, outside), 200 * HEADLIGHT_FLOOR / 256);
+    TrackNodeLight one = dim;
+    one.lamps_off = NULL, one.lamp_pct = lit;
+    memset(lit, 1, sizeof lit);
+    CHECK(abs(track_node_light_at_xz(&one, 1, 1, outside) - track_node_light_at_xz(&dim, 1, 1, outside)) <= 2);   /* lamps 1 %: no jump from 0 % */
+}
+
+/* At night a mouth's gradient step of an unlit tunnel is between the open night and the tunnel's dark, by the step's blend */
+static void test_unlit_tunnel_at_night_steps_in_at_the_mouth(void)
+{
+    uint8_t rows[3 * TRACK_NODE_LIGHT_POINTS];
+    memset(rows, 200, sizeof rows);
+    HeadlightPool pool;
+    memset(&pool, 0, sizeof pool);
+    pool.cone = 1, pool.count = 1;
+    pool.cone_x[0] = 0.0, pool.cone_z[0] = 0.0, pool.cone_hx[0] = 0.0, pool.cone_hz[0] = 1.0;
+    uint8_t tunnel[3] = { 1, 1, 1 }, off[3] = { 1, 1, 1 }, ids[3] = { 1, 0, 0 };
+    TrackNodeLight light = { .data = rows, .nodes = 3, .pool = &pool, .tunnel = tunnel, .lamps_off = off, .look_set = 1, .look_light = 10.0, .open_tunnel = 1, .tone_id = ids, .tone_count = 1 };
+    light.tone[0].look = 2, light.tone[0].blend = 50, light.tone[0].light = 10;
+    const double outside[2] = { 0.0, 150.0 };
+    const int open_night = 200 * HEADLIGHT_FLOOR / 256, deep = track_node_light_at_xz(&light, 1, 1, outside), step = track_node_light_at_xz(&light, 0, 1, outside);
+    CHECK(step > deep + 10 && step < open_night - 10);
+}
+
 /* port (tunnel_pool): by day, dawn and dusk (no night pool) the player's beam lights only a tunnel whose lamps are at 0 %, from the tunnel's own look as the dark; every other node, the open road above
  * all, gets exactly its row: a pool that escaped to the open road by day would show here */
 static void test_day_tunnel_pool_stays_in_the_tunnel(void)
@@ -697,6 +745,8 @@ int main(void)
     test_shoulder_light();
     test_pool_ignores_brightness();
     test_unlit_tunnel_has_the_pool();
+    test_unlit_tunnel_at_night_takes_its_light_percent();
+    test_unlit_tunnel_at_night_steps_in_at_the_mouth();
     test_day_tunnel_pool_stays_in_the_tunnel();
     test_day_unlit_road_never_brighter_than_lit();
     test_day_pool_fades_with_the_lamps();

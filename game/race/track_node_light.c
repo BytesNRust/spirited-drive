@@ -399,13 +399,24 @@ static uint8_t light_at_dark_as(const TrackNodeLight *light, uint32_t node, int 
         if (light->pool == NULL && light->open_tunnel) track_node_light_zone_look_blend(light, track_node_light_old_node(light, node), time_mean, &look_percent, look_cast);   /* an open tunnel's step: part of the way from the open road's light to the look, in the polygons' own light */
         else if (light->pool == NULL) track_node_light_zone_look_at(light, track_node_light_old_node(light, node), &look_percent, look_cast);   /* the zone's own look, when it has one */
         int base_dark = light->pool != NULL ? HEADLIGHT_FLOOR : (int)(256.0 * look_percent / 100.0 * (double)track_node_light_wall_gain(light));   /* an open tunnel's bytes are down by the wall gain, which the lit tables give back and these polygon lights carry */
+        double unlit_dark = 1.0;
+        if (light->pool != NULL && unlit && light->look_set) {   /* at night an unlit tunnel's dark is its own: the open night's by the tunnel's Light %, a mouth's step part of the way to it */
+            track_node_light_zone_look_blend(light, track_node_light_old_node(light, node), 1.0f, &look_percent, look_cast);
+            unlit_dark = look_percent / 100.0;
+            base_dark = (int)(HEADLIGHT_FLOOR * unlit_dark);
+        }
         if (light->pool == NULL && light->data != NULL) {   /* by day the tunnel's road is held at the tunnel's level (as a lit tunnel's is) and the beam lifts it toward the row's own light: the dark is that level, the beam's full light the row */
             const int open_row = light_at_rows_ex(light, light->data, node, point, 0);
             if (open_row > v) base_dark = base_dark * v / open_row, v = (uint8_t)open_row;
         }   /* by day the unlit tunnel stays as dark as its look says, and the beam lifts it */
         int gain = headlight_pool_gain_at_lift(base_dark < 16 ? 16 : base_dark > 256 ? 256 : base_dark, lift);   /* the pool is as wide as the road and its shoulders: the ground beyond takes less of it */
         int floor = base_dark < 16 ? 16 : base_dark > 256 ? 256 : base_dark;
+        if (unlit_dark != 1.0) floor = HEADLIGHT_FLOOR;   /* the look is taken off the open night's dark after its lift, or the City's lift would wash it out */
         if (light->night_lift > 0) floor += (256 - floor) * light->night_lift / 256;   /* port (city_lift, vegas_lift): the dark of the open night is less deep, a lit pool keeps its full light */
+        if (unlit_dark != 1.0) {
+            const double own = floor * unlit_dark;
+            floor = own < 16.0 ? 16 : own > 256.0 ? 256 : (int)own;
+        }
         const int share = pool->cone && xz != NULL ? 256 : headlight_pool_width(point);   /* port (headlight_cone): the cone has its own sides, so the verges and what stands beyond take the beam by where they are */
         const int lamp_floor = track_node_light_lamp_floor(light, node);   /* port (lamp_pool_bright): under a street lamp the floor lifts toward full, by the pool's class (1..4 of 4) */
         if (lamp_floor > floor) floor = lamp_floor;
