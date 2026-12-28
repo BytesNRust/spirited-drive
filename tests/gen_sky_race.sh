@@ -1,9 +1,10 @@
 #!/bin/sh
-# usage: gen_sky_race.sh <tnfs> <repository> <scratch dir>
+# usage: gen_sky_race.sh <tnfs> <repository> <scratch dir> sky|tracks   (two tests, each about half the frames: one alone came near its timeout)
 # The generated sky in a race: Restomod's frame of a CD track shows the painted sky where the horizon picture was sky, by the track's shipped mask
 # (data/track_masks/<TRACK>/sky.png), over the noon art; Stock keeps the CD's, and so does TNFS_CD_SKY=1.
 set -eu
-tnfs=$1 repo=$2 work=$3
+tnfs=$1 repo=$2 work=$3 part=$4
+case $part in sky|tracks) ;; *) echo "part: sky or tracks"; exit 2 ;; esac
 rm -rf "${work:?}"
 mkdir -p "$work/user" "$work/pref"
 for t in AL1 AL2 AL3 CL1 CL2 CL3 CY1 CY2 CY3 TR1 TR2 TR3 TR4 TR5 TR6 TR7; do
@@ -18,6 +19,8 @@ frame() {   # frame <name> <profile> <TNFS_CD_SKY>
         TNFS_VIEW="${view:-0}" TNFS_FRAMES=1 TNFS_LIGHT_TIME="${hour:-day}" "$tnfs" --data "$repo/original" --user "$work/user" --drive "${track:-CY1}" --node 70 --screenshot "$work/$1.ppm" > "$work/$1.log" 2>&1
     test -s "$work/$1.ppm" || { cat "$work/$1.log"; exit 1; }
 }
+
+if [ "$part" = sky ]; then
 
 frame sky restomod 0
 frame plain restomod 1
@@ -51,6 +54,50 @@ if road(sys.argv[1]) == road(sys.argv[2]):
     sys.exit("restomod: the road keeps the CD's dusk light under the generated sky")
 PY
 cmp "$work/stock.ppm" "$work/stock_plain.ppm"
+# at night the picture's land takes the night too: the backdrop left of the signs, chase view
+view=2
+frame backdrop restomod 0
+hour=night
+frame backdrop_night restomod 0
+hour=day
+view=0
+python3 -I - "$work/backdrop.ppm" "$work/backdrop_night.ppm" <<'PY'
+import sys
+def light(path):
+    _, size, _, pixels = open(path, 'rb').read().split(b'\n', 3)
+    width = int(size.split()[0])
+    return sum(sum(pixels[3 * (y * width + 360):3 * (y * width + 480)]) for y in range(290, 340))
+day, night = light(sys.argv[1]), light(sys.argv[2])
+if night * 100 > day * 30:
+    sys.exit("restomod: the backdrop keeps the day's light at night (%d%%)" % (100 * night // day))
+PY
+# a street lamp's halo shows on the generated sky too: CY1's near lamp at night, the sky above it with the halos on and off
+view=2 hour=night
+frame halo restomod 0
+cfg=lamp_halos=0
+frame halo_off restomod 0
+cfg= view=0 hour=day
+python3 -I - "$work/halo.ppm" "$work/halo_off.ppm" <<'PY'
+import sys
+def sky(path):
+    _, size, _, pixels = open(path, 'rb').read().split(b'\n', 3)
+    width = int(size.split()[0])
+    return b''.join(pixels[3 * (y * width + 258):3 * (y * width + 300)] for y in range(100, 160))
+a, b = sky(sys.argv[1]), sky(sys.argv[2])
+brighter = sum(sum(a[i:i + 3]) > sum(b[i:i + 3]) + 6 for i in range(0, len(a), 3))
+if brighter < 100:
+    sys.exit('restomod: no lamp halo on the generated sky (%d pixels brighter)' % brighter)
+PY
+# the masks are the noon art's: over the track's own evening art (a race with no light effects) the CD's sky stays
+art=TNFS_EVENING=1
+frame evening restomod 0
+frame evening_plain restomod 1
+cmp "$work/evening.ppm" "$work/evening_plain.ppm" || { echo "restomod: the noon mask cuts the evening art"; exit 1; }
+grep -q 'generated sky: CY1' "$work"/user/logs/spirited-drive*.log
+fi
+
+if [ "$part" = tracks ]; then
+
 # in the rain and the snow the generated sky is a covered one, grey all over: the CD's picture keeps blue above, and it is not the clear sky
 for w in rain snow; do
     cfg=weather=rain
@@ -82,23 +129,6 @@ PY
 done
 unset track
 cfg=
-# at night the picture's land takes the night too: the backdrop left of the signs, chase view
-view=2
-frame backdrop restomod 0
-hour=night
-frame backdrop_night restomod 0
-hour=day
-view=0
-python3 -I - "$work/backdrop.ppm" "$work/backdrop_night.ppm" <<'PY'
-import sys
-def light(path):
-    _, size, _, pixels = open(path, 'rb').read().split(b'\n', 3)
-    width = int(size.split()[0])
-    return sum(sum(pixels[3 * (y * width + 360):3 * (y * width + 480)]) for y in range(290, 340))
-day, night = light(sys.argv[1]), light(sys.argv[2])
-if night * 100 > day * 30:
-    sys.exit("restomod: the backdrop keeps the day's light at night (%d%%)" % (100 * night // day))
-PY
 # the picture stands where it stands at noon, whatever sky the track had at that hour: TR1's skyline at dawn and by day
 art=TNFS_MIDDAY=1 track=TR1
 frame noon_sky restomod 0
@@ -124,32 +154,10 @@ same = sum(abs(a - b) <= 4 for a, b in zip(noon, dawn))
 if same * 100 < len(noon) * 70:
     sys.exit("restomod: TR1's backdrop moves at dawn (%d of %d columns in place)" % (same, len(noon)))
 PY
-# a street lamp's halo shows on the generated sky too: CY1's near lamp at night, the sky above it with the halos on and off
-view=2 hour=night
-frame halo restomod 0
-cfg=lamp_halos=0
-frame halo_off restomod 0
-cfg= view=0 hour=day
-python3 -I - "$work/halo.ppm" "$work/halo_off.ppm" <<'PY'
-import sys
-def sky(path):
-    _, size, _, pixels = open(path, 'rb').read().split(b'\n', 3)
-    width = int(size.split()[0])
-    return b''.join(pixels[3 * (y * width + 258):3 * (y * width + 300)] for y in range(100, 160))
-a, b = sky(sys.argv[1]), sky(sys.argv[2])
-brighter = sum(sum(a[i:i + 3]) > sum(b[i:i + 3]) + 6 for i in range(0, len(a), 3))
-if brighter < 100:
-    sys.exit('restomod: no lamp halo on the generated sky (%d pixels brighter)' % brighter)
-PY
-# the masks are the noon art's: over the track's own evening art (a race with no light effects) the CD's sky stays
-art=TNFS_EVENING=1
-frame evening restomod 0
-frame evening_plain restomod 1
-cmp "$work/evening.ppm" "$work/evening_plain.ppm" || { echo "restomod: the noon mask cuts the evening art"; exit 1; }
-grep -q 'generated sky: CY1' "$work"/user/logs/spirited-drive*.log
 # TR7's mirrored noon picture is the other one turned left to right: it takes a mask of its own
 art=TNFS_MIDDAY=1 track=TR7
 export TNFS_MIRROR=1
 frame mirrored restomod 0
 unset TNFS_MIRROR
 grep -q 'generated sky: TR7 cut by sky_mirror' "$work"/user/logs/spirited-drive*.log || { echo "restomod: mirrored TR7 keeps the unmirrored mask"; exit 1; }
+fi
